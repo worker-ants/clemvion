@@ -6,7 +6,8 @@ import { Client } from 'pg';
 import { createDbClient } from './helpers/db';
 
 /**
- * e2e: 워크스페이스 · 워크플로우 범위 참조 열일곱을 DB 의 복합 FK 가 막는다(V134~V147, NERV Task `CLE-T-QTRRE6`).
+ * e2e: 워크스페이스 · 워크플로우 범위 참조 열여덟을 DB 의 복합 FK 가 막는다(V134~V147, NERV Task `CLE-T-QTRRE6`. 알림 규칙의
+ * 절차집은 V162 · V163, NERV Task `CLE-T-4ZCVS4`).
  * 근거: [데이터 모델 개요 「워크스페이스 범위 참조를 복합 FK 로도 막는다」](CLE-PLAT-DATA#워크스페이스-범위-참조를-복합-fk-로도-막는다)
  *
  * 저장 시점 검사(`assertReferenceInScope` 등)가 첫 방어선이고 이 파일은 그 뒤의 DB 층만 본다. 서비스를 거치지 않는
@@ -28,6 +29,8 @@ interface ScopedFk {
   row: SeedKey;
   /** 그 행이 가리킬 부모 행(`seed()` 의 키). A 의 것이면 같은 범위, B 의 것이면 교차다 */
   target: SeedKey;
+  /** V134 뒤에 더한 참조. V134 사전 점검은 이 참조를 모른다 */
+  addedAfterV134?: true;
 }
 
 const SCOPED_FKS: readonly ScopedFk[] = [
@@ -70,6 +73,17 @@ const SCOPED_FKS: readonly ScopedFk[] = [
     onDelete: 'CASCADE',
     row: 'alertRule',
     target: 'workflow',
+  },
+  {
+    child: 'alert_rule',
+    column: 'procedure_book_id',
+    parent: 'procedure_book',
+    scope: 'workspace_id',
+    name: 'fk_alert_rule_procedure_book_id',
+    onDelete: 'CASCADE',
+    row: 'sopAlertRule',
+    target: 'procedureBook',
+    addedAfterV134: true,
   },
   {
     child: 'workflow',
@@ -231,6 +245,11 @@ const PARENT_UNIQUES: ReadonlyArray<{
     scope: 'workspace_id',
   },
   { table: 'node', name: 'uq_node_id_workflow_id', scope: 'workflow_id' },
+  {
+    table: 'procedure_book',
+    name: 'uq_procedure_book_id_workspace_id',
+    scope: 'workspace_id',
+  },
 ];
 
 const V134_SQL = readFileSync(
@@ -252,6 +271,8 @@ function ids(suffix: 'a' | 'b') {
     trigger: id('c6000000'),
     schedule: id('c7000000'),
     alertRule: id('c8000000'),
+    sopAlertRule: id('c8100000'),
+    procedureBook: id('ce000000'),
     session: id('c9000000'),
     knowledgeBase: id('ca000000'),
     dataset: id('cb000000'),
@@ -294,7 +315,7 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
     }
   }
 
-  /** 워크스페이스 A · B 에 열일곱 참조의 부모와 자식을 같은 범위로 만든다. 호출자가 트랜잭션을 연다. */
+  /** 워크스페이스 A · B 에 열여덟 참조의 부모와 자식을 같은 범위로 만든다. 호출자가 트랜잭션을 연다. */
   async function seed(): Promise<void> {
     await db.query(
       `INSERT INTO "user" (id, email, name) VALUES ($1, 'composite-fk@e2e.test', 'composite-fk')`,
@@ -341,6 +362,14 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
         [w.alertRule, w.workspace, w.workflow],
       );
       await db.query(
+        `INSERT INTO procedure_book (id, workspace_id, name, draft, created_by, updated_by) VALUES ($1, $2, 'book', '{}', $3, $3)`,
+        [w.procedureBook, w.workspace, USER],
+      );
+      await db.query(
+        `INSERT INTO alert_rule (id, workspace_id, procedure_book_id, type, threshold) VALUES ($1, $2, $3, 'sop_violation', 0)`,
+        [w.sopAlertRule, w.workspace, w.procedureBook],
+      );
+      await db.query(
         `INSERT INTO workflow_assistant_session (id, workspace_id, workflow_id, user_id, llm_config_id) VALUES ($1, $2, $3, $4, $5)`,
         [w.session, w.workspace, w.workflow, USER, w.modelConfig],
       );
@@ -382,7 +411,7 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
     ];
   }
 
-  it('부모 여섯에 (id, 범위 컬럼) UNIQUE 제약이 유효한 인덱스로 있다', async () => {
+  it('부모 일곱에 (id, 범위 컬럼) UNIQUE 제약이 유효한 인덱스로 있다', async () => {
     const { rows } = await db.query<{
       conname: string;
       tbl: string;
@@ -411,7 +440,7 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
     );
   });
 
-  it('열일곱 참조마다 복합 FK 하나만 있고 컬럼 · 참조 · 삭제 동작 · SET NULL 컬럼 · 검증 여부가 맞다', async () => {
+  it('열여덟 참조마다 복합 FK 하나만 있고 컬럼 · 참조 · 삭제 동작 · SET NULL 컬럼 · 검증 여부가 맞다', async () => {
     const { rows } = await db.query<{
       conname: string;
       child: string;
@@ -583,6 +612,13 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
         'workflow_test_dataset',
         B.dataset,
       );
+      await db.query('DELETE FROM procedure_book WHERE id = $1', [
+        B.procedureBook,
+      ]);
+      cascaded.fk_alert_rule_procedure_book_id = await gone(
+        'alert_rule',
+        B.sopAlertRule,
+      );
       expect(cascaded).toEqual(
         Object.fromEntries(
           SCOPED_FKS.filter((fk) => fk.onDelete === 'CASCADE').map((fk) => [
@@ -596,7 +632,7 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
     }
   });
 
-  it('V134 사전 점검은 교차 행이 없으면 통과하고 있으면 열일곱 참조마다 행 수와 행 id 를 알리며 멈춘다', async () => {
+  it('V134 사전 점검은 교차 행이 없으면 통과하고 있으면 그때의 열일곱 참조마다 행 수와 행 id 를 알리며 멈춘다', async () => {
     await db.query('BEGIN');
     try {
       await seed();
@@ -606,7 +642,8 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
 
       // FK 가 있는 지금은 교차 행을 만들 수 없다. 복제 모드는 FK 트리거를 끄므로 이 트랜잭션에서만 켜서 옛 데이터를 흉내 낸다
       await db.query('SET LOCAL session_replication_role = replica');
-      for (const fk of SCOPED_FKS) await db.query(...pointAt(fk, B));
+      const checked = SCOPED_FKS.filter((fk) => !fk.addedAfterV134);
+      for (const fk of checked) await db.query(...pointAt(fk, B));
       await db.query('SET LOCAL session_replication_role = origin');
 
       const err = await attempt(V134_SQL);
@@ -616,11 +653,14 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
         .slice(1)
         .map((line) => line.trim())
         .sort();
+      expect(checked).toHaveLength(17);
       expect(reported).toEqual(
-        SCOPED_FKS.map(
-          (fk) =>
-            `${fk.child}.${fk.column} -> ${fk.parent}(${fk.scope}): 1 row(s), e.g. ${A[fk.row]}`,
-        ).sort(),
+        checked
+          .map(
+            (fk) =>
+              `${fk.child}.${fk.column} -> ${fk.parent}(${fk.scope}): 1 row(s), e.g. ${A[fk.row]}`,
+          )
+          .sort(),
       );
     } finally {
       await db.query('ROLLBACK');

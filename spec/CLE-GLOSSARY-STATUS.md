@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-STATUS"
 title: "용어 사전 — 상태값과 enum 표기"
 type: "convention"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "bce3704e20f19853ed3280ddd5dc16bcfe537cfed1e82c82b0f4cc7a1361cac6"
+content_hash: "dcf2488991e0c595c8dd1cdac8e55fc69dbf460a2527255b329ece4e9aa99a69"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-4ZCVS4"
 source_paths: []
-mirror_sha256: "b1d8b4e5657a24de3382775971ef2295eb49efa54d9f3cc476d02fab4c9dd1c9"
-etag: "sha256-b943aa45f4e73ac95871a5bd4c4905cfa34a24f69e104311273c495260821a64"
+mirror_sha256: "d3b6f75d9b2c31ea042d36133e5cd93d77884b28280af39182d2cab11aaf0be1"
+etag: "sha256-81cc5d2330dd8d3c7672462fe7176261ac962480aad1c9a762252d983566e925"
 ---
 ## 개요
 
@@ -141,7 +141,7 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 | 발송 건강도 `notification_health` | `unknown`, `healthy`, `degraded` | 확인 안 됨, 정상, 저하됨 | 확인 안 됨, 정상, 저하됨 |
 | 채널 건강도 `chat_channel_health` | `unknown`, `healthy`, `degraded` | 확인 안 됨, 정상, 저하됨 | 확인 안 됨, 정상, 저하됨 |
 | `Notification.channel` | `in_app`, `email`, `both` | 없음 | 인앱, 이메일, 둘 다 |
-| `AlertRule.type` | `failure_rate`, `duration`, `llm_cost` | 실패율, 평균 전체 경과, LLM 비용 | 같음 |
+| `AlertRule.type` | `failure_rate`, `duration`, `llm_cost`, `sop_violation`, `sop_tool_failure_rate` | 실패율, 평균 전체 경과, LLM 비용, SOP 위반 건수, SOP 도구 호출 실패율 | 같음 |
 | `AlertRule.channel` | `in_app`, `email` | 없음(화면 사전에 "이메일"·"웹훅" 문구가 있지만 쓰는 화면이 없다) | 인앱, 이메일 |
 
 ### 외부 상호작용과 채널

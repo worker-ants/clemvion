@@ -102,7 +102,8 @@ export const procedureBooks = {
     exported: "{{fileName}} 파일로 내보냈어요",
     exportFailed: "내보내지 못했어요",
     deleteTitle: "절차집 삭제",
-    deleteMessage: "「{{name}}」 절차집과 승인 버전을 모두 지워요. 되돌릴 수 없어요",
+    deleteMessage:
+      "「{{name}}」 절차집과 승인 버전을 모두 지워요. 이 절차집만 살피는 알림 규칙도 함께 지워져요. 되돌릴 수 없어요",
     deleted: "절차집을 지웠어요",
     deleteFailed: "절차집을 지우지 못했어요",
     deleteInUse:

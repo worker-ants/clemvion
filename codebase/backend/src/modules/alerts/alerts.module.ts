@@ -5,6 +5,7 @@ import { AlertRule } from './entities/alert-rule.entity';
 import { Execution } from '../executions/entities/execution.entity';
 import { LlmUsageLog } from '../llm/entities/llm-usage-log.entity';
 import { Workflow } from '../workflows/entities/workflow.entity';
+import { ProcedureBook } from '../sop/procedure-books/entities/procedure-book.entity';
 import { AlertsService } from './alerts.service';
 import { AlertsController } from './alerts.controller';
 import {
@@ -17,7 +18,14 @@ import { NotificationsModule } from '../notifications/notifications.module';
   imports: [
     // Execution, LlmUsageLog, Workflow are queried by the evaluator for
     // per-rule aggregation. AlertRule is the evaluator's own domain.
-    TypeOrmModule.forFeature([AlertRule, Execution, LlmUsageLog, Workflow]),
+    // Workflow · ProcedureBook 은 규칙을 만들 때 소속을 검사한다. SOP 지표는 엔티티 없이 DataSource 로 읽는다.
+    TypeOrmModule.forFeature([
+      AlertRule,
+      Execution,
+      LlmUsageLog,
+      Workflow,
+      ProcedureBook,
+    ]),
     BullModule.registerQueue({ name: ALERTS_EVALUATOR_QUEUE }),
     NotificationsModule,
   ],

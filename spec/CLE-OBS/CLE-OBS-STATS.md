@@ -2,25 +2,25 @@
 id: "CLE-OBS-STATS"
 title: "통계"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
-requirements: ["REQ-STATS-001", "REQ-STATS-002", "REQ-STATS-003", "REQ-STATS-004", "REQ-STATS-005", "REQ-STATS-006", "REQ-STATS-007", "REQ-STATS-008", "REQ-STATS-009", "REQ-STATS-010", "REQ-STATS-011", "REQ-STATS-012", "REQ-STATS-013", "REQ-STATS-014", "REQ-STATS-015", "REQ-STATS-016", "REQ-STATS-017", "REQ-STATS-018", "REQ-STATS-019", "REQ-STATS-020", "REQ-STATS-021"]
+requirements: ["REQ-STATS-001", "REQ-STATS-002", "REQ-STATS-003", "REQ-STATS-004", "REQ-STATS-005", "REQ-STATS-006", "REQ-STATS-007", "REQ-STATS-008", "REQ-STATS-009", "REQ-STATS-010", "REQ-STATS-011", "REQ-STATS-012", "REQ-STATS-013", "REQ-STATS-014", "REQ-STATS-015", "REQ-STATS-016", "REQ-STATS-017", "REQ-STATS-018", "REQ-STATS-019", "REQ-STATS-020", "REQ-STATS-021", "REQ-STATS-022", "REQ-STATS-023", "REQ-STATS-024", "REQ-STATS-025", "REQ-STATS-026", "REQ-STATS-027", "REQ-STATS-028", "REQ-STATS-029"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "c164860d56f3d81b3e78de99fa09a68d1a640e74d7562cc965054b8b767b2f24"
+content_hash: "7f025f165feebfaee9e198ea670446d4ffc9070de0ffda33afaf360f0f7765cc"
 read_as: "approved_fallback"
-task: "CLE-T-0CKQZ2"
+task: "CLE-T-4ZCVS4"
 source_paths: ["spec/2-navigation/0-dashboard.md", "spec/2-navigation/7-statistics.md", "spec/2-navigation/_product-overview.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "24e58b842ce3845ef4b9704540e6c01bcd5f1a605b6dd82bf50fdd4a7da437d6"
-etag: "sha256-e5cdc71328c983777d2a27edd7704dc62a4833ae9d153a629cab9d136c4c4f54"
+mirror_sha256: "dcfe880a0cc71478f333692be0c845ca97304efd28062a5bfe27177994746a03"
+etag: "sha256-d1cd49003625c6215daf6ce0fc383f706432cad9f5d81c4d7ba3e182e0b66ec5"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/2-navigation/7-statistics.md`, `spec/2-navigation/_product-overview.md` (§3.8), `spec/2-navigation/0-dashboard.md` (Rationale 의 지표 정의), `spec/data-flow/9-observability.md` (§1.2·§2.1·Rationale 의 통계 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
-통계(Statistics) 화면은 현재 워크스페이스의 워크플로우 실행을 기간과 워크플로우로 걸러 집계해 보여 준다. 경로는 `/statistics` 이고 실제 URL 은 `/w/<slug>/statistics` 다([레이아웃과 내비게이션](../CLE-UI/CLE-UI-LAYOUT.md)). 실행 횟수·성공률·실패율·평균 전체 경과 요약, 실행 추이·오류 분포·상위 워크플로우 차트, 노드 통계, LLM 토큰 사용량을 보여 주고 내보내기를 제공한다. 「오류 분포」는 화면 라벨이라 용어 사전 표기 원칙 8 의 화면 문구 인용으로 그대로 쓴다. 본문의 표준 표기는 「에러」다.
+통계(Statistics) 화면은 현재 워크스페이스의 워크플로우 실행을 기간과 워크플로우로 걸러 집계해 보여 준다. 경로는 `/statistics` 이고 실제 URL 은 `/w/<slug>/statistics` 다([레이아웃과 내비게이션](../CLE-UI/CLE-UI-LAYOUT.md)). 실행 횟수·성공률·실패율·평균 전체 경과 요약, 실행 추이·오류 분포·상위 워크플로우 차트, 노드 통계, LLM 토큰 사용량을 보여 주고 내보내기를 제공한다. [SOP 탭](#sop-탭)은 SOP 에이전트의 제품 지표를 보여 준다. 「오류 분포」는 화면 라벨이라 용어 사전 표기 원칙 8 의 화면 문구 인용으로 그대로 쓴다. 본문의 표준 표기는 「에러」다.
 
 이 문서는 대시보드와 통계가 함께 쓰는 실행 지표(성공률, 평균 전체 경과, 증감률)의 정의도 정한다.
 
@@ -29,10 +29,13 @@ etag: "sha256-e5cdc71328c983777d2a27edd7704dc62a4833ae9d153a629cab9d136c4c4f54"
 - 대시보드 요약 카드와 최근 목록: [대시보드](CLE-OBS-DASHBOARD.md)
 - 개별 실행의 원인 분석(실행 상세): [실행 내역](../CLE-EXEC/CLE-EXEC-HISTORY.md)
 - LLM 사용량 적재와 비용 계산: [LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md)
+- SOP 제품 지표의 정의와 위반 판정: [제품 지표](../CLE-SOP/CLE-SOP-EVAL-METRIC.md#제품-지표). 이 문서는 화면과 API 만 정한다
 - 운영 관측용 OTel 메트릭과 통계 API 의 역할 구분: [로깅과 헬스 체크](CLE-OBS-LOGGING.md)
 - 역할별 조회 권한(모든 역할이 조회 가능): [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md)
 
 ## 요구사항
+
+REQ-STATS-001~021 은 실행 탭과 `/api/statistics/sop` 을 뺀 통계 API 에 적용한다. SOP 탭과 `/api/statistics/sop` 은 REQ-STATS-022~029 를 따른다. 기간 필터는 두 탭이 함께 쓴다.
 
 - REQ-STATS-001 WHEN 사용자가 통계 화면을 열면 THE SYSTEM SHALL 현재 워크스페이스의 워크플로우 실행 통계를 보여 준다. (원본: NAV-ST-01)
 - REQ-STATS-002 WHEN 사용자가 기간을 고르면 THE SYSTEM SHALL 그 기간의 실행 횟수와 성공·실패 비율을 보여 준다. (원본: NAV-ST-02)
@@ -55,6 +58,14 @@ etag: "sha256-e5cdc71328c983777d2a27edd7704dc62a4833ae9d153a629cab9d136c4c4f54"
 - REQ-STATS-019 WHEN 사용자가 JSON 내보내기를 고르면 THE SYSTEM SHALL 통계 요약 데이터를 JSON 파일로 내려준다. (원본: NAV-ST-07)
 - REQ-STATS-020 WHEN 통계 API 가 쿼리를 받으면 THE SYSTEM SHALL `period`·`workflowId`·`startDate`·`endDate` 를 camelCase 이름으로 받는다. (원본: 7-statistics §3)
 - REQ-STATS-021 WHEN `period` 가 `custom` 이면 THE SYSTEM SHALL `startDate`·`endDate` 로 집계 범위를 정한다. (원본: 7-statistics §2.1)
+- REQ-STATS-022 WHEN 사용자가 SOP 탭을 열면 THE SYSTEM SHALL 현재 워크스페이스에서 고른 기간의 SOP 제품 지표 전부와 지표 정의 버전을 보인다
+- REQ-STATS-023 WHEN 사용자가 SOP 탭에서 절차집을 고르면 THE SYSTEM SHALL 그 절차집의 턴만 집계하고 고르지 않으면 워크스페이스의 모든 절차집을 집계한다
+- REQ-STATS-024 WHEN SOP 통계를 집계하면 THE SYSTEM SHALL dry-run 실행을 빼고 리포트 명령 `report:sop-metrics` 와 같은 정의로 계산한다
+- REQ-STATS-025 IF SOP 지표에 분모나 표본이 없어 값이 비면 THE SYSTEM SHALL 0 과 다른 「값 없음」으로 보인다
+- REQ-STATS-026 WHEN 고른 기간에 미판정이 있으면 THE SYSTEM SHALL 미판정 건수를 위반 건수와 따로 보이고 위반이 0건이어도 문제가 없다고 표시하지 않는다
+- REQ-STATS-027 WHEN SOP 탭에 위반 목록을 보이면 THE SYSTEM SHALL 위반 종류와 실행 · 노드 실행 · 이벤트 id 만 싣고 항목에서 실행 상세로 이동하게 한다
+- REQ-STATS-028 IF SOP 통계의 사용자 지정 기간이 90일보다 길면 THE SYSTEM SHALL 400 `VALIDATION_ERROR` 로 거부한다
+- REQ-STATS-029 WHEN 사용자가 SOP 탭에서 내보내기를 고르면 THE SYSTEM SHALL 화면에 보이는 SOP 리포트를 JSON 파일로 내려준다
 
 ## 지표 정의
 
@@ -74,6 +85,8 @@ etag: "sha256-e5cdc71328c983777d2a27edd7704dc62a4833ae9d153a629cab9d136c4c4f54"
 
 ## 화면
 
+탭은 「실행」(기본)과 「SOP」 둘이다. 고른 탭은 주소의 쿼리 `tab=sop` 으로 남아 새로 고치거나 링크로 열어도 같다. 기간 필터는 두 탭이 함께 쓴다. 아래 표부터 [데이터 내보내기](#데이터-내보내기)까지는 실행 탭이다.
+
 | 영역 | 위치 | 들어가는 요소 | 동작 |
 | --- | --- | --- | --- |
 | 머리 | 맨 위 | 제목, 기간 필터, 워크플로우 필터 | 필터를 바꾸면 모든 집계를 다시 불러온다 |
@@ -88,7 +101,8 @@ etag: "sha256-e5cdc71328c983777d2a27edd7704dc62a4833ae9d153a629cab9d136c4c4f54"
 | 필터 | 옵션 |
 | --- | --- |
 | 기간 | 오늘(`1d`), 최근 7일(`7d`, 기본), 최근 30일(`30d`), 최근 90일(`90d`). 프리셋 버튼과 사용자 지정 범위 선택기를 모두 제공한다. 백엔드 `QueryStatisticsDto` 의 `period` 는 `1d`·`7d`·`30d`·`90d`·`custom` 이다. `custom` 은 `startDate`·`endDate` 와 함께 쓴다 |
-| 워크플로우 | 전체 또는 특정 워크플로우 |
+| 워크플로우 | 전체 또는 특정 워크플로우. 실행 탭에만 있다 |
+| 절차집 | 전체 또는 특정 절차집. SOP 탭에서 워크플로우 필터 자리에 둔다 |
 
 ### 요약 카드
 
@@ -133,6 +147,25 @@ etag: "sha256-e5cdc71328c983777d2a27edd7704dc62a4833ae9d153a629cab9d136c4c4f54"
 | CSV | 원문은 실행 내역의 행 단위 원시 데이터로 정한다. 현재 구현과 정의가 갈린다. [미결 사항](#미결-사항) 참조 |
 | JSON | 통계 요약 데이터. 현재 구현은 요약·일자별 추이·워크플로우별 실패 집계·상위 워크플로우를 한 파일(`statistics-<period>.json`)에 담는다 |
 
+### SOP 탭
+
+SOP 에이전트 노드의 운영 품질을 보인다. 지표의 정의와 기간에 넣는 규칙은 [제품 지표](../CLE-SOP/CLE-SOP-EVAL-METRIC.md#제품-지표)가 정한다. 화면은 API 가 돌려준 값을 다시 계산하지 않고 표시만 한다.
+
+| 영역 | 내용 |
+| --- | --- |
+| 1단계 위반 | 위반 건수 합계와 종류별 건수. 1건이라도 있으면 경고로 표시한다. 미판정이 있으면 건수를 옆에 따로 보이고 「판정하지 못한 이벤트가 있어 0건으로 볼 수 없다」는 안내를 붙인다 |
+| 요약 카드 | 대화 수(끝난 대화 수), 자동 완결률, 확인 없는 상태 변경 비율(절차 준수율의 계산값), 범위 밖 비율, AI 작성 값 비율, 대화당 비용. 비율은 분자 · 분모도 함께 보인다. 비용이 비어 있는 LLM 호출이 있으면 그 수를 함께 보인다 |
+| 처리 넘김 사유 | 사유별 대화 수와 끝난 대화 대비 비율. 사유 이름은 절차 추적 탭과 같은 라벨을 쓴다 |
+| 도구 호출 | 도구 계약 · operation 별 호출 수, 실패율, 에러 분류별 실패 수, p95 지연 |
+| 위반 목록 | 위반 종류와 실행 · 노드 실행 · 이벤트 id. 최대 200건이고 넘으면 잘렸다고 표시한다. 항목을 누르면 그 실행의 상세로 이동한다. 고객 식별값과 인자 값은 싣지 않는다 |
+| 집계 기준 | 실제로 집계한 시작 · 끝 시각, 지표 정의 버전, dry-run 실행을 뺐다는 안내. 지운 필드 때문에 지표에서 뺀 것이 있으면 그 수 |
+
+- **값 없음**: 분모가 0 인 비율과 표본이 없는 지연 · 비용은 「—」로 보인다. 0% 나 0ms 로 바꾸지 않는다.
+- **빈 기간**: 기간에 대화가 없으면 지표 대신 빈 상태 안내를 보인다.
+- **기간**: 최대 90일이다. 프리셋은 모두 이 안이다. 사용자 지정 범위가 90일보다 길면 화면이 조회하지 않고 안내한다. 사용자 지정 범위의 시작일과 종료일은 실행 탭과 같이 그 날 0시(UTC)로 읽는다. 그래서 종료일 당일은 집계에 들지 않는다.
+- **내보내기**: SOP 탭에서는 화면이 받은 리포트를 `sop-metrics-<period>.json` 으로 저장한다. CSV 는 없다. 실행 탭의 통계 데이터를 내려주지 않는다.
+- **권한**: 다른 통계와 같다. 워크스페이스 멤버면 누구나 본다.
+
 ## API
 
 모든 응답은 공통 응답 봉투(`{ "data": ... }`)로 감싼다([HTTP API 규약](../CLE-API/CLE-API-CONV.md)).
@@ -147,8 +180,17 @@ etag: "sha256-e5cdc71328c983777d2a27edd7704dc62a4833ae9d153a629cab9d136c4c4f54"
 | GET | `/api/statistics/llm-usage/summary` | LLM 토큰 사용량 요약. 모델 프로바이더 × 모델별 합계와 추정 비용 |
 | GET | `/api/statistics/llm-usage/timeseries` | LLM 토큰 사용량 시계열. 일자 × 모델 프로바이더별. 응답 `data` 는 `LlmUsageTimeseriesItemDto` 배열이다(`{ items: [...] }` 래퍼 없음) |
 | GET | `/api/statistics/export` | 데이터 내보내기(쿼리 `format=csv` 또는 `json`) |
+| GET | `/api/statistics/sop` | SOP 제품 지표 리포트. 리포트 명령 `report:sop-metrics` 의 출력과 같은 구조다 |
 
-모든 엔드포인트는 쿼리 파라미터 `QueryStatisticsDto`(`period`·`workflowId`·`startDate`·`endDate`)를 함께 쓴다. `workflow_id` 가 아니라 camelCase `workflowId` 다.
+`/sop` 을 뺀 엔드포인트는 쿼리 파라미터 `QueryStatisticsDto`(`period`·`workflowId`·`startDate`·`endDate`)를 함께 쓴다. `workflow_id` 가 아니라 camelCase `workflowId` 다.
+
+`/sop` 은 `period`·`startDate`·`endDate`·`procedureBookId`(UUID)를 받는다. 다른 엔드포인트와 규칙이 다른 점은 다음과 같다.
+
+- `workflowId` 는 받지 않는다. 보내면 400 `VALIDATION_ERROR` 다.
+- `period=custom` 의 범위가 90일보다 길면 400 `VALIDATION_ERROR`(`details[].field='startDate'`, `details[].code='INVALID_FIELD'`)다.
+- 집계 구간은 시작 시각을 넣고 끝 시각을 뺀다([제품 지표](../CLE-SOP/CLE-SOP-EVAL-METRIC.md#제품-지표)). 실제로 쓴 시각을 응답의 `scope.from`·`scope.to` 에 싣는다.
+- `procedureBookId` 가 없는 절차집이나 다른 워크스페이스의 절차집이면 에러가 아니라 대화 0건인 리포트를 돌려준다. 두 경우를 구분하지 않는다.
+
 
 ## 읽는 데이터
 
@@ -160,6 +202,7 @@ etag: "sha256-e5cdc71328c983777d2a27edd7704dc62a4833ae9d153a629cab9d136c4c4f54"
 | `node_execution` | 노드별 실행 횟수·평균 전체 경과·에러율 |
 | `llm_usage_log` | 모델·기간별 토큰과 비용([LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md)) |
 | `workflow` | 워크스페이스 범위 필터와 워크플로우 이름 join |
+| `sop_trace_event` | SOP 제품 지표([제품 지표](../CLE-SOP/CLE-SOP-EVAL-METRIC.md#제품-지표)). dry-run 은 `execution.dry_run` 으로 가리고 비용은 `llm_usage_log` 에서 더한다 |
 
 `integration` 테이블은 읽지 않는다. 같은 실행 수와 LLM 사용량을 OTel 메트릭으로도 볼 수 있지만 역할이 다르다. 통계 API 가 제품 분석과 과거 추세의 기준이다([로깅과 헬스 체크](CLE-OBS-LOGGING.md)).
 
@@ -171,6 +214,7 @@ etag: "sha256-e5cdc71328c983777d2a27edd7704dc62a4833ae9d153a629cab9d136c4c4f54"
 
 - `codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx`
 - `codebase/backend/src/modules/statistics/**`
+- SOP 지표 계산: [제품 지표 「구현 위치」](../CLE-SOP/CLE-SOP-EVAL-METRIC.md#구현-위치)
 
 ## Rationale
 
@@ -225,3 +269,19 @@ LLM 토큰 사용량 위젯에는 집계 축이 다른 두 뷰가 있다. 표는
 - 기각한 대안: 「평균 실행 시간」을 유지한다. 입력 대기 노드는 대기 시간이 들어가서 실행 화면의 「실행 시간」과 기준이 갈린다.
 - 기각한 대안: 값을 순수 실행 시간으로 바꾼다. 노드 실행 기록에는 입력 대기를 뺀 시간을 따로 저장하지 않아서 새 컬럼과 측정 코드가 필요하다.
 - 컨테이너(Loop · ForEach · Map)와 Parallel 노드의 `duration_ms` 는 2026-11-15 부터 본문 · 병렬 분기까지 포함한 노드 전체 시간이다(NERV Task CLE-T-JXD0W5, [컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md#노드-실행-행은-본문이-끝난-뒤-한-번-마감한다)). 그 전 실행의 행은 핸들러 실행 시간이라 기간에 걸친 평균은 섞인 값이다.
+
+### SOP 지표는 통계 화면의 탭으로 두고 요청할 때 계산한다
+
+결정일: 2026-12-25
+
+- **자리**: SOP 지표는 기간을 골라 추세와 품질을 보는 화면이라 통계와 쓰임이 같다. 기간 필터와 조회 권한도 그대로 쓴다. 다만 집계 단위가 워크플로우가 아닌 절차집이라 탭을 나누고 필터를 바꾼다.
+- **엔드포인트 하나**: 이 문서는 축이 다른 집계의 엔드포인트를 나눈다([LLM 사용량 API](#llm-사용량-api-를-summary-와-timeseries-두-엔드포인트로-나눈다)). SOP 지표는 하나로 둔다. 모든 지표가 같은 이벤트를 한 번 읽어 나오므로 나누면 같은 조회를 되풀이한다. 응답을 리포트 명령과 같은 구조로 두면 두 값이 갈리지 않는지 그대로 대조할 수 있다.
+- **요청 시 계산과 90일 상한**: 위의 [사전 집계 테이블을 두지 않는다](#사전-집계-테이블을-두지-않는다)를 따른다. 잰 시간과 다시 검토할 기준은 [제품 지표의 결정](../CLE-SOP/CLE-SOP-EVAL-METRIC.md#지표는-요청할-때-계산하고-기간에-상한을-둔다)에 있다.
+- **지표 이름**: 정의 문서의 「절차 준수율」은 위반 쪽으로 세어 0 이 가장 좋은 값이다. 화면에 그 이름과 0% 를 함께 보이면 하나도 지키지 않았다고 읽히므로 「확인 없는 상태 변경 비율」로 보인다.
+- **미판정**: 미판정이 있는 기간은 위반 0건 기준을 채운 것으로 보지 않는다([1단계 위반](../CLE-SOP/CLE-SOP-EVAL-METRIC.md#1단계-위반)). 0건만 크게 보이면 문제가 없다고 읽히므로 따로 보인다.
+- **없는 절차집에 빈 리포트를 준다**: 이 값은 저장하지 않는 조회 필터다. 집계는 늘 워크스페이스로 먼저 거르므로 다른 워크스페이스의 데이터가 나오지 않는다. `workflowId` 필터도 없는 워크플로우면 0건을 돌려준다.
+
+기각한 대안:
+
+- SOP 전용 메뉴를 새로 만든다. 기간 필터와 내보내기를 한 벌 더 만들어야 하고 통계와 자리가 나뉜다.
+- 내보내기를 서버의 `/export` 에 더한다. 화면이 이미 같은 리포트를 받았으므로 몇 초 걸리는 계산을 한 번 더 하게 된다.

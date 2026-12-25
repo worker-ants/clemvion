@@ -3,19 +3,21 @@ title: "알림 설정"
 title_en: "Notification settings"
 section: "07-workspace-and-team"
 order: 5
-summary: "알림 종류별로 벨과 이메일을 켜고 끄는 방법, 끌 수 없는 알림, 하루 한 번 받는 일일 요약 메일을 안내해요."
-summary_en: "Learn how to turn bell and email notifications on or off per type, which notifications can't be turned off, and how the daily digest email works."
-spec: ["CLE-OBS-NOTIFY-SETTINGS"]
+summary: "알림 종류별로 벨과 이메일을 켜고 끄는 방법, 끌 수 없는 알림, 하루 한 번 받는 일일 요약 메일, 알림 규칙을 만드는 방법을 안내해요."
+summary_en: "Learn how to turn bell and email notifications on or off per type, which notifications can't be turned off, how the daily digest email works, and how to create alert rules."
+spec: ["CLE-OBS-NOTIFY-SETTINGS", "CLE-OBS-NOTIFY-RULES"]
 code: [
   "codebase/frontend/src/app/(main)/w/[slug]/profile/page.tsx",
   "codebase/frontend/src/app/(main)/w/[slug]/profile/notifications/notification-settings-panel.tsx",
   "codebase/backend/src/modules/notifications/jobs/notification-digest.service.ts",
   "codebase/backend/src/modules/notifications/jobs/notification-digest.constants.ts",
   "codebase/backend/src/modules/mail/mail.service.ts",
+  "codebase/frontend/src/app/(main)/w/[slug]/profile/alerts/page.tsx",
+  "codebase/backend/src/modules/alerts/alerts-evaluator.service.ts",
 ]
 ---
 
-이 페이지에서는 알림을 벨과 이메일로 나눠 켜고 끄는 방법과, 하루 한 번 받는 일일 요약 메일을 설명해요.
+이 페이지에서는 알림을 벨과 이메일로 나눠 켜고 끄는 방법과, 하루 한 번 받는 일일 요약 메일을 설명해요. 지표가 임계값을 넘을 때 알려 주는 [알림 규칙](#알림-규칙-만들기)도 다뤄요.
 
 ## 알림 설정 화면 열기
 
@@ -71,7 +73,7 @@ code: [
 - 통합 조치 필요
 
 <Callout type="note">
-  알림 규칙은 [알림 규칙](/profile/alerts) 화면에서 직접 만들고 지워요. 이 화면의 토글과는 따로 동작해요.
+  알림 규칙은 관리자 이상이 [알림 규칙](/profile/alerts) 화면에서 만들고 지워요. 방법은 [알림 규칙 만들기](#알림-규칙-만들기)를 보세요. 이 화면의 토글과는 따로 동작해요.
 </Callout>
 
 ## 일일 요약 메일
@@ -93,3 +95,37 @@ code: [
 <Callout type="tip">
   이메일이 너무 많이 온다면 실행 · 스케줄 이메일은 끄고 벨은 켜 둔 채 일일 요약만 켜 보세요. 실시간으로는 벨에서 확인하고, 메일은 하루에 한 통만 받아요.
 </Callout>
+
+## 알림 규칙 만들기
+
+알림 규칙은 정한 지표가 임계값을 넘으면 워크스페이스 관리자 이상에게 앱 안 알림을 보내요. 규칙 목록은 멤버 누구나 보고, 만들기와 지우기 · 켜고 끄기는 관리자 이상만 해요.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/app/(main)/w/[slug]/profile/alerts/page.tsx"
+  symbol="AlertsPage"
+  describes="알림 규칙 화면 — 새 규칙 폼과 규칙 목록"
+/>
+
+<Steps>
+<Step>[알림 규칙](/profile/alerts) 화면을 열어요.</Step>
+<Step>**새 규칙**에서 유형을 골라요. SOP 유형을 고르면 대상 절차집도 고를 수 있어요. 비워 두면(**모든 절차집**) 워크스페이스 전체를 살펴요.</Step>
+<Step>임계값과 윈도우(평가 기간)를 적어요. 윈도우는 `PT1H`(1시간) · `P1D`(1일) 같은 ISO 8601 기간으로 적어요. 형식이 틀리면 1시간으로 평가해요.</Step>
+<Step>**만들기**를 눌러요.</Step>
+</Steps>
+
+<FieldTable rows={[
+  { name: "실패율 (%)", type: "유형", required: "-", description: "실행 가운데 실패한 비율이에요. 실행이 5건보다 적으면 평가하지 않아요." },
+  { name: "평균 전체 경과 (ms)", type: "유형", required: "-", description: "완료한 실행의 평균 전체 경과예요." },
+  { name: "LLM 비용 (USD/일)", type: "유형", required: "-", description: "윈도우 안에서 쓴 LLM 비용의 합이에요." },
+  { name: "SOP 위반 건수", type: "유형", required: "-", description: "1단계 위반 건수예요. 임계값 기본값은 0이라 하나라도 있으면 알려요. 미판정은 세지 않으니 [통계](/statistics) 화면의 SOP 탭에서 확인해요." },
+  { name: "SOP 도구 호출 실패율 (%)", type: "유형", required: "-", description: "도구 호출 가운데 실패한 비율이에요. 임계값 기본값은 10이고 호출이 5건보다 적으면 평가하지 않아요." }
+]} />
+
+- 규칙은 5분마다 평가해요. 값이 임계값보다 커야 알리고 같으면 알리지 않아요.
+- 알림이 간 뒤 윈도우 길이만큼은 같은 규칙이 다시 알리지 않아요.
+- SOP 유형의 윈도우는 최대 7일(`P7D`)이에요.
+- 목록의 **대상** 열에서 규칙이 살피는 범위를 확인해요. 상태 배지를 누르면 켜고 끄고, 휴지통 버튼을 누르면 확인 창 없이 바로 지워요.
+- 절차집을 지우면 그 절차집으로 좁힌 알림 규칙도 함께 지워져요.
+
+SOP 지표의 뜻은 [통계에서 SOP 지표 보기](/docs/06-integrations-and-config/procedure-books#통계에서-sop-지표-보기)를 보세요.

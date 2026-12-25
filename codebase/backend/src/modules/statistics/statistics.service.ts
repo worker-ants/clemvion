@@ -6,6 +6,7 @@ import { Execution } from '../executions/entities/execution.entity';
 import { NodeExecution } from '../node-executions/entities/node-execution.entity';
 import { LlmUsageLog } from '../llm/entities/llm-usage-log.entity';
 import { QueryStatisticsDto } from './dto/query-statistics.dto';
+import { resolveStatisticsDateRange } from './statistics-date-range';
 
 export interface StatisticsSummary {
   totalExecutions: number;
@@ -82,7 +83,7 @@ export class StatisticsService {
     workspaceId: string,
     query: QueryStatisticsDto,
   ): Promise<StatisticsSummary> {
-    const { startDate, endDate } = this.resolveDateRange(query);
+    const { startDate, endDate } = resolveStatisticsDateRange(query);
 
     const qb = this.executionRepository
       .createQueryBuilder('e')
@@ -146,7 +147,7 @@ export class StatisticsService {
     workspaceId: string,
     query: QueryStatisticsDto,
   ): Promise<ExecutionsByPeriod[]> {
-    const { startDate, endDate } = this.resolveDateRange(query);
+    const { startDate, endDate } = resolveStatisticsDateRange(query);
 
     const qb = this.executionRepository
       .createQueryBuilder('e')
@@ -177,7 +178,7 @@ export class StatisticsService {
     workspaceId: string,
     query: QueryStatisticsDto,
   ): Promise<ErrorStat[]> {
-    const { startDate, endDate } = this.resolveDateRange(query);
+    const { startDate, endDate } = resolveStatisticsDateRange(query);
 
     const qb = this.executionRepository
       .createQueryBuilder('e')
@@ -210,7 +211,7 @@ export class StatisticsService {
     workspaceId: string,
     query: QueryStatisticsDto,
   ): Promise<TopWorkflow[]> {
-    const { startDate, endDate } = this.resolveDateRange(query);
+    const { startDate, endDate } = resolveStatisticsDateRange(query);
 
     const results = await this.executionRepository
       .createQueryBuilder('e')
@@ -253,7 +254,7 @@ export class StatisticsService {
       return [];
     }
 
-    const { startDate, endDate } = this.resolveDateRange(query);
+    const { startDate, endDate } = resolveStatisticsDateRange(query);
 
     const results = await this.nodeExecutionRepository
       .createQueryBuilder('ne')
@@ -333,7 +334,7 @@ export class StatisticsService {
     workspaceId: string,
     query: QueryStatisticsDto,
   ): Promise<LlmUsageSummary> {
-    const { startDate, endDate } = this.resolveDateRange(query);
+    const { startDate, endDate } = resolveStatisticsDateRange(query);
 
     const qb = this.llmUsageLogRepository
       .createQueryBuilder('u')
@@ -419,7 +420,7 @@ export class StatisticsService {
     workspaceId: string,
     query: QueryStatisticsDto,
   ): Promise<LlmUsageTimePoint[]> {
-    const { startDate, endDate } = this.resolveDateRange(query);
+    const { startDate, endDate } = resolveStatisticsDateRange(query);
 
     const qb = this.llmUsageLogRepository
       .createQueryBuilder('u')
@@ -456,36 +457,6 @@ export class StatisticsService {
       totalTokens: Number(row.totalTokens) || 0,
       costUsd: row.costUsd === null ? null : Number(row.costUsd),
     }));
-  }
-
-  private resolveDateRange(query: QueryStatisticsDto): {
-    startDate: Date;
-    endDate: Date;
-  } {
-    const endDate = query.endDate ? new Date(query.endDate) : new Date();
-
-    if (query.period === 'custom' && query.startDate) {
-      return { startDate: new Date(query.startDate), endDate };
-    }
-
-    const startDate = new Date(endDate);
-    switch (query.period) {
-      case '1d':
-        startDate.setDate(startDate.getDate() - 1);
-        break;
-      case '30d':
-        startDate.setDate(startDate.getDate() - 30);
-        break;
-      case '90d':
-        startDate.setDate(startDate.getDate() - 90);
-        break;
-      case '7d':
-      default:
-        startDate.setDate(startDate.getDate() - 7);
-        break;
-    }
-
-    return { startDate, endDate };
   }
 
   private buildSummary(raw: Record<string, unknown>): StatisticsSummary {

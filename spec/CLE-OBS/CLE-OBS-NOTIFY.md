@@ -2,21 +2,21 @@
 id: "CLE-OBS-NOTIFY"
 title: "알림"
 type: "feature"
-version: 13
+version: 15
 status: "approved"
-requirements: ["REQ-NOTIFY-001", "REQ-NOTIFY-002", "REQ-NOTIFY-003", "REQ-NOTIFY-004", "REQ-NOTIFY-005", "REQ-NOTIFY-006", "REQ-NOTIFY-007", "REQ-NOTIFY-008", "REQ-NOTIFY-009", "REQ-NOTIFY-010", "REQ-NOTIFY-011", "REQ-NOTIFY-012", "REQ-NOTIFY-013", "REQ-NOTIFY-014", "REQ-NOTIFY-015", "REQ-NOTIFY-016", "REQ-NOTIFY-017", "REQ-NOTIFY-018", "REQ-NOTIFY-019", "REQ-NOTIFY-020", "REQ-NOTIFY-021", "REQ-NOTIFY-022", "REQ-NOTIFY-023", "REQ-NOTIFY-024", "REQ-NOTIFY-025", "REQ-NOTIFY-026", "REQ-NOTIFY-027", "REQ-NOTIFY-028", "REQ-NOTIFY-029", "REQ-NOTIFY-030", "REQ-NOTIFY-031", "REQ-NOTIFY-032", "REQ-NOTIFY-033", "REQ-NOTIFY-034", "REQ-NOTIFY-035", "REQ-NOTIFY-036", "REQ-NOTIFY-037", "REQ-NOTIFY-038", "REQ-NOTIFY-039", "REQ-NOTIFY-040", "REQ-NOTIFY-041", "REQ-NOTIFY-042", "REQ-NOTIFY-043", "REQ-NOTIFY-044", "REQ-NOTIFY-045", "REQ-NOTIFY-046", "REQ-NOTIFY-047", "REQ-NOTIFY-048", "REQ-NOTIFY-049", "REQ-NOTIFY-050", "REQ-NOTIFY-051", "REQ-NOTIFY-052", "REQ-NOTIFY-053", "REQ-NOTIFY-054"]
+requirements: ["REQ-NOTIFY-001", "REQ-NOTIFY-002", "REQ-NOTIFY-003", "REQ-NOTIFY-004", "REQ-NOTIFY-005", "REQ-NOTIFY-006", "REQ-NOTIFY-007", "REQ-NOTIFY-008", "REQ-NOTIFY-009", "REQ-NOTIFY-010", "REQ-NOTIFY-011", "REQ-NOTIFY-012", "REQ-NOTIFY-013", "REQ-NOTIFY-014", "REQ-NOTIFY-015", "REQ-NOTIFY-016", "REQ-NOTIFY-017", "REQ-NOTIFY-018", "REQ-NOTIFY-019", "REQ-NOTIFY-020", "REQ-NOTIFY-021", "REQ-NOTIFY-022", "REQ-NOTIFY-023", "REQ-NOTIFY-024", "REQ-NOTIFY-025", "REQ-NOTIFY-026", "REQ-NOTIFY-027", "REQ-NOTIFY-028", "REQ-NOTIFY-029", "REQ-NOTIFY-030", "REQ-NOTIFY-031", "REQ-NOTIFY-032", "REQ-NOTIFY-033", "REQ-NOTIFY-034", "REQ-NOTIFY-035", "REQ-NOTIFY-036", "REQ-NOTIFY-037", "REQ-NOTIFY-038", "REQ-NOTIFY-039", "REQ-NOTIFY-040", "REQ-NOTIFY-041", "REQ-NOTIFY-042", "REQ-NOTIFY-043", "REQ-NOTIFY-044", "REQ-NOTIFY-045", "REQ-NOTIFY-046", "REQ-NOTIFY-047", "REQ-NOTIFY-048", "REQ-NOTIFY-049", "REQ-NOTIFY-050", "REQ-NOTIFY-051", "REQ-NOTIFY-052", "REQ-NOTIFY-053", "REQ-NOTIFY-054", "REQ-NOTIFY-055", "REQ-NOTIFY-056", "REQ-NOTIFY-057", "REQ-NOTIFY-058", "REQ-NOTIFY-059", "REQ-NOTIFY-060", "REQ-NOTIFY-061"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "6b1da27ef1acae6e58f52eb70fd9a96cd081851d949d7cd74babbfff63f249ad"
+content_hash: "e23b680b2732a40aca73ae763c1679a193974f520701c7d63d48a4e14da80d04"
 read_as: "approved_fallback"
-task: "CLE-T-KD2AZ2"
+task: "CLE-T-4ZCVS4"
 source_paths: ["spec/1-data-model.md", "spec/2-navigation/9-user-profile.md", "spec/2-navigation/_layout.md", "spec/data-flow/8-notifications.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "fbf1687a83c497078aab2988c9d57a2e423674d1ed12435ffcc9da9d589150e1"
-etag: "sha256-66e382724ad4fbc1694d9e31b60cd5b4643196343365a212a665d5b82e1a303c"
+mirror_sha256: "45355b71181bbd4419d55b8d5c63614d0a9a63709f3573961a1baf31c1ab32c5"
+etag: "sha256-27b7cfe4f7efd9ccd93b2d008cb55220fceb19f27dbdf154f7035ff2f504f641"
 ---
-> 구현 상태: 부분 구현 · 원문: `spec/data-flow/8-notifications.md`, `spec/2-navigation/9-user-profile.md` (§5 알림 설정, §6.2 알림 API, §6.3 알림 규칙 API), `spec/2-navigation/_layout.md` (§3.1 알림 벨, §3.2 알림 설정 항목), `spec/data-flow/9-observability.md` (§1.3·§2.1·§3 알림 규칙 평가와 관련 Rationale), `spec/1-data-model.md` (§2.19, §2.25, Rationale "alert_rule 을 §2.25 로 등재") · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 부분 구현 · 원문: `spec/data-flow/8-notifications.md`, `spec/2-navigation/9-user-profile.md`, `spec/2-navigation/_layout.md`, `spec/data-flow/9-observability.md`, `spec/1-data-model.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -79,7 +79,7 @@ etag: "sha256-66e382724ad4fbc1694d9e31b60cd5b4643196343365a212a665d5b82e1a303c"
 - REQ-NOTIFY-040 WHEN 관리자 미만이 알림 규칙 화면을 보면 THE SYSTEM SHALL 생성 폼과 활성 토글·삭제 버튼을 숨기고 활성 상태를 읽기 전용 배지로 보인다. (원본: 9-user-profile §5.4)
 - REQ-NOTIFY-041 IF 관리자 미만이 알림 규칙을 만들거나 고치거나 지우려 하면 THE SYSTEM SHALL 거부한다. (원본: 9-user-profile §6.3)
 - REQ-NOTIFY-042 IF 수정·삭제할 알림 규칙이 현재 워크스페이스에 없으면 THE SYSTEM SHALL 404 `ALERT_RULE_NOT_FOUND` 로 거부한다. (원본: 9-user-profile §6.3)
-- REQ-NOTIFY-043 WHEN 알림 규칙에 워크플로우를 지정하지 않으면 THE SYSTEM SHALL 워크스페이스 전체를 감시한다. (원본: 9-user-profile §6.3)
+- REQ-NOTIFY-043 WHEN 알림 규칙에 워크플로우를 지정하지 않으면 THE SYSTEM SHALL 워크스페이스 전체를 감시한다(예외: REQ-NOTIFY-058). (원본: 9-user-profile §6.3)
 - REQ-NOTIFY-044 WHEN 5분 주기가 돌아오면 THE SYSTEM SHALL 켜진 알림 규칙 전체를 한 번에 평가한다. (원본: NF-OB-05, data-flow/9 §1.3)
 - REQ-NOTIFY-045 WHILE 서버 인스턴스가 여럿인 동안 THE SYSTEM SHALL 알림 규칙 평가 반복 작업을 하나만 등록해 전역에서 한 번 실행한다. (원본: data-flow/9 §1.3)
 - REQ-NOTIFY-046 WHEN 규칙의 관측값이 임계치보다 크면 THE SYSTEM SHALL 워크스페이스 관리자에게 `alert_<type>` 알림을 보내고 `last_triggered_at` 을 갱신한다. (원본: data-flow/9 §1.3)
@@ -91,6 +91,13 @@ etag: "sha256-66e382724ad4fbc1694d9e31b60cd5b4643196343365a212a665d5b82e1a303c"
 - REQ-NOTIFY-052 IF 스케줄의 연결 트리거가 가리키는 워크플로우가 스케줄의 워크스페이스에 없어 Cron 발사를 건너뛰면 THE SYSTEM SHALL REQ-NOTIFY-008 의 `schedule_failed` 알림을 보내지 않는다.
 - REQ-NOTIFY-053 IF 일일 요약을 켠 사용자에게 직전 24시간의 요약 대상 알림 행이 없으면 THE SYSTEM SHALL 그 사용자에게 요약 이메일을 보내지 않는다.
 - REQ-NOTIFY-054 WHEN 일일 요약을 모으면 THE SYSTEM SHALL 채널과 닫힘 여부와 상관없이 직전 24시간에 저장된 알림 행만 모으고 인앱과 이메일을 모두 꺼서 행이 없는 유형은 요약에 넣지 않는다.
+- REQ-NOTIFY-055 WHEN `sop_violation` 규칙을 평가하면 THE SYSTEM SHALL 평가 기간의 SOP 1단계 위반 건수를 관측값으로 쓴다
+- REQ-NOTIFY-056 WHEN `sop_tool_failure_rate` 규칙을 평가하면 THE SYSTEM SHALL 평가 기간의 SOP 도구 호출 가운데 실패한 호출의 비율(%)을 관측값으로 쓴다
+- REQ-NOTIFY-057 IF `sop_tool_failure_rate` 규칙의 평가 기간 안 도구 호출이 5건 미만이면 THE SYSTEM SHALL 그 규칙의 평가를 건너뛴다
+- REQ-NOTIFY-058 WHEN SOP 유형 규칙에 절차집을 지정하면 THE SYSTEM SHALL 그 절차집의 턴만 세고 지정하지 않으면 워크스페이스의 모든 절차집을 센다
+- REQ-NOTIFY-059 IF 알림 규칙에 유형과 맞지 않는 대상이나 현재 워크스페이스에 없는 절차집을 지정하면 THE SYSTEM SHALL 400 `VALIDATION_ERROR` 로 거부한다
+- REQ-NOTIFY-060 IF SOP 유형 규칙의 평가 기간이 7일보다 길면 THE SYSTEM SHALL 400 `VALIDATION_ERROR` 로 거부한다
+- REQ-NOTIFY-061 WHEN 절차집을 지우면 THE SYSTEM SHALL 그 절차집으로 좁힌 알림 규칙도 함께 지운다
 
 ## 하위 문서
 
@@ -98,11 +105,11 @@ etag: "sha256-66e382724ad4fbc1694d9e31b60cd5b4643196343365a212a665d5b82e1a303c"
 | --- | --- | --- |
 | [알림 — 벨 · 읽음과 닫기 · API · 데이터](CLE-OBS-NOTIFY-INBOX.md) | 벨과 팝오버, 딥링크, 읽음과 닫기, 알림 API, `Notification` 엔티티, 외부 의존 | REQ-NOTIFY-013, 014, 016 ~ 031 |
 | [알림 — 알림 설정과 이메일](CLE-OBS-NOTIFY-SETTINGS.md) | 유형별 인앱 · 이메일 토글과 채널 계산, 일일 요약, 수신 거부 링크, 알림 설정 화면, 팀 초대 이메일의 책임 | REQ-NOTIFY-011, 032 ~ 038, 053, 054 |
-| [알림 — 알림 규칙](CLE-OBS-NOTIFY-RULES.md) | 화면·API·평가와 `AlertRule` 엔티티 | REQ-NOTIFY-039 ~ 051 |
+| [알림 — 알림 규칙](CLE-OBS-NOTIFY-RULES.md) | 화면·API·평가와 `AlertRule` 엔티티 | REQ-NOTIFY-039 ~ 051, 055 ~ 061 |
 
 ## 알림 유형
 
-`Notification.type` 은 아래 열 가지 값이다. DB CHECK 제약은 V052 에서 만들었고 V070 이 `alert_*` 세 값을 넣어 열 개로 다시 정의했다. 상태 "구현됨" 은 코드가 실제로 그 유형의 행을 저장한다는 뜻이다. "미구현" 은 CHECK 제약에는 있지만 아직 어떤 코드도 저장하지 않는 유형이다.
+`Notification.type` 은 아래 열두 가지 값이다. DB CHECK 제약의 지금 정의는 V162 이고 기존 행 검증은 V163 이다. 상태 "구현됨" 은 코드가 실제로 그 유형의 행을 저장한다는 뜻이다. "미구현" 은 CHECK 제약에는 있지만 아직 어떤 코드도 저장하지 않는 유형이다.
 
 | 유형 | 상태 | 발사원 | 발사 조건 | 수신자 | 알림 채널 | 딥링크 대상 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -110,8 +117,8 @@ etag: "sha256-66e382724ad4fbc1694d9e31b60cd5b4643196343365a212a665d5b82e1a303c"
 | `schedule_failed` | 구현됨 | `ScheduleRunnerService.dispatchScheduleFailedNotification` | 스케줄이 실행을 **시작하지 못함**(파라미터 해석·큐 등록 실패). 시작된 실행의 이후 실패는 `execution_failed` 가 맡는다. 워크플로우가 스케줄의 워크스페이스에 없어 건너뛴 발사는 보내지 않는다(REQ-NOTIFY-052). 수신자인 워크플로우 작성자가 다른 워크스페이스 사람이기 때문이다([스케줄 「다른 워크스페이스의 워크플로우」](../CLE-TRIG/CLE-TRIG-SCHEDULE.md#다른-워크스페이스의-워크플로우)) | 워크플로우 작성자(`createdBy`). 없으면 건너뛴다 | 기본 `both`. 수신자 설정으로 계산한다([채널 계산](CLE-OBS-NOTIFY-SETTINGS.md#채널-계산)) | `workflow` / 워크플로우 ID |
 | `background_failed` | 구현됨 | `BackgroundExecutionProcessor`(`background-execution.processor.ts`) | `config.notifyOnFailure=true` 인 Background 본문 실패([Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md)) | 워크스페이스 관리자 전원(`findAdminUserIds`) | `in_app` | `workflow` / 워크플로우 ID. 본문 실행 귀속은 `background_run_id` 에 따로 담는다([데이터](CLE-OBS-NOTIFY-INBOX.md#notification)) |
 | `integration_expired` | 구현됨 | `IntegrationExpiryScanner`(`integration-expiry-scanner.service.ts`) | refresh token 이 없는 통합의 토큰 만료 7일·3일·당일 임계. 조건과 문구는 [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md) | [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md) | 기본 `in_app`. 인앱 키와 `integrationExpiryEmail` 로 계산한다([채널 계산](CLE-OBS-NOTIFY-SETTINGS.md#채널-계산)) | `integration` / 통합 ID |
-| `integration_action_required` | 구현됨 | `IntegrationActionRequiredNotifier.notify`(`integration-action-required-notifier.service.ts`) | 인증 실패(`auth_failed`), transport 3회 연속 실패(`network`), 권한 범위 부족(`insufficient_scope`). 인증 실패는 세 경로에서 나간다. API 호출(Cafe24·MakeShop 클라이언트의 401·403과 토큰 갱신 실패), 연결됨 통합을 `error(auth_failed)` 로 바꾼 OAuth 콜백 코드 교환 실패, MCP 도구 호출 인증 실패다. 설치 대기의 콜백 실패와 상태를 바꾸지 않는 콜백 실패는 보내지 않는다. 경로별 조건과 문구는 [통합 상태와 만료 알림 — 만료 스캐너와 알림 「조치 필요 알림」](../CLE-INT/CLE-INT-STATUS-SCAN.md#조치-필요-알림-integration_action_required) | [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md) | 같은 `integrationExpiryEmail` 토글로 계산(전용 토글 없음). 인앱은 끌 수 없다 | `integration` / 통합 ID |
-| `alert_failure_rate`, `alert_duration`, `alert_llm_cost` | 구현됨 | `AlertsEvaluatorService.dispatchBreach` | 알림 규칙 위반. 유형 값은 `alert_` + `AlertRule.type` 이다(`` `alert_${rule.type}` ``) | 워크스페이스 관리자 | 규칙 채널이 `email` 이면 `both`, 아니면 `in_app` | `resource_type='alert_rule'`. 딥링크 매핑이 없어 누르면 이동하지 않는다 |
+| `integration_action_required` | 구현됨 | `IntegrationActionRequiredNotifier.notify`(`integration-action-required-notifier.service.ts`) | 인증 실패(`auth_failed`), transport 3회 연속 실패(`network`), 권한 범위 부족(`insufficient_scope`). 인증 실패는 API 호출, OAuth 콜백 코드 교환, MCP 도구 호출 세 경로에서 나간다. 경로별 조건과 문구는 [통합 상태와 만료 알림 — 만료 스캐너와 알림 「조치 필요 알림」](../CLE-INT/CLE-INT-STATUS-SCAN.md#조치-필요-알림-integration_action_required) | [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md) | 같은 `integrationExpiryEmail` 토글로 계산(전용 토글 없음). 인앱은 끌 수 없다 | `integration` / 통합 ID |
+| `alert_failure_rate`, `alert_duration`, `alert_llm_cost`, `alert_sop_violation`, `alert_sop_tool_failure_rate` | 구현됨 | `AlertsEvaluatorService.dispatchBreach` | 알림 규칙의 임계치 초과. 유형 값은 `alert_` + `AlertRule.type` 이다(`` `alert_${rule.type}` ``) | 워크스페이스 관리자 | 규칙 채널이 `email` 이면 `both`, 아니면 `in_app` | `resource_type='alert_rule'`. 딥링크 매핑이 없어 누르면 이동하지 않는다 |
 | `team_invite` | 구현됨 | `WorkspaceInvitationsService.dispatchTeamInviteNotification` | 초대 대상 이메일이 이미 가입한 비멤버일 때 | 초대받은 사용자. 아직 그 워크스페이스 멤버가 아니라서 벨 조회는 이 유형만 워크스페이스 조건을 따르지 않는다([알림 API](CLE-OBS-NOTIFY-INBOX.md#알림-api)) | `in_app`. 이메일은 초대 링크 이메일이 맡는다([Rationale](CLE-OBS-NOTIFY-SETTINGS.md#팀-초대-알림은-인앱-채널로만-보낸다)) | `resource_id` 는 초대 ID. 누르면 그 초대의 수락 페이지로 이동 |
 | `marketplace_update` | 미구현 | (도입하면) 마켓플레이스 모듈 | 설치한 템플릿·에이전트의 새 버전([마켓플레이스 (구상)](../CLE-UI/CLE-UI-MARKET.md)) | — | 기본 인앱. 이메일은 도입할 때 opt-in 으로 둔다 | — |
 
@@ -192,12 +199,6 @@ sequenceDiagram
 - **(b) 받는 사람의 개인 워크스페이스로 저장**: 받는 사람이 다른 팀 워크스페이스를 보고 있으면 여전히 보이지 않는다. 초대와 무관한 워크스페이스에 행이 생기고 초대한 워크스페이스 삭제와의 연결도 끊긴다.
 
 사용자가 2026-11-20 조율 세션에서 (c)로 진행하라고 답했다. 딥링크 목적지는 NERV Task `CLE-T-86E38Q` 에서 초대 id 로 여는 수락 페이지로 정했다([초대](../CLE-ACCT/CLE-ACCT-WS-INVITE.md#초대-알림은-초대-id-로-수락-페이지를-연다)).
-
-### 조치 필요 알림의 계기를 세 경로로 맞췄다
-
-결정일: 2026-11-14
-
-알림 유형 표의 `integration_action_required` 행은 인증 실패 계기를 «토큰 갱신 실패» 하나로 적었다. 정본인 [통합 상태와 만료 알림 — 만료 스캐너와 알림 「조치 필요 알림」](../CLE-INT/CLE-INT-STATUS-SCAN.md#조치-필요-알림-integration_action_required) 은 OAuth 콜백 코드 교환 실패와 MCP 도구 호출 인증 실패도 같은 알림을 보낸다고 적는다(NERV Task `CLE-T-MQSRDS` · `CLE-T-184JJD`). NERV Task `CLE-T-BDPE71` · `CLE-T-N121VD` 에서 행을 세 경로로 맞추고 조건과 문구는 정본으로 넘겼다. 발사 함수 이름도 구현 클래스(`IntegrationActionRequiredNotifier`)에 맞췄다. 알림 동작은 바뀌지 않았다.
 
 ### 이메일 실패는 경고만 남기고 재시도하지 않는다
 

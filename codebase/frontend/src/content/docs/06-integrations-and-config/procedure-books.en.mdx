@@ -343,7 +343,7 @@ Review approved versions in the **Version history** tab.
 
 The **Used by** tab lists workflows that have an SOP Agent node using this procedure book. Select one to open that workflow's editor.
 
-You cannot delete a procedure book that a workflow uses. Trying to do so points you to the **Used by** tab. Deleting removes all approved versions too and cannot be undone.
+You cannot delete a procedure book that a workflow uses. Trying to do so points you to the **Used by** tab. Deleting removes all approved versions, along with any [alert rules](/docs/07-workspace-and-team/notification-settings#create-alert-rules) that watch only this procedure book. This cannot be undone.
 
 ## Opening from the SOP Agent node
 
@@ -355,6 +355,52 @@ When you pick a procedure book in an SOP Agent node's settings panel, an **Open 
   symbol="BookSection"
   describes="Open in procedure books link in the SOP Agent node settings"
 />
+
+## View SOP metrics in Statistics
+
+The **SOP** tab on the [Statistics](/statistics) screen shows how SOP Agent conversations were handled. Any workspace member can view it. The screen has two tabs, **Runs** (default) and **SOP**, and selecting SOP keeps `?tab=sop` in the address.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx"
+  symbol="StatisticsPage"
+  describes="SOP tab on the statistics screen — period and procedure book filters, JSON export"
+/>
+
+<Steps>
+<Step>Open the **Statistics** item in the sidebar and select the **SOP** tab.</Step>
+<Step>Choose a period. Both tabs share the period filter.</Step>
+<Step>To look at one procedure book, pick it in the filter labeled **All procedure books**. It sits where the Runs tab has its workflow filter.</Step>
+</Steps>
+
+A period can cover up to 90 days. With **Custom**, the start and end dates are read as 00:00 UTC on those days. The end date itself is not counted, so to include your last day, set the end date one day later.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/statistics/sop-metrics-panel.tsx"
+  symbol="SopMetricsPanel"
+  describes="SOP tab body — stage 1 violations, summary cards, handoff reasons, tool calls, violation list, counting basis"
+/>
+
+<FieldTable rows={[
+  { name: "Stage 1 violations", type: "Area", required: "-", description: "Violations that should never happen. Shows the total, the count per kind, and undecided counts. The kinds are state changes run without confirmation, owner-only calls without an ownership check, and customer identity without a verified signature." },
+  { name: "Conversations", type: "Card", required: "-", description: "SOP conversations in the period and how many of them ended." },
+  { name: "Auto-completion rate", type: "Card", required: "-", description: "Share of ended conversations that ended as completed." },
+  { name: "Unconfirmed state change rate", type: "Card", required: "-", description: "Share of state-changing calls that ran without confirmation." },
+  { name: "Out-of-scope rate", type: "Card", required: "-", description: "Share of customer message turns left without a matching concept in the ontology." },
+  { name: "AI-written value rate", type: "Card", required: "-", description: "Share of tool arguments whose value the AI wrote itself." },
+  { name: "Cost per conversation", type: "Card", required: "-", description: "Average LLM cost of one conversation. LLM calls with no known cost are left out of the total and counted separately." },
+  { name: "Handoff reasons", type: "Table", required: "-", description: "Conversations per reason and their share of ended conversations." },
+  { name: "Tool calls", type: "Table", required: "-", description: "Calls, failure rate, failures by error class, and p95 latency for each tool contract and operation." },
+  { name: "Violation list", type: "Table", required: "-", description: "Shown when there are violations. It holds up to 200 items and says when it is cut off. Select a **Run** to open its details." },
+  { name: "How this is counted", type: "Area", required: "-", description: "The period, the metric definition version, and what was left out of a metric because the storage size limit dropped part of the record. Dry-run executions are left out." }
+]} />
+
+- If anything is **Undecided**, zero violations does not mean there is no problem. These are events that couldn't be checked because the storage size limit dropped part of their record.
+- A metric with no value shows `—` instead of 0.
+- **Export as JSON** saves the SOP metrics on screen as `sop-metrics-<period>.json`. The SOP tab has no CSV export.
+
+To get notified when violations or the tool call failure rate cross a limit, create an [alert rule](/docs/07-workspace-and-team/notification-settings#create-alert-rules).
 
 ## Tips & notes
 

@@ -3,10 +3,10 @@ title: "절차집"
 title_en: "Procedure books"
 section: "06-integrations-and-config"
 order: 13
-summary: "SOP 에이전트가 따를 절차집을 목록에서 찾고, 가져오기 · 검증 · 승인하고, 버전 이력과 사용처를 확인하는 방법을 설명해요."
-summary_en: "Find procedure books for the SOP Agent, import, check, and approve them, and review version history and usage."
-spec: ["CLE-SOP-BOOK-UI", "CLE-SOP-BOOK-UI-GRAPH"]
-code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx", "codebase/frontend/src/components/procedure-book/approve-dialog.tsx", "codebase/frontend/src/components/procedure-book/import-dialog.tsx", "codebase/frontend/src/components/procedure-book/procedure-editor.tsx", "codebase/frontend/src/components/procedure-book/editor-dialogs.tsx", "codebase/frontend/src/components/procedure-book/binding-editor.tsx", "codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx"]
+summary: "SOP 에이전트가 따를 절차집을 목록에서 찾고, 가져오기 · 검증 · 승인하고, 버전 이력 · 사용처 · SOP 지표를 확인하는 방법을 설명해요."
+summary_en: "Find procedure books for the SOP Agent, import, check, and approve them, and review version history, usage, and SOP metrics."
+spec: ["CLE-SOP-BOOK-UI", "CLE-SOP-BOOK-UI-GRAPH", "CLE-OBS-STATS", "CLE-SOP-EVAL-METRIC"]
+code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx", "codebase/frontend/src/components/procedure-book/approve-dialog.tsx", "codebase/frontend/src/components/procedure-book/import-dialog.tsx", "codebase/frontend/src/components/procedure-book/procedure-editor.tsx", "codebase/frontend/src/components/procedure-book/editor-dialogs.tsx", "codebase/frontend/src/components/procedure-book/binding-editor.tsx", "codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx", "codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx", "codebase/frontend/src/components/statistics/sop-metrics-panel.tsx"]
 ---
 
 이 페이지에서는 [절차집](/procedure-books) 화면에서 절차집을 만들고, 검증 · 승인하고, 버전 이력과 사용처를 확인하는 방법을 설명해요.
@@ -354,7 +354,7 @@ Cafe24 연결에 `mall.read_order` · `mall.write_order` · `mall.read_product` 
 
 **사용처** 탭에는 이 절차집을 고른 SOP 에이전트 노드가 있는 워크플로우가 나와요. 항목을 누르면 그 워크플로우의 편집기가 열려요.
 
-워크플로우가 쓰고 있는 절차집은 삭제할 수 없어요. 삭제하려고 하면 **사용처** 탭에서 확인하라는 안내가 나와요. 삭제하면 승인 버전도 모두 지워지고 되돌릴 수 없어요.
+워크플로우가 쓰고 있는 절차집은 삭제할 수 없어요. 삭제하려고 하면 **사용처** 탭에서 확인하라는 안내가 나와요. 삭제하면 승인 버전이 모두 지워지고 이 절차집만 살피는 [알림 규칙](/docs/07-workspace-and-team/notification-settings#알림-규칙-만들기)도 함께 지워져요. 삭제한 것은 되돌릴 수 없어요.
 
 ## SOP 에이전트 노드에서 열기
 
@@ -366,6 +366,52 @@ SOP 에이전트 노드의 설정 패널에서 절차집을 고르면 **절차�
   symbol="BookSection"
   describes="SOP 에이전트 노드 설정의 절차집 화면에서 열기 링크"
 />
+
+## 통계에서 SOP 지표 보기
+
+[통계](/statistics) 화면의 **SOP** 탭에서 SOP 에이전트 대화가 어떻게 처리됐는지 확인해요. 워크스페이스 멤버면 누구나 볼 수 있어요. 탭은 **실행**(기본)과 **SOP** 두 가지고, SOP 탭을 고르면 주소에 `?tab=sop` 이 남아요.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx"
+  symbol="StatisticsPage"
+  describes="통계 화면의 SOP 탭 — 기간 · 절차집 필터와 JSON 내보내기"
+/>
+
+<Steps>
+<Step>사이드바의 **통계** 메뉴를 누르고 **SOP** 탭을 골라요.</Step>
+<Step>기간을 골라요. 기간 필터는 두 탭이 함께 써요.</Step>
+<Step>한 절차집만 보려면 **모든 절차집**이라고 적힌 필터에서 절차집을 골라요. 실행 탭의 워크플로우 필터가 있는 자리예요.</Step>
+</Steps>
+
+기간은 최대 90일까지예요. **사용자 지정**의 시작일과 종료일은 그날 0시(UTC)로 읽어요. 종료일 당일은 집계에 들어가지 않으니 마지막 날까지 보려면 종료일을 하루 뒤로 잡아요.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/statistics/sop-metrics-panel.tsx"
+  symbol="SopMetricsPanel"
+  describes="SOP 탭 본문 — 1단계 위반 · 요약 카드 · 처리 넘김 사유 · 도구 호출 · 위반 목록 · 집계 기준"
+/>
+
+<FieldTable rows={[
+  { name: "1단계 위반", type: "영역", required: "-", description: "한 건도 없어야 하는 위반이에요. 합계, 종류별 건수, 미판정 건수를 보여줘요. 종류는 확인 없이 실행된 상태 변경, 소유권 확인 없이 호출된 소유자 도구, 서명 검증을 거치지 않은 고객 신원이에요." },
+  { name: "대화 수", type: "카드", required: "-", description: "기간 안의 SOP 대화 수와 그중 끝난 대화 수예요." },
+  { name: "자동 완결률", type: "카드", required: "-", description: "끝난 대화 가운데 완료로 끝난 대화의 비율이에요." },
+  { name: "확인 없는 상태 변경 비율", type: "카드", required: "-", description: "상태 변경 호출 가운데 확인 없이 실행된 호출의 비율이에요." },
+  { name: "범위 밖 비율", type: "카드", required: "-", description: "고객 메시지 턴 가운데 개념 체계에서 맞는 개념을 찾지 못한 채로 남은 턴의 비율이에요." },
+  { name: "AI 작성 값 비율", type: "카드", required: "-", description: "도구 인자 가운데 AI 가 직접 지어 넣은 값의 비율이에요." },
+  { name: "대화당 비용", type: "카드", required: "-", description: "대화 하나에 든 LLM 비용의 평균이에요. 비용을 알 수 없는 LLM 호출은 합계에서 빠지고 그 건수가 따로 보여요." },
+  { name: "처리 넘김 사유", type: "표", required: "-", description: "사유별 대화 수와 끝난 대화 대비 비율이에요." },
+  { name: "도구 호출", type: "표", required: "-", description: "도구 계약과 동작마다 호출 수, 실패율, 에러 분류별 실패, p95 지연을 보여줘요." },
+  { name: "위반 목록", type: "표", required: "-", description: "위반이 있을 때 보여요. 최대 200건이고 넘으면 잘렸다고 알려요. **실행**을 누르면 실행 상세로 이동해요." },
+  { name: "집계 기준", type: "영역", required: "-", description: "집계 기간, 지표 정의 버전, 저장 크기 한도로 기록 일부가 지워져 지표에서 뺀 수를 보여줘요. dry-run 실행은 집계에서 빼요." }
+]} />
+
+- **미판정**이 있으면 위반이 0건이어도 문제가 없다고 볼 수 없어요. 저장 크기 한도로 기록 일부가 지워져 판정하지 못한 이벤트예요.
+- 값이 없는 지표는 0 대신 「—」로 보여요.
+- **JSON으로 내보내기**를 누르면 화면에 보이는 SOP 지표를 `sop-metrics-<기간>.json` 파일로 저장해요. SOP 탭에는 CSV 내보내기가 없어요.
+
+위반 건수나 도구 호출 실패율이 기준을 넘을 때 알림을 받으려면 [알림 규칙](/docs/07-workspace-and-team/notification-settings#알림-규칙-만들기)을 만들어요.
 
 ## 팁 & 참고
 

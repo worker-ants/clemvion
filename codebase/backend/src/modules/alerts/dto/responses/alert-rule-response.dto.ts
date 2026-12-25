@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ALERT_RULE_TYPES } from '../../entities/alert-rule.entity';
 
 /** 알림 규칙 응답 DTO */
 export class AlertRuleDto {
@@ -12,7 +13,7 @@ export class AlertRuleDto {
 
   /** 규칙 타입 */
   @ApiProperty({
-    enum: ['failure_rate', 'duration', 'llm_cost'],
+    enum: ALERT_RULE_TYPES,
     example: 'failure_rate',
   })
   type: string;
@@ -46,6 +47,10 @@ export class AlertRuleDto {
   /** 감시 대상 워크플로우 UUID (null 이면 워크스페이스 전체) */
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   workflowId: string | null;
+
+  /** SOP 유형의 감시 대상 절차집 UUID (null 이면 워크스페이스의 모든 절차집. 다른 유형은 항상 null) */
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  procedureBookId: string | null;
 
   /** 활성화 여부 */
   @ApiProperty()

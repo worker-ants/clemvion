@@ -58,6 +58,12 @@ export function procedureBooksListQueryKey(params: ProcedureBookListParams) {
   return ["procedure-books", "list", params] as const;
 }
 
+/** 절차집을 고르는 자리(노드 설정 · 통계 필터 · 알림 규칙)의 목록. 백엔드 상한 100개를 이름순으로 한 번에 읽는다. */
+export const PROCEDURE_BOOK_OPTIONS_PARAMS: ProcedureBookListParams = {
+  limit: 100,
+  sort: "name",
+  order: "asc",
+};
 
 /**
  * 정의. 서버가 돌려주는 것은 정규형이다. 폼 편집은 CLE-SOP-BOOK-SCHEMA 의 키를 그대로 고쳐 보내고
