@@ -310,7 +310,7 @@ describe('compareTriple / satisfiesFloor (합성)', () => {
 
   it('#1049 시나리오를 합성 값으로 재현 — 56.x 는 통과, 66+(72.x) 는 실패', () => {
     // 합성 fixture — **사고 당시(eslint ^9.18.0)** 의 선언값이다. 지금 backend 선언은
-    // `^10.9.1` 이지만, 이 케이스가 고정하는 것은 "그때 왜 66+ 가 막혔는가" 라는 과거
+    // eslint 10 이지만, 이 케이스가 고정하는 것은 "그때 왜 66+ 가 막혔는가" 라는 과거
     // 시나리오이므로 현재값으로 갱신하지 않는다(갱신하면 재현이 사라진다).
     const backendFloor: SemverTriple = [9, 18, 0];
     const unicorn56Peer: SemverTriple = [8, 56, 0]; // eslint-plugin-unicorn 56.x 의 실제 peer
