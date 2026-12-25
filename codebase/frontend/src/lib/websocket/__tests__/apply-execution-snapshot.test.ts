@@ -2875,6 +2875,25 @@ describe("applyExecutionSnapshot — 같은 노드의 다음 입력 대기", () 
     }
   });
 
+  // 앞 노드가 넘긴 고객 메시지로 첫 턴을 돌리는 노드는 입력 대기 없이 재개 스냅샷부터 남긴다(CLE-NODE-SOP-CARRY).
+  // 턴 도중에 연 화면도 이 응답을 먼저 받는다.
+  it("입력 대기를 띄운 적 없는 화면이 턴을 처리하는 중인 응답을 받으면 입력을 받지 않고 다음 대기에서 연다", () => {
+    for (const status of ["idle", "running"] as const) {
+      state().reset();
+      useExecutionStore.setState({ executionId: "exec-1", status });
+
+      applyExecutionSnapshot(
+        snapshot({ turnCount: 0, phase: "resumed" }, "running"),
+      );
+      expect(state().waitingNodeId).toBe(NODE_ID);
+      expect(state().isWaitingAiResponse).toBe(true);
+
+      applyExecutionSnapshot(snapshot({ turnCount: 1, cards: [card("act-1")] }));
+      expect(config().pendingConfirmations).toEqual([card("act-1")]);
+      expect(state().isWaitingAiResponse).toBe(false);
+    }
+  });
+
   it("시작 시각이 같은 다른 노드 실행은 새 대기로 보지 않는다", () => {
     applyExecutionSnapshot(snapshot({ turnCount: 2, cards: [card("act-9")], rowId: "ne-2" }));
 

@@ -300,6 +300,12 @@ export function applyExecutionSnapshot(
           useExecutionStore.setState({ waitingInteractionType: waitType });
         }
 
+        // 대기를 띄운 적 없는 화면이 재개 스냅샷을 받았다. 앞 노드가 넘긴 메시지로 시작한 첫 턴이거나 턴 도중에 연
+        // 화면이다. 서버는 아직 입력을 받지 않으므로 다음 대기가 올 때까지 응답을 기다리는 것으로 둔다.
+        if (isAiResumedWaitingEnvelope(raw)) {
+          useExecutionStore.getState().setWaitingAiResponse(true);
+        }
+
         syncStoredConversation(waitingNode);
       } else if (interactionType === "buttons") {
         const btnConfig = isStructured
