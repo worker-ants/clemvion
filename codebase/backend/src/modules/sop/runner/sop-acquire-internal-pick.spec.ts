@@ -336,6 +336,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
         qty: 2,
       },
     );
+    expect(modified.state.cases[0].origin.discarded).toBeUndefined();
   });
 
   it('다음 턴에 보여 준 목록에서 고르면 같은 조회를 다시 불러 보이는 필드가 같은 원본 행에서 읽는다', async () => {
@@ -874,6 +875,7 @@ describe('내부용 필드를 읽는 필요 값의 기본값', () => {
       source: 'default',
       internal: true,
     });
+    expect(modified.state.cases[0].origin.discarded).toBeUndefined();
 
     // 이어서 확정하면 기본값 그대로 실행한다.
     await respond(env, modified, { decision: 'confirm' });

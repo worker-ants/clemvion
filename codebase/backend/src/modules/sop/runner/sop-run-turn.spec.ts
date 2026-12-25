@@ -1430,6 +1430,8 @@ describe('runTurn — 확인 카드', () => {
         value: '부산',
         source: 'user',
       });
+      // 덮지 않은 값은 연 메시지에서 다시 읽는 것도 막지 않는다. 고친 값만 남는다.
+      expect(second.state.cases[0].origin.discarded).toEqual(['주소']);
     },
   );
 
