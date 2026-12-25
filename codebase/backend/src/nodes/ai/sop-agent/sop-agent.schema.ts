@@ -19,7 +19,9 @@ import {
 /** `config.connections` 의 키. 키마다 그 서비스 유형의 통합 하나를 고른다. 목록의 정본은 `SOP_CONNECTION_SERVICES` 다. */
 export const SOP_AGENT_CONNECTION_KEYS = SOP_CONNECTION_SERVICES;
 
-const UNKNOWN_CONNECTION_KEY = `Unknown connection key. Use ${SOP_CONNECTION_SERVICES.slice(0, -1).join(', ')} or ${SOP_CONNECTION_SERVICES.at(-1)}.`;
+/** 화면 번역의 키라 원문 그대로 적는다(`backend-labels.test.ts`). 목록과 같은지는 `sop-agent.schema.spec.ts` 가 본다. */
+const UNKNOWN_CONNECTION_KEY =
+  'Unknown connection key. Use http, cafe24, makeshop, email or webhook.';
 
 /** 표현식을 평가하는 필드. 나머지 필드는 리터럴만 받는다(REQ-SOPNODE-008). */
 const EXPRESSION_FIELDS: ReadonlySet<string> = new Set(['model', 'replyModel']);
@@ -56,6 +58,8 @@ const CONNECTION_FIELDS = {
   http: connectionField('HTTP Connection', 2),
   cafe24: connectionField('Cafe24 Connection', 3),
   makeshop: connectionField('MakeShop Connection', 4),
+  email: connectionField('Email Connection', 5),
+  webhook: connectionField('Webhook Connection', 6),
 } satisfies Record<SopConnectionService, ReturnType<typeof connectionField>>;
 
 export const sopAgentNodeConfigSchema = z
@@ -70,23 +74,23 @@ export const sopAgentNodeConfigSchema = z
       .meta({ ui: { label: 'Procedure Book', widget: 'text', hidden: true } }),
     connections: z.object(CONNECTION_FIELDS).strict().nullish(),
     llmConfigId: optionalId({
-      ui: { label: 'LLM Provider', widget: 'llm-config-selector', order: 5 },
+      ui: { label: 'LLM Provider', widget: 'llm-config-selector', order: 7 },
     }),
     model: z
       .string()
       .nullish()
-      .meta({ ui: { label: 'Model', widget: 'text', order: 6 } }),
+      .meta({ ui: { label: 'Model', widget: 'text', order: 8 } }),
     replyLlmConfigId: optionalId({
       ui: {
         label: 'Reply LLM Provider',
         widget: 'llm-config-selector',
-        order: 7,
+        order: 9,
       },
     }),
     replyModel: z
       .string()
       .nullish()
-      .meta({ ui: { label: 'Reply Model', widget: 'text', order: 8 } }),
+      .meta({ ui: { label: 'Reply Model', widget: 'text', order: 10 } }),
     maxTransitionsPerTurn: z
       .number()
       .int()
@@ -94,7 +98,7 @@ export const sopAgentNodeConfigSchema = z
       .max(50)
       .default(10)
       .meta({
-        ui: { label: 'Max Transitions per Turn', widget: 'number', order: 9 },
+        ui: { label: 'Max Transitions per Turn', widget: 'number', order: 11 },
       }),
     maxTurns: z
       .number()
@@ -102,7 +106,7 @@ export const sopAgentNodeConfigSchema = z
       .min(0)
       .max(200)
       .default(30)
-      .meta({ ui: { label: 'Max Turns', widget: 'number', order: 10 } }),
+      .meta({ ui: { label: 'Max Turns', widget: 'number', order: 12 } }),
     toolTimeoutSec: z
       .number()
       .int()
@@ -110,7 +114,7 @@ export const sopAgentNodeConfigSchema = z
       .max(120)
       .default(30)
       .meta({
-        ui: { label: 'Tool Timeout (sec)', widget: 'number', order: 11 },
+        ui: { label: 'Tool Timeout (sec)', widget: 'number', order: 13 },
       }),
   })
   .passthrough();

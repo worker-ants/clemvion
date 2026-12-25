@@ -11,8 +11,8 @@ import type {
 /**
  * 바인딩 검사의 코드 목록과 검사 파일들이 함께 쓰는 타입. 근거: NERV `CLE-SOP-BOOK-CHECK` 「바인딩 검사」.
  *
- * 진입점은 `procedure-book-check-bindings.ts` 다. 검사는 바인딩 종류별 파일(`-binding-operation` · `-binding-http`)과
- * 모든 바인딩이 받는 검사 파일(`-binding-common` · `-binding-owner`)로 나눴다.
+ * 진입점은 `procedure-book-check-bindings.ts` 다. 검사는 바인딩 종류별 파일(`-binding-operation` · `-binding-http` ·
+ * `-binding-notify`)과 여러 바인딩이 받는 검사 파일(`-binding-common` · `-binding-owner` · `-binding-example`)로 나눴다.
  */
 
 /** 바인딩 검사의 오류 코드. 정의 검사 코드와 겹치지 않는다. */
@@ -34,6 +34,7 @@ export const PROCEDURE_BOOK_BINDING_CHECK_ERRORS = [
   'binding-owner-service',
   'binding-write-service',
   'binding-http-path',
+  'binding-email-recipient',
   'binding-http-no-example',
   'binding-path-not-in-example',
 ] as const;
@@ -55,6 +56,11 @@ export type BindingIssueCollector = CheckIssueCollector<
   BindingCheckWarningCode
 >;
 export type HttpBinding = Extract<ProcedureBookBinding, { service: 'http' }>;
+export type EmailBinding = Extract<ProcedureBookBinding, { service: 'email' }>;
+export type WebhookBinding = Extract<
+  ProcedureBookBinding,
+  { service: 'webhook' }
+>;
 /** 메타데이터로 확인하는 Cafe24 · MakeShop 바인딩 */
 export type OperationBinding = Extract<
   ProcedureBookBinding,

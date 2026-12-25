@@ -3,6 +3,7 @@ import type {
   ProcedureBookBinding,
   ValueExpression,
 } from '../book';
+import type { SopValueSource } from './sop-tool.types';
 
 /**
  * 바인딩 값 식 풀이. 정본은 NERV `CLE-SOP-TOOL-STEPS` 「값 식」 · 「배열 · 객체 입력」이다.
@@ -18,6 +19,20 @@ export class SopBindingInvalidError extends Error {
   }
 }
 
+/**
+ * 규격은 맞지만 이 바인딩으로는 보낼 수 없는 입력 값이다. 실행기는 `invalid_input` 으로 바꾸고 `field` 와 `reason` 만
+ * 로그에 남긴다. 그래서 값은 싣지 않는다.
+ */
+export class SopBindingInputError extends Error {
+  constructor(
+    readonly field: string,
+    readonly reason: string,
+  ) {
+    super(`input "${field}" is not usable: ${reason}`);
+    this.name = 'SopBindingInputError';
+  }
+}
+
 export const PRINCIPAL_USER_ID_EXPRESSION = '$principal.userId';
 const INPUT_PREFIX = '$input.';
 
@@ -26,6 +41,8 @@ export interface ValueExpressionContext {
   inputFields: ReadonlySet<string>;
   /** 규격 검사를 통과한 인자 값. 값이 없는 선택 입력은 키가 없다. */
   input: Readonly<Record<string, unknown>>;
+  /** 인자마다의 값 출처. 이메일의 받는 주소가 본다. 없으면 출처를 모르는 값이라 받는 주소로 쓰지 않는다. */
+  inputSources?: Readonly<Record<string, SopValueSource | undefined>>;
   principalUserId: string | null;
 }
 
@@ -34,6 +51,21 @@ export type ResolvedValue =
   { kind: 'value'; value: unknown } | { kind: 'absent' };
 
 const ABSENT: ResolvedValue = { kind: 'absent' };
+
+/** `$input.<필드>` 가 가리키는 필드 이름. 다른 값 식과 리터럴이면 null 이다. */
+export function inputFieldOf(expression: ValueExpression): string | null {
+  return typeof expression === 'string' && expression.startsWith(INPUT_PREFIX)
+    ? expression.slice(INPUT_PREFIX.length)
+    : null;
+}
+
+/** 문자열은 그대로, 숫자는 10진 문자열, 불리언은 `true` · `false`. 그 밖의 값은 바인딩 결함이다. */
+export function stringifyScalar(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  throw new SopBindingInvalidError('value is not a scalar');
+}
 
 export function resolveValueExpression(
   expression: ValueExpression,
@@ -54,8 +86,8 @@ export function resolveValueExpression(
     }
     return { kind: 'value', value: ctx.principalUserId };
   }
-  if (expression.startsWith(INPUT_PREFIX)) {
-    const field = expression.slice(INPUT_PREFIX.length);
+  const field = inputFieldOf(expression);
+  if (field !== null) {
     if (!ctx.inputFields.has(field)) {
       throw new SopBindingInvalidError(
         `$input field "${field}" is not in the contract input`,
@@ -127,5 +159,11 @@ export function bindingUsesPrincipal(binding: ProcedureBookBinding): boolean {
     case 'cafe24':
     case 'makeshop':
       return jsonUsesPrincipal(binding.params);
+    case 'email': {
+      const { to, subject, text } = binding.params;
+      return jsonUsesPrincipal([...to, subject, text]);
+    }
+    case 'webhook':
+      return jsonUsesPrincipal(binding.params.body);
   }
 }

@@ -3,19 +3,38 @@ import type {
   OpTarget,
 } from '../../../nodes/integration/_ops/integration-ops.types';
 import type { ProcedureBookBinding } from '../book';
+import { idempotencyKeyOf } from './sop-tool-keys';
 import type { SopActionKey } from './sop-tool.types';
-import type { ValueExpressionContext } from './value-expression';
+import {
+  SopBindingInvalidError,
+  type ValueExpressionContext,
+} from './value-expression';
 
 /**
  * 서비스별 바인딩 해석의 모양. 실행기는 이 인터페이스만 보고 서비스마다 다른 규칙은 어댑터가 맡는다.
- * 어댑터는 `http-binding.ts`(HTTP)와 `operation-binding.ts`(Cafe24 · MakeShop)에 있고 `binding-adapters.ts` 가 묶는다.
+ * 어댑터는 `http-binding.ts`(HTTP) · `operation-binding.ts`(Cafe24 · MakeShop) · `email-binding.ts` · `webhook-binding.ts` 에
+ * 있고 `binding-adapters.ts` 가 묶는다.
  */
 
 export interface BindingTargetOptions {
   /** 계약 `type` 이 `read` 가 아니다. */
   write: boolean;
-  /** 쓰기 계약의 실행 키. HTTP 어댑터가 `Idempotency-Key` 를 만든다. */
+  /** 쓰기 계약의 실행 키. `Idempotency-Key` 와 메일의 Message-ID 를 만든다. */
   actionKey?: SopActionKey;
+}
+
+/**
+ * 쓰기 요청에 싣는 실행 키의 해시.
+ *
+ * @throws SopBindingInvalidError 실행 키가 없다. 1단계가 먼저 거르므로 여기 닿으면 순서가 어긋난 것이다.
+ */
+export function writeIdempotencyKey({
+  actionKey,
+}: BindingTargetOptions): string {
+  if (!actionKey) {
+    throw new SopBindingInvalidError('write request without action key');
+  }
+  return idempotencyKeyOf(actionKey);
 }
 
 /** 읽은 응답 본문. `ok` 가 거짓이면 본문을 읽지 못했다. */
@@ -35,7 +54,7 @@ export interface ResolvedBinding {
    * 3단계 요청 조립.
    *
    * @throws SopBindingInvalidError 승인 검사가 거르는 바인딩 결함
-   * @throws SopHttpPlaceholderError HTTP 경로 자리표시자에 쓸 값이 없다
+   * @throws SopBindingInputError 이 바인딩으로 보낼 수 없는 입력 값
    */
   buildTarget(
     ctx: ValueExpressionContext,

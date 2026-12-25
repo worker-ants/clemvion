@@ -40,6 +40,44 @@ describe('classifyOpFailure', () => {
     ).toBe(code);
   });
 
+  it.each([
+    ['auth', 'SOP_TOOL_AUTH_FAILED'],
+    ['temporary', 'SOP_TOOL_UNAVAILABLE'],
+    ['permanent', 'SOP_TOOL_REJECTED'],
+  ] as const)(
+    'maps an SMTP refusal (%s) to %s and keeps the call retryable',
+    (refused, code) => {
+      // 거절을 받은 쪽은 메시지를 받지 않았다. 보냈더라도 결과를 모르는 것으로 두지 않는다.
+      const result = classifyOpFailure(
+        failure({ code: 'EMAIL_SEND_FAILED', refused }),
+        write,
+      );
+      expect(result).toEqual(
+        sopToolFailure(code, { sourceCode: 'EMAIL_SEND_FAILED' }),
+      );
+      expect(ledgerStateForFailure(result, false)).toBe('not_executed');
+    },
+  );
+
+  it('maps a blocked SMTP host to auth', () => {
+    expect(
+      classifyOpFailure(
+        failure({ code: 'EMAIL_HOST_BLOCKED', requestSent: false }),
+        write,
+      ).code,
+    ).toBe('SOP_TOOL_AUTH_FAILED');
+  });
+
+  it('keeps an email that broke off after sending as unknown', () => {
+    const sent = failure({ code: 'EMAIL_SEND_FAILED' });
+    expect(classifyOpFailure(sent, write).code).toBe(
+      'SOP_TOOL_UNKNOWN_OUTCOME',
+    );
+    expect(classifyOpFailure({ ...sent, requestSent: false }, write).code).toBe(
+      'SOP_TOOL_UNAVAILABLE',
+    );
+  });
+
   it('gives not_found no sourceCode', () => {
     expect(classifyOpFailure(failure({ status: 404 }), read)).toEqual(
       sopToolFailure('SOP_TOOL_NOT_FOUND'),

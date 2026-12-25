@@ -870,6 +870,93 @@ describe('normalizeProcedureBookDefinition — 바인딩', () => {
     ]);
   });
 
+  it('이메일 바인딩은 받는 주소 · 제목 · 본문만 받는다', () => {
+    const binding = {
+      service: 'email',
+      params: {
+        to: ['cs-team@shop.example', '$input.주소'],
+        subject: '$input.제목',
+        text: 1,
+      },
+      output: { 메일번호: 'messageId' },
+    };
+    const withBinding = (value: unknown) =>
+      withTool({ id: 't', type: 'create', binding: value });
+    expect(normalizeOk(withBinding(binding)).tools[0].binding).toEqual(binding);
+
+    const paramsAt = 'tools[0].binding.params';
+    const missing = definitionErrorText('missing-required');
+    expect(errorsOf(withBinding({ service: 'email' }))).toEqual([
+      { path: paramsAt, ...missing },
+    ]);
+    expect(errorsOf(withBinding({ service: 'email', params: {} }))).toEqual([
+      { path: `${paramsAt}.to`, ...missing },
+      { path: `${paramsAt}.subject`, ...missing },
+      { path: `${paramsAt}.text`, ...missing },
+    ]);
+    const withTo = (to: unknown) =>
+      errorsOf(
+        withBinding({ service: 'email', params: { ...binding.params, to } }),
+      );
+    expect(withTo([])).toEqual([
+      {
+        path: `${paramsAt}.to`,
+        ...definitionErrorText('too-few-items', { min: 1 }),
+      },
+    ]);
+    const ten = Array.from({ length: 10 }, () => 'a@shop.example');
+    normalizeOk(
+      withBinding({ service: 'email', params: { ...binding.params, to: ten } }),
+    );
+    expect(withTo([...ten, 'a@shop.example'])).toEqual([
+      {
+        path: `${paramsAt}.to`,
+        ...definitionErrorText('too-many-items', { max: 10 }),
+      },
+    ]);
+    const extra = { html: '<b>x</b>', cc: [], bcc: [], from: 'a@b.example' };
+    expect(
+      errorsOf(
+        withBinding({
+          service: 'email',
+          params: { ...binding.params, ...extra },
+        }),
+      ).map((error) => error.path),
+    ).toEqual(Object.keys(extra).map((key) => `${paramsAt}.${key}`));
+  });
+
+  it('웹훅 바인딩은 본문과 응답 예시만 받는다', () => {
+    const binding = {
+      service: 'webhook',
+      params: { body: { event: 'x', tags: ['$input.태그', { a: 1 }] } },
+      responseExample: null,
+      output: { 번호: 'id' },
+    };
+    const withBinding = (value: unknown) =>
+      withTool({ id: 't', type: 'create', binding: value });
+    expect(normalizeOk(withBinding(binding)).tools[0].binding).toEqual(binding);
+    expect(errorsOf(withBinding({ service: 'webhook', params: {} }))).toEqual([
+      {
+        path: 'tools[0].binding.params.body',
+        ...definitionErrorText('missing-required'),
+      },
+    ]);
+    const extra = { url: 'https://x.example', method: 'POST', path: '/x' };
+    expect(
+      errorsOf(withBinding({ ...binding, ...extra })).map(
+        (error) => error.path,
+      ),
+    ).toEqual(Object.keys(extra).map((key) => `tools[0].binding.${key}`));
+    expect(
+      errorsOf(
+        withBinding({
+          ...binding,
+          params: { ...binding.params, headers: { a: 'b' } },
+        }),
+      ).map((error) => error.path),
+    ).toEqual(['tools[0].binding.params.headers']);
+  });
+
   it('서비스 유형이 틀리면 받을 수 있는 유형을 알린다', () => {
     expect(
       errorsOf(
@@ -879,7 +966,7 @@ describe('normalizeProcedureBookDefinition — 바인딩', () => {
       {
         path: 'tools[0].binding.service',
         ...definitionErrorText('unlisted-value', {
-          allowed: '"cafe24", "makeshop", "http"',
+          allowed: '"cafe24", "makeshop", "http", "email", "webhook"',
         }),
       },
     ]);

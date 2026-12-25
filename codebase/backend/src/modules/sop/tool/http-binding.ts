@@ -1,15 +1,17 @@
 import type { HttpOpRequest } from '../../../nodes/integration/_ops/integration-ops.types';
 import { bindingOperationName, type ProcedureBookBinding } from '../book';
-import type {
-  BindingAdapter,
-  BindingBodyRead,
-  BindingTargetOptions,
+import {
+  type BindingAdapter,
+  type BindingBodyRead,
+  type BindingTargetOptions,
+  writeIdempotencyKey,
 } from './binding-adapter';
-import { idempotencyKeyOf } from './sop-tool-keys';
 import {
   resolveBindingJson,
   resolveValueExpression,
+  SopBindingInputError,
   SopBindingInvalidError,
+  stringifyScalar,
   type ValueExpressionContext,
 } from './value-expression';
 
@@ -23,19 +25,11 @@ const NO_BODY_METHODS = new Set(['GET', 'HEAD']);
 const PLACEHOLDER = /\{([^{}]+)\}/g;
 
 /** 경로 자리표시자 값이 비었거나 `.` · `..` 다. 실행기는 `invalid_input` 으로 바꾼다. */
-export class SopHttpPlaceholderError extends Error {
+export class SopHttpPlaceholderError extends SopBindingInputError {
   constructor(readonly placeholder: string) {
-    super(`path placeholder "${placeholder}" has no usable value`);
+    super(placeholder, 'placeholder');
     this.name = 'SopHttpPlaceholderError';
   }
-}
-
-/** 문자열은 그대로, 숫자는 10진 문자열, 불리언은 `true` · `false`. 그 밖의 값은 바인딩 결함이다. */
-function stringifyScalar(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
-  if (typeof value === 'boolean') return value ? 'true' : 'false';
-  throw new SopBindingInvalidError('path or query value is not a scalar');
 }
 
 function buildPath(binding: HttpBinding, ctx: ValueExpressionContext): string {
@@ -102,10 +96,7 @@ export function buildHttpRequest(
     headers['Content-Type'] = 'application/json';
   }
   if (options.write && !NO_BODY_METHODS.has(method)) {
-    if (!options.actionKey) {
-      throw new SopBindingInvalidError('write request without action key');
-    }
-    headers['Idempotency-Key'] = idempotencyKeyOf(options.actionKey);
+    headers['Idempotency-Key'] = writeIdempotencyKey(options);
   }
 
   return {

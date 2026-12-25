@@ -213,7 +213,7 @@ const procedureSchema = z.strictObject({
 /** 값 식 하나. `$input.<필드>` · `$principal.userId` · `$$…` · 그 밖의 리터럴. 뜻은 승인 검증이 본다. */
 export type ValueExpression = string | number | boolean;
 
-/** Cafe24 · MakeShop 입력과 HTTP 본문의 값. 배열 · 객체 입력은 잎이 값 식인 JSON 값이다. */
+/** Cafe24 · MakeShop 입력과 HTTP · 웹훅 본문의 값. 배열 · 객체 입력은 잎이 값 식인 JSON 값이다. */
 export type BindingParamValue =
   ValueExpression | BindingParamValue[] | { [key: string]: BindingParamValue };
 
@@ -299,11 +299,37 @@ const httpBindingSchema = z.strictObject({
   ...commonBindingShape,
 });
 
+/** 메일 한 통에 적는 받는 주소의 최대 개수 */
+const MAX_EMAIL_RECIPIENTS = 10;
+
+/** 이메일 한 통. 보내는 주소는 연결의 기본 주소이고 HTML 본문 · 첨부 · 참조를 적는 자리는 없다. */
+const emailBindingSchema = z.strictObject({
+  service: z.literal('email'),
+  params: z.strictObject({
+    to: z.array(valueExpressionSchema).min(1).max(MAX_EMAIL_RECIPIENTS),
+    subject: valueExpressionSchema,
+    text: valueExpressionSchema,
+  }),
+  ...commonBindingShape,
+});
+
+/** 웹훅 요청 하나. URL · 메서드 · 헤더 · 서명 키는 연결에서 오므로 적는 자리가 없다. */
+const webhookBindingSchema = z.strictObject({
+  service: z.literal('webhook'),
+  params: z.strictObject({
+    body: z.record(z.string(), bindingParamValueSchema),
+  }),
+  responseExample: z.json().optional(),
+  ...commonBindingShape,
+});
+
 /** 서비스 유형의 목록은 `../sop-connections` 의 `SOP_CONNECTION_SERVICES` 와 같아야 한다(`sop-connections.spec.ts`). */
 export const bindingSchema = z.discriminatedUnion('service', [
   cafe24BindingSchema,
   makeshopBindingSchema,
   httpBindingSchema,
+  emailBindingSchema,
+  webhookBindingSchema,
 ]);
 
 // ── 도구 계약 · 안내 문서 ──

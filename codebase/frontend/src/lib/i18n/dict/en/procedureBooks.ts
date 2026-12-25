@@ -287,7 +287,7 @@ export const procedureBooks: Dict["procedureBooks"] = {
   binding: {
     service: "Service type",
     noBinding: "(no binding)",
-    serviceChangeHint: "Changing the service type clears the operation, input mapping and HTTP request fields",
+    serviceChangeHint: "Changing the service type clears the operation, input mapping and request fields",
     makeshopLimit:
       "In phase 1, MakeShop bindings only serve read contracts that don't depend on the customer. Owner checks and $principal.userId aren't available",
     operation: "Operation",
@@ -348,6 +348,21 @@ export const procedureBooks: Dict["procedureBooks"] = {
     httpBodyHint: "Write a JSON object. Each leaf is a value expression. Not used for GET or HEAD",
     responseExample: "Response example",
     responseExampleHint: "Write an example response body as JSON. Output path suggestions and the approval check use it",
+    emailRequest: "Email",
+    emailTo: "Recipients",
+    emailToHint:
+      "Enter a fixed address or pick a contract input. An input is used only when its value was looked up through an API. Mail is never sent to an address the customer typed or the model wrote",
+    emailRecipient: "Recipient {{index}}",
+    emailAddRecipient: "Add recipient",
+    emailRemoveRecipient: "Remove recipient {{index}}",
+    emailSubject: "Subject",
+    emailText: "Body",
+    emailTextHint: "Sent as plain text. The sender is the default address of the email integration",
+    webhookRequest: "Webhook request",
+    webhookBody: "Body",
+    webhookBodyHint: "Write a JSON object with a value expression at each leaf. The URL, method, headers and signing key come from the webhook integration",
+    webhookResponseExampleHint:
+      "Needed only when the contract maps outputs or a list. Write an example response body as JSON. Without a mapping, the response body isn't read",
   },
   check: {
     editorOnly: "Only editors and above can run the approval check",

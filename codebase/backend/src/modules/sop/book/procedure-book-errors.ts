@@ -289,21 +289,25 @@ function toDefinitionIssue(
     }
     case 'too_small': {
       const min = toParamNumber(issue.minimum);
-      // 글자 수 한도(origin 이 string)일 때만 글자 수 문장을 쓴다. 숫자 · 개수 한도에는 쓰지 않는다.
+      // 글자 수(origin 이 string)와 목록 길이(array)의 한도는 숫자 한도와 문장이 다르다.
+      if (issue.origin === 'string') {
+        return { path, text: definitionErrorText('too-short', { min }) };
+      }
       return {
         path,
-        text:
-          issue.origin === 'string'
-            ? definitionErrorText('too-short', { min })
-            : definitionErrorText('below-minimum', { min }),
+        text: definitionErrorText(
+          issue.origin === 'array' ? 'too-few-items' : 'below-minimum',
+          { min },
+        ),
       };
     }
     case 'too_big':
       return {
         path,
-        text: definitionErrorText('above-maximum', {
-          max: toParamNumber(issue.maximum),
-        }),
+        text: definitionErrorText(
+          issue.origin === 'array' ? 'too-many-items' : 'above-maximum',
+          { max: toParamNumber(issue.maximum) },
+        ),
       };
     case 'invalid_key':
       // 레코드 키가 이름 규칙에 어긋났다. 이유는 키를 검사한 안쪽 이슈에 있다.

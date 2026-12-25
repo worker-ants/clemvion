@@ -35,7 +35,6 @@ import {
   referenceFieldNames,
   type ToolOutputMapping,
 } from './field-spec';
-import { SopHttpPlaceholderError } from './http-binding';
 import { operationResponseRoot } from './operation-binding';
 import { SopGuideSearch } from './sop-guide-search';
 import type { SopToolCallState } from './sop-tool-call.entity';
@@ -73,6 +72,7 @@ import type {
 } from './sop-tool.types';
 import {
   bindingUsesPrincipal,
+  SopBindingInputError,
   SopBindingInvalidError,
 } from './value-expression';
 
@@ -131,7 +131,7 @@ type SentCall =
  * SOP 도구 실행기. 절차집 승인 버전의 도구 계약 하나를 실행 층(`IntegrationOps.run`)으로 부른다.
  * 정본은 NERV `CLE-SOP-TOOL` 「실행 7단계」와 하위 문서(`-STEPS` · `-OWNER` · `-CALL` · `-SERVICE`)다.
  *
- * 0단계 범위는 HTTP · Cafe24 · MakeShop 바인딩의 계약 찾기 · 역할 · 소유권 · 입력 매핑 · dry-run 값 전달 ·
+ * HTTP · Cafe24 · MakeShop · 이메일 · 웹훅 바인딩의 계약 찾기 · 역할 · 소유권 · 입력 매핑 · dry-run 값 전달 ·
  * 실행 층 호출 · 호출 기록 · 응답 매핑이다. `returns: guides` 계약은 바인딩 · 연결 · 2단계를 보지 않고 안내 문서
  * 검색(`SopGuideSearch`)으로 간다. Cafe24 바인딩의 소유자 확인 · `$principal.userId` 는 회원 ID 출처 확인을 거친다.
  * MakeShop 에서 아직 실행하지 않는 조합은 쓸 수 없는 조합으로 막는다(`findServiceConflict`). Cafe24 클레임 생성은
@@ -460,14 +460,17 @@ export class SopToolExecutor {
         {
           inputFields: new Set(Object.keys(tool.input)),
           input: checked.input,
+          inputSources: Object.fromEntries(
+            Object.entries(call.args).map(([name, arg]) => [name, arg.source]),
+          ),
           principalUserId: principal?.userId ?? null,
         },
         { write, actionKey: call.actionKey },
       );
       return { ok: true, target };
     } catch (err) {
-      if (err instanceof SopHttpPlaceholderError) {
-        return this.inputRejected(tool.id, err.placeholder, 'placeholder');
+      if (err instanceof SopBindingInputError) {
+        return this.inputRejected(tool.id, err.field, err.reason);
       }
       return this.bindingFailure(tool.id, err);
     }
@@ -703,7 +706,7 @@ export class SopToolExecutor {
         run.calls.push({
           ...record,
           outcome: 'response',
-          status: answer.status,
+          ...(answer.status !== undefined ? { status: answer.status } : {}),
           durationMs,
         });
         return { kind: 'response', body: answer.body };

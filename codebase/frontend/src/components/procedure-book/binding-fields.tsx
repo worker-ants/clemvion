@@ -100,11 +100,13 @@ function TextLiteral({
   label,
   type,
   text,
+  multiline,
   onChange,
 }: {
   label: string;
   type: OperationFieldType | undefined;
   text: string;
+  multiline: boolean;
   onChange: (value: unknown) => void;
 }) {
   const t = useT();
@@ -114,22 +116,25 @@ function TextLiteral({
     setSynced(text);
     setDraft(text);
   }
-  return (
-    <Input
-      aria-label={label}
-      title={t("procedureBooks.binding.literalHint")}
-      value={draft}
-      onChange={(event) => {
-        const next = event.target.value;
-        const stored = choiceValue({ mode: "literal", text: next }, type);
-        const back = readValue(stored);
-        setDraft(next);
-        setSynced(back.mode === "literal" ? back.text : "");
-        onChange(stored);
-      }}
-      className="h-9 w-48 font-mono text-xs"
-    />
-  );
+  const write = (next: string) => {
+    const stored = choiceValue({ mode: "literal", text: next }, type);
+    const back = readValue(stored);
+    setDraft(next);
+    setSynced(back.mode === "literal" ? back.text : "");
+    onChange(stored);
+  };
+  const shared = { "aria-label": label, title: t("procedureBooks.binding.literalHint"), value: draft };
+  if (multiline) {
+    return (
+      <textarea
+        {...shared}
+        onChange={(event) => write(event.target.value)}
+        rows={6}
+        className="w-full rounded-md border border-[hsl(var(--input))] bg-transparent px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[hsl(var(--ring))]"
+      />
+    );
+  }
+  return <Input {...shared} onChange={(event) => write(event.target.value)} className="h-9 w-48 font-mono text-xs" />;
 }
 
 /** 리터럴 값. 선택형 · 불리언 필드는 선택지에서 고르고 나머지는 직접 쓴다. */
@@ -138,18 +143,20 @@ function LiteralInput({
   type,
   enumValues,
   text,
+  multiline,
   onChange,
 }: {
   field: string;
   type: OperationFieldType | undefined;
   enumValues: readonly string[] | undefined;
   text: string;
+  multiline: boolean;
   onChange: (value: unknown) => void;
 }) {
   const t = useT();
   const label = t("procedureBooks.binding.literalOf", { field });
   const choices = enumValues && enumValues.length > 0 ? enumValues : type === "boolean" ? ["true", "false"] : null;
-  if (!choices) return <TextLiteral label={label} type={type} text={text} onChange={onChange} />;
+  if (!choices) return <TextLiteral label={label} type={type} text={text} multiline={multiline} onChange={onChange} />;
   const unknown = !choices.includes(text);
   return (
     <NativeSelect
@@ -172,7 +179,8 @@ function LiteralInput({
 /**
  * 값 식 하나를 고르는 칸. 계약 입력(`$input.<필드>`) · `$principal.userId` · 리터럴 가운데 고르고 「매핑 안 함」은
  * 키를 지운다. `allowPrincipal` 이 거짓(MakeShop · 사전 조회 입력)이면 `$principal.userId` 를, `allowLiteral` 이
- * 거짓(사전 조회 입력)이면 리터럴을 후보에 두지 않는다. 이미 적힌 값은 지우지 않고 그대로 보인다.
+ * 거짓(사전 조회 입력)이면 리터럴을 후보에 두지 않는다. 이미 적힌 값은 지우지 않고 그대로 보인다. `multiline` 이면
+ * 리터럴을 여러 줄로 쓴다(이메일 본문).
  */
 export function ValueExpressionInput({
   id,
@@ -184,6 +192,7 @@ export function ValueExpressionInput({
   inputFields,
   allowPrincipal,
   allowLiteral = true,
+  multiline = false,
   onChange,
 }: {
   id?: string;
@@ -195,6 +204,7 @@ export function ValueExpressionInput({
   inputFields: readonly string[];
   allowPrincipal: boolean;
   allowLiteral?: boolean;
+  multiline?: boolean;
   onChange: (value: unknown) => void;
 }) {
   const t = useT();
@@ -237,7 +247,7 @@ export function ValueExpressionInput({
         {(allowLiteral || choice.mode === "literal") && <option value={choiceKey({ mode: "literal", text: "" })}>{t("procedureBooks.binding.valueLiteral")}</option>}
       </NativeSelect>
       {choice.mode === "literal" && (
-        <LiteralInput field={field} type={type} enumValues={enumValues} text={choice.text} onChange={onChange} />
+        <LiteralInput field={field} type={type} enumValues={enumValues} text={choice.text} multiline={multiline} onChange={onChange} />
       )}
     </div>
   );

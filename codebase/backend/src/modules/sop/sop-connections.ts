@@ -11,7 +11,13 @@
  */
 
 /** 절차집 바인딩이 부르는 서비스 유형. 노드 설정 `connections` 의 키와 같다. */
-export const SOP_CONNECTION_SERVICES = ['http', 'cafe24', 'makeshop'] as const;
+export const SOP_CONNECTION_SERVICES = [
+  'http',
+  'cafe24',
+  'makeshop',
+  'email',
+  'webhook',
+] as const;
 export type SopConnectionService = (typeof SOP_CONNECTION_SERVICES)[number];
 
 export interface SopConnection {

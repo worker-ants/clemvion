@@ -46,7 +46,7 @@ import {
 type Config = Record<string, unknown>;
 
 /** 연결 묶음에 그리는 서비스 유형과 순서. 절차집이 쓰지 않는 유형은 숨긴다. */
-const CONNECTION_SERVICES = ["http", "cafe24", "makeshop"] as const;
+const CONNECTION_SERVICES = ["http", "cafe24", "makeshop", "email", "webhook"] as const;
 type ConnectionService = (typeof CONNECTION_SERVICES)[number];
 
 /** 스키마(`sop-agent.schema.ts`)의 한도 기본값. 값이 없는 노드도 실행 때 이 값을 쓴다. */

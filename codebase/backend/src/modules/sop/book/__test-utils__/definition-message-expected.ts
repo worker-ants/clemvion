@@ -84,7 +84,7 @@ const EXPECTED_BINDINGS: ReadonlyArray<ExpectedError> = [
   {
     path: 'tools[0].binding.service',
     code: 'unlisted-value',
-    params: { allowed: '"cafe24", "makeshop", "http"' },
+    params: { allowed: '"cafe24", "makeshop", "http", "email", "webhook"' },
   },
   {
     path: 'tools[1].output',
@@ -115,6 +115,16 @@ const EXPECTED_BINDINGS: ReadonlyArray<ExpectedError> = [
     params: { expected: 'string, number, boolean', received: 'object' },
   },
   { path: 'tools[2].binding.owner.params', code: 'params-without-check' },
+  {
+    path: 'tools[3].binding.params.to',
+    code: 'too-few-items',
+    params: { min: 1 },
+  },
+  {
+    path: 'tools[4].binding.params.to',
+    code: 'too-many-items',
+    params: { max: 10 },
+  },
 ];
 
 /** zod 검사 앞에서 막는 값 */

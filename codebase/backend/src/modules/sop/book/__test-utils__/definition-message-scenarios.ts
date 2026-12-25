@@ -73,6 +73,26 @@ const BINDINGS: unknown = {
         owner: { path: 'member', params: { id: '1' } },
       },
     },
+    {
+      id: 't.no-recipient',
+      type: 'create',
+      binding: {
+        service: 'email',
+        params: { to: [], subject: 'a', text: 'b' },
+      },
+    },
+    {
+      id: 't.many-recipients',
+      type: 'create',
+      binding: {
+        service: 'email',
+        params: {
+          to: Array.from({ length: 11 }, () => 'cs@shop.example'),
+          subject: 'a',
+          text: 'b',
+        },
+      },
+    },
   ],
 };
 

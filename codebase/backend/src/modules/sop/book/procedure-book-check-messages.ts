@@ -194,6 +194,8 @@ export const PROCEDURE_BOOK_CHECK_MESSAGES = {
     'A required input is not mapped: {{field}}.',
   'binding-missing-required:optional-path':
     "The path input {{field}} is mapped to an optional contract input. Without a value the request path can't be built.",
+  'binding-missing-required:optional-email':
+    "The email {{field}} is mapped to an optional contract input. Without a value the email can't be sent.",
   'binding-missing-required:one-of':
     'Map at least one of these inputs: {{fields}}.',
   'binding-missing-required:all-or-none':
@@ -259,14 +261,24 @@ export const PROCEDURE_BOOK_CHECK_MESSAGES = {
     'The placeholder is not in the path: {{placeholder}}.',
   'binding-http-path:body-not-allowed':
     "A {{method}} request can't have params.body.",
+  'binding-email-recipient:format':
+    "The recipient isn't a single email address: {{address}}. Leave out the display name and write one address per item.",
+  'binding-email-recipient:not-text':
+    'The recipient must be an email address or $input.<field> (received: {{value}}).',
+  'binding-email-recipient:principal':
+    "$principal.userId is a member ID, so it can't be a recipient.",
+  'binding-email-recipient:input-kind':
+    "The recipient is mapped to a contract input that isn't text: {{field}}.",
   'binding-http-no-example':
-    'The HTTP binding has no response example (responseExample).',
+    'The binding has no response example (responseExample).',
   'binding-path-not-in-example:response':
     'The path is not in the response example: {{path}}.',
   'binding-path-not-in-example:item':
     'The path is not in the list items of the response example: {{path}}.',
   'binding-path-not-in-example:list':
     'No list was found in the response example at this path: {{path}}.',
+  'binding-path-not-in-example:email-result':
+    'An email result only has messageId, accepted and rejected: {{path}}.',
   'binding-path-not-in-example:body-not-list':
     'The response example as a whole is not a list, and no list path is set.',
   'binding-path-unverified:no-field-list':

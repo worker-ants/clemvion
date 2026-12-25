@@ -2,8 +2,10 @@ import type { ProcedureBookBinding } from '../book';
 import type { BindingOperationLookup } from '../book/procedure-book-binding-operations';
 import type { SopConnectionService } from '../sop-connections';
 import type { BindingAdapter, ResolvedBinding } from './binding-adapter';
+import { emailBindingAdapter } from './email-binding';
 import { httpBindingAdapter } from './http-binding';
 import { operationBindingAdapter } from './operation-binding';
+import { webhookBindingAdapter } from './webhook-binding';
 
 /** 서비스 유형마다 어댑터 하나. 서비스를 더하면 여기에 어댑터가 없다는 타입 오류가 난다. */
 type BindingAdapters = {
@@ -34,6 +36,8 @@ export function createBindingResolver(
       checksScope: false,
       mainWriteContext: {},
     }),
+    email: emailBindingAdapter,
+    webhook: webhookBindingAdapter,
   };
   return (binding) => {
     // 서비스와 어댑터의 짝은 `BindingAdapters` 가 지킨다. 유니온으로는 그 짝이 드러나지 않아 여기서 한 번만 넓힌다.

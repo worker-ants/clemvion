@@ -58,12 +58,25 @@ describe('SOP 에이전트 설정 스키마 (CLE-NODE-SOP-CONFIG 「설정 필�
     expect(keys.some((k) => /version/i.test(k))).toBe(false);
   });
 
-  it('connections 키는 http · cafe24 · makeshop 셋이다', () => {
+  it('connections 키는 http · cafe24 · makeshop · email · webhook 다섯이다', () => {
     expect([...SOP_AGENT_CONNECTION_KEYS]).toEqual([
       'http',
       'cafe24',
       'makeshop',
+      'email',
+      'webhook',
     ]);
+  });
+
+  it('모르는 연결 키의 안내 문구에 고를 수 있는 키가 모두 있다', () => {
+    const [issue] = collectSopAgentConfigIssues({
+      connections: { shopify: BOOK_ID },
+    });
+    const keys = [...SOP_AGENT_CONNECTION_KEYS];
+    const last = keys.pop();
+    expect(issue.message).toBe(
+      `Unknown connection key. Use ${keys.join(', ')} or ${last}.`,
+    );
   });
 
   it('정상 설정은 문제 없이 통과한다', () => {
