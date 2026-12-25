@@ -14,7 +14,7 @@ import { editProcedure, runnerBook } from './__tests__/sop-runner-book';
  * 수나 불리언으로 바꾸지 못한 글도 그대로 보낸다. 규격에 맞는 값은 그 종류로 바꿔 넣고, 맞지 않는 값은 채우지 않고 다시 얻는다.
  * 선택형 값의 이름 처리는 `sop-value-names.spec.ts` 가, 비운 값을 요청 건을 연 메시지에서 다시 읽지 않는 규칙은
  * `sop-acquire-cleared-values.spec.ts` 가 본다.
- * 근거: NERV `CLE-SOP-TURN-HITL-CARD` 「카드 응답」, Task `CLE-T-9RTVPE`.
+ * 근거: NERV `CLE-SOP-TURN-HITL-CARD` 「카드 응답」, Task `CLE-T-9RTVPE` · `CLE-T-XN1APK`.
  */
 
 const ASKED = ['extract', 'ask'];
@@ -155,6 +155,9 @@ describe('확인 카드에서 고친 값이 규격에 맞지 않으면 채우지
     ['수를 비운 빈 글', 'quantity', ''],
     ['수로 읽을 수 없는 글', 'quantity', '세 개'],
     ['수에서 쉼표만 남긴 글', 'quantity', ','],
+    ['쉼표가 천 단위 자리가 아닌 글', 'quantity', '1,5'],
+    ['16진수 글', 'quantity', '0x10'],
+    ['지수 표기 글', 'quantity', '1e3'],
     ['수 자리의 깨진 JSON', 'quantity', '{"count": 3'],
     ['수 자리의 객체', 'quantity', { count: 3 }],
     ['날짜를 비운 빈 글', 'date', ''],
@@ -223,6 +226,68 @@ describe('확인 카드에서 고친 값이 규격에 맞으면 그 종류로 �
     const result = await modify(setup(), { date: '다음 주쯤' });
 
     expect(pendingArgs(result)).toEqual({ ...OPENED, date: '다음 주쯤' });
+  });
+});
+
+describe('카드에서 고친 값을 확인하면 추적에 검증 이벤트를 남긴다', () => {
+  const checksOf = (result: SopTurnResult): unknown[] =>
+    result.trace
+      .filter((event) => event.type === 'validation')
+      .map((event) => event.data);
+
+  it.each<[string, Field, unknown, string]>([
+    ['글을 비운 빈 글', 'address', '', 'empty'],
+    ['글 자리의 null', 'address', null, 'empty'],
+    ['수를 비운 빈 글', 'quantity', '', 'empty'],
+    ['수를 공백만 남긴 글', 'quantity', '  ', 'empty'],
+    ['수로 읽을 수 없는 글', 'quantity', '1,5', 'type'],
+    ['글 자리의 객체', 'address', { city: '부산' }, 'type'],
+    ['불리언으로 읽을 수 없는 글', 'gift', '네', 'type'],
+  ])('%s은 실패로 남긴다', async (_what, field, given, reason) => {
+    const result = await modify(setup(), { [field]: given });
+
+    expect(checksOf(result)).toEqual([
+      { layer: 'schema', target: FIELDS[field][0], ok: false, reason },
+    ]);
+  });
+
+  it('선택지에 없는 값은 enum 실패로 남긴다', async () => {
+    const result = await modify(
+      setup({
+        주소: { type: { kind: 'enum', values: ['서울', '부산'] } },
+      }),
+      { address: '대구' },
+    );
+
+    expect(checksOf(result)).toEqual([
+      { layer: 'schema', target: '주소', ok: false, reason: 'enum' },
+    ]);
+  });
+
+  it('맞는 값은 성공으로, 값마다 하나씩 카드에 온 순서대로 남긴다', async () => {
+    const result = await modify(setup(), {
+      address: '부산',
+      quantity: '세 개',
+      gift: 'false',
+    });
+
+    expect(checksOf(result)).toEqual([
+      { layer: 'schema', target: '주소', ok: true },
+      { layer: 'schema', target: '수량', ok: false, reason: 'type' },
+      { layer: 'schema', target: '선물포장', ok: true },
+    ]);
+  });
+
+  it('고객이 보낸 값은 싣지 않는다', async () => {
+    const result = await modify(setup(), { quantity: '비밀 번호 9876' });
+
+    expect(JSON.stringify(checksOf(result))).not.toContain('9876');
+  });
+
+  it('카드에 없는 이름은 확인하지 않으므로 남기지 않는다', async () => {
+    const result = await modify(setup(), { unknown: '1', toString: '2' });
+
+    expect(checksOf(result)).toEqual([]);
   });
 });
 

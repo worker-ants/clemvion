@@ -406,10 +406,12 @@ function SopValueEditor({
           onChange={(e) => onChange(e.target.value)}
         />
       ) : (
+        // 수 칸도 글로 받는다. `type="number"` 는 브라우저가 쉼표를 막아 「1,000」 을 쓸 수 없다.
+        // `inputMode="decimal"` 도 주지 않는다. iPhone 의 소수 자판에는 부호 키가 없어 음수를 쓸 수 없다.
         <Input
           {...common}
           className="h-8 text-xs"
-          type={kind === "number" ? "number" : "text"}
+          type="text"
           value={draft}
           onChange={(e) => onChange(e.target.value)}
         />

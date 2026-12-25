@@ -189,7 +189,15 @@ export function sopValueEditKind(value: unknown): SopValueEditKind {
   return "text";
 }
 
-/** 입력 칸의 글을 값으로 바꾼다. 숫자 · JSON 칸의 글이 형식에 맞지 않으면 `ok: false` 다. */
+/** 부호 · 십진 숫자(쉼표는 천 단위 자리만) · 소수부. 서버 `sop-values.ts` 의 `parseNumberText` 와 같은 규칙이다. */
+const NUMBER_TEXT = /^[+-]?(?:\d+|[1-9]\d{0,2}(?:,\d{3})+)(?:\.\d+)?$/;
+
+/**
+ * 입력 칸의 글을 값으로 바꾼다. 숫자 · JSON 칸의 글이 형식에 맞지 않으면 `ok: false` 다.
+ *
+ * 숫자는 십진 표기만 읽는다. 「1,000」 은 1000 이고 「1,5」 · 「0x10」 · 「1e3」 은 형식에 맞지 않는다. 받는 표기의 표는
+ * `codebase/shared-fixtures/sop/number-text.json` 이다(NERV `CLE-SOP-TURN-VALID` 「수 표기」).
+ */
 export function parseSopEditedValue(
   kind: SopValueEditKind,
   raw: string,
@@ -198,8 +206,10 @@ export function parseSopEditedValue(
     case "text":
       return { ok: true, value: raw };
     case "number": {
-      const n = Number(raw);
-      return raw.trim() !== "" && Number.isFinite(n) ? { ok: true, value: n } : { ok: false };
+      const trimmed = raw.trim();
+      if (!NUMBER_TEXT.test(trimmed)) return { ok: false };
+      const n = Number(trimmed.replace(/,/g, ""));
+      return Number.isFinite(n) ? { ok: true, value: n } : { ok: false };
     }
     case "boolean":
       return { ok: true, value: raw === "true" };

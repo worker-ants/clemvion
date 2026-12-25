@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it, expect } from "vitest";
 import {
   buildSopCardFormData,
@@ -9,6 +11,17 @@ import {
   sopValueEditKind,
   type SopPendingConfirmationValue,
 } from "@/lib/conversation/sop-prompts";
+
+/**
+ * 수로 읽는 글의 공유 사례. 서버 · 웹채팅 테스트도 같은 파일을 읽는다(CLE-SOP-TURN-VALID 「수 표기」).
+ * 이 파일(codebase/frontend/src/lib/conversation/__tests__/)에서 다섯 단계 위가 codebase/ 다.
+ */
+const NUMBER_TEXT = JSON.parse(
+  readFileSync(
+    path.resolve(__dirname, "../../../../../shared-fixtures/sop/number-text.json"),
+    "utf8",
+  ),
+) as { accepted: Array<[string, number]>; rejected: string[] };
 
 /** CLE-NODE-SOP-CARD 「확인 카드」 대기 출력 모양의 카드 하나. */
 const CARD = {
@@ -198,6 +211,17 @@ describe("카드 값 표시와 수정", () => {
     expect(parseSopEditedValue("json", '{"a":1}')).toEqual({ ok: true, value: { a: 1 } });
     expect(parseSopEditedValue("json", "{a:1}")).toEqual({ ok: false });
   });
+
+  it.each(NUMBER_TEXT.accepted)("parseSopEditedValue — 글 %j 은 수 %d 로 바꾼다", (raw, value) => {
+    expect(parseSopEditedValue("number", raw)).toEqual({ ok: true, value });
+  });
+
+  it.each([...NUMBER_TEXT.rejected, "9".repeat(400), " "])(
+    "parseSopEditedValue — 글 %j 은 수로 바꾸지 않는다",
+    (raw) => {
+      expect(parseSopEditedValue("number", raw)).toEqual({ ok: false });
+    },
+  );
 
   it("collectSopChanges — 고칠 수 있고 달라진 값만 싣고 형식이 틀린 칸은 따로 모은다", () => {
     const values: SopPendingConfirmationValue[] = [

@@ -2,6 +2,7 @@ import type {
   SopClassifyRequest,
   SopExtractRequest,
 } from '../runner/sop-runner.ports';
+import { NUMBER_TEXT_CASES } from '../runner/__tests__/number-text-cases';
 import {
   classifyJsonSchema,
   extractJsonSchema,
@@ -129,6 +130,8 @@ describe('readExtract', () => {
     { name: '포장', type: { kind: 'boolean' } },
     { name: '색상', type: { kind: 'enum', values: ['빨강', '파랑'] } },
   ];
+  const quantityOutput = (value: string): string =>
+    JSON.stringify({ values: { 수량: { value, quote: null } } });
 
   it('값과 인용으로 근거 구간을 코드가 계산한다', () => {
     const request = extractRequest(fields);
@@ -180,6 +183,23 @@ describe('readExtract', () => {
     expect(parsed.ok && parsed.value.values['수량']?.value).toBe(3);
     expect(parsed.ok && parsed.value.values['포장']?.value).toBe(false);
   });
+
+  it.each(NUMBER_TEXT_CASES.accepted)(
+    '수를 글 %j 로 주면 %d 로 읽는다',
+    (given, value) => {
+      const parsed = readExtract(quantityOutput(given), extractRequest(fields));
+      expect(parsed.ok && parsed.value.values['수량']?.value).toBe(value);
+    },
+  );
+
+  it.each(NUMBER_TEXT_CASES.rejected)(
+    '수를 글 %j 로 주면 형식 위반이다',
+    (given) => {
+      expect(
+        readExtract(quantityOutput(given), extractRequest(fields)).ok,
+      ).toBe(false);
+    },
+  );
 
   it('목록 밖 enum 값과 빈 글은 값이 없는 것으로 본다', () => {
     const parsed = readExtract(

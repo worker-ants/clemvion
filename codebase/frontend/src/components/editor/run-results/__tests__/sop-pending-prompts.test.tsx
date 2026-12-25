@@ -236,11 +236,65 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
   it("숫자 값에 숫자가 아닌 글을 넣으면 보내기를 잠그고 안내한다", () => {
     const { onRespond } = renderPrompts();
     fireEvent.click(screen.getByRole("button", { name: "수정" }));
-    const qty = screen.getByRole("spinbutton", { name: "수량" });
-    fireEvent.change(qty, { target: { value: "" } });
-    expect(screen.getByText("숫자를 입력해 주세요.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "변경 내용 보내기" })).toBeDisabled();
+    const qty = screen.getByRole("textbox", { name: "수량" });
+    for (const text of ["", "세 개", "1,5", "0x10", "1e3"]) {
+      fireEvent.change(qty, { target: { value: text } });
+      expect(screen.getByText("숫자를 입력해 주세요.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "변경 내용 보내기" })).toBeDisabled();
+    }
     expect(onRespond).not.toHaveBeenCalled();
+  });
+
+  it("숫자 칸은 값 이름으로 읽히고, 글이 틀린 동안만 안내가 그 칸의 설명으로 읽힌다", () => {
+    renderPrompts();
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    const qty = screen.getByRole("textbox", { name: "수량" });
+    expect(qty).not.toHaveAttribute("aria-invalid");
+    expect(qty).not.toHaveAccessibleDescription();
+    // 부호 키가 없는 자판이 뜨지 않게 자판 종류를 정하지 않는다.
+    expect(qty).not.toHaveAttribute("inputmode");
+
+    fireEvent.change(qty, { target: { value: "1,5" } });
+    expect(qty).toBeInvalid();
+    expect(qty).toHaveAccessibleDescription("숫자를 입력해 주세요.");
+    // 틀리지 않은 칸에는 안내가 붙지 않는다.
+    expect(
+      screen.getByRole("textbox", { name: "취소 사유" }),
+    ).not.toHaveAccessibleDescription();
+
+    fireEvent.change(qty, { target: { value: "-1,500" } });
+    expect(qty).toBeValid();
+    expect(qty).not.toHaveAccessibleDescription();
+  });
+
+  it("숫자 값에 천 단위 쉼표를 찍은 글을 넣으면 수로 바꿔 보낸다", () => {
+    const { onRespond } = renderPrompts();
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "수량" }), {
+      target: { value: "1,000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "변경 내용 보내기" }));
+    expect(onRespond).toHaveBeenCalledWith(
+      expect.objectContaining({ decision: "modify", changes: { qty: 1000 } }),
+      "수정",
+      expect.anything(),
+    );
+  });
+
+  it("값이 있던 글 칸을 비우고 보내면 빈 글을 바꾼 값으로 싣는다", () => {
+    const { onRespond } = renderPrompts();
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "취소 사유" }), {
+      target: { value: "" },
+    });
+    const submit = screen.getByRole("button", { name: "변경 내용 보내기" });
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    expect(onRespond).toHaveBeenCalledWith(
+      expect.objectContaining({ decision: "modify", changes: { reason: "" } }),
+      "수정",
+      { "case-1:act-1:2": { qty: "1", reason: "" } },
+    );
   });
 
   it("가려진 값은 수정 칸을 비워 두고, 비워 둔 채 보내면 그 값을 바꾸지 않는다", () => {

@@ -4,6 +4,7 @@ import type {
   SopPendingActionParam,
 } from './sop-runner.types';
 import type { SopTurnRuntime } from './sop-turn-runtime';
+import { NUMBER_TEXT_CASES } from './__tests__/number-text-cases';
 import {
   acceptsSource,
   cardActionParams,
@@ -59,6 +60,40 @@ describe('checkNeedSchema', () => {
       });
     },
   );
+
+  it.each(NUMBER_TEXT_CASES.accepted)(
+    '글 %j 은 수 %d 로 읽는다',
+    (given, value) => {
+      expect(checkNeedSchema({ type: { kind: 'number' } }, given)).toEqual({
+        ok: true,
+        value,
+      });
+    },
+  );
+
+  it.each([
+    ...NUMBER_TEXT_CASES.rejected,
+    // 규칙에 맞게 적었지만 유한한 수로 읽지 못한다.
+    '9'.repeat(400),
+  ])('글 %j 은 수로 읽지 않는다', (given) => {
+    expect(checkNeedSchema({ type: { kind: 'number' } }, given)).toEqual({
+      ok: false,
+      reason: 'type',
+    });
+  });
+
+  it('수로 온 값은 표기를 알 수 없어 유한한지만 본다', () => {
+    const need = { type: { kind: 'number' as const } };
+    for (const given of [16, 1e3, -0.5]) {
+      expect(checkNeedSchema(need, given)).toEqual({ ok: true, value: given });
+    }
+    for (const given of [NaN, Infinity, -Infinity]) {
+      expect(checkNeedSchema(need, given)).toEqual({
+        ok: false,
+        reason: 'type',
+      });
+    }
+  });
 
   it('0 은 수로 받는다', () => {
     for (const given of [0, '0', ' 0 ']) {

@@ -14,6 +14,7 @@ import type {
   SopJudgeResult,
 } from '../runner/sop-runner.ports';
 import { enumValueOf } from '../runner/sop-value-names';
+import { parseNumberText } from '../runner/sop-values';
 
 /** 「해당 없음」 후보 ID. 후보 목록 끝에 늘 적는다. */
 export const SOP_NONE_OPTION = 'NONE';
@@ -211,10 +212,8 @@ function readValue(field: SopExtractField, raw: unknown): unknown {
     case 'number': {
       if (typeof raw === 'number') return Number.isFinite(raw) ? raw : INVALID;
       if (typeof raw !== 'string') return INVALID;
-      const text = raw.trim();
-      if (text === '') return ABSENT;
-      const value = Number(text);
-      return Number.isFinite(value) ? value : INVALID;
+      if (raw.trim() === '') return ABSENT;
+      return parseNumberText(raw) ?? INVALID;
     }
     case 'boolean': {
       if (typeof raw === 'boolean') return raw;
