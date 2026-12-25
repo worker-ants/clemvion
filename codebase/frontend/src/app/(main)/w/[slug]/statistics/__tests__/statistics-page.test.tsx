@@ -20,10 +20,11 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 
+const nav = vi.hoisted(() => ({ query: "" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/w/team/statistics",
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(nav.query),
   useParams: () => ({ slug: "team" }),
 }));
 
@@ -40,7 +41,9 @@ vi.mock("recharts", () => {
     XAxis: () => null,
     YAxis: () => null,
     CartesianGrid: () => null,
-    Tooltip: () => null,
+    // 파이 차트의 툴팁만 `formatter` 를 쓴다. 3건짜리 조각에 올린 것처럼 그 문구를 보인다.
+    Tooltip: ({ formatter }: { formatter?: (value: number) => string[] }) =>
+      formatter ? <span>{formatter(3)}</span> : null,
     Legend: () => null,
     PieChart: Passthrough,
     Pie: () => null,
@@ -49,6 +52,7 @@ vi.mock("recharts", () => {
 });
 
 import StatisticsPage from "../page";
+import { useWorkspaceStore } from "@/lib/stores/workspace-store";
 
 const SUMMARY = {
   totalExecutions: 120,
@@ -59,6 +63,14 @@ const SUMMARY = {
   avgDurationMs: 1200,
   totalExecutionsChangeRate: 20,
 };
+
+/** 지정한 주소만 다르게 답한다. 나머지는 `mockApi` 를 따른다. */
+function mockRoute(route: string, respond: () => Promise<unknown>) {
+  const base = apiGetMock.getMockImplementation()!;
+  apiGetMock.mockImplementation((url: string, ...rest: unknown[]) =>
+    url === route ? respond() : base(url, ...rest),
+  );
+}
 
 function mockApi(summary: Record<string, unknown> = SUMMARY) {
   apiGetMock.mockImplementation((url: string) => {
@@ -108,7 +120,9 @@ describe("StatisticsPage", () => {
   beforeEach(() => {
     apiGetMock.mockReset();
     cleanup();
+    nav.query = "";
     useLocaleStore.setState({ locale: "en" });
+    useWorkspaceStore.setState({ currentWorkspaceId: "ws-1" });
   });
 
   it("renders the Total Runs change indicator when a change rate is present", async () => {
@@ -260,5 +274,80 @@ describe("StatisticsPage", () => {
         "custom",
     );
     expect(customQueries).toHaveLength(0);
+  });
+
+  // 근거: NERV `CLE-OBS-STATS` REQ-STATS-033. 서버가 하루를 나누는 시간대와 같은 규칙으로 고른다.
+  describe.each([
+    ["실행 탭", ""],
+    ["SOP 탭", "tab=sop"],
+  ])("기준 시간대 (%s)", (_, query) => {
+    const settings = (timezone?: string) =>
+      mockRoute("/workspaces/ws-1/settings", () =>
+        Promise.resolve({
+          data: { data: { interactionAllowedOrigins: [], timezone } },
+        }),
+      );
+
+    beforeEach(() => {
+      nav.query = query;
+      mockApi();
+      // SOP 리포트의 내용은 `statistics-sop-tab.test.tsx` 가 본다.
+      mockRoute("/statistics/sop", () => Promise.reject(new Error("500")));
+    });
+
+    it.each([
+      ["워크스페이스 시간대", "America/New_York", "America/New_York"],
+      ["값이 없으면 제품 기본 시간대", undefined, "Asia/Seoul"],
+      ["올바르지 않으면 제품 기본 시간대", "Mars/Base", "Asia/Seoul"],
+    ])("%s", async (_case, timezone, shown) => {
+      settings(timezone);
+      await renderPage();
+      expect(
+        await screen.findByText(
+          `Time zone: ${shown}. Days are counted in this time zone.`,
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("설정을 읽지 못하면 시간대를 짐작해 보이지 않는다", async () => {
+      mockRoute("/workspaces/ws-1/settings", () =>
+        Promise.reject(new Error("500")),
+      );
+      await renderPage();
+      await waitFor(() =>
+        expect(apiGetMock).toHaveBeenCalledWith("/workspaces/ws-1/settings"),
+      );
+      expect(screen.queryByText(/Time zone:/)).not.toBeInTheDocument();
+    });
+  });
+
+  it.each([
+    ["ko", "오류가 없어요"],
+    ["en", "No errors"],
+  ] as const)("오류 분포의 빈 상태를 화면 언어로 보인다 (%s)", async (locale, text) => {
+    useLocaleStore.setState({ locale });
+    mockApi();
+    await renderPage();
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryByText("No errors recorded")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["ko", "3건의 오류"],
+    ["en", "3 errors"],
+  ] as const)("오류 분포의 툴팁을 화면 언어로 보인다 (%s)", async (locale, text) => {
+    useLocaleStore.setState({ locale });
+    mockApi();
+    mockRoute("/statistics/errors", () =>
+      Promise.resolve({
+        data: {
+          data: [
+            { workflowId: "wf-1", workflowName: "Flow A", errorCount: 3 },
+          ],
+        },
+      }),
+    );
+    await renderPage();
+    expect(await screen.findByText(text)).toBeInTheDocument();
   });
 });

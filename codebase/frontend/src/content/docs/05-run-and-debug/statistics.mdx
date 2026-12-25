@@ -1,0 +1,87 @@
+---
+title: "실행 통계 보기"
+title_en: "Run statistics"
+section: "05-run-and-debug"
+order: 6
+summary: "이 페이지에서는 통계 화면의 실행 탭에서 기간을 고르고, 카드 · 차트 · 표를 읽고, 내보내는 방법을 설명해요."
+summary_en: "How to pick a period on the Runs tab of the Statistics screen, read its cards, charts, and tables, and export the data."
+spec: ["CLE-OBS-STATS"]
+code: ["codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx", "codebase/frontend/src/components/statistics/statistics-timezone-note.tsx", "codebase/backend/src/modules/statistics"]
+---
+
+이 페이지에서는 [통계](/statistics) 화면의 **실행** 탭에서 워크플로우가 얼마나 실행됐고 어떻게 끝났는지 확인하는 방법을 설명해요.
+
+## 통계 화면 열기
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx"
+  symbol="StatisticsPage"
+  describes="통계 화면 — 실행 탭의 필터, 카드, 차트, 표, 내보내기"
+/>
+
+사이드바의 **통계** 메뉴를 누르면 **실행** 탭이 먼저 열려요. Viewer를 포함해 워크스페이스 멤버면 누구나 볼 수 있어요.
+
+옆의 **SOP** 탭은 SOP 에이전트 대화를 보는 곳이에요. 자세한 내용은 [통계에서 SOP 지표 보기](/docs/06-integrations-and-config/procedure-books#통계에서-sop-지표-보기)를 보세요.
+
+## 기간과 워크플로우 고르기
+
+기간 버튼은 **오늘** · **7일** · **30일** · **90일** · **사용자 지정**이고 처음에는 **7일**이 선택돼 있어요. 기간 필터는 두 탭이 함께 써요. 실행은 시작한 시각을 기준으로 기간에 들어가요.
+
+- **오늘**은 지금부터 24시간 전까지예요. 그날 0시부터 세지 않아요.
+- **7일** · **30일** · **90일**도 지금부터 거꾸로 세요. 그래서 그래프의 첫날 막대에는 그날의 일부만 담겨요.
+- **사용자 지정**은 시작일과 종료일을 모두 넣고 **적용**을 눌러야 그 기간으로 조회해요. 종료일 당일도 하루 전부 집계해요. 같은 날을 두 번 고르면 그 하루만 봐요. 실행 탭에는 기간 길이 제한이 없어요.
+
+**모든 워크플로우**라고 적힌 필터에서 워크플로우 하나를 고르면 그 워크플로우의 값만 보여요.
+
+## 기준 시간대
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/statistics/statistics-timezone-note.tsx"
+  symbol="StatisticsTimezoneNote"
+  describes="필터 아래의 기준 시간대 안내"
+/>
+
+필터 아래에 **기준 시간대**가 보여요. 하루는 이 워크스페이스 시간대로 나눠요. 시간대를 정하지 않은 워크스페이스는 `Asia/Seoul` 을 써요.
+
+워크스페이스 시간대를 바꾸면 지난 날짜의 막대 값도 새 시간대로 다시 나뉘어요. 시간대는 [워크스페이스 설정](/workspace/settings)의 **기본 시간대** 카드에서 Admin 이상이 바꿔요. 자세한 내용은 [기본 타임존](/docs/07-workspace-and-team/workspaces-and-members#기본-타임존)을 보세요.
+
+## 요약 카드
+
+<FieldTable rows={[
+  { name: "전체 실행", type: "카드", required: "-", description: "기간 안에 시작한 실행 수예요. 길이가 같은 바로 앞 기간과 견준 증감률이 「직전 기간 대비」로 붙어요. 바로 앞 기간에 실행이 없으면 증감률은 보이지 않아요." },
+  { name: "성공률", type: "카드", required: "-", description: "전체 실행 가운데 완료된 실행의 비율이에요." },
+  { name: "실패율", type: "카드", required: "-", description: "전체 실행 가운데 실행 실패나 취소로 끝난 실행의 비율이에요." },
+  { name: "평균 전체 경과", type: "카드", required: "-", description: "완료된 실행이 시작부터 끝까지 걸린 시간의 평균이에요. 입력을 기다린 시간도 들어가요." }
+]} />
+
+아직 진행 중이거나 입력을 기다리는 실행도 전체 실행에 들어가요. 그래서 성공률과 실패율을 더해도 100%가 안 될 수 있어요.
+
+## 차트와 표
+
+<FieldTable rows={[
+  { name: "시간별 실행", type: "차트", required: "-", description: "날짜별 막대 그래프예요. 성공 · 실패 · 취소를 쌓아서 보여줘요. 실행이 하나도 없는 날은 가로축에 나오지 않아요." },
+  { name: "오류 분포", type: "차트", required: "-", description: "실행 실패가 어느 워크플로우에서 났는지 보여주는 원형 그래프예요. 실행 실패가 많은 워크플로우 20개까지 담아요." },
+  { name: "상위 워크플로우", type: "차트", required: "-", description: "실행 횟수가 많은 워크플로우 10개예요. 워크플로우를 하나 고르면 숨겨져요." },
+  { name: "LLM 비용", type: "카드와 표", required: "-", description: "총 토큰(프롬프트 · 응답), 예상 비용, 주요 제공자를 보여주고 제공자 · 모델별 토큰과 비용을 표로 나열해요." },
+  { name: "노드 성능", type: "표", required: "-", description: "워크플로우를 하나 골랐을 때만 보여요. 노드별 유형, 실행 수, 평균 전체 경과, 오류율을 보여줘요." }
+]} />
+
+- 예상 비용은 가격을 아는 모델만 더한 값이에요. 가격을 모르는 모델의 비용은 「—」로 보여요.
+- **노드 성능** 표에서는 평균 전체 경과가 가장 긴 노드에 **병목** 표시가 붙어요. 입력을 기다리는 노드는 기다린 시간도 평균에 들어가요. 오류율이 10%를 넘으면 빨간색으로 보여요.
+
+## 내보내기
+
+화면 위쪽의 **내보내기**를 누르고 형식을 골라요. 파일은 고른 기간으로 만들어요.
+
+| 메뉴 | 담기는 내용 |
+| --- | --- |
+| **CSV로 내보내기** | 날짜별 전체 · 완료 · 실패 · 취소 실행 수 |
+| **JSON으로 내보내기** | 요약, 날짜별 실행 추이, 워크플로우별 오류, 상위 워크플로우 |
+
+<Callout type="warn">내보내기에는 워크플로우 필터가 적용되지 않아요. 화면에서 워크플로우 하나를 골랐어도 파일에는 워크스페이스 전체의 값이 담겨요.</Callout>
+
+## 팁 & 참고
+
+<Callout type="tip">실행 실패가 많은 워크플로우를 찾았다면 그 워크플로우의 실행 내역에서 원인을 확인해요. 방법은 [실행 결과 읽기](/docs/05-run-and-debug/run-results)에 있어요.</Callout>

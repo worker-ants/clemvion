@@ -1,0 +1,76 @@
+This page explains how to use the **Runs** tab of the [Statistics](/statistics) screen to see how often your workflows ran and how those runs ended.
+
+## Open the Statistics screen
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx"
+  symbol="StatisticsPage"
+  describes="Statistics screen — filters, cards, charts, tables, and export on the Runs tab"
+/>
+
+Select **Statistics** in the sidebar. It opens on the **Runs** tab. Any workspace member can view it, including Viewers.
+
+The **SOP** tab next to it covers SOP Agent conversations. See [View SOP metrics in Statistics](/docs/06-integrations-and-config/procedure-books#view-sop-metrics-in-statistics).
+
+## Choose a period and a workflow
+
+The period buttons are **Today**, **7 Days**, **30 Days**, **90 Days**, and **Custom**. **7 Days** is selected at first. Both tabs share the period filter. A run belongs to a period based on when it started.
+
+- **Today** covers the last 24 hours up to now. It does not start at midnight.
+- **7 Days**, **30 Days**, and **90 Days** also count back from now. The first bar in the chart therefore holds only part of that day.
+- With **Custom**, enter both a start date and an end date, then select **Apply**. The whole end date is counted. Pick the same date twice to see that one day. The Runs tab has no limit on the length of the range.
+
+To see one workflow only, pick it in the filter labeled **All Workflows**.
+
+## Time zone
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/statistics/statistics-timezone-note.tsx"
+  symbol="StatisticsTimezoneNote"
+  describes="Time zone line under the filters"
+/>
+
+The line under the filters shows the **Time zone**. Days are split in this workspace time zone. A workspace with no time zone set uses `Asia/Seoul`.
+
+If you change the workspace time zone, the bars for past dates are also regrouped in the new time zone. An Admin or above can change it in the **Default timezone** card in [workspace settings](/workspace/settings). See [Default timezone](/docs/07-workspace-and-team/workspaces-and-members#default-timezone).
+
+## Summary cards
+
+<FieldTable rows={[
+  { name: "Total Runs", type: "Card", required: "-", description: "Runs that started in the period. The change against the preceding period of the same length appears as \"vs prev period\". It is hidden when the preceding period has no runs." },
+  { name: "Success Rate", type: "Card", required: "-", description: "Share of all runs that completed." },
+  { name: "Failure Rate", type: "Card", required: "-", description: "Share of all runs that failed or were cancelled." },
+  { name: "Avg Total Elapsed", type: "Card", required: "-", description: "Average time from start to finish of completed runs. Time spent waiting for input is included." }
+]} />
+
+Runs that are still in progress or waiting for input also count toward Total Runs. The success and failure rates may therefore add up to less than 100%.
+
+## Charts and tables
+
+<FieldTable rows={[
+  { name: "Executions Over Time", type: "Chart", required: "-", description: "A bar per date, stacking completed, failed, and cancelled runs. Dates with no runs do not appear on the axis." },
+  { name: "Error Distribution", type: "Chart", required: "-", description: "A pie chart of which workflows the failed runs came from. It holds up to 20 workflows with the most failures." },
+  { name: "Top Workflows", type: "Chart", required: "-", description: "The 10 workflows with the most runs. Hidden when you pick a single workflow." },
+  { name: "LLM cost", type: "Cards and table", required: "-", description: "Total tokens (prompt and completion), estimated cost, and top provider, followed by a table of tokens and cost per provider and model." },
+  { name: "Node Performance", type: "Table", required: "-", description: "Shown only when you pick a single workflow. Lists each node with its type, run count, average total elapsed time, and error rate." }
+]} />
+
+- The estimated cost adds up only the models with a known price. A model with no known price shows `—` as its cost.
+- In **Node Performance**, the node with the longest average total elapsed time is marked **Bottleneck**. For nodes that wait for input, the waiting time is part of the average. An error rate above 10% appears in red.
+
+## Export
+
+Select **Export** at the top of the screen and pick a format. The file covers the period you chose.
+
+| Menu item | What the file holds |
+| --- | --- |
+| **Export as CSV** | Total, completed, failed, and cancelled runs per date |
+| **Export as JSON** | Summary, runs per date, errors per workflow, and top workflows |
+
+<Callout type="warn">The workflow filter does not apply to exports. Even if you picked one workflow on screen, the file holds values for the whole workspace.</Callout>
+
+## Tips & notes
+
+<Callout type="tip">When you find a workflow with many failed runs, check the cause in that workflow's run history. See [Reading run results](/docs/05-run-and-debug/run-results).</Callout>

@@ -139,7 +139,7 @@ export const workspace = {
   embedOriginsEmpty: "등록된 허용 도메인이 없어요.",
   timezoneTitle: "기본 시간대",
   timezoneDesc:
-    "시간대를 지정하지 않은 스케줄에 적용되는 워크스페이스 기본 시간대예요. IANA 형식(예: Asia/Seoul)으로 입력하고, 비우면 지워져요.",
+    "시간대를 지정하지 않은 스케줄에 적용되는 워크스페이스 기본 시간대예요. 통계도 이 시간대로 하루를 나눠요. IANA 형식(예: Asia/Seoul)으로 입력하고, 비우면 지워져요.",
   timezoneLabel: "IANA 시간대",
   timezonePlaceholder: "Asia/Seoul",
 } as const;

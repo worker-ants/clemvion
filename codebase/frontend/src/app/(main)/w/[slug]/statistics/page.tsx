@@ -15,6 +15,7 @@ import {
 } from "@/lib/api/statistics";
 import { downloadBlob } from "@/components/procedure-book/download-blob";
 import { SopStatisticsTab } from "@/components/statistics/sop-statistics-tab";
+import { StatisticsTimezoneNote } from "@/components/statistics/statistics-timezone-note";
 import { useSopStatistics } from "@/components/statistics/use-sop-statistics";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -520,79 +521,82 @@ export default function StatisticsPage() {
         </TabsList>
 
         {/* Filters */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-          {/* Period Selector */}
-          <div className="flex flex-wrap gap-2">
-            {PERIODS.map((p) => (
+        <div className="space-y-2">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+            {/* Period Selector */}
+            <div className="flex flex-wrap gap-2">
+              {PERIODS.map((p) => (
+                <Button
+                  key={p}
+                  variant={period === p ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setPeriod(p)}
+                >
+                  {t(PERIOD_LABEL_KEYS[p])}
+                </Button>
+              ))}
               <Button
-                key={p}
-                variant={period === p ? "default" : "outline"}
+                variant={period === "custom" ? "default" : "outline"}
                 size="sm"
-                onClick={() => setPeriod(p)}
+                onClick={() => setPeriod("custom")}
               >
-                {t(PERIOD_LABEL_KEYS[p])}
-              </Button>
-            ))}
-            <Button
-              variant={period === "custom" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setPeriod("custom")}
-            >
-              {t("statistics.periodCustom")}
-            </Button>
-          </div>
-
-          {/* Custom Date Range Picker */}
-          {period === "custom" && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                type="date"
-                aria-label={t("statistics.customRangeStart")}
-                className="h-9 w-auto text-sm"
-                value={draftStart}
-                max={draftEnd || undefined}
-                onChange={(e) => setDraftStart(e.target.value)}
-              />
-              <span className="text-sm text-[hsl(var(--muted-foreground))]">
-                –
-              </span>
-              <Input
-                type="date"
-                aria-label={t("statistics.customRangeEnd")}
-                className="h-9 w-auto text-sm"
-                value={draftEnd}
-                min={draftStart || undefined}
-                onChange={(e) => setDraftEnd(e.target.value)}
-              />
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!draftStart || !draftEnd}
-                onClick={applyCustomRange}
-              >
-                {t("statistics.customRangeApply")}
+                {t("statistics.periodCustom")}
               </Button>
             </div>
-          )}
 
-          {/* Workflow Filter — SOP 탭에서는 같은 자리에 절차집 필터를 둔다 */}
-          <div className="relative">
-            {isSop ? (
-              <FilterDropdown
-                label={sop.bookName}
-                allLabel={t("statistics.allProcedureBooks")}
-                options={sop.books}
-                onSelect={sop.setBookId}
-              />
-            ) : (
-              <FilterDropdown
-                label={selectedWorkflowName}
-                allLabel={t("statistics.allWorkflows")}
-                options={workflows}
-                onSelect={setSelectedWorkflowId}
-              />
+            {/* Custom Date Range Picker */}
+            {period === "custom" && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  type="date"
+                  aria-label={t("statistics.customRangeStart")}
+                  className="h-9 w-auto text-sm"
+                  value={draftStart}
+                  max={draftEnd || undefined}
+                  onChange={(e) => setDraftStart(e.target.value)}
+                />
+                <span className="text-sm text-[hsl(var(--muted-foreground))]">
+                  –
+                </span>
+                <Input
+                  type="date"
+                  aria-label={t("statistics.customRangeEnd")}
+                  className="h-9 w-auto text-sm"
+                  value={draftEnd}
+                  min={draftStart || undefined}
+                  onChange={(e) => setDraftEnd(e.target.value)}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!draftStart || !draftEnd}
+                  onClick={applyCustomRange}
+                >
+                  {t("statistics.customRangeApply")}
+                </Button>
+              </div>
             )}
+
+            {/* Workflow Filter — SOP 탭에서는 같은 자리에 절차집 필터를 둔다 */}
+            <div className="relative">
+              {isSop ? (
+                <FilterDropdown
+                  label={sop.bookName}
+                  allLabel={t("statistics.allProcedureBooks")}
+                  options={sop.books}
+                  onSelect={sop.setBookId}
+                />
+              ) : (
+                <FilterDropdown
+                  label={selectedWorkflowName}
+                  allLabel={t("statistics.allWorkflows")}
+                  options={workflows}
+                  onSelect={setSelectedWorkflowId}
+                />
+              )}
+            </div>
           </div>
+          <StatisticsTimezoneNote />
         </div>
 
         <TabsContent value="sop" className="mt-0">
@@ -743,7 +747,7 @@ export default function StatisticsPage() {
                       </div>
                     ) : !errors?.length ? (
                       <div className="flex h-64 items-center justify-center text-sm text-[hsl(var(--muted-foreground))]">
-                        No errors recorded
+                        {t("statistics.noErrors")}
                       </div>
                     ) : (
                       <div className="h-64">
@@ -776,7 +780,9 @@ export default function StatisticsPage() {
                             </Pie>
                             <Tooltip
                               formatter={(value) => [
-                                `${value} errors`,
+                                t("statistics.errorCount", {
+                                  count: Number(value ?? 0),
+                                }),
                               ]}
                               contentStyle={{
                                 backgroundColor: "hsl(var(--card))",

@@ -5,6 +5,8 @@ import { Workflow } from '../workflows/entities/workflow.entity';
 import { Execution } from '../executions/entities/execution.entity';
 import { NodeExecution } from '../node-executions/entities/node-execution.entity';
 import { LlmUsageLog } from '../llm/entities/llm-usage-log.entity';
+import { WorkspacesService } from '../workspaces/workspaces.service';
+import { StatisticsDateRangeResolver } from './statistics-date-range';
 
 describe('StatisticsService.getSummary', () => {
   let service: StatisticsService;
@@ -42,6 +44,11 @@ describe('StatisticsService.getSummary', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         StatisticsService,
+        StatisticsDateRangeResolver,
+        {
+          provide: WorkspacesService,
+          useValue: { getWorkspaceTimezone: jest.fn() },
+        },
         {
           provide: getRepositoryToken(Workflow),
           useValue: {},

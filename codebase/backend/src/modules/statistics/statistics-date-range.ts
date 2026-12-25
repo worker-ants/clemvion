@@ -1,41 +1,122 @@
+/// <reference lib="esnext.temporal" />
+import { Injectable } from '@nestjs/common';
+import { PRODUCT_DEFAULT_TIMEZONE } from '../../common/utils/timezone';
+import { WorkspacesService } from '../workspaces/workspaces.service';
 import type { QueryStatisticsDto } from './dto/query-statistics.dto';
 
-/** 기간 필터가 고른 구간. 끝을 넣을지 뺄지는 집계마다 다르다(실행 통계는 넣고 SOP 지표는 뺀다). */
+type DateRangeQuery = Pick<
+  QueryStatisticsDto,
+  'period' | 'startDate' | 'endDate'
+>;
+
+/** 기간 필터가 고른 구간. 근거: NERV `CLE-OBS-STATS` 「기간 해석」. */
 export interface StatisticsDateRange {
   startDate: Date;
+  /**
+   * 구간의 끝. 요청의 `endDate` 와 뜻이 다를 수 있다. 날짜만 오면 종료일 다음 날 0시라 넣지 않는다.
+   * 실행 통계의 조건은 {@link endCondition} 으로 만든다. SOP 지표는 언제나 끝을 뺀다.
+   */
   endDate: Date;
+  /** `endDate` 시각을 구간에 넣는지 */
+  endInclusive: boolean;
+  /** 하루를 나누는 시간대 */
+  timezone: string;
+  /** 시작일과 종료일을 모두 날짜로 고른 `custom` 의 날 수. 두 날을 넣어 센다. 그 밖에는 `null` */
+  dayCount: number | null;
+}
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+const PRESET_DAYS: Record<string, number> = {
+  '1d': 1,
+  '7d': 7,
+  '30d': 30,
+  '90d': 90,
+};
+
+/** 날짜만 온 값. 시각까지 온 값은 `null` */
+function plainDate(value: string | undefined): Temporal.PlainDate | null {
+  return value && DATE_ONLY.test(value) ? Temporal.PlainDate.from(value) : null;
+}
+
+/** 그날의 첫 시각. 서머타임으로 0시가 없거나 두 번 오는 날도 맞게 고른다. */
+function startOfDay(date: Temporal.PlainDate, timezone: string): Date {
+  return new Date(date.toZonedDateTime(timezone).epochMilliseconds);
 }
 
 /**
  * 기간 필터를 시작 · 끝 시각으로 바꾼다. 실행 탭과 SOP 탭이 함께 쓴다.
  *
- * `custom` 은 `startDate` ~ `endDate` 이고 `endDate` 가 없으면 지금까지다. `startDate` 가 없는 `custom` 은 7일로 읽는다.
+ * 날짜만 오면 `timezone` 의 하루로 읽고, 시각까지 오면 그 시각을 그대로 쓴다.
+ * `custom` 에 `endDate` 가 없으면 지금까지다. `startDate` 가 없는 `custom` 은 7일로 읽는다.
  */
 export function resolveStatisticsDateRange(
-  query: Pick<QueryStatisticsDto, 'period' | 'startDate' | 'endDate'>,
+  query: DateRangeQuery,
+  timezone: string,
+  now: Date = new Date(),
 ): StatisticsDateRange {
-  const endDate = query.endDate ? new Date(query.endDate) : new Date();
+  const endDay = plainDate(query.endDate);
+  const endDate = endDay
+    ? startOfDay(endDay.add({ days: 1 }), timezone)
+    : query.endDate
+      ? new Date(query.endDate)
+      : now;
+  const end = { endDate, endInclusive: endDay === null, timezone };
 
   if (query.period === 'custom' && query.startDate) {
-    return { startDate: new Date(query.startDate), endDate };
+    const startDay = plainDate(query.startDate);
+    return {
+      ...end,
+      startDate: startDay
+        ? startOfDay(startDay, timezone)
+        : new Date(query.startDate),
+      dayCount: startDay && endDay ? startDay.until(endDay).days + 1 : null,
+    };
   }
 
   const startDate = new Date(endDate);
-  switch (query.period) {
-    case '1d':
-      startDate.setDate(startDate.getDate() - 1);
-      break;
-    case '30d':
-      startDate.setDate(startDate.getDate() - 30);
-      break;
-    case '90d':
-      startDate.setDate(startDate.getDate() - 90);
-      break;
-    case '7d':
-    default:
-      startDate.setDate(startDate.getDate() - 7);
-      break;
-  }
+  startDate.setDate(
+    startDate.getDate() - (PRESET_DAYS[query.period ?? '7d'] ?? 7),
+  );
+  return { ...end, startDate, dayCount: null };
+}
 
-  return { startDate, endDate };
+/** 구간의 끝 조건. 값은 `:endDate` 로 넘긴다. */
+export function endCondition(
+  column: string,
+  { endInclusive }: Pick<StatisticsDateRange, 'endInclusive'>,
+): string {
+  return `${column} ${endInclusive ? '<=' : '<'} :endDate`;
+}
+
+/** 시각을 `:timezone` 의 날짜로 바꾸는 식. 값은 {@link sqlTimezone} 으로 바꿔 넘긴다. */
+export function localDateSql(column: string): string {
+  return `TO_CHAR(${column} AT TIME ZONE CAST(:timezone AS text), 'YYYY-MM-DD')`;
+}
+
+/**
+ * PostgreSQL 에 넘길 시간대. 워크스페이스 설정은 `+09:00` 같은 오프셋도 받는데
+ * PostgreSQL 은 이름이 아닌 값을 POSIX 표기로 읽어 부호가 반대다.
+ */
+export function sqlTimezone(timezone: string): string {
+  const offset = /^([+-])(\d{2}):?(\d{2})?$/.exec(timezone);
+  if (!offset) return timezone;
+  const [, sign, hours, minutes = '00'] = offset;
+  return `${sign === '+' ? '-' : '+'}${hours}:${minutes}`;
+}
+
+/** 워크스페이스 시간대로 기간 필터를 읽는다. */
+@Injectable()
+export class StatisticsDateRangeResolver {
+  constructor(private readonly workspacesService: WorkspacesService) {}
+
+  async resolve(
+    workspaceId: string,
+    query: DateRangeQuery,
+  ): Promise<StatisticsDateRange> {
+    const timezone =
+      (await this.workspacesService.getWorkspaceTimezone(workspaceId)) ??
+      PRODUCT_DEFAULT_TIMEZONE;
+    return resolveStatisticsDateRange(query, timezone);
+  }
 }
