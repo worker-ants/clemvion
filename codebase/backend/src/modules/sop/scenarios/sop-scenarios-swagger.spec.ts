@@ -50,14 +50,18 @@ describe('시나리오 엔드포인트의 설명', () => {
 });
 
 describe('시나리오 결과의 턴 스키마', () => {
-  it('턴의 형식이 문서에 실리고 크기 상한으로 빠질 수 있는 필드는 모두 null 이 될 수 있다', async () => {
-    const doc = await buildSwaggerDocument({
+  let doc: Awaited<ReturnType<typeof buildSwaggerDocument>>;
+  beforeAll(async () => {
+    doc = await buildSwaggerDocument({
       controllers: [SopScenariosController],
       providers: [
         { provide: SopScenariosService, useValue: {} },
         { provide: SopScenarioRunService, useValue: {} },
       ],
     });
+  });
+
+  it('턴의 형식이 문서에 실리고 크기 상한으로 빠질 수 있는 필드는 모두 null 이 될 수 있다', () => {
     expect(propertyOf(doc, 'SopScenarioResultDto', 'turns')).toMatchObject({
       type: 'array',
       items: { $ref: '#/components/schemas/SopScenarioTurnResultDto' },
@@ -87,5 +91,30 @@ describe('시나리오 결과의 턴 스키마', () => {
     ]) {
       expect(() => schemaOf(doc, name)).not.toThrow();
     }
+  });
+
+  it('턴에서 닿는 모든 필드에 설명이 있다', () => {
+    const seen = new Set<string>();
+    const missing: string[] = [];
+    const visit = (name: string) => {
+      if (seen.has(name)) return;
+      seen.add(name);
+      for (const [field, schema] of Object.entries(
+        schemaOf(doc, name).properties ?? {},
+      )) {
+        if (!('description' in schema && schema.description)) {
+          missing.push(`${name}.${field}`);
+        }
+        for (const [, ref] of JSON.stringify(schema).matchAll(
+          /#\/components\/schemas\/(\w+)/g,
+        )) {
+          visit(ref);
+        }
+      }
+    };
+    visit('SopScenarioTurnResultDto');
+    expect(missing).toEqual([]);
+    // 훑기가 끝까지 내려갔는지 본다
+    expect(seen.size).toBe(17);
   });
 });

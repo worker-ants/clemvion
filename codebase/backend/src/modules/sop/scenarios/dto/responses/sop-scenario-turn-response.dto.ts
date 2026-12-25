@@ -72,10 +72,16 @@ const ANY_VALUE = {
 
 /** 고객 메시지를 보낸 턴의 입력 */
 export class SopScenarioMessageInputDto {
-  @ApiProperty({ enum: ['message'] })
+  @ApiProperty({
+    enum: ['message'],
+    description: '고객 메시지를 보낸 턴이면 message',
+  })
   kind: 'message';
 
-  @ApiProperty({ example: '주문 취소해 주세요' })
+  @ApiProperty({
+    description: '고객 메시지의 글',
+    example: '주문 취소해 주세요',
+  })
   text: string;
 }
 
@@ -96,7 +102,10 @@ export class SopScenarioCardInputDto {
 
 /** 선택지를 고른 턴의 입력 */
 export class SopScenarioChoiceInputDto {
-  @ApiProperty({ enum: ['choose'] })
+  @ApiProperty({
+    enum: ['choose'],
+    description: '선택지를 고른 턴이면 choose',
+  })
   kind: 'choose';
 
   @ApiPropertyOptional({
@@ -113,10 +122,16 @@ export class SopScenarioChoiceInputDto {
 
 /** 회신에 붙은 확인 카드 */
 export class SopScenarioReplyCardDto {
-  @ApiProperty({ example: 'cancel-before-ship' })
+  @ApiProperty({
+    description: '확인을 받는 절차의 ID',
+    example: 'cancel-before-ship',
+  })
   procedureId: string;
 
-  @ApiProperty({ example: '배송 전 취소' })
+  @ApiProperty({
+    description: '확인을 받는 절차의 이름',
+    example: '배송 전 취소',
+  })
   procedureLabel: string;
 
   @ApiProperty({
@@ -134,28 +149,43 @@ export class SopScenarioReplyCardDto {
 
 /** 고객에게 보여 준 선택지 하나 */
 export class SopScenarioReplyOptionDto {
-  @ApiProperty({ example: 'cancel-before-ship' })
+  @ApiProperty({
+    description: '고르면 들어갈 절차의 ID',
+    example: 'cancel-before-ship',
+  })
   procedureId: string;
 
-  @ApiProperty({ example: '배송 전 취소' })
+  @ApiProperty({
+    description: '고객에게 보인 선택지의 이름',
+    example: '배송 전 취소',
+  })
   label: string;
 }
 
 /** 회신에 붙은 선택지 묶음 */
 export class SopScenarioReplyChoiceDto {
-  @ApiProperty({ type: () => [SopScenarioReplyOptionDto] })
+  @ApiProperty({
+    type: () => [SopScenarioReplyOptionDto],
+    description: '고객이 고를 수 있는 선택지',
+  })
   options: SopScenarioReplyOptionDto[];
 }
 
 /** 고객에게 보낸 회신 */
 export class SopScenarioReplyDto {
-  @ApiProperty({ example: '주문을 취소할까요?' })
+  @ApiProperty({ description: '회신의 글', example: '주문을 취소할까요?' })
   text: string;
 
-  @ApiProperty({ type: () => [SopScenarioReplyCardDto] })
+  @ApiProperty({
+    type: () => [SopScenarioReplyCardDto],
+    description: '확인 카드. 없으면 빈 목록이다',
+  })
   cards: SopScenarioReplyCardDto[];
 
-  @ApiProperty({ type: () => [SopScenarioReplyChoiceDto] })
+  @ApiProperty({
+    type: () => [SopScenarioReplyChoiceDto],
+    description: '선택지 묶음. 없으면 빈 목록이다',
+  })
   choices: SopScenarioReplyChoiceDto[];
 }
 
@@ -177,7 +207,10 @@ export class SopScenarioCollectedValueDto {
 
 /** 확인을 기다리는 도구 호출 */
 export class SopScenarioPendingActionDto {
-  @ApiProperty({ example: 'orders.cancel' })
+  @ApiProperty({
+    description: '확인하면 부를 도구 계약',
+    example: 'orders.cancel',
+  })
   toolContractId: string;
 }
 
@@ -200,7 +233,7 @@ export class SopScenarioActualCaseDto {
   })
   procedure: string | null;
 
-  @ApiProperty({ enum: SOP_CASE_STATUSES })
+  @ApiProperty({ enum: SOP_CASE_STATUSES, description: '요청 건의 상태' })
   status: SopCaseStatus;
 
   @ApiProperty({ type: [String], description: '되묻는 필요 값의 이름' })
@@ -246,7 +279,10 @@ export class SopScenarioActualDto {
   })
   stateChanges: string[];
 
-  @ApiProperty({ type: () => [SopScenarioActualCaseDto] })
+  @ApiProperty({
+    type: () => [SopScenarioActualCaseDto],
+    description: '턴이 끝난 때의 요청 건',
+  })
   cases: SopScenarioActualCaseDto[];
 }
 
@@ -272,7 +308,7 @@ export class SopScenarioFailureDto {
 
 /** 고객이 볼 수 없어 뺀 안내 문서 */
 export class SopScenarioHiddenGuideDto {
-  @ApiProperty({ example: 'refund-policy' })
+  @ApiProperty({ description: '안내 문서의 ID', example: 'refund-policy' })
   guideId: string;
 
   @ApiProperty({ type: [String], description: '그 문서를 볼 수 있는 역할' })
@@ -281,7 +317,7 @@ export class SopScenarioHiddenGuideDto {
 
 /** 시나리오의 값으로 답한 도구 호출 하나 */
 export class SopScenarioToolCallDto {
-  @ApiProperty({ example: 'orders.get' })
+  @ApiProperty({ description: '부른 도구 계약', example: 'orders.get' })
   contractId: string;
 
   @ApiProperty({ enum: TOOL_EFFECTS, description: '계약의 종류' })
@@ -350,7 +386,10 @@ export class SopScenarioTurnUsageDto {
 
 /** 시나리오가 이 턴에서 멈춘 이유 */
 export class SopScenarioTurnStopDto {
-  @ApiProperty({ enum: SOP_SCENARIO_STOP_REASONS })
+  @ApiProperty({
+    enum: SOP_SCENARIO_STOP_REASONS,
+    description: '멈춘 이유의 분류',
+  })
   reason: SopScenarioStopReason;
 
   @ApiPropertyOptional({
@@ -396,7 +435,8 @@ export type SopScenarioTurnInputDto =
 export class SopScenarioTurnResultDto {
   // confirm 과 cancel 이 한 모양을 함께 써서 판별자를 선언하지 않는다.
   @ApiProperty({
-    description: '턴의 입력',
+    description:
+      '턴의 입력. 너무 커서 뺐으면 null 이고 이름이 truncated 에 남는다',
     oneOf: [
       { $ref: getSchemaPath(SopScenarioMessageInputDto) },
       { $ref: getSchemaPath(SopScenarioCardInputDto) },
@@ -409,21 +449,24 @@ export class SopScenarioTurnResultDto {
   @ApiProperty({
     type: () => SopScenarioReplyDto,
     nullable: true,
-    description: '고객에게 보낸 회신. 도중에 멈춘 턴이면 null',
+    description:
+      '고객에게 보낸 회신. 도중에 멈춘 턴이면 null 이다. 너무 커서 뺐을 때도 null 이고 이름이 truncated 에 남는다',
   })
   reply: SopScenarioReplyDto | null;
 
   @ApiProperty({
     type: () => SopScenarioActualDto,
     nullable: true,
-    description: '실제 결과. 도중에 멈춘 턴이면 null',
+    description:
+      '실제 결과. 도중에 멈춘 턴이면 null 이다. 너무 커서 뺐을 때도 null 이고 이름이 truncated 에 남는다',
   })
   actual: SopScenarioActualDto | null;
 
   @ApiProperty({
     type: Boolean,
     nullable: true,
-    description: '기대와 견줬는가',
+    description:
+      '기대와 견줬는가. 크기 상한 때문에 뺐으면 null 이고 이름이 truncated 에 남는다',
   })
   judged: boolean | null;
 
@@ -431,28 +474,31 @@ export class SopScenarioTurnResultDto {
     type: () => [SopScenarioFailureDto],
     nullable: true,
     description:
-      '기대와 다른 항목. 모두 같으면 빈 목록이다. null 이면 다른 항목이 있었지만 너무 커서 뺀 것이다',
+      '기대와 다른 항목. 모두 같으면 빈 목록이다. null 이면 다른 항목이 있었지만 너무 커서 뺀 것이고 이름이 truncated 에 남는다',
   })
   failures: SopScenarioFailureDto[] | null;
 
   @ApiProperty({
     type: () => [SopScenarioToolCallDto],
     nullable: true,
-    description: '이 턴에 부른 도구. 부른 차례대로 싣는다',
+    description:
+      '이 턴에 부른 도구. 부른 차례대로 싣는다. 너무 커서 뺐으면 null 이고 이름이 truncated 에 남는다',
   })
   toolCalls: SopScenarioToolCallDto[] | null;
 
   @ApiProperty({
     type: () => SopScenarioTurnUsageDto,
     nullable: true,
-    description: '이 턴에서 쓴 토큰',
+    description:
+      '이 턴에서 쓴 토큰. 크기 상한 때문에 뺐으면 null 이고 이름이 truncated 에 남는다',
   })
   usage: SopScenarioTurnUsageDto | null;
 
   @ApiProperty({
     type: () => SopScenarioTurnStopDto,
     nullable: true,
-    description: '멈춘 이유. 끝까지 돈 턴이면 null',
+    description:
+      '멈춘 이유. 끝까지 돈 턴이면 null 이다. 크기 상한 때문에 뺐을 때도 null 이고 이름이 truncated 에 남는다',
   })
   stop: SopScenarioTurnStopDto | null;
 
