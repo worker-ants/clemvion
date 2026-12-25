@@ -20,6 +20,15 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 
+const { toastError, downloadBlobMock } = vi.hoisted(() => ({
+  toastError: vi.fn(),
+  downloadBlobMock: vi.fn(),
+}));
+vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
+vi.mock("@/components/procedure-book/download-blob", () => ({
+  downloadBlob: (...args: unknown[]) => downloadBlobMock(...args),
+}));
+
 const nav = vi.hoisted(() => ({ query: "" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/w/team/statistics",
@@ -119,6 +128,8 @@ function summaryCalls() {
 describe("StatisticsPage", () => {
   beforeEach(() => {
     apiGetMock.mockReset();
+    toastError.mockReset();
+    downloadBlobMock.mockReset();
     cleanup();
     nav.query = "";
     useLocaleStore.setState({ locale: "en" });
@@ -203,6 +214,49 @@ describe("StatisticsPage", () => {
       expect(screen.queryByText(oldLabel)).not.toBeInTheDocument();
     },
   );
+
+  // 근거: NERV `CLE-OBS-STATS` REQ-STATS-018 · REQ-STATS-019.
+  describe("실행 탭의 내보내기", () => {
+    const chooseExport = async (label: string) => {
+      await renderPage();
+      await screen.findByText("120");
+      fireEvent.click(screen.getByRole("button", { name: /^export/i }));
+      fireEvent.click(await screen.findByText(label));
+    };
+
+    it.each([
+      ["csv", "Export as CSV"],
+      ["json", "Export as JSON"],
+    ])("%s 파일을 고른 기간으로 받는다", async (format, label) => {
+      mockApi();
+      mockRoute("/statistics/export", () => Promise.resolve({ data: "x" }));
+      await chooseExport(label);
+
+      await waitFor(() =>
+        expect(downloadBlobMock).toHaveBeenCalledWith(
+          expect.any(Blob),
+          `statistics-7d.${format}`,
+        ),
+      );
+      expect(apiGetMock).toHaveBeenCalledWith("/statistics/export", {
+        params: { period: "7d", format },
+        responseType: "blob",
+      });
+      expect(toastError).not.toHaveBeenCalled();
+    });
+
+    it("실패하면 알리고 파일을 저장하지 않는다", async () => {
+      mockApi();
+      mockRoute("/statistics/export", () => Promise.reject(new Error("400")));
+      await chooseExport("Export as CSV");
+
+      await waitFor(() =>
+        expect(toastError).toHaveBeenCalledWith("Export failed"),
+      );
+      expect(toastError).toHaveBeenCalledTimes(1);
+      expect(downloadBlobMock).not.toHaveBeenCalled();
+    });
+  });
 
   it("omits the change indicator when change rate is null", async () => {
     mockApi({ ...SUMMARY, totalExecutionsChangeRate: null });

@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { CustomValidationPipe } from '../../../common/pipes/validation.pipe';
+import { ExportStatisticsQueryDto } from './export-statistics-query.dto';
 import { QuerySopStatisticsDto } from './query-sop-statistics.dto';
 import { QueryStatisticsDto } from './query-statistics.dto';
 
@@ -8,6 +9,7 @@ import { QueryStatisticsDto } from './query-statistics.dto';
 describe.each([
   ['QueryStatisticsDto', QueryStatisticsDto],
   ['QuerySopStatisticsDto', QuerySopStatisticsDto],
+  ['ExportStatisticsQueryDto', ExportStatisticsQueryDto],
 ])('%s 의 날짜 형식', (_, metatype) => {
   const pipe = new CustomValidationPipe();
   const transform = (value: Record<string, unknown>) =>
@@ -54,5 +56,50 @@ describe.each([
         details: [{ field, code: 'INVALID_FIELD' }],
       });
     }
+  });
+});
+
+// 근거: NERV `CLE-OBS-STATS` 「API」 의 `/export`, REQ-STATS-018 · REQ-STATS-019.
+// 전역 파이프는 DTO 에 없는 필드를 거부하므로 `format` 도 DTO 로 받아야 한다.
+describe('내보내기의 format', () => {
+  const pipe = new CustomValidationPipe();
+  const transform = (
+    value: Record<string, unknown>,
+    metatype: typeof QueryStatisticsDto = ExportStatisticsQueryDto,
+  ) => pipe.transform(value, { type: 'query', metatype });
+
+  it.each(['csv', 'json'])('%s 를 기간 필터와 함께 받는다', async (format) => {
+    await expect(
+      transform({
+        period: 'custom',
+        startDate: '2026-12-25',
+        endDate: '2026-12-25',
+        format,
+      }),
+    ).resolves.toMatchObject({ format, startDate: '2026-12-25' });
+  });
+
+  it('보내지 않으면 json 이다', async () => {
+    await expect(transform({ period: '7d' })).resolves.toMatchObject({
+      format: 'json',
+    });
+  });
+
+  it.each(['xlsx', 'CSV', '', ['csv', 'json']])(
+    '%j 는 400 이고 format 을 알려 준다',
+    async (format) => {
+      await expect(transform({ format })).rejects.toMatchObject({
+        response: {
+          code: 'VALIDATION_ERROR',
+          details: [{ field: 'format', code: 'INVALID_FIELD' }],
+        },
+      });
+    },
+  );
+
+  it('다른 통계 조회는 format 을 받지 않는다', async () => {
+    await expect(
+      transform({ format: 'csv' }, QueryStatisticsDto),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

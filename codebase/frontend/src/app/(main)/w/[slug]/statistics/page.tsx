@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import {
   statisticsApi,
@@ -435,10 +436,10 @@ export default function StatisticsPage() {
         });
         downloadBlob(blob, `statistics-${period}.${format}`);
       } catch {
-        // silently fail — could add toast in the future
+        toast.error(t("statistics.exportFailed"));
       }
     },
-    [period, rangeParams],
+    [period, rangeParams, t],
   );
 
   /* --- bottleneck detection for node stats --- */

@@ -7,7 +7,6 @@ import {
   ApiOkResponse,
   ApiUnauthorizedResponse,
   ApiProduces,
-  ApiQuery,
   ApiBadRequestResponse,
   ApiForbiddenResponse,
 } from '@nestjs/swagger';
@@ -18,6 +17,7 @@ import {
 } from '../../common/swagger';
 import { StatisticsService } from './statistics.service';
 import { SopStatisticsService } from './sop-statistics.service';
+import { ExportStatisticsQueryDto } from './dto/export-statistics-query.dto';
 import { QueryStatisticsDto } from './dto/query-statistics.dto';
 import { QuerySopStatisticsDto } from './dto/query-sop-statistics.dto';
 import { SopMetricsReportDto } from './dto/responses/sop-metrics-report.dto';
@@ -199,13 +199,6 @@ export class StatisticsController {
     description:
       '선택된 기간의 요약·시계열·오류·상위 워크플로우 통계를 파일로 내려받습니다. format=csv 는 시계열 CSV, 기본값은 종합 JSON 이며 첨부 파일로 전달됩니다.',
   })
-  @ApiQuery({
-    name: 'format',
-    required: false,
-    enum: ['json', 'csv'],
-    description: '내보내기 포맷 (기본값: json). csv 는 일자별 실행 집계만 포함',
-    example: 'csv',
-  })
   @ApiProduces('application/json', 'text/csv')
   @ApiOkResponse({
     description:
@@ -236,15 +229,13 @@ export class StatisticsController {
   @ApiForbiddenResponse({ description: FORBIDDEN_NOT_A_MEMBER })
   async exportData(
     @WorkspaceId() workspaceId: string,
-    @Query() query: QueryStatisticsDto,
-    @Query('format') format: string,
+    @Query() query: ExportStatisticsQueryDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const exportFormat = format === 'csv' ? 'csv' : 'json';
     const result = await this.statisticsService.exportData(
       workspaceId,
       query,
-      exportFormat,
+      query.format,
     );
     res.setHeader('Content-Type', result.contentType);
     res.setHeader(
