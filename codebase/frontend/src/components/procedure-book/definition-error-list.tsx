@@ -3,13 +3,16 @@
 import { AlertCircle } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import type { ProcedureBookDefinitionError } from "@/lib/api/procedure-books";
+import { translateProcedureBookDefinitionError } from "@/lib/i18n/procedure-book-definition-labels";
+import { useLocaleStore } from "@/lib/stores/locale-store";
 
 /**
  * 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 의 `details.errors` 목록. 파일 · 줄 · 열 · 정의 안 경로를
- * 보인다(CLE-SOP-BOOK-UI 「가져오기와 내보내기」). 메시지는 서버가 쓴 문구를 그대로 보인다.
+ * 보인다(CLE-SOP-BOOK-UI 「가져오기와 내보내기」). 설명은 화면 언어로 보인다.
  */
 export function DefinitionErrorList({ errors }: { errors: ProcedureBookDefinitionError[] }) {
   const t = useT();
+  const locale = useLocaleStore((s) => s.locale);
   return (
     <div
       role="alert"
@@ -38,7 +41,7 @@ export function DefinitionErrorList({ errors }: { errors: ProcedureBookDefinitio
                 .filter(Boolean)
                 .join(" · ")}
             </span>
-            <span className="ml-2">{error.message}</span>
+            <span className="ml-2">{translateProcedureBookDefinitionError(error, locale)}</span>
           </li>
         ))}
       </ul>

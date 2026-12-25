@@ -100,7 +100,18 @@ describe("CreateProcedureBookDialog", () => {
       apiError(400, {
         error: {
           code: "PROCEDURE_BOOK_DEFINITION_INVALID",
-          details: { errors: [{ file: "book.yaml", line: 2, path: "procedures", message: "배열이어야 해요" }] },
+          details: {
+            errors: [
+              {
+                file: "book.yaml",
+                line: 2,
+                path: "procedures",
+                code: "wrong-type",
+                message: "The value must be of type array (received: number).",
+                params: { expected: "array", received: "number" },
+              },
+            ],
+          },
         },
       }),
     );
@@ -113,7 +124,9 @@ describe("CreateProcedureBookDialog", () => {
     });
     await submit();
 
-    expect(screen.getByTestId("definition-errors")).toHaveTextContent("배열이어야 해요");
+    expect(screen.getByTestId("definition-errors")).toHaveTextContent(
+      "The value must be of type array (received: number).",
+    );
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(pushMock).not.toHaveBeenCalled();
   });

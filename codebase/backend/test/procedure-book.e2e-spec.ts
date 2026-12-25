@@ -519,7 +519,15 @@ describe('Procedure books (e2e)', () => {
     const errors = (
       invalid.body.error.details as { errors: Array<{ path: string }> }
     ).errors;
-    expect(errors.map((e) => e.path)).toContain('procedures');
+    // 설명은 영문이고 문장을 가르는 code 와 끼운 값 params 를 함께 싣는다
+    expect(errors).toEqual([
+      {
+        path: 'procedures',
+        code: 'wrong-type',
+        message: 'The value must be of type array (received: string).',
+        params: { expected: 'array', received: 'string' },
+      },
+    ]);
 
     const row = await readBookRow(id);
     expect(row.draft_revision).toBe(1);
@@ -847,13 +855,24 @@ describe('Procedure books (e2e)', () => {
     expect(answerOf(broken)).toBe('400 PROCEDURE_BOOK_DEFINITION_INVALID');
     const errors = (
       broken.body.error.details as {
-        errors: Array<{ file: string; line: number; column: number }>;
+        errors: Array<{
+          file: string;
+          line: number;
+          column: number;
+          code: string;
+          message: string;
+          params: { detail: string };
+        }>;
       }
     ).errors;
     expect(errors.length).toBeGreaterThan(0);
     expect(errors[0].file).toBe('broken.yaml');
     expect(errors[0].line).toEqual(expect.any(Number));
     expect(errors[0].column).toEqual(expect.any(Number));
+    expect(errors[0].code).toBe('yaml-syntax');
+    expect(errors[0].message).toBe(
+      `The file can't be read as YAML: ${errors[0].params.detail}`,
+    );
 
     // 구조가 틀린 값도 400 이다
     const invalid = await as(editor)

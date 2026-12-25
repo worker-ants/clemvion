@@ -128,7 +128,14 @@ describe("ImportDialog", () => {
           code: "PROCEDURE_BOOK_DEFINITION_INVALID",
           details: {
             errors: [
-              { file: "book.yaml", line: 3, column: 5, path: "procedures.0.id", message: "필수예요" },
+              {
+                file: "book.yaml",
+                line: 3,
+                column: 5,
+                path: "procedures[0].id",
+                code: "missing-required",
+                message: "This field is required.",
+              },
             ],
           },
         },
@@ -142,8 +149,8 @@ describe("ImportDialog", () => {
     const list = screen.getByTestId("definition-errors");
     expect(list).toHaveTextContent("book.yaml");
     expect(list).toHaveTextContent("line 3, column 5");
-    expect(list).toHaveTextContent("procedures.0.id");
-    expect(list).toHaveTextContent("필수예요");
+    expect(list).toHaveTextContent("procedures[0].id");
+    expect(list).toHaveTextContent("This field is required.");
     expect(props.onOpenChange).not.toHaveBeenCalled();
   });
 

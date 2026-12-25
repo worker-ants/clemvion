@@ -28,6 +28,10 @@ import {
 } from './procedure-book-definition';
 import type { ProcedureBookDefinition } from './procedure-book-definition.schema';
 import {
+  definitionErrorText,
+  type DefinitionErrorText,
+} from './procedure-book-definition-messages';
+import {
   type DefinitionIssue,
   type DefinitionPath,
   formatDefinitionPath,
@@ -116,23 +120,23 @@ function errorAt(
   file: { name: string; lineCounter: LineCounter },
   offset: number | undefined,
   path: string,
-  message: string,
+  text: DefinitionErrorText,
 ): ProcedureBookDefinitionErrorItem {
   if (offset === undefined) {
-    return { file: file.name, path, message };
+    return { file: file.name, path, ...text };
   }
   const { line, col } = file.lineCounter.linePos(offset);
-  return { file: file.name, line, column: col, path, message };
+  return { file: file.name, line, column: col, path, ...text };
 }
 
-function yamlErrorMessage(error: YAMLError): string {
+function yamlErrorText(error: YAMLError): DefinitionErrorText {
   switch (error.code) {
     case 'DUPLICATE_KEY':
-      return '같은 키가 두 번 나옵니다';
+      return definitionErrorText('yaml-duplicate-key');
     case 'MULTIPLE_DOCS':
-      return '파일 하나에 YAML 문서가 여러 개 있습니다';
+      return definitionErrorText('yaml-multiple-documents');
     default:
-      return `YAML 로 읽지 못했습니다: ${error.message}`;
+      return definitionErrorText('yaml-syntax', { detail: error.message });
   }
 }
 
@@ -152,7 +156,7 @@ function collectYamlProblems(
   for (const problem of [...doc.errors, ...doc.warnings]) {
     // 풀리지 않은 태그는 아래 방문이 태그 이름과 함께 알린다.
     if (problem.code === 'TAG_RESOLVE_FAILED') continue;
-    errors.push(errorAt(file, problem.pos[0], '', yamlErrorMessage(problem)));
+    errors.push(errorAt(file, problem.pos[0], '', yamlErrorText(problem)));
   }
 
   let aliasCount = 0;
@@ -165,7 +169,9 @@ function collectYamlProblems(
             file,
             nodeStart(node),
             '',
-            `별칭(alias)은 파일 하나에 ${MAX_ALIAS_COUNT}개까지 쓸 수 있습니다`,
+            definitionErrorText('yaml-too-many-aliases', {
+              max: MAX_ALIAS_COUNT,
+            }),
           ),
         );
       }
@@ -174,7 +180,12 @@ function collectYamlProblems(
     if (isPair(node)) {
       if (node.key !== null && !isScalar(node.key)) {
         errors.push(
-          errorAt(file, nodeStart(node.key), '', '키는 문자열이어야 합니다'),
+          errorAt(
+            file,
+            nodeStart(node.key),
+            '',
+            definitionErrorText('yaml-non-string-key'),
+          ),
         );
       }
       return;
@@ -189,7 +200,7 @@ function collectYamlProblems(
           file,
           nodeStart(node),
           '',
-          `사용자 정의 태그는 쓸 수 없습니다: ${node.tag}`,
+          definitionErrorText('yaml-custom-tag', { tag: node.tag }),
         ),
       );
     }
@@ -275,7 +286,9 @@ function parseYamlFile(file: ProcedureBookYamlFile): {
           where,
           nodeStart(doc.contents),
           '',
-          `YAML 을 값으로 바꾸지 못했습니다: ${(err as Error).message}`,
+          definitionErrorText('yaml-conversion', {
+            detail: (err as Error).message,
+          }),
         ),
       ],
     };
@@ -292,7 +305,7 @@ function parseYamlFile(file: ProcedureBookYamlFile): {
           where,
           nodeStart(doc.contents),
           '',
-          '파일의 최상위는 키와 값의 묶음(map)이어야 합니다',
+          definitionErrorText('yaml-root-not-map'),
         ),
       ],
     };
@@ -371,15 +384,15 @@ function mixedFormatErrors(
   const offending = isClemvion
     ? AGENT_DEMO_ONLY_TOP_KEYS
     : CLEMVION_ONLY_TOP_KEYS;
-  const message = isClemvion
-    ? 'formatVersion 이 있는 clemvion 형식에는 agent-demo 형식의 키를 함께 쓸 수 없습니다'
-    : 'formatVersion 이 없으면 agent-demo 형식으로 읽습니다. clemvion 형식이면 formatVersion: 1 을 적으세요';
+  const text = definitionErrorText(
+    isClemvion ? 'mixed-formats' : 'missing-format-version',
+  );
   const errors: ProcedureBookDefinitionErrorItem[] = [];
   for (const key of offending) {
     if (!Object.hasOwn(merged, key)) continue;
     const file = origin.get(key);
     if (file === undefined) continue;
-    errors.push(errorAt(file, findOffset(file.doc, [key], true), key, message));
+    errors.push(errorAt(file, findOffset(file.doc, [key], true), key, text));
   }
   return errors;
 }
@@ -402,7 +415,10 @@ function mergeTopLevelKeys(parsedFiles: readonly ParsedYamlFile[]): {
             file,
             findOffset(file.doc, [key], true),
             key,
-            `최상위 키 '${key}' 가 '${first.name}' 에도 있습니다`,
+            definitionErrorText('duplicate-top-level-key', {
+              key,
+              file: first.name,
+            }),
           ),
         );
         continue;
@@ -435,13 +451,13 @@ function toImportError(
       ? origin.get(String(sourcePath[0]))
       : undefined;
   if (sourcePath === undefined || file === undefined) {
-    return { path, message: issue.message };
+    return { path, ...issue.text };
   }
   return errorAt(
     file,
     findOffset(file.doc, sourcePath, issue.atKey === true),
     path,
-    issue.message,
+    issue.text,
   );
 }
 

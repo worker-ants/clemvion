@@ -249,6 +249,16 @@ describe('Procedure book check · approve (e2e)', () => {
         .post(`${PREFIX}/${book.id}/check`)
         .send({ definition: { formatVersion: 99 } });
       expect(answerOf(invalid)).toBe('400 PROCEDURE_BOOK_DEFINITION_INVALID');
+      expect(invalid.body.error.details).toEqual({
+        errors: [
+          {
+            path: 'formatVersion',
+            code: 'fixed-value',
+            message: 'The value must be 1.',
+            params: { value: '1' },
+          },
+        ],
+      });
 
       const nullDefinition = await as(editor)
         .post(`${PREFIX}/${book.id}/check`)
