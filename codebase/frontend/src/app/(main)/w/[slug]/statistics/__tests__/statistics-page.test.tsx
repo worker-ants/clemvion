@@ -245,6 +245,46 @@ describe("StatisticsPage", () => {
       expect(toastError).not.toHaveBeenCalled();
     });
 
+    it("사용자 지정 기간은 적용한 뒤에만 받는다", async () => {
+      mockApi();
+      mockRoute("/statistics/export", () => Promise.resolve({ data: "x" }));
+      await renderPage();
+      await screen.findByText("120");
+      const exportButton = () => screen.getByRole("button", { name: /^export/i });
+
+      fireEvent.click(screen.getByRole("button", { name: /^custom$/i }));
+      expect(exportButton()).toBeDisabled();
+      // 꺼진 버튼은 `pointer-events: none` 이라 브라우저에서는 감싼 요소가 클릭을 받는다.
+      fireEvent.click(exportButton().parentElement!);
+      expect(screen.queryByText("Export as CSV")).not.toBeInTheDocument();
+
+      fireEvent.change(screen.getByLabelText(/start date/i), {
+        target: { value: "2026-05-01" },
+      });
+      fireEvent.change(screen.getByLabelText(/end date/i), {
+        target: { value: "2026-05-15" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /apply/i }));
+      fireEvent.click(exportButton());
+      fireEvent.click(await screen.findByText("Export as CSV"));
+
+      await waitFor(() =>
+        expect(downloadBlobMock).toHaveBeenCalledWith(
+          expect.any(Blob),
+          "statistics-custom.csv",
+        ),
+      );
+      expect(apiGetMock).toHaveBeenCalledWith("/statistics/export", {
+        params: {
+          period: "custom",
+          format: "csv",
+          startDate: "2026-05-01",
+          endDate: "2026-05-15",
+        },
+        responseType: "blob",
+      });
+    });
+
     it("실패하면 알리고 파일을 저장하지 않는다", async () => {
       mockApi();
       mockRoute("/statistics/export", () => Promise.reject(new Error("400")));

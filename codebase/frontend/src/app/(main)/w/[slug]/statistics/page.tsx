@@ -110,10 +110,13 @@ function Dropdown({
   trigger,
   children,
   align = "right",
+  disabled = false,
 }: {
   trigger: React.ReactNode;
   children: React.ReactNode;
   align?: "left" | "right";
+  /** 꺼진 버튼은 `pointer-events: none` 이라 클릭이 감싼 요소로 온다. 여는 쪽도 막는다. */
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -130,7 +133,9 @@ function Dropdown({
 
   return (
     <div ref={ref} className="relative inline-block">
-      <div onClick={() => setOpen((prev) => !prev)}>{trigger}</div>
+      <div onClick={() => !disabled && setOpen((prev) => !prev)}>
+        {trigger}
+      </div>
       {open && (
         <div
           className={cn(
@@ -497,8 +502,9 @@ export default function StatisticsPage() {
           </Button>
         ) : (
           <Dropdown
+            disabled={!rangeReady}
             trigger={
-              <Button variant="outline" size="sm">
+              <Button variant="outline" size="sm" disabled={!rangeReady}>
                 <Download className="mr-2 h-4 w-4" />
                 {t("statistics.export")}
                 <ChevronDown className="ml-2 h-3 w-3" />
