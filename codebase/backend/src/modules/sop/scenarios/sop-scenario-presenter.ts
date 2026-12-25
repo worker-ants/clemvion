@@ -1,3 +1,4 @@
+import { redactStoredDataForResponse } from '../../../shared/utils/redact-stored-error';
 import {
   type UserNames,
   userRef,
@@ -8,6 +9,15 @@ import type {
   SopScenarioResultSummaryDto,
   SopScenarioTargetDto,
 } from './dto/responses/sop-scenario-response.dto';
+import type {
+  SopScenarioResultDto,
+  SopScenarioRunDto,
+} from './dto/responses/sop-scenario-run-response.dto';
+import type {
+  SopScenarioResultDetailRow,
+  SopScenarioRunItemRow,
+  SopScenarioRunRow,
+} from './sop-scenario-run.query';
 import type { SopScenario } from './sop-scenario.entity';
 import type {
   SopScenarioListRow,
@@ -84,5 +94,39 @@ export function presentScenario(
     createdAt: scenario.createdAt.toISOString(),
     updatedAt: scenario.updatedAt.toISOString(),
     results: results.map(presentResultSummary),
+  };
+}
+
+export function presentScenarioRun(
+  row: SopScenarioRunRow,
+  items: readonly SopScenarioRunItemRow[],
+): SopScenarioRunDto {
+  return {
+    id: row.id,
+    status: row.status,
+    failureReason: row.failureReason,
+    target: presentScenarioTarget(row),
+    modelConfigId: row.modelConfigId,
+    model: row.model,
+    inputTokens: row.inputTokens,
+    outputTokens: row.outputTokens,
+    cancelRequested: row.cancelRequested,
+    createdAt: row.createdAt.toISOString(),
+    startedAt: row.startedAt?.toISOString() ?? null,
+    finishedAt: row.finishedAt?.toISOString() ?? null,
+    results: items.map((item) => ({ ...item })),
+  };
+}
+
+/** 턴별 결과는 추적 조회와 같은 마스킹을 거친다. 시나리오 정의는 적은 그대로 돌려준다. */
+export function presentScenarioResult(
+  row: SopScenarioResultDetailRow,
+): SopScenarioResultDto {
+  return {
+    ...presentResultSummary(row),
+    scenarioId: row.scenarioId,
+    scenarioName: row.scenarioName,
+    definition: row.definition,
+    turns: redactStoredDataForResponse(row.turns) ?? [],
   };
 }

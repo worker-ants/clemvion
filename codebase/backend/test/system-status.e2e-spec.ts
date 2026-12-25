@@ -27,6 +27,7 @@ const EXPECTED_QUEUE_NAMES = [
   'execution-run',
   'background-execution',
   'execution-continuation',
+  'sop-scenario-run',
   'document-embedding',
   'graph-extraction',
   'notification-webhook',

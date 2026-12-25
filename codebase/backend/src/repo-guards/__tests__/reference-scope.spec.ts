@@ -155,6 +155,9 @@ const REFERENCE_FIELD_CATALOG: Readonly<Record<string, Classification>> = {
     outOfScope:
       '저장하지 않는다. e2e 전용 훅(운영 404)이 일일 요약을 돌릴 사용자를 좁히는 일회성 실행 입력이다',
   },
+  'StartSopScenarioRunDto.modelConfigId': {
+    checkedAt: ['modules/sop/scenarios/sop-scenario-run.service.ts#start'],
+  },
   'UpdateAssistantSessionDto.llmConfigId': {
     checkedAt: [
       'modules/workflow-assistant/workflow-assistant-session.service.ts#update',
@@ -268,6 +271,10 @@ const REFERENCE_FIELD_CATALOG: Readonly<Record<string, Classification>> = {
   'SopInboxStatusChangeItemDto.id': {
     outOfScope:
       '추적 이벤트 번호다. SopInboxService.changeStatus 가 findInboxItemRefs 로 워크스페이스와 절차집에 속한 이벤트만 남긴 뒤 저장한다',
+  },
+  'StartSopScenarioRunDto.scenarioIds': {
+    outOfScope:
+      'SopScenarioRunService.start 가 절차집과 워크스페이스 조건으로 시나리오를 잠그고 읽는다. 하나라도 없으면 404 로 끝내고 결과 행을 만들지 않는다',
   },
   'TransferOwnershipDto.newOwnerMemberId': {
     outOfScope:
