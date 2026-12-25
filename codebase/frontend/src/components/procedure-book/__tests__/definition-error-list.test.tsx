@@ -47,8 +47,8 @@ describe("DefinitionErrorList", () => {
   });
 
   it.each([
-    ["ko", true, "에러 230건 가운데 앞의 2건만 보여요"],
-    ["ko", false, "에러 230건 이상 가운데 앞의 2건만 보여요"],
+    ["ko", true, "오류 230건 가운데 앞의 2건만 보여요"],
+    ["ko", false, "오류 230건 이상 가운데 앞의 2건만 보여요"],
     ["en", true, "Showing the first 2 of 230 errors"],
     ["en", false, "Showing the first 2 of at least 230 errors"],
   ] as const)("일부만 받았으면 전체 수를 알린다 (%s, 정확한 수: %s)", (locale, totalErrorsExact, text) => {
