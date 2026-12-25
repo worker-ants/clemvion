@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL"
 title: "SOP 추적과 평가"
 type: "feature"
-version: 14
+version: 15
 status: "approved"
 requirements: ["REQ-SOPEVAL-001", "REQ-SOPEVAL-002", "REQ-SOPEVAL-003", "REQ-SOPEVAL-004", "REQ-SOPEVAL-005", "REQ-SOPEVAL-006", "REQ-SOPEVAL-007", "REQ-SOPEVAL-008", "REQ-SOPEVAL-009", "REQ-SOPEVAL-010", "REQ-SOPEVAL-011", "REQ-SOPEVAL-012", "REQ-SOPEVAL-013", "REQ-SOPEVAL-014", "REQ-SOPEVAL-015", "REQ-SOPEVAL-016", "REQ-SOPEVAL-017", "REQ-SOPEVAL-018", "REQ-SOPEVAL-019", "REQ-SOPEVAL-020", "REQ-SOPEVAL-021", "REQ-SOPEVAL-022", "REQ-SOPEVAL-023", "REQ-SOPEVAL-024", "REQ-SOPEVAL-025", "REQ-SOPEVAL-026", "REQ-SOPEVAL-027", "REQ-SOPEVAL-028", "REQ-SOPEVAL-029", "REQ-SOPEVAL-030"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "7da40bc426ef6cbf95197954d640bb8b1453d91f0bdeb1fa820742521372af6b"
+content_hash: "3fd4c37543e68e64a29d14e3b1a26c9a2632b23ec544d239f9754927082d9b25"
 read_as: "approved_fallback"
-task: "CLE-T-4ZCVS4"
+task: "CLE-T-QD1FF9"
 source_paths: []
-mirror_sha256: "2efb3733d1069dbd976d85cd3f2a7f1f3db3f2fd615e5055a483d22a2073dea8"
-etag: "sha256-ff6cbe2735bd658e5b1457d7b708acfa5916d7bab741433acc8ed13abc03804d"
+mirror_sha256: "13bbc03eef3a93223e27208c5acd2fb726ec3f5a6bda469ad207a6524deae958"
+etag: "sha256-fcd2d248abcad36f1d1b7c2dd5a1678f03c04eeb848d5ff90e93e9e5340dff4e"
 ---
 ## 개요
 
@@ -101,7 +101,7 @@ LLM 요청 · 응답 본문은 이벤트에 넣지 않고 노드 meta 의 `turnD
 - `concept`: 개념 분류가 「해당 없음」이고 이 메시지를 이어받은 요청 건도 없다.
 - `procedure`: 개념은 정해졌지만 맞는 절차가 없어 되물었다.
 
-선택지나 확인 카드에 답한 메시지는 세지 않는다. 이때의 「해당 없음」은 고객의 답이기 때문이다. 분류가 에러로 끝난 메시지도 세지 않는다. 메시지 원문은 따로 복사하지 않고 같은 턴의 `turn_start` 를 가리킨다. 이 기록을 개념 공백과 절차 공백으로 묶어 보여 주는 보강함은 2단계다([범위 밖](CLE-SOP.md#범위-밖)).
+선택지나 확인 카드에 답한 메시지는 세지 않는다. 이때의 「해당 없음」은 고객의 답이기 때문이다. 분류가 에러로 끝난 메시지도 세지 않는다. 메시지 원문은 따로 복사하지 않고 같은 턴의 `turn_start` 를 가리킨다. 이 기록을 개념 공백과 절차 공백으로 묶어 보여 주는 화면은 [보강함](CLE-SOP-INBOX.md)이다.
 
 ## SOP 골든셋
 
@@ -193,7 +193,7 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 추적 이벤트의 정본은 append-only 테이블 `sop_trace_event` 다. LLM 요청 · 응답 본문만 노드 meta 의 `turnDebug` 에 둔다.
 
 - 한 대화는 기본 한도가 30턴이고 턴마다 이벤트가 수십 개 생긴다. 노드 meta 에 두면 턴마다 커지는 JSONB 를 통째로 다시 쓴다.
-- 지표와 2단계 보강함은 여러 실행을 가로질러 종류 · 기간으로 센다. 테이블이면 인덱스로 읽고 JSONB 를 훑지 않는다.
+- 지표와 보강함은 여러 실행을 가로질러 종류 · 기간으로 센다. 테이블이면 인덱스로 읽고 JSONB 를 훑지 않는다.
 - 탭과 재구독 복구는 마지막으로 받은 이벤트 뒤부터 이어 읽는다. 테이블의 순번 `id` 가 그 기준이 된다.
 - [노드 실행 순서 로그](../CLE-EXEC/CLE-EXEC-DATA-MODEL.md#노드-실행-순서-로그)가 실행에 딸린 append-only 테이블의 선례다.
 

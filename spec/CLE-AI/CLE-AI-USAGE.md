@@ -2,19 +2,19 @@
 id: "CLE-AI-USAGE"
 title: "LLM 사용량 기록"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "872920d355f86107d342e5084c7432cccce442a504412b2505c67f3d0ed089fa"
-read_as: "approved"
-task: null
+content_hash: "30270083c32d32450232b1777630bb69eee1649659e596caaca8a21d12b1ff87"
+read_as: "approved_fallback"
+task: "CLE-T-QD1FF9"
 source_paths: ["spec/1-data-model.md", "spec/data-flow/7-llm-usage.md"]
-mirror_sha256: "94ae9978ae1ce45cb696ef664fdc8ca5ac78fc196dbcb7c933e2528040574af0"
-etag: "sha256-680a97c9b95c7b1bcd374680f1cf137cc6130642d14f60f1053972c4d9d19d1c"
+mirror_sha256: "7d75b36fe0cc97b2cc46f7849f9e2bf419c01492f6d6e35d5fc7ebd02503c262"
+etag: "sha256-ab9b792ff51f0aa7ea63487bff5815758255ae9d908190b02ac2b398d4031f71"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/7-llm-usage.md`, `spec/1-data-model.md` (§2.16 ModelConfig, §2.24 LlmUsageLog) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -60,7 +60,7 @@ etag: "sha256-680a97c9b95c7b1bcd374680f1cf137cc6130642d14f60f1053972c4d9d19d1c"
 | 종류 | 참조하는 필드 |
 |------|---------------|
 | chat | AI 노드 `config.llmConfigId`(JSONB, FK 없음), SOP 에이전트 노드 `config.replyLlmConfigId`(JSONB, FK 없음), `AssistantSession.llm_config_id`, `llm_usage_log.llm_config_id`, `KnowledgeBase.extraction_llm_config_id`, `KnowledgeBase.rerank_llm_config_id` |
-| embedding | `KnowledgeBase.embedding_model_config_id` (V091, FK `ON DELETE SET NULL`, NULL 이면 워크스페이스 기본 설정), `procedure_book_version.embedding_config_id`(FK 없음, 승인 때 쓴 기본 설정, [절차집 「저장 구조」](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조). 설정을 지우거나 바꿀 때의 영향은 [모델 설정](CLE-AI-MODELS.md#sop-절차집이-쓰는-설정)) |
+| embedding | `KnowledgeBase.embedding_model_config_id` (V091, FK `ON DELETE SET NULL`, NULL 이면 워크스페이스 기본 설정), `procedure_book_version.embedding_config_id`(FK 없음, 승인 때 쓴 기본 설정, [절차집 「저장 구조」](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조). 설정을 지우거나 바꿀 때의 영향은 [모델 설정](CLE-AI-MODELS.md#sop-절차집이-쓰는-설정)), `sop_inbox_item.embedding_config_id`(FK 없음, [보강함 「임베딩」](../CLE-SOP/CLE-SOP-INBOX.md#임베딩)) |
 | rerank | `KnowledgeBase.rerank_config_id` |
 
 지식 저장소 컬럼의 정의는 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) 에서 정한다.
@@ -190,6 +190,7 @@ Chat 계열(사용량 적재):
 | `GraphExtractionService`(그래프 추출, `knowledge-base/graph/graph-extraction.service.ts`) | chat | 사용량 귀속을 넘기지 않아 모두 NULL. `timeoutMs` 와 `disableInnerRetry` 를 쓴다(바깥 `retryWithBackoff` 가 재시도를 맡는다) |
 | `RerankService` LLM 그레이딩(`cross_encoder_llm` 에스컬레이션, `knowledge-base/search/rerank.service.ts`) | chat | 사용량 귀속을 넘기지 않아 모두 NULL |
 | 에이전트 메모리 추출 processor(BullMQ, `agent-memory/queues/agent-memory-extraction.processor.ts`) | chat | 사용량 귀속을 넘기지 않아 모두 NULL |
+| 보강함의 다시 분류([SOP 보강함](../CLE-SOP/CLE-SOP-INBOX.md#다시-분류)) | chat. SOP LLM 어댑터의 분류 연산만 부른다 | 모두 NULL. 원래 실행에 귀속하지 않는다 |
 
 임베딩 계열(사용량 미적재):
 
@@ -202,14 +203,13 @@ Chat 계열(사용량 적재):
 | 절차집 승인의 개념 · 진입 절차 · 안내 문서 임베딩 | `document` | 워크스페이스 기본 Embedding 설정. 벡터를 그 설정 ID · 모델과 함께 승인 버전에 저장한다([절차집 「임베딩 저장」](../CLE-SOP/CLE-SOP-BOOK.md#임베딩-저장)) |
 | SOP 턴 처리의 고객 메시지 임베딩 | `query` | 승인 버전에 기록한 Embedding 설정. 개념이나 진입 절차 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT` 를 넘을 때만 부른다([후보 절차 검색](../CLE-SOP/CLE-SOP-TURN-CASE-SELECT.md#후보-절차-검색-2단계)) |
 | SOP 도구 실행기의 안내 문서 검색어 임베딩 | `query` | 승인 버전에 기록한 Embedding 설정. 검색어 앞 1,000자만 쓰고 벡터는 저장하지 않는다([안내 문서 임베딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#안내-문서-임베딩)) |
+| 보강함의 항목 임베딩과 다시 분류의 메시지 임베딩 | `query` | 최신 승인 버전에 기록한 Embedding 설정([보강함 「임베딩」](../CLE-SOP/CLE-SOP-INBOX.md#임베딩)) |
 
 ### 사용량 귀속 현황
 
-- 노드 핸들러 세 가지(AI 에이전트, 텍스트 분류기, 정보 추출기)는 `workflow_id`·`execution_id`·`node_execution_id` 를 채운다. 멀티턴 노드(AI 에이전트, 정보 추출기)는 첫 턴과 재개 턴 모두 채우고, 텍스트 분류기(단일 턴, 재개 없음)는 호출 시점에 채운다.
-- AI 에이전트 롤링 요약 압축 chat 도 노드에서 나온 호출이므로 같은 방식으로 채운다.
-- SOP 에이전트 노드도 세 ID 를 채운다. 재개 턴도 체크포인트가 아니라 매 턴 실행 맥락에서 ID 를 받는다([SOP 에이전트 노드 — 실행 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)).
+- 노드에서 나온 호출(AI 에이전트와 그 롤링 요약 압축, 텍스트 분류기, 정보 추출기, SOP 에이전트)은 `workflow_id`·`execution_id`·`node_execution_id` 를 채운다. 멀티턴 노드는 첫 턴과 재개 턴 모두 채운다. ID 를 어디서 읽는지는 위 표에 있다.
 - 그래서 `WHERE workflow_id = ?` 로 묶는 워크플로우별 비용 집계(통계의 `workflowId` 필터, 알림 규칙 `llm_cost` 의 워크플로우 범위)는 노드에서 나온 사용량을 반영한다.
-- 남은 NULL 은 두 종류다. (a) 워크플로우 밖 호출이라 노드 컨텍스트가 처음부터 없는 `GraphExtractionService`·에이전트 메모리 추출 processor 는 의도한 누락이다. (b) 노드 실행 중이지만 사용량 귀속을 아직 배선하지 않은 `RerankService` LLM 그레이딩은 나중에 배선할 여지가 있다.
+- 남은 NULL 은 두 종류다. (a) 워크플로우 밖 호출이라 노드 컨텍스트가 처음부터 없는 `GraphExtractionService`·에이전트 메모리 추출 processor·보강함의 다시 분류는 의도한 누락이다. (b) 노드 실행 중이지만 사용량 귀속을 아직 배선하지 않은 `RerankService` LLM 그레이딩은 나중에 배선할 여지가 있다.
 
 ## 비용 계산
 
@@ -224,7 +224,7 @@ Chat 계열(사용량 적재):
 | --- | --- | --- |
 | 지식 저장소 | 양쪽 참조 | 임베딩(청크 적재·query, 사용량 미적재)과 chat(그래프 추출·LLM 그레이딩, 사용량 적재, 귀속 NULL). 리랭커 cross-encoder 호출은 별도 경로다 |
 | 에이전트 메모리 | 양쪽 참조 | 추출 processor chat(워크플로우 밖, 귀속 NULL)과 롤링 요약 압축 chat(노드에서 나온 호출, 귀속 채움)은 사용량을 쌓는다. 저장·회수 임베딩은 쌓지 않는다([에이전트 메모리](CLE-AI-MEMORY.md)) |
-| 실행 | 양쪽 참조 | AI 노드 호출 진입점. 노드 핸들러(AI 에이전트, 텍스트 분류기, 정보 추출기, SOP 에이전트)가 사용량 귀속으로 워크플로우·실행·노드 실행을 채운다. 첫 턴은 `ExecutionContext`, 재개 턴은 재구성 `state` 를 쓴다. SOP 에이전트는 매 턴 실행 맥락을 쓴다 |
+| 실행 | 양쪽 참조 | AI 노드 호출 진입점. 노드 핸들러가 사용량 귀속으로 워크플로우·실행·노드 실행을 채운다([사용량 귀속 현황](#사용량-귀속-현황)) |
 | 워크플로우 AI 어시스턴트 | 양쪽 참조 | 턴이 끝날 때 사용량을 메시지 행과 로그에 쌓고 `workflow_id` 를 채운다([워크플로우 AI 어시스턴트 스트리밍과 세션 API](../CLE-WF/CLE-WF-ASSIST-PROTO.md)) |
 | SOP 추적과 평가 | 하류 | 한 대화의 노드 실행 ID 를 모아 그 대화의 LLM 비용을 더한다. 리포트 명령과 통계 · 알림 규칙이 계산한다([SOP 추적과 평가 「제품 지표」](../CLE-SOP/CLE-SOP-EVAL.md#제품-지표)) |
 | 통계 | 하류 | `llm_usage_log` 를 프로바이더·모델별, 일자별 SUM 으로 집계한다(`statistics.service.ts`). `workflowId` 필터는 노드와 어시스턴트 사용량을 잡는다([통계](../CLE-OBS/CLE-OBS-STATS.md)) |
@@ -241,6 +241,7 @@ Chat 계열(사용량 적재):
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-approval.service.ts` (절차집 승인의 임베딩 호출. 사용량을 적재하지 않는다)
 - `codebase/backend/src/modules/sop/llm/sop-llm.adapter.ts` (SOP LLM 어댑터. 연산마다 턴 맥락의 세 ID 로 사용량을 남긴다)
 - `codebase/backend/src/modules/sop/node/sop-embedding.adapter.ts` · `codebase/backend/src/modules/sop/tool/sop-query-embedder.ts` (SOP 고객 메시지 · 안내 문서 검색어 임베딩. 사용량을 적재하지 않는다)
+- 보강함의 다시 분류와 항목 임베딩은 [SOP 보강함](../CLE-SOP/CLE-SOP-INBOX.md#구현-위치)에 적는다
 
 ## Rationale
 
@@ -268,7 +269,7 @@ Chat·Embedding·Rerank 는 모두 "프로바이더 자격 증명 + 모델" 이�
 
 "AI 노드 호출은 세 ID 를 모두 채운다" 는 요구는 집계 의미를 다시 정의하지 않고 코드를 고쳐서 실현했다. 핸들러가 `ExecutionContext` 의 ID 를 `LlmCallContext` 로 넘기도록 고쳤다. 재개 턴은 핸들러가 `ExecutionContext` 대신 재구성 `state` 만 받는다. 그래서 엔진 `buildRetryReentryState` 가 state 에 `workflow_id` 와 현재 턴의 노드 실행 행 PK(`node_execution_id`)를 넣고, 핸들러가 이를 쓴다. 첫 턴이 쓰는 `context.nodeExecutionId` 와 대칭이다.
 
-남은 NULL 가운데 워크플로우 밖 호출은 의도한 누락이고, `RerankService` LLM 그레이딩은 나중에 배선할 여지다. 워크스페이스 단위 집계는 `config.workspaceId` 를 늘 채우므로 귀속이 빠져도 온전하다.
+남은 NULL 은 [사용량 귀속 현황](#사용량-귀속-현황)에 있다. 워크스페이스 단위 집계는 `config.workspaceId` 를 늘 채우므로 귀속이 빠져도 온전하다.
 
 ### 임베딩 사용량을 기록하지 않는 이유
 

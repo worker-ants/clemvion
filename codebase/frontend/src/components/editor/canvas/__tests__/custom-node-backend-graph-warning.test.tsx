@@ -11,9 +11,10 @@ import { stableConfigKey } from "@/lib/stores/backend-graph-warnings";
 vi.mock("@xyflow/react", () => ({
   Handle: () => null,
   Position: { Left: "left", Right: "right" },
-  useStore: (
-    selector: (s: { transform: number[]; nodes: unknown[] }) => unknown,
-  ) => selector({ transform: [0, 0, 1], nodes: [] }),
+  useViewportStore: (selector: (s: { transform: number[] }) => unknown) =>
+    selector({ transform: [0, 0, 1] }),
+  useNodesStore: (selector: (s: { nodes: unknown[] }) => unknown) =>
+    selector({ nodes: [] }),
   useUpdateNodeInternals: () => () => {},
 }));
 

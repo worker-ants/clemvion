@@ -11,8 +11,10 @@ vi.mock("@xyflow/react", () => ({
   // Tests render unselected by default, but we still need an exported stub so
   // the import doesn't crash the module evaluation.
   NodeResizer: () => null,
-  useStore: (selector: (s: { transform: number[]; nodes: Array<{ id: string; data: { label?: string } }> }) => unknown) =>
-    selector({ transform: [0, 0, mockZoom], nodes: [] }),
+  useViewportStore: (selector: (s: { transform: number[] }) => unknown) =>
+    selector({ transform: [0, 0, mockZoom] }),
+  useNodesStore: (selector: (s: { nodes: Array<{ id: string; data: { label?: string } }> }) => unknown) =>
+    selector({ nodes: [] }),
   useUpdateNodeInternals: () => vi.fn(),
 }));
 

@@ -161,6 +161,9 @@ test.describe("절차집 그래프 탭", () => {
       await expect(graphEdge(page, key)).toHaveCount(1);
     }
     await expect(page.getByTestId("graph-legend")).toContainText("물려받은 다음 절차");
+    // React Flow 의 `@layer xyflow` 규칙이 Tailwind preflight 를 이긴다(globals.css 의 레이어 순서).
+    // 순서가 뒤집히면 preflight 의 `margin: 0` 이 이겨 범례 패널이 가장자리에 붙는다.
+    await expect(page.locator(".react-flow__panel.bottom.right")).toHaveCSS("margin-top", "15px");
 
     // refund 를 고르면 요약에 상속 사슬과 물려받은 다음 절차가 보인다.
     await graphNode(page, "procedure:1").click();

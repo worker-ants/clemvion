@@ -4,6 +4,12 @@
  */
 export { runTurn, type SopTurnResult } from './sop-run-turn';
 export {
+  classifySopMessage,
+  type SopMessageClassification,
+  type SopMessageClassifyInput,
+  type SopMessageClassifyPorts,
+} from './sop-classify-message';
+export {
   SopHandoffSignal,
   SopNoApprovedVersionError,
   SopSessionLimitSignal,
@@ -25,6 +31,11 @@ export {
   readSopRunnerState,
   serializeSopRunnerState,
 } from './sop-runner-state';
+export {
+  customerHistoryEntry,
+  isConfirmationDecision,
+  type SopHistoryInput,
+} from './sop-history';
 export { rawValues } from './sop-values';
 export type { SopTurnStage, SopTurnTimings } from './sop-trace';
 export * from './sop-runner.ports';

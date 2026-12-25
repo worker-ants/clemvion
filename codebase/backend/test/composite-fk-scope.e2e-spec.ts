@@ -6,8 +6,8 @@ import { Client } from 'pg';
 import { createDbClient } from './helpers/db';
 
 /**
- * e2e: 워크스페이스 · 워크플로우 범위 참조 열여덟을 DB 의 복합 FK 가 막는다(V134~V147, NERV Task `CLE-T-QTRRE6`. 알림 규칙의
- * 절차집은 V162 · V163, NERV Task `CLE-T-4ZCVS4`).
+ * e2e: 워크스페이스 · 워크플로우 범위 참조 열아홉을 DB 의 복합 FK 가 막는다(V134~V147, NERV Task `CLE-T-QTRRE6`. 알림 규칙의
+ * 절차집은 V162 · V163, NERV Task `CLE-T-4ZCVS4`. 보강함 처리 기록의 절차집은 V164, NERV Task `CLE-T-QD1FF9`).
  * 근거: [데이터 모델 개요 「워크스페이스 범위 참조를 복합 FK 로도 막는다」](CLE-PLAT-DATA#워크스페이스-범위-참조를-복합-fk-로도-막는다)
  *
  * 저장 시점 검사(`assertReferenceInScope` 등)가 첫 방어선이고 이 파일은 그 뒤의 DB 층만 본다. 서비스를 거치지 않는
@@ -29,6 +29,8 @@ interface ScopedFk {
   row: SeedKey;
   /** 그 행이 가리킬 부모 행(`seed()` 의 키). A 의 것이면 같은 범위, B 의 것이면 교차다 */
   target: SeedKey;
+  /** 자식의 기본 키 컬럼. 비우면 `id` 다 */
+  key?: string;
   /** V134 뒤에 더한 참조. V134 사전 점검은 이 참조를 모른다 */
   addedAfterV134?: true;
 }
@@ -83,6 +85,18 @@ const SCOPED_FKS: readonly ScopedFk[] = [
     onDelete: 'CASCADE',
     row: 'sopAlertRule',
     target: 'procedureBook',
+    addedAfterV134: true,
+  },
+  {
+    child: 'sop_inbox_item',
+    column: 'procedure_book_id',
+    parent: 'procedure_book',
+    scope: 'workspace_id',
+    name: 'fk_sop_inbox_item_procedure_book_id',
+    onDelete: 'CASCADE',
+    row: 'inboxItem',
+    target: 'procedureBook',
+    key: 'trace_event_id',
     addedAfterV134: true,
   },
   {
@@ -273,6 +287,9 @@ function ids(suffix: 'a' | 'b') {
     alertRule: id('c8000000'),
     sopAlertRule: id('c8100000'),
     procedureBook: id('ce000000'),
+    execution: id('cf000000'),
+    // 추적 이벤트 번호다. FK 가 없어 이벤트 행 없이도 넣을 수 있다
+    inboxItem: suffix === 'a' ? '9000000000001' : '9000000000002',
     session: id('c9000000'),
     knowledgeBase: id('ca000000'),
     dataset: id('cb000000'),
@@ -315,7 +332,7 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
     }
   }
 
-  /** 워크스페이스 A · B 에 열여덟 참조의 부모와 자식을 같은 범위로 만든다. 호출자가 트랜잭션을 연다. */
+  /** 워크스페이스 A · B 에 열아홉 참조의 부모와 자식을 같은 범위로 만든다. 호출자가 트랜잭션을 연다. */
   async function seed(): Promise<void> {
     await db.query(
       `INSERT INTO "user" (id, email, name) VALUES ($1, 'composite-fk@e2e.test', 'composite-fk')`,
@@ -370,6 +387,14 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
         [w.sopAlertRule, w.workspace, w.procedureBook],
       );
       await db.query(
+        `INSERT INTO execution (id, workflow_id, status) VALUES ($1, $2, 'completed')`,
+        [w.execution, w.workflow],
+      );
+      await db.query(
+        `INSERT INTO sop_inbox_item (trace_event_id, execution_id, procedure_book_id, workspace_id) VALUES ($1, $2, $3, $4)`,
+        [w.inboxItem, w.execution, w.procedureBook, w.workspace],
+      );
+      await db.query(
         `INSERT INTO workflow_assistant_session (id, workspace_id, workflow_id, user_id, llm_config_id) VALUES ($1, $2, $3, $4, $5)`,
         [w.session, w.workspace, w.workflow, USER, w.modelConfig],
       );
@@ -406,7 +431,7 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
   /** A 쪽 자식 행의 참조 컬럼을 `owner` 워크스페이스의 부모로 바꾸는 문장. B 면 교차, A 면 같은 범위다. */
   function pointAt(fk: ScopedFk, owner: typeof A): [string, unknown[]] {
     return [
-      `UPDATE ${fk.child} SET ${fk.column} = $1 WHERE id = $2`,
+      `UPDATE ${fk.child} SET ${fk.column} = $1 WHERE ${fk.key ?? 'id'} = $2`,
       [owner[fk.target], A[fk.row]],
     ];
   }
@@ -440,7 +465,7 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
     );
   });
 
-  it('열여덟 참조마다 복합 FK 하나만 있고 컬럼 · 참조 · 삭제 동작 · SET NULL 컬럼 · 검증 여부가 맞다', async () => {
+  it('열아홉 참조마다 복합 FK 하나만 있고 컬럼 · 참조 · 삭제 동작 · SET NULL 컬럼 · 검증 여부가 맞다', async () => {
     const { rows } = await db.query<{
       conname: string;
       child: string;
@@ -517,8 +542,8 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
     await db.query('BEGIN');
     try {
       await seed();
-      const gone = async (table: string, id: string) =>
-        (await db.query(`SELECT 1 FROM ${table} WHERE id = $1`, [id]))
+      const gone = async (table: string, id: string, key = 'id') =>
+        (await db.query(`SELECT 1 FROM ${table} WHERE ${key} = $1`, [id]))
           .rowCount === 0;
 
       // SET NULL — 워크스페이스 A 의 인증 설정 · 모델 설정 · 폴더 · 컨테이너 노드
@@ -618,6 +643,15 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
       cascaded.fk_alert_rule_procedure_book_id = await gone(
         'alert_rule',
         B.sopAlertRule,
+      );
+      // B 의 처리 기록은 위에서 워크플로우를 지울 때 실행과 함께 지워졌다. 절차집만의 연쇄는 A 에서 본다
+      await db.query('DELETE FROM procedure_book WHERE id = $1', [
+        A.procedureBook,
+      ]);
+      cascaded.fk_sop_inbox_item_procedure_book_id = await gone(
+        'sop_inbox_item',
+        A.inboxItem,
+        'trace_event_id',
       );
       expect(cascaded).toEqual(
         Object.fromEntries(

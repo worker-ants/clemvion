@@ -174,7 +174,7 @@ export function firstOutputHandleId(
 /**
  * §1.2 — onConnectEnd 의 connectionState 에서 "빈 영역 드롭 + 출력 포트 시작" 인 연결원을
  * 추출한다. 유효 연결(onConnect 가 처리)이거나 입력 포트(target 타입)에서 시작한 역방향
- * 드래그면 null — 후자는 §1.3 소관이라 여기서 배제한다. React Flow v12 는 fromNode/fromHandle
+ * 드래그면 null — 후자는 §1.3 소관이라 여기서 배제한다. React Flow 는 fromNode/fromHandle
  * 로 연결원을 제공한다. onConnectEnd 배선 로직을 단위 테스트 가능한 순수 함수로 분리한다.
  */
 export function connectionDragSource(

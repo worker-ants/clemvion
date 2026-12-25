@@ -3,13 +3,13 @@ title: "절차집"
 title_en: "Procedure books"
 section: "06-integrations-and-config"
 order: 13
-summary: "SOP 에이전트가 따를 절차집을 목록에서 찾고, 가져오기 · 검증 · 승인하고, 버전 이력 · 사용처 · SOP 지표를 확인하는 방법을 설명해요."
-summary_en: "Find procedure books for the SOP Agent, import, check, and approve them, and review version history, usage, and SOP metrics."
-spec: ["CLE-SOP-BOOK-UI", "CLE-SOP-BOOK-UI-GRAPH", "CLE-OBS-STATS", "CLE-SOP-EVAL-METRIC"]
-code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx", "codebase/frontend/src/components/procedure-book/approve-dialog.tsx", "codebase/frontend/src/components/procedure-book/import-dialog.tsx", "codebase/frontend/src/components/procedure-book/procedure-editor.tsx", "codebase/frontend/src/components/procedure-book/editor-dialogs.tsx", "codebase/frontend/src/components/procedure-book/binding-editor.tsx", "codebase/frontend/src/components/procedure-book/binding-email.tsx", "codebase/frontend/src/components/procedure-book/binding-webhook.tsx", "codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx", "codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx", "codebase/frontend/src/components/statistics/sop-metrics-panel.tsx"]
+summary: "SOP 에이전트가 따를 절차집을 목록에서 찾고, 가져오기 · 검증 · 승인하고, 버전 이력 · 사용처 · 보강함 · SOP 지표를 확인하는 방법을 설명해요."
+summary_en: "Find procedure books for the SOP Agent, import, check, and approve them, and review version history, usage, the inbox, and SOP metrics."
+spec: ["CLE-SOP-BOOK-UI", "CLE-SOP-BOOK-UI-GRAPH", "CLE-OBS-STATS", "CLE-SOP-EVAL-METRIC", "CLE-SOP-INBOX"]
+code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx", "codebase/frontend/src/components/procedure-book/approve-dialog.tsx", "codebase/frontend/src/components/procedure-book/import-dialog.tsx", "codebase/frontend/src/components/procedure-book/procedure-editor.tsx", "codebase/frontend/src/components/procedure-book/editor-dialogs.tsx", "codebase/frontend/src/components/procedure-book/binding-editor.tsx", "codebase/frontend/src/components/procedure-book/binding-email.tsx", "codebase/frontend/src/components/procedure-book/binding-webhook.tsx", "codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx", "codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx", "codebase/frontend/src/components/statistics/sop-metrics-panel.tsx", "codebase/frontend/src/components/procedure-book/inbox-panel.tsx", "codebase/frontend/src/components/procedure-book/inbox-group-card.tsx", "codebase/frontend/src/components/procedure-book/inbox-item-row.tsx", "codebase/frontend/src/components/procedure-book/inbox-dismiss-dialog.tsx", "codebase/frontend/src/components/procedure-book/inbox-reference.tsx", "codebase/frontend/src/components/procedure-book/use-sop-inbox.ts"]
 ---
 
-이 페이지에서는 [절차집](/procedure-books) 화면에서 절차집을 만들고, 검증 · 승인하고, 버전 이력과 사용처를 확인하는 방법을 설명해요.
+이 페이지에서는 [절차집](/procedure-books) 화면에서 절차집을 만들고, 검증 · 승인하고, 버전 이력 · 사용처 · 보강함을 확인하는 방법을 설명해요.
 
 절차집은 SOP 에이전트가 따를 절차 · 개념 체계 · 도구 · 안내 문서를 하나로 묶은 정의예요. 승인한 버전만 실행에 쓰이고, 승인하기 전의 내용은 초안으로 남아요.
 
@@ -59,7 +59,8 @@ code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "code
   { name: "안내 문서", type: "탭", required: "-", description: "임베딩할 글자 수와 한도를 함께 보여줘요. 각 항목 옆에 검증 문제 수가 표시돼요. 편집자 이상은 폼으로 고쳐요." },
   { name: "승인 검증", type: "탭", required: "-", description: "오류와 경고를 대상 종류별로 묶어 보여줘요. 항목을 누르면 해당 탭의 위치로 이동해요." },
   { name: "버전 이력", type: "탭", required: "-", description: "승인한 버전의 승인자 · 승인 시각 · 메모 · 남은 경고 수 · 임베딩 모델을 보여줘요." },
-  { name: "사용처", type: "탭", required: "-", description: "이 절차집을 고른 SOP 에이전트 노드가 있는 워크플로우를 보여줘요. 항목을 누르면 편집기가 열려요." }
+  { name: "사용처", type: "탭", required: "-", description: "이 절차집을 고른 SOP 에이전트 노드가 있는 워크플로우를 보여줘요. 항목을 누르면 편집기가 열려요." },
+  { name: "보강함", type: "탭", required: "-", description: "맞는 개념이나 절차를 찾지 못한 고객 메시지를 비슷한 것끼리 모아 보여줘요. 자세한 내용은 아래 「보강함」 절에 있어요." }
 ]} />
 
 ## 정의 고치고 저장하기
@@ -412,6 +413,54 @@ Cafe24 연결에 `mall.read_order` · `mall.write_order` · `mall.read_product` 
 **사용처** 탭에는 이 절차집을 고른 SOP 에이전트 노드가 있는 워크플로우가 나와요. 항목을 누르면 그 워크플로우의 편집기가 열려요.
 
 워크플로우가 쓰고 있는 절차집은 삭제할 수 없어요. 삭제하려고 하면 **사용처** 탭에서 확인하라는 안내가 나와요. 삭제하면 승인 버전이 모두 지워지고 이 절차집만 살피는 [알림 규칙](/docs/07-workspace-and-team/notification-settings#알림-규칙-만들기)도 함께 지워져요. 삭제한 것은 되돌릴 수 없어요.
+
+## 보강함
+
+**보강함** 탭에는 SOP 에이전트가 맞는 개념이나 절차를 찾지 못한 고객 메시지가 모여요. 고객이 자주 묻는데 절차집에 없는 요청을 여기서 찾아 채워요. 시험 실행(dry-run)의 메시지는 빠져요. 실행을 삭제하면 그 실행의 메시지도 사라져요.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/components/procedure-book/inbox-panel.tsx"
+  symbol="SopInboxPanel"
+  describes="절차집 보강함 탭 — 기간 · 상태 조건, 메시지 묶음, 개념 · 절차 추가, 다시 분류, 제외"
+/>
+
+메시지는 두 갈래로 나눠 보여요.
+
+- **개념 공백**: 맞는 개념을 찾지 못한 메시지예요.
+- **절차 공백**: 개념은 찾았지만 맞는 절차가 없는 메시지예요.
+
+### 조건과 묶음
+
+처음 열면 최근 30일의 **열린 항목**이 보여요. 열린 항목은 상태가 **새 항목**이나 **검토 중**인 메시지예요. 상태 조건에서는 **해결** · **제외** · **전체**도 고를 수 있어요. 직접 고르는 기간은 최대 90일이고 **적용**을 눌러야 반영돼요. 날짜는 [SOP 지표](#통계에서-sop-지표-보기)의 기간과 같은 방식으로 읽어요. 조건에 맞는 메시지가 300건을 넘으면 최신 300건만 보여요.
+
+글이 같거나 비슷한 메시지는 한 묶음이 돼요. 절차 공백은 같은 개념의 메시지끼리만 묶어요. 묶음을 펼치면 메시지마다 원문, 상태, 처리한 승인 버전과 **실행 상세 보기** 링크가 보여요.
+
+비슷한 메시지를 찾는 계산은 편집자 이상이 탭을 열 때 해요. 계산하지 못한 메시지는 글이 같을 때만 묶이고 목록 위에 알림이 보여요. 「임베딩 설정을 쓸 수 없어 글이 같은 메시지만 묶었어요」가 보이면 절차집을 다시 승인해 주세요.
+
+원문 자리에는 다음 표시가 붙을 수 있어요.
+
+- **원문 없음**: 저장된 원문이 남아 있지 않아요. **실행 상세 보기**로 확인해요. 이런 메시지는 다시 분류하지 않아요.
+- **뒷부분 잘림**: 원문이 길어서 앞부분만 남았어요. 다시 분류할 때도 남은 글만 써요.
+
+### 채우고 다시 분류하기
+
+<Steps>
+<Step>묶음의 **개념 추가**나 **절차 추가**를 눌러요. 편집 중인 초안에 빈 개념(인스턴스)이나 절차가 생기고 그 카드로 이동해요. 묶음의 **새 항목**은 **검토 중**으로 바뀌어요. 개념을 더하려면 클래스가 먼저 있어야 해요.</Step>
+<Step>탭 위의 **참고할 고객 메시지**를 보면서 빈 항목을 채워요. 고객 글은 정의에 자동으로 들어가지 않아요.</Step>
+<Step>**저장**을 누른 뒤 [승인](#검증하고-승인하기)해요. 저장과 승인은 직접 해야 해요.</Step>
+<Step>**보강함** 탭으로 돌아와 묶음의 다시 분류 버튼을 눌러요. 버튼에는 **v3 으로 5건 다시 분류**처럼 승인 버전과 건수가 적혀 있어요.</Step>
+</Steps>
+
+다시 분류는 가장 최근에 승인한 버전만 써요. 저장만 하고 승인하지 않은 변경은 반영되지 않아요. 한 번에 20건까지 분류해요. 더 많으면 오래된 20건부터 처리해요. 저장 크기 한도를 넘어 고객 정보가 지워진 메시지는 고객에 따라 결과가 달라질 수 있어서 분류하지 않아요. 로그인하지 않은 방문자의 메시지는 분류해요. 분류할 때 모델을 부르기 때문에 토큰을 써요.
+
+절차를 찾거나 후보 절차가 여럿이면 상태가 **해결**로 바뀌어요. 그 밖의 결과나 분류에 실패한 메시지는 상태가 그대로예요. **해결**이 된 메시지를 새 버전으로 다시 확인하려면 상태를 **검토 중**으로 바꾼 뒤 다시 분류해요.
+
+### 제외하고 되돌리기
+
+절차집에 넣지 않을 메시지는 묶음의 **제외** 버튼을 누르고 제외 사유를 적어요(500자까지). 묶음의 열린 항목이 모두 제외돼요. 한 건만 제외하려면 묶음을 펼쳐 그 메시지의 상태를 **제외**로 바꿔요. 되돌릴 때는 상태 조건에서 **제외**를 고른 뒤 상태를 **새 항목**이나 **검토 중**으로 바꿔요.
+
+상태 변경, 개념 · 절차 추가, 다시 분류는 편집자 이상만 할 수 있어요. 뷰어는 읽기만 해요.
 
 ## SOP 에이전트 노드에서 열기
 

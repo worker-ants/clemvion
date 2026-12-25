@@ -18,6 +18,7 @@ import {
   type ProcedureBookDetail,
   type ProcedureBookSaveResult,
 } from "@/lib/api/procedure-books";
+import { sopInboxQueryPrefix } from "@/lib/api/sop-inbox";
 import { indexIssues, readDefinition } from "./definition-model";
 import { downloadBlob } from "./download-blob";
 import { readProcedureBookError } from "./procedure-book-errors";
@@ -73,6 +74,11 @@ export function useProcedureBookDetail({ id, onDeleted, onShowTab, onDeleteSettl
   const invalidateBook = () => {
     void queryClient.invalidateQueries({ queryKey: procedureBooksListQueryPrefix() });
     void queryClient.invalidateQueries({ queryKey: procedureBookVersionsQueryPrefix(id) });
+  };
+
+  /** 승인하면 다시 분류에 쓸 버전과 임베딩 설정이 바뀐다. */
+  const invalidateInbox = () => {
+    void queryClient.invalidateQueries({ queryKey: sopInboxQueryPrefix(id) });
   };
 
   /** 초안 저장 · 가져오기 · 옛 버전 불러오기 응답의 새 초안과 검증 결과를 그대로 화면에 싣는다. */
@@ -134,6 +140,7 @@ export function useProcedureBookDetail({ id, onDeleted, onShowTab, onDeleteSettl
     issues,
     reload,
     invalidateBook,
+    invalidateInbox,
     applySaveResult,
     showCheckResult,
     exportMutation,
