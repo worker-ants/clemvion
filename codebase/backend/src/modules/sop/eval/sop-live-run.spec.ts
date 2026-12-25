@@ -37,7 +37,7 @@ const turnsOf = (scenarios: SopGoldenScenario[]) =>
  */
 function flakyModel() {
   let runs = 0;
-  let lastExecution = '';
+  let lastExecution: string | null = null;
   return sopModelLike({
     composeText: (_request, scope) => {
       if (scope.executionId !== lastExecution) {

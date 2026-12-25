@@ -16,6 +16,7 @@ import {
   terminalStage,
 } from './sop-action';
 import { acquireNeeds, type SopAcquireMessage } from './sop-acquire';
+import { customerHistoryEntry } from './sop-history';
 import { migrateCases } from './sop-migrate';
 import {
   composeReplyText,
@@ -779,22 +780,10 @@ function appendHistory(
   input: SopTurnInput,
   replyText: string,
 ): SopHistoryEntry[] {
-  const entries = [...rt.state.history];
-  if (input.kind === 'message') {
-    entries.push({ role: 'customer', text: input.text });
-  } else if (input.kind === 'confirmation') {
-    const label = { confirm: '확정', cancel: '취소', modify: '수정' }[
-      input.decision
-    ];
-    entries.push({
-      role: 'customer',
-      text: `확인 카드: ${label}`,
-      input: 'confirmation',
-    });
-  } else {
-    const label = rt.procedure(input.procedureId)?.label ?? input.procedureId;
-    entries.push({ role: 'customer', text: `선택: ${label}`, input: 'choice' });
-  }
+  const entries = [
+    ...rt.state.history,
+    customerHistoryEntry(input, (id) => rt.procedure(id)?.label ?? null),
+  ];
   entries.push({ role: 'agent', text: replyText });
   return entries.slice(-rt.limits.historyMessages);
 }

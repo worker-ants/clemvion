@@ -1,4 +1,4 @@
-This page explains how to create, check, and approve procedure books on the [Procedure books](/procedure-books) screen, and how to review version history and usage.
+This page explains how to create, check, and approve procedure books on the [Procedure books](/procedure-books) screen, and how to review version history, usage, and the inbox.
 
 A procedure book bundles the procedures, ontology, tools, and guides that the SOP Agent follows. Only approved versions are used at run time. Anything not yet approved stays in the draft.
 
@@ -48,7 +48,8 @@ Select a procedure book in the list to open its detail screen. The header shows 
   { name: "Guides", type: "Tab", required: "-", description: "Shows the text length to embed against the limit. Each item shows its number of check issues. Editors and above edit them in a form." },
   { name: "Approval check", type: "Tab", required: "-", description: "Groups errors and warnings by target kind. Select an item to jump to its place in the matching tab." },
   { name: "Version history", type: "Tab", required: "-", description: "Shows each approved version's approver, approval time, note, remaining warnings, and embedding model." },
-  { name: "Used by", type: "Tab", required: "-", description: "Lists workflows that have an SOP Agent node using this procedure book. Select one to open the editor." }
+  { name: "Used by", type: "Tab", required: "-", description: "Lists workflows that have an SOP Agent node using this procedure book. Select one to open the editor." },
+  { name: "Inbox", type: "Tab", required: "-", description: "Groups similar customer messages for which no matching concept or procedure was found. See the Inbox section below." }
 ]} />
 
 ## Edit and save the definition
@@ -344,6 +345,54 @@ Review approved versions in the **Version history** tab.
 The **Used by** tab lists workflows that have an SOP Agent node using this procedure book. Select one to open that workflow's editor.
 
 You cannot delete a procedure book that a workflow uses. Trying to do so points you to the **Used by** tab. Deleting removes all approved versions, along with any [alert rules](/docs/07-workspace-and-team/notification-settings#create-alert-rules) that watch only this procedure book. This cannot be undone.
+
+## Inbox
+
+The **Inbox** tab collects customer messages for which the SOP Agent found no matching concept or procedure. Use it to find requests that customers make often but your procedure book does not cover, and fill them in. Messages from dry-run executions are left out. Deleting an execution also removes its messages.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/components/procedure-book/inbox-panel.tsx"
+  symbol="SopInboxPanel"
+  describes="Procedure book Inbox tab — period and status filters, message groups, add concept or procedure, reclassify, exclude"
+/>
+
+Messages are split into two kinds.
+
+- **Concept gaps**: messages with no matching concept.
+- **Procedure gaps**: messages with a matching concept but no matching procedure.
+
+### Filters and groups
+
+The tab first shows **Open** messages from the last 30 days. Open messages have the status **New** or **In review**. The status filter also offers **Resolved**, **Excluded**, and **All**. A custom period can cover up to 90 days and takes effect when you select **Apply**. Dates are read the same way as the period for [SOP metrics](#view-sop-metrics-in-statistics). If more than 300 messages match, only the latest 300 are shown.
+
+Messages with identical or similar text form one group. In procedure gaps, only messages with the same concept are grouped. Expand a group to see each message's original text, status, the approved version that handled it, and an **Open run** link.
+
+Similar messages are compared when an editor or above opens the tab. Messages that could not be compared are grouped only when their text is identical, and a notice appears above the list. If you see "The embedding settings can't be used, so only identical messages are grouped", approve the procedure book again.
+
+You may see these marks on the original text.
+
+- **Original text not available**: the stored text is gone. Check it through **Open run**. Such a message is not reclassified.
+- **End cut off**: the text was long, so only the beginning is kept. Reclassifying also uses only what is left.
+
+### Fill the gap and reclassify
+
+<Steps>
+<Step>Select **Add concept** or **Add procedure** on a group. An empty concept (instance) or procedure is added to the draft you are editing, and the screen moves to its card. **New** messages in the group change to **In review**. Adding a concept needs a class first.</Step>
+<Step>Fill in the empty item while reading **Customer messages for reference** above the tab. Customer text is not added to the definition.</Step>
+<Step>Select **Save**, then [approve](#check-and-approve). You have to do both yourself.</Step>
+<Step>Go back to the **Inbox** tab and select the reclassify button on the group. It shows the version and the count, as in **Reclassify 5 with v3**.</Step>
+</Steps>
+
+Reclassifying uses only the latest approved version. Changes you saved but did not approve are not used. Up to 20 messages are classified at a time. If there are more, the oldest 20 go first. If a message was over the storage size limit and its customer information was dropped, it is not classified, because the result can depend on the customer. Messages from visitors who are not signed in are classified. Classifying calls a model, so it uses tokens.
+
+A message changes to **Resolved** when a procedure is found or there are several candidate procedures. Any other result, including a failed classification, leaves the status as it is. To check a **Resolved** message against a newer version, change its status to **In review** and reclassify it.
+
+### Exclude and restore
+
+For messages you do not want in the procedure book, select **Exclude** on the group and enter a reason (up to 500 characters). All open messages in the group are excluded. To exclude a single message, expand the group and change that message's status to **Excluded**. To restore one, choose **Excluded** in the status filter and change its status to **New** or **In review**.
+
+Only editors and above can change statuses, add concepts or procedures, and reclassify. Viewers can only read.
 
 ## Opening from the SOP Agent node
 

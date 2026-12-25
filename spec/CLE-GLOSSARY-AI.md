@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "acda4a5884d614ecb73de002ba406b649122347c3aa8e2017791b866844b66f8"
+content_hash: "53c5d6badead298d3ec5bcbad6c8d93ffe2736adaac9b866fd652c2c514685a4"
 read_as: "approved_fallback"
-task: "CLE-T-PM6504"
+task: "CLE-T-QD1FF9"
 source_paths: []
-mirror_sha256: "043a63f67164053a89b3ffb1f2006c7f6edbca2b141be3370017134b411793f4"
-etag: "sha256-0406453867941f188dbea1d085135864398602e187a295f5946021d6fab3876b"
+mirror_sha256: "584c27a7a7bdae7c0d0ff0ab44cd3fc5615858f32132c1851a7caeaa83c5f530"
+etag: "sha256-6650d4dd106319371baac93349b28640511a987bccbe9037abb643e4e49a407f"
 ---
 ## 개요
 
@@ -98,6 +98,9 @@ etag: "sha256-0406453867941f188dbea1d085135864398602e187a295f5946021d6fab3876b"
 | 처리 넘김 | handoff, `handoff` | 절차로 끝낼 수 없는 일을 사유 코드와 함께 SOP 에이전트 노드의 `handoff` 포트로 내보내는 것. 사유 코드와 화면 표기는 [SOP 에이전트 노드 「처리 넘김 출력」](CLE-NODE-AI/CLE-NODE-SOP.md#처리-넘김-출력) 에 있다. | escalation(본문) | [SOP 턴 처리 — 확인 · 실행 · 처리 넘김](CLE-SOP/CLE-SOP-TURN-HITL.md) |
 | SOP 골든셋 | SOP golden set | 여러 턴 대본과 기록한 LLM 응답을 CI 에서 재생하는 SOP 에이전트 인수 테스트 묶음. 골든셋과 다르다. | 골든셋(이 뜻으로 단독) | [SOP 추적과 평가 — SOP 골든셋](CLE-SOP/CLE-SOP-EVAL-GOLDEN.md) |
 | 절차 추적 | SOP trace, `sop_trace_event` | SOP 에이전트가 턴 처리 단계마다 남기는 구조화 기록. 처리한 이유를 이 기록으로 설명한다. | 없음 | [SOP 추적과 평가](CLE-SOP/CLE-SOP-EVAL.md) |
+| 보강함 | inbox, `sop_inbox_item` | 절차집이 받지 못한 고객 발화를 묶어 보고 처리 상태를 남기는 절차집 상세의 탭. 인앱 알림 목록과 다르다. | 인박스 | [SOP 보강함](CLE-SOP/CLE-SOP-INBOX.md) |
+| 개념 공백 | concept gap, `kind = concept` | 고객 메시지에 맞는 개념이 절차집에 없던 일. | 없음 | [SOP 보강함](CLE-SOP/CLE-SOP-INBOX.md#용어) |
+| 절차 공백 | procedure gap, `kind = procedure` | 개념은 정했지만 맞는 절차가 절차집에 없던 일. | 없음 | [SOP 보강함](CLE-SOP/CLE-SOP-INBOX.md#용어) |
 | SOP 도구 실행기 | SOP tool executor | SOP 턴 처리가 도구 계약을 부를 때 쓰는 백엔드 서비스. 승인 버전의 바인딩대로 Cafe24 · MakeShop operation 이나 HTTP 요청을 부른다. 노드가 아니다. SOP 에이전트 영역 문서는 처음에 정의한 뒤 「실행기」 로 줄여 쓸 수 있다. | 없음 | [SOP 도구 실행기](CLE-SOP/CLE-SOP-TOOL.md) |
 | 호출 기록 | `sop_tool_call` | SOP 도구 실행기가 쓰기 호출을 보내기 전에 남기고 결과에 따라 끝맺는 기록. 같은 쓰기를 두 번 보내지 않게 하고 앞서 받은 결과를 다시 돌려줄 때 쓴다. LLM 호출 기록(`meta.turnDebug`), 통합의 활동 로그(`IntegrationUsageLog`), 실행기 결과의 외부 호출 기록(`calls`)과 다르다. SOP 에이전트를 다루지 않는 문서에서는 `sop_tool_call` 을 함께 적는다. | 장부(이 뜻으로) | [SOP 도구 실행기 — 외부 호출 · 중복 실행 방지](CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call) |
 | 실행 키 | action key, `actionKey` | 쓰기 action 하나를 가리키는 값. runner 가 만들어 SOP 도구 실행기에 넘기고 실행기는 이 값으로 호출 기록을 찾아 같은 쓰기를 두 번 보내지 않는다. 대상 잠금에 쓰는 대상 키(`targetKey`)와 다르다. action 정의의 `idempotencyKey` 는 대상 키를 정한다. | 멱등 키(이 뜻으로) | [SOP 도구 실행기 — 중복 실행 방지](CLE-SOP/CLE-SOP-TOOL-CALL-DEDUP.md#실행-키와-대상-키) |

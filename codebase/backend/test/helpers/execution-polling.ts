@@ -95,6 +95,28 @@ export function childExecutionOf(
   );
 }
 
+/** 실행의 SOP 추적에 `type` 이벤트가 `count` 건 쌓일 때까지 기다리고 넣은 순서로 id 를 돌려준다. */
+export function sopTraceIdsOf(
+  db: Client,
+  executionId: string,
+  type: string,
+  count: number,
+): Promise<number[]> {
+  return pollUntil(
+    async () => {
+      const r = await db.query<{ id: string }>(
+        `SELECT id::text FROM sop_trace_event WHERE execution_id = $1 AND type = $2 ORDER BY id`,
+        [executionId, type],
+      );
+      return r.rows.length >= count
+        ? r.rows.map((row) => Number(row.id))
+        : undefined;
+    },
+    EXECUTION_STATUS_TIMEOUT_MS,
+    () => `${type} 추적이 ${count}건 쌓이지 않았다 (${executionId})`,
+  );
+}
+
 /** 저장된 실행 입력(`execution.input_data`). 시작 응답 직후에도 부를 수 있게 짧게 기다린다. */
 export function executionInputOf(
   db: Client,

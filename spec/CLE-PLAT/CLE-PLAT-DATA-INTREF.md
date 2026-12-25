@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-INTREF"
 title: "데이터 모델 개요 — 노드의 통합 참조"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "380868c8df07651343ab2bf1b519ef77c9491d23d203adbbe109aa8c5cdc26ff"
+content_hash: "ddc0709b49adaa522a07918ea00c4cfeca4dbccd37fb5c9fa5ae6432abbff9e7"
 read_as: "approved_fallback"
-task: "CLE-T-4ZCVS4"
+task: "CLE-T-QD1FF9"
 source_paths: []
-mirror_sha256: "dbf78f79333795a5366d25eaffbf523cb37829bc68b8c2241477514dc0ee33a3"
-etag: "sha256-6a91b858156c72e671bbd9d9640b2e55ccb6eac0cb3a39f8c6cd4dc20fb746c4"
+mirror_sha256: "d6a478fedff6446204b47f0f79377be49dbc4facdf72bda994cdeff905237fd6"
+etag: "sha256-a08966da5dbb0d077e3b1c40a4a87b50cbb20fcbdf1a0036ee7637d5f6552614"
 ---
 ## 개요
 
@@ -40,7 +40,7 @@ etag: "sha256-6a91b858156c72e671bbd9d9640b2e55ccb6eac0cb3a39f8c6cd4dc20fb746c4"
 | `config.connections.http` · `config.connections.cafe24` · `config.connections.makeshop` | SOP 에이전트 노드(`sop_agent`) | 키마다 본다([SOP 에이전트 노드 — 설정과 포트 「통합 참조」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#통합-참조)) | 그 키를 지운다. 승인 버전이 그 서비스 유형을 쓰면 그래프 경고 `sop_agent:connection-missing` 이 뜬다([SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고)) |
 | `config.procedureBookId` | SOP 에이전트 노드(`sop_agent`) | 통합이 아닌 워크스페이스 자원이지만 같은 규칙을 따른다. 이 워크스페이스의 절차집인지만 보고 개인 통합 판정은 없다. 없는 절차집(지워진 절차집 포함)은 다른 워크스페이스의 절차집과 같게 다룬다([SOP 에이전트 노드 — 설정과 포트 「통합 참조」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#통합-참조)) | `procedureBookId` 와 `procedureBookName` 을 함께 지운다. 비운 노드는 `sop_agent:no-procedure-book` 으로 실행이 막힌다 |
 
-- 컬럼이 아니라 JSONB(`node.config`) 안에 있다. 그래서 복합 FK 가 없고 [범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약) 의 열여덟에 들지 않는다. 저장 시점 검사가 저장 쪽의 유일한 방어선이다. 새 쓰기 경로가 이 검사를 빠뜨리면 실행 시점 조회(`IntegrationsService.getForExecution`)는 워크플로우 작성자·멤버십·표현식 조건만 다시 본다([통합 관리 「개인 통합 사용 판정」](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)). 저장자 조건은 저장 경로에서만 지켜지므로 통합 참조를 쓰는 쓰기 경로는 모두 이 검사를 거친다.
+- 컬럼이 아니라 JSONB(`node.config`) 안에 있다. 그래서 복합 FK 가 없고 [범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약) 의 열아홉에 들지 않는다. 저장 시점 검사가 저장 쪽의 유일한 방어선이다. 새 쓰기 경로가 이 검사를 빠뜨리면 실행 시점 조회(`IntegrationsService.getForExecution`)는 워크플로우 작성자·멤버십·표현식 조건만 다시 본다([통합 관리 「개인 통합 사용 판정」](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)). 저장자 조건은 저장 경로에서만 지켜지므로 통합 참조를 쓰는 쓰기 경로는 모두 이 검사를 거친다.
 - 개인 통합에는 워크스페이스에 더해 [개인 통합 사용 판정](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)이 붙는다. 저장 경로에서는 저장자(요청 사용자)와 워크플로우 작성자(`workflow.created_by`)가 둘 다 통합 소유자(`integration.created_by`)여야 한다. 조직 통합은 워크스페이스만 본다.
 - HTTP Request 노드의 `config.integrationId` 는 `authentication='integration'` 일 때만 본다. `authentication` 이 다른 값일 때 남은 `integrationId` 는 실행에 쓰이지 않으므로 검사하지도 비우지도 않는다. `authentication` 을 `integration` 으로 바꾸면 남아 있던 값이 그때부터 쓰이므로 바뀐 참조로 본다.
 - 새로 넣거나 바꾼 참조만 본다. 비교 대상은 같은 id 로 이미 저장된 노드다. `config.integrationId` 는 값이 다르면 바뀐 참조다. `config.mcpServers` 는 항목들의 `integrationId` 집합을 비교하고 순서는 보지 않는다. 저장된 집합에 없던 id 만 검사한다. 저장된 노드가 없는 노드(새 노드)는 모든 참조가 새 참조다. 문자열이 아닌 값도 그 값 그대로 견준다.
