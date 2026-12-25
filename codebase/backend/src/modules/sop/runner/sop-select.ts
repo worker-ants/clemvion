@@ -1001,7 +1001,6 @@ export async function answerChoice(
         via,
       });
       pushDeclined(rt, item, procedure, judged.referenced);
-      rt.caseTurn(item.id).excludedPick = picked;
       return 'blocked';
     }
   }

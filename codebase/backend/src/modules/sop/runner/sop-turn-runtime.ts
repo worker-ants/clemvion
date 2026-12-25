@@ -149,8 +149,6 @@ export interface SopCaseTurnState {
     reason: string;
     values: Record<string, unknown>;
   }[];
-  /** 조건으로 뺀 후보를 말로 골랐고 다시 판정해도 참이 아닐 때만 채운다. */
-  excludedPick: string | null;
   /** 묻기 전에 조건을 풀었다. 같은 턴에 한 번만 푼다. */
   resolved: boolean;
   /** 무엇을 원하는지 되물었다 */
@@ -275,7 +273,6 @@ export class SopTurnRuntime {
         reselect: false,
         unconfirmed: [],
         declined: [],
-        excludedPick: null,
         resolved: false,
         askedWhat: false,
         heardMessage: false,
