@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-STATUS"
 title: "용어 사전 — 상태값과 enum 표기"
 type: "convention"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "93aeb56bc9cc791d3147d87443c28cd547cabbc5e256a7dd452a5a6bc1820db2"
+content_hash: "69c2c941c8c110dc2b860dc2c3fb5253dbf2b5f66cc1e541882010954b8a50e2"
 read_as: "approved_fallback"
 task: "CLE-T-QD1FF9"
 source_paths: []
-mirror_sha256: "6b8f56e6e89cbfae9a6b4b2f0fc8bb1f749ea5292258a9d72d18157e83560330"
-etag: "sha256-c433b6b4716b8cb3556e194c87276f90e6d696ce8a513e8b63ce81957e7761a9"
+mirror_sha256: "356d2c4ab281fdae71920a75fe74d411fda3cfcaee5d51499b990b2337abff0e"
+etag: "sha256-24005ca0165db57375540a13754eb37ad80b194cbf1192a755526882c7a60923"
 ---
 ## 개요
 
@@ -144,7 +144,7 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 | 채널 건강도 `chat_channel_health` | `unknown`, `healthy`, `degraded` | 확인 안 됨, 정상, 저하됨 | 확인 안 됨, 정상, 저하됨 |
 | `Notification.channel` | `in_app`, `email`, `both` | 없음 | 인앱, 이메일, 둘 다 |
 | `AlertRule.type` | `failure_rate`, `duration`, `llm_cost`, `sop_violation`, `sop_tool_failure_rate` | 실패율, 평균 전체 경과, LLM 비용, SOP 위반 건수, SOP 도구 호출 실패율 | 같음 |
-| `AlertRule.channel` | `in_app`, `email` | 없음(화면 사전에 "이메일"·"웹훅" 문구가 있지만 쓰는 화면이 없다) | 인앱, 이메일 |
+| `AlertRule.channel` | `in_app`, `email` | 인앱, 인앱 + 이메일 | 인앱, 이메일 |
 
 ### 외부 상호작용과 채널
 
@@ -187,3 +187,9 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 결정일: 2026-11-19
 
 단일 턴 AI 노드도 이 값으로 끝나 정의를 넓혔다(NERV Task `CLE-T-TC36RK`). 내는 노드가 없는 `requires_playwright` 는 올리지 않았다(NERV 질문 `01a1f2b8-ae38-71bd-bd4b-f4e01e99337c` 답 A).
+
+### `AlertRule.channel` 에 화면 라벨을 적었다
+
+결정일: 2026-12-25
+
+NERV Task `CLE-T-H5GAS8` 에서 알림 규칙 화면에 채널 선택과 채널 열이 생겼다. `email` 규칙은 인앱과 이메일로 함께 보낸다([알림 규칙](CLE-OBS/CLE-OBS-NOTIFY-RULES.md)). 그래서 라벨은 「인앱 + 이메일」이다. 본문에서 값을 가리킬 때는 「이메일」로 쓴다.

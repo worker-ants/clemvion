@@ -2,19 +2,19 @@
 id: "CLE-SOP"
 title: "SOP 에이전트"
 type: "area"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-VISION"
 ancestors: ["CLE-VISION"]
 area: null
-content_hash: "8d6a3a1ecf7cc91757e9fa01a503f20f054dc8b1f9795d6413d3559f85b7f55c"
+content_hash: "db375e31e7c6c708b9909b2744ac26a3fa753330f41d2061d0635f77176a6416"
 read_as: "approved_fallback"
 task: "CLE-T-QD1FF9"
 source_paths: []
-mirror_sha256: "406c2c53382259af26fe8f659abb1e51862c5ea1db92af23e8d3ef098ac9000d"
-etag: "sha256-0d0fb7f18de80dc8eb5218f357d9c79558218b661c0bf0ec2a10a38b61cbe0da"
+mirror_sha256: "b6f05df956b54ce03f53e676e3ab40762b00102fc091aebc234ed0d8874c43b6"
+etag: "sha256-854a6c7b68d5c82eb7d327e0753673652df228a42bbb2789dad33de894ced39a"
 ---
 ## 개요
 
@@ -106,7 +106,7 @@ flowchart LR
 | --- | --- | --- |
 | 0단계 기반 | 스펙, runner 재구현과 fake LLM 단위 테스트, 통합 operation 실행 층 추출과 Cafe24 응답 필드 메타데이터, 쇼핑몰 회원 확인 조사, 턴 지연 측정 | SOP 골든셋(agent-demo 의 56개 시나리오)이 CI 에서 기록 재생으로 통과한다. 실행기로 HTTP 바인딩의 주문 조회 왕복과 타인 주문 거부를 확인한다 |
 | 1단계 MVP(베타) | 절차집 화면(YAML 가져오기 · 폼 편집 · 절차 그래프 보기와 편집 · 바인딩 편집 · 승인 검증 · 승인 · 버전 이력 · 내보내기), 실행기(HTTP 도구, 소유자 확인 · 쓰기 계약을 포함한 Cafe24 도구, 소유자 확인이 필요 없는 MakeShop 읽기 도구), 노드(멀티턴 · 연결 설정 · 확인 카드 · `handoff` 포트 · 절차 추적 탭 · 사용량 기록), 웹채팅 서명 식별과 회원 ID 출처, Cafe24 쇼핑몰 CS 표준 절차집 템플릿 | 확인 없이 실행된 상태 변경 0건, 소유권 확인 없이 호출된 소유자 도구 0건, 서명 검증을 거치지 않은 principal 0건, 템플릿 시나리오의 실제 모델 통과율 95% 이상 |
-| 2단계(제품 지표 화면 · 알림) | [통계](../CLE-OBS/CLE-OBS-STATS.md#sop-탭) 화면의 SOP 탭과 API, [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md) 유형 둘(1단계 위반 건수, 도구 호출 실패율) | 같은 워크스페이스 · 기간 · 절차집이면 화면과 리포트 명령의 값이 같다. 켜 둔 위반 규칙은 평가 기간 안의 턴에 1단계 위반이 있고 재발사 억제 중이 아니면 다음 평가 때 알림을 보낸다. 알림이 놓칠 수 있는 위반은 SOP 탭에서 확인한다 |
+| 2단계(제품 지표 화면 · 알림) | [통계](../CLE-OBS/CLE-OBS-STATS.md#sop-탭) 화면의 SOP 탭과 API, [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md) 유형 둘(1단계 위반 건수, 도구 호출 실패율) | 같은 워크스페이스 · 절차집이고 시작 · 끝 시각이 같으면 화면과 리포트 명령의 값이 같다. 켜 둔 위반 규칙은 평가 기간 안의 턴에 1단계 위반이 있고 재발사 억제 중이 아니면 다음 평가 때 알림을 보낸다. 알림이 놓칠 수 있는 위반은 SOP 탭에서 확인한다 |
 | 2단계(보강함) | 절차집 상세의 [보강함](CLE-SOP-INBOX.md) 탭과 API. 받지 못한 발화를 개념 공백 · 절차 공백으로 묶어 보이고 최신 승인 버전으로 다시 분류한다 | 이미 쌓인 받지 못한 발화가 옮기는 작업 없이 나온다. 묶음에서 개념을 더해 승인한 뒤 다시 분류하면 그 항목이 「해결」이 된다 |
 
 ### 범위 밖
