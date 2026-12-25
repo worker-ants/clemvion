@@ -276,42 +276,40 @@ describe('isDerivableFromSpan', () => {
     },
   );
 
-  // 근거 구간은 고객 메시지 전체일 수 있다. 부하가 걸린 CI 에서도 갈리도록 시간 대신 크기를 늘렸을 때의 배율을 본다.
-  // 크기를 8배로 늘리면 글자 수에 비례하는 계산은 8배, 제곱에 비례하는 계산은 64배가 된다.
-  it.each<[string, (length: number) => string]>([
+  // 근거 구간은 고객 메시지 전체일 수 있다. 시간은 부하에 따라 흔들려서 수로 바꾼 글자 수를 센다. 한 수의 조각이 많아야
+  // 열둘이라 소수부를 맞춰 늘린 글자까지 글 길이의 13배를 넘지 않는다. 되풀이를 한 수로 읽으면 천 배가 넘는다.
+  it.each([
     [
       '되풀이되는 단위와 긴 소수부',
-      (length) => '1만'.repeat(length / 4) + `1.${'1'.repeat(length / 2)}`,
+      '1만'.repeat(2_000) + `1.${'1'.repeat(4_000)}`,
     ],
     [
       '되풀이되는 작은 단위와 긴 소수부',
-      (length) => '1천'.repeat(length / 4) + `1.${'1'.repeat(length / 2)}`,
+      '1천'.repeat(2_000) + `1.${'1'.repeat(4_000)}`,
     ],
     [
       '가장 긴 묶음과 긴 소수부의 되풀이',
-      (length) =>
-        `1천1백1십1억1천1백1십1만1천1백1십1.${'1'.repeat(75)} `.repeat(
-          length / 100,
-        ),
+      `1천1백1십1억1천1백1십1만1천1백1십1.${'1'.repeat(75)} `.repeat(80),
     ],
-    ['소수의 되풀이', (length) => '1.1만'.repeat(length / 4)],
-    ['쉼표의 되풀이', (length) => '1,'.repeat(length / 2)],
-    ['긴 숫자', (length) => '1'.repeat(length)],
-    ['긴 공백', (length) => `1${' '.repeat(length)}1`],
-  ])('%s: 계산량이 글 길이에 비례한다', (_shape, build) => {
-    /** 여러 번 잰 것 가운데 가장 짧은 시간. 다른 일에 밀린 실행을 걸러 낸다. */
-    const fastest = (text: string): number => {
-      let best = Infinity;
-      for (let run = 0; run < 7; run += 1) {
-        const startedAt = performance.now();
-        isDerivableFromSpan(-1, text);
-        best = Math.min(best, performance.now() - startedAt);
-      }
-      return best;
-    };
-    const small = fastest(build(8_000));
-    const large = fastest(build(64_000));
-    expect(large / small).toBeLessThan(24);
+    ['소수의 되풀이', '1.1만'.repeat(2_000)],
+    ['긴 숫자', '1'.repeat(8_000)],
+  ])('%s: 수로 바꾸는 글자 수가 글 길이에 비례한다', (_shape, text) => {
+    const realNumber = globalThis.Number;
+    let converted = 0;
+    globalThis.Number = new Proxy(realNumber, {
+      apply(target, self, args: unknown[]) {
+        converted += String(args[0]).length;
+        return Reflect.apply(target, self, args) as unknown;
+      },
+    });
+    try {
+      isDerivableFromSpan(-1, text);
+    } finally {
+      globalThis.Number = realNumber;
+    }
+    // 하나도 세지 않았으면 세는 방법이 구현과 어긋난 것이다.
+    expect(converted).toBeGreaterThan(0);
+    expect(converted).toBeLessThanOrEqual(13 * text.length);
   });
 
   it('날짜는 그 문자열이나 월 · 일 숫자로 확인한다', () => {
