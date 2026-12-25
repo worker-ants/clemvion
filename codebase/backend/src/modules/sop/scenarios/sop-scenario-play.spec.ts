@@ -1,3 +1,8 @@
+import {
+  assertMatchesContract,
+  contractForDto,
+  type DtoContract,
+} from '../../../shared/testing/response-contract';
 import type { CompiledProcedureBook } from '../book';
 import type { SopGoldenFailure } from '../eval/sop-golden-check';
 import { runSopGoldenScenario } from '../eval/sop-golden-harness';
@@ -14,6 +19,8 @@ import {
 } from '../runner/sop-runner.ports';
 import * as runTurnModule from '../runner/sop-run-turn';
 import { SopTurnAbortedError } from '../runner/sop-turn-runtime';
+import { presentScenarioTurn } from './sop-scenario-presenter';
+import { SopScenarioTurnResultDto } from './dto/responses/sop-scenario-turn-response.dto';
 import {
   sopScenarioDefinitionSchema,
   type SopScenarioDefinitionInput,
@@ -22,6 +29,7 @@ import {
   playSopScenario,
   toStoredSopScenarioTurn,
   type SopScenarioPlayResult,
+  type SopScenarioStoredTurn,
   type SopScenarioTurnResult,
   type SopScenarioUsage,
 } from './sop-scenario-play';
@@ -72,6 +80,20 @@ interface Played {
   usage: SopScenarioUsage[];
 }
 
+let turnContract: DtoContract;
+beforeAll(async () => {
+  turnContract = await contractForDto(SopScenarioTurnResultDto);
+});
+
+/** 턴을 저장했다가 읽어 응답 모양으로 바꾼다. */
+const present = (turn: SopScenarioTurnResult) =>
+  presentScenarioTurn(
+    JSON.parse(
+      JSON.stringify(toStoredSopScenarioTurn(turn)),
+    ) as SopScenarioStoredTurn,
+  );
+
+/** 시나리오를 돌린다. 넘어온 턴은 응답 모양이 스키마와 맞는지도 함께 본다. */
 async function play(
   definition: Partial<SopScenarioDefinitionInput> &
     Pick<SopScenarioDefinitionInput, 'turns'>,
@@ -103,6 +125,7 @@ async function play(
     {
       onTurn: (turn) => {
         turns.push(turn);
+        assertMatchesContract(present(turn), turnContract);
         options.onTurn?.(turn);
         return Promise.resolve();
       },
@@ -766,6 +789,36 @@ describe('toStoredSopScenarioTurn', () => {
       reply: { text: '가'.repeat(5_000), cards: [], choices: [] },
     });
     expect(stored.truncated).toEqual(['reply.text']);
+  });
+
+  it('기대와 다른 항목이 너무 커서 빠지면 응답에서 null 이고 이름이 남는다', () => {
+    const presented = present({
+      ...turn,
+      judged: true,
+      failures: Array.from({ length: 12 }, (_, index) => ({
+        path: `cases[${index}].asks`,
+        expected: ['가'.repeat(1_000)],
+        actual: undefined,
+      })),
+    });
+    expect(presented).toEqual({
+      ...turn,
+      judged: true,
+      failures: null,
+      truncated: ['failures'],
+    });
+    assertMatchesContract(presented, turnContract);
+  });
+
+  it('값이 없던 실제 값은 응답에서 null 이다', () => {
+    const failures = [
+      { path: 'cases[0].handoff', expected: 'limit', actual: undefined },
+    ];
+    expect(present({ ...turn, failures })).toEqual({
+      ...turn,
+      failures: [{ path: 'cases[0].handoff', expected: 'limit', actual: null }],
+      truncated: [],
+    });
   });
 
   it('저장하지 못하는 글자를 고친다', () => {

@@ -9,7 +9,10 @@
 import type { DataSource, EntityManager } from 'typeorm';
 import { updateReturningRows } from '../../../common/utils/update-returning-rows';
 import type { SopScenarioDefinition } from './sop-scenario-definition';
-import type { SopScenarioUsage } from './sop-scenario-play';
+import type {
+  SopScenarioStoredTurn,
+  SopScenarioUsage,
+} from './sop-scenario-play';
 import type {
   SopScenarioDb,
   SopScenarioScope,
@@ -249,7 +252,7 @@ export const startScenarioResult = (
 export const appendScenarioTurn = (
   db: SopScenarioDb,
   resultId: string,
-  turn: Record<string, unknown>,
+  turn: SopScenarioStoredTurn,
 ): Promise<boolean> =>
   updateResult(db, APPEND_TURN_SQL, [resultId, JSON.stringify(turn)]);
 

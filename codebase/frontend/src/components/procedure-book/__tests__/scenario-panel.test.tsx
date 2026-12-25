@@ -377,6 +377,17 @@ describe("SopScenarioPanel", () => {
       expect(screen.queryByRole("button", { name: "Use this result as expected" })).not.toBeInTheDocument();
     });
 
+    it("다른 항목이 너무 커서 빠진 턴을 통과로 보이지 않는다", async () => {
+      withResult();
+      const [turn] = makeResult().turns;
+      api.getResult.mockResolvedValue(makeResult({ turns: [{ ...turn, failures: null, truncated: ["failures"] }] }));
+      await renderPanel();
+      await openScenario();
+      const notice = await screen.findByText("Some items differ from expected, but they were too long to save");
+      expect(within(notice.closest("li")!).getByText("Failed")).toBeInTheDocument();
+      expect(screen.queryByText("Matches expected")).not.toBeInTheDocument();
+    });
+
     // REQ-SOPSCENARIO-007: 버튼은 편집 중인 기대만 채우고 저장은 편집자가 한다.
     it("「이 결과를 기대로」는 저장 요청 없이 편집 중인 기대만 채운다", async () => {
       withResult();

@@ -7,6 +7,7 @@ import {
   Unique,
 } from 'typeorm';
 import type { SopScenarioDefinition } from './sop-scenario-definition';
+import type { SopScenarioStoredTurn } from './sop-scenario-play';
 import type {
   SopScenarioResultStatus,
   SopScenarioStopReason,
@@ -60,5 +61,5 @@ export class SopScenarioResult {
   stopReason: SopScenarioStopReason | null;
 
   @Column({ type: 'jsonb', default: () => "'[]'" })
-  turns: Record<string, unknown>[];
+  turns: SopScenarioStoredTurn[];
 }

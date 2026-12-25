@@ -18,6 +18,7 @@ import { useLocaleStore } from "@/lib/stores/locale-store";
 import { formatDate } from "@/lib/utils/date";
 import type {
   SopScenarioActualCase,
+  SopScenarioFailure,
   SopScenarioResult,
   SopScenarioResultSummary,
   SopScenarioToolCall,
@@ -28,7 +29,7 @@ import type {
 import { JsonBlock } from "./definition-views";
 import { Notice } from "./notice";
 import { failureText, RESULT_STATUS_VARIANT, targetLabel, turnEndLabel, turnInputText } from "./scenario-labels";
-import { resultStaleness, sameTurnInput } from "./scenario-model";
+import { resultStaleness, sameTurnInput, turnStatus } from "./scenario-model";
 import { useScenarioResult } from "./use-sop-scenarios";
 
 /** 결과의 턴으로 편집 중인 기대를 채운다. */
@@ -180,8 +181,9 @@ function TurnResult({
   onFill?: () => void;
 }) {
   const t = useT();
-  const { reply, actual, stop, failures = [], toolCalls = [], usage } = turn;
-  const status = stop || failures.length > 0 ? "failed" : turn.judged ? "passed" : "unjudged";
+  const { reply, actual, stop, failures, usage } = turn;
+  const toolCalls = turn.toolCalls ?? [];
+  const status = turnStatus(turn);
   return (
     <li className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -205,7 +207,7 @@ function TurnResult({
 
       <Line label={t("procedureBooks.scenarios.result.customer")}>{customer}</Line>
       {reply?.text && <Line label={t("procedureBooks.scenarios.result.reply")}>{reply.text}</Line>}
-      {reply?.cards?.map((card, index) => (
+      {reply?.cards.map((card, index) => (
         <Line
           key={index}
           label={t("procedureBooks.scenarios.result.card", { name: card.procedureLabel || card.procedureId })}
@@ -213,23 +215,23 @@ function TurnResult({
           {[card.summary, ...card.lines].filter(Boolean).join("\n")}
         </Line>
       ))}
-      {reply?.choices?.map((choice, index) => (
+      {reply?.choices.map((choice, index) => (
         <Line key={index} label={t("procedureBooks.scenarios.result.choices")}>
           {choice.options.map((option) => option.label || option.procedureId).join(" / ")}
         </Line>
       ))}
 
       {stop && <StopNotice stop={stop} />}
-      {failures.length > 0 ? (
-        <Failures failures={failures} />
-      ) : (
-        !stop && (
-          <p className="text-xs text-[hsl(var(--muted-foreground))]">
-            {turn.judged
-              ? t("procedureBooks.scenarios.result.noFailures")
-              : t("procedureBooks.scenarios.result.unjudged")}
-          </p>
-        )
+      {failures && failures.length > 0 && <Failures failures={failures} />}
+      {failures === null && (
+        <p className="text-xs text-[hsl(var(--destructive))]">{t("procedureBooks.scenarios.result.failuresDropped")}</p>
+      )}
+      {status !== "failed" && (
+        <p className="text-xs text-[hsl(var(--muted-foreground))]">
+          {status === "passed"
+            ? t("procedureBooks.scenarios.result.noFailures")
+            : t("procedureBooks.scenarios.result.unjudged")}
+        </p>
       )}
 
       {actual && (
@@ -266,7 +268,7 @@ function TurnResult({
               input: usage.input.toLocaleString(),
               output: usage.output.toLocaleString(),
             }),
-          turn.truncated && turn.truncated.length > 0 && t("procedureBooks.scenarios.result.truncated"),
+          turn.truncated.length > 0 && t("procedureBooks.scenarios.result.truncated"),
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -299,7 +301,7 @@ function StopNotice({ stop }: { stop: SopScenarioTurnStop }) {
   );
 }
 
-function Failures({ failures }: { failures: NonNullable<SopScenarioTurnResult["failures"]> }) {
+function Failures({ failures }: { failures: SopScenarioFailure[] }) {
   const t = useT();
   const title = t("procedureBooks.scenarios.result.failures");
   return (

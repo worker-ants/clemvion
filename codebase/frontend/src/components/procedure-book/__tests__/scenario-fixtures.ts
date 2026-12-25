@@ -151,6 +151,7 @@ export function makeResult(over: Partial<SopScenarioResult> = {}): SopScenarioRe
         toolCalls: [],
         usage: { input: 120, output: 30 },
         stop: null,
+        truncated: [],
       },
     ],
     ...over,

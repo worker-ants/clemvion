@@ -16,6 +16,7 @@ import {
   type SopScenarioTargetDto,
   SopScenarioVersionTargetDto,
 } from './sop-scenario-response.dto';
+import { SopScenarioTurnResultDto } from './sop-scenario-turn-response.dto';
 
 // 근거: NERV `CLE-SOP-SCENARIO` 「API」. 값이 없는 필드는 빼지 않고 null 로 싣는다.
 
@@ -131,12 +132,9 @@ export class SopScenarioResultDto extends SopScenarioResultSummaryDto {
   })
   definition: Record<string, unknown>;
 
-  // 형식: NERV `CLE-SOP-SCENARIO` 「`sop_scenario_result`」.
   @ApiProperty({
-    type: 'array',
-    items: { type: 'object', additionalProperties: true },
-    description:
-      '끝난 턴의 입력, 회신, 실제 결과, 기대와 다른 항목, 도구 호출, 멈춘 이유. 자격 증명은 가리고 긴 글은 줄인다',
+    type: () => [SopScenarioTurnResultDto],
+    description: '끝난 턴의 결과. 자격 증명은 가리고 긴 글은 줄인다',
   })
-  turns: Record<string, unknown>[];
+  turns: SopScenarioTurnResultDto[];
 }

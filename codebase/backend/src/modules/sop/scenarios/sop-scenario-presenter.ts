@@ -18,6 +18,8 @@ import type {
   SopScenarioRunItemRow,
   SopScenarioRunRow,
 } from './sop-scenario-run.query';
+import type { SopScenarioTurnResultDto } from './dto/responses/sop-scenario-turn-response.dto';
+import type { SopScenarioStoredTurn } from './sop-scenario-play';
 import type { SopScenario } from './sop-scenario.entity';
 import type {
   SopScenarioListRow,
@@ -127,6 +129,30 @@ export function presentScenarioResult(
     scenarioId: row.scenarioId,
     scenarioName: row.scenarioName,
     definition: row.definition,
-    turns: redactStoredDataForResponse(row.turns) ?? [],
+    turns: (redactStoredDataForResponse(row.turns) ?? []).map(
+      presentScenarioTurn,
+    ),
+  };
+}
+
+/** 저장할 때 크기 상한으로 빠진 필드를 null 로 채운다. */
+export function presentScenarioTurn(
+  turn: SopScenarioStoredTurn,
+): SopScenarioTurnResultDto {
+  return {
+    input: turn.input ?? null,
+    reply: turn.reply ?? null,
+    actual: turn.actual ?? null,
+    judged: turn.judged ?? null,
+    failures:
+      turn.failures?.map(({ path, expected, actual }) => ({
+        path,
+        expected: expected ?? null,
+        actual: actual ?? null,
+      })) ?? null,
+    toolCalls: turn.toolCalls ?? null,
+    usage: turn.usage ?? null,
+    stop: turn.stop ?? null,
+    truncated: turn.truncated ?? [],
   };
 }

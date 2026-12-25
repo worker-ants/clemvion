@@ -27,6 +27,7 @@ import {
 } from '../runner/sop-runner.ports';
 import type {
   SopCase,
+  SopHandoffReason,
   SopLlmErrorKind,
   SopReply,
   SopRunnerLimits,
@@ -79,7 +80,7 @@ export interface SopScenarioActualCase {
   asks: string[];
   options: string[];
   collected: Record<string, { value: unknown; source: SopValueSource }>;
-  handoff: string | null;
+  handoff: SopHandoffReason | null;
   pendingAction: { toolContractId: string } | null;
 }
 
@@ -116,6 +117,11 @@ export interface SopScenarioTurnResult {
   usage: SopScenarioUsage;
   stop: SopScenarioStop | null;
 }
+
+/** 저장한 턴. 크기 상한을 넘으면 큰 필드부터 빠지고 빠진 이름은 `truncated` 에 남는다. */
+export type SopScenarioStoredTurn = Partial<SopScenarioTurnResult> & {
+  truncated?: string[];
+};
 
 export interface SopScenarioPlayInput {
   definition: SopScenarioDefinition;
@@ -201,11 +207,10 @@ export async function playSopScenario(
  */
 export function toStoredSopScenarioTurn(
   turn: SopScenarioTurnResult,
-): Record<string, unknown> {
-  return toStorableJson(sanitizeSopTraceData({ ...turn })) as Record<
-    string,
-    unknown
-  >;
+): SopScenarioStoredTurn {
+  return toStorableJson(
+    sanitizeSopTraceData({ ...turn }),
+  ) as SopScenarioStoredTurn;
 }
 
 interface PlayedTurn {

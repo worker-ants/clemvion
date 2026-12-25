@@ -264,7 +264,7 @@ export function fillExpectation(
 ): FilledExpectation | null {
   const { actual } = turn;
   if (!actual) return null;
-  const cut = turn.truncated ?? [];
+  const cut = turn.truncated;
   const skipped: string[] = [];
   /** 옮겨도 되는 값인가. 아니면 건너뛴 항목에 적는다. */
   const usable = (path: string, value: unknown): boolean => {
@@ -322,6 +322,12 @@ export function sameTurnInput(a: SopScenarioTurnInput | undefined, b: SopScenari
 }
 
 // ── 실행과 결과 ──
+
+/** 턴의 판정. 다른 항목이 너무 커서 빠진 턴(`failures` 가 null)도 기대와 다른 것이다. */
+export function turnStatus({ stop, failures, judged }: SopScenarioTurnResult): "passed" | "failed" | "unjudged" {
+  if (stop || failures === null || failures.length > 0) return "failed";
+  return judged ? "passed" : "unjudged";
+}
 
 export interface ScenarioSelection {
   scenarios: number;

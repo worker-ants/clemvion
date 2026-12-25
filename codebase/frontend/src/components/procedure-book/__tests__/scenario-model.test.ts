@@ -26,6 +26,7 @@ import {
   scenarioToolSpecs,
   summarizeDraftResults,
   toLocalInput,
+  turnStatus,
 } from "../scenario-model";
 
 const definition = (over: Partial<SopScenarioDefinition> = {}): SopScenarioDefinition => ({
@@ -50,7 +51,14 @@ const actualCase = (over: Partial<SopScenarioActualCase> = {}): SopScenarioActua
 
 const turnResult = (cases: SopScenarioActualCase[], over: Partial<SopScenarioTurnResult> = {}): SopScenarioTurnResult => ({
   input: { kind: "message", text: "주문 취소해 주세요" },
+  reply: { text: "취소할까요?", cards: [], choices: [] },
   actual: { turnEnd: "awaiting_confirm", conceptNone: false, stateChanges: [], cases },
+  judged: true,
+  failures: [],
+  toolCalls: [],
+  usage: { input: 10, output: 2 },
+  stop: null,
+  truncated: [],
   ...over,
 });
 
@@ -268,8 +276,18 @@ describe("이 결과를 기대로 (REQ-SOPSCENARIO-007)", () => {
   });
 
   it("실제 결과가 없는 턴은 채울 것이 없다", () => {
-    expect(fillExpectation({ actual: null, failures: [] }, undefined)).toBeNull();
-    expect(fillExpectation({ truncated: ["actual"] }, undefined)).toBeNull();
+    expect(fillExpectation(turnResult([], { actual: null }), undefined)).toBeNull();
+    expect(fillExpectation(turnResult([], { actual: null, truncated: ["actual"] }), undefined)).toBeNull();
+  });
+
+  it("턴의 판정은 멈춤과 다른 항목을 먼저 본다. 다른 항목이 너무 커서 빠진 턴도 기대와 다른 것이다", () => {
+    const failures = [{ path: "turnEnd", expected: "answered", actual: "asking" }];
+    expect(turnStatus(turnResult([]))).toBe("passed");
+    expect(turnStatus(turnResult([], { judged: false }))).toBe("unjudged");
+    expect(turnStatus(turnResult([], { failures }))).toBe("failed");
+    expect(turnStatus(turnResult([], { judged: false, failures }))).toBe("failed");
+    expect(turnStatus(turnResult([], { judged: false, stop: { reason: "model_error" } }))).toBe("failed");
+    expect(turnStatus(turnResult([], { failures: null, truncated: ["failures"] }))).toBe("failed");
   });
 
   it("결과의 턴과 입력이 같은 턴만 알아본다", () => {

@@ -856,6 +856,7 @@ export const procedureBooks = {
       hiddenGuides: "고객 역할로 볼 수 없어 뺀 문서: {{ids}}",
       failures: "기대와 다른 항목",
       noFailures: "기대와 같아요",
+      failuresDropped: "기대와 다른 항목이 있지만 너무 길어 저장하지 못했어요",
       unjudged: "견준 기대가 없어요",
       expected: "기대",
       got: "실제",

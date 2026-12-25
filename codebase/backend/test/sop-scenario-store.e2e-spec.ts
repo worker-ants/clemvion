@@ -28,6 +28,7 @@ import { openSopToolDataSource } from './helpers/sop-tool-executor';
  */
 
 const DEFINITION = { turns: [{ input: { kind: 'message', text: '안녕' } }] };
+const turnOf = (input: number) => ({ usage: { input, output: 0 } });
 type Finished = Extract<
   SopScenarioResultStatus,
   'passed' | 'failed' | 'unjudged'
@@ -282,14 +283,18 @@ describe('시나리오 실행 SQL (e2e)', () => {
 
     const [{ resultId }] = await listScenarioRunWork(ds.manager, runId);
     await startScenarioResult(ds.manager, resultId);
-    expect(await appendScenarioTurn(ds.manager, resultId, { n: 1 })).toBe(true);
-    expect(await appendScenarioTurn(ds.manager, resultId, { n: 2 })).toBe(true);
+    expect(await appendScenarioTurn(ds.manager, resultId, turnOf(1))).toBe(
+      true,
+    );
+    expect(await appendScenarioTurn(ds.manager, resultId, turnOf(2))).toBe(
+      true,
+    );
     await finishScenarioRun(ds, runId, 'running', {
       status: 'failed',
       reason: 'timeout',
     });
     // 끝난 턴은 남고 끝난 뒤에 온 값은 쓰지 않는다. 토큰은 마지막 신호의 값이다
-    expect(await appendScenarioTurn(ds.manager, resultId, { n: 3 })).toBe(
+    expect(await appendScenarioTurn(ds.manager, resultId, turnOf(3))).toBe(
       false,
     );
     expect(await beat(99)).toBeNull();
@@ -298,7 +303,7 @@ describe('시나리오 실행 SQL (e2e)', () => {
         'SELECT status, turns FROM sop_scenario_result WHERE id = $1',
         [resultId],
       ),
-    ).toEqual([{ status: 'skipped', turns: [{ n: 1 }, { n: 2 }] }]);
+    ).toEqual([{ status: 'skipped', turns: [turnOf(1), turnOf(2)] }]);
     expect(await runOf(runId)).toEqual({
       status: 'failed',
       failure_reason: 'timeout',

@@ -164,6 +164,7 @@ const resultView = (run: Run) => ({
     ],
     usage: { input: 1200, output: 340 },
     stop: null,
+    truncated: [],
   })),
 });
 const scenarioView = (state: State) => {

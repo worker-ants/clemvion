@@ -4,6 +4,7 @@
  * 사용자 요청으로 읽는 조회에는 모두 절차집과 워크스페이스 조건을 건다.
  */
 import type { SopScenarioDefinition } from './sop-scenario-definition';
+import type { SopScenarioStoredTurn } from './sop-scenario-play';
 import type {
   SopScenarioDb,
   SopScenarioResultRow,
@@ -45,7 +46,7 @@ export interface SopScenarioRunItemRow {
 export interface SopScenarioResultDetailRow extends SopScenarioResultRow {
   scenarioName: string;
   definition: SopScenarioDefinition;
-  turns: Record<string, unknown>[];
+  turns: SopScenarioStoredTurn[];
 }
 
 const RUN_SQL = `

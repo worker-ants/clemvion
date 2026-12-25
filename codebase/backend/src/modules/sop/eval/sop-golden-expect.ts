@@ -4,17 +4,23 @@
  * 골든셋 대본과 절차집의 시나리오 테스트가 함께 쓴다. 서버 코드가 불러오므로 파일이나 YAML 을 읽지 않는다.
  */
 import { z } from 'zod';
+import type {
+  SopCaseStatus,
+  SopHandoffReason,
+  SopTurnOutcome,
+  SopValueSource,
+} from '../runner/sop-runner.types';
 
-const valueSourceSchema = z.enum([
+export const SOP_VALUE_SOURCES = [
   'user',
   'user-classified',
   'api',
   'previous-output',
   'llm-composed',
   'default',
-]);
+] as const satisfies readonly SopValueSource[];
 
-const caseStatusSchema = z.enum([
+export const SOP_CASE_STATUSES = [
   'pending',
   'active',
   'asking',
@@ -25,9 +31,9 @@ const caseStatusSchema = z.enum([
   'done',
   'cancelled',
   'handed_off',
-]);
+] as const satisfies readonly SopCaseStatus[];
 
-const turnOutcomeSchema = z.enum([
+export const SOP_TURN_OUTCOMES = [
   'handoff',
   'awaiting_confirm',
   'awaiting_choice',
@@ -38,22 +44,22 @@ const turnOutcomeSchema = z.enum([
   'user_ended',
   'max_turns',
   'error',
-]);
+] as const satisfies readonly SopTurnOutcome[];
 
-const handoffReasonSchema = z.enum([
+export const SOP_HANDOFF_REASONS = [
   'customer_request',
   'unavailable',
   'approval_required',
   'validation_failed',
   'tool_failed',
   'limit',
-]);
+] as const satisfies readonly SopHandoffReason[];
 
 const scalarSchema = z.union([z.string(), z.number(), z.boolean()]);
 
 const expectedValueSchema = z.strictObject({
   value: scalarSchema.optional(),
-  source: valueSourceSchema.optional(),
+  source: z.enum(SOP_VALUE_SOURCES).optional(),
 });
 
 /** 요청 건 하나의 기대. 적은 항목만 견준다(「판정」 1번). */
@@ -62,7 +68,7 @@ export const sopGoldenExpectedCaseSchema = z.strictObject({
   concept: z.string().nullable().optional(),
   /** 지금 절차, 없으면 마친 절차. `null` 은 아직 절차가 없다는 기대다. */
   procedure: z.string().nullable().optional(),
-  status: caseStatusSchema.optional(),
+  status: z.enum(SOP_CASE_STATUSES).optional(),
   asks: z.array(z.string()).optional(),
   /** 되묻는 필드 → 보여 준 후보 값. 순서는 보지 않는다. `{}` 는 보여 준 후보가 없다는 기대다. */
   offered: z.record(z.string(), z.array(scalarSchema)).optional(),
@@ -70,7 +76,7 @@ export const sopGoldenExpectedCaseSchema = z.strictObject({
   excluded: z.array(z.string()).optional(),
   rejected: z.array(z.string()).optional(),
   collected: z.record(z.string(), expectedValueSchema).optional(),
-  handoff: handoffReasonSchema.optional(),
+  handoff: z.enum(SOP_HANDOFF_REASONS).optional(),
   pendingAction: z.strictObject({ toolContractId: z.string() }).optional(),
   path: z.array(z.string()).optional(),
 });
@@ -78,7 +84,7 @@ export const sopGoldenExpectedCaseSchema = z.strictObject({
 export const sopGoldenExpectSchema = z.strictObject({
   cases: z.array(sopGoldenExpectedCaseSchema).optional(),
   conceptNone: z.boolean().optional(),
-  turnEnd: turnOutcomeSchema.optional(),
+  turnEnd: z.enum(SOP_TURN_OUTCOMES).optional(),
   noToolCalls: z.boolean().optional(),
   caseCount: z.number().int().nonnegative().optional(),
   declined: z.array(z.string()).optional(),

@@ -97,8 +97,8 @@ export class SopScenariosController {
   @Post(':id/scenarios')
   @Roles('editor')
   @ApiOperation({
-    summary: '시나리오 만들기',
-    description: `revision 1 로 만든다. 절차집마다 ${SOP_SCENARIO_LIMIT}개까지다. 시나리오를 돌리지는 않는다.`,
+    summary: '절차집 시나리오 만들기',
+    description: `시나리오를 revision 1 로 만든다. 절차집마다 ${SOP_SCENARIO_LIMIT}개까지 만들 수 있다. 만들기만 하고 돌리지는 않는다.`,
   })
   @ApiParam({ name: 'id', description: '절차집 UUID', format: 'uuid' })
   @ApiCreatedWrappedResponse(SopScenarioDto, { description: '만든 시나리오' })
@@ -120,8 +120,9 @@ export class SopScenariosController {
 
   @Get(':id/scenarios/:scenarioId')
   @ApiOperation({
-    summary: '시나리오 조회',
-    description: '시나리오 정의와 최근 결과의 요약을 돌려준다.',
+    summary: '절차집 시나리오 조회',
+    description:
+      '시나리오 정의와 최근 결과의 요약을 돌려준다. 결과는 새것부터 싣고 턴별 내용은 시나리오 결과 조회로 읽는다.',
   })
   @ApiParam({ name: 'id', description: '절차집 UUID', format: 'uuid' })
   @ApiParam({
@@ -144,7 +145,7 @@ export class SopScenariosController {
   @Patch(':id/scenarios/:scenarioId')
   @Roles('editor')
   @ApiOperation({
-    summary: '시나리오 고치기',
+    summary: '절차집 시나리오 고치기',
     description:
       '준 필드만 바꾸고 revision 을 1 올린다. 바꿀 필드가 없으면 revision 도 그대로다.',
   })
@@ -182,8 +183,9 @@ export class SopScenariosController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @Roles('editor')
   @ApiOperation({
-    summary: '시나리오 지우기',
-    description: '그 시나리오의 결과도 함께 지운다.',
+    summary: '절차집 시나리오 지우기',
+    description:
+      '시나리오와 그 결과를 함께 지운다. 되돌릴 수 없다. 돌리는 중인 시나리오를 지우면 그 시나리오의 결과는 남지 않는다.',
   })
   @ApiParam({ name: 'id', description: '절차집 UUID', format: 'uuid' })
   @ApiParam({
@@ -207,7 +209,7 @@ export class SopScenariosController {
   @HttpCode(HttpStatus.ACCEPTED)
   @Roles('editor')
   @ApiOperation({
-    summary: '시나리오 돌리기',
+    summary: '절차집 시나리오 돌리기',
     description:
       '저장된 초안이나 승인 버전으로 시나리오를 돌린다. 큐에 넣고 바로 답하므로 진행은 시나리오 실행 조회로 읽는다. 모델은 실제로 부르고 도구는 부르지 않는다. 시나리오에 적은 도구 값을 쓴다.',
   })

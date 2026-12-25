@@ -863,6 +863,7 @@ export const procedureBooks: Dict["procedureBooks"] = {
       hiddenGuides: "Guides left out because the customer's role can't see them: {{ids}}",
       failures: "Differs from expected",
       noFailures: "Matches expected",
+      failuresDropped: "Some items differ from expected, but they were too long to save",
       unjudged: "Nothing was compared",
       expected: "Expected",
       got: "Actual",

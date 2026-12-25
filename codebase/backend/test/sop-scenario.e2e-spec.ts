@@ -461,10 +461,12 @@ describe('시나리오 테스트 API (e2e)', () => {
       [unjudgedId, 'unjudged', null, 1],
     ]);
 
-    const [, failing, missing, unjudged] = await Promise.all(
+    const results = await Promise.all(
       finished.results.map(({ resultId }) => readResult(resultId)),
     );
-    assertMatchesContract(failing, await contractForDto(SopScenarioResultDto));
+    const contract = await contractForDto(SopScenarioResultDto);
+    for (const result of results) assertMatchesContract(result, contract);
+    const [, failing, missing, unjudged] = results;
     expect(failing.turns.map((turn) => turn.failures)).toEqual([
       [],
       [{ path: 'turnEnd', expected: 'handoff', actual: 'completed' }],

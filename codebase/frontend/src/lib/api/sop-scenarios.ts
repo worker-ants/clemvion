@@ -274,28 +274,35 @@ export interface SopScenarioReplyCard {
 }
 
 /**
- * 턴 하나의 저장된 결과. 저장할 때 추적 이벤트와 같은 크기 상한을 걸어서 큰 필드는 빠질 수 있다. 줄인 자리는
- * `truncated` 에 경로(`reply.text`, `toolCalls`)로 남는다.
+ * 턴 하나의 저장된 결과. 저장할 때 추적 이벤트와 같은 크기 상한을 걸어서 큰 필드는 빠지고 null 로 온다. 줄이거나 뺀
+ * 자리는 `truncated` 에 경로(`reply.text`, `toolCalls`)로 남는다.
  */
 export interface SopScenarioTurnResult {
-  input?: SopScenarioTurnInput;
-  reply?: {
-    text?: string;
-    cards?: SopScenarioReplyCard[];
-    choices?: { options: { procedureId: string; label: string }[] }[];
+  input: SopScenarioTurnInput | null;
+  reply: {
+    text: string;
+    cards: SopScenarioReplyCard[];
+    choices: { options: { procedureId: string; label: string }[] }[];
   } | null;
-  actual?: {
+  actual: {
     turnEnd: string;
     conceptNone: boolean;
     stateChanges: string[];
     cases: SopScenarioActualCase[];
   } | null;
-  judged?: boolean;
-  failures?: { path: string; expected?: unknown; actual?: unknown }[];
-  toolCalls?: SopScenarioToolCall[];
-  usage?: { input: number; output: number };
-  stop?: SopScenarioTurnStop | null;
-  truncated?: string[];
+  judged: boolean | null;
+  /** 모두 같으면 빈 목록이다. null 이면 다른 항목이 있었지만 너무 커서 뺀 것이다. */
+  failures: SopScenarioFailure[] | null;
+  toolCalls: SopScenarioToolCall[] | null;
+  usage: { input: number; output: number } | null;
+  stop: SopScenarioTurnStop | null;
+  truncated: string[];
+}
+
+export interface SopScenarioFailure {
+  path: string;
+  expected: unknown;
+  actual: unknown;
 }
 
 export interface SopScenarioResult extends SopScenarioResultSummary {

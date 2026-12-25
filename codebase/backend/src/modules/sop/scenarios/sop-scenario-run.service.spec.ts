@@ -331,7 +331,20 @@ describe('조회 (REQ-SOPSCENARIO-010 · 013)', () => {
       status: 'passed',
       stopReason: null,
       definition: definition(),
-      turns: [{ toolCalls: [{ output: { password: 'plain' } }] }],
+      turns: [
+        {
+          toolCalls: [
+            {
+              contractId: 'orders.get',
+              effect: 'read',
+              args: {},
+              valueIndex: 0,
+              result: 'succeeded',
+              output: { password: 'plain' },
+            },
+          ],
+        },
+      ],
       draftRevision: null,
       version: 4,
       model: 'chat-model',
