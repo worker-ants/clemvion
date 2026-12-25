@@ -55,12 +55,12 @@ describe('StatisticsService 의 구간 조건', () => {
     } as unknown as WorkspacesService),
   );
 
-  /** `:startDate` · `:endDate` 를 쓴 조건과 그 값 */
-  const rangeConditions = () =>
+  /** `parameters` 에 맞는 값을 쓴 조건과 그 값 */
+  const conditions = (parameters: RegExp) =>
     calls
       .filter(
         ([method, [sql]]) =>
-          method === 'andWhere' && /:(startDate|endDate)\b/.test(String(sql)),
+          method === 'andWhere' && parameters.test(String(sql)),
       )
       .map(([, [sql, params]]) => [
         sql,
@@ -68,6 +68,7 @@ describe('StatisticsService 의 구간 조건', () => {
           d.toISOString(),
         ),
       ]);
+  const rangeConditions = () => conditions(/:(startDate|endDate)\b/);
 
   beforeEach(() => {
     calls = [];
@@ -136,6 +137,39 @@ describe('StatisticsService 의 구간 조건', () => {
     },
   );
 
+  // 근거: REQ-STATS-006 「직전 같은 길이 기간」.
+  it.each([
+    [
+      '날짜만 오면 여섯 날 앞',
+      ['2026-12-20', '2026-12-25'],
+      ['2026-12-14T05:00:00.000Z', '2026-12-20T05:00:00.000Z'],
+    ],
+    [
+      // 25시간인 날이라 직전 구간도 25시간이다. 10월 31일 0시가 아니라 30일 23시부터다.
+      '서머타임이 끝나는 하루를 고르면 25시간 앞',
+      ['2026-11-01', '2026-11-01'],
+      ['2026-10-31T03:00:00.000Z', '2026-11-01T04:00:00.000Z'],
+    ],
+    [
+      '시각까지 오면 그 길이만큼 앞',
+      ['2026-12-20T01:00:00Z', '2026-12-25T02:00:00Z'],
+      ['2026-12-15T00:00:00.000Z', '2026-12-20T01:00:00.000Z'],
+    ],
+  ])(
+    '증감률의 직전 구간: %s에서 시작해 이번 구간 바로 앞에서 끝난다',
+    async (_, [startDate, endDate], [prevStart, prevEnd]) => {
+      await service.getSummary('ws-1', {
+        period: 'custom',
+        startDate,
+        endDate,
+      });
+      expect(conditions(/:prev/)).toEqual([
+        ['e.started_at >= :prevStartDate', [prevStart]],
+        ['e.started_at < :prevEndDate', [prevEnd]],
+      ]);
+    },
+  );
+
   it.each([
     [
       '실행 추이',
@@ -163,11 +197,9 @@ describe('StatisticsService 의 구간 조건', () => {
     for (const [, , run] of aggregates) {
       await run({ period: '7d', workflowId: 'wf-1' });
     }
-    const conditions = calls
+    const sqls = calls
       .filter(([method]) => method === 'andWhere' || method === 'where')
       .map(([, [sql]]) => String(sql));
-    expect(conditions.filter((sql) => /TIME ZONE|TO_CHAR/.test(sql))).toEqual(
-      [],
-    );
+    expect(sqls.filter((sql) => /TIME ZONE|TO_CHAR/.test(sql))).toEqual([]);
   });
 });
