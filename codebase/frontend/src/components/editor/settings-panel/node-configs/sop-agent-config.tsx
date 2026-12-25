@@ -11,9 +11,7 @@ import { ExternalLink } from "lucide-react";
 import { ExpressionInput } from "@/components/editor/expression";
 import { LlmConfigSelector } from "@/components/llm-config/llm-config-selector";
 import {
-  procedureBooksApi,
-  procedureBooksListQueryKey,
-  PROCEDURE_BOOK_OPTIONS_PARAMS,
+  procedureBookOptionsQuery,
   type ProcedureBookSummary,
 } from "@/lib/api/procedure-books";
 import type { IntegrationDto } from "@/lib/api/integrations";
@@ -175,8 +173,7 @@ export function SopAgentConfig({
   const connections = readConnections(config.connections);
 
   const booksQuery = useQuery({
-    queryKey: procedureBooksListQueryKey(PROCEDURE_BOOK_OPTIONS_PARAMS),
-    queryFn: () => procedureBooksApi.list(PROCEDURE_BOOK_OPTIONS_PARAMS),
+    ...procedureBookOptionsQuery,
     staleTime: 30_000,
   });
   const books = booksQuery.data?.items ?? [];

@@ -62,6 +62,7 @@ describe('AlertsService — SOP 유형의 대상과 평가 기간', () => {
     create: jest.fn((row: unknown) => row),
     save: jest.fn((row: unknown) => Promise.resolve(row)),
     findOne: jest.fn(),
+    update: jest.fn(),
   };
   const workflowRepo = { exists: jest.fn() };
   const bookRepo = { exists: jest.fn() };
@@ -89,6 +90,7 @@ describe('AlertsService — SOP 유형의 대상과 평가 기간', () => {
     jest.clearAllMocks();
     workflowRepo.exists.mockResolvedValue(true);
     bookRepo.exists.mockResolvedValue(true);
+    repo.update.mockResolvedValue({ affected: 1 });
   });
 
   it.each(SOP_TYPES)(
@@ -222,14 +224,103 @@ describe('AlertsService — SOP 유형의 대상과 평가 기간', () => {
       code: 'VALIDATION_ERROR',
       details: [{ field: 'window', code: 'INVALID_FIELD' }],
     });
-    expect(repo.save).not.toHaveBeenCalled();
+    expect(repo.update).not.toHaveBeenCalled();
   });
 
   it('기존 유형의 규칙은 7일보다 긴 평가 기간으로 고칠 수 있다', async () => {
     repo.findOne.mockResolvedValue({ type: 'duration', window: 'PT1H' });
     await service.update('rule-1', 'ws-1', { window: 'P8D' });
-    expect(repo.save).toHaveBeenCalledWith(
-      expect.objectContaining({ window: 'P8D' }),
+    expect(repo.update).toHaveBeenCalledWith(
+      { id: 'rule-1', workspaceId: 'ws-1' },
+      { window: 'P8D' },
     );
+  });
+
+  // 근거: NERV `CLE-OBS-NOTIFY-RULES` 「API」의 평가 기간 0, REQ-NOTIFY-060.
+  describe.each([...EXECUTION_TYPES, ...SOP_TYPES])('%s', (type) => {
+    it.each(['PT0S', 'P0D', 'P0DT0H'])(
+      '길이가 0 인 평가 기간 %s 로 만들면 400 이다',
+      async (window) => {
+        const body = await rejected(
+          service.create('ws-1', 'u-1', dto({ type, window })),
+        );
+        expect(body).toMatchObject({
+          code: 'VALIDATION_ERROR',
+          details: [{ field: 'window', code: 'INVALID_FIELD' }],
+        });
+        expect(repo.save).not.toHaveBeenCalled();
+      },
+    );
+
+    it('길이가 0 인 평가 기간으로 고치면 400 이다', async () => {
+      repo.findOne.mockResolvedValue({ type, window: 'PT1H' });
+      const body = await rejected(
+        service.update('rule-1', 'ws-1', { window: 'PT0S' }),
+      );
+      expect(body).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        details: [{ field: 'window', code: 'INVALID_FIELD' }],
+      });
+      expect(repo.update).not.toHaveBeenCalled();
+    });
+  });
+});
+
+// 근거: NERV `CLE-OBS-NOTIFY-RULES` 「API」 PATCH. 통째로 저장하면 그 사이 평가가 쓴 `last_triggered_at` 이 되돌아간다.
+describe('AlertsService.update — 바뀐 필드만 쓴다', () => {
+  const stored = {
+    id: 'rule-1',
+    workspaceId: 'ws-1',
+    type: 'failure_rate',
+    threshold: '10.0000',
+    window: 'PT1H',
+    channel: 'in_app',
+    enabled: true,
+    lastTriggeredAt: null,
+  };
+  const repo = { findOne: jest.fn(), update: jest.fn(), save: jest.fn() };
+  const service = new AlertsService(
+    repo as unknown as Repository<AlertRule>,
+    {} as unknown as Repository<Workflow>,
+    {} as unknown as Repository<ProcedureBook>,
+  );
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    repo.findOne.mockResolvedValue(stored);
+    repo.update.mockResolvedValue({ affected: 1 });
+  });
+
+  it.each([
+    [{ threshold: 15 }, { threshold: '15' }],
+    [{ window: 'PT2H' }, { window: 'PT2H' }],
+    [{ channel: 'email' }, { channel: 'email' }],
+    [{ enabled: false }, { enabled: false }],
+  ] as const)('%j 를 보내면 그 컬럼만 쓴다', async (dto, columns) => {
+    const after = { ...stored, ...columns };
+    repo.findOne.mockResolvedValueOnce(stored).mockResolvedValueOnce(after);
+    expect(await service.update('rule-1', 'ws-1', dto)).toBe(after);
+    expect(repo.update).toHaveBeenCalledTimes(1);
+    expect(repo.update).toHaveBeenCalledWith(
+      { id: 'rule-1', workspaceId: 'ws-1' },
+      columns,
+    );
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
+  it('빈 요청이면 쓰지 않고 지금 규칙을 돌려준다', async () => {
+    expect(await service.update('rule-1', 'ws-1', {})).toBe(stored);
+    expect(repo.update).not.toHaveBeenCalled();
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
+  it('읽은 뒤 규칙이 지워졌으면 404 이고 다시 만들지 않는다', async () => {
+    repo.update.mockResolvedValue({ affected: 0 });
+    await expect(
+      service.update('rule-1', 'ws-1', { enabled: false }),
+    ).rejects.toMatchObject({
+      response: { code: 'ALERT_RULE_NOT_FOUND' },
+    });
+    expect(repo.save).not.toHaveBeenCalled();
   });
 });

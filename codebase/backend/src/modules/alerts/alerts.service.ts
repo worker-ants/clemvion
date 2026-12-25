@@ -9,7 +9,7 @@ import {
   type InvalidReference,
   throwInvalidReferences,
 } from '../../common/utils/reference-in-scope';
-import { sopWindowProblem } from './alert-rule-window';
+import { windowProblem } from './alert-rule-window';
 import { CreateAlertRuleDto, UpdateAlertRuleDto } from './dto/alert-rule.dto';
 
 @Injectable()
@@ -69,42 +69,57 @@ export class AlertsService {
     return this.repository.save(entity);
   }
 
+  /**
+   * 요청에 있는 필드의 컬럼만 쓴다. 읽은 엔티티를 통째로 저장하면 그 사이 평가가 쓴 `last_triggered_at` 이 되돌아가고
+   * 지워진 규칙이 다시 생긴다.
+   */
   async update(
     id: string,
     workspaceId: string,
     dto: UpdateAlertRuleDto,
   ): Promise<AlertRule> {
-    const entity = await this.repository.findOne({
-      where: { id, workspaceId },
-    });
-    if (!entity) {
-      throw new NotFoundException({
-        code: 'ALERT_RULE_NOT_FOUND',
-        message: '알림 규칙을 찾을 수 없습니다.',
-      });
-    }
-    const windowProblem = sopWindowProblem(entity.type, dto.window);
-    if (windowProblem) throwInvalidReferences([windowProblem]);
+    const entity = await this.findOrThrow(id, workspaceId);
+    const problem = windowProblem(entity.type, dto.window);
+    if (problem) throwInvalidReferences([problem]);
 
-    if (dto.threshold !== undefined) entity.threshold = String(dto.threshold);
-    if (dto.window !== undefined) entity.window = dto.window;
-    if (dto.channel !== undefined) entity.channel = dto.channel;
-    if (dto.enabled !== undefined) entity.enabled = dto.enabled;
-    return this.repository.save(entity);
+    const changes: Partial<
+      Pick<AlertRule, 'threshold' | 'window' | 'channel' | 'enabled'>
+    > = {};
+    if (dto.threshold !== undefined) changes.threshold = String(dto.threshold);
+    if (dto.window !== undefined) changes.window = dto.window;
+    if (dto.channel !== undefined) changes.channel = dto.channel;
+    if (dto.enabled !== undefined) changes.enabled = dto.enabled;
+    if (Object.keys(changes).length === 0) return entity;
+
+    const { affected } = await this.repository.update(
+      { id, workspaceId },
+      changes,
+    );
+    if (!affected) throw ruleNotFound();
+    return this.findOrThrow(id, workspaceId);
   }
 
   async remove(id: string, workspaceId: string): Promise<void> {
+    await this.repository.remove(await this.findOrThrow(id, workspaceId));
+  }
+
+  private async findOrThrow(
+    id: string,
+    workspaceId: string,
+  ): Promise<AlertRule> {
     const entity = await this.repository.findOne({
       where: { id, workspaceId },
     });
-    if (!entity) {
-      throw new NotFoundException({
-        code: 'ALERT_RULE_NOT_FOUND',
-        message: '알림 규칙을 찾을 수 없습니다.',
-      });
-    }
-    await this.repository.remove(entity);
+    if (!entity) throw ruleNotFound();
+    return entity;
   }
+}
+
+function ruleNotFound(): NotFoundException {
+  return new NotFoundException({
+    code: 'ALERT_RULE_NOT_FOUND',
+    message: '알림 규칙을 찾을 수 없습니다.',
+  });
 }
 
 /**
@@ -126,7 +141,7 @@ function ruleShapeProblems(dto: CreateAlertRuleDto): InvalidReference[] {
       message: `procedureBookId cannot be used with ${dto.type} rules`,
     });
   }
-  const windowProblem = sopWindowProblem(dto.type, dto.window);
-  if (windowProblem) problems.push(windowProblem);
+  const problem = windowProblem(dto.type, dto.window);
+  if (problem) problems.push(problem);
   return problems;
 }

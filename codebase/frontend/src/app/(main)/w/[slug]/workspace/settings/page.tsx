@@ -40,6 +40,7 @@ import { useRouter } from "next/navigation";
 import { useWorkspaceStore } from "@/lib/stores/workspace-store";
 import type { WorkspaceRole } from "@/lib/stores/workspace-store";
 import { buildWorkspaceHref } from "@/lib/workspace/href";
+import { workspaceSettingsQuery } from "@/lib/workspace/workspace-settings-query";
 import { RoleGate, useHasRole } from "@/components/auth/role-gate";
 import {
   workspacesApi,
@@ -306,10 +307,7 @@ interface EmbedOriginsCardProps {
 function EmbedOriginsCard({ workspaceId }: EmbedOriginsCardProps) {
   // GET 으로 현재 origin 목록을 로드한 뒤, key 기반 remount 로 editor 의 초기 state 를 시드한다
   // (effect 내 setState 회피 — react-hooks/set-state-in-effect). 빈 목록에서 시작해 덮어쓰는 파괴를 방지.
-  const settingsQuery = useQuery({
-    queryKey: ["workspace-settings", workspaceId],
-    queryFn: () => workspacesApi.getSettings(workspaceId),
-  });
+  const settingsQuery = useQuery(workspaceSettingsQuery(workspaceId));
   return (
     <EmbedOriginsEditor
       key={`${workspaceId}:${settingsQuery.isSuccess ? "loaded" : "pending"}`}
@@ -345,7 +343,7 @@ function EmbedOriginsEditor({
     onSuccess: async () => {
       toast.success(t("workspace.settingsSaved"));
       await queryClient.invalidateQueries({
-        queryKey: ["workspace-settings", workspaceId],
+        queryKey: workspaceSettingsQuery(workspaceId).queryKey,
       });
     },
     onError: (err: unknown) => {
@@ -479,10 +477,7 @@ interface WorkspaceTimezoneCardProps {
  * IANA 유효성은 서버(`UpdateWorkspaceSettingsDto.timezone`)가 검증하고, 빈 문자열은 값을 지운다.
  */
 function WorkspaceTimezoneCard({ workspaceId }: WorkspaceTimezoneCardProps) {
-  const settingsQuery = useQuery({
-    queryKey: ["workspace-settings", workspaceId],
-    queryFn: () => workspacesApi.getSettings(workspaceId),
-  });
+  const settingsQuery = useQuery(workspaceSettingsQuery(workspaceId));
   return (
     <WorkspaceTimezoneEditor
       key={`tz-${workspaceId}:${settingsQuery.isSuccess ? "loaded" : "pending"}`}
@@ -515,7 +510,7 @@ function WorkspaceTimezoneEditor({
     onSuccess: async () => {
       toast.success(t("workspace.settingsSaved"));
       await queryClient.invalidateQueries({
-        queryKey: ["workspace-settings", workspaceId],
+        queryKey: workspaceSettingsQuery(workspaceId).queryKey,
       });
     },
     onError: (err: unknown) => {

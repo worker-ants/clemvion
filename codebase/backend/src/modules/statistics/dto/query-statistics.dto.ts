@@ -1,6 +1,7 @@
-import { IsOptional, IsIn, IsUUID, IsDateString } from 'class-validator';
+import { IsOptional, IsIn, IsUUID } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsCalendarDateString } from './is-calendar-date-string.validator';
 
 export class QueryStatisticsDto {
   /** 조회 기간 구분 (1d | 7d | 30d | 90d | custom). custom 선택 시 startDate/endDate 사용 */
@@ -28,25 +29,23 @@ export class QueryStatisticsDto {
   @Transform(({ value }: { value: unknown }) => (value === '' ? null : value))
   workflowId?: string | null;
 
-  /** custom 기간 시작일 (ISO 8601 날짜/일시 문자열) */
+  /** custom 기간 시작일 (날짜 또는 ISO 8601 시각) */
   @ApiPropertyOptional({
     description:
-      'custom 기간 시작일 (ISO 8601 형식). period=custom 일 때만 사용',
-    format: 'date-time',
-    example: '2026-03-01T00:00:00.000Z',
+      'custom 기간 시작일. period=custom 일 때만 사용. 날짜(YYYY-MM-DD)만 보내면 워크스페이스 시간대의 그날 0시부터, 시각까지 보내면(시간대를 붙인 ISO 8601) 그 시각부터 집계합니다. 달력에 없는 날짜는 400 입니다',
+    example: '2026-03-01',
   })
   @IsOptional()
-  @IsDateString()
+  @IsCalendarDateString()
   startDate?: string;
 
-  /** custom 기간 종료일 (ISO 8601 날짜/일시 문자열) */
+  /** custom 기간 종료일 (날짜 또는 ISO 8601 시각) */
   @ApiPropertyOptional({
     description:
-      'custom 기간 종료일 (ISO 8601 형식). 미지정 시 현재 시각을 사용',
-    format: 'date-time',
-    example: '2026-04-14T23:59:59.000Z',
+      'custom 기간 종료일. 날짜(YYYY-MM-DD)만 보내면 워크스페이스 시간대의 그날이 끝날 때까지 집계합니다. 시각까지 보내면(시간대를 붙인 ISO 8601) 실행 통계는 그 시각을 넣고 SOP 지표는 뺍니다. 미지정 시 현재 시각을 사용. 달력에 없는 날짜는 400 입니다',
+    example: '2026-04-14',
   })
   @IsOptional()
-  @IsDateString()
+  @IsCalendarDateString()
   endDate?: string;
 }

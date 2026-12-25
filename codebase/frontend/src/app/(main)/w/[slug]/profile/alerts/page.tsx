@@ -9,17 +9,15 @@ import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { NativeSelect } from "@/components/ui/native-select";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import {
   alertsApi,
   isSopAlertRuleType,
+  type AlertChannel,
   type AlertRule,
   type AlertRuleType,
 } from "@/lib/api/alerts";
-import {
-  procedureBooksApi,
-  procedureBooksListQueryKey,
-  PROCEDURE_BOOK_OPTIONS_PARAMS,
-} from "@/lib/api/procedure-books";
+import { procedureBookOptionsQuery } from "@/lib/api/procedure-books";
 import { useHasRole } from "@/components/auth/role-gate";
 import { useT, type TFunction, type TranslationKey } from "@/lib/i18n";
 
@@ -31,6 +29,13 @@ const TYPE_LABEL_KEY: Record<AlertRuleType, TranslationKey> = {
   sop_tool_failure_rate: "profile.alerts.typeSopToolFailureRate",
 };
 const ALERT_RULE_TYPES = Object.keys(TYPE_LABEL_KEY) as AlertRuleType[];
+
+/** 규칙의 `email` 은 메일만 보내는 값이 아니다. 발사할 때 인앱과 이메일을 함께 보낸다. */
+const CHANNEL_LABEL_KEY: Record<AlertChannel, TranslationKey> = {
+  in_app: "profile.alerts.channelInApp",
+  email: "profile.alerts.channelEmail",
+};
+const ALERT_CHANNELS = Object.keys(CHANNEL_LABEL_KEY) as AlertChannel[];
 
 /** SOP 1단계 위반은 한 건도 없어야 하는 기준이라 0 을 넘으면 알린다. */
 const defaultThreshold = (type: AlertRuleType) =>
@@ -62,6 +67,8 @@ export default function AlertsPage() {
   const [threshold, setThreshold] = useState(defaultThreshold("failure_rate"));
   const [procedureBookId, setProcedureBookId] = useState("");
   const [windowSpec, setWindowSpec] = useState("PT1H");
+  const [channel, setChannel] = useState<AlertChannel>("in_app");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const rulesQuery = useQuery<AlertRule[]>({
     queryKey: ["alerts", "list"],
@@ -70,8 +77,7 @@ export default function AlertsPage() {
 
   const isSopType = isSopAlertRuleType(type);
   const booksQuery = useQuery({
-    queryKey: procedureBooksListQueryKey(PROCEDURE_BOOK_OPTIONS_PARAMS),
-    queryFn: () => procedureBooksApi.list(PROCEDURE_BOOK_OPTIONS_PARAMS),
+    ...procedureBookOptionsQuery,
     enabled:
       isSopType || !!rulesQuery.data?.some((rule) => rule.procedureBookId),
   });
@@ -84,6 +90,7 @@ export default function AlertsPage() {
         type,
         threshold: Number(threshold),
         window: windowSpec,
+        channel,
         ...(isSopType && procedureBookId ? { procedureBookId } : {}),
       }),
     onSuccess: () => {
@@ -100,6 +107,8 @@ export default function AlertsPage() {
       toast.success(t("profile.alerts.deletedToast"));
       queryClient.invalidateQueries({ queryKey: ["alerts", "list"] });
     },
+    onError: () => toast.error(t("profile.alerts.deleteFailed")),
+    onSettled: () => setDeletingId(null),
   });
 
   const toggleMutation = useMutation({
@@ -107,6 +116,7 @@ export default function AlertsPage() {
       alertsApi.update(id, { enabled }),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["alerts", "list"] }),
+    onError: () => toast.error(t("profile.alerts.updateFailed")),
   });
 
   return (
@@ -178,6 +188,18 @@ export default function AlertsPage() {
                 placeholder={t("profile.alerts.windowPlaceholder")}
                 className="sm:max-w-[180px]"
               />
+              <NativeSelect
+                value={channel}
+                aria-label={t("profile.alerts.channel")}
+                onChange={(e) => setChannel(e.target.value as AlertChannel)}
+                className="sm:w-auto"
+              >
+                {ALERT_CHANNELS.map((value) => (
+                  <option key={value} value={value}>
+                    {t(CHANNEL_LABEL_KEY[value])}
+                  </option>
+                ))}
+              </NativeSelect>
               <Button type="submit" disabled={createMutation.isPending}>
                 {createMutation.isPending ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -185,9 +207,13 @@ export default function AlertsPage() {
                 {t("profile.alerts.createBtn")}
               </Button>
             </form>
-            {isSopType && (
+            {(isSopType || type === "llm_cost") && (
               <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]">
-                {t("profile.alerts.sopWindowHint")}
+                {t(
+                  isSopType
+                    ? "profile.alerts.sopWindowHint"
+                    : "profile.alerts.llmCostHint",
+                )}
               </p>
             )}
           </CardContent>
@@ -216,6 +242,7 @@ export default function AlertsPage() {
                     <th className="py-2 pr-4 text-left font-medium text-[hsl(var(--muted-foreground))]">{t("profile.alerts.columnTarget")}</th>
                     <th className="py-2 pr-4 text-right font-medium text-[hsl(var(--muted-foreground))]">{t("profile.alerts.columnThreshold")}</th>
                     <th className="py-2 pr-4 text-left font-medium text-[hsl(var(--muted-foreground))]">{t("profile.alerts.columnWindow")}</th>
+                    <th className="py-2 pr-4 text-left font-medium text-[hsl(var(--muted-foreground))]">{t("profile.alerts.channel")}</th>
                     <th className="py-2 pr-4 text-left font-medium text-[hsl(var(--muted-foreground))]">{t("profile.alerts.columnStatus")}</th>
                     <th className="py-2 text-right font-medium text-[hsl(var(--muted-foreground))]"></th>
                   </tr>
@@ -230,6 +257,7 @@ export default function AlertsPage() {
                       <td className="py-2 pr-4">{targetLabel(t, r, bookNames)}</td>
                       <td className="py-2 pr-4 text-right tabular-nums">{r.threshold}</td>
                       <td className="py-2 pr-4 font-mono text-xs">{r.window}</td>
+                      <td className="py-2 pr-4">{t(CHANNEL_LABEL_KEY[r.channel])}</td>
                       <td className="py-2 pr-4">
                         {isAdmin ? (
                           <button
@@ -257,7 +285,7 @@ export default function AlertsPage() {
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8"
-                            onClick={() => removeMutation.mutate(r.id)}
+                            onClick={() => setDeletingId(r.id)}
                             title={t("profile.alerts.deleteTooltip")}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -272,6 +300,18 @@ export default function AlertsPage() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmModal
+        open={deletingId !== null}
+        title={t("profile.alerts.deleteConfirm")}
+        message={t("profile.alerts.deleteConfirmMessage")}
+        confirmLabel={t("common.delete")}
+        cancelLabel={t("common.cancel")}
+        onConfirm={() => deletingId && removeMutation.mutate(deletingId)}
+        onCancel={() => setDeletingId(null)}
+        pending={removeMutation.isPending}
+        destructive
+      />
     </div>
   );
 }

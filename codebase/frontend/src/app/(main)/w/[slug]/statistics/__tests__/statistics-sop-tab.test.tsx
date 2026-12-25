@@ -464,9 +464,10 @@ describe("StatisticsPage SOP tab", () => {
     expect(screen.queryByText("No violations")).not.toBeInTheDocument();
   });
 
+  // 두 날을 넣어 센다. 서버도 같은 방법으로 세므로 91일은 서버도 400 으로 거부한다.
   it.each([
-    ["90일", "2026-01-01", "2026-04-01", true],
-    ["91일", "2026-01-01", "2026-04-02", false],
+    ["90일", "2026-01-01", "2026-03-31", true],
+    ["91일", "2026-01-01", "2026-04-01", false],
   ])("사용자 지정 범위 %s", async (_, start, end, queried) => {
     await renderPage();
     await region("Stage 1 violations");
