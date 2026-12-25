@@ -29,7 +29,7 @@ export type OperationBinding = Extract<
 export function isOperationBinding(
   binding: ProcedureBookBinding,
 ): binding is OperationBinding {
-  return binding.service !== 'http';
+  return binding.service === 'cafe24' || binding.service === 'makeshop';
 }
 
 /**

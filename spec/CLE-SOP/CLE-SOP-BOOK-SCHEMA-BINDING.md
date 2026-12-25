@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-SCHEMA-BINDING"
 title: "절차집 정의 형식 — 바인딩"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-SCHEMA"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-SCHEMA"]
 area: "CLE-SOP"
-content_hash: "79b04e496f016924fff63fefa9765e55d3e8e9a14d8866a3b53f9d84a0c721f9"
-read_as: "approved"
-task: null
+content_hash: "21d06d815e4cb5f6ee407bfed52d0a1ebb236d76b9f4a2349f95612d921d4b8e"
+read_as: "approved_fallback"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "3a81c9ae6e9727a2f28f520206b435ec27ecb9178ed24383a65d18dfb7e680c8"
-etag: "sha256-7e2c9c43903a6087dae177cb025b6a10d07cdc6db799ac3081dd12c2aba51377"
+mirror_sha256: "febcdcae1792854507b518384fb2c0dbf3fe5e76e39e6d3c2a9bddf6f7ddeab6"
+etag: "sha256-947f747147c1687e9ec84a0b432a7c1f1cb19873c817d65caadeae7fc73bb3d2"
 ---
 ## 개요
 
@@ -27,9 +27,9 @@ etag: "sha256-7e2c9c43903a6087dae177cb025b6a10d07cdc6db799ac3081dd12c2aba51377"
 
 | 필드 | 형식 | 뜻 |
 | --- | --- | --- |
-| `service` | `cafe24` · `makeshop` · `http` | 서비스 유형. 필수 |
-| `operation` | 문자열 | Cafe24 · MakeShop 의 operation ID(예 `order_get`). 카탈로그 키는 쓰지 않는다. `http` 에는 없다 |
-| `params` | operation 입력 필드 → 값 식 | 입력 매핑. `http` 는 아래 「HTTP」 |
+| `service` | `cafe24` · `makeshop` · `http` · `email` · `webhook` | 서비스 유형. 필수 |
+| `operation` | 문자열 | Cafe24 · MakeShop 의 operation ID(예 `order_get`). 카탈로그 키는 쓰지 않는다. 나머지 서비스에는 없다 |
+| `params` | operation 입력 필드 → 값 식 | 입력 매핑. `http` · `email` · `webhook` 은 아래 서비스별 절 |
 | `output` | 계약 출력 필드 → 응답 경로 | 출력 매핑 |
 | `rows` | `{ path, fields }` | 목록 매핑. `path` 는 응답의 목록 경로, `fields` 는 행 필드 → 행 안 경로 |
 | `owner` | `{ path }` 또는 `{ check, params }` | 소유자 확인. 아래 「소유자 확인」 |
@@ -60,7 +60,7 @@ Cafe24 · MakeShop operation 입력 가운데 종류가 배열 · 객체인 것�
 
 ## 응답 경로
 
-`a.b[0].c` 처럼 점으로 조각을 나누고 조각마다 키 이름 하나와 `[n]` 0개 이상을 적는다. 빈 문자열은 응답 본문 전체다. 뿌리는 [공통 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 돌려준 응답 본문이다.
+`a.b[0].c` 처럼 점으로 조각을 나누고 조각마다 키 이름 하나와 `[n]` 0개 이상을 적는다. 빈 문자열은 응답 본문 전체다. 뿌리는 [공통 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 돌려준 응답 본문이다. 이메일의 뿌리는 아래 「이메일」에 있다.
 
 - 키가 없거나 첨자가 범위 밖이거나 값이 JSON `null` 이면 값이 없는 것이다.
 - 점이나 대괄호가 들어간 키는 경로로 적지 못한다.
@@ -101,6 +101,33 @@ Cafe24 · MakeShop operation 입력 가운데 종류가 배열 · 객체인 것�
 | `output` · `rows` · `owner` | 공통 필드와 같다 | |
 
 요청 헤더는 적지 않는다. 인증과 `base_url` 은 연결에서 온다. 주소 결합과 내부망 차단은 공통 실행 층이 맡는다. 요청을 조립하는 규칙은 [HTTP 바인딩](CLE-SOP-TOOL-SERVICE.md#http-바인딩)에 있다.
+
+## 이메일
+
+메일 한 통을 보낸다. 상태를 바꾸는 계약에만 쓴다.
+
+| 필드 | 형식 | 뜻 |
+| --- | --- | --- |
+| `params.to` | 값 식의 목록. 1 ~ 10개 | 필수. 받는 주소. 원소는 고정 주소이거나 `$input.<필드>` 다 |
+| `params.subject` | 값 식 | 필수. 제목 |
+| `params.text` | 값 식 | 필수. 일반 글 본문 |
+| `output` · `rows` · `owner` | 공통 필드와 같다 | `owner` 는 `check` 만 쓴다 |
+
+- 응답 경로의 뿌리는 `{ messageId, accepted, rejected }` 다. `messageId` 는 문자열이고 `accepted` · `rejected` 는 주소 문자열의 목록이다. 모양이 정해져 있어 `responseExample` 을 적지 않는다.
+- 보내는 주소는 적지 않는다. 연결의 기본 주소를 쓴다. HTML 본문 · 첨부 파일 · 참조 · 숨은 참조를 적는 자리도 없다.
+- `$input` 으로 적은 받는 주소는 실행 때 값 출처와 형식을 다시 본다([받는 주소](CLE-SOP-TOOL-SERVICE-MSG.md#받는-주소)).
+
+## 웹훅
+
+연결에 적은 URL 로 JSON 본문 하나를 보낸다. 상태를 바꾸는 계약에만 쓴다.
+
+| 필드 | 형식 | 뜻 |
+| --- | --- | --- |
+| `params.body` | JSON 객체. 잎 값은 값 식 | 필수. 요청 본문 |
+| `responseExample` | JSON | `output` 이나 `rows` 가 있으면 필수. 승인 검증이 경로를 이 예시로 확인한다 |
+| `output` · `rows` · `owner` | 공통 필드와 같다 | `owner` 는 `check` 만 쓴다 |
+
+URL · 메서드 · 헤더 · 서명 키는 적지 않는다. 모두 연결에서 온다. 요청을 만드는 규칙은 [웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md#웹훅-바인딩)에 있다.
 
 ## 예시
 
@@ -159,6 +186,35 @@ tools:
       output: { 상품명: product.product_name, 판매가: product.price }
 ```
 
+담당 부서에 메일로 알리는 계약과 접수 사실을 웹훅으로 알리는 계약은 아래처럼 적는다.
+
+```yaml
+tools:
+  - id: notify.team
+    type: create
+    access: public
+    input:
+      제목: { kind: string }
+      내용: { kind: text }
+    binding:
+      service: email
+      params:
+        to: [cs-team@shop.example]
+        subject: $input.제목
+        text: $input.내용
+
+  - id: tickets.notify
+    type: create
+    access: public
+    input: { 접수번호: { kind: string } }
+    output: { 티켓번호: { kind: string } }
+    binding:
+      service: webhook
+      params: { body: { event: ticket.created, ticket: $input.접수번호 } }
+      responseExample: { id: T-100 }
+      output: { 티켓번호: id }
+```
+
 ## Rationale
 
 ### 바인딩을 계약 안에 둔다
@@ -187,3 +243,12 @@ tools:
 - 잎 값만 값 식이라 승인 검증이 모든 참조를 정적으로 확인하는 성질은 그대로다.
 - 기각: 품목 없이 주문 전체로 요청하는 안. `items` 를 뺐을 때의 동작이 Cafe24 문서에 없다.
 - 기각: 품목 목록 전용 값 식을 새로 만드는 안. 값 식 종류가 늘고 HTTP 본문과 규칙이 갈린다.
+
+### 이메일과 웹훅은 연결에 있는 값을 다시 적지 않는다
+
+결정일: 2026-12-25
+
+- 보내는 주소 · 웹훅 URL · 서명 키는 워크스페이스마다 다르다. 절차집에 적으면 복제할 때 함께 옮겨진다.
+- 승인한 사람이 볼 것은 누구에게 무엇을 보내는가다. 그래서 바인딩에는 받는 주소 · 제목 · 본문과 웹훅 본문만 둔다.
+- 기각: 바인딩에서 보내는 주소를 바꿀 수 있게 하는 안. 메일 서버가 허락하지 않은 주소면 거절되고 받는 사람이 보낸 곳을 잘못 안다.
+- 기각: 이메일에도 `responseExample` 을 적게 하는 안. 응답 모양이 하나로 정해져 있어 예시를 적을 까닭이 없다.

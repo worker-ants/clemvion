@@ -4,11 +4,11 @@
  */
 import type { CompiledProcedureBook } from '../book';
 import type {
+  SopCallArg,
   SopConnections,
   SopHistoryEntry,
   SopLlmErrorKind,
   SopPrincipal,
-  SopValueSource,
 } from './sop-runner.types';
 import type { SopNamedValueType } from './sop-value-names';
 
@@ -206,7 +206,7 @@ export interface SopToolCall {
   workspaceId: string;
   bookVersionId: string;
   contractId: string;
-  args: Record<string, { value: unknown; source: SopValueSource }>;
+  args: Record<string, SopCallArg>;
   principal: {
     userId: string;
     source: { service: 'cafe24'; mallId: string } | null;

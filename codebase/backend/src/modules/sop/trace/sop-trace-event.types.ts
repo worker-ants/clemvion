@@ -203,7 +203,7 @@ export interface SopTraceLockData {
 export interface SopTraceToolCallData {
   callId: string;
   contractId: string;
-  /** 실행 기록 · 도구 바인딩의 서비스 이름(`cafe24` · `makeshop` · `http`) */
+  /** 실행 기록 · 도구 바인딩의 서비스 이름(`cafe24` · `makeshop` · `http` · `email` · `webhook`) */
   service?: string;
   operation?: string;
   effect: 'read' | 'create' | 'update' | 'delete';

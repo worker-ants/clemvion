@@ -1,6 +1,5 @@
 import {
   buildHttpRequest,
-  httpOperationLabel,
   readHttpResponseBody,
   SopHttpPlaceholderError,
   type HttpBinding,
@@ -132,10 +131,6 @@ describe('buildHttpRequest', () => {
         { write: false },
       ),
     ).toThrow(SopBindingInvalidError);
-  });
-
-  it('labels the operation with method and path template', () => {
-    expect(httpOperationLabel(binding({}))).toBe('GET /orders/{id}');
   });
 });
 

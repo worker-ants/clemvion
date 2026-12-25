@@ -211,6 +211,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     expect(item.values['품목코드']).toEqual({
       value: 'ITEM-2',
       source: 'api',
+      readFromResponse: true,
       internal: true,
       pickedRow: { name: '양말', qty: 2 },
     });
@@ -233,6 +234,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     expect(item.pendingAction?.params['itemCode']).toEqual({
       value: 'ITEM-2',
       source: 'api',
+      readFromResponse: true,
       label: 'itemCode',
       aiGenerated: false,
       needsReview: false,
@@ -268,7 +270,11 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     });
     expect(confirmed.state.cases[0].pendingAction).toBeNull();
     const [call] = env.ports.tools.callsTo('orders.cancel');
-    expect(call.args['itemCode']).toEqual({ value: 'ITEM-2', source: 'api' });
+    expect(call.args['itemCode']).toEqual({
+      value: 'ITEM-2',
+      source: 'api',
+      readFromResponse: true,
+    });
   });
 
   it('승인 수준이면 의도 부합 검증 입력에도 내부용 값 대신 고른 행을 넣는다', async () => {
@@ -388,6 +394,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     expect(second.state.cases[0].values['품목코드']).toEqual({
       value: 'ITEM-2',
       source: 'api',
+      readFromResponse: true,
       internal: true,
       pickedRow: { name: '양말', qty: 2 },
     });
@@ -425,6 +432,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     expect(second.state.cases[0].values['품목코드']).toEqual({
       value: 'ITEM-2',
       source: 'api',
+      readFromResponse: true,
       internal: true,
       pickedRow: { name: '양말', qty: 1 },
     });
@@ -608,6 +616,7 @@ describe('목록 고르기 — 내부용 필드를 pick 한다', () => {
     expect(second.state.cases[0].values['상품명']).toEqual({
       value: '양말',
       source: 'api',
+      readFromResponse: true,
     });
     expect(ports.tools.callsTo('orders.items').length - callsBefore).toBe(0);
   });
@@ -1087,8 +1096,12 @@ describe('목록 고르기 — 응답 작성 · 작성 단계 재료의 고른 �
  * 확인 카드를 낸 뒤 DB 에 저장된 체크포인트. 키 이름과 구조를 글자 그대로 적는다. `checkpoint()` 처럼 지금 코드로
  * 저장했다 읽으면 저장과 읽기가 함께 바뀐 것을 찾지 못한다. 이 모양이 바뀌면 답을 기다리던 실행이 배포 뒤에
  * 이어지지 않는다(Task `CLE-T-3JF029`).
+ *
+ * `mark` 는 응답에서 읽은 값의 표시다. 표시가 생기기 전에 저장된 체크포인트에는 없다(Task `CLE-T-C1GEEQ`).
  */
-function storedAwaitingConfirm(): Record<string, unknown> {
+function storedAwaitingConfirm(
+  mark: { readFromResponse?: true } = {},
+): Record<string, unknown> {
   const picked = { name: '양말', qty: 2 };
   return {
     lastVersion: 1,
@@ -1108,10 +1121,11 @@ function storedAwaitingConfirm(): Record<string, unknown> {
             source: 'api',
             evidence: { start: 0, end: 4 },
           },
-          상태: { value: '결제완료', source: 'api' },
+          상태: { value: '결제완료', source: 'api', ...mark },
           품목코드: {
             value: 'ITEM-2',
             source: 'api',
+            ...mark,
             internal: true,
             pickedRow: picked,
           },
@@ -1137,6 +1151,7 @@ function storedAwaitingConfirm(): Record<string, unknown> {
             itemCode: {
               value: 'ITEM-2',
               source: 'api',
+              ...mark,
               label: 'itemCode',
               aiGenerated: false,
               needsReview: false,
@@ -1186,7 +1201,27 @@ describe('내부용 값이 든 저장된 체크포인트', () => {
 
     expect(
       JSON.parse(JSON.stringify(serializeSopRunnerState(first.state))),
-    ).toEqual(storedAwaitingConfirm());
+    ).toEqual(storedAwaitingConfirm({ readFromResponse: true }));
+  });
+
+  it('응답에서 읽은 값의 표시는 저장했다 읽어도 남아 실행기 인자까지 가고 추적에는 싣지 않는다', async () => {
+    const env = setup();
+    const result = await turn(
+      env,
+      readSopRunnerState(storedAwaitingConfirm({ readFromResponse: true }))!,
+      answer('confirm'),
+    );
+
+    // 주문번호는 고객이 적은 값이라 조회로 확인됐어도 표시가 없다.
+    expect(
+      env.ports.tools.callsTo('orders.cancel').map((call) => call.args),
+    ).toEqual([
+      {
+        orderNo: { value: 'A100', source: 'api' },
+        itemCode: { value: 'ITEM-2', source: 'api', readFromResponse: true },
+      },
+    ]);
+    expect(JSON.stringify(result.trace)).not.toContain('readFromResponse');
   });
 
   it('이어서 확정하면 저장된 내부용 값으로 조건을 다시 판정하고 실행한다', async () => {

@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-IFACE"
 title: "SOP 도구 실행기 — 호출 인터페이스"
 type: "design"
-version: 1
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "6d33b148931defcf79afa7ff2cba05adaeede05e13bfda7991b30232c0b5dc26"
+content_hash: "eceab0ac8077649bf61ae9c4cd7a98f30cc0f606710e97150239580a414c1b76"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "f53e0cf80b366916afc3a2383a851f6d3fc8560d34e53e66e2ca0209b3ce3973"
-etag: "sha256-755abd5d156ed2c44fe944681280937b741da8292513d6419c911089b6959275"
+mirror_sha256: "59127f0b6127272c371a34ef30002535f8446bd7d38d5d9ef4d63f06f8955b0a"
+etag: "sha256-5c9e0183f37fc1431787184261401a32e85db03f04a2ab04780dc9b6ab30cd0e"
 ---
 ## 개요
 
@@ -29,9 +29,9 @@ interface SopToolCall {
   workspaceId: string;
   bookVersionId: string;
   contractId: string;
-  args: Record<string, { value: unknown; source: SopValueSource }>;
+  args: Record<string, { value: unknown; source: SopValueSource; readFromResponse?: true }>;
   principal: { userId: string; source: { service: 'cafe24'; mallId: string } | null } | null;
-  connections: Partial<Record<'cafe24' | 'makeshop' | 'http',
+  connections: Partial<Record<'http' | 'cafe24' | 'makeshop' | 'email' | 'webhook',
     { integrationId: string; fromExpression: boolean; mallId?: string }>>;
   dryRun: boolean;
   signal: AbortSignal;
@@ -63,7 +63,7 @@ interface SopToolFailure { ok: false; errorClass: SopErrorClass; code: string; m
 | `workspaceId` | 실행의 워크스페이스. 승인 버전과 연결이 이 워크스페이스에 속해야 한다 |
 | `bookVersionId` | 턴이 쓰는 승인 버전 ID(`procedure_book_version.id`). 실행기는 그 버전의 `compiled` 를 읽는다 |
 | `contractId` | 부를 도구 계약 ID |
-| `args` | 계약 입력 필드마다 값과 출처 태그. 태그 목록은 [값 출처와 검증](CLE-SOP-TURN-VALID.md#값-출처-태그)이 정한다 |
+| `args` | 계약 입력 필드마다 값과 출처 태그. 태그 목록은 [값 출처와 검증](CLE-SOP-TURN-VALID.md#값-출처-태그)이 정한다. `readFromResponse` 는 조회 응답에서 읽은 값에만 있고 [이메일의 받는 주소](CLE-SOP-TOOL-SERVICE-MSG.md#받는-주소) 검사에 쓴다. 붙는 조건은 [참조값 확인](CLE-SOP-TURN-VALID-ACCESS.md#참조값-확인)이 정한다 |
 | `principal` | 엔진이 `verified=true` 인 고객 식별에서만 만들어 노드를 거쳐 넘긴다([값 출처와 검증](CLE-SOP-TURN-VALID.md#principal)). 실행기는 서명을 다시 검증하지 않는다. 없으면 null. `source` 는 회원 ID 가 속한 쇼핑몰이고 트리거 출력 `identity.source` 그대로다([회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처)). `method` 는 실행기가 쓰지 않는다 |
 | `connections` | 노드 설정의 서비스 유형별 연결. `fromExpression` 은 설정 값이 표현식이었는지이고 개인 통합 사용 판정에 쓴다. `mallId` 는 Cafe24 연결에만 있는 쇼핑몰 ID 다. 노드가 연결 행의 평문 `mall_id` 열([통합 데이터](../CLE-INT/CLE-INT-DATA.md))에서 읽어 넣는다. [출처 대조](CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)에 쓰고 `acquire` 전에 대조하므로 dry-run 에서도 같다 |
 | `dryRun` | dry-run 실행인가 |
@@ -100,9 +100,9 @@ interface SopToolFailure { ok: false; errorClass: SopErrorClass; code: string; m
 | --- | --- |
 | `purpose` | `owner_check`(사전 조회) · `state_check`(클레임 상태 확인) · `main`(주 호출) |
 | `contractId` | 그 호출의 계약. 사전 조회면 조회 계약이고 상태 확인이면 그 확인을 부른 쓰기 계약이다(`operation` 은 `order_items_list`) |
-| `service` · `operation` | 서비스 유형과 operation ID. HTTP 는 메서드와 경로 템플릿이다 |
+| `service` · `operation` | 서비스 유형과 operation ID. HTTP 는 메서드와 경로 템플릿이고 이메일 · 웹훅은 `send` 다 |
 | `outcome` | `response`(응답을 받음) · `mocked`(모의 응답으로 대신함) · `failed`(실행 층 실패) |
-| `status` · `code` | 응답 상태 코드와 실행 층 실패 코드 |
+| `status` · `code` | 응답의 HTTP 상태 코드와 실행 층 실패 코드. 이메일에는 `status` 가 없다 |
 | `durationMs` | 실행 층 호출에 걸린 시간 |
 
 - 주 호출 전에 끝났거나 같은 실행 키의 성공 기록을 되돌려 준 실행기 호출에는 `main` 기록이 없다. 사전 조회나 상태 확인을 보냈으면 그 기록만 있다.

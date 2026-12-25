@@ -13,8 +13,26 @@ import { isRecord } from "./definition-model";
  * 바인딩이 맞는지는 서버 승인 검증(「바인딩 검사」)이 판정하고, 여기서는 편집 칸을 채우는 데 필요한 것만 만든다.
  */
 
-export const BINDING_SERVICES = ["cafe24", "makeshop", "http"] as const;
+/** 고를 수 있는 서비스 유형. 백엔드의 `SOP_CONNECTION_SERVICES` 와 같아야 한다(백엔드 `sop-connections.spec.ts` 가 대조한다). */
+export const BINDING_SERVICES = ["cafe24", "makeshop", "http", "email", "webhook"] as const;
 export type BindingService = (typeof BINDING_SERVICES)[number];
+
+/** 서비스마다 요청을 적는 칸의 종류. 서비스를 더하면 여기에 빠졌다는 타입 오류가 난다. */
+export const REQUEST_FORMS: Record<BindingService, "operation" | "http" | "email" | "webhook"> = {
+  cafe24: "operation",
+  makeshop: "operation",
+  http: "http",
+  email: "email",
+  webhook: "webhook",
+};
+
+/** 부르면 늘 밖으로 보내는 서비스. 상태를 바꾸는 계약에서만 고른다. */
+const SENDING_SERVICES: ReadonlySet<BindingService> = new Set(["email", "webhook"]);
+
+/** 서비스 유형 후보. 읽기 계약에는 보내기만 하는 서비스를 두지 않는다. 이미 적힌 서비스는 늘 남긴다. */
+export function serviceChoices(toolType: unknown, current: BindingService | undefined): BindingService[] {
+  return BINDING_SERVICES.filter((service) => toolType !== "read" || service === current || !SENDING_SERVICES.has(service));
+}
 
 export const HTTP_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] as const;
 
@@ -352,6 +370,24 @@ export function isKnownPath(path: string, candidates: readonly string[]): boolea
   return candidates.some((candidate) => stripIndexes(candidate) === target);
 }
 
+// ── 이메일 ──
+
+/** 받는 주소의 최대 개수. 백엔드 바인딩 형식(`procedure-book-definition.schema.ts`)의 한도와 같다. */
+export const MAX_EMAIL_RECIPIENTS = 10;
+
+/** 이메일을 보낸 결과의 모양. 응답 경로 후보를 여기서 뽑는다. 주소 목록의 길이는 미리 알 수 없어 한 칸만 둔다. */
+const EMAIL_RESULT = { messageId: "", accepted: [""], rejected: [""] };
+
+/** 받는 주소 칸의 값 식. 아직 하나도 없으면 고를 빈 칸 하나를 낸다. */
+export function emailRecipients(to: unknown): unknown[] {
+  return Array.isArray(to) && to.length > 0 ? to : [undefined];
+}
+
+/** 받는 주소 한 칸을 바꾼 새 목록. `undefined` 면 그 칸을 뺀다. */
+export function setRecipient(recipients: readonly unknown[], index: number, value: unknown): unknown[] {
+  return recipients.map((item, i) => (i === index ? value : item)).filter((item) => item !== undefined);
+}
+
 // ── 승인 검증 결과 ──
 
 /** 그 경로(와 `exact` 가 아니면 그 아래 경로)를 가리키는 승인 검증 항목. */
@@ -396,7 +432,7 @@ export function putKey(binding: Binding, key: string, value: unknown): Binding {
   return next;
 }
 
-/** 서비스마다 다른 칸(operation · 입력 매핑 · HTTP 요청)을 비우고 계약 쪽 매핑(출력 · 행 · 소유자)은 남긴다. */
+/** 서비스마다 다른 칸(operation · 입력 매핑 · 요청)을 비우고 계약 쪽 매핑(출력 · 행 · 소유자)은 남긴다. */
 export function switchService(binding: Binding | undefined, service: BindingService | undefined, toolType: unknown): Binding | undefined {
   if (!service) return undefined;
   const kept: Binding = { service };
@@ -434,12 +470,26 @@ export function contractFieldNames(value: unknown): string[] {
   return isRecord(value) ? Object.keys(value) : [];
 }
 
-/** 응답 경로 후보. Cafe24 는 응답 필드 목록, HTTP 는 응답 예시에서 뽑고 MakeShop 은 1단계에 없다. */
+/** 응답 경로를 뽑을 예시. HTTP · 웹훅은 적힌 응답 예시이고 이메일은 정해진 결과 모양이다. operation 바인딩에는 없다. */
+function pathExample(binding: Binding): { example: unknown } | undefined {
+  switch (binding.service) {
+    case "http":
+    case "webhook":
+      return { example: binding.responseExample };
+    case "email":
+      return { example: EMAIL_RESULT };
+    default:
+      return undefined;
+  }
+}
+
+/** 응답 경로 후보. Cafe24 는 응답 필드 목록, HTTP · 웹훅 · 이메일은 예시에서 뽑고 MakeShop 은 1단계에 없다. */
 export function pathCandidates(binding: Binding, operation: BindingOperation | undefined) {
   const rowsPathValue = plainRecord(binding.rows).path;
   const rowsPath = typeof rowsPathValue === "string" ? rowsPathValue : "";
-  if (binding.service === "http") {
-    const example = binding.responseExample;
+  const source = pathExample(binding);
+  if (source) {
+    const { example } = source;
     return { output: examplePaths(example), rowsPath: exampleListPaths(example), rowItem: rowItemPaths(example, rowsPath) };
   }
   const fields = operation?.responseFields ?? [];

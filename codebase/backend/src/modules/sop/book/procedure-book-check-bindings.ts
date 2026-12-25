@@ -1,9 +1,14 @@
+import type { SopConnectionService } from '../sop-connections';
 import type { BindingOperationLookup } from './procedure-book-binding-operations';
 import type {
   BindingIssueCollector,
   ToolCheck,
 } from './procedure-book-check-binding-context';
 import { checkHttpBinding } from './procedure-book-check-binding-http';
+import {
+  checkEmailBinding,
+  checkWebhookBinding,
+} from './procedure-book-check-binding-notify';
 import { checkOperationBinding } from './procedure-book-check-binding-operation';
 import { toolTarget } from './procedure-book-check-context';
 import {
@@ -11,7 +16,10 @@ import {
   type ProcedureBookCheckResult,
   summarizeProcedureBookCheck,
 } from './procedure-book-check-issues';
-import type { ProcedureBookDefinition } from './procedure-book-definition.schema';
+import type {
+  ProcedureBookBinding,
+  ProcedureBookDefinition,
+} from './procedure-book-definition.schema';
 
 /**
  * 승인 검증의 바인딩 검사 진입점. 근거: NERV `CLE-SOP-BOOK-CHECK` 「바인딩 검사」 · 「결과 형식」.
@@ -20,7 +28,8 @@ import type { ProcedureBookDefinition } from './procedure-book-definition.schema
  * 실행할 때 같은 종류를 다시 확인하는 것은 도구 실행기의 몫이다(`CLE-SOP-TOOL`).
  *
  * 계약마다 바인딩이 있어야 하는지 보고 바인딩 종류별 검사로 넘긴다. Cafe24 · MakeShop 은
- * `procedure-book-check-binding-operation.ts`, HTTP 는 `procedure-book-check-binding-http.ts` 다.
+ * `procedure-book-check-binding-operation.ts`, HTTP 는 `procedure-book-check-binding-http.ts`, 이메일 · 웹훅은
+ * `procedure-book-check-binding-notify.ts` 다.
  * 코드 목록과 검사 파일들이 함께 쓰는 타입은 `procedure-book-check-binding-context.ts` 에 있다.
  */
 
@@ -30,6 +39,25 @@ export {
   PROCEDURE_BOOK_BINDING_CHECK_ERRORS,
   PROCEDURE_BOOK_BINDING_CHECK_WARNINGS,
 } from './procedure-book-check-binding-context';
+
+type BindingCheck<B extends ProcedureBookBinding> = (
+  t: ToolCheck,
+  binding: B,
+  operations: BindingOperationLookup,
+) => void;
+
+/** 서비스 유형마다 검사 하나. 서비스를 더하면 여기에 검사가 없다는 타입 오류가 난다. */
+const BINDING_CHECKS: {
+  readonly [S in SopConnectionService]: BindingCheck<
+    Extract<ProcedureBookBinding, { service: S }>
+  >;
+} = {
+  http: checkHttpBinding,
+  cafe24: checkOperationBinding,
+  makeshop: checkOperationBinding,
+  email: checkEmailBinding,
+  webhook: checkWebhookBinding,
+};
 
 /** 바인딩 검사를 돌려 발견을 정의 순서(계약 순서)로 돌려준다. */
 export function checkProcedureBookBindings(
@@ -68,9 +96,9 @@ function checkToolBinding(
     t.issues.error('binding-missing', t.at, {}, 'binding');
     return;
   }
-  if (binding.service === 'http') {
-    checkHttpBinding(t, binding);
-  } else {
-    checkOperationBinding(t, binding, operations);
-  }
+  // 서비스와 검사의 짝은 `BINDING_CHECKS` 가 지킨다. 유니온으로는 그 짝이 드러나지 않아 여기서 한 번만 넓힌다.
+  const check = BINDING_CHECKS[
+    binding.service
+  ] as BindingCheck<ProcedureBookBinding>;
+  check(t, binding, operations);
 }

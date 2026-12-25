@@ -27,7 +27,7 @@ export const INTEGRATION_CACHE_INVALIDATE_CHANNEL =
 /**
  * integration 자격증명 회전의 멀티 인스턴스 캐시 무효화 bus (CLE-INT-DATA-RUN 「자격 증명 캐시 무효화」, 풀 소비 측은 CLE-NODE-DBQUERY 「풀 캐시 무효화」).
  *
- * **문제**: DB 연결 풀(`database-query.handler`)·이메일 transport(`send-email.handler`)
+ * **문제**: DB 연결 풀(`database-query.handler`)·이메일 transport(`_ops/email-transport`)
  * 등은 인스턴스-로컬 in-memory 캐시다. `IntegrationsService` 가 자격증명을 회전해도
  * **회전을 수행한 인스턴스의 캐시만** 갱신되고, 타 인스턴스의 풀에는 회전된(stale)
  * 자격증명으로 맺은 idle 연결이 잔존한다 — 침해 대응(MTTR) 갭.

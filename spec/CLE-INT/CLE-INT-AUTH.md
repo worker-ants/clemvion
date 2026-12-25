@@ -2,19 +2,19 @@
 id: "CLE-INT-AUTH"
 title: "서비스별 인증 방식과 자격 증명"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "b906590059d35e861d7ca216c4647e166dba1146a360600530e6ab26dfc68968"
+content_hash: "5dc905b407d19518d7fd17fbafd75995925d2d98e2890a7e9b8dca309fc52005"
 read_as: "approved_fallback"
-task: "CLE-T-MBCGZ6"
+task: "CLE-T-C1GEEQ"
 source_paths: ["spec/2-navigation/4-integration.md"]
-mirror_sha256: "aee167844f4ccd39cd1e16c8d39e3a5f14c682d584bdeb299f6ce5b9e0e5130a"
-etag: "sha256-9e1e116248d9e8c20b52a22d7eec90e4ea85c9a1add8ad7475295c6e79a8ef42"
+mirror_sha256: "9a76d3cf71d0c8f8f6bbf5125b45711ec9581aadd9a07c6657caeb06d892633b"
+etag: "sha256-8d217e4e3c653787cb7bf0154bbc3f576efb6283bd80fac14327009fb1aa4898"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/4-integration.md` (§5, Rationale «연결 테스트 — Database · HTTP 는 실제로 접속한다»·«SMTP 연결 테스트를 verify() 로 구현»·«SMTP SSRF 가드를 http/db 와 동일 ALLOW_PRIVATE_HOST_TARGETS 로 통일»·«연결 테스트 endpoint 를 /store 에서 /apps 로 전환») · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -44,9 +44,9 @@ etag: "sha256-9e1e116248d9e8c20b52a22d7eec90e4ea85c9a1add8ad7475295c6e79a8ef42"
 | `github` | `oauth2`, PAT | 필드 구조 검증만 | 아직 쓰는 노드 없음 |
 | `http` | `api_key`, `bearer_token`, `basic` (`none` 은 [미결](#미결-사항)) | `base_url` 로 실제 요청 | [HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md) |
 | `database` | `connection_string` | 일회성 연결 후 `SELECT 1` | [Database Query 노드](../CLE-NODE-INT/CLE-NODE-DBQUERY.md) |
-| `email` | `smtp` | `nodemailer` `verify()` | [Send Email 노드](../CLE-NODE-INT/CLE-NODE-EMAIL.md) |
+| `email` | `smtp` | `nodemailer` `verify()` | [Send Email 노드](../CLE-NODE-INT/CLE-NODE-EMAIL.md), [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MSG.md) |
 | `mcp` | `bearer_token`, `api_key`, `none` | MCP `initialize` | AI 에이전트 `mcpServers` |
-| `webhook` | `webhook_outbound` | 필드 구조 검증만 | 아직 쓰는 노드 없음 |
+| `webhook` | `webhook_outbound` | 필드 구조 검증만 | [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MSG.md). 쓰는 노드는 아직 없음 |
 | `cafe24` | `oauth2` | 연결 뒤 `GET /apps` | [Cafe24 노드](../CLE-NODE-INT/CLE-NODE-CAFE24.md), AI 에이전트 내부 MCP 브리지 |
 | `makeshop` | `oauth2` | 연결 뒤 `GET /information` | [MakeShop 노드](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md), AI 에이전트 내부 MCP 브리지 |
 
@@ -219,10 +219,10 @@ MCP 서버는 OAuth refresh token 을 갖지 않으므로 `token_expires_at` 이
 | `signing_secret` | string? | | 🔒 |
 | `signature_header` | string? | | × (기본 `X-Signature`) |
 
-- `signing_secret` 을 지정하면 호출 페이로드를 HMAC-SHA256 으로 서명해 `signature_header` 에 붙인다.
+- `signing_secret` 을 지정하면 호출 페이로드를 HMAC-SHA256 으로 서명해 `signature_header` 에 붙인다. 서명할 문자열과 헤더 값의 형식은 [웹훅 요청 만들기](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md#요청-만들기)가 정한다.
 - 이 통합은 밖으로 보내는 호출 대상만 정한다. 들어오는 웹훅 URL 은 트리거(`type=webhook`)가 따로 관리하며 이 통합과 공유하지 않는다([웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md)).
 
-연결 테스트: 현재는 필드 구조만 검증한다. 이 통합을 쓰는 노드가 아직 없어서다. 노드가 생길 때 `HEAD url` 호출 테스트를 함께 만든다.
+연결 테스트: 현재는 필드 구조만 검증한다. 그래서 틀린 URL 로도 테스트가 성공하고 처음 보낼 때 실패가 드러난다. 이 통합을 쓰는 노드가 생길 때 `HEAD url` 호출 테스트를 함께 만든다. SOP 도구 실행기가 먼저 쓰게 된 뒤에도 미룬 이유는 [근거](#sop-가-웹훅-통합을-써도-연결-테스트는-따로-만든다)에 있다.
 
 ## Cafe24
 
@@ -274,6 +274,15 @@ Google `account_email` 과 GitHub `login` 은 저장의 필수 필드인데 두 
 - **저장 전 연결 테스트의 «외부 호출 없음» 범위**: 구조 검증만 하는 서비스는 Cafe24·MakeShop(설계상, 토큰이 막 발급됐거나 설치 대기다)과 Google·GitHub·Webhook(구현 범위, 쓰는 노드가 없다)이다.
 - **카운터**: 연결 테스트 실패는 연속 네트워크 실패에 합산하지 않는다. Database 연결 테스트의 일회성 연결은 노드 실행의 커넥션 풀과 별개다.
 
+
+### SOP 가 웹훅 통합을 써도 연결 테스트는 따로 만든다
+
+결정일: 2026-12-25
+
+위 결정은 「확인할 대상이 없다」 는 이유로 웹훅 연결 테스트를 미뤘다. SOP 도구 실행기가 웹훅 통합으로 요청을 보내면서 이 이유는 사라졌다. NERV Task `CLE-T-C1GEEQ` 는 바인딩만 다루고 연결 테스트는 후속 작업으로 남긴다.
+
+- 어떤 요청으로 확인할지부터 정해야 한다. 웹훅 수신 서버는 `POST` 만 받는 일이 많아 `HEAD url` 에 404 · 405 를 돌려준다. 실제 본문을 보내면 받는 쪽에 접수가 생긴다.
+- 그때까지 틀린 URL 은 첫 발송의 활동 로그와 통합의 `last_error` 로 드러난다.
 
 ### SMTP 연결 테스트를 `verify()` 로 구현한다
 

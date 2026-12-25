@@ -7,12 +7,17 @@ import type { Cafe24ApiClient } from '../cafe24/cafe24-api.client.js';
 import type { MakeshopApiClient } from '../makeshop/makeshop-api.client.js';
 import { createCafe24Adapter } from './cafe24-operation.js';
 import {
-  HTTP_LABEL,
-  HTTP_TRANSPORT_FAILED,
-  HttpOperationCall,
-} from './http-operation.js';
+  EMAIL_LABEL,
+  EMAIL_SEND_FAILED,
+  EmailOperationCall,
+} from './email-operation.js';
+import { SmtpTransportPool } from './email-transport.js';
+import { HTTP_LABEL, HttpOperationCall } from './http-operation.js';
+import { HTTP_TRANSPORT_FAILED } from './http-transport.js';
 import {
   type ApiIdentity,
+  type EmailOpCall,
+  type EmailOpTarget,
   type HttpOpCall,
   type HttpOpTarget,
   type OpCall,
@@ -20,11 +25,13 @@ import {
   type OpDescription,
   type OpEffect,
   type OpFailure,
-  type OpResponse,
   type OpResult,
   type OpScopeStatus,
+  type OperationOpCall,
+  type OperationOpResponse,
   type OperationOpTarget,
   type OperationService,
+  type OpService,
   type OpTarget,
   isOpFailure,
 } from './integration-ops.types.js';
@@ -48,6 +55,7 @@ import {
   type ServiceResponse,
   assembleRequest,
 } from './service-adapter.js';
+import { WEBHOOK_LABEL, WebhookOperationCall } from './webhook-operation.js';
 
 export interface IntegrationOpsOptions {
   /** 활동 로그를 남길 서비스. 없으면 남기지 않는다(단위 테스트 · 서비스 없는 환경). */
@@ -121,25 +129,31 @@ function deadlineFailure(
   );
 }
 
-/** HTTP 전송 경로의 `deadlineFailure` 인자. */
-const HTTP_DEADLINE = {
-  transportFailedCode: HTTP_TRANSPORT_FAILED,
-  label: HTTP_LABEL,
-};
+/** 어댑터가 없는 대상의 `deadlineFailure` 인자. */
+const DIRECT_DEADLINES = {
+  http: { transportFailedCode: HTTP_TRANSPORT_FAILED, label: HTTP_LABEL },
+  email: { transportFailedCode: EMAIL_SEND_FAILED, label: EMAIL_LABEL },
+  webhook: { transportFailedCode: HTTP_TRANSPORT_FAILED, label: WEBHOOK_LABEL },
+} satisfies Record<
+  Exclude<OpService, OperationService>,
+  Parameters<typeof deadlineFailure>[0]
+>;
 
 /**
  * 통합 operation 실행 층([CLE-NODE-INT-COMMON-OPS]). Cafe24 · MakeShop operation 하나를 찾아 검사 · 조립 · 호출 ·
- * 분류하고 활동 로그를 남긴다. HTTP 요청 하나도 같은 계약으로 보낸다(`service: 'http'`, `http-operation.ts`).
- * 노드 출력 · 도구 결과의 겉모양은 호출자가 만든다.
+ * 분류하고 활동 로그를 남긴다. HTTP 요청(`http-operation.ts`) · 이메일(`email-operation.ts`) · 웹훅
+ * (`webhook-operation.ts`) 하나도 같은 계약으로 보낸다. 노드 출력 · 도구 결과의 겉모양은 호출자가 만든다.
  *
  * `IntegrationOpsModule`(`integration-ops.module.ts`)이 Nest provider 로 등록해 AI 에이전트 브리지와 SOP 도구 실행기가
- * 주입받는다. Cafe24 · MakeShop · HTTP Request 노드 핸들러는 아직 저마다 만들어 쓴다.
+ * 주입받는다. Cafe24 · MakeShop · HTTP Request · Send Email 노드 핸들러는 아직 저마다 만들어 쓴다. 상태는 SMTP 연결 풀
+ * 하나뿐이고 인스턴스를 만든 쪽이 `close` 로 닫는다.
  */
 export class IntegrationOps {
   private readonly adapters: Record<
     OperationService,
     ServiceAdapter<OperationShape>
   >;
+  private readonly smtpPool = new SmtpTransportPool();
 
   constructor(private readonly options: IntegrationOpsOptions = {}) {
     this.adapters = {
@@ -152,19 +166,36 @@ export class IntegrationOps {
    * 통합 없이 operation 을 찾고 `api` · `effect` 를 정한다. API 클라이언트가 없으면
    * `INTEGRATION_SERVICE_UNAVAILABLE`, 모르는 operation 이면 `*_UNKNOWN_OPERATION` 실패다.
    *
-   * HTTP 는 찾을 operation 이 없어 실패하지 않는다. `GET` · `HEAD` 만 읽기다.
+   * HTTP · 이메일 · 웹훅은 찾을 operation 이 없어 실패하지 않는다. HTTP 는 `GET` · `HEAD` 만 읽기고 이메일 · 웹훅은 늘
+   * 쓰기다.
    */
   begin(target: HttpOpTarget, ctx: OpContext): HttpOpCall;
-  begin(target: OperationOpTarget, ctx: OpContext): OpCall | OpFailure;
+  begin(target: EmailOpTarget, ctx: OpContext): EmailOpCall;
+  begin(target: OperationOpTarget, ctx: OpContext): OperationOpCall | OpFailure;
   begin(target: OpTarget, ctx: OpContext): OpCall | OpFailure;
   begin(target: OpTarget, ctx: OpContext): OpCall | OpFailure {
-    if (target.service === 'http') {
-      return new HttpOperationCall(
-        target,
-        ctx,
-        this.options.integrationsService,
-      );
+    const { integrationsService } = this.options;
+    switch (target.service) {
+      case 'http':
+        return new HttpOperationCall(target, ctx, integrationsService);
+      case 'email':
+        return new EmailOperationCall(
+          target,
+          ctx,
+          integrationsService,
+          this.smtpPool,
+        );
+      case 'webhook':
+        return new WebhookOperationCall(target, ctx, integrationsService);
+      default:
+        return this.beginOperation(target, ctx);
     }
+  }
+
+  private beginOperation(
+    target: OperationOpTarget,
+    ctx: OpContext,
+  ): OperationOpCall | OpFailure {
     const adapter = this.adapters[target.service];
     if (!adapter.hasClient) {
       return failure(
@@ -227,9 +258,9 @@ export class IntegrationOps {
     } catch (err) {
       if (isDeadlineInterruption(err, ctx.signal)) {
         return deadlineFailure(
-          target.service === 'http'
-            ? HTTP_DEADLINE
-            : this.adapters[target.service],
+          isOperationTarget(target)
+            ? this.adapters[target.service]
+            : DIRECT_DEADLINES[target.service],
           false,
         );
       }
@@ -243,6 +274,16 @@ export class IntegrationOps {
     const unusable = await call.attach(acquired);
     if (unusable) return unusable;
     return call.send();
+  }
+
+  /** 통합 하나의 SMTP 연결을 닫는다. 자격 증명이 바뀌면 다음 전송이 알아서 새로 연결하므로 부르지 않아도 된다. */
+  closeEmailTransport(integrationId: string): void {
+    this.smtpPool.invalidate(integrationId);
+  }
+
+  /** 열어 둔 SMTP 연결을 모두 닫는다. 인스턴스를 만든 쪽이 끝날 때 부른다. */
+  close(): void {
+    this.smtpPool.close();
   }
 
   /**
@@ -281,6 +322,10 @@ export class IntegrationOps {
   }
 }
 
+function isOperationTarget(target: OpTarget): target is OperationOpTarget {
+  return target.service === 'cafe24' || target.service === 'makeshop';
+}
+
 function apiIdentityOf(
   service: OperationService,
   { resource, operation }: FoundOperation<OperationShape>,
@@ -295,7 +340,7 @@ function apiIdentityOf(
 type CallStage = 'begun' | 'validated' | 'attached';
 
 /** `begin` 이 돌려주는 호출. 단계 순서(`validate` → `attach` → `send`)를 어기면 프로그래밍 오류로 던진다. */
-class ServiceOpCall implements OpCall {
+class ServiceOpCall implements OperationOpCall {
   readonly api: ApiIdentity;
   private readonly startedAt = Date.now();
   private readonly label: string;
@@ -362,7 +407,7 @@ class ServiceOpCall implements OpCall {
     return null;
   }
 
-  async send(): Promise<OpResponse | OpFailure> {
+  async send(): Promise<OperationOpResponse | OpFailure> {
     const integration = this.integration;
     if (this.stage !== 'attached' || !integration) {
       throw new Error('OpCall.send() must follow a passing attach()');

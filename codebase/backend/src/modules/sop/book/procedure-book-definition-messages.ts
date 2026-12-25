@@ -26,6 +26,8 @@ export const PROCEDURE_BOOK_DEFINITION_MESSAGES = {
   'too-short': 'The text is too short (minimum length: {{min}}).',
   'below-minimum': 'The value must be {{min}} or greater.',
   'above-maximum': 'The value must be {{max}} or less.',
+  'too-few-items': 'The list is too short (minimum items: {{min}}).',
+  'too-many-items': 'The list is too long (maximum items: {{max}}).',
   'bad-name':
     'The value must be a string of 1 to {{max}} characters without spaces at the start or end.',
   'unsupported-shape': "The value doesn't match any allowed format.",

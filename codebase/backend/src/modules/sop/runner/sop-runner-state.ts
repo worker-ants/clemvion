@@ -30,6 +30,9 @@ const jsonValueSchema = z.unknown().transform((value) => toJsonValue(value));
 /** 내부용 값을 고른 행(`SopCaseValue.pickedRow`). 내부용 필드를 뺀 행이라 상태에 둔다. */
 const pickedRowSchema = z.record(z.string(), jsonValueSchema).optional();
 
+/** 읽기 계약의 응답에서 읽은 값의 표시(`SopResponseMark`). 이 칸이 없던 때의 상태에는 표시가 없다. */
+const readFromResponseSchema = z.literal(true).optional();
+
 const caseValueSchema = z.object({
   value: jsonValueSchema,
   source: valueSourceSchema,
@@ -44,6 +47,7 @@ const caseValueSchema = z.object({
   needsReview: z.boolean().optional(),
   internal: z.boolean().optional(),
   pickedRow: pickedRowSchema,
+  readFromResponse: readFromResponseSchema,
 });
 
 const lockKeySchema = z.object({ classId: z.string(), value: z.string() });
@@ -65,6 +69,7 @@ const pendingActionSchema = z.object({
       needsReview: z.boolean(),
       internal: z.boolean().optional(),
       pickedRow: pickedRowSchema,
+      readFromResponse: readFromResponseSchema,
     }),
   ),
   level: z.enum(['confirm', 'approve']),

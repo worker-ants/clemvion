@@ -337,6 +337,88 @@ describe("BindingEditor", () => {
     expect(within(fieldRow("binding.output.상태")).queryByText("확인 안 된 경로")).toBeNull();
   });
 
+  const NOTICE_TOOL = {
+    id: "notify.customer",
+    type: "create",
+    input: { 이메일: { kind: "string" }, 내용: { kind: "string" } },
+    output: { 메일번호: { kind: "string" } },
+  };
+  const serviceNames = () => within(screen.getByLabelText("서비스 유형")).getAllByRole("option").map((option) => (option as HTMLOptionElement).value);
+
+  it("이메일 · 웹훅은 상태를 바꾸는 계약에서만 고른다", () => {
+    const { unmount } = render(<Harness initial={{ ...NOTICE_TOOL, type: "read" }} />);
+    expect(serviceNames()).toEqual(["", "cafe24", "makeshop", "http"]);
+    unmount();
+    render(<Harness initial={NOTICE_TOOL} />);
+    expect(serviceNames()).toEqual(["", "cafe24", "makeshop", "http", "email", "webhook"]);
+  });
+
+  it("이메일은 받는 주소를 더하고 빼며 제목과 여러 줄 본문을 적는다", () => {
+    render(<Harness initial={NOTICE_TOOL} onBinding={capture} />);
+    fireEvent.change(screen.getByLabelText("서비스 유형"), { target: { value: "email" } });
+    expect(lastBinding).toEqual({ service: "email" });
+
+    const first = screen.getByLabelText("받는 주소 1 에 넣을 값");
+    expect(within(first).queryByText("고객 ID ($principal.userId)")).toBeNull();
+    fireEvent.change(first, { target: { value: "input:이메일" } });
+    expect(lastBinding).toEqual({ service: "email", params: { to: ["$input.이메일"] } });
+
+    fireEvent.click(screen.getByRole("button", { name: "받는 주소 추가" }));
+    fireEvent.change(screen.getByLabelText("받는 주소 2 리터럴 값"), { target: { value: "cs@shop.example" } });
+    expect(lastBinding).toEqual({ service: "email", params: { to: ["$input.이메일", "cs@shop.example"] } });
+    fireEvent.click(screen.getByRole("button", { name: "받는 주소 1 빼기" }));
+    expect(lastBinding).toEqual({ service: "email", params: { to: ["cs@shop.example"] } });
+
+    fireEvent.change(screen.getByLabelText("제목 에 넣을 값"), { target: { value: "literal" } });
+    fireEvent.change(screen.getByLabelText("제목 리터럴 값"), { target: { value: "접수 안내" } });
+    fireEvent.change(screen.getByLabelText("본문 에 넣을 값"), { target: { value: "literal" } });
+    const text = screen.getByLabelText("본문 리터럴 값");
+    expect(text.tagName).toBe("TEXTAREA");
+    fireEvent.change(text, { target: { value: "첫 줄\n둘째 줄" } });
+    expect(lastBinding).toEqual({
+      service: "email",
+      params: { to: ["cs@shop.example"], subject: "접수 안내", text: "첫 줄\n둘째 줄" },
+    });
+
+    const messageId = within(fieldRow("binding.output.메일번호")).getByRole("combobox");
+    fireEvent.change(messageId, { target: { value: "messageId" } });
+    expect(within(fieldRow("binding.output.메일번호")).queryByText("확인 안 된 경로")).toBeNull();
+  });
+
+  it("이메일 칸마다 그 칸을 가리키는 승인 검증 항목을 보인다", () => {
+    render(
+      <Harness
+        initial={{ ...NOTICE_TOOL, binding: { service: "email", params: { to: ["$input.이메일", "x"], subject: "$input.내용", text: "$input.내용" } } }}
+        issues={[issue("binding.params.to[1]", "주소 오류"), issue("binding.params.subject", "제목 오류"), issue("binding.params.to", "목록 오류")]}
+      />,
+    );
+    expect(within(fieldRow("binding.params.to[1]")).getByText("주소 오류")).toBeTruthy();
+    expect(within(fieldRow("binding.params.to[0]")).queryByText("주소 오류")).toBeNull();
+    expect(within(fieldRow("binding.params.subject")).getByText("제목 오류")).toBeTruthy();
+    expect(screen.getAllByText("목록 오류")).toHaveLength(1);
+  });
+
+  it("받는 주소는 열 곳까지만 더한다", () => {
+    render(<Harness initial={{ ...NOTICE_TOOL, binding: { service: "email", params: { to: Array.from({ length: 10 }, (_, i) => `a${i}@b.co`) } } }} />);
+    expect((screen.getByRole("button", { name: "받는 주소 추가" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("웹훅은 본문만 적고 출력 경로는 응답 예시에서 고른다", () => {
+    render(<Harness initial={NOTICE_TOOL} onBinding={capture} />);
+    fireEvent.change(screen.getByLabelText("서비스 유형"), { target: { value: "webhook" } });
+    expect(document.querySelector("[data-field-path='binding.method']")).toBeNull();
+    expect(document.querySelector("[data-field-path='binding.path']")).toBeNull();
+    fireEvent.change(within(fieldRow("binding.params.body")).getByRole("textbox"), { target: { value: '{"text":"$input.내용"}' } });
+    expect(lastBinding).toEqual({ service: "webhook", params: { body: { text: "$input.내용" } } });
+    const example = within(fieldRow("binding.responseExample")).getByRole("textbox");
+    fireEvent.change(example, { target: { value: '{"id":"T-1"}' } });
+    fireEvent.change(within(fieldRow("binding.output.메일번호")).getByRole("combobox"), { target: { value: "id" } });
+    expect(within(fieldRow("binding.output.메일번호")).queryByText("확인 안 된 경로")).toBeNull();
+    // 출력을 만들지 않는 계약은 응답 예시를 비워도 된다.
+    fireEvent.change(example, { target: { value: "" } });
+    expect(lastBinding).toEqual({ service: "webhook", params: { body: { text: "$input.내용" } }, output: { 메일번호: "id" } });
+  });
+
   it("서비스를 (바인딩 없음)으로 바꾸면 바인딩을 지운다", () => {
     render(<Harness initial={READ_ORDER} onBinding={capture} />);
     fireEvent.change(screen.getByLabelText("서비스 유형"), { target: { value: "" } });

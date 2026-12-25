@@ -11,10 +11,15 @@ export type ToolFixture = NonNullable<
 >[number];
 export type BindingFixture = NonNullable<ToolFixture['binding']>;
 export type HttpBindingFixture = Extract<BindingFixture, { service: 'http' }>;
-/** Cafe24 · MakeShop 바인딩 */
-export type OperationBindingFixture = Exclude<
+export type EmailBindingFixture = Extract<BindingFixture, { service: 'email' }>;
+export type WebhookBindingFixture = Extract<
   BindingFixture,
-  HttpBindingFixture
+  { service: 'webhook' }
+>;
+/** Cafe24 · MakeShop 바인딩 */
+export type OperationBindingFixture = Extract<
+  BindingFixture,
+  { service: 'cafe24' | 'makeshop' }
 >;
 
 /**

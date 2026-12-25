@@ -133,4 +133,26 @@ describe('bindingUsesPrincipal', () => {
       } as ProcedureBookBinding),
     ).toBe(true);
   });
+
+  it('looks at every value of an email and a webhook binding', () => {
+    const email = (params: object): ProcedureBookBinding =>
+      ({
+        service: 'email',
+        params: { to: ['a@shop.example'], subject: 's', text: 't', ...params },
+      }) as ProcedureBookBinding;
+    expect(bindingUsesPrincipal(email({}))).toBe(false);
+    for (const params of [
+      { to: ['a@shop.example', '$principal.userId'] },
+      { subject: '$principal.userId' },
+      { text: '$principal.userId' },
+    ]) {
+      expect(bindingUsesPrincipal(email(params))).toBe(true);
+    }
+    const webhook = (body: object): ProcedureBookBinding =>
+      ({ service: 'webhook', params: { body } }) as ProcedureBookBinding;
+    expect(bindingUsesPrincipal(webhook({ a: '$input.orderId' }))).toBe(false);
+    expect(bindingUsesPrincipal(webhook({ a: [['$principal.userId']] }))).toBe(
+      true,
+    );
+  });
 });

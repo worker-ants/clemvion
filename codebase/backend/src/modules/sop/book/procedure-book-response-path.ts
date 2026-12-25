@@ -70,6 +70,18 @@ export function joinResponsePath(base: string, relative: string): string {
   return `${base}.${relative}`;
 }
 
+/**
+ * 바인딩이 응답에서 출력을 만드는가. 웹훅은 아니면 응답 본문을 읽지 않는다. 승인 검증과 도구 실행기가 같은 판정을 쓴다
+ * (NERV `CLE-SOP-TOOL-SERVICE-MSG` 「웹훅 응답」).
+ */
+export function readsBindingResponse(
+  binding: Pick<ProcedureBookBinding, 'output' | 'rows'>,
+): boolean {
+  return (
+    Object.keys(binding.output ?? {}).length > 0 || binding.rows !== undefined
+  );
+}
+
 /** 바인딩이 응답에서 읽는 경로 하나 */
 export interface BindingResponsePath {
   /** 바인딩 안에서 이 경로를 적은 자리. 발견의 `path` 로 쓴다. */

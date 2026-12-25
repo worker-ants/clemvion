@@ -130,6 +130,8 @@ describe('assertSopAgentConfigsSavable (CLE-NODE-SOP-CONFIG 「저장 검증」)
   it.each([
     ['cafe24', MAKESHOP, 'Select a Cafe24 integration for this connection.'],
     ['makeshop', CAFE24, 'Select a MakeShop integration for this connection.'],
+    ['email', CAFE24, 'Select an email integration for this connection.'],
+    ['webhook', CAFE24, 'Select a webhook integration for this connection.'],
     ['http', CAFE24, 'Select an HTTP integration for this connection.'],
   ])(
     'connections.%s 에 다른 서비스 유형의 통합을 넣으면 거절한다',
@@ -239,7 +241,8 @@ describe('assertSopAgentConfigShapes (가져오기)', () => {
     expect(detailsOf(error)).toEqual([
       {
         field: 'nodes[1].config.connections.shopify',
-        message: 'Unknown connection key. Use http, cafe24 or makeshop.',
+        message:
+          'Unknown connection key. Use http, cafe24, makeshop, email or webhook.',
       },
     ]);
   });

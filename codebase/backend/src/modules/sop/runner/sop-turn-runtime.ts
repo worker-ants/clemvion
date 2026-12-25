@@ -4,6 +4,7 @@
  * `CLE-SOP-TURN-HITL` 「실행 (6단계)」, `CLE-SOP-EVAL-TRACE` 「도구 호출」 「LLM 호출」.
  */
 import {
+  bindingOperationName,
   type CompiledProcedure,
   type CompiledProcedureBook,
   needNamesReadingInternalField,
@@ -32,6 +33,7 @@ import type {
 import { SopLlmProviderError } from './sop-runner.ports';
 import type { SopTraceRecorder } from './sop-trace';
 import type {
+  SopCallArg,
   SopCase,
   SopCaseStatus,
   SopCaseValue,
@@ -44,8 +46,8 @@ import type {
   SopRunnerState,
   SopTransitionKind,
   SopTurnContext,
-  SopValueSource,
 } from './sop-runner.types';
+import { tracedArgs } from './sop-values';
 
 /** 처리 넘김. 던지면 그 턴의 진행을 멈춘다(`CLE-SOP-TURN-HITL` 「넘김 결과」). */
 export class SopHandoffSignal extends Error {
@@ -114,7 +116,7 @@ export function sopToolCallId(
 export interface SopToolCallOptions {
   caseId: string | null;
   contractId: string;
-  args: Record<string, { value: unknown; source: SopValueSource }>;
+  args: Record<string, SopCallArg>;
   attempt?: number;
   actionKey?: { caseId: string; pendingActionId: string };
   targetKey?: string[];
@@ -497,7 +499,7 @@ export class SopTurnRuntime {
       service: main?.service ?? binding?.service,
       operation: main?.operation ?? binding?.operation,
       effect: result.effect,
-      args: options.args,
+      args: tracedArgs(options.args),
       ok: result.ok,
       errorClass: result.ok ? undefined : result.errorClass,
       code: result.ok ? undefined : result.code,
@@ -533,10 +535,7 @@ export class SopTurnRuntime {
     if (!binding) return null;
     return {
       service: binding.service,
-      operation:
-        binding.service === 'http'
-          ? `${binding.method} ${binding.path}`
-          : binding.operation,
+      operation: bindingOperationName(binding),
     };
   }
 

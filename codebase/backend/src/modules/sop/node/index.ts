@@ -6,7 +6,6 @@ export {
   type SopNodeCheckFailure,
   type SopNodeCheckRequest,
   type SopNodeCheckResult,
-  type SopNodeConnectionKey,
   type SopNodeRuntimePort,
   type SopNodeTurnRequest,
 } from './sop-node-runtime';

@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-POLY"
 title: "용어 사전 — 다의어 구분"
 type: "convention"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "ba72b28e9d034749462a75ec2fba50a69887dfa26fc428235e3c5e222e55afdd"
+content_hash: "993d5f97d21908fea61de12cc92c9e88c1f827583941ee015997d6816e95a6c1"
 read_as: "approved_fallback"
-task: "CLE-T-WK8116"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "2151ad548e0562eb2865fd32dfb568204e92cf69a17a19eba6923f3df4d56e81"
-etag: "sha256-3b991209d7f7732741f162c459b91f517a5d18ee9b85f624b8a6ba933d936ced"
+mirror_sha256: "7efad824d5c530c799ca5831218b47d99a5ea82897a9ec1a6681c67700f19336"
+etag: "sha256-f6c128eceb8e92b6c632d63614f58294f8317eb0edf8ef5fd0e9a9d4ae8ac912"
 ---
 ## 개요
 
@@ -167,6 +167,8 @@ etag: "sha256-3b991209d7f7732741f162c459b91f517a5d18ee9b85f624b8a6ba933d936ced"
 | 웹훅 | 트리거가 외부로 보내는 이벤트 | EIA 알림 웹훅 |
 | 웹훅 | 알림 규칙의 전달 경로 | 알림 규칙 웹훅 |
 | 웹훅 | 외부 쇼핑몰이 보내는 변경 이벤트 | 쇼핑몰 이벤트 |
+| 웹훅 | 외부 시스템으로 요청을 보내는 `webhook` 서비스 유형의 통합. URL · 메서드 · 서명 키가 있다. EIA 알림 웹훅과 다르다 | 웹훅 통합 |
+| 웹훅 | 절차집 도구 계약이 웹훅 통합으로 요청을 보내게 하는 바인딩(`service: webhook`) | 웹훅 바인딩 |
 | 테스트 | 통합·모델 설정 접속 확인 | 연결 테스트 |
 | 테스트 | 지식 저장소 임베딩 모델 확인 | 임베딩 테스트 |
 | 테스트 | Cafe24 개발자 센터의 설치 시작 버튼 | 테스트 실행(Cafe24) |
@@ -339,3 +341,9 @@ NERV Task `CLE-T-KYPH36` 이 더했다. [WebSocket 연결과 채널 구독](CLE-
 결정일: 2026-12-24
 
 「회전」 과 「서명(signing)」 에 [웹채팅 고객 식별](CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) 의 시크릿 행을 더했다. 이 시크릿도 교체와 24시간 유예를 쓰고 HMAC 서명에 쓰여서 EIA 알림 서명 시크릿과 섞이기 쉽다. 정의는 [용어 사전 — 외부 상호작용과 채널](CLE-GLOSSARY-IX.md) 의 「고객 식별 시크릿」 · 「시크릿 교체」 행에 있다.
+
+### 「웹훅」 에 통합과 바인딩 행을 더했다
+
+결정일: 2026-12-25
+
+절차집의 쓰기 도구가 웹훅 통합으로 요청을 보내게 되면서(NERV Task `CLE-T-C1GEEQ`) 수신 트리거 · 알림과 섞이기 쉬워졌다. 보내는 형식은 [이메일 · 웹훅 바인딩](CLE-SOP/CLE-SOP-TOOL-SERVICE-MSG.md) 이 정한다.

@@ -20,6 +20,8 @@ export const PROCEDURE_BOOK_DEFINITION_KO: Readonly<Record<string, string>> = {
   "too-short": "{{min}}자 이상이어야 해요",
   "below-minimum": "{{min}} 이상이어야 해요",
   "above-maximum": "{{max}} 이하여야 해요",
+  "too-few-items": "{{min}}개 이상 적어야 해요",
+  "too-many-items": "{{max}}개까지만 적을 수 있어요",
   "bad-name": "앞뒤 공백이 없는 1~{{max}}자 문자열이어야 해요",
   "unsupported-shape": "허용된 형식이 아니에요",
   "invalid-value": "값이 올바르지 않아요: {{detail}}",

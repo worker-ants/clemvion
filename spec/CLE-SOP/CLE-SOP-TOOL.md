@@ -2,23 +2,23 @@
 id: "CLE-SOP-TOOL"
 title: "SOP 도구 실행기"
 type: "feature"
-version: 5
+version: 7
 status: "approved"
-requirements: ["REQ-SOPTOOL-001", "REQ-SOPTOOL-002", "REQ-SOPTOOL-003", "REQ-SOPTOOL-004", "REQ-SOPTOOL-005", "REQ-SOPTOOL-006", "REQ-SOPTOOL-007", "REQ-SOPTOOL-008", "REQ-SOPTOOL-009", "REQ-SOPTOOL-010", "REQ-SOPTOOL-011", "REQ-SOPTOOL-012", "REQ-SOPTOOL-013", "REQ-SOPTOOL-014", "REQ-SOPTOOL-015", "REQ-SOPTOOL-016", "REQ-SOPTOOL-017", "REQ-SOPTOOL-018", "REQ-SOPTOOL-019", "REQ-SOPTOOL-020", "REQ-SOPTOOL-021", "REQ-SOPTOOL-022", "REQ-SOPTOOL-023", "REQ-SOPTOOL-024", "REQ-SOPTOOL-025", "REQ-SOPTOOL-026", "REQ-SOPTOOL-027", "REQ-SOPTOOL-028", "REQ-SOPTOOL-029", "REQ-SOPTOOL-030", "REQ-SOPTOOL-031", "REQ-SOPTOOL-032", "REQ-SOPTOOL-033", "REQ-SOPTOOL-034", "REQ-SOPTOOL-035", "REQ-SOPTOOL-036", "REQ-SOPTOOL-037", "REQ-SOPTOOL-039", "REQ-SOPTOOL-040", "REQ-SOPTOOL-041", "REQ-SOPTOOL-042", "REQ-SOPTOOL-043", "REQ-SOPTOOL-044", "REQ-SOPTOOL-045", "REQ-SOPTOOL-046", "REQ-SOPTOOL-047"]
+requirements: ["REQ-SOPTOOL-001", "REQ-SOPTOOL-002", "REQ-SOPTOOL-003", "REQ-SOPTOOL-004", "REQ-SOPTOOL-005", "REQ-SOPTOOL-006", "REQ-SOPTOOL-007", "REQ-SOPTOOL-008", "REQ-SOPTOOL-009", "REQ-SOPTOOL-010", "REQ-SOPTOOL-011", "REQ-SOPTOOL-012", "REQ-SOPTOOL-013", "REQ-SOPTOOL-014", "REQ-SOPTOOL-015", "REQ-SOPTOOL-016", "REQ-SOPTOOL-017", "REQ-SOPTOOL-018", "REQ-SOPTOOL-019", "REQ-SOPTOOL-020", "REQ-SOPTOOL-021", "REQ-SOPTOOL-022", "REQ-SOPTOOL-023", "REQ-SOPTOOL-024", "REQ-SOPTOOL-025", "REQ-SOPTOOL-026", "REQ-SOPTOOL-027", "REQ-SOPTOOL-028", "REQ-SOPTOOL-029", "REQ-SOPTOOL-030", "REQ-SOPTOOL-031", "REQ-SOPTOOL-032", "REQ-SOPTOOL-033", "REQ-SOPTOOL-034", "REQ-SOPTOOL-035", "REQ-SOPTOOL-036", "REQ-SOPTOOL-037", "REQ-SOPTOOL-039", "REQ-SOPTOOL-040", "REQ-SOPTOOL-041", "REQ-SOPTOOL-042", "REQ-SOPTOOL-043", "REQ-SOPTOOL-044", "REQ-SOPTOOL-045", "REQ-SOPTOOL-046", "REQ-SOPTOOL-047", "REQ-SOPTOOL-048", "REQ-SOPTOOL-049", "REQ-SOPTOOL-050", "REQ-SOPTOOL-051", "REQ-SOPTOOL-052", "REQ-SOPTOOL-053", "REQ-SOPTOOL-054", "REQ-SOPTOOL-055"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "36dd8190ae6c3b855669fdea01cbb8f1fe1af2e915335f77ba5756dafc7d5624"
+content_hash: "a9d400fc7c9dc9a942421ebb6a6a93744fe57bd74f0cffe175fd8092854cccbb"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "236d167775e5f7457ae257d9dbe6354d848f874de271e7fd4e2d1fa0709ae78a"
-etag: "sha256-6ff12fa2954aad58188ab5e10a13611ba25a694ae580523a606df6667c630f0b"
+mirror_sha256: "1f2f9b9926c360c95b4cc73ff53c6d27bde0b94fd5eabcd13fc96de98249e7dd"
+etag: "sha256-3790577dfd0eb9d90c94a865b250b442ef7b365d3233118e5db57f581598e27d"
 ---
 ## 개요
 
-SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 계약을 부를 때 쓰는 백엔드 서비스다. 노드가 아니다. runner 의 [`ToolPort`](CLE-SOP-TURN-RESIL.md#포트)를 구현하고 [절차집](CLE-SOP-BOOK.md) 승인 버전에 적힌 바인딩대로 Cafe24 · MakeShop operation 이나 HTTP 요청을 부른다. 상위 영역은 [SOP 에이전트](CLE-SOP.md)다.
+SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 계약을 부를 때 쓰는 백엔드 서비스다. 노드가 아니다. runner 의 [`ToolPort`](CLE-SOP-TURN-RESIL.md#포트)를 구현하고 [절차집](CLE-SOP-BOOK.md) 승인 버전에 적힌 바인딩대로 Cafe24 · MakeShop operation 이나 HTTP 요청을 부르고 이메일 · 웹훅을 보낸다. 상위 영역은 [SOP 에이전트](CLE-SOP.md)다.
 
 이 문서와 하위 문서가 runner 가 보는 실행기 인터페이스의 정본이다. 입력과 결과의 모양, 에러 분류 일곱 가지, 실행 순서를 정한다. runner 가 결과에 어떻게 반응하는지는 [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)이 정한다.
 
@@ -28,7 +28,7 @@ SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 �
 | --- | --- |
 | 도구 계약 | 절차집 `tools` 의 항목 하나. 입력 · 출력 규격, 접근 범위(`access`), 종류(`type`)를 적는다 |
 | 읽기 계약 · 쓰기 계약 | `type` 이 `read` 인 계약과 `create` · `update` · `delete` 인 계약 |
-| 바인딩 | 계약을 HTTP 요청이나 Cafe24 · MakeShop operation 에 잇는 정의. `binding { service, operation, params, output, owner }` |
+| 바인딩 | 계약을 HTTP 요청이나 Cafe24 · MakeShop operation, 이메일, 웹훅에 잇는 정의. `binding { service, operation, params, output, owner }` |
 | principal | 엔진이 검증된 고객 식별로 만들어 노드가 넘긴 고객. 실행기는 회원 ID(`userId`)와 출처(`source`)를 쓴다 |
 | 실행 층 | [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md). 실행기의 외부 호출은 모두 이 층으로 간다 |
 | 실행 키 | 쓰기 action 한 번을 가리키는 키(`actionKey`). 턴을 다시 처리해도 바뀌지 않는다 |
@@ -53,6 +53,7 @@ SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 �
 | --- | --- | --- |
 | 0단계 | 인터페이스, 실행 순서 전체, HTTP 바인딩, 역할 · 소유권 확인, 에러 분류, 실행 키 호출 기록 | REQ-SOPTOOL-001 ~ 011(009 는 배열 · 객체 입력 제외), 013 ~ 022, 024 ~ 032, 034 ~ 036, 039 ~ 041 |
 | 1단계 | dry-run, 대상 잠금, Cafe24 [소유자 도구](CLE-SOP-TOOL-SERVICE.md#cafe24-소유자-도구)(회원 ID 대조 · [출처 대조](CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인) · [클레임 상태 확인](CLE-SOP-TOOL-SERVICE.md#클레임-상태-확인))와 [쓰기 계약](CLE-SOP-TOOL-SERVICE.md#cafe24-쓰기-계약)(429 재전송 끄기), [배열 · 객체 입력](CLE-SOP-BOOK-SCHEMA.md#배열--객체-입력) 매핑, MakeShop 읽기 계약, Cafe24 권한 범위 확인, 안내 문서 검색 | REQ-SOPTOOL-009 의 배열 · 객체 입력, 012, 023, 033, 037, 042 ~ 047 |
+| 2단계 | 쓰기 계약의 [이메일 · 웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md) | REQ-SOPTOOL-048 ~ 055 |
 | 2단계 이후 | MakeShop 쓰기 계약과 소유자 확인, MCP 바인딩 | [2단계에서 다룰 것](CLE-SOP-TOOL-SERVICE.md#2단계에서-다룰-것), [영역 문서의 범위 밖](CLE-SOP.md#범위-밖) |
 
 ## 호출 인터페이스
@@ -77,7 +78,7 @@ SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 �
 | --- | --- | --- | --- |
 | 1 계약 · 바인딩 찾기 | 승인 버전에서 계약과 바인딩을 찾고 서비스 유형으로 연결을 고른다 | `auth` | [계약과 연결 찾기](CLE-SOP-TOOL-STEPS.md#1단계-계약과-연결-찾기) |
 | 2 역할 · 소유권 | principal 과 역할을 본다. Cafe24 소유자 확인이면 회원 ID 출처를 대조하고 `owner.check` 가 있으면 사전 조회를 부른다 | `not_found` · `auth` · 사전 조회의 분류 | [소유권](CLE-SOP-TOOL-OWNER.md#소유권) |
-| 3 입력 매핑 · 규격 검사 | 인자를 계약 입력 규격과 참조 필드 출처로 검사하고 값 식을 풀어 operation 입력이나 HTTP 요청을 만든다 | `invalid_input` · `auth` | [입력 매핑](CLE-SOP-TOOL-STEPS.md#3단계-입력-매핑과-규격-검사) |
+| 3 입력 매핑 · 규격 검사 | 인자를 계약 입력 규격과 참조 필드 출처로 검사하고 값 식을 풀어 operation 입력이나 HTTP 요청, 메일, 웹훅 본문을 만든다 | `invalid_input` · `auth` | [입력 매핑](CLE-SOP-TOOL-STEPS.md#3단계-입력-매핑과-규격-검사) |
 | 4 dry-run | dry-run 실행에서 실행 층이 쓰기로 판정한 호출을 모의 응답으로 대신한다 | 없음 | [dry-run](CLE-SOP-TOOL-STEPS.md#4단계-dry-run) |
 | 5 실행 층 호출 | 쓰기면 호출 기록을 열고 실행 층 `run` 으로 보낸다. Cafe24 쓰기는 429 재전송을 끄고 클레임 생성이면 먼저 품목 상태를 확인한다 | 실행 층 결과대로, 이미 접수면 `rejected` | [실행 층 호출](CLE-SOP-TOOL-CALL.md#5단계-실행-층-호출) |
 | 6 응답 매핑 · 출력 검증 | `owner.path` 를 대조하고 응답에서 계약 출력만 옮겨 규격을 검사한다 | `not_found` · `output_mismatch` | [응답 매핑](CLE-SOP-TOOL-STEPS.md#6단계-응답-매핑과-출력-검증) |
@@ -175,7 +176,7 @@ tools:
 - REQ-SOPTOOL-033 WHEN 1단계 범위에서 MakeShop 바인딩이 `access: owner` 계약에 쓰이거나 바인딩에 `owner` 가 있거나 `$principal.userId` 를 쓰면 THE SYSTEM SHALL 외부 호출 없이 `auth`(`SOP_TOOL_BINDING_INVALID`)를 돌려준다
 - REQ-SOPTOOL-034 WHEN `not_found` 를 돌려주면 THE SYSTEM SHALL 대상이 없을 때와 소유자가 다를 때와 principal 이 없을 때 같은 코드 · 메시지를 쓰고 `sourceCode` 를 싣지 않는다
 - REQ-SOPTOOL-035 WHEN 실행 층 결과가 실패면 THE SYSTEM SHALL 상태 코드와 실행 층 코드로 분류표에 따라 분류하고 근거 코드를 `sourceCode` 에 싣는다
-- REQ-SOPTOOL-036 WHEN 쓰기 호출이 5xx 나 실행 층이 따라가지 않은 3xx 를 받거나 요청을 보낸 뒤(`requestSent: true`) 상태 코드 없이 실패하면 THE SYSTEM SHALL `unknown_outcome` 을 돌려주고 요청을 보내지 않은(`requestSent: false`) 실패는 `unknown_outcome` 으로 돌려주지 않는다
+- REQ-SOPTOOL-036 WHEN 쓰기 호출이 5xx 나 실행 층이 따라가지 않은 3xx 를 받거나 요청을 보낸 뒤(`requestSent: true`) 상태 코드도 상대의 거절 표시(`refused`)도 없이 실패하면 THE SYSTEM SHALL `unknown_outcome` 을 돌려주고 요청을 보내지 않은(`requestSent: false`) 실패는 `unknown_outcome` 으로 돌려주지 않는다
 - REQ-SOPTOOL-037 WHEN Cafe24 연결의 권한 범위에 operation 의 권한 범위가 없으면 THE SYSTEM SHALL 요청을 보내지 않고 `auth`(`SOP_TOOL_SCOPE_MISSING`)를 돌려준다
 - REQ-SOPTOOL-039 WHEN HTTP 바인딩의 요청을 조립하면 THE SYSTEM SHALL 자리표시자 값을 경로 조각 하나로 인코딩하고 빈 값 · `.` · `..` 은 `invalid_input` 으로 거절하며 연결 `base_url` 의 origin 밖으로 보내지 않는다
 - REQ-SOPTOOL-040 WHEN HTTP 요청 헤더를 만들면 THE SYSTEM SHALL 인증은 연결에서만 가져오고 인자로 헤더를 만들지 않으며 쓰기 계약에는 실행 키에서 만든 `Idempotency-Key` 를 싣는다
@@ -186,6 +187,14 @@ tools:
 - REQ-SOPTOOL-045 WHEN principal 이 있고 Cafe24 바인딩이 `owner.path` · `owner.check` 로 소유자를 확인하거나 `$principal.userId` 를 쓰면 THE SYSTEM SHALL principal 의 `source` 가 null 이거나 서비스가 `cafe24` 가 아니거나 `mallId` 가 연결 맵의 Cafe24 연결 `mallId` 와 같지 않을 때 사전 조회를 포함한 외부 호출 없이 `auth`(`SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH`)를 돌려준다
 - REQ-SOPTOOL-046 WHEN Cafe24 바인딩이 쓰기 계약에 쓰이거나 실행 층이 쓰기로 판정하는 operation 을 가리키면 THE SYSTEM SHALL 실행 층 `run` 을 429 재전송을 끄는 옵션으로 부르고 429 응답은 `Retry-After` 를 `retryAfterMs` 에 실은 `unavailable` 로 돌려주며 호출 기록을 실행하지 않음으로 남긴다
 - REQ-SOPTOOL-047 WHEN dry-run 이 아닌 실행에서 Cafe24 취소 · 반품 · 교환 생성 operation 을 부르면 THE SYSTEM SHALL 시작 기록 뒤 주 호출 전에 `order_items_list` 로 대상 품목 상태를 확인하고 이미 접수된 품목이 있으면 주 호출 없이 `rejected`(`SOP_TOOL_ALREADY_APPLIED`)를 돌려주며 호출 기록을 실행하지 않음으로 남긴다
+- REQ-SOPTOOL-048 WHEN 이메일 · 웹훅 바인딩이 읽기 계약에 쓰이면 THE SYSTEM SHALL 외부 호출 없이 `auth`(`SOP_TOOL_BINDING_INVALID`)를 돌려준다
+- REQ-SOPTOOL-049 WHEN 이메일 바인딩의 받는 주소를 계약 입력에서 가져오면 THE SYSTEM SHALL 그 인자가 조회 응답에서 읽은 값이고 주소 형식이 맞을 때만 보내고 아니면 외부 호출 없이 `invalid_input` 을 돌려준다
+- REQ-SOPTOOL-050 WHEN 이메일을 보내면 THE SYSTEM SHALL 통합의 기본 주소에서 일반 글 본문으로 한 통을 보내고 실행 키에서 만든 `Message-ID` 를 싣는다
+- REQ-SOPTOOL-051 WHEN 메일 서버가 받는 주소 일부만 거절하면 THE SYSTEM SHALL 성공으로 보고 `messageId` · `accepted` · `rejected` 를 응답으로 읽는다
+- REQ-SOPTOOL-052 WHEN 메일 서버가 메시지를 거절하면 THE SYSTEM SHALL 로그인 거절은 `auth`, 임시 거절은 `unavailable`, 영구 거절은 `rejected` 로 돌려주고 호출 기록을 실행하지 않음으로 남긴다
+- REQ-SOPTOOL-053 WHEN 웹훅을 보내면 THE SYSTEM SHALL URL · 메서드 · 기본 헤더 · 서명 키를 통합에서만 가져오고 실행 키에서 만든 `Idempotency-Key` 를 실으며 서명 키가 있으면 `{시각}.{본문}` 의 HMAC-SHA256 서명을 싣고 리다이렉트를 따라가지 않는다
+- REQ-SOPTOOL-054 WHEN 웹훅이 2xx 를 돌려주면 THE SYSTEM SHALL 계약에 출력이 없을 때 본문을 읽지 않고 성공으로 보고 출력이 있을 때 본문을 JSON 으로 읽는다
+- REQ-SOPTOOL-055 WHEN 이메일 · 웹훅 바인딩을 부르면 THE SYSTEM SHALL 조립한 메일 본문 · 웹훅 본문과 서명 키를 추적 이벤트 · 활동 로그 · 서버 로그에 남기지 않는다
 
 ## 하위 문서
 
@@ -196,7 +205,7 @@ tools:
 | [바인딩 해석 · 매핑 · dry-run](CLE-SOP-TOOL-STEPS.md) | 1 · 3 · 4 · 6단계. 계약과 연결 찾기, 입력 규격과 참조 필드 출처, 값 식과 배열 · 객체 입력, 모의 응답, 응답 경로, 출력 매핑과 규격 검사 | REQ-SOPTOOL-006 ~ 016 |
 | [외부 호출 · 중복 실행 방지](CLE-SOP-TOOL-CALL.md) | 5단계. 실행 층에 넘기는 값, 실행 키와 대상 키, 호출 기록, 시한과 취소, 활동 로그 | REQ-SOPTOOL-017 ~ 026 |
 | [역할 · 소유권 · 에러 분류](CLE-SOP-TOOL-OWNER.md) | 2 · 7단계. 역할, principal, 회원 ID 대조와 출처 확인, 사전 조회, 쓸 수 없는 조합, 분류 기준과 코드표 | REQ-SOPTOOL-027 ~ 036, 045 |
-| [통합별 규칙 · 안내 문서 검색](CLE-SOP-TOOL-SERVICE.md) | HTTP 바인딩, Cafe24 소유자 도구 · 쓰기 계약 · 클레임 상태 확인 · 권한 범위 확인, MakeShop 의 1단계 제한, 2단계에서 다룰 것, `returns: guides` 검색 | REQ-SOPTOOL-037, 039 ~ 044, 046, 047 |
+| [통합별 규칙 · 안내 문서 검색](CLE-SOP-TOOL-SERVICE.md) | HTTP 바인딩, 이메일 · 웹훅 바인딩, Cafe24 소유자 도구 · 쓰기 계약 · 클레임 상태 확인 · 권한 범위 확인, MakeShop 의 1단계 제한, 2단계에서 다룰 것, `returns: guides` 검색 | REQ-SOPTOOL-037, 039 ~ 044, 046 ~ 055 |
 
 요구사항 번호 038 은 지운 번호라서 비워 두고 다시 쓰지 않는다.
 

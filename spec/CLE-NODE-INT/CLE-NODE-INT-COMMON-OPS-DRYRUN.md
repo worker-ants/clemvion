@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON-OPS-DRYRUN"
 title: "통합 operation 실행 층 — dry-run 과 응답 필드"
 type: "design"
-version: 4
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON-OPS"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON", "CLE-NODE-INT-COMMON-OPS"]
 area: "CLE-NODE-INT"
-content_hash: "4c2e1f3c8d5592c00f49449ca68bb0f95e7bbd42f4f30e3c2a483c494224abcf"
+content_hash: "cac69190b887f097bd2d692668c25f6ace1b51cce3175b459a7c0ac4233a98e1"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "bb6f3fd4e5d0f88918bb20a997f5137e1996a09f13b5366d86da0e26faa7d86a"
-etag: "sha256-0f2aefe477bd5173e58da7d607123660222436a7cb983d6ae0b723724877ed0c"
+mirror_sha256: "ad0097c4d8b9c2828c3659616b6226792f781571034944e6db513fb60e8170f3"
+etag: "sha256-7bcfb12003162f9695e42e2a4954d434f1f5b3b8d6e3c661bcbf2dfca214089c"
 ---
 > 구현 상태: 구현됨
 
@@ -24,22 +24,23 @@ etag: "sha256-0f2aefe477bd5173e58da7d607123660222436a7cb983d6ae0b723724877ed0c"
 
 ## dry-run 판정
 
-`effect` 는 아래 셋 가운데 하나라도 쓰기면 쓰기다.
+`effect` 는 아래 넷 가운데 하나라도 쓰기면 쓰기다.
 
 1. Cafe24 · MakeShop 은 [재실행 — dry-run 「부수효과 판정」](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정) 규칙을 코드 한 곳에 둔다. 메타데이터 `method` 가 `GET` 이 아니거나 상태를 바꾸는 `GET` 예외 목록에 있으면 쓰기다. `scopeType` 은 보지 않는다.
 2. HTTP 는 `GET` · `HEAD` 만 읽기다.
 3. 호출자가 `declaredEffect: 'write'` 를 넘기면 쓰기다. SOP 실행기는 도구 계약의 부수효과를 넘긴다. 계약이 읽기여도 1 · 2 가 쓰기면 쓰기다.
+4. 이메일 · 웹훅은 늘 쓰기다.
 
 | `dryRun` | 모의로 대신하는 호출 | 쓰는 곳 |
 | --- | --- | --- |
 | `off` | 없음 | dry-run 이 아닌 실행 |
-| `writes` | `effect` 가 쓰기인 호출 | Cafe24 · MakeShop 노드, 브리지, SOP 실행기 |
+| `writes` | `effect` 가 쓰기인 호출 | Cafe24 · MakeShop 노드, 브리지, Send Email 노드, SOP 실행기 |
 | `all` | 모든 호출 | HTTP Request 노드. 노드 종류로 늘 부수효과로 본다 |
 
 - SOP 실행기는 HTTP 바인딩도 `writes` 로 부른다. 그래서 GET · HEAD 읽기 바인딩은 dry-run 에서도 실제로 나간다. 상태를 바꾸는 GET 은 도구 계약에 쓰기로 적어야 한다.
 - 모의로 대신하면 `OpResult` 는 `{ kind: 'mocked', wouldHaveCalled }` 이고 겉모양은 호출자가 만든다. 노드의 모의 출력은 `buildDryRunMock` 이, 브리지의 모의 응답은 `buildDryRunMockedToolResult` 가 만든다([dry-run 의 AI 에이전트 도구](../CLE-EXEC/CLE-EXEC-RERUN-AGENT.md)). SOP 실행기의 모의 응답은 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)가 정한다.
 - 모의로 대신한 호출은 활동 로그를 남기지 않는다. `run` 과 노드 순서에서는 통합도 얻지 않는다.
-- `wouldHaveCalled` 에는 자격 증명을 싣지 않는다. HTTP 는 자격 증명 query 를 붙이기 전 URL 을 `sanitizeUrlCredentials` 로 가린 값과 본문 미리보기만 싣는다.
+- `wouldHaveCalled` 에는 자격 증명을 싣지 않는다. HTTP 는 자격 증명 query 를 붙이기 전 URL 을 `sanitizeUrlCredentials` 로 가린 값과 본문 미리보기만 싣는다. 이메일은 받는 주소와 제목만, 웹훅은 본문 미리보기만 싣는다([대상 형식](CLE-NODE-INT-COMMON-OPS-MSG.md#대상-형식)).
 
 ## 응답 필드 메타데이터
 
@@ -54,6 +55,7 @@ SOP 에는 응답 필드가 필요하다. 승인 검증은 출력 매핑 경로�
 - `codebase/backend/src/nodes/integration/_ops/integration-ops.ts` (`effect` 와 `shouldMock` 판정, `describe` 의 `responseFields`)
 - `codebase/backend/src/nodes/integration/_ops/cafe24-operation.ts` (Cafe24 operation 의 응답 필드 찾기)
 - `codebase/backend/src/nodes/integration/_ops/http-operation.ts` (HTTP 의 `effect` 판정)
+- `codebase/backend/src/nodes/integration/_ops/email-operation.ts` · `codebase/backend/src/nodes/integration/_ops/webhook-operation.ts` (이메일 · 웹훅의 `effect` 와 `wouldHaveCalled`)
 - `codebase/backend/src/nodes/core/dry-run.util.ts` (공통 부수효과 판정 함수 `isDryRunMockedOperation`)
 - `codebase/backend/src/scripts/generate-cafe24-response-fields.ts` (응답 필드 생성기)
 - `codebase/backend/src/nodes/integration/cafe24/metadata/response-fields.generated.ts` (생성한 응답 필드 표)

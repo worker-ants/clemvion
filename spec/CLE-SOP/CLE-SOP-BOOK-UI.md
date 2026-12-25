@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "75fa5aaec45634ac5ad63ff5e1c4f8374245d7c12156325af8dbbfacc46574ec"
+content_hash: "7cb12fce07934691a2ab0c5aad8db7a7e8016431beff8c709d37162fe998c35c"
 read_as: "approved_fallback"
-task: "CLE-T-QD1FF9"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "f6c6eb700cdd1932f2ef86bb7681634905d49e82ae742bd23358bcfda0ee6606"
-etag: "sha256-ddc65e6a1dd786e795e57a98e0034d1c2d798ca901725213e4fb16bb7aefd580"
+mirror_sha256: "4365a1f59386e647572edf24eca1f64a3ab692b1610f8e6178288bc29cb2ed99"
+etag: "sha256-72c9c5cb34898f774bb7debe78ad56a7c0c24cbfc2b4db04ba753419b99e8858"
 ---
 ## 개요
 
@@ -101,17 +101,23 @@ etag: "sha256-ddc65e6a1dd786e795e57a98e0034d1c2d798ca901725213e4fb16bb7aefd580"
 
 도구 계약 폼 안에 있다. `returns: guides` 계약에는 보이지 않는다.
 
-1. 서비스 유형을 고른다. Cafe24 · MakeShop · HTTP 다. 1단계에 상태를 바꾸는 계약이나 `access: owner` 계약에서 MakeShop 을 고르면 에러 표시를 붙인다. Cafe24 는 고를 수 있다.
+1. 서비스 유형을 고른다. Cafe24 · MakeShop · HTTP · 이메일 · 웹훅이다. 이메일과 웹훅은 상태를 바꾸는 계약에서만 후보에 나온다. 1단계에 상태를 바꾸는 계약이나 `access: owner` 계약에서 MakeShop 을 고르면 에러 표시를 붙인다. Cafe24 는 고를 수 있다.
 2. Cafe24 · MakeShop 이면 operation 을 고른다. 리소스로 묶고 이름 · 설명으로 검색한다. operation 마다 부수효과 판정(`effect`)과 별도 승인 배지를 보인다. 1단계에는 MakeShop 의 `effect` 가 `write` 인 operation 에 에러 표시를 붙인다.
 3. 입력 매핑 표를 그 operation 의 입력 필드로 채운다. 필수 입력 · 경로 입력과 조건부 필수 묶음을 표시한다. 값 칸에서는 계약 입력 필드(`$input.<필드>`) · `$principal.userId` · 리터럴 가운데 고른다. 선택형 필드의 리터럴은 선택지에서 고른다. 배열 · 객체 종류의 입력 필드는 JSON 값 편집 칸으로 적고 잎마다 값 식을 적는다([배열 · 객체 입력](CLE-SOP-BOOK-SCHEMA.md#배열--객체-입력)).
 4. 출력 매핑 표는 계약 출력 필드마다 응답 경로를 적는다. `rows` 가 있으면 목록 경로와 항목 필드마다 경로를 적는다. operation 에 응답 필드 목록(`responseFields`)이 있으면 트리에서 고른다. 목록이 없는 operation(1단계 MakeShop 전부)이나 목록에 없는 경로는 직접 적고 「확인 안 된 경로」로 표시한다. 승인 검증은 이 경로에 경고만 낸다.
 5. `access: owner` 계약이면 소유자 확인을 적는다. 조회 계약은 응답 경로(`path`)와 사전 조회(`check`) 가운데 고른다. 상태를 바꾸는 계약은 사전 조회만 고를 수 있다. 사전 조회는 `read` 계약을 고른 뒤 그 계약의 입력마다 이 계약의 입력 필드를 고른다.
 6. HTTP 면 메서드 · 경로 템플릿 · 경로 · 쿼리 · 본문 매핑과 응답 예시(JSON 편집기)를 적는다. 조회 계약에서 `GET` · `HEAD` 밖의 메서드를 고르면 에러 표시를 붙인다. 출력 경로는 응답 예시의 트리에서 고른다.
+7. 이메일 바인딩이면 받는 주소 · 제목 · 본문을 적는다. 보내는 주소는 이메일 통합이 정하므로 칸이 없다.
+   - 받는 주소는 1~10칸이다. 「받는 주소 추가」로 늘리고 칸마다 뺄 수 있다. 칸마다 고정 주소나 계약 입력 필드를 고른다. `$principal.userId` 는 후보에 없다.
+   - 칸 아래에 [받는 주소](CLE-SOP-TOOL-SERVICE-MSG.md#받는-주소) 규칙을 적는다. 계약 입력은 조회 응답에서 읽은 값이어야 하고 조회할 때 넣은 값을 그대로 돌려주는 필드는 쓰지 않는다는 내용이다.
+   - 제목은 한 줄, 본문은 여러 줄이다. 둘 다 값 하나(계약 입력 필드 · `$principal.userId` · 리터럴)로 적는다.
+   - 출력 경로 후보는 `messageId` · `accepted` · `rejected` 와 두 목록의 첫 원소다. 다른 경로는 직접 적는다.
+8. 웹훅 바인딩이면 본문(JSON 편집기)과 응답 예시를 적는다. 주소 · 메서드 · 헤더 · 서명 키는 웹훅 통합이 정하므로 칸이 없다. 출력 경로는 응답 예시의 트리에서 고른다.
 
 - 1단계에는 MakeShop 바인딩에서 소유자 확인과 `$principal.userId` 를 고를 수 없다([승인 검증 「바인딩 검사」](CLE-SOP-BOOK-CHECK.md#바인딩-검사)). Cafe24 바인딩에서는 고를 수 있다.
 - `$` 로 시작하는 리터럴은 저장할 때 `$` 를 하나 더 붙인다. 값 식으로 읽히지 않게 하려는 것이다([값 식](CLE-SOP-TOOL-STEPS.md#값-식)).
 - operation 목록은 노드 정의 API(`GET /nodes/definitions`)의 Cafe24 · MakeShop 노드 부가 정보(`operationsByResource`)에서 읽는다. 항목마다 `effect` 와 `responseFields`(Cafe24 만)가 실린다([응답 필드 메타데이터](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#응답-필드-메타데이터)).
-- 서비스 유형을 바꾸면 operation · 입력 매핑 · HTTP 요청은 비우고 출력 · 목록 경로와 소유자 확인은 남긴다. 「(바인딩 없음)」을 고르면 바인딩을 지운다.
+- 서비스 유형을 바꾸면 operation · 입력 매핑과 HTTP · 이메일 · 웹훅의 요청 칸은 비우고 출력 · 목록 경로와 소유자 확인은 남긴다. 「(바인딩 없음)」을 고르면 바인딩을 지운다.
 - 에러 표시는 승인 검증 결과로 붙인다. 편집기는 바인딩 검사 규칙을 따로 두지 않고 검증 항목의 `path` 에 맞는 칸 아래에 보인다. 저장하거나 「검증」을 누르면 표시가 바뀐다([승인 검증 「바인딩 검사」](CLE-SOP-BOOK-CHECK.md#바인딩-검사)).
 - 편집기는 연결을 고르지 않는다. 바인딩을 실제로 불러 보는 기능은 1단계에 없다.
 
@@ -209,7 +215,7 @@ etag: "sha256-ddc65e6a1dd786e795e57a98e0034d1c2d798ca901725213e4fb16bb7aefd580"
 - `codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx`: 상세(머리 · 탭 · 저장 · 변경 취소 · 삭제). 편집자 이상은 절차 · 개념 체계 · 도구 · 안내 문서 탭을 편집 폼으로, 뷰어는 읽기 전용 보기로 본다
 - `codebase/frontend/src/components/procedure-book/use-definition-editor.ts` · `use-rename-item.ts`: 편집 상태와 초안 저장, 저장하지 않은 변경의 검증, ID 바꾸기 확인, 형식이 틀린 칸이 있는 동안 저장 막기
 - `codebase/frontend/src/components/procedure-book/procedure-editor.tsx` · `procedure-needs-editor.tsx` · `procedure-action-editor.tsx` · `ontology-editor.tsx` · `definition-editors.tsx` · `form-fields.tsx` · `editor-parts.tsx`: 절차(`needs` · `action`) · 개념 체계 · 도구 · 안내 문서 편집 폼과 칸 부품(ID 드롭다운 · JSON 칸 · 입력 매핑)
-- `codebase/frontend/src/components/procedure-book/binding-editor.tsx` · `binding-fields.tsx` · `binding-model.ts` · `binding-http.tsx` · `binding-output.tsx` · `binding-owner.tsx`: 바인딩 편집기(서비스 유형 · operation 고르기 · 입력 매핑 · HTTP 요청 · 출력 매핑 · 소유자 확인). operation 목록은 노드 정의 스토어에서 읽는다
+- `codebase/frontend/src/components/procedure-book/binding-editor.tsx` · `binding-fields.tsx` · `binding-model.ts` · `binding-http.tsx` · `binding-email.tsx` · `binding-webhook.tsx` · `binding-output.tsx` · `binding-owner.tsx`: 바인딩 편집기(서비스 유형 · operation 고르기 · 입력 매핑 · HTTP · 이메일 · 웹훅 요청 · 출력 매핑 · 소유자 확인). operation 목록은 노드 정의 스토어에서 읽는다
 - `codebase/frontend/src/components/procedure-book/definition-edit.ts` · `reference-fields.ts` · `id-candidates.ts` · `editor-candidates.ts`: 정의 고치기 도우미, 「ID 필드 드롭다운」 표의 선언 테이블과 후보 모으기
 - `codebase/frontend/src/components/procedure-book/editor-dialogs.tsx` · `definition-yaml.ts`: 저장 충돌 대화상자(「다시 불러오기」 · 「내 변경 내려받기」 YAML 파일 `<절차집 이름>-unsaved.yaml`)와 ID 바꾸기 확인 대화상자
 - `codebase/frontend/src/components/procedure-book/use-leave-guard.ts`: 저장하지 않은 변경이 있을 때 떠나기 전에 묻기
@@ -277,7 +283,7 @@ etag: "sha256-ddc65e6a1dd786e795e57a98e0034d1c2d798ca901725213e4fb16bb7aefd580"
 결정일: 2026-12-12
 
 - 바인딩 검사 규칙(필수 입력 · 조건부 묶음 · 값 식 · 1단계 MakeShop 제한 · 소유자 확인 조합 · HTTP 메서드)은 서버 승인 검증에 있다. 화면에 같은 규칙을 다시 두면 두 곳이 어긋날 수 있다.
-- 편집기는 고를 수 없는 값을 후보에서 뺀다(MakeShop 의 `$principal.userId` · 소유자 확인, 쓰기 계약의 응답 경로 소유자 확인). 이미 적힌 값은 지우지 않고 보이고 승인 검증이 알린다.
+- 편집기는 고를 수 없는 값을 후보에서 뺀다(MakeShop 의 `$principal.userId` · 소유자 확인, 쓰기 계약의 응답 경로 소유자 확인, 조회 계약의 이메일 · 웹훅, 이메일 받는 주소의 `$principal.userId`). 이미 적힌 값은 지우지 않고 보이고 승인 검증이 알린다.
 - 기각: 화면에서 바인딩을 따로 검증하는 안. 규칙이 바뀔 때마다 서버와 화면을 함께 고쳐야 하고 하나를 빠뜨리면 화면은 통과인데 승인이 막힌다.
 
 ### REST API 를 하위 문서로 나눈다

@@ -1,9 +1,11 @@
 import {
   bindingExampleTools,
   type BindingFixture,
+  type EmailBindingFixture,
   type HttpBindingFixture,
   type OperationBindingFixture,
   type ToolFixture,
+  type WebhookBindingFixture,
 } from './__test-utils__/binding-example-tools';
 import type {
   BindingOperationInfo,
@@ -231,6 +233,45 @@ function baseTools(): ToolFixture[] {
         params: { order_id: '$input.주문번호' },
       },
     },
+    // 이메일: 고정 주소와 $input 주소, 결과 모양의 목록 안을 가리키는 출력.
+    {
+      id: 'notify.team',
+      type: 'create',
+      input: {
+        주소: { kind: 'string', optional: true },
+        제목: { kind: 'string' },
+        내용: { kind: 'text' },
+      },
+      output: { 메일번호: { kind: 'string' }, 받은주소: { kind: 'string' } },
+      binding: {
+        service: 'email',
+        params: {
+          to: ['cs-team@shop.example', '$input.주소'],
+          subject: '$input.제목',
+          text: '$input.내용',
+        },
+        output: { 메일번호: 'messageId', 받은주소: 'accepted[1]' },
+      },
+    },
+    // 웹훅: 본문의 배열 값 · $$ 리터럴 · 응답 예시.
+    {
+      id: 'tickets.notify',
+      type: 'create',
+      input: { 접수번호: { kind: 'string' } },
+      output: { 티켓번호: { kind: 'string' } },
+      binding: {
+        service: 'webhook',
+        params: {
+          body: {
+            event: 'ticket.created',
+            ticket: '$input.접수번호',
+            tags: ['$$vip'],
+          },
+        },
+        responseExample: { id: 'T-100' },
+        output: { 티켓번호: 'id' },
+      },
+    },
     // 안내 문서 검색 계약은 바인딩이 없다.
     { id: 'guides.search', type: 'read', returns: 'guides', input: {} },
   ];
@@ -269,7 +310,7 @@ function operationBinding(
   id: string,
 ): OperationBindingFixture {
   const { binding } = tool(tools, id);
-  if (!binding || binding.service === 'http') {
+  if (binding?.service !== 'cafe24' && binding?.service !== 'makeshop') {
     throw new Error(`no operation binding ${id}`);
   }
   return binding;
@@ -289,6 +330,25 @@ function operationParams(
 function httpBinding(tools: ToolFixture[], id: string): HttpBindingFixture {
   const { binding } = tool(tools, id);
   if (binding?.service !== 'http') throw new Error(`no http binding ${id}`);
+  return binding;
+}
+
+/** 계약의 이메일 바인딩. 픽스처를 고칠 수 있게 원본을 돌려준다. */
+function emailBinding(tools: ToolFixture[], id: string): EmailBindingFixture {
+  const { binding } = tool(tools, id);
+  if (binding?.service !== 'email') throw new Error(`no email binding ${id}`);
+  return binding;
+}
+
+/** 계약의 웹훅 바인딩. 픽스처를 고칠 수 있게 원본을 돌려준다. */
+function webhookBinding(
+  tools: ToolFixture[],
+  id: string,
+): WebhookBindingFixture {
+  const { binding } = tool(tools, id);
+  if (binding?.service !== 'webhook') {
+    throw new Error(`no webhook binding ${id}`);
+  }
   return binding;
 }
 
@@ -332,7 +392,7 @@ describe('checkProcedureBookBindings', () => {
       ...PROCEDURE_BOOK_DEFINITION_CHECK_ERRORS,
       ...PROCEDURE_BOOK_DEFINITION_CHECK_WARNINGS,
     ]);
-    expect(PROCEDURE_BOOK_BINDING_CHECK_ERRORS).toHaveLength(19);
+    expect(PROCEDURE_BOOK_BINDING_CHECK_ERRORS).toHaveLength(20);
     expect(PROCEDURE_BOOK_BINDING_CHECK_WARNINGS).toHaveLength(3);
     expect(new Set(bindingCodes).size).toBe(bindingCodes.length);
     expect(bindingCodes.filter((code) => definitionCodes.has(code))).toEqual(
@@ -448,6 +508,10 @@ describe('checkProcedureBookBindings', () => {
         const params = operationParams(tools, 'orders.list');
         delete params.end_date;
         delete params.member_id;
+        // 이메일 제목 · 본문을 선택 계약 입력으로 매핑
+        const notify = tool(tools, 'notify.team');
+        notify.input!.제목.optional = true;
+        notify.input!.내용.optional = true;
       },
       expected: [
         { target: 'orders.get', path: 'binding.params' },
@@ -455,6 +519,8 @@ describe('checkProcedureBookBindings', () => {
         { target: 'products.get', path: 'binding.params.product_no' },
         { target: 'orders.list', path: 'binding.params' },
         { target: 'orders.list', path: 'binding.params' },
+        { target: 'notify.team', path: 'binding.params.subject' },
+        { target: 'notify.team', path: 'binding.params.text' },
       ],
     },
     {
@@ -475,10 +541,15 @@ describe('checkProcedureBookBindings', () => {
         };
         delete productsBinding.output;
         productsGet.output = {};
+        // 이메일 · 웹훅은 읽기 계약이면 늘 걸린다.
+        tool(tools, 'notify.team').type = 'read';
+        tool(tools, 'tickets.notify').type = 'read';
       },
       expected: [
         { target: 'products.get', path: 'binding.operation' },
         { target: 'tracking.get', path: 'binding.method' },
+        { target: 'notify.team', path: 'binding.service' },
+        { target: 'tickets.notify', path: 'binding.service' },
       ],
     },
     {
@@ -495,6 +566,11 @@ describe('checkProcedureBookBindings', () => {
           '$principal.memberId';
         bindingOf(tools, 'orders.requestReturn').owner!.params!.주문번호 =
           '$order';
+        const email = emailBinding(tools, 'notify.team').params;
+        email.to[1] = '$inputs.주소';
+        email.subject = '$input.';
+        asArray(webhookBinding(tools, 'tickets.notify').params.body.tags)[0] =
+          '$vip';
       },
       expected: [
         { target: 'orders.get', path: 'binding.params.embed' },
@@ -507,6 +583,9 @@ describe('checkProcedureBookBindings', () => {
           path: 'binding.owner.params.주문번호',
         },
         { target: 'tickets.create', path: 'binding.params.body.tags[1]' },
+        { target: 'notify.team', path: 'binding.params.to[1]' },
+        { target: 'notify.team', path: 'binding.params.subject' },
+        { target: 'tickets.notify', path: 'binding.params.body.tags[0]' },
       ],
     },
     {
@@ -519,6 +598,11 @@ describe('checkProcedureBookBindings', () => {
           asArray(operationParams(tools, 'orders.requestReturn').items)[0],
         ).order_item_code = '$input.품목번호';
         httpBinding(tools, 'tracking.get').params!.query!.lang = '$input.언어';
+        const email = emailBinding(tools, 'notify.team').params;
+        email.to[1] = '$input.이메일';
+        email.text = '$input.본문';
+        webhookBinding(tools, 'tickets.notify').params.body.ticket =
+          '$input.번호';
       },
       expected: [
         {
@@ -526,6 +610,9 @@ describe('checkProcedureBookBindings', () => {
           path: 'binding.params.items[0].order_item_code',
         },
         { target: 'tracking.get', path: 'binding.params.query.lang' },
+        { target: 'notify.team', path: 'binding.params.to[1]' },
+        { target: 'notify.team', path: 'binding.params.text' },
+        { target: 'tickets.notify', path: 'binding.params.body.ticket' },
       ],
     },
     {
@@ -720,11 +807,51 @@ describe('checkProcedureBookBindings', () => {
         httpBinding(tools, 'tickets.create').responseExample = null;
         tool(tools, 'tickets.create').output = {};
         delete bindingOf(tools, 'tickets.create').output;
+        // 웹훅은 출력이 없으면 예시가 없어도 된다.
+        tool(tools, 'tickets.notify').output = {};
+        delete bindingOf(tools, 'tickets.notify').output;
+        delete webhookBinding(tools, 'tickets.notify').responseExample;
       },
       fail: (tools) => {
         delete httpBinding(tools, 'tickets.create').responseExample;
+        delete webhookBinding(tools, 'tickets.notify').responseExample;
       },
-      expected: [{ target: 'tickets.create', path: 'binding.responseExample' }],
+      expected: [
+        { target: 'tickets.create', path: 'binding.responseExample' },
+        { target: 'tickets.notify', path: 'binding.responseExample' },
+      ],
+    },
+    {
+      code: 'binding-email-recipient',
+      pass: (tools) => {
+        // $$ 를 지운 값이 주소다. text 종류의 입력도 쓸 수 있다.
+        const notify = tool(tools, 'notify.team');
+        notify.input!.주소.kind = 'text';
+        emailBinding(tools, 'notify.team').params.to = [
+          '$$kim@shop.example',
+          '$input.주소',
+        ];
+      },
+      fail: (tools) => {
+        const notify = tool(tools, 'notify.team');
+        notify.input!.번호 = { kind: 'number' };
+        notify.input!.동의 = { kind: 'boolean' };
+        emailBinding(tools, 'notify.team').params.to = [
+          'cs-team',
+          'CS <cs@shop.example>',
+          1,
+          true,
+          '$principal.userId',
+          '$input.번호',
+          '$input.동의',
+          '$$cs-team',
+          'cs@shop.example',
+        ];
+      },
+      expected: Array.from({ length: 8 }, (_, index) => ({
+        target: 'notify.team',
+        path: `binding.params.to[${index}]`,
+      })),
     },
     {
       code: 'binding-path-not-in-example',
@@ -739,6 +866,12 @@ describe('checkProcedureBookBindings', () => {
         // 첨자가 있는 경로
         events.output = { 첫이름: { kind: 'string' } };
         eventsBinding.output = { 첫이름: 'items[0].name' };
+        // 이메일 결과의 주소 목록은 길이를 미리 알 수 없어서 순번을 보지 않는다. 항목은 주소 문자열 자체다.
+        const notify = tool(tools, 'notify.team');
+        notify.rows = { 주소: { kind: 'string' } };
+        const email = emailBinding(tools, 'notify.team');
+        email.output!.받은주소 = 'accepted[9]';
+        email.rows = { path: 'rejected', fields: { 주소: '' } };
       },
       fail: (tools) => {
         const trackingBinding = httpBinding(tools, 'tracking.get');
@@ -756,6 +889,13 @@ describe('checkProcedureBookBindings', () => {
           path: 'id',
           fields: { 번호: 'id' },
         };
+        const notify = tool(tools, 'notify.team');
+        notify.rows = { 주소: { kind: 'string' } };
+        const email = emailBinding(tools, 'notify.team');
+        email.output = { 메일번호: 'messageId[0]', 받은주소: 'pending' };
+        email.rows = { path: 'accepted', fields: { 주소: 'address' } };
+        const webhook = webhookBinding(tools, 'tickets.notify');
+        webhook.output = { 티켓번호: 'ticket.id' };
       },
       expected: [
         { target: 'tracking.get', path: 'binding.output.송장번호' },
@@ -764,6 +904,10 @@ describe('checkProcedureBookBindings', () => {
         { target: 'events.list', path: 'binding.rows.fields.이름' },
         { target: 'events.list', path: 'binding.owner.path' },
         { target: 'tickets.create', path: 'binding.rows.path' },
+        { target: 'notify.team', path: 'binding.output.메일번호' },
+        { target: 'notify.team', path: 'binding.output.받은주소' },
+        { target: 'notify.team', path: 'binding.rows.fields.주소' },
+        { target: 'tickets.notify', path: 'binding.output.티켓번호' },
       ],
     },
     {
@@ -912,6 +1056,45 @@ describe('checkProcedureBookBindings', () => {
       });
       expect(result.issues).toEqual([]);
     });
+  });
+
+  it('출력이 없는 웹훅은 응답 예시가 있어도 소유자 경로를 예시에서 찾지 않는다', () => {
+    const result = check((tools) => {
+      tool(tools, 'tickets.notify').output = {};
+      const webhook = webhookBinding(tools, 'tickets.notify');
+      delete webhook.output;
+      webhook.owner = { path: 'member' };
+    });
+    expect(result.issues.map(({ code, path }) => ({ code, path }))).toEqual([
+      { code: 'binding-owner-path-on-write', path: 'binding.owner' },
+    ]);
+  });
+
+  it('소유자 계약인 이메일 · 웹훅 바인딩에는 사전 조회가 있어야 한다', () => {
+    const owned = (tools: ToolFixture[]) => {
+      for (const id of ['notify.team', 'tickets.notify']) {
+        tool(tools, id).access = 'owner';
+        tool(tools, id).owner = { class: '주문', via: 'member_id' };
+        tool(tools, id).input!.주문번호 = { kind: 'string' };
+      }
+    };
+    expect(located(check(owned).issues, 'binding-owner-missing')).toEqual([
+      expect.objectContaining({ target: 'notify.team', path: 'binding.owner' }),
+      expect.objectContaining({
+        target: 'tickets.notify',
+        path: 'binding.owner',
+      }),
+    ]);
+    const checked = check((tools) => {
+      owned(tools);
+      for (const id of ['notify.team', 'tickets.notify']) {
+        bindingOf(tools, id).owner = {
+          check: 'orders.get',
+          params: { 주문번호: '$input.주문번호' },
+        };
+      }
+    });
+    expect(checked.issues).toEqual([]);
   });
 
   it('모르는 operation 이어도 값 식 · 출력 · 소유자 검사는 한다', () => {

@@ -1255,6 +1255,7 @@ describe('runTurn — 확인 카드', () => {
     expect(result.state.cases[0].values['상태']).toEqual({
       value: '결제완료',
       source: 'api',
+      readFromResponse: true,
     });
   });
 
@@ -3899,6 +3900,7 @@ describe('runTurn — 조건이 참조한 내부용 값', () => {
     expect(result.state.cases[0].values.메모).toEqual({
       value: INTERNAL_MEMO,
       source: 'api',
+      readFromResponse: true,
       internal: true,
     });
     expect(result.handoff?.detail).toEqual({

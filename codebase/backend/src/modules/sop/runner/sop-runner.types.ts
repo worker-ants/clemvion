@@ -2,6 +2,9 @@
  * SOP 턴 처리(runner)의 상태 · 입력 · 결과 · 맥락 타입. NestJS 와 DB 에 기대지 않는다.
  * 근거: NERV `CLE-SOP-TURN` 과 하위 문서(`CLE-SOP-TURN-CASE` · `-VALID` · `-HITL` · `-LLM` · `-RESIL`).
  */
+import type { SopConnections, SopPrincipal } from '../sop-connections';
+
+export type { SopConnections, SopPrincipal };
 
 /** 값 출처 태그. 정본은 `CLE-SOP-TURN-VALID` 「값 출처 태그」다. */
 export type SopValueSource =
@@ -41,7 +44,23 @@ interface SopVisibleMark {
   internal?: false;
 }
 
-interface SopCaseValueBase {
+/**
+ * 읽기 계약의 응답에서 읽은 값의 표시. 출처 `api` 만으로는 가려지지 않는다. 고객이 적은 값도 조회 입력으로 쓰여 그 조회가
+ * 성공하면 출처가 `api` 로 올라간다. 표시가 없으면 응답에서 읽지 않은 값으로 다룬다. 이메일 바인딩의 받는 주소가 쓴다.
+ * 상태와 실행기 인자에만 두고 노드 출력 · 추적 · LLM 입력에는 싣지 않는다.
+ * 근거: NERV `CLE-SOP-TURN-VALID-ACCESS` 「참조값 확인」.
+ */
+export interface SopResponseMark {
+  readFromResponse?: true;
+}
+
+/** 실행기에 넘기는 인자 하나 */
+export interface SopCallArg extends SopResponseMark {
+  value: unknown;
+  source: SopValueSource;
+}
+
+interface SopCaseValueBase extends SopResponseMark {
   source: SopValueSource;
   /**
    * 추출 값의 근거 구간(코드 포인트가 아닌 UTF-16 위치, 끝 제외). 추출이 아니면 없다. `from` 이 `origin` 이면 지난 턴에
@@ -132,8 +151,10 @@ interface SopActionParamBase {
 export type SopShownActionParam = SopActionParamBase & SopVisibleMark;
 
 /** 보류 action 의 값 하나. 내부용 값은 보류 action 에만 두고 실행은 그 값으로 한다. */
-export type SopPendingActionParam =
-  SopShownActionParam | (SopActionParamBase & SopInternalMark);
+export type SopPendingActionParam = (
+  SopShownActionParam | (SopActionParamBase & SopInternalMark)
+) &
+  SopResponseMark;
 
 /** 의미 검증 · 의도 부합 검증 결과 */
 export interface SopActionCheck {
@@ -316,21 +337,6 @@ export const SOP_OUTCOME_PRIORITY: readonly SopTurnOutcome[] = [
   'completed',
   'answered',
 ];
-
-export interface SopPrincipal {
-  userId: string;
-  method?: string;
-  source: { service: 'cafe24'; mallId: string } | null;
-}
-
-export type SopConnectionService = 'cafe24' | 'makeshop' | 'http';
-
-export type SopConnections = Partial<
-  Record<
-    SopConnectionService,
-    { integrationId: string; fromExpression: boolean; mallId?: string }
-  >
->;
 
 /** 한도. 정본은 `CLE-SOP-TURN-RESIL` 「한도」다. */
 export interface SopRunnerLimits {

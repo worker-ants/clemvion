@@ -2,25 +2,25 @@
 id: "CLE-SOP-TOOL-CALL"
 title: "SOP 도구 실행기 — 외부 호출 · 중복 실행 방지"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "a6450b14d3370a9b263df4fd2cb27149bb1ac1bdf93c72776c36576feecba57b"
+content_hash: "8dcc329a6863bf695af00f1bfec29203b9f6432441740ef312813dc44d93012f"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "b27d93c7b5f280e585039d030879919c69e124267f564c09a98f64ddfcd24f81"
-etag: "sha256-f95d96d14c60f55f77869bd00685013351a0090e18ff5c5576d94e6638da2ba0"
+mirror_sha256: "30c9d4d92cc8916964d27c5903c14ae1fab68a6ea3340a0115857075eca4a9a2"
+etag: "sha256-54c1d45a7353059f58c99f38e0323f262257f329b43a12c33599f0e0ebc54c76"
 ---
 ## 개요
 
 [SOP 도구 실행기](CLE-SOP-TOOL.md#실행-7단계)의 5단계를 정한다. 실행 층에 무엇을 넘기는지, 쓰기 호출을 남기는 테이블 `sop_tool_call` 의 모양, 시한과 취소를 어떻게 다루는지, 활동 로그가 어디에 남는지다. 쓰기 호출이 두 번 나가지 않게 하는 규칙은 [중복 실행 방지](CLE-SOP-TOOL-CALL-DEDUP.md)로 나눠 두었다. 이 문서가 맡는 요구사항은 부모 문서의 [하위 문서](CLE-SOP-TOOL.md#하위-문서) 절에 있다.
 
-1단계 소유자 도구는 Cafe24 의 주문 조회와 취소 · 반품 · 교환 요청 API 를 부른다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)). Cafe24 · MakeShop 의 취소 · 교환 · 반품 API 에는 멱등 키가 없다([회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)). 운영자가 HTTP 바인딩으로 붙이는 API 에도 멱등 키 규격이 없다. 실행기가 `Idempotency-Key` 헤더를 실어도 상대가 그 헤더로 중복을 거른다고 기대할 수 없다. 같은 요청이 두 번 가면 반품이 두 번 접수된다. 그래서 중복 방지는 서비스 유형과 무관한 일반 규칙으로 실행기와 runner 가 맡는다.
+1단계 소유자 도구는 Cafe24 의 주문 조회와 취소 · 반품 · 교환 요청 API 를 부른다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)). Cafe24 · MakeShop 의 취소 · 교환 · 반품 API 에는 멱등 키가 없다([회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)). 운영자가 HTTP · 웹훅 바인딩으로 붙이는 API 와 메일 서버에도 멱등 키 규격이 없다. 실행기가 `Idempotency-Key` 헤더를 실어도 상대가 그 헤더로 중복을 거른다고 기대할 수 없다. 같은 요청이 두 번 가면 반품이 두 번 접수된다. 그래서 중복 방지는 서비스 유형과 무관한 일반 규칙으로 실행기와 runner 가 맡는다.
 
 ## 5단계 실행 층 호출
 
@@ -30,7 +30,7 @@ etag: "sha256-f95d96d14c60f55f77869bd00685013351a0090e18ff5c5576d94e6638da2ba0"
 
 | 값 | 넣는 것 |
 | --- | --- |
-| 대상 | 서비스 유형, operation(HTTP 면 메서드 · 경로 · 질의 · 본문 · 헤더), 3단계에서 만든 입력 |
+| 대상 | 서비스 유형, operation(HTTP 면 메서드 · 경로 · 질의 · 본문 · 헤더, 이메일이면 받는 주소 · 제목 · 본문 · `Message-ID`, 웹훅이면 본문 · `Idempotency-Key`), 3단계에서 만든 입력 |
 | 선언한 부수효과(`declaredEffect`) | 계약 `type` 이 `read` 가 아니면 `'write'` |
 | `ctx.rateLimitRetry`(429 재전송 끄기 옵션) | Cafe24 바인딩 쓰기 계약의 주 호출이면 `'off'` 다. 그 밖에는 기본값 `'on'` 이다([다시 보내기](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#다시-보내기)). 아래 「Cafe24 쓰기의 429」 |
 | `ctx.dryRun` | dry-run 실행이면 `'writes'`, 아니면 `'off'` |
@@ -40,7 +40,7 @@ etag: "sha256-f95d96d14c60f55f77869bd00685013351a0090e18ff5c5576d94e6638da2ba0"
 
 - `ctx.timeoutMs` 는 넘기지 않는다. 요청 하나의 시한은 실행 층 기본값을 쓴다. 실행기 호출 전체의 시한은 입력 신호가 정한다.
 - 실행 층 결과가 응답이면 6단계로, 모의로 대신했으면 [모의 응답](CLE-SOP-TOOL-STEPS.md#모의-응답)으로, 실패면 [에러 분류](CLE-SOP-TOOL-OWNER-ERROR.md#에러-분류)로 간다. 연결 얻기 실패도 실패 결과로 온다([결과와 에러](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#결과와-에러)).
-- 실패 결과의 `requestSent` 는 실행 층이 요청을 API 클라이언트나 `fetch` 에 넘겼는지다. `status` 는 상대 서버가 답한 상태다. 실행기는 이 둘로 쓰기 실패를 셋으로 나눈다. 나가지 않음(`requestSent: false`), 서버가 답함(`status` 있음), 결과 모름(`requestSent: true` 이고 `status` 없음)이다.
+- 실패 결과의 `requestSent` 는 실행 층이 요청을 API 클라이언트나 `fetch`, 메일 서버에 넘겼는지다. `status` 는 상대 서버가 답한 HTTP 상태이고 `refused` 는 메일 서버의 거절이다. 실행기는 이 셋으로 쓰기 실패를 나눈다. 나가지 않음(`requestSent: false`), 서버가 답함(`status` 나 `refused` 있음), 결과 모름(`requestSent: true` 이고 둘 다 없음)이다.
 - 실행기는 실패한 호출을 다시 보내지 않는다. 재시도는 runner 가 절차의 `failure.retries` 로 정한다([실행](CLE-SOP-TURN-HITL.md#실행-6단계)). runner 재시도는 같은 실행 키를 쓰므로 호출 기록이 쓰기의 중복을 막는다.
 - 실행 층의 `run` 도 쓰기 호출을 스스로 다시 보내지 않는다. 401 에 토큰을 갱신하고 한 번 다시 보내는 것처럼 상대가 처리하지 않은 것이 확실한 재전송만 예외다([다시 보내기](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#다시-보내기)). 호출 기록은 실행 층 안의 재전송을 막지 못하므로 이 규칙에 기댄다.
 
@@ -193,7 +193,7 @@ runner 는 도구 호출 시한(노드 설정, 기본 30초)으로 실행기 입
 | 성공 기록을 되돌려 준 주 호출, 상태 확인에서 멈춘 주 호출 | 보내지 않았다 |
 | 안내 문서 검색 | 외부 호출이 아니다 |
 
-- API 식별 값은 실행 층 규칙을 따른다([호출 API 식별 채우기 규칙](../CLE-INT/CLE-INT-DATA-ENTITY.md#호출-api-식별-채우기-규칙)). HTTP 바인딩의 값은 [HTTP 바인딩](CLE-SOP-TOOL-SERVICE-HTTP.md#http-바인딩)에 있다.
+- API 식별 값은 실행 층 규칙을 따른다([호출 API 식별 채우기 규칙](../CLE-INT/CLE-INT-DATA-ENTITY.md#호출-api-식별-채우기-규칙)). HTTP 바인딩의 값은 [HTTP 바인딩](CLE-SOP-TOOL-SERVICE-HTTP.md#http-바인딩)에, 이메일 · 웹훅 바인딩의 값은 [기록에 남기지 않는 것](CLE-SOP-TOOL-SERVICE-MSG.md#기록에-남기지-않는-것)에 있다.
 - 활동 로그는 통합 사용 기록이다. 도구 호출의 판단 기록은 runner 가 남기는 [추적 이벤트](CLE-SOP-EVAL-TRACE.md#도구-호출)다. 실행기는 그 이벤트에 들어갈 값을 결과에 싣는다.
 
 ## 하위 문서

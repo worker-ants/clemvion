@@ -503,6 +503,24 @@ const BINDINGS: BookInput = {
         owner: { path: 'member' },
       },
     },
+    {
+      ...readTool('e.recipients', {
+        input: {
+          count: { kind: 'number' },
+          title: { ...string, optional: true },
+        },
+      }),
+      type: 'create',
+      binding: {
+        service: 'email',
+        params: {
+          to: ['CS <cs@shop.example>', 1, '$principal.userId', '$input.count'],
+          subject: '$input.title',
+          text: '$$x',
+        },
+        output: { status: 'accepted[0].status' },
+      },
+    },
   ],
 };
 

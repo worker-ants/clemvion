@@ -1,15 +1,17 @@
+import type Mail from 'nodemailer/lib/mailer';
 import type { Integration } from '../../../modules/integrations/entities/integration.entity.js';
 
 /**
  * 통합 operation 실행 층의 인터페이스([CLE-NODE-INT-COMMON-OPS] 「인터페이스」).
  *
- * Cafe24 · MakeShop operation 과 HTTP 전송 경로(`service: 'http'`)를 받는다. 노드 핸들러가 쓰고, AI 에이전트 브리지는
- * operation 만 쓴다. SOP 도구 실행기는 셋 다 쓰고 Cafe24 쓰기 호출에 429 재전송 끄기(`rateLimitRetry`)를 넘긴다.
+ * Cafe24 · MakeShop operation, HTTP 전송 경로(`service: 'http'`), 이메일(`email`), 웹훅(`webhook`)을 받는다. 노드
+ * 핸들러는 웹훅을 뺀 넷을, AI 에이전트 브리지는 operation 만 쓴다. SOP 도구 실행기는 다섯 다 쓰고 Cafe24 쓰기 호출에 429
+ * 재전송 끄기(`rateLimitRetry`)를 넘긴다.
  */
 
 /** 메타데이터에서 operation 을 찾는 서비스. */
 export type OperationService = 'cafe24' | 'makeshop';
-export type OpService = OperationService | 'http';
+export type OpService = OperationService | 'http' | 'email' | 'webhook';
 export type OpEffect = 'read' | 'write';
 
 /**
@@ -68,7 +70,38 @@ export interface HttpOpTarget {
   declaredEffect?: OpEffect;
 }
 
-export type OpTarget = OperationOpTarget | HttpOpTarget;
+/** 보낼 메일. 보내는 주소는 붙인 통합의 `default_from` 이라 여기 없다. */
+export interface EmailOpMessage {
+  to: string[];
+  cc?: string[];
+  bcc?: string[];
+  subject: string;
+  text?: string;
+  /** 있으면 `text` 대신 보낸다. */
+  html?: string;
+  /** 파일 경로 · URL 은 읽지 않는다. 내용(`content`)만 싣는다. */
+  attachments?: Mail.Attachment[];
+  /** `Message-ID` 헤더 값. 없으면 전송 라이브러리가 만든다. */
+  messageId?: string;
+}
+
+/** 이메일 대상([CLE-NODE-INT-COMMON-OPS-MSG] 「이메일」). `effect` 는 늘 쓰기다. */
+export interface EmailOpTarget {
+  service: 'email';
+  message: EmailOpMessage;
+}
+
+/** 웹훅 대상(같은 문서 「웹훅」). `effect` 는 늘 쓰기다. URL · 메서드 · 헤더 · 서명 키는 붙인 통합에서만 읽는다. */
+export interface WebhookOpTarget {
+  service: 'webhook';
+  body: Record<string, unknown>;
+  idempotencyKey?: string;
+  /** 2xx 응답 본문을 글자로 돌려줄지. 아니면 읽지 않고 버리고 `body` 는 빈 객체다. */
+  readResponseBody: boolean;
+}
+
+export type OpTarget =
+  OperationOpTarget | HttpOpTarget | EmailOpTarget | WebhookOpTarget;
 
 export interface OpContext {
   /** 활동 로그 행을 묶을 노드 실행. 없으면 행을 남기지 않는다. */
@@ -103,12 +136,13 @@ export type OpRateLimitRetry = 'on' | 'off';
 
 /**
  * 활동 로그의 `api`. operation 은 `label` 이 `<service>.<resource>.<operation>`, `path` 가 메타데이터 템플릿
- * 그대로다. HTTP 는 `label` 이 없고 `path` 가 query 를 뺀 `host+path` 다.
+ * 그대로다. HTTP 는 `label` 이 없고 `path` 가 query 를 뺀 `host+path` 다. 이메일은 `path` 가 SMTP host, 웹훅은 host 이고
+ * 쓸 수 있는 통합을 붙이기 전에는 `null` 이다.
  */
 export interface ApiIdentity {
   label?: string;
   method: string;
-  path: string;
+  path: string | null;
 }
 
 /** 응답 헤더의 호출 한도 값(Cafe24 `callUsage` 등). 없으면 빈 객체다. */
@@ -116,7 +150,8 @@ export type OpMeta = Record<string, number | string>;
 
 export interface OpResponse {
   kind: 'response';
-  status: number;
+  /** 상대 서버가 답한 HTTP 상태. 이메일에는 없다. SMTP 응답 코드는 HTTP 상태가 아니다. */
+  status?: number;
   body: unknown;
   meta: OpMeta;
   /** `begin` 부터 잰 시간. */
@@ -128,6 +163,12 @@ export interface OpMocked {
   wouldHaveCalled: Record<string, unknown>;
 }
 
+/**
+ * 상대 서버가 처리하지 않겠다고 답한 까닭. `auth` 는 로그인 거절, `temporary` 는 다시 하면 될 수 있는 거절, `permanent` 는
+ * 다시 해도 안 되는 거절이다.
+ */
+export type OpRefusal = 'auth' | 'temporary' | 'permanent';
+
 export interface OpFailure {
   kind: 'failed';
   /** `IntegrationError` 코드. 노드 코드 집합으로 낸다. */
@@ -137,10 +178,13 @@ export interface OpFailure {
   requestSent: boolean;
   /** 호출자 `signal` 의 `TimeoutError` 로 끊겼다. 연속 전송 실패로 세지 않는다. */
   timedOut?: true;
-  /** 상대 서버가 답한 HTTP 상태. 응답 없이 끝난 실패에는 없다. */
+  /** 상대 서버가 답한 HTTP 상태. 응답 없이 끝난 실패와 이메일에는 없다. */
   status?: number;
+  /** 이메일만 싣는다. 이 값이 있으면 `requestSent` 가 `true` 여도 메일은 접수되지 않았다. */
+  refused?: OpRefusal;
   /**
-   * 다시 보내기 전에 기다릴 시간(밀리초). `rateLimitRetry: 'off'` 로 받은 Cafe24 429 의 `Retry-After` 를 바꾼 값이다.
+   * 다시 보내기 전에 기다릴 시간(밀리초). `rateLimitRetry: 'off'` 로 받은 Cafe24 429 와 웹훅 429 의 `Retry-After` 를
+   * 바꾼 값이다.
    * 헤더가 없거나 읽지 못하거나 음수 · 지난 날짜면 싣지 않는다.
    */
   retryAfterMs?: number;
@@ -170,6 +214,7 @@ export type OpScopeStatus = 'granted' | 'missing' | 'unknown';
  * HTTP 전송 경로의 2xx 응답. `meta` 는 빈 객체다. `durationMs` 는 응답 헤더를 받은 때까지다.
  */
 export interface HttpOpResponse extends OpResponse {
+  status: number;
   /** 가린 응답 헤더(`sanitizeResponseHeaders`). */
   headers: Record<string, string>;
 }
@@ -213,6 +258,24 @@ export interface OpCall {
 export interface HttpOpCall extends OpCall {
   attach(integration: Integration): Promise<HttpOpFailure | null>;
   send(): Promise<HttpOpResponse | HttpOpFailure>;
+}
+
+/** 메일 서버가 받은 결과. 받는 주소 가운데 하나라도 받으면 성공이다. `accepted` · `rejected` 는 주소 목록이다. */
+export interface EmailOpResponse extends OpResponse {
+  body: { messageId?: string; accepted?: string[]; rejected?: string[] };
+}
+
+export interface EmailOpCall extends OpCall {
+  send(): Promise<EmailOpResponse | OpFailure>;
+}
+
+/** 메타데이터 operation 의 호출. 응답에는 늘 HTTP 상태가 있다. */
+export interface OperationOpCall extends OpCall {
+  send(): Promise<OperationOpResponse | OpFailure>;
+}
+
+export interface OperationOpResponse extends OpResponse {
+  status: number;
 }
 
 export interface OpDescription {

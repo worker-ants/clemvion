@@ -117,7 +117,7 @@ export class ClearedIntegrationRefDto {
   @ApiProperty({
     example: 'config.mcpServers[0].integrationId',
     description:
-      '노드 안의 상대 경로. `config.integrationId` · `config.mcpServers[j].integrationId` · `config.connections.<키>`(키는 `http` · `cafe24` · `makeshop`) · `config.procedureBookId` 중 하나다. `j` 는 비우기 전 순서다. 400 VALIDATION_ERROR 의 `details[].field` 와 기준이 다르다.',
+      '노드 안의 상대 경로. `config.integrationId` · `config.mcpServers[j].integrationId` · `config.connections.<키>`(키는 `http` · `cafe24` · `makeshop` · `email` · `webhook`) · `config.procedureBookId` 중 하나다. `j` 는 비우기 전 순서다. 400 VALIDATION_ERROR 의 `details[].field` 와 기준이 다르다.',
   })
   field: string;
 }
