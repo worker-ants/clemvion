@@ -1,7 +1,10 @@
+import type { SelectQueryBuilder } from 'typeorm';
 import type { WorkspacesService } from '../workspaces/workspaces.service';
 import {
   StatisticsDateRangeResolver,
+  andWhereInRange,
   endCondition,
+  groupByLocalDate,
   localDateSql,
   resolveStatisticsDateRange,
   sqlTimezone,
@@ -136,6 +139,57 @@ describe('구간 조건과 묶는 식', () => {
     ['+09', '-09:00'],
   ])('%s 는 PostgreSQL 에 %s 로 넘긴다', (timezone, expected) => {
     expect(sqlTimezone(timezone)).toBe(expected);
+  });
+});
+
+describe('쿼리 빌더 도우미', () => {
+  /** 부른 메서드와 인자를 모으는 쿼리 빌더 */
+  const builder = () => {
+    const calls: unknown[][] = [];
+    const qb: Record<string, unknown> = {};
+    for (const method of ['andWhere', 'groupBy', 'setParameter']) {
+      qb[method] = (...args: unknown[]) => {
+        calls.push([method, ...args]);
+        return qb;
+      };
+    }
+    return { calls, qb: qb as unknown as SelectQueryBuilder<object> };
+  };
+
+  it.each([
+    [false, '<'],
+    [true, '<='],
+  ])(
+    'andWhereInRange 는 endInclusive=%s 이면 끝 조건에 %s 를 쓴다',
+    (endInclusive, operator) => {
+      const { calls, qb } = builder();
+      const startDate = new Date('2026-12-20T00:00:00.000Z');
+      const endDate = new Date('2026-12-26T00:00:00.000Z');
+
+      andWhereInRange(qb, 'e.started_at', {
+        startDate,
+        endDate,
+        endInclusive,
+        timezone: 'UTC',
+        dayCount: null,
+      });
+
+      expect(calls).toEqual([
+        ['andWhere', 'e.started_at >= :startDate', { startDate }],
+        ['andWhere', `e.started_at ${operator} :endDate`, { endDate }],
+      ]);
+    },
+  );
+
+  it('groupByLocalDate 는 날짜 식으로 묶고 시간대를 PostgreSQL 표기로 넘긴다', () => {
+    const { calls, qb } = builder();
+
+    groupByLocalDate(qb, 'u.created_at', { timezone: '+09:00' });
+
+    expect(calls).toEqual([
+      ['groupBy', localDateSql('u.created_at')],
+      ['setParameter', 'timezone', '-09:00'],
+    ]);
   });
 });
 

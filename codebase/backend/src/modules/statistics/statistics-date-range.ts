@@ -1,5 +1,6 @@
 /// <reference lib="esnext.temporal" />
 import { Injectable } from '@nestjs/common';
+import type { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { PRODUCT_DEFAULT_TIMEZONE } from '../../common/utils/timezone';
 import { WorkspacesService } from '../workspaces/workspaces.service';
 import type { QueryStatisticsDto } from './dto/query-statistics.dto';
@@ -103,6 +104,32 @@ export function sqlTimezone(timezone: string): string {
   if (!offset) return timezone;
   const [, sign, hours, minutes = '00'] = offset;
   return `${sign === '+' ? '-' : '+'}${hours}:${minutes}`;
+}
+
+/** `column` 에 구간의 시작 · 끝 조건을 값과 함께 더한다. */
+export function andWhereInRange<Entity extends ObjectLiteral>(
+  qb: SelectQueryBuilder<Entity>,
+  column: string,
+  range: StatisticsDateRange,
+): void {
+  qb.andWhere(`${column} >= :startDate`, {
+    startDate: range.startDate,
+  }).andWhere(endCondition(column, range), { endDate: range.endDate });
+}
+
+/**
+ * `column` 을 구간 시간대의 날짜로 묶고 `:timezone` 값을 넣는다. SELECT 에는 {@link localDateSql} 을 쓴다.
+ * 앞선 GROUP BY 를 덮으므로 `addGroupBy` 보다 먼저 부른다.
+ */
+export function groupByLocalDate<Entity extends ObjectLiteral>(
+  qb: SelectQueryBuilder<Entity>,
+  column: string,
+  { timezone }: Pick<StatisticsDateRange, 'timezone'>,
+): void {
+  qb.groupBy(localDateSql(column)).setParameter(
+    'timezone',
+    sqlTimezone(timezone),
+  );
 }
 
 /** 워크스페이스 시간대로 기간 필터를 읽는다. */

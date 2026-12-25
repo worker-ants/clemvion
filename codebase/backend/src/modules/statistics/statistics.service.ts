@@ -8,9 +8,9 @@ import { LlmUsageLog } from '../llm/entities/llm-usage-log.entity';
 import { QueryStatisticsDto } from './dto/query-statistics.dto';
 import {
   StatisticsDateRangeResolver,
-  endCondition,
+  andWhereInRange,
+  groupByLocalDate,
   localDateSql,
-  sqlTimezone,
 } from './statistics-date-range';
 
 export interface StatisticsSummary {
@@ -104,9 +104,8 @@ export class StatisticsService {
         // 평균 전체 경과(완료 실행의 duration_ms 평균)라 완료된 것만 센다 — 종전엔 값이 NULL 이라 우연히 빠졌다.
         'COALESCE(AVG(e.duration_ms) FILTER (WHERE e.duration_ms IS NOT NULL AND e.status = \'completed\'), 0)::float AS "avgDurationMs"',
       ])
-      .where('w.workspace_id = :workspaceId', { workspaceId })
-      .andWhere('e.started_at >= :startDate', { startDate })
-      .andWhere(endCondition('e.started_at', range), { endDate });
+      .where('w.workspace_id = :workspaceId', { workspaceId });
+    andWhereInRange(qb, 'e.started_at', range);
 
     if (query.workflowId) {
       qb.andWhere('e.workflow_id = :workflowId', {
@@ -155,25 +154,21 @@ export class StatisticsService {
     query: QueryStatisticsDto,
   ): Promise<ExecutionsByPeriod[]> {
     const range = await this.dateRangeResolver.resolve(workspaceId, query);
-    const { startDate, endDate } = range;
-    const date = localDateSql('e.started_at');
 
     const qb = this.executionRepository
       .createQueryBuilder('e')
       .innerJoin('e.workflow', 'w')
       .select([
-        `${date} AS date`,
+        `${localDateSql('e.started_at')} AS date`,
         'COUNT(*)::int AS total',
         "COUNT(*) FILTER (WHERE e.status = 'completed')::int AS completed",
         "COUNT(*) FILTER (WHERE e.status = 'failed')::int AS failed",
         "COUNT(*) FILTER (WHERE e.status = 'cancelled')::int AS cancelled",
       ])
-      .where('w.workspace_id = :workspaceId', { workspaceId })
-      .andWhere('e.started_at >= :startDate', { startDate })
-      .andWhere(endCondition('e.started_at', range), { endDate })
-      .groupBy(date)
-      .setParameter('timezone', sqlTimezone(range.timezone))
-      .orderBy('date', 'ASC');
+      .where('w.workspace_id = :workspaceId', { workspaceId });
+    andWhereInRange(qb, 'e.started_at', range);
+    groupByLocalDate(qb, 'e.started_at', range);
+    qb.orderBy('date', 'ASC');
 
     if (query.workflowId) {
       qb.andWhere('e.workflow_id = :workflowId', {
@@ -189,7 +184,6 @@ export class StatisticsService {
     query: QueryStatisticsDto,
   ): Promise<ErrorStat[]> {
     const range = await this.dateRangeResolver.resolve(workspaceId, query);
-    const { startDate, endDate } = range;
 
     const qb = this.executionRepository
       .createQueryBuilder('e')
@@ -201,10 +195,9 @@ export class StatisticsService {
         'MAX(e.started_at) AS "lastErrorAt"',
       ])
       .where('w.workspace_id = :workspaceId', { workspaceId })
-      .andWhere("e.status = 'failed'")
-      .andWhere('e.started_at >= :startDate', { startDate })
-      .andWhere(endCondition('e.started_at', range), { endDate })
-      .groupBy('w.id')
+      .andWhere("e.status = 'failed'");
+    andWhereInRange(qb, 'e.started_at', range);
+    qb.groupBy('w.id')
       .addGroupBy('w.name')
       .orderBy('"errorCount"', 'DESC')
       .limit(20);
@@ -223,9 +216,8 @@ export class StatisticsService {
     query: QueryStatisticsDto,
   ): Promise<TopWorkflow[]> {
     const range = await this.dateRangeResolver.resolve(workspaceId, query);
-    const { startDate, endDate } = range;
 
-    const results = await this.executionRepository
+    const qb = this.executionRepository
       .createQueryBuilder('e')
       .innerJoin('e.workflow', 'w')
       .select([
@@ -237,16 +229,14 @@ export class StatisticsService {
         // 평균 전체 경과(완료 실행의 duration_ms 평균)라 완료된 것만 센다 — 종전엔 값이 NULL 이라 우연히 빠졌다.
         'COALESCE(AVG(e.duration_ms) FILTER (WHERE e.duration_ms IS NOT NULL AND e.status = \'completed\'), 0)::float AS "avgDurationMs"',
       ])
-      .where('w.workspace_id = :workspaceId', { workspaceId })
-      .andWhere('e.started_at >= :startDate', { startDate })
-      .andWhere(endCondition('e.started_at', range), { endDate })
-      .groupBy('w.id')
+      .where('w.workspace_id = :workspaceId', { workspaceId });
+    andWhereInRange(qb, 'e.started_at', range);
+    qb.groupBy('w.id')
       .addGroupBy('w.name')
       .orderBy('"executionCount"', 'DESC')
-      .limit(10)
-      .getRawMany<TopWorkflow>();
+      .limit(10);
 
-    return results;
+    return qb.getRawMany<TopWorkflow>();
   }
 
   async getNodeStats(
@@ -267,9 +257,8 @@ export class StatisticsService {
     }
 
     const range = await this.dateRangeResolver.resolve(workspaceId, query);
-    const { startDate, endDate } = range;
 
-    const results = await this.nodeExecutionRepository
+    const qb = this.nodeExecutionRepository
       .createQueryBuilder('ne')
       .innerJoin('ne.execution', 'e')
       .innerJoin('ne.node', 'n')
@@ -285,23 +274,21 @@ export class StatisticsService {
       .where('w.workspace_id = :workspaceId', { workspaceId })
       .andWhere('e.workflow_id = :workflowId', {
         workflowId: query.workflowId,
-      })
-      .andWhere('e.started_at >= :startDate', { startDate })
-      .andWhere(endCondition('e.started_at', range), { endDate })
-      .groupBy('n.id')
+      });
+    andWhereInRange(qb, 'e.started_at', range);
+    qb.groupBy('n.id')
       .addGroupBy('n.label')
       .addGroupBy('n.type')
-      .orderBy('"avgDurationMs"', 'DESC')
-      .getRawMany<{
-        nodeId: string;
-        nodeLabel: string;
-        nodeType: string;
-        executionCount: number;
-        avgDurationMs: number;
-        errorRate: number;
-      }>();
+      .orderBy('"avgDurationMs"', 'DESC');
 
-    return results;
+    return qb.getRawMany<{
+      nodeId: string;
+      nodeLabel: string;
+      nodeType: string;
+      executionCount: number;
+      avgDurationMs: number;
+      errorRate: number;
+    }>();
   }
 
   async exportData(
@@ -348,7 +335,6 @@ export class StatisticsService {
     query: QueryStatisticsDto,
   ): Promise<LlmUsageSummary> {
     const range = await this.dateRangeResolver.resolve(workspaceId, query);
-    const { startDate, endDate } = range;
 
     const qb = this.llmUsageLogRepository
       .createQueryBuilder('u')
@@ -360,10 +346,9 @@ export class StatisticsService {
         'COALESCE(SUM(u.total_tokens), 0)::int AS "totalTokens"',
         'SUM(u.cost_usd)::float AS "costUsd"',
       ])
-      .where('u.workspace_id = :workspaceId', { workspaceId })
-      .andWhere('u.created_at >= :startDate', { startDate })
-      .andWhere(endCondition('u.created_at', range), { endDate })
-      .groupBy('u.provider')
+      .where('u.workspace_id = :workspaceId', { workspaceId });
+    andWhereInRange(qb, 'u.created_at', range);
+    qb.groupBy('u.provider')
       .addGroupBy('u.model')
       .orderBy('"totalTokens"', 'DESC');
 
@@ -435,23 +420,19 @@ export class StatisticsService {
     query: QueryStatisticsDto,
   ): Promise<LlmUsageTimePoint[]> {
     const range = await this.dateRangeResolver.resolve(workspaceId, query);
-    const { startDate, endDate } = range;
-    const date = localDateSql('u.created_at');
 
     const qb = this.llmUsageLogRepository
       .createQueryBuilder('u')
       .select([
-        `${date} AS date`,
+        `${localDateSql('u.created_at')} AS date`,
         'u.provider AS provider',
         'COALESCE(SUM(u.total_tokens), 0)::int AS "totalTokens"',
         'SUM(u.cost_usd)::float AS "costUsd"',
       ])
-      .where('u.workspace_id = :workspaceId', { workspaceId })
-      .andWhere('u.created_at >= :startDate', { startDate })
-      .andWhere(endCondition('u.created_at', range), { endDate })
-      .groupBy(date)
-      .setParameter('timezone', sqlTimezone(range.timezone))
-      .addGroupBy('u.provider')
+      .where('u.workspace_id = :workspaceId', { workspaceId });
+    andWhereInRange(qb, 'u.created_at', range);
+    groupByLocalDate(qb, 'u.created_at', range);
+    qb.addGroupBy('u.provider')
       .orderBy('date', 'ASC')
       .addOrderBy('provider', 'ASC');
 
