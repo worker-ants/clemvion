@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-WS"
 title: "용어 사전 — 제품과 워크스페이스"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "e39ec67e7179e1ada6b03bf77d57cd573245c0f3137e51dd7f1e7c3038abad81"
+content_hash: "35645740b13fe4d3498af1bba5c3f5508f29ce6819f1ecb03ccd378d1cad7730"
 read_as: "approved_fallback"
-task: "CLE-T-PM6504"
+task: "CLE-T-73JK04"
 source_paths: []
-mirror_sha256: "b4f20021624e0631e36b8b4b48ded55c59bd0a846e80e759ca7c393776300e33"
-etag: "sha256-d29086893f1b122be32e366e309b6ac8bbaab8389564e5a5047cc118688580a4"
+mirror_sha256: "4b9ef1139300ddda25b03e207dd2b309f5141870ffa83980c17d80fcf1042fcf"
+etag: "sha256-80f9c8f09410d75b3f2fb482d014b4f81a23ba51eb83bc98088edf7a6ab8c9d0"
 ---
 ## 개요
 
@@ -34,7 +34,7 @@ etag: "sha256-d29086893f1b122be32e366e309b6ac8bbaab8389564e5a5047cc118688580a4"
 | 현재 워크스페이스 | active workspace, `activeWorkspaceId`, `X-Workspace-Id` | 화면이나 요청이 대상으로 삼는 워크스페이스. 화면은 주소의 슬러그로 정한다. 서버가 정하는 방법과 우선순위는 기준 문서에 있다. 쓸 때 어느 층의 값인지 밝힌다. | 활성 워크스페이스, 워크스페이스 컨텍스트, 세션 workspaceId | [HTTP API 규약](CLE-API/CLE-API-CONV.md), [워크스페이스와 멤버](CLE-ACCT/CLE-ACCT-WS.md) |
 | 워크스페이스 슬러그 | slug, `Workspace.slug` | URL `/w/<slug>/…` 에 들어가는 워크스페이스 식별자. 만들 때 정하고 바꾸지 않는다. 화면 라우팅 기준이며 서버 인가 기준은 아니다. | URL slug | [레이아웃과 내비게이션](CLE-UI/CLE-UI-LAYOUT.md) |
 | 워크스페이스 설정 | workspace settings, `Workspace.settings` | 워크스페이스마다 두는 설정 키 묶음(기본 시간대, 임베드 허용 도메인, 동시 실행 제한). 관리 화면을 가리킬 때는 "워크스페이스 관리 화면" 이라고 쓴다. | 없음 | [워크스페이스와 멤버](CLE-ACCT/CLE-ACCT-WS.md) |
-| 기본 시간대 | default timezone, `Workspace.settings.timezone` | 시간대를 정하지 않은 스케줄과 AI 노드 시스템 컨텍스트가 쓰는 워크스페이스 IANA 시간대. | 기본 타임존 | [워크스페이스와 멤버](CLE-ACCT/CLE-ACCT-WS.md) |
+| 기본 시간대 | default timezone, `Workspace.settings.timezone` | 워크스페이스마다 정하는 IANA 시간대. 이 값을 쓰는 기능은 기준 문서에 있다. | 기본 타임존 | [워크스페이스와 멤버](CLE-ACCT/CLE-ACCT-WS.md#기본-시간대) |
 | 멤버 | Member, `WorkspaceMember` | 워크스페이스에 속한 사용자. 역할과 상관없이 소속된 사람 전체를 말한다. | 구성원, 멤버(편집자 역할 이름으로) | [워크스페이스와 멤버](CLE-ACCT/CLE-ACCT-WS.md) |
 | 멤버 ID | member id, `workspace_member.id` | 멤버 관련 API 와 소유자 이양이 받는 식별자. 사용자 ID(`user.id`)와 다르다. | 없음 | [계정과 워크스페이스 데이터 흐름](CLE-ACCT/CLE-ACCT-DATA.md) |
 | 역할 | Role, `WorkspaceMember.role` | 워크스페이스 안 권한 등급. 소유자·관리자·편집자·뷰어 네 단계이고 위 역할은 아래 역할 권한을 모두 포함한다. | 권한 레벨 | [워크스페이스와 멤버](CLE-ACCT/CLE-ACCT-WS.md) |
@@ -158,3 +158,9 @@ NERV Task `CLE-T-D331TT` 에서 [가입과 로그인](CLE-ACCT/CLE-ACCT-SIGNIN.m
 NERV Task `CLE-T-2NQ857` 에서 세션 만료 오류 화면도 경로와 쿼리를 `redirect` 에 담게 했다([오류 화면과 빈 상태](CLE-UI/CLE-UI-ERRORS.md)). 로그인한 뒤 돌아갈 경로를 [세션과 토큰](CLE-ACCT/CLE-ACCT-SESSION.md) · [워크스페이스와 멤버](CLE-ACCT/CLE-ACCT-WS.md) 는 «복귀 경로» 로, [가입과 로그인](CLE-ACCT/CLE-ACCT-SIGNIN.md) 은 «돌아갈 경로» 로 불렀다. 쓰는 문서가 넷으로 늘어 이름을 하나로 정했다.
 
 «리다이렉트 경로» 는 쓰지 않는 표기로 두었다. [HTTP Request 노드](CLE-NODE-INT/CLE-NODE-HTTP.md) 가 HTTP 3xx 응답이 가리키는 곳을 «리다이렉트 대상» 이라 부른다. 로그인 뒤 이동은 HTTP 리다이렉트가 아닐 때도 있다(로그인 폼이 하는 화면 이동).
+
+### 「기본 시간대」 정의에서 쓰는 기능의 목록을 뺐다
+
+결정일: 2026-12-25
+
+NERV Task `CLE-T-73JK04` 에서 [통계](CLE-OBS/CLE-OBS-STATS.md#기간-해석)도 하루를 이 시간대로 나누게 했다. 옛 정의는 스케줄과 AI 노드 시스템 컨텍스트만 적어 실제보다 좁아졌다. 쓰는 기능을 늘려 적는 대신 목록을 빼고 기준 문서를 가리킨다. 기능이 늘 때마다 정의가 낡는 것을 막고 2026-10-04 · 10-10 선례(정의 칸에서 규칙을 뺀다)와도 같다.

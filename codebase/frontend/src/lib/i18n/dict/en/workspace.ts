@@ -142,7 +142,7 @@ export const workspace: Dict["workspace"] = {
   embedOriginsEmpty: "No allowed domains yet.",
   timezoneTitle: "Default timezone",
   timezoneDesc:
-    "The workspace default timezone applied to schedules that don't specify one. Use IANA format (e.g. Asia/Seoul); leave empty to clear.",
+    "The workspace default timezone applied to schedules that don't specify one. Statistics also counts days in this time zone. Use IANA format (e.g. Asia/Seoul); leave empty to clear.",
   timezoneLabel: "IANA timezone",
   timezonePlaceholder: "Asia/Seoul",
 };

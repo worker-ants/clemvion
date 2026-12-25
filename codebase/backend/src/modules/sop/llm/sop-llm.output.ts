@@ -14,7 +14,7 @@ import type {
   SopJudgeResult,
 } from '../runner/sop-runner.ports';
 import { enumValueOf } from '../runner/sop-value-names';
-import { parseNumberText } from '../runner/sop-values';
+import { locateQuote, parseNumberText } from '../runner/sop-values';
 
 /** 「해당 없음」 후보 ID. 후보 목록 끝에 늘 적는다. */
 export const SOP_NONE_OPTION = 'NONE';
@@ -235,9 +235,7 @@ function evidenceOf(
   quote: unknown,
 ): [number, number] | null {
   if (typeof quote !== 'string' || quote.trim() === '') return null;
-  const text = quote.trim();
-  const start = utterance.indexOf(text);
-  return start < 0 ? null : [start, start + text.length];
+  return locateQuote(utterance, quote.trim());
 }
 
 /* ─────────── 판정 ─────────── */

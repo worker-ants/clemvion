@@ -2,19 +2,19 @@
 id: "CLE-ACCT-WS"
 title: "워크스페이스와 멤버"
 type: "feature"
-version: 32
+version: 33
 status: "approved"
 requirements: ["REQ-WSPACE-001", "REQ-WSPACE-002", "REQ-WSPACE-003", "REQ-WSPACE-004", "REQ-WSPACE-005", "REQ-WSPACE-006", "REQ-WSPACE-007", "REQ-WSPACE-008", "REQ-WSPACE-009", "REQ-WSPACE-010", "REQ-WSPACE-011", "REQ-WSPACE-012", "REQ-WSPACE-013", "REQ-WSPACE-014", "REQ-WSPACE-015", "REQ-WSPACE-016", "REQ-WSPACE-017", "REQ-WSPACE-018", "REQ-WSPACE-019", "REQ-WSPACE-020", "REQ-WSPACE-021", "REQ-WSPACE-022", "REQ-WSPACE-023", "REQ-WSPACE-024", "REQ-WSPACE-025", "REQ-WSPACE-026", "REQ-WSPACE-027", "REQ-WSPACE-028", "REQ-WSPACE-029", "REQ-WSPACE-030", "REQ-WSPACE-031", "REQ-WSPACE-032", "REQ-WSPACE-033", "REQ-WSPACE-034", "REQ-WSPACE-035", "REQ-WSPACE-036", "REQ-WSPACE-037", "REQ-WSPACE-038", "REQ-WSPACE-039", "REQ-WSPACE-040", "REQ-WSPACE-041", "REQ-WSPACE-042", "REQ-WSPACE-043", "REQ-WSPACE-044", "REQ-WSPACE-045", "REQ-WSPACE-046", "REQ-WSPACE-047", "REQ-WSPACE-048", "REQ-WSPACE-049", "REQ-WSPACE-050", "REQ-WSPACE-051", "REQ-WSPACE-052", "REQ-WSPACE-053", "REQ-WSPACE-054", "REQ-WSPACE-055", "REQ-WSPACE-056", "REQ-WSPACE-057", "REQ-WSPACE-058", "REQ-WSPACE-059", "REQ-WSPACE-060", "REQ-WSPACE-061", "REQ-WSPACE-062", "REQ-WSPACE-063", "REQ-WSPACE-064", "REQ-WSPACE-065", "REQ-WSPACE-066", "REQ-WSPACE-067", "REQ-WSPACE-068", "REQ-WSPACE-069", "REQ-WSPACE-070", "REQ-WSPACE-071", "REQ-WSPACE-072", "REQ-WSPACE-073", "REQ-WSPACE-074", "REQ-WSPACE-075"]
 basis_superseded: false
 parent: "CLE-ACCT"
 ancestors: ["CLE-VISION", "CLE-ACCT"]
 area: "CLE-ACCT"
-content_hash: "c21da020867dcfd4b100d1e86119b95b42f429e8dd1f5df0ebac86dd5ff5084f"
-read_as: "approved"
-task: null
+content_hash: "fc723eea29477a779e3589297444d9f310bbe9f1c9d2d621ca8b3fc512a7c3d2"
+read_as: "approved_fallback"
+task: "CLE-T-73JK04"
 source_paths: ["spec/0-overview.md", "spec/2-navigation/10-auth-flow.md", "spec/2-navigation/9-user-profile.md", "spec/5-system/1-auth.md", "spec/data-flow/12-workspace.md"]
-mirror_sha256: "346aa7f4f372fd4463edcf2bf1f8c403d9322e09b580ab313d7e0237bc705e53"
-etag: "sha256-6ac12048e1d8e915e4249a0d0e42de550dbd9109097103214db3949ae0a89c38"
+mirror_sha256: "0a33731d8c5bb7dfb79d85bd73d00bd9f2ed18e2354c7ec3a4829711a966b4c9"
+etag: "sha256-71d0624799f7e8fd04bdfd056587888f86f0669aafc01e309b5a8e82ea9b7937"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/5-system/1-auth.md` (§1.5, §3, §5 전환·초대 행, Rationale 1.5.A~D·멤버 관리 정정·부트 캐너리), `spec/2-navigation/9-user-profile.md` (§3, §4, §6.1 워크스페이스 행), `spec/2-navigation/10-auth-flow.md` (§2.6, §6), `spec/0-overview.md` (§4 사용 단위), `spec/data-flow/12-workspace.md` (규칙·Rationale 중 인가와 멤버 관리 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -130,12 +130,13 @@ etag: "sha256-6ac12048e1d8e915e4249a0d0e42de550dbd9109097103214db3949ae0a89c38"
 
 ## 기본 시간대
 
-워크스페이스 기본 시간대는 `settings.timezone` 에 IANA 식별자로 둔다. 설정 화면과 검증은 [생성 · 전환 · 설정 「워크스페이스 설정」](CLE-ACCT-WS-SPACE.md#워크스페이스-설정) 이 정한다. 이 값이 없으면 아래 두 소비자 모두 제품 기본 시간대 `'Asia/Seoul'` 을 쓴다.
+워크스페이스 기본 시간대는 `settings.timezone` 에 IANA 식별자로 둔다. 설정 화면과 검증은 [생성 · 전환 · 설정 「워크스페이스 설정」](CLE-ACCT-WS-SPACE.md#워크스페이스-설정) 이 정한다. 이 값이 없으면 아래 소비자 모두 제품 기본 시간대 `'Asia/Seoul'` 을 쓴다.
 
 | 소비자 | `settings.timezone` 이 없을 때 | 구현 상태 |
 | --- | --- | --- |
 | 시간대를 지정하지 않은 스케줄 | `'Asia/Seoul'` ([스케줄 「생성·수정 대화상자」](../CLE-TRIG/CLE-TRIG-SCHEDULE.md#생성수정-대화상자)) | 구현됨 |
 | AI 노드 시스템 컨텍스트 접두 | `'Asia/Seoul'` ([AI 노드 공통 — 대화 맥락 · 메모리 · 시스템 컨텍스트](../CLE-NODE-AI/CLE-NODE-AI-COMMON-CONTEXT.md)) | 구현됨 |
+| 통계의 하루 경계와 일별 집계 | `'Asia/Seoul'` ([통계 「기간 해석」](../CLE-OBS/CLE-OBS-STATS.md#기간-해석)) | 구현됨 |
 
 개인 워크스페이스를 만들 때 시간대를 채우지 않는다. `settings` 를 빈 객체로 만들고 위 폴백을 쓴다.
 

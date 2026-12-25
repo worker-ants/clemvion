@@ -2,19 +2,19 @@
 id: "CLE-OBS-NOTIFY"
 title: "알림"
 type: "feature"
-version: 15
+version: 16
 status: "approved"
 requirements: ["REQ-NOTIFY-001", "REQ-NOTIFY-002", "REQ-NOTIFY-003", "REQ-NOTIFY-004", "REQ-NOTIFY-005", "REQ-NOTIFY-006", "REQ-NOTIFY-007", "REQ-NOTIFY-008", "REQ-NOTIFY-009", "REQ-NOTIFY-010", "REQ-NOTIFY-011", "REQ-NOTIFY-012", "REQ-NOTIFY-013", "REQ-NOTIFY-014", "REQ-NOTIFY-015", "REQ-NOTIFY-016", "REQ-NOTIFY-017", "REQ-NOTIFY-018", "REQ-NOTIFY-019", "REQ-NOTIFY-020", "REQ-NOTIFY-021", "REQ-NOTIFY-022", "REQ-NOTIFY-023", "REQ-NOTIFY-024", "REQ-NOTIFY-025", "REQ-NOTIFY-026", "REQ-NOTIFY-027", "REQ-NOTIFY-028", "REQ-NOTIFY-029", "REQ-NOTIFY-030", "REQ-NOTIFY-031", "REQ-NOTIFY-032", "REQ-NOTIFY-033", "REQ-NOTIFY-034", "REQ-NOTIFY-035", "REQ-NOTIFY-036", "REQ-NOTIFY-037", "REQ-NOTIFY-038", "REQ-NOTIFY-039", "REQ-NOTIFY-040", "REQ-NOTIFY-041", "REQ-NOTIFY-042", "REQ-NOTIFY-043", "REQ-NOTIFY-044", "REQ-NOTIFY-045", "REQ-NOTIFY-046", "REQ-NOTIFY-047", "REQ-NOTIFY-048", "REQ-NOTIFY-049", "REQ-NOTIFY-050", "REQ-NOTIFY-051", "REQ-NOTIFY-052", "REQ-NOTIFY-053", "REQ-NOTIFY-054", "REQ-NOTIFY-055", "REQ-NOTIFY-056", "REQ-NOTIFY-057", "REQ-NOTIFY-058", "REQ-NOTIFY-059", "REQ-NOTIFY-060", "REQ-NOTIFY-061"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "e23b680b2732a40aca73ae763c1679a193974f520701c7d63d48a4e14da80d04"
+content_hash: "6d88369aba481a436773f4e7a355664c2163ac6ba8cc3b0b08d0114ee1c6a1f9"
 read_as: "approved_fallback"
-task: "CLE-T-4ZCVS4"
+task: "CLE-T-H5GAS8"
 source_paths: ["spec/1-data-model.md", "spec/2-navigation/9-user-profile.md", "spec/2-navigation/_layout.md", "spec/data-flow/8-notifications.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "45355b71181bbd4419d55b8d5c63614d0a9a63709f3573961a1baf31c1ab32c5"
-etag: "sha256-27b7cfe4f7efd9ccd93b2d008cb55220fceb19f27dbdf154f7035ff2f504f641"
+mirror_sha256: "56fc78c5cfb31ed994e0c45eb088a3f44673cc169911ce93cfa279755c9568a4"
+etag: "sha256-2d00f8f4ccdc05f34a491f45a999ea828690dfdb45951af96218b9eac757d617"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/data-flow/8-notifications.md`, `spec/2-navigation/9-user-profile.md`, `spec/2-navigation/_layout.md`, `spec/data-flow/9-observability.md`, `spec/1-data-model.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -84,9 +84,9 @@ etag: "sha256-27b7cfe4f7efd9ccd93b2d008cb55220fceb19f27dbdf154f7035ff2f504f641"
 - REQ-NOTIFY-045 WHILE 서버 인스턴스가 여럿인 동안 THE SYSTEM SHALL 알림 규칙 평가 반복 작업을 하나만 등록해 전역에서 한 번 실행한다. (원본: data-flow/9 §1.3)
 - REQ-NOTIFY-046 WHEN 규칙의 관측값이 임계치보다 크면 THE SYSTEM SHALL 워크스페이스 관리자에게 `alert_<type>` 알림을 보내고 `last_triggered_at` 을 갱신한다. (원본: data-flow/9 §1.3)
 - REQ-NOTIFY-047 IF 관측값이 임계치와 같거나 작으면 THE SYSTEM SHALL 알림을 보내지 않는다. (원본: data-flow/9 §1.3)
-- REQ-NOTIFY-048 WHILE 규칙이 마지막 발사 뒤 평가 기간 안에 있는 동안 THE SYSTEM SHALL 그 규칙의 알림을 다시 보내지 않는다. (원본: data-flow/9 §3)
+- REQ-NOTIFY-048 WHILE 규칙이 마지막 발사 뒤 평가 기간 안에 있는 동안 THE SYSTEM SHALL 평가가 겹쳐도 그 규칙의 알림을 다시 보내지 않는다. (원본: data-flow/9 §3)
 - REQ-NOTIFY-049 IF `failure_rate` 규칙의 평가 기간 안 실행이 5건 미만이면 THE SYSTEM SHALL 그 규칙의 평가를 건너뛴다. (원본: data-flow/9 §1.3)
-- REQ-NOTIFY-050 IF 규칙의 평가 기간 문자열을 해석할 수 없으면 THE SYSTEM SHALL 1시간(`PT1H`)으로 평가한다. (원본: data-flow/9 §1.3)
+- REQ-NOTIFY-050 IF 규칙의 평가 기간 문자열을 해석할 수 없거나 길이가 0 이면 THE SYSTEM SHALL 1시간(`PT1H`)으로 평가한다. (원본: data-flow/9 §1.3)
 - REQ-NOTIFY-051 WHEN 알림 채널이 `email` 인 규칙이 발사하면 THE SYSTEM SHALL 알림을 채널 `both` 로 저장한다. (원본: data-flow/9 §1.3)
 - REQ-NOTIFY-052 IF 스케줄의 연결 트리거가 가리키는 워크플로우가 스케줄의 워크스페이스에 없어 Cron 발사를 건너뛰면 THE SYSTEM SHALL REQ-NOTIFY-008 의 `schedule_failed` 알림을 보내지 않는다.
 - REQ-NOTIFY-053 IF 일일 요약을 켠 사용자에게 직전 24시간의 요약 대상 알림 행이 없으면 THE SYSTEM SHALL 그 사용자에게 요약 이메일을 보내지 않는다.
@@ -96,7 +96,7 @@ etag: "sha256-27b7cfe4f7efd9ccd93b2d008cb55220fceb19f27dbdf154f7035ff2f504f641"
 - REQ-NOTIFY-057 IF `sop_tool_failure_rate` 규칙의 평가 기간 안 도구 호출이 5건 미만이면 THE SYSTEM SHALL 그 규칙의 평가를 건너뛴다
 - REQ-NOTIFY-058 WHEN SOP 유형 규칙에 절차집을 지정하면 THE SYSTEM SHALL 그 절차집의 턴만 세고 지정하지 않으면 워크스페이스의 모든 절차집을 센다
 - REQ-NOTIFY-059 IF 알림 규칙에 유형과 맞지 않는 대상이나 현재 워크스페이스에 없는 절차집을 지정하면 THE SYSTEM SHALL 400 `VALIDATION_ERROR` 로 거부한다
-- REQ-NOTIFY-060 IF SOP 유형 규칙의 평가 기간이 7일보다 길면 THE SYSTEM SHALL 400 `VALIDATION_ERROR` 로 거부한다
+- REQ-NOTIFY-060 IF 생성 · 수정 요청의 평가 기간 길이가 0 이거나 SOP 유형 규칙에서 7일보다 길면 THE SYSTEM SHALL 400 `VALIDATION_ERROR` 로 거부한다
 - REQ-NOTIFY-061 WHEN 절차집을 지우면 THE SYSTEM SHALL 그 절차집으로 좁힌 알림 규칙도 함께 지운다
 
 ## 하위 문서

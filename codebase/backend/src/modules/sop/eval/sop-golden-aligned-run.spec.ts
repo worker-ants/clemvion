@@ -15,8 +15,9 @@ import { loadSopGoldenWorld } from './sop-golden-world';
  * 기대를 승인된 스펙에 맞춘 골든 시나리오 네 개가 지금 runner 에서 나오는 결과인지 본다.
  * 근거: NERV `CLE-SOP-EVAL-GOLDEN-SCRIPT` 「변환 규칙」, 사용자 결정 2026-12-25(Task `CLE-T-289VK1`).
  *
- * 고객의 말을 사람이 읽은 대로 답하는 가짜 모델({@link READINGS})로 돌린다. 여기서 실패하는 시나리오는 어떤 모델로도
- * 통과할 수 없어서 첫 기록을 막는다. 표에는 고객의 말에서 읽히는 것만 적고 기대(`expect`)에서 베끼지 않는다.
+ * 고객의 말을 사람이 읽은 대로 답하는 가짜 모델({@link READINGS})로 돌린다. 여기서 실패하면 고객의 말을 바르게 읽어도
+ * 기대와 갈린다는 뜻이라 첫 기록을 만들기 전에 고쳐야 한다. 통과해도 실제 모델이 통과한다는 보장은 아니다.
+ * 표에는 고객의 말에서 읽히는 것만 적고 기대(`expect`)에서 베끼지 않는다.
  */
 
 /** 고객의 말 하나를 사람이 읽은 것. 비어 있으면 절차집이 다루는 요청이 아니다. */
@@ -85,17 +86,18 @@ const scenarioOf = (id: string): SopGoldenScenario => {
   return found;
 };
 
-async function play(
-  id: string,
-  {
-    read = readAsWritten,
-    scenario = scenarioOf(id),
-    playWorld = world,
-  }: {
-    read?: (utterance: string) => Reading;
-    scenario?: SopGoldenScenario;
-    playWorld?: typeof world;
-  } = {},
+interface PlayOptions {
+  read?: (utterance: string) => Reading;
+  playWorld?: typeof world;
+}
+
+/** 대본에 있는 시나리오를 돌린다. */
+const play = (id: string, options?: PlayOptions) =>
+  playScenario(scenarioOf(id), options);
+
+async function playScenario(
+  scenario: SopGoldenScenario,
+  { read = readAsWritten, playWorld = world }: PlayOptions = {},
 ) {
   const events: SopTraceEvent[] = [];
   const result = await runSopGoldenScenario(scenario, {
@@ -197,7 +199,9 @@ describe('대본의 기대로 볼 수 없는 것을 추적으로 확인한다', 
           },
         ],
       });
-      const { result } = await play(id, { scenario, playWorld: agentWorld });
+      const { result } = await playScenario(scenario, {
+        playWorld: agentWorld,
+      });
       expect(result.failures).toEqual([]);
     });
   });
@@ -208,7 +212,7 @@ describe('대본의 기대로 볼 수 없는 것을 추적으로 확인한다', 
     expect(dataOf('case')).toEqual([]);
   });
 
-  it('rag-product-question 은 고객의 말 그대로 안내 문서를 검색하고 결과를 값으로 남기지 않는다', async () => {
+  it('rag-product-question 은 고객의 말 그대로 안내 문서를 검색하고 검색질의 값만 얻는다', async () => {
     const { dataOf } = await play('rag-product-question');
     const [search, ...rest] = dataOf('knowledge').filter(
       (data) => data.mode === 'search',

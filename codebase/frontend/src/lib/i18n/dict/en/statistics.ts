@@ -62,6 +62,8 @@ export const statistics: Dict["statistics"] = {
   customRangeStart: "Start date",
   customRangeEnd: "End date",
   customRangeApply: "Apply",
+  baseTimezone:
+    "Time zone: {{timezone}}. Days are counted in this time zone.",
   changeVsPrev: "vs prev period",
   tabRuns: "Runs",
   tabSop: "SOP",

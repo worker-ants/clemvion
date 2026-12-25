@@ -239,7 +239,7 @@ describe('SOP 골든셋 대본', () => {
 
 /**
  * agent-demo 도구 계약의 승인자 역할 `approver` 는 픽스처 절차집에서 `agent` 로 바꿨다
- * (CLE-SOP-EVAL-GOLDEN 「변환 규칙」 역할 행). 안내 문서의 `acl.roles` 는 도구 계약이 아니라서 그대로 둔다.
+ * (CLE-SOP-EVAL-GOLDEN-SCRIPT 「변환 규칙」 역할 행). 안내 문서의 `acl.roles` 는 도구 계약이 아니라서 그대로 둔다.
  */
 function withAgentRole(
   definition: ProcedureBookDefinition,

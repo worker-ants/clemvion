@@ -55,6 +55,41 @@ const BOOK: ProcedureBookSummary = {
 
 beforeEach(() => vi.clearAllMocks());
 
+// 고르는 자리(노드 설정 · 통계 필터 · 알림 규칙)는 백엔드 상한 100개를 넘는 절차집도 보여야 한다(NERV Task CLE-T-H5GAS8).
+describe("procedureBooksApi.listOptions", () => {
+  const page = (page: number, totalPages: number, ids: string[]) =>
+    fakeAxios({
+      data: ids.map((id) => ({ ...BOOK, id })),
+      pagination: { page, limit: 100, totalItems: 3, totalPages },
+    });
+
+  it("끝 페이지까지 이름순으로 읽어 하나로 합쳐요", async () => {
+    getMock.mockImplementation(
+      (_url: string, { params }: { params: { page: number } }) =>
+        Promise.resolve(page(params.page, 3, [`b${params.page}`])),
+    );
+    const result = await procedureBooksApi.listOptions();
+    expect(result.items.map((b) => b.id)).toEqual(["b1", "b2", "b3"]);
+    expect(getMock.mock.calls.map(([, config]) => config.params)).toEqual(
+      [1, 2, 3].map((n) => ({ limit: 100, sort: "name", order: "asc", page: n })),
+    );
+  });
+
+  it.each([0, 1])("전체가 %i 페이지면 한 번만 읽어요", async (totalPages) => {
+    getMock.mockResolvedValue(page(1, totalPages, []));
+    expect((await procedureBooksApi.listOptions()).items).toEqual([]);
+    expect(getMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("읽는 동안 목록이 밀려 같은 절차집이 두 번 오면 하나만 남겨요", async () => {
+    getMock
+      .mockResolvedValueOnce(page(1, 2, ["b1", "b2"]))
+      .mockResolvedValueOnce(page(2, 2, ["b2", "b3"]));
+    const { items } = await procedureBooksApi.listOptions();
+    expect(items.map((b) => b.id)).toEqual(["b1", "b2", "b3"]);
+  });
+});
+
 describe("procedureBooksApi.list", () => {
   it("GET /procedure-books 에 쿼리를 넘기고 페이지 응답을 정규화해요", async () => {
     getMock.mockResolvedValue(

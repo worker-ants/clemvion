@@ -76,7 +76,7 @@ export class AlertRuleDto {
   @ApiProperty({ format: 'uuid', nullable: true, type: String })
   createdBy: string | null;
 
-  /** 마지막 발화 시각 (없으면 `null`) */
+  /** 마지막 발사 시각 (없으면 `null`) */
   @ApiProperty({ format: 'date-time', nullable: true, type: String })
   lastTriggeredAt: string | null;
 }
