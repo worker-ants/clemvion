@@ -231,14 +231,17 @@ function cleanInput(input: SopScenarioTurnInput): SopScenarioTurnInput {
 
 function cleanExpect(expect: SopScenarioExpect | undefined): SopScenarioExpect | undefined {
   if (!expect) return undefined;
-  const kept = Object.fromEntries(
-    Object.entries(expect).filter(([key, value]) => {
-      if (value === undefined) return false;
-      return key !== "cases" || (value as unknown[]).length > 0;
-    }),
-  ) as SopScenarioExpect;
-  return Object.keys(kept).length > 0 ? kept : undefined;
+  const cases = expect.cases ?? [];
+  // 끝의 빈 요청 건만 뺀다. 중간의 빈 요청 건을 빼면 뒤에 적은 요청 건의 자리가 밀린다.
+  const last = cases.findLastIndex((item) => !isBlankCase(item));
+  const cleaned = { ...expect, cases: last < 0 ? undefined : cases.slice(0, last + 1) };
+  const kept = Object.entries(cleaned).filter(([, value]) => value !== undefined);
+  return kept.length > 0 ? Object.fromEntries(kept) : undefined;
 }
+
+/** 적은 항목이 없는 요청 건인가. 서버의 판정과 같다. 빈 목록은 없다는 기대라서 적은 항목으로 본다. */
+const isBlankCase = ({ collected, ...rest }: SopScenarioExpectedCase) =>
+  Object.keys(collected ?? {}).length === 0 && Object.values(rest).every((value) => value === undefined);
 
 // ── 이 결과를 기대로 ──
 

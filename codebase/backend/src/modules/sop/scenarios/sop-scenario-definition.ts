@@ -161,6 +161,25 @@ export type SopScenarioToolValue = z.infer<typeof toolValueSchema>;
 export type SopScenarioTurn = SopScenarioDefinition['turns'][number];
 export type SopScenarioTurnInput = SopScenarioTurn['input'];
 export type SopScenarioExpect = NonNullable<SopScenarioTurn['expect']>;
+export type SopScenarioExpectedCase = NonNullable<
+  SopScenarioExpect['cases']
+>[number];
+
+/** 적은 항목이 없는 요청 건인가. `asks: []` 같은 빈 목록은 없다는 기대라서 적은 항목이다. */
+const isBlankCase = ({ collected, ...rest }: SopScenarioExpectedCase) =>
+  Object.keys(collected ?? {}).length === 0 &&
+  Object.values(rest).every((value) => value === undefined);
+
+/**
+ * 견줄 기대. 끝에 있는 빈 요청 건은 견줄 것이 없어 뺀다. 중간의 빈 요청 건은 뒤에 적은 요청 건의 자리를 맞추므로 남긴다.
+ */
+export function comparableSopScenarioExpect(
+  expect: SopScenarioExpect | undefined,
+): SopScenarioExpect {
+  const cases = expect?.cases ?? [];
+  const last = cases.findLastIndex((item) => !isBlankCase(item));
+  return { ...expect, cases: cases.slice(0, last + 1) };
+}
 
 /** 견줄 항목이 있는 기대인가. 없으면 그 턴은 실제 결과만 보여 준다. */
 export function hasSopScenarioExpectation(
@@ -171,6 +190,6 @@ export function hasSopScenarioExpectation(
     expect.conceptNone !== undefined ||
     expect.turnEnd !== undefined ||
     expect.noToolCalls === true ||
-    (expect.cases ?? []).length > 0
+    (expect.cases ?? []).some((item) => !isBlankCase(item))
   );
 }

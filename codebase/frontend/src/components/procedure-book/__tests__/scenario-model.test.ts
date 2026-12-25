@@ -3,6 +3,7 @@ import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
 import type {
   SopScenarioActualCase,
   SopScenarioDefinition,
+  SopScenarioExpect,
   SopScenarioListItem,
   SopScenarioResultSummary,
   SopScenarioRun,
@@ -186,6 +187,17 @@ describe("저장 전 검사와 정리", () => {
       { input: { kind: "confirm" } },
       { input: { kind: "cancel" }, expect: { conceptNone: false, cases: [{ procedure: null }] } },
     ]);
+  });
+
+  it("끝의 빈 요청 건만 빼고 중간의 빈 요청 건은 자리를 지킨다", () => {
+    const cleanedExpect = (expect: SopScenarioExpect) =>
+      cleanDefinition(definition({ turns: [{ input: { kind: "confirm" }, expect }] })).turns[0].expect;
+    expect(cleanedExpect({ cases: [{}] })).toBeUndefined();
+    expect(cleanedExpect({ cases: [{ status: undefined }, { collected: {} }] })).toBeUndefined();
+    expect(cleanedExpect({ turnEnd: "asking", cases: [{}] })).toEqual({ turnEnd: "asking" });
+    expect(cleanedExpect({ cases: [{}, { status: "done" }, {}, {}] })).toEqual({ cases: [{}, { status: "done" }] });
+    expect(cleanedExpect({ cases: [{ concept: null }] })).toEqual({ cases: [{ concept: null }] });
+    expect(cleanedExpect({ cases: [{ asks: [] }] })).toEqual({ cases: [{ asks: [] }] });
   });
 });
 

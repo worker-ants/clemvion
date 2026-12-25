@@ -235,6 +235,38 @@ describe('playSopScenario — 판정', () => {
     expect(result).toEqual({ status: 'passed', stopReason: null });
   });
 
+  it('빈 요청 건만 적은 턴은 기대가 없는 턴이다', async () => {
+    const { result, turns } = await play({
+      turns: [
+        { input: say('취소해 주세요'), expect: { cases: [{}] } },
+        // 요청 건은 둘뿐이다. 없는 셋째 자리를 실패로 세지 않는다.
+        {
+          input: say('교환하고 싶어요'),
+          expect: { cases: [{}, {}, {}, { collected: {} }] },
+        },
+      ],
+    });
+    expect(turns.map(({ judged, failures }) => [judged, failures])).toEqual([
+      [false, []],
+      [false, []],
+    ]);
+    expect(result).toEqual({ status: 'unjudged', stopReason: null });
+  });
+
+  it('적은 요청 건 뒤에 빈 요청 건이 남아 있어도 적은 것만 견준다', async () => {
+    const { result, turns } = await play({
+      turns: [
+        {
+          input: say('취소해 주세요'),
+          expect: { cases: [{ status: 'asking' }, {}] },
+        },
+      ],
+    });
+    expect(turns[0].actual!.cases).toHaveLength(1);
+    expect(turns[0]).toMatchObject({ judged: true, failures: [] });
+    expect(result).toEqual({ status: 'passed', stopReason: null });
+  });
+
   it('개념 없이 상담원을 찾은 요청 건은 concept 를 null 로 보인다', async () => {
     const { turns } = await play({
       turns: [{ input: say('상담원 연결해 주세요') }],

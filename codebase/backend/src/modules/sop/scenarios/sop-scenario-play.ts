@@ -42,6 +42,7 @@ import { SopTurnAbortedError } from '../runner/sop-turn-runtime';
 import { rawValues } from '../runner/sop-values';
 import { sanitizeSopTraceData } from '../trace/sop-trace-sanitize';
 import {
+  comparableSopScenarioExpect,
   hasSopScenarioExpectation,
   type SopScenarioDefinition,
   type SopScenarioTurn,
@@ -267,11 +268,10 @@ async function playTurn(
   }
 
   // 기대를 적지 않은 턴도 확인 없이 상태를 바꿨는지는 본다.
-  const { failures } = checkSopGoldenTurn(turn.expect ?? {}, {
-    state: result.state,
-    trace: result.trace,
-    book: version.book,
-  });
+  const { failures } = checkSopGoldenTurn(
+    comparableSopScenarioExpect(turn.expect),
+    { state: result.state, trace: result.trace, book: version.book },
+  );
   return {
     result: {
       input: turn.input,

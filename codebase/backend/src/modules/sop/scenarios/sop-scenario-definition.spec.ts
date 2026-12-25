@@ -1,8 +1,10 @@
 import {
+  comparableSopScenarioExpect,
   hasSopScenarioExpectation,
   SOP_SCENARIO_LIMITS,
   sopScenarioDefinitionSchema,
   type SopScenarioDefinitionInput,
+  type SopScenarioExpectedCase,
 } from './sop-scenario-definition';
 
 function definition(
@@ -196,5 +198,33 @@ describe('기대가 있는 턴', () => {
     expect(hasSopScenarioExpectation({ conceptNone: false })).toBe(true);
     expect(hasSopScenarioExpectation({ turnEnd: 'answered' })).toBe(true);
     expect(hasSopScenarioExpectation({ cases: [{ concept: 'c' }] })).toBe(true);
+  });
+
+  it.each<[string, SopScenarioExpectedCase, boolean]>([
+    ['아무것도 적지 않음', {}, false],
+    ['값이 undefined 뿐', { status: undefined }, false],
+    ['받은 값이 비어 있음', { collected: {} }, false],
+    ['개념만', { concept: 'c' }, true],
+    ['개념 없음', { concept: null }, true],
+    ['되묻는 값이 없음', { asks: [] }, true],
+    ['선택지가 없음', { options: [] }, true],
+    ['받았는지만 봄', { collected: { 주문번호: {} } }, true],
+  ])(
+    '요청 건에 적은 항목이 있어야 기대로 센다: %s',
+    (_name, item, expected) => {
+      expect(hasSopScenarioExpectation({ cases: [item] })).toBe(expected);
+      expect(hasSopScenarioExpectation({ cases: [{}, item, {}] })).toBe(
+        expected,
+      );
+    },
+  );
+
+  it('견줄 때 끝의 빈 요청 건만 빼고 중간의 빈 요청 건은 자리를 지킨다', () => {
+    const cases = [{}, { status: 'done' as const }, {}, { collected: {} }];
+    expect(comparableSopScenarioExpect({ turnEnd: 'asking', cases })).toEqual({
+      turnEnd: 'asking',
+      cases: [{}, { status: 'done' }],
+    });
+    expect(comparableSopScenarioExpect(undefined)).toEqual({ cases: [] });
   });
 });
