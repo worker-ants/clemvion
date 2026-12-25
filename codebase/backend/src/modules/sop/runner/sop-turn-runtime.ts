@@ -4,6 +4,7 @@
  * `CLE-SOP-TURN-HITL` 「실행 (6단계)」, `CLE-SOP-EVAL-TRACE` 「도구 호출」 「LLM 호출」.
  */
 import {
+  bindingOperationName,
   type CompiledProcedure,
   type CompiledProcedureBook,
   needNamesReadingInternalField,
@@ -533,10 +534,7 @@ export class SopTurnRuntime {
     if (!binding) return null;
     return {
       service: binding.service,
-      operation:
-        binding.service === 'http'
-          ? `${binding.method} ${binding.path}`
-          : binding.operation,
+      operation: bindingOperationName(binding),
     };
   }
 

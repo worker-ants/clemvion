@@ -15,7 +15,6 @@ import { ProcedureBookPortFactory } from '../procedure-books/procedure-book-port
 import {
   runTurn,
   type SopClock,
-  type SopConnections,
   type SopRunnerPorts,
   type SopRunnerState,
   type SopTracePort,
@@ -23,14 +22,13 @@ import {
   type SopTurnInput,
   type SopTurnResult,
 } from '../runner';
-import { SopToolExecutor } from '../tool/sop-tool-executor';
 import {
-  SOP_NODE_CONNECTION_KEYS,
-  type SopNodeConnectionKey,
-} from './sop-node-connection-keys';
+  SOP_CONNECTION_SERVICES,
+  type SopConnections,
+  type SopConnectionService,
+} from '../sop-connections';
+import { SopToolExecutor } from '../tool/sop-tool-executor';
 import { SopEmbeddingAdapter } from './sop-embedding.adapter';
-
-export type { SopNodeConnectionKey };
 
 /** `SOP_CONNECTION_MISSING` 의 `details.cause` */
 export type SopConnectionMissingCause =
@@ -61,7 +59,7 @@ export interface SopNodeCheckRequest {
   procedureBookId: string | null | undefined;
   /** 노드 설정의 연결 맵. 서비스 유형마다 통합 ID 다. */
   connections:
-    | Partial<Record<SopNodeConnectionKey, string | null | undefined>>
+    | Partial<Record<SopConnectionService, string | null | undefined>>
     | null
     | undefined;
 }
@@ -199,7 +197,7 @@ export class SopNodeRuntime implements SopNodeRuntimePort {
 
   private async checkService(
     service: string,
-    configured: Partial<Record<SopNodeConnectionKey, string>>,
+    configured: Partial<Record<SopConnectionService, string>>,
     rows: Map<string, IntegrationHead>,
     workspaceId: string,
   ): Promise<SopNodeCheckFailure | null> {
@@ -235,8 +233,8 @@ interface IntegrationHead {
   mallId: string | null;
 }
 
-function isConnectionKey(value: string): value is SopNodeConnectionKey {
-  return (SOP_NODE_CONNECTION_KEYS as readonly string[]).includes(value);
+function isConnectionKey(value: string): value is SopConnectionService {
+  return (SOP_CONNECTION_SERVICES as readonly string[]).includes(value);
 }
 
 function missing(
@@ -249,10 +247,10 @@ function missing(
 /** 노드 설정의 연결 맵에서 UUID 모양의 통합 ID 만 남긴다. 빈 값과 표현식은 설정하지 않은 것으로 본다. */
 function configuredConnections(
   connections: SopNodeCheckRequest['connections'],
-): Partial<Record<SopNodeConnectionKey, string>> {
-  const out: Partial<Record<SopNodeConnectionKey, string>> = {};
+): Partial<Record<SopConnectionService, string>> {
+  const out: Partial<Record<SopConnectionService, string>> = {};
   if (!connections) return out;
-  for (const key of SOP_NODE_CONNECTION_KEYS) {
+  for (const key of SOP_CONNECTION_SERVICES) {
     const id = connections[key];
     if (typeof id === 'string' && isUuidShaped(id)) out[key] = id;
   }
@@ -264,11 +262,11 @@ function configuredConnections(
  * `fromExpression` 은 늘 false 다. Cafe24 연결 행의 `mall_id` 가 비지 않았으면 `mallId` 로 더한다.
  */
 function buildConnections(
-  configured: Partial<Record<SopNodeConnectionKey, string>>,
+  configured: Partial<Record<SopConnectionService, string>>,
   rows: Map<string, IntegrationHead>,
 ): SopConnections {
   const out: SopConnections = {};
-  for (const key of SOP_NODE_CONNECTION_KEYS) {
+  for (const key of SOP_CONNECTION_SERVICES) {
     const integrationId = configured[key];
     if (!integrationId) continue;
     const mallId = rows.get(integrationId)?.mallId;

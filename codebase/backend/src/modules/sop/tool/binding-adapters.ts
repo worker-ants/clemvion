@@ -1,12 +1,13 @@
 import type { ProcedureBookBinding } from '../book';
 import type { BindingOperationLookup } from '../book/procedure-book-binding-operations';
+import type { SopConnectionService } from '../sop-connections';
 import type { BindingAdapter, ResolvedBinding } from './binding-adapter';
 import { httpBindingAdapter } from './http-binding';
 import { operationBindingAdapter } from './operation-binding';
 
-/** 바인딩 서비스마다 어댑터 하나. 서비스를 더하면 여기에 어댑터가 없다는 타입 오류가 난다. */
+/** 서비스 유형마다 어댑터 하나. 서비스를 더하면 여기에 어댑터가 없다는 타입 오류가 난다. */
 type BindingAdapters = {
-  readonly [S in ProcedureBookBinding['service']]: BindingAdapter<
+  readonly [S in SopConnectionService]: BindingAdapter<
     Extract<ProcedureBookBinding, { service: S }>
   >;
 };

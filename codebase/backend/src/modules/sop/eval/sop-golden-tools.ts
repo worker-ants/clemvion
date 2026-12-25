@@ -10,7 +10,7 @@
  * - 안내 문서 검색은 운영 승인 경로의 문서 글(`guideEmbeddingText`)을 agent-demo 의 결정적 가짜 임베딩으로 견준다.
  */
 import type { CompiledProcedureBook } from '../book/procedure-book-compile';
-import type { ProcedureBookTool } from '../book';
+import { bindingOperationName, type ProcedureBookTool } from '../book';
 import { checkToolInput, referenceFieldNames } from '../tool/field-spec';
 import { sopToolFailure } from '../tool/sop-tool-codes';
 import { actionKeyString } from '../tool/sop-tool-keys';
@@ -167,10 +167,7 @@ export class SopGoldenTools implements SopToolPort {
         purpose: 'main',
         contractId: tool.id,
         service: tool.binding?.service ?? 'http',
-        operation:
-          tool.binding?.service === 'http'
-            ? `${tool.binding.method} ${tool.binding.path}`
-            : (tool.binding?.operation ?? tool.id),
+        operation: tool.binding ? bindingOperationName(tool.binding) : tool.id,
         outcome,
         ...(code !== undefined ? { code } : {}),
         durationMs: 0,

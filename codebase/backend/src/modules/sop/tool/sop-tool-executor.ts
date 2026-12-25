@@ -20,6 +20,7 @@ import type {
   ProcedureBookTool,
 } from '../book';
 import { createBindingOperationLookup } from '../book/procedure-book-binding-metadata';
+import type { SopConnection } from '../sop-connections';
 import type { ResolvedBinding } from './binding-adapter';
 import { createBindingResolver } from './binding-adapters';
 import {
@@ -66,7 +67,6 @@ import type {
   SopPrincipal,
   SopToolCall,
   SopToolCallRecord,
-  SopToolConnection,
   SopToolFailure,
   SopToolOwner,
   SopToolResult,
@@ -101,7 +101,7 @@ interface BoundCall {
   compiled: CompiledProcedureBook;
   tool: ProcedureBookTool;
   binding: ProcedureBookBinding;
-  connection: SopToolConnection;
+  connection: SopConnection;
   /** 회원 ID 가 빈 principal 은 없는 것으로 본다. */
   principal: SopPrincipal | null;
   /** 쓰기 계약인가. */

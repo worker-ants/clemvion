@@ -88,6 +88,7 @@ export type {
   BindingOperationLookup,
   BindingOperationService,
 } from './procedure-book-binding-operations';
+export { bindingOperationName } from './procedure-book-binding-operation-name';
 export {
   PRINCIPAL_USER_ID_PARAM,
   SOP_PRINCIPAL_ROLES,

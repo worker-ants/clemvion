@@ -1,3 +1,4 @@
+import type { BindingOperationService } from './procedure-book-binding-operations';
 import type {
   CheckIssueCollector,
   CheckTarget,
@@ -55,7 +56,10 @@ export type BindingIssueCollector = CheckIssueCollector<
 >;
 export type HttpBinding = Extract<ProcedureBookBinding, { service: 'http' }>;
 /** 메타데이터로 확인하는 Cafe24 · MakeShop 바인딩 */
-export type OperationBinding = Exclude<ProcedureBookBinding, HttpBinding>;
+export type OperationBinding = Extract<
+  ProcedureBookBinding,
+  { service: BindingOperationService }
+>;
 
 /** 계약 입력을 가리키는 값 식의 머리. `$input.<필드>` 다. */
 export const INPUT_EXPRESSION_PREFIX = '$input.';

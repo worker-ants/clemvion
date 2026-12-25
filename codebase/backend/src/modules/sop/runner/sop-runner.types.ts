@@ -2,6 +2,9 @@
  * SOP 턴 처리(runner)의 상태 · 입력 · 결과 · 맥락 타입. NestJS 와 DB 에 기대지 않는다.
  * 근거: NERV `CLE-SOP-TURN` 과 하위 문서(`CLE-SOP-TURN-CASE` · `-VALID` · `-HITL` · `-LLM` · `-RESIL`).
  */
+import type { SopConnections, SopPrincipal } from '../sop-connections';
+
+export type { SopConnections, SopPrincipal };
 
 /** 값 출처 태그. 정본은 `CLE-SOP-TURN-VALID` 「값 출처 태그」다. */
 export type SopValueSource =
@@ -316,21 +319,6 @@ export const SOP_OUTCOME_PRIORITY: readonly SopTurnOutcome[] = [
   'completed',
   'answered',
 ];
-
-export interface SopPrincipal {
-  userId: string;
-  method?: string;
-  source: { service: 'cafe24'; mallId: string } | null;
-}
-
-export type SopConnectionService = 'cafe24' | 'makeshop' | 'http';
-
-export type SopConnections = Partial<
-  Record<
-    SopConnectionService,
-    { integrationId: string; fromExpression: boolean; mallId?: string }
-  >
->;
 
 /** 한도. 정본은 `CLE-SOP-TURN-RESIL` 「한도」다. */
 export interface SopRunnerLimits {

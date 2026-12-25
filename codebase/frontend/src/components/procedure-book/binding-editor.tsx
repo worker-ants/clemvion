@@ -12,6 +12,7 @@ import { useNodeDefinitionsStore } from "@/lib/node-definitions";
 import { isRecord } from "./definition-model";
 import {
   BINDING_SERVICES,
+  REQUEST_FORMS,
   contractFieldNames,
   filterOperationGroups,
   findOperation,
@@ -60,6 +61,7 @@ export function BindingEditor({
   const { label } = useFieldLabels();
   const binding = isRecord(tool.binding) ? tool.binding : undefined;
   const service = BINDING_SERVICES.find((item) => item === binding?.service);
+  const requestForm = service && REQUEST_FORMS[service];
   const inputFields = contractFieldNames(tool.input);
   const { groups, status } = useOperationCatalog(service);
   const operation = findOperation(groups, binding?.operation);
@@ -100,7 +102,7 @@ export function BindingEditor({
           </NativeSelect>
         )}
       </FieldRow>
-      {binding && service && service !== "http" && (
+      {binding && service && requestForm === "operation" && (
         <>
           <OperationPicker
             service={service}
@@ -123,7 +125,7 @@ export function BindingEditor({
           </BindingSection>
         </>
       )}
-      {binding && service === "http" && <HttpRequest binding={binding} inputFields={inputFields} issues={issues} onChange={onChange} />}
+      {binding && requestForm === "http" && <HttpRequest binding={binding} inputFields={inputFields} issues={issues} onChange={onChange} />}
       {binding && service && (
         <>
           <OutputMapping tool={tool} binding={binding} operation={operation} issues={issues} onChange={onChange} />

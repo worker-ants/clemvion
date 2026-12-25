@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { isUuidShaped } from '../../../common/utils/uuid';
 import {
+  SOP_CONNECTION_SERVICES,
+  type SopConnectionService,
+} from '../../../modules/sop/sop-connections';
+import {
   NodeComponentMetadata,
   NodePorts,
 } from '../../core/node-component.interface';
@@ -12,13 +16,10 @@ import {
  * 다른 AI 노드와 달리 대화 맥락 · 메모리 · 시스템 컨텍스트 필드가 없다(CLE-NODE-AI-COMMON 「SOP 에이전트 노드」).
  */
 
-/** `config.connections` 의 키. 키마다 그 서비스 유형의 통합 하나를 고른다. */
-export const SOP_AGENT_CONNECTION_KEYS = [
-  'http',
-  'cafe24',
-  'makeshop',
-] as const;
-export type SopAgentConnectionKey = (typeof SOP_AGENT_CONNECTION_KEYS)[number];
+/** `config.connections` 의 키. 키마다 그 서비스 유형의 통합 하나를 고른다. 목록의 정본은 `SOP_CONNECTION_SERVICES` 다. */
+export const SOP_AGENT_CONNECTION_KEYS = SOP_CONNECTION_SERVICES;
+
+const UNKNOWN_CONNECTION_KEY = `Unknown connection key. Use ${SOP_CONNECTION_SERVICES.slice(0, -1).join(', ')} or ${SOP_CONNECTION_SERVICES.at(-1)}.`;
 
 /** 표현식을 평가하는 필드. 나머지 필드는 리터럴만 받는다(REQ-SOPNODE-008). */
 const EXPRESSION_FIELDS: ReadonlySet<string> = new Set(['model', 'replyModel']);
@@ -50,6 +51,13 @@ function connectionField(label: string, order: number) {
   });
 }
 
+/** 서비스 유형마다 연결 칸 하나. 목록에 있는데 칸이 없으면 타입 오류가 난다. */
+const CONNECTION_FIELDS = {
+  http: connectionField('HTTP Connection', 2),
+  cafe24: connectionField('Cafe24 Connection', 3),
+  makeshop: connectionField('MakeShop Connection', 4),
+} satisfies Record<SopConnectionService, ReturnType<typeof connectionField>>;
+
 export const sopAgentNodeConfigSchema = z
   .object({
     procedureBookId: optionalId({
@@ -60,14 +68,7 @@ export const sopAgentNodeConfigSchema = z
       .string()
       .nullish()
       .meta({ ui: { label: 'Procedure Book', widget: 'text', hidden: true } }),
-    connections: z
-      .object({
-        http: connectionField('HTTP Connection', 2),
-        cafe24: connectionField('Cafe24 Connection', 3),
-        makeshop: connectionField('MakeShop Connection', 4),
-      })
-      .strict()
-      .nullish(),
+    connections: z.object(CONNECTION_FIELDS).strict().nullish(),
     llmConfigId: optionalId({
       ui: { label: 'LLM Provider', widget: 'llm-config-selector', order: 5 },
     }),
@@ -186,7 +187,7 @@ export function collectSopAgentConfigIssues(
         for (const key of issue.keys) {
           issues.push({
             field: fieldPath([...issue.path, key]),
-            message: 'Unknown connection key. Use http, cafe24 or makeshop.',
+            message: UNKNOWN_CONNECTION_KEY,
           });
         }
         continue;

@@ -299,7 +299,8 @@ const httpBindingSchema = z.strictObject({
   ...commonBindingShape,
 });
 
-const bindingSchema = z.discriminatedUnion('service', [
+/** 서비스 유형의 목록은 `../sop-connections` 의 `SOP_CONNECTION_SERVICES` 와 같아야 한다(`sop-connections.spec.ts`). */
+export const bindingSchema = z.discriminatedUnion('service', [
   cafe24BindingSchema,
   makeshopBindingSchema,
   httpBindingSchema,

@@ -1,8 +1,15 @@
 /**
  * SOP 도구 실행기의 입력과 결과. 정본은 NERV `CLE-SOP-TOOL-IFACE` 「호출 인터페이스」다.
  *
- * runner(SOP 턴 처리)가 이 타입으로 실행기를 부른다. runner 쪽에 아직 같은 타입이 없어서 실행기 모듈에 둔다.
+ * runner(SOP 턴 처리)가 이 타입으로 실행기를 부른다. 연결 서비스 유형 · 연결 · principal 의 정본은 `../sop-connections` 다.
  */
+import type {
+  SopConnections,
+  SopConnectionService,
+  SopPrincipal,
+} from '../sop-connections';
+
+export type { SopPrincipal };
 
 /**
  * 인자 값의 출처 태그. 뜻은 NERV `CLE-SOP-TURN-VALID` 「값 출처 태그」가 정한다.
@@ -15,23 +22,6 @@ export type SopValueSource =
   | 'previous-output'
   | 'llm-composed'
   | 'default';
-
-/** 바인딩이 고를 수 있는 연결의 서비스 유형. */
-export type SopConnectionService = 'cafe24' | 'makeshop' | 'http';
-
-export interface SopToolConnection {
-  integrationId: string;
-  /** 노드 설정 값이 표현식이었는가. 개인 통합 사용 판정에 넘긴다. */
-  fromExpression: boolean;
-  /** Cafe24 연결에만 있는 쇼핑몰 ID. 회원 ID 출처 확인(`principalSourceMismatch`)이 쓴다. */
-  mallId?: string;
-}
-
-export interface SopPrincipal {
-  userId: string;
-  /** 회원 ID 가 속한 쇼핑몰. 트리거 출력 `identity.source` 그대로다. 회원 ID 출처 확인(`principalSourceMismatch`)이 쓴다. */
-  source: { service: 'cafe24'; mallId: string } | null;
-}
 
 /** runner 가 보류 action 마다 만드는 실행 키. 구성은 NERV `CLE-SOP-TURN-RESIL` 「실행 키」가 정한다. */
 export interface SopActionKey {
@@ -52,7 +42,7 @@ export interface SopToolCall {
   contractId: string;
   args: Record<string, SopToolArg>;
   principal: SopPrincipal | null;
-  connections: Partial<Record<SopConnectionService, SopToolConnection>>;
+  connections: SopConnections;
   dryRun: boolean;
   /** 도구 호출 시한으로 만든 신호. 중단 이유가 `TimeoutError` 면 시한이다. */
   signal: AbortSignal;

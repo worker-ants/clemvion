@@ -1,5 +1,5 @@
 import type { HttpOpRequest } from '../../../nodes/integration/_ops/integration-ops.types';
-import type { ProcedureBookBinding } from '../book';
+import { bindingOperationName, type ProcedureBookBinding } from '../book';
 import type {
   BindingAdapter,
   BindingBodyRead,
@@ -118,11 +118,6 @@ export function buildHttpRequest(
   };
 }
 
-/** 계약 기록 · 결과의 operation 값. HTTP 는 메서드와 경로 템플릿이다. */
-export function httpOperationLabel(binding: HttpBinding): string {
-  return `${binding.method} ${binding.path}`;
-}
-
 /** 2xx 응답 본문을 JSON 으로 읽는다. 비었거나 HEAD 면 `{}` 이고 읽지 못하면 실패다. */
 export function readHttpResponseBody(
   method: string,
@@ -141,7 +136,7 @@ export function readHttpResponseBody(
 
 /** HTTP 바인딩 어댑터. 권한 범위가 없고 실행 층이 HTTP 에서 `rateLimitRetry` 를 보지 않아 더할 값이 없다. */
 export const httpBindingAdapter: BindingAdapter<HttpBinding> = (binding) => ({
-  operation: httpOperationLabel(binding),
+  operation: bindingOperationName(binding),
   operationWrite: false,
   scopeOperation: null,
   mainWriteContext: {},

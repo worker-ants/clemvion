@@ -13,8 +13,16 @@ import { isRecord } from "./definition-model";
  * 바인딩이 맞는지는 서버 승인 검증(「바인딩 검사」)이 판정하고, 여기서는 편집 칸을 채우는 데 필요한 것만 만든다.
  */
 
+/** 고를 수 있는 서비스 유형. 백엔드의 `SOP_CONNECTION_SERVICES` 와 같아야 한다(백엔드 `sop-connections.spec.ts` 가 대조한다). */
 export const BINDING_SERVICES = ["cafe24", "makeshop", "http"] as const;
 export type BindingService = (typeof BINDING_SERVICES)[number];
+
+/** 서비스마다 요청을 적는 칸의 종류. 서비스를 더하면 여기에 빠졌다는 타입 오류가 난다. */
+export const REQUEST_FORMS: Record<BindingService, "operation" | "http"> = {
+  cafe24: "operation",
+  makeshop: "operation",
+  http: "http",
+};
 
 export const HTTP_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] as const;
 

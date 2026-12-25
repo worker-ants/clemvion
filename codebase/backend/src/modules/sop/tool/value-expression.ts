@@ -114,13 +114,18 @@ function jsonUsesPrincipal(value: BindingParamValue | undefined): boolean {
 export function bindingUsesPrincipal(binding: ProcedureBookBinding): boolean {
   const ownerParams = binding.owner?.params;
   if (ownerParams && jsonUsesPrincipal(ownerParams)) return true;
-  if (binding.service === 'http') {
-    const params = binding.params;
-    return (
-      jsonUsesPrincipal(params?.path) ||
-      jsonUsesPrincipal(params?.query) ||
-      jsonUsesPrincipal(params?.body)
-    );
+  // 서비스를 더하면 돌려주는 값이 없다는 타입 오류가 난다.
+  switch (binding.service) {
+    case 'http': {
+      const params = binding.params;
+      return (
+        jsonUsesPrincipal(params?.path) ||
+        jsonUsesPrincipal(params?.query) ||
+        jsonUsesPrincipal(params?.body)
+      );
+    }
+    case 'cafe24':
+    case 'makeshop':
+      return jsonUsesPrincipal(binding.params);
   }
-  return jsonUsesPrincipal(binding.params);
 }
