@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI-API"
 title: "절차집 — API 요청 · 응답 · 에러"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-UI"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-UI"]
 area: "CLE-SOP"
-content_hash: "2f6a4373c19cab87af709cb0ea5cd53cfd1d16703382ec7293a562045dee9ef7"
+content_hash: "5c12cc452ecf74a600c349f5a2513f03ff71ae6b592520530b5179e09635d6d4"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "8fe32f119ca923029731214ff9af0c716c60c552bc04cd466d76e37b1e75200d"
-etag: "sha256-e5ce583360a8f20819aff18c9ea7df4948c5e4ccbcc751e91e40deb7be05a94c"
+mirror_sha256: "66bb9707bdbfedecb584288c71dfe933c390891ccb81828861c3e3d669d2941b"
+etag: "sha256-e6e1a9cfe50445693de106e96d855d84b36f0a30e646de24af03ff9aa27e6e24"
 ---
 ## 개요
 
@@ -165,11 +165,11 @@ etag: "sha256-e5ce583360a8f20819aff18c9ea7df4948c5e4ccbcc751e91e40deb7be05a94c"
 ## 구현 위치
 
 - `codebase/backend/src/modules/sop/procedure-books/**`: 저장 · 조회 · 가져오기 · 내보내기 · 검증 · 승인 API
-- `codebase/backend/src/modules/sop/procedure-books/procedure-book-yaml-importer.ts` · `procedure-book-yaml-import.worker.ts` · `procedure-book-yaml-import.protocol.ts` · `procedure-book-import-limits.ts`: YAML 가져오기를 돌리는 워커 스레드, 처리 시간과 대기 한도, 한도 값
+- `codebase/backend/src/modules/sop/procedure-books/{procedure-book-yaml-importer,procedure-book-yaml-import.worker,procedure-book-yaml-import.protocol,procedure-book-import-limits}.ts`: YAML 가져오기를 돌리는 워커 스레드, 처리 시간과 대기 한도, 한도 값
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-templates.controller.ts`: 템플릿 목록 API
 - `codebase/backend/src/bootstrap/procedure-book-body-parser.ts`: 만들기 · 초안 저장 · 가져오기 · 검증 본문의 1MB 한도
 - `codebase/backend/src/modules/sop/book/procedure-book-errors.ts`: 절차집 에러 코드 상수, 정의 형식 에러 항목의 모양
-- `codebase/backend/src/modules/sop/book/procedure-book-definition-messages.ts` · `message-template.ts`: 정의 형식 에러의 코드와 영문 문장 표, 문장에 값을 끼우는 함수(승인 검증 문장도 쓴다)
+- `codebase/backend/src/modules/sop/book/{procedure-book-definition-messages,message-template}.ts`: 정의 형식 에러의 코드와 영문 문장 표, 문장에 값을 끼우는 함수(승인 검증 문장도 쓴다)
 - `codebase/backend/src/modules/sop/book/procedure-book-error-limits.ts`: 정의 형식 에러의 한도
 - 서버 구현 위치의 전체 목록과 e2e 는 [절차집 「구현 위치」](CLE-SOP-BOOK.md#구현-위치)에, 화면의 API 클라이언트는 [화면과 API 「구현 위치」](CLE-SOP-BOOK-UI.md#구현-위치)에 있다.
 
@@ -214,7 +214,7 @@ NERV Task `CLE-T-XS0DC9` 다. 에러 응답의 크기를 막는 한도가 없었
 - **값 300자**: 문장에 끼우는 값은 이름과 허용값 목록이다. 형식 에러의 기대표에서 가장 긴 값이 80자다.
 - **경로 1,000자**: 기대표에 310자짜리 경로가 있어 값과 같은 300자로는 지금 온전히 실리는 경로가 잘린다. 고칠 자리를 찾는 값이라 보통 정의에서 잘리지 않게 넉넉히 둔다.
 - **전체 900,000바이트**: 글자마다 바이트 수가 달라서 건수와 길이만으로는 1MB 를 보장하지 못한다. 봉투까지 더해 1MB 안에 들게 한다.
-- **워커 안에서 자른다**: 응답을 만들 때 자르면 워커가 큰 목록을 만들고 요청을 받는 스레드로 복제하는 비용이 그대로 남는다.
+- **워커 안에서 자른다**: 응답을 만들 때 자르면 워커가 큰 목록을 만들고 요청을 받는 스레드로 복제하는 비용이 그대로 남는다. 저장과 검증은 워커를 쓰지 않으므로 요청을 받는 스레드에서 같은 함수로 자른다.
 - **전체 수를 늘 싣는다**: 에러가 200건인 것과 200건만 보인 것은 다르다. 다 고쳤는데 새 에러가 나온 것처럼 보이지 않게 한다. 끝까지 세느라 시간을 쓰지 않으려고 셀 수 없을 때는 「이상」으로 알린다.
 - **`pathTruncated` 를 따로 둔다**: 줄임표만으로는 이름에 원래 `…` 가 든 경로와 가를 수 없다.
 - 기각: 에러가 많으면 목록 없이 거절하는 안. 어디부터 고칠지 알 수 없다.

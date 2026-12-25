@@ -2,19 +2,19 @@
 id: "CLE-UI-I18N-BACKEND"
 title: "다국어와 화면 문구 — 백엔드 문구 매핑"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-UI-I18N"
 ancestors: ["CLE-VISION", "CLE-UI", "CLE-UI-I18N"]
 area: "CLE-UI"
-content_hash: "706d1f7b35c5313cec91b1bc7982b38b8e62c9c10bacca707588a369f996aad6"
+content_hash: "3893063d256cfd79235b685c87a1175c856d14ce8e65d3d574870bf6960d8eaa"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "012576686b3c48c69c64b207edaa84bb6a1a9a1ffa01648732e98f9addbbcb2b"
-etag: "sha256-d512252a70c695c70dbb74e17434ad61f70209b5fa8db57bf782a1940b5b3ed5"
+mirror_sha256: "f15ac878cf7c4dbaed773ee379280639774503d6e15920ae1b34757f079f20cb"
+etag: "sha256-c318097a9f42c8758faa8e73fb48cb2e9ae65c090f05371f35bb6f290df70c35"
 ---
 ## 개요
 
@@ -82,11 +82,11 @@ etag: "sha256-d512252a70c695c70dbb74e17434ad61f70209b5fa8db57bf782a1940b5b3ed5"
 - `codebase/frontend/src/components/editor/assistant-panel/assistant-message-error.test.tsx`
 - `codebase/frontend/src/lib/api/integration-error-codes.ts` (통합 화면 에러 코드 매핑, `INTEGRATION_ERROR_CODE_TO_I18N` · `formatIntegrationErrorToast`)
 - `codebase/frontend/src/lib/api/server-error-messages.ts` (공용 코드 해석, `SERVER_ERROR_CODE_TO_I18N` · `resolveServerError` · `serverErrorMessage`)
-- `codebase/frontend/src/lib/api/__tests__/integration-error-codes.test.ts` · `server-error-messages.test.ts`
+- `codebase/frontend/src/lib/api/__tests__/{integration-error-codes,server-error-messages}.test.ts`
 - `codebase/backend/src/repo-guards/__tests__/server-message-language.spec.ts` (영문으로 옮긴 범위의 한국어 응답 문구 가드)
 - `codebase/backend/src/repo-guards/__tests__/server-message-language-guard.ts` (가드 판정과 대조 범위 `SCANNED_PATHS`)
 - `codebase/backend/src/modules/auth/auth-error-bodies.ts` (인증 모듈 에러 본문의 코드별 고정 영문 `AUTH_ERROR_BODIES`)
-- `codebase/backend/src/modules/workflow-assistant/workflow-assistant-stream-errors.ts` · `workflow-assistant-stream-errors.spec.ts` (어시스턴트 SSE `error` 이벤트의 코드별 고정 영문)
+- `codebase/backend/src/modules/workflow-assistant/workflow-assistant-stream-errors.{ts,spec.ts}` (어시스턴트 SSE `error` 이벤트의 코드별 고정 영문)
 - `codebase/frontend/src/lib/i18n/__tests__/backend-labels.test.ts` (SOP 도구 실행기 코드 대조 · 문장 검사)
 - `codebase/frontend/src/lib/i18n/__tests__/sop-tool-codes-source.ts` (백엔드 코드 표와 분류 유니온을 원문에서 읽는 테스트 도우미)
 - `codebase/frontend/src/components/editor/run-results/sop-trace/sop-trace-labels.ts` (분류 · 짧은 표기 표 `ERROR_CLASS` · `TOOL_CODE`)
@@ -94,7 +94,7 @@ etag: "sha256-d512252a70c695c70dbb74e17434ad61f70209b5fa8db57bf782a1940b5b3ed5"
 - `codebase/frontend/src/lib/i18n/procedure-book-check-labels.ts` (승인 검증 문구, `PROCEDURE_BOOK_CHECK_KO` · `translateProcedureBookCheckIssue`)
 - `codebase/frontend/src/lib/i18n/procedure-book-definition-labels.ts` (절차집 형식 에러 문구, `PROCEDURE_BOOK_DEFINITION_KO` · `translateProcedureBookDefinitionError`)
 - `codebase/frontend/src/lib/i18n/korean-template.ts` (절차집 두 표에서 문장을 골라 값을 끼우는 `fillKoreanTemplate`)
-- `codebase/frontend/src/lib/i18n/__tests__/procedure-book-check-labels.test.ts` · `procedure-book-definition-labels.test.ts`
+- `codebase/frontend/src/lib/i18n/__tests__/{procedure-book-check-labels,procedure-book-definition-labels}.test.ts`
 - `codebase/frontend/src/lib/websocket/execution-event-payload.ts` (`extractNodeErrorCode`)
 - `codebase/frontend/src/lib/stores/execution-store.ts` (노드 결과의 `errorCode`)
 - `codebase/frontend/src/components/editor/run-results/__tests__/node-error-localization.test.tsx`
