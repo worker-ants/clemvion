@@ -6,8 +6,9 @@ import { Client } from 'pg';
 import { createDbClient } from './helpers/db';
 
 /**
- * e2e: 워크스페이스 · 워크플로우 범위 참조 열아홉을 DB 의 복합 FK 가 막는다(V134~V147, NERV Task `CLE-T-QTRRE6`. 알림 규칙의
- * 절차집은 V162 · V163, NERV Task `CLE-T-4ZCVS4`. 보강함 처리 기록의 절차집은 V164, NERV Task `CLE-T-QD1FF9`).
+ * e2e: 워크스페이스 · 워크플로우 범위 참조(`SCOPED_FKS`)를 DB 의 복합 FK 가 막는다(V134~V147, NERV Task `CLE-T-QTRRE6`. 알림 규칙의
+ * 절차집은 V162 · V163, NERV Task `CLE-T-4ZCVS4`. 보강함 처리 기록의 절차집은 V164, NERV Task `CLE-T-QD1FF9`. SOP 시나리오와 시나리오 실행의 절차집은
+ * V166, NERV Task `CLE-T-SQXE4V`).
  * 근거: [데이터 모델 개요 「워크스페이스 범위 참조를 복합 FK 로도 막는다」](CLE-PLAT-DATA#워크스페이스-범위-참조를-복합-fk-로도-막는다)
  *
  * 저장 시점 검사(`assertReferenceInScope` 등)가 첫 방어선이고 이 파일은 그 뒤의 DB 층만 본다. 서비스를 거치지 않는
@@ -97,6 +98,28 @@ const SCOPED_FKS: readonly ScopedFk[] = [
     row: 'inboxItem',
     target: 'procedureBook',
     key: 'trace_event_id',
+    addedAfterV134: true,
+  },
+  {
+    child: 'sop_scenario',
+    column: 'procedure_book_id',
+    parent: 'procedure_book',
+    scope: 'workspace_id',
+    name: 'fk_sop_scenario_procedure_book_id',
+    onDelete: 'CASCADE',
+    row: 'scenario',
+    target: 'procedureBook',
+    addedAfterV134: true,
+  },
+  {
+    child: 'sop_scenario_run',
+    column: 'procedure_book_id',
+    parent: 'procedure_book',
+    scope: 'workspace_id',
+    name: 'fk_sop_scenario_run_procedure_book_id',
+    onDelete: 'CASCADE',
+    row: 'scenarioRun',
+    target: 'procedureBook',
     addedAfterV134: true,
   },
   {
@@ -290,6 +313,8 @@ function ids(suffix: 'a' | 'b') {
     execution: id('cf000000'),
     // 추적 이벤트 번호다. FK 가 없어 이벤트 행 없이도 넣을 수 있다
     inboxItem: suffix === 'a' ? '9000000000001' : '9000000000002',
+    scenario: id('ce100000'),
+    scenarioRun: id('ce200000'),
     session: id('c9000000'),
     knowledgeBase: id('ca000000'),
     dataset: id('cb000000'),
@@ -332,7 +357,7 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
     }
   }
 
-  /** 워크스페이스 A · B 에 열아홉 참조의 부모와 자식을 같은 범위로 만든다. 호출자가 트랜잭션을 연다. */
+  /** 워크스페이스 A · B 에 범위 참조마다 부모와 자식을 같은 범위로 만든다. 호출자가 트랜잭션을 연다. */
   async function seed(): Promise<void> {
     await db.query(
       `INSERT INTO "user" (id, email, name) VALUES ($1, 'composite-fk@e2e.test', 'composite-fk')`,
@@ -393,6 +418,14 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
       await db.query(
         `INSERT INTO sop_inbox_item (trace_event_id, execution_id, procedure_book_id, workspace_id) VALUES ($1, $2, $3, $4)`,
         [w.inboxItem, w.execution, w.procedureBook, w.workspace],
+      );
+      await db.query(
+        `INSERT INTO sop_scenario (id, workspace_id, procedure_book_id, name, definition, created_by, updated_by) VALUES ($1, $2, $3, 'scenario', '{}', $4, $4)`,
+        [w.scenario, w.workspace, w.procedureBook, USER],
+      );
+      await db.query(
+        `INSERT INTO sop_scenario_run (id, workspace_id, procedure_book_id, draft_revision, model_config_id, model, requested_by) VALUES ($1, $2, $3, 1, $4, 'gpt', $5)`,
+        [w.scenarioRun, w.workspace, w.procedureBook, w.modelConfig, USER],
       );
       await db.query(
         `INSERT INTO workflow_assistant_session (id, workspace_id, workflow_id, user_id, llm_config_id) VALUES ($1, $2, $3, $4, $5)`,
@@ -465,7 +498,7 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
     );
   });
 
-  it('열아홉 참조마다 복합 FK 하나만 있고 컬럼 · 참조 · 삭제 동작 · SET NULL 컬럼 · 검증 여부가 맞다', async () => {
+  it('범위 참조마다 복합 FK 하나만 있고 컬럼 · 참조 · 삭제 동작 · SET NULL 컬럼 · 검증 여부가 맞다', async () => {
     const { rows } = await db.query<{
       conname: string;
       child: string;
@@ -643,6 +676,14 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
       cascaded.fk_alert_rule_procedure_book_id = await gone(
         'alert_rule',
         B.sopAlertRule,
+      );
+      cascaded.fk_sop_scenario_procedure_book_id = await gone(
+        'sop_scenario',
+        B.scenario,
+      );
+      cascaded.fk_sop_scenario_run_procedure_book_id = await gone(
+        'sop_scenario_run',
+        B.scenarioRun,
       );
       // B 의 처리 기록은 위에서 워크플로우를 지울 때 실행과 함께 지워졌다. 절차집만의 연쇄는 A 에서 본다
       await db.query('DELETE FROM procedure_book WHERE id = $1', [

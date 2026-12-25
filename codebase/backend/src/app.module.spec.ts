@@ -53,6 +53,9 @@ import { WorkflowTestDataset } from './modules/workflow-test-datasets/entities/w
 import { ProcedureBook } from './modules/sop/procedure-books/entities/procedure-book.entity';
 import { ProcedureBookVersion } from './modules/sop/procedure-books/entities/procedure-book-version.entity';
 import { SopInboxItem } from './modules/sop/inbox/sop-inbox-item.entity';
+import { SopScenario } from './modules/sop/scenarios/sop-scenario.entity';
+import { SopScenarioResult } from './modules/sop/scenarios/sop-scenario-result.entity';
+import { SopScenarioRun } from './modules/sop/scenarios/sop-scenario-run.entity';
 import { SopToolLedgerEntry } from './modules/sop/tool/sop-tool-call.entity';
 import { SopTraceEventEntry } from './modules/sop/trace/sop-trace-event.entity';
 
@@ -104,6 +107,9 @@ const REQUIRED_ENTITIES = [
   SopToolLedgerEntry,
   SopTraceEventEntry,
   SopInboxItem,
+  SopScenario,
+  SopScenarioRun,
+  SopScenarioResult,
 ];
 
 describe('AppModule — root entities registration guard', () => {

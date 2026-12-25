@@ -53,16 +53,7 @@ import {
   type SopScenarioToolCallRecord,
   type SopScenarioToolValueProblem,
 } from './sop-scenario-tools';
-
-/** 시나리오를 도중에 멈춘 이유 */
-export const SOP_SCENARIO_STOP_REASONS = [
-  'tool_value_missing',
-  'tool_value_invalid',
-  'decision_target_missing',
-  'model_error',
-  'internal_error',
-] as const;
-export type SopScenarioStopReason = (typeof SOP_SCENARIO_STOP_REASONS)[number];
+import type { SopScenarioStopReason } from './sop-scenario.types';
 
 export interface SopScenarioStop {
   reason: SopScenarioStopReason;
