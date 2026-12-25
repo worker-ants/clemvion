@@ -241,7 +241,7 @@ export const profile = {
   },
   alerts: {
     title: "알림 규칙",
-    description: "실패율, 실행 시간, LLM 비용, SOP 위반과 도구 호출 실패율 임계치에 대한 알림 규칙을 설정할 수 있어요",
+    description: "실패율, 평균 전체 경과, LLM 비용, SOP 위반과 도구 호출 실패율 임계치에 대한 알림 규칙을 설정할 수 있어요",
     newRule: "새 규칙",
     ruleName: "규칙 이름",
     ruleNamePlaceholder: "예: 결제 실패율 알림",
@@ -267,7 +267,7 @@ export const profile = {
     deleteConfirm: "이 알림 규칙을 삭제할까요?",
     empty: "등록된 알림 규칙이 없어요",
     pageTitle: "알림 규칙",
-    pageDescription: "실패율·실행 시간·LLM 비용, SOP 위반 건수·도구 호출 실패율이 임계값을 넘으면 앱 내 알림을 받아요.",
+    pageDescription: "실패율·평균 전체 경과·LLM 비용, SOP 위반 건수·도구 호출 실패율이 임계값을 넘으면 앱 내 알림을 받아요.",
     createdToast: "알림 규칙을 만들었어요.",
     deletedToast: "규칙을 삭제했어요.",
     createFailedToast: "규칙 생성 실패",

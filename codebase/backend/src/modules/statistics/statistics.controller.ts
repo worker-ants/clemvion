@@ -165,7 +165,7 @@ export class StatisticsController {
   @ApiOperation({
     summary: 'SOP 제품 지표 리포트',
     description:
-      '선택된 기간·절차집의 SOP 에이전트 지표(자동 완결률, 처리 넘김 사유, 도구 호출 실패율 등)와 1단계 위반을 반환합니다. 리포트 명령 report:sop-metrics 와 같은 정의로 계산하고 dry-run 실행은 뺍니다. 집계 구간은 시작 시각을 넣고 끝 시각을 뺍니다. 사용자 지정 기간은 최대 90일이고 workflowId 는 받지 않습니다.',
+      '선택된 기간·절차집의 SOP 지표와 1단계 위반을 반환합니다. dry-run 실행은 빼고 끝 시각은 구간에 넣지 않습니다. 사용자 지정 기간은 최대 90일이고 workflowId 는 받지 않습니다.',
   })
   @ApiOkWrappedResponse(SopMetricsReportDto, {
     description: 'SOP 제품 지표 리포트',

@@ -249,7 +249,7 @@ export const profile: Dict["profile"] = {
   },
   alerts: {
     title: "Alert rules",
-    description: "Set up alert rules for failure rate, execution time, LLM cost, SOP violation, and SOP tool call failure thresholds",
+    description: "Set up alert rules for failure rate, average total elapsed, LLM cost, SOP violation, and SOP tool call failure thresholds",
     newRule: "New rule",
     ruleName: "Rule name",
     ruleNamePlaceholder: "e.g., Payment failure alert",
@@ -275,7 +275,7 @@ export const profile: Dict["profile"] = {
     deleteConfirm: "Delete this alert rule?",
     empty: "No alert rules yet",
     pageTitle: "Alert Rules",
-    pageDescription: "Receive in-app notifications when failure rate, execution time, LLM cost, SOP violations, or the SOP tool call failure rate crosses your thresholds.",
+    pageDescription: "Receive in-app notifications when failure rate, average total elapsed, LLM cost, SOP violations, or the SOP tool call failure rate crosses your thresholds.",
     createdToast: "Alert rule created.",
     deletedToast: "Rule deleted.",
     createFailedToast: "Failed to create rule",

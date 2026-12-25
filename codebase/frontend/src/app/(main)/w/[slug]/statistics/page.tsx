@@ -12,14 +12,10 @@ import {
   type TopWorkflow,
   type NodeStat,
   type LlmUsageSummaryResponse,
-  type SopMetricsReport,
 } from "@/lib/api/statistics";
-import {
-  procedureBooksApi,
-  procedureBooksListQueryKey,
-  PROCEDURE_BOOK_OPTIONS_PARAMS,
-} from "@/lib/api/procedure-books";
-import { SopMetricsPanel } from "@/components/statistics/sop-metrics-panel";
+import { downloadBlob } from "@/components/procedure-book/download-blob";
+import { SopStatisticsTab } from "@/components/statistics/sop-statistics-tab";
+import { useSopStatistics } from "@/components/statistics/use-sop-statistics";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -93,22 +89,7 @@ type StatisticsTab = "runs" | "sop";
 const parseTab = (raw: string | null): StatisticsTab =>
   raw === "sop" ? "sop" : "runs";
 
-/** SOP 통계가 받는 사용자 지정 범위의 상한. 백엔드 `SopStatisticsService` 도 같은 값으로 거른다. */
-const SOP_MAX_RANGE_DAYS = 90;
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /* ---------- helpers ---------- */
-
-function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
 
 function formatDuration(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)}ms`;
@@ -257,7 +238,6 @@ export default function StatisticsPage() {
   const isSop = tab === "sop";
   const [period, setPeriod] = useState<Period>("7d");
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string>("");
-  const [selectedBookId, setSelectedBookId] = useState<string>("");
   // 적용된 custom 범위 (period === "custom" 일 때만 쿼리에 반영).
   const [customStart, setCustomStart] = useState<string>("");
   const [customEnd, setCustomEnd] = useState<string>("");
@@ -280,10 +260,12 @@ export default function StatisticsPage() {
   const rangeReady = period !== "custom" || (!!customStart && !!customEnd);
   // 고른 탭의 집계만 부른다.
   const runsReady = rangeReady && !isSop;
-  const sopRangeTooLong =
-    period === "custom" &&
-    Date.parse(customEnd) - Date.parse(customStart) >
-      SOP_MAX_RANGE_DAYS * DAY_MS;
+  const sop = useSopStatistics({
+    active: isSop,
+    period,
+    range: rangeParams,
+    rangeReady,
+  });
 
   const onTabChange = useCallback(
     (next: string) => {
@@ -317,28 +299,6 @@ export default function StatisticsPage() {
     },
     staleTime: 60_000,
     enabled: !isSop,
-  });
-
-  const { data: books } = useQuery({
-    queryKey: procedureBooksListQueryKey(PROCEDURE_BOOK_OPTIONS_PARAMS),
-    queryFn: () => procedureBooksApi.list(PROCEDURE_BOOK_OPTIONS_PARAMS),
-    staleTime: 60_000,
-    enabled: isSop,
-  });
-
-  const {
-    data: sopReport,
-    isLoading: sopLoading,
-    isError: sopError,
-  } = useQuery<SopMetricsReport>({
-    queryKey: ["statistics-sop", period, selectedBookId, rangeParams],
-    queryFn: () =>
-      statisticsApi.getSopMetrics({
-        period,
-        ...(selectedBookId ? { procedureBookId: selectedBookId } : {}),
-        ...rangeParams,
-      }),
-    enabled: isSop && rangeReady && !sopRangeTooLong,
   });
 
   const {
@@ -480,17 +440,6 @@ export default function StatisticsPage() {
     [period, rangeParams],
   );
 
-  // 화면이 받은 리포트를 그대로 저장한다. 실행 통계의 내보내기 API 는 부르지 않는다.
-  const handleSopExport = useCallback(() => {
-    if (!sopReport) return;
-    downloadBlob(
-      new Blob([JSON.stringify(sopReport, null, 2)], {
-        type: "application/json",
-      }),
-      `sop-metrics-${period}.json`,
-    );
-  }, [sopReport, period]);
-
   /* --- bottleneck detection for node stats --- */
 
   const bottleneckNodeId = useMemo(() => {
@@ -529,11 +478,6 @@ export default function StatisticsPage() {
     );
   }, [selectedWorkflowId, workflows, t]);
 
-  const selectedBookName = selectedBookId
-    ? (books?.items.find((b) => b.id === selectedBookId)?.name ??
-      t("statistics.unknownProcedureBook"))
-    : t("statistics.allProcedureBooks");
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -543,8 +487,8 @@ export default function StatisticsPage() {
           <Button
             variant="outline"
             size="sm"
-            disabled={!sopReport}
-            onClick={handleSopExport}
+            disabled={!sop.report}
+            onClick={sop.exportReport}
           >
             <Download className="mr-2 h-4 w-4" />
             {t("statistics.exportJson")}
@@ -635,10 +579,10 @@ export default function StatisticsPage() {
           <div className="relative">
             {isSop ? (
               <FilterDropdown
-                label={selectedBookName}
+                label={sop.bookName}
                 allLabel={t("statistics.allProcedureBooks")}
-                options={books?.items}
-                onSelect={setSelectedBookId}
+                options={sop.books}
+                onSelect={sop.setBookId}
               />
             ) : (
               <FilterDropdown
@@ -652,25 +596,7 @@ export default function StatisticsPage() {
         </div>
 
         <TabsContent value="sop" className="mt-0">
-          {sopRangeTooLong ? (
-            <p className="text-sm text-[hsl(var(--muted-foreground))]">
-              {t("statistics.sop.rangeTooLong")}
-            </p>
-          ) : sopLoading ? (
-            <div
-              role="status"
-              className="flex items-center justify-center gap-2 py-12 text-sm text-[hsl(var(--muted-foreground))]"
-            >
-              <Loader2 className="h-6 w-6 animate-spin" />
-              {t("statistics.sop.loading")}
-            </div>
-          ) : sopError ? (
-            <p className="text-sm text-[hsl(var(--destructive))]">
-              {t("statistics.sop.loadFailed")}
-            </p>
-          ) : (
-            sopReport && <SopMetricsPanel report={sopReport} />
-          )}
+          <SopStatisticsTab sop={sop} />
         </TabsContent>
 
         <TabsContent value="runs" className="mt-0 space-y-6">

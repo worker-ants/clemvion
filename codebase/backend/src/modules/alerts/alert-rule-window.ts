@@ -17,9 +17,11 @@ export const SOP_ALERT_WINDOW_MAX_MS = 7 * 24 * HOUR_MS;
  * 문자열은 1시간으로 읽는다.
  */
 export function parseIso8601Duration(input: string): number {
-  const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(
-    input,
-  );
+  // 앞보기는 숫자가 하나도 없는 `P` · `PT` · `P1DT` 를 거른다. 0 으로 읽으면 평가 구간이 빈다.
+  const match =
+    /^P(?=\d|T)(?:(\d+)D)?(?:T(?=\d)(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(
+      input,
+    );
   if (!match) return HOUR_MS;
   const [, d, h, m, s] = match;
   const days = Number(d ?? 0);

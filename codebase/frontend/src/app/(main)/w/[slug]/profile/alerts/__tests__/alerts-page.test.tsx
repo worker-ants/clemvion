@@ -71,8 +71,9 @@ async function renderPage() {
 
 const typeSelect = () => screen.getByRole("combobox", { name: "Type" });
 const bookSelect = () => screen.queryByRole("combobox", { name: "Target" });
-const threshold = () =>
-  (screen.getByPlaceholderText("Threshold") as HTMLInputElement).value;
+const thresholdInput = () =>
+  screen.getByPlaceholderText<HTMLInputElement>("Threshold");
+const threshold = () => thresholdInput().value;
 
 async function submit() {
   await act(async () => {
@@ -113,10 +114,12 @@ describe("AlertsPage", () => {
   it("절차집을 비우면 워크스페이스 전체 규칙으로 만든다", async () => {
     await renderPage();
     fireEvent.change(typeSelect(), { target: { value: "sop_violation" } });
+    // 기본값 0 그대로 만들면 생성 뒤 복원이 빠져도 드러나지 않는다
+    fireEvent.change(thresholdInput(), { target: { value: "3" } });
     await submit();
     expect(api.post).toHaveBeenCalledWith("/alerts", {
       type: "sop_violation",
-      threshold: 0,
+      threshold: 3,
       window: "PT1H",
     });
     // 만든 뒤에도 고른 유형의 기본값으로 돌아간다

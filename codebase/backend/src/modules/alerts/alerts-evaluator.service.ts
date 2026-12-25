@@ -284,8 +284,8 @@ export class AlertsEvaluatorService extends WorkerHost implements OnModuleInit {
       })),
     );
 
-    rule.lastTriggeredAt = now;
-    await this.ruleRepository.save(rule);
+    // 규칙은 평가를 시작할 때 읽은 값이다. 통째로 저장하면 그 사이 사용자가 고친 값이 되돌아가고 지운 규칙이 다시 생긴다.
+    await this.ruleRepository.update(rule.id, { lastTriggeredAt: now });
     return recipients.length;
   }
 }

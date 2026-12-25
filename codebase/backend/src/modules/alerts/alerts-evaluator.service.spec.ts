@@ -114,7 +114,7 @@ describe('AlertsEvaluatorService.run', () => {
     buildReport.mockReset();
     ruleRepo = {
       find: jest.fn().mockResolvedValue([]),
-      save: jest.fn().mockImplementation((r: unknown) => r),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
     };
     executionRepo = { createQueryBuilder: jest.fn() };
     llmUsageRepo = { createQueryBuilder: jest.fn() };
@@ -181,7 +181,11 @@ describe('AlertsEvaluatorService.run', () => {
     }>;
     expect(entries).toHaveLength(2);
     expect(entries[0].type).toBe('alert_failure_rate');
-    expect(ruleRepo.save).toHaveBeenCalled();
+    // 평가하는 동안 사용자가 고친 값을 덮지 않도록 발사 시각만 쓴다. 규칙이 지워졌으면 다시 만들지 않는다.
+    expect(ruleRepo.update).toHaveBeenCalledTimes(1);
+    expect(ruleRepo.update).toHaveBeenCalledWith('rule-1', {
+      lastTriggeredAt: new Date('2026-04-16T00:00:00Z'),
+    });
   });
 
   it('does not refire while still in cooldown window', async () => {
@@ -308,9 +312,9 @@ describe('AlertsEvaluatorService.run', () => {
       expect(entry().message).toContain('PT1H');
       expect(entry().message).toContain('6건');
       expect(entry().message).toContain('임계값 0건');
-      expect(ruleRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'rule-1', lastTriggeredAt: NOW }),
-      );
+      expect(ruleRepo.update).toHaveBeenCalledWith('rule-1', {
+        lastTriggeredAt: NOW,
+      });
     });
 
     it('위반이 0건이면 미판정이 있어도 알리지 않는다', async () => {
