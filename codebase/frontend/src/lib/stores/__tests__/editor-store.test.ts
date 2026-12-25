@@ -8,6 +8,7 @@ import {
   vi,
 } from "vitest";
 import type { Node, Edge, Connection } from "@xyflow/react";
+import { EdgeChangeset } from "@xyflow/react";
 import { useNodeDefinitionsStore } from "@/lib/stores/node-definitions-store";
 import type { NodeDefinition } from "@/lib/node-definitions";
 
@@ -349,6 +350,23 @@ describe("useEditorStore", () => {
       });
       useEditorStore.getState().removeEdge("body1");
       const c = useEditorStore.getState().nodes.find((n) => n.id === "c");
+      expect((c?.data as Record<string, unknown>)?.containerId ?? null).toBeNull();
+    });
+
+    it("onEdgesChange 의 remove 로 body 엣지를 지워도 자식의 containerId 를 재도출한다", () => {
+      useEditorStore.setState({
+        nodes: [
+          makeNode("la", { data: { type: "loop", label: "LoopA" } }),
+          makeNode("c", { data: { type: "action", label: "C", containerId: "la" } }),
+        ],
+        edges: [
+          { id: "body1", source: "la", target: "c", sourceHandle: "body", targetHandle: "in", type: "custom" },
+        ],
+      });
+      useEditorStore.getState().onEdgesChange(new EdgeChangeset([{ type: "remove", id: "body1" }]));
+      const state = useEditorStore.getState();
+      expect(state.edges).toHaveLength(0);
+      const c = state.nodes.find((n) => n.id === "c");
       expect((c?.data as Record<string, unknown>)?.containerId ?? null).toBeNull();
     });
 

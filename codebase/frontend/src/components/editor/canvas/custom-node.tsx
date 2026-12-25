@@ -1,7 +1,13 @@
 "use client";
 
 import { memo, useEffect, useMemo } from "react";
-import { Handle, Position, useStore, useUpdateNodeInternals } from "@xyflow/react";
+import {
+  Handle,
+  Position,
+  useNodesStore,
+  useUpdateNodeInternals,
+  useViewportStore,
+} from "@xyflow/react";
 import type { NodeProps, Node } from "@xyflow/react";
 import { AlertTriangle, Unplug, X } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
@@ -42,7 +48,7 @@ type CustomNodeData = {
 
 type CustomNodeType = Node<CustomNodeData, "custom">;
 
-// useStore with a boolean selector: only re-renders when crossing the 50% zoom threshold.
+// useViewportStore with a boolean selector: only re-renders when crossing the 50% zoom threshold.
 // useViewport() would re-render on every pan/zoom change, which is expensive with many nodes.
 const zoomSelector = (s: { transform: number[] }) => s.transform[2] >= 0.5;
 
@@ -98,12 +104,12 @@ function CustomNodeComponent({ id, data, selected }: NodeProps<CustomNodeType>) 
   const containerId =
     (data as Record<string, unknown>).containerId as string | null | undefined;
   // Look up the container's label so the badge stays in sync with renames.
-  // useStore subscribes only when the looked-up label string changes, keeping
+  // useNodesStore re-renders only when the looked-up label string changes, keeping
   // re-renders cheap even for very large canvases.
-  const containerLabel = useStore((s: { nodes: Array<{ id: string; data: { label?: string } }> }) => {
+  const containerLabel = useNodesStore((s) => {
     if (!containerId) return null;
     const found = s.nodes.find((n) => n.id === containerId);
-    return found ? (found.data.label ?? null) : null;
+    return (found?.data.label as string | undefined) ?? null;
   });
   const outputs = useMemo(
     () => resolveDynamicPorts(data.type, data.config, getNodeDefinition(data.type)),
@@ -128,7 +134,7 @@ function CustomNodeComponent({ id, data, selected }: NodeProps<CustomNodeType>) 
   }, [outputKey, id, updateNodeInternals]);
 
   const nodeStatus = useExecutionStore((s) => s.nodeStatuses.get(id));
-  const showSummary = useStore(zoomSelector);
+  const showSummary = useViewportStore(zoomSelector);
 
   // §5.4 노드 삭제 버튼 — 호버/선택 시 노드 우상단에 나타나는 ✕ 어포던스.
   // Manual Trigger 는 삭제 불가(§9.2)라 버튼을 숨기고, 워크플로우 실행 중에는

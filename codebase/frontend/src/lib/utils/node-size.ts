@@ -1,7 +1,7 @@
 /**
  * React Flow 노드에서 **측정된** width/height 를 꺼낸다.
  *
- * @xyflow/react v12 에서는 노드가 DOM 에 렌더링된 후 `measured.width` /
+ * @xyflow/react 에서는 노드가 DOM 에 렌더링된 후 `measured.width` /
  * `measured.height` 필드가 채워진다. 동시에 `node.width` / `node.height` 는
  * 사용자가 노드를 만들 때 힌트로 직접 지정할 수 있는 이니셜 값으로 남아
  * 있다. 어시스턴트가 layout 계산에 쓸 때는:

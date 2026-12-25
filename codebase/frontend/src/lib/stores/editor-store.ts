@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import type { Node, Edge, OnNodesChange, OnEdgesChange, Connection } from "@xyflow/react";
-import { applyNodeChanges, applyEdgeChanges, addEdge, reconnectEdge } from "@xyflow/react";
+import { NodeChangeset, addEdge, reconnectEdge } from "@xyflow/react";
 import { toast } from "sonner";
 import {
   evaluateGraphWarningRulesForGraph,
@@ -777,7 +777,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   onNodesChange: (changes) => {
     set((state) => {
       // Filter out remove changes for manual_trigger nodes
-      const filteredChanges = changes.filter((change) => {
+      const filteredChanges = changes.toArray().filter((change) => {
         if (change.type === "remove") {
           const node = state.nodes.find((n) => n.id === change.id);
           if (node?.data?.type === "manual_trigger") return false;
@@ -796,7 +796,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       if (removedIds.size > 0) {
         const snapshot = { nodes: [...state.nodes], edges: [...state.edges] };
         const newStack = [...state.undoStack, snapshot].slice(-MAX_UNDO);
-        const remainingNodes = applyNodeChanges(filteredChanges, state.nodes);
+        const remainingNodes = new NodeChangeset(filteredChanges).applyTo(state.nodes);
         const remainingEdges = state.edges.filter(
           (e) => !removedIds.has(e.source) && !removedIds.has(e.target),
         );
@@ -816,7 +816,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       }
 
       return {
-        nodes: applyNodeChanges(filteredChanges, state.nodes),
+        nodes: new NodeChangeset(filteredChanges).applyTo(state.nodes),
         isDirty: true,
       };
     });
@@ -824,12 +824,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   onEdgesChange: (changes) => {
     set((state) => {
-      const nextEdges = applyEdgeChanges(changes, state.edges);
+      const nextEdges = changes.applyTo(state.edges);
       // Edge removal can leave a node without any wire that justifies its
       // containerId — re-derive so the assignment stays in lock-step with
       // the visible wiring. (Add changes don't need this; onConnect handles
       // them and applies propagation at insert time.)
-      const hasRemove = changes.some((c) => c.type === "remove");
+      const hasRemove = changes.getByType("remove").length > 0;
       const nextNodes = hasRemove
         ? deriveContainerAssignments(state.nodes, nextEdges)
         : state.nodes;

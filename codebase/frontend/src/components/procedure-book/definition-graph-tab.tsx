@@ -14,11 +14,11 @@ import {
   useReactFlow,
   type Edge,
   type EdgeMouseHandler,
-  type NodeChange,
+  type NodeChangeset,
   type NodeMouseHandler,
   type OnConnectEnd,
 } from "@xyflow/react";
-import { FIT_VIEW_OPTIONS, MAX_ZOOM, MIN_ZOOM, ZoomControls } from "@/components/editor/canvas/zoom-controls";
+import { CANVAS_V12_COMPAT_PROPS, FIT_VIEW_OPTIONS, MAX_ZOOM, MIN_ZOOM, ZoomControls } from "@/components/editor/canvas/zoom-controls";
 import { useStableItems } from "@/lib/hooks/use-stable-items";
 import { useT } from "@/lib/i18n";
 import { isEditableTarget } from "@/lib/utils/is-editable-target";
@@ -157,11 +157,8 @@ function GraphTabBody({ definition, issues, actions, formKey, onOpenInTab }: Def
     setConnect(null);
   }, [setSelection]);
 
-  const onNodesChange = useCallback((changes: NodeChange<GraphFlowNode>[]) => {
-    const moves = changes.filter(
-      (change): change is Extract<NodeChange<GraphFlowNode>, { type: "position" }> =>
-        change.type === "position" && change.position !== undefined,
-    );
+  const onNodesChange = useCallback((changes: NodeChangeset<GraphFlowNode>) => {
+    const moves = changes.getByType("position").filter((change) => change.position !== undefined);
     if (moves.length === 0) return;
     setDragged((prev) => {
       const out = new Map(prev);
@@ -289,6 +286,7 @@ function GraphTabBody({ definition, issues, actions, formKey, onOpenInTab }: Def
             deleteKeyCode={null}
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
+            {...CANVAS_V12_COMPAT_PROPS}
             fitView
             fitViewOptions={FIT_VIEW_OPTIONS}
             proOptions={{ hideAttribution: true }}

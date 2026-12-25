@@ -5,15 +5,17 @@ import { useEditorStore } from "@/lib/stores/editor-store";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { useExecutionStore } from "@/lib/stores/execution-store";
 
-// ReactFlow 의 Handle/useStore/useUpdateNodeInternals 는 실제 <ReactFlow>
+// ReactFlow 의 Handle/useNodesStore/useViewportStore/useUpdateNodeInternals 는 실제 <ReactFlow>
 // 인스턴스를 요구한다 (Provider 만으로는 알 수 없는 node id 에 대해
 // updateNodeInternals 가 무한 ref 갱신 루프를 일으킴). 본 테스트의 관심사는
 // graph-warning 배지뿐이므로 그 hook/컴포넌트를 가볍게 stub 한다.
 vi.mock("@xyflow/react", () => ({
   Handle: () => null,
   Position: { Left: "left", Right: "right" },
-  useStore: (selector: (s: { transform: number[]; nodes: unknown[] }) => unknown) =>
-    selector({ transform: [0, 0, 1], nodes: [] }),
+  useViewportStore: (selector: (s: { transform: number[] }) => unknown) =>
+    selector({ transform: [0, 0, 1] }),
+  useNodesStore: (selector: (s: { nodes: unknown[] }) => unknown) =>
+    selector({ nodes: [] }),
   useUpdateNodeInternals: () => () => {},
 }));
 
