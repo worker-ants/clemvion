@@ -18,7 +18,7 @@ import { rawValue } from '../runner/sop-values';
 import type {
   SopGoldenExpect,
   SopGoldenExpectedCase,
-} from './sop-golden-scenario';
+} from './sop-golden-expect';
 
 export interface SopGoldenFailure {
   /** `cases[0].collected.주문번호.source` 같은 경로 */
@@ -153,7 +153,7 @@ function normalizeOffered(map: Record<string, readonly unknown[]>): string {
  * 2. 요청 건의 현재 절차
  * 3. 마친 절차
  */
-function judgedProcedure(item: SopCase): string | null {
+export function judgedProcedure(item: SopCase): string | null {
   const declined =
     item.handoff?.reason === 'unavailable'
       ? item.handoff.detail.procedureId
