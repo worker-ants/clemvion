@@ -29,8 +29,8 @@ type EmailPart = 'subject' | 'text';
 const MESSAGE_ID_DOMAIN = 'sop.clemvion';
 
 /**
- * 받는 주소. 고정 주소와 출처가 `api` 인 입력만 쓴다. 고객이 적었거나 모델이 만든 주소로는 보내지 않는다.
- * 값이 없는 선택 입력은 빼고 같은 주소는 하나로 줄인다.
+ * 받는 주소. 고정 주소와 조회 응답에서 읽은 입력만 쓴다. 고객이 적었거나 모델이 만든 주소로는 보내지 않는다. 고객이 적은
+ * 주소는 조회로 확인돼 출처가 `api` 가 됐어도 쓰지 않는다. 값이 없는 선택 입력은 빼고 같은 주소는 하나로 줄인다.
  */
 function buildRecipients(
   binding: EmailBinding,
@@ -45,7 +45,7 @@ function buildRecipients(
     }
     const resolved = resolveValueExpression(expression, ctx);
     if (resolved.kind === 'absent') continue;
-    if (ctx.inputSources?.[field] !== 'api') {
+    if (!ctx.responseInputs?.has(field)) {
       throw new SopBindingInputError(field, 'recipient_source');
     }
     if (!isEmailRecipient(resolved.value)) {

@@ -351,7 +351,7 @@ export const procedureBooks: Dict["procedureBooks"] = {
     emailRequest: "Email",
     emailTo: "Recipients",
     emailToHint:
-      "Enter a fixed address or pick a contract input. An input is used only when its value was looked up through an API. Mail is never sent to an address the customer typed or the model wrote",
+      "Enter a fixed address or pick a contract input. An input is used only when its value was read from a lookup response. An address the customer typed is never used, even after a lookup confirms it",
     emailRecipient: "Recipient {{index}}",
     emailAddRecipient: "Add recipient",
     emailRemoveRecipient: "Remove recipient {{index}}",

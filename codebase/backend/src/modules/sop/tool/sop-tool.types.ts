@@ -34,6 +34,11 @@ export interface SopActionKey {
 export interface SopToolArg {
   value: unknown;
   source: SopValueSource;
+  /**
+   * 읽기 계약의 응답에서 읽은 값인가. 고객이 적은 값이 조회로 확인돼 출처가 `api` 가 된 것에는 없다. 이메일 바인딩의 받는
+   * 주소는 이 표시가 있는 `api` 값만 쓴다.
+   */
+  fromResponse?: true;
 }
 
 export interface SopToolCall {

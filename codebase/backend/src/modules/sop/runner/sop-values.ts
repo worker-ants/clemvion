@@ -6,8 +6,10 @@
 import type { ProcedureBookNeed } from '../book';
 import {
   STRICT_VALUE_SOURCES,
+  type SopCallArg,
   type SopCaseValue,
   type SopPendingActionParam,
+  type SopResponseMark,
   type SopShownActionParam,
   type SopValueSource,
 } from './sop-runner.types';
@@ -21,7 +23,7 @@ export function rawValue(entry: SopCaseValue | SopPendingActionParam): unknown {
   return (entry as { value?: unknown }).value;
 }
 
-/** 이름마다 값과 출처. 실행 인자 · 넘김 결과 · 추적의 인자 모양이고 내부용 값도 그대로 싣는다({@link rawValue}). */
+/** 이름마다 값과 출처. 넘김 결과 · 추적의 인자 모양이고 내부용 값도 그대로 싣는다({@link rawValue}). */
 export function rawValues(
   entries: Record<string, SopCaseValue | SopPendingActionParam>,
 ): Record<string, { value: unknown; source: SopValueSource }> {
@@ -31,6 +33,43 @@ export function rawValues(
       { value: rawValue(entry), source: entry.source },
     ]),
   );
+}
+
+/** 보류 action 의 값을 실행기 인자로 바꾼다. {@link rawValues} 와 달리 응답에서 읽은 값의 표시를 함께 싣는다. */
+export function callArgs(
+  params: Record<string, SopPendingActionParam>,
+): Record<string, SopCallArg> {
+  return Object.fromEntries(
+    Object.entries(params).map(([name, param]) => [name, callArg(param)]),
+  );
+}
+
+/** 요청 건 값이나 보류 action 값 하나를 실행기 인자로 바꾼다. */
+export function callArg(
+  entry: SopCaseValue | SopPendingActionParam,
+): SopCallArg {
+  return {
+    value: rawValue(entry),
+    source: entry.source,
+    ...responseMark(entry),
+  };
+}
+
+/** `tool_call` 추적에 싣는 인자. 값과 출처만 남긴다. */
+export function tracedArgs(
+  args: Record<string, SopCallArg>,
+): Record<string, { value: unknown; source: SopValueSource }> {
+  return Object.fromEntries(
+    Object.entries(args).map(([name, { value, source }]) => [
+      name,
+      { value, source },
+    ]),
+  );
+}
+
+/** 응답에서 읽은 값의 표시만 옮긴다. 표시가 없으면 칸을 만들지 않는다. */
+export function responseMark(entry: SopResponseMark): SopResponseMark {
+  return entry.fromResponse ? { fromResponse: true } : {};
 }
 
 /**
@@ -61,7 +100,8 @@ function shownActionParams(
   const result: Record<string, SopShownActionParam> = {};
   for (const [name, param] of Object.entries(params)) {
     if (param.internal !== true) {
-      result[name] = param;
+      const { fromResponse: _mark, ...shownParam } = param;
+      result[name] = shownParam;
       continue;
     }
     const row = shownPickedRow(param.pickedRow);

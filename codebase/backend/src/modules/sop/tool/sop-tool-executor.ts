@@ -460,9 +460,7 @@ export class SopToolExecutor {
         {
           inputFields: new Set(Object.keys(tool.input)),
           input: checked.input,
-          inputSources: Object.fromEntries(
-            Object.entries(call.args).map(([name, arg]) => [name, arg.source]),
-          ),
+          responseInputs: responseInputNames(call.args),
           principalUserId: principal?.userId ?? null,
         },
         { write, actionKey: call.actionKey },
@@ -852,6 +850,15 @@ export class SopToolExecutor {
 
 /** 출력 규격에 맞은 응답. */
 type MappedOutput = Extract<ToolOutputMapping, { ok: true }>;
+
+/** 읽기 계약의 응답에서 읽은 인자의 이름. 표시는 턴 처리가 붙이고, 출처가 `api` 가 아니면 표시가 있어도 세지 않는다. */
+function responseInputNames(args: SopToolCall['args']): ReadonlySet<string> {
+  return new Set(
+    Object.keys(args).filter(
+      (name) => args[name].source === 'api' && args[name].fromResponse === true,
+    ),
+  );
+}
 
 /** 실행 층에 넘길 실행 문맥. 쓰기 주 호출은 바인딩 어댑터의 `mainWriteContext` 를 더한다. */
 function opContextOf(call: SopToolCall): OpContext {

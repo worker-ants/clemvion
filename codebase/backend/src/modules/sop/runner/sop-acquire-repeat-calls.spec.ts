@@ -445,7 +445,11 @@ describe('값 획득 한 번 안에서 여러 값이 같은 조회를 쓰는 경
       value: 'ITEM-2',
       internal: true,
     });
-    expect(item.values['상품명']).toEqual({ value: '양말', source: 'api' });
+    expect(item.values['상품명']).toEqual({
+      value: '양말',
+      source: 'api',
+      fromResponse: true,
+    });
     expect(counts(env)).toEqual({ lookups: 1, picks: 1 });
   });
 

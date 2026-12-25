@@ -155,7 +155,8 @@ An email binding sends one message. You enter only the recipients, subject, and 
 - The subject and the body are each a single value. You cannot insert an input value in the middle of a sentence.
 - Nothing is sent if the subject or body value is empty. The approval check reports an error if you map an optional input to the subject or body.
 - Each recipient field takes one address in the `name@domain` form. Display names are not allowed.
-- A contract input used as a recipient is sent to only when another tool looked up its value through an API. Mail is never sent to an address the customer typed or the model wrote.
+- A contract input used as a recipient is sent to only when its value was read from the response of a read contract. An address the customer typed is never used, even after a lookup confirms it. Mail is never sent to an address the model wrote either.
+- To write to a member, put the email address in the output of a read contract and have the procedure pass that value to the recipient input. Do not use a response field that returns the value you looked up with. Mail could then go to an address the customer typed.
 - You cannot pick Customer ID as a recipient.
 - An optional input with no value is left out of the recipients, and a repeated address is used once. If no address remains, nothing is sent.
 - The result has `messageId`, `accepted`, and `rejected`. If some recipients are rejected, the call succeeds. If all are rejected, it fails.

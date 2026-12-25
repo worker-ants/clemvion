@@ -33,7 +33,7 @@ import type { SopToolContracts } from './sop-tool-contracts';
 import { SopToolExecutor } from './sop-tool-executor';
 import { idempotencyKeyOf } from './sop-tool-keys';
 import type { SopToolLedger } from './sop-tool-ledger';
-import type { SopToolCall, SopToolResult } from './sop-tool.types';
+import type { SopToolArg, SopToolCall, SopToolResult } from './sop-tool.types';
 
 setEnvForEach({ ALLOW_PRIVATE_HOST_TARGETS: 'true' });
 
@@ -171,7 +171,7 @@ function call(overrides: Partial<SopToolCall>): SopToolCall {
     bookVersionId: 'v-1',
     contractId: 'notify.customer',
     args: {
-      ...args({ 이메일: 'kim@example.com' }, 'api'),
+      이메일: { value: 'kim@example.com', source: 'api', fromResponse: true },
       ...args({ 내용: BODY_TEXT }, 'llm-composed'),
     },
     principal: null,
@@ -216,7 +216,7 @@ function recipients(server: FakeSmtpServer): string[] {
 }
 
 describe('SopToolExecutor — 이메일 바인딩', () => {
-  it('출처가 api 인 주소로 한 통만 보내고 결과를 매핑한다', async () => {
+  it('조회 응답에서 읽은 주소로 한 통만 보내고 결과를 매핑한다', async () => {
     const server = await smtp();
     const { executor, ledger } = setup(emailVia(server));
     const result = await executor.call(call({}));
@@ -248,14 +248,21 @@ describe('SopToolExecutor — 이메일 바인딩', () => {
     });
   });
 
-  it.each(['user', 'user-classified', 'llm-composed'] as const)(
-    '출처가 %s 인 주소로는 보내지 않고 호출 기록도 남기지 않는다',
-    async (source) => {
+  it.each<[string, Omit<SopToolArg, 'value'>]>([
+    ['고객이 적은', { source: 'user' }],
+    ['조회로 확인됐지만 응답에서 읽지 않은', { source: 'api' }],
+    ['고객의 말을 분류한', { source: 'user-classified' }],
+    ['앞선 처리의 출력인', { source: 'previous-output', fromResponse: true }],
+    ['모델이 만든', { source: 'llm-composed' }],
+    ['기본값인', { source: 'default' }],
+  ])(
+    '%s 주소로는 보내지 않고 호출 기록도 남기지 않는다',
+    async (_label, origin) => {
       const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
       const server = await smtp();
       const { executor, ledger, run } = setup(emailVia(server));
       const sent = call({});
-      sent.args.이메일 = { value: 'kim@example.com', source };
+      sent.args.이메일 = { value: 'kim@example.com', ...origin };
       expect(failureOf(await executor.call(sent))).toEqual({
         errorClass: 'invalid_input',
         code: 'SOP_TOOL_INVALID_INPUT',

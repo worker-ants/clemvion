@@ -154,6 +154,7 @@ describe.each(CLAIM_PROCEDURES)(
       expect(item.values['품목코드']).toEqual({
         value: `${ORDER_ID}-02`,
         source: 'api',
+        fromResponse: true,
         internal: true,
         pickedRow: SOCKS_SHOWN,
       });
@@ -192,6 +193,7 @@ describe.each(CLAIM_PROCEDURES)(
       expect(item.values['품목코드']).toEqual({
         value: `${ORDER_ID}-02`,
         source: 'api',
+        fromResponse: true,
         internal: true,
         pickedRow: SOCKS_SHOWN,
       });

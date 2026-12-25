@@ -3,7 +3,6 @@ import type {
   ProcedureBookBinding,
   ValueExpression,
 } from '../book';
-import type { SopValueSource } from './sop-tool.types';
 
 /**
  * 바인딩 값 식 풀이. 정본은 NERV `CLE-SOP-TOOL-STEPS` 「값 식」 · 「배열 · 객체 입력」이다.
@@ -41,8 +40,8 @@ export interface ValueExpressionContext {
   inputFields: ReadonlySet<string>;
   /** 규격 검사를 통과한 인자 값. 값이 없는 선택 입력은 키가 없다. */
   input: Readonly<Record<string, unknown>>;
-  /** 인자마다의 값 출처. 이메일의 받는 주소가 본다. 없으면 출처를 모르는 값이라 받는 주소로 쓰지 않는다. */
-  inputSources?: Readonly<Record<string, SopValueSource | undefined>>;
+  /** 읽기 계약의 응답에서 읽은 인자의 이름. 이메일의 받는 주소는 여기 든 입력만 쓴다. 없으면 하나도 없는 것이다. */
+  responseInputs?: ReadonlySet<string>;
   principalUserId: string | null;
 }
 

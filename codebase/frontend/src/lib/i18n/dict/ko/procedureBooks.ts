@@ -347,7 +347,7 @@ export const procedureBooks = {
     emailRequest: "이메일",
     emailTo: "받는 주소",
     emailToHint:
-      "고정 주소를 쓰거나 계약 입력을 골라요. 계약 입력은 API 로 조회한 값일 때만 보내요. 고객이 적었거나 모델이 만든 주소로는 보내지 않아요",
+      "고정 주소를 쓰거나 계약 입력을 골라요. 계약 입력은 조회 응답에서 읽은 값일 때만 보내요. 고객이 적은 주소는 조회로 확인했어도 쓰지 않아요",
     emailRecipient: "받는 주소 {{index}}",
     emailAddRecipient: "받는 주소 추가",
     emailRemoveRecipient: "받는 주소 {{index}} 빼기",

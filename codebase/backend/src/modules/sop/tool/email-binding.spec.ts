@@ -2,7 +2,6 @@ import type { EmailOpTarget } from '../../../nodes/integration/_ops/integration-
 import type { BindingTargetOptions } from './binding-adapter';
 import { type EmailBinding, emailBindingAdapter } from './email-binding';
 import { idempotencyKeyOf } from './sop-tool-keys';
-import type { SopValueSource } from './sop-tool.types';
 import {
   SopBindingInputError,
   SopBindingInvalidError,
@@ -21,14 +20,12 @@ const write: BindingTargetOptions = { write: true, actionKey };
 
 function ctx(
   input: Record<string, unknown>,
-  source: SopValueSource = 'api',
+  fromResponse = true,
 ): ValueExpressionContext {
   return {
     inputFields: new Set(['이메일', '제목', '내용', '수량', '동의']),
     input,
-    inputSources: Object.fromEntries(
-      Object.keys(input).map((name) => [name, source]),
-    ),
+    responseInputs: new Set(fromResponse ? Object.keys(input) : []),
     principalUserId: 'member@shop.example',
   };
 }
@@ -115,7 +112,7 @@ describe('emailBindingAdapter', () => {
       expect(
         messageOf(
           { subject: '$input.제목', text: '$input.수량' },
-          ctx({ 제목: '취소\r\nBcc: x@evil.example\n끝', 수량: 3 }, 'user'),
+          ctx({ 제목: '취소\r\nBcc: x@evil.example\n끝', 수량: 3 }, false),
         ),
       ).toMatchObject({ subject: '취소 Bcc: x@evil.example 끝', text: '3' });
       expect(messageOf({ subject: 7, text: false })).toMatchObject({
@@ -126,8 +123,7 @@ describe('emailBindingAdapter', () => {
 
     it('본문의 줄바꿈은 그대로 둔다', () => {
       expect(
-        messageOf({ text: '$input.내용' }, ctx({ 내용: '가\n나' }, 'user'))
-          .text,
+        messageOf({ text: '$input.내용' }, ctx({ 내용: '가\n나' }, false)).text,
       ).toBe('가\n나');
     });
 
@@ -155,34 +151,26 @@ describe('emailBindingAdapter', () => {
   });
 
   describe('받는 주소', () => {
-    it('출처가 api 인 입력만 쓴다', () => {
+    it('조회 응답에서 읽은 입력을 쓴다', () => {
       expect(
-        messageOf(
-          { to: ['$input.이메일'] },
-          ctx({ 이메일: 'kim@example.com' }, 'api'),
-        ).to,
+        messageOf({ to: ['$input.이메일'] }, ctx({ 이메일: 'kim@example.com' }))
+          .to,
       ).toEqual(['kim@example.com']);
     });
 
-    it.each([
-      'user',
-      'user-classified',
-      'previous-output',
-      'llm-composed',
-      'default',
-    ] as const)('출처가 %s 인 입력이면 보내지 않는다', (source) => {
+    it('응답에서 읽지 않은 입력이 하나라도 있으면 보내지 않는다', () => {
       expect(
         rejectionOf(
           { to: ['cs-team@shop.example', '$input.이메일'] },
-          ctx({ 이메일: 'kim@example.com' }, source),
+          ctx({ 이메일: 'kim@example.com' }, false),
         ),
       ).toEqual({ field: '이메일', reason: 'recipient_source' });
     });
 
-    it('출처를 모르면 보내지 않는다', () => {
+    it('어디서 읽었는지 모르면 보내지 않는다', () => {
       const unknown: ValueExpressionContext = {
         ...ctx({ 이메일: 'kim@example.com' }),
-        inputSources: undefined,
+        responseInputs: undefined,
       };
       expect(rejectionOf({ to: ['$input.이메일'] }, unknown)).toEqual({
         field: '이메일',
@@ -197,7 +185,7 @@ describe('emailBindingAdapter', () => {
       ['줄바꿈', 'kim@example.com\r\nBcc: x@evil.example'],
       ['빈 문자열', ''],
       ['숫자', 1],
-    ])('출처가 api 여도 %s 면 보내지 않는다', (_label, value) => {
+    ])('응답에서 읽었어도 %s 면 보내지 않는다', (_label, value) => {
       expect(
         rejectionOf({ to: ['$input.이메일'] }, ctx({ 이메일: value })),
       ).toEqual({ field: '이메일', reason: 'recipient_format' });

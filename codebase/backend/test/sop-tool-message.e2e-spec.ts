@@ -235,13 +235,13 @@ describe('SOP tool executor — email and webhook bindings (e2e)', () => {
     integrationId: string,
     pendingActionId: string,
     {
-      source = 'api',
+      origin = { source: 'api', fromResponse: true },
       ...overrides
-    }: Partial<SopToolCall> & { source?: SopToolArg['source'] } = {},
+    }: Partial<SopToolCall> & { origin?: Omit<SopToolArg, 'value'> } = {},
   ) =>
     baseCall(pendingActionId, {
       args: {
-        email: { value: CUSTOMER, source },
+        email: { value: CUSTOMER, ...origin },
         text: { value: BODY_TEXT, source: 'llm-composed' },
       },
       connections: { email: { integrationId, fromExpression: false } },
@@ -360,10 +360,13 @@ describe('SOP tool executor — email and webhook bindings (e2e)', () => {
       ]);
     });
 
-    it('refuses an address the customer typed without connecting', async () => {
+    it.each<[string, Omit<SopToolArg, 'value'>]>([
+      ['the customer typed', { source: 'user' }],
+      ['the customer typed and a lookup confirmed', { source: 'api' }],
+    ])('refuses an address %s without connecting', async (_label, origin) => {
       const { smtp, integrationId } = await mailServer();
       const result = await executor.call(
-        await mailCall(integrationId, 'm-typed', { source: 'user' }),
+        await mailCall(integrationId, 'm-typed', { origin }),
       );
       expect(codeOf(result)).toBe('SOP_TOOL_INVALID_INPUT');
       expect(smtp.connections()).toBe(0);
