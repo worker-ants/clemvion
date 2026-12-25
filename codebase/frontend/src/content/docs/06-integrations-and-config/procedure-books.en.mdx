@@ -49,7 +49,8 @@ Select a procedure book in the list to open its detail screen. The header shows 
   { name: "Approval check", type: "Tab", required: "-", description: "Groups errors and warnings by target kind. Select an item to jump to its place in the matching tab." },
   { name: "Version history", type: "Tab", required: "-", description: "Shows each approved version's approver, approval time, note, remaining warnings, and embedding model." },
   { name: "Used by", type: "Tab", required: "-", description: "Lists workflows that have an SOP Agent node using this procedure book. Select one to open the editor." },
-  { name: "Inbox", type: "Tab", required: "-", description: "Groups similar customer messages for which no matching concept or procedure was found. See the Inbox section below." }
+  { name: "Inbox", type: "Tab", required: "-", description: "Groups similar customer messages for which no matching concept or procedure was found. See the Inbox section below." },
+  { name: "Scenarios", type: "Tab", required: "-", description: "Write customer conversations and run them to check that they reach the procedures you intend. See the Test with scenarios section below." }
 ]} />
 
 ## Edit and save the definition
@@ -307,6 +308,7 @@ A book can be approved only when it has 0 errors. Remaining warnings do not bloc
 - If a needed value has a default step under "How to get it" and that default cannot be used at run time, the approval check reports an error. This happens when the default is empty, cannot be read as the value kind (for example, text where a number is expected), or is not one of the allowed `enum` values. Fix the value or remove the default step. You can still save, and runs of already approved versions are not affected.
 - If the workspace has no default embedding config, you cannot approve. Use the **Open model settings** link in the dialog to go to [Model settings](/models) and create one first.
 - After you approve, conversations in progress use the new version from their next turn.
+- If you have scenarios, the approval dialog shows how many were run on the current draft, as in "2 of 3 scenarios run on this draft · 2 passed · 0 failed". If none were run, it reads as in "No scenarios run on this draft (3 in total)". This is for reference only, so you can approve even when some failed or were not run. See [Test with scenarios](#test-with-scenarios).
 - If nothing changed, no new version is created and the existing approved version is used. If the book is in **Needs re-approval**, you can approve even with no changes, and a new version is computed with the current embedding config.
 
 <ImplAnchor
@@ -401,7 +403,7 @@ Review approved versions in the **Version history** tab.
 
 The **Used by** tab lists workflows that have an SOP Agent node using this procedure book. Select one to open that workflow's editor.
 
-You cannot delete a procedure book that a workflow uses. Trying to do so points you to the **Used by** tab. Deleting removes all approved versions, along with any [alert rules](/docs/07-workspace-and-team/notification-settings#create-alert-rules) that watch only this procedure book. This cannot be undone.
+You cannot delete a procedure book that a workflow uses. Trying to do so points you to the **Used by** tab. Deleting removes all approved versions, along with the procedure book's scenarios and their results, and any [alert rules](/docs/07-workspace-and-team/notification-settings#create-alert-rules) that watch only this procedure book. This cannot be undone.
 
 ## Inbox
 
@@ -450,6 +452,95 @@ A message changes to **Resolved** when a procedure is found or there are several
 For messages you do not want in the procedure book, select **Exclude** on the group and enter a reason (up to 500 characters). All open messages in the group are excluded. To exclude a single message, expand the group and change that message's status to **Excluded**. To restore one, choose **Excluded** in the status filter and change its status to **New** or **In review**.
 
 Only editors and above can change statuses, add concepts or procedures, and reclassify. Viewers can only read.
+
+## Test with scenarios
+
+On the **Scenarios** tab, you write a customer conversation as turns, run it against the saved draft or an approved version, and compare it with what you expect. Use it to check a draft before approving it, or to run the same scenarios again after an edit and find the turns that changed. Tools aren't called. They return the values written in the scenario, so no store order changes and no email is sent.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/components/procedure-book/scenario-panel.tsx"
+  symbol="SopScenarioPanel"
+  describes="Procedure book Scenarios tab — list, add a scenario, select and run, progress and results"
+/>
+
+Editors and above can create, edit, delete, run, and cancel scenarios. Viewers can only read scenarios and results.
+
+<Callout type="warn">Don't enter real customers' names, contact details or order numbers. What you enter is saved, visible to people in this workspace, and sent to the model provider when you run the scenario. Don't enter passwords or API keys either.</Callout>
+
+### Create a scenario
+
+<Steps>
+<Step>Select **Add scenario**. A procedure book can have up to 50 scenarios.</Step>
+<Step>Under **Basics**, enter a **Name** and a **Reference time**. Procedure conditions treat the reference time as now, so date conditions give the same result when you run the scenario days later.</Step>
+<Step>For a signed-in customer, turn on **Verified customer** and enter a made-up value in **Member ID**. Turn it off to run as a customer who isn't signed in.</Step>
+<Step>Write the **Turns** in order. Add more with **Add turn**, up to 20 per scenario.</Step>
+<Step>If needed, fill in **Values tools return** and the **Expected** result of each turn, then select **Save**. A scenario must be saved before you can run it.</Step>
+</Steps>
+
+**Customer action** has four kinds. A message can be up to 2,000 characters.
+
+| Customer action | What you fill in |
+| --- | --- |
+| Send a message | **Message** |
+| Confirm on the confirmation card | **Card concept**. Left empty, it means the card of the first request |
+| Cancel on the confirmation card | **Card concept**. Left empty, it means the card of the first request |
+| Pick from the choices | **Procedure to pick** and **Card concept** |
+
+If there is no card or choice to respond to in that turn, the scenario fails there.
+
+### Values tools return
+
+Pick a tool in **Choose a tool** to get empty fields that match its output in the saved draft.
+
+- **Result** is **Success** or **Failure**. For a failure, pick a **Failure type**.
+- For a tool that returns a list, add rows with **Add row**. With no rows, it runs as a lookup that found nothing.
+- For a tool that returns guides, pick the **Guides**. Guides that the customer's role can't see are left out.
+- When the same tool is called several times, it returns the values you added with **Add value** in order. After the last one, it reuses the last value.
+- If a tool without a value is called, the scenario stops at that turn and fails. The same happens when a value doesn't match the tool's output.
+
+A tool can have up to 10 values, and a list up to 50 rows.
+
+### Set expectations
+
+Under **Expected** on each turn, set what must be true. You can set the turn result, whether a concept matches, no state changes, and for each request the concept, procedure, status, values asked for, choices shown, handoff reason, confirmation card tool, and collected values.
+
+- Only the items you set are compared. If you set none, only the actual result is shown.
+- The reply text is shown but not compared.
+- A tool that changes state, called without a confirmation card, fails the turn even if you set no expectation.
+
+If writing expectations by hand is hard, run the scenario first. On a turn with the right result, select **Use this result as expected** to fill in that turn. Select **Save** to keep it. Masked or shortened items aren't filled, and you can't fill a turn whose input changed after the run.
+
+### Run
+
+<Steps>
+<Step>Select scenarios in the list and select **Run N** (the number selected), or open a scenario and select **Run this scenario**.</Step>
+<Step>In **Target**, pick the **Saved draft** or an **Approved version**, then pick the **Model**. If you don't pick a model, the workspace's default chat model is used.</Step>
+<Step>Check the number of scenarios and turns and the cost notice, then select **Run**.</Step>
+<Step>Watch the progress, or select **Cancel** to stop. Results of finished turns are kept.</Step>
+</Steps>
+
+- Unsaved draft and scenario changes aren't included. The saved content is used.
+- A draft with approval check errors isn't run. Fix them on the **Approval check** tab first. It also isn't run if the draft changes after you request the run.
+- One run can have up to 20 scenarios and 100 turns in total. It stops after 15 minutes, so split a large set into smaller runs.
+- A workspace can run only one at a time. If another procedure book's scenarios are running, wait until they finish.
+
+<Callout type="note">Scenarios call a real model, so model usage costs apply. A draft with many concepts or procedures also needs embeddings. That costs extra and isn't included in the token total shown afterwards. It also requires a [default embedding config](/models) in the workspace.</Callout>
+
+### Read the results
+
+A scenario or turn shows **Passed**, **Failed**, or **Nothing compared**. A scenario that the run ended before or during shows **Not run**.
+
+Open a scenario and check each turn under **Results**.
+
+- **Reply**, confirmation cards, and choices
+- **Differs from expected**: each item shows the expected and actual values.
+- **Actual result**: the turn result and the state of each request.
+- Tool calls: which tools were called with what input, and which value each returned.
+
+Only the latest 5 results of each scenario are kept. Pick one in **Result to view**. Results that weren't run don't count toward the 5. If you edit the draft or the scenario after a result, "The draft changed after this result" or "The scenario changed after this result" appears.
+
+Scenario results don't appear in [SOP metrics](#view-sop-metrics-in-statistics), SOP alerts, the [Inbox](#inbox), or execution history. Chat model usage does count in the **LLM cost** figures in [Statistics](/docs/05-run-and-debug/statistics) and in workspace-wide LLM cost alerts.
 
 ## Opening from the SOP Agent node
 

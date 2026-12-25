@@ -799,7 +799,7 @@ export const procedureBooks: Dict["procedureBooks"] = {
       draft_changed: "The draft changed after the request, so nothing was run. Run it again",
       embedding_failed: "Couldn't compute embeddings for the draft. Check the embedding model settings",
       timeout: "Stopped after the 15-minute limit. Split the scenarios into smaller runs",
-      interrupted: "Stopped because the server restarted. Run it again",
+      interrupted: "The run was interrupted or did not start in time. Run it again",
       internal_error: "Stopped by a server error. Try again in a moment",
     },
     dialog: {

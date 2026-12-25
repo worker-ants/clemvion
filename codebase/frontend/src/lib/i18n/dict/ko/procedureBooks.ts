@@ -792,7 +792,7 @@ export const procedureBooks = {
       draft_changed: "요청한 뒤 초안이 바뀌어 돌리지 않았어요. 다시 돌려 주세요",
       embedding_failed: "초안의 임베딩을 계산하지 못했어요. 임베딩 모델 설정을 확인해 주세요",
       timeout: "시한 15분을 넘어 멈췄어요. 시나리오를 나눠 돌려 주세요",
-      interrupted: "서버가 다시 시작해 멈췄어요. 다시 돌려 주세요",
+      interrupted: "도중에 끊겼거나 제때 시작하지 못했어요. 다시 돌려 주세요",
       internal_error: "서버 오류로 멈췄어요. 잠시 뒤 다시 돌려 주세요",
     },
     dialog: {
