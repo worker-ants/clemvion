@@ -222,6 +222,7 @@ export const sopRunnerStateSchema = z.object({
     }),
   ),
   pendingInput: z.enum(['message', 'confirmation', 'choice']).nullable(),
+  outOfScopeMessage: z.string().optional(),
 });
 
 /**

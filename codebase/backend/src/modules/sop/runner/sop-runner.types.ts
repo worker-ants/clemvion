@@ -294,6 +294,11 @@ export interface SopRunnerState {
   };
   history: SopHistoryEntry[];
   pendingInput: 'message' | 'confirmation' | 'choice' | null;
+  /**
+   * 한 번 되물은 범위 밖 문의의 원문. 다음 턴도 범위 밖 문의면 이 글과 이어 넘긴다. 노드가 `out_of_scope` 포트를 쓸
+   * 때만 있다. 근거: `CLE-SOP-TURN-CASE` 「범위 밖 문의」.
+   */
+  outOfScopeMessage?: string;
 }
 
 /** 고객 입력. 정본은 `CLE-SOP-TURN-RESIL` 「턴 함수」다. */
@@ -325,6 +330,7 @@ export type SopTurnOutcome =
   | 'answered'
   | 'user_ended'
   | 'max_turns'
+  | 'out_of_scope'
   | 'error';
 
 /** 우선순위 순의 턴 결과(높은 것부터) */
@@ -373,6 +379,11 @@ export interface SopTurnContext {
    * (CLE-NODE-SOP-EXEC 「턴 맥락」).
    */
   identity?: Record<string, unknown> | null;
+  /**
+   * 노드가 `out_of_scope` 포트를 쓰는가. 설정을 켰고 그 포트가 다음 노드에 이어진 때만 참이다. 참이 아니면 범위 밖
+   * 문의가 이어져도 전처럼 되묻는다(`CLE-SOP-TURN-CASE` 「범위 밖 문의」).
+   */
+  outOfScopeAllowed?: boolean;
 }
 
 /** 확인 카드. 노드가 확인 카드 대기로 내보낸다. */
