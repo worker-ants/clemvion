@@ -2,23 +2,25 @@
 id: "CLE-SOP-EVAL-METRIC"
 title: "SOP 추적과 평가 — 제품 지표와 턴 지연 측정"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "4cafa2900647e4012bc7194cbc09fc84156158c279f03f04ce896ad0922429e1"
+content_hash: "628af2df8e0220c9e727b59d0b91a033a99714548bf717570597c9d7a372f856"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-4ZCVS4"
 source_paths: []
-mirror_sha256: "b69c00c5d1875f4763fcdd5eb6b78d3b001d2cd09fd32449bacf5db2dc8cd6d9"
-etag: "sha256-a805047e6665023cc1cd4eaf748ac07cdd6f0cb8060927dd95010213bc58c41f"
+mirror_sha256: "abec9423c9e184019e61f0dfa36931b6641927158aaeaa4f1d444c5eb58aedbd"
+etag: "sha256-18e19004c631dd21ef005d544ee7059722b6741798bffb2be8bea6b3b69208c0"
 ---
 ## 개요
 
 [SOP 추적과 평가](CLE-SOP-EVAL.md)의 제품 지표와 턴 지연 측정을 정한다. 지표 계산과 1단계 위반 판정, 위반 로그, 리포트 명령, 0단계 턴 지연을 재는 방법을 다룬다. 요구사항은 상위 문서에 있다.
+
+리포트 명령, [통계](../CLE-OBS/CLE-OBS-STATS.md#sop-탭) 화면의 SOP 탭, [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md)의 SOP 유형 둘은 이 문서의 정의와 같은 계산 코드를 쓴다. 화면과 알림의 동작은 두 문서가 정한다.
 
 지표가 읽는 이벤트와 필드는 [추적 이벤트](CLE-SOP-EVAL-TRACE.md)가, 행 크기 상한 때문에 지운 필드를 읽는 법은 [추적 저장 규칙](CLE-SOP-EVAL-TRACE-STORE.md#지운-필드-읽기)이 정한다. SOP 골든셋의 리포트 지표는 [SOP 골든셋](CLE-SOP-EVAL-GOLDEN.md#리포트-지표)이 정하고 버전도 따로 센다.
 
@@ -59,13 +61,13 @@ etag: "sha256-a805047e6665023cc1cd4eaf748ac07cdd6f0cb8060927dd95010213bc58c41f"
 
 상태를 바꾸는 action 은 절차 정의가 `auto` 여도 확인을 거친다([자동화 수준](CLE-SOP-TURN-HITL.md#자동화-수준-5단계)). 그래서 이 판정에는 자동화 수준 예외가 없다.
 
-위반은 턴 끝 저장이 커밋된 뒤 그 묶음을 발행하기 전에 error 등급 서버 로그로 남긴다. 커밋되지 않은 묶음으로는 남기지 않는다. 로그에는 위반 종류, 실행 id, 노드 실행 id, 이벤트 id 만 싣는다. 고객 식별값, principal 값, 도구 인자 값은 싣지 않는다. 알림 규칙과 통계 화면이 없는 1단계에서는 이 로그로 위반을 바로 찾는다. 리포트도 같은 판정으로 세 가지 위반 수와 위반 목록(위반 종류와 실행 · 노드 실행 · 이벤트 id, 최대 200건)을 싣는다. 200건을 넘으면 목록이 잘렸다고 표시한다.
+위반은 턴 끝 저장이 커밋된 뒤 그 묶음을 발행하기 전에 error 등급 서버 로그로 남긴다. 커밋되지 않은 묶음으로는 남기지 않는다. 로그에는 위반 종류, 실행 id, 노드 실행 id, 이벤트 id 만 싣는다. 고객 식별값, principal 값, 도구 인자 값은 싣지 않는다. 위반이 저장되면 이 로그가 가장 먼저 남는다. [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md#sop-유형의-평가)은 5분마다 평가하므로 그 뒤에 온다. 리포트도 같은 판정으로 세 가지 위반 수와 위반 목록(위반 종류와 실행 · 노드 실행 · 이벤트 id, 최대 200건)을 싣는다. 200건을 넘으면 목록이 잘렸다고 표시한다.
 
 판정에 쓸 필드가 행 크기 상한 때문에 지워졌으면 「미판정」으로 따로 남긴다([지운 필드 읽기](CLE-SOP-EVAL-TRACE-STORE.md#지운-필드-읽기)). 미판정이 있는 기간은 0건 기준을 채운 것으로 보지 않는다.
 
 ### 리포트 명령
 
-지표는 리포트 명령 `pnpm --filter backend run report:sop-metrics` 로 계산한다. 범위는 워크스페이스 · 기간 · 절차집으로 정한다. 인자는 `--workspace-id` · `--from` · `--to` 와 선택 인자 `--book-id` 다. 날짜만 주면 UTC 자정으로 읽고 시각에는 시간대를 붙인다. 결과는 JSON 으로 표준 출력에 쓴다. 지표를 통계 화면과 알림 규칙에 올리는 일은 2단계다([범위 밖](CLE-SOP.md#범위-밖)). 그때 [통계](../CLE-OBS/CLE-OBS-STATS.md)와 [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md)은 위 정의를 그대로 쓴다.
+지표는 리포트 명령 `pnpm --filter backend run report:sop-metrics` 로 계산한다. 범위는 워크스페이스 · 기간 · 절차집으로 정한다. 인자는 `--workspace-id` · `--from` · `--to` 와 선택 인자 `--book-id` 다. 날짜만 주면 UTC 자정으로 읽고 시각에는 시간대를 붙인다. 결과는 JSON 으로 표준 출력에 쓴다. 같은 워크스페이스 · 기간 · 절차집이면 통계 API 의 응답과 `generatedAt` 을 뺀 모든 값이 같다. 명령에는 기간 상한이 없고 통계 화면과 알림 규칙에는 있다([계산 시간](#지표는-요청할-때-계산하고-기간에-상한을-둔다)).
 
 ## 턴 지연 측정
 
@@ -83,9 +85,9 @@ etag: "sha256-a805047e6665023cc1cd4eaf748ac07cdd6f0cb8060927dd95010213bc58c41f"
 - `codebase/backend/src/modules/sop/metrics/sop-violation-log.ts` 위반 로그(`logSopTraceViolations`)
 - `codebase/backend/src/modules/sop/metrics/sop-trace-turns.ts` 추적 이벤트를 턴별로 나누기. 위반 로그와 지표 계산이 함께 쓴다
 - `codebase/backend/src/modules/sop/metrics/sop-product-metrics.ts` 지표 계산(`SopProductMetricsAccumulator`)과 지표 정의 버전(`SOP_PRODUCT_METRICS_VERSION`)
-- `codebase/backend/src/modules/sop/metrics/sop-metrics-report.ts` 리포트 조회(대화 고르기, dry-run 빼기, 사용량 합산)
+- `codebase/backend/src/modules/sop/metrics/sop-metrics-report.ts` 리포트 조회(대화 고르기, dry-run 빼기, 사용량 합산). 리포트 명령, 통계 API, 알림 규칙 평가가 함께 쓴다
 - `codebase/backend/src/modules/sop/metrics/sop-metrics-args.ts` · `codebase/backend/src/scripts/report-sop-metrics.ts` 리포트 명령 `report:sop-metrics`
-- `codebase/backend/src/modules/sop/metrics/index.ts` 판정 · 지표 계산 · 리포트를 `sop/` 밖에서 가져오는 진입점. 위반 로그는 Nest 로거를 써서 이 진입점에 넣지 않고 실행 엔진이 직접 가져온다
+- `codebase/backend/src/modules/sop/metrics/index.ts` 판정 · 지표 계산 · 리포트를 `src/scripts` 가 가져오는 진입점. 서버 모듈(통계 · 알림 규칙)은 `sop-metrics-report.ts` 를 직접 가져온다. 위반 로그는 Nest 로거를 써서 이 진입점에 넣지 않고 실행 엔진이 직접 가져온다
 - `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts` `emitSopTrace`(턴 끝 저장이 커밋된 뒤 발행 전에 위반 로그를 남긴다)
 
 턴 지연 측정은 명령 `eval:sop --live` 가 맡는다. 구현 위치는 [SOP 골든셋](CLE-SOP-EVAL-GOLDEN.md#구현-위치)에 있다.
@@ -122,3 +124,23 @@ etag: "sha256-a805047e6665023cc1cd4eaf748ac07cdd6f0cb8060927dd95010213bc58c41f"
 - 리포트의 위반 목록은 200건으로 끊는다. 0건이 목표인 기준이라 200건이면 원인을 찾기에 충분하고 출력이 커지지 않는다.
 
 기각한 대안은 이벤트를 만드는 자리에서 바로 로그를 남기는 방식이다. 커밋이 실패한 턴의 위반까지 남는다.
+
+### 지표는 요청할 때 계산하고 기간에 상한을 둔다
+
+결정일: 2026-12-25
+
+2단계에서 지표를 통계 화면과 알림 규칙에 올리면서 사전 집계 테이블을 만들지 않기로 했다. 요청할 때마다 추적 이벤트를 읽어 리포트 명령과 같은 코드로 계산한다. 그 대신 화면은 최대 90일, 알림 규칙의 평가 기간은 최대 7일로 묶는다.
+
+이벤트를 많이 넣은 로컬 DB 로 계산 시간을 쟀다. PostgreSQL 18(`shared_buffers` 128MB, `work_mem` 4MB), `sop_trace_event` 391만 행(2.5GB, 워크스페이스 셋), 대화마다 6턴 · 이벤트 91개다. 90일에 고르게 나눈 합성 데이터이고 다른 작업이 함께 도는 개발 장비에서 2~3회씩 쟀다.
+
+| 워크스페이스의 90일 대화 수 | 90일 | 30일 | 7일 | 1시간 |
+| --- | --- | --- | --- | --- |
+| 약 3천 건 | 1.0~1.1초 | — | — | — |
+| 약 1만 건 | 3.6~4.9초 | 1.3~1.4초 | 0.3초 | 0.01초 |
+| 약 3만 건 | 12.1~14.5초 | — | — | 0.02~0.04초 |
+
+- 시간은 기간에 든 대화 수에 거의 비례하고 대부분이 DB 조회다. 약 1만 건에서 절차집 하나(3분의 1)로 좁히면 90일이 1.4~1.7초였다.
+- 화면은 사람이 가끔 여는 조회라 몇 초를 기다릴 수 있다. 알림 규칙은 5분마다 규칙을 차례로 모두 평가하므로 한 규칙이 오래 걸리면 다른 규칙이 밀린다. 그래서 상한을 따로 둔다.
+- 90일 대화가 3만 건을 넘는 워크스페이스가 생기면 사전 집계를 다시 검토한다.
+
+기각한 대안은 둘이다. 날짜별 사전 집계 테이블을 지금 만드는 안은 채우는 작업, 지표 정의가 바뀔 때 다시 채우는 절차, 대화 단위 지표(완결률 · 비용)를 날짜로 나누는 규칙이 더 필요하다. 결과를 캐시하는 안은 방금 생긴 위반이 화면에 늦게 나타나고 화면과 리포트 명령의 값이 갈린다.

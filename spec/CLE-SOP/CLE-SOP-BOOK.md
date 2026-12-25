@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK"
 title: "절차집"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040", "REQ-SOPBOOK-041", "REQ-SOPBOOK-042", "REQ-SOPBOOK-043", "REQ-SOPBOOK-044", "REQ-SOPBOOK-045", "REQ-SOPBOOK-046", "REQ-SOPBOOK-047", "REQ-SOPBOOK-048", "REQ-SOPBOOK-049"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "0bdc8f2963f0f75c01736af7b1497f4411bf87de8e8febabd9caba38f2e75e3f"
-read_as: "approved"
-task: null
+content_hash: "9996b204c17c4a4dbfdf027389c79d193c577155f817f53c9b2f8335163ec6ea"
+read_as: "approved_fallback"
+task: "CLE-T-4ZCVS4"
 source_paths: []
-mirror_sha256: "7ae7336067ca1340f02755048e08c48ef703c302f6d735dd74c02912f780bc62"
-etag: "sha256-f000f3c32547343c962400aa705bab66acc05a266d33908921100f388dff387d"
+mirror_sha256: "4191a67cbc4db8c3cb0332932f53a75e9269f4a032a679cd3e8fad6e1865702a"
+etag: "sha256-7c7e7ecb5cae4bfb00c1882501acc646d6ef56604d86b2f53190aa815803548a"
 ---
 ## 개요
 
@@ -115,7 +115,7 @@ flowchart LR
 
 - 저장된 워크플로우 정의의 SOP 에이전트 노드가 참조하는 절차집은 지우지 못한다. 409 `PROCEDURE_BOOK_IN_USE` 와 사용처 목록(`details.usages`)으로 거절한다. 통합의 [사용처 추적과 삭제 차단](../CLE-INT/CLE-INT-MANAGE-RUN.md#사용처-추적과-삭제-차단)과 같은 방식이다.
 - 사용처는 워크플로우의 현재 정의만 본다. 버전 스냅샷의 참조는 삭제를 막지 않고 복원할 때 비운다([노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)).
-- 지우면 초안과 승인 버전을 모두 지운다. 지운 절차집을 노드가 찾지 못할 때의 결과는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다.
+- 지우면 초안과 승인 버전을 모두 지운다. 그 절차집으로 좁힌 [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md)도 함께 지운다. 규칙을 직접 지우는 권한은 관리자에게만 있지만 절차집은 편집자도 지우므로 삭제 확인 창에서 규칙도 지워진다고 알린다. 지운 절차집을 노드가 찾지 못할 때의 결과는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다.
 
 ## 템플릿
 

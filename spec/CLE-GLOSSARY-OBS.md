@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-OBS"
 title: "용어 사전 — 관측과 운영"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "227e3077936d460c6b545147d0fade63c9d33f8ac27ce8ee0fb7178903732539"
+content_hash: "0752268e46b3c193efcfa27f93af2057816d27d2bb1784ea0f4229e428ba046e"
 read_as: "approved_fallback"
-task: "CLE-T-PM6504"
+task: "CLE-T-4ZCVS4"
 source_paths: []
-mirror_sha256: "2499d7a8500fca3554997c1e62b30f4c4fd2e8b7f314934c799b8248cd9e87b0"
-etag: "sha256-d1f910613586ae68f1e1cdb00f9537c5be0d4cbcbe8f7b79bda836a571571f02"
+mirror_sha256: "5b9cac50a698879a8d9730a479eb13c6e23905c8bbf3eb87e53a4279b1347c84"
+etag: "sha256-8dca7c94f645b4d622020b8be574ed98308ec3813bab6552aa4db1846d95b274"
 ---
 ## 개요
 
@@ -43,7 +43,7 @@ etag: "sha256-d1f910613586ae68f1e1cdb00f9537c5be0d4cbcbe8f7b79bda836a571571f02"
 | 알림 채널 | `Notification.channel` | 알림이 전달되는 경로. 값과 본문 표기는 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. 채팅 채널·WebSocket 구독 채널과 다르다. | 채널(단독) | [알림](CLE-OBS/CLE-OBS-NOTIFY.md) |
 | 알림 닫기 | dismiss, `dismissed_at` | 알림을 목록과 개수에서 숨기는 동작. 행을 지우지 않는다. 화면 버튼은 "닫기", "모두 지우기" 다. | 알림 삭제(이 동작을) | [알림](CLE-OBS/CLE-OBS-NOTIFY.md) |
 | 알림 필터 | notification filter | 알림 팝오버의 분류 칩(전체, 일반, 통합 액션 필요). | 없음 | [알림](CLE-OBS/CLE-OBS-NOTIFY.md) |
-| 알림 규칙 | Alert Rule, `AlertRule` | 실패율·평균 전체 경과·LLM 비용이 임계치를 넘으면 인앱 알림을 보내는 워크스페이스 규칙. | 알람, 알림 룰, Alert Rule(본문) | [알림](CLE-OBS/CLE-OBS-NOTIFY.md) |
+| 알림 규칙 | Alert Rule, `AlertRule` | 실행 실패율·평균 전체 경과·LLM 비용이나 SOP 위반 건수·도구 호출 실패율이 임계치를 넘으면 인앱 알림을 보내는 워크스페이스 규칙. | 알람, 알림 룰, Alert Rule(본문) | [알림](CLE-OBS/CLE-OBS-NOTIFY.md) |
 | 평가 기간 | `window_iso` | 알림 규칙이 지표를 모으는 기간(ISO 8601 기간). 화면 라벨은 "기간", "윈도우" 다. | 없음 | [알림](CLE-OBS/CLE-OBS-NOTIFY.md) |
 | 알림 설정 | notification preferences, `notification_preferences` | 알림 유형별 인앱(벨) · 이메일 수신 여부와 일일 요약 메일 수신 여부. 인앱은 기본 켜짐, 실행·스케줄 실패 메일은 기본 켜짐, 통합 만료 메일과 일일 요약 메일은 기본 꺼짐이다. 알림 규칙과 다르다. | 없음 | [알림 설정과 이메일](CLE-OBS/CLE-OBS-NOTIFY-SETTINGS.md) |
 | 부수 기록 실패 흡수 | best-effort | 감사 로그·로그인 이력·사용량 기록이 실패해도 주 동작을 막지 않는 방식. | swallow, 삼킨다 | [로깅과 헬스 체크](CLE-OBS/CLE-OBS-LOGGING.md) |

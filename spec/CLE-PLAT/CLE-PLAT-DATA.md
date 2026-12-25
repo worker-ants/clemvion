@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA"
 title: "데이터 모델 개요"
 type: "design"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT"
 ancestors: ["CLE-VISION", "CLE-PLAT"]
 area: "CLE-PLAT"
-content_hash: "223a7736c7cfa6402a0bc60a17b893fb72b6a9ca6383debc28f24abf747f1b98"
+content_hash: "0de26fe45b48b3be278538f063a2c5bba433f7ccdcd706896b7cc7ba16f3449d"
 read_as: "approved_fallback"
-task: "CLE-T-66JD1A"
+task: "CLE-T-4ZCVS4"
 source_paths: ["spec/1-data-model.md", "spec/data-flow/0-overview.md", "spec/data-flow/12-workspace.md"]
-mirror_sha256: "7202106b8bb0adcfe2de292509b9274002cade72fb0b119327185d7fb4f66e45"
-etag: "sha256-29a6e8ba01e8ceb9b7f59b3219f4c0721bf2202f4e284eec3052f41d687328f3"
+mirror_sha256: "2a40c9af844dad8a645950d787d743fc3db33f213e9aaca22c9982a4a9b9bb59"
+etag: "sha256-1aa6ba45c1225cd4151a242d15fb9cd6f0def58276e100df3616392e60b6bd06"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/1-data-model.md` (§1 엔티티 관계 개요, §1.1 참조의 소속, §2 FK 표기, §3 인덱스 전략, Rationale «`code:` 에 전용 e2e 가드 셋» · «§2 FK 삭제 동작 · 빠진 컬럼» · «쓸 인덱스가 없는 FK 서른하나의 처분»), `spec/data-flow/0-overview.md` (§3.3, §5 벡터 인덱스), `spec/data-flow/12-workspace.md` (Rationale «본문 참조 id 도 저장 전에 소속을 본다») · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -47,6 +47,7 @@ erDiagram
   User ||--o{ Notification : "수신자"
   Workspace ||--o{ AlertRule : "알림 규칙"
   Workflow |o--o{ AlertRule : "대상 워크플로우"
+  ProcedureBook |o--o{ AlertRule : "대상 절차집"
   User |o--o{ AlertRule : "작성자"
 ```
 
@@ -173,7 +174,7 @@ erDiagram
 | AgentMemory | 에이전트 메모리 | [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) |
 | AuditLog | 감사 로그 | [감사 로그](../CLE-OBS/CLE-OBS-AUDIT.md) |
 | Notification | 인앱 알림 | [알림](../CLE-OBS/CLE-OBS-NOTIFY.md) |
-| AlertRule | 알림 규칙. `workflow_id` 는 범위 참조 | [알림](../CLE-OBS/CLE-OBS-NOTIFY.md) |
+| AlertRule | 알림 규칙. `workflow_id` 와 `procedure_book_id` 는 범위 참조 | [알림](../CLE-OBS/CLE-OBS-NOTIFY.md) |
 | AssistantSession (`workflow_assistant_session`) | AI 어시스턴트 대화 세션. `workflow_id` · `llm_config_id` 는 범위 참조 | [AI 어시스턴트 스트리밍과 세션 API](../CLE-WF/CLE-WF-ASSIST-PROTO.md) |
 | AssistantMessage (`workflow_assistant_message`) | AI 어시스턴트 메시지 | [AI 어시스턴트 스트리밍과 세션 API](../CLE-WF/CLE-WF-ASSIST-PROTO.md) |
 | ProcedureBook (`procedure_book`) | SOP 절차집 | [절차집](../CLE-SOP/CLE-SOP-BOOK.md) |
@@ -207,7 +208,7 @@ erDiagram
 
 - [데이터 모델 개요 — 참조의 소속](CLE-PLAT-DATA-REFSCOPE.md): 요청 본문 참조 id 의 소속 규칙, 거부 응답, 저장된 교차 행이 실행에 닿을 때의 동작. 교차 행의 진입 경로별 응답 기준은 REQ-WEBHOOK-047 · REQ-CHAT-059 · REQ-SCHED-034 · REQ-SCHED-035(각 소유 문서)다.
 - [데이터 모델 개요 — 노드의 통합 참조](CLE-PLAT-DATA-INTREF.md): 노드 `config` 안 통합 참조의 위치 목록, 값 판정, 경로별 거절 · 비우기. 실행 시점 판정은 REQ-INTMGMT-058 · REQ-INTMGMT-059(통합 관리)를 따른다.
-- [데이터 모델 개요 — 외래 키와 범위 제약](CLE-PLAT-DATA-FK.md): 범위 참조 열일곱의 복합 FK 와 부모별 FK 삭제 동작.
+- [데이터 모델 개요 — 외래 키와 범위 제약](CLE-PLAT-DATA-FK.md): 범위 참조 열여덟의 복합 FK 와 부모별 FK 삭제 동작.
 - [데이터 모델 개요 — 인덱스 전략](CLE-PLAT-DATA-INDEX.md): 인덱스 원칙, 벡터 인덱스, 영역별 인덱스 목록.
 
 ## 참조의 소속
