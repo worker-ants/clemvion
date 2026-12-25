@@ -53,6 +53,11 @@ import {
   buildResult,
   type SopSession,
 } from './sop-agent-output';
+import {
+  OPENED_CASE_COUNT_FIELD,
+  openedCaseCountBefore,
+  openedCaseCountOfState,
+} from './sop-agent-reentry';
 import { buildSopRetryState, type SopFailedInput } from './sop-agent-retry';
 import { checkSopCardResponse } from './sop-agent-card-response';
 import {
@@ -150,6 +155,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     const { principal, identity } =
       context as Partial<SopAgentExecutionContext>;
     const workspaceId = workspaceIdOf(context);
+    const caseSeq = openedCaseCountBefore(context);
     const check = await runtime.check({
       workspaceId,
       procedureBookId: settings.procedureBookId,
@@ -168,13 +174,17 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
           // 대화가 시작되기 전이라 빈 요청 건 목록과 턴 수만 싣는다.
           result: { cases: [], turnCount: 0 },
         },
-        meta: buildMeta(EMPTY_SOP_TOKENS, [], settings.model),
+        meta: {
+          ...buildMeta(EMPTY_SOP_TOKENS, [], settings.model),
+          // 읽은 번호를 그대로 넘긴다. 빠뜨리면 다음 방문이 번호를 1 부터 매긴다.
+          [OPENED_CASE_COUNT_FIELD]: caseSeq,
+        },
         port: 'error',
         status: 'ended',
       };
     }
 
-    const state = createInitialSopRunnerState();
+    const state = createInitialSopRunnerState({ caseSeq });
     const session: SopSession = {
       nodeExecutionId: context.nodeExecutionId ?? '',
       checkpoint: {
@@ -417,7 +427,9 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
   ): unknown {
     const readable = readSopCheckpoint(state);
     const checkpoint = readable ?? {
-      state: createInitialSopRunnerState(),
+      state: createInitialSopRunnerState({
+        caseSeq: openedCaseCountOfState(state.state),
+      }),
       sessionId: stringOf(state.sessionId) ?? '',
       tokens: { ...EMPTY_SOP_TOKENS },
       turnDebugHistory: [],
@@ -736,6 +748,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
           session.judgmentModel,
         ),
         interactionType: 'ai_conversation',
+        [OPENED_CASE_COUNT_FIELD]: checkpoint.state.counters.caseSeq,
       },
       port: args.endReason,
       status: 'ended',
