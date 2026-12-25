@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-POLY"
 title: "용어 사전 — 다의어 구분"
 type: "convention"
-version: 17
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "ba72b28e9d034749462a75ec2fba50a69887dfa26fc428235e3c5e222e55afdd"
+content_hash: "01ced09be60a92a2c5e6dc1053f18a98a51f4c0984d67c485ef7851daf1196b0"
 read_as: "approved_fallback"
-task: "CLE-T-WK8116"
+task: "CLE-T-SQXE4V"
 source_paths: []
-mirror_sha256: "2151ad548e0562eb2865fd32dfb568204e92cf69a17a19eba6923f3df4d56e81"
-etag: "sha256-3b991209d7f7732741f162c459b91f517a5d18ee9b85f624b8a6ba933d936ced"
+mirror_sha256: "d7d2c9bb83b1e95dd9c1f79c561d974f2e0a7be013dbecb03c1699dde682bccf"
+etag: "sha256-16b839ec06238462a7ae32c44567659637ee1873373835d542984e662bb7e9ec"
 ---
 ## 개요
 
@@ -34,6 +34,7 @@ etag: "sha256-3b991209d7f7732741f162c459b91f517a5d18ee9b85f624b8a6ba933d936ced"
 | 실행 | 워커가 한 번 이어서 진행하는 구간(예: 세그먼트가 park 로 끝난다) | 세그먼트 |
 | 실행 | 핸들러의 `execute()` 호출(예: 엔진이 핸들러 호출 전에 설정을 평가한다) | 핸들러 호출 |
 | 실행 | 인증 설정 사용 내역의 한 건(예: 최근 인증 설정 호출 수) | 인증 설정 호출 |
+| 실행 | 절차집의 시나리오를 한 번에 돌린 것(`sop_scenario_run`). 예: 시나리오 실행은 실행 통계에 들지 않는다 | 시나리오 실행 |
 | 재실행 | 끝난 실행으로 새 실행 만들기(Re-run). 예: 재실행은 원본 실행과 같은 체인에 묶인다 | 재실행 |
 | 재실행 | AI 에이전트(멀티턴) · SOP 에이전트 노드의 마지막 턴 다시 돌리기(예: 마지막 턴 재시도는 같은 실행 안에서 돈다) | 마지막 턴 재시도 |
 | 재실행 | 서버 장애 뒤 실행 다시 굴리기(예: 부팅 복구 스캔이 실행을 재구동한다) | 재구동 |
@@ -115,6 +116,8 @@ etag: "sha256-3b991209d7f7732741f162c459b91f517a5d18ee9b85f624b8a6ba933d936ced"
 | 회수(recall · reclaim) | 서버가 뜰 때 멈춘 실행 처리 | 부팅 복구 스캔 |
 | 골든셋(golden set) | 지식 저장소 검색 평가의 질의 · 정답 청크 묶음 | 골든셋 |
 | 골든셋(golden set) | SOP 에이전트 여러 턴 대본 재생 테스트 묶음 | SOP 골든셋 |
+| 시나리오 | 절차집 편집자가 화면에서 적고 돌리는 대화(`sop_scenario`) | 시나리오 |
+| 시나리오 | 저장소 `eval/sop/scenarios/` 에 있는 SOP 골든셋의 여러 턴 대본 하나 | SOP 골든셋 시나리오 |
 | 트리거 | 워크플로우 진입점 엔티티 | 트리거 |
 | 트리거 | 노드 카테고리 | 트리거 카테고리 |
 | 트리거 | `manual_trigger` 노드 | 수동 트리거 노드 |
@@ -167,10 +170,13 @@ etag: "sha256-3b991209d7f7732741f162c459b91f517a5d18ee9b85f624b8a6ba933d936ced"
 | 웹훅 | 트리거가 외부로 보내는 이벤트 | EIA 알림 웹훅 |
 | 웹훅 | 알림 규칙의 전달 경로 | 알림 규칙 웹훅 |
 | 웹훅 | 외부 쇼핑몰이 보내는 변경 이벤트 | 쇼핑몰 이벤트 |
+| 웹훅 | 외부 시스템으로 요청을 보내는 `webhook` 서비스 유형의 통합. URL · 메서드 · 서명 키가 있다. EIA 알림 웹훅과 다르다 | 웹훅 통합 |
+| 웹훅 | 절차집 도구 계약이 웹훅 통합으로 요청을 보내게 하는 바인딩(`service: webhook`) | 웹훅 바인딩 |
 | 테스트 | 통합·모델 설정 접속 확인 | 연결 테스트 |
 | 테스트 | 지식 저장소 임베딩 모델 확인 | 임베딩 테스트 |
 | 테스트 | Cafe24 개발자 센터의 설치 시작 버튼 | 테스트 실행(Cafe24) |
 | 테스트 | 에디터에서 노드 하나만 실행 | 단일 노드 실행 |
+| 테스트 | 절차집에 적어 둔 대화를 화면에서 돌려 기대와 견주기 | 시나리오 테스트 |
 | 사전 검증 | 핸들러 시작 전 설정 검증 실패 | 사전 검증 에러 |
 | 사전 검증 | 재개 명령을 큐에 넣기 전 상태 확인 | 명령 사전 검증 |
 | 사전 검증 | 통합 저장 전 접속 확인(`preview-test`) | 저장 전 연결 테스트 |
@@ -339,3 +345,9 @@ NERV Task `CLE-T-KYPH36` 이 더했다. [WebSocket 연결과 채널 구독](CLE-
 결정일: 2026-12-24
 
 「회전」 과 「서명(signing)」 에 [웹채팅 고객 식별](CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) 의 시크릿 행을 더했다. 이 시크릿도 교체와 24시간 유예를 쓰고 HMAC 서명에 쓰여서 EIA 알림 서명 시크릿과 섞이기 쉽다. 정의는 [용어 사전 — 외부 상호작용과 채널](CLE-GLOSSARY-IX.md) 의 「고객 식별 시크릿」 · 「시크릿 교체」 행에 있다.
+
+### 「웹훅」 에 통합과 바인딩 행을 더했다
+
+결정일: 2026-12-25
+
+절차집의 쓰기 도구가 웹훅 통합으로 요청을 보내게 되면서(NERV Task `CLE-T-C1GEEQ`) 수신 트리거 · 알림과 섞이기 쉬워졌다. 보내는 형식은 [이메일 · 웹훅 바인딩](CLE-SOP/CLE-SOP-TOOL-SERVICE-MSG.md) 이 정한다.

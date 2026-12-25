@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SOP"
 title: "에러 코드 카탈로그 — SOP 에이전트 · 절차집"
 type: "convention"
-version: 3
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "7d6d78688e2bdf3ada23db6b1559643918c00f92a9afb9481efc74edbf4046b9"
+content_hash: "c4106f443a4ab5936c49d5a3c6d3141f3719f82436015517911d318dd85b7bf3"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-SQXE4V"
 source_paths: []
-mirror_sha256: "99e63390064bf181e671b5ff0225c2fac8ad1111985af1e9e46c007fb6897e54"
-etag: "sha256-2cadcf6ba8b190a402091ef3ea66fc3e54e2ccdf68876d7da350bc471a0a03c2"
+mirror_sha256: "ee1d3a7ac282e247496515fb1cf333cf16119fb46caf513173e4c20186b6719e"
+etag: "sha256-fc66834ccc4896444383bd91b3b39ed93d84b92af956d225cde374e53d1bb3a9"
 ---
 ## 개요
 
@@ -26,20 +26,24 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 | --- | --- | --- |
 | `PROCEDURE_BOOK_*` | 절차집 HTTP API 에러 응답의 `error.code` | §6.26 |
 | `SOP_TOOL_*` | 처리 넘김 출력 `output.result.handoff.detail` 의 `code` 와 추적 이벤트 `tool_call` | §6.27 |
+| `SOP_SCENARIO_*` | [시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md) HTTP API 에러 응답의 `error.code` | §6.26 |
 | 그 밖의 `SOP_*` | SOP 에이전트 노드의 `output.error.code`(error 포트) | [워크플로우 실행](CLE-API-ERRCODES-EXEC.md) §6.6 |
 
 ## 6.26 SOP 에이전트 · 절차집
 
-절차집 HTTP API 가 내는 코드다. 조건과 `details` 의 정본은 행마다 링크한 정의 문서다. SOP 에이전트 노드의 error 포트 코드 4개(`SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` · `SOP_CONNECTION_MISSING` · `SOP_TURN_FAILED`)는 §6.6 표에 있다.
+절차집과 시나리오 테스트의 HTTP API 가 내는 코드다. 시나리오 실행 요청도 초안을 대상으로 하면 `PROCEDURE_BOOK_REVISION_CONFLICT` 와 `PROCEDURE_BOOK_CHECK_FAILED` 를 낸다. 조건과 `details` 의 정본은 행마다 링크한 정의 문서다. SOP 에이전트 노드의 error 포트 코드 4개(`SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` · `SOP_CONNECTION_MISSING` · `SOP_TURN_FAILED`)는 §6.6 표에 있다.
 
 | 코드 | HTTP | 설명 | 정의 문서 |
 | --- | --- | --- | --- |
 | `PROCEDURE_BOOK_DEFINITION_INVALID` | 400 | 절차집 정의가 YAML 로 읽히지 않거나 정의 형식의 구조에 맞지 않음. `details.errors` 에 틀린 위치 목록 | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 | `PROCEDURE_BOOK_REVISION_CONFLICT` | 409 | 요청의 `expectedRevision` 이 지금 초안 revision 과 다름. `details.currentRevision` | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 | `PROCEDURE_BOOK_IN_USE` | 409 | 워크플로우의 SOP 에이전트 노드가 참조하는 절차집이라 지우지 못함. `details.usages` | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
-| `PROCEDURE_BOOK_CHECK_FAILED` | 422 | 승인을 요청한 초안의 승인 검증에 오류가 있음. `details.check` 에 검증 결과 | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
+| `PROCEDURE_BOOK_CHECK_FAILED` | 422 | 승인이나 시나리오 실행을 요청한 초안의 승인 검증에 오류가 있음. `details.check` 에 검증 결과 | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 | `PROCEDURE_BOOK_IMPORT_TIMEOUT` | 422 | 절차집 YAML 을 처리하는 데 [정해진 시간](../CLE-SOP/CLE-SOP-BOOK-SCHEMA.md#가져오기-한도)을 넘김. 초안은 바꾸지 않음. 같은 파일을 다시 보내도 다시 넘기기 쉬우므로 파일을 고쳐야 함 | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 | `PROCEDURE_BOOK_EMBEDDING_FAILED` | 502 | 승인할 때 개념 · 진입 절차 · 안내 문서 임베딩 호출이 실패하거나 쓸 수 없는 벡터가 옴. 승인 버전은 만들지 않음. 기본 임베딩 설정이 없으면 이 코드가 아니라 404 `MODEL_CONFIG_NOT_FOUND`(§6.4) | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
+| `SOP_SCENARIO_REVISION_CONFLICT` | 409 | 요청의 `expectedRevision` 이 지금 시나리오 revision 과 다름. `details.currentRevision` | [SOP 시나리오 테스트 「에러」](../CLE-SOP/CLE-SOP-SCENARIO.md#에러) |
+| `SOP_SCENARIO_RUN_IN_PROGRESS` | 409 | 워크스페이스에 끝나지 않은 시나리오 실행이 있음. `details.runId` · `details.procedureBookId` | [SOP 시나리오 테스트 「에러」](../CLE-SOP/CLE-SOP-SCENARIO.md#에러) |
+| `SOP_SCENARIO_LIMIT_EXCEEDED` | 422 | 절차집의 시나리오 수가 [상한](../CLE-SOP/CLE-SOP-SCENARIO.md#상한)임 | [SOP 시나리오 테스트 「에러」](../CLE-SOP/CLE-SOP-SCENARIO.md#에러) |
 
 ## 6.27 SOP 도구 실행기
 
@@ -54,26 +58,26 @@ SOP 도구 실행기가 도구 호출 결과로 돌려주는 코드다. HTTP 응
 | 코드 | 분류 | 설명 | 정의 문서 |
 | --- | --- | --- | --- |
 | `SOP_TOOL_NOT_FOUND` | `not_found` | 404, 소유자 불일치, principal 없음, 사전 조회의 `not_found` | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
-| `SOP_TOOL_INVALID_INPUT` | `invalid_input` | 입력 규격, 참조 필드 출처, operation 입력, HTTP 자리표시자 값, 검색 인자 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
-| `SOP_TOOL_REJECTED` | `rejected` | 그 밖의 4xx, 읽기의 3xx | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_INVALID_INPUT` | `invalid_input` | 입력 규격, 참조 필드 출처, operation 입력, HTTP 자리표시자 값, 이메일 받는 주소의 출처 · 형식과 빈 제목 · 본문, 검색 인자 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_REJECTED` | `rejected` | 그 밖의 4xx, 읽기의 3xx, 메일 서버의 영구 거절 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_ALREADY_APPLIED` | `rejected` | Cafe24 클레임 생성 전 상태 확인에서 대상 품목이 이미 접수됨([클레임 상태 확인](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#클레임-상태-확인)) | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
-| `SOP_TOOL_AUTH_FAILED` | `auth` | 401 · 403, 연결 얻기 실패, 구성 코드, 읽기와 보내지 않은 쓰기의 `HTTP_BLOCKED`, `HTTP_ORIGIN_MISMATCH`. 따로 이름을 둔 `auth` 코드에 들지 않는 `auth` 를 모두 받음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_AUTH_FAILED` | `auth` | 401 · 403, 연결 얻기 실패, 구성 코드, 읽기와 보내지 않은 쓰기의 `HTTP_BLOCKED`, `HTTP_ORIGIN_MISMATCH`, `EMAIL_HOST_BLOCKED`, 메일 서버의 로그인 거절 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_SCOPE_MISSING` | `auth` | Cafe24 권한 범위 부족(1단계 범위). 연결 얻기에서 실행 층 `scopeStatus` 가 `missing` | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_ROLE_DENIED` | `auth` | 역할이 겹치지 않음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH` | `auth` | Cafe24 바인딩의 소유자 확인 · `$principal.userId` 에서 principal 출처가 없거나 연결의 쇼핑몰과 다름, 연결 맵의 `mallId` 가 없음([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)) | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_CONTRACT_NOT_FOUND` | `auth` | 승인 버전이나 계약이 없음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_NO_CONNECTION` | `auth` | 서비스 유형의 연결이 없음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
-| `SOP_TOOL_BINDING_INVALID` | `auth` | 바인딩 에러, 쓸 수 없는 조합(1단계 MakeShop 의 소유자 확인 · 쓰기 포함), 없는 operation | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_BINDING_INVALID` | `auth` | 바인딩 에러, 쓸 수 없는 조합(1단계 MakeShop 의 소유자 확인 · 쓰기, 읽기 계약의 이메일 · 웹훅 포함), 없는 operation | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_CALL_INVALID` | `auth` | 쓰기 계약에 실행 키가 없음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_SEARCH_NOT_CONFIGURED` | `auth` | 승인 버전에 안내 문서 임베딩이 없거나 그 임베딩 설정을 지금 쓸 수 없음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
-| `SOP_TOOL_UNAVAILABLE` | `unavailable` | 429, 읽기의 5xx, 읽기와 보내지 않은 쓰기의 상태 코드 없는 전송 실패 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_UNAVAILABLE` | `unavailable` | 429, 읽기의 5xx, 읽기와 보내지 않은 쓰기의 상태 코드 없는 전송 실패, 메일 서버의 임시 거절 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_TIMEOUT` | `unavailable` | 시한. 요청을 보낸 쓰기 주 호출은 빼고 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_TARGET_BUSY` | `unavailable` | 대상 잠금 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_LEDGER_UNAVAILABLE` | `unavailable` | 호출 기록을 쓰지 못함 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_SEARCH_UNAVAILABLE` | `unavailable` | 검색어 임베딩을 만들지 못함 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
-| `SOP_TOOL_UNKNOWN_OUTCOME` | `unknown_outcome` | 쓰기의 5xx · 3xx, 요청을 보낸 뒤 상태 코드 없이 끝난 쓰기(보낸 뒤 시한 포함) | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_UNKNOWN_OUTCOME` | `unknown_outcome` | 쓰기의 5xx · 3xx, 요청을 보낸 뒤 상태 코드도 거절 표시도 없이 끝난 쓰기(보낸 뒤 시한 포함) | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_ALREADY_STARTED` | `unknown_outcome` | 같은 실행 키의 기록이 시작됨이나 결과 모름 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
-| `SOP_TOOL_OUTPUT_MISMATCH` | `output_mismatch` | 출력 규격 불일치, HTTP 의 JSON 아닌 응답 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_OUTPUT_MISMATCH` | `output_mismatch` | 출력 규격 불일치, HTTP 와 출력이 있는 웹훅의 JSON 아닌 응답 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 
 ## Rationale
 

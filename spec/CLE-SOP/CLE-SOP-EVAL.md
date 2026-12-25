@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL"
 title: "SOP 추적과 평가"
 type: "feature"
-version: 15
+version: 16
 status: "approved"
 requirements: ["REQ-SOPEVAL-001", "REQ-SOPEVAL-002", "REQ-SOPEVAL-003", "REQ-SOPEVAL-004", "REQ-SOPEVAL-005", "REQ-SOPEVAL-006", "REQ-SOPEVAL-007", "REQ-SOPEVAL-008", "REQ-SOPEVAL-009", "REQ-SOPEVAL-010", "REQ-SOPEVAL-011", "REQ-SOPEVAL-012", "REQ-SOPEVAL-013", "REQ-SOPEVAL-014", "REQ-SOPEVAL-015", "REQ-SOPEVAL-016", "REQ-SOPEVAL-017", "REQ-SOPEVAL-018", "REQ-SOPEVAL-019", "REQ-SOPEVAL-020", "REQ-SOPEVAL-021", "REQ-SOPEVAL-022", "REQ-SOPEVAL-023", "REQ-SOPEVAL-024", "REQ-SOPEVAL-025", "REQ-SOPEVAL-026", "REQ-SOPEVAL-027", "REQ-SOPEVAL-028", "REQ-SOPEVAL-029", "REQ-SOPEVAL-030"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "3fd4c37543e68e64a29d14e3b1a26c9a2632b23ec544d239f9754927082d9b25"
+content_hash: "fd0028d93b5d1c028eaea43722db0628d3080a0eff2add8904720028354936c3"
 read_as: "approved_fallback"
-task: "CLE-T-QD1FF9"
+task: "CLE-T-SQXE4V"
 source_paths: []
-mirror_sha256: "13bbc03eef3a93223e27208c5acd2fb726ec3f5a6bda469ad207a6524deae958"
-etag: "sha256-fcd2d248abcad36f1d1b7c2dd5a1678f03c04eeb848d5ff90e93e9e5340dff4e"
+mirror_sha256: "a25d0545ccaa5212262f921023d18c1556c944dfdbf3f23a4e5c3279f2e5f253"
+etag: "sha256-a3934ae7e3789a18ea0d3c083752af2bf33fcf39659eb3a1a1b7c769c55915ee"
 ---
 ## 개요
 
@@ -30,6 +30,7 @@ etag: "sha256-fcd2d248abcad36f1d1b7c2dd5a1678f03c04eeb848d5ff90e93e9e5340dff4e"
 경계는 다음과 같다.
 
 - 단계의 순서와 뜻, 체크포인트는 [SOP 턴 처리](CLE-SOP-TURN.md)가 정한다. 요청 건(`case`) 상태는 [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md#상태)이, 값 출처 태그 6종은 [값 출처와 검증](CLE-SOP-TURN-VALID.md#값-출처-태그)이 정한다. 이 문서는 그 이름을 이벤트 값으로 그대로 싣는다.
+- 절차집 편집자가 화면에서 돌리는 대화는 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md)가 정한다. SOP 골든셋의 판정 함수를 함께 쓰고 추적 이벤트와 제품 지표에는 남기지 않는다.
 - 도구 호출 결과의 모양과 에러 분류(`errorClass`), 소유권 판정 기준은 [SOP 도구 실행기](CLE-SOP-TOOL.md)가 정한다.
 - 「절차 추적」 탭 화면, 노드 meta 의 `turnDebug` 를 채우는 규칙, 턴 끝 저장의 순서는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다. 이 문서는 탭이 읽는 데이터를 정한다.
 - SOP 골든셋은 [RAG 품질 평가](../CLE-KB/CLE-KB-EVAL.md)의 골든셋과 다르다. 지식 저장소 골든셋은 질의와 정답 청크의 쌍으로 검색 품질을 잰다. SOP 골든셋은 여러 턴 대본과 기대 경로로 절차 처리를 잰다.

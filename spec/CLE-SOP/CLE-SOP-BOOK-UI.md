@@ -2,25 +2,25 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 14
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "75fa5aaec45634ac5ad63ff5e1c4f8374245d7c12156325af8dbbfacc46574ec"
+content_hash: "ab7102bd6cf2135d110eb176a56e94ad5933db13497e565c1059ce76b4a8c9cf"
 read_as: "approved_fallback"
-task: "CLE-T-QD1FF9"
+task: "CLE-T-SQXE4V"
 source_paths: []
-mirror_sha256: "f6c6eb700cdd1932f2ef86bb7681634905d49e82ae742bd23358bcfda0ee6606"
-etag: "sha256-ddc65e6a1dd786e795e57a98e0034d1c2d798ca901725213e4fb16bb7aefd580"
+mirror_sha256: "74754724ddfea19e4c0337dfe6a08afd5a760380f4c37498347eb38b9b2e6788"
+etag: "sha256-db5f803ce49ce72335c9a4fedebf5e2585592d8b07fe73c82d9b59cce084241b"
 ---
 ## 개요
 
 [절차집](CLE-SOP-BOOK.md)의 1단계 화면과 템플릿을 정한다. REST API 는 하위 문서가 정한다. 이 문서에는 요구사항 번호가 없고 부모 문서의 권한 · 화면 요구사항을 자세히 적는다. 정의 필드의 뜻은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md), 검증 코드는 [승인 검증](CLE-SOP-BOOK-CHECK.md)에 있다.
 
-상세의 「보강함」 탭은 [SOP 보강함](CLE-SOP-INBOX.md#화면)이 정한다. 작성 어시스턴트 · 초안과 승인 버전의 비교 화면 같은 나머지 2 · 3단계 화면은 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
+상세의 「보강함」 탭은 [SOP 보강함](CLE-SOP-INBOX.md#화면)이, 「시나리오」 탭은 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#화면)가 정한다. 작성 어시스턴트 · 초안과 승인 버전의 비교 화면 같은 나머지 2 · 3단계 화면은 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
 
 ## 하위 문서
 
@@ -64,6 +64,7 @@ etag: "sha256-ddc65e6a1dd786e795e57a98e0034d1c2d798ca901725213e4fb16bb7aefd580"
 | 승인 검증 | 마지막 검증 결과. 탭 이름에 「오류」 · 「경고」 수를 붙인다 |
 | 버전 이력 | 승인 버전 목록과 옛 버전 보기 |
 | 보강함 | 이 절차집이 받지 못한 고객 발화의 묶음과 처리 상태. 「개념 추가」 · 「절차 추가」가 이 화면의 편집 상태에 빈 항목을 더한다([SOP 보강함](CLE-SOP-INBOX.md#화면)) |
+| 시나리오 | 적어 둔 대화를 초안이나 승인 버전으로 돌리고 턴마다 기대와 견준 결과를 본다([SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#화면)) |
 | 사용처 | 이 절차집을 쓰는 워크플로우 |
 
 - 뷰어는 모든 탭을 읽기 전용으로 본다. 쓰기 버튼은 보이지 않는다.
@@ -101,17 +102,23 @@ etag: "sha256-ddc65e6a1dd786e795e57a98e0034d1c2d798ca901725213e4fb16bb7aefd580"
 
 도구 계약 폼 안에 있다. `returns: guides` 계약에는 보이지 않는다.
 
-1. 서비스 유형을 고른다. Cafe24 · MakeShop · HTTP 다. 1단계에 상태를 바꾸는 계약이나 `access: owner` 계약에서 MakeShop 을 고르면 에러 표시를 붙인다. Cafe24 는 고를 수 있다.
+1. 서비스 유형을 고른다. Cafe24 · MakeShop · HTTP · 이메일 · 웹훅이다. 이메일과 웹훅은 상태를 바꾸는 계약에서만 후보에 나온다. 1단계에 상태를 바꾸는 계약이나 `access: owner` 계약에서 MakeShop 을 고르면 에러 표시를 붙인다. Cafe24 는 고를 수 있다.
 2. Cafe24 · MakeShop 이면 operation 을 고른다. 리소스로 묶고 이름 · 설명으로 검색한다. operation 마다 부수효과 판정(`effect`)과 별도 승인 배지를 보인다. 1단계에는 MakeShop 의 `effect` 가 `write` 인 operation 에 에러 표시를 붙인다.
 3. 입력 매핑 표를 그 operation 의 입력 필드로 채운다. 필수 입력 · 경로 입력과 조건부 필수 묶음을 표시한다. 값 칸에서는 계약 입력 필드(`$input.<필드>`) · `$principal.userId` · 리터럴 가운데 고른다. 선택형 필드의 리터럴은 선택지에서 고른다. 배열 · 객체 종류의 입력 필드는 JSON 값 편집 칸으로 적고 잎마다 값 식을 적는다([배열 · 객체 입력](CLE-SOP-BOOK-SCHEMA.md#배열--객체-입력)).
 4. 출력 매핑 표는 계약 출력 필드마다 응답 경로를 적는다. `rows` 가 있으면 목록 경로와 항목 필드마다 경로를 적는다. operation 에 응답 필드 목록(`responseFields`)이 있으면 트리에서 고른다. 목록이 없는 operation(1단계 MakeShop 전부)이나 목록에 없는 경로는 직접 적고 「확인 안 된 경로」로 표시한다. 승인 검증은 이 경로에 경고만 낸다.
 5. `access: owner` 계약이면 소유자 확인을 적는다. 조회 계약은 응답 경로(`path`)와 사전 조회(`check`) 가운데 고른다. 상태를 바꾸는 계약은 사전 조회만 고를 수 있다. 사전 조회는 `read` 계약을 고른 뒤 그 계약의 입력마다 이 계약의 입력 필드를 고른다.
 6. HTTP 면 메서드 · 경로 템플릿 · 경로 · 쿼리 · 본문 매핑과 응답 예시(JSON 편집기)를 적는다. 조회 계약에서 `GET` · `HEAD` 밖의 메서드를 고르면 에러 표시를 붙인다. 출력 경로는 응답 예시의 트리에서 고른다.
+7. 이메일 바인딩이면 받는 주소 · 제목 · 본문을 적는다. 보내는 주소는 이메일 통합이 정하므로 칸이 없다.
+   - 받는 주소는 1~10칸이다. 「받는 주소 추가」로 늘리고 칸마다 뺄 수 있다. 칸마다 고정 주소나 계약 입력 필드를 고른다. `$principal.userId` 는 후보에 없다.
+   - 칸 아래에 [받는 주소](CLE-SOP-TOOL-SERVICE-MSG.md#받는-주소) 규칙을 적는다. 계약 입력은 조회 응답에서 읽은 값이어야 하고 조회할 때 넣은 값을 그대로 돌려주는 필드는 쓰지 않는다는 내용이다.
+   - 제목은 한 줄, 본문은 여러 줄이다. 둘 다 값 하나(계약 입력 필드 · `$principal.userId` · 리터럴)로 적는다.
+   - 출력 경로 후보는 `messageId` · `accepted` · `rejected` 와 두 목록의 첫 원소다. 다른 경로는 직접 적는다.
+8. 웹훅 바인딩이면 본문(JSON 편집기)과 응답 예시를 적는다. 주소 · 메서드 · 헤더 · 서명 키는 웹훅 통합이 정하므로 칸이 없다. 출력 경로는 응답 예시의 트리에서 고른다.
 
 - 1단계에는 MakeShop 바인딩에서 소유자 확인과 `$principal.userId` 를 고를 수 없다([승인 검증 「바인딩 검사」](CLE-SOP-BOOK-CHECK.md#바인딩-검사)). Cafe24 바인딩에서는 고를 수 있다.
 - `$` 로 시작하는 리터럴은 저장할 때 `$` 를 하나 더 붙인다. 값 식으로 읽히지 않게 하려는 것이다([값 식](CLE-SOP-TOOL-STEPS.md#값-식)).
 - operation 목록은 노드 정의 API(`GET /nodes/definitions`)의 Cafe24 · MakeShop 노드 부가 정보(`operationsByResource`)에서 읽는다. 항목마다 `effect` 와 `responseFields`(Cafe24 만)가 실린다([응답 필드 메타데이터](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#응답-필드-메타데이터)).
-- 서비스 유형을 바꾸면 operation · 입력 매핑 · HTTP 요청은 비우고 출력 · 목록 경로와 소유자 확인은 남긴다. 「(바인딩 없음)」을 고르면 바인딩을 지운다.
+- 서비스 유형을 바꾸면 operation · 입력 매핑과 HTTP · 이메일 · 웹훅의 요청 칸은 비우고 출력 · 목록 경로와 소유자 확인은 남긴다. 「(바인딩 없음)」을 고르면 바인딩을 지운다.
 - 에러 표시는 승인 검증 결과로 붙인다. 편집기는 바인딩 검사 규칙을 따로 두지 않고 검증 항목의 `path` 에 맞는 칸 아래에 보인다. 저장하거나 「검증」을 누르면 표시가 바뀐다([승인 검증 「바인딩 검사」](CLE-SOP-BOOK-CHECK.md#바인딩-검사)).
 - 편집기는 연결을 고르지 않는다. 바인딩을 실제로 불러 보는 기능은 1단계에 없다.
 
@@ -126,6 +133,7 @@ etag: "sha256-ddc65e6a1dd786e795e57a98e0034d1c2d798ca901725213e4fb16bb7aefd580"
 - 저장하지 않은 변경이 있으면 먼저 저장하라고 알린다. 승인은 저장된 초안만 대상으로 한다.
 - 워크스페이스에 기본 임베딩 설정이 없으면(`embeddingConfigured: false`) 승인 버튼을 막는다. [모델 설정](../CLE-AI/CLE-AI-MODELS.md)에서 기본 임베딩 설정을 정하라는 안내를 보인다. 승인할 때 개념 · 진입 절차 · 안내 문서의 임베딩을 계산하므로 설정이 없으면 버전을 만들지 못한다([승인](CLE-SOP-BOOK.md#승인)).
 - 남은 경고 목록, 이 절차집을 쓰는 워크플로우 수, 메모 입력(500자)을 보여 준다.
+- 시나리오가 있으면 지금 초안으로 돌린 마지막 결과를 참고로 보인다. 실패가 있어도 승인할 수 있다([화면](CLE-SOP-SCENARIO.md#화면)).
 - 최신 승인 버전에 「다시 승인 필요」 배지가 있으면 승인 안 된 변경이 없어도 승인할 수 있다. 지금 임베딩 설정으로 계산한 새 버전이 생긴다고 알린다.
 - 진행 중인 대화는 다음 턴부터 새 버전을 쓰고 확인을 기다리던 action 은 다시 확인받는다는 안내를 싣는다([요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)).
 - 승인 요청이 끝날 때까지 버튼을 막는다. 임베딩 계산이 끝나야 응답이 온다.
@@ -209,7 +217,7 @@ etag: "sha256-ddc65e6a1dd786e795e57a98e0034d1c2d798ca901725213e4fb16bb7aefd580"
 - `codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx`: 상세(머리 · 탭 · 저장 · 변경 취소 · 삭제). 편집자 이상은 절차 · 개념 체계 · 도구 · 안내 문서 탭을 편집 폼으로, 뷰어는 읽기 전용 보기로 본다
 - `codebase/frontend/src/components/procedure-book/use-definition-editor.ts` · `use-rename-item.ts`: 편집 상태와 초안 저장, 저장하지 않은 변경의 검증, ID 바꾸기 확인, 형식이 틀린 칸이 있는 동안 저장 막기
 - `codebase/frontend/src/components/procedure-book/procedure-editor.tsx` · `procedure-needs-editor.tsx` · `procedure-action-editor.tsx` · `ontology-editor.tsx` · `definition-editors.tsx` · `form-fields.tsx` · `editor-parts.tsx`: 절차(`needs` · `action`) · 개념 체계 · 도구 · 안내 문서 편집 폼과 칸 부품(ID 드롭다운 · JSON 칸 · 입력 매핑)
-- `codebase/frontend/src/components/procedure-book/binding-editor.tsx` · `binding-fields.tsx` · `binding-model.ts` · `binding-http.tsx` · `binding-output.tsx` · `binding-owner.tsx`: 바인딩 편집기(서비스 유형 · operation 고르기 · 입력 매핑 · HTTP 요청 · 출력 매핑 · 소유자 확인). operation 목록은 노드 정의 스토어에서 읽는다
+- `codebase/frontend/src/components/procedure-book/binding-editor.tsx` · `binding-fields.tsx` · `binding-model.ts` · `binding-http.tsx` · `binding-email.tsx` · `binding-webhook.tsx` · `binding-output.tsx` · `binding-owner.tsx`: 바인딩 편집기(서비스 유형 · operation 고르기 · 입력 매핑 · HTTP · 이메일 · 웹훅 요청 · 출력 매핑 · 소유자 확인). operation 목록은 노드 정의 스토어에서 읽는다
 - `codebase/frontend/src/components/procedure-book/definition-edit.ts` · `reference-fields.ts` · `id-candidates.ts` · `editor-candidates.ts`: 정의 고치기 도우미, 「ID 필드 드롭다운」 표의 선언 테이블과 후보 모으기
 - `codebase/frontend/src/components/procedure-book/editor-dialogs.tsx` · `definition-yaml.ts`: 저장 충돌 대화상자(「다시 불러오기」 · 「내 변경 내려받기」 YAML 파일 `<절차집 이름>-unsaved.yaml`)와 ID 바꾸기 확인 대화상자
 - `codebase/frontend/src/components/procedure-book/use-leave-guard.ts`: 저장하지 않은 변경이 있을 때 떠나기 전에 묻기
@@ -231,7 +239,7 @@ etag: "sha256-ddc65e6a1dd786e795e57a98e0034d1c2d798ca901725213e4fb16bb7aefd580"
 
 - 절차집은 연결을 담지 않는다. 연결 없이 operation 메타데이터만으로 입력 매핑을 채울 수 있다.
 - 통합 권한이 없는 편집자도 절차를 고칠 수 있다. CS 운영자와 통합을 관리하는 사람이 다른 팀이 많다.
-- 기각: 편집기에서 연결을 골라 바인딩을 실제로 불러 보는 안. 그 연결의 권한 판정과 부수효과 차단이 편집 화면에 들어온다. 실제 호출 확인은 노드의 dry-run 실행으로 한다.
+- 기각: 편집기에서 연결을 골라 바인딩을 실제로 불러 보는 안. 그 연결의 권한 판정과 부수효과 차단이 편집 화면에 들어온다. 실제 호출 확인은 노드의 dry-run 실행으로 한다. [시나리오 테스트](CLE-SOP-SCENARIO.md#도구-값)도 연결을 받지 않고 시나리오에 적은 값을 쓴다.
 
 ### 본문 한도는 1MB 다
 
@@ -277,7 +285,7 @@ etag: "sha256-ddc65e6a1dd786e795e57a98e0034d1c2d798ca901725213e4fb16bb7aefd580"
 결정일: 2026-12-12
 
 - 바인딩 검사 규칙(필수 입력 · 조건부 묶음 · 값 식 · 1단계 MakeShop 제한 · 소유자 확인 조합 · HTTP 메서드)은 서버 승인 검증에 있다. 화면에 같은 규칙을 다시 두면 두 곳이 어긋날 수 있다.
-- 편집기는 고를 수 없는 값을 후보에서 뺀다(MakeShop 의 `$principal.userId` · 소유자 확인, 쓰기 계약의 응답 경로 소유자 확인). 이미 적힌 값은 지우지 않고 보이고 승인 검증이 알린다.
+- 편집기는 고를 수 없는 값을 후보에서 뺀다(MakeShop 의 `$principal.userId` · 소유자 확인, 쓰기 계약의 응답 경로 소유자 확인, 조회 계약의 이메일 · 웹훅, 이메일 받는 주소의 `$principal.userId`). 이미 적힌 값은 지우지 않고 보이고 승인 검증이 알린다.
 - 기각: 화면에서 바인딩을 따로 검증하는 안. 규칙이 바뀔 때마다 서버와 화면을 함께 고쳐야 하고 하나를 빠뜨리면 화면은 통과인데 승인이 막힌다.
 
 ### REST API 를 하위 문서로 나눈다

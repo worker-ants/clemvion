@@ -2,19 +2,19 @@
 id: "CLE-SOP"
 title: "SOP 에이전트"
 type: "area"
-version: 9
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-VISION"
 ancestors: ["CLE-VISION"]
 area: null
-content_hash: "db375e31e7c6c708b9909b2744ac26a3fa753330f41d2061d0635f77176a6416"
+content_hash: "13d84c72743d72cbe5c5668c9e314bef311b4f19f5b661e9d829237641013257"
 read_as: "approved_fallback"
-task: "CLE-T-QD1FF9"
+task: "CLE-T-SQXE4V"
 source_paths: []
-mirror_sha256: "b6f05df956b54ce03f53e676e3ab40762b00102fc091aebc234ed0d8874c43b6"
-etag: "sha256-854a6c7b68d5c82eb7d327e0753673652df228a42bbb2789dad33de894ced39a"
+mirror_sha256: "3619c0fda1388e438d06c05c5f58047e6e13d34d8ec14bbafd34dd9463b6d209"
+etag: "sha256-b5f3cec71354de6d49e3a7b989326d30dd412689549a136ad19d16e44254742a"
 ---
 ## 개요
 
@@ -67,7 +67,7 @@ SOP 에이전트 영역은 정해 둔 절차대로 고객과 대화하고 업무
 flowchart LR
   subgraph WS[워크스페이스 자원]
     BOOK[절차집<br/>절차 · 개념 · 도구 계약 · 바인딩<br/>승인 버전]
-    INT[Integrations<br/>Cafe24 · MakeShop · HTTP 연결]
+    INT[Integrations<br/>Cafe24 · MakeShop · HTTP · 이메일 · 웹훅 연결]
   end
   TRIG[채널 트리거<br/>고객 식별 검증] --> NODE[SOP 에이전트 노드]
   BOOK --> NODE
@@ -75,7 +75,7 @@ flowchart LR
   TURN --> TOOL[SOP 도구 실행기]
   TOOL --> OPS[통합 operation 실행 층]
   INT --> OPS
-  OPS --> EXT[(Cafe24 · MakeShop · 외부 HTTP API)]
+  OPS --> EXT[(Cafe24 · MakeShop · 외부 HTTP API<br/>메일 서버 · 웹훅 받는 서버)]
   TURN --> TRACE[절차 추적 이벤트]
   NODE -->|completed · handoff · user_ended · max_turns · error| NEXT[다음 노드]
 ```
@@ -100,7 +100,7 @@ flowchart LR
 
 ## 단계와 범위
 
-이 영역의 스펙은 0단계 · 1단계와 2단계 가운데 제품 지표 화면 · 알림 · 보강함을 다룬다. 2단계의 나머지 항목은 [범위 밖](#범위-밖)에 있다.
+이 영역의 스펙은 0단계 · 1단계와 2단계 가운데 제품 지표 화면 · 알림 · 보강함 · 시나리오 테스트 · 이메일과 웹훅 바인딩을 다룬다. 2단계의 나머지 항목은 [범위 밖](#범위-밖)에 있다.
 
 | 단계 | 내용 | 완료 기준 |
 | --- | --- | --- |
@@ -108,12 +108,14 @@ flowchart LR
 | 1단계 MVP(베타) | 절차집 화면(YAML 가져오기 · 폼 편집 · 절차 그래프 보기와 편집 · 바인딩 편집 · 승인 검증 · 승인 · 버전 이력 · 내보내기), 실행기(HTTP 도구, 소유자 확인 · 쓰기 계약을 포함한 Cafe24 도구, 소유자 확인이 필요 없는 MakeShop 읽기 도구), 노드(멀티턴 · 연결 설정 · 확인 카드 · `handoff` 포트 · 절차 추적 탭 · 사용량 기록), 웹채팅 서명 식별과 회원 ID 출처, Cafe24 쇼핑몰 CS 표준 절차집 템플릿 | 확인 없이 실행된 상태 변경 0건, 소유권 확인 없이 호출된 소유자 도구 0건, 서명 검증을 거치지 않은 principal 0건, 템플릿 시나리오의 실제 모델 통과율 95% 이상 |
 | 2단계(제품 지표 화면 · 알림) | [통계](../CLE-OBS/CLE-OBS-STATS.md#sop-탭) 화면의 SOP 탭과 API, [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md) 유형 둘(1단계 위반 건수, 도구 호출 실패율) | 같은 워크스페이스 · 절차집이고 시작 · 끝 시각이 같으면 화면과 리포트 명령의 값이 같다. 켜 둔 위반 규칙은 평가 기간 안의 턴에 1단계 위반이 있고 재발사 억제 중이 아니면 다음 평가 때 알림을 보낸다. 알림이 놓칠 수 있는 위반은 SOP 탭에서 확인한다 |
 | 2단계(보강함) | 절차집 상세의 [보강함](CLE-SOP-INBOX.md) 탭과 API. 받지 못한 발화를 개념 공백 · 절차 공백으로 묶어 보이고 최신 승인 버전으로 다시 분류한다 | 이미 쌓인 받지 못한 발화가 옮기는 작업 없이 나온다. 묶음에서 개념을 더해 승인한 뒤 다시 분류하면 그 항목이 「해결」이 된다 |
+| 2단계(시나리오 테스트) | 절차집 상세의 [시나리오](CLE-SOP-SCENARIO.md) 탭과 API. 편집자가 적어 둔 대화를 초안이나 승인 버전으로 돌려 턴마다 기대와 견준다 | 초안으로 돌린 시나리오에서 기대와 다른 턴이 화면에 보인다. 도구는 시나리오에 적은 값만 돌려주고 쇼핑몰 · 메일 서버를 부르지 않는다. 뷰어의 실행 요청과 다른 워크스페이스의 접근은 거절한다 |
+| 2단계(이메일 · 웹훅 바인딩) | 상태를 바꾸는 도구 계약의 [이메일 · 웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md), 노드의 이메일 · 웹훅 연결 칸, 바인딩 편집기의 두 서비스 유형 | 가짜 메일 서버 · HTTP 서버로 한 action 이 한 번만 나간다. 시한을 넘긴 뒤 다시 보내지 않는다. 고객이 적은 주소로는 보내지 않고 사설망 주소는 막는다 |
 
 ### 범위 밖
 
 아래는 2단계의 나머지 항목과 그 뒤 단계다. 따로 스펙을 쓰기 전까지 이 영역의 문서는 아래 기능을 요구사항으로 다루지 않는다.
 
-- 2단계: 시나리오 테스트 화면, MCP 바인딩, 이메일 · 웹훅 action, `out_of_scope` 포트와 발화 이어받기, 지식 저장소 연결
+- 2단계: MCP 바인딩, `out_of_scope` 포트와 발화 이어받기, 지식 저장소 연결
 - 3단계: 규정 문서에서 절차 초안을 만드는 작성 어시스턴트, 하위 워크플로우 바인딩, 사람의 승인 결과를 같은 대화로 되돌리는 방식, 절차집 템플릿 공유
 - Slack · Telegram · Discord 계정과 쇼핑몰 회원의 연결
 - MakeShop 쇼핑몰의 회원 확인과 그 쇼핑몰의 소유자 도구 · 쓰기 도구(주문 조회 · 반품 접수)
@@ -136,6 +138,7 @@ flowchart LR
 - [SOP 도구 실행기](CLE-SOP-TOOL.md): 바인딩 실행 7단계, 소유권 확인, 입력 · 출력 매핑과 규격 검사, 에러 분류, dry-run, 중복 실행 방지, HTTP 바인딩.
 - [SOP 추적과 평가](CLE-SOP-EVAL.md): 추적 이벤트, SOP 골든셋 기록 · 재생, 제품 지표.
 - [SOP 보강함](CLE-SOP-INBOX.md): 받지 못한 발화를 묶어 보이는 화면과 API, 처리 상태, 다시 분류.
+- [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md): 절차집 편집자가 적는 대화 시나리오, 도구 값, 기대와 판정, 실행과 결과 화면, API.
 - [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md): 노드 설정, 출력 포트와 처리 넘김 사유, 출력 구조, 확인 카드 대기, 절차 추적 탭, 사용량 기록.
 - [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md): HMAC 서명 규격, 고객 식별 시크릿 발급 · 교체, 회원 ID 출처, 검증과 트리거 출력의 `identity`.
 - [통합 노드 공통 — 통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md): 통합 노드 · AI 에이전트 브리지 · SOP 실행기 · HTTP Request 노드가 함께 쓰는 호출 층.

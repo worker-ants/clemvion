@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-STATUS"
 title: "용어 사전 — 상태값과 enum 표기"
 type: "convention"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "69c2c941c8c110dc2b860dc2c3fb5253dbf2b5f66cc1e541882010954b8a50e2"
+content_hash: "9f46bb16d10aab897651237777e5d325d198b60b6616bc5f6a50f1e7678d46d5"
 read_as: "approved_fallback"
-task: "CLE-T-QD1FF9"
+task: "CLE-T-SQXE4V"
 source_paths: []
-mirror_sha256: "356d2c4ab281fdae71920a75fe74d411fda3cfcaee5d51499b990b2337abff0e"
-etag: "sha256-24005ca0165db57375540a13754eb37ad80b194cbf1192a755526882c7a60923"
+mirror_sha256: "41604bdddb362489701de3c7fb9ae40a88dd13f3feaad424179d22670df892c5"
+etag: "sha256-4383f5916dd77de4d4e7b4dd9f21448e6f6c0dfa13b30e2be69a795b9f556a8d"
 ---
 ## 개요
 
@@ -132,6 +132,10 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 | 사용자 입력 기록 `type` | `form_submitted`, `button_click`, `button_continue`, `message_received` | 폼 제출, 버튼 클릭, 링크 이동, 없음 | 값 그대로. `ai_form_render` 는 폼 요청이라 이 기록이 아니다 |
 | 보강함 항목 `sop_inbox_item.status` | `new`, `reviewing`, `resolved`, `dismissed` | 새 항목, 검토 중, 해결, 제외 | 같음 |
 | 보강함 다시 분류 결과 `sop_inbox_item.result` | `procedure_found`, `undecided`, `concept_only`, `none`, `human`, `end`, `failed` | 절차 찾음, 후보 절차가 여럿, 개념만 찾음, 맞는 개념 없음, 상담원 연결, 대화 끝, 판정 실패 | 같음 |
+| 시나리오 실행 `sop_scenario_run.status` | `queued`, `running`, `completed`, `failed`, `cancelled` | 대기 중, 실행 중, 완료, 실패, 취소됨 | 같음 |
+| 시나리오 결과 `sop_scenario_result.status` | `pending`, `running`, `passed`, `failed`, `unjudged`, `skipped` | 대기 중, 실행 중, 통과, 실패, 기대 없음, 건너뜀 | 같음 |
+| 시나리오 실행 실패 이유 `sop_scenario_run.failure_reason` | `draft_changed`, `embedding_failed`, `timeout`, `interrupted`, `internal_error` | 초안이 바뀜, 임베딩 실패, 시한 초과, 중단됨, 내부 오류 | 값 그대로 |
+| 시나리오가 멈춘 이유 `sop_scenario_result.stop_reason` | `tool_value_missing`, `tool_value_invalid`, `decision_target_missing`, `model_error`, `internal_error` | 도구 값 없음, 도구 값 오류, 고를 대상 없음, 모델 호출 실패, 내부 오류 | 값 그대로 |
 | 항목 출처 | `presentation_user`, `ai_user`, `ai_assistant`, `ai_tool`, `system`(+화면 `system_error`, `rag`) | 없음 | 값 그대로 |
 
 ### 관측
