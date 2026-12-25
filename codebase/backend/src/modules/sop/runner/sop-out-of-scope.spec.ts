@@ -289,6 +289,19 @@ describe('runTurn 범위 밖 문의', () => {
     expect(first.reply.text).not.toBe('');
   });
 
+  it('되물은 뒤 고객이 끝내겠다고 하면 넘기지 않고 user_ended 로 끝난다', async () => {
+    const ports = setup();
+    ports.llm.classifyBy.concept = (request) => ({
+      primary: /그만/.test(request.utterance) ? 'END' : null,
+      others: [],
+    });
+    const [first, second] = await talk(ports, [COUPON, '그만할게요']);
+
+    expect(first.state.outOfScopeMessage).toBe(COUPON);
+    expect(second.outcome).toBe('user_ended');
+    expect(second).not.toHaveProperty('customerMessage');
+  });
+
   it('분류가 제공자 에러로 끝난 턴은 세지 않고 턴 전 상태를 둔다', async () => {
     const ports = setup();
     const [first] = await talk(ports, [COUPON]);

@@ -462,7 +462,7 @@ Turn on **Start with the message passed by an earlier node** and the agent start
 
 - It takes only the last customer message that the earlier node passed on without handling. Form submissions and button clicks are not taken over.
 - If there is no message to take over, it waits for the customer's next message. The first message that came in through the trigger is not taken over either.
-- The same node does not take over the same message twice.
+- Once a message has been taken over, no SOP Agent in the same execution takes it over again.
 - If the earlier node has `excludeFromConversationThread` (leave out of the conversation history) on, the message can't be taken over.
 - Only the SOP Agent has this setting. When you pass to a Multi Turn AI Agent, put a node that sends a notice in between so the customer types again.
 

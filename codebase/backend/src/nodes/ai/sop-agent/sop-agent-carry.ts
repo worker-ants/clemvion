@@ -1,13 +1,21 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { ConversationTurn } from '../../../shared/conversation-thread/conversation-thread.types';
 import type { ExecutionContext } from '../../core/node-handler.interface';
-import { previousOutputOf, recordOf, resultOf } from './sop-agent-reentry';
+import {
+  nonNegativeIntOf,
+  previousOutputOf,
+  recordOf,
+  resultOf,
+} from './sop-agent-reentry';
 
 /**
  * 앞 노드가 처리하지 않고 넘긴 고객 메시지를 고른다([이어받는 메시지](CLE-NODE-SOP-CARRY#이어받는-메시지)).
  *
  * 대화 스레드의 마지막 고객 항목과 실행 맥락의 노드 출력만 본다. 실제 마지막 메시지인지 분명하지 않으면 이어받지 않고
  * 입력 대기에 맡긴다. 이미 답한 메시지로 요청을 다시 처리하는 것보다 고객이 한 번 더 적는 편이 낫다.
+ *
+ * AI 에이전트 · 정보 추출기 · 텍스트 분류기의 출력 모양을 직접 읽는다. 그 모양이 바뀌면 실제 핸들러 출력으로 판정하는
+ * `sop-agent-carry.contract.spec.ts` 가 실패한다.
  */
 
 /** 이어받은 고객 메시지. 대화 스레드에서 고객이 보낸 마지막 항목 하나의 번호와 글(자르거나 다듬지 않은 원문)이다. */
@@ -26,13 +34,16 @@ type Fields = Record<string, unknown>;
 
 /** 모양이 맞는 {@link CarriedMessage} 만 읽는다. */
 export function readCarriedMessage(value: unknown): CarriedMessage | null {
-  const { seq, text } = recordOf(value) ?? {};
-  return typeof seq === 'number' &&
-    Number.isSafeInteger(seq) &&
-    seq >= 0 &&
-    typeof text === 'string'
-    ? { seq, text }
-    : null;
+  const { seq: rawSeq, text } = recordOf(value) ?? {};
+  const seq = nonNegativeIntOf(rawSeq);
+  return seq !== null && typeof text === 'string' ? { seq, text } : null;
+}
+
+/** 이어받은 메시지를 싣는 `carriedMessage` 필드. 이어받은 적이 없으면 키도 두지 않는다. */
+export function carriedMessageField(
+  carried: CarriedMessage | null | undefined,
+): { carriedMessage?: CarriedMessage } {
+  return carried ? { carriedMessage: carried } : {};
 }
 
 /** 이 노드가 이 실행에서 마지막으로 이어받은 고객 메시지. 앞 방문의 출력에서 읽는다. */
@@ -146,7 +157,7 @@ function conversationKept(
         (turn) =>
           turn.nodeId === nodeId &&
           turn.source === 'ai_assistant' &&
-          isDeepStrictEqual(parsed(turn.text), result.extracted),
+          isDeepStrictEqual(parseJsonOrUndefined(turn.text), result.extracted),
       )
     );
   }
@@ -187,7 +198,7 @@ function userTexts(result: Fields): string[] {
     .filter((content) => typeof content === 'string');
 }
 
-function parsed(text: string): unknown {
+function parseJsonOrUndefined(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {

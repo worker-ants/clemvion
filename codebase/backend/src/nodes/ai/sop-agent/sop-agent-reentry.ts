@@ -24,7 +24,7 @@ export function openedCaseCountBefore(context: ExecutionContext): number {
   const previous = previousOutputOf(context);
   if (!previous) return 0;
   return (
-    countOf(recordOf(previous.meta)?.[OPENED_CASE_COUNT_FIELD]) ??
+    nonNegativeIntOf(recordOf(previous.meta)?.[OPENED_CASE_COUNT_FIELD]) ??
     largestCaseNumber(resultOf(previous)?.cases)
   );
 }
@@ -34,10 +34,11 @@ export function openedCaseCountBefore(context: ExecutionContext): number {
  * 이 번호를 넘기지 않으면 다음 방문의 쓰기가 앞 방문의 실행 키와 겹친다.
  */
 export function openedCaseCountOfState(state: unknown): number {
-  return countOf(recordOf(recordOf(state)?.counters)?.caseSeq) ?? 0;
+  return nonNegativeIntOf(recordOf(recordOf(state)?.counters)?.caseSeq) ?? 0;
 }
 
-function countOf(value: unknown): number | null {
+/** 0 이상의 정수만 읽는다. */
+export function nonNegativeIntOf(value: unknown): number | null {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
     ? value
     : null;

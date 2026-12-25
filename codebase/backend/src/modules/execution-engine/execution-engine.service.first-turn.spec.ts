@@ -206,11 +206,15 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
       .map((call: unknown[]) => call[2] as Json);
   /** 상태를 바꾸지 않고 대화만 저장한 UPDATE 의 값 */
   let savedConversations: Json[];
-  /** 실행이 끝날 때 엔티티에 남은 값 */
-  const executionFinal = (): Partial<Execution> => {
+  /** 그 UPDATE 에 건 조건 */
+  let savedConversationConditions: unknown[][];
+  /** 실행을 끝낸 상태 전이 UPDATE 의 값 */
+  const finalUpdate = (status: ExecutionStatus): string => {
     const calls = h.mockExecutionRepo.query.mock.calls as [string, unknown[]][];
     const [sql, params] = calls.at(-1)!;
-    return { sql, params } as unknown as Partial<Execution>;
+    expect(sql).toMatch(/UPDATE\s+"?execution"?\b/i);
+    expect(params).toContain(status);
+    return JSON.stringify(params);
   };
 
   beforeEach(async () => {
@@ -219,6 +223,7 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
     steps = [];
     rows = [];
     savedConversations = [];
+    savedConversationConditions = [];
     cancelled = false;
     started = false;
 
@@ -251,6 +256,12 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
       builder.set = jest.fn((values: Json) => {
         if (values && 'conversationThread' in values) {
           savedConversations.push(copy(values));
+          const collect = (...args: unknown[]) => {
+            savedConversationConditions.push(args);
+            return builder;
+          };
+          builder.where = jest.fn(collect);
+          builder.andWhere = jest.fn(collect);
           steps.push('대화 저장');
         }
         return builder;
@@ -303,6 +314,15 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
         turnCount: 1,
       });
       expect(next).not.toHaveBeenCalled();
+    });
+
+    it('대화는 그 실행이 아직 실행 중일 때만 저장한다', async () => {
+      await run();
+
+      expect(savedConversationConditions).toEqual([
+        ['id = :id', { id: executionId }],
+        ['status = :status', { status: ExecutionStatus.RUNNING }],
+      ]);
     });
 
     it('대화 · 재개 스냅샷을 턴보다 먼저 저장한다', async () => {
@@ -841,7 +861,7 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
 
       expect(next).toHaveBeenCalledTimes(1);
       expect(eventsOf(ExecutionEventType.EXECUTION_COMPLETED)).toHaveLength(1);
-      expect(JSON.stringify(executionFinal())).not.toContain(SUB_WF);
+      expect(finalUpdate(ExecutionStatus.COMPLETED)).not.toContain(SUB_WF);
     });
 
     it('첫 턴의 에러는 호출 노드의 error 포트로 나간다', async () => {
@@ -851,7 +871,7 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
 
       expect(lastRowOf(SOP).status).toBe(NodeExecutionStatus.FAILED);
       expect(onError).toHaveBeenCalledTimes(1);
-      expect(JSON.stringify(executionFinal())).not.toContain('frames');
+      expect(finalUpdate(ExecutionStatus.COMPLETED)).not.toContain('frames');
     });
 
     it('ForEach 본문에서 부른 서브 워크플로우 안에서도 첫 턴을 돌리지 않는다', async () => {

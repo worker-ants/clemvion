@@ -23,6 +23,7 @@ import type { RetryState } from './utils/resume-state.schema';
 import {
   SOP_AGENT_NODE_TYPE,
   outOfScopePortFields,
+  type OutOfScopePortFields,
 } from './utils/sop-agent-engine';
 import { ExecutionEventEmitter } from './events/execution-event-emitter.service';
 import { GraphTraversalService } from './graph/graph-traversal.service';
@@ -361,7 +362,7 @@ export class RetryTurnService {
    * 턴 끝 전이(`state/state-machine.ts` · EES)는 바꾸지 않는다. claim 표시가
    * finished_at 이라 이긴 쪽이 턴 도중 죽으면 실행이 `failed` · finished_at 없음으로
    * 남고, 그동안 형제 재시도는 거절된다. 그 창은 `_retryState` 의 60분 TTL 안이다.
-   * 거절된 배달이 소비한 `_retryState` 는 되살리지 않는다.
+   * 거절된 배달이 소비한 `_retryState` 는 되살리지 않는다. 그래프를 읽지 못한 배달도 같다.
    */
   async applyRetryLastTurn(
     executionId: string,
@@ -436,17 +437,27 @@ export class RetryTurnService {
       );
       return;
     }
-    // SOP 에이전트 노드는 다시 돌리는 턴에도 `out_of_scope` 포트의 연결 여부가 필요하다. 이 턴이 성공하면
-    // `resumeGraphAfterRetry` 가 따라갈 것과 같은 그래프에서 읽는다. 실행 claim 은 `finishedAt` 을 비우므로, 그래프를
-    // 읽지 못해도 실행 행이 그대로 남게 claim 보다 먼저 읽는다.
-    const outOfScopePort =
-      node.type === SOP_AGENT_NODE_TYPE
-        ? outOfScopePortFields(
-            node,
-            (await this.driver.loadAndBuildGraph(execution.workflowId))
-              .outgoingEdgeMap,
-          )
-        : {};
+    // SOP 에이전트 노드는 다시 돌리는 턴에도 `out_of_scope` 포트의 연결 여부가 필요하다. 실행 claim 은 `finishedAt` 을
+    // 비우므로, 그래프를 읽지 못해도 실행 행이 그대로 남게 claim 보다 먼저 읽는다. 배달 claim 은 이미 끝나 여기서 던지면
+    // 재배달이 버려진다. 새 행이 `running` 으로 남지 않게 마감한다.
+    let outOfScopePort: OutOfScopePortFields;
+    try {
+      outOfScopePort = await this.loadOutOfScopePort(execution, node);
+    } catch (err: unknown) {
+      this.logger.error(
+        `applyRetryLastTurn: failed to load graph of workflow ${execution.workflowId}: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+      await this.closeSpawnedRowIfRunning(
+        spawnedRow,
+        node,
+        spawnedRow.parentNodeExecutionId ?? undefined,
+        executionId,
+        new Error('Retry re-entry failed: workflow graph could not be loaded'),
+      );
+      return;
+    }
     // CLE-T-T9HZX7 — 배달 claim 은 행마다 따로라 같은 실행의 형제 재시도(서로 다른
     // 노드 실행 행)는 둘 다 여기까지 온다. 실행 행의 조건부 UPDATE 로 하나만
     // 들여보낸다. 진 쪽은 context 를 만들기 전에 끝내야 한다. 만들면 `finally` 의
@@ -636,11 +647,29 @@ export class RetryTurnService {
   }
 
   /**
+   * 다시 돌릴 턴에 넘길 `out_of_scope` 포트의 연결 여부. SOP 에이전트 노드가 아니면 그래프를 읽지 않고 빈 객체다.
+   *
+   * 실행의 워크플로우 그래프에서 읽는다. `resumeGraphAfterRetry` 는 턴이 끝난 뒤 그 그래프를 다시 읽으므로 턴이 도는
+   * 동안 연결선을 바꾸면 두 값이 다를 수 있다. 서브 워크플로우 안의 노드는 이 그래프에 없어 늘 false 다. 그 노드의
+   * 재시도는 이 노드 뒤로 이어 가지도 못한다(`resumeGraphAfterRetry` 의 「not in sorted graph」 갈래).
+   */
+  private async loadOutOfScopePort(
+    execution: Execution,
+    node: Node,
+  ): Promise<OutOfScopePortFields> {
+    if (node.type !== SOP_AGENT_NODE_TYPE) return {};
+    const { outgoingEdgeMap } = await this.driver.loadAndBuildGraph(
+      execution.workflowId,
+    );
+    return outOfScopePortFields(node, outgoingEdgeMap);
+  }
+
+  /**
    * 새 행이 아직 `running` 이면 마감한다. 두 경우에 쓴다.
    *
-   * - 워커 진입에서 재진입을 거절할 때(CLE-T-T9HZX7). 명령 ack 는 이미 성공으로
-   *   나갔으므로 클라이언트는 이 `node.failed` 로 거절을 안다. context 를 만들기
-   *   전이라 부모 노드 실행 id 는 새 행에서 읽는다.
+   * - 워커 진입에서 재진입을 거절하거나 그래프를 읽지 못했을 때(CLE-T-T9HZX7).
+   *   명령 ack 는 이미 성공으로 나갔으므로 클라이언트는 이 `node.failed` 로 거절을
+   *   안다. context 를 만들기 전이라 부모 노드 실행 id 는 새 행에서 읽는다.
    * - 재진입이 예외로 끝났을 때(CLE-T-DJ3VC8).
    *
    * 보통은 `finalizeAiNode` 가 새 행을 `failed`(재실패)나 `cancelled`(취소 가드)로

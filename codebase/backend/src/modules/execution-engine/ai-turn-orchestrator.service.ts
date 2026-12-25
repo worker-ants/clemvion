@@ -112,7 +112,8 @@ const RESUME_SNAPSHOT_PERSISTABLE_ROW_STATUSES: NodeExecutionStatus[] = [
  * C-1 step2 (strangler-fig) — AI 멀티턴 생명주기를 god-class
  * `ExecutionEngineService` 에서 추출한 전담 orchestrator.
  *
- * **책임**: first-turn park(`waitForAiConversation`)·§7.5 rehydration resume
+ * **책임**: 최초 진입(`waitForAiConversation`. 입력 대기로 들어가되 핸들러가 첫 턴의 입력을
+ * 실었으면 대기하지 않고 그 턴을 돌린다)·§7.5 rehydration resume
  * (`handleAiResumeTurn`/`processAiResumeTurn`)·단발 turn 처리(`handleAiMessageTurn`)·
  * 대화 종료/오류 finalize. 엔진 잔류 상태/라이프사이클 메서드는
  * `AiTurnEngineDriver`(소비자별 ISP slice; token `ENGINE_DRIVER`,

@@ -11,7 +11,7 @@ import type {
   TurnDebugEntry,
 } from '../../../shared/llm-tracing/llm-call-record';
 import type { VerifiedPrincipal } from '../../core/trigger-identity';
-import type { CarriedMessage } from './sop-agent-carry';
+import { carriedMessageField, type CarriedMessage } from './sop-agent-carry';
 import {
   SOP_TURN_DEBUG_HISTORY_LIMIT,
   type SopCheckpoint,
@@ -132,9 +132,7 @@ export function advanceSession(
       turnDebugHistory: [...session.checkpoint.turnDebugHistory, entry].slice(
         -SOP_TURN_DEBUG_HISTORY_LIMIT,
       ),
-      ...(session.checkpoint.carriedMessage
-        ? { carriedMessage: session.checkpoint.carriedMessage }
-        : {}),
+      ...carriedMessageField(session.checkpoint.carriedMessage),
     },
     nodeExecutionId: session.nodeExecutionId,
     messages: session.messages,
@@ -200,7 +198,7 @@ export function buildResult(
     ...(args.customerMessage !== undefined
       ? { customerMessage: args.customerMessage }
       : {}),
-    ...(args.portExit && carriedMessage ? { carriedMessage } : {}),
+    ...(args.portExit ? carriedMessageField(carriedMessage) : {}),
   };
 }
 

@@ -915,6 +915,44 @@ describe('RetryTurnService', () => {
       expect(mockEventEmitter.emitNode).not.toHaveBeenCalled();
     });
 
+    // SOP 에이전트 노드는 재진입 전에 그래프를 읽는다. 배달 claim 이 이미 `_retryState` 를 지웠으므로 여기서 던지면 재배달은
+    // 버려지고 새 행이 `running` 으로 남는다.
+    it('(k) 그래프를 읽지 못하면 새 행을 failed 로 마감하고 실행은 건드리지 않는다', async () => {
+      const row = makeSpawnedRow({ parentNodeExecutionId: 'ne-parent' });
+      mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
+      const execution = {
+        id: EXEC,
+        workflowId: 'wf-1',
+        status: ExecutionStatus.FAILED,
+        startedAt: new Date(),
+        finishedAt: new Date(),
+        error: { message: '앞선 실패' },
+      };
+      mockExecutionRepo.findOneBy.mockResolvedValue(execution);
+      mockNodeRepo.findOneBy.mockResolvedValue({
+        id: NODE_ID,
+        type: 'sop_agent',
+      });
+      (mockDriver.loadAndBuildGraph as jest.Mock).mockRejectedValue(
+        new Error('db down'),
+      );
+      const nodeUpdates = captureNodeUpdates();
+      const claim = installExecutionClaim(1);
+
+      await expect(
+        service.applyRetryLastTurn(EXEC, SPAWNED_ID),
+      ).resolves.toBeUndefined();
+
+      expectRejectedAsNodeFailed(
+        row,
+        'Retry re-entry failed: workflow graph could not be loaded',
+        nodeUpdates,
+      );
+      expect(claim.execute).not.toHaveBeenCalled();
+      expect(execution.error).toEqual({ message: '앞선 실패' });
+      expect(execution.finishedAt).toBeInstanceOf(Date);
+    });
+
     it('(d) marks spawned row FAILED when parent execution is not found', async () => {
       const row = makeSpawnedRow();
       mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
@@ -1092,23 +1130,6 @@ describe('RetryTurnService', () => {
 
         expect(mockDriver.loadAndBuildGraph).not.toHaveBeenCalled();
         expect(retryOptions()).toEqual({ nodeExecutionId: SPAWNED_ID });
-      });
-
-      it('그래프를 읽지 못하면 실행을 얻기 전에 끝나 실행 행이 바뀌지 않는다', async () => {
-        node.type = 'sop_agent';
-        const claimExecute = jest.fn().mockResolvedValue({ affected: 1 });
-        mockExecutionRepo.createQueryBuilder = mockGuardedUpdateBuilder({
-          execute: claimExecute,
-        });
-        (mockDriver.loadAndBuildGraph as jest.Mock).mockRejectedValue(
-          new Error('db down'),
-        );
-
-        await expect(
-          service.applyRetryLastTurn(EXEC, SPAWNED_ID),
-        ).rejects.toThrow('db down');
-        expect(claimExecute).not.toHaveBeenCalled();
-        expect(mockDriver.rehydrateContext).not.toHaveBeenCalled();
       });
     });
 

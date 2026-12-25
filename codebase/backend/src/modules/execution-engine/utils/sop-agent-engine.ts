@@ -14,6 +14,7 @@ import {
 } from '../../../nodes/ai/sop-agent/sop-agent-prompts';
 import { SOP_TRACE_ROWS_FIELD } from '../../../nodes/ai/sop-agent/sop-agent-trace';
 import { sopAgentNodeMetadata } from '../../../nodes/ai/sop-agent/sop-agent.schema';
+import type { SopAgentEndReason } from '@workflow/ai-end-reason';
 import { triggerDataOf } from './sub-workflow-identity';
 import type {
   ExecutionContext,
@@ -71,7 +72,7 @@ export function sopEntryContextFields(
 }
 
 /** 범위 밖 문의를 넘기는 출력 포트이자 종료 사유 */
-const OUT_OF_SCOPE_PORT = 'out_of_scope';
+const OUT_OF_SCOPE_PORT = 'out_of_scope' satisfies SopAgentEndReason;
 
 /** `out_of_scope` 포트의 연결 여부. SOP 에이전트 노드가 아니면 빈 객체다. */
 export interface OutOfScopePortFields {

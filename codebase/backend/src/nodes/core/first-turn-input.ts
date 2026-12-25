@@ -18,13 +18,19 @@ export interface FirstTurnInput {
 }
 
 /**
- * 지금 도는 턴의 고객 메시지를 앞 노드가 이미 받아 기록했는가. 그런 턴은 고객 메시지를 대화 스레드에 다시 쌓지 않고 새
- * 메시지로 알리지도 않는다. 서버가 죽어 다시 돌리는 턴과 재시도한 턴도 같다.
+ * 지금 도는 턴의 고객 메시지를 앞 노드가 이미 받아 기록했다는 표지. 핸들러가 {@link FirstTurnInput.resumeFields} 에 `true`
+ * 로 싣고, 그 턴이 대기나 포트로 끝나면 지운다. 체크포인트와 재시도 상태에는 남긴다.
+ */
+export const CARRIED_OVER_FIELD = 'carriedOver';
+
+/**
+ * {@link CARRIED_OVER_FIELD} 표지가 있는 턴인가. 그런 턴은 고객 메시지를 대화 스레드에 다시 쌓지 않고 새 메시지로
+ * 알리지도 않는다. 서버가 죽어 다시 돌리는 턴과 재시도한 턴도 같다.
  */
 export function isCarriedOverTurn(
   resumeState: Record<string, unknown>,
 ): boolean {
-  return resumeState.carriedOver === true;
+  return resumeState[CARRIED_OVER_FIELD] === true;
 }
 
 /** 재개 상태에서 첫 턴의 입력을 꺼내고 지운다. 없으면 null 이다. */

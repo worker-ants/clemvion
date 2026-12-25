@@ -37,6 +37,7 @@ interface GraphRuleEdge { source: string; sourceHandle?: string | null; target: 
 | `evaluateGraphCycleWarnings(graph)` | **graph-level 규칙** (per-node-type 아님) — 분기 노드 없이 탈출 불가한 순환을 `warning` 으로. caller 가 per-type 결과와 spread 병합 |
 | `UNESCAPABLE_CYCLE_RULE_ID` | `'graph:unescapable-cycle'` ruleId 상수 |
 | `parallelGraphWarningRules` | Parallel 노드의 2개 rule (`nested-depth-exceeded` error, `nested-concurrency-cap` warning) |
+| `sopAgentGraphWarningRules` | SOP 에이전트 노드의 rule 1개 (`sop_agent:out-of-scope-not-connected` warning). 범위 밖 문의를 넘기도록 켰는데 `out_of_scope` 포트에 연결선이 없을 때 |
 | `collectParallelBranchBodyNodeIds` | Parallel 분기 body BFS 헬퍼 |
 | `PARALLEL_NESTED_CONCURRENCY_CAP` | 32 |
 

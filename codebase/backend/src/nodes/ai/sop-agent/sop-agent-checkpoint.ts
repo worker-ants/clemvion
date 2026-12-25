@@ -4,7 +4,15 @@ import {
   type SopRunnerState,
 } from '../../../modules/sop/runner';
 import type { TurnDebugEntry } from '../../../shared/llm-tracing/llm-call-record';
-import { readCarriedMessage, type CarriedMessage } from './sop-agent-carry';
+import {
+  CARRIED_OVER_FIELD,
+  isCarriedOverTurn,
+} from '../../core/first-turn-input';
+import {
+  carriedMessageField,
+  readCarriedMessage,
+  type CarriedMessage,
+} from './sop-agent-carry';
 
 /**
  * SOP 에이전트 노드의 재개 체크포인트 필드([SOP 에이전트 노드 — 실행 「재개 체크포인트」](CLE-NODE-SOP-EXEC#재개-체크포인트)).
@@ -23,7 +31,7 @@ export const SOP_CHECKPOINT_KEYS = [
 
 /** 고객 메시지를 이어받았을 때만 있는 체크포인트 필드. 뜻과 수명은 {@link SopCheckpoint} 에 적는다. */
 export const SOP_CARRY_CHECKPOINT_KEYS = [
-  'carriedOver',
+  CARRIED_OVER_FIELD,
   'carriedMessage',
 ] as const;
 
@@ -55,7 +63,7 @@ export interface SopCheckpoint {
    * 이어받은 메시지로 첫 턴을 돌리는 중이면 참. 엔진이 첫 턴을 시작할 때 더하고 그 턴이 대기나 포트로 끝나면 뺀다. 그 턴의
    * 크래시 재구동과 에러 뒤 재시도에는 남아 있어 고객 메시지를 다시 쌓지 않는다.
    */
-  carriedOver?: boolean;
+  [CARRIED_OVER_FIELD]?: boolean;
   /**
    * 이 실행에서 이 노드가 마지막으로 이어받은 고객 메시지. 첫 진입에서 앞 방문의 값을 읽고 새로 이어받으면 바꾼다. 노드가 끝날
    * 때까지 유지하고 끝난 출력에 남긴다.
@@ -86,7 +94,6 @@ export function readSopCheckpoint(
   if (!state) return null;
   const sessionId = resumeState.sessionId;
   if (typeof sessionId !== 'string' || sessionId === '') return null;
-  const carriedMessage = readCarriedMessage(resumeState.carriedMessage);
   return {
     state,
     sessionId,
@@ -96,8 +103,8 @@ export function readSopCheckpoint(
           -SOP_TURN_DEBUG_HISTORY_LIMIT,
         )
       : [],
-    ...(resumeState.carriedOver === true ? { carriedOver: true } : {}),
-    ...(carriedMessage ? { carriedMessage } : {}),
+    ...(isCarriedOverTurn(resumeState) ? { [CARRIED_OVER_FIELD]: true } : {}),
+    ...carriedMessageField(readCarriedMessage(resumeState.carriedMessage)),
   };
 }
 

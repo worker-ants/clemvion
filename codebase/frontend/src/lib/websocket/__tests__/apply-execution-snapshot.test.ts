@@ -2894,6 +2894,23 @@ describe("applyExecutionSnapshot — 같은 노드의 다음 입력 대기", () 
     }
   });
 
+  it("입력 대기 없이 돌던 첫 턴이 실패하면 응답을 기다리는 표시를 끈다", () => {
+    state().reset();
+    useExecutionStore.setState({ executionId: "exec-1", status: "running" });
+    applyExecutionSnapshot(
+      snapshot({ turnCount: 0, phase: "resumed" }, "running"),
+    );
+    expect(state().isWaitingAiResponse).toBe(true);
+
+    applyExecutionSnapshot({
+      ...snapshot({ turnCount: 0, phase: "resumed" }, "running"),
+      status: "failed",
+      error: { message: "boom" },
+    });
+    expect(state().status).toBe("failed");
+    expect(state().isWaitingAiResponse).toBe(false);
+  });
+
   it("시작 시각이 같은 다른 노드 실행은 새 대기로 보지 않는다", () => {
     applyExecutionSnapshot(snapshot({ turnCount: 2, cards: [card("act-9")], rowId: "ne-2" }));
 

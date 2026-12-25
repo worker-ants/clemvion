@@ -427,6 +427,14 @@ describe('carryOverOf 대화 스레드에 빠진 대화', () => {
     expect(stale.carry()).toBeNull();
   });
 
+  it('정보 추출기의 항목 가운데 JSON 이 아닌 글이 있어도 판정을 이어 간다', () => {
+    const run = new Run()
+      .reply('ie-1', 'information_extractor', '이름을 알려 주세요')
+      .extractor('ie-1', 'multi_turn', { name: '홍길동' })
+      .agent('ai-1', ['문의']);
+    expect(run.carry()?.input).toBe('문의');
+  });
+
   it('단일 턴 정보 추출기는 고객과 대화하지 않으므로 기록에서 빼도 이어받는다', () => {
     const run = new Run()
       .agent('ai-1', ['문의'])
@@ -506,6 +514,28 @@ describe('carryOverOf 이미 이어받은 메시지', () => {
     run.agent('ai-1', ['다른 문의']);
     expect(run.carry()?.input).toBe('다른 문의');
   });
+
+  it.each([
+    [true, '새 문의'],
+    [false, undefined],
+  ])(
+    '두 턴 이상 대화한 노드는 마지막 글이 이어받은 메시지로 끝나도 그 글을 스레드에서 찾는다(남아 있음 %s)',
+    (kept, expected) => {
+      const run = new Run().agent('ai-1', ['문의']);
+      if (kept) run.user('sop-2', 'sop_agent', '추가\n문의');
+      run
+        .output(
+          'sop-2',
+          carriedOutput({ seq: 0, text: '문의' }, [
+            { role: 'user', content: '문의' },
+            { role: 'assistant', content: '답' },
+            { role: 'user', content: '추가\n문의' },
+          ]),
+        )
+        .agent('ai-2', ['새 문의']);
+      expect(run.carry()?.input).toBe(expected);
+    },
+  );
 
   it('합친 글의 마지막 항목이 스레드에 없으면 이어받지 않는다', () => {
     const run = new Run()

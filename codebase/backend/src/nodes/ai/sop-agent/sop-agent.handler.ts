@@ -27,6 +27,7 @@ import { isDryRun } from '../../core/dry-run.util';
 import { rethrowIfNodeCancelled } from '../shared/llm-cancellation';
 import { ErrorCode } from '../../core/error-codes';
 import {
+  CARRIED_OVER_FIELD,
   FIRST_TURN_INPUT_FIELD,
   isCarriedOverTurn,
   type FirstTurnInput,
@@ -47,6 +48,7 @@ import type { VerifiedPrincipal } from '../../core/trigger-identity';
 import { attachTurnErrorOutput } from '../../core/turn-error-output';
 import {
   carriedMessageBefore,
+  carriedMessageField,
   carryOverOf,
   readCarriedMessage,
 } from './sop-agent-carry';
@@ -188,7 +190,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
           result: {
             cases: [],
             turnCount: 0,
-            ...(carriedMessage ? { carriedMessage } : {}),
+            ...carriedMessageField(carriedMessage),
           },
         },
         meta: {
@@ -209,7 +211,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
         sessionId: uuidv7(),
         tokens: { ...EMPTY_SOP_TOKENS },
         turnDebugHistory: [],
-        ...(carriedMessage ? { carriedMessage } : {}),
+        ...carriedMessageField(carriedMessage),
       },
       messages: [],
       judgmentModel: settings.model,
@@ -457,8 +459,6 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     failedUserMessageSource?: ResumableMessageSource,
   ): unknown {
     const readable = readSopCheckpoint(state);
-    // 체크포인트를 읽지 못해도 이어받은 메시지는 남긴다. 빠뜨리면 다음 방문이 같은 메시지를 또 이어받는다.
-    const carriedMessage = readCarriedMessage(state.carriedMessage);
     const checkpoint = readable ?? {
       state: createInitialSopRunnerState({
         caseSeq: openedCaseCountOfState(state.state),
@@ -466,7 +466,8 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       sessionId: stringOf(state.sessionId) ?? '',
       tokens: { ...EMPTY_SOP_TOKENS },
       turnDebugHistory: [],
-      ...(carriedMessage ? { carriedMessage } : {}),
+      // 체크포인트를 읽지 못해도 이어받은 메시지는 남긴다. 빠뜨리면 다음 방문이 같은 메시지를 또 이어받는다.
+      ...carriedMessageField(readCarriedMessage(state.carriedMessage)),
     };
     const settings = readSettings(sopNodeConfigOf(state));
     const session: SopSession = {
@@ -722,7 +723,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     const { pendingConfirmations, pendingChoices } = args.prompts;
     const resumeState = { ...args.resumeState };
     // 이어받는 중이라는 표지는 첫 턴에만 쓴다. 다음 턴의 고객 메시지는 대화 스레드에 쌓아야 한다.
-    delete resumeState.carriedOver;
+    delete resumeState[CARRIED_OVER_FIELD];
     const result = buildResult(session, {
       endReason: null,
       message: args.message,
@@ -755,9 +756,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
         sessionId: checkpoint.sessionId,
         tokens: checkpoint.tokens,
         turnDebugHistory: checkpoint.turnDebugHistory,
-        ...(checkpoint.carriedMessage
-          ? { carriedMessage: checkpoint.carriedMessage }
-          : {}),
+        ...carriedMessageField(checkpoint.carriedMessage),
         messages: session.messages,
         turnCount: checkpoint.state.counters.turns,
       },
@@ -834,7 +833,10 @@ function firstTurnInputOf(context: ExecutionContext): FirstTurnInput | null {
   return (
     carryOver && {
       message: carryOver.input,
-      resumeFields: { carriedOver: true, carriedMessage: carryOver.carried },
+      resumeFields: {
+        [CARRIED_OVER_FIELD]: true,
+        ...carriedMessageField(carryOver.carried),
+      },
     }
   );
 }
