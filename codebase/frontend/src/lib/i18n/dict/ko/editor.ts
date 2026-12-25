@@ -370,7 +370,7 @@ export const editor = {
     noEditableValues: "고칠 수 있는 값이 없어요.",
     submitModify: "변경 내용 보내기",
     cancelModify: "돌아가기",
-    invalidNumber: "숫자를 입력해 주세요.",
+    invalidNumber: "숫자로 입력해 주세요 (예: 1500 · 1,500 · 1.5).",
     invalidJson: "JSON 형식이 맞지 않아요.",
     maskedHint: "가려진 값이라 비워 뒀어요. 비워 두면 원래 값을 바꾸지 않아요.",
     maskedValue: "가려진 값 표시는 그대로 보낼 수 없어요. 새 값을 넣어 주세요.",
