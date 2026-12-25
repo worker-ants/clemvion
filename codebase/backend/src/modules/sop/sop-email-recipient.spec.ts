@@ -41,8 +41,14 @@ const EDITED = 'edited@example.com';
 /** 쇼핑몰 조회 응답에 있는 주소 */
 const STORED = 'stored@shop.example';
 
-const CONNECTIONS = {
-  email: { integrationId: 'mailpin000000001', fromExpression: false },
+/** 주소처럼 생긴 회원 ID. 형식 검사는 통과하고 출처에서만 갈린다. */
+const MEMBER_ID = 'member@shop.example';
+
+const CONTEXT = {
+  connections: {
+    email: { integrationId: 'mailpin000000001', fromExpression: false },
+  },
+  principal: { userId: MEMBER_ID, source: null },
 };
 
 const FIND = {
@@ -61,12 +67,13 @@ afterEach(async () => {
 });
 
 /**
- * 안내 메일을 보내는 절차. `needs` 는 필요 값이고 메일의 받는 주소는 늘 필요 값 `이메일` 이다.
+ * 안내 메일을 보내는 절차. `needs` 는 필요 값이고 메일의 받는 주소는 필요 값 `이메일` 이다. `to` 로 바꿀 수 있다.
  * 메일 계약은 진짜 실행기로, 조회 계약은 `reads` 의 처리기로 부른다.
  */
 async function setup(
   needs: Record<string, unknown>,
   reads: Record<string, FakeToolHandler>,
+  to = '이메일',
 ): Promise<{ ports: FakePorts; server: FakeSmtpServer }> {
   const book = runnerBook((input) => {
     (input.tools as unknown[]).push(
@@ -102,7 +109,7 @@ async function setup(
       action: {
         toolId: 'notify.customer',
         type: 'create',
-        params: { to: '이메일', text: '내용' },
+        params: { to, text: '내용' },
         idempotencyKey: ['내용'],
       },
       outputs: {},
@@ -152,7 +159,7 @@ const say = (
   ports: FakePorts,
   input: string | SopTurnInput,
   prev?: SopTurnResult,
-) => sendViaCheckpoint(ports, input, prev?.state, { connections: CONNECTIONS });
+) => sendViaCheckpoint(ports, input, prev?.state, CONTEXT);
 
 /** 확인 카드에 답한다. `changes` 를 주면 고친 뒤 새로 뜬 카드를 확정한다. */
 async function confirmCard(
@@ -257,6 +264,18 @@ describe('이메일 바인딩의 받는 주소 — 응답에서 읽지 않은 �
     const [item] = shown.state.cases;
     delete item.values['이메일'].readFromResponse;
     delete item.pendingAction!.params['to'].readFromResponse;
+
+    expectRefused(await confirmCard(ports, shown), warn);
+    expect(server.connections()).toBe(0);
+  });
+
+  it('절차가 넘긴 회원 ID 는 출처가 api 여도 주소로 쓰지 않는다', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const { ports, server } = await setup({}, {}, '$principal.userId');
+    const shown = await say(ports, '안내 메일 주세요 내용은 접수');
+    const to = shown.state.cases[0].pendingAction?.params['to'];
+    expect(to).toMatchObject({ value: MEMBER_ID, source: 'api' });
+    expect(to).not.toHaveProperty('readFromResponse');
 
     expectRefused(await confirmCard(ports, shown), warn);
     expect(server.connections()).toBe(0);
