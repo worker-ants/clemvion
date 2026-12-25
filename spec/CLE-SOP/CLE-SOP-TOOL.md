@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL"
 title: "SOP 도구 실행기"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-SOPTOOL-001", "REQ-SOPTOOL-002", "REQ-SOPTOOL-003", "REQ-SOPTOOL-004", "REQ-SOPTOOL-005", "REQ-SOPTOOL-006", "REQ-SOPTOOL-007", "REQ-SOPTOOL-008", "REQ-SOPTOOL-009", "REQ-SOPTOOL-010", "REQ-SOPTOOL-011", "REQ-SOPTOOL-012", "REQ-SOPTOOL-013", "REQ-SOPTOOL-014", "REQ-SOPTOOL-015", "REQ-SOPTOOL-016", "REQ-SOPTOOL-017", "REQ-SOPTOOL-018", "REQ-SOPTOOL-019", "REQ-SOPTOOL-020", "REQ-SOPTOOL-021", "REQ-SOPTOOL-022", "REQ-SOPTOOL-023", "REQ-SOPTOOL-024", "REQ-SOPTOOL-025", "REQ-SOPTOOL-026", "REQ-SOPTOOL-027", "REQ-SOPTOOL-028", "REQ-SOPTOOL-029", "REQ-SOPTOOL-030", "REQ-SOPTOOL-031", "REQ-SOPTOOL-032", "REQ-SOPTOOL-033", "REQ-SOPTOOL-034", "REQ-SOPTOOL-035", "REQ-SOPTOOL-036", "REQ-SOPTOOL-037", "REQ-SOPTOOL-039", "REQ-SOPTOOL-040", "REQ-SOPTOOL-041", "REQ-SOPTOOL-042", "REQ-SOPTOOL-043", "REQ-SOPTOOL-044", "REQ-SOPTOOL-045", "REQ-SOPTOOL-046", "REQ-SOPTOOL-047", "REQ-SOPTOOL-048", "REQ-SOPTOOL-049", "REQ-SOPTOOL-050", "REQ-SOPTOOL-051", "REQ-SOPTOOL-052", "REQ-SOPTOOL-053", "REQ-SOPTOOL-054", "REQ-SOPTOOL-055"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "3d0079d7250a14bb2a2c5f31413beba468174c660be1d940ba90f6e6cbe42b55"
+content_hash: "a9d400fc7c9dc9a942421ebb6a6a93744fe57bd74f0cffe175fd8092854cccbb"
 read_as: "approved_fallback"
 task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "1e1f64628c056844a0e60bdb4c20132d594483a33d365b84b6f866354c642cbe"
-etag: "sha256-4532de212c4ea0e4161d02f786a63a80ffccf169fec1115db45c14f50a06cfa1"
+mirror_sha256: "1f2f9b9926c360c95b4cc73ff53c6d27bde0b94fd5eabcd13fc96de98249e7dd"
+etag: "sha256-3790577dfd0eb9d90c94a865b250b442ef7b365d3233118e5db57f581598e27d"
 ---
 ## 개요
 
@@ -188,7 +188,7 @@ tools:
 - REQ-SOPTOOL-046 WHEN Cafe24 바인딩이 쓰기 계약에 쓰이거나 실행 층이 쓰기로 판정하는 operation 을 가리키면 THE SYSTEM SHALL 실행 층 `run` 을 429 재전송을 끄는 옵션으로 부르고 429 응답은 `Retry-After` 를 `retryAfterMs` 에 실은 `unavailable` 로 돌려주며 호출 기록을 실행하지 않음으로 남긴다
 - REQ-SOPTOOL-047 WHEN dry-run 이 아닌 실행에서 Cafe24 취소 · 반품 · 교환 생성 operation 을 부르면 THE SYSTEM SHALL 시작 기록 뒤 주 호출 전에 `order_items_list` 로 대상 품목 상태를 확인하고 이미 접수된 품목이 있으면 주 호출 없이 `rejected`(`SOP_TOOL_ALREADY_APPLIED`)를 돌려주며 호출 기록을 실행하지 않음으로 남긴다
 - REQ-SOPTOOL-048 WHEN 이메일 · 웹훅 바인딩이 읽기 계약에 쓰이면 THE SYSTEM SHALL 외부 호출 없이 `auth`(`SOP_TOOL_BINDING_INVALID`)를 돌려준다
-- REQ-SOPTOOL-049 WHEN 이메일 바인딩의 받는 주소를 계약 입력에서 가져오면 THE SYSTEM SHALL 그 인자의 값 출처가 `api` 이고 주소 형식이 맞을 때만 보내고 아니면 외부 호출 없이 `invalid_input` 을 돌려준다
+- REQ-SOPTOOL-049 WHEN 이메일 바인딩의 받는 주소를 계약 입력에서 가져오면 THE SYSTEM SHALL 그 인자가 조회 응답에서 읽은 값이고 주소 형식이 맞을 때만 보내고 아니면 외부 호출 없이 `invalid_input` 을 돌려준다
 - REQ-SOPTOOL-050 WHEN 이메일을 보내면 THE SYSTEM SHALL 통합의 기본 주소에서 일반 글 본문으로 한 통을 보내고 실행 키에서 만든 `Message-ID` 를 싣는다
 - REQ-SOPTOOL-051 WHEN 메일 서버가 받는 주소 일부만 거절하면 THE SYSTEM SHALL 성공으로 보고 `messageId` · `accepted` · `rejected` 를 응답으로 읽는다
 - REQ-SOPTOOL-052 WHEN 메일 서버가 메시지를 거절하면 THE SYSTEM SHALL 로그인 거절은 `auth`, 임시 거절은 `unavailable`, 영구 거절은 `rejected` 로 돌려주고 호출 기록을 실행하지 않음으로 남긴다

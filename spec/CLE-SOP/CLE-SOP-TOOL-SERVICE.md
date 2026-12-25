@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE"
 title: "SOP 도구 실행기 — 통합별 규칙 · 안내 문서 검색"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "9689b40eefdcfa5943ddb9151089d1417f1f03fbac3030bb697faca9755d033f"
+content_hash: "f16886a2b783245daa7318a20e699989fb22ae4afafdc295e99fe11c8dca8833"
 read_as: "approved_fallback"
 task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "7d2e6662f84cacad5b03a6bb0988aa5a79180cf4bf389b6fbbbf1c765cd6a401"
-etag: "sha256-955a393011a1a8a804deb0e6a41b2e00543e8db86da5d193dfb0ecaa86b28e77"
+mirror_sha256: "11adcee35b8e5675c28ed0a8fa20b4b41ed955932ea963445913194ad4a00701"
+etag: "sha256-3cbe5849dd7a6e009d68d189960e76a7bf9570883616b46170044ede80c3829b"
 ---
 ## 개요
 
@@ -25,7 +25,7 @@ etag: "sha256-955a393011a1a8a804deb0e6a41b2e00543e8db86da5d193dfb0ecaa86b28e77"
 | 종류 | 출시 단계 | 쓰는 도구 | 실행기가 더하는 것 |
 | --- | --- | --- | --- |
 | HTTP | 0단계부터 | 운영자가 자기 API 로 만드는 도구. 소유자 확인도 한다 | 경로 · 질의 · 본문 조립, 헤더, JSON 응답 읽기 |
-| 이메일 | 2단계 | 쓰기 계약. 정해 둔 주소나 조회로 확인한 주소에 알린다 | 받는 주소 출처 · 형식 확인, `Message-ID`, SMTP 거절 분류 |
+| 이메일 | 2단계 | 쓰기 계약. 정해 둔 주소나 조회 응답에서 읽은 주소에 알린다 | 받는 주소 출처 · 형식 확인, `Message-ID`, SMTP 거절 분류 |
 | 웹훅 | 2단계 | 쓰기 계약. 운영자의 다른 시스템에 알린다 | 본문 조립, `Idempotency-Key` · 서명 헤더 |
 | Cafe24 | 1단계 | 읽기 · 쓰기 계약 모두. 소유자 확인도 한다 | 권한 범위 확인, 회원 ID 출처 대조, 쓰기의 429 재전송 끄기, 클레임 상태 확인 |
 | MakeShop | 1단계 | 소유자 확인이 필요 없는 읽기 계약 | 없음 |

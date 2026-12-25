@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-STEPS"
 title: "SOP 도구 실행기 — 바인딩 해석 · 매핑 · dry-run"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "9892ebbd5dd78def9f7d104545625afc942d551fcc675cff699aab88d1ff10d7"
+content_hash: "195a99c16a02a08b4807c3e3d057585e4d98e88831ab13fa88f1e8297b1dd04b"
 read_as: "approved_fallback"
 task: "CLE-T-C1GEEQ"
 source_paths: []
-mirror_sha256: "4193bc8a12ec0561ae1d7b3fc8fa67e5c80dff7ff9488cba95bd5cefb00b2109"
-etag: "sha256-52815736491831f22181f618fad68712701ddd47d1c2b77912b3906bd9291135"
+mirror_sha256: "63a47c4a1c2fd200b86e75d1a65ba5cc2d4496b646b9131b4aeac39e6f3ac34c"
+etag: "sha256-9f1744a13718ce4941d264a807869a3661b90d442a2ecd36484bdcfb3316c162"
 ---
 ## 개요
 
@@ -122,7 +122,7 @@ Cafe24 · MakeShop 바인딩에서 종류가 배열 · 객체인 operation 입�
 
 HTTP 바인딩은 실행기가 경로 자리표시자 · 질의 · 본문을 직접 만들고 검사한다. 자리표시자 값이 비었거나 `.` · `..` 이면 `invalid_input` 이다([HTTP 바인딩](CLE-SOP-TOOL-SERVICE.md#http-바인딩)).
 
-이메일 바인딩은 실행기가 받는 주소의 값 출처와 형식을 본다. 출처가 `api` 가 아닌 계약 입력이거나 형식이 틀리면 `invalid_input` 이다. 제목이나 본문이 비어도 같다([받는 주소](CLE-SOP-TOOL-SERVICE-MSG.md#받는-주소)).
+이메일 바인딩은 실행기가 받는 주소의 값 출처와 형식을 본다. 조회 응답에서 읽은 값이 아닌 계약 입력이거나 형식이 틀리면 `invalid_input` 이다. 제목이나 본문이 비어도 같다([받는 주소](CLE-SOP-TOOL-SERVICE-MSG.md#받는-주소)).
 
 Cafe24 · MakeShop 바인딩은 푼 값을 실행 층에 operation 입력으로 넘긴다. 실행 층은 operation 정의로 입력을 검사한다.
 
