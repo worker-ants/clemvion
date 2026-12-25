@@ -254,17 +254,20 @@ export function CheckboxField({
   path,
   checked,
   onChange,
+  hint,
 }: {
   label: string;
   path: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  hint?: string;
 }) {
   return (
-    <FieldRow label={label} path={path}>
-      {(id) => (
+    <FieldRow label={label} path={path} hint={hint}>
+      {(id, describedBy) => (
         <input
           id={id}
+          aria-describedby={describedBy}
           type="checkbox"
           checked={checked}
           onChange={(event) => onChange(event.target.checked)}
@@ -329,6 +332,7 @@ export function IdSelect({
   options,
   onChange,
   allowEmpty,
+  emptyLabel,
   describedBy,
   ariaLabel,
   className,
@@ -338,6 +342,8 @@ export function IdSelect({
   options: IdOption[];
   onChange: (value: string | undefined) => void;
   allowEmpty?: boolean;
+  /** `allowEmpty` 의 빈 선택지 글. 주지 않으면 「(없음)」 이다. */
+  emptyLabel?: string;
   describedBy?: string;
   ariaLabel?: string;
   className?: string;
@@ -360,7 +366,7 @@ export function IdSelect({
     >
       {(allowEmpty || value === "") && (
         <option value="">
-          {allowEmpty ? t("procedureBooks.editor.none") : t("procedureBooks.editor.choose")}
+          {allowEmpty ? (emptyLabel ?? t("procedureBooks.editor.none")) : t("procedureBooks.editor.choose")}
         </option>
       )}
       {unknown && <option value={value}>{t("procedureBooks.editor.notInList", { value })}</option>}
@@ -380,6 +386,9 @@ export function IdSelectField({
   options,
   onChange,
   allowEmpty,
+  emptyLabel,
+  unknownError,
+  error,
   notes,
 }: {
   label: string;
@@ -388,13 +397,17 @@ export function IdSelectField({
   options: IdOption[];
   onChange: (value: string | undefined) => void;
   allowEmpty?: boolean;
+  emptyLabel?: string;
+  /** 목록에 없는 값에 붙일 에러. 주지 않으면 승인 검증이 알려 준다는 글이다. */
+  unknownError?: string;
+  error?: string | null;
   notes?: ReactNode;
 }) {
   const t = useT();
   const current = typeof value === "string" ? value : "";
-  const error = isUnknown(current, options) ? t("procedureBooks.editor.unknownId") : null;
+  const unknown = isUnknown(current, options) ? (unknownError ?? t("procedureBooks.editor.unknownId")) : null;
   return (
-    <FieldRow label={label} path={path} error={error} notes={notes}>
+    <FieldRow label={label} path={path} error={error ?? unknown} notes={notes}>
       {(id, describedBy) => (
         <IdSelect
           id={id}
@@ -402,6 +415,7 @@ export function IdSelectField({
           options={options}
           onChange={onChange}
           allowEmpty={allowEmpty}
+          emptyLabel={emptyLabel}
           describedBy={describedBy}
           className="max-w-md"
         />
@@ -417,19 +431,22 @@ export function IdMultiField({
   values,
   options,
   onChange,
+  unknownError,
 }: {
   label: string;
   path: string;
   values: unknown;
   options: IdOption[];
   onChange: (values: string[]) => void;
+  /** 목록에 없는 값에 붙일 에러. 주지 않으면 승인 검증이 알려 준다는 글이다. */
+  unknownError?: string;
 }) {
   const t = useT();
   const list = Array.isArray(values) ? values.filter((item): item is string => typeof item === "string") : [];
   const remaining = options.filter((item) => !list.includes(item.value));
   const hasUnknown = list.some((item) => isUnknown(item, options));
   return (
-    <FieldRow label={label} path={path} error={hasUnknown ? t("procedureBooks.editor.unknownId") : null}>
+    <FieldRow label={label} path={path} error={hasUnknown ? (unknownError ?? t("procedureBooks.editor.unknownId")) : null}>
       {(id, describedBy) => (
         <div className="space-y-1.5">
           {list.length > 0 && (

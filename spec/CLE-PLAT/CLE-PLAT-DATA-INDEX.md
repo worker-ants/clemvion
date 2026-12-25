@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-INDEX"
 title: "데이터 모델 개요 — 인덱스 전략"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "cbf1b9ef65718c1c6b6ab645629d1ebf4efcc8ecb955a65acd7ad6ba047cd15d"
+content_hash: "077793353ee8de0fbdd79d0fca4428ab6dc05c308f1eaf82df56762f5f8aedf7"
 read_as: "approved_fallback"
-task: "CLE-T-QD1FF9"
+task: "CLE-T-SQXE4V"
 source_paths: []
-mirror_sha256: "b2d49da23145a1621eb9e21b0b63ac26957009b511ca2b69301d664e29d143ef"
-etag: "sha256-be1b49f4d5005d34943de3a86f1c96ca5c23d9c266123a94d8c9d48eb6b0eb15"
+mirror_sha256: "865feb24105d529b817b896ef2c9ec30b68d39c16c87cb5b6a1e840b381f0e10"
+etag: "sha256-63babf26af650886e076ac10ea31fe4b461b5dac4df4413a6084fa0788824f8f"
 ---
 ## 개요
 
@@ -122,7 +122,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | Integration | `(workspace_id, name)` UNIQUE | 워크스페이스 안 별칭 유일성 |
 | Integration | `(workspace_id, status)` | 만료·에러 상태 배지 수 세기, `pending_install` TTL 스캐너 조회, 중복 방지 조회 겸용([통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)) |
 | Integration | `(install_token)` UNIQUE WHERE `install_token IS NOT NULL` | Cafe24 Private App URL(`/3rd-party/cafe24/install/:installToken`)과 MakeShop ShopStore 설치 우선 App URL 의 단일 행 식별. `pending_install` 상태에서 쓴다. NULL 을 저장하지 않는 부분 인덱스로 크기를 줄인다. V043 |
-| Integration | `(workspace_id, service_type, mall_id)` UNIQUE WHERE `mall_id IS NOT NULL` | 상점 식별자 중복 방지(`idx_integration_workspace_service_mall`). 서비스 종류와 무관해 새 통합은 인덱스를 더할 필요가 없다. 한 워크스페이스 안에서 같은 `(service_type, mall_id)` 통합은 최대 1행이다(Cafe24 는 `mall_id`, MakeShop 은 `shop_uid` 투영, Public 과 Private 동시 보유 불가). 서비스가 다르면 같은 `mall_id` 값이어도 정상이다. 옛 서비스별 UNIQUE(V046 Cafe24, V071 MakeShop)를 합쳤다. V072 |
+| Integration | `(workspace_id, service_type, mall_id)` UNIQUE WHERE `mall_id IS NOT NULL` | 상점 식별자 중복 방지(`idx_integration_workspace_service_mall`). 서비스 종류와 무관해 새 통합은 인덱스를 더할 필요가 없다. 한 워크스페이스 안에서 같은 `(service_type, mall_id)` 통합은 최대 1행이다(Cafe24 는 `mall_id`, MakeShop 은 `shop_uid` 투영, Public 과 Private 동시 보유 불가). 옛 서비스별 UNIQUE(V046 Cafe24, V071 MakeShop)를 합쳤다. V072 |
 | Integration | `(service_type, mall_id)` WHERE `mall_id IS NOT NULL` | `mall_id` 조회(`idx_integration_service_mall`). Cafe24 `tryRecoverByMallId` 같은 회복 검색을 모든 서비스로 넓혔다. 옛 Cafe24 전용 조회 인덱스(V051 `idx_integration_cafe24_mall_id_partial`)를 합쳤다. V072 |
 | Integration | `(token_expires_at)` | 만료 스캐너 배치 조회 |
 | IntegrationUsageLog | `(integration_id, at DESC)` | 통합별 최근 호출 내역 |
@@ -168,7 +168,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | 테이블 | 인덱스 | 목적과 근거 |
 | --- | --- | --- |
 | ProcedureBook | `(workspace_id, updated_at DESC)` | 워크스페이스별 절차집 목록의 기본 정렬. FK `ON DELETE CASCADE`(워크스페이스 삭제)도 선두 컬럼으로 쓴다([절차집 저장 구조](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조)) |
-| ProcedureBook | `(id, workspace_id)` UNIQUE | 복합 FK 의 참조 대상(알림 규칙 · 보강함 처리 기록의 `procedure_book_id`). `id` 가 PK 라 유일성은 이미 참이다. `uq_procedure_book_id_workspace_id`, V162 |
+| ProcedureBook | `(id, workspace_id)` UNIQUE | 복합 FK 의 참조 대상(알림 규칙 · 보강함 처리 기록 · 시나리오 · 시나리오 실행의 `procedure_book_id`). `uq_procedure_book_id_workspace_id`, V162 |
 | ProcedureBookVersion | `(procedure_book_id, version)` UNIQUE | 절차집별 버전 번호 유일성과 버전 목록 · 단건 조회. FK `ON DELETE CASCADE`(절차집 삭제)도 쓴다 |
 | `sop_tool_call` | `(workspace_id, action_key)` UNIQUE | 보내기 전의 실행 키 조회. 같은 실행 키의 호출을 한 번만 보낸다 |
 | `sop_tool_call` | `(execution_id)` | FK `ON DELETE CASCADE`. 실행을 지울 때 이 테이블 전체를 읽지 않게 한다 |
@@ -179,8 +179,11 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | `sop_trace_event` | `(workspace_id, book_id, at DESC, id DESC)` WHERE `type = 'unmatched'` | [보강함](../CLE-SOP/CLE-SOP-INBOX.md#인덱스와-마이그레이션) 목록. CONCURRENTLY, V165 |
 | `sop_inbox_item` | `(execution_id)` | FK `ON DELETE CASCADE`. 실행 삭제. V164 |
 | `sop_inbox_item` | `(procedure_book_id, workspace_id)` | 복합 FK `ON DELETE CASCADE`. 절차집 삭제. V164 |
+| `sop_scenario` · `sop_scenario_run` | `(procedure_book_id, workspace_id)` | 복합 FK CASCADE 와 목록. V166 |
+| `sop_scenario_run` | `(workspace_id)` UNIQUE WHERE `status IN ('queued', 'running')` | 워크스페이스마다 시나리오 실행 하나. V166 |
+| `sop_scenario_result` | `(run_id, scenario_id)` UNIQUE, `(scenario_id)` | 결과 조회와 FK CASCADE 둘. V166 |
 
-사용자를 가리키는 FK(`created_by` · `updated_by` · `approved_by` · `status_changed_by`)는 아래 Rationale 의 «라» 와 같은 이유로 인덱스를 두지 않는다. `sop_tool_call` 인덱스 셋의 정본은 [호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call) 이다.
+사용자를 가리키는 FK(`created_by` · `updated_by` · `approved_by` · `status_changed_by` · `requested_by`)는 아래 Rationale 의 «라» 와 같은 이유로 인덱스를 두지 않는다. `sop_tool_call` 인덱스 셋의 정본은 [호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call) 이다.
 
 **관측**
 
@@ -204,7 +207,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 
 앞선 두 조사([실행 데이터와 흐름](../CLE-EXEC/CLE-EXEC-DATA.md) 의 «삭제 연쇄의 FK 인덱스 다섯», [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) 의 «그래프 RAG 삭제 연쇄의 FK 인덱스 넷»)가 닫고 남긴 FK 28개와 그 셈이 놓친 셋을 모두 처분했다. 인덱스 열은 V121~V130 으로 만들고, 스물하나는 대상에서 뺐다.
 
-**셈법 보정.** 앞선 조사의 «37개» 는 `pg_index.indkey[0]` 만 대조해 부분 인덱스도 «있음» 으로 셌다. FK 트리거 조회(`$1 = col`)가 쓸 수 있는 부분 인덱스는 조건이 `col IS NOT NULL` 인 것뿐이다. 그래서 다른 조건이 붙은 부분 인덱스만 가진 셋(`model_config.workspace_id` 의 `WHERE is_default = true`, `workspace.owner_id` 의 `WHERE type = 'personal'`, `notification.user_id` 의 `WHERE dismissed_at IS NULL`)은 «없음» 과 같다. 보정한 전수는 40, 남은 것은 31 이었다.
+**셈법 보정.** 앞선 조사의 «37개» 는 `pg_index.indkey[0]` 만 대조해 부분 인덱스도 «있음» 으로 셌다. [원칙](#원칙) 3 에 따라 다른 조건이 붙은 부분 인덱스만 가진 셋(`model_config.workspace_id` 의 `WHERE is_default = true`, `workspace.owner_id` 의 `WHERE type = 'personal'`, `notification.user_id` 의 `WHERE dismissed_at IS NULL`)은 «없음» 과 같다. 보정한 전수는 40, 남은 것은 31 이었다.
 
 | 부모 | 앱의 삭제 경로 | 빈도 |
 | --- | --- | --- |
@@ -226,7 +229,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 
 가장 큰 것은 `edge.target_node_id` 였다. 노드 하나에 28.8 ms(연결선 90만 행 순차 스캔. UNIQUE `(source_node_id, …)` 는 선두가 다르다)이고, 워크플로우 삭제에 10회, 워크스페이스 삭제에 100회 불린다. 다음이 `llm_usage_log.llm_config_id`(모델 설정 삭제 1회 50~58 ms, LLM 로그 200만 행)와 `workflow.folder_id`(폴더 삭제에서 하위 폴더마다)였다. `folder.parent_id` 는 `(workspace_id, parent_id)` 를 쓰지만 인덱스 전체를 훑었다(`Index Searches: 1`).
 
-조회 경로도 함께 보았다. FK 기준으로는 아래 «라»·«바» 에 들지만, 그 컬럼으로 목록을 찾는 조회가 인덱스 없이 요청마다 돌던 다섯이 있었다(W=10,000, 전 → 후): `workspace_member.user_id`(0.22 → 0.012 ms), `auth_config.workspace_id`(0.99 → 0.038 ms), `knowledge_base.workspace_id`(1.53 → 0.033 ms), `trigger.auth_config_id`(2.97 → 0.006 ms), `model_config.workspace_id`(1.55 → 0.022 ms). 어느 조회인지는 위 목록에 있다. FK 비대상으로만 적고 닫으면 이 컬럼들에 «인덱스가 필요 없다» 는 틀린 결론이 남는다.
+조회 경로도 함께 보았다. FK 기준으로는 아래 «라»·«바» 에 들지만, 그 컬럼으로 목록을 찾는 조회가 인덱스 없이 요청마다 돌던 다섯이 있었다(W=10,000, 전 → 후): `workspace_member.user_id`(0.22 → 0.012 ms), `auth_config.workspace_id`(0.99 → 0.038 ms), `knowledge_base.workspace_id`(1.53 → 0.033 ms), `trigger.auth_config_id`(2.97 → 0.006 ms), `model_config.workspace_id`(1.55 → 0.022 ms). FK 비대상으로만 적고 닫으면 이 컬럼들에 «인덱스가 필요 없다» 는 틀린 결론이 남는다.
 
 처분 기준은 [원칙](#원칙) 5 의 곱이다.
 
@@ -240,7 +243,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
   - **바.** 설정 테이블을 한 동작에서 한 번 훑고 조회 경로가 없다: `knowledge_base` 의 모델 설정 FK 넷(각 2.2~3.5 ms), `alert_rule.workflow_id`(1.2~1.3 ms).
 - 워크스페이스 삭제는 «가» 의 곱에서 뺀다. 모든 행을 지우는 한 번뿐인 동작이라 연쇄가 전부 곱해지는 것이 정상이다. 합은 3,161 → 49.6 ms 이고 남은 것의 대부분이 «바» 다.
 
-쓰기 비용(10만 행 INSERT 5회 median, FK 컬럼을 모두 채운 최악, «있음 → 없음 → 있음» 세 묶음, 묶음마다 VACUUM)은 행당 +0.8~2.6 µs 였다(`workflow` 는 잡음 수준). 가장 자주 쓰는 둘인 `edge`(+1.7~2.2 µs, 캔버스 저장이 연결선을 한꺼번에 넣는다)와 `llm_usage_log`(+1.8~2.1 µs, LLM 호출 한 번에 1행)도 무시할 만하고, 나머지 여덟은 사람이 설정을 만들 때만 쓰인다. `llm_usage_log`·`workflow_assistant_session` 의 `llm_config_id`, `workflow.folder_id`, `folder.parent_id`, `trigger.auth_config_id` 다섯은 nullable 이라 부분 인덱스다(V115~V118 과 같은 이유). `model_config` 만 `(workspace_id, kind)` 두 컬럼인 것은 목록 조회가 늘 `kind` 를 함께 걸기 때문이다.
+쓰기 비용(10만 행 INSERT 5회 median, FK 컬럼을 모두 채운 최악, «있음 → 없음 → 있음» 세 묶음, 묶음마다 VACUUM)은 행당 +0.8~2.6 µs 였다(`workflow` 는 잡음 수준). 가장 자주 쓰는 둘인 `edge`(+1.7~2.2 µs, 캔버스 저장이 연결선을 한꺼번에 넣는다)와 `llm_usage_log`(+1.8~2.1 µs, LLM 호출 한 번에 1행)도 무시할 만하고, 나머지 여덟은 사람이 설정을 만들 때만 쓰인다. `llm_usage_log`·`workflow_assistant_session` 의 `llm_config_id`, `workflow.folder_id`, `folder.parent_id`, `trigger.auth_config_id` 다섯은 nullable 이라 부분 인덱스다(원칙 4, V115~V118 과 같은 이유). `model_config` 만 `(workspace_id, kind)` 두 컬럼인 것은 목록 조회가 늘 `kind` 를 함께 걸기 때문이다.
 
 28개 밖에서 같은 모양으로 찾은 웹훅 트리거 조회(`endpoint_path`)는 따로 다뤄 같은 날 전역 유일로 정했다. 성능보다 워크스페이스를 넘는 가로채기가 먼저였다([트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md)).
 

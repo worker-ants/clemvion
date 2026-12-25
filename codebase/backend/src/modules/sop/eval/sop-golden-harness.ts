@@ -22,7 +22,6 @@ import type {
 } from '../runner/sop-runner.types';
 import {
   checkSopGoldenTurn,
-  findCase,
   ofType,
   type SopGoldenFailure,
   type SopGoldenTurnCheck,
@@ -34,6 +33,7 @@ import {
 } from './sop-golden-metrics';
 import { sopBookEnumCodes, sopReplyIssues } from './sop-golden-reply';
 import type { SopGoldenScenario, SopGoldenTurn } from './sop-golden-scenario';
+import { sopDecisionInput } from './sop-golden-turn-input';
 import type { SopEvalTools, SopEvalWorld } from './sop-eval-shared';
 import { isSopReplayProbe } from './sop-replay-llm';
 
@@ -278,61 +278,20 @@ export async function runSopGoldenScenario(
   return result;
 }
 
-type TurnInputResult =
-  { ok: true; input: SopTurnInput } | { ok: false; failure: SopGoldenFailure };
-
-/** 대본 턴을 runner 입력으로 바꾼다. 결정은 개념으로 요청 건을 찾아 그 요청 건의 카드 · 선택지에 답한다. */
+/** 대본 턴을 runner 입력으로 바꾼다. */
 function turnInput(
   turn: SopGoldenTurn,
   state: SopRunnerState,
-): TurnInputResult {
+):
+  { ok: true; input: SopTurnInput } | { ok: false; failure: SopGoldenFailure } {
   if (turn.user !== undefined) {
     return { ok: true, input: { kind: 'message', text: turn.user } };
   }
-  const decision = turn.decision!;
-  const target = findCase(state.cases, decision.case ?? null);
-  if (!target) {
-    return {
-      ok: false,
-      failure: {
-        path: 'decision.case',
-        expected: decision.case ?? null,
-        actual: state.cases.map((c) => c.concept),
-      },
-    };
-  }
-  if (decision.decision === 'choose') {
-    return {
-      ok: true,
-      input: {
-        kind: 'choice',
-        caseId: target.id,
-        procedureId: decision.procedureId!,
-      },
-    };
-  }
-  const pending = target.pendingAction;
-  if (!pending) {
-    return {
-      ok: false,
-      failure: {
-        path: 'decision.pendingAction',
-        expected: '확인 카드',
-        actual: target.status,
-      },
-    };
-  }
-  return {
-    ok: true,
-    input: {
-      kind: 'confirmation',
-      caseId: target.id,
-      actionId: pending.id,
-      version: pending.version,
-      decision: decision.decision,
-      ...(decision.changes ? { changes: decision.changes } : {}),
-    },
-  };
+  const { case: concept, ...decision } = turn.decision!;
+  return sopDecisionInput(
+    { ...decision, concept: concept ?? null },
+    state.cases,
+  );
 }
 
 function composeMisses(llm: SopLlmPort): number {

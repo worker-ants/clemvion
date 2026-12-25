@@ -44,6 +44,7 @@ import { ProcedureBooksService } from './procedure-books.service';
   ],
   exports: [
     ProcedureBooksService,
+    ProcedureBookChecker,
     ProcedureBookPortFactory,
     ProcedureBookApprovedFactsQuery,
   ],

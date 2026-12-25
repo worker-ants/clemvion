@@ -21,6 +21,10 @@ import { NOTIFICATION_SECRET_ROTATOR_QUEUE } from '../triggers/notification-secr
 import { CHAT_CHANNEL_TOKEN_ROTATOR_QUEUE } from '../triggers/chat-channel-token-rotator.service';
 import { ALERTS_EVALUATOR_QUEUE } from '../alerts/alerts-evaluator.service';
 import { NOTIFICATION_DIGEST_QUEUE } from '../notifications/jobs/notification-digest.constants';
+import {
+  SOP_SCENARIO_RUN_CONCURRENCY,
+  SOP_SCENARIO_RUN_QUEUE,
+} from '../sop/scenarios/sop-scenario-run.queue';
 
 /**
  * 시스템 상태 화면이 모니터링하는 큐의 그룹.
@@ -66,6 +70,11 @@ export const MONITORED_QUEUES: readonly MonitoredQueue[] = [
     name: CONTINUATION_EXECUTION_QUEUE,
     group: 'execution',
     concurrency: continuationConcurrency,
+  },
+  {
+    name: SOP_SCENARIO_RUN_QUEUE,
+    group: 'execution',
+    concurrency: SOP_SCENARIO_RUN_CONCURRENCY,
   },
   { name: DOCUMENT_EMBEDDING_QUEUE, group: 'knowledge-base', concurrency: 3 },
   { name: GRAPH_EXTRACTION_QUEUE, group: 'knowledge-base', concurrency: 2 },

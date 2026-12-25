@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-GOLDEN"
 title: "SOP 추적과 평가 — SOP 골든셋"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "c833351a456198662a1b54d8f6188a33e128e09ccdf325be51c5c7d5416978a1"
+content_hash: "a49da84a441199bf49d46c243d3f41af969ecadb63f2cdb1a8f27068113c1185"
 read_as: "approved_fallback"
-task: "CLE-T-289VK1"
+task: "CLE-T-SQXE4V"
 source_paths: []
-mirror_sha256: "7d828c4a7050fd048793608c9959d9100fd9d91d5b72fd42e735d4f7bdfc006c"
-etag: "sha256-2653cc025a68f655fb98d98e6d9435da9a25b1ada61e2ff1ad8ff6fc4d64032e"
+mirror_sha256: "b6dcb6b58f20056e97199051c6f3acf12e114941d2ea58bf4ab802103fcdd713"
+etag: "sha256-077cccde56bff2092ff1239bc8272eaccedc9fe3d9cab70d874fc4fab68e18aa"
 ---
 ## 개요
 
@@ -98,7 +98,7 @@ flowchart TD
 
 ## 판정
 
-턴마다 그 턴의 요청 건 상태와 추적 이벤트로 판정한다. 판정 함수는 하나이고 재생 · 기록 · 실제 모델 평가가 함께 쓴다.
+턴마다 그 턴의 요청 건 상태와 추적 이벤트로 판정한다. 판정 함수는 하나이고 재생 · 기록 · 실제 모델 평가와 화면의 [시나리오 테스트](CLE-SOP-SCENARIO.md)가 함께 쓴다.
 
 1. **기대 항목**: 대본에 적은 것만 비교한다. 요청 건 상태, 현재 절차, 경로, 선택지, 뺀 절차, 탈락한 절차, 거절한 절차, 되묻는 필드, 보여 준 후보, 받은 값, 처리 넘김 사유, 보류한 action 의 도구 계약, 턴 결과, 요청 건 수, 해당 없음 여부다. 선택지 · 되묻는 필드 · 후보 값은 순서를 보지 않는다.
 2. **값 정확도**: 받은 값은 값과 출처 태그가 둘 다 맞아야 한다.

@@ -2,25 +2,25 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "7cb12fce07934691a2ab0c5aad8db7a7e8016431beff8c709d37162fe998c35c"
+content_hash: "ab7102bd6cf2135d110eb176a56e94ad5933db13497e565c1059ce76b4a8c9cf"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-SQXE4V"
 source_paths: []
-mirror_sha256: "4365a1f59386e647572edf24eca1f64a3ab692b1610f8e6178288bc29cb2ed99"
-etag: "sha256-72c9c5cb34898f774bb7debe78ad56a7c0c24cbfc2b4db04ba753419b99e8858"
+mirror_sha256: "74754724ddfea19e4c0337dfe6a08afd5a760380f4c37498347eb38b9b2e6788"
+etag: "sha256-db5f803ce49ce72335c9a4fedebf5e2585592d8b07fe73c82d9b59cce084241b"
 ---
 ## 개요
 
 [절차집](CLE-SOP-BOOK.md)의 1단계 화면과 템플릿을 정한다. REST API 는 하위 문서가 정한다. 이 문서에는 요구사항 번호가 없고 부모 문서의 권한 · 화면 요구사항을 자세히 적는다. 정의 필드의 뜻은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md), 검증 코드는 [승인 검증](CLE-SOP-BOOK-CHECK.md)에 있다.
 
-상세의 「보강함」 탭은 [SOP 보강함](CLE-SOP-INBOX.md#화면)이 정한다. 작성 어시스턴트 · 초안과 승인 버전의 비교 화면 같은 나머지 2 · 3단계 화면은 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
+상세의 「보강함」 탭은 [SOP 보강함](CLE-SOP-INBOX.md#화면)이, 「시나리오」 탭은 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#화면)가 정한다. 작성 어시스턴트 · 초안과 승인 버전의 비교 화면 같은 나머지 2 · 3단계 화면은 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
 
 ## 하위 문서
 
@@ -64,6 +64,7 @@ etag: "sha256-72c9c5cb34898f774bb7debe78ad56a7c0c24cbfc2b4db04ba753419b99e8858"
 | 승인 검증 | 마지막 검증 결과. 탭 이름에 「오류」 · 「경고」 수를 붙인다 |
 | 버전 이력 | 승인 버전 목록과 옛 버전 보기 |
 | 보강함 | 이 절차집이 받지 못한 고객 발화의 묶음과 처리 상태. 「개념 추가」 · 「절차 추가」가 이 화면의 편집 상태에 빈 항목을 더한다([SOP 보강함](CLE-SOP-INBOX.md#화면)) |
+| 시나리오 | 적어 둔 대화를 초안이나 승인 버전으로 돌리고 턴마다 기대와 견준 결과를 본다([SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#화면)) |
 | 사용처 | 이 절차집을 쓰는 워크플로우 |
 
 - 뷰어는 모든 탭을 읽기 전용으로 본다. 쓰기 버튼은 보이지 않는다.
@@ -132,6 +133,7 @@ etag: "sha256-72c9c5cb34898f774bb7debe78ad56a7c0c24cbfc2b4db04ba753419b99e8858"
 - 저장하지 않은 변경이 있으면 먼저 저장하라고 알린다. 승인은 저장된 초안만 대상으로 한다.
 - 워크스페이스에 기본 임베딩 설정이 없으면(`embeddingConfigured: false`) 승인 버튼을 막는다. [모델 설정](../CLE-AI/CLE-AI-MODELS.md)에서 기본 임베딩 설정을 정하라는 안내를 보인다. 승인할 때 개념 · 진입 절차 · 안내 문서의 임베딩을 계산하므로 설정이 없으면 버전을 만들지 못한다([승인](CLE-SOP-BOOK.md#승인)).
 - 남은 경고 목록, 이 절차집을 쓰는 워크플로우 수, 메모 입력(500자)을 보여 준다.
+- 시나리오가 있으면 지금 초안으로 돌린 마지막 결과를 참고로 보인다. 실패가 있어도 승인할 수 있다([화면](CLE-SOP-SCENARIO.md#화면)).
 - 최신 승인 버전에 「다시 승인 필요」 배지가 있으면 승인 안 된 변경이 없어도 승인할 수 있다. 지금 임베딩 설정으로 계산한 새 버전이 생긴다고 알린다.
 - 진행 중인 대화는 다음 턴부터 새 버전을 쓰고 확인을 기다리던 action 은 다시 확인받는다는 안내를 싣는다([요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)).
 - 승인 요청이 끝날 때까지 버튼을 막는다. 임베딩 계산이 끝나야 응답이 온다.
@@ -237,7 +239,7 @@ etag: "sha256-72c9c5cb34898f774bb7debe78ad56a7c0c24cbfc2b4db04ba753419b99e8858"
 
 - 절차집은 연결을 담지 않는다. 연결 없이 operation 메타데이터만으로 입력 매핑을 채울 수 있다.
 - 통합 권한이 없는 편집자도 절차를 고칠 수 있다. CS 운영자와 통합을 관리하는 사람이 다른 팀이 많다.
-- 기각: 편집기에서 연결을 골라 바인딩을 실제로 불러 보는 안. 그 연결의 권한 판정과 부수효과 차단이 편집 화면에 들어온다. 실제 호출 확인은 노드의 dry-run 실행으로 한다.
+- 기각: 편집기에서 연결을 골라 바인딩을 실제로 불러 보는 안. 그 연결의 권한 판정과 부수효과 차단이 편집 화면에 들어온다. 실제 호출 확인은 노드의 dry-run 실행으로 한다. [시나리오 테스트](CLE-SOP-SCENARIO.md#도구-값)도 연결을 받지 않고 시나리오에 적은 값을 쓴다.
 
 ### 본문 한도는 1MB 다
 

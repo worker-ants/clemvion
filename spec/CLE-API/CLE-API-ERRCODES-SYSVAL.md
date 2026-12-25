@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SYSVAL"
 title: "에러 코드 카탈로그 — 시스템 · 유효성 검증"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "d56551d691751cd543b06bb7695f180131eb4ca129147c3212f7aff02e092234"
+content_hash: "5e910886df0a55908475336c3034b219109bc6e6bfc59ac3cc902e37cee40fdc"
 read_as: "approved_fallback"
-task: "CLE-T-17CZN9"
+task: "CLE-T-SQXE4V"
 source_paths: []
-mirror_sha256: "af1c817384543b669b3df81c944df105d56dfe8176dbea168547a73b429ce226"
-etag: "sha256-7653cae87e2c24a93608361a6788cab74b7a24280a0026e9c7b5b128012cc847"
+mirror_sha256: "ae7b6fc766b108512ce2e77fb131389dda767b92fc23e41733c9ec45219a27ea"
+etag: "sha256-0c6c152561e0c8d9a4e987d65a6c194de89886c6392d88925c93c0ba819033bc"
 ---
 ## 개요
 
@@ -27,7 +27,7 @@ etag: "sha256-7653cae87e2c24a93608361a6788cab74b7a24280a0026e9c7b5b128012cc847"
 | 코드 | 이름 | 설명 | 사용자 메시지 | 정의 문서 |
 |------|------|------|--------------|-----------|
 | `INTERNAL_ERROR` | 내부 서버 에러 | 예상하지 못한 서버 에러. 5xx 기본 코드. 클라이언트가 분기할 수 없는 예상된 내부 거부도 이 코드로 보낸다([시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 25 · 27) | "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요." | [에러 응답과 클라이언트 처리](CLE-API-ERROR.md) |
-| `SERVICE_UNAVAILABLE` | 서비스 불가 | 의존 서비스에 접근할 수 없거나 처리 대기열이 찼음. 세 경우에 낸다. 1) 로그인 2단계 Passkey 인증 검증(`POST /api/auth/2fa/webauthn/authenticate/verify`)에서 Passkey 인증 챌린지를 기록하지 못할 때 낸다. 기록하지 못하는 조건은 [가입과 로그인 「Passkey 등록·인증 흐름」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-등록인증-흐름) 이 정한다. 2) 잠금 대기 상한(`SET LOCAL lock_timeout`)을 넘긴 요청(PostgreSQL `55P03`)에도 낸다([계정과 워크스페이스 데이터 흐름 「잠금 대기 초과는 503 `SERVICE_UNAVAILABLE` 로 낸다」](../CLE-ACCT/CLE-ACCT-DATA.md#잠금-대기-초과는-503-service_unavailable-로-낸다)). 3) 절차집 YAML 가져오기가 [대기 한도](../CLE-SOP/CLE-SOP-BOOK-SCHEMA.md#가져오기-한도)를 넘겨 들어올 때도 낸다 | "서비스를 일시적으로 사용할 수 없습니다." | [HTTP API 규약](CLE-API-CONV.md) 의 「6. HTTP 상태 코드」, [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md), [계정과 워크스페이스 데이터 흐름](../CLE-ACCT/CLE-ACCT-DATA.md), [절차집 — 화면과 API](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
+| `SERVICE_UNAVAILABLE` | 서비스 불가 | 의존 서비스에 접근할 수 없거나 처리 대기열이 찼음. 네 경우에 낸다. 1) 로그인 2단계 Passkey 인증 검증(`POST /api/auth/2fa/webauthn/authenticate/verify`)에서 Passkey 인증 챌린지를 기록하지 못할 때 낸다. 기록하지 못하는 조건은 [가입과 로그인 「Passkey 등록·인증 흐름」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-등록인증-흐름) 이 정한다. 2) 잠금 대기 상한(`SET LOCAL lock_timeout`)을 넘긴 요청(PostgreSQL `55P03`)에도 낸다([계정과 워크스페이스 데이터 흐름 「잠금 대기 초과는 503 `SERVICE_UNAVAILABLE` 로 낸다」](../CLE-ACCT/CLE-ACCT-DATA.md#잠금-대기-초과는-503-service_unavailable-로-낸다)). 3) 절차집 YAML 가져오기가 [대기 한도](../CLE-SOP/CLE-SOP-BOOK-SCHEMA.md#가져오기-한도)를 넘겨 들어올 때도 낸다. 4) [시나리오 실행](../CLE-SOP/CLE-SOP-SCENARIO.md#에러) 요청을 큐에 넣지 못할 때도 낸다 | "서비스를 일시적으로 사용할 수 없습니다." | [HTTP API 규약](CLE-API-CONV.md) 의 「6. HTTP 상태 코드」, [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md), [계정과 워크스페이스 데이터 흐름](../CLE-ACCT/CLE-ACCT-DATA.md), [절차집 — 화면과 API](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러), [SOP 시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md#에러) |
 | `RATE_LIMITED` | 요청 빈도 제한 | 요청 빈도 제한 초과. 429 기본 코드 | "요청이 너무 많습니다. {retry_after}초 후 다시 시도해 주세요." | [HTTP API 규약](CLE-API-CONV.md) |
 
 ## 6.4 유효성 검증
@@ -45,8 +45,8 @@ etag: "sha256-7653cae87e2c24a93608361a6788cab74b7a24280a0026e9c7b5b128012cc847"
 | `MODEL_CONFIG_INVALID` | 모델 설정 입력 검증 실패. 알 수 없는 `kind`, 필수 프로바이더의 apiKey 누락, 사설망·loopback baseUrl(사설망 차단, tei·local 제외) 등. `model-config.service.ts`, `model-config.controller.ts`, `llm-preview.service.ts`(preview-models) 발행 | 400 | [모델 설정](../CLE-AI/CLE-AI-MODELS.md), [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md) |
 | `RESOURCE_NOT_FOUND` | 리소스 없음. 404 기본 코드 | 404 | [에러 응답과 클라이언트 처리](CLE-API-ERROR.md) |
 | `ALERT_RULE_NOT_FOUND` | 알림 규칙 없음. 워크스페이스 범위 안에서 규칙 id 를 찾지 못함. `alerts.service.ts` 가 `where: { id, workspaceId }` 로 조회하므로 다른 워크스페이스 규칙에 접근해도 같은 404 다(존재 누설 방지, `MODEL_CONFIG_NOT_FOUND` 의 종류 간 차단과 같은 형태) | 404 | [알림](../CLE-OBS/CLE-OBS-NOTIFY.md) |
-| `MODEL_CONFIG_NOT_FOUND` | 지정한 id 의 모델 설정이 없거나 다른 종류(kind)에 접근해 차단됨(존재 누설 방지). id 지정 경로와 `resolveEmbedding` 의 워크스페이스 기본값 부재(지식 저장소 임베딩 설정 부재 = 리소스 부재)에 쓴다. `RESOURCE_NOT_FOUND` 의 모델 설정 특화 코드(`model-config.service.ts` 발행). 절차집 승인(`POST /api/procedure-books/:id/approve`)도 기본 임베딩 설정이 없으면 같은 `resolveEmbedding` 기본값 부재로 이 코드를 낸다 | 404 | [모델 설정](../CLE-AI/CLE-AI-MODELS.md), [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md), [문서 임베딩 「임베딩 모델 해석」](../CLE-KB/CLE-KB-EMBED.md#임베딩-모델-해석), [절차집 「승인」](../CLE-SOP/CLE-SOP-BOOK.md#승인) |
-| `MODEL_CONFIG_DEFAULT_MISSING` | id 를 지정하지 않았는데 워크스페이스 기본 설정이 없음(설정 안내용). `resolveConfig` 의 chat/LLM 기본값 경로 전용이다. `resolveEmbedding` 의 기본값 부재는 `MODEL_CONFIG_NOT_FOUND`(404)를 쓴다(사용자 결정 2026-06-12) | 400 | [모델 설정](../CLE-AI/CLE-AI-MODELS.md). 이 코드는 도메인 문서에 적혀 있지 않다. [지식 저장소 관리](../CLE-KB/CLE-KB-MANAGE.md) 는 임베딩 기본값 부재(404)와 구분할 때만 이름을 든다 |
+| `MODEL_CONFIG_NOT_FOUND` | 지정한 id 의 모델 설정이 없거나 다른 종류(kind)에 접근해 차단됨(존재 누설 방지). id 지정 경로와 `resolveEmbedding` 의 워크스페이스 기본값 부재(지식 저장소 임베딩 설정 부재 = 리소스 부재)에 쓴다. `RESOURCE_NOT_FOUND` 의 모델 설정 특화 코드(`model-config.service.ts` 발행). 절차집 승인(`POST /api/procedure-books/:id/approve`)과 초안 임베딩을 계산해야 하는 시나리오 실행 요청도 기본 임베딩 설정이 없으면 같은 `resolveEmbedding` 기본값 부재로 이 코드를 낸다 | 404 | [모델 설정](../CLE-AI/CLE-AI-MODELS.md), [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md), [문서 임베딩 「임베딩 모델 해석」](../CLE-KB/CLE-KB-EMBED.md#임베딩-모델-해석), [절차집 「승인」](../CLE-SOP/CLE-SOP-BOOK.md#승인), [SOP 시나리오 테스트 「에러」](../CLE-SOP/CLE-SOP-SCENARIO.md#에러) |
+| `MODEL_CONFIG_DEFAULT_MISSING` | id 를 지정하지 않았는데 워크스페이스 기본 설정이 없음(설정 안내용). `resolveConfig` 의 chat/LLM 기본값 경로 전용이다. `resolveEmbedding` 의 기본값 부재는 `MODEL_CONFIG_NOT_FOUND`(404)를 쓴다(사용자 결정 2026-06-12) | 400 | [모델 설정](../CLE-AI/CLE-AI-MODELS.md), [SOP 시나리오 테스트 「에러」](../CLE-SOP/CLE-SOP-SCENARIO.md#에러). [지식 저장소 관리](../CLE-KB/CLE-KB-MANAGE.md) 는 임베딩 기본값 부재(404)와 구분할 때만 이름을 든다 |
 | `USER_NOT_FOUND` | 대상 사용자가 없음. `RESOURCE_NOT_FOUND` 의 사용자 특화 코드다. 사용자 API(`users.service.ts`, `users.controller.ts`), 알림 설정(`notifications.service.ts`), TOTP · Passkey(`totp.service.ts`, `webauthn.service.ts`), 멤버 직접 추가의 가입하지 않은 이메일(`workspaces.service.ts`)이 발행한다. 초대 모듈의 소문자 `user_not_found`(§3)와 별개 코드다. 로그인 감사값 `failure_reason='USER_NOT_FOUND'` 와는 문자열만 같다(§6.3) | 404 | [내 프로필](../CLE-ACCT/CLE-ACCT-PROFILE.md), [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md), [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md) |
 | `WORKSPACE_NOT_FOUND` | 멤버 · 관리자 · 소유자 검사를 통과한 뒤 대상 워크스페이스 행이 없음(`workspaces.service.ts`). 사실상 동시 삭제 경합에서만 난다. `RESOURCE_NOT_FOUND` 의 워크스페이스 특화 코드다. 초대 모듈의 소문자 `workspace_not_found`(§3)와 별개 코드다 | 404 | [워크스페이스와 멤버 「워크스페이스를 찾지 못할 때」](../CLE-ACCT/CLE-ACCT-WS.md#워크스페이스를-찾지-못할-때) |
 | `NO_WORKSPACE_AVAILABLE` | 액세스 토큰은 유효한데 사용자가 쓸 워크스페이스가 하나도 없음(`jwt.strategy.ts`). 토큰 클레임의 워크스페이스 멤버십, 개인 워크스페이스, 첫 멤버십이 모두 없을 때다. 관리 경로의 404 `WORKSPACE_NOT_FOUND` 와 별개 코드다 | 401 | [워크스페이스와 멤버 「워크스페이스를 찾지 못할 때」](../CLE-ACCT/CLE-ACCT-WS.md#워크스페이스를-찾지-못할-때) |

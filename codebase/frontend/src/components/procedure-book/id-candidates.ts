@@ -80,6 +80,11 @@ export function ownerCheckToolOptions(definition: Definition, selfId: string): I
   return readDataToolOptions(definition).filter((option) => option.value !== selfId);
 }
 
+/** 개념(인스턴스) 전체. 시나리오의 기대와 카드 응답이 고른다. */
+export function instanceOptions(definition: Definition): IdOption[] {
+  return options(definition, "instances", "label");
+}
+
 export function guideOptions(definition: Definition): IdOption[] {
   return options(definition, "guides", "title");
 }

@@ -88,7 +88,7 @@ export class SopQueryEmbedder implements SopEmbeddingPort {
  * `work` 와 신호 중단 가운데 먼저 끝나는 쪽. 신호가 먼저면 `'aborted'` 다. 모델 호출은 상태를 바꾸지 않아 끝까지
  * 기다리지 않는다. 버려진 `work` 의 거절은 `Promise.race` 가 받아 처리되지 않은 거절로 남지 않는다.
  */
-async function untilAborted<T>(
+export async function untilAborted<T>(
   work: Promise<T>,
   signal: AbortSignal | undefined,
 ): Promise<T | 'aborted'> {
