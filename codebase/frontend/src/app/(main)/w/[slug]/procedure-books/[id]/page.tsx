@@ -36,7 +36,11 @@ import {
 import { DefinitionGraphTab } from "@/components/procedure-book/definition-graph-tab";
 import { RenameIdDialog, SaveConflictDialog } from "@/components/procedure-book/editor-dialogs";
 import { FieldErrorContext } from "@/components/procedure-book/form-fields";
+import { addItem, newItem } from "@/components/procedure-book/definition-edit";
 import { ImportDialog } from "@/components/procedure-book/import-dialog";
+import type { InboxAddHandler } from "@/components/procedure-book/inbox-group-card";
+import { SopInboxPanel } from "@/components/procedure-book/inbox-panel";
+import { InboxReference } from "@/components/procedure-book/inbox-reference";
 import { ProcedureBookBadges } from "@/components/procedure-book/procedure-book-badges";
 import { readProcedureBookError } from "@/components/procedure-book/procedure-book-errors";
 import { useIssueNavigation } from "@/components/procedure-book/use-issue-navigation";
@@ -65,7 +69,8 @@ type DetailTab =
   | "guides"
   | "check"
   | "versions"
-  | "usages";
+  | "usages"
+  | "inbox";
 
 /**
  * 절차집 상세(CLE-SOP-BOOK-UI 「상세」, REQ-SOPBOOK-032 · 033).
@@ -75,6 +80,7 @@ type DetailTab =
  * 「그래프」 탭은 같은 편집 상태를 그래프로 그리고 같은 동작 묶음으로 고친다(CLE-SOP-BOOK-UI-GRAPH,
  * REQ-SOPBOOK-041~046). 끌어 옮긴 위치 · 고른 항목은 탭을 보는 동안만 두므로 감출 때 그리지 않는다.
  * 바인딩 편집기는 따로 붙인다.
+ * 「보강함」 탭은 처음 열 때 불러오고 그 뒤로는 고른 조건이 남도록 그려 두고 감춘다(CLE-SOP-INBOX).
  */
 export default function ProcedureBookDetailPage({
   params,
@@ -90,6 +96,11 @@ export default function ProcedureBookDetailPage({
   const [showApprove, setShowApprove] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
+  const [inboxOpened, setInboxOpened] = useState(false);
+  const [inboxReference, setInboxReference] = useState<{
+    tab: DefinitionTab;
+    texts: string[];
+  } | null>(null);
 
   const {
     canEdit,
@@ -101,6 +112,7 @@ export default function ProcedureBookDetailPage({
     issues,
     reload,
     invalidateBook,
+    invalidateInbox,
     applySaveResult,
     showCheckResult,
     exportMutation,
@@ -148,6 +160,18 @@ export default function ProcedureBookDetailPage({
   const replaceDraft = (result: Parameters<typeof applySaveResult>[0]) => {
     editor.discard();
     applySaveResult(result);
+  };
+  /** 보강함의 「개념 추가」 · 「절차 추가」. 탭의 「추가」 버튼과 같은 항목을 더하고 그 카드로 옮긴다. */
+  const addFromInbox: InboxAddHandler = (kind, texts) => {
+    const [collection, itemKind, target] =
+      kind === "concept"
+        ? (["instances", "instance", "ontology"] as const)
+        : (["procedures", "procedure", "procedures"] as const);
+    const item = newItem(editorProps.definition, collection);
+    if (!item) return;
+    editor.actions.update((current) => addItem(current, collection, item));
+    setInboxReference(texts.length > 0 ? { tab: target, texts } : null);
+    openItem(itemKind, String(item.id));
   };
   return (
     <div className="space-y-6">
@@ -268,7 +292,13 @@ export default function ProcedureBookDetailPage({
         )}
       </header>
 
-      <Tabs value={tab} onValueChange={setTab}>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => {
+          if (value === "inbox") setInboxOpened(true);
+          setTab(value);
+        }}
+      >
         <TabsList className="flex-wrap">
           <TabsTrigger value="procedures">{t("procedureBooks.detail.tabs.procedures")}</TabsTrigger>
           <TabsTrigger value="graph">{t("procedureBooks.detail.tabs.graph")}</TabsTrigger>
@@ -291,11 +321,18 @@ export default function ProcedureBookDetailPage({
           </TabsTrigger>
           <TabsTrigger value="versions">{t("procedureBooks.detail.tabs.versions")}</TabsTrigger>
           <TabsTrigger value="usages">{t("procedureBooks.detail.tabs.usages")}</TabsTrigger>
+          <TabsTrigger value="inbox">{t("procedureBooks.detail.tabs.inbox")}</TabsTrigger>
         </TabsList>
         {canEdit ? (
           <FieldErrorContext.Provider value={editor.reportFieldError}>
             {DEFINITION_TABS.map((value) => (
               <TabsContent key={`${value}-${editor.generation}`} value={value} forceMount className="data-[state=inactive]:hidden">
+                {inboxReference?.tab === value && (
+                  <InboxReference
+                    texts={inboxReference.texts}
+                    onClose={() => setInboxReference(null)}
+                  />
+                )}
                 {value === "procedures" && <ProceduresEditor {...editorProps} />}
                 {value === "ontology" && <OntologyEditor {...editorProps} />}
                 {value === "tools" && <ToolsEditor {...editorProps} />}
@@ -366,6 +403,16 @@ export default function ProcedureBookDetailPage({
             isError={usagesQuery.isError}
           />
         </TabsContent>
+        {inboxOpened && (
+          <TabsContent value="inbox" forceMount className="data-[state=inactive]:hidden">
+            <SopInboxPanel
+              bookId={id}
+              hasUnapprovedChanges={book.hasUnapprovedChanges || editor.dirty}
+              canAddConcept={newItem(editorProps.definition, "instances") !== null}
+              onAdd={addFromInbox}
+            />
+          </TabsContent>
+        )}
       </Tabs>
 
       <ApproveDialog
@@ -375,6 +422,7 @@ export default function ProcedureBookDetailPage({
         onApproved={() => {
           reload();
           invalidateBook();
+          invalidateInbox();
         }}
         onCheckFailed={showCheckResult}
         onReload={reload}

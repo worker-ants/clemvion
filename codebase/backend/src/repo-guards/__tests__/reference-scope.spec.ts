@@ -265,6 +265,10 @@ const REFERENCE_FIELD_CATALOG: Readonly<Record<string, Classification>> = {
     outOfScope:
       '저장하지 않는다. 캔버스 저장은 엣지를 모두 지우고 id 없이 다시 만든다(syncEdges)',
   },
+  'SopInboxStatusChangeItemDto.id': {
+    outOfScope:
+      '추적 이벤트 번호다. SopInboxService.changeStatus 가 findInboxEntries 로 워크스페이스와 절차집에 속한 이벤트만 남긴 뒤 저장한다',
+  },
   'TransferOwnershipDto.newOwnerMemberId': {
     outOfScope:
       '참조 컬럼으로 저장하지 않는다. workspaceId 조건으로 멤버를 찾아 역할만 바꾼다',

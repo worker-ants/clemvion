@@ -444,56 +444,48 @@ export interface SopSelectOptions {
 
 export type SopSelectResult = 'entered' | 'blocked' | 'waiting';
 
+/** 후보 검색과 절차 선택의 분류까지 한 결과. 요청 건 · 추적은 아직 바꾸지 않았다. */
+export type SopSelectDecision =
+  | { kind: 'narrow_failed'; code: SopTraceNarrowFailure }
+  /** 메시지 없이 고른다. 남은 후보가 있다. */
+  | { kind: 'unspoken' }
+  /** 후보가 없거나 분류가 「해당 없음」이다 */
+  | { kind: 'none' }
+  /** 남은 후보 하나. `single` 이면 분류하지 않았다. */
+  | { kind: 'enter'; entry: EvaluatedCandidate; via: 'single' | 'classify' }
+  /** 조건으로 뺀 후보를 골랐다 */
+  | { kind: 'declined'; entry: EvaluatedCandidate }
+  | { kind: 'ask' };
+
 /**
- * 후보를 모아 하나를 고른다. 남은 후보를 고르면 들어가고, 조건으로 뺀 후보를 고르면 거절하고, `ASK` 면 조건을
- * 풀어 보고, `NONE` 이면 지금 절차가 없을 때만 무엇을 원하는지 되묻는다.
+ * 후보를 모으고 분류로 하나를 고르는 데까지만 한다. 절차에 들어가거나 조건을 풀거나 거절하지 않는다. 턴의 절차
+ * 선택(`selectProcedure`)과 턴 밖의 분류(`classifySopMessage`)가 같은 규칙으로 판정하도록 함께 쓴다.
  */
-export async function selectProcedure(
+export async function decideProcedure(
   rt: SopTurnRuntime,
   item: SopCase,
   utterance: string | null,
-  options: SopSelectOptions,
-): Promise<SopSelectResult> {
+  focus: boolean,
+): Promise<{ gathered: Gathered; decision: SopSelectDecision }> {
   const gathered = await rt.trace.stage('candidates', () =>
     gatherCandidates(rt, item, utterance),
   );
+  const decided = (decision: SopSelectDecision) => ({ gathered, decision });
   if (gathered.narrowFailed) {
-    traceCandidates(rt, item, gathered.items, [], null, 'none', {
-      narrowFailed: gathered.narrowFailed,
-    });
-    return noneResult(rt, item);
+    return decided({ kind: 'narrow_failed', code: gathered.narrowFailed });
   }
   const { remaining, conditionFalse } = gathered;
   const all = [...remaining, ...conditionFalse].sort(
     (a, b) => order(rt, a.procedure.id) - order(rt, b.procedure.id),
   );
   if (all.length === 0 || utterance === null) {
-    if (utterance === null && remaining.length > 0) {
-      return offerOrEnter(
-        rt,
-        item,
-        remaining,
-        conditionFalse,
-        gathered.items,
-        'resolved',
-      );
-    }
-    traceCandidates(rt, item, gathered.items, conditionFalse, null, 'none');
-    return noneResult(rt, item);
+    return decided({
+      kind: utterance === null && remaining.length > 0 ? 'unspoken' : 'none',
+    });
   }
   const hasCurrent = !(item.procedureId === null);
   if (!hasCurrent && remaining.length === 1 && conditionFalse.length === 0) {
-    traceCandidates(
-      rt,
-      item,
-      gathered.items,
-      conditionFalse,
-      remaining[0].procedure.id,
-      'single',
-    );
-    enterProcedure(rt, item, remaining[0].procedure.id);
-    if (options.fromMessage) item.stated = remaining[0].procedure.id;
-    return 'entered';
+    return decided({ kind: 'enter', entry: remaining[0], via: 'single' });
   }
   const result = await rt.classify(
     {
@@ -505,33 +497,83 @@ export async function selectProcedure(
         { id: SOP_ASK_OPTION, label: '방법을 정하지 않음' },
       ],
       multi: false,
-      ...(options.focus ? { focus: rt.focus(item, false) } : {}),
+      ...(focus ? { focus: rt.focus(item, false) } : {}),
     },
     item.id,
   );
   const picked = all.find((entry) => entry.procedure.id === result.primary);
-  if (picked && picked.verdict !== 'false') {
-    traceCandidates(
-      rt,
-      item,
-      gathered.items,
-      conditionFalse,
-      picked.procedure.id,
-      'classify',
-    );
-    enterProcedure(rt, item, picked.procedure.id);
-    if (options.fromMessage) item.stated = picked.procedure.id;
-    return 'entered';
-  }
   if (picked) {
-    traceCandidates(rt, item, gathered.items, conditionFalse, null, 'declined');
-    return declineAndOffer(rt, item, picked, remaining);
+    return decided(
+      picked.verdict === 'false'
+        ? { kind: 'declined', entry: picked }
+        : { kind: 'enter', entry: picked, via: 'classify' },
+    );
   }
-  if (result.primary === SOP_ASK_OPTION) {
-    return resolveBeforeAsking(rt, item, options.messages, gathered);
+  return decided({ kind: result.primary === SOP_ASK_OPTION ? 'ask' : 'none' });
+}
+
+/**
+ * 후보를 모아 하나를 고른다. 남은 후보를 고르면 들어가고, 조건으로 뺀 후보를 고르면 거절하고, `ASK` 면 조건을
+ * 풀어 보고, `NONE` 이면 지금 절차가 없을 때만 무엇을 원하는지 되묻는다.
+ */
+export async function selectProcedure(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  utterance: string | null,
+  options: SopSelectOptions,
+): Promise<SopSelectResult> {
+  const { gathered, decision } = await decideProcedure(
+    rt,
+    item,
+    utterance,
+    options.focus,
+  );
+  const { remaining, conditionFalse } = gathered;
+  switch (decision.kind) {
+    case 'narrow_failed':
+      traceCandidates(rt, item, gathered.items, [], null, 'none', {
+        narrowFailed: decision.code,
+      });
+      return noneResult(rt, item);
+    case 'unspoken':
+      return offerOrEnter(
+        rt,
+        item,
+        remaining,
+        conditionFalse,
+        gathered.items,
+        'resolved',
+      );
+    case 'enter': {
+      const procedureId = decision.entry.procedure.id;
+      traceCandidates(
+        rt,
+        item,
+        gathered.items,
+        conditionFalse,
+        procedureId,
+        decision.via,
+      );
+      enterProcedure(rt, item, procedureId);
+      if (options.fromMessage) item.stated = procedureId;
+      return 'entered';
+    }
+    case 'declined':
+      traceCandidates(
+        rt,
+        item,
+        gathered.items,
+        conditionFalse,
+        null,
+        'declined',
+      );
+      return declineAndOffer(rt, item, decision.entry, remaining);
+    case 'ask':
+      return resolveBeforeAsking(rt, item, options.messages, gathered);
+    case 'none':
+      traceCandidates(rt, item, gathered.items, conditionFalse, null, 'none');
+      return noneResult(rt, item);
   }
-  traceCandidates(rt, item, gathered.items, conditionFalse, null, 'none');
-  return noneResult(rt, item);
 }
 
 /** 되묻던 조건 값에 대한 답. 그 값을 채운 뒤 조건을 다시 풀어 고른다. */

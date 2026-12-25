@@ -65,6 +65,10 @@ const UNDECLARED_COLUMNS: ReadonlyMap<string, string> = new Map([
     'ALTER TABLE "agent_memory" DROP COLUMN "embedding"',
     '`vector` — TypeORM 이 모르는 타입이라 원시 SQL 로만 다룬다',
   ],
+  [
+    'ALTER TABLE "sop_inbox_item" DROP COLUMN "embedding"',
+    '`vector` — TypeORM 이 모르는 타입이라 원시 SQL 로만 다룬다',
+  ],
 ]);
 
 /**

@@ -14,13 +14,16 @@ import type { SopNamedValueType } from './sop-value-names';
 
 /* ─────────── LLM ─────────── */
 
-/** LLM 호출을 실행 · 노드 실행에 귀속하는 값. 어댑터가 사용량 기록에 쓴다. */
+/**
+ * LLM 호출을 실행 · 노드 실행에 귀속하는 값. 어댑터가 사용량 기록에 쓴다. 턴 밖의 호출(`classifySopMessage`)은 실행에
+ * 귀속하지 않으므로 워크스페이스만 있고 나머지는 null 이다.
+ */
 export interface SopLlmScope {
   workspaceId: string;
-  workflowId: string;
-  executionId: string;
-  nodeId: string;
-  nodeExecutionId: string;
+  workflowId: string | null;
+  executionId: string | null;
+  nodeId: string | null;
+  nodeExecutionId: string | null;
   turnIndex: number;
   signal?: AbortSignal;
 }
