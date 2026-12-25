@@ -2,19 +2,19 @@
 id: "CLE-OBS-LOGGING"
 title: "로깅과 헬스 체크"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "7f1820bc9157341401c4f8f0e3ef1acd2537f547302f139f7353f7f57fea823e"
+content_hash: "20f0a262e63d911d3e94f80dcce251365908f6355cc5360425a40f55af31365b"
 read_as: "approved_fallback"
-task: "CLE-T-VTA8KJ"
+task: "CLE-T-4ZCVS4"
 source_paths: ["spec/5-system/3-error-handling.md", "spec/5-system/_product-overview.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "82516d8b5e167c47052969dd207e14bc27faf3c83ef86559ee6da522f8ee103f"
-etag: "sha256-bb0679e55b35598de1f4a0aa99cbb76fcb7569f361aa62aafd9e769dcc31fc75"
+mirror_sha256: "85ea3085104d0b018979f82168a7fe4ba310fb677d8bdf0181dd7b7fae90a149"
+etag: "sha256-2a1a997d92416a6970520d825b06b3201939383d690b39fc7f00935ee9b23506"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/3-error-handling.md` (§6 로깅 정책, §7 헬스 체크, Rationale 의 `Error.cause` 항목), `spec/data-flow/9-observability.md`, `spec/5-system/_product-overview.md` (§5 관측성) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -55,9 +55,11 @@ flowchart LR
   EX --> ST[StatisticsService]
   NX[node_execution] --> ST
   LU[llm_usage_log] --> ST
+  SE[sop_trace_event] --> ST
   AR[alert_rule] --> AE[AlertsEvaluatorService]
   EX --> AE
   LU --> AE
+  SE --> AE
   AE --> NT[인앱 알림]
   Q[(BullMQ 큐)] --> SS[SystemStatusService]
   APP[백엔드 프로세스] --> OT[OTel 메트릭 · 트레이스]
@@ -67,7 +69,7 @@ flowchart LR
 | --- | --- | --- |
 | 헬스 체크 | 의존성(DB·Redis) 점검. 준비 상태 API 와 생존 확인 API 를 나눈다 | 이 문서 [헬스 체크](#헬스-체크) |
 | 대시보드 | 워크스페이스 첫 화면의 요약 지표(`dashboard.service.ts`) | [대시보드](CLE-OBS-DASHBOARD.md) |
-| 통계 | 기간·워크플로우 필터 집계 API(`statistics.controller.ts`) | [통계](CLE-OBS-STATS.md) |
+| 통계 | 기간·워크플로우 필터 집계 API와 SOP 제품 지표 API(`statistics.controller.ts`) | [통계](CLE-OBS-STATS.md) |
 | 알림 규칙 평가 | `alert_rule` 을 5분마다 평가해 인앱 알림을 보낸다(`alerts-evaluator.service.ts`) | [알림](CLE-OBS-NOTIFY.md) |
 | 시스템 상태 | BullMQ 큐 적체 집계 | [시스템 상태](CLE-OBS-STATUS.md) |
 | OTel 메트릭·트레이스 | Prometheus 수집 엔드포인트와 OTLP 트레이스 | [메트릭과 트레이싱](CLE-OBS-LOGGING-METRICS.md) |

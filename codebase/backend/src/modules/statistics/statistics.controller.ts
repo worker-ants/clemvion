@@ -8,6 +8,7 @@ import {
   ApiUnauthorizedResponse,
   ApiProduces,
   ApiQuery,
+  ApiBadRequestResponse,
   ApiForbiddenResponse,
 } from '@nestjs/swagger';
 import {
@@ -16,7 +17,10 @@ import {
   FORBIDDEN_NOT_A_MEMBER,
 } from '../../common/swagger';
 import { StatisticsService } from './statistics.service';
+import { SopStatisticsService } from './sop-statistics.service';
 import { QueryStatisticsDto } from './dto/query-statistics.dto';
+import { QuerySopStatisticsDto } from './dto/query-sop-statistics.dto';
+import { SopMetricsReportDto } from './dto/responses/sop-metrics-report.dto';
 import {
   ErrorAggregationDto,
   ExecutionPeriodItemDto,
@@ -32,7 +36,10 @@ import { WorkspaceId } from '../../common/decorators';
 @ApiBearerAuth('access-token')
 @Controller('statistics')
 export class StatisticsController {
-  constructor(private readonly statisticsService: StatisticsService) {}
+  constructor(
+    private readonly statisticsService: StatisticsService,
+    private readonly sopStatisticsService: SopStatisticsService,
+  ) {}
 
   @Get('summary')
   @ApiOperation({
@@ -152,6 +159,28 @@ export class StatisticsController {
     @Query() query: QueryStatisticsDto,
   ) {
     return this.statisticsService.getLlmUsageTimeseries(workspaceId, query);
+  }
+
+  @Get('sop')
+  @ApiOperation({
+    summary: 'SOP 제품 지표 리포트',
+    description:
+      '선택된 기간·절차집의 SOP 지표와 1단계 위반을 반환합니다. dry-run 실행은 빼고 끝 시각은 구간에 넣지 않습니다. 사용자 지정 기간은 최대 90일이고 workflowId 는 받지 않습니다.',
+  })
+  @ApiOkWrappedResponse(SopMetricsReportDto, {
+    description: 'SOP 제품 지표 리포트',
+  })
+  @ApiBadRequestResponse({
+    description:
+      '사용자 지정 기간이 90일보다 길거나 조회 조건이 올바르지 않음 (VALIDATION_ERROR)',
+  })
+  @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
+  @ApiForbiddenResponse({ description: FORBIDDEN_NOT_A_MEMBER })
+  async getSopMetrics(
+    @WorkspaceId() workspaceId: string,
+    @Query() query: QuerySopStatisticsDto,
+  ): Promise<SopMetricsReportDto> {
+    return this.sopStatisticsService.getReport(workspaceId, query);
   }
 
   @Get('export')

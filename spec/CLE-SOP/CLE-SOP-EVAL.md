@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL"
 title: "SOP 추적과 평가"
 type: "feature"
-version: 13
+version: 14
 status: "approved"
 requirements: ["REQ-SOPEVAL-001", "REQ-SOPEVAL-002", "REQ-SOPEVAL-003", "REQ-SOPEVAL-004", "REQ-SOPEVAL-005", "REQ-SOPEVAL-006", "REQ-SOPEVAL-007", "REQ-SOPEVAL-008", "REQ-SOPEVAL-009", "REQ-SOPEVAL-010", "REQ-SOPEVAL-011", "REQ-SOPEVAL-012", "REQ-SOPEVAL-013", "REQ-SOPEVAL-014", "REQ-SOPEVAL-015", "REQ-SOPEVAL-016", "REQ-SOPEVAL-017", "REQ-SOPEVAL-018", "REQ-SOPEVAL-019", "REQ-SOPEVAL-020", "REQ-SOPEVAL-021", "REQ-SOPEVAL-022", "REQ-SOPEVAL-023", "REQ-SOPEVAL-024", "REQ-SOPEVAL-025", "REQ-SOPEVAL-026", "REQ-SOPEVAL-027", "REQ-SOPEVAL-028", "REQ-SOPEVAL-029", "REQ-SOPEVAL-030"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "5ff32fc527ffb49bfcd876b6aff37cc807b0ec1edc0112a0464746b2407ba7a4"
+content_hash: "7da40bc426ef6cbf95197954d640bb8b1453d91f0bdeb1fa820742521372af6b"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-4ZCVS4"
 source_paths: []
-mirror_sha256: "fdd2469cfc62a57fffdef628389220b953e7a2a5de4ad2e5515eabfd5106c2b3"
-etag: "sha256-675a4c675833f633c1c7371395eace8b4122539ad83fca6acd0fa56d3a60ac94"
+mirror_sha256: "2efb3733d1069dbd976d85cd3f2a7f1f3db3f2fd615e5055a483d22a2073dea8"
+etag: "sha256-ff6cbe2735bd658e5b1457d7b708acfa5916d7bab741433acc8ed13abc03804d"
 ---
 ## 개요
 
@@ -130,7 +130,7 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 
 운영 중인 SOP 노드의 품질을 추적 이벤트와 [LLM 사용량](../CLE-AI/CLE-AI-USAGE.md#llm-사용량-엔티티)으로 계산한다. 절차 준수율, 자동 완결률, 사유별 처리 넘김 비율, 범위 밖 비율, 도구 호출 실패율과 지연, AI 작성 값 비율, 대화당 비용을 낸다. 지표마다의 계산과 기간을 고르는 규칙은 [제품 지표](CLE-SOP-EVAL-METRIC.md#제품-지표)가 정한다.
 
-1단계 완료 기준 가운데 0건이어야 하는 세 가지(확인 없이 실행된 상태 변경, 소유권 확인 없이 호출된 소유자 도구, 서명 검증을 거치지 않은 principal)는 턴 끝 저장이 커밋된 뒤 error 등급 서버 로그로도 남긴다. 위반으로 세는 조건과 로그에 싣는 값은 [1단계 위반](CLE-SOP-EVAL-METRIC.md#1단계-위반)에 있다. 지표는 명령 `report:sop-metrics` 로 계산한다([리포트 명령](CLE-SOP-EVAL-METRIC.md#리포트-명령)).
+1단계 완료 기준 가운데 0건이어야 하는 세 가지(확인 없이 실행된 상태 변경, 소유권 확인 없이 호출된 소유자 도구, 서명 검증을 거치지 않은 principal)는 턴 끝 저장이 커밋된 뒤 error 등급 서버 로그로도 남긴다. 위반으로 세는 조건과 로그에 싣는 값은 [1단계 위반](CLE-SOP-EVAL-METRIC.md#1단계-위반)에 있다. 지표는 명령 `report:sop-metrics` 로 계산한다([리포트 명령](CLE-SOP-EVAL-METRIC.md#리포트-명령)). [통계](../CLE-OBS/CLE-OBS-STATS.md#sop-탭) 화면의 SOP 탭과 [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md)도 같은 계산을 쓴다.
 
 ## 턴 지연 측정
 

@@ -2,19 +2,19 @@
 id: "CLE-SOP"
 title: "SOP 에이전트"
 type: "area"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-VISION"
 ancestors: ["CLE-VISION"]
 area: null
-content_hash: "a378fc24d3b33e3def2f61d967f69dbdca4a218f55a09bd4a3431d85e7796b33"
+content_hash: "69fd2c8de0e1a0abe621350f352d39e2371182fa9f42fbab7182361fc792584d"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-4ZCVS4"
 source_paths: []
-mirror_sha256: "00253dacfc88a098ff587419991938aa6bd485f8f586783730cfc69d12abc1f6"
-etag: "sha256-2ca70c6b02e45794fa3d7ca71798acab509055a26ef60ce65c8b863ec7d51e0b"
+mirror_sha256: "4a56573c01bb70b95b7070976de99a098e0b1d18e6284e160f623c26033f1a27"
+etag: "sha256-8c90e4889245a1b239e450370c17ef9edff900d056d331bdf1ea4a22c5d3f3d9"
 ---
 ## 개요
 
@@ -100,16 +100,17 @@ flowchart LR
 
 ## 단계와 범위
 
-이 영역의 스펙은 0단계와 1단계를 다룬다.
+이 영역의 스펙은 0단계 · 1단계와 2단계 가운데 제품 지표 화면 · 알림을 다룬다. 2단계의 나머지 항목은 [범위 밖](#범위-밖)에 있다.
 
 | 단계 | 내용 | 완료 기준 |
 | --- | --- | --- |
 | 0단계 기반 | 스펙, runner 재구현과 fake LLM 단위 테스트, 통합 operation 실행 층 추출과 Cafe24 응답 필드 메타데이터, 쇼핑몰 회원 확인 조사, 턴 지연 측정 | SOP 골든셋(agent-demo 의 56개 시나리오)이 CI 에서 기록 재생으로 통과한다. 실행기로 HTTP 바인딩의 주문 조회 왕복과 타인 주문 거부를 확인한다 |
 | 1단계 MVP(베타) | 절차집 화면(YAML 가져오기 · 폼 편집 · 절차 그래프 보기와 편집 · 바인딩 편집 · 승인 검증 · 승인 · 버전 이력 · 내보내기), 실행기(HTTP 도구, 소유자 확인 · 쓰기 계약을 포함한 Cafe24 도구, 소유자 확인이 필요 없는 MakeShop 읽기 도구), 노드(멀티턴 · 연결 설정 · 확인 카드 · `handoff` 포트 · 절차 추적 탭 · 사용량 기록), 웹채팅 서명 식별과 회원 ID 출처, Cafe24 쇼핑몰 CS 표준 절차집 템플릿 | 확인 없이 실행된 상태 변경 0건, 소유권 확인 없이 호출된 소유자 도구 0건, 서명 검증을 거치지 않은 principal 0건, 템플릿 시나리오의 실제 모델 통과율 95% 이상 |
+| 2단계(제품 지표 화면 · 알림) | [통계](../CLE-OBS/CLE-OBS-STATS.md#sop-탭) 화면의 SOP 탭과 API, [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md) 유형 둘(1단계 위반 건수, 도구 호출 실패율) | 같은 워크스페이스 · 기간 · 절차집이면 화면과 리포트 명령의 값이 같다. 켜 둔 위반 규칙은 평가 기간 안의 턴에 1단계 위반이 있고 재발사 억제 중이 아니면 다음 평가 때 알림을 보낸다. 알림이 놓칠 수 있는 위반은 SOP 탭에서 확인한다 |
 
 ### 범위 밖
 
-아래는 2단계 이후에 따로 스펙을 쓴다. 이 영역의 문서는 아래 기능을 요구사항으로 다루지 않는다.
+아래는 2단계의 나머지 항목과 그 뒤 단계다. 따로 스펙을 쓰기 전까지 이 영역의 문서는 아래 기능을 요구사항으로 다루지 않는다.
 
 - 2단계: 보강함(받지 못한 발화를 개념 공백 · 절차 공백으로 묶음), 시나리오 테스트 화면, MCP 바인딩, 이메일 · 웹훅 action, `out_of_scope` 포트와 발화 이어받기, 지식 저장소 연결
 - 3단계: 규정 문서에서 절차 초안을 만드는 작성 어시스턴트, 하위 워크플로우 바인딩, 사람의 승인 결과를 같은 대화로 되돌리는 방식, 절차집 템플릿 공유
@@ -117,7 +118,6 @@ flowchart LR
 - MakeShop 쇼핑몰의 회원 확인과 그 쇼핑몰의 소유자 도구 · 쓰기 도구(주문 조회 · 반품 접수)
 - Cafe24 Front SDK 회원 JWT 로 고객을 식별하는 방식. `method: 'cafe24'` 는 이름만 예약해 둔다([웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)).
 - 비회원 주문의 소유 확인(주문번호와 휴대폰 인증번호 대조). 1단계 실행기는 비회원 주문을 「찾을 수 없음」으로 답한다([SOP 도구 실행기](CLE-SOP-TOOL.md)).
-- 제품 지표를 통계 · 알림 화면에 배치하는 일(2단계). 1단계는 [SOP 추적과 평가](CLE-SOP-EVAL.md)의 집계 명령까지다.
 
 ## 다른 영역과의 경계
 
@@ -125,6 +125,7 @@ flowchart LR
 - [통합](../CLE-INT/CLE-INT.md): 연결 · 자격 증명 · 활동 로그는 통합 영역이 정한다. 노드 밖에서 operation 을 부르는 공통 층은 [통합 노드 공통 — 통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 정한다.
 - [웹채팅](../CLE-WEBCHAT/CLE-WEBCHAT.md): 서명한 회원 ID 로 고객을 식별하는 규칙은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)이 정한다.
 - [실행](../CLE-EXEC/CLE-EXEC.md): 멀티턴 대기 · 재개와 실행 시간 한도는 실행 영역 규칙을 그대로 따른다.
+- [관측과 운영](../CLE-OBS/CLE-OBS.md): 제품 지표를 보이는 화면과 API 는 [통계](../CLE-OBS/CLE-OBS-STATS.md)가, 알림 규칙과 평가는 [알림](../CLE-OBS/CLE-OBS-NOTIFY.md)이 정한다. 지표의 정의는 [제품 지표](CLE-SOP-EVAL-METRIC.md#제품-지표)에만 둔다.
 - [AI 모델과 메모리](../CLE-AI/CLE-AI.md): LLM 호출과 사용량 기록(`llm_usage_log`)은 모델 설정과 LLM 호출 계층을 쓴다.
 
 ## 문서

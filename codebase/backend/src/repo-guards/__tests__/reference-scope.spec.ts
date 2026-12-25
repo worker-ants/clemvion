@@ -16,9 +16,9 @@ import {
  * **요청 본문의 참조 id 를 저장하는 다음 경로가 소속 검사를 빠뜨려도 아무도 알려 주지 않았다.**
  *
  * 스펙 CLE-PLAT-DATA 「참조의 소속」 표는 요청 본문이 가리키는 워크플로 · 폴더 · 노드 · 모델 설정 · 인증 설정이 같은
- * 워크스페이스(노드는 같은 워크플로)에 있는지 저장 전에 보라고 정한다. #1420 이 그 검사를 넣었고 복합 FK(V134~V147)가
- * 17개 참조를 DB 에서 한 번 더 막는다. 그래도 같은 스펙 Rationale 은 «컬럼에 저장되는 참조 id 에는 정적 가드가 없다» 고 적어
- * 두었다. 새 요청 필드나 새 저장 경로가 검사 호출을 빠뜨리면 FK 가 있는 17개는 500 으로, 나머지는 조용히 남의 행을 가리키게
+ * 워크스페이스(노드는 같은 워크플로)에 있는지 저장 전에 보라고 정한다. #1420 이 그 검사를 넣었고 복합 FK(V134~V147 · V162)가
+ * 18개 참조를 DB 에서 한 번 더 막는다. 그래도 같은 스펙 Rationale 은 «컬럼에 저장되는 참조 id 에는 정적 가드가 없다» 고 적어
+ * 두었다. 새 요청 필드나 새 저장 경로가 검사 호출을 빠뜨리면 FK 가 있는 18개는 500 으로, 나머지는 조용히 남의 행을 가리키게
  * 된다(CLE-T-V6W99V).
  *
  * ## 왜 «저장하는 경로가 검사를 부르는가» 를 직접 묻지 않나
@@ -80,6 +80,9 @@ const SNAPSHOT_REASON =
  */
 const REFERENCE_FIELD_CATALOG: Readonly<Record<string, Classification>> = {
   // ── 검사한다 ──
+  'CreateAlertRuleDto.procedureBookId': {
+    checkedAt: ['modules/alerts/alerts.service.ts#create'],
+  },
   'CreateAlertRuleDto.workflowId': {
     checkedAt: ['modules/alerts/alerts.service.ts#create'],
   },
@@ -247,6 +250,9 @@ const REFERENCE_FIELD_CATALOG: Readonly<Record<string, Classification>> = {
   'QuerySopTraceDto.sessionId': {
     outOfScope:
       '조회 필터다. 저장하지 않는다. 실행 소유권 검사 뒤 그 실행의 행 안에서만 좁힌다',
+  },
+  'QuerySopStatisticsDto.procedureBookId': {
+    outOfScope: '조회 필터다. 저장하지 않는다',
   },
   'QueryStatisticsDto.workflowId': {
     outOfScope: '조회 필터다. 저장하지 않는다',

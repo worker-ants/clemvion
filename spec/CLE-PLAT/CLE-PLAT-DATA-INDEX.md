@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-INDEX"
 title: "데이터 모델 개요 — 인덱스 전략"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "9907cdbd483d4d972fdf92b5397620eb83c96b614ce4e96f0dd770ba715fe768"
+content_hash: "371c66c1d6c3027a791c945874ef07e5ee0f3d8845e64804a4e833c4161f864d"
 read_as: "approved_fallback"
-task: "CLE-T-NNR2FB"
+task: "CLE-T-4ZCVS4"
 source_paths: []
-mirror_sha256: "42b03faed562097c0bd8a85d7f84cd75d390e1d08c572e2a775a36f84e59403a"
-etag: "sha256-d1ee536e13bd1065da8a76160bd1ec0e6511a55a48071a3cec8037b8e9ed1597"
+mirror_sha256: "02d7c3225634c4d6406fdd91b243a8051aa50fc86a4ac0238d8795630381e968"
+etag: "sha256-5da23182e8d1cc9feffe06ca064367776b07f822b80ee9fdf61cfb5483a38ab1"
 ---
 ## 개요
 
@@ -27,7 +27,7 @@ etag: "sha256-d1ee536e13bd1065da8a76160bd1ec0e6511a55a48071a3cec8037b8e9ed1597"
 3. FK 삭제가 부모 행마다 부르는 조회(`$1 = col`)가 쓸 수 있는 부분 인덱스는 조건이 `col IS NOT NULL` 인 것뿐이다. 다른 조건이 붙은 부분 인덱스만 있으면 인덱스가 없는 것과 같다.
 4. nullable FK 컬럼의 인덱스는 `WHERE col IS NOT NULL` 부분 인덱스로 둔다. NULL 행을 빼서 인덱스를 가볍게 한다.
 5. 인덱스를 둘지는 "자식 테이블 크기 × 연쇄로 지워지는 부모 행 수" 가운데 어느 쪽이 사용자 데이터로 자라는지로 가른다. 호출당 ms 문턱 하나로 자르면 규모가 바뀔 때마다 결론이 바뀐다. 기준 세부는 [Rationale](#쓸-인덱스가-없는-fk-서른하나의-처분) 에 있다.
-6. 운영 테이블에 인덱스를 더할 때는 `CREATE INDEX CONCURRENTLY` 를 쓴다. `CONCURRENTLY` 와 `ALTER` 는 한 마이그레이션에 함께 둘 수 없어 파일을 나눈다([DB 마이그레이션 규약](../CLE-ENG/CLE-ENG-MIGRATION.md)).
+6. 운영 테이블에 인덱스를 더할 때는 `CREATE INDEX CONCURRENTLY` 를 쓴다. `CONCURRENTLY` 와 `ALTER` 는 한 마이그레이션에 함께 둘 수 없어 파일을 나눈다([DB 마이그레이션 규약](../CLE-ENG/CLE-ENG-MIGRATION.md)). 절차집의 범위 UNIQUE 하나만 예외다([근거](#절차집의-범위-unique-는-concurrently-없이-만든다)).
 
 ## 벡터 인덱스
 
@@ -168,6 +168,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의 상
 | 테이블 | 인덱스 | 목적과 근거 |
 | --- | --- | --- |
 | ProcedureBook | `(workspace_id, updated_at DESC)` | 워크스페이스별 절차집 목록의 기본 정렬. FK `ON DELETE CASCADE`(워크스페이스 삭제)도 선두 컬럼으로 쓴다([절차집 저장 구조](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조)) |
+| ProcedureBook | `(id, workspace_id)` UNIQUE | 복합 FK 의 참조 대상(알림 규칙 `procedure_book_id`). `id` 가 PK 라 유일성은 이미 참이다. `uq_procedure_book_id_workspace_id`, V162 |
 | ProcedureBookVersion | `(procedure_book_id, version)` UNIQUE | 절차집별 버전 번호 유일성과 버전 목록 · 단건 조회. FK `ON DELETE CASCADE`(절차집 삭제)도 쓴다 |
 | `sop_tool_call` | `(workspace_id, action_key)` UNIQUE | 보내기 전의 실행 키 조회. 같은 실행 키의 호출을 한 번만 보낸다 |
 | `sop_tool_call` | `(execution_id)` | FK `ON DELETE CASCADE`. 실행을 지울 때 이 테이블 전체를 읽지 않게 한다 |
@@ -241,3 +242,15 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의 상
 28개 밖에서 같은 모양으로 찾은 웹훅 트리거 조회(`endpoint_path` 로만 찾는데 인덱스는 `(workspace_id, endpoint_path)`)는 유일성 범위 결정이 걸려 따로 다뤘다. 같은 날 전역 유일로 정했다. 다시 보니 성능보다 워크스페이스를 넘는 가로채기가 먼저였다([트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md)).
 
 구현은 V121~V130 이다.
+
+### 절차집의 범위 UNIQUE 는 CONCURRENTLY 없이 만든다
+
+결정일: 2026-12-25
+
+알림 규칙이 절차집을 가리키는 복합 FK 를 만들려면 `procedure_book` 에 `(id, workspace_id)` UNIQUE 가 있어야 한다. V162 는 이 제약을 `ALTER TABLE … ADD CONSTRAINT … UNIQUE` 로 만들고 알림 규칙의 컬럼 · FK · 유형 CHECK, `notification` 의 유형 CHECK 와 한 파일에 둔다. FK 와 CHECK 는 `NOT VALID` 로 더하고 기존 행 검증(`VALIDATE`)은 V163 으로 나눈다([DB 마이그레이션 규약](../CLE-ENG/CLE-ENG-MIGRATION.md)).
+
+- `CONCURRENTLY` 는 만드는 동안 쓰기를 막지 않으려고 쓴다. 절차집은 사람이 만드는 설정 테이블이라 행이 적다. 1만 행을 넣고 재니 이 문장이 14 ms 걸렸다(PostgreSQL 18).
+- 한 파일이면 한 트랜잭션으로 모두 적용되거나 모두 되돌아간다. 잠금을 오래 기다리지 않도록 `lock_timeout` 을 둔다.
+- 기각한 대안은 `CONCURRENTLY` 로 UNIQUE 인덱스를 먼저 만드는 파일과 나머지 파일로 나누는 안이다. 얻는 것은 14 ms 동안의 쓰기뿐이고 중간에 실패하면 invalid 인덱스를 치워야 한다.
+
+`alert_rule.procedure_book_id` 에는 인덱스를 두지 않는다. 위 [처분](#쓸-인덱스가-없는-fk-서른하나의-처분)의 «바» 에 있는 `alert_rule.workflow_id` 와 같은 경우다. 절차집을 지울 때 한 번 훑고 조회 경로가 없다.

@@ -2,19 +2,19 @@
 id: "CLE-OBS-NOTIFY-INBOX"
 title: "알림 — 벨 · 읽음과 닫기 · API · 데이터"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-NOTIFY"]
 area: "CLE-OBS"
-content_hash: "0e86e858efb7547f8e1d30f87956da14a5a7b3ffc8b9a7891f907b891a0ff430"
+content_hash: "1b8425a42e6227e4d9a5757b33369e72ff37eda24c31923020e2427cd92a78dc"
 read_as: "approved_fallback"
-task: "CLE-T-86E38Q"
+task: "CLE-T-4ZCVS4"
 source_paths: []
-mirror_sha256: "2e06208b55ba5441eb50a5ab1de5da4bb0f8b29767d61e787080f891c66035ad"
-etag: "sha256-2b9f4256a2b6ce648792bc32394781e385e86a2200fe9066a0adb63b93268556"
+mirror_sha256: "e791f2c905d1aa2b06883411ba4f2673ead27f073f284ba6cec41c67db24af0d"
+etag: "sha256-14405bed3a616f18badf05afdccc8be98c79833d7535d7ae0b6a2b0a600fa4d1"
 ---
 ## 개요
 
@@ -139,7 +139,7 @@ stateDiagram-v2
 | id | UUID | PK |
 | workspace_id | UUID | FK → Workspace (CASCADE) |
 | user_id | UUID | FK → User (NO ACTION). 수신자 |
-| type | Enum | 알림 유형. 값은 [알림 「알림 유형」](CLE-OBS-NOTIFY.md#알림-유형) 의 열 가지 |
+| type | Enum | 알림 유형. 값은 [알림 「알림 유형」](CLE-OBS-NOTIFY.md#알림-유형) 표가 정한다 |
 | title | String | 알림 제목 |
 | message | String | 알림 내용 |
 | resource_type | String? | 관련 리소스 종류. 딥링크 라우팅 키(`workflow`, `integration`, `workspace_invitation` 등) |

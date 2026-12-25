@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-REFSCOPE"
 title: "데이터 모델 개요 — 참조의 소속"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "f285fd93357e9f3d719c719f89152a48367560ef9b1f4c85edbcd47d3a3d8c4c"
+content_hash: "44264eb10a41988d33113224031fbe26414ae45d385cb00e1a6ea19e918553e2"
 read_as: "approved_fallback"
-task: "CLE-T-95Q05C"
+task: "CLE-T-4ZCVS4"
 source_paths: []
-mirror_sha256: "185021c53817d40902205d9e92b3ab398a7a0d3d261dc9d5d39c7e3d1a1f0a62"
-etag: "sha256-b9f6c0be5ba123644589b3feffd0def16fdb1cc6eebb4ec0390923adaaf15139"
+mirror_sha256: "21727e8dca4cec935d69129e477363324f2207d4363b1754de3e6c893ac34a13"
+etag: "sha256-38ef9bede70c9abee02c6fa504d234382fae12913203c070d9ddbb8d88e903f5"
 ---
 ## 개요
 
@@ -26,11 +26,12 @@ etag: "sha256-b9f6c0be5ba123644589b3feffd0def16fdb1cc6eebb4ec0390923adaaf15139"
 
 서버는 이 규칙을 어긴 요청을 저장 전에 거부한다. 실행 경로나 조회 경로가 워크스페이스로 거르는지에 기대지 않는다. 저장이 첫 방어선이다. 노드 `config` 안의 통합 참조와 절차집 참조만은 복제·가져오기·버전 복원에서 거부하지 않고 비운다([노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#통합-참조)).
 
-저장 뒤에는 DB 의 복합 FK 가 [범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약) 의 열일곱 참조를 한 번 더 막는다. 실행 엔진은 진입(`execute()`) 한 곳에서 워크플로우가 실행을 시작하는 워크스페이스에 있는지 대조한다. 저장 경계 이전에 남은 트리거 · 스케줄 행을 위해 둔 방어선이고 DB 제약 뒤에도 남긴다. 엔진 안의 다른 읽기(재개, 실행 구동 등)는 여전히 워크플로우를 id 로 읽는다([저장된 교차 행 점검](#저장된-교차-행-점검)).
+저장 뒤에는 DB 의 복합 FK 가 [범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약) 의 열여덟 참조를 한 번 더 막는다. 실행 엔진은 진입(`execute()`) 한 곳에서 워크플로우가 실행을 시작하는 워크스페이스에 있는지 대조한다. 저장 경계 이전에 남은 트리거 · 스케줄 행을 위해 둔 방어선이고 DB 제약 뒤에도 남긴다. 엔진 안의 다른 읽기(재개, 실행 구동 등)는 여전히 워크플로우를 id 로 읽는다([저장된 교차 행 점검](#저장된-교차-행-점검)).
 
 | 요청 본문 필드 | 가리키는 행 | 범위 |
 | --- | --- | --- |
 | 트리거 생성 `workflowId` · 스케줄 생성 `workflowId`(연결 트리거의 `workflow_id` 가 된다) · 알림 규칙 생성 `workflowId` | Workflow | 워크스페이스 |
+| 알림 규칙 생성 `procedureBookId` | ProcedureBook | 워크스페이스 |
 | 어시스턴트 세션 생성 `workflowId` | Workflow | 워크스페이스. 응답은 아래 예외 3 |
 | 워크플로우 생성·수정 `folderId` · 폴더 생성·수정 `parentId` | Folder | 워크스페이스 |
 | 트리거 생성·수정 `authConfigId` | AuthConfig | 워크스페이스 |
@@ -57,7 +58,7 @@ etag: "sha256-b9f6c0be5ba123644589b3feffd0def16fdb1cc6eebb4ec0390923adaaf15139"
 
 ## 저장된 교차 행 점검
 
-[참조의 소속](#참조의-소속) 의 저장 경계(2026-09-27) 이전에 저장된 행은 다른 워크스페이스의 행을 가리킬 수 있었다. 이 절은 그런 행이 실행에 닿을 때의 동작을 정한다. 2026-10-05 의 복합 FK 검증(V147) 뒤로는 [범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약) 의 열일곱 참조에 그런 행이 남지 않는다. FK 트리거를 끄는 복제 모드의 쓰기는 예외다. 이 절의 «교차 행» 은 id 참조가 다른 워크스페이스의 행을 가리키는 행이다. 노드 구조 참조와 연결선 끝점은 다른 워크플로우의 행을 가리키는 행이다. 트리거 `config` 안의 비밀 참조는 이 절 밖이다. 그쪽은 [시크릿 저장소 「교차 행 점검과 정리」](../CLE-INT/CLE-INT-SECRET.md#교차-행-점검과-정리) 가 다룬다.
+[참조의 소속](#참조의-소속) 의 저장 경계(2026-09-27) 이전에 저장된 행은 다른 워크스페이스의 행을 가리킬 수 있었다. 이 절은 그런 행이 실행에 닿을 때의 동작을 정한다. 2026-10-05 의 복합 FK 검증(V147) 뒤로는 [범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약) 의 참조에 그런 행이 남지 않는다. FK 트리거를 끄는 복제 모드의 쓰기는 예외다. 이 절의 «교차 행» 은 id 참조가 다른 워크스페이스의 행을 가리키는 행이다. 노드 구조 참조와 연결선 끝점은 다른 워크플로우의 행을 가리키는 행이다. 트리거 `config` 안의 비밀 참조는 이 절 밖이다. 그쪽은 [시크릿 저장소 「교차 행 점검과 정리」](../CLE-INT/CLE-INT-SECRET.md#교차-행-점검과-정리) 가 다룬다.
 
 2026-10-05 운영 DB 점검에서 교차 행은 0 행이었고 점검 SQL 은 걷었다. 노드 구조 참조와 연결선 끝점은 그 점검이 다 보지 못했다. 경위와 한계는 [Rationale](#저장된-교차-행은-실행-때-한-번-더-막고-운영-점검으로-찾는다) 에 있다.
 

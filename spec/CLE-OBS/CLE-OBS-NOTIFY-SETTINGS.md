@@ -2,19 +2,19 @@
 id: "CLE-OBS-NOTIFY-SETTINGS"
 title: "알림 — 알림 설정과 이메일"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-NOTIFY"]
 area: "CLE-OBS"
-content_hash: "570b74bcb973f88963ac474fa243e140d90129169f66273a2222ae2c885b11b2"
+content_hash: "412af1e7373a47bb58d854fbb09da20b4183643ba60f2f382df73efa6797553e"
 read_as: "approved_fallback"
-task: "CLE-T-0DW02P"
+task: "CLE-T-4ZCVS4"
 source_paths: []
-mirror_sha256: "6c688bd950ad01b1c7afeab9b45a79c71e84e57e455686f6a6503c694bc85e4d"
-etag: "sha256-d728e9da9dac1e962213879519f412854e2839968a3f2fc2afbb62eec2798ec1"
+mirror_sha256: "c4dc89f232af924e8068e7fa0e4199d793f1fde1298d5924b71c4c82c0a66b2e"
+etag: "sha256-7f2bea4151b0f5206963fd3fb6d6a5e2e70840bb6539d9e3268e929e5f35a4e4"
 ---
 ## 개요
 
@@ -64,7 +64,7 @@ etag: "sha256-d728e9da9dac1e962213879519f412854e2839968a3f2fc2afbb62eec2798ec1"
 | `team_invite` | 늘 보낸다 |
 | `marketplace_update` | 아직 보내지 않는다 |
 | `background_failed` | 노드 설정 `notifyOnFailure` 가 이미 켜고 끈다([Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md)) |
-| `alert_failure_rate` · `alert_duration` · `alert_llm_cost` | 알림 규칙의 활성 토글이 켜고 끈다([알림 규칙](CLE-OBS-NOTIFY-RULES.md)) |
+| `alert_failure_rate` · `alert_duration` · `alert_llm_cost` · `alert_sop_violation` · `alert_sop_tool_failure_rate` | 알림 규칙의 활성 토글이 켜고 끈다([알림 규칙](CLE-OBS-NOTIFY-RULES.md)) |
 | `integration_action_required` | 바로 손봐야 하는 능동 경보라 늘 인앱으로 보낸다. 이메일도 기본 꺼짐이라 인앱까지 끄면 통합 장애를 알 길이 없다 |
 
 ## 채널 계산

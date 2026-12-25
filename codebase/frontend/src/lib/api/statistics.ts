@@ -77,6 +77,107 @@ export interface LlmUsageSummaryResponse {
   byModel: LlmUsageByModel[];
 }
 
+/** SOP 1단계 위반 종류. */
+export type SopViolationKind =
+  | "unconfirmed_state_change"
+  | "unchecked_owner_call"
+  | "unverified_principal";
+
+export interface SopViolationItem {
+  kind: SopViolationKind;
+  executionId: string;
+  nodeExecutionId: string;
+  eventId: number;
+}
+
+export interface SopViolationSummary {
+  counts: Record<SopViolationKind, number>;
+  /** 최대 200건. 넘으면 `itemsTruncated` 가 참이다. */
+  items: SopViolationItem[];
+  itemsTruncated: boolean;
+}
+
+export interface SopToolCallFailure {
+  contractId: string;
+  operation: string | null;
+  calls: number;
+  failed: number;
+  rate: number | null;
+  byErrorClass: Record<string, number>;
+}
+
+export interface SopToolCallLatency {
+  contractId: string;
+  operation: string | null;
+  samples: number;
+  p95Ms: number | null;
+}
+
+/**
+ * `GET /statistics/sop` 응답. 리포트 명령 `report:sop-metrics` 의 출력과 같은 구조다
+ * (백엔드 `SopMetricsReport`). 비율은 0~1 이고 분모가 0 이면 `null` 이다.
+ */
+export interface SopMetricsReport {
+  scope: {
+    workspaceId: string;
+    from: string;
+    to: string;
+    bookId: string | null;
+  };
+  excludes: string[];
+  generatedAt: string;
+  metricsVersion: number;
+  counts: {
+    conversations: number;
+    endedConversations: number;
+    turns: number;
+    messageTurns: number;
+    toolCalls: number;
+    stateChangeCalls: number;
+  };
+  metrics: {
+    procedureCompliance: {
+      unconfirmedStateChanges: number;
+      stateChangeCalls: number;
+      rate: number | null;
+    };
+    autoCompletion: { completed: number; ended: number; rate: number | null };
+    handoffByReason: {
+      reason: string | null;
+      conversations: number;
+      rate: number | null;
+    }[];
+    outOfScope: {
+      unmatchedConceptTurns: number;
+      messageTurns: number;
+      rate: number | null;
+    };
+    toolCallFailure: SopToolCallFailure[];
+    toolCallLatency: SopToolCallLatency[];
+    aiComposedArgs: { composed: number; total: number; rate: number | null };
+    costPerConversation: {
+      conversations: number;
+      totalUsd: number;
+      averageUsd: number | null;
+      llmCalls: number;
+      nullCostRows: number;
+    };
+  };
+  violations: SopViolationSummary;
+  /** 판정에 쓸 필드가 지워져 위반인지 정하지 못한 것. 있으면 위반 0건으로 볼 수 없다. */
+  undecidedViolations: SopViolationSummary;
+  /** 필드가 지워져 지표에서 뺀 수. 단위는 지표마다 대화 · 턴 · 호출이다. */
+  droppedFieldExclusions: {
+    procedureCompliance: number;
+    autoCompletion: number;
+    handoffByReason: number;
+    outOfScope: number;
+    toolCallFailure: number;
+    toolCallLatency: number;
+    aiComposedArgs: number;
+  };
+}
+
 export const statisticsApi = {
   /** `GET /statistics/summary` — 요약 카드 지표. */
   getSummary: async (
@@ -126,6 +227,14 @@ export const statisticsApi = {
       params,
     });
     return unwrap<LlmUsageSummaryResponse>(res);
+  },
+
+  /** `GET /statistics/sop` — SOP 제품 지표 리포트. `workflowId` 는 받지 않고 `procedureBookId` 로 거른다. */
+  getSopMetrics: async (
+    params: StatisticsQueryParams,
+  ): Promise<SopMetricsReport> => {
+    const res = await apiClient.get("/statistics/sop", { params });
+    return unwrap<SopMetricsReport>(res);
   },
 
   /**
