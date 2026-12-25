@@ -16,6 +16,9 @@ import { TotpService } from './totp.service';
 import { LoginHistoryService } from './login-history.service';
 import { PasswordRecheckFailureLimiterService } from './password-recheck-failure-limiter.service';
 
+/** 시험이 직접 만드는 해시의 bcrypt cost. 제품보다 낮춘 이유는 `auth.service.spec.ts` 의 같은 상수에 적었다. */
+const TEST_BCRYPT_COST = 4;
+
 function hashRaw(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
@@ -138,7 +141,7 @@ describe('SessionsService', () => {
     };
 
     beforeEach(async () => {
-      user.passwordHash = await bcrypt.hash('correct-pw', 12);
+      user.passwordHash = await bcrypt.hash('correct-pw', TEST_BCRYPT_COST);
       usersService.findById.mockResolvedValue(user as never);
     });
 
@@ -318,7 +321,7 @@ describe('SessionsService', () => {
     it('preserves current family and reports revoked count', async () => {
       const user = {
         id: 'user-1',
-        passwordHash: await bcrypt.hash('correct-pw', 12),
+        passwordHash: await bcrypt.hash('correct-pw', TEST_BCRYPT_COST),
         twoFactorEnabled: false,
         email: 'a@b.c',
       };
@@ -348,7 +351,7 @@ describe('SessionsService', () => {
     it('throws when current session cannot be resolved', async () => {
       const user = {
         id: 'user-1',
-        passwordHash: await bcrypt.hash('pw', 12),
+        passwordHash: await bcrypt.hash('pw', TEST_BCRYPT_COST),
         twoFactorEnabled: false,
         email: 'a@b.c',
       };
@@ -370,7 +373,7 @@ describe('SessionsService', () => {
     });
 
     it('정상 비밀번호 → resolve (verifyReauth 위임)', async () => {
-      const hash = await bcrypt.hash('correct', 12);
+      const hash = await bcrypt.hash('correct', TEST_BCRYPT_COST);
       usersService.findById.mockResolvedValue({
         id: 'user-1',
         passwordHash: hash,
@@ -454,7 +457,7 @@ describe('SessionsService', () => {
     }
 
     beforeEach(async () => {
-      pwUser.passwordHash = await bcrypt.hash('correct-pw', 4);
+      pwUser.passwordHash = await bcrypt.hash('correct-pw', TEST_BCRYPT_COST);
       repo.findOne.mockResolvedValue(makeToken({ familyId: 'fam-A' }));
     });
 

@@ -42,6 +42,12 @@ const RELAXED_TIME_LIMIT_MS = 120_000;
 /** 시간 상한을 넘기는 테스트의 상한. */
 const SHORT_TIME_LIMIT_MS = 300;
 /**
+ * 워커를 띄우는 훅과 테스트의 jest 제한 시간. 워커는 ts-node 로 TypeScript 를 불러오느라 첫 답까지 0.15초쯤 걸리고
+ * 그다음 답은 1ms 안에 온다. CPU 를 다투는 프로세스 160개를 함께 돌리자 한 번 띄우는 테스트가 2.8~3.9초, 두 번 띄우는
+ * 테스트가 5초를 넘겼다(M3 Pro 실측, NERV Task `CLE-T-6GW3RN`). 그래서 워커를 띄우는 자리에만 기본값 5초보다 길게 준다.
+ */
+const WORKER_START_TIMEOUT_MS = 60_000;
+/**
  * 최악 입력 한 건의 시간 예산. 이 테스트에서만 쓰고 서버는 읽지 않는다(서버의 상한은 `PROCEDURE_BOOK_IMPORT_TIME_LIMIT_MS`).
  * 장비가 느리면 환경 변수로 늘린다. 실측값은 NERV Task `CLE-T-11MVZX` · `CLE-T-17CZN9` 본문에 있다.
  */
@@ -243,11 +249,13 @@ const ENDLESS_WORKER =
 describe('ProcedureBookYamlImporter', () => {
   let importer: ProcedureBookYamlImporter;
 
-  beforeEach(() => {
+  // 여기 테스트는 워커를 죽이지 않아서 하나를 함께 쓴다. 테스트마다 띄우면 장비가 바쁠 때 5초 제한을 넘길 수 있다.
+  beforeAll(async () => {
     importer = new RelaxedImporter();
-  });
+    await importer.import([okFile]);
+  }, WORKER_START_TIMEOUT_MS);
 
-  afterEach(async () => {
+  afterAll(async () => {
     await importer.onModuleDestroy();
   });
 
@@ -283,7 +291,6 @@ describe('ProcedureBookYamlImporter', () => {
 
   it('가져오는 동안 요청 스레드의 이벤트 루프를 잡지 않는다', async () => {
     const files = duplicateKeyMap(LOOP_PROBE_BYTES);
-    await importer.import([okFile]); // 워커를 미리 띄운다
     // 요청 스레드에서 계산했을 때의 CPU 시간이 기준이다.
     const inlineCpuMs = await baselineThreadCpuMs(() =>
       importProcedureBookYaml(files),
@@ -338,24 +345,54 @@ describe('ProcedureBookYamlImporter', () => {
     );
   });
 
-  it('워커의 답을 읽을 수 없으면 처리하던 가져오기를 거절하고 기다리던 가져오기는 새 워커로 한다', async () => {
-    await importer.import([okFile]);
-    const { worker } = importer as unknown as { worker: Worker };
-    const running = expect(
-      importer.import(needsMapWithErrors().files),
-    ).rejects.toThrow('procedure book import worker reply unreadable: bad');
-    const waiting = importer.import([okFile]);
-
-    worker.emit('messageerror', new Error('bad'));
-
-    await running;
-    await expect(waiting).resolves.toStrictEqual(
-      importProcedureBookYaml([okFile]),
+  it('모듈을 닫은 뒤 들어온 가져오기는 워커를 띄우지 않고 거절한다', async () => {
+    const closed = new RelaxedImporter();
+    const createWorker = jest.spyOn(
+      closed as unknown as { createWorker: () => Worker },
+      'createWorker',
     );
+    await closed.onModuleDestroy();
+
+    await expect(closed.import([okFile])).rejects.toBeInstanceOf(
+      ProcedureBookYamlImportFailedError,
+    );
+
+    expect(createWorker).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProcedureBookYamlImporter — 처리하는 중에 워커를 버릴 때', () => {
+  let importer: ProcedureBookYamlImporter;
+
+  beforeEach(async () => {
+    importer = new RelaxedImporter();
+    await importer.import([okFile]);
+  }, WORKER_START_TIMEOUT_MS);
+
+  afterEach(async () => {
+    await importer.onModuleDestroy();
   });
 
+  it(
+    '워커의 답을 읽을 수 없으면 처리하던 가져오기를 거절하고 기다리던 가져오기는 새 워커로 한다',
+    async () => {
+      const { worker } = importer as unknown as { worker: Worker };
+      const running = expect(
+        importer.import(needsMapWithErrors().files),
+      ).rejects.toThrow('procedure book import worker reply unreadable: bad');
+      const waiting = importer.import([okFile]);
+
+      worker.emit('messageerror', new Error('bad'));
+
+      await running;
+      await expect(waiting).resolves.toStrictEqual(
+        importProcedureBookYaml([okFile]),
+      );
+    },
+    WORKER_START_TIMEOUT_MS,
+  );
+
   it('모듈을 닫으면 처리하던 가져오기와 기다리던 가져오기를 모두 거절한다', async () => {
-    await importer.import([okFile]);
     const running = expect(
       importer.import(needsMapWithErrors().files),
     ).rejects.toThrow('procedure book import worker stopped');
@@ -367,20 +404,6 @@ describe('ProcedureBookYamlImporter', () => {
 
     await running;
     await waiting;
-  });
-
-  it('모듈을 닫은 뒤 들어온 가져오기는 워커를 띄우지 않고 거절한다', async () => {
-    const createWorker = jest.spyOn(
-      importer as unknown as { createWorker: () => Worker },
-      'createWorker',
-    );
-    await importer.onModuleDestroy();
-
-    await expect(importer.import([okFile])).rejects.toBeInstanceOf(
-      ProcedureBookYamlImportFailedError,
-    );
-
-    expect(createWorker).not.toHaveBeenCalled();
   });
 });
 
@@ -416,27 +439,32 @@ describe('ProcedureBookYamlImporter — 워커가 죽을 때', () => {
         await importer.onModuleDestroy();
       }
     },
+    WORKER_START_TIMEOUT_MS,
   );
 
-  it('워커를 띄우지 못하면 그 가져오기만 거절하고 다음 가져오기는 다시 띄운다', async () => {
-    const importer = new RelaxedImporter();
-    jest
-      .spyOn(
-        importer as unknown as { createWorker: () => Worker },
-        'createWorker',
-      )
-      .mockImplementationOnce(() => {
-        throw new Error('no thread');
-      });
-    try {
-      await expect(importer.import([okFile])).rejects.toThrow('no thread');
-      await expect(importer.import([okFile])).resolves.toStrictEqual(
-        importProcedureBookYaml([okFile]),
-      );
-    } finally {
-      await importer.onModuleDestroy();
-    }
-  });
+  it(
+    '워커를 띄우지 못하면 그 가져오기만 거절하고 다음 가져오기는 다시 띄운다',
+    async () => {
+      const importer = new RelaxedImporter();
+      jest
+        .spyOn(
+          importer as unknown as { createWorker: () => Worker },
+          'createWorker',
+        )
+        .mockImplementationOnce(() => {
+          throw new Error('no thread');
+        });
+      try {
+        await expect(importer.import([okFile])).rejects.toThrow('no thread');
+        await expect(importer.import([okFile])).resolves.toStrictEqual(
+          importProcedureBookYaml([okFile]),
+        );
+      } finally {
+        await importer.onModuleDestroy();
+      }
+    },
+    WORKER_START_TIMEOUT_MS,
+  );
 });
 
 describe('ProcedureBookYamlImporter — 시간 상한과 대기열', () => {
@@ -445,39 +473,43 @@ describe('ProcedureBookYamlImporter — 시간 상한과 대기열', () => {
     expect(PROCEDURE_BOOK_IMPORT_MAX_WAITING).toBe(4);
   });
 
-  it('끝나지 않는 가져오기는 시간 상한에서 거절하고 기다리던 가져오기는 새 워커가 온 순서대로 처리한다', async () => {
-    const importer = new FirstWorkerReplacedImporter(
-      ENDLESS_WORKER,
-      SHORT_TIME_LIMIT_MS,
-    );
-    const finished: string[] = [];
-    try {
-      const overdue = expect(importer.import([okFile])).rejects.toBeInstanceOf(
-        ProcedureBookYamlImportTimeoutError,
+  it(
+    '끝나지 않는 가져오기는 시간 상한에서 거절하고 기다리던 가져오기는 새 워커가 온 순서대로 처리한다',
+    async () => {
+      const importer = new FirstWorkerReplacedImporter(
+        ENDLESS_WORKER,
+        SHORT_TIME_LIMIT_MS,
       );
-      const waiting = [okFile, brokenFile, agentDemoFile].map((file) =>
-        importer.import([file]).then((result) => {
-          finished.push(file.name);
-          return result;
-        }),
-      );
+      const finished: string[] = [];
+      try {
+        const overdue = expect(
+          importer.import([okFile]),
+        ).rejects.toBeInstanceOf(ProcedureBookYamlImportTimeoutError);
+        const waiting = [okFile, brokenFile, agentDemoFile].map((file) =>
+          importer.import([file]).then((result) => {
+            finished.push(file.name);
+            return result;
+          }),
+        );
 
-      await overdue;
-      await expect(Promise.all(waiting)).resolves.toStrictEqual([
-        importProcedureBookYaml([okFile]),
-        importProcedureBookYaml([brokenFile]),
-        importProcedureBookYaml([agentDemoFile]),
-      ]);
-      expect(finished).toEqual([
-        okFile.name,
-        brokenFile.name,
-        agentDemoFile.name,
-      ]);
-      expect(importer.created).toBe(2);
-    } finally {
-      await importer.onModuleDestroy();
-    }
-  });
+        await overdue;
+        await expect(Promise.all(waiting)).resolves.toStrictEqual([
+          importProcedureBookYaml([okFile]),
+          importProcedureBookYaml([brokenFile]),
+          importProcedureBookYaml([agentDemoFile]),
+        ]);
+        expect(finished).toEqual([
+          okFile.name,
+          brokenFile.name,
+          agentDemoFile.name,
+        ]);
+        expect(importer.created).toBe(2);
+      } finally {
+        await importer.onModuleDestroy();
+      }
+    },
+    WORKER_START_TIMEOUT_MS,
+  );
 
   it('같은 키가 되풀이되는 큰 맵은 시간 상한에서 끊긴다', async () => {
     // 상한이 없으면 수십 초가 걸리는 입력이다.
@@ -494,36 +526,40 @@ describe('ProcedureBookYamlImporter — 시간 상한과 대기열', () => {
     }
   }, 30_000);
 
-  it('기다리는 가져오기가 한도만큼 있으면 새 가져오기를 바로 거절하고 받아 둔 가져오기는 처리한다', async () => {
-    const importer = new FirstWorkerReplacedImporter(
-      ENDLESS_WORKER,
-      SHORT_TIME_LIMIT_MS,
-    );
-    try {
-      const overdue = expect(importer.import([okFile])).rejects.toBeInstanceOf(
-        ProcedureBookYamlImportTimeoutError,
+  it(
+    '기다리는 가져오기가 한도만큼 있으면 새 가져오기를 바로 거절하고 받아 둔 가져오기는 처리한다',
+    async () => {
+      const importer = new FirstWorkerReplacedImporter(
+        ENDLESS_WORKER,
+        SHORT_TIME_LIMIT_MS,
       );
-      const waiting = Array.from(
-        { length: PROCEDURE_BOOK_IMPORT_MAX_WAITING },
-        () => importer.import([okFile]),
-      );
+      try {
+        const overdue = expect(
+          importer.import([okFile]),
+        ).rejects.toBeInstanceOf(ProcedureBookYamlImportTimeoutError);
+        const waiting = Array.from(
+          { length: PROCEDURE_BOOK_IMPORT_MAX_WAITING },
+          () => importer.import([okFile]),
+        );
 
-      await expect(importer.import([okFile])).rejects.toBeInstanceOf(
-        ProcedureBookYamlImportQueueFullError,
-      );
+        await expect(importer.import([okFile])).rejects.toBeInstanceOf(
+          ProcedureBookYamlImportQueueFullError,
+        );
 
-      await overdue;
-      await expect(Promise.all(waiting)).resolves.toStrictEqual(
-        waiting.map(() => importProcedureBookYaml([okFile])),
-      );
-      // 자리가 나면 다시 받는다.
-      await expect(importer.import([okFile])).resolves.toStrictEqual(
-        importProcedureBookYaml([okFile]),
-      );
-    } finally {
-      await importer.onModuleDestroy();
-    }
-  });
+        await overdue;
+        await expect(Promise.all(waiting)).resolves.toStrictEqual(
+          waiting.map(() => importProcedureBookYaml([okFile])),
+        );
+        // 자리가 나면 다시 받는다.
+        await expect(importer.import([okFile])).resolves.toStrictEqual(
+          importProcedureBookYaml([okFile]),
+        );
+      } finally {
+        await importer.onModuleDestroy();
+      }
+    },
+    WORKER_START_TIMEOUT_MS,
+  );
 });
 
 /**
@@ -547,7 +583,7 @@ describe('ProcedureBookYamlImporter — 최악 입력 시간 예산', () => {
   beforeEach(async () => {
     importer = new RelaxedImporter();
     await importer.import([okFile]); // 워커 시작 시간은 예산에 넣지 않는다
-  }, 60_000);
+  }, WORKER_START_TIMEOUT_MS);
 
   afterEach(async () => {
     await importer.onModuleDestroy();

@@ -10,7 +10,10 @@
 import '../../../app.module';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { IntegrationOps } from '../../../nodes/integration/_ops/integration-ops';
-import { externalFreeImports } from '../../execution-engine/__test-utils__/module-wiring';
+import {
+  externalFreeImports,
+  integrationOpsOf,
+} from '../../execution-engine/__test-utils__/module-wiring';
 import { SopToolModule } from './sop-tool.module';
 import { SopToolExecutor } from './sop-tool-executor';
 
@@ -40,8 +43,7 @@ describe('SopToolModule 배선', () => {
     expect(executor).toBeInstanceOf(SopToolExecutor);
     const ops = moduleRef.get(IntegrationOps, { strict: false });
     expect(ops).toBeInstanceOf(IntegrationOps);
-    // `ops` 는 private 필드다. 이름이 바뀌어 undefined 가 되면 인스턴스 단언이 실패한다.
-    const executorOps = (executor as unknown as { ops: unknown }).ops;
+    const executorOps = integrationOpsOf(executor);
     expect(executorOps).toBeInstanceOf(IntegrationOps);
     expect(executorOps).toBe(ops);
   });
