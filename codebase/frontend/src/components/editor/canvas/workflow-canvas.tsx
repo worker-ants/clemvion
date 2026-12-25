@@ -76,7 +76,7 @@ import {
   EdgeDataModal,
 } from "./edge-data-preview";
 import { CanvasEmptyState } from "./canvas-empty-state";
-import { ZoomControls, MIN_ZOOM, MAX_ZOOM, FIT_VIEW_OPTIONS } from "./zoom-controls";
+import { ZoomControls, MIN_ZOOM, MAX_ZOOM, CANVAS_V12_COMPAT_PROPS, FIT_VIEW_OPTIONS } from "./zoom-controls";
 import { CanvasMinimap } from "./canvas-minimap";
 import { ContainerDeleteDialog } from "./container-delete-dialog";
 import { isWorkflowEmpty, isNodeDeletable } from "@/lib/node-definitions/is-trigger";
@@ -865,8 +865,7 @@ export function WorkflowCanvas() {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         defaultEdgeOptions={defaultEdgeOptions}
-        elevateEdgesOnSelect={false}
-        forceColorMode="light"
+        {...CANVAS_V12_COMPAT_PROPS}
         fitView
         fitViewOptions={FIT_VIEW_OPTIONS}
         minZoom={MIN_ZOOM}

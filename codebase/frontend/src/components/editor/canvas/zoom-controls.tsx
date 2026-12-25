@@ -32,6 +32,15 @@ const ZOOM_STEP = 5;
 export const FIT_VIEW_OPTIONS = { padding: "8.33333334%" } as const;
 
 /**
+ * React Flow v13 은 `elevateEdgesOnSelect` 의 기본값을 켜고 `colorMode` 를 페이지의 `light` · `dark` 를 따르게
+ * 바꿨다. v12 와 같은 화면을 유지하려고 고정하며 편집기 캔버스와 절차집 그래프가 함께 쓴다.
+ */
+export const CANVAS_V12_COMPAT_PROPS = {
+  elevateEdgesOnSelect: false,
+  forceColorMode: "light",
+} as const;
+
+/**
  * Bottom-left overlay: zoom out/in buttons, a zoom-level slider + live percent
  * readout, and Fit. Spec §6 / §3.1 — the slider and percent were previously
  * Planned; the three buttons were already implemented.

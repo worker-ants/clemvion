@@ -18,7 +18,7 @@ import {
   type NodeMouseHandler,
   type OnConnectEnd,
 } from "@xyflow/react";
-import { FIT_VIEW_OPTIONS, MAX_ZOOM, MIN_ZOOM, ZoomControls } from "@/components/editor/canvas/zoom-controls";
+import { CANVAS_V12_COMPAT_PROPS, FIT_VIEW_OPTIONS, MAX_ZOOM, MIN_ZOOM, ZoomControls } from "@/components/editor/canvas/zoom-controls";
 import { useStableItems } from "@/lib/hooks/use-stable-items";
 import { useT } from "@/lib/i18n";
 import { isEditableTarget } from "@/lib/utils/is-editable-target";
@@ -286,8 +286,7 @@ function GraphTabBody({ definition, issues, actions, formKey, onOpenInTab }: Def
             deleteKeyCode={null}
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
-            elevateEdgesOnSelect={false}
-            forceColorMode="light"
+            {...CANVAS_V12_COMPAT_PROPS}
             fitView
             fitViewOptions={FIT_VIEW_OPTIONS}
             proOptions={{ hideAttribution: true }}

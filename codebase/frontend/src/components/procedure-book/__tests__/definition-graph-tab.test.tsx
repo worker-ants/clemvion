@@ -49,6 +49,8 @@ interface StubFlowProps {
   onConnectEnd?: (event: unknown, state: unknown) => void;
   onNodesChange?: (changes: NodeChangeset) => void;
   nodesConnectable?: boolean;
+  elevateEdgesOnSelect?: boolean;
+  forceColorMode?: string;
   children?: ReactNode;
 }
 
@@ -540,6 +542,12 @@ describe("그래프 탭 — 폼에서 고칠 때 다시 그리는 범위", () =>
     expect(flowProps!.onNodeClick).toBe(onNodeClick);
     expect(flowProps!.onEdgeClick).toBe(onEdgeClick);
     expect(flowProps!.onPaneClick).toBe(onPaneClick);
+  });
+
+  it("선택한 간선을 노드 위로 올리지 않고 앱 테마와 관계없이 라이트로 그린다", () => {
+    renderTab();
+    expect(flowProps!.elevateEdgesOnSelect).toBe(false);
+    expect(flowProps!.forceColorMode).toBe("light");
   });
 
   it("노드를 끌면 그 노드만 옮기고 다른 종류의 변경은 받지 않는다", async () => {
