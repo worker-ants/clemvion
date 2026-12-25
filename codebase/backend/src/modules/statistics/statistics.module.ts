@@ -21,5 +21,7 @@ import { StatisticsService } from './statistics.service';
     SopStatisticsService,
     StatisticsDateRangeResolver,
   ],
+  // 다른 모듈의 조회 API 도 같은 규칙으로 기간을 읽는다.
+  exports: [StatisticsDateRangeResolver],
 })
 export class StatisticsModule {}

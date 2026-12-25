@@ -10,7 +10,7 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
  *
  * 단위 스펙은 구간을 시각으로 바꾸는 계산과 조건 문자열을 본다. 그래서 다음은 여기서만 본다.
  *
- * - 하루의 첫 시각과 마지막 순간에 시작한 실행이 실제 SQL 에서 그날에 드는지. 25시간인 날로 본다.
+ * - 하루의 첫 시각과 마지막 순간에 시작한 실행이 실제 SQL 에서 그날에 드는지. 25시간인 날과 0시가 없는 날로 본다.
  * - 날짜로 묶는 식이 데이터베이스 세션 시간대와 상관없이 워크스페이스 시간대를 쓰는지. 오프셋으로 적은 시간대는
  *   PostgreSQL 이 부호를 반대로 읽으므로 따로 본다.
  * - 통계 API 모두가 달력에 없는 날짜를 400 으로 막는지.
@@ -191,6 +191,35 @@ describe('통계의 기간 해석 (e2e)', () => {
         details: [{ field: 'startDate' }],
       });
     });
+  });
+
+  it('0시가 없고 23시간인 날도 구간과 묶는 날짜가 맞는다', async () => {
+    // America/Havana 의 2026-03-08 은 1시(05:00Z)에 시작한다.
+    const { workspaceId } = await seedWorkspace('America/Havana', [
+      '2026-03-08T04:59:59.999Z', // 3월 7일의 마지막 순간
+      '2026-03-08T05:00:00.000Z', // 3월 8일의 첫 시각
+      '2026-03-09T03:59:59.999Z', // 3월 8일의 마지막 순간
+      '2026-03-09T04:00:00.000Z', // 3월 9일 0시
+    ]);
+    const daily = async (startDate: string, endDate: string) =>
+      (
+        (
+          await get(workspaceId, 'executions', {
+            period: 'custom',
+            startDate,
+            endDate,
+          })
+        ).body.data as Array<{ date: string; total: number }>
+      ).map((r) => [r.date, r.total]);
+
+    expect(await daily('2026-03-08', '2026-03-08')).toEqual([
+      ['2026-03-08', 2],
+    ]);
+    expect(await daily('2026-03-07', '2026-03-09')).toEqual([
+      ['2026-03-07', 1],
+      ['2026-03-08', 2],
+      ['2026-03-09', 1],
+    ]);
   });
 
   it.each([
