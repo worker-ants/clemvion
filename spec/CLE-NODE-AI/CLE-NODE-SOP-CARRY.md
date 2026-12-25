@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CARRY"
 title: "SOP 에이전트 노드 — 고객 메시지 넘기기와 이어받기"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "308693c49bfd02bb56693ae8afd3d259fde2008e1ccd92006f9ef475effed65c"
+content_hash: "0654deb51f123cbe46bbd92fc1a263cebfccdce3ab141a961aaf641e6a7f1a65"
 read_as: "approved_fallback"
 task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "93279bb6ec8452eda7de715a590f8938c38054234802530927df80d96026c50e"
-etag: "sha256-56de90918687f0575b09b07e9712a10c8fceebd3dda6777543497cfd66a5f346"
+mirror_sha256: "860cfb28abf33dba1f0fe3246fe36749c3f435dda8de20d967123f5ece95861c"
+etag: "sha256-f89774a267c4b1d6a66d6de34decb6cbbe9536b73690bb044693f706d1dcfd97"
 ---
 ## 개요
 
@@ -157,6 +157,7 @@ SOP 노드가 `out_of_scope` 로 다른 노드에 넘기고 그 노드가 다시
 ## 구현 위치
 
 - `codebase/backend/src/nodes/ai/sop-agent/` 이어받을 메시지를 고르는 함수와 첫 진입
+- `codebase/backend/src/nodes/core/first-turn-input.ts` 첫 턴 입력의 키와 모양, 이어받은 턴인지 읽는 함수
 - `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts` 대기 출력에 첫 턴의 입력이 있으면 재개 턴 경로로 바로 돌리는 분기
 - `codebase/backend/src/modules/execution-engine/utils/resume-state.schema.ts` 체크포인트 허용 목록의 `carriedOver` · `carriedMessage`
 

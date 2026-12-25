@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT"
 title: "SOP 에이전트 노드 — 출력과 절차 추적"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "15889b84f0aac26323c5bda636c210eca43b15ba73b79e31699e8e185c42dd4c"
+content_hash: "680f79e6f27be5d4d3ec3895e25358580d0fa9b79a1ee76888fe1d18e632dbf2"
 read_as: "approved_fallback"
 task: "CLE-T-HBTKJ5"
 source_paths: []
-mirror_sha256: "c3bd78ad5af20aee7cee0844fe435f287e29a1d623b6a92ab2a0647e0a97fee4"
-etag: "sha256-c30034ed36d766a584c4579aeec7e4fd41ef6a6916e30bb5afe2343137288af8"
+mirror_sha256: "b4c54b4683988b292e70945e6b10554883c4937352b937608a517c951a5ae55c"
+etag: "sha256-2f9ab7046bc82e2633cfd809af9f28ec10e8e59724b888fd8f661bee1e91071a"
 ---
 ## 개요
 
@@ -39,7 +39,7 @@ etag: "sha256-c30034ed36d766a584c4579aeec7e4fd41ef6a6916e30bb5afe2343137288af8"
 | 재개 정리 | 노드 출력 없음. 엔진이 노드 실행을 `failed` 로 정리한다 | 없음 | 없음 |
 
 - 「에러」 행은 출력의 모양이다. 첫 진입 확인 실패와 재개 턴 에러가 모두 이 모양으로 나간다. 노드 실행은 두 경우 모두 엔진이 `failed` 로 마감하고 그 출력을 `execution.node.failed` 에 싣는다. 그 뒤의 진행만 다르다.
-- 첫 진입 확인 실패는 대화가 시작되기 전이라 `result` 에 빈 요청 건 목록과 `turnCount: 0` 만 싣는다. 대기에 들어가기 전이므로 일반 노드의 `error` 포트 규칙을 따른다. 연결선이 있으면 다음 노드로 가고 없으면 워크플로우를 멈춘다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)).
+- 첫 진입 확인 실패는 대화가 시작되기 전이라 `result` 에 빈 요청 건 목록과 `turnCount: 0` 을 싣는다. 이 실행에서 이 노드가 앞서 이어받은 고객 메시지가 있으면 `carriedMessage` 도 싣는다. 나머지 필드는 싣지 않는다. 대기에 들어가기 전이므로 일반 노드의 `error` 포트 규칙을 따른다. 연결선이 있으면 다음 노드로 가고 없으면 워크플로우를 멈춘다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)).
 - 재개 턴 에러는 AI 에이전트 멀티턴과 같이 실행을 바로 `failed` 로 끝낸다. `error` 포트에 연결선이 있어도 다음 노드는 돌지 않는다. 마지막 턴 재시도는 이렇게 실패한 실행에서 시작한다([AI 에이전트 노드 출력 — 멀티턴](CLE-NODE-AGENT-OUTPUT-MULTI.md#멀티턴-에러-error)).
 - 핸들러는 재개 턴의 에러 출력을 정상 턴 결과로 돌려주지 않고 엔진의 턴 에러 처리에 넘긴다. 정상 결과로 돌려주면 노드 실행이 `completed` 로 끝난다.
 - 취소는 재개 턴을 시작하기 전에 실행이 이미 중지된 경우다. 엔진이 턴을 돌리지 않고 노드 실행을 `cancelled` 로 표시한다. 엔진이 노드 취소 신호를 넘기고 그 신호가 중단된 경우도 같다. 이 경우는 앞으로 엔진이 신호를 넘길 때의 계약이다. 실행 중지 · 실행 시간 한도 · 안전 종료는 진행 중인 턴을 끊지 않는다([실행 — 시간 한도와 취소](CLE-NODE-SOP-EXEC.md#시간-한도와-취소)).
