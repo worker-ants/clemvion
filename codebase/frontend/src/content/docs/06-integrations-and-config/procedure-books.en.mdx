@@ -179,7 +179,10 @@ A webhook binding sends one request through a [webhook integration](/docs/06-int
 
 - Without an output or list mapping, the response body is not read, and a 2xx response is a success.
 - Every request carries an `Idempotency-Key` header.
-- If the integration has a signing key, the request also carries a signature header. Its value is `t=<unix seconds>,v1=<hex>`, where `<hex>` is the HMAC-SHA256 of `{timestamp}.{body}`.
+- If the integration has a signing key, the request also carries a signature header. Its value is `t=<unix seconds>,v1=<hex>`, where `<hex>` is the HMAC-SHA256 of `{timestamp}.{body}`. If the integration sets no signature header name, `X-Signature` is used.
+- The integration's method must be POST, PUT, or PATCH. If it is empty, the request is sent as POST.
+- Requests are not sent to private network addresses, or to URLs that contain user info (`user:pass@`).
+- Redirect (3xx) responses are not followed. The outcome is treated as unknown and the request is not sent again.
 
 #### Sending email and webhooks
 

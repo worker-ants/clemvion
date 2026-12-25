@@ -6,6 +6,7 @@ import {
   afterAll,
   afterEach,
 } from '@jest/globals';
+import type { ServerResponse } from 'node:http';
 import { Client } from 'pg';
 import type { DataSource } from 'typeorm';
 
@@ -277,6 +278,26 @@ describe('SOP tool executor — email and webhook bindings (e2e)', () => {
     return rows.rows;
   }
 
+  /** 연속 전송 실패 횟수를 0 이 아닌 값으로 둔다. 전송이 이 값을 올리는지와 되돌리는지를 함께 본다. */
+  async function seedFailureCount(integrationId: string): Promise<void> {
+    await ds
+      .getRepository(Integration)
+      .update({ id: integrationId }, { consecutiveNetworkFailures: 2 });
+  }
+
+  /** 전송 실패가 통합 행에 남긴 것. `lastError` 는 암호화한 칸이라 엔티티로 읽는다. */
+  async function integrationHealth(integrationId: string) {
+    const row = await ds
+      .getRepository(Integration)
+      .findOneByOrFail({ id: integrationId });
+    return {
+      status: row.status,
+      statusReason: row.statusReason,
+      consecutiveNetworkFailures: row.consecutiveNetworkFailures,
+      lastErrorCode: row.lastError?.code,
+    };
+  }
+
   function codeOf(result: SopToolResult): string {
     return result.ok ? 'ok' : result.code;
   }
@@ -397,6 +418,25 @@ describe('SOP tool executor — email and webhook bindings (e2e)', () => {
       expect(smtp.connections()).toBe(0);
     });
 
+    it('keeps the integration status and failure count when the login is refused', async () => {
+      const { smtp, integrationId } = await mailServer({
+        onCommand: (line) =>
+          line.startsWith('AUTH') ? { say: '535 bad credentials' } : undefined,
+      });
+      await seedFailureCount(integrationId);
+      const result = await executor.call(
+        await mailCall(integrationId, 'm-refused'),
+      );
+      expect(result.ok).toBe(false);
+      expect(smtp.messages()).toEqual([]);
+      expect(await integrationHealth(integrationId)).toEqual({
+        status: 'connected',
+        statusReason: null,
+        consecutiveNetworkFailures: 2,
+        lastErrorCode: 'EMAIL_SEND_FAILED',
+      });
+    });
+
     it('logs one usage row without the recipient or the body', async () => {
       const { integrationId } = await mailServer();
       await executor.call(await mailCall(integrationId, 'm-usage'));
@@ -479,13 +519,48 @@ describe('SOP tool executor — email and webhook bindings (e2e)', () => {
       expect(hook.requests().map((request) => request.url)).toEqual(['/hook']);
     });
 
+    it.each([
+      [
+        'is refused with 401',
+        'HTTP_401',
+        (res: ServerResponse) => {
+          res.writeHead(401);
+          res.end();
+        },
+      ],
+      [
+        'breaks off without a response',
+        'HTTP_TRANSPORT_FAILED',
+        (res: ServerResponse) => {
+          res.destroy();
+        },
+      ],
+    ])(
+      'keeps the integration status and failure count when the request %s',
+      async (_label, lastErrorCode, respond) => {
+        const { hook, integrationId } = await hookServer(respond);
+        await seedFailureCount(integrationId);
+        const result = await executor.call(
+          await hookCall(integrationId, `h-${lastErrorCode}`),
+        );
+        expect(result.ok).toBe(false);
+        expect(hook.requests()).toHaveLength(1);
+        expect(await integrationHealth(integrationId)).toEqual({
+          status: 'connected',
+          statusReason: null,
+          consecutiveNetworkFailures: 2,
+          lastErrorCode,
+        });
+      },
+    );
+
     it('does not call a private host while the guard is on', async () => {
       const { hook, integrationId } = await hookServer();
       const call = await hookCall(integrationId, 'h-private');
       const result = await withEnv({ [PRIVATE_HOST_FLAG]: undefined }, () =>
         executor.call(call),
       );
-      expect(result.ok).toBe(false);
+      expect(codeOf(result)).toBe('SOP_TOOL_AUTH_FAILED');
       expect(hook.requests()).toEqual([]);
     });
   });

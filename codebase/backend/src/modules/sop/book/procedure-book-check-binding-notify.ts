@@ -35,7 +35,7 @@ export function checkEmailBinding(t: ToolCheck, binding: EmailBinding): void {
   for (const [field, value] of Object.entries({ subject, text })) {
     const at = `binding.params.${field}`;
     checkValueExpressions(t, value, at);
-    if (inputFieldOf(t, value)?.optional) {
+    if (inputSpecOf(t, value)?.optional) {
       t.issues.error(
         'binding-missing-required:optional-email',
         t.at,
@@ -87,7 +87,7 @@ function checkRecipient(
     return;
   }
   if (recipient.startsWith('$') && !recipient.startsWith('$$')) {
-    const kind = inputFieldOf(t, recipient)?.kind;
+    const kind = inputSpecOf(t, recipient)?.kind;
     if (kind === 'number' || kind === 'boolean') {
       const field = recipient.slice(INPUT_EXPRESSION_PREFIX.length);
       t.issues.error('binding-email-recipient:input-kind', t.at, { field }, at);
@@ -101,7 +101,7 @@ function checkRecipient(
 }
 
 /** 값 식이 가리키는 계약 입력. `$input` 이 아니거나 없는 필드면 `undefined` 다. */
-function inputFieldOf(
+function inputSpecOf(
   t: ToolCheck,
   value: ValueExpression,
 ): ToolCheck['tool']['input'][string] | undefined {

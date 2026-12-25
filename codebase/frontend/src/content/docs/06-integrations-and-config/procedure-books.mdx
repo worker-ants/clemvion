@@ -6,7 +6,7 @@ order: 13
 summary: "SOP 에이전트가 따를 절차집을 목록에서 찾고, 가져오기 · 검증 · 승인하고, 버전 이력 · 사용처 · SOP 지표를 확인하는 방법을 설명해요."
 summary_en: "Find procedure books for the SOP Agent, import, check, and approve them, and review version history, usage, and SOP metrics."
 spec: ["CLE-SOP-BOOK-UI", "CLE-SOP-BOOK-UI-GRAPH", "CLE-OBS-STATS", "CLE-SOP-EVAL-METRIC"]
-code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx", "codebase/frontend/src/components/procedure-book/approve-dialog.tsx", "codebase/frontend/src/components/procedure-book/import-dialog.tsx", "codebase/frontend/src/components/procedure-book/procedure-editor.tsx", "codebase/frontend/src/components/procedure-book/editor-dialogs.tsx", "codebase/frontend/src/components/procedure-book/binding-editor.tsx", "codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx", "codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx", "codebase/frontend/src/components/statistics/sop-metrics-panel.tsx"]
+code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx", "codebase/frontend/src/components/procedure-book/approve-dialog.tsx", "codebase/frontend/src/components/procedure-book/import-dialog.tsx", "codebase/frontend/src/components/procedure-book/procedure-editor.tsx", "codebase/frontend/src/components/procedure-book/editor-dialogs.tsx", "codebase/frontend/src/components/procedure-book/binding-editor.tsx", "codebase/frontend/src/components/procedure-book/binding-email.tsx", "codebase/frontend/src/components/procedure-book/binding-webhook.tsx", "codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx", "codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx", "codebase/frontend/src/components/statistics/sop-metrics-panel.tsx"]
 ---
 
 이 페이지에서는 [절차집](/procedure-books) 화면에서 절차집을 만들고, 검증 · 승인하고, 버전 이력과 사용처를 확인하는 방법을 설명해요.
@@ -190,7 +190,10 @@ MakeShop은 고객을 가리지 않는 읽기 계약에만 써요. 고객 ID와 
 
 - 출력과 목록 매핑이 없으면 응답 본문을 읽지 않고, 2xx 응답이면 성공이에요.
 - 요청에는 늘 `Idempotency-Key` 헤더를 실어요.
-- 통합에 서명 키가 있으면 서명 헤더도 실어요. 값은 `t=<unix 초>,v1=<hex>` 형식이고, `<hex>` 는 `{시각}.{본문}` 의 HMAC-SHA256 이에요.
+- 통합에 서명 키가 있으면 서명 헤더도 실어요. 값은 `t=<unix 초>,v1=<hex>` 형식이고, `<hex>` 는 `{시각}.{본문}` 의 HMAC-SHA256 이에요. 통합에서 서명 헤더 이름을 정하지 않으면 `X-Signature` 를 써요.
+- 통합의 메서드는 POST · PUT · PATCH 가운데 하나여야 해요. 비워 두면 POST로 보내요.
+- 사설망 주소와 사용자 정보(`user:pass@`)가 들어 있는 주소로는 보내지 않아요.
+- 리다이렉트(3xx) 응답은 따라가지 않아요. 결과를 알 수 없는 것으로 보고, 다시 보내지 않아요.
 
 #### 이메일 · 웹훅을 보낼 때
 

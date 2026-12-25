@@ -33,8 +33,8 @@ const RESPONSE_EXAMPLE: ExampleLookup = {
   notFound: (base) => `binding-path-not-in-example:${base}`,
 };
 
-/** 이메일 결과의 모양. 주소 목록은 길이를 미리 알 수 없다. */
-const EMAIL_RESULT = { messageId: '', accepted: [''], rejected: [''] };
+/** 이메일 결과의 모양. 주소 목록은 길이를 미리 알 수 없다. 프런트엔드 사본은 `sop-connections.spec.ts` 가 대조한다. */
+export const EMAIL_RESULT = { messageId: '', accepted: [''], rejected: [''] };
 const EMAIL_NOT_FOUND = 'binding-path-not-in-example:email-result';
 
 /** 이메일 바인딩의 경로를 정해진 결과 모양으로 본다. `accepted[3]` 처럼 목록 안을 가리킨 순번은 따지지 않는다. */

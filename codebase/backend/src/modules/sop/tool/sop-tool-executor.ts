@@ -132,7 +132,7 @@ type SentCall =
  * 정본은 NERV `CLE-SOP-TOOL` 「실행 7단계」와 하위 문서(`-STEPS` · `-OWNER` · `-CALL` · `-SERVICE`)다.
  *
  * HTTP · Cafe24 · MakeShop · 이메일 · 웹훅 바인딩의 계약 찾기 · 역할 · 소유권 · 입력 매핑 · dry-run 값 전달 ·
- * 실행 층 호출 · 호출 기록 · 응답 매핑이다. `returns: guides` 계약은 바인딩 · 연결 · 2단계를 보지 않고 안내 문서
+ * 실행 층 호출 · 호출 기록 · 응답 매핑을 맡는다. `returns: guides` 계약은 바인딩 · 연결 · 2단계를 보지 않고 안내 문서
  * 검색(`SopGuideSearch`)으로 간다. Cafe24 바인딩의 소유자 확인 · `$principal.userId` 는 회원 ID 출처 확인을 거친다.
  * MakeShop 에서 아직 실행하지 않는 조합은 쓸 수 없는 조합으로 막는다(`findServiceConflict`). Cafe24 클레임 생성은
  * 시작 기록 뒤 주 호출 전에 품목 상태를 확인한다(`checkClaimState`).

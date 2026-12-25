@@ -338,6 +338,25 @@ describe('웹훅 대상 — 응답', () => {
     expect(result.status).toBeUndefined();
     expect(server.requests()).toHaveLength(1);
   });
+
+  it('2xx 헤더를 받은 뒤 본문이 끊겨도 나간 것으로 보고 다시 보내지 않는다', async () => {
+    const server = await hook((res) => {
+      res.writeHead(200, { 'content-length': '100' });
+      res.write('{"id":', () => res.destroy());
+    });
+    const { ops } = makeSubject();
+    const result = asFailure(
+      await send(ops, makeWebhookIntegration({ url: server.origin }), {
+        readResponseBody: true,
+      }),
+    );
+
+    expect(result).toMatchObject({
+      code: 'HTTP_TRANSPORT_FAILED',
+      requestSent: true,
+    });
+    expect(server.requests()).toHaveLength(1);
+  });
 });
 
 describe('웹훅 대상 — 차단과 시한', () => {
