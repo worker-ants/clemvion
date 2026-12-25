@@ -29,7 +29,14 @@ const TABLES: Array<{
   {
     name: "endReason",
     fn: endReasonLabel,
-    values: ["completed", "handoff", "user_ended", "max_turns", "error"],
+    values: [
+      "completed",
+      "handoff",
+      "user_ended",
+      "max_turns",
+      "out_of_scope",
+      "error",
+    ],
   },
   {
     name: "handoffReason",
@@ -95,6 +102,8 @@ describe("sop-trace-labels 사전", () => {
           const text = table.fn(t, v);
           // 번역 키가 없으면 translate 가 키 문자열을 그대로 돌려준다.
           expect(text, `${table.name}.${v}`).not.toMatch(/^editor\.sopTrace\./);
+          // 라벨 표에 없는 값은 원래 값이 그대로 나온다.
+          expect(text, `${table.name}.${v}`).not.toBe(v);
           expect(text.length).toBeGreaterThan(0);
         }
       });

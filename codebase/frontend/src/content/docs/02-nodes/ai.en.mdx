@@ -307,7 +307,7 @@ In Multi Turn mode, leaving `inputField` empty skips the initial LLM call and wa
 
 ## SOP Agent
 
-A node that handles customer requests by following a procedure book you define. The procedure book holds how to handle things. On the node you only choose which procedure book, connections, and models to use, plus the limits.
+A node that handles customer requests by following a procedure book you define. The procedure book holds how to handle things. On the node you only choose which procedure book, connections, and models to use, the limits, and whether to hand conversations over to and from other nodes.
 
 <Callout type="note">
 The SOP Agent node takes customer messages, responds by following the procedure book, and exits through an output port. Actions that need the customer's confirmation before they run are shown as confirmation cards, and procedure candidates are shown as choice buttons. You can see them in web chat and in the Telegram, Slack, and Discord chat channels. You can change the wording in the customizing notification messages section of each channel page.
@@ -344,19 +344,20 @@ You can use both nodes in the same workflow.
 
 ### Settings panel
 
-The settings panel has five groups, from top to bottom.
+The settings panel has six groups, from top to bottom.
 
 - **Procedure book**: Pick the procedure book in the **Procedure book** dropdown. After you pick one, `Latest approved version v{N} · {approval date}` appears below. If there is no approved version, `No approved version yet` appears.
 - **Connections**: One integration picker appears for each service type used by the latest approved version of the chosen procedure book. The order is **HTTP connection**, **Cafe24 connection**, **MakeShop connection**, **Email connection**, **Webhook connection**, and unused types are hidden. If the workspace has only one integration of a type, it is filled in automatically when you pick the procedure book. A connection you already chose is not changed. The HTTP picker lists only HTTP integrations that have a base URL. If there is no approved version, `Approve the procedure book to see the connections it needs` appears. Before you pick a procedure book, `Select a procedure book to see the connections it needs` appears. Changing the procedure book does not clear connections you already chose. An integration chosen as a connection can't be deleted while this node uses it, and it appears in the integration's usage list with an `SOP` badge ([integration details](/docs/06-integrations-and-config/integration-management)).
 - **Models**: Choose the **decision model config** and **decision model**, and the **reply model config** and **reply model**. If you leave the reply model config empty, replies are written with the decision model config and model. The reply model value is not used then. Expressions work only in the model fields.
 - **Customer identification**: There are no input fields, only the notice `Only members verified by the web chat can look up and change their own orders. Without a verified member, the agent uses only tools anyone can use.` The **Open web chat customer identification settings** link below it opens the web chat settings page in a new tab. For how to set it up, see the [customer identity verification section of the web chat guide](/docs/06-integrations-and-config/web-chat#7-customer-identity-verification).
 - **Limits**: **Max transitions per turn** (1-50, default 10), **Max turns** (0-200, default 30, 0 means no limit), and **Tool call timeout (sec)** (5-120, default 30).
+- **Conversation handover**: Two switches. Under **Pass out-of-scope inquiries to another node** you see `When two inquiries in a row aren't in the procedure book, the agent exits through the out-of-scope port without replying. The connected node replies.` Under **Start with the message passed by an earlier node** you see `If an earlier node passed a customer message without replying, the agent handles it right away. The customer doesn't have to type it again.` Both are off by default, and with them off the node works as before. See [Pass out-of-scope inquiries](#pass-out-of-scope-inquiries) and [Start with a passed message](#start-with-a-passed-message).
 
 <ImplAnchor
   kind="ui-entry"
   file="codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx"
   symbol="SopAgentConfig"
-  describes="SOP Agent node settings panel — procedure book, connections, models, customer identification notice, limits"
+  describes="SOP Agent node settings panel — procedure book, connections, models, customer identification notice, limits, conversation handover"
 />
 
 #### Graph warnings
@@ -369,6 +370,8 @@ The server checks the node and shows the following four warnings as a yellow war
 - The member ID source of the web chat trigger does not match this node's Cafe24 connection.
 
 The editor fetches these once when it opens, and again every time you save the workflow. These warnings do not block saving.
+
+Separately, if **Pass out-of-scope inquiries to another node** is on and the `out_of_scope` port is not connected, you see the warning `Connect the out-of-scope port to another node. Until it's connected, out-of-scope inquiries aren't passed on and the agent keeps asking the customer to clarify.` The editor checks this every time you change the canvas, and it does not block saving or running.
 
 When you change a node's settings, that node's warnings are hidden, because changed settings are checked again only after you save. If you revert the settings, the warnings show again. A warning that is fixed by editing another node stays until the next save. The member ID source mismatch is an example, since it is fixed by correcting the member ID source on the web chat trigger.
 
@@ -402,7 +405,9 @@ The first use case is customer support for a Cafe24 store.
   {name: "replyModel", required: false, type: "string (expression)", description: "Model ID used to write replies.", default: "-"},
   {name: "maxTransitionsPerTurn", required: false, type: "integer (1–50)", description: "Limit on how many steps one turn can move through.", default: "10"},
   {name: "maxTurns", required: false, type: "integer (0–200)", description: "Maximum number of turns. `0` means no limit.", default: "30"},
-  {name: "toolTimeoutSec", required: false, type: "integer (5–120)", description: "Time limit for a single tool call, in seconds.", default: "30"}
+  {name: "toolTimeoutSec", required: false, type: "integer (5–120)", description: "Time limit for a single tool call, in seconds.", default: "30"},
+  {name: "outOfScopePort", required: false, type: "boolean", description: "Passes out-of-scope inquiries to another node. Turning it on adds the `out_of_scope` port.", default: "false"},
+  {name: "carryOverMessage", required: false, type: "boolean", description: "Starts with the customer message passed by an earlier node.", default: "false"}
 ]} />
 
 Expressions are allowed only in `model` and `replyModel`. A node with an expression in any other field can't be saved.
@@ -413,11 +418,53 @@ Expressions are allowed only in `model` and `replyModel`. A node with an express
 - `handoff` (handing the case over to a person)
 - `user_ended` (the customer ended the conversation)
 - `max_turns` (hit the turn limit or the LLM call limit)
+- `out_of_scope` (inquiries that aren't in the procedure book kept coming; shown only when **Pass out-of-scope inquiries to another node** is on)
 - `error` (settings check failed, LLM error)
 
-All five output ports are always shown, whatever the settings.
+The five output ports other than `out_of_scope` are always shown, whatever the settings.
 
 If nothing receives the handoff, the customer conversation is cut off. Be sure to connect the `handoff` port.
+
+### Pass out-of-scope inquiries
+
+Turn on **Pass out-of-scope inquiries to another node** to let another node answer inquiries that aren't in the procedure book.
+
+- The first time such an inquiry arrives, the agent asks the customer once to clarify.
+- If the very next message isn't in the procedure book either, the agent exits through the `out_of_scope` port without replying. A request that is in the procedure book in between resets the count.
+- It does not exit while a request is in progress (asking for a value, waiting for confirmation, waiting for a choice, and so on). It also does not exit when a matching concept is found but no procedure fits.
+- If the `out_of_scope` port is not connected to another node, the agent keeps asking, the same as when the setting is off. A warning shows on the canvas.
+
+The passed customer message is in `output.result.customerMessage`. It is the message the agent asked about and the last message, joined with a line break in the order received.
+
+To answer right away and return to procedure handling, connect the nodes like this.
+
+<Steps>
+<Step>Connect the SOP Agent's `out_of_scope` port to a **Single Turn** AI Agent.</Step>
+<Step>Put `{{ $node["SOP Agent"].output.result.customerMessage }}` in the AI Agent's **User Prompt**. Inside the quotes, use the name of the SOP Agent node on your canvas.</Step>
+<Step>Connect a [Template node](/docs/02-nodes/presentation#template) after the AI Agent and put `{{ $node["AI Agent"].output.result.response }}` in the template. Choose `text` as the **Output Format**.</Step>
+<Step>Connect the Template node back to the SOP Agent. The customer can go on with requests that are in the procedure book.</Step>
+</Steps>
+
+<Callout type="warn">The reply of a Single Turn AI Agent is not shown in chat channels. Be sure to add a display node such as Template that shows it.</Callout>
+
+With this layout a cycle warning badge can appear on the Template node, but you can still save and run.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx"
+  symbol="PassingSection"
+  describes="Conversation handover switches in the SOP Agent node settings"
+/>
+
+### Start with a passed message
+
+Turn on **Start with the message passed by an earlier node** and the agent starts handling right away, without the customer typing the same thing again. For example, connect a condition port of an [AI Agent](#ai-agent) (Multi Turn) to an SOP Agent with this setting on. When the customer writes "I want to return my shoes" and the AI Agent exits through the condition port, the SOP Agent handles that message as its first turn. It also takes over a message passed from another SOP Agent's `out_of_scope` port.
+
+- It takes only the last customer message that the earlier node passed on without handling. Form submissions and button clicks are not taken over.
+- If there is no message to take over, it waits for the customer's next message. The first message that came in through the trigger is not taken over either.
+- The same node does not take over the same message twice.
+- If the earlier node has `excludeFromConversationThread` (leave out of the conversation history) on, the message can't be taken over.
+- Only the SOP Agent has this setting. When you pass to a Multi Turn AI Agent, put a node that sends a notice in between so the customer types again.
 
 ## Canvas summary
 

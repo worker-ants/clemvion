@@ -5,7 +5,7 @@ A node does nothing on its own. Data only flows from one node to the next once y
 - Input ports sit on the **left** side of a node. This is where it receives the previous node's result.
 - Output ports sit on the **right** side of a node. This is where it sends its result to the next node.
 - Most nodes have a single output port, but [branch nodes](/docs/02-nodes/logic) like If/Else and Switch split into multiple ports based on their conditions. If/Else has two ports (`True`, `False`); Switch has one port per case (`Case 1`, `Case 2`, ... `Default`).
-- Some nodes — Text Classifier, Carousel, and similar — have a **port count that changes with configuration**. Adding or removing categories or buttons adds or removes ports to match. These dynamic ports keep their edges even if you rename them or reorder them. Deleting a port, however, also deletes any edge connected to it.
+- Some nodes — Text Classifier, Carousel, and similar — have a **port count that changes with configuration**. Adding or removing categories or buttons adds or removes ports to match. The SOP Agent's `out_of_scope` port is shown only when **Pass out-of-scope inquiries to another node** is on. These dynamic ports keep their edges even if you rename them or reorder them. Deleting a port, however, also deletes any edge connected to it.
 
 <Callout type="note">
 A single input port can receive multiple edges (merging results from several nodes). A single output port can also send out multiple edges (fanning the same result out to several nodes).

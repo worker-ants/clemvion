@@ -422,6 +422,7 @@ export const editor: Dict["editor"] = {
       handoff: "Handoff",
       user_ended: "Ended by customer",
       max_turns: "Max turns",
+      out_of_scope: "Out of scope",
       error: "Error",
     },
     handoffReason: {

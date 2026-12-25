@@ -34,7 +34,7 @@ Nodes are grouped into seven categories. Each has a distinct color that makes th
 
 <FieldTable rows={[
   {name: "Data port", required: false, type: "Green ●", description: "Regular input/output. Most connections fall into this bucket.", default: "-"},
-  {name: "System port", required: false, type: "Blue ●", description: "A fixed output predeclared by the node itself, e.g. AI Agent's `user_ended` or `max_turns`.", default: "-"},
+  {name: "System port", required: false, type: "Blue ●", description: "A fixed output predeclared by the node itself, e.g. AI Agent's `user_ended` or `max_turns`. The SOP Agent's `out_of_scope` is shown only when its setting is on.", default: "-"},
   {name: "Error port", required: false, type: "Red ●", description: "Appears dynamically when the error policy is `Route to Error Port`, or exists statically on nodes like HTTP Request.", default: "-"},
   {name: "emit port", required: false, type: "Purple ●", description: "The collection point for the body results of container nodes (Loop · ForEach · Map). Inner nodes connect to the container's `emit` input.", default: "-"}
 ]} />

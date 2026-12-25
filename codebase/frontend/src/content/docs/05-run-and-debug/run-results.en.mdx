@@ -121,7 +121,7 @@ The top of the tab summarizes the run.
 <FieldTable rows={[
   { name: "Approved version", type: "Header", description: "The approved version of the procedure book this run used, for example v3." },
   { name: "Turns", type: "Header", description: "The number of turns so far." },
-  { name: "End reason", type: "Header", description: "Why the conversation ended. Shows \"In progress\" while it is still running." },
+  { name: "End reason", type: "Header", description: "Why the conversation ended. Shows \"In progress\" while it is still running. It shows \"Out of scope\" when the conversation ended by passing an out-of-scope inquiry to another node." },
   { name: "Handoff", type: "Header", description: "The reason the request was handed off to a person. Shows \"None\" if it was not handed off." },
   { name: "Customer", type: "Header", description: "One of \"Verified customer\", \"Not verified\", or \"No identity info\"." }
 ]} />

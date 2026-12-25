@@ -504,6 +504,7 @@ A period can cover up to 90 days. With **Custom**, the limit is 90 days counting
 
 - If anything is **Undecided**, zero violations does not mean there is no problem. These are events that couldn't be checked because the storage size limit dropped part of their record.
 - A metric with no value shows `—` instead of 0.
+- Turning on [out-of-scope passing](/docs/02-nodes/ai#pass-out-of-scope-inquiries) on the node can lower the auto-completion rate. Conversations that used to stay unfinished because the customer left are now counted as ended. A passed conversation counts only toward ended conversations (the denominator), not as completed or handed off. The **Out-of-scope rate** is counted per message, so it does not match the number of passed conversations.
 - **Export as JSON** saves the SOP metrics on screen as `sop-metrics-<period>.json`. The SOP tab has no CSV export.
 
 To get notified when violations or the tool call failure rate cross a limit, create an [alert rule](/docs/07-workspace-and-team/notification-settings#create-alert-rules).
