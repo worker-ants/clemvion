@@ -27,7 +27,10 @@ import { MakeshopApiClient } from '../../nodes/integration/makeshop/makeshop-api
 import { IntegrationOps } from '../../nodes/integration/_ops/integration-ops';
 import { SopToolExecutor } from '../sop/tool/sop-tool-executor';
 import { ExecutionEngineModule } from './execution-engine.module';
-import { externalFreeImports } from './__test-utils__/module-wiring';
+import {
+  externalFreeImports,
+  integrationOpsOf,
+} from './__test-utils__/module-wiring';
 import { NodeHandlerDependenciesProvider } from './handlers/node-handler-dependencies.provider';
 
 jest.mock('bullmq', () =>
@@ -66,9 +69,9 @@ describe('ExecutionEngineModule 배선 — AI 에이전트 통합 도구 브리�
   it('SOP 도구 실행기와 AI 에이전트 브리지가 같은 실행 층을 쓴다', () => {
     const ops = moduleRef.get(IntegrationOps, { strict: false });
     expect(ops).toBeInstanceOf(IntegrationOps);
-    // `ops` 는 SopToolExecutor 의 private 필드다. 이름이 바뀌어 undefined 가 되면 위 인스턴스 단언과 어긋나 실패한다.
-    const executor = moduleRef.get(SopToolExecutor, { strict: false });
-    const executorOps = (executor as unknown as { ops: unknown }).ops;
+    const executorOps = integrationOpsOf(
+      moduleRef.get(SopToolExecutor, { strict: false }),
+    );
     expect(executorOps).toBeInstanceOf(IntegrationOps);
     expect(executorOps).toBe(ops);
     expect(deps.integrationOps).toBe(ops);

@@ -12,7 +12,6 @@ import {
   Logger,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import { BCRYPT_ROUNDS } from '../../common/utils/password.util';
 import { AuthService } from './auth.service';
 import { RefreshToken } from './entities/refresh-token.entity';
 import { WebAuthnService } from './webauthn/webauthn.service';
@@ -26,6 +25,13 @@ import { SessionsService } from './sessions.service';
 import { TotpService } from './totp.service';
 import { PasswordRecheckFailureLimiterService } from './password-recheck-failure-limiter.service';
 import { AUTH_ERROR_BODIES } from './auth-error-bodies';
+
+/**
+ * 시험이 직접 만드는 해시의 bcrypt cost. `bcrypt.compare` 는 해시에 적힌 cost 를 따르므로 비교도 함께 빨라진다.
+ * 제품 cost(`BCRYPT_ROUNDS`)로 만들면 해시와 비교에 0.5초쯤 걸려서 장비가 바쁠 때 jest 의 5초 제한을 넘긴다(NERV Task `CLE-T-6GW3RN`).
+ * 제품이 `BCRYPT_ROUNDS` 로 해시하는지는 `common/utils/password.util.spec.ts` 가 본다.
+ */
+const TEST_BCRYPT_COST = 4;
 
 function sha256(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -532,7 +538,7 @@ describe('AuthService', () => {
 
   describe('login', () => {
     it('should login with valid credentials', async () => {
-      const hash = await bcrypt.hash('Test123!@#', BCRYPT_ROUNDS);
+      const hash = await bcrypt.hash('Test123!@#', TEST_BCRYPT_COST);
       usersService.findByEmail.mockResolvedValue({
         ...mockUser,
         passwordHash: hash,
@@ -563,7 +569,7 @@ describe('AuthService', () => {
     });
 
     it('should throw for invalid password', async () => {
-      const hash = await bcrypt.hash('correct-password', BCRYPT_ROUNDS);
+      const hash = await bcrypt.hash('correct-password', TEST_BCRYPT_COST);
       usersService.findByEmail.mockResolvedValue({
         ...mockUser,
         passwordHash: hash,
@@ -595,7 +601,7 @@ describe('AuthService', () => {
     // GET /api/users/me/login-history 가 새 row 를 못 보고 끝난다. 같은 핸들러 내에서
     // sequencing 을 검증해 두면, 미래에 누군가 다시 `void` 로 되돌릴 때 즉시 잡힌다.
     it('await contract: returns only after loginHistory.record resolves', async () => {
-      const hash = await bcrypt.hash('Test123!@#', BCRYPT_ROUNDS);
+      const hash = await bcrypt.hash('Test123!@#', TEST_BCRYPT_COST);
       usersService.findByEmail.mockResolvedValue({
         ...mockUser,
         passwordHash: hash,
@@ -622,7 +628,7 @@ describe('AuthService', () => {
     // 회귀 가드: 성공 경로에서 login_success 이벤트가 기록되는지 — 미래에 record 호출
     // 자체가 사라지면 audit 가 조용히 깨지는 위험을 차단한다.
     it('records login_success on successful login', async () => {
-      const hash = await bcrypt.hash('Test123!@#', BCRYPT_ROUNDS);
+      const hash = await bcrypt.hash('Test123!@#', TEST_BCRYPT_COST);
       usersService.findByEmail.mockResolvedValue({
         ...mockUser,
         passwordHash: hash,
@@ -651,7 +657,7 @@ describe('AuthService', () => {
     let hash: string;
 
     beforeAll(async () => {
-      hash = await bcrypt.hash(PASSWORD, BCRYPT_ROUNDS);
+      hash = await bcrypt.hash(PASSWORD, TEST_BCRYPT_COST);
     });
 
     async function loginError(password = PASSWORD): Promise<unknown> {
@@ -784,7 +790,7 @@ describe('AuthService', () => {
     let hash: string;
 
     beforeAll(async () => {
-      hash = await bcrypt.hash(PASSWORD, BCRYPT_ROUNDS);
+      hash = await bcrypt.hash(PASSWORD, TEST_BCRYPT_COST);
     });
 
     function arrange(opts: {
@@ -1106,7 +1112,7 @@ describe('AuthService', () => {
     });
 
     it('비밀번호 불일치 → PASSWORD_INVALID (401)', async () => {
-      const hash = await bcrypt.hash('CorrectP@ss1', BCRYPT_ROUNDS);
+      const hash = await bcrypt.hash('CorrectP@ss1', TEST_BCRYPT_COST);
       usersService.findById.mockResolvedValue({
         ...mockUser,
         passwordHash: hash,
@@ -1120,7 +1126,7 @@ describe('AuthService', () => {
     });
 
     it('비밀번호 일치 → throw 없이 resolve', async () => {
-      const hash = await bcrypt.hash('CorrectP@ss1', BCRYPT_ROUNDS);
+      const hash = await bcrypt.hash('CorrectP@ss1', TEST_BCRYPT_COST);
       usersService.findById.mockResolvedValue({
         ...mockUser,
         passwordHash: hash,
@@ -1133,9 +1139,8 @@ describe('AuthService', () => {
 
     // 사용자 단위 실패 한도(NERV Task `CLE-T-CJ7HB1`). 어느 재확인 라우트든 이 메서드를 지나므로 한 카운터를 함께 쓴다.
     describe('사용자 단위 실패 한도', () => {
-      // 한도 판정만 보므로 비용을 낮춘 해시로 충분하다(bcrypt.compare 는 해시에 적힌 비용을 따른다).
       async function withHash(): Promise<void> {
-        const hash = await bcrypt.hash('CorrectP@ss1', 4);
+        const hash = await bcrypt.hash('CorrectP@ss1', TEST_BCRYPT_COST);
         usersService.findById.mockResolvedValue({
           ...mockUser,
           passwordHash: hash,
@@ -1184,7 +1189,7 @@ describe('AuthService', () => {
 
   /** 비밀번호 확인이 사용자를 읽는 순간을 `order` 에 남긴다(비밀번호 확인이 가장 먼저인지 보려는 것). */
   async function withPasswordUser(order: string[] = []): Promise<void> {
-    const hash = await bcrypt.hash('CorrectP@ss1', BCRYPT_ROUNDS);
+    const hash = await bcrypt.hash('CorrectP@ss1', TEST_BCRYPT_COST);
     usersService.findById.mockImplementation(() => {
       order.push('password');
       return Promise.resolve({ ...mockUser, passwordHash: hash } as User);
@@ -1738,7 +1743,7 @@ describe('AuthService', () => {
 
   describe('generateTokens (via login)', () => {
     it('should create personal workspace as fallback when user has no memberships', async () => {
-      const hash = await bcrypt.hash('Test123!@#', BCRYPT_ROUNDS);
+      const hash = await bcrypt.hash('Test123!@#', TEST_BCRYPT_COST);
       usersService.findByEmail.mockResolvedValue({
         ...mockUser,
         passwordHash: hash,
@@ -1766,7 +1771,7 @@ describe('AuthService', () => {
     });
 
     it('uses existing membership over creating a personal workspace', async () => {
-      const hash = await bcrypt.hash('Test123!@#', BCRYPT_ROUNDS);
+      const hash = await bcrypt.hash('Test123!@#', TEST_BCRYPT_COST);
       usersService.findByEmail.mockResolvedValue({
         ...mockUser,
         passwordHash: hash,
