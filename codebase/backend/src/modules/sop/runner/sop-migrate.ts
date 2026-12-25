@@ -121,7 +121,11 @@ export function needsShapeChanged(
   return !isDeepStrictEqual(old.needs, current.needs);
 }
 
-/** 수집한 값을 새 규격으로 다시 검증한다. 맞지 않는 값만 버려 다시 묻게 한다. */
+/**
+ * 수집한 값을 새 규격으로 다시 검증한다. 맞지 않는 값만 버려 다시 얻게 한다. 고객이나 실행기가 거절한 값이 아니라서
+ * `origin.discarded` 에 이름을 남기지 않는다. 선택지에 답한 턴에 요청 건을 연 메시지를 새 규격으로 다시 읽으면 묻지 않고
+ * 맞는 값을 얻을 수 있다.
+ */
 function revalidate(item: SopCase, procedure: CompiledProcedure): void {
   for (const [name, need] of Object.entries(procedure.needs)) {
     const value = item.values[name];

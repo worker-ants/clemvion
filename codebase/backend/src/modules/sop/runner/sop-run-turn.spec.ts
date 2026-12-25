@@ -3098,7 +3098,7 @@ describe('runTurn — 추적 이벤트 필드(CLE-SOP-EVAL-TRACE)', () => {
 
 /**
  * 추적 이벤트를 CLE-SOP-EVAL-TRACE 「이벤트 종류와 필드」에 맞춘다(Task `CLE-T-33RZ2R`).
- * 받지 못한 발화의 판정은 CLE-SOP-EVAL 「받지 못한 발화」, 안전망은 CLE-SOP-TURN-CASE 「요청 건 여럿」이 근거다.
+ * 받지 못한 발화의 판정은 CLE-SOP-EVAL 「받지 못한 발화」, 안전망은 CLE-SOP-TURN-CASE 「한 메시지의 여러 요청 (1단계)」이 근거다.
  */
 describe('runTurn — 추적 이벤트를 스펙 필드에 맞춘다', () => {
   const typesOf = (result: SopTurnResult) =>

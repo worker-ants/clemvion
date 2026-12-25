@@ -10,6 +10,7 @@ import {
   dropValue,
   isNeedFilled,
   rewriteComposed,
+  stopReadingFromOrigin,
 } from './sop-acquire';
 import { procedureAccess } from './sop-candidates';
 import { evaluateSopCondition } from './sop-condition';
@@ -428,6 +429,9 @@ export type SopCardResponseResult =
  * 카드에서 고친 값을 케이스에 반영한다. `changes` 의 키는 카드 값의 `name`(action 입력 이름)이다.
  * 모르는 키와 읽기 전용 값(API · 앞선 출력) · 내부용 값은 버린다.
  * 선택형 값은 값 이름을 값으로 되돌리고, 선택지에 없으면 값을 지워 다시 얻게 한다.
+ *
+ * 비우거나 고친 값은 요청 건을 연 메시지에서 다시 읽지 않는다. 그 메시지에는 고객이 고치기 전 값이 그대로 있다. 값을 비운
+ * 것과 선택지에 없는 값을 보낸 것은 가르지 않는다. 어느 쪽이든 고객이 카드에 있던 값을 쓰지 않겠다고 답한 것이다.
  */
 function applyCardChanges(
   item: SopCase,
@@ -455,6 +459,7 @@ function applyCardChanges(
       need.type.kind === 'enum' ? enumValueOf(need.type, given) : given;
     if (value === undefined) delete item.values[name];
     else item.values[name] = { value, source: 'user' };
+    stopReadingFromOrigin(item, name);
   }
 }
 
