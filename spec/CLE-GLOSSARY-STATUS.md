@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-STATUS"
 title: "용어 사전 — 상태값과 enum 표기"
 type: "convention"
-version: 2
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "dcf2488991e0c595c8dd1cdac8e55fc69dbf460a2527255b329ece4e9aa99a69"
+content_hash: "69c2c941c8c110dc2b860dc2c3fb5253dbf2b5f66cc1e541882010954b8a50e2"
 read_as: "approved_fallback"
-task: "CLE-T-4ZCVS4"
+task: "CLE-T-73JK04"
 source_paths: []
-mirror_sha256: "d3b6f75d9b2c31ea042d36133e5cd93d77884b28280af39182d2cab11aaf0be1"
-etag: "sha256-81cc5d2330dd8d3c7672462fe7176261ac962480aad1c9a762252d983566e925"
+mirror_sha256: "7c886e18a95c37cfcc9e5280dc5a6810bc2b29abe4c11176806ec99a8889a0fe"
+etag: "sha256-f5ebf1b34823af53912c7d367b416ae72bfb873267501ef5d6830b67d396db16"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-81cc5d2330dd8d3c7672462fe7176261ac962480aad1c9a762252d983566e925"
 
 ## 상태값과 enum 표기
 
-enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응표대로 쓴다. 값 집합의 기준은 각 값을 정한 기준 문서이고 이 절은 화면 라벨과 본문 표기의 정본이다. 기준 문서는 실행 · 노드 실행 · 흐름 지시 상태가 [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md), 에러 처리 정책이 [노드 에러 처리 정책](CLE-NODE/CLE-NODE-ERROR.md), 통합이 [통합 상태와 만료 알림](CLE-INT/CLE-INT-STATUS.md), 지식 저장소가 [문서 임베딩](CLE-KB/CLE-KB-EMBED.md), 관측이 [로깅과 헬스 체크](CLE-OBS/CLE-OBS-LOGGING.md)다. 용어 행은 값 목록 대신 [용어 사전](CLE-GLOSSARY.md) 의 같은 이름 절을 가리키고 그 절이 이 문서로 잇는다. 값마다 다른 동작은 용어 행에 둘 수 있고 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 은 뜻을 가르려고 값을 함께 적는다. 화면 라벨이 문서마다 다르게 적힌 경우는 [용어 사전 — 결정이 필요한 표기](CLE-GLOSSARY-OPEN.md)에 모았다.
+enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응표대로 쓴다. 값 집합의 기준은 각 값을 정한 기준 문서이고 이 절은 화면 라벨과 본문 표기의 정본이다. 기준 문서는 실행 · 노드 실행 · 흐름 지시 상태가 [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md), 에러 처리 정책이 [노드 에러 처리 정책](CLE-NODE/CLE-NODE-ERROR.md), 통합이 [통합 상태와 만료 알림](CLE-INT/CLE-INT-STATUS.md), 지식 저장소가 [문서 임베딩](CLE-KB/CLE-KB-EMBED.md), 관측이 [로깅과 헬스 체크](CLE-OBS/CLE-OBS-LOGGING.md), 보강함 항목이 [SOP 보강함](CLE-SOP/CLE-SOP-INBOX.md#상태-전이)이다. 용어 행은 값 목록 대신 [용어 사전](CLE-GLOSSARY.md) 의 같은 이름 절을 가리키고 그 절이 이 문서로 잇는다. 값마다 다른 동작은 용어 행에 둘 수 있고 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 은 뜻을 가르려고 값을 함께 적는다. 화면 라벨이 문서마다 다르게 적힌 경우는 [용어 사전 — 결정이 필요한 표기](CLE-GLOSSARY-OPEN.md)에 모았다.
 
 ### 실행 상태 (`Execution.status`)
 
@@ -130,6 +130,8 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 | 에이전트 메모리 `kind` | `fact`, `preference`, `entity` | 사실, 선호, 엔티티 | 사실, 선호, 엔티티(메모리 종류) |
 | 대기 표면 | `form`, `buttons`, `ai_conversation`, `ai_form_render`, `sop_confirmation` | 없음 | 값 그대로. EIA 경로별 `interactionType` 값은 [인터랙션 타입 레지스트리](CLE-IX/CLE-IX-TYPES.md) 가 적는다. |
 | 사용자 입력 기록 `type` | `form_submitted`, `button_click`, `button_continue`, `message_received` | 폼 제출, 버튼 클릭, 링크 이동, 없음 | 값 그대로. `ai_form_render` 는 폼 요청이라 이 기록이 아니다 |
+| 보강함 항목 `sop_inbox_item.status` | `new`, `reviewing`, `resolved`, `dismissed` | 새 항목, 검토 중, 해결, 제외 | 같음 |
+| 보강함 다시 분류 결과 `sop_inbox_item.result` | `procedure_found`, `undecided`, `concept_only`, `none`, `human`, `end`, `failed` | 절차 찾음, 후보 절차가 여럿, 개념만 찾음, 맞는 개념 없음, 상담원 연결, 대화 끝, 판정 실패 | 같음 |
 | 항목 출처 | `presentation_user`, `ai_user`, `ai_assistant`, `ai_tool`, `system`(+화면 `system_error`, `rag`) | 없음 | 값 그대로 |
 
 ### 관측
@@ -142,7 +144,7 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 | 채널 건강도 `chat_channel_health` | `unknown`, `healthy`, `degraded` | 확인 안 됨, 정상, 저하됨 | 확인 안 됨, 정상, 저하됨 |
 | `Notification.channel` | `in_app`, `email`, `both` | 없음 | 인앱, 이메일, 둘 다 |
 | `AlertRule.type` | `failure_rate`, `duration`, `llm_cost`, `sop_violation`, `sop_tool_failure_rate` | 실패율, 평균 전체 경과, LLM 비용, SOP 위반 건수, SOP 도구 호출 실패율 | 같음 |
-| `AlertRule.channel` | `in_app`, `email` | 없음(화면 사전에 "이메일"·"웹훅" 문구가 있지만 쓰는 화면이 없다) | 인앱, 이메일 |
+| `AlertRule.channel` | `in_app`, `email` | 인앱, 인앱 + 이메일 | 인앱, 이메일 |
 
 ### 외부 상호작용과 채널
 
@@ -185,3 +187,9 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 결정일: 2026-11-19
 
 단일 턴 AI 노드도 이 값으로 끝나 정의를 넓혔다(NERV Task `CLE-T-TC36RK`). 내는 노드가 없는 `requires_playwright` 는 올리지 않았다(NERV 질문 `01a1f2b8-ae38-71bd-bd4b-f4e01e99337c` 답 A).
+
+### `AlertRule.channel` 에 화면 라벨을 적었다
+
+결정일: 2026-12-25
+
+NERV Task `CLE-T-H5GAS8` 에서 알림 규칙 화면에 채널 선택과 채널 열이 생겼다. `email` 규칙은 인앱과 이메일로 함께 보낸다([알림 규칙](CLE-OBS/CLE-OBS-NOTIFY-RULES.md)). 그래서 라벨은 「인앱 + 이메일」이다. 본문에서 값을 가리킬 때는 「이메일」로 쓴다.
