@@ -25,11 +25,12 @@ export function isValidIdOrName(value: string): boolean {
   return length >= 1 && length <= MAX_ID_LENGTH && value.trim() === value;
 }
 
+const BAD_NAME = definitionErrorText('bad-name', { max: MAX_ID_LENGTH });
+
 /**
  * ID 와 이름. 정의 형식 「공통 규칙」의 「ID 와 이름은 앞뒤 공백이 없는 1~100자 문자열이다」를 따른다.
  * 항목 자신의 ID 뿐 아니라 다른 항목의 ID 를 적는 필드, 관계 · 필요한 값 · 계약 필드 · 속성 · 역할 이름에도 쓴다.
  */
-const BAD_NAME = definitionErrorText('bad-name', { max: MAX_ID_LENGTH });
 const idSchema = z.string().refine(isValidIdOrName, {
   error: BAD_NAME.message,
   params: customIssueParams(BAD_NAME),
