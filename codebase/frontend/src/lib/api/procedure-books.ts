@@ -58,11 +58,17 @@ export function procedureBooksListQueryKey(params: ProcedureBookListParams) {
   return ["procedure-books", "list", params] as const;
 }
 
-/** 절차집을 고르는 자리(노드 설정 · 통계 필터 · 알림 규칙)의 목록. 백엔드 상한 100개를 이름순으로 한 번에 읽는다. */
-export const PROCEDURE_BOOK_OPTIONS_PARAMS: ProcedureBookListParams = {
+/** 고르는 자리의 목록을 읽을 때 한 페이지의 조건. 백엔드 상한인 100개씩 이름순으로 읽는다. */
+const PROCEDURE_BOOK_OPTIONS_PARAMS = {
   limit: 100,
   sort: "name",
   order: "asc",
+} satisfies ProcedureBookListParams;
+
+/** 절차집을 고르는 자리(노드 설정 · 통계 필터 · 알림 규칙)가 함께 쓰는 쿼리. 워크스페이스의 절차집이 모두 들어 있다. */
+export const procedureBookOptionsQuery = {
+  queryKey: ["procedure-books", "list", "options"] as const,
+  queryFn: () => procedureBooksApi.listOptions(),
 };
 
 /**
@@ -290,6 +296,24 @@ export const procedureBooksApi = {
       params: { ...rest, ...(search ? { search } : {}) },
     });
     return normalizePagedResponse<ProcedureBookSummary>(data, params.page ?? 1);
+  },
+
+  /**
+   * 워크스페이스의 절차집을 끝 페이지까지 읽는다. 읽는 동안 목록이 바뀌면 같은 절차집이 두 페이지에 걸쳐 올 수 있어
+   * id 로 겹친 것을 뺀다.
+   */
+  async listOptions(): Promise<{ items: ProcedureBookSummary[] }> {
+    const byId = new Map<string, ProcedureBookSummary>();
+    let totalPages = 1;
+    for (let page = 1; page <= totalPages; page += 1) {
+      const result = await procedureBooksApi.list({
+        ...PROCEDURE_BOOK_OPTIONS_PARAMS,
+        page,
+      });
+      result.items.forEach((book) => byId.set(book.id, book));
+      totalPages = result.totalPages;
+    }
+    return { items: [...byId.values()] };
   },
 
   async get(id: string): Promise<ProcedureBookDetail> {

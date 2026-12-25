@@ -60,6 +60,7 @@ export const statistics = {
   customRangeStart: "시작일",
   customRangeEnd: "종료일",
   customRangeApply: "적용",
+  baseTimezone: "기준 시간대: {{timezone}}. 이 시간대로 하루를 나눠요",
   changeVsPrev: "직전 기간 대비",
   tabRuns: "실행",
   tabSop: "SOP",

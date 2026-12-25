@@ -12,6 +12,7 @@ import {
 import { Execution } from '../executions/entities/execution.entity';
 import { LlmUsageLog } from '../llm/entities/llm-usage-log.entity';
 import { Workflow } from '../workflows/entities/workflow.entity';
+import { ProcedureBook } from '../sop/procedure-books/entities/procedure-book.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { WorkspacesService } from '../workspaces/workspaces.service';
 // 배럴(`sop/metrics`)은 스크립트만 가져온다(`sop-metrics-nest-boundary.spec.ts`).
@@ -47,7 +48,8 @@ const RUN_PATTERN_EVERY_5_MIN = '*/5 * * * *';
  *
  * Cooldown: a rule cannot re-fire while still within its own evaluation window
  * after a prior trigger. This prevents notification spam on persistent breaches
- * — the user gets one alert per window, not one per 5-min tick.
+ * — the user gets one alert per window, not one per 5-min tick. 평가가 겹칠 때는 발사 시각을 쓰는 조건부 UPDATE
+ * (`claimDispatch`)가 같은 조건을 다시 보고 하나만 통과시킨다.
  *
  * SOP 유형(NERV `CLE-OBS-NOTIFY-RULES` 「SOP 유형의 평가」)은 통계 화면 · 리포트 명령과 같은 계산
  * (`buildSopMetricsReport`)을 쓴다. 이 계산은 다른 유형의 집계보다 무거워서 재발사 억제 중인 규칙은 계산하지 않고
@@ -73,6 +75,8 @@ export class AlertsEvaluatorService extends WorkerHost implements OnModuleInit {
     private readonly queue: Queue<AlertsJobData>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    @InjectRepository(ProcedureBook)
+    private readonly procedureBookRepository: Repository<ProcedureBook>,
   ) {
     super();
   }
@@ -189,7 +193,7 @@ export class AlertsEvaluatorService extends WorkerHost implements OnModuleInit {
       status: 'failed',
     });
     const failed = await failedQb.getCount();
-    return (failed / total) * 100;
+    return percentOf(failed, total);
   }
 
   private async computeAvgDuration(
@@ -260,33 +264,96 @@ export class AlertsEvaluatorService extends WorkerHost implements OnModuleInit {
   }
 
   private async dispatchBreach(breach: BreachInfo, now: Date): Promise<number> {
-    const { rule } = breach;
+    const { rule, windowMs } = breach;
     const recipients = await this.workspacesService.findAdminUserIds(
       rule.workspaceId,
     );
     if (recipients.length === 0) return 0;
 
     const title = titleFor(rule.type);
-    const message = messageFor(breach);
+    const message = messageFor(breach, await this.targetLabel(rule));
     const channel: 'in_app' | 'email' | 'both' =
       rule.channel === 'email' ? 'both' : 'in_app';
 
-    await this.notificationsService.createMany(
-      recipients.map((userId) => ({
-        workspaceId: rule.workspaceId,
-        userId,
-        type: `alert_${rule.type}`,
-        title,
-        message,
-        resourceType: 'alert_rule',
-        resourceId: rule.id,
-        channel,
-      })),
-    );
-
-    // 규칙은 평가를 시작할 때 읽은 값이다. 통째로 저장하면 그 사이 사용자가 고친 값이 되돌아가고 지운 규칙이 다시 생긴다.
-    await this.ruleRepository.update(rule.id, { lastTriggeredAt: now });
+    if (!(await this.claimDispatch(rule.id, windowMs, now))) return 0;
+    try {
+      await this.notificationsService.createMany(
+        recipients.map((userId) => ({
+          workspaceId: rule.workspaceId,
+          userId,
+          type: `alert_${rule.type}`,
+          title,
+          message,
+          resourceType: 'alert_rule',
+          resourceId: rule.id,
+          channel,
+        })),
+      );
+    } catch (err) {
+      // 메일 발송 실패는 여기로 오지 않는다. `createMany` 는 알림 행을 저장하지 못했을 때만 던진다.
+      await this.releaseDispatch(rule, now);
+      throw err;
+    }
     return recipients.length;
+  }
+
+  /**
+   * 발사를 차지한다. 규칙을 읽은 뒤에 다른 평가가 먼저 보냈거나 규칙이 꺼지거나 지워졌으면 바뀌는 행이 없어 `false` 다.
+   * 발사 시각만 쓴다. 읽은 규칙을 통째로 저장하면 그 사이 사용자가 고친 값이 되돌아가고 지운 규칙이 다시 생긴다.
+   */
+  private async claimDispatch(
+    ruleId: string,
+    windowMs: number,
+    now: Date,
+  ): Promise<boolean> {
+    const { affected } = await this.ruleRepository
+      .createQueryBuilder()
+      .update()
+      .set({ lastTriggeredAt: now })
+      .where('id = :ruleId AND enabled = true', { ruleId })
+      .andWhere('(last_triggered_at IS NULL OR last_triggered_at <= :cutoff)', {
+        cutoff: new Date(now.getTime() - windowMs),
+      })
+      .execute();
+    return !!affected;
+  }
+
+  /** 알림을 저장하지 못했으면 발사 시각을 되돌려 다음 평가가 다시 보내게 한다. 그 사이 값이 또 바뀌었으면 두고 나온다. */
+  private async releaseDispatch(rule: AlertRule, now: Date): Promise<void> {
+    try {
+      await this.ruleRepository.update(
+        { id: rule.id, lastTriggeredAt: now },
+        { lastTriggeredAt: rule.lastTriggeredAt },
+      );
+    } catch (err) {
+      this.logger.error(
+        `Failed to restore last_triggered_at of rule ${rule.id}: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
+  }
+
+  /** 알림 문구에 적을 대상. 이름을 찾지 못하면 id 를 적는다. */
+  private async targetLabel(rule: AlertRule): Promise<string> {
+    const { workspaceId, workflowId, procedureBookId } = rule;
+    if (workflowId) {
+      const workflow = await this.workflowRepository.findOne({
+        where: { id: workflowId, workspaceId },
+        select: { id: true, name: true },
+      });
+      return workflow
+        ? `워크플로우 「${workflow.name}」`
+        : `워크플로우(${workflowId})`;
+    }
+    if (procedureBookId) {
+      const book = await this.procedureBookRepository.findOne({
+        where: { id: procedureBookId, workspaceId },
+        select: { id: true, name: true },
+      });
+      return book ? `절차집 「${book.name}」` : `절차집(${procedureBookId})`;
+    }
+    return '워크스페이스 전체';
   }
 }
 
@@ -307,8 +374,12 @@ function sopToolFailureRate(report: SopMetricsReport): number | null {
     failed += tool.failed;
   }
   if (calls < MIN_RATE_SAMPLES) return null;
-  // 100 을 먼저 곱한다. 나눈 뒤 곱하면 7/100 이 7.000000000000001 이 되어 임계치 7 과 같은 값이 초과로 보인다.
-  return (failed * 100) / calls;
+  return percentOf(failed, calls);
+}
+
+/** 100 을 먼저 곱한다. 나눈 뒤 곱하면 7/100 이 7.000000000000001 이 되어 임계치 7 과 같은 값이 초과로 보인다. */
+function percentOf(part: number, total: number): number {
+  return (part * 100) / total;
 }
 
 function titleFor(type: AlertRuleType): string {
@@ -326,13 +397,8 @@ function titleFor(type: AlertRuleType): string {
   }
 }
 
-function messageFor(breach: BreachInfo): string {
+function messageFor(breach: BreachInfo, scope: string): string {
   const { rule, observedValue } = breach;
-  const scope = rule.workflowId
-    ? `워크플로우(${rule.workflowId})`
-    : rule.procedureBookId
-      ? `절차집(${rule.procedureBookId})`
-      : '워크스페이스 전체';
   switch (rule.type) {
     case 'failure_rate':
       return `${scope} 최근 ${rule.window} 동안 실패율이 ${observedValue.toFixed(1)}% (임계값 ${rule.threshold}%)에 도달했습니다.`;

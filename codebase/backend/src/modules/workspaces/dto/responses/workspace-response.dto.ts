@@ -47,7 +47,7 @@ export class WorkspaceSettingsDto {
     required: false,
     example: 'Asia/Seoul',
     description:
-      '워크스페이스 기본 타임존(IANA). 스케줄 타임존 미지정 시 fallback (§2.2). 미설정 시 응답에서 생략.',
+      '워크스페이스 기본 타임존(IANA). 스케줄 타임존 미지정 시 기본값이며 통계도 이 시간대로 하루를 나눈다. 미설정 시 응답에서 생략.',
   })
   timezone?: string;
 

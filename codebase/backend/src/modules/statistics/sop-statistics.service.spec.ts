@@ -2,8 +2,10 @@ import { BadRequestException } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { CustomValidationPipe } from '../../common/pipes/validation.pipe';
 import { buildSopMetricsReport } from '../sop/metrics/sop-metrics-report';
+import type { WorkspacesService } from '../workspaces/workspaces.service';
 import { QuerySopStatisticsDto } from './dto/query-sop-statistics.dto';
 import { SopStatisticsService } from './sop-statistics.service';
+import { StatisticsDateRangeResolver } from './statistics-date-range';
 
 // 지표 계산은 `sop-metrics-report.spec.ts` 와 e2e 가 본다. 여기서는 조회 조건을 리포트 인자로 바꾸는 것만 본다.
 jest.mock('../sop/metrics/sop-metrics-report', () => ({
@@ -17,7 +19,13 @@ describe('SopStatisticsService.getReport', () => {
   const NOW = new Date('2026-12-25T00:00:00.000Z');
   const DAY_MS = 24 * 60 * 60 * 1000;
   const dataSource = { query: jest.fn() } as unknown as DataSource;
-  const service = new SopStatisticsService(dataSource);
+  const getWorkspaceTimezone = jest.fn();
+  const service = new SopStatisticsService(
+    dataSource,
+    new StatisticsDateRangeResolver({
+      getWorkspaceTimezone,
+    } as unknown as WorkspacesService),
+  );
   const report = { metricsVersion: 2 };
 
   /** 리포트 계산에 넘긴 인자 */
@@ -33,6 +41,8 @@ describe('SopStatisticsService.getReport', () => {
     jest.useFakeTimers({ now: NOW });
     buildReport.mockReset();
     buildReport.mockResolvedValue(report);
+    getWorkspaceTimezone.mockReset();
+    getWorkspaceTimezone.mockResolvedValue('Asia/Seoul');
   });
 
   afterEach(() => jest.useRealTimers());
@@ -55,14 +65,26 @@ describe('SopStatisticsService.getReport', () => {
     });
   });
 
-  it('사용자 지정 기간은 받은 시작 · 끝 시각을 그대로 쓴다', async () => {
+  it('시각까지 온 사용자 지정 기간은 받은 시작 · 끝 시각을 그대로 쓴다', async () => {
+    await service.getReport('ws-1', {
+      period: 'custom',
+      startDate: '2026-12-01T01:00:00Z',
+      endDate: '2026-12-10T02:00:00Z',
+    });
+    expect(args().from.toISOString()).toBe('2026-12-01T01:00:00.000Z');
+    expect(args().to.toISOString()).toBe('2026-12-10T02:00:00.000Z');
+  });
+
+  // 리포트 계산은 끝 시각을 뺀다. 그래서 다음 날 0시를 넘기면 종료일 당일이 모두 들어간다.
+  it('날짜만 온 사용자 지정 기간은 종료일 다음 날 0시까지다', async () => {
     await service.getReport('ws-1', {
       period: 'custom',
       startDate: '2026-12-01',
       endDate: '2026-12-10',
     });
-    expect(args().from.toISOString()).toBe('2026-12-01T00:00:00.000Z');
-    expect(args().to.toISOString()).toBe('2026-12-10T00:00:00.000Z');
+    expect(getWorkspaceTimezone).toHaveBeenCalledWith('ws-1');
+    expect(args().from.toISOString()).toBe('2026-11-30T15:00:00.000Z');
+    expect(args().to.toISOString()).toBe('2026-12-10T15:00:00.000Z');
   });
 
   it('사용자 지정 기간에 시작 시각이 없으면 끝 시각의 7일 전부터다', async () => {
@@ -70,9 +92,10 @@ describe('SopStatisticsService.getReport', () => {
       period: 'custom',
       endDate: '2026-12-10',
     });
-    const from = new Date('2026-12-10');
+    const to = new Date('2026-12-10T15:00:00.000Z');
+    const from = new Date(to);
     from.setDate(from.getDate() - 7);
-    expect(args()).toMatchObject({ from, to: new Date('2026-12-10') });
+    expect(args()).toMatchObject({ from, to });
   });
 
   // 실행 통계도 같은 요청을 거절하지 않고 0건으로 답한다. 빈 리포트가 나오는지는 e2e 가 본다.
@@ -85,8 +108,8 @@ describe('SopStatisticsService.getReport', () => {
       }),
     ).resolves.toBe(report);
     expect(args()).toMatchObject({
-      from: new Date('2026-12-10'),
-      to: new Date('2026-12-01'),
+      from: new Date('2026-12-09T15:00:00.000Z'),
+      to: new Date('2026-12-01T15:00:00.000Z'),
     });
   });
 
@@ -97,6 +120,35 @@ describe('SopStatisticsService.getReport', () => {
     });
     expect(args().bookId).toBe('book-1');
   });
+
+  // 두 날을 넣어 센 날 수로 잰다. 2026-10-03 부터 90일째가 2026-12-31 이다.
+  it.each([
+    ['Asia/Seoul', '2026-10-03', '2026-12-31'],
+    // 11월 1일이 25시간이라 길이는 90 × 24시간보다 한 시간 길다.
+    ['America/New_York', '2026-10-03', '2026-12-31'],
+  ])(
+    '날짜로 고른 90일은 계산한다: %s',
+    async (timezone, startDate, endDate) => {
+      getWorkspaceTimezone.mockResolvedValue(timezone);
+      await service.getReport('ws-1', { period: 'custom', startDate, endDate });
+      expect(buildReport).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    ['Asia/Seoul', '2026-10-02', '2026-12-31'],
+    // 3월 8일이 23시간이라 91일의 길이가 91 × 24시간보다 한 시간 짧다.
+    ['America/New_York', '2026-02-01', '2026-05-02'],
+  ])(
+    '날짜로 고른 91일은 400 이다: %s',
+    async (timezone, startDate, endDate) => {
+      getWorkspaceTimezone.mockResolvedValue(timezone);
+      await expect(
+        service.getReport('ws-1', { period: 'custom', startDate, endDate }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(buildReport).not.toHaveBeenCalled();
+    },
+  );
 
   it('사용자 지정 기간이 꼭 90일이면 계산한다', async () => {
     await service.getReport('ws-1', {

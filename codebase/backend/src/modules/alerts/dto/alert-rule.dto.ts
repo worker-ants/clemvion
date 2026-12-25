@@ -41,7 +41,7 @@ export class CreateAlertRuleDto {
   /** 임계값을 평가할 시간 윈도우 (ISO 8601 duration) */
   @ApiPropertyOptional({
     description:
-      '임계값을 평가할 시간 윈도우 (ISO 8601 duration). 지정하지 않으면 모듈 기본값을 사용합니다. SOP 유형은 최대 7일(P7D)이고 더 길면 400 입니다.',
+      '임계값을 평가할 시간 윈도우 (ISO 8601 duration). 지정하지 않으면 모듈 기본값을 사용합니다. 길이가 0 인 값(PT0S, P0D)은 400 입니다. SOP 유형은 최대 7일(P7D)이고 더 길면 400 입니다.',
     example: 'PT1H',
   })
   @IsOptional()
@@ -105,7 +105,7 @@ export class UpdateAlertRuleDto {
   /** 임계값을 평가할 시간 윈도우 (ISO 8601 duration) */
   @ApiPropertyOptional({
     description:
-      '임계값을 평가할 시간 윈도우 (ISO 8601 duration). SOP 유형의 규칙은 최대 7일(P7D)이고 더 길면 400 입니다.',
+      '임계값을 평가할 시간 윈도우 (ISO 8601 duration). 길이가 0 인 값(PT0S, P0D)은 400 입니다. SOP 유형의 규칙은 최대 7일(P7D)이고 더 길면 400 입니다.',
     example: 'PT30M',
   })
   @IsOptionalNonNull()

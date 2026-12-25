@@ -108,17 +108,29 @@ describe('AlertsEvaluatorService.run', () => {
   let notificationsService: { createMany: Mock; hasRecentByResource: Mock };
   let workspacesService: { findAdminUserIds: Mock };
   let queue: Record<string, Mock>;
+  let bookRepo: Record<string, Mock>;
+  /** 발사를 차지하는 조건부 UPDATE. 조건이 실제로 거르는지는 `alert-rule-dispatch.e2e-spec.ts` 가 본다. */
+  let claim: Record<'update' | 'set' | 'where' | 'andWhere' | 'execute', Mock>;
   const dataSource = { query: jest.fn() };
 
   beforeEach(() => {
     buildReport.mockReset();
+    claim = {
+      update: jest.fn(() => claim),
+      set: jest.fn(() => claim),
+      where: jest.fn(() => claim),
+      andWhere: jest.fn(() => claim),
+      execute: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
     ruleRepo = {
       find: jest.fn().mockResolvedValue([]),
       update: jest.fn().mockResolvedValue({ affected: 1 }),
+      createQueryBuilder: jest.fn(() => claim),
     };
     executionRepo = { createQueryBuilder: jest.fn() };
     llmUsageRepo = { createQueryBuilder: jest.fn() };
-    workflowRepo = {};
+    workflowRepo = { findOne: jest.fn().mockResolvedValue(null) };
+    bookRepo = { findOne: jest.fn().mockResolvedValue(null) };
     notificationsService = {
       createMany: jest.fn().mockResolvedValue(undefined),
       // W-75 — 후속 신규 메서드. 본 spec 은 직접 호출하지 않아도 NotificationsService
@@ -142,6 +154,7 @@ describe('AlertsEvaluatorService.run', () => {
       workspacesService as never,
       queue as never,
       dataSource as never,
+      bookRepo as never,
     );
   });
 
@@ -182,9 +195,142 @@ describe('AlertsEvaluatorService.run', () => {
     expect(entries).toHaveLength(2);
     expect(entries[0].type).toBe('alert_failure_rate');
     // 평가하는 동안 사용자가 고친 값을 덮지 않도록 발사 시각만 쓴다. 규칙이 지워졌으면 다시 만들지 않는다.
-    expect(ruleRepo.update).toHaveBeenCalledTimes(1);
-    expect(ruleRepo.update).toHaveBeenCalledWith('rule-1', {
+    expect(claim.execute).toHaveBeenCalledTimes(1);
+    expect(claim.set).toHaveBeenCalledWith({
       lastTriggeredAt: new Date('2026-04-16T00:00:00Z'),
+    });
+    expect(ruleRepo.update).not.toHaveBeenCalled();
+  });
+
+  // 7 / 100 * 100 은 7.000000000000001 이다. 100 을 먼저 곱하면 7 이다.
+  it('임계치와 정확히 같은 실행 실패율은 알리지 않는다', async () => {
+    ruleRepo.find.mockResolvedValue([
+      makeRule({ type: 'failure_rate', threshold: '7.0000' }),
+    ]);
+    executionRepo.createQueryBuilder.mockReturnValue(
+      createQbStub({ totalCount: 100, failedCount: 7 }),
+    );
+
+    expect(await evaluator.run(new Date('2026-04-16T00:00:00Z'))).toBe(0);
+    expect(notificationsService.createMany).not.toHaveBeenCalled();
+  });
+
+  // 근거: NERV `CLE-OBS-NOTIFY-RULES` 「알림 규칙 평가」의 발사 순서, REQ-NOTIFY-048.
+  describe('발사 순서', () => {
+    const NOW = new Date('2026-12-25T00:00:00Z');
+    const breached = (partial: Partial<AlertRule> = {}) => {
+      ruleRepo.find.mockResolvedValue([
+        makeRule({ type: 'duration', threshold: '1000', ...partial }),
+      ]);
+      executionRepo.createQueryBuilder.mockReturnValue(
+        createQbStub({ rawAvg: '2500' }),
+      );
+    };
+
+    it('발사를 차지한 뒤에 알림을 저장한다', async () => {
+      breached();
+      expect(await evaluator.run(NOW)).toBe(2);
+      expect(claim.execute.mock.invocationCallOrder[0]).toBeLessThan(
+        notificationsService.createMany.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('다른 평가가 먼저 차지했으면 보내지 않는다', async () => {
+      breached();
+      claim.execute.mockResolvedValue({ affected: 0 });
+      expect(await evaluator.run(NOW)).toBe(0);
+      expect(notificationsService.createMany).not.toHaveBeenCalled();
+      expect(ruleRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('수신자가 없으면 발사 시각을 쓰지 않는다', async () => {
+      breached();
+      workspacesService.findAdminUserIds.mockResolvedValue([]);
+      expect(await evaluator.run(NOW)).toBe(0);
+      expect(notificationsService.createMany).not.toHaveBeenCalled();
+      expect(claim.execute).not.toHaveBeenCalled();
+      expect(ruleRepo.update).not.toHaveBeenCalled();
+    });
+
+    it.each([null, new Date('2026-12-24T00:00:00Z')])(
+      '알림 저장이 실패하면 발사 시각을 차지하기 전 값(%s)으로 되돌린다',
+      async (lastTriggeredAt) => {
+        breached({ lastTriggeredAt });
+        notificationsService.createMany.mockRejectedValue(new Error('boom'));
+        expect(await evaluator.run(NOW)).toBe(0);
+        // 그 사이 다른 평가가 쓴 값은 건드리지 않도록 내가 쓴 시각일 때만 되돌린다
+        expect(ruleRepo.update).toHaveBeenCalledTimes(1);
+        expect(ruleRepo.update).toHaveBeenCalledWith(
+          { id: 'rule-1', lastTriggeredAt: NOW },
+          { lastTriggeredAt },
+        );
+      },
+    );
+
+    it('되돌리기까지 실패해도 다음 규칙은 평가한다', async () => {
+      ruleRepo.find.mockResolvedValue([
+        makeRule({ id: 'rule-bad', type: 'duration', threshold: '1000' }),
+        makeRule({ id: 'rule-good', type: 'duration', threshold: '1000' }),
+      ]);
+      executionRepo.createQueryBuilder.mockImplementation(() =>
+        createQbStub({ rawAvg: '2500' }),
+      );
+      notificationsService.createMany.mockRejectedValueOnce(new Error('boom'));
+      ruleRepo.update.mockRejectedValue(new Error('db down'));
+      expect(await evaluator.run(NOW)).toBe(2);
+      expect(notificationsService.createMany).toHaveBeenCalledTimes(2);
+    });
+
+    it('저장된 평가 기간 0 은 1시간으로 읽어 그동안 다시 보내지 않는다', async () => {
+      breached({
+        window: 'PT0S',
+        lastTriggeredAt: new Date(NOW.getTime() - 59 * 60 * 1000),
+      });
+      expect(await evaluator.run(NOW)).toBe(0);
+      expect(claim.execute).not.toHaveBeenCalled();
+    });
+  });
+
+  // 근거: NERV `CLE-OBS-NOTIFY-RULES` 「알림 규칙 평가」의 알림 문구의 대상.
+  describe('알림 문구의 대상', () => {
+    const NOW = new Date('2026-12-25T00:00:00Z');
+    const message = async (partial: Partial<AlertRule>) => {
+      ruleRepo.find.mockResolvedValue([
+        makeRule({ type: 'duration', threshold: '1000', ...partial }),
+      ]);
+      executionRepo.createQueryBuilder.mockReturnValue(
+        createQbStub({ rawAvg: '2500' }),
+      );
+      await evaluator.run(NOW);
+      return (
+        notificationsService.createMany.mock.calls[0][0] as {
+          message: string;
+        }[]
+      )[0].message;
+    };
+
+    it('워크플로우를 이름으로 적는다', async () => {
+      workflowRepo.findOne.mockResolvedValue({ id: 'wf-1', name: '환불 접수' });
+      const text = await message({ workflowId: 'wf-1' });
+      expect(text).toContain('워크플로우 「환불 접수」');
+      expect(text).not.toContain('wf-1');
+      expect(workflowRepo.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'wf-1', workspaceId: 'ws-1' },
+        }),
+      );
+    });
+
+    it('이름을 찾지 못하면 id 를 적는다', async () => {
+      expect(await message({ workflowId: 'wf-1' })).toContain(
+        '워크플로우(wf-1)',
+      );
+    });
+
+    it('대상이 없으면 이름을 조회하지 않는다', async () => {
+      expect(await message({})).toContain('워크스페이스 전체');
+      expect(workflowRepo.findOne).not.toHaveBeenCalled();
+      expect(bookRepo.findOne).not.toHaveBeenCalled();
     });
   });
 
@@ -312,9 +458,7 @@ describe('AlertsEvaluatorService.run', () => {
       expect(entry().message).toContain('PT1H');
       expect(entry().message).toContain('6건');
       expect(entry().message).toContain('임계값 0건');
-      expect(ruleRepo.update).toHaveBeenCalledWith('rule-1', {
-        lastTriggeredAt: NOW,
-      });
+      expect(claim.set).toHaveBeenCalledWith({ lastTriggeredAt: NOW });
     });
 
     it('위반이 0건이면 미판정이 있어도 알리지 않는다', async () => {
@@ -328,7 +472,7 @@ describe('AlertsEvaluatorService.run', () => {
       expect(notificationsService.createMany).not.toHaveBeenCalled();
     });
 
-    it('절차집으로 좁힌 규칙은 그 절차집만 집계하고 본문에 절차집 id 를 싣는다', async () => {
+    it('절차집으로 좁힌 규칙은 그 절차집만 집계하고 본문에 절차집 이름을 싣는다', async () => {
       ruleRepo.find.mockResolvedValue([
         makeRule({
           type: 'sop_violation',
@@ -337,13 +481,20 @@ describe('AlertsEvaluatorService.run', () => {
         }),
       ]);
       buildReport.mockResolvedValue(sopReport({ violations: [1, 0, 0] }));
+      bookRepo.findOne.mockResolvedValue({ id: 'book-1', name: '환불 절차' });
 
       expect(await evaluator.run(NOW)).toBe(2);
       expect(buildReport).toHaveBeenCalledWith(
         dataSource,
         expect.objectContaining({ bookId: 'book-1' }),
       );
-      expect(entry().message).toContain('절차집(book-1)');
+      expect(bookRepo.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'book-1', workspaceId: 'ws-1' },
+        }),
+      );
+      expect(entry().message).toContain('절차집 「환불 절차」');
+      expect(entry().message).not.toContain('book-1');
       expect(entry().message).not.toContain('워크스페이스 전체');
     });
 

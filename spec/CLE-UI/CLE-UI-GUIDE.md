@@ -2,19 +2,19 @@
 id: "CLE-UI-GUIDE"
 title: "사용자 가이드"
 type: "feature"
-version: 3
+version: 4
 status: "approved"
 requirements: ["REQ-GUIDE-001", "REQ-GUIDE-002", "REQ-GUIDE-003", "REQ-GUIDE-004", "REQ-GUIDE-005", "REQ-GUIDE-006", "REQ-GUIDE-007", "REQ-GUIDE-008", "REQ-GUIDE-009", "REQ-GUIDE-010", "REQ-GUIDE-011", "REQ-GUIDE-012", "REQ-GUIDE-013", "REQ-GUIDE-014", "REQ-GUIDE-015", "REQ-GUIDE-016", "REQ-GUIDE-017", "REQ-GUIDE-018", "REQ-GUIDE-019", "REQ-GUIDE-020", "REQ-GUIDE-021", "REQ-GUIDE-022", "REQ-GUIDE-023", "REQ-GUIDE-024", "REQ-GUIDE-025", "REQ-GUIDE-026", "REQ-GUIDE-027", "REQ-GUIDE-028", "REQ-GUIDE-029", "REQ-GUIDE-030", "REQ-GUIDE-031", "REQ-GUIDE-032", "REQ-GUIDE-033"]
 basis_superseded: false
 parent: "CLE-UI"
 ancestors: ["CLE-VISION", "CLE-UI"]
 area: "CLE-UI"
-content_hash: "500d0f317f83014eb5dcf12fc36a92a39a15bd868ebbfd21d5952034d88967f7"
+content_hash: "32738cd33624202d4e4c0b2170d665251dd0de0e0e0182da032f56252744601e"
 read_as: "approved_fallback"
-task: "CLE-T-VTA8KJ"
+task: "CLE-T-73JK04"
 source_paths: ["spec/2-navigation/13-user-guide.md", "spec/2-navigation/_product-overview.md"]
-mirror_sha256: "c6cfd61742db8d7cf3249d84af80918a5f5ea19cc862d0e6fcd3db5a1f50dd13"
-etag: "sha256-c9bc7ebfe94716baebad93a7143d9b638e47b8d2359edab813136b22aecbf84f"
+mirror_sha256: "95fad880fdfbdff58ce06e61d215e7bc500822bcaad0022d1c234be87993fbaa"
+etag: "sha256-f2b402e802ba9b61d0136c47835ad3865f56c67848fc3e2e116b443e45c13df6"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/13-user-guide.md` (전체), `spec/2-navigation/_product-overview.md` (§3.11 User Guide) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -96,9 +96,9 @@ etag: "sha256-c9bc7ebfe94716baebad93a7143d9b638e47b8d2359edab813136b22aecbf84f"
 | `02-nodes` | `overview` — 노드 개념 · `triggers` · `logic` · `flow` · `data` · `ai` · `integrations` · `presentation` — 카테고리별 노드 |
 | `03-workflow-editor` | `overview` — 에디터 개요(화면 구성·진입과 이탈·저장 모델·하위 페이지 목록) · `canvas-basics` — 캔버스 다루기(뷰포트·팔레트·노드 추가·미니맵) · `editing-nodes` — 노드 편집과 정리(선택·이동·복제·삭제·비활성화·상태 표시) · `connecting-nodes` — 노드 연결하기(포트·연결선 유효성·색상·낡은 연결 정리) · `settings-panel` — 노드 설정 패널(필드·표현식·JSON 모드·Use Default Output) · `containers-and-tools` — 컨테이너와 AI 에이전트 도구(그룹·중첩·설정 패널 기반 도구 연결) · `saving-and-sharing` — 저장·자동 저장·가져오기와 내보내기 · `keyboard-shortcuts` — 단축키 · `ai-assistant` — AI 어시스턴트 개요(UI·대화 루프·도구·세션·v1 한계·오류) · `ai-assistant-walkthrough` — AI 어시스턴트 직접 써 보기(자연어로 4노드 워크플로우 만들기) |
 | `04-expression-language` | `basics` — 표현식 기본 · `variables-and-context` — 변수와 컨텍스트 · `cheatsheet` — 요약 |
-| `05-run-and-debug` | `running-a-workflow` — 실행 방법 · `run-results` — 실행 내역 조회 · `error-handling` — 에러 처리 정책 · `version-history` — 버전 기록 · `validation-errors` — 그래프 검증 오류(저장 거부·경고) |
-| `06-integrations-and-config` | `integration-management` — 통합 관리 · `models` — 모델 설정(Chat·Embedding·Rerank) · `knowledge-base` — 지식 저장소 · `mcp-servers` — MCP 서버 통합 · `cafe24` · `discord` · `slack` · `telegram` · `makeshop` — 채널·서비스 연동 · `web-chat` — 웹채팅 위젯 · `web-chat-sdk` — 웹채팅 SDK 직접 통합 · `agent-memory` — 에이전트 메모리 |
-| `07-workspace-and-team` | `workspaces-and-members` — 개인·팀 워크스페이스, 멤버 초대, 공유 표시 · `security-2fa` — 2단계 인증(TOTP·Passkey) · `system-status` — 시스템 상태 · `password-and-sessions` — 비밀번호 변경과 세션 관리 |
+| `05-run-and-debug` | `running-a-workflow` — 실행 방법 · `run-results` — 실행 내역 조회 · `error-handling` — 에러 처리 정책 · `version-history` — 버전 기록 · `validation-errors` — 그래프 검증 오류(저장 거부·경고) · `statistics` — 실행 통계 보기 |
+| `06-integrations-and-config` | `integration-management` — 통합 관리 · `models` — 모델 설정(Chat·Embedding·Rerank) · `knowledge-base` — 지식 저장소 · `mcp-servers` — MCP 서버 통합 · `cafe24` · `discord` · `slack` · `telegram` · `makeshop` — 채널·서비스 연동 · `web-chat` — 웹채팅 위젯 · `web-chat-sdk` — 웹채팅 SDK 직접 통합 · `agent-memory` — 에이전트 메모리 · `procedure-books` — 절차집 |
+| `07-workspace-and-team` | `workspaces-and-members` — 개인·팀 워크스페이스, 멤버 초대, 공유 표시 · `security-2fa` — 2단계 인증(TOTP·Passkey) · `system-status` — 시스템 상태 · `password-and-sessions` — 비밀번호 변경과 세션 관리 · `notification-settings` — 알림 설정 |
 | `99-faq` | `faq` — 자주 묻는 질문. 늘 사이드바 맨 아래 |
 
 ## 라우트

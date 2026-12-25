@@ -1,11 +1,7 @@
 import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { downloadBlob } from "@/components/procedure-book/download-blob";
-import {
-  procedureBooksApi,
-  procedureBooksListQueryKey,
-  PROCEDURE_BOOK_OPTIONS_PARAMS,
-} from "@/lib/api/procedure-books";
+import { procedureBookOptionsQuery } from "@/lib/api/procedure-books";
 import { statisticsApi, type SopMetricsReport } from "@/lib/api/statistics";
 import { useT } from "@/lib/i18n";
 
@@ -33,15 +29,15 @@ export function useSopStatistics({
   const t = useT();
   const [bookId, setBookId] = useState("");
 
+  // 종료일 당일도 집계하므로 두 날을 넣어 센다.
   const rangeTooLong =
     !!range.startDate &&
     !!range.endDate &&
-    Date.parse(range.endDate) - Date.parse(range.startDate) >
-      SOP_MAX_RANGE_DAYS * DAY_MS;
+    (Date.parse(range.endDate) - Date.parse(range.startDate)) / DAY_MS + 1 >
+      SOP_MAX_RANGE_DAYS;
 
   const { data: books } = useQuery({
-    queryKey: procedureBooksListQueryKey(PROCEDURE_BOOK_OPTIONS_PARAMS),
-    queryFn: () => procedureBooksApi.list(PROCEDURE_BOOK_OPTIONS_PARAMS),
+    ...procedureBookOptionsQuery,
     staleTime: 60_000,
     enabled: active,
   });

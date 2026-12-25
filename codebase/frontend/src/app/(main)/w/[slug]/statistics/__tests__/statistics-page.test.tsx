@@ -20,10 +20,20 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 
+const { toastError, downloadBlobMock } = vi.hoisted(() => ({
+  toastError: vi.fn(),
+  downloadBlobMock: vi.fn(),
+}));
+vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
+vi.mock("@/components/procedure-book/download-blob", () => ({
+  downloadBlob: (...args: unknown[]) => downloadBlobMock(...args),
+}));
+
+const nav = vi.hoisted(() => ({ query: "" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/w/team/statistics",
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(nav.query),
   useParams: () => ({ slug: "team" }),
 }));
 
@@ -40,7 +50,9 @@ vi.mock("recharts", () => {
     XAxis: () => null,
     YAxis: () => null,
     CartesianGrid: () => null,
-    Tooltip: () => null,
+    // 파이 차트의 툴팁만 `formatter` 를 쓴다. 3건짜리 조각에 올린 것처럼 그 문구를 보인다.
+    Tooltip: ({ formatter }: { formatter?: (value: number) => string[] }) =>
+      formatter ? <span>{formatter(3)}</span> : null,
     Legend: () => null,
     PieChart: Passthrough,
     Pie: () => null,
@@ -49,6 +61,7 @@ vi.mock("recharts", () => {
 });
 
 import StatisticsPage from "../page";
+import { useWorkspaceStore } from "@/lib/stores/workspace-store";
 
 const SUMMARY = {
   totalExecutions: 120,
@@ -59,6 +72,14 @@ const SUMMARY = {
   avgDurationMs: 1200,
   totalExecutionsChangeRate: 20,
 };
+
+/** 지정한 주소만 다르게 답한다. 나머지는 `mockApi` 를 따른다. */
+function mockRoute(route: string, respond: () => Promise<unknown>) {
+  const base = apiGetMock.getMockImplementation()!;
+  apiGetMock.mockImplementation((url: string, ...rest: unknown[]) =>
+    url === route ? respond() : base(url, ...rest),
+  );
+}
 
 function mockApi(summary: Record<string, unknown> = SUMMARY) {
   apiGetMock.mockImplementation((url: string) => {
@@ -107,8 +128,12 @@ function summaryCalls() {
 describe("StatisticsPage", () => {
   beforeEach(() => {
     apiGetMock.mockReset();
+    toastError.mockReset();
+    downloadBlobMock.mockReset();
     cleanup();
+    nav.query = "";
     useLocaleStore.setState({ locale: "en" });
+    useWorkspaceStore.setState({ currentWorkspaceId: "ws-1" });
   });
 
   it("renders the Total Runs change indicator when a change rate is present", async () => {
@@ -190,6 +215,114 @@ describe("StatisticsPage", () => {
     },
   );
 
+  // 근거: NERV `CLE-OBS-STATS` REQ-STATS-018 · REQ-STATS-019.
+  describe("실행 탭의 내보내기", () => {
+    const chooseExport = async (label: string) => {
+      await renderPage();
+      await screen.findByText("120");
+      fireEvent.click(screen.getByRole("button", { name: /^export/i }));
+      fireEvent.click(await screen.findByText(label));
+    };
+
+    it.each([
+      ["csv", "Export as CSV"],
+      ["json", "Export as JSON"],
+    ])("%s 파일을 고른 기간으로 받는다", async (format, label) => {
+      mockApi();
+      mockRoute("/statistics/export", () => Promise.resolve({ data: "x" }));
+      await chooseExport(label);
+
+      await waitFor(() =>
+        expect(downloadBlobMock).toHaveBeenCalledWith(
+          expect.any(Blob),
+          `statistics-7d.${format}`,
+        ),
+      );
+      expect(apiGetMock).toHaveBeenCalledWith("/statistics/export", {
+        params: { period: "7d", format },
+        responseType: "blob",
+      });
+      expect(toastError).not.toHaveBeenCalled();
+    });
+
+    const typeRange = () => {
+      fireEvent.change(screen.getByLabelText(/start date/i), {
+        target: { value: "2026-05-01" },
+      });
+      fireEvent.change(screen.getByLabelText(/end date/i), {
+        target: { value: "2026-05-15" },
+      });
+    };
+
+    it("사용자 지정 기간은 적용한 뒤에만 받는다", async () => {
+      mockApi();
+      mockRoute("/statistics/export", () => Promise.resolve({ data: "x" }));
+      await renderPage();
+      await screen.findByText("120");
+      const exportButton = () => screen.getByRole("button", { name: /^export/i });
+
+      fireEvent.click(screen.getByRole("button", { name: /^custom$/i }));
+      expect(exportButton()).toBeDisabled();
+      // 꺼진 버튼은 `pointer-events: none` 이라 브라우저에서는 감싼 요소가 클릭을 받는다.
+      fireEvent.click(exportButton().parentElement!);
+      expect(screen.queryByText("Export as CSV")).not.toBeInTheDocument();
+
+      typeRange();
+      // 날짜를 넣기만 하고 적용하지 않았으면 아직 꺼져 있다.
+      expect(exportButton()).toBeDisabled();
+
+      fireEvent.click(screen.getByRole("button", { name: /apply/i }));
+      fireEvent.click(exportButton());
+      fireEvent.click(await screen.findByText("Export as CSV"));
+
+      await waitFor(() =>
+        expect(downloadBlobMock).toHaveBeenCalledWith(
+          expect.any(Blob),
+          "statistics-custom.csv",
+        ),
+      );
+      expect(apiGetMock).toHaveBeenCalledWith("/statistics/export", {
+        params: {
+          period: "custom",
+          format: "csv",
+          startDate: "2026-05-01",
+          endDate: "2026-05-15",
+        },
+        responseType: "blob",
+      });
+    });
+
+    it("메뉴를 연 채 사용자 지정을 고르면 메뉴를 닫는다", async () => {
+      mockApi();
+      await renderPage();
+      await screen.findByText("120");
+      fireEvent.click(screen.getByRole("button", { name: /^export/i }));
+      await screen.findByText("Export as CSV");
+
+      // 키보드로 고르면 바깥을 누른 것이 아니라 메뉴가 닫히지 않는다.
+      fireEvent.click(screen.getByRole("button", { name: /^custom$/i }));
+      expect(screen.queryByText("Export as CSV")).not.toBeInTheDocument();
+
+      // 적용한 뒤에 저절로 다시 열리지 않는다.
+      typeRange();
+      fireEvent.click(screen.getByRole("button", { name: /apply/i }));
+      expect(screen.getByRole("button", { name: /^export/i })).toBeEnabled();
+      expect(screen.queryByText("Export as CSV")).not.toBeInTheDocument();
+    });
+
+    it("실패하면 알리고 파일을 저장하지 않는다", async () => {
+      mockApi();
+      mockRoute("/statistics/export", () => Promise.reject(new Error("400")));
+      await chooseExport("Export as CSV");
+
+      await waitFor(() =>
+        expect(toastError).toHaveBeenCalledWith("Export failed"),
+      );
+      expect(toastError).toHaveBeenCalledTimes(1);
+      expect(downloadBlobMock).not.toHaveBeenCalled();
+    });
+  });
+
   it("omits the change indicator when change rate is null", async () => {
     mockApi({ ...SUMMARY, totalExecutionsChangeRate: null });
     await renderPage();
@@ -260,5 +393,80 @@ describe("StatisticsPage", () => {
         "custom",
     );
     expect(customQueries).toHaveLength(0);
+  });
+
+  // 근거: NERV `CLE-OBS-STATS` REQ-STATS-033. 서버가 하루를 나누는 시간대와 같은 규칙으로 고른다.
+  describe.each([
+    ["실행 탭", ""],
+    ["SOP 탭", "tab=sop"],
+  ])("기준 시간대 (%s)", (_, query) => {
+    const settings = (timezone?: string) =>
+      mockRoute("/workspaces/ws-1/settings", () =>
+        Promise.resolve({
+          data: { data: { interactionAllowedOrigins: [], timezone } },
+        }),
+      );
+
+    beforeEach(() => {
+      nav.query = query;
+      mockApi();
+      // SOP 리포트의 내용은 `statistics-sop-tab.test.tsx` 가 본다.
+      mockRoute("/statistics/sop", () => Promise.reject(new Error("500")));
+    });
+
+    it.each([
+      ["워크스페이스 시간대", "America/New_York", "America/New_York"],
+      ["값이 없으면 제품 기본 시간대", undefined, "Asia/Seoul"],
+      ["올바르지 않으면 제품 기본 시간대", "Mars/Base", "Asia/Seoul"],
+    ])("%s", async (_case, timezone, shown) => {
+      settings(timezone);
+      await renderPage();
+      expect(
+        await screen.findByText(
+          `Time zone: ${shown}. Days are counted in this time zone.`,
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("설정을 읽지 못하면 시간대를 짐작해 보이지 않는다", async () => {
+      mockRoute("/workspaces/ws-1/settings", () =>
+        Promise.reject(new Error("500")),
+      );
+      await renderPage();
+      await waitFor(() =>
+        expect(apiGetMock).toHaveBeenCalledWith("/workspaces/ws-1/settings"),
+      );
+      expect(screen.queryByText(/Time zone:/)).not.toBeInTheDocument();
+    });
+  });
+
+  it.each([
+    ["ko", "오류가 없어요"],
+    ["en", "No errors"],
+  ] as const)("오류 분포의 빈 상태를 화면 언어로 보인다 (%s)", async (locale, text) => {
+    useLocaleStore.setState({ locale });
+    mockApi();
+    await renderPage();
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryByText("No errors recorded")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["ko", "3건의 오류"],
+    ["en", "3 errors"],
+  ] as const)("오류 분포의 툴팁을 화면 언어로 보인다 (%s)", async (locale, text) => {
+    useLocaleStore.setState({ locale });
+    mockApi();
+    mockRoute("/statistics/errors", () =>
+      Promise.resolve({
+        data: {
+          data: [
+            { workflowId: "wf-1", workflowName: "Flow A", errorCount: 3 },
+          ],
+        },
+      }),
+    );
+    await renderPage();
+    expect(await screen.findByText(text)).toBeInTheDocument();
   });
 });
