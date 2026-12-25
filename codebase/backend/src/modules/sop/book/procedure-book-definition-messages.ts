@@ -1,3 +1,5 @@
+import { fillTemplate, type PlaceholderName } from './message-template';
+
 /**
  * 정의 형식 에러의 코드와 영문 문장 표. 근거: NERV `CLE-SOP-BOOK-UI-API` 「정의 형식 에러 항목」 ·
  * `CLE-UI-I18N-BACKEND` 규칙 3.
@@ -71,11 +73,6 @@ export interface DefinitionErrorText {
   params?: DefinitionErrorParams;
 }
 
-type PlaceholderName<Template extends string> =
-  Template extends `${string}{{${infer Name}}}${infer Rest}`
-    ? Name | PlaceholderName<Rest>
-    : never;
-
 type ParamsOf<Code extends ProcedureBookDefinitionErrorCode> = Record<
   PlaceholderName<(typeof PROCEDURE_BOOK_DEFINITION_MESSAGES)[Code]>,
   string | number
@@ -95,11 +92,7 @@ export function definitionErrorText<
   const params = args[0] as DefinitionErrorParams | undefined;
   const template: string = PROCEDURE_BOOK_DEFINITION_MESSAGES[code];
   if (params === undefined) return { code, message: template };
-  // 치환을 함수로 해서 끼운 값 안의 `$&` · `{{…}}` 를 다시 풀지 않는다.
-  const message = template.replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
-    String(params[name]),
-  );
-  return { code, message, params };
+  return { code, message: fillTemplate(template, params), params };
 }
 
 /** zod 사용자 검사(`refine` · `addIssue`)의 `params` 에 에러 설명을 실을 때 쓰는 이름 */

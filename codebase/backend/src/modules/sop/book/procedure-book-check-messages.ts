@@ -1,3 +1,5 @@
+import { fillTemplate, type PlaceholderName } from './message-template';
+
 /**
  * 승인 검증이 내는 설명의 영문 표. 근거: NERV `CLE-SOP-BOOK-CHECK` 「결과 형식」 · `CLE-UI-I18N-BACKEND` 규칙 3.
  *
@@ -288,12 +290,6 @@ export type CheckMessageKeyOf<Code extends string> = Extract<
   Code | `${Code}:${string}`
 >;
 
-/** 문장 틀에 적은 자리 이름 */
-type PlaceholderName<Template extends string> =
-  Template extends `${string}{{${infer Name}}}${infer Rest}`
-    ? Name | PlaceholderName<Rest>
-    : never;
-
 /** 문장에 끼울 값. 틀에 적은 이름이 하나라도 빠지면 컴파일되지 않는다. */
 export type CheckMessageParams<Key extends ProcedureBookCheckMessageKey> =
   Record<
@@ -313,9 +309,5 @@ export function formatCheckMessage<Key extends ProcedureBookCheckMessageKey>(
   key: Key,
   params: CheckMessageParams<Key>,
 ): string {
-  const values: Readonly<Record<string, string | number>> = params;
-  return PROCEDURE_BOOK_CHECK_MESSAGES[key].replace(
-    /\{\{(\w+)\}\}/g,
-    (_placeholder, name: string) => String(values[name]),
-  );
+  return fillTemplate(PROCEDURE_BOOK_CHECK_MESSAGES[key], params);
 }
