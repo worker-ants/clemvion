@@ -35,6 +35,107 @@ function importErrors(files: ProcedureBookYamlFile[]) {
   return result.errors;
 }
 
+describe('importProcedureBookYaml — 에러의 한도', () => {
+  const failedImport = (files: ProcedureBookYamlFile[]) => {
+    const result = importProcedureBookYaml(files);
+    if (result.ok) throw new Error('expected import errors');
+    return result;
+  };
+  /** 사용자 정의 태그가 `count` 개 있는 파일 */
+  const tagged = (name: string, count: number) =>
+    file(name, [
+      'formatVersion: 1',
+      'guides:',
+      ...Array.from({ length: count }, () => '  - !custom a'),
+    ]);
+  const summary = (result: ReturnType<typeof failedImport>) => ({
+    shown: result.errors.length,
+    totalErrors: result.totalErrors,
+    totalErrorsExact: result.totalErrorsExact,
+  });
+
+  it('한도까지는 여러 파일의 에러를 모두 싣는다', () => {
+    const result = failedImport([tagged('a.yaml', 150), tagged('b.yaml', 50)]);
+    expect(summary(result)).toEqual({
+      shown: 200,
+      totalErrors: 200,
+      totalErrorsExact: true,
+    });
+    expect(result.errors.at(-1)).toMatchObject({ file: 'b.yaml', line: 52 });
+  });
+
+  it('YAML 노드를 보다가 한도를 넘으면 뒤 파일까지 읽지 않고 그 수 이상이라고 알린다', () => {
+    const result = failedImport([
+      tagged('a.yaml', 150),
+      tagged('b.yaml', 90),
+      // 읽었으면 문법 에러가 하나 더 세어진다.
+      file('c.yaml', ['procedures: [']),
+    ]);
+    expect(summary(result)).toEqual({
+      shown: 200,
+      totalErrors: 201,
+      totalErrorsExact: false,
+    });
+    expect(result.errors[150]).toMatchObject({ file: 'b.yaml', line: 3 });
+  });
+
+  it('YAML 문법 에러도 한도를 넘으면 멈춘다', () => {
+    const result = failedImport([
+      file(
+        'a.yaml',
+        Array.from({ length: 230 }, () => 'tools: []'),
+      ),
+    ]);
+    expect(summary(result)).toEqual({
+      shown: 200,
+      totalErrors: 201,
+      totalErrorsExact: false,
+    });
+  });
+
+  it('두 파일에 같은 최상위 키가 많으면 앞에서부터 싣고 모두 센다', () => {
+    const keys = Array.from({ length: 230 }, (_, index) => `extra${index}: 1`);
+    const result = failedImport([file('a.yaml', keys), file('b.yaml', keys)]);
+    expect(summary(result)).toEqual({
+      shown: 200,
+      totalErrors: 230,
+      totalErrorsExact: true,
+    });
+  });
+
+  it('구조 에러도 앞에서부터 싣고 모두 센다', () => {
+    const result = failedImport([
+      file('a.yaml', [
+        'formatVersion: 1',
+        ...Array.from({ length: 230 }, (_, index) => `extra${index}: 1`),
+      ]),
+    ]);
+    expect(summary(result)).toEqual({
+      shown: 200,
+      totalErrors: 230,
+      totalErrorsExact: true,
+    });
+    expect(result.errors[199]).toMatchObject({ path: 'extra199', line: 201 });
+  });
+
+  it('긴 경로를 잘라도 줄과 열은 원래 자리다', () => {
+    const key = 'k'.repeat(1_001);
+    const result = failedImport([
+      file('a.yaml', ['formatVersion: 1', `${key}: 1`]),
+    ]);
+    expect(result.errors).toEqual([
+      {
+        file: 'a.yaml',
+        line: 2,
+        column: 1,
+        path: `${'k'.repeat(999)}…`,
+        pathTruncated: true,
+        ...definitionErrorText('unknown-key'),
+      },
+    ]);
+  });
+});
+
 describe('importProcedureBookYaml — clemvion 형식', () => {
   it('파일들의 최상위 키를 합쳐 정규형으로 만든다', () => {
     const result = importOk([

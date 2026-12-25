@@ -1,10 +1,12 @@
 import {
   type DefinitionIssue,
   type DefinitionPath,
-  formatDefinitionPath,
   issuesFromZod,
-  type ProcedureBookDefinitionErrorItem,
+  pathFields,
+  type ProcedureBookDefinitionErrorList,
+  toErrorList,
 } from './procedure-book-errors';
+import { LimitedErrors } from './procedure-book-error-limits';
 import { definitionErrorText } from './procedure-book-definition-messages';
 import {
   PROCEDURE_BOOK_FORMAT_VERSION,
@@ -29,18 +31,27 @@ const FORBIDDEN_KEY = '__proto__';
 
 export type DefinitionStructureResult =
   | { ok: true; definition: ProcedureBookDefinition }
-  | { ok: false; issues: DefinitionIssue[] };
+  | {
+      ok: false;
+      issues: LimitedErrors<DefinitionIssue>;
+      /** 검사를 끝까지 했는가 */
+      exact: boolean;
+    };
 
 export type NormalizeProcedureBookResult =
   | { ok: true; definition: ProcedureBookDefinition }
-  | { ok: false; errors: ProcedureBookDefinitionErrorItem[] };
+  | ({ ok: false } & ProcedureBookDefinitionErrorList);
 
 /**
  * zod 에 넘기기 전에 값의 모양을 본다. 순환 참조(YAML 별칭이 자기 조상을 가리킬 때), 지나친 중첩,
- * 지나치게 많은 값, `__proto__` 키를 찾는다. 하나라도 있으면 구조 검사를 돌리지 않는다.
+ * 지나치게 많은 값, `__proto__` 키를 찾는다. 하나라도 있으면 구조 검사를 돌리지 않는다. 에러가 한도를 넘으면 멈춘다.
  */
-function precheck(input: unknown): DefinitionIssue[] {
-  const issues: DefinitionIssue[] = [];
+function precheck(input: unknown): {
+  issues: LimitedErrors<DefinitionIssue>;
+  /** 값을 끝까지 돌았는가 */
+  exact: boolean;
+} {
+  const issues = new LimitedErrors<DefinitionIssue>();
   const ancestors = new Set<object>();
   let valueCount = 0;
   let tooMany = false;
@@ -49,32 +60,32 @@ function precheck(input: unknown): DefinitionIssue[] {
   const here = (): DefinitionPath => [...stack];
 
   const walk = (value: unknown, depth: number): void => {
-    if (tooMany) return;
+    if (tooMany || issues.isOver) return;
     valueCount += 1;
     if (valueCount > MAX_VALUE_COUNT) {
       // 한도를 넘긴 자리를 알린다. YAML 이면 그 자리를 따라가 펼침이 시작된 별칭 근처를 짚는다.
       tooMany = true;
-      issues.push({
+      issues.add(() => ({
         path: here(),
         text: definitionErrorText('too-many-values', {
           max: MAX_VALUE_COUNT.toLocaleString('en-US'),
         }),
-      });
+      }));
       return;
     }
     if (value === null || typeof value !== 'object') return;
     if (ancestors.has(value)) {
-      issues.push({
+      issues.add(() => ({
         path: here(),
         text: definitionErrorText('self-reference'),
-      });
+      }));
       return;
     }
     if (depth > MAX_NESTING_DEPTH) {
-      issues.push({
+      issues.add(() => ({
         path: here(),
         text: definitionErrorText('too-deep', { max: MAX_NESTING_DEPTH }),
-      });
+      }));
       return;
     }
     ancestors.add(value);
@@ -87,11 +98,11 @@ function precheck(input: unknown): DefinitionIssue[] {
     } else {
       for (const [key, child] of Object.entries(value)) {
         if (key === FORBIDDEN_KEY) {
-          issues.push({
+          issues.add(() => ({
             path: [...here(), key],
             text: definitionErrorText('forbidden-key', { key: FORBIDDEN_KEY }),
             atKey: true,
-          });
+          }));
           continue;
         }
         stack.push(key);
@@ -103,7 +114,7 @@ function precheck(input: unknown): DefinitionIssue[] {
   };
 
   walk(input, 0);
-  return issues;
+  return { issues, exact: !tooMany && !issues.isOver };
 }
 
 /**
@@ -113,13 +124,12 @@ function precheck(input: unknown): DefinitionIssue[] {
 export function checkDefinitionStructure(
   input: unknown,
 ): DefinitionStructureResult {
-  const preIssues = precheck(input);
-  if (preIssues.length > 0) {
-    return { ok: false, issues: preIssues };
-  }
+  const before = precheck(input);
+  if (before.issues.total > 0) return { ok: false, ...before };
   const parsed = procedureBookDefinitionSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, issues: issuesFromZod(parsed.error.issues, input) };
+    const issues = issuesFromZod(parsed.error.issues, input);
+    return { ok: false, issues, exact: true };
   }
   return { ok: true, definition: parsed.data };
 }
@@ -129,6 +139,7 @@ export function checkDefinitionStructure(
  *
  * - 구조가 틀리면 `errors` 를 돌려준다. 호출자는 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 의 `details.errors` 로 싣는다.
  *   JSON 에는 파일과 줄이 없어서 `path` 와 설명(`code` · `message` · `params`)만 있다.
+ * - `errors` 는 한도까지만 싣고 찾은 수는 `totalErrors` 로 준다.
  * - 정규형은 다시 넣어도 그대로 나온다.
  */
 export function normalizeProcedureBookDefinition(
@@ -136,13 +147,12 @@ export function normalizeProcedureBookDefinition(
 ): NormalizeProcedureBookResult {
   const result = checkDefinitionStructure(input);
   if (!result.ok) {
-    return {
-      ok: false,
-      errors: result.issues.map((issue) => ({
-        path: formatDefinitionPath(issue.path),
-        ...issue.text,
-      })),
-    };
+    const { issues, exact } = result;
+    const errors = issues.items.map((issue) => ({
+      ...pathFields(issue.path),
+      ...issue.text,
+    }));
+    return { ok: false, ...toErrorList(issues, errors, exact) };
   }
   return { ok: true, definition: result.definition };
 }

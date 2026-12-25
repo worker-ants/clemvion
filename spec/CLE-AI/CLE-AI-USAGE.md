@@ -2,19 +2,19 @@
 id: "CLE-AI-USAGE"
 title: "LLM 사용량 기록"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "9889c3c7c43e201e93bbee8e716c917bcdbaa4a17d4c5e29edfe089fd61656fd"
-read_as: "approved_fallback"
-task: "CLE-T-4ZCVS4"
+content_hash: "872920d355f86107d342e5084c7432cccce442a504412b2505c67f3d0ed089fa"
+read_as: "approved"
+task: null
 source_paths: ["spec/1-data-model.md", "spec/data-flow/7-llm-usage.md"]
-mirror_sha256: "dc3dd6b50c8b1d97371dde9d3f2b733184e48a1f315b49cf0fbdae89b0c89c8f"
-etag: "sha256-110df568302e4581f4e92767566fd7a98a76e69065b5a58c29a3d615a3f1ef64"
+mirror_sha256: "94ae9978ae1ce45cb696ef664fdc8ca5ac78fc196dbcb7c933e2528040574af0"
+etag: "sha256-680a97c9b95c7b1bcd374680f1cf137cc6130642d14f60f1053972c4d9d19d1c"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/7-llm-usage.md`, `spec/1-data-model.md` (§2.16 ModelConfig, §2.24 LlmUsageLog) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -200,7 +200,7 @@ Chat 계열(사용량 적재):
 | RAG 검색 query 임베딩(`knowledge-base/search/rag-search.service.ts`, 두 곳) | `query` | 그 지식 저장소(그룹)가 청크 임베딩에 쓴 설정. 차원 불일치를 막는다 |
 | 에이전트 메모리 저장·회수(`agent-memory/agent-memory.service.ts`) | 저장 `document` / 회수 `query` | 정의가 갈린다. [에이전트 메모리 §미결 사항](CLE-AI-MEMORY.md#미결-사항) 참조 |
 | 절차집 승인의 개념 · 진입 절차 · 안내 문서 임베딩 | `document` | 워크스페이스 기본 Embedding 설정. 벡터를 그 설정 ID · 모델과 함께 승인 버전에 저장한다([절차집 「임베딩 저장」](../CLE-SOP/CLE-SOP-BOOK.md#임베딩-저장)) |
-| SOP 턴 처리의 고객 메시지 임베딩 | `query` | 승인 버전에 기록한 Embedding 설정. 개념이나 진입 절차 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT` 를 넘을 때만 부른다([후보 절차 검색](../CLE-SOP/CLE-SOP-TURN-CASE.md#후보-절차-검색-2단계)) |
+| SOP 턴 처리의 고객 메시지 임베딩 | `query` | 승인 버전에 기록한 Embedding 설정. 개념이나 진입 절차 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT` 를 넘을 때만 부른다([후보 절차 검색](../CLE-SOP/CLE-SOP-TURN-CASE-SELECT.md#후보-절차-검색-2단계)) |
 | SOP 도구 실행기의 안내 문서 검색어 임베딩 | `query` | 승인 버전에 기록한 Embedding 설정. 검색어 앞 1,000자만 쓰고 벡터는 저장하지 않는다([안내 문서 임베딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#안내-문서-임베딩)) |
 
 ### 사용량 귀속 현황

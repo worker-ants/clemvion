@@ -2,15 +2,15 @@
 
 import { AlertCircle } from "lucide-react";
 import { useT } from "@/lib/i18n";
-import type { ProcedureBookDefinitionError } from "@/lib/api/procedure-books";
+import type { ProcedureBookDefinitionErrors } from "@/lib/api/procedure-books";
 import { translateProcedureBookDefinitionError } from "@/lib/i18n/procedure-book-definition-labels";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 
 /**
  * 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 의 `details.errors` 목록. 파일 · 줄 · 열 · 정의 안 경로를
- * 보인다(CLE-SOP-BOOK-UI 「가져오기와 내보내기」). 설명은 화면 언어로 보인다.
+ * 보인다(CLE-SOP-BOOK-UI 「가져오기와 내보내기」). 설명은 화면 언어로 보인다. 서버가 일부만 실었으면 전체 수를 함께 알린다.
  */
-export function DefinitionErrorList({ errors }: { errors: ProcedureBookDefinitionError[] }) {
+export function DefinitionErrorList({ errors, totalErrors, totalErrorsExact }: ProcedureBookDefinitionErrors) {
   const t = useT();
   const locale = useLocaleStore((s) => s.locale);
   return (
@@ -22,6 +22,16 @@ export function DefinitionErrorList({ errors }: { errors: ProcedureBookDefinitio
         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
         {t("procedureBooks.definitionErrors.title")}
       </p>
+      {totalErrors > errors.length && (
+        <p className="text-xs">
+          {t(
+            totalErrorsExact
+              ? "procedureBooks.definitionErrors.truncated"
+              : "procedureBooks.definitionErrors.truncatedAtLeast",
+            { shown: errors.length, total: totalErrors },
+          )}
+        </p>
+      )}
       <ul className="max-h-60 space-y-1.5 overflow-y-auto" data-testid="definition-errors">
         {errors.map((error, index) => (
           <li key={index} className="text-xs">

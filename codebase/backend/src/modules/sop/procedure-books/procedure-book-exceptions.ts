@@ -13,7 +13,7 @@ import {
   PROCEDURE_BOOK_IMPORT_TIMEOUT,
   PROCEDURE_BOOK_REVISION_CONFLICT,
   type ProcedureBookCheckResult,
-  type ProcedureBookDefinitionErrorItem,
+  type ProcedureBookDefinitionErrorList,
 } from '../book';
 
 // 절차집 API 가 던지는 예외 팩토리. 응답을 만드는 순수 함수 모음(presenter)과 나눠 둔다.
@@ -44,14 +44,19 @@ export function revisionConflict(currentRevision: number): ConflictException {
   });
 }
 
-/** 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 와 틀린 위치 목록(`details.errors`). 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-007. */
-export function definitionInvalid(
-  errors: ProcedureBookDefinitionErrorItem[],
-): BadRequestException {
+/**
+ * 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 와 틀린 위치 목록(`details.errors`). 목록은 한도까지만 있고 찾은 수는
+ * `details.totalErrors` 다. 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-007, `CLE-SOP-BOOK-UI-API` 「정의 형식 에러의 한도」.
+ */
+export function definitionInvalid({
+  errors,
+  totalErrors,
+  totalErrorsExact,
+}: ProcedureBookDefinitionErrorList): BadRequestException {
   return new BadRequestException({
     code: PROCEDURE_BOOK_DEFINITION_INVALID,
     message: 'Procedure book definition is invalid',
-    details: { errors },
+    details: { errors, totalErrors, totalErrorsExact },
   });
 }
 

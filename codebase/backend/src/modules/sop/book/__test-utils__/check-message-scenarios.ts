@@ -297,6 +297,20 @@ const NEEDS: BookInput = {
           'ask',
         ]),
         asked: need([{ api: 'orders.list', path: 'code' }, 'ask']),
+        listedAndRead: need([
+          { api: 'orders.list', select: true, pick: 'code' },
+          { api: 'orders.list', path: 'code' },
+          'ask',
+        ]),
+        emptyDefault: need(['default'], { default: '' }),
+        numberDefault: need(['default'], {
+          type: { kind: 'number' },
+          default: '1e3',
+        }),
+        enumDefault: need(['default'], {
+          type: { kind: 'enum', values: ['A'] },
+          default: 'B',
+        }),
         unfillable: need(['ask']),
         memo: need(['compose'], {
           compose: { from: ['conversation', 'unknownSource'] },

@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "045c44e80b78bcc556c90de441f3aa0af324a0fbf4316f62341563e2e48eb7ad"
-read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+content_hash: "8275a4d2bc366c42aa5f74ae5dd1914ec74d59b27dc9b4a04a2bd75d24144473"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "2a6b64d6b31fd5091f17ee28484318ec699acfc9c95111f41a010706c2a3d466"
-etag: "sha256-6fcd8a6f0628b0bebd999ffd702c3ed569fe0d9f8e79e57ecff4b213e742f4a8"
+mirror_sha256: "96f1510066a57273c138654a69398548552feddb075662bc0fdc2e78b436c059"
+etag: "sha256-0669428e8672f1df28ba97c35ca3cfc3efaae0c678c4d42d7ea55f2d5c80b0bb"
 ---
 ## 개요
 
@@ -92,7 +92,7 @@ sequenceDiagram
 | `principal` | 엔진이 같은 이름의 필드로 넘긴 `{ userId, method, source }`. 넘기지 않았으면 없음 |
 | `identity` | 엔진이 같은 이름의 필드로 넘긴 실행 입력의 `identity`. 검증 실패의 `reason` 까지 그대로이고 없으면 `null`. runner 는 [`turn_start` 추적](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)에만 싣는다 |
 | `connections` | 노드 설정의 연결 맵. 서비스 유형마다 `{ integrationId, fromExpression: false }` 로 넘긴다. 연결 필드는 리터럴만 받으므로 `fromExpression` 은 늘 false 다. Cafe24 연결에는 연결 행의 평문 `mall_id` 열([통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md))을 `mallId` 로 더한다. 열이 비었으면 `mallId` 를 넣지 않고 실행기가 대조할 때 막는다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)). 매 턴 다시 읽고 자격 증명은 풀지 않는다. 타입은 [SOP 도구 실행기 입력](../CLE-SOP/CLE-SOP-TOOL-IFACE.md#입력)이 정한다 |
-| `limits` | 노드 설정 셋(`maxTransitionsPerTurn` · `maxTurns` · `toolTimeoutSec`)과 서버 설정 `SOP_*` |
+| `limits` | 노드 설정 셋(`maxTransitionsPerTurn` · `maxTurns` · `toolTimeoutSec`)과 서버 설정 여덟(`SOP_MAX_LLM_CALLS_PER_TURN` · `SOP_MAX_LLM_CALLS_PER_SESSION` · `SOP_MAX_REENTRIES` · `SOP_MAX_REASKS` · `SOP_MAX_ACTIVE_CASES` · `SOP_CANDIDATE_CLASSIFY_LIMIT` · `SOP_RELATION_MAX_HOPS` · `SOP_HISTORY_MESSAGES`. [서버 설정의 값](../CLE-SOP/CLE-SOP-TURN-RESIL.md#서버-설정의-값)) |
 | 모델 | 판단용 설정 · 모델, 응답 작성용 설정 · 모델. 응답 작성용이 비면 판단용 |
 
 runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 모듈이 만들어 넘긴다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#모듈-경계)).

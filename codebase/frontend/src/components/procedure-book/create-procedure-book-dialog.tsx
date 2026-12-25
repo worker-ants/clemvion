@@ -23,7 +23,7 @@ import {
   procedureBooksApi,
   procedureBooksListQueryPrefix,
   procedureBookTemplatesQueryKey,
-  type ProcedureBookDefinitionError,
+  type ProcedureBookDefinitionErrors,
   type ProcedureBookTemplate,
 } from "@/lib/api/procedure-books";
 import { DefinitionErrorList } from "./definition-error-list";
@@ -89,7 +89,7 @@ function CreateBody({
   const [startFrom, setStartFrom] = useState<StartFrom>("empty");
   const [files, setFiles] = useState<File[]>([]);
   const [templateKey, setTemplateKey] = useState<string | null>(null);
-  const [definitionErrors, setDefinitionErrors] = useState<ProcedureBookDefinitionError[]>([]);
+  const [definitionErrors, setDefinitionErrors] = useState<ProcedureBookDefinitionErrors | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const createMutation = useMutation({
@@ -102,7 +102,7 @@ function CreateBody({
       }),
     onMutate: () => {
       onBusyChange(true);
-      setDefinitionErrors([]);
+      setDefinitionErrors(null);
       setMessage(null);
     },
     onSettled: () => onBusyChange(false),
@@ -207,7 +207,7 @@ function CreateBody({
         <YamlFilePicker files={files} onChange={setFiles} disabled={pending} />
       )}
 
-      {definitionErrors.length > 0 && <DefinitionErrorList errors={definitionErrors} />}
+      {definitionErrors && <DefinitionErrorList {...definitionErrors} />}
       {message && (
         <p role="alert" className="text-sm text-[hsl(var(--destructive))]">
           {message}

@@ -3,6 +3,7 @@ import { definitionMessageScenarios } from './__test-utils__/definition-message-
 import {
   definitionErrorText,
   PROCEDURE_BOOK_DEFINITION_MESSAGES,
+  PROCEDURE_BOOK_TYPE_NAMES,
 } from './procedure-book-definition-messages';
 
 /** 정의 형식 에러의 영문 표. 근거: NERV `CLE-SOP-BOOK-UI-API` 「정의 형식 에러 항목」. */
@@ -78,6 +79,17 @@ describe('정의 형식 검사가 내는 문장', () => {
         ),
       );
     }
+  });
+
+  it('종류 이름 목록이 실제 검사에서 나오는 이름과 같다', () => {
+    const names = errors.flatMap(({ params }) =>
+      [params?.expected, params?.received].flatMap((types) =>
+        typeof types === 'string' ? types.split(', ') : [],
+      ),
+    );
+    expect([...new Set(names)].sort()).toEqual(
+      [...PROCEDURE_BOOK_TYPE_NAMES].sort(),
+    );
   });
 
   it('끼울 값이 없는 문장은 params 를 싣지 않는다', () => {

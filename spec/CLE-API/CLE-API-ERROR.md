@@ -2,19 +2,19 @@
 id: "CLE-API-ERROR"
 title: "에러 응답과 클라이언트 처리"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "dc2d02c04636657035d40e28900578469e15492df5e979a119447b242652aa1d"
-read_as: "approved_fallback"
-task: "CLE-T-GR5DFJ"
+content_hash: "c4f121e358e3c98c642f0f52e9c3a3b1e996f080281363651750aff5a5896b67"
+read_as: "approved"
+task: null
 source_paths: ["spec/5-system/2-api-convention.md", "spec/5-system/3-error-handling.md"]
-mirror_sha256: "d9a66ea9c6f1a1d8210392aaba75905233713cf1987a3362f7820c9b54c401cf"
-etag: "sha256-f14f5a6b4c561b6b24c001f0dee72a9d9a173a2e3652ab756dd5c7b4bdec4d48"
+mirror_sha256: "b24ddffa35e8da72448a56dade3d73bec4bab95d4f6f8146e4ad7a7cf7812832"
+etag: "sha256-eb7f0e664285d77bfeb53dc6b0df6b8754ac154b205d6d8b4c34daadb897c849"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/5-system/3-error-handling.md` (Overview, §2, §5, Rationale 일부), `spec/5-system/2-api-convention.md` (§5.3, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -49,7 +49,7 @@ etag: "sha256-f14f5a6b4c561b6b24c001f0dee72a9d9a173a2e3652ab756dd5c7b4bdec4d48"
 4. 에러 상세(`details`)는 추가 맥락이 있을 때만 싣는다. 5xx 에는 싣지 않는다(§2.1). 배열과 객체 두 형태가 모두 유효하고 어느 형태를 쓸지는 발행 지점이 정해 그 엔드포인트 문서에 적는다.
 5. `details` 항목에 `field` 를 실으면 `code` 도 싣는다. 도메인 사유가 없으면 `INVALID_FIELD` 를 쓴다.
 6. 도메인 세부 사유는 top-level `code` 를 바꾸는 자리와 `details[].code` 중 한 곳에만 싣는다. 같은 사유를 두 자리에 싣지 않는다.
-7. 새 에러 코드는 어느 자리에 싣든 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) 에 등재한다. 등재하지 않은 코드는 소비자가 알 방법이 없다.
+7. 새 에러 코드는 어느 자리에 싣든 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) 에 등재한다. 등재하지 않은 코드는 소비자가 알 방법이 없다. [절차집 항목 코드](CLE-API-ERRCODES.md#절차집-항목-코드) 둘은 뺀다.
 8. 코드를 지정하지 않은 예외에는 상태 코드별 기본 에러 코드가 붙는다. `410` 에는 기본값이 없으므로 `410` 을 돌려주는 경로는 코드를 반드시 명시한다.
 9. 외부 표면(EIA `/api/external/*`, 웹훅 `/api/hooks/*`)은 기본 코드 대신 도메인 코드를 의도적으로 쓸 수 있다.
 
@@ -148,8 +148,7 @@ OpenAPI 에서는 `ErrorResponseDto` 가 `GlobalExceptionFilter` 출력을 1:1 �
 | **`details[].code`** (top-level 은 §2.2 기본값 유지) | 사유가 어느 필드·항목에 붙는지가 정보의 일부이거나 한 응답에 사유가 여럿 실릴 수 있는 경우 | 검증 에러 `INVALID_FIELD`, 트리거 파라미터 검증 사유(`MISSING_REQUIRED_FIELD` 등. 이 경우 top-level 은 기본값이 아니라 `INVALID_TRIGGER_PARAMETERS` · `INVALID_WEBHOOK_PAYLOAD` 다. §2.6), `TRIGGER_ENDPOINT_PATH_CONFLICT` |
 
 - **둘을 겹쳐 쓰지 않는다.** top-level 을 특화 코드로 바꾸면서 같은 사유를 `details[].code` 에도 넣으면 소비자가 어느 쪽으로 분기할지 갈린다.
-- 어느 쪽을 택하든 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) 에 등재한다.
-- 이름은 `UPPER_SNAKE_CASE` 를 따른다([에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md)).
+- 어느 쪽을 택하든 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) 에 등재하고 이름은 `UPPER_SNAKE_CASE` 를 따른다. [절차집 항목 코드](CLE-API-ERRCODES.md#절차집-항목-코드) 둘은 이 두 자리에 싣는 코드가 아니라서 대상이 아니다.
 
 ### 2.4 `details` 의 형태
 
@@ -171,7 +170,8 @@ OpenAPI 에서는 `ErrorResponseDto` 가 `GlobalExceptionFilter` 출력을 1:1 �
 - 기본값은 `INVALID_FIELD` 다. `CustomValidationPipe` 가 이미 쓰는 일반 코드이고 카탈로그에 등재돼 있어 새로 등재할 필요가 없다.
 - 도메인 특화 사유가 있으면 그 코드를 쓴다(선례: `TRIGGER_ENDPOINT_PATH_CONFLICT`). 이때는 카탈로그 등재가 함께 필요하다.
 - `field` 가 없는 진단 payload 는 대상이 아니다. `details: { errors }`, `{ offenders }`, `{ reason }` 처럼 요청 전체나 집계를 서술하는 자리는 사유가 이미 top-level 특화 `code`(`GRAPH_VALIDATION_FAILED` 등)에 있다. 거기에 `details.code` 를 얹으면 §2.3 의 "겹쳐 쓰지 않는다" 를 어긴다.
-- 자격 증명 교체가 400 `INTEGRATION_TEST_FAILED` 로 거절할 때 싣는 `details: { testCode }` 도 `field` 가 없는 진단 payload 다. `testCode` 는 연결 테스트 결과의 코드이고 에러 코드 카탈로그의 이름공간이 아니다. 그래서 키 이름을 `code` 로 두지 않는다. `details.code` 로 두면 에러 코드로 읽혀 §2.3 의 "겹쳐 쓰지 않는다" 와 부딪힌다([통합 관리 「에러 코드」](../CLE-INT/CLE-INT-MANAGE.md#에러-코드)). 지금 구현은 이 값을 싣지 않는다(NERV Task `CLE-T-XCMNP6`).
+- 자격 증명 교체가 400 `INTEGRATION_TEST_FAILED` 로 거절할 때 싣는 `details: { testCode }` 도 `field` 가 없는 진단 payload 다. `testCode` 는 연결 테스트 결과의 코드이고 에러 코드 카탈로그의 이름공간이 아니다. 그래서 키 이름을 `code` 로 두지 않는다. `details.code` 로 두면 에러 코드로 읽혀 §2.3 의 "겹쳐 쓰지 않는다" 와 부딪힌다([통합 관리 「에러 코드」](../CLE-INT/CLE-INT-MANAGE.md#에러-코드)). 지금 구현은 `testCode` 를 싣지 않는다(NERV Task `CLE-T-XCMNP6`).
+- [절차집 항목 코드](CLE-API-ERRCODES.md#절차집-항목-코드)는 `details` 바로 아래가 아니라 목록의 항목마다 있어서 요청의 에러 코드로 읽히지 않는다. 그래서 키 이름이 `code` 다.
 
 ### 2.6 top-level 이 이미 특화 코드일 때
 

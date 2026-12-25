@@ -229,7 +229,9 @@ Viewers see the graph read-only, with no connect, delete, or add buttons. When y
 <Step>Select **Import** to confirm. The whole draft is replaced with the imported definition, and the approved versions stay as they are. Unsaved changes are discarded.</Step>
 </Steps>
 
-If the format is wrong, the errors show the file, line, and position, and the draft stays unchanged. If processing the files takes more than 10 seconds, it is stopped and nothing is saved. Check for repeated keys or shorten the content. If many imports arrive at once, you see "The service is temporarily unavailable. Try again in a moment." Wait a moment and try again. **Export** downloads the current draft as a single YAML file.
+If the format is wrong, the errors show the file, line, and position, and the draft stays unchanged. Only the first 200 errors are shown. If there are more, the list shows "Showing the first 200 of N errors" or "Showing the first 200 of at least N errors". Fix the errors shown, then save or import again to see the rest. Very long values are shortened and end with `…`.
+
+If processing the files takes more than 10 seconds, it is stopped and nothing is saved. Check for repeated keys or shorten the content. If many imports arrive at once, you see "The service is temporarily unavailable. Try again in a moment." Wait a moment and try again. **Export** downloads the current draft as a single YAML file.
 
 <Callout type="warn">Import replaces the whole draft, and the current draft and unsaved changes are not kept. Export it first if you still need it.</Callout>
 
@@ -244,6 +246,7 @@ A book can be approved only when it has 0 errors. Remaining warnings do not bloc
 <Step>Enter a **Note** about what changed (up to 500 characters), then select **Approve** to create a new version.</Step>
 </Steps>
 
+- If a needed value has a default step under "How to get it" and that default cannot be used at run time, the approval check reports an error. This happens when the default is empty, cannot be read as the value kind (for example, text where a number is expected), or is not one of the allowed `enum` values. Fix the value or remove the default step. You can still save, and runs of already approved versions are not affected.
 - If the workspace has no default embedding config, you cannot approve. Use the **Open model settings** link in the dialog to go to [Model settings](/models) and create one first.
 - After you approve, conversations in progress use the new version from their next turn.
 - If nothing changed, no new version is created and the existing approved version is used. If the book is in **Needs re-approval**, you can approve even with no changes, and a new version is computed with the current embedding config.

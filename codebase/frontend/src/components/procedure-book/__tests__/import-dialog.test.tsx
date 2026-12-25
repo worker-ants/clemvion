@@ -137,6 +137,8 @@ describe("ImportDialog", () => {
                 message: "This field is required.",
               },
             ],
+            totalErrors: 230,
+            totalErrorsExact: true,
           },
         },
       }),
@@ -151,6 +153,7 @@ describe("ImportDialog", () => {
     expect(list).toHaveTextContent("line 3, column 5");
     expect(list).toHaveTextContent("procedures[0].id");
     expect(list).toHaveTextContent("This field is required.");
+    expect(screen.getByText("Showing the first 1 of 230 errors")).toBeInTheDocument();
     expect(props.onOpenChange).not.toHaveBeenCalled();
   });
 

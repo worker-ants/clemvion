@@ -1,3 +1,5 @@
+import { checkNeedSchema } from '../runner/sop-values';
+import { stepsBeforeAsk } from './procedure-book-acquire-steps';
 import {
   type DefinitionCheckContext,
   cycleLabel,
@@ -314,6 +316,36 @@ function checkValueLabels(
   }
 }
 
+/**
+ * `default` 단계가 쓸 기본값을 읽을 수 있는가. runner 가 기본값을 읽을 때 쓰는 함수로 본다. 읽지 못하는 값은 실행할 때마다
+ * 버려진다. `strict-default` 와 `enum-without-values` 가 이미 걸리는 값은 그쪽을 먼저 고쳐야 하므로 겹쳐 내지 않는다.
+ * 근거: NERV `CLE-SOP-BOOK-CHECK-DEFINITION` 「읽을 수 없는 기본값」.
+ */
+function checkDefaultReadable(
+  ctx: DefinitionCheckContext,
+  at: CheckTarget,
+  name: string,
+  need: ProcedureBookNeed,
+): void {
+  if (need.default === undefined || !need.acquire.includes('default')) return;
+  if (need.grounding === 'strict') return;
+  if (need.type.kind === 'enum' && (need.type.values ?? []).length === 0) {
+    return;
+  }
+  const checked = checkNeedSchema(need, need.default);
+  if (checked.ok) return;
+  const reason =
+    checked.reason === 'empty' || checked.reason === 'enum'
+      ? checked.reason
+      : 'type';
+  ctx.issues.error(
+    `unreadable-default:${reason}`,
+    at,
+    { need: name },
+    formatDefinitionPath(['needs', name, 'default']),
+  );
+}
+
 /** 필요한 값 하나에 걸리는 검사. 그 값을 적은 절차에서 한 번만 본다. */
 function checkOwnNeed(
   ctx: DefinitionCheckContext,
@@ -354,6 +386,7 @@ function checkOwnNeed(
       );
     }
   }
+  checkDefaultReadable(ctx, at, name, need);
   need.acquire.forEach((step, stepIndex) => {
     if (typeof step === 'string') return;
     const stepPath = needPath('acquire', stepIndex);
@@ -389,10 +422,17 @@ function checkOwnNeed(
     );
   });
   if (internalNeeds.has(name) && need.acquire.includes('ask')) {
-    const how = howIdentifierIsAsked(ctx, need);
-    if (how !== 'list') {
+    const asked = howIdentifierIsAsked(ctx, need);
+    if (asked.how === 'list-and-lookup') {
       ctx.issues.warning(
-        `ask-internal-identifier:${how}`,
+        'ask-internal-identifier:list-and-lookup',
+        at,
+        { need: name, tools: asked.tools.join(', ') },
+        needPath('acquire'),
+      );
+    } else if (asked.how !== 'list') {
+      ctx.issues.warning(
+        `ask-internal-identifier:${asked.how}`,
         at,
         { need: name },
         needPath('acquire'),
@@ -404,25 +444,30 @@ function checkOwnNeed(
 /**
  * 내부용 필드를 읽는 값을 고객에게 어떻게 묻는가. 목록에서 고르는 단계가 있으면 가져온 목록이 있을 때 되묻기에 목록
  * 카드를 붙이므로 고객이 식별자를 적지 않는다(`list`). 획득 순서에 `extract` 도 있으면 고객이 글로 적은 식별자가 값이
- * 된다(`list-or-utterance`). 목록에서 고르는 단계가 없거나 고르지 않는 단계가 내부용 필드를 함께 읽으면 `identifier` 다.
- * runner 는 획득 순서를 `ask` 에서 멈추므로 첫 `ask` 앞의 단계만 본다.
+ * 된다(`list-or-utterance`). 고르지 않는 단계가 내부용 필드를 함께 읽으면 `list-and-lookup` 이고 `tools` 가 그 단계들의
+ * 계약이다. 목록에서 고르는 단계가 없으면 `identifier` 다. runner 가 실행하는 첫 `ask` 앞의 단계만 본다.
  */
 function howIdentifierIsAsked(
   ctx: DefinitionCheckContext,
   need: ProcedureBookNeed,
-): 'list' | 'list-or-utterance' | 'identifier' {
-  const askAt = need.acquire.indexOf('ask');
-  const beforeAsk = askAt < 0 ? need.acquire : need.acquire.slice(0, askAt);
+):
+  | { how: 'list' | 'list-or-utterance' | 'identifier' }
+  | { how: 'list-and-lookup'; tools: string[] } {
+  const beforeAsk = stepsBeforeAsk(need);
   const lookups = beforeAsk.filter((step) => typeof step !== 'string');
-  const readsWithoutPicking = lookups.some(
+  if (!lookups.some((step) => step.select)) return { how: 'identifier' };
+  const readsWithoutPicking = lookups.filter(
     (step) =>
       !step.select &&
       stepReadsInternalField(step, (id) => ctx.toolById.get(id)),
   );
-  if (!lookups.some((step) => step.select) || readsWithoutPicking) {
-    return 'identifier';
+  if (readsWithoutPicking.length > 0) {
+    const tools = [...new Set(readsWithoutPicking.map((step) => step.api))];
+    return { how: 'list-and-lookup', tools };
   }
-  return beforeAsk.includes('extract') ? 'list-or-utterance' : 'list';
+  return {
+    how: beforeAsk.includes('extract') ? 'list-or-utterance' : 'list',
+  };
 }
 
 /** 원본 절차로 보는 검사 */

@@ -17,7 +17,7 @@ import { useT } from "@/lib/i18n";
 import {
   PROCEDURE_BOOK_ERROR_CODES,
   procedureBooksApi,
-  type ProcedureBookDefinitionError,
+  type ProcedureBookDefinitionErrors,
   type ProcedureBookDetail,
   type ProcedureBookSaveResult,
 } from "@/lib/api/procedure-books";
@@ -65,7 +65,7 @@ function ImportDialogBody({
 }: ImportDialogProps & { onBusyChange: (busy: boolean) => void }) {
   const t = useT();
   const [files, setFiles] = useState<File[]>([]);
-  const [definitionErrors, setDefinitionErrors] = useState<ProcedureBookDefinitionError[]>([]);
+  const [definitionErrors, setDefinitionErrors] = useState<ProcedureBookDefinitionErrors | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
 
@@ -77,7 +77,7 @@ function ImportDialogBody({
       }),
     onMutate: () => {
       onBusyChange(true);
-      setDefinitionErrors([]);
+      setDefinitionErrors(null);
       setMessage(null);
       setConflict(false);
     },
@@ -117,7 +117,7 @@ function ImportDialogBody({
 
       <YamlFilePicker files={files} onChange={setFiles} disabled={pending} />
 
-      {definitionErrors.length > 0 && <DefinitionErrorList errors={definitionErrors} />}
+      {definitionErrors && <DefinitionErrorList {...definitionErrors} />}
       {message && (
         <p role="alert" className="text-sm text-[hsl(var(--destructive))]">
           {message}
