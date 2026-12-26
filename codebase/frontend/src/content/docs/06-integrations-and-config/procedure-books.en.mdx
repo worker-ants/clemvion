@@ -32,13 +32,13 @@ If you delete or change the embedding config an approved version uses, conversat
 
 ## Detail screen
 
-Select a procedure book in the list to open its detail screen. The header shows the name, the latest approved version, and the status, with **Save**, **Check**, **Approve**, **Import**, **Draft from a document**, **Export**, and **Delete** buttons. Except for Export, these need editor access or higher. Admins and above also see the [Publish as template](#share-as-a-template) button.
+Select a procedure book in the list to open its detail screen. The header shows the name, the latest approved version, and the status, with **Save**, **Check**, **Approve**, **Draft from a document**, **Import**, **Export**, and **Delete** buttons. Except for Export, these need editor access or higher. Admins and above also see the [Publish as template](#share-as-a-template) button next to Export.
 
 <ImplAnchor
   kind="ui-entry"
   file="codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx"
   symbol="ProcedureBookDetailPage"
-  describes="Procedure book detail screen — tabs, save, check, approve, import, draft from a document, export, publish as template, delete"
+  describes="Procedure book detail screen — tabs, save, check, approve, draft from a document, import, export, publish as template, delete"
 />
 
 <FieldTable rows={[
@@ -497,7 +497,7 @@ Pick **Template** under **Start from** in **New procedure book** and the templat
 <Steps>
 <Step>Select **New procedure book** in the list and enter a name and description.</Step>
 <Step>Pick **Template** under **Start from**.</Step>
-<Step>Under **Built-in templates**, check that "Cafe24 store CS standard procedure book" is selected.</Step>
+<Step>Under **Built-in templates**, choose "Cafe24 store CS standard procedure book".</Step>
 <Step>Select **Create**. You get a **draft** copied from the template definition. No approved version is created.</Step>
 </Steps>
 
