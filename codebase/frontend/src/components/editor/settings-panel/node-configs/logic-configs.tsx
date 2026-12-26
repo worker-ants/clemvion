@@ -226,7 +226,8 @@ export function LoopConfig({ config, onChange }: { config: Config; onChange: OnC
       />
       <NumberField
         label={t("nodeConfigs.logic.maxIterations")}
-        value={(config.maxIterations as number) ?? 1000}
+        value={config.maxIterations as number | undefined}
+        defaultValue={1000}
         onChange={(v) => onChange({ ...config, maxIterations: v })}
         min={1}
         max={100000}
@@ -550,7 +551,8 @@ export function ParallelConfig({ config, onChange }: { config: Config; onChange:
     <div className="flex flex-col gap-3">
       <NumberField
         label={t("nodeConfigs.logic.branchCount")}
-        value={(config.branchCount as number) ?? 2}
+        value={config.branchCount as number | undefined}
+        defaultValue={2}
         onChange={(v) => onChange({ ...config, branchCount: v })}
         min={2}
         max={16}
@@ -558,7 +560,8 @@ export function ParallelConfig({ config, onChange }: { config: Config; onChange:
       />
       <NumberField
         label={t("nodeConfigs.logic.maxConcurrency")}
-        value={(config.maxConcurrency as number) ?? 0}
+        value={config.maxConcurrency as number | undefined}
+        defaultValue={0}
         onChange={(v) => onChange({ ...config, maxConcurrency: v })}
         min={0}
         max={16}

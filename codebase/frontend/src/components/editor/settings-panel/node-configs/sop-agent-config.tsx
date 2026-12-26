@@ -541,6 +541,7 @@ function LimitsSection({
           config.maxTransitionsPerTurn,
           LIMIT_DEFAULTS.maxTransitionsPerTurn,
         )}
+        defaultValue={LIMIT_DEFAULTS.maxTransitionsPerTurn}
         onChange={(v) => update({ maxTransitionsPerTurn: v })}
         min={1}
         max={50}
@@ -548,6 +549,7 @@ function LimitsSection({
       <NumberField
         label={t("nodeConfigs.sopAgent.limits.maxTurns")}
         value={readNumber(config.maxTurns, LIMIT_DEFAULTS.maxTurns)}
+        defaultValue={LIMIT_DEFAULTS.maxTurns}
         onChange={(v) => update({ maxTurns: v })}
         min={0}
         max={200}
@@ -556,6 +558,7 @@ function LimitsSection({
       <NumberField
         label={t("nodeConfigs.sopAgent.limits.toolTimeout")}
         value={readNumber(config.toolTimeoutSec, LIMIT_DEFAULTS.toolTimeoutSec)}
+        defaultValue={LIMIT_DEFAULTS.toolTimeoutSec}
         onChange={(v) => update({ toolTimeoutSec: v })}
         min={5}
         max={120}

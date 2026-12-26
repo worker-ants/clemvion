@@ -6,6 +6,7 @@ import { useExecutionStore } from "@/lib/stores/execution-store";
 import { getNodeDefinition } from "@/lib/node-definitions";
 import { findOrphanErrorEdges } from "@/lib/node-definitions/resolve-dynamic-ports";
 import { NodeConfigRenderer } from "./node-configs";
+import { NumberField } from "./node-configs/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,6 +43,10 @@ const LEGACY_POLICY_MAP: Record<string, string> = {
  * 지우지도 않는다. 값 편집은 각 노드 설정 폼(`logic-configs.tsx`)이 맡는다.
  */
 const ITEM_ERROR_POLICY_NODE_TYPES = new Set(["foreach", "map", "parallel"]);
+
+/** 「재시도」 정책을 고르면 두 칸이 처음 보이는 값이자 칸을 비웠을 때 저장하는 값. */
+const DEFAULT_MAX_RETRIES = 3;
+const DEFAULT_RETRY_INTERVAL_MS = 1000;
 
 export function NodeSettingsPanel() {
   const selectedNodeId = useEditorStore((s) => s.selectedNodeId);
@@ -185,10 +190,10 @@ function SettingsTab({
     initialErrorHandling?.policy ?? legacyPolicy ?? "stop_workflow",
   );
   const [maxRetries, setMaxRetries] = useState<number>(
-    initialErrorHandling?.retryConfig?.maxRetries ?? 3,
+    initialErrorHandling?.retryConfig?.maxRetries ?? DEFAULT_MAX_RETRIES,
   );
   const [retryInterval, setRetryInterval] = useState<number>(
-    initialErrorHandling?.retryConfig?.retryInterval ?? 1000,
+    initialErrorHandling?.retryConfig?.retryInterval ?? DEFAULT_RETRY_INTERVAL_MS,
   );
   const [defaultOutputText, setDefaultOutputText] = useState<string>(
     initialErrorHandling?.defaultOutput !== undefined
@@ -355,26 +360,22 @@ function SettingsTab({
           {/* Retry config — shown only for the `retry` policy */}
           {policy === "retry" && (
             <div className="flex gap-2">
-              <div className="flex flex-1 flex-col gap-1.5">
-                <Label className="text-xs">{t("editor.errorMaxRetries")}</Label>
-                <Input
-                  type="number"
+              <div className="flex-1">
+                <NumberField
+                  label={t("editor.errorMaxRetries")}
                   min={0}
                   value={maxRetries}
-                  onChange={(e) => setMaxRetries(Number(e.target.value))}
-                  className="h-8 text-xs"
+                  defaultValue={DEFAULT_MAX_RETRIES}
+                  onChange={setMaxRetries}
                 />
               </div>
-              <div className="flex flex-1 flex-col gap-1.5">
-                <Label className="text-xs">
-                  {t("editor.errorRetryInterval")}
-                </Label>
-                <Input
-                  type="number"
+              <div className="flex-1">
+                <NumberField
+                  label={t("editor.errorRetryInterval")}
                   min={0}
                   value={retryInterval}
-                  onChange={(e) => setRetryInterval(Number(e.target.value))}
-                  className="h-8 text-xs"
+                  defaultValue={DEFAULT_RETRY_INTERVAL_MS}
+                  onChange={setRetryInterval}
                 />
               </div>
             </div>

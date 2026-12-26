@@ -201,7 +201,8 @@ export function HttpRequestConfig({ config, onChange }: { config: Config; onChan
       />
       <NumberField
         label={t("nodeConfigs.integration.timeoutMs")}
-        value={(config.timeout as number) ?? 30000}
+        value={config.timeout as number | undefined}
+        defaultValue={30000}
         onChange={(v) => onChange({ ...config, timeout: v })}
         min={1000}
         max={300000}
@@ -604,7 +605,8 @@ export function Cafe24Config({
               <div className="flex gap-3">
                 <NumberField
                   label={t("nodeConfigs.integration.cafe24Limit")}
-                  value={pagination.limit ?? 50}
+                  value={pagination.limit}
+                  defaultValue={50}
                   onChange={(v) =>
                     onChange({
                       ...config,
@@ -616,7 +618,8 @@ export function Cafe24Config({
                 />
                 <NumberField
                   label={t("nodeConfigs.integration.cafe24Offset")}
-                  value={pagination.offset ?? 0}
+                  value={pagination.offset}
+                  defaultValue={0}
                   onChange={(v) =>
                     onChange({
                       ...config,
@@ -882,7 +885,8 @@ export function MakeshopConfig({
               <div className="flex gap-3">
                 <NumberField
                   label={t("nodeConfigs.integration.makeshopLimit")}
-                  value={pagination.limit ?? 50}
+                  value={pagination.limit}
+                  defaultValue={50}
                   onChange={(v) =>
                     onChange({
                       ...config,
@@ -894,7 +898,8 @@ export function MakeshopConfig({
                 />
                 <NumberField
                   label={t("nodeConfigs.integration.makeshopOffset")}
-                  value={pagination.offset ?? 0}
+                  value={pagination.offset}
+                  defaultValue={0}
                   // 서버는 offset 을 page = offset / limit + 1 로 바꾸고 limit 없는
                   // offset 은 거절한다. 화면에 보이는 limit 기본값을 함께 저장한다.
                   // NERV CLE-NODE-MAKESHOP · CLE-T-XVS8H7.

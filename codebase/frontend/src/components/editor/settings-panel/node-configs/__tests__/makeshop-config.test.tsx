@@ -121,6 +121,26 @@ describe("MakeshopConfig — pagination", () => {
     );
   });
 
+  it("stores the displayed default when the limit is cleared", () => {
+    const onChange = vi.fn();
+    render(
+      <ControlledMakeshop
+        initial={{
+          resource: "product",
+          operation: "get-brand",
+          pagination: { limit: 20, offset: 40 },
+        }}
+        onChange={onChange}
+      />,
+    );
+
+    fireEvent.change(paginationInputs().limit, { target: { value: "" } });
+
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pagination: { limit: 50, offset: 40 } }),
+    );
+  });
+
   it("keeps a stored limit when the offset changes", () => {
     const onChange = vi.fn();
     render(
