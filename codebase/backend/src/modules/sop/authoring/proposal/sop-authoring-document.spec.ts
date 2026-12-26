@@ -51,6 +51,8 @@ describe('SopAuthoringDocument 절', () => {
     ['제 3 조 (환불 기한) 환불은 7일 안에 한다.', '제 3 조 (환불 기한)'],
     ['제12조의2(교환) 교환은 한 번만 한다.', '제12조의2(교환)'],
     ['제5조', '제5조'],
+    ['제5조  (환불 기한)', '제5조  (환불 기한)'],
+    ['제5조  환불', '제5조  환불'],
   ])('「%s」 줄을 제목으로 본다', (line, heading) => {
     const text = `앞 내용\n${line}\n뒤 내용`;
 
@@ -63,6 +65,8 @@ describe('SopAuthoringDocument 절', () => {
     '제5조 각 호의 경우에는 처리한다.',
     '제5조의 규정에 따른다.',
     '제5조 및 제6조를 따른다.',
+    '제5조  제2항의 규정에 따라 처리한다.',
+    '제5조\t 각 호의 경우에는 처리한다.',
   ])('문장이 이어지는 줄 「%s」은 제목이 아니다', (line) => {
     const text = `앞 문장은\n${line}`;
 
@@ -224,6 +228,38 @@ describe('SopAuthoringDocument 인용문', () => {
     expect(sentence(doc(dated), '1. 3. 이후 주문에 적용')).toContain(
       '2026. 1. 3.',
     );
+  });
+
+  it.each([
+    ['1. 환불 신청을 접수한다.', '1. 환불 신청을 접수한다.'],
+    ['   12. 환불 신청을 접수한다.', '12. 환불 신청을 접수한다.'],
+    ['가. 환불 신청을 접수한다.', '가. 환불 신청을 접수한다.'],
+  ])('줄 첫머리 번호 「%s」의 마침표는 문장 끝이 아니다', (line, expected) => {
+    const document = doc(`앞 문장이다.\n${line}`);
+
+    expect(sentence(document, '환불 신청을 접수한다')).toBe(expected);
+  });
+
+  it.each(['주문 번호는 12.', '코드는 1234.', '1234.', '등급은 가.'])(
+    '번호가 아닌 「%s」는 문장 끝이다',
+    (line) => {
+      const document = doc(`${line} 둘째 문장이다.`);
+
+      expect(
+        document
+          .sentences({ start: 0, end: document.text.length })
+          .map((range) => document.slice(range)),
+      ).toEqual([line, '둘째 문장이다.']);
+    },
+  );
+
+  it('줄바꿈 없이 문장이 길게 이어져도 바로 끝난다', () => {
+    const text = '환불한다. '.repeat(100_000);
+    const started = performance.now();
+
+    doc(text);
+
+    expect(performance.now() - started).toBeLessThan(1_000);
   });
 
   it('넓힌 글이 500자를 넘으면 인용문만 쓴다', () => {

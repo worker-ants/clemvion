@@ -36,17 +36,24 @@ const MARKDOWN_HEADING = /^\s{0,3}#{1,6}\s+(\S.*)$/;
 
 /**
  * 「제N장」 · 「제N조」로 시작하는 제목 줄. 줄이 바뀐 자리에서 「제5조에 따라」 · 「제5조 제2항의」처럼 문장이 이어지는 줄은
- * 제목이 아니다.
+ * 제목이 아니다. 뒤 조건의 `\s` 는 공백이 여러 칸일 때 공백을 덜 먹고 되돌아가서 「제5조  제2항의」를 제목으로 보는 것을
+ * 막는다.
  */
 const CLAUSE_HEADING =
-  /^\s*제\s*\d+\s*[장조](?:\s*의\s*\d+)?(?=$|[(（[【:：.]|\s+(?!제\s*\d|[각및와과]\s|또는|내지|본문|단서|부터|까지))/;
+  /^\s*제\s*\d+\s*[장조](?:\s*의\s*\d+)?(?=$|[(（[【:：.]|\s+(?!\s|제\s*\d|[각및와과]\s|또는|내지|본문|단서|부터|까지))/;
 
 /** 목록이 시작하는 줄 */
 const LIST_LINE =
   /^\s*(?:[-*+•·▪○●◦]\s|\(?(?:\d{1,3}|[가-하a-zA-Z])[.)]\s|[①-⑳㉠-㉭㉮-㉻])/u;
 
-/** 줄 첫머리의 번호. 뒤의 마침표는 문장 끝이 아니다. */
-const LIST_NUMBER = /^\s*(?:\d{1,3}|[가-힣a-zA-Z])$/;
+/** 줄 첫머리에 오면 번호로 보는 글. 뒤의 마침표는 문장 끝이 아니다. */
+const LIST_NUMBER = /(?:(?<!\d)\d{1,3}|[가-힣a-zA-Z])$/;
+
+/** 번호를 볼 때 마침표 앞에서 읽는 글자 수. 세 자리 번호와 네 자리인지 가릴 한 글자다. */
+const NUMBER_CHARS_BEFORE = 4;
+
+/** 날짜를 볼 때 마침표부터 읽는 글자 수. 마침표, 공백 두 칸, 숫자 하나다. */
+const DATE_CHARS_FROM = 4;
 
 const SENTENCE_END = /[.?!。？！]["'”’)\]」』》]*(?=\s)/g;
 
@@ -343,15 +350,27 @@ function readBoundaries(text: string, sectionStarts: number[]): number[] {
   return [...found].sort((a, b) => a - b);
 }
 
-/** 줄 첫머리 번호의 마침표(「1. 접수」)나 날짜 사이의 마침표(「2026. 1. 3.」)인가. 문장 끝이 아니다. */
+/**
+ * 줄 첫머리 번호의 마침표(「1. 접수」)나 날짜 사이의 마침표(「2026. 1. 3.」)인가. 문장 끝이 아니다.
+ * 마침표마다 부르므로 줄 전체를 다시 읽지 않고 번호와 그 앞의 공백만 본다.
+ */
 function endsNumber(text: string, at: number): boolean {
   if (text[at] !== '.') return false;
-  const before = text.slice(text.lastIndexOf('\n', at - 1) + 1, at);
-  return (
-    LIST_NUMBER.test(before) ||
-    (/\d/.test(before.at(-1) ?? '') &&
-      /^\.[^\S\n]+\d/.test(text.slice(at, at + 4)))
-  );
+  const before = text.slice(Math.max(0, at - NUMBER_CHARS_BEFORE), at);
+  const from = text.slice(at, at + DATE_CHARS_FROM);
+  if (/\d$/.test(before) && /^\.[^\S\n]+\d/.test(from)) return true;
+  const number = LIST_NUMBER.exec(before);
+  return number !== null && startsLine(text, at - number[0].length);
+}
+
+/** `at` 앞이 줄의 처음이거나 줄의 처음부터 공백뿐인가 */
+function startsLine(text: string, at: number): boolean {
+  let start = at;
+  while (start > 0 && text[start - 1] !== '\n') {
+    if (!/\s/.test(text[start - 1])) return false;
+    start -= 1;
+  }
+  return true;
 }
 
 function collapse(text: string): { text: string; at: number[] } {
