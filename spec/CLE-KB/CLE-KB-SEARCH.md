@@ -2,19 +2,19 @@
 id: "CLE-KB-SEARCH"
 title: "RAG 검색"
 type: "feature"
-version: 4
+version: 5
 status: "approved"
-requirements: ["REQ-RAG-001", "REQ-RAG-002", "REQ-RAG-003", "REQ-RAG-004", "REQ-RAG-005", "REQ-RAG-006", "REQ-RAG-007", "REQ-RAG-008", "REQ-RAG-009", "REQ-RAG-010", "REQ-RAG-011", "REQ-RAG-012", "REQ-RAG-013", "REQ-RAG-014", "REQ-RAG-015", "REQ-RAG-016", "REQ-RAG-017", "REQ-RAG-018", "REQ-RAG-019", "REQ-RAG-020", "REQ-RAG-021", "REQ-RAG-022", "REQ-RAG-023", "REQ-RAG-024", "REQ-RAG-025", "REQ-RAG-026", "REQ-RAG-027", "REQ-RAG-028", "REQ-RAG-029", "REQ-RAG-030", "REQ-RAG-031", "REQ-RAG-032", "REQ-RAG-033", "REQ-RAG-034", "REQ-RAG-035", "REQ-RAG-036", "REQ-RAG-037", "REQ-RAG-038", "REQ-RAG-039", "REQ-RAG-040", "REQ-RAG-041", "REQ-RAG-042"]
+requirements: ["REQ-RAG-001", "REQ-RAG-002", "REQ-RAG-003", "REQ-RAG-004", "REQ-RAG-005", "REQ-RAG-006", "REQ-RAG-007", "REQ-RAG-008", "REQ-RAG-009", "REQ-RAG-010", "REQ-RAG-011", "REQ-RAG-012", "REQ-RAG-013", "REQ-RAG-014", "REQ-RAG-015", "REQ-RAG-016", "REQ-RAG-017", "REQ-RAG-018", "REQ-RAG-019", "REQ-RAG-020", "REQ-RAG-021", "REQ-RAG-022", "REQ-RAG-023", "REQ-RAG-024", "REQ-RAG-025", "REQ-RAG-026", "REQ-RAG-027", "REQ-RAG-028", "REQ-RAG-029", "REQ-RAG-030", "REQ-RAG-031", "REQ-RAG-032", "REQ-RAG-033", "REQ-RAG-034", "REQ-RAG-035", "REQ-RAG-036", "REQ-RAG-037", "REQ-RAG-038", "REQ-RAG-039", "REQ-RAG-040", "REQ-RAG-041", "REQ-RAG-042", "REQ-RAG-043"]
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "f6d9faa65c04978908805c29880fe4559de33f71950e87c322718d9cf9173d17"
+content_hash: "6c75f3753c5adfb182e138e6e837c8c76adad999016b9d3c3763a4b94b622096"
 read_as: "approved_fallback"
-task: "CLE-T-95K2Q9"
+task: "CLE-T-DJKTQ3"
 source_paths: ["spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md", "spec/5-system/9-rag-search.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "785dbee3681c45f5cc1118e29a6065522cfebdd517c9994a7e5e089dd38302d1"
-etag: "sha256-e54bfd0587805a9b46d5c12ca5158b5c23dfce8c57de2e46ad3a014280c99369"
+mirror_sha256: "7296bd6719ff25cd468897467c2b76eb8ece9ee38a7ffed73f78e7a667477268"
+etag: "sha256-205ba4b92e7343f767c4cd396a9e7228a938f08b032c31c2cc26e5546984eaef"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/9-rag-search.md`, `spec/data-flow/6-knowledge-base.md` (§1.3·§1.4), `spec/4-nodes/3-ai/_product-overview.md` (§3.5 KB-AG, §5 NF-AI-03), `spec/4-nodes/4-integration/_product-overview.md` (§3.4 KB-AG), `spec/2-navigation/_product-overview.md` (§3.5 NAV-KB-06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -30,6 +30,8 @@ RAG 검색은 AI 에이전트 노드가 지식 저장소(Knowledge Base, `Knowle
 검색은 AI 에이전트 노드가 지식 저장소를 지식 저장소 도구(`kb_*`)로 LLM 에 노출하는 능동 tool calling 방식이다. LLM 이 사용자 의도를 보고 호출 여부, 질의, 지식 저장소, 결과 수를 정한다. 여러 도구를 한 번에 불러 병렬로 검색하거나 결과가 모자라면 다른 질의로 다시 부르는 것도 LLM 이 정한다.
 
 에이전트는 사용자 문장을 그대로 질의로 쓰지 않고 답에 필요한 지식 단위로 나눠 검색한다(agentic RAG). 별개의 정보가 필요하면 같은 턴에 `kb_*` 를 여러 번 부른다. 같은 지식 저장소라도 따로 부른다. 예를 들어 "교환과 반품 정책 알려줘" 는 `query="교환정책"` 과 `query="반품정책"` 두 번이 된다. 임베딩 검색은 주제가 하나일수록 정확하다. 나눌지는 에이전트가 판단하며 시스템 프롬프트와 도구 설명으로 유도한다.
+
+SOP 에이전트 노드도 같은 검색 엔진을 쓴다. 이때는 LLM 이 부르지 않고 절차집의 절차가 정한 자리에서 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-SERVICE-KB.md)가 지식 저장소 하나를 한 번 검색한다. 질의는 고객의 마지막 메시지 그대로이고 이 문서의 `kb_*` 도구 규칙은 적용하지 않는다.
 
 각 호출 결과는 따로 유지한다. `kb_*` 호출 하나는 지식 저장소 하나만 검색하고 결과는 호출별 tool_result 메시지로 LLM 에 간다. 호출 사이의 점수 병합이나 재정렬은 하지 않는다. 에이전트가 각 결과를 인용하고 종합한다. 노드 메타(`meta.ragSources`)를 쌓을 때만 `chunkId` 로 중복을 빼서 References 화면의 중복 표시를 막는다.
 
@@ -87,6 +89,7 @@ RAG 검색은 AI 에이전트 노드가 지식 저장소(Knowledge Base, `Knowle
 - REQ-RAG-040 WHEN AI 노드가 지식 저장소 도구를 한 번이라도 불렀거나 인용이 있으면 THE SYSTEM SHALL 실행 결과 화면에 References 탭을 보여 준다.
 - REQ-RAG-041 WHEN 디버그 API 로 여러 지식 저장소를 한 번에 검색하면 THE SYSTEM SHALL 임베딩 모델 설정과 저장 청크 차원이 같은 지식 저장소끼리 묶어 묶음마다 질의를 한 번 임베딩한다.
 - REQ-RAG-042 WHEN 청크 1만 개 규모의 지식 저장소를 검색하면 THE SYSTEM SHALL 500ms 안에 검색 결과를 돌려준다. (원본: AI PRD NF-AI-03)
+- REQ-RAG-043 WHEN SOP 도구 실행기가 지식 저장소를 검색하면 THE SYSTEM SHALL AI 에이전트 노드와 같은 유사도 검색 · 리랭킹 · 동적 점수 컷을 쓰되 검색 실패를 빈 결과로 바꾸지 않고 돌려주며 AI 에이전트 노드의 검색 결과는 바꾸지 않는다.
 
 
 ## 하위 문서
@@ -94,7 +97,7 @@ RAG 검색은 AI 에이전트 노드가 지식 저장소(Knowledge Base, `Knowle
 - [RAG 검색 — 도구 결과 · 출력 메타 · 에러](CLE-KB-SEARCH-TOOL.md): 지식 저장소 도구 정의, 도구 결과 형식(정상 · `search_failed` · `grounding:"none"` · `not_searchable`), 출력 메타데이터(`ragSources` · `ragDiagnostics`)와 화면 표시, 에러 처리. 요구사항: REQ-RAG-002, REQ-RAG-003, REQ-RAG-008, REQ-RAG-009, REQ-RAG-011, REQ-RAG-012, REQ-RAG-013, REQ-RAG-014, REQ-RAG-015, REQ-RAG-026, REQ-RAG-027, REQ-RAG-028, REQ-RAG-029(진단 코드와 처리 표), REQ-RAG-034, REQ-RAG-035, REQ-RAG-036, REQ-RAG-037, REQ-RAG-039, REQ-RAG-040.
 - [RAG 검색 — 유사도 검색 · 리랭킹 · 점수 컷](CLE-KB-SEARCH-RANK.md): 유사도 검색 쿼리와 후보 폭, 검색 불가 사전 차단, 여러 지식 저장소 검색, 리랭킹(모드 · 흐름 · LLM 그레이딩 · 점수 컷 임계 · 적용 범위 · 실패 처리), 동적 점수 컷과 `ef_search`, 임베딩 모델 일관성. 요구사항: REQ-RAG-010, REQ-RAG-012(사전 차단 동작. 도구 결과 형식은 도구 문서), REQ-RAG-017, REQ-RAG-018, REQ-RAG-019, REQ-RAG-020, REQ-RAG-021, REQ-RAG-022, REQ-RAG-023, REQ-RAG-024, REQ-RAG-025, REQ-RAG-026~029(실패 강등 동작), REQ-RAG-030, REQ-RAG-031, REQ-RAG-032, REQ-RAG-033, REQ-RAG-038, REQ-RAG-041, REQ-RAG-042.
 
-이 문서에 남는 것: 검색 호출 흐름(REQ-RAG-001, REQ-RAG-004, REQ-RAG-005, REQ-RAG-006, REQ-RAG-007), 호출 한도(REQ-RAG-016), 확장 지점, 남은 과제, 미결 사항.
+이 문서에 남는 것: 검색 호출 흐름(REQ-RAG-001, REQ-RAG-004, REQ-RAG-005, REQ-RAG-006, REQ-RAG-007), 호출 한도(REQ-RAG-016), SOP 도구 실행기의 검색(REQ-RAG-043), 확장 지점, 남은 과제, 미결 사항.
 
 ## 검색 호출 흐름
 
@@ -120,7 +123,7 @@ sequenceDiagram
   N-->>N: 응답과 meta.ragSources, meta.ragDiagnostics 반환
 ```
 
-엔진은 LLM 호출 전에 지식 저장소를 미리 검색(prefill)하지 않는다. 검색은 LLM 이 `kb_*` 를 부를 때만 일어난다. 워크플로우 실행 중에 검색 서비스를 부르는 곳은 지식 저장소 도구 경로뿐이다. 그 밖에는 디버그 API 와 오프라인 평가 스크립트([RAG 품질 평가](CLE-KB-EVAL.md))가 부른다([LLM 호출 전 자동 검색을 두지 않는다](#llm-호출-전-자동-검색을-두지-않는다)).
+엔진은 LLM 호출 전에 지식 저장소를 미리 검색(prefill)하지 않는다. 검색은 LLM 이 `kb_*` 를 부를 때만 일어난다. 워크플로우 실행 중에 검색 서비스를 부르는 곳은 지식 저장소 도구 경로와 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-SERVICE-KB.md) 둘이다. 그 밖에는 디버그 API 와 오프라인 평가 스크립트([RAG 품질 평가](CLE-KB-EVAL.md))가 부른다([LLM 호출 전 자동 검색을 두지 않는다](#llm-호출-전-자동-검색을-두지-않는다)).
 
 도구 정의와 결과 형식은 [RAG 검색 — 도구 결과 · 출력 메타 · 에러](CLE-KB-SEARCH-TOOL.md) 에서 정한다.
 
@@ -154,6 +157,7 @@ sequenceDiagram
 ## 구현 위치
 
 - `codebase/backend/src/modules/knowledge-base/search/rag-search.service.ts`
+- `codebase/backend/src/modules/knowledge-base/search/rag-search.module.ts` 검색 서비스와 리랭킹을 묶은 모듈. 지식 저장소 모듈과 SOP 도구 모듈이 함께 쓴다
 - `codebase/backend/src/nodes/ai/ai-agent/tool-providers/kb-tool-provider.ts`
 - 리랭킹 · 동적 점수 컷 모듈은 [RAG 검색 — 유사도 검색 · 리랭킹 · 점수 컷](CLE-KB-SEARCH-RANK.md#구현-위치)
 
@@ -173,3 +177,4 @@ sequenceDiagram
 
 - **기각: LLM 호출 전 자동 검색(prefill)을 새로 만드는 안.** 이 문서의 개요가 고른 능동 tool calling 과 맞지 않는다. 검색할지, 무엇을 몇 개 찾을지는 LLM 이 정한다. prefill 을 더하면 검색이 필요 없는 턴에도 매번 검색한다. 그러면 토큰과 지연이 늘고, LLM 이 같은 주제로 `kb_*` 를 다시 부를 때 같은 청크가 두 번 들어갈 수 있다(예상 비용이고 측정한 값은 아니다). 그 정의를 받칠 코드도 없었다. 검색 서비스의 `buildContext` 는 운영 호출부가 없다.
 - `rag` 행과 🔧 도구 행이 같은 호출을 두 번 보여 주는 것은 받아들인다. 도구 행은 호출 하나와 그 결과를, `rag` 행은 그 턴에 모인 청크를 `chunkId` 중복 없이 References 탭과 같은 목록으로 보여 준다. 시각 구분과 배치는 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 가 정한다.
+- 2026-12-26: SOP 에이전트 노드의 검색은 이 결정의 대상이 아니다. 절차집의 절차가 검색할 자리를 정하고 검색이 없는 절차에서는 찾지 않는다. AI 에이전트 노드는 전과 같이 LLM 이 부를 때만 찾는다.

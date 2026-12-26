@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 23
+version: 24
 status: "approved"
-requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043", "REQ-SOPNODE-044", "REQ-SOPNODE-045", "REQ-SOPNODE-046", "REQ-SOPNODE-047", "REQ-SOPNODE-048", "REQ-SOPNODE-049"]
+requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043", "REQ-SOPNODE-044", "REQ-SOPNODE-045", "REQ-SOPNODE-046", "REQ-SOPNODE-047", "REQ-SOPNODE-048", "REQ-SOPNODE-049", "REQ-SOPNODE-050", "REQ-SOPNODE-051"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "422fdb6bfce6b4967f5f4ca04673401773a27ec49d87b782fa0f371a3df46a88"
+content_hash: "73301b821e528f53dc2468ec3461ec1fe4cbbe588cc40c7888ff6f0fbeabceeb"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "3ae0caf5c54884e71559517e15f62f8df2828c52ceead629d0df9df6feda3dac"
-etag: "sha256-281518117157a58e7571ef736ec7ee05c3821102d04422eb5877973fab17443e"
+mirror_sha256: "85d97dfd0d7f1079b6b18faa7bcef785756b74c15e2e7a5a4c2fa564d88561b5"
+etag: "sha256-6cb0754344873df3d44149ea9ab7590a584654f492c33d36c9d4ac5f1bd94668"
 ---
 > 구현 상태: 구현됨
 
@@ -32,7 +32,7 @@ SOP 에이전트 노드(`sop_agent`)는 [절차집](../CLE-SOP/CLE-SOP-BOOK.md)�
 - 고객 식별 값은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)이 만든다.
 - 출력 묶음 · 에러 계약 · 토큰 회계는 [AI 노드 공통](CLE-NODE-AI-COMMON.md)을 따른다. 다른 점은 [출력과 절차 추적](CLE-NODE-SOP-OUTPUT.md)에 적는다.
 
-범위는 0 · 1단계와 2단계의 범위 밖 문의 넘기기 · 고객 메시지 이어받기다. 나머지 2단계 이후 기능은 [영역 문서의 범위 밖](../CLE-SOP/CLE-SOP.md#범위-밖)에 있다.
+범위는 0 · 1단계와 2단계의 범위 밖 문의 넘기기 · 고객 메시지 이어받기 · [지식 저장소](CLE-NODE-SOP-KB.md)다. 나머지 2단계 이후 기능은 [영역 문서의 범위 밖](../CLE-SOP/CLE-SOP.md#범위-밖)에 있다.
 
 ## 흐름
 
@@ -76,7 +76,7 @@ flowchart TD
 
 ## 설정 요약
 
-필드 · 검증 · 화면 · 포트는 [설정과 포트](CLE-NODE-SOP-CONFIG.md)가 정한다. 노드 설정은 절차집 · 서비스 유형별 연결 · 판단용과 응답 작성용 모델 설정 · 한도 셋 · 켜고 끄는 설정 둘(범위 밖 문의 넘기기 `outOfScopePort`, 고객 메시지 이어받기 `carryOverMessage`)이다. 켜고 끄는 설정은 둘 다 기본값이 꺼짐이다. 절차집 버전과 고객 식별을 고르는 필드는 없다([고객 식별](#고객-식별)).
+필드 · 검증 · 화면 · 포트는 [설정과 포트](CLE-NODE-SOP-CONFIG.md)가 정한다. 노드 설정은 절차집 · 서비스 유형별 연결 · 지식 저장소와 점수 하한 · 판단용과 응답 작성용 모델 설정 · 한도 셋 · 켜고 끄는 설정 둘(범위 밖 문의 넘기기 `outOfScopePort`, 고객 메시지 이어받기 `carryOverMessage`)이다. 켜고 끄는 설정은 둘 다 기본값이 꺼짐이다. 절차집 버전과 고객 식별을 고르는 필드는 없다([고객 식별](#고객-식별)).
 
 ## 고객 식별
 
@@ -137,7 +137,7 @@ flowchart TD
 - REQ-SOPNODE-005 WHEN 노드 설정을 저장하면 THE SYSTEM SHALL `connections` 에 `http` · `cafe24` · `makeshop` · `email` · `webhook` · `mcp` 키마다 통합 ID 를 하나만 받고 새로 넣거나 바꾼 연결의 서비스 유형이 키와 다르거나 `http` 연결의 통합에 기준 URL 이 없으면 거부한다
 - REQ-SOPNODE-006 WHEN 노드 설정을 저장하면 THE SYSTEM SHALL 판단용 모델 설정을 받되 비어 있으면 노드를 추가하거나 가져올 때 워크스페이스 기본 모델 설정으로 채우고 응답 작성용 모델 설정이 비어 있으면 응답 작성에도 판단용을 쓴다
 - REQ-SOPNODE-007 WHEN 노드 설정을 저장하면 THE SYSTEM SHALL 턴당 이동 한도 1~50(기본 10), 최대 턴 0~200(기본 30, 0 은 제한 없음), 도구 호출 시한 5~120초(기본 30)의 정수만 받는다
-- REQ-SOPNODE-008 WHEN 노드 설정에 표현식이 있으면 THE SYSTEM SHALL 모델 ID 두 필드에서만 평가하고 절차집 · 연결 · 모델 설정 · 한도 필드는 리터럴로만 받는다
+- REQ-SOPNODE-008 WHEN 노드 설정에 표현식이 있으면 THE SYSTEM SHALL 모델 ID 두 필드에서만 평가하고 절차집 · 연결 · 지식 저장소 · 모델 설정 · 한도 필드는 리터럴로만 받는다
 - REQ-SOPNODE-009 WHEN 절차집이 비어 있는 노드가 있으면 THE SYSTEM SHALL 캔버스에 미설정 경고를 띄우고 실행 전 검증에서 막는다
 - REQ-SOPNODE-010 WHEN 워크플로우를 저장할 때 절차집이 지워졌거나 승인 버전이 없거나 최신 승인 버전이 쓰는 서비스 유형에 연결이 없거나 연결의 권한이 바인딩 operation 에 모자라면 THE SYSTEM SHALL 저장은 받고 노드별 경고를 응답에 싣는다
 - REQ-SOPNODE-011 WHEN 노드 설정을 저장하거나 워크플로우를 복제 · 가져오기 · 복원하면 THE SYSTEM SHALL 절차집 ID 와 `connections` 의 통합 ID 를 통합 참조 규칙대로 검사하거나 비운다
@@ -145,6 +145,8 @@ flowchart TD
 - REQ-SOPNODE-043 WHEN 워크플로우를 저장할 때 SOP 에이전트 노드가 읽는 절차집 최신 승인 버전에 소유자 확인이나 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있고 같은 워크플로우에서 고객 식별 모드가 `off` 가 아닌 웹채팅 트리거 가운데 하나라도 `memberSource` 가 없거나 그 `integrationId` 가 노드의 Cafe24 연결과 다르면 THE SYSTEM SHALL 저장은 받고 그 노드의 그래프 경고 하나를 응답에 실으며 실행도 막지 않는다
 - REQ-SOPNODE-044 WHEN 노드 설정을 저장하면 THE SYSTEM SHALL `outOfScopePort` 와 `carryOverMessage` 를 참 · 거짓 값으로만 받고 값이 없으면 꺼진 것으로 본다
 - REQ-SOPNODE-045 WHEN `outOfScopePort` 를 켠 노드의 `out_of_scope` 포트에 연결선이 없으면 THE SYSTEM SHALL 캔버스에 그 노드의 그래프 경고를 보이고 저장과 실행을 막지 않는다
+- REQ-SOPNODE-050 WHEN 노드 설정을 저장하면 THE SYSTEM SHALL `knowledgeBaseId` 를 UUID 로, `ragThreshold` 를 0 이상 1 이하 숫자로만 받고 값이 없으면 저장소를 고르지 않은 것과 0.7 로 본다
+- REQ-SOPNODE-051 WHEN 워크플로우를 저장할 때 절차집 최신 승인 버전에 지식 저장소에서 찾는 계약이 있는데 노드가 저장소를 고르지 않았거나 그 저장소가 워크스페이스에 없으면 THE SYSTEM SHALL 저장은 받고 그 노드의 그래프 경고 하나를 응답에 실으며 실행도 막지 않는다
 
 ### 실행
 
@@ -152,8 +154,8 @@ flowchart TD
 - REQ-SOPNODE-014 IF 처음 들어올 때 절차집이 없거나 승인 버전이 없거나 최신 승인 버전이 쓰는 서비스 유형의 연결을 쓸 수 없으면 THE SYSTEM SHALL 대기에 들어가지 않고 `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` · `SOP_CONNECTION_MISSING` 가운데 하나를 실어 `error` 포트로 보낸다
 - REQ-SOPNODE-015 WHEN 고객 입력이 도착하면 THE SYSTEM SHALL 재개 체크포인트의 상태로 턴 처리를 한 번 부르고 턴 결과를 대기나 출력 포트로 옮긴다
 - REQ-SOPNODE-016 WHEN 턴 처리를 부르면 THE SYSTEM SHALL 실행 입력의 `identity` 가 `verified=true` 일 때만 그 `userId` 와 `source` 를 실어 엔진이 만든 principal 을 노드 핸들러 맥락으로 받아 턴 맥락에 넣고 그 밖에는 principal 없이 넘긴다
-- REQ-SOPNODE-017 WHEN 턴 처리를 부르면 THE SYSTEM SHALL 연결 맵 · 한도 · 두 모델 설정 · dry-run 여부 · 노드 취소 신호(엔진이 넘길 때만)와 nodeId · nodeExecutionId · workflowId · executionId · workspaceId 를 턴 맥락으로 넘긴다
-- REQ-SOPNODE-018 WHEN 턴을 마치면 THE SYSTEM SHALL 턴 처리 상태와 `sessionId` · 토큰 누적 · 최근 50턴의 LLM 호출 기록을 재개 체크포인트에 남기고 실행 식별 필드 · principal · 연결 맵 · 모델 설정은 넣지 않는다
+- REQ-SOPNODE-017 WHEN 턴 처리를 부르면 THE SYSTEM SHALL 연결 맵 · 지식 저장소와 점수 하한 · 한도 · 두 모델 설정 · dry-run 여부 · 노드 취소 신호(엔진이 넘길 때만)와 nodeId · nodeExecutionId · workflowId · executionId · workspaceId 를 턴 맥락으로 넘긴다
+- REQ-SOPNODE-018 WHEN 턴을 마치면 THE SYSTEM SHALL 턴 처리 상태와 `sessionId` · 토큰 누적 · 최근 50턴의 LLM 호출 기록을 재개 체크포인트에 남기고 실행 식별 필드 · principal · 연결 맵 · 지식 저장소 · 모델 설정은 넣지 않는다
 - REQ-SOPNODE-019 WHEN `execution.end_conversation` 명령이 오면 THE SYSTEM SHALL 턴 처리를 부르지 않고 `user_ended` 포트로 끝낸다
 - REQ-SOPNODE-020 WHEN 턴 결과가 `error` 이면 THE SYSTEM SHALL 턴 처리가 만든 고정 안내를 대화에 남기고 LLM 에러 분류에 맞는 에러 코드와 `details.retryable` 을 실은 `error` 포트 모양의 출력으로 노드 실행과 실행을 `failed` 로 마감하며 다음 노드로 보내지 않는다
 - REQ-SOPNODE-021 WHEN 재개 턴이 재시도할 수 있는 에러로 끝나면 THE SYSTEM SHALL 마지막 고객 입력으로 그 턴을 다시 돌릴 수 있는 `_retryState` 를 남긴다
@@ -200,6 +202,7 @@ flowchart TD
 | [설정과 포트](CLE-NODE-SOP-CONFIG.md) | 설정 필드, 저장 · 그래프 경고 검증, 1단계 연결의 제약, 통합 참조, 설정 화면, 포트, 캔버스 요약 | REQ-SOPNODE-004 ~ 012, 043 ~ 045 |
 | [실행](CLE-NODE-SOP-EXEC.md) | 첫 진입, 턴 맥락, 실시간 이벤트, 재개 체크포인트, 재시도, 시간 한도와 취소, dry-run, 에러 코드, 사용량 기록 | REQ-SOPNODE-013 ~ 027, 042, 046 |
 | [고객 메시지 넘기기와 이어받기](CLE-NODE-SOP-CARRY.md) | 범위 밖 문의를 넘길 때 다음 노드 잇기, 이어받는 메시지를 고르는 규칙, 이어받은 첫 턴의 저장과 이벤트, 다시 들어온 노드가 이어서 쓰는 값, 크래시와 재시도, 순환 | REQ-SOPNODE-047, 048 |
+| [지식 저장소](CLE-NODE-SOP-KB.md) | 지식 저장소와 점수 하한의 설정 필드 · 검증 · 그래프 경고 · 설정 화면 | REQ-SOPNODE-050, 051 |
 | [확인 카드와 선택지](CLE-NODE-SOP-CARD.md) | 확인 카드의 대기 출력과 응답, 표면별 표시와 응답, 선택지 | REQ-SOPNODE-028 ~ 035 |
 | [출력과 절차 추적](CLE-NODE-SOP-OUTPUT.md) | 출력 케이스, `output.result` 구조, 처리 넘김 출력, AI 노드 공통과 다른 점, 종료 사유 도메인, LLM 호출 기록, 「절차 추적」 탭 | REQ-SOPNODE-036 ~ 041, 049 |
 
@@ -224,6 +227,7 @@ flowchart TD
 - [실행](CLE-NODE-SOP-EXEC.md#구현-위치): 핸들러, 고객 식별 전달, 체크포인트, 재시도, 에러 코드, 엔진 연결
 - [확인 카드와 선택지](CLE-NODE-SOP-CARD.md#구현-위치): 카드 · 선택지의 서버 · 외부 경로 · 채팅 채널 · 편집기 · 웹채팅 코드
 - [출력과 절차 추적](CLE-NODE-SOP-OUTPUT.md#구현-위치): 출력 빌더, 추적 저장과 발행, 종료 사유 패키지, 「절차 추적」 탭
+- [지식 저장소](CLE-NODE-SOP-KB.md#구현-위치): 지식 저장소 설정과 경고, 설정 화면의 묶음
 
 ## Rationale
 
@@ -276,6 +280,7 @@ flowchart TD
 - LLM 호출 수는 비용과 지연의 상한이다. 워크플로우마다 늘리면 운영자가 상한을 보장할 수 없다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md)).
 - 기각: 모든 한도를 노드 설정에 두는 안. 설정 화면이 길어지고 위 상한이 깨진다.
 - 2026-12-25: 켜고 끄는 설정 둘을 더했다. 비용과 지연의 상한을 바꾸지 않으므로 이 결정과 부딪치지 않는다. 범위 밖 문의에 되묻는 횟수는 한도라서 설정으로 열지 않고 한 번으로 고정했다.
+- 2026-12-26: 지식 저장소와 점수 하한을 더했다. 점수 하한은 비용과 지연이 아닌 답변에 쓸 문서를 고르는 값이라 한도에 들지 않는다.
 
 ### 저장 경고의 절차집 조건은 지워진 절차집만 본다
 

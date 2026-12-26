@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK-DEFINITION"
 title: "절차집 승인 검증 — 정의 검사"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-CHECK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-CHECK"]
 area: "CLE-SOP"
-content_hash: "66dadb8f8cf9becdafe8c7cb50b2d3df2dca7fd5e9a6278b186c4df045c0e783"
-read_as: "approved"
-task: null
+content_hash: "ad812af7f8f2c20ba96dba834fa36663f87534c4f34eaf16c54891c0eaea9c7a"
+read_as: "approved_fallback"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "6e09a1a587e2e485de998ced738f2a7ee4172e3312f85592c7410c218a276937"
-etag: "sha256-9674364868ef488de81e2b91c42cb309196bf9039f2931aeb66d72692d3b35cd"
+mirror_sha256: "fee0d37ef583bdd6fe27f351e80b9d7b7b4b11c7b533a56d6d15f86f9ffc6bae"
+etag: "sha256-a2477362c719573b911c3c032408270d834df20f27a1e98a468f77997bce1704"
 ---
 ## 개요
 
@@ -57,6 +57,8 @@ etag: "sha256-9674364868ef488de81e2b91c42cb309196bf9039f2931aeb66d72692d3b35cd"
 | `retry-without-idempotency` | 절차 | 상태를 바꾸는 action 을 다시 시도하는데(`retries` > 0) `idempotencyKey` 가 비었다 |
 | `search-without-tool` | 절차 | `guides.search` 에 `toolId` 가 없거나 그 계약이 `returns: guides` 계약이 아니다 |
 | `search-tool-misplaced` | 클래스 · 절차 | `action.toolId` · 조회 단계 `api` · `outcomeCheck.toolId` · `verifyTool` 이 `returns: guides` 계약을 가리킨다. 안내 문서 검색은 `guides.search` 로만 한다. 실행기 입력에는 어느 자리에서 불렀는지가 없어 실행 때 다시 막지 못한다 |
+| `search-source-misplaced` | 계약 | `returns: data` 계약에 [`source`](CLE-SOP-BOOK-SCHEMA.md#안내-문서-검색-계약의-출처-source)가 있다 |
+| `search-source-restricted` | 계약 | `source: knowledge_base` 계약의 `access` 가 `public` 이 아니거나 `requiredRoles` 가 비어 있지 않다. 지식 저장소의 문서는 역할로 거르지 않아서 적은 제한이 지켜지지 않는다. 이 계약에는 `missing-owner` · `missing-roles` 를 함께 내지 않는다 |
 | `escalate-not-stricter` | 절차 | `escalateTo.level` 이 지금 수준보다 높지 않다 |
 | `unknown-param-source` | 절차 | `action.params` · 조회 단계 `params` · `outcomeCheck.params` 의 값이 필요한 값 이름도 `$principal.userId` 도 아니다 |
 | `unknown-tool-field` | 절차 | `params` 키가 계약 입력에 없다 |
@@ -151,6 +153,7 @@ runner 는 `ask` 뒤의 단계를 실행하지 않으므로 `ask` 앞에 적은 
 | 없음 | `bad-procedure-id` | 채팅 채널 콜백 데이터의 길이 한도 |
 | 없음 | `outcome-check-*` · `bad-outcome-condition` | 결과 확인 조회가 새 필드다 |
 | 없음 | `reserved-output-name` · `unknown-role` | 도구 실행기의 결과 모양과 역할 표를 정의 안에서 확인한다 |
+| 없음 | `search-source-misplaced` · `search-source-restricted` | 계약의 `source` 가 새 필드다 |
 | 없음 | `guide-embedding-too-long` | 안내 문서 임베딩을 승인 때 계산한다 |
 | 없음 | `compose-unknown-source` · `compose-conversation-shadows-need` | 작성 재료 이름의 꼴을 정의 형식이 정한다 |
 | `ask-internal-identifier`(내부용 필드를 읽는 값에 `ask` 가 있으면 낸다) | `ask-internal-identifier`([목록에서만 고르는 값](#목록에서-고르는-값)에는 내지 않는다) | 목록 카드를 붙이는 `ask` 는 코드를 묻지 않는다([근거](#목록에서만-고르는-값에는-식별자-경고를-내지-않는다)) |

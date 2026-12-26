@@ -2,25 +2,25 @@
 id: "CLE-KB-MANAGE"
 title: "지식 저장소 관리"
 type: "feature"
-version: 4
+version: 5
 status: "approved"
 requirements: ["REQ-KBUI-001", "REQ-KBUI-002", "REQ-KBUI-003", "REQ-KBUI-004", "REQ-KBUI-005", "REQ-KBUI-006", "REQ-KBUI-007", "REQ-KBUI-008", "REQ-KBUI-009", "REQ-KBUI-010", "REQ-KBUI-011", "REQ-KBUI-012", "REQ-KBUI-013", "REQ-KBUI-014", "REQ-KBUI-015", "REQ-KBUI-016", "REQ-KBUI-017", "REQ-KBUI-018", "REQ-KBUI-019", "REQ-KBUI-020", "REQ-KBUI-021", "REQ-KBUI-022", "REQ-KBUI-023", "REQ-KBUI-024", "REQ-KBUI-025", "REQ-KBUI-026", "REQ-KBUI-027", "REQ-KBUI-028", "REQ-KBUI-029", "REQ-KBUI-030", "REQ-KBUI-031", "REQ-KBUI-032", "REQ-KBUI-033", "REQ-KBUI-034", "REQ-KBUI-035", "REQ-KBUI-036", "REQ-KBUI-037", "REQ-KBUI-038", "REQ-KBUI-039", "REQ-KBUI-040", "REQ-KBUI-041", "REQ-KBUI-042", "REQ-KBUI-043", "REQ-KBUI-044", "REQ-KBUI-045", "REQ-KBUI-046", "REQ-KBUI-047", "REQ-KBUI-048", "REQ-KBUI-049", "REQ-KBUI-050", "REQ-KBUI-051", "REQ-KBUI-052", "REQ-KBUI-053", "REQ-KBUI-054", "REQ-KBUI-055", "REQ-KBUI-056", "REQ-KBUI-057", "REQ-KBUI-058"]
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "56b262d7c00fd109cba922d9abaaca9131ae8c23a23aa051746df34e3002fdd0"
+content_hash: "2e281e8731cc5d0276930264026de5d7d5b0b5650056caf1c100b06b415e797f"
 read_as: "approved_fallback"
-task: "CLE-T-1G6VGJ"
+task: "CLE-T-DJKTQ3"
 source_paths: ["spec/2-navigation/5-knowledge-base.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "413280a5b6a865b3169616a905c197e143fb525c6de9369ab1cb0f0676903032"
-etag: "sha256-b38d3eff1aed156bca4ef0b16fc3031fc0c7170c69d0b9017d8bc8fdbdcb93b4"
+mirror_sha256: "ef6aaff27af46d8f78a8055698e4e00567e4ef08d26445314c29174d46eb2079"
+etag: "sha256-692499064769bf162ce4afea5ac8e755e890f861fd6f4c0dba22bda03fba0365"
 ---
 > 구현 상태: 부분 구현 (화면과 API 는 구현됨, PRD 요구사항 일부 미구현) · 원문: `spec/2-navigation/5-knowledge-base.md`, `spec/2-navigation/_product-overview.md` (§3.5), `spec/4-nodes/4-integration/_product-overview.md` (§3), `spec/4-nodes/3-ai/_product-overview.md` (§3.5, §5 NF-AI-05), `spec/data-flow/6-knowledge-base.md` (§1.6 임베딩 테스트) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
-지식 저장소(Knowledge Base, `KnowledgeBase`)는 문서를 올려 임베딩하고 AI 에이전트 노드가 검색하는 워크스페이스 단위 저장소다. 이 문서는 지식 저장소 메뉴의 요구사항과 지식 저장소 API 전체 목록을 정한다. 화면(목록, 생성·설정 폼, 상세 화면의 문서 관리, 업로드, 미리보기, 진행 상태, 검색 불가 경고, Graph RAG 패널)은 하위 문서 [지식 저장소 관리 — 화면](CLE-KB-MANAGE-UI.md) 에서 정한다.
+지식 저장소(Knowledge Base, `KnowledgeBase`)는 문서를 올려 임베딩하고 AI 에이전트 노드와 SOP 에이전트 노드가 검색하는 워크스페이스 단위 저장소다. 이 문서는 지식 저장소 메뉴의 요구사항과 지식 저장소 API 전체 목록을 정한다. 화면(목록, 생성·설정 폼, 상세 화면의 문서 관리, 업로드, 미리보기, 진행 상태, 검색 불가 경고, Graph RAG 패널)은 하위 문서 [지식 저장소 관리 — 화면](CLE-KB-MANAGE-UI.md) 에서 정한다.
 
 요구사항은 세 PRD(내비게이션 PRD, 통합 PRD, AI PRD)에 흩어져 있었다. 두 PRD 가 같은 ID(KB-DC-01~03)를 서로 다른 문장에 썼기 때문에 요구사항 줄의 원본 표기에 PRD 이름을 함께 적어 구분한다. ID 별 대응은 [PRD 요구사항 ID 대응](#prd-요구사항-id-대응) 에 모았다. 화면의 옛 표기 "컬렉션(Collection)" 은 지식 저장소 자체를 뜻한다. 통합 PRD 의 "컬렉션(폴더)" 은 지식 저장소 안에서 문서를 묶는 문서 폴더이며 아직 구현되지 않았다.
 
@@ -31,7 +31,7 @@ etag: "sha256-b38d3eff1aed156bca4ef0b16fc3031fc0c7170c69d0b9017d8bc8fdbdcb93b4"
 - 그래프 추출과 확장 검색의 동작은 [Graph RAG](CLE-KB-GRAPH.md) 에서 정한다.
 - 테이블 컬럼, 저장 청크 차원의 정의, 재처리 잠금은 [지식 저장소 데이터와 흐름](CLE-KB-DATA.md) 에서 정한다.
 - Embedding·Rerank 모델 설정의 관리 화면은 [모델 설정](../CLE-AI/CLE-AI-MODELS.md) 에서 정한다.
-- AI 에이전트 노드에서 지식 저장소를 고르는 설정은 [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md) 에서 정한다.
+- 지식 저장소를 고르는 설정은 AI 에이전트 노드면 [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md), SOP 에이전트 노드면 [SOP 에이전트 노드 — 지식 저장소](../CLE-NODE-AI/CLE-NODE-SOP-KB.md) 에서 정한다.
 
 ## 요구사항
 

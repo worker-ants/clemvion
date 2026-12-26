@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON"
 title: "AI 노드 공통"
 type: "convention"
-version: 21
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "f147a00246020e171d3914ac26700a43f25f915da8df027a48f4199e8be73b85"
+content_hash: "07ce413b6e763d65d05275e39d9264653f72fe85d5f1177788e0034322c3a1aa"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-DJKTQ3"
 source_paths: ["spec/4-nodes/3-ai/0-common.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "5e080b1d957ad9485010bae1be3c965bedbf2b1feef4620a70ed1e2919aed49e"
-etag: "sha256-88133bbb5bafdf43477f0913f92509537dfc2df85644f2729a299df132997339"
+mirror_sha256: "ea7223157aaeac491b9803218f3cce1ab99aef263e57c3c5d702d70e2c52c5bd"
+etag: "sha256-c9242b760cd7aa7fde1a58f75a0ed8cd4d4cd6b1fa7e670191929ce96742e1e5"
 ---
 > 구현 상태: 구현됨 (캔버스 요약 일부 미구현) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -37,7 +37,7 @@ AI 노드(AI nodes)는 LLM 을 부르는 네 노드다. [AI 에이전트 노드]
 ## 규칙
 
 1. AI 노드는 모두 `llmConfigId`(모델 설정 참조 필드)와 `model`(모델 ID) 두 필드로 LLM 호출 설정을 고른다.
-2. 지식 저장소 연결 필드(`knowledgeBases`·`ragTopK`·`ragThreshold`)와 MCP 연결 필드(`mcpServers`·`maxToolCalls`)는 AI 에이전트 노드만 갖는다. 다른 AI 노드에는 이 필드가 없다.
+2. 지식 저장소 연결 필드(`knowledgeBases`·`ragTopK`·`ragThreshold`)와 MCP 연결 필드(`mcpServers`·`maxToolCalls`)는 AI 에이전트 노드에 둔다. 텍스트 분류기와 정보 추출기에는 이 필드가 없다.
 3. 지식 저장소 검색은 LLM 이 지식 저장소 도구(`kb_*`)를 부를 때만 실행한다. 엔진은 LLM 호출 전에 지식 저장소를 미리 검색(prefill)하지 않는다([RAG 검색](../CLE-KB/CLE-KB-SEARCH.md)).
 4. 멀티턴(`multi_turn`) 모드는 AI 에이전트와 정보 추출기만 고른다. SOP 에이전트는 모드 없이 늘 멀티턴이다. 종료 조건을 채우지 못하면 `status: 'waiting_for_input'`, `interactionType: 'ai_conversation'` 으로 멈춘다.
 5. 멀티턴의 사용자 응답 대기에는 타임아웃이 없다. 외부 취소만 대기를 끝낸다.
@@ -74,7 +74,7 @@ AI 노드(AI nodes)는 LLM 을 부르는 네 노드다. [AI 에이전트 노드]
 
 ## 지식 저장소 연결 (AI 에이전트 전용)
 
-AI 에이전트 노드는 다음 필드로 지식 저장소 검색을 켠다. 다른 AI 노드에는 지식 저장소·RAG 설정 필드가 없다.
+AI 에이전트 노드는 다음 필드로 지식 저장소 검색을 켠다. 텍스트 분류기와 정보 추출기에는 지식 저장소·RAG 설정 필드가 없다. SOP 에이전트의 필드는 [따로 정한다](CLE-NODE-SOP-KB.md#설정-필드).
 
 | 필드 | 타입 | 설명 |
 |------|------|------|
@@ -127,7 +127,7 @@ SOP 에이전트 노드는 판단과 프롬프트를 [절차집](../CLE-SOP/CLE-
 | 규칙 | SOP 에이전트 |
 | --- | --- |
 | 1 · 4 · 5 | 따른다. 모델 설정은 판단용과 응답 작성용 두 쌍이다 |
-| 2 · 3 · 10 | 해당 필드가 없다. 지식 저장소 · MCP 같은 provider 도구를 부르지 않는다. 외부 서비스 호출은 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)가 맡고 진단 누적 대신 추적 이벤트에 남는다 |
+| 2 · 3 · 10 | 따르지 않는다. [지식 저장소](CLE-NODE-SOP-KB.md) 하나와 점수 하한만 고르고 검색은 절차가 정한 때에 한다. provider 도구가 없고 외부 서비스 호출은 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)가 맡고 진단 누적 대신 추적 이벤트에 남는다 |
 | 6~9 | 따른다. 다른 점은 [출력과 절차 추적](CLE-NODE-SOP-OUTPUT.md#ai-노드-공통과의-관계)에 있다 |
 | 11~16 | 따르지 않는다. 대화 맥락 · 메모리 · 시스템 컨텍스트 설정 필드가 없다. 프롬프트에 무엇을 넣는지는 [LLM 연산](../CLE-SOP/CLE-SOP-TURN-LLM.md)이 정한다 |
 | 17 | 엔진이 노드 취소 신호를 넘기는 경우(지금은 넘기는 쪽이 없다)에 따른다. 턴이 모두 재개 턴 경로로 돌아 진행 중인 턴은 LLM 호출 시한과 도구 호출 시한 안에서 끝까지 돈다([SOP 에이전트 노드 — 실행 「시간 한도와 취소」](CLE-NODE-SOP-EXEC.md#시간-한도와-취소)) |
@@ -249,7 +249,7 @@ LLM 프로바이더 관리 요구사항(LLM-01~07)은 [모델 설정](../CLE-AI/
 SOP 에이전트 노드를 AI 노드에 넣고 따르지 않는 규칙을 「SOP 에이전트 노드」 절 하나에 모았다.
 
 - 이 노드도 LLM 을 부르는 멀티턴 노드라 출력 묶음 · 에러 계약 · 토큰 회계 · 노드 취소 규칙을 그대로 따른다. 같은 계약을 다른 곳에 다시 적지 않는다.
-- 대화 맥락 · 메모리 · 지식 저장소 · MCP 설정은 없다. 무엇을 묻고 어떤 도구를 부를지는 절차집과 턴 처리가 정하기 때문이다.
+- 대화 맥락 · 메모리 · MCP 설정은 없고 지식 저장소는 하나만 고른다. 무엇을 묻고 어떤 도구를 부를지는 절차집과 턴 처리가 정하기 때문이다.
 - 기각: 규칙마다 SOP 예외를 덧붙이는 안. 예외가 열일곱 규칙에 흩어져 이 노드가 무엇을 따르는지 한눈에 보이지 않는다.
 - 기각: SOP 에이전트를 AI 노드 공통 밖에 두는 안. 같은 출력 · 에러 계약을 두 문서에 적게 된다.
 

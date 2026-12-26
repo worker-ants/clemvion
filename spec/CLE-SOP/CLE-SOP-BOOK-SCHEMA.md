@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-SCHEMA"
 title: "절차집 — 정의 형식"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "12a83bff241f94fe0f0dadff4deae7e01a953e02fcecbd89b88366e92f18a85a"
+content_hash: "3066fd6114559685cea243c6bbe95a6366548eac54839949b4af7909ee611608"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "2418403f7e2161b75dc2e529700cb1a3b20030dbac96d95770965fac9ce8970d"
-etag: "sha256-610bfbc1f15b64492c6564973b86befd033df8ae367c1726e2aaa02335d59ae2"
+mirror_sha256: "eb1cbbf96d2c2887125bebcc5671168bcf25a39888588f5b28ce6a9ab607baf2"
+etag: "sha256-e0e1134417a682d3a0c2fdf9c625dfba146c3f4184289fe4bb69f2d87d1b366c"
 ---
 ## 개요
 
@@ -133,7 +133,7 @@ guides: []
 | --- | --- | --- | --- |
 | `inject` | 안내 문서 ID 배열 | `[]` | 이 절차에서 응답을 쓸 때 미리 넣을 안내 문서 |
 | `search.toolId` | 도구 계약 ID | 없음 | 부를 `returns: guides` 계약 |
-| `search.topK` | 정수 1~10 | `3` | 가져올 문서 수 |
+| `search.topK` | 정수 1~10 | `3` | 가져올 문서 수. 지식 저장소에서 찾으면 청크 수다 |
 
 - `search` 가 있으면 runner 가 `search.toolId` 계약으로 안내 문서를 찾는다. 검색어와 부르는 시점은 [LLM 연산](CLE-SOP-TURN-LLM.md#연산)이 정한다.
 - `search.toolId` 를 빼도 저장은 되고 승인 검증이 오류로 막는다.
@@ -237,12 +237,25 @@ guides: []
 | `output` | 필드 → `{ kind, values, labels, optional, internal }` | `{}` | 출력 규격. `labels` 는 [값 이름](#값-이름-labels)이다. `internal` 은 시스템 식별자이고 LLM 에 보내지 않는다 |
 | `rows` | 필드 → 출력 필드 규격 | 없음 | 목록을 돌려주는 계약의 행 규격. 행 필드에도 `internal` 을 쓸 수 있다. 내부용 행 필드는 LLM 입력 · 목록 카드 · 되묻기 상태(`asking`)에 넣지 않는다([값 출처와 검증 「목록에서 고르기」](CLE-SOP-TURN-VALID.md#목록에서-고르기)) |
 | `returns` | `data` · `guides` | `data` | `guides` 면 안내 문서 검색 계약이다 |
+| `source` | `knowledge_base` | 없음 | 안내 문서 검색 계약이 찾는 곳. 아래 [안내 문서 검색 계약의 출처](#안내-문서-검색-계약의-출처-source) |
 | `binding` | 아래 「바인딩」 | 없음 | 계약을 구현하는 호출. `returns: data` 면 승인에 꼭 있어야 한다 |
 
 - 입력 · 출력의 종류(`kind`)는 모두 단일 값이다. 목록은 `rows` 로만 돌려준다. 행은 실행 결과의 `output.rows` 에 실리므로 `output` 필드 이름으로 `rows` 를 쓰지 못한다([행 매핑](CLE-SOP-TOOL-STEPS.md#행-매핑)).
 - 역할: `requiredRoles` 와 안내 문서 `acl.roles` 에는 [역할](CLE-SOP-TOOL-OWNER.md#역할) 표의 이름을 쓴다. 1단계 범위의 principal 에는 `customer` 하나만 붙는다. 표에 없는 이름은 어떤 principal 과도 맞지 않아 승인 검증이 경고한다.
 
 `returns: guides` 계약에는 바인딩이 없다. 입력은 `query`(1자 이상)와 선택 입력 `topK`(1~10, 기본 3)다. 검색 규칙은 [안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)이 정한다.
+
+### 안내 문서 검색 계약의 출처 (`source`)
+
+| `source` | 찾는 곳 | 찾는 단위 |
+| --- | --- | --- |
+| 없음 | 이 절차집의 안내 문서. 승인 버전과 함께 고정된다 | 문서 하나 |
+| `knowledge_base` | 노드 설정에서 고른 [지식 저장소](../CLE-KB/CLE-KB-MANAGE.md). 저장소의 문서를 고치면 새로 승인하지 않아도 답변이 바뀐다 | 청크 하나 |
+
+- 어느 지식 저장소인지는 계약에 적지 않는다. [노드 설정](../CLE-NODE-AI/CLE-NODE-SOP-KB.md#설정-필드)이 정한다.
+- `returns: data` 계약에 적으면 승인 검증 오류다.
+- `source: knowledge_base` 계약은 `access` 가 `public` 이고 `requiredRoles` 가 비어 있어야 한다. 지식 저장소의 문서는 역할로 거르지 않기 때문이다([고객에게 보이는 범위](CLE-SOP-TOOL-SERVICE-KB.md#고객에게-보이는-범위)). 어기면 승인 검증 오류다.
+- 한 절차집에 두 출처의 계약을 함께 둘 수 있다. 절차 하나가 부르는 검색 계약은 `guides.search.toolId` 하나다.
 
 ## 바인딩
 
@@ -272,7 +285,7 @@ HTTP 바인딩의 필드는 [바인딩 「HTTP」](CLE-SOP-BOOK-SCHEMA-BINDING.m
 | `title` · `body` | 문자열 | 필수 | 제목과 본문 |
 | `acl.roles` | 문자열 배열 | `[]` | 이 문서를 검색할 수 있는 역할. 비면 모두. 이름은 「도구 계약」의 역할 규칙을 따른다 |
 
-1단계 안내 문서는 절차집 안에 있고 승인 버전과 함께 고정된다. 검색 방법은 「도구 계약」의 `returns: guides` 설명에 있다. [지식 저장소](../CLE-KB/CLE-KB-MANAGE.md) 연결은 2단계다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
+이 안내 문서는 승인 버전과 함께 고정된다. 검색 방법은 「도구 계약」의 `returns: guides` 설명에 있다. 지식 저장소의 문서는 여기에 적지 않고 [계약의 `source`](#안내-문서-검색-계약의-출처-source)로 찾는다.
 
 ## 가져오기와 내보내기
 
@@ -330,6 +343,15 @@ ID 값은 바꾸지 않는다. agent-demo 의 `knowledge.search` 계약도 ID �
 - 승인은 절차와 그 절차가 넣는 안내 문서를 함께 고정해야 의미가 있다. 지식 저장소 문서는 승인 없이 바뀐다.
 - 지식 저장소의 청크 · 권한 규칙을 agent-demo 방식(문서 하나가 검색 한 단위)과 맞추는 일은 2단계에 한다.
 - 기각: 1단계부터 지식 저장소를 연결하는 안. 승인 버전의 재현성이 깨진다.
+- 2026-12-26: 2단계에서 지식 저장소에서 찾는 계약을 더했다. 검색 단위와 권한 규칙은 맞추지 않고 출처로 갈라 둔다. 승인 버전의 재현성은 절차집 안의 안내 문서에만 해당한다. 절차집 안의 안내 문서는 그대로 두고 계약마다 고르게 했다([근거](CLE-SOP-TOOL-SERVICE-KB.md#승인-없이-바뀌는-내용을-받아들인다)).
+
+### 안내 문서를 찾는 곳은 `source` 로 적는다
+
+결정일: 2026-12-26
+
+- 지식 저장소 검색도 절차의 `guides.search` 로 부르고 결과를 응답 작성에 쓴다. `returns: guides` 를 보는 승인 검증과 실행 규칙이 그대로 맞는다.
+- 기본값을 두지 않는다. 기본값을 채우면 저장한 초안과 내보낸 YAML 의 모든 계약에 `source` 가 생긴다. 이 필드가 생기기 전에 승인한 버전도 `source` 가 없으니 절차집 안에서 찾는 것으로 읽는다.
+- 기각: `returns` 에 새 값을 더하는 안. `returns: guides` 를 보는 자리를 모두 고쳐야 하고 하나를 빠뜨리면 새 계약이 그 검사를 거치지 않는다. agent-demo 의 `returns: knowledge` 는 `guides` 로 바꿔 들이므로 이름도 겹친다.
 
 ### 결과 확인 조회를 action 에 둔다
 

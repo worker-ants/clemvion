@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "7291364de8c131fe66f6974b2c1d2884117e8f5e0706e7ab00f4f98f24f09706"
+content_hash: "6235525ce2b71b1b2afb898c7dbd98a8718c729891c08ecbad0dc5eb4977cfc8"
 read_as: "approved_fallback"
-task: "CLE-T-TN63F5"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "3f8af45977ce7b7f490b1ed3e669537c86444c4a502b3f9bb513565fb5759b90"
-etag: "sha256-d363c7fc89a1a09b197b168469b3fb9cf67d4ad1c1ac86948dc8a52e085468c8"
+mirror_sha256: "a55413995e7a4c61f1be721e8ac4659399af4a2a5a9be2c77439f8900e24ca15"
+etag: "sha256-1bd93f7d2ddbb04bf0a4e9cbb632d4b85c5a518ce16a2db704651ebad3f37dbe"
 ---
 ## 개요
 
@@ -58,9 +58,10 @@ runner 는 LLM 을 `LlmPort` 로만 부른다. clemvion 쪽 구현은 SOP LLM �
 | --- | --- | --- |
 | 판단 모델 | 분류 · 값 추출 · 판정 | 노드 설정 |
 | 응답 작성 모델 | 작성 | 노드 설정. 비우면 판단 모델을 쓴다 |
-| 임베딩 | 후보 추리기의 고객 메시지(runner) · 안내 문서 검색어(실행기) | 승인 버전에 기록한 임베딩 설정. 입력 유형은 둘 다 `query` 다. 지금 워크스페이스 기본 임베딩 설정과 견주지 않는다([임베딩을 쓸 수 없을 때](#임베딩을-쓸-수-없을-때)) |
+| 임베딩 | 후보 추리기의 고객 메시지(runner) · 절차집 안의 안내 문서를 찾는 검색어(실행기) | 승인 버전에 기록한 임베딩 설정. 입력 유형은 둘 다 `query` 다. 지금 워크스페이스 기본 임베딩 설정과 견주지 않는다([임베딩을 쓸 수 없을 때](#임베딩을-쓸-수-없을-때)) |
 
 - 노드 설정 화면과 모델 선택 규칙은 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다.
+- [지식 저장소 검색](CLE-SOP-TOOL-SERVICE-KB.md)의 검색어는 이 표를 따르지 않고 그 저장소의 임베딩 설정으로 임베딩한다. 저장소가 LLM 그레이딩을 켰으면 저장소의 설정대로 채팅 모델도 부른다.
 - 판단 연산의 품질 기준은 작은 모델(Gemma 4)이다. 작은 모델에서 통과해야 하는 기준으로 프롬프트와 후보 수를 정한다. 큰 모델이 통과한다는 이유로 프롬프트를 늘리지 않는다.
 
 ## 프롬프트 언어
@@ -105,7 +106,7 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 
 ## 임베딩을 쓸 수 없을 때
 
-턴에서 승인 버전의 벡터를 쓰는 곳은 두 군데다. runner 의 후보 추리기(개념 · 진입 절차)와 실행기의 안내 문서 검색이다. 두 곳 모두 고객 메시지나 검색어를 승인 버전에 기록한 임베딩 설정(설정 ID)으로 임베딩한다. 지금 워크스페이스 기본 임베딩 설정과는 견주지 않는다.
+턴에서 승인 버전의 벡터를 쓰는 곳은 두 군데다. runner 의 후보 추리기(개념 · 진입 절차)와 실행기의 안내 문서 검색이다. 두 곳 모두 고객 메시지나 검색어를 승인 버전에 기록한 임베딩 설정(설정 ID)으로 임베딩한다. 지금 워크스페이스 기본 임베딩 설정과는 견주지 않는다. 지식 저장소 검색은 승인 버전의 벡터를 쓰지 않으므로 이 표에 들지 않는다([실패](CLE-SOP-TOOL-SERVICE-KB.md#실패)).
 
 | 상황 | 후보 추리기(runner) | 안내 문서 검색(실행기) |
 | --- | --- | --- |
@@ -171,6 +172,7 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 - 어댑터의 재시도도 제공자를 부른 것이라 줄을 남긴다. 턴 한도의 LLM 호출 수에는 포트 호출 하나로 센다.
 - `llm_usage_log` 줄은 `chat` 호출이 끝날 때마다 쌓인다. 턴 끝 저장과 묶이지 않아서 턴이 크래시로 끊기거나 턴 끝 저장이 적용되지 않아도 남는다([진행 중인 턴과 실행 종결](CLE-SOP-TURN-RESIL.md#진행-중인-턴과-실행-종결)).
 - 임베딩 호출은 기록하지 않는다. 지금 임베딩 사용량 기록이 없는 것과 같다.
+- 지식 저장소의 LLM 그레이딩은 이 문서의 연산이 아니다. 노드에 귀속되지 않고 워크스페이스 사용량으로만 남는다([기록과 사용량](CLE-SOP-TOOL-SERVICE-KB.md#기록과-사용량)).
 - 턴마다 `turnDebug` 항목 하나에 그 턴의 LLM 요청 · 응답 본문을 부른 순서대로 남긴다. 호출 기록의 형식은 [AI 에이전트 디버그 출력](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md)을 따르고 항목 모양과 저장 시점은 [출력과 절차 추적 「LLM 호출 기록」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#llm-호출-기록)이 정한다.
 - 연산 이름 · 프롬프트 버전과 해시 · 모델 · 사용량 · 걸린 시간은 추적의 `llm` 이벤트에 남는다. `llm` 이벤트는 `turnIndex` 와 `callIndex` 로 `turnDebug` 항목을 가리킨다([추적 이벤트 「LLM 호출」](CLE-SOP-EVAL-TRACE.md#llm-호출)).
 

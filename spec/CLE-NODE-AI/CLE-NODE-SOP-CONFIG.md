@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "ba0d337e5f5f7965073ae73bd28fb970d0c9acbf32a88132bc16236fe4a1c292"
+content_hash: "2f63e27d244d7cfdf86417f31cfd7d58291919289f15ad4cdaa18b96d9a6871f"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "7779b6beeb0ae8f3ab953e1fa20d931b85986c210807d09fd08ca216fd65baac"
-etag: "sha256-387a42895c14e577a81b59581f2327333c26002286073d530c3289cc99c8c593"
+mirror_sha256: "ce1e64fe92e789e34ed55e0aaa709e08c570e230a8e43f7230820d6143fc48b7"
+etag: "sha256-ff74b6757eecc14f36f5d37829b10b003b5ea563a66d04d070373b5fe5c34fe7"
 ---
 > 구현 상태: 구현됨 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 · 절차집 화면 링크)
 
@@ -22,7 +22,7 @@ etag: "sha256-387a42895c14e577a81b59581f2327333c26002286073d530c3289cc99c8c593"
 
 이 문서는 [SOP 에이전트 노드](CLE-NODE-SOP.md)의 하위 문서로 설정 필드, 저장 · 실행 전 검증, 통합 참조, 설정 화면, 포트, 캔버스 요약을 정한다. 이 문서가 맡는 요구사항은 부모 문서의 「하위 문서」 절에 있다.
 
-노드 설정은 무엇으로 처리할지(절차집 · 연결 · 모델)와 얼마나 처리할지(한도 셋), 앞뒤 노드와 고객 메시지를 주고받을지(켜고 끄는 설정 둘)만 정한다. 어떻게 처리할지는 [절차집](../CLE-SOP/CLE-SOP-BOOK.md)에 있다.
+노드 설정은 무엇으로 처리할지(절차집 · 연결 · 지식 저장소 · 모델)와 얼마나 처리할지(한도 셋), 앞뒤 노드와 고객 메시지를 주고받을지(켜고 끄는 설정 둘)만 정한다. 어떻게 처리할지는 [절차집](../CLE-SOP/CLE-SOP-BOOK.md)에 있다.
 
 ## 설정 필드
 
@@ -36,6 +36,7 @@ etag: "sha256-387a42895c14e577a81b59581f2327333c26002286073d530c3289cc99c8c593"
 | `connections.email` | UUID | 아니요 | 없음 | 아니요 | 이메일(SMTP) 통합. 메일은 이 통합의 기본 주소로 보낸다 |
 | `connections.webhook` | UUID | 아니요 | 없음 | 아니요 | 웹훅 통합. URL · 메서드 · 헤더 · 서명 키를 모두 이 통합에서 읽는다 |
 | `connections.mcp` | UUID | 아니요 | 없음 | 아니요 | 외부 MCP 서버 통합. 서버 주소와 자격 증명을 이 통합에서 읽는다 |
+| `knowledgeBaseId` · `ragThreshold` | UUID · 0~1 | 아니요 | 없음 · 0.7 | 아니요 | 안내 문서를 찾을 지식 저장소와 점수 하한([지식 저장소](CLE-NODE-SOP-KB.md)) |
 | `llmConfigId` | UUID | 예 | 워크스페이스 기본 모델 설정 | 아니요 | 판단용 모델 설정. 분류 · 추출 · 판정에 쓴다 |
 | `model` | 문자열 | 아니요 | 모델 설정의 기본 모델 | 예 | 판단용 모델 ID |
 | `replyLlmConfigId` | UUID | 아니요 | 없음 | 아니요 | 응답 작성용 모델 설정. 비우면 판단용을 쓴다 |
@@ -93,7 +94,7 @@ etag: "sha256-387a42895c14e577a81b59581f2327333c26002286073d530c3289cc99c8c593"
 
 `sop_agent:out-of-scope-not-connected` 는 `outOfScopePort` 를 켰는데 `out_of_scope` 포트에 연결선이 없을 때 뜬다. 공유 패키지 규칙이라 편집기가 그래프를 고칠 때마다 판정하고 저장 응답의 `data.graphWarnings` 에는 싣지 않는다. 그래프 경고 조회 결과에는 실린다. 경고 원문(영문)은 「Connect the out-of-scope port to another node. Until it's connected, out-of-scope inquiries aren't passed on and the agent keeps asking the customer to clarify.」이고 한국어 문구는 「범위 밖 포트를 다른 노드에 연결해 주세요. 연결하기 전에는 범위 밖 문의를 넘기지 않고 고객에게 계속 되물어요.」다.
 
-**백엔드 전용 경고 네 종**
+**백엔드 전용 경고**
 
 절차집의 승인 상태와 바인딩, 연결의 권한 범위는 저장 요청 밖의 데이터라 백엔드만 판정할 수 있다. 저장 서비스가 그래프 경고에 덧붙인다. 캔버스 저장 · 버전 복원 응답의 `data.graphWarnings` 에 경고가 실린다. 그래프 경고 조회(`GET /api/workflows/:id/graph-warnings`) 결과에도 덧붙는다. 응답 모양은 [그래프 경고 규칙 「평가 시점과 3중 가드」](../CLE-WF/CLE-WF-WARN.md#평가-시점과-3중-가드)가 정한다. 편집기는 이 경고를 캔버스 노드 배지에 보인다([그래프 경고 규칙 「편집기의 백엔드 전용 경고 표시」](../CLE-WF/CLE-WF-WARN.md#편집기의-백엔드-전용-경고-표시)).
 
@@ -103,13 +104,14 @@ etag: "sha256-387a42895c14e577a81b59581f2327333c26002286073d530c3289cc99c8c593"
 | `sop_agent:connection-missing` | 최신 승인 버전의 `services` 에 있는 서비스 유형에 연결이 없거나 그 통합이 지워졌다 | `service` |
 | `sop_agent:connection-permission` | Cafe24 연결 자격 증명의 `scopes` 에 최신 승인 버전이 바인딩한 operation 의 권한 범위가 없다 | `service`, `operations`(operation ID 를 `, ` 로 이은 문자열) |
 | `sop_agent:member-source-mismatch` | 최신 승인 버전에 소유자 확인(`owner.path` · `owner.check`)이나 값 식 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있다. 그런데 같은 워크플로우의 대상 웹채팅 트리거 가운데 하나라도 `memberSource` 가 없거나 `memberSource.integrationId` 가 `connections.cafe24` 와 다르다 | 없음 |
+| `sop_agent:knowledge-base-missing` | [지식 저장소 「그래프 경고」](CLE-NODE-SOP-KB.md#그래프-경고)가 정한다 | 없음 |
 
 - 백엔드 전용 규칙이라 캔버스 가드를 거치지 않는다. 규칙 ID 는 `backend-labels.test.ts` 와 `GRAPH_WARNING_KO` 에 손으로 올린다([워크플로우 경고](../CLE-WF/CLE-WF-WARN.md#등록된-규칙)).
 - 절차집을 고르지 않은 노드는 판정하지 않는다. 노드 경고 `sop_agent:no-procedure-book` 이 그 경우를 잡는다.
-- 판정은 저장 트랜잭션이 커밋된 뒤에 한다. 절차집의 최신 승인 버전, 고른 연결의 자격 증명, 같은 워크플로우의 웹채팅 트리거를 노드 수와 상관없이 종류마다 한 번씩 묶어 읽는다. 연결은 최신 승인 버전이 쓰는 서비스 유형에 고른 연결이 있을 때만, 트리거는 소유자 확인이나 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있을 때만 읽는다.
-- 조회가 실패하면 저장은 그대로 성공하고 `graphWarnings` 에서 이 네 경고가 빠진다. 서버는 로그에 경고를 남긴다. 실행할 때 노드와 도구 실행기가 같은 조건을 다시 확인하므로 경고가 빠져도 잘못된 호출은 나가지 않는다.
+- 판정은 저장 트랜잭션이 커밋된 뒤에 한다. 절차집의 최신 승인 버전, 고른 연결의 자격 증명, 고른 지식 저장소, 같은 워크플로우의 웹채팅 트리거를 노드 수와 상관없이 종류마다 한 번씩 묶어 읽는다. 연결은 최신 승인 버전이 쓰는 서비스 유형에 고른 연결이 있을 때만, 트리거는 소유자 확인이나 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있을 때만 읽는다.
+- 조회가 실패하면 저장은 그대로 성공하고 `graphWarnings` 에서 이 경고들이 빠진다. 서버는 로그에 경고를 남긴다. 실행할 때 노드와 도구 실행기가 같은 조건을 다시 확인하므로 경고가 빠져도 잘못된 호출은 나가지 않는다.
 - 「절차집이 지워졌다」 · 「통합이 지워졌다」는 이 워크스페이스에 그 id 의 행이 없다는 뜻이다. UUID 모양이 아닌 값은 조회하지 않고 없는 것으로 본다. 개인 통합을 쓸 수 있는지는 이 경고가 보지 않는다. 저장 검증과 실행 때 확인이 본다.
-- 저장한 뒤에 절차집이 새로 승인되면 경고가 달라질 수 있다. 그래서 노드는 처음 들어올 때와 턴마다 같은 조건을 다시 확인한다([SOP 에이전트 노드 — 실행](CLE-NODE-SOP-EXEC.md#첫-진입)).
+- 저장한 뒤에 절차집이 새로 승인되면 경고가 달라질 수 있다. 그래서 노드는 처음 들어올 때와 턴마다 같은 조건을 다시 확인한다([SOP 에이전트 노드 — 실행](CLE-NODE-SOP-EXEC.md#첫-진입)). 지식 저장소는 도구 실행기가 찾을 때 확인한다.
 - `connection-permission` 은 도구 실행기가 보내기 전에 하는 권한 범위 확인과 같은 기준을 쓴다. operation 메타데이터의 권한 범위 값이 자격 증명 `scopes` 에 그대로 있어야 한다. `scopes` 목록이 없는 연결은 판정하지 않는다([권한 범위 확인](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#권한-범위-확인)). 1단계에서 권한 범위를 판정하는 서비스는 Cafe24 하나다.
 - 이 경고는 실행을 막지 않는다. 권한이 모자란 호출은 실행기가 보내지 않고 `auth`(`SOP_TOOL_SCOPE_MISSING`)로 돌려주고 턴 처리가 `tool_failed` 로 넘긴다.
 - `member-source-mismatch` 의 대상 트리거는 같은 워크플로우에서 웹채팅 고객 식별 모드(`config.interaction.identity.mode`)가 `off` 가 아닌 웹채팅 트리거다. 모드가 `off` 인 트리거로는 principal 이 생기지 않으므로 출처를 보지 않는다([웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)).
@@ -138,12 +140,13 @@ etag: "sha256-387a42895c14e577a81b59581f2327333c26002286073d530c3289cc99c8c593"
 
 ## 설정 화면
 
-설정 패널은 위에서부터 여섯 묶음이다. 화면 문구는 해요체다.
+설정 패널은 위에서부터 일곱 묶음이다. 화면 문구는 해요체다.
 
 | 묶음 | 내용 |
 | --- | --- |
 | 절차집 | 워크스페이스 절차집 선택. 고르면 그 아래에 「최신 승인 버전 v{N} · {승인일}」을 읽기 전용으로 보인다. 승인 버전이 없으면 「아직 승인된 버전이 없어요」를 보인다. 절차집 화면으로 가는 링크를 새 탭으로 연다. 저장된 절차집을 찾을 수 없으면 링크를 숨긴다 |
 | 연결 | 최신 승인 버전의 `services` 에 있는 서비스 유형마다 통합 선택 하나. 칸 순서는 HTTP · Cafe24 · MakeShop · 이메일 · 웹훅 · MCP 이고 목록에 없는 유형은 숨긴다. 워크스페이스에 그 유형의 통합이 하나뿐이면 절차집을 고를 때 채운다. HTTP 칸에는 기준 URL 이 있는 통합만 보인다. 권한이 모자라면 그 연결 칸 아래에 operation 목록과 함께 경고를 보인다 |
+| 지식 저장소 | 최신 승인 버전이 지식 저장소에서 찾을 때만 보인다([설정 화면](CLE-NODE-SOP-KB.md#설정-화면)) |
 | 모델 | 판단용 모델 설정 · 모델, 응답 작성용 모델 설정 · 모델. 응답 작성용 아래에 「비우면 판단용 모델로 답변을 써요」를 보인다 |
 | 고객 식별 | 입력 칸 없이 안내만 보인다. 「웹채팅에서 검증된 회원만 본인 주문을 조회하고 바꿀 수 있어요. 검증된 회원이 없으면 누구나 쓸 수 있는 도구만 써요.」 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) 설정으로 가는 링크를 둔다 |
 | 한도 | 턴당 이동 한도, 최대 턴, 도구 호출 시한. 최대 턴 아래에 「0 이면 제한하지 않아요」를 보인다 |
@@ -303,3 +306,4 @@ etag: "sha256-387a42895c14e577a81b59581f2327333c26002286073d530c3289cc99c8c593"
 - 기각: 네 경고를 패널 위쪽에 모두 모아 보이는 안. 고칠 곳이 이 패널이 아닌 경고까지 패널에 쌓인다.
 - 기각: `변경 저장` 을 누른 뒤에야 숨기는 안. 칸을 바꾼 뒤에도 옛 연결의 경고가 남아서 새 연결에 권한이 모자란 것처럼 보인다.
 - 이력: NERV Task CLE-T-HXRXZH 에서 구현했다.
+- 2026-12-26: 새로 더한 지식 저장소 경고도 배지에만 보인다. 고칠 곳은 「지식 저장소」 칸이고 그 칸이 비었거나 「(찾을 수 없음)」으로 보여 같은 말을 한 번 더 적게 된다.

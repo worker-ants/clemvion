@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN"
 title: "SOP 턴 처리"
 type: "feature"
-version: 15
+version: 16
 status: "approved"
 requirements: ["REQ-SOPTURN-001", "REQ-SOPTURN-002", "REQ-SOPTURN-003", "REQ-SOPTURN-004", "REQ-SOPTURN-005", "REQ-SOPTURN-006", "REQ-SOPTURN-007", "REQ-SOPTURN-008", "REQ-SOPTURN-009", "REQ-SOPTURN-010", "REQ-SOPTURN-011", "REQ-SOPTURN-012", "REQ-SOPTURN-013", "REQ-SOPTURN-014", "REQ-SOPTURN-015", "REQ-SOPTURN-016", "REQ-SOPTURN-017", "REQ-SOPTURN-018", "REQ-SOPTURN-019", "REQ-SOPTURN-020", "REQ-SOPTURN-021", "REQ-SOPTURN-022", "REQ-SOPTURN-023", "REQ-SOPTURN-024", "REQ-SOPTURN-025", "REQ-SOPTURN-026", "REQ-SOPTURN-027", "REQ-SOPTURN-028", "REQ-SOPTURN-029", "REQ-SOPTURN-030", "REQ-SOPTURN-031", "REQ-SOPTURN-032", "REQ-SOPTURN-033", "REQ-SOPTURN-034", "REQ-SOPTURN-035", "REQ-SOPTURN-036", "REQ-SOPTURN-037", "REQ-SOPTURN-038", "REQ-SOPTURN-039", "REQ-SOPTURN-040", "REQ-SOPTURN-041", "REQ-SOPTURN-042", "REQ-SOPTURN-043", "REQ-SOPTURN-044", "REQ-SOPTURN-045", "REQ-SOPTURN-046", "REQ-SOPTURN-047", "REQ-SOPTURN-048", "REQ-SOPTURN-049", "REQ-SOPTURN-050", "REQ-SOPTURN-051", "REQ-SOPTURN-052", "REQ-SOPTURN-053", "REQ-SOPTURN-054", "REQ-SOPTURN-055", "REQ-SOPTURN-056", "REQ-SOPTURN-057", "REQ-SOPTURN-058", "REQ-SOPTURN-059", "REQ-SOPTURN-060", "REQ-SOPTURN-061", "REQ-SOPTURN-062", "REQ-SOPTURN-063", "REQ-SOPTURN-064", "REQ-SOPTURN-065"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "3f995f1f7780cb73d40ab0fe3e66aa731ed1aa7f2650b31684b8ce87463dfaf6"
+content_hash: "067b2ee4d358eb37400b6b78cb6b6e5001f6c2eab15248bdd0d8948bdee1a2c0"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "80daba6f0b1632cd78216016b5327c0994321f6d77c7d25d5967552271c7a0c4"
-etag: "sha256-63af2e1137d28363d169a074a3991c0582ee90214fed4f5eaecf808b2d106dab"
+mirror_sha256: "d2cd7d8b627dfb4ffc4cb4fd6c01ba0fff9312a00f88f2f7d8fd1890b440c070"
+etag: "sha256-468477cbf48febef6fb513e49574cf581b4d4e39d163be63b525bce82ea4709f"
 ---
 ## 개요
 
@@ -33,7 +33,7 @@ runner 는 [절차집](CLE-SOP-BOOK.md)의 승인 버전(`vN`)대로 대화를 �
 | 고객 식별 | principal | 서버가 검증한 고객 ID. 권한은 이 값으로만 판단한다 |
 | 절차 추적 | trace | 단계마다 남기는 기록. 처리한 이유를 이 기록으로 설명한다 |
 
-범위는 0단계와 1단계다. 범위 밖 문의 넘기기는 2단계 기능이고 이 문서와 하위 문서가 정한다. 지식 저장소 연결, 승인 결과를 같은 대화로 되돌리는 방식 같은 나머지 2 · 3단계 기능은 [영역 문서의 범위 밖](CLE-SOP.md#범위-밖)에 있다.
+범위는 0단계와 1단계다. 범위 밖 문의 넘기기는 2단계 기능이고 이 문서와 하위 문서가 정한다. 지식 저장소에서 안내 문서를 찾는 기능도 2단계에 더했고 [지식 저장소 검색](CLE-SOP-TOOL-SERVICE-KB.md)이 정한다. 승인 결과를 같은 대화로 되돌리는 방식 같은 뒤 단계의 기능은 [영역 문서의 범위 밖](CLE-SOP.md#범위-밖)에 있다.
 
 원형은 agent-demo 의 `AGE-TURN` · `AGE-THREAD` · `AGE-HITL` · `AGE-VALIDATION` · `AGE-LLM-PORT` 문서다. 같은 약속을 clemvion 의 멀티턴 대기 · 재개 구조에 맞게 다시 정한다.
 

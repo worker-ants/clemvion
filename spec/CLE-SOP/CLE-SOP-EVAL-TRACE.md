@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE"
 title: "SOP 추적과 평가 — 추적 이벤트"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "c211b752cc63bbbfe829d3a5c61c768bb454f97c59e25e97be53577a0fc81807"
+content_hash: "acd527abd5d0308c12c75f13a7906bad11e2e4e531d7800c9cfd74c0ad52e4e0"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "b215b1da789bc894e5aba1e489b635078c538e514e11d2897adbb90c4db90bae"
-etag: "sha256-1a6bddf9ae666346d640cf5f573295f5d055ac34df9c33ad52985c513242bd9e"
+mirror_sha256: "d718dabd4d5dcee8cc1541caa450aa3356403d58468adaf0cc60834a6994ff87"
+etag: "sha256-282d886ffa1bb337019444485e2d7143839ac27394781a9a6a35d78dc44380a8"
 ---
 ## 개요
 
@@ -118,7 +118,7 @@ etag: "sha256-1a6bddf9ae666346d640cf5f573295f5d055ac34df9c33ad52985c513242bd9e"
 | `tool_call` | 인자 값. 내부용 값도 싣는다 |
 | `handoff` | 보류한 action 의 인자 값. 내부용 값도 싣는다 |
 | `lock` | 잠금 키 값(예: 주문번호) |
-| `knowledge` | 안내 문서 검색어(고객 메시지 원문)와 결과 문서의 점수 |
+| `knowledge` | 안내 문서 검색어(고객 메시지 원문)와 결과 문서의 점수. 지식 저장소에서 찾았으면 저장소 이름과 문서 이름 |
 | `reply` | 고객에게 보낸 응답 |
 | `error` | 에러 메시지 |
 
@@ -259,6 +259,8 @@ sequenceDiagram
 정의 본문을 담으면 같은 정의가 매 턴 다시 쌓이고 이벤트마다 지난 버전 내용이 굳어 남는다. id 와 승인 버전이 있으면 탭이 그 버전 정의를 따로 읽을 수 있다. 그 시점의 값은 예외다. 나중에 값이 바뀌어도 그때 무엇을 받고 보냈는지 봐야 디버깅할 수 있다.
 
 기각한 대안은 정의 본문과 프롬프트를 이벤트에 함께 싣는 방식이다. 저장 크기가 커지고 같은 내용이 `turnDebug` 와 두 곳에 생긴다.
+
+2026-12-26: 지식 저장소 검색이 남기는 저장소 이름과 문서 이름도 이 예외에 든다. 저장소에는 승인 버전이 없어서 이름을 바꾸거나 문서를 지우면 나중에 다시 읽을 수 없다.
 
 ### 이벤트 이름을 clemvion 용어와 snake_case 로 바꾼다
 

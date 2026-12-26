@@ -2,19 +2,19 @@
 id: "CLE-SOP-SCENARIO"
 title: "SOP 시나리오 테스트"
 type: "feature"
-version: 2
+version: 3
 status: "approved"
-requirements: ["REQ-SOPSCENARIO-001", "REQ-SOPSCENARIO-002", "REQ-SOPSCENARIO-003", "REQ-SOPSCENARIO-004", "REQ-SOPSCENARIO-005", "REQ-SOPSCENARIO-006", "REQ-SOPSCENARIO-007", "REQ-SOPSCENARIO-008", "REQ-SOPSCENARIO-009", "REQ-SOPSCENARIO-010", "REQ-SOPSCENARIO-011", "REQ-SOPSCENARIO-012", "REQ-SOPSCENARIO-013", "REQ-SOPSCENARIO-014"]
+requirements: ["REQ-SOPSCENARIO-001", "REQ-SOPSCENARIO-002", "REQ-SOPSCENARIO-003", "REQ-SOPSCENARIO-004", "REQ-SOPSCENARIO-005", "REQ-SOPSCENARIO-006", "REQ-SOPSCENARIO-007", "REQ-SOPSCENARIO-008", "REQ-SOPSCENARIO-009", "REQ-SOPSCENARIO-010", "REQ-SOPSCENARIO-011", "REQ-SOPSCENARIO-012", "REQ-SOPSCENARIO-013", "REQ-SOPSCENARIO-014", "REQ-SOPSCENARIO-015"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "fa6da13984333eee0d89f96eaecdab38bbe7cecc459d110eb1a81214bf9e62b1"
+content_hash: "568140628903762169c7aaba54c7bec458cd6911441b7cc15ccb5799e1013461"
 read_as: "approved_fallback"
-task: "CLE-T-SQXE4V"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "cf5b9d2205668cfbfc6309ee95c6d9b2c0f177035f28ed3b2a4e4ff96e95adf5"
-etag: "sha256-7b5957d73614c8748016cfbc202fe2e9842a236d827d3acd699ed1b64905c11e"
+mirror_sha256: "2f823e888b1a6ccaba18a9c4fbb9ba7f8d0a4f24d2cf77bf327ec809c9072dfa"
+etag: "sha256-6ff6843ceb191580765e7a0cf78872d2fc5bd6bd8729d8ba4020d2fcce9b1d0c"
 ---
 ## 개요
 
@@ -56,6 +56,7 @@ etag: "sha256-7b5957d73614c8748016cfbc202fe2e9842a236d827d3acd699ed1b64905c11e"
 - REQ-SOPSCENARIO-012 WHEN 시나리오를 돌리면 THE SYSTEM SHALL `execution` · 추적 이벤트 · 도구 호출 기록을 만들지 않고 실행 통계 · SOP 제품 지표 · 실행 알림과 SOP 알림 · 보강함에 넣지 않는다. LLM 사용량은 워크스페이스와 모델로 남기고 워크플로우 실행에 귀속하지 않는다. 그래서 LLM 사용량 통계와 워크스페이스 전체의 LLM 비용 알림에는 들어간다.
 - REQ-SOPSCENARIO-013 WHEN 뷰어가 만들기 · 고치기 · 지우기 · 실행 · 취소를 요청하면 THE SYSTEM SHALL 403 `EDITOR_REQUIRED` 로 거절한다. 절차집 · 시나리오 · 시나리오 실행 · 결과가 현재 워크스페이스에 없으면 404 `RESOURCE_NOT_FOUND` 로 답한다.
 - REQ-SOPSCENARIO-014 WHEN 초안을 저장하거나 승인하면 THE SYSTEM SHALL 시나리오를 저절로 돌리지 않고 시나리오 결과로 승인을 막지 않는다.
+- REQ-SOPSCENARIO-015 WHEN 시나리오의 턴이 지식 저장소에서 찾는 계약을 부르면 THE SYSTEM SHALL 지식 저장소를 검색하지 않고 시나리오에 적은 문서를 돌려주며 적은 값의 종류가 계약의 찾을 곳과 맞지 않으면 그 턴에서 실패로 끝낸다.
 
 ## 시나리오 정의
 
@@ -88,16 +89,18 @@ etag: "sha256-7b5957d73614c8748016cfbc202fe2e9842a236d827d3acd699ed1b64905c11e"
 | --- | --- | --- |
 | `output` | 출력 필드의 값 | 단건 계약 |
 | `rows` | 행 목록. 빈 목록도 된다. 계약에 행이 아닌 출력 필드가 있으면 선택 항목 `output` 에 그 값을 적는다 | 목록 계약 |
-| `guides` | 절차집 안내 문서의 ID 목록. 제목과 본문은 대상 절차집에서 읽는다 | `returns: guides` 계약 |
+| `guides` | 절차집 안내 문서의 ID 목록. 제목과 본문은 대상 절차집에서 읽는다 | `source` 가 없는 `returns: guides` 계약 |
+| `documents` | 문서 목록. 문서마다 제목과 본문을 직접 적는다. 빈 목록이면 찾은 문서가 없는 검색이다 | [`source: knowledge_base`](CLE-SOP-BOOK-SCHEMA.md#안내-문서-검색-계약의-출처-source) 계약 |
 | `failure` | [에러 분류](CLE-SOP-TOOL-OWNER.md) 일곱 가지 가운데 하나 | 모든 계약 |
 
 - 값은 바인딩 응답을 매핑하고 소유자를 확인한 뒤의 모양이다. 남의 주문을 조회한 상황은 `not_found` 실패로 적는다.
 - 성공 값은 부를 때 대상 절차집의 출력 규격으로 검사한다. 필수 필드가 빠졌거나 종류가 다르거나 안내 문서가 없으면 「도구 값이 계약과 맞지 않습니다」로 그 턴에서 끝낸다.
 - 값을 돌려주기 전에 실행기와 같은 차례로 계약 존재, 고객 필요 여부, 역할, 입력 규격을 본다. 걸리면 도구 값을 쓰지 않고 실행기와 같은 코드로 실패를 돌려준다. 판정 함수는 실행기의 것을 쓰고 같은 입력에 같은 코드가 나오는지 실행기와 맞대는 시험을 둔다.
 - `guides` 는 실행기처럼 고객이 볼 수 있는 문서만 돌려준다. `acl.roles` 가 있는 문서는 고객의 역할과 하나라도 겹쳐야 보인다([안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)). 뺀 문서와 이유는 결과 화면의 도구 호출 기록에만 적고 모델에는 넘기지 않는다.
+- `documents` 는 지식 저장소의 청크를 대신한다. 노드 설정의 지식 저장소가 없어도 돌릴 수 있고 역할로 거르지 않는다.
 - 안내 문서 계약에 값을 적지 않으면 다른 계약처럼 그 턴에서 실패로 끝낸다. `failure` 를 적으면 노드처럼 검색 결과 없이 회신을 쓰고 턴을 이어 간다([답변의 안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md#안내-문서-검색)).
 - 결과 확인 조회(`outcomeCheck`)도 도구 호출이라 그 계약의 도구 값을 쓴다.
-- 재현하지 않는 것은 바인딩 매핑, 연결 확인, 회원 ID 출처 확인, 소유자 사전 조회, 대상 잠금, 실행 키 재생, 안내 문서의 유사도 순서와 `topK` 다. 안내 문서는 적은 차례대로 모두 돌려준다.
+- 재현하지 않는 것은 바인딩 매핑, 연결 확인, 회원 ID 출처 확인, 소유자 사전 조회, 대상 잠금, 실행 키 재생, 안내 문서의 유사도 순서와 `topK`, 지식 저장소의 점수 하한과 리랭킹이다. 안내 문서와 적은 문서는 적은 차례대로 모두 돌려준다.
 
 ### 기대
 
@@ -120,7 +123,7 @@ etag: "sha256-7b5957d73614c8748016cfbc202fe2e9842a236d827d3acd699ed1b64905c11e"
 | 절차집의 시나리오 | 50개 |
 | 시나리오의 턴 | 20개 |
 | 고객 메시지 | 2,000자 |
-| 계약의 도구 값 | 10개. 목록 값은 50행 |
+| 계약의 도구 값 | 10개. 목록 값은 50행, `documents` 는 문서 10개 |
 | `definition` | JSON 으로 65,536바이트 |
 | 시나리오 실행 하나 | 시나리오 20개, 모두 합쳐 100턴, 15분 |
 
@@ -286,6 +289,7 @@ stateDiagram-v2
 - 기각: 노드의 dry-run 으로 돌리는 안. dry-run 은 읽기를 실제로 부르고 쓰기에는 고정된 모의 응답을 돌려준다.
 - 기각: 값이 없으면 빈 결과를 돌려주는 안. 「주문이 없는 고객」과 「값을 적지 않은 시나리오」를 가를 수 없다.
 - 기각: 안내 문서만 실제로 검색하는 안. 초안에는 문서 임베딩이 없고 검색 결과가 임베딩 모델에 따라 달라진다.
+- 2026-12-26: 지식 저장소에서 찾는 계약에도 같은 이유로 문서를 직접 적는다. 저장소의 문서는 승인과 상관없이 바뀌어서 실제로 찾으면 같은 시나리오의 결과가 달라진다. 초안을 시험할 때는 저장소를 고른 노드도 없다. 골든셋과 템플릿의 절차집에는 이 계약이 없다. 두 곳에서도 쓰게 되면 `documents` 와 같은 모양으로 적는다.
 
 ### 도구 값은 바인딩을 거친 뒤의 모양으로 적는다
 

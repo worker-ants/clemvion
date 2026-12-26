@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SOP"
 title: "에러 코드 카탈로그 — SOP 에이전트 · 절차집"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "4451d0eaf6833e92f99877a0645855b5ad51b4d5d48c6142bb0b624f7318163a"
+content_hash: "adc9f2bada64314f7494243834204d4bdc4bff38bb7009769bba4ba0b4048000"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "f3d9b1fde745611b47a46d86b23a19fb43786e00ca7a97fd105429a218836ffc"
-etag: "sha256-878e7ef0e5d64b55f98e48e2534a13d8f0398cf30654d50d004603f980b83967"
+mirror_sha256: "ec265d366376a449c3eebc1c5b4ed82afb0224c2d995040386f238740d81d669"
+etag: "sha256-ec63cd3df74f8f757c7a866b28f266debb8bbbc684ba0cc3465bdb41df58e147"
 ---
 ## 개요
 
@@ -69,12 +69,12 @@ SOP 도구 실행기가 도구 호출 결과로 돌려주는 코드다. HTTP 응
 | `SOP_TOOL_NO_CONNECTION` | `auth` | 서비스 유형의 연결이 없음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_BINDING_INVALID` | `auth` | 바인딩 에러, 쓸 수 없는 조합(1단계 MakeShop 의 소유자 확인 · 쓰기, 읽기 계약의 이메일 · 웹훅 포함), 없는 operation, MCP 서버에 없는 도구나 인자를 받지 않게 바뀐 도구 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_CALL_INVALID` | `auth` | 쓰기 계약에 실행 키가 없음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
-| `SOP_TOOL_SEARCH_NOT_CONFIGURED` | `auth` | 승인 버전에 안내 문서 임베딩이 없거나 그 임베딩 설정을 지금 쓸 수 없음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_SEARCH_NOT_CONFIGURED` | `auth` | 승인 버전에 안내 문서 임베딩이 없거나 그 임베딩 설정을 지금 쓸 수 없음. 지식 저장소에서 찾는 계약이면 노드가 저장소를 고르지 않았거나 그 저장소를 찾거나 검색할 수 없음 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_UNAVAILABLE` | `unavailable` | 429, 읽기의 5xx, 읽기와 보내지 않은 쓰기의 상태 코드 없는 전송 실패, 메일 서버의 임시 거절, MCP 연결 · 목록 조회 실패와 끝난 세션 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_TIMEOUT` | `unavailable` | 시한. 요청을 보낸 쓰기 주 호출은 빼고 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_TARGET_BUSY` | `unavailable` | 대상 잠금 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_LEDGER_UNAVAILABLE` | `unavailable` | 호출 기록을 쓰지 못함 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
-| `SOP_TOOL_SEARCH_UNAVAILABLE` | `unavailable` | 검색어 임베딩을 만들지 못함 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
+| `SOP_TOOL_SEARCH_UNAVAILABLE` | `unavailable` | 검색어 임베딩을 만들지 못했거나 지식 저장소 검색이 실패함 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_UNKNOWN_OUTCOME` | `unknown_outcome` | 쓰기의 5xx · 3xx, 요청을 보낸 뒤 상태 코드도 거절 표시도 없이 끝난 쓰기(보낸 뒤 시한과 MCP 의 `isError` 포함) | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_ALREADY_STARTED` | `unknown_outcome` | 같은 실행 키의 기록이 시작됨이나 결과 모름 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |
 | `SOP_TOOL_OUTPUT_MISMATCH` | `output_mismatch` | 출력 규격 불일치, HTTP 와 출력이 있는 웹훅의 JSON 아닌 응답, 크기 한도를 넘은 MCP 응답 | [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) |

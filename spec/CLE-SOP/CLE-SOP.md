@@ -2,19 +2,19 @@
 id: "CLE-SOP"
 title: "SOP 에이전트"
 type: "area"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-VISION"
 ancestors: ["CLE-VISION"]
 area: null
-content_hash: "32514b43456075e68bdbb922f5af5156592852917e909aeaf325d52cce8ed874"
+content_hash: "56a60fb24d7cd9bf1a542b827ad6bf3ea05a043e70274f5e01bfa530a4f70a95"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "62fbe7fd490d627d2481be3bd00e700db6eea29869b4ead0564af6189658731f"
-etag: "sha256-49af5efe88b7544f0781d365badc2faec40811150d3af6ec814dba4b030cf51a"
+mirror_sha256: "def95746a2a83ce5e0deffed20a79ded273673d01a51ffbf696f4441f4c08df3"
+etag: "sha256-500b7991a5147e599ba833a707a98da1c3eb4bbf3bdc5542fb220fdf72ecf435"
 ---
 ## 개요
 
@@ -68,6 +68,7 @@ flowchart LR
   subgraph WS[워크스페이스 자원]
     BOOK[절차집<br/>절차 · 개념 · 도구 계약 · 바인딩<br/>승인 버전]
     INT[Integrations<br/>Cafe24 · MakeShop · HTTP · 이메일 · 웹훅 · MCP 연결]
+    KB[지식 저장소<br/>안내 문서]
   end
   TRIG[채널 트리거<br/>고객 식별 검증] --> NODE[SOP 에이전트 노드]
   BOOK --> NODE
@@ -75,13 +76,14 @@ flowchart LR
   TURN --> TOOL[SOP 도구 실행기]
   TOOL --> OPS[통합 operation 실행 층]
   INT --> OPS
+  KB --> TOOL
   OPS --> EXT[(Cafe24 · MakeShop · 외부 HTTP API<br/>메일 서버 · 웹훅 받는 서버 · MCP 서버)]
   TURN --> TRACE[절차 추적 이벤트]
   NODE -->|completed · handoff · user_ended · max_turns · out_of_scope · error| NEXT[다음 노드]
 ```
 
 - 절차집은 워크스페이스 메뉴에 있는 자원이다. 여러 워크플로우와 채널이 같은 승인 버전을 쓴다. 승인 버전은 워크플로우 버전과 따로 움직인다.
-- 노드는 절차집과 연결을 고른다. 절차집에는 서비스 유형과 operation 만 있고, 어느 쇼핑몰 연결을 쓸지는 노드 설정에서 고른다.
+- 노드는 절차집과 연결을 고른다. 절차집에는 서비스 유형과 operation 만 있고, 어느 쇼핑몰 연결을 쓸지는 노드 설정에서 고른다. 안내 문서를 찾을 지식 저장소도 노드가 고른다.
 - 턴 처리는 고객 메시지 하나마다 runner 루프를 돈다. 개념 분류 · 절차 선택 · 값 획득 · 확인 · 실행 · 결과 검증 · 종료 판단을 코드가 진행하고 LLM 에는 분류 · 추출 · 판정 · 작성만 맡긴다.
 - 도구 실행기는 노드가 아닌 백엔드 서비스다. 바인딩대로 통합의 operation 을 부르고 소유권을 확인한다.
 - 통합 operation 실행 층은 통합 노드 · AI 에이전트 브리지 · SOP 실행기 · HTTP Request 노드가 함께 쓴다. 자격 증명, 사설망 차단, dry-run, 활동 로그 규칙이 한 곳에 있다.
@@ -100,7 +102,7 @@ flowchart LR
 
 ## 단계와 범위
 
-이 영역의 스펙은 0단계 · 1단계와 2단계 가운데 제품 지표 화면 · 알림 · 보강함 · 시나리오 테스트 · 이메일 · 웹훅 · MCP 바인딩 · 범위 밖 문의 넘기기와 고객 메시지 이어받기를 다룬다. 2단계의 나머지 항목은 [범위 밖](#범위-밖)에 있다.
+이 영역의 스펙은 0단계 · 1단계와 2단계 가운데 제품 지표 화면 · 알림 · 보강함 · 시나리오 테스트 · 이메일 · 웹훅 · MCP 바인딩 · 범위 밖 문의 넘기기와 고객 메시지 이어받기 · 지식 저장소 검색을 다룬다. 그 뒤 단계의 기능은 [범위 밖](#범위-밖)에 있다.
 
 | 단계 | 내용 | 완료 기준 |
 | --- | --- | --- |
@@ -112,12 +114,12 @@ flowchart LR
 | 2단계(이메일 · 웹훅 바인딩) | 상태를 바꾸는 도구 계약의 [이메일 · 웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md), 노드의 이메일 · 웹훅 연결 칸, 바인딩 편집기의 두 서비스 유형 | 가짜 메일 서버 · HTTP 서버로 한 action 이 한 번만 나간다. 시한을 넘긴 뒤 다시 보내지 않는다. 고객이 적은 주소로는 보내지 않고 사설망 주소는 막는다 |
 | 2단계(MCP 바인딩) | 조회와 상태 변경 도구 계약의 [MCP 바인딩](CLE-SOP-TOOL-SERVICE-MCP.md), 노드의 MCP 연결 칸, 바인딩 편집기에서 도구 규격 가져오기 | 가짜 MCP 서버로 조회 결과가 출력으로 옮겨지고 한 action 이 도구를 한 번만 부른다. 결과를 모르는 쓰기는 다시 보내지 않는다. 규격과 맞지 않는 인자와 바뀐 도구에는 보내지 않는다 |
 | 2단계(범위 밖 문의 넘기기 · 고객 메시지 이어받기) | 노드의 [`out_of_scope` 포트와 이어받기](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md). 둘 다 노드 설정으로 켠다 | 설정을 켜지 않은 노드의 포트와 출력 포트로 나가는 조건은 전과 같다. AI 에이전트의 조건 포트에서 넘어온 고객이 다시 적지 않아도 첫 턴이 돈다. 두 노드를 순환하게 이어도 고객의 새 메시지 없이는 돌지 않는다 |
+| 2단계(지식 저장소 검색) | 안내 문서 검색 계약의 [지식 저장소 검색](CLE-SOP-TOOL-SERVICE-KB.md), 노드의 [지식 저장소 설정](../CLE-NODE-AI/CLE-NODE-SOP-KB.md) | 가짜 임베딩으로 노드가 고른 저장소의 문서가 답변 재료로 들어간다. 다른 워크스페이스의 저장소에서는 아무것도 찾지 못하고 그 저장소가 있는지도 드러나지 않는다. 저장소를 지워도 대화는 이어지고 추적에 검색 실패가 남는다. AI 에이전트 노드의 검색 결과는 전과 같다 |
 
 ### 범위 밖
 
-아래는 2단계의 나머지 항목과 그 뒤 단계다. 따로 스펙을 쓰기 전까지 이 영역의 문서는 아래 기능을 요구사항으로 다루지 않는다.
+아래는 2단계 뒤에 할 일이다. 따로 스펙을 쓰기 전까지 이 영역의 문서는 아래 기능을 요구사항으로 다루지 않는다.
 
-- 2단계: 지식 저장소 연결
 - 3단계: 규정 문서에서 절차 초안을 만드는 작성 어시스턴트, 하위 워크플로우 바인딩, 사람의 승인 결과를 같은 대화로 되돌리는 방식, 절차집 템플릿 공유
 - Slack · Telegram · Discord 계정과 쇼핑몰 회원의 연결
 - MakeShop 쇼핑몰의 회원 확인과 그 쇼핑몰의 소유자 도구 · 쓰기 도구(주문 조회 · 반품 접수)

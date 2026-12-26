@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM-REPLY"
 title: "SOP 턴 처리 — 응답 작성과 안내 문서 검색"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN-LLM"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN", "CLE-SOP-TURN-LLM"]
 area: "CLE-SOP"
-content_hash: "e85277b98f9602e6484c58671de1177bcc3d6dd56b76ae826d500de9eeebd1fd"
+content_hash: "da7079ad4ce14b7e1053fc981e4dbaefd25a422016960b1f7687e6b113c3d478"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "df5f9e05691fef54788ec063ad0c86af8de4671bf9b447d23bc701cfb5b22b1c"
-etag: "sha256-9b0aa88a6d2a0ecc3be6baaa979d8dd4b5e1eef9022ff16c38b0116b5b81e08b"
+mirror_sha256: "1968bb95e25db2a5c21be51b5a09bae7bb5ca87150db05bc1801f31d1456312b"
+etag: "sha256-81c3fd6b49a00b492c6a3e61bec1d4447222930d25bc30c0c4dc4fe0dc924160"
 ---
 ## 개요
 
@@ -49,14 +49,14 @@ etag: "sha256-9b0aa88a6d2a0ecc3be6baaa979d8dd4b5e1eef9022ff16c38b0116b5b81e08b"
 
 ### 안내 문서
 
-- 안내 문서는 절차집이 개념의 `guides` 와 절차의 `guides.inject` 로 붙인 문서다. 그 요청 건의 개념과 지금 절차에 붙은 것만 넣는다.
+- 미리 넣는 안내 문서는 절차집이 개념의 `guides` 와 절차의 `guides.inject` 로 붙인 문서다. 그 요청 건의 개념과 지금 절차에 붙은 것만 넣는다.
 - 지금 절차에 안내 문서 검색(`guides.search`)이 있으면 검색 결과도 넣는다. 부르는 규칙은 아래 「안내 문서 검색」이 정한다.
 - 안내 문서는 반품 규정 같은 일반 안내로만 쓴다. 이 고객의 주문 상태 같은 개별 사실은 도구 결과에서만 쓴다.
 - 넣은 안내 문서는 추적에 남긴다([추적 이벤트](CLE-SOP-EVAL-TRACE.md)).
 
 ### 안내 문서 검색
 
-runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계약과 가져올 문서 수는 절차가 정하고 검색어는 runner 가 정한다.
+runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계약과 가져올 수는 절차가 정하고 검색어는 runner 가 정한다. 절차집 안에서 찾는 계약과 [지식 저장소](CLE-SOP-TOOL-SERVICE-KB.md)에서 찾는 계약을 같은 규칙으로 부른다.
 
 - 지금 절차에 `guides.search` 가 있는 요청 건마다 그 절차의 `search.toolId` 계약을 [SOP 도구 실행기](CLE-SOP-TOOL.md)로 부른다. `topK` 는 `search.topK`(기본 3)다. 형식은 [절차집 — 정의 형식](CLE-SOP-BOOK-SCHEMA.md#안내-문서-넣기와-검색-guides)이 정한다. runner 는 계약을 따로 고르지 않는다.
 - action 은 `returns: guides` 계약을 부르지 않는다. 안내 문서는 action 결과로 받지 않고 이 검색으로만 받는다.
@@ -65,8 +65,10 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - 검색어(`query`)는 고객의 마지막 메시지 원문 그대로다. LLM 으로 다시 쓰거나 대화 기록을 덧붙이지 않는다. 출처 태그는 `user` 다([값 출처와 검증](CLE-SOP-TURN-VALID.md)).
 - 그 턴의 입력이 카드 응답 · 고르기 응답처럼 글이 아니면 대화 기록에서 고객이 가장 최근에 보낸 메시지를 쓴다. 그런 메시지가 없으면 검색하지 않는다.
 - runner 는 검색어를 자르지 않는다. 1,000자를 넘으면 실행기가 앞 1,000자만 임베딩한다([안내 문서 검색 「입력」](CLE-SOP-TOOL-SERVICE.md#입력)).
-- 안내 문서 임베딩은 절차집을 승인할 때 개념 임베딩과 같은 설정으로 계산해 승인 버전에 둔다([절차집 「임베딩 저장」](CLE-SOP-BOOK.md#임베딩-저장)). runner 는 안내 문서 임베딩을 계산하지 않는다. 검색어 임베딩과 찾는 법은 [안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)이 정한다.
+- 절차집 안의 안내 문서 임베딩은 절차집을 승인할 때 개념 임베딩과 같은 설정으로 계산해 승인 버전에 둔다([절차집 「임베딩 저장」](CLE-SOP-BOOK.md#임베딩-저장)). runner 는 안내 문서 임베딩을 계산하지 않는다. 검색어 임베딩과 찾는 법은 [안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)이 정한다.
 - 검색이 실패하면 에러 분류와 관계없이 다시 부르지 않고 검색 결과 없이 작성한다. 처리를 넘기지 않고 턴도 실패로 끝내지 않는다.
+- 지식 저장소의 결과는 청크마다 한 건이다. 문서 이름을 제목으로, 청크 본문을 본문으로 재료에 넣는다. 저장소를 고르지 않았거나 지금 검색할 수 없으면 검색 실패로 다룬다.
+- 응답 작성 호출이 [LLM 호출 한도](CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)에 걸릴 턴에서는 지식 저장소를 찾지 않는다. 고정 안내로 답하므로 결과를 쓸 곳이 없고 저장소에 따라 LLM 을 한 번 더 부를 수 있다. 추적에는 `limit` 이벤트만 남고 `knowledge` 이벤트는 남지 않는다. 절차집 안에서 찾는 계약은 그대로 부른다.
 - 계약 ID 와 결과 문서 ID · 점수를 추적에 남긴다. 실패하면 에러 분류와 코드를 남긴다([추적 이벤트](CLE-SOP-EVAL-TRACE.md)).
 
 ## 구현 위치
@@ -74,7 +76,7 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - `codebase/backend/src/modules/sop/runner/sop-reply.ts` `injectedGuides`(붙은 안내 문서) · `searchQuery`(검색어) · `searchGuides`(안내 문서 검색 호출, 실패하면 결과 없이 작성) · `unconfirmedMaterial`(확인하지 못한 값)
 - `codebase/backend/src/modules/sop/runner/sop-values.ts` `llmCaseValue`(응답 작성 재료와 작성 단계 재료에 싣는 요청 건 값. 내부용 값은 빼고 목록에서 고른 값이면 고른 행) · `llmActionParams`(카드 요약 · 의도 판정 입력의 보류 action 값)
 
-안내 문서 검색의 실행기 쪽 구현 위치는 [SOP 도구 실행기 — 통합별 규칙 · 안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#구현-위치)에 있다.
+안내 문서 검색의 실행기 쪽 구현 위치는 [SOP 도구 실행기 — 통합별 규칙 · 안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#구현-위치)에 있고 지식 저장소에서 찾는 쪽은 [지식 저장소 검색](CLE-SOP-TOOL-SERVICE-KB.md#구현-위치)에 있다.
 
 ## Rationale
 

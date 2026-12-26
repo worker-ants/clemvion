@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-RESIL"
 title: "SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "39e1e09ae426f81fbc4d2631dcf07b39c1c7c5b8e4af51e8c1b0ef4f3c194283"
-read_as: "approved"
-task: null
+content_hash: "6d7ca66948226d782669d813bd9901764134ee07d2f00c58beb62ba0c5650a6c"
+read_as: "approved_fallback"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "3ef7287ecd8453163ef5650c26f4424b1ff8c6c8407306ddee9967f3c9324827"
-etag: "sha256-a6ed7d4f5c118feaf3856f03e796ef1e9e9f8d7a1176d762a691c72f7fade980"
+mirror_sha256: "aada8af8b1f5ec5e15af095ba0683a8f5cb032f020474c49140662d1ceaa2524"
+etag: "sha256-3aab7c13b8ebb4655ae01c52fcee13dbee21129978656bce8fbc9f0a838c21b0"
 ---
 ## 개요
 
@@ -146,7 +146,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 - principal. 엔진이 실행 입력의 검증된 고객 식별로 만들어 노드 핸들러 맥락의 `principal` 로 넘기고 노드가 턴마다 턴 맥락에 넣는다([권한 경계와 LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID-ACCESS.md#principal)).
 - identity. principal 과 같은 길로 엔진이 실행 입력의 `identity` 를 넘기고 노드가 턴마다 턴 맥락에 넣는다([SOP 에이전트 노드 — 실행 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)).
 - `out_of_scope` 포트의 연결 여부(`outOfScopePortConnected`). 엔진이 턴마다 그래프에서 다시 읽어 넘긴다([SOP 에이전트 노드 — 실행 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)).
-- 연결 맵 · 모델 설정. 노드 설정과 워크스페이스 설정에서 다시 읽는다.
+- 연결 맵 · 지식 저장소 · 모델 설정. 노드 설정과 워크스페이스 설정에서 다시 읽는다.
 - 절차집 본문과 개념 · 진입 절차 벡터. 승인 버전 번호만 남기고 본문과 벡터는 캐시에서 읽는다.
 
 ### 저장 시점
@@ -252,6 +252,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 | principal | 조회 입력의 `$principal.userId`, 공개 도구 판정, 실행기 입력 |
 | identity | [`turn_start` 추적](CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)에만 싣는다. 권한 판단에는 쓰지 않는다. 엔진이 넘긴 실행 입력의 `identity` 사본으로 검증 실패의 `reason` 까지 그대로다. 없거나 모양이 맞지 않으면 null 이다([SOP 에이전트 노드 — 실행 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)) |
 | connections | 실행기에 넘기는 연결 맵 |
+| knowledgeBase | 실행기에 넘기는 지식 저장소와 점수 하한. 고르지 않았으면 null |
 | limits | 위 한도표의 노드 설정 셋과 [서버 설정](#서버-설정의-값) 여덟 개 |
 
 ### 직렬화

@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK"
 title: "절차집 — 승인 검증"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "c54db5dc1d8ef4c430c380dbf136804655b8da8d92e4cb8b1f5454e93fc89d6e"
+content_hash: "554a0134fbfbc04b6f9c00a4dadf0268325fd2d4490dfe1780539034737e59e5"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "bb3491ae0ebfc0b31fcaa3f98102d89c1da033a9a98a452f3e888f063fa4fba4"
-etag: "sha256-0e06112678fcbf49b52a28c743ced8d175eeddff0c0858a518a480f79582ccb4"
+mirror_sha256: "0aedbe287d9705c192e2aa0768572803f2d4fe694a64491c3591581cac39fc68"
+etag: "sha256-88f24a43ae14aff3f4e5d6e8c8ddc6fb4f5f8305dbbdfa9a4c4c8c374b8969f9"
 ---
 ## 개요
 
@@ -27,7 +27,7 @@ etag: "sha256-0e06112678fcbf49b52a28c743ced8d175eeddff0c0858a518a480f79582ccb4"
 | 문서 | 다루는 것 | 자세히 적는 요구사항 |
 | --- | --- | --- |
 | 이 문서 | 언제 도는가, 입력과 범위, 결과 형식, 바인딩 검사 | 검증 입력, 승인 거절, 바인딩 검사 |
-| [정의 검사](CLE-SOP-BOOK-CHECK-DEFINITION.md) | 정의 검사의 오류 · 경고 코드, agent-demo 와 다른 점 | ID · 예약어 · 절차 ID, 상태를 바꾸는 action 의 자동화 수준, 엄격한 참조값의 획득 단계, 안내 문서 임베딩 길이, 검색 계약을 가리키는 자리 |
+| [정의 검사](CLE-SOP-BOOK-CHECK-DEFINITION.md) | 정의 검사의 오류 · 경고 코드, agent-demo 와 다른 점 | ID · 예약어 · 절차 ID, 상태를 바꾸는 action 의 자동화 수준, 엄격한 참조값의 획득 단계, 안내 문서 임베딩 길이, 검색 계약을 가리키는 자리, 검색 계약의 출처와 접근 제한 |
 
 요구사항 번호는 [절차집 「하위 문서」](CLE-SOP-BOOK.md#하위-문서)에 있다.
 

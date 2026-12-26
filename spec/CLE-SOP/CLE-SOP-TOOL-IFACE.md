@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-IFACE"
 title: "SOP 도구 실행기 — 호출 인터페이스"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "e060058fcf6dc213e0061dcd11211f16b4486f1b8fe3ef31380572c7c3333fbd"
+content_hash: "61bab52e1962bd50eba8ba7b4de5e296668ce23a9f21a50e7be98e93f3489dd1"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "1d3ed3bd446b132bdf8bc1460f51d37010c552fa9df370a49dec89ce90cdba92"
-etag: "sha256-b1380856fb17da30261acbcf34bf60c74c0bb0053cc3b952e79e65ad4d93437e"
+mirror_sha256: "ff60281ce856f272420b0c8a09f6bc36a9b08eacbf6d6d9d7bb7fb279ca474ce"
+etag: "sha256-b7c3d39058865fbdb49a8a7d0b45eef4d64453256a617c21e4044a0e61b7b060"
 ---
 ## 개요
 
@@ -33,6 +33,7 @@ interface SopToolCall {
   principal: { userId: string; source: { service: 'cafe24'; mallId: string } | null } | null;
   connections: Partial<Record<'http' | 'cafe24' | 'makeshop' | 'email' | 'webhook' | 'mcp',
     { integrationId: string; fromExpression: boolean; mallId?: string }>>;
+  knowledgeBase: { id: string; threshold: number } | null;
   dryRun: boolean;
   signal: AbortSignal;
   actionKey?: { executionId: string; nodeId: string; caseId: string; pendingActionId: string };
@@ -66,6 +67,7 @@ interface SopToolFailure { ok: false; errorClass: SopErrorClass; code: string; m
 | `args` | 계약 입력 필드마다 값과 출처 태그. 태그 목록은 [값 출처와 검증](CLE-SOP-TURN-VALID.md#값-출처-태그)이 정한다. `readFromResponse` 는 조회 응답에서 읽은 값에만 있고 [이메일의 받는 주소](CLE-SOP-TOOL-SERVICE-MSG.md#받는-주소) 검사에 쓴다. 붙는 조건은 [참조값 확인](CLE-SOP-TURN-VALID-ACCESS.md#참조값-확인)이 정한다 |
 | `principal` | 엔진이 `verified=true` 인 고객 식별에서만 만들어 노드를 거쳐 넘긴다([값 출처와 검증](CLE-SOP-TURN-VALID.md#principal)). 실행기는 서명을 다시 검증하지 않는다. 없으면 null. `source` 는 회원 ID 가 속한 쇼핑몰이고 트리거 출력 `identity.source` 그대로다([회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처)). `method` 는 실행기가 쓰지 않는다 |
 | `connections` | 노드 설정의 서비스 유형별 연결. `fromExpression` 은 설정 값이 표현식이었는지이고 개인 통합 사용 판정에 쓴다. `mallId` 는 Cafe24 연결에만 있는 쇼핑몰 ID 다. 노드가 연결 행의 평문 `mall_id` 열([통합 데이터](../CLE-INT/CLE-INT-DATA.md))에서 읽어 넣는다. [출처 대조](CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)에 쓰고 `acquire` 전에 대조하므로 dry-run 에서도 같다 |
+| `knowledgeBase` | 노드 설정에서 고른 지식 저장소의 ID 와 점수 하한. 고르지 않았으면 null 이다. [지식 저장소 검색](CLE-SOP-TOOL-SERVICE-KB.md) 계약에만 쓴다 |
 | `dryRun` | dry-run 실행인가 |
 | `signal` | runner 가 도구 호출 시한(기본 30초)으로 만든 신호. 엔진이 턴에 신호를 넘기는 경우 그 신호와 묶는다(지금은 넘기는 쪽이 없다). 시한으로 끊기면 중단 이유가 `TimeoutError` 다 |
 | `actionKey` | 실행 키. 쓰기 계약이면 꼭 있어야 하고 읽기 계약에서는 쓰지 않는다. 구성은 [실행 키](CLE-SOP-TURN-RESIL.md#실행-키)가 정한다 |
@@ -77,7 +79,7 @@ interface SopToolFailure { ok: false; errorClass: SopErrorClass; code: string; m
 | 필드 | 뜻 |
 | --- | --- |
 | `ok` | 성공인가 |
-| `output` | 성공이면 계약 출력 필드만 싣는다. 목록 계약의 행은 `output.rows` 다. `internal` 필드도 싣고 LLM 입력에서 빼는 일은 runner 가 한다 |
+| `output` | 성공이면 계약 출력 필드만 싣는다. 목록 계약의 행은 `output.rows` 다. 안내 문서 검색의 행도 `output.rows` 이고 지식 저장소에서 찾았으면 `output.knowledgeBase` 를 함께 싣는다. `internal` 필드도 싣고 LLM 입력에서 빼는 일은 runner 가 한다 |
 | `replayed` | 같은 실행 키로 성공한 기록의 출력을 다시 돌려줬는가 |
 | `droppedRows` | 소유자가 달라 뺀 목록 행 수 |
 | `errorClass` | `not_found` · `invalid_input` · `rejected` · `auth` · `unavailable` · `unknown_outcome` · `output_mismatch` 가운데 하나 |

@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "21d4d41394f74ca31b87f65e8a06aa46f61475463407c3f922a0fba8f7248498"
+content_hash: "a7219af8335efcc76d9d139b4221623280f9cc81186111743380e9157c045378"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "75ccfd4d00bda6caaf8e226943497b246408f7c41519b09278e7c87a9489454a"
-etag: "sha256-19e7c11e7b398ec0598e208551bc03d8a81892f617286aa52937dc23390a0394"
+mirror_sha256: "6611c2b8514f250f61b3e669dd01343467283edc533bc86e099b565c5ab185be"
+etag: "sha256-a2f37da75fef3cf9bd7992badb74d12ce676f6479ffd099f166d544d17f2f8bd"
 ---
 ## 개요
 
@@ -59,7 +59,7 @@ etag: "sha256-19e7c11e7b398ec0598e208551bc03d8a81892f617286aa52937dc23390a0394"
 | 절차 | 절차 목록과 폼. 상속 사슬과 다음 절차를 함께 보여 준다 |
 | 그래프 | 클래스 · 인스턴스 · 절차와 그 사이 연결을 그린 그래프. 그래프에서 간선과 노드를 고친다([절차 그래프](CLE-SOP-BOOK-UI-GRAPH.md)) |
 | 개념 체계 | 클래스 · 인스턴스 · 관계 · 간선 폼 |
-| 도구 | 도구 계약 폼과 바인딩 편집기 |
+| 도구 | 도구 계약 폼과 바인딩 편집기. 안내 문서 검색 계약이면 바인딩 편집기 대신 찾을 곳을 고르는 칸을 보인다 |
 | 안내 문서 | 제목 · 본문 · 검색 역할. 임베딩할 글(제목 · 빈 줄 · 본문)의 글자 수와 한도 3,000자를 편집 칸 아래에 보인다 |
 | 승인 검증 | 마지막 검증 결과. 탭 이름에 「오류」 · 「경고」 수를 붙인다 |
 | 버전 이력 | 승인 버전 목록과 옛 버전 보기 |
@@ -100,7 +100,7 @@ etag: "sha256-19e7c11e7b398ec0598e208551bc03d8a81892f617286aa52937dc23390a0394"
 
 ### 바인딩 편집기
 
-도구 계약 폼 안에 있다. `returns: guides` 계약에는 보이지 않는다.
+도구 계약 폼 안에 있다. `returns: guides` 계약에는 보이지 않는다. 그 계약에는 [찾을 곳(`source`)](CLE-SOP-BOOK-SCHEMA.md#안내-문서-검색-계약의-출처-source)을 고르는 칸을 보인다. 「지식 저장소」를 고르면 저장소는 워크플로우의 노드 설정에서 고르고 저장소의 문서를 고치면 승인하지 않아도 답변이 바뀐다고 칸 아래에 알린다. 계약을 `returns: data` 로 바꾸면 `source` 를 지운다.
 
 1. 서비스 유형을 고른다. Cafe24 · MakeShop · HTTP · 이메일 · 웹훅 · MCP 다. 이메일과 웹훅은 상태를 바꾸는 계약에서만 후보에 나온다. 1단계에 상태를 바꾸는 계약이나 `access: owner` 계약에서 MakeShop 을 고르면 에러 표시를 붙인다. Cafe24 는 고를 수 있다.
 2. Cafe24 · MakeShop 이면 operation 을 고른다. 리소스로 묶고 이름 · 설명으로 검색한다. operation 마다 부수효과 판정(`effect`)과 별도 승인 배지를 보인다. 1단계에는 MakeShop 의 `effect` 가 `write` 인 operation 에 에러 표시를 붙인다.

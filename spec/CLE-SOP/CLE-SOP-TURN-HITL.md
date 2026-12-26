@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-HITL"
 title: "SOP 턴 처리 — 확인 · 실행 · 처리 넘김"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "210fdee80451b6cebbd2fa6b01498f6de3c5c7b43801020626debca0664511f8"
+content_hash: "3a362fa80d393b3adf6d7dc8c6bf3b961d91ac1db7e76b69cd7d5fdb4d1310a6"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "90be5be554e8b0105ac267736c7bf36520a3d525db631c2df69d054e7f2a00ca"
-etag: "sha256-ecf990d0be259bd7226ae88ed36317e735df57ce11fb68865edd66585b9dce88"
+mirror_sha256: "613f55140246dcac4b0a67bd0bea788c5424227906aa58458abac37d07db51c4"
+etag: "sha256-7e838900484a011cfdd0f309ddb6b59d84005c82883444f763d63e8225a0b4fd"
 ---
 ## 개요
 
@@ -86,6 +86,7 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 | `args` | 값과 출처. 확인을 거친 action 이면 보류 action 의 `params` 그대로 |
 | `principal` | 턴 맥락의 principal. 없으면 null |
 | `connections` | 턴 맥락의 연결 맵 |
+| `knowledgeBase` | 턴 맥락의 지식 저장소와 점수 하한. 고르지 않았으면 null |
 | `dryRun` | 턴 맥락의 값 그대로 |
 | `signal` | 도구 호출 시한 신호. 엔진이 턴 맥락에 취소 신호를 넘기는 경우(지금은 넘기는 쪽이 없다)에는 그 신호와 묶는다 |
 | `actionKey` | 쓰기(생성 · 수정 · 삭제) action 에만. 구성은 [실행 키](CLE-SOP-TURN-RESIL.md#실행-키) |

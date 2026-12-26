@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-OWNER"
 title: "SOP 도구 실행기 — 역할 · 소유권 · 에러 분류"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "e174009addb0c3a2dfddeac49cf3a178dc71613869cae3665ca2189289adb572"
+content_hash: "1f6fcb7d088ff5e1ccfa77d366348ca84fff3a90058932f40df5252089d35fc5"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "1c45554332fe01e33ddd91f9bc30765fed12e9c1d0007dfc45934f6f4a33026c"
-etag: "sha256-23d15112a889f2aab9f93e6becddf9782cb440ddbb738cc4fe5b7919b4b5d2a7"
+mirror_sha256: "60332730762cbd87e6bf4694cd51be72a851cb24b249fc6167a1a7ef79efc8e0"
+etag: "sha256-cb06000c38de9ed1711ed41d3e2f8e8764b396d0547d2bd6c610bda803fd3e66"
 ---
 ## 개요
 
@@ -49,7 +49,7 @@ principal 필요 확인을 역할 확인보다 먼저 한다. principal 이 없�
 - `requiredRoles` 가 없거나 비었으면 역할을 보지 않는다. 값이 여럿이면 하나만 겹쳐도 된다.
 - 표에 없는 역할 이름은 어느 principal 과도 겹치지 않는다. 그런 역할만 적은 계약은 늘 `auth` 다.
 - `access: role` 계약은 `requiredRoles` 가 있어야 뜻이 있다. principal 이 없으면 역할 확인에서 `auth` 다.
-- [안내 문서](CLE-SOP-BOOK-SCHEMA.md#안내-문서-guides)의 `acl.roles` 도 같은 역할 이름을 쓴다([안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)).
+- [안내 문서](CLE-SOP-BOOK-SCHEMA.md#안내-문서-guides)의 `acl.roles` 도 같은 역할 이름을 쓴다([안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)). 지식 저장소에서 찾은 문서는 역할로 거르지 않는다([고객에게 보이는 범위](CLE-SOP-TOOL-SERVICE-KB.md#고객에게-보이는-범위)).
 
 ## 소유권
 
@@ -224,12 +224,12 @@ principal `userId` 는 HMAC 서명에 넣은 회원 ID 다. 응답의 소유자 
 | `SOP_TOOL_NO_CONNECTION` | `auth` | 서비스 유형의 연결이 없음 |
 | `SOP_TOOL_BINDING_INVALID` | `auth` | 바인딩 에러, 쓸 수 없는 조합(1단계 MakeShop 의 소유자 확인 · 쓰기, 읽기 계약의 이메일 · 웹훅 포함), 없는 operation, MCP 서버에 없는 도구나 인자를 받지 않게 바뀐 도구 |
 | `SOP_TOOL_CALL_INVALID` | `auth` | 쓰기 계약에 실행 키가 없음 |
-| `SOP_TOOL_SEARCH_NOT_CONFIGURED` | `auth` | 승인 버전에 안내 문서 임베딩이 없거나 그 임베딩 설정을 지금 쓸 수 없음 |
+| `SOP_TOOL_SEARCH_NOT_CONFIGURED` | `auth` | 승인 버전에 안내 문서 임베딩이 없거나 그 임베딩 설정을 지금 쓸 수 없음. 지식 저장소에서 찾는 계약이면 노드가 저장소를 고르지 않았거나 그 저장소를 찾거나 검색할 수 없음 |
 | `SOP_TOOL_UNAVAILABLE` | `unavailable` | 429, 읽기의 5xx, 읽기와 보내지 않은 쓰기의 상태 코드 없는 전송 실패, 메일 서버의 임시 거절, MCP 연결 · 목록 조회 실패와 끝난 세션 |
 | `SOP_TOOL_TIMEOUT` | `unavailable` | 시한. 요청을 보낸 쓰기 주 호출은 빼고 |
 | `SOP_TOOL_TARGET_BUSY` | `unavailable` | 대상 잠금 |
 | `SOP_TOOL_LEDGER_UNAVAILABLE` | `unavailable` | 호출 기록을 쓰지 못함 |
-| `SOP_TOOL_SEARCH_UNAVAILABLE` | `unavailable` | 검색어 임베딩을 만들지 못함 |
+| `SOP_TOOL_SEARCH_UNAVAILABLE` | `unavailable` | 검색어 임베딩을 만들지 못했거나 지식 저장소 검색이 실패함 |
 | `SOP_TOOL_UNKNOWN_OUTCOME` | `unknown_outcome` | 쓰기의 5xx · 3xx, 요청을 보낸 뒤 상태 코드도 거절 표시도 없이 끝난 쓰기(보낸 뒤 시한과 MCP 의 `isError` 포함) |
 | `SOP_TOOL_ALREADY_STARTED` | `unknown_outcome` | 같은 실행 키의 기록이 시작됨이나 결과 모름 |
 | `SOP_TOOL_OUTPUT_MISMATCH` | `output_mismatch` | 출력 규격 불일치, HTTP 와 출력이 있는 웹훅의 JSON 아닌 응답, 크기 한도를 넘은 MCP 응답 |

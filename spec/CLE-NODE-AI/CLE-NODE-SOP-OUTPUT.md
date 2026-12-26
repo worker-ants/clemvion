@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT"
 title: "SOP 에이전트 노드 — 출력과 절차 추적"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "425039679ae88d313a0a27a453f284fddd63f0f7afff020be73ac5a818a210d2"
+content_hash: "1c62ccaabe207fc2af5e6087b18ca92c41b7ce0e8a3a3a1090fc3fc664aec82b"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "3a34521f0c9f9c336f8852762b3ae4edaeda99d179d7ec4c56fa6eefbb0d3cb5"
-etag: "sha256-2e2a4b4415fdf1103f1c0cde42ce95b4676e91e453699aef0546252c26d45ded"
+mirror_sha256: "bc4ca4f13075122b7873909a9f88f21ae2499d68e3b674b0d6c4b8bef3bd8f67"
+etag: "sha256-39a1cd49fdeba9b7542ff7a98a4d11e790c8564fa7db66a04c82727d4705796e"
 ---
 ## 개요
 
@@ -54,6 +54,8 @@ etag: "sha256-2e2a4b4415fdf1103f1c0cde42ce95b4676e91e453699aef0546252c26d45ded"
 | `config.procedureBookId` | string | 절차집 ID |
 | `config.procedureBookName?` | string | 설정하지 않으면 캔버스 요약이 절차집 ID 를 보인다 |
 | `config.connections?` | object | 서비스 유형마다 고른 통합 ID(`http` · `cafe24` · `makeshop` · `email` · `webhook` · `mcp`). 설정하지 않으면 연결이 없는 것과 같다 |
+| `config.knowledgeBaseId?` | string | [지식 저장소](CLE-NODE-SOP-KB.md) ID. 고르지 않았으면 없다 |
+| `config.ragThreshold` | number | 핸들러가 기본값 0.7 을 채운다 |
 | `config.llmConfigId` | string | 판단용 모델 설정 |
 | `config.model?` | string | 설정하지 않으면 모델 설정의 기본 모델과 같다 |
 | `config.replyLlmConfigId?` | string | 설정하지 않으면 판단용 설정과 같다 |
@@ -218,7 +220,7 @@ type SopAgentEndReason =
 | --- | --- |
 | 요청 건 | `case` · `concept` · `version` |
 | 거친 절차 | `candidates` · `choice` · `declined` · `transition` · `lock` |
-| 값과 출처 | `acquire` · `knowledge`. 값마다 출처 칩을 붙이고 AI 가 만든 값을 표시한다 |
+| 값과 출처 | `acquire` · `knowledge`. 값마다 출처 칩을 붙이고 AI 가 만든 값을 표시한다. 지식 저장소에서 찾았으면 저장소 이름과 찾은 문서 이름을 보인다 |
 | 검증 결과 | `validation` · `automation` · `confirm` |
 | 도구 호출 | `tool_call`. 도구 계약 · operation · 결과나 에러 분류와 실행기 코드 · [근거 코드](../CLE-SOP/CLE-SOP-EVAL-TRACE-FIELDS.md#도구-실패의-근거-코드) · 소요 시간 · 소유권 판정. 모의 응답으로 대신한 호출을 표시한다 |
 

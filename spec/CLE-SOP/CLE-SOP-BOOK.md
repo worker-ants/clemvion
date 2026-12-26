@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK"
 title: "절차집"
 type: "feature"
-version: 16
+version: 17
 status: "approved"
-requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040", "REQ-SOPBOOK-041", "REQ-SOPBOOK-042", "REQ-SOPBOOK-043", "REQ-SOPBOOK-044", "REQ-SOPBOOK-045", "REQ-SOPBOOK-046", "REQ-SOPBOOK-047", "REQ-SOPBOOK-048", "REQ-SOPBOOK-049", "REQ-SOPBOOK-050", "REQ-SOPBOOK-051"]
+requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040", "REQ-SOPBOOK-041", "REQ-SOPBOOK-042", "REQ-SOPBOOK-043", "REQ-SOPBOOK-044", "REQ-SOPBOOK-045", "REQ-SOPBOOK-046", "REQ-SOPBOOK-047", "REQ-SOPBOOK-048", "REQ-SOPBOOK-049", "REQ-SOPBOOK-050", "REQ-SOPBOOK-051", "REQ-SOPBOOK-052", "REQ-SOPBOOK-053"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "7450e89180edbbc797d367dea7af6e3de2de9f67ff6f94d1530a7c0336671dfa"
+content_hash: "ff981a439ac547fcb1751da0d8a3adcd8585691f23bb8356a445ac335c4a40a2"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "b984cd705734d1a6fad1bfe949b43c3e36e72cb8b10c1a0fd37de3caef79655c"
-etag: "sha256-845f9ad9c9f1afc11d23fd1154e1513a4eb3e2af09d86cc8d8924fff40327057"
+mirror_sha256: "0d0155acbe97108fb27d543a3dee794a766d3c41ac8ae6f690bbe51bf2461b5b"
+etag: "sha256-5489c305c2210fb44c81ad58ef84cdac47c063d8748cde5ed36e0f45041a2a59"
 ---
 ## 개요
 
@@ -27,7 +27,7 @@ etag: "sha256-845f9ad9c9f1afc11d23fd1154e1513a4eb3e2af09d86cc8d8924fff40327057"
 - 노드에서 연결을 고르는 화면과 저장 검사, 승인 버전이 없을 때의 노드 결과: [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)
 - 받지 못한 고객 발화를 묶어 보고 다시 분류하는 화면과 API: [SOP 보강함](CLE-SOP-INBOX.md)
 - 대화 시나리오를 돌려 기대와 비교하는 화면과 API: [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md)
-- 나머지 2 · 3단계 기능(작성 어시스턴트, 지식 저장소 연결, 템플릿 공유 등): [SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)
+- 뒤 단계의 기능(작성 어시스턴트, 템플릿 공유 등): [SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)
 
 ## 용어
 
@@ -39,7 +39,7 @@ etag: "sha256-845f9ad9c9f1afc11d23fd1154e1513a4eb3e2af09d86cc8d8924fff40327057"
 | 개념 · 절차 · 안내 문서 임베딩 | 승인 때 계산해 승인 버전에 둔 벡터([임베딩 저장](CLE-SOP-BOOK-DATA.md#임베딩-저장)) |
 | 도구 계약 (`tool contract`) | 절차가 부르는 도구의 입력 · 출력 규격, 접근 권한, 부수효과 종류 |
 | 바인딩 (`binding`) | 도구 계약을 Cafe24 · MakeShop operation 이나 HTTP 요청에 잇는 구현 |
-| 안내 문서 (`guide`) | 응답을 쓸 때 넣거나 검색하는 정책 · 안내 글. 1단계에는 절차집 안에 둔다 |
+| 안내 문서 (`guide`) | 응답을 쓸 때 넣거나 검색하는 정책 · 안내 글. 절차집 안에 두거나 [지식 저장소](CLE-SOP-TOOL-SERVICE-KB.md)에서 찾는다 |
 | 초안 | 편집 중인 정의. 절차집마다 한 벌이고 실행에 쓰지 않는다 |
 | 승인 버전 (`vN`) | 승인 검증을 통과해 저장한 불변 정의. 절차집마다 1부터 번호를 붙인다 |
 
@@ -185,6 +185,8 @@ flowchart LR
 - REQ-SOPBOOK-049 WHEN YAML 가져오기 4건이 기다리는 동안 가져오기가 더 들어오면 THE SYSTEM SHALL 기다리게 하지 않고 503 `SERVICE_UNAVAILABLE` 로 거절한다.
 - REQ-SOPBOOK-050 WHEN MCP 바인딩에 도구 규격 사본이 없거나 사본이 형식 · 크기 규칙에 맞지 않거나 사본의 필수 인자가 매핑되지 않았거나 사본이 받지 않는 인자를 적었으면 THE SYSTEM SHALL 승인 검증 오류로 승인을 막는다.
 - REQ-SOPBOOK-051 WHEN 조회(`read`) 계약이 MCP 도구에 바인딩되면 THE SYSTEM SHALL 승인을 막지 않고 도구가 조회만 하는지 확인할 수 없다는 승인 검증 경고를 낸다.
+- REQ-SOPBOOK-052 WHEN `returns: data` 계약에 `source` 를 적었거나 `source: knowledge_base` 계약의 `access` 가 `public` 이 아니거나 그 계약에 `requiredRoles` 가 있으면 THE SYSTEM SHALL 승인 검증 오류로 승인을 막는다.
+- REQ-SOPBOOK-053 WHEN 절차집 상세와 목록을 응답하면 THE SYSTEM SHALL 최신 승인 버전에 `source: knowledge_base` 계약이 있는지를 `latestVersion.usesKnowledgeBase` 에 싣는다.
 
 ## 하위 문서
 
@@ -192,8 +194,8 @@ flowchart LR
 | --- | --- | --- |
 | [절차집 — 저장 구조](CLE-SOP-BOOK-DATA.md) | `procedure_book` · `procedure_book_version` 테이블, 승인 때 계산하는 개념 · 진입 절차 · 안내 문서 임베딩 | REQ-SOPBOOK-014, 016 |
 | [절차집 — 정의 형식](CLE-SOP-BOOK-SCHEMA.md) | 개념 체계 · 절차 · 도구 계약 · 바인딩 · 안내 문서의 형식, 상속, YAML 가져오기 · 내보내기, agent-demo 형식 변환 | REQ-SOPBOOK-007 ~ 009, 011, 040 |
-| [절차집 — 승인 검증](CLE-SOP-BOOK-CHECK.md) | 정의 검사 · 바인딩 검사 항목과 결과 형식 | REQ-SOPBOOK-010, 012, 013, 017 ~ 024, 036, 038 ~ 040, 050, 051 |
-| [절차집 — 화면과 API](CLE-SOP-BOOK-UI.md) | 목록 · 편집 · 절차 그래프 · 바인딩 편집기 · 검증 결과 · 승인 · 버전 이력 · 가져오기 · 내보내기 · 템플릿 화면. REST API 와 에러 코드, 가져오기 한도는 하위 문서 [API 요청 · 응답 · 에러](CLE-SOP-BOOK-UI-API.md)에 있다 | REQ-SOPBOOK-002 ~ 004, 029 ~ 035, 041 ~ 049 |
+| [절차집 — 승인 검증](CLE-SOP-BOOK-CHECK.md) | 정의 검사 · 바인딩 검사 항목과 결과 형식 | REQ-SOPBOOK-010, 012, 013, 017 ~ 024, 036, 038 ~ 040, 050 ~ 052 |
+| [절차집 — 화면과 API](CLE-SOP-BOOK-UI.md) | 목록 · 편집 · 절차 그래프 · 바인딩 편집기 · 검증 결과 · 승인 · 버전 이력 · 가져오기 · 내보내기 · 템플릿 화면. REST API 와 에러 코드, 가져오기 한도는 하위 문서 [API 요청 · 응답 · 에러](CLE-SOP-BOOK-UI-API.md)에 있다 | REQ-SOPBOOK-002 ~ 004, 029 ~ 035, 041 ~ 049, 053 |
 
 요구사항 줄은 모두 이 문서에 있고 하위 문서는 표의 요구사항을 어떻게 지키는지 자세히 적는다. 그래서 하위 문서의 frontmatter `requirements` 는 비어 있다. 절차 그래프 요구사항(041 ~ 046)은 화면과 API 의 하위 문서 [절차 그래프](CLE-SOP-BOOK-UI-GRAPH.md)가 자세히 적는다. 나머지 요구사항(001, 005, 006, 015, 025 ~ 028, 037)은 이 문서가 자세히 적는다.
 
