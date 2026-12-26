@@ -228,6 +228,7 @@ export function hasExit(
   const ports = routing.selectablePorts?.(config);
   if (ports === null) return true;
   if (!ports) return !staysInside(normalEdges);
+  // 빈 목록이면 늘 실패하므로 정상 경로의 출구가 없다.
   return ports.some((port) => {
     const group = normalEdges.filter(
       (e) => (e.sourceHandle || DEFAULT_PORT) === port,

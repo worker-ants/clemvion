@@ -198,6 +198,27 @@ describe('빠져나갈 수 있는 순환', () => {
     ).toEqual(['없음']);
   });
 
+  it.each([
+    ['버튼이 없는 템플릿', 'template', {}],
+    ['링크 버튼만 있는 템플릿', 'template', { buttons: [{ type: 'link' }] }],
+    ['버튼이 없는 캐러셀', 'carousel', {}],
+  ])(
+    '정상 연결선이 순환 밖으로 나가고 실패했을 때만 되돌아가면 경고가 없다: %s',
+    (_name, type, config) => {
+      const errorHandling = { policy: 'route_to_error_port' };
+      expect(
+        warnedInAnyOrder(
+          {
+            a: 'transform',
+            x: [type, { ...config, errorHandling }],
+            end: 'transform',
+          },
+          ['x out end', 'x error a', 'a out x'],
+        ),
+      ).toEqual(['없음']);
+    },
+  );
+
   it('`error` 포트를 순환 밖 노드에 연결하면 경고가 없다', () => {
     expect(
       warnedInAnyOrder(
@@ -233,6 +254,17 @@ describe('빠져나갈 수 있는 순환', () => {
     ['배열이 아닌 분류', 'text_classifier', { categories: 'a,b' }],
     ['배열이 아닌 버튼', 'template', { buttons: 'none' }],
     ['배열이 아닌 항목', 'carousel', { mode: 'static', items: 'none' }],
+    [
+      '배열이 아닌 항목 버튼',
+      'carousel',
+      { mode: 'static', items: [{ buttons: 'none' }] },
+    ],
+    ['배열이 아닌 공통 항목 버튼', 'carousel', { itemButtons: 'none' }],
+    [
+      '정적 캐러셀의 배열이 아닌 전체 버튼',
+      'carousel',
+      { mode: 'static', buttons: 'none' },
+    ],
   ])('포트를 알 수 없으면 경고하지 않는다: %s', (_name, type, config) => {
     const ports = ['default', 'fallback', 'out', 'k1', 'case_0'];
     expect(

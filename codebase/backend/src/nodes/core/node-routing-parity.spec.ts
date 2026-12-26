@@ -34,7 +34,7 @@ const OPENS_TOGETHER: ReadonlySet<string> = new Set([
 const CONFIGS: Record<DynamicPortsSpec['kind'], Config[]> = {
   'switch-cases': [
     { cases: [{ id: 'vip' }, {}, { id: ' trimmed ' }, { id: '한글' }] },
-    // 영문 · 숫자 · `_` · `-` 로 된 64자 이하 ID 는 그대로 쓴다. 그 밖에는 순번으로 만든 ID 를 쓴다.
+    // 앞뒤 공백을 없앤 ID 가 영문 · 숫자 · `_` · `-` 로 된 64자 이하면 그것을 쓴다. 그 밖에는 순번으로 만든 ID 를 쓴다.
     {
       cases: [
         { id: 'a'.repeat(64) },
@@ -156,15 +156,14 @@ describe('NODE_ROUTING — 등록된 노드 스키마와 대조', () => {
     const known = routing?.selectablePorts?.(config);
     // `null` 은 포트를 알 수 없다는 뜻이고 경고가 사라진다. 여기 설정은 모두 올바른 모양이다.
     expect(known).not.toBeNull();
-    const selectable = known ?? [];
     if (OPENS_TOGETHER.has(type)) {
-      expect(selectable).toEqual([]);
+      expect(known).toBeUndefined();
       expect(normal.length).toBeGreaterThan(1);
-    } else if (selectable.length > 0) {
-      expect(selectable).toEqual(normal);
-    } else {
-      // 고를 포트가 없다고 분류했으면 정상 결과 포트가 하나뿐이다.
+    } else if (known === undefined) {
+      // 연결선이 함께 열린다고 분류했으면 정상 결과 포트가 하나뿐이다.
       expect(normal).toHaveLength(1);
+    } else {
+      expect(known).toEqual(normal);
     }
   });
 
