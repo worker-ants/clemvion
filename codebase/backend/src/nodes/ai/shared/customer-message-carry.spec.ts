@@ -9,7 +9,9 @@ import { createEmptyConversationThread } from '../../../shared/conversation-thre
 import type { ExecutionContext } from '../../core/node-handler.interface';
 import {
   carriedMessageBefore,
+  carriedTurnSeqs,
   carryOverOf,
+  carryStateFields,
   type CarriedMessage,
 } from './customer-message-carry';
 
@@ -547,6 +549,131 @@ describe('carryOverOf 이미 이어받은 메시지', () => {
         ]),
       );
     expect(run.carry()).toBeNull();
+  });
+});
+
+describe('carryOverOf 대화 맥락에서 주입한 고객 메시지', () => {
+  // AI 에이전트의 `messages` 에는 앞 노드의 고객 메시지가 `source: 'injected'` 로 함께 들어 있다.
+  const injected = { role: 'user', content: '안녕하세요', source: 'injected' };
+
+  it('합친 글을 이어받아 한 턴에 끝난 노드의 메시지로 세지 않는다', () => {
+    const run = new Run()
+      .sop('sop-1', ['쿠폰은 언제 와요', '네, 그거요'])
+      .reply('ai-2', 'ai_agent', '답')
+      .output('ai-2', {
+        config: { mode: 'multi_turn' },
+        output: {
+          result: {
+            messages: [
+              injected,
+              { role: 'user', content: '쿠폰은 언제 와요\n네, 그거요' },
+              { role: 'assistant', content: '답' },
+            ],
+            turnCount: 1,
+            endReason: 'max_turns',
+            carriedMessage: { seq: 2, text: '네, 그거요' },
+          },
+        },
+      })
+      .agent('ai-3', ['주문 취소할래요']);
+
+    expect(run.carry()?.input).toBe('주문 취소할래요');
+  });
+
+  it('노드가 받은 마지막 메시지로 보지 않는다', () => {
+    const run = new Run()
+      .user('ai-1', 'ai_agent', '안녕하세요')
+      .output('ai-1', {
+        config: { mode: 'multi_turn' },
+        output: {
+          result: {
+            messages: [injected],
+            turnCount: 1,
+            endReason: 'condition',
+          },
+        },
+      });
+    expect(run.carry()).toBeNull();
+  });
+});
+
+describe('carriedTurnSeqs', () => {
+  const seqsOf = (run: Run): number[] =>
+    carriedTurnSeqs(run.context(), run.carry()!);
+
+  it('항목 하나를 이어받았으면 그 항목만 고른다', () => {
+    expect(
+      seqsOf(new Run().agent('ai-1', ['안녕하세요', '취소할래요'])),
+    ).toEqual([2]);
+  });
+
+  it('SOP 에이전트가 이은 글이면 이은 고객 항목을 모두 고르고 사이의 응답은 고르지 않는다', () => {
+    const run = new Run().sop('sop-1', [
+      '안녕하세요',
+      '쿠폰이요',
+      '네, 그거요',
+    ]);
+    expect(run.carry()?.input).toBe('쿠폰이요\n네, 그거요');
+    expect(seqsOf(run)).toEqual([2, 4]);
+  });
+
+  it('이은 글의 앞쪽을 다른 노드가 남겼어도 고른다', () => {
+    // SOP 노드가 이어받은 메시지와 그 뒤에 직접 받은 메시지를 이어 넘긴 경우다.
+    const run = new Run()
+      .user('ai-1', 'ai_agent', '쿠폰이요')
+      .reply('sop-1', 'sop_agent', '쿠폰을 물어보신 건가요?')
+      .user('sop-1', 'sop_agent', '네, 그거요')
+      .output(
+        'sop-1',
+        sopOutput({
+          messages: [
+            { role: 'user', content: '쿠폰이요' },
+            { role: 'assistant', content: '쿠폰을 물어보신 건가요?' },
+            { role: 'user', content: '네, 그거요' },
+          ],
+          turnCount: 2,
+          endReason: 'out_of_scope',
+          customerMessage: '쿠폰이요\n네, 그거요',
+          carriedMessage: { seq: 0, text: '쿠폰이요' },
+        }),
+      );
+    expect(seqsOf(run)).toEqual([0, 2]);
+  });
+
+  it('고객이 줄바꿈을 넣어 적은 글은 항목 하나로 본다', () => {
+    const run = new Run().agent('ai-1', ['쿠폰이요', '쿠폰이요\n네, 그거요']);
+    expect(seqsOf(run)).toEqual([2]);
+  });
+
+  it('이은 글과 항목이 맞지 않으면 마지막 항목만 고른다', () => {
+    const run = new Run().sop('sop-1', ['쿠폰이요', '네, 그거요'], {
+      customerMessage: '다른 글\n네, 그거요',
+    });
+    expect(seqsOf(run)).toEqual([2]);
+  });
+});
+
+describe('carryStateFields', () => {
+  const carriedMessage = { seq: 3, text: '문의' };
+
+  it('재개 상태에서 두 값만 고른다', () => {
+    expect(
+      carryStateFields({ messages: [], carriedOver: true, carriedMessage }),
+    ).toEqual({ carriedOver: true, carriedMessage });
+    expect(carryStateFields({ turnCount: 1, carriedMessage })).toEqual({
+      carriedMessage,
+    });
+  });
+
+  it.each([
+    ['이어받지 않은 상태', { messages: [], turnCount: 1 }],
+    ['값이 비었을 때', { carriedOver: false, carriedMessage: null }],
+    [
+      '모양이 맞지 않을 때',
+      { carriedOver: 'true', carriedMessage: { seq: 'x', text: '문의' } },
+    ],
+  ])('%s에는 키도 두지 않는다', (_label, state) => {
+    expect(Object.keys(carryStateFields(state))).toEqual([]);
   });
 });
 

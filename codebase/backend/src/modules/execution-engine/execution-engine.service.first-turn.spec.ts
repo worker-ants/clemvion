@@ -29,6 +29,7 @@ import { redactStoredFieldsForResponse } from '../../shared/utils/redact-stored-
 import { ForEachHandler } from '../../nodes/logic/foreach/foreach.handler';
 import { ParallelHandler } from '../../nodes/logic/parallel/parallel.handler';
 import { WorkflowHandler } from '../../nodes/flow/workflow/workflow.handler';
+import { AiAgentHandler } from '../../nodes/ai/ai-agent/ai-agent.handler';
 import { SopAgentHandler } from '../../nodes/ai/sop-agent/sop-agent.handler';
 import type {
   SopNodeRuntimePort,
@@ -41,8 +42,9 @@ import type { BackgroundExecutionJob } from './queues/background-execution.queue
 /**
  * ExecutionEngineService 단위 테스트: 앞 노드가 넘긴 고객 메시지로 대기 없이 도는 첫 턴.
  *
- * 근거: `CLE-NODE-SOP-CARRY` 「첫 턴」 · 「크래시와 재시도」, `CLE-NODE-ERROR` 「재개한 턴의 에러」.
- * AI 에이전트 자리에는 조건 포트로 나간 출력을 돌려주는 가짜 핸들러를, SOP 에이전트 자리에는 진짜 핸들러를 가짜 runner 와 함께 둔다.
+ * 근거: `CLE-NODE-SOP-CARRY` 「첫 턴」 · 「크래시와 재시도」, `CLE-NODE-AGENT-CARRY`, `CLE-NODE-ERROR` 「재개한 턴의 에러」.
+ * 메시지를 넘기는 AI 에이전트 자리에는 조건 포트로 나간 출력을 돌려주는 가짜 핸들러를 둔다. 이어받는 자리에는 진짜 핸들러를
+ * 둔다. SOP 에이전트에는 가짜 runner 를, AI 에이전트에는 가짜 LLM 을 넣는다.
  */
 
 const AGENT = 'node-agent';
@@ -136,8 +138,8 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
   };
 
   /** 고객 메시지를 대화 스레드에 쌓고 조건 포트로 나가는 AI 에이전트 */
-  const agentLeaves = (text = MESSAGE): void =>
-    register('ai_agent', (_input, _config, context) => {
+  const agentLeaves = (text = MESSAGE, type = 'ai_agent'): void =>
+    register(type, (_input, _config, context) => {
       const engineContext = context as ExecutionContext;
       started = true;
       threadOf = () =>
@@ -216,6 +218,96 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
     expect(sql).toMatch(/UPDATE\s+"?execution"?\b/i);
     expect(params).toContain(status);
     return JSON.stringify(params);
+  };
+
+  const CARRIED = { seq: 0, text: MESSAGE };
+  const customerTurns = () =>
+    threadOf().filter(([source]) => source === 'ai_user');
+
+  /** 저장된 값만 남기고 워커를 새로 띄운다 */
+  const restart = (
+    node: Partial<Node>,
+    over: Partial<Execution>,
+  ): Execution => {
+    h.contextService.deleteContext(executionId);
+    const createContext = h.contextService.createContext.bind(h.contextService);
+    jest
+      .spyOn(h.contextService, 'createContext')
+      .mockImplementation((...args) => {
+        const context = createContext(...args);
+        threadOf = () =>
+          context.conversationThread.turns.map((turn) => [
+            turn.source,
+            turn.text,
+          ]);
+        return context;
+      });
+    h.mockNodeRepo.findOneBy.mockResolvedValue(node);
+    h.mockWebsocketService.emitExecutionEvent.mockClear();
+    return {
+      id: executionId,
+      workflowId,
+      startedAt: new Date(),
+      recursionDepth: 0,
+      inputData: {},
+      conversationThread: savedConversations[0].conversationThread,
+      userVariables: {},
+      resumeCallStack: null,
+      ...over,
+    } as unknown as Execution;
+  };
+
+  /** 노드가 턴을 돌리다 죽은 실행을 다시 띄운다. 저장된 것은 마지막 재개 스냅샷이다 */
+  const replayCrashed = async (node: Partial<Node>): Promise<boolean> => {
+    const [[, { outputData }]] = h.mockNodeExecutionRepo.update.mock.calls as [
+      [unknown, { outputData: Json }],
+    ];
+    const execution = restart(node, { status: ExecutionStatus.RUNNING });
+    h.dbExecutionStatus = ExecutionStatus.RUNNING;
+    h.mockNodeExecutionRepo.find.mockImplementation(
+      ({ where }: { where: { status?: unknown } }) =>
+        Promise.resolve(
+          where.status === NodeExecutionStatus.RUNNING
+            ? [
+                {
+                  id: 'ne-crashed',
+                  executionId,
+                  nodeId: node.id,
+                  status: NodeExecutionStatus.RUNNING,
+                  parentNodeExecutionId: null,
+                  inputData: {},
+                  outputData: copy(outputData),
+                },
+              ]
+            : [],
+        ),
+    );
+    const replayed = await (
+      service as unknown as {
+        tryReplayCrashedAiTurn(execution: Execution): Promise<boolean>;
+      }
+    ).tryReplayCrashedAiTurn(execution);
+    await settle();
+    return replayed;
+  };
+
+  /** 에러로 끝난 노드의 마지막 턴을 다시 돌린다 */
+  const retryFailed = async (node: Partial<Node>): Promise<void> => {
+    const retryState = copy(outputOf(node.id!)._retryState) as Json;
+    const execution = restart(node, { status: ExecutionStatus.FAILED });
+    h.dbExecutionStatus = ExecutionStatus.FAILED;
+    h.mockExecutionRepo.findOneBy.mockResolvedValue(execution);
+    const spawned = {
+      id: 'ne-retry',
+      executionId,
+      nodeId: node.id,
+      status: NodeExecutionStatus.RUNNING,
+      startedAt: new Date(),
+      inputData: { _retryState: retryState },
+    };
+    h.mockNodeExecutionRepo.findOneBy = jest.fn().mockResolvedValue(spawned);
+    await h.retryTurnService.applyRetryLastTurn(executionId, spawned.id);
+    await settle();
   };
 
   beforeEach(async () => {
@@ -538,77 +630,13 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
   });
 
   describe('크래시와 재시도', () => {
-    const CARRIED = { seq: 0, text: MESSAGE };
-    const customerTurns = () =>
-      threadOf().filter(([source]) => source === 'ai_user');
-
-    /** 저장된 값만 남기고 워커를 새로 띄운다 */
-    const restart = (over: Partial<Execution>): Execution => {
-      h.contextService.deleteContext(executionId);
-      const createContext = h.contextService.createContext.bind(
-        h.contextService,
-      );
-      jest
-        .spyOn(h.contextService, 'createContext')
-        .mockImplementation((...args) => {
-          const context = createContext(...args);
-          threadOf = () =>
-            context.conversationThread.turns.map((turn) => [
-              turn.source,
-              turn.text,
-            ]);
-          return context;
-        });
-      h.mockNodeRepo.findOneBy.mockResolvedValue(sopNode);
-      h.mockWebsocketService.emitExecutionEvent.mockClear();
-      runtime.runTurn.mockClear();
-      answers();
-      return {
-        id: executionId,
-        workflowId,
-        startedAt: new Date(),
-        recursionDepth: 0,
-        inputData: {},
-        conversationThread: savedConversations[0].conversationThread,
-        userVariables: {},
-        resumeCallStack: null,
-        ...over,
-      } as unknown as Execution;
-    };
-
     it('턴을 돌리다 죽으면 재개 스냅샷에서 같은 메시지로 한 번 더 돌린다', async () => {
       runtime.runTurn.mockImplementation(() => new Promise(() => {}));
       await run();
-      const [[, { outputData }]] = h.mockNodeExecutionRepo.update.mock
-        .calls as [[unknown, { outputData: Json }]];
+      runtime.runTurn.mockClear();
+      answers();
 
-      const execution = restart({ status: ExecutionStatus.RUNNING });
-      h.dbExecutionStatus = ExecutionStatus.RUNNING;
-      h.mockNodeExecutionRepo.find.mockImplementation(
-        ({ where }: { where: { status?: unknown } }) =>
-          Promise.resolve(
-            where.status === NodeExecutionStatus.RUNNING
-              ? [
-                  {
-                    id: 'ne-crashed',
-                    executionId,
-                    nodeId: SOP,
-                    status: NodeExecutionStatus.RUNNING,
-                    parentNodeExecutionId: null,
-                    inputData: {},
-                    outputData: copy(outputData),
-                  },
-                ]
-              : [],
-          ),
-      );
-
-      const replayed = await (
-        service as unknown as {
-          tryReplayCrashedAiTurn(execution: Execution): Promise<boolean>;
-        }
-      ).tryReplayCrashedAiTurn(execution);
-      await settle();
+      const replayed = await replayCrashed(sopNode);
 
       expect(replayed).toBe(true);
       expect(runtime.runTurn).toHaveBeenCalledTimes(1);
@@ -635,23 +663,10 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
         ),
       );
       await run();
-      const retryState = copy(outputOf(SOP)._retryState) as Json;
+      runtime.runTurn.mockClear();
+      answers();
 
-      const execution = restart({ status: ExecutionStatus.FAILED });
-      h.dbExecutionStatus = ExecutionStatus.FAILED;
-      h.mockExecutionRepo.findOneBy.mockResolvedValue(execution);
-      const spawned = {
-        id: 'ne-retry',
-        executionId,
-        nodeId: SOP,
-        status: NodeExecutionStatus.RUNNING,
-        startedAt: new Date(),
-        inputData: { _retryState: retryState },
-      };
-      h.mockNodeExecutionRepo.findOneBy = jest.fn().mockResolvedValue(spawned);
-
-      await h.retryTurnService.applyRetryLastTurn(executionId, spawned.id);
-      await settle();
+      await retryFailed(sopNode);
 
       expect(runtime.runTurn).toHaveBeenCalledTimes(1);
       expect(runtime.runTurn.mock.calls[0][0].input).toMatchObject({
@@ -906,6 +921,240 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
 
       expect(rowsOf(SOP).length).toBeGreaterThan(0);
       expect(runtime.runTurn).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('AI 에이전트가 이어받은 첫 턴', () => {
+    const B = 'node-agent-b';
+    const C = 'node-agent-c';
+    const chat = jest.fn();
+    const resolveConfig = jest.fn();
+
+    const agentConfig: Json = {
+      mode: 'multi_turn',
+      model: 'gpt-4o',
+      systemPrompt: '도와준다',
+      conditions: [{ id: 'refund', label: '환불', prompt: '환불을 원하면' }],
+      carryOverMessage: true,
+    };
+    const from = graphNode(AGENT, 'from_agent');
+    const agent = (id: string, config: Json = agentConfig) =>
+      graphNode(id, 'ai_agent', config, { category: NodeCategory.AI });
+    const PASS = [
+      graphEdge(AGENT, 'cond-1', B),
+      graphEdge(B, 'refund', NEXT),
+      graphEdge(B, 'error', ON_ERROR),
+    ];
+    const runAgent = (config?: Json): Promise<void> =>
+      run([from, agent(B, config), nextNode, errorNode], PASS);
+
+    const usage = { inputTokens: 7, outputTokens: 3, totalTokens: 10 };
+    const says = (content = REPLY) => ({
+      content,
+      usage,
+      model: 'gpt-4o',
+      finishReason: 'stop',
+    });
+    /** 조건 포트로 나가는 응답 */
+    const leaves = {
+      ...says(''),
+      finishReason: 'tool_calls',
+      toolCalls: [{ id: 'c1', name: 'cond_refund', arguments: '{}' }],
+    };
+    const waitingsOf = (nodeId: string): number =>
+      statusesOf(nodeId).filter(
+        (status) => status === NodeExecutionStatus.WAITING_FOR_INPUT,
+      ).length;
+
+    beforeEach(() => {
+      chat.mockReset().mockResolvedValue(says());
+      resolveConfig.mockReset().mockResolvedValue({
+        id: 'cfg-1',
+        provider: 'openai',
+        defaultModel: 'gpt-4o',
+      });
+      agentLeaves(MESSAGE, 'from_agent');
+      handlerRegistry.register(
+        'ai_agent',
+        new AiAgentHandler(
+          { chat, resolveConfig, embed: jest.fn() } as never,
+          [],
+          undefined,
+          h.conversationThreadService,
+        ),
+      );
+    });
+
+    it('고객이 다시 적지 않아도 답하고 대기한다', async () => {
+      await runAgent();
+
+      expect(chat).toHaveBeenCalledTimes(1);
+      expect(waitingsOf(B)).toBe(1);
+      expect(resultOf(outputOf(B))).toMatchObject({
+        message: REPLY,
+        turnCount: 1,
+      });
+      expect(threadOf()).toEqual([
+        ['ai_user', MESSAGE],
+        ['ai_assistant', REPLY],
+      ]);
+      expect(eventsOf(ExecutionEventType.USER_MESSAGE)).toHaveLength(0);
+      expect(eventsOf(ExecutionEventType.AI_MESSAGE)).toHaveLength(1);
+      expect(
+        eventsOf(ExecutionEventType.EXECUTION_WAITING_FOR_INPUT),
+      ).toHaveLength(1);
+    });
+
+    it('재개 스냅샷에는 이어받는 중이라는 표지가 있고 대기 체크포인트에는 메시지만 남는다', async () => {
+      await runAgent();
+
+      const [[, { outputData }]] = h.mockNodeExecutionRepo.update.mock
+        .calls as [[unknown, { outputData: Json }]];
+      expect(outputData).toMatchObject({
+        status: 'resumed',
+        _resumeCheckpoint: { carriedOver: true, carriedMessage: CARRIED },
+      });
+      const checkpoint = outputOf(B)._resumeCheckpoint as Json;
+      expect(checkpoint.carriedMessage).toEqual(CARRIED);
+      expect(checkpoint).not.toHaveProperty('carriedOver');
+      expect(JSON.stringify(outputOf(B))).not.toContain('firstTurnInput');
+    });
+
+    it('조건 포트로 나가면 대기 없이 다음 노드를 돌린다', async () => {
+      chat.mockResolvedValue(leaves);
+
+      await runAgent();
+
+      expect(waitingsOf(B)).toBe(0);
+      expect(resultOf(outputOf(B)).carriedMessage).toEqual(CARRIED);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(eventsOf(ExecutionEventType.EXECUTION_COMPLETED)).toHaveLength(1);
+    });
+
+    it.each([
+      ['설정을 끄면', { ...agentConfig, carryOverMessage: false }],
+      ['설정이 없으면', { ...agentConfig, carryOverMessage: undefined }],
+    ])('%s 고객 메시지를 기다린다', async (_name, config) => {
+      await runAgent(config);
+
+      expect(chat).not.toHaveBeenCalled();
+      expect(waitingsOf(B)).toBe(1);
+      const checkpoint = outputOf(B)._resumeCheckpoint;
+      expect(checkpoint).not.toHaveProperty('carriedOver');
+      expect(checkpoint).not.toHaveProperty('carriedMessage');
+    });
+
+    it('서로 넘기는 두 에이전트는 고객 메시지 하나로 한 번만 넘긴다', async () => {
+      chat.mockResolvedValue(leaves);
+
+      await run(
+        [from, agent(B), agent(C)],
+        [
+          graphEdge(AGENT, 'cond-1', B),
+          graphEdge(B, 'refund', C),
+          graphEdge(C, 'refund', B),
+        ],
+      );
+
+      expect(chat).toHaveBeenCalledTimes(1);
+      expect(waitingsOf(B)).toBe(0);
+      expect(waitingsOf(C)).toBe(1);
+      expect(rowsOf(AGENT).at(-1)!.status).toBe(NodeExecutionStatus.COMPLETED);
+    });
+
+    it('첫 턴에 들어가기 전에 취소됐으면 LLM 을 부르지 않는다', async () => {
+      resolveConfig.mockImplementation(() => {
+        cancelled = true;
+        return Promise.resolve({ id: 'cfg-1', defaultModel: 'gpt-4o' });
+      });
+
+      await runAgent();
+
+      expect(chat).not.toHaveBeenCalled();
+      expect(lastRowOf(B).status).toBe(NodeExecutionStatus.CANCELLED);
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('턴을 돌리는 동안 취소되면 다음 노드를 돌리지 않는다', async () => {
+      chat.mockImplementation(() => {
+        cancelled = true;
+        return Promise.resolve(leaves);
+      });
+
+      await runAgent();
+
+      expect(chat).toHaveBeenCalledTimes(1);
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('턴을 돌리다 죽으면 재개 스냅샷에서 같은 메시지로 한 번 더 돌린다', async () => {
+      chat.mockImplementation(() => new Promise(() => {}));
+      await runAgent();
+      chat.mockReset().mockResolvedValue(says());
+
+      expect(await replayCrashed(agent(B))).toBe(true);
+
+      expect(chat).toHaveBeenCalledTimes(1);
+      expect(threadOf()).toEqual([
+        ['ai_user', MESSAGE],
+        ['ai_assistant', REPLY],
+      ]);
+      expect(eventsOf(ExecutionEventType.USER_MESSAGE)).toHaveLength(0);
+      const checkpoint = outputOf(B)._resumeCheckpoint as Json;
+      expect(checkpoint.carriedMessage).toEqual(CARRIED);
+      expect(checkpoint).not.toHaveProperty('carriedOver');
+    });
+
+    it('첫 턴의 에러는 보통 턴과 같이 실행을 끝내고 재시도하면 이어서 답한다', async () => {
+      chat.mockRejectedValue(
+        Object.assign(new Error('Service Unavailable'), { status: 503 }),
+      );
+      await runAgent();
+
+      expect(lastRowOf(B).status).toBe(NodeExecutionStatus.FAILED);
+      expect(onError).not.toHaveBeenCalled();
+      expect(eventsOf(ExecutionEventType.EXECUTION_FAILED)).toHaveLength(1);
+      expect(outputOf(B)._retryState).toMatchObject({
+        lastUserMessage: MESSAGE,
+        carriedOver: true,
+        carriedMessage: CARRIED,
+      });
+
+      chat.mockReset().mockResolvedValue(says());
+      await retryFailed(agent(B));
+
+      expect(chat).toHaveBeenCalledTimes(1);
+      expect(customerTurns()).toEqual([['ai_user', MESSAGE]]);
+      expect(eventsOf(ExecutionEventType.USER_MESSAGE)).toHaveLength(0);
+      expect(eventsOf(ExecutionEventType.AI_MESSAGE)).toHaveLength(1);
+      expect(h.dbExecutionStatus).toBe(ExecutionStatus.WAITING_FOR_INPUT);
+    });
+
+    it('이어받을 수 없는 자리(ForEach 본문)에서는 첫 턴을 돌리지 않는다', async () => {
+      handlerRegistry.register('foreach', new ForEachHandler(), {
+        kind: 'container',
+      });
+      register('src_step', () => Promise.resolve(mockOutput({ items: [1] })));
+
+      await run(
+        [
+          graphNode('src', 'src_step'),
+          from,
+          graphNode('each', 'foreach', {
+            arrayField: '{{ $node["src"].output.items }}',
+          }),
+          { ...agent(B), containerId: 'each' },
+        ],
+        [
+          graphEdge('src', 'out', AGENT),
+          graphEdge(AGENT, 'cond-1', 'each'),
+          graphEdge('each', 'body', B),
+          graphEdge(B, 'refund', 'each', { targetPort: 'emit' }),
+        ],
+      );
+
+      expect(rowsOf(B).length).toBeGreaterThan(0);
+      expect(chat).not.toHaveBeenCalled();
     });
   });
 });

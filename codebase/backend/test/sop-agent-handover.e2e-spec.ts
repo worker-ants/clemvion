@@ -27,8 +27,8 @@ import { createWorkspaceApi, type WorkspaceApi } from './helpers/workspace-api';
 import { connectWs, waitForEvent, type SubscribedAck } from './helpers/ws';
 
 /**
- * e2e: SOP 에이전트의 범위 밖 문의 넘기기와 고객 메시지 이어받기(NERV Task `CLE-T-HBTKJ5`, 스펙 CLE-NODE-SOP-CARRY ·
- * CLE-SOP-TURN-CASE 「범위 밖 문의」).
+ * e2e: SOP 에이전트의 범위 밖 문의 넘기기와 고객 메시지 이어받기(NERV Task `CLE-T-HBTKJ5` · `CLE-T-T9HFR3`, 스펙
+ * CLE-NODE-SOP-CARRY · CLE-NODE-AGENT-CARRY · CLE-SOP-TURN-CASE 「범위 밖 문의」).
  *
  * 이어받는 조건과 턴 결과의 경우는 unit(`customer-message-carry.spec.ts` · `sop-out-of-scope.spec.ts` ·
  * `execution-engine.service.first-turn.spec.ts`)이 덮는다. 여기서는 실제 Postgres · 큐 · 재수화를 거친 여러 노드의 흐름을
@@ -39,13 +39,16 @@ import { connectWs, waitForEvent, type SubscribedAck } from './helpers/ws';
  * - SOP 에이전트가 넘긴 메시지로 다음 SOP 에이전트가 기다리지 않고 첫 턴을 돈다. 서로 이은 두 노드는 고객 메시지 없이 돌지 않는다.
  * - 두 설정이 꺼져 있으면 넘기지도 이어받지도 않는다.
  * - 이어받은 첫 턴의 실패와 크래시 재구동
+ * - 멀티턴 AI 에이전트도 SOP 에이전트가 넘긴 메시지로 첫 턴을 돈다. 설정을 껐거나 다른 노드가 이미 답했으면 기다린다. 첫 턴의
+ *   취소 · 재시도 · 크래시 재구동도 본다.
  *
  * e2e 의 LLM 스텁은 받은 글의 앞 200자를 되돌려준다. 보통 이름의 개념만 있으면 개념 분류의 답이 형식 위반이라 턴이 「해당
  * 없음」으로 끝난다. 그래서 어떤 메시지든 범위 밖 문의가 된다. 개념 이름을 답 모양의 JSON 으로 지으면 앞 대화가 없는 첫
  * 메시지에서만 그 개념을 고른 답이 된다(`sop-inbox.e2e-spec.ts` 와 같은 방법).
  *
  * 스텁으로 확인하지 못하는 것: AI 에이전트 멀티턴의 조건 포트(스텁은 도구 호출을 만들지 않는다)와 다시 시도할 수 있는 LLM
- * 에러. 둘은 `execution-engine.service.first-turn.spec.ts` 가 본다.
+ * 에러. 둘은 `execution-engine.service.first-turn.spec.ts` 가 본다. 재시도는 에러로 끝난 턴이 저장하는 값을 직접 넣고 그 뒤를
+ * 본다.
  */
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
@@ -604,26 +607,7 @@ describe('SOP 에이전트 대화 넘기기 (e2e)', () => {
         'DELETE FROM sop_trace_event WHERE execution_id = $1 AND node_id = $2',
         [executionId, second.id],
       );
-      await db.query(
-        `UPDATE node_execution
-            SET status = 'running', output_data = $2::jsonb, finished_at = NULL, error = NULL
-          WHERE id = $1`,
-        [crashed.id, JSON.stringify(crashed.output)],
-      );
-      await db.query(
-        `UPDATE execution
-            SET status = 'running', finished_at = NULL, output_data = NULL,
-                conversation_thread = $2::jsonb,
-                started_at = NOW() - INTERVAL '31 minutes'
-          WHERE id = $1`,
-        [executionId, JSON.stringify(crashed.thread)],
-      );
-
-      const recovered = await api.post(
-        '/api/executions/_test/recover-stuck-executions',
-        {},
-      );
-      expect(recovered.status).toBe(202);
+      await recoverFrom(executionId, crashed);
       await sopTraceIdsOf(db, executionId, 'turn_end', 3);
       await waitForInput(api, executionId);
 
@@ -656,10 +640,415 @@ describe('SOP 에이전트 대화 넘기기 (e2e)', () => {
     SCENARIO_TIMEOUT_MS,
   );
 
+  describe('멀티턴 AI 에이전트가 SOP 에이전트의 메시지를 이어받는다', () => {
+    const ASKED = '신발을 샀어요';
+    const SENT = '돈을 돌려받고 싶어요';
+    const CARRIED = `${ASKED}\n${SENT}`;
+    const ANSWER = `[stub] received: ${CARRIED}`;
+    /** 스텁이 이 표시로 시작하는 글에는 늦게 답한다. 답에는 표시를 싣지 않는다. */
+    const DELAY = '__e2e_delay_ms:3000 ';
+
+    const agentNode = (config: Fields = {}): ChainNode => ({
+      id: randomUUID(),
+      type: 'ai_agent',
+      category: 'ai',
+      label: 'Agent',
+      config: {
+        mode: 'multi_turn',
+        llmConfigId,
+        systemPrompt: 'Answer the customer.',
+        carryOverMessage: true,
+        ...config,
+      },
+    });
+
+    /** 노드의 행이 `accepts` 를 만족할 때까지 기다린다. */
+    async function rowsWhen(
+      executionId: string,
+      node: ChainNode,
+      accepts: (rows: NodeRow[]) => boolean,
+    ): Promise<NodeRow[]> {
+      const deadline = Date.now() + 20_000;
+      for (;;) {
+        const rows = await rowsOf(executionId, node);
+        if (accepts(rows)) return rows;
+        if (Date.now() > deadline)
+          throw new Error(
+            `${node.label} 이 기다린 상태가 되지 않았다: ${rows.map((row) => row.status).join()}`,
+          );
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+    /** 노드 행이 `turns` 번째 턴까지 답하고 다시 기다리는 상태가 될 때까지 기다린다. */
+    async function answeredRow(
+      executionId: string,
+      node: ChainNode,
+      turns: number,
+    ): Promise<NodeRow> {
+      const rows = await rowsWhen(executionId, node, (found) => {
+        const last = found.at(-1);
+        return (
+          last?.status === 'waiting_for_input' &&
+          resultOf(last).turnCount === turns
+        );
+      });
+      return rows.at(-1)!;
+    }
+
+    /** 노드가 `turns` 번째 턴까지 답하고 실행도 다시 기다릴 때까지 기다린다. */
+    async function answered(
+      executionId: string,
+      node: ChainNode,
+      turns: number,
+    ): Promise<NodeRow> {
+      const row = await answeredRow(executionId, node, turns);
+      await waitForInput(api, executionId);
+      return row;
+    }
+
+    /** SOP 에이전트가 두 메시지를 받고 `nodes` 의 첫 노드로 넘긴다. 넘긴 뒤는 기다리지 않는다. */
+    async function handOver(
+      nodes: ChainNode[],
+      options: Parameters<typeof saveChain>[3] = {},
+      asked = ASKED,
+    ): Promise<{ executionId: string; first: ChainNode }> {
+      const first = sopNode('First', { outOfScopePort: true });
+      const executionId = await start([first, ...nodes], {
+        ...options,
+        ports: { 1: 'out_of_scope', ...options.ports },
+      });
+      await say(executionId, first, asked, 1);
+      await send(executionId, first, SENT);
+      return { executionId, first };
+    }
+
+    /** 답을 늦춰 첫 턴이 도는 동안의 상태를 읽는다. */
+    async function handOverSlowly(agent: ChainNode) {
+      const { executionId, first } = await handOver(
+        [agent],
+        {},
+        `${DELAY}${ASKED}`,
+      );
+      return {
+        executionId,
+        first,
+        running: await readRunningTurn(executionId, agent),
+      };
+    }
+
+    it(
+      '고객이 다시 적지 않아도 답하고 다음 메시지를 기다린다',
+      async () => {
+        const agent = agentNode({ contextScope: 'thread' });
+        const first = sopNode('First', { outOfScopePort: true });
+        const executionId = await start([first, agent], {
+          ports: { 1: 'out_of_scope' },
+        });
+        await say(executionId, first, ASKED, 1);
+
+        const { events } = await withEvents(executionId, async (socket) => {
+          const waiting = waitForEvent(socket, 'execution.waiting_for_input');
+          await send(executionId, first, SENT);
+          return waiting;
+        });
+        const row = await answered(executionId, agent, 1);
+
+        expect(resultOf(row).message).toBe(ANSWER);
+        expect(resultOf(row)).not.toHaveProperty('carriedMessage');
+        const messages = resultOf(row).messages as {
+          role: string;
+          content: string;
+          source?: string;
+        }[];
+        // 대화 맥락으로 주입한 앞 대화에는 SOP 에이전트의 되묻는 말만 있다. 고객의 글은 이어받은 첫 메시지에 한 번 들어간다.
+        const injected = messages.filter(({ source }) => source === 'injected');
+        expect(injected.map(({ role }) => role)).toEqual(['assistant']);
+        expect(
+          messages
+            .filter(({ role, source }) => role !== 'system' && !source)
+            .map(({ role, content }) => [role, content]),
+        ).toEqual([
+          ['user', CARRIED],
+          ['assistant', ANSWER],
+        ]);
+
+        // 고객 메시지는 대화 기록과 이벤트에 한 번씩만 있다.
+        expect(customerTexts(await threadOf(executionId))).toEqual([
+          ASKED,
+          SENT,
+        ]);
+        expect(
+          events
+            .filter(({ name }) =>
+              [
+                'execution.user_message',
+                'execution.ai_message',
+                'execution.waiting_for_input',
+              ].includes(name),
+            )
+            .map(({ name, payload }) => [
+              name,
+              payload.nodeId ?? payload.waitingNodeId,
+            ]),
+        ).toEqual([
+          ['execution.user_message', first.id],
+          ['execution.ai_message', agent.id],
+          ['execution.waiting_for_input', agent.id],
+        ]);
+
+        await send(executionId, agent, '언제 받나요');
+        await answered(executionId, agent, 2);
+        expect(customerTexts(await threadOf(executionId))).toEqual([
+          ASKED,
+          SENT,
+          '언제 받나요',
+        ]);
+
+        await interact(executionId, {
+          command: 'end_conversation',
+          nodeId: agent.id,
+        });
+        expect(await waitForTerminal(api, executionId)).toBe('completed');
+        const [ended] = await rowsOf(executionId, agent);
+        expect(resultOf(ended).carriedMessage).toMatchObject({ text: SENT });
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it.each([
+      ['설정을 껐으면', { carryOverMessage: false }],
+      ['설정이 없으면', { carryOverMessage: undefined }],
+    ])(
+      '%s 고객이 다시 적기를 기다린다',
+      async (_label, config) => {
+        const agent = agentNode(config);
+        const { executionId } = await handOver([agent]);
+
+        const waiting = await answered(executionId, agent, 0);
+        expect(resultOf(waiting).message).toBe('');
+
+        await send(executionId, agent, '셋째');
+        const row = await answered(executionId, agent, 1);
+        expect(resultOf(row).message).toBe('[stub] received: 셋째');
+        await interact(executionId, {
+          command: 'end_conversation',
+          nodeId: agent.id,
+        });
+        expect(await waitForTerminal(api, executionId)).toBe('completed');
+        const [ended] = await rowsOf(executionId, agent);
+        expect(resultOf(ended)).not.toHaveProperty('carriedMessage');
+        expect(ended.output_data.config).not.toHaveProperty('carryOverMessage');
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it(
+      '다른 노드가 이미 답한 메시지는 이어받지 않는다',
+      async () => {
+        const answer: ChainNode = {
+          id: randomUUID(),
+          type: 'ai_agent',
+          category: 'ai',
+          label: 'Answer',
+          config: {
+            mode: 'single_turn',
+            llmConfigId,
+            systemPrompt: 'Answer the customer.',
+            userPrompt: '{{ $node["First"].output.result.customerMessage }}',
+          },
+        };
+        const agent = agentNode();
+        const { executionId } = await handOver([answer, agent]);
+
+        await answered(executionId, agent, 0);
+        const [done] = await rowsOf(executionId, answer);
+        expect(resultOf(done).response).toBe(ANSWER);
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it(
+      '첫 턴이 도는 동안 실행을 멈추면 취소로 끝나고 다음 노드가 돌지 않는다',
+      async () => {
+        // 첫 턴이 최대 턴 수라 멈추지 않았으면 다음 노드로 나간다.
+        const agent = agentNode({ maxTurns: 1 });
+        const next = templateNode('Next', 'never');
+        const { executionId } = await handOver(
+          [agent, next],
+          { ports: { 2: 'max_turns' } },
+          `${DELAY}${ASKED}`,
+        );
+        await readRunningTurn(executionId, agent);
+
+        const stopped = await api.post(
+          `/api/executions/${executionId}/stop`,
+          {},
+        );
+        expect(stopped.status).toBe(200);
+        await rowsWhen(
+          executionId,
+          agent,
+          ([row]) => row.status === 'cancelled',
+        );
+        expect(await waitForTerminal(api, executionId)).toBe('cancelled');
+        expect(await rowsOf(executionId, next)).toEqual([]);
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it(
+      '첫 턴 도중 서버가 죽으면 부팅 복구가 같은 메시지로 한 번 더 돌린다',
+      async () => {
+        const agent = agentNode();
+        const { executionId, first, running } = await handOverSlowly(agent);
+        // 돌던 턴이 끝난 뒤 죽은 때의 상태로 되돌린다.
+        await answered(executionId, agent, 1);
+        await recoverFrom(executionId, running);
+
+        const rows = await rowsWhen(
+          executionId,
+          agent,
+          (found) => found.at(-1)?.status === 'waiting_for_input',
+        );
+        expect(rows.map((row) => [row.id === running.id, row.status])).toEqual([
+          [true, 'failed'],
+          [false, 'waiting_for_input'],
+        ]);
+        expect(resultOf(rows[1])).toMatchObject({
+          turnCount: 1,
+          message: ANSWER,
+        });
+        expect(await statusesOf(executionId, first)).toEqual(['completed']);
+        expect(customerTexts(await threadOf(executionId))).toEqual([
+          `${DELAY}${ASKED}`,
+          SENT,
+        ]);
+
+        await waitForInput(api, executionId);
+        await send(executionId, agent, '언제 받나요');
+        await answered(executionId, agent, 2);
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+
+    it(
+      '실패한 첫 턴을 재시도하면 같은 메시지로 답하고 고객 메시지를 다시 쌓지 않는다',
+      async () => {
+        const agent = agentNode();
+        const { executionId, running } = await handOverSlowly(agent);
+        await answered(executionId, agent, 1);
+
+        const checkpoint = running.output._resumeCheckpoint as Fields;
+        expect(checkpoint).toMatchObject({
+          carriedOver: true,
+          carriedMessage: { text: SENT },
+        });
+        const { messages, turnCount, carriedOver, carriedMessage } = checkpoint;
+        await db.query(
+          `UPDATE node_execution
+              SET status = 'failed', output_data = $2::jsonb, finished_at = NOW()
+            WHERE id = $1`,
+          [
+            running.id,
+            JSON.stringify({
+              config: running.output.config,
+              output: {
+                error: {
+                  code: 'LLM_CALL_FAILED',
+                  message: 'Service Unavailable',
+                  details: { retryable: true },
+                },
+                result: { messages, turnCount, endReason: 'error' },
+              },
+              _retryState: {
+                messages,
+                turnCount,
+                carriedOver,
+                carriedMessage,
+                lastUserMessage: `${DELAY}${CARRIED}`,
+                lastUserMessageSource: 'ai_message',
+                expiresAt: new Date(Date.now() + 600_000).toISOString(),
+              },
+              port: 'error',
+              status: 'ended',
+            }),
+          ],
+        );
+        await db.query(
+          `UPDATE execution
+              SET status = 'failed', finished_at = NOW(), conversation_thread = $2::jsonb
+            WHERE id = $1`,
+          [executionId, JSON.stringify(running.thread)],
+        );
+
+        const { value: ack, events } = await withEvents(
+          executionId,
+          async (socket) => {
+            // 재시도 턴이 끝날 때까지 실행 상태는 `failed` 다. 대기 이벤트가 온 뒤에 상태를 본다.
+            const settled = Promise.all([
+              waitForEvent<Fields>(socket, 'execution.retry_last_turn.ack'),
+              waitForEvent(socket, 'execution.waiting_for_input'),
+            ]);
+            socket.emit('execution.retry_last_turn', {
+              executionId,
+              nodeExecutionId: running.id,
+            });
+            const [value] = await settled;
+            return value;
+          },
+        );
+        expect(ack).toMatchObject({ success: true });
+        const row = await answeredRow(executionId, agent, 1);
+        // 실행 상태는 DB 에서 읽는다. `failed` 일 때 채널을 구독하면 그 스냅샷이 조회 캐시에 남아 재시도 뒤에도
+        // REST 응답이 `failed` 다.
+        const { rows: executions } = await db.query<{ status: string }>(
+          `SELECT status FROM execution WHERE id = $1`,
+          [executionId],
+        );
+        expect(executions).toEqual([{ status: 'waiting_for_input' }]);
+        expect(resultOf(row).message).toBe(ANSWER);
+        expect(customerTexts(await threadOf(executionId))).toEqual([
+          `${DELAY}${ASKED}`,
+          SENT,
+        ]);
+        expect(
+          events.filter(({ name }) => name === 'execution.user_message'),
+        ).toEqual([]);
+      },
+      SCENARIO_TIMEOUT_MS,
+    );
+  });
+
   interface RunningTurn {
     id: string;
     output: Fields;
     thread: unknown;
+  }
+
+  /** 턴을 처리하다 서버가 죽은 때의 상태로 되돌리고 부팅 복구를 돌린다. */
+  async function recoverFrom(
+    executionId: string,
+    crashed: RunningTurn,
+  ): Promise<void> {
+    await db.query(
+      `UPDATE node_execution
+          SET status = 'running', output_data = $2::jsonb, finished_at = NULL, error = NULL
+        WHERE id = $1`,
+      [crashed.id, JSON.stringify(crashed.output)],
+    );
+    await db.query(
+      `UPDATE execution
+          SET status = 'running', finished_at = NULL, output_data = NULL,
+              conversation_thread = $2::jsonb,
+              started_at = NOW() - INTERVAL '31 minutes'
+        WHERE id = $1`,
+      [executionId, JSON.stringify(crashed.thread)],
+    );
+    const recovered = await api.post(
+      '/api/executions/_test/recover-stuck-executions',
+      {},
+    );
+    expect(recovered.status).toBe(202);
   }
 
   /** 노드가 턴을 처리하는 중에 저장한 행과 대화 기록. 이 상태가 될 때까지 기다린다. */

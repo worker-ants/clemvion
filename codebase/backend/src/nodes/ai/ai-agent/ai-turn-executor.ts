@@ -49,6 +49,21 @@ import {
 import { aiAgentLlmCallTimeoutMs } from './llm-call-timeout';
 import { injectConversationContext } from '../shared/conversation-context-injection';
 import { rethrowIfNodeCancelled } from '../shared/llm-cancellation';
+import {
+  carriedMessageBefore,
+  carriedMessageField,
+  carriedTurnSeqs,
+  carryOverOf,
+  carryStateFields,
+  readCarriedMessage,
+  type CarriedMessage,
+} from '../shared/customer-message-carry';
+import {
+  CARRIED_OVER_FIELD,
+  FIRST_TURN_INPUT_FIELD,
+  isCarriedOverTurn,
+  type FirstTurnInput,
+} from '../../core/first-turn-input';
 import { isAbortErrorLike } from '../../core/abort-error.util';
 import { extractAiTurnErrorPayload } from '../shared/llm-error-payload';
 import {
@@ -179,7 +194,14 @@ interface RawAiAgentMultiTurnConfig {
   maxToolCalls?: number;
   knowledgeBases?: string[];
   conditions?: ConditionDef[];
+  carryOverMessage?: boolean;
 }
+
+/** 이어받기를 켠 멀티턴 노드의 설정 에코. 꺼져 있으면 싣지 않는다(CLE-NODE-AGENT-CARRY 「출력과 상태」). */
+const carryOverEcho = (
+  rawConfig: Record<string, unknown> | undefined,
+): { carryOverMessage?: true } =>
+  rawConfig?.carryOverMessage === true ? { carryOverMessage: true } : {};
 
 /**
  * multi-turn `_resumeState.ragSources` 의 최대 보존 개수. 노드 출력 메타용
@@ -784,6 +806,8 @@ export class AiTurnExecutor {
     config: Record<string, unknown>;
     messages: ChatMessage[];
     finalSystemPrompt: string;
+    /** 이어받은 메시지의 항목 번호. 첫 턴의 사용자 메시지로 들어가므로 주입에서 뺀다. */
+    excludeSeqs?: readonly number[];
   }): {
     messages: ChatMessage[];
     finalSystemPrompt: string;
@@ -806,6 +830,7 @@ export class AiTurnExecutor {
       config: args.config,
       messages: args.messages,
       finalSystemPrompt: args.finalSystemPrompt,
+      excludeSeqs: args.excludeSeqs,
     });
   }
 
@@ -2228,7 +2253,19 @@ export class AiTurnExecutor {
       workspaceId,
     );
 
-    // multi_turn 의 첫 메시지는 항상 사용자가 채팅 UI 에서 입력한다 — config
+    // 이어받기를 켠 노드는 앞 노드가 넘긴 고객 메시지로 첫 턴을 돌린다(CLE-NODE-AGENT-CARRY 「첫 진입」). 여기서는
+    // 입력만 싣고 턴은 엔진이 재개 턴 경로로 돌린다. 켜지 않은 노드의 상태에는 이어받기 필드를 두지 않는다.
+    const carriesOver = config.carryOverMessage === true;
+    const carryOver = carriesOver ? carryOverOf(context) : null;
+    const firstTurnInput: FirstTurnInput | null = carryOver && {
+      message: carryOver.input,
+      resumeFields: {
+        [CARRIED_OVER_FIELD]: true,
+        ...carriedMessageField(carryOver.carried),
+      },
+    };
+
+    // multi_turn 의 첫 메시지는 사용자가 채팅 UI 에서 입력하거나 앞 노드에서 이어받는다 — config
     // 의 userPrompt 는 single_turn 전용이며, mode 전환 시 leak 된 값일 수
     // 있어 무시한다 (frontend clearFields 는 이후 mode 변경에만 동작하므로
     // 여기서 server-side safety net 을 제공).
@@ -2283,6 +2320,9 @@ export class AiTurnExecutor {
             config,
             messages,
             finalSystemPrompt,
+            excludeSeqs: carryOver
+              ? carriedTurnSeqs(context, carryOver)
+              : undefined,
           })
         : {
             messages,
@@ -2377,6 +2417,7 @@ export class AiTurnExecutor {
           : conditions.length > 0
             ? { conditions }
             : {}),
+        ...carryOverEcho(rawConfig),
       },
       // CONVENTIONS §4.3 — waiting `output.result.*` carries the live
       // conversation snapshot. D6 (2026-05-17) — `messages` / `message` /
@@ -2412,6 +2453,11 @@ export class AiTurnExecutor {
         toolCalls: 0,
         ragSources: ragAcc.getSources().slice(-MAX_RESUME_RAG_SOURCES),
         ragLastDiagnostics: ragAcc.getDiagnostics(),
+        // 이번에 이어받으면 엔진이 첫 턴을 돌릴 때 새 값으로 바꾼다.
+        ...(carriesOver
+          ? carriedMessageField(carriedMessageBefore(context))
+          : {}),
+        ...(firstTurnInput ? { [FIRST_TURN_INPUT_FIELD]: firstTurnInput } : {}),
       },
     };
     return waitingResult;
@@ -2644,6 +2690,7 @@ export class AiTurnExecutor {
           ...presentationPayloads,
         ],
         ...(memoryMeta ? { memory: memoryMeta } : {}),
+        carriedMessage: readCarriedMessage(state.carriedMessage),
       },
       { llmCalls, totalDurationMs: condRouteDurationMs },
       condTurnDebugHistory,
@@ -2720,6 +2767,7 @@ export class AiTurnExecutor {
       signal,
       queryText: userMessage,
       tailMode: 'system-only',
+      carriedMessage: readCarriedMessage(state.carriedMessage),
     });
     // injectMemoryContext 가 반환한 messages 는 system 메시지만 갱신된 사본.
     messages.length = 0;
@@ -2768,6 +2816,7 @@ export class AiTurnExecutor {
    *
    * 순서 불변식: ai_user thread push 는 본 메서드 안에서 수행되며 caller 의 LLM
    * 호출보다 **앞서** 일어난다 (spec §6.2.c, conversation-thread §1.4).
+   * 이어받은 메시지로 도는 첫 턴에는 앞 노드가 이미 쌓은 항목이 있어 push 하지 않는다.
    * `messages`(배열) 와 `state`(pendingFormToolCall delete) 를 in-place 변이한다.
    *
    * SoT: spec/4-nodes/3-ai/1-ai-agent.md §6.2 step 2.c / step 2.c.bypass.
@@ -2869,12 +2918,7 @@ export class AiTurnExecutor {
       delete state.pendingFormToolCall;
       // Add user message (normal chat path) — same as the no-pending branch.
       messages.push({ role: 'user', content: userMessage });
-      this.pushAiThreadTurn(
-        this.threadHolderFromState(state),
-        this.buildAiNodeRefFromState(state),
-        'ai_user',
-        userMessage,
-      );
+      this.pushUserThreadTurn(userMessage, state);
     } else {
       // pendingFormToolCall 없음. source 와 무관하게 정상 ai_user turn 진행.
       // form_submitted source 인데 pendingFormToolCall 가 누락된 케이스 (race /
@@ -2891,13 +2935,22 @@ export class AiTurnExecutor {
         );
       }
       messages.push({ role: 'user', content: userMessage });
-      this.pushAiThreadTurn(
-        this.threadHolderFromState(state),
-        this.buildAiNodeRefFromState(state),
-        'ai_user',
-        userMessage,
-      );
+      this.pushUserThreadTurn(userMessage, state);
     }
+  }
+
+  /** 고객 메시지를 대화 스레드에 쌓는다. 이어받은 메시지는 앞 노드가 이미 쌓았으므로 다시 쌓지 않는다. */
+  private pushUserThreadTurn(
+    userMessage: string,
+    state: Record<string, unknown>,
+  ): void {
+    if (isCarriedOverTurn(state)) return;
+    this.pushAiThreadTurn(
+      this.threadHolderFromState(state),
+      this.buildAiNodeRefFromState(state),
+      'ai_user',
+      userMessage,
+    );
   }
 
   async processMultiTurnMessage(
@@ -3298,6 +3351,7 @@ export class AiTurnExecutor {
             ...presentationPayloads,
           ],
           ...(memoryMeta ? { memory: memoryMeta } : {}),
+          carriedMessage: readCarriedMessage(state.carriedMessage),
         },
         { llmCalls, totalDurationMs: turnDurationMs },
         turnDebugHistory,
@@ -3333,6 +3387,7 @@ export class AiTurnExecutor {
           : conditions.length > 0
             ? { conditions }
             : {}),
+        ...carryOverEcho(turnRawConfig),
       },
       // D6 (2026-05-17) — resumed waiting tick 도 단일 경로로 통일.
       // `maxTurns` 는 config 전용 — output.result 에 echo 안 함 (Principle 1.1).
@@ -3401,6 +3456,8 @@ export class AiTurnExecutor {
         ],
       },
     };
+    // 이어받은 첫 턴이 끝났다. 다음 턴의 고객 메시지는 대화 스레드에 쌓는다.
+    delete waitingResult._resumeState?.[CARRIED_OVER_FIELD];
     // Attach form preview into the resumed output.interaction shape so the
     // frontend can render the form fields immediately (without waiting for
     // the next ai_message). Mirrors presentation Form node's blocking flow.
@@ -3463,6 +3520,7 @@ export class AiTurnExecutor {
         ragDiagnostics: resumeState.ragLastDiagnostics as
           RagDiagnostics | undefined,
         allPresentations: resumeState.allPresentations ?? [],
+        carriedMessage: readCarriedMessage(resumeState.carriedMessage),
       },
       undefined,
       resumeState.turnDebugHistory ?? [],
@@ -3509,6 +3567,8 @@ export class AiTurnExecutor {
         recalledCount: number;
         tokenBudgetUsed: number;
       };
+      /** 이 노드가 마지막으로 이어받은 고객 메시지(CLE-NODE-AGENT-CARRY 「출력과 상태」). */
+      carriedMessage?: CarriedMessage | null;
     },
     turnDebug?: {
       llmCalls?: unknown[];
@@ -3563,6 +3623,7 @@ export class AiTurnExecutor {
         ...(metadata.allPresentations && metadata.allPresentations.length > 0
           ? { presentations: metadata.allPresentations }
           : {}),
+        ...carriedMessageField(metadata.carriedMessage),
       },
     };
     if (errorPayload) {
@@ -3694,6 +3755,8 @@ export class AiTurnExecutor {
       // "_retryState … NO credentials" 가 강제). retry 재진입(`applyRetryLastTurn`)
       // 이 이 필드들을 node.config / context 에서 재유도한다.
       ...(pendingFormToolCall ? { pendingFormToolCall } : {}),
+      // 이어받은 첫 턴을 다시 돌릴 때도 고객 메시지를 대화 스레드에 다시 쌓지 않는다.
+      ...carryStateFields(source),
       // spec §7.9 — 실패한 turn 의 사용자 메시지. retry 재진입(`applyRetryLastTurn`)
       // 이 이 메시지를 `ai_message` action 으로 replay 해 마지막 LLM 호출을
       // 재실행한다. messages snapshot 에는 포함되지 않는다 (pre-turn history).
@@ -3756,6 +3819,8 @@ export class AiTurnExecutor {
         recalledCount: number;
         tokenBudgetUsed: number;
       };
+      /** 이 노드가 마지막으로 이어받은 고객 메시지(CLE-NODE-AGENT-CARRY 「출력과 상태」). */
+      carriedMessage?: CarriedMessage | null;
     },
     turnDebug?: {
       llmCalls?: unknown[];
@@ -3789,6 +3854,7 @@ export class AiTurnExecutor {
           ...(metadata.allPresentations && metadata.allPresentations.length > 0
             ? { presentations: metadata.allPresentations }
             : {}),
+          ...carriedMessageField(metadata.carriedMessage),
         },
       },
       meta: {
@@ -3852,6 +3918,8 @@ export class AiTurnExecutor {
     if (Array.isArray(raw.conditions) && raw.conditions.length > 0) {
       echo.conditions = raw.conditions;
     }
+    if (echo.mode === 'multi_turn')
+      Object.assign(echo, carryOverEcho(rawConfig));
     // spec §11.7 — default 일치 시 생략, 명시 변경 시 echo.
     Object.assign(echo, pickNonDefaultSystemContext(rawConfig));
     return echo;

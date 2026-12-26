@@ -6,6 +6,7 @@
  */
 import { ConversationThreadService } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
 import { makeExecutionContext } from '../../../modules/execution-engine/__test__/make-execution-context';
+import { takeFirstTurnInput } from '../../core/first-turn-input';
 import type { ExecutionContext } from '../../core/node-handler.interface';
 import { AiAgentHandler } from '../ai-agent/ai-agent.handler';
 import { InformationExtractorHandler } from '../information-extractor/information-extractor.handler';
@@ -212,5 +213,94 @@ describe('carryOverOf 실제 노드의 출력', () => {
       excludeFromConversationThread: true,
     });
     expect(carry()).toBeNull();
+  });
+
+  describe('이어받아 시작한 AI 에이전트의 출력', () => {
+    const MERGED = `쿠폰은 언제 와요\n${INQUIRY}`;
+
+    /** SOP 에이전트가 고객 메시지 두 개를 이어 넘긴다 */
+    const sopPassed = (nodeId: string): void => {
+      const node = { id: nodeId, label: nodeId, type: 'sop_agent' };
+      threads.appendAiUserMessage(shared, {
+        node,
+        content: '쿠폰은 언제 와요',
+      });
+      threads.appendAiAssistantMessage(shared, { node, content: '쿠폰이요?' });
+      threads.appendAiUserMessage(shared, { node, content: INQUIRY });
+      finish(nodeId, {
+        config: { procedureBookId: 'book-1' },
+        output: {
+          result: {
+            cases: [],
+            messages: [
+              { role: 'user', content: '쿠폰은 언제 와요' },
+              { role: 'assistant', content: '쿠폰이요?' },
+              { role: 'user', content: INQUIRY },
+            ],
+            turnCount: 2,
+            endReason: 'out_of_scope',
+            customerMessage: MERGED,
+          },
+        },
+        port: 'out_of_scope',
+        status: 'ended',
+      });
+    };
+
+    /** 이어받기를 켠 AI 에이전트가 첫 턴에 답하고 최대 턴에 이르러 끝난다 */
+    const carriedThenEnded = async (
+      nodeId: string,
+      config: Json,
+    ): Promise<Json> => {
+      const handler = agent();
+      const agentConfig = {
+        ...AGENT_CONFIG,
+        mode: 'multi_turn',
+        maxTurns: 1,
+        carryOverMessage: true,
+        ...config,
+      };
+      const waiting = (await handler.execute(
+        undefined,
+        agentConfig,
+        contextOf(nodeId, agentConfig),
+      )) as unknown as Json;
+      const state = {
+        rawConfig: agentConfig,
+        ...(waiting._resumeState as Json),
+      };
+      const first = takeFirstTurnInput(state);
+      Object.assign(state, first?.resumeFields);
+      answer('답');
+      return finish(
+        nodeId,
+        await handler.processMultiTurnMessage(first?.message ?? '', state),
+      );
+    };
+
+    it('대화 맥락으로 주입한 고객 메시지가 있어도 그다음 메시지를 이어받는다', async () => {
+      await talkToAgent('ai-0', ['안녕하세요']);
+      sopPassed('sop-1');
+      const output = await carriedThenEnded('ai-1', { contextScope: 'thread' });
+
+      expect(output.port).toBe('max_turns');
+      const { messages } = (output.output as { result: { messages: Json[] } })
+        .result;
+      expect(messages.filter((message) => message.role === 'user')).toEqual([
+        { role: 'user', content: '안녕하세요', source: 'injected' },
+        { role: 'user', content: MERGED },
+      ]);
+
+      await talkToAgent('ai-2', ['배송은 언제 와요']);
+      expect(carry()?.input).toBe('배송은 언제 와요');
+    });
+
+    it('넘긴 메시지를 이미 이어받은 노드가 있으면 이어받지 않는다', async () => {
+      sopPassed('sop-1');
+      expect(carry()?.input).toBe(MERGED);
+
+      await carriedThenEnded('ai-1', {});
+      expect(carry()).toBeNull();
+    });
   });
 });
