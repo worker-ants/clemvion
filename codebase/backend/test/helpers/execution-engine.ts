@@ -33,6 +33,7 @@ import { LlmService } from '../../src/modules/llm/llm.service';
 import { BusinessMetricsService } from '../../src/modules/metrics/business-metrics.service';
 import { NodeExecution } from '../../src/modules/node-executions/entities/node-execution.entity';
 import { Node } from '../../src/modules/nodes/entities/node.entity';
+import { SopApprovalNotifier } from '../../src/modules/sop/approval/sop-approval-notifier';
 import { WebsocketService } from '../../src/modules/websocket/websocket.service';
 import { Workflow } from '../../src/modules/workflows/entities/workflow.entity';
 import { NodeHandlerRegistry } from '../../src/nodes/core/node-handler.registry';
@@ -81,6 +82,10 @@ export async function buildE2eEngine(ds: DataSource): Promise<E2eEngine> {
     providers: [
       ExecutionEngineService,
       { provide: ENGINE_DRIVER, useExisting: ExecutionEngineService },
+      {
+        provide: SopApprovalNotifier,
+        useValue: { notifyCreated: () => Promise.resolve() },
+      },
       StuckExecutionRecoveryService,
       AiTurnOrchestrator,
       FormInteractionService,
