@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { apiError, BOOK_ID, createWrapper, makeBook } from "./procedure-book-fixtures";
 
@@ -173,7 +173,8 @@ describe("CreateProcedureBookDialog", () => {
     await chooseTemplateStart();
 
     const option = await screen.findByRole("radio", { name: /Cafe24 쇼핑몰 CS 표준 절차집/ });
-    expect(option).toBeChecked();
+    // 목록을 그린 다음 렌더에서 고르므로 기다린다
+    await waitFor(() => expect(option).toBeChecked());
     expect(screen.getByText("Services: cafe24")).toBeInTheDocument();
     expect(screen.getByText(/mall\.read_order, mall\.write_order, mall\.read_product/)).toBeInTheDocument();
     await submit();
