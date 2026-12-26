@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-SESSION-RESTORE"
 title: "웹채팅 인증과 세션 — 재로드 복원과 실패 처리"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-SESSION"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-SESSION"]
 area: "CLE-WEBCHAT"
-content_hash: "62cc141f044ff1cc50dba0e9df643cdf7ed46154647b1b66983685b9c35dcac3"
+content_hash: "5b434e908a9f600800c2cd4be7c0ea956a19b7ce3b1afd18a7ae7def32143953"
 read_as: "approved_fallback"
-task: "CLE-T-1825BB"
+task: "CLE-T-7ZZ7KD"
 source_paths: ["spec/7-channel-web-chat/3-auth-session.md"]
-mirror_sha256: "0f5119486a2812cf8b6c5c45739620d4aca875cbd426db77db10d19edec41015"
-etag: "sha256-a57e7652152d8c85f7faf63e1f8a0db46d83fcf3a60fa98f1fb15fa744ee6bda"
+mirror_sha256: "a7214ef18bad6a815b7ee81c2091bfa841cc30cbf56c2c224624b9104f892c20"
+etag: "sha256-93b39a4b6240173e4449f716e6ab0a45309f80f6e0340646c8f6bb78fa0df7be"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/3-auth-session.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -26,7 +26,7 @@ etag: "sha256-a57e7652152d8c85f7faf63e1f8a0db46d83fcf3a60fa98f1fb15fa744ee6bda"
 
 ## 재로드 복원
 
-현재 위젯(`use-eia-session.ts` `seedWaitingFromStatus`)은 상태 조회 응답이 `waiting_for_input` 이면 그 표면과 `context.conversationThread`(영속 스냅샷) 전체 기록을 시드한 뒤 SSE 를 연다. 상태 조회가 영속된 `Execution.conversation_thread` 를 함께 주므로 새로고침 복원은 SSE 재전송 버퍼(5분)나 서버 재시작과 상관없이 과거 대화를 되살린다([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)). 대화 기록 항목을 말풍선 역할로 바꾸는 규칙은 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)에 있다. 아래 분기는 모두 구현됐다. 재로드 절차와 판정(상태 조회 분기 · 갱신 시도 · 위젯 세션 정리)은 이 문서가 정한다.
+현재 위젯(`use-eia-session.ts` `seedWaitingFromStatus`)은 상태 조회 응답이 `waiting_for_input` 이면 그 표면과 `context.conversationThread`(영속 스냅샷) 전체 기록을 시드한 뒤 SSE 를 연다. 상태 조회가 영속된 `Execution.conversation_thread` 를 함께 주므로 새로고침 복원은 SSE 재전송 버퍼(5분)나 서버 재시작과 상관없이 과거 대화를 되살린다([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)). 버튼 없이 넘어가는 Presentation 노드의 표시물은 대화 스레드에 없어 재전송 버퍼에 남은 것만 다시 보인다. 대화 기록 항목을 말풍선 역할로 바꾸는 규칙은 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)에 있다. 아래 분기는 모두 구현됐다. 재로드 절차와 판정(상태 조회 분기 · 갱신 시도 · 위젯 세션 정리)은 이 문서가 정한다.
 
 1. iframe origin 의 sessionStorage 에서 `{executionId, token, expiresAt, endpoints, apiBase, userId}` 를 찾는다. 없으면 새로 시작한다(`collapsed`).
    - 위젯 세션은 발급된 `apiBase` 에 묶인다. 현재 `apiBase` 와 다르거나 `apiBase` 가 기록돼 있지 않으면 버리고 새로 시작한다. 재전송([웹채팅 SDK](CLE-WEBCHAT-SDK.md))이 `apiBase` 를 바꿀 때 옛 주소에서 발급된 단명 토큰이 새 주소로 가는 것을 막는다. 세션과 엔드포인트의 축을 나누는 것이다.

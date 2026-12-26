@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-ARCH"
 title: "웹채팅 구조"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "b37bb1f6682b1c3b8414ef8ff9a1e03601eb4e107bf14bdccf8efe48d51cd888"
-read_as: "approved"
-task: null
+content_hash: "b530664acc0c5339bdd595232584f70ac79e8e36b33da8637233f39c0d9c3463"
+read_as: "approved_fallback"
+task: "CLE-T-7ZZ7KD"
 source_paths: ["spec/7-channel-web-chat/0-architecture.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "9f0051322b958ac88bb6f198083f3a3d391861c38ba389b592bd17f465989bec"
-etag: "sha256-f8fdcac746ff25eb9245cbda11e2ca8852fe39da3341e75311c166bc40b82d8f"
+mirror_sha256: "ef03612c20112bea9278f2d5bc2c0b907cb9b4d5a229eaadd9c898aca0d25fe0"
+etag: "sha256-e84136571f6f164bdb84025c3a76e7300729184da58d028921c940f7ddb4b214"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/0-architecture.md`, `spec/7-channel-web-chat/5-admin-console.md` (배포 결정 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -74,6 +74,7 @@ flowchart TB
 | AI 메시지 | SSE `execution.ai_message` (+ `presentations[]`) | [EIA 알림 웹훅](../CLE-IX/CLE-EIA-NOTIFY.md) (페이로드) |
 | 표시 메시지(버튼 없이 넘어가는 Presentation 노드) | SSE 표시 메시지 이벤트(`execution.message`, + `presentations[]`). 표시 전용 Presentation 노드가 버튼 없이 자동으로 완료할 때 나온다. AI 가 만든 텍스트가 아니라 노드가 그린 정적 표시물이며 노드 출력 형태(`{config, output}`)로 온다. 렌더 규칙은 [웹채팅 위젯](CLE-WEBCHAT-WIDGET.md) | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md), [External Interaction API](../CLE-IX/CLE-EIA.md) (도입 결정) |
 | 입력 대기 진입 | SSE `execution.waiting_for_input`. EIA 밖으로 나가는 `interactionType` 은 `form`·`buttons`·`ai_conversation` 세 값이다. `render_form` 블로킹과 SOP 노드의 확인 카드 대기(`sop_confirmation`)는 `ai_conversation` 으로 합쳐 나간다 | [EIA 알림 웹훅](../CLE-IX/CLE-EIA-NOTIFY.md) (페이로드), [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) |
+| 입력 접수 | SSE `execution.user_message`(받은 고객 메시지를 `message` 로 싣는다) · `execution.resumed`. 처리 규칙은 [웹채팅 위젯 — 대화 상태](CLE-WEBCHAT-WIDGET-STATE.md#위젯-대화-상태) | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) |
 | AI 폼 렌더(`render_form` 블로킹) | `ai_conversation` 페이로드의 `conversationConfig.pendingFormToolCall.formConfig` 를 그리고 `submit_form` 으로 제출한다. 위젯은 `ai_conversation` 과 같은 경로로 처리한다. 내부 대기 표면 `ai_form_render` 와의 매핑은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) | [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
 | SOP 확인 카드 · 선택지 | `ai_conversation` 페이로드의 `conversationConfig.pendingConfirmations` 를 카드로 그리고 `submit_form` 으로 응답한다. `conversationConfig.pendingChoices` 는 문구 버튼으로 그리고 누르면 그 문구를 `submit_message` 로 보낸다. 아래 [SOP 확인 카드와 선택지](#sop-확인-카드와-선택지) | [SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드) |
 | 사용자 메시지 | `POST .../interact { command: "submit_message" }` | [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) |
