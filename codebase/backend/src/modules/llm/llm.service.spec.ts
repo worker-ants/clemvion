@@ -867,7 +867,7 @@ describe('LlmService', () => {
         async (_name, signal) => {
           mockClient.embed.mockRejectedValue(rateLimited());
           const failed = expect(embedQuery(signal)).rejects.toThrow('429');
-          const calls = [];
+          const calls: number[] = [];
           for (const ms of [999, 1, 1_999, 1, 3_999, 1, 60_000]) {
             await jest.advanceTimersByTimeAsync(ms);
             calls.push(mockClient.embed.mock.calls.length);
