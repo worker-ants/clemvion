@@ -556,6 +556,7 @@ describe('SopToolExecutor — write calls', () => {
       service: 'http',
       operation: 'POST /orders/{id}/returns',
       integrationId: 'int-1',
+      calledWorkflowId: null,
     });
     const [target] = ops.run.mock.calls[0];
     expect(target).toMatchObject({

@@ -18,8 +18,8 @@ export type SopToolCallState =
  * SOP 도구 실행기의 쓰기 호출 기록. 정본은 NERV `CLE-SOP-TOOL-CALL` 「호출 기록 (sop_tool_call)」이다.
  *
  * 쓰기 계약의 주 호출을 보내기 전에 실행 키로 `started` 행을 넣어 커밋하고 끝나면 결과로 끝맺는다. 같은 실행 키로
- * 다시 부르면 이 행을 보고 다시 보내지 않는다. `workspaceId` · `integrationId` 에는 FK 가 없다. 통합을 지워도
- * 기록이 남아야 같은 실행 키의 쓰기를 다시 보내지 않는다.
+ * 다시 부르면 이 행을 보고 다시 보내지 않는다. `workspaceId` · `integrationId` · `calledWorkflowId` 에는 FK 가 없다.
+ * 통합이나 워크플로우를 지워도 기록이 남아야 같은 실행 키의 쓰기를 다시 보내지 않는다.
  *
  * 엔티티 이름은 실행기 입력 타입 `SopToolCall` 과 겹치지 않게 `SopToolLedgerEntry` 로 둔다.
  */
@@ -27,6 +27,10 @@ export type SopToolCallState =
 @Check(
   'chk_sop_tool_call_state',
   "state IN ('started', 'succeeded', 'not_executed', 'unknown')",
+)
+@Check(
+  'chk_sop_tool_call_target_kind',
+  'num_nonnulls(integration_id, called_workflow_id) = 1',
 )
 @Unique('uq_sop_tool_call_workspace_action_key', ['workspaceId', 'actionKey'])
 @Index('idx_sop_tool_call_execution', ['executionId'])
@@ -68,8 +72,13 @@ export class SopToolLedgerEntry {
   @Column({ type: 'varchar', length: 500 })
   operation: string;
 
-  @Column({ name: 'integration_id', type: 'uuid' })
-  integrationId: string;
+  /** 쓴 연결. 워크플로우 바인딩이면 null. `calledWorkflowId` 와 둘 중 하나만 값이 있다(CHECK). */
+  @Column({ name: 'integration_id', type: 'uuid', nullable: true })
+  integrationId: string | null;
+
+  /** 워크플로우 바인딩이 부른 워크플로우. 그 밖의 바인딩이면 null. */
+  @Column({ name: 'called_workflow_id', type: 'uuid', nullable: true })
+  calledWorkflowId: string | null;
 
   @Column({ type: 'varchar', length: 20 })
   state: SopToolCallState;
