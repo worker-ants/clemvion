@@ -3302,6 +3302,29 @@ describe("applyExecutionSnapshot — 앞 노드가 넘긴 메시지로 시작한
       expect(state().isWaitingAiResponse).toBe(true);
     });
 
+    // 폼 · 버튼 대기에는 `conversationWait` 가 없어 대기 노드의 결과 행에서 시작 시각을 찾는다.
+    it("폼 대기를 띄운 화면은 더 먼저 시작한 AI 행의 늦은 재개 스냅샷으로 옮기지 않는다", () => {
+      state().reset();
+      poll("waiting_for_input", {
+        id: "ne-form",
+        nodeId: "form",
+        nodeType: "form",
+        status: "waiting_for_input",
+        startedAt: T1,
+        outputData: {
+          config: { fields: [] },
+          output: {},
+          status: "waiting_for_input",
+          meta: { interactionType: "form" },
+        },
+      });
+
+      poll("running", row(FIRST, "resumed", [...TURN1, user(SENT)]));
+      expect(state().waitingNodeId).toBe("form");
+      expect(state().waitingInteractionType).toBe("form");
+      expect(state().isWaitingAiResponse).toBe(false);
+    });
+
     it("반복 안에서 같은 노드가 새 행으로 첫 턴을 돌면 그 행으로 옮긴다", () => {
       poll(
         "running",
