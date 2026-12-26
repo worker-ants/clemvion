@@ -70,6 +70,16 @@ const book = {
         output: {},
       } as never,
     }),
+    contract({
+      id: 'workflow',
+      input: orderInput,
+      binding: {
+        service: 'workflow',
+        operation: '주문 확인',
+        params: { orderId: '$input.주문번호', member: '$principal.userId' },
+        output: {},
+      },
+    }),
     contract({ id: 'staff', requiredRoles: ['staff'], input: orderInput }),
     contract({
       id: 'customer',
@@ -175,6 +185,16 @@ const ROWS: Row[] = [
     '바인딩이 회원 ID 를 쓰는데 고객이 없다',
     { contractId: 'uses-principal', args: order, principal: null },
     'SOP_TOOL_NOT_FOUND',
+  ],
+  [
+    '워크플로우 바인딩이 회원 ID 를 쓰는데 고객이 없다',
+    { contractId: 'workflow', args: order, principal: null },
+    'SOP_TOOL_NOT_FOUND',
+  ],
+  [
+    '워크플로우 바인딩의 필수 입력이 없다',
+    { contractId: 'workflow' },
+    'SOP_TOOL_INVALID_INPUT',
   ],
   [
     '역할이 없고 입력도 틀리다',
@@ -310,7 +330,9 @@ describe('시나리오의 도구 값 포트와 실행기', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it.each(ROWS)('%s', async (_, row, code) => {
-    const real = await executor().call(callOf(row) as never);
+    const workflowRunner = { run: jest.fn() };
+    const real = await executor().call(callOf(row) as never, workflowRunner);
+    expect(workflowRunner.run).not.toHaveBeenCalled();
     const scenario = await new SopScenarioTools(book, VALUES).call(callOf(row));
     const view = (result: typeof scenario) => ({
       ok: result.ok,

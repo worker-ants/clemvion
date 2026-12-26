@@ -107,8 +107,8 @@ export function procedureBookServices(
 }
 
 /**
- * 워크플로우 바인딩의 이름표. 절차집에 나오는 순서이고 같은 이름표는 한 번만 싣는다. 노드의 턴 시작 확인 · 그래프 경고와 절차집
- * 응답의 `workflowLabels` 가 함께 쓴다(NERV `CLE-NODE-SOP-WF`).
+ * 워크플로우 바인딩의 이름표. 절차집에 나오는 순서이고 같은 이름표는 한 번만 싣는다. 노드의 턴 시작 확인과 그래프 경고가 함께
+ * 쓴다(NERV `CLE-NODE-SOP-WF`). 절차집 응답의 `workflowLabels` 는 같은 판정을 SQL 로 한다(`procedure-books.service.ts`).
  */
 export function procedureBookWorkflowLabels(
   bindings: Iterable<ProcedureBookBinding | null | undefined>,

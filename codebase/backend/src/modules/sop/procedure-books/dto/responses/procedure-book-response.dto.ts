@@ -69,6 +69,14 @@ export class ProcedureBookLatestVersionDto {
       '그 버전에 노드가 고른 지식 저장소에서 찾는 도구 계약(`source: knowledge_base`)이 있으면 true',
   })
   usesKnowledgeBase: boolean;
+
+  @ApiProperty({
+    type: [String],
+    example: ['교환 접수'],
+    description:
+      '그 버전의 워크플로우 바인딩에 나오는 이름표. 절차집에 나오는 순서이고 같은 이름표는 한 번만 싣는다',
+  })
+  workflowLabels: string[];
 }
 
 /** 절차집 목록 항목. 상세에서 `draft` 와 `embeddingConfigured` 를 뺀 모양이다. */
