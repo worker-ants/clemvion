@@ -464,8 +464,8 @@ export class RetryTurnService {
       // 의 retry 전용 전이) 을 수행하고, 재실패 시 catch 가 FAILED 로 직접 마감한다.
       // 여기서 미리 RUNNING 으로 옮기면 finalizeAiNode 의 RUNNING → RUNNING 전이가
       // invalid 가 되므로 전이를 finalize 단계로 미룬다.
-      // W6(ai-review 7R) — 새 행의 `_retryState` 는 위 claim 직후 delete 로 이미
-      // 제거됨(internal 필드 비노출 의도, 회귀 테스트로 잠금).
+      // 새 행의 `_retryState` 는 위 claim 직후 지웠으므로 `input` 에 실리지 않는다
+      // (`review/code/2026/07/30/11_41_20` W6. 회귀 테스트로 잠금).
       for (const started of [...callRows, { row: spawnedRow, node }]) {
         await this.emitNodeStarted(executionId, started);
       }
@@ -668,6 +668,11 @@ export class RetryTurnService {
     // 새 행의 부모가 이 턴의 부모다. rehydrate 한 context 에는 부모가 없고 live context 에는 마지막에 돈 노드의 값이 있다.
     context.parentNodeExecutionId =
       spawnedRow.parentNodeExecutionId ?? undefined;
+    // 재개 상태를 짜기 전에 깊이를 올린다. `$trigger` 와 SOP 고객 식별은 깊이로 바깥 실행의 `identity` 를
+    // 가린다(`triggerDataOf`, REQ-SUBWF-032). `driveCalledFrames` 도 깊이를 올리지만 재개 상태를 다 짠 뒤다.
+    const frames = callPathFrames(execution, node, callPath);
+    context.recursionDepth =
+      frames.at(-1)?.recursionDepth ?? execution.recursionDepth;
 
     // W6/W7/W13 — `_retryState` → `_resumeState` shape 복원 + replay initialAction
     // 도출은 `buildRetryReentryState` 로 분리 (SRP).

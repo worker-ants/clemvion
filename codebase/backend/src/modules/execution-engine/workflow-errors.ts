@@ -279,7 +279,8 @@ export class ErrorPortFallbackError extends Error {
  * 마감(`RetryTurnService.failRetryExecution`)이 함께 쓴다.
  *
  * `code` 는 엔진이 던진 두 가지({@link ErrorPortFallbackError} · {@link ExecutionInterruptedError})에서만 옮긴다. 다른
- * 에러에 우연히 있는 `code` 가 `Execution.error` 로 새지 않게 타입으로 좁힌다(ai-review side-effect WARNING).
+ * 에러에 우연히 있는 `code` 가 `Execution.error` 로 새지 않게 타입으로 좁힌다
+ * (`review/code/2026/05/29/01_22_01` side_effect).
  */
 export function toExecutionErrorRecord(error: unknown): {
   message: string;

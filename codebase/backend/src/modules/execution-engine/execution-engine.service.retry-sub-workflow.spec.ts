@@ -13,6 +13,10 @@ import { Edge } from '../edges/entities/edge.entity';
 import { NodeHandler } from '../../nodes/core/node-handler.interface';
 import { WorkflowHandler } from '../../nodes/flow/workflow/workflow.handler';
 import { CALL_STACK_SCHEMA_VERSION } from '../../shared/execution-resume/resume-call-stack.types';
+import {
+  SOP_RUNNER_STATE_VERSION,
+  createInitialSopRunnerState,
+} from '../sop/runner';
 import { ExecutionCancelledError } from './workflow-errors';
 import { mockOutput } from './__test__/mock-output';
 import { graphEdge, graphNode } from './__test-utils__/graph-fixtures';
@@ -72,10 +76,13 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
     );
 
   // sub-trig → ai → sub-after
-  const subGraph = (after: 'f_leaf' | 'f_boom' = 'f_leaf') =>
+  const subGraph = (
+    after: 'f_leaf' | 'f_boom' = 'f_leaf',
+    agentNode = agent(),
+  ) =>
     inWorkflow(
       SUB_WF,
-      [trigger('sub-trig'), agent(), graphNode('sub-after', after)],
+      [trigger('sub-trig'), agentNode, graphNode('sub-after', after)],
       [
         graphEdge('sub-trig', 'out', 'ai'),
         graphEdge('ai', 'user_ended', 'sub-after'),
@@ -154,7 +161,10 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
   };
 
   /** 재시도 명령이 만든 새 행. 부모는 옛 행에서 옮긴 값이다. */
-  const addSpawnedRow = (parentNodeExecutionId: string | null) =>
+  const addSpawnedRow = (
+    parentNodeExecutionId: string | null,
+    retryState: Record<string, unknown> = {},
+  ) =>
     addRow(SPAWNED, 'ai', NodeExecutionStatus.RUNNING, parentNodeExecutionId, {
       _retryState: {
         messages: [
@@ -170,6 +180,7 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
         lastUserMessage: 'please retry me',
         lastUserMessageSource: 'ai_message',
         expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+        ...retryState,
       },
     });
 
@@ -216,7 +227,7 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
       .filter((c: unknown[]) => c[1] === type)
       .map((c: unknown[]) => c[2] as Record<string, unknown>);
 
-  const registerAgent = (turn: () => unknown) => {
+  const registerAgent = (turn: () => unknown, type = 'ai_agent') => {
     const handler = {
       validate: () => ({ valid: true, errors: [] }),
       execute: jest.fn(),
@@ -239,7 +250,7 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
       execute: jest.Mock;
       processMultiTurnMessage: jest.Mock;
     };
-    h.handlerRegistry.register('ai_agent', handler);
+    h.handlerRegistry.register(type, handler);
     return handler;
   };
 
@@ -702,6 +713,103 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
       expect(h.dbExecutionStatus).toBe(ExecutionStatus.CANCELLED);
       expect(executionEvents()).not.toContain('execution.failed');
       expect(executionEvents()).not.toContain('execution.completed');
+    });
+  });
+
+  // 근거: REQ-SUBWF-032. 처음 돌 때와 대기 뒤 재개는 `driveCalledFrames` · `executeInline` 이 깊이를 먼저 올린다.
+  describe('바깥 실행에 검증된 고객이 있다', () => {
+    const IDENTITY = {
+      userId: 'member-1',
+      verified: true,
+      method: 'hmac',
+      source: { service: 'cafe24', mallId: 'shop1' },
+    };
+    const SOP_RETRY_STATE = {
+      sopStateVersion: SOP_RUNNER_STATE_VERSION,
+      state: createInitialSopRunnerState(),
+      sessionId: 'sess-1',
+      tokens: { input: 1, output: 2, total: 3, thinking: 0 },
+      turnDebugHistory: [],
+    };
+    const sopAgent = () =>
+      graphNode(
+        'ai',
+        'sop_agent',
+        { note: 'member={{ $trigger.identity.userId }}' },
+        { category: NodeCategory.AI },
+      );
+
+    /** 재시도한 턴이 받은 재개 상태 */
+    const retriedState = async () => {
+      executionRow.inputData = {
+        __triggerSource: 'webhook',
+        body: { message: 'hi' },
+        identity: IDENTITY,
+      };
+      const handler = registerAgent(endedTurn, 'sop_agent');
+      await retry();
+      expect(handler.processMultiTurnMessage).toHaveBeenCalledTimes(1);
+      return (
+        handler.processMultiTurnMessage.mock.calls as unknown[][]
+      )[0][1] as Record<string, unknown>;
+    };
+
+    it.each([
+      [
+        '한 단계',
+        () => {
+          armGraphs(topGraph(SUB_WF), subGraph('f_leaf', sopAgent()));
+          addRow('ne-top-old', 'wf-top', NodeExecutionStatus.FAILED, null);
+          addSpawnedRow('ne-top-old', SOP_RETRY_STATE);
+        },
+      ],
+      [
+        '두 단계',
+        () => {
+          armGraphs(
+            topGraph(MID_WF),
+            midGraph(),
+            subGraph('f_leaf', sopAgent()),
+          );
+          addRow('ne-top-old', 'wf-top', NodeExecutionStatus.FAILED, null);
+          addRow(
+            'ne-mid-old',
+            'wf-mid',
+            NodeExecutionStatus.FAILED,
+            'ne-top-old',
+          );
+          addSpawnedRow('ne-mid-old', SOP_RETRY_STATE);
+        },
+      ],
+    ])(
+      '서브 워크플로우(%s) 안의 SOP 노드에는 고객 식별을 보이지 않는다',
+      async (_name, seed) => {
+        seed();
+
+        const state = await retriedState();
+
+        expect(state).toMatchObject({ principal: null, identity: null });
+        expect(JSON.stringify(state.sopNodeConfig)).not.toContain(
+          IDENTITY.userId,
+        );
+      },
+    );
+
+    it('맨 바깥 그래프의 SOP 노드에는 그대로 보인다', async () => {
+      armGraphs(topGraph(SUB_WF, { extra: [sopAgent()] }), subGraph());
+      addSpawnedRow(null, SOP_RETRY_STATE);
+
+      const state = await retriedState();
+
+      expect(state).toMatchObject({
+        principal: {
+          userId: 'member-1',
+          method: 'hmac',
+          source: IDENTITY.source,
+        },
+        identity: IDENTITY,
+        sopNodeConfig: { note: 'member=member-1' },
+      });
     });
   });
 
