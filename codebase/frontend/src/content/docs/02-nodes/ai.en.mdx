@@ -441,13 +441,13 @@ To answer right away and return to procedure handling, connect the nodes like th
 <Steps>
 <Step>Connect the SOP Agent's `out_of_scope` port to a **Single Turn** AI Agent.</Step>
 <Step>Put `{{ $node["SOP Agent"].output.result.customerMessage }}` in the AI Agent's **User Prompt**. Inside the quotes, use the name of the SOP Agent node on your canvas.</Step>
-<Step>If you use the Telegram, Slack, or Discord chat channels, connect a [Template node](/docs/02-nodes/presentation#template) after the AI Agent and put `{{ $node["AI Agent"].output.result.response }}` in the template. Choose `text` as the **Output Format**. If you only use web chat, skip this step.</Step>
-<Step>Connect the last node back to the SOP Agent: the Template node if you added one, otherwise the AI Agent. The customer can go on with requests that are in the procedure book.</Step>
+<Step>Connect a [Template node](/docs/02-nodes/presentation#template) after the AI Agent and put `{{ $node["AI Agent"].output.result.response }}` in the template. Choose `text` as the **Output Format**.</Step>
+<Step>Connect the Template node back to the SOP Agent. The customer can go on with requests that are in the procedure book.</Step>
 </Steps>
 
-<Callout type="warn">Where the reply appears depends on where the conversation takes place. Web chat shows both a Single Turn AI Agent's reply and the content of a display node without buttons, such as Template, so putting the reply in a Template node shows it twice. The Telegram, Slack, and Discord chat channels show the content of display nodes, and they show a Single Turn AI Agent's reply only when a display node includes it, so you need the Template node there. To serve both web chat and a chat channel, use separate workflows.</Callout>
+<Callout type="warn">Where the reply appears depends on where the conversation takes place. Web chat shows both the AI Agent's reply and the content of a display node without buttons, such as Template. If the template contains only the reply, it is shown once. If you add other text, both the reply and the template are shown. The Telegram, Slack, and Discord chat channels show the content of display nodes, and they show a Single Turn AI Agent's reply only when a display node includes it. With the layout above, the reply is shown in both.</Callout>
 
-With this layout a cycle warning badge can appear, but you can still save and run.
+With this layout a cycle warning badge can appear on the Template node, but you can still save and run.
 
 <ImplAnchor
   kind="component"

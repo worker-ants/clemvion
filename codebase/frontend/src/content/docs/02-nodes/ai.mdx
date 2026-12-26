@@ -452,13 +452,13 @@ SOP 에이전트 노드는 고객 메시지를 받아 절차집대로 응대하�
 <Steps>
 <Step>SOP 에이전트의 `out_of_scope` 포트를 **단일 턴** AI 에이전트에 연결해요.</Step>
 <Step>AI 에이전트의 **사용자 프롬프트**에 `{{ $node["SOP Agent"].output.result.customerMessage }}` 를 넣어요. 따옴표 안에는 내 캔버스의 SOP 에이전트 노드 이름을 적어요.</Step>
-<Step>Telegram · Slack · Discord 채팅 채널에서 쓰면 AI 에이전트 뒤에 [템플릿 노드](/docs/02-nodes/presentation#template)를 연결하고 템플릿에 `{{ $node["AI Agent"].output.result.response }}` 를 넣어요. **출력 형식**은 `text` 로 골라요. 웹채팅에서만 쓰면 이 단계는 건너뛰어요.</Step>
-<Step>마지막 노드를 다시 SOP 에이전트에 연결해요. 템플릿 노드를 두었으면 템플릿 노드를, 두지 않았으면 AI 에이전트를 연결해요. 고객은 절차집에 있는 요청을 이어서 할 수 있어요.</Step>
+<Step>AI 에이전트 뒤에 [템플릿 노드](/docs/02-nodes/presentation#template)를 연결하고 템플릿에 `{{ $node["AI Agent"].output.result.response }}` 를 넣어요. **출력 형식**은 `text` 로 골라요.</Step>
+<Step>템플릿 노드를 다시 SOP 에이전트에 연결해요. 고객은 절차집에 있는 요청을 이어서 할 수 있어요.</Step>
 </Steps>
 
-<Callout type="warn">답이 보이는 자리는 대화하는 곳마다 달라요. 웹채팅에는 단일 턴 AI 에이전트의 답도, 버튼이 없는 표시 노드(템플릿 등)의 내용도 보여요. 그래서 답을 템플릿에 넣으면 같은 답이 두 번 보여요. Telegram · Slack · Discord 채팅 채널에는 표시 노드의 내용이 보이고, 단일 턴 AI 에이전트의 답은 표시 노드에 넣어야 보여요. 그래서 템플릿 노드가 있어야 해요. 웹채팅과 채팅 채널에서 모두 쓰려면 워크플로우를 나눠요.</Callout>
+<Callout type="warn">답이 보이는 자리는 대화하는 곳마다 달라요. 웹채팅에는 AI 에이전트의 답과 버튼이 없는 표시 노드(템플릿 등)의 내용이 모두 보여요. 템플릿에 답만 넣으면 한 번만 보이고, 다른 글을 함께 넣으면 답과 템플릿이 모두 보여요. Telegram · Slack · Discord 채팅 채널에는 표시 노드의 내용이 보이고, 단일 턴 AI 에이전트의 답은 표시 노드에 넣어야 보여요. 위 구성대로 이으면 두 곳 모두에서 답을 볼 수 있어요.</Callout>
 
-이렇게 이으면 순환 경고 배지가 보일 수 있지만 저장과 실행은 돼요.
+이렇게 이으면 템플릿 노드에 순환 경고 배지가 보일 수 있지만 저장과 실행은 돼요.
 
 <ImplAnchor
   kind="component"
