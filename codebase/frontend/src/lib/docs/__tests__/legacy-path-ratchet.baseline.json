@@ -690,7 +690,6 @@
     "codebase/backend/src/modules/hooks/hooks.service.ts": 2,
     "codebase/backend/src/modules/integrations/integrations.service.ts": 1,
     "codebase/backend/src/modules/integrations/oauth-providers/oauth-provider-strategy.ts": 1,
-    "codebase/backend/src/modules/knowledge-base/search/rag-search.service.ts": 1,
     "codebase/backend/src/modules/knowledge-base/search/rerank.service.ts": 1,
     "codebase/backend/src/modules/schedules/schedules.service.spec.ts": 1,
     "codebase/backend/src/modules/triggers/chat-channel-binder.service.ts": 1,

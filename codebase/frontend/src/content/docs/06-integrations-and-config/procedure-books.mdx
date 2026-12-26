@@ -5,7 +5,7 @@ section: "06-integrations-and-config"
 order: 13
 summary: "SOP 에이전트가 따를 절차집을 목록에서 찾고, 가져오기 · 검증 · 승인하고, 버전 이력 · 사용처 · 보강함 · SOP 지표를 확인하고, 시나리오로 시험하는 방법을 설명해요."
 summary_en: "Find procedure books for the SOP Agent, import, check, and approve them, review version history, usage, the inbox, and SOP metrics, and test them with scenarios."
-spec: ["CLE-SOP-BOOK-UI", "CLE-SOP-BOOK-UI-GRAPH", "CLE-OBS-STATS", "CLE-SOP-EVAL-METRIC", "CLE-SOP-INBOX", "CLE-SOP-SCENARIO"]
+spec: ["CLE-SOP-BOOK-UI", "CLE-SOP-BOOK-UI-GRAPH", "CLE-OBS-STATS", "CLE-SOP-EVAL-METRIC", "CLE-SOP-INBOX", "CLE-SOP-SCENARIO", "CLE-SOP-BOOK-SCHEMA", "CLE-SOP-TOOL-SERVICE-KB"]
 code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx", "codebase/frontend/src/components/procedure-book/approve-dialog.tsx", "codebase/frontend/src/components/procedure-book/import-dialog.tsx", "codebase/frontend/src/components/procedure-book/procedure-editor.tsx", "codebase/frontend/src/components/procedure-book/editor-dialogs.tsx", "codebase/frontend/src/components/procedure-book/binding-editor.tsx", "codebase/frontend/src/components/procedure-book/binding-email.tsx", "codebase/frontend/src/components/procedure-book/binding-webhook.tsx", "codebase/frontend/src/components/procedure-book/binding-mcp.tsx", "codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx", "codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx", "codebase/frontend/src/components/statistics/sop-metrics-panel.tsx", "codebase/frontend/src/components/procedure-book/inbox-panel.tsx", "codebase/frontend/src/components/procedure-book/inbox-group-card.tsx", "codebase/frontend/src/components/procedure-book/inbox-item-row.tsx", "codebase/frontend/src/components/procedure-book/inbox-dismiss-dialog.tsx", "codebase/frontend/src/components/procedure-book/inbox-reference.tsx", "codebase/frontend/src/components/procedure-book/use-sop-inbox.ts", "codebase/frontend/src/components/procedure-book/scenario-panel.tsx", "codebase/frontend/src/components/procedure-book/scenario-detail.tsx", "codebase/frontend/src/components/procedure-book/scenario-form.tsx", "codebase/frontend/src/components/procedure-book/scenario-expect-fields.tsx", "codebase/frontend/src/components/procedure-book/scenario-tool-values.tsx", "codebase/frontend/src/components/procedure-book/scenario-result-view.tsx", "codebase/frontend/src/components/procedure-book/scenario-run-dialog.tsx", "codebase/frontend/src/components/procedure-book/scenario-run-progress.tsx"]
 ---
 
@@ -112,7 +112,7 @@ code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "code
 **도구** 탭에서 계약의 **반환**이 `guides` 이면 **찾을 곳**을 골라요.
 
 - **이 절차집의 안내 문서**: 기본값이에요. **안내 문서** 탭에 적은 문서에서 찾아요.
-- **지식 저장소**: [지식 저장소](/knowledge-bases)에 올려 둔 문서에서 찾아요. 어느 저장소에서 찾을지는 워크플로우의 [SOP 에이전트 노드 설정](/docs/02-nodes/ai#지식-저장소에서-안내-문서-찾기)에서 골라요. YAML 로는 계약에 `source: knowledge_base` 를 적어요.
+- **지식 저장소**: [지식 저장소](/knowledge-bases)에 올려 둔 문서에서 찾아요. 어느 저장소에서 찾을지는 워크플로우의 [SOP 에이전트 노드 설정](/docs/02-nodes/ai#지식-저장소에서-안내-문서-찾기)에서 골라요. YAML 로는 계약에 `source: knowledge_base` 를 적어요. `source` 는 `returns: guides` 계약에만 적을 수 있어요.
 
 지식 저장소의 문서에는 역할 제한이 없어요. 그래서 이 계약은 **접근**이 `public` 이어야 하고 필요 역할을 적을 수 없어요. 어기면 승인 검증에서 오류가 나요.
 

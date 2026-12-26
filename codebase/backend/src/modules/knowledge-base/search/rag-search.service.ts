@@ -345,8 +345,8 @@ export class RagSearchService {
     // cross_encoder 와 cross_encoder_llm 둘 다 cross-encoder 재점수화 레이어를 타며
     // (§3.3.1 — cross_encoder_llm 은 cross_encoder 의 superset), cross_encoder_llm 은
     // RerankService 안에서 추가 listwise LLM grading 까지 수행한다.
-    // agentic 경로(KbToolProvider)는 항상 단일 KB 로 호출하므로 이 분기가 적용된다.
-    // 멀티-KB 리랭크는 후속(plan/in-progress/rag-rerank-followup.md).
+    // agentic 경로(KbToolProvider)와 searchOne 은 항상 단일 KB 로 호출하므로 이 분기가 적용된다.
+    // 여러 KB 를 함께 찾을 때는 리랭킹하지 않는다.
     if (
       kbs.length === 1 &&
       (kbs[0].rerankMode === 'cross_encoder' ||

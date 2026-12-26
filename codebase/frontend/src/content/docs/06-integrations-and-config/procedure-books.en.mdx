@@ -101,7 +101,7 @@ Give a needed value a "Value names" entry and that name replaces the value when 
 On the **Tools** tab, when a contract's **Returns** is `guides`, you choose **Search in**.
 
 - **This procedure book's guides**: the default. It searches the documents written on the **Guides** tab.
-- **Knowledge base**: it searches documents uploaded to a [knowledge base](/knowledge-bases). You pick which knowledge base in the workflow's [SOP Agent node settings](/docs/02-nodes/ai#search-guides-in-a-knowledge-base). In YAML, write `source: knowledge_base` on the contract.
+- **Knowledge base**: it searches documents uploaded to a [knowledge base](/knowledge-bases). You pick which knowledge base in the workflow's [SOP Agent node settings](/docs/02-nodes/ai#search-guides-in-a-knowledge-base). In YAML, write `source: knowledge_base` on the contract. You can set `source` only on `returns: guides` contracts.
 
 Documents in a knowledge base have no role restrictions. So **Access** on this contract must be `public`, and you can't list required roles. Otherwise the approval check reports an error.
 
