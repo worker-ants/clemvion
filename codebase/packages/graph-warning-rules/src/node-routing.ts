@@ -53,7 +53,10 @@ function entryPorts(
   ];
 }
 
-/** `type: 'port'` 인 버튼의 포트. 링크 버튼은 포트를 만들지 않는다. */
+/**
+ * `type: 'port'` 인 버튼의 포트. 링크 버튼은 포트를 만들지 않는다. 백엔드의 버튼 포트 계산과 같게 ID 의 글자를
+ * 검사하지 않고 그대로 쓴다.
+ */
 function buttonPorts(value: unknown, prefix: string): string[] | null {
   const buttons = readEntries(value);
   if (!buttons) return null;

@@ -7,7 +7,8 @@ import type { NodeDefinitionView } from './node-component.registry';
 /**
  * 순환 경고 규칙의 노드 유형별 분류(`NODE_ROUTING`)를 등록된 노드 스키마와 대조한다
  * (CLE-WF-EDGE 「순환은 경고만 하고 막지 않는다」). 규칙 패키지는 프런트 캔버스도 쓰므로 백엔드 스키마를
- * 읽지 못한다. 새 노드 유형이나 새 포트를 한쪽에만 더하면 여기서 실패한다.
+ * 읽지 못한다. 새 노드 유형이나 고정 포트를 한쪽에만 더하면 여기서 실패한다. 설정에 따라 생기는 포트는
+ * `CONFIGS` 에 적은 설정에서만 비교한다.
  */
 
 type Config = Record<string, unknown>;
@@ -32,6 +33,7 @@ const OPENS_TOGETHER: ReadonlySet<string> = new Set([
 const CONFIGS: Record<DynamicPortsSpec['kind'], Config[]> = {
   'switch-cases': [
     { cases: [{ id: 'vip' }, {}, { id: ' trimmed ' }, { id: '한글' }] },
+    // 64자까지는 ID 를 그대로 쓴다. 더 길거나 공백뿐이거나 문자열이 아니면 순번으로 만든 ID 를 쓴다.
     {
       cases: [
         { id: 'a'.repeat(64) },
@@ -90,7 +92,10 @@ describe('NODE_ROUTING — 등록된 노드 스키마와 대조', () => {
 
     expect(routing?.hasErrorPort === true).toBe(normal.length < ports.length);
 
-    const selectable = routing?.selectablePorts?.(config) ?? [];
+    const known = routing?.selectablePorts?.(config);
+    // `null` 은 포트를 알 수 없다는 뜻이고 경고가 사라진다. 여기 설정은 모두 올바른 모양이다.
+    expect(known).not.toBeNull();
+    const selectable = known ?? [];
     if (OPENS_TOGETHER.has(type)) {
       expect(selectable).toEqual([]);
       expect(normal.length).toBeGreaterThan(1);

@@ -215,6 +215,30 @@ describe('GraphWarningRule (parallel-p2 결정 D + E + I)', () => {
       expect(results[0].nodeId).toBe('b');
     });
 
+    it.each<[string, string, string[]]>([
+      ['한 포트만 되돌아오면 경고하지 않는다', 'end', []],
+      ['두 포트가 모두 되돌아오면 경고한다', 'a', ['branch']],
+    ])(
+      '연결선의 출력 포트를 규칙에 넘긴다: If/Else 의 %s',
+      (_name, falseTarget, warned) => {
+        const graph = {
+          nodes: [
+            makeNode('a', 'transform'),
+            makeNode('branch', 'if_else'),
+            makeNode('end', 'transform'),
+          ],
+          edges: [
+            makeEdge('e1', 'a', 'branch'),
+            makeEdge('e2', 'branch', 'a', 'true'),
+            makeEdge('e3', 'branch', falseTarget, 'false'),
+          ],
+        };
+        expect(evaluateGraphCycleWarnings(graph).map((w) => w.nodeId)).toEqual(
+          warned,
+        );
+      },
+    );
+
     it('컨테이너 반복(body/emit) 엣지는 순환으로 보지 않음', () => {
       const loop = makeNode('loop', 'loop');
       const child = makeNode('child', 'transform');

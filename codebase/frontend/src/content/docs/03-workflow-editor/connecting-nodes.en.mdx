@@ -52,7 +52,7 @@ The canvas prevents structurally meaningless connections from being created in t
 ]} />
 
 <Callout type="note">
-**Cyclic connections aren't blocked.** A flow that loops back to an earlier node, like a retry or polling loop, is valid as long as it has a way out. A loop has a way out when it contains a node that picks a port, such as If/Else, Switch, or AI Agent, and one of those ports either isn't connected or leads only out of the loop. An error port counts as a way out only when you connect it out of the loop. A loop with no way out gets a yellow warning badge. The badge doesn't block saving or running.
+**Cyclic connections aren't blocked.** A flow that loops back to an earlier node, like a retry or polling loop, is valid as long as it has a way out. A loop has a way out when it contains a node that picks a port, such as If/Else, Switch, or AI Agent, and one of those ports either isn't connected or leads only out of the loop. An error port, or the SOP Agent's `out_of_scope` port, counts as a way out only when you connect it out of the loop. A loop with no way out gets a yellow warning badge. The badge doesn't block saving or running.
 </Callout>
 
 Connections that cross a container's boundary (Loop, ForEach, Map) follow separate rules. See [Containers and AI Agent tools](/docs/03-workflow-editor/containers-and-tools) for details.

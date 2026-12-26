@@ -65,6 +65,7 @@ function findCycleGroups(
     if (grouped.has(start)) continue;
     grouped.add(start);
     const group = new Set([start]);
+    // 순회하는 동안 더한 노드도 이어서 방문한다.
     for (const id of group) {
       for (const source of prev.get(id)!) {
         if (grouped.has(source)) continue;

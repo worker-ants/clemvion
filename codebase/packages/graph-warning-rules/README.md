@@ -34,7 +34,7 @@ interface GraphRuleEdge { source: string; sourceHandle?: string | null; target: 
 | `evaluateGraphWarningRules(node, graph, rules)` | 단일 노드 평가 → `GraphWarningRuleResult[]` |
 | `evaluateGraphWarningRulesForGraph(graph, rulesResolver)` | graph 전체 평가 (per-node-type rule) |
 | `GRAPH_WARNING_RULES_BY_TYPE` | `Record<nodeType, rules>` — frontend 가 type 만으로 resolver 구성 |
-| `evaluateGraphCycleWarnings(graph)` | **graph-level 규칙** (per-node-type 아님) — 출구가 있는 노드가 하나도 없는 순환을 `warning` 으로. 판정 기준은 `CLE-WF-EDGE` 「순환은 경고만 하고 막지 않는다」. caller 가 per-type 결과와 spread 병합 |
+| `evaluateGraphCycleWarnings(graph)` | **graph-level 규칙** (per-node-type 아님) — 출구가 있는 노드가 하나도 없는 순환을 `warning` 으로. 출구가 있는 노드를 빼고 남은 순환도 다시 본다. 판정 기준은 `CLE-WF-EDGE` 「순환은 경고만 하고 막지 않는다」. caller 가 per-type 결과와 spread 병합 |
 | `UNESCAPABLE_CYCLE_RULE_ID` | `'graph:unescapable-cycle'` ruleId 상수 |
 | `NODE_ROUTING` | 노드 유형마다 출력 포트가 어떻게 열리는지 적은 표. 새 노드 유형을 등록하면 여기에도 넣는다. 빠지면 백엔드 `node-routing-parity.spec.ts` 가 실패한다 |
 | `parallelGraphWarningRules` | Parallel 노드의 2개 rule (`nested-depth-exceeded` error, `nested-concurrency-cap` warning) |
