@@ -20,12 +20,15 @@ import {
 import {
   messagesToConversationItems,
   mergeOrphanToolItems,
+  parseHistoryMessages,
+  readStoredOutput,
   toolStatusMapFromItems,
   threadTurnsToConversationItems,
   type RawMessage,
   type ConversationTurn,
 } from "@/lib/conversation/conversation-utils";
 import { timelineMessages } from "@/lib/conversation/append-stored-messages";
+import { continuesFailedRow } from "@/lib/conversation/continues-failed-row";
 import { tryParseJson } from "@/lib/utils/parse-json";
 import {
   REALTIME_TIMEOUT_MS,
@@ -72,13 +75,13 @@ interface UseExecutionEventsReturn {
  * - 대화 노드다. 대화 노드는 AI 에이전트 · 정보 추출기 · SOP 에이전트이고 판정에는
  *   {@link inferInteractionTypeFromNodeType} 를 쓴다. 정보 추출기의 재개 턴 LLM 실패는
  *   `node.completed` 로, SOP 에이전트의 재개 턴 실패는 `node.failed` 로 온다. 그래서 두 핸들러가
- *   모두 이 판정을 부른다.
+ *   모두 {@link showConversationError} 를 거쳐 이 판정을 부른다.
  * - 멀티턴이다. 단일 턴(AI 에이전트 · 정보 추출기)도 error 포트 출력(`output.output.error`)을
  *   싣지만 이 store 에 대화를 쌓지 않는다. store 에 남은 대화는 앞선 다른 노드의 것이고 되돌릴
  *   턴도 없다. 설정 에코의 `mode` 가 `single_turn` 인지로 가른다. SOP 에이전트의 설정 에코에는
  *   `mode` 가 없다.
  * - store 에 이미 대화가 있다. 실패 전에 턴이 하나도 없으면 붙일 대화가 없고, 일반 실패처럼
- *   오류 탭이 보여 준다.
+ *   오류 탭이 보여 준다. 그 대화가 앞 노드의 것이면 {@link showConversationError} 가 가른다.
  */
 function isMultiTurnConversationContext(
   nodeType?: string,
@@ -90,6 +93,83 @@ function isMultiTurnConversationContext(
   const mode = asRecord(asRecord(rawOutput)?.config)?.mode;
   if (mode === "single_turn") return false;
   return useExecutionStore.getState().conversationMessages.length > 0;
+}
+
+/**
+ * 화면의 대화가 이 노드 실행 행의 것인지. 마지막 턴 재시도의 새 행은 실패한 행의 대화를 이어 가므로 그 대화도
+ * 자기 것이다. 화면의 대화가 어느 행의 것인지 모르면(`conversationCoverage`) 자기 것으로 본다.
+ *
+ * `execution.ai_message` 처리와 달리 지금 대기의 행(`conversationWait`)은 보지 않는다. 대화 스레드만 실은 대기는
+ * 여러 노드의 메시지로 화면을 채우므로 대기의 행이 그 대화의 행이라고 할 수 없다. 저쪽은 고른 노드만 정하지만
+ * 여기서 다른 행의 것으로 잘못 보면 에러 줄이 빠지거나 보이던 대화가 바뀐다.
+ */
+function ownsShownConversation(
+  nodeId: string,
+  nodeExecutionId: string | undefined,
+): boolean {
+  const { conversationCoverage, nodeResults } = useExecutionStore.getState();
+  const shownRowId = conversationCoverage?.nodeExecutionId;
+  if (!shownRowId || !nodeExecutionId || shownRowId === nodeExecutionId) {
+    return true;
+  }
+  return continuesFailedRow(shownRowId, nodeId, nodeResults);
+}
+
+/**
+ * 대화 노드가 에러로 끝났을 때 에러 줄(`system_error`)을 그 노드의 대화 끝에 붙인다. 호출자는 노드의 결과 행을 먼저
+ * store 에 넣는다.
+ *
+ * 화면에 앞 노드의 대화가 떠 있을 수 있다. 앞 노드가 넘긴 메시지로 시작한 첫 턴이 안내(`execution.ai_message`) 없이
+ * 끝난 경우다(CLE-NODE-SOP-CARRY 「첫 턴」). 그때는 `ai_message` 를 받았을 때처럼 이 노드의 대화로 바꾼 뒤 붙이고
+ * 그 노드를 고른다. 출력에 대화가 없으면 붙이지 않는다. 턴을 시작하기 전의 실패라 오류 탭이 보여 준다.
+ */
+function showConversationError(payload: {
+  nodeId: string;
+  nodeExecutionId?: string;
+  nodeType?: string;
+  nodeLabel?: string;
+  output?: unknown;
+  startedAt?: string;
+  finishedAt?: string;
+  timestamp?: string;
+}): void {
+  const error = extractNodeErrorPayload(payload.output);
+  if (
+    !error ||
+    !isMultiTurnConversationContext(payload.nodeType, payload.output)
+  ) {
+    return;
+  }
+  const { retryable, retryAfterSec } = error.details ?? {};
+  const errorItem = makeSystemErrorItem({
+    code: error.code,
+    message: error.message,
+    retryable: retryable === true,
+    retryAfterSec: typeof retryAfterSec === "number" ? retryAfterSec : undefined,
+    nodeId: payload.nodeId,
+    nodeLabel: payload.nodeLabel ?? payload.nodeId,
+    nodeExecutionId: lastTurnRetryKey(payload.nodeType, payload.nodeExecutionId),
+    timestamp: payload.finishedAt ?? payload.timestamp,
+  });
+
+  const store = useExecutionStore.getState();
+  if (ownsShownConversation(payload.nodeId, payload.nodeExecutionId)) {
+    store.addConversationMessage(errorItem);
+    return;
+  }
+  const messages = timelineMessages(readStoredOutput(payload.output).messages ?? []);
+  if (messages.length === 0) return;
+  // 저장된 출력에서 만든 에러 줄에는 재시도 키가 없다. 위에서 만든 것을 쓴다.
+  const own = parseHistoryMessages(payload.output).filter(
+    (item) => item.type !== "system_error",
+  );
+  const row = store.findNodeResult(payload.nodeExecutionId, payload.nodeId);
+  store.setConversationMessages([...own, errorItem], {
+    nodeExecutionId: payload.nodeExecutionId,
+    startedAt: row?.startedAt,
+    messages,
+  });
+  store.selectResultNode(row?.nodeExecutionId ?? payload.nodeId);
 }
 
 export function useExecutionEvents({
@@ -572,8 +652,13 @@ export function useExecutionEvents({
       // success/error badge until backend's meta.turnDebug.toolCalls shape
       // is wired into AI_MESSAGE payloads (only `messages` + `llmCalls`
       // arrive today).
-      const { conversationMessages: previousItems, findNodeResult } =
-        useExecutionStore.getState();
+      const {
+        conversationMessages: previousItems,
+        conversationCoverage,
+        conversationWait,
+        findNodeResult,
+        selectResultNode,
+      } = useExecutionStore.getState();
       const toolStatusByCallId = toolStatusMapFromItems(previousItems);
       const items = messagesToConversationItems(payload.messages, {
         debugByTurn,
@@ -581,6 +666,19 @@ export function useExecutionEvents({
         metaModel: payload.metadata?.model,
       });
       const row = findNodeResult(payload.nodeExecutionId, payload.nodeId ?? "");
+      // 다른 실행 행의 대화로 바뀔 때만 그 행을 고른다. 입력 대기에 들어가면 `pauseForConversation` 이 고르지만
+      // 대기 없이 끝나는 첫 턴은 그 길을 거치지 않는다. 같은 행의 다음 응답은 사용자가 고른 노드를 바꾸지 않는다.
+      // 마지막 턴 재시도의 새 행은 다른 행이라 고른다. `conversationCoverage` 에 행이 없으면(대화 스레드만 실은
+      // 대기 뒤) 지금 대기의 행과 견준다.
+      const shownRowId =
+        conversationCoverage?.nodeExecutionId ??
+        conversationWait?.nodeExecutionId;
+      if (
+        row?.nodeExecutionId &&
+        payload.nodeExecutionId !== shownRowId
+      ) {
+        selectResultNode(row.nodeExecutionId);
+      }
       setConversationMessages(items, {
         nodeExecutionId: payload.nodeExecutionId,
         startedAt: row?.startedAt,
@@ -772,35 +870,7 @@ export function useExecutionEvents({
         // 내므로 `node.failed` 가 아니라 여기로 온다. 자리는 **`output.output.error`** 다. `output` 이
         // `NodeHandlerOutput` 래퍼이기 때문이다(§4.1-a · node-output.md Principle 0). 대화 끝에
         // system_error item 을 APPEND 해 사용자가 어디서 끊겼는지 알 수 있게 한다.
-        const errorPayload = extractNodeErrorPayload(payload.output);
-        if (
-          errorPayload &&
-          isMultiTurnConversationContext(payload.nodeType, payload.output)
-        ) {
-          const retryable =
-            typeof errorPayload.details?.retryable === "boolean"
-              ? errorPayload.details.retryable
-              : false;
-          const retryAfterSec =
-            typeof errorPayload.details?.retryAfterSec === "number"
-              ? errorPayload.details.retryAfterSec
-              : undefined;
-          useExecutionStore.getState().addConversationMessage(
-            makeSystemErrorItem({
-              code: errorPayload.code,
-              message: errorPayload.message,
-              retryable,
-              retryAfterSec,
-              nodeId: payload.nodeId,
-              nodeLabel: payload.nodeLabel ?? payload.nodeId,
-              nodeExecutionId: lastTurnRetryKey(
-                payload.nodeType,
-                payload.nodeExecutionId,
-              ),
-              timestamp: payload.finishedAt ?? payload.timestamp,
-            }),
-          );
-        }
+        showConversationError({ ...payload, nodeId: payload.nodeId });
       }
     },
     [updateNodeStatus, addNodeResult],
@@ -877,35 +947,7 @@ export function useExecutionEvents({
         // SOP 에이전트의 재개 턴 실패는 고정 안내(`execution.ai_message`) 뒤에 이 이벤트로 온다.
         // `payload.output` 을 **반드시 넘긴다** — top-level `error` 는 문자열이라
         // 구조화 객체는 여기에만 있다. 종전 `undefined` 가 이 배너를 죽여 놨다.
-        const errorPayload = extractNodeErrorPayload(payload.output);
-        if (
-          errorPayload &&
-          isMultiTurnConversationContext(payload.nodeType, payload.output)
-        ) {
-          const retryable =
-            typeof errorPayload.details?.retryable === "boolean"
-              ? errorPayload.details.retryable
-              : false;
-          const retryAfterSec =
-            typeof errorPayload.details?.retryAfterSec === "number"
-              ? errorPayload.details.retryAfterSec
-              : undefined;
-          useExecutionStore.getState().addConversationMessage(
-            makeSystemErrorItem({
-              code: errorPayload.code,
-              message: errorPayload.message,
-              retryable,
-              retryAfterSec,
-              nodeId: payload.nodeId,
-              nodeLabel: payload.nodeLabel ?? payload.nodeId,
-              nodeExecutionId: lastTurnRetryKey(
-                payload.nodeType,
-                payload.nodeExecutionId,
-              ),
-              timestamp: payload.finishedAt ?? payload.timestamp,
-            }),
-          );
-        }
+        showConversationError({ ...payload, nodeId: payload.nodeId });
       }
     },
     [updateNodeStatus, addNodeResult],

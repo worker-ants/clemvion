@@ -24,6 +24,14 @@ export interface ParsedWaiting {
   nodeId?: string;
   /** AI multi-turn 대화 히스토리 스레드 (선택). */
   conversationThread?: ConversationThread;
+  /** 서버가 이벤트를 낸 시각(epoch ms). 상태 조회에서 온 값이면 없다. */
+  at?: number;
+}
+
+/** 서버 시각(ISO 8601) → epoch ms. 없거나 읽을 수 없으면 `undefined`. */
+export function serverTime(timestamp: string | undefined): number | undefined {
+  const at = timestamp === undefined ? NaN : Date.parse(timestamp);
+  return Number.isNaN(at) ? undefined : at;
 }
 
 /**
@@ -49,6 +57,7 @@ export function parseWaitingForInput(ev: WaitingForInputEvent): ParsedWaiting {
     config: config as Record<string, unknown> | undefined,
     nodeId: ev.waitingNodeId,
     conversationThread: ev.conversationThread,
+    at: serverTime(ev.timestamp),
   };
 }
 
@@ -57,13 +66,16 @@ export interface ParsedAiMessage {
   text: string;
   /** carousel/table/chart/template presentation 페이로드. 빈 배열은 undefined 로 정규화. */
   presentations?: Array<Record<string, unknown>>;
+  nodeId?: string;
+  /** 서버가 이벤트를 낸 시각(epoch ms). */
+  at?: number;
 }
 
 /** `execution.ai_message`(wire) → 말풍선. 어시스턴트 텍스트는 `message`(not `text`). */
 export function parseAiMessage(ev: AiMessageEvent): ParsedAiMessage {
   const presentations =
     Array.isArray(ev.presentations) && ev.presentations.length ? ev.presentations : undefined;
-  return { text: ev.message ?? "", presentations };
+  return { text: ev.message ?? "", presentations, nodeId: ev.nodeId, at: serverTime(ev.timestamp) };
 }
 
 export interface ParsedMessage {
@@ -73,6 +85,9 @@ export interface ParsedMessage {
    * 변경 시 양쪽을 함께 갱신한다.
    */
   presentations?: Array<Record<string, unknown>>;
+  nodeId?: string;
+  /** 서버가 이벤트를 낸 시각(epoch ms). 대화에서 표시물의 자리를 정한다. */
+  at?: number;
 }
 
 /**
@@ -84,5 +99,5 @@ export interface ParsedMessage {
 export function parseMessage(ev: ExecutionMessageEvent): ParsedMessage {
   const presentations =
     Array.isArray(ev.presentations) && ev.presentations.length ? ev.presentations : undefined;
-  return { presentations };
+  return { presentations, nodeId: ev.nodeId, at: serverTime(ev.timestamp) };
 }

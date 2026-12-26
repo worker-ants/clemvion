@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-WIDGET-SCREEN"
 title: "웹채팅 위젯 — 화면과 문구 다국어"
 type: "design"
-version: 3
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-WIDGET"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-WIDGET"]
 area: "CLE-WEBCHAT"
-content_hash: "ee93ca5117974ad5001b44bfe01a966c331252635c873e2604ca91dea22c3644"
-read_as: "approved_fallback"
-task: "CLE-T-670711"
+content_hash: "903a5694ecbd5c8f1c9b75e64d0a569e3e9c165e31b0c47fe56a55c99d8128eb"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "0c321a7c4f157ac109b7a44f4ace995f6959b52ce759a47418ebdb85b9b30e9f"
-etag: "sha256-d9a3bbf6817fd46141c819f5f10b9dc66b660c61136dd192fdeafde9a7d36aca"
+mirror_sha256: "440c58576365891c8a17fe02fa6fc0c3e1429eba5bf9e03542890126843f3e92"
+etag: "sha256-ebb18a6faf91f5f4508f636a605ae12d54574e7f810bb59b59f6849c0194a997"
 ---
 ## 개요
 
@@ -39,7 +39,7 @@ etag: "sha256-d9a3bbf6817fd46141c819f5f10b9dc66b660c61136dd192fdeafde9a7d36aca"
 | 환영 메시지 | 부팅 설정 `welcome`(정적) | 패널을 열면 바로 표시한다. 워크플로우 시작 전에 클라이언트가 그린다 |
 | 퀵 액션 버튼 | `waiting_for_input.buttonConfig` | 누르면 `click_button` |
 | 추천 질문 | 부팅 설정 `welcome.suggestions`·`launcher.suggestions`(정적) | 누르면 `submit_message` |
-| 메시지 리스트 | 1차 소스는 `waiting_for_input.conversationThread.turns` 스냅샷([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md))과 로컬 라이브 이벤트다. `ai_message.messages[]` 원본은 직접 보이지 않는다 | 대화 기록 항목의 항목 출처(`ConversationTurnSource`, 백엔드 다섯 값, [대화 스레드](../CLE-IX/CLE-IX-THREAD.md))를 말풍선 역할 둘로 줄여 그린다. `presentation_user`·`ai_user` 는 user, `ai_assistant`·`ai_tool`·`system` 은 assistant 다. 사용자 입력 마커 `[user-input]…[/user-input]` 은 지운다([대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md)). 새로고침 복원 뒤에도 이 매핑으로 과거 user·assistant 를 구분한다. 복원 대화 스레드는 EIA 상태 조회가 영속 스냅샷으로 돌려준다 |
+| 메시지 리스트 | 1차 소스는 `waiting_for_input.conversationThread.turns` 스냅샷([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md))과 로컬 라이브 이벤트다. `ai_message.messages[]` 원본은 직접 보이지 않는다 | 대화 기록 항목의 항목 출처(`ConversationTurnSource`, 백엔드 다섯 값, [대화 스레드](../CLE-IX/CLE-IX-THREAD.md))를 말풍선 역할 둘로 줄여 그린다. `presentation_user`·`ai_user` 는 user, `ai_assistant`·`ai_tool`·`system` 은 assistant 다. 사용자 입력 마커 `[user-input]…[/user-input]` 은 지운다([대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md)). 새로고침 복원 뒤에도 이 매핑으로 과거 user·assistant 를 구분한다. 복원 대화 스레드는 EIA 상태 조회가 영속 스냅샷으로 돌려준다. 라이브 이벤트와 스냅샷은 [대화를 합치는 규칙](CLE-WEBCHAT-WIDGET-STATE.md#대화를-합치는-규칙)으로 합치고 앞 노드가 넘긴 고객 메시지는 한 번만 그린다 |
 | Form (여러 필드) | `waiting_for_input` 의 `nodeOutput.formConfig`(없으면 `nodeOutput` 자체) | 필드를 그리고 검증한 뒤 `submit_form`. 검증 실패(`400 VALIDATION_ERROR`)와 그 밖의 실패 표시는 [명령 실패](CLE-WEBCHAT-WIDGET-STATE.md#명령-실패)를 따른다 |
 | 표시물(carousel·table·chart·template) | `ai_message.presentations[]`, 표시 메시지 이벤트(`execution.message`), 복원 대화 스레드의 `turn.presentations[]` | 아래 [표시물 렌더](#표시물-렌더) |
 | 입력창 | 없음 | Enter 또는 전송 버튼으로 `submit_message`. 활성 조건과 외형은 아래 [입력창](#입력창) |
@@ -56,7 +56,7 @@ etag: "sha256-d9a3bbf6817fd46141c819f5f10b9dc66b660c61136dd192fdeafde9a7d36aca"
 - table 과 carousel 은 대칭이다. table 은 `rows*`, carousel 은 `items*` 키를 읽어 각자 잘림 배너를 그린다. 총 개수가 없으면 table 은 "일부 행만 표시돼요.", carousel 은 "일부 항목만 표시돼요." 를 쓴다.
 - 총 개수는 유한한 비음수 정수만 받는다. 믿을 수 없는 값으로 "총 NaN개…" 가 새지 않게 한다.
 - **내용이 빈 표시물**: carousel 항목이 0개이거나, table 에 열과 행이 모두 없거나, chart 에 그릴 포인트가 없거나([Chart 노드 — 실행 로직과 렌더링](../CLE-NODE-PRES/CLE-NODE-CHART-EXEC.md#시리즈와-색)), template 본문이 비어도 버튼 바는 보여 준다. 버튼이 있는 표시물은 입력을 기다리므로 버튼 바가 사라지면 대화가 막힌다. chart 는 제목이 있으면 제목도 보여 준다. 버튼도 제목도 없으면 그 표시물은 그리지 않는다. 빈 상태 문구는 따로 두지 않는다.
-- **복원 범위 제약**: 영속 대화 스레드의 `turn.presentations[]` 는 `source: 'ai_assistant'` 에만 있어 AI 표시 도구의 표시물만 저장된다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). 표시 전용 Presentation 노드의 표시물은 라이브 표시 메시지 이벤트로만 오므로 새로고침 복원 대상이 아니다.
+- **복원 범위 제약**: 영속 대화 스레드의 `turn.presentations[]` 는 `source: 'ai_assistant'` 에만 있어 AI 표시 도구의 표시물만 저장된다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). 표시 전용 Presentation 노드의 표시물은 표시 메시지 이벤트로만 온다. 새로고침 뒤에는 SSE 재전송 버퍼(5분)에 남은 것만 제 순서에 다시 그린다([대화를 합치는 규칙](CLE-WEBCHAT-WIDGET-STATE.md#대화를-합치는-규칙)).
 - **Template 본문 정화**: Template 본문(`output.rendered`, 표시 도구 `render_template` 의 `content`)은 서버에서 정화하지 않은 채로 온다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#template-본문-정화-책임)). 포맷이 `html` · `markdown` 이면 [웹채팅 보안](CLE-WEBCHAT-SECURITY.md#마크다운html-sanitize) 의 허용 목록으로 정화한 뒤 그리고 `markdown` 은 HTML 로 바꾼 뒤 정화한다. 포맷 값이 없거나 모르는 값이면 `html` 로 다룬다. `text` 포맷이거나 정화 결과가 비었거나 브라우저 밖(정적 빌드 단계)이면 태그를 해석하지 않고 글자로 보여 준다.
 
 ### 입력창
@@ -74,6 +74,7 @@ etag: "sha256-d9a3bbf6817fd46141c819f5f10b9dc66b660c61136dd192fdeafde9a7d36aca"
 - 위젯은 별도 정적 export 번들이라 메인 앱의 `frontend/src/lib/i18n/dict` 를 가져올 수 없다. 그래서 위젯 로컬 문자열 catalog `{ ko, en }` 와 `t(key, params?)` 를 둔다. 파라미터 보간은 제품 전체와 같게 `{{name}}` 이중 중괄호를 쓴다.
 - ko·en 의 leaf key 집합이 같아야 한다. 위젯 로컬 parity 테스트로 강제한다.
 - 메인 앱 dict 체계와 물리적·개념적으로 분리된 자체 catalog 다([다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md)의 적용 범위). 문체 원칙(ko 해요체, en 정중·간결)은 함께 따른다.
+- SOP 확인 카드 문구는 [다국어와 화면 문구 「규칙」](../CLE-UI/CLE-UI-I18N.md#규칙) 규칙 7 의 예외다.
 
 **언어 결정**(부팅 때 한 번 정해 고정)
 
@@ -103,7 +104,7 @@ etag: "sha256-d9a3bbf6817fd46141c819f5f10b9dc66b660c61136dd192fdeafde9a7d36aca"
 
 렌더러는 표시 전용 Presentation 노드의 `{config, output}` 과 AI 표시 도구의 `PresentationPayload{type, toolCallId, renderedAt, payload, truncation?}` 을 모두 받는다. 후자는 명시된 `type` 으로 분류하고 `payload` 를 정규화하므로 새로고침 복원 대화 스레드의 `turn.presentations[]` 도 라이브와 같게 다시 그린다. `truncation` 은 `payload` 밖 최상위에 있어서 흡수하지 않으면 1MB 잘림 표시가 사라진다. [Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md)이 이 값을 `output.{rowsTruncated|itemsTruncated}` 와 같은 정보로 정하므로 `output` 으로 흡수해 똑같이 다룬다. 잘리기 전 총 개수(`{itemsTotalCount|rowsTotalCount}`)도 같은 경로로 흡수해 잘림 배너에 함께 보인다(메인 에디터 실행 결과와 같은 동작). 흡수만 하고 쓰지 않으면 죽은 필드가 된다. table 은 `output.{rowsTruncated|rowsTotalCount}`, carousel 은 `output.{itemsTruncated|itemsTotalCount}` 를 각각 `truncated`·`totalCount` 로 옮긴다. 총 개수는 유한한 비음수 정수만 받는다.
 
-렌더러가 복원 표시물을 무시한다는 제약은 없다(2026-07-10 실측). 없는 제약을 적어 두면 이미 있는 변환기를 다시 만들게 되고 진짜 제약이 가려진다. 진짜 복원 제약은 표시 전용 Presentation 노드의 표시물이 대화 스레드에 저장되지 않기 때문이다([표시물 렌더](#표시물-렌더)의 복원 범위 제약). 이것을 대화 스레드에 실으려면 백엔드 항목 출처 enum 이나 대화 기록 항목 필드를 넓혀야 해서 v2 검토 사안이며 [웹채팅](CLE-WEBCHAT.md)의 비목표에 올렸다.
+렌더러가 복원 표시물을 무시한다는 제약은 없다(2026-07-10 실측). 없는 제약을 적어 두면 이미 있는 변환기를 다시 만들게 되고 진짜 제약이 가려진다. 진짜 복원 제약은 표시 전용 Presentation 노드의 표시물이 대화 스레드에 저장되지 않아서 생긴다([표시물 렌더](#표시물-렌더)의 복원 범위 제약). 2026-12-26 부터 SSE 재전송 버퍼에 남은 표시물은 다시 그리지만 버퍼가 지나면 되살릴 수 없다([표시물은 순서를 아는 자리에만 그린다](CLE-WEBCHAT-WIDGET-STATE.md#표시물은-순서를-아는-자리에만-그린다)). 이것을 대화 스레드에 실으려면 백엔드 항목 출처 enum 이나 대화 기록 항목 필드를 넓혀야 해서 v2 검토 사안이며 [웹채팅](CLE-WEBCHAT.md)의 비목표에 올렸다.
 
 ### 내용이 빈 표시물도 버튼 바는 남기고 빈 상태 문구는 두지 않는다
 

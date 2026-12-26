@@ -15,11 +15,12 @@ import type {
   AiMessageEvent,
   ExecutionMessageEvent,
   HookStartResponse,
+  InputTakenEvent,
   InteractCommand,
   WaitingForInputEvent,
 } from "@/lib/eia-types";
-import { parseAiMessage, parseMessage, parseWaitingForInput } from "@/lib/eia-events";
-import { threadToMessages } from "@/lib/conversation";
+import { parseAiMessage, parseMessage, parseWaitingForInput, serverTime } from "@/lib/eia-events";
+import { threadPosition, threadToMessages } from "@/lib/conversation";
 import { clearSession, loadSession, saveSession } from "@/lib/session-store";
 import {
   buildSopCardFormData,
@@ -392,28 +393,32 @@ export function useEiaSession(deps: EiaSessionDeps) {
     (name: string, data: unknown) => {
       if (name === "execution.waiting_for_input") {
         // SSE wire 형태 매핑 — nodeId=waitingNodeId 등 (eia-events). submit_message 가 이 nodeId 를 보낸다.
-        const { type, config, nodeId, conversationThread } = parseWaitingForInput(
+        const { type, config, nodeId, conversationThread, at } = parseWaitingForInput(
           data as WaitingForInputEvent,
         );
         dispatch({
           type: "WAITING",
           interaction: { type, config, nodeId },
           threadMessages: threadToMessages(conversationThread),
+          threadPosition: threadPosition(conversationThread),
+          at,
         });
       } else if (name === "execution.ai_message") {
         // SSE wire 형태 매핑 — text=ev.message(not text 필드), presentations 빈 배열은 undefined (eia-events.parseAiMessage).
-        const { text, presentations } = parseAiMessage(data as AiMessageEvent);
+        const { text, presentations, nodeId, at } = parseAiMessage(data as AiMessageEvent);
         // 텍스트 또는 presentation 중 하나라도 있으면 메시지로 추가(presentation-only 도 렌더).
         if (text || presentations) {
-          dispatch({ type: "AI_MESSAGE", text, presentations });
+          dispatch({ type: "AI_MESSAGE", text, presentations, nodeId, at });
           if (text) sendHostEvent("message", { role: "assistant", text });
         }
       } else if (name === "execution.message") {
-        // 표시-전용 presentation 노드(carousel/table/chart/template)가 버튼 없이 자동 진행
-        // 완료 → presentation 말풍선. text 없이 presentations 만 dispatch 해 기존 AI_MESSAGE
-        // 렌더 경로(text/presentations 분리 렌더)를 재사용한다(이중 텍스트 방지).
-        const { presentations } = parseMessage(data as ExecutionMessageEvent);
-        if (presentations) dispatch({ type: "AI_MESSAGE", text: "", presentations });
+        // 표시-전용 presentation 노드(carousel/table/chart/template)가 버튼 없이 자동 진행 완료 → 글 없는
+        // presentation 말풍선. 대화 스레드에 없는 메시지라 AI_MESSAGE 와 나눠 보낸다(자리는 리듀서가 시각으로 정한다).
+        const { presentations, nodeId, at } = parseMessage(data as ExecutionMessageEvent);
+        if (presentations) dispatch({ type: "DISPLAY_MESSAGE", presentations, nodeId, at });
+      } else if (name === "execution.user_message" || name === "execution.resumed") {
+        // 앞의 입력 대기가 끝났다. 새로고침 뒤 재전송된 지난 대기가 입력창을 열어 두지 않게 닫는다.
+        dispatch({ type: "INPUT_TAKEN", at: serverTime((data as InputTakenEvent | undefined)?.timestamp) });
       } else if (name === "execution.replay_unavailable") {
         // EIA 5분 버퍼 만료 — `seq > Last-Event-Id` 누락분 재전송 불가라는 서버 신호(EIA §5.2·NF-03).
         // 1-widget-app §3.1: getStatus snapshot(현재 conversationThread, EIA §5.3)으로 폴백해
@@ -687,6 +692,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
               nodeId: parsed.nodeId,
             },
             threadMessages: threadToMessages(parsed.conversationThread),
+            threadPosition: threadPosition(parsed.conversationThread),
             keepCommandFeedback: opts?.keepCommandFeedback,
           });
         }

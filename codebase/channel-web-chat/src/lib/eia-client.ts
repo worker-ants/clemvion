@@ -139,6 +139,8 @@ export class EiaClient {
       "execution.started",
       "execution.waiting_for_input",
       "execution.ai_message",
+      "execution.message",
+      "execution.user_message",
       "execution.resumed",
       "execution.completed",
       "execution.failed",

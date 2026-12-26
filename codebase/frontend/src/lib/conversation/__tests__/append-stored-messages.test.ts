@@ -715,6 +715,114 @@ describe("appendStoredMessages — 그 턴의 presentations", () => {
   });
 });
 
+// 앞 노드는 아직 처리하지 못한 고객 메시지들을 줄바꿈으로 이어 다음 노드의 첫 메시지로 넘긴다(CLE-NODE-SOP-CARRY).
+describe("appendStoredMessages — 앞 노드가 넘긴 고객 메시지", () => {
+  const NEW_ROW: AppliedConversation = { kind: "newRow", itemCount: 2 };
+  const sent = (content: string, extra: Partial<ConversationItem> = {}) =>
+    user(content, 2, { optimisticPending: true, ...extra });
+
+  it.each([
+    ["마지막 메시지", "둘"],
+    ["뒤의 메시지들을 이은 글", "안녕\n둘"],
+  ])("%s이면 다시 붙이지 않고 응답만 붙인다", (_label, carried) => {
+    const next = appendStoredMessages(
+      [...TURN1_ITEMS, sent("둘")],
+      NEW_ROW,
+      stored([u(carried), a("네")]),
+    );
+
+    expect(outline(next.items)).toEqual([
+      ...outline(TURN1_ITEMS),
+      "user:둘:2",
+      "assistant:네:2",
+    ]);
+    expect(next.items[2].optimisticPending).toBeUndefined();
+    expect(next.itemCount).toBe(4);
+    expect(next.messages).toHaveLength(2);
+  });
+
+  it("넘겨받은 메시지뿐이면 항목은 두고 반영 위치만 새 행으로 옮긴다", () => {
+    const prev = [...TURN1_ITEMS, sent("둘")];
+    const next = appendStoredMessages(
+      prev,
+      NEW_ROW,
+      stored([u("안녕\n둘")], { status: "resumed" }),
+    );
+
+    expect(next.items).toEqual(prev);
+    // 새 배열이어야 호출자가 반영 위치를 옮긴다. 확인 대기를 남겨야 뒤늦은 `execution.user_message` 가 겹치지 않는다.
+    expect(next.items).not.toBe(prev);
+    expect(next.items[2].optimisticPending).toBe(true);
+    expect(next).toMatchObject({ appended: true, itemCount: 3 });
+    expect(next.messages).toHaveLength(1);
+  });
+
+  it("넘긴 메시지 뒤에 진행 중이던 도구는 저장된 도구와 짝짓는다", () => {
+    const next = appendStoredMessages(
+      [
+        ...TURN1_ITEMS,
+        sent("둘"),
+        { type: "tool", content: "kb_search", toolCallId: "c1", turnIndex: 2, toolStatus: "pending" },
+      ],
+      NEW_ROW,
+      stored([u("둘"), call("c1"), result("c1"), a("찾았어요")]),
+    );
+
+    expect(next.items.filter((item) => item.toolCallId === "c1")).toHaveLength(1);
+    expect(next.items.filter((item) => item.type === "user")).toHaveLength(2);
+    expect(next.items.at(-1)?.content).toBe("찾았어요");
+  });
+
+  it("앞 노드가 주입한 메시지는 고객 메시지로 세지 않는다", () => {
+    const next = appendStoredMessages(
+      [ai("주입 답", 0, { isInjected: true }), user("주입", 0, { isInjected: true })],
+      NEW_ROW,
+      stored([u("주입"), a("네")]),
+    );
+    expect(outline(next.items).slice(2)).toEqual(["user:주입:1", "assistant:네:1"]);
+  });
+
+  it.each([
+    ["화면에 없는 글이 앞에 더 있는", "처음\n둘"],
+    ["글의 뒷부분만 같은", "하나 둘"],
+  ])("%s 메시지는 붙인다", (_label, carried) => {
+    const next = appendStoredMessages(
+      [...TURN1_ITEMS, user("둘", 2)],
+      { kind: "newRow", itemCount: 3 },
+      stored([u(carried), a("네")]),
+    );
+    expect(next.items.slice(3).map((item) => item.content)).toEqual([carried, "네"]);
+  });
+
+  it("앞 노드가 이미 답한 메시지와 글이 같으면 고객이 다시 보낸 것으로 보고 붙인다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      NEW_ROW,
+      stored([u("안녕"), a("네")]),
+    );
+    expect(outline(next.items).slice(2)).toEqual(["user:안녕:2", "assistant:네:2"]);
+  });
+
+  it("앞 노드가 조건 포트로 나갔으면 응답이 있어도 넘긴 메시지를 다시 붙이지 않는다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      { ...NEW_ROW, leftByCondition: true },
+      stored([u("안녕"), a("네")]),
+    );
+    // 같은 고객 메시지에 답한 것이라 턴 번호가 그 메시지와 같다.
+    expect(outline(next.items)).toEqual([...outline(TURN1_ITEMS), "assistant:네:1"]);
+  });
+
+  it("앞 노드가 조건 포트로 나갔어도 글이 다르면 붙인다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      { ...NEW_ROW, leftByCondition: true },
+      stored([u("환불해 주세요"), a("네")]),
+    );
+    expect(next.items.slice(2).map((item) => item.content)).toEqual(["환불해 주세요", "네"]);
+  });
+});
+
 // 붙이는 쪽은 `timelineMessages` 의 자리로 `messagesToConversationItems` 의 항목을 꺼낸다. 두 함수의 role
 // 필터는 따로 있어서 한쪽만 바뀌면 타입 오류 없이 항목이 밀린다.
 describe("timelineMessages — 항목 변환과 자리가 같다", () => {
