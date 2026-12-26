@@ -448,6 +448,7 @@ function KnowledgeBaseSection({
         label={t("nodeConfigs.sopAgent.knowledgeBase.threshold")}
         value={readNumber(config.ragThreshold, DEFAULT_RAG_THRESHOLD)}
         onChange={(v) => update({ ragThreshold: v })}
+        onClear={() => update({ ragThreshold: undefined })}
         min={0}
         max={1}
         step={0.05}

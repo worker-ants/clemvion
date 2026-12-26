@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -100,10 +100,15 @@ export function NumberField({
   step,
   hint,
   required,
+  onClear,
 }: {
   label: React.ReactNode;
   value: number;
   onChange: (value: number) => void;
+  /**
+   * 주면 칸을 비웠을 때 `onChange(0)` 대신 부른다. 다시 입력하거나 칸을 벗어날 때까지 빈 칸으로 보인다.
+   */
+  onClear?: () => void;
   min?: number;
   max?: number;
   step?: number;
@@ -111,6 +116,7 @@ export function NumberField({
   required?: boolean;
 }) {
   const inputId = useId();
+  const [cleared, setCleared] = useState(false);
   return (
     <FieldGroup
       label={label}
@@ -121,8 +127,17 @@ export function NumberField({
       <Input
         id={inputId}
         type="number"
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
+        value={cleared ? "" : value}
+        onChange={(e) => {
+          if (onClear && e.target.value === "") {
+            setCleared(true);
+            onClear();
+            return;
+          }
+          setCleared(false);
+          onChange(Number(e.target.value));
+        }}
+        onBlur={() => setCleared(false)}
         min={min}
         max={max}
         step={step}

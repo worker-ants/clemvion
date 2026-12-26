@@ -85,6 +85,7 @@ import {
   SopAgentConfig,
   computeAutoFilledConnections,
 } from "../sop-agent-config";
+import { NumberField } from "../shared";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { useEditorStore } from "@/lib/stores/editor-store";
 import { stableConfigKey } from "@/lib/stores/backend-graph-warnings";
@@ -391,6 +392,47 @@ describe("SopAgentConfig — 지식 저장소 묶음", () => {
     fireEvent.change(input, { target: { value: "0" } });
     expect(latestConfig.ragThreshold).toBe(0);
     expect(input.value).toBe("0");
+  });
+
+  it("유사도 임계값 칸을 비우면 값을 저장하지 않고 벗어나면 0.7 을 보여요", async () => {
+    renderPanel(withKbBook({ knowledgeBaseId: KB_ID, ragThreshold: 0.4 }));
+    await kbSelect();
+    const input = screen.getByRole("spinbutton", {
+      name: "유사도 임계값",
+    }) as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: "" } });
+    expect(latestConfig.ragThreshold).toBeUndefined();
+    expect(input.value).toBe("");
+
+    fireEvent.blur(input);
+    expect(input.value).toBe("0.7");
+    expect(latestConfig.ragThreshold).toBeUndefined();
+  });
+
+  it("유사도 임계값 칸을 비운 뒤 다시 입력하면 그 값을 저장해요", async () => {
+    renderPanel(withKbBook({ knowledgeBaseId: KB_ID }));
+    await kbSelect();
+    const input = screen.getByRole("spinbutton", {
+      name: "유사도 임계값",
+    }) as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.change(input, { target: { value: "0" } });
+
+    expect(latestConfig.ragThreshold).toBe(0);
+    expect(input.value).toBe("0");
+  });
+
+  it("onClear 를 주지 않은 숫자 칸은 비우면 0 을 넘겨요", () => {
+    const onChange = vi.fn();
+    render(<NumberField label="한도" value={5} onChange={onChange} />);
+
+    fireEvent.change(screen.getByRole("spinbutton", { name: "한도" }), {
+      target: { value: "" },
+    });
+
+    expect(onChange).toHaveBeenCalledWith(0);
   });
 
   it("절차집을 바꿔 묶음이 사라져도 저장된 두 값은 남겨요", async () => {
