@@ -75,8 +75,8 @@ export interface WidgetState {
   composerDraft?: { text: string };
   /**
    * 응답을 확인하지 못한 채 낙관적으로 그린 사용자 메시지와 그 직전 표면. 메시지 전송이 실패하면 이 값으로
-   * 되돌린다. 서버가 처리했다는 신호(새 응답 · 새 대기 표면)나 종료가 오면 지운다. 그래서 이 값이 남아 있으면
-   * 마지막 메시지가 아직 그 말풍선이다.
+   * 되돌린다. 서버가 받았다는 신호(이 글이 실린 `execution.user_message` · 새 응답 · 새 대기 표면)나 종료가 오면
+   * 지운다. 그래서 이 값이 남아 있으면 마지막 메시지가 아직 그 말풍선이다.
    */
   unconfirmedSend?: { text: string; pending: PendingInteraction | null; localId?: string };
   /**
@@ -150,8 +150,11 @@ export type WidgetAction =
   | ({ type: "AI_MESSAGE"; text: string; presentations?: Array<Record<string, unknown>> } & EventOrigin)
   /** 표시 노드(버튼 없는 템플릿 · 캐러셀 · 표 · 차트)의 결과(`execution.message`). */
   | ({ type: "DISPLAY_MESSAGE"; presentations: Array<Record<string, unknown>> } & EventOrigin)
-  /** 앞의 입력 대기가 끝났다(`execution.user_message` · `execution.resumed`). 다음 대기가 올 때까지 입력을 닫는다. */
-  | { type: "INPUT_TAKEN"; at?: number }
+  /**
+   * 앞의 입력 대기가 끝났다(`execution.user_message` · `execution.resumed`). 다음 대기가 올 때까지 입력을 닫는다.
+   * `text` 는 서버가 받은 고객 메시지다. `resumed` 에는 없다.
+   */
+  | { type: "INPUT_TAKEN"; text?: string; at?: number }
   | { type: "USER_MESSAGE"; text: string; localId?: string }
   /** 명령을 보내기 직전. 지난 명령 실패 안내와 필드 문구를 지운다(REQ-WCWIDGET-056). */
   | { type: "COMMAND_SENT" }
@@ -269,8 +272,13 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
       };
     case "INPUT_TAKEN":
       // 이미 받은 스레드보다 앞선 시각이면 지난 대기가 끝난 것이다. 지금 대기는 그대로 둔다.
-      if (state.phase !== "awaiting_user_message" || isBeforeThread(state.messages, action.at)) return state;
-      return { ...state, phase: "streaming", pending: null };
+      if (isBeforeThread(state.messages, action.at)) return state;
+      if (state.phase === "awaiting_user_message") return { ...state, phase: "streaming", pending: null };
+      // 방금 보낸 글이 실려 왔으면 서버가 그 메시지를 받았다. 뒤늦게 전송이 실패로 끝나도 되돌리지 않는다. 글이 다르면
+      // 접수된 것으로 보지 않는다. 겹쳐 보낸 앞 메시지, 다른 탭의 메시지, 서버가 시크릿처럼 보이는 부분을 가린 메시지가
+      // 그렇다. 글이 똑같은 다른 메시지는 구분하지 못한다.
+      if (action.text === undefined || state.unconfirmedSend?.text !== action.text) return state;
+      return { ...state, unconfirmedSend: undefined };
     case "DISPLAY_MESSAGE":
       return applyDisplayMessage(state, action);
     case "AI_MESSAGE":
@@ -391,10 +399,10 @@ function sopCardsWithout(state: WidgetState, cardKey: string | undefined): Parti
 /**
  * 종료로 확정되지 않은 명령 실패를 화면에 반영한다(CLE-WEBCHAT-WIDGET 「명령 실패」).
  *
- * `[ended]` 로 가지 않는다. 메시지 전송이 실패했고 그 뒤 SSE 로 응답이나 대기 표면이 오지 않았으면
- * 낙관적으로 그린 말풍선을 거두고 보낸 글을 입력창에 되돌린다(REQ-WCWIDGET-054). 응답이 이미 왔으면
- * 서버가 처리한 것이라 안내만 보인다. 그 판정은 `unconfirmedSend` 가 남아 있는지 하나로 한다(응답 · 대기
- * 표면이 오면 지운다). SOP 카드 응답이 실패했으면 그 카드의 버튼을 다시 켠다. 이미 끝났거나 차단된 화면은
+ * `[ended]` 로 가지 않는다. 메시지 전송이 실패했고 그 사이 SSE 로 접수 이벤트 · 응답 · 대기 표면이 오지
+ * 않았으면 낙관적으로 그린 말풍선을 거두고 보낸 글을 입력창에 되돌린다(REQ-WCWIDGET-054). 하나라도 왔으면
+ * 서버가 받은 것이라 안내만 보인다. 그 판정은 `unconfirmedSend` 가 남아 있는지 하나로 한다(지우는 조건은 그
+ * 필드의 주석에 있다). SOP 카드 응답이 실패했으면 그 카드의 버튼을 다시 켠다. 이미 끝났거나 차단된 화면은
  * 바꾸지 않는다.
  */
 function applyCommandFailure(

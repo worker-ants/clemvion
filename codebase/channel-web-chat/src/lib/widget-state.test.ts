@@ -670,6 +670,42 @@ describe("widgetReducer — 지난 이벤트", () => {
     expect(widgetReducer(ended, { type: "INPUT_TAKEN", at: 25 })).toBe(ended);
   });
 
+  // 서버가 메시지를 받고도 응답이 오는 길에 연결이 끊기면 명령은 네트워크 오류로 끝난다(CLE-T-7ZZ7KD).
+  describe("보낸 메시지가 접수된 뒤의 실패", () => {
+    const send = (state: WidgetState, text: string, localId: string) =>
+      widgetReducer(state, { type: "USER_MESSAGE", text, localId });
+    const fail = (state: WidgetState, localId: string) =>
+      widgetReducer(state, { type: "COMMAND_FAILED", command: "submit_message", origin: { localId } });
+
+    it("보낸 글이 실린 접수 이벤트가 왔으면 말풍선을 두고 입력창을 다시 열지 않는다", () => {
+      const taken = widgetReducer(send(current, "q2", "m1"), { type: "INPUT_TAKEN", text: "q2", at: 25 });
+      const failed = fail(taken, "m1");
+      expect(failed).toMatchObject({ phase: "streaming", pending: null, commandFailed: true });
+      expect(failed.messages.map((m) => m.text)).toEqual(["q1", "a1", "q2"]);
+      expect(failed.composerDraft).toBeUndefined();
+    });
+    it("접수 이벤트가 오지 않았으면 전처럼 되돌린다", () => {
+      const failed = fail(send(current, "q2", "m1"), "m1");
+      expect(failed).toMatchObject({ phase: "awaiting_user_message", composerDraft: { text: "q2" } });
+      expect(failed.messages.map((m) => m.text)).toEqual(["q1", "a1"]);
+    });
+    it("같은 글이 실렸어도 지난 접수 이벤트면 되돌린다", () => {
+      const replayed = widgetReducer(send(current, "q1", "m1"), { type: "INPUT_TAKEN", text: "q1", at: 11 });
+      expect(fail(replayed, "m1").composerDraft).toEqual({ text: "q1" });
+    });
+    it("겹친 전송에서 앞 메시지의 접수 이벤트는 뒤 메시지를 접수된 것으로 만들지 않는다", () => {
+      const both = send(send(current, "첫째", "m1"), "둘째", "m2");
+      const taken = widgetReducer(both, { type: "INPUT_TAKEN", text: "첫째", at: 25 });
+      const failed = fail(taken, "m2");
+      expect(failed.messages.map((m) => m.text)).toEqual(["q1", "a1", "첫째"]);
+      expect(failed.composerDraft).toEqual({ text: "둘째" });
+    });
+    it("글이 없는 접수 이벤트(`resumed`)는 어느 메시지인지 알 수 없어 되돌린다", () => {
+      const resumed = widgetReducer(send(current, "q2", "m1"), { type: "INPUT_TAKEN", at: 25 });
+      expect(fail(resumed, "m1").composerDraft).toEqual({ text: "q2" });
+    });
+  });
+
   it("표시물이 말풍선 뒤에 오면 서버가 처리한 것이라 나중에 실패로 끝나도 말풍선을 거두지 않는다", () => {
     const sent = widgetReducer(current, { type: "USER_MESSAGE", text: "q2", localId: "m1" });
     const shown = widgetReducer(sent, { type: "DISPLAY_MESSAGE", presentations, nodeId: "show", at: 30 });
