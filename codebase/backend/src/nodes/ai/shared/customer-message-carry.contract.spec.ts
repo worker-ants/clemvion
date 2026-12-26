@@ -1,7 +1,7 @@
 /**
  * 이어받기 판정이 읽는 다른 AI 노드의 출력 모양. 근거: NERV `CLE-NODE-SOP-CARRY` 「이어받는 메시지」.
  *
- * `sop-agent-carry.ts` 는 AI 에이전트 · 정보 추출기 · 텍스트 분류기의 출력을 직접 읽는다. 여기서는 손으로 만든 출력을 쓰지
+ * `customer-message-carry.ts` 는 AI 에이전트 · 정보 추출기 · 텍스트 분류기의 출력을 직접 읽는다. 여기서는 손으로 만든 출력을 쓰지
  * 않고 실제 핸들러를 돌린 출력과 대화 스레드로 판정한다. 판정이 읽는 필드의 이름이나 뜻이 바뀌면 이 시험이 실패한다.
  */
 import { ConversationThreadService } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
@@ -10,7 +10,7 @@ import type { ExecutionContext } from '../../core/node-handler.interface';
 import { AiAgentHandler } from '../ai-agent/ai-agent.handler';
 import { InformationExtractorHandler } from '../information-extractor/information-extractor.handler';
 import { TextClassifierHandler } from '../text-classifier/text-classifier.handler';
-import { carryOverOf } from './sop-agent-carry';
+import { carryOverOf } from './customer-message-carry';
 
 const INQUIRY = '신발을 반품하고 싶어요';
 const SELF = 'sop-self';

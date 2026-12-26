@@ -6,7 +6,7 @@ import {
   previousOutputOf,
   recordOf,
   resultOf,
-} from './sop-agent-reentry';
+} from './node-output-fields';
 
 /**
  * 앞 노드가 처리하지 않고 넘긴 고객 메시지를 고른다([이어받는 메시지](CLE-NODE-SOP-CARRY#이어받는-메시지)).
@@ -15,7 +15,7 @@ import {
  * 입력 대기에 맡긴다. 이미 답한 메시지로 요청을 다시 처리하는 것보다 고객이 한 번 더 적는 편이 낫다.
  *
  * AI 에이전트 · 정보 추출기 · 텍스트 분류기의 출력 모양을 직접 읽는다. 그 모양이 바뀌면 실제 핸들러 출력으로 판정하는
- * `sop-agent-carry.contract.spec.ts` 가 실패한다.
+ * `customer-message-carry.contract.spec.ts` 가 실패한다.
  */
 
 /** 이어받은 고객 메시지. 대화 스레드에서 고객이 보낸 마지막 항목 하나의 번호와 글(자르거나 다듬지 않은 원문)이다. */

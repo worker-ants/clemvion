@@ -30,7 +30,7 @@ import { connectWs, waitForEvent, type SubscribedAck } from './helpers/ws';
  * e2e: SOP 에이전트의 범위 밖 문의 넘기기와 고객 메시지 이어받기(NERV Task `CLE-T-HBTKJ5`, 스펙 CLE-NODE-SOP-CARRY ·
  * CLE-SOP-TURN-CASE 「범위 밖 문의」).
  *
- * 이어받는 조건과 턴 결과의 경우는 unit(`sop-agent-carry.spec.ts` · `sop-out-of-scope.spec.ts` ·
+ * 이어받는 조건과 턴 결과의 경우는 unit(`customer-message-carry.spec.ts` · `sop-out-of-scope.spec.ts` ·
  * `execution-engine.service.first-turn.spec.ts`)이 덮는다. 여기서는 실제 Postgres · 큐 · 재수화를 거친 여러 노드의 흐름을
  * 본다.
  *

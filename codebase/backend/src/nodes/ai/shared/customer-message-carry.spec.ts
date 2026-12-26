@@ -11,7 +11,7 @@ import {
   carriedMessageBefore,
   carryOverOf,
   type CarriedMessage,
-} from './sop-agent-carry';
+} from './customer-message-carry';
 
 const SELF = 'sop-self';
 type Out = Record<string, unknown>;

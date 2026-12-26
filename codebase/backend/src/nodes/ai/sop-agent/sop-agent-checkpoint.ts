@@ -12,7 +12,7 @@ import {
   carriedMessageField,
   readCarriedMessage,
   type CarriedMessage,
-} from './sop-agent-carry';
+} from '../shared/customer-message-carry';
 
 /**
  * SOP 에이전트 노드의 재개 체크포인트 필드([SOP 에이전트 노드 — 실행 「재개 체크포인트」](CLE-NODE-SOP-EXEC#재개-체크포인트)).

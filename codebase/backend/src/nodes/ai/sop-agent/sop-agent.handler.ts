@@ -51,7 +51,7 @@ import {
   carriedMessageField,
   carryOverOf,
   readCarriedMessage,
-} from './sop-agent-carry';
+} from '../shared/customer-message-carry';
 import { EMPTY_SOP_TOKENS, readSopCheckpoint } from './sop-agent-checkpoint';
 import {
   SopNodeError,
