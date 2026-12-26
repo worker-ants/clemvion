@@ -38,6 +38,9 @@ For each **Notification type**, you turn **Bell** and **Email** on or off separa
 | Workflow run failed | On | On |
 | Schedule run failed | On | On |
 | Integration connection expiring | On | Off |
+| Customer request approval | Always on | Off |
+
+**Customer request approval** is sent when an SOP Agent conversation creates a [request waiting for approval](/docs/06-integrations-and-config/procedure-books#customer-request-approvals). It goes to members whose role lets them decide on that request. The bell notification is always sent, and you get the email only if you turn it on. It carries only the procedure name and the workflow name, and clicking it opens the request. Requests from a dry run are not notified.
 
 - **Bell and email both on:** the notification appears in your bell list and you also get an email.
 - **Bell off only:** you get the email only. It doesn't show up in the bell list or the unread count.
@@ -52,6 +55,7 @@ You can't turn off these notifications on this page.
 - Background failures
 - Alert rules
 - Integration action required
+- The bell notification for customer request approvals (turn its email on or off in the table above)
 
 <Callout type="note">
   Admins and above create and delete alert rules on the [Alert rules](/profile/alerts) page. See [Create alert rules](#create-alert-rules). They work separately from the toggles on this page.

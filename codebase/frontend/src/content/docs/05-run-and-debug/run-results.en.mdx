@@ -87,6 +87,8 @@ When an SOP agent node stops before a write that needs the user's confirmation d
 
 The card shows the procedure name and summary, and a table of names and values. Each value can carry an "AI-written" or "Needs check" mark. A value that has a value name in the procedure book shows that name instead of the value. The buttons are "Confirm", "Cancel", and "Edit". The button names are the same as in the web chat widget.
 
+The card shown again while waiting for staff approval has only **Cancel**. See [Customer request approval](/docs/02-nodes/ai#customer-request-approval) on the SOP Agent.
+
 Pressing "Edit" turns only the editable values into input fields. Each field matches the value's original type (number, yes/no, JSON, or text). Only the values you changed are sent. If nothing changed or a value has the wrong format, "Send changes" is disabled. Press "Back" to stop editing.
 
 A number field accepts only decimal digits. You can add a sign (`+` or `-`) in front and a decimal part at the end. Commas are accepted only where they separate thousands. For example, "1,000" and "12,345.67" are accepted, but "1,5", "1e3", and "3 items" have the wrong format. When the format is wrong, a message appears under the field and "Send changes" is disabled. You can't send a number field that is left empty.
@@ -130,6 +132,8 @@ The top of the tab summarizes the run.
 
 If the customer made several requests in one conversation, each request gets a chip showing its concept and status. Select a chip to keep only the turns that have records for that request. Select **All** to show every turn again.
 
+A request waiting for staff approval shows the status "Awaiting approval". After a decision, its chip also shows the approval status and result, as in "Approval: Approved · Executed".
+
 ### Turn list
 
 Each turn shows the customer input and the response. Select **Show steps** to see the turn's processing in five groups, and **Hide steps** to fold them. The last turn is expanded from the start. Groups with no records are hidden.
@@ -161,6 +165,8 @@ A failed call shows an error category chip, a short name for the executor code, 
 ]} />
 
 LLM calls (classify, extract, judge, compose response) appear inside their group with the op, model, tokens, and elapsed time. Select **Show call record** to see that call's request and response.
+
+Conversations that use [customer request approval](/docs/02-nodes/ai#customer-request-approval) keep a "Customer request approval" line. The turn where the customer confirmed shows "Awaiting approval", and the turn that applied a decision shows "Approved", "Rejected", or "Expired" with the result. A request closed by a customer turn shows "Closed". On a decision turn, the customer input reads like "Approval decision: Approved". Notes and customer messages are not kept in this tab. A request closed without a turn appears only in the [Customer request approvals tab](/docs/06-integrations-and-config/procedure-books#customer-request-approvals) of the procedure book.
 
 If a turn ends with a handoff, a limit reached, an error, no concept or procedure to take, or the node ending, it is highlighted.
 
