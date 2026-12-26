@@ -46,7 +46,8 @@ export class ProcedureBookLatestVersionDto {
   @ApiProperty({
     type: [String],
     example: ['cafe24'],
-    description: '바인딩이 쓰는 서비스 유형',
+    description:
+      '바인딩이 쓰는 연결의 서비스 유형. 통합을 쓰지 않는 `workflow` 는 넣지 않는다(이름표는 `workflowLabels`)',
   })
   services: string[];
 
