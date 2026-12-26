@@ -2,25 +2,25 @@
 id: "CLE-OBS-LOGGING-METRICS"
 title: "로깅과 헬스 체크 — 메트릭과 트레이싱"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-LOGGING"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-LOGGING"]
 area: "CLE-OBS"
-content_hash: "1ca1cc75453263903236b8703c26d9a5e02eefa83a5871b60ea61d51607d39f9"
+content_hash: "987e31ba081209985815d4042d44db3f01ff1bf7f3e99471221dee8df7198547"
 read_as: "approved_fallback"
-task: "CLE-T-FBATXM"
+task: "CLE-T-MS03K7"
 source_paths: ["spec/5-system/3-error-handling.md", "spec/5-system/_product-overview.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "79c023494da645b2c6533fe9c72c33f2b734b5e1f8c872f2ae2e7292588ddb02"
-etag: "sha256-413af7ef6e6dcc105a7aa0a30f3548951164631d70cd91ac68001a5dd48c7f34"
+mirror_sha256: "20c6961878206696291acbcb1fda5d00c63f11528070c8cc3d1ee4a176056ee8"
+etag: "sha256-6d2238bad42d66fcb196409be89a21bc7983d3504f1d71fad1badef4e0526fbe"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/3-error-handling.md`, `spec/data-flow/9-observability.md`, `spec/5-system/_product-overview.md` (§5 관측성) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
-이 문서는 [로깅과 헬스 체크](CLE-OBS-LOGGING.md) 의 하위 문서로 OTel 메트릭 · 트레이싱 수집, Redis 스팬에 남기는 값, 비즈니스 메트릭(`clemvion.*`) 카탈로그와 라벨 규칙, `clemvion.redis.fail_open` 의 (component, reason) 쌍을 정한다. 부수 기록 실패를 흡수하는 방식은 부모 문서의 「부수 기록 실패 흡수」가 정한다.
+이 문서는 [로깅과 헬스 체크](CLE-OBS-LOGGING.md) 의 하위 문서로 OTel 메트릭 · 트레이싱 수집, Redis 스팬과 HTTP 스팬에 남기는 값, 비즈니스 메트릭(`clemvion.*`) 카탈로그와 라벨 규칙, `clemvion.redis.fail_open` 의 (component, reason) 쌍을 정한다. 부수 기록 실패를 흡수하는 방식은 부모 문서의 「부수 기록 실패 흡수」가 정한다.
 
 ## 수집
 
@@ -46,7 +46,23 @@ Redis 스팬의 `db.query.text` 에는 명령 이름과 BullMQ 큐 이름만 남
 - 키의 나머지 부분(BullMQ 작업 id 포함), 인자 값, Lua 스크립트 본문은 남기지 않는다.
 - 자동 계측 묶음에 든 ioredis 계측과 node-redis 계측에 같은 규칙을 쓴다. 서버가 쓰는 클라이언트는 ioredis 다.
 - Redis 가 에러로 답하면 계측은 에러 메시지를 스팬에 그대로 남긴다. Redis 가 모르는 명령이라고 답하는 메시지에는 인자 일부가 들어간다. 이 규칙은 에러 메시지를 다루지 않는다.
-- 이 규칙은 Redis 스팬에만 적용한다. HTTP 스팬의 URL 과 클라이언트 IP 는 정하지 않는다.
+
+### HTTP 스팬에 남기는 값
+
+HTTP 스팬에는 요청이 어느 라우트로 들어왔고 어느 호스트로 나갔는지만 남긴다. URL 의 경로와 쿼리, 클라이언트 IP 는 남기지 않는다.
+
+| 스팬 | 남기는 값 | 지우는 속성 |
+| --- | --- | --- |
+| 받는 요청 | `http.route`(예: `/api/auth/oauth/:provider/callback`), 메서드, 상태 코드 | `url.path` · `url.query` · `client.address` · `network.peer.address` · `network.peer.port` |
+| 보내는 요청(`fetch` 포함) | `server.address` 와 줄인 `url.full`(예: `https://api.telegram.org`), 메서드, 상태 코드 | `url.path` · `url.query` |
+| 컨트롤러 | `http.route`, 메서드 | `url.full`(호스트가 없는 주소라 줄일 수 없다) |
+
+- 스팬을 트레이스 저장소로 내보내기 직전에 모든 스팬에 적용한다. 계측마다 따로 설정하지 않는다.
+- `url.` 로 시작하는 속성은 `url.scheme` 과 줄인 `url.full` 만 남긴다. `url.full` 은 스킴 · 호스트 · 포트까지다. 사용자 이름과 비밀번호는 남기지 않는다.
+- `client.` 로 시작하는 속성은 모든 스팬에서 지운다. `network.peer.*` 는 받는 요청에서만 지운다. 보내는 요청과 Redis 스팬의 같은 속성은 이 서버가 연결한 상대의 주소다.
+- 맞는 라우트가 없는 요청(404)의 스팬에는 메서드와 상태 코드만 남는다.
+- 스팬에 남는 에러 메시지는 거르지 않는다. 보내는 요청의 연결 실패 메시지에는 호스트와 포트만 있고 경로와 쿼리는 없다. 컨트롤러가 던진 에러의 메시지는 그대로 남는다.
+- HTTP 서버 메트릭의 이름과 라벨은 바뀌지 않는다.
 
 ## 비즈니스 메트릭 카탈로그
 
@@ -123,6 +139,7 @@ OTel 메트릭은 운영 관측을 돕는 보조 노출이며 제품 데이터�
 ## 구현 위치
 
 - `codebase/backend/src/instrumentation.ts` (OTel 메트릭 · 트레이스 수집, Redis 스팬의 `db.query.text` 를 만드는 `serializeRedisCommand`)
+- `codebase/backend/src/instrumentation.http-spans.ts` (HTTP 스팬의 URL 과 클라이언트 IP 를 지우는 `redactUrlAttributes`, 모든 스팬에 적용하는 `withRedactedUrls`)
 - `codebase/backend/src/modules/metrics/business-metrics.service.ts` (비즈니스 메트릭 카탈로그, `RedisFailOpenReasonMap`)
 - Redis fail-open 기록 호출부(`recordRedisFailOpen`):
   - `codebase/backend/src/modules/external-interaction/idempotency.interceptor.ts` · `codebase/backend/src/modules/external-interaction/interaction-rate-limiter.service.ts` · `codebase/backend/src/modules/external-interaction/interaction-token.service.ts` · `codebase/backend/src/modules/external-interaction/outbound-notification-rate-limiter.service.ts` · `codebase/backend/src/modules/external-interaction/sse-replay-buffer.ts` · `codebase/backend/src/modules/external-interaction/sse-signal-bus.ts` · `codebase/backend/src/modules/external-interaction/sse-connection-slots.ts`
@@ -184,4 +201,17 @@ OTel 메트릭은 운영 관측을 돕는 보조 노출이며 제품 데이터�
 - **기각: ioredis 계측을 끈다.** Redis 지연과 에러를 트레이스에서 볼 수 없다.
 - **node-redis 계측에도 같은 규칙을 준다.** 지금은 그 클라이언트를 쓰지 않아 스팬이 나오지 않는다. 자동 계측 묶음에서 기본으로 켜져 있고 기본 직렬화도 같아서, 나중에 그 클라이언트가 들어오면 같은 문제가 다시 생긴다.
 - **에러 메시지는 그대로 둔다.** ioredis 계측에는 에러 메시지를 바꾸는 설정이 없다. 확인한 에러 가운데 인자가 들어간 것은 Redis 가 모르는 명령을 받았을 때뿐이다.
-- **HTTP 스팬은 여기서 정하지 않는다.** URL 에 쿼리의 토큰과 인가 코드가 남는 것을 같은 날 확인했다. HTTP 계측은 클라이언트 IP 도 속성으로 남긴다. NERV Task `CLE-T-MS03K7` 이 맡는다.
+- **HTTP 스팬은 따로 정했다.** [HTTP 스팬에는 URL 의 경로와 쿼리를 남기지 않는다](#http-스팬에는-url-의-경로와-쿼리를-남기지-않는다)를 본다.
+
+### HTTP 스팬에는 URL 의 경로와 쿼리를 남기지 않는다
+
+결정일: 2026-12-26
+
+자동 계측은 URL 을 쿼리 문자열까지 스팬에 적는다. 2026-12-24 에 계측을 켜고 메모리에 모은 스팬에서 `token` · `code` · `api_key` 의 값이 그대로 남는 것을 확인했다(NERV Task `CLE-T-MS03K7`). 이 서버의 URL 에는 인터랙션 토큰, 소셜 로그인과 통합 OAuth 의 인가 코드, Telegram 봇 토큰이 실린다. [시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 14 는 시크릿 저장소의 평문을 로그와 메트릭에 내보내지 않게 한다. 같은 원칙을 트레이스와 URL 의 토큰에도 적용한다.
+
+- **남겨도 되는 것만 남긴다.** 라우트 이름은 코드가 정한 값이고 호스트는 상대를 구분하는 데 필요하다. 경로에는 Telegram 봇 토큰, 메신저 웹훅 주소의 비밀값, 고객 주문 번호가 들어갈 수 있다.
+- **기각: 비밀값이 실리는 쿼리 이름을 목록으로 가린다.** 경로에 있는 토큰을 막지 못한다. 워크플로우의 HTTP 노드는 사용자가 정한 주소를 부르므로 이름을 미리 알 수 없다. `fetch` 와 컨트롤러 계측에는 목록을 바꾸는 설정도 없다.
+- **기각: 계측마다 훅으로 덮어쓴다.** 컨트롤러 계측에는 훅이 없다. 계측이 늘 때마다 빠진 곳을 다시 찾아야 한다. 내보내기 직전 한 곳에서 거르면 나중에 더한 계측에도 적용된다.
+- **에러 메시지는 거르지 않는다.** `http` 와 `fetch` 의 연결 실패를 실제 계측으로 확인했고 메시지에 URL 의 경로와 쿼리가 없었다. 에러 메시지까지 지우면 실패 원인을 스팬에서 볼 수 없다.
+- **보내는 요청의 경로를 잃는다.** 같은 호스트의 어느 API 를 불렀는지는 스팬만으로 알 수 없다. API 요청 안에서 부른 것은 부모 스팬의 라우트로, 통합 노드가 부른 것은 통합 활동 로그로 찾는다. 큐 워커가 그 밖의 경로로 부른 요청은 호스트까지만 알 수 있다.
+- **클라이언트 IP 를 남기지 않는다.** 지연과 에러를 찾는 데 쓰지 않는다. 로그인 세션과 로그인 이력의 IP 는 [계정과 워크스페이스 데이터 흐름 — 사용자 · 인증 엔티티](../CLE-ACCT/CLE-ACCT-DATA-MODEL.md)에, 감사 로그의 IP 는 [감사 로그 — 기록과 조회](CLE-OBS-AUDIT-RECORD.md)에 있는 테이블에 따로 저장한다.
