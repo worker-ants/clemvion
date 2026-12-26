@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON-OPS-MCP"
 title: "통합 operation 실행 층 — MCP 대상"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON-OPS"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON", "CLE-NODE-INT-COMMON-OPS"]
 area: "CLE-NODE-INT"
-content_hash: "98b243b07f70ce1caf78d846d6514562d8ddbb3d8ad603446ff86ef92aab8468"
+content_hash: "5b4824d2120ca74bc994c851d5569e4d428947577cc8d4ba8912c0245a536b32"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-D5AEF6"
 source_paths: []
-mirror_sha256: "9503a21a9d9439d13c6b3390bbd97267cc8c9099f96f11b62607e52c9ebd0d3c"
-etag: "sha256-4f80240e807b0f9f01effc9b976fc2cacce2a652f1c897da36468b3315c8adaf"
+mirror_sha256: "2c6e5c3bf78b5e22128b0b3406c7cae87c8b8002770abfbadacba6169ec3b614"
+etag: "sha256-afed9ffc093d9dca63690853e0d5547540bdb305b85a49614dc419175a7d4d9e"
 ---
 ## 개요
 
@@ -59,6 +59,7 @@ type McpOpTarget = {
 
 - `nextCursor` 가 있으면 다음 쪽을 이어 받는다. 이름이 같은 도구를 찾으면 멈춘다.
 - 20쪽까지만 받는다. 그 안에 없으면 없는 도구로 본다. 같은 `nextCursor` 가 다시 와도 거기서 멈춘다.
+- 쪽을 합친 크기가 [읽기 한도](../CLE-INT/CLE-INT-MCP-CONN.md#응답-읽기-한도)를 넘으면 넘긴 쪽을 버리고 멈춘다. 앞에서 받은 쪽에 없으면 없는 도구로 본다. 편집기의 [도구 목록 조회](../CLE-INT/CLE-INT-MCP-CONN.md#도구-목록-조회)도 같은 쪽까지만 보여 준다.
 - 도구가 없으면 `MCP_UNKNOWN_TOOL`(`requestSent: false`)이다.
 
 ### 인자 대조
@@ -89,7 +90,7 @@ type McpOpTarget = {
 ## 성공 응답
 
 - JSON-RPC 결과가 왔고 `isError` 가 `true` 가 아니면 성공이다.
-- `body` 는 `{ content, structuredContent? }` 다. 서버가 돌려준 값 그대로이고 크기는 보지 않는다. 읽는 일은 호출자가 한다.
+- `body` 는 `{ content, structuredContent? }` 다. 서버가 돌려준 값 그대로다. 응답을 읽는 단계의 한도는 `McpClientService` 가 걸고([응답 읽기 한도](../CLE-INT/CLE-INT-MCP-CONN.md#응답-읽기-한도)) `MCP_MAX_RESPONSE_BYTES` 판정과 내용을 읽는 일은 호출자가 한다.
 - 응답에 `status` 가 없다.
 - 도구가 알린 `outputSchema` 로 결과를 검사하지 않는다.
 
@@ -99,12 +100,14 @@ type McpOpTarget = {
 | --- | --- | --- | --- |
 | 인자가 규격 사본과 맞지 않음 | `INVALID_TOOL_ARGUMENTS` | `false` | `invalidInput` |
 | 통합 유형 · 연결 상태 · 자격 증명 문제 | [공통 에러 코드](CLE-NODE-INT-COMMON-ERROR.md#공통-에러-코드) | `false` | 없음 |
+| 통합의 기본 헤더나 인증 헤더를 HTTP 헤더로 쓸 수 없음 | `INTEGRATION_INCOMPLETE` | `false` | 없음 |
 | URL 이 https 가 아님 | `MCP_HTTPS_REQUIRED` | `false` | 없음 |
 | 연결할 주소가 사설망 · 메타데이터 주소 | `MCP_HOST_BLOCKED` | `false` | 없음 |
 | 연결 · 목록 조회에서 401 · 403 | `MCP_AUTH_FAILED` | `false` | 없음 |
 | 그 밖의 연결 실패 | `MCP_CONNECT_FAILED` | `false` | 없음 |
 | 그 밖의 목록 조회 실패 | `MCP_LIST_FAILED` | `false` | 없음 |
 | 연결 · 목록 조회의 단계 한도 초과 | `MCP_TIMEOUT` | `false` | 없음 |
+| 연결 · 목록 조회의 2xx 응답이 읽기 한도를 넘음 | `MCP_READ_LIMIT_EXCEEDED` | `false` | 없음 |
 | 도구가 없음 | `MCP_UNKNOWN_TOOL` | `false` | 없음 |
 | 지금 규격이 인자를 받지 않음, 태스크로만 부르는 도구 | `MCP_TOOL_CHANGED` | `false` | 없음 |
 | `tools/call` 에 HTTP 401 · 403 | `MCP_AUTH_FAILED` | `true` | `status` |
@@ -114,14 +117,16 @@ type McpOpTarget = {
 | 그 밖의 JSON-RPC 에러 | `MCP_CALL_FAILED` | `true` | 없음 |
 | 결과가 `isError: true` | `MCP_TOOL_ERROR` | `true` | 없음 |
 | `tools/call` 의 단계 한도 초과 | `MCP_TIMEOUT` | `true` | 없음 |
+| `tools/call` 의 2xx 응답이 읽기 한도를 넘음 | `MCP_READ_LIMIT_EXCEEDED` | `true` | 없음 |
 | 응답 없이 끊김, 읽을 수 없는 응답, 그 밖의 예외 | `MCP_CALL_FAILED` | `true` | 없음 |
 
 - 호출자 시한이면 코드는 `MCP_TIMEOUT` 이고 `timedOut: true` 다. `requestSent` 는 `tools/call` 을 SDK 에 넘겼으면 `true`, 그 전이면 `false` 다. 취소는 다른 서비스와 같이 다시 던진다([결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md#결과와-에러)).
 - 429 에 `Retry-After` 가 있어도 `retryAfterMs` 를 싣지 않는다. MCP SDK 가 응답 헤더를 넘겨주지 않는다.
 - 연결 · 목록 조회의 실패에는 `status` 를 싣지 않는다. 이 단계의 404 는 URL 이 틀렸다는 뜻이고 도구의 대상이 없다는 뜻이 아니다.
 - JSON-RPC 에러 코드와 `isError` 는 HTTP 상태가 아니므로 `status` 에 싣지 않는다.
+- 읽기 한도를 넘겨 끊은 응답이 2xx 였어도 그 상태를 `status` 에 싣지 않는다. 2xx 밖 응답은 본문이 한도를 넘어도 상태 코드의 행을 따른다.
 - 메시지는 [`sanitizeMcpErrorMessage`](../CLE-INT/CLE-INT-MCP-ERROR.md#활동-로그) 로 가린다. `MCP_TOOL_ERROR` 의 메시지는 고정 문구이고 서버가 돌려준 글은 결과 · 활동 로그 · 서버 로그에 싣지 않는다.
-- `attach` 부터 난 실패는 활동 로그에 한 줄 남긴다. `tools/call` 전에 걸린 호출자 시한과 취소는 다른 서비스처럼 남기지 않는다. 코드가 `MCP_AUTH_FAILED` 면 통합 상태를 바꾸고 알린다([인증 실패 상태 전환](../CLE-INT/CLE-INT-MCP-ERROR.md#인증-실패-상태-전환)).
+- `attach` 부터 난 실패는 활동 로그에 한 줄 남긴다. `tools/call` 전에 걸린 호출자 시한과 취소는 다른 서비스처럼 남기지 않는다. 코드가 `MCP_AUTH_FAILED` 면 통합 상태를 바꾸고 알린다([인증 실패 상태 전환](../CLE-INT/CLE-INT-MCP-ERROR.md#인증-실패-상태-전환)). 헤더로 쓸 수 없는 값은 서버에 보내기 전에 걸리므로 상태를 바꾸지 않는다.
 
 ## 구현 위치
 
@@ -175,3 +180,25 @@ type McpOpTarget = {
 
 - 널리 쓰는 서버 라이브러리는 업무 거절, 인자 오류, 처리 도중의 예외를 모두 `isError: true` 로 돌려준다. 응답만 보고 셋을 가를 수 없다.
 - 실행 층은 사실만 알린다. 읽기와 쓰기에서 어떻게 다룰지는 [MCP 바인딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MCP.md#실패)이 정한다.
+
+### 읽는 중에 끊은 도구 호출은 보낸 것으로 본다
+
+결정일: 2026-12-26
+
+NERV Task `CLE-T-D5AEF6` 에서 정했다.
+
+- 응답이 오기 시작했으면 서버는 요청을 받았다. 쓰기를 다시 보내면 두 번 처리될 수 있어 `requestSent: true` 로 알린다.
+- 2xx 를 `status` 로 실으면 호출자가 결과를 받은 호출로 읽는다. 받은 결과가 없으므로 싣지 않는다.
+- 기각: `MCP_CALL_FAILED` 로 합치는 안. 활동 로그에서 네트워크 끊김과 가를 수 없어 한도를 늘려야 하는지 알기 어렵다.
+
+### 헤더로 쓸 수 없는 값은 통합 상태를 바꾸지 않는다
+
+결정일: 2026-12-26
+
+NERV Task `CLE-T-R552S8` 에서 정했다. 전에는 `MCP_AUTH_FAILED` 로 끝나 통합이 `error(auth_failed)` 로 바뀌고 조치 필요 알림이 나갔다.
+
+- 서버가 자격 증명을 거절한 적이 없다. 이름이나 값에 HTTP 헤더에 쓸 수 없는 글자가 들어 보내기 전에 멈춘 것이다.
+- [웹훅 발송](CLE-NODE-INT-COMMON-OPS-MSG.md#요청-만들기)은 같은 실패를 `INTEGRATION_INCOMPLETE` 로 낸다. 두 서비스를 맞췄다. SOP 의 분류는 전과 같이 `auth` 다.
+- [연결 테스트](../CLE-INT/CLE-INT-MCP-CONN.md#연결-테스트)와 도구 목록 조회는 그대로 `MCP_AUTH_FAILED` 를 낸다. 두 경로는 상태를 바꾸지 않는다.
+- AI 에이전트 노드는 전부터 이 실패로 상태를 바꾸지 않는다. 연결 단계의 실패라 `MCP_CONNECT_FAILED` 진단만 남는다.
+- 기각: `MCP_AUTH_FAILED` 를 두고 `logUsage` 에서 예외를 두는 안. 같은 코드가 상태를 바꿀 때와 바꾸지 않을 때로 갈린다.

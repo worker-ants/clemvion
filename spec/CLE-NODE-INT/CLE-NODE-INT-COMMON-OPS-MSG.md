@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON-OPS-MSG"
 title: "통합 operation 실행 층 — 이메일 · 웹훅 대상"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON-OPS"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON", "CLE-NODE-INT-COMMON-OPS"]
 area: "CLE-NODE-INT"
-content_hash: "e31fb9d2ebc4c9fd8fbf1b14e5a715c7c2fdd9594df345b70526e971684cb543"
+content_hash: "fb83985b844ebaf8a49846d925e16a07b34aa41f23e2c892c50ac561097d29bd"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-6ZE6TF"
 source_paths: []
-mirror_sha256: "0bcc47544e593c8aefb6e9a1a1c9e91c4b11fc6e515b1ed9f94705b2cfaa323d"
-etag: "sha256-016f9b4dc360da78f9faf1929b8587200421ceedff79f52a5dc7cdb27bb4e146"
+mirror_sha256: "eaa8294aa3da019ba6cd9360ca2778e28abf06f010cc76cfb95b73de1b5020d6"
+etag: "sha256-5c74638f039cddc511f2be9b92b80698cf0ea2a99d575a9194f1284be9547be5"
 ---
 > 구현 상태: 구현됨
 
@@ -123,7 +123,7 @@ type WebhookOpTarget = {
 
 - 이름이 같으면 아래 세 헤더가 기본 헤더를 덮는다. 대소문자는 가리지 않는다.
 - 서명 값은 `t=<유닉스 초>,v1=<16진수>` 다. `{유닉스 초}.{본문}` 을 `signing_secret` 으로 HMAC-SHA256 한 값이고 외부 알림의 서명과 같은 함수로 만든다([EIA 알림 웹훅 — 서명과 발송](../CLE-IX/CLE-EIA-NOTIFY-DELIVERY.md#헤더와-서명)). 본문은 실제로 보내는 문자열 그대로다.
-- 서명 헤더 이름이 `Content-Type` 이나 `Idempotency-Key` 와 같거나 헤더 이름 · 값으로 쓸 수 없는 문자가 있으면 보내지 않고 `INTEGRATION_INCOMPLETE`(`requestSent: false`)를 돌려준다. `url` 이 없거나 `http` · `https` 가 아닌 경우, `url` 에 사용자 정보(`user:pass@`)가 든 경우, `method` 가 위의 셋이 아닌 경우도 같다.
+- 서명 헤더 이름이 `Content-Type` 이나 `Idempotency-Key` 와 같거나 서명 헤더 · 기본 헤더에 HTTP 헤더로 쓸 수 없는 문자가 있으면 보내지 않고 `INTEGRATION_INCOMPLETE`(`requestSent: false`)를 돌려준다. `url` 이 없거나 `http` · `https` 가 아닌 경우, `url` 에 사용자 정보(`user:pass@`)가 든 경우, `method` 가 위의 셋이 아닌 경우도 같다.
 
 ### 보내기와 응답
 

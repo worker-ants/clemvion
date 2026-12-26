@@ -2,19 +2,19 @@
 id: "CLE-INT-MCP-CONN"
 title: "MCP 클라이언트 — 연결과 URL 검증"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MCP"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MCP"]
 area: "CLE-INT"
-content_hash: "7e5cd2b61733c56ad429ea26a053586023d7f0ad59f51dad45ebdbc00115c3a8"
+content_hash: "e00a167445b9ea61d146b5ed55dd631d217fb9b4399daf803943cc2655b5a08c"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-D5AEF6"
 source_paths: []
-mirror_sha256: "2d33eae184a738817b35ba1fffe16f52749222c51f3ed2336006ac95362ec2e5"
-etag: "sha256-258e3a6398c79169f6b0c9da01dcfe970fe06f48ba7d791252b7c132607b0cf2"
+mirror_sha256: "566c23f97df7552a70c56854b76585ff7399464a7b4bcdce020fc3c6fa3a292f"
+etag: "sha256-b0c59a465d2491101827e3cc454a45060c3d1e7972daa61c517731094441f49f"
 ---
 ## 개요
 
@@ -67,14 +67,15 @@ URL 검증과 SSRF 차단은 외부 HTTP transport 에만 적용한다. 내부 M
 
 | 변수 | 기본값 | 뜻 |
 |------|--------|----|
-| `MCP_MAX_CONCURRENT_CONNECTIONS` | 20 | 워크스페이스 단위 동시 connect 상한. 외부 HTTP transport 만 센다 |
+| `MCP_MAX_CONCURRENT_CONNECTIONS` | 20 | 백엔드 프로세스 하나의 동시 connect 상한. 외부 HTTP transport 만 센다 |
 | `MCP_CONNECT_TIMEOUT_MS` | 미설정 시 [타임아웃](#타임아웃) 기본값 | connect 타임아웃을 바꾼다 |
 | `MCP_ALLOW_INSECURE_URL` | `false` | 로컬 개발용 우회 플래그. 운영에서 켜면 부팅 거부 |
 | `MCP_CALL_TIMEOUT_MS` | 30000 | `tools/call` 타임아웃(ms). [도구 목록 조회](#도구-목록-조회) 전체의 한도로도 쓴다 |
 | `MCP_LIST_TIMEOUT_MS` | 10000 | `tools/list` 타임아웃(ms) |
 | `MCP_MAX_RESPONSE_BYTES` | 102400 | 도구 결과 크기 상한(byte). 넘으면 `MCP_RESPONSE_TOO_LARGE` 로 바꾼다([격리 원칙](CLE-INT-MCP-ERROR.md#격리-원칙)). SOP 의 MCP 바인딩은 같은 값을 쓰고 넘으면 `output_mismatch` 로 끝낸다([응답](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MCP.md#응답)) |
+| `MCP_MAX_READ_BYTES` | 5242880 | 서버의 응답을 읽는 단계의 상한(byte). [응답 읽기 한도](#응답-읽기-한도) |
 
-`McpClientService` 는 `MCP_MAX_CONCURRENT_CONNECTIONS`·`MCP_CONNECT_TIMEOUT_MS`·`MCP_ALLOW_INSECURE_URL` 을 `process.env` 로 직접 읽지 않고 ConfigService 의 `mcp.*` namespace(`registerAs('mcp')`, `common/config/mcp.config.ts`)로 읽는다. 서비스 계층의 환경 변수 접근을 한곳에 모으기 위해서다. `MCP_MAX_RESPONSE_BYTES`·`MCP_CALL_TIMEOUT_MS`·`MCP_LIST_TIMEOUT_MS` 는 `mcp-limits.ts` 가 `process.env` 에서 읽고 MCP 를 부르는 모든 경로가 이 상수를 함께 쓴다. 도구 공급자(`mcp-tool-provider.ts`)는 `MCP_CONNECT_TIMEOUT_MS` 를 `process.env` 로 직접 읽는다. `MCP_ALLOW_INSECURE_URL` 의 단일 출처는 `McpClientService.allowInsecureUrl` getter 이고, `McpToolProvider` 는 주입받은 인스턴스로 같은 값을 쓴다. 부팅 시점 값이라 바꾸면 재기동해야 반영된다.
+`McpClientService` 는 `MCP_MAX_CONCURRENT_CONNECTIONS`·`MCP_CONNECT_TIMEOUT_MS`·`MCP_ALLOW_INSECURE_URL` 을 `process.env` 로 직접 읽지 않고 ConfigService 의 `mcp.*` namespace(`registerAs('mcp')`, `common/config/mcp.config.ts`)로 읽는다. 서비스 계층의 환경 변수 접근을 한곳에 모으기 위해서다. `MCP_MAX_RESPONSE_BYTES`·`MCP_MAX_READ_BYTES`·`MCP_CALL_TIMEOUT_MS`·`MCP_LIST_TIMEOUT_MS` 는 `mcp-limits.ts` 가 `process.env` 에서 읽고 MCP 를 부르는 모든 경로가 이 상수를 함께 쓴다. 도구 공급자(`mcp-tool-provider.ts`)는 `MCP_CONNECT_TIMEOUT_MS` 를 `process.env` 로 직접 읽는다. `MCP_ALLOW_INSECURE_URL` 의 단일 출처는 `McpClientService.allowInsecureUrl` getter 이고, `McpToolProvider` 는 주입받은 인스턴스로 같은 값을 쓴다. 부팅 시점 값이라 바꾸면 재기동해야 반영된다.
 
 ## capabilities 캐시를 두지 않는다
 
@@ -102,7 +103,7 @@ AI 에이전트 노드 실행 1회가 MCP 세션 1회다. 노드 실행이 시�
 
 ### 동시성과 풀링
 
-한 노드 실행 안에서 한 서버로의 connect 는 한 번만 일어난다(`(integrationId, executionId)` 캐시). 노드 사이나 실행 사이에는 세션을 공유하지 않는다. 사용자 격리와 세션 수명을 단순하게 두려고 일부러 풀을 키우지 않는다. 워크스페이스 단위 동시 connect 수는 `MCP_MAX_CONCURRENT_CONNECTIONS`(기본 20)로 제한한다. SOP 도구 실행기의 연결도 이 수에 든다.
+한 노드 실행 안에서 한 서버로의 connect 는 한 번만 일어난다(`(integrationId, executionId)` 캐시). 노드 사이나 실행 사이에는 세션을 공유하지 않는다. 사용자 격리와 세션 수명을 단순하게 두려고 일부러 풀을 키우지 않는다. 동시 connect 수는 백엔드 프로세스마다 `MCP_MAX_CONCURRENT_CONNECTIONS`(기본 20)로 제한하고 모든 워크스페이스와 SOP 도구 실행기의 연결을 함께 센다. 연결을 마치면 자리를 비운다.
 
 내부 MCP 브리지에서는 connect·`initialize`·close 가 모두 no-op 이다. `buildTools` 는 메타데이터 테이블로 도구 목록을 메모리에서 바로 만들고, `tools/call` 은 직접 함수 호출이다. `(integrationId, executionId)` 캐시 규칙은 같이 적용한다(브리지 인스턴스가 같은 실행 안에서 한 번 lazy init). `MCP_MAX_CONCURRENT_CONNECTIONS` 는 외부 HTTP transport 만 세고 내부 MCP 브리지에는 따로 상한이 없다.
 
@@ -116,12 +117,24 @@ AI 에이전트 노드 실행 1회가 MCP 세션 1회다. 노드 실행이 시�
 
 타임아웃은 환경 변수로 바꿀 수 있다. 넘기면 [에러 처리](CLE-INT-MCP-ERROR.md)에 따라 격리한다. SOP 도구 실행기에서는 단계마다의 한도와 별개로 호출 전체에 [도구 시한](../CLE-SOP/CLE-SOP-TOOL-CALL.md#시한과-취소)이 걸린다.
 
+### 응답 읽기 한도
+
+`McpClientService` 는 서버의 응답을 `MCP_MAX_READ_BYTES`(기본 5MB)까지만 읽는다. AI 에이전트 노드 · 연결 테스트 · 도구 목록 조회 · SOP 도구 실행기에 모두 걸리고 `MCP_ALLOW_INSECURE_URL` 을 켜도 걸린다.
+
+- 압축을 푼 바이트를 센다. JSON 응답은 본문 전체를, `text/event-stream` 응답은 메시지 하나를 센다. 오래 열린 스트림에서 받은 양을 더하지 않는다.
+- 넘으면 읽기를 멈추고 그 응답의 연결을 끊는다. 그 요청만 실패하고 세션은 남는다.
+- 2xx 밖 응답은 본문이 한도를 넘어도 상태 코드로 판정한다.
+- 여러 쪽을 읽는 도구 목록은 쪽마다 직렬화한 크기를 더해 같은 한도로 막는다. 넘긴 쪽은 버리고 거기서 멈춘다.
+- `MCP_MAX_RESPONSE_BYTES` 보다 작으면 부팅 때 경고 로그를 남기고 `MCP_MAX_RESPONSE_BYTES` 를 쓴다.
+
+한도를 넘은 실패의 코드는 `MCP_READ_LIMIT_EXCEEDED` 다. AI 에이전트 노드만 다른 실패와 같은 코드를 쓴다([격리 원칙](CLE-INT-MCP-ERROR.md#격리-원칙)).
+
 ## 연결 테스트
 
 [통합 관리](CLE-INT-MANAGE.md)의 저장 전 연결 테스트(`POST /api/integrations/preview-test`)와 같은 방식이다. MCP 서비스의 테스트 순서는 다음과 같다.
 
-1. `credentials.url` 이 `https://` 로 시작하는지 확인한다. 아니면 `MCP_HTTPS_REQUIRED` 다. 형식이 잘못된 URL 도 같은 코드다. 호스트가 막히는 주소면 `MCP_HOST_BLOCKED` 다.
-2. Streamable HTTP 클라이언트로 connect 한 뒤 `initialize` 를 부른다(10초 타임아웃). connect 직전에 호스트 이름을 해석해 주소를 검사하고([자격 증명과 URL 검증](#자격-증명과-url-검증) 3항), 막히면 `MCP_HOST_BLOCKED`, 해석이 시간을 넘기면 `MCP_TIMEOUT` 이다.
+1. [자격 증명과 URL 검증](#자격-증명과-url-검증) 1~3항으로 URL 을 검사한다. 호스트 이름 해석이 시간을 넘기면 `MCP_TIMEOUT` 이다.
+2. Streamable HTTP 클라이언트로 connect 한 뒤 `initialize` 를 부른다(10초 타임아웃).
 3. 응답의 `capabilities` 와 `serverInfo` 를 메모리에 둔다.
 4. (선택) `tools/list` 를 한 번 불러 도구 개수 미리보기를 만든다.
 5. 세션을 닫는다.
@@ -136,9 +149,9 @@ AI 에이전트 노드 실행 1회가 MCP 세션 1회다. 노드 실행이 시�
 }
 ```
 
-**실패 응답 형식**: `preview-test` 와 저장된 통합의 `POST /api/integrations/:id/test` 는 실패해도 예외를 던지지 않는다. HTTP 200 OK 본문에 `{ success: false, code, message }` 를 담아 돌려준다. MCP 테스트가 낸 실패의 `code` 는 [에러 코드](CLE-INT-MCP-ERROR.md#에러-코드) 중 `MCP_HTTPS_REQUIRED`·`MCP_HOST_BLOCKED`·`MCP_AUTH_FAILED`·`MCP_CONNECT_FAILED`·`MCP_LIST_FAILED`·`MCP_TIMEOUT` 이다. connect 나 `tools/list` 가 `TimeoutError` 로 만료되면 `MCP_TIMEOUT` 이다. 화면은 이 본문을 그대로 보여 준다. `:id/test` 가 테스트 전에 거절하는 경우(자격 증명 복호화 실패 등)의 코드는 [통합 관리 「연결 테스트」](CLE-INT-MANAGE.md#연결-테스트) 가 정한다.
+**실패 응답 형식**: `preview-test` 와 저장된 통합의 `POST /api/integrations/:id/test` 는 실패해도 예외를 던지지 않는다. HTTP 200 OK 본문에 `{ success: false, code, message }` 를 담아 돌려준다. MCP 테스트가 낸 실패의 `code` 는 [에러 코드](CLE-INT-MCP-ERROR.md#에러-코드) 중 `MCP_HTTPS_REQUIRED`·`MCP_HOST_BLOCKED`·`MCP_AUTH_FAILED`·`MCP_CONNECT_FAILED`·`MCP_LIST_FAILED`·`MCP_TIMEOUT`·`MCP_READ_LIMIT_EXCEEDED` 다. connect 나 `tools/list` 가 `TimeoutError` 로 만료되면 `MCP_TIMEOUT` 이다. 화면은 이 본문을 그대로 보여 준다. `:id/test` 가 테스트 전에 거절하는 경우(자격 증명 복호화 실패 등)의 코드는 [통합 관리 「연결 테스트」](CLE-INT-MANAGE.md#연결-테스트) 가 정한다.
 
-**이미 저장된 통합의 자격 증명 교체**: `POST /api/integrations/:id/rotate` 는 새 값으로 연결 테스트를 먼저 돌려 통과했을 때만 저장한다. 테스트가 실패하면 저장하지 않고 400 `INTEGRATION_TEST_FAILED` 에러 봉투로 거절한다. 결과 객체가 아니다. 테스트 결과의 `message` 와 `code` 를 싣는 자리는 [통합 관리 「에러 코드」](CLE-INT-MANAGE.md#에러-코드) 가 정한다. 신규 등록 미리보기인 `preview-test` 와 다른 경로다.
+**이미 저장된 통합의 자격 증명 교체**: `POST /api/integrations/:id/rotate` 도 새 값으로 같은 테스트를 먼저 돌린다. 실패하면 저장하지 않고 400 으로 거절한다([통합 관리 「에러 코드」](CLE-INT-MANAGE.md#에러-코드)).
 
 ## 도구 목록 조회
 
@@ -147,15 +160,17 @@ AI 에이전트 노드 실행 1회가 MCP 세션 1회다. 노드 실행이 시�
 - 편집자 이상만 부른다. 볼 수 없는 통합(없는 통합, 다른 워크스페이스의 통합, 남의 개인 통합)은 상세 조회와 같이 404 다.
 - 호출 빈도는 연결 테스트와 같다([요청 빈도 제한](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한)).
 - 연결 테스트와 같은 길로 URL 검증과 SSRF 차단을 거쳐 연결한 뒤 `tools/list` 를 `nextCursor` 를 따라 읽고 세션을 닫는다. 도구는 부르지 않는다. 결과를 저장하지 않는다.
-- 도구 500개나 20쪽에서 멈춘다. 남은 도구가 있으면 `truncated` 가 `true` 다.
+- 도구 500개나 20쪽, 또는 [읽기 한도](#응답-읽기-한도)에서 멈춘다. 남은 도구가 있으면 `truncated` 가 `true` 다. 한 쪽이 혼자 읽기 한도를 넘으면 실패다.
 - 연결부터 마지막 쪽까지 전체를 `MCP_CALL_TIMEOUT_MS`(기본 30초)로 묶는다. [단계마다의 한도](#타임아웃)와 따로 걸리고 넘으면 `MCP_TIMEOUT` 이다.
 
 ```json
 {
-  "items": [
-    { "name": "create_ticket", "title": "티켓 만들기", "description": "…", "inputSchema": { "type": "object" } }
-  ],
-  "truncated": false
+  "data": {
+    "items": [
+      { "name": "create_ticket", "title": "티켓 만들기", "description": "…", "inputSchema": { "type": "object" } }
+    ],
+    "truncated": false
+  }
 }
 ```
 
@@ -170,7 +185,7 @@ AI 에이전트 노드 실행 1회가 MCP 세션 1회다. 노드 실행이 시�
 | 400 | `INTEGRATION_CREDENTIALS_UNREADABLE` | 저장된 자격 증명을 복호화하지 못했다 |
 | 400 | `MCP_HTTPS_REQUIRED` · `MCP_HOST_BLOCKED` | 등록한 URL 을 쓸 수 없다 |
 | 400 | `MCP_AUTH_FAILED` | 자격 증명이 없거나 형식이 틀리거나 서버가 거절했다 |
-| 502 | `MCP_CONNECT_FAILED` · `MCP_LIST_FAILED` · `MCP_TIMEOUT` | 서버에 닿지 못했거나 서버가 목록을 돌려주지 않았다 |
+| 502 | `MCP_CONNECT_FAILED` · `MCP_LIST_FAILED` · `MCP_TIMEOUT` · `MCP_READ_LIMIT_EXCEEDED` | 서버에 닿지 못했거나 서버가 쓸 수 있는 목록을 돌려주지 않았다 |
 
 - 연결 테스트와 같이 활동 로그를 남기지 않고 통합 상태도 바꾸지 않는다. 동시에 도는 수의 상한도 연결 테스트와 함께 쓴다.
 
@@ -188,7 +203,24 @@ AI 에이전트 노드 실행 1회가 MCP 세션 1회다. 노드 실행이 시�
 - 상대 서버 쪽 실패는 502 다([HTTP API 규약](../CLE-API/CLE-API-CONV.md#규칙) 규칙 11). `MCP_AUTH_FAILED` 는 400 이다. 사용자가 저장한 자격 증명을 고쳐야 풀리기 때문이다. 서버의 401 · 403 을 이 코드로 내는 것도 같은 이유다. 연결 테스트가 내는 코드는 바꾸지 않았다. 채팅 채널의 [`BOT_TOKEN_INVALID`](../CLE-CHAT/CLE-CHAT-CORE-TOKEN.md) 와 기준이 같다.
 - 자격 증명 교체는 연결 테스트가 어떤 이유로 실패해도 [400](CLE-INT-MANAGE-RUN.md#자격-증명-교체의-연결-테스트-실패는-400-이다)이다. 그쪽은 저장을 거절하는 응답이라 그대로 둔다.
 - 기각: 모두 400 으로 답하는 안. 화면이 고칠 수 있는 설정 문제와 잠시 뒤 다시 해 볼 서버 장애를 상태 코드로 가르지 못한다.
-- 쪽마다 한도가 있어도 20쪽이면 몇 분이 걸린다. 연결 테스트와 나눠 쓰는 자리를 오래 잡지 않게 전체 한도를 둔다. 값은 `MCP_CALL_TIMEOUT_MS` 를 함께 쓰고 새 환경 변수를 만들지 않았다.
+- 쪽마다 한도가 있어도 20쪽이면 몇 분이 걸린다. 그동안 편집 화면이 기다리지 않게 전체 한도를 둔다. 값은 `MCP_CALL_TIMEOUT_MS` 를 함께 쓰고 새 환경 변수를 만들지 않았다.
+
+### 응답을 읽는 단계에도 한도를 둔다
+
+결정일: 2026-12-26
+
+`MCP_MAX_RESPONSE_BYTES` 는 다 읽은 결과의 크기를 본다. 그래서 큰 응답은 버려질 것이어도 메모리에 모두 올라왔다. NERV Task `CLE-T-D5AEF6` 에서 읽는 단계의 한도를 더했다.
+
+- 새 환경 변수로 나눴다. 기각: `MCP_MAX_RESPONSE_BYTES` 에서 바로 끊는 안. AI 에이전트의 미리보기가 사라지고 100KB 를 넘는 도구 목록도 읽지 못한다.
+- 기본값 5MB 는 도구 규격이 많은 서버의 목록을 받을 만큼 크게 잡은 값이다. 실제 서버에서 재어 고른 값은 아니다.
+- 스트림은 메시지마다 센다. 기각: 연결에서 받은 양을 모두 더하는 안. 오래 열린 스트림이 정상인데도 끊긴다.
+- 세션은 닫지 않는다. AI 에이전트 노드는 같은 세션으로 다른 도구를 계속 부른다.
+
+### 동시 connect 상한은 프로세스마다 센다
+
+결정일: 2026-12-26
+
+전에는 「워크스페이스 단위」 로 적었다. 코드는 백엔드 프로세스의 상한 하나로 세므로 본문을 코드에 맞췄다. 워크스페이스끼리 나누지 않아서 한 워크스페이스가 연결을 몰아 열면 다른 워크스페이스도 기다린다.
 
 ### stdio transport 를 지원하지 않는다
 
@@ -206,9 +238,6 @@ AI 에이전트 노드 실행 1회가 MCP 세션 1회다. 노드 실행이 시�
 
 - 그때까지 MCP 가드는 점 표기(`::ffff:127.0.0.1`)만 보는 정규식으로 IPv4-mapped 를 판정했다. 그러나 Node 의 `URL` 은 hostname 을 `[::ffff:7f00:1]` 같은 16진 표기로 바꿔 돌려준다. 그래서 그 정규식은 한 번도 맞지 않았고 loopback · 메타데이터 주소가 통과했다.
 - 판정 범위는 IPv4-mapped · IPv4-compatible · SIIT · NAT64 `/96` 넷이다. 6to4 와 NAT64 local-use prefix 는 이때 판정하지 않았고, 2026-11-20 에 대역표를 합치면서 판정하게 됐다([대역표를 SSRF 가드 넷이 함께 쓴다](#대역표를-ssrf-가드-넷이-함께-쓴다)). 근거는 [알림 웹훅 Rationale 「IPv4 를 품은 IPv6 리터럴을 품은 IPv4 로 판정한다」](../CLE-IX/CLE-EIA-NOTIFY-SSRF.md#ipv4-를-품은-ipv6-리터럴을-품은-ipv4-로-판정한다) 에 있다. IPv4-mapped 만 판정하는 안은 기각했다. NAT64 망에서는 다른 표기로도 사설 IPv4 에 닿을 수 있기 때문이다.
-- 그때 두 가드는 IPv6 리터럴 정규화(`normalizeIpv6Literal`)와 품은 IPv4 추출(`embeddedIpv4FromIpv6`)만 같이 쓰고 대역표는 따로 두었다. 2026-11-20 에 대역표까지 한 모듈로 모았다([대역표를 SSRF 가드 넷이 함께 쓴다](#대역표를-ssrf-가드-넷이-함께-쓴다)).
-- 그때 HTTP Request 노드 가드는 IPv4-mapped 만 판정했다. 이 범위도 2026-11-20 에 같은 대역표로 맞췄다.
-- 본문 「자격 증명과 URL 검증」 2항에 더한 `localhost` · CGNAT · `0.0.0.0/8` · `::` 는 구현이 이미 막던 대역이다. 본문을 구현에 맞췄다.
 - 이 헬퍼는 환경 변수를 읽지 않는다. MCP 의 우회 수단은 `MCP_ALLOW_INSECURE_URL` 뿐이다.
 
 ### 호스트 이름은 연결 직전에 해석해 주소를 검사한다
@@ -217,7 +246,7 @@ AI 에이전트 노드 실행 1회가 MCP 세션 1회다. 노드 실행이 시�
 
 외부 MCP 서버 URL 의 호스트 이름을 connect 직전에 DNS 로 해석하고, 돌아온 주소를 리터럴과 같은 판정으로 검사한다. 작업은 NERV Task `CLE-T-RAPNHB` 다.
 
-- 그때까지 본문 3항은 «SDK 가 fetch 할 때 transport 가 같은 검증을 한 번 더 한다» 고 적었다. 그러나 SDK 의 Streamable HTTP transport 는 주소를 검사하지 않는다. 그래서 사설 주소로 풀리는 호스트 이름(예: `127.0.0.1` 을 돌려주는 공개 도메인)은 리터럴 검사를 통과해 그대로 연결됐다. 본문을 구현에 맞추는 안 대신 구현을 본문의 뜻에 맞췄다.
+- SDK 의 Streamable HTTP transport 는 주소를 검사하지 않는다. 그래서 사설 주소로 풀리는 호스트 이름(예: `127.0.0.1` 을 돌려주는 공개 도메인)은 리터럴 검사를 통과해 그대로 연결됐다. 기각: 본문을 구현에 맞춰 이 검사를 빼는 안.
 - 판정은 2항의 MCP 가드를 그대로 쓴다. IPv4 를 품은 IPv6 주소와 NAT64 도 리터럴과 같이 판정한다. HTTP Request 노드 가드(`assertSafeOutboundHostResolved`)를 가져다 쓰는 안은 기각했다. 그 가드는 `ALLOW_PRIVATE_HOST_TARGETS` 를 읽어 MCP 의 우회 수단이 둘이 된다. 그때는 판정 범위도 MCP 가드보다 좁았다(「IPv4 를 품은 IPv6 리터럴을 품은 IPv4 로 판정한다」).
 - 차단 message 는 리터럴 차단과 같게 호스트 이름만 싣는다. 연결 테스트는 차단 오류의 message 를 그대로 화면에 돌려주므로, 해석된 주소를 실으면 등록 화면이 내부 DNS 를 알아보는 통로가 된다. 호스트 이름은 등록하는 사람이 직접 넣은 값이라 돌려줘도 새로 드러나는 정보가 없다. HTTP Request 노드가 차단 message 를 한 문장으로 일반화한 결정(CLE-NODE-HTTP Rationale 「사설망 차단 메시지 일반화 (2026-07-05)」)과 다른 이유다. 그 결정이 가리려던 것은 해석된 IP 와 차단 사유다.
 - DNS 해석 실패는 막지 않고 넘긴다(fail-open). 해석되지 않는 호스트에는 연결도 되지 않으므로 SSRF 가 성립하지 않고, 실패는 connect 실패로 드러난다. HTTP Request 노드 가드의 구현(`assertSafeOutboundHostResolved`)도 해석 실패를 넘긴다.
@@ -268,9 +297,7 @@ NERV Task `CLE-T-DDN3MS` 의 변경이다. 그때까지 주소 차단(리터럴 
 근거는 다음과 같다.
 
 - **기능 결손이 아니다.** 참고 설계 스스로 «저장된 capabilities 는 힌트일 뿐, 실행 시점 재조회가 우선한다» 고 정했다. 어차피 다시 조회하므로 캐시가 없애는 것은 설정 화면 미리보기의 첫 렌더 지연뿐이다. 지금의 live `initialize` 경로([연결 테스트](#연결-테스트))는 오히려 늘 최신이라는 정확성 이점이 있다.
-- **최적화의 전제인 측정된 병목이 없다.** 2026-06-03 등재 뒤로 실사용 성능 불만이 나온 적이 없다. 측정 없는 선제 최적화는 이 문서가 stdio 미지원과 SSRF 우회 플래그에서 지켜 온 «비용 대비 실익» 판단과 어긋난다.
-- **비용이 국소적이지 않다.** 통합 자격 증명 JSONB 스키마 변경은 자격 증명 저장 경로 전반에 걸친 인프라 변경이다. 여기에 캐시 무효화(서버 쪽 도구 목록 변경 감지)라는 새 문제가 더해진다. 힌트 성격의 최적화가 치를 값이 아니다.
+- **최적화의 전제인 측정된 병목이 없다.** 2026-06-03 등재 뒤로 실사용 성능 불만이 나온 적이 없다.
+- **비용이 국소적이지 않다.** 통합 자격 증명 JSONB 스키마 변경은 자격 증명 저장 경로 전반에 걸친 인프라 변경이다. 여기에 캐시 무효화(서버 쪽 도구 목록 변경 감지)라는 새 문제가 더해진다.
 
-**재개 조건**: 설정 화면 미리보기의 live `initialize` 지연이 실측으로 문제가 되면(예: 대형 카탈로그 서버에서 체감 지연) 새 plan 으로 다시 제안한다. 그때는 자격 증명 JSONB 확장만이 선택지가 아니므로 별도 캐시 테이블 + TTL, 노출 도구 목록 기반 지연 로딩 같은 대안도 함께 평가한다. 즉 이 결정은 캐시라는 아이디어를 영구히 버린 것이 아니라 지금 근거로는 이 구현 형태를 채택하지 않는다는 뜻이다.
-
-**표기 선례**: 절 단위 비채택 표기(인라인 표시 + 전용 `R-wontdo-*` Rationale 절)는 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)의 `R-wontdo-rawws-rest`(2026-07-08)가 세운 방식을 따른다.
+**재개 조건**: 설정 화면 미리보기의 live `initialize` 지연이 실측으로 문제가 되면(예: 대형 카탈로그 서버에서 체감 지연) 새 plan 으로 다시 제안한다. 그때는 자격 증명 JSONB 확장만이 선택지가 아니므로 별도 캐시 테이블 + TTL, 노출 도구 목록 기반 지연 로딩 같은 대안도 함께 평가한다.
