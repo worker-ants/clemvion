@@ -6776,6 +6776,22 @@ export class ExecutionEngineService
   }
 
   /**
+   * 대기하려는 노드가 입력을 기다릴 수 없는 자리에 있으면 던진다. 결과를 기다리는 자식 실행을 먼저 본다. 본문 · 분기의
+   * 에러 처리 정책이 이 끝을 바꾸지 못한다(CLE-EXEC-AWAIT). 호출부의 `catch` 가 자식 실행의 신호면 노드 행을 `skipped` 로
+   * 닫고, 본문 · 분기의 에러면 에러 정책으로 마감한다.
+   */
+  private assertInputWaitAllowed(
+    node: Node,
+    context: ExecutionContext,
+    inputWaitForbiddenBy: InputWaitForbiddenBy | undefined,
+  ): void {
+    if (context._calledForResult) throw new CalledExecutionInputWaitSignal();
+    if (inputWaitForbiddenBy) {
+      throw forbiddenInputWaitError(node, inputWaitForbiddenBy);
+    }
+  }
+
+  /**
    * 단일 노드의 핸들러를 실행하고 결과를 컨텍스트 / DB / WS 로 전파한다.
    *
    * 책임 (`runExecution` / `executeInline` / `executeContainerBody` 가 호출):
@@ -6876,17 +6892,11 @@ export class ExecutionEngineService
       // 입력을 기다릴 수 없는 자리면 종류만 보고 대기를 알 수 있는 노드는 핸들러를 부르기 전에 막는다. 나머지는 아래에서
       // 핸들러가 돌려준 `status` 를 본다.
       const inputWaitForbiddenBy = options?.inputWaitForbiddenBy;
-      const isBlockingKind =
+      if (
         (context._calledForResult || inputWaitForbiddenBy) &&
-        this.handlerRegistry.getMetadata(node.type).kind === 'blocking';
-      // 결과를 기다리는 자식 실행이 먼저다. 본문 · 분기의 에러 처리 정책이 이 끝을 바꾸지 못한다(CLE-EXEC-AWAIT).
-      if (isBlockingKind && context._calledForResult) {
-        // noinspection ExceptionCaughtLocallyJS — 아래 catch 가 행을 `skipped` 로 닫는다.
-        throw new CalledExecutionInputWaitSignal();
-      }
-      if (isBlockingKind && inputWaitForbiddenBy) {
-        // noinspection ExceptionCaughtLocallyJS — 아래 catch 의 에러 정책이 행을 마감한다.
-        throw forbiddenInputWaitError(node, inputWaitForbiddenBy);
+        this.handlerRegistry.getMetadata(node.type).kind === 'blocking'
+      ) {
+        this.assertInputWaitAllowed(node, context, inputWaitForbiddenBy);
       }
 
       // Validate config
@@ -6994,13 +7004,8 @@ export class ExecutionEngineService
         typeof output === 'object' &&
         (output as Record<string, unknown>).status === 'waiting_for_input';
       // 대기 출력을 캐시와 행에 남기기 전에 막는다.
-      if (isBlocking && context._calledForResult) {
-        // noinspection ExceptionCaughtLocallyJS — 아래 catch 가 행을 `skipped` 로 닫는다.
-        throw new CalledExecutionInputWaitSignal();
-      }
-      if (isBlocking && inputWaitForbiddenBy) {
-        // noinspection ExceptionCaughtLocallyJS — 아래 catch 의 에러 정책이 행을 마감한다.
-        throw forbiddenInputWaitError(node, inputWaitForbiddenBy);
+      if (isBlocking) {
+        this.assertInputWaitAllowed(node, context, inputWaitForbiddenBy);
       }
       if (isBlocking && options?.endsBodyOnInputWait) {
         // noinspection ExceptionCaughtLocallyJS — 아래 catch 가 행을 `skipped` 로 닫는다.
