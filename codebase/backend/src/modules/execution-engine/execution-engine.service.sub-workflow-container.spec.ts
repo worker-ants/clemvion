@@ -343,6 +343,41 @@ describe('컨테이너 본문 · 병렬 분기에서 부른 서브 워크플로�
     );
   });
 
+  it('본문 안쪽 ForEach 가 끝난 뒤에 부른 서브 워크플로우는 바깥 ForEach 이름으로 막는다', async () => {
+    const outer = forEachGraph('stop');
+    await run({
+      [workflowId]: {
+        nodes: [
+          ...outer.nodes,
+          graphNode(
+            'inner',
+            'foreach',
+            { arrayField: 'items', errorPolicy: 'stop' },
+            { label: '안쪽', containerId: 'box' },
+          ),
+          graphNode('list', 'src', {}, { containerId: 'box' }),
+          graphNode('leaf', 'src', {}, { containerId: 'inner' }),
+        ],
+        edges: [
+          ...outer.edges.filter((e) => e.targetNodeId !== 'call'),
+          graphEdge('box', 'body', 'list'),
+          graphEdge('list', 'out', 'inner'),
+          graphEdge('inner', 'body', 'leaf'),
+          graphEdge('leaf', 'out', 'inner', { targetPort: 'emit' }),
+          graphEdge('inner', 'done', 'call'),
+        ],
+      },
+      [SUB_WF]: waitingGraph(),
+    });
+
+    expect(nodeEvents(NodeEventType.NODE_COMPLETED, 'inner')).toHaveLength(1);
+    expectNoWaitLeft();
+    const [failedWait] = nodeEvents(NodeEventType.NODE_FAILED, 'w');
+    expect(failedWait.error).toEqual(
+      expect.stringMatching(/^CONTAINER_INVALID_CHILD: .*"바깥"/),
+    );
+  });
+
   // 본문은 워커가 새 맥락에서 돌린다. 거기서 기다리는 동작은 REQ-BGRUN-010 이 정한다.
   it('부른 서브 워크플로우 안 Background 의 본문은 이 규칙으로 막지 않는다', async () => {
     handlerRegistry.register('background', new BackgroundHandler(), {

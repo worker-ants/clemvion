@@ -27,7 +27,7 @@ const EXPECTED_WRITE_SITES = [
   'execution-engine.service.ts replayCrashedAiTurn setNodeOutputs',
   'execution-engine.service.ts restoreStoredNodeOutput setNodeOutputs',
   'form-interaction.service.ts processFormResumeTurn setNodeOutputs',
-  'retry-turn.service.ts applyRetryLastTurn seedNodeOutput',
+  'retry-turn.service.ts prepareRetryContext seedNodeOutput',
 ];
 
 const WRITE_METHODS = new Set(['setNodeOutputs', 'seedNodeOutput']);

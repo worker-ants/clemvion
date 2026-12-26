@@ -190,7 +190,7 @@ export class Execution {
   //   재진입(executeInline 재호출)해 최내층 waiting 노드까지 도달한다. 컨테이너 body
   //   blocking 은 §3.2 금지라 선형 스택만(iteration/branch 상태 없음). NULL = top-level
   //   park(중첩 깊이 0) / park 한 적 없는 실행 / 배포 이전 row → rehydration 은 단일
-  //   레벨로 재개. conversation_thread(V084)·user_variables(V085) 동일 패턴 — API DTO
+  //   레벨로 재개. 실행이 종결 상태로 바뀔 때도 비운다(`updateExecutionStatus`). conversation_thread(V084)·user_variables(V085) 동일 패턴 — API DTO
   //   미포함(whitelist 매핑이라 자동 배제).
   //   spec: 4-execution-engine §6.2/§7.5/§Rationale(D6), 1-data-model §2.13.
   @Column({ name: 'resume_call_stack', type: 'jsonb', nullable: true })

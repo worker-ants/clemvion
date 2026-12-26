@@ -38,7 +38,14 @@ import {
   ExecutionCancelledError,
   InvalidExecutionStateError,
   RetryLastTurnError,
+  toExecutionErrorRecord,
 } from './workflow-errors';
+import {
+  callPathFrames,
+  resolveCallPath,
+  type NodeRow,
+  type ParentChain,
+} from './retry-call-path';
 import { AiTurnOrchestrator } from './ai-turn-orchestrator.service';
 import {
   ENGINE_DRIVER,
@@ -75,13 +82,15 @@ const RETRY_STATE_PARAMS = { [RETRY_STATE_PARAM]: RETRY_STATE_KEY } as const;
  */
 export const RETRY_LAST_TURN_DELIVERY_CLAIM = 'retry-self-claim' as const;
 
-/** 서브 워크플로우를 부르는 노드의 종류(`workflow.schema.ts` 의 `type`) */
-const WORKFLOW_NODE_TYPE = 'workflow';
-
-/** 노드 실행 행과 그 노드 정의 */
-interface NodeRow {
-  row: NodeExecution;
-  node: Node;
+/**
+ * 이 배달로는 재진입하지 않는다는 판정(`admitReentry`). `message` 는 새 행의 에러 메시지가 되어 REST · WS 로 나가므로
+ * 고정 문자열만 쓴다.
+ */
+class ReentryRejectedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ReentryRejectedError';
+  }
 }
 
 /** 재진입해도 되는 재시도가 쓰는 값(`admitReentry`) */
@@ -91,7 +100,7 @@ interface AdmittedReentry {
   outOfScopePort: OutOfScopePortFields;
   /**
    * 재시도할 노드가 든 서브 워크플로우를 부른 호출 노드와 그 옛 행. 맨 바깥 호출부터다. 맨 바깥 그래프의 노드면 비어
-   * 있다(`loadCallPath`).
+   * 있다(`resolveCallPath`).
    */
   callPath: NodeRow[];
 }
@@ -364,16 +373,18 @@ export class RetryTurnService {
    *      형제 재시도 가운데 하나만 들여보낸다. 이 조건부 UPDATE 가 실행의 옛 실패
    *      필드(error · finishedAt · durationMs)를 DB 에서 비우고, 비운 finished_at
    *      이 claim 표시가 된다(CLE-T-T9HZX7). 두 확인 사이에 서브 워크플로우 호출
-   *      경로를 읽고(`loadCallPath`), SOP 에이전트 노드면 그래프를 읽어
+   *      경로를 읽고(`resolveCallPath`), SOP 에이전트 노드면 그래프를 읽어
    *      `out_of_scope` 포트의 연결 여부도 구한다(CLE-T-HBTKJ5).
    *      거절된 배달은 새 행을 `failed` 로 마감하고 `node.failed` 를 낸다.
    *      여기까지(`admitReentry`) 예외가 나도 같다. 실행은 건드리지 않는다.
+   *      3 · 4 는 `prepareRetryContext` 가 한다.
    *   3. ExecutionContext 확보 (`rehydrateContext` 재사용 — live 면 그대로).
    *      서브 워크플로우 안의 노드면 호출 노드마다 새 RUNNING 행을 만든다
    *      (`openCallRows`). 옛 `failed` 행은 그대로 둔다(CLE-T-AMTCYH).
    *   4. `_retryState` → `_resumeState` shape 변환 후 nodeOutputCache /
    *      structuredOutputCache 에 주입.
-   *   5. NODE_STARTED (spawn 된 row) emit. Execution FAILED → RUNNING 전이는
+   *   5. NODE_STARTED emit. 호출 노드의 새 행부터 바깥 → 안쪽 순서로 내고 spawn 된
+   *      row 를 마지막에 낸다. Execution FAILED → RUNNING 전이는
    *      `finalizeAiNode` 의 COMPLETED 분기가 담당 (W4: JSDoc 정합).
    *   6. `processAiResumeTurn`(AiTurnOrchestrator 경유)으로 마지막 user
    *      message replay(initialAction = `ai_message`) 를 단발 처리 →
@@ -435,43 +446,18 @@ export class RetryTurnService {
 
     const admitted = await this.admitReentry(executionId, spawnedRow);
     if (!admitted) return;
-    const { execution, node, outOfScopePort, callPath } = admitted;
+    const { execution, node, callPath } = admitted;
     // 이 재시도가 만든 호출 노드 행. 도중에 예외가 나도 catch 가 닫을 수 있게 만들 때마다 넣는다.
     const callRows: NodeRow[] = [];
 
     try {
-      // ExecutionContext — live 면 재사용, 아니면 rehydrate (다른 인스턴스 / 재시작).
-      // rehydrateContext 는 waiting node 의 outputData 도 seed 하나, retry 의 spawn
-      // row 는 RUNNING (inputData seeded) 이므로 별도로 _resumeState 를 주입한다.
-      const context = await this.driver.rehydrateContext(execution, spawnedRow);
-      await this.openCallRows(spawnedRow, callPath, callRows);
-      // 새 행의 부모가 이 턴의 부모다. rehydrate 한 context 에는 부모가 없고 live context 에는 마지막에 돈 노드의 값이 있다.
-      context.parentNodeExecutionId =
-        spawnedRow.parentNodeExecutionId ?? undefined;
-
-      // W6/W7/W13 — `_retryState` → `_resumeState` shape 복원 + replay initialAction
-      // 도출은 `buildRetryReentryState` 로 분리 (SRP). 본 메서드는 orchestration
-      // (검증 / context rehydrate / emit / loop 구동 / Execution 마감) 만 담당.
-      const { resumeState, initialAction } = this.driver.buildRetryReentryState(
-        execution,
-        node,
-        context,
-        retryState,
-        // #501 회귀 — 재시도 턴의 통합 usage-log attribution 을 위해 spawn 된
-        // RUNNING NodeExecution row id 를 재구성 state 에 재주입한다 (checkpoint 미영속).
-        { nodeExecutionId: spawnedRow.id, ...outOfScopePort },
-      );
-      // nodeOutputCache 에 `{ _resumeState }` envelope 주입 (handleAiMessageTurn /
-      // finalizeAiNode 가 읽는다). structuredOutputCache 도 seed 해 finalize 가
-      // 종료 turn 의 canonical shape 을 가질 수 있게 한다. 재시도 턴이 끝나면
-      // finalize 가 두 캐시를 다시 쓴다.
-      this.contextService.seedNodeOutput(
-        this.driver.contextKeyOf(context),
-        node.id,
-        {
-          _resumeState: resumeState,
-        },
-      );
+      const { context, resumeState, initialAction } =
+        await this.prepareRetryContext(
+          admitted,
+          spawnedRow,
+          retryState,
+          callRows,
+        );
 
       // NODE_STARTED (spawn 된 row) emit. Execution status 전이는 finalizeAiNode 가
       // 담당한다 — 성공 종결 시 COMPLETED 분기가 FAILED → RUNNING (state-machine.ts
@@ -546,15 +532,18 @@ export class RetryTurnService {
     spawnedRow: NodeExecution,
   ): Promise<AdmittedReentry | null> {
     let node: Node | null = null;
-    // 예외가 났을 때 새 행의 에러 메시지에 적을 단계.
-    let failure = 'execution or node could not be loaded';
     try {
       // INFO#4 / W3 — execution + node 조회를 병렬화 (W18) 하고, 각 not-found 에서
       // spawn 된 RUNNING row 를 FAILED 로 마감해 zombie row 방지.
-      const [execution, foundNode] = await Promise.all([
-        this.executionRepository.findOneBy({ id: executionId }),
-        this.nodeRepository.findOneBy({ id: spawnedRow.nodeId }),
-      ]);
+      const [execution, foundNode] = await this.admissionStep(
+        executionId,
+        'execution or node could not be loaded',
+        () =>
+          Promise.all([
+            this.executionRepository.findOneBy({ id: executionId }),
+            this.nodeRepository.findOneBy({ id: spawnedRow.nodeId }),
+          ]),
+      );
       node = foundNode;
       if (!execution) {
         await this.markSpawnedRowFailed(
@@ -564,7 +553,7 @@ export class RetryTurnService {
         );
         return null;
       }
-      if (!node) {
+      if (!foundNode) {
         await this.markSpawnedRowFailed(
           spawnedRow,
           `applyRetryLastTurn: node ${spawnedRow.nodeId} not found`,
@@ -580,43 +569,42 @@ export class RetryTurnService {
       // 전이지만 마감한 새 행의 node.failed 는 낸다(CLE-T-T9HZX7). 명령 ack 는 이미
       // 성공으로 나갔으므로 클라이언트는 이 이벤트로 거절을 안다.
       if (execution.status !== ExecutionStatus.FAILED) {
-        await this.rejectReentry(
-          executionId,
-          spawnedRow,
-          node,
+        throw new ReentryRejectedError(
           'Retry re-entry rejected: execution is no longer failed',
         );
-        return null;
       }
       // SOP 에이전트 노드는 다시 돌리는 턴에도 `out_of_scope` 포트의 연결 여부가 필요하다. 실행 claim 은 `finishedAt` 을
       // 비우므로, 그래프를 읽지 못해도 실행 행이 그대로 남게 claim 보다 먼저 읽는다.
-      failure = 'workflow graph could not be loaded';
-      const outOfScopePort = await this.loadOutOfScopePort(node);
+      const outOfScopePort = await this.admissionStep(
+        executionId,
+        'workflow graph could not be loaded',
+        () => this.loadOutOfScopePort(foundNode),
+      );
       // 이어 갈 수 없는 재시도는 턴을 돌리지 않는다. 실행 행이 그대로 남게 이것도 claim 보다 먼저 본다.
-      failure = 'call path could not be loaded';
-      const callPath = await this.loadCallPath(execution, spawnedRow, node);
+      const parentChain = await this.admissionStep(
+        executionId,
+        'call path could not be loaded',
+        () => this.loadParentChain(spawnedRow),
+      );
+      const callPath = resolveCallPath(execution, foundNode, parentChain);
       if (!callPath) {
-        await this.rejectReentry(
-          executionId,
-          spawnedRow,
-          node,
+        throw new ReentryRejectedError(
           'Retry re-entry rejected: the sub-workflow call path of this node cannot be resumed',
         );
-        return null;
       }
       // CLE-T-T9HZX7 — 배달 claim 은 행마다 따로라 같은 실행의 형제 재시도(서로 다른
       // 노드 실행 행)는 둘 다 여기까지 온다. 실행 행의 조건부 UPDATE 로 하나만
       // 들여보낸다. 진 쪽은 context 를 만들기 전에 끝내야 한다. 만들면 `finally` 의
       // deleteContext 가 이긴 쪽 턴의 context 를 지운다.
-      failure = 'execution could not be claimed';
-      if (!(await this.claimFailedExecution(executionId))) {
-        await this.rejectReentry(
-          executionId,
-          spawnedRow,
-          node,
+      const claimed = await this.admissionStep(
+        executionId,
+        'execution could not be claimed',
+        () => this.claimFailedExecution(executionId),
+      );
+      if (!claimed) {
+        throw new ReentryRejectedError(
           'Retry re-entry rejected: another retry of this execution is running',
         );
-        return null;
       }
       // CLE-T-DJ3VC8 — 앞선 실패의 error · finishedAt · durationMs 를 엔티티에서도
       // 비운다. DB 는 위 claim 이 이미 비웠다. 재진입 턴 끝 전이와 재실패 마감이
@@ -626,88 +614,112 @@ export class RetryTurnService {
       execution.error = null;
       execution.finishedAt = null;
       execution.durationMs = null;
-      return { execution, node, outOfScopePort, callPath };
+      return { execution, node: foundNode, outOfScopePort, callPath };
     } catch (err: unknown) {
-      this.logger.error(
-        `applyRetryLastTurn: ${failure} (execution=${executionId}): ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-      );
-      await this.rejectReentry(
-        executionId,
-        spawnedRow,
-        node,
-        `Retry re-entry failed: ${failure}`,
-      );
+      const rejection =
+        err instanceof ReentryRejectedError
+          ? err
+          : this.reentryFailure(executionId, 'unexpected error', err);
+      await this.closeRowIfRunning(spawnedRow, node, executionId, rejection);
       return null;
     }
   }
 
-  /** 재진입하지 않는 배달의 새 행을 마감한다. */
-  private async rejectReentry(
+  /** 재진입 준비 한 단계. 예외가 나면 원인은 로그에만 남기고 어느 단계인지만 적은 거절로 바꾼다. */
+  private async admissionStep<T>(
     executionId: string,
-    spawnedRow: NodeExecution,
-    node: Node | null,
-    reason: string,
-  ): Promise<void> {
-    await this.closeRowIfRunning(
-      spawnedRow,
-      node,
-      executionId,
-      new Error(reason),
+    failure: string,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await run();
+    } catch (err: unknown) {
+      throw this.reentryFailure(executionId, failure, err);
+    }
+  }
+
+  private reentryFailure(
+    executionId: string,
+    failure: string,
+    cause: unknown,
+  ): ReentryRejectedError {
+    this.logger.error(
+      `applyRetryLastTurn: ${failure} (execution=${executionId}): ${
+        cause instanceof Error ? cause.message : String(cause)
+      }`,
     );
+    return new ReentryRejectedError(`Retry re-entry failed: ${failure}`);
   }
 
   /**
-   * 재시도할 노드가 든 서브 워크플로우를 부른 호출 노드들을 바깥부터 돌려준다. 맨 바깥 그래프의 노드면 빈 배열이고,
-   * 이어 갈 수 없으면 null 이다.
-   *
-   * 새 행에서 부모 행을 따라 올라간다. `Execution.resumeCallStack` 은 쓰지 않는다. 엔진이 실행을 마감할 때 비운다.
-   *
-   * 맨 바깥 그래프로 보는 것은 부모 사슬에 Workflow 노드가 없고 노드가 실행의 워크플로우에 있을 때다. 부모가 Parallel ·
-   * Background 노드인 행도 여기 든다. 재귀 호출이면 서브 워크플로우 안의 노드도 실행의 워크플로우에 있으므로 노드의
-   * 워크플로우만으로 판정하지 않는다.
-   *
-   * 그 밖에는 사슬이 모두 컨테이너 밖의 Workflow 노드여야 이어 갈 수 있다. 컨테이너 회차나 병렬 분기 한가운데로는 다시
-   * 들어갈 수 없다. 그 자리의 노드는 입력을 기다리지 못해 `_retryState` 가 남지 않으므로
-   * (`ExecutionContext._inputWaitForbiddenBy`) 이 규칙이 생기기 전의 행만 여기서 거절된다.
+   * 재시도할 턴에 들어갈 준비를 한다. context 를 되살리고 호출 노드의 새 행을 만들고 `_retryState` 로 재개 상태를 짠다.
+   * 만든 호출 노드 행은 `callRows` 에 바로 들어가므로 도중에 던져도 호출부가 닫을 수 있다.
    */
-  private async loadCallPath(
-    execution: Execution,
+  private async prepareRetryContext(
+    { execution, node, outOfScopePort, callPath }: AdmittedReentry,
     spawnedRow: NodeExecution,
-    node: Node,
-  ): Promise<NodeRow[] | null> {
-    const callPath: NodeRow[] = [];
-    let resumable = !node.containerId;
+    retryState: RetryState,
+    callRows: NodeRow[],
+  ) {
+    // ExecutionContext — live 면 재사용, 아니면 rehydrate (다른 인스턴스 / 재시작).
+    // rehydrateContext 는 waiting node 의 outputData 도 seed 하나, retry 의 spawn
+    // row 는 RUNNING (inputData seeded) 이므로 별도로 _resumeState 를 주입한다.
+    const context = await this.driver.rehydrateContext(execution, spawnedRow);
+    await this.openCallRows(spawnedRow, callPath, callRows);
+    // 새 행의 부모가 이 턴의 부모다. rehydrate 한 context 에는 부모가 없고 live context 에는 마지막에 돈 노드의 값이 있다.
+    context.parentNodeExecutionId =
+      spawnedRow.parentNodeExecutionId ?? undefined;
+
+    // W6/W7/W13 — `_retryState` → `_resumeState` shape 복원 + replay initialAction
+    // 도출은 `buildRetryReentryState` 로 분리 (SRP).
+    const { resumeState, initialAction } = this.driver.buildRetryReentryState(
+      execution,
+      node,
+      context,
+      retryState,
+      // #501 회귀 — 재시도 턴의 통합 usage-log attribution 을 위해 spawn 된
+      // RUNNING NodeExecution row id 를 재구성 state 에 재주입한다 (checkpoint 미영속).
+      { nodeExecutionId: spawnedRow.id, ...outOfScopePort },
+    );
+    // nodeOutputCache 에 `{ _resumeState }` envelope 주입 (handleAiMessageTurn /
+    // finalizeAiNode 가 읽는다). structuredOutputCache 도 seed 해 finalize 가
+    // 종료 turn 의 canonical shape 을 가질 수 있게 한다. 재시도 턴이 끝나면
+    // finalize 가 두 캐시를 다시 쓴다.
+    this.contextService.seedNodeOutput(
+      this.driver.contextKeyOf(context),
+      node.id,
+      {
+        _resumeState: resumeState,
+      },
+    );
+    return { context, resumeState, initialAction };
+  }
+
+  /**
+   * 새 행에서 부모 행을 따라 올라가며 모은다. 재시도할 노드를 부른 호출 노드를 찾는 데 쓴다(`resolveCallPath`).
+   *
+   * `Execution.resumeCallStack` 은 쓰지 않는다. 엔진이 실행을 마감할 때 비운다.
+   */
+  private async loadParentChain(
+    spawnedRow: NodeExecution,
+  ): Promise<ParentChain> {
+    const parents: NodeRow[] = [];
     const seen = new Set<string>();
     let parentId = spawnedRow.parentNodeExecutionId;
     while (parentId) {
-      const row = seen.has(parentId)
-        ? null
-        : await this.nodeExecutionRepository.findOneBy({
-            id: parentId,
-            executionId: execution.id,
-          });
+      if (seen.has(parentId)) return { parents, complete: false };
       seen.add(parentId);
-      const caller =
+      const row = await this.nodeExecutionRepository.findOneBy({
+        id: parentId,
+        executionId: spawnedRow.executionId,
+      });
+      const node =
         row && (await this.nodeRepository.findOneBy({ id: row.nodeId }));
-      if (!caller) {
-        resumable = false;
-        break;
-      }
-      if (caller.type === WORKFLOW_NODE_TYPE) {
-        callPath.unshift({ row, node: caller });
-      }
-      if (caller.type !== WORKFLOW_NODE_TYPE || caller.containerId) {
-        resumable = false;
-      }
+      if (!node) return { parents, complete: false };
+      parents.unshift({ row, node });
       parentId = row.parentNodeExecutionId;
     }
-
-    const inTopGraph = node.workflowId === execution.workflowId;
-    if (callPath.length === 0) return inTopGraph ? [] : null;
-    if (callPath[0].node.workflowId !== execution.workflowId) return null;
-    return resumable ? callPath : null;
+    return { parents, complete: true };
   }
 
   /**
@@ -853,7 +865,7 @@ export class RetryTurnService {
    * 이 재시도가 만든 행이 아직 `running` 이면 마감한다. 재시도할 노드의 새 행과 호출 노드의 새 행(`openCallRows`)에
    * 쓴다. 부르는 때는 두 가지다.
    *
-   * - 재진입하지 않을 때(`rejectReentry`). 워커 진입에서 거절했거나(CLE-T-T9HZX7),
+   * - 재진입하지 않을 때(`admitReentry` 의 거절). 워커 진입에서 거절했거나(CLE-T-T9HZX7),
    *   그래프를 읽지 못했거나(CLE-T-HBTKJ5), 그 밖의 준비가 예외로 끝난 경우다
    *   (CLE-T-AMTCYH). 명령 ack 는 이미 성공으로 나갔으므로 클라이언트는 이
    *   `node.failed` 로 거절을 안다.
@@ -1280,12 +1292,7 @@ export class RetryTurnService {
   ): Promise<void> {
     const { node, spawnedRow, callPath, runTurn } = params;
     const result = await this.driver.driveCalledFrames(execution, context, {
-      // 호출 노드의 다음 칸이 부른 워크플로우다. 대기할 때 저장하는 호출 스택과 같은 모양이다(`executeInline`).
-      frames: callPath.map(({ node: caller }, i) => ({
-        workflowId: (callPath[i + 1]?.node ?? node).workflowId,
-        invokerNodeId: caller.id,
-        recursionDepth: execution.recursionDepth + i + 1,
-      })),
+      frames: callPathFrames(execution, node, callPath),
       node,
       nodeExec: spawnedRow,
       runTurn: async () => {
@@ -1513,14 +1520,13 @@ export class RetryTurnService {
     const finalStatus = isCancelled
       ? ExecutionStatus.CANCELLED
       : ExecutionStatus.FAILED;
-    const errMessage = error instanceof Error ? error.message : String(error);
     // ai-review W16 (2026-07-26) — 취소 시 execution.error 를 DB 에 저장하지 않는다.
     // WS emit 은 이미 `!isCancelled` 일 때만 error 를 포함해 안전한데(아래), DB 저장은
     // 무조건 이었다 — REST `GET /executions/:id` 로 내부 message 가 노출되고
     // `finalizeCancelledExecution`(runExecution/재개 경로, 취소 시 error 를 비움)과도
     // 불일치했다. 같은 판정(isCancelled)을 재사용해 두 경로를 일치시킨다.
     if (!isCancelled) {
-      execution.error = { message: errMessage };
+      execution.error = toExecutionErrorRecord(error);
     }
     execution.finishedAt = new Date();
     applyResolvedDuration(execution);

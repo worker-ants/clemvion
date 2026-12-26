@@ -261,6 +261,40 @@ export abstract class ExecutionInterruptedError extends Error {
 }
 
 /**
+ * 노드 핸들러가 런타임 실패를 `port: 'error'` 로 내보냈는데 그 에러 포트에 연결선이 없을 때 던지는 sentinel. 실행은
+ * Stop Workflow 정책처럼 실패로 끝난다. 실행을 마감하는 쪽이 `code` 를 `Execution.error` 에 남긴다
+ * ({@link toExecutionErrorRecord}).
+ */
+export class ErrorPortFallbackError extends Error {
+  /** 외부 Execution.error.code 로 직렬화 — FE/알림이 이 값으로 분기 가능. */
+  readonly code = 'ERROR_PORT_FALLBACK';
+  constructor(message: string) {
+    super(message);
+    this.name = 'ErrorPortFallbackError';
+  }
+}
+
+/**
+ * 실행을 `failed` 로 마감할 때 `Execution.error` 에 쓰는 값. 일반 마감(`finalizeFailedExecution`)과 마지막 턴 재시도의
+ * 마감(`RetryTurnService.failRetryExecution`)이 함께 쓴다.
+ *
+ * `code` 는 엔진이 던진 두 가지({@link ErrorPortFallbackError} · {@link ExecutionInterruptedError})에서만 옮긴다. 다른
+ * 에러에 우연히 있는 `code` 가 `Execution.error` 로 새지 않게 타입으로 좁힌다(ai-review side-effect WARNING).
+ */
+export function toExecutionErrorRecord(error: unknown): {
+  message: string;
+  code?: string;
+} {
+  return {
+    message: error instanceof Error ? error.message : String(error),
+    ...(error instanceof ErrorPortFallbackError ||
+    error instanceof ExecutionInterruptedError
+      ? { code: error.code }
+      : {}),
+  };
+}
+
+/**
  * 서브 워크플로우 호출을 지나가는 에러 중 **호출자가 자기 실패로 바꾸지 않고 그대로 두어야 하는 엔진 제어 신호**다.
  * park({@link ParkReleaseSignal}) · 사용자 실행 중지({@link ExecutionCancelledError}) ·
  * 서버 쪽 중단({@link ExecutionInterruptedError})이 있고, 각자 엔진이 따로 마감한다.

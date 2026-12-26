@@ -40,6 +40,8 @@ import {
   FormValidationError,
   isEngineControlSignal,
   isSubWorkflowPassThroughError,
+  ErrorPortFallbackError,
+  toExecutionErrorRecord,
 } from './workflow-errors';
 import { ServerAbortReason, serverInterruptionOf } from './server-abort';
 import {
@@ -474,22 +476,6 @@ interface ParallelBranchBodyOptions {
 }
 
 /**
- * 노드 핸들러가 런타임 실패를 `port: 'error'` 로 라우팅했으나 그 error 포트에
- * 연결된 엣지가 없을 때 던지는 sentinel. spec/5-system/3-error-handling.md §3.2
- * 동작 규칙: "error 포트에 엣지가 없으면 → ERROR_PORT_FALLBACK 에러 로깅 후
- * Stop Workflow 폴백". top-level catch 가 `code` 를 Execution.error 로 보존한다
- * (§1.4 의 엔진 레벨 코드).
- */
-class ErrorPortFallbackError extends Error {
-  /** 외부 Execution.error.code 로 직렬화 — FE/알림이 이 값으로 분기 가능. */
-  readonly code = 'ERROR_PORT_FALLBACK';
-  constructor(message: string) {
-    super(message);
-    this.name = 'ErrorPortFallbackError';
-  }
-}
-
-/**
  * 재개한 서브 워크플로우 frame 하나의 결과(`driveCalledFrames`). frame 이 실패하면 그 에러를 담아 바깥 frame 의
  * 호출 노드(Workflow 노드)로 넘긴다. 대기 없이 끝난 호출에서 `executeInline` 이 던진 에러를 `WorkflowHandler` 가
  * 받아 에러 포트로 보내는 자리와 같다(REQ-SUBWF-018).
@@ -501,7 +487,8 @@ type ResumedFrameOutcome =
 
 /**
  * 컨테이너 본문이나 병렬 분기에서 부른 서브 워크플로우 안의 노드가 입력을 기다리려 할 때의 에러. 본문 · 분기에 바로 놓인
- * 노드를 막는 에러(`executeContainerBody` · `executeParallelBranchBody`)와 접두사와 모양을 맞춘다.
+ * 노드를 막는 에러(`executeContainerBody` · `executeParallelBranchBody`)와 문장 모양을 맞춘다. 접두사는 병렬 분기 쪽만
+ * 같다. 컨테이너 본문에 바로 놓인 노드의 에러에는 접두사가 없다.
  */
 function forbiddenInputWaitError(
   node: Pick<Node, 'label' | 'type'>,
@@ -2889,7 +2876,7 @@ export class ExecutionEngineService
     if (frameResult.parked) return { parked: true, output: undefined };
 
     // 재시도 턴은 실행이 `failed` 인 채로 돌고, 턴이 다시 실패하면 상태도 그대로다. 바깥 frame 을 진행하기 전에 옮긴다.
-    // 대기 뒤 재개는 이미 `running` 이라 이 갈래에 들지 않는다.
+    // 대기 뒤 재개는 이미 `running` 이라 이 갈래에 들지 않는다. 옮기지 못했으면 그사이 실행이 취소됐다.
     if (
       savedExecution.status === ExecutionStatus.FAILED &&
       !(await this.updateExecutionStatus(
@@ -5644,16 +5631,7 @@ export class ExecutionEngineService
         error.stack,
       );
     }
-    savedExecution.error = {
-      message: errMessage,
-      // §1.4 — ErrorPortFallbackError 의 엔진 레벨 code 만 보존. 임의 Error 의 우발적 `.code`
-      // 가 Execution.error 로 누수되지 않도록 sentinel 타입으로 좁힌다 (ai-review side-effect WARNING).
-      // 서버 쪽 중단(시간 한도 · 안전 종료, ExecutionInterruptedError)도 동일 sentinel 경로.
-      ...(error instanceof ErrorPortFallbackError ||
-      error instanceof ExecutionInterruptedError
-        ? { code: error.code }
-        : {}),
-    };
+    savedExecution.error = toExecutionErrorRecord(error);
     savedExecution.finishedAt = new Date();
     applyResolvedDuration(savedExecution);
     // CRITICAL #1 — 형제 finalizeCancelledExecution 과 동일한 guarded 경로. DB 가
@@ -10018,8 +9996,7 @@ export class ExecutionEngineService
    * 이미 열린 트랜잭션 안에서 호출하면 같은 Execution 행을 두 커넥션이 잠그려 해
    * self-deadlock 이 된다.
    *
-   * **현재 스냅샷 (2026-08-30, 직접 호출부는 2026-12-26 에 `driveCalledFrames` 하나를 더했다. 부르는 두 곳
-   * `driveCallStackResume` · `RetryTurnService.resumeCallersAfterRetry` 모두 트랜잭션 밖이다)**: 호출부 **21곳**(이 파일 직접 12 + `EngineDriver` 경유 9)
+   * **현재 스냅샷 (2026-08-30, 직접 호출부는 2026-12-26 에 다시 셌다)**: 호출부 **21곳**(이 파일 직접 12 + `EngineDriver` 경유 9)
    * 과 backend `.transaction(` 블록 **36개**(모듈 안 9 + 밖 27 — 이 9는 **블록 수**라
    * 앞의 "경유 9곳" 과 무관한 집합이다)를 전수 대조한 결과
    * **트랜잭션 콜백 안에서 이 메서드를 부르는 경로는 없다.** 한계는 정적 분석이라는 것 —

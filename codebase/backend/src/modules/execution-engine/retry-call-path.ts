@@ -1,0 +1,68 @@
+import type { ResumeCallStackFrame } from '../../shared/execution-resume/resume-call-stack.types';
+import { NODE_TYPES } from '../../nodes/core/node-types.constants';
+import type { Execution } from '../executions/entities/execution.entity';
+import type { NodeExecution } from '../node-executions/entities/node-execution.entity';
+import type { Node } from '../nodes/entities/node.entity';
+
+/** 노드 실행 행과 그 노드 정의 */
+export interface NodeRow {
+  row: NodeExecution;
+  node: Node;
+}
+
+/** 재시도할 노드의 행에서 부모 행을 따라 올라가며 모은 것 */
+export interface ParentChain {
+  /** 바깥부터 */
+  parents: NodeRow[];
+  /** 부모가 없는 행까지 올라갔는지. 행이나 노드 정의가 없거나 사슬이 고리를 이루면 거기서 멈추고 `false` 다. */
+  complete: boolean;
+}
+
+const isWorkflowCall = ({ node }: NodeRow) => node.type === NODE_TYPES.WORKFLOW;
+
+/**
+ * 재시도할 노드가 든 서브 워크플로우를 부른 호출 노드들을 바깥부터 돌려준다. 맨 바깥 그래프의 노드면 빈 배열이고,
+ * 이어 갈 수 없으면 null 이다.
+ *
+ * 맨 바깥 그래프로 보는 것은 부모 사슬에 Workflow 노드가 없고 노드가 실행의 워크플로우에 있을 때다. 부모가 Parallel ·
+ * Background 노드인 행도 여기 든다. 재귀 호출이면 서브 워크플로우 안의 노드도 실행의 워크플로우에 있으므로 노드의
+ * 워크플로우만으로 판정하지 않는다.
+ *
+ * 그 밖에는 사슬이 모두 컨테이너 밖의 Workflow 노드여야 이어 갈 수 있다. 컨테이너 회차나 병렬 분기 한가운데로는 다시
+ * 들어갈 수 없다. 그 자리의 노드는 입력을 기다리지 못해 `_retryState` 가 남지 않으므로
+ * (`ExecutionContext._inputWaitForbiddenBy`) 이 규칙이 생기기 전의 행만 여기서 거절된다.
+ */
+export function resolveCallPath(
+  execution: Pick<Execution, 'workflowId'>,
+  node: Pick<Node, 'workflowId' | 'containerId'>,
+  { parents, complete }: ParentChain,
+): NodeRow[] | null {
+  const callPath = parents.filter(isWorkflowCall);
+  if (callPath.length === 0) {
+    return node.workflowId === execution.workflowId ? [] : null;
+  }
+  const startsInTopGraph = callPath[0].node.workflowId === execution.workflowId;
+  const onlyPlainCalls =
+    complete &&
+    !node.containerId &&
+    parents.every((p) => isWorkflowCall(p) && !p.node.containerId);
+  return startsInTopGraph && onlyPlainCalls ? callPath : null;
+}
+
+/**
+ * 호출 경로를 엔진이 재개할 때 쓰는 호출 스택으로 바꾼다. `executeInline` 이 서브 워크플로우에 들어갈 때마다 쌓는
+ * 값(`context._callStack`)과 같아야 한다. 어긋나면 재시도한 턴이 다시 대기한 뒤의 재개가 다른 자리로 들어간다.
+ * `execution-engine.service.retry-sub-workflow.spec.ts` 가 두 값을 대조한다.
+ */
+export function callPathFrames(
+  execution: Pick<Execution, 'recursionDepth'>,
+  node: Pick<Node, 'workflowId'>,
+  callPath: ReadonlyArray<NodeRow>,
+): ResumeCallStackFrame[] {
+  return callPath.map(({ node: caller }, i) => ({
+    // 호출 노드의 다음 칸이 부른 워크플로우다. 맨 안쪽 호출은 재시도할 노드가 든 워크플로우를 불렀다.
+    workflowId: (callPath[i + 1]?.node ?? node).workflowId,
+    invokerNodeId: caller.id,
+    recursionDepth: execution.recursionDepth + i + 1,
+  }));
+}

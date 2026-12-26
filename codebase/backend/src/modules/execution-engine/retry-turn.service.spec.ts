@@ -1426,6 +1426,27 @@ describe('RetryTurnService', () => {
         ]);
       });
 
+      it('호출 경로를 읽다 예외가 나면 새 행만 failed 로 마감한다', async () => {
+        mockNodeExecutionRepo.findOneBy.mockImplementation(
+          ({ id }: { id: string }) =>
+            id === CALL_ROW
+              ? Promise.reject(new Error('transient: DB connection reset'))
+              : Promise.resolve(spawnedRow),
+        );
+
+        await expect(
+          service.applyRetryLastTurn(EXEC, SPAWNED_ID),
+        ).resolves.toBeUndefined();
+
+        expect(spawnedRow.status).toBe(NodeExecutionStatus.FAILED);
+        // 원인은 로그에만 남기고 행에는 고정 문구를 적는다.
+        expect(spawnedRow.error).toEqual({
+          message: 'Retry re-entry failed: call path could not be loaded',
+        });
+        expect(mockDriver.driveCalledFrames).not.toHaveBeenCalled();
+        expect(mockEventEmitter.emitTerminalExecution).not.toHaveBeenCalled();
+      });
+
       it.each([
         [
           '재시도할 노드가 서브 워크플로우의 컨테이너 본문에 있으면',
