@@ -16,8 +16,7 @@ const TEMPLATE = '00000000-0000-4000-8000-0000000000c1';
 const NOW = new Date('2026-12-05T00:00:00.000Z');
 
 const LOCK = 'FOR SHARE';
-const SHARED_WITH_ME =
-  'SELECT 1 FROM procedure_book_shared_template_target WHERE';
+const USABLE = 'SELECT 1 WHERE $1::uuid IN (';
 const CURRENT_VERSIONS = 'WHERE t.id = ANY($1::uuid[])';
 
 function makeBook(over: Partial<ProcedureBook>): ProcedureBook {
@@ -68,11 +67,10 @@ function setUp(
           name: '본점 CS',
           publishVersion: 2,
           definition,
-          owned: false,
         },
       ],
     ],
-    [SHARED_WITH_ME, () => (shared ? [{}] : [])],
+    [USABLE, () => (shared ? [{}] : [])],
     [
       CURRENT_VERSIONS,
       ([ids]) =>
@@ -178,7 +176,8 @@ describe('공유 템플릿으로 만들기', () => {
     const t = setUp();
     await create(t);
     expect(t.calls[0].sql).toContain(LOCK);
-    expect(t.calls[0].params).toEqual([TEMPLATE, WS]);
+    expect(t.calls[0].params).toEqual([TEMPLATE]);
+    expect(t.calls[1].params).toEqual([TEMPLATE, WS]);
     expect(t.events).toEqual(['begin', 'save', 'commit']);
   });
 

@@ -21,12 +21,12 @@ import {
 } from '../book';
 import { PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN } from '../book/procedure-book-errors';
 import { countOpenSopApprovalRequests } from '../approval/sop-approval-request.store';
-import { sharedTemplateDefinitionInvalid } from '../shared-templates/shared-procedure-book-template-exceptions';
-import { findCurrentPublishVersions } from '../shared-templates/shared-procedure-book-template.query';
 import {
+  findCurrentPublishVersions,
   lockUsableSharedTemplate,
+  sharedTemplateDefinitionInvalid,
   type UsableSharedTemplate,
-} from '../shared-templates/shared-procedure-book-template.store';
+} from '../shared-templates';
 import { findProcedureBookTemplate } from '../templates/procedure-book-templates';
 import { CreateProcedureBookDto } from './dto/create-procedure-book.dto';
 import { ImportProcedureBookDto } from './dto/import-procedure-book.dto';

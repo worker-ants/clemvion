@@ -3,12 +3,15 @@ import { ApiProperty } from '@nestjs/swagger';
 // 근거: NERV `CLE-SOP-TEMPLATE` 「API」.
 /** 공유 템플릿 목록 항목. 정의는 싣지 않는다. */
 export class SharedProcedureBookTemplateDto {
+  /** 공유 템플릿 ID */
   @ApiProperty({ format: 'uuid' })
   id: string;
 
+  /** 게시할 때 적은 이름 */
   @ApiProperty({ example: '본점 CS 절차' })
   name: string;
 
+  /** 게시할 때 적은 설명 */
   @ApiProperty({ type: String, nullable: true, example: null })
   description: string | null;
 
@@ -83,6 +86,7 @@ export class SharedProcedureBookTemplateListDto {
 
 /** 공유 대상 하나. */
 export class SharedProcedureBookTemplateShareDto {
+  /** 공유받은 워크스페이스 ID */
   @ApiProperty({ format: 'uuid' })
   workspaceId: string;
 

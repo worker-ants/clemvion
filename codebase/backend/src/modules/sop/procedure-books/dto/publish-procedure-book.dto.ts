@@ -10,11 +10,11 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { ChangeSharedTemplateTargetsDto } from '../../shared-templates/dto/change-shared-template-targets.dto';
 import {
+  ChangeSharedTemplateTargetsDto,
   SHARED_TEMPLATE_DESCRIPTION_MAX_LENGTH,
   SHARED_TEMPLATE_NAME_MAX_LENGTH,
-} from '../../shared-templates/shared-procedure-book-template-limits';
+} from '../../shared-templates';
 import { PROCEDURE_BOOK_VERSION_MAX } from '../procedure-book-version-param';
 
 // 근거: NERV `CLE-SOP-TEMPLATE` 「게시하기」 · 「API」.

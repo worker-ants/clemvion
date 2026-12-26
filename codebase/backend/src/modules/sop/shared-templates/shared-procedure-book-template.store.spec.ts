@@ -200,43 +200,36 @@ describe('공유 끊기', () => {
 
 describe('절차집을 만들 때의 잠금', () => {
   const LOCK = 'FOR SHARE';
-  const TARGET = 'FROM procedure_book_shared_template_target';
+  const USABLE = 'SELECT 1 WHERE $1::uuid IN (SELECT own.id';
   const row = {
     id: TEMPLATE,
     name: '본점 CS',
     publishVersion: 2,
     definition: { formatVersion: 1 },
   };
-  const usable = (owned: boolean, shared: boolean) =>
+  const lockable = (usable: boolean) =>
     queryStub([
-      [LOCK, () => [{ ...row, owned }]],
-      [TARGET, () => (shared ? [{ '?column?': 1 }] : [])],
+      [LOCK, () => [row]],
+      [USABLE, () => (usable ? [{ '?column?': 1 }] : [])],
     ]);
 
-  it('게시한 워크스페이스는 공유 대상을 보지 않고 쓴다', async () => {
-    const { manager, calls } = usable(true, false);
-    expect(
-      await lockUsableSharedTemplate(TEMPLATE, { manager, workspaceId: WS }),
-    ).toEqual(row);
-    expect(calls).toHaveLength(1);
-  });
-
-  it('공유받은 워크스페이스는 잠근 뒤에 다음 문장으로 공유 여부를 본다', async () => {
-    const { manager, calls } = usable(false, true);
+  it('잠근 뒤에 다음 문장으로 쓸 수 있는지 본다', async () => {
+    const { manager, calls } = lockable(true);
     expect(
       await lockUsableSharedTemplate(TEMPLATE, { manager, workspaceId: WS }),
     ).toEqual(row);
     // 한 문장으로 묶으면 잠금을 기다리기 전의 공유 대상을 본다
     expect(calls).toHaveLength(2);
-    expect(calls[0].sql).toContain(LOCK);
-    expect(calls[0].sql).not.toContain(TARGET);
+    expect(calls[0].sql).toMatch(/FOR SHARE$/);
+    expect(calls[0].params).toEqual([TEMPLATE]);
+    expect(calls[1].sql).toContain(USABLE);
     expect(calls[1].params).toEqual([TEMPLATE, WS]);
   });
 
   it('공유되지 않은 템플릿과 없는 템플릿은 같은 404 다', async () => {
     const notShared = await rejectionOf(
       lockUsableSharedTemplate(TEMPLATE, {
-        manager: usable(false, false).manager,
+        manager: lockable(false).manager,
         workspaceId: WS,
       }),
     );

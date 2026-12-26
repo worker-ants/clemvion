@@ -1,4 +1,3 @@
-import type { EntityManager } from 'typeorm';
 import { updateReturningRows } from '../../../common/utils/update-returning-rows';
 import {
   type ProcedureBookDefinition,
@@ -7,12 +6,17 @@ import {
   searchesKnowledgeBase,
 } from '../book';
 import { sharedTemplateNotFound } from './shared-procedure-book-template-exceptions';
+import {
+  type Queryable,
+  usableTemplateIds,
+} from './shared-procedure-book-template-sql';
 
 /**
  * 공유 템플릿 행(`procedure_book_shared_template`)의 잠금과 쓰기. 근거: NERV `CLE-SOP-TEMPLATE` 「게시」 · 「API」.
  *
- * 한 트랜잭션에서 여러 행을 잠글 때는 원본 절차집 → 템플릿 → 대상 워크스페이스 순서다. 나중에 만들어진 행 쪽으로만
- * 기다리므로 서로 기다리는 고리가 생기지 않는다.
+ * 게시 · 공유 대상 바꾸기 · 게시 거두기 · 공유 끊기 · 절차집 만들기가 한 트랜잭션에서 여러 행을 잠글 때는 원본 절차집 →
+ * 템플릿 → 대상 워크스페이스 순서다. 그래서 이 요청들끼리는 서로 기다리는 고리가 생기지 않는다. 워크스페이스나 절차집을
+ * 지울 때 DB 가 이어서 지우거나 비우는 행의 순서는 여기서 정하지 못한다.
  *
  * 템플릿 행을 잠그는 세기는 하는 일마다 다르다.
  *
@@ -22,8 +26,6 @@ import { sharedTemplateNotFound } from './shared-procedure-book-template-excepti
  * - 공유 대상을 바꾸는 쪽은 `FOR NO KEY UPDATE` 다. 두 요청이 함께 더해도 앞 요청이 끝난 뒤의 수로 상한을 본다. FK 검사가
  *   잡는 `FOR KEY SHARE` 는 막지 않는다.
  */
-
-type Queryable = Pick<EntityManager, 'query'>;
 
 /** 게시한 템플릿을 가리키는 값. 감사 로그가 쓴다. */
 export interface SharedTemplateRef {
@@ -209,36 +211,25 @@ export async function leaveSharedTemplate(
  * 절차집을 만들려고 공유 템플릿을 잠그고 읽는다. 지금 워크스페이스가 게시했거나 공유받은 템플릿이 아니면 404 다. 없는
  * 템플릿과 공유되지 않은 템플릿을 가르지 않는다. 근거: NERV `CLE-PLAT-DATA-REFSCOPE` 「참조의 소속」 예외 4.
  *
- * 공유 여부는 잠근 뒤에 다음 문장으로 본다. 한 문장으로 묶으면 잠금을 기다리는 동안 공유가 끊겨도 기다리기 전의 공유
+ * 쓸 수 있는지는 잠근 뒤에 다음 문장으로 본다. 한 문장으로 묶으면 잠금을 기다리는 동안 공유가 끊겨도 기다리기 전의 공유
  * 대상을 보고 통과한다.
  */
 export async function lockUsableSharedTemplate(
   templateId: string,
   { manager, workspaceId }: { manager: Queryable; workspaceId: string },
 ): Promise<UsableSharedTemplate> {
-  const [template]: Array<UsableSharedTemplate & { owned: boolean }> =
-    await manager.query(
-      `SELECT id, name, publish_version AS "publishVersion", definition,
-              workspace_id = $2 AS owned
-         FROM procedure_book_shared_template
-        WHERE id = $1
-          FOR SHARE`,
-      [templateId, workspaceId],
-    );
+  const [template]: UsableSharedTemplate[] = await manager.query(
+    `SELECT id, name, publish_version AS "publishVersion", definition
+       FROM procedure_book_shared_template
+      WHERE id = $1
+        FOR SHARE`,
+    [templateId],
+  );
   if (!template) throw sharedTemplateNotFound();
-  if (!template.owned) {
-    const targets: unknown[] = await manager.query(
-      `SELECT 1
-         FROM procedure_book_shared_template_target
-        WHERE template_id = $1 AND workspace_id = $2`,
-      [templateId, workspaceId],
-    );
-    if (targets.length === 0) throw sharedTemplateNotFound();
-  }
-  return {
-    id: template.id,
-    name: template.name,
-    publishVersion: template.publishVersion,
-    definition: template.definition,
-  };
+  const usable: unknown[] = await manager.query(
+    `SELECT 1 WHERE $1::uuid IN (${usableTemplateIds('$2')})`,
+    [templateId, workspaceId],
+  );
+  if (usable.length === 0) throw sharedTemplateNotFound();
+  return template;
 }

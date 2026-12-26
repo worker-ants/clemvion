@@ -1,18 +1,16 @@
-import type { EntityManager } from 'typeorm';
 import { workspaceRoleRejection } from '../../../common/constants/workspace-roles';
 import {
   sharedTemplateTargetLimitExceeded,
   sharedTemplateTargetNotAllowed,
 } from './shared-procedure-book-template-exceptions';
 import { SHARED_TEMPLATE_TARGET_LIMIT } from './shared-procedure-book-template-limits';
+import type { Queryable } from './shared-procedure-book-template-sql';
 
 /**
  * 공유 대상의 검사와 쓰기. 근거: NERV `CLE-SOP-TEMPLATE` 「권한」 · 「API」, `CLE-PLAT-DATA-REFSCOPE` 「참조의 소속」 예외 5.
  *
  * 부르는 쪽이 템플릿 행을 잠근 트랜잭션에서 쓴다. 그래야 두 요청이 함께 더해도 상한을 넘지 않는다.
  */
-
-type Queryable = Pick<EntityManager, 'query'>;
 
 export interface ShareTargetScope {
   manager: Queryable;
@@ -37,13 +35,30 @@ function distinctIds(ids: readonly string[] | undefined): Set<string> {
 }
 
 /**
- * 더할 대상과 뺄 대상을 지금 공유 대상과 견줘 실제로 바뀌는 것을 고르고 상한과 역할을 본다. 하나라도 어긋나면 예외를 던지고
- * 아무것도 쓰지 않는다.
+ * 공유 대상을 바꾸고 실제로 바뀐 것을 돌려준다. 게시와 공유 대상 바꾸기가 함께 쓴다. 하나라도 어긋나면 예외를 던지고 아무것도
+ * 쓰지 않는다.
+ */
+export async function applyShareTargetChange(
+  addWorkspaceIds: readonly string[] | undefined,
+  removeWorkspaceIds: readonly string[] | undefined,
+  scope: ShareTargetScope,
+): Promise<ShareTargetChange> {
+  const change = await checkShareTargetChange(
+    addWorkspaceIds,
+    removeWorkspaceIds,
+    scope,
+  );
+  await writeShareTargetChange(change, scope);
+  return change;
+}
+
+/**
+ * 더할 대상과 뺄 대상을 지금 공유 대상과 견줘 실제로 바뀌는 것을 고르고 상한과 역할을 본다.
  *
  * - 상한은 더하기와 빼기를 함께 적용한 뒤의 수로 본다. 역할보다 먼저 봐서 역할을 조회할 대상이 상한보다 많아지지 않는다.
  * - 역할은 새로 더하는 대상만 본다. 이미 있는 대상을 그대로 두거나 빼는 데는 대상 쪽 역할이 필요 없다.
  */
-export async function checkShareTargetChange(
+async function checkShareTargetChange(
   addWorkspaceIds: readonly string[] | undefined,
   removeWorkspaceIds: readonly string[] | undefined,
   scope: ShareTargetScope,
@@ -69,7 +84,7 @@ export async function checkShareTargetChange(
 }
 
 /** {@link checkShareTargetChange} 가 고른 것을 쓴다. */
-export async function writeShareTargetChange(
+async function writeShareTargetChange(
   { added, removed }: ShareTargetChange,
   { manager, templateId, userId }: ShareTargetScope,
 ): Promise<void> {

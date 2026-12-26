@@ -13,10 +13,7 @@ import {
   leaveSharedTemplate,
   lockPublishedTemplate,
 } from './shared-procedure-book-template.store';
-import {
-  checkShareTargetChange,
-  writeShareTargetChange,
-} from './shared-procedure-book-template-targets';
+import { applyShareTargetChange } from './shared-procedure-book-template-targets';
 import {
   findPublishedTemplateDetail,
   findUsableSharedTemplates,
@@ -28,7 +25,8 @@ import { recordSharedTemplateAudit } from './shared-procedure-book-template-audi
  *
  * - 템플릿은 역할에 맞는 쪽에서만 찾는다. 조회 · 바꾸기 · 거두기는 게시한 워크스페이스에서, 끊기는 공유받은 워크스페이스에서
  *   찾고 없으면 404 다.
- * - 게시는 절차집을 읽으므로 `ProcedureBookPublishService` 에 있다. 이 폴더는 절차집 폴더를 import 하지 않는다.
+ * - 게시는 절차집을 읽으므로 `ProcedureBookPublishService` 에 있다. 이 폴더는 절차집 폴더를 import 하지 않고
+ *   절차집 폴더는 `index.ts` 로만 이 폴더를 쓴다.
  * - 감사 로그는 트랜잭션이 성공한 뒤에 남긴다.
  */
 @Injectable()
@@ -77,14 +75,13 @@ export class SharedProcedureBookTemplatesService {
       async (manager) => {
         await lockPublishedTemplate(manager, templateId, workspaceId);
         const scope = { manager, templateId, workspaceId, userId };
-        const checked = await checkShareTargetChange(
+        const applied = await applyShareTargetChange(
           dto.addWorkspaceIds,
           dto.removeWorkspaceIds,
           scope,
         );
-        await writeShareTargetChange(checked, scope);
         return {
-          change: checked,
+          change: applied,
           template: await findPublishedTemplateDetail(
             manager,
             templateId,

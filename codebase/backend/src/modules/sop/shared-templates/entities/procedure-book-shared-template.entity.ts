@@ -8,6 +8,10 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import type { ProcedureBookDefinition } from '../../book';
+import {
+  SHARED_TEMPLATE_DESCRIPTION_MAX_LENGTH,
+  SHARED_TEMPLATE_NAME_MAX_LENGTH,
+} from '../shared-procedure-book-template-limits';
 
 /**
  * 워크스페이스가 게시한 공유 템플릿. 근거: NERV `CLE-SOP-TEMPLATE` 「`procedure_book_shared_template`」.
@@ -43,10 +47,14 @@ export class ProcedureBookSharedTemplate {
   @Column({ name: 'procedure_book_id', type: 'uuid', nullable: true })
   procedureBookId: string | null;
 
-  @Column({ type: 'varchar', length: 100 })
+  @Column({ type: 'varchar', length: SHARED_TEMPLATE_NAME_MAX_LENGTH })
   name: string;
 
-  @Column({ type: 'varchar', length: 500, nullable: true })
+  @Column({
+    type: 'varchar',
+    length: SHARED_TEMPLATE_DESCRIPTION_MAX_LENGTH,
+    nullable: true,
+  })
   description: string | null;
 
   /** 게시할 때마다 1 오른다. 절차집의 승인 버전 번호와 다르다. */

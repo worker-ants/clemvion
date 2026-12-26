@@ -11,6 +11,7 @@
  * 미확정을 어떻게 다룰지는 조건을 쓰는 자리가 정한다. 이 평가기는 판정만 한다.
  */
 import {
+  COLLECTED_VARIABLE_PREFIX,
   conditionOperatorNames,
   conditionValueName,
   isPrincipalVariable,
@@ -42,7 +43,6 @@ export interface SopConditionResult {
   referenced: Record<string, unknown>;
 }
 
-const COLLECTED_PREFIX = 'collected.';
 const DAY_MS = 86_400_000;
 
 /** 평가를 멈추고 미확정으로 끝낸다 */
@@ -65,8 +65,8 @@ function resolveVariable(name: string): Resolved {
   }
   return {
     kind: 'need',
-    name: name.startsWith(COLLECTED_PREFIX)
-      ? name.slice(COLLECTED_PREFIX.length)
+    name: name.startsWith(COLLECTED_VARIABLE_PREFIX)
+      ? name.slice(COLLECTED_VARIABLE_PREFIX.length)
       : name,
   };
 }

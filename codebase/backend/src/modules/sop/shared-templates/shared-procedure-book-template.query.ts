@@ -1,17 +1,18 @@
-import type { EntityManager } from 'typeorm';
 import type {
   SharedProcedureBookTemplateDetailDto,
   SharedProcedureBookTemplateDto,
   SharedProcedureBookTemplateShareDto,
 } from './dto/responses/shared-procedure-book-template-response.dto';
 import { sharedTemplateNotFound } from './shared-procedure-book-template-exceptions';
+import {
+  type Queryable,
+  usableTemplateIds,
+} from './shared-procedure-book-template-sql';
 
 /**
  * 공유 템플릿의 읽기. 근거: NERV `CLE-SOP-TEMPLATE` 「API」. 어느 조회도 `definition` 을 읽지 않는다. 내용을 보려면
  * 절차집을 만든다.
  */
-
-type Queryable = Pick<EntityManager, 'query'>;
 
 type SharedTemplateRow = Omit<SharedProcedureBookTemplateDto, 'publishedAt'> & {
   publishedAt: Date;
@@ -44,14 +45,7 @@ export async function findUsableSharedTemplates(
 ): Promise<SharedProcedureBookTemplateDto[]> {
   const rows: SharedTemplateRow[] = await manager.query(
     `${ITEM_SELECT}
-      WHERE t.id IN (
-        SELECT own.id
-          FROM procedure_book_shared_template own
-         WHERE own.workspace_id = $1
-        UNION ALL
-        SELECT s.template_id
-          FROM procedure_book_shared_template_target s
-         WHERE s.workspace_id = $1)
+      WHERE t.id IN (${usableTemplateIds('$1')})
       ORDER BY t.published_at DESC, t.id DESC`,
     [workspaceId],
   );
@@ -103,10 +97,7 @@ export async function findCurrentPublishVersions(
       `SELECT t.id, t.publish_version AS "publishVersion"
          FROM procedure_book_shared_template t
         WHERE t.id = ANY($1::uuid[])
-          AND (t.workspace_id = $2
-               OR EXISTS (SELECT 1
-                            FROM procedure_book_shared_template_target s
-                           WHERE s.template_id = t.id AND s.workspace_id = $2))`,
+          AND t.id IN (${usableTemplateIds('$2')})`,
       [ids, workspaceId],
     );
   return new Map(rows.map((row) => [row.id, row.publishVersion]));

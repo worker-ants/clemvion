@@ -28,18 +28,22 @@ const REVIEW_ELEMENT_TYPES = [
 // 근거: NERV `CLE-SOP-TEMPLATE` 「확인할 자리」.
 /** 글이 있는 요소. */
 export class ProcedureBookReviewElementDto {
+  /** 요소의 종류 */
   @ApiProperty({ enum: REVIEW_ELEMENT_TYPES, example: 'procedure' })
   type: ReviewItem['element']['type'];
 
+  /** 정의에 적힌 요소의 ID */
   @ApiProperty({ example: 'cancel-order' })
   id: string;
 }
 
 /** 게시하기 전에 사람이 확인할 자리 하나. */
 export class ProcedureBookReviewItemDto {
+  /** 화면에서 묶어 보여 주는 갈래 */
   @ApiProperty({ enum: REVIEW_ITEM_KINDS, example: 'procedure' })
   kind: ReviewItem['kind'];
 
+  /** 글이 있는 요소 */
   @ApiProperty({ type: () => ProcedureBookReviewElementDto })
   element: ProcedureBookReviewElementDto;
 
@@ -50,6 +54,7 @@ export class ProcedureBookReviewItemDto {
   })
   path: string;
 
+  /** 확인할 글 */
   @ApiProperty({ example: '주문 번호' })
   value: string;
 }

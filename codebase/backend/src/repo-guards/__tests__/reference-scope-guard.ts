@@ -34,7 +34,7 @@ export const REFERENCE_FIELD_PATTERN = /^id$|Ids?$/;
  * - `ensureWorkflowBelongsToWorkspace`: 어시스턴트 세션 생성 `workflowId`(예외 3, 404 `WORKFLOW_NOT_FOUND`).
  * - `lockUsableSharedTemplate`: 절차집 만들기 `sharedTemplateId`(예외 4, 404 `RESOURCE_NOT_FOUND`). 다른 워크스페이스의 행을
  *   가리킬 수 있어서 지금 워크스페이스가 게시했거나 공유받은 템플릿인지 본다.
- * - `checkShareTargetChange`: 공유 대상 `addWorkspaceIds`(예외 5, 422
+ * - `applyShareTargetChange`: 공유 대상 `addWorkspaceIds`(예외 5, 422
  *   `PROCEDURE_BOOK_SHARED_TEMPLATE_TARGET_NOT_ALLOWED`). 요청한 사람이 대상 워크스페이스에서 편집자 이상인지 본다.
  *
  * 이 가드는 **검사를 부르는가**만 본다. 검사 함수가 소속 조건을 제대로 싣는지는 각 서비스의 단위 테스트와
@@ -48,7 +48,7 @@ export const SCOPE_CHECK_CALLEES = {
   assertAuthConfigInWorkspace: 'firstArg',
   ensureWorkflowBelongsToWorkspace: 'firstArg',
   lockUsableSharedTemplate: 'firstArg',
-  checkShareTargetChange: 'firstArg',
+  applyShareTargetChange: 'firstArg',
 } as const satisfies Record<string, 'fieldArg' | 'fieldProps' | 'firstArg'>;
 
 type ScopeCheckCallee = keyof typeof SCOPE_CHECK_CALLEES;

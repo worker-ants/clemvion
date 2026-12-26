@@ -41,8 +41,10 @@ import {
   forbiddenForRole,
 } from '../../../common/swagger';
 import { MAX_DEFINITION_ERRORS } from '../book/procedure-book-error-limits';
-import { SharedProcedureBookTemplateDetailDto } from '../shared-templates/dto/responses/shared-procedure-book-template-response.dto';
-import { SHARED_TEMPLATE_TARGET_LIMIT } from '../shared-templates/shared-procedure-book-template-limits';
+import {
+  SHARED_TEMPLATE_TARGET_LIMIT,
+  SharedProcedureBookTemplateDetailDto,
+} from '../shared-templates';
 import { ApproveProcedureBookDto } from './dto/approve-procedure-book.dto';
 import { CheckProcedureBookDto } from './dto/check-procedure-book.dto';
 import { CreateProcedureBookDto } from './dto/create-procedure-book.dto';

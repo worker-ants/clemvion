@@ -4,23 +4,18 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { AUDIT_ACTIONS } from '../../audit-logs/audit-action.const';
 import { AuditLogsService } from '../../audit-logs/audit-logs.service';
 import { collectReviewItems } from '../book/procedure-book-review-items';
-import type { SharedProcedureBookTemplateDetailDto } from '../shared-templates/dto/responses/shared-procedure-book-template-response.dto';
 import {
+  applyShareTargetChange,
+  findPublishedTemplateDetail,
   findPublishVersionOfBook,
   insertSharedTemplate,
+  recordSharedTemplateAudit,
   republishSharedTemplate,
-} from '../shared-templates/shared-procedure-book-template.store';
-import {
-  checkShareTargetChange,
-  writeShareTargetChange,
-} from '../shared-templates/shared-procedure-book-template-targets';
-import { recordSharedTemplateAudit } from '../shared-templates/shared-procedure-book-template-audit';
-import {
+  type SharedProcedureBookTemplateDetailDto,
   sharedTemplateReviewRequired,
   sharedTemplateSourceNotApproved,
   sharedTemplateVersionConflict,
-} from '../shared-templates/shared-procedure-book-template-exceptions';
-import { findPublishedTemplateDetail } from '../shared-templates/shared-procedure-book-template.query';
+} from '../shared-templates';
 import { PublishProcedureBookDto } from './dto/publish-procedure-book.dto';
 import type { ProcedureBookPublishReviewDto } from './dto/responses/procedure-book-publish-review.dto';
 import { ProcedureBook } from './entities/procedure-book.entity';
@@ -120,12 +115,11 @@ export class ProcedureBookPublishService {
       }
 
       const scope = { manager, templateId: saved.id, workspaceId, userId };
-      const change = await checkShareTargetChange(
+      await applyShareTargetChange(
         dto.addWorkspaceIds,
         dto.removeWorkspaceIds,
         scope,
       );
-      await writeShareTargetChange(change, scope);
       return findPublishedTemplateDetail(manager, saved.id, scope);
     });
 
