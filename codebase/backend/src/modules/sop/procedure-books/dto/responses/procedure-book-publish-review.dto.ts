@@ -68,6 +68,10 @@ export class ProcedureBookPublishReviewDto {
   })
   approvedVersion: number;
 
-  @ApiProperty({ type: () => [ProcedureBookReviewItemDto] })
+  /** 게시하기 전에 사람이 확인할 자리 */
+  @ApiProperty({
+    type: () => [ProcedureBookReviewItemDto],
+    description: '게시하기 전에 사람이 확인할 자리',
+  })
   items: ProcedureBookReviewItemDto[];
 }

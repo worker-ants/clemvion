@@ -152,7 +152,7 @@ function TemplateTextFields({
   );
 }
 
-/** 게시한 뒤의 내용이 화면과 어긋났을 때의 다시 불러오기 상태 */
+/** 버전이 어긋나 게시가 거절된 뒤 게시할 내용을 다시 불러오는 상태 */
 function ReloadStatus({
   reloading,
   failed,

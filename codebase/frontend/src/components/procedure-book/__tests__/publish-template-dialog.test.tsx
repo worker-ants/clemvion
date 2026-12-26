@@ -305,6 +305,49 @@ describe("PublishTemplateDialog", () => {
     );
   });
 
+  it("버전이 어긋난 까닭이 게시를 거둔 것이면 처음 게시하는 것으로 이어 가요", async () => {
+    shared.list.mockResolvedValue([makeSharedTemplate()]);
+    shared.publish.mockRejectedValueOnce(
+      apiError(409, { error: { code: CONFLICT, details: { approvedVersion: 2, publishVersion: null } } }),
+    );
+    await renderDialog();
+    await screen.findByLabelText("Template name");
+    expect(screen.getByRole("checkbox", { name: "2호점" })).toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "3호점" }));
+    fireEvent.click(confirmBox());
+
+    // 그 사이에 다른 관리자가 게시를 거뒀다. 공유 대상도 함께 없어졌다.
+    shared.list.mockResolvedValue([]);
+    await publish();
+
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: "2호점" })).not.toBeChecked());
+    expect(screen.getByRole("checkbox", { name: "3호점" })).toBeChecked();
+    expect(confirmBox()).not.toBeChecked();
+
+    fireEvent.click(confirmBox());
+    await publish();
+    expect(shared.publish).toHaveBeenLastCalledWith(
+      BOOK_ID,
+      expect.objectContaining({
+        expectedPublishVersion: null,
+        addWorkspaceIds: ["ws-new"],
+        removeWorkspaceIds: [],
+      }),
+    );
+  });
+
+  it.each(["", "   "])("이름이 %j 이면 버튼이나 Enter 로 게시하지 못해요", async (name) => {
+    await renderDialog();
+    await screen.findByLabelText("Template name");
+    fireEvent.click(confirmBox());
+    expect(publishButton()).toBeEnabled();
+
+    fireEvent.change(nameField(), { target: { value: name } });
+    expect(publishButton()).toBeDisabled();
+    fireEvent.submit(nameField().closest("form")!);
+    expect(shared.publish).not.toHaveBeenCalled();
+  });
+
   it("승인 버전은 같고 게시 버전만 어긋나도 확인 표시를 풀어요", async () => {
     shared.list.mockResolvedValue([makeSharedTemplate()]);
     shared.publish.mockRejectedValueOnce(

@@ -80,7 +80,11 @@ export class SharedProcedureBookTemplateDto {
 
 /** 공유 템플릿 목록 응답. 고정 목록이라 `items` 하나에 싣는다. */
 export class SharedProcedureBookTemplateListDto {
-  @ApiProperty({ type: () => [SharedProcedureBookTemplateDto] })
+  /** 게시했거나 공유받은 템플릿 */
+  @ApiProperty({
+    type: () => [SharedProcedureBookTemplateDto],
+    description: '게시했거나 공유받은 템플릿',
+  })
   items: SharedProcedureBookTemplateDto[];
 }
 
