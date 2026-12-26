@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTEXT"
 title: "실행 컨텍스트"
 type: "convention"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "87bd685d2d00cd2faf19a7b47452a1a62627ce02a52df3f8626e5ae5386e27eb"
+content_hash: "3824b78a8d07bf22a9223608d9ff3a509cf4a205d14aa78ae61e9e9d694b8cd8"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-SPW8MA"
 source_paths: ["spec/5-system/4-execution-engine.md", "spec/conventions/execution-context.md"]
-mirror_sha256: "e7eaad34b2f160831b05b9cfc606b8ac812b3b581b524b1cc2ac59022acdeb2a"
-etag: "sha256-04810cc7d8107a39116e88e38bd287ae48ae8bef5a35336c90c03a4750d0876a"
+mirror_sha256: "509ee72fe8dcec0edaf28627ab0b5b58d67e23b4533835b85d915f1922bfd7cd"
+etag: "sha256-7b494bdaeb78f28eb84113b37b8916a3da251aed3c7e6075cb8409f17d114b2f"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/execution-context.md` (전체), `spec/5-system/4-execution-engine.md` (§6.1~§6.3, Rationale "실행 컨텍스트 in-memory + DB durable") · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -148,7 +148,7 @@ setter 가 대상 컨텍스트를 찾지 못했을 때(키 라우팅 오류)의 
 | `variables.*`(그 밖) | 트리거·워크플로우 변수(변수 선언 노드·변수 수정 노드가 설정하는 사용자 정의 런타임 값) | 표현식 `$var.X` 평가. park 때 사용자 정의분이 저장되고 rehydration 이 되살리므로(규칙 5 저장 정책) park 뒤 노드가 그대로 읽는다 |
 | `conversationThread` | 실행 시작 때 빈 스레드(`{ id: 'default', nextSeq: 0, turns: [], totalChars: 0 }`)로 만들고 노드 훅이 쌓는다 | 사용자 인터랙션과 AI 대화 턴의 단일 기준. `ConversationThreadService.append*` 가 유일한 변경 진입점이고 핸들러는 직접 바꾸지 않는다. 표현식에는 `$thread` 로 노출한다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)) |
 | `loopContext`·`itemContext` | 컨테이너 회차마다. Background 워커는 작업 스냅샷에 실린 값으로 되살린다([Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md#요구사항) REQ-BGRUN-028) | Loop·ForEach 본문의 반복 변수 원천([컨테이너 실행](CLE-EXEC-CONTAINER.md)). 컨테이너 본문 안 Background 의 본문도 큐에 넣은 회차의 값을 읽는다([컨테이너 실행 §컨테이너 본문 안 Background](CLE-EXEC-CONTAINER.md#컨테이너-본문-안-background)) |
-| `recursionDepth` | `createContext` 가 `0` 으로 만들고 서브 워크플로우 인라인 실행에 들어갈 때마다 1 씩 늘린다 | 무한 재귀 방지 |
+| `recursionDepth` | `createContext` 가 `0` 으로 만들고 서브 워크플로우 인라인 실행에 들어갈 때마다 1 씩 늘린다. Background 본문은 작업에 실린 값에서 시작하고 필드가 없는 작업은 `0` 에서 시작한다 | 무한 재귀 방지 |
 | `abortSignal` | 취소 신호를 만드는 생산자가 넣는다 | 노드 취소 신호([노드 취소](CLE-EXEC-CANCEL.md)) |
 | `principal` | `SopAgentExecutionContext` 전용. 엔진이 `sop_agent` 노드를 실행하거나 재개할 때만 채우고 재개 체크포인트에는 넣지 않는다 | `VerifiedPrincipal`(`{ userId, method: 'hmac', source }`). 실행 입력의 `identity` 가 검증된 HMAC 신원이 아니면 `null` 이다. SOP 도구가 쓸 수 있는 범위를 판정한다 |
 | `identity` | `SopAgentExecutionContext` 전용. 채우는 때와 체크포인트 규칙은 `principal` 과 같다 | `TriggerIdentity`. 실행 입력의 `identity` 를 바꾸지 않고 옮긴 값이고 없으면 `null` 이다. SOP 추적의 `turn_start` 에만 싣는다([SOP 에이전트 노드 — 턴 맥락](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)) |

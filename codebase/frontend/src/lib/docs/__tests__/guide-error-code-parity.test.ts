@@ -52,6 +52,10 @@ const UNMAPPED_CATALOG_ROWS = new Map<string, string>([
     "반복 · 병렬 실패 회차 · 에러 포트 라우팅",
     "`UNKNOWN_ERROR` 는 대체값이고 노드 종류를 따르지 않는다",
   ],
+  [
+    "Background 본문의 입력 대기",
+    "`BACKGROUND_BODY_INPUT_WAIT` 는 노드 종류를 따르지 않고 실패도 아니다. 화면에는 사유 문장이 보이고 `logic` 가이드가 다룬다",
+  ],
 ]);
 
 /**

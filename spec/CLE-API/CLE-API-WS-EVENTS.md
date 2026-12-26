@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS"
 title: "WebSocket 이벤트와 명령"
 type: "design"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "7c11f2a1efdc35085e140881540315a763b71ec6f182485f1a2f8d64dc8bb3fc"
-read_as: "approved"
-task: null
+content_hash: "49aa4bb381a69f7fc1ff79f21dd5beba6d138b05cca896ad1072e94c6c19eedd"
+read_as: "approved_fallback"
+task: "CLE-T-SPW8MA"
 source_paths: ["spec/5-system/6-websocket-protocol.md"]
-mirror_sha256: "3cad71f789ea1202409f1a8c76d66a66e4eca77c420ac25088ccebc958ec9ffd"
-etag: "sha256-ecf24bcc94bcc45954dfb908445dcb72644e0c39332e60429e0a4ad6d767e18f"
+mirror_sha256: "7786f94a38c2819ead62040b62588150e974166017a5bfcc0025a26f65623e84"
+etag: "sha256-e4e77fd19e52d9326213fbb0618cb97a9083f3a25c0ed301fe70080035880cee"
 ---
 > 구현 상태: 구현됨 (브레이크포인트 관련 이벤트·명령은 미구현, 실행 시작·중단 명령은 비채택) · 원문: `spec/5-system/6-websocket-protocol.md` (§4, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -74,7 +74,7 @@ JSON 예시의 `{ "type", "id", "payload" }` 는 논리 구조 표기다. 실제
 | `execution.sop_trace` | `{ executionId, nodeId, nodeExecutionId, sessionId, events, timestamp }` | SOP 에이전트 노드의 절차 추적 묶음. 턴 끝 추적 저장이 커밋된 뒤 턴마다 한 번 보낸다. 내부 WebSocket 전용이고 `seq` 가 없다(Rationale). 필드는 [추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#실시간-전달) |
 
 - **노드 이벤트의 이름 필드는 `nodeLabel` 이다.** 엔진 발행은 모두 `nodeLabel: node.label ?? node.type` 이고 `nodeName` 발행은 0건이다. 미구현 `execution.paused` 행만 옛 표기다.
-- **현재 구현은 노드 이벤트 다섯 가지 모두에 `nodeType` 과 `parentNodeExecutionId` 를 싣는다.** 원문 표는 `nodeType` 을 `started` 에만 적고 `parentNodeExecutionId` 는 적지 않는다. `parentNodeExecutionId` 는 노드가 인라인 [서브 워크플로우](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md)나 [Background](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) 본문 안에서 돌 때 호출 노드의 노드 실행 ID 이고 최상위 노드에서는 빠진다. 에디터는 이 값으로 타임라인 행을 호출 노드 아래에 묶는다. `status`·`input`·`startedAt`(종결 이벤트는 `finishedAt` 도)도 함께 실린다. `skipped` 의 `reason` 은 싣지 않는다. 에러 정책 `skip` 경로는 `error`(메시지 문자열)를 싣고 비활성 노드 경로는 둘 다 없다.
+- **현재 구현은 노드 이벤트 다섯 가지 모두에 `nodeType` 과 `parentNodeExecutionId` 를 싣는다.** 원문 표는 `nodeType` 을 `started` 에만 적고 `parentNodeExecutionId` 는 적지 않는다. `parentNodeExecutionId` 는 노드가 인라인 [서브 워크플로우](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md)나 [Background](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) 본문 안에서 돌 때 호출 노드의 노드 실행 ID 이고 최상위 노드에서는 빠진다. 에디터는 이 값으로 타임라인 행을 호출 노드 아래에 묶는다. `status`·`input`·`startedAt`(종결 이벤트는 `finishedAt` 도)도 함께 실린다. `skipped` 의 `reason` 은 싣지 않는다. 에러 정책 `skip` 경로와 [Background 본문의 입력 대기](../CLE-EXEC/CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기) 경로는 `error`(메시지 문자열)를 싣고 비활성 노드 경로는 둘 다 없다.
 - **SOP 에이전트 노드는 `execution.tool_call_*` 를 보내지 않는다.** 도구 호출은 턴이 끝난 뒤 `execution.sop_trace` 의 `tool_call` 이벤트로만 보인다.
 - **발행 시점에 자격 증명 값 패턴을 가린다.** 대상은 특정 필드가 아니라 payload 전체이고 내부 WebSocket wire 와 외부 fanout 양쪽이다. 예외는 `llmCalls` 하나다. `input`(노드 이벤트)과 REST `inputData` 는 같은 store 슬롯에 들어가므로 함께 가린다. 설정 에코에 자격 증명 패턴이 박혀 있으면 원본 echo 계약보다 마스킹이 우선한다. 범위·근거·잔여 갭은 [응답 자격 증명 마스킹](CLE-API-EGRESS.md) 이 정한다.
 - **`execution.snapshot` 과 `execution.node.*` 의 마스킹 경로가 다르다.** 스냅샷은 `findById` 의 읽기 관문을 거치고 같은 소켓의 `execution.node.*` 발행은 그 관문을 거치지 않는 대신 발행 시점 값 마스킹을 받는다.
