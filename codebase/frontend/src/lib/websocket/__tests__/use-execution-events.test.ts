@@ -4615,6 +4615,54 @@ describe("useExecutionEvents — execution.sop_trace", () => {
       expect(state().selectedResultNodeId).toBe(FIRST_ROW);
     });
 
+    // 메시지를 싣지 않고 대화 스레드만 실은 대기는 `conversationCoverage` 에 행 ID 를 남기지 않는다.
+    it("대화 스레드만 실은 대기 뒤 같은 행의 응답도 사용자가 고른 노드를 바꾸지 않는다", () => {
+      state().reset();
+      state().startExecution("exec-1");
+      fire("execution.node.started", second);
+      fire("execution.waiting_for_input", {
+        waitingNodeId: SECOND,
+        waitingNodeType: "sop_agent",
+        interactionType: "ai_conversation",
+        nodeExecutionId: SECOND_ROW,
+        startedAt: second.startedAt,
+        nodeOutput: { conversationConfig: { turnCount: 0 } },
+        conversationThread: {
+          turns: [{ seq: 0, source: "ai_user", nodeId: SECOND, text: SENT }],
+          nextSeq: 1,
+        },
+      });
+      expect(state().conversationCoverage?.nodeExecutionId).toBeUndefined();
+      expect(state().conversationWait?.nodeExecutionId).toBe(SECOND_ROW);
+
+      act(() => state().selectResultNode(FIRST_ROW));
+      aiMessage();
+      expect(state().selectedResultNodeId).toBe(FIRST_ROW);
+    });
+
+    it("실패로 끝난 다른 노드의 대화에는 다음 노드의 에러를 붙이지 않는다", () => {
+      aiMessage();
+      fire("execution.node.failed", {
+        ...second,
+        error: "절차를 진행하지 못했습니다",
+        output: turnError([{ role: "user", content: CARRIED }]),
+      });
+      const third = {
+        ...second,
+        nodeId: "sop-third",
+        nodeExecutionId: "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c24",
+        startedAt: "2026-04-01T00:03:00Z",
+      };
+      fire("execution.node.started", third);
+      fire("execution.node.failed", {
+        ...third,
+        error: "절차를 진행하지 못했습니다",
+        output: turnError([{ role: "user", content: "다른 문의" }]),
+      });
+
+      expect(texts()).toEqual(["user:다른 문의", errorLine]);
+    });
+
     it("반복 안에서 같은 노드의 새 행이 실패하면 앞 행의 대화에 붙이지 않는다", () => {
       const again = { ...second, nodeId: FIRST };
       fire("execution.node.started", again);

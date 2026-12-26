@@ -28,6 +28,7 @@ import {
   type ConversationTurn,
 } from "@/lib/conversation/conversation-utils";
 import { timelineMessages } from "@/lib/conversation/append-stored-messages";
+import { continuesFailedRow } from "@/lib/conversation/continues-failed-row";
 import { tryParseJson } from "@/lib/utils/parse-json";
 import {
   REALTIME_TIMEOUT_MS,
@@ -74,7 +75,7 @@ interface UseExecutionEventsReturn {
  * - 대화 노드다. 대화 노드는 AI 에이전트 · 정보 추출기 · SOP 에이전트이고 판정에는
  *   {@link inferInteractionTypeFromNodeType} 를 쓴다. 정보 추출기의 재개 턴 LLM 실패는
  *   `node.completed` 로, SOP 에이전트의 재개 턴 실패는 `node.failed` 로 온다. 그래서 두 핸들러가
- *   모두 이 판정을 부른다.
+ *   모두 {@link showConversationError} 를 거쳐 이 판정을 부른다.
  * - 멀티턴이다. 단일 턴(AI 에이전트 · 정보 추출기)도 error 포트 출력(`output.output.error`)을
  *   싣지만 이 store 에 대화를 쌓지 않는다. store 에 남은 대화는 앞선 다른 노드의 것이고 되돌릴
  *   턴도 없다. 설정 에코의 `mode` 가 `single_turn` 인지로 가른다. SOP 에이전트의 설정 에코에는
@@ -107,8 +108,7 @@ function ownsShownConversation(
   if (!shownRowId || !nodeExecutionId || shownRowId === nodeExecutionId) {
     return true;
   }
-  const shownRow = nodeResults.find((r) => r.nodeExecutionId === shownRowId);
-  return shownRow?.status === "failed" && shownRow.nodeId === nodeId;
+  return continuesFailedRow(shownRowId, nodeId, nodeResults);
 }
 
 /**
@@ -651,6 +651,7 @@ export function useExecutionEvents({
       const {
         conversationMessages: previousItems,
         conversationCoverage,
+        conversationWait,
         findNodeResult,
         selectResultNode,
       } = useExecutionStore.getState();
@@ -661,11 +662,16 @@ export function useExecutionEvents({
         metaModel: payload.metadata?.model,
       });
       const row = findNodeResult(payload.nodeExecutionId, payload.nodeId ?? "");
-      // 다른 노드의 대화로 바뀔 때만 그 노드를 고른다. 입력 대기에 들어가면 `pauseForConversation` 이 고르지만
-      // 대기 없이 끝나는 첫 턴은 그 길을 거치지 않는다. 같은 노드의 다음 응답은 사용자가 고른 노드를 바꾸지 않는다.
+      // 다른 실행 행의 대화로 바뀔 때만 그 행을 고른다. 입력 대기에 들어가면 `pauseForConversation` 이 고르지만
+      // 대기 없이 끝나는 첫 턴은 그 길을 거치지 않는다. 같은 행의 다음 응답은 사용자가 고른 노드를 바꾸지 않는다.
+      // 마지막 턴 재시도의 새 행은 다른 행이라 고른다. `conversationCoverage` 에 행이 없으면(대화 스레드만 실은
+      // 대기 뒤) 지금 대기의 행과 견준다.
+      const shownRowId =
+        conversationCoverage?.nodeExecutionId ??
+        conversationWait?.nodeExecutionId;
       if (
         row?.nodeExecutionId &&
-        payload.nodeExecutionId !== conversationCoverage?.nodeExecutionId
+        payload.nodeExecutionId !== shownRowId
       ) {
         selectResultNode(row.nodeExecutionId);
       }

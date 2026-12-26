@@ -5,6 +5,7 @@ import {
   useExecutionStore,
   type NodeExecutionStatus,
 } from "../stores/execution-store";
+import { continuesFailedRow } from "@/lib/conversation/continues-failed-row";
 import { isMultiTurnInteractionType } from "@/lib/conversation/interaction-type-registry";
 import { ExecutionData, NodeExecutionData } from "../api/executions";
 import { getNodeDefinition } from "../node-definitions";
@@ -57,6 +58,7 @@ export function isTerminalServerExecutionStatus(
  *    들어와 대화가 비어 있으면 전부 붙이므로 WS 이벤트가 오기 전에도 대화가 그려진다.
  *  - 화면에 띄운 대기와 같은 노드의 응답이면 카드 · 선택지 · 폼을 그대로 둔다. 새 입력
  *    대기일 때만 첫 진입처럼 다시 띄운다(`isNewerConversationWait`, CLE-T-G4RZ2Y).
+ *  - 재개 스냅샷(`resumed`)이면 더 늦게 시작한 다른 행일 때만 그 노드로 대기를 옮긴다(`isFirstTurnOfLaterRow`).
  *
  * Hook 외부에서 호출 가능 (Zustand 의 `useExecutionStore.getState()` 패턴).
  *
@@ -227,8 +229,9 @@ export function applyExecutionSnapshot(
         : currentWaiting === waitingNode.nodeId &&
           !isNewerConversationWait(waitingNode))
     ) {
-      // 같은 노드의 새 입력 대기가 아닐 때만 여기로 온다. 새 대기면 아래에서 첫 진입처럼 띄운다. 재개 스냅샷은 턴을
-      // 처리하는 중이라 카드 · 선택지 · 폼은 두고 대화만 맞춘다. 더 늦게 시작한 다른 행의 것만 아래로 넘긴다.
+      // 화면의 대기를 그대로 두는 응답이다. 같은 노드의 새 입력 대기가 아니거나, 재개 스냅샷인데 더 늦게 시작한 다른
+      // 행의 것이 아니다. 그 밖에는 아래에서 첫 진입처럼 띄운다. 재개 스냅샷은 턴을 처리하는 중이라 카드 · 선택지 ·
+      // 폼은 두고 대화만 맞춘다.
       // form/buttons 의 waitingConfig 는 store 가 그대로 보존되므로 재설정
       // 불필요. 다만 AI 대화의 `conversationMessages` 는 별도 슬롯이라 여기서도
       // 저장된 대화와 맞춘다. 건너뛰면 페이지 재진입 · 재구독 뒤 빈 대화나 소켓이
@@ -488,7 +491,7 @@ function syncStoredConversation(
  * - 마지막으로 반영한 행이면 적어 둔 메시지 뒤부터다(`after`). 저장된 턴 수가 더 작으면 늦게 온 옛 응답이라
  *   붙이지 않는다.
  * - 더 늦게 시작한 다른 행이면 새로 시작한 행(`newRow`)이다. 마지막 턴 재시도만 앞 행의 대화로 시작하므로 적어 둔
- *   메시지 뒤부터다(`after`). 재시도는 `failed` 로 끝난 행과 같은 노드에 새 행을 만든다.
+ *   메시지 뒤부터다(`after`). 재시도인지는 `continuesFailedRow` 가 가른다.
  * - 더 늦게 시작하지 않았거나 견줄 시각이 없으면 붙이지 않는다. 옛 대화를 다시 붙이게 될 수 있다.
  */
 function appliedConversationFor(
@@ -521,11 +524,9 @@ function appliedConversationFor(
   ) {
     return null;
   }
-  const appliedRow = nodeResults.find(
-    (result) => result.nodeExecutionId === coverage.nodeExecutionId,
-  );
   const isLastTurnRetry =
-    appliedRow?.status === "failed" && appliedRow.nodeId === row.nodeId;
+    coverage.nodeExecutionId !== undefined &&
+    continuesFailedRow(coverage.nodeExecutionId, row.nodeId, nodeResults);
   return isLastTurnRetry ? after : newRow;
 }
 
