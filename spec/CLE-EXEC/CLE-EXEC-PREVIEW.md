@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW"
 title: "대화 미리보기"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
 requirements: ["REQ-CONVPV-001", "REQ-CONVPV-002", "REQ-CONVPV-003", "REQ-CONVPV-004", "REQ-CONVPV-005", "REQ-CONVPV-006", "REQ-CONVPV-007", "REQ-CONVPV-008", "REQ-CONVPV-009", "REQ-CONVPV-010", "REQ-CONVPV-011", "REQ-CONVPV-012", "REQ-CONVPV-013", "REQ-CONVPV-014", "REQ-CONVPV-015", "REQ-CONVPV-016", "REQ-CONVPV-017", "REQ-CONVPV-018", "REQ-CONVPV-019", "REQ-CONVPV-020", "REQ-CONVPV-021", "REQ-CONVPV-022", "REQ-CONVPV-023", "REQ-CONVPV-024", "REQ-CONVPV-025", "REQ-CONVPV-026", "REQ-CONVPV-027", "REQ-CONVPV-028", "REQ-CONVPV-029", "REQ-CONVPV-030", "REQ-CONVPV-031", "REQ-CONVPV-032", "REQ-CONVPV-033", "REQ-CONVPV-034", "REQ-CONVPV-035", "REQ-CONVPV-036", "REQ-CONVPV-037", "REQ-CONVPV-038", "REQ-CONVPV-039", "REQ-CONVPV-040", "REQ-CONVPV-041", "REQ-CONVPV-042", "REQ-CONVPV-043", "REQ-CONVPV-044", "REQ-CONVPV-045", "REQ-CONVPV-046", "REQ-CONVPV-047"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "1b95f3455d46619bf51b3c3a3c14ec9dd7502da68c5f8210e7b0852f6974b6de"
-read_as: "approved_fallback"
-task: "CLE-T-ZEB8Y6"
+content_hash: "da4e70a8bbbaadcb9c2931c1f0301be478696c654f695089baef9cd4e4d8fe12"
+read_as: "approved"
+task: null
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "8697ccf12e258b5f248571da5ffe2601315e1d41321f706fe05a9e2f808872bf"
-etag: "sha256-3d573be38a0818452926cf10742092a96911ce23aea99f497f1692580dc5b853"
+mirror_sha256: "d0d9122bc9abfe5b99422d3ff48b984e77138aa2fad99443cec6cf6c7af67ea4"
+etag: "sha256-ce8e31f859d3ba16f7bea194c07717e830e34e65b6312b7ae073e6525090e91a"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§9 미리보기 UI 렌더 규칙, 줄 433–756. 근거는 §8.1·§8.2·§8.3·§8.5·§8.6) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -65,7 +65,7 @@ etag: "sha256-3d573be38a0818452926cf10742092a96911ce23aea99f497f1692580dc5b853"
 - REQ-CONVPV-027 WHEN `interactionType` 이 `ai_conversation` 인 입력 대기 이벤트를 받으면 THE SYSTEM SHALL 스레드 스냅샷으로 교체하고 스냅샷에 없는 도구·중간 assistant 항목을 합친다. (원본: CT §9.7)
 - REQ-CONVPV-028 IF 이미 적용한 `nextSeq` 의 스냅샷이 다시 오면 THE SYSTEM SHALL 그 스냅샷을 적용하지 않는다. (원본: CT §9.7)
 - REQ-CONVPV-029 WHEN `interactionType` 이 `ai_form_render` 인 입력 대기 이벤트를 받으면 THE SYSTEM SHALL `ai_conversation` 과 같이 적용하고 `pendingFormToolCall` 을 store 에 저장한다. (원본: CT §9.7)
-- REQ-CONVPV-030 WHEN 대화 노드(멀티턴 AI 에이전트 · 멀티턴 정보 추출기 · SOP 에이전트)가 `node.failed` 로 끝나거나 `port: 'error'` 와 `output.error` 를 실은 `node.completed` 가 오면 THE SYSTEM SHALL `payload.output.output.error` 로 `system_error` 항목을 만들어 대화 끝에 붙인다. (원본: CT §9.7)
+- REQ-CONVPV-030 WHEN 대화 노드(멀티턴 AI 에이전트 · 멀티턴 정보 추출기 · SOP 에이전트)가 `node.failed` 로 끝나거나 `port: 'error'` 와 `output.error` 를 실은 `node.completed` 가 오면 THE SYSTEM SHALL `payload.output.output.error` 로 `system_error` 항목을 만들어 그 노드의 대화 끝에 붙인다. (원본: CT §9.7)
 - REQ-CONVPV-031 WHEN 새 실행이 시작되면 THE SYSTEM SHALL 입력 대기 UI 상태와 대화 스냅샷을 모두 초기화한다. (원본: CT §9.7.1)
 - REQ-CONVPV-032 WHEN 실행이 정상 종료되거나 실패하면 THE SYSTEM SHALL 입력 대기 UI 상태만 초기화하고 대화 스냅샷은 보존한다. (원본: CT §9.7.1, Inv-6)
 - REQ-CONVPV-033 WHEN `render_form` 활성 폼이 제출되면 THE SYSTEM SHALL `pendingFormToolCall` 만 비우고 나머지 멀티턴 대기 상태를 보존한다. (원본: Inv-7)
@@ -127,7 +127,7 @@ etag: "sha256-3d573be38a0818452926cf10742092a96911ce23aea99f497f1692580dc5b853"
 | Inv-3 | `SummaryView` 와 `SelectedItemDetail` 의 "Tool Call"·"AI Response" 라벨 판정은 같은 `isAssistantContentBlank` 에서 나온다 |
 | Inv-4 | 스레드 스냅샷이 lean(`includeToolTurns: false`)이어도 라이브 도구 행은 store 에 보존한다. [이벤트별 store 변환](CLE-EXEC-PREVIEW-STORE.md#이벤트별-store-변환) 의 MERGE 가 맡는다 |
 | Inv-5 | 도구 호출 묶음 분류와 순서 매칭 결과는 단일 결정 함수 `groupToolCallItems` 에서 나온다. 대화 미리보기(`SummaryView`)와 실행 트리(`ResultTimeline`)가 같은 결과를 쓴다. 행 모양 차이(칩과 한 줄)는 허용하지만 묶음 구성·자식 수·매칭 결과는 같다 |
-| Inv-6 | 노드 실패나 실행 실패 때 store `conversationMessages` 를 비우지 않는다. 대화 스냅샷은 다른 실행으로 바꾸거나 store 를 초기화할 때만 비운다([store 초기화 정책](CLE-EXEC-PREVIEW-STORE.md#store-초기화-정책)). `system_error` 항목은 스레드 끝에 APPEND 하고 기존 user·assistant·tool 항목은 바꾸지 않는다(불변) |
+| Inv-6 | 노드 실패나 실행 실패 때 store `conversationMessages` 를 비우지 않는다. 대화 스냅샷은 다른 실행으로 바꾸거나 store 를 초기화할 때만 비운다([store 초기화 정책](CLE-EXEC-PREVIEW-STORE.md#store-초기화-정책)). `system_error` 항목은 스레드 끝에 APPEND 하고 기존 user·assistant·tool 항목은 바꾸지 않는다(불변). 화면의 대화가 다른 노드 실행의 것이면 `ai_message` 를 받았을 때처럼 에러가 난 노드의 메시지로 바꾼 뒤 APPEND 하고 에러 출력에 대화가 없으면 붙이지 않는다([다른 노드의 대화가 떠 있을 때의 에러](CLE-EXEC-PREVIEW-STORE.md#다른-노드의-대화가-떠-있을-때의-에러)). 앞 노드의 대화는 지워지지 않고 그 노드의 결과 행에서 계속 볼 수 있다 |
 | Inv-7 | AI 에이전트 `render_form` 활성 폼을 제출한 직후 store 의 멀티턴 맥락(`waitingNodeId`, `waitingInteractionType: 'ai_form_render'`, `pendingFormToolCall` 을 뺀 `waitingConversationConfig`, `isWaitingAiResponse: true`)을 보존한다. `pendingFormToolCall` 만 null 로 비운다. `resumeFromAiRenderForm` 의 중첩 patch 가 맡는다. 기준은 [store 초기화 정책](CLE-EXEC-PREVIEW-STORE.md#store-초기화-정책) 표의 `resumeFromAiRenderForm` 행이다 |
 | Inv-8 | **렌더 층 도달성**: 에러로 끝난(`output.error` 가 있어 `system_error` 가 붙은) 대화형 노드의 대화는 **`result.status` 로 막지 않고** 대화 미리보기로 볼 수 있어야 한다. Inv-6 은 store 의 **보존**을 보장하고 이 불변량은 그 보존분과 `outputData` 로 영속된 같은 대화의 **도달성**을 보장한다. 둘은 별개다. 보존만으로는 "왜 대화가 사라졌지?" 증상을 막지 못한다. 데이터 소스는 [데이터 소스](CLE-EXEC-PREVIEW-RENDER.md#데이터-소스), 탭 가시성·기본 탭 규칙은 [에디터 실행과 디버깅](CLE-EXEC-RUN.md) 이 정한다. 회귀 차단: CT-S15~CT-S17 |
 | Inv-9 | **RAG 표시 정합성**: 같은 `meta.turnDebug[].ragSources` 를 쓰는 표면(🔎 `rag` 줄, 📚 참조 칩, 참조 탭)은 **같은 `turnIndex` 에 같은 `sources[]`** 를 보여야 한다. 어긋나면 사용자가 "참조 탭에는 청크가 있는데 미리보기 줄에는 없다" 같은 모순을 본다. 같은 소스 함수를 다시 써서(`turnRefIndex` 파생) 보장하고 별도 매칭 로직을 만들지 않는다. 회귀 차단: CT-S18 |
@@ -165,6 +165,8 @@ etag: "sha256-3d573be38a0818452926cf10742092a96911ce23aea99f497f1692580dc5b853"
 이 제목과 REQ-CONVPV-031 의 "새 실행" 에는 지난 실행을 열거나 store 를 초기화해 화면의 실행이 바뀌는 경우도 든다. 2026-12-24 NERV Task `CLE-T-ZEB8Y6` 에서 Inv-6 에 빠져 있던 두 경우를 적었고 동작은 바뀌지 않았다.
 
 실행이 실패할 때 대화 전체를 지우면 사용자가 "왜 대화가 사라졌지?" 하고 혼란스러워한다(예: 할당량 에러로 멀티턴 대화 전체가 사라짐). 대화 스레드는 사용자가 직접 한 발화, LLM 응답, 도구 호출을 합친 것이라 노드 실패와 상관없이 가치가 있다. 다른 실행으로 바꿀 때만 지우면 세 가지를 한 정책으로 얻는다. (a) 사용자 발화가 보존되고 (b) `system_error` 가 스레드의 자연 위치에서 끊긴 곳을 보여 주고 (c) 재시도하면 자연스럽게 이어진다.
+
+2026-12-26 부터 다른 노드의 대화가 떠 있을 때 에러가 오면 에러가 난 노드의 대화로 바꾼다(NERV Task `CLE-T-JQQC4T`). 노드가 바뀐 뒤 첫 `ai_message` 를 받을 때와 같은 전환이다. 앞 노드의 대화는 저장된 노드 출력에 남아 있어 위 세 가지를 잃지 않는다. 에러 줄이 앞 노드의 대화에 붙던 문제를 고치면서 정했다([에러 줄은 그 노드의 대화에만 붙인다](CLE-EXEC-PREVIEW-STORE.md#에러-줄은-그-노드의-대화에만-붙인다)).
 
 `system_error` 는 system 알림과 모양이 다르다. system 알림은 얇은 회색 텍스트, `system_error` 는 얇은 빨간 줄과 오른쪽 액션 영역이다. 한 신호(예: 색)만으로 구분하지 않는 세 신호 원칙을 `system_error` 에도 똑같이 강제한다. 출처 값 `system_error` 를 새로 둔 결정 자체는 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 가 다룬다.
 
