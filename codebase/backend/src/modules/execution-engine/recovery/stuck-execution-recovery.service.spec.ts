@@ -40,7 +40,13 @@ function updateChain(result: { affected?: number; raw: unknown[] }) {
 describe('StuckExecutionRecoveryService', () => {
   let execChain: ReturnType<typeof updateChain>;
   let nodeChain: ReturnType<typeof updateChain>;
-  let mockExecutionRepo: { createQueryBuilder: jest.Mock; find: jest.Mock };
+  let mockExecutionRepo: {
+    createQueryBuilder: jest.Mock;
+    find: jest.Mock;
+    manager: { transaction: jest.Mock };
+  };
+  /** 커밋한 트랜잭션이 쓴 엔티티. 콜백이 던지면 남지 않는다. */
+  let committed: unknown[][];
   let mockNodeExecutionRepo: { createQueryBuilder: jest.Mock };
   let mockBus: { acquireLock: jest.Mock; releaseLock: jest.Mock };
   let port: {
@@ -62,7 +68,25 @@ describe('StuckExecutionRecoveryService', () => {
         .mockReturnValue({ update: execChain.update }),
       // recoverOrphanPendingExecutions — 기본 대상 없음.
       find: jest.fn().mockResolvedValue([]),
+      manager: {
+        transaction: jest.fn(async (work: (m: unknown) => Promise<unknown>) => {
+          const written: unknown[] = [];
+          const result = await work({
+            createQueryBuilder: () => ({
+              update: (entity: unknown) => {
+                written.push(entity);
+                return entity === Execution
+                  ? execChain.update(entity)
+                  : nodeChain.update(entity);
+              },
+            }),
+          });
+          committed.push(written);
+          return result;
+        }),
+      },
     };
+    committed = [];
     mockNodeExecutionRepo = {
       createQueryBuilder: jest
         .fn()
@@ -426,7 +450,11 @@ describe('StuckExecutionRecoveryService', () => {
     it('그 아래 running 노드 실행을 failed 로 닫고 끝을 알린다', async () => {
       await close();
 
-      expect(nodeChain.set).toHaveBeenCalledTimes(1);
+      // 상태마다 트랜잭션 하나다. 실행을 먼저 닫고 그 아래 노드 실행을 닫는다.
+      expect(committed).toEqual([
+        [Execution, NodeExecution],
+        [Execution, NodeExecution],
+      ]);
       expect(nodeChain.set).toHaveBeenCalledWith(
         expect.objectContaining({
           status: NodeExecutionStatus.FAILED,
@@ -436,10 +464,10 @@ describe('StuckExecutionRecoveryService', () => {
       expect(nodeChain.where).toHaveBeenCalledWith('status = :running', {
         running: NodeExecutionStatus.RUNNING,
       });
-      expect(nodeChain.andWhere).toHaveBeenCalledWith(
-        'execution_id IN (:...executionIds)',
-        { executionIds: ['r1', 'p1'] },
-      );
+      expect(nodeChain.andWhere.mock.calls).toEqual([
+        ['execution_id IN (:...executionIds)', { executionIds: ['r1'] }],
+        ['execution_id IN (:...executionIds)', { executionIds: ['p1'] }],
+      ]);
       expect(port.announceAbandonedChild.mock.calls).toEqual([
         [
           {
@@ -471,6 +499,63 @@ describe('StuckExecutionRecoveryService', () => {
       await close();
       expect(nodeChain.update).not.toHaveBeenCalled();
       expect(port.announceAbandonedChild).not.toHaveBeenCalled();
+    });
+
+    const silenceErrors = () =>
+      jest
+        .spyOn(
+          (recovery as unknown as { logger: { error: (m: string) => void } })
+            .logger,
+          'error',
+        )
+        .mockImplementation(() => {});
+
+    const announcedIds = () =>
+      port.announceAbandonedChild.mock.calls.map(
+        ([child]) => child.executionId,
+      );
+
+    it('노드 실행을 닫지 못하면 실행도 닫지 않고 끝을 알리지 않는다', async () => {
+      const errorSpy = silenceErrors();
+      nodeChain.execute.mockRejectedValue(new Error('db hiccup'));
+      await close();
+      expect(mockExecutionRepo.manager.transaction).toHaveBeenCalledTimes(2);
+      expect(committed).toEqual([]);
+      expect(port.announceAbandonedChild).not.toHaveBeenCalled();
+      errorSpy.mockRestore();
+    });
+
+    it.each([
+      ['running', 0, ['p1']],
+      ['pending', 1, ['r1']],
+    ])(
+      '%s 쪽이 실패해도 다른 상태는 닫고 알린다',
+      async (_label, failing, expected) => {
+        const errorSpy = silenceErrors();
+        execChain.execute.mockReset();
+        for (const [index, id] of ['r1', 'p1'].entries()) {
+          if (index === failing) {
+            execChain.execute.mockRejectedValueOnce(new Error('db hiccup'));
+          } else {
+            execChain.execute.mockResolvedValueOnce({ raw: [{ id }] });
+          }
+        }
+        await close();
+        expect(committed).toHaveLength(1);
+        expect(announcedIds()).toEqual(expected);
+        errorSpy.mockRestore();
+      },
+    );
+
+    it('한 건의 끝을 알리지 못해도 나머지를 알린다', async () => {
+      const errorSpy = silenceErrors();
+      port.announceAbandonedChild.mockRejectedValueOnce(new Error('ws down'));
+      await close();
+      expect(announcedIds()).toEqual(['r1', 'p1']);
+      expect(
+        errorSpy.mock.calls.some(([m]) => String(m).includes('ws down')),
+      ).toBe(true);
+      errorSpy.mockRestore();
     });
 
     it('재구동하지 않는다', async () => {

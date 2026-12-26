@@ -1,6 +1,7 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, LessThan, Repository } from 'typeorm';
+import { errorMessage } from '../../../common/utils/error-message';
 import { EngineErrorCode } from '../../../nodes/core/error-codes';
 import { NODE_TYPES } from '../../../nodes/core/node-types.constants';
 import {
@@ -46,6 +47,12 @@ export const STUCK_RECOVERY_STALE_MS = 30 * 60 * 1000;
  */
 export const RECOVERY_LOCK_TTL_SECONDS = 60;
 
+/** 버려진 자식 실행을 닫을 때의 상태 전이(지금 상태, 닫은 상태). */
+const ABANDONED_CHILD_TRANSITIONS = [
+  [ExecutionStatus.RUNNING, ExecutionStatus.FAILED],
+  [ExecutionStatus.PENDING, ExecutionStatus.CANCELLED],
+] as const;
+
 /** 부른 서버를 잃어 닫은 자식 실행({@link StuckExecutionRecoveryService.closeAbandonedChildren}). */
 export interface AbandonedChild {
   executionId: string;
@@ -77,7 +84,8 @@ export interface StuckRecoveryEnginePort {
 /**
  * 부팅 복구 스캔(CLE-EXEC-RECOVERY). CLE-T-S03WEV 에서 `ExecutionEngineService` 에서
  * 옮겼다. 엔진의 `onApplicationBootstrap` 과 e2e 전용 트리거 `runStuckRecoveryScan` 이
- * {@link recoverStuckExecutions} 를 부른다.
+ * {@link recoverStuckExecutions} 를 부른다. 결과를 기다리던 쪽을 잃은 자식 실행을 닫는
+ * {@link StuckExecutionRecoveryService.watchAbandonedChildren} 도 엔진의 `onApplicationBootstrap` 이 부른다.
  */
 @Injectable()
 export class StuckExecutionRecoveryService implements OnModuleDestroy {
@@ -373,52 +381,45 @@ export class StuckExecutionRecoveryService implements OnModuleDestroy {
    *
    * 살아 있는 자식은 나이로 뺀다. 부른 쪽의 시한이 {@link AWAITED_CHILD_STALE_MS} 보다 짧아서 그보다 오래된 자식은
    * 기다리는 쪽이 없다. 상태를 조건으로 건 UPDATE 라 여러 인스턴스가 함께 봐도 결과가 같고, 그래서 분산 lock 을 잡지
-   * 않는다. 실패하면 로그만 남긴다.
+   * 않는다.
+   *
+   * 상태(`running` · `pending`)마다 트랜잭션 하나로 실행과 그 아래 노드 실행을 함께 닫는다. 한쪽이 실패해도 다른 쪽은
+   * 닫고, 실패한 쪽은 통째로 되돌아가 다음 부팅 때 다시 고른다. 종결 이벤트와 지표는 커밋한 뒤에 자식마다 따로 보낸다.
+   * 어느 실패도 던지지 않고 로그만 남긴다.
    */
   async closeAbandonedChildren(engine: StuckRecoveryEnginePort): Promise<void> {
-    try {
-      const closed = [
-        ...(await this.closeAbandonedFrom(
-          ExecutionStatus.RUNNING,
-          ExecutionStatus.FAILED,
-        )),
-        ...(await this.closeAbandonedFrom(
-          ExecutionStatus.PENDING,
-          ExecutionStatus.CANCELLED,
-        )),
-      ];
-      if (closed.length === 0) return;
-      this.logger.warn(
-        `[recovery] 부른 서버를 잃은 자식 실행 ${closed.length}건을 닫음 (${EngineErrorCode.CALLER_LOST})`,
-      );
-      await this.nodeExecutionRepository
-        .createQueryBuilder()
-        .update(NodeExecution)
-        .set({
-          status: NodeExecutionStatus.FAILED,
-          error: {
-            code: EngineErrorCode.CALLER_LOST,
-            message: CALLER_LOST_MESSAGE,
-          },
-          finishedAt: new Date(),
-        })
-        .where('status = :running', { running: NodeExecutionStatus.RUNNING })
-        .andWhere('execution_id IN (:...executionIds)', {
-          executionIds: closed.map((child) => child.executionId),
-        })
-        .returning('id')
-        .execute();
-      for (const child of closed) await engine.announceAbandonedChild(child);
-    } catch (err) {
-      this.logger.error(
-        `[recovery] 부른 서버를 잃은 자식 실행 정리 실패: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-      );
+    const closed: AbandonedChild[] = [];
+    for (const [from, to] of ABANDONED_CHILD_TRANSITIONS) {
+      try {
+        closed.push(...(await this.closeAbandonedFrom(from, to)));
+      } catch (err) {
+        this.logger.error(
+          `[recovery] 부른 서버를 잃은 ${from} 자식 실행 정리 실패: ${errorMessage(err)}`,
+        );
+      }
+    }
+    if (closed.length === 0) return;
+    this.logger.warn(
+      `[recovery] 부른 서버를 잃은 자식 실행 ${closed.length}건을 닫음 (${EngineErrorCode.CALLER_LOST})`,
+    );
+    for (const child of closed) {
+      try {
+        await engine.announceAbandonedChild(child);
+      } catch (err) {
+        this.logger.error(
+          `[recovery] 닫은 자식 실행의 끝을 알리지 못함: execution=${child.executionId}: ${errorMessage(err)}`,
+        );
+      }
     }
   }
 
-  private async closeAbandonedFrom(
+  /**
+   * `from` 상태의 버려진 자식과 그 아래 `running` 노드 실행을 한 트랜잭션으로 닫는다. 잠금 순서는 엔진의 다른 마감
+   * 트랜잭션과 같이 실행, 노드 실행 순이다.
+   *
+   * @returns 커밋한 자식 실행
+   */
+  private closeAbandonedFrom(
     from: ExecutionStatus.RUNNING | ExecutionStatus.PENDING,
     to: AbandonedChild['status'],
   ): Promise<AbandonedChild[]> {
@@ -427,30 +428,48 @@ export class StuckExecutionRecoveryService implements OnModuleDestroy {
       code: EngineErrorCode.CALLER_LOST,
       message: CALLER_LOST_MESSAGE,
     };
-    const result = await this.executionRepository
-      .createQueryBuilder()
-      .update(Execution)
-      .set({
+    return this.executionRepository.manager.transaction(async (manager) => {
+      const result = await manager
+        .createQueryBuilder()
+        .update(Execution)
+        .set({
+          status: to,
+          error,
+          finishedAt,
+          durationMs: () => TERMINAL_DURATION_MS_SQL,
+        })
+        .setParameter(TERMINAL_FINISHED_AT_PARAM, finishedAt)
+        .where('status = :from', { from })
+        .andWhere('caller_node_execution_id IS NOT NULL')
+        .andWhere('started_at < :threshold', {
+          threshold: new Date(finishedAt.getTime() - AWAITED_CHILD_STALE_MS),
+        })
+        .returning(['id', 'durationMs'])
+        .execute();
+      const rows =
+        (result.raw as { id: string; duration_ms: unknown }[] | undefined) ??
+        [];
+      if (rows.length === 0) return [];
+      await manager
+        .createQueryBuilder()
+        .update(NodeExecution)
+        .set({
+          status: NodeExecutionStatus.FAILED,
+          error,
+          finishedAt,
+        })
+        .where('status = :running', { running: NodeExecutionStatus.RUNNING })
+        .andWhere('execution_id IN (:...executionIds)', {
+          executionIds: rows.map((row) => row.id),
+        })
+        .returning('id')
+        .execute();
+      return rows.map((row) => ({
+        executionId: row.id,
         status: to,
+        durationMs: toFiniteNumber(row.duration_ms),
         error,
-        finishedAt,
-        durationMs: () => TERMINAL_DURATION_MS_SQL,
-      })
-      .setParameter(TERMINAL_FINISHED_AT_PARAM, finishedAt)
-      .where('status = :from', { from })
-      .andWhere('caller_node_execution_id IS NOT NULL')
-      .andWhere('started_at < :threshold', {
-        threshold: new Date(finishedAt.getTime() - AWAITED_CHILD_STALE_MS),
-      })
-      .returning(['id', 'durationMs'])
-      .execute();
-    const rows =
-      (result.raw as { id: string; duration_ms: unknown }[] | undefined) ?? [];
-    return rows.map((row) => ({
-      executionId: row.id,
-      status: to,
-      durationMs: toFiniteNumber(row.duration_ms),
-      error,
-    }));
+      }));
+    });
   }
 }

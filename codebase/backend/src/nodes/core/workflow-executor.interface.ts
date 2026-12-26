@@ -71,7 +71,12 @@ export interface AwaitedChildOptions {
   callerNodeExecutionId: string;
   /** 자식의 재귀 깊이. 부른 실행의 깊이에 1 을 더한 값이다. */
   recursionDepth: number;
-  /** 부른 쪽의 신호. 시한은 중단 이유의 이름(`TimeoutError`)으로 알아본다. */
+  /**
+   * 부른 쪽의 신호. 시한은 중단 이유의 이름(`TimeoutError`)으로 알아본다.
+   *
+   * 버려진 자식 정리는 부른 쪽의 시한이 5분(`AWAITED_CHILD_STALE_MS`)보다 짧다고 본다. 부른 쪽은 그보다 짧은 시한이
+   * 있는 신호를 넘긴다. 시한 없이 오래 기다리면 살아 있는 자식이 `CALLER_LOST` 로 닫힌다.
+   */
   signal?: AbortSignal;
 }
 
