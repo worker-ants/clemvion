@@ -21,6 +21,7 @@ import {
 export const SOP_METRICS_EVENT_TYPES = [
   'turn_start',
   'confirm',
+  'approval',
   'tool_call',
   'unmatched',
   'node_end',

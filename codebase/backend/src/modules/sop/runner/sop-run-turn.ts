@@ -1,7 +1,7 @@
 /**
  * 턴 함수. 고객 입력 하나를 받아 0~8단계를 돌고 새 상태 · 응답 · 턴 결과 · 추적을 돌려준다. 상태는 저장하지 않는다.
  * 근거: NERV `CLE-SOP-TURN` 「턴 처리 루프」 「턴 결과」, `CLE-SOP-TURN-RESIL` 「턴 함수」 「턴 맥락」 「체크포인트」,
- * `CLE-SOP-TURN-HITL` 「넘김 결과」, `CLE-SOP-TURN-LLM` 「제공자 에러」 「대화 기록」.
+ * `CLE-SOP-TURN-HITL` 「넘김 결과」, `CLE-SOP-TURN-LLM` 「제공자 에러」 「대화 기록」, `CLE-SOP-APPROVAL` 「결정 턴」.
  */
 import { NONE_CONCEPT_ID } from '../book';
 import type {
@@ -13,17 +13,28 @@ import {
   declineBeforeAsking,
   executeStage,
   respondToCard,
+  type SopCardResponseResult,
   terminalStage,
 } from './sop-action';
 import { acquireNeeds, type SopAcquireMessage } from './sop-acquire';
+import {
+  approvalHandoffDetail,
+  caseAwaiting,
+  respondToWaitingCard,
+  settleApproval,
+  traceApprovals,
+  turnApprovals,
+} from './sop-approval';
+import { applyDecision, type SopApprovalInput } from './sop-approval-decision';
 import { customerHistoryEntry } from './sop-history';
-import { migrateCases } from './sop-migrate';
+import { migrateCases, needsMigration } from './sop-migrate';
 import {
   composeReplyText,
   replyPrompts,
   SOP_LIMIT_HANDOFF_TEXT,
   SOP_PROVIDER_ERROR_TEXT,
   SOP_SESSION_LIMIT_TEXT,
+  withApprovalNotices,
 } from './sop-reply';
 import { resolveSopRunnerLimits } from './sop-runner-limits';
 import {
@@ -40,11 +51,17 @@ import {
   type SopLlmErrorKind,
   type SopReply,
   type SopRunnerState,
+  type SopTurnApprovals,
   type SopTurnContext,
   type SopTurnInput,
   type SopTurnOutcome,
 } from './sop-runner.types';
-import { isInProgress, isLive, isSelecting } from './sop-case-state';
+import {
+  casesAwaitingApproval,
+  isInProgress,
+  isLive,
+  isSelecting,
+} from './sop-case-state';
 import {
   answerChoice,
   answerResolution,
@@ -84,6 +101,8 @@ export interface SopTurnResult {
    * `retryAfterSec` 으로 바꾼다.
    */
   error: { kind: SopLlmErrorKind; retryAfterMs?: number } | null;
+  /** 이 턴에 만든 승인 요청과 반영한 결정. 남길 것이 없으면 없다. `error` 턴에는 `settled` 만 있다. */
+  approvals?: SopTurnApprovals;
   timings: SopTurnTimings;
 }
 
@@ -96,6 +115,7 @@ type SopCaseWork =
       input: Extract<SopTurnInput, { kind: 'confirmation' }>;
     }
   | { kind: 'choice'; procedureId: string }
+  | { kind: 'approval'; input: SopApprovalInput }
   | { kind: 'resume' };
 
 /** 한 요청 건을 한 번 진행할 때 4~8단계를 되도는 상한. 이동 한도와 별개인 무한 반복 방어다. */
@@ -119,6 +139,9 @@ export async function runTurn(
   if (!version) throw new SopNoApprovedVersionError();
   trace.setBook(version.bookId, version.version);
   const work = structuredClone(state);
+  if (input.kind === 'approval') {
+    work.counters.approvalTurns = (work.counters.approvalTurns ?? 0) + 1;
+  }
   const rt = new SopTurnRuntime(
     work,
     version,
@@ -134,6 +157,13 @@ export async function runTurn(
     principal: ctx.principal?.userId ?? null,
   });
 
+  if (
+    input.kind === 'approval' &&
+    !caseAwaiting(work.cases, input.approvalRequestId)
+  ) {
+    return finishUnchanged(rt, startedAt);
+  }
+
   const touched = new Set<string>();
   let handoff: SopHandoffResult | null = null;
   let userEnded = false;
@@ -141,7 +171,7 @@ export async function runTurn(
   let finishedWithinLimits = false;
   // 처리(0~8단계)를 마치고 응답 작성에 들어갔는가. 이 뒤에 닿은 LLM 호출 한도는 응답 작성에서 닿은 것이다.
   let processed = false;
-  // 응답을 작성하지 않는 턴은 null 이다.
+  // 범위 밖 문의로 끝나 응답을 작성하지 않는 턴은 null 이다. 알릴 것이 없는 결정 턴은 빈 글이다.
   let replyText: string | null;
   let outcome: SopTurnOutcome;
   let customerMessage: string | null = null;
@@ -164,7 +194,7 @@ export async function runTurn(
       replyText = null;
       outcome = 'out_of_scope';
     } else {
-      replyText = await trace.stage('reply', () =>
+      const composed = await trace.stage('reply', () =>
         composeReplyText(rt, {
           input,
           touched,
@@ -175,6 +205,18 @@ export async function runTurn(
         }),
       );
       outcome = decideOutcome(rt, handoff, userEnded);
+      const ended =
+        outcome === 'max_turns' ? handOffWaitingCase(rt, input) : null;
+      if (ended !== null) {
+        outcome = 'handoff';
+        handoff = ended;
+      }
+      replyText = withApprovalNotices(rt, composed);
+      if (ended !== null) {
+        replyText = [replyText, SOP_LIMIT_HANDOFF_TEXT]
+          .filter((part) => part !== '')
+          .join('\n\n');
+      }
     }
   } catch (err) {
     if (err instanceof SopLlmProviderError) {
@@ -193,11 +235,14 @@ export async function runTurn(
       processed ? { handoff, userEnded } : null,
     );
     outcome = limited.outcome;
-    replyText = limited.replyText;
+    replyText = withApprovalNotices(rt, limited.replyText);
     handoff = limited.handoff;
   }
 
-  const reply: SopReply = { text: replyText ?? '', ...replyPrompts(rt) };
+  const reply: SopReply = {
+    text: replyText ?? '',
+    ...replyPrompts(rt, outcome),
+  };
   if (
     outcome === 'handoff' ||
     outcome === 'max_turns' ||
@@ -213,7 +258,9 @@ export async function runTurn(
   work.counters.turns = turnIndex;
   work.lastVersion = version.version;
   if (finishedWithinLimits) recordUnmatched(rt);
-  if (replyText !== null) trace.emit('reply', null, { text: replyText });
+  if (reply.text !== '') trace.emit('reply', null, { text: reply.text });
+  const approvals = turnApprovals(rt);
+  traceApprovals(rt);
   const timings = trace.timings(ports.clock.monotonicMs() - startedAt);
   trace.emit('turn_end', null, { reason: outcome, timings });
   return {
@@ -224,6 +271,7 @@ export async function runTurn(
     handoff,
     ...(customerMessage !== null ? { customerMessage } : {}),
     error: null,
+    ...(approvals ? { approvals } : {}),
     timings,
   };
 }
@@ -260,7 +308,6 @@ async function processTurn(
   touched: Set<string>,
 ): Promise<boolean> {
   const pending = new Map<string, SopCaseWork>();
-  const from = rt.state.lastVersion;
   // 이행 전에 메시지를 기다리던 요청 건. 이행으로 상태가 바뀌어도 이번 메시지는 그 요청 건의 답이다.
   const waitingMessage = new Set(
     rt.state.cases
@@ -270,14 +317,15 @@ async function processTurn(
       .map((item) => item.id),
   );
   const rerun = new Set<string>();
-  if (from !== null && from !== rt.version.version) {
-    const migrated = await rt.trace.stage('version', async () =>
-      migrateCases(rt, await rt.ports.book.byVersion(from)),
+  if (needsMigration(rt)) {
+    const migrated = await rt.trace.stage('version', () =>
+      migrateCases(rt, input),
     );
-    for (const caseId of migrated) {
+    for (const caseId of migrated.rerun) {
       rerun.add(caseId);
       pending.set(caseId, { kind: 'resume' });
     }
+    for (const caseId of migrated.cancelled) touched.add(caseId);
   }
   if (input.kind === 'message') {
     const routed = await rt.trace.stage('concept', () =>
@@ -300,6 +348,10 @@ async function processTurn(
         focus: multiple,
       });
     }
+  } else if (input.kind === 'approval') {
+    // 새 버전으로 이행한 요청 건은 실행하지 않고 새 카드를 보인다.
+    const item = caseAwaiting(rt.state.cases, input.approvalRequestId);
+    if (item) pending.set(item.id, { kind: 'approval', input });
   } else if (pending.has(input.caseId)) {
     // 승인 버전이 바뀌어 카드 · 선택지를 새 버전으로 다시 만든다. 옛 카드 · 선택지에 대한 응답은 쓰지 않는다.
     if (input.kind === 'confirmation') {
@@ -344,7 +396,11 @@ async function processTurn(
     }
     // `dropStatedDuplicate` 가 순회 중에 요청 건을 지울 수 있어 매 반복마다 `rt.state.cases` 를 다시 읽는다.
     // 지운 요청 건을 가리키는 앞선 이벤트의 caseId 는 추적에만 남는다(CLE-SOP-EVAL-TRACE `case.dropped`).
-    const next = rt.state.cases.find((item) => pending.has(item.id));
+    // 담당자의 결정을 먼저 반영한다. 만료로 넘기는 턴에 다른 요청 건의 카드를 새로 만들지 않는다.
+    const next =
+      rt.state.cases.find(
+        (item) => pending.get(item.id)?.kind === 'approval',
+      ) ?? rt.state.cases.find((item) => pending.has(item.id));
     if (!next) break;
     const job = pending.get(next.id)!;
     pending.delete(next.id);
@@ -431,7 +487,20 @@ async function enterCase(
   utterance: string | null,
   messages: readonly SopAcquireMessage[],
 ): Promise<SopCaseEntry> {
+  if (job.kind === 'approval') {
+    return fromCard(
+      await rt.trace.stage('automation', () =>
+        applyDecision(rt, item, job.input),
+      ),
+    );
+  }
   if (job.kind === 'confirmation') {
+    if (item.status === 'awaiting_approval') {
+      await rt.trace.stage('automation', () =>
+        respondToWaitingCard(rt, item, job.input),
+      );
+      return 'stop';
+    }
     if (item.status !== 'awaiting_confirm') {
       rt.trace.emit('confirm', item.id, {
         procedureId: item.pendingAction?.procedureId,
@@ -441,12 +510,11 @@ async function enterCase(
       });
       return 'stop';
     }
-    const result = await rt.trace.stage('automation', () =>
-      respondToCard(rt, item, job.input),
+    return fromCard(
+      await rt.trace.stage('automation', () =>
+        respondToCard(rt, item, job.input),
+      ),
     );
-    if (result === 'execute') return 'execute';
-    if (result === 'reacquire' || result === 'moved') return 'acquire';
-    return 'stop';
   }
   if (job.kind === 'choice') {
     if (item.status !== 'awaiting_choice') {
@@ -465,7 +533,8 @@ async function enterCase(
   }
   switch (item.status) {
     case 'awaiting_confirm':
-      // 글은 확정이 아니다. 카드는 그대로 두고 다시 보여 준다.
+    case 'awaiting_approval':
+      // 글은 확정도 취소도 아니다. 카드는 그대로 두고 다시 보여 준다.
       return 'stop';
     case 'awaiting_choice':
       if (utterance === null) return 'stop';
@@ -521,6 +590,11 @@ async function select(
     }),
   );
   return fromSelect(result);
+}
+
+function fromCard(result: SopCardResponseResult): SopCaseEntry {
+  if (result === 'execute') return 'execute';
+  return result === 'reacquire' || result === 'moved' ? 'acquire' : 'stop';
 }
 
 function fromSelect(result: SopSelectResult): SopCaseEntry {
@@ -612,6 +686,8 @@ function buildHandoff(
       input.kind === 'message' ? input.text : '',
       null,
     );
+  // 승인한 action 을 실행한 뒤 넘어가면 넘김 결과의 요청 건에도 처리 결과가 실려야 한다.
+  settleApproval(rt);
   holder.handoff = { reason: signal.reason, detail: signal.detail };
   rt.setStatus(holder, 'handed_off');
   const result: SopHandoffResult = {
@@ -639,6 +715,30 @@ function buildHandoff(
     heldActions: heldActions(rt.state.cases),
   });
   return result;
+}
+
+/**
+ * 담당자의 결정을 기다리는 채로 대화의 한도에 닿으면 `approval_required` 로 넘긴다. `max_turns` 로 끝내면 아무도 이어받지
+ * 않는다. 여럿이면 먼저 확정한 요청 건이 넘김을 일으킨 건이다. 기다리는 요청 건이 없으면 null 이다.
+ * 근거: `CLE-SOP-APPROVAL` 「턴 번호와 한도」.
+ */
+function handOffWaitingCase(
+  rt: SopTurnRuntime,
+  input: SopTurnInput,
+): SopHandoffResult | null {
+  const item = casesAwaitingApproval(rt.state.cases).find(
+    (candidate) => candidate.pendingAction !== null,
+  );
+  if (!item) return null;
+  return buildHandoff(
+    rt,
+    new SopHandoffSignal(
+      'approval_required',
+      item.id,
+      approvalHandoffDetail(item.pendingAction!, 'max_turns'),
+    ),
+    input,
+  );
 }
 
 /**
@@ -670,7 +770,8 @@ function allCasesTerminal(cases: readonly SopCase[]): boolean {
 /**
  * LLM 호출 한도 신호가 턴 바깥으로 올라온 경우의 결과 · 응답 · 넘김.
  * 처리를 마친 뒤(`settled` 가 있을 때)이고 처리가 넘김 · 대화 끝 · 모두 끝남을 정했으면 그 결과를 그대로 둔다.
- * 그 밖에는 세션 한도면 max_turns, 턴 한도면 limit 넘김이다.
+ * 그 밖에는 세션 한도면 max_turns, 턴 한도면 limit 넘김이다. 담당자의 결정을 기다리는 요청 건이 있으면 세션 한도도
+ * 넘김이다.
  */
 function outcomeOnReplyLimit(
   rt: SopTurnRuntime,
@@ -695,6 +796,14 @@ function outcomeOnReplyLimit(
     };
   }
   if (err instanceof SopSessionLimitSignal) {
+    const waiting = handOffWaitingCase(rt, input);
+    if (waiting !== null) {
+      return {
+        outcome: 'handoff',
+        replyText: SOP_LIMIT_HANDOFF_TEXT,
+        handoff: waiting,
+      };
+    }
     return {
       outcome: 'max_turns',
       replyText: SOP_SESSION_LIMIT_TEXT,
@@ -741,30 +850,15 @@ function decideOutcome(
 ): SopTurnOutcome {
   const ended = endedOutcome(handoff, userEnded);
   if (ended !== null) return ended;
-  const cases = rt.state.cases;
-  let outcome: SopTurnOutcome = 'answered';
-  for (const candidate of SOP_OUTCOME_PRIORITY) {
-    if (candidate === 'handoff' || candidate === 'answered') continue;
-    if (candidate === 'completed') {
-      if (allCasesTerminal(cases)) {
-        outcome = 'completed';
-        break;
-      }
-      continue;
-    }
-    if (cases.some((item) => item.status === candidate)) {
-      outcome = candidate;
-      break;
-    }
-  }
+  const outcome = outcomeOfCases(rt.state.cases);
   if (
     rt.limits.maxTurns > 0 &&
-    rt.turnIndex >= rt.limits.maxTurns &&
+    rt.customerTurns >= rt.limits.maxTurns &&
     outcome !== 'completed'
   ) {
     rt.trace.emit('limit', null, {
       counter: 'turns',
-      value: rt.turnIndex,
+      value: rt.customerTurns,
       limit: rt.limits.maxTurns,
     });
     return 'max_turns';
@@ -772,11 +866,25 @@ function decideOutcome(
   return outcome;
 }
 
+/** 요청 건들의 상태에서 우선순위가 가장 높은 턴 결과 */
+function outcomeOfCases(cases: readonly SopCase[]): SopTurnOutcome {
+  for (const candidate of SOP_OUTCOME_PRIORITY) {
+    if (candidate === 'handoff' || candidate === 'answered') continue;
+    if (candidate === 'completed') {
+      if (allCasesTerminal(cases)) return 'completed';
+      continue;
+    }
+    if (cases.some((item) => item.status === candidate)) return candidate;
+  }
+  return 'answered';
+}
+
 function pendingInputFor(
   outcome: SopTurnOutcome,
 ): SopRunnerState['pendingInput'] {
   switch (outcome) {
     case 'awaiting_confirm':
+    case 'awaiting_approval':
       return 'confirmation';
     case 'awaiting_choice':
       return 'choice';
@@ -787,6 +895,27 @@ function pendingInputFor(
     default:
       return null;
   }
+}
+
+/**
+ * 이미 반영한 결정의 신호가 다시 왔다. 요청 건 · 대화 기록 · 이행 버전을 그대로 두고 턴 번호만 올린다. 응답 글은 비운다.
+ * 턴 번호를 올리지 않으면 다음 턴의 추적이 이 턴과 같은 번호가 된다.
+ */
+function finishUnchanged(rt: SopTurnRuntime, startedAt: number): SopTurnResult {
+  const { state } = rt;
+  const outcome = outcomeOfCases(state.cases);
+  state.counters.turns = rt.turnIndex;
+  const timings = rt.trace.timings(rt.ports.clock.monotonicMs() - startedAt);
+  rt.trace.emit('turn_end', null, { reason: outcome, timings });
+  return {
+    state,
+    reply: { text: '', ...replyPrompts(rt, outcome) },
+    outcome,
+    trace: rt.trace.events,
+    handoff: null,
+    error: null,
+    timings,
+  };
 }
 
 /** 제공자 에러 턴. 체크포인트는 턴 전 상태로 두고 분류별 고정 안내로 답한다. */
@@ -804,6 +933,8 @@ function finishError(
     asking: [],
   };
   rt.trace.emit('reply', null, { text: reply.text });
+  const approvals = turnApprovals(rt, { error: true });
+  traceApprovals(rt, { error: true });
   const timings = rt.trace.timings(rt.ports.clock.monotonicMs() - startedAt);
   rt.trace.emit('turn_end', null, { reason: 'error', timings });
   return {
@@ -813,30 +944,34 @@ function finishError(
     trace: rt.trace.events,
     handoff: null,
     error: { kind, ...(retryAfterMs !== null ? { retryAfterMs } : {}) },
+    ...(approvals ? { approvals } : {}),
     timings,
   };
 }
 
 /**
- * 대화 기록. 확인 카드와 선택지는 고른 결과만 한 줄로 넣는다. 응답을 작성하지 않은 턴은 고객 메시지만 넣는다. 최근
- * N 개만 남긴다.
+ * 대화 기록. 확인 카드와 선택지는 고른 결과만 한 줄로 넣는다. 결정 턴은 고객이 보낸 것이 없어 응답만 넣는다. 응답 글이
+ * 없는 턴은 고객 메시지만 넣는다. 최근 N 개만 남긴다.
  */
 function appendHistory(
   rt: SopTurnRuntime,
   input: SopTurnInput,
   replyText: string | null,
 ): SopHistoryEntry[] {
-  const entries = [
-    ...rt.state.history,
-    customerHistoryEntry(input, (id) => rt.procedure(id)?.label ?? null),
-  ];
-  if (replyText !== null) entries.push({ role: 'agent', text: replyText });
+  const entries = [...rt.state.history];
+  if (input.kind !== 'approval') {
+    entries.push(
+      customerHistoryEntry(input, (id) => rt.procedure(id)?.label ?? null),
+    );
+  }
+  if (replyText) entries.push({ role: 'agent', text: replyText });
   return entries.slice(-rt.limits.historyMessages);
 }
 
 /**
  * `turn_start.input`. runner 입력을 그대로 옮긴다. 고객 메시지 본문과 확인 카드의 고친 값은 그 시점의 값을 싣는
- * 예외다(`CLE-SOP-EVAL-TRACE` 「id 만 담는 규칙」). 자르기와 자격 증명 가림은 저장할 때 수집기가 건다.
+ * 예외다(`CLE-SOP-EVAL-TRACE` 「id 만 담는 규칙」). 담당자가 고객에게 전할 글은 싣지 않는다. 자르기와 자격 증명 가림은
+ * 저장할 때 수집기가 건다.
  */
 function describeInput(input: SopTurnInput): SopTraceTurnInput {
   switch (input.kind) {
@@ -850,6 +985,12 @@ function describeInput(input: SopTurnInput): SopTraceTurnInput {
         version: input.version,
         decision: input.decision,
         changes: input.changes,
+      };
+    case 'approval':
+      return {
+        kind: 'approval',
+        approvalRequestId: input.approvalRequestId,
+        decision: input.decision,
       };
     default:
       return {

@@ -14,6 +14,17 @@ export function isInProgress(item: SopCase): boolean {
   return isLive(item) && item.status !== 'idle';
 }
 
+/** 담당자의 결정을 기다리는 요청 건. 고객이 먼저 확정한 순서이고 시각이 같으면 요청 건을 만든 순서다. */
+export function casesAwaitingApproval(cases: readonly SopCase[]): SopCase[] {
+  return cases
+    .filter((item) => item.status === 'awaiting_approval')
+    .sort((a, b) => confirmedAt(a) - confirmedAt(b));
+}
+
+function confirmedAt(item: SopCase): number {
+  return Date.parse(item.approval?.requestedAt ?? '') || 0;
+}
+
 /** 지금 절차를 아직 고르지 않았거나 마친 절차에 머물러 있다. 다음 진행은 절차 선택부터다. */
 export function isSelecting(item: SopCase): boolean {
   return (

@@ -99,6 +99,7 @@ export type SopCaseStatus =
   | 'asking'
   | 'awaiting_choice'
   | 'awaiting_confirm'
+  | 'awaiting_approval'
   | 'blocked_on_lock'
   | 'idle'
   | 'done'
@@ -112,7 +113,7 @@ export const SOP_TERMINAL_CASE_STATUSES: readonly SopCaseStatus[] = [
   'handed_off',
 ];
 
-/** 활성 한도에 세는 상태 */
+/** 활성 한도에 세는 상태. 담당자의 결정을 기다리는 `awaiting_approval` 은 진행 중이지만 새 요청을 막지 않게 세지 않는다. */
 export const SOP_ACTIVE_CASE_STATUSES: readonly SopCaseStatus[] = [
   'active',
   'asking',
@@ -128,6 +129,61 @@ export interface SopCasePathStep {
   procedureId: string;
   kind: SopTransitionKind;
   turn: number;
+}
+
+/**
+ * 승인 요청의 상태 · 닫은 까닭 · 처리 결과 · 결정할 수 있는 역할. 정본은 `CLE-SOP-APPROVAL-DATA` 「상태」다.
+ * 절차집 승인(초안을 승인 버전으로 만드는 일)과 다른 승인이다.
+ */
+export const SOP_APPROVAL_STATUSES = [
+  'pending',
+  'approved',
+  'rejected',
+  'expired',
+  'closed',
+] as const;
+export type SopApprovalStatus = (typeof SOP_APPROVAL_STATUSES)[number];
+
+export const SOP_APPROVAL_CLOSE_REASONS = [
+  'customer_cancelled',
+  'version_changed',
+  'session_ended',
+  'execution_ended',
+] as const;
+export type SopApprovalCloseReason =
+  (typeof SOP_APPROVAL_CLOSE_REASONS)[number];
+
+export const SOP_APPROVAL_RESULTS = [
+  'executed',
+  'failed',
+  'unknown',
+  'not_run',
+  'not_applied',
+] as const;
+export type SopApprovalResult = (typeof SOP_APPROVAL_RESULTS)[number];
+
+export const SOP_APPROVER_ROLES = ['editor', 'admin'] as const;
+export type SopApproverRole = (typeof SOP_APPROVER_ROLES)[number];
+
+/** 담당자의 결정이나 시한 만료. 고객이 카드에서 고르는 {@link SopCardDecision} 과 다르다. */
+export type SopApprovalDecision = 'approved' | 'rejected' | 'expired';
+
+/** 고객이 확인 카드에서 고르는 것 */
+export type SopCardDecision = 'confirm' | 'modify' | 'cancel';
+
+/**
+ * 요청 건이 만든 승인 요청의 사본. 정본은 승인 요청 행이고 노드 출력의 `cases[].approval` 과 진행 안내에 쓴다.
+ * 근거: `CLE-SOP-APPROVAL` 「넘김과 노드 출력」.
+ */
+export interface SopCaseApproval {
+  approvalRequestId: string;
+  status: SopApprovalStatus;
+  /** 고객이 확정한 시각(ISO). 먼저 확정한 순서를 정하고 진행 상황 안내에 쓴다. */
+  requestedAt: string;
+  /** 담당자가 결정한 시각(ISO). 결정하지 않았으면 null */
+  decidedAt: string | null;
+  /** 처리 결과. 아직 없으면 뺀다. */
+  result?: SopApprovalResult;
 }
 
 /** 처리 넘김 사유. 정본은 `CLE-SOP-TURN-HITL` 「사유」다. */
@@ -261,6 +317,8 @@ export interface SopCase {
     version: number;
   } | null;
   pendingAction: SopPendingAction | null;
+  /** 마지막으로 만든 승인 요청. 만든 적이 없으면 없다. */
+  approval?: SopCaseApproval | null;
   actions: SopActionRecord[];
   handoff: SopCaseHandoff | null;
   /** 대기열에 넣은 턴과 이유. 올리면 지운다. */
@@ -295,6 +353,8 @@ export interface SopRunnerState {
     sessionLlmCalls: number;
     /** 요청 건 ID 순번. 재처리해도 같은 ID 를 얻게 상태에 둔다. */
     caseSeq: number;
+    /** `turns` 가운데 담당자의 결정을 반영한 턴 수. 최대 턴에서 뺀다. 이 필드를 더하기 전에 저장한 상태에는 없다. */
+    approvalTurns?: number;
   };
   history: SopHistoryEntry[];
   pendingInput: 'message' | 'confirmation' | 'choice' | null;
@@ -321,7 +381,15 @@ export type SopTurnInput =
        */
       changes?: Record<string, unknown>;
     }
-  | { kind: 'choice'; caseId: string; procedureId: string };
+  | { kind: 'choice'; caseId: string; procedureId: string }
+  | {
+      /** 고객 메시지 없이 담당자의 결정이나 시한 만료를 반영한다. 근거: `CLE-SOP-APPROVAL` 「결정 턴」. */
+      kind: 'approval';
+      approvalRequestId: string;
+      decision: SopApprovalDecision;
+      /** 거절할 때 담당자가 고객에게 전할 글. 고치지 않고 응답에 싣는다. */
+      customerMessage?: string;
+    };
 
 /** 턴 결과. 정본은 `CLE-SOP-TURN` 「턴 결과」다. */
 export type SopTurnOutcome =
@@ -329,6 +397,7 @@ export type SopTurnOutcome =
   | 'awaiting_confirm'
   | 'awaiting_choice'
   | 'asking'
+  | 'awaiting_approval'
   | 'blocked_on_lock'
   | 'completed'
   | 'answered'
@@ -343,6 +412,7 @@ export const SOP_OUTCOME_PRIORITY: readonly SopTurnOutcome[] = [
   'awaiting_confirm',
   'awaiting_choice',
   'asking',
+  'awaiting_approval',
   'blocked_on_lock',
   'completed',
   'answered',
@@ -394,6 +464,67 @@ export interface SopTurnContext {
    * 문의가 이어져도 전처럼 되묻는다(`CLE-SOP-TURN-CASE` 「범위 밖 문의」).
    */
   outOfScopeAllowed?: boolean;
+  /**
+   * 노드가 승인 대기를 켰으면 그 설정. 없으면 승인 수준의 action 을 `approval_required` 로 넘긴다. 시나리오와 골든셋은
+   * 넣지 않는다(`CLE-SOP-APPROVAL` 「노드 설정」).
+   */
+  approvalWait?: SopApprovalWaitConfig;
+}
+
+/** 승인 대기 설정. 승인 요청에 저장하고 뒤에 노드 설정이 바뀌어도 고치지 않는다. */
+export interface SopApprovalWaitConfig {
+  timeoutHours: number;
+  approverRole: SopApproverRole;
+}
+
+/** 담당자에게 보일 action 사본의 입력 하나. 내부용 값도 담는다. */
+export interface SopApprovalActionParam {
+  name: string;
+  /** 표시 이름 */
+  label: string;
+  value: unknown;
+  source: SopValueSource;
+  internal: boolean;
+}
+
+/** 승인 요청의 `action` 컬럼에 저장하는 사본. 정본은 `CLE-SOP-APPROVAL-DATA` 「`sop_approval_request`」다. */
+export interface SopApprovalActionCopy {
+  procedureId: string;
+  procedureLabel: string;
+  toolContractId: string;
+  toolLabel: string;
+  effect: 'read' | 'create' | 'update' | 'delete';
+  /** 계약이 부르는 외부 API 이름(`서비스 연산`) */
+  api: string | null;
+  params: SopApprovalActionParam[];
+  checks: SopActionCheck[];
+}
+
+/** 이 턴에 만든 승인 요청. 노드가 재개 체크포인트와 같은 트랜잭션에서 저장한다. */
+export interface SopApprovalRequested {
+  approvalRequestId: string;
+  caseId: string;
+  actionId: string;
+  bookId: string;
+  bookVersion: number;
+  action: SopApprovalActionCopy;
+  approverRole: SopApproverRole;
+  timeoutHours: number;
+}
+
+/** 이 턴이 대화에 반영한 결정이나 만료. 거절과 만료는 `result` 가 null 이다. */
+export interface SopApprovalSettled {
+  approvalRequestId: string;
+  result: Extract<
+    SopApprovalResult,
+    'executed' | 'failed' | 'unknown' | 'not_run'
+  > | null;
+}
+
+/** 턴이 승인 요청에 남길 것. `error` 로 끝난 턴에서는 `settled` 만 저장한다. */
+export interface SopTurnApprovals {
+  requested: SopApprovalRequested[];
+  settled: SopApprovalSettled[];
 }
 
 /** 확인 카드. 노드가 확인 카드 대기로 내보낸다. */
@@ -412,6 +543,8 @@ export interface SopConfirmCard {
   summaryMissing: boolean;
   /** 코드가 만든 항목 줄 */
   lines: string[];
+  /** 받는 응답. 없으면 셋 다 받는다. 담당자의 결정을 기다리는 카드는 취소만 받는다. */
+  allowedDecisions?: SopCardDecision[];
 }
 
 export interface SopChoicePrompt {

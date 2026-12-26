@@ -13,8 +13,17 @@ import type {
   SopTraceCandidatesData,
   SopTraceNarrowFailure,
 } from '../trace/sop-trace-event.types';
-import { acquireNeeds, type SopAcquireMessage } from './sop-acquire';
-import { isInProgress, isLive, setStatus } from './sop-case-state';
+import {
+  acquireNeeds,
+  readStatedIdentifier,
+  type SopAcquireMessage,
+} from './sop-acquire';
+import {
+  casesAwaitingApproval,
+  isInProgress,
+  isLive,
+  setStatus,
+} from './sop-case-state';
 import {
   collectCandidates,
   hasComparableVectors,
@@ -24,6 +33,7 @@ import {
   type SopCandidate,
 } from './sop-candidates';
 import { evaluateSopCondition } from './sop-condition';
+import { caseTarget } from './sop-lock';
 import type { SopClassifyCandidate } from './sop-runner.ports';
 import { SopHandoffSignal, type SopTurnRuntime } from './sop-turn-runtime';
 import {
@@ -57,7 +67,8 @@ export interface SopRouteResult {
 
 /**
  * 개념 분류로 주 요청과 다른 요청을 받아 요청 건으로 보낸다. 살아 있는 요청 건과 개념이 같으면 그 요청 건으로
- * 보내고 다르면 새 요청 건을 연다. 선택을 기다리던 요청 건이 맡은 개념은 열지 않는다.
+ * 보내고 다르면 새 요청 건을 연다. 담당자의 결정을 기다리는 요청 건과 개념이 같으면 대상으로 가른다. 선택을 기다리던
+ * 요청 건이 맡은 개념은 열지 않는다.
  */
 export async function routeMessage(
   rt: SopTurnRuntime,
@@ -207,9 +218,7 @@ export async function routeMessage(
       suppressedHits.push(request.id);
       continue;
     }
-    const existing = cases.find(
-      (item) => isLive(item) && item.concept === request.id,
-    );
+    const existing = await liveCaseFor(rt, request.id, text);
     let routed: SopRouted;
     let caseId: string;
     if (existing) {
@@ -249,6 +258,41 @@ export async function routeMessage(
     conceptNone,
     routed: [...new Set(caseByConcept.values())],
   };
+}
+
+/**
+ * 개념이 같은 살아 있는 요청 건. 담당자의 결정을 기다리는 건은 이미 확정해 값을 바꿀 수 없으므로 메시지가 말한 대상으로
+ * 가른다. 없으면 undefined 이고 새 요청 건을 연다. 근거: NERV `CLE-SOP-APPROVAL` 「같은 개념의 새 메시지」.
+ */
+async function liveCaseFor(
+  rt: SopTurnRuntime,
+  concept: string,
+  text: string,
+): Promise<SopCase | undefined> {
+  const same = rt.state.cases.filter(
+    (item) => isLive(item) && item.concept === concept,
+  );
+  const waiting = casesAwaitingApproval(same);
+  if (waiting.length === 0) return same[0];
+  const stated = new Map<string, string | null>();
+  for (const item of waiting) {
+    const procedure = rt.procedure(item.procedureId);
+    const target = procedure ? caseTarget(rt, item, procedure) : null;
+    if (!target) continue;
+    if (!stated.has(target.name)) {
+      stated.set(
+        target.name,
+        await readStatedIdentifier(rt, item, target.name, target.need, text),
+      );
+    }
+    if (stated.get(target.name) === target.key.value) return item;
+  }
+  const running = same.find(
+    (item) => isInProgress(item) && item.status !== 'awaiting_approval',
+  );
+  if (running) return running;
+  const saysOther = [...stated.values()].some((value) => value !== null);
+  return saysOther ? undefined : waiting[0];
 }
 
 /** 「해당 없음」이면 지금 절차가 있는 `idle` 요청 건이 그 메시지를 다음 절차 후보로 본다. */

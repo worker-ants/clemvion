@@ -27,8 +27,9 @@ import { groupSopEventsByTurn } from './sop-trace-turns';
  * 제품 지표 정의의 버전. 계산 규칙이 바뀌면 올린다. 골든셋 리포트의 `SOP_GOLDEN_METRICS_VERSION` 과는 다른 번호다.
  *
  * - 2: 행 크기 상한으로 지운 필드를 값이 없는 필드로 읽지 않는다. 그 이벤트를 지표에서 빼고 뺀 수와 미판정을 싣는다.
+ * - 3: 절차 준수율이 담당자의 승인(`approval` 의 `approved`)도 고객의 확정으로 본다.
  */
-export const SOP_PRODUCT_METRICS_VERSION = 2;
+export const SOP_PRODUCT_METRICS_VERSION = 3;
 
 /** 리포트에 싣는 위반 항목의 최대 수. 미판정 목록에도 따로 같은 한도를 건다. 수는 한도와 상관없이 모두 센다. */
 export const SOP_METRICS_VIOLATION_ITEM_LIMIT = 200;

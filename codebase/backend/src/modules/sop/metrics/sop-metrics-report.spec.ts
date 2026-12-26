@@ -128,7 +128,9 @@ describe('buildSopMetricsReport', () => {
     });
     expect(report.excludes).toEqual(['dry_run']);
     expect(report.generatedAt).toBe('2026-12-17T00:00:00.000Z');
-    expect(report.metricsVersion).toBe(2);
+    expect(report.metricsVersion).toBe(3);
+    // 승인을 읽지 않으면 결정 턴의 실행이 모두 확인 없는 상태 변경이 된다.
+    expect(SOP_METRICS_EVENT_TYPES).toContain('approval');
     expect(report.counts.conversations).toBe(2);
     expect(report.metrics.autoCompletion).toEqual({
       completed: 1,

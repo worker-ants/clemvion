@@ -5,6 +5,9 @@
 import type { CompiledProcedureBook } from '../book';
 import type { SopKnowledgeBaseChoice } from '../sop-connections';
 import type {
+  SopApprovalCloseReason,
+  SopApprovalResult,
+  SopApprovalStatus,
   SopCallArg,
   SopConnections,
   SopHistoryEntry,
@@ -355,6 +358,7 @@ export type SopTraceEventType =
   | 'validation'
   | 'automation'
   | 'confirm'
+  | 'approval'
   | 'lock'
   | 'tool_call'
   | 'llm'
@@ -395,11 +399,49 @@ export interface SopClock {
   monotonicMs(): number;
 }
 
+/* ─────────── 승인 요청 ─────────── */
+
+/** 승인 요청 행에서 runner 가 보는 것 */
+export interface SopApprovalRecord {
+  approvalRequestId: string;
+  status: SopApprovalStatus;
+  closeReason: SopApprovalCloseReason | null;
+  result: SopApprovalResult | null;
+  decidedAt: string | null;
+}
+
+/**
+ * 승인 요청 포트. 새 요청과 반영 결과는 턴 결과의 `approvals` 로 돌려주고 노드가 체크포인트와 함께 저장한다. 여기에는
+ * 턴이 끝나기를 기다리지 않고 저장해야 하는 것만 둔다. 근거: `CLE-SOP-APPROVAL` 「시작」 「고객의 취소와 버전 변경」.
+ */
+export interface SopApprovalPort {
+  /** 행을 읽는다. 없으면 null 이다. */
+  read(approvalRequestId: string): Promise<SopApprovalRecord | null>;
+  /**
+   * `pending` 인 행만 `closed` 로 바꾸고 바꾼 뒤의 행을 돌려준다. 담당자가 먼저 결정했거나 이미 닫힌 행이면 저장된 행을
+   * 그대로 돌려준다. 행이 없으면 null 이다.
+   */
+  close(
+    approvalRequestId: string,
+    reason: Extract<
+      SopApprovalCloseReason,
+      'customer_cancelled' | 'version_changed'
+    >,
+  ): Promise<SopApprovalRecord | null>;
+  /**
+   * 승인한 action 을 실행하기 시작한다고 저장한다. `approved` 이고 `result` 가 빈 행에만 저장하고 이미 시작한 행이면 값을
+   * 그대로 둔 채 참을 돌려준다. 거짓이면 요청이 이미 닫힌 것이므로 도구를 부르지 않는다.
+   */
+  markActionStarted(approvalRequestId: string): Promise<boolean>;
+}
+
 export interface SopRunnerPorts {
   llm: SopLlmPort;
   tools: SopToolPort;
   book: SopBookPort;
   embedding: SopEmbeddingPort;
+  /** 승인 대기를 켠 노드와 결정 턴에서만 쓴다. 시나리오와 골든셋에는 없다. */
+  approvals?: SopApprovalPort;
   trace?: SopTracePort;
   clock: SopClock;
 }

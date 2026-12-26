@@ -38,6 +38,7 @@ const MIN_HANGUL_RATIO = 0.6;
 const JOINED_CODES = [
   'awaiting_choice',
   'awaiting_confirm',
+  'awaiting_approval',
   'blocked_on_lock',
   'handed_off',
   'user-classified',

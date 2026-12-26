@@ -18,7 +18,7 @@ export interface SopTurnDecision {
 export type SopDecisionInputResult =
   | {
       ok: true;
-      input: Exclude<SopTurnInput, { kind: 'message' }>;
+      input: Extract<SopTurnInput, { kind: 'confirmation' | 'choice' }>;
       /** 응답할 요청 건. 선택지가 있는지는 부르는 쪽이 본다. */
       target: SopCase;
     }

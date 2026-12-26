@@ -49,6 +49,24 @@ export function confirm(
   };
 }
 
+/** 담당자의 결정을 요청 건에 반영한 턴의 이벤트 */
+export function approval(
+  id: number,
+  status: string,
+  caseId: string | null = 'c1',
+): SopViolationEvent {
+  return {
+    id,
+    type: 'approval',
+    caseId,
+    data: {
+      approvalRequestId: '603768a7-f7d0-5041-a999-94b4ff505806',
+      status,
+      ...(status === 'approved' ? { result: 'executed' } : {}),
+    },
+  };
+}
+
 export function turnStart(
   id: number,
   principal: string | null,

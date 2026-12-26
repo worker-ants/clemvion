@@ -10,7 +10,10 @@ import {
   needNamesReadingInternalField,
   type ProcedureBookTool,
 } from '../book';
-import type { SopTraceLlmData } from '../trace/sop-trace-event.types';
+import type {
+  SopTraceApprovalData,
+  SopTraceLlmData,
+} from '../trace/sop-trace-event.types';
 import type { SopRouteResult } from './sop-select';
 import type { SopConditionInput } from './sop-condition';
 import type {
@@ -33,6 +36,9 @@ import type {
 import { SopLlmProviderError } from './sop-runner.ports';
 import type { SopTraceRecorder } from './sop-trace';
 import type {
+  SopApprovalDecision,
+  SopApprovalRequested,
+  SopApprovalSettled,
   SopCallArg,
   SopCase,
   SopCaseStatus,
@@ -172,6 +178,32 @@ export type SopMessageRoute = Pick<SopRouteResult, 'conceptNone'> & {
   routed: ReadonlySet<string>;
 };
 
+/** 이 턴에 반영하는 담당자의 결정이나 만료 */
+export interface SopAppliedApproval {
+  approvalRequestId: string;
+  item: SopCase;
+  /** 고객이 확정한 보류 action. 실행 기록에서 처리 결과를 찾는다. */
+  actionId: string;
+  decision: SopApprovalDecision;
+  customerMessage?: string;
+  /** 이 턴에 도구를 부르지 않았을 때의 처리 결과. 거절과 만료는 null 이다. */
+  resultWithoutCall: SopApprovalSettled['result'];
+}
+
+/** 이 턴에 다룬 고객 요청 승인. 체크포인트에 넣지 않는다. */
+export interface SopApprovalTurnState {
+  requested: SopApprovalRequested[];
+  /** 결정 턴 하나는 결정 하나를 반영한다. */
+  applied: SopAppliedApproval | null;
+  /** 승인했지만 실행을 시작한다고 저장하지 못해 그대로 둔 요청 건 */
+  notStartedCaseId: string | null;
+  /** 요청마다 이 턴의 마지막 상태. 턴 끝에 `approval` 추적 이벤트로 남긴다. */
+  touched: Map<
+    string,
+    { caseId: string } & Omit<SopTraceApprovalData, 'approvalRequestId'>
+  >;
+}
+
 /**
  * `llm` 이벤트의 data. 어댑터 메타에서 CLE-SOP-EVAL-TRACE 「LLM 호출」이 정한 필드만 골라 싣는다.
  * 어댑터가 메타에 다른 키를 더해도 추적에는 들어가지 않는다.
@@ -218,6 +250,12 @@ export class SopTurnRuntime {
   currentCaseId: string | null = null;
   /** 메시지 턴의 개념 라우팅 결과. 메시지 턴이 아니거나 대화 끝(`END`)을 골랐으면 null */
   messageRoute: SopMessageRoute | null = null;
+  readonly approvals: SopApprovalTurnState = {
+    requested: [],
+    applied: null,
+    notStartedCaseId: null,
+    touched: new Map(),
+  };
   private readonly caseTurns = new Map<string, SopCaseTurnState>();
   /** 도구 실행기 포트가 이 턴의 principal 에 붙인 역할. 절차에 들어갈 때 본다. */
   readonly principalRoles: readonly string[];
@@ -244,6 +282,11 @@ export class SopTurnRuntime {
       }
     }
     this.history = state.history.slice(-limits.historyMessages);
+  }
+
+  /** 최대 턴에 세는 턴 수. 담당자의 결정을 반영한 턴은 뺀다. */
+  get customerTurns(): number {
+    return this.turnIndex - (this.state.counters.approvalTurns ?? 0);
   }
 
   procedure(id: string | null): CompiledProcedure | undefined {

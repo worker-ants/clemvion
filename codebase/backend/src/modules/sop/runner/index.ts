@@ -17,6 +17,13 @@ export {
   sopToolCallId,
 } from './sop-turn-runtime';
 export {
+  sopApprovalRequestId,
+  type SopApprovalRequestKey,
+} from './sop-approval-id';
+export {
+  SOP_APPROVAL_EXPIRED_TEXT,
+  SOP_APPROVAL_REJECTED_TEXT,
+  SOP_APPROVAL_WAIT_TEXT,
   SOP_LIMIT_HANDOFF_TEXT,
   SOP_PROVIDER_ERROR_TEXT,
   SOP_SESSION_LIMIT_TEXT,
