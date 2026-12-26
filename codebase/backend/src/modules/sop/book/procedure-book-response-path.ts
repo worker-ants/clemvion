@@ -71,8 +71,8 @@ export function joinResponsePath(base: string, relative: string): string {
 }
 
 /**
- * 바인딩이 응답에서 출력을 만드는가. 웹훅은 아니면 응답 본문을 읽지 않는다. 승인 검증과 도구 실행기가 같은 판정을 쓴다
- * (NERV `CLE-SOP-TOOL-SERVICE-MSG` 「웹훅 응답」).
+ * 바인딩이 응답에서 출력을 만드는가. 웹훅과 MCP 는 아니면 응답을 읽지 않는다. MCP 는 여기에 `owner.path` 까지 더해 판정한다.
+ * 승인 검증과 도구 실행기가 같은 판정을 쓴다(NERV `CLE-SOP-TOOL-SERVICE-MSG` 「웹훅 응답」 · `CLE-SOP-TOOL-SERVICE-MCP`).
  */
 export function readsBindingResponse(
   binding: Pick<ProcedureBookBinding, 'output' | 'rows'>,
@@ -95,7 +95,7 @@ export interface BindingResponsePath {
 /**
  * 바인딩이 응답에서 읽는 경로를 모은다. 순서는 `output` · `rows.path` · `rows.fields` · `owner.path` 이고 `list` 는
  * 늘 `item` 보다 앞이다. 행이 있으면 소유자 경로도 목록 항목 기준이다(`CLE-SOP-BOOK-CHECK` `binding-path-not-in-example`).
- * 바인딩 검사의 응답 예시 대조(HTTP)와 응답 필드 목록 대조(Cafe24 · MakeShop)가 같은 목록을 쓴다.
+ * 바인딩 검사의 응답 예시 대조(HTTP · 웹훅 · MCP)와 응답 필드 목록 대조(Cafe24 · MakeShop)가 같은 목록을 쓴다.
  */
 export function collectBindingResponsePaths(
   binding: Pick<ProcedureBookBinding, 'output' | 'rows' | 'owner'>,

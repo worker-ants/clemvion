@@ -1,5 +1,7 @@
 import type { IntegrationsService } from '../../../modules/integrations/integrations.service.js';
 import type { Integration } from '../../../modules/integrations/entities/integration.entity.js';
+import { MCP_ERROR_CODES } from '../../../modules/mcp/mcp-error-codes.js';
+import type { McpClientService } from '../../../modules/mcp/mcp-client.service.js';
 import { isAbortErrorLike } from '../../core/abort-error.util.js';
 import { isHttpFailureStatus } from '../_base/http-failure-status.util.js';
 import { IntegrationError } from '../_base/integration-error.js';
@@ -20,6 +22,7 @@ import {
   type EmailOpTarget,
   type HttpOpCall,
   type HttpOpTarget,
+  type McpOpTarget,
   type OpCall,
   type OpContext,
   type OpDescription,
@@ -40,6 +43,7 @@ import {
   recordIntegrationUsage,
 } from './integration-usage.js';
 import { createMakeshopAdapter } from './makeshop-operation.js';
+import { MCP_LABEL, McpOperationCall } from './mcp-operation.js';
 import { scopeStatusOf } from './scope-status.js';
 import {
   deadlineMessage,
@@ -62,6 +66,7 @@ export interface IntegrationOpsOptions {
   integrationsService?: IntegrationsService;
   cafe24Client?: Cafe24ApiClient;
   makeshopClient?: MakeshopApiClient;
+  mcpClient?: McpClientService;
 }
 
 function errorMessage(err: unknown): string {
@@ -134,6 +139,7 @@ const DIRECT_DEADLINES = {
   http: { transportFailedCode: HTTP_TRANSPORT_FAILED, label: HTTP_LABEL },
   email: { transportFailedCode: EMAIL_SEND_FAILED, label: EMAIL_LABEL },
   webhook: { transportFailedCode: HTTP_TRANSPORT_FAILED, label: WEBHOOK_LABEL },
+  mcp: { transportFailedCode: MCP_ERROR_CODES.TIMEOUT, label: MCP_LABEL },
 } satisfies Record<
   Exclude<OpService, OperationService>,
   Parameters<typeof deadlineFailure>[0]
@@ -142,7 +148,7 @@ const DIRECT_DEADLINES = {
 /**
  * 통합 operation 실행 층([CLE-NODE-INT-COMMON-OPS]). Cafe24 · MakeShop operation 하나를 찾아 검사 · 조립 · 호출 ·
  * 분류하고 활동 로그를 남긴다. HTTP 요청(`http-operation.ts`) · 이메일(`email-operation.ts`) · 웹훅
- * (`webhook-operation.ts`) 하나도 같은 계약으로 보낸다. 노드 출력 · 도구 결과의 겉모양은 호출자가 만든다.
+ * (`webhook-operation.ts`) · MCP 도구(`mcp-operation.ts`) 하나도 같은 계약으로 보낸다. 노드 출력 · 도구 결과의 겉모양은 호출자가 만든다.
  *
  * `IntegrationOpsModule`(`integration-ops.module.ts`)이 Nest provider 로 등록해 AI 에이전트 브리지와 SOP 도구 실행기가
  * 주입받는다. Cafe24 · MakeShop · HTTP Request · Send Email 노드 핸들러는 아직 저마다 만들어 쓴다. 상태는 SMTP 연결 풀
@@ -166,8 +172,8 @@ export class IntegrationOps {
    * 통합 없이 operation 을 찾고 `api` · `effect` 를 정한다. API 클라이언트가 없으면
    * `INTEGRATION_SERVICE_UNAVAILABLE`, 모르는 operation 이면 `*_UNKNOWN_OPERATION` 실패다.
    *
-   * HTTP · 이메일 · 웹훅은 찾을 operation 이 없어 실패하지 않는다. HTTP 는 `GET` · `HEAD` 만 읽기고 이메일 · 웹훅은 늘
-   * 쓰기다.
+   * HTTP · 이메일 · 웹훅은 찾을 operation 이 없어 실패하지 않는다. MCP 도구는 서버에 물어야 알 수 있어 여기서는
+   * 클라이언트가 있는지만 본다. HTTP 는 `GET` · `HEAD` 만 읽기고 이메일 · 웹훅 · MCP 는 늘 쓰기다.
    */
   begin(target: HttpOpTarget, ctx: OpContext): HttpOpCall;
   begin(target: EmailOpTarget, ctx: OpContext): EmailOpCall;
@@ -187,9 +193,23 @@ export class IntegrationOps {
         );
       case 'webhook':
         return new WebhookOperationCall(target, ctx, integrationsService);
+      case 'mcp':
+        return this.beginMcp(target, ctx);
       default:
         return this.beginOperation(target, ctx);
     }
+  }
+
+  private beginMcp(target: McpOpTarget, ctx: OpContext): OpCall | OpFailure {
+    const { integrationsService, mcpClient } = this.options;
+    if (!mcpClient) {
+      return failure(
+        'INTEGRATION_SERVICE_UNAVAILABLE',
+        'MCP client is not available in this environment',
+        false,
+      );
+    }
+    return new McpOperationCall(target, ctx, integrationsService, mcpClient);
   }
 
   private beginOperation(

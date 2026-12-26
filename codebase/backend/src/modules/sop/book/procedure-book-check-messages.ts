@@ -190,12 +190,18 @@ export const PROCEDURE_BOOK_CHECK_MESSAGES = {
     '{{field}} is an object input, so write a JSON object.',
   'binding-field-kind-mismatch:single-value':
     '{{field}} is a single-value input, so write one value expression.',
+  'binding-field-kind-mismatch:mcp-type':
+    'The tool argument {{field}} takes {{types}}, but the mapped value is {{kind}}.',
+  'binding-field-kind-mismatch:mcp-choice':
+    "The tool argument {{field}} doesn't accept this value: {{value}}.",
   'binding-missing-required:unmapped':
     'A required input is not mapped: {{field}}.',
   'binding-missing-required:optional-path':
     "The path input {{field}} is mapped to an optional contract input. Without a value the request path can't be built.",
   'binding-missing-required:optional-email':
     "The email {{field}} is mapped to an optional contract input. Without a value the email can't be sent.",
+  'binding-missing-required:optional-argument':
+    "The required tool argument {{field}} is mapped to an optional contract input. Without a value the tool can't be called.",
   'binding-missing-required:one-of':
     'Map at least one of these inputs: {{fields}}.',
   'binding-missing-required:all-or-none':
@@ -269,6 +275,12 @@ export const PROCEDURE_BOOK_CHECK_MESSAGES = {
     "$principal.userId is a member ID, so it can't be a recipient.",
   'binding-email-recipient:input-kind':
     "The recipient is mapped to a contract input that isn't text: {{field}}.",
+  'binding-mcp-schema:missing':
+    'The binding has no tool input schema (inputSchema).',
+  'binding-mcp-schema:not-object':
+    'The top-level type of the tool input schema must be object.',
+  'binding-mcp-schema:too-large':
+    'The tool input schema is larger than {{limit}} bytes.',
   'binding-http-no-example':
     'The binding has no response example (responseExample).',
   'binding-path-not-in-example:response':
@@ -287,6 +299,8 @@ export const PROCEDURE_BOOK_CHECK_MESSAGES = {
     'The path is not in the response field list of the operation: {{path}}.',
   'binding-restricted-operation':
     "The operation belongs to a permission scope that needs separate approval: {{operation}}. If the connection doesn't have that approval, it fails at run time.",
+  'binding-mcp-read-unverified':
+    'A read contract is bound to an MCP tool: {{operation}}. There is no way to check that the tool only reads. A dry run uses a mock response instead of calling it.',
 
   // ── 조건식 ──
   'condition-syntax:no-key':

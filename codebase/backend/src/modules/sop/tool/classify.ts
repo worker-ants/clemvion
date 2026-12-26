@@ -2,6 +2,7 @@ import type {
   OpFailure,
   OpRefusal,
 } from '../../../nodes/integration/_ops/integration-ops.types';
+import { MCP_ERROR_CODES } from '../../mcp/mcp-error-codes';
 import { sopToolFailure, type SopToolCode } from './sop-tool-codes';
 import { parseRetryAfterHeader } from '../../../shared/utils/retry-after';
 import type { SopToolFailure } from './sop-tool.types';
@@ -9,6 +10,7 @@ import type { SopToolFailure } from './sop-tool.types';
 /**
  * 실행 층 실패 결과를 실행기 에러 분류로 나눈다. 정본은 NERV `CLE-SOP-TOOL-OWNER` 「에러 분류」와
  * `CLE-SOP-TOOL-CALL` 「시한과 취소」다. 순서는 `timedOut` → 연결 얻기 실패 → `status` → `refused` → 상태 코드 없는 실패다.
+ * MCP 의 코드마다의 분류는 `CLE-SOP-TOOL-SERVICE-MCP` 「실패 분류」가 정한다.
  */
 
 export interface ClassifyContext {
@@ -21,6 +23,11 @@ export interface ClassifyContext {
    * `SOP_TOOL_SCOPE_MISSING`(`auth`, 근거 코드 없음)으로 나눈다. 시한(`timedOut`)이 이 판정보다 먼저다.
    */
   acquireFailed: boolean;
+  /**
+   * 응답 경로로 소유자를 확인하는 바인딩인가. MCP 도구가 알린 에러(`isError`)를 없는 대상으로 볼지 정한다. 서버는 대상이
+   * 없다는 것도 이 에러로 알리므로 남의 대상과 결과가 달라지지 않게 한다.
+   */
+  ownerPath?: boolean;
 }
 
 /** 실행 층 실패 결과. HTTP 실패에는 응답 헤더(소문자 이름)가 붙는다. */
@@ -44,9 +51,18 @@ const AUTH_CODES: ReadonlySet<string> = new Set([
   'HTTP_BLOCKED',
   'HTTP_ORIGIN_MISMATCH',
   'EMAIL_HOST_BLOCKED',
+  MCP_ERROR_CODES.HTTPS_REQUIRED,
+  MCP_ERROR_CODES.HOST_BLOCKED,
+  MCP_ERROR_CODES.AUTH_FAILED,
 ]);
 
-/** 메일 서버의 거절. 메시지를 받지 않았다는 답이라 쓰기여도 결과를 아는 실패다. */
+/** 바인딩이 서버의 지금 도구와 맞지 않는다. */
+const STALE_TOOL_CODES: ReadonlySet<string> = new Set([
+  MCP_ERROR_CODES.UNKNOWN_TOOL,
+  MCP_ERROR_CODES.TOOL_CHANGED,
+]);
+
+/** 메일 서버와 MCP 서버의 거절. 처리하지 않았다는 답이라 쓰기여도 결과를 아는 실패다. */
 const REFUSED_CODES: Readonly<Record<OpRefusal, SopToolCode>> = {
   auth: 'SOP_TOOL_AUTH_FAILED',
   temporary: 'SOP_TOOL_UNAVAILABLE',
@@ -71,11 +87,15 @@ function codeForStatus(status: number, write: boolean): SopToolCode {
 function codeWithoutStatus(code: string): SopToolCode {
   if (
     code.endsWith('_MISSING_FIELDS') ||
-    code.endsWith('_INVALID_PAGINATION')
+    code.endsWith('_INVALID_PAGINATION') ||
+    code === MCP_ERROR_CODES.INVALID_TOOL_ARGUMENTS
   ) {
     return 'SOP_TOOL_INVALID_INPUT';
   }
-  if (code.endsWith('_UNKNOWN_OPERATION')) return 'SOP_TOOL_BINDING_INVALID';
+  if (code.endsWith('_UNKNOWN_OPERATION') || STALE_TOOL_CODES.has(code)) {
+    return 'SOP_TOOL_BINDING_INVALID';
+  }
+  if (code === MCP_ERROR_CODES.TOOL_ERROR) return 'SOP_TOOL_REJECTED';
   if (
     AUTH_CODES.has(code) ||
     code.endsWith('_INVALID_MALL_ID') ||
@@ -123,6 +143,9 @@ export function classifyOpFailure(
   }
   if (ctx.write && failure.requestSent) {
     return sopToolFailure('SOP_TOOL_UNKNOWN_OUTCOME', { sourceCode });
+  }
+  if (ctx.ownerPath && failure.code === MCP_ERROR_CODES.TOOL_ERROR) {
+    return sopToolFailure('SOP_TOOL_NOT_FOUND');
   }
   return sopToolFailure(codeWithoutStatus(failure.code), { sourceCode });
 }

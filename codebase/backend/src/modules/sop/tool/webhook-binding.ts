@@ -25,6 +25,7 @@ export const webhookBindingAdapter: BindingAdapter<WebhookBinding> = (
 ) => ({
   operation: bindingOperationName(binding),
   operationWrite: true,
+  mocksReadInDryRun: true,
   scopeOperation: null,
   mainWriteContext: {},
   buildTarget: (ctx, options) => {

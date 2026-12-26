@@ -4,14 +4,14 @@ import type { Integration } from '../../../modules/integrations/entities/integra
 /**
  * 통합 operation 실행 층의 인터페이스([CLE-NODE-INT-COMMON-OPS] 「인터페이스」).
  *
- * Cafe24 · MakeShop operation, HTTP 전송 경로(`service: 'http'`), 이메일(`email`), 웹훅(`webhook`)을 받는다. 노드
- * 핸들러는 웹훅을 뺀 넷을, AI 에이전트 브리지는 operation 만 쓴다. SOP 도구 실행기는 다섯 다 쓰고 Cafe24 쓰기 호출에 429
- * 재전송 끄기(`rateLimitRetry`)를 넘긴다.
+ * Cafe24 · MakeShop operation, HTTP 전송 경로(`service: 'http'`), 이메일(`email`), 웹훅(`webhook`), MCP 서버의
+ * 도구(`mcp`)를 받는다. 노드 핸들러는 웹훅 · MCP 를 뺀 넷을, AI 에이전트 브리지는 operation 만 쓴다. SOP 도구 실행기는 모두
+ * 쓰고 Cafe24 쓰기 호출에 429 재전송 끄기(`rateLimitRetry`)를 넘긴다.
  */
 
 /** 메타데이터에서 operation 을 찾는 서비스. */
 export type OperationService = 'cafe24' | 'makeshop';
-export type OpService = OperationService | 'http' | 'email' | 'webhook';
+export type OpService = OperationService | 'http' | 'email' | 'webhook' | 'mcp';
 export type OpEffect = 'read' | 'write';
 
 /**
@@ -100,8 +100,25 @@ export interface WebhookOpTarget {
   readResponseBody: boolean;
 }
 
+/**
+ * MCP 서버의 도구 하나([CLE-NODE-INT-COMMON-OPS-MCP]). 서버가 읽기라고 알려도 `effect` 는 늘 쓰기다. 서버 주소와 자격
+ * 증명은 붙인 통합에서만 읽는다.
+ */
+export interface McpOpTarget {
+  service: 'mcp';
+  /** 서버가 알린 도구 이름. */
+  tool: string;
+  args: Record<string, unknown>;
+  /** 호출자가 저장해 둔 도구 입력 규격의 사본. */
+  inputSchema: Record<string, unknown>;
+}
+
 export type OpTarget =
-  OperationOpTarget | HttpOpTarget | EmailOpTarget | WebhookOpTarget;
+  | OperationOpTarget
+  | HttpOpTarget
+  | EmailOpTarget
+  | WebhookOpTarget
+  | McpOpTarget;
 
 export interface OpContext {
   /** 활동 로그 행을 묶을 노드 실행. 없으면 행을 남기지 않는다. */
@@ -137,11 +154,11 @@ export type OpRateLimitRetry = 'on' | 'off';
 /**
  * 활동 로그의 `api`. operation 은 `label` 이 `<service>.<resource>.<operation>`, `path` 가 메타데이터 템플릿
  * 그대로다. HTTP 는 `label` 이 없고 `path` 가 query 를 뺀 `host+path` 다. 이메일은 `path` 가 SMTP host, 웹훅은 host 이고
- * 쓸 수 있는 통합을 붙이기 전에는 `null` 이다.
+ * 쓸 수 있는 통합을 붙이기 전에는 `null` 이다. MCP 는 `label` 이 도구 이름이고 `method` · `path` 가 `null` 이다.
  */
 export interface ApiIdentity {
   label?: string;
-  method: string;
+  method: string | null;
   path: string | null;
 }
 
@@ -150,7 +167,7 @@ export type OpMeta = Record<string, number | string>;
 
 export interface OpResponse {
   kind: 'response';
-  /** 상대 서버가 답한 HTTP 상태. 이메일에는 없다. SMTP 응답 코드는 HTTP 상태가 아니다. */
+  /** 상대 서버가 답한 HTTP 상태. 이메일과 MCP 에는 없다. SMTP 응답 코드와 JSON-RPC 결과는 HTTP 상태가 아니다. */
   status?: number;
   body: unknown;
   meta: OpMeta;
@@ -178,9 +195,9 @@ export interface OpFailure {
   requestSent: boolean;
   /** 호출자 `signal` 의 `TimeoutError` 로 끊겼다. 연속 전송 실패로 세지 않는다. */
   timedOut?: true;
-  /** 상대 서버가 답한 HTTP 상태. 응답 없이 끝난 실패와 이메일에는 없다. */
+  /** 상대 서버가 답한 HTTP 상태. 응답 없이 끝난 실패와 이메일에는 없다. MCP 는 도구를 부른 요청의 상태만 싣는다. */
   status?: number;
-  /** 이메일만 싣는다. 이 값이 있으면 `requestSent` 가 `true` 여도 메일은 접수되지 않았다. */
+  /** 이메일과 MCP 만 싣는다. 이 값이 있으면 `requestSent` 가 `true` 여도 상대가 요청을 처리하지 않았다. */
   refused?: OpRefusal;
   /**
    * 다시 보내기 전에 기다릴 시간(밀리초). `rateLimitRetry: 'off'` 로 받은 Cafe24 429 와 웹훅 429 의 `Retry-After` 를
@@ -194,7 +211,7 @@ export interface OpFailure {
   unclassified?: true;
   /** 클라이언트가 예외 없이 2xx 밖의 응답을 돌려준 실패다. 이때 `response` 는 응답 본문이다. */
   fromResponse?: true;
-  /** `validate` 가 필수 필드 · 조건부 제약에서 거절한 입력. 페이지 입력 거절에는 싣지 않는다. */
+  /** `validate` 가 필수 필드 · 조건부 제약 · 도구 규격에서 거절한 입력. 페이지 입력 거절에는 싣지 않는다. */
   invalidInput?: OpInvalidInput;
   /** 노드 출력 `error.details` 에 더할 서비스 사실(상태 코드, 재시도 횟수, 상대 에러 코드). */
   details?: Record<string, unknown>;
@@ -202,7 +219,7 @@ export interface OpFailure {
   meta?: OpMeta;
 }
 
-/** 빠진 필수 필드 목록이나 어긴 조건부 제약 문장. */
+/** 빠진 필수 필드 목록이나 어긴 제약 문장. 문장에 입력값은 싣지 않는다. */
 export type OpInvalidInput = { missing: string[] } | { violation: string };
 
 export type OpResult = OpResponse | OpMocked | OpFailure;

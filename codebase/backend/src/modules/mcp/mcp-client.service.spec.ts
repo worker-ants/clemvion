@@ -597,26 +597,14 @@ describe('McpClientService', () => {
         .mockReturnValue({ name: 'x', version: '1.0.0' }),
     });
 
-    it('connect 가 deadline 만료(abort)로 실패하면 TimeoutError 를 throw 한다', async () => {
+    // 실제 SDK 와 응답 없는 서버로 보는 시험은 `mcp-client-requests.spec.ts` 에 있다.
+    it('connect 가 한도까지 끝나지 않으면 연결을 닫고 TimeoutError 를 throw 한다', async () => {
       jest.useFakeTimers();
       try {
+        const instance = fullMock(
+          jest.fn().mockReturnValue(new Promise<void>(() => undefined)),
+        );
         (Client as jest.Mock).mockImplementationOnce(() => {
-          // transport 의 abort signal 이 발동하면 reject — connectInner 의 타이머가
-          // deadline 만료 시 abort() 를 부른다.
-          const instance = fullMock(
-            jest.fn().mockImplementation((transport: unknown) => {
-              const { signal } = (
-                transport as {
-                  options: { requestInit: { signal: AbortSignal } };
-                }
-              ).options.requestInit;
-              return new Promise((_resolve, reject) => {
-                signal.addEventListener('abort', () =>
-                  reject(new Error('The operation was aborted')),
-                );
-              });
-            }),
-          );
           mockClientInstances.push(instance);
           return instance;
         });
@@ -627,6 +615,7 @@ describe('McpClientService', () => {
         const assertion = expect(p).rejects.toBeInstanceOf(TimeoutError);
         await jest.advanceTimersByTimeAsync(10_000);
         await assertion;
+        expect(instance.close).toHaveBeenCalledTimes(1);
       } finally {
         jest.useRealTimers();
       }

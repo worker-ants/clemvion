@@ -16,6 +16,7 @@ function failure(overrides: Partial<ClassifiableFailure>): ClassifiableFailure {
 }
 
 const read = { write: false, acquireFailed: false };
+const ownerRead = { ...read, ownerPath: true };
 const write = { write: true, acquireFailed: false };
 
 describe('classifyOpFailure', () => {
@@ -242,6 +243,85 @@ describe('classifyOpFailure', () => {
         write,
       ).code,
     ).toBe('SOP_TOOL_AUTH_FAILED');
+  });
+});
+
+describe('classifyOpFailure — MCP', () => {
+  const unsent = (code: string) => failure({ code, requestSent: false });
+
+  it.each([
+    ['INVALID_TOOL_ARGUMENTS', 'SOP_TOOL_INVALID_INPUT'],
+    ['MCP_UNKNOWN_TOOL', 'SOP_TOOL_BINDING_INVALID'],
+    ['MCP_TOOL_CHANGED', 'SOP_TOOL_BINDING_INVALID'],
+    ['MCP_HTTPS_REQUIRED', 'SOP_TOOL_AUTH_FAILED'],
+    ['MCP_HOST_BLOCKED', 'SOP_TOOL_AUTH_FAILED'],
+    ['MCP_AUTH_FAILED', 'SOP_TOOL_AUTH_FAILED'],
+    ['MCP_CONNECT_FAILED', 'SOP_TOOL_UNAVAILABLE'],
+    ['MCP_LIST_FAILED', 'SOP_TOOL_UNAVAILABLE'],
+    ['MCP_TIMEOUT', 'SOP_TOOL_UNAVAILABLE'],
+  ] as const)(
+    'maps %s before the tool call to %s for reads and writes alike',
+    (sourceCode, code) => {
+      const expected = sopToolFailure(code, { sourceCode });
+      for (const ctx of [read, ownerRead, write]) {
+        const result = classifyOpFailure(unsent(sourceCode), ctx);
+        expect(result).toEqual(expected);
+        expect(ledgerStateForFailure(result, false)).toBe('not_executed');
+      }
+    },
+  );
+
+  it.each([
+    ['temporary', 'SOP_TOOL_UNAVAILABLE'],
+    ['permanent', 'SOP_TOOL_REJECTED'],
+  ] as const)(
+    'maps a tool call the server did not run (%s) to %s',
+    (refused, code) => {
+      for (const ctx of [read, ownerRead, write]) {
+        expect(
+          classifyOpFailure(failure({ code: 'MCP_CALL_FAILED', refused }), ctx),
+        ).toEqual(sopToolFailure(code, { sourceCode: 'MCP_CALL_FAILED' }));
+      }
+    },
+  );
+
+  it.each(['MCP_CALL_FAILED', 'MCP_TIMEOUT'])(
+    'maps %s after the tool call by whether it was a write',
+    (code) => {
+      expect(classifyOpFailure(failure({ code }), read).code).toBe(
+        'SOP_TOOL_UNAVAILABLE',
+      );
+      expect(classifyOpFailure(failure({ code }), write).code).toBe(
+        'SOP_TOOL_UNKNOWN_OUTCOME',
+      );
+    },
+  );
+
+  it('reads isError as a refusal, a missing target or an unknown outcome', () => {
+    const reported = failure({ code: 'MCP_TOOL_ERROR' });
+    const sourceCode = 'MCP_TOOL_ERROR';
+    expect(classifyOpFailure(reported, read)).toEqual(
+      sopToolFailure('SOP_TOOL_REJECTED', { sourceCode }),
+    );
+    // 없는 대상과 남의 대상을 고객이 가려내지 못하게 근거 코드도 싣지 않는다.
+    expect(classifyOpFailure(reported, ownerRead)).toEqual(
+      sopToolFailure('SOP_TOOL_NOT_FOUND'),
+    );
+    expect(classifyOpFailure(reported, write)).toEqual(
+      sopToolFailure('SOP_TOOL_UNKNOWN_OUTCOME', { sourceCode }),
+    );
+  });
+
+  it('keeps the other failures of an owner lookup as they are', () => {
+    expect(
+      classifyOpFailure(
+        failure({ code: 'MCP_CALL_FAILED', status: 400 }),
+        ownerRead,
+      ).code,
+    ).toBe('SOP_TOOL_REJECTED');
+    expect(
+      classifyOpFailure(failure({ code: 'MCP_CALL_FAILED' }), ownerRead).code,
+    ).toBe('SOP_TOOL_UNAVAILABLE');
   });
 });
 

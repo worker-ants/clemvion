@@ -84,7 +84,9 @@ const EXPECTED_BINDINGS: ReadonlyArray<ExpectedError> = [
   {
     path: 'tools[0].binding.service',
     code: 'unlisted-value',
-    params: { allowed: '"cafe24", "makeshop", "http", "email", "webhook"' },
+    params: {
+      allowed: '"cafe24", "makeshop", "http", "email", "webhook", "mcp"',
+    },
   },
   {
     path: 'tools[1].output',

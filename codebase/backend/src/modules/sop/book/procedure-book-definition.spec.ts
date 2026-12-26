@@ -957,6 +957,39 @@ describe('normalizeProcedureBookDefinition — 바인딩', () => {
     ).toEqual(['tools[0].binding.params.headers']);
   });
 
+  it('MCP 바인딩은 도구 이름 · 인자 · 규격 사본 · 응답 예시만 받는다', () => {
+    const binding = {
+      service: 'mcp',
+      operation: 'find_ticket',
+      params: { id: '$input.번호', tags: ['$$vip', { a: 1 }] },
+      inputSchema: { type: 'object', properties: { id: { enum: [1, null] } } },
+      responseExample: { tickets: [] },
+      output: { 상태: 'status' },
+      owner: { path: 'member' },
+    };
+    const withBinding = (value: unknown) =>
+      withTool({ id: 't', type: 'read', binding: value });
+    expect(normalizeOk(withBinding(binding)).tools[0].binding).toEqual(binding);
+    // 사본과 인자가 없어도 초안으로 저장된다. 승인 검증이 사본을 본다.
+    const draft = { service: 'mcp', operation: 'x'.repeat(200) };
+    expect(normalizeOk(withBinding(draft)).tools[0].binding).toEqual(draft);
+
+    const pathsOf = (extra: Record<string, unknown>) =>
+      errorsOf(withBinding({ ...binding, ...extra })).map(({ path }) => path);
+    const extra = { url: 'https://x.example', headers: {}, outputSchema: {} };
+    expect(pathsOf(extra)).toEqual(
+      Object.keys(extra).map((key) => `tools[0].binding.${key}`),
+    );
+    for (const operation of ['', 'x'.repeat(201), undefined]) {
+      expect(pathsOf({ operation })).toEqual(['tools[0].binding.operation']);
+    }
+    for (const inputSchema of [[], 'object', null]) {
+      expect(pathsOf({ inputSchema })).toEqual([
+        'tools[0].binding.inputSchema',
+      ]);
+    }
+  });
+
   it('서비스 유형이 틀리면 받을 수 있는 유형을 알린다', () => {
     expect(
       errorsOf(
@@ -966,7 +999,7 @@ describe('normalizeProcedureBookDefinition — 바인딩', () => {
       {
         path: 'tools[0].binding.service',
         ...definitionErrorText('unlisted-value', {
-          allowed: '"cafe24", "makeshop", "http", "email", "webhook"',
+          allowed: '"cafe24", "makeshop", "http", "email", "webhook", "mcp"',
         }),
       },
     ]);

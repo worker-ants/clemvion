@@ -4,6 +4,7 @@ import type { SopConnectionService } from '../sop-connections';
 import type { BindingAdapter, ResolvedBinding } from './binding-adapter';
 import { emailBindingAdapter } from './email-binding';
 import { httpBindingAdapter } from './http-binding';
+import { mcpBindingAdapter } from './mcp-binding';
 import { operationBindingAdapter } from './operation-binding';
 import { webhookBindingAdapter } from './webhook-binding';
 
@@ -38,6 +39,7 @@ export function createBindingResolver(
     }),
     email: emailBindingAdapter,
     webhook: webhookBindingAdapter,
+    mcp: mcpBindingAdapter,
   };
   return (binding) => {
     // 서비스와 어댑터의 짝은 `BindingAdapters` 가 지킨다. 유니온으로는 그 짝이 드러나지 않아 여기서 한 번만 넓힌다.

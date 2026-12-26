@@ -7,6 +7,10 @@ import pLimit, { LimitFunction } from 'p-limit';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { FetchLike } from '@modelcontextprotocol/sdk/shared/transport.js';
+import {
+  CallToolResultSchema,
+  ListToolsResultSchema,
+} from '@modelcontextprotocol/sdk/types.js';
 import { TimeoutError, withTimeout } from '../../common/utils/with-timeout';
 import {
   createGuardedLookupDispatcher,
@@ -14,6 +18,7 @@ import {
   findCause,
 } from '../../common/utils/guarded-lookup-dispatcher';
 import { isBlockedIpLiteral } from '../../common/utils/ssrf/ip-classifier';
+import { stageInterrupt, untilAborted } from './mcp-interrupt';
 
 /**
  * Identifier sent to MCP servers in `clientInfo`. The MCP spec is happy with
@@ -64,11 +69,32 @@ export interface McpSession {
   readonly serverInfo: ServerInfo;
   listTools(params?: ListParams): Promise<ListToolsResult>;
   callTool(params: CallToolParams): Promise<CallToolResult>;
+  /** 도구 목록 한 쪽. 한도와 호출자 신호를 따른다. */
+  listToolsPage(
+    params: ListParams,
+    options: McpRequestOptions,
+  ): Promise<ListToolsResult>;
+  /**
+   * 도구를 한 번 부른다. 한도와 호출자 신호를 따르고, 끊으면 서버에 취소를 알린다. {@link callTool} 과 달리 결과를 서버의
+   * `outputSchema` 로 검사하지 않는다.
+   */
+  invokeTool(
+    params: CallToolParams,
+    options: McpRequestOptions,
+  ): Promise<CallToolResult>;
   listResources(params?: ListParams): Promise<ListResourcesResult>;
   readResource(params: { uri: string }): Promise<ReadResourceResult>;
   listPrompts(params?: ListParams): Promise<ListPromptsResult>;
   getPrompt(params: GetPromptParams): Promise<GetPromptResult>;
   close(): Promise<void>;
+}
+
+/**
+ * 요청 하나의 한도와 호출자 신호. 한도가 지나면 `TimeoutError` 를, 호출자가 끊으면 신호의 이유를 그대로 던진다.
+ */
+export interface McpRequestOptions {
+  timeoutMs: number;
+  signal?: AbortSignal;
 }
 
 export interface ServerCapabilities {
@@ -104,6 +130,7 @@ export interface CallToolParams {
 
 export interface CallToolResult {
   content: Array<Record<string, unknown>>;
+  structuredContent?: Record<string, unknown>;
   isError?: boolean;
   [key: string]: unknown;
 }
@@ -209,6 +236,10 @@ export class McpInvalidHeaderError extends Error {
 const DEFAULT_MAX_CONCURRENT_CONNECTIONS = 20;
 /** Default connect+initialize timeout in ms (spec §4.4). */
 const DEFAULT_CONNECT_TIMEOUT_MS = 10_000;
+/** SDK 자체 한도(기본 60초)에 더하는 여유. 우리 한도가 늘 먼저 걸린다. */
+const SDK_TIMEOUT_MARGIN_MS = 1_000;
+/** 취소 통지를 보내는 중에 닫으면 이만큼까지 기다린다. */
+const CANCEL_NOTICE_GRACE_MS = 1_000;
 
 /**
  * Headers the user is NOT allowed to override via `default_headers`. These
@@ -290,50 +321,64 @@ export class McpClientService {
     return this.configService?.get<boolean>('mcp.allowInsecureUrl') ?? false;
   }
 
-  async connect(params: McpConnectParams): Promise<McpSession> {
+  /**
+   * 연결하고 `initialize` 까지 마친 세션을 돌려준다. `signal` 이 끊기면 DNS 해석 · 동시 연결 대기 · 연결 어디에 있든 바로
+   * 신호의 이유로 끝낸다.
+   */
+  async connect(
+    params: McpConnectParams,
+    { signal }: { signal?: AbortSignal } = {},
+  ): Promise<McpSession> {
     const url = this.requireSafeHttpsUrl(params.url);
     const headers = this.buildHeaders(params);
-    await this.requireSafeResolvedHost(url);
+    await untilAborted(() => this.requireSafeResolvedHost(url), signal);
 
-    return this.limit(() => this.connectInner(url, headers));
+    return untilAborted(
+      () =>
+        this.limit(() => {
+          // 자리를 기다리는 동안 끊긴 호출은 연결하지 않는다.
+          signal?.throwIfAborted();
+          return this.connectInner(url, headers, signal);
+        }),
+      signal,
+      (session) => void session.close(),
+    );
   }
 
   private async connectInner(
     url: URL,
     headers: Record<string, string>,
+    signal: AbortSignal | undefined,
   ): Promise<McpSession> {
-    const abort = new AbortController();
-    // Track whether the abort was fired by *our* deadline vs the SDK/network,
-    // so a connect timeout surfaces as a distinct `TimeoutError` (→ MCP_TIMEOUT)
-    // rather than an opaque abort/transport error (→ MCP_CONNECT_FAILED). This
-    // AbortController genuinely cancels the in-flight fetch (unlike withTimeout's
-    // soft deadline), so it stays the connect-phase timeout mechanism.
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      abort.abort();
-    }, this.connectTimeoutMs);
-
+    // `requestInit.signal` 은 넘기지 않는다. SDK 가 요청마다 자기 신호로 덮어써서 걸리지 않는다. 한도와 호출자 신호는
+    // 세션을 닫아서 건다. MCP 규격은 `initialize` 의 취소 통지를 금지하므로 SDK 의 `signal` 옵션도 쓰지 않는다.
     const transport = new StreamableHTTPClientTransport(url, {
-      requestInit: { headers, signal: abort.signal },
+      requestInit: { headers },
       fetch: this.guardedFetch(),
     });
+    const cancelNoticeSent = trackCancelNotice(transport);
 
     const client = new Client({
       name: MCP_CLIENT_NAME,
       version: MCP_CLIENT_VERSION,
     });
 
+    const stage = stageInterrupt(
+      `connect ${url.host}`,
+      this.connectTimeoutMs,
+      signal,
+    );
     try {
-      await client.connect(transport);
+      await untilAborted(() => client.connect(transport), stage.signal);
     } catch (err) {
-      if (timedOut) {
-        throw new TimeoutError(`connect ${url.host}`, this.connectTimeoutMs);
+      if (stage.signal.aborted) {
+        client.close().catch((closeErr: unknown) => this.warnClose(closeErr));
+        throw stage.signal.reason;
       }
       // 연결 시점 판정이 막으면 fetch 오류의 `cause` 에 판정 오류가 있다. 사전 검사 차단과 같은 오류로 올린다.
       throw findCause(err, McpHostBlockedError) ?? err;
     } finally {
-      clearTimeout(timer);
+      stage.dispose();
     }
 
     const capabilities: ServerCapabilities =
@@ -343,7 +388,20 @@ export class McpClientService {
       version: '0.0.0',
     };
 
-    return new SessionImpl(client, capabilities, serverInfo, this.logger);
+    return new SessionImpl(
+      client,
+      capabilities,
+      serverInfo,
+      cancelNoticeSent,
+      (err) => this.warnClose(err),
+    );
+  }
+
+  /** 닫기 실패는 경고 로그에만 남긴다. 던지면 닫게 된 원래 실패를 가린다. */
+  private warnClose(err: unknown): void {
+    this.logger.warn(
+      `Failed to close MCP client: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
 
   /**
@@ -567,12 +625,32 @@ export class McpClientService {
   }
 }
 
+/**
+ * SDK 가 보내는 취소 통지(`notifications/cancelled`)를 다 보냈는지 지켜본다. 요청을 끊자마자 세션을 닫으면 아직 나가지 않은
+ * 통지까지 끊긴다.
+ */
+function trackCancelNotice(
+  transport: StreamableHTTPClientTransport,
+): () => Promise<void> {
+  const send = transport.send;
+  let sending: Promise<void> = Promise.resolve();
+  transport.send = (message, options) => {
+    const sent = send.call(transport, message, options) as Promise<void>;
+    if ('method' in message && message.method === 'notifications/cancelled') {
+      sending = sent.catch(() => undefined);
+    }
+    return sent;
+  };
+  return () => sending;
+}
+
 class SessionImpl implements McpSession {
   constructor(
     private readonly client: Client,
     readonly capabilities: ServerCapabilities,
     readonly serverInfo: ServerInfo,
-    private readonly logger: Logger,
+    private readonly cancelNoticeSent: () => Promise<void>,
+    private readonly warnClose: (err: unknown) => void,
   ) {}
 
   listTools(params?: ListParams): Promise<ListToolsResult> {
@@ -585,6 +663,52 @@ class SessionImpl implements McpSession {
       undefined,
       undefined,
     ) as Promise<CallToolResult>;
+  }
+
+  listToolsPage(
+    params: ListParams,
+    options: McpRequestOptions,
+  ): Promise<ListToolsResult> {
+    // SDK 의 `listTools` 는 도구마다 `outputSchema` 를 컴파일해 두고 `callTool` 결과를 그것으로 검사한다. 여기서는 쓰지 않는다.
+    return this.request('tools/list', options, (requestOptions) =>
+      this.client.request(
+        { method: 'tools/list', params },
+        ListToolsResultSchema,
+        requestOptions,
+      ),
+    );
+  }
+
+  invokeTool(
+    params: CallToolParams,
+    options: McpRequestOptions,
+  ): Promise<CallToolResult> {
+    return this.request('tools/call', options, (requestOptions) =>
+      this.client.request(
+        { method: 'tools/call', params: { ...params } },
+        CallToolResultSchema,
+        requestOptions,
+      ),
+    );
+  }
+
+  private async request<T>(
+    label: string,
+    { timeoutMs, signal }: McpRequestOptions,
+    run: (options: { signal: AbortSignal; timeout: number }) => Promise<T>,
+  ): Promise<T> {
+    const stage = stageInterrupt(label, timeoutMs, signal);
+    try {
+      return await run({
+        signal: stage.signal,
+        timeout: timeoutMs + SDK_TIMEOUT_MARGIN_MS,
+      });
+    } catch (err) {
+      if (stage.signal.aborted) throw stage.signal.reason;
+      throw findCause(err, McpHostBlockedError) ?? err;
+    } finally {
+      stage.dispose();
+    }
   }
 
   listResources(params?: ListParams): Promise<ListResourcesResult> {
@@ -605,13 +729,16 @@ class SessionImpl implements McpSession {
 
   async close(): Promise<void> {
     try {
+      await withTimeout(
+        this.cancelNoticeSent(),
+        CANCEL_NOTICE_GRACE_MS,
+        'cancel notice',
+      ).catch(() => undefined);
       await this.client.close();
     } catch (err) {
       // Closing is best-effort. Surfacing a partial-close error to the caller
       // would mask the real upstream failure that triggered the close.
-      this.logger.warn(
-        `Failed to close MCP client: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      this.warnClose(err);
     }
   }
 }

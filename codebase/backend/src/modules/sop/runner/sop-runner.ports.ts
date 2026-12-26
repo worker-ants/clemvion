@@ -234,6 +234,8 @@ export interface SopToolCallRecord {
   outcome: 'response' | 'mocked' | 'failed';
   status?: number | null;
   code?: string | null;
+  /** MCP 응답에서 읽지 않은 content 의 종류마다 개수 */
+  droppedContent?: Record<string, number>;
   durationMs: number;
 }
 

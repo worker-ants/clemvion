@@ -57,6 +57,13 @@ function makeIntegration(overrides: Partial<Integration>): Integration {
   } as Integration;
 }
 const httpPersonal = () => makeIntegration({});
+const mcpPersonal = () =>
+  makeIntegration({
+    serviceType: 'mcp',
+    authType: 'none',
+    credentials: { url: 'https://mcp.example.com' },
+  });
+
 const googlePersonal = () =>
   makeIntegration({
     serviceType: 'google',
@@ -93,6 +100,7 @@ describe('IntegrationsController — 소유자 판정 완결성 (§8)', () => {
   let oauthBegin: Mock;
   let precheckCafe24: Mock;
   let precheckMakeshop: Mock;
+  let listMcpTools: Mock;
   let role: string;
 
   beforeEach(() => {
@@ -112,6 +120,9 @@ describe('IntegrationsController — 소유자 판정 완결성 (§8)', () => {
       .mockResolvedValue({ authUrl: 'https://example.com', state: 'st' });
     precheckCafe24 = jest.fn().mockResolvedValue({ conflict: false });
     precheckMakeshop = jest.fn().mockResolvedValue({ conflict: false });
+    listMcpTools = jest
+      .fn()
+      .mockResolvedValue({ ok: true, items: [], truncated: false });
     const service = new IntegrationsService(
       integrationRepo as never,
       repoWithQb as never, // usageLog
@@ -127,6 +138,7 @@ describe('IntegrationsController — 소유자 판정 완결성 (§8)', () => {
         ),
       } as never,
       { notify: jest.fn().mockResolvedValue(undefined) } as never,
+      { list: listMcpTools } as never,
     );
     controller = new IntegrationsController(service, {
       begin: oauthBegin,
@@ -166,6 +178,11 @@ describe('IntegrationsController — 소유자 판정 완결성 (§8)', () => {
       fixture: httpPersonal,
       call: (c, sub) => c.testConnection('int-1', 'ws-1', userOf(sub)),
       passed: () => undefined,
+    },
+    listMcpTools: {
+      fixture: mcpPersonal,
+      call: (c, sub) => c.listMcpTools('int-1', 'ws-1', userOf(sub)),
+      passed: () => expect(listMcpTools).toHaveBeenCalledTimes(1),
     },
     update: {
       fixture: httpPersonal,
@@ -423,6 +440,7 @@ describe('IntegrationsController — 소유자 판정 완결성 (§8)', () => {
       create: ['editor'],
       update: ['editor'],
       testConnection: undefined,
+      listMcpTools: ['editor'],
       rotate: ['editor'],
       reauthorize: ['editor'],
       requestScopes: ['editor'],

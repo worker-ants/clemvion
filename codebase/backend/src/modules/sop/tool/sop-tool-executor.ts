@@ -125,13 +125,13 @@ interface OpSend {
 type SentCall =
   | { kind: 'mocked' }
   | { kind: 'failed'; failure: SopToolFailure }
-  | { kind: 'response'; body: unknown };
+  | { kind: 'response'; body: unknown; record: SopToolCallRecord };
 
 /**
  * SOP 도구 실행기. 절차집 승인 버전의 도구 계약 하나를 실행 층(`IntegrationOps.run`)으로 부른다.
  * 정본은 NERV `CLE-SOP-TOOL` 「실행 7단계」와 하위 문서(`-STEPS` · `-OWNER` · `-CALL` · `-SERVICE`)다.
  *
- * HTTP · Cafe24 · MakeShop · 이메일 · 웹훅 바인딩의 계약 찾기 · 역할 · 소유권 · 입력 매핑 · dry-run 값 전달 ·
+ * HTTP · Cafe24 · MakeShop · 이메일 · 웹훅 · MCP 바인딩의 계약 찾기 · 역할 · 소유권 · 입력 매핑 · dry-run 값 전달 ·
  * 실행 층 호출 · 호출 기록 · 응답 매핑을 맡는다. `returns: guides` 계약은 바인딩 · 연결 · 2단계를 보지 않고 안내 문서
  * 검색(`SopGuideSearch`)으로 간다. Cafe24 바인딩의 소유자 확인 · `$principal.userId` 는 회원 ID 출처 확인을 거친다.
  * MakeShop 에서 아직 실행하지 않는 조합은 쓸 수 없는 조합으로 막는다(`findServiceConflict`). Cafe24 클레임 생성은
@@ -371,6 +371,8 @@ export class SopToolExecutor {
       const refused = await this.checkOwner(run, bound, {
         check: binding.owner.check,
         params: binding.owner.params ?? {},
+        mainMocked:
+          bound.call.dryRun && (bound.write || resolved.mocksReadInDryRun),
       });
       if (refused) return refused;
     }
@@ -381,12 +383,20 @@ export class SopToolExecutor {
    * 2단계 5번 사전 조회(`CLE-SOP-TOOL-OWNER` 「사전 조회」). 조회 계약을 같은 principal · 연결 맵 · dry-run 여부 ·
    * 신호로 부르고 실행 키는 넘기지 않는다. 조회 계약도 자기 7단계를 모두 거친다.
    *
-   * @returns 주 호출을 멈출 실패. 소유자가 맞으면 null 이고 주 계약의 3단계로 간다.
+   * dry-run 에서 조회를 모의 응답으로 대신했으면 소유자를 확인하지 못한 것이다. 주 호출도 모의 응답이 될 때만 이어 가고
+   * 실제로 나갈 읽기 호출이면 막는다. `owner.result` 는 null 로 둔다.
+   *
+   * @returns 주 호출을 멈출 실패. 소유자가 맞거나 확인 없이 이어 가면 null 이고 주 계약의 3단계로 간다.
    */
   private async checkOwner(
     run: ToolRun,
     { call, compiled, tool, principal }: BoundCall,
-    owner: { check: string; params: NonNullable<BindingOwner['params']> },
+    owner: {
+      check: string;
+      params: NonNullable<BindingOwner['params']>;
+      /** 주 호출을 모의 응답으로 대신할 호출인가. */
+      mainMocked: boolean;
+    },
   ): Promise<SopToolFailure | null> {
     let lookupArgs: OwnerCheckArgs;
     try {
@@ -432,6 +442,7 @@ export class SopToolExecutor {
 
     run.owner.result = result.owner.result;
     if (result.ok) {
+      if (result.dryRun && owner.mainMocked) return null;
       // 목록 조회 계약이 행을 하나라도 뺐거나 빈 목록이면 소유자를 확인하지 못한 것이다. 없는 대상과 같이 끝낸다.
       return result.owner.result === 'matched'
         ? null
@@ -649,7 +660,7 @@ export class SopToolExecutor {
       case 'failed':
         return run.fail(sent.failure);
       case 'response': {
-        const step6 = this.mapResponse(run, bound, resolved, sent.body);
+        const step6 = this.mapResponse(run, bound, resolved, sent);
         if (!step6.ok) return run.fail(step6);
         return run.succeed(step6.output, false, step6.droppedRows);
       }
@@ -698,16 +709,19 @@ export class SopToolExecutor {
           failure: classifyOpFailure(answer, {
             write: plan.write,
             acquireFailed,
+            ownerPath: bound.binding.owner?.path !== undefined,
           }),
         };
-      case 'response':
-        run.calls.push({
+      case 'response': {
+        const answered: SopToolCallRecord = {
           ...record,
           outcome: 'response',
           ...(answer.status !== undefined ? { status: answer.status } : {}),
           durationMs,
-        });
-        return { kind: 'response', body: answer.body };
+        };
+        run.calls.push(answered);
+        return { kind: 'response', body: answer.body, record: answered };
+      }
     }
   }
 
@@ -763,10 +777,15 @@ export class SopToolExecutor {
     run: ToolRun,
     { tool, binding, principal }: BoundCall,
     resolved: ResolvedBinding,
-    raw: unknown,
+    answer: { body: unknown; record: SopToolCallRecord },
   ): Step<Pick<MappedOutput, 'output' | 'droppedRows'>> {
-    const read = resolved.readBody(raw);
-    if (!read.ok) return this.outputMismatch(tool.id, '(body)', 'not_json');
+    const read = resolved.readBody(answer.body);
+    if (read.droppedContent) {
+      answer.record.droppedContent = read.droppedContent;
+    }
+    if (!read.ok) {
+      return this.outputMismatch(tool.id, '(body)', read.reason ?? 'not_json');
+    }
     const { body } = read;
     const ownerPath = binding.owner?.path;
     const userId = principal?.userId ?? null;

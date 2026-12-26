@@ -102,6 +102,7 @@ describe('SOP_CONNECTION_SERVICES', () => {
           params: { to: ['cs@shop.example'], subject: 's', text: 't' },
         },
         webhook: { service: 'webhook', params: { body: { event: 'e' } } },
+        mcp: { service: 'mcp', operation: 'read_only' },
       };
       const operations: BindingOperationLookup = {
         describe: () => ({

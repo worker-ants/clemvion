@@ -1,4 +1,5 @@
 import {
+  HttpException,
   NotFoundException,
   BadRequestException,
   ConflictException,
@@ -174,6 +175,7 @@ describe('IntegrationsService', () => {
   };
   let auditLogsService: { record: Mock };
   let mcpTestConnection: { test: Mock };
+  let mcpToolList: { list: Mock };
   let integrationCacheBus: { publish: Mock };
   let dataSource: { transaction: Mock; query: Mock };
   let actionRequiredNotifier: { notify: Mock };
@@ -234,6 +236,11 @@ describe('IntegrationsService', () => {
         .fn()
         .mockResolvedValue({ success: true, message: 'Connection successful' }),
     };
+    mcpToolList = {
+      list: jest
+        .fn()
+        .mockResolvedValue({ ok: true, items: [], truncated: false }),
+    };
     integrationCacheBus = { publish: jest.fn().mockResolvedValue(undefined) };
     // `rotate()` 의 임계 구간은 `dataSource.transaction` 안에서 돈다 — 그 안의
     // `manager.getRepository()` 는 같은 mock repo 를 돌려준다(모듈 형제
@@ -273,6 +280,7 @@ describe('IntegrationsService', () => {
       integrationCacheBus as never,
       dataSource as never,
       actionRequiredNotifier as never,
+      mcpToolList as never,
     );
   });
 
@@ -982,6 +990,111 @@ describe('IntegrationsService', () => {
         code: 'INTEGRATION_INCOMPLETE',
         message: expect.stringContaining('pending_install'),
       });
+    });
+  });
+
+  // -----------------------------------------------------------------
+  // listMcpTools
+  // -----------------------------------------------------------------
+  describe('listMcpTools', () => {
+    const mcpIntegration = (overrides: Partial<Integration> = {}) =>
+      makeIntegration({
+        serviceType: 'mcp',
+        authType: 'bearer_token',
+        credentials: { url: 'https://mcp.example.com', token: 'secret-token' },
+        status: 'connected',
+        ...overrides,
+      });
+    const list = () => service.listMcpTools('int-1', 'ws-1', 'user-1');
+    const failure = async () => {
+      const err = await list().then(
+        () => undefined,
+        (err_: unknown) => err_,
+      );
+      if (!(err instanceof HttpException)) throw new Error('not rejected');
+      return { status: err.getStatus(), body: err.getResponse() };
+    };
+
+    it('저장된 자격 증명으로 읽은 목록을 돌려주고 활동 로그와 통합 상태를 건드리지 않는다', async () => {
+      const items = [{ name: 'find', inputSchema: { type: 'object' } }];
+      mcpToolList.list.mockResolvedValue({ ok: true, items, truncated: true });
+      integrationRepo.findOne.mockResolvedValue(mcpIntegration());
+
+      expect(await list()).toEqual({ items, truncated: true });
+      expect(mcpToolList.list).toHaveBeenCalledWith('bearer_token', {
+        url: 'https://mcp.example.com',
+        token: 'secret-token',
+      });
+      expect(usageLogRepo.save).not.toHaveBeenCalled();
+      expect(integrationRepo.update).not.toHaveBeenCalled();
+      expect(integrationRepo.save).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['MCP 가 아니다', { serviceType: 'http' }, 'INTEGRATION_TYPE_MISMATCH'],
+      [
+        '연결됨이 아니다',
+        { status: 'error', statusReason: 'auth_failed' },
+        'INTEGRATION_NOT_CONNECTED',
+      ],
+      [
+        '자격 증명을 복호화하지 못했다',
+        { credentials: { __unreadable: true } },
+        'INTEGRATION_CREDENTIALS_UNREADABLE',
+      ],
+    ] as Array<[string, Partial<Integration>, string]>)(
+      '%s 이면 접속하지 않고 400',
+      async (_name, overrides, code) => {
+        integrationRepo.findOne.mockResolvedValue(mcpIntegration(overrides));
+        expect(await failure()).toMatchObject({ status: 400, body: { code } });
+        expect(mcpToolList.list).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ['MCP_HTTPS_REQUIRED', 400],
+      ['MCP_HOST_BLOCKED', 400],
+      ['MCP_AUTH_FAILED', 400],
+      ['MCP_CONNECT_FAILED', 502],
+      ['MCP_LIST_FAILED', 502],
+      ['MCP_TIMEOUT', 502],
+    ])('%s 는 %i 다', async (code, status) => {
+      integrationRepo.findOne.mockResolvedValue(mcpIntegration());
+      mcpToolList.list.mockResolvedValue({ ok: false, code, message: 'fixed' });
+      expect(await failure()).toEqual({
+        status,
+        body: { code, message: 'fixed' },
+      });
+      // 인증이 거절돼도 통합 상태를 바꾸지 않는다. 상태는 실행 중 호출만 바꾼다.
+      expect(integrationRepo.update).not.toHaveBeenCalled();
+      expect(usageLogRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('연결 테스트와 동시 실행 상한을 나눠 쓴다', async () => {
+      const settle = () => new Promise((resolve) => setImmediate(resolve));
+      const releases: Array<() => void> = [];
+      const held = (value: unknown) => () =>
+        new Promise((resolve) => releases.push(() => resolve(value)));
+      integrationRepo.findOne.mockResolvedValue(mcpIntegration());
+      mcpToolList.list.mockImplementation(
+        held({ ok: true, items: [], truncated: false }),
+      );
+      mcpTestConnection.test.mockImplementation(
+        held({ success: true, message: 'Connection successful' }),
+      );
+      const all = [
+        list(),
+        service.testConnection('int-1', 'ws-1', 'user-1'),
+        list(),
+      ];
+      await settle();
+      expect(releases).toHaveLength(CONNECTION_TEST_MAX_CONCURRENCY);
+      expect(mcpToolList.list).toHaveBeenCalledTimes(1);
+      releases.shift()?.();
+      await settle();
+      expect(mcpToolList.list).toHaveBeenCalledTimes(2);
+      for (const release of releases) release();
+      await Promise.all(all);
     });
   });
 
@@ -2662,6 +2775,7 @@ describe('IntegrationsService', () => {
       ['getUsages', () => service.getUsages('int-1', 'ws-1', OTHER)],
       ['getActivity', () => service.getActivity('int-1', 'ws-1', OTHER, 20, 7)],
       ['testConnection', () => service.testConnection('int-1', 'ws-1', OTHER)],
+      ['listMcpTools', () => service.listMcpTools('int-1', 'ws-1', OTHER)],
       [
         'update',
         (role) => service.update('int-1', 'ws-1', OTHER, role, { name: 'X' }),

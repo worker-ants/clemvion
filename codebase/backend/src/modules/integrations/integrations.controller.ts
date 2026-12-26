@@ -15,6 +15,7 @@ import { Throttle } from '@nestjs/throttler';
 import { Roles } from '../../common/guards/roles.guard';
 import {
   ApiTags,
+  ApiBadGatewayResponse,
   ApiBearerAuth,
   ApiOperation,
   ApiParam,
@@ -41,6 +42,7 @@ import {
   IntegrationActivityDto,
   IntegrationDto,
   IntegrationUsagesDto,
+  McpToolListDto,
   OAuthBeginCafe24PendingResultDto,
   OAuthBeginMakeshopPendingResultDto,
   OAuthBeginPopupResultDto,
@@ -579,6 +581,37 @@ export class IntegrationsController {
     @CurrentUser() user: JwtPayload,
   ) {
     return this.integrationsService.testConnection(id, workspaceId, user.sub);
+  }
+
+  // 근거: [MCP 연결 「도구 목록 조회」](CLE-INT-MCP-CONN#도구-목록-조회). 저장된 주소에 실제로 접속하므로 한도가 연결 테스트와 같다.
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Get(':id/mcp-tools')
+  @Roles('editor')
+  @ApiOperation({
+    summary: 'MCP 도구 목록',
+    description:
+      '저장된 MCP 통합의 서버에 연결해 도구 목록을 읽습니다. 도구는 부르지 않습니다. 분당 20회로 제한됩니다.',
+  })
+  @ApiParam({ name: 'id', description: '통합 UUID', format: 'uuid' })
+  @ApiOkWrappedResponse(McpToolListDto, { description: '도구 목록' })
+  @ApiBadRequestResponse({
+    description:
+      'MCP 통합이 아님(`INTEGRATION_TYPE_MISMATCH`), 연결됨 상태가 아님(`INTEGRATION_NOT_CONNECTED`), 자격 증명 복호화 실패(`INTEGRATION_CREDENTIALS_UNREADABLE`), 쓸 수 없는 주소(`MCP_HTTPS_REQUIRED` · `MCP_HOST_BLOCKED`), 인증 실패(`MCP_AUTH_FAILED`)',
+  })
+  @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
+  @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
+  @ApiNotFoundResponse({ description: NOT_FOUND_INTEGRATION })
+  @ApiTooManyRequestsResponse({ description: '요청 한도 초과 (분당 20회)' })
+  @ApiBadGatewayResponse({
+    description:
+      'MCP 서버에 닿지 못했거나 서버가 목록을 돌려주지 않음(`MCP_CONNECT_FAILED` · `MCP_LIST_FAILED` · `MCP_TIMEOUT`)',
+  })
+  async listMcpTools(
+    @Param('id', ParseUUIDPipe) id: string,
+    @WorkspaceId() workspaceId: string,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.integrationsService.listMcpTools(id, workspaceId, user.sub);
   }
 
   @Post(':id/rotate')

@@ -16,6 +16,7 @@ export type WebhookBindingFixture = Extract<
   BindingFixture,
   { service: 'webhook' }
 >;
+export type McpBindingFixture = Extract<BindingFixture, { service: 'mcp' }>;
 /** Cafe24 · MakeShop 바인딩 */
 export type OperationBindingFixture = Extract<
   BindingFixture,

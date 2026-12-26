@@ -1,5 +1,6 @@
 import { Module, type OnModuleDestroy } from '@nestjs/common';
 import { IntegrationsModule } from '../../../modules/integrations/integrations.module.js';
+import { McpModule } from '../../../modules/mcp/mcp.module.js';
 import { Cafe24Module } from '../cafe24/cafe24.module.js';
 import { MakeshopModule } from '../makeshop/makeshop.module.js';
 import { IntegrationOps } from './integration-ops.js';
@@ -11,7 +12,7 @@ import { integrationOpsProvider } from './integration-ops.provider.js';
  * 서버를 내릴 때 그 인스턴스가 열어 둔 SMTP 연결을 닫는다.
  */
 @Module({
-  imports: [IntegrationsModule, Cafe24Module, MakeshopModule],
+  imports: [IntegrationsModule, Cafe24Module, MakeshopModule, McpModule],
   providers: [integrationOpsProvider],
   exports: [IntegrationOps],
 })

@@ -12,8 +12,8 @@ import {
 
 /**
  * 서비스별 바인딩 해석의 모양. 실행기는 이 인터페이스만 보고 서비스마다 다른 규칙은 어댑터가 맡는다.
- * 어댑터는 `http-binding.ts`(HTTP) · `operation-binding.ts`(Cafe24 · MakeShop) · `email-binding.ts` · `webhook-binding.ts` 에
- * 있고 `binding-adapters.ts` 가 묶는다.
+ * 어댑터는 `http-binding.ts`(HTTP) · `operation-binding.ts`(Cafe24 · MakeShop) · `email-binding.ts` · `webhook-binding.ts` ·
+ * `mcp-binding.ts` 에 있고 `binding-adapters.ts` 가 묶는다.
  */
 
 export interface BindingTargetOptions {
@@ -37,8 +37,13 @@ export function writeIdempotencyKey({
   return idempotencyKeyOf(actionKey);
 }
 
-/** 읽은 응답 본문. `ok` 가 거짓이면 본문을 읽지 못했다. */
-export type BindingBodyRead = { ok: true; body: unknown } | { ok: false };
+/** 읽은 응답 본문. `ok` 가 거짓이면 본문을 읽지 못했다. `reason` 이 없으면 JSON 이 아닌 본문이다. */
+export type BindingBodyRead = (
+  { ok: true; body: unknown } | { ok: false; reason?: 'too_large' }
+) & {
+  /** 읽지 않은 content 의 종류마다 개수(MCP). 없으면 싣지 않는다. */
+  droppedContent?: Record<string, number>;
+};
 
 /** 바인딩 하나를 푼 것. */
 export interface ResolvedBinding {
@@ -46,6 +51,11 @@ export interface ResolvedBinding {
   readonly operation: string;
   /** operation 자체가 쓰기인가. 읽기 계약을 쓰기 operation 에 묶었는지 볼 때 쓴다. HTTP 는 알 수 없어서 거짓이다. */
   readonly operationWrite: boolean;
+  /**
+   * 읽기 계약이어도 dry-run 에서 모의 응답으로 대신하는가. 실행 층이 바인딩만 보고 쓰기로 판정하는 호출이다. 모의로 끝난
+   * 사전 조회 뒤에 주 호출을 이어 갈지 정할 때 쓴다. 쓰기 계약은 늘 모의라서 이 값을 보지 않는다.
+   */
+  readonly mocksReadInDryRun: boolean;
   /** 연결을 얻을 때 권한 범위를 볼 Cafe24 operation. null 이면 보지 않는다. */
   readonly scopeOperation: string | null;
   /** 쓰기 주 호출의 실행 문맥에 더하는 값. */

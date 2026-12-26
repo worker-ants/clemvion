@@ -9,7 +9,7 @@ import type {
  * 바인딩 검사의 소유자 확인. 근거: NERV `CLE-SOP-BOOK-CHECK` 「바인딩 검사」 · 「Cafe24 와 MakeShop」.
  *
  * 사전 조회 `params` 의 값 식은 모든 바인딩에서 본다. 소유자 규칙(`binding-owner-missing` ·
- * `binding-owner-path-on-write` · `binding-owner-check-invalid`)은 Cafe24 · HTTP 바인딩만 받는다. MakeShop 바인딩의
+ * `binding-owner-path-on-write` · `binding-owner-check-invalid`)은 MakeShop 이 아닌 바인딩이 받는다. MakeShop 바인딩의
  * 소유자 확인은 1단계에서 `binding-owner-service` 가 막는다(`procedure-book-check-binding-operation.ts`).
  *
  * `binding-owner-path-on-write` 는 상태를 바꾸는 계약의 바인딩에 `owner.path` 가 있으면 `access` 와 무관하게 낸다.

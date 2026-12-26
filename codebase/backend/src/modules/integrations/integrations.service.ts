@@ -1,6 +1,7 @@
 import {
   Injectable,
   Logger,
+  BadGatewayException,
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
@@ -90,6 +91,10 @@ import {
   ConnectionPreview,
   McpTestConnectionService,
 } from '../mcp/mcp-test-connection.service';
+import {
+  type McpListedTool,
+  McpToolListService,
+} from '../mcp/mcp-tool-list.service';
 import { MCP_ERROR_CODES } from '../mcp/mcp-error-codes';
 import { IntegrationActionRequiredNotifier } from './integration-action-required-notifier.service';
 import { clampMessage } from './clamp-message';
@@ -188,10 +193,22 @@ const INTEGRATION_SORT_COLUMNS: Record<string, string> = {
  * 않았으므로 테스트 하나가 스레드를 둘 이상 쥘 수 있다(그래도 테스트 수에 비례해 묶인다). 타임아웃을 거는 것으로는
  * 안 된다 — 응답만 끊을 뿐 스레드는 lookup 이 끝날 때까지 잡혀 있다.
  *
+ * MCP 도구 목록 조회(`listMcpTools`)도 이 줄을 함께 쓴다. 전체 한도가 30초라 슬롯을 그보다 오래 잡지 않는다.
+ *
  * 지금의 entity tester 둘은 호스트가 `*.cafe24api.com` · `connect.makeshop.co.kr` 로 고정이라 이 위험이 없지만, 확장점으로
  * 들어오는 테스터가 사용자 host 를 받을 수 있으므로 기본적으로 같은 상한에 묶는다.
  */
 export const CONNECTION_TEST_MAX_CONCURRENCY = 2;
+
+const UNREADABLE_CREDENTIALS_MESSAGE =
+  'Credentials cannot be decrypted with the current key. Reconnect to rebuild this integration.';
+
+/** 저장한 값을 고쳐도 풀리지 않는 도구 목록 조회 실패. 에러 봉투의 상태가 502 다. */
+const MCP_SERVER_SIDE_FAILURES: ReadonlySet<string> = new Set([
+  MCP_ERROR_CODES.CONNECT_FAILED,
+  MCP_ERROR_CODES.LIST_FAILED,
+  MCP_ERROR_CODES.TIMEOUT,
+]);
 
 /**
  * `integration_usage_log.api_{label,method,path}` 컬럼의 길이 제약 (각각 128/8/256)
@@ -612,6 +629,7 @@ export class IntegrationsService {
     private readonly integrationCacheBus: IntegrationCacheBus,
     private readonly dataSource: DataSource,
     private readonly actionRequiredNotifier: IntegrationActionRequiredNotifier,
+    private readonly mcpToolList: McpToolListService,
   ) {
     this.transportTesters = new Map<string, TransportTester>([
       ['mcp', this.testMcpTransport.bind(this)],
@@ -1363,8 +1381,7 @@ export class IntegrationsService {
       return {
         success: false,
         code: 'INTEGRATION_CREDENTIALS_UNREADABLE',
-        message:
-          'Credentials cannot be decrypted with the current key. Reconnect to rebuild this integration.',
+        message: UNREADABLE_CREDENTIALS_MESSAGE,
       };
     }
     // pending_install: token not yet issued — external probe is meaningless.
@@ -1392,6 +1409,48 @@ export class IntegrationsService {
       entity.authType,
       entity.credentials,
     );
+  }
+
+  /**
+   * 저장된 MCP 통합의 도구 목록([MCP 연결 「도구 목록 조회」](CLE-INT-MCP-CONN#도구-목록-조회)). 연결 테스트처럼 활동 로그를
+   * 남기지 않고 통합 상태도 바꾸지 않는다. 동시 실행 상한도 연결 테스트와 나눠 쓴다. 실패는 에러 봉투로 답한다. 저장한 값을
+   * 고쳐야 풀리면 400, 상대 서버 쪽 실패면 502 다.
+   */
+  async listMcpTools(
+    id: string,
+    workspaceId: string,
+    userId: string,
+  ): Promise<{ items: McpListedTool[]; truncated: boolean }> {
+    const entity = await this.requireVisible(id, workspaceId, userId);
+    if (entity.serviceType !== 'mcp') {
+      throw new BadRequestException({
+        code: 'INTEGRATION_TYPE_MISMATCH',
+        message: 'This integration is not an MCP server',
+      });
+    }
+    if (entity.status !== 'connected') {
+      throw new BadRequestException({
+        code: 'INTEGRATION_NOT_CONNECTED',
+        message: 'This integration is not connected',
+      });
+    }
+    if (isUnreadableCredentials(entity.credentials)) {
+      throw new BadRequestException({
+        code: 'INTEGRATION_CREDENTIALS_UNREADABLE',
+        message: UNREADABLE_CREDENTIALS_MESSAGE,
+      });
+    }
+    const { authType, credentials } = entity;
+    const result = await this.connectionTestLimit(() =>
+      this.mcpToolList.list(authType, credentials),
+    );
+    if (result.ok) {
+      return { items: result.items, truncated: result.truncated };
+    }
+    const { code, message } = result;
+    throw MCP_SERVER_SIDE_FAILURES.has(code)
+      ? new BadGatewayException({ code, message })
+      : new BadRequestException({ code, message });
   }
 
   async previewTest(body: PreviewTestDto): Promise<IntegrationTestResult> {

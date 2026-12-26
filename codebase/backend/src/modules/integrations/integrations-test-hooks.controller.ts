@@ -41,7 +41,7 @@ export function isE2eTestHooksEnabled(
 /**
  * 통합 모듈의 **e2e 전용 test-hook 이다. 프로덕션 표면이 아니다.**
  *
- * MCP 도구 호출의 인증 실패(`MCP_AUTH_FAILED`)는 AI 에이전트가 LLM 응답에 따라 외부 MCP 서버를 부를 때만 생긴다. e2e
+ * MCP 도구 호출의 인증 실패(`MCP_AUTH_FAILED`)는 AI 에이전트나 SOP 에이전트가 LLM 응답에 따라 외부 MCP 서버를 부를 때만 생긴다. e2e
  * 환경에는 LLM 과 MCP 모의 서버가 없어서 HTTP 로 그 경로를 재현할 수 없다. 이 훅은 실행 엔진의 MCP 도구 프로바이더가 넘기는
  * 것과 같은 값으로 `IntegrationsService.logUsage` 를 불러 조건부 상태 전이와 조치 필요 알림을 실제 PostgreSQL · DI 배선으로
  * 확인하게 한다.

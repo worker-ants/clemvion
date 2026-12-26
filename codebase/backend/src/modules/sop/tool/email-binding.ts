@@ -111,6 +111,7 @@ export function buildEmailMessage(
 export const emailBindingAdapter: BindingAdapter<EmailBinding> = (binding) => ({
   operation: bindingOperationName(binding),
   operationWrite: true,
+  mocksReadInDryRun: true,
   scopeOperation: null,
   mainWriteContext: {},
   buildTarget: (ctx, options) => ({

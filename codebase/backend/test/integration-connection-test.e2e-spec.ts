@@ -240,6 +240,48 @@ describe('Integration connection test — Database · HTTP · MCP (e2e)', () => 
     });
   });
 
+  /**
+   * 도구 목록 조회(`GET /:id/mcp-tools`, NERV Task `CLE-T-BR5WZN`)도 저장된 주소에 실제로 접속하는 길이라 같은 가드를 탄다.
+   * 목록을 받는 갈래는 가짜 서버를 쓰는 단위 스펙(`mcp-tool-list.service.spec.ts`)이 본다.
+   */
+  it.each([
+    ['mcp', 'none', { url: 'https://127.0.0.1/mcp' }, 'MCP_HOST_BLOCKED'],
+    [
+      'mcp',
+      'none',
+      { url: 'http://mcp.example.com/mcp' },
+      'MCP_HTTPS_REQUIRED',
+    ],
+    ['http', 'bearer_token', { token: 'x' }, 'INTEGRATION_TYPE_MISMATCH'],
+  ])(
+    'G. :id/mcp-tools — %s 통합(%s, %j)은 400 %s 이고 통합 상태와 활동 로그를 바꾸지 않는다',
+    async (serviceType, authType, credentials, code) => {
+      const id = await createIntegration({
+        serviceType,
+        authType,
+        credentials,
+      });
+      const res = await request(BASE_URL)
+        .get(`/api/integrations/${id}/mcp-tools`)
+        .set('Authorization', `Bearer ${token}`)
+        .set('X-Workspace-Id', workspaceId);
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe(code);
+      expect(JSON.stringify(res.body)).not.toMatch(/\/mcp|token/);
+      const row = await db.query<{ status: string }>(
+        'SELECT status FROM integration WHERE id = $1',
+        [id],
+      );
+      expect(row.rows[0].status).toBe('connected');
+      const usage = await db.query(
+        'SELECT 1 FROM integration_usage_log WHERE integration_id = $1',
+        [id],
+      );
+      expect(usage.rowCount).toBe(0);
+    },
+  );
+
   it('D. rotate — 새 자격증명이 테스트를 통과하지 못하면 교체하지 않는다', async () => {
     // base_url 이 없는 HTTP 통합으로 만든다(테스터가 호출하지 않는다) — 회전 입력만 loopback 을 가리킨다.
     const id = await createIntegration({

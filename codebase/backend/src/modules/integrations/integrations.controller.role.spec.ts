@@ -28,6 +28,7 @@ describe('IntegrationsController — 요청자 역할은 가드가 읽은 값이
     rotate: jest.Mock;
     requireModifiable: jest.Mock;
     assertCanCreate: jest.Mock;
+    listMcpTools: jest.Mock;
   };
   let oauth: { begin: jest.Mock };
 
@@ -45,6 +46,9 @@ describe('IntegrationsController — 요청자 역할은 가드가 읽은 값이
       rotate: jest.fn().mockResolvedValue({ id: INTEGRATION_ID }),
       requireModifiable: jest.fn().mockResolvedValue(undefined),
       assertCanCreate: jest.fn(),
+      listMcpTools: jest
+        .fn()
+        .mockResolvedValue({ items: [], truncated: false }),
     };
     oauth = { begin: jest.fn().mockResolvedValue({ state: 's' }) };
     const moduleRef = await Test.createTestingModule({
@@ -125,6 +129,24 @@ describe('IntegrationsController — 요청자 역할은 가드가 읽은 값이
     expect(res.status).toBe(403);
     expect(service.create).not.toHaveBeenCalled();
     expect(getMemberRole).toHaveBeenCalledTimes(1);
+  });
+
+  it('GET /:id/mcp-tools 는 편집자 이상만 부른다', async () => {
+    const get = () =>
+      request(app.getHttpServer()).get(
+        `/integrations/${INTEGRATION_ID}/mcp-tools`,
+      );
+    getMemberRole.mockResolvedValue('viewer');
+    expect((await get()).status).toBe(403);
+    expect(service.listMcpTools).not.toHaveBeenCalled();
+
+    getMemberRole.mockResolvedValue('editor');
+    expect((await get()).status).toBe(200);
+    expect(service.listMcpTools).toHaveBeenCalledWith(
+      INTEGRATION_ID,
+      TOKEN_WS,
+      USER,
+    );
   });
 
   it('POST /:id/rotate — 역할을 한 번 읽어 넘긴다(잠금 안 재조회는 서비스 몫이다)', async () => {
