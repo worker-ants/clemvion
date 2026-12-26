@@ -373,7 +373,7 @@ export class RetryTurnService {
    *      형제 재시도 가운데 하나만 들여보낸다. 이 조건부 UPDATE 가 실행의 옛 실패
    *      필드(error · finishedAt · durationMs)를 DB 에서 비우고, 비운 finished_at
    *      이 claim 표시가 된다(CLE-T-T9HZX7). 두 확인 사이에 서브 워크플로우 호출
-   *      경로를 읽고(`resolveCallPath`), SOP 에이전트 노드면 그래프를 읽어
+   *      경로를 읽고(`loadCallPath`), SOP 에이전트 노드면 그래프를 읽어
    *      `out_of_scope` 포트의 연결 여부도 구한다(CLE-T-HBTKJ5).
    *      거절된 배달은 새 행을 `failed` 로 마감하고 `node.failed` 를 낸다.
    *      여기까지(`admitReentry`) 예외가 나도 같다. 실행은 건드리지 않는다.
@@ -581,12 +581,11 @@ export class RetryTurnService {
         () => this.loadOutOfScopePort(foundNode),
       );
       // 이어 갈 수 없는 재시도는 턴을 돌리지 않는다. 실행 행이 그대로 남게 이것도 claim 보다 먼저 본다.
-      const parentChain = await this.admissionStep(
+      const callPath = await this.admissionStep(
         executionId,
         'call path could not be loaded',
-        () => this.loadParentChain(spawnedRow),
+        () => this.loadCallPath(execution, foundNode, spawnedRow),
       );
-      const callPath = resolveCallPath(execution, foundNode, parentChain);
       if (!callPath) {
         throw new ReentryRejectedError(
           'Retry re-entry rejected: the sub-workflow call path of this node cannot be resumed',
@@ -693,6 +692,22 @@ export class RetryTurnService {
       },
     );
     return { context, resumeState, initialAction };
+  }
+
+  /**
+   * 재시도할 노드를 부른 호출 노드들을 바깥부터 읽는다. 이어 갈 수 없으면 null 이다. 판정 규칙은
+   * {@link resolveCallPath} 에 있다.
+   */
+  private async loadCallPath(
+    execution: Execution,
+    node: Node,
+    spawnedRow: NodeExecution,
+  ): Promise<NodeRow[] | null> {
+    return resolveCallPath(
+      execution,
+      node,
+      await this.loadParentChain(spawnedRow),
+    );
   }
 
   /**
