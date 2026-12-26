@@ -231,6 +231,21 @@ export interface OperationCatalogResponse {
   operations: OperationCatalogEntry[];
 }
 
+/** MCP 서버가 알린 도구 하나. `title` 과 `description` 은 서버가 알렸을 때만 온다. */
+export interface McpListedTool {
+  name: string;
+  title?: string;
+  description?: string;
+  /** 서버가 알린 입력 규격(JSON Schema). */
+  inputSchema: Record<string, unknown>;
+}
+
+/** `GET /api/integrations/:id/mcp-tools` 응답. 받지 못한 도구가 남았으면 `truncated` 가 `true` 다. */
+export interface McpToolListResponse {
+  items: McpListedTool[];
+  truncated: boolean;
+}
+
 export interface ActivityResponse {
   items: ActivityItem[];
   summary: {
@@ -355,6 +370,12 @@ export const integrationsApi = {
   async test(id: string): Promise<{ success: boolean; message: string }> {
     const { data } = await apiClient.post(`/integrations/${id}/test`);
     return unwrap<{ success: boolean; message: string }>(data);
+  },
+
+  /** MCP 통합의 도구 목록. 부를 때마다 서버에 연결해 읽고 도구는 부르지 않는다. NERV CLE-INT-MCP-CONN 「도구 목록 조회」. */
+  async mcpTools(id: string): Promise<McpToolListResponse> {
+    const { data } = await apiClient.get(`/integrations/${id}/mcp-tools`);
+    return unwrap<McpToolListResponse>(data);
   },
 
   async rotate(

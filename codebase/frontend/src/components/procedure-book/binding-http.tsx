@@ -1,14 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ProcedureBookCheckIssue } from "@/lib/api/procedure-books";
 import { useT } from "@/lib/i18n";
 import { HTTP_METHODS, expressionRows, issuesAt, pathPlaceholders, plainRecord, putKey, setParam, type Binding } from "./binding-model";
-import { BindingSection, IssueNotes, ParamMappingRows } from "./binding-fields";
+import { AddNameField, BindingSection, IssueNotes, ParamMappingRows } from "./binding-fields";
 import { FieldRow, JsonField, TextField } from "./form-fields";
 
 /** HTTP 요청 칸. 메서드 · 경로 템플릿 · 경로 값 · 쿼리 값 · 본문 · 응답 예시다. */
@@ -24,21 +20,15 @@ export function HttpRequest({
   onChange: (binding: Binding) => void;
 }) {
   const t = useT();
-  const [queryName, setQueryName] = useState("");
   const params = plainRecord(binding.params);
   const method = typeof binding.method === "string" ? binding.method : "";
   const setPart = (part: "path" | "query" | "body", value: unknown) => onChange(putKey(binding, "params", putKey(params, part, value)));
   const placeholders = pathPlaceholders(binding.path);
   const pathRows = expressionRows(placeholders, params.path, () => true, true);
   // 쿼리 행은 매핑을 빼도 이름을 남길 곳이 없어 적힌 키만 보인다. 새 이름은 아래 칸으로 더한다.
-  const queryRows = expressionRows(Object.keys(plainRecord(params.query)), params.query, () => false);
+  const queryNames = Object.keys(plainRecord(params.query));
+  const queryRows = expressionRows(queryNames, params.query, () => false);
   const showBody = (method !== "GET" && method !== "HEAD") || params.body !== undefined;
-  const addQuery = () => {
-    const name = queryName.trim();
-    if (!name || Object.hasOwn(plainRecord(params.query), name)) return;
-    setPart("query", setParam(params.query, name, ""));
-    setQueryName("");
-  };
 
   return (
     <BindingSection title={t("procedureBooks.binding.httpRequest")} path="binding.params" issues={issues}>
@@ -89,25 +79,12 @@ export function HttpRequest({
           issues={issues}
           onChange={(name, value) => setPart("query", setParam(params.query, name, value))}
         />
-        <div className="flex items-center gap-1.5 px-1">
-          <Input
-            aria-label={t("procedureBooks.binding.httpQueryName")}
-            placeholder={t("procedureBooks.binding.httpQueryName")}
-            value={queryName}
-            onChange={(event) => setQueryName(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                addQuery();
-              }
-            }}
-            className="h-8 w-48 font-mono text-xs"
-          />
-          <Button type="button" variant="outline" size="sm" onClick={addQuery} disabled={queryName.trim() === ""}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            {t("procedureBooks.binding.httpAddQuery")}
-          </Button>
-        </div>
+        <AddNameField
+          label={t("procedureBooks.binding.httpQueryName")}
+          buttonLabel={t("procedureBooks.binding.httpAddQuery")}
+          taken={queryNames}
+          onAdd={(name) => setPart("query", setParam(params.query, name, ""))}
+        />
       </BindingSection>
       {showBody && (
         <JsonField

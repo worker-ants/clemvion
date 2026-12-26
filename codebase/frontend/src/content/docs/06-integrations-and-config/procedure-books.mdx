@@ -6,7 +6,7 @@ order: 13
 summary: "SOP 에이전트가 따를 절차집을 목록에서 찾고, 가져오기 · 검증 · 승인하고, 버전 이력 · 사용처 · 보강함 · SOP 지표를 확인하고, 시나리오로 시험하는 방법을 설명해요."
 summary_en: "Find procedure books for the SOP Agent, import, check, and approve them, review version history, usage, the inbox, and SOP metrics, and test them with scenarios."
 spec: ["CLE-SOP-BOOK-UI", "CLE-SOP-BOOK-UI-GRAPH", "CLE-OBS-STATS", "CLE-SOP-EVAL-METRIC", "CLE-SOP-INBOX", "CLE-SOP-SCENARIO"]
-code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx", "codebase/frontend/src/components/procedure-book/approve-dialog.tsx", "codebase/frontend/src/components/procedure-book/import-dialog.tsx", "codebase/frontend/src/components/procedure-book/procedure-editor.tsx", "codebase/frontend/src/components/procedure-book/editor-dialogs.tsx", "codebase/frontend/src/components/procedure-book/binding-editor.tsx", "codebase/frontend/src/components/procedure-book/binding-email.tsx", "codebase/frontend/src/components/procedure-book/binding-webhook.tsx", "codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx", "codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx", "codebase/frontend/src/components/statistics/sop-metrics-panel.tsx", "codebase/frontend/src/components/procedure-book/inbox-panel.tsx", "codebase/frontend/src/components/procedure-book/inbox-group-card.tsx", "codebase/frontend/src/components/procedure-book/inbox-item-row.tsx", "codebase/frontend/src/components/procedure-book/inbox-dismiss-dialog.tsx", "codebase/frontend/src/components/procedure-book/inbox-reference.tsx", "codebase/frontend/src/components/procedure-book/use-sop-inbox.ts", "codebase/frontend/src/components/procedure-book/scenario-panel.tsx", "codebase/frontend/src/components/procedure-book/scenario-detail.tsx", "codebase/frontend/src/components/procedure-book/scenario-form.tsx", "codebase/frontend/src/components/procedure-book/scenario-expect-fields.tsx", "codebase/frontend/src/components/procedure-book/scenario-tool-values.tsx", "codebase/frontend/src/components/procedure-book/scenario-result-view.tsx", "codebase/frontend/src/components/procedure-book/scenario-run-dialog.tsx", "codebase/frontend/src/components/procedure-book/scenario-run-progress.tsx"]
+code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx", "codebase/frontend/src/components/procedure-book/approve-dialog.tsx", "codebase/frontend/src/components/procedure-book/import-dialog.tsx", "codebase/frontend/src/components/procedure-book/procedure-editor.tsx", "codebase/frontend/src/components/procedure-book/editor-dialogs.tsx", "codebase/frontend/src/components/procedure-book/binding-editor.tsx", "codebase/frontend/src/components/procedure-book/binding-email.tsx", "codebase/frontend/src/components/procedure-book/binding-webhook.tsx", "codebase/frontend/src/components/procedure-book/binding-mcp.tsx", "codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx", "codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx", "codebase/frontend/src/components/statistics/sop-metrics-panel.tsx", "codebase/frontend/src/components/procedure-book/inbox-panel.tsx", "codebase/frontend/src/components/procedure-book/inbox-group-card.tsx", "codebase/frontend/src/components/procedure-book/inbox-item-row.tsx", "codebase/frontend/src/components/procedure-book/inbox-dismiss-dialog.tsx", "codebase/frontend/src/components/procedure-book/inbox-reference.tsx", "codebase/frontend/src/components/procedure-book/use-sop-inbox.ts", "codebase/frontend/src/components/procedure-book/scenario-panel.tsx", "codebase/frontend/src/components/procedure-book/scenario-detail.tsx", "codebase/frontend/src/components/procedure-book/scenario-form.tsx", "codebase/frontend/src/components/procedure-book/scenario-expect-fields.tsx", "codebase/frontend/src/components/procedure-book/scenario-tool-values.tsx", "codebase/frontend/src/components/procedure-book/scenario-result-view.tsx", "codebase/frontend/src/components/procedure-book/scenario-run-dialog.tsx", "codebase/frontend/src/components/procedure-book/scenario-run-progress.tsx"]
 ---
 
 이 페이지에서는 [절차집](/procedure-books) 화면에서 절차집을 만들고, 검증 · 승인하고, 버전 이력 · 사용처 · 보강함을 확인하고, 시나리오로 시험하는 방법을 설명해요.
@@ -115,11 +115,11 @@ code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "code
   kind="component"
   file="codebase/frontend/src/components/procedure-book/binding-editor.tsx"
   symbol="BindingEditor"
-  describes="도구 카드의 바인딩 편집기 — 서비스 유형 · operation · 입력 매핑 · HTTP · 이메일 · 웹훅 요청 · 출력 매핑 · 소유자 확인"
+  describes="도구 카드의 바인딩 편집기 — 서비스 유형 · operation · 입력 매핑 · HTTP · 이메일 · 웹훅 · MCP 요청 · 출력 매핑 · 소유자 확인"
 />
 
 <Steps>
-<Step>**서비스 유형**에서 cafe24 · makeshop · http · email · webhook 가운데 하나를 골라요. email · webhook 은 상태를 바꾸는 계약(create · update · delete)에서만 고를 수 있어요. 「(바인딩 없음)」을 고르면 바인딩을 지워요. 서비스 유형을 바꾸면 operation · 입력 매핑 · 요청 칸(HTTP · 이메일 · 웹훅)은 비워지고, 출력 · 목록 · 소유자 매핑은 남아요. `returns: guides` 계약에는 바인딩 편집기가 보이지 않아요.</Step>
+<Step>**서비스 유형**에서 cafe24 · makeshop · http · email · webhook · mcp 가운데 하나를 골라요. email · webhook 은 상태를 바꾸는 계약(create · update · delete)에서만 고를 수 있어요. 「(바인딩 없음)」을 고르면 바인딩을 지워요. 서비스 유형을 바꾸면 operation · 입력 매핑 · 요청 칸(HTTP · 이메일 · 웹훅 · MCP)은 비워지고, 출력 · 목록 · 소유자 매핑은 남아요. `returns: guides` 계약에는 바인딩 편집기가 보이지 않아요.</Step>
 <Step>Cafe24 · MakeShop이면 **operation 찾기** 칸에 이름 · ID · 설명을 적어 찾고, 드롭다운에서 골라요. 드롭다운은 리소스별로 묶여 있어요. 고르면 「읽기」 또는 「부수효과 있음」 표시가 붙고, 별도 승인이 필요한 operation에는 「별도 승인」 표시도 붙어요. operation을 바꾸면 새 operation에도 있는 입력 매핑만 남아요.</Step>
 <Step>**입력 매핑** 표에서 operation 입력 필드마다 값을 골라요. 「필수」 · 「경로 입력」 행이 앞에 와요. 값은 「계약 입력 · 필드이름」(`$input.필드이름`), 「고객 ID ($principal.userId)」, 「직접 입력」 가운데 하나예요. 「(매핑 안 함)」을 고르면 그 키를 빼요.</Step>
 <Step>**출력 매핑**에서 계약 출력 필드마다 응답 경로를 적어요. 칸을 비우면 그 매핑을 빼요. 계약에 행(rows)이 있으면 **목록 경로**와 행 필드 경로도 적어요. 목록 경로를 비우면 응답 본문 전체를 목록으로 읽어요.</Step>
@@ -197,6 +197,44 @@ MakeShop은 고객을 가리지 않는 읽기 계약에만 써요. 고객 ID와 
 - 사설망 주소와 사용자 정보(`user:pass@`)가 들어 있는 주소로는 보내지 않아요.
 - 리다이렉트(3xx) 응답은 따라가지 않아요. 결과를 알 수 없는 것으로 보고, 다시 보내지 않아요.
 
+#### MCP
+
+MCP 바인딩 하나는 [MCP 서버 통합](/docs/06-integrations-and-config/mcp-servers)의 도구 하나를 불러요. 어느 도구를 어떤 인자로 부를지는 승인한 절차집이 정해요. LLM이 도구를 고르지 않아요.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/binding-mcp.tsx"
+  symbol="McpRequest"
+  describes="MCP 바인딩 칸 — 서버에서 가져오기 · 도구 이름 · 입력 규격 · 인자 · 응답 예시"
+/>
+
+<Steps>
+<Step>**서버에서 가져오기**의 **MCP 통합**에서 통합을 고르고 **가져오기**를 눌러요.</Step>
+<Step>목록에서 도구를 골라요. **도구 이름**과 **입력 규격**이 채워지고, 이미 적은 인자는 남아요.</Step>
+<Step>**인자**에서 인자마다 값을 골라요. 규격에 없는 인자는 **새 인자 이름**에 이름을 적고 **인자 추가**를 눌러 더해요.</Step>
+</Steps>
+
+여기서 고른 통합은 절차집에 저장되지 않아요. 실행할 때 부를 서버는 SOP 에이전트 노드의 **MCP 연결** 칸에서 정해요. 통합에서 가져오지 않고 도구 이름과 입력 규격을 직접 적어도 돼요.
+
+<FieldTable rows={[
+  { name: "도구 이름", type: "문자열", required: "예", description: "MCP 서버에서 부를 도구의 이름이에요." },
+  { name: "입력 규격", type: "JSON 객체", required: "예", description: "도구가 받는 인자를 정한 JSON Schema 예요. 최상위 `type` 은 `object` 이고, 크기는 32KB까지예요." },
+  { name: "인자", type: "행", required: "-", description: "규격의 항목마다 한 행이에요. 필수 인자가 앞에 와요." },
+  { name: "응답 예시", type: "JSON", required: "조건부", description: "출력 · 목록 · 소유자 ID 경로를 쓰는 계약에만 필요해요. 도구가 돌려주는 결과 예시를 적어요." }
+]} />
+
+MCP 도구를 부를 때는 다음 규칙을 따라요.
+
+- 읽기 계약과 쓰기 계약에서 모두 고를 수 있어요. 읽기 계약이면 그 도구가 상태를 바꾸지 않는지 직접 확인하세요. 승인 검증이 경고로 알려 줘요.
+- 값이 없는 선택 입력은 인자에서 빠져요.
+- 출력 경로는 서버가 `structuredContent` 를 주면 그 값에서 찾고, 없으면 결과의 글에서 찾아요. 글이 JSON 이 아닌 도구는 **출력 매핑**에서 **결과 전체**를 골라 글을 그대로 받아요.
+- 부르기 전에 서버의 지금 규격을 저장한 사본과 대조해요. 규격이 바뀌어서 지금 인자를 받지 않거나 도구가 없어졌으면 부르지 않아요. 이때는 다시 **가져오기**를 하고 승인하세요.
+- 쓰기 계약에서 도구가 오류로 답하면 결과를 알 수 없는 것으로 보고, 다시 보내지 않아요.
+- 읽기 계약에서 도구가 오류로 답하면 실패예요. 소유자를 **응답 경로**로 확인하는 바인딩이면 대상이 없는 것으로 답해요.
+- 서버가 돌려준 오류 글은 고객에게 보내지 않아요.
+- 응답을 읽는 계약에서 읽을 결과가 `MCP_MAX_RESPONSE_BYTES`(기본 102,400바이트)를 넘으면 잘라 쓰지 않고 실패로 처리해요. 쓰기 계약이면 처리 여부를 알 수 없는 것으로 남기고 다시 보내지 않아요.
+- dry-run 실행에서는 읽기 계약도 도구를 부르지 않고 모의 응답을 써요. 그래서 dry-run 으로는 절차 흐름을 끝까지 보기 어려울 수 있어요. 흐름은 [시나리오 테스트](#시나리오로-시험하기)로 확인하세요.
+
 #### 이메일 · 웹훅을 보낼 때
 
 - 읽기 계약에서는 서비스 유형 후보에 email · webhook 이 없어요. 읽기 계약에 이미 적혀 있으면 승인 검증이 막아요.
@@ -206,7 +244,7 @@ MakeShop은 고객을 가리지 않는 읽기 계약에만 써요. 고객 ID와 
 
 #### 출력 경로 후보
 
-출력 경로 후보는 Cafe24 응답 필드 목록, HTTP · 웹훅 응답 예시, 이메일 결과(`messageId` · `accepted` · `rejected`)에서 나와요. 후보에 없는 경로는 「확인 안 된 경로」로 표시돼요. MakeShop은 후보가 없어서 모든 경로가 이 표시를 받아요.
+출력 경로 후보는 Cafe24 응답 필드 목록, HTTP · 웹훅 · MCP 응답 예시, 이메일 결과(`messageId` · `accepted` · `rejected`)에서 나와요. 후보에 없는 경로는 「확인 안 된 경로」로 표시돼요. MakeShop은 후보가 없어서 모든 경로가 이 표시를 받아요.
 
 #### 사전 조회
 

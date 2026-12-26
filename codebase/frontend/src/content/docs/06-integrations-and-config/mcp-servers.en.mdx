@@ -10,6 +10,8 @@ Good fits:
 - The same toolset (Slack search, GitHub issue lookup, internal approval system) is used by AI Agents in **multiple workflows**.
 - An external team owns the tool catalog and updates it on their side; you want the AI Agent to pick up new tools **without code changes**.
 
+A registered MCP integration can also back a tool in an SOP procedure book. There the LLM does not pick the tool. The approved procedure book decides which tool is called. See [Edit a binding in Procedure books](/docs/06-integrations-and-config/procedure-books#edit-a-binding) to set it up.
+
 ## Registering an MCP server
 
 MCP servers are registered the same way as other integrations under [Integrations](/integrations). Just pick `MCP Server` as the service type.
@@ -87,7 +89,7 @@ The list for adding MCP servers shows Personal integrations that this workflow c
 ## Constraints
 
 - **No duplicate `integrationId` in a single node.** Two entries pointing at the same server cause sid collisions, so the LLM can't disambiguate tools. The validator rejects this.
-- Tool responses are truncated to **100 KB by default** (`MCP_MAX_RESPONSE_BYTES`). For frequently large responses, raise the env var or paginate on the tool side.
+- Tool responses are truncated to **100 KB by default** (`MCP_MAX_RESPONSE_BYTES`). For frequently large responses, raise the env var or paginate on the tool side. This applies to the AI Agent. An SOP procedure book does not truncate a response over the limit and treats the call as failed.
 - A single tool call has a default **30-second** timeout (`MCP_CALL_TIMEOUT_MS`); `tools/list` is capped at 10 seconds and the initial connect at 10 seconds.
 - Auth methods are limited to `bearer_token`, `api_key`, and `none`. Anything else is rejected at registration.
 
