@@ -19,6 +19,7 @@ export const SOP_SCENARIO_USER_ID_MAX = 200;
 export const SOP_SCENARIO_DEFINITION_BYTES = 65_536;
 export const SOP_SCENARIO_TOOL_VALUE_LIMIT = 10;
 export const SOP_SCENARIO_ROW_LIMIT = 50;
+export const SOP_SCENARIO_DOCUMENT_LIMIT = 10;
 export const SOP_SCENARIO_RUN_SCENARIO_LIMIT = 20;
 export const SOP_SCENARIO_RUN_TURN_LIMIT = 100;
 
@@ -48,11 +49,18 @@ export const SOP_SCENARIO_FAILURE_CLASSES = [
 ] as const;
 export type SopScenarioFailureClass = (typeof SOP_SCENARIO_FAILURE_CLASSES)[number];
 
+/** 지식 저장소에서 찾은 문서를 대신하는 문서 하나 */
+export interface SopScenarioDocument {
+  title: string;
+  body: string;
+}
+
 /** 도구가 불렸을 때 돌려줄 값 하나. 같은 도구를 여러 번 부르면 적은 차례대로 쓴다. */
 export type SopScenarioToolValue =
   | { kind: "output"; output: SopScenarioFields }
   | { kind: "rows"; rows: SopScenarioFields[]; output?: SopScenarioFields }
   | { kind: "guides"; guideIds: string[] }
+  | { kind: "documents"; documents: SopScenarioDocument[] }
   | { kind: "failure"; errorClass: SopScenarioFailureClass };
 
 export type SopScenarioTurnInput =

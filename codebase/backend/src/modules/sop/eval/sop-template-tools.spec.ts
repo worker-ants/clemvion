@@ -28,6 +28,7 @@ function call(
     ),
     principal: { userId: 'cus_kim', source: SOURCE },
     connections: {},
+    knowledgeBase: null,
     dryRun: false,
     signal: new AbortController().signal,
     nodeExecutionId: 'ne',

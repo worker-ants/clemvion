@@ -158,7 +158,15 @@ export interface SopTraceKnowledgeData {
   query?: string;
   caseIds?: string[];
   ok?: boolean;
-  results?: { docId: string; score: number }[];
+  /** `chunkId` · `title` 은 지식 저장소에서 찾은 결과에만 있다. */
+  results?: {
+    docId: string;
+    score: number;
+    chunkId?: string;
+    title?: string;
+  }[];
+  /** 지식 저장소에서 찾았을 때만 있다. 검색이 실패하면 `name` 이 없다. */
+  knowledgeBase?: { id: string; name?: string };
   errorClass?: string;
   code?: string;
 }

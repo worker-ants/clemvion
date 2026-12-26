@@ -210,6 +210,50 @@ describe('playSopScenario — 판정', () => {
     ]);
   });
 
+  it('지식 저장소에서 찾는 절차는 저장소 없이 적은 문서로 답을 쓴다', async () => {
+    const source = runnerBook();
+    const book: CompiledProcedureBook = {
+      ...source,
+      tools: source.tools.map((tool) =>
+        tool.id === 'kb.search'
+          ? { ...tool, source: 'knowledge_base' as const }
+          : tool,
+      ),
+    };
+    const llm = fakeLlm();
+    const { result, turns } = await play(
+      {
+        tools: {
+          'orders.get': [PAID],
+          'kb.search': [
+            {
+              kind: 'documents',
+              documents: [{ title: '배송 안내', body: '이틀 안에 보낸다' }],
+            },
+          ],
+        },
+        turns: [{ input: say('A100 조회해 주세요') }],
+      },
+      { book, llm },
+    );
+    expect(result).toEqual({ status: 'unjudged', stopReason: null });
+    expect(turns[0].toolCalls.at(-1)).toMatchObject({
+      contractId: 'kb.search',
+      result: 'succeeded',
+      output: { rows: [{ docId: 'document-1', title: '배송 안내' }] },
+    });
+    expect(JSON.stringify(llm.calls.at(-1))).toContain('이틀 안에 보낸다');
+
+    const stopped = await play(
+      {
+        tools: { 'orders.get': [PAID], 'kb.search': [GUIDES] },
+        turns: [{ input: say('A100 조회해 주세요') }],
+      },
+      { book },
+    );
+    expect(stopped.result).toMatchObject({ status: 'failed' });
+  });
+
   it('기대를 적지 않았으면 unjudged 이고 실제 결과는 남는다', async () => {
     const { result, turns } = await play({
       tools: { 'orders.get': [PAID], 'kb.search': [GUIDES] },

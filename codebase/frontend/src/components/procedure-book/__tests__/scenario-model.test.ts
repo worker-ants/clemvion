@@ -121,6 +121,7 @@ describe("도구 규격과 빈 틀", () => {
       },
       { id: "cancel-order", type: "write", output: { 접수번호: { kind: "string" }, 환불: { kind: "boolean" } } },
       { id: "search-guides", type: "read", returns: "guides" },
+      { id: "search-kb", type: "read", returns: "guides", source: "knowledge_base" },
       { id: "bound-list", type: "read", output: {}, binding: { rows: { path: "orders" } } },
     ],
   } as unknown as ProcedureBookDefinition;
@@ -135,6 +136,7 @@ describe("도구 규격과 빈 틀", () => {
       },
       "cancel-order": { kind: "output", output: { 접수번호: "", 환불: false } },
       "search-guides": { kind: "guides", guideIds: [] },
+      "search-kb": { kind: "documents", documents: [{ title: "", body: "" }] },
       "bound-list": { kind: "rows", rows: [{}] },
     });
   });
@@ -161,6 +163,23 @@ describe("저장 전 검사와 정리", () => {
       { path: "turns[0].input.text", code: "messageRequired" },
       { path: "turns[1].input.text", code: "messageTooLong" },
       { path: "turns[2].input.procedureId", code: "procedureRequired" },
+    ]);
+  });
+
+  it("지식 저장소 문서의 빈 제목과 빈 본문을 짚고 빈 목록은 둔다", () => {
+    const documents = [
+      { title: "배송 안내", body: "" },
+      { title: " ", body: "3일 걸려요" },
+    ];
+    const tools: SopScenarioDefinition["tools"] = {
+      kb: [
+        { kind: "documents", documents: [] },
+        { kind: "documents", documents },
+      ],
+    };
+    expect(scenarioProblems("이름", definition({ tools }))).toEqual([
+      { path: "tools.kb[1].documents[0].body", code: "documentBodyRequired" },
+      { path: "tools.kb[1].documents[1].title", code: "documentTitleRequired" },
     ]);
   });
 

@@ -181,6 +181,96 @@ describe('retryWithBackoff', () => {
   });
 });
 
+describe('retryWithBackoff 의 최소 대기와 중단', () => {
+  const failure = new Error('429 Too Many Requests');
+  const options = { maxRetries: 2, baseDelayMs: 1000, randomFn: () => 0 };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it.each([
+    ['백오프보다 길면 그만큼 기다린다', 3000, 3000],
+    ['백오프보다 짧으면 백오프만큼 기다린다', 200, 1000],
+  ])('minDelayMs 가 %s', async (_label, minDelay, waited) => {
+    const fn = jest
+      .fn<Promise<string>, []>()
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValue('ok');
+    const minDelayMs = jest.fn(() => minDelay);
+
+    const pending = retryWithBackoff(fn, { ...options, minDelayMs });
+    await jest.advanceTimersByTimeAsync(waited - 1);
+    expect(fn).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1);
+
+    await expect(pending).resolves.toBe('ok');
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(minDelayMs).toHaveBeenCalledWith(failure);
+  });
+
+  it('기다리는 동안 끊기면 타이머를 남기지 않고 바로 중단 이유를 던진다', async () => {
+    const controller = new AbortController();
+    const reason = new Error('cancelled');
+    const fn = jest.fn().mockRejectedValue(failure);
+
+    const settled = expect(
+      retryWithBackoff(fn, { ...options, signal: controller.signal }),
+    ).rejects.toBe(reason);
+    await jest.advanceTimersByTimeAsync(10);
+    controller.abort(reason);
+
+    await settled;
+    expect(jest.getTimerCount()).toBe(0);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('부르는 동안 끊기고 실패하면 다시 부르지 않고 중단 이유를 던진다', async () => {
+    const controller = new AbortController();
+    const reason = new Error('cancelled');
+    const fn = jest.fn(() => {
+      controller.abort(reason);
+      return Promise.reject(failure);
+    });
+
+    await expect(
+      retryWithBackoff(fn, { ...options, signal: controller.signal }),
+    ).rejects.toBe(reason);
+    expect(jest.getTimerCount()).toBe(0);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('이미 끊긴 신호면 부르지 않는다', async () => {
+    const reason = new Error('cancelled');
+    const fn = jest.fn().mockResolvedValue('ok');
+
+    await expect(
+      retryWithBackoff(fn, { ...options, signal: AbortSignal.abort(reason) }),
+    ).rejects.toBe(reason);
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('기다리는 동안 끊기지 않으면 신호에 리스너를 남기지 않는다', async () => {
+    const { signal } = new AbortController();
+    const added = jest.spyOn(signal, 'addEventListener');
+    const removed = jest.spyOn(signal, 'removeEventListener');
+    const fn = jest
+      .fn<Promise<string>, []>()
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValue('ok');
+
+    const pending = retryWithBackoff(fn, { ...options, signal });
+    await jest.runAllTimersAsync();
+
+    await expect(pending).resolves.toBe('ok');
+    expect(added).toHaveBeenCalledTimes(1);
+    expect(removed).toHaveBeenCalledWith('abort', added.mock.calls[0][1]);
+  });
+});
+
 describe('isRetryableLlmError', () => {
   it.each([
     ['Request timed out after 60000ms', true],

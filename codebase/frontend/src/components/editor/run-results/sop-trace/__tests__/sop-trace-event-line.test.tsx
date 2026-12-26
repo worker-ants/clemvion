@@ -55,6 +55,25 @@ const ROWS: Array<{ name: string; event: SopTraceEvent; expected: string[] }> = 
     event: event("knowledge", { mode: "search", toolId: "kb", ok: false, errorClass: "unavailable", code: "SOP_TOOL_SEARCH_UNAVAILABLE" }),
     expected: ["안내 문서 검색", "실패", "일시적으로 쓸 수 없음", "안내 검색 일시 장애", "SOP_TOOL_SEARCH_UNAVAILABLE", "안내 문서 검색을 잠시 쓸 수 없어요."],
   },
+  {
+    name: "knowledge search 지식 저장소",
+    event: event("knowledge", {
+      mode: "search",
+      toolId: "kb",
+      knowledgeBase: { id: "kb-1", name: "고객 안내" },
+      results: [
+        { docId: "d1", chunkId: "c1", title: "배송.md", score: 0.9 },
+        { docId: "d1", chunkId: "c2", title: "배송.md", score: 0.8 },
+        { docId: "d2", chunkId: "c3", title: "환불.md", score: 0.8 },
+      ],
+    }),
+    expected: ["지식 저장소 검색", "kb · 고객 안내 · 3건", "(배송.md, 환불.md)"],
+  },
+  {
+    name: "knowledge search 지식 저장소 실패",
+    event: event("knowledge", { mode: "search", toolId: "kb", knowledgeBase: { id: "kb-1" }, ok: false, errorClass: "auth", code: "SOP_TOOL_SEARCH_NOT_CONFIGURED" }),
+    expected: ["지식 저장소 검색", "kb · kb-1 · 실패", "SOP_TOOL_SEARCH_NOT_CONFIGURED"],
+  },
   { name: "knowledge inject", event: event("knowledge", { mode: "inject", docIds: ["d1", "d2"] }), expected: ["안내 문서 넣음", "d1, d2"] },
   { name: "validation 성공", event: event("validation", { layer: "schema", target: "orderId", ok: true }), expected: ["검증 (schema)", "orderId", "성공"] },
   { name: "validation 실패", event: event("validation", { layer: "api", target: "orderId", ok: false, reason: "bad" }), expected: ["검증 (api)", "실패", "bad"] },

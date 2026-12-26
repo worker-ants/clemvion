@@ -32,6 +32,7 @@ import {
 } from './backend-graph-warning-evaluator';
 import { SopAgentGraphWarningEvaluator } from './sop-agent-graph-warning.evaluator';
 import type { IntegrationGrantedScopesQuery } from '../integrations/integration-granted-scopes.query';
+import type { KnowledgeBaseExistenceQuery } from '../knowledge-base/knowledge-base-existence.query';
 import type { ProcedureBookApprovedFactsQuery } from '../sop/procedure-books/procedure-book-approved-facts.query';
 import type { WebChatIdentityTriggersQuery } from '../triggers/webchat-identity-triggers.query';
 
@@ -147,10 +148,12 @@ describe('WorkflowsService', () => {
   const mockApprovedBooks = { findLatest: jest.fn() };
   const mockGrantedScopes = { findByIds: jest.fn() };
   const mockIdentityTriggers = { findByWorkflow: jest.fn() };
+  const mockKnowledgeBases = { findExistingIds: jest.fn() };
   const resetSopFactPorts = () => {
     mockApprovedBooks.findLatest.mockReset().mockResolvedValue(new Map());
     mockGrantedScopes.findByIds.mockReset().mockResolvedValue(new Map());
     mockIdentityTriggers.findByWorkflow.mockReset().mockResolvedValue([]);
+    mockKnowledgeBases.findExistingIds.mockReset().mockResolvedValue(new Set());
   };
   resetSopFactPorts();
 
@@ -164,6 +167,7 @@ describe('WorkflowsService', () => {
       mockApprovedBooks as unknown as ProcedureBookApprovedFactsQuery,
       mockGrantedScopes as unknown as IntegrationGrantedScopesQuery,
       mockIdentityTriggers as unknown as WebChatIdentityTriggersQuery,
+      mockKnowledgeBases as unknown as KnowledgeBaseExistenceQuery,
     ),
   ];
   let evaluators: BackendGraphWarningEvaluator[];

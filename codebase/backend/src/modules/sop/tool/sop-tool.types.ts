@@ -1,11 +1,13 @@
 /**
  * SOP 도구 실행기의 입력과 결과. 정본은 NERV `CLE-SOP-TOOL-IFACE` 「호출 인터페이스」다.
  *
- * runner(SOP 턴 처리)가 이 타입으로 실행기를 부른다. 연결 서비스 유형 · 연결 · principal 의 정본은 `../sop-connections` 다.
+ * runner(SOP 턴 처리)가 이 타입으로 실행기를 부른다. 연결 서비스 유형 · 연결 · principal · 지식 저장소 선택의 정본은
+ * `../sop-connections` 다.
  */
 import type {
   SopConnections,
   SopConnectionService,
+  SopKnowledgeBaseChoice,
   SopPrincipal,
 } from '../sop-connections';
 
@@ -48,6 +50,8 @@ export interface SopToolCall {
   args: Record<string, SopToolArg>;
   principal: SopPrincipal | null;
   connections: SopConnections;
+  /** 저장소를 고르지 않은 노드는 null 이다. */
+  knowledgeBase: SopKnowledgeBaseChoice | null;
   dryRun: boolean;
   /** 도구 호출 시한으로 만든 신호. 중단 이유가 `TimeoutError` 면 시한이다. */
   signal: AbortSignal;

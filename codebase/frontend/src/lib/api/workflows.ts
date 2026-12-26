@@ -220,7 +220,7 @@ export const workflowsApi = {
         workflow: WorkflowData;
         nodes: NodeData[];
         edges: EdgeData[];
-        /** 백엔드 전용 그래프 경고(SOP 에이전트 노드 네 종). 편집기의 백엔드 전용 경고 목록을 이 값으로 바꾼다. */
+        /** 백엔드 전용 그래프 경고(SOP 에이전트 노드). 편집기의 백엔드 전용 경고 목록을 이 값으로 바꾼다. */
         graphWarnings: GraphWarningResultData[];
       };
     }>(`/workflows/${workflowId}/save`, data),

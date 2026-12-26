@@ -196,6 +196,7 @@ describe('SOP tool executor — cafe24-cs-standard template contracts (e2e)', ()
       connections: {
         cafe24: { integrationId, fromExpression: false, mallId: MALL_ID },
       },
+      knowledgeBase: null,
       dryRun: false,
       signal: new AbortController().signal,
       nodeExecutionId,

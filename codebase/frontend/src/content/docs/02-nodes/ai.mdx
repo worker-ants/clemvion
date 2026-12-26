@@ -5,7 +5,7 @@ section: "02-nodes"
 order: 6
 summary: "AI Agent, 텍스트 분류기, 정보 추출기, SOP 에이전트로 LLM 기반 처리를 담당하는 노드들을 설명해요."
 summary_en: "LLM-powered nodes: AI Agent, Text Classifier, Information Extractor, and SOP Agent."
-spec: ["CLE-NODE-AI-COMMON", "CLE-NODE-AGENT", "CLE-NODE-AGENT-OUTPUT", "CLE-NODE-AGENT-TOOLS", "CLE-IX-THREAD", "CLE-NODE-PRES-COMMON", "CLE-NODE-SOP", "CLE-NODE-SOP-CONFIG", "CLE-NODE-SOP-CARRY", "CLE-NODE-SOP-OUTPUT", "CLE-SOP"]
+spec: ["CLE-NODE-AI-COMMON", "CLE-NODE-AGENT", "CLE-NODE-AGENT-OUTPUT", "CLE-NODE-AGENT-TOOLS", "CLE-IX-THREAD", "CLE-NODE-PRES-COMMON", "CLE-NODE-SOP", "CLE-NODE-SOP-CONFIG", "CLE-NODE-SOP-CARRY", "CLE-NODE-SOP-OUTPUT", "CLE-NODE-SOP-KB", "CLE-SOP-TOOL-SERVICE-KB", "CLE-SOP"]
 code: ["codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts", "codebase/backend/src/nodes/ai/ai-agent/tool-providers/mcp-tool-provider.ts", "codebase/backend/src/nodes/ai/text-classifier/text-classifier.schema.ts", "codebase/backend/src/nodes/ai/information-extractor/information-extractor.schema.ts", "codebase/backend/src/nodes/ai/sop-agent/sop-agent.schema.ts", "codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx"]
 ---
 
@@ -355,7 +355,7 @@ SOP 에이전트 노드는 고객 메시지를 받아 절차집대로 응대하�
 
 ### 설정 패널
 
-설정 패널은 위에서부터 여섯 묶음이에요.
+설정 패널은 위에서부터 여섯 묶음이에요. 절차집이 지식 저장소에서 안내 문서를 찾으면 **연결** 아래에 [지식 저장소](#지식-저장소에서-안내-문서-찾기) 묶음이 하나 더 보여요.
 
 - **절차집**: **절차집** 드롭다운에서 쓸 절차집을 골라요. 고르면 아래에 `최신 승인 버전 v{N} · {승인일}` 이 보여요. 승인된 버전이 없으면 `아직 승인된 버전이 없어요` 가 보여요.
 - **연결**: 고른 절차집의 최신 승인 버전이 쓰는 서비스 유형마다 통합 선택 칸이 하나씩 보여요. 순서는 **HTTP 연결** · **Cafe24 연결** · **MakeShop 연결** · **이메일 연결** · **웹훅 연결** · **MCP 연결**이고, 쓰지 않는 유형은 숨겨요. 워크스페이스에 그 유형의 통합이 하나뿐이면 절차집을 고를 때 자동으로 채워요. 이미 고른 연결은 바꾸지 않아요. HTTP 칸에는 기준 URL 이 있는 HTTP 통합만 보여요. 승인된 버전이 없으면 `절차집을 승인하면 필요한 연결이 보여요`, 절차집을 고르기 전에는 `절차집을 고르면 필요한 연결이 보여요` 가 보여요. 절차집을 바꿔도 이미 고른 연결은 지우지 않아요. 연결로 고른 통합은 이 노드가 쓰는 동안 지울 수 없고, [통합 상세](/docs/06-integrations-and-config/integration-management)의 사용처 목록에 `SOP` 배지로 보여요.
@@ -371,14 +371,42 @@ SOP 에이전트 노드는 고객 메시지를 받아 절차집대로 응대하�
   describes="SOP 에이전트 노드 설정 패널 — 절차집, 연결, 모델, 고객 식별 안내, 한도, 대화 넘기기"
 />
 
+#### 지식 저장소에서 안내 문서 찾기
+
+고른 절차집의 최신 승인 버전에 [지식 저장소에서 찾는 계약](/docs/06-integrations-and-config/procedure-books#안내-문서를-찾을-곳)이 있으면 **지식 저장소** 묶음이 보여요. 저장소는 노드마다 하나예요.
+
+- **지식 저장소**: 안내 문서를 찾을 저장소를 골라요. 하나뿐이어도 자동으로 채우지 않아요. 저장된 저장소가 지워졌으면 ID 앞 8자와 `(찾을 수 없음)` 이 보여요. 저장소가 하나도 없으면 `아직 지식 저장소가 없어요` 와 **지식 저장소 화면 열기** 링크가 보여요.
+- **유사도 임계값**: 0~1 사이의 점수 하한이에요. 기본값은 0.7 이에요. 0 은 그대로 0 으로 쓰기 때문에 하한이 없는 것에 가까워요. 리랭킹을 쓰는 저장소에서는 이 값이 리랭킹 점수의 하한이 돼요. 저장소에 리랭킹 점수 컷(**Score cutoff**)이 따로 있으면 그 값이 먼저예요.
+
+한 번에 가져올 개수는 노드가 아니라 절차의 **검색 개수**로 정해요.
+
+<Callout type="warn">고른 저장소의 모든 문서가 고객에게 보이는 답변의 재료가 될 수 있어요. 내부용 문서는 다른 저장소에 두세요. 저장소의 문서를 고치면 절차집을 다시 승인하지 않아도 답변이 바뀌어요.</Callout>
+
+리랭킹 모드가 **Cross-encoder + LLM** 인 저장소는 LLM 이 후보를 다시 골라요(LLM 그레이딩). 검색할 때마다 채팅 모델을 더 부를 수 있고 그만큼 비용이 늘어요. 이 토큰은 워크스페이스의 LLM 사용량에만 잡혀요. 노드의 토큰 합계, 대화 비용, SOP 의 LLM 호출 한도에는 들지 않아요.
+
+하한을 넘는 문서가 없으면 검색 결과 없이 답해요. 검색이 실패해도 대화는 멈추지 않고 검색 결과 없이 답해요. 실패 코드는 [절차 추적 탭](/docs/05-run-and-debug/run-results#sop-에이전트-절차-추적-탭)에 남아요.
+
+<FieldTable rows={[
+  { name: "SOP_TOOL_SEARCH_NOT_CONFIGURED", type: "검색 실패", description: "저장소를 고르지 않았거나 지워졌어요. 저장소를 다시 임베딩하는 중이거나 다시 임베딩해야 할 때, 저장소의 임베딩 설정을 쓸 수 없을 때도 이 코드예요." },
+  { name: "SOP_TOOL_SEARCH_UNAVAILABLE", type: "검색 실패", description: "검색어의 임베딩 호출이나 검색이 실패했어요." }
+]} />
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx"
+  symbol="KnowledgeBaseSection"
+  describes="SOP 에이전트 노드 설정의 지식 저장소 묶음 — 저장소 선택과 유사도 임계값"
+/>
+
 #### 그래프 경고
 
-서버가 노드를 점검해서 다음 네 가지 경고를 캔버스 노드의 노란 경고 배지로 보여 줘요. 배지에 마우스를 올리면 툴팁에 이유가 나와요.
+서버가 노드를 점검해서 다음 경고를 캔버스 노드의 노란 경고 배지로 보여 줘요. 배지에 마우스를 올리면 툴팁에 이유가 나와요.
 
 - 절차집이 승인되지 않았어요.
 - 필요한 연결이 비어 있어요.
 - 연결한 통합에 절차집이 쓰는 operation 의 권한이 없어요.
 - 웹채팅 트리거의 회원 ID 출처가 이 노드의 Cafe24 연결과 달라요.
+- 절차집이 지식 저장소에서 찾는데 저장소를 고르지 않았거나 고른 저장소가 지워졌어요. 저장소를 다시 임베딩하는 중에는 이 경고가 보이지 않아요.
 
 편집기를 열 때 한 번 받아 오고, 워크플로우를 저장할 때마다 새로 받아요. 이 경고는 저장을 막지 않아요.
 
@@ -386,7 +414,7 @@ SOP 에이전트 노드는 고객 메시지를 받아 절차집대로 응대하�
 
 노드의 설정을 바꾸면 그 노드의 경고는 숨어요. 바뀐 설정은 저장해야 다시 점검하기 때문이에요. 설정을 원래대로 되돌리면 경고가 다시 보여요. 다른 노드를 고쳐야 풀리는 경고는 다음 저장까지 남아요. 회원 ID 출처 불일치가 그 예로, 웹채팅 트리거의 회원 ID 출처를 고쳐야 풀려요.
 
-연결 권한 경고는 설정 패널의 **연결** 묶음에서도 보여요. 권한이 없는 연결 칸 바로 아래에 `{서비스} 연결에 절차집이 쓰는 operation 의 권한이 없어요: {operation 목록}. 권한이 없는 operation 은 실행할 때 호출하지 않아요. 통합에 권한을 더해 다시 연결해 주세요.` 가 나와요. 그 칸을 다른 통합으로 바꾸면 **변경 저장**을 누르기 전에도 경고가 숨어요. 변경을 적용하고 워크플로우를 저장하면 새 연결로 다시 점검해요. 나머지 세 경고는 설정 패널에 따로 나오지 않고 캔버스 노드 배지에만 보여요.
+연결 권한 경고는 설정 패널의 **연결** 묶음에서도 보여요. 권한이 없는 연결 칸 바로 아래에 `{서비스} 연결에 절차집이 쓰는 operation 의 권한이 없어요: {operation 목록}. 권한이 없는 operation 은 실행할 때 호출하지 않아요. 통합에 권한을 더해 다시 연결해 주세요.` 가 나와요. 그 칸을 다른 통합으로 바꾸면 **변경 저장**을 누르기 전에도 경고가 숨어요. 변경을 적용하고 워크플로우를 저장하면 새 연결로 다시 점검해요. 나머지 경고는 설정 패널에 따로 나오지 않고 캔버스 노드 배지에만 보여요.
 
 <ImplAnchor
   kind="component"
@@ -411,6 +439,8 @@ SOP 에이전트 노드는 고객 메시지를 받아 절차집대로 응대하�
 <FieldTable rows={[
   {name: "procedureBookId", required: true, type: "UUID", description: "쓸 절차집이에요. 버전은 고르지 않고 실행할 때 최신 승인 버전을 써요. 비어 있으면 실행이 막혀요.", default: "-"},
   {name: "connections", required: false, type: "`{ http, cafe24, makeshop, email, webhook, mcp }`", description: "서비스 유형마다 쓸 통합 하나예요. 다른 서비스 유형의 통합이나 기준 URL 이 없는 HTTP 통합은 저장되지 않아요.", default: "-"},
+  {name: "knowledgeBaseId", required: false, type: "UUID", description: "안내 문서를 찾을 지식 저장소예요. 절차집에 지식 저장소에서 찾는 계약이 있을 때만 써요.", default: "-"},
+  {name: "ragThreshold", required: false, type: "number (0~1)", description: "지식 저장소 검색의 점수 하한(유사도 임계값)이에요.", default: "0.7"},
   {name: "llmConfigId", required: false, type: "UUID", description: "판단에 쓸 LLM 프로바이더 설정이에요. 비어 있으면 노드를 추가할 때 워크스페이스 기본 설정으로 채워요.", default: "-"},
   {name: "model", required: false, type: "string(표현식)", description: "판단에 쓸 모델 ID예요.", default: "-"},
   {name: "replyLlmConfigId", required: false, type: "UUID", description: "응답 작성에 쓸 LLM 프로바이더 설정이에요. 비우면 판단용 설정을 써요.", default: "-"},

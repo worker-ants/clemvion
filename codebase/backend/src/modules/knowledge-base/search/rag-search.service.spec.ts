@@ -1,4 +1,5 @@
-import { RagSearchService } from './rag-search.service';
+import { Logger, NotFoundException } from '@nestjs/common';
+import { RagSearchService, type SearchOneRequest } from './rag-search.service';
 
 // PR4b: KB 의 legacy embeddingModel / embeddingLlmConfigId 컬럼이 은퇴됨.
 // query 임베딩 모델은 이제 resolveEmbedding 이 (embeddingModelConfigId 기준으로)
@@ -36,6 +37,7 @@ function makeKbRow(overrides: Partial<KbRowFixture>): KbRowFixture {
 
 interface KbRowFixture {
   id: string;
+  name?: string;
   embeddingDimension: number | null;
   ragMode: 'vector' | 'graph';
   maxHops: number;
@@ -142,6 +144,42 @@ describe('RagSearchService', () => {
       const result = await service.search('query', ['kb-1'], 'ws-1');
       expect(result).toEqual([]);
     });
+
+    // AI 에이전트 노드가 쓰는 검색은 실패를 사유 없이 빈 결과로 돌려준다. 사유가 필요한 쪽은 searchOne 을 쓴다.
+    it.each([
+      [
+        'knowledge base lookup',
+        () => mockDataSource.query.mockRejectedValue(new Error('boom')),
+      ],
+      [
+        'query embedding',
+        () => {
+          mockDataSource.query.mockResolvedValueOnce([
+            makeKbRow({ id: 'kb-1' }),
+          ]);
+          mockLlmService.embed.mockRejectedValue(new Error('boom'));
+        },
+      ],
+      [
+        'chunk lookup',
+        () => {
+          mockDataSource.query
+            .mockResolvedValueOnce([makeKbRow({ id: 'kb-1' })])
+            .mockRejectedValueOnce(new Error('boom'));
+          mockLlmService.embed.mockResolvedValue([
+            Array.from({ length: 1536 }, () => 0.1),
+          ]);
+        },
+      ],
+    ])(
+      'searchWithMeta should return empty results when the %s fails',
+      async (_label, arrange) => {
+        arrange();
+        expect(await service.searchWithMeta('query', ['kb-1'], 'ws-1')).toEqual(
+          { results: [] },
+        );
+      },
+    );
 
     it("should pass each group's resolved embedding model to llmService.embed", async () => {
       // embeddingModelConfigId='emb-large' → resolveEmbedding 이 'text-embedding-3-large' 반환.
@@ -1008,6 +1046,478 @@ describe('RagSearchService', () => {
       await service.searchWithMeta('q', ['kb-1', 'kb-2'], 'ws-1');
 
       expect(mockRerankService.rerankCandidates).not.toHaveBeenCalled();
+    });
+  });
+
+  /**
+   * SOP 도구 실행기가 쓰는 검색(REQ-RAG-043). 같은 흐름을 쓰되 실패를 빈 결과로 바꾸지 않는다.
+   */
+  describe('searchOne', () => {
+    const KB_ID = '6f1d1c1e-0000-4000-8000-000000000001';
+
+    function request(
+      overrides: Partial<SearchOneRequest> = {},
+    ): SearchOneRequest {
+      return {
+        query: '배송 기간',
+        knowledgeBaseId: KB_ID,
+        workspaceId: 'ws-1',
+        topK: 3,
+        threshold: 0.7,
+        signal: new AbortController().signal,
+        ...overrides,
+      };
+    }
+
+    function row(i: number, score: number, origin?: 'seed' | 'expanded') {
+      return {
+        chunkId: `c${i}`,
+        documentId: `d${i}`,
+        documentName: `Doc ${i}`,
+        content: `content ${i}`,
+        score: String(score),
+        metadata: {},
+        ...(origin ? { origin } : {}),
+      };
+    }
+
+    const kb = (overrides: Partial<KbRowFixture> = {}) =>
+      makeKbRow({ id: KB_ID, name: '고객 안내', ...overrides });
+    const vector = (length = 1536): number[] =>
+      new Array<number>(length).fill(0.1);
+
+    it('찾은 저장소의 이름과 점수순 결과를 돌려준다', async () => {
+      mockDataSource.query
+        .mockResolvedValueOnce([kb()])
+        .mockResolvedValueOnce([row(1, 0.9), row(2, 0.8)]);
+      mockLlmService.embed.mockResolvedValue([vector()]);
+
+      const result = await service.searchOne(request());
+
+      expect(result).toEqual({
+        ok: true,
+        knowledgeBase: { id: KB_ID, name: '고객 안내' },
+        results: [
+          expect.objectContaining({ chunkId: 'c1', score: 0.9 }),
+          expect.objectContaining({ chunkId: 'c2', score: 0.8 }),
+        ],
+        rerank: undefined,
+      });
+      expect(mockDataSource.query.mock.calls[0][1]).toEqual([[KB_ID], 'ws-1']);
+    });
+
+    it('topK 를 주입 상한으로 쓰고 임계값 0 을 그대로 넘긴다', async () => {
+      mockDataSource.query
+        .mockResolvedValueOnce([kb()])
+        .mockResolvedValueOnce([row(1, 0.3), row(2, 0.2), row(3, 0.1)]);
+      mockLlmService.embed.mockResolvedValue([vector()]);
+
+      const result = await service.searchOne(
+        request({ topK: 2, threshold: 0 }),
+      );
+
+      expect(result.ok && result.results.map((r) => r.chunkId)).toEqual([
+        'c1',
+        'c2',
+      ]);
+      expect((mockDataSource.query.mock.calls[1][1] as unknown[])[2]).toBe(0);
+    });
+
+    it('빈 검색어는 임베딩하지 않고 빈 결과다', async () => {
+      mockDataSource.query.mockResolvedValueOnce([kb()]);
+
+      const result = await service.searchOne(request({ query: '   ' }));
+
+      expect(result).toMatchObject({ ok: true, results: [] });
+      expect(mockLlmService.embed).not.toHaveBeenCalled();
+    });
+
+    it('이 워크스페이스에 없는 저장소는 not_found 다', async () => {
+      mockDataSource.query.mockResolvedValueOnce([]);
+
+      expect(await service.searchOne(request())).toEqual({
+        ok: false,
+        reason: 'not_found',
+      });
+      expect(mockLlmService.embed).not.toHaveBeenCalled();
+    });
+
+    it('UUID 모양이 아닌 ID 는 조회하지 않고 not_found 다', async () => {
+      expect(
+        await service.searchOne(request({ knowledgeBaseId: 'kb-1' })),
+      ).toEqual({ ok: false, reason: 'not_found' });
+      expect(mockDataSource.query).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['in_progress', 'reembedding_in_progress'],
+      ['idle', 'reembedding_required'],
+    ] as const)(
+      '차원이 비어 있고 재임베딩이 %s 면 %s 다',
+      async (reembedStatus, reason) => {
+        mockDataSource.query.mockResolvedValueOnce([
+          kb({ embeddingDimension: null, reembedStatus }),
+        ]);
+
+        expect(await service.searchOne(request())).toEqual({
+          ok: false,
+          reason,
+        });
+      },
+    );
+
+    it.each([
+      ['vector', 'off'],
+      ['graph', 'off'],
+      ['vector', 'cross_encoder'],
+      ['graph', 'cross_encoder'],
+    ] as const)(
+      '지원하지 않는 차원은 건너뛰지 않고 사유로 돌려준다 (%s · %s)',
+      async (ragMode, rerankMode) => {
+        mockDataSource.query.mockResolvedValueOnce([
+          kb({ embeddingDimension: 999, ragMode, rerankMode }),
+        ]);
+
+        expect(await service.searchOne(request())).toEqual({
+          ok: false,
+          reason: 'dimension_unsupported',
+        });
+        expect(mockLlmService.embed).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ['vector', 'off'],
+      ['graph', 'off'],
+      ['vector', 'cross_encoder'],
+      ['graph', 'cross_encoder'],
+    ] as const)(
+      '검색어 벡터의 차원이 저장소와 다르면 dimension_mismatch 다 (%s · %s)',
+      async (ragMode, rerankMode) => {
+        mockDataSource.query.mockResolvedValueOnce([
+          kb({ ragMode, rerankMode }),
+        ]);
+        mockLlmService.embed.mockResolvedValue([vector(8)]);
+
+        expect(await service.searchOne(request())).toEqual({
+          ok: false,
+          reason: 'dimension_mismatch',
+        });
+      },
+    );
+
+    it('임베딩 설정이 없으면 embedding_unusable 이다', async () => {
+      mockDataSource.query.mockResolvedValueOnce([kb()]);
+      mockModelConfigService.resolveEmbedding.mockRejectedValue(
+        new NotFoundException('MODEL_CONFIG_NOT_FOUND'),
+      );
+
+      expect(await service.searchOne(request())).toEqual({
+        ok: false,
+        reason: 'embedding_unusable',
+      });
+    });
+
+    it('임베딩 설정을 읽다가 난 다른 에러는 failed 다', async () => {
+      mockDataSource.query.mockResolvedValueOnce([kb()]);
+      mockModelConfigService.resolveEmbedding.mockRejectedValue(
+        new Error('connection terminated'),
+      );
+
+      expect(await service.searchOne(request())).toEqual({
+        ok: false,
+        reason: 'failed',
+      });
+    });
+
+    it.each([
+      [
+        '저장소 조회',
+        () => mockDataSource.query.mockRejectedValue(new Error()),
+      ],
+      [
+        '임베딩 호출',
+        () => {
+          mockDataSource.query.mockResolvedValueOnce([kb()]);
+          mockLlmService.embed.mockRejectedValue(new Error('boom'));
+        },
+      ],
+      [
+        '청크 조회',
+        () => {
+          mockDataSource.query
+            .mockResolvedValueOnce([kb()])
+            .mockRejectedValueOnce(new Error('boom'));
+          mockLlmService.embed.mockResolvedValue([vector()]);
+        },
+      ],
+    ])('%s 실패는 failed 다', async (_label, arrange) => {
+      arrange();
+      expect(await service.searchOne(request())).toEqual({
+        ok: false,
+        reason: 'failed',
+      });
+    });
+
+    it('실패 로그에 검색어를 싣지 않는다', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      mockDataSource.query.mockResolvedValueOnce([kb()]);
+      mockLlmService.embed.mockRejectedValue(
+        new Error('invalid input: 배송 기간'),
+      );
+
+      await service.searchOne(request());
+
+      const logged = warn.mock.calls.map((c) => String(c[0]));
+      warn.mockRestore();
+      expect(logged).toHaveLength(1);
+      expect(logged[0]).toContain(KB_ID);
+      expect(logged[0]).not.toContain('배송 기간');
+    });
+
+    it('리랭킹 진단과 신호를 함께 넘긴다', async () => {
+      const diagnostics = {
+        mode: 'cross_encoder',
+        candidateCount: 1,
+        returnedCount: 1,
+        llmGradingApplied: false,
+        gradingNoGrounding: false,
+        cutoffApplied: false,
+        error: 'RERANK_ENDPOINT_FAILED',
+      };
+      mockDataSource.query
+        .mockResolvedValueOnce([kb({ rerankMode: 'cross_encoder' })])
+        .mockResolvedValueOnce([row(1, 0.4)]);
+      mockLlmService.embed.mockResolvedValue([vector()]);
+      mockRerankService.rerankCandidates.mockResolvedValue({
+        results: [{ ...row(1, 0.4), score: 0.4 }],
+        diagnostics,
+      });
+      const { signal } = new AbortController();
+
+      const result = await service.searchOne(request({ signal }));
+
+      expect(result).toMatchObject({ ok: true, rerank: diagnostics });
+      expect(mockRerankService.rerankCandidates).toHaveBeenCalledWith(
+        expect.objectContaining({ signal, injectCap: 3, scoreThreshold: 0.7 }),
+      );
+    });
+
+    it('AI 에이전트 노드의 검색은 리랭킹에 신호를 넘기지 않는다', async () => {
+      mockDataSource.query
+        .mockResolvedValueOnce([kb({ rerankMode: 'cross_encoder' })])
+        .mockResolvedValueOnce([row(1, 0.4)]);
+      mockLlmService.embed.mockResolvedValue([vector()]);
+      mockRerankService.rerankCandidates.mockResolvedValue({
+        results: [],
+        diagnostics: {},
+      });
+
+      await service.searchWithMeta('q', [KB_ID], 'ws-1');
+
+      expect(
+        (
+          mockRerankService.rerankCandidates.mock.calls[0][0] as {
+            signal?: AbortSignal;
+          }
+        ).signal,
+      ).toBeUndefined();
+    });
+
+    describe('임베딩 호출의 429 재시도', () => {
+      const rateLimited = () => new Error('429 Too Many Requests');
+      const oneAttempt = { disableInnerRetry: true };
+
+      beforeEach(() => {
+        jest.useFakeTimers();
+        mockDataSource.query
+          .mockResolvedValueOnce([kb()])
+          .mockResolvedValueOnce([row(1, 0.9)]);
+      });
+      afterEach(() => jest.useRealTimers());
+
+      it('끊기지 않으면 다시 불러 성공한다', async () => {
+        mockLlmService.embed
+          .mockRejectedValueOnce(rateLimited())
+          .mockResolvedValue([vector()]);
+
+        const pending = service.searchOne(request());
+        await jest.runAllTimersAsync();
+
+        expect(await pending).toMatchObject({ ok: true });
+        expect(mockLlmService.embed).toHaveBeenCalledTimes(2);
+        expect(mockLlmService.embed.mock.calls[0][3]).toEqual(oneAttempt);
+        expect(mockLlmService.embed.mock.calls[1][3]).toEqual(oneAttempt);
+      });
+
+      it('429 가 이어지면 두 번까지만 다시 부르고 failed 다', async () => {
+        mockLlmService.embed.mockRejectedValue(rateLimited());
+
+        const pending = service.searchOne(request());
+        await jest.runAllTimersAsync();
+
+        expect(await pending).toEqual({ ok: false, reason: 'failed' });
+        expect(mockLlmService.embed).toHaveBeenCalledTimes(3);
+      });
+
+      it.each([
+        ['없으면 1초 넘게 기다린다', undefined, 999, 1_300],
+        ['더 길면 그 시간을 지킨다', '20', 19_999, 20_000],
+        ['60초를 넘으면 60초만 기다린다', '3600', 59_999, 60_000],
+      ])(
+        '`Retry-After` 가 %s',
+        async (_label, retryAfter, notYet, retriedBy) => {
+          mockLlmService.embed
+            .mockRejectedValueOnce(
+              Object.assign(rateLimited(), {
+                headers: new Headers(
+                  retryAfter ? { 'retry-after': retryAfter } : {},
+                ),
+              }),
+            )
+            .mockResolvedValue([vector()]);
+
+          const pending = service.searchOne(request());
+          await jest.advanceTimersByTimeAsync(notYet);
+          expect(mockLlmService.embed).toHaveBeenCalledTimes(1);
+          await jest.advanceTimersByTimeAsync(retriedBy - notYet);
+
+          expect(mockLlmService.embed).toHaveBeenCalledTimes(2);
+          expect(await pending).toMatchObject({ ok: true });
+        },
+      );
+
+      it('부르는 동안 끊기고 429 를 받으면 더 부르지 않고 바로 중단 이유를 던진다', async () => {
+        const controller = new AbortController();
+        const reason = new Error('cancelled');
+        mockLlmService.embed.mockImplementation(() => {
+          controller.abort(reason);
+          return Promise.reject(rateLimited());
+        });
+
+        await expect(
+          service.searchOne(request({ signal: controller.signal })),
+        ).rejects.toBe(reason);
+        expect(mockLlmService.embed).toHaveBeenCalledTimes(1);
+        expect(jest.getTimerCount()).toBe(0);
+      });
+
+      it('429 를 기다리는 동안 끊기면 더 부르지 않는다', async () => {
+        const controller = new AbortController();
+        const reason = new Error('cancelled');
+        mockLlmService.embed.mockRejectedValue(rateLimited());
+
+        const settled = expect(
+          service.searchOne(request({ signal: controller.signal })),
+        ).rejects.toBe(reason);
+        await jest.advanceTimersByTimeAsync(10);
+        controller.abort(reason);
+
+        await settled;
+        expect(jest.getTimerCount()).toBe(0);
+        expect(mockLlmService.embed).toHaveBeenCalledTimes(1);
+        expect(mockLlmService.embed.mock.calls[0][3]).toEqual(oneAttempt);
+      });
+
+      it('429 가 아닌 오류는 다시 부르지 않는다', async () => {
+        mockLlmService.embed.mockRejectedValue(new Error('503 timeout'));
+
+        const pending = service.searchOne(request());
+        await jest.runAllTimersAsync();
+
+        expect(await pending).toEqual({ ok: false, reason: 'failed' });
+        expect(mockLlmService.embed).toHaveBeenCalledTimes(1);
+        expect(mockLlmService.embed.mock.calls[0][3]).toEqual(oneAttempt);
+      });
+
+      it('신호가 없는 검색은 옵션 없이 한 번만 부른다', async () => {
+        mockLlmService.embed.mockRejectedValue(rateLimited());
+
+        expect(await service.searchWithMeta('query', [KB_ID], 'ws-1')).toEqual({
+          results: [],
+        });
+        expect(mockLlmService.embed).toHaveBeenCalledTimes(1);
+        expect(mockLlmService.embed.mock.calls[0][3]).toBeUndefined();
+      });
+    });
+
+    describe('중단', () => {
+      it('이미 끊긴 신호면 아무것도 부르지 않고 중단 이유를 던진다', async () => {
+        const controller = new AbortController();
+        const reason = new Error('cancelled');
+        controller.abort(reason);
+
+        await expect(
+          service.searchOne(request({ signal: controller.signal })),
+        ).rejects.toBe(reason);
+        expect(mockDataSource.query).not.toHaveBeenCalled();
+      });
+
+      it.each(['vector', 'graph'] as const)(
+        '임베딩하는 동안 끊기면 청크를 조회하지 않는다 (%s)',
+        async (ragMode) => {
+          const controller = new AbortController();
+          const reason = new Error('cancelled');
+          mockDataSource.query.mockResolvedValueOnce([kb({ ragMode })]);
+          mockLlmService.embed.mockImplementation(() => {
+            controller.abort(reason);
+            return Promise.resolve([vector()]);
+          });
+
+          await expect(
+            service.searchOne(request({ signal: controller.signal })),
+          ).rejects.toBe(reason);
+          expect(mockDataSource.query).toHaveBeenCalledTimes(1);
+        },
+      );
+
+      it('임베딩 설정을 읽는 동안 끊기면 임베딩하지 않는다', async () => {
+        const controller = new AbortController();
+        const reason = new Error('cancelled');
+        mockDataSource.query.mockResolvedValueOnce([kb()]);
+        mockModelConfigService.resolveEmbedding.mockImplementation(() => {
+          controller.abort(reason);
+          return Promise.resolve({ config: {}, model: 'm' });
+        });
+
+        await expect(
+          service.searchOne(request({ signal: controller.signal })),
+        ).rejects.toBe(reason);
+        expect(mockLlmService.embed).not.toHaveBeenCalled();
+      });
+
+      it('후보를 모으는 동안 끊기면 리랭킹하지 않는다', async () => {
+        const controller = new AbortController();
+        const reason = new Error('cancelled');
+        mockDataSource.query
+          .mockResolvedValueOnce([kb({ rerankMode: 'cross_encoder' })])
+          .mockImplementationOnce(() => {
+            controller.abort(reason);
+            return Promise.resolve([row(1, 0.9)]);
+          });
+        mockLlmService.embed.mockResolvedValue([vector()]);
+
+        await expect(
+          service.searchOne(request({ signal: controller.signal })),
+        ).rejects.toBe(reason);
+        expect(mockRerankService.rerankCandidates).not.toHaveBeenCalled();
+      });
+
+      it('중단 뒤에 난 에러도 failed 로 바꾸지 않고 중단 이유를 던진다', async () => {
+        const controller = new AbortController();
+        const reason = new Error('cancelled');
+        mockDataSource.query.mockResolvedValueOnce([kb()]);
+        mockLlmService.embed.mockImplementation(() => {
+          controller.abort(reason);
+          return Promise.reject(new Error('socket closed'));
+        });
+
+        await expect(
+          service.searchOne(request({ signal: controller.signal })),
+        ).rejects.toBe(reason);
+      });
     });
   });
 });

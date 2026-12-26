@@ -576,6 +576,7 @@ describe('ProcedureBooksService', () => {
       embedding_config_id: 'cfg-1',
       embedding_model: 'm',
       source_revision: 3,
+      uses_knowledge_base: true,
     };
 
     function listQb(books: ProcedureBook[], total: number) {
@@ -642,6 +643,27 @@ describe('ProcedureBooksService', () => {
       expect(versionRepo.createQueryBuilder).not.toHaveBeenCalled();
     });
 
+    // 실제 DB 의 결과는 `test/procedure-book-approve.e2e-spec.ts` 가 본다.
+    it('최신 승인 버전을 서브쿼리에서 고른 뒤에만 컴파일 결과를 읽는다', async () => {
+      listQb([makeBook({ id: BOOK })], 1);
+      const versionQb = queryBuilderMock({ getRawMany: [latestRow] });
+      versionRepo.createQueryBuilder.mockReturnValue(versionQb);
+
+      await service.findAll(WS, {});
+
+      expect(versionQb.calls.map((c) => c.method)).not.toContain('distinctOn');
+      const where = versionQb.calls.find((c) => c.method === 'where');
+      expect(where?.args[0]).toMatch(
+        /^v\.id IN \(SELECT DISTINCT ON \(latest\.procedure_book_id\) latest\.id /,
+      );
+      expect(where?.args[0]).not.toContain('compiled');
+      expect(where?.args[1]).toEqual({ bookIds: [BOOK] });
+      expect(versionQb.calls).toContainEqual({
+        method: 'addSelect',
+        args: [expect.stringContaining('v.compiled'), 'uses_knowledge_base'],
+      });
+    });
+
     it('승인 버전이 있는 책과 없는 책을 섞어 각각 매핑한다', async () => {
       listQb(
         [
@@ -658,6 +680,7 @@ describe('ProcedureBooksService', () => {
 
       expect(result.data.map((b) => b.id)).toEqual([BOOK, OTHER]);
       expect(result.data[0].latestVersion?.version).toBe(1);
+      expect(result.data[0].latestVersion?.usesKnowledgeBase).toBe(true);
       expect(result.data[0].hasUnapprovedChanges).toBe(true);
       expect(result.data[1].latestVersion).toBeNull();
       expect(result.data[1].hasUnapprovedChanges).toBe(false);
@@ -676,6 +699,7 @@ describe('ProcedureBooksService', () => {
       embedding_config_id: 'cfg-1',
       embedding_model: 'text-embedding-3-small',
       source_revision: 3,
+      uses_knowledge_base: false,
     };
 
     it('승인 버전이 없으면 latestVersion 은 null, 바뀐 내용 없음, 기본 임베딩 설정 여부를 싣는다', async () => {
@@ -714,6 +738,7 @@ describe('ProcedureBooksService', () => {
         warningCount: 2,
         embeddingModel: 'text-embedding-3-small',
         needsReapproval: false,
+        usesKnowledgeBase: false,
       });
     });
 

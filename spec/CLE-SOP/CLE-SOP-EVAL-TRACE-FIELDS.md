@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE-FIELDS"
 title: "SOP 추적과 평가 — 추적 이벤트 세부 필드"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "f64db6a1ceeb859bc4e3922babcf7c5767911e0fbf38062a72185cb73f0b3433"
+content_hash: "428ac324854a0024d473d91e475e867b92ec969c8b7be090ee9f6d4545e92075"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "68db609e5700a6c43e6e5842f4782bd40480a9ce52a40f5c744ee62316c7f6cf"
-etag: "sha256-fcf9f153225e4325f3dd55edeb9066054dae1cec083ffdcf8b0361448acf2fa8"
+mirror_sha256: "1a9868711107709e0f1f989c8e54458e3da7f5bd2c6ec99c285a0033f5344ee8"
+etag: "sha256-5ebe5d31c7d9284826557715e9e173a2bef0d654fb09daa09b207a474db20422"
 ---
 ## 개요
 
@@ -46,17 +46,20 @@ etag: "sha256-fcf9f153225e4325f3dd55edeb9066054dae1cec083ffdcf8b0361448acf2fa8"
 | 필드 | 뜻 |
 | --- | --- |
 | `toolId` | 부른 계약 ID. 절차의 `guides.search` 에 적힌 계약이다 |
-| `topK` | 가져올 문서 수 |
+| `topK` | 가져올 문서 수. 지식 저장소에서 찾았으면 청크 수다 |
 | `query` | 검색어. 고객의 마지막 메시지 원문이다 |
 | `caseIds[]` | 이 검색 결과를 쓴 요청 건. 계약 ID 와 `topK` 가 같은 요청 건이 여럿이면 검색은 한 번이고 이벤트도 하나다 |
 | `ok` | 검색이 성공했는가 |
 | `results[]` | 결과 문서마다 `docId` 와 `score`. 검색 결과 순서다. 성공했는데 찾은 문서가 없으면 빈 배열이다 |
+| `results[].chunkId` · `results[].title` | 지식 저장소에서 찾은 청크의 ID 와 문서 이름. 이때 `docId` 는 저장소의 문서 ID 다. 절차집 안에서 찾았으면 싣지 않는다 |
+| `knowledgeBase` | [지식 저장소](CLE-SOP-TOOL-SERVICE-KB.md)에서 찾은 저장소 `{ id, name }`. 검색이 실패하면 노드 설정의 `id` 만 싣는다. 노드가 저장소를 고르지 않았거나 절차집 안에서 찾았으면 없다 |
 | `errorClass` · `code` | 실패했을 때의 에러 분류와 실행기 코드(`SOP_TOOL_*`). 이름은 [SOP 도구 실행기 — 호출 인터페이스](CLE-SOP-TOOL-IFACE.md#결과)를 따른다 |
 
 - 공통 필드 `caseId` 는 결과를 쓴 요청 건이 하나일 때만 단다. 여럿이면 null 이고 `caseIds[]` 로 가린다.
 - 검색이 실패해도 턴은 결과 없이 답하고 실패로 끝나지 않는다. 그래서 실패 기록은 이 이벤트에만 남는다.
 - 안내 문서 검색은 action 이 아니다. `tool_call` 이벤트를 남기지 않고 도구 호출 지표에도 들지 않는다.
 - `query` 는 `turn_start` 의 고객 메시지와 같은 규칙을 따른다.
+- 문서 본문과 청크 본문은 싣지 않는다. 지식 저장소의 문서는 나중에 바뀌거나 지워질 수 있어서 답변에 쓴 글을 추적만으로 되살리지 못한다.
 
 ## 도구 호출
 

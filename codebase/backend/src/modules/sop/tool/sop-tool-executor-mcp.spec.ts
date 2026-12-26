@@ -26,6 +26,7 @@ import { setEnvForEach } from '../../../shared/testing/env';
 import type { CompiledProcedureBook, ProcedureBookTool } from '../book';
 import { args, makeTool } from './__test-utils__/tool-fixtures';
 import type { SopGuideSearch } from './sop-guide-search';
+import type { SopKnowledgeSearch } from './sop-knowledge-search';
 import type { SopToolContracts } from './sop-tool-contracts';
 import { SopToolExecutor } from './sop-tool-executor';
 import type { SopToolLedger } from './sop-tool-ledger';
@@ -222,6 +223,7 @@ function setup(server: FakeMcpServer, http?: FakeWebhookServer) {
     integrations as unknown as IntegrationsService,
     ledger as unknown as SopToolLedger,
     { search: jest.fn() } as unknown as SopGuideSearch,
+    { search: jest.fn() } as unknown as SopKnowledgeSearch,
   );
   return { executor, integrations, ledger, activity };
 }
@@ -237,6 +239,7 @@ function call(overrides: Partial<SopToolCall> = {}): SopToolCall {
       mcp: { integrationId: MCP_ID, fromExpression: false },
       http: { integrationId: HTTP_ID, fromExpression: false },
     },
+    knowledgeBase: null,
     dryRun: false,
     signal: new AbortController().signal,
     nodeExecutionId: 'ne-1',

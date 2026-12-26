@@ -1,9 +1,10 @@
 /**
- * SOP 에이전트 노드의 그래프 경고 네 규칙(백엔드 전용). 절차집의 승인 상태와 바인딩, 연결의 권한 범위, 웹채팅 트리거의
- * 회원 ID 출처는 저장 요청 밖의 데이터라 공유 패키지 규칙으로 표현할 수 없다. 저장 서비스가 조회한 사실을 받아 판정만 한다.
+ * SOP 에이전트 노드의 그래프 경고 규칙(백엔드 전용). 절차집의 승인 상태와 도구 계약, 연결의 권한 범위, 지식 저장소가
+ * 있는지, 웹채팅 트리거의 회원 ID 출처는 저장 요청 밖의 데이터라 공유 패키지 규칙으로 표현할 수 없다. 저장 서비스가 조회한
+ * 사실을 받아 판정만 한다.
  * 심각도는 모두 `warning` 이고 저장 · 실행을 막지 않는다.
  *
- * 근거: NERV `CLE-NODE-SOP-CONFIG` 「그래프 경고」, `CLE-WF-WARN` 「백엔드 전용 비동기 규칙」.
+ * 근거: NERV `CLE-NODE-SOP-CONFIG` 「그래프 경고」, `CLE-NODE-SOP-KB` 「그래프 경고」, `CLE-WF-WARN` 「백엔드 전용 비동기 규칙」.
  */
 
 import type { GraphWarningRuleResult } from '../../core/graph-warning-rule';
@@ -21,6 +22,8 @@ export const SOP_AGENT_CONNECTION_PERMISSION_RULE_ID =
   'sop_agent:connection-permission';
 export const SOP_AGENT_MEMBER_SOURCE_MISMATCH_RULE_ID =
   'sop_agent:member-source-mismatch';
+export const SOP_AGENT_KNOWLEDGE_BASE_MISSING_RULE_ID =
+  'sop_agent:knowledge-base-missing';
 
 const SOP_AGENT_NODE_TYPE = 'sop_agent';
 
@@ -37,6 +40,8 @@ export interface SopApprovedBookFacts {
   services: readonly string[];
   /** 그 버전의 도구 바인딩. 도구 정의 순서다 */
   bindings: readonly ProcedureBookBinding[];
+  /** 노드가 고른 지식 저장소에서 찾는 계약이 있는가 */
+  usesKnowledgeBase: boolean;
 }
 
 /** 연결로 고른 통합에서 경고가 보는 값 */
@@ -60,6 +65,10 @@ export interface SopAgentGraphWarningDeps {
   loadConnections: (
     integrationIds: readonly string[],
   ) => Promise<ReadonlyMap<string, SopConnectionFacts>>;
+  /** 이 워크스페이스에 있는 지식 저장소 ID. 다른 워크스페이스의 저장소와 지워진 저장소는 똑같이 빠진다 */
+  loadKnowledgeBases: (
+    knowledgeBaseIds: readonly string[],
+  ) => Promise<ReadonlySet<string>>;
   /** 회원 ID 출처를 볼 노드가 있을 때만 부른다 */
   loadIdentityTriggers: () => Promise<readonly SopIdentityTriggerFacts[]>;
   /** Cafe24 operation 의 권한 범위. 모르는 operation 이면 `null`. 기본은 실행 층의 `describe` 다 */
@@ -68,6 +77,9 @@ export interface SopAgentGraphWarningDeps {
 
 const MEMBER_SOURCE_MISMATCH_MESSAGE =
   "Set the web chat trigger's member ID source to this node's Cafe24 connection. If the source isn't this store, tools that need identity verification can't be used.";
+
+const KNOWLEDGE_BASE_MISSING_MESSAGE =
+  'Choose a knowledge base for this node to search. If none is chosen or the chosen one was deleted, the agent replies without search results.';
 
 const describer = new IntegrationOps();
 
@@ -160,6 +172,20 @@ function collectIntegrationIds(
   return integrationIds;
 }
 
+/** 지식 저장소에서 찾는 절차집을 고른 노드의 저장소 ID 를 모은다. 이런 계약이 없는 노드의 값은 보지 않는다 */
+function collectKnowledgeBaseIds(
+  targets: readonly SopAgentTarget[],
+  books: ReadonlyMap<string, SopApprovedBookFacts>,
+): Set<string> {
+  const ids = new Set<string>();
+  for (const { config, bookId } of targets) {
+    if (!books.get(bookId)?.usesKnowledgeBase) continue;
+    const id = nonEmptyString(config.knowledgeBaseId);
+    if (id) ids.add(id);
+  }
+  return ids;
+}
+
 function bookNotApprovedWarning(
   nodeId: string,
   bookId: string,
@@ -228,8 +254,8 @@ function isMemberSourceMismatched(
 }
 
 /**
- * 그래프의 SOP 에이전트 노드마다 그래프 경고를 판정한다. 절차집과 통합은 노드 전체에서 모아 한 번씩 조회하고 트리거는
- * 회원 ID 출처를 볼 노드가 있을 때만 조회한다. 절차집을 고르지 않은 노드는 노드 경고 `sop_agent:no-procedure-book` 이
+ * 그래프의 SOP 에이전트 노드마다 그래프 경고를 판정한다. 절차집 · 통합 · 지식 저장소는 노드 전체에서 모아 한 번씩 조회하고
+ * 트리거는 회원 ID 출처를 볼 노드가 있을 때만 조회한다. 절차집을 고르지 않은 노드는 노드 경고 `sop_agent:no-procedure-book` 이
  * 맡으므로 여기서 보지 않는다. 로더가 던진 오류는 그대로 올린다(호출자가 경고 없이 넘어간다).
  */
 export async function evaluateSopAgentGraphWarnings(
@@ -247,6 +273,11 @@ export async function evaluateSopAgentGraphWarnings(
     integrationIds.size > 0
       ? await deps.loadConnections([...integrationIds])
       : new Map<string, SopConnectionFacts>();
+  const knowledgeBaseIds = collectKnowledgeBaseIds(targets, books);
+  const knowledgeBases =
+    knowledgeBaseIds.size > 0
+      ? await deps.loadKnowledgeBases([...knowledgeBaseIds])
+      : new Set<string>();
   const requiredScopeOf =
     deps.cafe24RequiredScope ?? defaultCafe24RequiredScope;
   let identityTriggers: readonly SopIdentityTriggerFacts[] | undefined;
@@ -261,6 +292,18 @@ export async function evaluateSopAgentGraphWarnings(
     results.push(
       ...connectionWarnings(target, book, connections, requiredScopeOf),
     );
+    if (book.usesKnowledgeBase) {
+      const id = nonEmptyString(target.config.knowledgeBaseId);
+      if (!id || !knowledgeBases.has(id)) {
+        results.push(
+          warning(
+            SOP_AGENT_KNOWLEDGE_BASE_MISSING_RULE_ID,
+            target.node.id,
+            KNOWLEDGE_BASE_MISSING_MESSAGE,
+          ),
+        );
+      }
+    }
     if (!needsCafe24MemberSource(book.bindings)) continue;
     identityTriggers ??= await deps.loadIdentityTriggers();
     if (

@@ -139,7 +139,12 @@ export class SopGoldenTools implements SopToolPort {
 
     if (tool.returns === 'guides') {
       return finish(
-        searchFixtureGuides(call.args, book, this.principalRoles(principal)),
+        searchFixtureGuides(
+          tool,
+          call.args,
+          book,
+          this.principalRoles(principal),
+        ),
       );
     }
 

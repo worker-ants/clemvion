@@ -72,6 +72,16 @@ const SORT_COLUMNS: Readonly<Record<string, string>> = {
   updated_at: 'pb.updated_at',
 };
 
+/**
+ * 승인 버전에 지식 저장소에서 찾는 계약이 있는가. `searchesKnowledgeBase` 와 같은 판정을 SQL 로 한다. 컴파일 결과를
+ * 애플리케이션으로 가져오지 않으려고 데이터베이스에서 판정한다. 데이터베이스는 이 식을 계산할 때 컴파일 결과를 읽으므로
+ * 최신 승인 버전의 행에만 쓴다.
+ */
+const USES_KNOWLEDGE_BASE_SQL = `COALESCE((v.compiled -> 'tools') @> '[{"returns":"guides","source":"knowledge_base"}]'::jsonb, false)`;
+
+/** `bookIds` 의 절차집마다 가장 큰 `version` 을 가진 승인 버전을 고르는 조건. */
+const LATEST_VERSION_IDS_SQL = `v.id IN (SELECT DISTINCT ON (latest.procedure_book_id) latest.id FROM procedure_book_version latest WHERE latest.procedure_book_id IN (:...bookIds) ORDER BY latest.procedure_book_id, latest.version DESC)`;
+
 /** 목록은 초안 정의(`draft`, 최대 1MB)를 읽지 않는다. 항목 모양에 초안이 없다. */
 const LIST_COLUMNS = [
   'pb.id',
@@ -466,8 +476,8 @@ export class ProcedureBooksService {
   }
 
   /**
-   * 절차집마다 최신 승인 버전(가장 큰 `version`)을 읽는다. 응답에 쓰는 열만 읽고 정의 · 컴파일 결과 · 임베딩은 읽지 않는다.
-   * `(procedure_book_id, version)` 유일 인덱스가 `DISTINCT ON` 정렬을 받친다.
+   * 절차집마다 최신 승인 버전(가장 큰 `version`)을 읽는다. 응답에 쓰는 열만 돌려주고 정의 · 컴파일 결과 · 임베딩은 돌려주지
+   * 않는다. 최신 버전은 서브쿼리에서 먼저 고른다. 그래서 `USES_KNOWLEDGE_BASE_SQL` 이 지난 버전의 컴파일 결과를 읽지 않는다.
    */
   private async findLatestVersions(
     bookIds: readonly string[],
@@ -475,7 +485,6 @@ export class ProcedureBooksService {
     if (bookIds.length === 0) return new Map();
     const rows: LatestVersionRow[] = await this.versionRepository
       .createQueryBuilder('v')
-      .distinctOn(['v.procedure_book_id'])
       .select('v.id', 'id')
       .addSelect('v.procedure_book_id', 'procedure_book_id')
       .addSelect('v.version', 'version')
@@ -486,9 +495,8 @@ export class ProcedureBooksService {
       .addSelect('v.embedding_config_id', 'embedding_config_id')
       .addSelect('v.embedding_model', 'embedding_model')
       .addSelect('v.source_revision', 'source_revision')
-      .where('v.procedure_book_id IN (:...bookIds)', { bookIds })
-      .orderBy('v.procedure_book_id', 'ASC')
-      .addOrderBy('v.version', 'DESC')
+      .addSelect(USES_KNOWLEDGE_BASE_SQL, 'uses_knowledge_base')
+      .where(LATEST_VERSION_IDS_SQL, { bookIds })
       .getRawMany();
     return new Map(rows.map((row) => [row.procedure_book_id, row]));
   }

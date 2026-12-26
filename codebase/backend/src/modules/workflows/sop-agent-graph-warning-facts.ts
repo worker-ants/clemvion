@@ -1,13 +1,15 @@
 import type { SopAgentGraphWarningDeps } from '../../nodes/ai/sop-agent/sop-agent-graph-warnings';
 import type { IntegrationGrantedScopesQuery } from '../integrations/integration-granted-scopes.query';
+import type { KnowledgeBaseExistenceQuery } from '../knowledge-base/knowledge-base-existence.query';
 import type { ProcedureBookApprovedFactsQuery } from '../sop/procedure-books/procedure-book-approved-facts.query';
 import type { WebChatIdentityTriggersQuery } from '../triggers/webchat-identity-triggers.query';
 
-/** 도메인 모듈이 내놓는 읽기 포트. 절차집 · 통합 · 트리거 모듈이 자기 엔티티를 직접 읽는다. */
+/** 도메인 모듈이 내놓는 읽기 포트. 절차집 · 통합 · 트리거 · 지식 저장소 모듈이 자기 엔티티를 직접 읽는다. */
 export interface SopAgentGraphWarningPorts {
   approvedBooks: Pick<ProcedureBookApprovedFactsQuery, 'findLatest'>;
   grantedScopes: Pick<IntegrationGrantedScopesQuery, 'findByIds'>;
   identityTriggers: Pick<WebChatIdentityTriggersQuery, 'findByWorkflow'>;
+  knowledgeBases: Pick<KnowledgeBaseExistenceQuery, 'findExistingIds'>;
 }
 
 /**
@@ -23,6 +25,8 @@ export function createSopAgentGraphWarningDeps(
       ports.approvedBooks.findLatest(bookIds, scope.workspaceId),
     loadConnections: (integrationIds) =>
       ports.grantedScopes.findByIds(integrationIds, scope.workspaceId),
+    loadKnowledgeBases: (knowledgeBaseIds) =>
+      ports.knowledgeBases.findExistingIds(knowledgeBaseIds, scope.workspaceId),
     loadIdentityTriggers: () =>
       ports.identityTriggers.findByWorkflow(
         scope.workflowId,

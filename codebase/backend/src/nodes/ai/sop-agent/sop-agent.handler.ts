@@ -345,6 +345,12 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
             ? { outOfScopeAllowed: true }
             : {}),
           connections: check.connections,
+          knowledgeBase: settings.knowledgeBaseId
+            ? {
+                id: settings.knowledgeBaseId,
+                threshold: settings.ragThreshold,
+              }
+            : null,
           limits: {
             // 노드 설정에 두지 않는 한도 여덟 개. runner 는 환경 변수를 읽지 않으므로 여기서 읽어 넘긴다.
             ...sopServerLimits(),

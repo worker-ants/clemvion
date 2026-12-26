@@ -359,6 +359,7 @@ describe('SopAgentHandler 첫 진입', () => {
       maxTransitionsPerTurn: 10,
       maxTurns: 30,
       toolTimeoutSec: 30,
+      ragThreshold: 0.7,
     });
   });
 
@@ -625,6 +626,47 @@ describe('SopAgentHandler 재개 턴', () => {
     expect(history).toHaveLength(50);
     expect(history[0].turnIndex).toBe(2);
     expect(out.meta).toMatchObject({ inputTokens: 101, totalTokens: 152 });
+  });
+
+  it.each([
+    ['고르지 않으면 null 을', {}, null],
+    [
+      '고르면 ID 와 기본 하한 0.7 을',
+      { knowledgeBaseId: 'kb-1' },
+      { id: 'kb-1', threshold: 0.7 },
+    ],
+    [
+      '하한이 0 이면 0 을 그대로',
+      { knowledgeBaseId: 'kb-1', ragThreshold: 0 },
+      { id: 'kb-1', threshold: 0 },
+    ],
+  ])(
+    '지식 저장소를 %s 턴마다 노드 설정에서 읽어 넘긴다 (REQ-SOPNODE-050)',
+    async (_name, extra, expected) => {
+      const runtime = fakeRuntime();
+      // 첫 진입 때와 재개할 때의 설정이 다르면 재개할 때의 값을 쓴다.
+      const state = await waitingState(runtime);
+      state.sopNodeConfig = { ...CONFIG, ...extra };
+      await new SopAgentHandler(runtime).processMultiTurnMessage('x', state, {
+        source: 'ai_message',
+      });
+      expect(runtime.runTurn.mock.calls[0][0].ctx.knowledgeBase).toEqual(
+        expected,
+      );
+    },
+  );
+
+  it('지식 저장소를 고르지 않아도 첫 진입과 턴을 막지 않고 사전 확인에 넘기지 않는다 (REQ-SOPNODE-050)', async () => {
+    const runtime = fakeRuntime();
+    const state = await waitingState(runtime);
+    await new SopAgentHandler(runtime).processMultiTurnMessage('x', state, {
+      source: 'ai_message',
+    });
+    expect(runtime.runTurn).toHaveBeenCalledTimes(1);
+    for (const [input] of runtime.check.mock.calls) {
+      expect(input).not.toHaveProperty('knowledgeBase');
+      expect(input).not.toHaveProperty('knowledgeBaseId');
+    }
   });
 
   it('응답 작성 모델을 설정하면 runner 에 넘긴다', async () => {

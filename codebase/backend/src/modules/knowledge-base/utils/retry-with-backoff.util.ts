@@ -42,6 +42,10 @@ export interface RetryOptions {
    * false 를 반환하면 즉시 throw 한다.
    */
   isRetryable?: (error: Error) => boolean;
+  /** 실패한 오류가 요구하는 최소 대기(ms). 백오프보다 길면 이만큼 기다린다. */
+  minDelayMs?: (error: Error) => number;
+  /** 끊기면 기다리기를 멈추고 `fn` 을 더 부르지 않으며 중단 이유를 던진다. 이미 부른 `fn` 은 끊지 않는다. */
+  signal?: AbortSignal;
   /** 테스트에서 결정론적 동작을 강제하기 위한 random 주입점. 기본 Math.random. */
   randomFn?: () => number;
 }
@@ -85,18 +89,37 @@ export function isRetryableLlmError(error: Error): boolean {
   return RETRYABLE_PATTERNS.some((p) => p.test(msg));
 }
 
+/** `ms` 만큼 기다린다. 신호가 끊기면 타이머를 지우고 바로 끝낸다. 끊겼는지는 호출자가 확인한다. */
+function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const finish = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    signal?.addEventListener('abort', finish, { once: true });
+  });
+}
+
 export async function retryWithBackoff<T>(
   fn: () => Promise<T>,
   opts: RetryOptions,
 ): Promise<T> {
-  const { maxRetries, baseDelayMs } = opts;
+  const { maxRetries, baseDelayMs, signal } = opts;
   const isRetryable = opts.isRetryable ?? isRetryableLlmError;
 
   let lastError: Error | undefined;
   for (let attemptIdx = 0; attemptIdx <= maxRetries; attemptIdx++) {
+    signal?.throwIfAborted();
     try {
       return await fn();
     } catch (rawErr) {
+      signal?.throwIfAborted();
       const err = rawErr instanceof Error ? rawErr : new Error(String(rawErr));
       lastError = err;
 
@@ -123,8 +146,8 @@ export async function retryWithBackoff<T>(
       // rate-limit 환경에서 재시도가 한꺼번에 몰리는 thundering herd 를 방지한다.
       const base = baseDelayMs * Math.pow(BACKOFF_BASE, attemptIdx);
       const random = opts.randomFn ?? Math.random;
-      const delay = Math.round(base * (1 + random() * JITTER_RATIO));
-      await new Promise<void>((resolve) => setTimeout(resolve, delay));
+      const backoff = Math.round(base * (1 + random() * JITTER_RATIO));
+      await wait(Math.max(backoff, opts.minDelayMs?.(err) ?? 0), signal);
     }
   }
   // unreachable: for 루프가 maxRetries+1 회 실행되며 마지막엔 반드시 throw 함.

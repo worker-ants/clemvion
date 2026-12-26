@@ -3,6 +3,9 @@
  * 근거: NERV `CLE-SOP-TURN-LLM` 「응답 작성」 「안내 문서」 「안내 문서 검색」 「제공자 에러」,
  * `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL-CARD` 「내용」 「고른 행 표시」.
  */
+import { isPlainRecord } from '../../../common/utils/plain-record';
+import { searchesKnowledgeBase } from '../book';
+import type { SopTraceKnowledgeData } from '../trace/sop-trace-event.types';
 import type {
   SopAskingNeed,
   SopAskingPrompt,
@@ -213,11 +216,16 @@ interface SearchedGuide {
   title: string;
   body: string;
   score: number;
+  /** 지식 저장소에서 찾은 행에만 있다. */
+  chunkId?: string;
 }
 
 /**
  * 지금 절차에 `guides.search` 가 있는 요청 건마다 검색한다. 계약 ID 와 `topK` 가 같으면 한 번만 부른다.
  * 실패하면 다시 부르지 않고 결과 없이 작성한다.
+ *
+ * 이어질 응답 작성이 LLM 호출 한도에 걸리면 지식 저장소는 찾지 않는다. 고정 안내로 답하므로 결과를 쓸 곳이 없고 저장소에
+ * 따라 LLM 을 더 부를 수 있다(`CLE-SOP-TURN-LLM-REPLY` 「안내 문서 검색」).
  */
 async function searchGuides(
   rt: SopTurnRuntime,
@@ -243,6 +251,9 @@ async function searchGuides(
   }
   const byCase = new Map<string, SearchedGuide[]>();
   for (const group of groups.values()) {
+    const tool = rt.tool(group.toolId);
+    const inKnowledgeBase = tool !== undefined && searchesKnowledgeBase(tool);
+    if (inKnowledgeBase && rt.llmLimitReached) continue;
     const result = await rt.callTool({
       caseId: group.caseIds.length === 1 ? group.caseIds[0] : null,
       contractId: group.toolId,
@@ -263,7 +274,19 @@ async function searchGuides(
         query,
         caseIds: group.caseIds,
         ok: result.ok,
-        results: rows.map((row) => ({ docId: row.docId, score: row.score })),
+        results: rows.map(({ docId, score, chunkId, title }) => ({
+          docId,
+          score,
+          ...(inKnowledgeBase ? { chunkId, title } : {}),
+        })),
+        ...(inKnowledgeBase
+          ? {
+              knowledgeBase: searchedKnowledgeBase(
+                rt,
+                result.ok ? result.output : null,
+              ),
+            }
+          : {}),
         errorClass: result.ok ? undefined : result.errorClass,
         code: result.ok ? undefined : result.code,
       },
@@ -271,6 +294,23 @@ async function searchGuides(
     for (const caseId of group.caseIds) byCase.set(caseId, rows);
   }
   return byCase;
+}
+
+/** 추적에 싣는 저장소. 검색이 실패했으면 이름을 몰라 노드가 고른 ID 만 싣고 고르지 않았으면 싣지 않는다. */
+function searchedKnowledgeBase(
+  rt: SopTurnRuntime,
+  output: Record<string, unknown> | null,
+): SopTraceKnowledgeData['knowledgeBase'] {
+  if (output !== null) {
+    const found = output.knowledgeBase;
+    return isPlainRecord(found) &&
+      typeof found.id === 'string' &&
+      typeof found.name === 'string'
+      ? { id: found.id, name: found.name }
+      : undefined;
+  }
+  const chosen = rt.ctx.knowledgeBase;
+  return chosen === null ? undefined : { id: chosen.id };
 }
 
 function guideRows(output: Record<string, unknown>): SearchedGuide[] {
@@ -286,6 +326,9 @@ function guideRows(output: Record<string, unknown>): SearchedGuide[] {
         title: typeof record.title === 'string' ? record.title : '',
         body: typeof record.body === 'string' ? record.body : '',
         score: typeof record.score === 'number' ? record.score : 0,
+        ...(typeof record.chunkId === 'string'
+          ? { chunkId: record.chunkId }
+          : {}),
       },
     ];
   });

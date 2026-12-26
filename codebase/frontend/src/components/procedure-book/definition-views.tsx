@@ -64,6 +64,7 @@ type FieldKey =
   | "output"
   | "rows"
   | "returns"
+  | "source"
   | "binding"
   | "title"
   | "body"
@@ -541,6 +542,12 @@ export function ToolsView({
           <Field field="output" value={tool.output} />
           <Field field="rows" value={tool.rows} />
           <Field field="returns" value={tool.returns} />
+          <Field
+            field="source"
+            value={
+              tool.source === "knowledge_base" ? t("procedureBooks.definition.sources.knowledgeBase") : tool.source
+            }
+          />
           <Field field="binding" value={tool.binding} />
         </ItemCard>
       ))}

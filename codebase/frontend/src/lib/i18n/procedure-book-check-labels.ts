@@ -48,6 +48,10 @@ export const PROCEDURE_BOOK_CHECK_KO: Readonly<Record<string, string>> = {
   "dangling-owner-class": "소유자 확인 클래스를 찾을 수 없어요 (owner.class: '{{classId}}')",
   "bad-owner-via": "소유자 확인 속성이 클래스 '{{classId}}' 에 없어요 (owner.via: '{{via}}')",
   "missing-roles": "접근 권한이 역할(role)인데 필요한 역할(requiredRoles)이 비었어요",
+  "search-source-misplaced":
+    "찾을 곳(source)은 안내 문서 검색 계약(returns: guides)에만 고를 수 있어요. 찾을 곳을 비우거나 돌려주는 것을 guides 로 바꿔 주세요",
+  "search-source-restricted":
+    "지식 저장소 문서에는 역할 제한이 없어서 이 계약에 건 제한이 지켜지지 않아요. 접근 권한을 public 으로 두고 필요한 역할(requiredRoles)을 비워 주세요",
   "reserved-output-name": "출력 필드 이름으로 'rows' 를 쓸 수 없어요. 목록 계약의 행이 실행 결과의 output.rows 에 실려요",
   "output-unspecified": "출력 규격(output · rows)이 없어 실행 결과를 검사하지 않아요. 돌려주는 필드를 적어 주세요",
   "unknown-role": "역할 표에 없는 이름이에요 ({{unknown}}). 어떤 고객과도 맞지 않아요 (역할: {{roles}})",

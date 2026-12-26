@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행"
 type: "design"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "d99731a1c09ce0fecb2d5410034bbac7cbbdb812e5af71fec88408105c26ccba"
+content_hash: "8379ab3ca913f76552be8930a85302abba54703d3e218f66f29db63645361121"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "3e6553526fb721c88c7db1b033b1907e2b2c2b149ac7089c485a518ca35ff47d"
-etag: "sha256-8f5e4bbd8d51d7c9e92bbfaf04249bd6f334e8dc8832cdccbf6363b9855fac84"
+mirror_sha256: "4fdd7a200daf3719d206eb0afead5de3b98cdf95f7fddbee4a8268bf1857c36e"
+etag: "sha256-33097ef5792f52fba5f660109641c6bd3f46b4e67ac790853f785c178b0ce7a9"
 ---
 ## 개요
 
@@ -98,6 +98,7 @@ sequenceDiagram
 | `principal` | 엔진이 같은 이름의 필드로 넘긴 `{ userId, method, source }`. 넘기지 않았으면 없음 |
 | `identity` | 엔진이 같은 이름의 필드로 넘긴 실행 입력의 `identity`. 검증 실패의 `reason` 까지 그대로이고 없으면 `null`. runner 는 [`turn_start` 추적](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)에만 싣는다 |
 | `connections` | 노드 설정의 연결 맵. 서비스 유형마다 `{ integrationId, fromExpression: false }` 로 넘긴다. 연결 필드는 리터럴만 받으므로 `fromExpression` 은 늘 false 다. Cafe24 연결에는 연결 행의 평문 `mall_id` 열([통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md))을 `mallId` 로 더한다. 열이 비었으면 `mallId` 를 넣지 않고 실행기가 대조할 때 막는다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)). 매 턴 다시 읽고 자격 증명은 풀지 않는다. 타입은 [SOP 도구 실행기 입력](../CLE-SOP/CLE-SOP-TOOL-IFACE.md#입력)이 정한다 |
+| `knowledgeBase` | 노드 설정의 지식 저장소 `{ id, threshold }`. 고르지 않았으면 null. 매 턴 다시 읽으므로 대화 도중 저장소를 바꾸면 다음 턴부터 새 저장소에서 찾는다([지식 저장소](CLE-NODE-SOP-KB.md)) |
 | `limits` | 노드 설정 셋(`maxTransitionsPerTurn` · `maxTurns` · `toolTimeoutSec`)과 서버 설정 여덟(`SOP_MAX_LLM_CALLS_PER_TURN` · `SOP_MAX_LLM_CALLS_PER_SESSION` · `SOP_MAX_REENTRIES` · `SOP_MAX_REASKS` · `SOP_MAX_ACTIVE_CASES` · `SOP_CANDIDATE_CLASSIFY_LIMIT` · `SOP_RELATION_MAX_HOPS` · `SOP_HISTORY_MESSAGES`. [서버 설정의 값](../CLE-SOP/CLE-SOP-TURN-RESIL.md#서버-설정의-값)) |
 | `outOfScopeAllowed` | `outOfScopePort` 설정이 켜져 있고 `out_of_scope` 포트에 연결선이 있으면 true. 연결 여부는 엔진이 첫 진입 · 재개 · 마지막 턴 재시도 때마다 노드가 든 워크플로우의 그래프에서 보고 `outOfScopePortConnected` 필드로 넘긴다. 서브 워크플로우 안의 노드도 같다 |
 | 모델 | 판단용 설정 · 모델, 응답 작성용 설정 · 모델. 응답 작성용이 비면 판단용 |
@@ -108,7 +109,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 
 - `principal` 은 `verified` 가 `true` 일 때만 `{ userId, method, source }` 로 만들어 넘긴다. `source` 는 `identity.source` 를 그대로 옮기고 없으면 `null` 이다([회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처)).
 - SOP 노드 핸들러는 두 값을 그대로 턴 맥락에 넣고 `$trigger` · triggerData 는 직접 읽지 않는다.
-- 두 값과 `outOfScopePortConnected`, 연결 맵은 체크포인트에 넣지 않는다. 재개할 때마다 엔진과 노드가 실행 입력 · 그래프 · 노드 설정에서 다시 만든다.
+- 두 값과 `outOfScopePortConnected`, 연결 맵, 지식 저장소는 체크포인트에 넣지 않는다. 재개할 때마다 엔진과 노드가 실행 입력 · 그래프 · 노드 설정에서 다시 만든다.
 
 ## 실시간 이벤트
 
@@ -136,7 +137,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 | `carriedOver?` | 이어받은 메시지로 첫 턴을 돌리는 중이면 true. 그 턴이 끝나면 뺀다([고객 메시지 이어받기](CLE-NODE-SOP-CARRY.md#첫-턴)) |
 | `carriedMessage?` | 이 실행에서 이 노드가 마지막으로 이어받은 고객 메시지. 끝날 때 출력에 남긴다([다시 들어온 노드](CLE-NODE-SOP-CARRY.md#다시-들어온-노드)) |
 
-- 넣지 않는 것: 실행 식별 필드, principal · identity · outOfScopePortConnected, 연결 맵, 모델 설정, 절차집 본문, 자격 증명.
+- 넣지 않는 것: 실행 식별 필드, principal · identity · outOfScopePortConnected, 연결 맵, 지식 저장소, 모델 설정, 절차집 본문, 자격 증명.
 - 실행 엔진의 체크포인트 허용 목록에 `sop_agent` 와 위 필드를 올린다. 올리지 않으면 재개가 `RESUME_INCOMPATIBLE_STATE` 로 거절된다([입력 대기와 재개](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md)).
 - `sopStateVersion` 은 엔진이 체크포인트에 함께 싣는 `CHECKPOINT_SCHEMA_VERSION` 과 따로 센다. runner 상태 형식이 바뀔 때만 올린다([입력 대기와 재개](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md)).
 - 크래시 재구동은 엔진의 `resumed` 스냅샷에서 그 턴을 처음부터 다시 돌린다. 턴 입력은 스냅샷의 `output.interaction` 에서 [턴 처리](#턴-처리) 2단계 규칙으로 다시 만든다([크래시 재구동](../CLE-SOP/CLE-SOP-TURN-RESIL.md#크래시-재구동)). 스냅샷이 없으면 노드가 첫 진입부터 다시 시작하고 새 `sessionId` 를 만든다.
@@ -214,6 +215,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 - LLM 호출마다 `llm_usage_log` 에 한 행을 남긴다. `node_execution_id` 는 그 턴의 턴 맥락 `nodeExecutionId` 다. 크래시 재구동으로 행이 바뀌면 그 뒤 호출은 새 행의 ID 로 남는다. 한 대화의 비용은 [SOP 추적과 평가](../CLE-SOP/CLE-SOP-EVAL.md)가 대화의 노드 실행 ID 를 모아 더한다.
 - 호출 종류에 SOP 노드 줄을 더한다([LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md)).
 - 외부 서비스 호출의 사용량은 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 남긴다. 활동 로그는 SOP 노드 실행에 귀속된다([활동 로그](../CLE-SOP/CLE-SOP-TOOL-CALL.md#활동-로그)).
+- 지식 저장소의 LLM 그레이딩 사용량은 이 노드에 귀속되지 않는다([기록과 사용량](../CLE-SOP/CLE-SOP-TOOL-SERVICE-KB.md#기록과-사용량)).
 
 ## 구현 위치
 

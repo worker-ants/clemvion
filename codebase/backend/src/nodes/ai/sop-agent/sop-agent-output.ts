@@ -23,8 +23,10 @@ import {
   DEFAULT_TOOL_TIMEOUT_SEC,
   countOf,
   finite,
+  ratioOf,
   type SopChatMessage,
 } from './sop-agent-state';
+import { DEFAULT_RAG_THRESHOLD } from './sop-agent.schema';
 
 /** `output.result.cases[].actions[]`. 실행한 action 하나 */
 interface SopActionOutput {
@@ -297,7 +299,7 @@ export function buildMeta(
 }
 
 /**
- * 설정 에코. `context.rawConfig` 에서 정한 키만 나열하고 한도 셋은 기본값을 채운다. 대화 넘기기 둘은 참 · 거짓으로 적혀
+ * 설정 에코. `context.rawConfig` 에서 정한 키만 나열하고 한도 셋과 점수 하한은 기본값을 채운다. 대화 넘기기 둘은 참 · 거짓으로 적혀
  * 있을 때만 싣는다.
  */
 export function buildConfigEcho(
@@ -308,6 +310,7 @@ export function buildConfigEcho(
     'procedureBookId',
     'procedureBookName',
     'connections',
+    'knowledgeBaseId',
     'llmConfigId',
     'model',
     'replyLlmConfigId',
@@ -324,6 +327,7 @@ export function buildConfigEcho(
   );
   echo.maxTurns = countOf(raw.maxTurns, DEFAULT_MAX_TURNS);
   echo.toolTimeoutSec = countOf(raw.toolTimeoutSec, DEFAULT_TOOL_TIMEOUT_SEC);
+  echo.ragThreshold = ratioOf(raw.ragThreshold, DEFAULT_RAG_THRESHOLD);
   for (const key of ['outOfScopePort', 'carryOverMessage']) {
     if (typeof raw[key] === 'boolean') echo[key] = raw[key];
   }

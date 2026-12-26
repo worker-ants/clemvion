@@ -351,6 +351,7 @@ describe('SOP tool executor — stage 0 (e2e)', () => {
       args: { orderId: { value: 'A-1', source: 'user' } },
       principal: { userId: 'member-1', source: null },
       connections: { http: { integrationId, fromExpression: false } },
+      knowledgeBase: null,
       dryRun: false,
       signal: new AbortController().signal,
       nodeExecutionId: sharedNodeExecutionId,

@@ -565,6 +565,17 @@ describe("SOP 에이전트 그래프 경고 — 한국어 문구 (CLE-NODE-SOP-C
     );
   });
 
+  it("knowledge-base-missing 은 스펙의 한국어 문구로 보여요", () => {
+    expect(
+      translateGraphWarning(
+        { ruleId: "sop_agent:knowledge-base-missing", message: "english fallback" },
+        "ko",
+      ),
+    ).toBe(
+      "이 노드가 찾아볼 지식 저장소를 골라 주세요. 고르지 않았거나 지워졌으면 검색 결과 없이 답해요.",
+    );
+  });
+
   it("connection-missing 은 params.service 를 보간해요", () => {
     const translated = translateGraphWarning(
       {

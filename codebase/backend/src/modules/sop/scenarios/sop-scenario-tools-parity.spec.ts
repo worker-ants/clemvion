@@ -9,9 +9,12 @@ import { Logger } from '@nestjs/common';
 import { IntegrationOps } from '../../../nodes/integration/_ops/integration-ops';
 import type { Integration } from '../../integrations/entities/integration.entity';
 import type { IntegrationsService } from '../../integrations/integrations.service';
+import type { RagSearchService } from '../../knowledge-base/search/rag-search.service';
+import { searchesKnowledgeBase } from '../book';
 import type { CompiledProcedureBook, ProcedureBookTool } from '../book';
 import type { SopToolCall } from '../runner/sop-runner.ports';
 import { SopGuideSearch } from '../tool/sop-guide-search';
+import { SopKnowledgeSearch } from '../tool/sop-knowledge-search';
 import type { SopToolContracts } from '../tool/sop-tool-contracts';
 import { SopToolExecutor } from '../tool/sop-tool-executor';
 import type { SopToolLedger } from '../tool/sop-tool-ledger';
@@ -91,6 +94,12 @@ const book = {
       requiredRoles: ['staff'],
       binding: undefined,
     }),
+    contract({
+      id: 'knowledge',
+      returns: 'guides',
+      source: 'knowledge_base',
+      binding: undefined,
+    }),
   ],
 } as unknown as CompiledProcedureBook;
 
@@ -98,9 +107,11 @@ const VALUES: Record<string, SopScenarioToolValue[]> = Object.fromEntries(
   book.tools.map((t) => [
     t.id,
     [
-      t.returns === 'guides'
-        ? { kind: 'guides', guideIds: ['g1'] }
-        : { kind: 'output', output: {} },
+      searchesKnowledgeBase(t)
+        ? { kind: 'documents', documents: [{ title: '제목', body: '본문' }] }
+        : t.returns === 'guides'
+          ? { kind: 'guides', guideIds: ['g1'] }
+          : { kind: 'output', output: {} },
     ],
   ]),
 );
@@ -205,6 +216,20 @@ const ROWS: Row[] = [
     },
     'SOP_TOOL_INVALID_INPUT',
   ],
+  [
+    '지식 저장소 검색은 고객이 없어도 된다',
+    {
+      contractId: 'knowledge',
+      principal: null,
+      args: { query: { value: '반품', source: 'user' } },
+    },
+    null,
+  ],
+  [
+    '지식 저장소 검색어가 없다',
+    { contractId: 'knowledge' },
+    'SOP_TOOL_INVALID_INPUT',
+  ],
 ];
 
 function callOf(row: Row[1]): SopToolCall {
@@ -214,6 +239,7 @@ function callOf(row: Row[1]): SopToolCall {
     args: {},
     principal: member,
     connections: { http: { integrationId: 'int-1', fromExpression: false } },
+    knowledgeBase: { id: 'kb-1', threshold: 0.7 },
     dryRun: false,
     signal: new AbortController().signal,
     nodeExecutionId: 'ne',
@@ -238,6 +264,13 @@ function executor(): SopToolExecutor {
       embed: jest.fn().mockResolvedValue({ ok: true, vector: [1, 0] }),
     } as never,
   );
+  const knowledge = new SopKnowledgeSearch({
+    searchOne: jest.fn().mockResolvedValue({
+      ok: true,
+      knowledgeBase: { id: 'kb-1', name: '저장소' },
+      results: [],
+    }),
+  } as unknown as RagSearchService);
   return new SopToolExecutor(
     { find: jest.fn().mockResolvedValue(book) } as unknown as SopToolContracts,
     {
@@ -261,6 +294,7 @@ function executor(): SopToolExecutor {
       finish: jest.fn().mockResolvedValue(undefined),
     } as unknown as SopToolLedger,
     search,
+    knowledge,
   );
 }
 

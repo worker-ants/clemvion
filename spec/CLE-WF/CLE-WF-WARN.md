@@ -2,19 +2,19 @@
 id: "CLE-WF-WARN"
 title: "그래프 경고 규칙"
 type: "convention"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "aad71cf70ee1fb78a5f1c32e4ec2139eb43d945ed6ad395d7545758d71a1d27e"
-read_as: "approved"
-task: null
+content_hash: "c509938ce824d551cb69d414e1c9a29a959d93530ade74d9fe24ed1b9b12cac3"
+read_as: "approved_fallback"
+task: "CLE-T-DJKTQ3"
 source_paths: ["spec/conventions/cross-node-warning-rules.md"]
-mirror_sha256: "780f63fd44c2b3e2954d6ce4d8ef5c7cb94780750082998f478193c282438c60"
-etag: "sha256-0a5192933a44d5d080fc5a6fb01d499b3ecc12ab7138487d5b9eda2df1f69ecf"
+mirror_sha256: "fd5df880f9bea78d7807ac5228687de46223478c9f153da9e559df1cc1dde9b9"
+etag: "sha256-8cf3011dff0f0dad52910d41cfa98e226fb2f700a9286382d8323dcd5074495d"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/cross-node-warning-rules.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -149,8 +149,8 @@ flowchart LR
 - 프론트엔드는 비동기 조회를 할 수 없으므로 가드 ②(캔버스 사전 평가)는 구조적으로 **생략**한다. 가드 ①(`saveCanvas`)과 노드별 **실행 시 가드 ③**(자기 노드를 실행할 때 사전 검증 에러를 던짐)이 안전망이다.
 - 심각도 `error` 규칙에도 이 예외를 적용할 수 있다. 그때는 반드시 강한 실행 시 가드 ③을 함께 둔다.
 - 백엔드 전용 규칙은 평가 시점에 심각도를 계산할 수 있다(예: 환경 변수로 `warning` 을 `error` 로 올림). 고정 `severity` 필드 모델과 달리 `GraphWarningRuleResult` 를 직접 만들기 때문이다.
-- 백엔드 전용 규칙은 `ai_agent:tool-payload-budget` 과 SOP 에이전트 노드의 백엔드 전용 경고 네 종이다([등록된 규칙](#등록된-규칙)). 같은 노드의 `sop_agent:no-procedure-book` 은 노드 경고 규칙이라 이 예외에 들지 않는다.
-- 이 다섯 종은 캔버스 저장 · 버전 복원 응답의 `data.graphWarnings` 와 그래프 경고 조회(`GET /workflows/:id/graph-warnings`) 결과에 모두 싣는다. 항목 모양은 [`GraphWarningRuleResult`](#타입-정의)이고 경고가 없으면 빈 배열이다. `ai_agent:tool-payload-budget` 이 앞에 오고 SOP 에이전트 노드 경고가 뒤에 온다.
+- 백엔드 전용 규칙은 `ai_agent:tool-payload-budget` 과 SOP 에이전트 노드의 백엔드 전용 경고다([등록된 규칙](#등록된-규칙)). 같은 노드의 `sop_agent:no-procedure-book` 은 노드 경고 규칙이라 이 예외에 들지 않는다.
+- 백엔드 전용 규칙은 캔버스 저장 · 버전 복원 응답의 `data.graphWarnings` 와 그래프 경고 조회(`GET /workflows/:id/graph-warnings`) 결과에 모두 싣는다. 항목 모양은 [`GraphWarningRuleResult`](#타입-정의)이고 경고가 없으면 빈 배열이다. `ai_agent:tool-payload-budget` 이 앞에 오고 SOP 에이전트 노드 경고가 뒤에 온다.
 - 응답에 싣는 평가는 저장 트랜잭션이 커밋된 뒤에 한다. 평가기 하나가 실패하면 로그를 남기고 그 평가기의 경고만 뺀다. 저장과 조회는 성공한다. 저장을 막는 판정(`AI_AGENT_TOOL_BUDGET_STRICT_SAVE`)은 따로 트랜잭션 안에서 한다.
 - `graphWarnings` 에는 공유 패키지 규칙 결과를 싣지 않는다. 프론트엔드가 로컬로 평가하기 때문이다. 편집기가 이 값을 보이는 규칙은 [편집기의 백엔드 전용 경고 표시](#편집기의-백엔드-전용-경고-표시)가 정한다. 근거는 [Rationale](#rationale) 에 있다.
 - 다국어 동등성: 백엔드 전용 규칙은 `GRAPH_WARNING_RULES_BY_TYPE` 밖이라 다국어 매핑 자동 검사에 잡히지 않는다. `backend-labels.test.ts` 의 백엔드 전용 `ruleId` 명시 목록과 `GRAPH_WARNING_KO` 한국어 매핑에 손으로 등록해야 한다.
@@ -162,7 +162,7 @@ flowchart LR
 **받는 때**
 
 - 캔버스 저장이 성공하면 응답의 `data.graphWarnings` 로 목록을 통째로 바꾼다. 저장이 실패하면 목록을 그대로 둔다.
-- 편집기를 열 때 그래프 경고 조회(`GET /workflows/:id/graph-warnings`)를 한 번 부른다. 결과 가운데 백엔드 전용 규칙 다섯 종만 목록에 넣는다.
+- 편집기를 열 때 그래프 경고 조회(`GET /workflows/:id/graph-warnings`)를 한 번 부른다. 결과 가운데 백엔드 전용 규칙만 목록에 넣는다.
 - 조회가 실패하면 목록은 비어 있고 브라우저 콘솔에 경고만 남긴다.
 - 조회가 끝나기 전에 저장 응답이 오면 조회 결과는 버린다.
 - 버전 복원은 페이지를 다시 불러온다([버전 기록](CLE-WF-VERSION.md) REQ-WFVER-016). 그래서 복원 응답의 `graphWarnings` 는 따로 넘겨 두지 않는다. 다시 연 편집기가 그래프 경고 조회로 같은 판정을 받는다.
@@ -216,7 +216,8 @@ evaluateGraphWarningRulesForGraph(graph, resolver) → GraphWarningRuleResult[]
 | SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:book-not-approved` | `warning` | 고른 절차집이 지워졌거나 승인 버전이 하나도 없다. 실행 시 노드가 첫 진입과 턴마다 같은 조건을 다시 보고 `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` 로 `error` 포트에 간다. 기준은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고) 다. |
 | SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:connection-missing` | `warning` | 최신 승인 버전이 쓰는 서비스 유형에 연결이 없거나 그 통합이 지워졌다. 실행 시 `SOP_CONNECTION_MISSING` 이 안전망이다. |
 | SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:connection-permission` | `warning` | Cafe24 연결의 권한 범위에 최신 승인 버전이 바인딩한 operation 의 권한 범위가 없다. 실행 시 도구 실행기가 요청을 보내지 않고 `SOP_TOOL_SCOPE_MISSING` 으로 돌려준다. |
-| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:member-source-mismatch` | `warning` | 최신 승인 버전에 소유자 확인(`owner.path` · `owner.check`)이나 값 식 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있다. 그런데 대상 웹채팅 트리거 가운데 하나라도 회원 ID 출처(`memberSource`)가 없거나 그 통합이 노드의 Cafe24 연결(`connections.cafe24`)과 다르다. 대상은 같은 워크플로우에서 고객 식별 모드가 `off` 가 아닌 웹채팅 트리거다. 실행 시 도구 실행기가 principal 의 쇼핑몰 ID 를 연결의 쇼핑몰 ID 와 다시 대조한다. 맞지 않으면 외부 호출 없이 `SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH` 로 돌려준다. 기준은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고) 와 [SOP 도구 실행기 「회원 ID 출처 확인」](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인) 이다. |
+| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:member-source-mismatch` | `warning` | 최신 승인 버전에 소유자 확인이나 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있는데 대상 웹채팅 트리거 가운데 회원 ID 출처(`memberSource`)가 없거나 노드의 Cafe24 연결과 다른 것이 있다. 실행 시 도구 실행기가 쇼핑몰 ID 를 다시 대조해 맞지 않으면 `SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH` 로 돌려준다. 기준은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고) 와 [SOP 도구 실행기 「회원 ID 출처 확인」](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인) 이다. |
+| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:knowledge-base-missing` | `warning` | 최신 승인 버전이 지식 저장소에서 찾는데 노드가 저장소를 고르지 않았거나 그 저장소가 없다. 실행 시 검색 결과 없이 답한다. 기준은 [지식 저장소 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-KB.md#그래프-경고)다. |
 
 심각도가 `advisory` 인 노드 경고 규칙은 다음과 같다. `blocking` 노드 경고 규칙은 노드가 많아 이 표에 적지 않고 각 노드 문서의 에러 절이 적는다.
 
@@ -281,7 +282,7 @@ evaluateGraphWarningRulesForGraph(graph, resolver) → GraphWarningRuleResult[]
 
 결정일: 2026-12-10
 
-SOP 에이전트 노드의 그래프 경고 네 종은 절차집의 최신 승인 버전, 연결의 자격 증명, 같은 워크플로우의 웹채팅 트리거를 읽어야 판정할 수 있다. 공유 동기 패키지로는 계산할 수 없어 백엔드가 판정한다. [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) 요구사항은 저장은 받고 노드별 경고를 응답에 싣도록 정한다.
+SOP 에이전트 노드의 백엔드 전용 경고는 절차집의 최신 승인 버전, 연결의 자격 증명, 웹채팅 트리거, 지식 저장소를 읽어야 판정할 수 있다. 공유 동기 패키지로는 계산할 수 없어 백엔드가 판정한다. [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) 요구사항은 저장은 받고 노드별 경고를 응답에 싣도록 정한다.
 
 - 저장 트랜잭션이 커밋된 뒤에 평가한다. 워크플로우 행을 잠근 채 여러 테이블을 읽으면 같은 워크플로우의 다른 저장이 그만큼 기다린다.
 - 조회가 실패하면 그 평가기의 경고만 빼고 저장은 성공으로 돌려준다. 이 경고는 저장을 막지 않는 `warning` 이고, 실행할 때 노드와 도구 실행기가 같은 조건을 다시 확인한다.

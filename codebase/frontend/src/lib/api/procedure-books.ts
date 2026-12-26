@@ -1,5 +1,9 @@
 import { apiClient } from "./client";
-import { normalizePagedResponse, type PagedResult } from "./paginated";
+import {
+  collectAllPages,
+  normalizePagedResponse,
+  type PagedResult,
+} from "./paginated";
 import { unwrap } from "./unwrap";
 
 /**
@@ -25,6 +29,8 @@ export interface ProcedureBookLatestVersion {
   warningCount: number;
   embeddingModel: string;
   needsReapproval: boolean;
+  /** 그 버전에 노드가 고른 지식 저장소에서 찾는 계약이 있는지. 노드 설정의 지식 저장소 묶음을 보일지 정한다. */
+  usesKnowledgeBase: boolean;
 }
 
 export interface ProcedureBookSummary {
@@ -298,22 +304,13 @@ export const procedureBooksApi = {
     return normalizePagedResponse<ProcedureBookSummary>(data, params.page ?? 1);
   },
 
-  /**
-   * 워크스페이스의 절차집을 끝 페이지까지 읽는다. 읽는 동안 목록이 바뀌면 같은 절차집이 두 페이지에 걸쳐 올 수 있어
-   * id 로 겹친 것을 뺀다.
-   */
+  /** 워크스페이스의 절차집을 끝 페이지까지 읽는다. */
   async listOptions(): Promise<{ items: ProcedureBookSummary[] }> {
-    const byId = new Map<string, ProcedureBookSummary>();
-    let totalPages = 1;
-    for (let page = 1; page <= totalPages; page += 1) {
-      const result = await procedureBooksApi.list({
-        ...PROCEDURE_BOOK_OPTIONS_PARAMS,
-        page,
-      });
-      result.items.forEach((book) => byId.set(book.id, book));
-      totalPages = result.totalPages;
-    }
-    return { items: [...byId.values()] };
+    return {
+      items: await collectAllPages((page) =>
+        procedureBooksApi.list({ ...PROCEDURE_BOOK_OPTIONS_PARAMS, page }),
+      ),
+    };
   },
 
   async get(id: string): Promise<ProcedureBookDetail> {

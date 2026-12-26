@@ -135,6 +135,18 @@ const EXPECTED_ONTOLOGY: ReadonlyArray<ExpectedIssue> = [
     path: 'requiredRoles',
   },
   {
+    code: 'search-source-misplaced',
+    kind: 'tool',
+    target: 't.sourceOnData',
+    path: 'source',
+  },
+  {
+    code: 'search-source-restricted',
+    kind: 'tool',
+    target: 't.sourceRoles',
+    path: 'access',
+  },
+  {
     code: 'reserved-output-name',
     kind: 'tool',
     target: 't.rows',
@@ -195,6 +207,12 @@ const EXPECTED_ONTOLOGY: ReadonlyArray<ExpectedIssue> = [
     code: 'binding-missing',
     kind: 'tool',
     target: 't.noRoles',
+    path: 'binding',
+  },
+  {
+    code: 'binding-missing',
+    kind: 'tool',
+    target: 't.sourceOnData',
     path: 'binding',
   },
   { code: 'binding-missing', kind: 'tool', target: 't.rows', path: 'binding' },

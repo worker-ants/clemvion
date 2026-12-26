@@ -27,6 +27,7 @@ export const BACKEND_ONLY_GRAPH_WARNING_RULE_IDS: ReadonlySet<string> =
     "sop_agent:book-not-approved",
     "sop_agent:connection-missing",
     "sop_agent:connection-permission",
+    "sop_agent:knowledge-base-missing",
     "sop_agent:member-source-mismatch",
   ]);
 

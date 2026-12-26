@@ -39,6 +39,7 @@ function call(
     ),
     principal: { userId: 'cus_kim', source: null },
     connections: {},
+    knowledgeBase: null,
     dryRun: false,
     signal: new AbortController().signal,
     nodeExecutionId: 'ne',
@@ -90,6 +91,29 @@ describe('SOP 골든셋 픽스처 도구', () => {
       금액: 1590000,
     });
     expect(result.output).not.toHaveProperty('customerId');
+  });
+
+  it('지식 저장소에서 찾는 계약은 픽스처 절차집의 안내 문서로 대신하지 않는다', async () => {
+    const book = {
+      ...world.book,
+      tools: world.book.tools.map((tool) =>
+        tool.returns === 'guides'
+          ? { ...tool, source: 'knowledge_base' as const }
+          : tool,
+      ),
+    };
+    const contractId = book.tools.find((t) => t.returns === 'guides')!.id;
+    const search = (used: typeof world.book) =>
+      new SopGoldenTools(resolveSopGoldenData(world.raw), () => used, [
+        'customer',
+      ]).call(call(contractId, { query: '반품' }));
+
+    expect(await search(world.book)).toMatchObject({ ok: true });
+    expect(await search(book)).toMatchObject({
+      ok: false,
+      errorClass: 'auth',
+      code: 'SOP_TOOL_SEARCH_NOT_CONFIGURED',
+    });
   });
 
   it('남의 주문과 없는 주문을 구분하지 않고 not_found 로 돌려준다', async () => {

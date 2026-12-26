@@ -34,6 +34,8 @@ export const PROCEDURE_BOOK_DEFINITION_CHECK_ERRORS = [
   'dangling-owner-class',
   'bad-owner-via',
   'missing-roles',
+  'search-source-misplaced',
+  'search-source-restricted',
   'reserved-output-name',
   'dangling-extends',
   'extends-cycle',

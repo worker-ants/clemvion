@@ -25,6 +25,26 @@ describe('buildConfigEcho', () => {
     const echo = buildConfigEcho({ maxTurns: 5 });
     expect(echo.maxTurns).toBe(5);
   });
+
+  it.each([
+    ['적지 않으면', {}, 0.7],
+    ['0 이면', { ragThreshold: 0 }, 0],
+    ['1 이면', { ragThreshold: 1 }, 1],
+    ['숫자가 아니면', { ragThreshold: '0.2' }, 0.7],
+    ['범위를 벗어나면', { ragThreshold: 1.2 }, 0.7],
+  ])('점수 하한을 %s 실제 동작과 같은 값을 에코한다', (_, raw, expected) => {
+    expect(buildConfigEcho(raw).ragThreshold).toBe(expected);
+    expect(readSettings(raw).ragThreshold).toBe(expected);
+  });
+
+  it('지식 저장소는 골랐을 때만 에코한다', () => {
+    expect(buildConfigEcho({ knowledgeBaseId: 'kb-1' })).toMatchObject({
+      knowledgeBaseId: 'kb-1',
+    });
+    expect(buildConfigEcho({ knowledgeBaseId: '' })).not.toHaveProperty(
+      'knowledgeBaseId',
+    );
+  });
 });
 
 describe('buildResult 의 내부용 값', () => {

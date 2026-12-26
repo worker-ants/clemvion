@@ -1,11 +1,12 @@
 /**
- * 시나리오에 적은 도구 값을 돌려주는 도구 포트. 도구 실행기 · 통합 · 안내 문서 검색을 부르지 않는다.
+ * 시나리오에 적은 도구 값을 돌려주는 도구 포트. 도구 실행기 · 통합 · 안내 문서 검색 · 지식 저장소 검색을 부르지 않는다.
  * 근거: NERV `CLE-SOP-SCENARIO` 「도구 값」.
  *
  * 값을 돌려주기 전에 실행기와 같은 차례로 계약 · 고객 · 역할 · 입력을 보고 같은 코드로 거절한다. 차례가 같은지는
  * `sop-scenario-tools-parity.spec.ts` 가 실제 실행기와 맞대어 지킨다. 바인딩 매핑 · 연결 · 회원 ID 출처 · 사전 조회 ·
  * 대상 잠금 · 재생은 하지 않는다.
  */
+import { searchesKnowledgeBase } from '../book';
 import type {
   CompiledProcedureBook,
   ProcedureBookGuide,
@@ -130,9 +131,12 @@ export class SopScenarioTools implements SopToolPort {
     if (value.kind === 'failure') {
       return run.refuse(FAILURE_CODES[value.errorClass]);
     }
+    if (searchesKnowledgeBase(tool)) {
+      return run.succeed(documentOutput(run, value));
+    }
     return run.succeed(
       tool.returns === 'guides'
-        ? this.guideOutput(run, call, tool, value)
+        ? this.guideOutput(run, call, value)
         : dataOutput(run, tool, value),
     );
   }
@@ -193,7 +197,6 @@ export class SopScenarioTools implements SopToolPort {
   private guideOutput(
     run: ScenarioToolRun,
     call: SopToolCall,
-    tool: ProcedureBookTool,
     value: SopScenarioToolValue,
   ): Fields {
     if (value.kind !== 'guides') {
@@ -211,20 +214,41 @@ export class SopScenarioTools implements SopToolPort {
       else hidden.push({ guideId, roles: [...guide.acl.roles] });
     }
     if (hidden.length > 0) run.record.hiddenGuides = hidden;
-    // 본문은 절차집에 있고 길어서 기록에는 어느 문서를 돌려줬는지만 남긴다.
-    run.record.output = {
-      rows: visible.map(({ id, title }) => ({ docId: id, title })),
-    };
-    return {
-      rows: visible.map(({ id, title, body }) => ({
-        docId: id,
-        title,
-        body,
-        // 유사도를 계산하지 않는다. 화면에도 보이지 않는다.
-        score: 0,
-      })),
-    };
+    return searchOutput(
+      run,
+      visible.map(({ id, title, body }) => ({ docId: id, title, body })),
+    );
   }
+}
+
+/** 적은 차례대로 문서를 모두 돌려준다. 저장소의 문서에는 역할이 없어 거르지 않는다. 문서 ID 는 적은 자리로 만든다. */
+function documentOutput(
+  run: ScenarioToolRun,
+  value: SopScenarioToolValue,
+): Fields {
+  if (value.kind !== 'documents') {
+    throw run.stop('tool_value_invalid', null, 'value_kind');
+  }
+  return searchOutput(
+    run,
+    value.documents.map(({ title, body }, index) => ({
+      docId: `document-${index + 1}`,
+      title,
+      body,
+    })),
+  );
+}
+
+/** 검색 계약의 출력. 본문은 길고 적은 곳에서 볼 수 있어 기록에는 어느 문서를 돌려줬는지만 남긴다. */
+function searchOutput(
+  run: ScenarioToolRun,
+  documents: { docId: string; title: string; body: string }[],
+): Fields {
+  run.record.output = {
+    rows: documents.map(({ docId, title }) => ({ docId, title })),
+  };
+  // 유사도를 계산하지 않는다. 화면에도 보이지 않는다.
+  return { rows: documents.map((document) => ({ ...document, score: 0 })) };
 }
 
 /** 안내 문서 계약은 검색 입력만 본다. 실행기도 고객 필요 여부와 `requiredRoles` 를 보지 않는다. */

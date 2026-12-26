@@ -344,7 +344,7 @@ You can use both nodes in the same workflow.
 
 ### Settings panel
 
-The settings panel has six groups, from top to bottom.
+The settings panel has six groups, from top to bottom. When the procedure book searches a knowledge base for guides, one more group, [Knowledge base](#search-guides-in-a-knowledge-base), appears below **Connections**.
 
 - **Procedure book**: Pick the procedure book in the **Procedure book** dropdown. After you pick one, `Latest approved version v{N} · {approval date}` appears below. If there is no approved version, `No approved version yet` appears.
 - **Connections**: One integration picker appears for each service type used by the latest approved version of the chosen procedure book. The order is **HTTP connection**, **Cafe24 connection**, **MakeShop connection**, **Email connection**, **Webhook connection**, **MCP connection**, and unused types are hidden. If the workspace has only one integration of a type, it is filled in automatically when you pick the procedure book. A connection you already chose is not changed. The HTTP picker lists only HTTP integrations that have a base URL. If there is no approved version, `Approve the procedure book to see the connections it needs` appears. Before you pick a procedure book, `Select a procedure book to see the connections it needs` appears. Changing the procedure book does not clear connections you already chose. An integration chosen as a connection can't be deleted while this node uses it, and it appears in the integration's usage list with an `SOP` badge ([integration details](/docs/06-integrations-and-config/integration-management)).
@@ -360,14 +360,42 @@ The settings panel has six groups, from top to bottom.
   describes="SOP Agent node settings panel — procedure book, connections, models, customer identification notice, limits, conversation handover"
 />
 
+#### Search guides in a knowledge base
+
+The **Knowledge base** group appears when the latest approved version of the selected procedure book has a [contract that searches a knowledge base](/docs/06-integrations-and-config/procedure-books#where-guide-search-looks). Each node uses one knowledge base.
+
+- **Knowledge base**: pick the knowledge base to search for guides. It is not filled in for you, even when there is only one. If the saved knowledge base was deleted, you see the first 8 characters of its ID followed by `(not found)`. If there are no knowledge bases, the panel says so and shows a link to the knowledge base screen.
+- **Similarity threshold**: a score floor between 0 and 1. The default is 0.7. A value of 0 is used as 0, which is close to having no floor. For a knowledge base that reranks, this value is the floor for the reranking score. If the knowledge base has its own reranking **Score cutoff**, that value comes first.
+
+The number of results to retrieve comes from the procedure's **Results to retrieve**, not from the node.
+
+<Callout type="warn">Every document in the selected knowledge base can be used to write replies that customers see. Keep internal documents in a different knowledge base. Editing its documents changes replies without approving the procedure book again.</Callout>
+
+A knowledge base with reranking mode **Cross-encoder + LLM** has an LLM pick among the candidates again (LLM grading). Each search can call a chat model once more, which adds cost. These tokens count only toward the workspace's LLM usage. They are not included in the node's token totals, the conversation cost, or the SOP LLM call limits.
+
+If no document passes the floor, the agent replies without search results. A failed search does not stop the conversation either, and the agent replies without search results. The failure code is recorded on the [Procedure trace tab](/docs/05-run-and-debug/run-results#sop-agent-procedure-trace-tab).
+
+<FieldTable rows={[
+  { name: "SOP_TOOL_SEARCH_NOT_CONFIGURED", type: "Search failure", description: "No knowledge base is chosen or it was deleted. You also get this code while it is being re-embedded, when it needs re-embedding, or when its embedding config can't be used." },
+  { name: "SOP_TOOL_SEARCH_UNAVAILABLE", type: "Search failure", description: "The embedding call for the query or the search itself failed." }
+]} />
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx"
+  symbol="KnowledgeBaseSection"
+  describes="Knowledge base group in SOP Agent node settings — knowledge base picker and similarity threshold"
+/>
+
 #### Graph warnings
 
-The server checks the node and shows the following four warnings as a yellow warning badge on the canvas node. Hover over the badge to see the reason in a tooltip.
+The server checks the node and shows the following warnings as a yellow warning badge on the canvas node. Hover over the badge to see the reason in a tooltip.
 
 - The procedure book is not approved.
 - A required connection is empty.
 - The connected integration lacks permission for an operation the procedure book uses.
 - The member ID source of the web chat trigger does not match this node's Cafe24 connection.
+- The procedure book searches a knowledge base, but none is chosen or the chosen one was deleted. This warning does not appear while the knowledge base is being re-embedded.
 
 The editor fetches these once when it opens, and again every time you save the workflow. These warnings do not block saving.
 
@@ -375,7 +403,7 @@ Separately, if **Pass out-of-scope inquiries to another node** is on and the `ou
 
 When you change a node's settings, that node's warnings are hidden, because changed settings are checked again only after you save. If you revert the settings, the warnings show again. A warning that is fixed by editing another node stays until the next save. The member ID source mismatch is an example, since it is fixed by correcting the member ID source on the web chat trigger.
 
-The connection permission warning also appears in the **Connections** group of the settings panel. Right below the connection field that lacks permission, it reads `The {service} connection lacks permission for operations the procedure book uses: {operation list}. Operations without permission are not called at run time. Add the permission to the integration and reconnect it.` If you switch that field to another integration, the warning is hidden even before you click **Save changes**. Apply the change and save the workflow to check the new connection again. The other three warnings do not appear in the settings panel and show only on the canvas node badge.
+The connection permission warning also appears in the **Connections** group of the settings panel. Right below the connection field that lacks permission, it reads `The {service} connection lacks permission for operations the procedure book uses: {operation list}. Operations without permission are not called at run time. Add the permission to the integration and reconnect it.` If you switch that field to another integration, the warning is hidden even before you click **Save changes**. Apply the change and save the workflow to check the new connection again. The other warnings do not appear in the settings panel and show only on the canvas node badge.
 
 <ImplAnchor
   kind="component"
@@ -400,6 +428,8 @@ The first use case is customer support for a Cafe24 store.
 <FieldTable rows={[
   {name: "procedureBookId", required: true, type: "UUID", description: "The procedure book to use. You don't pick a version; each run uses the latest approved version. Running is blocked while it is empty.", default: "-"},
   {name: "connections", required: false, type: "`{ http, cafe24, makeshop, email, webhook, mcp }`", description: "One integration per service type. An integration of another service type, or an HTTP integration without a base URL, can't be saved.", default: "-"},
+  {name: "knowledgeBaseId", required: false, type: "UUID", description: "The knowledge base to search for guides. Used only when the procedure book has a contract that searches a knowledge base.", default: "-"},
+  {name: "ragThreshold", required: false, type: "number (0–1)", description: "Score floor for knowledge base search (the similarity threshold).", default: "0.7"},
   {name: "llmConfigId", required: false, type: "UUID", description: "LLM provider config used for decisions. When empty, adding the node fills in the workspace default.", default: "-"},
   {name: "model", required: false, type: "string (expression)", description: "Model ID used for decisions.", default: "-"},
   {name: "replyLlmConfigId", required: false, type: "UUID", description: "LLM provider config used to write replies. When empty, the decision config is used.", default: "-"},

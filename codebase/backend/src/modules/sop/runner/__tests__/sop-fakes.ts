@@ -329,6 +329,7 @@ export function testContext(
     dryRun: false,
     principal: { userId: TEST_MEMBER_ID, source: null },
     connections: {},
+    knowledgeBase: null,
     ...overrides,
   };
 }

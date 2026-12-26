@@ -2,19 +2,19 @@
 id: "CLE-KB-DATA"
 title: "지식 저장소 데이터와 흐름"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "38c71067db2ca4ed7f78d33067a74d6d48234221781e94d4528466714e42cdae"
+content_hash: "b37efefd81eb0f4b8869531bcf1e25346b0a1ffa0412127209140a177c985db8"
 read_as: "approved_fallback"
-task: "CLE-T-55J6ZX"
+task: "CLE-T-DJKTQ3"
 source_paths: ["spec/1-data-model.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "79fcc78a9fafc5ce32141c13e7732379516f44284d70a0d5f8b28b6fc76366ba"
-etag: "sha256-04b386715df158d994ab678528cb56392ddf86e019790a0740c345cb3fe972e0"
+mirror_sha256: "76dbf817cb621c812e4a8aeab15c062ee79454c0a3cdf4fb8f1909253ef8a242"
+etag: "sha256-38ff13464716f1fc5a02f4727cf198062c8e91a98b057995d494f7c34e841c6b"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/6-knowledge-base.md`, `spec/1-data-model.md` (§2.11 KnowledgeBase, §2.12 Document, §2.12.1~§2.12.4, Rationale «그래프 RAG 삭제 연쇄의 FK 인덱스 넷») · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -196,7 +196,7 @@ sequenceDiagram
 | LLM 사용량 | 상호 참조 | Chat 계열 호출만 `llm_usage_log` 에 쌓는다([LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md)) |
 | 파일 저장소 | 상호 참조 | 원본 문서 파일([파일 저장소](../CLE-PLAT/CLE-PLAT-STORAGE.md)) |
 | 리랭커 모델 프로바이더 | 외부 | `kind=rerank` 모델 설정이 정하는 엔드포인트(`tei`, `cohere`) |
-| 실행 | 상호 참조 | AI 에이전트 노드가 지식 저장소 도구로 검색한다([RAG 검색](CLE-KB-SEARCH.md)) |
+| 실행 | 상호 참조 | AI 에이전트 노드가 지식 저장소 도구로 검색한다([RAG 검색](CLE-KB-SEARCH.md)). SOP 에이전트 노드는 절차집의 안내 문서 검색 계약으로 찾는다([지식 저장소 검색](../CLE-SOP/CLE-SOP-TOOL-SERVICE-KB.md)) |
 | RAG 품질 평가 | 상호 참조 | 오프라인 CLI 가 골든셋과 검색 지표로 검색 품질 회귀를 잰다([RAG 품질 평가](CLE-KB-EVAL.md)) |
 
 ## 미결 사항

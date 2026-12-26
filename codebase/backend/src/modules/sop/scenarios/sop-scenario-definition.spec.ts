@@ -61,6 +61,13 @@ describe('시나리오 정의 형식', () => {
               { kind: 'rows', rows: [{ 번호: 1 }], output: { 합계: 1 } },
             ],
             guide: [{ kind: 'guides', guideIds: ['g1'] }],
+            knowledge: [
+              { kind: 'documents', documents: [] },
+              {
+                kind: 'documents',
+                documents: [{ title: '반품 안내', body: '7일 안에 반품한다' }],
+              },
+            ],
             write: [{ kind: 'failure', errorClass: 'unavailable' }],
           },
           turns: [
@@ -156,6 +163,41 @@ describe('시나리오 정의 형식', () => {
       });
     expect(accepts(rows(SOP_SCENARIO_LIMITS.toolRows))).toBe(true);
     expect(accepts(rows(SOP_SCENARIO_LIMITS.toolRows + 1))).toBe(false);
+
+    const documents = (count: number) =>
+      definition({
+        tools: {
+          t: [
+            {
+              kind: 'documents',
+              documents: Array.from({ length: count }, () => ({
+                title: '제목',
+                body: '본문',
+              })),
+            },
+          ],
+        },
+      });
+    expect(accepts(documents(SOP_SCENARIO_LIMITS.toolDocuments))).toBe(true);
+    expect(accepts(documents(SOP_SCENARIO_LIMITS.toolDocuments + 1))).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ['제목이 없다', { body: '본문' }],
+    ['본문이 없다', { title: '제목' }],
+    ['제목이 비었다', { title: '', body: '본문' }],
+    ['본문이 비었다', { title: '제목', body: '' }],
+    ['모르는 필드가 있다', { title: '제목', body: '본문', score: 1 }],
+  ])('문서 값에는 제목과 본문을 모두 적는다: %s', (_, document) => {
+    expect(
+      accepts(
+        definition({
+          tools: { t: [{ kind: 'documents', documents: [document as never] }] },
+        }),
+      ),
+    ).toBe(false);
   });
 
   it('정의 크기는 UTF-8 바이트로 잰다', () => {

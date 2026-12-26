@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-DATA"
 title: "절차집 — 저장 구조"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "ded0fa7ceac3cbaccfe68e024c64c73479399b400563e936d55b0a1d7b51dddf"
+content_hash: "be22b3ae366005dcf4a964cf7fbcd746c9493c1904062319c7701e5f9218c24e"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "d9a2847445541e72b9d289e18a25a2616acacd40a58c6e37d9f8389789717d09"
-etag: "sha256-ad2ee04d19df0be9e055249bbea63b9b5f11eaf146869ab7ea70a543621cfe31"
+mirror_sha256: "9bc266e132c43a0011838b8d27d923dacbf772a16b67c8f0667696019e44c759"
+etag: "sha256-faaf5309b7d6a771216464400603d018344b1e31968e9d7ce9af55c877b3524c"
 ---
 ## 개요
 
@@ -121,5 +121,5 @@ etag: "sha256-ad2ee04d19df0be9e055249bbea63b9b5f11eaf146869ab7ea70a543621cfe31"
 - 3,000자는 지식 저장소 기본 청크 크기와 같다. 그 크기는 추정 1,000 토큰이고 추정은 글자 수를 3으로 나눈 값이다([문서 임베딩](../CLE-KB/CLE-KB-EMBED.md)). 지식 저장소가 기본 설정으로 이미 이 크기의 임베딩을 부르므로 새 한도를 따로 재지 않았다.
 - 글자 수 추정은 실제 토큰 수와 다르다. 모델의 실제 한도가 더 작아 호출이 실패하면 승인은 502 로 끝나고 버전은 생기지 않는다. 잘린 벡터가 조용히 저장되지는 않는다.
 - 본문이 2,000자를 넘을 때 내는 `guide-long` 경고는 검색 품질을 위한 것이다. 이 한도와 따로 둔다.
-- 기각: 긴 문서를 조각으로 나눠 조각마다 임베딩하는 안. 검색 결과가 문서가 아니라 조각이 되어 문서 하나를 검색 한 단위로 쓰는 agent-demo 방식과 갈린다. 지식 저장소 연결(2단계)에서 다시 본다.
+- 기각: 긴 문서를 조각으로 나눠 조각마다 임베딩하는 안. 검색 결과가 문서가 아니라 조각이 되어 문서 하나를 검색 한 단위로 쓰는 agent-demo 방식과 갈린다. 긴 문서를 청크로 나눠 찾으려면 [지식 저장소](CLE-SOP-TOOL-SERVICE-KB.md)를 쓴다.
 - 기각: 모델 한도까지 잘라 임베딩하는 안. 위 첫째 이유로 받지 않는다.

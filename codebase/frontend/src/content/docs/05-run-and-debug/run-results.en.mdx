@@ -146,6 +146,8 @@ The source chip in **Values and sources** is one of customer input, customer inp
 
 **Tool calls** show the contract, the operation, success or failure, the elapsed time, and the ownership check result. Mock responses from a dry-run carry a **Mocked** label.
 
+When guides are searched in a knowledge base, a **Knowledge base search** line shows the tool ID, the knowledge base name, the number of results, and the document names. Chunk text is not kept in this record.
+
 A failed call shows an error category chip, a short name for the executor code, and the raw code (for example `SOP_TOOL_SCOPE_MISSING`). In the Korean UI, one more line below explains what to check. When the failure was classified from a more specific code, that code follows the raw code, as in `Cause INTEGRATION_NOT_CONNECTED`. It is a code name set by the server (for example `HTTP_4XX`, `CAFE24_RATE_LIMITED`), not the message or error code in the shop's own response. Failures with no such code, for example target not found or missing permission scope, show no cause. A failed guide search shows the same chip and code, but no cause. There are seven error categories.
 
 <FieldTable rows={[

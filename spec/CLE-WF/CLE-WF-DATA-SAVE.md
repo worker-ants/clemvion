@@ -2,19 +2,19 @@
 id: "CLE-WF-DATA-SAVE"
 title: "워크플로우 데이터 — 저장 흐름과 복제"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-DATA"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-DATA"]
 area: "CLE-WF"
-content_hash: "e1a8a01b1d422b3bc5943ccc84e9d3ce4ce5c2529cf1807b868a55729869f7cf"
+content_hash: "6f5ea6fbb2688f5f04ba8c6568ce4c9ac74a839a734f0b8b1e4de9943cf805bc"
 read_as: "approved_fallback"
-task: "CLE-T-J89K3F"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "1ac5de3692e30c8c8fbb6e5bd5efd64297c4bdae938ac680fa871517185d7bb6"
-etag: "sha256-97ee670316296258d5e3c01ff8adc1c06e6aa16e1ef1b6aecb35aa48b55fe4b7"
+mirror_sha256: "fe76b47e4c0cb990ae5368071b0e40e1ff34e0c9cc46282d9e5700046a895369"
+etag: "sha256-27504996292949a87c07617d344b2d18379ad3626911c11c18b33b409431a2ab"
 ---
 ## 개요
 
@@ -64,7 +64,7 @@ sequenceDiagram
    - 버전 복원은 캔버스 저장과 같은 쓰기 경로(`writeCanvas`)를 쓰므로 통합 참조도 같은 자리에서 검사한다. 복원은 거절하지 않고 실행 시점 판정을 통과하지 못하는 참조만 비운다([버전 기록](CLE-WF-VERSION.md) 의 복원 요구사항). 워크플로우 호출 노드의 `identity` 입력 매핑은 거부하지 않고 스냅샷 그대로 쓴다. 그 매핑은 복원 뒤 첫 저장에서 거부된다. 판정은 [통합 관리 「개인 통합 사용 판정」](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정), 참조 자리와 비우는 방법은 [참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속) 의 「통합 참조」 가 정한다.
 4. 노드 사이 그래프 경고 규칙을 평가한다. 심각도 `error` 가 있으면 `GRAPH_VALIDATION_FAILED` 를 던져 트랜잭션을 되돌린다(저장 차단). 규칙은 [그래프 경고 규칙](CLE-WF-WARN.md) 이 정한다.
 5. `createVersion` 이 최신 버전 번호를 `pessimistic_write` 잠금으로 읽고(`ORDER BY version DESC`) 다음 번호로 `workflow_version` 을 넣는다. 같은 워크플로우의 동시 저장은 3단계의 행 잠금에서 이미 줄을 서고 이 잠금은 버전 번호가 겹치지 않게 한다([Rationale](#통합-참조-검사는-워크플로우-행을-잠근-뒤에-한다)). 스냅샷 구성은 [WorkflowVersion](CLE-WF-DATA-MODEL.md#workflowversion) 이 정한다. 원문은 이 단계를 "같은 트랜잭션 안" 이라고 적어 버전 기록 원문과 정의가 갈린다. [미결 사항](CLE-WF-DATA.md#미결-사항) 참조.
-6. 트랜잭션이 커밋된 뒤 백엔드 전용 그래프 경고(SOP 에이전트 노드의 네 종과 AI 에이전트 노드의 도구 예산 경고)를 평가해 응답 `data.graphWarnings` 에 싣는다. 이미 커밋했으므로 이 단계는 저장을 막지 않는다. 도구 예산의 저장 차단(`AI_AGENT_TOOL_BUDGET_STRICT_SAVE`)은 4단계에서 끝난다. 워크플로우 행 잠금을 놓은 뒤에 절차집 승인 버전 · 연결 · 웹채팅 트리거와 AI 에이전트 노드가 쓰는 통합을 읽는다. 읽기가 실패해도 저장은 성공하고 실패한 평가기의 경고만 빠진다. 규칙은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고)와 [AI 에이전트 노드 — 도구와 조건 「도구 정의 크기 예산」](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산), 응답 모양과 커밋 뒤에 평가하는 근거는 [그래프 경고 규칙 「평가 시점과 3중 가드」](CLE-WF-WARN.md#평가-시점과-3중-가드)가 정한다. 버전 복원 응답도 같은 값을 싣는다.
+6. 트랜잭션이 커밋된 뒤 백엔드 전용 그래프 경고(SOP 에이전트 노드의 백엔드 전용 경고와 AI 에이전트 노드의 도구 예산 경고)를 평가해 응답 `data.graphWarnings` 에 싣는다. 이미 커밋했으므로 이 단계는 저장을 막지 않는다. 도구 예산의 저장 차단(`AI_AGENT_TOOL_BUDGET_STRICT_SAVE`)은 4단계에서 끝난다. 워크플로우 행 잠금을 놓은 뒤에 절차집 승인 버전 · 연결 · 웹채팅 트리거 · 지식 저장소와 AI 에이전트 노드가 쓰는 통합을 읽는다. 읽기가 실패해도 저장은 성공하고 실패한 평가기의 경고만 빠진다. 규칙은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고)와 [AI 에이전트 노드 — 도구와 조건 「도구 정의 크기 예산」](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산), 응답 모양과 커밋 뒤에 평가하는 근거는 [그래프 경고 규칙 「평가 시점과 3중 가드」](CLE-WF-WARN.md#평가-시점과-3중-가드)가 정한다. 버전 복원 응답도 같은 값을 싣는다.
 
 버전 행을 만드는 전용 API(`POST /api/workflows/:id/versions`)는 없다. 버전 조회 API 와 복원 흐름(`POST /:id/versions/:versionId/restore` 가 스냅샷을 검사한 뒤 캔버스 저장과 같은 쓰기 경로로 `Restored from vN` 새 버전을 만듦)은 [버전 기록](CLE-WF-VERSION.md) 이 정한다.
 

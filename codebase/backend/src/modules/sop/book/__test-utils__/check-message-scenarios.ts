@@ -114,6 +114,13 @@ const ONTOLOGY: BookInput = {
       owner: { class: 'Order', via: 'buyer' },
     }),
     readTool('t.noRoles', { access: 'role' }),
+    readTool('t.sourceOnData', { source: 'knowledge_base' }),
+    {
+      ...GUIDE_SEARCH,
+      id: 't.sourceRoles',
+      source: 'knowledge_base',
+      access: 'role',
+    },
     readTool('t.rows', { output: { rows: string } }),
     readTool('t.noOutput', { output: {} }),
     readTool('t.unknownRole', { requiredRoles: ['admin', 'approver'] }),

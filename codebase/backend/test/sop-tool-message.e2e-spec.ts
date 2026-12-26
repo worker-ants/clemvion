@@ -222,6 +222,7 @@ describe('SOP tool executor — email and webhook bindings (e2e)', () => {
       args: {},
       principal: null,
       connections: {},
+      knowledgeBase: null,
       dryRun: false,
       signal: new AbortController().signal,
       nodeExecutionId: await insertNodeExecution(db, executionId, nodeId),

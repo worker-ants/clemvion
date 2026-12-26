@@ -373,6 +373,11 @@ const toolSchema = z.strictObject({
   output: z.record(nameKeySchema, toolOutputFieldSchema).default(() => ({})),
   rows: z.record(nameKeySchema, toolOutputFieldSchema).optional(),
   returns: z.enum(['data', 'guides']).default('data'),
+  /**
+   * 안내 문서 검색 계약(`returns: guides`)이 찾는 곳. 없으면 절차집에 등록한 안내 문서를 찾는다. 기본값을 채우지 않으므로
+   * 이 필드가 생기기 전의 정의 · 승인 버전과 정규형이 같다.
+   */
+  source: z.enum(['knowledge_base']).optional(),
   binding: bindingSchema.optional(),
 });
 
@@ -412,3 +417,10 @@ export type ProcedureBookTool = ProcedureBookDefinition['tools'][number];
 export type ProcedureBookBinding = NonNullable<ProcedureBookTool['binding']>;
 export type ProcedureBookGuide = ProcedureBookDefinition['guides'][number];
 export type ProcedureBookOntology = ProcedureBookDefinition['ontology'];
+
+/** 노드가 고른 지식 저장소에서 찾는 안내 문서 검색 계약인가. */
+export function searchesKnowledgeBase(
+  tool: Pick<ProcedureBookTool, 'returns' | 'source'>,
+): boolean {
+  return tool.returns === 'guides' && tool.source === 'knowledge_base';
+}

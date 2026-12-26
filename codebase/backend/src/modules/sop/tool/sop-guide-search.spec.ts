@@ -223,6 +223,7 @@ describe('SopGuideSearch', () => {
       args: args({ query: '반품하고 싶어요' }),
       principal: { userId: 'member-1', source: null },
       connections: {},
+      knowledgeBase: null,
       dryRun: false,
       signal: new AbortController().signal,
       nodeExecutionId: 'ne-1',

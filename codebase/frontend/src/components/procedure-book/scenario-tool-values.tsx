@@ -1,16 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { errorClassLabel } from "@/components/editor/run-results/sop-trace/sop-trace-labels";
 import { useT } from "@/lib/i18n";
 import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
 import {
+  SOP_SCENARIO_DOCUMENT_LIMIT,
   SOP_SCENARIO_FAILURE_CLASSES,
   SOP_SCENARIO_ROW_LIMIT,
   SOP_SCENARIO_TOOL_VALUE_LIMIT,
   type SopScenarioDefinition,
+  type SopScenarioDocument,
   type SopScenarioFailureClass,
   type SopScenarioFields,
   type SopScenarioScalar,
@@ -34,11 +36,13 @@ interface ScenarioToolValuesProps {
   book: ProcedureBookDefinition;
   tools: ToolValues;
   onChange: (tools: ToolValues) => void;
+  /** 그 칸의 저장 전 문제. 없으면 `null` 이다. */
+  problemAt: (path: string) => string | null;
   readOnly: boolean;
 }
 
 /** 도구가 돌려줄 값(CLE-SOP-SCENARIO 「도구 값」). 도구를 고르면 계약의 출력 규격으로 빈 틀을 넣는다. */
-export function ScenarioToolValues({ book, tools, onChange, readOnly }: ScenarioToolValuesProps) {
+export function ScenarioToolValues({ book, tools, onChange, problemAt, readOnly }: ScenarioToolValuesProps) {
   const t = useT();
   const specs = scenarioToolSpecs(book);
   const remaining = specs.filter((spec) => !tools[spec.id]);
@@ -57,6 +61,7 @@ export function ScenarioToolValues({ book, tools, onChange, readOnly }: Scenario
           values={values}
           book={book}
           onChange={(next) => setValues(id, next)}
+          problemAt={problemAt}
           readOnly={readOnly}
         />
       ))}
@@ -89,6 +94,7 @@ function ToolCard({
   values,
   book,
   onChange,
+  problemAt,
   readOnly,
 }: {
   id: string;
@@ -96,6 +102,7 @@ function ToolCard({
   values: SopScenarioToolValue[];
   book: ProcedureBookDefinition;
   onChange: (values: SopScenarioToolValue[]) => void;
+  problemAt: (path: string) => string | null;
   readOnly: boolean;
 }) {
   const t = useT();
@@ -143,6 +150,7 @@ function ToolCard({
             book={book}
             onChange={(next) => replace(index, next)}
             onFailedChange={(failed) => setFailed(index, failed)}
+            problemAt={problemAt}
             readOnly={readOnly}
           />
         </div>
@@ -179,6 +187,7 @@ function ToolValue({
   book,
   onChange,
   onFailedChange,
+  problemAt,
   readOnly,
 }: {
   path: string;
@@ -188,6 +197,7 @@ function ToolValue({
   onChange: (value: SopScenarioToolValue) => void;
   /** 성공과 실패를 바꾼다. */
   onFailedChange: (failed: boolean) => void;
+  problemAt: (path: string) => string | null;
   readOnly: boolean;
 }) {
   const t = useT();
@@ -229,6 +239,14 @@ function ToolValue({
           unknownError={t("procedureBooks.scenarios.unknownId")}
           onChange={(guideIds) => onChange({ kind: "guides", guideIds })}
         />
+      ) : value.kind === "documents" ? (
+        <DocumentsValue
+          path={path}
+          documents={value.documents}
+          onChange={(documents) => onChange({ kind: "documents", documents })}
+          problemAt={problemAt}
+          readOnly={readOnly}
+        />
       ) : value.kind === "rows" ? (
         <RowsValue path={path} spec={spec} value={value} onChange={onChange} readOnly={readOnly} />
       ) : (
@@ -240,6 +258,93 @@ function ToolValue({
         />
       )}
     </dl>
+  );
+}
+
+/** 지식 저장소에서 찾는 계약이 돌려줄 문서. 저장소를 찾지 않으므로 제목과 본문을 직접 적는다. */
+function DocumentsValue({
+  path,
+  documents,
+  onChange,
+  problemAt,
+  readOnly,
+}: {
+  path: string;
+  documents: SopScenarioDocument[];
+  onChange: (documents: SopScenarioDocument[]) => void;
+  problemAt: (path: string) => string | null;
+  readOnly: boolean;
+}) {
+  const t = useT();
+  return (
+    <>
+      {documents.length === 0 && (
+        <p className="px-1 text-xs text-[hsl(var(--muted-foreground))]">
+          {t("procedureBooks.scenarios.tools.emptyDocuments")}
+        </p>
+      )}
+      {documents.map((document, index) => {
+        const documentPath = `${path}.documents[${index}]`;
+        const replace = (patch: Partial<SopScenarioDocument>) =>
+          onChange(documents.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+        return (
+          <ValueGroup
+            key={index}
+            label={t("procedureBooks.scenarios.tools.document", { n: index + 1 })}
+            removeLabel={t("procedureBooks.scenarios.tools.removeDocument", { n: index + 1 })}
+            onRemove={() => onChange(documents.filter((_, i) => i !== index))}
+            readOnly={readOnly}
+          >
+            <TextField
+              label={t("procedureBooks.scenarios.tools.documentTitle")}
+              path={`${documentPath}.title`}
+              value={document.title}
+              error={problemAt(`${documentPath}.title`)}
+              onChange={(title) => replace({ title })}
+            />
+            <TextField
+              label={t("procedureBooks.scenarios.tools.documentBody")}
+              path={`${documentPath}.body`}
+              value={document.body}
+              multiline
+              error={problemAt(`${documentPath}.body`)}
+              onChange={(body) => replace({ body })}
+            />
+          </ValueGroup>
+        );
+      })}
+      {!readOnly && documents.length < SOP_SCENARIO_DOCUMENT_LIMIT && (
+        <ToggleButton
+          label={t("procedureBooks.scenarios.tools.addDocument")}
+          onClick={() => onChange([...documents, { title: "", body: "" }])}
+        />
+      )}
+    </>
+  );
+}
+
+/** 행 하나 · 문서 하나의 틀. 이름과 지우기 버튼을 위에 둔다. */
+function ValueGroup({
+  label,
+  removeLabel,
+  onRemove,
+  readOnly,
+  children,
+}: {
+  label: string;
+  removeLabel: string;
+  onRemove: () => void;
+  readOnly: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div role="group" aria-label={label} className="my-1 border-l-2 border-[hsl(var(--border))] pl-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs text-[hsl(var(--muted-foreground))]">{label}</span>
+        {!readOnly && <RemoveButton label={removeLabel} onClick={onRemove} />}
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -266,30 +371,20 @@ function RowsValue({
         </p>
       )}
       {rows.map((row, index) => (
-        <div
+        <ValueGroup
           key={index}
-          role="group"
-          aria-label={t("procedureBooks.scenarios.tools.row", { n: index + 1 })}
-          className="my-1 border-l-2 border-[hsl(var(--border))] pl-2"
+          label={t("procedureBooks.scenarios.tools.row", { n: index + 1 })}
+          removeLabel={t("procedureBooks.scenarios.tools.removeRow", { n: index + 1 })}
+          onRemove={() => onChange({ ...value, rows: rows.filter((_, i) => i !== index) })}
+          readOnly={readOnly}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-[hsl(var(--muted-foreground))]">
-              {t("procedureBooks.scenarios.tools.row", { n: index + 1 })}
-            </span>
-            {!readOnly && (
-              <RemoveButton
-                label={t("procedureBooks.scenarios.tools.removeRow", { n: index + 1 })}
-                onClick={() => onChange({ ...value, rows: rows.filter((_, i) => i !== index) })}
-              />
-            )}
-          </div>
           <Fields
             path={`${path}.rows[${index}]`}
             specs={spec?.rows ?? []}
             fields={row}
             onChange={(next) => onChange({ ...value, rows: rows.map((item, i) => (i === index ? next : item)) })}
           />
-        </div>
+        </ValueGroup>
       ))}
       {!readOnly && spec && rows.length < SOP_SCENARIO_ROW_LIMIT && (
         <ToggleButton

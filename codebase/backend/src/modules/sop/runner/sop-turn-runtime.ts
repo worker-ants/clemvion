@@ -359,6 +359,20 @@ export class SopTurnRuntime {
     );
   }
 
+  /** 다음 LLM 호출이 턴당 · 세션 한도에 걸리는가. 추적을 남기지 않는다. */
+  get llmLimitReached(): boolean {
+    return this.turnLlmLimitReached() || this.sessionLlmLimitReached();
+  }
+
+  private turnLlmLimitReached(): boolean {
+    return this.llmCalls >= this.limits.maxLlmCallsPerTurn;
+  }
+
+  private sessionLlmLimitReached(): boolean {
+    const limit = this.limits.maxLlmCallsPerSession;
+    return limit !== null && this.state.counters.sessionLlmCalls >= limit;
+  }
+
   /**
    * LLM 포트 호출 하나. 호출 전에 취소 신호 · 턴당 한도 · 세션 한도를 본다(행동하기 전에 센다).
    * 제공자 에러는 추적에 남기고 그대로 던진다.
@@ -369,7 +383,7 @@ export class SopTurnRuntime {
     run: (scope: SopLlmScope) => Promise<SopLlmResponse<T>>,
   ): Promise<T> {
     this.assertNotAborted();
-    if (this.llmCalls >= this.limits.maxLlmCallsPerTurn) {
+    if (this.turnLlmLimitReached()) {
       this.trace.emit('limit', caseId, {
         counter: 'llm_calls_per_turn',
         value: this.llmCalls,
@@ -381,10 +395,7 @@ export class SopTurnRuntime {
       });
     }
     const sessionLimit = this.limits.maxLlmCallsPerSession;
-    if (
-      sessionLimit !== null &&
-      this.state.counters.sessionLlmCalls >= sessionLimit
-    ) {
+    if (sessionLimit !== null && this.sessionLlmLimitReached()) {
       this.trace.emit('limit', caseId, {
         counter: 'llm_calls_per_session',
         value: this.state.counters.sessionLlmCalls,
@@ -472,6 +483,7 @@ export class SopTurnRuntime {
           }
         : null,
       connections: this.ctx.connections,
+      knowledgeBase: this.ctx.knowledgeBase,
       dryRun: this.ctx.dryRun,
       signal,
       ...(options.actionKey

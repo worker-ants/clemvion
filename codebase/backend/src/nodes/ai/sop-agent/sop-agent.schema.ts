@@ -13,10 +13,13 @@ import {
 /*
  * SOP 에이전트 노드(`sop_agent`)의 설정 · 포트 · 메타데이터(CLE-NODE-SOP 「노드 등록」, CLE-NODE-SOP-CONFIG).
  *
- * 노드 설정은 무엇으로 처리할지(절차집 · 연결 · 모델)와 얼마나 처리할지(한도 셋), 다른 노드와 대화를 주고받을지(대화
+ * 노드 설정은 무엇으로 처리할지(절차집 · 연결 · 지식 저장소 · 모델)와 얼마나 처리할지(한도 셋), 다른 노드와 대화를 주고받을지(대화
  * 넘기기 둘)만 정한다. 어떻게 처리할지는 절차집에 있다.
  * 다른 AI 노드와 달리 대화 맥락 · 메모리 · 시스템 컨텍스트 필드가 없다(CLE-NODE-AI-COMMON 「SOP 에이전트 노드」).
  */
+
+/** 지식 저장소 검색의 점수 하한 기본값. AI 에이전트 노드의 `ragThreshold` 기본값과 같다. */
+export const DEFAULT_RAG_THRESHOLD = 0.7;
 
 /** `config.connections` 의 키. 키마다 그 서비스 유형의 통합 하나를 고른다. 목록의 정본은 `SOP_CONNECTION_SERVICES` 다. */
 export const SOP_AGENT_CONNECTION_KEYS = SOP_CONNECTION_SERVICES;
@@ -76,24 +79,35 @@ export const sopAgentNodeConfigSchema = z
       .nullish()
       .meta({ ui: { label: 'Procedure Book', widget: 'text', hidden: true } }),
     connections: z.object(CONNECTION_FIELDS).strict().nullish(),
+    /** 안내 문서를 찾을 지식 저장소. 저장할 때는 모양만 보고 있는지는 그래프 경고와 실행기가 본다(CLE-NODE-SOP-KB 「검증」). */
+    knowledgeBaseId: optionalId({
+      ui: { label: 'Knowledge Base', widget: 'text', order: 8 },
+    }),
+    /** 점수 하한. 0 도 그대로 쓴다. AI 에이전트 노드의 같은 이름 필드는 0 을 비운 값으로 본다. */
+    ragThreshold: z
+      .number()
+      .min(0)
+      .max(1)
+      .default(DEFAULT_RAG_THRESHOLD)
+      .meta({ ui: { label: 'RAG Threshold', widget: 'number', order: 9 } }),
     llmConfigId: optionalId({
-      ui: { label: 'LLM Provider', widget: 'llm-config-selector', order: 8 },
+      ui: { label: 'LLM Provider', widget: 'llm-config-selector', order: 10 },
     }),
     model: z
       .string()
       .nullish()
-      .meta({ ui: { label: 'Model', widget: 'text', order: 9 } }),
+      .meta({ ui: { label: 'Model', widget: 'text', order: 11 } }),
     replyLlmConfigId: optionalId({
       ui: {
         label: 'Reply LLM Provider',
         widget: 'llm-config-selector',
-        order: 10,
+        order: 12,
       },
     }),
     replyModel: z
       .string()
       .nullish()
-      .meta({ ui: { label: 'Reply Model', widget: 'text', order: 11 } }),
+      .meta({ ui: { label: 'Reply Model', widget: 'text', order: 13 } }),
     maxTransitionsPerTurn: z
       .number()
       .int()
@@ -101,7 +115,7 @@ export const sopAgentNodeConfigSchema = z
       .max(50)
       .default(10)
       .meta({
-        ui: { label: 'Max Transitions per Turn', widget: 'number', order: 12 },
+        ui: { label: 'Max Transitions per Turn', widget: 'number', order: 14 },
       }),
     maxTurns: z
       .number()
@@ -109,7 +123,7 @@ export const sopAgentNodeConfigSchema = z
       .min(0)
       .max(200)
       .default(30)
-      .meta({ ui: { label: 'Max Turns', widget: 'number', order: 13 } }),
+      .meta({ ui: { label: 'Max Turns', widget: 'number', order: 15 } }),
     toolTimeoutSec: z
       .number()
       .int()
@@ -117,7 +131,7 @@ export const sopAgentNodeConfigSchema = z
       .max(120)
       .default(30)
       .meta({
-        ui: { label: 'Tool Timeout (sec)', widget: 'number', order: 14 },
+        ui: { label: 'Tool Timeout (sec)', widget: 'number', order: 16 },
       }),
     /** 켜면 `out_of_scope` 포트가 보이고, 포트가 이어졌을 때 범위 밖 문의를 답하지 않고 넘긴다(REQ-SOPNODE-044 · 045). */
     outOfScopePort: z
@@ -127,7 +141,7 @@ export const sopAgentNodeConfigSchema = z
         ui: {
           label: 'Pass Out-of-Scope Inquiries',
           widget: 'checkbox',
-          order: 15,
+          order: 17,
         },
       }),
     /** 켜면 앞 노드가 답하지 않고 넘긴 고객 메시지로 첫 턴을 바로 돌린다(CLE-NODE-SOP-CARRY). */
@@ -138,7 +152,7 @@ export const sopAgentNodeConfigSchema = z
         ui: {
           label: 'Start with Passed Message',
           widget: 'checkbox',
-          order: 16,
+          order: 18,
         },
       }),
   })

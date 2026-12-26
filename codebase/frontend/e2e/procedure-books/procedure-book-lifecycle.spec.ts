@@ -57,6 +57,7 @@ function detail(state: State) {
           warningCount: 1,
           embeddingModel: "text-embedding-3-small",
           needsReapproval: false,
+          usesKnowledgeBase: false,
         }
       : null,
     hasUnapprovedChanges: state.version === null,

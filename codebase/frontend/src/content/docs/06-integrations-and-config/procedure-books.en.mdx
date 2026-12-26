@@ -96,6 +96,24 @@ Give a needed value a "Value names" entry and that name replaces the value when 
 - In a tool contract, write `labels` inside the JSON of the `output` and `rows` fields. The `input` field cannot have it.
 - Approval validation reports an error when a name is set on a value that is not an allowed `enum` value, or when two values share a name or a name matches another value.
 
+### Where guide search looks
+
+On the **Tools** tab, when a contract's **Returns** is `guides`, you choose **Search in**.
+
+- **This procedure book's guides**: the default. It searches the documents written on the **Guides** tab.
+- **Knowledge base**: it searches documents uploaded to a [knowledge base](/knowledge-bases). You pick which knowledge base in the workflow's [SOP Agent node settings](/docs/02-nodes/ai#search-guides-in-a-knowledge-base). In YAML, write `source: knowledge_base` on the contract. You can set `source` only on `returns: guides` contracts.
+
+Documents in a knowledge base have no role restrictions. So **Access** on this contract must be `public`, and you can't list required roles. Otherwise the approval check reports an error.
+
+<Callout type="warn">Editing documents in the knowledge base changes replies without approving the procedure book again. Every document in the selected knowledge base can be used to write replies that customers see, so keep internal documents in a different knowledge base.</Callout>
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/definition-editors.tsx"
+  symbol="ToolsEditor"
+  describes="Search in selector on the tool card — this procedure book's guides or a knowledge base"
+/>
+
 ### Edit a binding
 
 On the **Tools** tab, editors and above edit a tool's binding in a form on its tool card. The binding decides which service call the tool makes. The connection is not part of the binding. You pick it on the SOP Agent node.
@@ -533,7 +551,8 @@ Pick a tool in **Choose a tool** to get empty fields that match its output in th
 
 - **Result** is **Success** or **Failure**. For a failure, pick a **Failure type**.
 - For a tool that returns a list, add rows with **Add row**. With no rows, it runs as a lookup that found nothing.
-- For a tool that returns guides, pick the **Guides**. Guides that the customer's role can't see are left out.
+- For a tool that searches this procedure book's guides, pick the **Guides**. Guides that the customer's role can't see are left out.
+- For a tool that [searches a knowledge base](#where-guide-search-looks), select **Add document** and type each document's **Title** and **Body** yourself. You can add up to 10, and deleting them all runs it as a search that found nothing. Scenarios don't search the knowledge base.
 - When the same tool is called several times, it returns the values you added with **Add value** in order. After the last one, it reuses the last value.
 - If a tool without a value is called, the scenario stops at that turn and fails. The same happens when a value doesn't match the tool's output.
 

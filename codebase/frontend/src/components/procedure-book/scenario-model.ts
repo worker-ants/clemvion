@@ -82,7 +82,7 @@ export interface ScenarioFieldSpec {
 /** 시나리오에 적을 도구 값의 모양. `kind` 는 성공 값의 종류다. */
 export interface ScenarioToolSpec {
   id: string;
-  kind: "output" | "rows" | "guides";
+  kind: "output" | "rows" | "guides" | "documents";
   output: ScenarioFieldSpec[];
   rows: ScenarioFieldSpec[];
 }
@@ -102,6 +102,9 @@ function fieldSpecs(fields: unknown): ScenarioFieldSpec[] {
   });
 }
 
+/** 안내 문서 검색 계약에 적을 값. 지식 저장소에서 찾는 계약에는 문서를 직접 적는다. */
+const searchKind = (source: unknown) => (source === "knowledge_base" ? "documents" : "guides");
+
 /** 절차집의 도구 계약마다 적을 값의 규격. 목록 계약은 행 규격이 있거나 바인딩에 행 매핑이 있는 계약이다. */
 export function scenarioToolSpecs(definition: ProcedureBookDefinition): ScenarioToolSpec[] {
   return collectionItems(definition, "tools").flatMap((tool) => {
@@ -110,7 +113,7 @@ export function scenarioToolSpecs(definition: ProcedureBookDefinition): Scenario
     return [
       {
         id: tool.id,
-        kind: tool.returns === "guides" ? "guides" : listed ? "rows" : "output",
+        kind: tool.returns === "guides" ? searchKind(tool.source) : listed ? "rows" : "output",
         output: fieldSpecs(tool.output),
         rows: fieldSpecs(tool.rows),
       },
@@ -131,9 +134,10 @@ export function emptyFields(specs: readonly ScenarioFieldSpec[]): SopScenarioFie
   return Object.fromEntries(specs.map((spec) => [spec.name, emptyFieldValue(spec)]));
 }
 
-/** 계약의 출력 규격으로 만든 빈 틀. 목록 계약은 행 하나를 넣는다. */
+/** 계약의 출력 규격으로 만든 빈 틀. 목록 계약은 행 하나를, 지식 저장소에서 찾는 계약은 문서 하나를 넣는다. */
 export function emptyToolValue(spec: ScenarioToolSpec): SopScenarioToolValue {
   if (spec.kind === "guides") return { kind: "guides", guideIds: [] };
+  if (spec.kind === "documents") return { kind: "documents", documents: [{ title: "", body: "" }] };
   if (spec.kind === "output") return { kind: "output", output: emptyFields(spec.output) };
   return {
     kind: "rows",
@@ -174,6 +178,8 @@ export type ScenarioProblemCode =
   | "messageRequired"
   | "messageTooLong"
   | "procedureRequired"
+  | "documentTitleRequired"
+  | "documentBodyRequired"
   | "definitionTooLarge";
 
 export interface ScenarioProblem {
@@ -203,6 +209,16 @@ export function scenarioProblems(name: string, definition: SopScenarioDefinition
       add(`turns[${index}].input.procedureId`, "procedureRequired");
     }
   });
+  for (const [id, values] of Object.entries(definition.tools)) {
+    values.forEach((value, index) => {
+      if (value.kind !== "documents") return;
+      value.documents.forEach(({ title, body }, n) => {
+        const path = `tools.${id}[${index}].documents[${n}]`;
+        if (title.trim() === "") add(`${path}.title`, "documentTitleRequired");
+        if (body.trim() === "") add(`${path}.body`, "documentBodyRequired");
+      });
+    });
+  }
   const bytes = new TextEncoder().encode(JSON.stringify(cleanDefinition(definition))).length;
   if (bytes > SOP_SCENARIO_DEFINITION_BYTES) add("", "definitionTooLarge");
   return problems;

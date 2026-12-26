@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE"
 title: "SOP 도구 실행기 — 통합별 규칙 · 안내 문서 검색"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "6aec6a293eec1af5add689fd6bb29e827165b0106748585a8d5da7e4e0fddb32"
+content_hash: "173a82ef6c7adfea8b1841a8d996490d50ff9b44cf69b5d83860fac311e7c6fd"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "346f15301b5cce75d1732b2f52a6e0a992cc9d764c7aa994560cbee45e7906db"
-etag: "sha256-83741e9eff04f64895e8d79a7df58031a2ba6e3cab105e83fc5e626e8b505282"
+mirror_sha256: "7833a60e7657c727de3317935821d0708b9d8f081bad5f2e6c16bbd7e85fb76e"
+etag: "sha256-20eb1be72a5b0e0777dfea993c1fe1858da3288e7af22bd796bbd88dad8d8297"
 ---
 ## 개요
 
@@ -31,6 +31,7 @@ etag: "sha256-83741e9eff04f64895e8d79a7df58031a2ba6e3cab105e83fc5e626e8b505282"
 | Cafe24 | 1단계 | 읽기 · 쓰기 계약 모두. 소유자 확인도 한다 | 권한 범위 확인, 회원 ID 출처 대조, 쓰기의 429 재전송 끄기, 클레임 상태 확인 |
 | MakeShop | 1단계 | 소유자 확인이 필요 없는 읽기 계약 | 없음 |
 | 안내 문서 검색 | 1단계 | `returns: guides` 계약 | 임베딩 유사도 검색 |
+| 지식 저장소 검색 | 2단계 | `source: knowledge_base` 인 `returns: guides` 계약 | 노드가 고른 저장소에서 찾기, 점수 하한, 실패와 빈 결과 가르기 |
 
 서비스마다 operation 을 찾고 보내는 일은 [실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 한다. 바인딩 형식은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md#바인딩)이 정한다. MakeShop 쓰기 계약과 회원 확인은 [2단계에서 다룰 것](#2단계에서-다룰-것)에 있다.
 
@@ -182,7 +183,7 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 
 ## 안내 문서 검색
 
-`returns: guides` 계약은 바인딩이 없다. 실행기가 같은 승인 버전의 안내 문서를 찾아 돌려준다. 실행 층을 부르지 않는다.
+`returns: guides` 계약은 바인딩이 없다. 실행기가 같은 승인 버전의 안내 문서를 찾아 돌려준다. 실행 층을 부르지 않는다. 계약에 `source: knowledge_base` 가 있으면 승인 버전 대신 노드가 고른 지식 저장소에서 찾는다. 그 규칙은 [SOP 도구 실행기 — 지식 저장소 검색](CLE-SOP-TOOL-SERVICE-KB.md)이 정하고 아래 규칙 가운데 이 절의 목록과 「입력」만 두 출처에 함께 적용한다.
 
 - 절차는 `guides.search.toolId` 로 부를 `returns: guides` 계약을 직접 적는다([안내 문서 넣기와 검색](CLE-SOP-BOOK-SCHEMA.md#안내-문서-넣기와-검색-guides)). 실행기는 받은 계약 ID 로만 찾는다.
 - action 은 `returns: guides` 계약을 부르지 못한다. 검색은 절차의 `guides.search` 로만 한다. 이 조합은 [승인 검증](CLE-SOP-BOOK-CHECK.md)이 막는다. 실행기 입력에는 어느 자리에서 불렀는지가 없어서 실행기는 다시 확인하지 않는다.
@@ -236,10 +237,11 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 
 | 문서 | 다루는 것 | 자세히 적는 요구사항 |
 | --- | --- | --- |
-| 이 문서 | Cafe24 소유자 도구 · 쓰기 계약 · 클레임 상태 확인 · 권한 범위 확인, MakeShop 의 1단계 제한, 안내 문서 검색 | 권한 범위, MakeShop 제한, 429 재전송 끄기, 클레임 상태 확인, 안내 문서 검색 |
+| 이 문서 | Cafe24 소유자 도구 · 쓰기 계약 · 클레임 상태 확인 · 권한 범위 확인, MakeShop 의 1단계 제한, 절차집 안의 안내 문서 검색 | 권한 범위, MakeShop 제한, 429 재전송 끄기, 클레임 상태 확인, 안내 문서 검색 |
 | [HTTP 바인딩](CLE-SOP-TOOL-SERVICE-HTTP.md) | 연결, 요청 조립, 소유자 확인, 헤더, 응답, dry-run, 활동 로그 | 요청 조립, 헤더, JSON 이 아닌 응답 |
 | [이메일 · 웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md) | 받는 주소 확인, 메일과 웹훅 요청 만들기, 응답, 결과 분류, 기록에 남기지 않는 것 | 읽기 계약 제한, 받는 주소, `Message-ID`, 일부 거절과 거절 분류, 웹훅 요청과 응답, 본문과 서명 키의 기록 |
 | [MCP 바인딩](CLE-SOP-TOOL-SERVICE-MCP.md) | 규격 사본, 요청 만들기, 응답 읽기, 실패 분류, dry-run, 기록에 남기지 않는 것 | 규격 사본과 바뀐 도구, 응답 본문과 크기 한도, 도구를 부르기 전의 실패, `isError`, MCP 의 dry-run, 에러 글의 기록 |
+| [지식 저장소 검색](CLE-SOP-TOOL-SERVICE-KB.md) | 찾는 법과 점수 하한, 결과의 모양, 실패 가르기, 시한과 취소, 사용량, 고객에게 보이는 범위 | 저장소 찾기, 검색할 수 없는 저장소, 검색 실패, 리랭킹이 실패했을 때의 하한 |
 
 요구사항 번호는 [SOP 도구 실행기 「하위 문서」](CLE-SOP-TOOL.md#하위-문서)에 있다.
 

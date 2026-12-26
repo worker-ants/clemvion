@@ -1,6 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
-import { RerankService, RerankCandidate, RerankParams } from './rerank.service';
+import {
+  isRerankFallback,
+  RerankService,
+  RerankCandidate,
+  RerankParams,
+} from './rerank.service';
 import { ModelConfigService } from '../../model-config/model-config.service';
 import { RerankClientFactory } from '../../llm/rerank/rerank-client.factory';
 import { LlmService } from '../../llm/llm.service';
@@ -335,6 +340,93 @@ describe('RerankService', () => {
       expect(llmService.chat).not.toHaveBeenCalled();
       expect(res.diagnostics.llmGradingApplied).toBe(false);
       expect(res.diagnostics.error).toBeNull();
+    });
+  });
+
+  /** SOP 도구 실행기만 신호를 넘긴다. 신호가 없으면 어떤 실패에도 던지지 않는 규칙이 그대로다. */
+  describe('신호를 받은 호출', () => {
+    const ambiguous = [
+      { index: 0, score: 0.3 },
+      { index: 1, score: 0.29 },
+    ];
+    let controller: AbortController;
+    const reason = new Error('cancelled');
+
+    beforeEach(() => {
+      controller = new AbortController();
+    });
+
+    it('설정을 읽는 동안 끊기면 리랭커를 부르지 않고 중단 이유를 던진다', async () => {
+      configService.resolveConfig.mockImplementation(() => {
+        controller.abort(reason);
+        return Promise.resolve(config);
+      });
+      await expect(
+        service.rerankCandidates(params({ signal: controller.signal })),
+      ).rejects.toBe(reason);
+      expect(client.rerank).not.toHaveBeenCalled();
+    });
+
+    it('설정 해석이 중단 뒤에 실패해도 유사도 순서로 대신하지 않는다', async () => {
+      configService.resolveConfig.mockImplementation(() => {
+        controller.abort(reason);
+        return Promise.reject(new Error('gone'));
+      });
+      await expect(
+        service.rerankCandidates(params({ signal: controller.signal })),
+      ).rejects.toBe(reason);
+    });
+
+    it('리랭커 호출 중에 끊기면 LLM 그레이딩을 시작하지 않는다', async () => {
+      client.rerank.mockImplementation(() => {
+        controller.abort(reason);
+        return Promise.resolve(ambiguous);
+      });
+      await expect(
+        service.rerankCandidates(
+          params({ mode: 'cross_encoder_llm', signal: controller.signal }),
+        ),
+      ).rejects.toBe(reason);
+      expect(llmService.chat).not.toHaveBeenCalled();
+    });
+
+    it('LLM 그레이딩에 신호를 넘기고 끊긴 그레이딩을 앞 단계 순서로 대신하지 않는다', async () => {
+      client.rerank.mockResolvedValue(ambiguous);
+      llmService.chat.mockImplementation(() => {
+        controller.abort(reason);
+        return Promise.reject(new Error('aborted'));
+      });
+      await expect(
+        service.rerankCandidates(
+          params({ mode: 'cross_encoder_llm', signal: controller.signal }),
+        ),
+      ).rejects.toBe(reason);
+      expect(llmService.chat).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        undefined,
+        { signal: controller.signal },
+      );
+    });
+
+    it('끊기지 않은 신호면 실패를 그대로 대신한다', async () => {
+      client.rerank.mockRejectedValue(new Error('down'));
+      const res = await service.rerankCandidates(
+        params({ signal: controller.signal }),
+      );
+      expect(res.diagnostics.error).toBe('RERANK_ENDPOINT_FAILED');
+    });
+  });
+
+  describe('isRerankFallback', () => {
+    it.each([
+      ['RERANK_CONFIG_INVALID', true],
+      ['RERANK_ENDPOINT_FAILED', true],
+      ['RERANK_NO_VALID_RESULTS', true],
+      ['RERANK_LLM_GRADING_FAILED', false],
+      [null, false],
+    ])('%s → %s', (error, expected) => {
+      expect(isRerankFallback({ error })).toBe(expected);
     });
   });
 });

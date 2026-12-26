@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI-API"
 title: "절차집 — API 요청 · 응답 · 에러"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-UI"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-UI"]
 area: "CLE-SOP"
-content_hash: "94057594500a6c2aafe53b09ed048f7687e38c8163bafd42073c13bd4e066603"
+content_hash: "3520b4e30e6a4295e405128cb620f67a478cdfcf4752a715c279cdbded865d71"
 read_as: "approved_fallback"
-task: "CLE-T-SQXE4V"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "867f8f023a20b175b147c18c7c6322b0c0cfd49818f11ab543dc6b7b66fe5641"
-etag: "sha256-4a805c1d789e98128ca4728be988196c23657f930ab418e9f23d9ad2907c3d1e"
+mirror_sha256: "875da99e8e97ca53e74db9623e9f55d7a700a8232b6f17c295346826bd9f8e75"
+etag: "sha256-0bf4b20e79105120bfa6609f03ddc18eeced55c3732b297f90c3c09d50cfc21f"
 ---
 ## 개요
 
@@ -70,7 +70,7 @@ etag: "sha256-4a805c1d789e98128ca4728be988196c23657f930ab418e9f23d9ad2907c3d1e"
 {
   "id": "…", "name": "CS 절차", "description": null, "templateKey": "cafe24-cs-standard",
   "draft": { "definition": { "formatVersion": 1 }, "revision": 7 },
-  "latestVersion": { "version": 3, "versionId": "…", "approvedAt": "…", "approvedBy": { "id": "…", "name": "…" }, "services": ["cafe24"], "warningCount": 2, "embeddingModel": "…", "needsReapproval": false },
+  "latestVersion": { "version": 3, "versionId": "…", "approvedAt": "…", "approvedBy": { "id": "…", "name": "…" }, "services": ["cafe24"], "warningCount": 2, "embeddingModel": "…", "needsReapproval": false, "usesKnowledgeBase": false },
   "hasUnapprovedChanges": true,
   "embeddingConfigured": true,
   "createdAt": "…", "updatedAt": "…", "updatedBy": { "id": "…", "name": "…" }
@@ -80,6 +80,7 @@ etag: "sha256-4a805c1d789e98128ca4728be988196c23657f930ab418e9f23d9ad2907c3d1e"
 - 승인 버전이 없으면 `latestVersion` 은 `null` 이다.
 - `embeddingConfigured` 는 워크스페이스에 기본 임베딩 설정이 있으면 `true` 다.
 - `latestVersion.needsReapproval` 은 그 버전의 임베딩 설정 ID · 모델이 지금 기본 임베딩 설정과 다르면 `true` 다. 기본 임베딩 설정이 없으면 `false` 다. 그때 화면은 승인 대화상자의 설정 안내로 알린다.
+- `latestVersion.usesKnowledgeBase` 는 그 버전에 [지식 저장소에서 찾는 계약](CLE-SOP-BOOK-SCHEMA.md#안내-문서-검색-계약의-출처-source)이 있으면 `true` 다. 노드 설정 화면이 [지식 저장소 묶음](../CLE-NODE-AI/CLE-NODE-SOP-KB.md#설정-화면)을 보일지 정할 때 쓴다.
 - 저장 · 가져오기 · 불러오기 응답은 상세에 `check`(검증 결과)를 더한다. 검증 응답은 검증 결과 하나다([승인 검증 「결과 형식」](CLE-SOP-BOOK-CHECK.md#결과-형식)).
 - 절차집 목록은 [페이지 목록](../CLE-API/CLE-API-CONV-RESP.md#52-목록-응답) `{ data: [...], pagination }` 이고 [offset 방식](../CLE-API/CLE-API-CONV-RESP.md#81-offset-방식-기본)으로 나눈다. 항목은 상세에서 `draft` 와 `embeddingConfigured` 를 뺀 모양이다.
 - 버전 목록도 페이지 목록이다. 정렬 허용 목록과 기본 정렬 컬럼은 `version` 이다. 항목은 `{ version, versionId, approvedAt, approvedBy, note, services, warningCount, embeddingModel }` 다. 버전 하나는 여기에 `definition` · `warnings` 를 더한다. 실행용 컴파일 결과와 개념 · 진입 절차 · 안내 문서 임베딩 벡터는 API 로 내보내지 않는다.

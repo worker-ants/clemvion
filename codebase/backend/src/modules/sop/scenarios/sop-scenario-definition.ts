@@ -22,6 +22,8 @@ export const SOP_SCENARIO_LIMITS = {
   toolValues: 10,
   /** 목록 값 하나의 행 */
   toolRows: 50,
+  /** 지식 저장소 검색 값 하나의 문서 */
+  toolDocuments: 10,
   /** JSON 으로 적은 정의의 UTF-8 바이트 */
   definitionBytes: 65_536,
 } as const;
@@ -53,6 +55,15 @@ const toolValueSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('guides'),
     guideIds: z.array(z.string().min(1)),
+  }),
+  /** 지식 저장소에서 찾는 계약의 값. 빈 목록은 찾은 문서가 없는 검색이다. */
+  z.strictObject({
+    kind: z.literal('documents'),
+    documents: z
+      .array(
+        z.strictObject({ title: z.string().min(1), body: z.string().min(1) }),
+      )
+      .max(SOP_SCENARIO_LIMITS.toolDocuments),
   }),
   z.strictObject({
     kind: z.literal('failure'),

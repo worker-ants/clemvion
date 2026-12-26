@@ -126,9 +126,14 @@ export function EventLine({ t, event }: { t: TFunction; event: SopTraceEvent }) 
     case "knowledge":
       if (d.mode === "search") {
         const results = Array.isArray(d.results) ? d.results : [];
+        // 지식 저장소에서 찾은 이벤트에만 저장소가 실린다. 이름을 모르면 ID 를 보인다.
+        const base = d.knowledgeBase ? rec(d.knowledgeBase) : null;
+        // 한 문서의 청크가 여럿이면 문서 이름을 한 번만 적는다.
+        const titles = [...new Set(results.map((item) => s(rec(item).title)).filter(Boolean))];
         return (
-          <Line label={t("editor.sopTrace.event.knowledgeSearch")}>
+          <Line label={t(base ? "editor.sopTrace.event.knowledgeBaseSearch" : "editor.sopTrace.event.knowledgeSearch")}>
             {s(d.toolId)}
+            {base && ` · ${s(base.name ?? base.id)}`}
             {d.ok === false ? (
               <>
                 {` · ${t("editor.sopTrace.failed")}`}
@@ -137,6 +142,7 @@ export function EventLine({ t, event }: { t: TFunction; event: SopTraceEvent }) 
             ) : (
               ` · ${t("editor.sopTrace.count", { count: results.length })}`
             )}
+            {titles.length > 0 && <span className={muted}> ({titles.join(", ")})</span>}
           </Line>
         );
       }

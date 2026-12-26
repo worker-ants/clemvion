@@ -54,12 +54,13 @@ describe("stableConfigKey", () => {
 });
 
 describe("BACKEND_ONLY_GRAPH_WARNING_RULE_IDS", () => {
-  it("도구 예산 경고와 SOP 네 규칙을 담는다", () => {
+  it("도구 예산 경고와 SOP 에이전트 규칙을 담는다", () => {
     expect([...BACKEND_ONLY_GRAPH_WARNING_RULE_IDS].sort()).toEqual([
       "ai_agent:tool-payload-budget",
       "sop_agent:book-not-approved",
       "sop_agent:connection-missing",
       "sop_agent:connection-permission",
+      "sop_agent:knowledge-base-missing",
       "sop_agent:member-source-mismatch",
     ]);
     // 로컬 평가와 겹치는 규칙은 담지 않는다.

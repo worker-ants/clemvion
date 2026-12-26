@@ -15,6 +15,7 @@ import {
 const BOOK_ID = '11111111-1111-4111-8111-111111111111';
 const INTEGRATION_ID = '22222222-2222-4222-8222-222222222222';
 const LLM_ID = '33333333-3333-4333-8333-333333333333';
+const KNOWLEDGE_BASE_ID = '44444444-4444-4444-8444-444444444444';
 
 describe('SOP 에이전트 노드 등록 (CLE-NODE-SOP 「노드 등록」)', () => {
   it('AI 카테고리의 sop_agent 로 영문 표시 이름 · 부제를 단다', () => {
@@ -99,6 +100,15 @@ describe('SOP 에이전트 설정 스키마 (CLE-NODE-SOP-CONFIG 「설정 필�
     });
   });
 
+  it('점수 하한의 기본값은 0.7 이고 지식 저장소에는 기본값이 없다 (REQ-SOPNODE-050)', () => {
+    const parsed = sopAgentNodeConfigSchema.parse({});
+    expect(parsed.ragThreshold).toBe(0.7);
+    expect(parsed).not.toHaveProperty('knowledgeBaseId');
+    expect(sopAgentNodeConfigSchema.parse({ ragThreshold: 0 })).toMatchObject({
+      ragThreshold: 0,
+    });
+  });
+
   it('켜고 끄는 설정 둘의 기본값은 꺼짐이다 (REQ-SOPNODE-044)', () => {
     expect(sopAgentNodeConfigSchema.parse({})).toMatchObject({
       outOfScopePort: false,
@@ -169,6 +179,8 @@ describe('SOP 에이전트 설정 스키마 (CLE-NODE-SOP-CONFIG 「설정 필�
         maxTransitionsPerTurn: 50,
         maxTurns: 0,
         toolTimeoutSec: 5,
+        knowledgeBaseId: KNOWLEDGE_BASE_ID,
+        ragThreshold: 0,
       }),
     ).toEqual([]);
   });
@@ -181,6 +193,7 @@ describe('SOP 에이전트 설정 스키마 (CLE-NODE-SOP-CONFIG 「설정 필�
         procedureBookId: '',
         llmConfigId: null,
         connections: { cafe24: null },
+        knowledgeBaseId: '',
       }),
     ).toEqual([]);
   });
@@ -194,6 +207,9 @@ describe('SOP 에이전트 설정 스키마 (CLE-NODE-SOP-CONFIG 「설정 필�
     ['toolTimeoutSec', 4],
     ['toolTimeoutSec', 121],
     ['toolTimeoutSec', '30'],
+    ['ragThreshold', -0.1],
+    ['ragThreshold', 1.1],
+    ['ragThreshold', '0.7'],
   ])('%s=%p 는 범위 밖이라 거부한다 (REQ-SOPNODE-007)', (field, value) => {
     const issues = collectSopAgentConfigIssues({ [field]: value });
     expect(issues.map((i) => i.field)).toEqual([`config.${field}`]);
@@ -211,7 +227,12 @@ describe('SOP 에이전트 설정 스키마 (CLE-NODE-SOP-CONFIG 「설정 필�
     expect(issues.map((i) => i.field)).toEqual(['config.connections']);
   });
 
-  it.each(['procedureBookId', 'llmConfigId', 'replyLlmConfigId'])(
+  it.each([
+    'procedureBookId',
+    'llmConfigId',
+    'replyLlmConfigId',
+    'knowledgeBaseId',
+  ])(
     '%s 에 UUID 모양이 아닌 문자열이나 문자열이 아닌 값이 오면 거부한다',
     (field) => {
       expect(
@@ -230,6 +251,7 @@ describe('SOP 에이전트 설정 스키마 (CLE-NODE-SOP-CONFIG 「설정 필�
     ['procedureBookName', '{{ $vars.bookName }}'],
     ['llmConfigId', '{{ $vars.llm }}'],
     ['replyLlmConfigId', '{{ $vars.llm }}'],
+    ['knowledgeBaseId', '{{ $vars.kb }}'],
   ])('%s 의 표현식은 받지 않는다 (REQ-SOPNODE-008)', (field, value) => {
     const issues = collectSopAgentConfigIssues({ [field]: value });
     expect(issues.map((i) => i.field)).toEqual([`config.${field}`]);

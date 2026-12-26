@@ -20,6 +20,10 @@ import {
  * - 패널에서 그 연결을 바꾸면 `변경 저장` 전이어도 연결 칸 경고를 숨긴다.
  * - 저장 응답의 `graphWarnings` 로 목록을 바꾼다. AI 에이전트 노드의 도구 예산 경고도 같은 길로 보인다(CLE-T-J89K3F).
  *
+ * 지식 저장소 묶음(CLE-NODE-SOP-CONFIG 「설정 화면」, NERV Task CLE-T-DJKTQ3):
+ * - 절차집의 최신 승인 버전에 지식 저장소에서 찾는 계약이 있을 때만 보인다.
+ * - 저장소를 고르고 임계값을 0 으로 낮춰 저장하면 고른 값이 그대로 저장 요청에 실린다.
+ *
  * mock 응답으로 구성하며 실제 backend 에 연결하지 않는다.
  */
 
@@ -27,6 +31,7 @@ const WORKFLOW_ID = "wf-sop-agent-config";
 const TRIGGER_LABEL = "Manual Trigger";
 const APPROVED_BOOK = "Cafe24 CS 표준";
 const DRAFT_BOOK = "반품 초안";
+const KNOWLEDGE_BOOK = "사용법 안내";
 const CAFE24_INTEGRATION = "우리 쇼핑몰";
 
 const json = (data: unknown) => ({
@@ -66,6 +71,7 @@ const BOOKS = [
       warningCount: 0,
       embeddingModel: null,
       needsReapproval: false,
+      usesKnowledgeBase: false,
     },
   },
   {
@@ -77,6 +83,30 @@ const BOOKS = [
     updatedAt: "2026-12-03T00:00:00.000Z",
     latestVersion: null,
   },
+  {
+    id: "book-knowledge",
+    workspaceId: WORKSPACE.id,
+    name: KNOWLEDGE_BOOK,
+    description: null,
+    createdAt: "2026-12-04T00:00:00.000Z",
+    updatedAt: "2026-12-04T00:00:00.000Z",
+    latestVersion: {
+      version: 1,
+      versionId: "book-knowledge-v1",
+      approvedAt: "2026-12-04T00:00:00.000Z",
+      approvedBy: { id: USER.id, name: USER.name },
+      services: [],
+      warningCount: 0,
+      embeddingModel: null,
+      needsReapproval: false,
+      usesKnowledgeBase: true,
+    },
+  },
+];
+
+const KNOWLEDGE_BASES = [
+  { id: "kb-manual", name: "제품 설명서" },
+  { id: "kb-policy", name: "운영 정책" },
 ];
 
 const CAFE24 = {
@@ -272,6 +302,9 @@ async function mockEditor(
     );
     return route.fulfill(paged(serviceType === "cafe24" ? [CAFE24] : []));
   });
+  await page.route(/\/api\/knowledge-bases(\?|$)/, (route) =>
+    route.fulfill(paged(KNOWLEDGE_BASES)),
+  );
   await page.route(/\/api\/model-configs(\?|$)/, (route) =>
     route.fulfill(paged([])),
   );
@@ -465,5 +498,82 @@ test.describe("SOP 에이전트 노드의 백엔드 전용 그래프 경고", ()
     await saveButton.click();
     await expect.poll(() => saveCount).toBe(2);
     await expect(badge).toHaveCount(0);
+  });
+});
+
+test.describe("SOP 에이전트 노드의 지식 저장소 묶음", () => {
+  test("지식 저장소에서 찾는 절차집을 고르면 저장소 칸이 보이고 고른 저장소와 임계값을 저장한다", async ({
+    page,
+  }) => {
+    await mockAuth(page);
+    await mockEditor(page, {
+      nodes: [TRIGGER_NODE, SAVED_SOP_NODE],
+      graphWarnings: [
+        {
+          ruleId: "sop_agent:knowledge-base-missing",
+          severity: "warning",
+          nodeId: SOP_NODE_ID,
+          message: "Select a knowledge base for this node to search.",
+        },
+      ],
+    });
+    let savedConfig: Record<string, unknown> | undefined;
+    await page.route(`**/api/workflows/${WORKFLOW_ID}/save`, (route) => {
+      const body = route.request().postDataJSON() as {
+        nodes: { id: string; config: Record<string, unknown> }[];
+      };
+      savedConfig = body.nodes.find((n) => n.id === SOP_NODE_ID)?.config;
+      return route.fulfill(
+        json({
+          workflow: { id: WORKFLOW_ID, name: "SOP agent config e2e" },
+          nodes: [],
+          edges: [],
+          graphWarnings: [],
+        }),
+      );
+    });
+
+    await page.goto(`/w/${WORKSPACE.slug}/workflows/${WORKFLOW_ID}`);
+    const node = page
+      .locator(".react-flow__node")
+      .filter({ hasText: SOP_NODE_LABEL });
+    await expect(node).toHaveCount(1, { timeout: PAGE_READY_TIMEOUT });
+    const badge = node.getByTestId("graph-warning-badge");
+    await badge.hover();
+    await expect(page.getByRole("tooltip")).toContainText(
+      "이 노드가 찾아볼 지식 저장소를 골라 주세요.",
+    );
+
+    // 지식 저장소를 쓰지 않는 절차집에서는 묶음이 보이지 않는다.
+    await node.click();
+    const bookSelect = page.getByRole("combobox", {
+      name: "절차집",
+      exact: true,
+    });
+    await expect(bookSelect).toHaveValue("book-approved");
+    const kbSelect = page.getByRole("combobox", {
+      name: "지식 저장소",
+      exact: true,
+    });
+    await expect(kbSelect).toHaveCount(0);
+
+    await bookSelect.selectOption({ label: KNOWLEDGE_BOOK });
+    await expect(kbSelect).toHaveValue("");
+    await kbSelect.selectOption({ label: "제품 설명서" });
+    const threshold = page.getByRole("spinbutton", {
+      name: "유사도 임계값",
+      exact: true,
+    });
+    await expect(threshold).toHaveValue("0.7");
+    await threshold.fill("0");
+
+    await page.getByRole("button", { name: "변경 저장" }).click();
+    await expect(badge).toHaveCount(0);
+    await page.getByRole("button", { name: "저장", exact: true }).click();
+    await expect.poll(() => savedConfig).toMatchObject({
+      procedureBookId: "book-knowledge",
+      knowledgeBaseId: "kb-manual",
+      ragThreshold: 0,
+    });
   });
 });

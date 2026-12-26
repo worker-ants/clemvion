@@ -3,6 +3,7 @@
  * 근거: NERV `CLE-SOP-TURN-RESIL` 「모듈 경계」, `CLE-SOP-TURN-LLM` 「연산」, `CLE-SOP-TOOL-IFACE` 「호출 인터페이스」.
  */
 import type { CompiledProcedureBook } from '../book';
+import type { SopKnowledgeBaseChoice } from '../sop-connections';
 import type {
   SopCallArg,
   SopConnections,
@@ -212,6 +213,8 @@ export interface SopToolCall {
     source: { service: 'cafe24'; mallId: string } | null;
   } | null;
   connections: SopConnections;
+  /** 노드가 고른 지식 저장소와 점수 하한. 고르지 않았으면 null 이다. */
+  knowledgeBase: SopKnowledgeBaseChoice | null;
   dryRun: boolean;
   signal: AbortSignal;
   actionKey?: {

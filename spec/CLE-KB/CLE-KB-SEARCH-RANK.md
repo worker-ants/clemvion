@@ -2,19 +2,19 @@
 id: "CLE-KB-SEARCH-RANK"
 title: "RAG 검색 — 유사도 검색 · 리랭킹 · 점수 컷"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-SEARCH"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-SEARCH"]
 area: "CLE-KB"
-content_hash: "90d88e3dc407ebae491615a8bb3505dbe8edd8f41cccf55a1343ad4b8fd4672d"
+content_hash: "0377ad94cf6c73b9c5880646082792a3464400e226a6b8d493282de1a550c325"
 read_as: "approved_fallback"
-task: "CLE-T-55J6ZX"
+task: "CLE-T-DJKTQ3"
 source_paths: []
-mirror_sha256: "bae29266f1355ed8e54f2258d4ffe1f60047da3ec605645e85d700dbf74052d4"
-etag: "sha256-203e51164b77ec82a92d507639bc58e234f30ebde00f3baa7e18e7fb7ed3c085"
+mirror_sha256: "eb2f1a8c8ad74c25cbbc2eae81d8f95cf1db3af0c9232c00aaf48fa4fc00531e"
+etag: "sha256-a4d8db04c8ca5fcfcb41b82e042cd6502596fa67d709a489045eeefa9cd320e1"
 ---
 ## 개요
 
@@ -136,11 +136,11 @@ flowchart TD
 
 ### 적용 범위
 
-리랭킹은 `RagSearchService` 가 지식 저장소 하나로 불린 경로(지식 저장소 도구 `KbToolProvider`)에만 적용한다. 여러 지식 저장소를 인자로 받는 디버그 경로는 코사인 점수로 병합한 뒤 동적 점수 컷만 적용하고 리랭킹은 하지 않는다. 지식 저장소 하나가 RAG 의 정상 경로라서 이 범위로 충분하다고 봤다. 여러 지식 저장소 리랭킹은 [남은 과제](CLE-KB-SEARCH.md#남은-과제) 다.
+리랭킹은 `RagSearchService` 가 지식 저장소 하나로 불린 경로(지식 저장소 도구 `KbToolProvider` 와 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-SERVICE-KB.md))에만 적용한다. 여러 지식 저장소를 인자로 받는 디버그 경로는 코사인 점수로 병합한 뒤 동적 점수 컷만 적용하고 리랭킹은 하지 않는다. 지식 저장소 하나가 RAG 의 정상 경로라서 이 범위로 충분하다고 봤다. 여러 지식 저장소 리랭킹은 [남은 과제](CLE-KB-SEARCH.md#남은-과제) 다.
 
 ### 실패 처리
 
-리랭킹 경로는 어떤 실패에도 예외를 던지지 않는다. 설정 해석 실패, 엔드포인트 실패, 유효 결과 없음이면 원래 코사인 점수 순으로 강등한 뒤 같은 동적 점수 컷을 적용한다. 진단 `rerank.error` 에 코드를 남긴다. 그레이딩만 실패하면 cross-encoder 결과를 유지한다. 코드별 처리는 [에러 처리](CLE-KB-SEARCH-TOOL.md#에러-처리) 표에 있다.
+리랭킹 경로는 어떤 실패에도 예외를 던지지 않는다. 설정 해석 실패, 엔드포인트 실패, 유효 결과 없음이면 원래 코사인 점수 순으로 강등한 뒤 같은 동적 점수 컷을 적용한다. 진단 `rerank.error` 에 코드를 남긴다. 그레이딩만 실패하면 cross-encoder 결과를 유지한다. 코드별 처리는 [에러 처리](CLE-KB-SEARCH-TOOL.md#에러-처리) 표에 있다. 강등한 결과에는 점수 임계를 적용하지 않는다. SOP 도구 실행기는 강등한 결과를 노드의 점수 하한으로 다시 거른다([점수 하한](../CLE-SOP/CLE-SOP-TOOL-SERVICE-KB.md#점수-하한)).
 
 ## 동적 점수 컷
 

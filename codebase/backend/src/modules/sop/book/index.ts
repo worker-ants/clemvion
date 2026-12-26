@@ -14,6 +14,7 @@ export {
   type ProcedureBookDefinition,
   type ProcedureBookDefinitionInput,
   procedureBookDefinitionSchema,
+  searchesKnowledgeBase,
   type ProcedureBookGuide,
   type ProcedureBookNeed,
   type ProcedureBookOntology,
