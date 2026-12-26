@@ -50,7 +50,7 @@ const ANY_VALUE = {
 
 /** 승인할 action 의 입력값 하나 */
 export class SopApprovalRequestParamDto implements SopApprovalActionParam {
-  @ApiProperty({ example: 'reason' })
+  @ApiProperty({ description: '입력값 이름', example: 'reason' })
   name: string;
 
   @ApiProperty({ description: '표시 이름', example: '취소 사유' })
@@ -80,7 +80,10 @@ export class SopApprovalRequestCheckDto implements SopActionCheck {
   @ApiProperty({ description: '검증한 대상', example: 'reason' })
   target: string;
 
-  @ApiProperty({ enum: CHECK_VERDICTS })
+  @ApiProperty({
+    enum: CHECK_VERDICTS,
+    description: '검증 결과. undecidable 은 판단하지 못했다는 뜻',
+  })
   verdict: SopActionCheck['verdict'];
 
   @ApiProperty({ description: '그렇게 본 까닭' })
@@ -89,13 +92,16 @@ export class SopApprovalRequestCheckDto implements SopActionCheck {
 
 /** 고객이 확정한 action 의 사본 */
 export class SopApprovalRequestActionDto implements SopApprovalActionCopy {
-  @ApiProperty({ example: 'cancel_order' })
+  @ApiProperty({ description: '절차 ID', example: 'cancel_order' })
   procedureId: string;
 
   @ApiProperty({ description: '절차 이름', example: '주문 취소' })
   procedureLabel: string;
 
-  @ApiProperty({ example: 'cancel_order_api' })
+  @ApiProperty({
+    description: '도구 계약 ID',
+    example: 'cancel_order_api',
+  })
   toolContractId: string;
 
   @ApiProperty({ description: '도구 이름', example: '주문 취소 접수' })
@@ -112,10 +118,16 @@ export class SopApprovalRequestActionDto implements SopApprovalActionCopy {
   })
   api: string | null;
 
-  @ApiProperty({ type: () => [SopApprovalRequestParamDto] })
+  @ApiProperty({
+    type: () => [SopApprovalRequestParamDto],
+    description: '고객이 확정한 입력값',
+  })
   params: SopApprovalRequestParamDto[];
 
-  @ApiProperty({ type: () => [SopApprovalRequestCheckDto] })
+  @ApiProperty({
+    type: () => [SopApprovalRequestCheckDto],
+    description: '고객이 확정하기 전에 한 검증의 결과',
+  })
   checks: SopApprovalRequestCheckDto[];
 }
 
@@ -124,7 +136,10 @@ export class SopApprovalRequestDto {
   @ApiProperty({ format: 'uuid', description: '승인 요청 UUID' })
   id: string;
 
-  @ApiProperty({ enum: SOP_APPROVAL_STATUSES })
+  @ApiProperty({
+    enum: SOP_APPROVAL_STATUSES,
+    description: '승인 요청의 상태',
+  })
   status: SopApprovalStatus;
 
   @ApiProperty({
@@ -189,7 +204,10 @@ export class SopApprovalRequestDto {
   })
   dryRun: boolean;
 
-  @ApiProperty({ type: () => SopApprovalRequestActionDto })
+  @ApiProperty({
+    type: () => SopApprovalRequestActionDto,
+    description: '고객이 확정한 action',
+  })
   action: SopApprovalRequestActionDto;
 
   @ApiProperty({ format: 'uuid', description: '워크플로우 UUID' })

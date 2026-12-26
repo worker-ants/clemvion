@@ -12,7 +12,10 @@ export type SopApprovalDecideAction =
 // 근거: NERV `CLE-SOP-APPROVAL-DATA` 「API」. 글은 다듬지 않는다. 고객 안내는 적은 그대로 고객에게 간다.
 /** 고객 요청 승인의 결정 */
 export class DecideSopApprovalRequestDto {
-  @ApiProperty({ enum: SOP_APPROVAL_DECIDE_ACTIONS })
+  @ApiProperty({
+    enum: SOP_APPROVAL_DECIDE_ACTIONS,
+    description: '승인할지 거절할지',
+  })
   @IsIn(SOP_APPROVAL_DECIDE_ACTIONS)
   decision: SopApprovalDecideAction;
 
