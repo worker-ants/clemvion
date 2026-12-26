@@ -59,6 +59,9 @@ function roleOf(turn: ConversationTurn): "user" | "assistant" {
  * SOP 에이전트가 범위 밖 메시지를 모아 넘기면 줄바꿈으로 이은 글이 한 번 더 있다. 고객은 한 번만 말했으므로
  * 화면에는 그리지 않는다. 바로 앞이 다른 노드가 받은 고객 메시지일 때만 본다. 그 사이에 답이 있으면 고객이 다시
  * 말한 것이다.
+ *
+ * 에디터의 실행 화면은 같은 메시지를 `frontend/src/lib/conversation/append-stored-messages.ts` 의
+ * `carriedMessageEnd` 가 가린다. 판정을 바꾸면 그쪽도 본다.
  */
 function repeatsCustomerMessages(turn: DisplayMessage, shown: DisplayMessage[]): boolean {
   if (turn.source !== "ai_user" || turn.nodeId === undefined || shown.at(-1)?.role !== "user") return false;

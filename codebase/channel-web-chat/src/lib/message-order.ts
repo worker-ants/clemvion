@@ -67,7 +67,10 @@ function hasUnknownOrder(messages: DisplayMessage[]): boolean {
   return messages.some((m) => isFromThread(m) && m.at === undefined);
 }
 
-/** 시각이 같거나 앞선 마지막 메시지 바로 뒤에 넣는다. 앞선 메시지가 없으면 맨 앞이다. */
+/**
+ * 시각이 같거나 앞선 마지막 메시지 바로 뒤에 넣는다. 앞선 메시지가 없으면 맨 앞이다. 시각이 없는 표시물은 자리를
+ * 정할 수 없어 뺀다.
+ */
 function insertByTime(messages: DisplayMessage[], display: DisplayMessage): DisplayMessage[] {
   const { at } = display;
   if (at === undefined) return messages;

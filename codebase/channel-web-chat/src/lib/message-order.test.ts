@@ -38,6 +38,9 @@ describe("addDisplayMessage — 표시물의 자리", () => {
     expect(names(addDisplayMessage(once, display("표", 21)))).toEqual(["q1", "[표]", "[표]"]);
     expect(names(addDisplayMessage(once, display("차트", 20, "chart")))).toEqual(["q1", "[표]", "[차트]"]);
   });
+  it("가장 늦은 메시지와 시각이 같으면 시각이 없는 말풍선 뒤에 붙인다", () => {
+    expect(names(addDisplayMessage([bot("답", 10), optimistic("질문")], display("표", 10)))).toEqual(["답", "질문", "[표]"]);
+  });
   it("스레드 항목 하나라도 시각을 모르면 그리지 않는다", () => {
     const thread = [user("q1", 10), bot("a1")];
     expect(addDisplayMessage(thread, display("표", 20))).toBe(thread);
@@ -89,6 +92,13 @@ describe("isAnswerShown — 다시 온 답", () => {
     ["시각을 모른다", { text: "a1", nodeId: "sop", at: undefined }],
   ])("%s → 새 답이다", (_name, answer) => {
     expect(isAnswerShown(thread, answer)).toBe(false);
+  });
+  it("마지막이 고객 메시지면 글과 노드가 같아도 새 답이다", () => {
+    expect(isAnswerShown([user("네", 10)], { text: "네", nodeId: "sop", at: 11 })).toBe(false);
+  });
+  it("노드를 모르는 마지막 답은 노드를 모르는 새 답과 같다고 보지 않는다", () => {
+    const unknown: DisplayMessage = { role: "assistant", text: "a1", source: "ai_assistant", at: 20 };
+    expect(isAnswerShown([unknown], { text: "a1", at: 21 })).toBe(false);
   });
   it("고객이 새로 보낸 뒤 온 같은 글은 새 답이다", () => {
     expect(isAnswerShown([...thread, optimistic("q1")], { text: "a1", nodeId: "sop", at: 40 })).toBe(false);

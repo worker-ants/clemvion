@@ -258,6 +258,9 @@ const isInjectedMessage = (message: RawMessage) => message.source === "injected"
  * -1 을 돌려준다. 앞 노드는 아직 처리하지 못한 고객 메시지들을 줄바꿈으로 이어 다음 노드의 첫 메시지로 넘긴다
  * (CLE-NODE-SOP-CARRY 「첫 턴」). 화면의 뒤쪽 고객 메시지를 같은 방법으로 이어 견준다. 마지막 고객 메시지에 이미
  * 답했으면 넘길 메시지가 없으므로 고객이 같은 말을 다시 한 것으로 본다.
+ *
+ * 웹채팅 위젯은 같은 메시지를 `channel-web-chat/src/lib/conversation.ts` 의 `repeatsCustomerMessages` 가 가린다.
+ * 판정을 바꾸면 그쪽도 본다.
  */
 function carriedMessageEnd(
   prev: readonly ConversationItem[],
