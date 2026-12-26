@@ -69,7 +69,7 @@ export class BackgroundRunNodeExecutionDto {
   // 근거: [응답 자격 증명 마스킹 「내부 읽기 경로」](CLE-API-EGRESS-SURFACE#35-내부-읽기-경로)
   @ApiProperty({
     description:
-      '에러 정보. 자격증명으로 판별된 값은 마스킹되어 반환된다(DB 원문과 다를 수 있음) — 실행 상세의 `nodeExecutions[].error` 와 같은 관문.',
+      '에러 정보. 자격증명으로 판별된 값은 마스킹되어 반환된다(DB 원문과 다를 수 있음) — 실행 상세의 `nodeExecutions[].error` 와 같은 관문. 입력을 기다려야 해서 본문을 끝낸 노드는 `status` 가 `skipped` 이고 여기에 사유가 있다(`code: BACKGROUND_BODY_INPUT_WAIT`).',
     type: 'object',
     additionalProperties: true,
     nullable: true,

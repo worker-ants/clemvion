@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { In } from 'typeorm';
 import { AiTurnOrchestrator } from './ai-turn-orchestrator.service';
+import { latestRowInCall } from './utils/node-execution-rows';
 import { ExecutionCancelledError } from './workflow-errors';
 import type { AiTurnEngineDriver } from './engine-driver.interface';
 import { NodeHandlerRegistry } from '../../nodes/core/node-handler.registry';
@@ -1316,6 +1317,18 @@ describe('AiTurnOrchestrator', () => {
       message: MESSAGE,
       resumeFields: { carriedOver: true, note: '더할 값' },
     };
+
+    it('서브 워크플로우 안이면 같은 호출이 만든 대기 행만 찾는다', async () => {
+      register();
+
+      await enter(undefined, undefined, { parentNodeExecutionId: 'ne-call' });
+
+      expect(mockNodeExecutionRepo.findOne).toHaveBeenCalledWith(
+        latestRowInCall(executionId, 'node-talk', {
+          parentNodeExecutionId: 'ne-call',
+        }),
+      );
+    });
 
     it('대화를 먼저 저장하고 대기에 들어가지 않은 채 턴을 한 번 돌린 뒤 대기한다', async () => {
       register();

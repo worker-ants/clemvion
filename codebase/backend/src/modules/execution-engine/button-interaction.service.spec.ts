@@ -6,6 +6,7 @@ import {
   type ButtonClickPayload,
   type StructuredInteraction,
 } from './button-interaction.service';
+import { latestRowInCall } from './utils/node-execution-rows';
 import type { NodeHandlerOutput } from '../../nodes/core/node-handler.interface';
 import { ExecutionContextService } from './context/execution-context.service';
 import { ConversationThreadService } from './conversation-thread/conversation-thread.service';
@@ -15,7 +16,10 @@ import {
   Execution,
   ExecutionStatus,
 } from '../executions/entities/execution.entity';
-import { NodeExecutionStatus } from '../node-executions/entities/node-execution.entity';
+import {
+  NodeExecution,
+  NodeExecutionStatus,
+} from '../node-executions/entities/node-execution.entity';
 import { Node, NodeCategory } from '../nodes/entities/node.entity';
 import type { ExecutionContext } from '../../nodes/core/node-handler.interface';
 import type { ButtonConfig } from '../../nodes/presentation/_shared/button.types';
@@ -132,6 +136,26 @@ describe('ButtonInteractionService', () => {
   // waitForButtonInteraction — park (release) 경로
   // ──────────────────────────────────────────────────────────────────────────
   describe('waitForButtonInteraction', () => {
+    it('서브 워크플로우 안이면 같은 호출이 만든 대기 행만 찾는다', async () => {
+      const nodeId = 'node-btn-in-call';
+      const ctx = seedButtonContext(nodeId, {
+        buttons: [{ id: 'b1', type: 'port', label: 'B1' }],
+      });
+      ctx.parentNodeExecutionId = 'ne-call';
+
+      await service.waitForButtonInteraction(
+        makeExecution(),
+        execId,
+        makeButtonNode(nodeId),
+        ctx,
+        [],
+      );
+
+      expect(mockNodeExecutionRepository.findOne).toHaveBeenCalledWith(
+        latestRowInCall(execId, nodeId, { parentNodeExecutionId: 'ne-call' }),
+      );
+    });
+
     it('PARK_RELEASED 반환 + WAITING 전이(driver) + buttons emit (buttonConfig 동봉)', async () => {
       const nodeId = 'node-btn-park';
       const buttonConfig: ButtonConfig = {
@@ -242,13 +266,13 @@ describe('ButtonInteractionService', () => {
         buttons: [{ id: 'approve', type: 'port', label: 'Approve' }],
       };
       const ctx = seedButtonContext(nodeId, buttonConfig);
-      mockNodeExecutionRepository.findOne.mockResolvedValueOnce({
+      const waitingRow = {
         id: 'ne-btn-a',
         nodeId,
         executionId: execId,
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
-      });
+      } as unknown as NodeExecution;
       const appendSpy = jest.spyOn(
         conversationThreadService,
         'appendPresentationInteraction',
@@ -261,6 +285,7 @@ describe('ButtonInteractionService', () => {
         makeButtonNode(nodeId),
         ctx,
         { type: 'button_click', buttonId: 'approve' },
+        waitingRow,
       );
 
       // 두 캐시를 한 번에 쓴다. flat output 에 _selectedPort=approve 로 라우팅 반영.
@@ -318,13 +343,13 @@ describe('ButtonInteractionService', () => {
       };
       const waitingOutput = { type: 'carousel', items: [{ title: 'A' }] };
       const ctx = seedButtonContext(nodeId, buttonConfig, waitingOutput);
-      mockNodeExecutionRepository.findOne.mockResolvedValueOnce({
+      const waitingRow = {
         id: 'ne-btn-shape',
         nodeId,
         executionId: execId,
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
-      });
+      } as unknown as NodeExecution;
 
       await service.processButtonResumeTurn(
         makeExecution(ExecutionStatus.WAITING_FOR_INPUT),
@@ -332,6 +357,7 @@ describe('ButtonInteractionService', () => {
         makeButtonNode(nodeId),
         ctx,
         { type: 'button_click', buttonId: 'approve' },
+        waitingRow,
       );
 
       const structuredOut = ctx.structuredOutputCache[nodeId].output as Record<
@@ -362,13 +388,13 @@ describe('ButtonInteractionService', () => {
         ],
       };
       const ctx = seedButtonContext(nodeId, buttonConfig);
-      mockNodeExecutionRepository.findOne.mockResolvedValueOnce({
+      const waitingRow = {
         id: 'ne-btn-link',
         nodeId,
         executionId: execId,
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
-      });
+      } as unknown as NodeExecution;
       const setNodeSpy = jest.spyOn(contextService, 'setNodeOutputs');
 
       await service.processButtonResumeTurn(
@@ -377,6 +403,7 @@ describe('ButtonInteractionService', () => {
         makeButtonNode(nodeId),
         ctx,
         { type: 'button_click', buttonId: 'go' },
+        waitingRow,
       );
 
       const flatCall = setNodeSpy.mock.calls.find((c) => c[1] === nodeId);
@@ -391,13 +418,13 @@ describe('ButtonInteractionService', () => {
         buttons: [{ id: 'b1', type: 'port', label: 'B1' }],
       };
       const ctx = seedButtonContext(nodeId, buttonConfig);
-      mockNodeExecutionRepository.findOne.mockResolvedValueOnce({
+      const waitingRow = {
         id: 'ne-btn-fb',
         nodeId,
         executionId: execId,
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
-      });
+      } as unknown as NodeExecution;
       const setNodeSpy = jest.spyOn(contextService, 'setNodeOutputs');
 
       await service.processButtonResumeTurn(
@@ -406,6 +433,7 @@ describe('ButtonInteractionService', () => {
         makeButtonNode(nodeId),
         ctx,
         { type: 'something_else' },
+        waitingRow,
       );
 
       const flatCall = setNodeSpy.mock.calls.find((c) => c[1] === nodeId);
@@ -423,13 +451,13 @@ describe('ButtonInteractionService', () => {
       const ctx = seedButtonContext(nodeId, buttonConfig, {
         items: [{ title: 'A' }, { title: 'B' }],
       });
-      mockNodeExecutionRepository.findOne.mockResolvedValueOnce({
+      const waitingRow = {
         id: 'ne-btn-item',
         nodeId,
         executionId: execId,
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
-      });
+      } as unknown as NodeExecution;
       const setNodeSpy = jest.spyOn(contextService, 'setNodeOutputs');
 
       await service.processButtonResumeTurn(
@@ -438,6 +466,7 @@ describe('ButtonInteractionService', () => {
         makeButtonNode(nodeId),
         ctx,
         { type: 'button_click', buttonId: 'pick__item_1' },
+        waitingRow,
       );
 
       const flatCall = setNodeSpy.mock.calls.find((c) => c[1] === nodeId);
@@ -457,13 +486,13 @@ describe('ButtonInteractionService', () => {
         buttons: [{ id: 'b1', type: 'port', label: 'B1' }],
       };
       const ctx = seedButtonContext(nodeId, buttonConfig);
-      mockNodeExecutionRepository.findOne.mockResolvedValueOnce({
+      const waitingRow = {
         id: 'ne-btn-bad',
         nodeId,
         executionId: execId,
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
-      });
+      } as unknown as NodeExecution;
 
       await expect(
         service.processButtonResumeTurn(
@@ -472,6 +501,7 @@ describe('ButtonInteractionService', () => {
           makeButtonNode(nodeId),
           ctx,
           { type: 'button_click', buttonId: 'nope' },
+          waitingRow,
         ),
       ).rejects.toThrow('INVALID_BUTTON_ID');
     });
@@ -488,6 +518,7 @@ describe('ButtonInteractionService', () => {
           makeButtonNode(nodeId),
           ctx,
           { type: 'button_click', buttonId: 'b1' },
+          null,
         ),
       ).rejects.toThrow('MISSING_BUTTON_CONFIG');
     });
@@ -498,13 +529,13 @@ describe('ButtonInteractionService', () => {
         buttons: [{ id: 'b1', type: 'port', label: 'B1' }],
       };
       const ctx = seedButtonContext(nodeId, buttonConfig);
-      mockNodeExecutionRepository.findOne.mockResolvedValueOnce({
+      const waitingRow = {
         id: 'ne-btn-running',
         nodeId,
         executionId: execId,
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
-      });
+      } as unknown as NodeExecution;
 
       await service.processButtonResumeTurn(
         makeExecution(ExecutionStatus.RUNNING),
@@ -512,6 +543,7 @@ describe('ButtonInteractionService', () => {
         makeButtonNode(nodeId),
         ctx,
         { type: 'button_click', buttonId: 'b1' },
+        waitingRow,
       );
 
       // RUNNING→RUNNING assertTransition 회피 — updateExecutionStatus 미호출.
@@ -525,13 +557,13 @@ describe('ButtonInteractionService', () => {
         buttons: [{ id: 'b1', type: 'port', label: 'B1' }],
       };
       const ctx = seedButtonContext(nodeId, buttonConfig);
-      mockNodeExecutionRepository.findOne.mockResolvedValueOnce({
+      const waitingRow = {
         id: 'ne-btn-notrunning',
         nodeId,
         executionId: execId,
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
-      });
+      } as unknown as NodeExecution;
       const statusCalls: unknown[] = [];
       mockDriver.updateExecutionStatus.mockImplementation(
         async (_e: unknown, status: unknown) => {
@@ -546,6 +578,7 @@ describe('ButtonInteractionService', () => {
         makeButtonNode(nodeId),
         ctx,
         { type: 'button_click', buttonId: 'b1' },
+        waitingRow,
       );
 
       expect(statusCalls).toContain(ExecutionStatus.RUNNING);
@@ -557,7 +590,7 @@ describe('ButtonInteractionService', () => {
         buttons: [{ id: 'b1', type: 'port', label: 'B1' }],
       };
       const ctx = seedButtonContext(nodeId, buttonConfig);
-      mockNodeExecutionRepository.findOne.mockResolvedValueOnce(null);
+      const waitingRow = null;
 
       await expect(
         service.processButtonResumeTurn(
@@ -566,6 +599,7 @@ describe('ButtonInteractionService', () => {
           makeButtonNode(nodeId),
           ctx,
           { type: 'button_click', buttonId: 'b1' },
+          waitingRow,
         ),
       ).resolves.toBeUndefined();
 
@@ -621,13 +655,13 @@ describe('ButtonInteractionService', () => {
     it('재claim — NODE_COMPLETED · EXECUTION_RESUMED 없이 짝 행을 CANCELLED 로 마킹하고 취소를 넘긴다', async () => {
       const nodeId = 'node-btn-reclaim-lost';
       const ctx = seedButtonContext(nodeId, buttonConfig);
-      mockNodeExecutionRepository.findOne.mockResolvedValueOnce({
+      const waitingRow = {
         id: 'ne-btn-reclaim-lost',
         nodeId,
         executionId: execId,
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
-      });
+      } as unknown as NodeExecution;
       mockDriver.updateExecutionStatus.mockResolvedValueOnce(false);
       const node = makeButtonNode(nodeId);
 
@@ -637,6 +671,7 @@ describe('ButtonInteractionService', () => {
         node,
         ctx,
         { type: 'button_click', buttonId: 'b1' },
+        waitingRow,
       );
 
       await expect(promise).rejects.toBeInstanceOf(ExecutionCancelledError);

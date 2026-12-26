@@ -26,6 +26,7 @@ import {
 import { turnErrorOutputOf } from '../../nodes/core/turn-error-output';
 import { extractAiTurnErrorPayload } from '../../nodes/ai/shared/llm-error-payload';
 import { ExecutionContextService } from './context/execution-context.service';
+import { latestRowInCall } from './utils/node-execution-rows';
 import type { ResumeState } from './utils/resume-state.schema';
 import type { TransitionOptions } from './state/state-machine';
 import { ExecutionEventEmitter } from './events/execution-event-emitter.service';
@@ -221,10 +222,9 @@ export class AiTurnOrchestrator {
       resumeState.rawConfig = Object.freeze({ ...(node.config ?? {}) });
     }
 
-    const nodeExec = await this.nodeExecutionRepository.findOne({
-      where: { executionId, nodeId: node.id },
-      order: { startedAt: 'DESC' },
-    });
+    const nodeExec = await this.nodeExecutionRepository.findOne(
+      latestRowInCall(executionId, node.id, context),
+    );
 
     // 핸들러가 첫 턴의 입력을 실었으면 대기하지 않고 재개 턴과 같은 길로 한 번 돌린다(CLE-NODE-SOP-CARRY 「첫 턴」).
     const firstTurn = takeFirstTurnInput(resumeState);

@@ -198,7 +198,7 @@ export const EngineErrorCode = {
   WEBCHAT_IDLE_TIMEOUT: 'WEBCHAT_IDLE_TIMEOUT',
   /**
    * Background 본문에서 입력을 기다려야 하는 노드를 만나 본문을 끝낸 경우. 그 노드와 호출 Workflow
-   * 노드의 `NodeExecution.error` 에만 실리고 두 행은 `skipped` 로 닫힌다. 실행 상태는 바꾸지 않는다
+   * 노드의 `NodeExecution.error` 에만 실리고 그 행들은 `skipped` 로 닫힌다. 실행 상태는 바꾸지 않는다
    * ([컨테이너 안 Background 「본문의 입력 대기」](CLE-EXEC-CONTAINER-BG#본문의-입력-대기)).
    */
   BACKGROUND_BODY_INPUT_WAIT: 'BACKGROUND_BODY_INPUT_WAIT',

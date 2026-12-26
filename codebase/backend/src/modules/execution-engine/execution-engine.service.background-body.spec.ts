@@ -1,7 +1,6 @@
 import { ExecutionEngineService } from './execution-engine.service';
 import { NodeHandlerRegistry } from '../../nodes/core/node-handler.registry';
 import { Node, NodeCategory } from '../nodes/entities/node.entity';
-import { Edge } from '../edges/entities/edge.entity';
 import { NodeExecutionStatus } from '../node-executions/entities/node-execution.entity';
 import { ExecutionStatus } from '../executions/entities/execution.entity';
 import {
@@ -17,7 +16,14 @@ import { ForEachHandler } from '../../nodes/logic/foreach/foreach.handler';
 import { BackgroundHandler } from '../../nodes/logic/background/background.handler';
 import { ParallelHandler } from '../../nodes/logic/parallel/parallel.handler';
 import type { BackgroundExecutionJob } from './queues/background-execution.queue';
+import { latestRowInCall } from './utils/node-execution-rows';
 import { mockOutput } from './__test__/mock-output';
+import {
+  type Graph,
+  armGraphs,
+  nodeEventsOf,
+  registerHandler,
+} from './__test-utils__/engine-spec-helpers';
 import { graphEdge, graphNode } from './__test-utils__/graph-fixtures';
 import {
   type EngineServiceHarness,
@@ -34,7 +40,6 @@ import {
 describe('Background 본문의 입력 대기와 서브 워크플로우 호출', () => {
   const SUB_WF = 'sub-wf';
   const MID_WF = 'mid-wf';
-  type Graph = { nodes: Partial<Node>[]; edges: Partial<Edge>[] };
 
   let h: EngineServiceHarness;
   let service: ExecutionEngineService;
@@ -47,24 +52,7 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
     type: string,
     execute: NodeHandler['execute'],
     metadata?: NodeTypeMetadata,
-  ): jest.Mock => {
-    const mock = jest.fn(execute);
-    handlerRegistry.register(
-      type,
-      { validate: () => ({ valid: true, errors: [] }), execute: mock },
-      metadata,
-    );
-    return mock;
-  };
-
-  const armGraphs = (graphs: Record<string, Graph>): void => {
-    h.mockNodeRepo.findBy.mockImplementation(({ workflowId: wf }) =>
-      Promise.resolve(graphs[wf]?.nodes ?? []),
-    );
-    h.mockEdgeRepo.findBy.mockImplementation(({ workflowId: wf }) =>
-      Promise.resolve(graphs[wf]?.edges ?? []),
-    );
-  };
+  ): jest.Mock => registerHandler(handlerRegistry, type, execute, metadata);
 
   /** 부모 실행 행을 그 상태로 둔다. 상태 전이 잠금 mock 도 같은 상태를 읽는다. */
   const armParent = (status: ExecutionStatus): void => {
@@ -193,9 +181,7 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
   };
 
   const nodeEvents = (type: NodeEventType, nodeId: string) =>
-    h.mockWebsocketService.emitNodeEvent.mock.calls
-      .filter((c: unknown[]) => c[1] === nodeId && c[2] === type)
-      .map((c: unknown[]) => c[3] as Record<string, unknown>);
+    nodeEventsOf(h, type, nodeId);
 
   /** 부모 실행 행을 쓰지 않았고 부모의 실행 이벤트도 내지 않았다. */
   const expectParentUntouched = (): void => {
@@ -271,7 +257,7 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
     it.each(WAITING_NODES)(
       '본문의 %s 노드가 기다리면 부모를 바꾸지 않고 본문을 에러 없이 끝낸다',
       async (_label, type) => {
-        armGraphs({
+        armGraphs(h, {
           [workflowId]: {
             nodes: [graphNode('w', type), graphNode('next', 'after')],
             edges: [graphEdge('w', 'out', 'next')],
@@ -292,7 +278,7 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
     );
 
     it('본문이 부른 서브 워크플로우 안에서 기다리면 호출 노드까지 닫고 본문을 에러 없이 끝낸다', async () => {
-      armGraphs({
+      armGraphs(h, {
         [workflowId]: {
           nodes: [call('call', SUB_WF), graphNode('next', 'after')],
           edges: [graphEdge('call', 'out', 'next')],
@@ -323,7 +309,7 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
   describe('본문이 부른 서브 워크플로우 안의 입력 대기', () => {
     /** 본문 `call` → 가운데 워크플로우 `mid` → 서브 워크플로우의 대기 노드 `w`. */
     const armNested = (callConfig: Record<string, unknown> = {}): void => {
-      armGraphs({
+      armGraphs(h, {
         [workflowId]: {
           nodes: [
             call('call', MID_WF, callConfig),
@@ -464,7 +450,7 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
     it.each(['foreach', 'parallel'] as const)(
       '%s 에 바로 놓인 대기 노드는 기다리지 못해 본문이 실패로 끝난다',
       async (kind) => {
-        armGraphs({ [workflowId]: boxed(kind, graphNode('w', 'buttons')) });
+        armGraphs(h, { [workflowId]: boxed(kind, graphNode('w', 'buttons')) });
 
         await expect(
           service.executeBackgroundSubgraph(job('src')),
@@ -485,7 +471,7 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
     ] as const)(
       '%s 에서 부른 서브 워크플로우의 대기 노드(%s)는 기다리지 못해 본문이 실패로 끝난다',
       async (kind, type) => {
-        armGraphs({
+        armGraphs(h, {
           [workflowId]: boxed(kind, call('call', SUB_WF)),
           [SUB_WF]: chain(SUB_WF, graphNode('w', type)),
         });
@@ -511,7 +497,7 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
     '컨테이너 안에 둔 Background 의 본문에서 기다리면(%s) 본문을 에러 없이 끝낸다',
     async (type) => {
       const inBox = { containerId: 'box' };
-      armGraphs({
+      armGraphs(h, {
         [workflowId]: {
           nodes: [
             graphNode('box', 'foreach'),
@@ -546,7 +532,7 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
     const subBody = register('sub_body', () =>
       Promise.resolve(mockOutput({ answer: 42 })),
     );
-    armGraphs({
+    armGraphs(h, {
       [workflowId]: {
         nodes: [
           graphNode('call', 'workflow', { workflowId: SUB_WF, mode: 'sync' }),
@@ -620,7 +606,9 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
     });
 
     it('맨 바깥 Background 의 작업에는 깊이와 본문 워크플로우를 싣지 않는다', async () => {
-      armGraphs({ [workflowId]: bg(workflowId, graphNode('body', 'after')) });
+      armGraphs(h, {
+        [workflowId]: bg(workflowId, graphNode('body', 'after')),
+      });
 
       const first = await start();
       expect(first).not.toHaveProperty('recursionDepth');
@@ -636,7 +624,7 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
     ])(
       '동기로 부른 서브 워크플로우(%s) 안 Background 의 본문이 돌고 그 깊이를 이어받는다',
       async (_name, depth) => {
-        armGraphs({
+        armGraphs(h, {
           [workflowId]: chain(
             workflowId,
             call('call', depth === 1 ? SUB_WF : MID_WF),
@@ -653,6 +641,12 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
           recursionDepth: depth,
         });
         expect(after).not.toHaveBeenCalled();
+        // 메인과 본문이 같은 서브 워크플로우를 부르면 같은 Background 노드의 행이 둘이다. 자기 호출의 행을 고른다.
+        expect(h.mockNodeExecutionRepo.findOne).toHaveBeenCalledWith(
+          latestRowInCall(executionId, first.parentNodeExecutionId.slice(3), {
+            parentNodeExecutionId: depth === 1 ? 'ne-call' : 'ne-mid-call',
+          }),
+        );
 
         await service.executeBackgroundSubgraph(first);
         expect(after).toHaveBeenCalledTimes(1);
@@ -667,7 +661,7 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
       });
       register('items', () => Promise.resolve(mockOutput({ items: [1] })));
       const inBox = { containerId: 'box', workflowId: SUB_WF };
-      armGraphs({
+      armGraphs(h, {
         [workflowId]: chain(workflowId, call('call', SUB_WF)),
         [SUB_WF]: {
           nodes: [
@@ -716,7 +710,7 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
           ...create?.(row),
           ...row,
         }));
-        armGraphs({
+        armGraphs(h, {
           [workflowId]: bg(workflowId, call('self', workflowId, { mode })),
         });
         await start();
@@ -755,7 +749,7 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
         source: { service: 'cafe24', mallId: 'shop1' },
       };
       const sop = register('sop_agent', () => Promise.resolve(mockOutput({})));
-      armGraphs({
+      armGraphs(h, {
         [workflowId]: chain(workflowId, call('call', SUB_WF)),
         [SUB_WF]: bg(
           SUB_WF,
@@ -795,7 +789,7 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
       '본문 진입 노드를 찾지 못하면(%s) 경고를 남기고 에러 없이 끝난다',
       async (_name, nodes) => {
         const warn = jest.spyOn(service['logger'], 'warn');
-        armGraphs({ [workflowId]: { nodes, edges: [] } });
+        armGraphs(h, { [workflowId]: { nodes, edges: [] } });
         armParent(ExecutionStatus.RUNNING);
 
         await service.executeBackgroundSubgraph(job('gone'));
@@ -809,7 +803,7 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
 
     it('진입 노드가 있으면 그 경고를 남기지 않는다', async () => {
       const warn = jest.spyOn(service['logger'], 'warn');
-      armGraphs({
+      armGraphs(h, {
         [workflowId]: { nodes: [graphNode('body', 'after')], edges: [] },
       });
       armParent(ExecutionStatus.RUNNING);

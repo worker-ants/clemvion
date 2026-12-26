@@ -1963,6 +1963,7 @@ describe('ExecutionEngineService', () => {
           expect.objectContaining({ id: 'node-1' }),
           expect.anything(), // context
           { type: 'button_click', buttonId: 'b1' },
+          expect.objectContaining({ id: 'ne-1' }), // 점유한 대기 행
         );
         expect(svcAny.runNodeDispatchLoop).toHaveBeenCalledTimes(1);
       } finally {

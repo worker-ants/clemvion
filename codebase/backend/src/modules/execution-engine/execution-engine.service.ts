@@ -145,6 +145,10 @@ import {
   coerceErrorPolicy,
 } from './utils/coerce-container-param';
 import { extractBackgroundRunId } from './utils/extract-background-run-id';
+import {
+  excludeBackgroundBodyRows,
+  latestRowInCall,
+} from './utils/node-execution-rows';
 import type { ResumeCheckpoint } from './utils/resume-state.schema';
 import {
   ExecutionContext,
@@ -1884,6 +1888,7 @@ export class ExecutionEngineService
     // startedAt DESC 전역 정렬에서 nodeId 별 첫 등장 row = 그 노드의 최신
     // COMPLETED (기존 per-node findOne(order DESC) 와 동일 의미론 — V034
     // (execution_id, node_id, started_at DESC) 인덱스가 정확히 커버).
+    // Background 본문은 메인과 executionId 가 같아 본문이 남긴 행도 읽힌다. 메인이 지나간 노드만 되살리도록 뺀다.
     const seenNodeIds: string[] = [];
     const seenNodeIdSet = new Set<string>();
     for (const log of logs) {
@@ -1893,14 +1898,20 @@ export class ExecutionEngineService
     }
     const latestCompletedByNodeId = new Map<string, NodeExecution>();
     if (seenNodeIds.length > 0) {
-      const completedRows = await this.nodeExecutionRepository.find({
-        where: {
-          executionId: execution.id,
-          nodeId: In(seenNodeIds),
-          status: NodeExecutionStatus.COMPLETED,
+      const completedRows = await excludeBackgroundBodyRows(
+        await this.nodeExecutionRepository.find({
+          where: {
+            executionId: execution.id,
+            nodeId: In(seenNodeIds),
+            status: NodeExecutionStatus.COMPLETED,
+          },
+          order: { startedAt: 'DESC' },
+        }),
+        {
+          nodeExecutions: this.nodeExecutionRepository,
+          nodes: this.nodeRepository,
         },
-        order: { startedAt: 'DESC' },
-      });
+      );
       for (const row of completedRows) {
         if (!latestCompletedByNodeId.has(row.nodeId)) {
           latestCompletedByNodeId.set(row.nodeId, row);
@@ -2406,6 +2417,7 @@ export class ExecutionEngineService
             ctx.node,
             ctx.context,
             ctx.payload,
+            ctx.nodeExec,
           );
         },
       },
@@ -2420,6 +2432,7 @@ export class ExecutionEngineService
             ctx.node,
             ctx.context,
             ctx.payload,
+            ctx.nodeExec,
           );
         },
       },
@@ -5584,7 +5597,7 @@ export class ExecutionEngineService
       );
     } catch (err) {
       this.logger.error(
-        `Background 본문의 입력 대기 노드를 skipped 로 닫지 못함 — nodeExec=${nodeExecution.id}: ${
+        `[background] skipped 로 닫거나 이벤트를 보내지 못함 — nodeExec=${nodeExecution.id}: ${
           err instanceof Error ? err.message : String(err)
         }`,
       );
@@ -7339,10 +7352,9 @@ export class ExecutionEngineService
       return;
     }
     if (err instanceof ExecutionCancelledError) return;
-    const nodeExec = await this.nodeExecutionRepository.findOne({
-      where: { executionId, nodeId: node.id },
-      order: { startedAt: 'DESC' },
-    });
+    const nodeExec = await this.nodeExecutionRepository.findOne(
+      latestRowInCall(executionId, node.id, context),
+    );
     await this.markNodeRowFailed(executionId, node, nodeExec, err);
   }
 
@@ -8360,10 +8372,9 @@ export class ExecutionEngineService
 
     // Resolve the Background node's NodeExecution id so children can be
     // grouped under it in the timeline.
-    const parentNodeExecution = await this.nodeExecutionRepository.findOne({
-      where: { executionId, nodeId: node.id },
-      order: { startedAt: 'DESC' },
-    });
+    const parentNodeExecution = await this.nodeExecutionRepository.findOne(
+      latestRowInCall(executionId, node.id, context),
+    );
     const parentNodeExecutionId = parentNodeExecution?.id ?? '';
 
     // 핸들러가 발급한 backgroundRunId (모니터링 API 의 조회 키) 를 outputData
@@ -8552,6 +8563,10 @@ export class ExecutionEngineService
    * with the snapshot captured at enqueue time. Reuses {@link executeInline}
    * with `entryNodeIds` so the existing scheduler/topo-sort handles
    * traversal — we just rebuild the context and apply the timeout.
+   *
+   * 본문의 노드가 입력을 기다려야 하면 본문을 거기서 끝내고 정상으로 돌아온다. 실패 알림도 큐 재시도도 없다
+   * ([컨테이너 안 Background 「본문의 입력 대기」](CLE-EXEC-CONTAINER-BG#본문의-입력-대기)). 본문 노드의 실패와
+   * 시간 초과는 던진다.
    */
   async executeBackgroundSubgraph(job: BackgroundExecutionJob): Promise<void> {
     // 본문은 메인과 동일한 executionId 를 NodeExecution 그룹핑·WS 채널용으로
@@ -9113,10 +9128,9 @@ export class ExecutionEngineService
     // `executeNode` 가 열어 둔 행이 있으면 그 행이다. 같은 노드의 행을 다시 찾지 않는다.
     const parentNodeExecution =
       pendingCompletion?.nodeExecution ??
-      (await this.nodeExecutionRepository.findOne({
-        where: { executionId, nodeId: parallelNode.id },
-        order: { startedAt: 'DESC' },
-      }));
+      (await this.nodeExecutionRepository.findOne(
+        latestRowInCall(executionId, parallelNode.id, context),
+      ));
     const parentNodeExecutionId = parentNodeExecution?.id;
     // W-2 (parallel-p2-followups §7): 명시 `: ExecutionContext` 주석 제거 — 추론에
     // 위임. 주석을 달면 context 가 ParallelBranchContext 일 때 spread 로 따라오는
