@@ -105,7 +105,7 @@ describe('SopQueryEmbedder', () => {
       await embedder.embed(request);
       const logged = warn.mock.calls.map(([message]) => String(message));
       expect(logged).toEqual([
-        'query embedding failed: Authentication failed. Please check your API key.',
+        'query embedding failed (config cfg-1, model embed-small): Authentication failed. Please check your API key.',
       ]);
     } finally {
       warn.mockRestore();

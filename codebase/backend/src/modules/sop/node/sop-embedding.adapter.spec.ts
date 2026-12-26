@@ -1,10 +1,8 @@
 import { NotFoundException } from '@nestjs/common';
 import type { LlmService } from '../../llm/llm.service';
 import type { ModelConfigService } from '../../model-config/model-config.service';
-import {
-  SOP_QUERY_EMBED_TIMEOUT_MS,
-  SopEmbeddingAdapter,
-} from './sop-embedding.adapter';
+import { SOP_QUERY_EMBED_TIMEOUT_MS } from '../tool/sop-query-embedder';
+import { SopEmbeddingAdapter } from './sop-embedding.adapter';
 
 // 근거: [요청 건과 절차 진행 「절차 후보」](CLE-SOP-TURN-CASE) — 승인 버전에 기록한 임베딩 설정 · 모델로만 임베딩한다.
 describe('SopEmbeddingAdapter', () => {
