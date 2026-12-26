@@ -2,19 +2,19 @@
 id: "CLE-EIA"
 title: "External Interaction API"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-EIA-001", "REQ-EIA-002", "REQ-EIA-003", "REQ-EIA-004", "REQ-EIA-005", "REQ-EIA-006", "REQ-EIA-007", "REQ-EIA-008", "REQ-EIA-009", "REQ-EIA-010", "REQ-EIA-011", "REQ-EIA-012", "REQ-EIA-013", "REQ-EIA-014", "REQ-EIA-015", "REQ-EIA-016", "REQ-EIA-017", "REQ-EIA-018", "REQ-EIA-019", "REQ-EIA-020", "REQ-EIA-021", "REQ-EIA-022", "REQ-EIA-023", "REQ-EIA-024", "REQ-EIA-025", "REQ-EIA-026", "REQ-EIA-027", "REQ-EIA-028", "REQ-EIA-029", "REQ-EIA-030", "REQ-EIA-031", "REQ-EIA-032", "REQ-EIA-033", "REQ-EIA-034", "REQ-EIA-035", "REQ-EIA-036", "REQ-EIA-037", "REQ-EIA-038", "REQ-EIA-039", "REQ-EIA-040", "REQ-EIA-041", "REQ-EIA-042"]
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "63febaa3fe5144d8776a162639cfdab4a78eeecb02d7de0a9397f1d8bf83cd5c"
+content_hash: "960bf1d18659422e48ce291aeb9e0d4c875fefe3de50af65177323a15de7e735"
 read_as: "approved_fallback"
-task: "CLE-T-18C572"
+task: "CLE-T-9DF775"
 source_paths: ["spec/5-system/14-external-interaction-api.md"]
-mirror_sha256: "fffd71ae80abac7fcc59e6344f6634565cf13256198c5638fa95a8f14060a3cb"
-etag: "sha256-1034a8726be5b518741cad0221169d449bd0b299b989a9ff642a1b45e536626f"
+mirror_sha256: "7af4807227a503c5718b1ec04e6e8481b5c7f2fd70b538ddf2a74b48b86ea908"
+etag: "sha256-0d31d035dcc42b3dff6ad7daa4a887a6918eb9ce7059d5d784336eda7c6001d0"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/14-external-interaction-api.md` (§1~§4, §8.3~§8.5, §9, §10, §12, Rationale R1·R4·R7·R9·R10·R15·R19) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -88,8 +88,8 @@ External Interaction API(EIA, `/api/external/*`)는 이 간극을 두 채널로 
 - REQ-EIA-026 IF Redis 를 쓸 수 없으면 THE SYSTEM SHALL 인스턴스별 메모리 카운터로 이벤트 순번을 이어 가고 인스턴스 사이의 단조성은 보장하지 않는다. (원본: EIA-NF-06)
 - REQ-EIA-027 WHEN 이벤트마다 순번을 발급하면 THE SYSTEM SHALL 단일 인스턴스에서 메모리 기준선 대비 추가 지연을 중앙값 5ms 미만으로 유지한다. (원본: EIA-NF-07)
 - REQ-EIA-028 WHEN 실행이 종료되면 THE SYSTEM SHALL 엔진 종료 이벤트 구독으로 그 실행의 모든 인터랙션 토큰을 즉시 폐기하고, 분 단위 정리 작업으로 남은 토큰을 다시 폐기해 최소 한 번의 폐기를 보장한다. (원본: EIA-RL-06)
-- REQ-EIA-029 WHILE 공개 웹훅 트리거(`auth_config_id IS NULL`)가 시작한 실행이 실행 단위 토큰으로만 접근되며 입력 대기인 동안, 발급한 모든 토큰이 만료되고 유예 시간(`WEBCHAT_IDLE_REAP_GRACE_MS`, 기본 3600000ms)이 지나면 THE SYSTEM SHALL 그 실행을 `cancelled`(`cancelledBy='timeout'`, `error.code='WEBCHAT_IDLE_TIMEOUT'`)로 회수한다. (원본: EIA-RL-07)
-- REQ-EIA-030 IF 실행을 시작한 트리거에 인증 설정이 연결돼 있거나 그 실행에 실행 토큰 행이 하나도 없으면 THE SYSTEM SHALL 그 실행을 입력 대기 회수 대상에서 뺀다. 토큰 행이 없는 실행은 트리거 단위 토큰을 쓰는 실행, 채팅 채널 실행, 인터랙션을 켜지 않은 웹훅 실행이다. (원본: EIA-RL-07)
+- REQ-EIA-029 WHILE 공개 웹훅 트리거(`auth_config_id IS NULL`)가 시작한 실행이 실행 단위 토큰으로만 접근되며 입력 대기인 동안, REQ-EIA-030 이 빼는 실행이 아니고 발급한 모든 토큰이 만료되고 유예 시간(`WEBCHAT_IDLE_REAP_GRACE_MS`, 기본 3600000ms)이 지나면 THE SYSTEM SHALL 그 실행을 `cancelled`(`cancelledBy='timeout'`, `error.code='WEBCHAT_IDLE_TIMEOUT'`)로 회수한다. (원본: EIA-RL-07)
+- REQ-EIA-030 IF 실행을 시작한 트리거에 인증 설정이 연결돼 있거나 그 실행에 실행 토큰 행이 하나도 없거나 담당자의 결정을 기다리거나 결정 · 시한 만료를 아직 반영하지 않은 승인 요청이 있거나 마지막으로 반영한 뒤 유예 시간이 지나지 않았으면 THE SYSTEM SHALL 그 실행을 입력 대기 회수 대상에서 뺀다. 승인 요청에 관한 조건은 미구현이다([SOP 승인 요청 「실행 유지」](../CLE-SOP/CLE-SOP-APPROVAL.md#실행-유지)). 토큰 행이 없는 실행은 트리거 단위 토큰을 쓰는 실행, 채팅 채널 실행, 인터랙션을 켜지 않은 웹훅 실행이다. (원본: EIA-RL-07)
 
 ### 레이트 리밋과 CORS
 

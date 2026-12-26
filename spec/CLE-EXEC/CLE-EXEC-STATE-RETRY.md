@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-RETRY"
 title: "실행 상태 머신과 대기·재개 — 마지막 턴 재시도"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "5908846c44e9ab76ff5ed89b6a846179460a6e404691c39e92bf2749db66c9ca"
+content_hash: "4283b230a582bcad01dbff6279a61756e0274ff1a9ec766f49fcefcc14230ce7"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "f014f6d13cb7a3ada05e946dcb449f7f4334d8bf91a13f38654634f3349d9d3c"
-etag: "sha256-c4c228fb12b67e232d16eb1c62b9f5aa9ade25561d683e14d09b59ef803c98d4"
+mirror_sha256: "aa7185495cc65e32da171cc86bd195bf6cc88dd1a4694d77dc802cf8d63eb32b"
+etag: "sha256-e340348877148cef22e6b008e8e71b22ff76dbe7afc792bb473daeb0bf860690"
 ---
 ## 개요
 
@@ -32,7 +32,7 @@ etag: "sha256-c4c228fb12b67e232d16eb1c62b9f5aa9ade25561d683e14d09b59ef803c98d4"
 
 - 재시도 대상인지는 명령 처리와 재시도 턴 시작(`RetryTurnService`) 모두 노드 종류를 가리지 않고 `_retryState` 가 있는지만 보고 판단한다. 그래서 대상 노드는 이 필드를 만드는 쪽이 정한다.
 - 최종 출력을 저장할 때 AI 턴 처리(`AiTurnOrchestratorService`)는 `_resumeState` 만 지우고 `_retryState` 를 남긴다. 그래서 `NodeExecution.outputData._retryState` 로 DB 에 저장된다. 다음 노드에는 구조화 출력의 `output` 만 넘어가므로 이 필드는 다음 노드 입력에 들어가지 않는다.
-- 모양은 위 표의 턴 전 상태에 실패한 사용자 메시지(`lastUserMessage`·`lastUserMessageSource`)와 `expiresAt: ISO 8601` 을 더한 것이다. TTL 기본값은 60분이고 환경 변수 `AI_RETRY_STATE_TTL_MINUTES` 로 바꾼다. 자격 증명 제외 방식은 `_resumeState` 와 같다(허용 목록). 표현식 resolver 와 자동완성에 노출하지 않는다. 필드 목록은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#421-보존-예외--_resumecheckpoint--_retrystate) 의 보존 예외 절에 있다.
+- 모양은 위 표의 턴 전 상태에 실패한 사용자 메시지(`lastUserMessage`·`lastUserMessageSource`)와 `expiresAt: ISO 8601` 을 더한 것이다. SOP 에이전트의 결정 턴이 실패했으면(미구현) 사용자 메시지 대신 `approval: { approvalRequestId }` 를 싣고 재시도는 결정 턴을 다시 돈다([SOP 승인 요청 「LLM 에러」](../CLE-SOP/CLE-SOP-APPROVAL.md#llm-에러)). TTL 기본값은 60분이고 환경 변수 `AI_RETRY_STATE_TTL_MINUTES` 로 바꾼다. 자격 증명 제외 방식은 `_resumeState` 와 같다(허용 목록). 표현식 resolver 와 자동완성에 노출하지 않는다. 필드 목록은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#421-보존-예외--_resumecheckpoint--_retrystate) 의 보존 예외 절에 있다.
 - **소비(원자적)**: WebSocket 명령 `execution.retry_last_turn` 이 `nodeExecutionId` 로 `_retryState` 를 찾는다. `expiresAt` 을 확인한 뒤 **같은 트랜잭션에서 `_retryState` 키를 지우고(소비) 새 노드 실행 행을 만든다**. 이어 재개 큐(`execution-continuation`)에 `retry_last_turn` 작업을 발행하고 워커가 새 행을 `_retryState` 로 채워 멀티턴 루프에 다시 들어간다. 키 삭제가 affected=1 인 쪽만 진행하므로 동시에 온 재시도가 행을 두 번 만들지 않는다. TTL 이 지났거나 이미 소비된 `_retryState` 는 `RETRY_STATE_NOT_FOUND` 다. 재시도 턴을 돌리려면 워커 컨텍스트가 필요해 WebSocket gateway 가 동기로 처리할 수 없으므로 재개 큐로 넘긴다.
 - 사용자 쪽 흐름은 AI 에이전트는 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 멀티턴 에러 포트 절, SOP 에이전트는 [SOP 에이전트 노드 — 실행 「재시도」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재시도) 에 있다.
 
@@ -106,6 +106,7 @@ sequenceDiagram
   - 이긴 턴이 다시 실패로 끝나면 `finished_at` 이 다시 채워져 같은 실행의 다른 재시도를 받는다. park 하거나 `completed` 로 끝나면 실행이 `failed` 가 아니라 거절된다.
   - 이긴 쪽이 턴 중에 크래시하면 실행은 `failed` 이고 `finished_at` 이 빈 채로 남아 같은 실행의 재시도가 모두 거절된다. 부팅 복구 스캔은 `failed` 실행을 재구동하지 않는다. 남은 `_retryState` 도 TTL(기본 60분)이 지나면 쓸 수 없으므로 이 창은 TTL 안에 머문다. 받아들인다.
 - **재시도 턴을 시작할 때 옛 실패 필드를 비운다**: 실행 단위 claim 이 DB 의 `error`·`finishedAt`·`durationMs` 를 비우고 워커는 메모리의 실행 엔티티에서도 비운다. 앞선 실패가 남긴 값이다. 재시도 턴 끝의 전이(`failed → running` 또는 `failed → waiting_for_input`)가 빈 값을 함께 저장한다. 그래서 재시도 턴이 park 하거나 그래프를 이어 도는 동안 실행에 옛 에러와 종료 시각이 남지 않고, 다시 종결할 때 옛 `durationMs` 를 그대로 쓰지 않는다.
+- **닫은 승인 요청을 다시 연다**(미구현): SOP 에이전트 노드가 끝날 때 닫은 승인 요청은 실행 단위 claim 과 같은 트랜잭션에서 닫기 전 상태로 되돌린다. 규칙은 [SOP 승인 요청 「재시도로 다시 열기」](../CLE-SOP/CLE-SOP-APPROVAL.md#재시도로-다시-열기) 가 정한다.
 - **예외가 나면 새 행을 마감한다**: 배달 claim 뒤의 예외는 모두 그 자리에서 마감한다. 실행 단위 claim 을 얻기 전에 났으면 새 행만 `failed` 로 마감하고 `node.failed` 를 낸 뒤 작업을 버린다. 실행은 건드리지 않는다. 얻은 뒤에 났으면 턴에 들어가기 전이어도 재시도 턴의 예외와 같이 마감한다. 재시도 턴에서 예외가 났는데 새 행이 아직 `running` 이면 조건부 UPDATE(`status = 'running'`)로 새 행을 `failed`(취소로 끝났으면 `cancelled`)로 마감하고 노드 종결 이벤트를 낸다. 그다음 실행을 마감한다. 턴 끝 전이가 거절돼 예외가 난 경우에도 새 행이 `running` 으로 남지 않는다. 턴 안에서 이미 마감한 행은 조건에 걸리지 않아 덮지 않는다. 호출 노드의 새 행이 남아 있으면 안쪽부터 같은 방법으로 마감한다.
 
 ### 서브 워크플로우 안의 노드
@@ -127,7 +128,7 @@ sequenceDiagram
 
 ## 미결 사항
 
-없다. 같은 실행의 재시도 둘이 서로 다른 워커에서 함께 도는 경우는 [같은 실행의 재시도는 실행 단위 claim 으로 하나만 들인다](#같은-실행의-재시도는-실행-단위-claim-으로-하나만-들인다) 로 닫았다.
+없다.
 
 ## 구현 위치
 
@@ -151,7 +152,7 @@ sequenceDiagram
 
 결정일: 2026-12-19
 
-명령 처리는 노드 종류를 가리지 않고 `_retryState` 만 본다. 2026-12-11 부터 SOP 에이전트도 재시도 가능한 에러로 재개 턴이 끝나면 이 상태를 남기는데 이 문서는 AI 에이전트만 대상으로 적고 있었다. 그래서 대상을 노드별 표로 적고 앞 결정의 「재시도 가능한 에러」 목록은 AI 에이전트의 기준으로 한정한다(NERV Task `CLE-T-1YZ1K2`).
+명령 처리는 노드 종류를 가리지 않고 `_retryState` 만 본다. 2026-12-11 부터 SOP 에이전트도 재시도 가능한 에러로 재개 턴이 끝나면 이 상태를 남기는데 이 문서는 AI 에이전트만 대상으로 적고 있었다. 그래서 대상을 노드별 표로 적고 앞 결정의 「재시도 가능한 에러」 목록은 AI 에이전트의 기준으로 한정한다.
 
 - **SOP 에이전트는 턴 전체를 다시 돌린다.** 남기는 상태가 턴 전 체크포인트라 턴의 처음부터 다시 시작한다. 다시 도는 생성 · 수정 호출은 같은 실행 키를 써서 실행기가 중복 실행을 막는다([SOP 에이전트 노드 — 실행 「재시도」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재시도)).
 - **정보 추출기는 넣지 않는다.** 재개 턴의 LLM 호출 실패를 턴 결과로 돌려줘 노드 실행이 `completed` 로 끝난다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다)).
@@ -174,11 +175,11 @@ sequenceDiagram
 
 행을 만드는 단계의 원자성만으로는 모자란다. `retryLastTurn` 은 원본 행의 `outputData._retryState` 를 JSONB `-` 로 원자 소비하며 행을 만들므로 행은 한 번만 생긴다. 하지만 재개 큐로 넘기는 순간부터 작업 배달 횟수는 별개 축이다. 작업 ID 가 `${executionId}:${nodeExecutionId}:${seq}` 로 발행마다 달라 BullMQ 중복 제거도 걸리지 않는다. "한 번만 만들었다" 와 "그 행을 한 번만 구동한다" 는 서로 다른 보장이고 뒤쪽에는 별도 claim 이 필요하다.
 
-**대가(의도한 교환)**: 크래시로 멈춘 턴의 BullMQ 재배달까지 막힌다. 형제 재개 명령 네 가지도 재개 진입 claim(`claimResumeEntry`)으로 같은 성질을 받아들이고 그 복구는 부팅 복구 스캔(오래 멈춘 `running` 실행의 re-claim 과 재구동)이 맡는다. 그러나 이 2차 claim(`claimSpawnedRetryRow`) 경로에는 그 스캔의 재구동이 닿지 않는다. claim 실패로 버리는 시점에 대상 실행은 이미 `failed` 로 끝나 있어 재구동 대상이 아니다(실측 확인). 그래서 버린 새 행 자체가 `running` 으로 남을 수 있다. [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md#멱등성-계약) 의 "남은 행 마감" 은 부팅 스캔이 오래 멈춘 `running` 실행을 재구동할 때의 옛 `running` 행을 다루므로 이 경로는 대상이 아니다. 두 서술은 범위가 달라 모순이 아니다.
+**대가(의도한 교환)**: 크래시로 멈춘 턴의 BullMQ 재배달까지 막힌다. 형제 재개 명령도 재개 진입 claim(`claimResumeEntry`)으로 같은 성질을 받아들이고 그 복구는 부팅 복구 스캔(오래 멈춘 `running` 실행의 re-claim 과 재구동)이 맡는다. 그러나 이 2차 claim(`claimSpawnedRetryRow`) 경로에는 그 스캔의 재구동이 닿지 않는다. claim 실패로 버리는 시점에 대상 실행은 이미 `failed` 로 끝나 있어 재구동 대상이 아니다(실측 확인). 그래서 버린 새 행 자체가 `running` 으로 남을 수 있다. [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md#멱등성-계약) 의 "남은 행 마감" 은 부팅 스캔이 오래 멈춘 `running` 실행을 재구동할 때의 옛 `running` 행을 다루므로 이 경로는 대상이 아니다.
 
-그래도 버리는 편이 옳다. 살아 있는 작업을 두 번 돌리는 것(claim 도입 전 결함)이 이론상의 남은 행보다 늘 더 나쁘다. 마지막 턴 재시도만 claim 을 만들지 않으면 "중복 실행 0" 보장이 그 유형에서만 거짓이 된다. 이것은 claim 을 두느냐의 문제이고 남은 행 문제와는 다른 사안이다.
+그래도 버리는 편이 옳다. 살아 있는 작업을 두 번 돌리는 것(claim 도입 전 결함)이 이론상의 남은 행보다 늘 더 나쁘다. 마지막 턴 재시도만 claim 을 만들지 않으면 "중복 실행 0" 보장이 그 유형에서만 거짓이 된다.
 
-2026-11-12 갱신: 버린 새 행과 claim 뒤 턴 진입 전 예외 · 크래시로 남은 행은 [부팅 복구 스캔의 종결된 실행 아래 남은 노드 실행 행 정리](CLE-EXEC-RECOVERY.md#종결된-실행-아래-남은-노드-실행-행) 가 30분 뒤 `failed` 로 닫는다. 이 30분은 노드 실행 행의 `started_at` 으로 잰다. 실행이 이미 종결된 행에만 적용하므로 크래시로 멈춘 `running` 세그먼트를 재구동하게 하면서(2026-07-04) 폐기한 실행 단위 30분 일괄 실패와 대상이 다르다. "크래시로 멈춘 턴" 에 claim 과 턴 진입 사이의 일반 예외가 드는지 열려 있던 범위도 같은 정리가 덮는다. 버림 결정은 그대로다. 결정 경위는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) Rationale 의 "종결된 실행 아래 남은 running 노드 행은 부팅 스캔이 닫는다" 에 있다(NERV Task `CLE-T-CCEQEC`). 2026-12-26 부터 일반 예외는 [그 자리에서 마감한다](#배달-claim-뒤의-예외는-그-자리에서-마감한다).
+2026-11-12 갱신: 버린 새 행과 claim 뒤 턴 진입 전 예외 · 크래시로 남은 행은 [부팅 복구 스캔의 종결된 실행 아래 남은 노드 실행 행 정리](CLE-EXEC-RECOVERY.md#종결된-실행-아래-남은-노드-실행-행) 가 30분 뒤 `failed` 로 닫는다. 이 30분은 노드 실행 행의 `started_at` 으로 잰다. 실행이 이미 종결된 행에만 적용하므로 크래시로 멈춘 `running` 세그먼트를 재구동하게 하면서(2026-07-04) 폐기한 실행 단위 30분 일괄 실패와 대상이 다르다. "크래시로 멈춘 턴" 에 claim 과 턴 진입 사이의 일반 예외가 드는지 열려 있던 범위도 같은 정리가 덮는다. 버림 결정은 그대로다. 결정 경위는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) Rationale 의 "종결된 실행 아래 남은 running 노드 행은 부팅 스캔이 닫는다" 에 있다. 2026-12-26 부터 일반 예외는 [그 자리에서 마감한다](#배달-claim-뒤의-예외는-그-자리에서-마감한다).
 
 ### 재시도 전에 실행 `failed` 를 두 번 확인한다
 
@@ -210,8 +211,6 @@ sequenceDiagram
 - **거절을 알리는 방법**: 예전처럼 이벤트 없이 새 행만 마감하면 클라이언트의 재시도 대기 표시가 꺼지지 않는다. 거절 전용 이벤트를 새로 두는 안은 이벤트 목록과 클라이언트 핸들러를 늘려서 택하지 않았다. 행 마감을 알리는 기존 `node.failed` 를 쓴다. 새 행은 `node.started` 없이 바로 `node.failed` 로 끝나는데, 클라이언트는 `nodeExecutionId` 로 행을 찾고 없으면 결과 행을 새로 더하므로 짝이 없어도 처리된다.
 - **대가**: 이긴 쪽이 턴 중에 크래시하면 표지가 남아 같은 실행의 재시도가 모두 거절된다. `_retryState` TTL(기본 60분)이 재시도 상한이라 이 창도 그 안에 머문다. 남은 새 행은 [부팅 복구 스캔의 종결된 실행 아래 남은 노드 실행 행 정리](CLE-EXEC-RECOVERY.md#종결된-실행-아래-남은-노드-실행-행) 가 닫는다.
 
-NERV Task `CLE-T-T9HZX7`.
-
 ### 재시도 턴의 설정 표현식을 다시 평가하되 설정 에코는 원본으로 둔다
 
 재시도 턴의 조작 필드가 일반 dispatch 와 다르면 같은 노드가 경로에 따라 다른 모델이나 최대 턴 수로 돈다. 그래서 가능한 만큼 다시 평가한다. 설정 에코를 원본으로 두는 것은 [노드 핸들러 계약](CLE-EXEC-HANDLER.md) 의 원본 설정 노출 결정을 따른 것이다. 두 가지를 함께 지켜 같은 입력의 재현성과 설정·출력의 직교성을 모두 보존한다.
@@ -226,7 +225,7 @@ NERV Task `CLE-T-T9HZX7`.
 
 ### 배달 claim 뒤의 예외는 그 자리에서 마감한다
 
-결정일: 2026-12-26 (NERV Task `CLE-T-AMTCYH`)
+결정일: 2026-12-26
 
 턴에 들어가기 전에 DB 조회 같은 일이 실패하면 새 행이 부팅 스캔까지 `running` 으로 보였다. 재배달은 배달 claim 에 실패해 버려지므로 예외를 다시 던져도 얻는 것이 없다. 그래서 그 자리에서 마감하고 `node.failed` 로 알린다.
 
@@ -236,7 +235,7 @@ NERV Task `CLE-T-T9HZX7`.
 
 ### 서브 워크플로우 안 노드의 재시도도 바깥 그래프까지 이어 간다
 
-결정일: 2026-12-26 (NERV Task `CLE-T-AMTCYH`)
+결정일: 2026-12-26
 
 전에는 재시도 뒤 실행의 워크플로우 그래프에서만 다음 노드를 찾았다. 서브 워크플로우 안의 노드는 그 그래프에 없어 나머지 노드가 돌지 않은 채 실행이 `completed` 로 끝났다. 같은 노드가 입력 대기 뒤 재개에서는 바깥까지 이어 가므로 재시도도 같은 길을 쓴다.
 

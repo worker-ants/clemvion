@@ -2,19 +2,19 @@
 id: "CLE-EIA-DATA-STORE"
 title: "EIA 데이터와 흐름 — 엔티티와 저장소"
 type: "design"
-version: 7
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-DATA"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-DATA"]
 area: "CLE-IX"
-content_hash: "ce62ce3eee2feaaa5cf76568bd488928bb99678d33a703e6e8ad0752a9182f9d"
+content_hash: "710a23a37f768879d1222924e02f54910921f28b93f7b90af760dc7972e33aac"
 read_as: "approved_fallback"
-task: "CLE-T-KBQN85"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "5155ff92d1866a78d56642f5915ee4451318789f2e6cec8228ce562087597669"
-etag: "sha256-7717757b3f10851e348f75a0e0b8f8dc6f64eef090f91f008afa510ebce988a1"
+mirror_sha256: "7252800464036e8f61fe931d8ebbd7b8087845deaf97c524d55548355e6f62ab"
+etag: "sha256-5fd2bfe2038c31ae73bf17719c6b92b4a60b0ec2f225a8730cccd05ce08099d9"
 ---
 ## 개요
 
@@ -61,16 +61,23 @@ etag: "sha256-7717757b3f10851e348f75a0e0b8f8dc6f64eef090f91f008afa510ebce988a1"
       "welcomeText":  "...",         // 500자 이하
       "suggestions":  "...",         // 줄바꿈으로 나눈 추천 질문 문자열 하나, 1000자 이하
       "disclaimer":   "..."          // 500자 이하
+    },
+    "identity": {                 // 선택. 웹채팅 고객 식별. 요청으로는 mode 만 받는다
+      "mode":              "optional",  // "off" | "optional" | "required"
+      "maskedSecret":      "***a1b2",   // 이 줄부터 서버 전용. 시크릿이 없으면 키가 없다
+      "issuedAt":          "...",
+      "previousExpiresAt": null
     }
   }
 }
 ```
 
 - `interaction.appearance` 는 [External Interaction API](CLE-EIA.md) 의 트리거 등록 페이로드로 받아 저장하는 표시용 값이다. 토큰 발급·검증과 관계없다. 필드는 위 일곱 개이고 모두 선택이다. 허용 값(enum·hex·길이)은 현재 구현의 `WebChatAppearanceDto`(`web-chat-appearance.dto.ts`)가 강제한다. 콘솔 폼과 같은 평면 모양(`welcomeText`, 추천 질문 문자열 하나)으로 저장하고, 위젯 부팅 설정의 중첩 모양(`welcome.text`, `welcome.suggestions[]`)으로 옮기는 일은 클라이언트가 한다. 필드의 뜻과 변환은 [웹채팅 운영 콘솔](../CLE-WEBCHAT/CLE-WEBCHAT-CONSOLE.md) 이 정한다. PATCH 는 `interaction` 객체를 통째로 바꾸므로 `appearance` 없이 보내면 저장된 외형이 사라진다.
+- `interaction.identity` 는 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#고객-식별-검증-설정) 설정이다. 서버 전용 키는 `identity/rotate-secret` 이 쓴다. 시크릿 참조는 저장하지 않고 트리거 id 로 다시 만든다([시크릿 발급과 설치](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-SECRET.md#고객-식별-시크릿)). PATCH 의 통째 교체에서 빠지고 `interaction: null` 이면 시크릿과 함께 지운다([트리거 관리 API 「PATCH 본문 계약」](../CLE-TRIG/CLE-TRIG-MANAGE-API.md#patch-본문-계약)).
 - **PATCH 와 서버가 만든 값**: PATCH 가 `config.interaction` 이나 `config.notification` 을 통째로 바꿀 때 서버가 만든 두 값은 트리거 설정 잠금(`acquireTriggerConfigLock`) 안에서 다시 읽은 행을 기준으로 다룬다.
   - `notification.signing.secretRef` 는 잠금 안에서 다시 읽은 행에 참조가 있으면 행의 값을 복사하지 않고 트리거 id 로 다시 만든 참조(`notificationSigningSecretRef(triggerId)`)를 싣는다. 참조가 있는지는 [시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 24 로 판정한다. 참조가 없을 때 옛 평문을 옮길지 첫 시크릿을 발급할지는 [EIA 알림 웹훅 「시크릿 교체」](CLE-EIA-NOTIFY.md#시크릿-교체) 가 정한다. 판정, 시크릿 저장소 쓰기(발급이나 옮기기), `config` 쓰기는 같은 트리거 설정 잠금 안에서 한다. `notification` 에 `null` 을 보내 해제하면 참조와 교체 대기 값은 [EIA 알림 웹훅 — 시크릿 교체 「알림 설정 해제」](CLE-EIA-NOTIFY-SECRET.md#알림-설정-해제) 대로 정리한다.
-  - `interaction.triggerToken`(`itk_*`)은 PATCH 가 타입 필드 `interaction` 을 실을 때 정한다. 결과의 `interaction.tokenStrategy` 가 `per_trigger` 이면 저장된 토큰을 이어받는다. 결과가 인터랙션 켜짐(`enabled === true`)과 `per_trigger` 인데 저장된 토큰이 없으면 서버가 새 `itk_*` 를 발급한다. 평문은 그 PATCH 응답의 `data.secrets.interactionToken` 에 한 번만 싣는다. 결과의 전략이 `per_trigger` 가 아니거나 결과에 `interaction` 이 없으면 저장된 토큰을 지운다. 그 토큰으로 연 SSE 스트림도 닫는다([트리거 단위 토큰](CLE-EIA-DATA-TOKEN.md#트리거-단위-토큰)). 그래서 전략을 바꿨다가 다시 `per_trigger` 로 바꾸면 새 토큰을 받는다. 옛 토큰은 다시 살아나지 않는다. 인터랙션을 끄는 PATCH 는 토큰을 지우지 않는다. 그 토큰으로 연 SSE 스트림만 닫는다.
-  - 두 값은 요청 본문으로 받지 않는다. 타입 필드 `interaction` · `notification` 본문에 실으면 전역 검증 파이프(`whitelist` + `forbidNonWhitelisted`)가 400 `VALIDATION_ERROR` 로 거부한다. 원시 `config` 에 `notification.signing.secretRef` 나 `interaction.triggerToken` 을 실으면 생성과 PATCH 모두 400 `VALIDATION_ERROR` 로 거부한다(`CONFIG_INTERNAL_FIELDS`, [트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md#patch-본문-계약)). 두 값이 없어도 원시 `config` 바로 아래의 `interaction` · `notification` 키는 값과 상관없이 400 `VALIDATION_ERROR` 로 거부한다. 거부 순서와 `details.field` 는 [트리거 관리 「PATCH 본문 계약」](../CLE-TRIG/CLE-TRIG-MANAGE.md#patch-본문-계약) 이 정한다.
+  - `interaction.triggerToken`(`itk_*`)은 PATCH 가 타입 필드 `interaction` 을 실을 때 정한다. 결과의 전략이 `per_trigger` 이면 저장된 토큰을 이어받는다. 인터랙션이 켜진 `per_trigger` 인데 저장된 토큰이 없으면 새로 발급한다. 그 밖에는 토큰을 지우고 그 토큰으로 연 SSE 스트림을 닫는다. 인터랙션만 끄면 토큰은 두고 스트림만 닫는다. 평문 응답과 스트림 닫기는 [트리거 관리 API 「PATCH 본문 계약」](../CLE-TRIG/CLE-TRIG-MANAGE-API.md#patch-본문-계약) · [트리거 단위 토큰](CLE-EIA-DATA-TOKEN.md#트리거-단위-토큰) 이 정한다.
+  - 두 값은 요청 본문으로 받지 않는다. 타입 필드 본문에 실으면 전역 검증 파이프(`whitelist` + `forbidNonWhitelisted`)가, 원시 `config` 에 실으면 `CONFIG_INTERNAL_FIELDS` 가 400 `VALIDATION_ERROR` 로 거부한다. 원시 `config` 의 다른 거부 규칙과 순서, `details.field` 는 [트리거 관리 API 「PATCH 본문 계약」](../CLE-TRIG/CLE-TRIG-MANAGE-API.md#patch-본문-계약) 이 정한다.
   - 채팅 채널 `botTokenRef` 보존과 목적이 같다([트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md#patch-본문-계약)). 방식도 같다. 두 참조 모두 행의 값을 쓰지 않고 트리거 id 로 다시 만든다.
 - **`notification.retry`**: 발송할 때 `maxAttempts` 를 발송 큐 작업의 BullMQ `attempts` 로 넘긴다. `maxAttempts` 와 `backoff` 의 뜻은 [EIA 알림 웹훅](CLE-EIA-NOTIFY.md#재시도와-실패-처리) 의 「재시도와 실패 처리」 가 정한다.
 - 설정 JSONB 는 키가 없으면 쓰지 않는 것으로 읽는다. 그래서 기존 트리거에 영향이 없다.
@@ -79,7 +86,7 @@ etag: "sha256-7717757b3f10851e348f75a0e0b8f8dc6f64eef090f91f008afa510ebce988a1"
 
 - **알림 서명 시크릿**: `config.notification.signing.secretRef` 의 평문은 `SecretResolver` 가 관리하는 `secret_store` 테이블에 백엔드 AES-256-GCM 으로 암호화해 둔다. 정상 경로에서는 DB 에 암호문만 있고 설정 JSONB 에는 참조만 있다. 첫 시크릿은 서버가 발급한다. 언제 발급하고 언제 옛 평문을 옮기는지는 [EIA 알림 웹훅 「시크릿 교체」](CLE-EIA-NOTIFY.md#시크릿-교체) 가 정한다. PATCH 의 잠금은 위 「PATCH 와 서버가 만든 값」 에 있다. 서버는 `wsk_<64hex>` 를 만들어 트리거 id 로 정해지는 정식 참조(`secret://triggers/{triggerId}/notification-signing`)에 넣는다. `config` 에는 `signing.secretRef` 만 남긴다. 트리거를 만들 때는 트리거 INSERT 와 서버가 만드는 값의 처리(첫 시크릿 발급, `itk_*` 발급)를 한 트랜잭션에서 한다. 그래서 어느 단계가 실패해도 트리거 행과 시크릿이 남지 않는다([트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE-WRITE.md#동시-쓰기-직렬화)). 평문은 발급한 그 응답에만 한 번 싣는다. 응답 위치(`data.secrets.notificationSigningSecret`)는 [트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md#api) 가 정한다. `signing.secret` 은 옛 키다. 타입 필드 `notification.signing` 은 `algorithm` 만 받고 원시 `config` 는 `notification` 키를 받지 않으므로 이 평문을 새로 받는 경로는 없다. 이미 저장된 행에 옛 평문 `signing.secret` 이 남아 있으면 발송 때 그 값으로 서명한다. 서버는 새 시크릿을 발급하지 않는다. 이 옛 평문은 그 트리거의 PATCH 때 시크릿 저장소로 옮긴다. `notification` 이 실린 PATCH 에서는 `NotificationSigningSecretService.settle` 이 트리거 설정 잠금 안에서 옮긴다. 그 밖의 PATCH 에서는 행을 저장한 뒤 `NotificationSigningSecretService.migrateLegacyPlaintext` 가 옮긴다. 옮기는 시점의 기준은 [트리거 관리 「PATCH 본문 계약」](../CLE-TRIG/CLE-TRIG-MANAGE.md#patch-본문-계약) 이다. 옮기기 전이나 옮기다 실패하면 JSONB 에 옛 평문이 남는다. 빈 문자열이거나 공백만 있는 `signing.secret` 은 옛 평문으로 보지 않는다. 발송 처리기는 주 시크릿이 없는 것으로 보고 발송 건강도를 `degraded` 로 둔다. 다음 `notification` PATCH 가 첫 시크릿을 발급한다. 저장 뒤 정규화(`migrateLegacyPlaintext`)는 그 값을 옮기지 않고 건너뛴다. 판정 기준은 [EIA 알림 웹훅 「시크릿 교체」](CLE-EIA-NOTIFY.md#시크릿-교체) 가 정한다.
 - **`notification_secret_v2`**: 참조 대신 새 시크릿 평문 자체를 담는다. `NotificationSigningSecretService.writeRotation` 이 `` `wsk_${randomBytes(32).toString('hex')}` `` 를 그대로 저장하고, 발송 쪽 `notification-webhook.processor.ts` 는 그 값을 `SecretResolver` 를 거치지 않고 보조 HMAC 키로 쓴다(주 키만 `resolveSigningSecret` 을 거친다). 같은 역할의 채팅 채널 컬럼 `chat_channel_token_v2` 는 참조를 담아 일부러 다르다. 두 컬럼은 뜻이 다르다(알림 서명 시크릿 대 외부 봇 토큰). 컬럼 이름에 관한 결정은 [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md), 저장 형태 예외의 기준은 [시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md) 가 정한다. 유예가 끝나 승격하면 값을 `secrets.rotate(정식 참조, 트리거의 워크스페이스 id, v2)` 로 시크릿 저장소에 옮기고 컬럼을 `null` 로 비운다. 이 컬럼은 비밀이 잠시 머무는 경유지다.
-- **`config.interaction.triggerToken`**: 설정 JSONB 에 평문으로 둔다. [시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md) 가 정한 명시적 예외다(결정 2026-08-16). 이 예외는 값이 서버가 발급한 무작위 hex 로만 채워진다는 전제에 기댄다. 호출자가 원시 `config` 로 실으면 400 `VALIDATION_ERROR` 다(위 「PATCH 와 서버가 만든 값」). 이 예외를 다른 필드를 평문으로 두는 선례로 쓰지 않는다.
+- **`config.interaction.triggerToken`**: 설정 JSONB 에 평문으로 둔다. [시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md) 가 정한 명시적 예외다(결정 2026-08-16). 이 예외는 값이 서버가 발급한 무작위 hex 로만 채워진다는 전제에 기댄다. 이 예외를 다른 필드를 평문으로 두는 선례로 쓰지 않는다.
 - **응답 비노출**: 저장된 값은 응답에 나가지 않는다. 예외(일회성 응답)와 대상 필드 · 컬럼, 시행 방식은 [시크릿 저장소 §규칙](../CLE-INT/CLE-INT-SECRET.md#규칙) 4~6 이 기준이다. 현재 구현은 `TriggersService` 가 응답 경계에서 걷어 낸다. 걷어 낼 컬럼 목록 `TRIGGER_RESPONSE_STRIP_COLUMNS` 는 `trigger-response-strip.ts` 의 필드 전수 분류 표 `TRIGGER_COLUMN_RESPONSE` 에서 뽑는다([시크릿 응답 노출 R21](../CLE-INT/CLE-INT-SECRET-EXPOSE.md#r21-응답-스트립을-필드-전수-분류-표로-바꾼다)). `shared/testing/schedule-trigger-ref.ts`(스케줄 조인)와 `shared/testing/trigger-workflow-ref.ts`(트리거 직접 조회)가 부재를 단언한다. 저장 형태 예외(평문 보관)와 노출은 다른 문제다. 첫 발급 · 교체 응답이 새 시크릿을 한 번 평문으로 싣는 것([EIA 알림 웹훅](CLE-EIA-NOTIFY.md))은 응답이고, `notification_secret_v2` 가 유예 동안 평문인 것은 DB 저장이다.
 - 일회성 평문(알림 서명 시크릿 첫 발급, 트리거 단위 토큰 발급)을 발급한 생성 · 수정 요청은 감사 기록 `trigger.created` · `trigger.updated` 의 `details.issuedSecrets` 에 발급한 비밀의 종류(`"notificationSigningSecret"` · `"interactionToken"`)를 남긴다. 평문은 싣지 않는다. 발급하지 않은 요청에는 이 키가 없다([감사 로그](../CLE-OBS/CLE-OBS-AUDIT.md)).
 
@@ -113,7 +120,7 @@ etag: "sha256-7717757b3f10851e348f75a0e0b8f8dc6f64eef090f91f008afa510ebce988a1"
 |---|---|---|---|
 | `execution_token` | `iext_*` 발급 | INSERT `(jti, execution_id, issued_at, exp_at)` | 한 실행이 갱신으로 jti 여러 개를 가질 수 있다. INSERT 실패는 경고 후 진행 |
 | `execution_token` | 갱신·종료 폐기 | DELETE `WHERE jti=?`(갱신) / `WHERE execution_id=?`(종료 일괄) | `idx_execution_token_execution_id` 단일 조회. `iext_*` 를 발급하지 않은 실행은 아무 일도 없다 |
-| `trigger.config`(JSONB) | 인터랙션 설정 | `interaction.enabled`·`interaction.tokenStrategy`·`interaction.triggerToken`(`itk_*` 평문)·`interaction.appearance` | 1급 컬럼이 아니다. `triggerToken` 은 서버만 쓴다(생성 · PATCH 의 발급, `revoke-token` 의 재발급). PATCH 규칙은 [트리거 확장](#트리거-확장) |
+| `trigger.config`(JSONB) | 인터랙션 설정 | `interaction.enabled`·`interaction.tokenStrategy`·`interaction.triggerToken`(`itk_*` 평문)·`interaction.appearance`·`interaction.identity` | 1급 컬럼이 아니다. `triggerToken` 은 서버만 쓴다(생성 · PATCH 의 발급, `revoke-token` 의 재발급). `identity` 의 서버 전용 키는 `identity/rotate-secret` 이 쓴다. PATCH 규칙은 [트리거 확장](#트리거-확장) |
 | `trigger.config`(JSONB) | EIA 알림 웹훅 설정 | `notification.url`·`notification.events[]`·`notification.signing.{algorithm, secretRef}`·`notification.signing.secret`(옛 키. 읽기 · 옮기기만 하고 새로 받지 않는다)·`notification.retry.{maxAttempts, backoff}` | 생성이나 EIA 알림 웹훅 설정을 처음 붙이는 PATCH 때 서버가 발급한 `wsk_*` 의 참조를 `secretRef` 에 둔다. PATCH 와 옛 평문 `signing.secret` 의 처리는 [트리거 확장](#트리거-확장) |
 | `trigger` | 발송 건강도 | UPDATE `notification_health`(`healthy`·`degraded`), `notification_last_error` | 발송 프로세서가 성공·최종 실패 때 |
 | `trigger` | 시크릿 교체 | 트리거 설정 잠금 안에서 UPDATE `notification_secret_v2`(평문), `notification_rotated_at`. 승격 때 NULL 로 비움 | [서명 시크릿 교체와 승격](CLE-EIA-DATA-NOTIFY.md#서명-시크릿-교체와-승격) |
@@ -139,7 +146,7 @@ etag: "sha256-7717757b3f10851e348f75a0e0b8f8dc6f64eef090f91f008afa510ebce988a1"
 | BullMQ | `notification-webhook` | `NotificationDispatcher.enqueue` → `NotificationWebhookProcessor` | `jobId`=deliveryId 로 중복 제거, `attempts` 는 트리거의 `notification.retry.maxAttempts`(뜻은 [EIA 알림 웹훅](CLE-EIA-NOTIFY.md#재시도와-실패-처리)), base-4 사용자 정의 backoff(워커 `settings.backoffStrategy`, 1초에서 4배씩 늘고 한 간격은 1시간을 넘지 않음), `removeOnComplete` 24시간, `removeOnFail` 7일 |
 | BullMQ | `notification-secret-rotator` | 매시 반복(`0 * * * *`) → v2 승격 | `upsertJobScheduler` 멱등. 여러 서버 인스턴스에서 전역 한 번 |
 | BullMQ | `terminal-revoke-reconcile` | 분마다 반복(`* * * * *`) → 종료된 실행에 남은 실행 토큰 정리 → `revokeAllForExecution`(`TerminalRevokeReconcilerService`) | `upsertJobScheduler` 멱등. 전역 한 번. 즉시 경로 누락분을 최소 한 번 보강한다. 실행 토큰 테이블이 영속 outbox 역할을 하므로 전용 테이블이 없다 |
-| BullMQ | `webchat-idle-reaper` | 분마다 반복 → 공개 웹훅(`auth_config_id IS NULL`)이 시작한 입력 대기 실행 가운데 실행 토큰 행이 하나 이상 있고 가장 늦은 `execution_token.exp_at` 뒤로 유예 시간(`WEBCHAT_IDLE_REAP_GRACE_MS`)이 지난 실행 → 엔진 `markWebChatIdleTimeout`(조건부 UPDATE `cancelled`·`cancelledBy='timeout'`·`error.code='WEBCHAT_IDLE_TIMEOUT'`) + `revokeAllForExecution`(`WebChatIdleReaperService`) | `upsertJobScheduler` 멱등. 전역 한 번. 종료 토큰 정리 작업의 형제(같은 원천, 다른 큐·서비스). 판정이 실행 토큰 행에서 시작하므로 토큰 행이 없는 실행은 대상이 아니다. 채팅 채널 실행, 인터랙션을 끈 웹훅 실행, 트리거 단위 토큰을 쓰는 실행이 여기 든다. 웹채팅 위젯 유휴 실행 회수 전용 |
+| BullMQ | `webchat-idle-reaper` | 분마다 반복 → 공개 웹훅(`auth_config_id IS NULL`)이 시작한 입력 대기 실행 가운데 실행 토큰 행이 하나 이상 있고 가장 늦은 `execution_token.exp_at` 뒤로 유예 시간(`WEBCHAT_IDLE_REAP_GRACE_MS`)이 지난 실행 → 엔진 `markWebChatIdleTimeout`(조건부 UPDATE `cancelled`·`cancelledBy='timeout'`·`error.code='WEBCHAT_IDLE_TIMEOUT'`) + `revokeAllForExecution`(`WebChatIdleReaperService`) | `upsertJobScheduler` 멱등. 전역 한 번. 종료 토큰 정리 작업의 형제(같은 원천, 다른 큐·서비스). 판정이 실행 토큰 행에서 시작하므로 토큰 행이 없는 실행은 대상이 아니다. 채팅 채널 실행, 인터랙션을 끈 웹훅 실행, 트리거 단위 토큰을 쓰는 실행이 여기 든다. 승인 요청의 결정을 기다리거나 아직 반영하지 않았거나 반영한 뒤 유예 시간이 지나지 않은 실행도 뺀다(미구현, [SOP 승인 요청 「실행 유지」](../CLE-SOP/CLE-SOP-APPROVAL.md#실행-유지)). 웹채팅 위젯 유휴 실행 회수 전용 |
 | BullMQ | `execution-continuation` | 인바운드 명령 위임의 도착지(발행자 ContinuationBus) | 큐 기준은 [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) |
 
 ## 구현 위치

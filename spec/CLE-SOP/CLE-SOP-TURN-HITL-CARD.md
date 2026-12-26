@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-HITL-CARD"
 title: "SOP 턴 처리 — 확인 카드"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN-HITL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN", "CLE-SOP-TURN-HITL"]
 area: "CLE-SOP"
-content_hash: "74eae0f8349e2e93d99e80d368671ad8a1ad218b284485ecaecc2a8cf34100c7"
+content_hash: "000ba99a23e1386653420551095edd1ad101942f710949064d4567b4d8cd1276"
 read_as: "approved_fallback"
-task: "CLE-T-XN1APK"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "76813510ff5edaef04ccc7609a95855f059ab1cb29e2e848a95ecc9e00e9b07a"
-etag: "sha256-304957a0f6a798f2f771b57edff0db785b55f66783d6e2c8571f727c144b1f0e"
+mirror_sha256: "005fd92ff97a567dbb998d24b30a05fce94ef70e8bb1af81322f5c4b98b5e1fa"
+etag: "sha256-4e1fd66b7f33d82df844ce5de6d5ed577a140129afc350cfeb41da1760d46673"
 ---
 ## 개요
 
@@ -61,7 +61,7 @@ etag: "sha256-304957a0f6a798f2f771b57edff0db785b55f66783d6e2c8571f727c144b1f0e"
 | `params` | 값 · 출처 · 표시 이름 · 내부용 표시. 목록에서 고른 내부용 값이면 고른 행([고른 행 표시](#고른-행-표시)) |
 | `level` · `raisedBy` | 정한 수준과 올린 이유 |
 | `version` | 카드를 만든 승인 버전 |
-| `checks` | 의미 검증 · 의도 부합 검증 결과 |
+| `checks` | 의미 검증 · 의도 부합 검증 결과. 담당자의 승인을 기다릴 때는 승인 요청의 사본에도 넣는다([SOP 승인 요청 — 데이터 모델과 API 「`sop_approval_request`」](CLE-SOP-APPROVAL-DATA.md#sop_approval_request), 미구현) |
 | `summary` | 카드 요약. 실패했으면 없음 표시 |
 
 - 보류 action ID 는 쓰기(생성 · 수정 · 삭제) action 의 실행 키에 `pendingActionId` 로 들어간다. 실행 키 규칙은 [한도 · 체크포인트 · 모듈 경계](CLE-SOP-TURN-RESIL.md#실행-키)에 있다.
@@ -72,7 +72,7 @@ etag: "sha256-304957a0f6a798f2f771b57edff0db785b55f66783d6e2c8571f727c144b1f0e"
 
 | 응답 | 처리 |
 | --- | --- |
-| 확정(`confirm`) | 실행 직전에 규칙 계층을 다시 판정하고 6단계로 간다. 승인 수준이면 실행하지 않고 처리를 넘긴다 |
+| 확정(`confirm`) | 실행 직전에 규칙 계층을 다시 판정하고 6단계로 간다. 승인 수준이면 실행하지 않고 처리를 넘기거나 담당자의 승인을 기다린다([승인 수준](CLE-SOP-TURN-HITL.md#승인-수준)) |
 | 취소(`cancel`) | 실행하지 않고 요청 건을 `cancelled` 로 끝낸다 |
 | 수정(`modify`) | 고객이 고친 값을 필요 값 규격으로 확인해 `user` 출처로 넣고 4단계부터 다시 돌아 새 카드를 만든다. 비우거나 고친 값은 요청 건을 연 메시지(`origin`)에서 다시 읽지 않는다([값 획득 (4단계)](CLE-SOP-TURN-VALID.md#값-획득-4단계)) |
 
@@ -90,12 +90,14 @@ etag: "sha256-304957a0f6a798f2f771b57edff0db785b55f66783d6e2c8571f727c144b1f0e"
 - 응답의 `caseId` · `actionId` · `version` 가운데 하나라도 지금 보류 중인 요청 건 ID · 보류 action 의 `id` · 보류 action 의 `version` 과 다르면 그 응답으로 실행하지 않는다. 지금 카드를 다시 보여 준다. 버전 이행으로 카드를 다시 만든 뒤 옛 카드의 응답이 온 경우가 여기다.
 - 수정한 값이 엄격한 참조값이면 참조값 확인을 다시 거친다. 수정으로 수준 올림 조건이 참이 되면 수준을 다시 정한다.
 - 기다리는 종류가 아닌 응답(선택지를 기다리는데 카드 응답이 옴)은 적용하지 않는다.
+- 담당자의 승인을 기다리는 요청 건의 카드는 취소만 받는다([SOP 승인 요청 「고객에게 보이는 것」](CLE-SOP-APPROVAL.md#고객에게-보이는-것), 미구현). 이미 확정한 카드를 다시 보이고 받는 응답을 `allowedDecisions` 에 싣는다. 확정이나 수정이 와도 실행하거나 값을 바꾸지 않고 카드를 다시 보여 준다. 취소와 담당자의 결정이 겹치면 먼저 저장된 쪽을 따른다([SOP 승인 요청 「고객의 취소와 버전 변경」](CLE-SOP-APPROVAL.md#고객의-취소와-버전-변경)).
+- 승인을 기다리는 카드에 온 응답도 추적의 `confirm` 에 남긴다. 받아들인 취소면 `state` 가 `cancelled` 다. 담당자가 결정한 뒤의 취소와 다시 보낸 확정 · 수정은 `stale` 이다.
 
 ## 취소는 완료가 아니다
 
 - 취소하면 실행하지 않고 요청 건을 끝낸다. 응답 작성 재료에는 「취소」로 싣는다. 「접수가 완료되었습니다」 같은 문장이 나오지 않게 한다.
 - `done` 도 실행했다는 뜻이 아니다. 응답은 실행 여부를 요청 건의 action 결과로만 말한다.
-- 노드의 `completed` 는 모든 요청 건이 끝났다는 뜻이다. 취소한 요청 건도 끝난 요청 건이다. 다음 노드는 요청 건 상태로 실행 · 취소를 가른다.
+- 노드의 `completed` 는 모든 요청 건이 끝났다는 뜻이다. 취소한 요청 건도 끝난 요청 건이다. 다음 노드는 요청 건 상태로 실행 · 취소를 가른다. 담당자가 거절한 요청 건도 `cancelled` 다. 고객의 취소와는 `cases` 의 `approval.status` 로 가른다([SOP 승인 요청 「넘김과 노드 출력」](CLE-SOP-APPROVAL.md#넘김과-노드-출력)).
 
 ## 구현 위치
 
@@ -219,3 +221,4 @@ etag: "sha256-304957a0f6a798f2f771b57edff0db785b55f66783d6e2c8571f727c144b1f0e"
 - 통과한 값도 남긴다. 획득 단계에서 통과한 값은 `acquire` 이벤트로 알 수 있는데 카드에서 고친 값에는 그 이벤트가 없다.
 - 기각: 고객이 보낸 값을 이벤트에 함께 싣는 안. `turn_start` 의 입력에 이미 있다.
 - 기각: `acquire` 이벤트로 남기는 안. 획득 단계를 실행하지 않았고 `resolver` 에 적을 단계가 없다.
+

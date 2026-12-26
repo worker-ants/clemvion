@@ -2,19 +2,19 @@
 id: "CLE-NODE-PRES-COMMON-FORMWIRE"
 title: "Presentation 노드 공통 — 폼 제출 wire format"
 type: "convention"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PRES-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES", "CLE-NODE-PRES-COMMON"]
 area: "CLE-NODE-PRES"
-content_hash: "d1ff80767f985df413cfc13514bc1216d6ac89c83fdedf5a11215db9b039e71f"
-read_as: "approved"
-task: null
+content_hash: "cbb39dbc9baa0dd2b84d57c69d2f0a09679fa2ae4ce40d8ef5940a3a044c4965"
+read_as: "approved_fallback"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "aadeb93c929d9d008fbcda06c52482175c6e6cc70e8b996dc9100648bda70fb9"
-etag: "sha256-f4104bc26b66c651e9282dab0e55914afae15789169737546fdcef6c8bbc78c3"
+mirror_sha256: "748e2353e930ba6d16fdf3dc6ddf76488ecfba12d4e59fa52de9fe602de801a9"
+etag: "sha256-a2224849c22860ed6b68878e2fe0b4668c9d0e488ab065116850f0ea485f3e49"
 ---
 ## 개요
 
@@ -37,9 +37,9 @@ etag: "sha256-f4104bc26b66c651e9282dab0e55914afae15789169737546fdcef6c8bbc78c3"
 
 **(2) 내부 payload 를 표시 값으로 감싼다**: `continueExecution(executionId, formData)` 는 `formData` 를 그대로 넣지 않는다. `{ type: 'form_submitted', formData }` 로 감싼 뒤 재개 큐에 넣는다. 호출 모양은 `bus.add({ type: 'continue', executionId, nodeExecutionId, payload: { type: 'form_submitted', formData } }, { jobId, attempts })` 다. consumer 는 감싼 payload 를 풀지 않고 그대로 `applyContinuation → rehydrateAndResume` 로 넘긴다. 처리기 dispatcher 가 표시 값으로 분기한다.
 
-재개 큐 메시지 종류 여섯 가지(`continue` / `cancel` / `button_click` / `ai_message` / `ai_end_conversation` / `retry_last_turn`)는 **바뀌지 않는다**. 이 규약이 더하는 것은 `'continue'` 메시지 **payload 안의 `action.type` 표시 값** 한 가지다. 메시지 종류에 `'form_submitted'` 가 추가되지 않는다. 메시지 종류와 payload `action.type` 은 다른 층이다.
+재개 큐 메시지 종류 일곱 가지(`continue` / `cancel` / `button_click` / `ai_message` / `ai_end_conversation` / `retry_last_turn` / 미구현인 `sop_approval`)는 **바뀌지 않는다**. 이 규약이 더하는 것은 `'continue'` 메시지 **payload 안의 `action.type` 표시 값** 한 가지다. 메시지 종류에 `'form_submitted'` 가 추가되지 않는다. 메시지 종류와 payload `action.type` 은 다른 층이다.
 
-`retry_last_turn` 은 이 절의 Presentation 재개 분기 **범위 밖**이다. 마지막 턴 재시도(WebSocket `execution.retry_last_turn`) 전용이고 대상 행이 입력 대기가 아니라 새로 만든 실행 중 행이다([비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md)). 여섯 종은 재개 큐 전체 목록이고 Presentation 이 쓰는 것은 `continue` 와 `button_click` 이다.
+`retry_last_turn` 은 이 절의 Presentation 재개 분기 **범위 밖**이다. 마지막 턴 재시도(WebSocket `execution.retry_last_turn`) 전용이고 대상 행이 입력 대기가 아니라 새로 만든 실행 중 행이다([비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md)). `sop_approval` 도 범위 밖이다. SOP 에이전트 노드에 승인 요청의 결정을 알리는 서버 내부 신호다([SOP 승인 요청 「저장과 반영」](../CLE-SOP/CLE-SOP-APPROVAL.md#저장과-반영)). 일곱 종은 재개 큐 전체 목록이고 Presentation 이 쓰는 것은 `continue` 와 `button_click` 이다.
 
 ### processAiResumeTurn 분기 네 경우를 명시적으로 맞춘다
 
@@ -89,3 +89,4 @@ AI 에이전트 멀티턴은 턴마다 rehydration 으로 단발 처리기 `proc
 **맞지 않는 action 의 처리**: `action.type` 이 네 값 어디에도 없거나 `'type'` 키가 없으면 조용히 건너뛰지 않고 **경고 로그 + 처리 없이 다시 park** 한다. AI 에이전트의 "지식 저장소·MCP 는 우아하게 성능을 낮춘다" 패턴(한 서버나 지식 저장소 실패를 격리해 진단 메타로 알리고 대화는 이어 감)과 같은 모양이다. 사용자 화면은 끊기지 않고 운영자는 로그에서 분기 회귀를 바로 찾을 수 있다.
 
 **`pendingFormToolCall` 이 없을 때**: 분기가 `'form_submitted'` 로 `handleAiMessageTurn` 을 부르면 핸들러 `processMultiTurnMessage` 가 `state.pendingFormToolCall` 이 맞는지 확인한다. 없으면(예: `render_form` 호출이 없는 턴에 사용자가 `execution.submit_form` 을 직접 보냄, 또는 경쟁 상태) 대체 규약은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 가 정한다. 폼 JSON 을 평문 사용자 메시지로 대화 스레드에 쌓고 경고 로그를 남긴다. "`interactionType: 'ai_form_render'` 와 `pendingFormToolCall` 설정은 1:1" 불변식의 예외 처리다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)).
+

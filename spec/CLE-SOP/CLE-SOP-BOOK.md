@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK"
 title: "절차집"
 type: "feature"
-version: 19
+version: 20
 status: "approved"
 requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040", "REQ-SOPBOOK-041", "REQ-SOPBOOK-042", "REQ-SOPBOOK-043", "REQ-SOPBOOK-044", "REQ-SOPBOOK-045", "REQ-SOPBOOK-046", "REQ-SOPBOOK-047", "REQ-SOPBOOK-048", "REQ-SOPBOOK-049", "REQ-SOPBOOK-050", "REQ-SOPBOOK-051", "REQ-SOPBOOK-052", "REQ-SOPBOOK-053", "REQ-SOPBOOK-054", "REQ-SOPBOOK-055"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "da270c25b531664af72e642676259a9482900ab3214a4739046b9d451887be1c"
-read_as: "approved"
-task: null
+content_hash: "cc985bcc8ab0561821a9e6d91ced85a4185604df8e13ee86501d6cef68636038"
+read_as: "approved_fallback"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "ccfee48a93218bb59e083473b20726e7ad97d563f447a13332909033ceef3de8"
-etag: "sha256-e64fa62c5d00b1b88bf2631ae146d73429f6dbf43878d4d9297e231c772e9810"
+mirror_sha256: "778a71340e44212c8c202288058426214f6ffd4af54e722fed53ac945aca9ea3"
+etag: "sha256-bd9e52b2d38866bc0de03fdf18038de1abc1b69449501de31fdd443708f741a9"
 ---
 ## 개요
 
@@ -28,6 +28,7 @@ etag: "sha256-e64fa62c5d00b1b88bf2631ae146d73429f6dbf43878d4d9297e231c772e9810"
 - 받지 못한 고객 발화를 묶어 보고 다시 분류하는 화면과 API: [SOP 보강함](CLE-SOP-INBOX.md)
 - 대화 시나리오를 돌려 기대와 비교하는 화면과 API: [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md)
 - 규정 문서에서 초안에 더할 항목을 제안받는 화면과 API: [SOP 작성 어시스턴트](CLE-SOP-AUTHOR.md)
+- 고객이 확정한 승인 수준의 action 을 담당자가 승인하거나 거절하는 화면과 API(미구현): [SOP 승인 요청](CLE-SOP-APPROVAL.md). 이 문서의 승인은 초안을 승인 버전으로 만드는 일이다
 - 뒤 단계의 기능(템플릿 공유 등): [SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)
 
 ## 용어
@@ -57,6 +58,8 @@ etag: "sha256-e64fa62c5d00b1b88bf2631ae146d73429f6dbf43878d4d9297e231c772e9810"
 | [시나리오](CLE-SOP-SCENARIO.md#권한과-워크스페이스-경계)와 시나리오 실행 결과 조회 | 가능 | 가능 |
 | 시나리오 만들기 · 고치기 · 지우기 · 실행 · 취소 | 가능 | 403 `EDITOR_REQUIRED` |
 | [작성 실행](CLE-SOP-AUTHOR.md#권한과-워크스페이스-경계) 요청 · 조회 · 취소 | 가능 | 403 `EDITOR_REQUIRED` |
+| 고객 요청 승인의 목록 조회([SOP 승인 요청 — 데이터 모델과 API 「API」](CLE-SOP-APPROVAL-DATA.md#api), 미구현) | 가능 | 가능 |
+| 고객 요청의 승인 · 거절 (미구현) | 가능. 관리자만 결정하게 한 요청이면 편집자는 403 `ADMIN_REQUIRED` | 403 `EDITOR_REQUIRED` |
 
 멤버가 아닌 요청은 역할 가드가 403 `NOT_A_MEMBER` 로 거절한다([API 인가](../CLE-ACCT/CLE-ACCT-WS-AUTHZ.md)).
 
@@ -80,7 +83,7 @@ etag: "sha256-e64fa62c5d00b1b88bf2631ae146d73429f6dbf43878d4d9297e231c772e9810"
 flowchart LR
   NEW[만들기<br/>빈 정의 · 템플릿 · YAML] --> DRAFT[초안<br/>draft_revision]
   DRAFT -->|저장 · 가져오기 · 불러오기| DRAFT
-  DRAFT -->|승인 요청| CHECK{승인 검증}
+  DRAFT -->|승인| CHECK{승인 검증}
   CHECK -->|오류 있음 · 422| DRAFT
   CHECK -->|오류 없음| EMB[개념 · 절차 · 안내 문서<br/>임베딩 계산]
   EMB -->|설정 없음 · 호출 실패| DRAFT
@@ -94,13 +97,13 @@ flowchart LR
 ### 초안
 
 - 초안은 절차집마다 한 벌이다. 저장 · 가져오기 · 옛 버전 불러오기는 초안 전체를 바꾸고 `draft_revision` 을 1 올린다.
-- 이 세 요청과 승인 요청은 화면이 읽은 `expectedRevision` 을 싣는다. 지금 값과 다르면 409 로 거절한다.
+- 이 세 요청과 초안을 승인하는 요청은 화면이 읽은 `expectedRevision` 을 싣는다. 지금 값과 다르면 409 로 거절한다.
 - 저장은 정의의 구조만 막는다. 구조가 틀리면 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 다. 구조가 맞으면 승인 검증 오류가 있어도 저장하고 검증 결과를 응답에 싣는다.
 - 노드는 초안을 읽지 않는다.
 
 ### 승인
 
-1. 승인 요청은 `expectedRevision` 과 메모를 싣는다. 서버는 지금 `draft_revision` 과 견주고 다르면 409 로 거절한다.
+1. 승인하는 요청은 `expectedRevision` 과 메모를 싣는다. 서버는 지금 `draft_revision` 과 견주고 다르면 409 로 거절한다.
 2. 최신 승인 버전이 그 revision 을 승인했고 그 버전의 임베딩 설정 · 모델이 지금 워크스페이스 기본 임베딩 설정과 같으면 새 버전을 만들지 않고 그 승인 버전을 돌려준다. 같은 요청을 두 번 보내도 버전은 하나다.
 3. [승인 검증](CLE-SOP-BOOK-CHECK.md)의 모든 항목을 돌린다. 오류가 하나라도 있으면 422 `PROCEDURE_BOOK_CHECK_FAILED` 와 검증 결과를 돌려주고 아무것도 저장하지 않는다.
 4. 상속을 풀어 컴파일하고 「해당 없음」 개념을 더한다.
@@ -123,7 +126,8 @@ flowchart LR
 
 - 저장된 워크플로우 정의의 SOP 에이전트 노드가 참조하는 절차집은 지우지 못한다. 409 `PROCEDURE_BOOK_IN_USE` 와 사용처 목록(`details.usages`)으로 거절한다. 통합의 [사용처 추적과 삭제 차단](../CLE-INT/CLE-INT-MANAGE-RUN.md#사용처-추적과-삭제-차단)과 같은 방식이다.
 - 사용처는 워크플로우의 현재 정의만 본다. 버전 스냅샷의 참조는 삭제를 막지 않고 복원할 때 비운다([노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)).
-- 지우면 초안과 승인 버전, [보강함의 처리 기록](CLE-SOP-INBOX.md#삭제), [시나리오와 시나리오 실행 결과](CLE-SOP-SCENARIO.md#데이터-모델), [작성 실행과 그 제안](CLE-SOP-AUTHOR.md#데이터-모델)을 모두 지운다. 그 절차집으로 좁힌 [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md)도 함께 지운다. 규칙을 직접 지우는 권한은 관리자에게만 있지만 절차집은 편집자도 지우므로 삭제 확인 창에서 규칙도 지워진다고 알린다. 작성 실행의 제안도 지워진다고 함께 알린다. 지운 절차집을 노드가 찾지 못할 때의 결과는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다.
+- 결정을 기다리거나 아직 반영하지 않은 고객 요청의 승인 요청이 있는 절차집은 409 `PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN` 으로 거절한다([SOP 승인 요청 — 데이터 모델과 API 「API」](CLE-SOP-APPROVAL-DATA.md#api), 미구현).
+- 지우면 초안과 승인 버전, [보강함의 처리 기록](CLE-SOP-INBOX.md#삭제), [시나리오와 시나리오 실행 결과](CLE-SOP-SCENARIO.md#데이터-모델), [작성 실행과 그 제안](CLE-SOP-AUTHOR.md#데이터-모델), 고객 요청의 승인 기록([SOP 승인 요청 — 데이터 모델과 API 「데이터 모델」](CLE-SOP-APPROVAL-DATA.md#데이터-모델), 미구현)을 모두 지운다. 그 절차집으로 좁힌 [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md)도 함께 지운다. 규칙을 직접 지우는 권한은 관리자에게만 있지만 절차집은 편집자도 지우므로 삭제 확인 창에서 규칙도 지워진다고 알린다. 작성 실행의 제안도 지워진다고 함께 알린다. 지운 절차집을 노드가 찾지 못할 때의 결과는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다.
 
 ## 템플릿
 
@@ -140,7 +144,7 @@ flowchart LR
 - REQ-SOPBOOK-002 WHEN 뷰어가 절차집 만들기 · 수정 · 초안 저장 · 가져오기 · 검증 · 승인 · 옛 버전 불러오기 · 삭제를 요청하면 THE SYSTEM SHALL 403 `EDITOR_REQUIRED` 로 거절한다.
 - REQ-SOPBOOK-003 WHEN 워크스페이스 멤버가 절차집 목록 · 상세 · 버전 이력 · 사용처를 조회하거나 내보내면 THE SYSTEM SHALL 역할과 상관없이 현재 워크스페이스의 절차집만 돌려준다.
 - REQ-SOPBOOK-004 WHEN 요청한 절차집이나 승인 버전이 현재 워크스페이스에 없거나 템플릿 키가 없으면 THE SYSTEM SHALL 404 `RESOURCE_NOT_FOUND` 로 답한다.
-- REQ-SOPBOOK-005 WHEN 초안 저장 · 가져오기 · 옛 버전 불러오기 · 승인 요청의 `expectedRevision` 이 지금 `draft_revision` 과 다르면 THE SYSTEM SHALL 409 `PROCEDURE_BOOK_REVISION_CONFLICT` 와 지금 revision 으로 거절하고 아무것도 바꾸지 않는다.
+- REQ-SOPBOOK-005 WHEN 초안 저장 · 가져오기 · 옛 버전 불러오기 · 초안 승인의 `expectedRevision` 이 지금 `draft_revision` 과 다르면 THE SYSTEM SHALL 409 `PROCEDURE_BOOK_REVISION_CONFLICT` 와 지금 revision 으로 거절하고 아무것도 바꾸지 않는다.
 - REQ-SOPBOOK-006 WHEN 구조가 맞는 초안을 저장하면 THE SYSTEM SHALL 승인 검증 오류가 있어도 초안 전체를 바꾸고 `draft_revision` 을 1 올린 뒤 승인 검증 결과를 응답에 싣는다.
 - REQ-SOPBOOK-007 WHEN 만들기 · 초안 저장 · 가져오기 요청의 정의가 YAML 로 읽히지 않거나 정의 형식의 구조에 맞지 않으면 THE SYSTEM SHALL 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 와 틀린 위치 목록으로 거절하고 초안을 바꾸지 않는다.
 - REQ-SOPBOOK-008 WHEN YAML 파일을 가져오면 THE SYSTEM SHALL 파일들의 최상위 키를 합치고 `formatVersion` 이 없으면 agent-demo 형식으로 읽어 이름 대응표대로 clemvion 형식으로 바꾼다.
@@ -301,3 +305,4 @@ flowchart LR
 
 - 절차 그래프 요구사항(041 ~ 046)을 더하면 본문이 20,000자 한도를 넘는다. 승인된 요구사항 줄은 옮기지 않으므로 한 주제로 떼어 낼 수 있는 테이블 정의 · 임베딩 저장과 그 Rationale 을 [저장 구조](CLE-SOP-BOOK-DATA.md)로 옮겼다.
 - 다른 문서가 가리키는 앵커(저장 구조 · `procedure_book_version` · 임베딩 저장)는 같은 제목의 짧은 절로 남겼다.
+

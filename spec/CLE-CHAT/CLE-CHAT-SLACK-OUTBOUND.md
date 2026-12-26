@@ -2,19 +2,19 @@
 id: "CLE-CHAT-SLACK-OUTBOUND"
 title: "Slack 어댑터 — Web API 와 노드 UI 매핑"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-SLACK"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-SLACK"]
 area: "CLE-CHAT"
-content_hash: "8c21c6cfe5b78214c6a494d4e18ac8d7423da1e387672a93f8323e2fb0e2ece9"
+content_hash: "66bf9c397cc8b20eb73878d1c12b25fff9c6f074830ae50cf486baa49cb75c5d"
 read_as: "approved_fallback"
-task: "CLE-T-JMMXYP"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "2627e54aec5a497f76e4c73c5d430ea026a094d95caff6c0e72d9d89a02270e1"
-etag: "sha256-6b1a20ea50e5a77ef9fd73823f0e7373d56db7a7f546012234687f249759b56f"
+mirror_sha256: "0374f9f3537d0984accf6dd6964ce6f88fdc5cc6f85cc23bc13a3b25c5de61d5"
+etag: "sha256-afa3d1d543a7de7151de17ae78926f9e76dcc79aada5fd821914dcbd54502710"
 ---
 ## 개요
 
@@ -129,7 +129,7 @@ Authorization: Bearer {botToken}
 
 SOP 에이전트 노드의 확인 카드와 선택지([채팅 채널 어댑터 규약 「SOP 확인 카드와 선택지」](CLE-CHAT-ADAPTER.md#sop-확인-카드와-선택지))는 [버튼](#버튼) 메시지와 같은 모양(`section` 블록 다음 `actions` 블록)의 `chat.postMessage` 로 보낸다.
 
-- **확인 카드**: `section` 블록에 escape 한 카드 문구를, `actions` 블록에 확정 · 취소 두 버튼을 둔다.
+- **확인 카드**: `section` 블록에 escape 한 카드 문구를, `actions` 블록에 확정 · 취소 가운데 [카드가 받는 버튼](CLE-CHAT-ADAPTER.md#확인-카드)을 둔다.
 - **선택지**: `section` 블록에 `sopChoicePrompt` 를, `actions` 블록에 선택지마다 버튼 하나를 둔다. 블록 하나에 25개까지 넣고 넘으면 다음 `actions` 블록으로 잇는다.
 - **버튼 `value`**: 규약의 콜백 데이터(`sc:` · `sp:`)를 넣는다. 한도 2000자 안이다. 버튼 글자가 Slack 한도 75자를 넘으면 줄여 보이지만 보내는 선택지 문구는 그대로다.
 - **긴 카드**: `section` 블록 글자 한도가 3000자라 카드 문구는 3000자를 조각 한도로 나눈다. 자르는 자리 · 접미사 · 코드 블록 규칙은 [긴 본문 나누기](CLE-CHAT-ADAPTER-RENDER.md#긴-본문-나누기)의 Slack 규칙과 같다. 앞 조각은 일반 텍스트 메시지로 보낸다.

@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-WAITING"
 title: "WebSocket 이벤트와 명령 — 입력 대기 이벤트"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "c04cd1b3026c236b13b6c88d885c0e491795b2b0da3cee8df3e758593aeda131"
+content_hash: "5294e4523f57f23e29f17053b811cebb5b5a0329ddc792d57c13c8336a17578d"
 read_as: "approved_fallback"
-task: "CLE-T-CZBP9M"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "d7f453e340ae86c74559d0ec1b124ef3c27ac4d1321d102115f30d723bf9d57c"
-etag: "sha256-601d75cc3d2e005ae0174b7e500cd19b976d790fd2da36e607096be5840de4dd"
+mirror_sha256: "e7a4d839500397e2f70be88913a671314ab3e7f885acedcd7d49a34ea649a542"
+etag: "sha256-457815a2e0ffc5b198bbb7848502fc805cb4027edc431678d22bc812c235470f"
 ---
 > 구현 상태: 구현됨 · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -139,6 +139,7 @@ SOP 에이전트 노드는 두 표면으로 기다린다. 확인 카드를 보�
 - 두 표면 모두 `conversationConfig` 에 대화 필드(`message` · `messages` · `turnCount`)를 싣는다. 이름과 형식은 AI 에이전트 멀티턴과 같다. 값은 노드 출력 `output.result` 의 같은 이름 필드다([SOP 에이전트 노드 — 출력과 절차 추적](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md)).
 - 첫 진입 대기는 `ai_conversation` 이고 `message` 가 빈 문자열이며 `turnCount` 가 0 이다.
 - 확인 카드는 `conversationConfig.pendingConfirmations` 에 싣는다. 형태는 `SopPendingConfirmation` 이다.
+- 승인 대기([SOP 승인 요청 「고객에게 보이는 것」](../CLE-SOP/CLE-SOP-APPROVAL.md#고객에게-보이는-것), 미구현)도 `sop_confirmation` 으로 기다린다. 카드의 `allowedDecisions` 가 받을 수 있는 응답을 알리고 이때는 취소만 받는다.
 - 선택지는 `conversationConfig.pendingChoices` 에 싣는다. 형태는 `SopPendingChoice` 이다. 카드 없이 선택지만 있으면 표면을 바꾸지 않고 `ai_conversation` 으로 기다린다.
 - 카드와 선택지가 한 턴에 함께 있으면 `sop_confirmation` 으로 기다리고 `pendingConfirmations` · `pendingChoices` 를 함께 싣는다.
 

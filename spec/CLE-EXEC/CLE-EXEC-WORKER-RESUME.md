@@ -2,19 +2,19 @@
 id: "CLE-EXEC-WORKER-RESUME"
 title: "큐 워커 — 재개 큐와 사전 검증"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-WORKER"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-WORKER"]
 area: "CLE-EXEC"
-content_hash: "e57111d5afe8f536d7e26e6f25dfd0c5b1ca8d3e81054e3fa63ead9ac102ba84"
-read_as: "approved"
-task: null
+content_hash: "06fe6415288d0d2e24e30a7076c797571151a6d7e681c27bc3d13c31d99c0e75"
+read_as: "approved_fallback"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "4b20e9d284350a1ed8198c226616d5388885b82b01df972d1115fdf7a1152e8c"
-etag: "sha256-cc34c29aa5537ca951831cd0f8818e7d026ab9915575040b3c641e392c3843b7"
+mirror_sha256: "e53af6c4aa95f8f69fd8be8443a768b7ea9995cced88bb9e259cad5a1ce421d0"
+etag: "sha256-defa0cfa238e1be435e3ff4c42f7d1f2b0348471ac78b44e588605533e4cfb32"
 ---
 ## 개요
 
@@ -29,15 +29,17 @@ etag: "sha256-cc34c29aa5537ca951831cd0f8818e7d026ab9915575040b3c641e392c3843b7"
 | 항목 | 값 |
 | --- | --- |
 | 큐 이름 | `execution-continuation`. `background-execution` 과 같은 BullMQ 인프라를 쓴다. |
-| 메시지 타입 | `continue` / `cancel` / `button_click` / `ai_message` / `ai_end_conversation` / `retry_last_turn` (`ContinuationType`, `continuation-bus.service.ts`). `continue` 메시지 payload 안의 표시 값(폼 제출이면 `{ type: 'form_submitted', formData }`)은 [Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#폼-제출-wire-format) 이 기준이다. |
+| 메시지 타입 | `continue` / `cancel` / `button_click` / `ai_message` / `ai_end_conversation` / `retry_last_turn` (`ContinuationType`, `continuation-bus.service.ts`). 여기에 `sop_approval` 을 더한다(미구현). payload 는 `{ approvalRequestId }` 하나다. `continue` 메시지 payload 안의 표시 값(폼 제출이면 `{ type: 'form_submitted', formData }`)은 [Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#폼-제출-wire-format) 이 기준이다. |
 | 메시지 스키마 | `{ type: ContinuationType, executionId: string, nodeExecutionId: string, payload?: unknown }` |
 | jobId | `${executionId}:${nodeExecutionId}:${monotonic-seq}`. seq 는 executionId 마다 Redis INCR 로 받는 멱등 키다. 키와 TTL 은 [비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md) 의 `exec:cont:seq:<executionId>` 에 있다. |
 | 큐 재시도 | `attempts: RESUME_BULLMQ_ATTEMPTS`(기본 3). 재시도 간격은 1초에서 4배씩 늘어나고 상한은 없다. 기본 3회면 재시도 간격은 1초 · 4초다. BullMQ 내장 `exponential`(2배씩)은 쓰지 않는다. 사용자 정의 backoff 전략 `continuation-exp4` 를 쓰고 워커의 `settings.backoffStrategy` 가 간격을 계산한다. 근거는 [Rationale 「재개 큐 재시도 간격을 사용자 정의 전략으로 4배씩 늘린다」](#재개-큐-재시도-간격을-사용자-정의-전략으로-4배씩-늘린다) 에 있다. |
 | 작업 보존 | `removeOnComplete: true`, `removeOnFail: false`. 실패 작업을 남겨 DLQ 적재량을 관측한다. |
-| DLQ | 모든 시도를 소진하면 실행을 `cancelled` + `error.code='RESUME_FAILED'` 로 마감한다. 처리는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 에 있다. |
+| DLQ | 모든 시도를 소진하면 실행을 `cancelled` + `error.code='RESUME_FAILED'` 로 마감한다. `sop_approval`(미구현)도 같고 남은 승인 요청은 정리 작업이 닫는다([SOP 승인 요청 「남은 요청 닫기」](../CLE-SOP/CLE-SOP-APPROVAL.md#남은-요청-닫기)). 처리는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 에 있다. |
 | 워커 동시성 | `CONTINUATION_WORKER_CONCURRENCY`(기본 1). 아래 [워커 동작](#워커-동작) 참조. |
 
 `retry_last_turn` 은 마지막 턴 재시도(WebSocket `execution.retry_last_turn`) 전용이다. AI 에이전트(멀티턴)와 SOP 에이전트가 이 재시도를 받는다([마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md#보존-예외-_retrystate)). 대상 행은 입력 대기 행이 아니라 새로 만든 `running` 행이다. 그래서 입력 대기 사전 검증과 `claimResumeEntry` 의 `waiting_for_input → running` 조건부 전이가 적용되지 않는다. 대신 `applyRetryLastTurn` 이 자체 원자 claim 을 한다(2026-07-28). 마지막 턴 재시도의 상태 전이는 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 에 있다.
+
+`sop_approval`(미구현)은 SOP 에이전트의 승인 요청에 저장된 결정이나 시한 만료를 대화에 반영하는 턴을 시작한다. 서버 안에서만 만들고 WebSocket · REST `/continue` · EIA 명령으로는 받지 않는다. 결정은 DB 에 먼저 저장하므로 작업이 버려져도 사라지지 않는다. 매분 도는 정리 작업이 메시지를 다시 넣는다. 자세한 규칙은 [SOP 승인 요청 「결정 턴」](../CLE-SOP/CLE-SOP-APPROVAL.md#결정-턴) 에 있다.
 
 ### 발행 흐름
 
@@ -49,7 +51,7 @@ etag: "sha256-cc34c29aa5537ca951831cd0f8818e7d026ab9915575040b3c641e392c3843b7"
 - External Interaction API(EIA) `/interact`: 규칙은 [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md) 에 있다.
 - 채팅 채널의 in-process 전달(`scope: 'in_process_trusted'`)
 
-엔진 쪽 메서드 `continueExecution` / `cancelWaitingExecution` / `continueButtonClick` / `continueAiConversation` / `endAiConversation` 은 모두 같은 순서를 따른다. `execution.retry_last_turn` 은 이 순서를 따르지 않는다. 기대 상태가 `failed` 이고 새 `running` 행을 만든 뒤 재개 큐에 넣는다.
+엔진 쪽 메서드 `continueExecution` / `cancelWaitingExecution` / `continueButtonClick` / `continueAiConversation` / `endAiConversation` 은 모두 같은 순서를 따른다. `execution.retry_last_turn` 은 이 순서를 따르지 않는다. 기대 상태가 `failed` 이고 새 `running` 행을 만든 뒤 재개 큐에 넣는다. `sop_approval`(미구현)도 이 순서를 따르지 않는다. 승인 요청의 결정 API 와 정리 작업이 그 요청에 저장된 `node_execution_id` 로 메시지를 채워 재개 큐에 넣는다.
 
 1. 입력 수신부(controller 또는 WS gateway)가 `resolveWaitingNodeExecutionId` 로 현재 입력 대기 노드 실행을 DB 에서 찾는다. 조회 조건은 `execution_id + status='waiting_for_input'` 이다.
 2. 찾은 단일 대기 행으로 [발행 전 사전 검증](#발행-전-사전-검증) 을 한다. nodeId 는 조회 조건이 아니라 조회 뒤 대조하는 값이다.
@@ -89,7 +91,7 @@ sequenceDiagram
 
 | 메시지 타입 | claim 지점 |
 | --- | --- |
-| `continue` / `button_click` / `ai_message` / `ai_end_conversation` | `claimResumeEntry` 의 `waiting_for_input → running` 조건부 전이 |
+| `continue` / `button_click` / `ai_message` / `ai_end_conversation` / `sop_approval`(미구현) | `claimResumeEntry` 의 `waiting_for_input → running` 조건부 전이 |
 | `retry_last_turn` | `applyRetryLastTurn` 의 `_retryState` 키 조건부 소비(`status='running'` + `jsonb_exists`) |
 | `cancel` | claim 대상이 아니다. `cancelParkedExecution` 자체가 조건부 UPDATE 다. |
 
@@ -118,6 +120,8 @@ nodeId 불일치 검사는 `resolveWaitingNodeExecutionId(executionId, expectedC
 | REST `/continue` | 미적용 | 요청 본문에 `nodeId` 파라미터가 없다. 제출한 값(`formData`)만 받는다. |
 
 "면제"와 "미적용"은 결과적으로 둘 다 nodeId 검사를 건너뛴다. 앞의 것은 신뢰 컨텍스트의 의도된 정책이고 뒤의 것은 진입점에 nodeId 계약이 없어서다. 어느 쪽도 대기 표면 검사는 건너뛰지 않는다.
+
+`sop_approval`(미구현)은 클라이언트 명령이 아니어서 이 절의 검사를 받지 않는다. 승인 요청의 노드 실행이 입력 대기가 아니면 워커의 claim 이 실패하고 작업을 버린다.
 
 **진입점별 코드**: `resolveWaitingNodeExecutionId` 는 조회가 잘못되면(0건 또는 여러 행) `InvalidExecutionStateError` 를 던진다. 발행 진입점은 이것을 동기로 돌려준다.
 
@@ -154,6 +158,8 @@ nodeId 불일치 검사는 `resolveWaitingNodeExecutionId(executionId, expectedC
 
 nodeId 불일치 행은 2026-07-14 에 표면 불일치 행 앞에 더했다.
 
+`sop_approval` 은 2026-12-26 에 이 검사의 대상에서 뺐다(미구현). 서버가 저장된 승인 요청을 가리켜 만드는 메시지라 표면과 맞지 않는 명령이 들어올 길이 없다. 대상 노드 실행도 승인 요청에 저장돼 있고 그 행이 입력 대기인지는 claim 이 확인한다. 메시지에 결정을 싣지 않는 이유는 [SOP 승인 요청 「결정은 DB 에 저장하고 신호는 가리키기만 한다」](../CLE-SOP/CLE-SOP-APPROVAL.md#결정은-db-에-저장하고-신호는-가리키기만-한다) 에 있다.
+
 ### `INVALID_EXECUTION_STATE` 와 `INVALID_STATE` 이름을 나눠 둔다
 
 발행 전 사전 검증의 0건·여러 행 경우를 WebSocket 은 `INVALID_EXECUTION_STATE` 로, REST 는 422 `INVALID_STATE` 로 응답한다. 두 층을 `INVALID_STATE` 하나로 합치면 WS ack 를 처리하는 클라이언트가 같은 코드를 동기 ack 응답과 뒤따르는 이벤트로 나눠 분기하기 어렵다. 이름을 나눠 두면 코드 이름만 보고 경로를 알 수 있다. 두 층이 같은 뜻이라는 점은 본문에서 서로 링크한다. 이 코드는 입력 대기 진입점(`execution.submit_form` / `click_button` / `submit_message` / `end_conversation`) 밖에서 `execution.retry_last_turn`(기대 상태 `failed`)에도 같은 뜻으로 쓴다.
@@ -173,3 +179,4 @@ nodeId 불일치 행은 2026-07-14 에 표면 불일치 행 앞에 더했다.
 - 문서를 1초 · 2초로 고치는 안. 문서와 코드 주석이 모두 4배를 적었으므로 4배가 의도한 값이다.
 - 내장 `exponential` 의 `delay` 만 바꾸는 안. 내장 전략의 배수는 2로 고정돼 있어 4배를 만들 수 없다.
 - EIA 알림 웹훅의 `exp-base4` 전략을 그대로 쓰는 안. 알림 재시도 간격에는 1시간 상한이 있고 재개 큐에는 상한이 없다([EIA 알림 웹훅 「재시도와 실패 처리」](../CLE-IX/CLE-EIA-NOTIFY.md#재시도와-실패-처리)). 이름을 나눠 두 동작을 구분한다. 코드에서 두 전략이 계산 함수를 함께 쓰는 것은 허용한다.
+

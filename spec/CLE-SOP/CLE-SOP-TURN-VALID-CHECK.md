@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-VALID-CHECK"
 title: "SOP 턴 처리 — 3계층 검증과 되묻기 한도"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN-VALID"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN", "CLE-SOP-TURN-VALID"]
 area: "CLE-SOP"
-content_hash: "c413341af7340feb6da2d79556d23f383b05901a0c533d1efda4bde0d445795e"
+content_hash: "9644c4eca8e4089695f0dc259a0201a479f4f25e372e9ae5a15188ec47a25951"
 read_as: "approved_fallback"
-task: "CLE-T-EZZBTH"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "f9cd755b488f9af7f25d8e871a4a4dd5affaa3d13f507a8cab2e6def705a6a3f"
-etag: "sha256-413b0d37385c161edb00f8810cf47df8dfe5f2a25af16bf80e8f3864ec1e0f3e"
+mirror_sha256: "40d81ed3e56ad2458ae1354719f0eb98fb2a2441549eb9522a55a649e2042168"
+etag: "sha256-b19d71d01d6c757b5bc649ee5a4c8a9cb30d575df1544c01a1be136afd0c089e"
 ---
 ## 개요
 
@@ -70,7 +70,7 @@ etag: "sha256-413b0d37385c161edb00f8810cf47df8dfe5f2a25af16bf80e8f3864ec1e0f3e"
 | --- | --- | --- |
 | 분류 값 · 낮춘 추출 값 | 그 값을 버리고 획득 순서의 다음 단계로 간다. 이 턴에 그 필드를 다시 분류 · 추출하지 않는다. 보통 되묻기로 이어진다 | 고객(되묻기 답) |
 | 작성한 글 | 판정 이유를 주고 한 번 다시 쓰게 한다. 그래도 떨어지면 확인 카드에 「확인 필요」로 표시하고 막지 않는다 | 카드를 보는 고객 |
-| 의도(승인 수준) | 막지 않는다. 넘김 결과의 보류 action 에 판정 결과를 싣는다 | 넘김을 받는 담당자 |
+| 의도(승인 수준) | 막지 않는다. 넘김 결과의 보류 action 에 판정 결과를 싣는다. 노드에서 승인 대기를 켰으면(미구현) 승인 요청에도 싣고 맞지 않으면 화면에 경고를 보인다([SOP 승인 요청 「화면」](CLE-SOP-APPROVAL.md#화면)) | 넘김을 받는 담당자, 승인 요청을 결정하는 담당자 |
 
 - 같은 턴에 값을 다시 채워도 값이 같으면 다시 판정하지 않는다. 추적도 한 번만 남긴다.
 
@@ -145,3 +145,4 @@ etag: "sha256-413b0d37385c161edb00f8810cf47df8dfe5f2a25af16bf80e8f3864ec1e0f3e"
 - 고객이 적은 수와 다른 수로 실행하는 것보다 다시 묻는 편이 낫다.
 - 카드를 고치는 화면은 보내기 전에 글을 수로 바꾼다. 서버는 원래 글을 모르므로 화면도 같은 규칙을 쓴다([카드 응답](CLE-SOP-TURN-HITL-CARD.md#카드-응답)).
 - 기각: 「1,5」를 1.5 로 읽는 안. 쉼표를 잘못 찍은 것인지 소수점인지 가를 수 없다.
+

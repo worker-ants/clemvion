@@ -2,19 +2,19 @@
 id: "CLE-EXEC-WORKER"
 title: "큐 워커와 동시 실행 제한"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "3a63a190071e12d767a274e9e14ef9a4dbe614d0af1901bdd0830b9d85dee7f5"
+content_hash: "f9dadf3e4cdbbd093006b701aa60ab45969ead4a90dd4870854ee6fad1ae511c"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-9DF775"
 source_paths: ["spec/5-system/4-execution-engine.md", "spec/data-flow/3-execution.md"]
-mirror_sha256: "2a7ad43121a1c06c2704cfdcee46af95e00b538df38e65ae0059812b51282be2"
-etag: "sha256-85b7f92153938bd13d94849aaceadcb21207d54f12deb4350fdb7c0e96831675"
+mirror_sha256: "63b1a472c640093cb5a7d888dcb73ac0695f9628e37ac34ef8d7bcc9b517f62f"
+etag: "sha256-188e2e4180a145fc03270fe6d90c89a87b7532bf5fe6669e98e3ba2ec269b48c"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§4, §7.4 Continuation Bus, §7.5.1, §7.5.2, §8, §11 환경 변수 표, Rationale), `spec/data-flow/3-execution.md` (§1.1, §1.5, Rationale) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -147,9 +147,9 @@ flowchart LR
 
 - **BLOCK 진입**: 그 세그먼트를 운반하던 작업(시작 큐 또는 재개 큐)은 "BLOCK 이나 완료까지 전진" 이라는 자기 일을 끝낸 것이다. 작업을 정상 ack 하고 지운다. 실패나 재시도가 아니다. 실행 행만 `waiting_for_input` 으로 남는다.
 - **park 상태**: 큐 항목이 없다. heartbeat 도 TTL 도 없다. stalled 재배달 대상이 아니고 부팅 복구 스캔(`recoverStuckExecutions`) 대상도 아니다. DB 에 기한 없이 남는다.
-- **재개**: 사용자 인터랙션이 도착해야만 재개 큐 작업이 생기고 다음 세그먼트가 시작된다.
-- **노드별 대기 타임아웃은 없다**: Presentation 노드는 외부 취소나 종료가 없으면 입력을 기한 없이 기다린다. 기준은 [Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#규칙) 의 규칙 10 이다. 노드 설정에 대기 타임아웃 필드(원문의 `formConfig.timeout` 등)는 없다. 실행 시간 한도는 park 시간을 세지 않는다.
-- **예외 회수**: 다시 이어 갈 수 없음이 확실한 park 만 예외로 회수한다. 공개 웹채팅 위젯의 익명 per_execution 토큰이 영구 만료된 경우다. 이 회수는 엔진 부팅 복구가 아니라 EIA 계층의 토큰 수명 sweep 이 `cancelled` 로 처리한다. 그래서 park 무기한 보존 불변식과 충돌하지 않는다. 규칙은 [External Interaction API](../CLE-IX/CLE-EIA.md) 의 EIA-RL-07 에 있다.
+- **재개**: 사용자 인터랙션이 도착해야만 재개 큐 작업이 생기고 다음 세그먼트가 시작된다. 승인 대기를 켠 SOP 에이전트 노드만 예외다(미구현). 담당자의 결정이나 승인 시한 만료로도 재개 큐 작업이 생긴다([SOP 승인 요청 「결정 턴」](../CLE-SOP/CLE-SOP-APPROVAL.md#결정-턴)).
+- **노드별 대기 타임아웃은 없다**: Presentation 노드는 외부 취소나 종료가 없으면 입력을 기한 없이 기다린다. 기준은 [Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#규칙) 의 규칙 10 이다. 노드 설정에 대기 타임아웃 필드(원문의 `formConfig.timeout` 등)는 없다. SOP 에이전트의 `approvalTimeoutHours`(미구현)는 고객 입력이 아니라 담당자의 결정에 두는 시한이다([SOP 승인 요청 「노드 설정」](../CLE-SOP/CLE-SOP-APPROVAL.md#노드-설정)). 실행 시간 한도는 park 시간을 세지 않는다.
+- **예외 회수**: 다시 이어 갈 수 없음이 확실한 park 만 예외로 회수한다. 공개 웹채팅 위젯의 익명 per_execution 토큰이 영구 만료된 경우다. 담당자의 결정을 기다리거나 결정 · 시한 만료를 아직 반영하지 않은 실행은 토큰이 만료돼도 회수하지 않는다. 반영한 뒤에는 유예 시간을 다시 잰다(미구현, [SOP 승인 요청 「실행 유지」](../CLE-SOP/CLE-SOP-APPROVAL.md#실행-유지)). 이 회수는 엔진 부팅 복구가 아니라 EIA 계층의 토큰 수명 sweep 이 `cancelled` 로 처리한다. 그래서 park 무기한 보존 불변식과 충돌하지 않는다. 규칙은 [External Interaction API](../CLE-IX/CLE-EIA.md) 의 EIA-RL-07 에 있다.
 
 **park 는 세그먼트 종료다(Phase B, 구현 완료)**: park 에서 `runExecution` 세그먼트가 바로 반환한다.
 
@@ -225,3 +225,4 @@ flowchart LR
 결정일: 2026-10-17
 
 → [재개 ack 에러 표면 Rationale](CLE-EXEC-WORKER-ACK.md#진입점마다-큐-적재-실패를-다르게-알린다)
+

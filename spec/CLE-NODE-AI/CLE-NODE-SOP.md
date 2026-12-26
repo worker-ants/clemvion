@@ -2,37 +2,35 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 25
+version: 26
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043", "REQ-SOPNODE-044", "REQ-SOPNODE-045", "REQ-SOPNODE-046", "REQ-SOPNODE-047", "REQ-SOPNODE-048", "REQ-SOPNODE-049", "REQ-SOPNODE-050", "REQ-SOPNODE-051", "REQ-SOPNODE-052", "REQ-SOPNODE-053", "REQ-SOPNODE-054"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "5f30bbcd74ce7b6ede799b507fd7479c7d52674f891348a2178dd2113433a206"
+content_hash: "c5727d65b402d8dca5fa4201b79222cb5b55e164c0dbe3e431925984e83caa41"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "bf82505b7ac7a650417baf8ad1244e7fbd0db25e83ef5e487b3ab2d0ad2d25f4"
-etag: "sha256-57f604e2e1b5a1902bb30a8e11ce1ae318b3ebc10168a64387e8b821249c52cf"
+mirror_sha256: "a8f28a6f6a250a14a182dbd2bfbabccf8f8769bf60552d3c11f062873738f3fc"
+etag: "sha256-b5fe05b995a12054b1f082a3671a8ee6b88b8d6fbcf75033966e6cb19310e3b0"
 ---
-> 구현 상태: 구현됨
+> 구현 상태: 부분 구현(승인 요청은 미구현)
 
 ## 개요
 
 SOP 에이전트 노드(`sop_agent`)는 [절차집](../CLE-SOP/CLE-SOP-BOOK.md)의 최신 승인 버전대로 고객과 여러 턴 대화하며 업무를 처리하는 AI 카테고리 노드다. SOP(Standard Operating Procedure)는 운영자가 정해 둔 업무 절차를 말한다.
 
-이 문서와 하위 문서는 노드의 등록, 설정과 포트, 실행, 확인 카드와 선택지, 출력과 「절차 추적」 탭을 정한다. 문서마다 맡는 범위는 [하위 문서](#하위-문서)에 있다.
-
 다른 문서가 정하는 것은 다음과 같다.
 
 - 한 턴 안의 판단은 [SOP 턴 처리](../CLE-SOP/CLE-SOP-TURN.md)가 정한다. 단계 순서, 요청 건(`case`, 고객이 요청한 일 하나), 값 출처, 확인 카드를 띄우는 조건, 처리 넘김(`handoff`) 사유가 나오는 조건이 여기에 든다.
 - 도구 호출은 [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL.md)가 맡는다. 실행기는 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)으로 외부 서비스를 부른다.
-- 추적 이벤트의 이름 · 필드는 [SOP 추적과 평가](../CLE-SOP/CLE-SOP-EVAL.md)와 [추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md)가 정한다. 이 문서는 그 이벤트를 그리는 탭을 정한다.
+- 추적 이벤트의 이름 · 필드는 [SOP 추적과 평가](../CLE-SOP/CLE-SOP-EVAL.md)와 [추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md)가 정한다.
 - 고객 식별 값은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)이 만든다.
 - 출력 묶음 · 에러 계약 · 토큰 회계는 [AI 노드 공통](CLE-NODE-AI-COMMON.md)을 따른다. 다른 점은 [출력과 절차 추적](CLE-NODE-SOP-OUTPUT.md)에 적는다.
 
-범위는 0 · 1단계, 2단계의 범위 밖 문의 넘기기 · 고객 메시지 이어받기 · [지식 저장소](CLE-NODE-SOP-KB.md), 3단계의 [워크플로우](CLE-NODE-SOP-WF.md)다. 나머지 기능은 [영역 문서의 범위 밖](../CLE-SOP/CLE-SOP.md#범위-밖)에 있다.
+범위는 0 · 1단계, 2단계의 범위 밖 문의 넘기기 · 고객 메시지 이어받기 · [지식 저장소](CLE-NODE-SOP-KB.md), 3단계의 [워크플로우](CLE-NODE-SOP-WF.md)와 [SOP 승인 요청](../CLE-SOP/CLE-SOP-APPROVAL.md)이다. 나머지 기능은 [영역 문서의 범위 밖](../CLE-SOP/CLE-SOP.md#범위-밖)에 있다.
 
 ## 흐름
 
@@ -45,8 +43,9 @@ flowchart TD
   CARD[확인 카드 대기 sop_confirmation] -->|확정 · 취소 · 수정 · 메시지| TURN
   WAIT -->|대화 종료 명령| UE[user_ended 포트]
   CARD -->|대화 종료 명령| UE
+  WAIT & CARD -->|승인 요청의 결정 · 만료| TURN
   TURN -->|답변 · 질문 · 선택지 · 잠금 대기| WAIT
-  TURN -->|확인 대기| CARD
+  TURN -->|확인 대기 · 승인 대기| CARD
   TURN -->|모두 끝남| CO[completed 포트]
   TURN -->|처리 넘김| HO[handoff 포트]
   TURN -->|고객이 끝냄| UE
@@ -55,7 +54,7 @@ flowchart TD
   TURN -->|LLM 장애| TF[failed 로 마감]
 ```
 
-노드는 처음 들어올 때 절차집 · 연결 · 워크플로우를 확인하고 LLM 을 부르지 않은 채 고객의 첫 메시지를 기다린다. [고객 메시지 이어받기](CLE-NODE-SOP-CARRY.md)를 켰고 앞 노드가 넘긴 고객 메시지가 있으면 기다리지 않고 그 메시지로 첫 턴을 돌린다. 고객 입력이 올 때마다 턴 처리를 한 번 부르고 그 결과에 따라 다시 기다리거나 포트로 나간다. 노드는 판단하지 않는다. 상태를 보관하고 턴 결과를 워크플로우의 대기 · 포트 · 출력으로 옮긴다.
+노드는 처음 들어올 때 절차집 · 연결 · 워크플로우를 확인하고 LLM 을 부르지 않은 채 고객의 첫 메시지를 기다린다. [고객 메시지 이어받기](CLE-NODE-SOP-CARRY.md)를 켰고 앞 노드가 넘긴 고객 메시지가 있으면 기다리지 않고 그 메시지로 첫 턴을 돌린다. 고객 입력이나 승인 요청의 결정 · 만료([SOP 승인 요청 「결정 턴」](../CLE-SOP/CLE-SOP-APPROVAL.md#결정-턴))가 올 때마다 턴 처리를 한 번 부르고 그 결과에 따라 다시 기다리거나 포트로 나간다. 노드는 판단하지 않는다.
 
 ## 노드 등록
 
@@ -76,7 +75,7 @@ flowchart TD
 
 ## 설정 요약
 
-필드 · 검증 · 화면 · 포트는 [설정과 포트](CLE-NODE-SOP-CONFIG.md)가 정한다. 노드 설정은 절차집 · 서비스 유형별 연결 · 이름표별 워크플로우 · 지식 저장소와 점수 하한 · 판단용과 응답 작성용 모델 설정 · 한도 셋 · 켜고 끄는 설정 둘(범위 밖 문의 넘기기 `outOfScopePort`, 고객 메시지 이어받기 `carryOverMessage`)이다. 켜고 끄는 설정은 둘 다 기본값이 꺼짐이다. 절차집 버전과 고객 식별을 고르는 필드는 없다([고객 식별](#고객-식별)).
+필드 · 검증 · 화면 · 포트는 [설정과 포트](CLE-NODE-SOP-CONFIG.md)가 정한다. 노드 설정은 절차집 · 서비스 유형별 연결 · 이름표별 워크플로우 · 지식 저장소와 점수 하한 · 판단용과 응답 작성용 모델 설정 · 한도 셋 · 켜고 끄는 설정 둘(범위 밖 문의 넘기기 `outOfScopePort`, 고객 메시지 이어받기 `carryOverMessage`) · 승인 처리 설정 셋(미구현)이다. 켜고 끄는 설정은 둘 다 기본값이 꺼짐이고 승인 처리의 기본값은 넘기기다. 절차집 버전과 고객 식별을 고르는 필드는 없다([고객 식별](#고객-식별)).
 
 ## 고객 식별
 
@@ -94,6 +93,7 @@ flowchart TD
 | 처리 넘김 | 응답을 대화에 남기고 처리 넘김 출력을 싣는다 | `handoff` 포트 | `handoff` |
 | 확인 대기 | 응답과 확인 카드를 싣고 기다린다 | `sop_confirmation` 대기 | 없음 |
 | 선택 대기 | 응답과 선택지 버튼을 싣고 기다린다 | `ai_conversation` 대기 | 없음 |
+| 승인 대기 | 응답과 취소만 받는 확인 카드를 싣고 기다린다([SOP 승인 요청 「고객에게 보이는 것」](../CLE-SOP/CLE-SOP-APPROVAL.md#고객에게-보이는-것)) | `sop_confirmation` 대기 | 없음 |
 | 추가 질문 · 잠금 대기 · 답변 | 응답을 싣고 기다린다 | `ai_conversation` 대기 | 없음 |
 | 모두 끝남 | 응답을 대화에 남긴다 | `completed` 포트 | `completed` |
 | `user_ended` | 응답을 대화에 남긴다 | `user_ended` 포트 | `user_ended` |
@@ -120,7 +120,7 @@ flowchart TD
 | `limit` | 한도 도달 | Limit reached |
 
 - 출력에는 코드를 그대로 싣는다. 워크플로우는 Switch 노드로 `output.result.handoff.reason` 을 나눠 받는다.
-- 최대 턴과 세션 LLM 호출 한도에 닿은 것은 처리 넘김이 아니라 `max_turns` 포트다. 턴당 한도(`limit`)와 대화 전체 한도(`max_turns`)를 나눈다. 다만 처리 넘김 · 모두 끝남 · `user_ended` · `out_of_scope` 가 정해진 턴은 한도에 닿아도 정해진 포트로 나간다([응답 작성에서 LLM 호출 한도에 닿은 턴](../CLE-SOP/CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)).
+- 최대 턴과 세션 LLM 호출 한도에 닿은 것은 처리 넘김이 아니라 `max_turns` 포트다. 턴당 한도(`limit`)와 대화 전체 한도(`max_turns`)를 나눈다. 승인을 기다리는 요청 건이 있으면 `max_turns` 대신 `approval_required` 로 넘긴다([SOP 승인 요청 「턴 번호와 한도」](../CLE-SOP/CLE-SOP-APPROVAL.md#턴-번호와-한도)). 다만 처리 넘김 · 모두 끝남 · `user_ended` · `out_of_scope` 가 정해진 턴은 한도에 닿아도 정해진 포트로 나간다([응답 작성에서 LLM 호출 한도에 닿은 턴](../CLE-SOP/CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)).
 
 ## 요구사항
 
@@ -154,13 +154,13 @@ flowchart TD
 - REQ-SOPNODE-013 WHEN 노드에 처음 들어오면 THE SYSTEM SHALL 절차집과 연결 · 워크플로우를 확인하고 대화 ID(`sessionId`)를 만든 뒤 이어받을 고객 메시지가 없으면 LLM 을 부르지 않고 고객의 첫 메시지를 기다리는 `ai_conversation` 입력 대기에 들어간다
 - REQ-SOPNODE-014 IF 처음 들어올 때 절차집이 없거나 승인 버전이 없거나 최신 승인 버전이 쓰는 서비스 유형의 연결을 쓸 수 없으면 THE SYSTEM SHALL 대기에 들어가지 않고 `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` · `SOP_CONNECTION_MISSING` 가운데 하나를 실어 `error` 포트로 보낸다
 - REQ-SOPNODE-054 IF 처음 들어오거나 턴을 시작할 때 최신 승인 버전에 나오는 이름표에 고른 워크플로우가 없거나 그 워크플로우를 이 워크스페이스에서 찾을 수 없으면 THE SYSTEM SHALL 이름표와 까닭을 실은 `SOP_WORKFLOW_MISSING` 으로 끝내고 지워진 워크플로우와 다른 워크스페이스의 워크플로우를 가리지 않는다
-- REQ-SOPNODE-015 WHEN 고객 입력이 도착하면 THE SYSTEM SHALL 재개 체크포인트의 상태로 턴 처리를 한 번 부르고 턴 결과를 대기나 출력 포트로 옮긴다
+- REQ-SOPNODE-015 WHEN 고객 입력이나 승인 요청의 결정 · 만료가 도착하면 THE SYSTEM SHALL 재개 체크포인트의 상태로 턴 처리를 한 번 부르고 턴 결과를 대기나 출력 포트로 옮긴다
 - REQ-SOPNODE-016 WHEN 턴 처리를 부르면 THE SYSTEM SHALL 실행 입력의 `identity` 가 `verified=true` 일 때만 그 `userId` 와 `source` 를 실어 엔진이 만든 principal 을 노드 핸들러 맥락으로 받아 턴 맥락에 넣고 그 밖에는 principal 없이 넘긴다
 - REQ-SOPNODE-017 WHEN 턴 처리를 부르면 THE SYSTEM SHALL 연결 맵 · 이름표별 워크플로우 · 재귀 깊이 · 지식 저장소와 점수 하한 · 한도 · 두 모델 설정 · dry-run 여부 · 노드 취소 신호(엔진이 넘길 때만)와 nodeId · nodeExecutionId · workflowId · executionId · workspaceId 를 턴 맥락으로 넘긴다
 - REQ-SOPNODE-018 WHEN 턴을 마치면 THE SYSTEM SHALL 턴 처리 상태와 `sessionId` · 토큰 누적 · 최근 50턴의 LLM 호출 기록을 재개 체크포인트에 남기고 실행 식별 필드 · principal · 연결 맵 · 워크플로우 · 지식 저장소 · 모델 설정은 넣지 않는다
 - REQ-SOPNODE-019 WHEN `execution.end_conversation` 명령이 오면 THE SYSTEM SHALL 턴 처리를 부르지 않고 `user_ended` 포트로 끝낸다
 - REQ-SOPNODE-020 WHEN 턴 결과가 `error` 이면 THE SYSTEM SHALL 턴 처리가 만든 고정 안내를 대화에 남기고 LLM 에러 분류에 맞는 에러 코드와 `details.retryable` 을 실은 `error` 포트 모양의 출력으로 노드 실행과 실행을 `failed` 로 마감하며 다음 노드로 보내지 않는다
-- REQ-SOPNODE-021 WHEN 재개 턴이 재시도할 수 있는 에러로 끝나면 THE SYSTEM SHALL 마지막 고객 입력으로 그 턴을 다시 돌릴 수 있는 `_retryState` 를 남긴다
+- REQ-SOPNODE-021 WHEN 재개 턴이 재시도할 수 있는 에러로 끝나면 THE SYSTEM SHALL 마지막 고객 입력이나 승인 요청의 결정으로 그 턴을 다시 돌릴 수 있는 `_retryState` 를 남긴다
 - REQ-SOPNODE-022 WHEN 도구 호출이 실패하면 THE SYSTEM SHALL `error` 포트로 보내지 않고 턴 처리가 정한 반응을 따른다
 - REQ-SOPNODE-023 WHEN 턴 처리 중에 실행이 중지되거나 실행 시간 한도 · 안전 종료로 끝나면 THE SYSTEM SHALL 진행 중인 턴을 끊지 않고 LLM 호출 시한과 도구 호출 시한 안에서 끝까지 돌리되 워크플로우 바인딩이 기다리는 자식 실행은 끝내고 실행이 이미 종결됐으면 그 턴의 저장을 반영하지 않는다
 - REQ-SOPNODE-024 WHEN 실행이 dry-run 이면 THE SYSTEM SHALL dry-run 여부를 턴 맥락에 넣어 쓰기 호출과 MCP · 워크플로우 바인딩 호출은 모의 응답으로 대신하고 그 밖의 읽기 호출은 실제로 부르게 한다
@@ -173,12 +173,12 @@ flowchart TD
 
 ### 확인 카드와 선택지
 
-- REQ-SOPNODE-028 WHEN 턴 결과가 확인 대기이면 THE SYSTEM SHALL 대기 표면 `sop_confirmation` 으로 입력 대기에 들어가고 카드를 보여 준 요청 건마다 카드 내용을 `conversationConfig.pendingConfirmations` 에 싣는다
+- REQ-SOPNODE-028 WHEN 턴 결과가 확인 대기나 승인 대기이면 THE SYSTEM SHALL 대기 표면 `sop_confirmation` 으로 입력 대기에 들어가고 카드를 보여 준 요청 건마다 카드 내용을 `conversationConfig.pendingConfirmations` 에 싣는다
 - REQ-SOPNODE-029 WHILE 확인 카드를 기다리는 동안 THE SYSTEM SHALL 메시지 입력을 막지 않고 고객 메시지도 턴으로 처리한다
 - REQ-SOPNODE-030 WHEN 확인 카드 응답이 오면 THE SYSTEM SHALL `execution.submit_form` 의 `formData` 에서 `decision`(`confirm` · `cancel` · `modify`) · 요청 건 ID(`caseId`) · 보류 action ID(`actionId`) · 승인 버전(`version`) · 고친 값(`changes`)을 받아 턴 처리에 넘기고 형식이 맞지 않으면 받지 않는다
 - REQ-SOPNODE-031 IF 보류 중인 확인 카드가 없을 때 확인 카드 응답이 오면 THE SYSTEM SHALL 턴을 돌리지 않고 지금 대기를 그대로 둔다
 - REQ-SOPNODE-032 WHEN 확인 카드 대기를 EIA 상태 조회 · SSE · 알림 웹훅으로 내보내면 THE SYSTEM SHALL 대기 표면을 `ai_conversation` 으로 합치고 카드를 `pendingConfirmations` 로 함께 싣는다
-- REQ-SOPNODE-033 WHEN 버튼을 보낼 수 있는 채팅 채널이 확인 카드 대기를 받으면 THE SYSTEM SHALL 카드 내용과 확정 · 취소 버튼을 보내고 누른 버튼을 확인 카드 응답으로 바꿔 보낸다
+- REQ-SOPNODE-033 WHEN 버튼을 보낼 수 있는 채팅 채널이 확인 카드 대기를 받으면 THE SYSTEM SHALL 카드 내용과 확정 · 취소 가운데 카드가 받는 버튼을 보내고 누른 버튼을 확인 카드 응답으로 바꿔 보낸다
 - REQ-SOPNODE-034 WHEN 고객이 확인 카드나 선택지 버튼으로 답하면 THE SYSTEM SHALL 고른 버튼의 문구를 `ai_user` 항목으로 대화 스레드에 남긴다
 - REQ-SOPNODE-035 WHEN 턴 결과가 선택 대기이면 THE SYSTEM SHALL 선택지를 `conversationConfig.pendingChoices` 에 실어 버튼으로 보이고 고객 메시지가 보여 준 선택지 문구 하나와 같으면 그 메시지를 구조화된 고르기 응답으로 넘긴다
 
@@ -214,7 +214,7 @@ flowchart TD
 - **서브 워크플로우 안의 노드**: 바깥 실행의 `identity` 를 이어받을지는 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#미결-사항)에서 정한다.
 - **편집기 시험 실행의 고객**: 수동 실행에는 `identity` 가 없어 소유자 확인이 필요한 도구를 시험할 수 없다. 방법은 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) · [SOP 추적과 평가](../CLE-SOP/CLE-SOP-EVAL.md)와 함께 정한다.
 - **대화 도중 바뀐 승인 버전의 연결**: 새 승인 버전이 노드에 없는 연결이나 워크플로우를 쓰면 그 턴을 `SOP_CONNECTION_MISSING` · `SOP_WORKFLOW_MISSING` 으로 끝낸다. 절차집 승인 검증에서 이런 노드를 미리 알릴지 [절차집](../CLE-SOP/CLE-SOP-BOOK.md)과 정한다.
-- **확인 카드와 선택지**: 버튼을 보낼 수 없는 채널, 채팅 채널의 수정 응답, 위젯 안의 말투 섞임은 [확인 카드와 선택지 「미결 사항」](CLE-NODE-SOP-CARD.md#미결-사항)에 있다.
+- **확인 카드와 선택지**: [확인 카드와 선택지 「미결 사항」](CLE-NODE-SOP-CARD.md#미결-사항)에 있다.
 - **부제 문체**: 부제는 합쇼체로 정했다. 화면 문구 규칙([다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md))의 해요체와 맞출지 사람이 정한다.
 - **한도 범위**: 1~50 · 0~200 · 5~120초는 제안값이다. 0단계 턴 지연 측정 뒤 다시 본다.
 
@@ -224,14 +224,7 @@ flowchart TD
 - `codebase/frontend/src/components/editor/palette/sop-agent-palette-help.tsx` · `codebase/frontend/src/components/editor/palette/palette-help-registry.ts` · `codebase/frontend/src/components/editor/palette/node-palette.tsx` 팔레트 도움말
 - `codebase/frontend/src/content/docs/02-nodes/ai.mdx` · `codebase/frontend/src/content/docs/02-nodes/ai.en.mdx` 필드 · 포트 · 캔버스 요약, 노드 선택 질문, 비교 표, 설정 패널, Cafe24 첫 적용
 
-나머지 코드는 하위 문서의 「구현 위치」 절에 나눠 적는다.
-
-- [설정과 포트](CLE-NODE-SOP-CONFIG.md#구현-위치): 설정 스키마, 저장 검증, 그래프 경고, 통합 참조, 설정 화면
-- [실행](CLE-NODE-SOP-EXEC.md#구현-위치): 핸들러, 고객 식별 전달, 체크포인트, 재시도, 에러 코드, 엔진 연결
-- [확인 카드와 선택지](CLE-NODE-SOP-CARD.md#구현-위치): 카드 · 선택지의 서버 · 외부 경로 · 채팅 채널 · 편집기 · 웹채팅 코드
-- [출력과 절차 추적](CLE-NODE-SOP-OUTPUT.md#구현-위치): 출력 빌더, 추적 저장과 발행, 종료 사유 패키지, 「절차 추적」 탭
-- [지식 저장소](CLE-NODE-SOP-KB.md#구현-위치): 지식 저장소 설정과 경고, 설정 화면의 묶음
-- [워크플로우](CLE-NODE-SOP-WF.md#구현-위치): 워크플로우 설정과 경고, 실행할 때의 확인
+나머지 코드는 [하위 문서](#하위-문서)의 「구현 위치」 절에 나눠 적는다.
 
 ## Rationale
 
@@ -285,6 +278,7 @@ flowchart TD
 - 기각: 모든 한도를 노드 설정에 두는 안. 설정 화면이 길어지고 위 상한이 깨진다.
 - 2026-12-25: 켜고 끄는 설정 둘을 더했다. 비용과 지연의 상한을 바꾸지 않으므로 이 결정과 부딪치지 않는다. 범위 밖 문의에 되묻는 횟수는 한도라서 설정으로 열지 않고 한 번으로 고정했다.
 - 2026-12-26: 지식 저장소와 점수 하한을 더했다. 점수 하한은 비용과 지연이 아닌 답변에 쓸 문서를 고르는 값이라 한도에 들지 않는다.
+- 2026-12-26: 승인 처리 설정 셋을 더했다. 담당자가 결정하는 체계가 워크플로우마다 다르다. 승인 시한은 담당자를 기다리는 시간이라 비용과 지연의 상한과 무관하다. 기본값이 넘기기라 켜지 않은 노드는 전과 같다([SOP 승인 요청 「기본은 넘기기로 둔다」](../CLE-SOP/CLE-SOP-APPROVAL.md#기본은-넘기기로-둔다)).
 
 ### 저장 경고의 절차집 조건은 지워진 절차집만 본다
 
@@ -302,6 +296,7 @@ flowchart TD
 
 결정일: 2026-12-24
 
-- 본문이 한도(20,000자)에 닿았고 그 가운데 4,000자가 「구현 위치」였다. 파일마다 그 동작을 정하는 하위 문서로 옮기고 이 문서에는 노드 등록 · 팔레트 · 사용자 가이드만 남겼다.
+- 본문이 한도(20,000자)에 닿아서 파일마다 그 동작을 정하는 하위 문서에 적는다. 이 문서에는 노드 등록 · 팔레트 · 사용자 가이드만 둔다.
 - 경로는 `codebase/` 부터 모두 적는다. 빌드 가드 `spec-impl-locations` 가 전체 경로만 확인한다.
 - 기각: 새 하위 문서에 파일 목록만 모으는 안. 동작을 고칠 때 문서 둘을 함께 고쳐야 한다.
+

@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-CASE"
 title: "SOP 턴 처리 — 요청 건과 절차 진행"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "8c22fffc7ce1dcce7b39e13e398ffb4cfb39525752cd6e6bf787650ddd323a2f"
-read_as: "approved"
-task: null
+content_hash: "a6099432af367fdd8263b1de3a1d1053f29b384cf587f691a01112a18a7bbebc"
+read_as: "approved_fallback"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "d99a560962e2f07def08dde0ed8acace1736c59b542b24a075031bdb21ba401d"
-etag: "sha256-0e33683cd1077892ba828e644944391f06df22bd9c3e8764014fb6e87ca0b5ba"
+mirror_sha256: "f1f6a50fd8e5561101ede870c8d4eaa4e085ac61b0e4ab59793d34858d0d8981"
+etag: "sha256-afad3db4bb8610f721a52425b380c035e2d34c9355163e0b2c2af694f24c8e39"
 ---
 ## 개요
 
@@ -42,7 +42,7 @@ etag: "sha256-0e33683cd1077892ba828e644944391f06df22bd9c3e8764014fb6e87ca0b5ba"
 | `counters` | 재진입 · 되묻기 · 재시도 횟수 |
 | `asking` | 되묻는 값 목록과 값마다 함께 보여 준 목록. 값은 [함께 묻기](CLE-SOP-TURN-VALID.md#함께-묻기) 순서다. 무엇을 원하는지 되물을 때는 값 목록이 비어 있다. 재개 체크포인트의 옛 모양(값 하나와 목록 하나)은 읽을 때 값 하나짜리 목록으로 바꾼다 |
 | `pendingChoice` | 보여 준 선택지 · 조건으로 뺀 후보 · 그때의 승인 버전 |
-| `pendingAction` | 확인 카드로 보여 준 보류 action([확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)) |
+| `pendingAction` | 확인 카드로 보여 준 보류 action. 담당자의 승인을 기다리는 동안에도 남는다([확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)) |
 | `actions` | 실행한 action 기록. 도구 계약 · 결과 · 만든 대상 ID |
 | `handoff` | 넘김 사유와 사유를 만든 사실 |
 
@@ -67,11 +67,15 @@ stateDiagram-v2
   active --> asking: 값 되묻기
   active --> awaiting_choice: 선택지
   active --> awaiting_confirm: 확인 카드
+  active --> awaiting_approval: 승인 수준 확정(승인 대기를 켠 노드)
   active --> blocked_on_lock: 잠금 대기
   asking --> active: 고객 입력
   awaiting_choice --> active: 고름
   awaiting_confirm --> active: 확정 또는 수정
   awaiting_confirm --> cancelled: 취소
+  awaiting_approval --> active: 담당자 승인 또는 버전 이행
+  awaiting_approval --> cancelled: 고객 취소 또는 담당자 거절
+  awaiting_approval --> handed_off: 시한 만료 또는 처리 넘김
   blocked_on_lock --> active: 잠금 풀림
   active --> idle: 절차를 마치고 후속 요청 대기
   idle --> active: 후속 요청
@@ -89,13 +93,15 @@ stateDiagram-v2
 | `asking` | 값을 되묻고 답을 기다린다 | 센다 |
 | `awaiting_choice` | 선택지를 보여 주고 고르기를 기다린다 | 센다 |
 | `awaiting_confirm` | 확인 카드를 보여 주고 확정 · 취소 · 수정을 기다린다 | 센다 |
+| `awaiting_approval` | 고객이 확정한 승인 수준 action 을 두고 담당자의 결정을 기다린다 | 세지 않는다 |
 | `blocked_on_lock` | 다른 요청 건이 가진 잠금을 기다린다 | 센다 |
 | `idle` | 절차를 마쳤고 이어질 절차가 있어 후속 요청을 기다린다 | 세지 않는다 |
 | `done` | 종료 조건에 닿았다 | 끝남 |
-| `cancelled` | 고객이 확인 카드를 취소했다 | 끝남 |
+| `cancelled` | 고객이 확인 카드를 취소했거나 담당자가 승인 요청을 거절했다 | 끝남 |
 | `handed_off` | 처리를 넘겼다 | 끝남 |
 
 - 끝난 상태는 `done` · `cancelled` · `handed_off` 셋이다. 나머지는 진행 중 상태다. 끝난 요청 건은 다시 열지 않는다. 같은 요청이 다시 오면 새 요청 건을 연다.
+- `awaiting_approval` 은 승인 대기를 켠 노드에서만 생긴다([SOP 승인 요청](CLE-SOP-APPROVAL.md), 미구현). 이 상태의 요청 건이 고객 메시지를 받아도 상태와 고객이 확정한 값은 바꾸지 않는다.
 - 「진행 중인 요청 건이 없다」는 `idle` 밖의 진행 중 상태가 하나도 없다는 뜻이다. 대화 끝(`END`) 선택지, `user_ended` 판단, [범위 밖 문의](#범위-밖-문의) 판정이 이 기준을 쓴다.
 - `done` 은 실행했다는 뜻이 아니다. 조회만 하고 끝난 요청 건도 `done` 이다. 실행 여부는 `actions` 의 결과로 판단한다.
 - 노드가 끝날 때 `idle` 요청 건은 `done` 으로 바꿔 내보낸다. `completed` · `out_of_scope` 면 그 밖의 진행 중 요청 건이 없다. 처리 넘김이면 나머지 진행 중 요청 건은 `handed_off` 다. `user_ended` · `max_turns` · `error` 면 나머지 진행 중 요청 건은 상태를 그대로 내보낸다. 어디서 멈췄는지 다음 노드가 볼 수 있다.
@@ -104,6 +110,7 @@ stateDiagram-v2
 
 - 개념 분류는 주 요청(`primary`) 하나와 다른 요청(`others`)을 함께 받는다. 다른 요청마다 앞 요청에 기대는지(`dependsOn`)도 받는다. 분류 형식은 [LLM 연산](CLE-SOP-TURN-LLM.md)에 있다.
 - 받은 개념이 살아 있는 요청 건의 개념과 같으면 그 요청 건으로 보낸다. 다르면 새 요청 건을 연다.
+- 개념이 같은 요청 건이 담당자의 승인을 기다리면 예외가 있다. 승인을 기다리지 않는 같은 개념의 진행 중 요청 건이 없고 메시지의 대상이 다르면 새 요청 건을 연다. 대상은 [잠금](#잠금)에 쓰는 식별자의 값이다. 고르는 순서는 [SOP 승인 요청 「같은 개념의 새 메시지」](CLE-SOP-APPROVAL.md#같은-개념의-새-메시지)가 정한다.
 - 「해당 없음」이면 요청 건을 열지 않는다. 지금 절차가 있는 요청 건은 2단계에서 그 메시지를 다음 절차 후보로 본다. 어느 요청 건도 받지 않으면 무엇을 원하는지 되묻는다. 이런 메시지가 이어질 때는 [범위 밖 문의](#범위-밖-문의)를 본다.
 - 개념 후보에는 보조 선택지 둘이 들어간다. 사람 상담 요청(`HUMAN`)과 대화 끝(`END`)이다. 둘 다 주 요청으로만 고를 수 있다. `END` 는 진행 중인 요청 건이 없을 때만 후보에 올린다.
 - `HUMAN` 이 나오면 `customer_request` 로 처리를 넘긴다. 진행 중인 요청 건이 있으면 그 요청 건이 넘김을 일으킨 요청 건이 된다. 없으면 새로 연 요청 건이 그 자리를 맡는다.
@@ -114,6 +121,7 @@ stateDiagram-v2
 
 - 할 일이 있는 요청 건이 활성 한도 `SOP_MAX_ACTIVE_CASES`(기본 3)만큼 있으면 새 요청 건은 `pending` 으로 연다. 할 일이 있는 상태는 `active` · `asking` · `awaiting_choice` · `awaiting_confirm` · `blocked_on_lock` 이다.
 - `idle` 은 세지 않는다. 세면 후속 요청을 기다리는 요청 건이 자리를 차지해 대기열의 요청이 시작하지 못한다.
+- `awaiting_approval` 도 세지 않는다. 결정 턴에서 다시 `active` 가 된 요청 건은 한도를 넘어도 이어 간다([SOP 승인 요청 「시작」](CLE-SOP-APPROVAL.md#시작)).
 - `dependsOn` 이 있는 요청 건은 앞 요청 건이 끝나거나 `idle` 이 될 때까지 `pending` 이다.
 - 올리기는 턴 안에서 다음 요청 건을 고르기 직전 한 곳에서만 한다. 만든 순서대로 올리고 기다린 턴 수와 이유(활성 한도 · 앞 요청 건)를 추적에 남긴다.
 - 활성 한도를 1 로 두면 요청 건을 하나씩 처리한다.
@@ -211,7 +219,7 @@ stateDiagram-v2
 
 - 생성 · 수정 · 삭제 절차의 식별자 값이 정해지면 `(클래스 ID, 값)` 키로 세션 범위 잠금을 건다. 식별자는 이름이 개념 체계 클래스의 `identifier` 와 같고 `grounding: strict` 인 필요 값이다([식별자와 잠금](CLE-SOP-BOOK-SCHEMA.md#식별자와-잠금)). 읽기 전용 절차는 잠그지 않는다.
 - 다른 요청 건이 이미 가진 키를 생성 · 수정 · 삭제로 요구하면 그 요청 건은 `blocked_on_lock` 이다. 잠금 대기도 턴을 끝내는 막힘이라 교착이 생기지 않는다.
-- 잠금은 가진 요청 건의 action 이 끝나거나 그 요청 건이 끝나면 푼다. 처리를 넘길 때는 넘김 결과에 요청 건을 담은 뒤에 푼다.
+- 잠금은 가진 요청 건의 action 이 끝나거나 그 요청 건이 끝나면 푼다. 담당자의 승인을 기다리는 동안에는 유지한다. 처리를 넘길 때는 넘김 결과에 요청 건을 담은 뒤에 푼다.
 - 풀린 키를 기다리던 요청 건은 같은 턴에 다시 진행할 수 있다.
 - 잠금 걸기 · 대기 · 풀기를 추적에 남긴다.
 - 잠금은 세션 상태라서 재개 체크포인트에 함께 들어간다([한도 · 체크포인트 · 모듈 경계](CLE-SOP-TURN-RESIL.md)).
@@ -230,10 +238,11 @@ clemvion 의 입력 대기에는 기한이 없다([입력 대기와 재개](../C
 | 지금 절차가 새 버전에도 있고 다음 절차 · 필요 값이 같다 | 없음 | 그대로 둔다. 이행으로 남기지 않는다 |
 | 지금 절차의 필요 값 규격이 바뀌었다 | `revalidate` | 수집한 값을 새 규격으로 다시 검증한다. 빠지거나 맞지 않는 값만 4단계에서 다시 얻고 얻지 못한 값만 묻는다. 선택지에 답한 턴에는 묻기 전에 `origin` 도 새 규격으로 읽는다([값 획득](CLE-SOP-TURN-VALID.md#값-획득-4단계)) |
 | 지금 절차가 없어졌거나 진입할 수 없게 됐다 | `reselect` | 요청 건의 개념으로 후보를 다시 찾는다. 재진입 경로를 쓰고 재진입 수에 넣지 않는다 |
-| 확인 카드가 남아 있다 | `recompute_card` | 카드 요약을 버리고 새 버전으로 다시 계산해 다시 보여 준다. 옛 버전에서 받은 확정으로 실행하지 않는다 |
+| 확인 카드가 남아 있거나 담당자의 승인을 기다린다 | `recompute_card` | 카드 요약을 버리고 새 버전으로 다시 계산해 다시 보여 준다. 옛 버전에서 받은 확정으로 실행하지 않는다. 승인을 기다리던 요청 건이면 승인 요청을 먼저 닫는다 |
 | 선택지가 남아 있다 | `rebuild_choice` | 선택지를 버리고 새 버전의 후보와 조건으로 다시 만든다 |
 
 - `pending` · `idle` 요청 건도 같은 규칙을 본다. 끝난 요청 건은 이행하지 않는다.
+- 승인을 기다리는 요청 건은 보류 action 의 `version` 을 지금 버전과 비교해 이행할지 정한다. `lastVersion` 은 앞선 고객 턴이 이미 올렸을 수 있다. 담당자가 이미 결정했으면 고객 턴에서는 그대로 두고 결정 턴에서 처리한다([SOP 승인 요청 「고객의 취소와 버전 변경」](CLE-SOP-APPROVAL.md#고객의-취소와-버전-변경)).
 - 이행한 요청 건과 해당한 경우를 추적에 남긴다.
 - 옛 카드에 대한 응답이 나중에 오면 승인 버전이 맞지 않으므로 실행하지 않는다([확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)).
 - 쓸 수 있는 승인 버전이 하나도 없으면 턴을 돌리지 않는다. 노드가 `error` 로 끝낸다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)).
@@ -285,6 +294,7 @@ clemvion 의 입력 대기에는 기한이 없다([입력 대기와 재개](../C
 
 - clemvion 의 입력 대기는 기한이 없다. 시작한 버전에 고정하면 며칠 뒤 이어진 대화가 운영자가 이미 고친 규정(잘못 적은 환불 한도 등)으로 처리된다.
 - 옛 버전에서 받은 확인을 새 버전에서 실행하면 고객이 본 내용과 실행한 내용이 다를 수 있다. 그래서 다시 계산해 다시 보여 준다.
+- 2026-12-26: 담당자의 승인도 같은 이유로 옛 버전의 action 을 실행하는 근거가 되지 않는다. 승인을 기다리는 사이 버전이 바뀌면 고객에게 다시 확정받는다([SOP 승인 요청 「고객의 취소와 버전 변경」](CLE-SOP-APPROVAL.md#고객의-취소와-버전-변경)).
 - 기각: 세션을 시작 버전에 고정하는 안. 첫째 이유로 받지 않는다.
 - 기각: 턴 도중에도 최신 버전으로 바꾸는 안. 한 턴 안에서 확인한 것과 실행한 것의 기준이 갈린다.
 
@@ -350,3 +360,4 @@ clemvion 의 입력 대기에는 기한이 없다([입력 대기와 재개](../C
 - 앞 방문의 확인 카드에 남은 버튼을 뒤늦게 눌러도 새 방문의 요청 건과 맞지 않는다.
 - 크래시 뒤 노드를 처음부터 다시 돌리면 같은 번호부터 다시 세므로 같은 쓰기가 같은 키를 얻는다.
 - 기각: 실행 키에 대화 ID(`sessionId`)를 넣는 안. 크래시 뒤 처음부터 다시 돌면 대화 ID 가 바뀌어 같은 쓰기가 두 번 나갈 수 있다.
+

@@ -2,19 +2,19 @@
 id: "CLE-CHAT-TELEGRAM-UI"
 title: "Telegram 어댑터 — 노드 UI 매핑"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-TELEGRAM"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-TELEGRAM"]
 area: "CLE-CHAT"
-content_hash: "aeb3e4e81a5c19e5402fa5dfd4551bcc2857bccf06cf26b226b8ec1b8583a143"
-read_as: "approved"
-task: null
+content_hash: "2577002f1728349c2e34343ffe37c7c957f452e353147a17547cee478b43517e"
+read_as: "approved_fallback"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "ceb1bbc028b2703607a40b77a9c476d3143b70ee70b86cecd55b01827dda0897"
-etag: "sha256-984493aab81eebf628526f4432253886011a96dfd0afb421c088a2cfd653d8e4"
+mirror_sha256: "bb886873cfdfdd440c002476ecabc97a25a245c913709d7863b8fb4d1127f154"
+etag: "sha256-6a9af60b7935dd73f0ba2f2ae7c4d86d07f96a602ffed5a4281535689e1ad21c"
 ---
 ## 개요
 
@@ -49,7 +49,7 @@ etag: "sha256-984493aab81eebf628526f4432253886011a96dfd0afb421c088a2cfd653d8e4"
 
 SOP 에이전트 노드의 확인 카드와 선택지는 [채팅 채널 어댑터 규약 「SOP 확인 카드와 선택지」](CLE-CHAT-ADAPTER.md#sop-확인-카드와-선택지) 를 따르고 Telegram 에서는 다음처럼 보낸다.
 
-- **확인 카드**: 카드 문구를 MarkdownV2 escape 한 `sendMessage` 한 건에 확정 · 취소 두 버튼의 `inline_keyboard` 를 붙인다. 버튼 라벨(`sopConfirmLabel` · `sopCancelLabel`)은 escape 하지 않는다.
+- **확인 카드**: 카드 문구를 MarkdownV2 escape 한 `sendMessage` 한 건에 확정 · 취소 가운데 [카드가 받는 버튼](CLE-CHAT-ADAPTER.md#확인-카드)의 `inline_keyboard` 를 붙인다. 버튼 라벨(`sopConfirmLabel` · `sopCancelLabel`)은 escape 하지 않는다.
 - **선택지**: `sopChoicePrompt` 를 본문으로 한 `sendMessage` 에 선택지마다 `label` 버튼 하나를 붙인다. 행 배치는 [버튼](#버튼)의 `buttonLayout` 규칙을 따른다.
 - **`callback_data`**: 규약의 콜백 데이터(`sc:` · `sp:`)를 그대로 넣는다. 형식을 지킨 ID 면 가장 긴 경우가 `sc:` 49바이트, `sp:` 52바이트라 64바이트 한도 안에 든다. 한도를 넘는 것은 형식을 어긴 ID 일 때뿐이다(계산은 규약 [「카드 응답」](CLE-CHAT-ADAPTER.md#카드-응답)). [R2](#r2-callback_data-에-buttonid-uuid-를-그대로-넣는다) 의 `buttonId` 규칙은 Presentation 노드 버튼(`buttonConfig.buttons[]`)에만 걸린다.
 - **긴 카드**: 카드 문구가 4096자를 넘으면 [멀티턴 AI](#멀티턴-ai)와 같이 나누고 키보드는 마지막 조각에만 붙인다.

@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-GOLDEN"
 title: "SOP 추적과 평가 — SOP 골든셋"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "a49da84a441199bf49d46c243d3f41af969ecadb63f2cdb1a8f27068113c1185"
+content_hash: "e749acce62bbbec2013d12ea0418585c48342b8699992dd9d3447fd208db31a5"
 read_as: "approved_fallback"
-task: "CLE-T-SQXE4V"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "b6dcb6b58f20056e97199051c6f3acf12e114941d2ea58bf4ab802103fcdd713"
-etag: "sha256-077cccde56bff2092ff1239bc8272eaccedc9fe3d9cab70d874fc4fab68e18aa"
+mirror_sha256: "8da07d4c8d526ca1f8fec0bf8623f61801ebafcf0e20b71e9a0c58f497fb3dad"
+etag: "sha256-0f173a6f5ad2cb396d949956383517f44bd2e338d1802b813eb0fc66fe66857a"
 ---
 ## 개요
 
@@ -87,6 +87,7 @@ flowchart TD
 - 응답 작성 연산의 기록이 없으면 「(기록 없는 응답)」을 돌려주고 `reply.placeholder` 를 참으로 단다. 시나리오는 실패하지 않는다.
 - 같은 키를 기록보다 많이 부르면 마지막 기록을 되풀이한다.
 - 재생한 `llm` 이벤트는 `durationMs` 가 0 이고 `replayed` 가 참이다.
+- 승인 수준의 action 은 늘 `approval_required` 로 넘긴다. 하네스는 노드의 승인 처리 설정([SOP 승인 요청 「노드 설정」](CLE-SOP-APPROVAL.md#노드-설정), 미구현)을 쓰지 않는다. 기록과 실제 모델 평가도 같다.
 
 ### 픽스처 역할
 
@@ -306,3 +307,4 @@ runner 는 그대로 두고 판정이 넘김 결과에서 그 절차를 읽는�
 - 본문이 19,771자로 한도(20,000자)에 닿아 「대본 형식」 · 「변환 규칙」 · 「기록 형식」을 [SOP 골든셋 대본과 기록 형식](CLE-SOP-EVAL-GOLDEN-SCRIPT.md)으로 옮겼다(NERV Task `CLE-T-S56K6B`). 옮긴 절의 결정 근거도 함께 옮기고 결정일은 그대로 두었다.
 - 다른 문서나 코드 주석이 가리키는 제목은 요약과 링크로 남겼다.
 - 기각: 중복 서술만 걷어내는 안. 걷어낼 중복이 적어 다음 개정에서 다시 한도에 닿는다.
+

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-RESUME"
 title: "실행 상태 머신과 대기·재개 — 입력 대기와 재개 상태"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "b0706beb8aa42152268b82453f8566cc56712b95942b7c3e0c074c4c8a3745f5"
+content_hash: "e036b3db139a961e7da719b697171fec1ded46f65a77165c480e6863cc6ef00e"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "f2881917319896f1c7dd0507eb3f2c155272e9efb78121a2b9bf5a708cd8e358"
-etag: "sha256-e07f8131ed1cc34412b08176bbcb66bd967d8cdfa8d215d09ad82778cb9d7917"
+mirror_sha256: "bde740d2b9d3b8eb6ddb2f17a24143e146053eaa9c00fb092ea1f89397e97b9c"
+etag: "sha256-8e2ed8de0278d0d2a21d2b9ccbe174d559b71e40b80c5f6d70048aee75bf0950"
 ---
 ## 개요
 
@@ -60,7 +60,7 @@ stateDiagram-v2
 
 - **입력 대기**: `status: "waiting_for_input"`. `output` 에는 런타임에 계산한 값만 둔다.
 - **첫 턴의 입력이 함께 온 대기**: 핸들러가 재개 상태에 첫 턴의 입력을 함께 돌려주면 엔진은 `waiting_for_input` 으로 전이하지 않는다. 대화 스레드 · 사용자 변수 · 호출 체인을 저장한 뒤 재개 턴 경로로 그 턴을 돌린다. Background 본문에서는 돌리지 않는다. 실행은 `running` 그대로고 크래시 재구동도 재개 턴과 같다. [고객 메시지 이어받기](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)가 쓴다.
-- **재개 출력**: `status: "resumed"`. `output` 은 대기 시점의 런타임 필드를 그대로 두고 `interaction: { type, data, receivedAt }` 를 더한다. `type` 은 `form_submitted`·`button_click`·`button_continue`·`message_received` 중 하나다. 타입별 `data` 모양과 적용 노드는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 `interaction.data` 규격이 정한다. AI 대화 노드의 재개 출력이 다른 점(사용자 메시지를 `output.result.messages` 에 더하고 `meta.interactionType` 을 고정한다)은 [노드 출력 규약 4.1](../CLE-NODE/CLE-NODE-OUTPUT.md#41-상태-전이) 에 있다.
+- **재개 출력**: `status: "resumed"`. `output` 은 대기 시점의 런타임 필드를 그대로 두고 `interaction: { type, data, receivedAt }` 를 더한다. `type` 은 `form_submitted`·`button_click`·`button_continue`·`message_received`·`approval_decided`(미구현) 중 하나다. `approval_decided` 는 SOP 승인 요청의 결정이나 시한 만료이고 사용자 메시지로 기록하지 않는다([SOP 승인 요청 「결정 턴」](../CLE-SOP/CLE-SOP-APPROVAL.md#결정-턴)). 타입별 `data` 모양과 적용 노드는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 `interaction.data` 규격이 정한다. AI 대화 노드의 재개 출력이 다른 점(사용자 메시지를 `output.result.messages` 에 더하고 `meta.interactionType` 을 고정한다)은 [노드 출력 규약 4.1](../CLE-NODE/CLE-NODE-OUTPUT.md#41-상태-전이) 에 있다.
 - **대화 종료**: 멀티턴 LLM 이 종료 조건에 닿으면 `status: "ended"` 와 종료 사유에 따른 `port`, `output: { result }` 또는 `output: { error }` 를 낸다.
 - **단일 턴 AI 에이전트 종료**: 입력 대기 없이 한 번에 끝나는 단일 턴 AI 에이전트도 `status: "ended"` 를 낸다. `port` 는 정상 완료면 `out`, 조건 분기면 그 조건의 포트, LLM 호출 실패 · 도구 정의 크기 예산 초과면 `error` 다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)).
 
@@ -124,7 +124,7 @@ sequenceDiagram
 - **대상 고르기**: 실행 아래 `running` 행 가운데 AI 대화 재개 스냅샷이 정확히 하나일 때만 다시 돌린다. 여럿이거나 그 밖의 `running` 행이 호출 체인(`resume_call_stack` 의 호출 노드)과 맞지 않으면 처음부터 다시 실행한다.
 - **재구성**: 옛 행의 `_resumeCheckpoint` 를 case A 와 같은 방법(위 스키마 버전 · 소비 항목)으로 버전 검사한 뒤 `buildRetryReentryState` 로 새 행의 `_resumeState` 를 만든다. 식별 필드 `nodeExecutionId` 는 새 행의 PK 다. case B 진입 때의 옛 행 마감(`failOrphanRunningNodeExecutions`)은 상태 · 에러 · 종료 시각만 쓰고 출력을 지우지 않으므로 마감 뒤에도 스냅샷을 읽을 수 있다.
 - **턴 다시 돌리기**: 스냅샷의 재개 입력을 그 턴의 입력으로 `processAiResumeTurn` 에 넘긴다. 새 사용자 메시지를 기다리지 않는다. 새 행의 출력은 턴 이전 대기 출력으로 되돌려 둔다(그 턴의 재개가 더한 사용자 메시지와 `output.interaction` 을 뺀다). 그래서 그 메시지가 대화에 두 번 들어가지 않는다.
-- **SOP 에이전트 노드**: 다시 돌린 턴의 입력은 `output.interaction` 의 메시지 · 선택 응답 · 카드 응답 `formData` 를 보통 턴과 같은 규칙으로 runner 입력으로 바꿔 만든다([SOP 턴 처리 — 크래시 재구동](../CLE-SOP/CLE-SOP-TURN-RESIL.md#크래시-재구동)). 생성 · 수정 호출은 크래시 전과 같은 실행 키를 쓴다. 이미 나간 호출을 도구 실행기가 다시 보내지 않는다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#실행-키)).
+- **SOP 에이전트 노드**: 다시 돌린 턴의 입력은 `output.interaction` 의 메시지 · 선택 응답 · 카드 응답 `formData` 를 보통 턴과 같은 규칙으로 runner 입력으로 바꿔 만든다([SOP 턴 처리 — 크래시 재구동](../CLE-SOP/CLE-SOP-TURN-RESIL.md#크래시-재구동)). `approval_decided` 면(미구현) `approvalRequestId` 로 승인 요청을 다시 읽어 만든다. 생성 · 수정 호출은 크래시 전과 같은 실행 키를 쓴다. 이미 나간 호출을 도구 실행기가 다시 보내지 않는다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#실행-키)).
 - **서브 워크플로 안의 노드**: 호출 체인이 있으면 옛 행만 마감하고 호출 노드(Workflow 노드) 행은 park 중처럼 `running` 으로 둔다. 새 행은 옛 행과 같은 부모 아래에 만들고 case A 의 프레임 재진입으로 합류한다.
 - **되돌아가기**: 스냅샷이나 체크포인트가 없거나 손상됐거나 미래 버전이면 case A 와 달리 `RESUME_INCOMPATIBLE_STATE` 로 끝내지 않고 그 노드를 처음부터 다시 실행한다. 재구동의 기존 동작이다.
 - **다시 크래시할 때**: 옛 행 마감과 새 행 생성은 한 트랜잭션이 아니다. 옛 행을 마감한 뒤 새 행에 재개 스냅샷이 다시 저장되기 전에 서버가 다시 죽으면 다음 재구동은 다시 돌릴 스냅샷을 찾지 못한다. 새 행이 `running` 이고 출력이 없거나 턴 이전 대기 출력뿐인 경우다. 그때는 위 되돌아가기처럼 그 노드를 처음부터 다시 실행한다. 데이터는 깨지지 않고 그 턴의 재료만 잃는다.
@@ -146,7 +146,7 @@ sequenceDiagram
 
 ### 대기 진입 직전 읽기 창은 읽기 쪽에서 정규화한다
 
-입력 대기 노드(Carousel·Form·AI)는 핸들러 출력을 먼저 저장하고 노드 실행 상태 컬럼은 바로 뒤 대기 함수의 원자 트랜잭션에서 바꾼다. 프론트엔드 `applyExecutionSnapshot` 은 `ne.status` 하나를 대기 판정의 기준으로 믿었다. 그래서 불일치 스냅샷이 오면 대기 화면이 채워지지 않거나, 먼저 도착한 `waiting_for_input` 이벤트가 만든 대기 상태를 재개로 오해해 지웠다. 그 결과 Carousel 버튼이 콜백 없이 비활성으로 멈췄다. 턴 단위 park 구조가 들어온 뒤 이 창이 더 자주 보였다.
+입력 대기 노드(Carousel·Form·AI)는 핸들러 출력을 먼저 저장하고 노드 실행 상태 컬럼은 바로 뒤 대기 함수의 원자 트랜잭션에서 바꾼다. 프론트엔드 `applyExecutionSnapshot` 은 `ne.status` 하나를 대기 판정의 기준으로 믿었다. 그래서 불일치 스냅샷이 오면 대기 화면이 채워지지 않거나, 먼저 도착한 `waiting_for_input` 이벤트가 만든 대기 상태를 재개로 오해해 지웠다. 그 결과 Carousel 버튼이 콜백 없이 비활성으로 멈췄다.
 
 - **쓰기 쪽 전이를 앞당기지 않는다**: 출력을 저장하는 순간 노드 실행 상태를 `waiting_for_input` 으로 올리면 짝 실행 상태 전이는 아직 대기 함수에서 일어난다. 그 사이 서버가 죽으면 실행은 `running`, 노드 실행은 `waiting_for_input` 인 불일치가 저장돼 원자성 보장이 깨진다. 그래서 쓰기 경로와 엔진 원자성은 그대로 두고 읽기 경로에서 출력 상태를 올린다.
 - **백엔드 정규화를 1차로 둔다**: 스냅샷이 다시 실행 `running`·노드 실행 `waiting_for_input` 형태가 되므로 프론트엔드의 검증된 조정 경로가 그대로 동작한다.
@@ -158,9 +158,9 @@ sequenceDiagram
 
 결정일: 2026-11-12
 
-AI 대화 경로가 재개 스냅샷을 노드 실행 행에 저장하게 됐다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) Rationale 의 2026-11-12 항목, NERV Task `CLE-T-TBJ863`). 그 전에는 재개 턴의 LLM 호출 동안 행에 직전 대기 출력(`outputData.status==='waiting_for_input'`)이 남아 있어 두 판정이 이 행을 대기로 봤다. 저장 뒤에는 출력 상태가 `resumed` 다. 판정을 그대로 두면 실행 상세의 2초 폴링이 대기가 끝났다고 보고 대화 화면을 비운다. 2026-05-23 에 보고된 깜빡임 회귀와 같은 경로다.
+AI 대화 경로가 재개 스냅샷을 노드 실행 행에 저장하게 됐다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) Rationale 의 2026-11-12 항목). 그 전에는 재개 턴의 LLM 호출 동안 행에 직전 대기 출력(`outputData.status==='waiting_for_input'`)이 남아 있어 두 판정이 이 행을 대기로 봤다. 저장 뒤에는 출력 상태가 `resumed` 다. 판정을 그대로 두면 실행 상세의 2초 폴링이 대기가 끝났다고 보고 대화 화면을 비운다.
 
-- **두 판정을 함께 넓힌다(사람 결정)**: 백엔드 `reconcilePreParkWaitingStatus` 와 프런트 `isNodeWaitingForInput` 이 `running`·`pending` 행의 AI 대화 재개 스냅샷도 대기로 본다. 짝 규칙대로 두 곳을 같은 조건으로 고쳤다.
+- **두 판정을 함께 넓힌다(사람 결정)**: 백엔드 `reconcilePreParkWaitingStatus` 와 프런트 `isNodeWaitingForInput` 이 `running`·`pending` 행의 AI 대화 재개 스냅샷도 대기로 본다.
 - **`meta.interactionType` 으로 가른다**: form · buttons 의 `resumed` 는 그 노드의 마지막 출력이다. 이를 대기로 보면 끝난 노드가 계속 대기로 보인다. AI 재개 스냅샷은 `meta.interactionType` 을 늘 `ai_conversation` 으로 두므로 이 값으로 가를 수 있다.
 - **쓰기 쪽 전이는 여기서도 앞당기지 않는다**: 재개 턴 동안 노드 실행 행의 상태 컬럼은 `running` 이고 이번 변경은 출력 컬럼만 저장한다. 상태 컬럼을 `waiting_for_input` 으로 되돌리면 실행 상태 `running` 과 짝이 어긋나는 행이 저장된다. 그래서 [대기 진입 직전 읽기 창은 읽기 쪽에서 정규화한다](#대기-진입-직전-읽기-창은-읽기-쪽에서-정규화한다) 항목의 원칙대로 읽기 쪽 판정만 넓혔다.
 - **기각한 대안**: 메모리 캐시에만 싣는 안은 화면 회귀가 없지만 실행 내역 어디에서도 스냅샷이 보이지 않는다. 저장만 하고 판정을 그대로 두는 안은 채팅 턴마다 대화 화면이 깜빡인다. 둘 다 사람 결정으로 택하지 않았다.
@@ -194,7 +194,7 @@ AI 대화 경로가 재개 스냅샷을 노드 실행 행에 저장하게 됐다
 
 체크포인트 항목을 "`node.config` 에서 다시 만든다" 고만 적으면 갭이 가려진다. 실제로 `node.config` 재평가로 다시 만들어지는 것은 조작 필드뿐이고 식별 필드는 호출 쪽 컨텍스트에서 다시 만들어야 한다. 그래서 `buildRetryReentryState` 가 `workflowId`(실행)와 `nodeExecutionId`(옵션)를 재구성 결과에 다시 넣도록 하고 이를 불변식으로 적었다. 재구성기는 `nodeId` 도 `node.id` 로 다시 넣는다. 2026-10-25 에 개인 통합 판정이 이 값을 쓰게 되어 식별 필드 목록에 더했다.
 
-정보 추출기는 provider 도구가 없어(도구는 `finalize_extraction` 하나) 유일한 소비처가 `llm_usage_log` 다. 교정 전에는 재개 `llmContext` 가 `nodeExecutionId=state.nodeId`(노드 정의 ID)이고 `workflowId` 가 빠져 귀속이 오염됐다. `ai_agent` 메인 대화 재개의 비슷한 NULL 누락도 함께 교정했다.
+정보 추출기는 provider 도구가 없어(도구는 `finalize_extraction` 하나) 유일한 소비처가 `llm_usage_log` 다. 교정 전에는 재개 `llmContext` 가 `nodeExecutionId=state.nodeId`(노드 정의 ID)이고 `workflowId` 가 빠져 귀속이 오염됐다.
 
 **기각한 대안: 재개 식별 필드 전용 헬퍼**. 두 노드의 재개 `llmContext` 조립부를 공용 타입 `ResumeIdentificationFields` 와 `pickResumeIdentificationFields()` 로 뽑는 안을 검토했지만 택하지 않았다.
 
@@ -207,7 +207,7 @@ AI 대화 경로가 재개 스냅샷을 노드 실행 행에 저장하게 됐다
 
 결정일: 2026-11-19
 
-[크래시 재구동에서 처리 중이던 턴을 다시 돌린다](#크래시-재구동에서-처리-중이던-턴을-다시-돌린다) 의 세 규칙(대상 고르기, 새 행 출력 되돌림, 서브 워크플로 안의 노드)은 NERV Task `CLE-T-K9RZQV` 를 구현하면서 정했다. 턴을 다시 돌린다는 결정 자체의 근거는 [크래시 재구동](CLE-EXEC-RECOVERY-REDRIVE.md#재개-턴-중-크래시한-멀티턴-ai-노드는-그-턴을-다시-돌린다) 에 있다.
+[크래시 재구동에서 처리 중이던 턴을 다시 돌린다](#크래시-재구동에서-처리-중이던-턴을-다시-돌린다) 의 세 규칙(대상 고르기, 새 행 출력 되돌림, 서브 워크플로 안의 노드)의 근거다. 턴을 다시 돌린다는 결정 자체의 근거는 [크래시 재구동](CLE-EXEC-RECOVERY-REDRIVE.md#재개-턴-중-크래시한-멀티턴-ai-노드는-그-턴을-다시-돌린다) 에 있다.
 
 - **대상을 하나로 좁힌다**: 컨테이너 본문에서는 입력 대기를 금지하므로 한 실행에서 park 하는 노드는 하나다. 그래서 재개 턴 중 크래시하면 `running` 행은 재개 스냅샷 행 하나와 호출 체인의 Workflow 노드 행만 남는다. 이와 다른 모양이면 크래시 때 무엇이 진행 중이었는지 하나로 정할 수 없다. 기각한 대안은 가장 최근 스냅샷 행 하나를 골라 재생하는 안이다. 다른 `running` 행이 왜 남았는지 모른 채 그 행들의 진행을 버리게 된다.
 - **턴 이전 대기 출력에서 다시 시작한다**: 재개 스냅샷은 그 턴의 사용자 메시지를 `output.result.messages` 끝에 이미 더해 두었다. 재생 턴은 일반 재개 턴처럼 직전 대기 출력에 그 메시지를 더해 새 스냅샷을 만든다. 옛 스냅샷을 새 행 출력으로 그대로 쓰면 같은 메시지가 두 번 들어간다. 기각한 대안은 한 턴 처리기에 재생 플래그를 두어 메시지 추가를 건너뛰는 안이다. case A 와 함께 쓰는 처리기에 재생 전용 분기가 생긴다.

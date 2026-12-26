@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CARD"
 title: "SOP 에이전트 노드 — 확인 카드와 선택지"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "97a0daffcf81cbe0fdf4656a289dfb0053244a84193b509dcb32cb511659c81c"
+content_hash: "5e68d19f21f3d3e55e5bb7f3577ef758ef68cfb8a966800452a5c0d07b461ffe"
 read_as: "approved_fallback"
-task: "CLE-T-XN1APK"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "df240b8f3ea8f00c74ec175021d167ba79d72caffb89abe31f04a738abd72683"
-etag: "sha256-f93d0f03a0e6fc2f5debf82548926e9a0d560309b9fb2823075ada8267974adf"
+mirror_sha256: "616b184415933637b4346c8a07aa1bcd1628908d523c98acb44f35b6add62b3c"
+etag: "sha256-fd1329d56c0378cf3dee3af7622ef3988eae0b4ff8bb9df8d3050e5a0d035e57"
 ---
 ## 개요
 
@@ -26,7 +26,7 @@ etag: "sha256-f93d0f03a0e6fc2f5debf82548926e9a0d560309b9fb2823075ada8267974adf"
 
 ### 대기 출력
 
-턴 결과가 확인 대기면 대기 표면 `sop_confirmation` 으로 기다린다. `meta.interactionType` 이 `sop_confirmation` 이고 카드는 `conversationConfig.pendingConfirmations` 에 싣는다. 카드를 보여 준 요청 건이 여럿이면 요청 건을 만든 순서로 모두 싣는다.
+턴 결과가 확인 대기나 승인 대기([SOP 승인 요청 「승인 대기」](../CLE-SOP/CLE-SOP-APPROVAL.md#승인-대기), 미구현)면 대기 표면 `sop_confirmation` 으로 기다린다. `meta.interactionType` 이 `sop_confirmation` 이고 카드는 `conversationConfig.pendingConfirmations` 에 싣는다. 카드를 보여 준 요청 건이 여럿이면 요청 건을 만든 순서로 모두 싣는다.
 
 ```ts
 interface SopPendingConfirmation {
@@ -37,6 +37,7 @@ interface SopPendingConfirmation {
   actionKind: 'create' | 'update' | 'delete';
   level: 'confirm' | 'approve';
   raisedBy?: string;             // 수준을 올린 이유
+  allowedDecisions?: Array<'confirm' | 'modify' | 'cancel'>; // 받는 응답. 없으면 셋 다 (미구현)
   summary: string | null;        // null 이면 요약 없음 표시
   values: Array<{
     name: string; label: string; value: unknown; source: string;
@@ -51,6 +52,7 @@ interface SopPendingConfirmation {
 - `name` 은 action 입력 이름이고 `label` 은 그 입력의 표시 이름이다. 절차집이 값에 이름을 붙였으면 `value` 에는 코드값 대신 그 이름이 실린다([권한 경계와 LLM 에 넘기는 데이터 「값 이름」](../CLE-SOP/CLE-SOP-TURN-VALID-ACCESS.md#값-이름)).
 - `actionId` 는 턴 처리의 보류 action ID 다. 쓰기 action 실행 키의 `pendingActionId` 와 같은 값이다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#실행-키)).
 - `editable` 은 출처가 `user` · `user-classified` · `llm-composed` · `default` 인 값이다. `api` · `previous-output` 값은 고칠 수 없다.
+- 승인 대기에는 고객이 이미 확정한 카드를 `allowedDecisions: ["cancel"]` 로 다시 싣는다(미구현). 승인을 기다리는 요청 건이 여럿이면 먼저 확정한 것 하나만 싣는다([SOP 승인 요청 「고객에게 보이는 것」](../CLE-SOP/CLE-SOP-APPROVAL.md#고객에게-보이는-것)).
 - 카드를 기다리는 동안 메시지 입력은 열려 있다. 메시지가 오면 보통 턴으로 처리한다.
 
 ### 응답
@@ -67,6 +69,7 @@ interface SopPendingConfirmation {
 - `output.interaction.data` 에는 카드 응답 키(`decision` · `caseId` · `actionId` · `version`, `modify` 일 때 `changes`)만 옮긴다. runner 가 받은 입력과 같은 값이다. 다음 노드와 실행 기록에서 고객의 답과 고친 값을 볼 수 있고 크래시 재구동은 이 값으로 runner 입력을 다시 만든다([크래시 재구동](../CLE-SOP/CLE-SOP-TURN-RESIL.md#크래시-재구동)).
 - 보류 중인 카드가 하나도 없으면 턴을 돌리지 않는다. 응답이 없으므로 `execution.ai_message` 없이 같은 대기만 새 `execution.waiting_for_input` 으로 다시 보낸다.
 - 카드는 있지만 요청 건 · 보류 action · 승인 버전 가운데 하나라도 다르면 runner 가 실행하지 않고 지금 카드를 다시 보여 준다([확인 카드 「카드 응답」](../CLE-SOP/CLE-SOP-TURN-HITL-CARD.md#카드-응답)). 노드는 응답을 그대로 넘긴다.
+- `allowedDecisions` 에 없는 응답이 오면 runner 가 실행하거나 값을 바꾸지 않고 카드를 다시 보여 준다(미구현). 이 필드를 모르는 화면이 보낼 수 있다. 담당자가 이미 결정한 뒤에 온 취소도 같다.
 - 고객이 고른 버튼의 문구(「확정」 · 「취소」 · 「수정」)를 `ai_user` 항목으로 남긴다.
 
 ### 표면별 표시와 응답
@@ -78,6 +81,7 @@ interface SopPendingConfirmation {
 | Slack · Telegram · Discord | 카드 문구와 확정 · 취소 네이티브 버튼 | 어댑터가 버튼 클릭을 위 `formData` 의 `submit_form` 으로 바꾼다. 1단계에는 수정 버튼이 없다 |
 | 버튼을 보낼 수 없는 채널 | 카드 문구와 「이 채널에서는 확정할 수 없습니다」 안내 | 없음. 텍스트 답은 확정이 아니다 |
 
+- 카드에 `allowedDecisions` 가 있으면 어느 표면이든 그 배열에 있는 버튼만 보인다(미구현). 확정하면 승인을 요청한다는 안내는 확정 버튼이 있을 때만 붙인다.
 - 외부 표면(EIA 상태 조회 · SSE · 알림 웹훅)에는 대기 표면을 `ai_conversation` 으로 합쳐 내보낸다. 대기 유형 등록과 합치는 규칙은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md)에 올린다.
 - 채널 렌더러가 카드를 그리는 방법은 [채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md)에, 위젯 화면은 [웹채팅 아키텍처](../CLE-WEBCHAT/CLE-WEBCHAT-ARCH.md)에 올린다.
 - 카드 문구의 문체는 표면마다 다르다. 웹채팅 위젯과 채팅 채널의 카드 문구는 고객에게 보이므로 합쇼체다. 편집기 실행 패널이 그리는 카드의 안내 문장은 화면 문구 규칙([다국어와 화면 문구 「규칙」](../CLE-UI/CLE-UI-I18N.md#규칙) 7)의 해요체다. 버튼 이름(확정 · 취소 · 수정 · 변경 내용 보내기 · 돌아가기)은 편집기도 위젯과 같은 문구를 쓴다. 노드가 만든 요약과 값은 어느 표면에서도 바꾸지 않는다.
@@ -184,3 +188,4 @@ interface SopPendingChoice {
 - 버튼 이름은 명사라 문체가 드러나지 않는다. 위젯과 같은 이름을 쓰면 시험하는 사람이 고객이 누를 버튼을 그대로 본다. 노드가 만든 요약과 값도 표면마다 바꾸지 않는다.
 - 대가: 편집기 카드의 안내 문장은 고객이 보는 카드의 문장과 다르다.
 - 기각: 편집기 카드도 합쇼체로 쓰는 안(2026-12-03 에 정한 방식). 위 첫째 · 둘째 이유로 받지 않는다.
+

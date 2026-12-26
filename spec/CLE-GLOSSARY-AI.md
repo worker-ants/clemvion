@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "8e5567378164ecea5fc18a0f4af55ba2ea819ed242989a707a4e1f01b8ddaaea"
-read_as: "approved"
-task: null
+content_hash: "7f8d13bfb58658614d2f4610f97086f02125156ddfd35872af605be0fa3d44b4"
+read_as: "approved_fallback"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "de2aafcc8b1f908408008fd9f5579bb2d182d50e0ec9d05182494ec6f93d4d91"
-etag: "sha256-897a0b09a2c6dabc2bac96ce62b58b66a47c52509543275681779fef72f1a4c1"
+mirror_sha256: "b45358b78d0d5fb9946b8fb2d81ea536eea8142eb07f2092b34b3fdedf1cb38e"
+etag: "sha256-537319f7c038c0486764cd4afb18d5a34618a2f47bd6e0b000ed38891bc08b5d"
 ---
 ## 개요
 
@@ -93,10 +93,13 @@ etag: "sha256-897a0b09a2c6dabc2bac96ce62b58b66a47c52509543275681779fef72f1a4c1"
 | 바인딩 | binding, `binding` | 도구 계약을 Cafe24 · MakeShop operation, HTTP 요청, 이메일, 웹훅, 외부 MCP 서버의 도구, 다른 워크플로우 가운데 하나에 잇는 구현. | 없음 | [절차집](CLE-SOP/CLE-SOP-BOOK.md) |
 | 이름표 | `operation`(워크플로우 바인딩), `workflows` 의 키 | 워크플로우 바인딩이 부를 워크플로우를 가리키는 이름. 실제 워크플로우는 SOP 에이전트 노드 설정에서 이름표마다 고른다. | 별칭, 슬롯 | [SOP 에이전트 노드 — 워크플로우](CLE-NODE-AI/CLE-NODE-SOP-WF.md) |
 | 승인 검증 | approval check | 절차집을 승인하기 전에 도는 검사. 찾은 문제를 「오류」 · 「경고」 등급으로 나눈다(등급 이름은 화면 표기). | 없음 | [승인 검증](CLE-SOP/CLE-SOP-BOOK-CHECK.md) |
-| 승인 버전 | approved version, `vN` | 승인 검증을 통과해 저장한 절차집의 불변 정의. 워크플로우 버전과 따로 움직인다. | 스냅샷(이 뜻으로) | [절차집](CLE-SOP/CLE-SOP-BOOK.md) |
+| 승인 버전 | approved version, `vN` | 승인 검증을 통과해 저장한 절차집의 불변 정의. 워크플로우 버전과 따로 움직인다. 담당자가 고객 요청을 승인하는 「승인 요청」 과 다르다. | 스냅샷(이 뜻으로) | [절차집](CLE-SOP/CLE-SOP-BOOK.md) |
 | 요청 건 | case, `case` | SOP 에이전트에서 고객이 요청한 일 하나. 한 메시지에 요청이 여럿이면 요청 건도 여럿이다. 대화 스레드와 다르다. | 스레드(이 뜻으로), thread(본문) | [SOP 턴 처리](CLE-SOP/CLE-SOP-TURN.md) |
 | 확인 카드 | confirmation card, `sop_confirmation` | 상태를 바꾸는 action 을 실행하기 전에 고객에게 보여 주고 확정이나 취소를 받는 대기 화면. | 없음 | [SOP 턴 처리 — 확인 · 실행 · 처리 넘김](CLE-SOP/CLE-SOP-TURN-HITL.md) |
 | 처리 넘김 | handoff, `handoff` | 절차로 끝낼 수 없는 일을 사유 코드와 함께 SOP 에이전트 노드의 `handoff` 포트로 내보내는 것. 사유 코드와 화면 표기는 [SOP 에이전트 노드 「처리 넘김 출력」](CLE-NODE-AI/CLE-NODE-SOP.md#처리-넘김-출력) 에 있다. | escalation(본문) | [SOP 턴 처리 — 확인 · 실행 · 처리 넘김](CLE-SOP/CLE-SOP-TURN-HITL.md) |
+| 승인 대기 | awaiting approval, `awaiting_approval` | (구현 전) 고객이 확정한 승인 수준의 action 을 실행하지 않고 담당자의 결정을 기다리는 요청 건의 상태. 승인 버전이 없는 절차집의 「승인 전」 과 다르다. | 없음 | [SOP 승인 요청 「용어」](CLE-SOP/CLE-SOP-APPROVAL.md#용어) |
+| 승인 요청 | approval request, `sop_approval_request` | (구현 전) 승인 대기인 action 하나를 담당자에게 보이는 결정 대상 한 건. 화면 이름은 「고객 요청 승인」 이다. 절차집 초안의 승인과 다르다. | 없음 | [SOP 승인 요청 「용어」](CLE-SOP/CLE-SOP-APPROVAL.md#용어) |
+| 결정 턴 | decision turn | (구현 전) 고객 메시지 없이 담당자의 결정이나 시한 만료를 대화에 반영하는 턴. | 없음 | [SOP 승인 요청 「결정 턴」](CLE-SOP/CLE-SOP-APPROVAL.md#결정-턴) |
 | 범위 밖 문의 | out-of-scope inquiry, `out_of_scope` | 진행 중인 요청 건이 없을 때 온, 절차집에 맞는 개념이 없는 고객 메시지. 이어지면 SOP 에이전트 노드가 `out_of_scope` 포트로 내보낸다. 절차로 끝낼 수 없는 일을 내보내는 처리 넘김과 다르다. | 없음 | [SOP 턴 처리 — 요청 건과 절차 진행 「범위 밖 문의」](CLE-SOP/CLE-SOP-TURN-CASE.md#범위-밖-문의) |
 | 이어받기 | carry over, `carryOverMessage` | 앞 노드가 처리하지 않고 넘긴 고객 메시지로 SOP 에이전트 노드나 멀티턴 AI 에이전트 노드가 첫 턴을 시작하는 것. | 없음 | [SOP 에이전트 노드 — 고객 메시지 넘기기와 이어받기 「고객 메시지 이어받기」](CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#고객-메시지-이어받기) |
 | SOP 골든셋 | SOP golden set | 여러 턴 대본과 기록한 LLM 응답을 CI 에서 재생하는 SOP 에이전트 인수 테스트 묶음. 골든셋과 다르다. | 골든셋(이 뜻으로 단독) | [SOP 추적과 평가 — SOP 골든셋](CLE-SOP/CLE-SOP-EVAL-GOLDEN.md) |
@@ -173,3 +176,12 @@ NERV Task `CLE-T-HBTKJ5` 가 SOP 에이전트 노드에 더한 두 기능의 말
 
 - 「범위 밖 문의」: 보강함의 「개념 공백」과 같은 메시지에서 나오지만 뜻이 다르다. 개념 공백은 절차집을 고칠 거리로 쌓은 기록이고 범위 밖 문의는 대화를 다른 노드로 넘길지 정하는 판단이다. 요청 건이 진행 중이면 개념 공백으로 기록해도 범위 밖 문의로 보지 않는다. 지표의 「범위 밖 비율」은 개념 공백과 같은 기준으로 세므로 `out_of_scope` 로 끝난 대화 수와 맞지 않는다.
 - 「이어받기」: 고객이 이미 적은 메시지를 다시 쓰는 것이라 대화 스레드를 잇는 것과 다르다. 대화 스레드는 설정과 상관없이 실행 하나에 하나다. 2026-12-26 에 멀티턴 AI 에이전트도 같은 규칙으로 이어받게 해서 뜻에 넣었다(NERV Task `CLE-T-T9HFR3`).
+
+### 승인 요청 용어를 더했다
+
+결정일: 2026-12-26
+
+[SOP 승인 요청](CLE-SOP/CLE-SOP-APPROVAL.md)이 쓰는 「승인 대기」 · 「승인 요청」 · 「결정 턴」 을 올렸다. 노드 출력 · 추적 · 데이터 모델 문서가 함께 쓴다.
+
+- 절차집의 「승인 검증」 · 「승인 버전」 과 글자가 겹쳐 정의에 서로 다르다고 적었다. 단독 「승인」 은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 에서 「절차집 승인」 과 「고객 요청 승인」 으로 나눈다.
+- 세 말은 아직 구현하지 않은 기능의 말이라 정의 머리에 「(구현 전)」 을 붙였다.

@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI-API"
 title: "절차집 — API 요청 · 응답 · 에러"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-UI"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-UI"]
 area: "CLE-SOP"
-content_hash: "22c11a6a433c2201b33ee865a019b1eb28fff4fbfff178dde1051e5e4762e6b9"
-read_as: "approved"
-task: null
+content_hash: "2938a2b4954850a908f90ee2354411d188e561fbab80f6676f3402b0be2cf0bb"
+read_as: "approved_fallback"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "a8783a5f3cd1999b15bf43065a8c2dd7e0ea31e2b14cedd8482d65cd7605e520"
-etag: "sha256-dc01502ddeaca20e9a5126cc5b9bcf41732f1051c3783e275d02ed683ab9803f"
+mirror_sha256: "9d67d536e2175ffc81e4050b225494d64b76bbefe30012f9d21973a56c73ea70"
+etag: "sha256-b185bddde0be6cfb2631292f98ae96804fbdcd970ec491ab2c5924025f814466"
 ---
 ## 개요
 
@@ -45,7 +45,7 @@ etag: "sha256-dc01502ddeaca20e9a5126cc5b9bcf41732f1051c3783e275d02ed683ab9803f"
 
 - 가져오기 · 검증 · 불러오기는 새 자원을 만들지 않으므로 200 이다([응답 규약 §6](../CLE-API/CLE-API-CONV-RESP.md#6-http-상태-코드)).
 - `:id` 는 UUID 이고 `:version` 은 1 이상의 정수다([경로 id 파라미터](../CLE-API/CLE-API-CONV-URL.md#43-경로-id-파라미터)).
-- `/api/procedure-books/:id/inbox` 아래 경로는 [SOP 보강함](CLE-SOP-INBOX.md#api)이, `/scenarios` · `/scenario-runs` · `/scenario-results` 아래 경로는 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#api)가, `/authoring-runs` 아래 경로는 [SOP 작성 어시스턴트](CLE-SOP-AUTHOR.md#api)가 정한다.
+- `/api/procedure-books/:id/inbox` 아래 경로는 [SOP 보강함](CLE-SOP-INBOX.md#api)이, `/scenarios` · `/scenario-runs` · `/scenario-results` 아래 경로는 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#api)가, `/authoring-runs` 아래 경로는 [SOP 작성 어시스턴트](CLE-SOP-AUTHOR.md#api)가, `/approval-requests` 아래 경로(미구현)는 [SOP 승인 요청 — 데이터 모델과 API](CLE-SOP-APPROVAL-DATA.md#api)가 정한다.
 
 ### 요청
 
@@ -100,6 +100,7 @@ etag: "sha256-dc01502ddeaca20e9a5126cc5b9bcf41732f1051c3783e275d02ed683ab9803f"
 | `MODEL_CONFIG_NOT_FOUND` | 404 | 승인할 때 워크스페이스에 기본 임베딩 설정이 없다 |
 | `PROCEDURE_BOOK_REVISION_CONFLICT` | 409 | `expectedRevision` 이 지금 값과 다르다. `details.currentRevision` |
 | `PROCEDURE_BOOK_IN_USE` | 409 | 쓰는 워크플로우가 있어 지우지 못한다. `details.usages` |
+| `PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN` (미구현) | 409 | 결정을 기다리거나 아직 반영하지 않은 승인 요청이 있어 지우지 못한다. `details.openApprovalRequests` 에 그 수를 싣는다([SOP 승인 요청 — 데이터 모델과 API 「API」](CLE-SOP-APPROVAL-DATA.md#api)) |
 | `PAYLOAD_TOO_LARGE` | 413 | 본문이 한도를 넘었다 |
 | `PROCEDURE_BOOK_CHECK_FAILED` | 422 | 승인 검증에 「오류」가 있다. `details.check` 에 검증 결과 |
 | `PROCEDURE_BOOK_IMPORT_TIMEOUT` | 422 | 만들기 · 가져오기의 YAML 처리가 10초를 넘었다. 초안은 그대로다 |
@@ -266,3 +267,4 @@ NERV Task `CLE-T-17CZN9` 다. 2026-12-19 에 Apple M3 Pro(부하 평균 4)에서
 - 기각: 워크스페이스마다 대기열을 나누는 안. 편집자 한 명이 무거운 파일을 잇달아 보내면 그동안 다른 사람의 가져오기가 503 을 받을 수 있다. 편집자 이상만 부를 수 있고 한 건이 10초를 넘지 않아서 지금은 받아들인다.
 
 응답 코드를 고른 근거는 [시간 초과의 새 코드](../CLE-API/CLE-API-ERRCODES-SOP.md#가져오기-시간-초과에-새-코드를-만들었다)와 [대기 한도의 `SERVICE_UNAVAILABLE`](../CLE-API/CLE-API-ERRCODES-SYSVAL.md#가져오기-대기-한도-초과에도-service_unavailable-을-쓴다)에 있다.
+
