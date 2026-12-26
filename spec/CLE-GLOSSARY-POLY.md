@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-POLY"
 title: "용어 사전 — 다의어 구분"
 type: "convention"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "47718315e46d29ea0f59855148f2753ff18710584fe5b061e023616b691eb0c9"
+content_hash: "cf9894ccf1a8813159aee8e9828f0b63d95ce882c57054db45e22dcb80ef5ab4"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "086ed03bfee248908bcc70c519b3ffcf467f48bbb80d9c6b9f9b0752bd2dfef3"
-etag: "sha256-453d5729bc511ab0269c2a825ef5c2b5cac08fa685b90dbc93ec920a4576e5cd"
+mirror_sha256: "29cc94cf68101ae5a07a2361e8c2e9c8d26a10a65036a00f3b83cf6355842155"
+etag: "sha256-9e83097e3aa1523b6037c803f59bfc95c811e3ad2e1074c9deda94a09de17267"
 ---
 ## 개요
 
@@ -120,7 +120,7 @@ etag: "sha256-453d5729bc511ab0269c2a825ef5c2b5cac08fa685b90dbc93ec920a4576e5cd"
 | 시나리오 | 절차집 편집자가 화면에서 적고 돌리는 대화(`sop_scenario`) | 시나리오 |
 | 시나리오 | 저장소 `eval/sop/scenarios/` 에 있는 SOP 골든셋의 여러 턴 대본 하나 | SOP 골든셋 시나리오 |
 | 승인 | 절차집 초안을 승인 버전으로 만드는 일. 절차집과 SOP 에이전트 영역의 다른 문서는 단독 「승인」 으로 줄여 쓸 수 있다 | 절차집 승인 |
-| 승인 | 고객이 확정한 승인 수준의 action 을 담당자가 처리해도 된다고 정하는 일(구현 전). [SOP 승인 요청](CLE-SOP/CLE-SOP-APPROVAL.md) 문서와 그 하위 문서, 이 문서를 같은 문장에서 링크한 곳은 단독 「승인」 으로 줄여 쓸 수 있다. 「담당자의 승인」 처럼 누가 하는지 밝힌 표현도 쓴다 | 고객 요청 승인 |
+| 승인 | 고객이 확정한 승인 수준의 action 을 담당자가 처리해도 된다고 정하는 일. [SOP 승인 요청](CLE-SOP/CLE-SOP-APPROVAL.md) 문서와 그 하위 문서, 이 문서를 같은 문장에서 링크한 곳은 단독 「승인」 으로 줄여 쓸 수 있다. 「담당자의 승인」 처럼 누가 하는지 밝힌 표현도 쓴다 | 고객 요청 승인 |
 | 트리거 | 워크플로우 진입점 엔티티 | 트리거 |
 | 트리거 | 노드 카테고리 | 트리거 카테고리 |
 | 트리거 | `manual_trigger` 노드 | 수동 트리거 노드 |

@@ -2,21 +2,21 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "2157a70b1698983a6c21e5577f6ac5c618e01f03f356c7efc6d609e5c27dac53"
+content_hash: "64f44b8f7d4252101bcd64a25c8d554ac1536d92b5d93236eb44507179479487"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "851f60a4c8dde7335159bfc5f26a07d33d1cabe6b6f31799bffa4c1708892d7d"
-etag: "sha256-f66e311770cb6293679c734d10849099b23487bd332292c750367e3308f2dab5"
+mirror_sha256: "a5d0dae032073284f63b7c7edf203dc217841b1e96c570d7009ac6aa2005d8bf"
+etag: "sha256-0b64e8f3f41b0a2d27a2d5b0dda2f587f353e8f0b3001e430bb7d42dea0b7fdd"
 ---
-> 구현 상태: 부분 구현(승인 처리 설정은 미구현)
+> 구현 상태: 구현됨
 
 ## 개요
 
@@ -47,9 +47,9 @@ etag: "sha256-f66e311770cb6293679c734d10849099b23487bd332292c750367e3308f2dab5"
 | `toolTimeoutSec` | 정수 5~120 | 아니요 | 30 | 아니요 | 도구 호출 한 번의 시한(초) |
 | `outOfScopePort` | 참 · 거짓 | 아니요 | `false` | 아니요 | 범위 밖 문의 넘기기. 켜면 `out_of_scope` 포트가 생긴다([범위 밖 문의 넘기기](CLE-NODE-SOP-CARRY.md#범위-밖-문의-넘기기)) |
 | `carryOverMessage` | 참 · 거짓 | 아니요 | `false` | 아니요 | 앞 노드가 넘긴 고객 메시지로 첫 턴을 시작하기([고객 메시지 이어받기](CLE-NODE-SOP-CARRY.md#고객-메시지-이어받기)) |
-| `approvalAction` | `handoff` · `wait` | 아니요 | `handoff` | 아니요 | 고객이 확정한 승인 수준 action 을 넘길지 승인을 기다릴지([SOP 승인 요청 「노드 설정」](../CLE-SOP/CLE-SOP-APPROVAL.md#노드-설정), 미구현) |
-| `approvalTimeoutHours` | 정수 1~72 | 아니요 | 24 | 아니요 | 승인 시한(시간). `wait` 일 때만 쓴다(미구현) |
-| `approverRole` | `editor` · `admin` | 아니요 | `editor` | 아니요 | 승인을 결정할 수 있는 역할. `wait` 일 때만 쓴다(미구현) |
+| `approvalAction` | `handoff` · `wait` | 아니요 | `handoff` | 아니요 | 고객이 확정한 승인 수준 action 을 넘길지 승인을 기다릴지([SOP 승인 요청 「노드 설정」](../CLE-SOP/CLE-SOP-APPROVAL.md#노드-설정)) |
+| `approvalTimeoutHours` | 정수 1~72 | 아니요 | 24 | 아니요 | 승인 시한(시간). `wait` 일 때만 쓴다 |
+| `approverRole` | `editor` · `admin` | 아니요 | `editor` | 아니요 | 승인을 결정할 수 있는 역할. `wait` 일 때만 쓴다 |
 
 - `connections` 의 키는 `http` · `cafe24` · `makeshop` · `email` · `webhook` · `mcp` 여섯뿐이다. 키마다 통합 하나를 고른다. 새로 넣거나 바꾼 연결의 서비스 유형이 키와 다르면 저장을 거부한다([저장 검증](#저장-검증)).
 - 어느 키가 필요한지는 절차집 승인 버전의 `services`(그 버전의 바인딩이 쓰는 서비스 유형 목록)가 정한다([절차집](../CLE-SOP/CLE-SOP-BOOK.md)).
@@ -156,7 +156,7 @@ etag: "sha256-f66e311770cb6293679c734d10849099b23487bd332292c750367e3308f2dab5"
 | 고객 식별 | 입력 칸 없이 안내만 보인다. 「웹채팅에서 검증된 회원만 본인 주문을 조회하고 바꿀 수 있어요. 검증된 회원이 없으면 누구나 쓸 수 있는 도구만 써요.」 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) 설정으로 가는 링크를 둔다 |
 | 한도 | 턴당 이동 한도, 최대 턴, 도구 호출 시한. 최대 턴 아래에 「0 이면 제한하지 않아요」를 보인다 |
 | 대화 넘기기 | 스위치 둘. 「범위 밖 문의를 다른 노드로 넘기기」 아래에 「절차집에 없는 문의가 두 번 이어지면 답하지 않고 범위 밖 포트로 나가요. 답은 이어진 노드가 해요.」를, 「앞 노드가 넘긴 메시지로 바로 시작하기」 아래에 「앞 노드가 답하지 않고 넘긴 고객 메시지가 있으면 고객이 다시 적지 않아도 바로 처리해요.」를 보인다 |
-| 승인 처리(미구현) | `approvalAction` 선택. `wait` 를 고르면 승인 시한과 결정할 역할을 보이고 아래에 「웹채팅 고객이 자리를 비우면 결과를 보지 못할 수 있어요.」를 보인다 |
+| 승인 처리 | `approvalAction` 선택. `wait` 를 고르면 승인 시한과 결정할 역할을 보이고 아래에 「웹채팅 고객이 자리를 비우면 결과를 보지 못할 수 있어요.」를 보인다 |
 
 - 절차집을 바꾸면 연결 묶음을 새 절차집 기준으로 다시 그린다. 이미 고른 연결은 지우거나 덮어쓰지 않는다. 절차집을 고를 때 채우는 것은 빈 칸뿐이다.
 - 승인 버전이 없으면 연결 묶음에 「절차집을 승인하면 필요한 연결이 보여요」를 보인다.
@@ -311,4 +311,3 @@ etag: "sha256-f66e311770cb6293679c734d10849099b23487bd332292c750367e3308f2dab5"
 - 기각: 네 경고를 패널 위쪽에 모두 모아 보이는 안. 고칠 곳이 이 패널이 아닌 경고까지 패널에 쌓인다.
 - 기각: `변경 저장` 을 누른 뒤에야 숨기는 안. 칸을 바꾼 뒤에도 옛 연결의 경고가 남아서 새 연결에 권한이 모자란 것처럼 보인다.
 - 2026-12-26: 새로 더한 지식 저장소 · 워크플로우 경고도 배지에만 보인다. 고칠 곳의 칸이 비었거나 「(찾을 수 없음)」으로 보여 같은 말을 한 번 더 적게 된다. 입력 대기와 파라미터 경고는 고른 워크플로우나 절차집을 고쳐야 풀린다.
-

@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS-PIPELINE"
 title: "응답 자격 증명 마스킹 — 재제출 거부와 마스커 좌표계"
 type: "convention"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-EGRESS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-EGRESS"]
 area: "CLE-API"
-content_hash: "c51dac72d01e78279baabd0918259ed157c966a5ae83c39ef8e75f8a0e60864f"
+content_hash: "73bc30aa8451d392025b910d955a7eca8da09d8cbcbb65dd07ac1c56cc15c61f"
 read_as: "approved_fallback"
-task: "CLE-T-FERR6E"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "84055b5eff3bed48d48bc58b0684f0605ddb764f54afaf1a4017932ea4382f5c"
-etag: "sha256-cbb4d7c734e206ef19f99c11697b0a81d4d83c0d5be53f681e6876baddd57c0d"
+mirror_sha256: "0faafdd81bf667c6b41706629f6ed9c482260f5b44ea929dd6049f25bcb8024d"
+etag: "sha256-3b84b57c69f588b13a6db6266f88742d9b58d36d497daf2765afb6a6c279da39"
 ---
 ## 개요
 
@@ -69,6 +69,7 @@ etag: "sha256-cbb4d7c734e206ef19f99c11697b0a81d4d83c0d5be53f681e6876baddd57c0d"
 - `llmCalls` 는 워크스페이스 인증과 소유권으로 게이트된 **내부 WebSocket 구독 채널(`execution:{executionId}`)에만** 싣는다.
 - **모든 외부 fanout 수신자**(인터랙션 토큰 `iext_*`·`itk_*` 로 인증하는 EIA SSE, EIA 알림 웹훅, 채팅 채널 아웃바운드)와 **EIA 단발 상태 조회** 응답에서는 필드 이름 기준으로 **어느 중첩 깊이에서든** 뺀다. `ai_message` 에 한정되지 않는다.
 - 채널 최종 사용자는 최종 assistant 텍스트와 `presentations` 만 받는다.
+- SOP 에이전트 요청 건의 승인 기록 `approval` 도 같은 유틸이 같은 수신자에게서 뺀다. 담당자가 처리한 내용이라 고객이나 외부 시스템에 보이지 않는다. 작성자가 만든 같은 이름의 필드가 빠지지 않도록 `approvalRequestId` 가 든 객체만 뺀다([SOP 승인 요청 「넘김과 노드 출력」](../CLE-SOP/CLE-SOP-APPROVAL.md#넘김과-노드-출력)).
 - DB 영속 경로(`NodeExecution.output_data.meta.turnDebug[i].llmCalls`)와 그것을 출처로 하는 실행 내역 디버그 패널은 영향이 없다.
 - 내부 wire 에서 `llmCalls` 는 값 패턴 마스킹의 대상도 아니다(`WIRE_PRESERVED_FIELDS`). 값 마스킹은 자유 텍스트 필드(`error`, `message`, `output` 등)에 **추가**된 것이지 strip 을 대체하지 않는다. strip 은 디버그 전용 필드를 빼고 값 마스킹은 어느 필드에든 박힐 수 있는 자격 증명 패턴을 가린다.
 
@@ -181,6 +182,15 @@ flowchart LR
 - **기각한 대안**: 값 수준 마스킹은 에디터 디버깅 가치를 해치고 부분적이다. 워크스페이스 안 뷰어·편집자 역할 게이트를 두려면 역할 게이트 확장이 필요해 이 결정 범위를 넘는다. 여러 테넌트의 뷰어 요구가 분명해지면 다시 검토한다.
 - **2026-08-14 갱신**: 이 결정은 문서상 "모든 외부 수신자" 였으나 구현이 더 좁았다. fanout 은 최상위 필드만 지웠고(depth 1) REST 단발 상태 조회는 값 마스킹만 걸려 있어, 입력 대기의 중첩 경로 두 곳(`turnDebug.llmCalls`, `nodeOutput.meta.turnDebug[].llmCalls`)이 실제로 새고 있었다. 필드 이름 기준 깊이 무관 strip 으로 바꾸고 WebSocket fanout 과 EIA REST 가 같은 공용 유틸을 부르게 맞췄다. 같은 데이터에 출구가 셋(fanout, REST 입력 대기, REST 종결)이었고 출구를 따로 조립하면 한 번에 하나씩만 고쳐진다. 실제로 세 라운드에 걸쳐 하나씩 발견됐다. 그래서 처방을 한 곳에 두었다.
 - **2026-08-16 보강**: 위 "기각한 대안" 은 `llmCalls` 를 값 수준 마스킹으로 **대체**하는 안이고 그 근거는 지금도 유효하다. `llmCalls` 가 아닌 자유 텍스트 필드에 값 패턴 마스킹이 **추가**된 것(§3.6, §5)은 이 결정을 번복하지 않는다.
+
+### 승인 기록을 외부 수신자에게서 뺀 이유
+
+결정일: 2026-12-27
+
+SOP 에이전트 출력의 `cases[].approval` 에는 승인 요청 ID, 결정 시각, 처리 결과가 있다. 담당자의 업무 기록이라 외부 수신자에게 보내지 않는다. 고객에게 필요한 내용은 요청 건의 상태와 응답에 있다.
+
+- 대가: 외부 시스템은 `cancelled` 인 요청 건을 담당자가 거절했는지 고객이 취소했는지 가릴 수 없다. 필요해지면 그 구분만 담은 필드를 따로 정한다.
+- 기각: 승인 요청 ID 만 빼는 안. 나머지 필드도 받는 쪽에서 쓸 곳이 정해지지 않았다. 한 번 내보낸 필드는 거두기 어렵다.
 
 ### fanout 봉투를 타입으로 묶은 이유
 

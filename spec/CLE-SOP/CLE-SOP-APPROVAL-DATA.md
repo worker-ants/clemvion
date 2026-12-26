@@ -2,21 +2,21 @@
 id: "CLE-SOP-APPROVAL-DATA"
 title: "SOP 승인 요청 — 데이터 모델과 API"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-APPROVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-APPROVAL"]
 area: "CLE-SOP"
-content_hash: "2743edaa4f6e636cd2c12c107c24c6d23053fe77da6be6d28df44b894ddb4543"
+content_hash: "7e573f6bed00a82de85c6fa98c173237cceb54dcb7cd285f4aa9d62deab05642"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "f2d162e552ded5e6fda3c549a3790a12421d58d17794d04d53cee37fe5024a4d"
-etag: "sha256-d5ac5839db1655c16b110f7fc7b921e31ce08725f391b9ebcd53fef3bf176493"
+mirror_sha256: "452e2374fadeca1d00ee0cdb305ad44385e667a760c5e8d9e9a5e48a8d8caf81"
+etag: "sha256-a8393202537e4bb3f33e8dbeabc1b9d35caa663438c9c4d767e97b36b5e1cbe8"
 ---
-> 구현 상태: 미구현 · 상위: [SOP 승인 요청](CLE-SOP-APPROVAL.md) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 · 상위: [SOP 승인 요청](CLE-SOP-APPROVAL.md) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -57,6 +57,8 @@ etag: "sha256-d5ac5839db1655c16b110f7fc7b921e31ce08725f391b9ebcd53fef3bf176493"
 
 - UNIQUE 는 `(execution_id, node_id, case_id, action_id)` 다. [실행 키](CLE-SOP-TURN-RESIL.md#실행-키)와 같은 값이라 같은 확정을 두 번 처리해도 행은 하나다.
 - 행은 재개 체크포인트와 같은 트랜잭션에서 만든다. 체크포인트에 없는 승인 요청을 결정하는 일은 없다.
+- 닫힌 행을 새 요청으로 [다시 쓸](CLE-SOP-APPROVAL.md#시작) 때는 `id` 를 뺀 모든 컬럼을 새로 만든 행과 같은 값으로 채운다. 앞 요청의 결정 · 메모 · 시각은 남지 않는다.
+- 편집기에서 노드를 지우면 노드 실행과 함께 그 노드의 승인 요청도 지워진다.
 - `action` 의 값은 노드 출력과 절차 추적에 이미 남는 값이다. 보존 기간은 실행과 같다.
 - 크래시 재구동과 재시도는 새 노드 실행 행을 만든다. 그래서 턴이 끝나는 저장에서 남은 요청의 `node_execution_id` 를 지금 노드 실행으로 맞춘다.
 
@@ -108,9 +110,11 @@ CHECK 로 아래를 지킨다.
 
 표의 `started` 같은 값은 호출 기록의 `state` 다. dry-run 의 쓰기는 호출 기록을 남기지 않고 외부로 나가지도 않으므로 dry-run 요청을 닫을 때는 늘 `not_applied` 다.
 
+반영한 `result` 는 고치지 않는다. 결정 턴이 LLM 에러로 끝난 뒤의 [재시도](CLE-SOP-APPROVAL.md#llm-에러)만 `failed` 와 `unknown` 을 새로 얻은 결과로 고친다.
+
 ### 실행 시작 표시
 
-결정 턴은 승인한 action 을 실행하기 직전에 `action_started_at` 을 저장한다. `status` 가 `approved` 이고 `result` 가 비었을 때만 저장하는 조건부 UPDATE 다. 이미 값이 있으면 그대로 두고 이어 간다. 같은 결정을 다시 반영하는 턴이 그렇다. 저장하지 못하면 요청이 이미 닫힌 것이므로 도구를 부르지 않는다.
+결정 턴은 승인한 action 을 실행하기 직전에 `action_started_at` 을 저장한다. `status` 가 `approved` 이고 `result` 가 비었거나 `failed` 일 때만 저장하는 조건부 UPDATE 다. 이미 값이 있으면 그대로 두고 이어 간다. 같은 결정을 다시 반영하는 턴이 그렇다. 실패한 action 을 [재시도](CLE-SOP-APPROVAL.md#llm-에러)로 다시 부를 때는 `result` 를 먼저 `unknown` 으로 바꾼다. 부르는 사이에 서버가 멈추면 앞의 실패가 이번 결과로 읽히기 때문이다. 저장하지 못하면 요청이 이미 닫힌 것이므로 도구를 부르지 않는다.
 
 닫는 쪽은 `action_started_at` 이 비어 있을 때만 `not_applied` 를 저장한다. 두 UPDATE 가 같은 행을 두고 겹치면 먼저 저장된 쪽이 이긴다. 그래서 `not_applied` 로 닫은 요청의 쓰기가 뒤늦게 나가지 않는다.
 
@@ -142,7 +146,8 @@ CHECK 로 아래를 지킨다.
 - 목록 응답은 `{ data, pagination }` 이다. `page` 와 `limit` 을 받는다. `pending` 은 시한이 가까운 순서이고 나머지는 최신 순서다. 순서는 바꿀 수 없어서 `sort` 와 `order` 는 받지 않는다.
 - 항목에는 요청 ID, 상태, 닫은 까닭, 결정할 수 있는 역할, 만든 시각과 시한, 결정한 사람의 이름과 시각, 메모와 고객 안내, 처리 결과와 반영한 시각, dry-run 여부, `action` 사본, 워크플로우 ID, 실행 ID 를 싣는다. 값이 없는 필드는 `null` 이다.
 - 결정 요청은 `{ decision, memo?, customerMessage? }` 다. `decision` 은 `approve` 나 `reject` 다. `customerMessage` 는 `reject` 일 때만 받는다.
-- 결정은 저장한 항목을 200 으로 돌려주고 실행 결과를 기다리지 않는다.
+- 결정은 저장한 항목을 200 으로 돌려주고 실행 결과를 기다리지 않는다. 재개 신호를 넣지 못해도 저장한 결정은 그대로이고 [정리 작업](#정리-작업)이 신호를 다시 넣는다.
+- 공백뿐인 `memo` 와 `customerMessage` 는 없는 것으로 저장한다. 나머지는 적은 그대로 둔다.
 
 | 거절하는 경우 | 응답 |
 | --- | --- |
@@ -167,7 +172,11 @@ CHECK 로 아래를 지킨다.
 
 ## 구현 위치
 
-구현하면서 적는다.
+- `codebase/backend/migrations/V172__sop_approval_request.sql`
+- `codebase/backend/migrations/V173__notification_sop_approval_request.sql`: `V174__notification_sop_approval_request_validate.sql` 이 제약을 검증한다
+- `codebase/backend/src/modules/sop/approval/`: 엔티티, 저장소, API, 정리 작업, 알림, 재개 신호
+- `codebase/frontend/src/lib/api/sop-approval-requests.ts`
+- `codebase/backend/test/sop-approval-request.e2e-spec.ts`: `sop-approval-request-store.e2e-spec.ts` 가 저장소의 조건부 저장을 실제 DB 로 본다
 
 ## Rationale
 
@@ -208,3 +217,14 @@ runner 는 DB 없이 돌아야 평가에서도 같은 코드를 쓴다. 그래�
 노드 저장을 거치지 않고 실행을 끝내는 길은 여러 곳이라 길마다 정리를 넣으면 새 길이 생길 때 빠진다. 닫히기 전의 1분 동안은 결정 API 에서 실행 상태를 확인해 거절한다. [실행 복구](../CLE-EXEC/CLE-EXEC-RECOVERY-REDRIVE.md)에서는 큐에 작업이 남아 있어 새 주기 스캐너를 두지 않기로 했다. 승인 대기는 큐에 남은 작업이 없어서 주기 작업이 필요하다.
 
 끝났는지는 `finished_at` 까지 본다. 상태만 보면 재시도 턴이 도는 실행도 `failed` 라서 다시 연 요청을 턴이 도는 사이에 닫는다.
+
+### 시작한 쓰기는 다시 판정하지 않고 이어 간다
+
+결정일: 2026-12-27
+
+승인한 action 은 실행하기 직전에 고객 역할과 조건을 다시 판정한다. 같은 결정을 다시 처리할 때는 앞선 실행이 어디까지 갔는지에 따라 다르다.
+
+- 실행을 시작했고 결과가 없거나 `executed` · `unknown` 이면 다시 판정하지 않는다. 쓰기가 이미 끝났을 수 있다. 다시 판정해 거절하면 끝난 쓰기를 하지 않았다고 답하게 된다. 실행 키가 같아서 다시 불러도 두 번 처리되지 않는다.
+- `failed` 이면 다시 판정한다. 처리되지 않은 것이 확인됐으므로 처음 실행하는 것과 같다. 그 사이 고객 역할이나 조건이 바뀌었으면 실행하지 않아야 한다.
+- `failed` 인 요청을 다시 부를 때는 `result` 를 먼저 `unknown` 으로 바꾼다. 부르는 사이에 서버가 멈추면 남아 있던 `failed` 때문에 끝난 쓰기를 실패로 읽는다.
+- 기각: 모든 재처리에서 판정을 건너뛰는 안. 실패한 쓰기를 다시 부르는 재시도가 바뀐 역할과 조건을 보지 않게 된다.

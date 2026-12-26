@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SOP"
 title: "에러 코드 카탈로그 — SOP 에이전트 · 절차집"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "590898e748601a7aac1dad5fc1bd36695c2cbf0b99d022b019afa820d084bae8"
+content_hash: "1825c537b4c2da708336e89c8ede451cfc0280cf505059ada48b80d53757b338"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "bd47b5b0b4d02e5d2084fd94ebc4e5607450fce72b5883bea047351ef26a1fb4"
-etag: "sha256-ae4d59f60fd123f9accabbc8bf2fee1b3e560380b56fe34092ab5ee6fd4ef708"
+mirror_sha256: "6341855ab1740cefb31bd26650e53b4280286f8a5652ae37dfbcb8ba35390e27"
+etag: "sha256-7005c2b067690cd09c8923030dbc85fe3fd6154e340914cd9bacecd2c3e026b5"
 ---
 ## 개요
 
@@ -28,7 +28,7 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 | `SOP_TOOL_*` | 처리 넘김 출력 `output.result.handoff.detail` 의 `code` 와 추적 이벤트 `tool_call` | §6.27 |
 | `SOP_SCENARIO_*` | [시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md) HTTP API 에러 응답의 `error.code` | §6.26 |
 | `SOP_AUTHORING_*` | [작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md) HTTP API 에러 응답의 `error.code` 와 제안 항목의 `problems[].code` | §6.26 |
-| `SOP_APPROVAL_*` | [SOP 승인 요청 — 데이터 모델과 API](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#api) HTTP API 에러 응답의 `error.code`(아직 발행하지 않음) | §6.26 표 아래 목록 |
+| `SOP_APPROVAL_*` | [SOP 승인 요청 — 데이터 모델과 API](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#api) HTTP API 에러 응답의 `error.code` | §6.26 |
 | 그 밖의 `SOP_*` | SOP 에이전트 노드의 `output.error.code`(error 포트) | [워크플로우 실행](CLE-API-ERRCODES-EXEC.md) §6.6 |
 
 ## 6.26 SOP 에이전트 · 절차집
@@ -43,6 +43,8 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 | `PROCEDURE_BOOK_CHECK_FAILED` | 422 | 승인이나 시나리오 실행을 요청한 초안의 승인 검증에 오류가 있음. `details.check` 에 검증 결과 | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 | `PROCEDURE_BOOK_IMPORT_TIMEOUT` | 422 | 절차집 YAML 을 처리하는 데 [정해진 시간](../CLE-SOP/CLE-SOP-BOOK-SCHEMA.md#가져오기-한도)을 넘김. 초안은 바꾸지 않음. 같은 파일을 다시 보내도 다시 넘기기 쉬우므로 파일을 고쳐야 함 | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 | `PROCEDURE_BOOK_EMBEDDING_FAILED` | 502 | 승인할 때 개념 · 진입 절차 · 안내 문서 임베딩 호출이 실패하거나 쓸 수 없는 벡터가 옴. 승인 버전은 만들지 않음. 기본 임베딩 설정이 없으면 이 코드가 아니라 404 `MODEL_CONFIG_NOT_FOUND`(§6.4) | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
+| `PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN` | 409 | 결정을 기다리거나 아직 반영하지 않은 승인 요청이 있는 절차집을 지우려 함. `details.openApprovalRequests` 에 그 수 | [SOP 승인 요청 — 데이터 모델과 API 「API」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#api) |
+| `SOP_APPROVAL_NOT_PENDING` | 409 | 이미 결정 · 만료 · 종료됐거나 시한이 지났거나 실행이 끝난 승인 요청을 결정하려 함. `details.status` | [SOP 승인 요청 — 데이터 모델과 API 「API」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#api) |
 | `SOP_SCENARIO_REVISION_CONFLICT` | 409 | 요청의 `expectedRevision` 이 지금 시나리오 revision 과 다름. `details.currentRevision` | [SOP 시나리오 테스트 「에러」](../CLE-SOP/CLE-SOP-SCENARIO.md#에러) |
 | `SOP_SCENARIO_RUN_IN_PROGRESS` | 409 | 워크스페이스에 끝나지 않은 시나리오 실행이 있음. `details.runId` · `details.procedureBookId` | [SOP 시나리오 테스트 「에러」](../CLE-SOP/CLE-SOP-SCENARIO.md#에러) |
 | `SOP_SCENARIO_LIMIT_EXCEEDED` | 422 | 절차집의 시나리오 수가 [상한](../CLE-SOP/CLE-SOP-SCENARIO.md#상한)임 | [SOP 시나리오 테스트 「에러」](../CLE-SOP/CLE-SOP-SCENARIO.md#에러) |
@@ -60,12 +62,7 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 | `SOP_AUTHORING_ITEM_NOT_FILLED` | 모델 호출이 끝내 실패했거나, 답이 형식에 맞지 않거나 끊겼거나, 호출 상한에 닿아 제안 항목의 칸을 채우지 못함 |
 | `SOP_AUTHORING_ITEM_INVALID` | 만든 제안 항목이 정의 스키마에 맞지 않음 |
 
-아직 발행하지 않는 코드는 아래와 같다. 구현할 때 이 절의 첫 표로 옮긴다(규칙 9 단서).
-
-- `SOP_APPROVAL_NOT_PENDING`(409): 이미 결정 · 만료 · 종료됐거나 시한이 지났거나 실행이 끝난 승인 요청을 결정하려 함. `details.status`. 정의는 [SOP 승인 요청 — 데이터 모델과 API 「API」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#api)에 있다.
-- `PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN`(409): 결정을 기다리거나 아직 반영하지 않은 승인 요청이 있는 절차집을 지우려 함. `details.openApprovalRequests`. 정의는 같은 절에 있다.
-
-승인 요청 결정 API 는 공용 코드도 낸다(미구현). 뷰어가 결정하면 403 `EDITOR_REQUIRED` 다. 관리자만 결정하는 요청을 편집자가 결정하면 403 `ADMIN_REQUIRED` 다. 두 코드의 뜻은 [§6.2](CLE-API-ERRCODES-AUTH.md)에 있다.
+승인 요청 결정 API 는 공용 코드도 낸다. 뷰어가 결정하면 403 `EDITOR_REQUIRED` 다. 관리자만 결정하는 요청을 편집자가 결정하면 403 `ADMIN_REQUIRED` 다. 두 코드의 뜻은 [§6.2](CLE-API-ERRCODES-AUTH.md)에 있다.
 
 ## 6.27 SOP 도구 실행기
 

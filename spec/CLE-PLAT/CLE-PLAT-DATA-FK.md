@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-FK"
 title: "데이터 모델 개요 — 외래 키와 범위 제약"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "cc9080c3b726f7d809c387f152671a6acb229ea5525eb718b886d4a8f1f13e79"
+content_hash: "e8b6ef2ae60a5c8c88c48f55957f79b3bbae5c0ed6536d7e3ab821c0b8e574c6"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "804d30eec520fdbfcdb1ad079f5acdf014ac3820115c07f6ae3ffddd86e7996e"
-etag: "sha256-2f74bdbccd1939d81bc24be98a8d4e2f0231508d3d21de3cd3351cd5fd970e0b"
+mirror_sha256: "8477028f2e6b2ee862fd154d228935a301a2c27f9abaa26b6e24083382ea764d"
+etag: "sha256-af9e48dadfefcfbb629acf5c67b5202a4cae1bcfeaa2529d3600ae3131f48796"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-2f74bdbccd1939d81bc24be98a8d4e2f0231508d3d21de3cd3351cd5fd970e0b"
 
 ## 범위 참조의 DB 제약
 
-저장 시점 검사 뒤에 DB 가 범위 참조 스물셋을 복합 FK 로 한 번 더 막는다. 그 가운데 승인 요청의 참조 하나는 아직 구현하지 않았다. 자식의 `(참조, 범위 컬럼)` 이 부모의 `(id, 범위 컬럼)` 을 가리킨다. 범위 컬럼은 워크스페이스 범위가 `workspace_id`, 같은 워크플로우 범위가 `workflow_id` 다. 위반(SQLSTATE 23503)은 저장 시점 검사가 먼저 막지 못한 서버 결함이라 500 `INTERNAL_ERROR` 로 응답하고 서버 로그에 제약 이름을 남긴다. 새 에러 코드는 없다. 삭제 동작은 [FK 삭제 동작](#fk-삭제-동작) 그대로다. SET NULL 은 `ON DELETE SET NULL (참조 컬럼)` 으로 참조 컬럼만 비운다(PostgreSQL 15 이상).
+저장 시점 검사 뒤에 DB 가 범위 참조 스물셋을 복합 FK 로 한 번 더 막는다. 자식의 `(참조, 범위 컬럼)` 이 부모의 `(id, 범위 컬럼)` 을 가리킨다. 범위 컬럼은 워크스페이스 범위가 `workspace_id`, 같은 워크플로우 범위가 `workflow_id` 다. 위반(SQLSTATE 23503)은 저장 시점 검사가 먼저 막지 못한 서버 결함이라 500 `INTERNAL_ERROR` 로 응답하고 서버 로그에 제약 이름을 남긴다. 새 에러 코드는 없다. 삭제 동작은 [FK 삭제 동작](#fk-삭제-동작) 그대로다. SET NULL 은 `ON DELETE SET NULL (참조 컬럼)` 으로 참조 컬럼만 비운다(PostgreSQL 15 이상).
 
 | 자식 · 참조 컬럼 | 부모 | 범위 컬럼 | 삭제 동작 | 제약 |
 | --- | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ etag: "sha256-2f74bdbccd1939d81bc24be98a8d4e2f0231508d3d21de3cd3351cd5fd970e0b"
 | SopScenario `procedure_book_id` | ProcedureBook | `workspace_id` | CASCADE | `fk_sop_scenario_procedure_book_id` |
 | SopScenarioRun `procedure_book_id` | ProcedureBook | `workspace_id` | CASCADE | `fk_sop_scenario_run_procedure_book_id` |
 | SopAuthoringRun `procedure_book_id` | ProcedureBook | `workspace_id` | CASCADE | `fk_sop_authoring_run_procedure_book_id` |
-| SopApprovalRequest `procedure_book_id` (미구현) | ProcedureBook | `workspace_id` | CASCADE | `fk_sop_approval_request_procedure_book_id` |
+| SopApprovalRequest `procedure_book_id` | ProcedureBook | `workspace_id` | CASCADE | `fk_sop_approval_request_procedure_book_id` |
 | Workflow `folder_id` | Folder | `workspace_id` | SET NULL | `fk_workflow_folder_id` |
 | Folder `parent_id` | Folder | `workspace_id` | CASCADE | `fk_folder_parent_id` |
 | AssistantSession `workflow_id` | Workflow | `workspace_id` | CASCADE | `fk_workflow_assistant_session_workflow_id` |
@@ -58,7 +58,7 @@ etag: "sha256-2f74bdbccd1939d81bc24be98a8d4e2f0231508d3d21de3cd3351cd5fd970e0b"
 
 | 부모 | CASCADE | SET NULL | NO ACTION |
 | --- | --- | --- | --- |
-| User | Workspace.`owner_id` · WorkspaceMember.`user_id` · WorkflowTestDataset.`owner_id` · RefreshToken.`user_id` · LoginHistory.`user_id` · AssistantSession.`user_id` · WebAuthnCredential.`user_id` | AlertRule.`created_by` · WorkspaceInvitation.`invited_by` · WorkspaceInvitation.`accepted_by` | Workflow.`created_by` · Integration.`created_by` · Execution.`executed_by` · WorkflowVersion.`created_by` · AuditLog.`user_id` · Notification.`user_id` · ProcedureBook.`created_by` · ProcedureBook.`updated_by` · ProcedureBookVersion.`approved_by` · `sop_inbox_item.status_changed_by` · `sop_scenario.created_by` · `sop_scenario.updated_by` · `sop_scenario_run.requested_by` · `sop_authoring_run.requested_by` · `sop_approval_request.decided_by`(미구현) |
+| User | Workspace.`owner_id` · WorkspaceMember.`user_id` · WorkflowTestDataset.`owner_id` · RefreshToken.`user_id` · LoginHistory.`user_id` · AssistantSession.`user_id` · WebAuthnCredential.`user_id` | AlertRule.`created_by` · WorkspaceInvitation.`invited_by` · WorkspaceInvitation.`accepted_by` | Workflow.`created_by` · Integration.`created_by` · Execution.`executed_by` · WorkflowVersion.`created_by` · AuditLog.`user_id` · Notification.`user_id` · ProcedureBook.`created_by` · ProcedureBook.`updated_by` · ProcedureBookVersion.`approved_by` · `sop_inbox_item.status_changed_by` · `sop_scenario.created_by` · `sop_scenario.updated_by` · `sop_scenario_run.requested_by` · `sop_authoring_run.requested_by` · `sop_approval_request.decided_by` |
 | Workspace | WorkspaceMember · Workflow · Folder · Trigger · Schedule · Integration · KnowledgeBase · WorkflowTestDataset · ModelConfig · AuthConfig · AuditLog · Notification · AssistantSession · AgentMemory · LlmUsageLog · AlertRule · WorkspaceInvitation · ProcedureBook (모두 `workspace_id`) | WebhookEndpointReservation.`workspace_id` | — |
 | Folder | Folder.`parent_id` | Workflow.`folder_id` | — |
 | Workflow | Node · Edge · Trigger · WorkflowVersion · Execution · WorkflowTestDataset · AssistantSession · IntegrationUsageLog · AlertRule (모두 `workflow_id`) | LlmUsageLog.`workflow_id` | — |
@@ -70,11 +70,11 @@ etag: "sha256-2f74bdbccd1939d81bc24be98a8d4e2f0231508d3d21de3cd3351cd5fd970e0b"
 | Document | DocumentChunk.`document_id` | — | — |
 | DocumentChunk | ChunkEntity.`chunk_id` | Entity.`last_seen_chunk_id` · Relation.`evidence_chunk_id` | — |
 | Entity | Relation.`head_entity_id` · Relation.`tail_entity_id` · ChunkEntity.`entity_id` | — | — |
-| Execution | NodeExecution.`execution_id` · ExecutionNodeLog.`execution_id` · ExecutionToken.`execution_id` · `sop_tool_call.execution_id` · `sop_trace_event.execution_id` · `sop_inbox_item.execution_id` · `sop_approval_request.execution_id`(미구현) | Execution.`parent_execution_id` · Execution.`re_run_of` · LlmUsageLog.`execution_id` | — |
-| NodeExecution | IntegrationUsageLog.`node_execution_id` · `sop_approval_request.node_execution_id`(미구현) | NodeExecution.`parent_node_execution_id` · LlmUsageLog.`node_execution_id` | — |
+| Execution | NodeExecution.`execution_id` · ExecutionNodeLog.`execution_id` · ExecutionToken.`execution_id` · `sop_tool_call.execution_id` · `sop_trace_event.execution_id` · `sop_inbox_item.execution_id` · `sop_approval_request.execution_id` | Execution.`parent_execution_id` · Execution.`re_run_of` · LlmUsageLog.`execution_id` | — |
+| NodeExecution | IntegrationUsageLog.`node_execution_id` · `sop_approval_request.node_execution_id` | NodeExecution.`parent_node_execution_id` · LlmUsageLog.`node_execution_id` | — |
 | ModelConfig | — | KnowledgeBase.`embedding_model_config_id` · `extraction_llm_config_id` · `rerank_config_id` · `rerank_llm_config_id` · AssistantSession.`llm_config_id` · LlmUsageLog.`llm_config_id` | — |
 | AssistantSession | AssistantMessage.`session_id` | — | — |
-| ProcedureBook | ProcedureBookVersion.`procedure_book_id` · AlertRule.`procedure_book_id` · `sop_inbox_item.procedure_book_id` · `sop_scenario.procedure_book_id` · `sop_scenario_run.procedure_book_id` · `sop_authoring_run.procedure_book_id` · `sop_approval_request.procedure_book_id`(미구현) | — | — |
+| ProcedureBook | ProcedureBookVersion.`procedure_book_id` · AlertRule.`procedure_book_id` · `sop_inbox_item.procedure_book_id` · `sop_scenario.procedure_book_id` · `sop_scenario_run.procedure_book_id` · `sop_authoring_run.procedure_book_id` · `sop_approval_request.procedure_book_id` | — | — |
 | SopScenario | `sop_scenario_result.scenario_id` | — | — |
 | SopScenarioRun | `sop_scenario_result.run_id` | — | — |
 
@@ -85,7 +85,7 @@ etag: "sha256-2f74bdbccd1939d81bc24be98a8d4e2f0231508d3d21de3cd3351cd5fd970e0b"
 - **시크릿 저장소의 `workspace_id` 에는 FK 가 없다.** 이 컬럼을 조건으로 지우는 경로는 없고, 정리는 트리거 단위 접두 삭제로 한다([트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md)).
 - **워크스페이스 초대(`workspace_invitation`)** 는 코드 엔티티에 관계가 선언되지 않아 워크스페이스 삭제 트랜잭션이 멤버와 함께 명시적으로 지운다. DB 에는 `workspace_id` FK(CASCADE, V017)도 있다([계정과 워크스페이스 데이터 흐름](../CLE-ACCT/CLE-ACCT-DATA-WS.md)).
 - 통합 OAuth 일시 행 두 테이블의 FK 는 [통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md) 이 정한다. 위 표의 `integration_oauth_state`·`integration_expiry_dispatch` 행은 그 문서의 매핑 표에서 옮겼다.
-- **SOP 에이전트 테이블 열**의 컬럼은 각 문서가 정한다. 절차집 두 테이블은 [절차집 저장 구조](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조), `sop_tool_call` 은 [호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call), `sop_trace_event` 는 [추적 저장 테이블](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-테이블), `sop_inbox_item` 은 [보강함 데이터 모델](../CLE-SOP/CLE-SOP-INBOX.md#데이터-모델), 시나리오 테스트의 세 테이블은 [시나리오 데이터 모델](../CLE-SOP/CLE-SOP-SCENARIO.md#데이터-모델), `sop_authoring_run` 은 [작성 실행 데이터 모델](../CLE-SOP/CLE-SOP-AUTHOR.md#데이터-모델), `sop_approval_request`(미구현)는 [SOP 승인 요청 — 데이터 모델과 API 「데이터 모델」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#데이터-모델) 이 정본이다. 위 표의 그 행들은 그 문서에서 옮겼다. 두 실행 기록 테이블은 실행과 함께 지워지므로 워크스페이스를 지우면 워크플로우와 실행을 거쳐 함께 지워진다. 보강함 처리 기록과 승인 요청(미구현)은 실행이나 절차집 가운데 하나를 지우면 함께 지워진다. FK 를 두지 않는 컬럼도 있다. `procedure_book_version.embedding_config_id` 는 모델 설정을 지워도 값이 남는다. `sop_trace_event` 의 `node_execution_id` · `node_id` · `book_id` · `workspace_id` · `workflow_id` 도 FK 가 없다. 범위 컬럼 둘은 서버가 실행 컨텍스트로 채우는 복사본이라 범위 참조의 복합 FK 대상도 아니다([추적의 범위 컬럼](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#범위-컬럼)). `sop_inbox_item` 의 `trace_event_id` · `embedding_config_id` 도 FK 가 없다([근거](../CLE-SOP/CLE-SOP-INBOX.md#추적-이벤트-대신-실행에-fk-를-건다)). `sop_scenario_run` 과 `sop_authoring_run` 의 `model_config_id` 도 FK 가 없어 모델 설정을 지워도 남는다. `sop_tool_call` 의 `workspace_id` · `integration_id` 도 FK 가 없다. 통합을 지워도 기록이 남아야 같은 실행 키의 쓰기를 다시 보내지 않는다([호출 기록의 FK 결정](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록의-workspace_id--integration_id-에는-fk-를-두지-않는다)).
+- **SOP 에이전트 테이블 열**의 컬럼은 각 문서가 정한다. 절차집 두 테이블은 [절차집 저장 구조](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조), `sop_tool_call` 은 [호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call), `sop_trace_event` 는 [추적 저장 테이블](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-테이블), `sop_inbox_item` 은 [보강함 데이터 모델](../CLE-SOP/CLE-SOP-INBOX.md#데이터-모델), 시나리오 테스트의 세 테이블은 [시나리오 데이터 모델](../CLE-SOP/CLE-SOP-SCENARIO.md#데이터-모델), `sop_authoring_run` 은 [작성 실행 데이터 모델](../CLE-SOP/CLE-SOP-AUTHOR.md#데이터-모델), `sop_approval_request`는 [SOP 승인 요청 — 데이터 모델과 API 「데이터 모델」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#데이터-모델) 이 정본이다. 위 표의 그 행들은 그 문서에서 옮겼다. 두 실행 기록 테이블은 실행과 함께 지워지므로 워크스페이스를 지우면 워크플로우와 실행을 거쳐 함께 지워진다. 보강함 처리 기록과 승인 요청은 실행이나 절차집 가운데 하나를 지우면 함께 지워진다. FK 를 두지 않는 컬럼도 있다. `procedure_book_version.embedding_config_id` 는 모델 설정을 지워도 값이 남는다. `sop_trace_event` 의 `node_execution_id` · `node_id` · `book_id` · `workspace_id` · `workflow_id` 도 FK 가 없다. 범위 컬럼 둘은 서버가 실행 컨텍스트로 채우는 복사본이라 범위 참조의 복합 FK 대상도 아니다([추적의 범위 컬럼](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#범위-컬럼)). `sop_inbox_item` 의 `trace_event_id` · `embedding_config_id` 도 FK 가 없다([근거](../CLE-SOP/CLE-SOP-INBOX.md#추적-이벤트-대신-실행에-fk-를-건다)). `sop_scenario_run` 과 `sop_authoring_run` 의 `model_config_id` 도 FK 가 없어 모델 설정을 지워도 남는다. `sop_tool_call` 의 `workspace_id` · `integration_id` 도 FK 가 없다. 통합을 지워도 기록이 남아야 같은 실행 키의 쓰기를 다시 보내지 않는다([호출 기록의 FK 결정](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록의-workspace_id--integration_id-에는-fk-를-두지-않는다)).
 
 ## 구현 위치
 
@@ -127,4 +127,3 @@ etag: "sha256-2f74bdbccd1939d81bc24be98a8d4e2f0231508d3d21de3cd3351cd5fd970e0b"
 - **대조하지 않은 것**: 엔티티 표 밖(데이터 흐름 문서 등)의 FK 서술, 엔티티 표의 값 목록(enum·마커) 전체.
 
 NO ACTION 이 모두 사용자를 가리킨다는 사실은 [쓸 인덱스가 없는 FK 서른하나의 처분](CLE-PLAT-DATA-INDEX.md#쓸-인덱스가-없는-fk-서른하나의-처분) 이 적은 사용자 참조 FK 의 처분과 같다.
-

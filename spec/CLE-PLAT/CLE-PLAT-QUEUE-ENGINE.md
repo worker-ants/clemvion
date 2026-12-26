@@ -2,19 +2,19 @@
 id: "CLE-PLAT-QUEUE-ENGINE"
 title: "비동기 큐 — 실행 엔진 큐 옵션과 DLQ 모니터링"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-QUEUE"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-QUEUE"]
 area: "CLE-PLAT"
-content_hash: "dd505fbd5d5d5a9d9bdfcb878ec147436c0a8e8a58e70298f930a4abecf2f68f"
+content_hash: "ce6ab2c052c2c2fabcab79220eba5bda385c72d46dea3d2fcf96a71cf81b7c89"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "f208d2f5c2236cfef02e1e3a57cd82f8ff550999f03f850666a7f7cde5a32285"
-etag: "sha256-d993a3f3658b620e6a08ed0f0945efe84a54225f9d4574c0e019738ea1c7b27f"
+mirror_sha256: "17d2f0d3d6bd919645a99fa564cbfda6f4eab3bcb4c584ef857e2355d77433ab"
+etag: "sha256-30913a02fde35e327713f627b0657a5536ed7dfa8c92ce0d466a513da21fddbc"
 ---
 > 구현 상태: 구현됨 · 상위: [비동기 큐와 Redis 키 목록](CLE-PLAT-QUEUE.md) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -31,7 +31,7 @@ etag: "sha256-d993a3f3658b620e6a08ed0f0945efe84a54225f9d4574c0e019738ea1c7b27f"
 | 큐 | 역할 | 재시도 | 비고 |
 | --- | --- | --- | --- |
 | `execution-run` | 실행 시작. 첫 세그먼트를 워커에 work-stealing 으로 나눈다 | `attempts:1`, `maxStalledCount:1`, `stalledInterval:30초`. 워커가 죽으면 세그먼트를 한 번 더 배달하고, 멱등 rehydration 으로 다시 구동한다. 다 쓰면 `WORKER_HEARTBEAT_TIMEOUT` 으로 끝난다. 부팅 때 도는 `recoverStuckExecutions` 도 함께 있다 | `execute()` 의 같은 프로세스 비동기 호출을 대체했다. `removeOnComplete:true`, `removeOnFail:false`. **jobId = executionId** 로 실행 1건에 작업 1개를 넣는다. stalled 재배달은 같은 jobId 를 다시 처리하므로 다시 넣지 않고 순번도 쓰지 않는다. 작업 우선순위는 수동 실행(1) > 웹훅(2) > 스케줄(3) 이다(`ExecuteOptions.triggerType`, `executedBy` 가 있으면 수동 우선). 관측: `ExecutionRunDlqMonitorService`. 우선순위와 재배달의 세부는 [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) 과 [장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md) |
-| `execution-continuation` | 사용자 입력 전달, 마지막 턴 재시도, SOP 승인 요청의 결정 반영(미구현). 매 재개 세그먼트 | `RESUME_BULLMQ_ATTEMPTS` (기본 3) | 옛 Redis pub/sub 채널 `execution:continuation` 을 대체했다. 메시지 타입 6종: `continue` · `cancel` · `button_click` · `ai_message` · `ai_end_conversation` · `retry_last_turn`. 여기에 `sop_approval`(미구현)을 더하면 7종이다([재개 큐 「계약」](../CLE-EXEC/CLE-EXEC-WORKER-RESUME.md#계약)). `retry_last_turn` 만 입력 대기 행이 아니라 새로 만든 실행 중(`running`) 행을 대상으로 한다([실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md)) |
+| `execution-continuation` | 사용자 입력 전달, 마지막 턴 재시도, SOP 승인 요청의 결정 반영. 매 재개 세그먼트 | `RESUME_BULLMQ_ATTEMPTS` (기본 3) | 옛 Redis pub/sub 채널 `execution:continuation` 을 대체했다. 메시지 타입 7종: `continue` · `cancel` · `button_click` · `ai_message` · `ai_end_conversation` · `retry_last_turn` · `sop_approval`([재개 큐 「계약」](../CLE-EXEC/CLE-EXEC-WORKER-RESUME.md#계약)). `retry_last_turn` 만 입력 대기 행이 아니라 새로 만든 실행 중(`running`) 행을 대상으로 한다([실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md)) |
 | `background-execution` | Background 노드 본문 실행 | 코드 기본값(현재 `BACKGROUND_EXECUTION_QUEUE_DEFAULT_OPTS`) | [컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md) |
 
 ## DLQ 모니터링
@@ -70,4 +70,3 @@ DLQ 임계 초과 경고는 구조화 로그로 남기고, 큐 깊이는 OTel ga
 결정일: 2026-11-20
 
 NERV Task `CLE-T-28MDF3`. 상위 문서 [비동기 큐와 Redis 키 목록](CLE-PLAT-QUEUE.md) 의 본문이 한도(20,000자)에 거의 찼다. 큐를 하나 더할 때마다 상위 문서의 큐 표에 한 줄이 늘어난다. 그래서 다른 문서가 절 링크로 가리키지 않는 엔진 큐 옵션 절과 DLQ 모니터링 절을 이 문서로 옮겼다. 다른 문서가 절 링크로 가리키는 Redis 키 절은 링크가 깨지지 않게 상위 문서에 남겼다. 옮긴 절의 문장은 바꾸지 않았다.
-

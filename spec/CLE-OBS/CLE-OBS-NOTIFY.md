@@ -2,19 +2,19 @@
 id: "CLE-OBS-NOTIFY"
 title: "알림"
 type: "feature"
-version: 17
+version: 18
 status: "approved"
 requirements: ["REQ-NOTIFY-001", "REQ-NOTIFY-002", "REQ-NOTIFY-003", "REQ-NOTIFY-004", "REQ-NOTIFY-005", "REQ-NOTIFY-006", "REQ-NOTIFY-007", "REQ-NOTIFY-008", "REQ-NOTIFY-009", "REQ-NOTIFY-010", "REQ-NOTIFY-011", "REQ-NOTIFY-012", "REQ-NOTIFY-013", "REQ-NOTIFY-014", "REQ-NOTIFY-015", "REQ-NOTIFY-016", "REQ-NOTIFY-017", "REQ-NOTIFY-018", "REQ-NOTIFY-019", "REQ-NOTIFY-020", "REQ-NOTIFY-021", "REQ-NOTIFY-022", "REQ-NOTIFY-023", "REQ-NOTIFY-024", "REQ-NOTIFY-025", "REQ-NOTIFY-026", "REQ-NOTIFY-027", "REQ-NOTIFY-028", "REQ-NOTIFY-029", "REQ-NOTIFY-030", "REQ-NOTIFY-031", "REQ-NOTIFY-032", "REQ-NOTIFY-033", "REQ-NOTIFY-034", "REQ-NOTIFY-035", "REQ-NOTIFY-036", "REQ-NOTIFY-037", "REQ-NOTIFY-038", "REQ-NOTIFY-039", "REQ-NOTIFY-040", "REQ-NOTIFY-041", "REQ-NOTIFY-042", "REQ-NOTIFY-043", "REQ-NOTIFY-044", "REQ-NOTIFY-045", "REQ-NOTIFY-046", "REQ-NOTIFY-047", "REQ-NOTIFY-048", "REQ-NOTIFY-049", "REQ-NOTIFY-050", "REQ-NOTIFY-051", "REQ-NOTIFY-052", "REQ-NOTIFY-053", "REQ-NOTIFY-054", "REQ-NOTIFY-055", "REQ-NOTIFY-056", "REQ-NOTIFY-057", "REQ-NOTIFY-058", "REQ-NOTIFY-059", "REQ-NOTIFY-060", "REQ-NOTIFY-061"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "6399bfec322fc6e6628ea366bccd06778099329be8bc58e7caa3cf9bbe8f25b2"
+content_hash: "90c8db1d49a2b2135e04f4855efa7c96d0222dd42922fdaab49f15a1d39dc2fe"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: ["spec/1-data-model.md", "spec/2-navigation/9-user-profile.md", "spec/2-navigation/_layout.md", "spec/data-flow/8-notifications.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "6d1ddf425b881e9306185f4b67af9c9617dcc7e6d8dad2fd9f85bb65c4490dce"
-etag: "sha256-6c93e3b25e4f7a6c5055b24ccfc310a35d0da76abced67b2f74040763cae4ffe"
+mirror_sha256: "90ffe0e34ef39107922d22c770d2ab04a6b48fdae48b6b2f7b94bbfe663dda7f"
+etag: "sha256-77c5707966625b9bbb56eb51083cec02eb1eb2bd551f1ab65778dd5ea58593a8"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/data-flow/8-notifications.md`, `spec/2-navigation/9-user-profile.md`, `spec/2-navigation/_layout.md`, `spec/data-flow/9-observability.md`, `spec/1-data-model.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -109,7 +109,7 @@ etag: "sha256-6c93e3b25e4f7a6c5055b24ccfc310a35d0da76abced67b2f74040763cae4ffe"
 
 ## 알림 유형
 
-`Notification.type` 은 아래 열세 가지 값이다. DB CHECK 제약의 지금 정의는 V162 이고 기존 행 검증은 V163 이다. `sop_approval_requested` 는 CHECK 제약에도 아직 없다. 상태 "구현됨" 은 코드가 실제로 그 유형의 행을 저장한다는 뜻이다. "미구현" 은 아직 어떤 코드도 저장하지 않는 유형이다.
+`Notification.type` 은 아래 열세 가지 값이다. DB CHECK 제약의 지금 정의는 V173 이고 기존 행 검증은 V174 다. 상태 "구현됨" 은 코드가 실제로 그 유형의 행을 저장한다는 뜻이다. "미구현" 은 아직 어떤 코드도 저장하지 않는 유형이다.
 
 | 유형 | 상태 | 발사원 | 발사 조건 | 수신자 | 알림 채널 | 딥링크 대상 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -120,7 +120,7 @@ etag: "sha256-6c93e3b25e4f7a6c5055b24ccfc310a35d0da76abced67b2f74040763cae4ffe"
 | `integration_action_required` | 구현됨 | `IntegrationActionRequiredNotifier.notify`(`integration-action-required-notifier.service.ts`) | 인증 실패(`auth_failed`), transport 3회 연속 실패(`network`), 권한 범위 부족(`insufficient_scope`). 인증 실패는 API 호출, OAuth 콜백 코드 교환, MCP 도구 호출 세 경로에서 나간다. 경로별 조건과 문구는 [통합 상태와 만료 알림 — 만료 스캐너와 알림 「조치 필요 알림」](../CLE-INT/CLE-INT-STATUS-SCAN.md#조치-필요-알림-integration_action_required) | [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md) | 같은 `integrationExpiryEmail` 토글로 계산(전용 토글 없음). 인앱은 끌 수 없다 | `integration` / 통합 ID |
 | `alert_failure_rate`, `alert_duration`, `alert_llm_cost`, `alert_sop_violation`, `alert_sop_tool_failure_rate` | 구현됨 | `AlertsEvaluatorService.dispatchBreach` | 알림 규칙의 임계치 초과. 유형 값은 `alert_` + `AlertRule.type` 이다(`` `alert_${rule.type}` ``) | 워크스페이스 관리자 | 규칙 채널이 `email` 이면 `both`, 아니면 `in_app` | `resource_type='alert_rule'`. 딥링크 매핑이 없어 누르면 이동하지 않는다 |
 | `team_invite` | 구현됨 | `WorkspaceInvitationsService.dispatchTeamInviteNotification` | 초대 대상 이메일이 이미 가입한 비멤버일 때 | 초대받은 사용자. 아직 그 워크스페이스 멤버가 아니라서 벨 조회는 이 유형만 워크스페이스 조건을 따르지 않는다([알림 API](CLE-OBS-NOTIFY-INBOX.md#알림-api)) | `in_app`. 이메일은 초대 링크 이메일이 맡는다([Rationale](CLE-OBS-NOTIFY-SETTINGS.md#팀-초대-알림은-인앱-채널로만-보낸다)) | `resource_id` 는 초대 ID. 누르면 그 초대의 수락 페이지로 이동 |
-| `sop_approval_requested` | 미구현 | SOP 에이전트 노드 | 승인 요청이 생김([SOP 승인 요청 — 데이터 모델과 API 「알림」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#알림)). dry-run 실행이면 보내지 않는다 | 그 요청을 결정할 수 있는 역할의 멤버 | 기본 `in_app`. 이메일 키로 계산한다. 인앱은 끌 수 없다([설정 키](CLE-OBS-NOTIFY-SETTINGS.md#설정-키)) | `procedure_book` / 절차집 ID. 승인 요청 ID 는 `approval_request_id` 에 둔다([데이터](CLE-OBS-NOTIFY-INBOX.md#notification)) |
+| `sop_approval_requested` | 구현됨 | SOP 에이전트 노드 | 승인 요청이 생김([SOP 승인 요청 — 데이터 모델과 API 「알림」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#알림)). dry-run 실행이면 보내지 않는다 | 그 요청을 결정할 수 있는 역할의 멤버 | 기본 `in_app`. 이메일 키로 계산한다. 인앱은 끌 수 없다([설정 키](CLE-OBS-NOTIFY-SETTINGS.md#설정-키)) | `procedure_book` / 절차집 ID. 승인 요청 ID 는 `approval_request_id` 에 둔다([데이터](CLE-OBS-NOTIFY-INBOX.md#notification)) |
 | `marketplace_update` | 미구현 | (도입하면) 마켓플레이스 모듈 | 설치한 템플릿·에이전트의 새 버전([마켓플레이스 (구상)](../CLE-UI/CLE-UI-MARKET.md)) | — | 기본 인앱. 이메일은 도입할 때 opt-in 으로 둔다 | — |
 
 워크플로우가 비활성이라 웹훅 · 채팅 채널 · 스케줄 발사를 건너뛰면 실행이 생기지 않는다. 그래서 `execution_failed` 도 `schedule_failed` 도 보내지 않는다([트리거 데이터와 흐름 「워크플로우 활성 관문」](../CLE-TRIG/CLE-TRIG-DATA.md#워크플로우-활성-관문)).
@@ -149,7 +149,7 @@ sequenceDiagram
 
 - 저장 진입점은 둘이다. 한 건을 저장하는 `notify()` 와 여러 수신자에게 한꺼번에 저장하는 `createMany(entries[])` 다. 둘 다 저장 뒤에 WebSocket 전송과 이메일 발송을 한다.
 - **알림 채널은 발사원이 계산한다.** `notify()`·`createMany` 저장 경로는 알림 설정을 보지 않는다. 통합 조치 필요 노티파이어는 안에서 직접 계산한다. 결과는 `both` · `in_app` · `email` · `null`(보내지 않음) 가운데 하나이고 `null` 이면 발사원이 그 수신자를 건너뛴다. 계산 규칙과 함수는 [채널 계산](CLE-OBS-NOTIFY-SETTINGS.md#채널-계산) 에 있다.
-- **WebSocket**: `emitNew` 가 `WebsocketService.emitNotificationEvent(userId, { id, type, title, message, resourceType, resourceId })` 를 부른다. 고객 요청 승인이면 `approvalRequestId` 도 싣는다(미구현). 저장 직후 바로 보내며 실패해도 저장은 유지된다. 채널이 `email` 인 행은 벨에 보이지 않으므로 보내지 않는다([인앱 끄기](CLE-OBS-NOTIFY-SETTINGS.md#인앱-끄기)). 구독 채널은 `notifications:<userId>` 이고 `WebsocketGateway.VALID_CHANNEL_PREFIXES` 에 `notifications:` 접두가 등록돼 있다. 이벤트 정의의 기준은 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 이고 이름을 정한 근거는 [벨 · 읽음과 닫기 · API · 데이터의 Rationale](CLE-OBS-NOTIFY-INBOX.md#websocket-이벤트는-notificationnew-와-notificationsuserid-로-적는다) 에 있다.
+- **WebSocket**: `emitNew` 가 `WebsocketService.emitNotificationEvent(userId, { id, type, title, message, resourceType, resourceId })` 를 부른다. 고객 요청 승인이면 `approvalRequestId` 도 싣는다. 저장 직후 바로 보내며 실패해도 저장은 유지된다. 채널이 `email` 인 행은 벨에 보이지 않으므로 보내지 않는다([인앱 끄기](CLE-OBS-NOTIFY-SETTINGS.md#인앱-끄기)). 구독 채널은 `notifications:<userId>` 이고 `WebsocketGateway.VALID_CHANNEL_PREFIXES` 에 `notifications:` 접두가 등록돼 있다. 이벤트 정의의 기준은 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 이고 이름을 정한 근거는 [벨 · 읽음과 닫기 · API · 데이터의 Rationale](CLE-OBS-NOTIFY-INBOX.md#websocket-이벤트는-notificationnew-와-notificationsuserid-로-적는다) 에 있다.
 - **이메일**: `dispatchEmails` 가 `MailService.sendNotificationEmail` 로 보낸다. 제목은 알림 `title`, 본문은 `message` 와 버튼 링크(CTA), 하단의 수신 거부 링크다. 유형별 시각 템플릿 대신 범용 템플릿 하나만 쓴다. 성공하면 `email_sent_at` 을 채운다. 실패하면 재시도 없이 경고 로그만 남기고 `email_sent_at` 을 NULL 로 둔다. 부수 기록 실패를 다루는 공통 방식은 [로깅과 헬스 체크](CLE-OBS-LOGGING.md) 에 있다.
 - **일일 요약**: 일일 요약 작업(`NotificationDigestService`)은 저장 경로 밖에서 따로 돈다. 알림 설정에서 `dailyDigestEmail` 을 켠 사용자를 골라 직전 24시간의 알림 행을 모아 보낸다. 설정 조회 · 수정 API 를 빼면 발사원 밖에서 알림 설정을 읽는 곳은 이 작업뿐이다. 규칙은 [일일 요약](CLE-OBS-NOTIFY-SETTINGS.md#일일-요약) 에 있다.
 
@@ -160,7 +160,7 @@ sequenceDiagram
 - 창이 지나면 같은 알림이 다시 나간다. 장애가 이어지면 주기적으로 다시 알린다.
 - `integration_action_required` 는 현재 구현이 24시간 창을 쓴다. 이 유형의 중복 방지 규칙은 정의가 갈린다. [통합 상태와 만료 알림 §미결 사항](../CLE-INT/CLE-INT-STATUS.md#미결-사항) 참조.
 - `integration_expired` 는 이 헬퍼가 아니라 임계별 선점 테이블 `integration_expiry_dispatch` 로 중복을 막는다([통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)).
-- `sop_approval_requested`(미구현)는 승인 요청마다 `notified_at` 으로 판정한다. 이 헬퍼는 같은 절차집의 다른 요청 알림을 막으므로 쓰지 않는다.
+- `sop_approval_requested`는 승인 요청마다 `notified_at` 으로 판정한다. 이 헬퍼는 같은 절차집의 다른 요청 알림을 막으므로 쓰지 않는다.
 - 알림 규칙은 규칙별 재발사 억제(`last_triggered_at`)를 쓴다([알림 규칙 평가](CLE-OBS-NOTIFY-RULES.md#알림-규칙-평가)).
 
 ## 알림 규칙
@@ -221,4 +221,3 @@ SMTP 실패는 대개 일시적이다. 하지만 알림 도메인이 자체 재�
 스케줄의 연결 트리거가 다른 워크스페이스의 워크플로우를 가리키면(저장 경계 이전의 교차 행) Cron 발사를 건너뛴다([데이터 모델 개요 「저장된 교차 행 점검」](../CLE-PLAT/CLE-PLAT-DATA.md#저장된-교차-행-점검)). 이때 `schedule_failed` 의 수신자인 워크플로우 작성자는 다른 워크스페이스 사람이다. 보내면 그 사람이 남의 스케줄 실패를 받고 알림의 `workspaceId` 는 스케줄의 워크스페이스라 맞지 않는다. 재시도해도 결과가 같아 발사마다 같은 알림이 쌓인다.
 
 스케줄 워크스페이스의 관리자 전원에게 보내는 안(REQ-NOTIFY-010 의 `background_failed` 수신자 방식)은 택하지 않았다. 교차 행은 저장 경계 이전에 남은 일회성 데이터라 운영 점검으로 찾아 정리하는 것이 맞다. 새 수신자 규칙을 두면 그 행이 사라진 뒤에도 규칙이 남는다. 그래서 연결된 워크플로우가 없을 때처럼 알림 없이 건너뛰고 서버 에러 로그를 남긴다. 연결된 워크플로우가 없을 때의 로그는 경고 등급이다. 복합 FK 검증(V147) 뒤로 새 교차 행은 FK 를 우회한 쓰기에서만 생겨 수신자 규칙을 둘 만큼 자주 나오지 않으므로 알림을 보내지 않는 결정은 유지한다.
-

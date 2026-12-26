@@ -2,25 +2,25 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 23
+version: 24
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "c1673218541bc7f67e133e6b38ea6bd9f6244e8fd697764775395c664fcebd18"
+content_hash: "e4de7763ae3197ad2b38a1e3a185b7a1fdffba9739a2c9cb1979d5f69db3f5a7"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "583b6099bae8fd1a94052bfbfcf8fb36a80bd682aee22bc38d7553267938aa58"
-etag: "sha256-c873ba46a4ed836d99e7c4d13734cd525ba8d2240698415367ac32a1a5d44334"
+mirror_sha256: "4135acf835d9b1ed8bc4219396e3bc6b1d6459695804b0e93ae2fe2bdcd0009d"
+etag: "sha256-d938286ba4789489047bcd1779e9ee11d3eb3d4ffab43870f39182d265059e48"
 ---
 ## 개요
 
 [절차집](CLE-SOP-BOOK.md)의 1단계 화면과 템플릿을 정한다. REST API 는 하위 문서가 정한다. 이 문서에는 요구사항 번호가 없고 부모 문서의 권한 · 화면 요구사항을 자세히 적는다. 정의 필드의 뜻은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md), 검증 코드는 [승인 검증](CLE-SOP-BOOK-CHECK.md)에 있다.
 
-상세의 「보강함」 탭은 [SOP 보강함](CLE-SOP-INBOX.md#화면)이, 「시나리오」 탭은 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#화면)가, 「고객 요청 승인」 탭(미구현)은 [SOP 승인 요청 「화면」](CLE-SOP-APPROVAL.md#화면)이, 「문서에서 초안 만들기」 패널은 [SOP 작성 어시스턴트](CLE-SOP-AUTHOR.md#화면)가 정한다. 초안과 승인 버전의 비교 화면 같은 나머지 2 · 3단계 화면은 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
+상세의 「보강함」 탭은 [SOP 보강함](CLE-SOP-INBOX.md#화면)이, 「시나리오」 탭은 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#화면)가, 「고객 요청 승인」 탭은 [SOP 승인 요청 「화면」](CLE-SOP-APPROVAL.md#화면)이, 「문서에서 초안 만들기」 패널은 [SOP 작성 어시스턴트](CLE-SOP-AUTHOR.md#화면)가 정한다. 초안과 승인 버전의 비교 화면 같은 나머지 2 · 3단계 화면은 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
 
 ## 하위 문서
 
@@ -65,10 +65,10 @@ etag: "sha256-c873ba46a4ed836d99e7c4d13734cd525ba8d2240698415367ac32a1a5d44334"
 | 버전 이력 | 승인 버전 목록과 옛 버전 보기 |
 | 보강함 | 이 절차집이 받지 못한 고객 발화의 묶음과 처리 상태. 「개념 추가」 · 「절차 추가」가 이 화면의 편집 상태에 빈 항목을 더한다([SOP 보강함](CLE-SOP-INBOX.md#화면)) |
 | 시나리오 | 적어 둔 대화를 초안이나 승인 버전으로 돌리고 턴마다 기대와 견준 결과를 본다([SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#화면)) |
-| 고객 요청 승인 (미구현) | 고객이 확정한 승인 수준의 action 을 담당자가 승인하거나 거절한다. 의도 부합 검증 결과가 맞지 않으면 카드 위에 경고와 이유를 보인다([SOP 승인 요청 「화면」](CLE-SOP-APPROVAL.md#화면)) |
+| 고객 요청 승인 | 고객이 확정한 승인 수준의 action 을 담당자가 승인하거나 거절한다. 의도 부합 검증 결과가 맞지 않으면 카드 위에 경고와 이유를 보인다([SOP 승인 요청 「화면」](CLE-SOP-APPROVAL.md#화면)) |
 | 사용처 | 이 절차집을 쓰는 워크플로우 |
 
-- 주소의 `tab` 쿼리로 탭을 연다(미구현). 고객 요청 승인 알림은 `?tab=approvals&request=<승인 요청 ID>` 로 이 화면을 열어 그 요청을 보인다.
+- 주소의 `tab` 쿼리로 탭을 연다. 고객 요청 승인 알림은 `?tab=approvals&request=<승인 요청 ID>` 로 이 화면을 열어 그 요청을 보인다.
 - 뷰어는 모든 탭을 읽기 전용으로 본다. 쓰기 버튼은 보이지 않는다.
 - 편집은 폼과 「그래프」 탭에서 한다. 두 곳은 같은 편집 상태를 고친다. 조건식(JSONLogic)은 JSON 편집기로 고치고 문법 에러를 그 자리에서 표시한다.
 - 절차 ID 칸 아래에 상한(32자, ASCII 인쇄 가능 문자)을 보이고 어기면 그 자리에서 에러 표시를 붙인다([정의 형식](CLE-SOP-BOOK-SCHEMA.md)).
@@ -150,7 +150,7 @@ etag: "sha256-c873ba46a4ed836d99e7c4d13734cd525ba8d2240698415367ac32a1a5d44334"
 - 남은 경고 목록, 이 절차집을 쓰는 워크플로우 수, 메모 입력(500자)을 보여 준다.
 - 시나리오가 있으면 지금 초안으로 돌린 마지막 결과를 참고로 보인다. 실패가 있어도 승인할 수 있다([화면](CLE-SOP-SCENARIO.md#화면)).
 - 최신 승인 버전에 「다시 승인 필요」 배지가 있으면 승인 안 된 변경이 없어도 승인할 수 있다. 지금 임베딩 설정으로 계산한 새 버전이 생긴다고 알린다.
-- 진행 중인 대화는 다음 턴부터 새 버전을 쓰고 확인을 기다리던 action 은 다시 확인받는다는 안내를 싣는다([요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)). 담당자의 승인을 기다리던 action 도 고객에게 다시 확인받는다고 적는다([SOP 승인 요청 「고객의 취소와 버전 변경」](CLE-SOP-APPROVAL.md#고객의-취소와-버전-변경), 미구현).
+- 진행 중인 대화는 다음 턴부터 새 버전을 쓰고 확인을 기다리던 action 은 다시 확인받는다는 안내를 싣는다([요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)). 담당자의 승인을 기다리던 action 도 고객에게 다시 확인받는다고 적는다([SOP 승인 요청 「고객의 취소와 버전 변경」](CLE-SOP-APPROVAL.md#고객의-취소와-버전-변경)).
 - 초안을 승인하는 요청이 끝날 때까지 버튼을 막는다. 임베딩 계산이 끝나야 응답이 온다.
 - 422 `PROCEDURE_BOOK_CHECK_FAILED` 면 대화상자를 닫고 승인 검증 탭으로 옮긴다.
 - 404 `MODEL_CONFIG_NOT_FOUND` 면 기본 임베딩 설정 안내를 대화상자에 보인다. 대화상자를 연 뒤 설정이 지워진 경우다.
@@ -313,4 +313,3 @@ etag: "sha256-c873ba46a4ed836d99e7c4d13734cd525ba8d2240698415367ac32a1a5d44334"
 - 다른 문서나 코드 주석이 가리키는 제목은 요약과 링크로 남겼다.
 - 기각: 중복 서술만 걷어내는 안. 걷어낼 중복이 적어 다음 개정에서 다시 한도에 닿는다.
 - [정의 형식](CLE-SOP-BOOK-SCHEMA.md)에 있던 가져오기 한도도 같은 문서에 모았다. 한도를 넘었을 때의 상태 코드와 에러 코드를 이 API 가 정하기 때문이다.
-

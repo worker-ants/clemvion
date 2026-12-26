@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-CASE"
 title: "SOP 턴 처리 — 요청 건과 절차 진행"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "a6099432af367fdd8263b1de3a1d1053f29b384cf587f691a01112a18a7bbebc"
+content_hash: "169e1fec748ba3bcb4012e058508f8a8ea54c4668ef5ff1edadb63c898e757b5"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "f1f6a50fd8e5561101ede870c8d4eaa4e085ac61b0e4ab59793d34858d0d8981"
-etag: "sha256-afad3db4bb8610f721a52425b380c035e2d34c9355163e0b2c2af694f24c8e39"
+mirror_sha256: "887333649a0aa1d68acf487d5ab0feca5c86ebb2fb4885a9e259ec434f860839"
+etag: "sha256-7460be6c314b1015dfc2935be2ec5cc3feabc024909f73f1ada9e787a52196f0"
 ---
 ## 개요
 
@@ -101,7 +101,7 @@ stateDiagram-v2
 | `handed_off` | 처리를 넘겼다 | 끝남 |
 
 - 끝난 상태는 `done` · `cancelled` · `handed_off` 셋이다. 나머지는 진행 중 상태다. 끝난 요청 건은 다시 열지 않는다. 같은 요청이 다시 오면 새 요청 건을 연다.
-- `awaiting_approval` 은 승인 대기를 켠 노드에서만 생긴다([SOP 승인 요청](CLE-SOP-APPROVAL.md), 미구현). 이 상태의 요청 건이 고객 메시지를 받아도 상태와 고객이 확정한 값은 바꾸지 않는다.
+- `awaiting_approval` 은 승인 대기를 켠 노드에서만 생긴다([SOP 승인 요청](CLE-SOP-APPROVAL.md)). 이 상태의 요청 건이 고객 메시지를 받아도 상태와 고객이 확정한 값은 바꾸지 않는다.
 - 「진행 중인 요청 건이 없다」는 `idle` 밖의 진행 중 상태가 하나도 없다는 뜻이다. 대화 끝(`END`) 선택지, `user_ended` 판단, [범위 밖 문의](#범위-밖-문의) 판정이 이 기준을 쓴다.
 - `done` 은 실행했다는 뜻이 아니다. 조회만 하고 끝난 요청 건도 `done` 이다. 실행 여부는 `actions` 의 결과로 판단한다.
 - 노드가 끝날 때 `idle` 요청 건은 `done` 으로 바꿔 내보낸다. `completed` · `out_of_scope` 면 그 밖의 진행 중 요청 건이 없다. 처리 넘김이면 나머지 진행 중 요청 건은 `handed_off` 다. `user_ended` · `max_turns` · `error` 면 나머지 진행 중 요청 건은 상태를 그대로 내보낸다. 어디서 멈췄는지 다음 노드가 볼 수 있다.
@@ -360,4 +360,3 @@ clemvion 의 입력 대기에는 기한이 없다([입력 대기와 재개](../C
 - 앞 방문의 확인 카드에 남은 버튼을 뒤늦게 눌러도 새 방문의 요청 건과 맞지 않는다.
 - 크래시 뒤 노드를 처음부터 다시 돌리면 같은 번호부터 다시 세므로 같은 쓰기가 같은 키를 얻는다.
 - 기각: 실행 키에 대화 ID(`sessionId`)를 넣는 안. 크래시 뒤 처음부터 다시 돌면 대화 ID 가 바뀌어 같은 쓰기가 두 번 나갈 수 있다.
-

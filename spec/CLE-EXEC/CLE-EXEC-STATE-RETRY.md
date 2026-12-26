@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-RETRY"
 title: "실행 상태 머신과 대기·재개 — 마지막 턴 재시도"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "4283b230a582bcad01dbff6279a61756e0274ff1a9ec766f49fcefcc14230ce7"
+content_hash: "f8969534455fdb7e2b0125373027a63f30d95d2623c2f3ad83394b2fe6f38e74"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "aa7185495cc65e32da171cc86bd195bf6cc88dd1a4694d77dc802cf8d63eb32b"
-etag: "sha256-e340348877148cef22e6b008e8e71b22ff76dbe7afc792bb473daeb0bf860690"
+mirror_sha256: "171bbb15b9102e31f196ac778592f5276c6dd75e1537288201617c22f0ac2da3"
+etag: "sha256-3b4f3d9138649481f706a9eaa1feaf2267713a4015c5ea11e4ca50625df9a6cf"
 ---
 ## 개요
 
@@ -32,7 +32,7 @@ etag: "sha256-e340348877148cef22e6b008e8e71b22ff76dbe7afc792bb473daeb0bf860690"
 
 - 재시도 대상인지는 명령 처리와 재시도 턴 시작(`RetryTurnService`) 모두 노드 종류를 가리지 않고 `_retryState` 가 있는지만 보고 판단한다. 그래서 대상 노드는 이 필드를 만드는 쪽이 정한다.
 - 최종 출력을 저장할 때 AI 턴 처리(`AiTurnOrchestratorService`)는 `_resumeState` 만 지우고 `_retryState` 를 남긴다. 그래서 `NodeExecution.outputData._retryState` 로 DB 에 저장된다. 다음 노드에는 구조화 출력의 `output` 만 넘어가므로 이 필드는 다음 노드 입력에 들어가지 않는다.
-- 모양은 위 표의 턴 전 상태에 실패한 사용자 메시지(`lastUserMessage`·`lastUserMessageSource`)와 `expiresAt: ISO 8601` 을 더한 것이다. SOP 에이전트의 결정 턴이 실패했으면(미구현) 사용자 메시지 대신 `approval: { approvalRequestId }` 를 싣고 재시도는 결정 턴을 다시 돈다([SOP 승인 요청 「LLM 에러」](../CLE-SOP/CLE-SOP-APPROVAL.md#llm-에러)). TTL 기본값은 60분이고 환경 변수 `AI_RETRY_STATE_TTL_MINUTES` 로 바꾼다. 자격 증명 제외 방식은 `_resumeState` 와 같다(허용 목록). 표현식 resolver 와 자동완성에 노출하지 않는다. 필드 목록은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#421-보존-예외--_resumecheckpoint--_retrystate) 의 보존 예외 절에 있다.
+- 모양은 위 표의 턴 전 상태에 실패한 사용자 메시지(`lastUserMessage`·`lastUserMessageSource`)와 `expiresAt: ISO 8601` 을 더한 것이다. SOP 에이전트의 결정 턴이 실패했으면 사용자 메시지 대신 `approval: { approvalRequestId }` 를 싣고 재시도는 결정 턴을 다시 돈다([SOP 승인 요청 「LLM 에러」](../CLE-SOP/CLE-SOP-APPROVAL.md#llm-에러)). TTL 기본값은 60분이고 환경 변수 `AI_RETRY_STATE_TTL_MINUTES` 로 바꾼다. 자격 증명 제외 방식은 `_resumeState` 와 같다(허용 목록). 표현식 resolver 와 자동완성에 노출하지 않는다. 필드 목록은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#421-보존-예외--_resumecheckpoint--_retrystate) 의 보존 예외 절에 있다.
 - **소비(원자적)**: WebSocket 명령 `execution.retry_last_turn` 이 `nodeExecutionId` 로 `_retryState` 를 찾는다. `expiresAt` 을 확인한 뒤 **같은 트랜잭션에서 `_retryState` 키를 지우고(소비) 새 노드 실행 행을 만든다**. 이어 재개 큐(`execution-continuation`)에 `retry_last_turn` 작업을 발행하고 워커가 새 행을 `_retryState` 로 채워 멀티턴 루프에 다시 들어간다. 키 삭제가 affected=1 인 쪽만 진행하므로 동시에 온 재시도가 행을 두 번 만들지 않는다. TTL 이 지났거나 이미 소비된 `_retryState` 는 `RETRY_STATE_NOT_FOUND` 다. 재시도 턴을 돌리려면 워커 컨텍스트가 필요해 WebSocket gateway 가 동기로 처리할 수 없으므로 재개 큐로 넘긴다.
 - 사용자 쪽 흐름은 AI 에이전트는 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 멀티턴 에러 포트 절, SOP 에이전트는 [SOP 에이전트 노드 — 실행 「재시도」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재시도) 에 있다.
 
@@ -106,7 +106,7 @@ sequenceDiagram
   - 이긴 턴이 다시 실패로 끝나면 `finished_at` 이 다시 채워져 같은 실행의 다른 재시도를 받는다. park 하거나 `completed` 로 끝나면 실행이 `failed` 가 아니라 거절된다.
   - 이긴 쪽이 턴 중에 크래시하면 실행은 `failed` 이고 `finished_at` 이 빈 채로 남아 같은 실행의 재시도가 모두 거절된다. 부팅 복구 스캔은 `failed` 실행을 재구동하지 않는다. 남은 `_retryState` 도 TTL(기본 60분)이 지나면 쓸 수 없으므로 이 창은 TTL 안에 머문다. 받아들인다.
 - **재시도 턴을 시작할 때 옛 실패 필드를 비운다**: 실행 단위 claim 이 DB 의 `error`·`finishedAt`·`durationMs` 를 비우고 워커는 메모리의 실행 엔티티에서도 비운다. 앞선 실패가 남긴 값이다. 재시도 턴 끝의 전이(`failed → running` 또는 `failed → waiting_for_input`)가 빈 값을 함께 저장한다. 그래서 재시도 턴이 park 하거나 그래프를 이어 도는 동안 실행에 옛 에러와 종료 시각이 남지 않고, 다시 종결할 때 옛 `durationMs` 를 그대로 쓰지 않는다.
-- **닫은 승인 요청을 다시 연다**(미구현): SOP 에이전트 노드가 끝날 때 닫은 승인 요청은 실행 단위 claim 과 같은 트랜잭션에서 닫기 전 상태로 되돌린다. 규칙은 [SOP 승인 요청 「재시도로 다시 열기」](../CLE-SOP/CLE-SOP-APPROVAL.md#재시도로-다시-열기) 가 정한다.
+- **닫은 승인 요청을 다시 연다**: SOP 에이전트 노드가 끝날 때 닫은 승인 요청은 실행 단위 claim 과 같은 트랜잭션에서 닫기 전 상태로 되돌린다. 규칙은 [SOP 승인 요청 「재시도로 다시 열기」](../CLE-SOP/CLE-SOP-APPROVAL.md#재시도로-다시-열기) 가 정한다.
 - **예외가 나면 새 행을 마감한다**: 배달 claim 뒤의 예외는 모두 그 자리에서 마감한다. 실행 단위 claim 을 얻기 전에 났으면 새 행만 `failed` 로 마감하고 `node.failed` 를 낸 뒤 작업을 버린다. 실행은 건드리지 않는다. 얻은 뒤에 났으면 턴에 들어가기 전이어도 재시도 턴의 예외와 같이 마감한다. 재시도 턴에서 예외가 났는데 새 행이 아직 `running` 이면 조건부 UPDATE(`status = 'running'`)로 새 행을 `failed`(취소로 끝났으면 `cancelled`)로 마감하고 노드 종결 이벤트를 낸다. 그다음 실행을 마감한다. 턴 끝 전이가 거절돼 예외가 난 경우에도 새 행이 `running` 으로 남지 않는다. 턴 안에서 이미 마감한 행은 조건에 걸리지 않아 덮지 않는다. 호출 노드의 새 행이 남아 있으면 안쪽부터 같은 방법으로 마감한다.
 
 ### 서브 워크플로우 안의 노드

@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-INDEX"
 title: "데이터 모델 개요 — 인덱스 전략"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "ea3dfbf9a72b6b45dd6becc7a355c5fa812bf5bdb893c2e2b14a5806210bc6fd"
+content_hash: "51a8b7a3ff7b342bca9cd0eca6f35b3dcad281eebaa03db232894cd521c01863"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "bfe7fdaf49fc46df627180f5984a6a735c0892b63c96c5e1bb232f80494e9729"
-etag: "sha256-4fe4bef1507bf41dba9877524d4a20883f56023d46a238ac0309518bb1d76645"
+mirror_sha256: "7c51837900838c6d3161253bc68e0d9932cee1c05f7bfb195e5ac723509b833a"
+etag: "sha256-f9932fdbe6d63e35f4dbe5402532caba081c585caaa6a482634e6abf176f8e87"
 ---
 ## 개요
 
@@ -168,7 +168,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | 테이블 | 인덱스 | 목적과 근거 |
 | --- | --- | --- |
 | ProcedureBook | `(workspace_id, updated_at DESC)` | 워크스페이스별 절차집 목록의 기본 정렬. FK `ON DELETE CASCADE`(워크스페이스 삭제)도 선두 컬럼으로 쓴다([절차집 저장 구조](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조)) |
-| ProcedureBook | `(id, workspace_id)` UNIQUE | 복합 FK 의 참조 대상(알림 규칙 · 보강함 처리 기록 · 시나리오 · 시나리오 실행 · 작성 실행 · 승인 요청(미구현)의 `procedure_book_id`). `uq_procedure_book_id_workspace_id`, V162 |
+| ProcedureBook | `(id, workspace_id)` UNIQUE | 복합 FK 의 참조 대상(알림 규칙 · 보강함 처리 기록 · 시나리오 · 시나리오 실행 · 작성 실행 · 승인 요청의 `procedure_book_id`). `uq_procedure_book_id_workspace_id`, V162 |
 | ProcedureBookVersion | `(procedure_book_id, version)` UNIQUE | 절차집별 버전 번호 유일성과 버전 목록 · 단건 조회. FK `ON DELETE CASCADE`(절차집 삭제)도 쓴다 |
 | `sop_tool_call` | `(workspace_id, action_key)` UNIQUE | 보내기 전의 실행 키 조회. 같은 실행 키의 호출을 한 번만 보낸다 |
 | `sop_tool_call` | `(execution_id)` | FK `ON DELETE CASCADE`. 실행을 지울 때 이 테이블 전체를 읽지 않게 한다 |
@@ -184,11 +184,11 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | `sop_scenario_result` | `(run_id, scenario_id)` UNIQUE, `(scenario_id)` | 결과 조회와 FK CASCADE 둘. V166 |
 | `sop_authoring_run` | `(procedure_book_id, workspace_id, created_at DESC)` | 복합 FK CASCADE 와 최근 목록 |
 | `sop_authoring_run` | `(procedure_book_id)` UNIQUE WHERE `status IN ('queued', 'running')` | 절차집마다 작성 실행 하나 |
-| `sop_approval_request` (미구현) | `(execution_id, node_id, case_id, action_id)` UNIQUE, `(node_execution_id)` | 같은 확정에 승인 요청 하나. 실행 · 노드 실행 삭제의 FK CASCADE |
-| `sop_approval_request` (미구현) | `(procedure_book_id, workspace_id, created_at DESC)` | 복합 FK CASCADE 와 목록 |
-| `sop_approval_request` (미구현) | 부분 `(expires_at)`, 부분 `(updated_at)` | 만료와 반영하지 않은 결정 찾기. 조건은 [SOP 승인 요청 — 데이터 모델과 API](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#sop_approval_request)에 있다 |
+| `sop_approval_request` | `(execution_id, node_id, case_id, action_id)` UNIQUE, `(node_execution_id)` | 같은 확정에 승인 요청 하나. 실행 · 노드 실행 삭제의 FK CASCADE |
+| `sop_approval_request` | `(procedure_book_id, workspace_id, created_at DESC)` | 복합 FK CASCADE 와 목록 |
+| `sop_approval_request` | 부분 `(expires_at)`, 부분 `(updated_at)` | 만료와 반영하지 않은 결정 찾기. 조건은 [SOP 승인 요청 — 데이터 모델과 API](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#sop_approval_request)에 있다 |
 
-사용자를 가리키는 FK(`created_by` · `updated_by` · `approved_by` · `status_changed_by` · `requested_by` · `decided_by`(미구현))는 아래 Rationale 의 «라» 와 같은 이유로 인덱스를 두지 않는다. `sop_tool_call` 인덱스 셋의 정본은 [호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call) 이다.
+사용자를 가리키는 FK(`created_by` · `updated_by` · `approved_by` · `status_changed_by` · `requested_by` · `decided_by`)는 아래 Rationale 의 «라» 와 같은 이유로 인덱스를 두지 않는다. `sop_tool_call` 인덱스 셋의 정본은 [호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call) 이다.
 
 **관측**
 

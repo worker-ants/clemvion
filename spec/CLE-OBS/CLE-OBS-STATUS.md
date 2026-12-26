@@ -2,21 +2,21 @@
 id: "CLE-OBS-STATUS"
 title: "시스템 상태"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-SYSSTAT-001", "REQ-SYSSTAT-002", "REQ-SYSSTAT-003", "REQ-SYSSTAT-004", "REQ-SYSSTAT-005", "REQ-SYSSTAT-006", "REQ-SYSSTAT-007", "REQ-SYSSTAT-008", "REQ-SYSSTAT-009", "REQ-SYSSTAT-010", "REQ-SYSSTAT-011", "REQ-SYSSTAT-012", "REQ-SYSSTAT-013", "REQ-SYSSTAT-014", "REQ-SYSSTAT-015", "REQ-SYSSTAT-016", "REQ-SYSSTAT-017", "REQ-SYSSTAT-018", "REQ-SYSSTAT-019", "REQ-SYSSTAT-020", "REQ-SYSSTAT-021", "REQ-SYSSTAT-022", "REQ-SYSSTAT-023", "REQ-SYSSTAT-024", "REQ-SYSSTAT-025"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "cbaeca58e5225a0cf5218d1f6b0bcefc7f5206fbb3016c4ed0c13cbed87408ed"
+content_hash: "c85c9b25645a7dea0c51c7742491cc8aa857885967036c4a38a1aa61208e4b46"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: ["spec/2-navigation/15-system-status.md", "spec/2-navigation/_product-overview.md", "spec/5-system/16-system-status-api.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "a36bd95badb8b4830d3ee1f0156e35862b940be96118fefd6dd4cf6cafb7d3e1"
-etag: "sha256-07dfff60be8326bb981bc42b78d8d6a660ec9495e500abdb0b884f129c236b64"
+mirror_sha256: "5b3ef81c8745a83910564cb44d922fcc749fdffcdb63c327f3d8cf256b580e45"
+etag: "sha256-0f9ad9f8ba0197c3e0f8e4329a8589d2bdafa504fd95e16b90989d9b0cebb138"
 ---
-> 구현 상태: 부분 구현(`agent-memory-extraction` · `sop-approval-reconcile` 모니터링 미등재) · 원문: `spec/2-navigation/15-system-status.md`, `spec/5-system/16-system-status-api.md`, `spec/2-navigation/_product-overview.md` (§3.9), `spec/data-flow/9-observability.md` (§1.4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 부분 구현(`agent-memory-extraction` 모니터링 미등재) · 원문: `spec/2-navigation/15-system-status.md`, `spec/5-system/16-system-status-api.md`, `spec/2-navigation/_product-overview.md` (§3.9), `spec/data-flow/9-observability.md` (§1.4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -112,7 +112,7 @@ etag: "sha256-07dfff60be8326bb981bc42b78d8d6a660ec9495e500abdb0b884f129c236b64"
 | --- | --- | --- | --- |
 | `execution-run` | execution | 1 (env `EXECUTION_RUN_WORKER_CONCURRENCY`) | 시작 큐. 몰려 들어올 때 `waiting>0 && active===0` 로 잠깐 `down` 오탐이 날 수 있다 |
 | `background-execution` | execution | 1 | Background 본문 실행 |
-| `execution-continuation` | execution | 1 (env `CONTINUATION_WORKER_CONCURRENCY`) | 사용자 입력이나 SOP 승인 요청의 결정(미구현) 뒤 이어서 실행 |
+| `execution-continuation` | execution | 1 (env `CONTINUATION_WORKER_CONCURRENCY`) | 사용자 입력이나 SOP 승인 요청의 결정 뒤 이어서 실행 |
 | `sop-scenario-run` | execution | 2 | 절차집 [시나리오 실행](../CLE-SOP/CLE-SOP-SCENARIO.md#시나리오-실행). 워크플로우 실행은 아니지만 `system` 그룹에 두면 카드에 "정기 작업" 라벨이 붙는다 |
 | `sop-authoring-run` | execution | 2 | 절차집 [작성 실행](../CLE-SOP/CLE-SOP-AUTHOR.md#작성-실행). 그룹을 고른 이유는 위와 같다 |
 | `document-embedding` | knowledge-base | 3 | 문서 임베딩 |
@@ -129,13 +129,13 @@ etag: "sha256-07dfff60be8326bb981bc42b78d8d6a660ec9495e500abdb0b884f129c236b64"
 | `notification-secret-rotator` | system | 1 | 정기 작업 |
 | `terminal-revoke-reconcile` | system | 1 | 정기 작업(1분). 외부 서비스 호출이 아니라 내부 정합을 맞추는 작업이라 `system` 그룹이다 |
 | `webchat-idle-reaper` | system | 1 | 정기 작업(1분). 버려진 위젯 세션을 거두는 마지막 안전장치라 `system` 그룹이다 |
-| `sop-approval-reconcile` | system | 1 | 정기 작업(1분). [승인 요청 정리](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#정리-작업). **미구현** |
+| `sop-approval-reconcile` | system | 1 | 정기 작업(1분). [승인 요청 정리](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#정리-작업) |
 | `chat-channel-token-rotator` | system | 1 | 정기 작업 |
 | `integration-expiry-scanner` | system | 1 | 정기 작업. 반복 작업 4종이다: 매일 `0 0 * * *` UTC 3종(`connected-expiry`·`pending-install-ttl`·`usage-log-prune`)과 6시간마다 `0 */6 * * *` UTC 1종(`cafe24-background-refresh`). 각 작업이 하는 일은 [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md) 이 정한다 |
 | `alerts-evaluator` | system | 1 | 정기 작업(5분). 알림 규칙 평가([알림](CLE-OBS-NOTIFY.md)) |
 
 - 코드의 worker 옵션에 동시 처리 수가 없는 큐는 BullMQ 기본값 1 로 본다.
-- `agent-memory-extraction` 과 `sop-approval-reconcile` 은 코드 레지스트리에 없다. 그래서 응답의 큐는 위 표보다 둘 적고 머리 줄의 구현 상태를 «부분 구현» 으로 둔다.
+- `agent-memory-extraction` 은 코드 레지스트리에 없다. 그래서 응답의 큐는 위 표보다 하나 적고 머리 줄의 구현 상태를 «부분 구현» 으로 둔다.
 
 ## API
 
@@ -301,4 +301,3 @@ BullMQ 5 에서 일시 정지된 채 올라온 큐의 job 은 옛 `paused` 목�
 무한대도 잘못된 값으로 본다. `Infinity` 는 JSON 에서 `null` 이 되어 `failedWindowMinutes` 의 "최근 N분" 라벨이 깨지고, 임계값이면 판정이 꺼지며, 스캔 상한이면 실패 집합을 끝까지 훑는다. 이 스펙은 판정을 끄거나 상한을 푸는 해제 값을 정하지 않았다. [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) 의 `EXECUTION_MAX_ACTIVE_RUNNING_MS` 가 `0` 을 무제한으로 받는 것과 다르다. 큰 유한값은 막지 않으므로 이 규칙이 「[실패 지표를 최근 윈도우와 누적 보관으로 나눈다](#실패-지표를-최근-윈도우와-누적-보관으로-나눈다)」 의 비용 상한을 보장하지는 않는다. 스캔 상한의 크기는 운영자가 정한다. 스캔 상한은 `getFailed()` 의 index 로 쓰는 개수라서 정수가 아닌 값도 잘못된 값으로 본다.
 
 네 값은 `Number()` 로 읽는다. [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) 의 동시 처리 수처럼 정수 정규식으로 먼저 거르지 않는 것은 임계값과 윈도우가 소수를 받아야 하기 때문이다. 앞뒤 공백과 지수 표기를 받는 것은 그 결과이고 단위 테스트가 이 동작을 고정한다. 스캔 상한은 정수 검사를 따로 한다. 그래서 소수는 기본값이 되고 `2e3` 처럼 정수로 읽히는 지수 표기는 그 정수(2000)로 쓴다.
-

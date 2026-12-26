@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-HITL"
 title: "SOP 턴 처리 — 확인 · 실행 · 처리 넘김"
 type: "design"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "e3c688302c47e42299704f9f4c898138f2a4cf2b5d07f9b8707f8fc2394f9229"
+content_hash: "bbf7c8e6d46e6b4b08f7cee0757ba7742214b9f2ba0c0db1742e18cb13bcef6b"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "a3d9ba0d46e6b586ff8d5dc9b8a892911d03d9390631cc18e51fa50fe51593c3"
-etag: "sha256-8a02354bb9cc5181eebe3e225faf5d178e369ba4fe7179da3cd2f9ec4970109e"
+mirror_sha256: "fd7f061b391b0c13bc91dbf10d5dd2e434809b5e3ed75bf025f17e6fbadacce5"
+etag: "sha256-748204c7c230f948bb50744f405e565d9677580830a97772f5df61f634b33826"
 ---
 ## 개요
 
@@ -63,7 +63,7 @@ etag: "sha256-8a02354bb9cc5181eebe3e225faf5d178e369ba4fe7179da3cd2f9ec4970109e"
 
 ## 승인 수준
 
-승인 수준 action 은 고객이 확정해도 바로 실행하지 않는다. 기본은 아래 순서로 처리를 넘기는 것이다. 노드에서 승인 대기를 켜면 넘기지 않고 담당자의 결정을 기다린다([SOP 승인 요청](CLE-SOP-APPROVAL.md), 미구현).
+승인 수준 action 은 고객이 확정해도 바로 실행하지 않는다. 기본은 아래 순서로 처리를 넘기는 것이다. 노드에서 승인 대기를 켜면 넘기지 않고 담당자의 결정을 기다린다([SOP 승인 요청](CLE-SOP-APPROVAL.md)).
 
 1. 먼저 확인 카드를 보여 준다. 카드에는 승인이 필요하다는 것과 그 이유를 싣는다.
 2. 고객이 확정하면 의도 부합 검증을 한다. 검증 입력에서 내부용 값은 빼고 고른 행이 있으면 그 자리에 넣는다([고른 행 표시](CLE-SOP-TURN-HITL-CARD.md#고른-행-표시)). 결과와 관계없이 보류 action 을 실어 `approval_required` 로 처리를 넘긴다. 승인 대기를 켠 노드에서는 여기서 넘기지 않고 담당자의 결정을 기다린다([SOP 승인 요청 「승인 대기」](CLE-SOP-APPROVAL.md#승인-대기)). 검증 결과는 보류 action 의 `checks` 에 들어간다. 승인 대기면 승인 요청에도 실려 담당자가 본다.
@@ -200,7 +200,7 @@ etag: "sha256-8a02354bb9cc5181eebe3e225faf5d178e369ba4fe7179da3cd2f9ec4970109e"
 - `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` `runTurn`(넘김 결과 만들기, 다른 요청 건 끝내기, 넘김 턴의 응답)
 - `codebase/backend/src/modules/sop/runner/sop-runner.types.ts` `SopAutomationLevel` · `SopHandoffReason` · `SopHandoffResult`
 
-넘김 결과를 `handoff` 포트 출력으로 바꾸는 구현 위치는 [출력과 절차 추적 「구현 위치」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#구현-위치)에 있다.
+승인 대기와 결정 턴의 구현 위치는 [SOP 승인 요청 「구현 위치」](CLE-SOP-APPROVAL.md#구현-위치)에 있다. 넘김 결과를 `handoff` 포트 출력으로 바꾸는 구현 위치는 [출력과 절차 추적 「구현 위치」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#구현-위치)에 있다.
 
 ## Rationale
 
@@ -245,4 +245,3 @@ agent-demo(`AGE-VALIDATION`)의 세 갈래(`transient` · `business` · `schema`
 - 본문이 19,942자로 한도(20,000자)에 닿아 「확인 카드」 절을 [확인 카드](CLE-SOP-TURN-HITL-CARD.md)로 옮겼다(NERV Task `CLE-T-S56K6B`). 옮긴 절의 결정 근거도 함께 옮기고 결정일은 그대로 두었다.
 - 다른 문서나 코드 주석이 가리키는 제목은 요약과 링크로 남겼다.
 - 기각: 중복 서술만 걷어내는 안. 걷어낼 중복이 적어 다음 개정에서 다시 한도에 닿는다.
-

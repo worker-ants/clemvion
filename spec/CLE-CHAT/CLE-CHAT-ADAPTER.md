@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER"
 title: "채팅 채널 어댑터 규약"
 type: "convention"
-version: 23
+version: 24
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT"]
 area: "CLE-CHAT"
-content_hash: "eba4b5115f1536fc541271571857c95c46539e6425cf68ac067d5278d8fe30b3"
+content_hash: "8ede9abc6df5760564488da50535b2c0e41c21c71cac0f4d4ef60b480d237c55"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: ["spec/conventions/chat-channel-adapter.md"]
-mirror_sha256: "87e448f8dc3872326124aa637b03fb188ef93c7b21557f6cce00d183860998cb"
-etag: "sha256-2e95ca8b8940614a49dc29714bf2286f17947769c3752acd78d863082f76c158"
+mirror_sha256: "114df08d1c6fb8fd1253121a3f00b6039f2772b3b4971d27fb68925387d0f808"
+etag: "sha256-d3f8e320af3b579ab7229b54d9e17373bb3ab718cc4eeaadfb46b71ef43a0237"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/chat-channel-adapter.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -90,10 +90,10 @@ etag: "sha256-2e95ca8b8940614a49dc29714bf2286f17947769c3752acd78d863082f76c158"
 
 | 부분 | 내용 |
 |---|---|
-| 머리 | `procedureName`. 승인 수준(`level: 'approve'`)이면 `sopApprovalNotice` 를 붙인다. 확정 버튼이 없는 카드에는 붙이지 않는다(미구현) |
+| 머리 | `procedureName`. 승인 수준(`level: 'approve'`)이면 `sopApprovalNotice` 를 붙인다. 확정 버튼이 없는 카드에는 붙이지 않는다 |
 | 요약 | `summary`. `null` 이면 `sopNoSummary` |
 | 값 | `values` 를 한 줄에 하나씩 `label: value` 로 적는다. 문자열이 아닌 값은 JSON 으로 적는다. `aiGenerated` 면 `sopAiGeneratedMark`, `needsCheck` 면 `sopNeedsCheckMark` 를 붙인다 |
-| 버튼 | 확정(`sopConfirmLabel`) · 취소(`sopCancelLabel`). 수정 버튼은 1단계에 없다. 카드에 `allowedDecisions` 가 있으면 그 배열에 있는 버튼만 단다. 승인 대기 카드에는 취소만 단다([SOP 승인 요청 「고객에게 보이는 것」](../CLE-SOP/CLE-SOP-APPROVAL.md#고객에게-보이는-것), 미구현) |
+| 버튼 | 확정(`sopConfirmLabel`) · 취소(`sopCancelLabel`). 수정 버튼은 1단계에 없다. 카드에 `allowedDecisions` 가 있으면 그 배열에 있는 버튼만 단다. 승인 대기 카드에는 취소만 단다([SOP 승인 요청 「고객에게 보이는 것」](../CLE-SOP/CLE-SOP-APPROVAL.md#고객에게-보이는-것)) |
 
 - 그 턴의 응답 문장은 `execution.ai_message` 로 이미 보냈다. 카드에 다시 싣지 않는다(R-CCA-6).
 - 카드 문구는 렌더러의 escape 와 멘션 알림 끄기를 거친다. 길면 [긴 본문 나누기](CLE-CHAT-ADAPTER-RENDER.md#긴-본문-나누기)대로 나누고 버튼은 마지막 조각에 단다.

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "fe94741ed38020d05eea937a21029094ee3324d281046c5cc4ba5799a2489ba4"
+content_hash: "aaa5fe4c7110203d740a50a3a6a48db315bf4e4f857832afa13a78be1885d15e"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "dea9c584ddb677698a839a4ba96ca6f614756d85b8cf22468450661396b8bd1e"
-etag: "sha256-80b0ea520f0790879f68821dbe399c6316eced20d677e0e9591d608144109898"
+mirror_sha256: "85b53e9ba6e874c7ee3df5dc0c6e74699ce44099ff6bd38d38810ebdf5be9520"
+etag: "sha256-eb09dca0ecb4dfe630b7bfed722be5b65d26f46fe67956dac31445d6c2b66124"
 ---
 ## 개요
 
@@ -123,7 +123,7 @@ etag: "sha256-80b0ea520f0790879f68821dbe399c6316eced20d677e0e9591d608144109898"
 - **응답의 `executionPath`**: 외부 API 응답의 `executionPath: string[]` 모양은 유지한다. `findById` 가 이 테이블의 정렬 쿼리(`(execution_id, id) ASC`)로 채운다. 목록 조회 응답은 N+1 을 피하려고 빈 배열을 돌려준다.
 - **옛 컬럼 없음**: `execution_path` 컬럼은 V036 에서 DROP 했다([Rationale](#execution_path-배열-대신-노드-실행-순서-로그-v035--v036)).
 
-**SOP 에이전트의 실행 하위 테이블**: [SOP 에이전트](../CLE-SOP/CLE-SOP.md) 노드는 실행에 딸린 테이블 둘을 쓴다. 절차 추적 이벤트 `sop_trace_event` 는 [SOP 추적과 평가 — 추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-테이블)가, 도구 호출 기록 `sop_tool_call` 은 [SOP 도구 실행기 — 호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call)이 정한다. 둘 다 `execution_id` FK 가 CASCADE 라 실행을 지우면 함께 지워지고 따로 보존 기간을 두지 않는다([추적 저장 규칙](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#보존-기간)). 컬럼과 인덱스는 소유 문서에만 둔다.
+**SOP 에이전트의 실행 하위 테이블**: [SOP 에이전트](../CLE-SOP/CLE-SOP.md) 노드는 실행에 딸린 테이블 셋을 쓴다. 절차 추적 이벤트 `sop_trace_event` 는 [SOP 추적과 평가 — 추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-테이블)가, 도구 호출 기록 `sop_tool_call` 은 [SOP 도구 실행기 — 호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call)이 정한다. 고객 요청의 승인 `sop_approval_request` 는 [SOP 승인 요청 — 데이터 모델과 API](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#sop_approval_request)가 정한다. 셋 다 `execution_id` FK 가 CASCADE 라 실행을 지우면 함께 지워지고 따로 보존 기간을 두지 않는다([추적 저장 규칙](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#보존-기간)). 컬럼과 인덱스는 소유 문서에만 둔다.
 
 ## 테스트 데이터셋
 
@@ -151,7 +151,7 @@ etag: "sha256-80b0ea520f0790879f68821dbe399c6316eced20d677e0e9591d608144109898"
 - `codebase/backend/src/modules/node-executions/entities/node-execution.entity.ts` (노드 실행 엔티티)
 - `codebase/backend/src/modules/execution-engine/entities/execution-node-log.entity.ts` (노드 실행 순서 로그)
 - `codebase/backend/src/modules/workflow-test-datasets/entities/workflow-test-dataset.entity.ts` (테스트 데이터셋)
-- `codebase/backend/migrations/V160__sop_tool_call.sql` · `V161__sop_trace_event.sql` (SOP 에이전트의 실행 하위 테이블. 컬럼과 인덱스는 소유 문서가 정한다)
+- `codebase/backend/migrations/V160__sop_tool_call.sql` · `V161__sop_trace_event.sql` · `V172__sop_approval_request.sql` (SOP 에이전트의 실행 하위 테이블. 컬럼과 인덱스는 소유 문서가 정한다)
 
 ## Rationale
 

@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM-REPLY"
 title: "SOP 턴 처리 — 응답 작성과 안내 문서 검색"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN-LLM"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN", "CLE-SOP-TURN-LLM"]
 area: "CLE-SOP"
-content_hash: "d32d94731ab528f07cdaf5c985d5bc8c059ef8633eb1a75bc00dd8287b7ab2bb"
+content_hash: "2433b4d62413b6b169cae0c48bc6caa492d3901a91d13ac916d572a9cabe9bd8"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "7e8c7774cc14cfe627b5d31f27dd2d62c5c37cb46bdaf0f8a631ecdddae1bf05"
-etag: "sha256-fc6e321ee0235ee3fb5bb359580eba1ecce9d0c8b219c1ba024d9f904b3700bb"
+mirror_sha256: "ef02fce202edb0b25087878dca4bd5cb9f34c4c488d445544e6e38dd83a6dcdd"
+etag: "sha256-2ddd6be31eefc439c5aca767106f61b6f392ee0e239db45502df6ea5b8473dd5"
 ---
 ## 개요
 
@@ -26,7 +26,7 @@ etag: "sha256-fc6e321ee0235ee3fb5bb359580eba1ecce9d0c8b219c1ba024d9f904b3700bb"
 
 턴마다 응답 작성을 한 번 부른다. 여러 요청 건을 처리한 턴도 응답은 하나다. 고정 안내만 보내는 턴과 `out_of_scope` 로 끝나는 턴에서는 응답 작성과 안내 문서 검색을 부르지 않는다. `out_of_scope` 로 끝나는 턴의 응답은 빈 문자열이다([범위 밖 문의](CLE-SOP-TURN-CASE.md#범위-밖-문의)).
 
-담당자의 승인을 기다리는 대화(미구현)에는 코드가 고정 안내를 싣는다. 문구는 [SOP 승인 요청 「고객에게 보이는 것」](CLE-SOP-APPROVAL.md#고객에게-보이는-것)이 정한다.
+담당자의 승인을 기다리는 대화에는 코드가 고정 안내를 싣는다. 문구는 [SOP 승인 요청 「고객에게 보이는 것」](CLE-SOP-APPROVAL.md#고객에게-보이는-것)이 정한다.
 
 - 승인 대기가 된 턴에는 고정 안내를 싣는다. 다른 요청 건이 말할 것이 있으면 작성한 응답 뒤에 붙인다. 없으면 응답 작성과 안내 문서 검색을 부르지 않는다.
 - 담당자가 거절한 턴에는 고정 안내와 담당자가 적은 고객 안내를 차례로 싣는다. 그 턴에 이어 간 다른 요청 건이 말할 것이 있으면 작성한 응답을 그 뒤에 붙인다. 없으면 응답 작성과 안내 문서 검색을 부르지 않는다([SOP 승인 요청 「저장과 반영」](CLE-SOP-APPROVAL.md#저장과-반영)).
@@ -43,7 +43,7 @@ etag: "sha256-fc6e321ee0235ee3fb5bb359580eba1ecce9d0c8b219c1ba024d9f904b3700bb"
 | 거절 · 넘김 | 절차를 쓸 수 없는 이유와 그렇게 판정한 조건의 값, 넘긴 사실과 사유 |
 | 확인하지 못한 값 | 실행기가 `not_found` · `invalid_input` 으로 거절해 이 턴에 버린 값 가운데 고객의 말에서 읽은 값 |
 | 취소 | 취소한 요청 건 |
-| 승인 대기(미구현) | 고객이 승인을 기다리는 요청 건의 진행 상황을 물으면 담당자의 확인을 기다린다는 사실과 요청한 시각. 결정한 사람과 시한은 넣지 않는다 |
+| 승인 대기 | 고객이 승인을 기다리는 요청 건의 진행 상황을 물으면 담당자의 확인을 기다린다는 사실과 요청한 시각. 결정한 사람과 시한은 넣지 않는다 |
 
 - 고객의 말에서 읽은 값은 고객이 말한 값(`user`), 고객의 말을 분류한 값(`user-classified`), 근거로 끌어낼 수 없어 낮춘 추출 값(`llm-composed` 로 표시한다)이다. 거절된 기본값(`default`)과 작성 단계가 쓴 글은 「확인하지 못한 값」에 넣지 않는다([근거](#거절된-기본값과-작성-글은-응답-재료에-넣지-않는다)).
 - 응답 작성 모델은 재료에 없는 사실을 쓰지 않는다. 접수 번호 · 날짜 · 금액은 재료에 있는 값만 쓴다.
@@ -143,4 +143,3 @@ runner 는 응답 작성 직전에 안내 문서 검색을 부른다. 부를 계
 - 기각: 출처를 표시해 모두 넘기는 안. 고객에게 필요 없는 값이고, 모델이 표시를 보고 빼는지는 실제 모델로 재야 알 수 있다.
 - 기각: 그대로 두는 안. 위 첫째 · 셋째 이유로 받지 않는다.
 - 기각: 낮춘 추출 값도 빼는 안. 고객이 자기 말을 잘못 읽었다고 알려 줄 수 있는 값이다.
-

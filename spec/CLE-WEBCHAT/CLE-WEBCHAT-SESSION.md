@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-SESSION"
 title: "웹채팅 인증과 세션"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-WCSESS-001", "REQ-WCSESS-002", "REQ-WCSESS-003", "REQ-WCSESS-004", "REQ-WCSESS-005", "REQ-WCSESS-006", "REQ-WCSESS-007", "REQ-WCSESS-008", "REQ-WCSESS-009", "REQ-WCSESS-010", "REQ-WCSESS-011", "REQ-WCSESS-012", "REQ-WCSESS-013", "REQ-WCSESS-014", "REQ-WCSESS-015", "REQ-WCSESS-016", "REQ-WCSESS-017", "REQ-WCSESS-018", "REQ-WCSESS-019", "REQ-WCSESS-020", "REQ-WCSESS-021", "REQ-WCSESS-022", "REQ-WCSESS-023", "REQ-WCSESS-024", "REQ-WCSESS-025", "REQ-WCSESS-026", "REQ-WCSESS-027", "REQ-WCSESS-028", "REQ-WCSESS-029", "REQ-WCSESS-030", "REQ-WCSESS-031", "REQ-WCSESS-032", "REQ-WCSESS-033", "REQ-WCSESS-034", "REQ-WCSESS-035", "REQ-WCSESS-036", "REQ-WCSESS-037", "REQ-WCSESS-038", "REQ-WCSESS-039", "REQ-WCSESS-040"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "0aa1c11949c0469dd1afca54dfe12dbf4a06a2968a41d335ba79e2ec0c7fc167"
+content_hash: "575c154e5fad4f2a7045d45bdcdffc24c02169c18947b49c4c183d73d3b3e2c6"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: ["spec/7-channel-web-chat/3-auth-session.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "3623eec5b3eee1ea8903c7220ec7a2e886df68888daff7f467487bced8db7532"
-etag: "sha256-3864787f329518d7b996c9dea702337c91963e1546f1d93e5ccfdf78c726744f"
+mirror_sha256: "85d97a4b4a9077b677f1cab04077c9610d0a1407d9f9e6c40789c29c96425c08"
+etag: "sha256-2895c0e237f568486a6bf1605f2241ac518d45baf5a0d1bd5d7de149ea5e739a"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/3-auth-session.md`, `spec/7-channel-web-chat/5-admin-console.md` (§6 첫 노드 race 보정) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -142,7 +142,7 @@ sequenceDiagram
 
 - 대상: 공개 웹훅(`auth_config_id IS NULL`) 트리거가 시작하고 실행 단위 토큰으로만 접근하는 입력 대기 실행.
 - 판정: 그 실행의 인터랙션 토큰 행이 하나 이상 있고 그 토큰이 모두 만료되고(`execution_token.exp_at` 이 모두 `< now`) 유예 시간(env `WEBCHAT_IDLE_REAP_GRACE_MS`, 기본 1시간)이 지남. 토큰 행이 하나도 없는 실행은 회수하지 않는다([External Interaction API](../CLE-IX/CLE-EIA.md) REQ-EIA-030).
-- 제외: 담당자의 결정을 기다리는 승인 요청이 있거나 결정 · 시한 만료를 아직 반영하지 않은 실행은 회수하지 않는다. 반영한 뒤에는 그 실행의 가장 늦은 반영 시각(`applied_at`) 뒤로도 유예 시간이 지나야 회수한다(미구현, [SOP 승인 요청 「실행 유지」](../CLE-SOP/CLE-SOP-APPROVAL.md#실행-유지)).
+- 제외: 담당자의 결정을 기다리는 승인 요청이 있거나 결정 · 시한 만료를 아직 반영하지 않은 실행은 회수하지 않는다. 반영한 뒤에는 그 실행의 가장 늦은 반영 시각(`applied_at`) 뒤로도 유예 시간이 지나야 회수한다([SOP 승인 요청 「실행 유지」](../CLE-SOP/CLE-SOP-APPROVAL.md#실행-유지)).
 - 결과: `cancelled`(`cancelledBy='timeout'`, `error.code='WEBCHAT_IDLE_TIMEOUT'`). hard-delete 가 아니라 취소 전이와 토큰 일괄 폐기이며 기록과 상태 조회는 남는다.
 - 구현: `WebChatIdleReaperService`, BullMQ repeatable 분 단위(구현됨).
 

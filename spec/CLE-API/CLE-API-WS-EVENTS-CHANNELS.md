@@ -2,21 +2,21 @@
 id: "CLE-API-WS-EVENTS-CHANNELS"
 title: "WebSocket 이벤트와 명령 — 채널별 부가 이벤트"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "563abf2af82c1ca5e66bf16303b2777826799d1fd6c449a8861f67d8ed036149"
+content_hash: "f9ab8270a2736d616ea599770ddab8d58e26692c97fc771da0f7d29b2dda2fd1"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "37403d0c13a1b61a003a5b25b7a769a92f63c399d82376d18c66e26c2946bd6b"
-etag: "sha256-a7f4aef52a3d21dd82c2388f3c230faecc947446374ad774f7b0683dea7b7605"
+mirror_sha256: "1731ef65936e9d9b0ece62189d6bf01ce53d0de7bf3533e684453a6c043a0348"
+etag: "sha256-dcdccb4eb19bae213a8d323a07c8c0b819228ba6ec354f88b861a9a187a94c60"
 ---
-> 구현 상태: 구현됨 (`system.maintenance`·`auth.refreshed` 는 비채택, §5 의 `approvalRequestId` 는 미구현) · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
+> 구현 상태: 구현됨 (`system.maintenance`·`auth.refreshed` 는 비채택) · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
 ## 개요
 
@@ -51,7 +51,7 @@ etag: "sha256-a7f4aef52a3d21dd82c2388f3c230faecc947446374ad774f7b0683dea7b7605"
 
 | 이벤트 | payload | 설명 |
 |-------------|---------|------|
-| `notification.new` | `{ id, type, title, message, resourceType, resourceId, approvalRequestId? }` | 새 인앱 알림(적재 직후 바로 보낸다). `approvalRequestId` 는 승인 요청 ID 이고 `sop_approval_requested` 알림에만 싣는다(미구현, [SOP 승인 요청 — 데이터 모델과 API 「알림」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#알림)) |
+| `notification.new` | `{ id, type, title, message, resourceType, resourceId, approvalRequestId? }` | 새 인앱 알림(적재 직후 바로 보낸다). `approvalRequestId` 는 승인 요청 ID 이고 `sop_approval_requested` 알림에만 싣는다([SOP 승인 요청 — 데이터 모델과 API 「알림」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#알림)) |
 
 ## 6. 시스템 이벤트
 

@@ -2,21 +2,21 @@
 id: "CLE-SOP-APPROVAL"
 title: "SOP 승인 요청"
 type: "feature"
-version: 1
+version: 2
 status: "approved"
 requirements: ["REQ-SOPAPPROVAL-001", "REQ-SOPAPPROVAL-002", "REQ-SOPAPPROVAL-003", "REQ-SOPAPPROVAL-004", "REQ-SOPAPPROVAL-005", "REQ-SOPAPPROVAL-006", "REQ-SOPAPPROVAL-007", "REQ-SOPAPPROVAL-008", "REQ-SOPAPPROVAL-009", "REQ-SOPAPPROVAL-010", "REQ-SOPAPPROVAL-011", "REQ-SOPAPPROVAL-012", "REQ-SOPAPPROVAL-013", "REQ-SOPAPPROVAL-014", "REQ-SOPAPPROVAL-015", "REQ-SOPAPPROVAL-016", "REQ-SOPAPPROVAL-017", "REQ-SOPAPPROVAL-018", "REQ-SOPAPPROVAL-019", "REQ-SOPAPPROVAL-020", "REQ-SOPAPPROVAL-021", "REQ-SOPAPPROVAL-022", "REQ-SOPAPPROVAL-023", "REQ-SOPAPPROVAL-024"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "e10b0c46685521f73306d4d8dd2307c61aa271b8123b13dbabd6a104da894d0b"
+content_hash: "5c12fb299e8f05c71c7b12d9bed0e6d2a63e22bd479db7c067f7eb4ca7871170"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "f16576a2d03770ef65d83240408bf382b5a11a1d925c3142a277bcd54bfd1d26"
-etag: "sha256-3e3ae0f704d1666c576875478b855e9b51ef9f0a69534bc1b99cfb85a621455b"
+mirror_sha256: "17ce9a34848349778a3739cbeb6479e1f80455adfd33c988db1cffef6ebe58a1"
+etag: "sha256-c59ce0571e748d370d6918b9ee61763a14c0c72af12c6ecbb9e76d548646d4d5"
 ---
-> 구현 상태: 미구현 · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -47,7 +47,7 @@ SOP 승인 요청은 승인 수준의 action 을 담당자가 승인하거나 �
 - REQ-SOPAPPROVAL-001 WHEN 노드의 승인 처리 설정이 없거나 넘기기이면 THE SYSTEM SHALL 고객이 확정한 승인 수준의 action 을 지금처럼 `approval_required` 사유로 넘기고 승인 요청을 만들지 않는다.
 - REQ-SOPAPPROVAL-002 WHEN 승인 대기를 켠 노드에서 고객이 승인 수준의 action 을 확정하면 THE SYSTEM SHALL 고객 역할과 조건을 다시 판정한 뒤 action 을 실행하지 않고 승인 요청을 만들며 대화를 끝내지 않는다.
 - REQ-SOPAPPROVAL-003 WHEN 같은 확정이 서버 재시작이나 다시 보내기로 두 번 처리되면 THE SYSTEM SHALL 승인 요청을 하나만 만든다.
-- REQ-SOPAPPROVAL-004 WHEN 담당자가 승인하면 THE SYSTEM SHALL 고객 역할과 조건을 다시 판정하고 고객이 확정한 값과 그 확정의 실행 키로 action 을 실행한다. 담당자는 값을 고치지 못한다.
+- REQ-SOPAPPROVAL-004 WHEN 담당자가 승인하면 THE SYSTEM SHALL 고객 역할과 조건을 다시 판정하고 고객이 확정한 값과 그 확정의 실행 키로 action 을 실행한다. 담당자는 값을 고치지 못한다. 실행을 이미 시작했고 실패로 확인되지 않은 요청을 다시 처리할 때는 다시 판정하지 않는다.
 - REQ-SOPAPPROVAL-005 WHEN 담당자가 거절하면 THE SYSTEM SHALL action 을 실행하지 않고 요청 건을 `cancelled` 로 끝내며 담당자가 고객에게 전할 말을 적었으면 그 글을 바꾸지 않고 응답에 싣는다.
 - REQ-SOPAPPROVAL-006 WHEN 시한 안에 결정이 없으면 THE SYSTEM SHALL 승인 요청을 `expired` 로 바꾸고 `approval_required` 사유로 넘긴다.
 - REQ-SOPAPPROVAL-007 WHEN 두 사람이 같은 승인 요청을 결정하거나 이미 결정 · 만료 · 종료된 승인 요청을 결정하려 하면 THE SYSTEM SHALL 먼저 저장된 결과 하나만 남기고 나머지는 409 `SOP_APPROVAL_NOT_PENDING` 으로 거절한다.
@@ -123,7 +123,7 @@ SOP 승인 요청은 승인 수준의 action 을 담당자가 승인하거나 �
 - 턴 결과가 `awaiting_approval` 이면 이미 확정한 카드를 다시 보여 주고 취소만 받는다. 카드의 요약은 다시 만들지 않는다. 기다리는 요청 건이 여럿이면 먼저 확정한 것 하나만 보인다.
 - 카드는 지금의 확인 카드 대기(`sop_confirmation`)를 그대로 쓰고 [카드 계약](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md)에 `allowedDecisions` 를 더한다. 값은 `confirm` · `modify` · `cancel` 의 배열이고 없으면 셋 다 받는다. 승인 대기 카드는 `["cancel"]` 이다. 편집기 · 웹채팅 · 채널은 배열에 있는 버튼만 보인다.
 - 이 필드를 모르는 화면에서 고객이 확정이나 수정을 눌러도 서버는 실행하거나 값을 바꾸지 않고 카드를 다시 보여 준다.
-- 고객이 진행 상황을 물으면 응답 작성 재료에 담당자의 확인을 기다린다는 사실과 요청한 시각을 넣는다. 결정한 사람과 시한은 넣지 않는다.
+- 고객이 진행 상황을 물으면 응답 작성 재료에 담당자의 확인을 기다린다는 사실과 요청한 시각을 넣는다. 시각은 제품 기본 시간대(`PRODUCT_DEFAULT_TIMEZONE`)로 적는다. 결정한 사람과 시한은 넣지 않는다.
 
 | 상황 | 고정 안내 |
 | --- | --- |
@@ -138,7 +138,7 @@ SOP 승인 요청은 승인 수준의 action 을 담당자가 승인하거나 �
 ### 저장과 반영
 
 1. 결정 API 는 승인 요청이 `pending` 이고 시한이 지나지 않았고 실행이 끝나지 않았을 때만 저장한다. 조건부 UPDATE 하나로 판정한다. 실행이 끝났는지는 [끝난 실행](CLE-SOP-APPROVAL-DATA.md#정리-작업)의 뜻을 따른다.
-2. 저장한 뒤 [실행 재개 큐](../CLE-EXEC/CLE-EXEC-WORKER-RESUME.md)에 재개 신호를 넣는다. 메시지 타입은 `sop_approval`, payload 는 `{ approvalRequestId }` 다. claim 은 고객 메시지와 같은 지점(`waiting_for_input → running` 조건부 전이)에서 한다. WebSocket 이나 외부 API 명령으로는 받지 않는다.
+2. 저장한 뒤 [실행 재개 큐](../CLE-EXEC/CLE-EXEC-WORKER-RESUME.md)에 재개 신호를 넣는다. 메시지 타입은 `sop_approval`, payload 는 `{ approvalRequestId }` 다. claim 은 고객 메시지와 같은 지점(`waiting_for_input → running` 조건부 전이)에서 한다. 같은 트랜잭션에서 그 대기에 반영할 결정이나 만료가 남았는지도 본다. 없으면 전이를 되돌리고 신호를 버린다. WebSocket 이나 외부 API 명령으로는 받지 않는다.
 3. 재개한 노드가 승인 요청 행을 읽어 runner 에 `{ kind: 'approval', approvalRequestId, decision, customerMessage? }` 를 넘긴다. `decision` 은 `approved` · `rejected` · `expired` 다. 이해 · 분류 단계를 거치지 않고 고객 발화로 기록하거나 방송하지 않는다.
 4. 재개 스냅샷의 `output.interaction` 은 `{ type: 'approval_decided', data: { approvalRequestId }, receivedAt }` 이고 `meta.interactionType` 은 `ai_conversation` 이다. 결정 턴이 도중에 끊기면 이 값으로 같은 입력을 다시 만든다([크래시 재구동](CLE-SOP-TURN-RESIL.md#크래시-재구동)).
 5. 턴이 끝나면 체크포인트와 같은 트랜잭션에서 승인 요청의 `applied_at` 과 [`result`](CLE-SOP-APPROVAL-DATA.md#상태)를 저장한다.
@@ -151,8 +151,9 @@ SOP 승인 요청은 승인 수준의 action 을 담당자가 승인하거나 �
 
 - 승인한 action 은 [실행을 시작한다고 저장](CLE-SOP-APPROVAL-DATA.md#실행-시작-표시)한 뒤에만 실행한다. 그 사이 요청이 닫혔으면 실행하지 않고 턴을 끝낸다.
 - 실행기에 넘기는 principal 은 고객의 것이다. 소유권 확인과 사전 조회는 실행기가 이 호출에서 다시 한다([SOP 도구 실행기](CLE-SOP-TOOL.md)).
-- 결정 턴이 저장되기 전에 서버가 멈추면 같은 결정을 다시 반영한다. 실행 키가 같아서 이미 끝난 쓰기는 저장된 결과를 돌려받는다. 결과를 모르는 쓰기는 [결과 확인 조회](CLE-SOP-TURN-HITL.md#결과-확인-조회)의 규칙을 따른다.
-- 같은 신호가 두 번 오면 두 번째는 요청 건이 `awaiting_approval` 이 아니므로 아무것도 바꾸지 않는다.
+- 결정 턴이 저장되기 전에 서버가 멈추면 같은 결정을 다시 반영한다. 실행 시작을 저장한 뒤에 멈췄으면 역할과 조건을 다시 판정하지 않는다. 실행 키가 같아서 이미 끝난 쓰기는 저장된 결과를 돌려받는다. 결과를 모르는 쓰기는 [결과 확인 조회](CLE-SOP-TURN-HITL.md#결과-확인-조회)의 규칙을 따른다.
+- 같은 신호가 두 번 오면 두 번째는 반영할 것이 없어 claim 에서 버린다. 턴이 돌지 않고 실행 상태도 바뀌지 않는다.
+- 결정 턴이 먼저 재개해 claim 을 얻지 못한 고객 입력은 버리지 않고 [미룬다](../CLE-EXEC/CLE-EXEC-WORKER-RESUME.md#결정-턴과-겹친-고객-입력).
 - 요청 건이 끝나 잠금이 풀리면 기다리던 요청 건을 그 턴에 이어 간다. 그 요청 건에 고객의 확정이 필요하면 카드까지만 보인다.
 - 거절을 반영한 턴에 이어 간 요청 건이 말할 것이 있으면 작성한 응답을 거절 안내와 고객 안내 뒤에 붙인다. 없으면 응답 작성에 LLM 을 부르지 않는다.
 - 응답은 마지막 고객 턴의 언어로 쓴다. 고정 안내와 담당자가 적은 글은 번역하지 않는다.
@@ -168,13 +169,18 @@ SOP 승인 요청은 승인 수준의 action 을 담당자가 승인하거나 �
 
 action 을 실행한 뒤 응답 작성에서 LLM 에러가 나면 `applied_at` 과 `result` 를 에러 저장과 함께 남긴다. [`_retryState`](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재시도)에는 `lastUserMessage` 대신 `approval: { approvalRequestId }` 를 둔다. 재시도는 같은 입력으로 결정 턴을 다시 돈다.
 
+- 앞선 결과가 `executed` 나 `unknown` 이면 고객 역할과 조건을 다시 판정하지 않고 같은 실행 키로 다시 부른다. 성공한 쓰기는 저장된 결과를 돌려받는다.
+- 앞선 결과가 `failed` 이면 처리되지 않은 것이 확인됐으므로 다시 판정한다. 맞지 않으면 실행하지 않고 `result` 는 `failed` 로 둔다.
+- 앞선 결과가 `failed` 나 `unknown` 이면 재시도에서 얻은 결과로 `result` 를 고친다.
+- 그 사이 절차가 부르는 도구가 바뀌었거나 앞선 결과가 `not_run` 이면 실행하지 않고 `approval_required` 로 넘긴다.
+
 ## 대화가 끝날 때
 
 ### 넘김과 노드 출력
 
 - 다른 사유로 넘기면 그 사유 그대로 넘긴다. 승인을 기다리던 요청 건은 다른 진행 중 요청 건처럼 `handed_off` 가 된다.
 - 고객이 대화를 끝내면 지금처럼 `user_ended` 포트로 나간다. 요청 건은 `awaiting_approval` 그대로 실려서 다음 노드가 처리할 수 있다([노드 출력](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md)).
-- `cases` 에서 승인 요청을 만든 요청 건에는 `approval`(`approvalRequestId` · `status` · `decidedAt` · `result`)을 싣는다. 노드가 끝나면서 닫은 요청은 닫은 뒤의 값으로 싣는다. 고객에게 가는 이벤트에는 싣지 않는다.
+- `cases` 에서 승인 요청을 만든 요청 건에는 `approval`(`approvalRequestId` · `status` · `decidedAt` · `result`)을 싣는다. 노드가 끝나면서 닫은 요청은 닫은 뒤의 값으로 싣는다. 담당자가 처리한 내용이므로 외부로 나가는 값(채널과 SSE 의 이벤트, EIA 상태 조회와 알림 웹훅)에서는 뺀다([응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)).
 - 담당자의 거절과 고객의 취소는 요청 건 상태가 모두 `cancelled` 라서 `approval.status` 로 가른다.
 - `approval.result` 는 [처리 결과](CLE-SOP-APPROVAL-DATA.md#상태)와 같은 값이고 아직 없으면 뺀다. 승인한 action 이 실행된 뒤 다른 까닭으로 노드가 끝나도 이미 실행된 요청인지 이 값으로 가린다. 재개한 턴이 `error` 로 끝나면 다음 노드는 돌지 않으므로 실패한 노드 실행의 출력에서 본다.
 
@@ -192,6 +198,7 @@ action 을 실행한 뒤 응답 작성에서 LLM 에러가 나면 `applied_at` �
 [마지막 턴 재시도](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작)로 대화를 이어 가면 재시도 턴이 돌기 전에 남은 요청을 다시 연다. 재시도 턴이 실행 단위 claim 을 얻는 트랜잭션에서 함께 한다. claim 을 얻지 못하면 요청도 다시 열리지 않는다.
 
 - 재시도하는 노드 실행(`node_execution_id`)이 끝나면서 닫은 요청만 연다. `close_reason` 이 `session_ended` 나 `execution_ended` 인 `closed` 는 `pending` 으로 되돌리고 `close_reason` 을 비운다. 반영하지 못한 결정과 만료는 `result` 를 비운다.
+- 어느 노드 실행이 닫았는지는 `_retryState` 의 `retriedNodeExecutionId` 로 안다. 이 값이 없는 옛 `_retryState` 로 재시도하면 요청을 다시 열지 않는다.
 - 고객의 취소나 버전 변경으로 닫은 요청은 다시 열지 않는다.
 - 재시도 턴이 도는 동안의 실행은 [끝난 실행](CLE-SOP-APPROVAL-DATA.md#정리-작업)이 아니다. 담당자는 다시 연 요청을 결정할 수 있고 정리 작업은 그 요청을 닫지 않는다.
 - 재시도 턴이 다시 실패하면 [남은 요청 닫기](#남은-요청-닫기)의 규칙으로 다시 닫는다.
@@ -200,7 +207,7 @@ action 을 실행한 뒤 응답 작성에서 LLM 에러가 나면 `applied_at` �
 ## 실행 유지
 
 - 승인을 기다리는 실행은 보통의 입력 대기와 같은 상태다. 기다린 시간은 [실행 시간 한도](../CLE-EXEC/CLE-EXEC-WORKER-LIMIT.md)에 들지 않는다.
-- 웹채팅의 [유휴 회수](../CLE-WEBCHAT/CLE-WEBCHAT-SESSION.md#유휴-실행-회수)는 `pending` 이거나 반영하지 않은 결정이 있는 실행을 건너뛴다.
+- 웹채팅의 [유휴 회수](../CLE-WEBCHAT/CLE-WEBCHAT-SESSION.md#유휴-실행-회수)는 `pending` 이거나 반영하지 않은 결정 · 만료가 있는 실행을 건너뛴다. 취소하기 직전에 실행 행을 잠그고 같은 조건을 다시 본다.
 - 회수하는 조건에는 그 실행의 가장 늦은 `applied_at` 뒤로도 유예(`WEBCHAT_IDLE_REAP_GRACE_MS`)가 지났다는 조건을 더한다. 그래서 유예는 결정 턴이 끝난 때부터 다시 잰다. 토큰의 유예와 이 유예가 모두 지났으면 다음 회차에 회수한다.
 - 고객이 떠난 뒤 승인해도 이미 확정한 요청이므로 action 을 실행한다.
 - 웹채팅 고객은 위젯을 열어 둔 동안이나 토큰이 만료되기 전에 돌아왔을 때만 결과를 본다([대화 복원](../CLE-WEBCHAT/CLE-WEBCHAT-SESSION-RESTORE.md)). 결과를 꼭 알려야 하면 `sop_agent` 뒤에 이메일 같은 노드를 잇는다.
@@ -238,7 +245,15 @@ action 을 실행한 뒤 응답 작성에서 LLM 에러가 나면 `applied_at` �
 
 ## 구현 위치
 
-구현하면서 적는다.
+- `codebase/backend/src/modules/sop/runner/sop-approval.ts`: 승인 대기의 시작과 종료, 결정 턴. 같은 폴더의 `sop-approval-decision.ts` 가 결정을 반영하고 `sop-approval-id.ts` 가 `approvalRequestId` 를 만든다
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-approval.ts`: 노드가 엔진에 넘기는 승인 요청의 변경
+- `codebase/backend/src/modules/execution-engine/utils/sop-agent-engine.ts`: 턴 저장과 함께 하는 요청의 저장 · 종료, 결정 턴의 입력
+- `codebase/backend/src/modules/execution-engine/execution-engine.service.ts`: 결정 신호의 claim, 유휴 취소, 처음부터 다시 실행할 때의 종료
+- `codebase/backend/src/modules/execution-engine/retry-turn.service.ts`: 재시도로 다시 열기
+- `codebase/backend/src/modules/external-interaction/webchat-idle-reaper.service.ts`: 유휴 회수의 조건
+- `codebase/backend/src/shared/utils/strip-external-only-fields.ts`: 외부로 나가는 값에서 승인 기록을 뺀다
+- `codebase/frontend/src/components/procedure-book/approval-requests-panel.tsx`: 「승인」 탭. 같은 폴더의 `approval-request-card.tsx` 와 `approval-request-dialog.tsx` 가 항목과 확인 대화 상자다
+- `codebase/backend/test/sop-approval-return.e2e-spec.ts`
 
 ## Rationale
 
@@ -326,6 +341,8 @@ action 을 실행한 뒤 응답 작성에서 LLM 에러가 나면 `applied_at` �
 승인까지 몇 시간이 걸리면 조회로 얻은 값이 달라질 수 있다. 그래도 다시 얻지 않는다. 고객이 목록에서 고른 값은 다시 조회하면 어느 행이었는지 알 수 없다. 값이 달라지면 고객의 확정부터 다시 받아야 한다. 대신 실행기가 호출 직전에 소유권과 사전 조회를 다시 확인하고 시한을 제한한다.
 
 기본 24시간은 다음 근무일 안에 답하는 운영을, 상한 72시간은 주말을 낀 경우를 생각한 값이다. 채널 대화의 상태가 남는 7일보다 충분히 짧다. 실제 운영에서 재서 정한 값은 아니다.
+
+입력 대기에 기한을 두지 않는 [규칙](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#규칙) 10 은 그대로다. 승인 시한은 요청 하나의 기한이다. 시한이 지나면 그 요청을 담당자에게 넘기고 실행을 취소하거나 실패시키지 않는다.
 
 ### 기다리는 동안의 취소는 카드로만 받는다
 

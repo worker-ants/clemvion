@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "7ac1e9292cadbae82e1831b0892367b35a69ddd673949a840239afb69bc3672b"
+content_hash: "3306f2042e116d1548bcb78fccb91aee83012e50874ddbd0be15999113a0f600"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "e1977ce75d4a9ea3a304b38bb17b9be981f6f11d3c781be946f77877855b932f"
-etag: "sha256-6989cac98de7580b65f543022c24ed5a2f5fd0e3ac4f87334f0196f75d743015"
+mirror_sha256: "86cc1eaf88c2fc0cadf5a604780eacd94d998d5b5d98dff541b7bf0d05dabf0b"
+etag: "sha256-c6a759566c47dd22876eecdd93edb5ecafa0b12989099d8654156dcfa0ca02c8"
 ---
 ## 개요
 
@@ -94,7 +94,7 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 
 ## 응답 작성
 
-턴마다 응답 작성을 한 번 부른다. 고정 안내만 보내는 턴과 `out_of_scope` 로 끝나는 턴에서는 부르지 않는다. 담당자의 승인을 기다리기 시작한 턴과 담당자가 거절한 턴도 다른 요청 건이 말할 것이 없으면 고정 안내만 보낸다([SOP 승인 요청 「고객에게 보이는 것」](CLE-SOP-APPROVAL.md#고객에게-보이는-것), 미구현). 재료에 있는 사실만 쓰고 고객의 마지막 메시지 언어로 답한다. 재료와 쓰는 규칙은 [응답 작성과 안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md)이 정한다.
+턴마다 응답 작성을 한 번 부른다. 고정 안내만 보내는 턴과 `out_of_scope` 로 끝나는 턴에서는 부르지 않는다. 담당자의 승인을 기다리기 시작한 턴과 담당자가 거절한 턴도 다른 요청 건이 말할 것이 없으면 고정 안내만 보낸다([SOP 승인 요청 「고객에게 보이는 것」](CLE-SOP-APPROVAL.md#고객에게-보이는-것)). 재료에 있는 사실만 쓰고 고객의 마지막 메시지 언어로 답한다. 재료와 쓰는 규칙은 [응답 작성과 안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md)이 정한다.
 
 ### 안내 문서
 
@@ -316,4 +316,3 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 - 본문이 19,966자로 한도(20,000자)에 닿아 「응답 작성」 절을 [응답 작성과 안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md)으로 옮겼다(NERV Task `CLE-T-S56K6B`). 옮긴 절의 결정 근거도 함께 옮기고 결정일은 그대로 두었다.
 - 다른 문서나 코드 주석이 가리키는 제목은 요약과 링크로 남겼다.
 - 기각: 중복 서술만 걷어내는 안. 걷어낼 중복이 적어 다음 개정에서 다시 한도에 닿는다.
-

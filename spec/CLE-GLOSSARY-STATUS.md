@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-STATUS"
 title: "용어 사전 — 상태값과 enum 표기"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "dd598d5deb4804ee5288c66d9b94f66f098d825ba7ae16b4a790a0d3ee400125"
+content_hash: "1def2282473ecadd101b1de43cb7240493ba7d173a2197402d6d45fddf798c0c"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "f5ceebf2b434fb3cf6a01e2155b8f9e1ea1830e96f3b956229f6c5da49f25b68"
-etag: "sha256-c2e19b78aca1c611b4edf51da0e36ae6c031a9c3fce93694146c819bef892634"
+mirror_sha256: "733773c8d23fa627ef55aff605e4390f4cbf4e8694a2b94970a039f6d5185a4a"
+etag: "sha256-f8b79a5167625a93775da8b6d0f6effb690402a6bdacad870396f205d0488002"
 ---
 ## 개요
 
@@ -129,10 +129,10 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 | `ModelConfig.kind` | `chat`, `embedding`, `rerank` | Chat, Embedding, Rerank | 같음 |
 | 에이전트 메모리 `kind` | `fact`, `preference`, `entity` | 사실, 선호, 엔티티 | 사실, 선호, 엔티티(메모리 종류) |
 | 대기 표면 | `form`, `buttons`, `ai_conversation`, `ai_form_render`, `sop_confirmation` | 없음 | 값 그대로. EIA 경로별 `interactionType` 값은 [인터랙션 타입 레지스트리](CLE-IX/CLE-IX-TYPES.md) 가 적는다. |
-| 사용자 입력 기록 `type` | `form_submitted`, `button_click`, `button_continue`, `message_received`, `approval_decided`(미구현) | 폼 제출, 버튼 클릭, 링크 이동, 없음, 없음 | 값 그대로. `ai_form_render` 는 폼 요청이라 이 기록이 아니다. `approval_decided` 는 사용자 입력이 아니라 승인 요청의 결정이나 시한 만료를 반영한 기록이다([SOP 승인 요청 「결정 턴」](CLE-SOP/CLE-SOP-APPROVAL.md#결정-턴)) |
-| 승인 요청 `sop_approval_request.status`(미구현) | `pending`, `approved`, `rejected`, `expired`, `closed` | 승인 대기, 승인, 거절, 시한 만료, 종료 | 같음 |
-| 승인 요청 처리 결과 `sop_approval_request.result`(미구현) | `executed`, `failed`, `unknown`, `not_run`, `not_applied` | 실행됨, 실행 실패, 처리 결과를 확인하지 못함, 실행하지 않음, 실행하지 않고 대화가 끝남 | 같음 |
-| 승인 요청을 닫은 이유 `sop_approval_request.close_reason`(미구현) | `customer_cancelled`, `version_changed`, `session_ended`, `execution_ended` | 없음 | 값 그대로 |
+| 사용자 입력 기록 `type` | `form_submitted`, `button_click`, `button_continue`, `message_received`, `approval_decided` | 폼 제출, 버튼 클릭, 링크 이동, 없음, 없음 | 값 그대로. `ai_form_render` 는 폼 요청이라 이 기록이 아니다. `approval_decided` 는 사용자 입력이 아니라 승인 요청의 결정이나 시한 만료를 반영한 기록이다([SOP 승인 요청 「결정 턴」](CLE-SOP/CLE-SOP-APPROVAL.md#결정-턴)) |
+| 승인 요청 `sop_approval_request.status` | `pending`, `approved`, `rejected`, `expired`, `closed` | 승인 대기, 승인, 거절, 시한 만료, 종료 | 같음 |
+| 승인 요청 처리 결과 `sop_approval_request.result` | `executed`, `failed`, `unknown`, `not_run`, `not_applied` | 실행됨, 실행 실패, 처리 결과를 확인하지 못함, 실행하지 않음, 실행하지 않고 대화가 끝남 | 같음 |
+| 승인 요청을 닫은 이유 `sop_approval_request.close_reason` | `customer_cancelled`, `version_changed`, `session_ended`, `execution_ended` | 없음 | 값 그대로 |
 | 보강함 항목 `sop_inbox_item.status` | `new`, `reviewing`, `resolved`, `dismissed` | 새 항목, 검토 중, 해결, 제외 | 같음 |
 | 보강함 다시 분류 결과 `sop_inbox_item.result` | `procedure_found`, `undecided`, `concept_only`, `none`, `human`, `end`, `failed` | 절차 찾음, 후보 절차가 여럿, 개념만 찾음, 맞는 개념 없음, 상담원 연결, 대화 끝, 판정 실패 | 같음 |
 | 시나리오 실행 `sop_scenario_run.status` | `queued`, `running`, `completed`, `failed`, `cancelled` | 대기 중, 실행 중, 완료, 실패, 취소됨 | 같음 |
@@ -204,4 +204,3 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 결정일: 2026-12-25
 
 NERV Task `CLE-T-H5GAS8` 에서 알림 규칙 화면에 채널 선택과 채널 열이 생겼다. `email` 규칙은 인앱과 이메일로 함께 보낸다([알림 규칙](CLE-OBS/CLE-OBS-NOTIFY-RULES.md)). 그래서 라벨은 「인앱 + 이메일」이다. 본문에서 값을 가리킬 때는 「이메일」로 쓴다.
-

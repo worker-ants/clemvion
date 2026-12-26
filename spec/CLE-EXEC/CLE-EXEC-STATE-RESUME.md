@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-RESUME"
 title: "실행 상태 머신과 대기·재개 — 입력 대기와 재개 상태"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "e036b3db139a961e7da719b697171fec1ded46f65a77165c480e6863cc6ef00e"
+content_hash: "224d60a46a7a2cb9b9eb9f128048d999653273c36a0bbf783a50bcee29e88aee"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "bde740d2b9d3b8eb6ddb2f17a24143e146053eaa9c00fb092ea1f89397e97b9c"
-etag: "sha256-8e2ed8de0278d0d2a21d2b9ccbe174d559b71e40b80c5f6d70048aee75bf0950"
+mirror_sha256: "df42e0938eff889d616be7b2e2640000211ae20f5ac3cf5fb51763d793186657"
+etag: "sha256-443fe24520f1f1698c49dfb40bbd8296b1c9f8c97af6a8cff6031fbc6ebc22c8"
 ---
 ## 개요
 
@@ -60,7 +60,7 @@ stateDiagram-v2
 
 - **입력 대기**: `status: "waiting_for_input"`. `output` 에는 런타임에 계산한 값만 둔다.
 - **첫 턴의 입력이 함께 온 대기**: 핸들러가 재개 상태에 첫 턴의 입력을 함께 돌려주면 엔진은 `waiting_for_input` 으로 전이하지 않는다. 대화 스레드 · 사용자 변수 · 호출 체인을 저장한 뒤 재개 턴 경로로 그 턴을 돌린다. Background 본문에서는 돌리지 않는다. 실행은 `running` 그대로고 크래시 재구동도 재개 턴과 같다. [고객 메시지 이어받기](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)가 쓴다.
-- **재개 출력**: `status: "resumed"`. `output` 은 대기 시점의 런타임 필드를 그대로 두고 `interaction: { type, data, receivedAt }` 를 더한다. `type` 은 `form_submitted`·`button_click`·`button_continue`·`message_received`·`approval_decided`(미구현) 중 하나다. `approval_decided` 는 SOP 승인 요청의 결정이나 시한 만료이고 사용자 메시지로 기록하지 않는다([SOP 승인 요청 「결정 턴」](../CLE-SOP/CLE-SOP-APPROVAL.md#결정-턴)). 타입별 `data` 모양과 적용 노드는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 `interaction.data` 규격이 정한다. AI 대화 노드의 재개 출력이 다른 점(사용자 메시지를 `output.result.messages` 에 더하고 `meta.interactionType` 을 고정한다)은 [노드 출력 규약 4.1](../CLE-NODE/CLE-NODE-OUTPUT.md#41-상태-전이) 에 있다.
+- **재개 출력**: `status: "resumed"`. `output` 은 대기 시점의 런타임 필드를 그대로 두고 `interaction: { type, data, receivedAt }` 를 더한다. `type` 은 `form_submitted`·`button_click`·`button_continue`·`message_received`·`approval_decided` 중 하나다. `approval_decided` 는 SOP 승인 요청의 결정이나 시한 만료이고 사용자 메시지로 기록하지 않는다([SOP 승인 요청 「결정 턴」](../CLE-SOP/CLE-SOP-APPROVAL.md#결정-턴)). 타입별 `data` 모양과 적용 노드는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 `interaction.data` 규격이 정한다. AI 대화 노드의 재개 출력이 다른 점(사용자 메시지를 `output.result.messages` 에 더하고 `meta.interactionType` 을 고정한다)은 [노드 출력 규약 4.1](../CLE-NODE/CLE-NODE-OUTPUT.md#41-상태-전이) 에 있다.
 - **대화 종료**: 멀티턴 LLM 이 종료 조건에 닿으면 `status: "ended"` 와 종료 사유에 따른 `port`, `output: { result }` 또는 `output: { error }` 를 낸다.
 - **단일 턴 AI 에이전트 종료**: 입력 대기 없이 한 번에 끝나는 단일 턴 AI 에이전트도 `status: "ended"` 를 낸다. `port` 는 정상 완료면 `out`, 조건 분기면 그 조건의 포트, LLM 호출 실패 · 도구 정의 크기 예산 초과면 `error` 다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)).
 
@@ -124,7 +124,7 @@ sequenceDiagram
 - **대상 고르기**: 실행 아래 `running` 행 가운데 AI 대화 재개 스냅샷이 정확히 하나일 때만 다시 돌린다. 여럿이거나 그 밖의 `running` 행이 호출 체인(`resume_call_stack` 의 호출 노드)과 맞지 않으면 처음부터 다시 실행한다.
 - **재구성**: 옛 행의 `_resumeCheckpoint` 를 case A 와 같은 방법(위 스키마 버전 · 소비 항목)으로 버전 검사한 뒤 `buildRetryReentryState` 로 새 행의 `_resumeState` 를 만든다. 식별 필드 `nodeExecutionId` 는 새 행의 PK 다. case B 진입 때의 옛 행 마감(`failOrphanRunningNodeExecutions`)은 상태 · 에러 · 종료 시각만 쓰고 출력을 지우지 않으므로 마감 뒤에도 스냅샷을 읽을 수 있다.
 - **턴 다시 돌리기**: 스냅샷의 재개 입력을 그 턴의 입력으로 `processAiResumeTurn` 에 넘긴다. 새 사용자 메시지를 기다리지 않는다. 새 행의 출력은 턴 이전 대기 출력으로 되돌려 둔다(그 턴의 재개가 더한 사용자 메시지와 `output.interaction` 을 뺀다). 그래서 그 메시지가 대화에 두 번 들어가지 않는다.
-- **SOP 에이전트 노드**: 다시 돌린 턴의 입력은 `output.interaction` 의 메시지 · 선택 응답 · 카드 응답 `formData` 를 보통 턴과 같은 규칙으로 runner 입력으로 바꿔 만든다([SOP 턴 처리 — 크래시 재구동](../CLE-SOP/CLE-SOP-TURN-RESIL.md#크래시-재구동)). `approval_decided` 면(미구현) `approvalRequestId` 로 승인 요청을 다시 읽어 만든다. 생성 · 수정 호출은 크래시 전과 같은 실행 키를 쓴다. 이미 나간 호출을 도구 실행기가 다시 보내지 않는다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#실행-키)).
+- **SOP 에이전트 노드**: 다시 돌린 턴의 입력은 `output.interaction` 의 메시지 · 선택 응답 · 카드 응답 `formData` 를 보통 턴과 같은 규칙으로 runner 입력으로 바꿔 만든다([SOP 턴 처리 — 크래시 재구동](../CLE-SOP/CLE-SOP-TURN-RESIL.md#크래시-재구동)). `approval_decided` 면 `approvalRequestId` 로 승인 요청을 다시 읽어 만든다. 생성 · 수정 호출은 크래시 전과 같은 실행 키를 쓴다. 이미 나간 호출을 도구 실행기가 다시 보내지 않는다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#실행-키)).
 - **서브 워크플로 안의 노드**: 호출 체인이 있으면 옛 행만 마감하고 호출 노드(Workflow 노드) 행은 park 중처럼 `running` 으로 둔다. 새 행은 옛 행과 같은 부모 아래에 만들고 case A 의 프레임 재진입으로 합류한다.
 - **되돌아가기**: 스냅샷이나 체크포인트가 없거나 손상됐거나 미래 버전이면 case A 와 달리 `RESUME_INCOMPATIBLE_STATE` 로 끝내지 않고 그 노드를 처음부터 다시 실행한다. 재구동의 기존 동작이다.
 - **다시 크래시할 때**: 옛 행 마감과 새 행 생성은 한 트랜잭션이 아니다. 옛 행을 마감한 뒤 새 행에 재개 스냅샷이 다시 저장되기 전에 서버가 다시 죽으면 다음 재구동은 다시 돌릴 스냅샷을 찾지 못한다. 새 행이 `running` 이고 출력이 없거나 턴 이전 대기 출력뿐인 경우다. 그때는 위 되돌아가기처럼 그 노드를 처음부터 다시 실행한다. 데이터는 깨지지 않고 그 턴의 재료만 잃는다.

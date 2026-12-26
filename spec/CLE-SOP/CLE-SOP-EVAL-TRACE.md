@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE"
 title: "SOP 추적과 평가 — 추적 이벤트"
 type: "design"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "94acf967a11df274d4f6f4b3fdda1bd7dfc9f00c99173ca9a189a2b44c92198f"
+content_hash: "774c956d18e0f4b9b1ac62a6645ef7f15f7638564f3ac1aa4942c15c095b8d60"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "a03b857495a724feeb0e893bea5ecd9bcb0de4e3d1795b2d0ee079899250cafc"
-etag: "sha256-359d0bb56733b061f6cec092d149935cb69c1ffe37aa019aa03fe944c9840423"
+mirror_sha256: "08698e525da643e888bafbaf92e3367b2cbdcf682cfe56b5ca7d481dc4c7eba8"
+etag: "sha256-74d0ebddf4185ab9bca567327ddfebc52ec4f64bdac7cb7202270a2abc571a09"
 ---
 ## 개요
 
@@ -47,7 +47,7 @@ etag: "sha256-359d0bb56733b061f6cec092d149935cb69c1ffe37aa019aa03fe944c9840423"
 | `executionId` | UUID | 실행 |
 | `nodeId` · `nodeExecutionId` | UUID | SOP 노드와 노드 실행. 크래시 재구동으로 노드 실행 행이 바뀌면 그 뒤 턴은 새 행의 ID 를 단다 |
 | `sessionId` | UUID | 대화 ID. 노드가 첫 진입에서 만들고 체크포인트에 실어 재개 · 재시도 뒤에도 그대로 쓴다 |
-| `turnIndex` | 정수 | 턴 번호(1부터). 같은 턴 `turnDebug` 항목의 `turnIndex` 와 같은 값이다. 결정 턴에도 다음 번호를 매긴다([SOP 승인 요청 「턴 번호와 한도」](CLE-SOP-APPROVAL.md#턴-번호와-한도), 미구현) |
+| `turnIndex` | 정수 | 턴 번호(1부터). 같은 턴 `turnDebug` 항목의 `turnIndex` 와 같은 값이다. 결정 턴에도 다음 번호를 매긴다([SOP 승인 요청 「턴 번호와 한도」](CLE-SOP-APPROVAL.md#턴-번호와-한도)) |
 | `caseId` | 문자열 · null | 요청 건. 요청 건이 정해지기 전의 이벤트는 null 이다 |
 | `bookId` · `bookVersion` | UUID · 정수 | 이 판단에 쓴 절차집과 승인 버전 |
 | `at` | ISO 8601 | 이벤트가 생긴 시각(밀리초) |
@@ -71,7 +71,7 @@ etag: "sha256-359d0bb56733b061f6cec092d149935cb69c1ffe37aa019aa03fe944c9840423"
 | `validation` | 검증 한 층을 지날 때 | `layer`(`schema` · `rule` · `semantic`), `target`, `ok`, `reason` |
 | `automation` | 자동화 수준을 정할 때 | `procedureId`, `level`(`auto` · `confirm` · `approve`), `raised`(조건 때문에 수준이 올라갔는가) |
 | `confirm` | 확인 카드를 만들거나 답을 받을 때 | `procedureId`, `actionId`, `version`(카드를 만든 승인 버전), `state`(`requested` · `confirmed` · `cancelled` · `modified` · `stale`) |
-| `approval` (미구현) | 승인 요청을 만들거나 닫거나 그 결정을 반영한 턴의 끝([SOP 승인 요청 「화면」](CLE-SOP-APPROVAL.md#화면)) | `approvalRequestId`, `status`, `closeReason`, `result`(`executed` · `failed` · `unknown` · `not_run` · `not_applied`). 값의 뜻은 [SOP 승인 요청 — 데이터 모델과 API 「상태」](CLE-SOP-APPROVAL-DATA.md#상태)에 있다 |
+| `approval` | 승인 요청을 만들거나 닫거나 그 결정을 반영한 턴의 끝([SOP 승인 요청 「화면」](CLE-SOP-APPROVAL.md#화면)) | `approvalRequestId`, `status`, `closeReason`, `result`(`executed` · `failed` · `unknown` · `not_run` · `not_applied`). 값의 뜻은 [SOP 승인 요청 — 데이터 모델과 API 「상태」](CLE-SOP-APPROVAL-DATA.md#상태)에 있다 |
 | `lock` | 잠금을 걸거나 기다리거나 풀 때 | `op`(`acquire` · `wait` · `release`), `key`(`{ classId, value }` 잠금 클래스 ID 와 값), `holder`(`wait` 일 때 잠금을 가진 요청 건) |
 | `tool_call` | 실행기 호출이 끝났을 때 | [도구 호출](CLE-SOP-EVAL-TRACE-FIELDS.md#도구-호출)의 필드 |
 | `llm` | LLM 호출이 끝났을 때 | [LLM 호출](CLE-SOP-EVAL-TRACE-FIELDS.md#llm-호출)의 필드 |
@@ -81,18 +81,18 @@ etag: "sha256-359d0bb56733b061f6cec092d149935cb69c1ffe37aa019aa03fe944c9840423"
 | `error` | 에러를 만났을 때 | `scope`(`llm` · `runner`), `kind`, `message`, `retryable` |
 | `reply` | 고객에게 보낼 응답을 만든 뒤 | `text`, `placeholder`(SOP 골든셋 재생에서 기록이 없어 자리표시를 썼는가). 응답을 작성하지 않는 `out_of_scope` 턴에는 남기지 않는다 |
 | `unmatched` | 턴 끝에 고객 메시지를 받은 개념 · 절차가 없을 때([판정](CLE-SOP-EVAL-TRACE-FIELDS.md#받지-못한-발화)) | `kind`(`concept` · `procedure`) |
-| `turn_end` | 턴이 끝날 때 | `reason`(턴 결과. 승인 대기로 끝나면 `awaiting_approval`(미구현)), `timings`([턴 소요 시간](CLE-SOP-EVAL-TRACE-FIELDS.md#턴-소요-시간)) |
+| `turn_end` | 턴이 끝날 때 | `reason`(턴 결과. 승인 대기로 끝나면 `awaiting_approval`), `timings`([턴 소요 시간](CLE-SOP-EVAL-TRACE-FIELDS.md#턴-소요-시간)) |
 | `node_end` | 노드가 끝날 때(출력 포트로 나가거나 엔진이 재개 턴 에러로 노드 실행을 `failed` 로 마감할 때) | `port`, `handoffReason`, `cases[]`(`caseId`, `status`), `turns` |
 
-- `case.status` 는 [요청 건 상태](CLE-SOP-TURN-CASE.md#상태) 열한 가지다. 진행 중 상태는 `pending` · `active` · `asking` · `awaiting_choice` · `awaiting_confirm` · `awaiting_approval`(미구현) · `blocked_on_lock` · `idle` 이고 끝난 상태는 `done` · `cancelled` · `handed_off` 다.
-- `node_end.cases[]` 는 노드 출력과 같은 상태를 싣는다. `idle` 은 `done` 으로 바뀌어 있다. 처리 넘김이면 할 일이 남은 요청 건은 `handed_off` 다. `user_ended` · `max_turns` · `error` 면 진행 중 상태가 그대로 온다. 담당자의 승인을 기다리는 요청 건이 있으면 `max_turns` 대신 처리 넘김으로 끝난다([SOP 승인 요청 「턴 번호와 한도」](CLE-SOP-APPROVAL.md#턴-번호와-한도), 미구현). `out_of_scope` 는 진행 중인 요청 건이 없을 때만 나가므로 끝난 상태만 온다.
-- `version.cases[].rules[]` 는 [승인 버전 이행](CLE-SOP-TURN-CASE.md#승인-버전-이행-0단계)의 경우 표를 따른다. `revalidate`(필요 값 규격이 바뀜), `reselect`(절차가 없어지거나 진입할 수 없음), `recompute_card`(확인 카드가 남았거나 담당자의 승인을 기다림. 뒤의 경우는 미구현), `rebuild_choice`(선택지가 남음)다.
+- `case.status` 는 [요청 건 상태](CLE-SOP-TURN-CASE.md#상태) 열한 가지다. 진행 중 상태는 `pending` · `active` · `asking` · `awaiting_choice` · `awaiting_confirm` · `awaiting_approval` · `blocked_on_lock` · `idle` 이고 끝난 상태는 `done` · `cancelled` · `handed_off` 다.
+- `node_end.cases[]` 는 노드 출력과 같은 상태를 싣는다. `idle` 은 `done` 으로 바뀌어 있다. 처리 넘김이면 할 일이 남은 요청 건은 `handed_off` 다. `user_ended` · `max_turns` · `error` 면 진행 중 상태가 그대로 온다. 담당자의 승인을 기다리는 요청 건이 있으면 `max_turns` 대신 처리 넘김으로 끝난다([SOP 승인 요청 「턴 번호와 한도」](CLE-SOP-APPROVAL.md#턴-번호와-한도)). `out_of_scope` 는 진행 중인 요청 건이 없을 때만 나가므로 끝난 상태만 온다.
+- `version.cases[].rules[]` 는 [승인 버전 이행](CLE-SOP-TURN-CASE.md#승인-버전-이행-0단계)의 경우 표를 따른다. `revalidate`(필요 값 규격이 바뀜), `reselect`(절차가 없어지거나 진입할 수 없음), `recompute_card`(확인 카드가 남았거나 담당자의 승인을 기다림), `rebuild_choice`(선택지가 남음)다.
 - `concept.narrowFailed` 가 있으면 그 메시지로는 「해당 없음」처럼 요청 건을 새로 열지 않는다. `candidates.narrowFailed` 가 있으면 그 요청 건은 절차를 고르지 않는다(`selected` null, `method` `none`). 지금 절차가 없으면 무엇을 원하는지 되묻고 있으면 묻지 않고 기다린다.
 - `candidates.method` 의 `resolved` 는 묻기 전에 미확정 조건을 풀어 후보가 하나만 남은 경우다. 절차 사이의 우선순위로 고르는 방법은 없다.
 - 스키마 계층의 `validation` 은 획득 단계에서는 떨어졌을 때만 남긴다. 통과한 값은 `acquire` 에 `ok: true` 로 남는다. [확인 카드에서 고친 값](CLE-SOP-TURN-HITL-CARD.md#카드-응답)에는 `acquire` 가 없으므로 통과해도 `validation` 을 남긴다([근거](CLE-SOP-TURN-HITL-CARD.md#카드에서-고친-값도-검증-이벤트를-남긴다)).
 - `confirm` 의 `modified` 는 결정이 아니다. 고객이 값을 고치면 같은 카드의 `requested` 가 다시 온다. `stale` 은 요청 건 · 보류 action · 승인 버전이 맞지 않아 실행하지 않은 응답이다.
-- 담당자의 승인을 기다리는 동안 온 카드 응답도 같은 값을 쓴다([SOP 승인 요청 「고객의 취소와 버전 변경」](CLE-SOP-APPROVAL.md#고객의-취소와-버전-변경), 미구현). 받아들인 취소는 `cancelled` 다. 이미 결정된 뒤의 취소와 다시 보낸 확정 · 수정은 `stale` 이다.
-- 승인 수준(`approve`)도 고객의 확인 카드를 먼저 거친다. 고객이 확정한 턴에 `handoff`(`approval_required`)가 온다. 승인 대기를 켠 노드에서는 그 턴에 `handoff` 대신 `approval` 이 온다([SOP 승인 요청 「승인 대기」](CLE-SOP-APPROVAL.md#승인-대기), 미구현). 결정 턴에는 `confirm` 없이 `approval` 이 온다.
+- 담당자의 승인을 기다리는 동안 온 카드 응답도 같은 값을 쓴다([SOP 승인 요청 「고객의 취소와 버전 변경」](CLE-SOP-APPROVAL.md#고객의-취소와-버전-변경)). 받아들인 취소는 `cancelled` 다. 이미 결정된 뒤의 취소와 다시 보낸 확정 · 수정은 `stale` 이다.
+- 승인 수준(`approve`)도 고객의 확인 카드를 먼저 거친다. 고객이 확정한 턴에 `handoff`(`approval_required`)가 온다. 승인 대기를 켠 노드에서는 그 턴에 `handoff` 대신 `approval` 이 온다([SOP 승인 요청 「승인 대기」](CLE-SOP-APPROVAL.md#승인-대기)). 결정 턴에는 `confirm` 없이 `approval` 이 온다.
 - `lock.key` 는 같은 값이라도 잠금 클래스가 다르면 다른 잠금이다.
 - `error` 는 runner 가 LLM 호출 실패에 `scope: llm` 으로 남기고, runner 예외와 재개 턴 에러는 노드가 `scope: runner` 로 남긴다. 도구 실패는 실행기가 예외 대신 실패 결과로 돌려주므로([SOP 도구 실행기 — 호출 인터페이스 「결과」](CLE-SOP-TOOL-IFACE.md#결과)) `tool_call` 에만 남는다.
 - 턴 처리의 넘김 결과에는 넘김을 일으킨 요청 건의 `pendingAction` 하나만 있고 다른 요청 건의 보류 action 은 `cases` 안에 있다. `handoff.heldActions[]` 는 둘을 모아 한 배열로 싣는다. 보류 action 이 없는 요청 건은 넣지 않는다.
@@ -115,7 +115,7 @@ etag: "sha256-359d0bb56733b061f6cec092d149935cb69c1ffe37aa019aa03fe944c9840423"
 
 | 이벤트 | 싣는 값 |
 | --- | --- |
-| `turn_start` | 고객 메시지 본문, 확인 카드 응답의 결정과 고친 값, 담당자의 결정(미구현), 트리거가 넘긴 고객 식별(`identity`)과 runner 가 쓴 회원 ID(`principal`) |
+| `turn_start` | 고객 메시지 본문, 확인 카드 응답의 결정과 고친 값, 담당자의 결정, 트리거가 넘긴 고객 식별(`identity`)과 runner 가 쓴 회원 ID(`principal`) |
 | `acquire` | 받거나 거부한 값과 보여 준 후보 값. [내부용 값](CLE-SOP-TURN-VALID-ACCESS.md#llm-에-넘기는-데이터)은 싣지 않는다 |
 | `tool_call` | 인자 값. 내부용 값도 싣는다 |
 | `handoff` | 보류한 action 의 인자 값. 내부용 값도 싣는다 |
@@ -135,7 +135,7 @@ runner 는 단계 경계에서 이벤트를 추적 포트로 낸다. 노드는 �
 
 | 턴이 끝나는 방식 | 추적 이벤트와 `turnDebug` 저장 |
 | --- | --- |
-| 입력 대기에 들어감(다음 메시지 · 확인 카드 · 선택지 · 담당자의 결정(미구현)을 기다림) | 재개 체크포인트와 같은 트랜잭션 |
+| 입력 대기에 들어감(다음 메시지 · 확인 카드 · 선택지 · 담당자의 결정을 기다림) | 재개 체크포인트와 같은 트랜잭션 |
 | 출력 포트로 나감(`completed` · `handoff` · `user_ended` · `max_turns` · `out_of_scope`) | 마지막 노드 출력과 같은 트랜잭션 |
 | 재개 턴 에러(엔진이 노드 실행과 실행을 `failed` 로 마감) | 엔진이 실패한 노드 실행과 에러 출력을 저장하는 트랜잭션([재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#마감-순서), [출력 케이스](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#출력-케이스)) |
 | 실행이 먼저 종결됨(실행 중지 · 실행 시간 한도 · 안전 종료) | 턴 끝 저장이 반영되지 않는다([시간 한도와 취소](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소)) |

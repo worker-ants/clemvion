@@ -2,21 +2,21 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 26
+version: 27
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043", "REQ-SOPNODE-044", "REQ-SOPNODE-045", "REQ-SOPNODE-046", "REQ-SOPNODE-047", "REQ-SOPNODE-048", "REQ-SOPNODE-049", "REQ-SOPNODE-050", "REQ-SOPNODE-051", "REQ-SOPNODE-052", "REQ-SOPNODE-053", "REQ-SOPNODE-054"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "c5727d65b402d8dca5fa4201b79222cb5b55e164c0dbe3e431925984e83caa41"
+content_hash: "f8470cd9fab5a3f60d53be6f02e1788c0833f43138544f6a4edcfaae75d2b6e7"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "a8f28a6f6a250a14a182dbd2bfbabccf8f8769bf60552d3c11f062873738f3fc"
-etag: "sha256-b5fe05b995a12054b1f082a3671a8ee6b88b8d6fbcf75033966e6cb19310e3b0"
+mirror_sha256: "aa747264478fdde0577a2878565251fce36a4b5718fe22d9cdec2b5a251d33d6"
+etag: "sha256-f9ba3f29b0c9cc4af67b2ae9b70f527788dc15211e9c02233ae947ed16ebdfca"
 ---
-> 구현 상태: 부분 구현(승인 요청은 미구현)
+> 구현 상태: 구현됨
 
 ## 개요
 
@@ -75,7 +75,7 @@ flowchart TD
 
 ## 설정 요약
 
-필드 · 검증 · 화면 · 포트는 [설정과 포트](CLE-NODE-SOP-CONFIG.md)가 정한다. 노드 설정은 절차집 · 서비스 유형별 연결 · 이름표별 워크플로우 · 지식 저장소와 점수 하한 · 판단용과 응답 작성용 모델 설정 · 한도 셋 · 켜고 끄는 설정 둘(범위 밖 문의 넘기기 `outOfScopePort`, 고객 메시지 이어받기 `carryOverMessage`) · 승인 처리 설정 셋(미구현)이다. 켜고 끄는 설정은 둘 다 기본값이 꺼짐이고 승인 처리의 기본값은 넘기기다. 절차집 버전과 고객 식별을 고르는 필드는 없다([고객 식별](#고객-식별)).
+필드 · 검증 · 화면 · 포트는 [설정과 포트](CLE-NODE-SOP-CONFIG.md)가 정한다. 노드 설정은 절차집 · 서비스 유형별 연결 · 이름표별 워크플로우 · 지식 저장소와 점수 하한 · 판단용과 응답 작성용 모델 설정 · 한도 셋 · 켜고 끄는 설정 둘(범위 밖 문의 넘기기 `outOfScopePort`, 고객 메시지 이어받기 `carryOverMessage`) · 승인 처리 설정 셋이다. 켜고 끄는 설정은 둘 다 기본값이 꺼짐이고 승인 처리의 기본값은 넘기기다. 절차집 버전과 고객 식별을 고르는 필드는 없다([고객 식별](#고객-식별)).
 
 ## 고객 식별
 
@@ -299,4 +299,3 @@ flowchart TD
 - 본문이 한도(20,000자)에 닿아서 파일마다 그 동작을 정하는 하위 문서에 적는다. 이 문서에는 노드 등록 · 팔레트 · 사용자 가이드만 둔다.
 - 경로는 `codebase/` 부터 모두 적는다. 빌드 가드 `spec-impl-locations` 가 전체 경로만 확인한다.
 - 기각: 새 하위 문서에 파일 목록만 모으는 안. 동작을 고칠 때 문서 둘을 함께 고쳐야 한다.
-

@@ -2,19 +2,19 @@
 id: "CLE-EIA-FLOW"
 title: "External Interaction API — 처리 흐름과 한도"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA"]
 area: "CLE-IX"
-content_hash: "fef714855d6e44db76b80c9a944f6f101a81e8f275c07850e8d91d78ad6a0bea"
+content_hash: "c2810b9e4f77725e85ab49f51703093acf59017211d4331692037fad48928089"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "763c3f2bce170c480619bb35705c93986aac47fe0f250621c339098f0ed5fdf8"
-etag: "sha256-192529a0ff45bcf3e78386f46da0d0249bd929ff7e992cca595f0627fd5e1f96"
+mirror_sha256: "c2713ae3713f243fccc07220275bed1d9e9e0b3ddb700933d6719345c544ed40"
+etag: "sha256-2423d22f1a48bc61de5dc642a74057ead08a9e6085d066843f58cf872bd01ec0"
 ---
 ## 개요
 
@@ -127,7 +127,7 @@ sequenceDiagram
 - 동작: BullMQ 반복 작업(`webchat-idle-reaper`, 분 단위, 전역 한 번)이 대상을 찾아 엔진 `markWebChatIdleTimeout` 으로 조건부 UPDATE(`cancelled`, `cancelledBy='timeout'`, `error.code='WEBCHAT_IDLE_TIMEOUT'`)하고 `revokeAllForExecution` 을 부른다.
 - 회수는 소프트 종료다. 행을 지우지 않고 `cancelled` 로 바꾼 뒤 토큰을 일괄 폐기한다. 이력과 상태 조회(`GET /api/external/executions/:id`)는 남는다.
 - 범위는 공개 웹훅이 시작했고 실행 토큰 행이 있는 실행뿐이다. 인증 설정이 연결된 트리거의 실행은 대상이 아니다. 토큰 행이 없는 실행도 대상이 아니다. 트리거 단위 토큰을 쓰는 실행, 채팅 채널 실행, 인터랙션을 켜지 않은 웹훅 실행이 여기 든다. 노드 설정에는 입력 대기 기한이 없고([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#규칙) 규칙 10) 이 회수는 노드 설정과 관계없다.
-- 담당자의 결정을 기다리는 승인 요청이 있거나 결정 · 시한 만료를 아직 반영하지 않은 실행은 뺀다(미구현). 고객이 더 입력할 수 없어도 담당자의 결정으로 실행이 이어진다. 반영한 뒤에는 그 실행의 가장 늦은 `applied_at` 뒤로도 유예 시간이 지나야 회수한다. 규칙은 [SOP 승인 요청 「실행 유지」](../CLE-SOP/CLE-SOP-APPROVAL.md#실행-유지) 가 정한다.
+- 담당자의 결정을 기다리는 승인 요청이 있거나 결정 · 시한 만료를 아직 반영하지 않은 실행은 뺀다. 고객이 더 입력할 수 없어도 담당자의 결정으로 실행이 이어진다. 반영한 뒤에는 그 실행의 가장 늦은 `applied_at` 뒤로도 유예 시간이 지나야 회수한다. 규칙은 [SOP 승인 요청 「실행 유지」](../CLE-SOP/CLE-SOP-APPROVAL.md#실행-유지) 가 정한다.
 - 웹채팅 위젯의 재로드 `401` 도 이 규칙(만료 뒤 갱신 불가)을 따른다. 위젯 쪽 처리는 [웹채팅 인증과 세션](../CLE-WEBCHAT/CLE-WEBCHAT-SESSION.md) 이 정한다.
 
 실행 엔진이 입력 대기 실행을 기한 없이 보존한다는 불변식은 [장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md) 가 정한다. 이 회수는 그 불변식이 보호하는 "곧 올 입력을 기다리는" 경우와 겹치지 않는다.
@@ -177,8 +177,7 @@ EIA 컨트롤러는 워크스페이스 JWT(`access-token` scheme) 대신 별도 
 
 - 판정 신호는 토큰 영구 만료다. 일괄 유휴 타이머는 쓰지 않는다. "N일 동안 조용하면 종료" 같은 엔진 전역 정리는 며칠 뒤 입력이 올 정당한 대기를 잘못 끝낼 위험이 있다([장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md) 의 무기한 보존). 인증 설정이 없는 웹채팅 위젯의 토큰은 만료 뒤 갱신할 수 없으므로 "발급한 토큰이 모두 만료됨" 은 익명 사용자가 그 실행을 영원히 이을 수 없다는 증명이다. 회수 대상과 불변식의 보호 대상이 겹치지 않으므로 보호를 약하게 만들지 않는다.
 - 판정과 범위는 2026-10-17 에 지금 코드(`WebChatIdleReaperService`)에 맞춰 바로잡았다. 이 회수는 토큰 만료를 증거로 삼으므로 토큰 행이 없는 실행은 회수할 증거가 없어 뺀다.
-- 2026-12-26 에 승인을 기다리는 실행을 회수 대상에서 빼기로 했다(미구현). 토큰 만료는 고객이 실행을 이을 수 없다는 증명일 뿐이고 담당자의 결정은 토큰 없이 들어온다. 근거는 [SOP 승인 요청 「승인을 기다리는 실행은 회수하지 않는다」](../CLE-SOP/CLE-SOP-APPROVAL.md#승인을-기다리는-실행은-회수하지-않는다) 에 있다.
+- 2026-12-26 에 승인을 기다리는 실행을 회수 대상에서 빼기로 했다. 토큰 만료는 고객이 실행을 이을 수 없다는 증명일 뿐이고 담당자의 결정은 토큰 없이 들어온다. 근거는 [SOP 승인 요청 「승인을 기다리는 실행은 회수하지 않는다」](../CLE-SOP/CLE-SOP-APPROVAL.md#승인을-기다리는-실행은-회수하지-않는다) 에 있다.
 - `cancelledBy` 닫힌 union 을 넓히지 않는다. 입력 대기 회수도 시간 한도 초과라 큐 대기 초과와 같은 `cancelledBy='timeout'` 을 쓰고, 새 `error.code='WEBCHAT_IDLE_TIMEOUT'` 으로만 나눈다(선례: `'system'`+`RESUME_*`, `'timeout'`+`EXECUTION_QUEUE_WAIT_TIMEOUT`). 코드 prefix 를 `CHANNEL_` 대신 `WEBCHAT_` 으로 둔 것은 범위에서 뺀 [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md) 모듈과 이름이 헷갈리지 않게 하려는 것이다.
 - 메커니즘은 새 구조를 만들지 않고 종료 토큰 정리 작업의 형제로 둔다. [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) 의 전이표가 `waiting_for_input → cancelled` 사유로 "타임아웃" 을 이미 예약해 두었고, 이 회수가 그 사유의 첫 구현이다. EIA 층은 이미 종료 토큰 정리 작업(BullMQ 반복·실행 토큰 테이블·전역 한 번)을 운영하므로, 회수 작업은 같은 층·같은 데이터·같은 패턴의 형제다. 헷갈리지 않게 서비스·큐 이름만 나눈다. 따라서 실행 엔진의 "새 주기 스캐너 도입 안 함" 원칙(작업이 있는 RUNNING·대기 중 실행 복구 범위)과 관계없다. park 는 BullMQ 작업이 아예 없어 엔진 복구 대상이 아니다.
 - 기각한 대안: 실행마다 지연 작업을 두고 토큰을 갱신할 때마다 다시 예약해 만료+유예 시점에 터뜨리는 안. 대기 실행(잠재적으로 수백만)마다 지연 작업을 추적해야 하고, 갱신마다 다시 예약하는 비용이 들며, 작업 없는 park 설계를 뒤집는다. 실행 토큰 테이블을 그대로 쓰는 전역 정리 한 번이 더 단순하고 싸다.
-

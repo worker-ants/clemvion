@@ -2,19 +2,19 @@
 id: "CLE-PLAT-QUEUE"
 title: "비동기 큐와 Redis 키 목록"
 type: "design"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT"
 ancestors: ["CLE-VISION", "CLE-PLAT"]
 area: "CLE-PLAT"
-content_hash: "1a54e13306cbca55c0c81494936b337cafe465e70b6f0880353f569f18e0042c"
+content_hash: "71abe1965f55a43bc456b4b88e1a355de06a184fb668046ef71a7226339b82f2"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "2e8e093a1ed1e988f1e5ffc313027eddd505657feb8d95fadc3e35111e2c0679"
-etag: "sha256-39a980da14198cb5b69c371dab5e1e9ca1d97ac59e4217d70cacbed4d6e52d5b"
+mirror_sha256: "a873facafc62e7495e0f69380c7dcfb3732e11927986132874e553bdc97816a2"
+etag: "sha256-0a8012e58c25037edce85baa2920664e7bd4f8fdc9b9f058e55fb5c631a85a5e"
 ---
 > 구현 상태: 구현됨 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -29,12 +29,12 @@ etag: "sha256-39a980da14198cb5b69c371dab5e1e9ca1d97ac59e4217d70cacbed4d6e52d5b"
 
 ## BullMQ 큐 목록
 
-현재 등록된 BullMQ 큐는 22개다. "반복 작업" 은 BullMQ job scheduler(`upsertJobScheduler`)로 주기 실행하는 내부 작업이다. 사용자가 만드는 스케줄과 다르다.
+현재 등록된 BullMQ 큐는 23개다. "반복 작업" 은 BullMQ job scheduler(`upsertJobScheduler`)로 주기 실행하는 내부 작업이다. 사용자가 만드는 스케줄과 다르다.
 
 | 큐 | 등록 모듈 | 생산자 | 소비자 | 작업 단위 | 상세 |
 | --- | --- | --- | --- | --- | --- |
 | `execution-run` | `execution-engine.module.ts` | `ExecutionEngineService.execute` (실행 행을 `pending` 으로 저장한 뒤 넣는다) | `ExecutionRunProcessor` (work-stealing, `runExecutionFromQueue`) | 실행의 첫 세그먼트(시작부터 첫 입력 대기나 종료까지). 시작 큐 | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) |
-| `execution-continuation` | `execution-engine.module.ts` | `ContinuationBusService.publish` (WebSocket 게이트웨이·REST 컨트롤러 경유) | `ContinuationExecutionProcessor` | 사용자 입력(폼·버튼·AI 메시지)이나 SOP 승인 요청의 결정(미구현)으로 이어지는 재개 세그먼트. 재개 큐 | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) · [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) |
+| `execution-continuation` | `execution-engine.module.ts` | `ContinuationBusService.publish` (WebSocket 게이트웨이·REST 컨트롤러 경유) | `ContinuationExecutionProcessor` | 사용자 입력(폼·버튼·AI 메시지)이나 SOP 승인 요청의 결정으로 이어지는 재개 세그먼트. 재개 큐 | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) · [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) |
 | `background-execution` | `execution-engine.module.ts` | `ExecutionEngineService.scheduleBackgroundBody` | `BackgroundExecutionProcessor` | Background 노드의 본문 흐름 | [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) |
 | `sop-scenario-run` | `sop-scenarios.module.ts` | `SopScenarioRunService` (편집자가 절차집 화면에서 실행을 누를 때) | `SopScenarioRunProcessor` (동시 처리 2) | 시나리오 실행 1건. 시나리오를 차례로 돌린다. 재시도하지 않는다 | [SOP 시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md#시나리오-실행) |
 | `sop-authoring-run` | `sop-authoring.module.ts` | `SopAuthoringRunService` (편집자가 규정 문서로 제안을 요청할 때) | `SopAuthoringRunProcessor` (동시 처리 2) | 작성 실행 1건. 재시도하지 않는다 | [SOP 작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md#작성-실행) |
@@ -55,8 +55,7 @@ etag: "sha256-39a980da14198cb5b69c371dab5e1e9ca1d97ac59e4217d70cacbed4d6e52d5b"
 | `notification-secret-rotator` | `triggers.module.ts` | `NotificationSecretRotatorService` (매시간 반복 작업). 회전 유예가 끝난 알림 서명 시크릿을 승격하는 스케줄러다. 알림 서명 시크릿(`wsk_*`)을 발급해 저장하는 `NotificationSigningSecretService` 와 다르다 | 같은 서비스 (`@Processor`) | `notification_secret_v2` 의 24시간 유예 뒤 승격 | [EIA 데이터와 흐름](../CLE-IX/CLE-EIA-DATA.md) |
 | `terminal-revoke-reconcile` | `external-interaction.module.ts` | `TerminalRevokeReconcilerService` (매분 반복 작업 `* * * * *`) | 같은 서비스 (`@Processor`, 동시 처리 1) | 종료된 실행에 남은 인터랙션 토큰을 훑어 폐기한다. 최소 1회 폐기를 보강한다(EIA-RL-06) | [External Interaction API](../CLE-IX/CLE-EIA.md) |
 | `webchat-idle-reaper` | `external-interaction.module.ts` | `WebChatIdleReaperService` (매분 반복 작업 `* * * * *`) | 같은 서비스 (`@Processor`, 동시 처리 1) | 웹채팅 위젯 유휴 실행 회수. 공개 웹훅(`auth_config_id IS NULL`)이 시작한 입력 대기 실행 가운데 실행 토큰 행이 하나 이상 있고 가장 늦은 `execution_token.exp_at` 뒤로 유예 시간(`WEBCHAT_IDLE_REAP_GRACE_MS`)이 지난 실행을 `cancelled`(`WEBCHAT_IDLE_TIMEOUT`)로 회수하고 토큰을 폐기한다. 토큰 행이 없는 실행은 대상이 아니다. 버려진 위젯 세션의 마지막 안전장치다(EIA-RL-07) | [External Interaction API](../CLE-IX/CLE-EIA.md) · [EIA 데이터와 흐름](../CLE-IX/CLE-EIA-DATA.md) |
-
-**예정 큐(미구현)**: `sop-approval-reconcile` 은 SOP 승인 요청을 정리하는 매분 반복 작업(`* * * * *`, 동시 처리 1)의 큐다. 시한이 지난 요청을 만료시키고 실행이 끝났는데 남은 요청을 닫는다. 반영하지 않은 결정이나 만료의 재개 신호를 `execution-continuation` 에 다시 넣고 보내지 못한 알림을 보낸다([SOP 승인 요청 — 데이터 모델과 API 「정리 작업」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#정리-작업)). 구현할 때 위 표와 `MONITORED_QUEUES`(group `system`)에 올린다.
+| `sop-approval-reconcile` | `sop-approval.module.ts` | `SopApprovalReconcileService` (매분 반복 작업 `* * * * *`) | 같은 서비스 (`@Processor`, 동시 처리 1) | SOP 승인 요청 정리. 시한이 지난 요청을 만료시키고 실행이 끝났는데 남은 요청을 닫는다. 반영하지 않은 결정이나 만료의 재개 신호를 `execution-continuation` 에 다시 넣고 보내지 못한 알림을 보낸다 | [SOP 승인 요청 — 데이터 모델과 API 「정리 작업」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#정리-작업) |
 
 모니터링 레지스트리 `MONITORED_QUEUES` 는 이 표를 기준으로 삼는다. 현재 구현은 레지스트리에 `agent-memory-extraction` 이 빠져 있다([시스템 상태](../CLE-OBS/CLE-OBS-STATUS.md)).
 
@@ -204,4 +203,3 @@ BullMQ 내부 키(`bull:<queue>:*`)는 Redis 키지만 라이브러리가 이름
 - 기각: 외부 패키지(`@nest-lab/throttler-storage-redis` 등)를 쓴다. 새 의존성을 심사하는 부담이 커서 사람이 뺐다(2026-11-20).
 
 250ms 상한과 실패 뒤 5초 대기의 근거는 [HTTP API 규약 — 요청 빈도 제한](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한) 의 「저장소」 에 있다.
-

@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행"
 type: "design"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "45d68790778302d91d16790643bdb0142c1caeb24f8c87d6f9059450a3981689"
+content_hash: "850b363816683cddf76ea9360ed0ecdc1f6dc6c6b5433d22b291b229f377aec5"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "f4023058bc3476ee2d759c26a55b339dfea90ac4d23f53cfce40bf6ac9167df5"
-etag: "sha256-7e0ff9133f52dc297a7a2af2c4583ac9a76dd95e6d95b8a11e355e046d880a69"
+mirror_sha256: "e9ed54832a6efbc80fc565b2790988c0aaed07590a247ec070684c78effb715b"
+etag: "sha256-6d0f8fe8e9789158970fbd1774ec11a7e110923e4bb542cd4287fc3840ea1e15"
 ---
 ## 개요
 
@@ -67,7 +67,7 @@ sequenceDiagram
 
 ## 턴 처리
 
-고객 입력으로 재개되면 아래 순서로 턴 하나를 처리한다. 승인 요청의 결정이나 만료를 반영하는 턴([SOP 승인 요청 「결정 턴」](../CLE-SOP/CLE-SOP-APPROVAL.md#결정-턴), 미구현)도 순서가 같다.
+고객 입력으로 재개되면 아래 순서로 턴 하나를 처리한다. 승인 요청의 결정이나 만료를 반영하는 턴([SOP 승인 요청 「결정 턴」](../CLE-SOP/CLE-SOP-APPROVAL.md#결정-턴))도 순서가 같다.
 
 1. 재개 체크포인트에서 상태를 꺼낸다. `sopStateVersion` 을 읽을 수 없으면 턴을 돌리지 않고 엔진의 재개 정리를 따른다. 실행은 `cancelled`, 노드 실행은 `failed` 로 끝나고 `error` 포트로 가지 않는다([실행 상태 머신 — Rationale](../CLE-EXEC/CLE-EXEC-STATE.md#rationale), [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) 규칙 22).
 2. 재개 입력을 runner 입력으로 바꾼다. 규칙은 아래 표다.
@@ -75,9 +75,9 @@ sequenceDiagram
 4. 엔진이 넘긴 `principal` · `identity` · `outOfScopePortConnected` 를 받는다([턴 맥락](#턴-맥락)).
 5. 턴 맥락을 만들어 `runTurn` 을 한 번 부른다.
 6. 턴 결과를 대기나 포트로 옮긴다([턴 결과와 포트](CLE-NODE-SOP.md#턴-결과와-포트)). 고객 입력과 응답을 대화 스레드에 쌓는다. 이어받은 첫 턴과 결정 턴은 응답만 쌓고 `out_of_scope` 턴은 고객 입력만 쌓는다.
-7. 새 상태를 재개 체크포인트로 남긴다. 그 턴의 추적 이벤트와 LLM 호출 기록(`meta.turnDebug`)도 함께 저장한다. 입력 대기면 대기 출력과, 포트로 나가면 마지막 노드 출력과, 턴 에러면 엔진이 노드 실행을 `failed` 로 마감하는 저장과 같은 트랜잭션이다([저장 시점](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-시점)). 턴 결과의 `approvals`(새 승인 요청과 반영 결과)도 이 트랜잭션에 넣는다(미구현). 턴 에러면 반영 결과만 넣는다.
+7. 새 상태를 재개 체크포인트로 남긴다. 그 턴의 추적 이벤트와 LLM 호출 기록(`meta.turnDebug`)도 함께 저장한다. 입력 대기면 대기 출력과, 포트로 나가면 마지막 노드 출력과, 턴 에러면 엔진이 노드 실행을 `failed` 로 마감하는 저장과 같은 트랜잭션이다([저장 시점](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-시점)). 턴 결과의 `approvals`(새 승인 요청과 반영 결과)도 이 트랜잭션에 넣는다. 턴 에러면 반영 결과만 넣는다.
 
-- 대화 종료와 턴 에러를 포함해 노드가 끝나는 저장에서는 남은 승인 요청도 닫는다([SOP 승인 요청 「남은 요청 닫기」](../CLE-SOP/CLE-SOP-APPROVAL.md#남은-요청-닫기), 미구현).
+- 대화 종료와 턴 에러를 포함해 노드가 끝나는 저장에서는 남은 승인 요청도 닫는다([SOP 승인 요청 「남은 요청 닫기」](../CLE-SOP/CLE-SOP-APPROVAL.md#남은-요청-닫기)).
 - 턴 중간에는 추적 이벤트도 LLM 호출 기록도 저장하지 않는다. 그래서 프로세스가 죽어 끝나지 못한 턴(크래시)에는 둘 다 남지 않는다. 생성 · 수정 호출의 시작 기록은 실행기가 따로 커밋하므로 남는다([호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call)).
 - 실행이 종결된 뒤 끝난 턴도 7단계 저장이 종결 가드에 막혀 둘 다 남지 않는다. 호출 기록(`sop_tool_call`)과 `llm_usage_log` 는 남는다([시간 한도와 취소](#시간-한도와-취소)).
 
@@ -86,7 +86,7 @@ sequenceDiagram
 | 메시지(`submit_message`) | `{ kind: 'message', text }` |
 | 메시지가 보여 준 선택지 문구 하나와 같다 | `{ kind: 'choice', caseId, procedureId }`. [선택지](CLE-NODE-SOP-CARD.md#선택지) |
 | 확인 카드 응답(`submit_form`) | `{ kind: 'confirmation', caseId, actionId, version, decision, changes? }`. 값은 모두 응답의 `formData` 에서 옮긴다 |
-| 승인 요청의 결정 · 만료(`sop_approval`, 미구현) | `{ kind: 'approval', approvalRequestId, decision, customerMessage? }`. 큐 메시지에는 `approvalRequestId` 만 있고 나머지는 노드가 승인 요청 행에서 읽는다 |
+| 승인 요청의 결정 · 만료(`sop_approval`) | `{ kind: 'approval', approvalRequestId, decision, customerMessage? }`. 큐 메시지에는 `approvalRequestId` 만 있고 나머지는 노드가 승인 요청 행에서 읽는다 |
 | 대화 종료(`end_conversation`) | runner 를 부르지 않고 `user_ended` 포트로 끝낸다. 진행 중인 요청 건은 상태를 그대로 내보낸다. 추적에는 노드가 `node_end` 이벤트 하나만 남기고 마지막 노드 출력과 같은 트랜잭션으로 저장한다. LLM 호출 기록은 늘지 않는다 |
 
 최신 승인 버전을 읽고 이전 버전에서 넘어오는 일은 runner 가 한다([요청 건과 절차 진행](../CLE-SOP/CLE-SOP-TURN-CASE.md#승인-버전-이행-0단계)). 노드는 3단계 확인에만 최신 승인 버전을 읽는다.
@@ -107,9 +107,9 @@ sequenceDiagram
 | `limits` | 노드 설정 셋(`maxTransitionsPerTurn` · `maxTurns` · `toolTimeoutSec`)과 서버 설정 여덟(`SOP_MAX_LLM_CALLS_PER_TURN` · `SOP_MAX_LLM_CALLS_PER_SESSION` · `SOP_MAX_REENTRIES` · `SOP_MAX_REASKS` · `SOP_MAX_ACTIVE_CASES` · `SOP_CANDIDATE_CLASSIFY_LIMIT` · `SOP_RELATION_MAX_HOPS` · `SOP_HISTORY_MESSAGES`. [서버 설정의 값](../CLE-SOP/CLE-SOP-TURN-RESIL.md#서버-설정의-값)) |
 | `outOfScopeAllowed` | `outOfScopePort` 설정이 켜져 있고 `out_of_scope` 포트에 연결선이 있으면 true. 연결 여부는 엔진이 첫 진입 · 재개 · 마지막 턴 재시도 때마다 노드가 든 워크플로우의 그래프에서 보고 `outOfScopePortConnected` 필드로 넘긴다. 서브 워크플로우 안의 노드도 같다 |
 | 모델 | 판단용 설정 · 모델, 응답 작성용 설정 · 모델. 응답 작성용이 비면 판단용 |
-| 승인 처리(미구현) | 승인 처리 설정 셋([SOP 승인 요청 「노드 설정」](../CLE-SOP/CLE-SOP-APPROVAL.md#노드-설정)) |
+| 승인 처리 | 승인 처리 설정 셋([SOP 승인 요청 「노드 설정」](../CLE-SOP/CLE-SOP-APPROVAL.md#노드-설정)) |
 
-runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적, 미구현인 승인 요청)는 노드 모듈이 만들어 넘긴다([모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#모듈-경계)).
+runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적 · 승인 요청)는 노드 모듈이 만들어 넘긴다([모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#모듈-경계)).
 
 `principal` 과 `identity` 는 엔진이 실행 입력의 최상위 `identity`([웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md))로 만든다.
 
@@ -149,8 +149,8 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적, 미구현�
 
 ## 재시도
 
-- 턴이 재시도할 수 있는 에러로 끝나면 턴 전 상태와 그 턴의 입력을 `_retryState` 로 남긴다. 결정 턴이면 고객 메시지 대신 `approval: { approvalRequestId }` 를 둔다(미구현). AI 에이전트 노드와 같은 규칙이다([AI 에이전트 노드 출력 — 멀티턴](CLE-NODE-AGENT-OUTPUT-MULTI.md)).
-- `execution.retry_last_turn` 이 오면 그 상태와 입력으로 턴을 다시 돌린다. 대화가 끝날 때 닫은 승인 요청은 턴이 돌기 전에 다시 연다([SOP 승인 요청 「재시도로 다시 열기」](../CLE-SOP/CLE-SOP-APPROVAL.md#재시도로-다시-열기), 미구현). `_retryState` 의 만료 시각이 지났거나 이미 썼으면 `RETRY_STATE_NOT_FOUND` 다. 만료 시각은 [WS 명령](../CLE-API/CLE-API-WS-EVENTS-COMMANDS.md)의 TTL 을 따른다.
+- 턴이 재시도할 수 있는 에러로 끝나면 턴 전 상태와 그 턴의 입력을 `_retryState` 로 남긴다. 결정 턴이면 고객 메시지 대신 `approval: { approvalRequestId }` 를 둔다. AI 에이전트 노드와 같은 규칙이다([AI 에이전트 노드 출력 — 멀티턴](CLE-NODE-AGENT-OUTPUT-MULTI.md)).
+- `execution.retry_last_turn` 이 오면 그 상태와 입력으로 턴을 다시 돌린다. 대화가 끝날 때 닫은 승인 요청은 턴이 돌기 전에 다시 연다([SOP 승인 요청 「재시도로 다시 열기」](../CLE-SOP/CLE-SOP-APPROVAL.md#재시도로-다시-열기)). `_retryState` 의 만료 시각이 지났거나 이미 썼으면 `RETRY_STATE_NOT_FOUND` 다. 만료 시각은 [WS 명령](../CLE-API/CLE-API-WS-EVENTS-COMMANDS.md)의 TTL 을 따른다.
 - 다시 돌린 턴의 생성 · 수정 호출은 같은 실행 키를 쓴다. 중복 실행은 실행기가 막는다([실행 키](../CLE-SOP/CLE-SOP-TURN-RESIL.md#실행-키)).
 
 ## 에러 코드
@@ -287,7 +287,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적, 미구현�
 결정일: 2026-12-03
 
 - 실행 엔진은 노드 출력을 대기 지점, 포트 출력, 턴 에러의 실패 마감에서만 쓴다. 같은 트랜잭션이면 체크포인트 · 노드 출력 · 추적이 서로 어긋나지 않는다.
-- runner 는 DB 를 쓰지 않는다. 턴 중간 저장을 하려면 runner 포트가 저장소에 닿아야 한다.
+- runner 는 추적을 저장하지 않는다. 턴 중간에 저장하려면 추적 포트가 저장소에 닿아야 한다.
 - 끊긴 턴의 기록이 남지 않는 대가가 있다. 상태를 바꾸는 호출이 두 번 나가지 않게 하는 일은 실행기의 호출 기록이 따로 맡는다.
 - 기각: 이벤트마다 바로 저장하는 안. 크래시 재구동이 그 턴을 처음부터 다시 돌리면 같은 이벤트가 두 번 남는다.
 
@@ -324,4 +324,3 @@ SOP 재개 턴은 AI 노드의 멀티턴 재개와 같이 다룬다. 엔진이 �
 - 기각: 핸들러가 triggerData 에서 `identity` 를 읽는 안. 핸들러가 요청 원문 전체에 닿고 다른 노드도 같은 길을 쓰게 된다.
 - 2026-12-17: 추적용 `identity` 도 같은 길로 넘긴다([표현식 변수](../CLE-WF/CLE-WF-EXPR-VARS.md#sop-노드의-identity-도-엔진이-넘긴다)).
 - 2026-12-26: `out_of_scope` 포트의 연결 여부(`outOfScopePortConnected`)와 재귀 깊이(`recursionDepth`)도 엔진이 넘긴다. 고객 요청과 상관없는 값이라 위 원칙은 그대로다. 필드 분류는 [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md#필드-분류)에 있다.
-

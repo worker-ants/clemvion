@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-RESIL"
 title: "SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "04258fcabac1d8ce588141965ea058558b2ff001e66102853fc3fd2a45bfef8e"
+content_hash: "2cb5995152c16d5b695d0c19fa3ee3ffcad1e6068ad2297992d4f80ace17331a"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "6fec0d31ec70311d808a1a1f6ab5293cd1071a56f0ea95db267082c70ef64b3a"
-etag: "sha256-67313df8da5d2bc5726a2ca9604b088d094700472b6d7a6d50f12577d0e21bbd"
+mirror_sha256: "70d65718bf88c0a0b3e9c08d897b9212db82b66e0b094055d8632b60ec4eadc3"
+etag: "sha256-3dc39e874183c153a3220614b051b31a5073577e3bcfeff7d08c9be283f4b44a"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-67313df8da5d2bc5726a2ca9604b088d094700472b6d7a6d50f12577d0e21bbd"
 
 runner 는 NestJS 에 기대지 않는 모듈이다. 상태를 저장하지 않고 턴 함수의 반환값으로 돌려준다. 저장과 직렬화는 노드와 실행 엔진이 맡는다.
 
-승인 대기(`awaiting_approval`)와 결정 턴은 노드에서 승인 대기를 켰을 때만 쓴다. 규칙은 [SOP 승인 요청](CLE-SOP-APPROVAL.md)이 정하고 아직 구현하지 않았다.
+승인 대기(`awaiting_approval`)와 결정 턴은 노드에서 승인 대기를 켰을 때만 쓴다. 규칙은 [SOP 승인 요청](CLE-SOP-APPROVAL.md)이 정한다.
 
 ## 한도
 
@@ -133,7 +133,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 | `lastVersion` | 마지막 턴에 쓴 승인 버전 |
 | `cases` | 요청 건 목록. 값 · 출처 · 보류 action · 실행 기록 포함. 상태에 `awaiting_approval` 을 더해도 상태 형식 버전은 올리지 않고 배포 순서로 막는다([배포](CLE-SOP-APPROVAL.md#배포)) |
 | `locks` | 세션이 가진 잠금 |
-| `counters` | 턴 수 · 세션 LLM 호출 수 · 결정 턴 수(`approvalTurns`, 미구현) |
+| `counters` | 턴 수 · 세션 LLM 호출 수 · 결정 턴 수(`approvalTurns`) |
 | `history` | 대화 기록. 최근 `SOP_HISTORY_MESSAGES` 개 |
 | `pendingInput` | 지금 기다리는 입력의 종류. 메시지 · 확인 카드 · 선택지. 턴 결과가 승인 대기면 확인 카드다 |
 | `outOfScopeMessage?` | 되물은 [범위 밖 문의](CLE-SOP-TURN-CASE.md#범위-밖-문의)의 원문. 없는 체크포인트는 되물은 적이 없는 것으로 읽는다. 선택 필드라 상태 형식 버전을 올리지 않는다 |
@@ -175,7 +175,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 | 시작함 · 결과 모름 | `unknown_outcome`(`SOP_TOOL_ALREADY_STARTED`) | [결과 검증](CLE-SOP-TURN-HITL.md#결과-검증-7단계)의 반응표대로 다룬다 |
 | 실행되지 않음 | 같은 키로 다시 보낸다 | 보통 결과로 받는다 |
 
-- 스냅샷이 없거나 재구동이 다시 돌릴 대상으로 고르지 않으면 노드가 처음부터 다시 시작한다. 이때 요청 건은 남지 않고 승인 요청은 그 전에 [닫는다](CLE-SOP-APPROVAL.md#남은-요청-닫기)(미구현). 대상을 고르는 조건은 실행 영역이 정한다.
+- 스냅샷이 없거나 재구동이 다시 돌릴 대상으로 고르지 않으면 노드가 처음부터 다시 시작한다. 이때 요청 건은 남지 않고 승인 요청은 그 전에 [닫는다](CLE-SOP-APPROVAL.md#남은-요청-닫기). 대상을 고르는 조건은 실행 영역이 정한다.
 
 ### 실행 키
 
@@ -210,7 +210,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 | `SessionRepository` | 없음 | 상태를 노드에 돌려준다 |
 | `SessionLease` | 없음 | 실행 엔진의 세그먼트 직렬화 |
 | `KnowledgeStore` | 없음 | 2단계 |
-| 없음 | 승인 요청 포트(미구현) | 승인 요청을 조건부로 닫거나 실행 시작을 표시하고 같은 ID 의 행을 읽는다. 결정은 노드가 읽어 입력으로 넘긴다 |
+| 없음 | 승인 요청 포트 | 승인 요청을 조건부로 닫거나 실행 시작을 표시하고 같은 ID 의 행을 읽는다. 결정은 노드가 읽어 입력으로 넘긴다 |
 | (시계) | `Clock` | 서버 시각. 재생에서는 기록한 시각 |
 
 - runner 는 포트 밖의 것을 부르지 않는다. DB · 큐 · NestJS 서비스에 직접 닿지 않는다.
@@ -226,7 +226,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 | 메시지 | `{ kind: 'message', text }` |
 | 확인 카드 응답 | `{ kind: 'confirmation', caseId, actionId, version, decision, changes? }` |
 | 선택 응답 | `{ kind: 'choice', caseId, procedureId }` |
-| 담당자의 결정(미구현) | `{ kind: 'approval', approvalRequestId, decision, customerMessage? }`. `decision` 은 `approved` · `rejected` · `expired` 다 |
+| 담당자의 결정 | `{ kind: 'approval', approvalRequestId, decision, customerMessage? }`. `decision` 은 `approved` · `rejected` · `expired` 다 |
 
 - 채널의 대화 종료 명령은 노드가 받아 runner 를 부르지 않고 `user_ended` 로 끝낸다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)).
 - `outcome` 은 턴 결과다. 종류와 우선순위는 부모 문서의 [턴 결과](CLE-SOP-TURN.md#턴-결과)에 있다.
@@ -240,7 +240,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 | `handoff` | `handoff` 턴의 [넘김 결과](CLE-SOP-TURN-HITL.md#넘김-결과). 다른 턴이면 null. 노드가 `handoff` 포트 출력으로 바꾼다 |
 | `error` | `error` 턴의 제공자 에러 `{ kind, retryAfterMs? }`. 다른 턴이면 null. `kind` 는 [에러 분류](CLE-SOP-TURN-LLM.md#제공자-에러)다. `retryAfterMs` 는 `rate_limit` 이고 제공자가 대기 시간을 알렸을 때만 있는 밀리초 값이고 runner 는 이 값을 해석하지 않는다. 노드가 에러 코드와 `retryAfterSec` 으로 바꾼다([에러 코드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드), [노드 출력 「에러」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#case-에러)) |
 | `timings` | 턴 소요 시간. 모양은 [추적 이벤트 필드 「턴 소요 시간」](CLE-SOP-EVAL-TRACE-FIELDS.md#턴-소요-시간)이고 `turn_end` 이벤트에 실린 값과 같다. 노드는 `turnDebug` 항목의 턴 시간으로 쓴다 |
-| `approvals`(미구현) | 새 승인 요청 `requested[]` 와 반영한 결과 `settled[]`. `error` 턴이면 노드는 `settled[]` 만 저장한다 |
+| `approvals` | 새 승인 요청 `requested[]` 와 반영한 결과 `settled[]`. `error` 턴이면 노드는 `settled[]` 만 저장한다 |
 
 ### 턴 맥락
 
@@ -254,7 +254,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 | identity | [`turn_start` 추적](CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)에만 싣는다. 권한 판단에는 쓰지 않는다. 엔진이 넘긴 실행 입력의 `identity` 사본으로 검증 실패의 `reason` 까지 그대로다. 없거나 모양이 맞지 않으면 null 이다([턴 맥락](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)) |
 | connections | 실행기에 넘기는 연결 맵 |
 | knowledgeBase | 실행기에 넘기는 지식 저장소와 점수 하한. 고르지 않았으면 null |
-| 승인 처리 설정(미구현) | 승인 수준을 확정한 뒤 넘길지 기다릴지. 없으면 넘긴다([SOP 승인 요청 「노드 설정」](CLE-SOP-APPROVAL.md#노드-설정)) |
+| 승인 처리 설정 | 승인 수준을 확정한 뒤 넘길지 기다릴지. 없으면 넘긴다([SOP 승인 요청 「노드 설정」](CLE-SOP-APPROVAL.md#노드-설정)) |
 | limits | 위 한도표의 노드 설정 셋과 [서버 설정](#서버-설정의-값) 여덟 개 |
 
 ### 직렬화
@@ -385,4 +385,3 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 - 기각: 응답 작성에서 닿은 한도를 처리 중에 닿은 한도와 똑같이 다루는 안(턴당 한도는 늘 `limit` 넘김, 세션 한도는 늘 `max_turns`). 위 둘째 · 셋째 이유로 받지 않는다. 세션 한도에서는 넘김 결과가 있는데 `max_turns` 포트로 나가는 모순도 생긴다.
 - 기각: 넘김 사유를 `limit` 으로 바꾸고 원래 사유를 `detail` 에 남기는 안. Switch 노드는 사유로 나눠 받으므로 갈래가 바뀌는 것은 같다.
 - 기각: 모두 끝남 · `user_ended` 에 쓸 고정 안내를 새로 만드는 안. 세션 한도 안내는 다음 할 일을 넣지 않아 노드를 끝내는 턴에 그대로 맞는다. 새 문구는 문체 규칙의 예외 범위까지 고쳐야 한다.
-
