@@ -20,7 +20,7 @@ export type OpFailureInput = Omit<OpFailure, 'kind'>;
 /**
  * 이메일 · 웹훅([CLE-NODE-INT-COMMON-OPS-MSG]) · MCP 도구([CLE-NODE-INT-COMMON-OPS-MCP]) 호출의 공통 단계. 순서는
  * `validate` → `attach` → `send` 이고 어기면 프로그래밍 오류로 던진다. 셋 다 늘 쓰기이고 통합을 받은 뒤의 결과는 활동
- * 로그에 한 줄 남긴다.
+ * 로그에 한 줄 남긴다. 취소와 MCP 도구를 부르기 전에 걸린 호출자 시한은 남기지 않는다.
  */
 export abstract class MessageOpCall<
   R extends OpResponse = OpResponse,

@@ -11,6 +11,7 @@ import {
   ServerCapabilities,
   ServerInfo,
 } from './mcp-client.service';
+import { MCP_LIST_TIMEOUT_MS } from './mcp-limits';
 import {
   GENERIC_CONNECT_FAILURE_MESSAGE,
   GENERIC_LIST_FAILURE_MESSAGE,
@@ -54,8 +55,6 @@ export type McpFailureCode =
   | 'MCP_LIST_FAILED'
   | 'MCP_TIMEOUT';
 
-const LIST_TIMEOUT_MS = Number(process.env.MCP_LIST_TIMEOUT_MS) || 10_000;
-
 /**
  * Performs a one-shot connect → optional tools/list probe against an MCP
  * server, then disconnects. Any error along the way is normalized to the
@@ -94,7 +93,7 @@ export class McpTestConnectionService {
         try {
           const list = await withTimeout(
             session.listTools(),
-            LIST_TIMEOUT_MS,
+            MCP_LIST_TIMEOUT_MS,
             'tools/list',
           );
           toolCount = list.tools.length;

@@ -597,6 +597,7 @@ export class McpListedToolDto {
 
 /** MCP 도구 목록 */
 export class McpToolListDto {
+  /** 서버가 알린 도구 목록 */
   @ApiProperty({ type: [McpListedToolDto] })
   items: McpListedToolDto[];
 

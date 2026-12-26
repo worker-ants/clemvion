@@ -588,7 +588,7 @@ export class IntegrationsController {
   @Get(':id/mcp-tools')
   @Roles('editor')
   @ApiOperation({
-    summary: 'MCP 도구 목록',
+    summary: 'MCP 도구 목록 조회',
     description:
       '저장된 MCP 통합의 서버에 연결해 도구 목록을 읽습니다. 도구는 부르지 않습니다. 분당 20회로 제한됩니다.',
   })

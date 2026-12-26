@@ -263,7 +263,11 @@ describe('POST /integrations/:id/test — 와이어 계약 (HTTP)', () => {
       );
       const res = await get();
       expect(res.status).toBe(502);
-      expect(res.body.error.code).toBe('MCP_LIST_FAILED');
+      // 5xx 의 문구는 전역 필터가 공통 문구로 바꾼다. 화면은 `code` 로 안내 문구를 고른다.
+      expect(res.body.error).toMatchObject({
+        code: 'MCP_LIST_FAILED',
+        message: 'An unexpected error occurred. Please try again later.',
+      });
       expect(JSON.stringify(res.body)).not.toMatch(/db-7|mcp\.example\.com/);
     });
   });

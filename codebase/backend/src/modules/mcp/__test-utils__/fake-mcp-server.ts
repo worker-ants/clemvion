@@ -163,6 +163,18 @@ export async function startFakeMcpServer(
   };
 }
 
+/** `method` 의 메시지가 올 때까지 기다리고 받은 수를 돌려준다. */
+export async function waitForMessages(
+  server: FakeMcpServer,
+  method: string,
+): Promise<number> {
+  const until = Date.now() + 1_000;
+  while (server.received(method).length === 0 && Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  return server.received(method).length;
+}
+
 /** 연결이 모두 닫힐 때까지 기다리고 남은 수를 돌려준다. */
 export async function waitForNoConnections(
   server: FakeMcpServer,

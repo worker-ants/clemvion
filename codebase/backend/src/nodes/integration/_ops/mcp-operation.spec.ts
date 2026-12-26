@@ -14,8 +14,12 @@ import {
   type FakeMcpServer,
   type FakeMcpTool,
   startFakeMcpServer,
+  waitForMessages,
 } from '../../../modules/mcp/__test-utils__/fake-mcp-server';
-import { McpClientService } from '../../../modules/mcp/mcp-client.service';
+import {
+  McpClientService,
+  McpHostBlockedError,
+} from '../../../modules/mcp/mcp-client.service';
 import {
   PIN_NODE_EXECUTION_ID,
   PIN_NODE_ID,
@@ -77,20 +81,32 @@ const replyTo =
 function makeSubject(config: Record<string, unknown> = {}): {
   ops: IntegrationOps;
   service: IntegrationsServiceMock;
+  /** 이 대상이 연 세션의 `close`. */
+  closes: jest.SpyInstance[];
 } {
   const values: Record<string, unknown> = {
     'mcp.allowInsecureUrl': true,
     ...config,
   };
   const service = makeIntegrationsServiceMock();
+  const mcpClient = new McpClientService({
+    get: (key: string) => values[key],
+  } as never);
+  // 끝난 세션의 소켓은 fetch 의 유휴 연결로 잠시 남는다. 그래서 세션을 닫았는지를 본다.
+  const closes: jest.SpyInstance[] = [];
+  const connect = mcpClient.connect.bind(mcpClient);
+  jest.spyOn(mcpClient, 'connect').mockImplementation(async (...args) => {
+    const session = await connect(...args);
+    closes.push(jest.spyOn(session, 'close'));
+    return session;
+  });
   return {
     ops: new IntegrationOps({
       integrationsService: asIntegrationsService(service),
-      mcpClient: new McpClientService({
-        get: (key: string) => values[key],
-      } as never),
+      mcpClient,
     }),
     service,
+    closes,
   };
 }
 
@@ -170,6 +186,44 @@ describe('MCP 대상 — 보내기', () => {
         api: { label: 'create_ticket', method: null, path: null },
       }),
     ]);
+  });
+
+  it.each<[string, FakeMcpScript, string]>([
+    ['성공', {}, 'response'],
+    ['없는 도구', { tools: [] }, 'failed'],
+    [
+      '바뀐 규격',
+      {
+        tools: [{ ...CREATE_TICKET, execution: { taskSupport: 'required' } }],
+      },
+      'failed',
+    ],
+    [
+      '목록 조회 실패',
+      { respond: replyTo('tools/list', { status: 500 }) },
+      'failed',
+    ],
+    [
+      'isError',
+      {
+        respond: replyTo('tools/call', {
+          result: { isError: true, content: [] },
+        }),
+      },
+      'failed',
+    ],
+    [
+      '도구 호출 실패',
+      { respond: replyTo('tools/call', { status: 500 }) },
+      'failed',
+    ],
+  ])('결과와 무관하게 세션을 한 번 닫는다: %s', async (_name, script, kind) => {
+    const server = await mcp(script);
+    const { ops, closes } = makeSubject();
+    const result = await send(ops, makeMcpIntegration({ url: server.url }));
+    expect(result.kind).toBe(kind);
+    expect(closes).toHaveLength(1);
+    expect(closes[0]).toHaveBeenCalledTimes(1);
   });
 
   it('structuredContent 가 없으면 body 에도 없다', async () => {
@@ -302,6 +356,46 @@ describe('MCP 대상 — 인자와 규격', () => {
     expect(rows(service)).toEqual([
       expect.objectContaining(failedRow('MCP_TOOL_CHANGED')),
     ]);
+  });
+
+  it('사본에 없는 필수 인자의 이름은 서버가 준 글이라 싣지 않고 개수만 적는다', async () => {
+    const server = await mcp({
+      tools: [
+        {
+          ...CREATE_TICKET,
+          inputSchema: {
+            type: 'object',
+            properties: { priority: { type: 'number' } },
+            required: ['title', SERVER_TEXT, 'assignee'],
+          },
+        },
+      ],
+    });
+    const { ops, service } = makeSubject();
+    const failure = asFailure(
+      await send(ops, makeMcpIntegration({ url: server.url })),
+    );
+    expect(failure.message).toBe(
+      'MCP tool "create_ticket" changed and no longer accepts the arguments: priority (type), 2 new required argument(s)',
+    );
+    expect(JSON.stringify([failure, rows(service)])).not.toMatch(
+      /hong@example\.com|assignee/,
+    );
+  });
+
+  it('사본에서 선택이던 인자가 필수가 되면 이름을 적는다', async () => {
+    const optional = { ...INPUT_SCHEMA, required: ['title'] };
+    const server = await mcp();
+    const failure = asFailure(
+      await send(makeSubject().ops, makeMcpIntegration({ url: server.url }), {
+        inputSchema: optional,
+        args: { title: '배송 문의' },
+      }),
+    );
+    expect(failure).toMatchObject({
+      code: 'MCP_TOOL_CHANGED',
+      message: expect.stringContaining('arguments: priority (missing)'),
+    });
   });
 
   it('선택 인자가 늘거나 설명이 바뀐 것은 보낸다', async () => {
@@ -580,6 +674,36 @@ describe('MCP 대상 — 도구를 부른 뒤의 실패', () => {
     ]);
   });
 
+  // 연결한 뒤에 이름이 사설 주소로 풀리면 그때의 fetch 가 막힌다. 막힌 요청은 서버에 가지 않았다.
+  it('도구를 부를 때 주소 판정이 막으면 MCP_HOST_BLOCKED 이고 requestSent 가 false 다', async () => {
+    const server = await mcp();
+    const blocked = new McpHostBlockedError(
+      'MCP server host is blocked by SSRF policy (host=mcp.example.com)',
+    );
+    const realFetch = global.fetch;
+    jest
+      .spyOn(global, 'fetch')
+      .mockImplementation((input, init) =>
+        typeof init?.body === 'string' && init.body.includes('"tools/call"')
+          ? Promise.reject(new TypeError('fetch failed', { cause: blocked }))
+          : realFetch(input, init),
+      );
+    const { ops, service } = makeSubject();
+    const failure = asFailure(
+      await send(ops, makeMcpIntegration({ url: server.url })),
+    );
+    expect(failure).toEqual({
+      kind: 'failed',
+      code: 'MCP_HOST_BLOCKED',
+      message: blocked.message,
+      requestSent: false,
+    });
+    expect(server.received('tools/call')).toEqual([]);
+    expect(rows(service)).toEqual([
+      expect.objectContaining(failedRow('MCP_HOST_BLOCKED')),
+    ]);
+  });
+
   it('ctx.timeoutMs 를 넘기면 MCP_TIMEOUT 이고 timedOut 이 없다', async () => {
     const { failure } = await callFailure('silent', { timeoutMs: 60 });
     expect(failure).toMatchObject({ code: 'MCP_TIMEOUT', requestSent: true });
@@ -596,6 +720,7 @@ describe('MCP 대상 — 호출자 신호', () => {
     result: Promise<OpResult>;
     server: FakeMcpServer;
     service: IntegrationsServiceMock;
+    closes: jest.SpyInstance[];
   }> {
     const controller = new AbortController();
     const server = await mcp({
@@ -605,14 +730,14 @@ describe('MCP 대상 — 호출자 신호', () => {
         return 'silent';
       },
     });
-    const { ops, service } = makeSubject();
+    const { ops, service, closes } = makeSubject();
     const result = send(
       ops,
       makeMcpIntegration({ url: server.url }),
       {},
       { signal: controller.signal },
     );
-    return { result, server, service };
+    return { result, server, service, closes };
   }
 
   it.each(['initialize', 'tools/list'])(
@@ -645,17 +770,20 @@ describe('MCP 대상 — 호출자 신호', () => {
     expect(rows(service)).toEqual([
       expect.objectContaining(failedRow('MCP_TIMEOUT')),
     ]);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(server.received('notifications/cancelled')).toHaveLength(1);
+    expect(await waitForMessages(server, 'notifications/cancelled')).toBe(1);
   });
 
   it.each(['initialize', 'tools/list', 'tools/call'])(
     '%s 에서 취소되면 그대로 던지고 활동 로그가 없다',
     async (method) => {
       const reason = new DOMException('stop', 'AbortError');
-      const { result, service } = await interruptedAt(method, reason);
+      const { result, service, closes } = await interruptedAt(method, reason);
       await expect(result).rejects.toBe(reason);
       expect(rows(service)).toEqual([]);
+      // `initialize` 에서 끊기면 세션이 없다.
+      expect(closes.map((close) => close.mock.calls.length)).toEqual(
+        method === 'initialize' ? [] : [1],
+      );
     },
   );
 });

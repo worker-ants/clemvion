@@ -9,7 +9,8 @@ import {
   startFakeMcpServer,
   waitForNoConnections,
 } from './__test-utils__/fake-mcp-server';
-import { McpClientService } from './mcp-client.service';
+import { McpClientService, type McpRequestOptions } from './mcp-client.service';
+import { MCP_CALL_TIMEOUT_MS, MCP_LIST_TIMEOUT_MS } from './mcp-limits';
 import {
   MCP_MAX_LISTED_TOOLS,
   McpToolListService,
@@ -231,6 +232,42 @@ describe('McpToolListService', () => {
       });
       expect(result).toMatchObject({ ok: false, code: 'MCP_TIMEOUT' });
       expect(await waitForNoConnections(server)).toBe(0);
+    });
+
+    it('쪽마다 한도 안에 답해도 전체 한도에서 끊고 세션을 닫는다', async () => {
+      jest.useFakeTimers();
+      try {
+        const close = jest.fn().mockResolvedValue(undefined);
+        let pages = 0;
+        // 쪽 하나에 9초씩 걸리는 서버. 쪽 한도(10초)에는 걸리지 않는다.
+        const listToolsPage = jest.fn(
+          (_params: unknown, { signal }: McpRequestOptions) =>
+            new Promise((resolve, reject) => {
+              const timer = setTimeout(
+                () => resolve({ tools: [], nextCursor: String(++pages) }),
+                MCP_LIST_TIMEOUT_MS - 1_000,
+              );
+              signal?.addEventListener('abort', () => {
+                clearTimeout(timer);
+                reject(signal.reason as Error);
+              });
+            }),
+        );
+        const client = {
+          connect: jest.fn().mockResolvedValue({ listToolsPage, close }),
+        };
+        const pending = new McpToolListService(client as never).list('none', {
+          url: 'https://mcp.example.com',
+        });
+        await jest.advanceTimersByTimeAsync(MCP_CALL_TIMEOUT_MS - 1);
+        expect(close).not.toHaveBeenCalled();
+        await jest.advanceTimersByTimeAsync(1);
+        expect(await pending).toMatchObject({ ok: false, code: 'MCP_TIMEOUT' });
+        expect(listToolsPage).toHaveBeenCalledTimes(4);
+        expect(close).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it.each([

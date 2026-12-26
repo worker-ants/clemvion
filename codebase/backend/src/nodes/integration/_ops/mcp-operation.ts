@@ -11,6 +11,7 @@ import { MCP_ERROR_CODES } from '../../../modules/mcp/mcp-error-codes.js';
 import {
   type McpArgumentIssue,
   checkMcpArguments,
+  readMcpInputShape,
 } from '../../../modules/mcp/mcp-input-schema.js';
 import { MCP_CALL_TIMEOUT_MS } from '../../../modules/mcp/mcp-limits.js';
 import { readMcpToolPages } from '../../../modules/mcp/mcp-tool-pages.js';
@@ -181,7 +182,7 @@ export class McpOperationCall extends MessageOpCall {
     if (issues.length > 0) {
       return {
         code: MCP_ERROR_CODES.TOOL_CHANGED,
-        message: `MCP tool "${name}" changed and no longer accepts the arguments: ${describeIssues(issues)}`,
+        message: `MCP tool "${name}" changed and no longer accepts the arguments: ${describeChange(issues, this.target)}`,
         requestSent: false,
       };
     }
@@ -221,6 +222,25 @@ function invalidInputOf(issues: readonly McpArgumentIssue[]): OpInvalidInput {
   return missing.length > 0
     ? { missing }
     : { violation: describeIssues(issues) };
+}
+
+/** 사본에도 인자에도 없는 이름은 서버가 준 글이다. 그런 필수 인자는 이름 대신 개수만 적는다. */
+function describeChange(
+  issues: readonly McpArgumentIssue[],
+  { args, inputSchema }: McpOpTarget,
+): string {
+  const { properties, required } = readMcpInputShape(inputSchema);
+  const known = issues.filter(
+    ({ name }) =>
+      Object.hasOwn(args, name) ||
+      properties.has(name) ||
+      required.includes(name),
+  );
+  const added = issues.length - known.length;
+  return [
+    ...(known.length > 0 ? [describeIssues(known)] : []),
+    ...(added > 0 ? [`${added} new required argument(s)`] : []),
+  ].join(', ');
 }
 
 /** 인자 이름과 까닭만 적는다. 값은 싣지 않는다. */
