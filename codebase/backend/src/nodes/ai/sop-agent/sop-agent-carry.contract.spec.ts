@@ -14,6 +14,12 @@ import { carryOverOf } from './sop-agent-carry';
 
 const INQUIRY = '신발을 반품하고 싶어요';
 const SELF = 'sop-self';
+/** `refund` 조건 포트로 나가게 하는 모델의 도구 호출 */
+const REFUND_CONDITION_CALL = {
+  id: 'tc-1',
+  name: 'cond_refund',
+  arguments: '{}',
+};
 
 type Json = Record<string, unknown>;
 
@@ -80,7 +86,7 @@ describe('carryOverOf 실제 노드의 출력', () => {
     )) as unknown as Json;
     for (const [index, text] of texts.entries()) {
       if (index < texts.length - 1) answer('답');
-      else answer('', [{ id: 'tc-1', name: 'cond_refund', arguments: '{}' }]);
+      else answer('', [REFUND_CONDITION_CALL]);
       // 엔진은 대기에 들어갈 때 노드 설정 원본을 재개 상태에도 넣는다.
       output = (await handler.processMultiTurnMessage(text, {
         rawConfig: agentConfig,
@@ -153,15 +159,14 @@ describe('carryOverOf 실제 노드의 출력', () => {
     });
   });
 
-  it('단일 턴 AI 에이전트가 조건 포트로 나가면 프롬프트를 이어받지 않는다', async () => {
-    for (const mode of ['single_turn', undefined]) {
-      shared = makeExecutionContext({ variables: { __workspaceId: 'ws-1' } });
-      answer('', [{ id: 'tc-1', name: 'cond_refund', arguments: '{}' }]);
-      const config = {
-        ...AGENT_CONFIG,
-        ...(mode ? { mode } : {}),
-        userPrompt: INQUIRY,
-      };
+  it.each([
+    ['single_turn 이면', { mode: 'single_turn' }],
+    ['없으면', {}],
+  ])(
+    '단일 턴 AI 에이전트(mode 가 %s)가 조건 포트로 나가면 프롬프트를 이어받지 않는다',
+    async (_name, modeConfig) => {
+      answer('', [REFUND_CONDITION_CALL]);
+      const config = { ...AGENT_CONFIG, ...modeConfig, userPrompt: INQUIRY };
       const output = finish(
         'ai-1',
         await agent().execute(undefined, config, contextOf('ai-1', config)),
@@ -173,8 +178,8 @@ describe('carryOverOf 실제 노드의 출력', () => {
         text: INQUIRY,
       });
       expect(carry()).toBeNull();
-    }
-  });
+    },
+  );
 
   it('기록에서 뺀 AI 에이전트가 그 뒤에 고객과 대화했으면 이어받지 않는다', async () => {
     await talkToAgent('ai-1', [INQUIRY]);

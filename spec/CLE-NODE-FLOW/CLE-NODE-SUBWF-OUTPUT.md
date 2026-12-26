@@ -2,19 +2,19 @@
 id: "CLE-NODE-SUBWF-OUTPUT"
 title: "워크플로우 호출 노드 — 출력 구조"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SUBWF"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-FLOW", "CLE-NODE-SUBWF"]
 area: "CLE-NODE-FLOW"
-content_hash: "3830105e4d07bf29441d6e3bb0407235f7372f3f81cfa3896aa7f9be76bbf7bd"
-read_as: "approved_fallback"
-task: "CLE-T-WG54QQ"
+content_hash: "f56ddbf43555d022f2ec740c1a765aa1ab0e40fa1d9f676be610c3415474b654"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "6888433e4b63fd87791b7afb47124d9cd03f7432d6b0a5aa76fb52d785629b1b"
-etag: "sha256-8e89e0443d12273818930b26bb40dc572eef2b4097b580789630e1d24c0ec090"
+mirror_sha256: "6ebf17df53ce572eafb119fadfe6602e466472616af79a4f33b0d3ca946e74f1"
+etag: "sha256-0c73da43487d0067ec613b10d055bce38d84a124563e0498d922de7ada207b90"
 ---
 ## 개요
 
@@ -53,7 +53,7 @@ etag: "sha256-8e89e0443d12273818930b26bb40dc572eef2b4097b580789630e1d24c0ec090"
 | --- | --- | --- | --- |
 | `config.*` | [설정](CLE-NODE-SUBWF.md#설정) 필드 | 설정 에코 | `workflowId`(모든 실행에서 같다)·`workflowName?`(설정 요약·디버깅용)·`mode`(기본 `'sync'`)·`inputMapping`(`{{ }}` 템플릿 그대로)·`timeout` 원본 |
 | `output.result` | 서브 워크플로우 출력 | 런타임, `executeInline` 반환값 | [최종 노드 출력](#최종-노드-출력)을 한 겹 감싼다. 키 구조는 호출한 워크플로우에 달려 있고 `workflowNodeOutputSchema` 는 Tier 3 unknown 으로 표시한다. |
-| `meta.durationMs` | number | 핸들러가 채움 | `executeInline` 호출 직전부터 반환까지의 실제 시간(ms) |
+| `meta.durationMs` | number | 핸들러가 채움. 재개한 호출은 엔진이 채움 | `executeInline` 호출 직전부터 반환까지의 실제 시간(ms). 안쪽 노드가 입력을 기다렸다 재개했거나 [재시도](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#서브-워크플로우-안의-노드)한 호출은 이 노드의 실행 행이 시작된 때부터 서브 워크플로우가 끝날 때까지다. 입력을 기다린 시간도 들어간다 |
 | `port` | 생략(= `'out'`) | 핸들러 반환 | 단일 성공 출력 |
 
 표현식 접근 예: `$node["X"].output.result.data` → `[1, 2, 3]`, `$node["X"].output.result` → 최종 노드 출력 전체, `$node["X"].port` → `undefined`(= 기본 `'out'`).

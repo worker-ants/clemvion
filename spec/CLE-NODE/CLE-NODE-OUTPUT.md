@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT"
 title: "노드 출력 규약"
 type: "convention"
-version: 24
+version: 25
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "563eac6801134fafcd2a22e116ff34e9b26befc80d5935471d6e2021963eeefb"
-read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+content_hash: "b4fcaeb70b66d469eaa92a2fef61a1ad71c9982ac5385266a5de8a0e9b47807f"
+read_as: "approved"
+task: null
 source_paths: ["spec/conventions/node-output.md"]
-mirror_sha256: "e1791319e176bcadf85f81bc5893a052dc8985b763465fd7f613b29bfb5ae692"
-etag: "sha256-1f9462699e51d645376f938f3a2209120e9b2f30a3a03524d3360d7aac55481e"
+mirror_sha256: "d8363b271703e12dca9aa62136392448b0aeaaf5e8453f7e775da86966f34f81"
+etag: "sha256-4f7b320f4a57b0d1913c616c6dbfb7f93daa9d73c1d72f423fb55bb5d6e7ff9e"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/node-output.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -120,7 +120,7 @@ SOP 에이전트의 `output.result.carriedMessage` 는 예외다. 노드가 다�
 
 | 분류 | 필수·권장 필드 |
 | --- | --- |
-| 공통 | `meta.durationMs?: number`. 넣는다면 핸들러가 넣고, 없을 수 있다. 엔진은 Form 재개 때 실제 대기 시간으로 고치기만 한다. 노드 전체 실행 시간은 노드 실행 기록의 `node_execution.duration_ms` 에 있다([Rationale](#metadurationms-는-핸들러가-넣는다)). Loop·ForEach·Map·Parallel 의 완료 출력([완료 `meta`](CLE-NODE-OUTPUT-CONTAINER.md#컨테이너와-parallel-의-완료-meta))과 Send Email 의 dry-run 출력([Send Email 노드](../CLE-NODE-INT/CLE-NODE-EMAIL.md#meta-가-공통-규칙과-다른-두-곳) Rationale, NERV Task `CLE-T-22PSME`)에는 없다 |
+| 공통 | `meta.durationMs?: number`. 넣는다면 핸들러가 넣고, 없을 수 있다. 엔진은 재개나 재시도 뒤에만 넣는다. Form 재개에는 실제 대기 시간을, AI 대화 노드의 [재개 출력](CLE-NODE-OUTPUT-FLOW.md)에는 `0` 을, 재개하거나 재시도한 동기 [워크플로우 호출](../CLE-NODE-FLOW/CLE-NODE-SUBWF-OUTPUT.md#동기-호출-성공-port-out)에는 호출 시간을 넣는다. 노드 전체 실행 시간은 노드 실행 기록의 `node_execution.duration_ms` 에 있다([Rationale](#metadurationms-는-핸들러가-넣는다)). Loop·ForEach·Map·Parallel 의 완료 출력([완료 `meta`](CLE-NODE-OUTPUT-CONTAINER.md#컨테이너와-parallel-의-완료-meta))과 Send Email 의 dry-run 출력([Send Email 노드](../CLE-NODE-INT/CLE-NODE-EMAIL.md#meta-가-공통-규칙과-다른-두-곳) Rationale, NERV Task `CLE-T-22PSME`)에는 없다 |
 | AI 노드 | 아래 목록 |
 | HTTP | `meta.statusCode`, `meta.durationMs` |
 | DB | `meta.durationMs`, `meta.rowCount` |
@@ -332,6 +332,8 @@ wire 전용 키 8개는 핸들러가 아니라 전송 조립 계층이 만든다
 여러 노드 문서가 엔진이 이 값을 넣는다고 적었으나 엔진은 Form 재개 때만 이 값을 고친다. 값을 싣는 쪽은 핸들러다. HTTP 요청 · Send Email · DB 쿼리 · Cafe24 · MakeShop · Background · AI 노드 · 워크플로우 호출은 잰 값을 싣는다. 버튼 대기에 들어가는 Chart · Carousel · Table · Template 과 Form 은 `0` 을 싣고 버튼 재개는 이 값을 바꾸지 않는다. Code · Transform · 수동 트리거와 나머지 Logic 노드는 싣지 않는다. 그래서 문서를 지금 동작에 맞췄다(NERV Task `CLE-T-1GJKB2`). 실제 출력은 바뀌지 않으므로 호환 영향은 없다. 통합 노드 공통 규칙 3 은 시간 키 이름을 정하는 규칙이라 그대로 둔다.
 
 기각한 대안은 엔진이 모든 노드 완료 때 값을 넣는 안이다. 핸들러가 잰 외부 호출 시간과 엔진이 잰 노드 전체 시간이 한 키에서 뜻이 갈리고, 노드 전체 시간은 이미 실행 기록에 있다.
+
+2026-12-26 부터 재개하거나 재시도한 동기 워크플로우 호출에도 엔진이 값을 넣는다(NERV Task `CLE-T-RWBCH5`). 이 호출은 핸들러로 돌아가지 않아 값을 넣을 다른 곳이 없다. 값을 싣지 않는 안은 기각했다. 같은 노드의 출력 모양이 대기 여부에 따라 달라져 이 값을 읽는 표현식이 빈 값을 받는다. 대기 없는 호출의 값도 호출부터 서브 워크플로우가 끝날 때까지라 재는 구간은 같고, 입력을 기다린 시간이 더 들어간다.
 
 ### 트리거의 `meta.source` 는 Principle 2 의 예외다
 

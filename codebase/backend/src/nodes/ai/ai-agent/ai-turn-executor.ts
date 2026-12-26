@@ -1506,6 +1506,7 @@ export class AiTurnExecutor {
         },
       ],
       rawConfig,
+      'single_turn',
     );
   }
 
@@ -3762,12 +3763,18 @@ export class AiTurnExecutor {
     },
     turnDebugHistory?: unknown[],
     rawConfig?: Record<string, unknown>,
+    // 설정에 `mode` 를 적지 않았을 때 에코에 실을 값. 단일 턴도 이 함수로 끝난다(CLE-T-AMTCYH).
+    defaultMode: 'single_turn' | 'multi_turn' = 'multi_turn',
   ): NodeHandlerOutput {
     const lastMsg = messages[messages.length - 1];
     const lastResponse = lastMsg?.content ?? '';
 
     return {
-      config: this.buildMultiTurnConfigEcho(rawConfig, metadata.model),
+      config: this.buildMultiTurnConfigEcho(
+        rawConfig,
+        metadata.model,
+        defaultMode,
+      ),
       output: {
         result: {
           response: lastResponse,
@@ -3826,10 +3833,11 @@ export class AiTurnExecutor {
   private buildMultiTurnConfigEcho(
     rawConfig: Record<string, unknown> | undefined,
     fallbackModel: string,
+    defaultMode: 'single_turn' | 'multi_turn' = 'multi_turn',
   ): Record<string, unknown> {
     const raw = (rawConfig ?? {}) as RawAiAgentMultiTurnConfig;
     const echo: Record<string, unknown> = {
-      mode: raw.mode ?? 'multi_turn',
+      mode: raw.mode ?? defaultMode,
       model: raw.model ?? fallbackModel,
     };
     if (raw.systemPrompt !== undefined) echo.systemPrompt = raw.systemPrompt;

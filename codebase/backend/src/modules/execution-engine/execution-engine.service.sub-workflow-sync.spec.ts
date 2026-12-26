@@ -1029,6 +1029,178 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
       expect(ran).toEqual(['top-err']);
       expect(finalize).not.toHaveBeenCalled();
     });
+
+    // 재개가 성공으로 끝난 호출도 대기 없이 끝난 호출(`executeNode`)과 같은 행 · 이벤트 · 실행 순서 기록을 남긴다.
+    describe('재개가 성공으로 끝난 호출 (CLE-T-RWBCH5)', () => {
+      const nodeEvents = (event: string) =>
+        h.mockWebsocketService.emitNodeEvent.mock.calls
+          .filter((c: unknown[]) => c[2] === event)
+          .map((c: unknown[]) => ({
+            nodeId: c[1] as string,
+            ...(c[3] as { parentNodeExecutionId?: string }),
+          }));
+      const loggedPath = () =>
+        h.mockExecutionNodeLogRepo.insert.mock.calls.map(
+          (c: unknown[]) => (c[0] as { nodeId: string }).nodeId,
+        );
+      /** 재개 뒤 엔진이 새로 만든 행의 부모 행. */
+      const createdParents = () =>
+        Object.fromEntries(
+          h.mockNodeExecutionRepo.create.mock.calls.map((c: unknown[]) => {
+            const row = c[0] as Partial<NodeExecution>;
+            return [row.nodeId, row.parentNodeExecutionId];
+          }),
+        );
+      const succeedingGraphs = () => ({
+        [SUB_WF]: subGraph({ boom: false }),
+        [TOP_WF]: topGraph(SUB_WF, false),
+      });
+      const nestedGraphs = () => ({
+        [SUB_WF]: subGraph({ boom: false }),
+        [MID_WF]: midGraph('f_leaf'),
+        [TOP_WF]: topGraph(MID_WF, false),
+      });
+
+      it('호출 노드 행을 COMPLETED 로 닫고 대기 없이 끝난 호출과 같은 모양의 출력을 남긴다', async () => {
+        const graphs = succeedingGraphs();
+        armResumeGraphs(graphs);
+        const live = await liveCallOutput(graphs[TOP_WF].nodes[0]);
+        const row = addRow('ne-wf-top', 'wf-top', null);
+
+        const { context, finalize } = await resume(ONE_FRAME, {
+          gateParent: 'ne-wf-top',
+        });
+
+        expect(finalize).not.toHaveBeenCalled();
+        expect(ran).toEqual(['top-ok']);
+        expect(live).toEqual({
+          config: expect.objectContaining({ workflowId: SUB_WF, mode: 'sync' }),
+          output: { result: { gate: 'passed' } },
+          meta: { durationMs: expect.any(Number) },
+        });
+        const expected = {
+          ...live,
+          meta: { durationMs: expect.any(Number) },
+        };
+        expect(context.structuredOutputCache['wf-top']).toEqual(expected);
+        expect(row).toMatchObject({
+          status: NodeExecutionStatus.COMPLETED,
+          outputData: expected,
+          finishedAt: expect.any(Date),
+        });
+      });
+
+      it('호출의 실행 시간은 호출 노드 행이 시작된 때부터 잰다', async () => {
+        armResumeGraphs(succeedingGraphs());
+        const startedAt = new Date(Date.now() - 60_000);
+        const row = addRow('ne-wf-top', 'wf-top', null, startedAt);
+
+        await resume(ONE_FRAME, { gateParent: 'ne-wf-top' });
+
+        const { meta } = row.outputData as { meta: { durationMs: number } };
+        expect(meta.durationMs).toBeGreaterThanOrEqual(60_000);
+        expect(meta.durationMs).toBeLessThanOrEqual(row.durationMs!);
+      });
+
+      it('execution.node.completed 를 보내고 실행 순서에 호출 노드를 하류 노드보다 먼저 남긴다', async () => {
+        armResumeGraphs(succeedingGraphs());
+        addRow('ne-wf-top', 'wf-top', null);
+
+        await resume(ONE_FRAME, { gateParent: 'ne-wf-top' });
+
+        const completed = nodeEvents('execution.node.completed');
+        expect(completed.map((e) => e.nodeId)).toEqual(['wf-top', 'top-ok']);
+        expect(completed[0]).toMatchObject({
+          nodeExecutionId: 'ne-wf-top',
+          status: NodeExecutionStatus.COMPLETED,
+        });
+        expect(loggedPath()).toEqual(['wf-top', 'top-ok']);
+      });
+
+      it('두 단이면 바깥 호출 노드 행과 바깥 frame 의 새 노드 행을 그 frame 의 부모 아래에 둔다', async () => {
+        armResumeGraphs(nestedGraphs());
+        const topRow = addRow('ne-wf-top', 'wf-top', null);
+        const midRow = addRow('ne-wf-mid', 'wf-mid', 'ne-wf-top');
+
+        await resume(TWO_FRAMES, { gateParent: 'ne-wf-mid' });
+
+        expect(midRow.status).toBe(NodeExecutionStatus.COMPLETED);
+        expect(topRow.status).toBe(NodeExecutionStatus.COMPLETED);
+        expect(createdParents()).toEqual({
+          'mid-after': 'ne-wf-top',
+          'top-ok': null,
+        });
+        expect(
+          nodeEvents('execution.node.completed').map((e) => [
+            e.nodeId,
+            e.parentNodeExecutionId,
+          ]),
+        ).toEqual([
+          ['wf-mid', 'ne-wf-top'],
+          ['mid-after', 'ne-wf-top'],
+          ['wf-top', undefined],
+          ['top-ok', undefined],
+        ]);
+        expect(
+          nodeEvents('execution.node.started').map((e) => [
+            e.nodeId,
+            e.parentNodeExecutionId,
+          ]),
+        ).toEqual([
+          ['mid-after', 'ne-wf-top'],
+          ['top-ok', undefined],
+        ]);
+      });
+
+      it('안쪽 호출이 실패해 에러 연결선으로 이어 갈 때도 새 노드 행을 그 frame 의 부모 아래에 둔다', async () => {
+        const mid = midGraph('f_leaf');
+        armResumeGraphs({
+          [SUB_WF]: subGraph(),
+          [MID_WF]: {
+            nodes: mid.nodes,
+            edges: [
+              ...mid.edges,
+              ...inWorkflow(
+                MID_WF,
+                [],
+                [graphEdge('wf-mid', 'error', 'mid-after')],
+              ).edges,
+            ],
+          },
+          [TOP_WF]: topGraph(MID_WF, false),
+        });
+        addRow('ne-wf-top', 'wf-top', null);
+        const midRow = addRow('ne-wf-mid', 'wf-mid', 'ne-wf-top');
+
+        await resume(TWO_FRAMES, { gateParent: 'ne-wf-mid' });
+
+        expect(midRow.status).toBe(NodeExecutionStatus.FAILED);
+        expect(createdParents()).toEqual({
+          boom: 'ne-wf-mid',
+          'mid-after': 'ne-wf-top',
+          'top-ok': null,
+        });
+      });
+
+      it('호출 노드 행을 찾지 못하면 출력만 넣고 이어 간다', async () => {
+        armResumeGraphs(succeedingGraphs());
+        h.mockNodeExecutionRepo.findOne.mockResolvedValue(null);
+
+        const { context, finalize } = await resume(ONE_FRAME, {
+          gateParent: 'ne-wf-top',
+        });
+
+        expect(finalize).not.toHaveBeenCalled();
+        expect(context.structuredOutputCache['wf-top']).toMatchObject({
+          output: { result: { gate: 'passed' } },
+        });
+        expect(ran).toEqual(['top-ok']);
+        expect(
+          nodeEvents('execution.node.completed').map((e) => e.nodeId),
+        ).toEqual(['top-ok']);
+        expect(loggedPath()).toEqual(['wf-top', 'top-ok']);
+      });
+    });
   });
 
   // ──────────────────────────────────────────────────────────────────────

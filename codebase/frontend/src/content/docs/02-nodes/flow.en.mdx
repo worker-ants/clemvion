@@ -30,6 +30,7 @@ One input `in` and one output `out`. In sync mode the sub-workflow's final outpu
 4. In the run history, sub-workflow nodes appear right after the parent node on the timeline.
 5. The sub-workflow's final output is wrapped one level under `output.result` and leaves through the `out` port. Downstream nodes access fields via `{{ $node["Sub Workflow"].output.result.<field> }}`.
 6. The sub-workflow's trigger node is auto-skipped and simply passes the input data along.
+7. A sub-workflow called inside a container body (Loop, ForEach, Map) or a Parallel branch cannot wait for user input. If a Form, blocking button, or AI multi-turn node in it tries to wait, that node fails and this Workflow node fails with it. If you changed that node's `Error Handling`, the [policy you picked](/docs/05-run-and-debug/error-handling) applies instead. Retry is the exception: the node is not run again and fails right away.
 
 ### Async mode behavior
 

@@ -2,6 +2,9 @@ import type { Node } from '../../nodes/entities/node.entity';
 import type { Edge } from '../../edges/entities/edge.entity';
 import type { Execution } from '../../executions/entities/execution.entity';
 import type { ExecutionContext } from '../../../nodes/core/node-handler.interface';
+import type { NodeExecution } from '../../node-executions/entities/node-execution.entity';
+import type { ProcessTurnResult } from '../../../shared/execution-resume/process-turn-result';
+import type { ResumeCallStackFrame } from '../../../shared/execution-resume/resume-call-stack.types';
 import type { GraphEdge } from '../graph/graph-builder';
 
 /**
@@ -89,4 +92,20 @@ export interface NodeDispatchLoopParams {
    * 완료 prefix 를 이 가드로 건너뛰고 frontier 부터 forward 한다.
    */
   skipExecutedNodes?: boolean;
+}
+
+/** `driveCalledFrames` 의 파라미터. 서브 워크플로우 안의 노드에서 턴을 이어 가는 두 경로(대기 뒤 재개 · 마지막 턴 재시도)가 쓴다. */
+export interface CalledFramesDriveParams {
+  /** 호출 체인. 맨 바깥 호출부터 가장 안쪽 호출까지이고 하나 이상이어야 한다. */
+  frames: ResumeCallStackFrame[];
+  /** 가장 안쪽 frame 에서 턴을 이어 가는 노드. */
+  node: Node;
+  /** 그 노드의 실행 행. 부모 행을 따라 올라가면 호출 노드마다의 RUNNING 행이 나와야 한다. */
+  nodeExec: NodeExecution;
+  /** 턴을 돌린다. 다시 대기하면 `PARK_RELEASED` 를 돌려준다. 인자는 가장 안쪽 frame 그래프의 나가는 연결선이다. */
+  runTurn: (
+    outgoingEdgeMap: Map<string, GraphEdge[]>,
+  ) => Promise<ProcessTurnResult>;
+  /** 앞 노드가 없는 노드가 받을 입력(`NodeDispatchLoopParams.input`). */
+  workflowInput: Record<string, unknown>;
 }

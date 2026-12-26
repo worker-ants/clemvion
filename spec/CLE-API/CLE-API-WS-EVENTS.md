@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS"
 title: "WebSocket 이벤트와 명령"
 type: "design"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "cdbdec1a396898988055a94c83b9b1a9eb2d723bb55bd79c46d03549acf3a99a"
-read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+content_hash: "7c11f2a1efdc35085e140881540315a763b71ec6f182485f1a2f8d64dc8bb3fc"
+read_as: "approved"
+task: null
 source_paths: ["spec/5-system/6-websocket-protocol.md"]
-mirror_sha256: "b5fde03176f0362a4358c60c3ad7eb9e32fd5774f28d7103d46c378b5f91b3e5"
-etag: "sha256-4d057f2ae1211d5df49deb2461713649d4d18761d5b9d9e349dcef805d2e5ec0"
+mirror_sha256: "3cad71f789ea1202409f1a8c76d66a66e4eca77c420ac25088ccebc958ec9ffd"
+etag: "sha256-ecf24bcc94bcc45954dfb908445dcb72644e0c39332e60429e0a4ad6d767e18f"
 ---
 > 구현 상태: 구현됨 (브레이크포인트 관련 이벤트·명령은 미구현, 실행 시작·중단 명령은 비채택) · 원문: `spec/5-system/6-websocket-protocol.md` (§4, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -92,10 +92,10 @@ JSON 예시의 `{ "type", "id", "payload" }` 는 논리 구조 표기다. 실제
 
 결정일: 2026-08-24
 
-- **`error` 는 문자열이다.** 2026-08-24 에 발행 4곳을 전수 실측한 결과 최상위 `error` 는 늘 `string`(메시지만)이다. `execution-engine.service.ts` 3곳(사전 검증 throw, 에러 포트 종결, 컨테이너 실패)과 `ai-turn-orchestrator.service.ts` 1곳이다. 그 뒤 더해진 마지막 턴 재시도의 새 행 마감(`retry-turn.service.ts` 의 `closeSpawnedRowIfRunning`)도 메시지 문자열을 싣는다.
+- **`error` 는 문자열이다.** 2026-08-24 에 발행 4곳을 전수 실측한 결과 최상위 `error` 는 늘 `string`(메시지만)이다. `execution-engine.service.ts` 3곳(사전 검증 throw, 에러 포트 종결, 컨테이너 실패)과 `ai-turn-orchestrator.service.ts` 1곳이다. 그 뒤 더해진 마지막 턴 재시도의 새 행 마감(`retry-turn.service.ts` 의 `closeRowIfRunning`)도 메시지 문자열을 싣는다.
 - **구조화 에러 객체는 `output.output.error` 에만 있다.** 클라이언트는 재시도 가능 여부(`details.retryable`)와 대기 시간(`retryAfterSec`)을 거기서 읽는다.
 - **`output` 은 발행 경로에 따라 실린다.** 에러 포트 종결(`finalizeErrorPortNode`)과 AI 턴 종결 **2곳만** `output: <nodeExec>.outputData`(completed 와 같은 래퍼)를 싣는다. 일반 사전 검증 throw 와 컨테이너 실패 2곳은 키 자체가 없다. 마지막 턴 재시도의 새 행 마감도 키가 없다. 실릴 때는 그 래퍼도 fanout 에서 같은 허용 목록을 지난다.
-- **`node.started` 없이 올 수 있다.** 워커가 마지막 턴 재시도를 거절하면 새 노드 실행 행은 `node.started` 를 내기 전에 `failed` 로 마감되고 `node.failed` 만 나간다. 실행이 더는 `failed` 가 아니거나 같은 실행의 다른 재시도에 실행 단위 claim 을 빼앗긴 경우다. 규칙은 [재시도 전제와 재시도 턴 시작](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작), 짝 없는 `node.failed` 를 고른 근거는 [같은 실행의 재시도는 실행 단위 claim 으로 하나만 들인다](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#같은-실행의-재시도는-실행-단위-claim-으로-하나만-들인다) 에 있다.
+- **`node.started` 없이 올 수 있다.** 워커가 마지막 턴 재시도를 거절하거나 턴에 들어가기 전에 실패하면 새 노드 실행 행은 `node.started` 를 내기 전에 `failed` 로 마감되고 `node.failed` 만 나간다. 사유와 규칙은 [재시도 전제와 재시도 턴 시작](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작), 짝 없는 `node.failed` 를 고른 근거는 [같은 실행의 재시도는 실행 단위 claim 으로 하나만 들인다](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#같은-실행의-재시도는-실행-단위-claim-으로-하나만-들인다) 에 있다.
 - 래퍼와 도메인 값의 구분은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 Principle 0 이 정본이다. wire 봉투의 `output`·`nodeOutput` 은 노드 출력 래퍼 전체이고 도메인 값은 한 겹 아래다.
 
 ## 2. 실행 제어 명령 (Client → Server)

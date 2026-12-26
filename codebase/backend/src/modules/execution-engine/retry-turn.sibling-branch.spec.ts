@@ -31,6 +31,7 @@ function createStore() {
   const nodeRows = new Map<string, Row>();
   const execution: Row = {
     id: EXEC,
+    workflowId: 'wf-1',
     status: ExecutionStatus.RUNNING,
     finishedAt: null,
     error: null,
@@ -206,7 +207,11 @@ describe('RetryTurnService — 병렬 분기 안의 마지막 턴 재시도 (CLE
       store.nodeExecutionRepository as unknown as never,
       {
         findOneBy: jest.fn(({ id }: { id: string }) =>
-          Promise.resolve({ id, type: 'ai_agent' }),
+          Promise.resolve({
+            id,
+            workflowId: 'wf-1',
+            type: id === 'n-parallel' ? 'parallel' : 'ai_agent',
+          }),
         ),
       } as unknown as never,
       store.dataSource as unknown as never,

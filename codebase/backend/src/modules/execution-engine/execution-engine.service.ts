@@ -40,6 +40,8 @@ import {
   FormValidationError,
   isEngineControlSignal,
   isSubWorkflowPassThroughError,
+  ErrorPortFallbackError,
+  toExecutionErrorRecord,
 } from './workflow-errors';
 import { ServerAbortReason, serverInterruptionOf } from './server-abort';
 import {
@@ -145,6 +147,7 @@ import { extractBackgroundRunId } from './utils/extract-background-run-id';
 import type { ResumeCheckpoint } from './utils/resume-state.schema';
 import {
   ExecutionContext,
+  type InputWaitForbiddenBy,
   NodeHandler,
   NodeHandlerOutput,
   ParallelBranchContext,
@@ -213,6 +216,7 @@ import type {
 } from './engine-driver.interface';
 // C-1 후속 — graph/dispatch 헬퍼 타입을 leaf 모듈로 이동 (engine-driver.interface.ts ↔ 본 파일 타입 레벨 순환 해소).
 import type {
+  CalledFramesDriveParams,
   ExecutionGraphState,
   NodeDispatchLoopParams,
 } from './types/graph-dispatch.types';
@@ -453,6 +457,8 @@ interface NodeRunOptions extends Omit<
    * 핸들러 단계에서 출력을 남겼는지 본다(`skip_node` 는 남기지 않는다).
    */
   afterExecute?: () => void;
+  /** 이 노드가 입력을 기다릴 수 없는 자리면 막는 바깥 노드({@link ExecutionContext._inputWaitForbiddenBy}). */
+  inputWaitForbiddenBy?: InputWaitForbiddenBy;
 }
 
 /** {@link ExecutionEngineService.executeParallelBranchBody} 인자. */
@@ -470,23 +476,7 @@ interface ParallelBranchBodyOptions {
 }
 
 /**
- * 노드 핸들러가 런타임 실패를 `port: 'error'` 로 라우팅했으나 그 error 포트에
- * 연결된 엣지가 없을 때 던지는 sentinel. spec/5-system/3-error-handling.md §3.2
- * 동작 규칙: "error 포트에 엣지가 없으면 → ERROR_PORT_FALLBACK 에러 로깅 후
- * Stop Workflow 폴백". top-level catch 가 `code` 를 Execution.error 로 보존한다
- * (§1.4 의 엔진 레벨 코드).
- */
-class ErrorPortFallbackError extends Error {
-  /** 외부 Execution.error.code 로 직렬화 — FE/알림이 이 값으로 분기 가능. */
-  readonly code = 'ERROR_PORT_FALLBACK';
-  constructor(message: string) {
-    super(message);
-    this.name = 'ErrorPortFallbackError';
-  }
-}
-
-/**
- * 재개한 서브 워크플로우 frame 하나의 결과(`driveCallStackResume`). frame 이 실패하면 그 에러를 담아 바깥 frame 의
+ * 재개한 서브 워크플로우 frame 하나의 결과(`driveCalledFrames`). frame 이 실패하면 그 에러를 담아 바깥 frame 의
  * 호출 노드(Workflow 노드)로 넘긴다. 대기 없이 끝난 호출에서 `executeInline` 이 던진 에러를 `WorkflowHandler` 가
  * 받아 에러 포트로 보내는 자리와 같다(REQ-SUBWF-018).
  */
@@ -494,6 +484,20 @@ type ResumedFrameOutcome =
   | { parked: true }
   | { parked: false; output: unknown }
   | { parked: false; failure: unknown };
+
+/**
+ * 컨테이너 본문이나 병렬 분기에서 부른 서브 워크플로우 안의 노드가 입력을 기다리려 할 때의 에러. 본문 · 분기에 바로 놓인
+ * 노드를 막는 에러(`executeContainerBody` · `executeParallelBranchBody`)와 문장 모양을 맞춘다. 접두사는 병렬 분기 쪽만
+ * 같다. 컨테이너 본문에 바로 놓인 노드의 에러에는 접두사가 없다.
+ */
+function forbiddenInputWaitError(
+  node: Pick<Node, 'label' | 'type'>,
+  { messagePrefix, place }: InputWaitForbiddenBy,
+): Error {
+  return new Error(
+    `${messagePrefix}: Blocking node "${node.label ?? node.type}" in a sub-workflow called inside ${place} is not supported.`,
+  );
+}
 
 /** 재개 진입 원자 claim(CLE-EXEC-RECOVERY-REHYDRATE) 내부 sentinel — Execution 짝 전이를 먼저 한 뒤
  *  NodeExecution claim 이 affected=0(다른 worker 가 이미 claim 했거나 terminal)일 때,
@@ -2711,20 +2715,11 @@ export class ExecutionEngineService
   /**
    * §7.5 rehydration — 중첩 sub-workflow(executeInline) 안에서 park 한 실행의
    * **frame-by-frame 재진입** 드라이브 (exec-park D6). `Execution.resume_call_stack`
-   * (V087) 의 호출 체인을 따라: (1) 최내 frame 에서 waiting 노드 turn 을 처리(payload
-   * 전달)하고 그 sub-workflow 를 끝까지 forward, (2) 그 출력을 부모 frame 의
-   * invoker(Workflow) 노드 출력(`output.result`)으로 주입하고 부모 graph 를 invoker
-   * 다음부터 forward, (3) top-level 까지 bubble-up 후 Execution COMPLETED. 중간에 새
-   * blocking 노드가 fresh park 하면(`ParkReleaseSignal` → runNodeDispatchLoop
-   * `{parked}`) 세그먼트를 종료(Execution WAITING 유지, 새 call-stack 재영속)하고
-   * 다음 continuation 으로 재개한다. `driveResumeAwaited`(top-level 단일 frame)의
-   * 중첩 일반화 — detach 호출이라 에러는 in-band 단말 처리(worker 전파 없음).
-   *
-   * 안쪽(서브 워크플로우) frame 이 실패하면 호출 노드(Workflow 노드)의 에러 포트로
-   * 보낸다(REQ-SUBWF-018). 에러 연결선이 없으면 `ErrorPortFallbackError` 로 실행을
-   * 마감한다. 예외는 `RehydrationError` 와 pass-through 에러
-   * (`isSubWorkflowPassThroughError`: park · 사용자 중지 · 서버 쪽 중단 · AbortError)로,
-   * 에러 포트로 보내지 않고 그대로 던진다. 맨 바깥 frame 의 실패도 종전대로 그대로 던진다.
+   * (V087) 의 호출 체인을 검사하고 실행을 `running` 으로 옮긴 뒤 {@link driveCalledFrames}
+   * 에 진행을 맡긴다. 맨 바깥 그래프까지 끝나면 Execution 을 COMPLETED 로 마감한다. 중간에
+   * 새 blocking 노드가 fresh park 하면 Execution 은 WAITING 으로 남고 다음 continuation 으로
+   * 재개한다. `driveResumeAwaited`(top-level 단일 frame)의 중첩 일반화 — detach 호출이라
+   * 에러는 in-band 단말 처리(worker 전파 없음).
    */
   private async driveCallStackResume(
     savedExecution: Execution,
@@ -2742,8 +2737,6 @@ export class ExecutionEngineService
   ): Promise<void> {
     const executionId = savedExecution.id;
     const frames = opts.callStack.frames;
-    const executedNodes = context._executedNodes ?? new Set<string>();
-    context._executedNodes = executedNodes;
     try {
       // WARNING #6 — frames 가 빈 배열이면 frames[frames.length - 1] 이 undefined 로
       // silent 접근한다. resumeFromCheckpoint 가 length > 0 을 보장하나, 방어적으로
@@ -2775,90 +2768,27 @@ export class ExecutionEngineService
         );
       }
 
-      // ── 최내 frame: waiting 노드 turn 처리 + 그 sub-workflow forward ──
-      const innermost = frames[frames.length - 1];
-      // 새 park / AI re-park 가 정확한 체인을 영속하도록 call-stack 을 full 로 set.
-      context._callStack = frames.map((f) => ({ ...f }));
-      context.recursionDepth = innermost.recursionDepth;
-      // 새 children 그룹핑: innermost invoker 의 NodeExecution 아래.
-      context.parentNodeExecutionId =
-        opts.nodeExec.parentNodeExecutionId ?? undefined;
-
-      // 서브 워크플로우 frame 의 실패는 던지지 않고 결과로 받아 바깥 frame 의 호출 노드 에러 포트로 보낸다
-      // (`resumeFrameFromInvoker`, REQ-SUBWF-018).
-      let frameResult = await this.captureCalledFrameFailure(() =>
-        this.driveResumeFrame(savedExecution, context, {
-          workflowId: innermost.workflowId,
-          startNode: opts.node,
-          isInnermost: true,
-          resultBasis: 'last-executed',
-          nodeExec: opts.nodeExec,
-          persistedInteractionType: opts.persistedInteractionType,
-          isAiConversation: opts.isAiConversation,
-          resumeCheckpoint: opts.resumeCheckpoint,
-          cachedOutput: opts.cachedOutput,
-          payload: opts.payload,
-          executedNodes,
-        }),
-      );
-      if (frameResult.parked) return;
-
-      // ── bubble up: 외곽 frame f(k-2)..f0 ──
-      for (let i = frames.length - 2; i >= 0; i--) {
-        context._callStack = frames.slice(0, i + 1).map((f) => ({ ...f }));
-        context.recursionDepth = frames[i].recursionDepth;
-        const invokerNodeId = frames[i + 1].invokerNodeId;
-        const invokerNode = await this.nodeRepository.findOneBy({
-          id: invokerNodeId,
-        });
-        if (!invokerNode) {
-          throw new RehydrationError(
-            'RESUME_CHECKPOINT_MISSING',
-            `중첩 재개 invoker 노드 ${invokerNodeId} 정의 부재 (execution=${executionId})`,
-          );
-        }
-        const inner = frameResult;
-        frameResult = await this.captureCalledFrameFailure(() =>
-          this.resumeFrameFromInvoker(savedExecution, context, {
-            workflowId: frames[i].workflowId,
-            invokerNode,
-            inner,
-            waitingNodeExec: opts.nodeExec,
-            invokerRowHops: frames.length - 2 - i,
-            resultBasis: 'last-executed',
-            executedNodes,
+      const topResult = await this.driveCalledFrames(savedExecution, context, {
+        frames,
+        node: opts.node,
+        nodeExec: opts.nodeExec,
+        runTurn: (outgoingEdgeMap) =>
+          this.dispatchResumeTurn({
+            savedExecution,
+            executionId,
+            node: opts.node,
+            context,
+            nodeExec: opts.nodeExec,
+            persistedInteractionType: opts.persistedInteractionType,
+            isAiConversation: opts.isAiConversation,
+            resumeCheckpoint: opts.resumeCheckpoint,
+            cachedOutput: opts.cachedOutput,
+            payload: opts.payload,
+            ...outOfScopePortFields(opts.node, outgoingEdgeMap),
           }),
-        );
-        if (frameResult.parked) return;
-      }
-
-      // ── top-level (W0): frames[0].invokerNodeId 이후 forward → COMPLETED ──
-      context._callStack = [];
-      context.recursionDepth = savedExecution.recursionDepth;
-      context.parentNodeExecutionId = undefined;
-      const topInvokerNode = await this.nodeRepository.findOneBy({
-        id: frames[0].invokerNodeId,
+        // workflowInput 규칙은 `reentryWorkflowInput` 참조.
+        workflowInput: this.reentryWorkflowInput(savedExecution),
       });
-      if (!topInvokerNode) {
-        throw new RehydrationError(
-          'RESUME_CHECKPOINT_MISSING',
-          `중첩 재개 top-level invoker 노드 ${frames[0].invokerNodeId} 부재 (execution=${executionId})`,
-        );
-      }
-      // 맨 바깥 frame 의 실패는 바깥으로 넘길 호출 노드가 없어 그대로 던진다(아래 catch 가 실행을 마감한다).
-      const topResult = await this.resumeFrameFromInvoker(
-        savedExecution,
-        context,
-        {
-          workflowId: savedExecution.workflowId,
-          invokerNode: topInvokerNode,
-          inner: frameResult,
-          waitingNodeExec: opts.nodeExec,
-          invokerRowHops: frames.length - 1,
-          resultBasis: 'sorted-last',
-          executedNodes,
-        },
-      );
       if (topResult.parked) return;
 
       // COMPLETED 마감 (runExecution / driveResumeAwaited 와 동일 형식). 마감 필드를
@@ -2866,11 +2796,6 @@ export class ExecutionEngineService
       savedExecution.outputData = topResult.output ?? {};
       savedExecution.finishedAt = new Date();
       applyResolvedDuration(savedExecution);
-      // terminal 도달 — 중첩 호출 체인은 더 이상 재개 대상이 아니므로
-      // resume_call_stack 을 비운다(park 시점 stale 값이 COMPLETED 행에 잔류하지
-      // 않도록). guarded UPDATE 가 resume_call_stack 컬럼도 함께 쓴다. 다음 park 가
-      // 있었다면 위 forward 가 새 stack 으로 재영속했을 것.
-      savedExecution.resumeCallStack = null;
       const completed = await this.updateExecutionStatus(
         savedExecution,
         ExecutionStatus.COMPLETED,
@@ -2899,8 +2824,129 @@ export class ExecutionEngineService
   }
 
   /**
+   * 서브 워크플로우 안의 노드에서 턴을 이어 가고 호출 체인을 따라 맨 바깥 그래프까지 진행한다. 대기 뒤 재개
+   * (`driveCallStackResume`)와 마지막 턴 재시도(`RetryTurnService.applyRetryLastTurn`)가 함께 쓴다.
+   *
+   * 1. 가장 안쪽 frame 에서 `runTurn` 을 부르고 그 서브 워크플로우의 나머지 노드를 돌린다.
+   * 2. 결과를 바로 바깥 frame 의 호출 노드(Workflow 노드) 출력(`output.result`)으로 넣고 호출 노드 다음부터 돌린다.
+   * 3. 맨 바깥 그래프까지 되풀이한다.
+   *
+   * 도중에 노드가 입력을 기다리면(턴이 다시 대기한 경우도 같다) 거기서 끝내고 `parked` 를 돌려준다. 그때 저장되는
+   * 호출 스택은 `context._callStack` 이다.
+   *
+   * 안쪽(서브 워크플로우) frame 이 실패하면 호출 노드의 에러 포트로 보낸다(REQ-SUBWF-018). 에러 연결선이 없으면
+   * `ErrorPortFallbackError` 를 던진다. `RehydrationError` 와 pass-through 에러(`isSubWorkflowPassThroughError`: park ·
+   * 사용자 중지 · 서버 쪽 중단 · AbortError)는 에러 포트로 보내지 않고 그대로 던진다. 맨 바깥 frame 의 실패도 그대로
+   * 던진다. 실행을 마감하는 것은 호출부가 한다.
+   *
+   * 호출 노드마다 RUNNING 행이 있어야 한다(`findResumedInvokerRow`). 이 함수가 끝난 frame 의 행을 닫는다.
+   *
+   * @internal — EngineDriver 계약(ENGINE_DRIVER)을 통해서만 호출. 모듈 외부 직접 참조 금지.
+   */
+  public async driveCalledFrames(
+    savedExecution: Execution,
+    context: ExecutionContext,
+    params: CalledFramesDriveParams,
+  ): Promise<{ parked: boolean; output: unknown }> {
+    const { frames, node, nodeExec, runTurn, workflowInput } = params;
+    const executionId = savedExecution.id;
+    const executedNodes = context._executedNodes ?? new Set<string>();
+    context._executedNodes = executedNodes;
+
+    // ── 가장 안쪽 frame: 턴 + 그 서브 워크플로우의 나머지 ──
+    const innermost = frames[frames.length - 1];
+    // 새 park / AI re-park 가 정확한 체인을 영속하도록 call-stack 을 full 로 set.
+    context._callStack = frames.map((f) => ({ ...f }));
+    context.recursionDepth = innermost.recursionDepth;
+    // 새 children 그룹핑: innermost invoker 의 NodeExecution 아래.
+    context.parentNodeExecutionId = nodeExec.parentNodeExecutionId ?? undefined;
+
+    // 서브 워크플로우 frame 의 실패는 던지지 않고 결과로 받아 바깥 frame 의 호출 노드 에러 포트로 보낸다
+    // (`resumeFrameFromInvoker`, REQ-SUBWF-018).
+    let frameResult = await this.captureCalledFrameFailure(() =>
+      this.driveResumeFrame(savedExecution, context, {
+        workflowId: innermost.workflowId,
+        startNode: node,
+        runTurn,
+        workflowInput,
+        resultBasis: 'last-executed',
+        executedNodes,
+      }),
+    );
+    if (frameResult.parked) return { parked: true, output: undefined };
+
+    // 재시도 턴은 실행이 `failed` 인 채로 돌고, 턴이 다시 실패하면 상태도 그대로다. 바깥 frame 을 진행하기 전에 옮긴다.
+    // 대기 뒤 재개는 이미 `running` 이라 이 갈래에 들지 않는다. 옮기지 못했으면 그사이 실행이 취소됐다.
+    if (
+      savedExecution.status === ExecutionStatus.FAILED &&
+      !(await this.updateExecutionStatus(
+        savedExecution,
+        ExecutionStatus.RUNNING,
+        undefined,
+        { allowRetryReentry: true },
+      ))
+    ) {
+      throw new ExecutionCancelledError(executionId);
+    }
+
+    // ── bubble up: 외곽 frame f(k-2)..f0 ──
+    for (let i = frames.length - 2; i >= 0; i--) {
+      context._callStack = frames.slice(0, i + 1).map((f) => ({ ...f }));
+      context.recursionDepth = frames[i].recursionDepth;
+      const invokerNodeId = frames[i + 1].invokerNodeId;
+      const invokerNode = await this.nodeRepository.findOneBy({
+        id: invokerNodeId,
+      });
+      if (!invokerNode) {
+        throw new RehydrationError(
+          'RESUME_CHECKPOINT_MISSING',
+          `중첩 재개 invoker 노드 ${invokerNodeId} 정의 부재 (execution=${executionId})`,
+        );
+      }
+      const inner = frameResult;
+      frameResult = await this.captureCalledFrameFailure(() =>
+        this.resumeFrameFromInvoker(savedExecution, context, {
+          workflowId: frames[i].workflowId,
+          invokerNode,
+          inner,
+          waitingNodeExec: nodeExec,
+          invokerRowHops: frames.length - 2 - i,
+          workflowInput,
+          resultBasis: 'last-executed',
+          executedNodes,
+        }),
+      );
+      if (frameResult.parked) return { parked: true, output: undefined };
+    }
+
+    // ── top-level (W0): frames[0].invokerNodeId 이후 forward ──
+    context._callStack = [];
+    context.recursionDepth = savedExecution.recursionDepth;
+    const topInvokerNode = await this.nodeRepository.findOneBy({
+      id: frames[0].invokerNodeId,
+    });
+    if (!topInvokerNode) {
+      throw new RehydrationError(
+        'RESUME_CHECKPOINT_MISSING',
+        `중첩 재개 top-level invoker 노드 ${frames[0].invokerNodeId} 부재 (execution=${executionId})`,
+      );
+    }
+    // 맨 바깥 frame 의 실패는 바깥으로 넘길 호출 노드가 없어 그대로 던진다(호출부가 실행을 마감한다).
+    return this.resumeFrameFromInvoker(savedExecution, context, {
+      workflowId: savedExecution.workflowId,
+      invokerNode: topInvokerNode,
+      inner: frameResult,
+      waitingNodeExec: nodeExec,
+      invokerRowHops: frames.length - 1,
+      workflowInput,
+      resultBasis: 'sorted-last',
+      executedNodes,
+    });
+  }
+
+  /**
    * exec-park D6 — 한 call-stack frame 의 workflow 그래프를 `startNode` 기준으로
-   * 재개 구동한다. innermost frame 이면 startNode = waiting 노드(turn 처리), 외곽
+   * 재개 구동한다. innermost frame 이면 startNode = 턴을 이어 가는 노드(`runTurn` 을 받는다), 외곽
    * frame 이면 startNode = invoker(Workflow) 노드(출력 이미 주입됨). 공통 후처리:
    * startNode 를 executedNodes 에 등록 + reachability 전파 + back-edge 처리 후
    * `runNodeDispatchLoop` 로 그 frame 의 남은 그래프를 forward. 반환: `{parked}`
@@ -2919,14 +2965,10 @@ export class ExecutionEngineService
     opts: {
       workflowId: string;
       startNode: Node;
-      isInnermost: boolean;
       executedNodes: Set<string>;
-      nodeExec?: NodeExecution;
-      persistedInteractionType?: string | undefined;
-      isAiConversation?: boolean;
-      resumeCheckpoint?: Record<string, unknown> | undefined;
-      cachedOutput?: Record<string, unknown> | undefined;
-      payload?: unknown;
+      /** 가장 안쪽 frame 만 준다. `startNode` 의 턴을 돌린다. */
+      runTurn?: CalledFramesDriveParams['runTurn'];
+      workflowInput: Record<string, unknown>;
       /**
        * 이 frame 의 결과를 어느 노드에서 읽는지(위 JSDoc). 빠뜨리면 컴파일이 막도록 필수로 둔다.
        * - `'last-executed'`: 서브 워크플로우 frame. 마지막으로 실행한 노드의 출력.
@@ -2961,23 +3003,9 @@ export class ExecutionEngineService
     reachable.add(opts.startNode.id);
     const nodeExecutionCount = new Map<string, number>();
 
-    // innermost frame: waiting 노드 turn 처리 (payload 전달). 노드-타입별 분기는
-    // top-level `driveResumeAwaited` 와 동일한 `dispatchResumeTurn`(resumeTurnRegistry)
-    // 으로 공유 — full B3(in-memory 머신 없음). AI 가 계속(re-park)이면 PARK_RELEASED.
-    if (opts.isInnermost) {
-      const turnOutcome = await this.dispatchResumeTurn({
-        savedExecution,
-        executionId,
-        node: opts.startNode,
-        context,
-        nodeExec: opts.nodeExec ?? null,
-        persistedInteractionType: opts.persistedInteractionType,
-        isAiConversation: opts.isAiConversation ?? false,
-        resumeCheckpoint: opts.resumeCheckpoint,
-        cachedOutput: opts.cachedOutput,
-        payload: opts.payload,
-        ...outOfScopePortFields(opts.startNode, outgoingEdgeMap),
-      });
+    // innermost frame: 턴을 돌린다. AI 가 계속(re-park)이면 PARK_RELEASED.
+    if (opts.runTurn) {
+      const turnOutcome = await opts.runTurn(outgoingEdgeMap);
       if (turnOutcome === PARK_RELEASED) {
         return { parked: true, output: undefined };
       }
@@ -3018,8 +3046,7 @@ export class ExecutionEngineService
       reachable,
       nodeExecutionCount,
       pointer,
-      // workflowInput 규칙은 `reentryWorkflowInput` 참조.
-      input: this.reentryWorkflowInput(savedExecution),
+      input: opts.workflowInput,
       dispatchMeta: {
         startedAt: savedExecution.startedAt?.toISOString(),
         mode: 'manual',
@@ -3039,28 +3066,34 @@ export class ExecutionEngineService
   }
 
   /**
-   * exec-park D6 — 중첩 재개 bubble-up 시, 완료된 sub-workflow 의 출력을 부모
-   * 그래프의 invoker(Workflow) 노드 출력으로 주입한다. `WorkflowHandler.execute`
-   * 의 sync 결과 wrapping(`output.result = subOutput`)과 동형이라, 부모 그래프의
-   * downstream 이 `$node["X"].output.result` 로 일관되게 읽는다.
+   * 재개한 서브 워크플로우가 끝나면 그 결과를 부모 그래프의 호출 노드(Workflow 노드) 출력으로 넣는다. 출력은
+   * 대기 없이 끝난 동기 호출에서 `WorkflowHandler` 가 돌려주는 것과 같은 모양이다(설정 에코 다섯 칸 ·
+   * `output.result` · `meta.durationMs`). 하류 노드의 `$node["X"]` 표현식이 대기 여부에 따라 달라지지 않게 한다.
+   *
+   * `durationMs` 가 `undefined` 면(호출 노드 행이 없어 시작 시각을 모를 때) `meta` 를 싣지 않는다.
+   *
+   * @returns 넣은 출력. 호출 노드 행의 `outputData` 가 된다.
    */
   private injectInvokerOutput(
     context: ExecutionContext,
     invokerNode: Node,
     subOutput: unknown,
-  ): void {
-    // INFO #9: contextKeyOf 를 지역 변수에 한 번만 계산 (중복 호출 제거).
-    const ctxKey = this.contextKeyOf(context);
-    const structured = {
-      config: invokerNode.config ?? {},
+    opts: { durationMs: number | undefined; executedNodes: Set<string> },
+  ): NodeHandlerOutput {
+    const handlerOutput: NodeHandlerOutput = {
+      config: buildWorkflowConfigEcho(invokerNode.config ?? {}),
       output: { result: subOutput },
+      ...(opts.durationMs === undefined
+        ? {}
+        : { meta: { durationMs: opts.durationMs } }),
     };
-    this.contextService.setNodeOutputs(
-      ctxKey,
+    this.commitAdaptedHandlerOutput(
+      context,
       invokerNode.id,
-      structured,
-      toEngineFlatShape(structured),
+      adaptHandlerReturn(handlerOutput),
+      opts.executedNodes,
     );
+    return handlerOutput;
   }
 
   /**
@@ -3090,12 +3123,13 @@ export class ExecutionEngineService
 
   /**
    * 안쪽 frame 의 결과를 호출 노드(Workflow 노드)에 넣고, 그 호출 노드가 있는 frame 을 호출 노드 다음부터 진행한다.
-   * 안쪽 frame 이 끝났으면 결과를 `output.result` 로 넣는다(`injectInvokerOutput`). 실패했으면 대기 없이 끝난 호출이
-   * 실패할 때와 같은 런타임 에러 출력으로 바꾸고 에러 포트로 진행한다(`routeCalledFrameFailure`). 호출 노드의
+   * 안쪽 frame 이 끝났으면 결과를 넣고 호출 노드 행을 닫는다(`completeCalledFrame`). 실패했으면 대기 없이 끝난
+   * 호출이 실패할 때와 같은 런타임 에러 출력으로 바꾸고 에러 포트로 진행한다(`routeCalledFrameFailure`). 호출 노드의
    * 에러 포트에 연결선이 없으면 이 frame 도 `ErrorPortFallbackError` 로 실패한다.
    *
    * `invokerRowHops` 는 대기 노드 행에서 이 호출 노드 행까지 부모 행을 따라 올라가는 횟수다
-   * (`findResumedInvokerRow`). 행은 실패를 넘길 때만 찾는다.
+   * (`findResumedInvokerRow`). 이 frame 에서 새로 실행하는 노드는 호출 노드와 같은 frame 에 있으므로 부모 행도 호출
+   * 노드 행의 부모 행과 같다. 맨 바깥 frame 의 호출 노드 행에는 부모가 없다.
    */
   private async resumeFrameFromInvoker(
     savedExecution: Execution,
@@ -3106,17 +3140,20 @@ export class ExecutionEngineService
       inner: Exclude<ResumedFrameOutcome, { parked: true }>;
       waitingNodeExec: NodeExecution;
       invokerRowHops: number;
+      workflowInput: Record<string, unknown>;
       resultBasis: 'last-executed' | 'sorted-last';
       executedNodes: Set<string>;
     },
   ): Promise<{ parked: boolean; output: unknown }> {
+    const invokerRow = await this.findResumedInvokerRow(
+      savedExecution.id,
+      opts.waitingNodeExec,
+      opts.invokerRowHops,
+      opts.invokerNode.id,
+    );
+    context.parentNodeExecutionId =
+      invokerRow?.parentNodeExecutionId ?? undefined;
     if ('failure' in opts.inner) {
-      const invokerRow = await this.findResumedInvokerRow(
-        savedExecution.id,
-        opts.waitingNodeExec,
-        opts.invokerRowHops,
-        opts.invokerNode.id,
-      );
       await this.routeCalledFrameFailure({
         executionId: savedExecution.id,
         context,
@@ -3127,16 +3164,68 @@ export class ExecutionEngineService
         executedNodes: opts.executedNodes,
       });
     } else {
-      this.injectInvokerOutput(context, opts.invokerNode, opts.inner.output);
-      opts.executedNodes.add(opts.invokerNode.id);
+      await this.completeCalledFrame({
+        executionId: savedExecution.id,
+        context,
+        invokerNode: opts.invokerNode,
+        invokerRow,
+        subOutput: opts.inner.output,
+        executedNodes: opts.executedNodes,
+      });
     }
     return this.driveResumeFrame(savedExecution, context, {
       workflowId: opts.workflowId,
       startNode: opts.invokerNode,
-      isInnermost: false,
+      workflowInput: opts.workflowInput,
       resultBasis: opts.resultBasis,
       executedNodes: opts.executedNodes,
     });
+  }
+
+  /**
+   * 대기 뒤 재개한 서브 워크플로우가 끝난 호출을 마감한다. 대기 없이 끝난 호출(`executeNode`)과 같이 출력을 넣고,
+   * 호출 노드 행을 `completed` 로 닫고, `execution.node.completed` 를 보내고, 실행 순서 로그에 남긴다. 다음
+   * rehydration 은 이 행과 로그로 호출 노드의 출력을 되살린다(`rehydrateContext`).
+   *
+   * 호출 시간은 호출 노드 행이 시작된 때부터 잰다. 그래서 입력을 기다린 시간이 들어간다.
+   *
+   * 호출 노드 행이 없으면(데이터 손실) 행 마감과 노드 이벤트만 건너뛴다.
+   */
+  private async completeCalledFrame(opts: {
+    executionId: string;
+    context: ExecutionContext;
+    invokerNode: Node;
+    invokerRow: NodeExecution | null;
+    subOutput: unknown;
+    executedNodes: Set<string>;
+  }): Promise<void> {
+    const { executionId, context, invokerNode, invokerRow } = opts;
+    const handlerOutput = this.injectInvokerOutput(
+      context,
+      invokerNode,
+      opts.subOutput,
+      {
+        durationMs: invokerRow
+          ? Date.now() - invokerRow.startedAt.getTime()
+          : undefined,
+        executedNodes: opts.executedNodes,
+      },
+    );
+    if (invokerRow) {
+      await this.markNodeCompleted(
+        executionId,
+        invokerNode,
+        invokerRow,
+        context,
+        handlerOutput as unknown as Record<string, unknown>,
+      );
+    } else {
+      this.logger.warn(
+        `Execution ${executionId}: 재개한 서브 워크플로우가 끝났지만 호출 노드 ${invokerNode.id} 의 RUNNING 행이 없다 — ` +
+          `행 마감과 NODE_COMPLETED 이벤트를 건너뛴다`,
+      );
+    }
+    await this.appendExecutionPath(executionId, invokerNode.id);
   }
 
   /**
@@ -3262,8 +3351,6 @@ export class ExecutionEngineService
     savedExecution: Execution,
     error: unknown,
   ): Promise<void> {
-    // terminal 도달 — 재개 routing 상태(중첩 call stack) 비움 (top-level 은 이미 null).
-    savedExecution.resumeCallStack = null;
     if (error instanceof ExecutionCancelledError) {
       // ai-review C4/W3/W12 (2026-07-26) — runExecution catch 와 동일한 종결
       // 처리를 공유 헬퍼로 위임 ({@link finalizeCancelledExecution} JSDoc 참조).
@@ -4618,6 +4705,8 @@ export class ExecutionEngineService
           nodeInput,
           nodeMap: subNodeMap,
           outgoingEdgeMap,
+          // 컨테이너 본문 · 병렬 분기에서 부른 호출이면 이 안의 노드도 입력을 기다릴 수 없다(CLE-EXEC-CONTAINER).
+          inputWaitForbiddenBy: context._inputWaitForbiddenBy,
           parallel:
             this.resolveParallelEngineFlag() === 'v1'
               ? { forwardEdges, backEdges, outgoingEdgeMap, reachable }
@@ -5542,16 +5631,7 @@ export class ExecutionEngineService
         error.stack,
       );
     }
-    savedExecution.error = {
-      message: errMessage,
-      // §1.4 — ErrorPortFallbackError 의 엔진 레벨 code 만 보존. 임의 Error 의 우발적 `.code`
-      // 가 Execution.error 로 누수되지 않도록 sentinel 타입으로 좁힌다 (ai-review side-effect WARNING).
-      // 서버 쪽 중단(시간 한도 · 안전 종료, ExecutionInterruptedError)도 동일 sentinel 경로.
-      ...(error instanceof ErrorPortFallbackError ||
-      error instanceof ExecutionInterruptedError
-        ? { code: error.code }
-        : {}),
-    };
+    savedExecution.error = toExecutionErrorRecord(error);
     savedExecution.finishedAt = new Date();
     applyResolvedDuration(savedExecution);
     // CRITICAL #1 — 형제 finalizeCancelledExecution 과 동일한 guarded 경로. DB 가
@@ -6508,7 +6588,10 @@ export class ExecutionEngineService
     nodeMap: Map<string, Node> | undefined,
     executionMeta: { startedAt?: string; mode?: string } | undefined,
     outgoingEdgeMap: Map<string, GraphEdge[]>,
-    options?: { completeAfterDispatch?: boolean },
+    options?: {
+      completeAfterDispatch?: boolean;
+      inputWaitForbiddenBy?: InputWaitForbiddenBy;
+    },
   ): Promise<DeferredNodeCompletion | undefined> {
     let pendingCompletion: DeferredNodeCompletion | undefined;
     // §3.2 — error 포트 라우팅 + error 엣지 미연결 시 finally 이후 던질 sentinel.
@@ -6552,6 +6635,17 @@ export class ExecutionEngineService
 
       // Get handler — wrapped 전체가 finally 의 unregisterInFlight 보장 대상.
       const handler = this.handlerRegistry.get(node.type);
+
+      // 입력을 기다릴 수 없는 자리면 종류만 보고 대기를 알 수 있는 노드는 핸들러를 부르기 전에 막는다. 나머지는 아래에서
+      // 핸들러가 돌려준 `status` 를 본다.
+      const inputWaitForbiddenBy = options?.inputWaitForbiddenBy;
+      if (
+        inputWaitForbiddenBy &&
+        this.handlerRegistry.getMetadata(node.type).kind === 'blocking'
+      ) {
+        // noinspection ExceptionCaughtLocallyJS — 아래 catch 의 에러 정책이 행을 마감한다.
+        throw forbiddenInputWaitError(node, inputWaitForbiddenBy);
+      }
 
       // Validate config
       const validationResult = handler.validate(node.config);
@@ -6652,6 +6746,16 @@ export class ExecutionEngineService
       // Structured cache powers `$node[X].config/.output/.meta/.port/.status`
       // expressions; the flat cache preserves pre-migration engine internals.
       const adapted = adaptHandlerReturn(output);
+      // Check if this is a blocking node (waiting_for_input).
+      const isBlocking =
+        output &&
+        typeof output === 'object' &&
+        (output as Record<string, unknown>).status === 'waiting_for_input';
+      // 대기 출력을 캐시와 행에 남기기 전에 막는다.
+      if (isBlocking && inputWaitForbiddenBy) {
+        // noinspection ExceptionCaughtLocallyJS — 아래 catch 의 에러 정책이 행을 마감한다.
+        throw forbiddenInputWaitError(node, inputWaitForbiddenBy);
+      }
       // Echo channel (structured.config = raw per Principle 7) and engine-
       // side action-parameter channel are now separated. Container paths
       // (runContainer/runParallel) read the evaluated snapshot from this
@@ -6671,15 +6775,9 @@ export class ExecutionEngineService
         executedNodes,
       );
 
-      // Check if this is a blocking node (waiting_for_input).
-      // If so, defer NODE_COMPLETED — it will be emitted after user interaction.
-      // Emitting it now would cause the frontend to mark the node as done
-      // before the WAITING_FOR_INPUT event arrives.
-      const isBlocking =
-        output &&
-        typeof output === 'object' &&
-        (output as Record<string, unknown>).status === 'waiting_for_input';
-
+      // For a blocking node, defer NODE_COMPLETED — it will be emitted after user
+      // interaction. Emitting it now would cause the frontend to mark the node as
+      // done before the WAITING_FOR_INPUT event arrives.
       if (!isBlocking && this.isErrorPortRouted(finalOutput)) {
         // spec/5-system/3-error-handling.md §3.2 — 핸들러가 런타임 실패를
         // `port: 'error'` 로 라우팅한 경우. D4 결정(2026-05-17) 이후 Integration·
@@ -7983,7 +8081,13 @@ export class ExecutionEngineService
   private async executeAndDispatchNode(
     options: NodeRunOptions,
   ): Promise<ReadonlySet<string> | undefined> {
-    const { nodeMap, outgoingEdgeMap, afterExecute, ...dispatch } = options;
+    const {
+      nodeMap,
+      outgoingEdgeMap,
+      afterExecute,
+      inputWaitForbiddenBy,
+      ...dispatch
+    } = options;
     const pendingCompletion = await this.executeNode(
       dispatch.executionId,
       dispatch.node,
@@ -7993,7 +8097,7 @@ export class ExecutionEngineService
       nodeMap,
       dispatch.executionMeta,
       outgoingEdgeMap,
-      { completeAfterDispatch: true },
+      { completeAfterDispatch: true, inputWaitForbiddenBy },
     );
     try {
       afterExecute?.();
@@ -8600,10 +8704,9 @@ export class ExecutionEngineService
    * `$node[X].output` 과 다음 노드 `$input` 에 보인다(NERV Task CLE-T-CE5YR3).
    * `contextService.seedNodeOutput` · `setNodeOutputs` 를 직접 부르는 다른 지점은 병렬 분기
    * 본문에서 닿지 않는다. 재개 시 캐시 복원(`rehydrateContext`), 단일 노드 실행의 앞 노드
-   * 출력 채우기(`seedSingleNodePredecessorOutputs` → `restoreStoredNodeOutput`), 서브워크플로
-   * 호출자 출력 주입(`injectInvokerOutput`), 서브워크플로 트리거 출력(`executeInline`),
-   * 멈춘 AI 턴 재실행(`replayCrashedAiTurn`)은 분기 사본이 만들어지기 전이거나 별도
-   * 그래프의 루프에서 실행된다. 폼 · 버튼 · AI 턴 상호작용과 재시도 턴은 분기에 둘 수 없는
+   * 출력 채우기(`seedSingleNodePredecessorOutputs` → `restoreStoredNodeOutput`),
+   * 서브워크플로 트리거 출력(`executeInline`), 멈춘 AI 턴 재실행(`replayCrashedAiTurn`)은
+   * 분기 사본이 만들어지기 전이거나 별도 그래프의 루프에서 실행된다. 폼 · 버튼 · AI 턴 상호작용과 재시도 턴은 분기에 둘 수 없는
    * 블로킹 노드가 쓴다. 이 목록은 `output-write-sites.spec.ts` 가 고정한다.
    */
   private commitNodeOutput(
@@ -8876,9 +8979,14 @@ export class ExecutionEngineService
     // 위임. 주석을 달면 context 가 ParallelBranchContext 일 때 spread 로 따라오는
     // `parentParallelConcurrency` ghost field 가 타입에서 은닉돼, 읽는 쪽이 "없는 필드"
     // 로 오인한다. 추론에 맡기면 실제 객체 shape 이 타입에 그대로 드러난다.
-    const branchParentContext = parentNodeExecutionId
-      ? { ...context, parentNodeExecutionId }
-      : context;
+    const branchParentContext = {
+      ...context,
+      ...(parentNodeExecutionId ? { parentNodeExecutionId } : {}),
+      _inputWaitForbiddenBy: {
+        messagePrefix: 'PARALLEL_INVALID_CHILD',
+        place: `Parallel node "${parallelNode.label ?? parallelNode.type}"`,
+      } satisfies InputWaitForbiddenBy,
+    };
 
     // 병렬 분기마다의 결과 노드 ID(REQ-PARALLEL-030). 실패한 분기는 채워지지 않는다.
     const resultNodeIds: (string | undefined)[] = new Array<string | undefined>(
@@ -9105,6 +9213,12 @@ export class ExecutionEngineService
     pendingCompletion?: DeferredNodeCompletion,
   ): Promise<void> {
     let completedOutput: NodeHandlerOutput | undefined;
+    // 본문에서 부른 서브 워크플로우도 입력을 기다릴 수 없다. 중첩이면 가장 가까운 컨테이너를 적고 끝나면 되돌린다.
+    const outerInputWaitForbiddenBy = context._inputWaitForbiddenBy;
+    context._inputWaitForbiddenBy = {
+      messagePrefix: 'CONTAINER_INVALID_CHILD',
+      place: `container "${containerNode.label ?? containerNode.type}"`,
+    };
     try {
       completedOutput = await this.runContainerInner(
         containerNode,
@@ -9136,6 +9250,8 @@ export class ExecutionEngineService
         pendingCompletion,
       );
       throw err;
+    } finally {
+      context._inputWaitForbiddenBy = outerInputWaitForbiddenBy;
     }
     if (pendingCompletion) {
       await this.markNodeCompleted(
@@ -9880,7 +9996,7 @@ export class ExecutionEngineService
    * 이미 열린 트랜잭션 안에서 호출하면 같은 Execution 행을 두 커넥션이 잠그려 해
    * self-deadlock 이 된다.
    *
-   * **현재 스냅샷 (2026-08-30)**: 호출부 **20곳**(이 파일 직접 11 + `EngineDriver` 경유 9)
+   * **현재 스냅샷 (2026-08-30, 직접 호출부는 2026-12-26 에 다시 셌다)**: 호출부 **21곳**(이 파일 직접 12 + `EngineDriver` 경유 9)
    * 과 backend `.transaction(` 블록 **36개**(모듈 안 9 + 밖 27 — 이 9는 **블록 수**라
    * 앞의 "경유 9곳" 과 무관한 집합이다)를 전수 대조한 결과
    * **트랜잭션 콜백 안에서 이 메서드를 부르는 경로는 없다.** 한계는 정적 분석이라는 것 —
@@ -9910,6 +10026,11 @@ export class ExecutionEngineService
       );
     }
     assertTransition(execution.status, newStatus, opts);
+    // 끝난 실행은 재개하지 않으므로 마지막 park 의 호출 스택을 비운다(CLE-T-AMTCYH). 재개 경로에서만 비우면 크래시
+    // 재구동 · 재시도로 끝난 실행에 옛 값이 남는다. 근거: CLE-EXEC-DATA-MODEL `resume_call_stack`.
+    if (ExecutionEngineService.TERMINAL_STATUSES.has(newStatus)) {
+      execution.resumeCallStack = null;
+    }
     // PR2a — §8 active-running 누적 시간 추적. 모든 상태 전이의 단일 choke point.
     // RUNNING 진입(어느 세그먼트 entry point 든) → 세그먼트 시작 시각 기록(단,
     // 아래 가드를 실제로 통과해 persisted===true 인 경우에만 — ai-review WARNING #9,

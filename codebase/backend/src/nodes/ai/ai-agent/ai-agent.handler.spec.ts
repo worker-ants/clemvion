@@ -2711,6 +2711,37 @@ describe('AiAgentHandler', () => {
       expect(condition.label).toBe('Refund');
     });
 
+    // CLE-T-AMTCYH — `mode` 의 기본값은 single_turn 이다(CLE-NODE-AGENT-CONFIG). 설정에 적지 않아도 단일 턴 에코에는
+    // `single_turn` 이 실린다(CLE-NODE-AGENT-OUTPUT-SINGLE 「단일 턴 조건 매칭」).
+    it('mode 를 적지 않은 단일 턴이 조건 포트로 끝나도 config.mode 는 single_turn 이다', async () => {
+      const rawConfig = { ...conditionConfig };
+      expect(rawConfig).not.toHaveProperty('mode');
+      mockLlmService.chat.mockResolvedValueOnce({
+        content: 'I will process your refund.',
+        toolCalls: [
+          {
+            id: 'tc-1',
+            name: 'cond_a1b2c3d4_refund',
+            arguments: '{"reason":"explicit"}',
+          },
+        ],
+        usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+        model: 'gpt-4o',
+        finishReason: 'tool_calls',
+      });
+
+      const routed = (await handler.execute({}, conditionConfig, {
+        ...baseContext,
+        rawConfig,
+      })) as unknown as Record<string, unknown>;
+
+      expect(routed.port).toBe('a1b2c3d4-refund');
+      expect(routed.config).toMatchObject({
+        mode: 'single_turn',
+        conditions: rawConfig.conditions,
+      });
+    });
+
     it('echoes raw conditions / systemPrompt in condition-triggered output.config', async () => {
       mockLlmService.chat.mockResolvedValueOnce({
         content: 'Routing to refund.',

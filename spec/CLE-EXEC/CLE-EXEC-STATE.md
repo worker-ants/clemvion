@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE"
 title: "실행 상태 머신과 대기·재개"
 type: "design"
-version: 23
+version: 24
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "702cf538afa1ef40f7fcbd6c019325d8ac1d5f5f35d997256e2ca5f08d5d3b97"
+content_hash: "271f3fe879e46219e98dcb07c1851061371b1901ff8918b80fa3d9d5ff56238a"
 read_as: "approved"
 task: null
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "45b9ba17e767ebc636f3bd0c342f116a7fabb57d9803fcf5d34d1cd7c8115076"
-etag: "sha256-f4d97ddbf99eb51edaf623d6c5c154a71ea17e0ef803bdfb91b8fc37ed80a0ef"
+mirror_sha256: "5db715c19028d7d16d3ab7d8c34bdafaa825a69665d958114f6a7567f28f3c11"
+etag: "sha256-a2beda668da43a1f72655b86c82808c452adc3ff74926eab586da7ea475c86cb"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§1.1~§1.3, Rationale 중 상태 전이·대기·재개·마지막 턴 재시도 항목) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -90,7 +90,7 @@ stateDiagram-v2
 | `running` | `cancelled` | 사용자 취소, 재개 진입 claim 뒤 rehydration 실패(`RESUME_CHECKPOINT_MISSING`·`RESUME_FAILED`·`RESUME_INCOMPATIBLE_STATE`). claim 이 실행을 이미 `running` 으로 바꾼 뒤라 이 전이로 마감한다. 실패 경우별 코드와 원자 마감은 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md#rehydration-실패) 에 있다 |
 | `running` | `waiting_for_input` | Form 노드 도달, 버튼이 설정된 Presentation 노드 도달, SOP 에이전트 노드 도달, 멀티턴 대화 턴 대기 |
 | `waiting_for_input` | `running` | 폼 제출, 버튼 클릭, AI 대화 메시지 수신이나 대화 종료로 재개. 재개 진입은 DB 원자 claim(`… WHERE status='waiting_for_input' RETURNING`)으로 조건부로 일어나고 affected=1 인 워커 하나만 진행한다. 동시 재개 경쟁을 이 조건이 막는다 |
-| `waiting_for_input` | `failed` | 멀티턴 턴 처리 중 LLM 에러(429·타임아웃·연결 실패). `handleAiTurnError` 가 `port='error', status='ended'` 모양으로 마감한다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)). 재개 턴의 LLM 에러는 claim 으로 이미 `running` 이므로 `running → failed` 로 마감한다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md)). 이 행은 claim 을 거치지 않는 경로에만 해당한다. 정보 추출기가 턴 처리 중 만난 LLM 호출 실패는 어느 쪽도 아니다. 노드 실행을 `completed` 로 마감한다([재개 턴 에러 마감 「적용 범위」](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)) |
+| `waiting_for_input` | `failed` | 멀티턴 턴 처리 중 LLM 에러(429·타임아웃·연결 실패). `handleAiTurnError` 가 `port='error', status='ended'` 모양으로 마감한다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)). 재개 턴의 LLM 에러는 claim 으로 이미 `running` 이므로 `running → failed` 로 마감한다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md)). SOP 에이전트가 이어받은 메시지로 돌리는 [첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)도 대기를 거치지 않아 `running → failed` 다. 이 행은 claim 을 거치지 않는 경로에만 해당한다. 정보 추출기가 턴 처리 중 만난 LLM 호출 실패는 어느 쪽도 아니다. 노드 실행을 `completed` 로 마감한다([재개 턴 에러 마감 「적용 범위」](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)) |
 | `waiting_for_input` | `waiting_for_input` | rehydration 재개. 상태 값은 그대로이고 사용자 입력이 오면 아무 워커나 컨텍스트를 되살려 다음 세그먼트를 시작한다. park 하면 코루틴을 해제하므로 같은 인스턴스가 우연히 받아도 같은 경로를 탄다 |
 | `waiting_for_input` | `cancelled` | 사용자 취소, 공개 웹채팅 유휴 실행 회수(`cancelledBy='timeout'`, `error.code='WEBCHAT_IDLE_TIMEOUT'`, [External Interaction API](../CLE-IX/CLE-EIA.md)), rehydration 실패(`RESUME_CHECKPOINT_MISSING`·`RESUME_FAILED`·`RESUME_INCOMPATIBLE_STATE`). 노드별 입력 대기 타임아웃은 없다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#규칙) 규칙 10) |
 | `failed` | `running` | 마지막 턴 재시도 재진입 전용(`allowRetryReentry` opt-in). [마지막 턴 재시도 재진입](CLE-EXEC-STATE-RETRY.md#마지막-턴-재시도-재진입) 참고 |
@@ -163,7 +163,7 @@ stateDiagram-v2
 | 없음(`undefined`) | 일반 완료 | 대부분의 노드 | 입력 대기가 없는 노드의 최종 출력 |
 | `waiting_for_input` | 입력 대기 | 사용자 입력 대기 | Form, 버튼이 설정된 Carousel·Chart·Table·Template, 멀티턴 AI 에이전트, 멀티턴 정보 추출기, SOP 에이전트 |
 | `resumed` | 재개 출력 | 사용자 입력을 받은 직후 | 재개 시점. 관측용이며 라우팅에 영향이 없다 |
-| `ended` | 대화 종료 | 멀티턴 종료 · 단일 턴 AI 노드 종료 | 멀티턴 LLM 대화가 `completed`·`user_ended`·`max_turns`·`max_retries`·`error` 중 하나로 끝날 때. 단일 턴 AI 노드(AI 에이전트 · 정보 추출기)도 정상 완료와 `error` 포트 실패 모두 이 값으로 끝나고 AI 에이전트는 조건 분기도 이 값으로 끝난다 |
+| `ended` | 대화 종료 | 멀티턴 종료 · 단일 턴 AI 노드 종료 | 멀티턴 LLM 대화가 `completed`·`user_ended`·`max_turns`·`max_retries`·`error` 중 하나로 끝날 때. SOP 에이전트는 `handoff`·`out_of_scope` 로도 끝난다. 단일 턴 AI 노드(AI 에이전트 · 정보 추출기)도 정상 완료와 `error` 포트 실패 모두 이 값으로 끝나고 AI 에이전트는 조건 분기도 이 값으로 끝난다 |
 | `requires_integration` | 통합 필요 | 외부 통합이 연결되지 않아 준비가 필요함 | Send Email 등이 통합 없이 실행될 때 |
 
 값별 출력 모양(입력 대기 · 재개 출력 · 대화 종료)과 흐름은 [입력 대기와 재개 상태](CLE-EXEC-STATE-RESUME.md#입력-대기와-재개의-출력-흐름) 에 있다.

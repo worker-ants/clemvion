@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTAINER"
 title: "컨테이너 실행"
 type: "design"
-version: 16
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "85b9016295f5197a1254364c2bb154a5b0c197b4e615d2d4d99e2f0b520a27a1"
-read_as: "approved_fallback"
-task: "CLE-T-1639BP"
+content_hash: "21ac240289e937f01f51fd0a4754782d66951fbbef8d64f9f7b13734085f653c"
+read_as: "approved"
+task: null
 source_paths: ["spec/4-nodes/1-logic/0-common.md", "spec/5-system/4-execution-engine.md", "spec/conventions/node-output.md"]
-mirror_sha256: "71c05ef09ed7346431c5d9524aa8c87b4ed543874aab5d230f29745c9ea57c82"
-etag: "sha256-da4fc3e5177d05396eb64da121c7e76e86e8056b85414dfb08307f8ea290fa5a"
+mirror_sha256: "36b5fb12684ec1346ee52c92236cd0994c37addffc47812f68c77b02f14895ed"
+etag: "sha256-f87a0bb43590073ee4b13cec9303035300d58ef1e3f6781e4efb4acdb4db5e60"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§3.0~§3.4), 엔진 덮어쓰기 대조: `spec/conventions/node-output.md` (Principle 9), `spec/4-nodes/1-logic/0-common.md` (§4, §9.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -75,6 +75,11 @@ flowchart TD
 - **`containerId` 순환 금지**: 자식의 `containerId` 를 따라 올라가다 같은 노드를 다시 만나면 실행 전에 `CONTAINER_CYCLE: Container "<label>" is part of a containerId cycle involving node "<node>".` 에러로 실패한다. 이 두 접두사도 `emit` 검사의 접두사처럼 코드가 아니다.
 - **되돌아가는 연결선(순환) 금지**: 본문에 순환이 있으면 `Container body contains back-edges` 에러로 실패한다.
 - **입력 대기 노드 금지**: 본문에 Form·버튼·멀티턴 AI(`form`·`buttons`·`ai_conversation`) 노드를 둘 수 없다. 입력 대기 여부의 판정 기준은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) 를 따른다.
+- **본문에서 부른 서브 워크플로우 안의 입력 대기 금지**: 본문이나 Parallel 의 병렬 분기에서 동기로 부른 서브 워크플로우 안의 노드도 입력을 기다릴 수 없다. 서브 워크플로우가 다시 부른 서브 워크플로우에도 이어진다.
+  - 엔진은 대기에 들어가기 전에 그 노드를 실패시킨다. 대기 이벤트 · 대화 스레드 · 호출 스택 · `_retryState` 를 남기지 않는다. 늘 입력을 기다리는 노드(`blocking`)는 핸들러를 부르기 전에 막고 나머지는 핸들러가 대기를 돌려줄 때 막는다.
+  - 메시지는 `CONTAINER_INVALID_CHILD: Blocking node "<node>" in a sub-workflow called inside container "<label>" is not supported.` 다. 병렬 분기면 `PARALLEL_INVALID_CHILD:` 와 `Parallel node "<label>"` 을 쓴다. 겹쳐 있으면 가장 가까운 바깥 노드를 적는다. 호출 노드의 `code` 는 `SUB_WORKFLOW_FAILED` 다.
+  - 막힌 노드에도 자기 [에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#1-에러-처리-정책-다섯-가지)을 적용한다. `stop_workflow`(기본)와 `retry` 면 호출 노드까지 실패한다. `retry` 여도 다시 실행하지 않는다. `skip_node` · `use_default_output` 이거나 `route_to_error_port` 에 `error` 연결선이 있으면 서브 워크플로우가 이어지고 호출 노드는 실패하지 않는다.
+  - 비동기 호출과 Background 본문에는 이어지지 않는다. 비동기 호출은 실행이 따로 있고 Background 본문은 [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md)가 정한다.
 - **중첩 허용**: 본문 안에 다른 컨테이너를 둘 수 있다. 본문 루프는 안쪽 Loop · ForEach · Map 을 컨테이너 실행 경로로 넘겨 회차마다 안쪽 본문을 끝까지 실행한다. 스코프 규칙은 [중첩 컨테이너 스코프](#중첩-컨테이너-스코프) 에 있다.
 - **Parallel 허용**: 본문 안에 Parallel 을 둘 수 있다. 규칙은 [본문 안 Parallel](#본문-안-parallel) 에 있다.
 - **Background 허용**: 본문 안에 Background 를 둘 수 있다. 회차마다 본문을 큐에 넣는다. 규칙은 [컨테이너 본문 안 Background](CLE-EXEC-CONTAINER-BG.md#컨테이너-본문-안-background) 에 있다.
@@ -196,7 +201,7 @@ Background 노드는 컨테이너가 아니다. 엔진은 `background` 포트 �
 - `codebase/backend/src/modules/execution-engine/containers/loop-executor.ts`
 - `codebase/backend/src/modules/execution-engine/containers/foreach-executor.ts` (ForEach·Map 공용)
 - `codebase/backend/src/modules/execution-engine/containers/parallel-executor.ts`
-- `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`planContainerBody`, 본문 안 컨테이너 · Background · Parallel 넘기기(`executeContainerBody`)와 깊이 검사(`runContainerInner`), 엔진 덮어쓰기, 노드 실행과 종류별 처리(`executeAndDispatchNode`) · 실패 마감(`markDeferredNodeFailed`))
+- `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`planContainerBody`, 본문 안 컨테이너 · Background · Parallel 넘기기(`executeContainerBody`)와 깊이 검사(`runContainerInner`), 엔진 덮어쓰기, 노드 실행과 종류별 처리(`executeAndDispatchNode`) · 실패 마감(`markDeferredNodeFailed`), 서브 워크플로우 안의 입력 대기 금지(`forbiddenInputWaitError`))
 - `codebase/backend/src/modules/execution-engine/graph/graph-builder.ts` (`buildGraph` 의 컨테이너 범위)
 - Background 본문 큐 · 워커는 [컨테이너 실행 — Background 본문](CLE-EXEC-CONTAINER-BG.md#구현-위치)
 
@@ -207,6 +212,8 @@ Background 노드는 컨테이너가 아니다. 엔진은 `background` 포트 �
 컨테이너는 회차마다 결과를 모아 한 번에 `done` 으로 내보낸다. 본문 안에서 입력 대기가 생기면 어느 회차가 끝났는지, 결과 배열을 언제 확정하는지가 모호해진다. 그래서 본문 안의 입력 대기 노드를 금지한다. 글로벌 그래프의 순환은 이런 수집 구조가 없어 입력 대기 노드를 허용한다([실행 엔진 개요와 그래프 순회](CLE-EXEC-ENGINE.md)).
 
 이 금지 덕분에 중첩 실행에서 park 가 생길 수 있는 곳은 서브 워크플로우 호출 체인뿐이다. 그래서 중첩 park 의 호출 스택은 선형 목록으로 충분하고 회차·분기 상태를 저장할 필요가 없다([장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md)).
+
+2026-12-26 에 본문이나 병렬 분기에서 부른 서브 워크플로우 안에도 같은 금지를 걸었다(NERV Task `CLE-T-AMTCYH`). 전에는 막지 않아 호출 스택에 회차와 분기가 빠진 채 대기했고 재개하면 나머지 회차나 분기를 건너뛰었다. 회차와 분기 상태까지 저장해 재개하는 안은 결과 배열을 언제 확정하는지부터 다시 정해야 해 기각했다. 전에는 대기하던 워크플로우가 이제 그 노드에서 막힌다. 이미 대기 중인 실행은 전처럼 재개된다. 막힌 노드에도 에러 처리 정책을 적용한다. 노드 건너뛰기 · 기본 출력 사용 · 에러 포트로 라우팅은 작성자가 그 노드에 고른 처리다. 정책과 상관없이 실패시키는 안은 이 선택을 무시하므로 기각했다. 대기 금지는 부른 위치 때문에 생기므로 노드 재시도는 하지 않는다. 본문이나 병렬 분기에 바로 놓인 노드는 노드 실행이 끝난 뒤 본문 루프가 막으므로 정책이 걸리지 않는다. 저장할 때 미리 막지는 않는다. 같은 서브 워크플로우를 본문 밖에서도 부를 수 있고 부르는 위치는 나중에도 바뀐다.
 
 ### 결과 배열이 원본 인덱스를 지킨다
 
@@ -224,19 +231,11 @@ ForEach·Map 핸들러는 본문에 나눌 배열을 `output` 으로 돌려준�
 
 Background 본문은 메인 흐름과 따로 끝나고 결과가 메인으로 돌아오지 않아 `background` 포트 연결선으로 본문을 찾는 평면 구조를 택했다(PRD ND-BG-05). 근거 전문은 [컨테이너 실행 — Background 본문](CLE-EXEC-CONTAINER-BG.md#background-본문은-컨테이너-소속-모델을-쓰지-않는다) 에 있다.
 
-### Parallel 덮어쓰기의 예외를 적는다
-
-결정일: 2026-11-06
-
-병렬 분기 안의 안쪽 Parallel 이 실행 경로를 타게 되면서([Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#병렬-분기-안의-안쪽-parallel-을-parallel-실행-경로로-넘긴다)) 컨테이너 · 동기 서브 워크플로우 · Background 본문의 Parallel 만 완료 출력을 받지 않는다는 예외를 엔진 덮어쓰기 절에 적었다. 같은 날 아래 결정으로 예외가 없어졌고 이 절은 이력으로 남긴다.
-
-**기존 워크플로우 영향**: 없다. 문서만 실행기 동작에 맞췄다.
-
 ### 컨테이너 본문의 Parallel 도 덮어쓰기를 받는다
 
 결정일: 2026-11-06
 
-이 개정 전에는 컨테이너 본문 루프(`executeContainerBody`)가 Parallel 의 핸들러만 불렀다. 병렬 분기 노드는 본문 루프가 차례로 실행했고 완료 출력 · 동시 실행 · 항목 에러 정책 · 깊이 검사가 없었다. 이제 본문 루프가 Parallel 을 엔진의 Parallel 실행 경로(`runParallel`)로 넘긴다. 동기 서브 워크플로우와 Background 본문을 실행하는 루프(`executeInline`)도 같다. 그래서 엔진 덮어쓰기 절의 예외 문단을 지웠다. 실행 경로 쪽 규칙은 [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#컨테이너-본문과-서브-워크플로우의-parallel-도-parallel-실행-경로로-넘긴다) 가 정한다.
+이 개정 전에는 컨테이너 본문 루프(`executeContainerBody`)가 Parallel 의 핸들러만 불렀다. 병렬 분기 노드는 본문 루프가 차례로 실행했고 완료 출력 · 동시 실행 · 항목 에러 정책 · 깊이 검사가 없었다. 이제 본문 루프가 Parallel 을 엔진의 Parallel 실행 경로(`runParallel`)로 넘긴다. 동기 서브 워크플로우와 Background 본문을 실행하는 루프(`executeInline`)도 같다. 그래서 같은 날 먼저 엔진 덮어쓰기 절에 적었던 예외 문단을 지웠다. 실행 경로 쪽 규칙은 [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#컨테이너-본문과-서브-워크플로우의-parallel-도-parallel-실행-경로로-넘긴다) 가 정한다.
 
 사람이 정한 것은 두 가지다.
 
