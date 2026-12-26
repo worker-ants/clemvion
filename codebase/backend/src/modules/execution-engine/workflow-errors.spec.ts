@@ -1,4 +1,5 @@
 import {
+  BackgroundBodyInputWaitSignal,
   ErrorPortFallbackError,
   ExecutionCancelledError,
   ExecutionError,
@@ -210,6 +211,7 @@ describe('WorkflowForbiddenWorkspaceError 클래스 계약 (W-6)', () => {
 describe('isSubWorkflowPassThroughError', () => {
   it.each<[string, unknown]>([
     ['park 신호', new ParkReleaseSignal()],
+    ['Background 본문의 입력 대기', new BackgroundBodyInputWaitSignal('Form')],
     ['사용자 실행 중지', new ExecutionCancelledError()],
     ['서버 쪽 중단(안전 종료)', new ServerShutdownInterruptedError()],
     [

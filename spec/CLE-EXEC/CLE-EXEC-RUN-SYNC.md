@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-SYNC"
 title: "에디터 실행과 디버깅 — 실시간 수신·내역·Background"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "c21858fd6573ce762049b2744f9ea97535172a6f1eec1480439f8e91c9393229"
+content_hash: "c37e29198dc59a71b844a26290d951b2dd0169b48301130ac10d8e8ac73af716"
 read_as: "approved_fallback"
-task: "CLE-T-E0Y1PT"
+task: "CLE-T-SPW8MA"
 source_paths: []
-mirror_sha256: "ba5320f008e5e5ddfcdbcae66916e60a956fe808d8d298140bcddc13cbaf2ec4"
-etag: "sha256-e0a7cd82406e950564cd4bef165a611132fe4055c0205eb6a22e5cb6b42474cc"
+mirror_sha256: "d2efb388d7f0fe5338f4cfa9aa1aaa476ce8e24ebdc46e5890475e7be2fc03cc"
+etag: "sha256-b5a46cf2b5649913882ae34b5441f14da50b3787b504381906770b1da76eeb43"
 ---
 ## 개요
 
@@ -112,7 +112,7 @@ etag: "sha256-e0a7cd82406e950564cd4bef165a611132fe4055c0205eb6a22e5cb6b42474cc"
 | --- | --- | --- |
 | Main 섹션 | 메인 상태·소요 시간(예: `✅ completed (0ms)`), "Input pass-through → 다음 노드로 전달" | Background 노드 자체의 `NodeExecution`(status, durationMs, output) |
 | Status·Run ID·Started | 본문 상태와 소요 시간, `backgroundRunId`(복사 버튼), 시작 시각 | 모니터링 API 의 `status`, `backgroundRunId`, `startedAt` |
-| Body timeline | 본문 노드 목록(유형·라벨·상태·시간), "Load more (5 of 8)" | `nodeExecutions.data`. 커서 페이지네이션, 기본 50, 더 보기는 `nextCursor` |
+| Body timeline | 본문 노드 목록(유형·라벨·상태·시간). `error.message` 가 있는 행은 그 문구도 보인다. "Load more (5 of 8)" | `nodeExecutions.data`. 커서 페이지네이션, 기본 50, 더 보기는 `nextCursor` |
 | Notifications | 알림 수와 목록(없으면 "No failures") | 모니터링 API 의 `notifications` |
 
 **실시간 갱신**:

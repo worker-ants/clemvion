@@ -419,6 +419,9 @@ Use this when a slow follow-up (sending emails, notifying external APIs, ...) sh
 - The body starts with a **snapshot** of variables and node outputs at enqueue time. Variable changes in the main flow don't reach the body afterwards (and vice versa).
 - A body failure does not affect the main workflow state. The failure is recorded in NodeExecution history and visible on the timeline.
 - The body's result does not flow back into the main run (fire-and-forget).
+- The body can call other workflows with the [Workflow](/docs/02-nodes/flow) node too. If the called workflow has a Background node, that body also runs.
+- The body never waits for user input. When it reaches a node that has to wait, such as a form, buttons, or an AI conversation, the whole body ends there and the remaining nodes don't run. The same applies inside a workflow the body calls in Sync mode. The body shows as completed, not failed, and the main workflow carries on. Put steps that need input on the `main` port side.
+- Container bodies (Loop, ForEach, Map) and Parallel branches inside the body follow the same rules as in the main flow. If a node there tries to wait for input, that node fails instead of the body ending as completed. A workflow the body calls in Async mode runs on its own, so it does wait for input.
 
 <FieldTable rows={[
   {name: "notes", required: false, type: "string", description: "A short note explaining what the body does, for your teammates. No runtime effect.", default: "''"},
@@ -437,6 +440,7 @@ Because the Background body runs detached from the main flow, downstream nodes c
 - **Run Results drawer / Execution detail page**: selecting the Background node card reveals a *Background body run* section beneath the detail view.
   - Shows aggregate status (`pending` / `running` / `completed` / `failed`), started/ended timestamps, and total duration.
   - Lists the body NodeExecutions in chronological order (first 50). Each row shows the node status and duration.
+  - If a node failed, or the body ended because a node had to wait for input, the reason appears under that node. The node that had to wait shows as `skipped`. If the body stopped inside a workflow it called, the Workflow node that made the call shows as `skipped`, and the reason names the node that had to wait.
   - When `notifyOnFailure` is enabled and the body failed, the dispatched notifications appear in the same section.
   - While the body is running, the section live-updates over WebSocket and auto-closes the channel on completion.
 - **Direct API call**: when a downstream node needs to poll the body state, use the `meta.backgroundRunId` emitted by the Background node:

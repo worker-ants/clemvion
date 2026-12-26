@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-FLOW"
 title: "실행 데이터와 흐름 — 흐름과 저장소 매핑"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "8a8e0656f99b5b389cbab83fbf5b40b897cc798c7d83d286e698df8eec43cfa6"
-read_as: "approved"
-task: null
+content_hash: "afe72a9497d88483280c36812c6316189073537596a44216022c6f0028a4428b"
+read_as: "approved_fallback"
+task: "CLE-T-SPW8MA"
 source_paths: []
-mirror_sha256: "df4702fbdc77a9ec2448da5f8d8a9527d5c084ca1ca1086c57dd997991882bdd"
-etag: "sha256-ce4ff6582fd23876aade74850708a8f1c14fb577710aeff56dff019407b0a7d1"
+mirror_sha256: "36cfd1d9307649aa7d1887688c723f845c9dd9aae3306e4754950329083462b0"
+etag: "sha256-0dbe0a952c2139e9fbd811b295d549768b0c0ab1c496dbef7661d683dae3eb99"
 ---
 ## 개요
 
@@ -115,8 +115,9 @@ sequenceDiagram
   Proc->>Eng: executeBackgroundSubgraph(job)
   Eng->>PG: 본문 노드의 node_execution 행 INSERT (parent_node_execution_id = parentNodeExecutionId)
   Eng->>Eng: 본문 실행 (executeInline 재진입, snapshot 컨텍스트와 bgKey 격리)
-  alt 본문이 입력 노드에서 park (ParkReleaseSignal)
-    Eng-->>Proc: 조용히 끝냄. fire-and-forget 본문은 외부 continueExecution으로 재개할 수 없다
+  alt 본문이나 본문이 동기로 부른 서브 워크플로우에서 입력을 기다려야 함
+    Eng->>PG: 그 노드와 호출 Workflow 노드의 node_execution 행 UPDATE (status='skipped', finished_at, error)
+    Eng-->>Proc: 에러 없이 끝냄. 메인 execution 행은 쓰지 않는다
   else 본문 실패
     Proc->>Noti: notifyOnFailure가 true면 background_failed 알림 (워크스페이스 관리자, in_app)
     Proc-->>BGQ: throw 재전파 (BullMQ가 throw 때 재시도)
@@ -126,7 +127,7 @@ sequenceDiagram
 그림은 Background 본문이 메인 실행과 따로 도는 흐름이다.
 
 - `background_failed` 알림을 보내는 주체는 엔진이 아니라 **`BackgroundExecutionProcessor.process` 의 catch** 다(`dispatchFailureNotification`, 정리된 에러 메시지 포함). 알림 속성은 [알림](../CLE-OBS/CLE-OBS-NOTIFY.md) 에 있다.
-- 본문 실패는 메인 실행의 상태를 바꾸지 않는다(격리).
+- 본문 실패는 메인 실행의 상태를 바꾸지 않는다(격리). 본문의 입력 대기도 같다. 규칙은 [본문의 입력 대기](CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기) 에 있다.
 - Processor 는 `background:run:<id>` WebSocket 채널로 `execution.background_run.started` / `completed` 이벤트도 발행한다(모니터링). 이벤트 · payload 정의는 [WebSocket 이벤트와 명령 — 채널별 부가 이벤트 「8. Background 본문 실행 이벤트」](../CLE-API/CLE-API-WS-EVENTS-CHANNELS.md#8-background-본문-실행-이벤트-server--client) 가 정본이다. 본문 실행 규칙과 모니터링은 [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) 와 [컨테이너 실행](CLE-EXEC-CONTAINER.md) 에 있다.
 
 ### 입력으로 재개
@@ -169,7 +170,7 @@ Workflow 노드(`flow.workflow`)가 서브 워크플로우를 부를 때의 진�
 
 | 모드 | 진입점 | 데이터 |
 | --- | --- | --- |
-| 동기 | `executeInline` | 서브 워크플로우를 **부모 executionId 와 실행 컨텍스트를 공유해** 같은 실행 내역 타임라인 안에서 돌린다. 새 실행 행을 만들지 않는다. 중첩 인라인 안에서 park 하면 호출 체인을 `resume_call_stack` frame 으로 영속하고 rehydration 이 frame 단위로 재진입한다. Background 본문도 이 경로를 다시 쓴다. |
+| 동기 | `executeInline` | 서브 워크플로우를 **부모 executionId 와 실행 컨텍스트를 공유해** 같은 실행 내역 타임라인 안에서 돌린다. 새 실행 행을 만들지 않는다. 중첩 인라인 안에서 park 하면 호출 체인을 `resume_call_stack` frame 으로 영속하고 rehydration 이 frame 단위로 재진입한다. Background 본문도 이 경로를 다시 쓴다. 다만 본문에서는 park 하지 않고 본문을 끝낸다. |
 | 비동기(fire-and-forget) | `executeAsync` | 부모는 바로 다음 노드로 간다. 자식 실행 행을 INSERT 한 뒤(`parent_execution_id = parent.id`, `recursion_depth = parent + 1`) **`runExecution` 을 자체 promise 로 실행**한다(`.catch` 는 로그만). 결과는 별도 행으로 볼 수 있다. `MAX_RECURSION_DEPTH` 로 깊이를 막는다. 시작 큐를 거치지 않는다. |
 
 엔진에는 `executeSync` 진입점도 있다. 자식 실행 행을 `pending` 으로 INSERT 한 뒤 **`runExecution` 을 직접 await** 하고 `timeoutMs`(기본 300초, `0`=무제한)와 `Promise.race` 한다. timeout 뒤에는 행을 다시 읽어 상태를 비교해 TOCTOU 를 막는다. 시작 큐를 거치지 않는다. 현재 구현의 Workflow 노드 핸들러는 동기 모드에 `executeInline`, 비동기 모드에 `executeAsync` 를 부르며 `executeSync` 는 부르지 않는다.
@@ -199,7 +200,7 @@ Workflow 노드(`flow.workflow`)가 서브 워크플로우를 부를 때의 진�
 | --- | --- | --- | --- |
 | `execution-run`(시작 큐) | `ExecutionEngineService.execute`(실행 행 `pending` 저장 뒤) | `ExecutionRunProcessor` → `runExecutionFromQueue`(work-stealing) | `{executionId, input?}`. jobId, 우선순위, 작업 옵션은 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) |
 | `execution-continuation`(재개 큐) | `ContinuationBusService.publish`(WS gateway, REST controller 경유) | `ContinuationExecutionProcessor` | `{type, executionId, nodeExecutionId, payload}`. jobId 와 수명은 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) |
-| `background-execution` | `ExecutionEngineService.scheduleBackgroundBody` | `BackgroundExecutionProcessor` | `executionId, parentNodeExecutionId, backgroundRunId?, workspaceId, workflowId, bodyEntryNodeIds[], containerScopeId?, itemContext?, loopContext?, input, variables, nodeOutputCache, structuredOutputCache?, expressionContext, conversationThread?, config{notifyOnFailure, maxDurationMs}`(`background-execution.queue.ts`). `input` 의 뜻은 [Rationale](#background-본문에-스냅샷-컨텍스트를-싣는다) 에 있다. `containerScopeId?` · `itemContext?` · `loopContext?` 는 컨테이너 본문 안(그 안 병렬 분기 포함) Background 가 큐에 넣을 때만 싣는다([컨테이너 실행 §컨테이너 본문 안 Background](CLE-EXEC-CONTAINER.md#컨테이너-본문-안-background)). `backgroundRunId?` · `structuredOutputCache?` · `conversationThread?` 는 하위 호환용 선택 필드이며 옛 큐 메시지에는 없다. 선택 필드 여섯 개 모두 그 필드를 넣기 전에 큐에 들어간 메시지에는 없다. |
+| `background-execution` | `ExecutionEngineService.scheduleBackgroundBody` | `BackgroundExecutionProcessor` | `executionId, parentNodeExecutionId, backgroundRunId?, workspaceId, workflowId, bodyWorkflowId?, recursionDepth?, bodyEntryNodeIds[], containerScopeId?, itemContext?, loopContext?, input, variables, nodeOutputCache, structuredOutputCache?, expressionContext, conversationThread?, config{notifyOnFailure, maxDurationMs}`(`background-execution.queue.ts`). `input` 의 뜻은 [Rationale](#background-본문에-스냅샷-컨텍스트를-싣는다) 에 있다. `containerScopeId?` · `itemContext?` · `loopContext?` 는 컨테이너 본문 안(그 안 병렬 분기 포함) Background 가 큐에 넣을 때만 싣는다([컨테이너 실행 §컨테이너 본문 안 Background](CLE-EXEC-CONTAINER.md#컨테이너-본문-안-background)). `bodyWorkflowId?` 는 동기로 부른 서브 워크플로우 안 Background 만, `recursionDepth?` 는 서브 워크플로우 안 Background 만 싣는다([Background 본문 실행](CLE-EXEC-CONTAINER-BG.md#background-본문-실행)). `backgroundRunId?` · `structuredOutputCache?` · `conversationThread?` 는 하위 호환용 선택 필드이며 옛 큐 메시지에는 없다. 선택 필드는 모두 그 필드를 넣기 전에 큐에 들어간 메시지에는 없다. |
 
 - 재개 큐는 `removeOnFail:false` 라 시도(`RESUME_BULLMQ_ATTEMPTS`, 기본 3)를 소진한 작업이 `failed`(DLQ)로 쌓인다. `ContinuationDlqMonitorService` 가 `failed`/`delayed` 적재량을 주기적으로 보고 임계를 넘으면 구조화된 `logger.error` 경고를 cooldown 단위로 남긴다. 설정은 [비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md) 에 있다.
 - 보조 키 `exec:recover:lock`(부팅 복구 스캔 전역 lock, TTL 60초)과 `exec:cont:seq:<executionId>`(재개 큐 jobId 용 단조 seq, `CONTINUATION_SEQ_TTL_SECONDS` 기본 24시간 sliding TTL)의 정의는 [비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md) 이 기준이다.

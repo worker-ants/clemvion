@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-EXEC"
 title: "용어 사전 — 실행"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "d2ab5e1fee5d2f0f859ec4f70cdd152a5ae3b21fbbf143f16c49233544dc6b00"
-read_as: "approved"
-task: null
+content_hash: "fe68392e637a565129b73c3968885f084c434ba4d825fc08f91614c6be6846fb"
+read_as: "approved_fallback"
+task: "CLE-T-SPW8MA"
 source_paths: []
-mirror_sha256: "79b543fc2c267d610e465b017a92e9c738f39e358ba24656a70e60a6723e38da"
-etag: "sha256-475d729b1ed63084bccc872b57e12666171fa22361dbb036138ff325402df127"
+mirror_sha256: "ebdc8433d942a708c25bd5eb84fc0f0027676aad4421323ca2ef592b0fad2be7"
+etag: "sha256-bfffa579822ab1c531f6854f22ad93aceeebcc2a7fcc1c98048ee4e56815e73e"
 ---
 ## 개요
 
@@ -78,7 +78,7 @@ etag: "sha256-475d729b1ed63084bccc872b57e12666171fa22361dbb036138ff325402df127"
 | 이벤트 순번 | `seq` | 한 실행 안에서 이벤트마다 1씩 늘어나는 번호. WebSocket·SSE·EIA 알림 웹훅이 같은 값을 쓴다. | seq(본문 단독) | [WebSocket 이벤트와 명령](CLE-API/CLE-API-WS-EVENTS.md) |
 | 실행 스냅샷 이벤트 | `execution.snapshot` | 다시 구독할 때 실행 전체 상태를 한 번 보내는 이벤트. | 스냅샷(단독) | [WebSocket 이벤트와 명령](CLE-API/CLE-API-WS-EVENTS.md) |
 | 상태 불일치 에러 | invalid execution state | 입력 대기가 아닌 실행에 재개 명령을 보냈을 때의 거부. WebSocket 은 `INVALID_EXECUTION_STATE`, REST 는 `INVALID_STATE`(422), EIA 는 `STATE_MISMATCH`(409)로 같은 뜻이다. | 없음 | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
-| 엔진 에러 코드 | `EngineErrorCode` | 실행 자체를 끝내는 에러 코드(`EXECUTION_TIME_LIMIT_EXCEEDED`, `SERVER_INTERRUPTED`, `RESUME_*` 등). 노드 에러 코드는 `output.error.code` 로 에러 포트에 실린다. | 엔진 수준 에러(코드 이름으로) | [에러 코드 규약과 카탈로그](CLE-API/CLE-API-ERRCODES.md) |
+| 엔진 에러 코드 | `EngineErrorCode` | 노드 핸들러가 아니라 엔진만 내는 에러 코드(`SERVER_INTERRUPTED`, `WORKER_HEARTBEAT_TIMEOUT` 등). 대부분 실행 자체를 끝낸다. `BACKGROUND_BODY_INPUT_WAIT` 는 실행이 아니라 Background 본문만 끝낸다. 노드 에러 코드는 `output.error.code` 로 에러 포트에 실린다. | 엔진 수준 에러(코드 이름으로) | [에러 코드 규약과 카탈로그](CLE-API/CLE-API-ERRCODES.md) |
 | 실행 화면 복원 | hydration | 저장된 노드 출력을 실시간·대기·내역 화면에 되살리는 프론트엔드 동작. 엔진의 rehydration 과 다르다. | 하이드레이션(이 뜻으로) | [실행 화면 복원 규약](CLE-EXEC/CLE-EXEC-HYDRATION.md) |
 | WebSocket | WebSocket, Socket.IO, `/ws` | 서버와 화면 사이 실시간 채널. 구현은 Socket.IO 다. | 웹소켓 | [WebSocket 연결과 채널 구독](CLE-API/CLE-API-WS.md) |
 | 구독 채널 | subscription channel, `execution:<id>` | WebSocket 이벤트를 받으려고 구독하는 이름(`execution:`, `workflow:`, `kb:`, `notifications:`, `background:run:`). | room, 채널(단독) | [WebSocket 연결과 채널 구독 — 메시지 · 구독 · 에러 「4.2 채널 패턴」](CLE-API/CLE-API-WS-MSG.md#42-채널-패턴) |

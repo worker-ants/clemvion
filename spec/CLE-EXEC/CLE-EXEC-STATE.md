@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE"
 title: "실행 상태 머신과 대기·재개"
 type: "design"
-version: 24
+version: 25
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "271f3fe879e46219e98dcb07c1851061371b1901ff8918b80fa3d9d5ff56238a"
-read_as: "approved"
-task: null
+content_hash: "29b666f6a664aaec56de4eda7291d05cb5a0df4d6d2a54e4c2b90dd561f22238"
+read_as: "approved_fallback"
+task: "CLE-T-SPW8MA"
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "5db715c19028d7d16d3ab7d8c34bdafaa825a69665d958114f6a7567f28f3c11"
-etag: "sha256-a2beda668da43a1f72655b86c82808c452adc3ff74926eab586da7ea475c86cb"
+mirror_sha256: "0596fb1e764b9a881175f297bf417b255decf6ec80645b90e2de6639e3dfe655"
+etag: "sha256-f1bfd8079e7a8c5d7ba274578e80265cb4abfdf6e59e7a0f5ea8450a5117fd69"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§1.1~§1.3, Rationale 중 상태 전이·대기·재개·마지막 턴 재시도 항목) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -128,7 +128,7 @@ stateDiagram-v2
   running --> completed: 정상 완료
   running --> failed: 에러
   running --> cancelled: 취소 신호·DB 관측 취소
-  running --> skipped: 건너뜀
+  running --> skipped: 건너뜀·Background 본문의 입력 대기
   running --> waiting_for_input: 입력 대기 노드
   waiting_for_input --> running: 재개 진입 원자 claim
   waiting_for_input --> completed: 폼 제출·버튼 클릭·대화 정상 종료
@@ -150,7 +150,7 @@ stateDiagram-v2
 | `completed` | 정상 완료 |
 | `failed` | 노드 핸들러 에러와 워크플로우 중단 정책 또는 에러 포트로 라우팅 정책, 또는 시스템 에러. rehydration 인프라 실패도 취소가 아닌 결함이므로 `failed` 다 |
 | `cancelled` | 노드가 실패한 것이 아니라 중단된 상태. 신호 경로(핸들러가 던진 `AbortError`, dispatch 직전 이미 취소된 신호 포함)와 DB 관측 경로(엔진이 노드 경계·턴 경계·짝 전이에서 실행 행을 다시 읽고 `ExecutionCancelledError` 를 던짐)가 같은 상태로 끝난다. 사용자 실행 중지는 신호를 만들지 않으므로 선형 경로와 재개 경로에서는 DB 관측이 유일한 수단이다. 끝날 때 `execution.node.cancelled` 이벤트를 낸다. 규칙은 [노드 취소](CLE-EXEC-CANCEL.md) 가 정한다 |
-| `skipped` | 건너뜀(노드 비활성, 노드 건너뛰기 정책, 조건 분기 미선택) |
+| `skipped` | 건너뜀(노드 비활성, 노드 건너뛰기 정책, 조건 분기 미선택). Background 본문에서 입력을 기다려야 하는 노드와 그 노드까지 이어진 호출 Workflow 노드도 이 상태로 끝난다([본문의 입력 대기](CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기)) |
 
 마지막 턴 재시도는 새 노드 실행 행을 만든다. 재시도 가능한 에러로 `failed` 가 된 멀티턴 노드 실행 행은 전이시키지 않고 그대로 둔다. `execution.retry_last_turn` 은 같은 노드의 **새 노드 실행 행을 `running` 으로 만들어** 마지막 턴을 다시 돌린다. 그래서 한 노드에 행이 여러 개일 수 있고 재시도 명령은 `nodeExecutionId` 로 행을 가리킨다(`nodeId` 로는 행 하나를 고를 수 없다). 실행 층의 `failed → running` 은 이 새 행을 구동하려는 실행 엔티티의 전이이고 기존 `failed` 행의 전이가 아니다.
 

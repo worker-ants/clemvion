@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "8940180bb3af490e6566d0e45dbe6debf5f86769143eb46667754f60a1734c55"
-read_as: "approved"
-task: null
+content_hash: "7d5c79eb478707ca8269cd50c1b8c4750db57c8096a0d49eff3d28927f2c0153"
+read_as: "approved_fallback"
+task: "CLE-T-SPW8MA"
 source_paths: []
-mirror_sha256: "d0014e0f2a8cfc083b820a44f9cf1705dabc09e9468a4a526c1aba7d48a59cf2"
-etag: "sha256-4c8a1716a7f14018c2518412a91bbb99bee0e950818710a7d2c8a5a32855da9d"
+mirror_sha256: "5447afcb13d4025f5f2fb17c38ba46fa85d8f0bc5b8f403d4dea4da2e43976ad"
+etag: "sha256-2f8420d2771c10236545cdce59f119a6bcb3ced749e609f325370aed4aa27bed"
 ---
 ## 개요
 
@@ -54,7 +54,7 @@ etag: "sha256-4c8a1716a7f14018c2518412a91bbb99bee0e950818710a7d2c8a5a32855da9d"
 
 **`dryRun` 응답 필드의 출처**는 `dry_run` 컬럼(V068)이다. 응답 DTO(`ExecutionDto.dryRun`)는 이 컬럼을 그대로 내보낸다. 노드 실행을 집계해 만든 값이 아니다. 노드 실행 수준의 `output_data.output._dryRun` 은 노드별 결과 표시용으로 별개다. 기준은 [재실행](CLE-EXEC-RERUN.md) 과 [재실행 — dry-run](CLE-EXEC-RERUN-DRYRUN.md#동작) 이다.
 
-**`error` 의 엔진 인프라 코드**: `error.code` 어휘는 노드 핸들러가 정한 코드([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 `output.error` 표준 형태)에 더해 엔진 인프라 코드를 포함한다. 아래 여섯 코드는 **등재처가 서로 다르다.** 이 목록이 단일 등재처를 뜻하지 않는다.
+**`error` 의 엔진 인프라 코드**: `error.code` 어휘는 노드 핸들러가 정한 코드([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 `output.error` 표준 형태)에 더해 엔진 인프라 코드를 포함한다. 아래 코드는 **등재처가 서로 다르다.** 이 목록이 단일 등재처를 뜻하지 않는다.
 
 | 코드 | 등재처 | 뜻 | 기준 문서 |
 | --- | --- | --- | --- |
@@ -62,6 +62,7 @@ etag: "sha256-4c8a1716a7f14018c2518412a91bbb99bee0e950818710a7d2c8a5a32855da9d"
 | `WORKER_HEARTBEAT_TIMEOUT` | `EngineErrorCode` const | 세그먼트 작업이 stalled 재배달(`maxStalledCount=1`) 시도를 모두 소진함. 워커 쪽 최종 실패다. 부팅 복구 스캔 재구동은 이 코드를 쓰지 않는다(재구동 불가는 `RESUME_CHECKPOINT_MISSING`). | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
 | `EXECUTION_TIME_LIMIT_EXCEEDED` | `ErrorCode` const | 엔진 수준 세그먼트 누적 시간 초과(입력 대기 시간 제외) | [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) |
 | `RESUME_FAILED` / `RESUME_CHECKPOINT_MISSING` / `RESUME_INCOMPATIBLE_STATE` | `RehydrationError.code` 리터럴 유니온 | 재개 rehydration 실패 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
+| `BACKGROUND_BODY_INPUT_WAIT` | `EngineErrorCode` const | Background 본문에서 입력을 기다려야 해 `skipped` 로 닫은 노드. 실행 행에는 쓰지 않는다 | [본문의 입력 대기](CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기) |
 
 상수로 한 번 더 옮기지 않는 이유는 `codebase/backend/src/nodes/core/error-codes.ts` 의 JSDoc 에 있다. 에러 코드 전체 카탈로그는 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 다.
 

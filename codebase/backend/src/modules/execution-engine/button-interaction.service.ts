@@ -34,6 +34,7 @@ import {
   type InteractionEngineDriver,
 } from './engine-driver.interface';
 import { assertLinkedTransitionApplied } from './linked-transition-guard';
+import { latestRowInCall } from './utils/node-execution-rows';
 
 /**
  * 버튼 클릭 재개 payload 의 판별유니온 (continuation-bus 가 publish 하는 wire-shape).
@@ -370,10 +371,9 @@ export class ButtonInteractionService {
 
     // Update the node execution to waiting_for_input AND persist the output
     // shape so REST polling reconciliation stays consistent with WS.
-    const nodeExec = await this.nodeExecutionRepository.findOne({
-      where: { executionId, nodeId: node.id },
-      order: { startedAt: 'DESC' },
-    });
+    const nodeExec = await this.nodeExecutionRepository.findOne(
+      latestRowInCall(executionId, node.id, context),
+    );
     if (nodeExec) {
       nodeExec.status = NodeExecutionStatus.WAITING_FOR_INPUT;
       // meta.interactionType='buttons' 명시 — snapshot reconcile 이 store 의
@@ -451,6 +451,9 @@ export class ButtonInteractionService {
    * context 에서 재계산하고 port 선택·structured/flat output·thread append·
    * NodeExecution COMPLETED + RUNNING 전이·NODE_COMPLETED/EXECUTION_RESUMED emit.
    *
+   * `nodeExec` 는 재개가 점유한 대기 행이다. 노드 ID 로 다시 찾지 않는다. Background 본문이 같은 서브 워크플로우를
+   * 불렀으면 같은 노드의 더 늦은 행이 있을 수 있다.
+   *
    * @throws {ExecutionCancelledError} RUNNING 재claim 짝 전이가 동시 Stop 에 선점당하면
    *   짝 행을 CANCELLED 로 마킹한 뒤 던진다(`assertLinkedTransitionApplied`).
    */
@@ -460,6 +463,7 @@ export class ButtonInteractionService {
     node: Node,
     context: ExecutionContext,
     payload: unknown,
+    nodeExec: NodeExecution | null,
   ): Promise<void> {
     const flatNodeOutput = context.nodeOutputCache[node.id] as Record<
       string,
@@ -475,10 +479,6 @@ export class ButtonInteractionService {
       );
     }
     const buttons = buttonConfig.buttons;
-    const nodeExec = await this.nodeExecutionRepository.findOne({
-      where: { executionId, nodeId: node.id },
-      order: { startedAt: 'DESC' },
-    });
 
     // Process the interaction result — pure decision logic is extracted into
     // the module-level {@link resolveButtonInteraction}. Only the pure inputs

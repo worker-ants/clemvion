@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-EXEC"
 title: "에러 코드 카탈로그 — 워크플로우 실행"
 type: "convention"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "67cee5620c470042c98341d323b92bdd91129dd5b4f79fd914752f109fd80a36"
-read_as: "approved"
-task: null
+content_hash: "df3493572aca205838859c800e084f60607b289b58b3f0cba4aff59e8ab0b7de"
+read_as: "approved_fallback"
+task: "CLE-T-SPW8MA"
 source_paths: []
-mirror_sha256: "58acb86ba72e51bd0705bf25ced41d038ff891837c8ae6d1a078bdf3fa4800a0"
-etag: "sha256-4bba6feef0ec1fbe5394bb8d1e709e4182686b1547f972e2ff9d273bc42a065d"
+mirror_sha256: "b4277051776bebbac799cc92a3f66eb8376deaf649ec1ce16f69f8f5b501c03e"
+etag: "sha256-73789cbbeb8a4c812cc4508901795337afb0fcce18e02eadf96ff8613deef945"
 ---
 ## 개요
 
@@ -30,7 +30,7 @@ etag: "sha256-4bba6feef0ec1fbe5394bb8d1e709e4182686b1547f972e2ff9d273bc42a065d"
 |------|------|------|-----------|
 | `EXECUTION_TIMEOUT` | 없음 | Code 노드 스크립트 실행 타임아웃(엔진 수준. 실행 `failed`, EIA `execution.failed.error.code`). 노드 출력 층의 `CODE_TIMEOUT`, 누적 실행 시간 초과와의 구분은 §4.1 | [Code 노드](../CLE-NODE-DATA/CLE-NODE-CODE.md) |
 | `EXECUTION_TIME_LIMIT_EXCEEDED` | `ErrorCode` | 실행 하나의 **누적 active-running 시간** 초과(wall-clock 아님, 입력 대기 시간 제외). 실행 `failed` | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) |
-| `WORKER_HEARTBEAT_TIMEOUT` | `EngineErrorCode` | 활성 세그먼트 job 이 BullMQ stalled 재배달(`maxStalledCount=1`) 시도를 다 씀(워커 최종 실패). 실행 `failed`. 2026-07-04 구현. 부팅 시 `recoverStuckExecutions` 재구동은 이 코드를 쓰지 않는다(재구동 불가는 `RESUME_CHECKPOINT_MISSING`). 이름의 경위는 §3 | [장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md) |
+| `WORKER_HEARTBEAT_TIMEOUT` | `EngineErrorCode` | 활성 세그먼트 job 이 BullMQ stalled 재배달(`maxStalledCount=1`) 시도를 다 씀(워커 최종 실패). 실행 `failed`. 부팅 시 `recoverStuckExecutions` 재구동은 이 코드를 쓰지 않는다(재구동 불가는 `RESUME_CHECKPOINT_MISSING`). 이름의 경위는 §3 | [장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md) |
 | `MAX_ITERATIONS_EXCEEDED` | 메시지 접두 | 코드가 아니다. Loop 노드가 최대 반복 횟수(`maxIterations`, 기본 1000)를 넘으면 메시지 앞에 붙는 접두다. 메시지는 `MAX_ITERATIONS_EXCEEDED: Loop count <count> exceeds maximum <maxIterations>` 나 `MAX_ITERATIONS_EXCEEDED: Loop iteration <i> exceeds maximum <maxIterations>` 다. 행을 남긴 이유는 Rationale 에 있다 | [Loop 노드 「에러」](../CLE-NODE-LOGIC/CLE-NODE-LOOP.md#에러) |
 | `ERROR_PORT_FALLBACK` | 클래스 `readonly code` | 에러 포트로 보내려 했으나 연결된 연결선이 없어 Stop Workflow 로 폴백 | [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md) |
 | `SERVER_INTERRUPTED` | `EngineErrorCode` | 서버가 안전 종료(SIGTERM)할 때 유예 시간(`SIGTERM_GRACE_MS`, 기본 30초)이 지나도 이 인스턴스가 맡은 노드 실행과 실행이 `running` 이면 `failed` 로 닫는다. 입력 대기 중인 실행은 건드리지 않는다 | [안전 종료와 영속 재개 큐 「안전 종료」](../CLE-EXEC/CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료) |
@@ -39,16 +39,16 @@ etag: "sha256-4bba6feef0ec1fbe5394bb8d1e709e4182686b1547f972e2ff9d273bc42a065d"
 
 **컨테이너 구조 검사의 접두도 행이 없다.** 엔진은 Loop · ForEach · Map 본문을 실행하기 전에 구조를 검사한다. 어기면 메시지가 `CONTAINER_CYCLE: ` · `CONTAINER_INVALID_CHILD: ` · `CONTAINER_MISSING_EMIT: ` · `CONTAINER_MULTIPLE_EMIT: ` 로 시작하는 에러를 던진다. `INVALID_NODE_CONFIG: ` 와 같은 메시지 접두라서 행을 두지 않는다. 메시지 전체는 [컨테이너 실행 「공통 실행 모델」](../CLE-EXEC/CLE-EXEC-CONTAINER.md#공통-실행-모델) 에 있다. 컨테이너 본문에서 부른 서브 워크플로우 안의 [입력 대기를 막을 때](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약)도 `CONTAINER_INVALID_CHILD: ` 를 붙인다. AI 어시스턴트 도구가 트리거 노드를 컨테이너 안에 넣으려 할 때 돌려주는 `error: 'CONTAINER_INVALID_CHILD'` 는 이 접두와 다른 도구 결과 값이다([워크플로우 어시스턴트 도구](../CLE-WF/CLE-WF-ASSIST-TOOLS.md)).
 
-**취소로 끝나는 시스템 코드**(위 `failed` 표와 구분한다). 둘 다 실행이 `cancelled`, `cancelledBy='timeout'` 으로 끝나고 `error.code` 로 원인을 가른다. §6.7 의 `RESUME_*` 와 같은 취소 귀결 부류다. 두 코드의 앵커는 모두 `EngineErrorCode` const 다. 그래서 `EngineErrorCode` 의 네 값은 위 `failed` 표의 `WORKER_HEARTBEAT_TIMEOUT` · `SERVER_INTERRUPTED` 와 이 표의 두 코드다.
+**취소로 끝나는 시스템 코드**(위 `failed` 표와 구분한다). 둘 다 실행이 `cancelled`, `cancelledBy='timeout'` 으로 끝나고 `error.code` 로 원인을 가른다. §6.7 의 `RESUME_*` 와 같은 취소 귀결 부류다. 두 코드의 앵커는 모두 `EngineErrorCode` const 다.
 
 | 코드 | 설명 | 정의 문서 |
 |------|------|-----------|
-| `EXECUTION_QUEUE_WAIT_TIMEOUT` | 동시 실행 제한 때문에 intake 큐에서 기다리던 실행이 5분(환경 변수 `EXECUTION_QUEUE_WAIT_TIMEOUT_MS`, 기본 `300000`ms)을 넘김. 노드가 한 번도 시작되지 않은 시스템 취소라 `failed` 가 아니라 `cancelled` 다. 구현됨(advisory lock 입장 게이트의 큐 대기 초과 마감) | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md), [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md) |
+| `EXECUTION_QUEUE_WAIT_TIMEOUT` | 동시 실행 제한 때문에 intake 큐에서 기다리던 실행이 5분(환경 변수 `EXECUTION_QUEUE_WAIT_TIMEOUT_MS`, 기본 `300000`ms)을 넘김. 노드가 한 번도 시작되지 않은 시스템 취소라 `failed` 가 아니라 `cancelled` 다. | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md), [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md) |
 | `WEBCHAT_IDLE_TIMEOUT` | 인증 설정이 없는 웹채팅 위젯(`auth_config_id IS NULL`, 실행 단위 토큰)의 입력 대기 실행이 발급된 모든 인터랙션 토큰의 영구 만료와 유예 시간을 넘김. 사용자가 떠나 이어갈 수 없는 세션을 회수하는 backstop 이다 | [처리 흐름과 한도 「웹채팅 위젯의 방치된 입력 대기 회수」](../CLE-IX/CLE-EIA-FLOW.md#웹채팅-위젯의-방치된-입력-대기-회수), 같은 문서의 「웹채팅 위젯 회수 신호는 토큰 만료다」 Rationale |
 
 ## 6.6 워크플로우 실행: 노드 수준 런타임
 
-노드 핸들러가 `output.error.code` 로 에러 포트에 싣는 코드다(에러 포트 동작은 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md)). 노드 취소의 `AbortError` 만은 에러 포트로 가지 않고 엔진이 노드 실행의 `error.code` 에 남긴다. ForEach · Map · Parallel 이 실패한 회차 · 병렬 분기를 결과 항목의 `error.code` 에 담을 때 쓰는 대체값 `UNKNOWN_ERROR` 도 이 절에 둔다. 핸들러가 throw 한 실패를 에러 처리 정책 `route_to_error_port` 로 에러 포트에 보낼 때도 `output.error.code` 에 같은 대체값을 쓴다(아래). 정식 목록은 `ErrorCode` enum 이고 주요 항목은 아래와 같다.
+노드 핸들러가 `output.error.code` 로 에러 포트에 싣는 코드다(에러 포트 동작은 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md)). 노드 취소의 `AbortError` 와 Background 본문의 `BACKGROUND_BODY_INPUT_WAIT` 는 에러 포트로 가지 않고 엔진이 노드 실행의 `error.code` 에 남긴다. ForEach · Map · Parallel 이 실패한 회차 · 병렬 분기를 결과 항목의 `error.code` 에 담을 때 쓰는 대체값 `UNKNOWN_ERROR` 도 이 절에 둔다. 핸들러가 throw 한 실패를 에러 처리 정책 `route_to_error_port` 로 에러 포트에 보낼 때도 `output.error.code` 에 같은 대체값을 쓴다(아래). 정식 목록은 `ErrorCode` enum 이고 주요 항목은 아래와 같다.
 
 | 부류 | 코드 | 정의 문서 |
 |----------|------|-----------|
@@ -61,6 +61,7 @@ etag: "sha256-4bba6feef0ec1fbe5394bb8d1e709e4182686b1547f972e2ff9d273bc42a065d"
 | 서브 워크플로우 | `SUB_WORKFLOW_FAILED` · `SUB_WORKFLOW_NOT_FOUND` · `SUB_WORKFLOW_TIMEOUT` · `SUB_WORKFLOW_QUEUE_FAILED` · `WORKFLOW_FORBIDDEN_WORKSPACE` | [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md) |
 | 통합 공통 · Cafe24 · MakeShop | 통합 노드 공통 코드 `INTEGRATION_*` 와 `CAFE24_*` · `MAKESHOP_*`. 코드 목록은 §6.22 | [통합 노드 공통 「공통 에러 코드」](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#공통-에러-코드), [Cafe24 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#에러-코드), [MakeShop 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#에러-코드) |
 | 노드 취소 | `AbortError`(§3 예외 등록 코드. 노드 실행의 `error.code`) | [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) |
+| Background 본문의 입력 대기 | `BACKGROUND_BODY_INPUT_WAIT`(`EngineErrorCode`. `skipped` 로 닫은 노드 실행의 `error.code`) | [본문의 입력 대기](../CLE-EXEC/CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기) |
 | 반복 · 병렬 실패 회차 · 에러 포트 라우팅 | `UNKNOWN_ERROR`(`errorPolicy='continue'` 의 `skipped[].error.code` · Map `mapped[i].error.code` 대체값. 핸들러가 throw 한 실패를 `route_to_error_port` 로 보낼 때의 `output.error.code` 대체값, 아래) | [Logic 노드 공통](../CLE-NODE-LOGIC/CLE-NODE-LOGIC-COMMON.md#반복-결과-출력-구조), [노드 에러 처리 정책 「2. 에러 포트로 라우팅」](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅) |
 
 - **HTTP 타임아웃 전용 코드는 없다.** HTTP Request 노드의 전송 경로는 타임아웃 때 `AbortController.abort()` 로 fetch 를 멈춘다. 그 reject 는 다른 전송 에러와 함께 `HTTP_TRANSPORT_FAILED` 로 나간다(`_ops/http-operation.ts`). `ErrorCode` enum 에 있던 `HTTP_TIMEOUT` 은 발행처가 없어 2026-11-26 에 enum 에서 지웠다(NERV Task `CLE-T-P0W82J`, 아래 Rationale).

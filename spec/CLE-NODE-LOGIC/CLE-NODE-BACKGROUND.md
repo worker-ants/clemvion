@@ -2,19 +2,19 @@
 id: "CLE-NODE-BACKGROUND"
 title: "Background 노드"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-BGRUN-001", "REQ-BGRUN-002", "REQ-BGRUN-003", "REQ-BGRUN-004", "REQ-BGRUN-005", "REQ-BGRUN-006", "REQ-BGRUN-007", "REQ-BGRUN-008", "REQ-BGRUN-009", "REQ-BGRUN-010", "REQ-BGRUN-011", "REQ-BGRUN-012", "REQ-BGRUN-013", "REQ-BGRUN-014", "REQ-BGRUN-015", "REQ-BGRUN-016", "REQ-BGRUN-017", "REQ-BGRUN-018", "REQ-BGRUN-019", "REQ-BGRUN-020", "REQ-BGRUN-021", "REQ-BGRUN-022", "REQ-BGRUN-023", "REQ-BGRUN-024", "REQ-BGRUN-025", "REQ-BGRUN-026", "REQ-BGRUN-027", "REQ-BGRUN-028"]
 basis_superseded: false
 parent: "CLE-NODE-LOGIC"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC"]
 area: "CLE-NODE-LOGIC"
-content_hash: "093f532ffaecb26e4bdc9d0f720fbd909f415a93bb6c4ae38093beced6fbad3e"
+content_hash: "d6971a269ba877962a439e835e4bedc178222b2648664182f66551ed300d1357"
 read_as: "approved_fallback"
-task: "CLE-T-XTTSXB"
+task: "CLE-T-SPW8MA"
 source_paths: ["spec/4-nodes/1-logic/12-background.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "d132b84a80a187a397751d14f1089691a592b5dce7c5f94f2c5a32dde532a0eb"
-etag: "sha256-c4348d00d8eb08e309bb1bbb5254c76928596818103e471dff01a0f4ab4e34a9"
+mirror_sha256: "47582db4e78f1b8037e31895dc922f63c1a9a7db57a38f869eb5901817488d24"
+etag: "sha256-0dee7c1e336195fdf7fd5af15ce7ac94f0589cdba2de994292a8321d70eb68c9"
 ---
 > 구현 상태: 부분 구현 (REQ-BGRUN-026 AI 어시스턴트 조회 도구는 미구현) · 원문: `spec/4-nodes/1-logic/12-background.md`, `spec/4-nodes/_product-overview.md` (§4.12) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -23,8 +23,6 @@ etag: "sha256-c4348d00d8eb08e309bb1bbb5254c76928596818103e471dff01a0f4ab4e34a9"
 Background 노드(Background, `background`)는 `background` 출력 포트에 연결된 노드 묶음을 BullMQ 큐로 떼어 내 비동기로 실행하고 메인 흐름은 `main` 포트로 곧바로 넘기는 fire-and-forget 노드다. Background 본문(background body)의 결과와 실패는 메인 흐름에 영향을 주지 않는다(격리).
 
 Background 노드는 컨테이너가 아니다. `containerId` 멤버십을 쓰지 않고 `background` 출력 포트의 연결선으로 이어진 노드를 본문 진입점으로 본다. 그 진입점에서 앞으로 도달할 수 있는 노드 전체가 Background 본문이다([Logic 노드 공통](CLE-NODE-LOGIC-COMMON.md#컨테이너-패턴)). 컨테이너 본문 안에 둔 Background 라면 본문 노드에도 `containerId` 가 있다. 이 값은 에디터 연결선 체인 규칙이 준 위치 속성이고 Background 가 놓인 컨테이너를 가리킬 뿐이다. 본문 범위는 `background` 포트에서 연결선으로 닿는 노드로 정하고 워커는 그 컨테이너 단계의 노드로 그래프를 만든다([컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md#컨테이너-본문-안-background)). 핸들러는 패스스루이고 큐를 모른다. 본문 enqueue 는 엔진이 따로 한다([실행 로직](#실행-로직)).
-
-**구현 상태**: 노드 정의·핸들러·BullMQ 큐(`background-execution`)·워커가 모두 `ExecutionEngineService` 에 들어가 있다.
 
 이 문서는 Background 노드의 설정, 포트, 실행 로직, 격리 계약, 출력 구조, 에러, 설정 요약을 정한다. Background 본문 실행(background run, `backgroundRunId`) 모니터링 API 와 구독 채널은 하위 문서 [본문 실행 모니터링](CLE-NODE-BACKGROUND-RUNS.md) 이 정한다. 본문 실행 결과를 보여 주는 화면은 [에디터 실행과 디버깅](../CLE-EXEC/CLE-EXEC-RUN.md), 엔진의 큐·컨텍스트 키 격리는 [컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md), 알림 속성은 [알림](../CLE-OBS/CLE-OBS-NOTIFY.md), WebSocket 이벤트 카탈로그는 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 이 정한다.
 
@@ -39,7 +37,7 @@ Background 노드는 컨테이너가 아니다. `containerId` 멤버십을 쓰�
 - REQ-BGRUN-007 WHEN 핸들러가 끝나면 THE SYSTEM SHALL 본문 진입점 ID, 컨텍스트 스냅샷, Background 노드가 받은 입력의 스냅샷, `notifyOnFailure`, `maxDurationMs` 를 `background-execution` 큐에 넣는다.
 - REQ-BGRUN-008 WHEN 워커가 작업을 꺼내면 THE SYSTEM SHALL 새 실행 컨텍스트를 스냅샷으로 채우고 진입점에서 앞으로 도달할 수 있는 노드만 실행한다.
 - REQ-BGRUN-009 IF `maxDurationMs` 가 0보다 크고 본문이 그 시간을 넘으면 THE SYSTEM SHALL 본문 실행을 강제로 끝내고 실패로 처리한다.
-- REQ-BGRUN-010 IF Background 본문 안의 블로킹 노드가 입력 대기로 멈추면 THE SYSTEM SHALL 본문을 그 지점에서 에러 없이 끝내고 실패로 세지 않으며 알림도 보내지 않는다.
+- REQ-BGRUN-010 IF Background 본문의 노드나 본문에서 동기로 부른 서브 워크플로우(중첩 포함)의 노드가 입력을 기다려야 하면 THE SYSTEM SHALL 본문 전체를 그 지점에서 에러 없이 끝내고, 그 노드와 그 노드까지 이어진 호출 Workflow 노드의 실행 기록을 `skipped` 로 닫고, 이를 실패로 세거나 알림을 보내지 않으며, 메인 실행의 상태를 바꾸지 않는다.
 - REQ-BGRUN-011 WHEN Background 본문이 실행되면 THE SYSTEM SHALL 메인의 변수·캐시 변경을 본문에 반영하지 않고 본문의 변경도 메인으로 돌려보내지 않는다.
 - REQ-BGRUN-012 WHEN Background 본문 컨텍스트를 만들면 THE SYSTEM SHALL 메모리 안 실행 컨텍스트를 `bg:<executionId>:<backgroundRunId>` 키로 따로 등록하고 본문이 끝나면 자체 finally 에서 지운다.
 - REQ-BGRUN-013 IF Background 본문이 실패하면 THE SYSTEM SHALL 메인 실행 상태를 바꾸지 않는다.
@@ -106,14 +104,16 @@ Background 노드는 컨테이너가 아니다. `containerId` 멤버십을 쓰�
    - Background 노드가 받은 입력의 스냅샷. `main` 포트로 나가는 값과 같고 본문 진입 노드가 이 값을 입력으로 받는다. 맨 바깥 실행 · 입력 대기 뒤 재개 · 서브 워크플로우 · Background 본문 · 병렬 분기 · 컨테이너 본문 어디에 놓여도 같다
    - Background 가 컨테이너 본문 안에 있으면 그 컨테이너 ID(`containerScopeId`). 맨 바깥 Background 는 넣지 않는다
    - 컨테이너 본문 안(또는 그 안 병렬 분기)에서 큐에 넣으면 그 회차의 반복 변수(`itemContext` · `loopContext`) 복사본. 맨 바깥 Background 는 넣지 않는다
+   - Background 노드가 서브 워크플로우 안에 있으면 그 재귀 깊이(`recursionDepth`). 본문이 부르는 서브 워크플로우도 같은 [재귀 한도](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#요구사항)로 센다
+   - Background 노드가 동기로 부른 서브 워크플로우 안에 있으면 그 노드가 있는 워크플로우 ID(`bodyWorkflowId`). 작업의 `workflowId` 는 맨 바깥 워크플로우다
    - `notifyOnFailure`, `maxDurationMs`
 3. `BackgroundExecutionProcessor` 워커가 작업을 꺼내면 `executeBackgroundSubgraph(job)` 이 다음을 한다.
    - 새 `ExecutionContext` 를 만들고 스냅샷으로 채운다.
    - 작업에 구조화 출력 캐시가 있으면 본문 실행 컨텍스트에 되살린다. 본문 노드의 `$node["X"].output` 은 메인 흐름처럼 핸들러 `output` 그대로다([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md#실행-결과와-서브워크플로-결과도-핸들러-output-을-싣는다), NERV Task `CLE-T-JDYHCF`). 이 필드가 생기기 전에 큐에 들어간 작업은 flat 값(`nodeOutputCache`)으로 대신 읽는다.
    - 작업에 반복 변수가 있으면 본문 실행 컨텍스트에 되살린다. 본문 노드의 식은 큐에 넣은 회차의 `$item` · `$itemIndex` · `$itemIsFirst` · `$itemIsLast` · `$loop` 를 읽는다. 반복 변수가 없는 작업(맨 바깥 Background, 필드를 넣기 전에 큐에 들어간 작업)은 본문에서 반복 변수가 비어 있다.
-   - `executeInline(workflowId, input, { entryNodeIds, containerScopeId, ... })` 으로 진입점에서 앞으로 도달할 수 있는 노드만 실행한다. `containerScopeId` 가 있으면 그 컨테이너의 본문 노드만으로 그래프를 만든다([컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md#컨테이너-본문-안-background)). 큐에 넣은 뒤 그 컨테이너가 워크플로우에서 지워졌으면 워커가 만든 그래프가 비어 본문을 실행하지 않고 오류 없이 끝난다.
+   - `executeInline(bodyWorkflowId ?? workflowId, input, { entryNodeIds, containerScopeId, ... })` 으로 진입점에서 앞으로 도달할 수 있는 노드만 실행한다. `containerScopeId` 가 있으면 그 컨테이너의 본문 노드만으로 그래프를 만든다([컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md#컨테이너-본문-안-background)). 큐에 넣은 뒤 그 컨테이너가 워크플로우에서 지워졌으면 워커가 만든 그래프가 비어 경고 로그를 남기고 본문을 실행하지 않은 채 오류 없이 끝난다.
    - `maxDurationMs > 0` 이면 `Promise.race` 로 시간 제한을 건다.
-   - 본문 안의 블로킹 노드(form / buttons / ai_conversation)가 입력 대기로 멈추면 `executeInline` 이 `ParkReleaseSignal` 을 던지고 `executeBackgroundSubgraph` 가 이를 잡아 본문을 그 지점에서 곧바로 조용히 끝낸다. 실패로 세지 않고 `notifyOnFailure` 알림도 보내지 않는다([에러](#에러), [Rationale](#본문의-블로킹-노드가-입력-대기로-멈추면-곧바로-조용히-끝낸다)).
+   - 본문이 부른 동기 서브 워크플로우까지 포함해 입력을 기다려야 하는 노드(form / buttons / ai_conversation)를 만나면 본문을 그 지점에서 끝낸다. 실행 기록을 닫는 방법과 놓인 위치별 처리는 [본문의 입력 대기](../CLE-EXEC/CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기) 가 정한다.
 4. 본문 노드의 노드 실행 기록은 정상으로 만들고 `parentNodeExecutionId` 에 Background 노드 자신의 노드 실행 ID 를 넣는다. 타임라인에서 Background 묶음 아래에 모여 보인다.
 5. 본문 실패는 메인 실행 상태에 영향이 없다. `notifyOnFailure: true` 면 관리자에게 인앱 알림을 보낸다.
 6. 서버가 다시 시작되면 큐에 남은 작업은 BullMQ 기본 정책으로 재시도한다. 컨텍스트가 사라져 본문이 실패할 수 있으므로 본문을 멱등하게 만들기를 권한다.
@@ -233,7 +233,7 @@ Background 본문 실패는 메인의 에러 코드가 되지 않는다. 본문 
 |-------------------|------|
 | 본문 노드가 에러를 던짐 | 해당 노드 실행 실패. `notifyOnFailure: true` 면 관리자 알림 |
 | `maxDurationMs` 초과 | `Promise.race` 시간 제한으로 본문 실행 강제 종료. `notifyOnFailure: true` 면 알림 |
-| 본문에 블로킹 노드(form / buttons / ai_conversation)가 있어 입력 대기 발생 | `ParkReleaseSignal` 로 본문을 곧바로 조용히 끝낸다. 실패가 아니라 `notifyOnFailure` 알림을 보내지 않는다. 바깥에서 `continueExecution` 으로 재개할 수 없다. 이 경우 위 `maxDurationMs` 행은 발동하지 않는다 |
+| 본문이나 본문이 동기로 부른 서브 워크플로우에서 입력을 기다려야 함 | 본문을 그 지점에서 끝낸다. 실패가 아니라 `notifyOnFailure` 알림을 보내지 않는다. 멈춘 사유는 `skipped` 로 닫은 실행 기록의 `error.message` 에 있다. 바깥에서 `continueExecution` 으로 재개할 수 없다 |
 | 서버 재시작 | BullMQ 기본 큐 재시도 적용. 컨텍스트가 사라지면 본문이 실패할 수 있어 본문 멱등성을 권한다 |
 
 ## 설정 요약
@@ -275,7 +275,9 @@ Background 본문은 BullMQ 워커에서 fire-and-forget 으로 비동기 실행
 
 ### 본문의 블로킹 노드가 입력 대기로 멈추면 곧바로 조용히 끝낸다
 
-예전에는 본문 안의 블로킹 노드(form / buttons / ai_conversation)가 입력 대기로 멈추면 `pendingContinuations` 에 등록된 채 `maxDurationMs` 까지 매달려 있다가 시간 초과 실패로 끝났다(`notifyOnFailure` 알림이 갈 수 있었다). 입력 대기를 DB 에 보존하는 방식(durable park)을 도입한 뒤로는 `executeInline` 이 멈추는 순간 `ParkReleaseSignal` 을 던지고 `executeBackgroundSubgraph` 가 이를 잡아 본문을 곧바로 조용히 끝낸다. Background 는 fire-and-forget 이라 바깥에서 `continueExecution` 으로 재개할 경로가 없어 입력 대기를 보존할 뜻이 없기 때문이다.
+Background 는 fire-and-forget 이라 바깥에서 `continueExecution` 으로 재개할 경로가 없다. 입력 대기를 보존해도 쓸 곳이 없으므로 본문을 곧바로 끝낸다. 예전에는 `maxDurationMs` 까지 매달려 있다가 시간 초과 실패로 끝났다.
+
+2026-12-26 에 이 규칙을 본문이 동기로 부른 서브 워크플로우까지 넓히고 멈춘 노드의 실행 기록을 `skipped` 로 닫기로 했다. 근거와 기각한 대안은 [본문의 입력 대기는 `skipped` 로 닫고 본문 전체를 끝낸다](../CLE-EXEC/CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기는-skipped-로-닫고-본문-전체를-끝낸다) 에 있다.
 
 본문에 블로킹 노드를 두는 구성은 권하지 않는다. 사용자 입력을 기다려야 하면 메인 흐름에 둔다.
 
@@ -297,13 +299,13 @@ Background 본문은 BullMQ 워커에서 fire-and-forget 으로 비동기 실행
 
 결정일: 2026-11-12
 
-예전에는 `scheduleBackgroundBody` 를 부르는 다섯 곳이 본문 진입 노드에 서로 다른 값을 넘겼다. 맨 바깥 실행은 실행 원본 입력을, 입력 대기 뒤 재개 경로는 빈 객체(`{}`)를, `executeInline`(서브 워크플로우 · Background 워커)은 그 실행의 원본 입력을, 병렬 분기는 Parallel 이 받은 입력을 넘겼다. 컨테이너 본문만 그 회차에 Background 노드가 받은 입력을 넘겼다.
+예전에는 `scheduleBackgroundBody` 를 부르는 다섯 곳이 본문 진입 노드에 서로 다른 값(실행 원본 입력, 재개 뒤에는 빈 객체, Parallel 이 받은 입력)을 넘겼다. 컨테이너 본문만 그 회차에 Background 노드가 받은 입력을 넘겼다.
 
 **(A) Background 노드가 받은 입력으로 맞추는 안** (채택): 다섯 곳 모두 Background 노드가 받은 입력을 넘긴다(NERV 질문 `01a1cef7-c693-7166-bc43-78e1436e1783`, 답 A). 「본문 진입」 표와 컨테이너 경로와 같고 `main` 포트로 나가는 값과도 같아서 본문과 메인의 다음 노드가 같은 값에서 출발한다. 노드 종류별 디스패치를 `dispatchByNodeKind` 하나로 합쳐 위치마다 값이 다시 갈라지지 않게 했다(NERV Task `CLE-T-TDAV1G`).
 
 저장된 워크플로우의 동작이 바뀐다. 본문 진입 노드가 `{{ $json… }}` 처럼 입력을 직접 읽는 워크플로우만 영향을 받고 `$node["…"]` 로 읽는 식은 그대로다.
 
-전에는 위치에 따라 실행 원본 입력 · 빈 객체(재개 뒤) · Parallel 이 받은 입력이 들어갔고 이제는 바로 앞 노드의 출력(트리거 바로 뒤면 트리거 출력 `{ parameters, request? }`)이 들어간다.
+이제는 바로 앞 노드의 출력(트리거 바로 뒤면 트리거 출력 `{ parameters, request? }`)이 들어간다.
 
 기각한 대안은 다음과 같다.
 

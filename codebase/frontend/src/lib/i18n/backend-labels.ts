@@ -629,6 +629,10 @@ export const ERROR_KO: Record<string, string> = {
   // wall-clock 이 아닌 active 세그먼트 누적 시간(waiting_for_input 제외) 기준.
   EXECUTION_TIME_LIMIT_EXCEEDED:
     "실행 시간 한도(최대 active 실행 누적 시간)를 초과했어요.",
+  // Background 본문에서 입력을 기다려야 하는 노드의 사유(CLE-EXEC-CONTAINER-BG 「본문의 입력 대기」).
+  // 실패가 아니다. 본문 카드가 `skipped` 행 아래에 보인다. 노드 라벨은 백엔드 영문 `message` 에만 있다.
+  BACKGROUND_BODY_INPUT_WAIT:
+    "사용자 입력을 기다려야 하는 노드를 만나 본문을 여기서 끝냈어요. Background 본문에서는 입력을 기다릴 수 없어요.",
   // PR1 — 통합 모델 설정(ModelConfig) 에러 코드 (spec/2-navigation/6-config.md).
   MODEL_CONFIG_INVALID:
     "모델 설정 값이 올바르지 않아요. 입력 내용을 확인해 주세요.",

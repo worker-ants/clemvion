@@ -435,6 +435,8 @@ describe("i18n Principle 3-C — 코드/동적 메시지 매핑 parity", () => {
     // 사용자 노출이 확정된 코드만 — 점진 확장 (Principle 3-C 범위).
     const LOCALIZED_ERROR_CODES = [
       "GRAPH_VALIDATION_FAILED",
+      // Background 본문을 끝낸 입력 대기(CLE-EXEC-CONTAINER-BG 「본문의 입력 대기」).
+      "BACKGROUND_BODY_INPUT_WAIT",
       // SSRF 차단 코드군 (CLE-NODE-INT-COMMON-ERROR) — 사용자에게 차단 사유를
       // 한국어로 안내. HTTP/DB 가 대칭으로 ERROR_KO 에 매핑돼 있어야 한다.
       "HTTP_BLOCKED",

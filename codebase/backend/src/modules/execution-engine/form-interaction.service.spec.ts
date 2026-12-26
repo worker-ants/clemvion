@@ -1,4 +1,5 @@
 import { FormInteractionService } from './form-interaction.service';
+import { latestRowInCall } from './utils/node-execution-rows';
 import { ExecutionContextService } from './context/execution-context.service';
 import { ConversationThreadService } from './conversation-thread/conversation-thread.service';
 import type { ExecutionEventEmitter } from './events/execution-event-emitter.service';
@@ -143,6 +144,25 @@ describe('FormInteractionService', () => {
       );
     });
 
+    it('서브 워크플로우 안이면 같은 호출이 만든 대기 행만 찾는다', async () => {
+      const ctx = makeContext();
+      ctx.parentNodeExecutionId = 'ne-call';
+      ctx.nodeOutputCache['node-form-w1'] = { status: 'waiting_for_input' };
+
+      await service.waitForFormSubmission(
+        makeExecution(),
+        execId,
+        makeFormNode(),
+        ctx,
+      );
+
+      expect(mockNodeExecutionRepository.findOne).toHaveBeenCalledWith(
+        latestRowInCall(execId, 'node-form-w1', {
+          parentNodeExecutionId: 'ne-call',
+        }),
+      );
+    });
+
     it('nodeExec 부재 시에도 WAITING 전이 + emit (save 인자 undefined)', async () => {
       const nodeId = 'node-form-park-null';
       const ctx = makeContext();
@@ -183,9 +203,7 @@ describe('FormInteractionService', () => {
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
       };
-      mockNodeExecutionRepository.findOne = jest
-        .fn()
-        .mockResolvedValue(nodeExecRow);
+      const waitingRow = nodeExecRow as unknown as NodeExecution;
 
       const ctx = makeContext();
       const saved = makeExecution(ExecutionStatus.WAITING_FOR_INPUT);
@@ -203,6 +221,7 @@ describe('FormInteractionService', () => {
           type: 'form_submitted',
           formData: { answer: 'yes' },
         },
+        waitingRow,
       );
 
       // nodeExec COMPLETED 로 갱신됐는지 확인. status !== RUNNING 이므로 NodeExecution
@@ -253,9 +272,7 @@ describe('FormInteractionService', () => {
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
       };
-      mockNodeExecutionRepository.findOne = jest
-        .fn()
-        .mockResolvedValue(nodeExecRow);
+      const waitingRow = nodeExecRow as unknown as NodeExecution;
 
       const ctx = makeContext();
       const saved = makeExecution(ExecutionStatus.WAITING_FOR_INPUT);
@@ -274,6 +291,7 @@ describe('FormInteractionService', () => {
           type: 'form_submitted',
           formData: { answer: 'yes', evil: '<script>alert(1)</script>' },
         },
+        waitingRow,
       );
 
       // 영속 interaction data: 화이트리스트 통과 키만 (evil 제거).
@@ -312,9 +330,7 @@ describe('FormInteractionService', () => {
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
       };
-      mockNodeExecutionRepository.findOne = jest
-        .fn()
-        .mockResolvedValue(nodeExecRow);
+      const waitingRow = nodeExecRow as unknown as NodeExecution;
 
       const emptyFieldsNode = {
         id: nodeId,
@@ -333,10 +349,17 @@ describe('FormInteractionService', () => {
         'appendPresentationInteraction',
       );
 
-      await service.processFormResumeTurn(saved, execId, emptyFieldsNode, ctx, {
-        type: 'form_submitted',
-        formData: { foo: 1, bar: 'two', anything: true },
-      });
+      await service.processFormResumeTurn(
+        saved,
+        execId,
+        emptyFieldsNode,
+        ctx,
+        {
+          type: 'form_submitted',
+          formData: { foo: 1, bar: 'two', anything: true },
+        },
+        waitingRow,
+      );
 
       // 빈 화이트리스트 → 모든 키 verbatim 보존.
       const appendArg = appendSpy.mock.calls[0]?.[1] as {
@@ -360,9 +383,7 @@ describe('FormInteractionService', () => {
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
       };
-      mockNodeExecutionRepository.findOne = jest
-        .fn()
-        .mockResolvedValue(nodeExecRow);
+      const waitingRow = nodeExecRow as unknown as NodeExecution;
 
       const ctx = makeContext();
       const saved = makeExecution(ExecutionStatus.WAITING_FOR_INPUT);
@@ -381,6 +402,7 @@ describe('FormInteractionService', () => {
           {
             answer: 'raw-no-sentinel',
           },
+          waitingRow,
         ),
       ).resolves.toBeUndefined();
 
@@ -402,9 +424,7 @@ describe('FormInteractionService', () => {
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
       };
-      mockNodeExecutionRepository.findOne = jest
-        .fn()
-        .mockResolvedValue(nodeExecRow);
+      const waitingRow = nodeExecRow as unknown as NodeExecution;
 
       const ctx = makeContext();
       const saved = makeExecution(ExecutionStatus.RUNNING);
@@ -418,6 +438,7 @@ describe('FormInteractionService', () => {
           type: 'form_submitted',
           formData: { answer: 'x' },
         },
+        waitingRow,
       );
 
       // status === RUNNING 이면 updateExecutionStatus 미호출 (RUNNING→RUNNING 회피).
@@ -437,9 +458,7 @@ describe('FormInteractionService', () => {
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
       };
-      mockNodeExecutionRepository.findOne = jest
-        .fn()
-        .mockResolvedValue(nodeExecRow);
+      const waitingRow = nodeExecRow as unknown as NodeExecution;
 
       const ctx = makeContext();
       const saved = makeExecution(ExecutionStatus.WAITING_FOR_INPUT);
@@ -461,6 +480,7 @@ describe('FormInteractionService', () => {
           type: 'form_submitted',
           formData: { answer: 'y' },
         },
+        waitingRow,
       );
 
       // updateExecutionStatus(RUNNING) 이 호출됐어야 한다.
@@ -472,7 +492,7 @@ describe('FormInteractionService', () => {
     it('(d) nodeExec null — nodeExec save 스킵, 예외 없이 완료', async () => {
       const nodeId = 'node-form-d';
       // findOne returns null → nodeExec is null.
-      mockNodeExecutionRepository.findOne = jest.fn().mockResolvedValue(null);
+      const waitingRow = null;
 
       const ctx = makeContext();
       const saved = makeExecution(ExecutionStatus.WAITING_FOR_INPUT);
@@ -487,6 +507,7 @@ describe('FormInteractionService', () => {
             type: 'form_submitted',
             formData: { answer: 'z' },
           },
+          waitingRow,
         ),
       ).resolves.toBeUndefined();
 
@@ -504,11 +525,11 @@ describe('FormInteractionService', () => {
     it('§5.5 resume 시 meta.durationMs 를 nodeExec.startedAt 경과로 갱신', async () => {
       // 대기 진입 5초 전 startedAt — durationMs 가 0 이 아니라 ~5000 이어야 한다.
       const startedAt = new Date(Date.now() - 5000);
-      mockNodeExecutionRepository.findOne.mockResolvedValueOnce({
+      const waitingRow = {
         id: 'ne-dur',
         nodeId: 'f-dur',
         startedAt,
-      });
+      } as unknown as NodeExecution;
       mockNodeExecutionRepository.save.mockResolvedValueOnce(undefined);
       const context = contextService.createContext('exec-dur', wfId);
       // waiting tick 에 저장된 meta.durationMs=0 을 시뮬레이션.
@@ -537,6 +558,7 @@ describe('FormInteractionService', () => {
         } as unknown as Node,
         context,
         { type: 'form_submitted', formData: { name: 'A' } },
+        waitingRow,
       );
 
       const call = setSpy.mock.calls.find((c) => c[1] === 'f-dur');
@@ -561,7 +583,7 @@ describe('FormInteractionService', () => {
       execId: string;
       nodeId: string;
     }) => {
-      mockNodeExecutionRepository.findOne.mockResolvedValueOnce(opts.nodeExec);
+      const waitingRow = opts.nodeExec as unknown as NodeExecution;
       mockNodeExecutionRepository.save.mockResolvedValueOnce(undefined);
       const context = contextService.createContext(opts.execId, wfId);
       const cache: Record<string, unknown> = {};
@@ -588,6 +610,7 @@ describe('FormInteractionService', () => {
         } as unknown as Node,
         context,
         { type: 'form_submitted', formData: { x: '1' } },
+        waitingRow,
       );
       const call = setSpy.mock.calls.find((c) => c[1] === opts.nodeId);
       return call?.[2] as { meta?: Record<string, unknown> };
@@ -692,13 +715,13 @@ describe('FormInteractionService', () => {
 
     it('재claim — NODE_COMPLETED · EXECUTION_RESUMED 없이 짝 행을 CANCELLED 로 마킹하고 취소를 넘긴다', async () => {
       const nodeId = 'node-form-reclaim-lost';
-      mockNodeExecutionRepository.findOne = jest.fn().mockResolvedValue({
+      const waitingRow = {
         id: 'ne-reclaim-lost',
         nodeId,
         executionId: execId,
         status: NodeExecutionStatus.WAITING_FOR_INPUT,
         startedAt: new Date(),
-      });
+      } as unknown as NodeExecution;
       mockDriver.updateExecutionStatus.mockResolvedValueOnce(false);
       const node = makeFormNode(nodeId);
 
@@ -708,6 +731,7 @@ describe('FormInteractionService', () => {
         node,
         makeContext(),
         { type: 'form_submitted', formData: { answer: 'late' } },
+        waitingRow,
       );
 
       await expect(promise).rejects.toBeInstanceOf(ExecutionCancelledError);
