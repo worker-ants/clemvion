@@ -41,7 +41,8 @@ This page covers the four AI nodes: calling an LLM to generate answers, classify
   {name: "summaryModelConfigId", required: false, type: "model config select", description: "Optional separate chat model config for the rolling-summary call, picked from the chat configs on /models. Independent of the node's main LLM, so you can use a cheaper model from a different provider. Empty reuses the node model. Summaries are relatively simple, so a low-cost model can cut cost. Shown for `summary_buffer`/`persistent`.", default: "-"},
   {name: "extractionModelConfigId", required: false, type: "model config select", description: "Optional separate chat model config for cross-session memory extraction, picked from the chat configs on /models. Independent of the node's main LLM. Empty reuses the node model. A low-cost extraction model can cut cost. Shown for `persistent`.", default: "-"},
   {name: "presentationTools", required: false, type: "PresentationToolDef[]", description: "Virtual tools that let the LLM render responses as tables, charts, carousels, templates, or forms instead of plain text. Empty list disables the feature. Each entry has a required `type`, an optional `description` override, and an optional `defaults` overlay.", default: "[]"},
-  {name: "maxTurns", required: false, type: "integer", description: "Max conversation turns in Multi Turn mode. `0` means unlimited.", default: "20"}
+  {name: "maxTurns", required: false, type: "integer", description: "Max conversation turns in Multi Turn mode. `0` means unlimited.", default: "20"},
+  {name: "carryOverMessage", required: false, type: "boolean", description: "Handles the customer message that an earlier node passed on without replying as the first turn right away. Shown only in Multi Turn mode.", default: "false"}
 ]} />
 
 ### Ports
@@ -54,6 +55,32 @@ This page covers the four AI nodes: calling an LLM to generate answers, classify
 <Callout type="note">
 Conditions are exposed to the LLM as special tools (`cond_*`). When the LLM calls only condition tools, the run branches to that port; when it calls them alongside regular tools, regular tools run first and the decision is re-evaluated. Up to 20 conditions allowed.
 </Callout>
+
+### Start with Passed Message
+
+In Multi Turn mode, turn on **Start with Passed Message** in the **Multi Turn Settings** group and the agent handles the customer message that an earlier node passed on without replying as its first turn right away. The customer doesn't have to type it again. It is off by default. When it is off, the agent waits for the customer's next message.
+
+It takes over these two kinds of messages.
+
+- A message that an [SOP Agent](#sop-agent) passed through its `out_of_scope` port
+- A message that another Multi Turn AI Agent passed through a condition port
+
+Even with the setting on, the agent waits for the customer's next message in these cases.
+
+- The earlier node has already replied.
+- The customer submitted a form or clicked a button.
+- It is the first message that came in through the trigger.
+- The earlier node has `excludeFromConversationThread` (leave out of the conversation history) on.
+- Another node (an SOP Agent or an AI Agent) in the same execution has already taken over the message.
+
+<Callout type="warn">The next node does not take over a message that has already been taken over, even if it is passed on again. For example, if an AI Agent takes over a message passed by an SOP Agent and exits through a condition port on its first turn, the AI Agent after it waits for the customer's next message. So that the customer isn't left waiting without a reply, put a node that sends a notice, such as a [Template node](/docs/02-nodes/presentation#template), between the two AI Agents.</Callout>
+
+<ImplAnchor
+  kind="component"
+  file="codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts"
+  symbol="carryOverMessage"
+  describes="Start with Passed Message setting of the AI Agent node"
+/>
 
 ### Too many tools
 
@@ -467,7 +494,12 @@ Turn on **Pass out-of-scope inquiries to another node** to let another node answ
 
 The passed customer message is in `output.result.customerMessage`. It is the message the agent asked about and the last message, joined with a line break in the order received.
 
-To answer right away and return to procedure handling, connect the nodes like this.
+There are two ways to connect the nodes, depending on how you want to continue the passed inquiry.
+
+- To answer once and return to procedure handling, use a **Single Turn** AI Agent.
+- To continue the conversation in another support flow, use a **Multi Turn** AI Agent.
+
+To answer once and return to procedure handling, connect the nodes like this.
 
 <Steps>
 <Step>Connect the SOP Agent's `out_of_scope` port to a **Single Turn** AI Agent.</Step>
@@ -485,15 +517,17 @@ To answer right away and return to procedure handling, connect the nodes like th
   describes="Conversation handover switches in the SOP Agent node settings"
 />
 
+To continue the conversation in another support flow, connect the `out_of_scope` port to a **Multi Turn** AI Agent and turn on [Start with Passed Message](#start-with-passed-message) on that node. The AI Agent replies right away to the text that joins the message the agent asked about and the last message, and carries on the conversation. You don't need to put an expression in the **User Prompt**.
+
 ### Start with a passed message
 
 Turn on **Start with the message passed by an earlier node** and the agent starts handling right away, without the customer typing the same thing again. For example, connect a condition port of an [AI Agent](#ai-agent) (Multi Turn) to an SOP Agent with this setting on. When the customer writes "I want to return my shoes" and the AI Agent exits through the condition port, the SOP Agent handles that message as its first turn. It also takes over a message passed from another SOP Agent's `out_of_scope` port.
 
 - It takes only the last customer message that the earlier node passed on without handling. Form submissions and button clicks are not taken over.
 - If there is no message to take over, it waits for the customer's next message. The first message that came in through the trigger is not taken over either.
-- Once a message has been taken over, no SOP Agent in the same execution takes it over again.
+- Once a message has been taken over, no SOP Agent or AI Agent in the same execution takes it over again.
 - If the earlier node has `excludeFromConversationThread` (leave out of the conversation history) on, the message can't be taken over.
-- Only the SOP Agent has this setting. When you pass to a Multi Turn AI Agent, put a node that sends a notice in between so the customer types again.
+- A Multi Turn AI Agent has the same setting. For details, see [Start with Passed Message](#start-with-passed-message) under AI Agent.
 
 ## Canvas summary
 

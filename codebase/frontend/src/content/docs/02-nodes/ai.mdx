@@ -5,7 +5,7 @@ section: "02-nodes"
 order: 6
 summary: "AI Agent, 텍스트 분류기, 정보 추출기, SOP 에이전트로 LLM 기반 처리를 담당하는 노드들을 설명해요."
 summary_en: "LLM-powered nodes: AI Agent, Text Classifier, Information Extractor, and SOP Agent."
-spec: ["CLE-NODE-AI-COMMON", "CLE-NODE-AGENT", "CLE-NODE-AGENT-OUTPUT", "CLE-NODE-AGENT-TOOLS", "CLE-IX-THREAD", "CLE-NODE-PRES-COMMON", "CLE-NODE-SOP", "CLE-NODE-SOP-CONFIG", "CLE-NODE-SOP-CARRY", "CLE-NODE-SOP-OUTPUT", "CLE-NODE-SOP-KB", "CLE-SOP-TOOL-SERVICE-KB", "CLE-SOP"]
+spec: ["CLE-NODE-AI-COMMON", "CLE-NODE-AGENT", "CLE-NODE-AGENT-OUTPUT", "CLE-NODE-AGENT-TOOLS", "CLE-NODE-AGENT-CARRY", "CLE-IX-THREAD", "CLE-NODE-PRES-COMMON", "CLE-NODE-SOP", "CLE-NODE-SOP-CONFIG", "CLE-NODE-SOP-CARRY", "CLE-NODE-SOP-OUTPUT", "CLE-NODE-SOP-KB", "CLE-SOP-TOOL-SERVICE-KB", "CLE-SOP"]
 code: ["codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts", "codebase/backend/src/nodes/ai/ai-agent/tool-providers/mcp-tool-provider.ts", "codebase/backend/src/nodes/ai/text-classifier/text-classifier.schema.ts", "codebase/backend/src/nodes/ai/information-extractor/information-extractor.schema.ts", "codebase/backend/src/nodes/ai/sop-agent/sop-agent.schema.ts", "codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx"]
 ---
 
@@ -52,7 +52,8 @@ code: ["codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts", "codebase/ba
   {name: "summaryModelConfigId", required: false, type: "모델 설정 선택", description: "롤링 요약에 쓸 별도 chat 모델 설정이에요. /models 에 등록된 chat 설정 중에서 골라요(노드 메인 LLM 과 독립 — 다른 제공자의 저렴한 모델 가능). 비우면 노드 모델을 그대로 써요. 요약은 비교적 단순한 작업이라 저비용 모델을 골라 비용을 줄일 수 있어요. `summary_buffer`·`persistent`일 때 보여요.", default: "-"},
   {name: "extractionModelConfigId", required: false, type: "모델 설정 선택", description: "세션 간 메모리 추출에 쓸 별도 chat 모델 설정이에요. /models 에 등록된 chat 설정 중에서 골라요(노드 메인 LLM 과 독립 — 다른 제공자의 저렴한 모델 가능). 비우면 노드 모델을 그대로 써요. 저비용 추출 모델로 비용을 줄여요. `persistent`일 때 보여요.", default: "-"},
   {name: "presentationTools", required: false, type: "PresentationToolDef[]", description: "LLM이 응답을 텍스트 대신 표·차트·캐러셀·템플릿·폼으로 렌더링할 수 있게 해주는 가상 도구 목록이에요. 비어 있으면 기능이 꺼져요. 각 항목은 `type`(필수), `description`(선택), `defaults`(선택)으로 구성돼요.", default: "[]"},
-  {name: "maxTurns", required: false, type: "integer", description: "Multi Turn 모드의 최대 대화 턴 수예요. `0`은 무제한이에요.", default: "20"}
+  {name: "maxTurns", required: false, type: "integer", description: "Multi Turn 모드의 최대 대화 턴 수예요. `0`은 무제한이에요.", default: "20"},
+  {name: "carryOverMessage", required: false, type: "boolean", description: "앞 노드가 답하지 않고 넘긴 고객 메시지로 첫 턴을 바로 처리해요. Multi Turn 모드에서만 보여요.", default: "false"}
 ]} />
 
 ### 포트
@@ -65,6 +66,32 @@ code: ["codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts", "codebase/ba
 <Callout type="note">
 조건(Conditions)은 LLM에게 특별한 도구(`cond_*`)로 제공돼요. LLM이 조건 도구만 호출하면 해당 포트로 분기하고, 일반 도구와 함께 호출하면 일반 도구를 먼저 실행한 뒤 재평가해요. 최대 20개 조건까지 허용해요.
 </Callout>
+
+### 앞 노드가 넘긴 메시지로 바로 시작하기
+
+Multi Turn 모드의 **멀티턴 설정** 그룹에서 **앞 노드가 넘긴 메시지로 바로 시작하기**를 켜면 앞 노드가 답하지 않고 넘긴 고객 메시지로 첫 턴을 바로 처리해요. 고객은 같은 말을 다시 적지 않아도 돼요. 처음에는 꺼져 있고, 끄면 고객의 다음 메시지를 기다려요.
+
+이어받는 메시지는 다음 두 가지예요.
+
+- [SOP 에이전트](#sop-에이전트)가 `out_of_scope` 포트로 넘긴 메시지
+- 다른 멀티턴 AI 에이전트가 조건 포트로 넘긴 메시지
+
+설정을 켰어도 아래 경우에는 고객의 다음 메시지를 기다려요.
+
+- 앞 노드가 이미 답했어요.
+- 고객이 폼을 제출하거나 버튼을 눌렀어요.
+- 트리거로 들어온 첫 메시지예요.
+- 앞 노드가 `excludeFromConversationThread`(대화 기록에서 빼기)를 켰어요.
+- 같은 실행에서 다른 노드(SOP 에이전트 또는 AI 에이전트)가 이미 이어받은 메시지예요.
+
+<Callout type="warn">이어받은 메시지는 다시 넘겨도 다음 노드가 이어받지 않아요. 예를 들어 SOP 에이전트가 넘긴 메시지를 AI 에이전트가 이어받고 첫 턴에 조건 포트로 나가면, 그다음 AI 에이전트는 고객의 다음 메시지를 기다려요. 고객이 답 없이 기다리지 않도록 두 AI 에이전트 사이에 [템플릿 노드](/docs/02-nodes/presentation#template)처럼 안내 메시지를 보내는 노드를 두세요.</Callout>
+
+<ImplAnchor
+  kind="component"
+  file="codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts"
+  symbol="carryOverMessage"
+  describes="AI Agent 노드의 앞 노드가 넘긴 메시지로 바로 시작하기 설정"
+/>
 
 ### 도구가 너무 많을 때
 
@@ -478,7 +505,12 @@ SOP 에이전트 노드는 고객 메시지를 받아 절차집대로 응대하�
 
 넘기는 고객 메시지는 `output.result.customerMessage` 에 실려요. 되물은 메시지와 마지막 메시지를 받은 순서대로 줄바꿈으로 이은 글이에요.
 
-바로 답하고 다시 절차 응대로 돌아오려면 이렇게 이어요.
+넘긴 문의를 어떻게 이어 갈지에 따라 두 가지 방법이 있어요.
+
+- 한 번 답하고 다시 절차 응대로 돌아오려면 **단일 턴** AI 에이전트를 써요.
+- 다른 상담 흐름으로 대화를 이어 가려면 **멀티턴** AI 에이전트를 써요.
+
+한 번 답하고 다시 절차 응대로 돌아오려면 이렇게 이어요.
 
 <Steps>
 <Step>SOP 에이전트의 `out_of_scope` 포트를 **단일 턴** AI 에이전트에 연결해요.</Step>
@@ -496,15 +528,17 @@ SOP 에이전트 노드는 고객 메시지를 받아 절차집대로 응대하�
   describes="SOP 에이전트 노드 설정의 대화 넘기기 스위치"
 />
 
+다른 상담 흐름으로 대화를 이어 가려면 `out_of_scope` 포트를 **멀티턴** AI 에이전트에 연결하고 그 노드의 [앞 노드가 넘긴 메시지로 바로 시작하기](#앞-노드가-넘긴-메시지로-바로-시작하기)를 켜요. AI 에이전트가 되물은 메시지와 마지막 메시지를 이은 글에 바로 답하고 대화를 이어 가요. **사용자 프롬프트**에 표현식을 넣지 않아도 돼요.
+
 ### 앞 노드가 넘긴 메시지로 시작하기
 
 **앞 노드가 넘긴 메시지로 바로 시작하기**를 켜면 고객이 같은 말을 다시 적지 않아도 바로 응대를 시작해요. 예를 들어 [AI 에이전트](#ai-agent)(멀티턴)의 조건 포트를 이 설정을 켠 SOP 에이전트에 연결해요. 고객이 「신발을 반품하고 싶어요」라고 적어 조건 포트로 나가면 SOP 에이전트가 그 메시지로 첫 턴을 처리해요. 다른 SOP 에이전트의 `out_of_scope` 포트에서 넘어온 메시지도 이어받아요.
 
 - 앞 노드가 처리하지 않고 넘긴 마지막 고객 메시지만 이어받아요. 폼 제출과 버튼 클릭은 이어받지 않아요.
 - 이어받을 메시지가 없으면 고객의 다음 메시지를 기다려요. 트리거로 들어온 첫 메시지도 이어받지 않아요.
-- 한 번 이어받은 메시지는 같은 실행의 어느 SOP 에이전트도 다시 이어받지 않아요.
+- 한 번 이어받은 메시지는 같은 실행의 어느 SOP 에이전트나 AI 에이전트도 다시 이어받지 않아요.
 - 앞 노드의 `excludeFromConversationThread`(대화 기록에서 빼기)를 켜면 이어받지 못해요.
-- 이 설정은 SOP 에이전트에만 있어요. 멀티턴 AI 에이전트로 넘길 때는 사이에 안내 메시지를 보내는 노드를 두고 고객이 다시 적게 하세요.
+- 멀티턴 AI 에이전트에도 같은 설정이 있어요. 자세한 내용은 AI 에이전트의 [앞 노드가 넘긴 메시지로 바로 시작하기](#앞-노드가-넘긴-메시지로-바로-시작하기)를 보세요.
 
 ## 캔버스 요약
 
