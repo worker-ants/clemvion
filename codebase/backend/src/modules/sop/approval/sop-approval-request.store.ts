@@ -41,13 +41,18 @@ export interface SopApprovalTurnWrite {
 /**
  * 거절과 만료의 `result` 는 비워 둔다. 닫으면서 `result` 를 채운 행은 바꾸지 않는다. 그때는 담당자에게 이미 실행하지
  * 않았다고 보였다.
+ *
+ * 실행이 실패했거나 결과를 모르는 채로 반영한 행은 다시 고칠 수 있다. 실행한 뒤 응답 작성이 실패한 턴을 재시도하면 같은
+ * 실행 키로 다시 불러 새 결과를 얻는다. 이미 성공한 결과는 바꾸지 않는다.
  */
 const SETTLE_SQL = `
 UPDATE sop_approval_request ar
    SET applied_at = now(),
        result = CASE WHEN ar.status = 'approved' THEN $3::varchar ELSE NULL END,
        updated_at = now()
- WHERE ar.id = $1 AND ar.execution_id = $2 AND ${sopApprovalUnappliedSql('ar')}`;
+ WHERE ar.id = $1 AND ar.execution_id = $2
+   AND (${sopApprovalUnappliedSql('ar')}
+        OR (ar.applied_at IS NOT NULL AND ar.result IN ('failed', 'unknown')))`;
 
 /** 새 요청에서 값을 정하는 컬럼과 그 값. 나머지 컬럼은 DB 기본값(`now()` 이거나 비움)이다. */
 const REQUEST_VALUES: Readonly<Record<string, string>> = {

@@ -416,6 +416,31 @@ describe('고객 요청 승인 SQL (e2e)', () => {
       expect(await Promise.all(ids.map(t.read))).toEqual(after);
     });
 
+    it('재시도가 새로 얻은 결과로 실패했거나 결과를 모르던 요청만 고친다', async () => {
+      const t = await setUp();
+      const saved = ['failed', 'unknown', 'executed', 'not_run'] as const;
+      const ids = await Promise.all(saved.map(() => t.insert('approved')));
+      const settle = (resultAt: (index: number) => string) =>
+        saveTurn(t.scope, {
+          settled: ids.map((approvalRequestId, index) => ({
+            approvalRequestId,
+            result: resultAt(index) as (typeof saved)[number],
+          })),
+        });
+      const results = async () =>
+        (await Promise.all(ids.map(t.read))).map((row) => row.result);
+      await settle((index) => saved[index]);
+      expect(await results()).toEqual([...saved]);
+
+      await settle((index) => (index < 2 ? 'executed' : 'failed'));
+      expect(await results()).toEqual([
+        'executed',
+        'executed',
+        'executed',
+        'not_run',
+      ]);
+    });
+
     it('다른 실행의 요청은 반영하지 않는다', async () => {
       const [mine, other] = [await setUp(), await setUp()];
       const id = await other.insert('approved');
