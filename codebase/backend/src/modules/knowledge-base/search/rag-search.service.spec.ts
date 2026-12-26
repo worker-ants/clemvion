@@ -145,6 +145,42 @@ describe('RagSearchService', () => {
       expect(result).toEqual([]);
     });
 
+    // AI 에이전트 노드가 쓰는 검색은 실패를 사유 없이 빈 결과로 돌려준다. 사유가 필요한 쪽은 searchOne 을 쓴다.
+    it.each([
+      [
+        'knowledge base lookup',
+        () => mockDataSource.query.mockRejectedValue(new Error('boom')),
+      ],
+      [
+        'query embedding',
+        () => {
+          mockDataSource.query.mockResolvedValueOnce([
+            makeKbRow({ id: 'kb-1' }),
+          ]);
+          mockLlmService.embed.mockRejectedValue(new Error('boom'));
+        },
+      ],
+      [
+        'chunk lookup',
+        () => {
+          mockDataSource.query
+            .mockResolvedValueOnce([makeKbRow({ id: 'kb-1' })])
+            .mockRejectedValueOnce(new Error('boom'));
+          mockLlmService.embed.mockResolvedValue([
+            Array.from({ length: 1536 }, () => 0.1),
+          ]);
+        },
+      ],
+    ])(
+      'searchWithMeta should return empty results when the %s fails',
+      async (_label, arrange) => {
+        arrange();
+        expect(await service.searchWithMeta('query', ['kb-1'], 'ws-1')).toEqual(
+          { results: [] },
+        );
+      },
+    );
+
     it("should pass each group's resolved embedding model to llmService.embed", async () => {
       // embeddingModelConfigId='emb-large' → resolveEmbedding 이 'text-embedding-3-large' 반환.
       mockDataSource.query
