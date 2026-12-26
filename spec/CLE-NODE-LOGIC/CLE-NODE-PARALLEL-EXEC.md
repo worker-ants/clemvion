@@ -2,19 +2,19 @@
 id: "CLE-NODE-PARALLEL-EXEC"
 title: "Parallel 노드 — 실행 로직"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PARALLEL"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC", "CLE-NODE-PARALLEL"]
 area: "CLE-NODE-LOGIC"
-content_hash: "1018f8857beaccfb5df2cba4a2d7ed1135fa0e24f2002812f3d7d71da28635a1"
+content_hash: "3a7198c30957c6dffbd014a73b202eaf35e6acb152003ef755bb032f6fda9cb4"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "d1ea68efc970135250af579accad9d3f8cd8a5c5efb54528175d3be1baee57b3"
-etag: "sha256-c82c7b635716ca269cb5a625218c140b54777d99c7147ed667c7899586f661c9"
+mirror_sha256: "dec55859047592fed5dd75588ae11777a8fedbebef988bb7ba3db8333129dee4"
+etag: "sha256-2944b12822b56cb1da99bc92f235dc3061873b71ad6acaa1e7b358a2ddbcd2c1"
 ---
 ## 개요
 
@@ -154,7 +154,7 @@ flowchart LR
 
 기존 가드를 문서로 옮겼으므로 기각한 대안은 없다. 입력 대기를 낸 자식 노드의 실행 기록이 어느 상태로 끝나는지는 [미결 사항](CLE-NODE-PARALLEL.md#미결-사항) 에 남겼다.
 
-2026-12-26 부터 병렬 분기가 부른 서브 워크플로우 안의 노드도 입력을 기다리지 못한다(NERV Task `CLE-T-AMTCYH`). 실패하는 자리가 다르다. 병렬 분기에 바로 놓인 노드가 기다리려 하면 병렬 분기가 실패한다(REQ-PARALLEL-032). 서브 워크플로우 안의 노드가 기다리려 하면 워크플로우 호출 노드가 `SUB_WORKFLOW_FAILED` 로 실패해 `error` 포트로 나간다. 에러 연결선이 있으면 그 병렬 분기는 이어서 돌고 없으면 병렬 분기가 실패한다. 메시지 접두는 둘 다 `PARALLEL_INVALID_CHILD:` 다. 규칙은 [본문 제약](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약) 에 있다.
+2026-12-26 부터 병렬 분기가 부른 서브 워크플로우 안의 노드도 입력을 기다리지 못한다(NERV Task `CLE-T-AMTCYH`). 실패하는 자리가 다르다. 병렬 분기에 바로 놓인 노드가 기다리려 하면 병렬 분기가 실패한다(REQ-PARALLEL-032). 서브 워크플로우 안의 노드가 기다리려 하면 워크플로우 호출 노드가 `SUB_WORKFLOW_FAILED` 로 실패해 `error` 포트로 나간다. 에러 연결선이 있으면 그 병렬 분기는 이어서 돌고 없으면 병렬 분기가 실패한다. 메시지 접두는 둘 다 `PARALLEL_INVALID_CHILD:` 다. 서브 워크플로우 안의 노드가 자기 에러 처리 정책으로 이 실패를 처리하면 호출 노드는 실패하지 않는다. 정책별 결과와 나머지 규칙은 [본문 제약](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약) 에 있다.
 
 ### 합류 노드를 실행하는 루프를 바로잡는다
 

@@ -2,19 +2,19 @@
 id: "CLE-NODE-ERROR"
 title: "노드 에러 처리 정책"
 type: "convention"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "063f1de769dd4e56b7e9c346ed45353e56fcdcd4a1ecd412c90a713ca02d2388"
+content_hash: "6d844542c817645c7dee4ebf14b41e2417285fffd09190ca4b52575fcbc7e472"
 read_as: "approved"
 task: null
 source_paths: ["spec/5-system/3-error-handling.md"]
-mirror_sha256: "c4b8f8539396de10d06059416891d23f82961aea762389350e9f3670ec2488ab"
-etag: "sha256-a1ce304f188db377c9fd8f59e310490920ab075557069ee96c0ea3d2e8e547bb"
+mirror_sha256: "2dc548c35a839a6254370dd6dee6f5faf6868bf7c22faf1ef12ed251c875ad00"
+etag: "sha256-d0a715b88403d9b90f6241f41658d19062a856941d34eec7a44b2882c34ef103"
 ---
 > 구현 상태: 부분 구현(재시도 간격 상한·워크플로우 수준 자동 재시도는 미구현) · 원문: `spec/5-system/3-error-handling.md` (§3, §4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -100,9 +100,9 @@ flowchart TD
 
 안전 종료가 유예 시간 안에 끝내지 못한 노드에도 에러 처리 정책을 적용하지 않는다. 노드 실행과 실행을 `failed` + `SERVER_INTERRUPTED` 로 표시한다([안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료)).
 
-핸들러가 런타임 실패를 throw 하지 않고 `port: 'error'` 출력으로 돌려주면 엔진은 그 실패에 에러 처리 정책을 적용하지 않는다. 노드 재시도도 하지 않는다. 엔진은 핸들러가 throw 한 실패에만 정책을 건다(`execution-engine.service.ts` 의 `executeNode`). 그 출력이 어디로 가는지는 [2. 에러 포트로 라우팅](#2-에러-포트로-라우팅) 규칙을 따른다.
+핸들러가 런타임 실패를 throw 하지 않고 `port: 'error'` 출력으로 돌려주면 엔진은 그 실패에 에러 처리 정책을 적용하지 않는다. 노드 재시도도 하지 않는다. 핸들러의 실패 가운데 throw 한 것에만 정책을 건다(`executeNode`). 그 출력이 어디로 가는지는 [2. 에러 포트로 라우팅](#2-에러-포트로-라우팅) 규칙을 따른다.
 
-정책은 `config.errorHandling = { policy, retryConfig?, defaultOutput? }` 에 저장한다. `policy` enum 은 엔진의 `error-policy.handler.ts` 와 같다.
+컨테이너 본문이나 병렬 분기에서 부른 서브 워크플로우 안의 입력 대기를 엔진이 막을 때도 정책을 적용한다. 이때는 노드 재시도를 하지 않는다([본문 제약](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약)). 본문이나 병렬 분기에 바로 놓인 노드의 입력 대기를 막을 때는 적용하지 않는다.
 
 ### 2. 에러 포트로 라우팅
 
@@ -229,7 +229,7 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 
 결정일: 2026-11-01
 
-엔진은 핸들러가 throw 한 실패에만 에러 처리 정책을 건다. AI 에이전트 단일 턴의 LLM 호출 실패를 `error` 포트로 옮기면서(NERV Task `CLE-T-ZHBMAC`) 이 규칙이 사용자에게 보이게 돼 문서에 적었다.
+핸들러의 실패 가운데 throw 한 것에만 에러 처리 정책을 건다. AI 에이전트 단일 턴의 LLM 호출 실패를 `error` 포트로 옮기면서(NERV Task `CLE-T-ZHBMAC`) 이 규칙이 사용자에게 보이게 돼 문서에 적었다.
 
 기존 워크플로우에는 영향이 있다. AI 에이전트 단일 턴에 `retry` · `skip_node` · `use_default_output` 을 걸어 둔 워크플로우는 LLM 호출이 실패해도 그 정책이 걸리지 않는다. `error` 연결선이 없으면 엔진은 `ERROR_PORT_FALLBACK` 을 남기고 워크플로우 중단으로 처리한다. 같은 처리가 필요하면 `error` 포트에 에이전트를 다시 실행하거나 기본값을 내는 분기를 잇는다.
 
