@@ -17,6 +17,14 @@ describe('parsePdfSegments', () => {
     ]);
   });
 
+  it('글꼴과 유니코드 대응표를 넣지 않은 한글 글도 뽑는다', async () => {
+    const pdf = buildPdf([[{ text: '환불 규정' }]]);
+
+    await expect(parsePdfSegments(pdf)).resolves.toEqual([
+      { text: '환불 규정', metadata: { page: 1 } },
+    ]);
+  });
+
   it('세로 위치가 바뀌면 줄을 바꾼다', async () => {
     const pdf = buildPdf([
       [
@@ -30,24 +38,35 @@ describe('parsePdfSegments', () => {
     expect(segment.text).toBe('line1\nline2');
   });
 
-  it('줄 간격이 좁은 글이나 떨어진 칸 사이에 탭을 넣지 않는다', async () => {
-    const pdf = buildPdf([
-      [
-        { text: 'a line', y: 700, size: 4 },
-        { text: 'b line', y: 696, size: 4 },
-      ],
+  it.each([
+    [
+      '왼쪽부터 그린 칸',
       [
         { text: 'left', x: 72 },
         { text: 'right', x: 300 },
       ],
-    ]);
-
-    const segments = await parsePdfSegments(pdf);
-
-    expect(segments.map((segment) => segment.text)).toEqual([
-      'a line\nb line',
       'left right',
-    ]);
+    ],
+    [
+      '오른쪽부터 그린 칸',
+      [
+        { text: 'right', x: 300 },
+        { text: 'left', x: 72 },
+      ],
+      'right left',
+    ],
+    [
+      '줄 간격이 좁은 두 줄',
+      [
+        { text: 'a line', y: 700, size: 4 },
+        { text: 'b line', y: 696, size: 4 },
+      ],
+      'a line\nb line',
+    ],
+  ])('%s은 붙거나 빈칸으로 시작하지 않는다', async (_name, items, expected) => {
+    const [segment] = await parsePdfSegments(buildPdf([items]));
+
+    expect(segment.text).toBe(expected);
   });
 
   it('빈 쪽은 빼고 남은 쪽의 번호는 그대로 둔다', async () => {
@@ -139,14 +158,17 @@ describe('pdf.parser 를 불러올 때', () => {
     jest.dontMock('pdf-parse');
   });
 
-  it('PDF 를 읽기 전에는 pdf-parse 를 불러오지 않는다', () => {
+  it('PDF 를 처음 읽을 때 pdf-parse 를 불러온다', async () => {
     const loadPdfParse = jest.fn(() => ({ PDFParse }));
     jest.doMock('pdf-parse', loadPdfParse);
+    let parser!: typeof import('./pdf.parser');
 
     jest.isolateModules(() => {
-      jest.requireActual('./pdf.parser');
+      parser = jest.requireActual('./pdf.parser');
     });
-
     expect(loadPdfParse).not.toHaveBeenCalled();
+
+    await parser.parsePdfSegments(buildPdf([[{ text: 'page one' }]]));
+    expect(loadPdfParse).toHaveBeenCalledTimes(1);
   });
 });

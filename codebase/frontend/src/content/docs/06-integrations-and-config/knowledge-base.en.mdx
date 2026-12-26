@@ -34,6 +34,8 @@ A Knowledge Base is organized by **collection**. Each collection pins an embeddi
 
 <Callout type="warn">CSV rows become independent chunks. Without a header, each cell loses context, so putting column names in the first row improves retrieval quality.</Callout>
 
+<Callout type="note">Only text stored in a PDF is read. A PDF that contains nothing but scanned images shows `✅ Ready` but has no chunks, so search won't find it. A password-protected PDF shows `❌ Error`. Remove the password and upload it again.</Callout>
+
 ## Understanding embedding states
 
 Status badges appear both on the document list and on the collection card.

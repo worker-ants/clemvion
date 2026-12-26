@@ -45,6 +45,8 @@ code: ["codebase/backend/src/modules/knowledge-base/knowledge-base.controller.ts
 
 <Callout type="warn">CSV는 행 단위로 독립 청크가 생성돼요. 헤더가 없으면 각 셀의 의미가 흐려지므로, 첫 줄에 컬럼명을 두는 편이 검색 품질에 유리해요.</Callout>
 
+<Callout type="note">PDF는 파일에 들어 있는 글자만 읽어요. 스캔한 이미지만 있는 PDF는 `✅ Ready` 로 표시돼도 청크가 없어서 검색되지 않아요. 암호가 걸린 PDF는 `❌ Error` 로 표시되니 암호를 풀고 다시 올려 주세요.</Callout>
+
 ## 임베딩 상태 이해하기
 
 상태 값은 문서 목록과 컬렉션 카드의 배지로 확인할 수 있어요.

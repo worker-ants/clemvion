@@ -19,8 +19,7 @@ import {
 } from '../src/modules/knowledge-base/dto/responses/knowledge-base-response.dto';
 
 /**
- * e2e: Knowledge Base CRUD + 격리 — spec/5-system/8-embedding-pipeline.md /
- * spec/5-system/10-graph-rag.md.
+ * e2e: Knowledge Base CRUD + 격리 — NERV CLE-KB-EMBED · CLE-KB-GRAPH.
  *
  * 임베딩·그래프 추출의 품질은 LLM 의존이라 e2e 환경에서 안정적으로 검증하기 어렵다.
  * 본 spec 은 KB 엔티티 라이프사이클 (생성·조회·수정·삭제·격리) 과 ragMode 가 생성
@@ -406,7 +405,7 @@ describe('Knowledge Base (e2e)', () => {
 
     it('K. 올린 PDF 의 청크에 쪽 번호가 남는다', async () => {
       const { id, document } = await embedPdf(
-        buildPdf([[{ text: 'page one' }], [], [{ text: 'page three' }]]),
+        buildPdf([[{ text: 'page one' }], [], [{ text: '환불 규정' }]]),
       );
 
       expect(document).toMatchObject({
@@ -416,7 +415,7 @@ describe('Knowledge Base (e2e)', () => {
       });
       expect(await chunksOf(id)).toEqual([
         { content: 'page one', metadata: { page: 1 } },
-        { content: 'page three', metadata: { page: 3 } },
+        { content: '환불 규정', metadata: { page: 3 } },
       ]);
     });
 

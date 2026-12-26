@@ -1,3 +1,6 @@
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+
 import type { PageTextResult } from 'pdf-parse';
 
 import type { ParsedSegment } from './parser.factory';
@@ -17,18 +20,38 @@ function loadPdfParse(): typeof import('pdf-parse') {
 }
 
 /**
- * 쪽마다 글을 뽑는다. 세로 위치가 바뀌는 자리의 줄바꿈은 라이브러리가 넣는다. 손상됐거나 암호가 걸린 파일이면 던진다.
+ * pdfjs-dist 에 들어 있는 CMap 폴더. 끝에 `/` 가 있어야 한다(라이브러리가 파일 이름을 그대로 이어 붙인다).
+ *
+ * 글꼴과 유니코드 대응표를 넣지 않고 한글 CMap 의 이름만 적은 PDF 는 이 파일이 있어야 읽힌다. 넘기지 않으면 오류 없이
+ * 빈 글이 나온다. pdfjs-dist 는 pdf-parse 의 의존성이라 pdf-parse 를 기준으로 찾는다.
+ */
+function cMapDirectory(): string {
+  const manifest = createRequire(require.resolve('pdf-parse')).resolve(
+    'pdfjs-dist/package.json',
+  );
+  return `${join(dirname(manifest), 'cmaps')}/`;
+}
+
+/**
+ * 글이 있는 쪽의 글을 쪽마다 뽑는다. 세로 위치가 바뀌는 자리의 줄바꿈은 라이브러리가 넣는다. 손상됐거나 암호가 걸린
+ * 파일이면 던진다.
  *
  * - 합친 글(`text`)은 쓰지 않는다. 쪽마다 `-- 1 of 2 --` 같은 쪽 표시가 붙어 있다.
- * - 라이브러리는 같은 줄에서 떨어진 글 사이에 탭을 넣는데 줄 간격이 좁으면 줄 첫머리에도 넣는다. 띄어쓰기는 pdfjs 가 이미
- *   넣으므로 끈다.
+ * - 같은 줄에서 떨어진 글은 빈칸으로 가른다(라이브러리의 기본값은 탭이다). 가르지 않으면 오른쪽 칸을 먼저 그린 표에서
+ *   글이 붙는다. 줄 간격이 좁으면 줄 첫머리에도 빈칸이 들어가서 지운다.
  */
-async function readPages(buffer: Buffer): Promise<PageTextResult[]> {
+async function readTextPages(buffer: Buffer): Promise<PageTextResult[]> {
   const { PDFParse } = loadPdfParse();
-  const parser = new PDFParse({ data: buffer });
+  const parser = new PDFParse({
+    data: buffer,
+    cMapUrl: cMapDirectory(),
+    cMapPacked: true,
+  });
   try {
-    const { pages } = await parser.getText({ cellSeparator: '' });
-    return pages.filter((page) => page.text.trim().length > 0);
+    const { pages } = await parser.getText({ cellSeparator: ' ' });
+    return pages
+      .map(({ num, text }) => ({ num, text: text.replace(/\n +/g, '\n') }))
+      .filter(({ text }) => text.trim().length > 0);
   } finally {
     await parser.destroy();
   }
@@ -36,7 +59,7 @@ async function readPages(buffer: Buffer): Promise<PageTextResult[]> {
 
 /** PDF 의 글을 쪽 사이에 빈 줄을 두고 잇는다. 글이 없는 쪽은 뺀다. */
 export async function parsePdf(buffer: Buffer): Promise<string> {
-  const pages = await readPages(buffer);
+  const pages = await readTextPages(buffer);
   return pages.map((page) => page.text).join('\n\n');
 }
 
@@ -47,6 +70,6 @@ export async function parsePdf(buffer: Buffer): Promise<string> {
 export async function parsePdfSegments(
   buffer: Buffer,
 ): Promise<ParsedSegment[]> {
-  const pages = await readPages(buffer);
+  const pages = await readTextPages(buffer);
   return pages.map(({ text, num }) => ({ text, metadata: { page: num } }));
 }
