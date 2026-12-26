@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   mockAuth,
   PAGE_READY_TIMEOUT,
@@ -24,6 +24,10 @@ import {
  * - 절차집의 최신 승인 버전에 지식 저장소에서 찾는 계약이 있을 때만 보인다.
  * - 저장소를 고르고 임계값을 0 으로 낮춰 저장하면 고른 값이 그대로 저장 요청에 실린다.
  *
+ * 워크플로우 묶음(CLE-NODE-SOP-WF 「설정 화면」, NERV Task CLE-T-H04HYM):
+ * - 최신 승인 버전에 나오는 이름표마다 칸이 하나씩 보이고, 워크플로우가 하나뿐이어도 저절로 채우지 않는다.
+ * - 이름표마다 고른 워크플로우 ID 가 저장 요청에 실린다.
+ *
  * mock 응답으로 구성하며 실제 backend 에 연결하지 않는다.
  */
 
@@ -32,6 +36,7 @@ const TRIGGER_LABEL = "Manual Trigger";
 const APPROVED_BOOK = "Cafe24 CS 표준";
 const DRAFT_BOOK = "반품 초안";
 const KNOWLEDGE_BOOK = "사용법 안내";
+const WORKFLOW_BOOK = "교환 접수 응대";
 const CAFE24_INTEGRATION = "우리 쇼핑몰";
 
 const json = (data: unknown) => ({
@@ -72,6 +77,7 @@ const BOOKS = [
       embeddingModel: null,
       needsReapproval: false,
       usesKnowledgeBase: false,
+      workflowLabels: [],
     },
   },
   {
@@ -100,8 +106,34 @@ const BOOKS = [
       embeddingModel: null,
       needsReapproval: false,
       usesKnowledgeBase: true,
+      workflowLabels: [],
     },
   },
+  {
+    id: "book-workflow",
+    workspaceId: WORKSPACE.id,
+    name: WORKFLOW_BOOK,
+    description: null,
+    createdAt: "2026-12-05T00:00:00.000Z",
+    updatedAt: "2026-12-05T00:00:00.000Z",
+    latestVersion: {
+      version: 1,
+      versionId: "book-workflow-v1",
+      approvedAt: "2026-12-05T00:00:00.000Z",
+      approvedBy: { id: USER.id, name: USER.name },
+      services: [],
+      warningCount: 0,
+      embeddingModel: null,
+      needsReapproval: false,
+      usesKnowledgeBase: false,
+      workflowLabels: ["교환 접수", "배송지 변경 가능 확인"],
+    },
+  },
+];
+
+const WORKFLOWS = [
+  { id: "wf-address", name: "배송지 확인" },
+  { id: "wf-exchange", name: "교환 접수 처리" },
 ];
 
 const KNOWLEDGE_BASES = [
@@ -302,12 +334,35 @@ async function mockEditor(
     );
     return route.fulfill(paged(serviceType === "cafe24" ? [CAFE24] : []));
   });
+  await page.route(/\/api\/workflows(\?|$)/, (route) =>
+    route.fulfill(paged(WORKFLOWS)),
+  );
   await page.route(/\/api\/knowledge-bases(\?|$)/, (route) =>
     route.fulfill(paged(KNOWLEDGE_BASES)),
   );
   await page.route(/\/api\/model-configs(\?|$)/, (route) =>
     route.fulfill(paged([])),
   );
+}
+
+/**
+ * 노드의 그래프 경고 배지에 마우스를 올려 툴팁 문구를 본다.
+ *
+ * 캔버스는 처음에 배율 1 로 그려진 뒤 화면 맞춤으로 옮겨진다. 그 전에 마우스를 올리면 배지가 자리를 떠나 툴팁이 열리지
+ * 않으므로 툴팁이 보일 때까지 다시 올린다.
+ */
+async function expectBadgeTooltip(
+  page: Page,
+  badge: Locator,
+  text: string,
+): Promise<Locator> {
+  const tooltip = page.getByRole("tooltip");
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await badge.hover();
+    await expect(tooltip).toContainText(text, { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+  return tooltip;
 }
 
 test.describe("SOP 에이전트 노드 설정 패널", () => {
@@ -410,9 +465,11 @@ test.describe("SOP 에이전트 노드의 백엔드 전용 그래프 경고", ()
     // 캔버스 노드에 노란 그래프 경고 배지가 붙고 툴팁에 한국어 문구가 보인다.
     const badge = node.getByTestId("graph-warning-badge");
     await expect(badge).toHaveAttribute("data-severity", "warning");
-    await badge.hover();
-    const tooltip = page.getByRole("tooltip");
-    await expect(tooltip).toContainText(PERMISSION_WARNING_KO);
+    const tooltip = await expectBadgeTooltip(
+      page,
+      badge,
+      PERMISSION_WARNING_KO,
+    );
     await expect(tooltip).toContainText(BUDGET_WARNING_KO);
     await expect(tooltip).not.toContainText("순환");
     // 백엔드 경고는 저장을 막지 않는다. 바꾼 것이 없어 저장 버튼은 꺼져 있고 title 도 없다.
@@ -539,8 +596,9 @@ test.describe("SOP 에이전트 노드의 지식 저장소 묶음", () => {
       .filter({ hasText: SOP_NODE_LABEL });
     await expect(node).toHaveCount(1, { timeout: PAGE_READY_TIMEOUT });
     const badge = node.getByTestId("graph-warning-badge");
-    await badge.hover();
-    await expect(page.getByRole("tooltip")).toContainText(
+    await expectBadgeTooltip(
+      page,
+      badge,
       "이 노드가 찾아볼 지식 저장소를 골라 주세요.",
     );
 
@@ -575,5 +633,88 @@ test.describe("SOP 에이전트 노드의 지식 저장소 묶음", () => {
       knowledgeBaseId: "kb-manual",
       ragThreshold: 0,
     });
+  });
+});
+
+test.describe("SOP 에이전트 노드의 워크플로우 묶음", () => {
+  test("이름표마다 부를 워크플로우를 고르고 고른 ID 를 저장한다", async ({
+    page,
+  }) => {
+    await mockAuth(page);
+    await mockEditor(page, {
+      nodes: [TRIGGER_NODE, SAVED_SOP_NODE],
+      graphWarnings: [
+        {
+          ruleId: "sop_agent:workflow-missing",
+          severity: "warning",
+          nodeId: SOP_NODE_ID,
+          message: 'Select a workflow for "교환 접수".',
+          params: { workflow: "교환 접수" },
+        },
+      ],
+    });
+    let savedConfig: Record<string, unknown> | undefined;
+    await page.route(`**/api/workflows/${WORKFLOW_ID}/save`, (route) => {
+      const body = route.request().postDataJSON() as {
+        nodes: { id: string; config: Record<string, unknown> }[];
+      };
+      savedConfig = body.nodes.find((n) => n.id === SOP_NODE_ID)?.config;
+      return route.fulfill(
+        json({
+          workflow: { id: WORKFLOW_ID, name: "SOP agent config e2e" },
+          nodes: [],
+          edges: [],
+          graphWarnings: [],
+        }),
+      );
+    });
+
+    await page.goto(`/w/${WORKSPACE.slug}/workflows/${WORKFLOW_ID}`);
+    const node = page
+      .locator(".react-flow__node")
+      .filter({ hasText: SOP_NODE_LABEL });
+    await expect(node).toHaveCount(1, { timeout: PAGE_READY_TIMEOUT });
+    const badge = node.getByTestId("graph-warning-badge");
+    await expectBadgeTooltip(
+      page,
+      badge,
+      "「교환 접수」에 연결할 워크플로우를 골라 주세요.",
+    );
+
+    // 이름표가 없는 절차집에서는 묶음이 보이지 않는다.
+    await node.click();
+    const bookSelect = page.getByRole("combobox", {
+      name: "절차집",
+      exact: true,
+    });
+    await expect(bookSelect).toHaveValue("book-approved");
+    const exchange = page.getByRole("combobox", {
+      name: "교환 접수",
+      exact: true,
+    });
+    const address = page.getByRole("combobox", {
+      name: "배송지 변경 가능 확인",
+      exact: true,
+    });
+    await expect(exchange).toHaveCount(0);
+
+    await bookSelect.selectOption({ label: WORKFLOW_BOOK });
+    await expect(exchange).toHaveValue("");
+    await expect(address).toHaveValue("");
+    await exchange.selectOption({ label: "교환 접수 처리" });
+    await address.selectOption({ label: "배송지 확인" });
+
+    await page.getByRole("button", { name: "변경 저장" }).click();
+    await expect(badge).toHaveCount(0);
+    await page.getByRole("button", { name: "저장", exact: true }).click();
+    await expect
+      .poll(() => savedConfig)
+      .toMatchObject({
+        procedureBookId: "book-workflow",
+        workflows: {
+          "교환 접수": "wf-exchange",
+          "배송지 변경 가능 확인": "wf-address",
+        },
+      });
   });
 });
