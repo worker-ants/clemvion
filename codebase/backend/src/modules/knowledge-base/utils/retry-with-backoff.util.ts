@@ -1,3 +1,5 @@
+import { abortableDelay } from '../../../shared/utils/abortable-delay';
+
 /**
  * LLM 호출 / KB 임베딩 · 그래프 추출 같은 외부 호출에 대해 지수 백오프 재시도를 적용한다.
  *
@@ -89,23 +91,6 @@ export function isRetryableLlmError(error: Error): boolean {
   return RETRYABLE_PATTERNS.some((p) => p.test(msg));
 }
 
-/** `ms` 만큼 기다린다. 신호가 끊기면 타이머를 지우고 바로 끝낸다. 끊겼는지는 호출자가 확인한다. */
-function wait(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal?.aborted) {
-      resolve();
-      return;
-    }
-    const finish = () => {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', finish);
-      resolve();
-    };
-    const timer = setTimeout(finish, ms);
-    signal?.addEventListener('abort', finish, { once: true });
-  });
-}
-
 export async function retryWithBackoff<T>(
   fn: () => Promise<T>,
   opts: RetryOptions,
@@ -147,7 +132,10 @@ export async function retryWithBackoff<T>(
       const base = baseDelayMs * Math.pow(BACKOFF_BASE, attemptIdx);
       const random = opts.randomFn ?? Math.random;
       const backoff = Math.round(base * (1 + random() * JITTER_RATIO));
-      await wait(Math.max(backoff, opts.minDelayMs?.(err) ?? 0), signal);
+      await abortableDelay(
+        Math.max(backoff, opts.minDelayMs?.(err) ?? 0),
+        signal,
+      );
     }
   }
   // unreachable: for 루프가 maxRetries+1 회 실행되며 마지막엔 반드시 throw 함.

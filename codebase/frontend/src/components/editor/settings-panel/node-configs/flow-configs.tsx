@@ -67,7 +67,8 @@ export function WorkflowConfig({ config, onChange }: { config: Config; onChange:
       {(config.mode as string) !== "async" && (
         <NumberField
           label={t("nodeConfigs.flow.timeoutSeconds")}
-          value={(config.timeout as number) ?? 300}
+          value={config.timeout as number | undefined}
+          defaultValue={300}
           onChange={(v) => onChange({ ...config, timeout: v })}
           min={0}
           hint={t("nodeConfigs.flow.zeroNoTimeout")}

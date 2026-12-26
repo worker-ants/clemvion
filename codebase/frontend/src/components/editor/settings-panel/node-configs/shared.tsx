@@ -91,32 +91,86 @@ export function SelectField({
   );
 }
 
-export function NumberField({
-  label,
-  value,
-  onChange,
-  min,
-  max,
-  step,
-  hint,
-  required,
-  onClear,
-}: {
-  label: React.ReactNode;
-  value: number;
+/**
+ * 칸을 비웠을 때 저장할 값을 정한다([설정 폼 「숫자 칸」](CLE-WF-NODEPANEL-AUTOFORM#숫자-칸)).
+ * 둘 다 없으면 0 이 저장되던 문제가 다시 생기므로 하나는 꼭 받는다.
+ *
+ * - `defaultValue`: 저장된 값이 없을 때 보이는 값. 칸을 비우면 이 값을 저장한다.
+ * - `onClear`: 저장된 값을 지운다. 주면 기본값을 저장하는 대신 이쪽을 부른다.
+ */
+type NumberClearRule =
+  | { defaultValue: number; onClear?: () => void }
+  | { defaultValue?: undefined; onClear: () => void };
+
+type NumberInputProps = {
+  value: number | undefined;
   onChange: (value: number) => void;
-  /**
-   * 주면 칸을 비웠을 때 `onChange(0)` 대신 부른다. 다시 입력하거나 칸을 벗어날 때까지 빈 칸으로 보인다.
-   */
-  onClear?: () => void;
   min?: number;
   max?: number;
   step?: number;
+} & NumberClearRule;
+
+/** 라벨이 없는 숫자 입력. 비운 칸은 벗어날 때까지 빈 칸으로 둔다. */
+export function NumberInput({
+  value,
+  onChange,
+  defaultValue,
+  onClear,
+  min,
+  max,
+  step,
+  id,
+  required,
+  className,
+}: NumberInputProps & {
+  id?: string;
+  required?: boolean;
+  className?: string;
+}) {
+  const [blank, setBlank] = useState(false);
+  const shown = value ?? defaultValue;
+  return (
+    <Input
+      id={id}
+      type="number"
+      value={blank || shown === undefined || Number.isNaN(shown) ? "" : shown}
+      onChange={(e) => {
+        if (e.target.value !== "") {
+          setBlank(false);
+          onChange(Number(e.target.value));
+          return;
+        }
+        setBlank(true);
+        // 「-」 처럼 아직 수가 아닌 글자도 빈 문자열로 온다. 이때는 저장하지 않는다.
+        if (e.target.validity.badInput) return;
+        if (onClear) onClear();
+        else if (defaultValue !== undefined) onChange(defaultValue);
+      }}
+      onBlur={(e) => {
+        // 수가 아닌 글자는 React 가 지우지 못한다. 직접 비워야 저장된 값이 다시 보인다.
+        if (e.target.validity.badInput) e.target.value = "";
+        setBlank(false);
+      }}
+      min={min}
+      max={max}
+      step={step}
+      aria-required={required || undefined}
+      className={className ?? "h-8 text-xs"}
+    />
+  );
+}
+
+export function NumberField({
+  label,
+  hint,
+  required,
+  ...input
+}: NumberInputProps & {
+  label: React.ReactNode;
   hint?: string;
   required?: boolean;
 }) {
   const inputId = useId();
-  const [cleared, setCleared] = useState(false);
   return (
     <FieldGroup
       label={label}
@@ -124,26 +178,7 @@ export function NumberField({
       required={required}
       htmlFor={inputId}
     >
-      <Input
-        id={inputId}
-        type="number"
-        value={cleared ? "" : value}
-        onChange={(e) => {
-          if (onClear && e.target.value === "") {
-            setCleared(true);
-            onClear();
-            return;
-          }
-          setCleared(false);
-          onChange(Number(e.target.value));
-        }}
-        onBlur={() => setCleared(false)}
-        min={min}
-        max={max}
-        step={step}
-        aria-required={required || undefined}
-        className="h-8 text-xs"
-      />
+      <NumberInput {...input} id={inputId} required={required} />
     </FieldGroup>
   );
 }

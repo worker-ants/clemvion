@@ -1,4 +1,6 @@
+import { Logger } from '@nestjs/common';
 import { KbToolProvider, kbToolName } from './kb-tool-provider';
+import { RagSearchService } from '../../../../modules/knowledge-base/search/rag-search.service';
 import { ToolCall } from '../../../../modules/llm/interfaces/llm-client.interface';
 
 describe('KbToolProvider', () => {
@@ -294,14 +296,133 @@ describe('KbToolProvider', () => {
       expect(content.results).toEqual([]);
       // tool_result content 는 LLM 다음 turn 의 user-facing 영역에 흘러갈 수
       // 있으므로 원시 예외 메시지("db down") 를 노출하면 안 된다. 고정된 사용자
-      // 안내만 포함되어야 함. 원시 메시지는 result.error 와 logger.warn 에만 보존.
+      // 안내만 포함되어야 함.
       expect(content.message).toMatch(/일시적으로/);
       expect(result.content).not.toContain('db down');
       expect(result.ragDiagnosticsDelta?.resultCount).toBe(0);
       // The handler relies on this to flag the tool item as 'error' in the
       // debugging timeline rather than mis-rendering as success.
       expect(result.status).toBe('error');
-      expect(result.error).toBe('db down');
+      // `error` 는 도구 호출 이벤트와 실행 기록에 실려 화면에 보인다. 원시 메시지 대신 코드를 싣는다.
+      expect(result.error).toBe('search_failed');
+      // 진단이 「검색했지만 0건」과 가를 수 있어야 한다.
+      expect(result.ragDiagnosticsDelta?.failed).toBe(true);
+    });
+
+    it('logs a sanitized reason when the search fails', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      mockKbService.findById.mockResolvedValue({ id: 'kb-1', name: 'KB' });
+      mockRagService.searchWithMeta.mockRejectedValue(
+        new Error('401 Incorrect API key provided: sk-secret-1234567890ab'),
+      );
+      await provider.execute(
+        {
+          id: 'tc-6',
+          name: kbToolName('kb-1'),
+          arguments: '{"query":"x"}',
+        },
+        baseCtx,
+      );
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('KB search failed (kb=kb-1)'),
+      );
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('sk-secret');
+      warn.mockRestore();
+    });
+
+    // 검색 서비스를 mock 으로 두면 그 서비스가 실패를 빈 결과로 바꿔도 위 테스트는 통과한다.
+    describe('실제 검색 서비스와 함께', () => {
+      const kbRow = {
+        id: 'kb-1',
+        name: 'KB',
+        embeddingDimension: 1536,
+        embeddingModelConfigId: null,
+        ragMode: 'vector',
+        maxHops: 1,
+        vectorSeedTopK: 5,
+        expandedChunkLimit: 5,
+        reembedStatus: 'idle',
+        rerankMode: 'off',
+        rerankConfigId: null,
+        rerankCandidateK: 20,
+        rerankScoreThreshold: null,
+        rerankLlmConfigId: null,
+      };
+      let query: jest.Mock;
+      let embed: jest.Mock;
+
+      const search = () => {
+        const service = new RagSearchService(
+          {
+            query,
+            transaction: (run: (em: { query: jest.Mock }) => unknown) =>
+              run({ query }),
+          } as never,
+          { embed } as never,
+          {
+            resolveEmbedding: jest
+              .fn()
+              .mockResolvedValue({ config: { id: 'config-1' }, model: 'm' }),
+          } as never,
+          {} as never,
+        );
+        mockKbService.findById.mockResolvedValue({ id: 'kb-1', name: 'KB' });
+        return new KbToolProvider(
+          service as never,
+          mockKbService as never,
+        ).execute(
+          {
+            id: 'tc-real',
+            name: kbToolName('kb-1'),
+            arguments: '{"query":"환불"}',
+          },
+          baseCtx,
+        );
+      };
+
+      beforeEach(() => {
+        jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+        embed = jest.fn().mockResolvedValue([new Array(1536).fill(0.1)]);
+        query = jest.fn((sql: string) =>
+          Promise.resolve(/FROM knowledge_base\b/i.test(sql) ? [kbRow] : []),
+        );
+      });
+
+      afterEach(() => jest.restoreAllMocks());
+
+      it.each([
+        [
+          '임베딩 호출',
+          () => embed.mockRejectedValue(new Error('429 Too Many Requests')),
+        ],
+        [
+          'pgvector 조회',
+          () =>
+            query.mockImplementation((sql: string) =>
+              /FROM knowledge_base\b/i.test(sql)
+                ? Promise.resolve([kbRow])
+                : Promise.reject(new Error('different vector dimensions')),
+            ),
+        ],
+      ])('%s 실패를 search_failed 로 돌려준다', async (_label, fail) => {
+        fail();
+        const result = await search();
+        expect(JSON.parse(result.content)).toMatchObject({
+          error: 'search_failed',
+        });
+        expect(result.status).toBe('error');
+        expect(result.ragDiagnosticsDelta).toMatchObject({ failed: true });
+      });
+
+      it('맞는 자료가 없을 때는 실패가 아니라 빈 결과다', async () => {
+        const result = await search();
+        expect(embed).toHaveBeenCalledTimes(1);
+        expect(JSON.parse(result.content)).toMatchObject({ results: [] });
+        expect(result.status).toBeUndefined();
+        expect(result.ragDiagnosticsDelta).not.toHaveProperty('failed');
+      });
     });
 
     it('reuses KB metadata cached by buildTools instead of re-querying findById', async () => {

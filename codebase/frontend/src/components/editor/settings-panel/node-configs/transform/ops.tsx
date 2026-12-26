@@ -13,6 +13,7 @@ import type {
   TransformOperation,
 } from "@/types/transform";
 import { CONDITION_OPERATORS, DATE_UNITS } from "@/types/transform";
+import { NumberInput } from "../shared";
 import { ChipInput } from "./chip-input";
 import { useT, type TFunction, type TranslationKey } from "@/lib/i18n";
 
@@ -300,12 +301,10 @@ export function MathOpFields({ op, onChange }: OpPropsOf<"math_op">) {
       {needsOperand && (
         <>
           <FieldLabel>{t("nodeConfigs.transform.operand")}</FieldLabel>
-          <Input
-            type="number"
-            value={op.operand ?? 0}
-            onChange={(e) =>
-              onChange({ ...op, operand: Number(e.target.value) })
-            }
+          <NumberInput
+            value={op.operand}
+            defaultValue={0}
+            onChange={(v) => onChange({ ...op, operand: v })}
             className="h-7 text-xs"
           />
         </>
@@ -354,10 +353,10 @@ export function DateOpFields({ op, onChange }: OpPropsOf<"date_op">) {
       {(op.operation === "add" || op.operation === "subtract") && (
         <>
           <FieldLabel>{t("nodeConfigs.transform.amount")}</FieldLabel>
-          <Input
-            type="number"
-            value={(args.amount as number) ?? 0}
-            onChange={(e) => setArgs({ amount: Number(e.target.value) })}
+          <NumberInput
+            value={args.amount as number | undefined}
+            defaultValue={0}
+            onChange={(v) => setArgs({ amount: v })}
             className="h-7 text-xs"
           />
           <FieldLabel>{t("nodeConfigs.transform.unit")}</FieldLabel>

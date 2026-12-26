@@ -85,8 +85,11 @@ export function NumberWidget({ ui, label, value, onChange, schema, required }: W
   return (
     <NumberField
       label={label}
-      value={typeof value === "number" ? value : Number(value ?? 0)}
+      value={value === undefined || value === null ? undefined : Number(value)}
       onChange={onChange}
+      {...(typeof schema.default === "number"
+        ? { defaultValue: schema.default }
+        : { onClear: () => onChange(undefined) })}
       min={typeof schema.minimum === "number" ? schema.minimum : undefined}
       max={typeof schema.maximum === "number" ? schema.maximum : undefined}
       hint={translateBackendHint(ui?.hint, locale)}

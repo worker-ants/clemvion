@@ -21,12 +21,23 @@ export interface RagSource {
   origin?: "seed" | "expanded";
 }
 
+/** 참조가 0건인 이유(`ragDiagnostics.skipReason`). 서버는 지금 `empty_user_prompt` 를 내지 않는다. 옛 실행 기록을 읽으려고 둔다. */
+export const RAG_SKIP_REASONS = [
+  "empty_user_prompt",
+  "empty_kb_list",
+  "kb_unsearchable",
+  "search_failed",
+  "no_results",
+] as const;
+
+export type RagSkipReason = (typeof RAG_SKIP_REASONS)[number];
+
 export interface RagDiagnostics {
   attempted: boolean;
   searchedKbCount: number;
   queriesUsed: string[];
   resultCount: number;
-  skipReason?: "empty_user_prompt" | "empty_kb_list" | "no_results";
+  skipReason?: RagSkipReason;
 }
 
 /**

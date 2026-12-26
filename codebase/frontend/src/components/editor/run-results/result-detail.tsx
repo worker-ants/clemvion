@@ -680,9 +680,9 @@ function RagReferencesSection({
           ))}
         </div>
       )}
-      {sources.length === 0 && diagnostics?.skipReason === "no_results" && (
+      {sources.length === 0 && diagnostics?.skipReason && (
         <p className="text-xs text-[hsl(var(--muted-foreground))]">
-          {ragSkipReasonLabel("no_results", t)}
+          {ragSkipReasonLabel(diagnostics.skipReason, t)}
         </p>
       )}
       {sources.length > 0 && (
@@ -726,6 +726,10 @@ function ragSkipReasonLabel(
       return t("editor.runResults.ragNoKbConfigured");
     case "empty_user_prompt":
       return t("editor.runResults.ragEmptyUserPrompt");
+    case "kb_unsearchable":
+      return t("editor.runResults.ragKbUnsearchable");
+    case "search_failed":
+      return t("editor.runResults.ragSearchFailed");
     case "no_results":
       return t("editor.runResults.ragNoResults");
     default:

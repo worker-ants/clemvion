@@ -91,6 +91,10 @@ Common fields:
   {name: "Notes", required: false, type: "markdown", description: "Notes for yourself or your team.", default: "-"}
 ]} />
 
+<Callout type="note">
+When you clear a number field that has a default, the default is saved. If the field has no default, the previously saved value is removed. A cleared field stays empty while you're in it, and the default reappears once you leave. Typing `0` saves `0`, and in some fields, such as max turns, `0` means no limit.
+</Callout>
+
 ## Error policies
 
 Each node decides how to react to failures.

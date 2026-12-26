@@ -788,6 +788,54 @@ describe("ResultDetail", () => {
       expect(screen.getAllByText("환불.md").length).toBeGreaterThanOrEqual(1);
     });
 
+    it.each([
+      ["no_results", "임계값을 넘는 일치 청크가 없어요."],
+      [
+        "kb_unsearchable",
+        "지식 저장소가 재임베딩 중이거나 재임베딩이 필요해서 검색하지 못했어요.",
+      ],
+      [
+        "search_failed",
+        "지식 저장소 검색에 실패했어요. 잠시 후 다시 실행해 주세요.",
+      ],
+    ])("explains why there are no chunks: %s", (skipReason, text) => {
+      const diagnostics = {
+        attempted: true,
+        searchedKbCount: 1,
+        queriesUsed: ["환불"],
+        resultCount: 0,
+        skipReason,
+      };
+      const result = makeResult({
+        nodeId: "ai-3",
+        nodeType: "ai_agent",
+        nodeCategory: "ai",
+        outputData: {
+          config: { mode: "single_turn", model: "gpt-4o" },
+          output: { result: { response: "Hi", endReason: "out", turnCount: 1 } },
+          meta: {
+            model: "gpt-4o",
+            inputTokens: 10,
+            outputTokens: 5,
+            ragSources: [],
+            ragDiagnostics: diagnostics,
+            turnDebug: [
+              {
+                turnIndex: 1,
+                llmCalls: [],
+                totalDurationMs: 50,
+                ragSources: [],
+                ragDiagnostics: diagnostics,
+              },
+            ],
+          },
+        },
+      });
+      render(<ResultDetail result={result} {...defaultProps} />);
+      fireEvent.click(screen.getByText("참조"));
+      expect(screen.getAllByText(text).length).toBeGreaterThanOrEqual(1);
+    });
+
     it("does NOT render the RAG section under the Output tab anymore", () => {
       render(<ResultDetail result={makeAiResult()} {...defaultProps} />);
       // Output 탭은 default 가 아니라 명시 클릭 (Preview chrome 없음 → fallback output 가능하지만 안전하게 클릭).

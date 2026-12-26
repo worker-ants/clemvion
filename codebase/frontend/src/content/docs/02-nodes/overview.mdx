@@ -102,6 +102,10 @@ code: ["codebase/backend/src/nodes/core/node-component.interface.ts", "codebase/
   {name: "Notes", required: false, type: "markdown", description: "자신이나 팀을 위한 메모예요.", default: "-"}
 ]} />
 
+<Callout type="note">
+숫자 칸을 비우면 기본값이 있는 칸은 기본값이 저장되고, 기본값이 없는 칸은 저장해 둔 값이 지워져요. 비운 동안에는 빈 칸으로 보이다가 칸을 벗어나면 기본값이 다시 보여요. `0`을 직접 입력하면 `0`이 그대로 저장되는데, 최대 턴처럼 `0`이 「제한 없음」을 뜻하는 칸도 있어요.
+</Callout>
+
 ## 에러 정책
 
 각 노드는 에러가 났을 때 어떻게 대응할지 선택할 수 있어요.
