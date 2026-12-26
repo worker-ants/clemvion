@@ -232,6 +232,28 @@ describe('testWebhookConnection', () => {
           signature_header: 'Content-Type',
         }),
       ],
+      [
+        '제어 문자가 든 기본 헤더 값',
+        (origin) => ({
+          url: origin,
+          default_headers: { 'X-Shop': 's3cr3t\u0001' },
+        }),
+      ],
+      [
+        'fetch 가 거절하는 기본 헤더 이름',
+        (origin) => ({
+          url: origin,
+          default_headers: { 'Transfer-Encoding': 's3cr3t' },
+        }),
+      ],
+      [
+        'fetch 가 거절하는 서명 헤더 이름',
+        (origin) => ({
+          url: origin,
+          signing_secret: 's3cr3t',
+          signature_header: 'Connection',
+        }),
+      ],
     ])('%s', async (_name, credentials) => {
       const server = await start();
       const result = await test(credentials(server.origin));

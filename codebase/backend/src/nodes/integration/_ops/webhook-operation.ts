@@ -31,6 +31,7 @@ import {
   type WebhookSettings,
   DEFAULT_WEBHOOK_METHOD,
   IDEMPOTENCY_HEADER,
+  incomplete,
   readWebhookEndpoint,
   readWebhookSettings,
 } from './webhook-settings.js';
@@ -85,7 +86,15 @@ export class WebhookOperationCall extends MessageOpCall {
     if (settings instanceof IntegrationError) {
       return this.fail(integration, notSent(settings));
     }
-    const { endpoint } = settings;
+    const { endpoint, defaultHeaders } = settings;
+    // 본문마다 달라서 통합을 읽을 때는 알 수 없다. 길이가 다르면 `fetch` 는 요청을 끝맺지 못한다.
+    const length = defaultHeaders.get('Content-Length');
+    if (length !== null && Number(length) !== Buffer.byteLength(this.body)) {
+      return this.fail(
+        integration,
+        notSent(incomplete('Webhook Content-Length does not match the body')),
+      );
+    }
 
     const url = endpoint.url.toString();
     const blocked = await checkOutboundAddress(url, WEBHOOK_SITE);
