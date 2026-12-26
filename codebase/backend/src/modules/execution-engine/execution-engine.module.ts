@@ -60,6 +60,7 @@ import { IntegrationOpsModule } from '../../nodes/integration/_ops/integration-o
 import { NodeBootstrapService } from './node-bootstrap.service';
 import { ShutdownStateService } from './shutdown/shutdown-state.service';
 import { DEFAULT_GRACE_MS } from './shutdown/shutdown.constants';
+import { SopApprovalCoreModule } from '../sop/approval/sop-approval-core.module';
 import { SopNodeModule } from '../sop/node/sop-node.module';
 
 @Module({
@@ -92,6 +93,8 @@ import { SopNodeModule } from '../sop/node/sop-node.module';
     NotificationsModule,
     // SOP 에이전트 노드 런타임 — 노드 핸들러 의존성 `sopNodeRuntime` (CLE-NODE-SOP-EXEC).
     SopNodeModule,
+    // 새로 생긴 고객 요청 승인의 알림. 저장은 엔진이 노드 실행과 같은 트랜잭션에서 한다(CLE-SOP-APPROVAL-DATA).
+    SopApprovalCoreModule,
     BullModule.registerQueue({ name: BACKGROUND_EXECUTION_QUEUE }),
     // Phase 2 (workflow-resumable-execution) — durable continuation 영속 큐.
     // SoT: spec/5-system/4-execution-engine.md §7.4 / §9.3.

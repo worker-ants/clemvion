@@ -7,7 +7,11 @@
  * 않은 자리는 JSON 값만 남긴다.
  */
 import { z } from 'zod';
-import type { SopRunnerState } from './sop-runner.types';
+import {
+  SOP_APPROVAL_RESULTS,
+  SOP_APPROVAL_STATUSES,
+  type SopRunnerState,
+} from './sop-runner.types';
 
 /**
  * runner 상태 형식 버전. 노드가 체크포인트의 `sopStateVersion` 으로 싣고 재개할 때 견준다.
@@ -159,6 +163,7 @@ const caseSchema = z.object({
     'asking',
     'awaiting_choice',
     'awaiting_confirm',
+    'awaiting_approval',
     'blocked_on_lock',
     'idle',
     'done',
@@ -202,6 +207,16 @@ const caseSchema = z.object({
     .nullable()
     .optional(),
   waitingLock: lockKeySchema.nullable().optional(),
+  approval: z
+    .object({
+      approvalRequestId: z.string(),
+      status: z.enum(SOP_APPROVAL_STATUSES),
+      requestedAt: z.string(),
+      decidedAt: z.string().nullable(),
+      result: z.enum(SOP_APPROVAL_RESULTS).optional(),
+    })
+    .nullable()
+    .optional(),
 });
 
 /** 체크포인트에 싣는 runner 상태. 이 스키마가 허용 목록이다. */
@@ -213,6 +228,7 @@ export const sopRunnerStateSchema = z.object({
     turns: z.number(),
     sessionLlmCalls: z.number(),
     caseSeq: z.number(),
+    approvalTurns: z.number().optional(),
   }),
   history: z.array(
     z.object({

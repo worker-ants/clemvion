@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-ARCH"
 title: "웹채팅 구조"
 type: "design"
-version: 14
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "b530664acc0c5339bdd595232584f70ac79e8e36b33da8637233f39c0d9c3463"
+content_hash: "6191b85f515cafba5def03a272800c0c04e449e3e3668899da9711b962945711"
 read_as: "approved_fallback"
-task: "CLE-T-7ZZ7KD"
+task: "CLE-T-9DF775"
 source_paths: ["spec/7-channel-web-chat/0-architecture.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "ef03612c20112bea9278f2d5bc2c0b907cb9b4d5a229eaadd9c898aca0d25fe0"
-etag: "sha256-e84136571f6f164bdb84025c3a76e7300729184da58d028921c940f7ddb4b214"
+mirror_sha256: "3ea2cd65dce2176e42834b93d0bd2d2d5bc772c0eb7b2117c1e9098656025a68"
+etag: "sha256-523b6f6a02ee423c81ab55782416a0734a0f858c50f957579cc1600837002b11"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/0-architecture.md`, `spec/7-channel-web-chat/5-admin-console.md` (배포 결정 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -100,10 +100,10 @@ flowchart TB
 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 AI 대화와 같은 `ai_conversation` 대기로 오고 응답 문장은 SSE `execution.ai_message` 로 온다. 위젯은 대기 페이로드 `conversationConfig` 의 두 필드를 더 읽는다. 필드와 응답 규칙은 [표면별 표시와 응답](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#표면별-표시와-응답)과 [선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#선택지)가 정한다.
 
 - **확인 카드**(`pendingConfirmations`): 마지막 응답 아래에 카드마다 절차 이름, 요약, 값 표를 그린다. AI 가 만든 값(`aiGenerated`)과 확인이 필요한 값(`needsCheck`)에 표시를 붙인다. 카드가 여럿이면 받은 순서대로 그린다.
-- **카드 버튼**: 「확정」 · 「취소」 · 「수정」이다. 「수정」은 `editable` 값만 그 자리에서 고치게 한다. 누르면 그 값들이 입력 칸으로 바뀌고 버튼이 「변경 내용 보내기」 · 「돌아가기」로 바뀐다. 고친 값만 `changes` 에 싣고 고친 값이 없으면 「변경 내용 보내기」를 끈다. 응답은 `submit_form` 명령이고 그 `data`(WebSocket 명령에서는 `formData`)는 `{ decision, caseId, actionId, version, changes? }` 다. `caseId` · `actionId` · `version` 은 누른 카드의 값을 그대로 싣는다. `toolCallId` 는 보내지 않는다. 형식은 [SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)이, 받은 값의 처리는 [카드 응답](../CLE-SOP/CLE-SOP-TURN-HITL-CARD.md#카드-응답)이 정한다.
+- **카드 버튼**: 「확정」 · 「취소」 · 「수정」이다. 카드에 `allowedDecisions` 가 있으면 그 배열에 있는 버튼만 보인다. 승인 대기 카드에는 「취소」만 보인다([SOP 승인 요청 「고객에게 보이는 것」](../CLE-SOP/CLE-SOP-APPROVAL.md#고객에게-보이는-것)). 「수정」은 `editable` 값만 그 자리에서 고치게 한다. 누르면 그 값들이 입력 칸으로 바뀌고 버튼이 「변경 내용 보내기」 · 「돌아가기」로 바뀐다. 고친 값만 `changes` 에 싣고 고친 값이 없으면 「변경 내용 보내기」를 끈다. 응답은 `submit_form` 명령이고 그 `data`(WebSocket 명령에서는 `formData`)는 `{ decision, caseId, actionId, version, changes? }` 다. `caseId` · `actionId` · `version` 은 누른 카드의 값을 그대로 싣는다. `toolCallId` 는 보내지 않는다. 형식은 [SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)이, 받은 값의 처리는 [카드 응답](../CLE-SOP/CLE-SOP-TURN-HITL-CARD.md#카드-응답)이 정한다.
 - **응답 뒤 버튼**: 보낸 뒤에는 다음 `waiting_for_input` 이 올 때까지 그 카드의 버튼을 끈다. 시간이 지났다고 다시 켜지 않는다. 서버가 카드 응답을 받으면(`202`) 아래 세 경우 모두 대기 표면이 새로 온다.
   - 턴을 돌리면 그 결과로 다음 대기 표면이나 대화 종료가 온다.
-  - 키가 지금 카드와 다른 응답(옛 카드의 응답 등)이면 지금 카드를 새 `waiting_for_input` 으로 다시 보인다([EIA 명령 「SOP 확인 카드 응답」](../CLE-IX/CLE-EIA-INBOUND-COMMAND.md#sop-확인-카드-응답)).
+  - 키가 지금 카드와 다른 응답(옛 카드의 응답 등)이나 `allowedDecisions` 에 없는 응답이면 지금 카드를 새 `waiting_for_input` 으로 다시 보인다([EIA 명령 「SOP 확인 카드 응답」](../CLE-IX/CLE-EIA-INBOUND-COMMAND.md#sop-확인-카드-응답)).
   - 보류 중인 카드가 하나도 없으면 턴을 돌리지 않고 지금 대기를 그대로 둔다([SOP 에이전트 노드 — 응답](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)). 이때도 엔진은 같은 대기로 다시 들어가고 그 대기 표면을 새 `waiting_for_input` 으로 보낸다. 턴이 대화를 끝내지 않은 AI 대화 재개와 같은 경로다([AI 응답 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#41-ai-응답-이벤트-executionai_message)).
 
   위젯은 이 표면을 다른 대기 표면과 똑같이 받는다. 응답한 카드의 버튼을 다시 켜고 카드를 처음 상태로 다시 그린다. 그 이벤트를 SSE 가 끊겨 놓쳐도 [SSE 재연결](CLE-WEBCHAT-WIDGET-STATE.md#sse-재연결) 복구가 대기 표면을 다시 그린다. 메시지 입력도 열려 있어 고객이 막히지 않는다.
@@ -123,7 +123,7 @@ flowchart TB
 | 공개 웹훅 가드(`PublicWebhookThrottleGuard`) | 공개 웹훅의 IP 호출 수와 본문 크기를 제한한다. 웹채팅만이 아니라 채팅 채널 트리거를 뺀 모든 공개 웹훅에 걸린다 | [웹채팅 보안](CLE-WEBCHAT-SECURITY.md), [웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md) |
 | 고객 식별 검증(`webchat-identity.service.ts`) | 웹채팅 시작 요청의 회원 서명을 검증해 실행 입력의 최상위 `identity` 를 채운다 | [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md) |
 | 고객 식별 시크릿 교체(`POST /api/triggers/:id/identity/rotate-secret`) | 워크스페이스 관리자가 인스턴스의 고객 식별 시크릿을 처음 발급하거나 교체한다 | [고객 식별 시크릿 발급과 설치](CLE-WEBCHAT-IDENTITY-SECRET.md) |
-| 유휴 실행 회수(`WebChatIdleReaperService`) | 버려진 웹채팅 위젯 실행을 토큰이 모두 만료된 뒤 취소한다. 이 경로만 실행 상태를 바꾼다 | [External Interaction API](../CLE-IX/CLE-EIA.md), [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md) |
+| 유휴 실행 회수(`WebChatIdleReaperService`) | 버려진 웹채팅 위젯 실행을 토큰이 모두 만료된 뒤 취소한다. 승인을 기다리는 실행은 건너뛴다([SOP 승인 요청 「실행 유지」](../CLE-SOP/CLE-SOP-APPROVAL.md#실행-유지)). 이 경로만 실행 상태를 바꾼다 | [External Interaction API](../CLE-IX/CLE-EIA.md), [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md) |
 
 ## 배포와 도메인 설정
 

@@ -46,6 +46,7 @@ const DEFAULTS = {
   scheduleFailedEmail: true,
   integrationExpiryInApp: true,
   integrationExpiryEmail: false,
+  sopApprovalRequestedEmail: false,
   dailyDigestEmail: false,
 };
 
@@ -83,8 +84,8 @@ describe("NotificationSettingsPanel", () => {
     expect(box(n.typeIntegrationExpired, "inApp").checked).toBe(true);
     // 통합 만료 이메일은 opt-in 이라 기본 꺼짐.
     expect(box(n.typeIntegrationExpired, "email").checked).toBe(false);
-    // 유형별 6개 + 일일 요약 1개.
-    expect(screen.getAllByRole("checkbox")).toHaveLength(7);
+    // 유형별 6개 + 고객 요청 승인 이메일 1개 + 일일 요약 1개.
+    expect(screen.getAllByRole("checkbox")).toHaveLength(8);
     expect(screen.getByText(n.alwaysOnNote)).toBeTruthy();
     expect(screen.queryByText(n.bothOff)).toBeNull();
   });
@@ -143,6 +144,34 @@ describe("NotificationSettingsPanel", () => {
     renderPanel();
 
     await waitFor(() => expect(screen.getByText(n.loadFailed)).toBeTruthy());
+  });
+
+  it("고객 요청 승인은 벨을 끌 수 없고 이메일만 켠다", async () => {
+    getSettings.mockResolvedValue(DEFAULTS);
+    updateSettings.mockResolvedValue({
+      ...DEFAULTS,
+      sopApprovalRequestedEmail: true,
+    });
+    renderPanel();
+
+    await waitFor(() =>
+      expect(box(n.typeSopApprovalRequested, "email")).toBeTruthy(),
+    );
+    const email = box(n.typeSopApprovalRequested, "email");
+    expect(email.checked).toBe(false);
+    const row = email.closest("tr")!;
+    expect(row.querySelectorAll("input")).toHaveLength(1);
+    expect(row).toHaveTextContent(n.alwaysOn);
+    // 이메일이 꺼져 있어도 벨로는 받으므로 받지 않는다는 안내를 붙이지 않는다.
+    expect(row).not.toHaveTextContent(n.bothOff);
+
+    fireEvent.click(email);
+    await waitFor(() =>
+      expect(updateSettings).toHaveBeenCalledWith({
+        sopApprovalRequestedEmail: true,
+      }),
+    );
+    await waitFor(() => expect(email.checked).toBe(true));
   });
 
   // 근거: CLE-OBS-NOTIFY-SETTINGS 「일일 요약」 (CLE-T-BAXAN4)

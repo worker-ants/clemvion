@@ -5,6 +5,8 @@
 import type { CompiledProcedureBook } from '../../book';
 import {
   SopLlmProviderError,
+  type SopApprovalPort,
+  type SopApprovalRecord,
   type SopBookPort,
   type SopBookVersion,
   type SopClassifyPurpose,
@@ -35,6 +37,8 @@ import {
   serializeSopRunnerState,
 } from '../sop-runner-state';
 import type {
+  SopApprovalCloseReason,
+  SopApprovalDecision,
   SopLlmErrorKind,
   SopPrincipal,
   SopRunnerState,
@@ -290,12 +294,99 @@ export class FakeTraceSink implements SopTracePort {
   }
 }
 
+/**
+ * 가짜 승인 요청 저장소. 포트가 부르는 세 함수에 더해 노드의 저장({@link save})과 담당자의 결정({@link decide})을 흉내 낸다.
+ * `calls` 에는 포트로 들어온 호출만 `함수:인자` 로 남긴다.
+ */
+export class FakeApprovals implements SopApprovalPort {
+  readonly rows = new Map<string, SopApprovalRecord>();
+  readonly calls: string[] = [];
+  /** 턴 결과로 반영까지 마친 결정. 실패했을 때 이 행만 다시 부를 수 있다. */
+  private readonly applied = new Set<string>();
+
+  read(id: string): Promise<SopApprovalRecord | null> {
+    this.calls.push('read');
+    return Promise.resolve(this.copy(id));
+  }
+
+  close(
+    id: string,
+    reason: Extract<
+      SopApprovalCloseReason,
+      'customer_cancelled' | 'version_changed'
+    >,
+  ): Promise<SopApprovalRecord | null> {
+    this.calls.push(`close:${reason}`);
+    const row = this.rows.get(id);
+    if (row?.status === 'pending') {
+      Object.assign(row, { status: 'closed', closeReason: reason });
+    }
+    return Promise.resolve(this.copy(id));
+  }
+
+  markActionStarted(id: string): Promise<boolean> {
+    this.calls.push('mark');
+    const row = this.rows.get(id);
+    const allowed =
+      row?.status === 'approved' &&
+      (row.result === null ||
+        (row.result === 'failed' && this.applied.has(id)));
+    if (allowed) {
+      Object.assign(row, {
+        actionStarted: true,
+        result: row.result === null ? null : 'unknown',
+      });
+    }
+    return Promise.resolve(allowed);
+  }
+
+  /** 노드가 턴 결과를 저장한다. 닫힌 행만 새 요청으로 다시 쓴다. */
+  save(result: Pick<SopTurnResult, 'approvals'>): void {
+    for (const { approvalRequestId, result: value } of result.approvals
+      ?.settled ?? []) {
+      const row = this.rows.get(approvalRequestId);
+      if (row?.status === 'approved') row.result = value;
+      this.applied.add(approvalRequestId);
+    }
+    for (const { approvalRequestId } of result.approvals?.requested ?? []) {
+      const row = this.rows.get(approvalRequestId);
+      if (row === undefined || row.status === 'closed') {
+        this.put(approvalRequestId);
+      }
+    }
+  }
+
+  put(id: string, patch: Partial<SopApprovalRecord> = {}): void {
+    this.rows.set(id, {
+      approvalRequestId: id,
+      status: 'pending',
+      closeReason: null,
+      result: null,
+      decidedAt: null,
+      actionStarted: false,
+      ...patch,
+    });
+  }
+
+  decide(id: string, status: SopApprovalDecision): void {
+    const row = this.rows.get(id);
+    if (row?.status !== 'pending') throw new Error(`${id} 는 결정할 수 없다`);
+    Object.assign(row, { status, decidedAt: '2026-12-10T01:00:00.000Z' });
+  }
+
+  private copy(id: string): SopApprovalRecord | null {
+    const row = this.rows.get(id);
+    return row ? { ...row } : null;
+  }
+}
+
 export interface FakePorts extends SopRunnerPorts {
   llm: FakeLlm;
   tools: FakeTools;
   book: FakeBook;
   embedding: FakeEmbedding;
   trace: FakeTraceSink;
+  approvals?: FakeApprovals;
 }
 
 export function fakePorts(book: CompiledProcedureBook): FakePorts {

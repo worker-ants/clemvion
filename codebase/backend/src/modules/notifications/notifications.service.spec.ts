@@ -388,6 +388,53 @@ describe('NotificationsService — dismiss', () => {
     });
   });
 
+  describe('approvalRequestId — 고객 요청 승인 알림의 링크', () => {
+    beforeEach(() => {
+      repo.create.mockImplementation((v: unknown) => ({ ...(v as object) }));
+      repo.save.mockImplementation((rows: unknown) => Promise.resolve(rows));
+    });
+
+    const entry = {
+      workspaceId: 'ws-1',
+      userId: 'user-1',
+      type: 'sop_approval_requested',
+      title: 't',
+      message: 'm',
+      resourceType: 'procedure_book',
+      resourceId: 'book-1',
+    };
+
+    it('createMany — 저장 행과 실시간 이벤트에 싣는다', async () => {
+      await service.createMany([{ ...entry, approvalRequestId: 'req-1' }]);
+
+      expect(repo.save).toHaveBeenCalledWith([
+        expect.objectContaining({ approvalRequestId: 'req-1' }),
+      ]);
+      expect(ws.emitNotificationEvent).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({ approvalRequestId: 'req-1' }),
+      );
+    });
+
+    it('notify — 저장 행에 싣는다', async () => {
+      await service.notify({ ...entry, approvalRequestId: 'req-1' });
+
+      expect(repo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ approvalRequestId: 'req-1' }),
+      );
+    });
+
+    it('승인 요청이 없는 알림의 실시간 이벤트에는 키가 없다', async () => {
+      await service.createMany([entry]);
+
+      const [, payload] = ws.emitNotificationEvent.mock.calls[0] as [
+        string,
+        object,
+      ];
+      expect(payload).not.toHaveProperty('approvalRequestId');
+    });
+  });
+
   describe('findByBackgroundRun — background_run_id 기준 attribution (V107)', () => {
     it('background_run_id WHERE + createdAt ASC 로 조회한다', async () => {
       const rows = [{ id: 'n1', type: 'background_failed' }];
@@ -1041,7 +1088,24 @@ describe('NotificationsService — dismiss', () => {
         scheduleFailedInApp: true,
         integrationExpiryInApp: true,
         dailyDigestEmail: false,
+        sopApprovalRequestedEmail: false,
       });
+    });
+
+    it('updateSettings — 고객 요청 승인 이메일을 저장한다', async () => {
+      userRepo.findOne.mockResolvedValue({
+        id: 'u-1',
+        notificationPreferences: {},
+      });
+
+      const s = await service.updateSettings('u-1', {
+        sopApprovalRequestedEmail: true,
+      });
+
+      expect(userRepo.update).toHaveBeenCalledWith('u-1', {
+        notificationPreferences: { sopApprovalRequestedEmail: true },
+      });
+      expect(s.sopApprovalRequestedEmail).toBe(true);
     });
 
     it('updateSettings — dailyDigestEmail 을 저장한다 (일일 요약, CLE-T-BAXAN4)', async () => {

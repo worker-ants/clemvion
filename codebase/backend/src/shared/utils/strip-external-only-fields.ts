@@ -91,7 +91,23 @@
 export const EXTERNAL_STRIPPED_FIELDS = ['llmCalls'] as const;
 
 /**
- * `EXTERNAL_STRIPPED_FIELDS` 를 **어느 깊이에서든** 제거한 값을 돌려준다.
+ * SOP 에이전트 노드 출력의 `cases[].approval`(담당자 승인 기록)인지 본다. 고객에게는 보내지 않는다
+ * (CLE-SOP-APPROVAL 「넘김과 노드 출력」).
+ *
+ * `approval` 은 워크플로 작성자도 쓸 만한 이름이라 승인 요청 ID 가 든 객체만 뺀다. 내부 화면에는 값 마스킹을 거친
+ * 값이 가야 하므로 원문을 남기는 목록을 겸하는 {@link EXTERNAL_STRIPPED_FIELDS} 에는 넣지 않는다.
+ */
+function isSopCaseApproval(key: string, value: unknown): boolean {
+  return (
+    key === 'approval' &&
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as Record<string, unknown>).approvalRequestId === 'string'
+  );
+}
+
+/**
+ * `EXTERNAL_STRIPPED_FIELDS` 와 SOP 문의의 담당자 승인 기록을 **어느 깊이에서든** 제거한 값을 돌려준다.
  *
  * @param maxDepth 이 깊이를 **초과**하면 그 아래는 손대지 않는다. 호출부는 자매
  *   sanitizer(`sanitizePayloadForWs` 의 `MAX_SANITIZE_DEPTH`, `deepRedactSecrets` 의
@@ -119,7 +135,10 @@ function stripDeep(value: unknown, depth: number, maxDepth: number): unknown {
   const obj = value as Record<string, unknown>;
   let out: Record<string, unknown> | null = null;
   for (const [k, v] of Object.entries(obj)) {
-    if ((EXTERNAL_STRIPPED_FIELDS as readonly string[]).includes(k)) {
+    if (
+      (EXTERNAL_STRIPPED_FIELDS as readonly string[]).includes(k) ||
+      isSopCaseApproval(k, v)
+    ) {
       out ??= { ...obj };
       delete out[k];
       continue;

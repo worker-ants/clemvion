@@ -63,6 +63,28 @@ describe('computeNotificationChannel', () => {
   });
 });
 
+describe('sop_approval_requested (인앱 키 없음, 이메일 opt-in)', () => {
+  it.each([
+    [undefined, 'in_app'],
+    [{}, 'in_app'],
+    [{ sopApprovalRequestedEmail: false }, 'in_app'],
+    [{ sopApprovalRequestedEmail: true }, 'both'],
+    // 다른 유형의 인앱 키를 모두 꺼도 이 알림은 인앱으로 보낸다.
+    [
+      {
+        executionFailedInApp: false,
+        scheduleFailedInApp: false,
+        integrationExpiryInApp: false,
+      },
+      'in_app',
+    ],
+  ] as const)('%j → %s', (prefs, expected) => {
+    expect(computeNotificationChannel(prefs, 'sop_approval_requested')).toBe(
+      expected,
+    );
+  });
+});
+
 describe('channelForRecipient', () => {
   it('맵에 있는 값을 그대로 돌려준다. null 은 보내지 않음이다', () => {
     const m = new Map<string, 'both' | 'in_app' | null>([

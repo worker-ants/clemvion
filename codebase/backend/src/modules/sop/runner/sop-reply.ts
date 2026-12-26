@@ -1,9 +1,11 @@
 /**
  * 턴 끝 응답 작성. 요청 건마다 재료를 모으고 안내 문서를 찾아 응답 작성을 한 번 부른다.
  * 근거: NERV `CLE-SOP-TURN-LLM` 「응답 작성」 「안내 문서」 「안내 문서 검색」 「제공자 에러」,
- * `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL-CARD` 「내용」 「고른 행 표시」.
+ * `CLE-SOP-TURN-VALID-ACCESS` 「LLM 에 넘기는 데이터」, `CLE-SOP-TURN-HITL-CARD` 「내용」 「고른 행 표시」,
+ * `CLE-SOP-APPROVAL` 「고객에게 보이는 것」.
  */
 import { isPlainRecord } from '../../../common/utils/plain-record';
+import { PRODUCT_DEFAULT_TIMEZONE } from '../../../common/utils/timezone';
 import { searchesKnowledgeBase } from '../book';
 import type { SopTraceKnowledgeData } from '../trace/sop-trace-event.types';
 import type {
@@ -14,11 +16,13 @@ import type {
   SopConfirmCard,
   SopHandoffReason,
   SopLlmErrorKind,
+  SopPendingAction,
   SopReply,
   SopTurnInput,
+  SopTurnOutcome,
   SopValueSource,
 } from './sop-runner.types';
-import { isLive } from './sop-case-state';
+import { casesAwaitingApproval, isLive } from './sop-case-state';
 import type { SopTurnRuntime } from './sop-turn-runtime';
 import {
   choiceNames,
@@ -50,6 +54,14 @@ export const SOP_LIMIT_HANDOFF_TEXT =
 /** 세션 LLM 호출 한도에 닿았을 때의 고정 안내. 정본은 `CLE-SOP-TURN-RESIL` 「세션 LLM 호출 한도에 닿은 턴」이다. */
 export const SOP_SESSION_LIMIT_TEXT = '이 대화에서는 더 답변드릴 수 없습니다.';
 
+/** 고객 요청 승인의 고정 안내. 번역하지 않는다. 정본은 `CLE-SOP-APPROVAL` 「고객에게 보이는 것」이다. */
+export const SOP_APPROVAL_WAIT_TEXT =
+  '담당자 확인이 필요한 요청이라 확인을 요청했습니다. 결과가 나오면 이 대화에서 알려 드리겠습니다.';
+export const SOP_APPROVAL_REJECTED_TEXT =
+  '요청하신 내용을 담당자가 확인했고 이번에는 진행하지 않기로 했습니다.';
+export const SOP_APPROVAL_EXPIRED_TEXT =
+  '담당자 확인이 늦어지고 있습니다. 담당자가 이어서 도와드리겠습니다.';
+
 /** 응답 작성이 쓰는 사실. 시스템 식별자(요청 건 ID · 보류 action ID)는 넣지 않는다. */
 export interface SopReplyContext {
   input: SopTurnInput;
@@ -60,35 +72,20 @@ export interface SopReplyContext {
   userEnded: boolean;
 }
 
-/** 확인 카드 · 선택지 · 되묻기 표시를 요청 건 상태에서 만든다. */
-export function replyPrompts(rt: SopTurnRuntime): Omit<SopReply, 'text'> {
+/**
+ * 확인 카드 · 선택지 · 되묻기 표시를 요청 건 상태에서 만든다. 턴 결과가 `awaiting_approval` 이면 담당자의 결정을
+ * 기다리는 카드도 보이고 취소만 받는다. 기다리는 요청 건이 여럿이면 먼저 확정한 것 하나만 보인다.
+ */
+export function replyPrompts(
+  rt: SopTurnRuntime,
+  outcome?: SopTurnOutcome,
+): Omit<SopReply, 'text'> {
   const cards: SopConfirmCard[] = [];
   const choices: SopChoicePrompt[] = [];
   const asking: SopAskingPrompt[] = [];
   for (const item of rt.state.cases) {
     if (item.status === 'awaiting_confirm' && item.pendingAction) {
-      const pending = item.pendingAction;
-      const procedure = rt.procedure(pending.procedureId);
-      // 내부용 값은 카드에 보이지 않는다. 목록에서 고른 내부용 값은 그 자리에 고른 행을 보인다.
-      // 값 이름이 있는 값은 이름을 보인다. 실행은 보류 action 의 값으로 한다.
-      const params = cardActionParams(
-        namedActionParams(rt, item, pending.procedureId, pending.params),
-      );
-      cards.push({
-        caseId: item.id,
-        actionId: pending.id,
-        version: pending.version,
-        procedureId: pending.procedureId,
-        procedureLabel: procedure?.label ?? pending.procedureId,
-        toolContractId: pending.toolContractId,
-        effect: pending.effect,
-        level: pending.level,
-        raisedBy: pending.raisedBy,
-        params,
-        summary: pending.summary,
-        summaryMissing: pending.summaryMissing,
-        lines: cardLines(params),
-      });
+      cards.push(confirmCard(rt, item, item.pendingAction));
     }
     if (item.status === 'awaiting_choice' && item.pendingChoice) {
       choices.push({
@@ -115,7 +112,44 @@ export function replyPrompts(rt: SopTurnRuntime): Omit<SopReply, 'text'> {
       }
     }
   }
+  if (outcome === 'awaiting_approval') {
+    const [item] = casesAwaitingApproval(rt.state.cases);
+    if (item?.pendingAction) {
+      cards.push({
+        ...confirmCard(rt, item, item.pendingAction),
+        allowedDecisions: ['cancel'],
+      });
+    }
+  }
   return { cards, choices, asking };
+}
+
+function confirmCard(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  pending: SopPendingAction,
+): SopConfirmCard {
+  const procedure = rt.procedure(pending.procedureId);
+  // 내부용 값은 카드에 보이지 않는다. 목록에서 고른 내부용 값은 그 자리에 고른 행을 보인다.
+  // 값 이름이 있는 값은 이름을 보인다. 실행은 보류 action 의 값으로 한다.
+  const params = cardActionParams(
+    namedActionParams(rt, item, pending.procedureId, pending.params),
+  );
+  return {
+    caseId: item.id,
+    actionId: pending.id,
+    version: pending.version,
+    procedureId: pending.procedureId,
+    procedureLabel: procedure?.label ?? pending.procedureId,
+    toolContractId: pending.toolContractId,
+    effect: pending.effect,
+    level: pending.level,
+    raisedBy: pending.raisedBy,
+    params,
+    summary: pending.summary,
+    summaryMissing: pending.summaryMissing,
+    lines: cardLines(params),
+  };
 }
 
 /** 코드가 만든 카드 항목 줄. AI 가 만든 값과 「확인 필요」 값을 표시한다. */
@@ -167,21 +201,85 @@ function questionMaterial(
 }
 
 /**
- * 응답 글을 쓴다. 한도 넘김이면 LLM 을 부르지 않고 고정 안내를 쓴다. 그 밖에는 안내 문서 검색 뒤 재료를 모아
- * 응답 작성을 한 번 부른다.
+ * 응답 글에 승인 고정 안내를 붙인다. 거절 안내와 담당자가 고객에게 전할 글은 앞에, 승인 대기 안내는 뒤에 둔다. 담당자의
+ * 글은 고치지 않는다. 이 턴에 기다리기 시작했어도 그 뒤에 다른 사유로 넘어갔으면 기다린다고 알리지 않는다.
+ */
+export function withApprovalNotices(
+  rt: SopTurnRuntime,
+  text: string | null,
+): string {
+  const { applied, requested } = rt.approvals;
+  const rejected = applied?.decision === 'rejected';
+  const waiting = requested.some(
+    ({ caseId }) => rt.findCase(caseId)?.status === 'awaiting_approval',
+  );
+  return [
+    rejected ? SOP_APPROVAL_REJECTED_TEXT : null,
+    rejected ? applied.customerMessage : null,
+    text,
+    waiting ? SOP_APPROVAL_WAIT_TEXT : null,
+  ]
+    .filter((part) => typeof part === 'string' && part.trim() !== '')
+    .join('\n\n');
+}
+
+/** 고정 안내가 대신 말하거나 이 턴에 바뀐 것이 없어 작성한 응답에서 뺄 요청 건 */
+function casesLeftOut(rt: SopTurnRuntime): Set<string> {
+  const { applied, notStartedCaseId, requested } = rt.approvals;
+  const left = new Set<string>();
+  for (const { caseId } of requested) {
+    if (rt.findCase(caseId)?.status === 'awaiting_approval') left.add(caseId);
+  }
+  if (applied?.decision === 'rejected') left.add(applied.item.id);
+  if (notStartedCaseId !== null) left.add(notStartedCaseId);
+  return left;
+}
+
+/**
+ * 뺀 요청 건 말고 말할 것이 있는가. 이 턴에 진행한 요청 건이 있거나, 고객이 카드를 확정한 턴이면 고객의 답을 기다리는
+ * 요청 건이 있다. 결정 턴에서는 진행하지 않은 요청 건을 다시 묻지 않는다.
+ */
+function hasMoreToSay(
+  rt: SopTurnRuntime,
+  context: SopReplyContext,
+  left: ReadonlySet<string>,
+): boolean {
+  if (left.size === 0 || context.handoff !== null) return true;
+  return rt.state.cases.some(
+    (item) =>
+      !left.has(item.id) &&
+      (context.touched.has(item.id) ||
+        (context.input.kind !== 'approval' &&
+          (item.status === 'asking' ||
+            item.status === 'awaiting_choice' ||
+            item.status === 'awaiting_confirm'))),
+  );
+}
+
+/**
+ * 응답 글을 쓴다. 한도 넘김과 승인 만료는 LLM 을 부르지 않고 고정 안내를 쓴다. 승인 고정 안내 말고 말할 것이 없으면
+ * null 이다. 그 밖에는 안내 문서 검색 뒤 재료를 모아 응답 작성을 한 번 부른다.
  */
 export async function composeReplyText(
   rt: SopTurnRuntime,
   context: SopReplyContext,
-): Promise<string> {
+): Promise<string | null> {
+  if (rt.approvals.applied?.decision === 'expired') {
+    return SOP_APPROVAL_EXPIRED_TEXT;
+  }
   if (context.handoff?.reason === 'limit') return SOP_LIMIT_HANDOFF_TEXT;
+  const left = casesLeftOut(rt);
+  if (!hasMoreToSay(rt, context, left)) return null;
   const query = searchQuery(rt, context.input);
   const searched =
     query === null
       ? new Map<string, SearchedGuide[]>()
-      : await searchGuides(rt, context, query);
+      : await searchGuides(rt, context, query, left);
   const cases = rt.state.cases
-    .filter((item) => context.touched.has(item.id) || isLive(item))
+    .filter(
+      (item) =>
+        !left.has(item.id) && (context.touched.has(item.id) || isLive(item)),
+    )
     .map((item) => caseMaterials(rt, item, context, searched));
   const materials: Record<string, unknown> = {
     cases,
@@ -231,13 +329,14 @@ async function searchGuides(
   rt: SopTurnRuntime,
   context: SopReplyContext,
   query: string,
+  left: ReadonlySet<string>,
 ): Promise<Map<string, SearchedGuide[]>> {
   const groups = new Map<
     string,
     { toolId: string; topK: number; caseIds: string[] }
   >();
   for (const item of rt.state.cases) {
-    if (!context.touched.has(item.id)) continue;
+    if (!context.touched.has(item.id) || left.has(item.id)) continue;
     const search = rt.procedure(item.procedureId)?.guides.search;
     if (!search?.toolId) continue;
     const key = `${search.toolId}\u0000${search.topK}`;
@@ -356,6 +455,22 @@ function injectedGuides(
   return guides.map((guide) => ({ title: guide.title, body: guide.body }));
 }
 
+/** 고객에게 말할 시각. 저장한 UTC 값을 그대로 넘기면 응답에 몇 시간 어긋난 시각이 적힌다. */
+function localTime(iso: string): string {
+  return LOCAL_TIME.format(new Date(iso));
+}
+
+/** `2026-12-10 09:00 GMT+09:00` 모양 */
+const LOCAL_TIME = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: PRODUCT_DEFAULT_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZoneName: 'longOffset',
+});
+
 /**
  * 요청 건 하나의 재료. 그 요청 건의 값과 이 턴에 받은 도구 결과만 넣는다. 내부용 값 · 시스템 식별자 ·
  * 실행기 `owner` · `calls` 는 넣지 않는다. 값 이름이 있으면 이름을, 목록에서 고른 내부용 값은 그 자리에 고른 행을
@@ -415,6 +530,13 @@ function caseMaterials(
     ...(question ? { question } : {}),
     ...(choices ? { choices } : {}),
     ...(item.status === 'awaiting_confirm' ? { awaitingConfirm: true } : {}),
+    ...(item.status === 'awaiting_approval' && item.approval
+      ? {
+          awaitingApproval: {
+            requestedAt: localTime(item.approval.requestedAt),
+          },
+        }
+      : {}),
     ...(turn.declined.length > 0
       ? {
           declined: turn.declined.map((entry) => ({

@@ -5,7 +5,7 @@ section: "02-nodes"
 order: 6
 summary: "AI Agent, 텍스트 분류기, 정보 추출기, SOP 에이전트로 LLM 기반 처리를 담당하는 노드들을 설명해요."
 summary_en: "LLM-powered nodes: AI Agent, Text Classifier, Information Extractor, and SOP Agent."
-spec: ["CLE-NODE-AI-COMMON", "CLE-NODE-AGENT", "CLE-NODE-AGENT-OUTPUT", "CLE-NODE-AGENT-TOOLS", "CLE-NODE-AGENT-CARRY", "CLE-IX-THREAD", "CLE-NODE-PRES-COMMON", "CLE-NODE-SOP", "CLE-NODE-SOP-CONFIG", "CLE-NODE-SOP-CARRY", "CLE-NODE-SOP-OUTPUT", "CLE-NODE-SOP-KB", "CLE-NODE-SOP-WF", "CLE-SOP-TOOL-SERVICE-KB", "CLE-SOP"]
+spec: ["CLE-NODE-AI-COMMON", "CLE-NODE-AGENT", "CLE-NODE-AGENT-OUTPUT", "CLE-NODE-AGENT-TOOLS", "CLE-NODE-AGENT-CARRY", "CLE-IX-THREAD", "CLE-NODE-PRES-COMMON", "CLE-NODE-SOP", "CLE-NODE-SOP-CONFIG", "CLE-NODE-SOP-CARRY", "CLE-NODE-SOP-OUTPUT", "CLE-NODE-SOP-KB", "CLE-NODE-SOP-WF", "CLE-SOP-TOOL-SERVICE-KB", "CLE-SOP", "CLE-SOP-APPROVAL"]
 code: ["codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts", "codebase/backend/src/nodes/ai/ai-agent/tool-providers/mcp-tool-provider.ts", "codebase/backend/src/nodes/ai/text-classifier/text-classifier.schema.ts", "codebase/backend/src/nodes/ai/information-extractor/information-extractor.schema.ts", "codebase/backend/src/nodes/ai/sop-agent/sop-agent.schema.ts", "codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx", "codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-workflows.tsx"]
 ---
 
@@ -384,7 +384,7 @@ SOP 에이전트 노드는 고객 메시지를 받아 절차집대로 응대하�
 
 ### 설정 패널
 
-설정 패널에는 아래 여섯 묶음이 위에서부터 늘 보여요. 고른 절차집에 따라 **연결**과 **모델** 사이에 [지식 저장소](#지식-저장소에서-안내-문서-찾기) 묶음과 [워크플로우](#부를-워크플로우-고르기) 묶음이 차례로 더 보여요.
+설정 패널에는 아래 일곱 묶음이 위에서부터 늘 보여요. 고른 절차집에 따라 **연결**과 **모델** 사이에 [지식 저장소](#지식-저장소에서-안내-문서-찾기) 묶음과 [워크플로우](#부를-워크플로우-고르기) 묶음이 차례로 더 보여요.
 
 - **절차집**: **절차집** 드롭다운에서 쓸 절차집을 골라요. 고르면 아래에 `최신 승인 버전 v{N} · {승인일}` 이 보여요. 승인된 버전이 없으면 `아직 승인된 버전이 없어요` 가 보여요.
 - **연결**: 고른 절차집의 최신 승인 버전이 쓰는 서비스 유형마다 통합 선택 칸이 하나씩 보여요. 순서는 **HTTP 연결** · **Cafe24 연결** · **MakeShop 연결** · **이메일 연결** · **웹훅 연결** · **MCP 연결**이고, 쓰지 않는 유형은 숨겨요. 워크스페이스에 그 유형의 통합이 하나뿐이면 절차집을 고를 때 자동으로 채워요. 이미 고른 연결은 바꾸지 않아요. HTTP 칸에는 기준 URL 이 있는 HTTP 통합만 보여요. 승인된 버전이 없으면 `절차집을 승인하면 필요한 연결이 보여요`, 절차집을 고르기 전에는 `절차집을 고르면 필요한 연결이 보여요` 가 보여요. 절차집을 바꿔도 이미 고른 연결은 지우지 않아요. 연결로 고른 통합은 이 노드가 쓰는 동안 지울 수 없고, [통합 상세](/docs/06-integrations-and-config/integration-management)의 사용처 목록에 `SOP` 배지로 보여요.
@@ -392,12 +392,13 @@ SOP 에이전트 노드는 고객 메시지를 받아 절차집대로 응대하�
 - **고객 식별**: 입력 칸 없이 `웹채팅에서 검증된 회원만 본인 주문을 조회하고 바꿀 수 있어요. 검증된 회원이 없으면 누구나 쓸 수 있는 도구만 써요.` 라는 안내만 있어요. 그 아래 **웹채팅 고객 식별 설정 열기** 링크를 누르면 웹채팅 설정 화면이 새 탭에서 열려요. 설정 방법은 [웹채팅 가이드의 고객 식별 검증](/docs/06-integrations-and-config/web-chat#7-고객-식별-검증)을 보세요.
 - **한도**: **턴당 이동 한도**(1~50, 기본 10), **최대 턴**(0~200, 기본 30, 0 이면 제한하지 않아요), **도구 호출 시한(초)**(5~120, 기본 30)을 정해요.
 - **대화 넘기기**: 스위치가 두 개예요. **범위 밖 문의를 다른 노드로 넘기기** 아래에는 `절차집에 없는 문의가 두 번 이어지면 답하지 않고 범위 밖 포트로 나가요. 답은 이어진 노드가 해요.` 가, **앞 노드가 넘긴 메시지로 바로 시작하기** 아래에는 `앞 노드가 답하지 않고 넘긴 고객 메시지가 있으면 고객이 다시 적지 않아도 바로 처리해요.` 가 보여요. 둘 다 처음에는 꺼져 있고, 끄면 지금까지와 똑같이 동작해요. 자세한 동작은 [범위 밖 문의 넘기기](#범위-밖-문의-넘기기)와 [앞 노드가 넘긴 메시지로 시작하기](#앞-노드가-넘긴-메시지로-시작하기)를 보세요.
+- **승인 처리**: **승인이 필요한 요청**에서 **담당자에게 넘기기**(기본)나 **승인을 받아 이어서 처리**를 골라요. 뒤의 것을 고르면 **승인 시한(시간)**과 **결정할 역할**이 더 보여요. 자세한 동작은 [고객 요청 승인](#고객-요청-승인)을 보세요.
 
 <ImplAnchor
   kind="ui-entry"
   file="codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx"
   symbol="SopAgentConfig"
-  describes="SOP 에이전트 노드 설정 패널 — 절차집, 연결, 모델, 고객 식별 안내, 한도, 대화 넘기기"
+  describes="SOP 에이전트 노드 설정 패널 — 절차집, 연결, 모델, 고객 식별 안내, 한도, 대화 넘기기, 승인 처리"
 />
 
 #### 지식 저장소에서 안내 문서 찾기
@@ -474,6 +475,71 @@ SOP 에이전트 노드는 고객 메시지를 받아 절차집대로 응대하�
   describes="캔버스 노드의 경고 배지와 툴팁에 서버가 판정한 SOP 에이전트 경고 표시"
 />
 
+### 고객 요청 승인
+
+절차에서 담당자의 승인이 필요하다고 정한 처리는 고객이 확인 카드에서 확정해도 바로 실행하지 않아요. 설정 패널의 **승인 처리** 묶음에서 그다음을 정해요. [절차집 승인](/docs/06-integrations-and-config/procedure-books#검증하고-승인하기)은 초안을 승인 버전으로 만드는 일이라 이 기능과 달라요.
+
+- **담당자에게 넘기기**(기본): 대화를 `handoff` 포트로 끝내요. 넘김 사유는 「승인 필요」이고 담당자가 대화 밖에서 처리해요. 지금까지 쓰던 워크플로우는 이대로 동작해요.
+- **승인을 받아 이어서 처리**: 대화를 끝내지 않고 담당자의 결정을 기다려요. 결정하면 같은 대화에서 고객에게 결과를 알려요.
+
+**승인을 받아 이어서 처리**를 고르면 두 값을 더 정해요. 저장한 값을 바꿔도 이미 만든 승인 요청에는 적용되지 않아요.
+
+- **승인 시한(시간)**: 1~72시간이고 기본값은 24시간이에요. 이 시간 안에 결정하지 않으면 담당자에게 넘겨요.
+- **결정할 역할**: **편집자 이상**(기본)이나 **관리자 이상**이에요.
+
+담당자는 절차집 상세의 [고객 요청 승인 탭](/docs/06-integrations-and-config/procedure-books#고객-요청-승인)에서 승인하거나 거절해요.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx"
+  symbol="ApprovalSection"
+  describes="SOP 에이전트 노드 설정의 승인 처리 묶음 — 승인 처리 방법, 승인 시한, 결정할 역할"
+/>
+
+#### 기다리는 동안 고객에게 보이는 것
+
+- 먼저 「담당자 확인이 필요한 요청이라 확인을 요청했습니다. 결과가 나오면 이 대화에서 알려 드리겠습니다.」라고 안내해요.
+- 확정한 카드를 다시 보여 주고 「취소」 버튼만 받아요. 취소하면 요청이 취소되고 담당자는 결정할 수 없어요. 담당자의 결정이 먼저 저장됐으면 그 결정을 따라요.
+- 고객은 다른 메시지를 계속 보낼 수 있어요. 메시지를 보내도 승인 요청과 확정한 값은 바뀌지 않아요. 값을 고치려면 취소한 뒤 다시 요청해야 해요.
+- 그사이 절차집에 새 승인 버전이 생기면 승인 요청을 닫고 새 버전으로 계산한 확인 카드를 다시 보여 줘요.
+
+#### 결정과 시한 만료
+
+| 상황 | 일어나는 일 |
+| --- | --- |
+| 승인 | 고객 역할과 절차의 조건을 다시 확인한 뒤 고객이 확정한 값으로 실행해요. 담당자는 값을 고칠 수 없어요. 조건이 맞지 않으면 실행하지 않고 절차에 따라 거절하거나 담당자에게 넘겨요. |
+| 거절 | 실행하지 않고 「요청하신 내용을 담당자가 확인했고 이번에는 진행하지 않기로 했습니다.」라고 안내해요. 담당자가 적은 고객 안내가 있으면 그대로 덧붙여요. |
+| 시한 만료 | 「담당자 확인이 늦어지고 있습니다. 담당자가 이어서 도와드리겠습니다.」라고 안내하고 `handoff` 포트로 나가요. |
+
+위의 고정 안내는 한국어로만 보여요. 결과는 대화를 시작한 웹채팅, Slack · Telegram · Discord, 외부 연동으로 보내요.
+
+<Callout type="warn">웹채팅 고객이 창을 닫고 떠나면 결과를 보지 못할 수 있어요. 위젯을 열어 두었거나 접속 토큰이 만료되기 전에 돌아온 고객만 볼 수 있어요. 결과를 꼭 알려야 하면 SOP 에이전트 뒤에 [이메일 같은 노드](/docs/02-nodes/integrations#send-email)를 이으세요. 고객이 떠난 뒤에 승인해도 요청은 실행해요.</Callout>
+
+#### 승인을 켜도 담당자에게 넘기는 경우
+
+`handoff` 포트는 계속 연결해 두세요. 아래 경우에는 「승인 필요」 사유로 넘겨요.
+
+- **승인이 필요한 요청**을 **담당자에게 넘기기**로 둔 경우
+- 승인 시한이 지난 경우
+- 승인을 기다리는 요청이 있는 채로 최대 턴이나 LLM 호출 한도에 닿은 경우. 이때는 `max_turns` 포트 대신 `handoff` 포트로 나가요. 최대 턴에는 고객의 차례만 세고 담당자의 결정을 반영한 차례는 세지 않아요.
+
+시한이 지났거나 한도에 닿아 넘긴 경우에는 `output.result.handoff.detail.approvalEndedBy` 에 `expired` 나 `max_turns` 가 실려요.
+
+<Callout type="note">[시나리오](/docs/06-integrations-and-config/procedure-books#시나리오로-시험하기)에서는 이 설정과 상관없이 늘 담당자에게 넘겨요.</Callout>
+
+#### 노드 출력의 승인 결과
+
+승인 요청을 만든 요청 건은 `output.result.cases[]` 에 `approval` 이 함께 실려요.
+
+<FieldTable rows={[
+  { name: "approval.approvalRequestId", type: "UUID", description: "승인 요청의 ID예요." },
+  { name: "approval.status", type: "string", description: "`pending`(승인 대기), `approved`(승인), `rejected`(거절), `expired`(시한 만료), `closed`(종료) 가운데 하나예요." },
+  { name: "approval.decidedAt", type: "string | null", description: "담당자가 결정한 시각이에요. 담당자가 결정하지 않았으면 `null` 이에요." },
+  { name: "approval.result", type: "string", description: "`executed`(실행됨), `failed`(실행 실패), `unknown`(처리 결과를 확인하지 못함), `not_run`(실행하지 않음), `not_applied`(실행하지 않고 대화가 끝남) 가운데 하나예요. 아직 없으면 빠져요." }
+]} />
+
+담당자의 거절과 고객의 취소는 요청 건 상태가 똑같이 `cancelled` 예요. `approval.status` 로 구분하세요. 고객이 기다리는 중에 대화를 끝내면 `user_ended` 포트로 나가고 요청 건은 `awaiting_approval` 상태로 실려요. 승인 정보는 고객에게 가는 이벤트에는 싣지 않아요.
+
 ### Cafe24 쇼핑몰에 처음 적용하기
 
 처음 적용하는 대상은 Cafe24 쇼핑몰 고객 상담이에요.
@@ -502,7 +568,10 @@ SOP 에이전트 노드는 고객 메시지를 받아 절차집대로 응대하�
   {name: "maxTurns", required: false, type: "integer (0~200)", description: "최대 턴 수예요. `0` 은 제한이 없어요.", default: "30"},
   {name: "toolTimeoutSec", required: false, type: "integer (5~120)", description: "도구 호출 한 번의 시한(초)이에요.", default: "30"},
   {name: "outOfScopePort", required: false, type: "boolean", description: "범위 밖 문의를 다른 노드로 넘겨요. 켜면 `out_of_scope` 포트가 생겨요.", default: "false"},
-  {name: "carryOverMessage", required: false, type: "boolean", description: "앞 노드가 넘긴 고객 메시지로 바로 시작해요.", default: "false"}
+  {name: "carryOverMessage", required: false, type: "boolean", description: "앞 노드가 넘긴 고객 메시지로 바로 시작해요.", default: "false"},
+  {name: "approvalAction", required: false, type: "`handoff` | `wait`", description: "승인이 필요한 요청을 담당자에게 넘길지(`handoff`) 승인을 받아 이어서 처리할지(`wait`) 정해요.", default: "handoff"},
+  {name: "approvalTimeoutHours", required: false, type: "integer (1~72)", description: "승인 시한(시간)이에요. `wait` 일 때만 써요.", default: "24"},
+  {name: "approverRole", required: false, type: "`editor` | `admin`", description: "결정할 수 있는 역할이에요. 편집자 이상이나 관리자 이상이에요. `wait` 일 때만 써요.", default: "editor"}
 ]} />
 
 표현식은 `model` 과 `replyModel` 에만 쓸 수 있어요. 나머지 필드에 표현식을 넣으면 저장되지 않아요.

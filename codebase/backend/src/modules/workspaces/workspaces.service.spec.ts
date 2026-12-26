@@ -4,7 +4,7 @@ import type { ModuleRef } from '@nestjs/core';
 import { TRIGGER_RESOURCE_RELEASER } from '../triggers/trigger-resource-release';
 import { MEMBER_PERSONAL_INTEGRATIONS_PURGER } from './member-personal-integrations.port';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import type { EntityManager } from 'typeorm';
+import { In, type EntityManager } from 'typeorm';
 import { findUserSecretLeaks } from '../../shared/testing/user-secret-absence';
 import {
   MEMBER_DEPARTURE_LOCK_TIMEOUT_MS,
@@ -462,6 +462,25 @@ describe('WorkspacesService', () => {
       expect(result.get('ws-2')).toEqual(['u-x']);
       // 멤버 없는 워크스페이스는 map 에 부재.
       expect(result.has('ws-3')).toBe(false);
+    });
+  });
+
+  describe('findUserIdsWithRoleAtLeast', () => {
+    it.each([
+      ['editor', ['editor', 'admin', 'owner']],
+      ['admin', ['admin', 'owner']],
+    ] as const)('%s 이상인 멤버만 찾는다', async (role, roles) => {
+      memberRepo.find.mockResolvedValue([{ userId: 'u-1' }, { userId: 'u-2' }]);
+
+      await expect(
+        service.findUserIdsWithRoleAtLeast('ws-1', role),
+      ).resolves.toEqual(['u-1', 'u-2']);
+
+      expect(memberRepo.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { workspaceId: 'ws-1', role: In([...roles]) },
+        }),
+      );
     });
   });
 

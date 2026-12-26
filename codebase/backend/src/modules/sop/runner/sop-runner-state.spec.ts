@@ -163,6 +163,51 @@ describe('runner 상태', () => {
     expect(readSopRunnerState(raw)?.cases[0].asking).toEqual({ needs: [] });
   });
 
+  it('담당자의 결정을 기다리는 요청 건과 결정 턴 수를 그대로 쓰고 읽는다', () => {
+    const state = sampleState();
+    state.counters.approvalTurns = 2;
+    state.cases[0].status = 'awaiting_approval';
+    state.cases[0].approval = {
+      approvalRequestId: '603768a7-f7d0-5041-a999-94b4ff505806',
+      status: 'pending',
+      requestedAt: '2026-12-10T00:00:00.000Z',
+      decidedAt: null,
+    };
+    expect(readSopRunnerState(serializeSopRunnerState(state))).toEqual(state);
+
+    state.cases[0].status = 'idle';
+    state.cases[0].approval = {
+      ...state.cases[0].approval,
+      status: 'approved',
+      decidedAt: '2026-12-10T01:00:00.000Z',
+      result: 'executed',
+    };
+    expect(readSopRunnerState(serializeSopRunnerState(state))).toEqual(state);
+  });
+
+  it('승인 필드가 없는 옛 상태도 그대로 읽힌다', () => {
+    const state = sampleState();
+    expect(state.cases[0]).not.toHaveProperty('approval');
+    expect(state.counters).not.toHaveProperty('approvalTurns');
+    expect(readSopRunnerState(state)).toEqual(state);
+  });
+
+  it('승인 요청의 상태나 처리 결과가 목록에 없으면 상태 전체를 읽지 않는다', () => {
+    for (const change of [{ status: 'held' }, { result: 'done' }]) {
+      const state = JSON.parse(JSON.stringify(sampleState())) as {
+        cases: Record<string, unknown>[];
+      };
+      state.cases[0].approval = {
+        approvalRequestId: 'r1',
+        status: 'approved',
+        requestedAt: '2026-12-10T00:00:00.000Z',
+        decidedAt: null,
+        ...change,
+      };
+      expect(readSopRunnerState(state)).toBeNull();
+    }
+  });
+
   it('최상위 키는 허용 목록 여섯 개뿐이다', () => {
     const polluted = { ...sampleState(), ...FORBIDDEN } as SopRunnerState;
     const serialized = serializeSopRunnerState(polluted);

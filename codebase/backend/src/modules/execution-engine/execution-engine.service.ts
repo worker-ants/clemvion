@@ -80,10 +80,16 @@ import {
   SOP_AGENT_NODE_TYPE,
   outOfScopePortFields,
   prepareSopResumeState,
+  sopApprovalReadyToApply,
   sopCardResponseViolationOf,
   sopCheckpointFieldsOf,
   sopEntryContextFields,
 } from './utils/sop-agent-engine';
+import {
+  closeSopApprovalsForExecutionEnd,
+  sopApprovalHoldsExecution,
+  sopApprovalTookWait,
+} from '../sop/approval/sop-approval-request.store';
 import {
   type AbandonedChild,
   StuckExecutionRecoveryService,
@@ -165,7 +171,10 @@ import {
   excludeBackgroundBodyRows,
   latestRowInCall,
 } from './utils/node-execution-rows';
-import type { ResumeCheckpoint } from './utils/resume-state.schema';
+import {
+  RETRIED_NODE_EXECUTION_KEY,
+  type ResumeCheckpoint,
+} from './utils/resume-state.schema';
 import {
   ExecutionContext,
   type InputWaitForbiddenBy,
@@ -262,6 +271,7 @@ import { ButtonInteractionService } from './button-interaction.service';
 // 단일 클래스 식별성으로 `instanceof` 일관 보장). 엔진은 내부 사용분만 값 import.
 import {
   type CrashedAiTurn,
+  crashedTurnPayloadOf,
   isAiResumedWaitingEnvelope,
   readCrashedAiTurn,
   RehydrationError,
@@ -531,12 +541,21 @@ function forbiddenInputWaitError(
  *  NodeExecution claim 이 affected=0(다른 worker 가 이미 claim 했거나 terminal)일 때,
  *  트랜잭션을 롤백해 앞선 Execution 전이를 취소하기 위해 throw 한다. 롤백하지 않으면
  *  늦게 온 재개 메시지가 다른 worker 의 claim 을 잃은 채 Execution 상태만 바꾼다.
- *  `claimResumeEntry` 의 catch 가 `instanceof` 로 판별해 정상 discard(false)로
+ *  승인 신호가 가리키는 요청에 반영할 것이 없을 때도 같은 방식으로 되돌린다.
+ *  `claimWaitingEntry` 의 catch 가 `instanceof` 로 판별해 정상 discard(false)로
  *  흡수하며 외부로 전파하지 않는다 (그 외 DB 오류는 전파). */
 class ResumeClaimNodeLostError extends Error {
   constructor() {
     super('resume claim aborted — NodeExecution already claimed or terminal');
     this.name = 'ResumeClaimNodeLostError';
+  }
+}
+
+/** 유휴 취소를 되돌리는 내부 sentinel. 고객 요청 승인이 이 실행을 기다린다. {@link ExecutionEngineService.markWebChatIdleTimeout} 이 흡수한다. */
+class IdleTimeoutHeldError extends Error {
+  constructor() {
+    super('idle timeout aborted: an approval request holds this execution');
+    this.name = 'IdleTimeoutHeldError';
   }
 }
 
@@ -1298,7 +1317,7 @@ export class ExecutionEngineService
    * @param executionId Execution UUID
    * @param nodeExecutionId WAITING_FOR_INPUT NodeExecution UUID (rehydration 1차 키)
    * @param payload type 별 형태 (form_submitted sentinel / button_click /
-   *                ai_message / ai_end_conversation)
+   *                ai_message / ai_end_conversation / sop_approval)
    */
   async applyContinuation(
     executionId: string,
@@ -1488,15 +1507,22 @@ export class ExecutionEngineService
    *
    * - **멱등·race-safe**: `status = WAITING_FOR_INPUT` 조건부 UPDATE — 재개로 이미 RUNNING/terminal
    *   이면 affected=0 → `false` 반환(중복 emit 회피). reaper 는 `true` 일 때만 토큰 revoke.
+   * - **고객 요청 승인**: 승인을 기다리거나 결정을 아직 반영하지 않았거나 반영한 지 `graceMs` 가 지나지 않은 실행은
+   *   취소하지 않는다. 회수 조회도 같은 조건으로 거르지만 조회와 취소 사이에 요청이 생기거나 결정이 반영될 수 있다.
+   *   그래서 실행 행을 잠근 뒤에 다시 확인하고 해당하면 취소를 되돌린다(CLE-SOP-APPROVAL).
    * - **best-effort**: emit 실패는 warn(취소는 DB 반영됨). DB 오류는 내부 흡수(reaper 를 죽이지 않음).
    * - **public**: EIA reaper(`WebChatIdleReaperService`)가 다른 모듈에서 호출한다.
    *
    * - **잠금 순서**: Execution → NodeExecution. 형제 `cancelParkedExecution` ·
    *   `finalizeStalledExhausted` · `claimResumeEntry` 와 같다(데드락 방지).
    *
+   * @param graceMs 회수 조회가 쓴 유예. 두 확인이 같은 기준을 쓰도록 호출 측이 넘긴다.
    * @returns 실제로 이 호출이 `waiting_for_input → cancelled` 전이를 일으켰으면 `true`.
    */
-  async markWebChatIdleTimeout(executionId: string): Promise<boolean> {
+  async markWebChatIdleTimeout(
+    executionId: string,
+    graceMs: number,
+  ): Promise<boolean> {
     const code = EngineErrorCode.WEBCHAT_IDLE_TIMEOUT;
     const message =
       'Execution cancelled: public web-chat widget idle-wait timeout';
@@ -1531,6 +1557,9 @@ export class ExecutionEngineService
           // 이미 terminal / 재개로 RUNNING — 멱등 no-op(cancelled=false 유지).
           return;
         }
+        if (await sopApprovalHoldsExecution(manager, executionId, graceMs)) {
+          throw new IdleTimeoutHeldError();
+        }
         // 동반 WAITING NodeExecution 도 CANCELLED 로 마킹(영구 WAITING UI·stale resolve 방지).
         await manager
           .createQueryBuilder()
@@ -1559,6 +1588,7 @@ export class ExecutionEngineService
       this.eventEmitter.releaseExecutionRouting(executionId);
       return true;
     } catch (err) {
+      if (err instanceof IdleTimeoutHeldError) return false;
       this.logger.error(
         `markWebChatIdleTimeout 실패 — execution=${executionId}: ${
           err instanceof Error ? err.message : String(err)
@@ -1598,6 +1628,54 @@ export class ExecutionEngineService
   async claimResumeEntry(
     executionId: string,
     nodeExecutionId: string,
+  ): Promise<boolean> {
+    return this.claimWaitingEntry(executionId, nodeExecutionId);
+  }
+
+  /**
+   * 승인 결정을 반영하러 온 job 의 재개 진입 claim. 고객 메시지와 같은 전이를 얻고, 같은 트랜잭션에서 요청이 아직
+   * 반영할 수 있는 상태인지 확인한다. 아니면 전이를 되돌리고 false 다(CLE-SOP-APPROVAL 「저장과 반영」).
+   *
+   * 요청에 저장된 노드 실행으로 온 신호라서 노드 실행 ID 가 빈 job 을 그대로 통과시키지 않는다.
+   */
+  async claimSopApprovalEntry(
+    executionId: string,
+    nodeExecutionId: string,
+    approvalRequestId: string,
+  ): Promise<boolean> {
+    if (
+      !approvalRequestId ||
+      !nodeExecutionId ||
+      nodeExecutionId === '__no_node_exec__'
+    ) {
+      return false;
+    }
+    return this.claimWaitingEntry(executionId, nodeExecutionId, (manager) =>
+      sopApprovalReadyToApply(manager, approvalRequestId, {
+        executionId,
+        nodeExecutionId,
+      }),
+    );
+  }
+
+  /**
+   * 고객 입력이 claim 을 얻지 못한 까닭이 결정 턴인가. 참이면 입력을 버리지 않고 결정 턴이 끝난 뒤 다시 claim 한다
+   * (CLE-SOP-APPROVAL 「저장과 반영」). `since` 는 입력을 큐에 넣은 시각이다.
+   */
+  async sopApprovalTookWait(
+    nodeExecutionId: string,
+    since: Date,
+  ): Promise<boolean> {
+    return sopApprovalTookWait(this.dataSource.manager, nodeExecutionId, since);
+  }
+
+  /**
+   * {@link claimResumeEntry} 의 본체. `accepts` 를 주면 두 행을 얻은 뒤 물어보고 거짓이면 전이를 되돌린다.
+   */
+  private async claimWaitingEntry(
+    executionId: string,
+    nodeExecutionId: string,
+    accepts?: (manager: EntityManager) => Promise<boolean>,
   ): Promise<boolean> {
     // legacy/skipped nodeExecutionId — status 가드 우회 (claim 없이 진행). 빈 문자열은
     // publisher 가 nodeExecutionId 를 채우지 못한 legacy 경로의 방어값(§7.5.1 사전
@@ -1640,6 +1718,9 @@ export class ExecutionEngineService
           })
           .execute();
         if ((nodeRes.affected ?? 0) === 0) {
+          throw new ResumeClaimNodeLostError();
+        }
+        if (accepts && !(await accepts(manager))) {
           throw new ResumeClaimNodeLostError();
         }
         return true;
@@ -3776,6 +3857,30 @@ export class ExecutionEngineService
   }
 
   /**
+   * 처음부터 다시 돌릴 SOP 에이전트 노드의 남은 승인 요청을 닫는다. 새 노드 실행은 대화를 처음부터 시작해 앞선 요청의
+   * 결정을 반영할 대기가 없다(CLE-SOP-APPROVAL 「저장과 반영」). 처리 중이던 턴을 다시 돌리는 재생은 그 대기를 되살리므로
+   * 닫지 않는다. 멈춘 행이 아직 `running` 이어야 대상을 찾으므로 행을 마감하기 전에 부른다.
+   */
+  private async closeApprovalsOfRestartedSopNodes(
+    executionId: string,
+  ): Promise<void> {
+    const running = await this.nodeExecutionRepository.find({
+      where: { executionId, status: NodeExecutionStatus.RUNNING },
+    });
+    if (running.length === 0) return;
+    const sopNodes = await this.nodeRepository.findBy({
+      id: In([...new Set(running.map((row) => row.nodeId))]),
+      type: SOP_AGENT_NODE_TYPE,
+    });
+    if (sopNodes.length === 0) return;
+    await this.dataSource.transaction(async (manager) => {
+      for (const { id } of sopNodes) {
+        await closeSopApprovalsForExecutionEnd(manager, executionId, id);
+      }
+    });
+  }
+
+  /**
    * §7.5 case B — 크래시한 AI 재개 턴이 있으면 그 턴을 다시 돌린다. 돌렸으면 `true`,
    * 대상이 아니거나 재구성이 안 되면 `false` 이고 호출 측이 기존 재구동(처음부터)으로 간다.
    * 재구성 가능 여부는 재생 전에 같은 재구성기로 확인한다. 재생 중에 실패하면 case A 처럼
@@ -3925,10 +4030,7 @@ export class ExecutionEngineService
         startedAt: nodeExec.startedAt?.toISOString?.(),
       },
     );
-    const payload: ContinuationPayload =
-      turn.interaction.type === 'message_received'
-        ? { type: 'ai_message', message: turn.interaction.content }
-        : { type: 'form_submitted', formData: turn.interaction.data };
+    const payload = crashedTurnPayloadOf(turn.interaction);
     this.logger.log(
       `[crash-redrive] execution ${executionId} AI 재개 턴 재생 — node=${node.id} oldRow=${oldRow.id} newRow=${nodeExec.id}`,
     );
@@ -4116,6 +4218,7 @@ export class ExecutionEngineService
       // (CLE-T-K9RZQV). 재료가 온전하지 않으면 아래 기존 재구동(처음부터)으로 간다.
       if (await this.tryReplayCrashedAiTurn(savedExecution)) return;
 
+      await this.closeApprovalsOfRestartedSopNodes(executionId);
       await this.failOrphanRunningNodeExecutions(executionId);
 
       // 완료 노드 복원 — waiting 노드가 없으므로 null. execution_node_log +
@@ -6219,6 +6322,25 @@ export class ExecutionEngineService
   }
 
   /**
+   * 고객 요청 승인의 결정이나 만료를 대화에 반영하라고 재개 큐에 넣는다. 결정 API 와 정리 작업이 부른다. 클라이언트
+   * 명령이 아니므로 대기 표면을 검사하지 않고, 요청에 저장된 노드 실행을 그대로 싣는다.
+   */
+  async publishSopApprovalSignal(signal: {
+    approvalRequestId: string;
+    executionId: string;
+    nodeExecutionId: string;
+  }): Promise<ContinuationPublishResult> {
+    const { approvalRequestId, executionId, nodeExecutionId } = signal;
+    const jobId = await this.continuationBus.publish({
+      type: 'sop_approval',
+      executionId,
+      nodeExecutionId,
+      payload: { approvalRequestId },
+    });
+    return ExecutionEngineService.buildPublishResult(jobId);
+  }
+
+  /**
    * spec/5-system/6-websocket-protocol.md §4.2 "Continuation Bus 경유 (worker
    * handoff)" — `retryLastTurn` 으로 spawn 된 RUNNING row 의 id 를 담아
    * `retry_last_turn` continuation job 을 publish 한다. worker processor 가
@@ -6315,15 +6437,19 @@ export class ExecutionEngineService
       schemaVersion: _schemaVersion,
       lastUserMessage,
       lastUserMessageSource,
+      approval,
+      [RETRIED_NODE_EXECUTION_KEY]: _retriedNodeExecutionId,
       ...resumeFields
     } = retryState as Record<string, unknown> & {
       expiresAt?: unknown;
       schemaVersion?: unknown;
       lastUserMessage?: unknown;
       lastUserMessageSource?: unknown;
+      approval?: { approvalRequestId?: unknown };
     };
     void _expiresAt;
     void _schemaVersion;
+    void _retriedNodeExecutionId;
 
     const rawNodeConfig = node.config ?? {};
     const resolvedConfig = this.resolveRetryNodeConfig(
@@ -6425,20 +6551,27 @@ export class ExecutionEngineService
       lastUserMessageSource === 'form_submitted'
         ? 'form_submitted'
         : 'ai_message';
-    const initialAction: ContinuationPayload | undefined =
-      replayMessage !== undefined
-        ? replaySource === 'form_submitted'
+    let initialAction: ContinuationPayload | undefined;
+    if (typeof approval?.approvalRequestId === 'string') {
+      // 담당자의 결정을 반영하던 턴이 실패했다. 고객 메시지가 없고 결정은 저장된 요청에서 다시 읽는다.
+      initialAction = {
+        type: 'sop_approval',
+        approvalRequestId: approval.approvalRequestId,
+      };
+    } else if (replayMessage !== undefined) {
+      initialAction =
+        replaySource === 'form_submitted'
           ? {
               type: 'form_submitted',
               formData: this.tryParseJson(replayMessage),
             }
-          : { type: 'ai_message', message: replayMessage }
-        : undefined;
+          : { type: 'ai_message', message: replayMessage };
+    }
 
     // resumeMode (§7.5 rehydration) 에서는 lastUserMessage 부재가 정상이다 —
     // 재개 시 도착한 continuation payload 를 firePayload 가 loop 로 전달하므로
     // replay 가 불필요. retry 재진입(`applyRetryLastTurn`)에서만 anomaly 로 warn.
-    if (replayMessage === undefined && !opts?.resumeMode) {
+    if (initialAction === undefined && !opts?.resumeMode) {
       this.logger.warn(
         `applyRetryLastTurn: _retryState has no lastUserMessage for ` +
           `execution=${execution.id} node=${node.id} — re-entering wait loop without replay ` +
@@ -10297,16 +10430,14 @@ export class ExecutionEngineService
    * 이미 열린 트랜잭션 안에서 호출하면 같은 Execution 행을 두 커넥션이 잠그려 해
    * self-deadlock 이 된다.
    *
-   * **현재 스냅샷 (2026-08-30, 직접 호출부는 2026-12-26 에 다시 셌다)**: 호출부 **21곳**(이 파일 직접 12 + `EngineDriver` 경유 9)
-   * 과 backend `.transaction(` 블록 **36개**(모듈 안 9 + 밖 27 — 이 9는 **블록 수**라
-   * 앞의 "경유 9곳" 과 무관한 집합이다)를 전수 대조한 결과
+   * **현재 스냅샷 (2026-12-27)**: 호출부 **21곳**(이 파일 직접 12 + `EngineDriver` 경유 9)
+   * 과 backend `.transaction(` 블록 **76개**(모듈 안 12 + 밖 64)를 대조한 결과
    * **트랜잭션 콜백 안에서 이 메서드를 부르는 경로는 없다.** 한계는 정적 분석이라는 것 —
    * DI·이벤트 핸들러·큐 consumer 가 런타임에 만드는 경로는 못 본다.
    *
    * **새 호출부나 새 `.transaction(` 블록을 추가하면 이 대조를 다시 하라.** 자동 가드는
    * 없다. 세는 패턴은 **제네릭 인자(`.transaction<T>(`)를 포함하고 주석 줄을 제외**해야
-   * 한다 — 그러지 않으면 **35**(제네릭 누락)나 **39**(주석 포함, 이 JSDoc 프로즈 3줄이 섞인다)가
-   * 나온다.
+   * 한다.
    *
    * 이 수치가 세 판에 걸쳐 어떻게 틀렸다 고쳐졌는지(11 → 20, 어휘적 → 호출 스택)는
    * `plan/in-progress/backend-lint-gate-broken-on-main.md` 의 해당 항목에 있다.

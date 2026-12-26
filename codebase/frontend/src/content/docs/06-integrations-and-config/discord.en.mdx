@@ -200,7 +200,7 @@ executionFailedInternal       → The service is temporarily unavailable. Please
 
 ### 7.4 SOP confirmation card and choice keys
 
-When the SOP Agent node reaches a step that needs customer confirmation, the bot sends a **confirmation card**. The card shows the procedure name, a summary, and `label: value` lines. Values written by the AI get `(AI-written)` and values that need checking get `(please check)`. `Confirm` and `Cancel` buttons sit below the card. If the procedure needs approval, the card starts with `Confirming will send this to an agent for approval.` If there is no summary, the card shows `We couldn't write a summary. Please check the values below.` There is no edit button. To change a value, the customer says so in the conversation.
+When the SOP Agent node reaches a step that needs customer confirmation, the bot sends a **confirmation card**. The card shows the procedure name, a summary, and `label: value` lines. Values written by the AI get `(AI-written)` and values that need checking get `(please check)`. `Confirm` and `Cancel` buttons sit below the card. The card sent again while [waiting for staff approval](/docs/02-nodes/ai#customer-request-approval) has only `Cancel`. If the procedure needs approval, the card starts with `Confirming will send this to an agent for approval.` If there is no summary, the card shows `We couldn't write a summary. Please check the values below.` There is no edit button. To change a value, the customer says so in the conversation.
 
 When the customer has to pick a procedure, the bot shows the candidates as buttons with `Please choose one of the options below.` Pressing a button is handled as if the customer had sent that text.
 

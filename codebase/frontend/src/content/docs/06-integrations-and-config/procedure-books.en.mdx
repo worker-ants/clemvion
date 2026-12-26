@@ -50,7 +50,8 @@ Select a procedure book in the list to open its detail screen. The header shows 
   { name: "Version history", type: "Tab", required: "-", description: "Shows each approved version's approver, approval time, note, remaining warnings, and embedding model." },
   { name: "Used by", type: "Tab", required: "-", description: "Lists workflows that have an SOP Agent node using this procedure book. Select one to open the editor." },
   { name: "Inbox", type: "Tab", required: "-", description: "Groups similar customer messages for which no matching concept or procedure was found. See the Inbox section below." },
-  { name: "Scenarios", type: "Tab", required: "-", description: "Write customer conversations and run them to check that they reach the procedures you intend. See the Test with scenarios section below." }
+  { name: "Scenarios", type: "Tab", required: "-", description: "Write customer conversations and run them to check that they reach the procedures you intend. See the Test with scenarios section below." },
+  { name: "Customer request approvals", type: "Tab", required: "-", description: "Approve or reject requests that a customer confirmed and that need staff approval. See the Customer request approvals section below." }
 ]} />
 
 ## Edit and save the definition
@@ -469,7 +470,8 @@ A book can be approved only when it has 0 errors. Remaining warnings do not bloc
 
 - If a needed value has a default step under "How to get it" and that default cannot be used at run time, the approval check reports an error. This happens when the default is empty, cannot be read as the value kind (for example, text where a number is expected), or is not one of the allowed `enum` values. Fix the value or remove the default step. You can still save, and runs of already approved versions are not affected.
 - If the workspace has no default embedding config, you cannot approve. Use the **Open model settings** link in the dialog to go to [Model settings](/models) and create one first.
-- After you approve, conversations in progress use the new version from their next turn.
+- After you approve, conversations in progress use the new version from their next turn. Actions waiting for the customer's confirmation or for staff approval are confirmed with the customer again.
+- **Approve** here turns a draft into an approved version. To allow a request that a customer confirmed, use [Customer request approvals](#customer-request-approvals).
 - If you have scenarios, the approval dialog shows how many were run on the current draft, as in "2 of 3 scenarios run on this draft · 2 passed · 0 failed". If none were run, it reads as in "No scenarios run on this draft (3 in total)". This is for reference only, so you can approve even when some failed or were not run. See [Test with scenarios](#test-with-scenarios).
 - If nothing changed, no new version is created and the existing approved version is used. If the book is in **Needs re-approval**, you can approve even with no changes, and a new version is computed with the current embedding config.
 
@@ -509,7 +511,7 @@ If the template changes later, procedure books you already created do not change
 | Product questions | Searches the guides to explain specs, size, and material. |
 | Stock check | Gives the selling and sold-out status for a product number. |
 | Cancellation request | Files a cancellation request for one item of an order that has not shipped. |
-| Return request | Files a return request for one item within 14 days of the order date. A payment over 2,000,000 KRW goes to a person for approval. |
+| Return request | Files a return request for one item within 14 days of the order date. A payment over 2,000,000 KRW needs staff approval. The [node setting](/docs/02-nodes/ai#customer-request-approval) decides whether it is handed off or waits for approval. |
 | Exchange request | Files an exchange request for the same product, for one item within 14 days of the order date. |
 | Refund and usage guides | Explains when and how refunds happen, and shipping fees, payment methods, and member benefits, from the guides. |
 
@@ -565,7 +567,9 @@ Review approved versions in the **Version history** tab.
 
 The **Used by** tab lists workflows that have an SOP Agent node using this procedure book. Select one to open that workflow's editor.
 
-You cannot delete a procedure book that a workflow uses. Trying to do so points you to the **Used by** tab. Deleting removes all approved versions, along with the procedure book's scenarios and their results, the suggestions made from documents, and any [alert rules](/docs/07-workspace-and-team/notification-settings#create-alert-rules) that watch only this procedure book. This cannot be undone.
+You cannot delete a procedure book that a workflow uses. Trying to do so points you to the **Used by** tab. Deleting removes all approved versions, along with the procedure book's scenarios and their results, the suggestions made from documents, customer request approval records, and any [alert rules](/docs/07-workspace-and-team/notification-settings#create-alert-rules) that watch only this procedure book. This cannot be undone.
+
+You also cannot delete it while customer requests are waiting for a decision or still being processed. A message shows how many there are and points you to the **Customer request approvals** tab. Decide them, or wait for processing to finish, then delete again.
 
 ## Inbox
 
@@ -617,7 +621,7 @@ Only editors and above can change statuses, add concepts or procedures, and recl
 
 ## Test with scenarios
 
-On the **Scenarios** tab, you write a customer conversation as turns, run it against the saved draft or an approved version, and compare it with what you expect. Use it to check a draft before approving it, or to run the same scenarios again after an edit and find the turns that changed. Tools aren't called. They return the values written in the scenario, so no store order changes and no email is sent.
+On the **Scenarios** tab, you write a customer conversation as turns, run it against the saved draft or an approved version, and compare it with what you expect. Use it to check a draft before approving it, or to run the same scenarios again after an edit and find the turns that changed. Tools aren't called. They return the values written in the scenario, so no store order changes and no email is sent. Actions that need staff approval are always handed off here, whatever the node's approval handling says.
 
 <ImplAnchor
   kind="ui-entry"
@@ -707,6 +711,76 @@ Open a scenario and check each turn under **Results**.
 Only the latest 5 results of each scenario are kept. Pick one in **Result to view**. Results that weren't run don't count toward the 5. If you edit the draft or the scenario after a result, "The draft changed after this result" or "The scenario changed after this result" appears.
 
 Scenario results don't appear in [SOP metrics](#view-sop-metrics-in-statistics), SOP alerts, the [Inbox](#inbox), or execution history. Chat model usage does count in the **LLM cost** figures in [Statistics](/docs/05-run-and-debug/statistics) and in workspace-wide LLM cost alerts.
+
+## Customer request approvals
+
+The **Customer request approvals** tab collects requests that a customer confirmed on the confirmation card and that need staff approval. They are created only by conversations whose SOP Agent node has [approval handling](/docs/02-nodes/ai#customer-request-approval) set to **Wait for approval and continue**. Once you decide, the customer is told the result in the same conversation.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/approval-requests-panel.tsx"
+  symbol="SopApprovalRequestsPanel"
+  describes="Customer request approvals tab of a procedure book — status filter, request list, the request a notification points to"
+/>
+
+### Review a request
+
+The tab opens with only **Waiting for approval** requests, closest deadline first. Under **Status**, choose **Approved**, **Rejected**, **Expired**, **Closed**, or **All** to find other requests. Clicking a [notification](/docs/07-workspace-and-team/notification-settings) opens that one request, and **Show the list** takes you back.
+
+Each request shows:
+
+- The procedure and action names, and whether it is a read, create, update, or delete
+- When it was requested, the time left, and an **Open run** link
+- Each input's name, value, and source. Values the customer doesn't see are marked "Internal".
+- The result of checking it against what the customer said. If it doesn't match, you see "Check this before you approve" with the reason. You can still decide.
+- A "Test" mark on requests from a dry run. Approving one doesn't change the external service, and no notification is sent.
+
+### Approve or reject
+
+Only members with the role set in the node's **Who can decide**, or higher, can decide. Viewers can only read. An editor opening an admin-only request sees "Only an admin can decide on this request".
+
+<Steps>
+<Step>Check the inputs and any warnings.</Step>
+<Step>Select **Approve** or **Reject**.</Step>
+<Step>In the dialog, write a **Note**. Only staff see it, not the customer. When rejecting, you can also write a **Message to the customer**. The customer receives it exactly as written, and if you leave it empty, only the default rejection notice is sent. Both fields take up to 500 characters.</Step>
+<Step>Select **Approve** or **Reject** in the dialog. You can't undo or edit a decision.</Step>
+</Steps>
+
+Approving makes a real change in the external service. Staff can't edit the inputs. A request you just decided stays under "Just decided" so you can follow its result. You can't decide if someone else decided first or the deadline passed.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/approval-request-card.tsx"
+  symbol="ApprovalRequestCard"
+  describes="Approval request card — inputs, check results, approve and reject buttons, result"
+/>
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/approval-request-dialog.tsx"
+  symbol="ApprovalRequestDialog"
+  describes="Approve and reject confirmation dialog — note and message to the customer"
+/>
+
+### Statuses and results
+
+<FieldTable rows={[
+  { name: "Waiting for approval", type: "Status", description: "The customer confirmed it and it waits for a decision." },
+  { name: "Approved", type: "Status", description: "A staff member approved it." },
+  { name: "Rejected", type: "Status", description: "A staff member rejected it." },
+  { name: "Expired", type: "Status", description: "No decision was made in time, so it is handed off to staff." },
+  { name: "Closed", type: "Status", description: "Before a decision, the customer cancelled, a new version was approved, or the conversation or run ended. The card shows why." }
+]} />
+
+A "Processing" mark appears while a decision or expiry has not yet reached the conversation. After that, the **Result** is shown.
+
+<FieldTable rows={[
+  { name: "Completed", type: "Result", description: "The action succeeded." },
+  { name: "Failed", type: "Result", description: "It ran but failed." },
+  { name: "Couldn't confirm the result", type: "Result", description: "The request was sent but its outcome is unknown. Check in the external service whether it was processed." },
+  { name: "Not run", type: "Result", description: "It was approved, but the customer's role or a condition no longer held, or the approved version changed." },
+  { name: "Not run because the conversation ended", type: "Result", description: "The conversation ended before the decision reached it." }
+]} />
 
 ## Opening from the SOP Agent node
 

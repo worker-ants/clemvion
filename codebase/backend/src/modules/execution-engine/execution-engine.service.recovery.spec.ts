@@ -30,6 +30,7 @@ import {
   installTxUpdateBuilders,
   type TxAffected,
 } from './__test-utils__/update-query-builder.mock';
+import { makeSopApprovalManager } from './__test-utils__/sop-approval-manager';
 
 /**
  * ExecutionEngineService 단위 테스트: 부팅 복구 · 멈춘 실행 재구동 · orphan 정리 · stalled 소진 종결.
@@ -551,6 +552,15 @@ describe('ExecutionEngineService', () => {
       mockNodeExecutionRepo.find = jest.fn().mockResolvedValue(rows);
       await internals().redriveStuckExecution('e1');
     };
+    /** 승인 요청을 닫는 트랜잭션. 부르지 않았는지와 무엇을 닫았는지를 본다. */
+    const installApprovalTx = () => {
+      const manager = makeSopApprovalManager(null);
+      const tx = jest.fn((cb: (m: unknown) => Promise<unknown>) => cb(manager));
+      (
+        service as unknown as { dataSource: { transaction: jest.Mock } }
+      ).dataSource.transaction = tx;
+      return { tx, manager };
+    };
     const expectFallback = () => {
       expect(resumeSpy).not.toHaveBeenCalled();
       expect(createSpy).not.toHaveBeenCalled();
@@ -660,6 +670,69 @@ describe('ExecutionEngineService', () => {
         }),
       );
       expect(driveSpy).not.toHaveBeenCalled();
+    });
+
+    it('담당자의 결정을 반영하던 턴은 요청 ID 로 다시 돌리고 남은 승인 요청을 닫지 않는다', async () => {
+      const sopNode = { id: 'n-ai', type: 'sop_agent', label: 'Support' };
+      mockNodeRepo.findOneBy = jest.fn().mockResolvedValue(sopNode);
+      const { tx, manager } = installApprovalTx();
+
+      await run(execution(), [
+        aiRow({
+          outputData: resumedOutput({
+            type: 'approval_decided',
+            data: { approvalRequestId: 'apr-1' },
+            receivedAt: 'now',
+          }),
+        }),
+      ]);
+
+      expect(resumeSpy).toHaveBeenCalledWith(execution(), context, {
+        node: sopNode,
+        nodeExec: newRow,
+        payload: { type: 'sop_approval', approvalRequestId: 'apr-1' },
+      });
+      expect(driveSpy).not.toHaveBeenCalled();
+      expect(tx).not.toHaveBeenCalled();
+      expect(manager.closed()).toHaveLength(0);
+    });
+
+    // 처음부터 다시 도는 대화에는 앞선 요청의 결정을 반영할 대기가 없다(CLE-SOP-APPROVAL 「저장과 반영」).
+    describe('처음부터 다시 돌릴 때 남은 승인 요청', () => {
+      it('SOP 에이전트 노드의 요청을 멈춘 행을 마감하기 전에 닫는다', async () => {
+        mockNodeRepo.findBy = jest.fn().mockResolvedValue([{ id: 'n-ai' }]);
+        const { tx, manager } = installApprovalTx();
+
+        await run(execution(), [
+          aiRow({
+            outputData: resumedOutput(undefined, {
+              _resumeCheckpoint: undefined,
+            }),
+          }),
+        ]);
+
+        expect(manager.closed()).toHaveLength(1);
+        expect(manager.closed()[0]).toEqual(
+          expect.arrayContaining(['e1', 'n-ai', 'execution_ended']),
+        );
+        expectFallback();
+        expect(tx.mock.invocationCallOrder[0]).toBeLessThan(
+          orphanSpy.mock.invocationCallOrder[0],
+        );
+      });
+
+      it.each([
+        ['SOP 에이전트 노드가 없음', () => [aiRow({ outputData: null })]],
+        ['멈춘 행이 없음', () => []],
+      ])('%s: 아무것도 닫지 않는다', async (_label, rows) => {
+        mockNodeRepo.findBy = jest.fn().mockResolvedValue([]);
+        const { tx } = installApprovalTx();
+
+        await run(execution(), rows());
+
+        expectFallback();
+        expect(tx).not.toHaveBeenCalled();
+      });
     });
 
     it('폼 제출 턴은 form_submitted 입력으로 다시 돌린다', async () => {

@@ -18,6 +18,7 @@ import {
   type ProcedureBookDetail,
   type ProcedureBookSaveResult,
 } from "@/lib/api/procedure-books";
+import { sopApprovalRequestsQueryPrefix } from "@/lib/api/sop-approval-requests";
 import { sopInboxQueryPrefix } from "@/lib/api/sop-inbox";
 import { indexIssues, readDefinition } from "./definition-model";
 import { downloadBlob } from "./download-blob";
@@ -27,8 +28,8 @@ interface Options {
   id: string;
   /** 삭제 성공 뒤(목록으로 이동 등). */
   onDeleted: () => void;
-  /** 검증 결과를 탭에 보여 줄 때 · 사용처 탭을 열 때 같은 화면 전환. */
-  onShowTab: (tab: "check" | "usages") => void;
+  /** 검증 결과를 탭에 보여 줄 때 · 지우지 못한 까닭이 있는 탭을 열 때 같은 화면 전환. */
+  onShowTab: (tab: "check" | "usages" | "approvals") => void;
   onDeleteSettled: () => void;
 }
 
@@ -119,11 +120,17 @@ export function useProcedureBookDetail({ id, onDeleted, onShowTab, onDeleteSettl
     },
     onError: (error) => {
       onDeleteSettled();
-      const { code, usages } = readProcedureBookError(error);
+      const { code, usages, openApprovalRequests } = readProcedureBookError(error);
       if (code === PROCEDURE_BOOK_ERROR_CODES.inUse) {
         if (usages) queryClient.setQueryData(procedureBookUsagesQueryKey(id), usages);
         toast.error(t("procedureBooks.detail.deleteInUse", { count: usages?.length ?? 0 }));
         onShowTab("usages");
+      } else if (code === PROCEDURE_BOOK_ERROR_CODES.approvalRequestsOpen) {
+        void queryClient.invalidateQueries({ queryKey: sopApprovalRequestsQueryPrefix(id) });
+        toast.error(
+          t("procedureBooks.detail.deleteApprovalsOpen", { count: openApprovalRequests ?? 0 }),
+        );
+        onShowTab("approvals");
       } else {
         toast.error(t("procedureBooks.detail.deleteFailed"));
       }

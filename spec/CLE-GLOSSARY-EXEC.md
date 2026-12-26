@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-EXEC"
 title: "용어 사전 — 실행"
 type: "convention"
-version: 14
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "fe68392e637a565129b73c3968885f084c434ba4d825fc08f91614c6be6846fb"
+content_hash: "6f548ee619bd30f8b93c19ca6772bf03d5254d9197fddcfa17e02755412f718a"
 read_as: "approved_fallback"
-task: "CLE-T-SPW8MA"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "ebdc8433d942a708c25bd5eb84fc0f0027676aad4421323ca2ef592b0fad2be7"
-etag: "sha256-bfffa579822ab1c531f6854f22ad93aceeebcc2a7fcc1c98048ee4e56815e73e"
+mirror_sha256: "e59fe64311a2c0fb4a1b1af97f2e0a0c0bd3d929c18cf0692c6311bab1a67c88"
+etag: "sha256-1c32fc4df07352f756a57cc672821af2c77212325d256a1be205e071b4d8528a"
 ---
 ## 개요
 
@@ -32,7 +32,7 @@ etag: "sha256-bfffa579822ab1c531f6854f22ad93aceeebcc2a7fcc1c98048ee4e56815e73e"
 | 취소됨 | cancelled, `cancelled` | 사용자 중지나 시스템 사유로 끝난 상태. 노드 실행이 취소됐으면 실패가 아니라 중단이다. | 없음 | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
 | park | park | 입력 대기에 들어가면서 세그먼트를 끝내고 큐 없이 DB 에만 실행을 남기는 동작. 기한 없이 보존한다. | 파킹, durable park(본문) | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
 | 세그먼트 | active segment | 워커가 실행을 한 번 이어서 진행하는 구간. 시작이나 재개부터 다음 park 또는 종료까지다. | active 세그먼트, active-running 세그먼트 | [큐 워커와 동시 실행 제한](CLE-EXEC/CLE-EXEC-WORKER.md) |
-| 재개 | resume, continuation | 입력 대기 실행에 사용자 입력이 들어와 다시 진행하는 것. | 재수화(이 뜻으로), 재구동(이 뜻으로) | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
+| 재개 | resume, continuation | 입력 대기 실행에 사용자 입력이 들어와 다시 진행하는 것. SOP [승인 요청](CLE-SOP/CLE-SOP-APPROVAL.md)의 결정과 시한 만료로도 재개한다. | 재수화(이 뜻으로), 재구동(이 뜻으로) | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
 | rehydration | rehydration, `rehydrateContext` | DB 에 저장한 내용으로 실행 컨텍스트를 되살리는 단일 경로. 재개와 재구동이 함께 쓴다. | 재수화 | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
 | 재구동 | re-drive | 서버가 죽을 때 실행 중이던 실행을 다른 워커가 다시 굴리는 것. | 재개(이 뜻으로) | [장애 복구와 안전 종료](CLE-EXEC/CLE-EXEC-RECOVERY.md) |
 | 재개 명령 | continuation command | 입력 대기 실행에 보내는 사용자 입력 명령(`submit_form`, `click_button`, `submit_message`, `end_conversation`). | 없음 | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |

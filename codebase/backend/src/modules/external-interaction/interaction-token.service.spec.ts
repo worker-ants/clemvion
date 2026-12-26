@@ -4,6 +4,7 @@ import {
   INTERACTION_TOKEN_AUDIENCE,
 } from './interaction-token.service';
 import { ITK_PREFIX, newPerTriggerToken } from './per-trigger-token';
+import { sopApprovalHoldSql } from '../sop/approval/sop-approval-request.conditions';
 import { Logger } from '@nestjs/common';
 import { sign } from 'jsonwebtoken';
 
@@ -517,6 +518,21 @@ describe('InteractionTokenService — iext_* (per_execution)', () => {
         'MAX(et.expAt) < :threshold',
         expect.objectContaining({ threshold: expect.any(Date) }),
       );
+    });
+
+    it('고객 요청 승인을 기다리거나 막 반영한 실행은 고르지 않는다', async () => {
+      const qb = makeQB([]);
+      const repo = { createQueryBuilder: jest.fn().mockReturnValue(qb) };
+
+      await makeService(repo).findIdleWebChatExecutionIds(3600000);
+
+      const hold = sopApprovalHoldSql({
+        executionId: 'e.id',
+        graceMs: ':approvalGraceMs',
+      });
+      expect(qb.andWhere).toHaveBeenCalledWith(`NOT ${hold}`, {
+        approvalGraceMs: 3600000,
+      });
     });
 
     it('batchLimit 상한 — 초과분은 1000 으로 clamp', async () => {

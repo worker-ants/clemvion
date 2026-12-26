@@ -2,19 +2,19 @@
 id: "CLE-EIA-INBOUND-COMMAND"
 title: "EIA 수신 API — 명령 제출과 에러"
 type: "design"
-version: 6
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-INBOUND"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-INBOUND"]
 area: "CLE-IX"
-content_hash: "7549209e3b065869f375b60bb8b8272193238325a5f89066cc2725b03df3d147"
+content_hash: "965178e0040bb43f6c35a0bcbaea73a822433e47e6a9ffdb9b07a5ad471e9a32"
 read_as: "approved_fallback"
-task: "CLE-T-CZBP9M"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "88cd45fb4700036a709092d9bf7e5772f3a4097662ead94143dcd96e6773c2bc"
-etag: "sha256-028dd60da2a67c0dd979fd5b010dd29d1dc572e78f72da4c3e65c02391164a34"
+mirror_sha256: "38fbf5187f281135df3d81818fa62689a3fd2c50b113119ad056fb9899c1dc5a"
+etag: "sha256-52ea91fbe1309d934b986e7aeb8f19472bc8fe80e200b1bff1129f4b30c08254"
 ---
 ## 개요
 
@@ -82,6 +82,7 @@ POST /api/external/executions/550e8400-.../interact
 - `data` 는 `{ decision, caseId, actionId, version, changes? }` 다. `decision` 은 `confirm` · `cancel` · `modify` 가운데 하나다. `caseId` · `actionId` · `version` 은 답하는 카드의 값을 그대로 싣는다. `changes` 는 `modify` 일 때만 받는다. 기준은 [SOP 에이전트 노드 — 확인 카드와 선택지 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답) 이다.
 - 서버는 대기 중인 카드에서 빠진 키를 채우지 않는다. 키가 빠졌거나 `decision` 이 세 값 밖이거나 타입이 맞지 않으면(`version` 은 정수) `400 VALIDATION_ERROR` 다. `details[].field` 가 그 키다.
 - 키가 지금 보류 중인 카드와 다른 응답(옛 카드의 응답 등)도 `202` 로 받는다. 노드는 그 응답으로 실행하지 않고 지금 카드를 다시 보인다. 보류 중인 카드가 없으면 턴을 돌리지 않고 대기를 그대로 둔다. 응답이 없으므로 `execution.ai_message` 는 나가지 않고 같은 대기를 알리는 `execution.waiting_for_input` 이 다시 나간다.
+- 카드에 `allowedDecisions` 가 있으면 그 배열에 있는 `decision` 만 처리한다. 배열에 없는 값도 `202` 로 받지만 실행하거나 값을 바꾸지 않고 카드를 다시 보인다. 승인 대기 카드는 `["cancel"]` 이다([SOP 승인 요청 「고객에게 보이는 것」](../CLE-SOP/CLE-SOP-APPROVAL.md#고객에게-보이는-것)). 담당자가 이미 결정한 뒤에 온 `cancel` 도 카드를 다시 보인다.
 - `submit_message` 로 보낸 「네, 진행해 주세요」 같은 글은 카드를 확정하지 않는다([확인 · 실행 · 처리 넘김 「카드 응답」](../CLE-SOP/CLE-SOP-TURN-HITL.md#카드-응답)).
 
 ### 명령 에러
@@ -160,7 +161,7 @@ Authorization: Bearer <iext_jwt | itk_token>
 
 ## 동시성
 
-같은 실행의 같은 노드에 인바운드 명령 두 개가 동시에 오면 나중 명령은 `409 STATE_MISMATCH` 다. 첫 명령이 이미 입력 대기에서 재개로 전이를 일으켜 상태가 바뀌었기 때문이다. 경쟁 상태로 보지 않고 명시적 직렬화로 다룬다. 실행당 동시에 처리하는 명령은 하나다. 클라이언트는 멱등 키를 늘 함께 보내 첫 명령의 응답을 다시 조회해도 같은 결과를 받게 하는 것이 좋다.
+같은 실행의 같은 노드에 인바운드 명령 두 개가 동시에 오면 나중 명령은 `409 STATE_MISMATCH` 다. 첫 명령이 이미 입력 대기에서 재개로 전이를 일으켜 상태가 바뀌었기 때문이다. 경쟁 상태로 보지 않고 명시적 직렬화로 다룬다. 실행당 동시에 처리하는 명령은 하나다. 두 명령이 모두 상태 검사를 지난 뒤의 처리는 [멱등 캐시의 GET · SET 창을 잠금으로 닫지 않는다](#멱등-캐시의-get--set-창을-잠금으로-닫지-않는다) 에 있다. 클라이언트는 멱등 키를 늘 함께 보내 첫 명령의 응답을 다시 조회해도 같은 결과를 받게 하는 것이 좋다.
 
 ## 멱등 키
 
@@ -198,10 +199,11 @@ Authorization: Bearer <iext_jwt | itk_token>
 사용자 결정 질문 23 A(2026-11-28)로 정했다(NERV Task `CLE-T-7TDHC7`). [멱등 키](#멱등-키) 의 「저하 구간」 항목이 말하는 GET 과 SET 사이 창은 그대로 둔다. 본문 규칙은 바꾸지 않았다.
 
 - **창에서 생기는 일**: 같은 키의 요청 둘이 모두 GET 을 마친 뒤 SET 하면 핸들러가 두 번 돈다. 뒤에 SET 한 응답이 앞 값을 덮으므로 캐시된 응답이 바뀔 수 있다. 재현 테스트가 `idempotency.interceptor.spec.ts` 에 있다.
-- **닫지 않는 이유**: 다운스트림 중복은 두 장치가 흡수한다. 재개 진입 원자 claim 은 `waiting_for_input → running` 조건부 UPDATE 라 affected=1 인 워커만 재개한다([장애 복구와 안전 종료 — 체크포인트와 rehydration 「재개 진입 원자 claim」](../CLE-EXEC/CLE-EXEC-RECOVERY-REHYDRATE.md#재개-진입-원자-claim)). 같은 노드에 온 두 번째 명령은 입력 대기 상태 검사가 `409 STATE_MISMATCH` 로 거부한다([동시성](#동시성)). 두 명령이 모두 그 검사를 지나 큐에 들어가면 늦은 워커는 claim 이 affected=0 이라 재개하지 않고 작업을 버린다.
+- **닫지 않는 이유**: 다운스트림 중복은 두 장치가 흡수한다. 재개 진입 원자 claim 은 `waiting_for_input → running` 조건부 UPDATE 라 affected=1 인 워커만 재개한다([장애 복구와 안전 종료 — 체크포인트와 rehydration 「재개 진입 원자 claim」](../CLE-EXEC/CLE-EXEC-RECOVERY-REHYDRATE.md#재개-진입-원자-claim)). 같은 노드에 온 두 번째 명령은 입력 대기 상태 검사가 `409 STATE_MISMATCH` 로 거부한다([동시성](#동시성)). 두 명령이 모두 그 검사를 지나 큐에 들어갔을 때 늦게 온 명령은 앞 명령의 턴이 도는 동안 다른 워커가 받으면 claim 이 affected=0 이라 버려진다.
+- **남는 중복**(2026-12-27 정정): 앞 턴이 끝나 같은 노드가 다시 입력을 기다리면 늦게 온 명령도 새 입력으로 처리된다. 멀티턴 대화에서 같은 메시지에 두 번 답할 수 있고 AI 에이전트는 그 턴에서 도구를 다시 부를 수 있다. SOP 에이전트의 쓰기는 확인 카드와 실행 키가 막는다. SOP 에이전트의 결정 턴과 겹친 명령도 버리지 않고 미룬다([결정 턴과 겹친 고객 입력](../CLE-EXEC/CLE-EXEC-WORKER-RESUME.md#결정-턴과-겹친-고객-입력)).
 - **기각한 대안 (a) `SET NX` 로 먼저 잡는 잠금**: 처리 중 상태를 뜻하는 새 응답이 필요하다. `503` · `400` 처럼 캐시하지 않는 결과에서는 잡은 키를 다시 풀어야 해 실패 경로가 늘어난다.
 - **기각한 대안 (b) 먼저 claim 하고 겹치면 `409`**: 정상 재시도가 `409` 를 받는다. 「캐시 대상은 닫힌 목록이다」가 재시도를 막지 않으려는 취지와 부딪친다.
-- 다운스트림이 이미 이중 실행을 막으므로 두 대안으로 얻는 것이 적다.
+- 다운스트림이 같은 턴의 이중 실행을 막고 창은 요청 하나를 처리하는 동안뿐이므로 두 대안으로 얻는 것이 적다.
 
 ### WS 코드와 EIA 코드는 경로마다 다르게 쓴다
 

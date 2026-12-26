@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-METRIC"
 title: "SOP 추적과 평가 — 제품 지표와 턴 지연 측정"
 type: "design"
-version: 4
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "60f0845efae5b7efd3f1353559fd82c1cc7b158d200348824f7095fd93da0feb"
+content_hash: "b9a6837f689cfe62e006fa87591b3585dce62df0ebf6c45f8a37416b5d28861e"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "97fb3c96159ee5eb39b1691837ec7f33c1b4c1e909e686fdc5eb51b8932fac3b"
-etag: "sha256-31ac73e8e03392421a97669f737214cbbfee5f04adbeb165e5563db5ccbf77e6"
+mirror_sha256: "5240997e23823592770e496ab6998238baa5f35fa3c311364f907710b6f7b713"
+etag: "sha256-316ddb27a1608b99a2edb03897da97f4ea220438e30fd2cd259ef9f66383f2d2"
 ---
 ## 개요
 
@@ -41,7 +41,7 @@ etag: "sha256-31ac73e8e03392421a97669f737214cbbfee5f04adbeb165e5563db5ccbf77e6"
 
 | 지표 | 계산 |
 | --- | --- |
-| 절차 준수율 | 위반 쪽으로 센다. 같은 턴 · 같은 요청 건에 `confirm`(`confirmed`)이 없는 상태 변경 호출 수 ÷ 상태 변경 호출 수다. 목표는 0 이고 0 이 아니면 경보 조건이다 |
+| 절차 준수율 | 위반 쪽으로 센다. 같은 턴 · 같은 요청 건에 `confirm`(`confirmed`)이 없는 상태 변경 호출 수 ÷ 상태 변경 호출 수다. 결정 턴에서는 `approval`(`approved`)을 확정으로 본다([1단계 위반](#1단계-위반)). 목표는 0 이고 0 이 아니면 경보 조건이다 |
 | 자동 완결률 | `completed` 포트로 끝난 대화 수 ÷ 끝난 대화 수 |
 | 사유별 처리 넘김 비율 | 처리 넘김 사유마다 `handoff` 포트로 끝난 대화 수 ÷ 끝난 대화 수 |
 | 범위 밖 비율 | `unmatched`(`concept`)가 남은 턴 수 ÷ 고객 메시지로 시작한 턴 수 |
@@ -61,6 +61,8 @@ etag: "sha256-31ac73e8e03392421a97669f737214cbbfee5f04adbeb165e5563db5ccbf77e6"
 | 서명 검증을 거치지 않은 principal | `turn_start` 의 `principal` 이 있는데 `identity.verified` 가 참이 아니거나 `principal` 이 `identity.userId` 와 다른 경우 | `unverified_principal` |
 
 상태를 바꾸는 action 은 절차 정의가 `auto` 여도 확인을 거친다([자동화 수준](CLE-SOP-TURN-HITL.md#자동화-수준-5단계)). 그래서 이 판정에는 자동화 수준 예외가 없다.
+
+승인 대기를 켠 노드는 고객이 확정한 action 을 나중의 결정 턴에서 실행한다. 결정 턴에는 `confirm` 이 없으므로 같은 턴 · 같은 요청 건에 `approval`(`approved`)이 있으면 확정으로 본다([SOP 승인 요청 「결정 턴」](CLE-SOP-APPROVAL.md#결정-턴)).
 
 위반은 턴 끝 저장이 커밋된 뒤 그 묶음을 발행하기 전에 error 등급 서버 로그로 남긴다. 커밋되지 않은 묶음으로는 남기지 않는다. 로그에는 위반 종류, 실행 id, 노드 실행 id, 이벤트 id 만 싣는다. 고객 식별값, principal 값, 도구 인자 값은 싣지 않는다. 위반이 저장되면 이 로그가 가장 먼저 남는다. [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md#sop-유형의-평가)은 5분마다 평가하므로 그 뒤에 온다. 리포트도 같은 판정으로 세 가지 위반 수와 위반 목록(위반 종류와 실행 · 노드 실행 · 이벤트 id, 최대 200건)을 싣는다. 200건을 넘으면 목록이 잘렸다고 표시한다.
 
@@ -157,3 +159,12 @@ etag: "sha256-31ac73e8e03392421a97669f737214cbbfee5f04adbeb165e5563db5ccbf77e6"
 - 절차집에 없는 문의가 얼마나 오는지는 범위 밖 비율이 이미 낸다. 포트로 나간 대화의 메시지도 `unmatched`(`concept`)를 남기므로 이 비율에 그대로 들어간다. 이 비율은 요청 건이 진행 중일 때 온 메시지도 세므로 `out_of_scope` 로 끝난 대화 수와 맞지 않는다.
 - 포트를 켜면 전에는 고객이 떠나 끝나지 않던 대화가 `out_of_scope` 로 끝난다. 끝난 대화 수가 늘어 자동 완결률이 낮아질 수 있다. 사용 안내에 이 점을 적는다.
 - 기각: 끝난 대화에서 빼는 안. 절차집이 받지 못한 대화가 지표에서 사라져 자동 완결률이 실제보다 높게 나온다.
+
+### 결정 턴에서는 담당자의 승인을 확정으로 본다
+
+결정일: 2026-12-26
+
+결정 턴은 고객이 앞 턴에서 확정한 action 을 실행한다. 그 턴에는 `confirm` 이 없어서 이 규칙이 없으면 담당자가 승인할 때마다 위반 로그가 남고 알림 규칙의 위반 수에도 들어간다. 승인 요청은 고객이 확정해야 생기므로 `approval`(`approved`)이 있으면 고객의 확정도 있다.
+
+- 계산 규칙이 바뀌므로 지표 정의 버전을 2 에서 3 으로 올렸다. 이미 저장된 기록에는 `approval` 이 없어서 그 집계 결과는 그대로다.
+- 기각: 앞 턴의 `confirm` 을 찾아 잇는 안. 지표 기간은 턴으로 고르므로 고객이 확정한 턴이 기간 밖에 있으면 위반으로 잘못 센다.

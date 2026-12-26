@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-POLY"
 title: "용어 사전 — 다의어 구분"
 type: "convention"
-version: 21
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "4fce411ff81ef2574b08820dc813345f0cf74b6b33564d21ee325b75de042381"
-read_as: "approved"
-task: null
+content_hash: "cf9894ccf1a8813159aee8e9828f0b63d95ce882c57054db45e22dcb80ef5ab4"
+read_as: "approved_fallback"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "518cde38e630bd83a36aea2e1d7e4ff7e288b008ef27b09f259c1bff29e7309a"
-etag: "sha256-cbdc28ae34c5bc1ea68b3f3cbb4b7de9a20b60580238ee903becc20dae68f6e0"
+mirror_sha256: "29cc94cf68101ae5a07a2361e8c2e9c8d26a10a65036a00f3b83cf6355842155"
+etag: "sha256-9e83097e3aa1523b6037c803f59bfc95c811e3ad2e1074c9deda94a09de17267"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-cbdc28ae34c5bc1ea68b3f3cbb4b7de9a20b60580238ee903becc20dae68f6e0"
 
 ## 다의어 구분
 
-본문에서는 "구분 표기" 열의 말을 쓴다. 단어 자체를 단독으로 쓰지 않는다. 다만 「교차 행」 은 그 뜻을 정한 절을 머리에 두거나 같은 문장에서 링크한 문서 안에서는 단독으로 쓴다. 뜻 칸에 단독 사용 조건을 적은 「소유자」 행은 그 조건을 따른다.
+본문에서는 "구분 표기" 열의 말을 쓴다. 단어 자체를 단독으로 쓰지 않는다. 다만 「교차 행」 은 그 뜻을 정한 절을 머리에 두거나 같은 문장에서 링크한 문서 안에서는 단독으로 쓴다. 뜻 칸에 단독 사용 조건을 적은 「소유자」 · 「승인」 행은 그 조건을 따른다.
 
 | 단어 | 뜻 | 구분 표기 |
 | --- | --- | --- |
@@ -119,6 +119,8 @@ etag: "sha256-cbdc28ae34c5bc1ea68b3f3cbb4b7de9a20b60580238ee903becc20dae68f6e0"
 | 골든셋(golden set) | SOP 에이전트 여러 턴 대본 재생 테스트 묶음 | SOP 골든셋 |
 | 시나리오 | 절차집 편집자가 화면에서 적고 돌리는 대화(`sop_scenario`) | 시나리오 |
 | 시나리오 | 저장소 `eval/sop/scenarios/` 에 있는 SOP 골든셋의 여러 턴 대본 하나 | SOP 골든셋 시나리오 |
+| 승인 | 절차집 초안을 승인 버전으로 만드는 일. 절차집과 SOP 에이전트 영역의 다른 문서는 단독 「승인」 으로 줄여 쓸 수 있다 | 절차집 승인 |
+| 승인 | 고객이 확정한 승인 수준의 action 을 담당자가 처리해도 된다고 정하는 일. [SOP 승인 요청](CLE-SOP/CLE-SOP-APPROVAL.md) 문서와 그 하위 문서, 이 문서를 같은 문장에서 링크한 곳은 단독 「승인」 으로 줄여 쓸 수 있다. 「담당자의 승인」 처럼 누가 하는지 밝힌 표현도 쓴다 | 고객 요청 승인 |
 | 트리거 | 워크플로우 진입점 엔티티 | 트리거 |
 | 트리거 | 노드 카테고리 | 트리거 카테고리 |
 | 트리거 | `manual_trigger` 노드 | 수동 트리거 노드 |
@@ -352,3 +354,9 @@ NERV Task `CLE-T-KYPH36` 이 더했다. [WebSocket 연결과 채널 구독](CLE-
 결정일: 2026-12-25
 
 절차집의 쓰기 도구가 웹훅 통합으로 요청을 보내게 되면서(NERV Task `CLE-T-C1GEEQ`) 수신 트리거 · 알림과 섞이기 쉬워졌다. 보내는 형식은 [이메일 · 웹훅 바인딩](CLE-SOP/CLE-SOP-TOOL-SERVICE-MSG.md) 이 정한다.
+
+### 「승인」 의 두 뜻을 갈랐다
+
+결정일: 2026-12-26
+
+[SOP 승인 요청](CLE-SOP/CLE-SOP-APPROVAL.md)이 생기면서 「승인」 이 절차집 초안을 승인 버전으로 만드는 일과 고객이 확정한 요청을 담당자가 받아 주는 일을 함께 가리키게 됐다. 두 가지가 절차집 상세 한 화면에 나온다. 그래서 탭과 알림의 이름인 「고객 요청 승인」 을 구분 표기로 썼다. 각 뜻을 정한 문서 안에서는 다른 뜻으로 읽히지 않으므로 단독 「승인」 을 그대로 둔다. 합성어인 「승인 버전」 · 「승인 검증」 · 「승인 수준」 은 이 행의 제한에 들지 않는다.

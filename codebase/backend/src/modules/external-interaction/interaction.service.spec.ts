@@ -1296,6 +1296,58 @@ describe('InteractionService.getStatus', () => {
           .conversationConfig,
       ).toEqual({ pendingChoices: [CHOICE] });
     });
+
+    it('승인을 기다리는 카드의 allowedDecisions 를 그대로 싣는다', async () => {
+      const waiting = { ...CARD, allowedDecisions: ['cancel'] };
+      const service = waitingSop('sop_confirmation', {
+        pendingConfirmations: [waiting],
+      });
+      const r = await service.getStatus(IEXT_CTX);
+      expect(
+        (r.context as { nodeOutput: Record<string, unknown> }).nodeOutput
+          .conversationConfig,
+      ).toEqual({ pendingConfirmations: [waiting] });
+    });
+
+    const APPROVED_CASE = {
+      caseId: 'case-1',
+      status: 'done',
+      approval: { approvalRequestId: 'ap-1', status: 'approved' },
+    };
+
+    it('대기 출력의 문의에서 담당자 승인 기록을 뺀다', async () => {
+      const { service, repo, nodeRepo } = makeMocks();
+      repo.findOne.mockResolvedValue(
+        makeExecution({ status: ExecutionStatus.WAITING_FOR_INPUT }),
+      );
+      nodeRepo.findOne.mockResolvedValue({
+        nodeId: 'n1',
+        node: { type: 'sop_agent' },
+        outputData: {
+          output: { result: { cases: [APPROVED_CASE] } },
+          meta: { interactionType: 'ai_conversation' },
+        },
+      });
+      const r = await service.getStatus(IEXT_CTX);
+      expect(
+        (r.context as { nodeOutput: Record<string, unknown> }).nodeOutput
+          .output,
+      ).toEqual({ result: { cases: [{ caseId: 'case-1', status: 'done' }] } });
+    });
+
+    it('SOP 노드로 끝난 실행의 결과에서도 담당자 승인 기록을 뺀다', async () => {
+      const { service, repo } = makeMocks();
+      repo.findOne.mockResolvedValue(
+        makeExecution({
+          status: ExecutionStatus.COMPLETED,
+          outputData: { result: { cases: [APPROVED_CASE] } },
+        }),
+      );
+      const r = await service.getStatus(IEXT_CTX);
+      expect(r.result).toEqual({
+        result: { cases: [{ caseId: 'case-1', status: 'done' }] },
+      });
+    });
   });
 
   it('waiting_for_input(buttons) — durable conversationThread 도 동봉', async () => {

@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN"
 title: "SOP 턴 처리"
 type: "feature"
-version: 16
+version: 17
 status: "approved"
 requirements: ["REQ-SOPTURN-001", "REQ-SOPTURN-002", "REQ-SOPTURN-003", "REQ-SOPTURN-004", "REQ-SOPTURN-005", "REQ-SOPTURN-006", "REQ-SOPTURN-007", "REQ-SOPTURN-008", "REQ-SOPTURN-009", "REQ-SOPTURN-010", "REQ-SOPTURN-011", "REQ-SOPTURN-012", "REQ-SOPTURN-013", "REQ-SOPTURN-014", "REQ-SOPTURN-015", "REQ-SOPTURN-016", "REQ-SOPTURN-017", "REQ-SOPTURN-018", "REQ-SOPTURN-019", "REQ-SOPTURN-020", "REQ-SOPTURN-021", "REQ-SOPTURN-022", "REQ-SOPTURN-023", "REQ-SOPTURN-024", "REQ-SOPTURN-025", "REQ-SOPTURN-026", "REQ-SOPTURN-027", "REQ-SOPTURN-028", "REQ-SOPTURN-029", "REQ-SOPTURN-030", "REQ-SOPTURN-031", "REQ-SOPTURN-032", "REQ-SOPTURN-033", "REQ-SOPTURN-034", "REQ-SOPTURN-035", "REQ-SOPTURN-036", "REQ-SOPTURN-037", "REQ-SOPTURN-038", "REQ-SOPTURN-039", "REQ-SOPTURN-040", "REQ-SOPTURN-041", "REQ-SOPTURN-042", "REQ-SOPTURN-043", "REQ-SOPTURN-044", "REQ-SOPTURN-045", "REQ-SOPTURN-046", "REQ-SOPTURN-047", "REQ-SOPTURN-048", "REQ-SOPTURN-049", "REQ-SOPTURN-050", "REQ-SOPTURN-051", "REQ-SOPTURN-052", "REQ-SOPTURN-053", "REQ-SOPTURN-054", "REQ-SOPTURN-055", "REQ-SOPTURN-056", "REQ-SOPTURN-057", "REQ-SOPTURN-058", "REQ-SOPTURN-059", "REQ-SOPTURN-060", "REQ-SOPTURN-061", "REQ-SOPTURN-062", "REQ-SOPTURN-063", "REQ-SOPTURN-064", "REQ-SOPTURN-065"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "067b2ee4d358eb37400b6b78cb6b6e5001f6c2eab15248bdd0d8948bdee1a2c0"
+content_hash: "744c9f7d113824a7779749d5ba14efffb8e510bfe098aa87202dba96c65db03e"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "d2cd7d8b627dfb4ffc4cb4fd6c01ba0fff9312a00f88f2f7d8fd1890b440c070"
-etag: "sha256-468477cbf48febef6fb513e49574cf581b4d4e39d163be63b525bce82ea4709f"
+mirror_sha256: "22d5a4ad362929027788312663d12d9dfa08ed724beb1536bd1e7757cab82945"
+etag: "sha256-b730b3fdc74103199a63abaed8288c0f92a33187b50b89d5e40c52f85715ee3d"
 ---
 ## 개요
 
@@ -33,17 +33,17 @@ runner 는 [절차집](CLE-SOP-BOOK.md)의 승인 버전(`vN`)대로 대화를 �
 | 고객 식별 | principal | 서버가 검증한 고객 ID. 권한은 이 값으로만 판단한다 |
 | 절차 추적 | trace | 단계마다 남기는 기록. 처리한 이유를 이 기록으로 설명한다 |
 
-범위는 0단계와 1단계다. 범위 밖 문의 넘기기는 2단계 기능이고 이 문서와 하위 문서가 정한다. 지식 저장소에서 안내 문서를 찾는 기능도 2단계에 더했고 [지식 저장소 검색](CLE-SOP-TOOL-SERVICE-KB.md)이 정한다. 승인 결과를 같은 대화로 되돌리는 방식 같은 뒤 단계의 기능은 [영역 문서의 범위 밖](CLE-SOP.md#범위-밖)에 있다.
+범위는 0단계와 1단계다. 범위 밖 문의 넘기기는 2단계 기능이고 이 문서와 하위 문서가 정한다. 지식 저장소에서 안내 문서를 찾는 기능도 2단계에 더했고 [지식 저장소 검색](CLE-SOP-TOOL-SERVICE-KB.md)이 정한다. 담당자의 승인을 기다렸다가 같은 대화에서 이어 처리하는 3단계 기능은 [SOP 승인 요청](CLE-SOP-APPROVAL.md)이 정한다. 이 문서의 승인 대기(`awaiting_approval`)와 결정 턴이 그 기능이다. 노드에서 켰을 때만 쓰고 아직 구현하지 않았다. 그 뒤 단계의 기능은 [영역 문서의 범위 밖](CLE-SOP.md#범위-밖)에 있다.
 
 원형은 agent-demo 의 `AGE-TURN` · `AGE-THREAD` · `AGE-HITL` · `AGE-VALIDATION` · `AGE-LLM-PORT` 문서다. 같은 약속을 clemvion 의 멀티턴 대기 · 재개 구조에 맞게 다시 정한다.
 
 ## 턴 처리 루프
 
-턴은 고객 입력 하나를 처리하는 단위다. 입력은 텍스트 메시지이거나 확인 카드 · 선택지에 대한 구조화된 응답이다. 노드는 재개 체크포인트에서 상태를 꺼내 턴 함수를 부른다. 턴 함수는 새 상태 · 응답 · 턴 결과를 돌려준다.
+턴은 고객 입력 하나를 처리하는 단위다. 입력은 텍스트 메시지이거나 확인 카드 · 선택지에 대한 구조화된 응답이다. 승인 대기를 켠 노드에서는 담당자의 결정이나 시한 만료로도 턴이 돈다([SOP 승인 요청 「결정 턴」](CLE-SOP-APPROVAL.md#결정-턴)). 노드는 재개 체크포인트에서 상태를 꺼내 턴 함수를 부른다. 턴 함수는 새 상태 · 응답 · 턴 결과를 돌려준다.
 
 ```mermaid
 flowchart TD
-  IN[고객 입력] --> S0[0 버전 확인]
+  IN[고객 입력 · 승인 결정] --> S0[0 버전 확인]
   S0 --> S1[1 개념 분류 · 요청 건 열기]
   S1 --> PICK{진행할 요청 건}
   PICK -->|만든 순서| S2[2 후보 절차 검색]
@@ -57,11 +57,11 @@ flowchart TD
   S8 -->|요청 건 끝남 · 후속 대기| PICK
   S3 -->|선택지| BLOCK[요청 건 막힘]
   S4 -->|되묻기| BLOCK
-  S5 -->|확인 카드| BLOCK
+  S5 -->|확인 카드 · 승인 대기| BLOCK
   BLOCK --> PICK
   S3 -->|대안 없는 거절| HO[처리 넘김]
   S4 -->|대안 없는 거절 · 되묻기 한도| HO
-  S5 -->|승인 수준 · 대안 없는 거절| HO
+  S5 -->|승인 수준 넘김 · 대안 없는 거절| HO
   S7 -->|복구할 수 없는 에러| HO
   PICK -->|모두 막히거나 끝남| OUT[응답 작성 · 턴 결과]
   HO --> OUT
@@ -79,9 +79,9 @@ flowchart TD
 | 7 결과 검증 | `verify` | 에러 분류로 반응을 정하고 출력을 요청 건의 값으로 넣는다 | 없음 | 같은 문서 |
 | 8 종료 판단 | `terminal` | 종료 조건과 다음 절차를 보고 요청 건을 끝내거나 이동한다 | 없음 | [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md) |
 
-- 0단계와 1단계는 턴마다 한 번 돈다. 확인 카드나 선택지 응답만 온 턴은 1단계를 건너뛴다.
+- 0단계와 1단계는 턴마다 한 번 돈다. 확인 카드나 선택지 응답만 온 턴과 결정 턴은 1단계를 건너뛴다.
 - 2~8단계는 요청 건마다 돈다. 할 일이 있는 요청 건을 만든 순서대로 하나씩 골라 막히거나 끝날 때까지 진행한다.
-- 요청 건은 고객 입력이 필요할 때(선택지 · 되묻기 · 확인 카드), 다른 요청 건의 잠금을 기다릴 때, 같은 턴에 다음 절차로 갈 수 없을 때 막힌다.
+- 요청 건은 고객 입력이 필요할 때(선택지 · 되묻기 · 확인 카드), 담당자의 승인을 기다릴 때, 다른 요청 건의 잠금을 기다릴 때, 같은 턴에 다음 절차로 갈 수 없을 때 막힌다.
 - 한 절차를 마친 요청 건이 같은 턴에 다음 절차로 가려면 세 조건을 모두 채워야 한다. 다음 후보가 하나뿐이다. 그 절차의 자동화 수준이 자동이다. 필요 값이 이미 채워져 있다.
 - 모든 요청 건이 막히거나 끝나면 그 턴의 추적을 근거로 응답을 한 번 작성한다. 작성 규칙은 [응답 작성과 안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md)에 있다.
 - 단계 경계마다 추적 이벤트를 쌓아 턴 결과의 `trace` 로 돌려준다. 이벤트 이름과 필드는 [SOP 추적과 평가](CLE-SOP-EVAL.md)가, 저장하는 때는 그 하위 문서의 [저장 시점](CLE-SOP-EVAL-TRACE.md#저장-시점)이 정한다. 단계 코드는 위 표를 쓴다.
@@ -93,22 +93,23 @@ flowchart TD
 
 | 순위 | 턴 결과 | 코드 | 조건 | 노드에서 |
 | --- | --- | --- | --- | --- |
-| 1 | 처리 넘김 | `handoff` | 어느 요청 건에서든 넘김 사유가 생겼다. 턴당 한도와 승인 수준도 여기로 온다 | `handoff` 포트로 끝난다 |
+| 1 | 처리 넘김 | `handoff` | 어느 요청 건에서든 넘김 사유가 생겼다. 턴당 한도와 승인 대기를 켜지 않은 노드의 승인 수준도 여기로 온다 | `handoff` 포트로 끝난다 |
 | 2 | 확인 대기 | `awaiting_confirm` | 확인 카드를 보여 준 요청 건이 있다 | 확인 카드 대기 |
 | 3 | 선택 대기 | `awaiting_choice` | 선택지를 보여 준 요청 건이 있다 | 입력 대기 |
 | 4 | 추가 질문 | `asking` | 값을 되물은 요청 건이 있다 | 입력 대기 |
-| 5 | 잠금 대기 | `blocked_on_lock` | 다른 요청 건의 잠금을 기다리는 요청 건이 있다 | 입력 대기 |
-| 6 | 모두 끝남 | `completed` | 요청 건이 하나 이상 있고 모두 끝났다 | `completed` 포트로 끝난다 |
-| 7 | 답변 | `answered` | 위 어느 것도 아니다. 인사 · 안내 · 후속 요청 대기가 여기다 | 입력 대기 |
+| 5 | 승인 대기 | `awaiting_approval` | 담당자의 승인을 기다리는 요청 건이 있다 | 취소만 받는 확인 카드 대기 |
+| 6 | 잠금 대기 | `blocked_on_lock` | 다른 요청 건의 잠금을 기다리는 요청 건이 있다 | 입력 대기 |
+| 7 | 모두 끝남 | `completed` | 요청 건이 하나 이상 있고 모두 끝났다 | `completed` 포트로 끝난다 |
+| 8 | 답변 | `answered` | 위 어느 것도 아니다. 인사 · 안내 · 후속 요청 대기가 여기다 | 입력 대기 |
 
 순위 밖의 턴 결과가 넷 있다.
 
 - `user_ended`: 진행 중인 요청 건이 없을 때 고객이 대화를 끝내겠다고 했다. 채널의 대화 종료 명령은 노드가 받는다.
 - `out_of_scope`: 범위 밖 문의가 두 메시지 이어졌고 노드가 `out_of_scope` 포트를 쓴다. 조건은 [범위 밖 문의](CLE-SOP-TURN-CASE.md#범위-밖-문의)에 있다. 응답은 작성하지 않는다.
-- `max_turns`: 노드의 최대 턴에 닿은 턴의 결과가 처리 넘김 · 모두 끝남 · `user_ended` · `out_of_scope` 가운데 어느 것도 아니다. 세션 LLM 호출 한도에 닿아도 같다. 다만 응답 작성에서 닿았고 처리 넘김 · 모두 끝남 · `user_ended` 가 이미 정해졌으면 그 결과로 끝난다(아래 문단). 세션 LLM 호출 한도로 끝난 턴은 LLM 없이 고정 안내로 답한다([한도 · 체크포인트 · 모듈 경계 「세션 LLM 호출 한도에 닿은 턴」](CLE-SOP-TURN-RESIL.md#세션-llm-호출-한도에-닿은-턴)).
+- `max_turns`: 노드의 최대 턴에 닿은 턴의 결과가 처리 넘김 · 모두 끝남 · `user_ended` · `out_of_scope` 가운데 어느 것도 아니다. 세션 LLM 호출 한도에 닿아도 같다. 다만 응답 작성에서 닿았고 처리 넘김 · 모두 끝남 · `user_ended` 가 이미 정해졌으면 그 결과로 끝난다(아래 문단). 세션 LLM 호출 한도로 끝난 턴은 LLM 없이 고정 안내로 답한다([한도 · 체크포인트 · 모듈 경계 「세션 LLM 호출 한도에 닿은 턴」](CLE-SOP-TURN-RESIL.md#세션-llm-호출-한도에-닿은-턴)). 최대 턴에는 고객 턴만 세고 결정 턴은 세지 않는다. 승인을 기다리는 요청 건이 있으면 두 한도 모두 `max_turns` 대신 `approval_required` 로 처리를 넘긴다([SOP 승인 요청 「턴 번호와 한도」](CLE-SOP-APPROVAL.md#턴-번호와-한도)).
 - `error`: LLM 제공자 에러가 재시도 뒤에도 남았다. 분류별 고정 안내를 함께 돌려준다. 확인 카드 요약 호출의 에러만은 턴을 끝내지 않고 요약 없는 카드로 대신한다.
 
-응답 작성에서 LLM 호출 한도에 닿아도 처리 넘김 · 모두 끝남 · `user_ended` 는 바꾸지 않는다. 넘김 사유도 그대로다. 그 밖의 턴은 턴당 한도면 `limit` 으로 넘기고 세션 한도면 `max_turns` 다. 응답은 LLM 없이 고정 안내로 쓴다([한도 · 체크포인트 · 모듈 경계 「응답 작성에서 LLM 호출 한도에 닿은 턴」](CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)).
+응답 작성에서 LLM 호출 한도에 닿아도 처리 넘김 · 모두 끝남 · `user_ended` 는 바꾸지 않는다. 넘김 사유도 그대로다. 그 밖의 턴은 턴당 한도면 `limit` 으로 넘기고 세션 한도면 위 `max_turns` 항목을 따른다. 응답은 LLM 없이 고정 안내로 쓴다([한도 · 체크포인트 · 모듈 경계 「응답 작성에서 LLM 호출 한도에 닿은 턴」](CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)).
 
 실행 시간 한도 · 실행 취소 · 안전 종료로 실행을 끝내는 것은 실행 엔진의 일이고 턴 결과가 아니다. 노드와 실행의 상태는 엔진 규칙을 따른다([실행 시간 한도](../CLE-EXEC/CLE-EXEC-WORKER-LIMIT.md), [실행 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)). 엔진은 SOP 턴에 취소 신호를 넘기지 않아서 진행 중인 턴은 끝까지 돈다. 그 사이 실행이 끝났으면 턴 끝 저장은 적용되지 않는다([진행 중인 턴과 실행 종결](CLE-SOP-TURN-RESIL.md#진행-중인-턴과-실행-종결)).
 
@@ -119,10 +120,10 @@ flowchart TD
 - REQ-SOPTURN-001 WHEN 고객 입력이 하나 도착하면 THE SYSTEM SHALL 버전 확인 · 개념 분류 · 후보 절차 검색 · 선택 · 검증 · 값 획득 · 자동화 수준 · 실행 · 결과 검증 · 종료 판단 순서의 runner 루프로 한 턴을 처리한다
 - REQ-SOPTURN-002 WHEN 다음 단계 · 다음 절차 · 도구 호출을 정하면 THE SYSTEM SHALL 코드로 정하고 LLM 에는 분류 · 추출 · 판정 · 작성 네 연산만 맡긴다
 - REQ-SOPTURN-003 WHEN 개념을 분류하면 THE SYSTEM SHALL 발화와 대화 이력만 넣고 값은 절차가 정해진 뒤 그 절차의 필요 값 규격으로만 추출한다
-- REQ-SOPTURN-004 WHEN 진행할 요청 건이 여럿이면 THE SYSTEM SHALL 만든 순서대로 요청 건마다 막히거나 끝날 때까지 진행하고 모두 막히거나 끝난 뒤 응답을 한 번 작성하되 `out_of_scope` 로 끝나는 턴에는 작성하지 않는다
+- REQ-SOPTURN-004 WHEN 진행할 요청 건이 여럿이면 THE SYSTEM SHALL 만든 순서대로 요청 건마다 막히거나 끝날 때까지 진행하고 모두 막히거나 끝난 뒤 응답을 한 번 작성하되 `out_of_scope` 로 끝나는 턴과 고정 안내만 싣는 턴에는 작성하지 않는다
 - REQ-SOPTURN-005 WHEN 한 절차를 마친 요청 건이 다음 절차로 가면 THE SYSTEM SHALL 후보가 하나뿐이고 자동화 수준이 자동이며 필요 값이 채워진 때만 같은 턴에 이어 가고 그 밖에는 고객 입력을 기다린다
 - REQ-SOPTURN-006 WHEN runner 루프의 한 단계가 끝나면 THE SYSTEM SHALL [SOP 추적과 평가](CLE-SOP-EVAL.md)가 정한 추적 이벤트를 쌓아 턴 결과의 `trace` 로 돌려주고 runner 에서 저장하지 않는다
-- REQ-SOPTURN-007 WHEN 턴을 끝내면 THE SYSTEM SHALL 처리 넘김 · 확인 대기 · 선택 대기 · 추가 질문 · 잠금 대기 · 모두 끝남 · 답변 순서로 턴 결과를 하나만 정한다
+- REQ-SOPTURN-007 WHEN 턴을 끝내면 THE SYSTEM SHALL 처리 넘김 · 확인 대기 · 선택 대기 · 추가 질문 · 승인 대기 · 잠금 대기 · 모두 끝남 · 답변 순서로 턴 결과를 하나만 정한다
 - REQ-SOPTURN-008 WHEN 진행 중인 요청 건이 없을 때 고객이 대화를 끝내겠다고 하면 THE SYSTEM SHALL `user_ended` 턴 결과를 돌려준다
 - REQ-SOPTURN-064 WHEN `out_of_scope` 포트를 쓰는 노드에서 어느 개념에도 들지 않고 받은 요청 건도 없는 고객 메시지가 둘 이어지고 두 턴 모두 진행 중인 요청 건이 없으면 THE SYSTEM SHALL 두 번째 턴에 응답을 작성하지 않고 두 메시지를 합친 글과 함께 `out_of_scope` 턴 결과를 돌려준다
 - REQ-SOPTURN-065 WHEN 같은 실행에서 이미 돌았던 SOP 노드에 다시 들어가면 THE SYSTEM SHALL 요청 건 번호를 그 노드가 앞서 쓴 마지막 번호의 다음 번호부터 매긴다
@@ -144,7 +145,7 @@ flowchart TD
 - REQ-SOPTURN-018 WHEN 턴을 시작할 때 최신 승인 버전이 세션이 마지막으로 쓴 버전과 다르면 THE SYSTEM SHALL 그 턴부터 새 버전 하나만 쓰고 요청 건마다 이행 규칙을 적용하며 턴 도중에는 버전을 바꾸지 않는다
 - REQ-SOPTURN-019 WHEN 이행하는 요청 건의 지금 절차가 새 버전에 없거나 진입할 수 없으면 THE SYSTEM SHALL 그 요청 건의 개념으로 후보를 다시 찾고 이 재검색은 재진입 횟수에 넣지 않는다
 - REQ-SOPTURN-020 WHEN 이행하는 요청 건의 필요 값 규격이 바뀌면 THE SYSTEM SHALL 수집한 값을 새 규격으로 다시 검증하고 빠지거나 맞지 않는 값만 4단계에서 다시 얻으며 얻지 못한 값만 묻는다
-- REQ-SOPTURN-021 WHEN 이행하는 요청 건에 확인 카드나 선택지가 남아 있으면 THE SYSTEM SHALL 옛 버전에서 받은 확인으로 실행하지 않고 새 버전으로 다시 계산해 다시 보여 준다
+- REQ-SOPTURN-021 WHEN 이행하는 요청 건에 확인 카드나 선택지가 남아 있거나 요청 건이 담당자의 승인을 기다리면 THE SYSTEM SHALL 옛 버전에서 받은 확인으로 실행하지 않고 새 버전으로 다시 계산해 다시 보여 준다
 
 ### 값 출처와 검증
 
@@ -165,11 +166,11 @@ flowchart TD
 - REQ-SOPTURN-033 WHEN action 이 확인 수준 이상이면 THE SYSTEM SHALL 확인 카드를 보여 주고 고객이 그 카드를 확정하기 전에는 실행하지 않는다
 - REQ-SOPTURN-034 WHEN 확인 카드를 만들면 THE SYSTEM SHALL action 의 값과 수준을 올린 이유를 싣고 `llm-composed` · `user-classified` 값은 AI 가 만든 값으로 표시하며 내부용 출력 필드의 값은 싣지 않고 목록에서 고른 내부용 값이면 그 자리에 고객이 고른 행을 싣는다
 - REQ-SOPTURN-035 WHEN 확인 카드 응답의 요청 건 · 보류 action · 승인 버전이 지금 보류 중인 것과 다르면 THE SYSTEM SHALL 그 응답으로 실행하지 않고 지금 카드를 다시 보여 준다
-- REQ-SOPTURN-036 WHEN 고객이 확인 카드를 취소하면 THE SYSTEM SHALL 요청 건을 `cancelled` 로 끝내고 응답에서 완료로 표현하지 않는다
-- REQ-SOPTURN-037 WHEN 고객이 승인 수준 action 의 확인 카드를 확정하면 THE SYSTEM SHALL 실행하지 않고 보류한 action 을 실어 `approval_required` 로 처리를 넘긴다
+- REQ-SOPTURN-036 WHEN 고객이 확인 카드를 취소했고 그보다 먼저 저장된 담당자의 결정이 없으면 THE SYSTEM SHALL 요청 건을 `cancelled` 로 끝내고 응답에서 완료로 표현하지 않는다
+- REQ-SOPTURN-037 WHEN 승인 대기를 켜지 않은 노드에서 고객이 승인 수준 action 의 확인 카드를 확정하면 THE SYSTEM SHALL 실행하지 않고 보류한 action 을 실어 `approval_required` 로 처리를 넘긴다
 - REQ-SOPTURN-038 WHEN 고객이 사람 상담이나 절차 밖 처리를 요청하면 THE SYSTEM SHALL `customer_request` 로 처리를 넘긴다
 - REQ-SOPTURN-039 WHEN 처리를 넘기면 THE SYSTEM SHALL 사유를 `customer_request` · `unavailable` · `approval_required` · `validation_failed` · `tool_failed` · `limit` 가운데 하나로 정하고 사유 · 요청 건 · 수집한 값 · 보류한 action 을 턴 결과에 싣는다
-- REQ-SOPTURN-040 WHEN 한 요청 건이 처리를 넘기면 THE SYSTEM SHALL 그 턴의 진행을 멈추고 할 일이 남은 다른 요청 건은 `handed_off` 로 끝내고 후속 대기(`idle`) 요청 건은 `done` 으로 끝내며 이미 끝난 요청 건은 그대로 둔다
+- REQ-SOPTURN-040 WHEN 한 요청 건이 처리를 넘기면 THE SYSTEM SHALL 그 턴의 진행을 멈추고 할 일이 남았거나 담당자의 승인을 기다리는 다른 요청 건은 `handed_off` 로 끝내고 후속 대기(`idle`) 요청 건은 `done` 으로 끝내며 이미 끝난 요청 건은 그대로 둔다
 - REQ-SOPTURN-041 WHEN 도구 실행기가 `not_found` 나 `invalid_input` 을 돌려주면 THE SYSTEM SHALL 그 값을 버리고 남은 획득 단계로 먼저 채워 보고 그래도 못 채운 필수 값은 되묻거나 `validation_failed` 로 처리를 넘기며 필수가 아닌 값은 비워 두되 `not_found` 는 대상이 없는 경우와 남의 것인 경우를 가리지 않고 찾을 수 없다고만 답한다
 - REQ-SOPTURN-042 WHEN 도구 실행기가 `rejected` 를 돌려주면 THE SYSTEM SHALL 절차에 정한 대체 절차로 이동하고 대체 절차가 없으면 `unavailable` 로 처리를 넘긴다
 - REQ-SOPTURN-043 WHEN 도구 실행기가 `unavailable` 을 돌려주면 THE SYSTEM SHALL 절차에 정한 횟수만큼 다시 부르고 그래도 실패하면 `tool_failed` 로 처리를 넘긴다
@@ -190,7 +191,7 @@ flowchart TD
 ### 한도와 재처리
 
 - REQ-SOPTURN-054 WHEN 한 턴의 이동 수나 LLM 호출 수가 턴당 한도에 닿으면 THE SYSTEM SHALL 다음 이동이나 호출을 하기 전에 멈추고 `limit` 로 처리를 넘기되 응답 작성에서 닿았고 처리 넘김 · 모두 끝남 · `user_ended` 가 이미 정해졌으면 그 턴 결과를 그대로 두며 임베딩 호출은 세지 않는다
-- REQ-SOPTURN-055 WHEN 노드의 최대 턴에 닿은 턴의 결과가 처리 넘김 · 모두 끝남 · `user_ended` · `out_of_scope` 가 아니면 THE SYSTEM SHALL 입력을 다시 기다리지 않고 `max_turns` 턴 결과를 돌려준다
+- REQ-SOPTURN-055 WHEN 결정 턴을 뺀 턴 수가 노드의 최대 턴에 닿은 턴의 결과가 처리 넘김 · 모두 끝남 · `user_ended` · `out_of_scope` 가 아니면 THE SYSTEM SHALL 입력을 다시 기다리지 않고 `max_turns` 턴 결과를 돌려주되 담당자의 승인을 기다리는 요청 건이 있으면 `approval_required` 로 처리를 넘긴다
 - REQ-SOPTURN-056 WHEN 턴을 마치면 THE SYSTEM SHALL 요청 건 · 잠금 · 카운터 · 마지막 승인 버전을 노드의 재개 체크포인트에 넣고 식별 필드와 principal 은 넣지 않는다
 - REQ-SOPTURN-057 WHEN 재개 체크포인트로 턴을 다시 만들면 THE SYSTEM SHALL 상태 형식 버전을 검사하고 nodeExecutionId · workflowId · nodeId · workspaceId · dryRun 은 호출하는 쪽 맥락에서 다시 넣는다
 - REQ-SOPTURN-058 WHEN 워커가 턴 처리 중 죽어 그 턴을 다시 처리하면 THE SYSTEM SHALL 턴 시작 전 상태와 같은 입력으로 그 턴을 처음부터 다시 돌린다
@@ -199,7 +200,7 @@ flowchart TD
 
 ### 모듈 경계
 
-- REQ-SOPTURN-061 WHEN runner 를 구현하면 THE SYSTEM SHALL NestJS 와 DB 에 기대지 않는 모듈로 두고 LLM · 도구 · 승인 버전 · 임베딩 · 추적은 포트로만 받는다
+- REQ-SOPTURN-061 WHEN runner 를 구현하면 THE SYSTEM SHALL NestJS 와 DB 에 기대지 않는 모듈로 두고 LLM · 도구 · 승인 버전 · 임베딩 · 추적 · 승인 요청은 포트로만 받는다
 - REQ-SOPTURN-062 WHEN 노드가 턴 함수를 부르면 THE SYSTEM SHALL 상태 · 고객 입력과 함께 nodeId · nodeExecutionId · workflowId · executionId · workspaceId · dryRun · principal 을 턴 맥락으로 넘기고 엔진이 노드 취소 신호를 넘긴 경우에만 그 신호도 넘긴다
 - REQ-SOPTURN-063 WHEN 한 실행에 고객 입력이 연달아 도착하면 THE SYSTEM SHALL 재개 큐가 그 실행의 턴을 한 번에 하나씩 처리하게 두고 runner 에 따로 세션 임대를 두지 않는다
 

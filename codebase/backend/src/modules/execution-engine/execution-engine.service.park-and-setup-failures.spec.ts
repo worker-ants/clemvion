@@ -12,6 +12,7 @@ import { FormInteractionService } from './form-interaction.service';
 import { ButtonInteractionService } from './button-interaction.service';
 import { RetryTurnService } from './retry-turn.service';
 import { ENGINE_DRIVER } from './engine-driver.interface';
+import { SopApprovalNotifier } from '../sop/approval/sop-approval-notifier';
 import { ExecutionContextService } from './context/execution-context.service';
 import { ErrorPolicyHandler } from './error/error-policy.handler';
 import { ExpressionResolverService } from './expression/expression-resolver.service';
@@ -121,6 +122,10 @@ describe('SUMMARY W3 / W5 / W6 / W7 보완 단위 테스트', () => {
           // C-1 step4 — 엔진이 retry 진입점을 위임하는 추출 서비스 (DI 필수).
           RetryTurnService,
           { provide: ENGINE_DRIVER, useExisting: ExecutionEngineService },
+          {
+            provide: SopApprovalNotifier,
+            useValue: { notifyCreated: jest.fn().mockResolvedValue(undefined) },
+          },
           BusinessMetricsService,
           ExecutionEventEmitter,
           GraphTraversalService,

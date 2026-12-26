@@ -16,6 +16,7 @@ import {
   NodeHandlerOutput,
   ResumableMessageSource,
   ResumableNodeHandler,
+  SopApprovalTurnInput,
   isResumableNodeHandler,
 } from '../../nodes/core/node-handler.interface';
 import { NodeHandlerRegistry } from '../../nodes/core/node-handler.registry';
@@ -76,21 +77,26 @@ import {
   type LinkedTransactionWrite,
 } from './engine-driver.interface';
 import {
+  SOP_AGENT_NODE_TYPE,
   restoreSopPendingPrompts,
+  sopApprovalTurnInputOf,
   sopConversationPromptsOf,
+  sopNodeEndWriteOf,
   sopResumedFormData,
-  sopTraceRecordOf,
   sopTurnEndedWithoutReply,
-  sopTurnSkipped,
+  sopTurnRecordOf,
+  sopTurnWithoutReply,
   withSopConversationPrompts,
-  type SopTraceTurnRecord,
+  type SopTurnRecord,
 } from './utils/sop-agent-engine';
+import { SopApprovalNotifier } from '../sop/approval/sop-approval-notifier';
+import { readSopApprovalSignal } from '../sop/approval/sop-approval-request.store';
 import { logSopTraceViolations } from '../sop/metrics/sop-violation-log';
 
 /**
  * 재개 턴 하나를 저장할 때 함께 할 일. 노드 실행을 저장하는 상태 전이(재대기 · 노드 마감)에 넘긴다.
  *
- * - `writeInTransaction`: 그 저장과 같은 트랜잭션에서 쓰는 그 턴의 기록(SOP 추적 이벤트).
+ * - `writeInTransaction`: 그 저장과 같은 트랜잭션에서 쓰는 그 턴의 기록(SOP 추적 이벤트 · 고객 요청 승인).
  * - `afterCommit`: 저장이 커밋된 뒤 보내는 그 턴의 이벤트(`execution.ai_message`, SOP 추적 묶음 `execution.sop_trace`,
  *   후속 `execution.waiting_for_input` 순서). 종결 가드가 저장을 막으면 보내지 않는다(CLE-NODE-SOP-EXEC 「실시간 이벤트」).
  *   커밋된 뒤이므로 던져도 호출부로 전파하지 않고 로그만 남긴다(`runAfterCommit`).
@@ -98,6 +104,22 @@ import { logSopTraceViolations } from '../sop/metrics/sop-violation-log';
 interface AiTurnSaveHooks {
   writeInTransaction?: LinkedTransactionWrite;
   afterCommit?: () => Promise<void>;
+}
+
+/** 재개 턴 하나의 입력 */
+interface ResumeTurnInput {
+  /**
+   * 입력 origin 신호. spec/4-nodes/3-ai/1-ai-agent.md §6.2 step 2.c.bypass —
+   * `pendingFormToolCall` set + `source: 'ai_message'` 면 handler 가 cancelled
+   * tool_result fallback 으로 분기한다.
+   */
+  source: ResumableMessageSource;
+  /** 고객 메시지. 폼 제출이면 폼 값을 JSON 으로 바꾼 것이고 담당자의 결정이면 승인 요청 ID 다. */
+  message: string;
+  /** 폼 제출 값. 재개 스냅샷의 `output.interaction.data` 에 싣는다. */
+  formData?: Record<string, unknown>;
+  /** 저장된 담당자의 결정. 이미 반영했거나 닫힌 요청이면 없다. */
+  approval?: SopApprovalTurnInput;
 }
 
 /**
@@ -137,6 +159,7 @@ export class AiTurnOrchestrator {
     private readonly nodeExecutionRepository: Repository<NodeExecution>,
     @Inject(ENGINE_DRIVER)
     private readonly driver: AiTurnEngineDriver,
+    private readonly approvalNotifier: SopApprovalNotifier,
   ) {}
 
   /**
@@ -339,11 +362,12 @@ export class AiTurnOrchestrator {
 
     // 대화 종료 신호 — 노드 단말 마킹 후 caller 가 그래프 진행.
     if (action.type === 'ai_end_conversation') {
-      const trace = this.handleAiEndConversation(
+      const record = this.handleAiEndConversation(
         executionId,
         contextKey,
         node,
         resumeState,
+        nodeExec,
       );
       // 대화 종료에는 응답이 없다. 커밋 뒤 `node_end` 추적 묶음을 노드 완료 이벤트 앞에 보낸다.
       await this.finalizeAiNode(
@@ -355,31 +379,24 @@ export class AiTurnOrchestrator {
         'COMPLETED',
         opts,
         {
-          writeInTransaction: trace?.write,
+          writeInTransaction: record?.write,
           afterCommit: () =>
-            Promise.resolve(this.emitSopTrace(executionId, node, trace)),
+            Promise.resolve(this.emitSopTrace(executionId, node, record)),
         },
       );
       return;
     }
 
-    // 정상 turn (ai_message / form_submitted: AI render_form 응답) — 한 turn 처리.
-    if (action.type === 'ai_message' || action.type === 'form_submitted') {
-      const message =
-        action.type === 'form_submitted'
-          ? JSON.stringify(action.formData ?? {})
-          : action.message;
+    const input = await this.resumeTurnInputOf(executionId, node, action, opts);
+    // 정상 turn (ai_message / form_submitted: AI render_form 응답 / sop_approval: 담당자의 결정) — 한 turn 처리.
+    if (input) {
       const turn = await this.handleAiMessageTurn(
         executionId,
         contextKey,
         node,
-        message,
+        input,
         resumeState,
         nodeExec,
-        action.type === 'form_submitted' ? 'form_submitted' : 'ai_message',
-        action.type === 'form_submitted'
-          ? toFormDataRecord(action.formData)
-          : undefined,
       );
       if (turn.finalStatus === 'FAILED') {
         await this.finalizeAiNode(
@@ -455,13 +472,50 @@ export class AiTurnOrchestrator {
     return PARK_RELEASED;
   }
 
+  /** 턴을 돌릴 continuation 이면 그 턴의 입력. 턴을 돌리지 않는 종류면 null 이다. */
+  private async resumeTurnInputOf(
+    executionId: string,
+    node: Node,
+    action: ContinuationPayload,
+    opts: TransitionOptions | undefined,
+  ): Promise<ResumeTurnInput | null> {
+    if (action.type === 'ai_message') {
+      return { source: 'ai_message', message: action.message };
+    }
+    if (action.type === 'form_submitted') {
+      return {
+        source: 'form_submitted',
+        message: JSON.stringify(action.formData ?? {}),
+        formData: toFormDataRecord(action.formData),
+      };
+    }
+    if (action.type === 'sop_approval' && node.type === SOP_AGENT_NODE_TYPE) {
+      // 신호에는 ID 만 있다. 결정은 저장된 행이 정본이다. 반영할 수 없으면 `approval` 이 없고 핸들러가 턴을 돌리지 않는다.
+      const row = await readSopApprovalSignal(
+        this.nodeExecutionRepository.manager,
+        action.approvalRequestId,
+      );
+      const approval = sopApprovalTurnInputOf(row, {
+        executionId,
+        nodeId: node.id,
+        isRetry: opts?.allowRetryReentry === true,
+      });
+      return {
+        source: 'sop_approval',
+        message: action.approvalRequestId,
+        ...(approval ? { approval } : {}),
+      };
+    }
+    return null;
+  }
+
   /**
    * Phase B (PR-B2, exec-park D4) — 계속되는 멀티턴 AI turn 후 **re-park**.
    * `handleAiMessageTurn` 가 이미 credential-strip 된 `_resumeCheckpoint` 를
    * NodeExecution.outputData 에 실어 두었으므로(턴 기록이 없으면 먼저 영속까지), re-park 는
    * (a) `conversation_thread`/`user_variables` durable 스냅샷 스테이징과
    * (b) RUNNING→WAITING_FOR_INPUT 전이(NodeExecution 동반 save)만 수행한다.
-   * 그 턴의 기록(`hooks.writeInTransaction`, SOP 추적)은 (b) 트랜잭션에서 함께 쓰고, 응답 이벤트
+   * 그 턴의 기록(`hooks.writeInTransaction`, SOP 추적 · 고객 요청 승인)은 (b) 트랜잭션에서 함께 쓰고, 응답 이벤트
    * (`hooks.afterCommit`)는 (b) 가 커밋된 뒤 이 메서드가 보낸다. 종결 가드가 (b) 를 막으면 취소를 전파하고
    * 보내지 않는다. 노드 마감 쪽 `finalizeAiNode` 와 같은 책임 분담이다.
    * `emitAiWaitingForInput` 를 재호출하지 않는 이유: 그 persist 는 top-level-only
@@ -482,7 +536,7 @@ export class AiTurnOrchestrator {
     // opts 가 빠지면 `assertTransition` 이 매번 동기 throw 한다(ai-review CRITICAL #1,
     // 2026-07-30). multi-turn 재진입에서 가장 흔한 경로다.
     opts?: TransitionOptions,
-    // 그 턴의 기록(SOP 추적)과 커밋 뒤 응답 이벤트. 기록은 re-park 의 짝 전이 트랜잭션에서 함께 쓴다.
+    // 그 턴의 기록(SOP 추적 · 고객 요청 승인)과 커밋 뒤 응답 이벤트. 기록은 re-park 의 짝 전이 트랜잭션에서 함께 쓴다.
     hooks?: AiTurnSaveHooks,
   ): Promise<void> {
     // 재개 진입 원자 claim(CLE-EXEC-RECOVERY-REHYDRATE) 이후 nodeExec 는 RUNNING 으로 로드된다
@@ -545,12 +599,23 @@ export class AiTurnOrchestrator {
     executionId: string,
     node: Node,
     emitReply: () => Promise<void>,
-    trace: SopTraceTurnRecord | undefined,
+    record: SopTurnRecord | undefined,
   ): Promise<void> {
     try {
       await emitReply();
     } finally {
-      this.emitSopTrace(executionId, node, trace);
+      this.emitSopTrace(executionId, node, record);
+    }
+  }
+
+  /**
+   * 그 턴에 새로 생긴 승인 요청을 담당자에게 알린다. 이메일 전송까지 걸리는 일이라 고객의 응답이 늦어지지 않게 기다리지 않는다.
+   * 알림은 던지지 않고, 빠진 알림은 정리 작업이 다시 보낸다.
+   */
+  private notifyNewApprovals(record: SopTurnRecord | undefined): void {
+    const createdIds = record?.createdApprovalIdsAfterCommit() ?? [];
+    if (createdIds.length > 0) {
+      void this.approvalNotifier.notifyCreated(createdIds);
     }
   }
 
@@ -565,9 +630,9 @@ export class AiTurnOrchestrator {
   private emitSopTrace(
     executionId: string,
     node: Node,
-    trace: SopTraceTurnRecord | undefined,
+    record: SopTurnRecord | undefined,
   ): void {
-    const payload = trace?.payloadAfterCommit();
+    const payload = record?.payloadAfterCommit();
     if (!payload) return;
     logSopTraceViolations(executionId, payload);
     try {
@@ -920,7 +985,7 @@ export class AiTurnOrchestrator {
    * 호출 → 결과 정규화 → 분기:
    *  - waiting → AI_MESSAGE + 후속 EXECUTION_WAITING_FOR_INPUT emit, 다음 turn
    *    을 위한 새 resumeState 반환 (`ended: false`). SOP 노드가 턴을 돌리지 않고
-   *    대기를 그대로 뒀으면(`sopTurnSkipped`) 응답이 없으므로 AI_MESSAGE 없이 같은
+   *    대기를 그대로 뒀거나 알릴 글이 없으면(`sopTurnWithoutReply`) 응답이 없으므로 AI_MESSAGE 없이 같은
    *    대기만 다시 보낸다(CLE-NODE-SOP-CARD 「응답」)
    *  - terminal → 종료 AI_MESSAGE emit + structured/flat cache 갱신, 같은
    *    resumeState 반환 (`ended: true`)
@@ -942,21 +1007,9 @@ export class AiTurnOrchestrator {
     // 이 메서드는 context 객체를 받지 않으므로 호출자가 contextKeyOf(context) 를 전달.
     contextKey: string,
     node: Node,
-    message: string,
+    input: ResumeTurnInput,
     resumeState: Record<string, unknown>,
     nodeExec: NodeExecution | null,
-    /**
-     * 입력 origin 신호. spec/4-nodes/3-ai/1-ai-agent.md §6.2 step 2.c.bypass —
-     * `pendingFormToolCall` set + `source: 'ai_message'` 면 handler 가 cancelled
-     * tool_result fallback 으로 분기. dispatch 에서 `'ai_message'` /
-     * `'form_submitted'` 를 결정적으로 전달.
-     */
-    source: ResumableMessageSource = 'ai_message',
-    /**
-     * `source === 'form_submitted'` 일 때 제출한 폼 값. 재개 스냅샷의
-     * `output.interaction.data` 에 싣는다. `message` 는 같은 값을 JSON 문자열로 바꾼 것이다.
-     */
-    submittedFormData?: Record<string, unknown>,
   ): Promise<{
     resumeState: Record<string, unknown>;
     ended: boolean;
@@ -974,6 +1027,7 @@ export class AiTurnOrchestrator {
      */
     hooks?: AiTurnSaveHooks;
   }> {
+    const { source, message } = input;
     // ── turn 경계 cancel 가드 (node-cancellation §2.3, 2026-07-26) ──────────
     // AI multi-turn 은 turn 마다 park 로 세그먼트가 끝나므로 엔진 dispatch 루프의
     // **노드 경계** 가드에 닿지 않는다. 그래서 취소 관측 지점이 turn 경계뿐이다.
@@ -1070,12 +1124,7 @@ export class AiTurnOrchestrator {
       node,
       nodeExec,
       resumeState,
-      source === 'form_submitted'
-        ? {
-            type: 'form_submitted',
-            data: sopResumedFormData(node.type, submittedFormData ?? {}),
-          }
-        : { type: 'message_received', content: message },
+      resumeInteractionOf(node, input),
       receivedAt,
     );
     // spec §7.9 — handler throw (LLM 429 / timeout / connection 등) 시 conversation
@@ -1089,6 +1138,7 @@ export class AiTurnOrchestrator {
     try {
       result = await handler.processMultiTurnMessage(message, resumeState, {
         source,
+        ...(input.approval ? { approval: input.approval } : {}),
       });
     } catch (err) {
       return this.handleAiTurnError(
@@ -1108,9 +1158,9 @@ export class AiTurnOrchestrator {
       );
     }
     const resultObj = result as Record<string, unknown>;
-    // 그 턴의 기록(SOP 추적 저장 행). 핸들러 반환의 내부 필드라 출력 정규화가 버리므로 여기서 먼저 꺼낸다.
-    const trace = sopTraceRecordOf(result);
-    const writeInTransaction = trace?.write;
+    // 그 턴의 기록(SOP 추적 저장 행 · 승인 요청). 핸들러 반환의 내부 필드라 출력 정규화가 버리므로 여기서 먼저 꺼낸다.
+    const record = sopTurnRecordOf(result, nodeExec);
+    const writeInTransaction = record?.write;
 
     if (resultObj.status === 'waiting_for_input') {
       // 회귀 ③ 방어 (사용자 보고 2026-05-25): LLM 호출 (`processMultiTurnMessage`)
@@ -1192,8 +1242,8 @@ export class AiTurnOrchestrator {
               ?.interactionType,
           ),
         );
-        // 그 턴의 기록(SOP 추적)이 있으면 이 출력은 re-park 트랜잭션에서 기록과 함께 저장한다. 여기서 먼저
-        // 커밋하면 체크포인트만 남고 추적이 빠질 수 있다(CLE-SOP-EVAL-TRACE 「저장 시점」).
+        // 그 턴의 기록(SOP 추적 · 승인 요청)이 있으면 이 출력은 re-park 트랜잭션에서 기록과 함께 저장한다. 여기서 먼저
+        // 커밋하면 체크포인트만 남고 기록이 빠질 수 있다(CLE-SOP-EVAL-TRACE 「저장 시점」, CLE-SOP-APPROVAL 「저장과 반영」).
         if (!writeInTransaction) {
           try {
             await this.nodeExecutionRepository.save(nodeExec);
@@ -1347,7 +1397,7 @@ export class AiTurnOrchestrator {
 
       // 턴을 돌리지 않은 재개(SOP 보류 카드가 없는 카드 응답 등)에는 응답이 없다. 직전 응답을 다시 보내지 않고 같은
       // 대기만 새 이벤트로 보낸다(CLE-NODE-SOP-CARD 「응답」). 웹채팅 위젯은 이 대기로 응답한 카드의 버튼을 다시 켠다.
-      const emitReply = sopTurnSkipped(node.type, result)
+      const emitReply = sopTurnWithoutReply(node.type, result)
         ? () => Promise.resolve()
         : emitAiMessage;
       return {
@@ -1356,7 +1406,8 @@ export class AiTurnOrchestrator {
         hooks: {
           writeInTransaction,
           afterCommit: async () => {
-            await this.emitReplyThenTrace(executionId, node, emitReply, trace);
+            this.notifyNewApprovals(record);
+            await this.emitReplyThenTrace(executionId, node, emitReply, record);
             await emitWaiting();
           },
         },
@@ -1388,7 +1439,12 @@ export class AiTurnOrchestrator {
       hooks: {
         writeInTransaction,
         afterCommit: () =>
-          this.emitReplyThenTrace(executionId, node, emitFinalAiMessage, trace),
+          this.emitReplyThenTrace(
+            executionId,
+            node,
+            emitFinalAiMessage,
+            record,
+          ),
       },
     };
   }
@@ -1397,7 +1453,7 @@ export class AiTurnOrchestrator {
    * PR-H — 사용자가 명시적으로 대화 종료 (`ai_end_conversation`) 했을 때.
    * 핸들러의 `endMultiTurnConversation` 호출 → 결과 정규화 → cache 갱신.
    * 핸들러는 `ResumableNodeHandler` 를 구현해야 한다 (CRIT #4).
-   * @returns 노드 마감 트랜잭션에서 함께 쓸 그 턴의 기록(SOP 의 `node_end` 추적). 없으면 `undefined`.
+   * @returns 노드 마감 트랜잭션에서 함께 쓸 그 턴의 기록(SOP 의 `node_end` 추적 · 남은 승인 요청 닫기). 없으면 `undefined`.
    */
   private handleAiEndConversation(
     executionId: string,
@@ -1405,7 +1461,8 @@ export class AiTurnOrchestrator {
     contextKey: string,
     node: Node,
     resumeState: Record<string, unknown>,
-  ): SopTraceTurnRecord | undefined {
+    nodeExec: NodeExecution | null,
+  ): SopTurnRecord | undefined {
     const endReason = 'user_ended';
 
     // CRIT #4 — duck-typing 제거. ResumableNodeHandler 인터페이스로 narrow
@@ -1437,7 +1494,7 @@ export class AiTurnOrchestrator {
       adaptedEnd,
       routedEnd,
     );
-    return sopTraceRecordOf(finalOutput);
+    return sopTurnRecordOf(finalOutput, nodeExec);
   }
 
   /**
@@ -1574,8 +1631,8 @@ export class AiTurnOrchestrator {
         failedUserMessage,
         failedUserMessageSource,
       );
-    // 그 턴의 기록(SOP 추적 저장 행)은 출력 정규화가 버리는 내부 필드라 정규화 전에 꺼낸다.
-    const trace = sopTraceRecordOf(errorResult);
+    // 그 턴의 기록(SOP 추적 저장 행 · 승인 요청)은 출력 정규화가 버리는 내부 필드라 정규화 전에 꺼낸다.
+    const record = sopTurnRecordOf(errorResult, nodeExec);
     // 노드 마감이 커밋된 뒤 응답 → 추적 순으로 보낸다(CLE-EXEC-STATE-TURNFAIL 「보내는 이벤트」). 응답은 그것을 실은
     // 턴 에러만 보내고, 추적은 저장했을 때만 보낸다. 둘 다 없으면(AI 에이전트 · 정보 추출기) 보낼 것이 없다.
     const emitReply = prepared?.hasReply
@@ -1587,13 +1644,13 @@ export class AiTurnOrchestrator {
         )
       : undefined;
     const afterCommit =
-      emitReply || trace
+      emitReply || record
         ? () =>
             this.emitReplyThenTrace(
               executionId,
               node,
               emitReply ?? (() => Promise.resolve()),
-              trace,
+              record,
             )
         : undefined;
     const adapted = adaptHandlerReturn(errorResult);
@@ -1638,7 +1695,7 @@ export class AiTurnOrchestrator {
       resumeState,
       ended: true,
       finalStatus: 'FAILED',
-      hooks: { writeInTransaction: trace?.write, afterCommit },
+      hooks: { writeInTransaction: record?.write, afterCommit },
     };
   }
 
@@ -1741,6 +1798,10 @@ export class AiTurnOrchestrator {
     hooks?: AiTurnSaveHooks,
   ): Promise<void> {
     const isFailed = finalStatus === 'FAILED';
+    // 턴의 기록 없이 끝나는 길(LLM 을 기다리는 동안 맥락이 사라진 턴 등)에서도 SOP 노드의 남은 승인 요청은 닫는다.
+    const writeInTransaction =
+      hooks?.writeInTransaction ??
+      (nodeExec ? sopNodeEndWriteOf(node.type, nodeExec) : undefined);
     if (nodeExec) {
       nodeExec.status = isFailed
         ? NodeExecutionStatus.FAILED
@@ -1805,11 +1866,7 @@ export class AiTurnOrchestrator {
       if (nodeExec) {
         // 턴 에러 계약(CLE-EXEC-STATE-TURNFAIL) — 그 턴의 기록(SOP 추적의 `error` · `node_end`)을 실패 마감과 같은
         // 트랜잭션에 쓴다. 기록이 없으면(AI 에이전트 노드) 넘기지 않는다.
-        const write = this.linkedWrite(
-          nodeExec,
-          hooks?.writeInTransaction,
-          node,
-        );
+        const write = this.linkedWrite(nodeExec, writeInTransaction, node);
         const applied = await this.driver.tryLockActiveExecutionAndSaveNodeExec(
           executionId,
           nodeExec,
@@ -1911,7 +1968,7 @@ export class AiTurnOrchestrator {
         executionId,
         nodeExec,
         opts,
-        this.linkedWrite(nodeExec, hooks?.writeInTransaction, node),
+        this.linkedWrite(nodeExec, writeInTransaction, node),
       );
       await assertLinkedTransitionApplied(
         { driver: this.driver, logger: this.logger },
@@ -1934,7 +1991,7 @@ export class AiTurnOrchestrator {
         ExecutionStatus.RUNNING,
         nodeExec ?? undefined,
         opts,
-        this.linkedWrite(nodeExec, hooks?.writeInTransaction, node),
+        this.linkedWrite(nodeExec, writeInTransaction, node),
       );
       await assertLinkedTransitionApplied(
         { driver: this.driver, logger: this.logger },
@@ -1977,6 +2034,24 @@ export class AiTurnOrchestrator {
       ExecutionEventType.EXECUTION_RESUMED,
       { status: ExecutionStatus.RUNNING },
     );
+  }
+}
+
+/** 재개 스냅샷에 싣는 입력. 크래시 재구동이 이 값으로 같은 턴을 다시 만든다. */
+function resumeInteractionOf(
+  node: Node,
+  input: ResumeTurnInput,
+): AiResumeInteraction {
+  switch (input.source) {
+    case 'form_submitted':
+      return {
+        type: 'form_submitted',
+        data: sopResumedFormData(node.type, input.formData ?? {}),
+      };
+    case 'sop_approval':
+      return { type: 'approval_decided', approvalRequestId: input.message };
+    case 'ai_message':
+      return { type: 'message_received', content: input.message };
   }
 }
 

@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-SESSION-RESTORE"
 title: "웹채팅 인증과 세션 — 재로드 복원과 실패 처리"
 type: "design"
-version: 6
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-SESSION"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-SESSION"]
 area: "CLE-WEBCHAT"
-content_hash: "5b434e908a9f600800c2cd4be7c0ea956a19b7ce3b1afd18a7ae7def32143953"
+content_hash: "92dea3f9d5de25c523695d0296d1124a6d9a3a359a5038ff95ec7f9c36d042a8"
 read_as: "approved_fallback"
-task: "CLE-T-7ZZ7KD"
+task: "CLE-T-9DF775"
 source_paths: ["spec/7-channel-web-chat/3-auth-session.md"]
-mirror_sha256: "a7214ef18bad6a815b7ee81c2091bfa841cc30cbf56c2c224624b9104f892c20"
-etag: "sha256-93b39a4b6240173e4449f716e6ab0a45309f80f6e0340646c8f6bb78fa0df7be"
+mirror_sha256: "07aa1a6f87ed1a874d8f05de2fa3a7f6add84d893e2ed53c86f4febbee92368a"
+etag: "sha256-f5cf45562d51bbb5aa0d83a863c906cc3340a1782e1324cb8b5fcc3d92e7db5c"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/3-auth-session.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -46,6 +46,8 @@ etag: "sha256-93b39a4b6240173e4449f716e6ab0a45309f80f6e0340646c8f6bb78fa0df7be"
 | 그 밖의 상태·에러 | `catch` 로 경고만 남기고(soft-fail) SSE 로 진행한다. 일시 장애가 대화를 끝내지 않게 하려는 의도된 경계이며 회귀 테스트가 이 경계를 고정한다 |
 
 `/refresh-token` 이 내는 `410`(`EXECUTION_TERMINATED`)은 복구할 수 없다. 그 시점엔 옛 토큰이 회전으로 이미 무효가 됐고 종료된 실행의 토큰은 모두 폐기되므로 다시 시도할 여지가 없다([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)).
+
+담당자의 승인을 기다리는 대화도 위 표를 그대로 따른다. 토큰이 만료된 뒤 돌아온 고객의 위젯은 `401` 행대로 `[ended]` 가 되고 고객은 승인 결과를 보지 못한다. 서버의 실행은 회수하지 않으므로 결정은 그대로 반영된다([SOP 승인 요청 「실행 유지」](../CLE-SOP/CLE-SOP-APPROVAL.md#실행-유지)).
 
 ## 구현 위치
 

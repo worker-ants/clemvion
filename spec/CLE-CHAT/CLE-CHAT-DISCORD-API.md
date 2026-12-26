@@ -2,19 +2,19 @@
 id: "CLE-CHAT-DISCORD-API"
 title: "Discord 어댑터 — API 호출과 UI 매핑"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-DISCORD"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-DISCORD"]
 area: "CLE-CHAT"
-content_hash: "a44b8a16e29eb9aefef1060d54877452599f0c745dd245475f36af080df66e9c"
-read_as: "approved"
-task: null
+content_hash: "00975afbe0028dc5a43ab1db1079780c1b26aa913bea3df99739d22937ccda3c"
+read_as: "approved_fallback"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "8d982576073e44fb285ec2fe236e60c030430aa1dda4451e0e63eca172aaa662"
-etag: "sha256-a17047bf7fe16964a4655cb30dbbff409b7e83501aa54c1074f42cf1500f1f83"
+mirror_sha256: "fd5fd12c2d0bff9ae311478cab40895bb494b8503b721c4e0e2595176f92a63d"
+etag: "sha256-999b54ec4c40d254a8b79984150a7c59b4fd20b85987b05b08ece16cf6e3b5a3"
 ---
 ## 개요
 
@@ -166,7 +166,7 @@ Discord 로 보내는 메시지는 본문 글자를 바꾸지 않는다. 대신 
 
 SOP 에이전트 노드의 확인 카드와 선택지([채팅 채널 어댑터 규약 「SOP 확인 카드와 선택지」](CLE-CHAT-ADAPTER.md#sop-확인-카드와-선택지))는 [버튼](#버튼) 메시지처럼 `content` 와 `components` 를 한 메시지에 담는다.
 
-- 카드는 카드 문구와 확정 · 취소 BUTTON 이고, 선택지는 `sopChoicePrompt` 와 선택지마다 BUTTON 하나다. 선택지의 행 배치와 메시지 나누기는 [버튼](#버튼)과 같다.
+- 카드는 카드 문구와 확정 · 취소 가운데 [카드가 받는](CLE-CHAT-ADAPTER.md#확인-카드) BUTTON 이고, 선택지는 `sopChoicePrompt` 와 선택지마다 BUTTON 하나다. 선택지의 행 배치와 메시지 나누기는 [버튼](#버튼)과 같다.
 - `custom_id` 에는 규약의 콜백 데이터(`sc:` · `sp:`, 최대 52자)를 넣는다. 한 메시지 안에서 서로 다르다. [R-D-5](#r-d-5-custom_id-에-buttonid-uuid-를-그대로-넣는다) 의 UUID 규칙은 Presentation 노드 버튼에만 걸린다. 라벨이 Discord 한도 80자를 넘으면 줄여 보인다. 보내는 선택지 문구는 콜백 데이터로 찾으므로 줄인 글자와 관계없다.
 - 카드 문구가 2000자를 넘으면 [멀티턴 AI](#멀티턴-ai)처럼 나누고 `components` 는 마지막 조각에만 붙인다.
 - 클릭에는 [버튼](#버튼)과 같이 `{ type: 6 }` 으로 답한다. 해석할 수 없는 콜백 데이터와 지금 대기에 없는 선택지도 같다.

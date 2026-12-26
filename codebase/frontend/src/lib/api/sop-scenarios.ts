@@ -68,6 +68,10 @@ export type SopScenarioTurnInput =
   | { kind: "confirm" | "cancel"; concept?: string }
   | { kind: "choose"; concept?: string; procedureId: string };
 
+/**
+ * 기대 상태로 고를 수 있는 값. `awaiting_approval` 은 아래 턴 결과에도 넣지 않는다. 시나리오는 노드의 승인 처리 설정과
+ * 상관없이 승인 수준의 action 을 늘 넘기므로(CLE-SOP-SCENARIO) 이 값에 이르지 않고 서버도 기대로 받지 않는다.
+ */
 export const SOP_SCENARIO_CASE_STATUSES = [
   "pending",
   "active",

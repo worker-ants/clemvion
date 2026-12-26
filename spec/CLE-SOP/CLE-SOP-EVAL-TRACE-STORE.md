@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE-STORE"
 title: "SOP 추적과 평가 — 추적 저장 규칙"
 type: "design"
-version: 6
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "fd6f1fbbafbe08d2c7f42a46d00300764e46055e77c6a49ba5b1d9b54338f7a6"
+content_hash: "a8f8203fec0f0d0fc3e65402007facca4dbb49c2e5091e64e2c20a95f6de53fe"
 read_as: "approved_fallback"
-task: "CLE-T-QD1FF9"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "2f20690645c9da4cae2f27807330a982b26cbf136612640c1b06328b950f84ff"
-etag: "sha256-7251e88dc4d422cc257b71b6ccd7fa2f2a733e3bcbdab4bcda7cfaeba2658227"
+mirror_sha256: "6c348985e3bc6ed7a157d2f520e391b35b9f86f82fda908fec5d00291c64ee11"
+etag: "sha256-3a294901bf42284a35090a3df96b48c3c2e36f7c0a50598ae7c7a27aab1f5508"
 ---
 ## 개요
 
@@ -100,7 +100,7 @@ etag: "sha256-7251e88dc4d422cc257b71b6ccd7fa2f2a733e3bcbdab4bcda7cfaeba2658227"
 
 | 위반 종류 | 판정에 쓰는 필드 | 하나가 지워졌어도 위반이 아닌 경우 |
 | --- | --- | --- |
-| `unconfirmed_state_change` | `tool_call` 의 `effect`, `confirm` 의 `state` | 같은 턴 · 같은 요청 건에 `confirmed` 로 남은 `confirm` 이 있다. `effect` 가 `read` 로 남아 있다 |
+| `unconfirmed_state_change` | `tool_call` 의 `effect`, `confirm` 의 `state`, `approval` 의 `status` | 같은 턴 · 같은 요청 건에 `confirmed` 로 남은 `confirm` 이 있다. 결정 턴이면 같은 턴 · 같은 요청 건에 `approved` 로 남은 `approval` 이 있다([SOP 승인 요청 「결정 턴」](CLE-SOP-APPROVAL.md#결정-턴)). `effect` 가 `read` 로 남아 있다 |
 | `unchecked_owner_call` | `tool_call` 의 `owner` · `ok` | `ok` 가 거짓으로 남아 있다. `owner` 가 남아 있고 `required` 가 거짓이거나 `result` 가 `matched` 다 |
 | `unverified_principal` | `turn_start` 의 `principal` · `identity` | `principal` 이 `null` 로 남아 있다 |
 

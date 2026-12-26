@@ -47,6 +47,45 @@ describe('buildConfigEcho', () => {
   });
 });
 
+describe('승인 처리 설정 (CLE-SOP-APPROVAL 「노드 설정」)', () => {
+  it('저장된 값이 없으면 넘기기 · 24시간 · 편집자 이상으로 읽고 에코하지 않는다', () => {
+    expect(readSettings({})).toMatchObject({
+      approvalAction: 'handoff',
+      approvalWait: { timeoutHours: 24, approverRole: 'editor' },
+    });
+    const echo = buildConfigEcho({});
+    for (const key of [
+      'approvalAction',
+      'approvalTimeoutHours',
+      'approverRole',
+    ]) {
+      expect(echo).not.toHaveProperty(key);
+    }
+  });
+
+  it('적힌 값을 그대로 읽고 에코한다', () => {
+    const raw = {
+      approvalAction: 'wait',
+      approvalTimeoutHours: 2,
+      approverRole: 'admin',
+    };
+    expect(readSettings(raw)).toMatchObject({
+      approvalAction: 'wait',
+      approvalWait: { timeoutHours: 2, approverRole: 'admin' },
+    });
+    expect(buildConfigEcho(raw)).toMatchObject(raw);
+  });
+
+  it.each([
+    [{ approvalAction: 'WAIT' }, { approvalAction: 'handoff' }],
+    [{ approvalTimeoutHours: 73 }, { approvalTimeoutHours: 24 }],
+    [{ approvalTimeoutHours: 0 }, { approvalTimeoutHours: 24 }],
+    [{ approverRole: 'viewer' }, { approverRole: 'editor' }],
+  ])('정한 값이 아니면 실제로 쓰는 기본값을 에코한다: %p', (raw, expected) => {
+    expect(buildConfigEcho(raw)).toMatchObject(expected);
+  });
+});
+
 // 근거: [출력과 절차 추적 「설정 에코」](CLE-NODE-SOP-OUTPUT)
 describe('buildConfigEcho 의 workflows', () => {
   it('고른 값을 저장한 모양 그대로 에코한다', () => {

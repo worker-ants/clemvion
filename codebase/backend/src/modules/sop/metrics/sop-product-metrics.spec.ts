@@ -91,6 +91,10 @@ function conversation(sessionId: string, nodeExecutionId = `ne-${sessionId}`) {
       );
       return api;
     },
+    approve(turnIndex: number, caseId: string) {
+      push(turnIndex, 'approval', { status: 'approved' }, { caseId });
+      return api;
+    },
     call(
       turnIndex: number,
       data: Record<string, unknown>,
@@ -159,7 +163,7 @@ describe('SopProductMetricsAccumulator', () => {
   it('지표 정의 버전을 싣고 골든셋 지표 버전과 다른 상수다', () => {
     const { report } = accumulate([]);
     expect(report.metricsVersion).toBe(SOP_PRODUCT_METRICS_VERSION);
-    expect(SOP_PRODUCT_METRICS_VERSION).toBe(2);
+    expect(SOP_PRODUCT_METRICS_VERSION).toBe(3);
     expect(typeof SOP_GOLDEN_METRICS_VERSION).toBe('number');
   });
 
@@ -195,6 +199,23 @@ describe('SopProductMetricsAccumulator', () => {
       });
       expect(report.counts.stateChangeCalls).toBe(3);
       expect(report.counts.toolCalls).toBe(4);
+    });
+
+    it('담당자가 승인한 턴의 실행은 준수로 센다', () => {
+      const a = conversation('s1')
+        .turn(1)
+        .confirm(1, 'c1')
+        .turn(2)
+        .call(2, { effect: 'update' }, 'c1')
+        .approve(2, 'c1');
+
+      const { report } = accumulate([a.rows]);
+
+      expect(report.metrics.procedureCompliance).toEqual({
+        unconfirmedStateChanges: 0,
+        stateChangeCalls: 1,
+        rate: 0,
+      });
     });
   });
 

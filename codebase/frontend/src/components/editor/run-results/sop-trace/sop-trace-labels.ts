@@ -5,7 +5,8 @@ import type { TFunction, TranslationKey } from "@/lib/i18n";
  * 「절차 추적」 탭의 값 → 화면 문구. 사전에 없는 값(서버가 새 값을 더한 경우)은 원래 값을 그대로 보인다.
  * 처리 넘김 사유의 표기는 NERV `CLE-NODE-SOP` 「처리 넘김 출력」, 요청 건 상태는 `CLE-SOP-TURN-CASE`,
  * 값 출처 태그는 `CLE-SOP-TURN-VALID` 「값 출처 태그」, 도구 실행기의 에러 분류와 코드는
- * `CLE-SOP-TOOL-OWNER` 「실행기 코드」를 따른다.
+ * `CLE-SOP-TOOL-OWNER` 「실행기 코드」를 따른다. 고객 요청 승인의 상태와 처리 결과는
+ * `CLE-SOP-APPROVAL-DATA` 「상태」를 따른다.
  */
 
 /** 키를 `SopAgentEndReason` 으로 묶어 종료 사유가 늘었는데 라벨을 빠뜨리면 타입 검사에서 걸리게 한다. */
@@ -33,11 +34,28 @@ const CASE_STATUS: Readonly<Record<string, TranslationKey>> = {
   asking: "editor.sopTrace.caseStatus.asking",
   awaiting_choice: "editor.sopTrace.caseStatus.awaiting_choice",
   awaiting_confirm: "editor.sopTrace.caseStatus.awaiting_confirm",
+  awaiting_approval: "editor.sopTrace.caseStatus.awaiting_approval",
   blocked_on_lock: "editor.sopTrace.caseStatus.blocked_on_lock",
   idle: "editor.sopTrace.caseStatus.idle",
   done: "editor.sopTrace.caseStatus.done",
   cancelled: "editor.sopTrace.caseStatus.cancelled",
   handed_off: "editor.sopTrace.caseStatus.handed_off",
+};
+
+const APPROVAL_STATUS: Readonly<Record<string, TranslationKey>> = {
+  pending: "editor.sopTrace.approvalStatus.pending",
+  approved: "editor.sopTrace.approvalStatus.approved",
+  rejected: "editor.sopTrace.approvalStatus.rejected",
+  expired: "editor.sopTrace.approvalStatus.expired",
+  closed: "editor.sopTrace.approvalStatus.closed",
+};
+
+const APPROVAL_RESULT: Readonly<Record<string, TranslationKey>> = {
+  executed: "editor.sopTrace.approvalResult.executed",
+  failed: "editor.sopTrace.approvalResult.failed",
+  unknown: "editor.sopTrace.approvalResult.unknown",
+  not_run: "editor.sopTrace.approvalResult.not_run",
+  not_applied: "editor.sopTrace.approvalResult.not_applied",
 };
 
 const VALUE_SOURCE: Readonly<Record<string, TranslationKey>> = {
@@ -118,6 +136,11 @@ export const handoffReasonLabel = (t: TFunction, v: string) =>
   label(t, HANDOFF_REASON, v);
 export const caseStatusLabel = (t: TFunction, v: string) =>
   label(t, CASE_STATUS, v);
+/** 결정 턴 입력의 `decision`(`approved` · `rejected` · `expired`)도 상태와 같은 값이라 이 표기를 쓴다. */
+export const approvalStatusLabel = (t: TFunction, v: string) =>
+  label(t, APPROVAL_STATUS, v);
+export const approvalResultLabel = (t: TFunction, v: string) =>
+  label(t, APPROVAL_RESULT, v);
 export const valueSourceLabel = (t: TFunction, v: string) =>
   label(t, VALUE_SOURCE, v);
 export const errorClassLabel = (t: TFunction, v: string) =>

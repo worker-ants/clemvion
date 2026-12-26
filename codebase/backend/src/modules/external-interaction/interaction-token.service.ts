@@ -17,6 +17,7 @@ import { WEBCHAT_IDLE_REAP_BATCH_LIMIT } from './webchat-idle-reaper.types';
 import { processInBatches } from '../../common/utils/process-in-batches';
 import { BusinessMetricsService } from '../metrics/business-metrics.service';
 import { ITK_PREFIX, newPerTriggerToken } from './per-trigger-token';
+import { sopApprovalHoldSql } from '../sop/approval/sop-approval-request.conditions';
 
 /**
  * [Spec EIA §3.3 / §R4] — 인터랙션 토큰 두 family.
@@ -436,6 +437,9 @@ export class InteractionTokenService {
    * 전량 만료 ⇔ refresh 불가 ⇔ un-continuable(§R19 판정 신호). reconcileTerminalRevocations 와
    * **동일 QueryBuilder 패턴**이되 대상 상태(terminal→waiting)·조건(aggregate + trigger join)이 다르다.
    *
+   * 고객 요청 승인을 기다리는 실행은 뺀다. 결정은 며칠 뒤에 올 수 있어 그 사이 토큰이 모두 만료된다. 반영한 뒤에도 같은
+   * grace 만큼 두어 고객이 결과를 볼 시간을 남긴다(CLE-SOP-APPROVAL 「실행 유지」).
+   *
    * @returns 회수 대상 executionId 목록(batchLimit clamp). 호출자(reaper)가 engine cancel + token revoke 오케스트레이션.
    */
   async findIdleWebChatExecutionIds(
@@ -462,6 +466,10 @@ export class InteractionTokenService {
         waiting: ExecutionStatus.WAITING_FOR_INPUT,
       })
       .andWhere('t.authConfigId IS NULL')
+      .andWhere(
+        `NOT ${sopApprovalHoldSql({ executionId: 'e.id', graceMs: ':approvalGraceMs' })}`,
+        { approvalGraceMs: Math.max(0, graceMs) },
+      )
       .groupBy('et.executionId')
       .having('MAX(et.expAt) < :threshold', { threshold })
       .select('et.executionId', 'executionId')

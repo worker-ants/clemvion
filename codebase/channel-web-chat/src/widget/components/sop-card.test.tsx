@@ -146,6 +146,32 @@ describe("SopPrompts — 카드 응답", () => {
     expect(screen.queryByRole("button", { name: "수정" })).toBeNull();
   });
 
+  it("취소만 받는 카드는 「취소」만 보이고 고칠 수 있는 값이 있어도 「수정」이 없다", () => {
+    const { onRespond } = renderPrompts({ pendingConfirmations: [{ ...CARD, allowedDecisions: ["cancel"] }] });
+    const card = screen.getByRole("group", { name: "확인 요청: 주소 변경" });
+    expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual(["취소"]);
+    expect(within(card).getByRole("row", { name: /주소/ })).toHaveTextContent("서울시 중구");
+
+    fireEvent.click(within(card).getByRole("button", { name: "취소" }));
+    expect(onRespond).toHaveBeenCalledWith(expect.objectContaining({ caseId: "case-1" }), "cancel");
+  });
+
+  it("수정하던 카드가 같은 세대에서 취소만 받게 되면 입력칸을 닫는다", () => {
+    const { rerender } = renderPrompts({ pendingConfirmations: [CARD] });
+    fireEvent.click(screen.getByRole("button", { name: "수정" }));
+    expect(screen.getByRole("textbox", { name: "주소" })).toBeInTheDocument();
+
+    rerender(
+      <SopPrompts
+        config={{ pendingConfirmations: [{ ...CARD, allowedDecisions: ["cancel"] }] }}
+        onRespond={vi.fn()}
+        onChoose={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["취소"]);
+  });
+
   it("응답을 보낸 카드는 버튼을 끈다 · 다른 카드는 그대로", () => {
     renderPrompts({ pendingConfirmations: [CARD, READONLY_CARD] }, { sentCards: [CARD_KEY] });
     const sent = screen.getByRole("group", { name: "확인 요청: 주소 변경" });

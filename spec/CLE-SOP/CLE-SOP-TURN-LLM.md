@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 16
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "6235525ce2b71b1b2afb898c7dbd98a8718c729891c08ecbad0dc5eb4977cfc8"
+content_hash: "3306f2042e116d1548bcb78fccb91aee83012e50874ddbd0be15999113a0f600"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "a55413995e7a4c61f1be721e8ac4659399af4a2a5a9be2c77439f8900e24ca15"
-etag: "sha256-1bd93f7d2ddbb04bf0a4e9cbb632d4b85c5a518ce16a2db704651ebad3f37dbe"
+mirror_sha256: "86cc1eaf88c2fc0cadf5a604780eacd94d998d5b5d98dff541b7bf0d05dabf0b"
+etag: "sha256-c6a759566c47dd22876eecdd93edb5ecafa0b12989099d8654156dcfa0ca02c8"
 ---
 ## 개요
 
@@ -94,7 +94,7 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 
 ## 응답 작성
 
-턴마다 응답 작성을 한 번 부른다. 재료에 있는 사실만 쓰고 고객의 마지막 메시지 언어로 답한다. 재료와 쓰는 규칙은 [응답 작성과 안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md)이 정한다.
+턴마다 응답 작성을 한 번 부른다. 고정 안내만 보내는 턴과 `out_of_scope` 로 끝나는 턴에서는 부르지 않는다. 담당자의 승인을 기다리기 시작한 턴과 담당자가 거절한 턴도 다른 요청 건이 말할 것이 없으면 고정 안내만 보낸다([SOP 승인 요청 「고객에게 보이는 것」](CLE-SOP-APPROVAL.md#고객에게-보이는-것)). 재료에 있는 사실만 쓰고 고객의 마지막 메시지 언어로 답한다. 재료와 쓰는 규칙은 [응답 작성과 안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md)이 정한다.
 
 ### 안내 문서
 

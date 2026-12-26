@@ -3,6 +3,7 @@ import type {
   ResumableMessageSource,
 } from '../../nodes/core/node-handler.interface';
 import type { WaitingInteractionType } from './execution-engine.service';
+import type { ContinuationPayload } from './queues/continuation-execution.queue';
 import type {
   LlmCallRecord,
   TurnDebugEntry,
@@ -268,13 +269,14 @@ export function buildConversationConfigFromOutput(
  * USER_MESSAGE 라이브 신호 발화 여부 게이팅 (spec/4-nodes/3-ai/1-ai-agent.md §7.5).
  * 일반 채팅(`'ai_message'`) 과 form bypass(텍스트 메시지, 동일 source — §6.2 step
  * 2.c.bypass) 에서는 발화하고, form 제출(`'form_submitted'` → `presentation_user`)
- * 에서는 발화하지 않는다. `ResumableMessageSource` union 에 source 가 추가되면
+ * 에서는 발화하지 않는다. 담당자의 결정(`'sop_approval'`)은 고객이 한 말이 아니라서
+ * 발화하지 않는다. `ResumableMessageSource` union 에 source 가 추가되면
  * 본 predicate 의 분기를 명시적으로 갱신해야 한다.
  */
 export function userMessageSignalApplies(
   source: ResumableMessageSource,
 ): boolean {
-  return source !== 'form_submitted';
+  return source === 'ai_message';
 }
 
 /**
@@ -303,10 +305,14 @@ export function aiPersistedInteractionTypeOf(
     : AI_CONVERSATION_INTERACTION_TYPE;
 }
 
-/** 재개 턴을 연 사용자 입력. 일반 메시지와 AI 가 띄운 폼(`render_form`) 제출 두 가지다. */
+/**
+ * 재개 턴을 연 입력. 일반 메시지와 AI 가 띄운 폼(`render_form`) 제출, SOP 에이전트 노드가 기다리던 담당자의 결정이다. 결정은 승인
+ * 요청 ID 만 싣는다. 내용은 저장된 요청이 정본이다.
+ */
 export type AiResumeInteraction =
   | { type: 'message_received'; content: string }
-  | { type: 'form_submitted'; data: Record<string, unknown> };
+  | { type: 'form_submitted'; data: Record<string, unknown> }
+  | { type: 'approval_decided'; approvalRequestId: string };
 
 function asPlainRecord(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -322,7 +328,7 @@ function asPlainRecord(value: unknown): Record<string, unknown> | undefined {
  * - `config` 는 직전 대기 스냅샷의 설정 에코를 그대로 쓴다. 없으면 `fallbackConfig`.
  * - `output` 은 직전 대기 스냅샷을 이어 받는다(정보 추출기의 `output.partial` 포함).
  *   일반 메시지는 `output.result.messages` 끝에 사용자 메시지를 더하고, 폼 제출은
- *   다음 턴에 도구 결과로 들어가므로 `messages` 를 그대로 둔다.
+ *   다음 턴에 도구 결과로 들어가므로 `messages` 를 그대로 둔다. 담당자의 결정도 고객이 한 말이 아니라서 그대로 둔다.
  *   `output.interaction` 은 이번 입력으로 바꾼다.
  * - `meta` 는 직전 대기 스냅샷의 값을 두되 `contextInjection` 은 빼고
  *   `durationMs` 는 `0` 으로 둔다(이 시점에는 LLM 호출이 없다).
@@ -361,8 +367,11 @@ export function buildAiResumedSnapshot(params: {
     };
   } else {
     output.interaction = {
-      type: 'form_submitted',
-      data: interaction.data,
+      type: interaction.type,
+      data:
+        interaction.type === 'form_submitted'
+          ? interaction.data
+          : { approvalRequestId: interaction.approvalRequestId },
       receivedAt,
     };
   }
@@ -385,6 +394,23 @@ export function buildAiResumedSnapshot(params: {
 
 /** AI 대화 노드가 다음 입력을 기다릴 때 출력 봉투의 `status` 값. */
 const AI_WAITING_OUTPUT_STATUS = 'waiting_for_input';
+
+/** 재생할 턴의 입력을 재개 job 이 싣는 모양으로 바꾼다. */
+export function crashedTurnPayloadOf(
+  interaction: AiResumeInteraction,
+): ContinuationPayload {
+  switch (interaction.type) {
+    case 'message_received':
+      return { type: 'ai_message', message: interaction.content };
+    case 'form_submitted':
+      return { type: 'form_submitted', formData: interaction.data };
+    case 'approval_decided':
+      return {
+        type: 'sop_approval',
+        approvalRequestId: interaction.approvalRequestId,
+      };
+  }
+}
 
 /** {@link readCrashedAiTurn} 결과. */
 export interface CrashedAiTurn {
@@ -435,6 +461,14 @@ export function readCrashedAiTurn(outputData: unknown): CrashedAiTurn | null {
     }
   } else if (raw?.type === 'form_submitted' && data) {
     interaction = { type: 'form_submitted', data };
+  } else if (
+    raw?.type === 'approval_decided' &&
+    typeof data?.approvalRequestId === 'string'
+  ) {
+    interaction = {
+      type: 'approval_decided',
+      approvalRequestId: data.approvalRequestId,
+    };
   } else {
     return null;
   }

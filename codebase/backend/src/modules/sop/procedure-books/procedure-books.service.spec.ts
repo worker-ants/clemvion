@@ -18,6 +18,7 @@ import {
   PROCEDURE_BOOK_IN_USE,
   PROCEDURE_BOOK_REVISION_CONFLICT,
 } from '../book';
+import { PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN } from '../book/procedure-book-errors';
 import { findProcedureBookTemplate } from '../templates/procedure-book-templates';
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
@@ -105,6 +106,7 @@ describe('ProcedureBooksService', () => {
   let manager: {
     getRepository: jest.Mock;
     delete: jest.Mock;
+    query: jest.Mock;
   };
   let lockedBookQb: ReturnType<typeof queryBuilderMock>;
   let usageQb: ReturnType<typeof queryBuilderMock>;
@@ -147,6 +149,8 @@ describe('ProcedureBooksService', () => {
         throw new Error('unexpected repository');
       }),
       delete: jest.fn(async () => ({ affected: 1 })),
+      // 남은 고객 요청 승인의 수
+      query: jest.fn(async () => [{ count: 0 }]),
     };
     dataSource = {
       transaction: jest.fn(
@@ -520,6 +524,43 @@ describe('ProcedureBooksService', () => {
         },
       });
       expect(manager.delete).not.toHaveBeenCalled();
+    });
+
+    it('기다리는 고객 요청 승인이 있으면 409 와 그 수로 거절하고 지우지 않는다', async () => {
+      manager.query.mockResolvedValue([{ count: 2 }]);
+
+      const error = await service.remove(BOOK, WS).catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect(exceptionBody(error)).toMatchObject({
+        code: PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN,
+        details: { openApprovalRequests: 2 },
+      });
+      expect(manager.query).toHaveBeenCalledWith(expect.any(String), [
+        BOOK,
+        WS,
+      ]);
+      expect(manager.delete).not.toHaveBeenCalled();
+    });
+
+    it('사용처와 기다리는 승인이 모두 있으면 사용처로 먼저 거절한다', async () => {
+      manager.query.mockResolvedValue([{ count: 2 }]);
+      usageQb = queryBuilderMock({
+        getRawMany: [
+          {
+            workflow_id: 'wf-a',
+            workflow_name: '주문 문의',
+            node_id: 'n-1',
+            node_label: 'SOP 1',
+          },
+        ],
+      });
+
+      const error = await service.remove(BOOK, WS).catch((err: unknown) => err);
+
+      expect(exceptionBody(error)).toMatchObject({
+        code: PROCEDURE_BOOK_IN_USE,
+      });
     });
 
     it('사용처 조회는 같은 워크스페이스의 sop_agent 노드를 config 포함 조건(GIN 인덱스)으로 찾는다', async () => {

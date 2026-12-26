@@ -11,6 +11,7 @@ import { FormInteractionService } from './form-interaction.service';
 import { ButtonInteractionService } from './button-interaction.service';
 import { RetryTurnService } from './retry-turn.service';
 import { ENGINE_DRIVER } from './engine-driver.interface';
+import { SopApprovalNotifier } from '../sop/approval/sop-approval-notifier';
 import { ExecutionContextService } from './context/execution-context.service';
 import { ErrorPolicyHandler } from './error/error-policy.handler';
 import { ExpressionResolverService } from './expression/expression-resolver.service';
@@ -145,6 +146,10 @@ describe('NF-OB-07 BusinessMetrics 동작 — emitTerminalExecutionMetrics / rec
         // 생성자가 forwardRef(() => RetryTurnService) 로 의존).
         RetryTurnService,
         { provide: ENGINE_DRIVER, useExisting: ExecutionEngineService },
+        {
+          provide: SopApprovalNotifier,
+          useValue: { notifyCreated: jest.fn().mockResolvedValue(undefined) },
+        },
         { provide: BusinessMetricsService, useValue: mockBizMetrics },
         ExecutionEventEmitter,
         GraphTraversalService,

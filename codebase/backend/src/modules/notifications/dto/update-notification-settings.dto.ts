@@ -15,6 +15,7 @@ import { IsOptionalNonNull } from '../../../common/utils/optional-non-null';
  * - `executionFailedEmail`/`scheduleFailedEmail`: **opt-out** (기본 on).
  * - `*InApp` 세 키: **opt-out** (기본 on). 인앱과 이메일을 둘 다 끄면 그 유형은 보내지 않는다.
  * - `dailyDigestEmail`: **opt-in** (기본 off). 하루치 실패 알림을 매일 한 통으로 모아 보낸다.
+ * - `sopApprovalRequestedEmail`: **opt-in** (기본 off). 이 유형에는 인앱 키가 없다.
  *
  * `null` 은 400 이다. `true` · `false` 로 값을 정할 수 있어 null 에 따로 줄 뜻이 없고, 받으면
  * null 이 저장된 뒤 읽을 때 기본값으로 바뀐다.
@@ -75,4 +76,12 @@ export class UpdateNotificationSettingsDto {
   @IsOptionalNonNull()
   @IsBoolean()
   dailyDigestEmail?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      '고객 요청 승인 이메일 수신 (opt-in, 기본 꺼짐). 인앱 알림은 이 값과 관계없이 늘 보낸다. 생략하면 값을 유지하고 null 은 400 으로 거부한다.',
+  })
+  @IsOptionalNonNull()
+  @IsBoolean()
+  sopApprovalRequestedEmail?: boolean;
 }

@@ -2,19 +2,19 @@
 id: "CLE-OBS-STATUS"
 title: "시스템 상태"
 type: "feature"
-version: 9
+version: 11
 status: "approved"
 requirements: ["REQ-SYSSTAT-001", "REQ-SYSSTAT-002", "REQ-SYSSTAT-003", "REQ-SYSSTAT-004", "REQ-SYSSTAT-005", "REQ-SYSSTAT-006", "REQ-SYSSTAT-007", "REQ-SYSSTAT-008", "REQ-SYSSTAT-009", "REQ-SYSSTAT-010", "REQ-SYSSTAT-011", "REQ-SYSSTAT-012", "REQ-SYSSTAT-013", "REQ-SYSSTAT-014", "REQ-SYSSTAT-015", "REQ-SYSSTAT-016", "REQ-SYSSTAT-017", "REQ-SYSSTAT-018", "REQ-SYSSTAT-019", "REQ-SYSSTAT-020", "REQ-SYSSTAT-021", "REQ-SYSSTAT-022", "REQ-SYSSTAT-023", "REQ-SYSSTAT-024", "REQ-SYSSTAT-025"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "37dc2e349e381fa9c28e881dc36d756e65b6349155c19f151ff23dc317d6a573"
-read_as: "approved"
-task: null
+content_hash: "c85c9b25645a7dea0c51c7742491cc8aa857885967036c4a38a1aa61208e4b46"
+read_as: "approved_fallback"
+task: "CLE-T-9DF775"
 source_paths: ["spec/2-navigation/15-system-status.md", "spec/2-navigation/_product-overview.md", "spec/5-system/16-system-status-api.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "e096fb0012032fb54cac57ef8ba8291df63fbe507254e83b2065001568d0d80f"
-etag: "sha256-b8226c4897d64879ce801e87cec711978f2f6a4b892f40541748761a0d3d5612"
+mirror_sha256: "5b3ef81c8745a83910564cb44d922fcc749fdffcdb63c327f3d8cf256b580e45"
+etag: "sha256-0f9ad9f8ba0197c3e0f8e4329a8589d2bdafa504fd95e16b90989d9b0cebb138"
 ---
 > 구현 상태: 부분 구현(`agent-memory-extraction` 모니터링 미등재) · 원문: `spec/2-navigation/15-system-status.md`, `spec/5-system/16-system-status-api.md`, `spec/2-navigation/_product-overview.md` (§3.9), `spec/data-flow/9-observability.md` (§1.4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -112,7 +112,7 @@ etag: "sha256-b8226c4897d64879ce801e87cec711978f2f6a4b892f40541748761a0d3d5612"
 | --- | --- | --- | --- |
 | `execution-run` | execution | 1 (env `EXECUTION_RUN_WORKER_CONCURRENCY`) | 시작 큐. 몰려 들어올 때 `waiting>0 && active===0` 로 잠깐 `down` 오탐이 날 수 있다 |
 | `background-execution` | execution | 1 | Background 본문 실행 |
-| `execution-continuation` | execution | 1 (env `CONTINUATION_WORKER_CONCURRENCY`) | 사용자 입력 뒤 이어서 실행 |
+| `execution-continuation` | execution | 1 (env `CONTINUATION_WORKER_CONCURRENCY`) | 사용자 입력이나 SOP 승인 요청의 결정 뒤 이어서 실행 |
 | `sop-scenario-run` | execution | 2 | 절차집 [시나리오 실행](../CLE-SOP/CLE-SOP-SCENARIO.md#시나리오-실행). 워크플로우 실행은 아니지만 `system` 그룹에 두면 카드에 "정기 작업" 라벨이 붙는다 |
 | `sop-authoring-run` | execution | 2 | 절차집 [작성 실행](../CLE-SOP/CLE-SOP-AUTHOR.md#작성-실행). 그룹을 고른 이유는 위와 같다 |
 | `document-embedding` | knowledge-base | 3 | 문서 임베딩 |
@@ -129,6 +129,7 @@ etag: "sha256-b8226c4897d64879ce801e87cec711978f2f6a4b892f40541748761a0d3d5612"
 | `notification-secret-rotator` | system | 1 | 정기 작업 |
 | `terminal-revoke-reconcile` | system | 1 | 정기 작업(1분). 외부 서비스 호출이 아니라 내부 정합을 맞추는 작업이라 `system` 그룹이다 |
 | `webchat-idle-reaper` | system | 1 | 정기 작업(1분). 버려진 위젯 세션을 거두는 마지막 안전장치라 `system` 그룹이다 |
+| `sop-approval-reconcile` | system | 1 | 정기 작업(1분). [승인 요청 정리](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#정리-작업) |
 | `chat-channel-token-rotator` | system | 1 | 정기 작업 |
 | `integration-expiry-scanner` | system | 1 | 정기 작업. 반복 작업 4종이다: 매일 `0 0 * * *` UTC 3종(`connected-expiry`·`pending-install-ttl`·`usage-log-prune`)과 6시간마다 `0 */6 * * *` UTC 1종(`cafe24-background-refresh`). 각 작업이 하는 일은 [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md) 이 정한다 |
 | `alerts-evaluator` | system | 1 | 정기 작업(5분). 알림 규칙 평가([알림](CLE-OBS-NOTIFY.md)) |
@@ -251,7 +252,7 @@ flowchart LR
 
 ### 통계 화면과 공유하는 것과 다른 것
 
-레이아웃 골격, JWT 인증, 응답 봉투 `{data}` 를 꺼내는 유틸, shadcn/ui 컴포넌트, React Query 사용은 [통계](CLE-OBS-STATS.md) 화면을 그대로 따른다. 다른 것은 둘이다. 첫째는 갱신 방식이다. 통계는 수동이나 필터 변경으로 다시 불러오지만 이 화면은 "지금 정상인가" 를 보여 주는 상태 화면이라 5초 자동 폴링을 둔다. 에러 상태에서는 폴링을 멈춘다. 인증 만료(401)나 서버 에러(5xx)가 이어질 때 5초마다 같은 실패 요청으로 서버 로그를 채우지 않으려는 것이다. 대가로 장애가 풀려도 화면이 스스로 돌아오지 않고 사용자가 재시도나 "새로고침" 을 눌러야 한다. 정상 응답이 오는 동안의 자동 갱신은 그대로다. 둘째는 로딩과 에러 처리다. [통계](CLE-OBS-STATS.md) 에는 따로 정한 로딩 · 에러 규칙이 없다. 그래서 스켈레톤만 레이아웃 공통 규칙을 따르고 에러 안내와 재시도는 이 화면이 정한다.
+레이아웃 골격, JWT 인증, 응답 봉투 `{data}` 를 꺼내는 유틸, shadcn/ui 컴포넌트, React Query 사용은 [통계](CLE-OBS-STATS.md) 화면을 그대로 따른다. 다른 것은 둘이다. 첫째는 갱신 방식이다. 통계는 수동이나 필터 변경으로 다시 불러오지만 이 화면은 "지금 정상인가" 를 보여 주는 상태 화면이라 5초 자동 폴링을 둔다. 에러 상태에서는 폴링을 멈춘다. 인증 만료(401)나 서버 에러(5xx)가 이어질 때 5초마다 같은 실패 요청으로 서버 로그를 채우지 않으려는 것이다. 대가로 장애가 풀려도 화면이 스스로 돌아오지 않고 사용자가 재시도나 "새로고침" 을 눌러야 한다. 둘째는 로딩과 에러 처리다. [통계](CLE-OBS-STATS.md) 에는 따로 정한 로딩 · 에러 규칙이 없어 [로딩과 에러](#로딩과-에러) 의 규칙을 둔다.
 
 ### 개별 job 을 보여 주지 않는다
 
@@ -295,7 +296,7 @@ BullMQ 5 에서 일시 정지된 채 올라온 큐의 job 은 옛 `paused` 목�
 
 ### 잘못된 환경 변수는 기본값으로 대신한다
 
-임계값 · 윈도우 · 스캔 상한 환경 변수에 음수, 0, 숫자가 아닌 값이 들어오면 표의 기본값을 쓴다. 2026-10-08 의 코드는 음수 임계값을 그대로 써서 모든 큐가 `degraded` 가 됐고 윈도우와 스캔 상한은 음수를 1 로 올렸다. 스펙을 «최소 1» 로 고치는 안과 코드를 이 규칙에 맞추는 안 가운데 사람이 뒤의 것을 골랐다. 앞의 안은 잘못된 설정에 기본값 대신 1 을 쓰게 된다. 2026-10-08 에 코드를 이 규칙에 맞췄다.
+임계값 · 윈도우 · 스캔 상한 환경 변수에 음수, 0, 숫자가 아닌 값이 들어오면 표의 기본값을 쓴다. 2026-10-08 의 코드는 음수 임계값을 그대로 써서 모든 큐가 `degraded` 가 됐고 윈도우와 스캔 상한은 음수를 1 로 올렸다. 스펙을 «최소 1» 로 고치는 안과 코드를 이 규칙에 맞추는 안 가운데 사람이 뒤의 것을 골랐다. 앞의 안은 잘못된 설정에 기본값 대신 1 을 쓰게 된다.
 
 무한대도 잘못된 값으로 본다. `Infinity` 는 JSON 에서 `null` 이 되어 `failedWindowMinutes` 의 "최근 N분" 라벨이 깨지고, 임계값이면 판정이 꺼지며, 스캔 상한이면 실패 집합을 끝까지 훑는다. 이 스펙은 판정을 끄거나 상한을 푸는 해제 값을 정하지 않았다. [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) 의 `EXECUTION_MAX_ACTIVE_RUNNING_MS` 가 `0` 을 무제한으로 받는 것과 다르다. 큰 유한값은 막지 않으므로 이 규칙이 「[실패 지표를 최근 윈도우와 누적 보관으로 나눈다](#실패-지표를-최근-윈도우와-누적-보관으로-나눈다)」 의 비용 상한을 보장하지는 않는다. 스캔 상한의 크기는 운영자가 정한다. 스캔 상한은 `getFailed()` 의 index 로 쓰는 개수라서 정수가 아닌 값도 잘못된 값으로 본다.
 

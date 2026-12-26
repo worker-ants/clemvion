@@ -95,6 +95,29 @@ describe('readSopCards · readSopChoices (wire 파싱)', () => {
     ]);
   });
 
+  // 승인을 기다리는 카드는 취소만 받는다(CLE-NODE-SOP-CARD 「확인 카드」).
+  it('allowedDecisions 는 채널에 버튼이 있는 확정 · 취소만 남긴다', () => {
+    const read = (extra: Record<string, unknown>) =>
+      readSopCards({ pendingConfirmations: [cardRaw(extra)] })[0]
+        .allowedDecisions;
+    expect(read({})).toEqual(['confirm', 'cancel']);
+    expect(read({ allowedDecisions: ['cancel'] })).toEqual(['cancel']);
+    expect(read({ allowedDecisions: ['cancel', 'modify', 'confirm'] })).toEqual(
+      ['confirm', 'cancel'],
+    );
+    expect(read({ allowedDecisions: ['modify'] })).toEqual([]);
+  });
+
+  it('allowedDecisions 의 모르는 값은 버리고, 남는 값이 없으면 필드가 없는 카드로 본다', () => {
+    const read = (allowedDecisions: unknown) =>
+      readSopCards({ pendingConfirmations: [cardRaw({ allowedDecisions })] })[0]
+        .allowedDecisions;
+    expect(read(['cancel', 'postpone', 1, null])).toEqual(['cancel']);
+    for (const broken of [[], ['postpone'], 'cancel', null, { 0: 'cancel' }]) {
+      expect(read(broken)).toEqual(['confirm', 'cancel']);
+    }
+  });
+
   it('공백뿐인 요약은 없는 요약으로 본다', () => {
     expect(
       readSopCards({ pendingConfirmations: [cardRaw({ summary: '  ' })] })[0]
@@ -299,6 +322,7 @@ describe('카드 문구', () => {
         needsCheck: false,
       },
     ],
+    allowedDecisions: ['confirm', 'cancel'],
   };
   const escape = (t: string) => t.replace(/</g, '&lt;');
 
@@ -462,6 +486,51 @@ describe('renderSopPrompts', () => {
       out[0].body.text.endsWith('\n\n이 채널에서는 확정할 수 없습니다.'),
     ).toBe(true);
   });
+
+  it('취소만 받는 승인 수준 카드는 취소 버튼만 달고 승인 안내를 붙이지 않는다', () => {
+    const out = renderSopPrompts(
+      'sop_confirmation',
+      {
+        pendingConfirmations: [
+          cardRaw({ level: 'approve', allowedDecisions: ['cancel'] }),
+        ],
+      },
+      {},
+      testOptions(),
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0].body).toEqual({
+      kind: 'buttons',
+      text: '주문 취소\n\n주문 1001 을 취소합니다.\n\n주문 번호: 1001',
+      buttons: [
+        {
+          id: 'sc:x:3:case_0001:act-01',
+          label: '취소',
+          type: 'callback',
+          style: 'none',
+        },
+      ],
+    });
+  });
+
+  it.each([
+    ['콜백 데이터가 한도를 넘는', { caseId: 'c'.repeat(60) }, ['cancel']],
+    ['채널에 버튼이 없는 응답만 받는', {}, ['modify']],
+  ])(
+    '%s 카드는 버튼 없이 sopConfirmUnavailable 을 붙인다',
+    (_name, extra, allowedDecisions) => {
+      const out = renderSopPrompts(
+        'sop_confirmation',
+        { pendingConfirmations: [cardRaw({ ...extra, allowedDecisions })] },
+        {},
+        testOptions(),
+      );
+      expect(out).toHaveLength(1);
+      const body = out[0].body;
+      if (body.kind !== 'text') throw new Error(`unexpected ${body.kind}`);
+      expect(body.text.endsWith(`\n\n${KO.sopConfirmUnavailable}`)).toBe(true);
+    },
+  );
 
   it('선택지는 요청 건마다 sopChoicePrompt 와 후보 버튼(sp:) 메시지 하나다', () => {
     const out = renderSopPrompts(

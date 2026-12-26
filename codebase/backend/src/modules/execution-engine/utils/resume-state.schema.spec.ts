@@ -121,6 +121,16 @@ describe('resume-state.schema', () => {
       expect(retryStateSchema.safeParse(retry).success).toBe(true);
     });
 
+    it('담당자의 결정 턴과 실패한 행의 ID 를 허용한다', () => {
+      const retry = {
+        messages: [],
+        turnCount: 1,
+        approval: { approvalRequestId: 'apr-1' },
+        retriedNodeExecutionId: 'ne-failed',
+      };
+      expect(retryStateSchema.parse(retry)).toEqual(retry);
+    });
+
     it('모든 필드 optional — DB 방어적 읽기 (부분 손상 허용)', () => {
       expect(retryStateSchema.safeParse({}).success).toBe(true);
       expect(

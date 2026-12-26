@@ -2,19 +2,19 @@
 id: "CLE-EIA-DATA-TOKEN"
 title: "EIA 데이터와 흐름 — 토큰 발급과 인바운드 명령"
 type: "design"
-version: 4
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-DATA"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-DATA"]
 area: "CLE-IX"
-content_hash: "f7e555d81438127630a9928711d5c7a1d5b99cc67cfb4bf6e1ac0d0651a79483"
+content_hash: "a5098928a67a462b791d0790a7ed76787809a2b2147a2678bf1153e567480688"
 read_as: "approved_fallback"
-task: "CLE-T-18C572"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "4cc1174e513660d6193df0023a4ab0dee16227c263ba810235af207ee48ab185"
-etag: "sha256-e6f852f5d16fdfb70e4cf80f77b4822c149ea984683d01f3d36087a4fbce9f65"
+mirror_sha256: "68361dd231841711f87412dde18490fec2b45ce96876bb70074a60ee320112fe"
+etag: "sha256-4054164ede3706bc93a9035d58d8fc5424647404067ab47c828156d5207dc869"
 ---
 ## 개요
 
@@ -123,7 +123,7 @@ stateDiagram-v2
 - 검증 실패 사유는 401 코드로 이렇게 바뀐다(`interaction.guard.ts`). `expired` → `TOKEN_EXPIRED`, `blacklisted` → `TOKEN_REVOKED`, `scope_mismatch` → `TOKEN_SCOPE_MISMATCH`, `audience_mismatch` → `TOKEN_AUDIENCE_MISMATCH`, 그 밖 → `TOKEN_INVALID`.
 - 종료 폐기는 최소 한 번이다. 즉시 경로(`NotificationFanout` 의 종료 이벤트 구독)가 프로세스 재시작·장애로 빠지면 `terminal-revoke-reconcile` 정리 작업(분 단위)이 종료된 실행에 남은 실행 토큰을 정리한다. 그래서 누락 때 최악의 폐기 지연은 토큰 수명(1시간)에서 1분 이하로 줄어든다([External Interaction API](CLE-EIA.md)).
 - 다만 Redis(블랙리스트 SET·BullMQ) 전면 장애 중에는 두 경로 모두 fail-open 이라 다음 회차나 복구 시점까지 폐기가 늦어진다. 블랙리스트 조회도 fail-open 이므로 그 창에서 토큰이 통과할 수 있다. 새 요청에 대한 최종 안전망은 만료다(보안 trade-off 는 `interaction-token.service.ts` 클래스 주석).
-- 실행 단위 토큰으로 연 SSE 스트림은 토큰이 스트림 도중 만료되거나 갱신돼도 닫지 않고 그 실행의 종료 이벤트까지 이어진다. 공개 웹훅(`auth_config_id IS NULL`)이 시작한 입력 대기 실행은 토큰 만료 뒤 유예 시간이 지나면 웹채팅 위젯 유휴 실행 회수(`webchat-idle-reaper`)가 취소해 종료 이벤트로 스트림도 닫힌다. 인증 설정이 연결된 웹훅이 시작한 입력 대기 실행은 기한 없이 멈춰 있을 수 있어 그 스트림에는 상한이 없다. 이 틈은 받아들인 잔여 위험이다(2026-10-17). 대응은 실행 취소(`execution.cancelled` 로 스트림이 닫힘)다. 이유와 기각한 대안은 [재검토에서 갈린 EIA 동작을 정한다](CLE-EIA-DATA.md#재검토에서-갈린-eia-동작을-정한다) 에 있다.
+- 실행 단위 토큰으로 연 SSE 스트림은 토큰이 스트림 도중 만료되거나 갱신돼도 닫지 않고 그 실행의 종료 이벤트까지 이어진다. 공개 웹훅(`auth_config_id IS NULL`)이 시작한 입력 대기 실행은 토큰 만료 뒤 유예 시간이 지나면 웹채팅 위젯 유휴 실행 회수(`webchat-idle-reaper`)가 취소해 종료 이벤트로 스트림도 닫힌다. 담당자의 승인을 기다리는 실행은 회수하지 않으므로 그동안 스트림도 닫히지 않는다([SOP 승인 요청 「실행 유지」](../CLE-SOP/CLE-SOP-APPROVAL.md#실행-유지)). 인증 설정이 연결된 웹훅이 시작한 입력 대기 실행은 기한 없이 멈춰 있을 수 있어 그 스트림에는 상한이 없다. 이 틈은 받아들인 잔여 위험이다(2026-10-17). 대응은 실행 취소(`execution.cancelled` 로 스트림이 닫힘)다. 이유와 기각한 대안은 [재검토에서 갈린 EIA 동작을 정한다](CLE-EIA-DATA.md#재검토에서-갈린-eia-동작을-정한다) 에 있다.
 
 ### 트리거 단위 토큰
 

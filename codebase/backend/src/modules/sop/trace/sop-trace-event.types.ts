@@ -2,7 +2,7 @@
  * SOP 추적 이벤트의 종류별 `data` 와 저장 형식.
  * 정본은 NERV `CLE-SOP-EVAL-TRACE` 「공통 필드」 「이벤트 종류와 필드」 「저장 테이블」이다.
  *
- * runner 는 22종을 추적 포트(`SopTracePort`)로 내고, 노드가 끝날 때의 `node_end` 는 노드가 수집기에 더한다.
+ * runner 는 23종을 추적 포트(`SopTracePort`)로 내고, 노드가 끝날 때의 `node_end` 는 노드가 수집기에 더한다.
  * runner 의 `SopTraceRecorder.emit` 은 종류별 `data` 를 아래 타입(`SopTraceDataMap`)으로 컴파일 때 맞춘다. 포트로 나가는
  * `data` 는 `Record<string, unknown>` 이라 저장 · 조회 쪽도 이 모양으로 읽는다.
  * 값이 없는 필드는 싣지 않으므로 대부분 선택 필드다.
@@ -11,13 +11,18 @@ import type {
   SopToolCallRecord,
   SopTraceEventType,
 } from '../runner/sop-runner.ports';
+import type {
+  SopApprovalCloseReason,
+  SopApprovalResult,
+  SopApprovalStatus,
+} from '../runner/sop-runner.types';
 
 /** 노드가 끝날 때 남기는 이벤트. runner 는 내지 않는다. */
 export type SopNodeEndEventType = 'node_end';
 
 export type SopTraceKind = SopTraceEventType | SopNodeEndEventType;
 
-/** 이벤트 종류 23개. `type` 컬럼(VARCHAR(32))에 들어가는 값이다. */
+/** 이벤트 종류 24개. `type` 컬럼(VARCHAR(32))에 들어가는 값이다. */
 export const SOP_TRACE_KINDS = [
   'turn_start',
   'version',
@@ -31,6 +36,7 @@ export const SOP_TRACE_KINDS = [
   'validation',
   'automation',
   'confirm',
+  'approval',
   'lock',
   'tool_call',
   'llm',
@@ -81,7 +87,13 @@ export type SopTraceTurnInput =
        */
       changes?: Record<string, unknown>;
     }
-  | { kind: 'choice'; caseId: string; procedureId: string };
+  | { kind: 'choice'; caseId: string; procedureId: string }
+  | {
+      /** 담당자가 적은 고객 안내는 싣지 않는다. */
+      kind: 'approval';
+      approvalRequestId: string;
+      decision: 'approved' | 'rejected' | 'expired';
+    };
 
 export interface SopTraceTurnStartData {
   input: SopTraceTurnInput;
@@ -201,6 +213,17 @@ export interface SopTraceConfirmData {
   state: 'requested' | 'confirmed' | 'cancelled' | 'modified' | 'stale';
 }
 
+/**
+ * `approval`. 승인 요청을 만들거나 닫거나 결정을 반영한 턴의 끝에 요청마다 하나 남는다. 메모 · 고객 안내 · action 의 값은
+ * 싣지 않는다.
+ */
+export interface SopTraceApprovalData {
+  approvalRequestId: string;
+  status: SopApprovalStatus;
+  closeReason?: SopApprovalCloseReason;
+  result?: SopApprovalResult;
+}
+
 export interface SopTraceLockData {
   op: 'acquire' | 'wait' | 'release';
   key: { classId: string; value: string };
@@ -258,6 +281,7 @@ export type SopTraceCaseStatus =
   | 'asking'
   | 'awaiting_choice'
   | 'awaiting_confirm'
+  | 'awaiting_approval'
   | 'blocked_on_lock'
   | 'idle'
   | 'done'
@@ -344,6 +368,7 @@ export interface SopTraceDataMap {
   validation: SopTraceValidationData;
   automation: SopTraceAutomationData;
   confirm: SopTraceConfirmData;
+  approval: SopTraceApprovalData;
   lock: SopTraceLockData;
   tool_call: SopTraceToolCallData;
   llm: SopTraceLlmData;
@@ -357,7 +382,7 @@ export interface SopTraceDataMap {
   node_end: SopTraceNodeEndData;
 }
 
-// data 타입이 23종을 빠짐없이 덮는지 컴파일 때 확인한다.
+// data 타입이 24종을 빠짐없이 덮는지 컴파일 때 확인한다.
 const _dataMapCoversKinds: Exclude<
   SopTraceKind,
   keyof SopTraceDataMap

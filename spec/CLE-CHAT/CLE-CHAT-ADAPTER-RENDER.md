@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER-RENDER"
 title: "채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-ADAPTER"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-ADAPTER"]
 area: "CLE-CHAT"
-content_hash: "9732e1af4e2b66c676ab6f668b2fa07d5dbdb814c54f65423ec104ceff025c45"
+content_hash: "d5459adbeab08c0df3a8a243e9d6e80b0cf42967d1c8873abc1c67d87c588f2a"
 read_as: "approved_fallback"
-task: "CLE-T-JMMXYP"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "341d76c469e2d5a6a17f3676e20524f9422e12762b023297346a1cc07fa21bd2"
-etag: "sha256-2863d66ac38f6fe104047914f27aa03bf54d5f2760242f340e5adf7deb23433b"
+mirror_sha256: "a8ca17b214349c61c52bef7c23e377bf3e452f5630a25cbc15fb445985fbbead"
+etag: "sha256-2a41dc53d2c2732a78b62f05d1a3d9209402ae7ea1645bb503fe4564b69c9a70"
 ---
 ## 개요
 
@@ -30,7 +30,7 @@ etag: "sha256-2863d66ac38f6fe104047914f27aa03bf54d5f2760242f340e5adf7deb23433b"
 | `execution.waiting_for_input`(buttons) | `buttonConfig.buttons[]`, `buttonConfig.nodeOutput` | `buttons` 1건. 노드가 시각형(carousel·table·chart)이면 그 앞에 시각 메시지를 붙인다. `uiMapping.visualNode`(`text`·`photo`·`auto`, 기본 `auto`)에 따라 나누고, 1차 범위는 프로바이더별 텍스트 fallback, 후속 범위는 SSR PNG 다. 1차 범위에서 `photo` 를 고르면 텍스트로 대신 보내고 warning 로그를 남기며 채널 건강도는 바꾸지 않는다. 버튼 달린 Template 의 처리는 [미결 사항](CLE-CHAT-ADAPTER.md#미결-사항) 참조 |
 | `execution.waiting_for_input`(ai_conversation) | `conversationConfig.pendingChoices?` | `pendingChoices` 가 없으면 빈 배열(R-CCA-6). 있으면 요청 건마다 `buttons` 1건([선택지](CLE-CHAT-ADAPTER.md#선택지)) |
 | `execution.waiting_for_input`(ai_form_render) | 없음 | `ai_conversation` 과 같이 빈 배열. 채팅 채널의 인라인 폼 처리는 후속 범위다 |
-| `execution.waiting_for_input`(sop_confirmation) | `conversationConfig.{pendingConfirmations[], pendingChoices?}` | 카드마다 `buttons` 1건(카드 문구와 확정 · 취소 버튼. [확인 카드](CLE-CHAT-ADAPTER.md#확인-카드)). 카드 뒤의 `pendingChoices` 는 `ai_conversation` 행과 같다 |
+| `execution.waiting_for_input`(sop_confirmation) | `conversationConfig.{pendingConfirmations[], pendingChoices?}` | 카드마다 `buttons` 1건(카드 문구와 확정 · 취소 가운데 카드가 받는 버튼. [확인 카드](CLE-CHAT-ADAPTER.md#확인-카드)). 카드 뒤의 `pendingChoices` 는 `ai_conversation` 행과 같다 |
 | `execution.ai_message` | `message`(필수), `presentations?[]` | `text` 1건 이상(나눠 보낼 수 있다). `presentations` 가 있으면 표시물마다 1차 범위의 텍스트 fallback 으로 렌더해 텍스트 뒤에 하나씩 `await` 하며 보낸다(`Promise.all` 금지, rate limit 과 표시 순서). 표시 전용 네 가지(`carousel`·`table`·`chart`·`template`)는 시각형 fallback 을 다시 쓴다. `render_form`(`type === 'form'`)은 필드 목록과 답변 안내를 담은 1차 범위의 임시 텍스트다(R-CCA-13). `message` 와 `template` 표시물은 [멘션 무력화](#멘션-무력화) 규칙으로 보낸다. 기준은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 와 [EIA 알림 웹훅](../CLE-IX/CLE-EIA-NOTIFY.md) |
 | `execution.completed` | 없음(`status` 만) | `text` 1건. `languageHints.executionCompleted` |
 | `execution.failed` | `error.code`, `error.details.statusCode`(다른 필드 금지) | `text` 1건. [실행 실패 안내 분류](#실행-실패-안내-분류) 결과로 문구를 채운다. 시스템 의무는 [채팅 채널](CLE-CHAT-CORE.md) 이 정한다 |

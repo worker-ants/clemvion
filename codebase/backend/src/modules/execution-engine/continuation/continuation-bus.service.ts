@@ -33,6 +33,7 @@ export type ContinuationType =
   | 'button_click'
   | 'ai_message'
   | 'ai_end_conversation'
+  | 'sop_approval'
   | 'retry_last_turn';
 
 export type ContinuationMessage = {

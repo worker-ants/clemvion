@@ -12,7 +12,8 @@ export type NotificationType =
   | "execution_failed"
   | "background_failed"
   | "schedule_failed"
-  | "team_invite";
+  | "team_invite"
+  | "sop_approval_requested";
 
 /**
  * 알림 목록 항목의 최소 공통 인터페이스.
@@ -23,4 +24,6 @@ export interface NotificationLite {
   type?: NotificationType | string;
   resourceType?: string | null;
   resourceId?: string | null;
+  /** `sop_approval_requested` 알림이 가리키는 승인 요청. 다른 유형에서는 비어 있다. */
+  approvalRequestId?: string | null;
 }

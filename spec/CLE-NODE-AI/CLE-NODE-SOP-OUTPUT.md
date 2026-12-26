@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT"
 title: "SOP 에이전트 노드 — 출력과 절차 추적"
 type: "design"
-version: 13
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "cafd78d096b10dff41713f2a3c20fb18fd2224b8c48c9b006609f9373a87d901"
+content_hash: "456735ba99681d5bac7a53560d81d86e7765a36fdb2f30c017dad2e9cadc62c2"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "7309cd1fabfce106f633b320e8b9869a0952eca613fa0b67701f82aad4713823"
-etag: "sha256-061dc2acbbbd7c5bd87f22a80c85ec50fcabf091201c67254532b8b4a9de21c6"
+mirror_sha256: "1f3926e5409d5aa61fb5961150af1b88001e3a8bfcb299a4af0f84752ca4cb72"
+etag: "sha256-6200d559e0112982a61fa24e416af9a1862d59bbdfbfcea41d96db5088c03aba"
 ---
 ## 개요
 
@@ -38,6 +38,7 @@ etag: "sha256-061dc2acbbbd7c5bd87f22a80c85ec50fcabf091201c67254532b8b4a9de21c6"
 | 취소 | 출력 없음. 노드 실행이 `cancelled` | 없음 | 없음 |
 | 재개 정리 | 노드 출력 없음. 엔진이 노드 실행을 `failed` 로 정리한다 | 없음 | 없음 |
 
+- 승인 대기도 「확인 카드 대기」 행의 모양이다([SOP 승인 요청 「고객에게 보이는 것」](../CLE-SOP/CLE-SOP-APPROVAL.md#고객에게-보이는-것)).
 - 「에러」 행은 출력의 모양이다. 첫 진입 확인 실패와 재개 턴 에러가 모두 이 모양으로 나간다. 노드 실행은 두 경우 모두 엔진이 `failed` 로 마감하고 그 출력을 `execution.node.failed` 에 싣는다. 그 뒤의 진행만 다르다.
 - 첫 진입 확인 실패는 대화가 시작되기 전이라 `result` 에 빈 요청 건 목록과 `turnCount: 0` 을 싣는다. 이 실행에서 이 노드가 앞서 이어받은 고객 메시지가 있으면 `carriedMessage` 도 싣는다. 나머지 필드는 싣지 않는다. 대기에 들어가기 전이므로 일반 노드의 `error` 포트 규칙을 따른다. 연결선이 있으면 다음 노드로 가고 없으면 워크플로우를 멈춘다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)).
 - 재개 턴 에러는 AI 에이전트 멀티턴과 같이 실행을 바로 `failed` 로 끝낸다. `error` 포트에 연결선이 있어도 다음 노드는 돌지 않는다. 마지막 턴 재시도는 이렇게 실패한 실행에서 시작한다([AI 에이전트 노드 출력 — 멀티턴](CLE-NODE-AGENT-OUTPUT-MULTI.md#멀티턴-에러-error)).
@@ -66,6 +67,9 @@ etag: "sha256-061dc2acbbbd7c5bd87f22a80c85ec50fcabf091201c67254532b8b4a9de21c6"
 | `config.toolTimeoutSec` | number | 핸들러가 기본값 30 을 채운다 |
 | `config.outOfScopePort?` | boolean | 설정하지 않으면 꺼진 것과 같다 |
 | `config.carryOverMessage?` | boolean | 설정하지 않으면 꺼진 것과 같다 |
+| `config.approvalAction?` | string | 설정하지 않으면 `handoff` 와 같다([SOP 승인 요청 「노드 설정」](../CLE-SOP/CLE-SOP-APPROVAL.md#노드-설정)) |
+| `config.approvalTimeoutHours?` | number | 설정하지 않으면 24 와 같다 |
+| `config.approverRole?` | string | 설정하지 않으면 `editor` 와 같다 |
 
 - 통합 ID 와 워크플로우 ID 는 설정 에코에만 있고 `output` 에는 싣지 않는다([Principle 1.1](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-11-설정과-출력-값은-겹치지-않는다)). 자격 증명은 어디에도 싣지 않는다.
 - `model` · `replyModel` 이 표현식이면 원문을 싣는다. 평가한 판단용 모델은 `meta.model` 에 있다.
@@ -77,7 +81,7 @@ interface SopAgentResult {
   sessionId: string;                      // 첫 진입에서 만든 대화 ID
   endReason: SopAgentEndReason | null;    // 대기 중이면 null
   definitionVersion: number | null;       // 마지막 턴에 쓴 승인 버전
-  turnCount: number;
+  turnCount: number;                      // 승인 요청의 결정을 반영한 턴도 센다
   message: string;                        // 마지막 응답. out_of_scope 로 끝나면 빈 문자열
   messages: unknown[];                    // AI 에이전트 멀티턴과 같은 형식
   cases: SopCaseOutput[];
@@ -102,6 +106,10 @@ interface SopCaseOutput {
     id?: string;                          // 만든 대상 ID
   }>;
   values: Record<string, { value: unknown; source: string }>;
+  approval?: {                            // 승인 요청을 만든 요청 건에만
+    approvalRequestId: string; status: string; decidedAt: string | null;
+    result?: string;                      // 처리 결과. 아직 없으면 뺀다
+  };
 }
 ```
 
@@ -110,6 +118,9 @@ interface SopCaseOutput {
 - `customerMessage` 는 되물은 메시지와 마지막 메시지를 받은 순서대로 줄바꿈으로 이은 글이다([범위 밖 문의](../CLE-SOP/CLE-SOP-TURN-CASE.md#범위-밖-문의)). 고객이 첫 메시지에 문의를 적고 두 번째에 「네, 그거요」라고만 답할 수 있어서 둘을 함께 넘긴다. 다음 노드는 이 글을 표현식으로 쓸 수 있다. 다른 포트로 끝나면 이 필드가 없다. 그래서 `outOfScopePort` 를 켜지 않은 노드의 출력에는 늘 없다.
 - `out_of_scope` 로 끝나면 `message` 는 빈 문자열이다. 앞 턴의 응답을 실으면 다음 노드가 이미 보낸 되묻는 말을 다시 보일 수 있다.
 - `carriedMessage` 는 이 실행에서 이 노드가 이어받은 메시지가 있을 때만 있다. 고객이 보낸 마지막 메시지 하나의 번호와 글이고 `customerMessage` 처럼 합친 글이 아니다. 다시 들어온 노드가 같은 메시지를 또 이어받지 않게 견주는 값이다.
+- `approval` 은 승인 요청의 ID · 상태 · 결정한 시각 · 처리 결과다([SOP 승인 요청 「넘김과 노드 출력」](../CLE-SOP/CLE-SOP-APPROVAL.md#넘김과-노드-출력)). 담당자가 거절한 요청 건과 고객이 취소한 요청 건은 `status` 가 모두 `cancelled` 라서 `approval.status` 로 가른다. 외부로 나가는 값(채널과 SSE 의 이벤트, EIA 상태 조회와 알림 웹훅)에서는 `approval` 을 뺀다.
+- `approval.result` 는 `executed` · `failed` · `unknown` · `not_run` · `not_applied` 가운데 하나다([SOP 승인 요청 — 데이터 모델과 API 「상태」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#상태)). 승인한 action 이 실행된 뒤 다른 까닭으로 노드가 끝나도 이미 실행된 요청인지 이 값으로 가린다.
+- 승인을 기다리는 중에 `user_ended` 나 `error` 로 끝나면 요청 건의 `status` 는 `awaiting_approval` 그대로다. 노드가 끝나면서 닫은 승인 요청은 닫은 뒤의 값을 `approval` 에 싣는다.
 - `done` 은 실행했다는 뜻이 아니다. 실행 여부는 `actions` 의 `outcome` 으로 판단한다.
 - `values` 의 키는 절차집이 정한 필요 값 이름이다. `source` 는 [값 출처와 검증](../CLE-SOP/CLE-SOP-TURN-VALID.md)의 출처 태그다. 이 `source` 는 문자열이다. `principal.source` 와 `identity.source` 는 회원 ID 출처를 담은 객체라서 이름만 같고 뜻이 다르다.
 - `principal` 은 이번 실행에 쓴 검증된 고객이다. 고객이 없으면 `null` 이다. 대기 출력에도 같은 값을 싣는다.
@@ -122,7 +133,7 @@ interface SopCaseOutput {
 
 ### Case: 재개 직후
 
-확인 카드 응답이나 메시지로 재개한 턴에 엔진이 한 번 내는 출력이다. `output.interaction` 과 `meta.interactionType` 의 값은 [Case: 재개 직후](CLE-NODE-SOP-OUTPUT-CASES.md#case-재개-직후)에 있다.
+확인 카드 응답이나 메시지, 승인 요청의 결정으로 재개한 턴에 엔진이 한 번 내는 출력이다. `output.interaction` 과 `meta.interactionType` 의 값은 [Case: 재개 직후](CLE-NODE-SOP-OUTPUT-CASES.md#case-재개-직후)에 있다.
 
 ### Case: 에러
 
@@ -146,7 +157,8 @@ interface SopHandoffOutput {
 ```
 
 - 턴 처리의 넘김 결과에서 옮긴다([확인 · 실행 · 처리 넘김](../CLE-SOP/CLE-SOP-TURN-HITL.md#넘김-결과)). 넘김 결과의 `cases` 는 `output.result.cases` 로 옮긴다.
-- `pendingAction` 은 `approval_required` 면 늘 있다. 다른 사유에서는 확인 카드가 남아 있었을 때만 있다. 받는 쪽은 `args` 의 값과 출처로 사람이 이어서 처리할 내용을 만든다.
+- `pendingAction` 은 `approval_required` 면 늘 있다. 다른 사유에서는 확인 카드가 남아 있었거나 담당자의 승인을 기다리고 있었을 때만 있다. 받는 쪽은 `args` 의 값과 출처로 사람이 이어서 처리할 내용을 만든다.
+- 승인을 기다리다 `approval_required` 로 넘겼으면 `detail.approvalEndedBy` 에 까닭 `expired`(시한 만료)나 `max_turns`(한도에 닿음)를 싣는다([SOP 승인 요청 「턴 번호와 한도」](../CLE-SOP/CLE-SOP-APPROVAL.md#턴-번호와-한도)). 한도에 닿았을 때 기다리던 요청 건이 여럿이면 `caseId` 와 `pendingAction` 은 가장 먼저 확정한 요청 건의 것이다.
 - `detail` 에는 `errorClass`, 닿은 한도 이름, 거절한 절차와 판정 값처럼 사유를 만든 사실이 들어간다. 제공자 원문 에러는 싣지 않는다.
 - 되물을 값이 없어 `validation_failed` 로 넘겼으면 `detail` 에 그 값의 이름 `need` 와 이유 `reason` 을 싣는다. `reason` 은 `unanswerable`(조회에 고를 행이 없어 고객이 답할 수 없다)이나 `no_ask_step`(절차집에 물을 단계가 없다)이다. 되묻기 한도에 닿았으면 `need` 와 물은 수 `reasks` 를 싣는다([함께 묻기](../CLE-SOP/CLE-SOP-TURN-VALID.md#함께-묻기)). 다른 사유의 `reason` 은 값이 다르다([넘김 결과](../CLE-SOP/CLE-SOP-TURN-HITL.md#넘김-결과)).
 - 도구 실패가 사유를 만들었으면 `detail` 에 `errorClass` 와 실행기 코드 `code`(`SOP_TOOL_*`)를 함께 싣는다. 값 획득 조회가 실패해 `unanswerable` 로 넘긴 때도 같다. 담당자는 이 코드로 재인증 · 권한 · 바인딩 가운데 무엇을 고칠지 안다([실행 — 도구 실행기 코드](CLE-NODE-SOP-EXEC.md#도구-실행기-코드)).
@@ -222,7 +234,7 @@ type SopAgentEndReason =
 | 요청 건 | `case` · `concept` · `version` |
 | 거친 절차 | `candidates` · `choice` · `declined` · `transition` · `lock` |
 | 값과 출처 | `acquire` · `knowledge`. 값마다 출처 칩을 붙이고 AI 가 만든 값을 표시한다. 지식 저장소에서 찾았으면 저장소 이름과 찾은 문서 이름을 보인다 |
-| 검증 결과 | `validation` · `automation` · `confirm` |
+| 검증 결과 | `validation` · `automation` · `confirm` · `approval`(승인 요청의 생성 · 결정 · 종료) |
 | 도구 호출 | `tool_call`. 도구 계약 · operation · 결과나 에러 분류와 실행기 코드 · [근거 코드](../CLE-SOP/CLE-SOP-EVAL-TRACE-FIELDS.md#도구-실패의-근거-코드) · 소요 시간 · 소유권 판정. 모의 응답으로 대신한 호출을 표시한다 |
 
 - `llm` 이벤트는 각 묶음 안에 연산 이름 · 모델 · 토큰 · 소요 시간으로 보이고 같은 턴의 LLM 호출 기록으로 이어 준다.

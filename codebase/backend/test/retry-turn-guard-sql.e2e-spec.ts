@@ -528,7 +528,12 @@ describe('마지막 턴 재시도 · 종결 가드의 조건부 UPDATE (실제 P
       const spawnedId = (won[0] as { spawnedId: string }).spawnedId;
       const spawned = await readNodeExecution(spawnedId);
       expect(spawned.status).toBe(NodeExecutionStatus.RUNNING);
-      expect(spawned.input_data).toEqual({ _retryState: retryState });
+      expect(spawned.input_data).toEqual({
+        _retryState: {
+          ...retryState,
+          retriedNodeExecutionId: failedNodeExecutionId,
+        },
+      });
 
       // 소비는 키 하나만 지운다. 나머지 출력은 그대로다.
       const original = await readNodeExecution(failedNodeExecutionId);

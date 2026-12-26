@@ -21,6 +21,10 @@ export interface ProcedureBookApiError {
   definitionErrors?: ProcedureBookDefinitionErrors;
   check?: ProcedureBookCheckResult;
   usages?: ProcedureBookUsage[];
+  /** 결정을 기다리거나 처리 중인 승인 요청 수. 이 요청이 남은 절차집은 지우지 못한다. */
+  openApprovalRequests?: number;
+  /** 결정하려던 승인 요청의 지금 상태 */
+  approvalStatus?: string;
 }
 
 function field<T>(details: unknown, key: string): T | undefined {
@@ -49,6 +53,8 @@ export function readProcedureBookError(error: unknown): ProcedureBookApiError {
     definitionErrors: readDefinitionErrors(details),
     check: field<ProcedureBookCheckResult>(details, "check"),
     usages: Array.isArray(usages) ? usages : undefined,
+    openApprovalRequests: field<number>(details, "openApprovalRequests"),
+    approvalStatus: field<string>(details, "status"),
   };
 }
 

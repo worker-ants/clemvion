@@ -59,6 +59,7 @@ const SETTINGS_KEYS = [
   'scheduleFailedInApp',
   'integrationExpiryInApp',
   'dailyDigestEmail',
+  'sopApprovalRequestedEmail',
 ] as const;
 
 @Injectable()
@@ -326,6 +327,7 @@ export class NotificationsService {
    * `resourceType`/`resourceId` 는 팝오버 딥링크 계약(`_layout.md §3.1`)의 라우팅 키다.
    * `backgroundRunId` 는 그와 분리된 per-run attribution 전용(background_failed 만 사용,
    * REST 미노출 — migration V107, {@link findByBackgroundRun}).
+   * `approvalRequestId` 는 고객 요청 승인 알림의 승인 요청 ID 다. 화면이 링크를 만들도록 REST 와 WebSocket 에 싣는다.
    */
   async notify(entry: {
     workspaceId: string;
@@ -336,6 +338,7 @@ export class NotificationsService {
     resourceType?: string;
     resourceId?: string;
     backgroundRunId?: string;
+    approvalRequestId?: string;
     channel?: 'in_app' | 'email' | 'both';
   }): Promise<Notification> {
     const row = this.notificationRepository.create({
@@ -350,6 +353,9 @@ export class NotificationsService {
     if (entry.resourceType) row.resourceType = entry.resourceType;
     if (entry.resourceId) row.resourceId = entry.resourceId;
     if (entry.backgroundRunId) row.backgroundRunId = entry.backgroundRunId;
+    if (entry.approvalRequestId) {
+      row.approvalRequestId = entry.approvalRequestId;
+    }
     const saved = await this.notificationRepository.save(row);
     this.emitNew(saved);
     await this.dispatchEmails([saved]);
@@ -374,6 +380,7 @@ export class NotificationsService {
       resourceType?: string;
       resourceId?: string;
       backgroundRunId?: string;
+      approvalRequestId?: string;
       channel?: 'in_app' | 'email' | 'both';
     }>,
   ): Promise<void> {
@@ -391,6 +398,7 @@ export class NotificationsService {
       if (e.resourceType) row.resourceType = e.resourceType;
       if (e.resourceId) row.resourceId = e.resourceId;
       if (e.backgroundRunId) row.backgroundRunId = e.backgroundRunId;
+      if (e.approvalRequestId) row.approvalRequestId = e.approvalRequestId;
       return row;
     });
     const saved = await this.notificationRepository.save(rows);
@@ -453,6 +461,7 @@ export class NotificationsService {
       scheduleFailedInApp: p.scheduleFailedInApp ?? true, // opt-out
       integrationExpiryInApp: p.integrationExpiryInApp ?? true, // opt-out
       dailyDigestEmail: p.dailyDigestEmail ?? false, // opt-in
+      sopApprovalRequestedEmail: p.sopApprovalRequestedEmail ?? false, // opt-in
     };
   }
 
@@ -577,6 +586,9 @@ export class NotificationsService {
         message: row.message,
         resourceType: row.resourceType ?? null,
         resourceId: row.resourceId ?? null,
+        ...(row.approvalRequestId
+          ? { approvalRequestId: row.approvalRequestId }
+          : {}),
       });
     } catch (err) {
       this.logger.warn(

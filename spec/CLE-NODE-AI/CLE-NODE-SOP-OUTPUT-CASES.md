@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT-CASES"
 title: "SOP 에이전트 노드 — 출력 예시"
 type: "design"
-version: 2
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP", "CLE-NODE-SOP-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "7dd87b1ea88992bfdb33c072989fc2a3d6709ac6579ab90f804d1ff4ec137ed3"
+content_hash: "89484b3ed88cb546f0e9546763e1daeb53658006f44ef6c09eb0f5f70471e741"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "80209a67c83f626bd4dab657f50d2a3a3b46731f97dbb0568f74f724d782df5e"
-etag: "sha256-d05cb2dc7891169e50def043408693f646c54390f7c0f8f4d6d1583748392abd"
+mirror_sha256: "4aaffb39919112dff0a3c5b8dfdc63fa99681650694d49341e26026f150f7648"
+etag: "sha256-b332a81ee7c9b1067cbb19bb1184140dab567e326d994c693369b312ec880c56"
 ---
 ## 개요
 
@@ -92,7 +92,7 @@ etag: "sha256-d05cb2dc7891169e50def043408693f646c54390f7c0f8f4d6d1583748392abd"
 
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
-| `meta.interactionType` | `"sop_confirmation"` | 확인 카드 대기 표면. 카드 목록은 [대기 출력](CLE-NODE-SOP-CARD.md#대기-출력)의 `conversationConfig.pendingConfirmations` 로 나간다. 외부 표면에서는 `ai_conversation` 으로 합친다 |
+| `meta.interactionType` | `"sop_confirmation"` | 확인 카드 대기 표면. 승인 대기도 같다. 카드 목록은 [대기 출력](CLE-NODE-SOP-CARD.md#대기-출력)의 `conversationConfig.pendingConfirmations` 로 나간다. 외부 표면에서는 `ai_conversation` 으로 합친다 |
 | `_resumeState` | object(최상위) | 재개 상태. 핸들러는 카드를 `pendingConfirmations`, 선택지를 `pendingChoices` 에 싣는다. 엔진은 노드 실행 행에 저장할 때 이 필드를 지운다 |
 | `conversationConfig` | object | 핸들러 출력에는 없다. 엔진이 대기 저장 출력과 대기 이벤트 `nodeOutput` 에 얹는 wire 전용 키다([노드 출력 규약 4.3](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#43-입력-대기-상태의-출력-값-노드별)). 카드 · 선택지가 있을 때만 있다. `pendingConfirmations` 는 카드, `pendingChoices` 는 선택지다. 선택지는 카드와 함께 있을 때도 싣는다. 엔진이 재개 때 직전 대기 저장 출력의 `conversationConfig` 에서 카드 · 선택지를 재개 상태로 되돌려 넣는다. EIA 상태 조회는 `context.nodeOutput.conversationConfig` 로 내보낸다. 재개 체크포인트(`_resumeCheckpoint`)에는 넣지 않는다 |
 
@@ -118,9 +118,9 @@ etag: "sha256-d05cb2dc7891169e50def043408693f646c54390f7c0f8f4d6d1583748392abd"
 
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
-| `output.interaction.type` | `"message_received"` \| `"form_submitted"` | 메시지와 선택지 버튼은 `message_received`, 확인 카드 응답은 `form_submitted` |
-| `output.interaction.data` | object | 메시지는 `{ content, role: "user" }`. 카드 응답은 `formData` 의 `decision` · `caseId` · `actionId` · `version` · `changes?` 에 `via: "sop_confirmation"` 을 더한 것이다([응답](CLE-NODE-SOP-CARD.md#응답)) |
-| `meta.interactionType` | `"ai_conversation"` | 메시지 · 선택 · 카드 응답 어느 것으로 재개해도 같다. 직전 대기가 `sop_confirmation` 이어도 같다. 크래시 재구동과 대기 판정이 이 값으로 AI 대화 재개 스냅샷을 찾는다([입력 대기와 재개](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md#대기-진입-직전의-읽기-창-정규화)) |
+| `output.interaction.type` | `"message_received"` \| `"form_submitted"` \| `"approval_decided"` | 메시지와 선택지 버튼은 `message_received`, 확인 카드 응답은 `form_submitted`, 승인 요청의 결정이나 만료는 `approval_decided` |
+| `output.interaction.data` | object | 메시지는 `{ content, role: "user" }`. 카드 응답은 `formData` 의 `decision` · `caseId` · `actionId` · `version` · `changes?` 에 `via: "sop_confirmation"` 을 더한 것이다([응답](CLE-NODE-SOP-CARD.md#응답)). 승인 요청의 결정은 `{ approvalRequestId }` 만 싣는다([SOP 승인 요청 「저장과 반영」](../CLE-SOP/CLE-SOP-APPROVAL.md#저장과-반영)) |
+| `meta.interactionType` | `"ai_conversation"` | 메시지 · 선택 · 카드 응답 · 승인 요청의 결정 어느 것으로 재개해도 같다. 직전 대기가 `sop_confirmation` 이어도 같다. 크래시 재구동과 대기 판정이 이 값으로 AI 대화 재개 스냅샷을 찾는다([입력 대기와 재개](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md#대기-진입-직전의-읽기-창-정규화)) |
 | `meta.*` 나머지 | | 직전 대기의 값을 잇고 `durationMs` 는 0 이다 |
 | `status` | `"resumed"` | 일시 표지. 턴이 끝나면 대기나 끝난 출력이 덮는다 |
 
@@ -169,6 +169,7 @@ Cafe24 반품 요청(`returnrequests_create`)을 부른 대화다. 반품 요청
 | `output.result.cases[].status` | string | 포트로 나갈 때 `idle` 은 `done` 으로 바꾼다 |
 | `output.result.cases[].actions[].outcome` | string | `ok` · `mocked` 또는 실패 분류. 실행 여부는 이 값으로 판단한다 |
 | `output.result.cases[].actions[].id?` | string | 만든 대상 ID. 만든 대상이 없으면 없다 |
+| `output.result.cases[].approval?` | object | 승인 요청을 만든 요청 건에만 있다. `{ approvalRequestId, status, decidedAt, result? }` 다([`output.result`](CLE-NODE-SOP-OUTPUT.md#outputresult)) |
 | `output.result.principal.source` | object \| null | 회원 ID 출처. 출처가 없으면 `null` 이다 |
 | `meta.openedCaseCount` | number | 이 실행에서 이 노드가 지금까지 연 요청 건 수. 노드 설정과 상관없이 포트로 끝나는 출력에는 늘 있다. 같은 실행에서 다시 들어오면 앞 방문의 값에 이어서 센다 |
 | `output.result.carriedMessage?` | object | 이 실행에서 이 노드가 마지막으로 이어받은 고객 메시지 `{ seq, text }`. 이어받은 적이 없으면 없다([다시 들어온 노드](CLE-NODE-SOP-CARRY.md#다시-들어온-노드)) |
@@ -210,7 +211,8 @@ Cafe24 반품 요청(`returnrequests_create`)을 부른 대화다. 반품 요청
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
 | `output.result.handoff` | SopHandoffOutput | [처리 넘김 출력](CLE-NODE-SOP-OUTPUT.md#처리-넘김-출력) |
-| `output.result.cases[].status` | string | 할 일이 남은 다른 요청 건은 `handed_off` 다 |
+| `output.result.handoff.detail.approvalEndedBy?` | `"expired"` \| `"max_turns"` | 승인을 기다리다 `approval_required` 로 넘겼을 때만 있다([처리 넘김 출력](CLE-NODE-SOP-OUTPUT.md#처리-넘김-출력)) |
+| `output.result.cases[].status` | string | 할 일이 남은 다른 요청 건은 `handed_off` 다. 승인을 기다리던 요청 건도 같다 |
 | `port` | `"handoff"` | 시스템 포트 |
 
 ### Case: 고객 종료
@@ -227,7 +229,7 @@ Cafe24 반품 요청(`returnrequests_create`)을 부른 대화다. 반품 요청
 
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
-| `output.result.cases[].status` | string | 진행 중 상태를 그대로 싣는다 |
+| `output.result.cases[].status` | string | 진행 중 상태를 그대로 싣는다. 승인을 기다리던 요청 건은 `awaiting_approval` 이다 |
 | `meta.turnDebug` | TurnDebugEntry[] | 대화 종료 명령으로 끝나면 LLM 을 부르지 않아 항목이 늘지 않는다 |
 | `port` | `"user_ended"` | 시스템 포트 |
 
@@ -245,7 +247,7 @@ Cafe24 반품 요청(`returnrequests_create`)을 부른 대화다. 반품 요청
 
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
-| `output.result.turnCount` | number | 최대 턴에 닿았으면 `config.maxTurns` 와 같다. 세션 LLM 호출 한도로 이 케이스가 되면 더 작을 수 있다([이 케이스가 아닌 턴](../CLE-SOP/CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)) |
+| `output.result.turnCount` | number | 최대 턴에 닿았으면 `config.maxTurns` 와 같다. 승인 요청의 결정을 반영한 턴이 있었으면 그 수만큼 더 크다. 세션 LLM 호출 한도로 이 케이스가 되면 더 작을 수 있다([이 케이스가 아닌 턴](../CLE-SOP/CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)) |
 | `port` | `"max_turns"` | 시스템 포트. `maxTurns` 가 0 이면 최대 턴으로는 끝나지 않는다 |
 
 ### Case: 범위 밖 문의
@@ -303,8 +305,8 @@ Cafe24 반품 요청(`returnrequests_create`)을 부른 대화다. 반품 요청
 | `output.error.details.retryable` | boolean | 늘 싣는다 |
 | `output.error.details.retryAfterSec?` | number | `rate_limit` 이고 제공자가 대기 시간을 알렸을 때의 초 단위 값(올림). 0 이하거나 `_retryState` 만료 시한(기본 60분) 이상이면 싣지 않는다 |
 | `output.error.details.llmErrorClass?` | string | LLM 에러일 때 분류 원문 |
-| `output.result` | SopAgentResult | 그때까지의 결과. 요청 건은 진행 중 상태 그대로다 |
-| `_retryState` | object(최상위) | `retryable` 이 true 일 때만 싣는다([재시도](CLE-NODE-SOP-EXEC.md#재시도)) |
+| `output.result` | SopAgentResult | 그때까지의 결과. 요청 건은 진행 중 상태 그대로다. 승인한 action 을 실행한 뒤 난 에러면 `cases[].approval.result` 로 실행 결과를 본다 |
+| `_retryState` | object(최상위) | `retryable` 이 true 일 때만 싣는다. 승인 요청의 결정을 반영하던 턴이면 고객 메시지 대신 `approval: { approvalRequestId }` 를 둔다([재시도](CLE-NODE-SOP-EXEC.md#재시도)) |
 
 ## 구현 위치
 

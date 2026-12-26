@@ -2,9 +2,12 @@ import {
   pickSopCheckpointFields,
   readSopCheckpoint,
 } from '../../../nodes/ai/sop-agent/sop-agent-checkpoint';
+import { SOP_APPROVAL_TURN_FIELD } from '../../../nodes/ai/sop-agent/sop-agent-approval';
 import { checkSopCardResponse } from '../../../nodes/ai/sop-agent/sop-agent-card-response';
+import type { SopCaseApprovalOutput } from '../../../nodes/ai/sop-agent/sop-agent-output';
 import {
   SOP_CONFIRMATION_INTERACTION_TYPE,
+  SOP_NO_REPLY_FIELD,
   SOP_PENDING_CHOICES_KEY,
   SOP_PENDING_CONFIRMATIONS_KEY,
   SOP_TURN_SKIPPED_FIELD,
@@ -19,17 +22,28 @@ import { triggerDataOf } from './sub-workflow-identity';
 import type {
   ExecutionContext,
   SopAgentExecutionContext,
+  SopApprovalTurnInput,
 } from '../../../nodes/core/node-handler.interface';
 import {
   triggerIdentityOf,
   verifiedPrincipalOf,
 } from '../../../nodes/core/trigger-identity';
+import { NodeExecution } from '../../node-executions/entities/node-execution.entity';
+import {
+  closeSopApprovalsForNodeEnd,
+  readSopApprovalSignal,
+  saveSopApprovalTurn,
+  type SopApprovalDb,
+  type SopApprovalSignalRow,
+  type SopApprovalTurnWrite,
+} from '../../sop/approval/sop-approval-request.store';
 import {
   insertSopTraceEvents,
   type SopTraceEventInsert,
   toSopTracePayload,
 } from '../../sop/trace';
 import type { SopTracePayload } from '../../websocket/websocket-events.types';
+import type { EntityManager } from 'typeorm';
 import type { LinkedTransactionWrite } from '../engine-driver.interface';
 import type { GraphEdge } from '../graph/graph-builder';
 
@@ -254,30 +268,36 @@ export interface SopTraceTurnRecord {
 }
 
 /**
- * SOP 에이전트 노드가 재개 입력으로 턴을 돌리지 않고 지금 대기를 그대로 뒀는지 본다. 핸들러가 반환에 싣는 내부 필드
- * `SOP_TURN_SKIPPED_FIELD` 가 `true` 일 때만 참이다. 그런 재개(보류 카드가 없는 카드 응답 등)에는 응답이 없으므로 엔진은
- * `execution.ai_message` 를 보내지 않고 같은 대기만 새 `execution.waiting_for_input` 으로 다시 보낸다(CLE-NODE-SOP-CARD
- * 「응답」). SOP 노드가 아니면 늘 거짓이라 다른 대화 노드의 재개 경로는 바뀌지 않는다.
+ * SOP 에이전트 노드가 대기로 끝낸 턴에 보낼 응답이 없는지 본다. 그러면 엔진은 `execution.ai_message` 를 보내지 않고
+ * 대기만 새 `execution.waiting_for_input` 으로 보낸다. 경우는 둘이고 핸들러가 반환의 내부 필드로 알린다.
+ *
+ * - 재개 입력으로 턴을 돌리지 않고 지금 대기를 그대로 뒀다(보류 카드가 없는 카드 응답 등, CLE-NODE-SOP-CARD 「응답」).
+ * - 담당자의 결정을 받았지만 고객에게 알릴 글이 없다(이미 반영한 결정 등).
+ *
+ * SOP 노드가 아니면 늘 거짓이라 다른 대화 노드의 재개 경로는 바뀌지 않는다.
  */
-export function sopTurnSkipped(
+export function sopTurnWithoutReply(
   nodeType: string,
   handlerResult: unknown,
 ): boolean {
   if (nodeType !== SOP_AGENT_NODE_TYPE) return false;
   if (!handlerResult || typeof handlerResult !== 'object') return false;
+  const result = handlerResult as Record<string, unknown>;
   return (
-    (handlerResult as Record<string, unknown>)[SOP_TURN_SKIPPED_FIELD] === true
+    result[SOP_TURN_SKIPPED_FIELD] === true ||
+    result[SOP_NO_REPLY_FIELD] === true
   );
 }
 
 /**
- * SOP 에이전트 노드가 답하지 않고 `out_of_scope` 포트로 끝낸 턴인지 본다. 이 턴에는 응답이 없으므로 엔진은
- * `execution.ai_message` 를 보내지 않는다(CLE-NODE-SOP-EXEC 「실시간 이벤트」). 추적은 그대로 보낸다.
+ * SOP 에이전트 노드가 응답 없이 끝낸 턴인지 본다. 답하지 않고 `out_of_scope` 포트로 넘긴 턴과 고객에게 알릴 글이 없는 결정
+ * 턴이다. 엔진은 `execution.ai_message` 를 보내지 않는다(CLE-NODE-SOP-EXEC 「실시간 이벤트」). 추적은 그대로 보낸다.
  */
 export function sopTurnEndedWithoutReply(
   nodeType: string,
   handlerResult: unknown,
 ): boolean {
+  if (sopTurnWithoutReply(nodeType, handlerResult)) return true;
   if (nodeType !== SOP_AGENT_NODE_TYPE) return false;
   if (!handlerResult || typeof handlerResult !== 'object') return false;
   return (handlerResult as Record<string, unknown>).port === OUT_OF_SCOPE_PORT;
@@ -306,5 +326,179 @@ export function sopTraceRecordOf(
     },
     payloadAfterCommit: () =>
       insertedIds ? toSopTracePayload(inserts, insertedIds) : null,
+  };
+}
+
+/** 한 턴에 노드 실행과 함께 저장할 SOP 기록. 추적 행과 고객 요청 승인을 한 쓰기로 묶는다. */
+export interface SopTurnRecord extends SopTraceTurnRecord {
+  /** 알림을 보낼 새 승인 요청. {@link payloadAfterCommit} 과 같이 커밋된 뒤에만 읽는다. */
+  createdApprovalIdsAfterCommit(): string[];
+}
+
+/**
+ * 핸들러 반환에서 그 턴에 함께 저장할 기록을 꺼낸다. 추적 행도 승인 요청의 저장 값도 없으면 `undefined` 다.
+ *
+ * 승인 요청은 추적 행이 없는 턴에도 저장한다. `nodeExec` 는 이 턴을 저장하는 노드 실행 행이다. 노드가 끝나는 턴이면 남은
+ * 요청을 닫고, 핸들러가 닫기 전에 만든 출력을 닫은 뒤의 값으로 고쳐 다시 저장한다.
+ *
+ * 새 승인 요청이 있는데 노드 실행 행이 없으면 던진다. 저장하지 못한 요청은 담당자가 볼 수 없으므로 고객에게 기다리라고 답하면
+ * 안 된다.
+ */
+export function sopTurnRecordOf(
+  handlerResult: unknown,
+  nodeExec: NodeExecution | null,
+): SopTurnRecord | undefined {
+  const trace = sopTraceRecordOf(handlerResult);
+  const approvals = approvalTurnOf(handlerResult);
+  if (!approvals) {
+    return trace && { ...trace, createdApprovalIdsAfterCommit: () => [] };
+  }
+  if (!nodeExec && approvals.requested.length > 0) {
+    throw new Error(
+      `SOP approval request cannot be saved: node execution row is missing (executionId=${approvals.executionId} nodeId=${approvals.nodeId})`,
+    );
+  }
+  let createdIds: string[] = [];
+  return {
+    write: async (manager) => {
+      createdIds = [];
+      await trace?.write(manager);
+      if (!nodeExec) return;
+      ({ createdIds } = await saveSopApprovalTurn(manager, {
+        ...approvals,
+        nodeExecutionId: nodeExec.id,
+      }));
+      if (approvals.nodeEnded) await syncClosedApprovals(manager, nodeExec);
+    },
+    payloadAfterCommit: () => trace?.payloadAfterCommit() ?? null,
+    createdApprovalIdsAfterCommit: () => createdIds,
+  };
+}
+
+function approvalTurnOf(
+  handlerResult: unknown,
+): SopApprovalTurnWrite | undefined {
+  if (!handlerResult || typeof handlerResult !== 'object') return undefined;
+  return (handlerResult as Record<string, unknown>)[SOP_APPROVAL_TURN_FIELD] as
+    SopApprovalTurnWrite | undefined;
+}
+
+/**
+ * 턴의 기록 없이 SOP 에이전트 노드를 끝내는 저장에 끼울 닫기. SOP 노드가 아니면 `undefined` 라서 다른 노드의 저장에는
+ * 조회가 늘지 않는다.
+ */
+export function sopNodeEndWriteOf(
+  nodeType: string,
+  nodeExec: Pick<NodeExecution, 'id' | 'executionId' | 'outputData'>,
+): LinkedTransactionWrite | undefined {
+  if (nodeType !== SOP_AGENT_NODE_TYPE) return undefined;
+  return async (manager) => {
+    await closeSopApprovalsForNodeEnd(manager, {
+      executionId: nodeExec.executionId,
+      nodeExecutionId: nodeExec.id,
+    });
+    await syncClosedApprovals(manager, nodeExec);
+  };
+}
+
+/**
+ * 마지막 출력의 `cases[].approval` 가운데 아직 기다리는 것으로 적힌 값을 지금 행의 값으로 바꿔 저장한다. 출력은 핸들러가 닫기
+ * 전에 만들었다. 노드 실행의 출력과 노드 출력 캐시가 같은 객체를 가리키므로 제자리에서 고쳐 이벤트와 다음 노드도 같은 값을
+ * 본다.
+ */
+async function syncClosedApprovals(
+  manager: Pick<EntityManager, 'query' | 'update'>,
+  nodeExec: Pick<NodeExecution, 'id' | 'outputData'>,
+): Promise<void> {
+  let changed = false;
+  for (const approval of pendingApprovalsOf(nodeExec.outputData)) {
+    const row = await readSopApprovalSignal(
+      manager,
+      approval.approvalRequestId,
+    );
+    if (!row) continue;
+    approval.status = row.status;
+    approval.decidedAt = row.decidedAt?.toISOString() ?? null;
+    if (row.result) approval.result = row.result;
+    changed = true;
+  }
+  if (!changed) return;
+  await manager.update(
+    NodeExecution,
+    { id: nodeExec.id },
+    { outputData: nodeExec.outputData as object },
+  );
+}
+
+function pendingApprovalsOf(outputData: unknown): SopCaseApprovalOutput[] {
+  const { output } = (outputData ?? {}) as {
+    output?: { result?: { cases?: unknown } };
+  };
+  const cases = output?.result?.cases;
+  if (!Array.isArray(cases)) return [];
+  return (cases as { approval?: SopCaseApprovalOutput }[])
+    .map((item) => item.approval)
+    .filter(
+      (approval): approval is SopCaseApprovalOutput =>
+        approval?.status === 'pending',
+    );
+}
+
+/** 결정 신호가 가리키는 대기. 저장된 요청이 이 대기의 것일 때만 재개한다. */
+interface SopApprovalTarget {
+  executionId: string;
+  nodeExecutionId: string;
+}
+
+/**
+ * 재개 신호를 받은 대기에 반영할 결정이 저장돼 있는지 본다. 재개 claim 과 같은 트랜잭션에서 부르고, 거짓이면 claim 을 되돌려
+ * 실행 상태를 바꾸지 않는다. 같은 신호가 두 번 왔거나, 닫혔거나, 정리 작업이 옮긴 노드 실행과 다른 옛 신호가 여기서
+ * 걸러진다(CLE-SOP-APPROVAL 「저장과 반영」).
+ */
+export async function sopApprovalReadyToApply(
+  manager: SopApprovalDb,
+  approvalRequestId: string,
+  target: SopApprovalTarget,
+): Promise<boolean> {
+  const row = await readSopApprovalSignal(manager, approvalRequestId);
+  return (
+    row !== null &&
+    row.nodeExecutionId === target.nodeExecutionId &&
+    sopApprovalTurnInputOf(row, {
+      executionId: target.executionId,
+      nodeId: row.nodeId,
+      isRetry: false,
+    }) !== null
+  );
+}
+
+/**
+ * 저장된 결정으로 결정 턴의 입력을 만든다. 반영할 수 없으면 null 이고 턴을 돌리지 않는다.
+ *
+ * 노드 실행 ID 는 견주지 않는다. 멈춘 턴을 새 노드 실행으로 다시 돌릴 때 요청 행은 아직 옛 노드 실행을 가리킨다.
+ *
+ * 재시도(`isRetry`)는 이미 반영한 결정도 받는다. 실행한 뒤 응답 작성이 실패한 턴은 결정을 반영한 채로 끝나고, runner 가
+ * 저장된 결과와 같은 실행 키로 이어 간다. 반영하지 않고 닫힌 결정(`applied_at` 이 비고 `result` 가 있다)은 재시도도 받지
+ * 않는다. 담당자에게 이미 실행하지 않았다고 보였다.
+ */
+export function sopApprovalTurnInputOf(
+  row: SopApprovalSignalRow | null,
+  target: { executionId: string; nodeId: string; isRetry: boolean },
+): SopApprovalTurnInput | null {
+  if (
+    !row ||
+    row.executionId !== target.executionId ||
+    row.nodeId !== target.nodeId ||
+    row.status === 'pending' ||
+    row.status === 'closed'
+  ) {
+    return null;
+  }
+  const applied = row.appliedAt !== null;
+  if (applied ? !target.isRetry : row.result !== null) return null;
+  return {
+    approvalRequestId: row.approvalRequestId,
+    decision: row.status,
+    ...(row.customerMessage ? { customerMessage: row.customerMessage } : {}),
   };
 }

@@ -337,6 +337,16 @@ describe('SOP 골든셋 턴 판정', () => {
     );
     expect(confirmed.compliance).toBe(true);
 
+    const approved = checkSopGoldenTurn(
+      {},
+      {
+        state,
+        trace: [write, event('approval', 'c1', { status: 'approved' })],
+        book,
+      },
+    );
+    expect(approved.compliance).toBe(true);
+
     const noToolCalls = checkSopGoldenTurn(
       { noToolCalls: true },
       {

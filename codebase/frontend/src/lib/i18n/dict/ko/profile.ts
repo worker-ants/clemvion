@@ -225,9 +225,11 @@ export const profile = {
     typeExecutionFailed: "워크플로우 실행 실패",
     typeScheduleFailed: "스케줄 실행 실패",
     typeIntegrationExpired: "통합 연결 만료",
+    typeSopApprovalRequested: "고객 요청 승인",
     inAppAria: "{{type}} 벨 알림",
     emailAria: "{{type}} 이메일",
     bothOff: "벨과 이메일을 모두 끄면 이 알림은 받지 않아요.",
+    alwaysOn: "항상 켜짐",
     alwaysOnNote:
       "팀 초대, Background 실패, 알림 규칙, 통합 조치 필요 알림은 여기서 끌 수 없어요.",
     saved: "알림 설정을 저장했어요",

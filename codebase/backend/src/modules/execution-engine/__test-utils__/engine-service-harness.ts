@@ -30,6 +30,7 @@ import { EXECUTION_RUN_QUEUE } from '../queues/execution-run.queue';
 import { ExecutionEngineService } from '../execution-engine.service';
 import { NodeHandlerRegistry } from '../../../nodes/core/node-handler.registry';
 import { NodeComponentRegistry } from '../../../nodes/core/node-component.registry';
+import { SopApprovalNotifier } from '../../sop/approval/sop-approval-notifier';
 import { AiTurnOrchestrator } from '../ai-turn-orchestrator.service';
 import { FormInteractionService } from '../form-interaction.service';
 import { ButtonInteractionService } from '../button-interaction.service';
@@ -480,6 +481,10 @@ export async function createEngineServiceHarness(): Promise<EngineServiceHarness
       // 생성자가 forwardRef(() => RetryTurnService) 로 의존).
       RetryTurnService,
       { provide: ENGINE_DRIVER, useExisting: ExecutionEngineService },
+      {
+        provide: SopApprovalNotifier,
+        useValue: { notifyCreated: jest.fn().mockResolvedValue(undefined) },
+      },
       BusinessMetricsService,
       ExecutionEventEmitter,
       GraphTraversalService,

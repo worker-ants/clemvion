@@ -1,13 +1,19 @@
 /**
  * 0단계 승인 버전 이행. 세션의 마지막 버전과 최신 승인 버전이 다르면 끝나지 않은 요청 건마다 규칙을 적용한다.
- * 근거: NERV `CLE-SOP-TURN-CASE` 「승인 버전 이행 (0단계)」.
+ * 근거: NERV `CLE-SOP-TURN-CASE` 「승인 버전 이행 (0단계)」, `CLE-SOP-APPROVAL` 「고객의 취소와 버전 변경」.
  */
 import { isDeepStrictEqual } from 'node:util';
 
 import type { CompiledProcedure } from '../book';
 import { isNeedFilled } from './sop-acquire';
+import { cancelWaitingCase, closeRequest } from './sop-approval';
+import {
+  beginDecision,
+  readApproval,
+  mayHaveBeenDone,
+} from './sop-approval-decision';
 import type { SopBookVersion } from './sop-runner.ports';
-import type { SopCase } from './sop-runner.types';
+import type { SopCase, SopTurnInput } from './sop-runner.types';
 import { isLive, setStatus } from './sop-case-state';
 import type { SopTurnRuntime } from './sop-turn-runtime';
 import { checkNeedSchema, rawValue } from './sop-values';
@@ -15,30 +21,109 @@ import { checkNeedSchema, rawValue } from './sop-values';
 export type SopMigrationRule =
   'revalidate' | 'reselect' | 'recompute_card' | 'rebuild_choice';
 
+export interface SopMigrationResult {
+  /** 이 턴에 다시 진행해야 하는 요청 건(카드 · 선택지를 다시 만들 요청 건) */
+  rerun: Set<string>;
+  /** 앞서 멈춘 턴이 받은 고객의 취소를 이어서 끝낸 요청 건 */
+  cancelled: string[];
+}
+
 /**
- * 요청 건마다 이행 규칙을 적용하고 추적에 남긴다. 이행한 요청 건 가운데 이 턴에 다시 진행해야 하는 것의 ID 를
- * 돌려준다(카드 · 선택지를 다시 만들 요청 건).
+ * 0단계를 돌아야 하는가. 담당자의 결정을 기다리는 요청 건은 보류 action 의 버전으로 본다. 이미 결정돼 그대로 둔 건은
+ * 세션의 마지막 버전이 앞선 턴에서 이미 올라가 있다.
  */
-export function migrateCases(
-  rt: SopTurnRuntime,
-  previous: SopBookVersion | null,
-): Set<string> {
+export function needsMigration(rt: SopTurnRuntime): boolean {
+  return (
+    versionChanged(rt) || rt.state.cases.some((item) => outdated(rt, item))
+  );
+}
+
+function versionChanged(rt: SopTurnRuntime): boolean {
   const from = rt.state.lastVersion;
-  const rerun = new Set<string>();
+  return from !== null && from !== rt.version.version;
+}
+
+/** 옛 버전에서 확정해 담당자의 결정을 기다리는가 */
+function outdated(rt: SopTurnRuntime, item: SopCase): boolean {
+  return (
+    item.status === 'awaiting_approval' &&
+    item.pendingAction !== null &&
+    item.pendingAction.version !== rt.version.version
+  );
+}
+
+/** 요청 건마다 이행 규칙을 적용하고 추적에 남긴다. */
+export async function migrateCases(
+  rt: SopTurnRuntime,
+  input: SopTurnInput,
+): Promise<SopMigrationResult> {
+  const changed = versionChanged(rt);
+  const from = rt.state.lastVersion;
+  const books = new Map<number, SopBookVersion | null>();
+  const bookOf = async (version: number): Promise<SopBookVersion | null> => {
+    if (!books.has(version)) {
+      books.set(version, await rt.ports.book.byVersion(version));
+    }
+    return books.get(version)!;
+  };
+  const result: SopMigrationResult = { rerun: new Set(), cancelled: [] };
   const traced: { caseId: string; rules: SopMigrationRule[] }[] = [];
+  let waitedFrom: number | null = null;
   for (const item of rt.state.cases) {
     if (!isLive(item)) continue;
-    const rules = migrateCase(rt, item, previous);
+    let confirmedIn = from;
+    if (item.status === 'awaiting_approval') {
+      if (!outdated(rt, item)) continue;
+      const released = await releaseOutdated(rt, item, input);
+      if (released === 'cancelled') result.cancelled.push(item.id);
+      if (released !== 'migrate') continue;
+      confirmedIn = item.pendingAction!.version;
+      waitedFrom ??= confirmedIn;
+    } else if (!changed) {
+      continue;
+    }
+    const rules = migrateCase(rt, item, await bookOf(confirmedIn!));
     if (rules.length === 0) continue;
     traced.push({ caseId: item.id, rules });
-    if (needsRerun(rules, item)) rerun.add(item.id);
+    if (needsRerun(rules, item)) result.rerun.add(item.id);
   }
-  rt.trace.emit('version', null, {
-    from,
-    to: rt.version.version,
-    cases: traced,
-  });
-  return rerun;
+  // 그대로 둘 요청 건만 있으면 이행한 것이 없다.
+  if (changed || traced.length > 0) {
+    rt.trace.emit('version', null, {
+      from: changed ? from : waitedFrom,
+      to: rt.version.version,
+      cases: traced,
+    });
+  }
+  return result;
+}
+
+/**
+ * 옛 버전에서 확정한 승인 요청을 어떻게 할지 정한다. 아직 결정되지 않았으면 닫고 이행한다. 이미 결정됐으면 그대로 두고
+ * 결정 턴에 맡긴다. 결정 턴은 거절과 만료를 그대로 반영하고, 승인은 고객이 새 버전의 카드를 보지 못했으므로 실행하지 않고
+ * 이행한다.
+ */
+async function releaseOutdated(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  input: SopTurnInput,
+): Promise<'migrate' | 'keep' | 'cancelled'> {
+  if (
+    input.kind === 'approval' &&
+    item.approval?.approvalRequestId === input.approvalRequestId
+  ) {
+    if (input.decision !== 'approved') return 'keep';
+    const row = await readApproval(rt, input.approvalRequestId);
+    // 앞선 결정 턴이 이미 실행했거나 했을 수 있으면 카드를 다시 보이지 않는다.
+    if (mayHaveBeenDone(row)) return 'keep';
+    beginDecision(rt, item, input, row);
+    return 'migrate';
+  }
+  const closed = await closeRequest(rt, item, 'version_changed');
+  if (closed === null) return 'keep';
+  if (closed !== 'customer_cancelled') return 'migrate';
+  cancelWaitingCase(rt, item, item.pendingAction!);
+  return 'cancelled';
 }
 
 function migrateCase(

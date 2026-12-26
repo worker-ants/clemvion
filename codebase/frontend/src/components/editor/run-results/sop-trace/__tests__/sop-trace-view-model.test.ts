@@ -93,6 +93,20 @@ describe("groupSopTraceTurns", () => {
     expect(t.replyLlm.map((e) => e.data.op)).toEqual(["compose"]);
   });
 
+  it("결정 턴은 고객 입력 대신 결정을 읽고 approval 이벤트를 검증 결과 묶음에 넣는다", () => {
+    nextId = 1;
+    const [t] = groupSopTraceTurns([
+      ev("turn_start", 3, { input: { kind: "approval", approvalRequestId: "ar-1", decision: "approved" } }),
+      ev("case", 3, { status: "active", prev: "awaiting_approval" }, "c-1"),
+      ev("confirm", 3, { actionId: "a-1", state: "confirmed" }, "c-1"),
+      ev("approval", 3, { approvalRequestId: "ar-1", status: "approved", result: "executed" }, "c-1"),
+      ev("turn_end", 3, { reason: "completed" }),
+    ]);
+    expect(t.input).toEqual({ kind: "approval", decision: "approved" });
+    const validation = t.bundles.find((b) => b.key === "validation");
+    expect(validation?.events.map((e) => e.type)).toEqual(["confirm", "approval"]);
+  });
+
   it("넘김 · 한도 · 에러 · 미일치 · 노드 끝은 턴 끝 강조로 모은다", () => {
     nextId = 1;
     const events = [
@@ -228,7 +242,49 @@ describe("listSopTraceCases", () => {
   });
 });
 
+describe("listSopTraceCases — 승인 요청", () => {
+  it("노드 출력의 승인 요청에 approval 이벤트의 최신 상태를 덮는다", () => {
+    nextId = 1;
+    const events = [
+      ev("approval", 2, { approvalRequestId: "ar-1", status: "pending" }, "c-1"),
+      ev("approval", 3, { approvalRequestId: "ar-1", status: "approved", result: "failed" }, "c-1"),
+      ev("approval", 3, { approvalRequestId: "ar-2", status: "pending" }, "c-2"),
+    ];
+    const cases = listSopTraceCases(events, [
+      { caseId: "c-1", concept: "cancel", status: "awaiting_approval", approval: { status: "pending", result: null } },
+      { caseId: "c-3", concept: "refund", status: "cancelled", approval: { status: "rejected", result: null } },
+    ]);
+    expect(cases.map((c) => [c.caseId, c.approval])).toEqual([
+      ["c-1", { status: "approved", result: "failed" }],
+      ["c-3", { status: "rejected", result: null }],
+      ["c-2", { status: "pending", result: null }],
+    ]);
+  });
+});
+
 describe("extractSopAgentResult", () => {
+  it("cases[].approval 의 상태와 처리 결과를 읽고 없거나 모양이 틀리면 싣지 않는다", () => {
+    const result = extractSopAgentResult({
+      config: {},
+      output: {
+        result: {
+          cases: [
+            { caseId: "c-1", concept: "cancel", status: "done", approval: { approvalRequestId: "ar-1", status: "approved", decidedAt: "2026-12-20T00:00:00.000Z", result: "executed" } },
+            { caseId: "c-2", concept: "cancel", status: "cancelled", approval: { approvalRequestId: "ar-2", status: "rejected", decidedAt: null } },
+            { caseId: "c-3", concept: "cancel", status: "active", approval: null },
+            { caseId: "c-4", concept: "cancel", status: "active", approval: "x" },
+          ],
+        },
+      },
+    });
+    expect(result?.cases).toStrictEqual([
+      { caseId: "c-1", concept: "cancel", status: "done", approval: { status: "approved", result: "executed" } },
+      { caseId: "c-2", concept: "cancel", status: "cancelled", approval: { status: "rejected", result: null } },
+      { caseId: "c-3", concept: "cancel", status: "active" },
+      { caseId: "c-4", concept: "cancel", status: "active" },
+    ]);
+  });
+
   it("구조화 출력의 output.result 를 읽는다", () => {
     const result = extractSopAgentResult({
       config: {},

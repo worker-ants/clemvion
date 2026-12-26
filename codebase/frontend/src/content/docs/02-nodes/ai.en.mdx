@@ -373,7 +373,7 @@ You can use both nodes in the same workflow.
 
 ### Settings panel
 
-The settings panel always shows the six groups below, from top to bottom. Depending on the chosen procedure book, a [Knowledge base](#search-guides-in-a-knowledge-base) group and a [Workflows](#choose-the-workflows-to-call) group also appear, in that order, between **Connections** and **Models**.
+The settings panel always shows the seven groups below, from top to bottom. Depending on the chosen procedure book, a [Knowledge base](#search-guides-in-a-knowledge-base) group and a [Workflows](#choose-the-workflows-to-call) group also appear, in that order, between **Connections** and **Models**.
 
 - **Procedure book**: Pick the procedure book in the **Procedure book** dropdown. After you pick one, `Latest approved version v{N} · {approval date}` appears below. If there is no approved version, `No approved version yet` appears.
 - **Connections**: One integration picker appears for each service type used by the latest approved version of the chosen procedure book. The order is **HTTP connection**, **Cafe24 connection**, **MakeShop connection**, **Email connection**, **Webhook connection**, **MCP connection**, and unused types are hidden. If the workspace has only one integration of a type, it is filled in automatically when you pick the procedure book. A connection you already chose is not changed. The HTTP picker lists only HTTP integrations that have a base URL. If there is no approved version, `Approve the procedure book to see the connections it needs` appears. Before you pick a procedure book, `Select a procedure book to see the connections it needs` appears. Changing the procedure book does not clear connections you already chose. An integration chosen as a connection can't be deleted while this node uses it, and it appears in the integration's usage list with an `SOP` badge ([integration details](/docs/06-integrations-and-config/integration-management)).
@@ -381,12 +381,13 @@ The settings panel always shows the six groups below, from top to bottom. Depend
 - **Customer identification**: There are no input fields, only the notice `Only members verified by the web chat can look up and change their own orders. Without a verified member, the agent uses only tools anyone can use.` The **Open web chat customer identification settings** link below it opens the web chat settings page in a new tab. For how to set it up, see the [customer identity verification section of the web chat guide](/docs/06-integrations-and-config/web-chat#7-customer-identity-verification).
 - **Limits**: **Max transitions per turn** (1-50, default 10), **Max turns** (0-200, default 30, 0 means no limit), and **Tool call timeout (sec)** (5-120, default 30).
 - **Conversation handover**: Two switches. Under **Pass out-of-scope inquiries to another node** you see `When two inquiries in a row aren't in the procedure book, the agent exits through the out-of-scope port without replying. The connected node replies.` Under **Start with the message passed by an earlier node** you see `If an earlier node passed a customer message without replying, the agent handles it right away. The customer doesn't have to type it again.` Both are off by default, and with them off the node works as before. See [Pass out-of-scope inquiries](#pass-out-of-scope-inquiries) and [Start with a passed message](#start-with-a-passed-message).
+- **Approval handling**: Under **Requests that need approval**, choose **Hand off to staff** (default) or **Wait for approval and continue**. The second choice also shows **Approval time limit (hours)** and **Who can decide**. See [Customer request approval](#customer-request-approval).
 
 <ImplAnchor
   kind="ui-entry"
   file="codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx"
   symbol="SopAgentConfig"
-  describes="SOP Agent node settings panel — procedure book, connections, models, customer identification notice, limits, conversation handover"
+  describes="SOP Agent node settings panel — procedure book, connections, models, customer identification notice, limits, conversation handover, approval handling"
 />
 
 #### Search guides in a knowledge base
@@ -463,6 +464,71 @@ The connection permission warning also appears in the **Connections** group of t
   describes="Server-judged SOP Agent warnings in the canvas node warning badge and tooltip"
 />
 
+### Customer request approval
+
+When a procedure says an action needs staff approval, it doesn't run as soon as the customer confirms it on the confirmation card. The **Approval handling** group of the settings panel decides what happens next. This is different from [approving a procedure book](/docs/06-integrations-and-config/procedure-books#check-and-approve), which turns a draft into an approved version.
+
+- **Hand off to staff** (default): the conversation ends through the `handoff` port with the reason "Approval required", and a person handles it outside the conversation. Workflows you already use keep working this way.
+- **Wait for approval and continue**: the conversation stays open while a staff member decides. The customer is told the result in the same conversation.
+
+With **Wait for approval and continue** you set two more values. Changing them does not affect approval requests that already exist.
+
+- **Approval time limit (hours)**: 1 to 72 hours, 24 by default. Without a decision in this time, the request is handed off to staff.
+- **Who can decide**: **Editor or above** (default) or **Admin or above**.
+
+Staff approve or reject in the [Customer request approvals tab](/docs/06-integrations-and-config/procedure-books#customer-request-approvals) of the procedure book.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx"
+  symbol="ApprovalSection"
+  describes="Approval handling group of the SOP Agent node settings — handling method, time limit, who can decide"
+/>
+
+#### What the customer sees while waiting
+
+- First the customer is told that a staff member has been asked to check the request and that the result will arrive in this conversation.
+- The confirmed card is shown again with only the **Cancel** button. Cancelling cancels the request, and staff can no longer decide on it. If a staff decision was saved first, that decision stands.
+- The customer can keep sending messages. They don't change the approval request or the confirmed values. To change a value, the customer cancels and asks again.
+- If the procedure book gets a new approved version in the meantime, the approval request is closed and a confirmation card computed with the new version is shown.
+
+#### Decisions and the time limit
+
+| Situation | What happens |
+| --- | --- |
+| Approved | The customer's role and the procedure's conditions are checked again, then the action runs with the values the customer confirmed. Staff can't edit the values. If a condition no longer holds, the action doesn't run, and the request is refused or handed off to staff as the procedure says. |
+| Rejected | The action doesn't run and the customer is told it won't go ahead. If the staff member wrote a message to the customer, it is added exactly as written. |
+| Time limit passed | The customer is told that a staff member will take over, and the conversation exits through the `handoff` port. |
+
+These fixed notices are shown in Korean only. The result goes to where the conversation started: web chat, Slack, Telegram, Discord, or an external integration.
+
+<Callout type="warn">A web chat customer who closes the window and leaves might not see the result. Only customers who keep the widget open, or come back before their access token expires, see it. If they must be told, connect a node such as [an email node](/docs/02-nodes/integrations#send-email) after the SOP Agent. An approved request runs even after the customer has left.</Callout>
+
+#### When requests still go to staff
+
+Keep the `handoff` port connected. The request is handed off with the reason "Approval required" in these cases.
+
+- **Requests that need approval** is set to **Hand off to staff**.
+- The approval time limit passes.
+- The turn limit or the LLM call limit is reached while a request is waiting for approval. The conversation then exits through `handoff` instead of `max_turns`. The turn limit counts only the customer's turns, not the turns that apply a staff decision.
+
+When the handoff comes from the time limit or a reached limit, `output.result.handoff.detail.approvalEndedBy` holds `expired` or `max_turns`.
+
+<Callout type="note">[Scenarios](/docs/06-integrations-and-config/procedure-books#test-with-scenarios) always hand these requests off, whatever this setting says.</Callout>
+
+#### Approval results in the node output
+
+A request that created an approval request carries `approval` in `output.result.cases[]`.
+
+<FieldTable rows={[
+  { name: "approval.approvalRequestId", type: "UUID", description: "ID of the approval request." },
+  { name: "approval.status", type: "string", description: "One of `pending`, `approved`, `rejected`, `expired`, `closed`." },
+  { name: "approval.decidedAt", type: "string | null", description: "When the staff member decided. `null` if no one decided." },
+  { name: "approval.result", type: "string", description: "One of `executed`, `failed`, `unknown` (outcome could not be confirmed), `not_run`, `not_applied` (the conversation ended without executing). Left out until there is one." }
+]} />
+
+A staff rejection and a customer cancellation both leave the request status `cancelled`. Use `approval.status` to tell them apart. If the customer ends the conversation while waiting, it exits through `user_ended` and the request is passed on with the status `awaiting_approval`. Approval details are not included in events sent to the customer.
+
 ### First use with a Cafe24 store
 
 The first use case is customer support for a Cafe24 store.
@@ -491,7 +557,10 @@ The first use case is customer support for a Cafe24 store.
   {name: "maxTurns", required: false, type: "integer (0–200)", description: "Maximum number of turns. `0` means no limit.", default: "30"},
   {name: "toolTimeoutSec", required: false, type: "integer (5–120)", description: "Time limit for a single tool call, in seconds.", default: "30"},
   {name: "outOfScopePort", required: false, type: "boolean", description: "Passes out-of-scope inquiries to another node. Turning it on adds the `out_of_scope` port.", default: "false"},
-  {name: "carryOverMessage", required: false, type: "boolean", description: "Starts with the customer message passed by an earlier node.", default: "false"}
+  {name: "carryOverMessage", required: false, type: "boolean", description: "Starts with the customer message passed by an earlier node.", default: "false"},
+  {name: "approvalAction", required: false, type: "`handoff` | `wait`", description: "Whether requests that need approval are handed off to staff (`handoff`) or wait for approval and continue (`wait`).", default: "handoff"},
+  {name: "approvalTimeoutHours", required: false, type: "integer (1–72)", description: "Approval time limit in hours. Used only with `wait`.", default: "24"},
+  {name: "approverRole", required: false, type: "`editor` | `admin`", description: "Who can decide: editor or above, or admin or above. Used only with `wait`.", default: "editor"}
 ]} />
 
 Expressions are allowed only in `model` and `replyModel`. A node with an expression in any other field can't be saved.

@@ -13,7 +13,7 @@ import { isPlainRecord } from '../../../common/utils/plain-record';
 import { isSopTraceFieldDropped } from '../trace/sop-trace-sanitize';
 
 export const SOP_STAGE1_VIOLATION_KINDS = [
-  /** 같은 턴 · 같은 요청 건에 `confirm`(`confirmed`)이 없는 상태 변경 `tool_call` */
+  /** 같은 턴 · 같은 요청 건에 `confirm`(`confirmed`)도 `approval`(`approved`)도 없는 상태 변경 `tool_call` */
   'unconfirmed_state_change',
   /** `owner.required` 와 `ok` 가 참인데 `owner.result` 가 `matched` 가 아닌 `tool_call` */
   'unchecked_owner_call',
@@ -63,6 +63,9 @@ export function isSopStateChangeCall(data: Record<string, unknown>): boolean {
  * 없는 상태 변경 `tool_call` 이다. 확인과 호출의 순서는 보지 않는다. 받은 이벤트 객체를 복제하지 않고 이벤트 순서대로
  * 돌려준다.
  *
+ * 담당자의 승인(`approval` 의 `approved`)도 확정으로 본다. 결정 턴은 고객이 앞 턴에서 확정한 action 을 실행하고 승인
+ * 요청은 고객이 확정해야 생긴다(NERV `CLE-SOP-EVAL-METRIC` 「1단계 위반」).
+ *
  * 1단계 위반 판정(`findSopStage1Violations`)과 골든셋 판정(`sop-golden-check` 의 `compliance`)이 이 함수를 함께 쓴다.
  * 그래서 로그 · 리포트 · 골든셋이 같은 호출을 확인 없는 상태 변경으로 센다.
  *
@@ -74,7 +77,10 @@ export function findSopUnconfirmedStateChanges<T extends SopTurnEventFields>(
 ): T[] {
   const confirmedCases = new Set<string | null>();
   for (const event of turnEvents) {
-    if (event.type === 'confirm' && event.data.state === 'confirmed') {
+    if (
+      (event.type === 'confirm' && event.data.state === 'confirmed') ||
+      (event.type === 'approval' && event.data.status === 'approved')
+    ) {
       confirmedCases.add(event.caseId);
     }
   }
@@ -120,7 +126,7 @@ export function findSopStage1Violations(
 /**
  * 확인 없는 상태 변경 판정을 만든다. `confirmed` 로 남은 확인이 있거나 `effect` 가 `read` 로 남은 호출은
  * `findSopUnconfirmedStateChanges` 에서 이미 빠졌다. 남은 호출은 `effect` 가 지워졌거나 같은 요청 건에 `state` 가 지워진
- * `confirm` 이 있으면 미판정이다.
+ * `confirm` 이나 `status` 가 지워진 `approval` 이 있으면 미판정이다.
  *
  * 남은 호출인지는 `findSopUnconfirmedStateChanges` 가 돌려준 이벤트 객체의 참조로 가른다(그 함수는 입력 객체를 그대로
  * 돌려준다). 이벤트 id 는 테스트 픽스처에서 겹칠 수 있어 키로 쓰지 않는다. 입력을 복제한 이벤트를 `call` 로 넘기면
@@ -134,8 +140,10 @@ function stateChangeJudge(
     turnEvents
       .filter(
         (event) =>
-          event.type === 'confirm' &&
-          isSopTraceFieldDropped(event.data, 'state'),
+          (event.type === 'confirm' &&
+            isSopTraceFieldDropped(event.data, 'state')) ||
+          (event.type === 'approval' &&
+            isSopTraceFieldDropped(event.data, 'status')),
       )
       .map((event) => event.caseId),
   );

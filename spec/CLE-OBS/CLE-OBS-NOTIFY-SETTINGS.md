@@ -2,19 +2,19 @@
 id: "CLE-OBS-NOTIFY-SETTINGS"
 title: "알림 — 알림 설정과 이메일"
 type: "design"
-version: 5
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-NOTIFY"]
 area: "CLE-OBS"
-content_hash: "412af1e7373a47bb58d854fbb09da20b4183643ba60f2f382df73efa6797553e"
+content_hash: "a0f9eeb9d985ff0e6521a054d35528b152722309700f1b1dede9523fef9a9408"
 read_as: "approved_fallback"
-task: "CLE-T-4ZCVS4"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "c4dc89f232af924e8068e7fa0e4199d793f1fde1298d5924b71c4c82c0a66b2e"
-etag: "sha256-7f2bea4151b0f5206963fd3fb6d6a5e2e70840bb6539d9e3268e929e5f35a4e4"
+mirror_sha256: "f525e17e001e9137674b81597c015f07ac841a0b21451b80f4e9916990df41fa"
+etag: "sha256-29fe5922253beb611471fed13cb50fd1ef6bbc3af512f9c40016931c36b665ca"
 ---
 ## 개요
 
@@ -30,19 +30,20 @@ etag: "sha256-7f2bea4151b0f5206963fd3fb6d6a5e2e70840bb6539d9e3268e929e5f35a4e4"
 | 스케줄 실행 실패 `schedule_failed` | `scheduleFailedInApp` (켜짐, opt-out) | `scheduleFailedEmail` (켜짐, opt-out) |
 | 통합 만료 `integration_expired` | `integrationExpiryInApp` (켜짐, opt-out) | `integrationExpiryEmail` (꺼짐, opt-in) |
 | 통합 조치 필요 `integration_action_required` | 없음. 늘 인앱으로 보낸다 | `integrationExpiryEmail` 을 함께 쓴다 |
+| 고객 요청 승인 `sop_approval_requested` | 없음. 늘 인앱으로 보낸다 | `sopApprovalRequestedEmail` (꺼짐, opt-in) |
 | 실패 일일 요약 | 해당 없음 | `dailyDigestEmail` (꺼짐, opt-in) |
 | 팀 초대 `team_invite` | 없음. 늘 보낸다 | 없음. 초대 링크 이메일이 맡는다 |
 | 마켓플레이스 업데이트 `marketplace_update` | 없음 | 없음. 도입하면 opt-in. 아직 보내지 않는다 |
 
-- 설정 API 가 다루는 키는 위 표의 일곱 개다(`NotificationsService` 의 `SETTINGS_KEYS`). 인앱 키 셋, 이메일 키 셋, `dailyDigestEmail` 이다.
-- 조회(`GET /api/notifications/settings`)는 저장값이 없는 키에 위 기본값을 채워 일곱 키를 모두 돌려준다(`resolveSettings`). 수정(`PATCH`)은 보낸 키만 기존 JSONB 에 합치고 같은 해소값을 돌려준다. 저장된 사용자가 없으면 404 `USER_NOT_FOUND` 다.
+- 설정 API 가 다루는 키는 여덟 개다(`NotificationsService` 의 `SETTINGS_KEYS`). 인앱 키 셋, 이메일 키 넷, `dailyDigestEmail` 이다. 이메일 키에는 고객 요청 승인의 `sopApprovalRequestedEmail` 이 든다([SOP 승인 요청 — 데이터 모델과 API 「알림」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#알림)).
+- 조회(`GET /api/notifications/settings`)는 저장값이 없는 키에 위 기본값을 채워 모든 키를 돌려준다(`resolveSettings`). 수정(`PATCH`)은 보낸 키만 기존 JSONB 에 합치고 같은 해소값을 돌려준다. 저장된 사용자가 없으면 404 `USER_NOT_FOUND` 다.
 - Background 본문 실패(`background_failed`)와 알림 규칙 알림(`alert_*`)에는 키가 없다. 끌 수 없는 이유는 [인앱 끄기](#인앱-끄기) 에 있다.
 
 ## 이메일 수신 토글
 
 - 새로 더하는 이메일 키는 opt-in(기본 꺼짐)이다. 이미 있는 `executionFailedEmail` · `scheduleFailedEmail` 의 opt-out 은 그대로 둔다([Rationale](#새-이메일-키는-opt-in-으로-둔다)).
 - 실행 실패 · 스케줄 실패 · 통합 만료는 발사원이 수신자의 인앱 키와 이메일 키를 읽어 채널을 계산한다([채널 계산](#채널-계산)).
-- 통합 조치 필요는 `integrationExpiryEmail === true` 일 때만 이메일을 붙인다. 키가 없으면 이메일을 보내지 않는다.
+- 통합 조치 필요는 `integrationExpiryEmail === true` 일 때만 이메일을 붙인다. 키가 없으면 이메일을 보내지 않는다. 고객 요청 승인도 `sopApprovalRequestedEmail` 로 같은 방식을 쓴다.
 - 통합 알림 두 유형의 채널 규칙은 이 문서의 [설정 키](#설정-키) 와 [채널 계산](#채널-계산) 이 정본이다. 만료 스캐너와 조치 필요 알림기가 이 규칙을 적용하는 방식은 [통합 상태와 만료 알림 — 만료 스캐너와 알림 「채널과 이메일」](../CLE-INT/CLE-INT-STATUS-SCAN.md#채널과-이메일) 에 있다.
 - **팀 초대의 이메일은 초대 링크 이메일이다.** 기존 가입자(비멤버)를 초대하면 수락 토큰을 담은 초대 링크 이메일(`MailService.sendWorkspaceInvitationEmail`)을 보낸다. `team_invite` 알림 행은 `in_app`(벨)으로만 저장한다. 사용자는 인앱 알림과 이메일을 모두 받고, 이메일을 보내는 주체가 초대 흐름일 뿐이다([Rationale](#팀-초대-알림은-인앱-채널로만-보낸다)).
 - `/profile/alerts` 는 알림 설정 화면이 아니라 [알림 규칙](CLE-OBS-NOTIFY-RULES.md) 화면이다.
@@ -66,6 +67,7 @@ etag: "sha256-7f2bea4151b0f5206963fd3fb6d6a5e2e70840bb6539d9e3268e929e5f35a4e4"
 | `background_failed` | 노드 설정 `notifyOnFailure` 가 이미 켜고 끈다([Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md)) |
 | `alert_failure_rate` · `alert_duration` · `alert_llm_cost` · `alert_sop_violation` · `alert_sop_tool_failure_rate` | 알림 규칙의 활성 토글이 켜고 끈다([알림 규칙](CLE-OBS-NOTIFY-RULES.md)) |
 | `integration_action_required` | 바로 손봐야 하는 능동 경보라 늘 인앱으로 보낸다. 이메일도 기본 꺼짐이라 인앱까지 끄면 통합 장애를 알 길이 없다 |
+| `sop_approval_requested` | 고객이 대화에서 결정을 기다리므로 늘 인앱으로 보낸다 |
 
 ## 채널 계산
 
@@ -109,7 +111,7 @@ e2e 는 매일 한 번 도는 작업을 기다릴 수 없다. 그래서 `POST /a
 ## 알림 설정 화면과 수신 거부 링크
 
 - 알림 설정 화면은 `/profile/notifications` 이고 실제 URL 은 `/w/<slug>/profile/notifications` 다.
-- 화면 위쪽은 [설정 키](#설정-키) 의 인앱 키가 있는 세 유형을 행으로 두고 벨 · 이메일 체크박스를 둔 표다. 키가 없는 유형에는 토글이 없다. 두 칸을 모두 끈 행에는 이 알림을 받지 않는다는 안내가 붙는다. 표 아래에는 여기서 끌 수 없는 유형(팀 초대, Background 실패, 알림 규칙, 통합 조치 필요)을 적는다.
+- 화면 위쪽은 [설정 키](#설정-키) 의 인앱 키가 있는 세 유형을 행으로 두고 벨 · 이메일 체크박스를 둔 표다. 키가 없는 유형에는 토글이 없다. 고객 요청 승인은 이메일 체크박스만 있는 행으로 더한다. 두 칸을 모두 끈 행에는 이 알림을 받지 않는다는 안내가 붙는다. 표 아래에는 여기서 끌 수 없는 유형(팀 초대, Background 실패, 알림 규칙, 통합 조치 필요)을 적는다.
 - 아래쪽 일일 요약 칸에는 `dailyDigestEmail` 체크박스, 보내는 시각과 모으는 유형, 보낼 알림이 없는 날은 보내지 않는다는 설명이 있다. 벨과 이메일을 모두 끈 알림은 요약에도 들어가지 않는다는 안내(`profile.notifications.digestExcludedNote`)도 함께 둔다.
 - 체크박스를 바꾸면 그 키 하나만 `PATCH` 로 바로 저장하고 결과를 토스트로 알린다. 저장하는 동안에는 체크박스를 잠근다.
 - 알림 설정 화면으로 들어가는 길은 [내 프로필](../CLE-ACCT/CLE-ACCT-PROFILE.md) 이 정한다.
@@ -124,7 +126,7 @@ e2e 는 매일 한 번 도는 작업을 기다릴 수 없다. 그래서 `POST /a
 
 | 항목 | 설명 |
 | --- | --- |
-| 즉시 발송 | 채널이 `email` · `both` 인 알림 행마다 한 통. 실행 실패, 스케줄 실패, 통합 만료 · 조치 필요, 알림 규칙 위반이 해당한다. 팀 초대는 초대 링크 이메일이 따로 보낸다 |
+| 즉시 발송 | 채널이 `email` · `both` 인 알림 행마다 한 통. 실행 실패, 스케줄 실패, 통합 만료 · 조치 필요, 알림 규칙 위반, 고객 요청 승인이 해당한다. 팀 초대는 초대 링크 이메일이 따로 보낸다 |
 | 일일 요약 | [일일 요약](#일일-요약) |
 | 수신 거부 | 이메일 하단의 알림 설정 화면 링크([알림 설정 화면과 수신 거부 링크](#알림-설정-화면과-수신-거부-링크)) |
 

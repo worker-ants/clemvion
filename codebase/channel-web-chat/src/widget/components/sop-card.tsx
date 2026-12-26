@@ -78,11 +78,17 @@ interface SopCardProps {
   onRespond: (decision: SopCardDecision, changes?: Record<string, unknown>) => void;
 }
 
-/** 확인 카드 하나. 「수정」은 `editable` 값만 그 자리에서 입력칸으로 바꾼다. */
+/**
+ * 확인 카드 하나. 카드가 받는 응답(`allowedDecisions`)의 버튼만 그린다. 승인을 기다리는 카드에는 「취소」만 남는다.
+ * 「수정」은 `editable` 값만 그 자리에서 입력칸으로 바꾼다.
+ */
 function SopCard({ card, sent, onRespond }: SopCardProps) {
   const t = useTranslation();
   // null 이면 카드 보기, 객체면 수정 중(값 이름 → 입력칸 글).
-  const [drafts, setDrafts] = useState<Record<string, string> | null>(null);
+  const [openDrafts, setDrafts] = useState<Record<string, string> | null>(null);
+  const allows = (decision: SopCardDecision) => card.allowedDecisions.includes(decision);
+  // 수정을 받지 않는 카드는 고치던 글이 남아 있어도 입력칸을 열지 않는다.
+  const drafts = allows("modify") ? openDrafts : null;
   const editableValues = card.values.filter((v) => v.editable);
   const editing = drafts !== null;
 
@@ -153,13 +159,17 @@ function SopCard({ card, sent, onRespond }: SopCardProps) {
           </>
         ) : (
           <>
-            <button type="button" className="wc-sop-primary" disabled={sent} onClick={() => onRespond("confirm")}>
-              {t("sop.confirm")}
-            </button>
-            <button type="button" className="wc-sop-secondary" disabled={sent} onClick={() => onRespond("cancel")}>
-              {t("sop.cancel")}
-            </button>
-            {editableValues.length > 0 && (
+            {allows("confirm") && (
+              <button type="button" className="wc-sop-primary" disabled={sent} onClick={() => onRespond("confirm")}>
+                {t("sop.confirm")}
+              </button>
+            )}
+            {allows("cancel") && (
+              <button type="button" className="wc-sop-secondary" disabled={sent} onClick={() => onRespond("cancel")}>
+                {t("sop.cancel")}
+              </button>
+            )}
+            {allows("modify") && editableValues.length > 0 && (
               <button type="button" className="wc-sop-secondary" disabled={sent} onClick={startEditing}>
                 {t("sop.modify")}
               </button>

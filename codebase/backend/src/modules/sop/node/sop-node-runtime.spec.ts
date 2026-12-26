@@ -5,6 +5,7 @@ import type { SopLlmAdapterFactory } from '../llm/sop-llm.adapter.factory';
 import type { ProcedureBook } from '../procedure-books/entities/procedure-book.entity';
 import type { ProcedureBookVersion } from '../procedure-books/entities/procedure-book-version.entity';
 import type { ProcedureBookPortFactory } from '../procedure-books/procedure-book-port';
+import type { SopApprovalPortFactory } from '../approval/sop-approval-port';
 import type { CallableWorkflowQuery } from '../../workflows/callable-workflow.query';
 import {
   createInitialSopRunnerState,
@@ -117,6 +118,11 @@ function setup(
         ),
       ),
   };
+  const approvals = {
+    forExecution: jest
+      .fn()
+      .mockImplementation((executionId: string) => ({ executionId })),
+  };
   const runtime = new SopNodeRuntime(
     books as unknown as Repository<ProcedureBook>,
     versions as unknown as Repository<ProcedureBookVersion>,
@@ -126,6 +132,7 @@ function setup(
     llm as unknown as SopLlmAdapterFactory,
     { kind: 'embedding' } as unknown as SopEmbeddingAdapter,
     workflows as unknown as CallableWorkflowQuery,
+    approvals as unknown as SopApprovalPortFactory,
     runner as unknown as SopRunTurnFn,
   );
   return {
@@ -378,7 +385,8 @@ describe('SopNodeRuntime.runTurn', () => {
     const s = setup();
     const result = { outcome: 'asking' } as unknown as SopTurnResult;
     s.runner.mockResolvedValue(result);
-    const ctx = { workspaceId: WS } as SopTurnContext;
+    // 승인을 기다리지 않는 설정(`approvalWait` 없음)이어도 승인 포트는 넘긴다.
+    const ctx = { workspaceId: WS, executionId: 'exec-1' } as SopTurnContext;
     const onCallRecord = jest.fn();
     const state = createInitialSopRunnerState();
 
@@ -411,6 +419,7 @@ describe('SopNodeRuntime.runTurn', () => {
       llm: { kind: 'llm' },
       book: { kind: 'book' },
       embedding: { kind: 'embedding' },
+      approvals: { executionId: 'exec-1' },
     });
     expect(typeof ports.clock.now).toBe('function');
     expect(typeof ports.clock.monotonicMs).toBe('function');

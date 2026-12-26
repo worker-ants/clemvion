@@ -304,7 +304,7 @@ describe('엔진 마감 경로의 RETURNING 이 duration_ms 를 종결 이벤트
       nodeFrom: NodeExecutionStatus.WAITING_FOR_INPUT,
       to: ExecutionStatus.CANCELLED,
       eventType: 'cancelled',
-      fire: (id) => engine.markWebChatIdleTimeout(id),
+      fire: (id) => engine.markWebChatIdleTimeout(id, 0),
     },
     {
       name: 'markExecutionCancelled (재개 실패 취소)',

@@ -38,6 +38,7 @@ describe('SOP 골든셋 응답 검사', () => {
 
   it('clemvion 코드 값 · 요약의 키 · 시스템 식별자를 잡는다', () => {
     expect(rules('지금은 awaiting_confirm 상태입니다')).toContain('code');
+    expect(rules('지금은 awaiting_approval 상태입니다')).toContain('code');
     expect(rules('출처는 llm-composed 입니다')).toContain('code');
     expect(rules('사유는 approval_required 입니다')).toContain('code');
     expect(

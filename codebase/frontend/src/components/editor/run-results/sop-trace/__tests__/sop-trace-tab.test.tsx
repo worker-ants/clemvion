@@ -172,6 +172,36 @@ describe("SopTraceTab", () => {
     expect(screen.getByTestId("sop-trace-turn-1")).toBeInTheDocument();
   });
 
+  it("담당자의 결정으로 시작한 턴은 고객 입력으로 보이지 않고 요청 건 칩에 승인 결과를 보인다", async () => {
+    listAll.mockResolvedValue([
+      ev(1, "turn_start", 1, { input: { kind: "confirmation", decision: "confirm" } }),
+      ev(2, "case", 1, { status: "awaiting_approval", concept: "주문 취소" }, "c-1"),
+      ev(3, "approval", 1, { approvalRequestId: "ar-1", status: "pending" }, "c-1"),
+      ev(4, "case", 1, { status: "awaiting_approval", concept: "환불" }, "c-2"),
+      ev(5, "approval", 1, { approvalRequestId: "ar-2", status: "pending" }, "c-2"),
+      ev(6, "turn_end", 1, { reason: "awaiting_approval" }),
+      ev(7, "turn_start", 2, { input: { kind: "approval", approvalRequestId: "ar-1", decision: "rejected" } }),
+      ev(8, "case", 2, { status: "cancelled", prev: "awaiting_approval" }, "c-1"),
+      ev(9, "approval", 2, { approvalRequestId: "ar-1", status: "rejected" }, "c-1"),
+      ev(10, "turn_end", 2, { reason: "awaiting_approval" }),
+    ]);
+    render(<SopTraceTab executionId={EXEC} result={sopResult()} />);
+
+    const turn = await screen.findByTestId("sop-trace-turn-2");
+    expect(turn).toHaveTextContent("승인 결정: 거절");
+    expect(turn).not.toHaveTextContent("고객: ");
+    expect(within(turn).getByTestId("sop-trace-bundle-validation")).toHaveTextContent(
+      "고객 요청 승인: 거절",
+    );
+
+    const filter = screen.getByRole("group", { name: "요청 건 필터" });
+    expect(within(filter).getByRole("button", { name: /주문 취소/ })).toHaveTextContent(
+      "주문 취소 · 취소 · 승인 결과: 거절",
+    );
+    // 기다리는 동안에는 상태가 이미 「승인 대기」라 승인 결과를 덧붙이지 않는다.
+    expect(within(filter).getByRole("button", { name: /환불/ }).textContent).toBe("환불 · 승인 대기");
+  });
+
   it("대화 중 WebSocket 으로 온 이벤트를 id 중복 없이 덧붙인다", async () => {
     listAll.mockResolvedValue(turn1);
     render(<SopTraceTab executionId={EXEC} result={sopResult({ config: {}, output: { result: { sessionId: SESSION } } })} />);

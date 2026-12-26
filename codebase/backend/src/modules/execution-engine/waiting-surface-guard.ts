@@ -33,7 +33,8 @@ export function isAiConversationInteraction(
 /**
  * 대기 노드를 재개시키는 continuation 명령 4종. `cancel` / `retry_last_turn` 은
  * 대기 표면과 무관하므로(전자는 execution 전체 중단, 후자는 spawn 된 RUNNING row)
- * 본 가드의 대상이 아니다.
+ * 본 가드의 대상이 아니다. `sop_approval` 은 클라이언트가 보내는 명령이 아니다. 서버가 요청에 저장된 노드 실행으로
+ * 넣고 재개 진입에서 요청을 확인한다(`claimSopApprovalEntry`).
  *
  * {@link ContinuationPayload} 에서 derive 해 wire type 과의 이중 정의를 막는다.
  */

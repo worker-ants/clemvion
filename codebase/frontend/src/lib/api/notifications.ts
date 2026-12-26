@@ -11,6 +11,8 @@ export interface NotificationSettings {
   scheduleFailedEmail: boolean;
   integrationExpiryInApp: boolean;
   integrationExpiryEmail: boolean;
+  /** 고객 요청 승인 메일(opt-in). 벨 알림은 늘 보내므로 인앱 키가 없다. */
+  sopApprovalRequestedEmail: boolean;
   /** 일일 요약 메일(opt-in). CLE-T-BAXAN4. */
   dailyDigestEmail: boolean;
 }

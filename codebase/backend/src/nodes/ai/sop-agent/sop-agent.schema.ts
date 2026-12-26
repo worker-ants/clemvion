@@ -3,6 +3,10 @@ import { sopAgentGraphWarningRules } from '@workflow/graph-warning-rules';
 import { isUuidShaped } from '../../../common/utils/uuid';
 import { isWorkflowLabel } from '../../../modules/sop/book/workflow-label';
 import {
+  SOP_APPROVER_ROLES,
+  type SopApproverRole,
+} from '../../../modules/sop/runner/sop-runner.types';
+import {
   SOP_CONNECTION_SERVICES,
   type SopConnectionService,
 } from '../../../modules/sop/sop-connections';
@@ -15,12 +19,32 @@ import {
  * SOP 에이전트 노드(`sop_agent`)의 설정 · 포트 · 메타데이터(CLE-NODE-SOP 「노드 등록」, CLE-NODE-SOP-CONFIG).
  *
  * 노드 설정은 무엇으로 처리할지(절차집 · 연결 · 지식 저장소 · 모델)와 얼마나 처리할지(한도 셋), 다른 노드와 대화를 주고받을지(대화
- * 넘기기 둘)만 정한다. 어떻게 처리할지는 절차집에 있다.
+ * 넘기기 둘), 승인이 필요한 요청을 기다릴지(승인 처리 셋)만 정한다. 어떻게 처리할지는 절차집에 있다.
  * 다른 AI 노드와 달리 대화 맥락 · 메모리 · 시스템 컨텍스트 필드가 없다(CLE-NODE-AI-COMMON 「SOP 에이전트 노드」).
  */
 
 /** 지식 저장소 검색의 점수 하한 기본값. AI 에이전트 노드의 `ragThreshold` 기본값과 같다. */
 export const DEFAULT_RAG_THRESHOLD = 0.7;
+
+/**
+ * 고객이 확정한 승인 수준 action 의 처리. `handoff` 는 담당자에게 넘기고 `wait` 는 담당자의 결정을 기다려 이어서 처리한다
+ * (CLE-SOP-APPROVAL 「노드 설정」).
+ */
+export const SOP_APPROVAL_ACTIONS = ['handoff', 'wait'] as const;
+export type SopApprovalAction = (typeof SOP_APPROVAL_ACTIONS)[number];
+export const DEFAULT_APPROVAL_ACTION: SopApprovalAction = 'handoff';
+
+/** 승인 시한(시간)의 범위와 기본값 */
+export const APPROVAL_TIMEOUT_HOURS = { min: 1, max: 72, default: 24 } as const;
+
+/** 승인을 결정할 수 있는 역할의 기본값. 목록의 정본은 `SOP_APPROVER_ROLES` 다. */
+export const DEFAULT_APPROVER_ROLE: SopApproverRole = 'editor';
+
+/** 승인을 기다릴 때만 보이는 설정의 표시 조건 */
+const WHEN_WAITING_FOR_APPROVAL = {
+  field: 'approvalAction',
+  equals: 'wait' satisfies SopApprovalAction,
+};
 
 /** `config.connections` 의 키. 키마다 그 서비스 유형의 통합 하나를 고른다. 목록의 정본은 `SOP_CONNECTION_SERVICES` 다. */
 export const SOP_AGENT_CONNECTION_KEYS = SOP_CONNECTION_SERVICES;
@@ -168,6 +192,50 @@ export const sopAgentNodeConfigSchema = z
           label: 'Start with Passed Message',
           widget: 'checkbox',
           order: 18,
+        },
+      }),
+    /** 값이 없으면 `handoff` 다. 시한과 결정할 역할은 `wait` 일 때만 쓴다(CLE-SOP-APPROVAL 「노드 설정」). */
+    approvalAction: z
+      .enum(SOP_APPROVAL_ACTIONS)
+      .default(DEFAULT_APPROVAL_ACTION)
+      .meta({
+        ui: {
+          label: 'Approval Handling',
+          widget: 'select',
+          options: [
+            { value: 'handoff', label: 'Hand Off to Staff' },
+            { value: 'wait', label: 'Wait for Approval' },
+          ],
+          order: 19,
+        },
+      }),
+    approvalTimeoutHours: z
+      .number()
+      .int()
+      .min(APPROVAL_TIMEOUT_HOURS.min)
+      .max(APPROVAL_TIMEOUT_HOURS.max)
+      .default(APPROVAL_TIMEOUT_HOURS.default)
+      .meta({
+        ui: {
+          label: 'Approval Time Limit (hours)',
+          widget: 'number',
+          order: 20,
+          visibleWhen: WHEN_WAITING_FOR_APPROVAL,
+        },
+      }),
+    approverRole: z
+      .enum(SOP_APPROVER_ROLES)
+      .default(DEFAULT_APPROVER_ROLE)
+      .meta({
+        ui: {
+          label: 'Approver Role',
+          widget: 'select',
+          options: [
+            { value: 'editor', label: 'Editor or Above' },
+            { value: 'admin', label: 'Admin or Above' },
+          ],
+          order: 21,
+          visibleWhen: WHEN_WAITING_FOR_APPROVAL,
         },
       }),
   })

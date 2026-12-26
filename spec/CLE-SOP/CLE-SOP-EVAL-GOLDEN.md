@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-GOLDEN"
 title: "SOP 추적과 평가 — SOP 골든셋"
 type: "design"
-version: 14
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "a49da84a441199bf49d46c243d3f41af969ecadb63f2cdb1a8f27068113c1185"
+content_hash: "6a99eced05b32f85cb60165d132a07e55d7d1b502ac9b1440923d37c19845f46"
 read_as: "approved_fallback"
-task: "CLE-T-SQXE4V"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "b6dcb6b58f20056e97199051c6f3acf12e114941d2ea58bf4ab802103fcdd713"
-etag: "sha256-077cccde56bff2092ff1239bc8272eaccedc9fe3d9cab70d874fc4fab68e18aa"
+mirror_sha256: "211ed135e31ef12e781b3b8c8ec2914a57f41da993f0f8fa0059c39d13853535"
+etag: "sha256-93fdee3ac7f100004aeb21bfcb7059dd805c53efd6574355e5269cf2192ff8dd"
 ---
 ## 개요
 
@@ -87,6 +87,7 @@ flowchart TD
 - 응답 작성 연산의 기록이 없으면 「(기록 없는 응답)」을 돌려주고 `reply.placeholder` 를 참으로 단다. 시나리오는 실패하지 않는다.
 - 같은 키를 기록보다 많이 부르면 마지막 기록을 되풀이한다.
 - 재생한 `llm` 이벤트는 `durationMs` 가 0 이고 `replayed` 가 참이다.
+- 승인 수준의 action 은 늘 `approval_required` 로 넘긴다. 하네스는 노드의 승인 처리 설정([SOP 승인 요청 「노드 설정」](CLE-SOP-APPROVAL.md#노드-설정))을 쓰지 않는다. 기록과 실제 모델 평가도 같다.
 
 ### 픽스처 역할
 

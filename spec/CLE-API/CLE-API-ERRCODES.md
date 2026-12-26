@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES"
 title: "에러 코드 규약과 카탈로그"
 type: "convention"
-version: 57
+version: 58
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "9410a9804e136f516be40f97af68d3f1b9a0834fc1c02f9b76261e8b08652ece"
+content_hash: "ef0be73b8f45bc50418301288716a77ae82cd4d7c84e131c4eea2b39522a7647"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-9DF775"
 source_paths: ["spec/5-system/3-error-handling.md", "spec/conventions/error-codes.md"]
-mirror_sha256: "e6d981f90f3aa8f2f077ecec7c46f0d0e61ea39eb004d012075bad146d529586"
-etag: "sha256-f2a2e43f7fda8926aabd70604da7abcba0064eebb5194acb72701367feeae5be"
+mirror_sha256: "7ee6590c00621d4051a288674e1709dfb0cb84cb3b62874727da0529b2015814"
+etag: "sha256-d8f1b4cb5ec6f37a74404647dfad5e30b7bbbf420763180b0926b66001e5f5b7"
 ---
 > 구현 상태: 부분 구현 (LLM 세분화 코드 `LLM_AUTH_ERROR` · `LLM_MODEL_NOT_FOUND` · `LLM_CONTEXT_EXCEEDED` 는 미구현) · 원문: `spec/conventions/error-codes.md`, `spec/5-system/3-error-handling.md` (§1, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -185,6 +185,7 @@ etag: "sha256-f2a2e43f7fda8926aabd70604da7abcba0064eebb5194acb72701367feeae5be"
 - `codebase/backend/src/modules/sop/book/procedure-book-errors.ts` (`PROCEDURE_BOOK_*` 코드 상수. §6.26)
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-exceptions.ts` (절차집 API 의 `PROCEDURE_BOOK_DEFINITION_INVALID` · `PROCEDURE_BOOK_REVISION_CONFLICT` · `PROCEDURE_BOOK_CHECK_FAILED` · `PROCEDURE_BOOK_IMPORT_TIMEOUT` · `PROCEDURE_BOOK_EMBEDDING_FAILED` 예외 생성. §6.26)
 - `codebase/backend/src/modules/sop/procedure-books/procedure-books.service.ts` · `procedure-book-approval.service.ts` (절차집 저장 · 승인 API 의 발행, `PROCEDURE_BOOK_IN_USE` 포함. §6.26)
+- `codebase/backend/src/modules/sop/approval/sop-approval-request.exceptions.ts` (승인 요청 API 의 `SOP_APPROVAL_*` 발행. §6.26)
 - `codebase/backend/src/modules/sop/tool/sop-tool-codes.ts` (`SOP_TOOL_CODES`. §6.27 의 코드 · 분류 · 고정 메시지)
 - `codebase/backend/src/nodes/ai/sop-agent/sop-agent.handler.ts` · `sop-agent-errors.ts` (SOP 에이전트 노드 코드 발행, `SopNodeError` 와 LLM 분류 → 코드 표. §6.6)
 
@@ -296,3 +297,4 @@ NERV Task `CLE-T-60X6AS` 다. SOP 도구 실행기 코드(`SOP_TOOL_*`)는 HTTP 
 
 - 실행기 코드는 §6.27 로 올렸다. 근거와 기각한 대안은 [에러 코드 카탈로그 — SOP 에이전트 · 절차집 「SOP 도구 실행기 코드를 카탈로그 표에 올렸다」](CLE-API-ERRCODES-SOP.md#sop-도구-실행기-코드를-카탈로그-표에-올렸다) 에 있다.
 - 본문이 20,000자 한도에 붙어 있어 §6.26 도 함께 그 하위 문서로 옮겼다. 이제 카탈로그 표는 모두 하위 문서에 있다.
+

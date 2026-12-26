@@ -2,19 +2,19 @@
 id: "CLE-OBS-NOTIFY-INBOX"
 title: "알림 — 벨 · 읽음과 닫기 · API · 데이터"
 type: "design"
-version: 4
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-NOTIFY"]
 area: "CLE-OBS"
-content_hash: "1b8425a42e6227e4d9a5757b33369e72ff37eda24c31923020e2427cd92a78dc"
+content_hash: "decd832b06b36439b07d3acdf848e1253c9a7900f4f40fa0e2995a86bf514029"
 read_as: "approved_fallback"
-task: "CLE-T-4ZCVS4"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "e791f2c905d1aa2b06883411ba4f2673ead27f073f284ba6cec41c67db24af0d"
-etag: "sha256-14405bed3a616f18badf05afdccc8be98c79833d7535d7ae0b6a2b0a600fa4d1"
+mirror_sha256: "a1348e1db62d6a15976e7fbd437e875df75552dc963552dab36897b4a2b668ca"
+etag: "sha256-adc095ef5535c20b01122a45ec178b4382a9eb37d0be52f2b75080c3efd598df"
 ---
 ## 개요
 
@@ -49,6 +49,7 @@ etag: "sha256-14405bed3a616f18badf05afdccc8be98c79833d7535d7ae0b6a2b0a600fa4d1"
 | `integration_action_required`, `integration_expired` | `/integrations/<resource_id>` | `/integrations` |
 | `execution_failed`, `background_failed`, `schedule_failed` | `/workflows/<resource_id>`(워크플로우 ID) | `/workflows` |
 | `team_invite` | `/invitations/accept?invitationId=<resource_id>`(초대 ID) | `/profile` |
+| `sop_approval_requested` | `/procedure-books/<resource_id>?tab=approvals&request=<approval_request_id>`(절차집 ID · 승인 요청 ID) | `/procedure-books` |
 | 그 밖, 유형 없음 | 이동하지 않음 | — |
 
 `href.ts` 가 돌려주는 경로에는 워크스페이스 슬러그가 없다. 누르면 흡수 라우트(`(main)/[...rest]`)가 현재 워크스페이스의 `/w/<slug>/…`(`/workflows/<id>` 는 `/w/<slug>/workflows/<id>`)로 바꾼다. 초대 알림(`team_invite`)을 뺀 알림은 발사 시점의 워크스페이스 범위라 이 변환이 안전하다([레이아웃과 내비게이션](../CLE-UI/CLE-UI-LAYOUT.md)). 초대 알림은 어느 워크스페이스에서나 보이지만 목적지 수락 페이지는 현재 워크스페이스와 무관하게 로그인 사용자의 초대를 연다. 그래서 어느 워크스페이스로 바꿔도 같은 화면이 열린다([초대 — 이미 가입한 사용자의 수락 경로](../CLE-ACCT/CLE-ACCT-WS-INVITE.md#이미-가입한-사용자의-수락-경로)).
@@ -123,8 +124,8 @@ stateDiagram-v2
 | POST | `/api/notifications/mark-all-read` | 현재 워크스페이스 + 초대 알림 | 모두 읽음 처리. 채널 `email` 행은 건드리지 않는다 |
 | POST | `/api/notifications/dismiss-all` | 현재 워크스페이스 + 초대 알림 | 모두 닫기. `mark-all-read` 와 독립이다. 채널 `email` 행은 건드리지 않는다 |
 | POST | `/api/notifications/:id/dismiss` | 사용자 | 알림 한 건 닫기. 멱등이다 |
-| GET | `/api/notifications/settings` | 사용자 | 알림 설정 조회. 인앱 키 셋, 이메일 키 셋, `dailyDigestEmail` 의 일곱 키를 돌려주고 없는 키는 기본값으로 채운다. 키와 기본값은 [알림 설정과 이메일 「설정 키」](CLE-OBS-NOTIFY-SETTINGS.md#설정-키) 가 정한다 |
-| PATCH | `/api/notifications/settings` | 사용자 | 알림 설정 부분 수정. 보낸 키만 합치고 일곱 키 전체의 해소값을 돌려준다 |
+| GET | `/api/notifications/settings` | 사용자 | 알림 설정 조회. 인앱 키 셋, 이메일 키 넷, `dailyDigestEmail` 의 여덟 키를 돌려주고 없는 키는 기본값으로 채운다. 키와 기본값은 [알림 설정과 이메일 「설정 키」](CLE-OBS-NOTIFY-SETTINGS.md#설정-키) 가 정한다 |
+| PATCH | `/api/notifications/settings` | 사용자 | 알림 설정 부분 수정. 보낸 키만 합치고 여덟 키 전체의 해소값을 돌려준다 |
 
 「현재 워크스페이스」 는 `X-Workspace-Id` 헤더가 정한 워크스페이스다. 이 범위의 네 경로는 초대 알림(`team_invite`)만 워크스페이스와 무관하게 포함한다. 초대받은 사람은 아직 그 워크스페이스 멤버가 아니라서 그 워크스페이스로 전환할 수 없기 때문이다. 근거는 [알림 「초대 알림은 조회 쪽에서 워크스페이스 조건을 뺀다」](CLE-OBS-NOTIFY.md#초대-알림은-조회-쪽에서-워크스페이스-조건을-뺀다) 에 있다. 같은 네 경로는 채널 `email` 행을 뺀다.
 
@@ -142,9 +143,10 @@ stateDiagram-v2
 | type | Enum | 알림 유형. 값은 [알림 「알림 유형」](CLE-OBS-NOTIFY.md#알림-유형) 표가 정한다 |
 | title | String | 알림 제목 |
 | message | String | 알림 내용 |
-| resource_type | String? | 관련 리소스 종류. 딥링크 라우팅 키(`workflow`, `integration`, `workspace_invitation` 등) |
+| resource_type | String? | 관련 리소스 종류. 딥링크 라우팅 키(`workflow`, `integration`, `workspace_invitation`, `procedure_book` 등) |
 | resource_id | UUID? | 관련 리소스 ID. 딥링크 대상. 실패류 알림은 워크플로우 ID |
 | background_run_id | UUID? | `background_failed` 알림의 본문 실행 귀속 전용 키(V107). 딥링크(`resource_type`·`resource_id`=워크플로우)와 분리했다. Background 본문 모니터링 API 만 읽는다. REST 에 싣지 않는다(`select: false`) |
+| approval_request_id | UUID? | `sop_approval_requested` 알림의 승인 요청 ID. FK 를 두지 않고 다른 유형에서는 비어 있다. 화면이 딥링크를 만들도록 REST 응답과 `notification.new` 에 `approvalRequestId` 로 싣는다([SOP 승인 요청 — 데이터 모델과 API 「알림」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#알림)) |
 | is_read | Boolean | 읽음 여부. 기본 false |
 | channel | Enum | 알림 채널. `in_app` / `email` / `both`. `email` 은 인앱을 끈 알림이라 벨 조회 네 곳과 `notification.new` 에서 빠진다 |
 | email_sent_at | Timestamp? | 이메일 발송 시각. NULL 이면 보내지 않았거나 실패 |
@@ -159,7 +161,7 @@ stateDiagram-v2
   - `background_run_id WHERE background_run_id IS NOT NULL`(V107): 본문 실행 귀속 조회(`NotificationsService.findByBackgroundRun`, `created_at ASC`). Background 본문 모니터링 API(`background-runs.service.ts`)가 관련 `background_failed` 알림을 자기 응답에 함께 싣는 데 쓴다.
   - 인앱 끄기와 일일 요약은 인덱스를 더하거나 바꾸지 않았다. 어느 인덱스에도 `channel` 이 없어서 벨 조회의 `channel <> 'email'` 은 인덱스로 찾은 행에 거는 조건이다.
 - 쓰기:
-  - 저장: `INSERT workspace_id, user_id, type, title, message, resource_type?, resource_id?, background_run_id?, is_read=false, channel, email_sent_at?, dismissed_at=NULL`
+  - 저장: `INSERT workspace_id, user_id, type, title, message, resource_type?, resource_id?, background_run_id?, approval_request_id?, is_read=false, channel, email_sent_at?, dismissed_at=NULL`
   - 읽음: `UPDATE is_read=true`
   - 한 건 닫기 · 모두 닫기: [닫기 엔드포인트](#닫기-엔드포인트) 의 `UPDATE`
   - 알림 규칙 발사: `createMany` 로 `type=alert_<type>`, `resource_type='alert_rule'` 행 저장
@@ -233,5 +235,7 @@ stateDiagram-v2
 (`resource_type`, `resource_id`) 한 쌍으로 두 요구를 함께 채울 수 없다. 그래서 딥링크는 `resource_type`·`resource_id`(워크플로우)가 맡고 귀속은 새 NULL 허용 컬럼 `background_run_id`(V107, 부분 인덱스, REST 에 싣지 않음)가 맡도록 나눴다.
 
 "`href.ts` 가 본문 실행으로 라우팅하게 바꾸기" 는 기각했다. 본문 실행은 (`executionId`, `backgroundRunId`) 쌍으로만 주소를 정할 수 있다. `href.ts` 는 `resource_id` 하나만 갖고 있어 `backgroundRunId` 만으로는 URL 을 만들 수 없다. 딥링크 계약 자체를 바꿔야 해 더 무겁다. 예전의 `resource_type='background_run'`·`resource_id=backgroundRunId` 는 누르면 404 가 나던 결함이었고 이 분리로 해소됐다. 배포 전에 저장된 `background_failed` 행은 소급해 채우지 않는다. 지난 알림은 이미 소비됐고 소급 표시의 가치가 낮아 의도적으로 감수한다.
+
+2026-12-26: `approval_request_id`도 같은 이유로 따로 둔다. 딥링크에는 절차집 ID 와 승인 요청 ID 가 모두 필요하다. `background_run_id` 와 달리 화면이 쓰므로 REST 응답과 WebSocket 이벤트에 싣는다.
 
 컬럼 이름 `background_run_id` 는 V047 의 `node_execution` JSONB 경로 인덱스(`idx_node_execution_background_run_id`, `meta.backgroundRunId`)와 비슷해 보이지만 테이블도 목적도 전혀 다르다.

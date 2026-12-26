@@ -23,6 +23,7 @@ const REAP_CONCURRENCY = 10;
  * park(`waiting_for_input`)을 서버가 회수한다. 익명(`auth_config_id IS NULL`) per_execution
  * execution 중 **발급된 모든 토큰이 영구 만료**(refresh 불가 = provably un-continuable)된 것을
  * `cancelled`(`cancelledBy='timeout'` + `error.code='WEBCHAT_IDLE_TIMEOUT'`)로 마감한다.
+ * 담당자의 승인을 기다리는 실행은 토큰이 만료돼도 회수하지 않는다. 결정이나 만료를 대화에 반영한 뒤 유예가 지나야 한다.
  *
  * **EIA-RL-06 `terminal-revoke-reconciler` 와 동일 패턴**(BullMQ repeatable · `execution_token`
  * sweep · 전역 1회)의 형제 — 목적/대상 상태가 달라 별도 큐/서비스로 분리한다. `§1.1` 전이표가
@@ -88,7 +89,7 @@ export class WebChatIdleReaperService
       const results = await processInBatches(
         executionIds,
         REAP_CONCURRENCY,
-        (id) => this.reapOne(id),
+        (id) => this.reapOne(id, graceMs),
       );
       results.forEach((r, idx) => {
         if (r.status === 'fulfilled') {
@@ -114,12 +115,17 @@ export class WebChatIdleReaperService
 
   /**
    * execution 1건 회수 — 멱등 조건부 cancel 이 실제 전이(true)를 일으켰을 때만 토큰 revoke.
-   * cancel 이 no-op(재개로 이미 RUNNING/terminal)이면 revoke 를 건너뛴다(이미 처리된 것).
+   * cancel 이 no-op(재개로 이미 RUNNING/terminal, 또는 아직 회수하면 안 되는 승인 대기)이면 revoke 를 건너뛴다(이미 처리된 것).
    * @returns 실제 cancel 전이가 일어났으면 true.
    */
-  private async reapOne(executionId: string): Promise<boolean> {
-    const cancelled =
-      await this.executionEngineService.markWebChatIdleTimeout(executionId);
+  private async reapOne(
+    executionId: string,
+    graceMs: number,
+  ): Promise<boolean> {
+    const cancelled = await this.executionEngineService.markWebChatIdleTimeout(
+      executionId,
+      graceMs,
+    );
     if (cancelled) {
       // soft-terminal — 토큰 일괄 revoke(EIA-RL-06 재사용, idempotent).
       await this.tokenService.revokeAllForExecution(executionId);

@@ -2,19 +2,19 @@
 id: "CLE-SOP-SCENARIO"
 title: "SOP 시나리오 테스트"
 type: "feature"
-version: 4
+version: 6
 status: "approved"
 requirements: ["REQ-SOPSCENARIO-001", "REQ-SOPSCENARIO-002", "REQ-SOPSCENARIO-003", "REQ-SOPSCENARIO-004", "REQ-SOPSCENARIO-005", "REQ-SOPSCENARIO-006", "REQ-SOPSCENARIO-007", "REQ-SOPSCENARIO-008", "REQ-SOPSCENARIO-009", "REQ-SOPSCENARIO-010", "REQ-SOPSCENARIO-011", "REQ-SOPSCENARIO-012", "REQ-SOPSCENARIO-013", "REQ-SOPSCENARIO-014", "REQ-SOPSCENARIO-015"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "61409ab1e6c782fe84f4ffdedde22a68c84ce77dc519a705933d7db1eac032c4"
+content_hash: "ace3343896a0d5983e79a70162a88945bebbbb4d7e5e89ab5e0842d60ec4ca8c"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "78f081c83afe34649334bcc410149d5c1db4b2303571b1e616d9a66ab1e610c7"
-etag: "sha256-1e0250f87f3f146d3e0cd5307a78d77268f2fe056d74e2cce76795cbcdd7b115"
+mirror_sha256: "aec16eaf3c475bab2e167783bd960ad49b47d6417de1cb24be79694971b4cda2"
+etag: "sha256-c139935b1ac64e2a9dc4191b4bcf9bda243c3988fa47e8b349af0c3c57051910"
 ---
 ## 개요
 
@@ -208,6 +208,7 @@ stateDiagram-v2
 - 끝날 때 시나리오마다 `skipped` 가 아닌 결과를 최근 5개만 남긴다. `skipped` 는 이 수에 세지 않고 그 시나리오를 다시 돌리면 지운다. 결과가 남지 않은 시나리오 실행도 지운다.
 - 목록의 마지막 결과와 승인 대화상자의 수에도 `skipped` 를 넣지 않는다.
 - 한도는 노드와 같은 [서버 설정](CLE-SOP-TURN-RESIL.md)을 쓰고 노드 설정으로 정하는 한도는 기본값을 쓴다.
+- 승인 수준의 action 은 늘 `approval_required` 로 넘긴다. 노드의 승인 처리 설정([SOP 승인 요청 「노드 설정」](CLE-SOP-APPROVAL.md#노드-설정))을 쓰지 않고 승인 요청도 만들지 않는다.
 
 ### 모델과 임베딩
 
@@ -269,6 +270,7 @@ stateDiagram-v2
 ## 남은 결정
 
 - 실제 대화나 [보강함](CLE-SOP-INBOX.md) 항목에서 시나리오 만들기, 여러 버전의 결과를 나란히 견주기, 내보내기와 공유는 이 기능에 넣지 않았다. 쓰임을 보고 정한다.
+- 담당자의 결정을 시나리오에 적는 방법은 [SOP 승인 요청 「남은 과제」](CLE-SOP-APPROVAL.md#남은-과제)에 있다.
 
 ## 구현 위치
 

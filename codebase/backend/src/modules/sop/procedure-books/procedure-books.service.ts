@@ -18,6 +18,8 @@ import {
   type ProcedureBookImportResult,
   type ProcedureBookYamlFile,
 } from '../book';
+import { PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN } from '../book/procedure-book-errors';
+import { countOpenSopApprovalRequests } from '../approval/sop-approval-request.store';
 import { findProcedureBookTemplate } from '../templates/procedure-book-templates';
 import { CreateProcedureBookDto } from './dto/create-procedure-book.dto';
 import { ImportProcedureBookDto } from './dto/import-procedure-book.dto';
@@ -334,6 +336,8 @@ export class ProcedureBooksService {
    * 절차집 행을 `FOR UPDATE` 로 잠근 트랜잭션 안에서 사용처를 보고 지운다. 사용처는 워크플로우의 현재 정의(`node` 행)만 본다.
    * 워크플로우 버전 스냅샷의 참조는 삭제를 막지 않는다. 노드 저장이 절차집 참조를 검사할 때 같은 행을 잠그면 둘이 순서대로 돈다.
    * 승인 버전은 FK CASCADE 로 함께 지운다.
+   *
+   * 고객 요청 승인도 함께 지워지므로 기다리는 요청이 있으면 지우지 않는다. 시한 만료가 오지 않아 대화가 계속 기다리게 된다.
    */
   async remove(id: string, workspaceId: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
@@ -353,6 +357,17 @@ export class ProcedureBooksService {
           code: PROCEDURE_BOOK_IN_USE,
           message: 'Procedure book is still used by workflow nodes',
           details: { usages },
+        });
+      }
+      const openApprovalRequests = await countOpenSopApprovalRequests(manager, {
+        bookId: id,
+        workspaceId,
+      });
+      if (openApprovalRequests > 0) {
+        throw new ConflictException({
+          code: PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN,
+          message: 'Procedure book still has open approval requests',
+          details: { openApprovalRequests },
         });
       }
       await manager.delete(ProcedureBook, { id, workspaceId });

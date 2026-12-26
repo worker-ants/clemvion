@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-HITL"
 title: "SOP 턴 처리 — 확인 · 실행 · 처리 넘김"
 type: "design"
-version: 16
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "d7dbd04315d10f345d6d7448e43e75fc49699a90a5eeb584d857b9590a6d5777"
+content_hash: "bbf7c8e6d46e6b4b08f7cee0757ba7742214b9f2ba0c0db1742e18cb13bcef6b"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "d30bb4dd8b953889b19b5a9eec3580d3fc84f89396aad2865129a22547dbacde"
-etag: "sha256-cc30a2d7761051b48e46af7473fb96e9dacec805af9879a1fe1b9eabe6327c5b"
+mirror_sha256: "fd7f061b391b0c13bc91dbf10d5dd2e434809b5e3ed75bf025f17e6fbadacce5"
+etag: "sha256-748204c7c230f948bb50744f405e565d9677580830a97772f5df61f634b33826"
 ---
 ## 개요
 
@@ -28,7 +28,7 @@ etag: "sha256-cc30a2d7761051b48e46af7473fb96e9dacec805af9879a1fe1b9eabe6327c5b"
 | --- | --- | --- |
 | 자동 | `auto` | 바로 실행한다 |
 | 확인 | `confirm` | 고객이 확인 카드를 확정해야 실행한다 |
-| 승인 | `approve` | 고객이 확정해도 실행하지 않고 처리를 넘긴다 |
+| 승인 | `approve` | 고객이 확정해도 바로 실행하지 않는다. 처리를 넘기거나 담당자의 승인을 기다린다([승인 수준](#승인-수준)) |
 
 - 절차집이 절차마다 `automation` 으로 수준을 적는다([절차집 — 정의 형식](CLE-SOP-BOOK-SCHEMA.md)).
 - action 이 생성 · 수정 · 삭제이면 절차 정의가 자동이어도 확인으로 다룬다. 승인 검증이 이 정의를 걸러 내는지와 관계없이 runner 가 다시 강제한다. 그래서 자동 수준으로 실행되는 action 은 읽기뿐이다.
@@ -63,18 +63,17 @@ etag: "sha256-cc30a2d7761051b48e46af7473fb96e9dacec805af9879a1fe1b9eabe6327c5b"
 
 ## 승인 수준
 
-clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않는다.
+승인 수준 action 은 고객이 확정해도 바로 실행하지 않는다. 기본은 아래 순서로 처리를 넘기는 것이다. 노드에서 승인 대기를 켜면 넘기지 않고 담당자의 결정을 기다린다([SOP 승인 요청](CLE-SOP-APPROVAL.md)).
 
 1. 먼저 확인 카드를 보여 준다. 카드에는 승인이 필요하다는 것과 그 이유를 싣는다.
-2. 고객이 확정하면 의도 부합 검증을 한다. 검증 입력에서 내부용 값은 빼고 고른 행이 있으면 그 자리에 넣는다([고른 행 표시](CLE-SOP-TURN-HITL-CARD.md#고른-행-표시)). 결과와 관계없이 보류 action 을 실어 `approval_required` 로 처리를 넘긴다. 검증 결과는 보류 action 의 `checks` 에 들어간다.
+2. 고객이 확정하면 의도 부합 검증을 한다. 검증 입력에서 내부용 값은 빼고 고른 행이 있으면 그 자리에 넣는다([고른 행 표시](CLE-SOP-TURN-HITL-CARD.md#고른-행-표시)). 결과와 관계없이 보류 action 을 실어 `approval_required` 로 처리를 넘긴다. 승인 대기를 켠 노드에서는 여기서 넘기지 않고 담당자의 결정을 기다린다([SOP 승인 요청 「승인 대기」](CLE-SOP-APPROVAL.md#승인-대기)). 검증 결과는 보류 action 의 `checks` 에 들어간다. 승인 대기면 승인 요청에도 실려 담당자가 본다.
 3. 고객이 취소하면 요청 건은 `cancelled` 다. 처리를 넘기지 않는다.
 
 - 넘김 턴의 응답은 승인이 필요해 담당자에게 넘겼다고만 말한다. 완료로 쓰지 않는다.
-- 담당자의 승인 결과를 같은 대화로 되돌리는 방식은 3단계에서 정한다([범위 밖](CLE-SOP.md#범위-밖)).
 
 ## 실행 (6단계)
 
-- 확정받은 action 과 자동 수준의 읽기 action 을 [SOP 도구 실행기](CLE-SOP-TOOL.md)로 부른다.
+- 확정받은 action 과 자동 수준의 읽기 action 을 [SOP 도구 실행기](CLE-SOP-TOOL.md)로 부른다. 승인 수준 action 은 담당자의 승인을 반영하는 턴에서만 부른다([SOP 승인 요청 「결정 턴」](CLE-SOP-APPROVAL.md#결정-턴)).
 - action 은 `returns: guides` 계약을 부르지 않는다. 안내 문서는 절차의 `guides.search` 로만 찾는다([안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md#안내-문서-검색)). 그런 action 은 [승인 검증](CLE-SOP-BOOK-CHECK.md)이 막는다.
 - 실행기 입력은 아래와 같다. 모양은 실행기 문서가 정한다.
 
@@ -143,12 +142,12 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 | --- | --- | --- |
 | `customer_request` | 고객이 절차 밖 처리를 원한다 | 개념 분류가 사람 상담 요청(`HUMAN`)을 골랐다 |
 | `unavailable` | 절차를 실행할 조건이 맞지 않는다 | 조건이 맞지 않는 절차를 골랐는데 대안이 없다. 절차에 들어간 뒤 [되묻기 직전](CLE-SOP-TURN-CASE-SELECT.md#되묻기-직전에-조건을-판정한다)이나 action 직전에 판정한 조건이 맞지 않는데 대안이 없다. principal 이 없어 쓸 수 없는 절차를 골랐는데 대안이 없다. 업무 거절(`rejected`)에 대체 절차가 없다 |
-| `approval_required` | 승인이 필요한 action 이다 | 승인 수준 action 의 확인 카드를 고객이 확정했다 |
+| `approval_required` | 승인이 필요한 action 이다 | 승인 대기를 켜지 않은 노드에서 고객이 승인 수준 action 의 확인 카드를 확정했다. 승인 대기를 켠 노드에서 시한 안에 결정이 없었다. 승인을 기다리는 요청 건이 있는 채로 최대 턴이나 세션 LLM 호출 한도에 닿았다([SOP 승인 요청 「결정 턴」](CLE-SOP-APPROVAL.md#결정-턴)) |
 | `validation_failed` | 필요한 값을 받지 못한다 | 같은 값을 되묻기 한도만큼 물어도 받지 못했거나 [되물을 값이 하나도 없다](CLE-SOP-TURN-VALID.md#함께-묻기). `not_found` · `invalid_input` 뒤의 되묻기도 센다. 절차의 조건이 거짓이면 이 사유로 넘기지 않고 조건으로 거절한다 |
 | `tool_failed` | 외부 서비스 호출이 실패한다 | `unavailable` 이 재시도 뒤에도 남았다. `auth` · `output_mismatch` 를 받았다. `unknown_outcome` 을 확인하지 못했다 |
 | `limit` | 턴 한도에 닿았다 | 턴당 이동 수 · 턴당 LLM 호출 수에 닿았다. 요청 건의 재진입이 한도를 넘었다 |
 
-- 최대 턴과 세션 LLM 호출 한도는 처리 넘김이 아니다. `max_turns` 턴 결과로 끝난다. 넘김이 정해진 뒤 응답 작성에서 세션 한도에 닿은 턴은 넘김 그대로다(아래 「넘김 결과」).
+- 최대 턴과 세션 LLM 호출 한도는 처리 넘김이 아니다. `max_turns` 턴 결과로 끝난다. 승인을 기다리는 요청 건이 있을 때만 위 표의 `approval_required` 로 넘긴다. 넘김이 정해진 뒤 응답 작성에서 세션 한도에 닿은 턴은 넘김 그대로다(아래 「넘김 결과」).
 - LLM 제공자 에러도 처리 넘김이 아니다. `error` 턴 결과로 끝난다([LLM 연산](CLE-SOP-TURN-LLM.md)).
 
 ### 넘김 결과
@@ -159,8 +158,8 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 | `caseId` | 넘김을 일으킨 요청 건 |
 | `cases` | 세션의 모든 요청 건. 상태 · 절차 · 실행한 action · 값과 출처 |
 | `values` | 넘김을 일으킨 요청 건의 수집한 값과 출처 |
-| `pendingAction` | 보류한 action. `approval_required` 면 늘 있다. 다른 사유에서는 확인 카드가 남아 있었을 때만 있다 |
-| `detail` | 사유를 만든 사실. 도구 실패면 실행기 결과의 `errorClass` 와 `code`. 절차나 action 때문에 넘겼으면 그 절차 ID 인 `procedureId`. 되물을 값이 없어 넘겼으면 그 값의 이름 `need` 와 이유 `reason`(`unanswerable` · `no_ask_step`, [함께 묻기](CLE-SOP-TURN-VALID.md#함께-묻기)). 되묻기 한도에 닿았으면 `need` 와 물은 수 `reasks`. `reason` 의 값은 넘김 사유마다 다르다. 그 밖에 닿은 한도 이름, 판정 값 등 |
+| `pendingAction` | 보류한 action. `approval_required` 면 늘 있다. 다른 사유에서는 확인 카드가 남아 있었거나 승인을 기다리고 있었을 때만 있다 |
+| `detail` | 사유를 만든 사실. 도구 실패면 실행기 결과의 `errorClass` 와 `code`. 절차나 action 때문에 넘겼으면 그 절차 ID 인 `procedureId`. 되물을 값이 없어 넘겼으면 그 값의 이름 `need` 와 이유 `reason`(`unanswerable` · `no_ask_step`, [함께 묻기](CLE-SOP-TURN-VALID.md#함께-묻기)). 되묻기 한도에 닿았으면 `need` 와 물은 수 `reasks`. 승인을 기다리다 넘겼으면 기다림을 끝낸 이유 `approvalEndedBy`(`expired` · `max_turns`). `reason` 의 값은 넘김 사유마다 다르다. 그 밖에 닿은 한도 이름, 판정 값 등 |
 
 - `detail.procedureId` 가 가리키는 절차는 넘김을 만든 일에 따라 다르다.
   - 역할이나 조건 때문에 거절했는데 내놓을 다른 절차가 없으면 거절한 절차다. [되묻기 직전](CLE-SOP-TURN-CASE-SELECT.md#되묻기-직전에-조건을-판정한다)이나 action 직전에 판정해 거절한 때도 같다. 그때 거절한 절차는 요청 건의 현재 절차다.
@@ -168,11 +167,14 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
   - 값 획득 조회의 실패, 되묻기, 한도, 고객 요청으로 넘기면 싣지 않는다.
 - 한 요청 건이 넘기면 그 턴의 진행을 멈춘다. 처음 생긴 사유 하나를 쓴다. 진행을 멈추므로 다른 사유는 생기지 않는다.
 - 진행 중인 다른 요청 건은 `handed_off` 로 끝내고 `idle` 요청 건은 `done` 으로 끝낸다. 이미 끝난 요청 건은 그대로 둔다.
-- 다른 요청 건에 남은 확인 카드의 보류 action 은 `cases` 의 그 요청 건에 함께 실린다. `pendingAction` 은 넘김을 일으킨 요청 건의 것 하나다.
+- 한도에 닿아 넘길 때 승인을 기다리는 요청 건이 여럿이면 가장 먼저 확정한 것이 넘김을 일으킨 요청 건이다.
+- 다른 요청 건에 남은 확인 카드와 승인 대기의 보류 action 은 `cases` 의 그 요청 건에 함께 실린다. `pendingAction` 은 넘김을 일으킨 요청 건의 것 하나다.
 - 넘김 결과는 담당자에게 가는 출력이다. `values` · `pendingAction` 에는 내부용 값도 싣는다.
 - 잠금은 넘김 결과에 요청 건을 담은 뒤에 푼다.
 - 넘김 턴의 응답은 넘긴 사실을 말한다. `limit` 이면 LLM 을 더 부르지 않고 아래 고정 안내를 쓴다. 응답을 작성하다 턴당 LLM 호출 한도에 닿아 `limit` 으로 넘긴 턴도 같다.
 - 다른 사유로 넘긴 턴이 응답을 작성하다 턴당 · 세션 LLM 호출 한도에 닿으면 사유와 넘김 결과를 바꾸지 않고 아래 고정 안내로 답한다. 응답 작성에서 닿은 한도는 새 사유가 되지 않는다. 어느 턴이 `limit` 으로 넘어가는지는 [한도 · 체크포인트 · 모듈 경계 「응답 작성에서 LLM 호출 한도에 닿은 턴」](CLE-SOP-TURN-RESIL.md#응답-작성에서-llm-호출-한도에-닿은-턴)에 있다.
+- 승인을 기다리다 시한이 지나 넘긴 턴은 만료의 고정 안내로 답한다([SOP 승인 요청 「고객에게 보이는 것」](CLE-SOP-APPROVAL.md#고객에게-보이는-것)).
+- 승인을 기다리는 요청 건이 있어 최대 턴이나 세션 LLM 호출 한도에서 넘긴 턴에는 아래 고정 안내를 싣는다. 그 턴에 작성한 응답이 있으면 그 뒤에 붙인다([SOP 승인 요청 「턴 번호와 한도」](CLE-SOP-APPROVAL.md#턴-번호와-한도)).
 
 | `limit` 넘김의 고정 안내 |
 | --- |
@@ -198,7 +200,7 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 - `codebase/backend/src/modules/sop/runner/sop-run-turn.ts` `runTurn`(넘김 결과 만들기, 다른 요청 건 끝내기, 넘김 턴의 응답)
 - `codebase/backend/src/modules/sop/runner/sop-runner.types.ts` `SopAutomationLevel` · `SopHandoffReason` · `SopHandoffResult`
 
-넘김 결과를 `handoff` 포트 출력으로 바꾸는 구현 위치는 [출력과 절차 추적 「구현 위치」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#구현-위치)에 있다.
+승인 대기와 결정 턴의 구현 위치는 [SOP 승인 요청 「구현 위치」](CLE-SOP-APPROVAL.md#구현-위치)에 있다. 넘김 결과를 `handoff` 포트 출력으로 바꾸는 구현 위치는 [출력과 절차 추적 「구현 위치」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#구현-위치)에 있다.
 
 ## Rationale
 
@@ -212,6 +214,7 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 - 생성 · 수정 · 삭제는 최소 확인이라는 규칙이 승인 수준에서도 그대로 성립한다.
 - 기각: 승인 수준이면 확인 없이 바로 넘기는 안. 위 첫째 이유로 받지 않는다.
 - 기각: agent-demo(`AGE-HITL`)처럼 담당자 승인 뒤 runner 가 실행하는 안. clemvion 에는 승인 큐도 승인 결과를 같은 대화로 되돌리는 경로도 없다. 3단계에서 다시 본다.
+- 2026-12-26: 3단계에서 승인 요청과 결정 턴을 두기로 하면서 바로 위 안을 노드 설정으로 채택했다. 기본은 이 결정대로 넘기기이고 고객 확정이 먼저인 순서도 그대로다([SOP 승인 요청 「기본은 넘기기로 둔다」](CLE-SOP-APPROVAL.md#기본은-넘기기로-둔다)).
 
 ### 실행기 에러 분류마다 반응을 정한다
 

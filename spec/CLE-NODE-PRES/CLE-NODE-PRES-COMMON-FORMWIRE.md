@@ -2,19 +2,19 @@
 id: "CLE-NODE-PRES-COMMON-FORMWIRE"
 title: "Presentation 노드 공통 — 폼 제출 wire format"
 type: "convention"
-version: 3
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PRES-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES", "CLE-NODE-PRES-COMMON"]
 area: "CLE-NODE-PRES"
-content_hash: "d1ff80767f985df413cfc13514bc1216d6ac89c83fdedf5a11215db9b039e71f"
-read_as: "approved"
-task: null
+content_hash: "c6d1829201744b08498b0133db0500b7b90d5274b7c22c9d4df2a2caed32b2ec"
+read_as: "approved_fallback"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "aadeb93c929d9d008fbcda06c52482175c6e6cc70e8b996dc9100648bda70fb9"
-etag: "sha256-f4104bc26b66c651e9282dab0e55914afae15789169737546fdcef6c8bbc78c3"
+mirror_sha256: "28d28268a15d8366b383f4ee629ca8fa2da7d88d565ea8d2287b1f64355d8099"
+etag: "sha256-942c9caa5271a4a2924aae9024cb59b1dc9de76332be718bda5e22fbaf4a3e2c"
 ---
 ## 개요
 
@@ -37,9 +37,9 @@ etag: "sha256-f4104bc26b66c651e9282dab0e55914afae15789169737546fdcef6c8bbc78c3"
 
 **(2) 내부 payload 를 표시 값으로 감싼다**: `continueExecution(executionId, formData)` 는 `formData` 를 그대로 넣지 않는다. `{ type: 'form_submitted', formData }` 로 감싼 뒤 재개 큐에 넣는다. 호출 모양은 `bus.add({ type: 'continue', executionId, nodeExecutionId, payload: { type: 'form_submitted', formData } }, { jobId, attempts })` 다. consumer 는 감싼 payload 를 풀지 않고 그대로 `applyContinuation → rehydrateAndResume` 로 넘긴다. 처리기 dispatcher 가 표시 값으로 분기한다.
 
-재개 큐 메시지 종류 여섯 가지(`continue` / `cancel` / `button_click` / `ai_message` / `ai_end_conversation` / `retry_last_turn`)는 **바뀌지 않는다**. 이 규약이 더하는 것은 `'continue'` 메시지 **payload 안의 `action.type` 표시 값** 한 가지다. 메시지 종류에 `'form_submitted'` 가 추가되지 않는다. 메시지 종류와 payload `action.type` 은 다른 층이다.
+재개 큐 메시지 종류 일곱 가지(`continue` / `cancel` / `button_click` / `ai_message` / `ai_end_conversation` / `retry_last_turn` / `sop_approval`)는 **바뀌지 않는다**. 이 규약이 더하는 것은 `'continue'` 메시지 **payload 안의 `action.type` 표시 값** 한 가지다. 메시지 종류에 `'form_submitted'` 가 추가되지 않는다. 메시지 종류와 payload `action.type` 은 다른 층이다.
 
-`retry_last_turn` 은 이 절의 Presentation 재개 분기 **범위 밖**이다. 마지막 턴 재시도(WebSocket `execution.retry_last_turn`) 전용이고 대상 행이 입력 대기가 아니라 새로 만든 실행 중 행이다([비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md)). 여섯 종은 재개 큐 전체 목록이고 Presentation 이 쓰는 것은 `continue` 와 `button_click` 이다.
+`retry_last_turn` 은 이 절의 Presentation 재개 분기 **범위 밖**이다. 마지막 턴 재시도(WebSocket `execution.retry_last_turn`) 전용이고 대상 행이 입력 대기가 아니라 새로 만든 실행 중 행이다([비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md)). `sop_approval` 도 범위 밖이다. SOP 에이전트 노드에 승인 요청의 결정을 알리는 서버 내부 신호다([SOP 승인 요청 「저장과 반영」](../CLE-SOP/CLE-SOP-APPROVAL.md#저장과-반영)). 일곱 종은 재개 큐 전체 목록이고 Presentation 이 쓰는 것은 `continue` 와 `button_click` 이다.
 
 ### processAiResumeTurn 분기 네 경우를 명시적으로 맞춘다
 

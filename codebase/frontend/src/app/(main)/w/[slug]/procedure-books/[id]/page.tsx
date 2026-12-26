@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RoleGate } from "@/components/auth/role-gate";
+import { SopApprovalRequestsPanel } from "@/components/procedure-book/approval-requests-panel";
 import { ApproveDialog } from "@/components/procedure-book/approve-dialog";
 import { AuthoringPanel } from "@/components/procedure-book/authoring-panel";
 import { CheckResultsPanel } from "@/components/procedure-book/check-results-panel";
@@ -46,6 +47,7 @@ import { InboxReference } from "@/components/procedure-book/inbox-reference";
 import { ProcedureBookBadges } from "@/components/procedure-book/procedure-book-badges";
 import { readProcedureBookError } from "@/components/procedure-book/procedure-book-errors";
 import { SopScenarioPanel } from "@/components/procedure-book/scenario-panel";
+import { useDetailTab } from "@/components/procedure-book/use-detail-tab";
 import { useIssueNavigation } from "@/components/procedure-book/use-issue-navigation";
 import { useDefinitionEditor } from "@/components/procedure-book/use-definition-editor";
 import { useProcedureBookDetail } from "@/components/procedure-book/use-procedure-book-detail";
@@ -64,17 +66,21 @@ const DEFINITION_TABS: readonly DefinitionTab[] = ["procedures", "ontology", "to
 /** 검증 결과가 없을 때 그래프에 넘기는 빈 목록. 렌더마다 같은 배열이라 그래프를 다시 만들지 않는다. */
 const NO_ISSUES: ProcedureBookCheckIssue[] = [];
 
-type DetailTab =
-  | "procedures"
-  | "graph"
-  | "ontology"
-  | "tools"
-  | "guides"
-  | "check"
-  | "versions"
-  | "usages"
-  | "inbox"
-  | "scenarios";
+/** 화면에 놓인 순서다. 주소의 `tab` 쿼리가 이 값이다. */
+const DETAIL_TABS = [
+  "procedures",
+  "graph",
+  "ontology",
+  "tools",
+  "guides",
+  "check",
+  "versions",
+  "usages",
+  "inbox",
+  "scenarios",
+  "approvals",
+] as const;
+type DetailTab = (typeof DETAIL_TABS)[number];
 
 /**
  * 절차집 상세(CLE-SOP-BOOK-UI 「상세」, REQ-SOPBOOK-032 · 033).
@@ -85,8 +91,10 @@ type DetailTab =
  * REQ-SOPBOOK-041~046). 끌어 옮긴 위치 · 고른 항목은 탭을 보는 동안만 두므로 감출 때 그리지 않는다.
  * 바인딩 편집기는 따로 붙인다.
  * 「보강함」 탭은 처음 열 때 불러오고 그 뒤로는 고른 조건이 남도록 그려 두고 감춘다(CLE-SOP-INBOX). 「시나리오」 탭도
- * 처음 열 때 불러오고 적던 시나리오가 남도록 그려 두고 감춘다(CLE-SOP-SCENARIO). 「문서에서 초안 만들기」 패널은 고른 제안을
- * 같은 편집 상태에 더한다(CLE-SOP-AUTHOR).
+ * 처음 열 때 불러오고 적던 시나리오가 남도록 그려 두고 감춘다(CLE-SOP-SCENARIO). 「고객 요청 승인」 탭도 같고 감춘
+ * 동안에는 다시 불러오지 않는다(CLE-SOP-APPROVAL). 「문서에서 초안 만들기」 패널은 고른 제안을 같은 편집 상태에
+ * 더한다(CLE-SOP-AUTHOR).
+ * 고른 탭은 주소의 `tab` 쿼리에 둔다. 승인을 기다리는 요청의 알림이 `?tab=approvals&request=<ID>` 로 연다.
  */
 export default function ProcedureBookDetailPage({
   params,
@@ -98,13 +106,15 @@ export default function ProcedureBookDetailPage({
   const router = useRouter();
   const slug = useWorkspaceSlug();
   const locale = useLocaleStore((s) => s.locale);
-  const { tab, setTab, selectIssue, openItem } = useIssueNavigation<DetailTab>("procedures");
+  const { tab, openTab, approvalRequestId, closeApprovalRequest } = useDetailTab(DETAIL_TABS);
+  const { selectIssue, openItem } = useIssueNavigation(tab, openTab);
+  // 처음 열 때 불러오는 탭이 있다. 주소로 바로 열 수도 있어 누른 때가 아니라 보인 탭으로 센다.
+  const [openedTabs, setOpenedTabs] = useState<ReadonlySet<DetailTab>>(() => new Set([tab]));
+  if (!openedTabs.has(tab)) setOpenedTabs(new Set([...openedTabs, tab]));
   const [showApprove, setShowApprove] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
   const [showAuthoring, setShowAuthoring] = useState(false);
-  const [inboxOpened, setInboxOpened] = useState(false);
-  const [scenariosOpened, setScenariosOpened] = useState(false);
   const [inboxReference, setInboxReference] = useState<{
     tab: DefinitionTab;
     texts: string[];
@@ -127,7 +137,7 @@ export default function ProcedureBookDetailPage({
     deleteMutation,
   } = useProcedureBookDetail({
     id,
-    onShowTab: setTab,
+    onShowTab: openTab,
     onDeleteSettled: () => setShowDelete(false),
     onDeleted: () => router.push(buildWorkspaceHref(slug, "/procedure-books")),
   });
@@ -232,7 +242,7 @@ export default function ProcedureBookDetailPage({
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  setTab("check");
+                  openTab("check");
                   if (editor.dirty) editor.checkDraft();
                   else void checkQuery.refetch();
                 }}
@@ -305,14 +315,7 @@ export default function ProcedureBookDetailPage({
         )}
       </header>
 
-      <Tabs
-        value={tab}
-        onValueChange={(value) => {
-          if (value === "inbox") setInboxOpened(true);
-          if (value === "scenarios") setScenariosOpened(true);
-          setTab(value);
-        }}
-      >
+      <Tabs value={tab} onValueChange={openTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="procedures">{t("procedureBooks.detail.tabs.procedures")}</TabsTrigger>
           <TabsTrigger value="graph">{t("procedureBooks.detail.tabs.graph")}</TabsTrigger>
@@ -337,6 +340,7 @@ export default function ProcedureBookDetailPage({
           <TabsTrigger value="usages">{t("procedureBooks.detail.tabs.usages")}</TabsTrigger>
           <TabsTrigger value="inbox">{t("procedureBooks.detail.tabs.inbox")}</TabsTrigger>
           <TabsTrigger value="scenarios">{t("procedureBooks.detail.tabs.scenarios")}</TabsTrigger>
+          <TabsTrigger value="approvals">{t("procedureBooks.detail.tabs.approvals")}</TabsTrigger>
         </TabsList>
         {canEdit ? (
           <FieldErrorContext.Provider value={editor.reportFieldError}>
@@ -418,7 +422,7 @@ export default function ProcedureBookDetailPage({
             isError={usagesQuery.isError}
           />
         </TabsContent>
-        {inboxOpened && (
+        {openedTabs.has("inbox") && (
           <TabsContent value="inbox" forceMount className="data-[state=inactive]:hidden">
             <SopInboxPanel
               bookId={id}
@@ -428,13 +432,23 @@ export default function ProcedureBookDetailPage({
             />
           </TabsContent>
         )}
-        {scenariosOpened && (
+        {openedTabs.has("scenarios") && (
           <TabsContent value="scenarios" forceMount className="data-[state=inactive]:hidden">
             <SopScenarioPanel
               book={book}
               draftUnsaved={editor.dirty}
               onCheckFailed={showCheckResult}
               onReload={reload}
+            />
+          </TabsContent>
+        )}
+        {openedTabs.has("approvals") && (
+          <TabsContent value="approvals" forceMount className="data-[state=inactive]:hidden">
+            <SopApprovalRequestsPanel
+              bookId={id}
+              active={tab === "approvals"}
+              approvalRequestId={approvalRequestId}
+              onShowList={closeApprovalRequest}
             />
           </TabsContent>
         )}

@@ -1,4 +1,5 @@
 import type {
+  SopCardDecision,
   SopChoicePrompt,
   SopConfirmCard,
   SopRunnerState,
@@ -29,6 +30,12 @@ export const SOP_PENDING_CHOICES_KEY = 'pendingChoices' as const;
  */
 export const SOP_TURN_SKIPPED_FIELD = '_sopTurnSkipped';
 
+/**
+ * 핸들러 반환의 최상위 내부 필드. 승인 요청의 결정을 받았지만 고객에게 알릴 글이 없는 턴에만 `true` 로 싣는다(이미 끝난 요청
+ * 건에 온 결정). 엔진은 `execution.ai_message` 를 보내지 않는다. 상태 · 턴 번호 · 추적은 보통 턴처럼 저장한다.
+ */
+export const SOP_NO_REPLY_FIELD = '_sopNoReply';
+
 export interface SopPendingConfirmationValue {
   name: string;
   label: string;
@@ -55,6 +62,11 @@ export interface SopPendingConfirmation {
   /** null 이면 요약 없음 표시 */
   summary: string | null;
   values: SopPendingConfirmationValue[];
+  /**
+   * 고객이 고를 수 있는 결정. 담당자의 승인을 기다리는 카드에만 있고 취소만 싣는다. 없으면 셋 다 받는다
+   * (CLE-NODE-SOP-CARD 「확인 카드」).
+   */
+  allowedDecisions?: SopCardDecision[];
 }
 
 export interface SopPendingChoice {
@@ -111,6 +123,9 @@ export function toPendingConfirmations(
         needsCheck: param.needsReview,
         editable: EDITABLE_SOURCES.has(param.source),
       })),
+      ...(card.allowedDecisions
+        ? { allowedDecisions: [...card.allowedDecisions] }
+        : {}),
     });
   }
   return out;
@@ -148,10 +163,16 @@ export function readPendingPrompts(
   };
 }
 
-/** 확인 카드를 기다리는 요청 건이 있는가. 카드 응답은 이 요청 건이 있을 때만 턴을 돌린다. */
+/**
+ * 카드를 보이고 있는 요청 건이 있는가. 카드 응답은 이 요청 건이 있을 때만 턴을 돌린다. 담당자의 승인을 기다리는 요청 건도
+ * 고객이 카드에서 취소할 수 있다.
+ */
 export function hasPendingConfirmation(state: SopRunnerState): boolean {
   return state.cases.some(
-    (item) => item.status === 'awaiting_confirm' && item.pendingAction !== null,
+    (item) =>
+      (item.status === 'awaiting_confirm' ||
+        item.status === 'awaiting_approval') &&
+      item.pendingAction !== null,
   );
 }
 

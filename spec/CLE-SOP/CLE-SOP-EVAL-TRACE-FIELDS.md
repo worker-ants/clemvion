@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE-FIELDS"
 title: "SOP 추적과 평가 — 추적 이벤트 세부 필드"
 type: "design"
-version: 10
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "b3c01a8187a2008d96be63dbff63255ef22c50d41bd916d754368c3c2c1106be"
+content_hash: "292e16d6947f70c74293ccb5b601615bc80ab111f72bd3b3b113868ce34e9ef0"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "36e917bb98b062d990692d08835585202d3005123efe568d8035ea17230f390a"
-etag: "sha256-cf239c3a760d6cb5b2c45332f7562b7babce2756c38c3f0ca098d0c256ba6aa3"
+mirror_sha256: "c35aa48838973d36d562f9f2f71b7a2d30b8e26dc1c8fb3b8c7de2859898adb8"
+etag: "sha256-dfe305b5ddb93ae63dbd661dc477ee00c591eec1b8064693ff5d71b0476134fc"
 ---
 ## 개요
 
@@ -36,6 +36,7 @@ etag: "sha256-cf239c3a760d6cb5b2c45332f7562b7babce2756c38c3f0ca098d0c256ba6aa3"
 | `message` | `text` |
 | `confirmation` | `caseId` · `actionId` · `version` · `decision`(`confirm` · `cancel` · `modify`) · `changes` |
 | `choice` | `caseId` · `procedureId` |
+| `approval` | `approvalRequestId` · `decision`(`approved` · `rejected` · `expired`). 결정 턴의 입력이다([SOP 승인 요청 「저장과 반영」](CLE-SOP-APPROVAL.md#저장과-반영)). 담당자가 적은 고객 안내(`customerMessage`)는 싣지 않는다 |
 
 대화 종료 명령은 runner 를 부르지 않으므로 `turn_start` 가 없다. 노드가 `user_ended` 로 나가면서 `node_end` 만 남긴다. 이 `node_end` 의 `turnIndex` 는 끝난 턴 수 + 1 이고 `bookVersion` 은 마지막 턴이 쓴 승인 버전이다. 끝난 턴이 없어 승인 버전이 없거나 절차집 ID 가 없으면 `node_end` 를 남기지 않는다. 저장 행의 `book_id` · `book_version` 을 채울 수 없기 때문이다.
 
@@ -133,7 +134,7 @@ etag: "sha256-cf239c3a760d6cb5b2c45332f7562b7babce2756c38c3f0ca098d0c256ba6aa3"
 - `true` 는 답으로 판정했다는 뜻이고 답이 됐다는 뜻은 아니다. 답이 됐는지는 같은 턴 `choice` 이벤트의 `state` 로 본다.
   - `chosen`: 보여 준 후보를 골랐거나, 조건으로 뺀 후보를 골랐고 다시 판정한 조건이 참이다. 그 절차로 들어간다.
   - `unmatched`: 아무 후보도 고르지 않았거나, 뺀 후보를 골랐고 다시 판정한 조건이 거짓이거나 미확정이다. 뒤의 경우에만 고른 후보의 `procedureId` 를 싣는다.
-- 확인 카드(`awaiting_confirm`)만 기다리는 요청 건은 `true` 로 만들지 않는다. 글은 확인 카드의 답이 되지 않는다. 그 요청 건은 카드를 그대로 두고 다시 보여 준다.
+- 확인 카드(`awaiting_confirm`)만 기다리는 요청 건은 `true` 로 만들지 않는다. 글은 확인 카드의 답이 되지 않는다. 그 요청 건은 카드를 그대로 두고 다시 보여 준다. 담당자의 승인만 기다리는 요청 건(`awaiting_approval`)도 `true` 로 만들지 않는다.
 
 ## 진입 절차를 추리지 못했을 때
 
@@ -164,7 +165,7 @@ etag: "sha256-cf239c3a760d6cb5b2c45332f7562b7babce2756c38c3f0ca098d0c256ba6aa3"
 
 남기지 않는 경우는 아래와 같다.
 
-- 확인 카드 응답 · 고르기 응답 턴. 고객 메시지가 없다.
+- 확인 카드 응답 · 고르기 응답 턴과 결정 턴([SOP 승인 요청 「결정 턴」](CLE-SOP-APPROVAL.md#결정-턴)). 고객 메시지가 없다.
 - 개념 분류가 대화 끝(`END`)을 고른 턴, 개념 후보를 추리지 못한 턴, 진입 절차를 추리지 못한 요청 건. 앞의 하나는 고객의 답이고 뒤의 둘은 분류가 에러로 끝난 것이다.
 - 개념을 「해당 없음」으로 둔 채 연 요청 건(개념 ID `NONE`). 처리를 넘길 때 넘김을 맡을 요청 건이 없어서 연 것이다.
 - 처리 중에 턴 한도를 넘어 처리를 넘긴 턴(`handoff.reason` 이 `limit`), 처리 중에 세션 LLM 호출 한도에 닿아 끝난 턴, 에러로 끝난 턴. 처리가 중간에 끊겨 누가 메시지를 받았을지 알 수 없다.

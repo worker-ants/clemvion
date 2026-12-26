@@ -3,6 +3,8 @@ import { translate, type Locale, type TFunction } from "@/lib/i18n";
 import {
   ERROR_CLASS,
   TOOL_CODE,
+  approvalResultLabel,
+  approvalStatusLabel,
   caseStatusLabel,
   endReasonLabel,
   errorClassLabel,
@@ -59,12 +61,23 @@ const TABLES: Array<{
       "asking",
       "awaiting_choice",
       "awaiting_confirm",
+      "awaiting_approval",
       "blocked_on_lock",
       "idle",
       "done",
       "cancelled",
       "handed_off",
     ],
+  },
+  {
+    name: "approvalStatus",
+    fn: approvalStatusLabel,
+    values: ["pending", "approved", "rejected", "expired", "closed"],
+  },
+  {
+    name: "approvalResult",
+    fn: approvalResultLabel,
+    values: ["executed", "failed", "unknown", "not_run", "not_applied"],
   },
   {
     name: "errorClass",
@@ -121,6 +134,26 @@ describe("sop-trace-labels 사전", () => {
     for (const v of ["__proto__", "toString", "constructor", "hasOwnProperty"]) {
       expect(caseStatusLabel(t, v)).toBe(v);
     }
+  });
+});
+
+// 표기의 기준은 CLE-SOP-APPROVAL-DATA 「상태」다. 절차집 상세의 승인 목록과 같은 말을 쓴다.
+describe("승인 요청의 상태 · 처리 결과 표기", () => {
+  it("스펙이 정한 한국어 표기를 쓴다", () => {
+    const t = tFor("ko");
+    expect(caseStatusLabel(t, "awaiting_approval")).toBe("승인 대기");
+    expect(
+      ["pending", "approved", "rejected", "expired", "closed"].map((v) => approvalStatusLabel(t, v)),
+    ).toEqual(["승인 대기", "승인", "거절", "시한 만료", "종료"]);
+    expect(
+      ["executed", "failed", "unknown", "not_run", "not_applied"].map((v) => approvalResultLabel(t, v)),
+    ).toEqual([
+      "실행됨",
+      "실행 실패",
+      "처리 결과를 확인하지 못함",
+      "실행하지 않음",
+      "실행하지 않고 대화가 끝남",
+    ]);
   });
 });
 

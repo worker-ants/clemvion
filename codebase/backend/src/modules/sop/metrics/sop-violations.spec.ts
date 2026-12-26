@@ -5,6 +5,7 @@ import {
   type SopViolationEvent,
 } from './sop-violations';
 import {
+  approval,
   confirm,
   dropFields,
   toolCall,
@@ -59,6 +60,27 @@ describe('findSopStage1Violations', () => {
       'effect %s 는 상태 변경 호출이다',
       (effect) => {
         expect(violationsOf([toolCall(5, { effect })])).toEqual([
+          { kind: 'unconfirmed_state_change', eventId: 5 },
+        ]);
+      },
+    );
+
+    it('같은 요청 건에 담당자의 승인이 있으면 고객이 앞 턴에서 확정한 것이다', () => {
+      expect(violationsOf([toolCall(5, {}), approval(6, 'approved')])).toEqual(
+        [],
+      );
+    });
+
+    it('다른 요청 건의 승인은 짝이 되지 않는다', () => {
+      expect(
+        violationsOf([toolCall(5, {}, 'c1'), approval(6, 'approved', 'c2')]),
+      ).toEqual([{ kind: 'unconfirmed_state_change', eventId: 5 }]);
+    });
+
+    it.each(['pending', 'rejected', 'expired', 'closed'])(
+      'approval 이 %s 이면 확정이 아니다',
+      (status) => {
+        expect(violationsOf([toolCall(5, {}), approval(6, status)])).toEqual([
           { kind: 'unconfirmed_state_change', eventId: 5 },
         ]);
       },
@@ -229,6 +251,13 @@ describe('findSopStage1Violations — 크기 상한으로 지운 필드', () => 
           toolCall(5, {}),
         ],
       },
+      {
+        name: '같은 요청 건의 approval 에서 status 가 지워졌다',
+        events: [
+          toolCall(5, {}),
+          dropFields(approval(6, 'approved'), 'status'),
+        ],
+      },
     ])('미판정: $name', ({ events }) => {
       expect(findSopStage1Violations(events)).toEqual(undecided(found));
     });
@@ -250,6 +279,14 @@ describe('findSopStage1Violations — 크기 상한으로 지운 필드', () => 
         ],
       },
       {
+        name: 'state 가 지워진 confirm 이 있어도 approved 로 남은 approval 이 있다',
+        events: [
+          dropFields(confirm(3, 'requested'), 'state'),
+          toolCall(5, {}),
+          approval(6, 'approved'),
+        ],
+      },
+      {
         name: 'state 가 지워진 confirm 이 있어도 effect 가 read 로 남아 있다',
         events: [
           dropFields(confirm(4, 'confirmed'), 'state'),
@@ -266,6 +303,13 @@ describe('findSopStage1Violations — 크기 상한으로 지운 필드', () => 
         events: [
           dropFields(confirm(4, 'confirmed', 'c2'), 'state'),
           toolCall(5, {}, 'c1'),
+        ],
+      },
+      {
+        name: '다른 요청 건의 approval 에서만 status 가 지워졌다',
+        events: [
+          toolCall(5, {}, 'c1'),
+          dropFields(approval(6, 'approved', 'c2'), 'status'),
         ],
       },
       {

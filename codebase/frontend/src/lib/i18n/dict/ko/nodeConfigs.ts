@@ -626,6 +626,7 @@ export const nodeConfigs = {
       identity: "고객 식별",
       limits: "한도",
       passing: "대화 넘기기",
+      approval: "승인 처리",
     },
     book: {
       label: "절차집",
@@ -704,6 +705,18 @@ export const nodeConfigs = {
       carryOver: "앞 노드가 넘긴 메시지로 바로 시작하기",
       carryOverHint:
         "앞 노드가 답하지 않고 넘긴 고객 메시지가 있으면 고객이 다시 적지 않아도 바로 처리해요.",
+    },
+    approval: {
+      action: "승인이 필요한 요청",
+      actionHandoff: "담당자에게 넘기기",
+      actionWait: "승인을 받아 이어서 처리",
+      timeoutHours: "승인 시한(시간)",
+      timeoutHint:
+        "1~72시간이에요. 이 시간 안에 결정하지 않으면 담당자에게 넘겨요.",
+      approverRole: "결정할 역할",
+      roleEditor: "편집자 이상",
+      roleAdmin: "관리자 이상",
+      webchatNotice: "웹채팅 고객이 자리를 비우면 결과를 보지 못할 수 있어요.",
     },
   },
 } as const;

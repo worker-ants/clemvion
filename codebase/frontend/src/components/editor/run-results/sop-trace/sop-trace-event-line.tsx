@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils/cn";
 import { JsonContent } from "../renderers/presentation-renderers";
 import { findSopLlmCallRecord, isAiMadeSource } from "./sop-trace-view-model";
 import {
+  approvalResultLabel,
+  approvalStatusLabel,
   caseStatusLabel,
   endReasonLabel,
   errorClassLabel,
@@ -173,6 +175,14 @@ export function EventLine({ t, event }: { t: TFunction; event: SopTraceEvent }) 
         <Line label={t("editor.sopTrace.event.confirm")}>
           {`${s(d.actionId)} · ${s(d.state)}`}
           {d.version !== undefined ? <span className={muted}> (v{s(d.version)})</span> : null}
+        </Line>
+      );
+    case "approval":
+      return (
+        <Line label={`${t("editor.sopTrace.event.approval")}:`}>
+          {approvalStatusLabel(t, s(d.status))}
+          {d.result ? ` · ${approvalResultLabel(t, s(d.result))}` : null}
+          {d.closeReason ? <span className={muted}> ({s(d.closeReason)})</span> : null}
         </Line>
       );
     case "tool_call":

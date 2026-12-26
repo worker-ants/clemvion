@@ -1,5 +1,8 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  SOP_TRACE_EVENT_TYPES,
   maxSopTraceEventId,
   mergeSopTraceEvents,
   sopTraceEventsFromPayload,
@@ -49,6 +52,23 @@ describe("mergeSopTraceEvents", () => {
   it("뒤에 붙는 이벤트만 오면 정렬 없이 덧붙인다", () => {
     const merged = mergeSopTraceEvents([ev(1), ev(2)], [ev(4), ev(3)]);
     expect(merged.map((e) => e.id)).toEqual([1, 2, 3, 4]);
+  });
+});
+
+// __dirname = codebase/frontend/src/lib/sop-trace/__tests__ → 5단계 위가 codebase/ 다.
+const backendTraceTypesFile = path.resolve(
+  __dirname,
+  "../../../../../backend/src/modules/sop/trace/sop-trace-event.types.ts",
+);
+
+// 백엔드 원문이 없는 격리 환경에서는 건너뛴다.
+describe.skipIf(!existsSync(backendTraceTypesFile))("SOP_TRACE_EVENT_TYPES", () => {
+  it("서버의 이벤트 종류와 같은 목록이다", () => {
+    const source = readFileSync(backendTraceTypesFile, "utf8");
+    const block = /SOP_TRACE_KINDS[^=]*=\s*\[([^\]]+)\]/.exec(source)?.[1] ?? "";
+    const kinds = [...block.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    expect(kinds).toContain("approval");
+    expect([...SOP_TRACE_EVENT_TYPES]).toEqual(kinds);
   });
 });
 

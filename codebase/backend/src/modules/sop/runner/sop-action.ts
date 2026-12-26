@@ -17,14 +17,15 @@ import {
   stopReadingFromOrigin,
 } from './sop-acquire';
 import { procedureAccess } from './sop-candidates';
+import { approvalHandoffDetail, startApprovalWait } from './sop-approval';
 import { evaluateSopCondition } from './sop-condition';
+import { isWrite, lockKeyFor } from './sop-lock';
 import { SopLlmProviderError } from './sop-runner.ports';
 import type {
   SopActionCheck,
   SopAutomationLevel,
   SopCallArg,
   SopCase,
-  SopLockKey,
   SopPendingAction,
   SopPendingActionParam,
   SopTurnInput,
@@ -49,7 +50,6 @@ import {
 import {
   callArgs,
   checkNeedSchema,
-  hasValue,
   isComposedText,
   llmActionParams,
   rawValue,
@@ -74,31 +74,7 @@ const LEVEL_RANK: Record<SopAutomationLevel, number> = {
   approve: 2,
 };
 
-function isWrite(procedure: CompiledProcedure): boolean {
-  return procedure.action !== undefined && procedure.action.type !== 'read';
-}
-
 /* ─────────── 잠금 ─────────── */
-
-/** 생성 · 수정 · 삭제 절차의 식별자 값으로 만든 잠금 키. 식별자는 클래스 `identifier` 와 이름이 같은 엄격한 필요 값이다. */
-export function lockKeyFor(
-  rt: SopTurnRuntime,
-  item: SopCase,
-  procedure: CompiledProcedure,
-): SopLockKey | null {
-  if (!isWrite(procedure)) return null;
-  for (const [name, need] of Object.entries(procedure.needs)) {
-    if (need.grounding !== 'strict') continue;
-    const owner = rt.book.ontology.classes.find(
-      (item) => item.identifier === name,
-    );
-    const value = item.values[name];
-    if (owner && hasValue(value)) {
-      return { classId: owner.id, value: String(rawValue(value)) };
-    }
-  }
-  return null;
-}
 
 /** 잠금을 건다. 다른 요청 건이 가졌으면 `blocked_on_lock` 으로 둔다. */
 function takeLock(
@@ -123,7 +99,7 @@ function takeLock(
 /* ─────────── 5단계 ─────────── */
 
 /** 규칙 계층을 다시 판정한다. 미확정이면 조건이 맞지 않는 절차로 다룬다. */
-function rejudge(
+export function rejudge(
   rt: SopTurnRuntime,
   item: SopCase,
   procedure: CompiledProcedure,
@@ -507,7 +483,8 @@ function applyCardChanges(
 
 /**
  * 확인 카드 응답. 요청 건 · 보류 action · 승인 버전이 하나라도 다르면 실행하지 않고 지금 카드를 다시 보여 준다.
- * 확정은 규칙을 다시 판정하고, 승인 수준이면 의도 부합 검증 뒤 `approval_required` 로 넘긴다.
+ * 확정은 규칙을 다시 판정한다. 승인 수준이면 의도 부합 검증 뒤 담당자의 결정을 기다리고, 기다릴 수 없으면
+ * `approval_required` 로 넘긴다.
  */
 export async function respondToCard(
   rt: SopTurnRuntime,
@@ -582,11 +559,12 @@ export async function respondToCard(
       ok: intent.verdict !== 'false',
       reason: intent.reason,
     });
-    throw new SopHandoffSignal('approval_required', item.id, {
-      procedureId: procedure.id,
-      level: pending.level,
-      raisedBy: pending.raisedBy,
-    });
+    if (await startApprovalWait(rt, item, procedure, pending)) return 'blocked';
+    throw new SopHandoffSignal(
+      'approval_required',
+      item.id,
+      approvalHandoffDetail(pending),
+    );
   }
   setStatus(rt, item, 'active');
   return 'execute';

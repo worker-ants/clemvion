@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS"
 title: "응답 자격 증명 마스킹"
 type: "convention"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "0770830415194cadabda781f4dc0f534b462553f088274051d59f49620b296e6"
+content_hash: "2d3285a849e5237cc7a0981d52eda9157cafe6be6441c6157c9313f88bcb4abb"
 read_as: "approved_fallback"
-task: "CLE-T-SQXE4V"
+task: "CLE-T-9DF775"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/5-system/14-external-interaction-api.md", "spec/5-system/6-websocket-protocol.md", "spec/conventions/egress-masking.md"]
-mirror_sha256: "0798180bb9766c57a828c48b3592396e476edc1972665d48caff07f8ab0cf20d"
-etag: "sha256-ab4ff876c3cb6f6fca36e0138ef920693f0cf90d624b6b9b654ae0386af6f719"
+mirror_sha256: "1fb58e5e254362256069055dee6c6627397dfa683562c918c36ac61862b679ac"
+etag: "sha256-4a89f0c1358de9dfa7d7da0c6fb03ec78d245ed8711ccd91aeb3419826627de2"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/egress-masking.md`, `spec/5-system/14-external-interaction-api.md` (R17 의 마스킹 정책 부분), `spec/5-system/6-websocket-protocol.md` (§4.1 값-패턴 마스킹 캐비엇, `llmCalls` strip Rationale), `spec/2-navigation/14-execution-history.md` (R-5 의 설정 에코 보안 trade-off) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -82,7 +82,7 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 |---|---|---|
 | 값 패턴 | 자유 텍스트 안에 박힌 자격 증명 모양(`Bearer …`, `Authorization:` 헤더, bare JWT, 자격 증명을 담은 URI, fetch 의 헤더 값 검증 에러에 실린 헤더 값 등) | `redactSecrets`(문자열), `deepRedactSecrets`(구조화 값의 문자열 leaf), `redactSecretsInJsonString`(JSON 문자열을 파싱해 가린 뒤 다시 직렬화) |
 | 키 이름 | 자격 증명 키 이름과 맞는 필드의 값 | `deepRedactSecrets` 의 키 매칭, `sanitizePayloadForWs`(WebSocket), `maskSensitiveFields`(워크플로우 AI 어시스턴트 도구) |
-| 필드 제거 | 디버그 전용 필드 자체 | `stripExternalOnlyFields`(`llmCalls` 를 깊이와 무관하게 제거) |
+| 필드 제거 | 외부에 보이지 않을 필드 자체 | `stripExternalOnlyFields`. 디버그 전용 `llmCalls` 와 SOP 에이전트 요청 건의 승인 기록 `approval`([SOP 승인 요청 「넘김과 노드 출력」](../CLE-SOP/CLE-SOP-APPROVAL.md#넘김과-노드-출력))을 깊이와 무관하게 제거한다. `approval` 은 `approvalRequestId` 가 든 객체만 뺀다 |
 | 허용 목록 | 목록 밖의 키 | `allowlistNodeOutputKeys`, `allowlistFanoutNodeOutput` |
 
 - 값 패턴과 키 이름 판정은 `sanitize-error-message.ts` 의 `SECRET_LEAK_PATTERNS`·`CREDENTIAL_KEY_PATTERN` 을 함께 쓴다. 에러 메시지 sanitizer 와 같은 기준이다.

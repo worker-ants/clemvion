@@ -107,6 +107,9 @@ export const resumeCheckpointSchema = z.object({
 });
 export type ResumeCheckpoint = z.infer<typeof resumeCheckpointSchema>;
 
+/** `_retryState` 에 실패한 노드 실행 행의 ID 를 싣는 키 */
+export const RETRIED_NODE_EXECUTION_KEY = 'retriedNodeExecutionId';
+
 /**
  * `_retryState` — DB 영속(+TTL). 부분집합 + `expiresAt` + replay 메타.
  * DB 에서 읽어들이는 값이라 방어적으로 모든 필드를 optional 로 두고(코드가 개별
@@ -122,6 +125,10 @@ export const retryStateSchema = z
     // 재개 시 replay 할 마지막 사용자 메시지.
     lastUserMessage: z.string(),
     lastUserMessageSource: z.enum(['ai_message', 'form_submitted']),
+    // SOP 에이전트 노드가 담당자의 결정을 반영하던 턴이면 위 두 값 대신 있다. 결정의 정본은 저장된 요청이다.
+    approval: z.object({ approvalRequestId: z.string() }),
+    // `retryLastTurn` 이 새 행에 옮길 때 붙이는 실패한 행의 ID. 그 행이 끝나면서 닫은 승인 요청을 다시 여는 데 쓴다.
+    [RETRIED_NODE_EXECUTION_KEY]: z.string(),
     // checkpoint 와 공유하는 메타(엄격 검사 대상 아님).
     schemaVersion: z.number(),
   })

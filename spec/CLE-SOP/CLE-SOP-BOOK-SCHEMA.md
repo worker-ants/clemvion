@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-SCHEMA"
 title: "절차집 — 정의 형식"
 type: "design"
-version: 13
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "d7531816a221a158db3e33d99051c1c9c9df75912b8537907e1e448a7da04898"
+content_hash: "100edfd03c141c70108c82d49c252e3fdba4881a0c627a61a767ae4cad40e660"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "2d7b28963519e2c97305a37d52a767736787870ffeb86f8c675d21bf60183936"
-etag: "sha256-78efd1bbfac38706c249ed34bd8870a985c54324f12fb674f0c0797f5333d21f"
+mirror_sha256: "1c7432d8c5024f7fd46e6fb052892830b555a4082199216047c50edc5587da8c"
+etag: "sha256-bb76c70dd4b0131c880b59fff13b8d4ca85b75b94297dba0495fa63a9a5c1f27"
 ---
 ## 개요
 
@@ -125,7 +125,7 @@ guides: []
 | `next` | 절차 ID 배열 | `[]` | 이어지는 절차 |
 | `guides` | `{ inject, search }` | `{ inject: [] }` | 미리 넣을 안내 문서 ID(`inject`)와 안내 문서 검색(`search`). 아래 「안내 문서 넣기와 검색」 |
 
-`auto` 는 바로 실행하고 `confirm` 은 고객 확인 카드를 받은 뒤 실행한다. `approve` 는 고객이 확인해도 실행하지 않고 `approval_required` 사유로 처리를 넘긴다. 수준 올림 · 확인 카드 · 처리 넘김의 동작과 `retries` · `onBusiness` 가 반응하는 에러 분류는 [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)이 정한다.
+`auto` 는 바로 실행하고 `confirm` 은 고객 확인 카드를 받은 뒤 실행한다. `approve` 는 고객이 확인해도 바로 실행하지 않고 `approval_required` 사유로 처리를 넘긴다. 노드에서 승인 대기를 켜면 넘기지 않고 담당자의 결정을 기다린다([SOP 승인 요청](CLE-SOP-APPROVAL.md)). 수준 올림 · 확인 카드 · 처리 넘김의 동작과 `retries` · `onBusiness` 가 반응하는 에러 분류는 [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)이 정한다.
 
 ### 안내 문서 넣기와 검색 (`guides`)
 

@@ -543,14 +543,20 @@ function isRejectedDefault(
   );
 }
 
-async function extractStep(
+/** 고객 메시지에서 읽은 값과 근거 구간. `grounded` 는 값을 그 구간에서 얻을 수 있는지다. */
+interface ExtractedValue {
+  value: unknown;
+  span: { start: number; end: number } | null;
+  grounded: boolean;
+}
+
+async function extractValue(
   rt: SopTurnRuntime,
   item: SopCase,
   name: string,
   need: ProcedureBookNeed,
-  message: SopAcquireMessage,
-): Promise<StepOutcome> {
-  const utterance = message.text;
+  utterance: string,
+): Promise<ExtractedValue | null> {
   const result = await rt.extract(
     {
       utterance,
@@ -567,10 +573,7 @@ async function extractStep(
     item.id,
   );
   const got = result.values[name];
-  if (!got || got.value === null || got.value === undefined) {
-    traceAcquire(rt, item, name, 'extract', false, 'not_in_utterance');
-    return null;
-  }
+  if (!got || got.value === null || got.value === undefined) return null;
   const span = evidenceSpan(utterance, got.evidence);
   // 고객은 코드가 아니라 이름으로 말한다. 값이나 이름 가운데 하나가 근거 구간에 있으면 된다.
   const grounded =
@@ -578,9 +581,42 @@ async function extractStep(
     [got.value, nameOfValue(need.type, got.value)].some((value) =>
       isDerivableFromSpan(value, utterance, span.start, span.end),
     );
+  return { value: got.value, span, grounded };
+}
+
+/**
+ * 고객이 이 메시지에서 말한 식별자. 근거가 없거나 규격에 맞지 않으면 말하지 않은 것으로 본다. 메시지를 어느 요청 건으로
+ * 보낼지 정할 때 쓰므로 `item` 의 값은 바꾸지 않는다. `item` 은 추출에 넣을 초점과 추적의 요청 건이다.
+ */
+export async function readStatedIdentifier(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  name: string,
+  need: ProcedureBookNeed,
+  utterance: string,
+): Promise<string | null> {
+  const got = await extractValue(rt, item, name, need, utterance);
+  if (!got?.grounded) return null;
+  const checked = checkNeedSchema(need, got.value);
+  return checked.ok ? String(checked.value) : null;
+}
+
+async function extractStep(
+  rt: SopTurnRuntime,
+  item: SopCase,
+  name: string,
+  need: ProcedureBookNeed,
+  message: SopAcquireMessage,
+): Promise<StepOutcome> {
+  const got = await extractValue(rt, item, name, need, message.text);
+  if (!got) {
+    traceAcquire(rt, item, name, 'extract', false, 'not_in_utterance');
+    return null;
+  }
+  const { span } = got;
   return acceptOutcome(rt, item, name, need, 'extract', {
     value: got.value,
-    source: grounded ? 'user' : 'llm-composed',
+    source: got.grounded ? 'user' : 'llm-composed',
     evidence: span
       ? {
           start: span.start,
