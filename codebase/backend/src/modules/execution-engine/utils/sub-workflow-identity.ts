@@ -52,7 +52,7 @@ export function subWorkflowChildInput(input: unknown): unknown {
  * - 동기 호출: `executeInline`
  * - 대기 뒤 재개: `driveCalledFrames`
  * - 마지막 턴 재시도: `RetryTurnService` 가 재개 상태를 짜기 전에
- * - 비동기 호출: 자식 실행의 `Execution.recursionDepth`
+ * - 별도 자식 실행(`executeAsync` · `executeSync`): 자식 실행의 `Execution.recursionDepth`
  */
 export function triggerDataOf(
   context: Pick<ExecutionContext, 'triggerData' | 'recursionDepth'>,
