@@ -204,19 +204,15 @@ export async function runTurn(
           userEnded,
         }),
       );
-      outcome = decideOutcome(rt, handoff, userEnded);
-      const ended =
-        outcome === 'max_turns' ? handOffWaitingCase(rt, input) : null;
-      if (ended !== null) {
-        outcome = 'handoff';
-        handoff = ended;
-      }
-      replyText = withApprovalNotices(rt, composed);
-      if (ended !== null) {
-        replyText = [replyText, SOP_LIMIT_HANDOFF_TEXT]
-          .filter((part) => part !== '')
-          .join('\n\n');
-      }
+      ({ outcome, handoff, replyText } = closeComposedTurn(
+        rt,
+        input,
+        composed,
+        {
+          handoff,
+          userEnded,
+        },
+      ));
     }
   } catch (err) {
     if (err instanceof SopLlmProviderError) {
@@ -239,6 +235,65 @@ export async function runTurn(
     handoff = limited.handoff;
   }
 
+  return finishTurn(rt, input, startedAt, {
+    outcome,
+    handoff,
+    replyText,
+    customerMessage,
+    finishedWithinLimits,
+  });
+}
+
+/** 턴이 어떻게 끝났는지와 고객에게 보낼 글 */
+interface SopTurnClosing {
+  outcome: SopTurnOutcome;
+  handoff: SopHandoffResult | null;
+  /** 응답을 작성하지 않은 턴은 null 이다. */
+  replyText: string | null;
+}
+
+/**
+ * 응답을 작성한 턴이 어떻게 끝나는지 정한다. 최대 턴에 닿았는데 담당자를 기다리는 건이 있으면 그 건을 넘기고 넘김 안내를
+ * 뒤에 붙인다.
+ */
+function closeComposedTurn(
+  rt: SopTurnRuntime,
+  input: SopTurnInput,
+  composed: string | null,
+  {
+    handoff,
+    userEnded,
+  }: Pick<SopTurnClosing, 'handoff'> & {
+    userEnded: boolean;
+  },
+): SopTurnClosing {
+  const outcome = decideOutcome(rt, handoff, userEnded);
+  const waiting =
+    outcome === 'max_turns' ? handOffWaitingCase(rt, input) : null;
+  const replyText = withApprovalNotices(rt, composed);
+  if (waiting === null) return { outcome, handoff, replyText };
+  return {
+    outcome: 'handoff',
+    handoff: waiting,
+    replyText: [replyText, SOP_LIMIT_HANDOFF_TEXT]
+      .filter((part) => part !== '')
+      .join('\n\n'),
+  };
+}
+
+/** 끝난 턴을 상태와 추적에 적고 결과를 만든다. */
+function finishTurn(
+  rt: SopTurnRuntime,
+  input: SopTurnInput,
+  startedAt: number,
+  closing: SopTurnClosing & {
+    customerMessage: string | null;
+    finishedWithinLimits: boolean;
+  },
+): SopTurnResult {
+  const { outcome, handoff, replyText, customerMessage, finishedWithinLimits } =
+    closing;
+  const { state: work, trace, version, ports, turnIndex } = rt;
   const reply: SopReply = {
     text: replyText ?? '',
     ...replyPrompts(rt, outcome),

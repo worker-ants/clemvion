@@ -8,7 +8,9 @@ import type {
 import type { ConversationThread } from '../../../shared/conversation-thread/conversation-thread.types';
 import type {
   SopNodeCheckFailure,
+  SopNodeCheckResult,
   SopNodeRuntimePort,
+  SopNodeTurnRequest,
 } from '../../../modules/sop/node/sop-node-runtime';
 import {
   SOP_RUNNER_STATE_VERSION,
@@ -275,7 +277,6 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     const settings = readSettings(sopNodeConfigOf(state));
     const rawConfig = rawConfigOf(state);
     const principal = principalOf(state);
-    const identity = identityOf(state);
     const session: SopSession = {
       nodeExecutionId: stringOf(state.nodeExecutionId) ?? '',
       checkpoint,
@@ -330,7 +331,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     const turnIndex = checkpoint.state.counters.turns + 1;
     const trace = new SopTraceCollector();
     const userText = customerTextOf(input, userMessage);
-    const failedTurn: SopFailedTurn = {
+    const turn: SopResumedTurn = {
       state,
       session,
       settings,
@@ -345,78 +346,23 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     };
     let result: SopTurnResult;
     try {
-      result = await runtime.runTurn({
-        procedureBookId: settings.procedureBookId ?? '',
-        state: checkpoint.state,
-        input,
-        ctx: {
-          nodeId: stringOf(state.nodeId) ?? '',
-          nodeExecutionId: stringOf(state.nodeExecutionId) ?? '',
-          workflowId: stringOf(state.workflowId) ?? '',
-          executionId: stringOf(state.executionId) ?? '',
-          workspaceId,
-          dryRun: state.dryRun === true,
-          ...(options?.signal ? { signal: options.signal } : {}),
-          principal,
-          // 추적 전용. runner 가 `turn_start.identity` 에 싣고 권한 판단에는 쓰지 않는다. 펼친 객체로 넘겨 runner 맥락의
-          // `Record<string, unknown>` 타입에 맞춘다.
-          identity: identity ? { ...identity } : null,
-          // 설정과 연결선이 모두 있어야 켠다. 하나라도 없으면 턴 처리가 전처럼 되묻는다. 연결 여부는 엔진이 넘긴 값만 본다.
-          ...(settings.outOfScopePort && state.outOfScopePortConnected === true
-            ? { outOfScopeAllowed: true }
-            : {}),
-          // 넘기지 않으면 runner 는 고객이 확정한 승인 수준 action 을 전처럼 담당자에게 넘긴다.
-          ...(settings.approvalAction === 'wait'
-            ? { approvalWait: settings.approvalWait }
-            : {}),
-          connections: check.connections,
-          workflows: check.workflows,
-          recursionDepth: recursionDepthOf(state),
-          knowledgeBase: settings.knowledgeBaseId
-            ? {
-                id: settings.knowledgeBaseId,
-                threshold: settings.ragThreshold,
-              }
-            : null,
-          limits: {
-            // 노드 설정에 두지 않는 한도 여덟 개. runner 는 환경 변수를 읽지 않으므로 여기서 읽어 넘긴다.
-            ...sopServerLimits(),
-            maxTransitionsPerTurn: settings.maxTransitionsPerTurn,
-            maxTurns: settings.maxTurns,
-            toolTimeoutSec: settings.toolTimeoutSec,
-          },
-        },
-        models: {
-          judgment: {
-            llmConfigId: settings.llmConfigId,
-            model: settings.model,
-          },
-          reply: settings.replyLlmConfigId
-            ? {
-                llmConfigId: settings.replyLlmConfigId,
-                model: settings.replyModel,
-              }
-            : null,
-        },
-        trace,
-        onCallRecord: (event) => {
-          if (event.turnIndex === turnIndex) {
-            llmCalls[event.callIndex] = event.record;
-          }
-        },
-        workflowRunner: this.workflowRunner,
-      });
+      result = await runtime.runTurn(
+        turnRequestOf(turn, input, check, {
+          signal: options?.signal,
+          workflowRunner: this.workflowRunner,
+        }),
+      );
     } catch (err) {
       // 노드 취소는 실패로 바꾸지 않고 엔진에 AbortError 로 넘긴다(시간 한도와 취소 「취소 신호」).
       rethrowIfNodeCancelled(err, options?.signal);
       throw this.runnerTurnError(
         this.runnerFailure(err, stringOf(state.executionId)),
-        failedTurn,
+        turn,
       );
     }
 
     if (result.outcome === 'error') {
-      throw this.llmTurnError(result, failedTurn);
+      throw this.llmTurnError(result, turn);
     }
     const endReason = PORT_OUTCOMES[result.outcome];
     if (!endReason && !WAITING_OUTCOMES.has(result.outcome)) {
@@ -425,10 +371,22 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
           new Error(`unknown SOP turn outcome: ${String(result.outcome)}`),
           stringOf(state.executionId),
         ),
-        failedTurn,
+        turn,
       );
     }
 
+    return this.finishedTurnOutput(turn, input, result, endReason);
+  }
+
+  /** 에러 없이 끝난 재개 턴의 출력. 노드가 끝났으면 종료 출력이고 아니면 다음 대기다. */
+  private finishedTurnOutput(
+    turn: SopResumedTurn,
+    input: SopTurnInput,
+    result: SopTurnResult,
+    endReason: SopAgentEndReason | undefined,
+  ): NodeHandlerOutput | ResumableNodeHandlerOutput {
+    const { state, session, settings, rawConfig, principal, trace } = turn;
+    const { llmCalls, turnIndex, userText } = turn;
     const next = advanceSession(session, result, llmCalls, turnIndex);
     // 이미 끝난 요청 건에 온 결정처럼 고객에게 알릴 것이 없는 결정 턴은 응답이 비어 있다. 보이는 글은 직전 응답 그대로다.
     const silent = input.kind === 'approval' && result.reply.text === '';
@@ -492,7 +450,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     return attachTraceRows(
       attachWaitingApprovals({ ...waiting, ...noReply }, state, {
         approvals: result.approvals,
-        before: checkpoint.state,
+        before: session.checkpoint.state,
         after: next.checkpoint.state,
       }),
       trace,
@@ -604,7 +562,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
    */
   private llmTurnError(
     result: SopTurnResult,
-    turn: SopFailedTurn,
+    turn: SopResumedTurn,
   ): SopNodeError {
     const err = sopLlmTurnError(
       result.error?.kind ?? 'unavailable',
@@ -635,7 +593,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
    */
   private runnerTurnError(
     err: SopNodeError,
-    turn: SopFailedTurn,
+    turn: SopResumedTurn,
   ): SopNodeError {
     const next = advanceSession(
       turn.session,
@@ -666,7 +624,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
    */
   private turnErrorOutput(
     err: SopNodeError,
-    turn: SopFailedTurn,
+    turn: SopResumedTurn,
     next: SopSession,
     message: string,
     extra: {
@@ -878,8 +836,8 @@ const _endReasonLock: AssertEndReasonDomain<
 > = true;
 void _endReasonLock;
 
-/** 에러로 끝난 재개 턴. runner 를 부르기 전에 모은 값과 그 턴의 추적 수집기 · LLM 호출 기록이다. */
-interface SopFailedTurn {
+/** 재개 턴 하나. runner 를 부르기 전에 모은 값과 그 턴의 추적 수집기 · LLM 호출 기록이다. */
+interface SopResumedTurn {
   state: Record<string, unknown>;
   /** 턴 전 세션 */
   session: SopSession;
@@ -894,6 +852,79 @@ interface SopFailedTurn {
   /** 다시 돌릴 때 보낼 입력 원문 */
   input: SopFailedInput;
   startedAt: number;
+}
+
+/** 재개 턴 하나를 runner 에 넘길 요청으로 옮긴다. */
+function turnRequestOf(
+  turn: SopResumedTurn,
+  input: SopTurnInput,
+  check: Extract<SopNodeCheckResult, { ok: true }>,
+  deps: { signal?: AbortSignal; workflowRunner?: SopWorkflowRunner },
+): SopNodeTurnRequest {
+  const { state, session, settings, principal, trace, llmCalls, turnIndex } =
+    turn;
+  const identity = identityOf(state);
+  return {
+    procedureBookId: settings.procedureBookId ?? '',
+    state: session.checkpoint.state,
+    input,
+    ctx: {
+      nodeId: stringOf(state.nodeId) ?? '',
+      nodeExecutionId: stringOf(state.nodeExecutionId) ?? '',
+      workflowId: stringOf(state.workflowId) ?? '',
+      executionId: stringOf(state.executionId) ?? '',
+      workspaceId: stringOf(state.workspaceId) ?? '',
+      dryRun: state.dryRun === true,
+      ...(deps.signal ? { signal: deps.signal } : {}),
+      principal,
+      // 추적 전용. runner 가 `turn_start.identity` 에 싣고 권한 판단에는 쓰지 않는다. 펼친 객체로 넘겨 runner 맥락의
+      // `Record<string, unknown>` 타입에 맞춘다.
+      identity: identity ? { ...identity } : null,
+      // 설정과 연결선이 모두 있어야 켠다. 하나라도 없으면 턴 처리가 전처럼 되묻는다. 연결 여부는 엔진이 넘긴 값만 본다.
+      ...(settings.outOfScopePort && state.outOfScopePortConnected === true
+        ? { outOfScopeAllowed: true }
+        : {}),
+      // 넘기지 않으면 runner 는 고객이 확정한 승인 수준 action 을 전처럼 담당자에게 넘긴다.
+      ...(settings.approvalAction === 'wait'
+        ? { approvalWait: settings.approvalWait }
+        : {}),
+      connections: check.connections,
+      workflows: check.workflows,
+      recursionDepth: recursionDepthOf(state),
+      knowledgeBase: settings.knowledgeBaseId
+        ? {
+            id: settings.knowledgeBaseId,
+            threshold: settings.ragThreshold,
+          }
+        : null,
+      limits: {
+        // 노드 설정에 두지 않는 한도 여덟 개. runner 는 환경 변수를 읽지 않으므로 여기서 읽어 넘긴다.
+        ...sopServerLimits(),
+        maxTransitionsPerTurn: settings.maxTransitionsPerTurn,
+        maxTurns: settings.maxTurns,
+        toolTimeoutSec: settings.toolTimeoutSec,
+      },
+    },
+    models: {
+      judgment: {
+        llmConfigId: settings.llmConfigId,
+        model: settings.model,
+      },
+      reply: settings.replyLlmConfigId
+        ? {
+            llmConfigId: settings.replyLlmConfigId,
+            model: settings.replyModel,
+          }
+        : null,
+    },
+    trace,
+    onCallRecord: (event) => {
+      if (event.turnIndex === turnIndex) {
+        llmCalls[event.callIndex] = event.record;
+      }
+    },
+    workflowRunner: deps.workflowRunner,
+  };
 }
 
 /** 이 실행의 재귀 깊이. 최상위 실행은 0 이고 엔진 맥락의 기본값과 같다. */
