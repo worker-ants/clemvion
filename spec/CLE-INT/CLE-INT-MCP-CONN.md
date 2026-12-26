@@ -2,19 +2,19 @@
 id: "CLE-INT-MCP-CONN"
 title: "MCP 클라이언트 — 연결과 URL 검증"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MCP"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MCP"]
 area: "CLE-INT"
-content_hash: "e00a167445b9ea61d146b5ed55dd631d217fb9b4399daf803943cc2655b5a08c"
+content_hash: "cc1f7dfbca818f4362a6037d4051ceec4f0bf4e312067fadd3368a41662d95fb"
 read_as: "approved_fallback"
 task: "CLE-T-D5AEF6"
 source_paths: []
-mirror_sha256: "566c23f97df7552a70c56854b76585ff7399464a7b4bcdce020fc3c6fa3a292f"
-etag: "sha256-b0c59a465d2491101827e3cc454a45060c3d1e7972daa61c517731094441f49f"
+mirror_sha256: "b964681e77f8a78547512b79338987dc63b6e489b690be097fab629fee7723a2"
+etag: "sha256-5a6274b3aa0840d3b58e24ba319c1ef756f8735e7739cf2a2a764bd4f0788648"
 ---
 ## 개요
 
@@ -52,7 +52,7 @@ URL 검증과 SSRF 차단은 외부 HTTP transport 에만 적용한다. 내부 M
    - 시간 초과가 아닌 DNS 해석 실패(해석기가 던지는 그 밖의 예외 모두)는 막지 않고 넘긴다. 해석되지 않는 호스트에는 SDK 의 fetch 도 닿지 못하므로 connect 실패로 끝난다.
    - 실제 연결도 같은 판정을 거친다. transport 에 판정 fetch 를 넘겨, 연결할 때 푼 주소를 모두 2항과 같은 판정으로 다시 검사한다. 하나라도 막히면 연결하지 않고 같은 코드(`MCP_HOST_BLOCKED`)로 막는다. 판정을 통과한 주소로만 연결하므로 검사와 연결 사이에 DNS 응답이 바뀌어도(DNS rebinding) 막힌 대역에 닿지 않는다. SDK 가 따라가는 같은 출처 리다이렉트도 이 fetch 로 나간다. TLS 의 SNI 와 인증서 검증은 URL 의 호스트 이름으로 한다. message 와 로그 규칙은 위와 같다([Rationale](#연결할-때-푼-주소를-다시-판정한다)).
    - `MCP_ALLOW_INSECURE_URL=true` 이면 이 검사와 연결 시점 판정을 모두 건너뛴다. `ALLOW_PRIVATE_HOST_TARGETS` 는 읽지 않는다.
-4. 이 규칙은 연결 테스트, 도구 목록 조회, 노드 실행의 connect 에 똑같이 적용한다. 다른 아웃바운드 경로의 SSRF 가드는 [HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md#실행-로직)와 [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md#ssrf-가드)에 있다.
+4. 이 규칙은 연결 테스트, 도구 목록 조회, 노드 실행, SOP 도구 실행기의 connect 에 똑같이 적용한다. 다른 아웃바운드 경로의 SSRF 가드는 [HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md#실행-로직)와 [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md#ssrf-가드)에 있다.
 
 **로컬 개발용 우회 플래그**: 환경 변수 `MCP_ALLOW_INSECURE_URL` 이 `true` 나 `1` 이면 다음이 바뀐다.
 
@@ -123,7 +123,7 @@ AI 에이전트 노드 실행 1회가 MCP 세션 1회다. 노드 실행이 시�
 
 - 압축을 푼 바이트를 센다. JSON 응답은 본문 전체를, `text/event-stream` 응답은 메시지 하나를 센다. 오래 열린 스트림에서 받은 양을 더하지 않는다.
 - 넘으면 읽기를 멈추고 그 응답의 연결을 끊는다. 그 요청만 실패하고 세션은 남는다.
-- 2xx 밖 응답은 본문이 한도를 넘어도 상태 코드로 판정한다.
+- 2xx 밖 응답은 형식과 상관없이 본문 전체를 센다. 한도를 넘어도 상태 코드로 판정한다.
 - 여러 쪽을 읽는 도구 목록은 쪽마다 직렬화한 크기를 더해 같은 한도로 막는다. 넘긴 쪽은 버리고 거기서 멈춘다.
 - `MCP_MAX_RESPONSE_BYTES` 보다 작으면 부팅 때 경고 로그를 남기고 `MCP_MAX_RESPONSE_BYTES` 를 쓴다.
 
@@ -300,4 +300,4 @@ NERV Task `CLE-T-DDN3MS` 의 변경이다. 그때까지 주소 차단(리터럴 
 - **최적화의 전제인 측정된 병목이 없다.** 2026-06-03 등재 뒤로 실사용 성능 불만이 나온 적이 없다.
 - **비용이 국소적이지 않다.** 통합 자격 증명 JSONB 스키마 변경은 자격 증명 저장 경로 전반에 걸친 인프라 변경이다. 여기에 캐시 무효화(서버 쪽 도구 목록 변경 감지)라는 새 문제가 더해진다.
 
-**재개 조건**: 설정 화면 미리보기의 live `initialize` 지연이 실측으로 문제가 되면(예: 대형 카탈로그 서버에서 체감 지연) 새 plan 으로 다시 제안한다. 그때는 자격 증명 JSONB 확장만이 선택지가 아니므로 별도 캐시 테이블 + TTL, 노출 도구 목록 기반 지연 로딩 같은 대안도 함께 평가한다.
+**재개 조건**: 설정 화면 미리보기의 live `initialize` 지연이 실측으로 문제가 되면(예: 대형 카탈로그 서버에서 체감 지연) 새 NERV Task 로 다시 제안한다. 그때는 자격 증명 JSONB 확장만이 선택지가 아니므로 별도 캐시 테이블 + TTL, 노출 도구 목록 기반 지연 로딩 같은 대안도 함께 평가한다.

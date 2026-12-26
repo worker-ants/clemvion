@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON-OPS-MSG"
 title: "통합 operation 실행 층 — 이메일 · 웹훅 대상"
 type: "design"
-version: 3
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON-OPS"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON", "CLE-NODE-INT-COMMON-OPS"]
 area: "CLE-NODE-INT"
-content_hash: "fb83985b844ebaf8a49846d925e16a07b34aa41f23e2c892c50ac561097d29bd"
+content_hash: "53945144ba19f0ff1f0414a2b4d0aac311940b60ff25f230221cfb7416476d05"
 read_as: "approved_fallback"
 task: "CLE-T-6ZE6TF"
 source_paths: []
-mirror_sha256: "eaa8294aa3da019ba6cd9360ca2778e28abf06f010cc76cfb95b73de1b5020d6"
-etag: "sha256-5c74638f039cddc511f2be9b92b80698cf0ea2a99d575a9194f1284be9547be5"
+mirror_sha256: "ebafdec08bb75c9aa9437ff62f89b1bed6ab2d366eac7a6d3e26412b63cb3e7c"
+etag: "sha256-72da8dce6677a788a30f1a9b9e953c74e71d6435192e50935910c5135af87bd6"
 ---
 > 구현 상태: 구현됨
 
@@ -124,6 +124,8 @@ type WebhookOpTarget = {
 - 이름이 같으면 아래 세 헤더가 기본 헤더를 덮는다. 대소문자는 가리지 않는다.
 - 서명 값은 `t=<유닉스 초>,v1=<16진수>` 다. `{유닉스 초}.{본문}` 을 `signing_secret` 으로 HMAC-SHA256 한 값이고 외부 알림의 서명과 같은 함수로 만든다([EIA 알림 웹훅 — 서명과 발송](../CLE-IX/CLE-EIA-NOTIFY-DELIVERY.md#헤더와-서명)). 본문은 실제로 보내는 문자열 그대로다.
 - 서명 헤더 이름이 `Content-Type` 이나 `Idempotency-Key` 와 같거나 서명 헤더 · 기본 헤더에 HTTP 헤더로 쓸 수 없는 문자가 있으면 보내지 않고 `INTEGRATION_INCOMPLETE`(`requestSent: false`)를 돌려준다. `url` 이 없거나 `http` · `https` 가 아닌 경우, `url` 에 사용자 정보(`user:pass@`)가 든 경우, `method` 가 위의 셋이 아닌 경우도 같다.
+- `fetch` 가 보내기 전에 거절하는 헤더도 `INTEGRATION_INCOMPLETE`(`requestSent: false`)다. `Transfer-Encoding` · `Keep-Alive` · `Upgrade` · `Expect`, 토큰 목록이 아닌 `Connection`, 숫자가 아닌 `Content-Length` 가 여기에 든다. 서명 값은 토큰 목록도 숫자도 아니어서 여섯 이름 모두 서명 헤더로 쓸 수 없다.
+- 기본 헤더의 `Content-Length` 가 본문의 바이트 수와 다르면 보내지 않고 같은 코드로 끝낸다. 본문이 있어야 알 수 있어서 통합의 연결 테스트에서는 걸리지 않는다.
 
 ### 보내기와 응답
 
@@ -142,6 +144,7 @@ type WebhookOpTarget = {
 - `codebase/backend/src/nodes/integration/_ops/email-transport.ts` (SMTP 연결 풀)
 - `codebase/backend/src/nodes/integration/_ops/smtp-failure.ts` (SMTP 실패 분류)
 - `codebase/backend/src/nodes/integration/_ops/webhook-operation.ts` (웹훅 요청 조립과 전송)
+- `codebase/backend/src/nodes/integration/_ops/webhook-settings.ts` (웹훅 통합의 저장된 값 읽기와 보내기 전 검사. 통합의 연결 테스트와 함께 쓴다)
 - `codebase/backend/src/nodes/integration/_ops/http-transport.ts` (웹훅과 HTTP 전송 경로가 함께 쓰는 전송 코드)
 - `codebase/backend/src/modules/external-interaction/notification-signature.util.ts` (외부 알림과 함께 쓰는 서명 함수)
 - `codebase/backend/src/nodes/integration/send-email/send-email.handler.ts` (이메일 대상을 쓰는 노드)
@@ -197,6 +200,15 @@ type WebhookOpTarget = {
 - 받는 쪽이 URL 경로에 비밀 토큰을 넣는 웹훅 서비스가 많다. 활동 로그와 에러 메시지는 통합을 고칠 수 없는 구성원도 본다.
 - host 만 있어도 어느 서버를 불렀는지 알 수 있고 통합 하나에 URL 이 하나라 경로로 가를 것이 없다. SMTP 도 host 만 남긴다.
 - 기각: HTTP 와 같이 `host` + 경로를 남기는 안.
+
+### 보낼 수 없는 헤더는 보내기 전에 거른다
+
+결정일: 2026-12-26
+
+- `fetch` 가 거절하면 요청은 나가지 않는다. 그런데 전송 실패(`requestSent: true`)로 끝나서 쓰기 도구의 결과를 알 수 없게 된다.
+- 연결 테스트는 기본 헤더를 싣지 않는다. 미리 거르지 않으면 테스트는 성공하고 발송은 늘 실패한다. `Content-Length` 가 본문 길이와 다른 경우만 이 상태로 남는다.
+- 이름만 보고 거르는 것은 `fetch` 가 값과 상관없이 거절하는 넷뿐이다. `Connection` 과 `Content-Length` 는 `fetch` 가 거절하는 값일 때만 거른다. 지금 나가는 헤더를 새로 막지 않는다.
+- 기각: `Content-Length` 를 이름으로 막는 안. 길이가 맞으면 정상으로 나간다.
 
 ### 웹훅 3xx 는 따라가지 않는다
 

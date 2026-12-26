@@ -2,21 +2,21 @@
 id: "CLE-INT-AUTH"
 title: "서비스별 인증 방식과 자격 증명"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "f0470c8db548ab5944c555053cb01127b155621f16f05c86c803e0a1933358b3"
+content_hash: "17244a42620bd9c40f87f45e8469270f95f26bda07ac48a132722d656b5adf9f"
 read_as: "approved_fallback"
 task: "CLE-T-6ZE6TF"
 source_paths: ["spec/2-navigation/4-integration.md"]
-mirror_sha256: "642816b4d26ce97a3843925aeb7c8b9e4626f5e8ba4f16b492381c409eeabb06"
-etag: "sha256-5a8cac54214ec0e7451d4e2c4606f418418ec5e39281af18b3b2be57c172738a"
+mirror_sha256: "909aa4c1fdd6916222c5e6e67cea8028996866b9a66348d4130e527f176563e0"
+etag: "sha256-0964df09811da6aa096ab34c78fd7193903cacc794281b3ca7fe0ba129a9fe45"
 ---
-> 구현 상태: 구현됨 · 원문: `spec/2-navigation/4-integration.md` (§5, Rationale «연결 테스트 — Database · HTTP 는 실제로 접속한다»·«SMTP 연결 테스트를 verify() 로 구현»·«SMTP SSRF 가드를 http/db 와 동일 ALLOW_PRIVATE_HOST_TARGETS 로 통일»·«연결 테스트 endpoint 를 /store 에서 /apps 로 전환») · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 · 원문: `spec/2-navigation/4-integration.md` (§5 와 연결 테스트 Rationale 네 절) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -254,6 +254,7 @@ MCP 서버는 OAuth refresh token 을 갖지 않으므로 `token_expires_at` 이
 - `codebase/backend/src/modules/integrations/services/service-registry.ts` (서비스와 인증 유형 조합, 서비스별 자격 증명 필드와 가림, 권한 범위 프리셋)
 - `codebase/backend/src/modules/integrations/integrations.service.ts` (연결 테스트 분기, Email(SMTP) 의 `verify()`, Google · GitHub 의 구조만 검증하는 연결 테스트)
 - `codebase/backend/src/modules/integrations/*-connection-tester.ts` (HTTP/REST · Database · Webhook 연결 테스트)
+- `codebase/backend/src/modules/integrations/http-test-request.ts` (HTTP/REST · Webhook 연결 테스트의 전송)
 - `codebase/backend/src/modules/integrations/connection-test-codes.ts` (연결 테스트 결과 코드)
 - `codebase/backend/src/nodes/integration/_ops/http-credentials.ts` (HTTP/REST 인증 유형별 부착)
 - `codebase/backend/src/nodes/integration/database-query/database-connection.ts` (Database 연결 옵션 빌더와 연결 시점 판정 `stream` 팩토리. 노드와 연결 테스트가 함께 쓴다)
@@ -282,17 +283,14 @@ Webhook 은 2026-12-26 에 [바꿨다](#웹훅-연결-테스트는-head-로-닿�
 - **범위(사용자 결정, 2026-09-19)**: 처음에는 다섯 모두 구현하기로 했다. 조사해 보니 Google·GitHub·Webhook 은 그 통합을 쓰는 노드가 없었고 Google 은 토큰 갱신 경로도 없었다. 그래서 Database·HTTP 만 구현한다. 쓰는 곳이 있는 두 서비스에 피해가 몰린다. 나머지 셋은 테스트를 붙여도 확인할 대상이 없고, Google 은 갱신이 없어 테스트가 곧 거짓 실패가 된다. 노드가 생길 때 테스터를 함께 만든다.
 - **HTTP 의 4xx(401·403 제외)는 성공으로 둔다**: `base_url` 은 대개 API 의 뿌리라 404·405 가 흔하다. 실패로 두면 맞는 자격 증명의 교체가 막힌다. 메시지로 «확인하지 못했다» 를 분명히 하고 401·403 만 거부로 본다. 리다이렉트는 노드와 같이 5홉까지 따라가 리다이렉트 뒤에서 거부하는 서비스를 놓치지 않는다.
 - **코드 이름**: host 차단은 노드와 같은 코드를 쓴다(`DB_HOST_BLOCKED`·`HTTP_BLOCKED`, `EMAIL_HOST_BLOCKED` 선례). 나머지 다섯(`DB_AUTH_FAILED`·`DB_CONNECT_FAILED`·`HTTP_AUTH_FAILED`·`HTTP_CONNECT_FAILED`·`HTTP_SERVER_ERROR`)은 연결 테스트 전용이다. 이름이 가까운 노드 코드와 모집합이 다를 수 있다. 연결 테스트 코드는 UPPER_SNAKE_CASE 다(통합 상태 사유의 소문자 `auth_failed` 등과 다른 층의 값이다). `INTEGRATION_INCOMPLETE`·`INTEGRATION_AUTH_UNSUPPORTED` 는 그 다섯에 들지 않는다. 노드와 공유하는 공통 코드이고(`resolveHttpCredentials`) 요청을 보내기 전에 나온다.
-- **저장 전 연결 테스트의 «외부 호출 없음» 범위**: 구조 검증만 하는 서비스는 Cafe24·MakeShop(설계상, 토큰이 막 발급됐거나 설치 대기다)과 Google·GitHub·Webhook(구현 범위, 쓰는 노드가 없다)이다.
+- **저장 전 연결 테스트의 «외부 호출 없음» 범위**: 구조 검증만 하는 서비스는 Cafe24·MakeShop(설계상, 토큰이 막 발급됐거나 설치 대기다)과 Google·GitHub(구현 범위, 쓰는 노드가 없다)이다.
 - **카운터**: 연결 테스트 실패는 연속 네트워크 실패에 합산하지 않는다. Database 연결 테스트의 일회성 연결은 노드 실행의 커넥션 풀과 별개다.
 
 ### SOP 가 웹훅 통합을 써도 연결 테스트는 따로 만든다
 
 결정일: 2026-12-25
 
-위 결정은 「확인할 대상이 없다」 는 이유로 웹훅 연결 테스트를 미뤘다. SOP 도구 실행기가 웹훅 통합으로 요청을 보내면서 이 이유는 사라졌다. NERV Task `CLE-T-C1GEEQ` 는 바인딩만 다루고 연결 테스트는 후속 작업으로 남긴다.
-
-- 어떤 요청으로 확인할지부터 정해야 한다. 웹훅 수신 서버는 `POST` 만 받는 일이 많아 `HEAD url` 에 404 · 405 를 돌려준다. 실제 본문을 보내면 받는 쪽에 접수가 생긴다.
-- 그때까지 틀린 URL 은 첫 발송의 활동 로그와 통합의 `last_error` 로 드러난다.
+위 결정은 「확인할 대상이 없다」 는 이유로 웹훅 연결 테스트를 미뤘다. SOP 도구 실행기가 웹훅 통합으로 요청을 보내면서 이 이유는 사라졌다. NERV Task `CLE-T-C1GEEQ` 는 바인딩만 다루고 어떤 요청으로 확인할지는 후속 작업에서 정하기로 했다. 웹훅 수신 서버는 `POST` 만 받는 일이 많아 `HEAD url` 에 404 · 405 를 돌려준다.
 
 ### 웹훅 연결 테스트는 `HEAD` 로 닿는지만 본다
 
@@ -301,6 +299,7 @@ Webhook 은 2026-12-26 에 [바꿨다](#웹훅-연결-테스트는-head-로-닿�
 위에서 미룬 연결 테스트를 NERV Task `CLE-T-6ZE6TF` 에서 만들었다.
 
 - 위에 적은 404 · 405 때문에 상태 코드로 실패를 가르지 않는다. 닿지 않는 주소와 TLS 문제는 걸러지고 경로와 인증은 첫 발송에서 드러난다.
+- 받는 서버가 내려가 있으면 자격 증명 교체도 막힌다. HTTP/REST 와 같다.
 - 상태 코드가 결과를 바꾸지 않으므로 인증 값이 든 기본 헤더를 보낼 까닭이 없다. 리다이렉트도 따라가지 않는다. 발송도 [따라가지 않는다](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md).
 - 코드는 HTTP/REST 연결 테스트와 함께 쓴다. 상태 코드 표시는 [받아들인 탐색 위험](CLE-INT-MANAGE-RUN.md#연결-테스트의-탐색-위험을-받아들인다) 안이다.
 - 기각: 시험용 본문을 보내는 안. 받는 쪽에 접수가 생긴다.
