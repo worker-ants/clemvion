@@ -1,9 +1,5 @@
-// Mock pdf-parse to avoid SIGSEGV from native module loading
-jest.mock('pdf-parse', () => {
-  return jest.fn().mockResolvedValue({ text: 'mocked pdf content' });
-});
-
-import { parseDocument } from './parser.factory';
+import { buildPdf } from './__test-utils__/build-pdf';
+import { parseDocument, parseDocumentSegments } from './parser.factory';
 
 describe('parseDocument', () => {
   it('should parse txt content', async () => {
@@ -18,13 +14,10 @@ describe('parseDocument', () => {
     expect(result).toBe('# Heading\n\nSome **bold** text.');
   });
 
-  it('should parse pdf content via the lazily-loaded pdf-parse', async () => {
-    // Exercises parseDocument's 'pdf' branch end-to-end: parsePdf now resolves
-    // pdf-parse through getPdfParse() (lazy require), which the jest.mock above
-    // intercepts — proving the lazy loader still routes through the mock.
-    const buffer = Buffer.from('%PDF-1.4 stub');
+  it('should parse pdf content', async () => {
+    const buffer = buildPdf([[{ text: 'Hello, pdf!' }]]);
     const result = await parseDocument(buffer, 'pdf');
-    expect(result).toBe('mocked pdf content');
+    expect(result).toBe('Hello, pdf!');
   });
 
   it('should parse csv and convert rows to key-value pairs', async () => {
@@ -42,5 +35,16 @@ describe('parseDocument', () => {
     await expect(parseDocument(buffer, 'exe')).rejects.toThrow(
       'Unsupported file type: exe',
     );
+  });
+});
+
+describe('parseDocumentSegments', () => {
+  it('should carry the 1-based page number for pdf', async () => {
+    const buffer = buildPdf([[{ text: 'one' }], [{ text: 'two' }]]);
+    const result = await parseDocumentSegments(buffer, 'pdf');
+    expect(result).toEqual([
+      { text: 'one', metadata: { page: 1 } },
+      { text: 'two', metadata: { page: 2 } },
+    ]);
   });
 });
