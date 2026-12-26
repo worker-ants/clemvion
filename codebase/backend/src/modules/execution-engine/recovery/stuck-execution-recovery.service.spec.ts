@@ -1,4 +1,5 @@
-import type { Repository } from 'typeorm';
+import { IsNull, type Repository } from 'typeorm';
+import { EngineErrorCode } from '../../../nodes/core/error-codes';
 import { SUB_WORKFLOW_MAX_RECURSION_DEPTH } from '../../../nodes/core/node-types.constants';
 import {
   Execution,
@@ -8,8 +9,10 @@ import {
   NodeExecution,
   NodeExecutionStatus,
 } from '../../node-executions/entities/node-execution.entity';
+import { AWAITED_CHILD_STALE_MS } from '../awaited-child';
 import type { ContinuationBusService } from '../continuation/continuation-bus.service';
 import {
+  type AbandonedChild,
   RECOVERY_LOCK_TTL_SECONDS,
   STUCK_RECOVERY_STALE_MS,
   StuckExecutionRecoveryService,
@@ -23,9 +26,11 @@ const CLOCK_TOLERANCE_MS = 5_000;
 function updateChain(result: { affected?: number; raw: unknown[] }) {
   const execute = jest.fn().mockResolvedValue(result);
   const returning = jest.fn().mockReturnValue({ execute });
-  const andWhere = jest.fn().mockReturnValue({ returning });
+  const andWhere = jest.fn();
+  andWhere.mockReturnValue({ andWhere, returning });
   const where = jest.fn().mockReturnValue({ andWhere });
-  const set = jest.fn().mockReturnValue({ where });
+  const setParameter = jest.fn().mockReturnValue({ where });
+  const set = jest.fn().mockReturnValue({ where, setParameter });
   const update = jest.fn().mockReturnValue({ set });
   return { execute, returning, andWhere, where, set, update };
 }
@@ -42,6 +47,7 @@ describe('StuckExecutionRecoveryService', () => {
     redriveStuckExecution: jest.Mock<Promise<void>, [string]>;
     recordRunningSegmentStart: jest.Mock<void, [string]>;
     markQueueWaitTimeout: jest.Mock<Promise<void>, [string]>;
+    announceAbandonedChild: jest.Mock<Promise<void>, [AbandonedChild]>;
   };
   let recovery: StuckExecutionRecoveryService;
 
@@ -71,6 +77,7 @@ describe('StuckExecutionRecoveryService', () => {
       redriveStuckExecution: jest.fn().mockResolvedValue(undefined),
       recordRunningSegmentStart: jest.fn(),
       markQueueWaitTimeout: jest.fn().mockResolvedValue(undefined),
+      announceAbandonedChild: jest.fn().mockResolvedValue(undefined),
     };
     recovery = new StuckExecutionRecoveryService(
       mockExecutionRepo as unknown as Repository<Execution>,
@@ -108,6 +115,10 @@ describe('StuckExecutionRecoveryService', () => {
       expect(execChain.andWhere).toHaveBeenCalledWith(
         'started_at < :threshold',
         expect.objectContaining({ threshold: expect.any(Date) }),
+      );
+      // 결과를 기다리던 쪽을 잃은 자식은 재구동하지 않는다(CLE-EXEC-AWAIT).
+      expect(execChain.andWhere).toHaveBeenCalledWith(
+        'caller_node_execution_id IS NULL',
       );
       const arg = (execChain.andWhere.mock.calls[0][1] as { threshold: Date })
         .threshold;
@@ -341,10 +352,16 @@ describe('StuckExecutionRecoveryService', () => {
       await runScan();
       // 대상 필터: status=PENDING + queued_at < threshold(LessThan operator).
       const findArg = mockExecutionRepo.find.mock.calls[0][0] as {
-        where: { status: unknown; queuedAt: unknown };
+        where: {
+          status: unknown;
+          queuedAt: unknown;
+          callerNodeExecutionId: unknown;
+        };
       };
       expect(findArg.where.status).toBe(ExecutionStatus.PENDING);
       expect(findArg.where.queuedAt).toBeDefined();
+      // 결과를 기다리던 쪽을 잃은 자식은 `CALLER_LOST` 로 닫는 규칙이 따로 있다(CLE-EXEC-AWAIT).
+      expect(findArg.where.callerNodeExecutionId).toEqual(IsNull());
       expect(port.markQueueWaitTimeout).toHaveBeenCalledWith('p1');
       expect(port.markQueueWaitTimeout).toHaveBeenCalledWith('p2');
       expect(port.markQueueWaitTimeout).toHaveBeenCalledTimes(2);
@@ -362,6 +379,152 @@ describe('StuckExecutionRecoveryService', () => {
       expect(port.redriveStuckExecution).not.toHaveBeenCalled();
       expect(port.markQueueWaitTimeout).toHaveBeenCalledWith('op');
       expect(mockBus.releaseLock).toHaveBeenCalled();
+    });
+  });
+
+  // CLE-EXEC-AWAIT 「버려진 자식 실행」(CLE-T-H04HYM). 실제 DB 의 의미는 e2e(`sop-tool-workflow.e2e-spec.ts`)가 본다.
+  describe('closeAbandonedChildren — 부른 서버를 잃은 자식', () => {
+    const close = () =>
+      recovery.closeAbandonedChildren(port as StuckRecoveryEnginePort);
+
+    beforeEach(() => {
+      execChain.execute
+        .mockResolvedValueOnce({ raw: [{ id: 'r1', duration_ms: '301000' }] })
+        .mockResolvedValueOnce({ raw: [{ id: 'p1', duration_ms: null }] });
+    });
+
+    it('running 은 failed, pending 은 cancelled 로 닫고 CALLER_LOST 를 남긴다', async () => {
+      const before = Date.now();
+      await close();
+
+      const sets = execChain.set.mock.calls.map(
+        ([values]) => values as { status: string; error: { code: string } },
+      );
+      expect(sets.map(({ status, error }) => [status, error.code])).toEqual([
+        [ExecutionStatus.FAILED, EngineErrorCode.CALLER_LOST],
+        [ExecutionStatus.CANCELLED, EngineErrorCode.CALLER_LOST],
+      ]);
+      // 상태를 조건으로 건 UPDATE 라 그 사이 끝난 실행을 덮지 않는다.
+      expect(execChain.where.mock.calls).toEqual([
+        ['status = :from', { from: ExecutionStatus.RUNNING }],
+        ['status = :from', { from: ExecutionStatus.PENDING }],
+      ]);
+      expect(execChain.andWhere).toHaveBeenCalledWith(
+        'caller_node_execution_id IS NOT NULL',
+      );
+      const thresholds = execChain.andWhere.mock.calls
+        .filter(([sql]) => sql === 'started_at < :threshold')
+        .map(([, params]) => (params as { threshold: Date }).threshold);
+      expect(thresholds).toHaveLength(2);
+      for (const threshold of thresholds) {
+        expect(
+          Math.abs(threshold.getTime() - (before - AWAITED_CHILD_STALE_MS)),
+        ).toBeLessThan(CLOCK_TOLERANCE_MS);
+      }
+    });
+
+    it('그 아래 running 노드 실행을 failed 로 닫고 끝을 알린다', async () => {
+      await close();
+
+      expect(nodeChain.set).toHaveBeenCalledTimes(1);
+      expect(nodeChain.set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: NodeExecutionStatus.FAILED,
+          error: expect.objectContaining({ code: EngineErrorCode.CALLER_LOST }),
+        }),
+      );
+      expect(nodeChain.where).toHaveBeenCalledWith('status = :running', {
+        running: NodeExecutionStatus.RUNNING,
+      });
+      expect(nodeChain.andWhere).toHaveBeenCalledWith(
+        'execution_id IN (:...executionIds)',
+        { executionIds: ['r1', 'p1'] },
+      );
+      expect(port.announceAbandonedChild.mock.calls).toEqual([
+        [
+          {
+            executionId: 'r1',
+            status: ExecutionStatus.FAILED,
+            durationMs: 301_000,
+            error: {
+              code: EngineErrorCode.CALLER_LOST,
+              message: expect.any(String),
+            },
+          },
+        ],
+        [
+          {
+            executionId: 'p1',
+            status: ExecutionStatus.CANCELLED,
+            durationMs: null,
+            error: {
+              code: EngineErrorCode.CALLER_LOST,
+              message: expect.any(String),
+            },
+          },
+        ],
+      ]);
+    });
+
+    it('닫은 자식이 없으면 노드 실행을 건드리지 않고 알리지도 않는다', async () => {
+      execChain.execute.mockReset().mockResolvedValue({ raw: [] });
+      await close();
+      expect(nodeChain.update).not.toHaveBeenCalled();
+      expect(port.announceAbandonedChild).not.toHaveBeenCalled();
+    });
+
+    it('재구동하지 않는다', async () => {
+      await close();
+      expect(port.redriveStuckExecution).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['실행 행을 닫다가', () => execChain.execute.mockReset()],
+      ['노드 실행 행을 닫다가', () => nodeChain.execute],
+      ['끝을 알리다가', () => port.announceAbandonedChild],
+    ])('%s 실패하면 던지지 않고 로그만 남긴다', async (_label, target) => {
+      (target() as jest.Mock).mockRejectedValue(new Error('db hiccup'));
+      const logger = (
+        recovery as unknown as { logger: { error: (m: string) => void } }
+      ).logger;
+      const errorSpy = jest.spyOn(logger, 'error').mockImplementation(() => {});
+      await expect(close()).resolves.toBeUndefined();
+      expect(
+        errorSpy.mock.calls.some(([m]) => String(m).includes('db hiccup')),
+      ).toBe(true);
+      errorSpy.mockRestore();
+    });
+  });
+
+  describe('watchAbandonedChildren — 뜰 때 한 번, 5분 뒤 한 번 더', () => {
+    let close: jest.SpyInstance;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      close = jest
+        .spyOn(recovery, 'closeAbandonedChildren')
+        .mockResolvedValue(undefined);
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it('바로 한 번 보고 5분 뒤 한 번 더 본 뒤에는 보지 않는다', async () => {
+      await recovery.watchAbandonedChildren(port as StuckRecoveryEnginePort);
+      expect(close).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(AWAITED_CHILD_STALE_MS - 1);
+      expect(close).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(close).toHaveBeenCalledTimes(2);
+
+      await jest.advanceTimersByTimeAsync(AWAITED_CHILD_STALE_MS * 10);
+      expect(close).toHaveBeenCalledTimes(2);
+    });
+
+    it('모듈이 끝나면 두 번째 확인을 하지 않는다', async () => {
+      await recovery.watchAbandonedChildren(port as StuckRecoveryEnginePort);
+      recovery.onModuleDestroy();
+      await jest.advanceTimersByTimeAsync(AWAITED_CHILD_STALE_MS * 2);
+      expect(close).toHaveBeenCalledTimes(1);
     });
   });
 });

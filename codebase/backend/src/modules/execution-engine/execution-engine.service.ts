@@ -88,6 +88,7 @@ import {
   sopEntryContextFields,
 } from './utils/sop-agent-engine';
 import {
+  type AbandonedChild,
   StuckExecutionRecoveryService,
   type StuckRecoveryEnginePort,
 } from './recovery/stuck-execution-recovery.service';
@@ -1222,7 +1223,9 @@ export class ExecutionEngineService
     // 완료 후) 에서 metadata 정합성 일괄 검증. 누락 시 명시적 throw 로 부팅
     // 단계 차단 — silent skip 방지.
     this.handlerRegistry.assertConsistency();
-    await this.stuckRecovery.recoverStuckExecutions(this.stuckRecoveryPort());
+    const port = this.stuckRecoveryPort();
+    await this.stuckRecovery.recoverStuckExecutions(port);
+    await this.stuckRecovery.watchAbandonedChildren(port);
   }
 
   /**
@@ -1235,11 +1238,13 @@ export class ExecutionEngineService
    * 표면이 아니다. (운영용 on-demand recovery 트리거는 PR4 관측성으로 별도 검토.)
    */
   async runStuckRecoveryScan(): Promise<void> {
-    await this.stuckRecovery.recoverStuckExecutions(this.stuckRecoveryPort());
+    const port = this.stuckRecoveryPort();
+    await this.stuckRecovery.recoverStuckExecutions(port);
+    await this.stuckRecovery.closeAbandonedChildren(port);
   }
 
   /**
-   * 부팅 복구 스캔이 엔진에 맡기는 동작(CLE-T-S03WEV). 세 메서드는 엔진 밖으로 공개하지 않는다.
+   * 부팅 복구 스캔이 엔진에 맡기는 동작(CLE-T-S03WEV). 이 메서드들은 엔진 밖으로 공개하지 않는다.
    *
    * 필드 초기화 식으로 두지 않고 호출할 때 만든다. 엔진은 forwardRef 순환 DI 안에 있어 Nest 가
    * 임시 인스턴스를 만든 뒤 그 필드를 내보낼 인스턴스로 복사한다. 초기화 식의 화살표 함수는
@@ -1253,7 +1258,31 @@ export class ExecutionEngineService
         this.recordRunningSegmentStart(executionId),
       markQueueWaitTimeout: (executionId) =>
         this.markQueueWaitTimeout(executionId),
+      announceAbandonedChild: (child) => this.announceAbandonedChild(child),
     };
+  }
+
+  /** 부른 서버를 잃어 닫은 자식 실행의 종결 이벤트와 지표를 낸다(CLE-EXEC-AWAIT). 행은 이미 닫혀 있다. */
+  private async announceAbandonedChild({
+    executionId,
+    status,
+    durationMs,
+    error,
+  }: AbandonedChild): Promise<void> {
+    this.emitTerminalExecutionMetrics({ id: executionId, error }, status, true);
+    if (status === ExecutionStatus.CANCELLED) {
+      await this.emitCancellationEvent(executionId, {
+        ...cancellationReasonFromError(error),
+        durationMs,
+        logContext: 'announceAbandonedChild',
+      });
+      return;
+    }
+    await this.eventEmitter.emitTerminalExecution(executionId, {
+      type: 'failed',
+      durationMs,
+      error: toTerminalErrorPayload(error),
+    });
   }
 
   /**
@@ -1423,7 +1452,7 @@ export class ExecutionEngineService
       cancelledBy: 'user' | 'system' | 'timeout';
       error?: { code: string; message: string };
       /**
-       * EIA §6 — 종결 3종 전부에 실린다. **호출부 6곳 모두 명시적으로 값을 넘긴다** —
+       * EIA §6 — 종결 3종 전부에 실린다. **호출부 7곳 모두 명시적으로 값을 넘긴다** —
        * 엔티티 기로드 경로는 계산값을, raw UPDATE 경로는 `RETURNING` 으로 되받은 영속값을
        * 넘긴다. 계산이 불가능하면 `null`(키는 유지). 종전 JSDoc 은 "엔티티가 없으면
        * 생략한다" 고 적었는데 **어느 호출부도 생략하지 않는다** (`11_09_44` documentation W6).
@@ -10534,7 +10563,7 @@ export class ExecutionEngineService
    * WebSocket 이벤트를 내고 이 함수는 OTel 메트릭만 기록한다(CLE-T-4RG0YN).
    */
   private emitTerminalExecutionMetrics(
-    execution: Execution,
+    execution: Pick<Execution, 'id' | 'error'>,
     newStatus: ExecutionStatus,
     persisted: boolean,
   ): void {

@@ -14,6 +14,8 @@ import {
   NodeExecutionStatus,
 } from '../node-executions/entities/node-execution.entity';
 import { Node } from '../nodes/entities/node.entity';
+import { EngineErrorCode } from '../../nodes/core/error-codes';
+import { CALLER_LOST_MESSAGE } from './awaited-child';
 import {
   StuckExecutionRecoveryService,
   type StuckRecoveryEnginePort,
@@ -168,6 +170,67 @@ describe('ExecutionEngineService', () => {
         waitTimeout.mockRestore();
       }
     });
+
+    // CLE-EXEC-AWAIT 「버려진 자식 실행」(CLE-T-H04HYM)
+    it('뜰 때는 버려진 자식을 두 번 보도록 걸고, e2e 트리거는 한 번 본다', async () => {
+      const watch = jest
+        .spyOn(recovery, 'watchAbandonedChildren')
+        .mockResolvedValue(undefined);
+      const close = jest
+        .spyOn(recovery, 'closeAbandonedChildren')
+        .mockResolvedValue(undefined);
+
+      await service.onApplicationBootstrap();
+      expect(watch).toHaveBeenCalledTimes(1);
+      expect(close).not.toHaveBeenCalled();
+
+      await service.runStuckRecoveryScan();
+      expect(watch).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [
+        ExecutionStatus.FAILED,
+        ExecutionEventType.EXECUTION_FAILED,
+        { durationMs: 301_000 },
+      ],
+      [
+        ExecutionStatus.CANCELLED,
+        ExecutionEventType.EXECUTION_CANCELLED,
+        { durationMs: 301_000, result: { cancelledBy: 'system' } },
+      ],
+    ] as const)(
+      '버려진 자식을 %s 로 닫으면 종결 이벤트를 한 번 낸다',
+      async (status, eventType, payload) => {
+        await service.runStuckRecoveryScan();
+        const port = scanSpy.mock.calls[0][0] as StuckRecoveryEnginePort;
+        const emit = h.mockWebsocketService.emitExecutionEvent;
+        emit.mockClear();
+        const error = {
+          code: EngineErrorCode.CALLER_LOST,
+          message: CALLER_LOST_MESSAGE,
+        };
+
+        await port.announceAbandonedChild({
+          executionId: 'child-1',
+          status,
+          durationMs: 301_000,
+          error,
+        });
+
+        expect(emit).toHaveBeenCalledTimes(1);
+        expect(emit).toHaveBeenCalledWith(
+          'child-1',
+          eventType,
+          expect.objectContaining({
+            ...payload,
+            status,
+            error: expect.objectContaining(error),
+          }),
+        );
+      },
+    );
   });
 
   // CLE-T-CE5YR3 — rehydrate 의 waiting 노드 복원은 `setNodeOutputs` 로 두 캐시를 쓴다.

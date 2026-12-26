@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThan, Repository } from 'typeorm';
+import { IsNull, LessThan, Repository } from 'typeorm';
+import { EngineErrorCode } from '../../../nodes/core/error-codes';
 import { NODE_TYPES } from '../../../nodes/core/node-types.constants';
 import {
   Execution,
@@ -10,6 +11,12 @@ import {
   NodeExecution,
   NodeExecutionStatus,
 } from '../../node-executions/entities/node-execution.entity';
+import {
+  TERMINAL_DURATION_MS_SQL,
+  TERMINAL_FINISHED_AT_PARAM,
+  toFiniteNumber,
+} from '../../../shared/utils/terminal-duration';
+import { AWAITED_CHILD_STALE_MS, CALLER_LOST_MESSAGE } from '../awaited-child';
 import {
   ContinuationBusService,
   RECOVERY_LOCK_KEY,
@@ -39,8 +46,17 @@ export const STUCK_RECOVERY_STALE_MS = 30 * 60 * 1000;
  */
 export const RECOVERY_LOCK_TTL_SECONDS = 60;
 
+/** 부른 서버를 잃어 닫은 자식 실행({@link StuckExecutionRecoveryService.closeAbandonedChildren}). */
+export interface AbandonedChild {
+  executionId: string;
+  status: ExecutionStatus.FAILED | ExecutionStatus.CANCELLED;
+  /** DB 에 쓴 값. 계산할 수 없으면 `null`. */
+  durationMs: number | null;
+  error: { code: string; message: string };
+}
+
 /**
- * 부팅 스캔이 엔진에 맡기는 동작. 셋 다 실행 그래프 · 실행 상태 전이를 다루는 엔진
+ * 부팅 스캔이 엔진에 맡기는 동작. 모두 실행 그래프 · 실행 상태 전이를 다루는 엔진
  * 내부 동작이라 엔진이 호출마다 넘긴다. 이 서비스가 엔진을 주입받지 않으므로 DI 순환이
  * 생기지 않는다.
  */
@@ -54,6 +70,8 @@ export interface StuckRecoveryEnginePort {
   recordRunningSegmentStart(executionId: string): void;
   /** 대기 한도를 넘긴 `pending` 실행을 wait-timeout `cancelled` 로 마감한다(§8). */
   markQueueWaitTimeout(executionId: string): Promise<void>;
+  /** 이 서비스가 이미 닫은 자식 실행의 종결 이벤트와 지표를 낸다. 행은 바꾸지 않는다. */
+  announceAbandonedChild(child: AbandonedChild): Promise<void>;
 }
 
 /**
@@ -62,8 +80,9 @@ export interface StuckRecoveryEnginePort {
  * {@link recoverStuckExecutions} 를 부른다.
  */
 @Injectable()
-export class StuckExecutionRecoveryService {
+export class StuckExecutionRecoveryService implements OnModuleDestroy {
   private readonly logger = new Logger(StuckExecutionRecoveryService.name);
+  private abandonedChildrenTimer?: NodeJS.Timeout;
 
   constructor(
     @InjectRepository(Execution)
@@ -179,6 +198,10 @@ export class StuckExecutionRecoveryService {
    * 갱신은 (i) 재-picking 방지(더 이상 stale 아님)와 (ii) recordRunningSegmentStart
    * 로 §8 active-running 세그먼트 tracking baseline 을 겸한다.
    *
+   * 결과를 기다리던 쪽을 잃은 자식(`caller_node_execution_id` 있음)은 고르지 않는다. 다시 돌려도 결과를 받을 쪽이 없고
+   * 쓰기가 한 번 더 나갈 수 있다. {@link closeAbandonedChildren} 이 닫는다(CLE-EXEC-AWAIT). 두 단계의 순서에 기대지 않게
+   * 조건으로 뺀다.
+   *
    * 상태 enum 은 `running → running` 불변(소유권 이전만)이라 §1.1 전이표 무변경.
    */
   private async reclaimStuckRunningExecution(
@@ -191,6 +214,7 @@ export class StuckExecutionRecoveryService {
       .set({ startedAt: () => 'NOW()' })
       .where('status = :status', { status: ExecutionStatus.RUNNING })
       .andWhere('started_at < :threshold', { threshold: staleThreshold })
+      .andWhere('caller_node_execution_id IS NULL')
       .returning('id')
       .execute();
     const ids = ((result.raw as Array<{ id?: string }> | undefined) ?? [])
@@ -216,7 +240,8 @@ export class StuckExecutionRecoveryService {
    * 재큐→재검사→cancel 과 결과가 같으므로 직접 cancel 이 단순·안전하다(오래된 실행을
    * RUNNING 으로 부활시키지 않는다). 한도 이내 orphan 은 다음 스캔에서 초과 시 회수
    * (낮은 확률 엣지·boot-only 트리거 — best-effort). `markQueueWaitTimeout` 은 조건부
-   * UPDATE(`WHERE status='pending'`)라 동시 admit/cancel 과의 race 에 멱등이다.
+   * UPDATE(`WHERE status='pending'`)라 동시 admit/cancel 과의 race 에 멱등이다. 결과를 기다리는 자식은 큐를 거치지
+   * 않으므로 뺀다. {@link closeAbandonedChildren} 이 `CALLER_LOST` 로 닫는다.
    *
    * SoT: `CLE-EXEC-RECOVERY` 「부팅 복구 스캔」, `CLE-EXEC-WORKER` 동시 실행 제한 절.
    */
@@ -235,6 +260,7 @@ export class StuckExecutionRecoveryService {
       where: {
         status: ExecutionStatus.PENDING,
         queuedAt: LessThan(staleThreshold),
+        callerNodeExecutionId: IsNull(),
       },
       select: { id: true },
     });
@@ -319,5 +345,112 @@ export class StuckExecutionRecoveryService {
         }`,
       );
     }
+  }
+
+  /**
+   * 부른 서버를 잃은 자식 실행을 뜰 때 한 번, {@link AWAITED_CHILD_STALE_MS}(5분) 뒤에 한 번 더 닫는다(CLE-EXEC-AWAIT
+   * 「버려진 자식 실행」). 뜰 때만 보면 막 죽은 서버의 자식은 아직 5분이 안 돼 남는다. 되풀이하지 않는다.
+   */
+  async watchAbandonedChildren(engine: StuckRecoveryEnginePort): Promise<void> {
+    await this.closeAbandonedChildren(engine);
+    clearTimeout(this.abandonedChildrenTimer);
+    this.abandonedChildrenTimer = setTimeout(
+      () => void this.closeAbandonedChildren(engine),
+      AWAITED_CHILD_STALE_MS,
+    );
+    // 이 타이머 때문에 프로세스가 살아 있지 않게 한다.
+    this.abandonedChildrenTimer.unref?.();
+  }
+
+  onModuleDestroy(): void {
+    clearTimeout(this.abandonedChildrenTimer);
+  }
+
+  /**
+   * 결과를 기다리던 쪽을 잃은 자식 실행(`caller_node_execution_id` 있음)을 다시 돌리지 않고 닫는다.
+   * `running` 은 `failed`, `pending` 은 `cancelled` 이고 코드는 둘 다 `CALLER_LOST` 다. 그 아래 `running` 노드 실행은
+   * `failed` 로 닫는다.
+   *
+   * 살아 있는 자식은 나이로 뺀다. 부른 쪽의 시한이 {@link AWAITED_CHILD_STALE_MS} 보다 짧아서 그보다 오래된 자식은
+   * 기다리는 쪽이 없다. 상태를 조건으로 건 UPDATE 라 여러 인스턴스가 함께 봐도 결과가 같고, 그래서 분산 lock 을 잡지
+   * 않는다. 실패하면 로그만 남긴다.
+   */
+  async closeAbandonedChildren(engine: StuckRecoveryEnginePort): Promise<void> {
+    try {
+      const closed = [
+        ...(await this.closeAbandonedFrom(
+          ExecutionStatus.RUNNING,
+          ExecutionStatus.FAILED,
+        )),
+        ...(await this.closeAbandonedFrom(
+          ExecutionStatus.PENDING,
+          ExecutionStatus.CANCELLED,
+        )),
+      ];
+      if (closed.length === 0) return;
+      this.logger.warn(
+        `[recovery] 부른 서버를 잃은 자식 실행 ${closed.length}건을 닫음 (${EngineErrorCode.CALLER_LOST})`,
+      );
+      await this.nodeExecutionRepository
+        .createQueryBuilder()
+        .update(NodeExecution)
+        .set({
+          status: NodeExecutionStatus.FAILED,
+          error: {
+            code: EngineErrorCode.CALLER_LOST,
+            message: CALLER_LOST_MESSAGE,
+          },
+          finishedAt: new Date(),
+        })
+        .where('status = :running', { running: NodeExecutionStatus.RUNNING })
+        .andWhere('execution_id IN (:...executionIds)', {
+          executionIds: closed.map((child) => child.executionId),
+        })
+        .returning('id')
+        .execute();
+      for (const child of closed) await engine.announceAbandonedChild(child);
+    } catch (err) {
+      this.logger.error(
+        `[recovery] 부른 서버를 잃은 자식 실행 정리 실패: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
+  }
+
+  private async closeAbandonedFrom(
+    from: ExecutionStatus.RUNNING | ExecutionStatus.PENDING,
+    to: AbandonedChild['status'],
+  ): Promise<AbandonedChild[]> {
+    const finishedAt = new Date();
+    const error = {
+      code: EngineErrorCode.CALLER_LOST,
+      message: CALLER_LOST_MESSAGE,
+    };
+    const result = await this.executionRepository
+      .createQueryBuilder()
+      .update(Execution)
+      .set({
+        status: to,
+        error,
+        finishedAt,
+        durationMs: () => TERMINAL_DURATION_MS_SQL,
+      })
+      .setParameter(TERMINAL_FINISHED_AT_PARAM, finishedAt)
+      .where('status = :from', { from })
+      .andWhere('caller_node_execution_id IS NOT NULL')
+      .andWhere('started_at < :threshold', {
+        threshold: new Date(finishedAt.getTime() - AWAITED_CHILD_STALE_MS),
+      })
+      .returning(['id', 'durationMs'])
+      .execute();
+    const rows =
+      (result.raw as { id: string; duration_ms: unknown }[] | undefined) ?? [];
+    return rows.map((row) => ({
+      executionId: row.id,
+      status: to,
+      durationMs: toFiniteNumber(row.duration_ms),
+      error,
+    }));
   }
 }
