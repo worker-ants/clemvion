@@ -837,7 +837,13 @@ describe('SOP 에이전트 대화 넘기기 (e2e)', () => {
         expect(await waitForTerminal(api, executionId)).toBe('completed');
         const [ended] = await rowsOf(executionId, agent);
         expect(resultOf(ended)).not.toHaveProperty('carriedMessage');
-        expect(ended.output_data.config).not.toHaveProperty('carryOverMessage');
+        // 설정 에코는 저장한 원본 값이다. 설정하지 않은 노드는 값이 없어 저장된 출력에 키가 남지 않는다.
+        expect(ended.output_data.config).toMatchObject({
+          mode: 'multi_turn',
+        });
+        expect((ended.output_data.config as Fields).carryOverMessage).toBe(
+          config.carryOverMessage,
+        );
       },
       SCENARIO_TIMEOUT_MS,
     );
