@@ -27,6 +27,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { channelForRecipient } from '../notifications/notification-channel';
 import { ExecutionNodeLog } from './entities/execution-node-log.entity';
 import {
+  BackgroundBodyInputWaitSignal,
   ExecutionCancelledError,
   NodeCancelMarkingError,
   WorkflowNotFoundError,
@@ -459,6 +460,12 @@ interface NodeRunOptions extends Omit<
   afterExecute?: () => void;
   /** 이 노드가 입력을 기다릴 수 없는 자리면 막는 바깥 노드({@link ExecutionContext._inputWaitForbiddenBy}). */
   inputWaitForbiddenBy?: InputWaitForbiddenBy;
+  /**
+   * 이 노드가 입력을 기다려야 하면 기다리는 대신 Background 본문을 끝낸다({@link BackgroundBodyInputWaitSignal}).
+   * `executeInline` 루프만 켠다. 컨테이너 본문과 병렬 분기에 바로 놓인 노드는 각 실행 경로가 막고, 거기서 부른 서브
+   * 워크플로우의 노드는 `inputWaitForbiddenBy` 가 먼저 막는다.
+   */
+  endsBodyOnInputWait?: boolean;
 }
 
 /** {@link ExecutionEngineService.executeParallelBranchBody} 인자. */
@@ -4476,6 +4483,8 @@ export class ExecutionEngineService
     const subNodes = await this.nodeRepository.findBy({ workflowId });
     const subEdges = await this.edgeRepository.findBy({ workflowId });
 
+    this.warnMissingEntryNodes(workflowId, subNodes, options);
+
     if (subNodes.length === 0) {
       return cleanInput;
     }
@@ -4707,6 +4716,7 @@ export class ExecutionEngineService
           outgoingEdgeMap,
           // 컨테이너 본문 · 병렬 분기에서 부른 호출이면 이 안의 노드도 입력을 기다릴 수 없다(CLE-EXEC-CONTAINER).
           inputWaitForbiddenBy: context._inputWaitForbiddenBy,
+          endsBodyOnInputWait: this.isBackgroundBody(context),
           parallel:
             this.resolveParallelEngineFlag() === 'v1'
               ? { forwardEdges, backEdges, outgoingEdgeMap, reachable }
@@ -4728,6 +4738,7 @@ export class ExecutionEngineService
 
         // Blocking nodes: pause execution until user interaction
         // (same logic as runExecution — Form, Button, AI Conversation)
+        // Background 본문은 여기 오지 않는다. `executeNode` 가 대기 출력을 남기기 전에 본문을 끝낸다.
         const nodeOutput = context.nodeOutputCache[node.id] as
           Record<string, unknown> | undefined;
         const statusForLog =
@@ -4832,6 +4843,29 @@ export class ExecutionEngineService
     }
 
     return lastOutput;
+  }
+
+  /**
+   * Background 본문의 진입 노드가 본문 그래프에 없으면 경고를 남긴다. 그런 진입 노드에서는 본문이 한 노드도 돌지
+   * 않고 에러 없이 끝나 겉으로 드러나지 않는다. 큐에 넣은 뒤 노드나 컨테이너를 지운 경우가 여기 해당한다.
+   */
+  private warnMissingEntryNodes(
+    workflowId: string,
+    nodes: Node[],
+    options: InlineExecutionOptions,
+  ): void {
+    if (!options.entryNodeIds) return;
+    const { graphNodes } = buildGraph(
+      nodes,
+      [],
+      options.containerScopeId ?? null,
+    );
+    const known = new Set(graphNodes.map((n) => n.id));
+    const missing = options.entryNodeIds.filter((id) => !known.has(id));
+    if (missing.length === 0) return;
+    this.logger.warn(
+      `[background] ${missing.length} of ${options.entryNodeIds.length} body entry node(s) not found in workflow ${workflowId}: ${missing.join(', ')} (execution=${options.executionId}). Nothing runs from them.`,
+    );
   }
 
   /**
@@ -5061,6 +5095,14 @@ export class ExecutionEngineService
   // C-1 step2 — EngineDriver member (AiTurnOrchestrator 가 driver 경유 호출).
   public contextKeyOf(context: ExecutionContext): string {
     return context._contextKey ?? context.executionId;
+  }
+
+  /**
+   * Background 본문을 도는 맥락인가. 본문만 실행 ID 와 다른 키를 쓴다({@link contextKeyOf}). 본문이 동기로 부른 서브
+   * 워크플로우의 맥락은 부른 쪽의 사본이라 키가 따라오므로 거기서도 참이다.
+   */
+  private isBackgroundBody(context: ExecutionContext): boolean {
+    return this.contextKeyOf(context) !== context.executionId;
   }
 
   /**
@@ -5482,6 +5524,70 @@ export class ExecutionEngineService
       );
     } catch (err) {
       throw new NodeCancelMarkingError('emit', nodeExecution.id, err);
+    }
+  }
+
+  /**
+   * Background 본문이 입력 대기 때문에 끝날 때 노드 실행 한 행을 `skipped` 로 닫는다. 대기 노드와 그 노드까지 이어진
+   * 호출 Workflow 노드가 한 번씩 부르고 `error` 는 모두 같다
+   * ([컨테이너 안 Background 「본문의 입력 대기」](CLE-EXEC-CONTAINER-BG#본문의-입력-대기)).
+   *
+   * 아직 `running` 인 행만 닫는다. 그 사이 안전 종료 등 다른 쪽이 먼저 마감했으면 그 상태를 두고 이벤트도 보내지 않는다.
+   *
+   * 닫기에 실패해도 던지지 않는다. 여기서 다른 에러를 던지면 바깥 호출 노드가 그 에러를 자기 실패로 받아 에러 포트로
+   * 보내고 본문이 계속 돈다.
+   */
+  private async markNodeSkippedByBodyInputWait(
+    nodeExecution: NodeExecution,
+    node: Node,
+    context: ExecutionContext,
+    executionId: string,
+    signal: BackgroundBodyInputWaitSignal,
+  ): Promise<void> {
+    const finishedAt = new Date();
+    const closed = {
+      status: NodeExecutionStatus.SKIPPED,
+      error: {
+        code: EngineErrorCode.BACKGROUND_BODY_INPUT_WAIT,
+        message: signal.message,
+      },
+      finishedAt,
+      durationMs: finishedAt.getTime() - nodeExecution.startedAt.getTime(),
+    };
+    try {
+      const updated = await this.nodeExecutionRepository
+        .createQueryBuilder()
+        .update(NodeExecution)
+        .set(closed)
+        .where('id = :id', { id: nodeExecution.id })
+        .andWhere('status = :running', {
+          running: NodeExecutionStatus.RUNNING,
+        })
+        .execute();
+      if (!updated.affected) return;
+      Object.assign(nodeExecution, closed);
+      await this.eventEmitter.emitNode(
+        executionId,
+        node.id,
+        NodeEventType.NODE_SKIPPED,
+        {
+          nodeExecutionId: nodeExecution.id,
+          parentNodeExecutionId: context.parentNodeExecutionId,
+          status: NodeExecutionStatus.SKIPPED,
+          nodeType: node.type,
+          nodeLabel: node.label ?? node.type,
+          error: closed.error.message,
+          input: nodeExecution.inputData,
+          startedAt: nodeExecution.startedAt?.toISOString?.(),
+          finishedAt: finishedAt.toISOString(),
+        },
+      );
+    } catch (err) {
+      this.logger.error(
+        `Background 본문의 입력 대기 노드를 skipped 로 닫지 못함 — nodeExec=${nodeExecution.id}: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
     }
   }
 
@@ -6591,6 +6697,7 @@ export class ExecutionEngineService
     options?: {
       completeAfterDispatch?: boolean;
       inputWaitForbiddenBy?: InputWaitForbiddenBy;
+      endsBodyOnInputWait?: boolean;
     },
   ): Promise<DeferredNodeCompletion | undefined> {
     let pendingCompletion: DeferredNodeCompletion | undefined;
@@ -6756,6 +6863,10 @@ export class ExecutionEngineService
         // noinspection ExceptionCaughtLocallyJS — 아래 catch 의 에러 정책이 행을 마감한다.
         throw forbiddenInputWaitError(node, inputWaitForbiddenBy);
       }
+      if (isBlocking && options?.endsBodyOnInputWait) {
+        // noinspection ExceptionCaughtLocallyJS — 아래 catch 가 행을 `skipped` 로 닫는다.
+        throw new BackgroundBodyInputWaitSignal(node.label ?? node.type);
+      }
       // Echo channel (structured.config = raw per Principle 7) and engine-
       // side action-parameter channel are now separated. Container paths
       // (runContainer/runParallel) read the evaluated snapshot from this
@@ -6888,6 +6999,19 @@ export class ExecutionEngineService
       // Workflow 노드의 NodeExecution 은 RUNNING 으로 잔류하고(COMPLETED 안 됨),
       // 재개 시 `driveCallStackResume` 가 executeNode 우회로 frame 을 재진입한다.
       if (err instanceof ParkReleaseSignal) {
+        throw err;
+      }
+
+      // Background 본문은 입력을 기다리지 않고 여기서 끝난다. 대기 노드가 던진 신호가 호출 Workflow 노드들을 차례로
+      // 지나 올라가므로 노드마다 자기 행을 닫는다. 재개해서 이 행을 마감할 경로가 없어 park 처럼 두면 안 된다.
+      if (err instanceof BackgroundBodyInputWaitSignal) {
+        await this.markNodeSkippedByBodyInputWait(
+          nodeExecution,
+          node,
+          context,
+          executionId,
+          err,
+        );
         throw err;
       }
 
@@ -7439,7 +7563,9 @@ export class ExecutionEngineService
         if (
           isAbortError(lastError) ||
           err instanceof ExecutionCancelledError ||
-          err instanceof ExecutionInterruptedError
+          err instanceof ExecutionInterruptedError ||
+          // 다시 불러도 같은 자리에서 또 입력을 기다려야 한다. 서브 워크플로우만 되풀이해 돈다.
+          err instanceof BackgroundBodyInputWaitSignal
         ) {
           throw lastError;
         }
@@ -8086,6 +8212,7 @@ export class ExecutionEngineService
       outgoingEdgeMap,
       afterExecute,
       inputWaitForbiddenBy,
+      endsBodyOnInputWait,
       ...dispatch
     } = options;
     const pendingCompletion = await this.executeNode(
@@ -8097,7 +8224,11 @@ export class ExecutionEngineService
       nodeMap,
       dispatch.executionMeta,
       outgoingEdgeMap,
-      { completeAfterDispatch: true, inputWaitForbiddenBy },
+      {
+        completeAfterDispatch: true,
+        inputWaitForbiddenBy,
+        endsBodyOnInputWait,
+      },
     );
     try {
       afterExecute?.();
@@ -8269,6 +8400,11 @@ export class ExecutionEngineService
       backgroundRunId,
       workspaceId,
       workflowId: context.workflowId,
+      // 동기 호출은 부른 쪽 맥락을 이어 쓴다. 그래서 `context.workflowId` 는 맨 바깥 워크플로우이고 본문 노드는
+      // 거기 없다. 워커가 본문 그래프를 찾도록 Background 가 놓인 워크플로우를 따로 싣는다(CLE-T-5649E5).
+      ...(node.workflowId && node.workflowId !== context.workflowId
+        ? { bodyWorkflowId: node.workflowId }
+        : {}),
       bodyEntryNodeIds,
       // CLE-T-MR6ZH3 — 컨테이너 본문 안 Background 의 본문 노드는 에디터의 소속 전파로
       // 같은 컨테이너 소속이다. 워커가 그 컨테이너 단계의 노드로 그래프를 만들도록
@@ -8283,6 +8419,9 @@ export class ExecutionEngineService
         : {}),
       ...(context.loopContext
         ? { loopContext: { ...context.loopContext } }
+        : {}),
+      ...(context.recursionDepth > 0
+        ? { recursionDepth: context.recursionDepth }
         : {}),
       input: bodyInput,
       variables: { ...context.variables },
@@ -8453,19 +8592,26 @@ export class ExecutionEngineService
     // 옛 작업에는 필드가 없어 본문의 반복 변수는 비어 있다.
     if (job.itemContext) context.itemContext = { ...job.itemContext };
     if (job.loopContext) context.loopContext = { ...job.loopContext };
+    // 본문의 Workflow 노드가 동기로 부른 서브 워크플로우는 이 집합을 이어 쓴다. 메인 실행처럼 맥락에도 넣는다.
+    const executedNodes = new Set<string>();
+    context._executedNodes = executedNodes;
 
     try {
-      const run = this.executeInline(job.workflowId, job.input, {
-        executionId: job.executionId,
-        context,
-        executedNodes: new Set<string>(),
-        recursionDepth: 0,
-        parentNodeExecutionId: job.parentNodeExecutionId || undefined,
-        entryNodeIds: job.bodyEntryNodeIds,
-        ...(job.containerScopeId
-          ? { containerScopeId: job.containerScopeId }
-          : {}),
-      });
+      const run = this.executeInline(
+        job.bodyWorkflowId ?? job.workflowId,
+        job.input,
+        {
+          executionId: job.executionId,
+          context,
+          executedNodes,
+          recursionDepth: job.recursionDepth ?? 0,
+          parentNodeExecutionId: job.parentNodeExecutionId || undefined,
+          entryNodeIds: job.bodyEntryNodeIds,
+          ...(job.containerScopeId
+            ? { containerScopeId: job.containerScopeId }
+            : {}),
+        },
+      );
 
       if (job.config.maxDurationMs > 0) {
         await Promise.race([
@@ -8486,14 +8632,11 @@ export class ExecutionEngineService
         await run;
       }
     } catch (err) {
-      // exec-park D6 full B3 — 본문이 interactive 노드(form/button/ai)로 park 하면
-      // executeInline 이 `ParkReleaseSignal` 을 throw 한다. background 는
-      // fire-and-forget 라 외부 continueExecution 으로 재개되지 않으므로(durable park
-      // 무의미) 여기서 graceful 하게 종료한다 — 옛 모델은 pendingContinuations(bgKey)에
-      // 등록 후 maxDurationMs 까지 hang 했으나, 이제 park 즉시 본문이 종료된다.
-      if (err instanceof ParkReleaseSignal) {
-        this.logger.debug(
-          `[background] body parked at interactive node — fire-and-forget 종료(외부 재개 불가). execution=${job.executionId}`,
+      // 본문이나 본문이 부른 서브 워크플로우의 노드가 입력을 기다려야 했다. 노드 행은 `executeNode` 가 이미 닫았다.
+      // 실패가 아니므로 삼킨다. 다시 던지면 처리기가 실패 이벤트와 알림을 보낸다.
+      if (err instanceof BackgroundBodyInputWaitSignal) {
+        this.logger.log(
+          `[background] body ended at input wait. execution=${job.executionId} backgroundRun=${job.backgroundRunId ?? '-'}: ${err.message}`,
         );
       } else if (err instanceof ExecutionCancelledError) {
         // ai-review W2 (2026-07-26) — 본문은 부모와 같은 executionId 를 공유하므로
@@ -8502,7 +8645,7 @@ export class ExecutionEngineService
         // 가 일반 실패로 처리해 (a) `background_run.completed(status:'failed')` WS emit,
         // (b) notifyOnFailure admin 허위 알림, (c) BullMQ 재시도(매 재시도마다 알림
         // 중복)를 유발한다 — 사용자가 명시적으로 멈춘 실행인데 "실패"로 통지되는
-        // 오분류. ParkReleaseSignal 과 동일하게 graceful 종료(swallow, no retry).
+        // 오분류. 위 입력 대기와 동일하게 graceful 종료(swallow, no retry).
         this.logger.debug(
           `[background] body observed external cancel (§2.3) — graceful 종료(재시도/허위 실패 알림 없음). execution=${job.executionId}`,
         );

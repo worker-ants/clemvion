@@ -456,7 +456,7 @@ describe('컨테이너 본문 · 병렬 분기에서 부른 서브 워크플로�
     );
   });
 
-  // 본문은 워커가 새 맥락에서 돌린다. 거기서 기다리는 동작은 REQ-BGRUN-010 이 정한다.
+  // 본문은 워커가 새 맥락에서 돌린다. 거기서 입력 대기에 닿으면 REQ-BGRUN-010 대로 본문이 에러 없이 끝난다.
   it('부른 서브 워크플로우 안 Background 의 본문은 이 규칙으로 막지 않는다', async () => {
     handlerRegistry.register('background', new BackgroundHandler(), {
       kind: 'background',
@@ -496,11 +496,12 @@ describe('컨테이너 본문 · 병렬 분기에서 부른 서브 워크플로�
       status: ExecutionStatus.RUNNING,
       startedAt: new Date(),
     });
-    await service.executeBackgroundSubgraph({ ...job, workflowId: SUB_WF });
+    await service.executeBackgroundSubgraph(job);
     await settle();
 
     expect(wait).toHaveBeenCalledTimes(1);
-    expect(park).toHaveBeenCalledTimes(1);
+    expectNoWaitLeft();
     expect(nodeEvents(NodeEventType.NODE_FAILED, 'w')).toHaveLength(0);
+    expect(nodeEvents(NodeEventType.NODE_SKIPPED, 'w')).toHaveLength(1);
   });
 });

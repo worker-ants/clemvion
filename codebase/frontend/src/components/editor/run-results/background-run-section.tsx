@@ -12,8 +12,13 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/date";
 import { useBackgroundRun } from "@/lib/websocket/use-background-run";
-import { useT, type TFunction } from "@/lib/i18n";
-import type { BackgroundRunStatus } from "@/lib/api/executions";
+import { useLocale, useT, type Locale, type TFunction } from "@/lib/i18n";
+import { translateNodeError } from "@/lib/i18n/backend-labels";
+import { extractNodeErrorCode } from "@/lib/websocket/execution-event-payload";
+import type {
+  BackgroundRunNodeExecution,
+  BackgroundRunStatus,
+} from "@/lib/api/executions";
 import { formatDuration } from "./utils";
 
 /**
@@ -202,14 +207,10 @@ function NodeExecutionsList({
   hasMore,
 }: {
   t: TFunction;
-  nodes: Array<{
-    id: string;
-    nodeId: string;
-    status: string;
-    durationMs: number | null;
-  }>;
+  nodes: BackgroundRunNodeExecution[];
   hasMore: boolean;
 }) {
+  const locale = useLocale();
   const sorted = useMemo(() => nodes, [nodes]);
   if (sorted.length === 0) {
     return (
@@ -227,25 +228,40 @@ function NodeExecutionsList({
         })}
       </div>
       <ul className="space-y-1">
-        {sorted.map((n) => (
-          <li
-            key={n.id}
-            className={cn(
-              "flex items-center justify-between text-[11px] rounded border border-gray-200 bg-white px-2 py-1",
-              n.status === "failed" && "border-red-200 bg-red-50/30",
-            )}
-          >
-            <span className="font-mono text-gray-600 truncate">
-              {n.nodeId}
-            </span>
-            <span className="flex items-center gap-1 text-gray-500">
-              <NodeStatusTag status={n.status} />
-              {n.durationMs != null && (
-                <span>{formatDuration(n.durationMs)}</span>
+        {sorted.map((n) => {
+          const reason = nodeErrorText(n, locale);
+          return (
+            <li
+              key={n.id}
+              className={cn(
+                "text-[11px] rounded border border-gray-200 bg-white px-2 py-1",
+                n.status === "failed" && "border-red-200 bg-red-50/30",
               )}
-            </span>
-          </li>
-        ))}
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-gray-600 truncate">
+                  {n.nodeId}
+                </span>
+                <span className="flex items-center gap-1 text-gray-500">
+                  <NodeStatusTag status={n.status} />
+                  {n.durationMs != null && (
+                    <span>{formatDuration(n.durationMs)}</span>
+                  )}
+                </span>
+              </div>
+              {reason && (
+                <p
+                  className={cn(
+                    "mt-0.5 break-words",
+                    n.status === "failed" ? "text-red-700" : "text-gray-500",
+                  )}
+                >
+                  {reason}
+                </p>
+              )}
+            </li>
+          );
+        })}
       </ul>
       {hasMore && (
         <p className="text-[10px] text-gray-400">
@@ -253,6 +269,23 @@ function NodeExecutionsList({
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * 노드 행의 `error.message` 를 화면 문구로 바꾼다. 실패한 노드의 에러와 입력을 기다려야 해서 본문을 끝낸
+ * 노드의 사유(`skipped`)가 여기 온다. 문구를 고르는 규칙은 [i18n 백엔드 문구](CLE-UI-I18N-BACKEND) 규칙 5 다.
+ */
+function nodeErrorText(
+  node: BackgroundRunNodeExecution,
+  locale: Locale,
+): string | undefined {
+  const message = node.error?.message;
+  if (typeof message !== "string" || message === "") return undefined;
+  return translateNodeError(
+    extractNodeErrorCode(node.error, node.outputData),
+    message,
+    locale,
   );
 }
 

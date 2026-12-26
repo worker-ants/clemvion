@@ -296,9 +296,33 @@ export function toExecutionErrorRecord(error: unknown): {
 }
 
 /**
+ * Background 본문의 노드나 본문이 동기로 부른 서브 워크플로우의 노드가 입력을 기다려야 할 때 던지는 신호. 본문은
+ * 밖에서 재개할 경로가 없어 기다리지 않고 그 지점에서 끝난다(REQ-BGRUN-010,
+ * [컨테이너 안 Background 「본문의 입력 대기」](CLE-EXEC-CONTAINER-BG#본문의-입력-대기)).
+ *
+ * 노드 실패가 아니므로 노드 에러 처리 정책 · 재시도 · 에러 포트가 다루지 않는다. 대기 노드에서 바깥 호출 Workflow
+ * 노드까지 올라가며 각자의 실행 기록을 `skipped` 로 닫고, `executeBackgroundSubgraph` 가 받아 본문을 에러 없이 끝낸다.
+ *
+ * park 를 뜻하는 {@link ParkReleaseSignal} 과 나눈다. 그 신호를 받는 쪽은 실행 행에 대기 상태가 이미 저장됐다고 본다.
+ *
+ * `message` 는 노드 실행의 `error.message` 로 저장돼 화면과 API 에 나간다. 실행 ID 같은 내부 값을 넣지 않는다.
+ *
+ * @internal
+ */
+export class BackgroundBodyInputWaitSignal extends Error {
+  constructor(waitingNodeLabel: string) {
+    super(
+      `The Background body ended at "${waitingNodeLabel}" because that node needs user input and a Background body cannot wait for it.`,
+    );
+    this.name = 'BackgroundBodyInputWaitSignal';
+  }
+}
+
+/**
  * 서브 워크플로우 호출을 지나가는 에러 중 **호출자가 자기 실패로 바꾸지 않고 그대로 두어야 하는 엔진 제어 신호**다.
- * park({@link ParkReleaseSignal}) · 사용자 실행 중지({@link ExecutionCancelledError}) ·
- * 서버 쪽 중단({@link ExecutionInterruptedError})이 있고, 각자 엔진이 따로 마감한다.
+ * park({@link ParkReleaseSignal}) · Background 본문의 입력 대기({@link BackgroundBodyInputWaitSignal}) ·
+ * 사용자 실행 중지({@link ExecutionCancelledError}) · 서버 쪽 중단({@link ExecutionInterruptedError})이 있고, 각자
+ * 엔진이 따로 마감한다.
  *
  * `executeInline` 의 한도 초과 변환과 서브 워크플로우 실패의 에러 포트 흡수 판단이 이 공통 부분을 함께 쓴다.
  * 흡수 판단(`isSubWorkflowPassThroughError`)은 `WorkflowHandler` 의 실시간 호출과 park 뒤 재개하는 엔진 경로가 같이 쓴다.
@@ -308,6 +332,7 @@ export function toExecutionErrorRecord(error: unknown): {
 export function isEngineControlSignal(err: unknown): boolean {
   return (
     err instanceof ParkReleaseSignal ||
+    err instanceof BackgroundBodyInputWaitSignal ||
     err instanceof ExecutionCancelledError ||
     err instanceof ExecutionInterruptedError
   );
@@ -319,6 +344,7 @@ export function isEngineControlSignal(err: unknown): boolean {
  *
  * - park 신호(`ParkReleaseSignal`): 서브 워크플로우 안의 블로킹 노드가 park 했다. 엔진이 세그먼트를 끝내고
  *   rehydration 으로 재개한다.
+ * - Background 본문의 입력 대기(`BackgroundBodyInputWaitSignal`): 엔진이 이 노드 실행을 `skipped` 로 닫고 본문을 끝낸다.
  * - 사용자 실행 중지(`ExecutionCancelledError`): 노드 경계 취소 가드가 던진다. 에러 포트로 흡수하면 하류가 한 번 더
  *   돌고, 취소가 `SUB_WORKFLOW_FAILED` 로 잘못 분류되고, 에러 연결선이 없으면 실행이 `cancelled` 대신 `failed`
  *   로 끝난다.

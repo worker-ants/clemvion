@@ -46,7 +46,13 @@ export interface BackgroundExecutionJob {
    */
   backgroundRunId?: string;
   workspaceId: string;
+  /** 실행이 속한 맨 바깥 워크플로우. 실패 알림이 이 워크플로우를 가리킨다. */
   workflowId: string;
+  /**
+   * 본문 노드가 있는 워크플로우. 동기로 부른 서브 워크플로우 안의 Background 처럼 `workflowId` 와 다를 때만
+   * 싣는다. 워커는 이 워크플로우의 그래프에서 본문을 찾고, 없으면 `workflowId` 를 쓴다(CLE-T-5649E5).
+   */
+  bodyWorkflowId?: string;
   /** Background 컨테이너 안쪽 자식 노드의 진입점(들) */
   bodyEntryNodeIds: string[];
   /**
@@ -66,6 +72,12 @@ export interface BackgroundExecutionJob {
   itemContext?: ExecutionContext['itemContext'];
   /** 같은 규칙의 Loop 반복 변수(`$loop`) 스냅샷. */
   loopContext?: ExecutionContext['loopContext'];
+  /**
+   * Background 노드가 놓인 서브 워크플로우 재귀 깊이. 본문이 부르는 서브 워크플로우를 이 깊이에서
+   * 이어 세어 재귀 한도(`SUB_WORKFLOW_MAX_RECURSION_DEPTH`)가 본문을 지나도 이어진다. 0 이면 싣지
+   * 않는다. 이 필드가 생기기 전에 큐에 들어간 작업에도 없고 그때는 0 부터 센다(CLE-T-5649E5).
+   */
+  recursionDepth?: number;
   /**
    * Background 노드가 받은 입력의 스냅샷. 본문 진입 노드가 이 값을 입력으로 받는다
    * (CLE-NODE-BACKGROUND 본문 진입 입력 표, CLE-T-TDAV1G).

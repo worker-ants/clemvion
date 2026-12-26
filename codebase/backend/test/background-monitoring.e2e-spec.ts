@@ -5,6 +5,9 @@ import request from 'supertest';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
+import { waitForInput, waitForTerminal } from './helpers/execution-polling';
+import { manualTriggerNode, startManually } from './helpers/sop-workflow';
+import { createWorkspaceApi, type WorkspaceApi } from './helpers/workspace-api';
 import {
   contractForDto,
   pickMatchingContract,
@@ -26,6 +29,9 @@ import { encodeKeysetCursor } from '../src/common/utils/keyset-cursor';
  *         (cross-workspace / non-UUID / DB error / success). 이관은 후속으로 남긴다.
  *   4) Background 본문 실패 시 Notification 의 딥링크(resource_type/resource_id=workflow,
  *      `_layout.md §3.1`)와 per-run attribution(`background_run_id` 컬럼, V107)이 분리 생성
+ *   5) 본문이 입력 대기 노드를 만나면 그 자리에서 끝나고 부모 실행의 상태는 그대로다. 본문에서 동기로 부른 서브
+ *      워크플로우와, 그 서브 워크플로우 안의 Background 도 함께 본다
+ *      (근거: [컨테이너 안 Background](CLE-EXEC-CONTAINER-BG#본문의-입력-대기))
  *
  * 실 BullMQ 워커가 떠 있는 e2e 인프라에서만 의미가 있다 (workflow-execution.e2e
  * 와 동일 전제).
@@ -459,4 +465,343 @@ describe('Background body monitoring (e2e)', () => {
     expect(bgFailed).not.toHaveProperty('backgroundRunId');
     expect(bgFailed.resourceId).toBe(workflowId);
   }, 45_000);
+
+  // -------------------------------------------------------------------------
+  // 5) 본문의 입력 대기와 서브 워크플로우 호출
+  // -------------------------------------------------------------------------
+
+  describe('본문의 입력 대기와 서브 워크플로우 호출', () => {
+    let api: WorkspaceApi;
+
+    interface GraphNode {
+      id: string;
+      type: string;
+      category: string;
+      label: string;
+      config: Record<string, unknown>;
+    }
+    type GraphEdge = [from: GraphNode, port: string, to: GraphNode];
+    interface NodeRow {
+      id: string;
+      status: string;
+      error: { code?: string; message?: string } | null;
+      finished_at: Date | null;
+      parent_node_execution_id: string | null;
+      background_run_id: string | null;
+    }
+
+    const node = (
+      type: string,
+      category: string,
+      label: string,
+      config: Record<string, unknown> = {},
+    ): GraphNode => ({ id: randomUUID(), type, category, label, config });
+    const background = () =>
+      node('background', 'logic', 'Background', { maxDurationMs: 30_000 });
+    const form = (label: string) =>
+      node('form', 'presentation', label, {
+        title: label,
+        fields: [{ name: 'note', type: 'text', label: 'Note' }],
+      });
+    const buttons = (label: string) =>
+      node('template', 'presentation', label, {
+        template: '승인하시겠습니까?',
+        buttons: [{ id: 'approve', label: '승인', type: 'port' }],
+      });
+    /** `ms` 동안 도는 코드 노드. 코드는 따로 만든 스레드에서 돌아 서버의 다른 작업을 막지 않는다. */
+    const code = (label: string, ms = 0) =>
+      node('code', 'data', label, {
+        language: 'javascript',
+        code: `const end = Date.now() + ${ms}; while (Date.now() < end) {} return { ran: true };`,
+        timeout: 10,
+      });
+    const callSync = (label: string, workflowId: string) =>
+      node('workflow', 'flow', label, { workflowId, mode: 'sync' });
+
+    const saveGraph = async (
+      nodes: GraphNode[],
+      edges: GraphEdge[],
+    ): Promise<string> => {
+      const created = await api.post('/api/workflows', {
+        name: uniqueName('bg-wait-wf'),
+      });
+      expect(created.status).toBe(201);
+      const workflowId = created.body.data.id as string;
+      const saved = await api.post(`/api/workflows/${workflowId}/save`, {
+        nodes: nodes.map((n, i) => ({
+          ...n,
+          positionX: i * 240,
+          positionY: 0,
+        })),
+        edges: edges.map(([from, sourcePort, to]) => ({
+          sourceNodeId: from.id,
+          sourcePort,
+          targetNodeId: to.id,
+          targetPort: 'in',
+        })),
+      });
+      expect({ status: saved.status, error: saved.body.error }).toEqual({
+        status: 200,
+        error: undefined,
+      });
+      return workflowId;
+    };
+
+    const rowsOf = async (
+      executionId: string,
+      target: GraphNode,
+    ): Promise<NodeRow[]> =>
+      (
+        await db.query<NodeRow>(
+          `SELECT id, status, error, finished_at, parent_node_execution_id,
+                  output_data -> 'meta' ->> 'backgroundRunId' AS background_run_id
+             FROM node_execution
+            WHERE execution_id = $1 AND node_id = $2
+            ORDER BY started_at`,
+          [executionId, target.id],
+        )
+      ).rows;
+
+    /** `target` 의 노드 실행 한 건이 끝날 때까지 기다린다. */
+    const finishedRow = async (
+      executionId: string,
+      target: GraphNode,
+    ): Promise<NodeRow> => {
+      const deadline = Date.now() + 20_000;
+      let last: NodeRow[] = [];
+      while (Date.now() < deadline) {
+        last = await rowsOf(executionId, target);
+        if (last[0]?.finished_at) {
+          expect(last).toHaveLength(1);
+          return last[0];
+        }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      throw new Error(
+        `"${target.label}" 이 끝나지 않았다: ${JSON.stringify(last)}`,
+      );
+    };
+
+    const executionStatus = async (executionId: string): Promise<string> =>
+      (
+        await db.query<{ status: string }>(
+          'SELECT status FROM execution WHERE id = $1',
+          [executionId],
+        )
+      ).rows[0].status;
+
+    const bodyResult = async (executionId: string, bg: GraphNode) => {
+      const [row] = await rowsOf(executionId, bg);
+      const res = await api.get(
+        `/api/executions/${executionId}/background-runs/${row.background_run_id}`,
+      );
+      expect(res.status).toBe(200);
+      return res.body.data as {
+        status: string;
+        nodeExecutions: { nodeId: string; status: string; error: unknown }[];
+      };
+    };
+
+    const closedAt = (label: string) => ({
+      status: 'skipped',
+      error: {
+        code: 'BACKGROUND_BODY_INPUT_WAIT',
+        message: expect.stringContaining(`"${label}"`),
+      },
+      finished_at: expect.any(Date),
+    });
+
+    beforeAll(() => {
+      api = createWorkspaceApi(BASE_URL, owner.accessToken, workspaceId);
+    });
+
+    it('부모가 도는 동안 본문이 폼을 만나면 본문만 끝나고 부모는 running 으로 이어진다', async () => {
+      const trigger = manualTriggerNode();
+      const bg = background();
+      const mainSlow = code('Main slow', 4_000);
+      const bodyForm = form('Body form');
+      const bodyAfter = code('Body after');
+      const workflowId = await saveGraph(
+        [trigger, bg, mainSlow, bodyForm, bodyAfter],
+        [
+          [trigger, 'out', bg],
+          [bg, 'main', mainSlow],
+          [bg, 'background', bodyForm],
+          [bodyForm, 'out', bodyAfter],
+        ],
+      );
+
+      const executionId = await startManually(api, workflowId);
+      expect(await finishedRow(executionId, bodyForm)).toMatchObject(
+        closedAt('Body form'),
+      );
+      // 본문이 끝난 순간 부모는 아직 코드 노드를 돌고 있다.
+      expect((await rowsOf(executionId, mainSlow))[0].finished_at).toBeNull();
+      expect(await executionStatus(executionId)).toBe('running');
+
+      expect(await waitForTerminal(api, executionId)).toBe('completed');
+      expect((await rowsOf(executionId, mainSlow))[0].status).toBe('completed');
+      expect(await rowsOf(executionId, bodyAfter)).toHaveLength(0);
+
+      const body = await bodyResult(executionId, bg);
+      expect(body.status).toBe('completed');
+      expect(body.nodeExecutions).toEqual([
+        expect.objectContaining({
+          nodeId: bodyForm.id,
+          status: 'skipped',
+          error: closedAt('Body form').error,
+        }),
+      ]);
+    }, 60_000);
+
+    it('부모가 폼을 기다리는 동안 본문이 버튼을 만나 끝나도 부모는 그대로 기다리고 답을 받아 이어진다', async () => {
+      const trigger = manualTriggerNode();
+      const bg = background();
+      const mainForm = form('Main form');
+      const mainAfter = code('Main after');
+      const bodySlow = code('Body slow', 3_000);
+      const bodyButtons = buttons('Body buttons');
+      const workflowId = await saveGraph(
+        [trigger, bg, mainForm, mainAfter, bodySlow, bodyButtons],
+        [
+          [trigger, 'out', bg],
+          [bg, 'main', mainForm],
+          [mainForm, 'out', mainAfter],
+          [bg, 'background', bodySlow],
+          [bodySlow, 'out', bodyButtons],
+        ],
+      );
+
+      const executionId = await startManually(api, workflowId);
+      await waitForInput(api, executionId);
+      // 부모가 먼저 기다리기 시작했다. 본문은 아직 버튼에 닿지 않았다.
+      expect(await rowsOf(executionId, bodyButtons)).toHaveLength(0);
+
+      expect(await finishedRow(executionId, bodyButtons)).toMatchObject(
+        closedAt('Body buttons'),
+      );
+      expect(await executionStatus(executionId)).toBe('waiting_for_input');
+      expect((await rowsOf(executionId, mainForm))[0].status).toBe(
+        'waiting_for_input',
+      );
+
+      const answered = await api.post(
+        `/api/executions/${executionId}/continue`,
+        { formData: { note: 'parent-answer' } },
+      );
+      expect([200, 202]).toContain(answered.status);
+      expect(await waitForTerminal(api, executionId)).toBe('completed');
+      expect((await rowsOf(executionId, mainForm))[0].status).toBe('completed');
+      expect((await rowsOf(executionId, mainAfter))[0].status).toBe(
+        'completed',
+      );
+      expect((await rowsOf(executionId, bodyButtons))[0].status).toBe(
+        'skipped',
+      );
+    }, 60_000);
+
+    it('부모가 끝난 뒤 본문이 부른 서브 워크플로우가 폼을 만나면 두 노드 행을 닫고 부모는 끝난 채로 남는다', async () => {
+      const subTrigger = manualTriggerNode();
+      const subForm = form('Sub form');
+      const subAfter = code('Sub after');
+      const subWorkflowId = await saveGraph(
+        [subTrigger, subForm, subAfter],
+        [
+          [subTrigger, 'out', subForm],
+          [subForm, 'out', subAfter],
+        ],
+      );
+      const trigger = manualTriggerNode();
+      const bg = background();
+      const bodySlow = code('Body slow', 3_000);
+      const call = callSync('Body call', subWorkflowId);
+      const bodyAfter = code('Body after');
+      const workflowId = await saveGraph(
+        [trigger, bg, bodySlow, call, bodyAfter],
+        [
+          [trigger, 'out', bg],
+          [bg, 'background', bodySlow],
+          [bodySlow, 'out', call],
+          [call, 'out', bodyAfter],
+        ],
+      );
+
+      const executionId = await startManually(api, workflowId);
+      expect(await waitForTerminal(api, executionId)).toBe('completed');
+      expect(await rowsOf(executionId, call)).toHaveLength(0);
+
+      const callRow = await finishedRow(executionId, call);
+      expect(callRow).toMatchObject(closedAt('Sub form'));
+      expect(await finishedRow(executionId, subForm)).toMatchObject({
+        ...closedAt('Sub form'),
+        parent_node_execution_id: callRow.id,
+      });
+      expect(await rowsOf(executionId, subAfter)).toHaveLength(0);
+      expect(await rowsOf(executionId, bodyAfter)).toHaveLength(0);
+      expect(await executionStatus(executionId)).toBe('completed');
+      expect((await bodyResult(executionId, bg)).status).toBe('completed');
+    }, 60_000);
+
+    it('본문에서 동기로 부른 서브 워크플로우가 끝까지 돌고 본문이 이어진다', async () => {
+      const subTrigger = manualTriggerNode();
+      const subWork = code('Sub work');
+      const subWorkflowId = await saveGraph(
+        [subTrigger, subWork],
+        [[subTrigger, 'out', subWork]],
+      );
+      const trigger = manualTriggerNode();
+      const bg = background();
+      const call = callSync('Body call', subWorkflowId);
+      const bodyAfter = code('Body after');
+      const workflowId = await saveGraph(
+        [trigger, bg, call, bodyAfter],
+        [
+          [trigger, 'out', bg],
+          [bg, 'background', call],
+          [call, 'out', bodyAfter],
+        ],
+      );
+
+      const executionId = await startManually(api, workflowId);
+      expect(await finishedRow(executionId, bodyAfter)).toMatchObject({
+        status: 'completed',
+      });
+      expect((await rowsOf(executionId, call))[0]).toMatchObject({
+        status: 'completed',
+        error: null,
+      });
+      expect((await rowsOf(executionId, subWork))[0].status).toBe('completed');
+      expect(await waitForTerminal(api, executionId)).toBe('completed');
+    }, 60_000);
+
+    it('동기로 부른 서브 워크플로우 안 Background 의 본문이 돈다', async () => {
+      const subTrigger = manualTriggerNode();
+      const subBg = background();
+      const subBody = code('Sub body');
+      const subWorkflowId = await saveGraph(
+        [subTrigger, subBg, subBody],
+        [
+          [subTrigger, 'out', subBg],
+          [subBg, 'background', subBody],
+        ],
+      );
+      const trigger = manualTriggerNode();
+      const call = callSync('Call', subWorkflowId);
+      const workflowId = await saveGraph(
+        [trigger, call],
+        [[trigger, 'out', call]],
+      );
+
+      const executionId = await startManually(api, workflowId);
+      expect(await finishedRow(executionId, subBody)).toMatchObject({
+        status: 'completed',
+        parent_node_execution_id: (await rowsOf(executionId, subBg))[0].id,
+      });
+      expect(await waitForTerminal(api, executionId)).toBe('completed');
+      expect(await bodyResult(executionId, subBg)).toMatchObject({
+        status: 'completed',
+        nodeExecutions: [{ nodeId: subBody.id, status: 'completed' }],
+      });
+    }, 60_000);
+  });
 });
