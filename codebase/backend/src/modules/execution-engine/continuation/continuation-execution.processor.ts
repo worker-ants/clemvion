@@ -228,14 +228,14 @@ export class ContinuationExecutionProcessor extends WorkerHost {
    * 결정 턴이 끝나면 같은 노드 실행이 다시 입력을 기다린다(CLE-SOP-APPROVAL 「저장과 반영」). 미룰 때는 `DelayedError` 를
    * 던진다. BullMQ 는 이 예외를 실패로 세지 않아 `attempts` 가 줄지 않는다. 미룰 까닭이 없으면 그대로 돌아간다.
    *
-   * 멈춘 worker 의 job 을 다시 받은 배달(`stalledCounter` > 0)은 미루지 않는다. 앞선 배달이 같은 입력을 처리하고 있을 수
-   * 있어 나중에 claim 하면 한 입력을 두 번 처리한다.
+   * 실패해서 다시 도는 job(`attemptsMade` > 0)과 멈춘 worker 의 job 을 다시 받은 배달(`stalledCounter` > 0)은 미루지 않는다.
+   * 앞선 배달이 같은 입력을 이미 처리했거나 처리하고 있을 수 있어 나중에 claim 하면 한 입력을 두 번 처리한다.
    */
   private async waitForSopApprovalTurn(
     job: Job<ContinuationJob>,
     token: string | undefined,
   ): Promise<void> {
-    if (!token || job.stalledCounter > 0) return;
+    if (!token || job.attemptsMade > 0 || job.stalledCounter > 0) return;
     const now = Date.now();
     if (now - job.timestamp >= SOP_APPROVAL_TURN_MAX_WAIT_MS) return;
     const { type, nodeExecutionId } = job.data;

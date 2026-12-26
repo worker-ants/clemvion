@@ -301,6 +301,7 @@ describe('ContinuationExecutionProcessor', () => {
     const waitingJob = (over: Partial<Job<ContinuationJob>> = {}) =>
       Object.assign(makeJob({ type: 'ai_message' }), {
         timestamp: NOW - 1_000,
+        attemptsMade: 0,
         stalledCounter: 0,
         moveToDelayed,
         ...over,
@@ -361,6 +362,7 @@ describe('ContinuationExecutionProcessor', () => {
         () => waitingJob({ stalledCounter: 1 }),
         TOKEN,
       ],
+      ['실패해서 다시 도는 배달', () => waitingJob({ attemptsMade: 1 }), TOKEN],
       ['worker 토큰이 없는 호출', () => waitingJob(), undefined],
     ])('%s 은 미루지 않고 버린다', async (_label, job, token) => {
       await expect(processor.process(job(), token)).resolves.toBeUndefined();
