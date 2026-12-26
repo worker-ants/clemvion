@@ -614,19 +614,20 @@ export class SopToolExecutor {
     if (!write || call.dryRun || !call.actionKey) {
       return { ok: true, ledgerId: null };
     }
+    // 호출 대상은 둘 가운데 하나다. 워크플로우 바인딩은 연결이 없고 나머지는 1단계에서 연결을 얻었다.
     const integrationId = connection?.integrationId ?? null;
     const calledWorkflowId =
       target.service === 'workflow' ? target.workflowId : null;
+    const calleeId = integrationId ?? calledWorkflowId;
+    // 표의 CHECK 도 같은 것을 본다.
+    if (calleeId === null) {
+      throw new Error('write call has neither a connection nor a workflow');
+    }
     const started = await this.ledger.start({
       workspaceId: call.workspaceId,
       executionId: call.actionKey.executionId,
       actionKey: actionKeyString(call.actionKey),
-      targetKey: targetKeyString(
-        // 1단계와 3단계를 지났으면 둘 가운데 하나는 꼭 있다. 표의 CHECK 도 같은 것을 본다.
-        (integrationId ?? calledWorkflowId)!,
-        operation,
-        call.targetKey,
-      ),
+      targetKey: targetKeyString(calleeId, operation, call.targetKey),
       contractId: tool.id,
       service: binding.service,
       operation,

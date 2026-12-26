@@ -11,7 +11,12 @@ import {
 } from './value-expression';
 
 /**
- * 서비스별 바인딩 해석의 모양. 실행기는 이 인터페이스만 보고 서비스마다 다른 규칙은 어댑터가 맡는다.
+ * 서비스별 바인딩 해석의 모양. 요청 조립 · 응답 읽기 · 권한 범위를 볼 operation 처럼 서비스마다 다른 규칙은 어댑터가 맡는다.
+ *
+ * 워크플로우 바인딩만 실행 층(`IntegrationOps.run`)을 거치지 않는다. `buildTarget` 이 `OpTarget` 대신
+ * {@link WorkflowBindingRequest} 를 돌려주고, 실행기는 연결 확인 · 전송 · 호출 기록의 대상에서 이 서비스를 따로 다룬다.
+ * 실행 순서에 걸린 서비스별 확인(Cafe24 회원 ID 출처 · 클레임 상태)도 실행기에 있다.
+ *
  * 어댑터는 `http-binding.ts`(HTTP) · `operation-binding.ts`(Cafe24 · MakeShop) · `email-binding.ts` · `webhook-binding.ts` ·
  * `mcp-binding.ts` · `workflow-binding.ts` 에 있고 `binding-adapters.ts` 가 묶는다.
  */
