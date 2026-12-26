@@ -1,12 +1,13 @@
 "use client";
 
-import { use, useMemo, useState } from "react";
+import { use, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   CheckCircle2,
   Download,
+  FileText,
   Loader2,
   Save,
   ShieldCheck,
@@ -18,6 +19,7 @@ import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RoleGate } from "@/components/auth/role-gate";
 import { ApproveDialog } from "@/components/procedure-book/approve-dialog";
+import { AuthoringPanel } from "@/components/procedure-book/authoring-panel";
 import { CheckResultsPanel } from "@/components/procedure-book/check-results-panel";
 import {
   GuidesEditor,
@@ -83,7 +85,8 @@ type DetailTab =
  * REQ-SOPBOOK-041~046). 끌어 옮긴 위치 · 고른 항목은 탭을 보는 동안만 두므로 감출 때 그리지 않는다.
  * 바인딩 편집기는 따로 붙인다.
  * 「보강함」 탭은 처음 열 때 불러오고 그 뒤로는 고른 조건이 남도록 그려 두고 감춘다(CLE-SOP-INBOX). 「시나리오」 탭도
- * 처음 열 때 불러오고 적던 시나리오가 남도록 그려 두고 감춘다(CLE-SOP-SCENARIO).
+ * 처음 열 때 불러오고 적던 시나리오가 남도록 그려 두고 감춘다(CLE-SOP-SCENARIO). 「문서에서 초안 만들기」 패널은 고른 제안을
+ * 같은 편집 상태에 더한다(CLE-SOP-AUTHOR).
  */
 export default function ProcedureBookDetailPage({
   params,
@@ -99,6 +102,7 @@ export default function ProcedureBookDetailPage({
   const [showApprove, setShowApprove] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
+  const [showAuthoring, setShowAuthoring] = useState(false);
   const [inboxOpened, setInboxOpened] = useState(false);
   const [scenariosOpened, setScenariosOpened] = useState(false);
   const [inboxReference, setInboxReference] = useState<{
@@ -128,6 +132,7 @@ export default function ProcedureBookDetailPage({
     onDeleted: () => router.push(buildWorkspaceHref(slug, "/procedure-books")),
   });
   const editor = useDefinitionEditor({ book, onSaved: applySaveResult });
+  const closeAuthoring = useCallback(() => setShowAuthoring(false), []);
   // 저장하지 않은 변경까지 검증했으면 그 결과를, 아니면 저장된 초안의 검증 결과를 보인다.
   const check = editor.localCheck ?? checkQuery.data;
   const activeIssues = useMemo(
@@ -247,6 +252,10 @@ export default function ProcedureBookDetailPage({
               <Button variant="outline" size="sm" onClick={() => setShowImport(true)}>
                 <Upload className="mr-1.5 h-4 w-4" aria-hidden="true" />
                 {t("procedureBooks.detail.actions.import")}
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setShowAuthoring(true)}>
+                <FileText className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                {t("procedureBooks.authoring.title")}
               </Button>
             </RoleGate>
             <Button
@@ -451,6 +460,16 @@ export default function ProcedureBookDetailPage({
         onImported={replaceDraft}
         onReload={reload}
       />
+      {canEdit && (
+        <AuthoringPanel
+          open={showAuthoring}
+          onClose={closeAuthoring}
+          bookId={id}
+          definition={editorProps.definition}
+          draftUnsaved={editor.dirty}
+          onUpdate={editor.actions.update}
+        />
+      )}
       <SaveConflictDialog
         open={editor.conflict}
         bookName={book.name}
