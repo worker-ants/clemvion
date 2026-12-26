@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE-FIELDS"
 title: "SOP 추적과 평가 — 추적 이벤트 세부 필드"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "1d30200e366209046fd18661a647db2cad5f1e4832917dc1dbea5496faa7e24d"
+content_hash: "f64db6a1ceeb859bc4e3922babcf7c5767911e0fbf38062a72185cb73f0b3433"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "f3b40dcd264f6edd2f0202bfdb7ebe1adf6977131c60614535796b0507af79a2"
-etag: "sha256-9eecb8f3a87b45bb935d2146bfa35af07c7d2d09301b3fe046625112c2f28a1c"
+mirror_sha256: "68db609e5700a6c43e6e5842f4782bd40480a9ce52a40f5c744ee62316c7f6cf"
+etag: "sha256-fcf9f153225e4325f3dd55edeb9066054dae1cec083ffdcf8b0361448acf2fa8"
 ---
 ## 개요
 
@@ -65,7 +65,7 @@ etag: "sha256-9eecb8f3a87b45bb935d2146bfa35af07c7d2d09301b3fe046625112c2f28a1c"
 | 필드 | 뜻 |
 | --- | --- |
 | `callId` | 실행기 호출 ID. 다시 시도할 때마다 새로 만든다 |
-| `contractId` · `service` · `operation` | 도구 계약과 주 호출의 바인딩. `service` 는 `cafe24` · `makeshop` · `http` · `email` · `webhook` 가운데 하나다 |
+| `contractId` · `service` · `operation` | 도구 계약과 주 호출의 바인딩. `service` 는 `cafe24` · `makeshop` · `http` · `email` · `webhook` · `mcp` 가운데 하나다 |
 | `effect` | 계약 종류(`type`). `read` · `create` · `update` · `delete` 가운데 하나이고 `read` 가 아니면 상태 변경 호출이다 |
 | `args` | 인자 이름마다 `{ value, source }` |
 | `ok` · `errorClass` · `code` · `sourceCode` | 결과, 에러 분류, 실행기 코드(`SOP_TOOL_*`), [근거 코드](#도구-실패의-근거-코드) |
@@ -74,7 +74,7 @@ etag: "sha256-9eecb8f3a87b45bb935d2146bfa35af07c7d2d09301b3fe046625112c2f28a1c"
 | `dryRun` | 모의 응답을 받았는가. dry-run 실행이어도 실제로 보낸 읽기 호출은 false 다 |
 | `replayed` | 같은 실행 키로 성공한 기록의 출력을 돌려받았는가 |
 | `owner` | `required`(소유자 도구인가), `method`(`path` · `check` · null), `result`(`matched` · `mismatched` · `no_principal` · null) |
-| `calls[]` | 외부 호출 기록. `purpose` · `contractId` · `service` · `operation` · `outcome` · `status` · `code` · `durationMs`([외부 호출 기록](CLE-SOP-TOOL-IFACE.md#외부-호출-기록)). `purpose` 는 소유권 확인 호출 `owner_check`, 클레임 상태 확인 호출 `state_check`, 주 호출 `main` 셋 가운데 하나다 |
+| `calls[]` | 외부 호출 기록. `purpose` · `contractId` · `service` · `operation` · `outcome` · `status` · `code` · `durationMs` · `droppedContent`(MCP 바인딩만)([외부 호출 기록](CLE-SOP-TOOL-IFACE.md#외부-호출-기록)). `purpose` 는 소유권 확인 호출 `owner_check`, 클레임 상태 확인 호출 `state_check`, 주 호출 `main` 셋 가운데 하나다 |
 | `droppedRows` | 소유자가 달라 뺀 목록 행 수 |
 | `outputFields[]` | 응답 매핑으로 얻은 출력 필드 이름. 값은 싣지 않는다 |
 

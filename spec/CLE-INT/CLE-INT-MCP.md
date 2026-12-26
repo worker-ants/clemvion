@@ -2,31 +2,31 @@
 id: "CLE-INT-MCP"
 title: "MCP 클라이언트"
 type: "design"
-version: 21
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "48ee48c04a7cc88648876a228ce4e8028033ddfb97288d4caa3d01612d988e21"
+content_hash: "e3336a2f6e41a0e9b2eebaa054f59c8ede945360d35af7cd80488727a0daace6"
 read_as: "approved_fallback"
-task: "CLE-T-ZVYG4H"
+task: "CLE-T-BR5WZN"
 source_paths: ["spec/5-system/11-mcp-client.md"]
-mirror_sha256: "d9d08e73705d59d6119cc633b6c7a9960b656ce0cac97cb662c27bd6d9cd7ab6"
-etag: "sha256-006a73f962c9a24bf37c6670d8242125e39f052d06737696d2c0269eb8561750"
+mirror_sha256: "121635b9ccce199683683ea244fb30f2f7dae421e998421ed62f8437543ca07c"
+etag: "sha256-b22e0161420606a89f4f25cd8c8c77ba0f81f9e9b2c7158f68f1c6cc40a8cfde"
 ---
 > 구현 상태: 부분 구현 (외부 MCP 도구 인자의 `inputSchema` 검증과 외부 MCP 서버의 `lookup_failed` 요약은 미구현) · 원문: `spec/5-system/11-mcp-client.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
-MCP 클라이언트(MCP client)는 AI 에이전트 노드가 외부 [Model Context Protocol](https://modelcontextprotocol.io)(MCP) 서버의 능력(Tools·Resources·Prompts)을 LLM 도구 호출 인터페이스로 쓰게 하는 추상화 계층이다.
+MCP 클라이언트(MCP client)는 AI 에이전트 노드가 외부 [Model Context Protocol](https://modelcontextprotocol.io)(MCP) 서버의 능력(Tools·Resources·Prompts)을 LLM 도구 호출 인터페이스로 쓰게 하는 추상화 계층이다. SOP 도구 실행기는 이 계층 가운데 외부 서버와 통신하는 `McpClientService` 만 함께 쓴다([MCP 대상](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MCP.md)).
 
 AI 에이전트 노드 핸들러는 도구 프로바이더(`AgentToolProvider`) 구현체에서 MCP 도구를 받는다. 외부 서버용 구현체는 `McpToolProvider` 이고, 그 아래에서 `McpClientService` 모듈이 MCP 프로토콜 통신을 맡는다. 백엔드 안에서 도는 내부 MCP 브리지(Internal MCP Bridge) 구현체는 `Cafe24McpToolProvider` 와 `MakeshopMcpToolProvider` 다. 외부 프로토콜·인증·세션은 모두 이 계층 안에 숨기므로 AI 에이전트 핸들러는 지식 저장소 검색과 같은 추상화로 MCP 도구를 다룬다.
 
 범위는 다음과 같다.
 
-- LLM 이 스스로 도구를 호출할 때만 부른다. 지식 저장소 도구와 같고, 핸들러가 미리 채워 넣지 않는다.
+- AI 에이전트 노드에서는 LLM 이 스스로 도구를 호출할 때만 부른다. 지식 저장소 도구와 같고, 핸들러가 미리 채워 넣지 않는다. SOP 에이전트 노드에서는 승인된 절차집이 정한 도구만 부른다([MCP 바인딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MCP.md)).
 - MCP 서버는 워크스페이스 공용 자원이다. 사용자 개인 MCP 서버는 범위 밖이다.
 - transport 는 외부 서버용 Streamable HTTP(SSE)와 내부 모듈용 내부 MCP 브리지 두 가지다. stdio·websocket 은 지원하지 않는다.
 
@@ -52,6 +52,8 @@ flowchart LR
   A[AI 에이전트 핸들러] --> P1[McpToolProvider]
   P1 --> C[McpClientService]
   C -->|Streamable HTTP| S[외부 MCP 서버]
+  T[SOP 도구 실행기] --> O[통합 operation 실행 층]
+  O --> C
   A --> P2[Cafe24McpToolProvider]
   P2 --> K[Cafe24ApiClient]
   K --> KA[Cafe24 Admin API]
@@ -60,7 +62,7 @@ flowchart LR
   M --> MA[MakeShop Shop API]
 ```
 
-그림의 위쪽 경로가 외부 HTTP transport 이고, 아래 두 경로가 내부 MCP 브리지다. 내부 MCP 브리지는 MCP 프로토콜 대신 각 통합의 API 클라이언트를 직접 함수로 부른다. 외부 HTTP transport 는 [연결과 URL 검증](CLE-INT-MCP-CONN.md#streamable-http-외부-서버) 이 정한다. stdio 를 지원하지 않는 이유는 [그 문서 Rationale](CLE-INT-MCP-CONN.md#stdio-transport-를-지원하지-않는다) 에 있다.
+그림에서 `McpClientService` 를 지나는 두 경로가 외부 HTTP transport 이고, Cafe24 · MakeShop API 로 가는 두 경로가 내부 MCP 브리지다. SOP 도구 실행기의 경로는 도구 프로바이더를 거치지 않는다. 이 문서와 하위 문서의 도구 노출 · 진단 · 모의 응답 규칙은 AI 에이전트 노드에만 적용한다. 내부 MCP 브리지는 MCP 프로토콜 대신 각 통합의 API 클라이언트를 직접 함수로 부른다. 외부 HTTP transport 는 [연결과 URL 검증](CLE-INT-MCP-CONN.md#streamable-http-외부-서버) 이 정한다. stdio 를 지원하지 않는 이유는 [그 문서 Rationale](CLE-INT-MCP-CONN.md#stdio-transport-를-지원하지-않는다) 에 있다.
 
 ### 내부 MCP 브리지
 
@@ -110,7 +112,7 @@ MCP 서버는 새 노드가 아니라 기존 통합 엔티티의 새 `service_ty
 
 | 하위 문서 | 맡는 내용 | 요구사항 |
 |---|---|---|
-| [MCP 클라이언트 — 연결과 URL 검증](CLE-INT-MCP-CONN.md) | Streamable HTTP transport, 자격 증명과 URL 검증(SSRF 차단 · 해석 주소 검사 · 우회 플래그), 환경 변수, capabilities 캐시 비채택, 연결 수명 · 타임아웃, 연결 테스트, 클라이언트 라이브러리 | 없음 |
+| [MCP 클라이언트 — 연결과 URL 검증](CLE-INT-MCP-CONN.md) | Streamable HTTP transport, 자격 증명과 URL 검증(SSRF 차단 · 해석 주소 검사 · 우회 플래그), 환경 변수, capabilities 캐시 비채택, 연결 수명 · 타임아웃, 연결 테스트, 도구 목록 조회, 클라이언트 라이브러리 | 없음 |
 | [MCP 클라이언트 — 도구 노출과 진단](CLE-INT-MCP-TOOLS.md) | 도구 노출 모델(노출 규칙 · 이름 규칙 · 일반 · 메타 도구 · 노출 도구 목록 · 호출 한도 · 정의 크기 예산), `McpToolProvider`, 진단 누적(`mcpDiagnostics` · `skipReason`), 통합 조회 기준, 실행 흐름 | 없음 (참조: [통합 관리](CLE-INT-MANAGE.md) REQ-INTMGMT-052) |
 | [MCP 클라이언트 — 에러 처리](CLE-INT-MCP-ERROR.md) | 격리 원칙, 에러 코드, 활동 로그, 인증 실패 상태 전환 | 없음 |
 | [MCP 클라이언트 — dry-run 재실행](CLE-INT-MCP-DRYRUN.md) | MCP 도구의 부수효과 판정 적용, 도구 목록 구성 단계, 모의 응답 형식, 확인 순서, 기록과 집계, dry-run 여부 전달 | 없음 (참조: [재실행](../CLE-EXEC/CLE-EXEC-RERUN.md) REQ-RERUN-052 · REQ-RERUN-053 · REQ-RERUN-054, [Cafe24 노드](../CLE-NODE-INT/CLE-NODE-CAFE24.md) REQ-CAFENODE-035 · REQ-CAFENODE-039, [통합 관리](CLE-INT-MANAGE.md) REQ-INTMGMT-021) |
@@ -183,7 +185,7 @@ MCP 서버는 새 노드가 아니라 기존 통합 엔티티의 새 `service_ty
 - **OAuth 2.1(PKCE) 인증 유형**: 지금은 OAuth 계열 인증 유형이 없다(`bearer_token`·`api_key`·`none` 만). 동적 OAuth 흐름은 [OAuth 연결과 토큰 갱신](CLE-INT-OAUTH.md#oauth-콜백-엔드포인트)의 콜백 패턴을 다시 써서 더할 수 있다.
 - **server-to-server proxy, 응답 캐싱**: 트래픽 분석 뒤 별도 스펙으로 다룬다.
 - **내부 MCP 브리지 확장**: Shopify, Naver Smartstore 같은 first-party 이커머스 통합을 `cafe24` 와 같은 패턴으로 더할 수 있다. 백엔드에 브리지 모듈(기존 예: `Cafe24McpToolProvider`)과 메타데이터 테이블을 두고, [내부 MCP 브리지 적용 목록](#service_type-과-인증-유형)에 더한다.
-- **외부 MCP 도구의 dry-run 세분 판정**: 지금은 dry-run 재실행에서 외부 MCP 서버의 `tools/call` 을 늘 모의 응답으로 대신해 읽기 전용 도구도 데이터를 받지 못한다. 신뢰하는 서버의 allow-list 같은 도구별 판정 정책은 필요해지면 따로 결정한다([재실행 Rationale](../CLE-EXEC/CLE-EXEC-RERUN.md#dry-run-에서-부수효과-도구만-모의-응답으로-대신한다)).
+- **외부 MCP 도구의 dry-run 세분 판정**: 지금은 dry-run 재실행에서 외부 MCP 서버의 `tools/call` 을 늘 모의 응답으로 대신해 읽기 전용 도구도 데이터를 받지 못한다. SOP 도구 실행기도 같다. 신뢰하는 서버의 allow-list 같은 도구별 판정 정책은 필요해지면 따로 결정한다([재실행 Rationale](../CLE-EXEC/CLE-EXEC-RERUN.md#dry-run-에서-부수효과-도구만-모의-응답으로-대신한다)).
 
 각 항목은 [도구 노출 모델](CLE-INT-MCP-TOOLS.md#도구-노출-모델)의 평탄화 방식을 깨지 않고 더할 수 있게 설계했다.
 
@@ -199,6 +201,9 @@ MCP 서버는 새 노드가 아니라 기존 통합 엔티티의 새 `service_ty
 - `codebase/backend/src/common/utils/guarded-lookup-dispatcher.ts` (연결할 때 푼 주소를 판정하는 undici dispatcher, HTTP Request 노드 · 알림 웹훅과 공용)
 - `codebase/backend/src/common/utils/ssrf/ip-classifier.ts` (URL 검증과 해석 주소 판정이 쓰는 IP 리터럴 판정 `isBlockedIpLiteral`. 대역표 · IPv6 정규화 · 품은 IPv4 판정을 SSRF 가드 넷이 함께 쓴다)
 - `codebase/backend/src/modules/mcp/mcp-test-connection.service.ts` (연결 테스트)
+- `codebase/backend/src/modules/mcp/mcp-tool-list.service.ts` (도구 목록 조회)
+- `codebase/backend/src/modules/mcp/mcp-connect-params.ts` (통합 자격 증명을 연결 값으로 바꾸기)
+- `codebase/backend/src/modules/mcp/mcp-input-schema.ts` (도구 입력 규격과 인자 대조. SOP 의 MCP 바인딩이 쓴다)
 - `codebase/backend/src/modules/mcp/mcp-error-codes.ts` (`MCP_ERROR_CODES`, `sanitizeMcpErrorMessage`)
 - `codebase/backend/src/nodes/ai/ai-agent/tool-providers/agent-tool-provider.interface.ts` (도구 프로바이더 인터페이스, `ProviderExecCtx.dryRun`)
 - `codebase/backend/src/nodes/ai/ai-agent/tool-providers/mcp-tool-provider.ts` (외부 서버 도구 프로바이더)

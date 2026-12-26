@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-INTREF"
 title: "데이터 모델 개요 — 노드의 통합 참조"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "66dac8b775e995dcdacaf700bd65b1d260b6947bc7f2aa1849e55d24923282ce"
+content_hash: "fb1380bdb78a389004f98c19bcb5d799219294d8af4a34b9e31ce61f40b19be8"
 read_as: "approved_fallback"
-task: "CLE-T-SQXE4V"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "54b9d90d4539e16e82a89b697dae895547de50c1d5401a7227ef5a0358c8c5b9"
-etag: "sha256-f22e1206ef9adee69ecaac714cdc818d4f94f2d6744aecbe3ec6ce60d58a706b"
+mirror_sha256: "845fd26cb5db7b55862b892689fc1fdf458b6a4c8ff434e1281c0915f533f9ce"
+etag: "sha256-b7a9b0bbb56b443abe1150cda91dd3176431148872c20ba11b1dd2a61edc2151"
 ---
 ## 개요
 
@@ -37,7 +37,7 @@ etag: "sha256-f22e1206ef9adee69ecaac714cdc818d4f94f2d6744aecbe3ec6ce60d58a706b"
 | --- | --- | --- | --- |
 | `config.integrationId` | 통합 노드(`send_email`·`database_query`·`http_request`·`cafe24`·`makeshop`) | `http_request` 는 `authentication='integration'` 일 때만 본다 | 키를 지워 고르지 않은 노드와 같게 둔다 |
 | `config.mcpServers[].integrationId` | AI 에이전트 노드 | 항목마다 본다 | 그 항목을 뺀다. 그 서버에 붙은 노출 도구 목록과 토글도 함께 빠진다 |
-| `config.connections.http` · `config.connections.cafe24` · `config.connections.makeshop` · `config.connections.email` · `config.connections.webhook` | SOP 에이전트 노드(`sop_agent`) | 키마다 본다([SOP 에이전트 노드 — 설정과 포트 「통합 참조」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#통합-참조)) | 그 키를 지운다. 승인 버전이 그 서비스 유형을 쓰면 그래프 경고 `sop_agent:connection-missing` 이 뜬다([SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고)) |
+| `config.connections.http` · `config.connections.cafe24` · `config.connections.makeshop` · `config.connections.email` · `config.connections.webhook` · `config.connections.mcp` | SOP 에이전트 노드(`sop_agent`) | 키마다 본다([SOP 에이전트 노드 — 설정과 포트 「통합 참조」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#통합-참조)) | 그 키를 지운다. 승인 버전이 그 서비스 유형을 쓰면 그래프 경고 `sop_agent:connection-missing` 이 뜬다([SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고)) |
 | `config.procedureBookId` | SOP 에이전트 노드(`sop_agent`) | 통합이 아닌 워크스페이스 자원이지만 같은 규칙을 따른다. 이 워크스페이스의 절차집인지만 보고 개인 통합 판정은 없다. 없는 절차집(지워진 절차집 포함)은 다른 워크스페이스의 절차집과 같게 다룬다([SOP 에이전트 노드 — 설정과 포트 「통합 참조」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#통합-참조)) | `procedureBookId` 와 `procedureBookName` 을 함께 지운다. 비운 노드는 `sop_agent:no-procedure-book` 으로 실행이 막힌다 |
 
 - 컬럼이 아니라 JSONB(`node.config`) 안에 있다. 그래서 복합 FK 가 없고 [범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약)에 들지 않는다. 저장 시점 검사가 저장 쪽의 유일한 방어선이다. 새 쓰기 경로가 이 검사를 빠뜨리면 실행 시점 조회(`IntegrationsService.getForExecution`)는 워크플로우 작성자·멤버십·표현식 조건만 다시 본다([통합 관리 「개인 통합 사용 판정」](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)). 저장자 조건은 저장 경로에서만 지켜지므로 통합 참조를 쓰는 쓰기 경로는 모두 이 검사를 거친다.

@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-AUTH"
 title: "에러 코드 카탈로그 — 인증 · 인가 · 워크스페이스"
 type: "convention"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "6aff75d9c57234815377feaf51ba06901dc19fa8617f955c3228026c67552e83"
-read_as: "approved"
-task: null
+content_hash: "ded80b7d8f8411610b560bfe5b444eb7fd1f3bd3053b903f2078ac31a5623707"
+read_as: "approved_fallback"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "070a4a2b2af52a5ae139b2c145d85621c7be3a524b8e60279345eec19144c333"
-etag: "sha256-4cff085c2504b97861a2d8b3cdf857dde8a1bf7e9a3f2ff70fc868938e9fb306"
+mirror_sha256: "6dd99587ce698f2b25cf42300d902340c02ebcf77a7f9e076012abbf5aa566a3"
+etag: "sha256-6e2ce710b9823ed8883198054886516ad164824d72c170048ed41d62f9a545ee"
 ---
 ## 개요
 
@@ -29,7 +29,7 @@ etag: "sha256-4cff085c2504b97861a2d8b3cdf857dde8a1bf7e9a3f2ff70fc868938e9fb306"
 | `TOKEN_INVALID` | 토큰 무효 | 변조·형식 에러, refresh 토큰이 없거나 소유자가 없음, 또는 refresh 회전 때 조건부 폐기가 0건과 맞음(같은 토큰을 동시에 회전하는 경합) | 401 | [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md), [계정과 워크스페이스 데이터 흐름 — 인증 흐름](../CLE-ACCT/CLE-ACCT-DATA-AUTH.md#토큰-회전) |
 | `FORBIDDEN` | 권한 없음 | 역할 권한 부족(일반). 403 기본 코드 | 403 | [에러 응답과 클라이언트 처리](CLE-API-ERROR.md) |
 | `ADMIN_REQUIRED` | 관리자 권한 필요 | 워크스페이스 소유자·관리자 역할이 필요할 때 쓰는 `FORBIDDEN` 의 맥락 특화 코드. `RolesGuard` 의 `@Roles('admin')` 미달, `WorkspacesService` 의 관리자 판정(`assertAdmin()` · `requireAdminOrAbove()`, 멤버 제거 `removeMember()` 의 `throwAdminRequired()`), `IntegrationsService` 의 조직 통합 변경 판정이 발행한다. 통합 OAuth 에서도 세 곳이 낸다. 관리자 미만 요청자가 조직 공개 범위로 `oauth/begin`(`new`)을 부를 때(다시 쓸 설치 대기 행을 찾기 전), `oauth/begin`(`new`)으로 조직 통합의 설치 대기 행을 다시 쓰려 할 때, 콜백의 커밋 직전 재판정(`assertOrgScopeModifiable`)이다. 콜백은 HTML 로 답하고 코드는 통합의 `last_error.code` 에 남긴다(§6.21) | 403 | [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md), [통합 관리](../CLE-INT/CLE-INT-MANAGE.md), [OAuth 연결과 토큰 갱신 「설치 대기 행 재사용의 권한」](../CLE-INT/CLE-INT-OAUTH.md#설치-대기-행-재사용의-권한), [OAuth 연결과 토큰 갱신 「에러 매핑」](../CLE-INT/CLE-INT-OAUTH.md#에러-매핑) |
-| `EDITOR_REQUIRED` | 편집자 권한 필요 | 편집자 이상 역할이 필요할 때 쓰는 `FORBIDDEN` 의 맥락 특화 코드(`RolesGuard` 의 `@Roles('editor')` 미달). 통합 관리에서는 뷰어가 쓰기 라우트(생성 · 별칭 수정 · 자격 증명 교체 · 통합 재인증 · 추가 권한 요청 · 저장 전 연결 테스트)나 `oauth/begin`을 부르면 라우트 가드가 대상의 공개 범위와 상관없이 이 코드를 낸다. 통합 OAuth 콜백의 커밋 직전 재판정(`assertPersonalWriteRole`)도 낸다. 개인 통합을 재인증하는 요청자의 역할이 편집자 미만이거나 역할을 모를 때(멤버가 아니게 됐거나 조회하지 못함)다. 콜백은 HTML 로 답하고 코드는 통합의 `last_error.code` 에 남긴다(§6.21). WebSocket 재개 명령과 마지막 턴 재시도의 역할 거부도 실패 ack 에 이 코드를 싣는다. 멤버가 아니면 `NOT_A_MEMBER` 를 싣는다([실행 제어 명령과 ack](CLE-API-WS-EVENTS-COMMANDS.md#23-재개-명령의-에러)) | 403 | [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md), [통합 관리 「권한」](../CLE-INT/CLE-INT-MANAGE.md#권한), [OAuth 연결과 토큰 갱신 「에러 매핑」](../CLE-INT/CLE-INT-OAUTH.md#에러-매핑) |
+| `EDITOR_REQUIRED` | 편집자 권한 필요 | 편집자 이상 역할이 필요할 때 쓰는 `FORBIDDEN` 의 맥락 특화 코드(`RolesGuard` 의 `@Roles('editor')` 미달). 통합 관리에서는 뷰어가 쓰기 라우트(생성 · 별칭 수정 · 자격 증명 교체 · 통합 재인증 · 추가 권한 요청 · 저장 전 연결 테스트), `oauth/begin`, [MCP 도구 목록 조회](../CLE-INT/CLE-INT-MCP-CONN.md#도구-목록-조회)를 부르면 라우트 가드가 대상의 공개 범위와 상관없이 이 코드를 낸다. 통합 OAuth 콜백의 커밋 직전 재판정(`assertPersonalWriteRole`)도 낸다. 개인 통합을 재인증하는 요청자의 역할이 편집자 미만이거나 역할을 모를 때(멤버가 아니게 됐거나 조회하지 못함)다. 콜백은 HTML 로 답하고 코드는 통합의 `last_error.code` 에 남긴다(§6.21). WebSocket 재개 명령과 마지막 턴 재시도의 역할 거부도 실패 ack 에 이 코드를 싣는다. 멤버가 아니면 `NOT_A_MEMBER` 를 싣는다([실행 제어 명령과 ack](CLE-API-WS-EVENTS-COMMANDS.md#23-재개-명령의-에러)) | 403 | [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md), [통합 관리 「권한」](../CLE-INT/CLE-INT-MANAGE.md#권한), [OAuth 연결과 토큰 갱신 「에러 매핑」](../CLE-INT/CLE-INT-OAUTH.md#에러-매핑) |
 | `OWNER_REQUIRED` | 소유자 권한 필요 | 소유자만 하는 동작을 소유자가 아닌 멤버가 요청함. 가드(`@Roles('owner')` 미달)와 서비스 계층(소유자 이양 재검증, 관리자 역할 규칙)이 함께 내고 메시지는 발행처마다 다르다 | 403 | [워크스페이스와 멤버 「가드 거부 에러 코드」](../CLE-ACCT/CLE-ACCT-WS.md#가드-거부-에러-코드), [워크스페이스와 멤버 「관리자 역할 규칙」](../CLE-ACCT/CLE-ACCT-WS.md#관리자-역할-규칙) |
 | `LOGIN_FAILED` | 로그인 실패 | 잘못된 자격 증명 | 401 | [가입과 로그인 「에러 코드」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#에러-코드) |
 | `ACCOUNT_LOCKED` | 계정 잠김 | 로그인 시도 초과(5회 실패 시 10분). `UnauthorizedException` 이다(Rationale "423 오기 정정") | 401 | [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md) |

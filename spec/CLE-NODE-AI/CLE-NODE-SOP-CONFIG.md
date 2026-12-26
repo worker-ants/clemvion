@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "5f8766caa46df7d3ccdc222106f662b599400204981f997f6434aa52c4ba2f89"
+content_hash: "ba0d337e5f5f7965073ae73bd28fb970d0c9acbf32a88132bc16236fe4a1c292"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "55d7ea61b53340d8292977b2bbecd82ef12c014f0a748a70630364668412341e"
-etag: "sha256-099bbde45f85596e2852e5ad1a7c2f90dba98e7aa7ea92fb9f75b152abb23e77"
+mirror_sha256: "7779b6beeb0ae8f3ab953e1fa20d931b85986c210807d09fd08ca216fd65baac"
+etag: "sha256-387a42895c14e577a81b59581f2327333c26002286073d530c3289cc99c8c593"
 ---
 > 구현 상태: 구현됨 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 · 절차집 화면 링크)
 
@@ -35,6 +35,7 @@ etag: "sha256-099bbde45f85596e2852e5ad1a7c2f90dba98e7aa7ea92fb9f75b152abb23e77"
 | `connections.makeshop` | UUID | 아니요 | 없음 | 아니요 | MakeShop 통합 |
 | `connections.email` | UUID | 아니요 | 없음 | 아니요 | 이메일(SMTP) 통합. 메일은 이 통합의 기본 주소로 보낸다 |
 | `connections.webhook` | UUID | 아니요 | 없음 | 아니요 | 웹훅 통합. URL · 메서드 · 헤더 · 서명 키를 모두 이 통합에서 읽는다 |
+| `connections.mcp` | UUID | 아니요 | 없음 | 아니요 | 외부 MCP 서버 통합. 서버 주소와 자격 증명을 이 통합에서 읽는다 |
 | `llmConfigId` | UUID | 예 | 워크스페이스 기본 모델 설정 | 아니요 | 판단용 모델 설정. 분류 · 추출 · 판정에 쓴다 |
 | `model` | 문자열 | 아니요 | 모델 설정의 기본 모델 | 예 | 판단용 모델 ID |
 | `replyLlmConfigId` | UUID | 아니요 | 없음 | 아니요 | 응답 작성용 모델 설정. 비우면 판단용을 쓴다 |
@@ -45,9 +46,9 @@ etag: "sha256-099bbde45f85596e2852e5ad1a7c2f90dba98e7aa7ea92fb9f75b152abb23e77"
 | `outOfScopePort` | 참 · 거짓 | 아니요 | `false` | 아니요 | 범위 밖 문의 넘기기. 켜면 `out_of_scope` 포트가 생긴다([범위 밖 문의 넘기기](CLE-NODE-SOP-CARRY.md#범위-밖-문의-넘기기)) |
 | `carryOverMessage` | 참 · 거짓 | 아니요 | `false` | 아니요 | 앞 노드가 넘긴 고객 메시지로 첫 턴을 시작하기([고객 메시지 이어받기](CLE-NODE-SOP-CARRY.md#고객-메시지-이어받기)) |
 
-- `connections` 의 키는 `http` · `cafe24` · `makeshop` · `email` · `webhook` 다섯뿐이다. 키마다 통합 하나를 고른다. 새로 넣거나 바꾼 연결의 서비스 유형이 키와 다르면 저장을 거부한다([저장 검증](#저장-검증)).
+- `connections` 의 키는 `http` · `cafe24` · `makeshop` · `email` · `webhook` · `mcp` 여섯뿐이다. 키마다 통합 하나를 고른다. 새로 넣거나 바꾼 연결의 서비스 유형이 키와 다르면 저장을 거부한다([저장 검증](#저장-검증)).
 - 어느 키가 필요한지는 절차집 승인 버전의 `services`(그 버전의 바인딩이 쓰는 서비스 유형 목록)가 정한다([절차집](../CLE-SOP/CLE-SOP-BOOK.md)).
-- `connections` 의 값이 실제 호출로 이어지는 길은 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 정한다. 도구 실행기는 이 맵에서 바인딩의 서비스 유형에 맞는 통합을 꺼낸다. HTTP 바인딩은 통합의 기준 URL 과 인증만 쓴다. 이메일 · 웹훅 바인딩이 통합에서 읽는 값은 [이메일 · 웹훅 대상](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md)이 정한다.
+- `connections` 의 값이 실제 호출로 이어지는 길은 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 정한다. 도구 실행기는 이 맵에서 바인딩의 서비스 유형에 맞는 통합을 꺼낸다. HTTP 바인딩은 통합의 기준 URL 과 인증만 쓴다. 이메일 · 웹훅 바인딩이 통합에서 읽는 값은 [이메일 · 웹훅 대상](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md)이, MCP 바인딩은 [MCP 대상](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MCP.md)이 정한다.
 - `replyLlmConfigId` 를 비우면 `replyModel` 도 쓰지 않는다. 응답 작성에 판단용 설정과 모델을 그대로 쓴다.
 - 노드를 추가할 때와 가져온 노드의 `llmConfigId` 가 비어 있을 때는 워크스페이스 기본 모델 설정으로 채운다. 다른 AI 노드와 같은 규칙이다([워크플로우 목록과 폴더](../CLE-WF/CLE-WF-LIST.md)).
 - 표현식은 `model` · `replyModel` 에서만 평가한다. 나머지 필드는 리터럴만 받는다. 절차집과 연결을 실행마다 바꾸면 저장 검증과 그래프 경고가 실제로 쓰는 값을 보지 못한다.
@@ -142,7 +143,7 @@ etag: "sha256-099bbde45f85596e2852e5ad1a7c2f90dba98e7aa7ea92fb9f75b152abb23e77"
 | 묶음 | 내용 |
 | --- | --- |
 | 절차집 | 워크스페이스 절차집 선택. 고르면 그 아래에 「최신 승인 버전 v{N} · {승인일}」을 읽기 전용으로 보인다. 승인 버전이 없으면 「아직 승인된 버전이 없어요」를 보인다. 절차집 화면으로 가는 링크를 새 탭으로 연다. 저장된 절차집을 찾을 수 없으면 링크를 숨긴다 |
-| 연결 | 최신 승인 버전의 `services` 에 있는 서비스 유형마다 통합 선택 하나. 칸 순서는 HTTP · Cafe24 · MakeShop · 이메일 · 웹훅이고 목록에 없는 유형은 숨긴다. 워크스페이스에 그 유형의 통합이 하나뿐이면 절차집을 고를 때 채운다. HTTP 칸에는 기준 URL 이 있는 통합만 보인다. 권한이 모자라면 그 연결 칸 아래에 operation 목록과 함께 경고를 보인다 |
+| 연결 | 최신 승인 버전의 `services` 에 있는 서비스 유형마다 통합 선택 하나. 칸 순서는 HTTP · Cafe24 · MakeShop · 이메일 · 웹훅 · MCP 이고 목록에 없는 유형은 숨긴다. 워크스페이스에 그 유형의 통합이 하나뿐이면 절차집을 고를 때 채운다. HTTP 칸에는 기준 URL 이 있는 통합만 보인다. 권한이 모자라면 그 연결 칸 아래에 operation 목록과 함께 경고를 보인다 |
 | 모델 | 판단용 모델 설정 · 모델, 응답 작성용 모델 설정 · 모델. 응답 작성용 아래에 「비우면 판단용 모델로 답변을 써요」를 보인다 |
 | 고객 식별 | 입력 칸 없이 안내만 보인다. 「웹채팅에서 검증된 회원만 본인 주문을 조회하고 바꿀 수 있어요. 검증된 회원이 없으면 누구나 쓸 수 있는 도구만 써요.」 [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) 설정으로 가는 링크를 둔다 |
 | 한도 | 턴당 이동 한도, 최대 턴, 도구 호출 시한. 최대 턴 아래에 「0 이면 제한하지 않아요」를 보인다 |

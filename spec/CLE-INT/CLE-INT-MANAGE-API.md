@@ -2,19 +2,19 @@
 id: "CLE-INT-MANAGE-API"
 title: "통합 관리 — API 와 에러 코드"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MANAGE"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MANAGE"]
 area: "CLE-INT"
-content_hash: "4cd8f313002ec09503de8f0117ae0e174f466fe5294e49e40916d92d68bfbf00"
+content_hash: "2365163590c83f3c2edb6ea33a3a136bca896e307f74b7a9fb32599e5711423e"
 read_as: "approved_fallback"
-task: "CLE-T-1G6VGJ"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "589fb085cddeb2c18c8e2097d8bdbdeabff87bd9b27f6583d06a8fcbdb6c03fe"
-etag: "sha256-536fb9172de7c7118b3e11e10bcc49e84e97b836e57fa6d7ae13d0e09efb969a"
+mirror_sha256: "e80316fb8164eed9f62fb7917426f0cd44ec588616ca69beb163f08b3b5942bf"
+etag: "sha256-126fab405c43efae5bdea36a4f6b2791d3670debfea4f08592d0fe48edaf4e24"
 ---
 ## 개요
 
@@ -34,6 +34,7 @@ etag: "sha256-536fb9172de7c7118b3e11e10bcc49e84e97b836e57fa6d7ae13d0e09efb969a"
 | PATCH | `/api/integrations/:id` | 별칭 등 메타 수정 |
 | DELETE | `/api/integrations/:id` | 삭제. 사용처가 있으면 409 |
 | POST | `/api/integrations/:id/test` | 저장된 자격 증명으로 연결 테스트 |
+| GET | `/api/integrations/:id/mcp-tools` | MCP 통합의 도구 목록(편집자 이상). 응답과 에러 코드는 [도구 목록 조회](CLE-INT-MCP-CONN.md#도구-목록-조회) 가 정한다 |
 | GET | `/api/integrations/services` | 지원 서비스 메타데이터(필드 스키마 포함). Cafe24 항목은 `meta.publicAppAvailable` 을 싣는다([OAuth 연결과 토큰 갱신](CLE-INT-OAUTH.md)) |
 
 `IntegrationDto` 는 DB 컬럼이 아닌 파생 값 두 개를 응답마다 계산해 싣는다. 이 둘은 이 절이 소유한다.
@@ -44,7 +45,7 @@ etag: "sha256-536fb9172de7c7118b3e11e10bcc49e84e97b836e57fa6d7ae13d0e09efb969a"
 
 `IntegrationDto` 는 파생 값 외에 엔티티 컬럼 투영 다섯 개도 싣는다: `mallId`·`tokenExpiresAt`·`lastRotatedAt`·`reinstallRequestedAt`·`lastUsedAt`. 이 가운데 `reinstallRequestedAt` 은 컬럼 값을 그대로 옮기지 않는다. 남긴 지 24시간이 지난 값은 서버가 `null` 로 가린다(아래 문단). 이 컬럼들의 뜻과 마이그레이션은 [통합 데이터와 흐름](CLE-INT-DATA.md) 이 기준이다. 그 컬럼들이 관여하는 상태 전이와 스캐너 판정은 [통합 상태와 만료 알림](CLE-INT-STATUS.md) 이 기준이다. `consecutive_network_failures` 컬럼은 health 판정의 내부 카운터라 응답에 싣지 않는다([Rationale](#integrationdto-인벤토리-주장의-경계)).
 
-`reinstallRequestedAt: string | null` 은 재설치 대기 표시(`reinstall_requested_at`, V151)다. ISO 8601 시각이고 표시가 없거나 남긴 지 24시간이 지났으면 `null` 이다. 서버는 24시간이 지난 값을 컬럼에 남겨 두지만 응답에는 싣지 않는다. 유효 기간 규칙은 [상태 모델 「재설치 대기 표시」](CLE-INT-STATUS-MODEL.md#재설치-대기-표시)가 정한다. 지금은 Cafe24 Private 통합에만 값이 생기고 그 밖의 통합은 늘 `null` 이다. 상세 화면의 [재설치 대기 안내](CLE-INT-MANAGE-DETAIL.md#재설치-대기-안내)가 이 값을 쓴다.
+`reinstallRequestedAt: string | null` 은 재설치 대기 표시(`reinstall_requested_at`, V151)다. ISO 8601 시각이고 표시가 없거나 남긴 지 24시간이 지났으면 `null` 이다. 유효 기간 규칙은 [상태 모델 「재설치 대기 표시」](CLE-INT-STATUS-MODEL.md#재설치-대기-표시)가 정한다. 지금은 Cafe24 Private 통합에만 값이 생기고 그 밖의 통합은 늘 `null` 이다. 상세 화면의 [재설치 대기 안내](CLE-INT-MANAGE-DETAIL.md#재설치-대기-안내)가 이 값을 쓴다.
 
 ### 인증·교체·권한
 
@@ -71,8 +72,8 @@ etag: "sha256-536fb9172de7c7118b3e11e10bcc49e84e97b836e57fa6d7ae13d0e09efb969a"
 - 인증된 사용자의 현재 워크스페이스(`X-Workspace-Id` 헤더) 소속 행만 본다. 워크스페이스를 넘는 조회 경로가 아니다. 충돌 행이 남의 개인 통합이면 `existingIntegrationId`·`existingName` 을 싣지 않는다. 자격 증명, 토큰, 시각은 싣지 않는다.
 - 설치 기한이 지나 만료된 행(`status_reason='install_timeout'`)은 상점 자리를 놓았으므로 세지 않는다([OAuth 연결과 토큰 갱신](CLE-INT-OAUTH.md#만료된-설치-대기-행은-상점-자리를-놓는다)). begin 의 사전 검사도 같다.
 - 여러 행이 있으면 `connected > pending_install > error > expired` 순으로 가장 제한적인 상태 하나만 돌려준다. enum 밖의 과도 상태(`initializing` 등)가 오면 `status` 를 빼서 프런트엔드가 모르는 값을 조용히 흘려보내지 않게 한다.
-- throttle 은 분당 60회이고 이 엔드포인트 전용 상한이다(`@Throttle`). 일반 API rate limit 위에 더하지 않고 이 값으로 바꾼다. 입력 350ms debounce 기준으로 입력당 정상 호출은 1~2회다.
-- NestJS 라우트 선언 순서: `:id` 동적 경로보다 앞에 선언해야 `cafe24`·`makeshop` 이 UUID 로 해석되지 않는다. 컨트롤러 주석에 회귀 방지로 적어 둔다.
+- throttle 은 분당 60회다(`@Throttle`). 일반 API 한도 대신 적용한다. 입력 350ms debounce 기준으로 입력당 정상 호출은 1~2회다.
+- NestJS 라우트 선언 순서: `:id` 동적 경로보다 앞에 선언해야 `cafe24`·`makeshop` 이 UUID 로 해석되지 않는다.
 - 화면 쪽 근거는 [중복 사전 감지로 상점 식별자 입력 단계에서 미리 알린다](CLE-INT-MANAGE-LIST.md#중복-사전-감지로-상점-식별자-입력-단계에서-미리-알린다) 에 있다.
 
 ### 사용처와 활동 API
@@ -127,7 +128,7 @@ etag: "sha256-536fb9172de7c7118b3e11e10bcc49e84e97b836e57fa6d7ae13d0e09efb969a"
 | `NOT_A_MEMBER` | 403 | 개인 통합 행을 만드는 트랜잭션이 통합 소유자(요청자)의 멤버십을 다시 읽었는데 없다. 라우트 가드가 멤버십을 확인한 뒤 같은 사람이 나가거나 제거된 경쟁에서만 난다. 통합을 만드는 트랜잭션이 먼저 잠글 워크스페이스 행이 그 사이 지워졌을 때도 공개 범위와 관계없이 같은 코드다([통합 쓰기의 잠금 순서](CLE-INT-MANAGE-PERM.md#통합-쓰기의-잠금-순서)). 가드 거부와 같은 코드다([워크스페이스와 멤버 「가드 거부 에러 코드」](../CLE-ACCT/CLE-ACCT-WS.md#가드-거부-에러-코드)) |
 | `INTEGRATION_OWNER_NOT_MEMBER` | 409 | 조직 통합을 개인으로 바꾸려는데 통합을 만든 사람(`created_by`, 전환하면 통합 소유자가 된다)이 워크스페이스 멤버가 아니다. 통합은 바뀌지 않는다. 요청자는 멤버이고 통합의 상태와 부딪힌 요청이라 `NOT_A_MEMBER` 를 쓰지 않는다 |
 | `ADMIN_REQUIRED` | 403 | 관리자 미만이 조직 통합을 만들거나 바꾸려 했다. `oauth/begin` 이 다시 쓸 조직 설치 대기 행을 관리자 미만이 만난 경우도 같다([OAuth 연결과 토큰 갱신](CLE-INT-OAUTH.md#설치-대기-행-재사용의-권한)). 공개 범위 전환은 라우트 가드가 이 코드를 낸다. 삭제는 라우트 가드가 뷰어를 막지 않아 뷰어의 조직 통합 삭제도 이 코드다. 라우트 가드 밖에서는 OAuth 콜백의 커밋 직전 인가 재판정도 관리자 미만인 요청자의 조직 통합 재인증 · 추가 권한 요청을 이 코드로 실패시키고 콜백 팝업과 통합의 `last_error` 로 알린다([OAuth 연결과 토큰 갱신](CLE-INT-OAUTH.md#에러-매핑)). 발행처는 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 에도 있다. 뷰어가 이 코드와 `EDITOR_REQUIRED` 가운데 무엇을 받는지는 [권한](CLE-INT-MANAGE-PERM.md#권한) 의 «역할 거부 코드는 라우트 가드가 먼저 정한다» 가 정한다 |
-| `EDITOR_REQUIRED` | 403 | 뷰어가 편집자 이상 라우트(생성, 별칭 수정, 자격 증명 교체, 통합 재인증, 추가 권한 요청, 저장 전 연결 테스트, `oauth/begin`)를 불렀다. 대상의 공개 범위와 상관없이 라우트 가드가 낸다. 뷰어의 조회, 저장된 통합의 연결 테스트, 삭제는 이 코드를 내지 않는다. 라우트 가드 밖에서는 OAuth 콜백의 커밋 직전 인가 재판정이 시작과 콜백 사이에 뷰어로 강등된 요청자의 개인 통합 재인증 · 추가 권한 요청을 이 코드로 실패시키고 콜백 팝업과 통합의 `last_error` 로 알린다([OAuth 연결과 토큰 갱신](CLE-INT-OAUTH.md#에러-매핑)). 발행처는 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 에도 있다 |
+| `EDITOR_REQUIRED` | 403 | 뷰어가 편집자 이상 라우트(생성, 별칭 수정, 자격 증명 교체, 통합 재인증, 추가 권한 요청, 저장 전 연결 테스트, MCP 도구 목록 조회, `oauth/begin`)를 불렀다. 대상의 공개 범위와 상관없이 라우트 가드가 낸다. 뷰어의 그 밖의 조회, 저장된 통합의 연결 테스트, 삭제는 이 코드를 내지 않는다. 라우트 가드 밖에서는 OAuth 콜백의 커밋 직전 인가 재판정이 시작과 콜백 사이에 뷰어로 강등된 요청자의 개인 통합 재인증 · 추가 권한 요청을 이 코드로 실패시키고 콜백 팝업과 통합의 `last_error` 로 알린다([OAuth 연결과 토큰 갱신](CLE-INT-OAUTH.md#에러-매핑)). 발행처는 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 에도 있다 |
 | `OAUTH_CONFIG_MISSING` | 500 | 서버 OAuth 설정(예: Cafe24 Public 환경 변수) 없음 |
 | `OAUTH_PREVIEW_INVALID` · `OAUTH_PREVIEW_EXPIRED` · `OAUTH_PREVIEW_MISMATCH` | 400 | 미리보기 토큰이 없거나 남의 것 · 10분 경과 · 서비스 유형 불일치 |
 | `OAUTH_TARGET_MISMATCH` | 400 | `new` 가 아닌 모드(통합 재인증·추가 권한 요청)의 `oauth/begin` 본문이 대상 통합(`integrationId`)과 맞지 않는다. 서비스가 대상 통합의 서비스 유형과 다르거나 Cafe24 상점 식별자·앱 유형이 대상 통합의 `credentials.mall_id`·`credentials.app_type` 과 다르다. state 를 만들지 않는다([OAuth 연결과 토큰 갱신](CLE-INT-OAUTH.md#oauthbegin-요청과-응답)). `:id/reauthorize`·`:id/request-scopes` 는 행의 값을 넘기므로 이 코드를 내지 않는다 |

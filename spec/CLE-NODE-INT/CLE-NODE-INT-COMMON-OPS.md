@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON-OPS"
 title: "통합 노드 공통 — 통합 operation 실행 층"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
-content_hash: "294eab4fffc26fdcbce6601c70809c32f28c9e3a64e40d8e7dc557409545c939"
+content_hash: "44880c721c54893329e73fd57a5b31569ef04ee9dbf2ff591606f840d2eda1ea"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "9a460d8251652b13174a9396c2267efd671777f28712cf01849c42755ac742d7"
-etag: "sha256-90ea45edd421403d87a3267a5878b970d9d370613bd5e6d92db958906fce8582"
+mirror_sha256: "8834e27f2817deed82d6a82995804e4b612a7e97065a1451672a58e50ebb2eec"
+etag: "sha256-24efc481edb41ba5a0bcb31e0e6def880f8b237f321bac0b64b6998b0f99992b"
 ---
 > 구현 상태: 구현됨 (1단계 고정 테스트, 2단계 실행 층 · 노드 전환, 3단계 브리지 전환, 4단계 HTTP 전송 경로, 5단계 응답 필드 메타데이터, 6단계 SOP 실행기 연결, 이메일 · 웹훅 대상)
 
@@ -30,20 +30,20 @@ etag: "sha256-90ea45edd421403d87a3267a5878b970d9d370613bd5e6d92db958906fce8582"
 - [HTTP Request 노드](CLE-NODE-HTTP.md)의 전송 경로
 - [Send Email 노드](CLE-NODE-EMAIL.md)의 전송 경로
 
-세부 규칙은 하위 문서 셋이 정한다.
+세부 규칙은 하위 문서 넷이 정한다.
 
 - [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md): 실패 결과의 필드, 시한과 취소, 도구 경로 규칙, 권한 범위 판정, 다시 보내기
 - [dry-run 과 응답 필드](CLE-NODE-INT-COMMON-OPS-DRYRUN.md): dry-run 판정, 응답 필드 메타데이터
 - [이메일 · 웹훅 대상](CLE-NODE-INT-COMMON-OPS-MSG.md): 두 대상의 형식, SMTP 연결 풀과 실패 분류, 웹훅 요청과 서명
+- [MCP 대상](CLE-NODE-INT-COMMON-OPS-MCP.md): 외부 MCP 서버의 도구를 부르는 순서, 인자 대조, 실패 분류
 
 요구사항 번호는 두지 않는다. 노드 출력 · 에러 코드 · 활동 로그 규칙은 지금처럼 각 노드 문서와 [핸들러 계약](CLE-NODE-INT-COMMON-HANDLER.md) · [통합 노드 에러](CLE-NODE-INT-COMMON-ERROR.md)가 정한다. 이 문서는 그 동작을 코드 한 벌로 모으는 구조를 정한다.
 
 범위 밖:
 
 - 다른 통합 노드(Database Query 등)는 6단계 계약을 지금처럼 직접 쓴다.
-- 외부 MCP 서버 도구(`tools/call`)는 이 층을 거치지 않는다. dry-run 에서 늘 모의 응답으로 대신하는 규칙도 그대로다.
+- AI 에이전트가 부르는 외부 MCP 서버 도구(`tools/call`)는 이 층을 거치지 않는다. SOP 실행기만 [MCP 대상](CLE-NODE-INT-COMMON-OPS-MCP.md)으로 부른다. dry-run 에서 늘 모의 응답으로 대신하는 규칙은 두 길이 같다.
 - AI 에이전트가 통합을 일반 도구로 쓰는 일은 따로 정한다(NERV Task `CLE-T-AMS5S2`).
-- SOP 의 남은 바인딩 종류(MCP 등)는 [SOP 에이전트 「범위 밖」](../CLE-SOP/CLE-SOP.md#범위-밖)이 다룬다.
 
 ## 지금 구조
 
@@ -70,11 +70,11 @@ Cafe24 와 MakeShop 마다 노드 핸들러와 브리지가 호출 조립을 따
 
 ### HTTP Request 노드에만 있는 것
 
-4단계 전에는 전송 경로가 `integration/http-request/` 의 `http-request.handler.ts` · `http-credentials.ts` · `http-redirect.ts` 에 한 벌 있었다. 자격 증명 해석 · 리다이렉트 · URL · 헤더 · 본문 조립 · SSRF 차단(`common/utils/ssrf/`) · 시간 한도와 취소 신호 연결이 거기 있었다. 4단계에서 이 일을 `_ops/http-operation.ts` 로 옮기고 `http-credentials.ts` · `http-redirect.ts` 를 `_ops/` 로 옮겼다. 노드 핸들러에는 설정 해석과 출력 조립이 남는다. 동작의 정본은 [HTTP Request 노드 실행](CLE-NODE-HTTP-EXEC.md)이다.
+4단계 전에는 전송 경로가 `integration/http-request/` 의 `http-request.handler.ts` · `http-credentials.ts` · `http-redirect.ts` 에 한 벌 있었다. 4단계에서 이 일을 `_ops/http-operation.ts` 로 옮기고 `http-credentials.ts` · `http-redirect.ts` 를 `_ops/` 로 옮겼다. 노드 핸들러에는 설정 해석과 출력 조립이 남는다. 동작의 정본은 [HTTP Request 노드 실행](CLE-NODE-HTTP-EXEC.md)이다.
 
 ## 층의 경계
 
-호출자 다섯이 실행 층 하나를 부르고 실행 층만 API 클라이언트와 `fetch`, SMTP 전송 라이브러리를 부른다.
+호출자 다섯이 실행 층 하나를 부르고 실행 층만 API 클라이언트와 `fetch`, SMTP 전송 라이브러리를 부른다. MCP 클라이언트는 AI 에이전트의 외부 MCP 경로도 직접 부른다.
 
 실행 층이 맡는 일:
 
@@ -116,7 +116,8 @@ type OpTarget =
       declaredEffect?: 'read' | 'write' }
   | { service: 'http'; request: HttpOpRequest; baseUrlOnly?: boolean;
       declaredEffect?: 'read' | 'write' }
-  | EmailOpTarget | WebhookOpTarget;  // 하위 문서 「이메일 · 웹훅 대상」
+  | EmailOpTarget | WebhookOpTarget  // 하위 문서 「이메일 · 웹훅 대상」
+  | McpOpTarget;  // 하위 문서 「MCP 대상」
 
 interface HttpOpRequest {
   method: string; url: string; query?: Record<string, string>;
@@ -170,7 +171,7 @@ scopeStatus(integration: Integration, service: 'cafe24' | 'makeshop',
 
 - `target` 은 서비스 유형, operation ID(HTTP 는 요청), 평가가 끝난 인자다. `ctx` 는 기록 · 판정 · 중단에 쓰는 맥락이고 `nodeId` 는 서버 경고 로그에만 싣는다.
 - `begin` 은 통합 없이 operation 을 찾고 `api` 와 `effect` 를 정한다. 모르는 operation 은 `*_UNKNOWN_OPERATION` 실패다. `resource` 를 주면 그 resource 안에서만 찾는다.
-- `validate` 는 필수 필드 · 제약 · 페이지 입력을 본다. 필수 필드 · 제약 실패에는 `invalidInput` 을 싣는다. HTTP 는 늘 통과한다.
+- `validate` 는 필수 필드 · 제약 · 페이지 입력을 본다. 필수 필드 · 제약 실패에는 `invalidInput` 을 싣는다. HTTP 는 늘 통과하고 MCP 는 인자를 규격 사본과 대조한다.
 - `attach` 는 유형 · 연결 상태를 본다(`INTEGRATION_TYPE_MISMATCH` · `INTEGRATION_NOT_CONNECTED`). HTTP 는 여기서 자격 증명을 해석하고 완전성도 본다. 노드의 모의 미리보기에 `base_url` 을 이은 URL 이 들어가기 때문이다.
 - `send` 는 자격 증명 완전성 확인, 조립과 외부 호출, 활동 로그를 한다. HTTP 는 통합 없이도 보낸다(인증 `none` · `custom`). 그때는 `attach` 를 부르지 않고 활동 로그도 없다.
 - `HttpOpRequest` 는 평가가 끝난 요청이다. `url` 이 상대 경로면 붙인 통합의 `base_url` 에 잇는다. `headers` 는 통합의 `default_headers` 위, 자격 증명 헤더 아래에 놓인다. `GET` · `HEAD` 에는 본문을 싣지 않는다. `followRedirects` 가 없으면 통합을 붙였을 때만 리다이렉트를 따라간다. HTTP 호출의 `api` 는 `label` 이 없고 `path` 가 query 를 뺀 `host+path` 다.
@@ -247,9 +248,7 @@ flowchart LR
 - **취소 신호.** 브리지 호출 맥락(`ProviderExecCtx`)에 취소 신호를 더하고 실행 층이 그 신호를 클라이언트에 넘긴다. 실행이 취소되면 도구 호출도 요청 한도를 기다리지 않고 끊긴다.
 - **연결 상태 확인.** 브리지도 도구 호출마다 `attach` 로 통합의 연결 상태를 본다. 같은 실행 안에서 앞선 호출의 인증 실패로 통합이 `error` 가 되면 뒤 호출은 보내지 않고 `INTEGRATION_NOT_CONNECTED` 를 낸다. 이 호출은 활동 로그에 한 줄 남는다. 상태는 다시 조회하지 않고 `buildTools` 에서 얻은 통합 객체에서 읽는다. API 클라이언트가 인증 실패를 기록하면서 그 객체의 상태도 `error` 로 바꾸기 때문이다. 그래서 도구를 실행할 때 통합을 다시 조회하지 않는다는 [통합 노드 공통 — 핸들러 실행 계약](CLE-NODE-INT-COMMON-HANDLER.md) 규칙은 그대로다. `buildTools` 는 연결된 통합만 도구로 내놓으므로 첫 호출의 결과는 바뀌지 않는다.
 
-브리지 활동 로그의 기대값은 바뀌지 않는다. 기록 조건을 노드 규칙(`nodeExecutionId` 만 본다)으로 모아도 실제 실행에는 `workflowId` 가 늘 있어 행 수가 같다([MCP 클라이언트 — 에러 처리 「활동 로그」](../CLE-INT/CLE-INT-MCP-ERROR.md#활동-로그)). 실행 층도 기록을 기다린 뒤 결과를 돌려주므로 브리지가 도구 결과를 돌려주는 시점도 같다. 고정 테스트가 성공 · HTTP 실패 · 전송 실패마다 기록이 끝나기 전에는 도구 결과가 나오지 않는지 본다. 브리지의 에러 코드와 도구 결과도 바뀌지 않는다. 실행 층이 브리지 호출에 도구 경로 규칙을 쓰기 때문이다.
-
-브리지의 경로 자리표시자 검사는 3단계에서 실행 층 조립 검사로 바뀐다. 자리표시자 필드는 모두 필수라 `validate` 가 같은 `*_MISSING_FIELDS` 로 먼저 걸러서 결과는 그대로다.
+브리지 활동 로그의 기대값은 바뀌지 않는다. 기록 조건을 노드 규칙(`nodeExecutionId` 만 본다)으로 모아도 실제 실행에는 `workflowId` 가 늘 있어 행 수가 같다([MCP 클라이언트 — 에러 처리 「활동 로그」](../CLE-INT/CLE-INT-MCP-ERROR.md#활동-로그)). 실행 층도 기록을 기다린 뒤 결과를 돌려주므로 브리지가 도구 결과를 돌려주는 시점도 같다. 브리지의 에러 코드와 도구 결과도 바뀌지 않는다. 실행 층이 브리지 호출에 도구 경로 규칙을 쓰기 때문이다.
 
 시한 결과 · `requestSent` · `acquire` 실패 결과 · 429 재전송 끄기는 새 호출자에게만 걸리는 동작이라 기존 호출자의 기대값을 바꾸지 않는다.
 
@@ -364,7 +363,7 @@ Cafe24 · MakeShop 은 자격 증명 완전성을 `send` 에서 보지만 HTTP �
 
 결정일: 2026-12-05
 
-3단계를 반영하기 전 본문이 19,991자로 한도(20,000자)에 닿았다. 실패 결과 · 권한 범위 · 다시 보내기는 [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md)로, dry-run 판정과 응답 필드 메타데이터는 [dry-run 과 응답 필드](CLE-NODE-INT-COMMON-OPS-DRYRUN.md)로 옮겼다. 두 덩어리는 SOP 문서들이 따로 가리킨다. 옮긴 절의 결정 근거도 같은 문서로 옮기고 결정일은 그대로 두었다. 2026-12-25 에 더한 이메일 · 웹훅 대상은 처음부터 [하위 문서](CLE-NODE-INT-COMMON-OPS-MSG.md)에 둔다.
+3단계를 반영하기 전 본문이 19,991자로 한도(20,000자)에 닿았다. 실패 결과 · 권한 범위 · 다시 보내기는 [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md)로, dry-run 판정과 응답 필드 메타데이터는 [dry-run 과 응답 필드](CLE-NODE-INT-COMMON-OPS-DRYRUN.md)로 옮겼다. 두 덩어리는 SOP 문서들이 따로 가리킨다. 옮긴 절의 결정 근거도 같은 문서로 옮기고 결정일은 그대로 두었다. 2026-12-25 에 더한 이메일 · 웹훅 대상은 처음부터 [하위 문서](CLE-NODE-INT-COMMON-OPS-MSG.md)에 둔다. 2026-12-26 에 더한 MCP 대상도 [하위 문서](CLE-NODE-INT-COMMON-OPS-MCP.md)에 둔다.
 
 - 이 문서의 「결과와 에러」 · 「권한 범위」 · 「다시 보내기」 · 「dry-run 판정」 · 「응답 필드 메타데이터」 제목은 요약과 링크로 남긴다. 다른 문서가 이 제목들의 앵커를 가리킨다.
 - 기각한 안: 중복 서술을 걷어내 한 문서에 둔다. 걷어낼 중복이 적어 4~6단계를 반영하면 다시 한도에 닿는다.

@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-OWNER-ERROR"
 title: "SOP 도구 실행기 — 에러 분류 기준"
 type: "design"
-version: 3
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL-OWNER"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL", "CLE-SOP-TOOL-OWNER"]
 area: "CLE-SOP"
-content_hash: "b62013737080aa80e149a8f73dbe6127bf74ab48e0e1bb8bc4d1136ad9f75079"
+content_hash: "659731bf396e3730e62b1a9e7304dcdb3eba4f941753a471f662efb1ba53a36e"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "92b31c379f342d385e81414ec928719bee957a0a06419a8f0bfdd09a5037ef45"
-etag: "sha256-e7bfff8df425f5ff2bac32b7ca7398e14aabb4bac976b54d9f05792801242692"
+mirror_sha256: "a0bf9fb09dd41f76e0168dfeb0a688eb162966be7887a6c22d455441d8e49d4e"
+etag: "sha256-cb5ade65cd4a8ffcd3d01786a021ceb4a10d6bad0cb1e5aac1024d9ec175ee1d"
 ---
 ## 개요
 
@@ -34,15 +34,15 @@ etag: "sha256-e7bfff8df425f5ff2bac32b7ca7398e14aabb4bac976b54d9f05792801242692"
 | `auth` | 연결 · 권한 · 역할 · 바인딩 · 실행기 구성 문제다. 고객이 풀 수 없다 |
 | `unavailable` | 일시 장애다. 요청이 처리되지 않았다고 볼 수 있어 같은 실행 키로 다시 불러도 된다 |
 | `unknown_outcome` | 쓰기 요청이 처리됐는지 모른다 |
-| `output_mismatch` | 2xx 응답이 계약 출력 규격과 맞지 않는다 |
+| `output_mismatch` | 성공 응답이 계약 출력 규격과 맞지 않는다 |
 
 runner 가 분류마다 어떻게 반응하는지는 [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md#실행-6단계)이 정한다.
 
-실행 층 실패 결과는 네 가지를 알린다. `requestSent` 는 요청이 나갔을 수 있는지, `status` 는 상대 서버가 답한 HTTP 상태, `refused` 는 메일 서버의 거절 종류, `timedOut` 은 입력 신호의 시한으로 끊겼는지다([결과와 에러](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#결과와-에러)). 실행기는 아래 순서로 나눈다.
+실행 층 실패 결과는 네 가지를 알린다. `requestSent` 는 요청이 나갔을 수 있는지, `status` 는 상대 서버가 답한 HTTP 상태, `refused` 는 상태 코드로 옮길 수 없는 상대의 거절 종류, `timedOut` 은 입력 신호의 시한으로 끊겼는지다([결과와 에러](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#결과와-에러)). 실행기는 아래 순서로 나눈다.
 
 1. `timedOut` 이 있으면 [시한과 취소](CLE-SOP-TOOL-CALL.md#시한과-취소)의 표로 나눈다.
 2. `status` 가 있으면 아래 「상태 코드가 있는 실패」로 나눈다.
-3. `refused` 가 있으면 아래 「메일 서버의 거절」로 나눈다.
+3. `refused` 가 있으면 아래 「상대의 거절」로 나눈다.
 4. 나머지는 「상태 코드가 없는 실패」로 나눈다.
 
 ### 상태 코드가 있는 실패
@@ -61,9 +61,9 @@ runner 가 분류마다 어떻게 반응하는지는 [확인 · 실행 · 처리
 - 403 에 권한 범위 부족 신호가 있으면 실행 층이 통합 상태를 `insufficient_scope` 로 바꾼다. Cafe24 연결이면 실행기는 이 일이 생기지 않게 보내기 전에 권한 범위를 본다([권한 범위 확인](CLE-SOP-TOOL-SERVICE.md#권한-범위-확인)).
 - 쓰기의 5xx 와 3xx 는 상대가 처리한 뒤 실패를 돌려줬을 수 있다.
 
-### 메일 서버의 거절
+### 상대의 거절
 
-이메일 바인딩에서만 온다. SMTP 응답을 `refused` 로 바꾸는 표는 실행 층의 [실패 분류](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md#실패-분류)에 있다.
+이메일과 MCP 바인딩에서만 온다. `refused` 를 정하는 표는 실행 층의 [이메일 실패 분류](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md#실패-분류)와 [MCP 실패 분류](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MCP.md#실패-분류)에 있다.
 
 | `refused` | 분류 |
 | --- | --- |
@@ -71,7 +71,7 @@ runner 가 분류마다 어떻게 반응하는지는 [확인 · 실행 · 처리
 | `temporary` | `unavailable` |
 | `permanent` | `rejected` |
 
-셋 다 메시지가 접수되지 않았다는 뜻이라 호출 기록은 `not_executed` 다.
+셋 다 상대가 처리하지 않았다는 뜻이라 호출 기록은 `not_executed` 다. MCP 의 `isError` 는 처리했는지 알 수 없어서 `refused` 로 오지 않는다.
 
 ### 상태 코드가 없는 실패
 
@@ -82,17 +82,19 @@ runner 가 분류마다 어떻게 반응하는지는 [확인 · 실행 · 처리
 | 경우 | 읽기 계약 | 보내지 않은 쓰기(`requestSent: false`) |
 | --- | --- | --- |
 | 실행기의 연결 얻기에서 난 실패 | `auth` | `auth` |
-| `*_MISSING_FIELDS` · `*_INVALID_PAGINATION` | `invalid_input` | `invalid_input` |
-| `*_UNKNOWN_OPERATION` | `auth`(`SOP_TOOL_BINDING_INVALID`) | 같음 |
+| `*_MISSING_FIELDS` · `*_INVALID_PAGINATION` · `INVALID_TOOL_ARGUMENTS` | `invalid_input` | `invalid_input` |
+| `*_UNKNOWN_OPERATION` · `MCP_UNKNOWN_TOOL` · `MCP_TOOL_CHANGED` | `auth`(`SOP_TOOL_BINDING_INVALID`) | 같음 |
 | `INTEGRATION_TYPE_MISMATCH` · `INTEGRATION_NOT_CONNECTED` · `INTEGRATION_INCOMPLETE` · `INTEGRATION_AUTH_UNSUPPORTED` · `INTEGRATION_SERVICE_UNAVAILABLE` · `*_INVALID_MALL_ID` · `*_INVALID_SHOP_UID` | `auth` | `auth` |
-| `HTTP_BLOCKED` · `HTTP_ORIGIN_MISMATCH` · `EMAIL_HOST_BLOCKED` | `auth` | `auth` |
-| `*_TRANSPORT_FAILED` · `EMAIL_SEND_FAILED` · `INTEGRATION_CALL_FAILED` · `*_CALL_FAILED` · 분류되지 않은 실패 | `unavailable` | `unavailable` |
+| `HTTP_BLOCKED` · `HTTP_ORIGIN_MISMATCH` · `EMAIL_HOST_BLOCKED` · `MCP_HTTPS_REQUIRED` · `MCP_HOST_BLOCKED` · `MCP_AUTH_FAILED` | `auth` | `auth` |
+| `MCP_TOOL_ERROR` | `rejected`. 바인딩에 `owner.path` 가 있으면 `not_found` | 오지 않는다. 늘 `requestSent: true` 다 |
+| `*_TRANSPORT_FAILED` · `EMAIL_SEND_FAILED` · `INTEGRATION_CALL_FAILED` · `*_CALL_FAILED` · `MCP_CONNECT_FAILED` · `MCP_LIST_FAILED` · `MCP_TIMEOUT` · 분류되지 않은 실패 | `unavailable` | `unavailable` |
 
 - 연결 얻기의 실패는 코드와 무관하게 `auth` 다. 실행 층은 `acquire` 실패를 `requestSent: false` 인 결과로 돌려준다. 실행기가 넘긴 `acquire` 에서 난 실패라서 실행기가 가릴 수 있다. 권한 범위 부족은 코드가 `SOP_TOOL_SCOPE_MISSING` 이다.
 - 코드 뜻은 [공통 에러 코드](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#공통-에러-코드)와 [에러 코드 카탈로그 — 통합 노드](../CLE-API/CLE-API-ERRCODES-INTNODE.md)가 정한다.
 - `HTTP_BLOCKED` 는 대개 연결 `base_url` 이 사설망을 가리키는 구성 문제다. 연결 시점에 막히면 `requestSent: false` 라서 쓰기도 `auth` 다. 리다이렉트 단계에서 막히면 `requestSent: true` 이고 앞 요청이 처리됐을 수 있어서 쓰기는 결과 모름이다.
 - `HTTP_ORIGIN_MISMATCH` 는 이은 URL 이 연결 `base_url` 의 origin 을 벗어났거나 `base_url` 이 없는 구성 문제다. 실행 층이 보내기 전에 막으므로 늘 `requestSent: false` 이고 쓰기도 `auth` 다.
 - `EMAIL_HOST_BLOCKED` 는 통합의 SMTP host 가 사설망을 가리키는 구성 문제다. 늘 연결 전에 막힌다.
+- MCP 바인딩의 실패를 경우마다 적은 표는 [MCP 바인딩 「실패」](CLE-SOP-TOOL-SERVICE-MCP.md#실패)에 있다. 도구를 부르기 전의 연결 · 목록 조회 실패는 `requestSent: false` 다.
 - operation 경로 자리표시자를 채우지 못한 실패는 `INTEGRATION_CALL_FAILED` 로 오고 보내기 전이라 `requestSent: false` 다. 그래서 쓰기도 `unavailable` 이고 기록은 `not_executed` 다. 다시 불러도 풀리지 않지만 runner 재시도 횟수 안에서 끝난다. 바인딩이 operation 경로 값을 채우는지는 승인 검사가 본다.
 - 보내지 않은 쓰기 실패는 상대가 처리하지 않은 것이 확실하다. 그래서 읽기와 같은 분류를 쓰고 호출 기록은 `not_executed` 다.
 

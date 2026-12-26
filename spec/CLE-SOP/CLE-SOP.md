@@ -2,19 +2,19 @@
 id: "CLE-SOP"
 title: "SOP 에이전트"
 type: "area"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-VISION"
 ancestors: ["CLE-VISION"]
 area: null
-content_hash: "5ec471ea403cbc10427c1470e16bffa6c925ab180a6080138746e7830c723005"
+content_hash: "32514b43456075e68bdbb922f5af5156592852917e909aeaf325d52cce8ed874"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "e10fc1fcd78a5a270b4fe7202f24cee02b902035828bcaebe85bc3d1dd23a375"
-etag: "sha256-13c3df7befc0076f8e4e38b8ffa0b948200896721ae2bf316367b372f1331990"
+mirror_sha256: "62fbe7fd490d627d2481be3bd00e700db6eea29869b4ead0564af6189658731f"
+etag: "sha256-49af5efe88b7544f0781d365badc2faec40811150d3af6ec814dba4b030cf51a"
 ---
 ## 개요
 
@@ -67,7 +67,7 @@ SOP 에이전트 영역은 정해 둔 절차대로 고객과 대화하고 업무
 flowchart LR
   subgraph WS[워크스페이스 자원]
     BOOK[절차집<br/>절차 · 개념 · 도구 계약 · 바인딩<br/>승인 버전]
-    INT[Integrations<br/>Cafe24 · MakeShop · HTTP · 이메일 · 웹훅 연결]
+    INT[Integrations<br/>Cafe24 · MakeShop · HTTP · 이메일 · 웹훅 · MCP 연결]
   end
   TRIG[채널 트리거<br/>고객 식별 검증] --> NODE[SOP 에이전트 노드]
   BOOK --> NODE
@@ -75,7 +75,7 @@ flowchart LR
   TURN --> TOOL[SOP 도구 실행기]
   TOOL --> OPS[통합 operation 실행 층]
   INT --> OPS
-  OPS --> EXT[(Cafe24 · MakeShop · 외부 HTTP API<br/>메일 서버 · 웹훅 받는 서버)]
+  OPS --> EXT[(Cafe24 · MakeShop · 외부 HTTP API<br/>메일 서버 · 웹훅 받는 서버 · MCP 서버)]
   TURN --> TRACE[절차 추적 이벤트]
   NODE -->|completed · handoff · user_ended · max_turns · out_of_scope · error| NEXT[다음 노드]
 ```
@@ -100,7 +100,7 @@ flowchart LR
 
 ## 단계와 범위
 
-이 영역의 스펙은 0단계 · 1단계와 2단계 가운데 제품 지표 화면 · 알림 · 보강함 · 시나리오 테스트 · 이메일과 웹훅 바인딩 · 범위 밖 문의 넘기기와 고객 메시지 이어받기를 다룬다. 2단계의 나머지 항목은 [범위 밖](#범위-밖)에 있다.
+이 영역의 스펙은 0단계 · 1단계와 2단계 가운데 제품 지표 화면 · 알림 · 보강함 · 시나리오 테스트 · 이메일 · 웹훅 · MCP 바인딩 · 범위 밖 문의 넘기기와 고객 메시지 이어받기를 다룬다. 2단계의 나머지 항목은 [범위 밖](#범위-밖)에 있다.
 
 | 단계 | 내용 | 완료 기준 |
 | --- | --- | --- |
@@ -110,13 +110,14 @@ flowchart LR
 | 2단계(보강함) | 절차집 상세의 [보강함](CLE-SOP-INBOX.md) 탭과 API. 받지 못한 발화를 개념 공백 · 절차 공백으로 묶어 보이고 최신 승인 버전으로 다시 분류한다 | 이미 쌓인 받지 못한 발화가 옮기는 작업 없이 나온다. 묶음에서 개념을 더해 승인한 뒤 다시 분류하면 그 항목이 「해결」이 된다 |
 | 2단계(시나리오 테스트) | 절차집 상세의 [시나리오](CLE-SOP-SCENARIO.md) 탭과 API. 편집자가 적어 둔 대화를 초안이나 승인 버전으로 돌려 턴마다 기대와 견준다 | 초안으로 돌린 시나리오에서 기대와 다른 턴이 화면에 보인다. 도구는 시나리오에 적은 값만 돌려주고 쇼핑몰 · 메일 서버를 부르지 않는다. 뷰어의 실행 요청과 다른 워크스페이스의 접근은 거절한다 |
 | 2단계(이메일 · 웹훅 바인딩) | 상태를 바꾸는 도구 계약의 [이메일 · 웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md), 노드의 이메일 · 웹훅 연결 칸, 바인딩 편집기의 두 서비스 유형 | 가짜 메일 서버 · HTTP 서버로 한 action 이 한 번만 나간다. 시한을 넘긴 뒤 다시 보내지 않는다. 고객이 적은 주소로는 보내지 않고 사설망 주소는 막는다 |
+| 2단계(MCP 바인딩) | 조회와 상태 변경 도구 계약의 [MCP 바인딩](CLE-SOP-TOOL-SERVICE-MCP.md), 노드의 MCP 연결 칸, 바인딩 편집기에서 도구 규격 가져오기 | 가짜 MCP 서버로 조회 결과가 출력으로 옮겨지고 한 action 이 도구를 한 번만 부른다. 결과를 모르는 쓰기는 다시 보내지 않는다. 규격과 맞지 않는 인자와 바뀐 도구에는 보내지 않는다 |
 | 2단계(범위 밖 문의 넘기기 · 고객 메시지 이어받기) | 노드의 [`out_of_scope` 포트와 이어받기](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md). 둘 다 노드 설정으로 켠다 | 설정을 켜지 않은 노드의 포트와 출력 포트로 나가는 조건은 전과 같다. AI 에이전트의 조건 포트에서 넘어온 고객이 다시 적지 않아도 첫 턴이 돈다. 두 노드를 순환하게 이어도 고객의 새 메시지 없이는 돌지 않는다 |
 
 ### 범위 밖
 
 아래는 2단계의 나머지 항목과 그 뒤 단계다. 따로 스펙을 쓰기 전까지 이 영역의 문서는 아래 기능을 요구사항으로 다루지 않는다.
 
-- 2단계: MCP 바인딩, 지식 저장소 연결
+- 2단계: 지식 저장소 연결
 - 3단계: 규정 문서에서 절차 초안을 만드는 작성 어시스턴트, 하위 워크플로우 바인딩, 사람의 승인 결과를 같은 대화로 되돌리는 방식, 절차집 템플릿 공유
 - Slack · Telegram · Discord 계정과 쇼핑몰 회원의 연결
 - MakeShop 쇼핑몰의 회원 확인과 그 쇼핑몰의 소유자 도구 · 쓰기 도구(주문 조회 · 반품 접수)
@@ -217,7 +218,7 @@ Cafe24 는 첫 적용 대상인 Cafe24 쇼핑몰의 주문 조회와 취소 · �
 
 MakeShop 은 서버가 검증할 수 있는 회원 확인 경로가 없다. MakeShop 클라이언트의 429 재전송도 끄지 않는다. 그래서 1단계에서는 소유자 확인이 필요 없는 읽기 도구에만 쓴다.
 
-HTTP 는 운영자가 자기 API 를 붙이는 길로 남긴다. HTTP 에는 응답 규격이 없어서 작성자가 붙인 응답 예시로 출력 매핑을 확인한다. MCP 는 응답이 정형이 아니라서 출력 매핑 규칙을 정한 뒤 2단계에 연다.
+HTTP 는 운영자가 자기 API 를 붙이는 길로 남긴다. HTTP 에는 응답 규격이 없어서 작성자가 붙인 응답 예시로 출력 매핑을 확인한다. MCP 는 응답이 정형이 아니라서 출력 매핑 규칙을 정한 뒤 2단계에 열기로 했다. 그 규칙은 2026-12-26 에 [MCP 바인딩](CLE-SOP-TOOL-SERVICE-MCP.md#응답)으로 정했다.
 
 처음(2026-12-03)에는 HTTP 로 자체 사이트 쇼핑몰의 API 를 붙이고 Cafe24 · MakeShop 은 소유자 확인이 필요 없는 도구에만 쓰기로 했다. 2026-12-04 에 첫 적용 대상을 Cafe24 로 되돌리면서 Cafe24 의 1단계 범위를 넓혔다.
 

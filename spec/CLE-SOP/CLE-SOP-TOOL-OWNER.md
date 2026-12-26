@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-OWNER"
 title: "SOP 도구 실행기 — 역할 · 소유권 · 에러 분류"
 type: "design"
-version: 9
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "ff5bc46ba95a551acaf37fd078b5e69f3235204982845a5d2f82af4d36e1e157"
+content_hash: "e174009addb0c3a2dfddeac49cf3a178dc71613869cae3665ca2189289adb572"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "7a8f023b699fd1346fe0460469d9e199c53a68d0a8db4d2e19839988fa4a933f"
-etag: "sha256-2d29671962c7930ab6d21512eaf72b457092b398e1e08c58a6e2203caa3a109a"
+mirror_sha256: "1c45554332fe01e33ddd91f9bc30765fed12e9c1d0007dfc45934f6f4a33026c"
+etag: "sha256-23d15112a889f2aab9f93e6becddf9782cb440ddbb738cc4fe5b7919b4b5d2a7"
 ---
 ## 개요
 
@@ -104,7 +104,7 @@ principal 필요 확인을 역할 확인보다 먼저 한다. principal 이 없�
 - 연결에 `mallId` 가 비는 것은 연결 행의 `mall_id` 열이 비었을 때다(만료로 비었거나 옛 행). 이때 막는 규칙(fail closed)의 정본은 이 문서다.
 - 연결 ID 로 견주지 않고 쇼핑몰 ID 로 견준다. 같은 쇼핑몰에 연결이 둘일 수 있다.
 - 사전 조회의 조회 계약이 Cafe24 바인딩이면 그 조회 계약도 같은 확인을 한다. 주 계약이 HTTP 바인딩이어도 Cafe24 조회를 보내기 전에 걸린다.
-- HTTP 바인딩은 출처를 확인하지 않는다. MakeShop 바인딩은 소유자 확인과 `$principal.userId` 를 쓸 수 없다([쓸 수 없는 조합](#쓸-수-없는-조합)).
+- HTTP · MCP 바인딩은 출처를 확인하지 않는다. MakeShop 바인딩은 소유자 확인과 `$principal.userId` 를 쓸 수 없다([쓸 수 없는 조합](#쓸-수-없는-조합)).
 - `not_found` 로 답하지 않는다. 출처가 맞지 않는 것은 고객 잘못이 아니라 설정 잘못이다. 고객에게 「주문이 없다」고 답하면 안 된다. `auth` 면 runner 가 바로 처리를 넘기고 운영자는 코드로 원인을 본다.
 - 노드를 저장할 때도 웹채팅 트리거의 회원 ID 출처가 없거나 다른 연결을 가리키면 그래프 경고가 나온다([그래프 경고](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고)). 경고는 저장 · 실행을 막지 않는다. 실행 때는 이 확인이 막는다.
 - 실행기 코드 `SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH` 와 그래프 경고 `sop_agent:member-source-mismatch`([그래프 경고](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고))는 같은 어긋남을 실행 때와 편집 때 본다. 코드는 principal 의 출처를 보고 경고는 트리거의 회원 ID 출처 설정을 본다. 그래서 이름이 다르다.
@@ -116,7 +116,7 @@ principal `userId` 는 HMAC 서명에 넣은 회원 ID 다. 응답의 소유자 
 - Cafe24 는 서드파티 앱 서버가 Cafe24 `member_id` 로 서명한다. 주문 조회의 `order.member_id` 와 주문 목록 행의 `member_id` 는 서명한 `userId` 와 같은 체계로 본다. 첫 쇼핑몰을 연결하기 전에는 실측하지 않은 가정이다.
 - 서드파티 앱이 `member_id` 가 아닌 값(회원 번호 등)을 서명하면 본인 주문도 불일치다. 고객에게는 주문이 없다고 답하게 된다. 남의 주문은 다른 회원의 `member_id` 가 서명한 값과 글자까지 같을 때만 보인다.
 - 서명에는 `Kim01` 을, 응답에는 `kim01` 을 쓰는 것처럼 대소문자나 공백만 달라도 불일치다.
-- HTTP 바인딩으로 붙인 API 는 그 API 쪽이 두 값을 맞춘다. 같은 회원 ID 를 서명과 주문 응답에 함께 쓰거나 응답에 서명용 회원 ID 필드를 더한다. 절차집 작성자는 그 필드를 `owner.path` 로 가리킨다.
+- HTTP 바인딩으로 붙인 API 와 MCP 서버는 그쪽이 두 값을 맞춘다. 같은 회원 ID 를 서명과 주문 응답에 함께 쓰거나 응답에 서명용 회원 ID 필드를 더한다. 절차집 작성자는 그 필드를 `owner.path` 로 가리킨다.
 - 승인 검사는 그 경로가 응답에 있는지만 본다. 값이 서명과 같은 체계인지는 첫 쇼핑몰 연결 때 실제 호출로 확인한다.
 
 ### 단건 응답
@@ -147,12 +147,13 @@ principal `userId` 는 HMAC 서명에 넣은 회원 ID 다. 응답의 소유자 
 | 성공이고 `owner.result` 가 `matched` | 주 계약의 3단계로 간다. 조회 출력은 버린다 |
 | 성공이지만 `owner.result` 가 `matched` 가 아니다(목록 조회에서 행을 뺐거나 빈 목록) | `not_found` |
 | `not_found` | `not_found`. 없는 주문과 남의 주문이 갈리지 않는다 |
+| dry-run 에서 모의 응답으로 대신했다(MCP 조회) | 주 호출도 모의 응답으로 대신할 호출이면 이어 간다. 실제로 나갈 읽기 호출이면 `not_found` |
 | 그 밖의 실패 | 조회 결과의 분류와 코드를 그대로 돌려준다 |
 
 - 조회의 외부 호출은 주 계약 결과의 `calls` 에 `purpose: owner_check` 로 들어간다. 조회의 출력은 결과에 싣지 않는다.
 - 조회 계약의 결과가 `unavailable` 이면 주 계약도 `unavailable` 이다. 아직 호출 기록을 만들지 않았으므로 runner 가 같은 실행 키로 다시 불러도 된다.
 - 깊이는 한 단계다. 조회 계약이 다시 `owner.check` 를 쓰면 `auth`(`SOP_TOOL_BINDING_INVALID`)다.
-- 조회 계약은 읽기 계약이라서 dry-run 에서도 실제로 보낸다.
+- 조회 계약은 읽기 계약이라서 dry-run 에서도 실제로 보낸다. MCP 조회만 모의 응답으로 대신한다([dry-run](CLE-SOP-TOOL-SERVICE-MCP.md#dry-run)). 이때 `owner.result` 는 null 이다. 확인하지 못한 채 실제 응답을 돌려주지 않도록 주 호출이 나가는 경우는 막는다.
 - 조회 계약은 목록 계약(`rows`)이어도 된다. 행이 하나 이상이고 뺀 행이 없을 때만 `matched` 다([목록의 소유권](#목록의-소유권)).
 
 ### 쓸 수 없는 조합
@@ -182,13 +183,14 @@ principal `userId` 는 HMAC 서명에 넣은 회원 ID 다. 응답의 소유자 
 
 ### 없는 대상과 남의 대상
 
-`not_found` 는 아래 셋을 가르지 않는다.
+`not_found` 는 아래 넷을 가르지 않는다.
 
 - 서비스가 404 를 돌려줬다.
 - 소유자가 맞지 않았다.
 - principal 이 없었다.
+- `owner.path` 가 있는 MCP 조회에 도구가 `isError` 로 답했다. 없는 대상을 이렇게 알리는 서버가 많다.
 
-셋 모두 코드는 `SOP_TOOL_NOT_FOUND`, 메시지는 같은 고정 문장이다. `sourceCode` 와 `retryAfterMs` 를 싣지 않는다. 차이는 `owner` 와 `calls` 에만 남는다. runner 는 이 둘을 LLM 입력과 고객 응답 재료에 넣지 않는다([LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID.md#llm-에-넘기는-데이터)).
+넷 모두 코드는 `SOP_TOOL_NOT_FOUND`, 메시지는 같은 고정 문장이다. `sourceCode` 와 `retryAfterMs` 를 싣지 않는다. 차이는 `owner` 와 `calls` 에만 남는다. runner 는 이 둘을 LLM 입력과 고객 응답 재료에 넣지 않는다([LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID.md#llm-에-넘기는-데이터)).
 
 ## 에러 분류
 
@@ -204,36 +206,36 @@ principal `userId` 는 HMAC 서명에 넣은 회원 ID 다. 응답의 소유자 
 
 ### 상태 코드가 없는 실패
 
-메일 서버가 거절한 실패는 거절 종류로 나눈다. 그 밖에 요청을 보낸 쓰기는 `unknown_outcome` 이고 나머지는 코드로 나눈다([상태 코드가 없는 실패](CLE-SOP-TOOL-OWNER-ERROR.md#상태-코드가-없는-실패)).
+상대가 거절했다고 알린 실패(`refused`)는 거절 종류로 나눈다. 그 밖에 요청을 보낸 쓰기는 `unknown_outcome` 이고 나머지는 코드로 나눈다([상태 코드가 없는 실패](CLE-SOP-TOOL-OWNER-ERROR.md#상태-코드가-없는-실패)).
 
 ### 실행기 코드
 
 | 코드 | 분류 | 나는 때 |
 | --- | --- | --- |
-| `SOP_TOOL_NOT_FOUND` | `not_found` | 404, 소유자 불일치, principal 없음, 사전 조회의 `not_found` |
-| `SOP_TOOL_INVALID_INPUT` | `invalid_input` | 입력 규격, 참조 필드 출처, operation 입력, HTTP 자리표시자 값, 이메일 받는 주소의 출처 · 형식과 빈 제목 · 본문, 검색 인자 |
-| `SOP_TOOL_REJECTED` | `rejected` | 그 밖의 4xx, 읽기의 3xx, 메일 서버의 영구 거절 |
+| `SOP_TOOL_NOT_FOUND` | `not_found` | 404, 소유자 불일치, principal 없음, 사전 조회의 `not_found`, `owner.path` 가 있는 읽기의 MCP `isError` |
+| `SOP_TOOL_INVALID_INPUT` | `invalid_input` | 입력 규격, 참조 필드 출처, operation 입력, HTTP 자리표시자 값, 이메일 받는 주소의 출처 · 형식과 빈 제목 · 본문, MCP 규격 사본과 맞지 않는 인자, 검색 인자 |
+| `SOP_TOOL_REJECTED` | `rejected` | 그 밖의 4xx, 읽기의 3xx, 메일 서버의 영구 거절, MCP 의 `-32601` · `-32602`, `owner.path` 가 없는 읽기의 `isError` |
 | `SOP_TOOL_ALREADY_APPLIED` | `rejected` | Cafe24 클레임 생성 전 상태 확인에서 대상 품목이 이미 접수됨([클레임 상태 확인](CLE-SOP-TOOL-SERVICE.md#클레임-상태-확인)) |
-| `SOP_TOOL_AUTH_FAILED` | `auth` | 401 · 403, 연결 얻기 실패, 구성 코드, 읽기와 보내지 않은 쓰기의 `HTTP_BLOCKED`, `HTTP_ORIGIN_MISMATCH`, `EMAIL_HOST_BLOCKED`, 메일 서버의 로그인 거절 |
+| `SOP_TOOL_AUTH_FAILED` | `auth` | 401 · 403, 연결 얻기 실패, 구성 코드, 읽기와 보내지 않은 쓰기의 `HTTP_BLOCKED`, `HTTP_ORIGIN_MISMATCH`, `EMAIL_HOST_BLOCKED`, 메일 서버의 로그인 거절, `MCP_HTTPS_REQUIRED` · `MCP_HOST_BLOCKED` · `MCP_AUTH_FAILED` |
 | `SOP_TOOL_SCOPE_MISSING` | `auth` | Cafe24 권한 범위 부족(1단계 범위). 연결 얻기에서 실행 층 `scopeStatus` 가 `missing` |
 | `SOP_TOOL_ROLE_DENIED` | `auth` | 역할이 겹치지 않음 |
 | `SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH` | `auth` | Cafe24 바인딩의 소유자 확인 · `$principal.userId` 에서 principal 출처가 없거나 연결의 쇼핑몰과 다름, 연결 맵의 `mallId` 가 없음([회원 ID 출처 확인](#회원-id-출처-확인)) |
 | `SOP_TOOL_CONTRACT_NOT_FOUND` | `auth` | 승인 버전이나 계약이 없음 |
 | `SOP_TOOL_NO_CONNECTION` | `auth` | 서비스 유형의 연결이 없음 |
-| `SOP_TOOL_BINDING_INVALID` | `auth` | 바인딩 에러, 쓸 수 없는 조합(1단계 MakeShop 의 소유자 확인 · 쓰기, 읽기 계약의 이메일 · 웹훅 포함), 없는 operation |
+| `SOP_TOOL_BINDING_INVALID` | `auth` | 바인딩 에러, 쓸 수 없는 조합(1단계 MakeShop 의 소유자 확인 · 쓰기, 읽기 계약의 이메일 · 웹훅 포함), 없는 operation, MCP 서버에 없는 도구나 인자를 받지 않게 바뀐 도구 |
 | `SOP_TOOL_CALL_INVALID` | `auth` | 쓰기 계약에 실행 키가 없음 |
 | `SOP_TOOL_SEARCH_NOT_CONFIGURED` | `auth` | 승인 버전에 안내 문서 임베딩이 없거나 그 임베딩 설정을 지금 쓸 수 없음 |
-| `SOP_TOOL_UNAVAILABLE` | `unavailable` | 429, 읽기의 5xx, 읽기와 보내지 않은 쓰기의 상태 코드 없는 전송 실패, 메일 서버의 임시 거절 |
+| `SOP_TOOL_UNAVAILABLE` | `unavailable` | 429, 읽기의 5xx, 읽기와 보내지 않은 쓰기의 상태 코드 없는 전송 실패, 메일 서버의 임시 거절, MCP 연결 · 목록 조회 실패와 끝난 세션 |
 | `SOP_TOOL_TIMEOUT` | `unavailable` | 시한. 요청을 보낸 쓰기 주 호출은 빼고 |
 | `SOP_TOOL_TARGET_BUSY` | `unavailable` | 대상 잠금 |
 | `SOP_TOOL_LEDGER_UNAVAILABLE` | `unavailable` | 호출 기록을 쓰지 못함 |
 | `SOP_TOOL_SEARCH_UNAVAILABLE` | `unavailable` | 검색어 임베딩을 만들지 못함 |
-| `SOP_TOOL_UNKNOWN_OUTCOME` | `unknown_outcome` | 쓰기의 5xx · 3xx, 요청을 보낸 뒤 상태 코드도 거절 표시도 없이 끝난 쓰기(보낸 뒤 시한 포함) |
+| `SOP_TOOL_UNKNOWN_OUTCOME` | `unknown_outcome` | 쓰기의 5xx · 3xx, 요청을 보낸 뒤 상태 코드도 거절 표시도 없이 끝난 쓰기(보낸 뒤 시한과 MCP 의 `isError` 포함) |
 | `SOP_TOOL_ALREADY_STARTED` | `unknown_outcome` | 같은 실행 키의 기록이 시작됨이나 결과 모름 |
-| `SOP_TOOL_OUTPUT_MISMATCH` | `output_mismatch` | 출력 규격 불일치, HTTP 와 출력이 있는 웹훅의 JSON 아닌 응답 |
+| `SOP_TOOL_OUTPUT_MISMATCH` | `output_mismatch` | 출력 규격 불일치, HTTP 와 출력이 있는 웹훅의 JSON 아닌 응답, 크기 한도를 넘은 MCP 응답 |
 
 - 메시지는 코드마다 정한 고정 문장이다. 외부 응답 본문 · 상대 메시지 · 인자 값을 넣지 않는다.
-- `SOP_TOOL_AUTH_FAILED` 는 따로 이름을 둔 `auth` 코드에 들지 않는 `auth` 를 모두 받는다. 인증 실패(401 · 403)뿐 아니라 연결 · 자격 증명 · 구성 문제, 사설망 차단(`HTTP_BLOCKED` · `EMAIL_HOST_BLOCKED`), origin 이탈(`HTTP_ORIGIN_MISMATCH`)도 이 코드다. 원인은 `sourceCode` 로 가른다.
+- `SOP_TOOL_AUTH_FAILED` 는 따로 이름을 둔 `auth` 코드에 들지 않는 `auth` 를 모두 받는다. 인증 실패(401 · 403)뿐 아니라 연결 · 자격 증명 · 구성 문제, 사설망 차단(`HTTP_BLOCKED` · `EMAIL_HOST_BLOCKED` · `MCP_HOST_BLOCKED`), origin 이탈(`HTTP_ORIGIN_MISMATCH`)도 이 코드다. 원인은 `sourceCode` 로 가른다.
 - `sourceCode` 는 분류의 근거가 된 실행 층 코드다. 실행 층을 부르기 전에 끝난 실패, `not_found`, 권한 범위 부족처럼 실행기가 `acquire` 에서 낸 실패에는 없다.
 - 카탈로그 등재는 [§6.27](../CLE-API/CLE-API-ERRCODES-SOP.md#627-sop-도구-실행기)이, 노드 출력과 화면 표기는 [SOP 노드](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#도구-실행기-코드)가 정한다.
 
@@ -255,6 +257,7 @@ principal `userId` 는 HMAC 서명에 넣은 회원 ID 다. 응답의 소유자 
 - 남의 주문번호를 넣어 본 사람이 「있지만 당신 것이 아님」과 「없음」을 가를 수 있으면 남의 주문번호가 맞는지 확인하는 수단이 된다.
 - 코드 · 메시지 · `sourceCode` 를 같게 둔다. 운영자가 원인을 볼 수 있도록 차이는 추적용 필드에만 남긴다.
 - 기각: 소유자 불일치를 `auth` 로 돌려주는 안. runner 반응이 달라 고객에게 보이는 흐름이 갈린다.
+- MCP 에는 404 가 없다. 없는 대상을 `isError` 로 알리는 서버에서 그것만 `rejected` 로 두면 있는 남의 대상(`not_found`)과 갈린다. 그래서 `owner.path` 가 있는 조회의 `isError` 도 `not_found` 다(2026-12-26). 까닭은 [MCP 바인딩 Rationale](CLE-SOP-TOOL-SERVICE-MCP.md#소유자를-확인하는-조회의-iserror-는-없는-대상과-같다)에 있다.
 
 ### 쓰기는 사전 조회로만 소유자를 확인한다
 
@@ -265,6 +268,7 @@ principal `userId` 는 HMAC 서명에 넣은 회원 ID 다. 응답의 소유자 
 - 기각: 쓰기 응답의 `owner.path` 를 허용하고 불일치면 취소를 보내는 안. 취소도 실패할 수 있고 남의 주문에 흔적이 남는다.
 - 기각: 쓰기 요청에 `$principal.userId` 를 실어 쇼핑몰이 대조하게 하는 것만으로 확인을 끝내는 안. 쇼핑몰이 그 값을 무시해도 실행기가 알 수 없다. `$principal.userId` 는 사전 조회와 함께 쓸 수 있다.
 - 사전 조회가 성공해도 `owner.result` 가 `matched` 가 아니면 `not_found` 다(2026-12-10). 목록 조회는 남의 행을 빼고 성공하므로 성공만 보면 남의 대상에 쓰기를 보낼 수 있다.
+- dry-run 에서 사전 조회가 모의 응답으로 끝나고 주 호출도 모의 응답이 될 때는 이어 간다(2026-12-26). `owner.result` 는 null 이다. 외부로 나가는 호출이 없어 남의 대상을 바꾸거나 읽을 수 없다. 주 호출이 실제로 나가면 전처럼 `not_found` 다.
 - `access: owner` 가 아닌 쓰기 계약의 `owner.path` 도 막는다(2026-12-10). 적힌 `owner` 는 확인한다는 규칙만 있으면 쓰기를 보낸 뒤에 대조하게 된다. 남의 주문이면 쓰기가 이미 들어간 뒤에 `not_found` 로 답한다.
 
 ### 목록은 남의 행만 뺀다

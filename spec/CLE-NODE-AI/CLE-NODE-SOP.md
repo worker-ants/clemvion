@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 21
+version: 23
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043", "REQ-SOPNODE-044", "REQ-SOPNODE-045", "REQ-SOPNODE-046", "REQ-SOPNODE-047", "REQ-SOPNODE-048", "REQ-SOPNODE-049"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "9c50f29725ba03cc59bfc236a356481a17694d6be3b7666ce71717052d89fd9a"
+content_hash: "422fdb6bfce6b4967f5f4ca04673401773a27ec49d87b782fa0f371a3df46a88"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "4ef1a22dbd9dcbf099706f1a0941cee4dbcc10e7f6941313d8eda54171f77a09"
-etag: "sha256-15e401c1b257e942a7195d70f4aa9a0ca7802bcd5c3f2188ffaf565b5fb6871b"
+mirror_sha256: "3ae0caf5c54884e71559517e15f62f8df2828c52ceead629d0df9df6feda3dac"
+etag: "sha256-281518117157a58e7571ef736ec7ee05c3821102d04422eb5877973fab17443e"
 ---
 > 구현 상태: 구현됨
 
@@ -67,7 +67,7 @@ flowchart TD
 | 부제 | 「정해 둔 절차대로 응대하고 처리합니다」, 영문 `Handles requests by your approved procedures` |
 | 핸들러 | `ResumableNodeHandler` 를 구현하는 멀티턴 노드. 재개 · 대기 · 채널 · 웹채팅 경로는 [AI 에이전트 노드](CLE-NODE-AGENT.md)와 같은 것을 쓴다 |
 | 포트 | 입력 `in`, 출력 `completed` · `handoff` · `user_ended` · `max_turns` · `error`. 범위 밖 문의 넘기기를 켜면 `out_of_scope` 가 더해진다. 도구 포트는 없다 |
-| dry-run | 노드는 dry-run 에서도 그대로 돈다. 쓰기 호출만 도구 실행기가 모의 응답으로 대신한다([실행 — dry-run](CLE-NODE-SOP-EXEC.md#dry-run)) |
+| dry-run | 노드는 dry-run 에서도 그대로 돈다. 쓰기 호출과 MCP 바인딩 호출은 도구 실행기가 모의 응답으로 대신한다([실행 — dry-run](CLE-NODE-SOP-EXEC.md#dry-run)) |
 
 - 부제와 영문 설명은 노드 설명 사전(`codebase/frontend/src/lib/i18n/backend-labels.ts`, `dict/{ko,en}`)에 함께 올린다.
 - 팔레트의 노드 도움말과 사용자 가이드에 [영역 문서의 질문 네 개](../CLE-SOP/CLE-SOP.md#어느-노드로-시작할까)를 싣는다. 하나라도 「예」면 SOP 에이전트로, 모두 「아니요」면 AI 에이전트로 시작하라고 안내한다.
@@ -103,7 +103,7 @@ flowchart TD
 | `error` | 고정 안내를 대화에 남기고 에러 코드를 싣는다 | `error` 포트 | `error` |
 
 - 대화 종료 명령(`execution.end_conversation`)은 턴 처리를 부르지 않고 `user_ended` 포트로 끝낸다. AI 에이전트 노드와 같다.
-- `out_of_scope` 턴 결과는 `outOfScopePort` 를 켰고 그 포트에 연결선이 있을 때만 나온다. 엔진이 연결 여부를 첫 진입과 재개 때마다 노드에 넘기고 노드는 두 조건을 합쳐 턴 맥락으로 알린다. 하나라도 아니면 턴 처리가 계속 되묻는다. 나가는 조건은 [범위 밖 문의](../CLE-SOP/CLE-SOP-TURN-CASE.md#범위-밖-문의)에, 다음 노드를 잇는 방법은 [범위 밖 문의 넘기기](CLE-NODE-SOP-CARRY.md#범위-밖-문의-넘기기)에 있다.
+- `out_of_scope` 턴 결과는 `outOfScopePort` 를 켰고 그 포트에 연결선이 있을 때만 나온다. 엔진이 연결 여부를 첫 진입, 재개, 마지막 턴 재시도 때마다 노드에 넘기고 노드는 두 조건을 합쳐 턴 맥락으로 알린다. 하나라도 아니면 턴 처리가 계속 되묻는다. 나가는 조건은 [범위 밖 문의](../CLE-SOP/CLE-SOP-TURN-CASE.md#범위-밖-문의)에, 다음 노드를 잇는 방법은 [범위 밖 문의 넘기기](CLE-NODE-SOP-CARRY.md#범위-밖-문의-넘기기)에 있다.
 - 노드가 끝나도 대화 스레드는 이어진다. 다음 노드는 SOP 노드가 남긴 고객 발화와 응답을 같은 대화로 읽는다.
 - 처음 들어올 때의 설정 확인 실패는 `error` 포트로 간다. LLM 장애 같은 재개 턴의 에러도 출력은 `error` 포트 모양이다. 다만 노드 실행과 실행을 `failed` 로 마감하고 다음 노드로 가지 않는다([출력 케이스](CLE-NODE-SOP-OUTPUT.md#출력-케이스)). 도구 호출 실패는 `error` 포트로 가지 않는다. 턴 처리가 다시 묻거나 처리를 넘긴다. 도구 실행기 코드(`SOP_TOOL_*`)는 처리 넘김 출력의 `detail` 과 추적 이벤트에 남는다([실행 — 에러 코드](CLE-NODE-SOP-EXEC.md#에러-코드)).
 
@@ -134,7 +134,7 @@ flowchart TD
 ### 설정과 포트
 
 - REQ-SOPNODE-004 WHEN 노드 설정을 저장하면 THE SYSTEM SHALL 절차집 버전을 고르는 필드 없이 절차집 ID 만 받고 절차집 ID 가 비어 있으면 저장은 받되 노드 경고로 실행을 막는다
-- REQ-SOPNODE-005 WHEN 노드 설정을 저장하면 THE SYSTEM SHALL `connections` 에 `cafe24` · `makeshop` · `http` 키마다 통합 ID 를 하나만 받고 새로 넣거나 바꾼 연결의 서비스 유형이 키와 다르거나 `http` 연결의 통합에 기준 URL 이 없으면 거부한다
+- REQ-SOPNODE-005 WHEN 노드 설정을 저장하면 THE SYSTEM SHALL `connections` 에 `http` · `cafe24` · `makeshop` · `email` · `webhook` · `mcp` 키마다 통합 ID 를 하나만 받고 새로 넣거나 바꾼 연결의 서비스 유형이 키와 다르거나 `http` 연결의 통합에 기준 URL 이 없으면 거부한다
 - REQ-SOPNODE-006 WHEN 노드 설정을 저장하면 THE SYSTEM SHALL 판단용 모델 설정을 받되 비어 있으면 노드를 추가하거나 가져올 때 워크스페이스 기본 모델 설정으로 채우고 응답 작성용 모델 설정이 비어 있으면 응답 작성에도 판단용을 쓴다
 - REQ-SOPNODE-007 WHEN 노드 설정을 저장하면 THE SYSTEM SHALL 턴당 이동 한도 1~50(기본 10), 최대 턴 0~200(기본 30, 0 은 제한 없음), 도구 호출 시한 5~120초(기본 30)의 정수만 받는다
 - REQ-SOPNODE-008 WHEN 노드 설정에 표현식이 있으면 THE SYSTEM SHALL 모델 ID 두 필드에서만 평가하고 절차집 · 연결 · 모델 설정 · 한도 필드는 리터럴로만 받는다
@@ -159,7 +159,7 @@ flowchart TD
 - REQ-SOPNODE-021 WHEN 재개 턴이 재시도할 수 있는 에러로 끝나면 THE SYSTEM SHALL 마지막 고객 입력으로 그 턴을 다시 돌릴 수 있는 `_retryState` 를 남긴다
 - REQ-SOPNODE-022 WHEN 도구 호출이 실패하면 THE SYSTEM SHALL `error` 포트로 보내지 않고 턴 처리가 정한 반응을 따른다
 - REQ-SOPNODE-023 WHEN 턴 처리 중에 실행이 중지되거나 실행 시간 한도 · 안전 종료로 끝나면 THE SYSTEM SHALL 진행 중인 턴을 끊지 않고 LLM 호출 시한과 도구 호출 시한 안에서 끝까지 돌리며 실행이 이미 종결됐으면 그 턴의 저장을 반영하지 않는다
-- REQ-SOPNODE-024 WHEN 실행이 dry-run 이면 THE SYSTEM SHALL dry-run 여부를 턴 맥락에 넣어 읽기 호출은 실제로 부르고 쓰기 호출은 모의 응답으로 대신하게 한다
+- REQ-SOPNODE-024 WHEN 실행이 dry-run 이면 THE SYSTEM SHALL dry-run 여부를 턴 맥락에 넣어 쓰기 호출과 MCP 바인딩 호출은 모의 응답으로 대신하고 그 밖의 읽기 호출은 실제로 부르게 한다
 - REQ-SOPNODE-025 WHEN 턴 처리를 부르면 THE SYSTEM SHALL 노드의 도구 호출 시한을 한도로 넘겨 한 번의 도구 호출이 그 시한을 넘지 않게 한다
 - REQ-SOPNODE-026 WHEN 턴에 고객 입력과 응답이 생기면 THE SYSTEM SHALL 고객 입력은 `ai_user`, 응답은 `ai_assistant` 항목으로 대화 스레드에 쌓는다
 - REQ-SOPNODE-027 WHEN 턴에서 LLM 을 부르면 THE SYSTEM SHALL 사용량을 그 턴을 처리한 노드 실행의 ID 로 `llm_usage_log` 에 남긴다

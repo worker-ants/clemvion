@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행"
 type: "design"
-version: 17
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "6705a51291d4344c5f6ae63a793bc49c78ebb50007f8dc429e45abd245909fb1"
+content_hash: "d99731a1c09ce0fecb2d5410034bbac7cbbdb812e5af71fec88408105c26ccba"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "6c3029f37ff14c836dd745d0760fc91a4c5fddd683f95e2ebc989d2b6c9d55bc"
-etag: "sha256-07c583e92e199b87eb36521f66e31fbcc3f42e71684737df36d988cb96addce9"
+mirror_sha256: "3e6553526fb721c88c7db1b033b1907e2b2c2b149ac7089c485a518ca35ff47d"
+etag: "sha256-8f5e4bbd8d51d7c9e92bbfaf04249bd6f334e8dc8832cdccbf6363b9855fac84"
 ---
 ## 개요
 
@@ -99,7 +99,7 @@ sequenceDiagram
 | `identity` | 엔진이 같은 이름의 필드로 넘긴 실행 입력의 `identity`. 검증 실패의 `reason` 까지 그대로이고 없으면 `null`. runner 는 [`turn_start` 추적](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)에만 싣는다 |
 | `connections` | 노드 설정의 연결 맵. 서비스 유형마다 `{ integrationId, fromExpression: false }` 로 넘긴다. 연결 필드는 리터럴만 받으므로 `fromExpression` 은 늘 false 다. Cafe24 연결에는 연결 행의 평문 `mall_id` 열([통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md))을 `mallId` 로 더한다. 열이 비었으면 `mallId` 를 넣지 않고 실행기가 대조할 때 막는다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)). 매 턴 다시 읽고 자격 증명은 풀지 않는다. 타입은 [SOP 도구 실행기 입력](../CLE-SOP/CLE-SOP-TOOL-IFACE.md#입력)이 정한다 |
 | `limits` | 노드 설정 셋(`maxTransitionsPerTurn` · `maxTurns` · `toolTimeoutSec`)과 서버 설정 여덟(`SOP_MAX_LLM_CALLS_PER_TURN` · `SOP_MAX_LLM_CALLS_PER_SESSION` · `SOP_MAX_REENTRIES` · `SOP_MAX_REASKS` · `SOP_MAX_ACTIVE_CASES` · `SOP_CANDIDATE_CLASSIFY_LIMIT` · `SOP_RELATION_MAX_HOPS` · `SOP_HISTORY_MESSAGES`. [서버 설정의 값](../CLE-SOP/CLE-SOP-TURN-RESIL.md#서버-설정의-값)) |
-| `outOfScopeAllowed` | `outOfScopePort` 설정이 켜져 있고 `out_of_scope` 포트에 연결선이 있으면 true. 연결 여부는 엔진이 첫 진입 · 재개 · 마지막 턴 재시도 때마다 그 턴 뒤에 따라갈 그래프에서 보고 `outOfScopePortConnected` 필드로 넘긴다 |
+| `outOfScopeAllowed` | `outOfScopePort` 설정이 켜져 있고 `out_of_scope` 포트에 연결선이 있으면 true. 연결 여부는 엔진이 첫 진입 · 재개 · 마지막 턴 재시도 때마다 노드가 든 워크플로우의 그래프에서 보고 `outOfScopePortConnected` 필드로 넘긴다. 서브 워크플로우 안의 노드도 같다 |
 | 모델 | 판단용 설정 · 모델, 응답 작성용 설정 · 모델. 응답 작성용이 비면 판단용 |
 
 runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 모듈이 만들어 넘긴다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#모듈-경계)).
@@ -204,7 +204,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 용어는 [용어 사전 — 실행](../CLE-GLOSSARY-EXEC.md)을 따른다.
 
 - 노드는 dry-run 실행에서도 대화를 그대로 진행한다. `variables.__dryRun` 을 턴 맥락의 `dryRun` 으로 넘기기만 한다.
-- 실행기는 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 `dryRun: 'writes'` 로 부른다. 읽기는 실제로 부르고 쓰기는 외부로 보내지 않고 모의 응답을 runner 에 돌려준다([외부 호출 기록](../CLE-SOP/CLE-SOP-TOOL-IFACE.md#외부-호출-기록)). runner 는 그 action 을 요청 건 출력의 `outcome: 'mocked'` 로 남긴다.
+- 실행기는 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 `dryRun: 'writes'` 로 부른다. 읽기는 실제로 부르고 쓰기는 외부로 보내지 않고 모의 응답을 runner 에 돌려준다([외부 호출 기록](../CLE-SOP/CLE-SOP-TOOL-IFACE.md#외부-호출-기록)). MCP 바인딩은 읽기 계약도 모의 응답으로 대신한다([MCP 바인딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MCP.md#dry-run)). runner 는 모의 응답으로 대신한 action 을 요청 건 출력의 `outcome: 'mocked'` 로 남긴다.
 - 모의 응답으로 대신한 호출은 호출 기록과 활동 로그를 남기지 않는다.
 - LLM 은 dry-run 에서도 실제로 부른다. AI 노드와 같다. 그래서 노드는 부수효과 노드 표시(`supportsDryRun`)를 하지 않는다([재실행 — dry-run](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정)).
 - 재실행 창의 안내에서 SOP 노드는 부수효과 노드 수에 들지 않고 MCP 서버를 연결한 AI 에이전트 노드와 같은 줄에서 센다([재실행 화면](../CLE-EXEC/CLE-EXEC-RERUN-UI.md)). 표시가 없다는 이유로 dry-run 재실행을 거절하지 않는다.

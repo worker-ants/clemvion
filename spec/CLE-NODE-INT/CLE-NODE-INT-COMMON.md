@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON"
 title: "통합 노드 공통"
 type: "convention"
-version: 29
+version: 30
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "0525e27e0b3ed3488331e8e3bdc3553bb8402036bcf77df573ba1a3e55a0c455"
+content_hash: "4fbb5dfe19fa5e2010692ba94b4c2539241e451eb5ed8fcd290e654cb1b7d7f4"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-BR5WZN"
 source_paths: ["spec/4-nodes/4-integration/0-common.md", "spec/4-nodes/_product-overview.md", "spec/5-system/4-execution-engine.md"]
-mirror_sha256: "7a80af3cb9a47bcb2e4853ca1bac2f712413b000b620d34db4bac9bfa4c8c7f1"
-etag: "sha256-c734751ad33debb71480e30489b9e30a179e276dde47cca10d3a8f38ae38c0a7"
+mirror_sha256: "dd36d7b5dabb5f66679325606247d1dfe7f7612e63f980f98d69a13076e06f40"
+etag: "sha256-dc28c15cc84daa8a5c1b741e9c89980e1e3e2813ab0810352b61b8b1c76b6279"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/4-integration/0-common.md`, `spec/5-system/4-execution-engine.md` (§10 Integration Handler 계약), `spec/4-nodes/_product-overview.md` (§7 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -29,7 +29,7 @@ etag: "sha256-c734751ad33debb71480e30489b9e30a179e276dde47cca10d3a8f38ae38c0a7"
 - 통합 엔티티와 서비스별 자격 증명 스키마: [서비스별 인증 방식과 자격 증명](../CLE-INT/CLE-INT-AUTH.md), [통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md)
 - 노드 실행 결과가 통합 상태(`connected`·`error` 등)를 바꾸는 범위: [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)
 - 활동 로그의 API 식별 정보를 통합별로 채우는 정책: [통합 데이터와 흐름 「호출 API 식별 채우기 규칙」](../CLE-INT/CLE-INT-DATA.md#호출-api-식별-채우기-규칙). 식별 정보를 저장하라는 요구사항은 [통합 관리](../CLE-INT/CLE-INT-MANAGE.md) 의 «호출 API 식별 정보 저장»(REQ-INTMGMT-022)이다
-- 외부 MCP 서버 통합(`service_type='mcp'`): 워크플로우 노드로 노출되지 않고 AI 에이전트 노드의 `mcpServers` 설정에서만 쓴다. [MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md)와 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)에서 정한다. 즉 통합 엔티티는 이 문서의 노드와 AI 에이전트 MCP 도구 프로바이더, 두 곳에서 쓰인다.
+- 외부 MCP 서버 통합(`service_type='mcp'`): 워크플로우 노드로 노출되지 않는다. AI 에이전트 노드의 `mcpServers` 와 SOP 에이전트 노드의 `connections.mcp` 에서 고른다. [MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md) · [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) · [SOP 에이전트 노드 — 설정과 포트](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md)에서 정한다. 즉 통합 엔티티는 이 문서의 노드, AI 에이전트 MCP 도구 프로바이더, SOP 도구 실행기에서 쓰인다.
 - 노드 출력 다섯 필드의 일반 규약: [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md). 노드 핸들러 일반 계약: [노드 핸들러 계약](../CLE-EXEC/CLE-EXEC-HANDLER.md)
 
 ## 규칙
@@ -162,7 +162,7 @@ etag: "sha256-c734751ad33debb71480e30489b9e30a179e276dde47cca10d3a8f38ae38c0a7"
 |-----------|-----------|----------|
 | [통합 노드 공통 — 핸들러 실행 계약](CLE-NODE-INT-COMMON-HANDLER.md) | 6단계 계약, `IntegrationsService` API(`getForExecution` 의 `use` 인자, `logUsage`), `IntegrationHandlerBase`, 호출 순서, 서비스 미주입과 워크스페이스 누락 | 없음(따르는 외부 요구사항: REQ-INTMGMT-053 · REQ-INTMGMT-055 · REQ-INTMGMT-059, REQ-EXPR-008, «매 호출 활동 로그» 범위의 REQ-CAFENODE-031 · REQ-DBQ-027 · REQ-EMAIL-024 · REQ-HTTP-029 · REQ-MKSNODE-029) |
 | [통합 노드 공통 — 에러 코드와 사설망 차단](CLE-NODE-INT-COMMON-ERROR.md) | 공통 에러 코드, 통합을 얻기 전 실패의 기록 규칙, 노드별 코드 색인, 사설망 차단 | 없음(따르는 외부 요구사항: REQ-INTMGMT-052 · REQ-INTMGMT-053 · REQ-INTMGMT-062) |
-| [통합 노드 공통 — 통합 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md) | Cafe24 · MakeShop 노드, AI 에이전트 브리지, SOP 도구 실행기, HTTP Request 노드, Send Email 노드가 함께 쓰는 통합 호출 층의 경계 · 인터페이스 · 옮기는 순서. 하위 문서: [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md) · [dry-run 과 응답 필드](CLE-NODE-INT-COMMON-OPS-DRYRUN.md) · [이메일 · 웹훅 대상](CLE-NODE-INT-COMMON-OPS-MSG.md) | 없음 |
+| [통합 노드 공통 — 통합 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md) | Cafe24 · MakeShop 노드, AI 에이전트 브리지, SOP 도구 실행기, HTTP Request 노드, Send Email 노드가 함께 쓰는 통합 호출 층의 경계 · 인터페이스 · 옮기는 순서. 하위 문서: [결과와 에러](CLE-NODE-INT-COMMON-OPS-RESULT.md) · [dry-run 과 응답 필드](CLE-NODE-INT-COMMON-OPS-DRYRUN.md) · [이메일 · 웹훅 대상](CLE-NODE-INT-COMMON-OPS-MSG.md) · [MCP 대상](CLE-NODE-INT-COMMON-OPS-MCP.md) | 없음 |
 
 ## 구현 위치
 

@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT"
 title: "SOP 에이전트 노드 — 출력과 절차 추적"
 type: "design"
-version: 9
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "680f79e6f27be5d4d3ec3895e25358580d0fa9b79a1ee76888fe1d18e632dbf2"
+content_hash: "425039679ae88d313a0a27a453f284fddd63f0f7afff020be73ac5a818a210d2"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "b4c54b4683988b292e70945e6b10554883c4937352b937608a517c951a5ae55c"
-etag: "sha256-2f9ab7046bc82e2633cfd809af9f28ec10e8e59724b888fd8f661bee1e91071a"
+mirror_sha256: "3a34521f0c9f9c336f8852762b3ae4edaeda99d179d7ec4c56fa6eefbb0d3cb5"
+etag: "sha256-2e2a4b4415fdf1103f1c0cde42ce95b4676e91e453699aef0546252c26d45ded"
 ---
 ## 개요
 
@@ -34,7 +34,7 @@ etag: "sha256-2f9ab7046bc82e2633cfd809af9f28ec10e8e59724b888fd8f661bee1e91071a"
 | 고객 종료 | `ended`, `user_ended` 포트 | `result` | `user_ended` |
 | 최대 턴 | `ended`, `max_turns` 포트 | `result` | `max_turns` |
 | 범위 밖 문의 | `ended`, `out_of_scope` 포트 | `result`(`customerMessage` 채움) | `out_of_scope` |
-| 에러 | `ended`, `error` 포트 | `error` · `result` | `error` |
+| 에러 | `ended`, `error` 포트 | `error` · `result` | `error`. 첫 진입 확인 실패면 없음 |
 | 취소 | 출력 없음. 노드 실행이 `cancelled` | 없음 | 없음 |
 | 재개 정리 | 노드 출력 없음. 엔진이 노드 실행을 `failed` 로 정리한다 | 없음 | 없음 |
 
@@ -53,7 +53,7 @@ etag: "sha256-2f9ab7046bc82e2633cfd809af9f28ec10e8e59724b888fd8f661bee1e91071a"
 | --- | --- | --- |
 | `config.procedureBookId` | string | 절차집 ID |
 | `config.procedureBookName?` | string | 설정하지 않으면 캔버스 요약이 절차집 ID 를 보인다 |
-| `config.connections?` | object | 서비스 유형마다 고른 통합 ID(`http` · `cafe24` · `makeshop`). 설정하지 않으면 연결이 없는 것과 같다 |
+| `config.connections?` | object | 서비스 유형마다 고른 통합 ID(`http` · `cafe24` · `makeshop` · `email` · `webhook` · `mcp`). 설정하지 않으면 연결이 없는 것과 같다 |
 | `config.llmConfigId` | string | 판단용 모델 설정 |
 | `config.model?` | string | 설정하지 않으면 모델 설정의 기본 모델과 같다 |
 | `config.replyLlmConfigId?` | string | 설정하지 않으면 판단용 설정과 같다 |

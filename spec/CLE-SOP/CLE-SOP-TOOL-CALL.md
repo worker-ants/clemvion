@@ -2,25 +2,25 @@
 id: "CLE-SOP-TOOL-CALL"
 title: "SOP 도구 실행기 — 외부 호출 · 중복 실행 방지"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "8dcc329a6863bf695af00f1bfec29203b9f6432441740ef312813dc44d93012f"
+content_hash: "5835bab1915dd4f2380f671c8c0382ac7e27293a3902f372cad93a8a4aa11ed6"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "30c9d4d92cc8916964d27c5903c14ae1fab68a6ea3340a0115857075eca4a9a2"
-etag: "sha256-54c1d45a7353059f58c99f38e0323f262257f329b43a12c33599f0e0ebc54c76"
+mirror_sha256: "a25d8ceb147522d53891bdd3d59b2424ba5715a282854ab958af57854d2168ec"
+etag: "sha256-294f9f558c3372e26d9a19e34ea474c6e3e5896fc70e36e6125fdf3ecc947ca9"
 ---
 ## 개요
 
 [SOP 도구 실행기](CLE-SOP-TOOL.md#실행-7단계)의 5단계를 정한다. 실행 층에 무엇을 넘기는지, 쓰기 호출을 남기는 테이블 `sop_tool_call` 의 모양, 시한과 취소를 어떻게 다루는지, 활동 로그가 어디에 남는지다. 쓰기 호출이 두 번 나가지 않게 하는 규칙은 [중복 실행 방지](CLE-SOP-TOOL-CALL-DEDUP.md)로 나눠 두었다. 이 문서가 맡는 요구사항은 부모 문서의 [하위 문서](CLE-SOP-TOOL.md#하위-문서) 절에 있다.
 
-1단계 소유자 도구는 Cafe24 의 주문 조회와 취소 · 반품 · 교환 요청 API 를 부른다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)). Cafe24 · MakeShop 의 취소 · 교환 · 반품 API 에는 멱등 키가 없다([회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)). 운영자가 HTTP · 웹훅 바인딩으로 붙이는 API 와 메일 서버에도 멱등 키 규격이 없다. 실행기가 `Idempotency-Key` 헤더를 실어도 상대가 그 헤더로 중복을 거른다고 기대할 수 없다. 같은 요청이 두 번 가면 반품이 두 번 접수된다. 그래서 중복 방지는 서비스 유형과 무관한 일반 규칙으로 실행기와 runner 가 맡는다.
+1단계 소유자 도구는 Cafe24 의 주문 조회와 취소 · 반품 · 교환 요청 API 를 부른다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)). Cafe24 · MakeShop 의 취소 · 교환 · 반품 API 에는 멱등 키가 없다([회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)). 운영자가 HTTP · 웹훅 바인딩으로 붙이는 API 와 메일 서버, MCP 에도 멱등 키 규격이 없다. 실행기가 `Idempotency-Key` 헤더를 실어도 상대가 그 헤더로 중복을 거른다고 기대할 수 없다. 같은 요청이 두 번 가면 반품이 두 번 접수된다. 그래서 중복 방지는 서비스 유형과 무관한 일반 규칙으로 실행기와 runner 가 맡는다.
 
 ## 5단계 실행 층 호출
 
@@ -30,7 +30,7 @@ etag: "sha256-54c1d45a7353059f58c99f38e0323f262257f329b43a12c33599f0e0ebc54c76"
 
 | 값 | 넣는 것 |
 | --- | --- |
-| 대상 | 서비스 유형, operation(HTTP 면 메서드 · 경로 · 질의 · 본문 · 헤더, 이메일이면 받는 주소 · 제목 · 본문 · `Message-ID`, 웹훅이면 본문 · `Idempotency-Key`), 3단계에서 만든 입력 |
+| 대상 | 서비스 유형, operation(HTTP 면 메서드 · 경로 · 질의 · 본문 · 헤더, 이메일이면 받는 주소 · 제목 · 본문 · `Message-ID`, 웹훅이면 본문 · `Idempotency-Key`, MCP 면 도구 이름 · 인자 · 규격 사본), 3단계에서 만든 입력 |
 | 선언한 부수효과(`declaredEffect`) | 계약 `type` 이 `read` 가 아니면 `'write'` |
 | `ctx.rateLimitRetry`(429 재전송 끄기 옵션) | Cafe24 바인딩 쓰기 계약의 주 호출이면 `'off'` 다. 그 밖에는 기본값 `'on'` 이다([다시 보내기](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#다시-보내기)). 아래 「Cafe24 쓰기의 429」 |
 | `ctx.dryRun` | dry-run 실행이면 `'writes'`, 아니면 `'off'` |
@@ -40,7 +40,7 @@ etag: "sha256-54c1d45a7353059f58c99f38e0323f262257f329b43a12c33599f0e0ebc54c76"
 
 - `ctx.timeoutMs` 는 넘기지 않는다. 요청 하나의 시한은 실행 층 기본값을 쓴다. 실행기 호출 전체의 시한은 입력 신호가 정한다.
 - 실행 층 결과가 응답이면 6단계로, 모의로 대신했으면 [모의 응답](CLE-SOP-TOOL-STEPS.md#모의-응답)으로, 실패면 [에러 분류](CLE-SOP-TOOL-OWNER-ERROR.md#에러-분류)로 간다. 연결 얻기 실패도 실패 결과로 온다([결과와 에러](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#결과와-에러)).
-- 실패 결과의 `requestSent` 는 실행 층이 요청을 API 클라이언트나 `fetch`, 메일 서버에 넘겼는지다. `status` 는 상대 서버가 답한 HTTP 상태이고 `refused` 는 메일 서버의 거절이다. 실행기는 이 셋으로 쓰기 실패를 나눈다. 나가지 않음(`requestSent: false`), 서버가 답함(`status` 나 `refused` 있음), 결과 모름(`requestSent: true` 이고 둘 다 없음)이다.
+- 실패 결과의 `requestSent` 는 실행 층이 요청을 API 클라이언트나 `fetch`, 메일 서버에 넘겼는지다. MCP 는 연결과 목록 조회를 세지 않고 도구 호출을 넘겼는지만 본다. `status` 는 상대 서버가 답한 HTTP 상태이고 `refused` 는 상태 코드로 옮길 수 없는 상대의 거절이다. 메일 서버와 MCP 서버의 거절이 여기에 든다. 실행기는 이 셋으로 쓰기 실패를 나눈다. 나가지 않음(`requestSent: false`), 서버가 답함(`status` 나 `refused` 있음), 결과 모름(`requestSent: true` 이고 둘 다 없음)이다.
 - 실행기는 실패한 호출을 다시 보내지 않는다. 재시도는 runner 가 절차의 `failure.retries` 로 정한다([실행](CLE-SOP-TURN-HITL.md#실행-6단계)). runner 재시도는 같은 실행 키를 쓰므로 호출 기록이 쓰기의 중복을 막는다.
 - 실행 층의 `run` 도 쓰기 호출을 스스로 다시 보내지 않는다. 401 에 토큰을 갱신하고 한 번 다시 보내는 것처럼 상대가 처리하지 않은 것이 확실한 재전송만 예외다([다시 보내기](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#다시-보내기)). 호출 기록은 실행 층 안의 재전송을 막지 못하므로 이 규칙에 기댄다.
 
@@ -165,7 +165,7 @@ runner 는 도구 호출 시한(노드 설정, 기본 30초)으로 실행기 입
 | 주 호출, `requestSent: true` | 읽기는 `unavailable`(`SOP_TOOL_TIMEOUT`), 쓰기는 `unknown_outcome`(`SOP_TOOL_UNKNOWN_OUTCOME`) | `unknown` |
 
 - 실행기 자기 단계에서는 신호가 끊겼는지와 중단 이유를 실행기가 직접 본다. 실행 층 호출 중이면 실행 층 결과의 `timedOut` 을 본다.
-- `timedOut` 이 있는 실패는 상태 코드 · 실행 층 코드보다 먼저 이 표로 나눈다. `sourceCode` 에는 실행 층 코드(`*_TRANSPORT_FAILED`)를 싣는다.
+- `timedOut` 이 있는 실패는 상태 코드 · 실행 층 코드보다 먼저 이 표로 나눈다. `sourceCode` 에는 실행 층 코드(`*_TRANSPORT_FAILED`, MCP 는 `MCP_TIMEOUT`)를 싣는다.
 - 요청을 보낸 뒤 끊긴 쓰기는 상대가 처리했는지 모른다. 그래서 결과 모름이다.
 - 요청을 보내기 전에 끊긴 쓰기는 처리되지 않은 것이 확실하다. 그래서 `not_executed` 로 끝맺고 대상 잠금도 바로 풀린다. runner 가 같은 실행 키로 다시 부르면 다시 보낸다.
 - 중단 이유가 `TimeoutError` 가 아니면 실행기는 결과를 만들지 않고 받은 예외를 다시 던진다. 기록은 [보낸 뒤](CLE-SOP-TOOL-CALL-DEDUP.md#보낸-뒤) 표의 마지막 줄대로 둔다. 노드 실행과 실행을 `cancelled` 와 `failed` 가운데 어느 쪽으로 끝낼지는 엔진이 중단 이유로 가른다([취소 에러 분류](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 18 · 19 · 23).
@@ -185,7 +185,7 @@ runner 는 도구 호출 시한(노드 설정, 기본 30초)으로 실행기 입
 | 경우 | 까닭 |
 | --- | --- |
 | 1 ~ 4단계에서 끝난 호출, 실행 키 확인 · 기록 · 잠금에서 끝난 호출 | 실행 층을 부르지 않았다 |
-| 실행 층의 입력 검사(`*_MISSING_FIELDS` 등)에서 끝난 호출 | 실행 층이 통합을 받기 전이다 |
+| 실행 층의 입력 검사(`*_MISSING_FIELDS`, MCP 규격 사본 대조 등)에서 끝난 호출 | 실행 층이 통합을 받기 전이다 |
 | 연결 얻기에서 실패한 호출. 권한 범위 부족도 여기에 든다 | 실행 층은 통합을 받은 뒤에만 쓴다 |
 | 모의 응답으로 대신한 호출 | 보내지 않았다 |
 | 요청을 보내기 전에 시한으로 끊긴 호출 | 실행 층은 보내기 전 시한을 남기지 않는다 |

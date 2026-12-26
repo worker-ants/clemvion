@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK"
 title: "절차집 — 승인 검증"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "8dc9e2cacbcc1291745a58a4398161275a8a9dfd395d356f7edeb2c79c9d6fed"
+content_hash: "c54db5dc1d8ef4c430c380dbf136804655b8da8d92e4cb8b1f5454e93fc89d6e"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "e98701f0df613017b766a55dd4e5356eabd3565dda0f280fa6e4d1268cbfdf56"
-etag: "sha256-4becd158902948fd66cb76025cd37209bd938b2ec781b19192362845f08f5474"
+mirror_sha256: "bb3491ae0ebfc0b31fcaa3f98102d89c1da033a9a98a452f3e888f063fa4fba4"
+etag: "sha256-0e06112678fcbf49b52a28c743ced8d175eeddff0c0858a518a480f79582ccb4"
 ---
 ## 개요
 
@@ -101,11 +101,11 @@ etag: "sha256-4becd158902948fd66cb76025cd37209bd938b2ec781b19192362845f08f5474"
 | `binding-missing` | `returns: data` 계약에 바인딩이 없다 |
 | `binding-not-allowed` | `returns: guides` 계약에 바인딩이 있다 |
 | `binding-unknown-operation` | Cafe24 · MakeShop `operation` 이 메타데이터에 없다 |
-| `binding-unknown-field` | `params` 키가 그 operation 의 입력 필드에 없다 |
-| `binding-field-kind-mismatch` | `params` 값의 모양이 operation 입력의 필드 종류와 맞지 않는다. 스칼라 입력에 JSON 배열 · 객체를 적었거나 배열 · 객체 입력에 단일 값 식을 적었다 |
-| `binding-missing-required` | operation 의 필수 입력 · 경로 입력(`location: path`) · 조건부 필수 입력(한 개 이상 · 전부 아니면 없음)을 매핑하지 않았다. 경로 입력을 선택 계약 입력(`optional: true`)으로 매핑한 것과 이메일의 제목 · 본문을 선택 계약 입력으로 매핑한 것도 걸린다 |
-| `binding-side-effect` | `read` 계약이 부수효과가 있는 호출에 바인딩됐다. Cafe24 · MakeShop 은 operation 의 `effect` 가 `write` 일 때, HTTP 는 메서드가 `GET` · `HEAD` 가 아닐 때, 이메일 · 웹훅은 늘 걸린다 |
-| `binding-bad-expression` | `$` 로 시작하는 값이 `$input.<필드>` · `$principal.userId` 가 아니고 `$$` 로 시작하지도 않는다. 배열 · 객체 입력과 HTTP · 웹훅 본문은 잎 값마다 본다 |
+| `binding-unknown-field` | `params` 키가 그 operation 의 입력 필드에 없다. MCP 는 규격 사본이 `additionalProperties: false` 이고 `properties` 에 없는 인자를 적었을 때 걸린다 |
+| `binding-field-kind-mismatch` | `params` 값의 모양이 operation 입력의 필드 종류와 맞지 않는다. 스칼라 입력에 JSON 배열 · 객체를 적었거나 배열 · 객체 입력에 단일 값 식을 적었다. MCP 는 아래 「MCP」대로 값의 종류와 선택지를 본다 |
+| `binding-missing-required` | operation 의 필수 입력 · 경로 입력(`location: path`) · 조건부 필수 입력(한 개 이상 · 전부 아니면 없음)을 매핑하지 않았다. 경로 입력을 선택 계약 입력(`optional: true`)으로 매핑한 것과 이메일의 제목 · 본문을 선택 계약 입력으로 매핑한 것도 걸린다. MCP 는 규격 사본의 `required` 인자를 매핑하지 않았거나 선택 계약 입력으로 매핑했을 때 걸린다 |
+| `binding-side-effect` | `read` 계약이 부수효과가 있는 호출에 바인딩됐다. Cafe24 · MakeShop 은 operation 의 `effect` 가 `write` 일 때, HTTP 는 메서드가 `GET` · `HEAD` 가 아닐 때, 이메일 · 웹훅은 늘 걸린다. MCP 는 걸리지 않고 경고를 낸다 |
+| `binding-bad-expression` | `$` 로 시작하는 값이 `$input.<필드>` · `$principal.userId` 가 아니고 `$$` 로 시작하지도 않는다. 배열 · 객체 입력과 HTTP · 웹훅 본문, MCP 인자는 잎 값마다 본다 |
 | `binding-unknown-input` | `$input.<필드>` 의 필드가 계약 입력에 없다 |
 | `binding-output-unmapped` | 계약 `output` · `rows` 의 필수 필드를 매핑하지 않았다 |
 | `binding-output-unknown` | 매핑한 필드가 계약 `output` · `rows` 에 없다 |
@@ -116,8 +116,9 @@ etag: "sha256-4becd158902948fd66cb76025cd37209bd938b2ec781b19192362845f08f5474"
 | `binding-write-service` | 1단계. MakeShop 바인딩이 상태를 바꾸는 계약에 쓰였거나 operation 의 `effect` 가 `write` 다. 실행 때는 도구 실행기가 같은 조합을 `auth` 로 막는다([SOP 도구 실행기](CLE-SOP-TOOL.md)) |
 | `binding-http-path` | HTTP `path` 가 `/` 로 시작하지 않거나 스킴 · 호스트 · 쿼리 문자열 · `..` 을 담았다. 자리표시자와 `params.path` 가 어긋난다. `GET` · `HEAD` 에 `params.body` 가 있다 |
 | `binding-email-recipient` | 이메일의 고정 받는 주소가 주소 형식이 아니거나 숫자 · 불리언이다. `$principal.userId` 를 받는 주소로 썼거나 `$input` 이 `number` · `boolean` 종류의 입력을 가리킨다 |
-| `binding-http-no-example` | HTTP 바인딩이나 `output` · `rows` 가 있는 웹훅 바인딩에 `responseExample` 이 없다 |
-| `binding-path-not-in-example` | HTTP · 웹훅 바인딩의 `output` · `rows` · `owner.path` 경로가 `responseExample` 에 없다. 이메일은 정해진 응답 모양에서 찾는다. `rows` 가 있으면 `rows.fields` 와 `owner.path` 는 예시 목록의 항목에서 찾는다 |
+| `binding-mcp-schema` | MCP 바인딩에 `inputSchema` 가 없거나 최상위 `type` 이 `object` 가 아니거나 크기가 32KB 를 넘는다 |
+| `binding-http-no-example` | HTTP 바인딩이나 `output` · `rows` 가 있는 웹훅 바인딩, `output` · `rows` · `owner.path` 가 있는 MCP 바인딩에 `responseExample` 이 없다 |
+| `binding-path-not-in-example` | HTTP · 웹훅 · MCP 바인딩의 `output` · `rows` · `owner.path` 경로가 `responseExample` 에 없다. 이메일은 정해진 응답 모양에서 찾는다. `rows` 가 있으면 `rows.fields` 와 `owner.path` 는 예시 목록의 항목에서 찾는다 |
 
 ### 경고
 
@@ -126,6 +127,7 @@ etag: "sha256-4becd158902948fd66cb76025cd37209bd938b2ec781b19192362845f08f5474"
 | `binding-write-no-side-effect` | 상태를 바꾸는 계약이 부수효과가 없는 operation 이나 HTTP `GET` · `HEAD` 에 바인딩됐다 |
 | `binding-path-unverified` | Cafe24 · MakeShop operation 에 응답 필드 목록(`responseFields`)이 없거나 출력 · 행 · `owner.path` 경로가 그 목록에 없다 |
 | `binding-restricted-operation` | operation 이 별도 승인이 필요한 권한 범위에 속한다. 연결에 그 승인이 없으면 실행 때 실패한다 |
+| `binding-mcp-read-unverified` | `read` 계약이 MCP 도구에 바인딩됐다. 도구가 조회만 하는지 확인할 수 없고 dry-run 에서는 모의 응답으로 대신한다 |
 
 ### Cafe24 와 MakeShop
 
@@ -149,9 +151,20 @@ Cafe24 · MakeShop 바인딩의 배열 · 객체 종류 입력은 JSON 값으로
 - 이메일의 응답 모양은 `{ messageId, accepted, rejected }` 하나다. `accepted[0]` 처럼 목록 안을 가리키는 경로도 쓸 수 있다.
 - 웹훅에 출력이 없으면 `responseExample` 이 있어도 보지 않는다.
 
+### MCP
+
+서버를 부르지 않고 바인딩에 적은 규격 사본(`inputSchema`)으로 본다([MCP](CLE-SOP-BOOK-SCHEMA-BINDING.md#mcp)).
+
+- `binding-mcp-schema` 가 있으면 `binding-unknown-field` · `binding-field-kind-mismatch` · `binding-missing-required` 는 보지 않는다. 견줄 규격이 없기 때문이다.
+- 값의 종류는 리터럴이면 적힌 값의 종류, `$input` 이면 계약 입력의 `kind`, `$principal.userId` 면 문자열이다. `string` · `text` · `enum` 입력은 문자열이다. 이 종류가 인자의 `type` 에 없으면 `binding-field-kind-mismatch` 다. 실행기가 종류를 바꾸지 않아서 그대로 두면 실행 때마다 실패한다.
+- 인자에 `enum` 이 있으면 리터럴과 `enum` 입력의 `values` 가 모두 그 안에 있어야 한다. 아니면 같은 코드다.
+- `type` 이 없거나 `$ref` · `anyOf` · `oneOf` · `allOf` 로 적은 인자는 종류와 선택지를 보지 않는다. JSON 값의 안쪽 필드도 보지 않는다. 읽는 항목은 실행 층의 [인자 대조](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MCP.md#인자-대조)와 같고 함수도 함께 쓴다.
+- `responseExample` 은 도구 결과에서 고른 뿌리의 예시다. 응답에서 읽는 것이 없으면 있어도 보지 않는다.
+- 사본이 서버의 지금 규격과 같은지는 보지 않는다. 편집자가 「가져오기」로 확인하고 실행 때 실행 층이 다시 본다.
+
 ### 부수효과 판정
 
-부수효과는 [공통 실행 층 「dry-run 판정」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-DRYRUN.md#dry-run-판정)의 `effect` 규칙 1 · 2 로 정한다. Cafe24 · MakeShop 은 operation 메타데이터의 `effect` 가 `write` 면 부수효과가 있다. 메서드가 `GET` 이 아닌 operation, 상태를 바꾸는 `GET` 예외, MakeShop 의 읽기 의도 `POST` 가 여기에 든다. 메타데이터의 권한 종류(`scopeType`)는 보지 않는다. HTTP 는 `GET` · `HEAD` 만 부수효과가 없다. 이메일 · 웹훅은 늘 부수효과가 있다.
+부수효과는 [공통 실행 층 「dry-run 판정」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-DRYRUN.md#dry-run-판정)의 `effect` 규칙 1 · 2 로 정한다. Cafe24 · MakeShop 은 operation 메타데이터의 `effect` 가 `write` 면 부수효과가 있다. 메서드가 `GET` 이 아닌 operation, 상태를 바꾸는 `GET` 예외, MakeShop 의 읽기 의도 `POST` 가 여기에 든다. 메타데이터의 권한 종류(`scopeType`)는 보지 않는다. HTTP 는 `GET` · `HEAD` 만 부수효과가 없다. 이메일 · 웹훅은 늘 부수효과가 있다. MCP 는 규칙 5 때문에 dry-run 에서 늘 모의 응답이지만 읽기 계약에 쓰는 것을 막지 않는다.
 
 HTTP 바인딩으로 붙이는 조회 API 는 `GET` 이어야 한다. `POST` 로 조회하는 API 는 읽기 계약으로 묶지 못한다(`binding-side-effect`).
 
@@ -171,6 +184,8 @@ HTTP 바인딩으로 붙이는 조회 API 는 `GET` 이어야 한다. `POST` 로
 - `codebase/backend/src/modules/sop/book/procedure-book-check-binding-operation.ts` Cafe24 · MakeShop 바인딩 검사
 - `codebase/backend/src/modules/sop/book/procedure-book-check-binding-http.ts` HTTP 바인딩 검사
 - `codebase/backend/src/modules/sop/book/procedure-book-check-binding-notify.ts` 이메일 · 웹훅 바인딩 검사
+- `codebase/backend/src/modules/sop/book/procedure-book-check-binding-mcp.ts` MCP 바인딩 검사
+- `codebase/backend/src/modules/mcp/mcp-input-schema.ts` 도구 규격 읽기와 인자 대조(실행 층과 함께 쓴다)
 - `codebase/backend/src/modules/sop/book/email-recipient.ts` 받는 주소 형식 검사
 - `codebase/backend/src/modules/sop/book/procedure-book-check-binding-owner.ts` 소유자 확인 검사
 - `codebase/backend/src/modules/sop/book/procedure-book-binding-operations.ts` 검사가 보는 operation 메타데이터 인터페이스
@@ -210,6 +225,16 @@ HTTP 바인딩으로 붙이는 조회 API 는 `GET` 이어야 한다. `POST` 로
 - `scopeType` 은 OAuth 권한 범위의 분류다. 같은 읽기 권한 안에도 상태를 바꾸는 호출이 있어 부수효과의 기준이 되지 못한다.
 - 기각: 메타데이터 `scopeType` 으로 판정하는 안. 위 이유로 받지 않는다.
 - 기각: HTTP 읽기 계약의 `GET` 아닌 메서드를 경고로 두는 안. 이 문서의 앞 초안이 그렇게 적었다. 위 둘째 이유로 받지 않는다.
+- 2026-12-26: MCP 읽기 계약은 이 결정의 예외다. 아래 「MCP 읽기 계약은 경고로 둔다」에 까닭을 적었다.
+
+### MCP 읽기 계약은 경고로 둔다
+
+결정일: 2026-12-26
+
+- 이메일 · 웹훅은 늘 상태를 바꾸고 HTTP 는 메서드로 가른다. MCP 도구에는 믿을 수 있는 표시가 없다. 서버가 알리는 `readOnlyHint` 는 힌트일 뿐이다.
+- 오류로 막으면 조회 도구를 하나도 쓰지 못한다. 그래서 조회만 하는 도구인지 작성자가 확인하게 경고한다.
+- 대가: 작성자가 쓰기 도구를 읽기 계약에 이으면 실제 실행에서 확인 카드와 호출 기록 없이 나간다. dry-run 에서는 읽기 계약도 모의 응답이라 나가지 않는다([dry-run 에서는 읽기 계약도 부르지 않는다](CLE-SOP-TOOL-SERVICE-MCP.md#dry-run-에서는-읽기-계약도-부르지-않는다)).
+- 기각: `readOnlyHint` 가 있는 도구만 통과시키는 안. 힌트가 틀려도 막지 못하고 힌트를 적지 않는 서버의 조회 도구는 쓰지 못한다.
 
 ### Cafe24 · MakeShop 경로는 경고로 둔다
 

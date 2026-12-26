@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-POLY-EN"
 title: "용어 사전 — 다의어 구분(영문 · 코드 표기)"
 type: "convention"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY-POLY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY", "CLE-GLOSSARY-POLY"]
 area: null
-content_hash: "ad2f0652eec2ca70faebd22017f6208dcece26f0134390e1f530d669900e6b8f"
+content_hash: "09c907a6ddff47ad58e87a462b5e4b3e3d2a4ac7237b5a2755566fb02bb9650e"
 read_as: "approved_fallback"
-task: "CLE-T-WK8116"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "d91a604246d00ac48d7e339c06098620a646167ecd4a4d725a3e993a523c8673"
-etag: "sha256-71c05fb9dcd6d359f6bc61b7e77d7bcca95c5460b1299457b4dc29386db80abc"
+mirror_sha256: "a9706bd47ffaeddc8dfdd9ad5a2a066793833481551aa46c21dee2501097b2a1"
+etag: "sha256-217aa3f0b94b03019f1a8a02d889b247274766ec393f63fb30e0a60915baf60e"
 ---
 ## 개요
 
@@ -85,6 +85,9 @@ etag: "sha256-71c05fb9dcd6d359f6bc61b7e77d7bcca95c5460b1299457b4dc29386db80abc"
 | operation | Transform 의 처리 단계 | 변환 연산 |
 | `interactionType` | 입력 대기 노드가 받는 입력 종류 | 대기 표면 |
 | `interactionType` | 사용자가 실제로 한 행동 | 사용자 행동 기록 |
+| MCP | Streamable HTTP 로 연결하는 바깥 서버. `service_type` 이 `mcp` 인 통합 하나가 서버 하나다. AI 에이전트 노드와 SOP 도구 실행기가 쓴다 | 외부 MCP 서버 |
+| MCP | Cafe24 · MakeShop 통합을 MCP 도구와 같은 모양으로 AI 에이전트 노드에 보여 주는 프로세스 안 연결 | 내부 MCP 브리지 |
+| MCP | 절차집 도구 계약이 외부 MCP 서버의 도구 하나를 부르게 하는 바인딩(`service: mcp`). 도구는 작성자가 고르고 LLM 은 계약의 인자만 채운다 | MCP 바인딩 |
 
 ## Rationale
 
@@ -113,3 +116,9 @@ NERV Task `CLE-T-GNTWP9` 가 더했다.
 
 - 「scope」: EIA 요청 컨텍스트의 `scope` 행을 더했다. 이 값은 [External Interaction API 「내부 신뢰 호출」](CLE-IX/CLE-EIA.md#내부-신뢰-호출) 이 정한다. 구분 표기는 [용어 사전 — 외부 상호작용과 채널](CLE-GLOSSARY-IX.md) 의 표준 용어 「내부 신뢰 호출」 과 맞췄다.
 - 「provider」: 채팅 채널 메신저 행에 단독 「프로바이더」 를 쓰는 조건을 적었다. [용어 사전 — 외부 상호작용과 채널](CLE-GLOSSARY-IX.md) 의 「채널 프로바이더」 행과 같은 조건이다. 조건 없이 단독으로 쓰면 다른 provider 뜻과 섞인다.
+
+### 「MCP」 행을 더했다
+
+결정일: 2026-12-26
+
+절차집의 도구 계약이 MCP 서버의 도구를 부르게 되면서(NERV Task `CLE-T-BR5WZN`) AI 에이전트 노드의 MCP 서버 연결과 섞이기 쉬워졌다. 부르는 형식은 [SOP 도구 실행기 — MCP 바인딩](CLE-SOP/CLE-SOP-TOOL-SERVICE-MCP.md) 이 정한다.

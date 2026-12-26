@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "14ca1437d741125068a5de317b31ce0b28b991d7eb103b810cfebf0d948e5754"
+content_hash: "9754ec9d6e890378999d9cd7c98b6e0ae9fc0b7a7d75105aef71b935eaccb46b"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "23307aa3882732a5a848eb5afdbc9b1e22ae5b46a5a61326761c45ca80e9121c"
-etag: "sha256-0747370910543df62f4e07dc0148b1dd58f7a201ae40757796739b4690acc556"
+mirror_sha256: "8818e655e25504d10566781d80a0affbfd6e6f8aceae004544eb85457e94d326"
+etag: "sha256-7bc3cadae628761a16ddda33f765612d6b64dbed51824e2e1d18e674a4ba138b"
 ---
 ## 개요
 
@@ -90,7 +90,7 @@ etag: "sha256-0747370910543df62f4e07dc0148b1dd58f7a201ae40757796739b4690acc556"
 | 간선 | edge, 화면 문구 `Edge` · `Delete edge` | 절차집 「그래프」 탭에서 그래프 노드 둘을 잇는 선. 절차의 `next` · `extends` 나 클래스의 `parent` 같은 정의의 필드 값 하나에 해당한다. 영문 화면 문구는 워크플로우의 「연결선」 과 같은 Edge 지만 다른 말이다. | 연결선(이 뜻으로), 엣지 | [절차집 화면과 API — 절차 그래프](CLE-SOP/CLE-SOP-BOOK-UI-GRAPH.md) |
 | 관계 간선 | `ontology.edges`, 화면 문구 `Relation edge` | 개념 체계의 관계 하나로 두 항목을 잇는 `ontology.edges` 항목과 그것을 그린 간선. Graph RAG 의 Relation 과 다르다. 정의 형식 · 승인 검증 문서와 「개념 체계」 폼은 「간선」 으로 줄여 쓴다. | 없음 | [절차집 — 정의 형식](CLE-SOP/CLE-SOP-BOOK-SCHEMA.md) |
 | 도구 계약 | tool contract | 절차가 부르는 도구의 입력 · 출력 규격, 접근 권한, 부수효과 종류를 정한 것. | 없음 | [절차집](CLE-SOP/CLE-SOP-BOOK.md) |
-| 바인딩 | binding, `binding` | 도구 계약을 Cafe24 · MakeShop operation 이나 HTTP 요청에 잇는 구현. | 없음 | [절차집](CLE-SOP/CLE-SOP-BOOK.md) |
+| 바인딩 | binding, `binding` | 도구 계약을 Cafe24 · MakeShop operation, HTTP 요청, 이메일, 웹훅, 외부 MCP 서버의 도구 가운데 하나에 잇는 구현. | 없음 | [절차집](CLE-SOP/CLE-SOP-BOOK.md) |
 | 승인 검증 | approval check | 절차집을 승인하기 전에 도는 검사. 찾은 문제를 「오류」 · 「경고」 등급으로 나눈다(등급 이름은 화면 표기). | 없음 | [승인 검증](CLE-SOP/CLE-SOP-BOOK-CHECK.md) |
 | 승인 버전 | approved version, `vN` | 승인 검증을 통과해 저장한 절차집의 불변 정의. 워크플로우 버전과 따로 움직인다. | 스냅샷(이 뜻으로) | [절차집](CLE-SOP/CLE-SOP-BOOK.md) |
 | 요청 건 | case, `case` | SOP 에이전트에서 고객이 요청한 일 하나. 한 메시지에 요청이 여럿이면 요청 건도 여럿이다. 대화 스레드와 다르다. | 스레드(이 뜻으로), thread(본문) | [SOP 턴 처리](CLE-SOP/CLE-SOP-TURN.md) |
@@ -106,7 +106,7 @@ etag: "sha256-0747370910543df62f4e07dc0148b1dd58f7a201ae40757796739b4690acc556"
 | 시나리오 | scenario, `sop_scenario` | 절차집 편집자가 고객 · 턴 · 도구 값 · 기대를 적어 두고 화면에서 돌리는 대화. SOP 골든셋의 대본과 다르다. | 테스트 케이스 | [SOP 시나리오 테스트](CLE-SOP/CLE-SOP-SCENARIO.md) |
 | 시나리오 실행 | scenario run, `sop_scenario_run` | 시나리오를 하나 이상 골라 한 번에 돌린 것. 워크플로우 실행과 다르다. | 없음 | [SOP 시나리오 테스트](CLE-SOP/CLE-SOP-SCENARIO.md#시나리오-실행) |
 | 도구 값 | tool value | 시나리오에서 도구 계약이 불렸을 때 돌려줄 결과. 성공 값이거나 실패 종류다. | 모의 결과, 목 응답 | [SOP 시나리오 테스트](CLE-SOP/CLE-SOP-SCENARIO.md#도구-값) |
-| SOP 도구 실행기 | SOP tool executor | SOP 턴 처리가 도구 계약을 부를 때 쓰는 백엔드 서비스. 승인 버전의 바인딩대로 Cafe24 · MakeShop operation 이나 HTTP 요청을 부른다. 노드가 아니다. SOP 에이전트 영역 문서는 처음에 정의한 뒤 「실행기」 로 줄여 쓸 수 있다. | 없음 | [SOP 도구 실행기](CLE-SOP/CLE-SOP-TOOL.md) |
+| SOP 도구 실행기 | SOP tool executor | SOP 턴 처리가 도구 계약을 부를 때 쓰는 백엔드 서비스. 승인 버전의 바인딩대로 Cafe24 · MakeShop operation, HTTP 요청, 외부 MCP 서버의 도구를 부르거나 이메일 · 웹훅을 보낸다. 노드가 아니다. SOP 에이전트 영역 문서는 처음에 정의한 뒤 「실행기」 로 줄여 쓸 수 있다. | 없음 | [SOP 도구 실행기](CLE-SOP/CLE-SOP-TOOL.md) |
 | 호출 기록 | `sop_tool_call` | SOP 도구 실행기가 쓰기 호출을 보내기 전에 남기고 결과에 따라 끝맺는 기록. 같은 쓰기를 두 번 보내지 않게 하고 앞서 받은 결과를 다시 돌려줄 때 쓴다. LLM 호출 기록(`meta.turnDebug`), 통합의 활동 로그(`IntegrationUsageLog`), 실행기 결과의 외부 호출 기록(`calls`)과 다르다. SOP 에이전트를 다루지 않는 문서에서는 `sop_tool_call` 을 함께 적는다. | 장부(이 뜻으로) | [SOP 도구 실행기 — 외부 호출 · 중복 실행 방지](CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call) |
 | 실행 키 | action key, `actionKey` | 쓰기 action 하나를 가리키는 값. runner 가 만들어 SOP 도구 실행기에 넘기고 실행기는 이 값으로 호출 기록을 찾아 같은 쓰기를 두 번 보내지 않는다. 대상 잠금에 쓰는 대상 키(`targetKey`)와 다르다. action 정의의 `idempotencyKey` 는 대상 키를 정한다. | 멱등 키(이 뜻으로) | [SOP 도구 실행기 — 중복 실행 방지](CLE-SOP/CLE-SOP-TOOL-CALL-DEDUP.md#실행-키와-대상-키) |
 | 대상 잠금 | target lock, `target_key` | 서로 다른 쓰기 action 이 같은 대상을 겹쳐 바꾸지 않게 SOP 도구 실행기가 정한 시간 동안 뒤 호출을 막는 규칙. 대상은 대상 키(`targetKey`)로 가린다. | 없음 | [SOP 도구 실행기 — 중복 실행 방지](CLE-SOP/CLE-SOP-TOOL-CALL-DEDUP.md#대상-잠금) |

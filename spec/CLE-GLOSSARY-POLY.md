@@ -2,23 +2,23 @@
 id: "CLE-GLOSSARY-POLY"
 title: "용어 사전 — 다의어 구분"
 type: "convention"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "01ced09be60a92a2c5e6dc1053f18a98a51f4c0984d67c485ef7851daf1196b0"
+content_hash: "619f6b6ae97cd4aaac3ff87b14483aec0ff0a50692d2cc204b3591a1e6178c3b"
 read_as: "approved_fallback"
-task: "CLE-T-SQXE4V"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "d7d2c9bb83b1e95dd9c1f79c561d974f2e0a7be013dbecb03c1699dde682bccf"
-etag: "sha256-16b839ec06238462a7ae32c44567659637ee1873373835d542984e662bb7e9ec"
+mirror_sha256: "ecdebf3bda44b8a1c1abd2e01db97ac06678cdbac2408f200c72e5d4d8864818"
+etag: "sha256-15058361243fbf11f68fdd5264cc2c1103fe8c32098c8d9613c008c0e61b96eb"
 ---
 ## 개요
 
-[용어 사전](CLE-GLOSSARY.md) 의 「다의어 구분」이다. 여러 영역에서 같은 말이 다른 뜻으로 쓰이는 경우의 구분 표기다. 영역별 용어 문서의 표준 용어와 함께 쓴다. 영문이나 코드 표기로 시작하는 단어는 [용어 사전 — 다의어 구분(영문 · 코드 표기)](CLE-GLOSSARY-POLY-EN.md) 에 있다. `exponential` · source · replay · `resumed` · scope · entity · rerank · `error` · OAuth state · turn · budget · display-only · snapshot · `/docs` · provider · operation · `interactionType` 이다.
+[용어 사전](CLE-GLOSSARY.md) 의 「다의어 구분」이다. 여러 영역에서 같은 말이 다른 뜻으로 쓰이는 경우의 구분 표기다. 영역별 용어 문서의 표준 용어와 함께 쓴다. 영문이나 코드 표기로 시작하는 단어는 [용어 사전 — 다의어 구분(영문 · 코드 표기)](CLE-GLOSSARY-POLY-EN.md) 에 있다. 그 문서의 단어는 `exponential` · source · replay · `resumed` · scope · entity · rerank · `error` · OAuth state · turn · budget · display-only · snapshot · `/docs` · provider · operation · `interactionType` · MCP 다.
 
 ## 다의어 구분
 

@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-SCHEMA"
 title: "절차집 — 정의 형식"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "3cbc9ee875157cff695f37ecf8b32c96e1bca1652ba380b236fd1ff107df2d8f"
+content_hash: "12a83bff241f94fe0f0dadff4deae7e01a953e02fcecbd89b88366e92f18a85a"
 read_as: "approved_fallback"
-task: "CLE-T-TN63F5"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "dd17dbbfbc2ac56c039811d1236a48326107d30db8383f6b75f84538ba121d69"
-etag: "sha256-8838948b592a3cd07e19ad7b98f72f676ec9220f365af451d671f0312d9e77a1"
+mirror_sha256: "2418403f7e2161b75dc2e529700cb1a3b20030dbac96d95770965fac9ce8970d"
+etag: "sha256-610bfbc1f15b64492c6564973b86befd033df8ae367c1726e2aaa02335d59ae2"
 ---
 ## 개요
 
@@ -30,7 +30,7 @@ etag: "sha256-8838948b592a3cd07e19ad7b98f72f676ec9220f365af451d671f0312d9e77a1"
 | 문서 | 다루는 것 | 자세히 적는 요구사항 |
 | --- | --- | --- |
 | 이 문서 | 최상위 구조, 공통 규칙, 개념 체계, 절차, 도구 계약, 안내 문서, 가져오기와 내보내기 | 정의 구조 에러, 가져오기, 내보내기, 「해당 없음」 개념 |
-| [바인딩](CLE-SOP-BOOK-SCHEMA-BINDING.md) | 도구 계약의 `binding`. 공통 필드, 값 식, 배열 · 객체 입력, 응답 경로, 소유자 확인, Cafe24 · MakeShop, HTTP, 예시 | 배열 · 객체 입력 |
+| [바인딩](CLE-SOP-BOOK-SCHEMA-BINDING.md) | 도구 계약의 `binding`. 공통 필드, 값 식, 배열 · 객체 입력, 응답 경로, 소유자 확인, 서비스별 필드(Cafe24 · MakeShop, HTTP, 이메일, 웹훅, MCP), 예시 | 배열 · 객체 입력 |
 
 요구사항 번호는 [절차집 「하위 문서」](CLE-SOP-BOOK.md#하위-문서)에 있다.
 
@@ -250,7 +250,7 @@ guides: []
 
 ### 배열 · 객체 입력
 
-Cafe24 · MakeShop 의 배열 · 객체 종류 입력을 적는 법은 [바인딩 「배열 · 객체 입력」](CLE-SOP-BOOK-SCHEMA-BINDING.md#배열--객체-입력)에 있다.
+Cafe24 · MakeShop 과 MCP 의 배열 · 객체 종류 입력을 적는 법은 [바인딩 「배열 · 객체 입력」](CLE-SOP-BOOK-SCHEMA-BINDING.md#배열--객체-입력)에 있다.
 
 ### 응답 경로
 
