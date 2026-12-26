@@ -1392,8 +1392,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           graph,
           (type) => GRAPH_WARNING_RULES_BY_TYPE[type],
         ),
-        // §2.2/§2.3 warn-not-block — 분기 노드 없는 순환(탈출 불가 무한루프) 경고.
-        // per-type 규칙과 달리 그래프 전체 1회 평가라 별도 함수.
+        // 정상 경로로 빠져나갈 수 없는 순환의 경고(CLE-WF-EDGE 「순환은 경고만 하고
+        // 막지 않는다」). per-type 규칙과 달리 그래프 전체를 한 번에 봐서 별도 함수다.
         ...evaluateGraphCycleWarnings(graph),
       ];
       const hasError = results.some((r) => r.severity === "error");

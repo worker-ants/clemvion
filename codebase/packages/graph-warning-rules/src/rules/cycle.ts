@@ -1,121 +1,155 @@
+import { hasExit } from '../node-routing';
 import {
+  GraphRuleEdge,
   GraphRuleGraph,
+  GraphRuleNode,
   GraphWarningRuleResult,
 } from '../types';
 
 /**
- * `graph:unescapable-cycle` — 분기 노드 없는 순환(=탈출 불가 무한 루프) 경고.
+ * `graph:unescapable-cycle` — 정상 경로로 빠져나갈 수 없는 순환에 붙이는 경고.
  *
- * 실행 엔진은 **분기 노드(Switch/If-Else 등)의 포트 라우팅**으로만 순환을 탈출할 수 있다
- * (spec/5-system/4-execution-engine.md §2.1: "_selectedPort 를 출력하지 않는 일반 노드
- * (pass-through)에 back-edge 를 연결하면 탈출 불가능한 무한 루프"). 따라서 back-edge 의
- * source 가 라우팅 노드가 **아니면** 그 순환은 정적으로 탈출 불가로 판정하고 경고한다.
+ * 엔진은 분기 노드의 포트 선택으로 빠져나가는 순환(재시도 · 폴링)을 지원하므로 캔버스는 순환을 막지 않고
+ * 위험한 순환만 배지로 알린다. 출구의 뜻, 경고를 붙이는 노드, 예외는 CLE-WF-EDGE 「순환은 경고만 하고
+ * 막지 않는다」 가 정한다.
  *
- * 이는 **차단이 아니라 경고**다 (severity 'warning') — 엔진은 분기 노드 back-edge 순환을
- * 정식 지원(재시도·폴링)하므로 캔버스는 사이클 생성을 막지 않고, 위험한 순환만 배지로
- * 드러낸다 (spec/3-workflow-editor/2-edge.md §2.2/§2.3, warn-not-block 결정 2026-07-07).
- *
- * @remarks 라우팅 판정은 런타임 `_selectedPort` 의 **정적 근사**다 — 아래 타입 집합은
- * 조건/케이스 기반으로 출력 포트를 선택하는(=`output.port` 를 설정하는) 노드들로,
- * spec/5-system/4-execution-engine.md §5.3 의 "조건 분기 노드" 정의와 **동일해야 한다**
- * (`if-else`, `switch`, `text-classifier`, `http-request`, `ai-agent`). 이 SoT 에 있는
- * 타입을 빠뜨리면 실제로는 탈출 가능한 순환에 false-positive 경고(over-warn)가 발생한다
- * (예: http_request 의 success/error 포트 back-edge). 새 조건 분기 노드 타입이 §5.3 에
- * 추가되면 본 집합도 함께 갱신한다. advisory 경고라 근사의 부정확성은 치명적이지 않다.
+ * @remarks 실행할 때의 포트 선택을 설정만 보고 어림한다. 조건식이 늘 같은 포트를 고르는지는 보지 않는다.
  */
 export const UNESCAPABLE_CYCLE_RULE_ID = 'graph:unescapable-cycle';
 
-/**
- * 런타임에 `_selectedPort` 로 출력 포트를 선택할 수 있는(=순환 탈출 가능) 노드 타입.
- * SoT: spec/5-system/4-execution-engine.md §5.3 조건 분기 노드
- * (`if-else`·`switch`·`text-classifier`·`http-request`·`ai-agent`).
- */
-const BRANCH_NODE_TYPES: ReadonlySet<string> = new Set([
-  'switch',
-  'if_else',
-  'text_classifier',
-  'http_request',
-  'ai_agent',
-]);
+const UNESCAPABLE_CYCLE_MESSAGE =
+  'No node in this cycle can leave it on the normal path, so the loop may never end. Add a node that picks a port (such as If/Else) to the cycle and lead one of its ports out of the cycle.';
 
 /**
- * 컨테이너 반복 구조 엣지는 그래프 사이클이 아니다 (Loop/ForEach/Map 의 body 진입·emit
- * 수집). spec §6.2 / execution-engine §2.2 — 글로벌 DAG 검사에서 제외. backend
- * `shadow-workflow.ts` `CONTAINER_LOOPBACK_PORTS=['emit']` 와 동형: `sourceHandle==='body'`
- * (컨테이너→자식) 또는 `targetHandle==='emit'`(자식→컨테이너) 엣지를 순환 탐지에서 뺀다.
+ * 노드들을 서로 오갈 수 있는 묶음으로 나누고 순환이 있는 묶음만 돌려준다(Kosaraju). 큰 그래프에서
+ * 호출 스택이 넘치지 않게 재귀를 쓰지 않는다.
  */
-function isContainerStructuralEdge(
-  sourceHandle?: string | null,
-  targetHandle?: string | null,
-): boolean {
-  return sourceHandle === 'body' || targetHandle === 'emit';
-}
-
-/**
- * 그래프의 탈출 불가 순환을 탐지해 경고 결과를 반환한다. per-node-type rule 과 달리
- * 그래프 전체를 한 번 순회하는 graph-level 평가라 별도 함수로 노출한다 (backend save +
- * frontend canvas 가 per-type 평가 결과와 합쳐 사용).
- */
-export function evaluateGraphCycleWarnings(
-  graph: GraphRuleGraph,
-): GraphWarningRuleResult[] {
-  const nodeType = new Map<string, string>();
-  for (const n of graph.nodes) nodeType.set(n.id, n.type);
-
-  // 컨테이너 구조 엣지를 제외한 adjacency (순환 탐지용). 각 엣지의 source 를 보존한다.
-  const adjacency = new Map<string, { target: string; source: string }[]>();
-  for (const id of nodeType.keys()) adjacency.set(id, []);
-  for (const e of graph.edges) {
-    if (isContainerStructuralEdge(e.sourceHandle, e.targetHandle)) continue;
-    if (!nodeType.has(e.source) || !nodeType.has(e.target)) continue;
-    adjacency.get(e.source)!.push({ target: e.target, source: e.source });
+function findCycleGroups(
+  ids: ReadonlySet<string>,
+  edges: readonly GraphRuleEdge[],
+): Set<string>[] {
+  const next = new Map<string, string[]>();
+  const prev = new Map<string, string[]>();
+  for (const id of ids) {
+    next.set(id, []);
+    prev.set(id, []);
+  }
+  for (const { source, target } of edges) {
+    if (!ids.has(source) || !ids.has(target)) continue;
+    next.get(source)!.push(target);
+    prev.get(target)!.push(source);
   }
 
-  const WHITE = 0;
-  const GRAY = 1;
-  const BLACK = 2;
-  const color = new Map<string, number>();
-  for (const id of nodeType.keys()) color.set(id, WHITE);
-
-  // DFS 로 back-edge(descendant→ancestor)를 찾는다. back-edge 의 source 가 분기 노드가
-  // 아니면 그 순환은 탈출 불가 — source 노드에 경고를 붙인다.
-  const flagged = new Map<string, GraphWarningRuleResult>();
-
-  for (const start of nodeType.keys()) {
-    if (color.get(start) !== WHITE) continue;
-    const stack: Array<{ nodeId: string; idx: number }> = [
-      { nodeId: start, idx: 0 },
-    ];
-    color.set(start, GRAY);
+  const finished: string[] = [];
+  const seen = new Set<string>();
+  for (const start of ids) {
+    if (seen.has(start)) continue;
+    seen.add(start);
+    const stack = [{ id: start, i: 0 }];
     while (stack.length > 0) {
       const top = stack[stack.length - 1];
-      const out = adjacency.get(top.nodeId) ?? [];
-      if (top.idx >= out.length) {
-        color.set(top.nodeId, BLACK);
+      const target = next.get(top.id)![top.i++];
+      if (target === undefined) {
+        finished.push(top.id);
         stack.pop();
-        continue;
-      }
-      const edge = out[top.idx];
-      top.idx++;
-      const tc = color.get(edge.target);
-      if (tc === GRAY) {
-        // back-edge — 순환. source 가 분기 노드가 아니면 탈출 불가 경고.
-        const srcType = nodeType.get(edge.source) ?? '';
-        if (!BRANCH_NODE_TYPES.has(srcType) && !flagged.has(edge.source)) {
-          flagged.set(edge.source, {
-            ruleId: UNESCAPABLE_CYCLE_RULE_ID,
-            severity: 'warning',
-            nodeId: edge.source,
-            message:
-              'This node feeds a cycle with no branch node to exit it — the loop may run forever. Route the back-edge from a branch node (Switch/If-Else) instead.',
-          });
-        }
-      } else if (tc === WHITE) {
-        color.set(edge.target, GRAY);
-        stack.push({ nodeId: edge.target, idx: 0 });
+      } else if (!seen.has(target)) {
+        seen.add(target);
+        stack.push({ id: target, i: 0 });
       }
     }
   }
 
-  return [...flagged.values()];
+  const groups: Set<string>[] = [];
+  const grouped = new Set<string>();
+  for (const start of finished.reverse()) {
+    if (grouped.has(start)) continue;
+    grouped.add(start);
+    const group = new Set([start]);
+    // 순회하는 동안 더한 노드도 이어서 방문한다.
+    for (const id of group) {
+      for (const source of prev.get(id)!) {
+        if (grouped.has(source)) continue;
+        grouped.add(source);
+        group.add(source);
+      }
+    }
+    if (group.size > 1 || next.get(start)!.includes(start)) groups.push(group);
+  }
+  return groups;
+}
+
+/** 순환 밖에서 연결선이 들어오는 노드. 여럿이거나 없으면 그 가운데 노드 ID 순으로 가장 앞선 노드. */
+function findStart(
+  cycle: ReadonlySet<string>,
+  edges: readonly GraphRuleEdge[],
+): string {
+  const entries = edges
+    .filter((e) => cycle.has(e.target) && !cycle.has(e.source))
+    .map((e) => e.target);
+  return (entries.length > 0 ? entries : [...cycle]).reduce((a, b) =>
+    a < b ? a : b,
+  );
+}
+
+const without = (
+  ids: ReadonlySet<string>,
+  removed: ReadonlySet<string>,
+): Set<string> => new Set([...ids].filter((id) => !removed.has(id)));
+
+/**
+ * 정상 경로로 빠져나갈 수 없는 순환을 찾는다. 노드 유형별 규칙과 달리 그래프 전체를 한 번에 보므로 따로
+ * 내보낸다. 결과는 노드와 연결선을 넘긴 순서에 기대지 않는다.
+ */
+export function evaluateGraphCycleWarnings(
+  graph: GraphRuleGraph,
+): GraphWarningRuleResult[] {
+  const nodes = new Map<string, GraphRuleNode>(
+    graph.nodes.map((n) => [n.id, n]),
+  );
+  // 컨테이너가 본문의 결과를 모으는 `emit` 과 본문으로 들어가는 `body` 는 노드 안의 반복이라 순환에서 뺀다.
+  // `body` 는 본문 안 순환이 시작하는 노드를 찾을 때만 본다.
+  const edgesWithBody = graph.edges.filter(
+    (e) =>
+      nodes.has(e.source) && nodes.has(e.target) && e.targetHandle !== 'emit',
+  );
+  const edges = edgesWithBody.filter((e) => e.sourceHandle !== 'body');
+  const outgoing = new Map<string, GraphRuleEdge[]>();
+  for (const edge of edges) {
+    const list = outgoing.get(edge.source);
+    if (list) list.push(edge);
+    else outgoing.set(edge.source, [edge]);
+  }
+
+  const warned = new Set<string>();
+  const pending = [new Set(nodes.keys())];
+  for (let ids = pending.pop(); ids; ids = pending.pop()) {
+    for (const cycle of findCycleGroups(ids, edges)) {
+      const exits = new Set(
+        [...cycle].filter((id) =>
+          hasExit(nodes.get(id)!, outgoing.get(id) ?? [], cycle),
+        ),
+      );
+      if (exits.size > 0) {
+        // 남은 노드끼리 다시 순환을 이루는지 본다. 바깥 순환의 출구가 안쪽 순환을 가리지 않게 한다.
+        pending.push(without(cycle, exits));
+        continue;
+      }
+      const start = findStart(cycle, edgesWithBody);
+      const sources = new Set(
+        edges
+          .filter((e) => e.target === start && cycle.has(e.source))
+          .map((e) => e.source),
+      );
+      for (const id of sources) warned.add(id);
+      // 경고한 노드를 빼고 남은 순환도 따로 경고한다.
+      pending.push(without(cycle, sources));
+    }
+  }
+
+  return [...warned].sort().map((nodeId) => ({
+    ruleId: UNESCAPABLE_CYCLE_RULE_ID,
+    severity: 'warning',
+    nodeId,
+    message: UNESCAPABLE_CYCLE_MESSAGE,
+  }));
 }

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HANDLER"
 title: "노드 핸들러 계약"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: ["REQ-HANDLER-001", "REQ-HANDLER-002", "REQ-HANDLER-003", "REQ-HANDLER-004"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "33b952e30ef9d03a693c052175c3ada1333d46dd27ff3f056a0dd8488b31d350"
+content_hash: "72e5e214b3cc0aa668dd57c49b439ed2b86891cdc866f9fb6518da0c06b5a204"
 read_as: "approved"
 task: null
 source_paths: ["spec/4-nodes/_product-overview.md", "spec/5-system/4-execution-engine.md"]
-mirror_sha256: "5cfb5cf24c839b7f48b4339dbd76e4b7d719598e09a2b36c7d3a1df37b2861c4"
-etag: "sha256-bc0ce5b24597e64d0c7e180b28fac673f0857cd00ba0545f72407c37d43b1101"
+mirror_sha256: "08e37397a27e23ba9a17be95981e842303cd7fedd87087538e5038648e458150"
+etag: "sha256-572ee02cd618f365b84f398d79cb63ee20dff8b5b370e0d9a36081fc145bf178"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§5.1~§5.7, Rationale "Engine Raw Config Exposure"), `spec/4-nodes/_product-overview.md` (§11 ENG-RC-01~04) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -121,7 +121,12 @@ interface NodeHandlerOutput {
 
 ## 포트 선택
 
-조건 분기 노드(`if_else`, `switch`, `text_classifier`, `http_request`, `ai_agent` 조건 라우팅)는 반환값에 `port` 를 함께 넣는다.
+결과에 따라 포트를 고르는 노드는 반환값에 `port` 를 함께 넣는다.
+
+- 분기 노드: `if_else` · `switch` · `text_classifier` · `ai_agent` · `information_extractor` · `sop_agent`. 정상 결과 포트가 둘 이상일 수 있다.
+- 성공과 실패를 나누는 노드: `http_request` · `database_query` · `cafe24` · `makeshop` · `code` · `send_email`. 정상 결과 포트 하나와 `error` 가운데 고른다. `workflow` 는 실패했을 때만 `port: 'error'` 를 넣는다.
+
+포트 버튼이 있는 표시 노드도 분기 노드다. 다만 `port` 는 핸들러 대신 버튼 재개 처리가 정한다.
 
 ```ts
 return {
