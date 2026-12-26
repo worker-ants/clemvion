@@ -6,9 +6,10 @@ import { authoringErrorKind } from '../sop-authoring-error-kind';
 import {
   authoringFileUnreadable,
   authoringPdfBusy,
-  authoringRunQueueUnavailable,
+  authoringPdfInterrupted,
   authoringSourceTooLong,
 } from '../sop-authoring-exceptions';
+import { NFC_MAX_SHRINK } from '../sop-authoring-text';
 import type {
   SopAuthoringPdfPage,
   SopAuthoringPdfReply,
@@ -35,22 +36,33 @@ export class SopAuthoringPdfReader implements OnModuleDestroy {
   private closed = false;
   private worker: Worker | null = null;
 
-  /** 글이 있는 쪽만 돌려준다. */
-  async read(data: Uint8Array): Promise<SopAuthoringPdfPage[]> {
+  /** 글이 있는 쪽만 돌려준다. `maxChars` 는 원문의 글자 수 상한이다. 받는 쪽이 글을 정리한 뒤 다시 센다. */
+  async read(
+    data: Uint8Array,
+    maxChars: number,
+  ): Promise<SopAuthoringPdfPage[]> {
     await this.takeTurn();
     let reply: SopAuthoringPdfReply | 'timeout';
     try {
-      if (this.closed) throw authoringRunQueueUnavailable();
-      reply = await this.run(data);
+      if (this.closed) throw authoringPdfInterrupted();
+      reply = await this.run({
+        data,
+        maxPages: SOP_AUTHORING_PDF_LIMITS.pages,
+        // 한 글자가 UTF-16 두 단위일 수 있다.
+        maxTextLength: maxChars * NFC_MAX_SHRINK * 2,
+      });
     } finally {
       this.passTurn();
     }
     // 서버가 내려가면서 워커를 끝낸 것은 파일 탓이 아니다.
-    if (this.closed) throw authoringRunQueueUnavailable();
+    if (this.closed) throw authoringPdfInterrupted();
     if (reply === 'timeout') throw authoringFileUnreadable('timeout');
     if (reply.ok) return reply.pages;
     if (reply.reason === 'too_many_pages') {
       throw authoringSourceTooLong('pages', SOP_AUTHORING_PDF_LIMITS.pages);
+    }
+    if (reply.reason === 'too_long') {
+      throw authoringSourceTooLong('chars', maxChars);
     }
     throw authoringFileUnreadable(reply.reason);
   }
@@ -69,7 +81,7 @@ export class SopAuthoringPdfReader implements OnModuleDestroy {
   /** ts-jest 로 도는 테스트에서는 이 파일이 `.ts` 라서 진입 파일을 ts-node 로 읽는다. */
   protected createWorker(request: SopAuthoringPdfRequest): Worker {
     const isSource = __filename.endsWith('.ts');
-    return new Worker(
+    const worker = new Worker(
       join(__dirname, `${WORKER_ENTRY}.${isSource ? 'ts' : 'js'}`),
       {
         workerData: request,
@@ -82,6 +94,10 @@ export class SopAuthoringPdfReader implements OnModuleDestroy {
           : {}),
       },
     );
+    // 읽지 않으면 끝날 때까지 메모리에 쌓인다.
+    worker.stdout.resume();
+    worker.stderr.resume();
+    return worker;
   }
 
   private async takeTurn(): Promise<void> {
@@ -103,12 +119,9 @@ export class SopAuthoringPdfReader implements OnModuleDestroy {
   }
 
   private async run(
-    data: Uint8Array,
+    request: SopAuthoringPdfRequest,
   ): Promise<SopAuthoringPdfReply | 'timeout'> {
-    const worker = this.createWorker({
-      data,
-      maxPages: SOP_AUTHORING_PDF_LIMITS.pages,
-    });
+    const worker = this.createWorker(request);
     this.worker = worker;
     let deadline: NodeJS.Timeout | undefined;
     try {

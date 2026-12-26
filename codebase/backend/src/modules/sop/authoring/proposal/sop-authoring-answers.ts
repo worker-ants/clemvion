@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 import { parseJsonObject } from '../../llm/sop-llm.output';
-import { removeUnstorable } from '../sop-authoring-text';
+import { removeUnstorable, toNfc } from '../sop-authoring-text';
 import {
   SOP_AUTHORING_ITEM_KINDS,
   type SopAuthoringItemKind,
@@ -16,10 +16,16 @@ import {
 export const SOP_AUTHORING_MAX_CANDIDATES = 20;
 export const SOP_AUTHORING_MAX_QUOTES = 10;
 
+/** 「필요한 도구」 이름의 글자 수 */
+export const SOP_AUTHORING_TOOL_NAME_CHARS = 80;
+
 const MAX_NEEDS = 20;
 const MAX_VALUES = 50;
 const NAME_CHARS = 100;
 const TEXT_CHARS = 2_000;
+const TOOL_PURPOSE_CHARS = 300;
+/** 절차 하나가 고르는 값의 짝 · 개념 · 안내 문서의 수 */
+const MAX_PICKS = 100;
 
 /** 모델이 고를 수 있는 값의 종류. 정의 형식의 `needs[].type.kind` 와 같다. */
 const NEED_KINDS = ['string', 'number', 'boolean', 'enum', 'text'] as const;
@@ -68,7 +74,7 @@ export interface SopAuthoringAnswerFormat<T> {
 
 /** 모델이 쓴 글에서 저장하지 못하는 글자를 빼고 앞뒤 공백을 지운 뒤 `max` 자까지 남긴다. */
 export function cleanModelText(value: string, max: number): string {
-  const text = removeUnstorable(value).normalize('NFC').trim();
+  const text = toNfc(removeUnstorable(value)).trim();
   return [...text].slice(0, max).join('').trim();
 }
 
@@ -119,11 +125,14 @@ const procedureAnswer = z.object({
     MAX_NEEDS,
   ),
   toolId: optionalText(NAME_CHARS),
-  neededToolName: optionalText(80),
-  neededToolPurpose: optionalText(300),
-  params: list(z.object({ input: z.string(), need: text(NAME_CHARS) }), 100),
-  concepts: list(z.string(), 100),
-  guides: list(z.string(), 100),
+  neededToolName: optionalText(SOP_AUTHORING_TOOL_NAME_CHARS),
+  neededToolPurpose: optionalText(TOOL_PURPOSE_CHARS),
+  params: list(
+    z.object({ input: z.string(), need: text(NAME_CHARS) }),
+    MAX_PICKS,
+  ),
+  concepts: list(z.string(), MAX_PICKS),
+  guides: list(z.string(), MAX_PICKS),
   quotes,
 });
 

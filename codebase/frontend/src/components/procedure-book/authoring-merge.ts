@@ -61,8 +61,9 @@ const COLLECTIONS: Readonly<Record<SopAuthoringItemKind, Collection>> = {
   guide: "guides",
 };
 
+/** 서버가 후보의 이름을 합칠 때와 같은 기준으로 견준다. */
 const normalizeName = (name: unknown) =>
-  typeof name === "string" ? name.replace(/\s+/g, "").toLowerCase() : "";
+  typeof name === "string" ? name.normalize("NFC").replace(/\s+/g, "").toLowerCase() : "";
 
 /** 정의에 이름이 같은 절차나 안내 문서가 이미 있는 항목의 `key` */
 export function sameNameKeys(definition: Definition, items: readonly SopAuthoringItem[]): ReadonlySet<string> {

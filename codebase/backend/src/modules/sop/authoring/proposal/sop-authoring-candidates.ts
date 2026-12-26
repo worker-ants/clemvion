@@ -1,6 +1,7 @@
 /**
  * 조각마다 받은 후보를 모은다. 근거: NERV `CLE-SOP-AUTHOR-PROPOSAL` 「후보 뽑기」.
  */
+import { toNfc } from '../sop-authoring-text';
 import type { SopAuthoringItemKind } from '../sop-authoring.types';
 import type { SopAuthoringOutlineCandidate } from './sop-authoring-answers';
 import {
@@ -36,7 +37,7 @@ export interface SopAuthoringPickedCandidates {
 
 /** 이름이 같은지 볼 때 쓰는 값. 공백과 대소문자를 무시한다. */
 export const sopAuthoringNameKey = (name: string): string =>
-  name.normalize('NFC').replace(/\s+/g, '').toLowerCase();
+  toNfc(name).replace(/\s+/g, '').toLowerCase();
 
 /** 인용문을 원문에서 찾아 문장까지 넓힌다. 같은 글이 여러 번 나오면 `near` 안의 것을 쓴다. */
 export function locateQuotes(
@@ -79,12 +80,13 @@ export function pickCandidates(
         merged.set(key, { kind, name, idName, evidence, dropped, position });
         continue;
       }
-      same.position =
-        same.evidence.length > 0 && evidence.length > 0
-          ? Math.min(same.position, position)
-          : same.evidence.length > 0
-            ? same.position
+      // 근거를 찾은 자리가 조각의 처음보다 정확하다. 둘 다 근거가 없으면 먼저 나온 조각에 둔다.
+      if (evidence.length > 0) {
+        same.position =
+          same.evidence.length > 0
+            ? Math.min(same.position, position)
             : position;
+      }
       same.evidence = mergeSopAuthoringRanges([...same.evidence, ...evidence]);
       same.dropped += dropped;
       same.idName ||= idName;

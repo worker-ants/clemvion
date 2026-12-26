@@ -231,6 +231,8 @@ describe("AuthoringPanel", () => {
       [413, undefined, undefined, /larger than 5 MB/],
       [400, "MODEL_CONFIG_DEFAULT_MISSING", {}, /no default chat model/],
       [404, "MODEL_CONFIG_NOT_FOUND", {}, /selected model configuration doesn't exist/],
+      [404, "RESOURCE_NOT_FOUND", {}, /doesn't exist or was deleted/],
+      [503, "SERVICE_UNAVAILABLE", {}, "The service is temporarily unavailable. Try again in a moment."],
       [500, "INTERNAL_ERROR", {}, /Failed to request suggestions/],
     ])("요청이 %i %s 로 실패하면 이유를 보이고 글을 남긴다 (%o)", async (status, code, details, message) => {
       api.start.mockRejectedValue(apiError(status, code ? { error: { code, message: "raw", details } } : "<html>"));
@@ -299,6 +301,25 @@ describe("AuthoringPanel", () => {
       expect(screen.getByText("Couldn't create suggestions")).toBeInTheDocument();
       expect(screen.getByText(message)).toBeInTheDocument();
       expect(screen.getByText(/Add the text or file again/)).toBeInTheDocument();
+    });
+
+    it("진행 상태를 읽지 못하면 알리고 계속 읽다가 답이 오면 이어서 보인다", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      api.list.mockResolvedValue({ items: [makeSummary(RUNNING)] });
+      api.get.mockRejectedValue(apiError(500, {}));
+      await renderPanel();
+      // 세 번 더 해 본다(1초 · 2초 · 4초 뒤).
+      await act(() => vi.advanceTimersByTimeAsync(7_000));
+      expect(screen.getByText("Failed to load authoring runs")).toBeInTheDocument();
+
+      api.get.mockResolvedValue(makeRun(RUNNING));
+      await act(() => vi.advanceTimersByTimeAsync(AUTHORING_POLL_MS));
+      expect(screen.getByText("Filling in the items (2/7)")).toBeInTheDocument();
+
+      // 보던 것이 있으면 한 번 읽지 못해도 그대로 둔다.
+      api.get.mockRejectedValue(apiError(500, {}));
+      await act(() => vi.advanceTimersByTimeAsync(AUTHORING_POLL_MS + 7_000));
+      expect(screen.getByText("Filling in the items (2/7)")).toBeInTheDocument();
     });
 
     it("보던 작성 실행이 지워졌으면 알리고 더 읽지 않는다", async () => {

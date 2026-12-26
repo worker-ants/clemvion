@@ -5,6 +5,8 @@
  * 읽으므로 「열두 번」이 「두 번」의 근거가 되지 않는다. 그 수가 맞는 자리에 쓰였는지는 사람이 판단한다.
  */
 
+import { toNfc } from '../sop-authoring-text';
+
 /** 화면에 알릴 수의 수와 길이 */
 const MAX_REPORTED = 10;
 const MAX_RAW_CHARS = 40;
@@ -123,8 +125,11 @@ function readQuantities(source: string): Quantity[] {
   const found: Quantity[] = [];
   let at = 0;
   while (at < text.length) {
-    const literal = match(CODE, text, at) ?? match(HANGUL_NUMBER, text, at);
-    if (literal && !/[A-Za-z0-9]/.test(text[at - 1] ?? '')) {
+    // 말의 가운데에서는 읽지 않는다. 글자마다 말의 끝까지 다시 읽으면 긴 말에서 시간이 제곱으로 는다.
+    const literal = /[A-Za-z0-9]/.test(text[at - 1] ?? '')
+      ? null
+      : (match(CODE, text, at) ?? match(HANGUL_NUMBER, text, at));
+    if (literal) {
       const raw = literal[0].trim();
       found.push({ raw, literal: raw.replace(/\s/g, '').toLowerCase() });
       at += literal[0].length;
@@ -156,8 +161,7 @@ function readQuantities(source: string): Quantity[] {
 
 /** 전각 숫자와 기호를 반각으로 바꾸고 이어진 공백을 한 칸으로 줄인다. */
 function normalize(source: string): string {
-  return source
-    .normalize('NFC')
+  return toNfc(source)
     .replace(/[０-９％，．＄]/g, (char) =>
       String.fromCharCode(char.charCodeAt(0) - 0xfee0),
     )

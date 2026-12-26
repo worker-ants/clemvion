@@ -187,9 +187,25 @@ describe('요청 (REQ-SOPAUTHOR-001 · 002)', () => {
     expect(sources.put).not.toHaveBeenCalled();
   });
 
-  it('끝나지 않은 작성 실행이 있으면 그 ID 와 함께 409 다 (REQ-SOPAUTHOR-012)', async () => {
-    db.insertAuthoringRun.mockRejectedValue(activeConflict());
+  it('끝나지 않은 작성 실행이 있으면 파일을 읽지 않고 409 다 (REQ-SOPAUTHOR-012)', async () => {
     query.findActiveAuthoringRunId.mockResolvedValue('run-0');
+    await expect(failureOf(start())).resolves.toMatchObject({
+      status: 409,
+      body: { details: { runId: 'run-0' } },
+    });
+    // 멈춘 것을 먼저 정리해야 끊긴 작성 실행이 새 요청을 막지 않는다.
+    expect(
+      db.interruptStaleAuthoringRuns.mock.invocationCallOrder[0],
+    ).toBeLessThan(query.findActiveAuthoringRunId.mock.invocationCallOrder[0]);
+    expect(reader.read).not.toHaveBeenCalled();
+    expect(db.insertAuthoringRun).not.toHaveBeenCalled();
+  });
+
+  it('파일을 읽는 사이 다른 요청이 먼저 만들었으면 그 ID 와 함께 409 다 (REQ-SOPAUTHOR-012)', async () => {
+    db.insertAuthoringRun.mockRejectedValue(activeConflict());
+    query.findActiveAuthoringRunId
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue('run-0');
     await expect(failureOf(start())).resolves.toMatchObject({
       status: 409,
       body: {

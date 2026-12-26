@@ -31,6 +31,8 @@ setTimeout(() => parentPort.postMessage({ ok: true, pages: [
 
 const FOREVER = 'for (;;) {}';
 
+const MAX_CHARS = 30_000;
+
 async function rejection(work: Promise<unknown>) {
   const err: unknown = await work.catch((err_: unknown) => err_);
   if (!(err instanceof HttpException)) throw new Error('거절하지 않았다');
@@ -55,7 +57,7 @@ describe('SopAuthoringPdfReader', () => {
     it('쪽마다 글을 뽑고 글이 없는 쪽은 뺀다', async () => {
       const data = buildPdf([[{ text: '환불 규정' }], [], [{ text: '교환' }]]);
 
-      await expect(reader.read(data)).resolves.toEqual([
+      await expect(reader.read(data, MAX_CHARS)).resolves.toEqual([
         { page: 1, text: '환불 규정' },
         { page: 3, text: '교환' },
       ]);
@@ -69,11 +71,26 @@ describe('SopAuthoringPdfReader', () => {
         () => [],
       );
 
-      expect(await rejection(reader.read(buildPdf(pages)))).toMatchObject({
+      expect(
+        await rejection(reader.read(buildPdf(pages), MAX_CHARS)),
+      ).toMatchObject({
         status: 422,
         body: {
           code: 'SOP_AUTHORING_SOURCE_TOO_LONG',
           details: { unit: 'pages', limit: 50 },
+        },
+      });
+    }, 30_000);
+
+    it('글이 상한을 훌쩍 넘으면 옮겨 오지 않고 422 다', async () => {
+      const data = buildPdf([[{ text: '환불 규정' }], [{ text: '교환 규정' }]]);
+
+      expect(await rejection(reader.read(data, 1))).toEqual({
+        status: 422,
+        body: {
+          code: 'SOP_AUTHORING_SOURCE_TOO_LONG',
+          message: 'The document is too long. The limit is 1 characters.',
+          details: { unit: 'chars', limit: 1 },
         },
       });
     }, 30_000);
@@ -84,7 +101,7 @@ describe('SopAuthoringPdfReader', () => {
     ])(
       '읽지 못하면 이유(%s)만 알린다',
       async (reason, data) => {
-        expect(await rejection(reader.read(data))).toEqual({
+        expect(await rejection(reader.read(data, MAX_CHARS))).toEqual({
           status: 422,
           body: {
             code: 'SOP_AUTHORING_FILE_UNREADABLE',
@@ -100,14 +117,16 @@ describe('SopAuthoringPdfReader', () => {
   it('시한 안에 끝나지 않으면 워커를 끝내고 다음 파일을 읽는다', async () => {
     reader.script = FOREVER;
     reader.limitMs = 200;
-    expect(await rejection(reader.read(Buffer.from([1])))).toMatchObject({
+    expect(
+      await rejection(reader.read(Buffer.from([1]), MAX_CHARS)),
+    ).toMatchObject({
       status: 422,
       body: { details: { reason: 'timeout' } },
     });
 
     reader.script = REPLY;
     reader.limitMs = 20_000;
-    await expect(reader.read(Buffer.from([2]))).resolves.toEqual([
+    await expect(reader.read(Buffer.from([2]), MAX_CHARS)).resolves.toEqual([
       { page: 1, text: '2' },
     ]);
   });
@@ -120,7 +139,9 @@ describe('SopAuthoringPdfReader', () => {
     async (_, script) => {
       reader.script = script;
 
-      expect(await rejection(reader.read(Buffer.from([1])))).toMatchObject({
+      expect(
+        await rejection(reader.read(Buffer.from([1]), MAX_CHARS)),
+      ).toMatchObject({
         status: 422,
         body: { details: { reason: 'corrupt' } },
       });
@@ -133,10 +154,12 @@ describe('SopAuthoringPdfReader', () => {
     reader.script = REPLY;
     const order: number[] = [];
     const reads = [1, 2, 3, 4, 5].map((n) =>
-      reader.read(Buffer.from([n])).then(() => order.push(n)),
+      reader.read(Buffer.from([n]), MAX_CHARS).then(() => order.push(n)),
     );
 
-    expect(await rejection(reader.read(Buffer.from([6])))).toMatchObject({
+    expect(
+      await rejection(reader.read(Buffer.from([6]), MAX_CHARS)),
+    ).toMatchObject({
       status: 503,
       body: { code: 'SERVICE_UNAVAILABLE' },
     });
@@ -151,8 +174,8 @@ describe('SopAuthoringPdfReader', () => {
     ['워커가 뜨기 전', false],
   ])('%s 모듈을 닫으면 모두 503 으로 끝낸다', async (_, started) => {
     reader.script = FOREVER;
-    const running = reader.read(Buffer.from([1]));
-    const waiting = reader.read(Buffer.from([2]));
+    const running = reader.read(Buffer.from([1]), MAX_CHARS);
+    const waiting = reader.read(Buffer.from([2]), MAX_CHARS);
     const results = Promise.all([rejection(running), rejection(waiting)]);
     if (started) await new Promise((resolve) => setTimeout(resolve, 100));
     expect(reader.started).toBe(started ? 1 : 0);
@@ -160,7 +183,9 @@ describe('SopAuthoringPdfReader', () => {
     await reader.onModuleDestroy();
 
     expect((await results).map(({ status }) => status)).toEqual([503, 503]);
-    expect(await rejection(reader.read(Buffer.from([3])))).toMatchObject({
+    expect(
+      await rejection(reader.read(Buffer.from([3]), MAX_CHARS)),
+    ).toMatchObject({
       status: 503,
     });
     expect(reader.started).toBe(started ? 1 : 0);

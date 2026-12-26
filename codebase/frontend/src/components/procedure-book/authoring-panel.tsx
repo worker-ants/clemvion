@@ -204,22 +204,31 @@ function RunView({
       ) : run.proposal ? (
         <AuthoringProposal bookId={bookId} proposal={run.proposal} {...rest} />
       ) : (
-        <div className="space-y-3">
-          <Notice tone={run.status === "failed" ? "error" : "warning"}>
-            <p className="font-medium">
-              {run.status === "failed"
-                ? t("procedureBooks.authoring.progress.failedTitle")
-                : t("procedureBooks.authoring.progress.cancelledTitle")}
-            </p>
-            {run.failureReason && <p>{t(`procedureBooks.authoring.failure.${run.failureReason}`)}</p>}
-            <p>{t("procedureBooks.authoring.progress.again")}</p>
-          </Notice>
-          <Button type="button" variant="outline" size="sm" onClick={onRestart}>
-            {t("procedureBooks.authoring.progress.restart")}
-          </Button>
-        </div>
+        <Ended run={run} onRestart={onRestart} />
       )}
     </>
+  );
+}
+
+/** 제안 없이 끝난 작성 실행의 이유와 다시 시작하는 버튼 */
+function Ended({ run, onRestart }: { run: SopAuthoringRun; onRestart: () => void }) {
+  const t = useT();
+  const failed = run.status === "failed";
+  return (
+    <div className="space-y-3">
+      <Notice tone={failed ? "error" : "warning"}>
+        <p className="font-medium">
+          {failed
+            ? t("procedureBooks.authoring.progress.failedTitle")
+            : t("procedureBooks.authoring.progress.cancelledTitle")}
+        </p>
+        {run.failureReason && <p>{t(`procedureBooks.authoring.failure.${run.failureReason}`)}</p>}
+        <p>{t("procedureBooks.authoring.progress.again")}</p>
+      </Notice>
+      <Button type="button" variant="outline" size="sm" onClick={onRestart}>
+        {t("procedureBooks.authoring.progress.restart")}
+      </Button>
+    </div>
   );
 }
 

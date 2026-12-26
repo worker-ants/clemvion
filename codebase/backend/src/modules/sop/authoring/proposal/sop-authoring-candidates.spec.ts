@@ -112,6 +112,24 @@ describe('pickCandidates', () => {
     expect(dropped).toBe(1);
   });
 
+  const NOWHERE = ['문서에 없는 글이다 정말로'];
+  const REFUND = ['환불은 7일 안에 신청한다'];
+  const EXCHANGE = ['교환은 한 번만 할 수 있다'];
+
+  it.each<[string, string[], string[], number]>([
+    ['둘 다 찾았으면 앞의 것', EXCHANGE, REFUND, TEXT.indexOf('환불은')],
+    ['앞만 찾았으면 앞의 것', EXCHANGE, NOWHERE, TEXT.indexOf('교환은')],
+    ['뒤만 찾았으면 뒤의 것', NOWHERE, EXCHANGE, TEXT.indexOf('교환은')],
+    ['둘 다 못 찾았으면 먼저 나온 조각의 처음', NOWHERE, NOWHERE, 0],
+  ])('합친 후보의 자리는 근거를 %s이다', (_, first, next, position) => {
+    const { candidates } = pick(
+      [candidate({ quotes: first })],
+      [candidate({ quotes: next })],
+    );
+
+    expect(candidates).toEqual([expect.objectContaining({ position })]);
+  });
+
   it('근거를 찾지 못한 후보는 나온 조각의 자리에 남긴다', () => {
     const { candidates } = pick(
       [candidate()],

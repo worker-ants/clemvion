@@ -254,8 +254,9 @@ describe('작성 실행 API (e2e)', () => {
     const started = dataOf<Run>(await sendText(book, text), 202);
     const contract = await contractForDto(SopAuthoringRunDto);
     assertMatchesContract(started, contract);
+    // 큐에 넣은 뒤에 읽으므로 워커가 이미 시작했을 수 있다.
+    expect(['queued', 'running']).toContain(started.status);
     expect(started).toMatchObject({
-      status: 'queued',
       sourceKind: 'text',
       sourceName: null,
       sourceChars: text.length,
@@ -516,6 +517,13 @@ describe('작성 실행 API (e2e)', () => {
           'text',
           SENTENCE,
         ),
+        '400 VALIDATION_ERROR',
+      ],
+      [
+        await sendFile(book, Buffer.from(SENTENCE), 'a.txt').field({
+          extra1: 'x',
+          extra2: 'x',
+        }),
         '400 VALIDATION_ERROR',
       ],
       [

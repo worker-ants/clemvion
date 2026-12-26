@@ -6,7 +6,10 @@ import {
   providerError,
 } from '../../llm/__tests__/fake-llm-service';
 import type { ChatResult } from '../../../llm/interfaces/llm-client.interface';
-import type { SopAuthoringProgress } from '../sop-authoring.types';
+import type {
+  SopAuthoringProgress,
+  SopAuthoringSourceText,
+} from '../sop-authoring.types';
 import { SopAuthoringLlm } from '../sop-authoring-llm';
 import { proposeSopAuthoring } from './sop-authoring-proposer';
 
@@ -108,6 +111,7 @@ function answering(answer: (question: AskedDocument) => ChatResult) {
   );
   const run = ({
     text = TEXT,
+    pages = [] as SopAuthoringSourceText['pages'],
     maxItems = 40,
     maxCalls = 60,
     draft = DRAFT,
@@ -119,7 +123,7 @@ function answering(answer: (question: AskedDocument) => ChatResult) {
       clock: { sleep: () => Promise.resolve() },
     });
     return proposeSopAuthoring({
-      source: { text, pages: [] },
+      source: { text, pages },
       draft,
       maxItems,
       ask: llm.ask,
@@ -281,6 +285,51 @@ describe('proposeSopAuthoring', () => {
       droppedItemCount: 0,
       unreadParts: [],
     });
+  });
+
+  it('모델을 한 번에 세 번까지만 함께 부른다', async () => {
+    const { run, service } = answering(usual);
+    const chat = service.chat.bind(service);
+    let running = 0;
+    let most = 0;
+    jest.spyOn(service, 'chat').mockImplementation(async (...args) => {
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setImmediate(resolve));
+      running -= 1;
+      return chat(...args);
+    });
+
+    await run({
+      text: Array(10)
+        .fill(`# 절\n${'가'.repeat(5_000)}`)
+        .join('\n'),
+    });
+
+    expect(service.calls.length).toBeGreaterThan(9);
+    expect(most).toBe(3);
+  });
+
+  it('형식에 맞는 답을 받지 못한 조각은 쪽 번호와 함께 읽지 못한 부분으로 남긴다', async () => {
+    const first = `${TEXT}\n${'가'.repeat(5_000)}\n`;
+    const second = `# 배송\n${'나'.repeat(5_000)}`;
+    const { run } = answering((question) =>
+      question.isOutline && question.document.includes('나나나')
+        ? chatResult('답할 수 없습니다')
+        : usual(question),
+    );
+
+    const proposal = await run({
+      text: first + second,
+      pages: [
+        { page: 1, start: 0 },
+        { page: 2, start: first.length },
+      ],
+    });
+
+    expect(proposal.items.length).toBeGreaterThan(0);
+    expect(proposal.items[0].evidence[0]).toMatchObject({ page: 1 });
+    expect(proposal.unreadParts).toEqual([{ section: '배송', page: 2 }]);
   });
 
   describe('답이 길이 한도에서 끊길 때', () => {

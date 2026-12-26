@@ -99,12 +99,15 @@ export class SopAuthoringRunService {
       scope.workspaceId,
       'chat',
     );
+    // 파일을 읽기 전에 거절한다. PDF 를 읽는 자리는 서버 전체가 함께 쓴다. 동시에 온 요청은 `create` 가 가린다.
+    const db = this.dataSource.manager;
+    await interruptStaleAuthoringRuns(db, scope);
+    const active = await findActiveAuthoringRunId(db, scope);
+    if (active) throw authoringRunInProgress(active);
     const source = await this.reader.read(input);
-    await interruptStaleAuthoringRuns(this.dataSource.manager, scope);
     const runId = await this.create(scope, userId, source, config);
-    const created = await this.requireRun(scope, runId);
     await this.enqueue(runId, source);
-    return created;
+    return this.requireRun(scope, runId);
   }
 
   async list(scope: SopAuthoringScope): Promise<SopAuthoringRunListDto> {

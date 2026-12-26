@@ -302,6 +302,44 @@ describe('작성 실행 SQL (e2e)', () => {
     ).toBe(true);
   });
 
+  it('취소를 요청받은 작성 실행은 제안과 함께 끝내지 못한다', async () => {
+    const { start, read } = await setUp();
+    const runId = await start();
+    expect(await requestAuthoringRunCancel(ds.manager, runId)).toBe(true);
+    const finish = (end: SopAuthoringRunEnd) =>
+      finishAuthoringRun(ds.manager, runId, end, stateOf());
+
+    expect(await finish(completedWith(1))).toBe(false);
+    expect(await read(runId)).toMatchObject({
+      status: 'running',
+      proposal: null,
+    });
+    expect(await finish(CANCELLED)).toBe(true);
+    expect(await read(runId)).toMatchObject({
+      status: 'cancelled',
+      proposal: null,
+    });
+  });
+
+  it('취소를 요청받았어도 실패는 실패로 끝낸다', async () => {
+    const { start, read } = await setUp();
+    const runId = await start();
+    await requestAuthoringRunCancel(ds.manager, runId);
+
+    expect(await finishAuthoringRun(ds.manager, runId, FAILED, stateOf())).toBe(
+      true,
+    );
+    expect(await read(runId)).toMatchObject({ failureReason: 'model_error' });
+  });
+
+  it('목록에는 완료한 최근 5개만 보인다', async () => {
+    const { play, list } = await setUp();
+    const runs: string[] = [];
+    for (let i = 0; i < 6; i += 1) runs.push(await play(completedWith(1)));
+
+    expect((await list()).map(({ id }) => id)).toEqual(runs.slice(1).reverse());
+  });
+
   it('실행 시간의 상한은 시작한 시각부터 잰다', async () => {
     const { start } = await setUp();
     const runId = await start();

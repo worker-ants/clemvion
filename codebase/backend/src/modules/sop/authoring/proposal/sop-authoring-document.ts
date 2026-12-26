@@ -2,8 +2,9 @@
  * 원문을 절 · 조각 · 문장으로 나누고 인용문을 찾는다. 근거: NERV `CLE-SOP-AUTHOR-PROPOSAL` 「문서 나누기」 · 「근거 문장」.
  *
  * 모든 자리는 원문의 문자열 위치(UTF-16)다. 근거 문장은 모델이 준 글이 아니라 이 위치로 원문에서 잘라 낸다. 원문은
- * 읽을 때 NFC 로 맞춘 것이어야 한다(`source/sop-authoring-text.ts`).
+ * 읽을 때 NFC 로 맞춘 것이어야 한다(`source/sop-authoring-source-reader.ts`).
  */
+import { toNfc } from '../sop-authoring-text';
 import type {
   SopAuthoringEvidence,
   SopAuthoringSourceText,
@@ -108,7 +109,7 @@ export class SopAuthoringDocument {
 
   /** 원문에서 인용문을 찾는다. 같은 글이 여러 번 나오면 `near` 안의 것을 고른다. 없거나 너무 짧으면 null 이다. */
   locate(quote: string, near?: SopAuthoringRange): SopAuthoringRange | null {
-    const wanted = quote.normalize('NFC').replace(/\s+/g, ' ').trim();
+    const wanted = toNfc(quote).replace(/\s+/g, ' ').trim();
     if ([...wanted.replaceAll(' ', '')].length < MIN_QUOTE_CHARS) return null;
     const { text, at } = this.collapsed;
     const found = (index: number): SopAuthoringRange => ({

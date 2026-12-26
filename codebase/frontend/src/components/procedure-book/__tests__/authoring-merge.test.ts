@@ -165,6 +165,11 @@ describe("sameNameKeys", () => {
     expect([...sameNameKeys(book, ITEMS)].sort()).toEqual(["guide-1", "procedure-1"]);
     expect(sameNameKeys(EMPTY, ITEMS).size).toBe(0);
   });
+
+  it("자모를 풀어 쓴 한글도 같은 이름으로 본다", () => {
+    const book = bookWith({}, { procedures: [{ id: "b", label: "환불접수".normalize("NFD") }] });
+    expect([...sameNameKeys(book, ITEMS)]).toEqual(["procedure-1"]);
+  });
 });
 
 describe("newIssues", () => {

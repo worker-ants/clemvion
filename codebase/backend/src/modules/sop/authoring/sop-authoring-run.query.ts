@@ -3,6 +3,7 @@
  *
  * 모든 조회에 절차집과 워크스페이스 조건을 건다.
  */
+import { SOP_AUTHORING_KEEP_COMPLETED } from './sop-authoring.config';
 import type {
   SopAuthoringFailureReason,
   SopAuthoringPhase,
@@ -53,12 +54,22 @@ SELECT ${LIST_COLUMNS}
  WHERE procedure_book_id = $1 AND workspace_id = $2
  ORDER BY created_at DESC, id DESC`;
 
-/** 남아 있는 작성 실행을 새것부터 읽는다. 제안은 읽지 않는다. */
+/**
+ * 작성 실행을 새것부터 읽는다. 제안은 읽지 않는다.
+ *
+ * 오래된 것은 새 작성 실행을 만들 때 지우므로 마지막 것이 끝난 뒤에는 완료한 것이 하나 더 남아 있다. 그것은 뺀다.
+ */
 export async function listAuthoringRunRows(
   db: SopAuthoringDb,
   { bookId, workspaceId }: SopAuthoringScope,
 ): Promise<SopAuthoringRunListRow[]> {
-  return db.query(LIST_SQL, [bookId, workspaceId]);
+  const rows: SopAuthoringRunListRow[] = await db.query(LIST_SQL, [
+    bookId,
+    workspaceId,
+  ]);
+  const completed = rows.filter(({ status }) => status === 'completed');
+  const old = new Set(completed.slice(SOP_AUTHORING_KEEP_COMPLETED));
+  return rows.filter((row) => !old.has(row));
 }
 
 const RUN_SQL = `

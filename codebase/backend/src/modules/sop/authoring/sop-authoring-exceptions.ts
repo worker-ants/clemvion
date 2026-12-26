@@ -89,6 +89,13 @@ export const authoringRunQueueUnavailable = (): HttpException =>
     message: 'The authoring run could not be queued. Try again.',
   });
 
+/** 503 `SERVICE_UNAVAILABLE`. 서버가 내려가는 중이라 PDF 를 읽지 못했다. */
+export const authoringPdfInterrupted = (): HttpException =>
+  new ServiceUnavailableException({
+    code: 'SERVICE_UNAVAILABLE',
+    message: 'The server stopped while reading the PDF file. Try again.',
+  });
+
 /** 503 `SERVICE_UNAVAILABLE`. 글로 바꾸기를 기다리는 PDF 가 많다. */
 export const authoringPdfBusy = (): HttpException =>
   new ServiceUnavailableException({

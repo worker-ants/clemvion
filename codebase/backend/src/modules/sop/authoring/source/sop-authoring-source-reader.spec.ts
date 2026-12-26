@@ -32,6 +32,9 @@ async function rejection(
   };
 }
 
+/** 상한을 훌쩍 넘는 결합 문자. 서로 순서가 바뀌는 둘을 번갈아 놓았다. */
+const MARKS = `가${'\u0301\u0316'.repeat(100_000)}`;
+
 describe('SopAuthoringSourceReader', () => {
   afterEach(() => {
     delete process.env.SOP_AUTHORING_MAX_SOURCE_CHARS;
@@ -172,5 +175,48 @@ describe('SopAuthoringSourceReader', () => {
         details: { unit: 'chars', limit: 3 },
       },
     });
+  });
+
+  it.each<[string, () => SopAuthoringSourceInput]>([
+    ['붙여 넣은 글', () => ({ text: MARKS })],
+    ['글 파일', () => upload('a.txt', MARKS)],
+  ])(
+    '%s에 결합 문자가 길게 이어져도 바로 거절한다',
+    async (_, input) => {
+      const startedAt = performance.now();
+
+      expect(await rejection(input())).toMatchObject({
+        status: 422,
+        body: { code: 'SOP_AUTHORING_SOURCE_TOO_LONG' },
+      });
+      // 순서를 맞추는 시간은 이어진 길이의 제곱으로 는다. 그대로 맞추면 10초를 넘는다.
+      expect(performance.now() - startedAt).toBeLessThan(2_000);
+    },
+    60_000,
+  );
+
+  it('상한 안의 글도 이어진 결합 문자는 30개까지만 남긴다', async () => {
+    const { chars } = await reader.read({
+      text: `환불${'\u0301\u0316'.repeat(10_000)} 규정`,
+    });
+
+    expect(chars).toBe(2 + 30 + 3);
+  });
+
+  it('자모가 나뉜 글은 합친 뒤의 글자 수로 센다', async () => {
+    process.env.SOP_AUTHORING_MAX_SOURCE_CHARS = '3';
+
+    await expect(
+      reader.read({ text: '각각각'.normalize('NFD') }),
+    ).resolves.toMatchObject({ text: '각각각', chars: 3 });
+  });
+
+  it('PDF 를 읽을 때 글자 수 상한을 넘긴다', async () => {
+    process.env.SOP_AUTHORING_MAX_SOURCE_CHARS = '3';
+    pdfPages.mockResolvedValue([{ page: 1, text: '글' }]);
+
+    await reader.read(upload('a.pdf', '%PDF'));
+
+    expect(pdfPages).toHaveBeenCalledWith(Buffer.from('%PDF'), 3);
   });
 });

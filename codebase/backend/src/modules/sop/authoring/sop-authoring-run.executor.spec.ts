@@ -47,7 +47,7 @@ const OUTLINE = {
 const db = jest.mocked(store);
 const manager = { name: 'manager' };
 const books = { findOne: jest.fn() };
-const sources = { take: jest.fn() };
+const sources = { take: jest.fn(), drop: jest.fn() };
 const shutdown = { isShuttingDown: false };
 let llm: FakeLlmService;
 let logs: jest.SpyInstance[];
@@ -153,10 +153,92 @@ describe('끝까지 도는 작성 실행', () => {
   });
 });
 
+describe('끝을 남기지 못할 때', () => {
+  it('실패도 남기지 못하면 큐에 던지는 에러에 원문이 없다 (REQ-SOPAUTHOR-003)', async () => {
+    const down = (parameters: string[]) =>
+      new QueryFailedError(
+        'UPDATE sop_authoring_run',
+        parameters,
+        new Error('Connection terminated'),
+      );
+    db.finishAuthoringRun
+      .mockRejectedValueOnce(down([TEXT]))
+      .mockRejectedValueOnce(down([]));
+    const thrown: unknown = await run().catch((err: unknown) => err);
+
+    expect(thrown).toBeInstanceOf(QueryFailedError);
+    expect(JSON.stringify(thrown)).not.toContain(SECRET);
+    expect(String(thrown)).not.toContain(SECRET);
+    expect(ended().at(-1)).toEqual(failed('internal_error')[0]);
+    expect(logged()).not.toContain(SECRET);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+});
+
+describe('서버 설정으로 바꾼 상한', () => {
+  const LIMITS = {
+    SOP_AUTHORING_MAX_ITEMS: '1',
+    SOP_AUTHORING_MAX_LLM_CALLS: '1',
+    SOP_AUTHORING_TIMEOUT_MS: '7000',
+  };
+
+  afterEach(() => {
+    for (const name of Object.keys(LIMITS)) delete process.env[name];
+  });
+
+  it('항목 수와 모델 호출 수를 지킨다', async () => {
+    process.env.SOP_AUTHORING_MAX_ITEMS = LIMITS.SOP_AUTHORING_MAX_ITEMS;
+    process.env.SOP_AUTHORING_MAX_LLM_CALLS =
+      LIMITS.SOP_AUTHORING_MAX_LLM_CALLS;
+    const quotes = ['환불은 7일 안에 신청한다'];
+    llm.replies = [
+      chatResult(
+        JSON.stringify({
+          candidates: [
+            { kind: 'procedure', name: '환불 접수', idName: 'refund', quotes },
+            { kind: 'guide', name: '환불 기준', idName: 'guide', quotes },
+          ],
+        }),
+      ),
+    ];
+    await run();
+
+    // 후보를 뽑는 데 한 번을 써서 절차의 칸을 묻지 못한다.
+    expect(llm.calls).toHaveLength(1);
+    expect(ended()).toMatchObject([
+      {
+        status: 'completed',
+        proposal: {
+          items: [
+            {
+              kind: 'procedure',
+              problems: [{ code: 'SOP_AUTHORING_ITEM_NOT_FILLED' }],
+            },
+          ],
+          droppedItemCount: 1,
+        },
+      },
+    ]);
+  });
+
+  it('진행 신호에 시한을 싣는다', async () => {
+    process.env.SOP_AUTHORING_TIMEOUT_MS = LIMITS.SOP_AUTHORING_TIMEOUT_MS;
+    const called = hangingModel();
+    const done = run();
+    await called;
+    db.beatAuthoringRun.mockResolvedValue(null);
+    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS);
+    await done;
+
+    expect(db.beatAuthoringRun.mock.calls[0][3]).toBe(7_000);
+  });
+});
+
 describe('시작하지 않거나 실패로 끝나는 작성 실행', () => {
-  it('이미 시작했거나 취소된 것이면 아무것도 하지 않는다', async () => {
+  it('이미 시작했거나 취소된 것이면 남은 원문만 지운다 (REQ-SOPAUTHOR-003)', async () => {
     db.claimAuthoringRun.mockResolvedValue(null);
     await run();
+    expect(sources.drop).toHaveBeenCalledWith('run-1');
     expect(sources.take).not.toHaveBeenCalled();
     expect(db.finishAuthoringRun).not.toHaveBeenCalled();
     expect(jest.getTimerCount()).toBe(0);
@@ -249,6 +331,16 @@ describe('도중에 멈추는 작성 실행', () => {
       expect(logged()).toBe('[]');
     },
   );
+
+  it('마지막 진행 신호 뒤에 취소를 요청받았으면 제안을 버리고 cancelled 로 끝낸다 (REQ-SOPAUTHOR-013)', async () => {
+    // 취소를 요청받은 행은 completed 로 바꾸지 못한다.
+    db.finishAuthoringRun.mockResolvedValueOnce(false);
+    await run();
+    expect(ended()).toEqual([
+      expect.objectContaining({ status: 'completed' }),
+      { status: 'cancelled' },
+    ]);
+  });
 
   it('서버가 종료 중이면 1초 안에 interrupted 로 끝낸다 (REQ-SOPAUTHOR-014)', async () => {
     const called = hangingModel();

@@ -16,10 +16,11 @@ import type {
   SopAuthoringNeededTool,
   SopAuthoringProblem,
 } from '../sop-authoring.types';
-import type {
-  SopAuthoringConceptAnswer,
-  SopAuthoringNeedAnswer,
-  SopAuthoringProcedureAnswer,
+import {
+  SOP_AUTHORING_TOOL_NAME_CHARS,
+  type SopAuthoringConceptAnswer,
+  type SopAuthoringNeedAnswer,
+  type SopAuthoringProcedureAnswer,
 } from './sop-authoring-answers';
 import {
   sopAuthoringNameKey,
@@ -49,6 +50,13 @@ const ID_PREFIX: Readonly<Record<SopAuthoringItemKind, string>> = {
 
 /** 저장된 초안에 분류할 수 있는 클래스가 없을 때 제안 개념에 적는 클래스. 더할 때 브라우저가 클래스를 함께 만든다. */
 export const SOP_AUTHORING_CONCEPT_CLASS = '문의유형';
+
+/** 모델에 칸을 묻지 않는 안내 문서의 답. 묻고 답을 받지 못한 것(null)과 구별한다. */
+const NOTHING_TO_FILL: SopAuthoringFilled<null> = {
+  answer: null,
+  evidence: [],
+  dropped: 0,
+};
 
 type ProcedureInput = NonNullable<
   ProcedureBookDefinitionInput['procedures']
@@ -159,15 +167,11 @@ export class SopAuthoringItemBuilder {
       body: used.map((range) => this.document.slice(range)).join('\n'),
     };
     return {
-      ...this.item(
-        candidate,
-        { answer: null, evidence: [], dropped: 0 },
-        {
-          definition: { guides: [guide] },
-          written: [candidate.name],
-          evidence: used,
-        },
-      ),
+      ...this.item(candidate, NOTHING_TO_FILL, {
+        definition: { guides: [guide] },
+        written: [candidate.name],
+        evidence: used,
+      }),
       truncated,
     };
   }
@@ -277,7 +281,7 @@ export class SopAuthoringItemBuilder {
       return;
     }
     this.needed.set(nameKey, {
-      name: [...name].slice(0, 80).join(''),
+      name: [...name].slice(0, SOP_AUTHORING_TOOL_NAME_CHARS).join(''),
       purpose: answer.neededToolPurpose,
       itemKeys: [key],
     });

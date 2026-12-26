@@ -175,9 +175,13 @@ UPDATE sop_authoring_run
    SET status = $8, failure_reason = $9, proposal = $10::jsonb, finished_at = now(),
        ${SET_STATE}
  WHERE id = $1 AND status = 'running'
+   AND ($8 <> 'completed' OR cancel_requested_at IS NULL)
 RETURNING id`;
 
-/** 도는 작성 실행을 끝낸다. 이미 끝났거나 지워졌으면 아무것도 바꾸지 않고 false 를 돌려준다. */
+/**
+ * 도는 작성 실행을 끝낸다. 이미 끝났거나 지워졌으면 아무것도 바꾸지 않고 false 를 돌려준다. 취소를 요청받은 작성 실행은
+ * `completed` 로 끝내지 않는다.
+ */
 export async function finishAuthoringRun(
   db: SopAuthoringDb,
   runId: string,
@@ -234,7 +238,7 @@ UPDATE sop_authoring_run
      OR (status = 'queued' AND created_at < now() - make_interval(secs => ${SOP_AUTHORING_QUEUED_SECONDS})))
 RETURNING id`;
 
-/** 절차집에서 진행 신호가 끊긴 작성 실행을 `interrupted` 실패로 바꾼다. 다시 돌리지 않는다. */
+/** 절차집에서 진행 신호가 끊겼거나 30분 넘게 시작하지 못한 작성 실행을 `interrupted` 실패로 바꾼다. 다시 돌리지 않는다. */
 export const interruptStaleAuthoringRuns = (
   db: SopAuthoringDb,
   { bookId, workspaceId }: SopAuthoringScope,

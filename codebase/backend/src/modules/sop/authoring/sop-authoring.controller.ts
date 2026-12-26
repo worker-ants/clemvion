@@ -75,6 +75,9 @@ export class SopAuthoringController {
         fileSize: SOP_AUTHORING_MAX_FILE_BYTES,
         fieldSize: SOP_AUTHORING_MAX_FILE_BYTES,
         files: 1,
+        // `text` 와 `modelConfigId`, 그리고 파일
+        fields: 2,
+        parts: 3,
       },
     }),
   )
@@ -108,8 +111,7 @@ export class SopAuthoringController {
     description: '큐에 넣은 작성 실행',
   })
   @ApiBadRequestResponse({
-    description:
-      '글과 파일이 둘 다 있거나 둘 다 없음(VALIDATION_ERROR), 받지 않는 파일 형식(INVALID_FILE_TYPE), 기본 채팅 모델 설정이 없음(MODEL_CONFIG_DEFAULT_MISSING)',
+    description: `글과 파일이 둘 다 있거나 둘 다 없음 · 붙여 넣은 글이 ${FILE_MB}MB 를 넘음(VALIDATION_ERROR), 받지 않는 파일 형식(INVALID_FILE_TYPE), 기본 채팅 모델 설정이 없음(MODEL_CONFIG_DEFAULT_MISSING)`,
   })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
@@ -144,7 +146,7 @@ export class SopAuthoringController {
   @Get(':id/authoring-runs')
   @ApiOperation({
     summary: '작성 실행 목록 조회',
-    description: `남아 있는 작성 실행을 새것부터 돌려준다. 새로 만들 때 완료한 것은 최근 ${SOP_AUTHORING_KEEP_COMPLETED}개, 실패하거나 취소한 것은 마지막 하나만 남기고 지운다. 제안은 싣지 않는다.`,
+    description: `남아 있는 작성 실행을 새것부터 돌려준다. 새로 만들 때 완료한 것은 최근 ${SOP_AUTHORING_KEEP_COMPLETED}개, 실패하거나 취소한 것은 마지막 하나만 남기고 지운다. 제안은 싣지 않는다. 서버가 내려가 멈춘 것은 이때 failed 로 바꾼다.`,
   })
   @ApiParam({ name: 'id', description: '절차집 UUID', format: 'uuid' })
   @ApiOkWrappedResponse(SopAuthoringRunListDto, {

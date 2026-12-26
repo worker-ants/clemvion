@@ -14,7 +14,7 @@ import {
   authoringSourceNotSingle,
   authoringSourceTooLong,
 } from '../sop-authoring-exceptions';
-import { removeUnstorable } from '../sop-authoring-text';
+import { NFC_MAX_SHRINK, removeUnstorable, toNfc } from '../sop-authoring-text';
 import { SopAuthoringPdfReader } from './sop-authoring-pdf-reader';
 
 /** 저장하는 파일 이름의 글자 수. `source_name` 컬럼의 길이다. */
@@ -58,9 +58,18 @@ export class SopAuthoringSourceReader {
     if (!kind) throw authoringFileTypeInvalid();
     if (file.buffer.length === 0) throw authoringSourceEmpty();
     if (kind === 'pdf') {
-      return checked(kind, name, joinPages(await this.pdf.read(file.buffer)));
+      return checked(
+        kind,
+        name,
+        joinPages(
+          await this.pdf.read(file.buffer, sopAuthoringLimits().sourceChars),
+        ),
+      );
     }
-    return checked(kind, name, { text: decodeUtf8(file.buffer), pages: [] });
+    return checked(kind, name, {
+      text: clean(decodeUtf8(file.buffer)),
+      pages: [],
+    });
   }
 }
 
@@ -76,12 +85,19 @@ function checked(
   return { ...source, kind, name, chars };
 }
 
-const clean = (text: string): string =>
-  removeUnstorable(text.replace(/\r\n?|\f/g, '\n')).normalize('NFC');
+/** 합친 뒤에도 상한을 넘을 만큼 긴 글은 합치지 않고 거절한다. */
+function clean(text: string): string {
+  const plain = removeUnstorable(text.replace(/\r\n?|\f/g, '\n'));
+  const { sourceChars } = sopAuthoringLimits();
+  if (codePointLength(plain) > sourceChars * NFC_MAX_SHRINK) {
+    throw authoringSourceTooLong('chars', sourceChars);
+  }
+  return toNfc(plain);
+}
 
 function decodeUtf8(data: Uint8Array): string {
   try {
-    return clean(new TextDecoder('utf-8', { fatal: true }).decode(data));
+    return new TextDecoder('utf-8', { fatal: true }).decode(data);
   } catch {
     throw authoringFileUnreadable('encoding');
   }
@@ -106,7 +122,7 @@ function joinPages(
 /** 업로드 라이브러리는 파일 이름을 latin1 로 읽는다. 브라우저가 보낸 UTF-8 로 되돌린다. */
 function fileName(originalname: string): string {
   const name = Buffer.from(originalname, 'latin1').toString('utf8');
-  const chars = [...removeUnstorable(name).normalize('NFC').trim()];
+  const chars = [...toNfc(removeUnstorable(name)).trim()];
   if (chars.length <= MAX_NAME_CHARS) return chars.join('');
   // 형식을 알 수 있게 확장자가 있는 뒤쪽을 남긴다.
   return chars.slice(-MAX_NAME_CHARS).join('');

@@ -44,10 +44,14 @@ export class SopAuthoringRunExecutor {
     private readonly shutdown: ShutdownStateService,
   ) {}
 
-  /** 이미 시작했거나 끝났거나 지워진 작성 실행이면 아무것도 하지 않는다. */
+  /** 이미 시작했거나 끝났거나 지워진 작성 실행이면 남은 원문만 지운다. */
   async execute(runId: string): Promise<void> {
     const run = await claimAuthoringRun(this.dataSource.manager, runId);
-    if (!run) return;
+    if (!run) {
+      // 원문을 넣는 사이에 취소했으면 취소할 때 지우지 못한 원문이 남아 있다.
+      await this.sources.drop(runId);
+      return;
+    }
     const { timeoutMs } = sopAuthoringLimits();
     const state: SopAuthoringRunState = {
       draftRevision: null,
@@ -137,7 +141,7 @@ export class SopAuthoringRunExecutor {
       return;
     }
     try {
-      await finishAuthoringRun(db, run.id, end, state);
+      if (await finishAuthoringRun(db, run.id, end, state)) return;
     } catch (err) {
       // DB 에러에는 저장하려던 제안이 실린다. 제안 없이 실패로 끝낸다.
       this.logFailure(run, state, err);
@@ -147,7 +151,10 @@ export class SopAuthoringRunExecutor {
         { status: 'failed', reason: 'internal_error' },
         state,
       );
+      return;
     }
+    // 마지막 진행 신호 뒤에 취소를 요청받았다. 이미 끝났거나 지워졌으면 아무것도 바꾸지 않는다.
+    await finishAuthoringRun(db, run.id, { status: 'cancelled' }, state);
   }
 
   private logFailure(
