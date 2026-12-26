@@ -14,6 +14,7 @@ import {
   reopenSopApprovalsForRetry,
   saveSopApprovalTurn,
   sopApprovalHoldsExecution,
+  sopApprovalTookWait,
   type SopApprovalTurnWrite,
 } from '../src/modules/sop/approval/sop-approval-request.store';
 import type { SopApprovalSignal } from '../src/modules/sop/approval/sop-approval-signal.port';
@@ -814,6 +815,38 @@ describe('고객 요청 승인 SQL (e2e)', () => {
       await t.insert('rejected', { applied_at: hoursFromNow(-0.5) });
       expect(await holds(t.scope)).toBe(true);
     });
+
+    it.each<[boolean, SopApprovalStatus, Record<string, unknown>]>([
+      [true, 'approved', {}],
+      [true, 'expired', {}],
+      [true, 'rejected', { applied_at: hoursFromNow(-0.5) }],
+      [false, 'rejected', { applied_at: hoursFromNow(-2) }],
+      [false, 'approved', { result: 'not_applied' }],
+      [false, 'pending', {}],
+      [false, 'closed', { close_reason: 'customer_cancelled' }],
+    ])(
+      '한 시간 전에 온 입력의 대기를 결정 턴이 썼는지는 %s 다(%s %j)',
+      async (took, status, columns) => {
+        const t = await setUp();
+        const { nodeExecutionId } = t.scope;
+        const took1h = () =>
+          sopApprovalTookWait(ds.manager, nodeExecutionId, hoursFromNow(-1));
+        await t.insert(status, columns);
+        expect(await took1h()).toBe(took);
+
+        // 결정 턴이 끝나 다시 기다리는 동안에는 그대로이고 노드 실행이 끝나면 미루지 않는다.
+        for (const [node, expected] of [
+          ['waiting_for_input', took],
+          ['completed', false],
+        ] as const) {
+          await ds.query(
+            'UPDATE node_execution SET status = $2 WHERE id = $1',
+            [nodeExecutionId, node],
+          );
+          expect(await took1h()).toBe(expected);
+        }
+      },
+    );
 
     it('절차집에 남은 요청만 센다', async () => {
       const [t, other] = [await setUp(), await setUp()];

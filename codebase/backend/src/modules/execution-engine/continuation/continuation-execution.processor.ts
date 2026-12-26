@@ -1,6 +1,6 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, forwardRef } from '@nestjs/common';
-import type { Job } from 'bullmq';
+import { DelayedError, type Job } from 'bullmq';
 import {
   CONTINUATION_EXECUTION_QUEUE,
   CONTINUATION_QUEUE_DEFAULT_OPTS,
@@ -45,6 +45,11 @@ export const CONTINUATION_DELIVERY_CLAIM: Readonly<
   cancel: 'none',
   retry_last_turn: RETRY_LAST_TURN_DELIVERY_CLAIM,
 });
+
+/** 결정 턴 때문에 미룬 고객 입력을 다시 확인하는 간격 */
+export const SOP_APPROVAL_TURN_RECHECK_MS = 2_000;
+/** 고객 입력을 큐에 넣은 뒤 결정 턴이 끝나기를 기다리는 한도. 지나면 다른 claim 실패처럼 버린다. */
+export const SOP_APPROVAL_TURN_MAX_WAIT_MS = 180_000;
 
 /** `sop_approval` job 이 가리키는 요청. 모양이 다르면 빈 문자열이고 재개 진입에서 버려진다. */
 function approvalRequestIdOf(payload: unknown): string {
@@ -113,7 +118,7 @@ export class ContinuationExecutionProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<ContinuationJob>): Promise<void> {
+  async process(job: Job<ContinuationJob>, token?: string): Promise<void> {
     const { type, executionId, nodeExecutionId, payload } = job.data;
     this.logger.debug(
       `[${type}] pick up — execution=${executionId} nodeExec=${nodeExecutionId} jobId=${job.id}`,
@@ -142,6 +147,9 @@ export class ContinuationExecutionProcessor extends WorkerHost {
             )
           : await this.engine.claimResumeEntry(executionId, nodeExecutionId);
       if (!claimed) {
+        if (type !== 'sop_approval') {
+          await this.waitForSopApprovalTurn(job, token);
+        }
         this.logger.debug(
           `[${type}] ack-and-discard — nodeExec=${nodeExecutionId} claim 실패(이미 claim/terminal). (정상 race)`,
         );
@@ -213,6 +221,37 @@ export class ContinuationExecutionProcessor extends WorkerHost {
         this.logger.warn(`Unknown continuation type: ${String(_exhaust)}`);
       }
     }
+  }
+
+  /**
+   * 담당자의 결정 턴이 먼저 재개해서 claim 을 얻지 못한 고객 입력은 버리지 않고 미룬다. API 가 이미 받았다고 답한 입력이고,
+   * 결정 턴이 끝나면 같은 노드 실행이 다시 입력을 기다린다(CLE-SOP-APPROVAL 「저장과 반영」). 미룰 때는 `DelayedError` 를
+   * 던진다. BullMQ 는 이 예외를 실패로 세지 않아 `attempts` 가 줄지 않는다. 미룰 까닭이 없으면 그대로 돌아간다.
+   *
+   * 멈춘 worker 의 job 을 다시 받은 배달(`stalledCounter` > 0)은 미루지 않는다. 앞선 배달이 같은 입력을 처리하고 있을 수
+   * 있어 나중에 claim 하면 한 입력을 두 번 처리한다.
+   */
+  private async waitForSopApprovalTurn(
+    job: Job<ContinuationJob>,
+    token: string | undefined,
+  ): Promise<void> {
+    if (!token || job.stalledCounter > 0) return;
+    const now = Date.now();
+    if (now - job.timestamp >= SOP_APPROVAL_TURN_MAX_WAIT_MS) return;
+    const { type, nodeExecutionId } = job.data;
+    if (
+      !(await this.engine.sopApprovalTookWait(
+        nodeExecutionId,
+        new Date(job.timestamp),
+      ))
+    ) {
+      return;
+    }
+    this.logger.debug(
+      `[${type}] 결정 턴이 끝난 뒤 다시 확인한다 — nodeExec=${nodeExecutionId} jobId=${job.id}`,
+    );
+    await job.moveToDelayed(now + SOP_APPROVAL_TURN_RECHECK_MS, token);
+    throw new DelayedError();
   }
 
   /**

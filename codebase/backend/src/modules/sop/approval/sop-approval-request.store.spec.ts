@@ -12,6 +12,7 @@ import {
   saveSopApprovalTurn,
   SOP_APPROVAL_REWRITTEN_COLUMNS,
   sopApprovalHoldsExecution,
+  sopApprovalTookWait,
   type SopApprovalDb,
   type SopApprovalTurnWrite,
 } from './sop-approval-request.store';
@@ -327,6 +328,21 @@ describe('읽기', () => {
     const free = fakeDb([{ match: /AS held/, reply: [{ held: false }] }]);
     await expect(
       sopApprovalHoldsExecution(free, EXECUTION, 600_000),
+    ).resolves.toBe(false);
+  });
+
+  it('결정 턴이 대기를 썼는지 노드 실행과 기준 시각으로 묻는다', async () => {
+    const since = new Date('2026-12-27T00:00:00.000Z');
+    const db = fakeDb([{ match: /AS took/, reply: [{ took: true }] }]);
+
+    await expect(sopApprovalTookWait(db, NODE_EXECUTION, since)).resolves.toBe(
+      true,
+    );
+    expect(db.calls[0].params).toEqual([NODE_EXECUTION, since]);
+
+    const other = fakeDb([{ match: /AS took/, reply: [{ took: false }] }]);
+    await expect(
+      sopApprovalTookWait(other, NODE_EXECUTION, since),
     ).resolves.toBe(false);
   });
 

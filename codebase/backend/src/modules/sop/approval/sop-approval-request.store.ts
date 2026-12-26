@@ -401,6 +401,30 @@ export async function sopApprovalHoldsExecution(
   return rows[0]?.held === true;
 }
 
+/**
+ * `since` 뒤에 이 노드 실행의 입력 대기를 결정 턴이 썼으면 참이다. 아직 반영하지 않은 결정 · 만료와 `since` 뒤에 반영한 것을
+ * 센다. 노드 실행이 이미 끝났으면 거짓이다. 같은 대기로 온 고객 입력을 결정 턴 다음 차례로 미룰지 정할 때 쓴다.
+ */
+export async function sopApprovalTookWait(
+  manager: SopApprovalDb,
+  nodeExecutionId: string,
+  since: Date,
+): Promise<boolean> {
+  const rows: { took: boolean }[] = await manager.query(
+    `SELECT EXISTS (
+       SELECT 1
+         FROM sop_approval_request ar
+         JOIN node_execution ne ON ne.id = ar.node_execution_id
+        WHERE ar.node_execution_id = $1
+          AND ne.status IN ('running', 'waiting_for_input')
+          AND ar.status IN ('approved', 'rejected', 'expired')
+          AND ((ar.applied_at IS NULL AND ar.result IS NULL) OR ar.applied_at >= $2)
+     ) AS took`,
+    [nodeExecutionId, since],
+  );
+  return rows[0]?.took === true;
+}
+
 /** 절차집에 남은 요청의 수. 하나라도 있으면 절차집을 지우지 못한다. */
 export async function countOpenSopApprovalRequests(
   manager: SopApprovalDb,

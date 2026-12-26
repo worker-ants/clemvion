@@ -88,6 +88,7 @@ import {
 import {
   closeSopApprovalsForExecutionEnd,
   sopApprovalHoldsExecution,
+  sopApprovalTookWait,
 } from '../sop/approval/sop-approval-request.store';
 import {
   type AbandonedChild,
@@ -1655,6 +1656,17 @@ export class ExecutionEngineService
         nodeExecutionId,
       }),
     );
+  }
+
+  /**
+   * 고객 입력이 claim 을 얻지 못한 까닭이 결정 턴인가. 참이면 입력을 버리지 않고 결정 턴이 끝난 뒤 다시 claim 한다
+   * (CLE-SOP-APPROVAL 「저장과 반영」). `since` 는 입력을 큐에 넣은 시각이다.
+   */
+  async sopApprovalTookWait(
+    nodeExecutionId: string,
+    since: Date,
+  ): Promise<boolean> {
+    return sopApprovalTookWait(this.dataSource.manager, nodeExecutionId, since);
   }
 
   /**

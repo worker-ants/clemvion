@@ -1,8 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import type { Job } from 'bullmq';
+import { DelayedError, type Job } from 'bullmq';
 import {
   CONTINUATION_DELIVERY_CLAIM,
   ContinuationExecutionProcessor,
+  SOP_APPROVAL_TURN_MAX_WAIT_MS,
+  SOP_APPROVAL_TURN_RECHECK_MS,
 } from './continuation-execution.processor';
 import { ExecutionEngineService } from '../execution-engine.service';
 import {
@@ -51,6 +53,7 @@ describe('ContinuationExecutionProcessor', () => {
       | 'applyCancellation'
       | 'claimResumeEntry'
       | 'claimSopApprovalEntry'
+      | 'sopApprovalTookWait'
     >
   >;
   // C-1 후속 ④ — retry_last_turn 재진입은 엔진 delegator 제거 후 RetryTurnService
@@ -63,6 +66,7 @@ describe('ContinuationExecutionProcessor', () => {
       applyCancellation: jest.fn().mockResolvedValue(undefined),
       claimResumeEntry: jest.fn().mockResolvedValue(true),
       claimSopApprovalEntry: jest.fn().mockResolvedValue(true),
+      sopApprovalTookWait: jest.fn().mockResolvedValue(false),
     };
     const retryMock = {
       applyRetryLastTurn: jest.fn().mockResolvedValue(undefined),
@@ -286,6 +290,110 @@ describe('ContinuationExecutionProcessor', () => {
         expect(engine.applyContinuation).not.toHaveBeenCalled();
       },
     );
+  });
+
+  // 고객 입력을 받은 뒤 결정 신호가 같은 대기를 먼저 가져간 경우다. 고객에게는 이미 받았다고 답했다.
+  describe('결정 턴이 먼저 재개한 대기로 온 고객 입력', () => {
+    const NOW = new Date('2026-12-27T00:00:00.000Z').getTime();
+    const TOKEN = 'worker-token';
+    let moveToDelayed: jest.Mock;
+
+    const waitingJob = (over: Partial<Job<ContinuationJob>> = {}) =>
+      Object.assign(makeJob({ type: 'ai_message' }), {
+        timestamp: NOW - 1_000,
+        stalledCounter: 0,
+        moveToDelayed,
+        ...over,
+      });
+
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(NOW);
+      moveToDelayed = jest.fn().mockResolvedValue(undefined);
+      engine.claimResumeEntry.mockResolvedValue(false);
+      engine.sopApprovalTookWait.mockResolvedValue(true);
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it.each([
+      'continue',
+      'button_click',
+      'ai_message',
+      'ai_end_conversation',
+    ] as const)('type=%s 는 버리지 않고 미룬다', async (type) => {
+      const job = Object.assign(waitingJob(), makeJob({ type }));
+
+      await expect(processor.process(job, TOKEN)).rejects.toBeInstanceOf(
+        DelayedError,
+      );
+
+      expect(engine.sopApprovalTookWait).toHaveBeenCalledWith(
+        'ne-1',
+        new Date(NOW - 1_000),
+      );
+      expect(moveToDelayed).toHaveBeenCalledWith(
+        NOW + SOP_APPROVAL_TURN_RECHECK_MS,
+        TOKEN,
+      );
+      expect(engine.applyContinuation).not.toHaveBeenCalled();
+    });
+
+    it('다시 배달돼 claim 을 얻으면 처리한다', async () => {
+      engine.claimResumeEntry.mockResolvedValue(true);
+
+      await processor.process(waitingJob(), TOKEN);
+
+      expect(engine.sopApprovalTookWait).not.toHaveBeenCalled();
+      expect(moveToDelayed).not.toHaveBeenCalled();
+      expect(engine.applyContinuation).toHaveBeenCalledTimes(1);
+    });
+
+    it.each<[string, () => Job<ContinuationJob>, string | undefined]>([
+      [
+        '기다리는 한도가 지난 입력',
+        () => waitingJob({ timestamp: NOW - SOP_APPROVAL_TURN_MAX_WAIT_MS }),
+        TOKEN,
+      ],
+      [
+        '멈춘 worker 의 job 을 다시 받은 배달',
+        () => waitingJob({ stalledCounter: 1 }),
+        TOKEN,
+      ],
+      ['worker 토큰이 없는 호출', () => waitingJob(), undefined],
+    ])('%s 은 미루지 않고 버린다', async (_label, job, token) => {
+      await expect(processor.process(job(), token)).resolves.toBeUndefined();
+
+      expect(moveToDelayed).not.toHaveBeenCalled();
+      expect(engine.applyContinuation).not.toHaveBeenCalled();
+    });
+
+    it('결정 턴 때문이 아니면 지금처럼 버린다', async () => {
+      engine.sopApprovalTookWait.mockResolvedValue(false);
+
+      await expect(
+        processor.process(waitingJob(), TOKEN),
+      ).resolves.toBeUndefined();
+
+      expect(moveToDelayed).not.toHaveBeenCalled();
+      expect(engine.applyContinuation).not.toHaveBeenCalled();
+    });
+
+    it('결정 신호 자신은 미루지 않는다', async () => {
+      engine.claimSopApprovalEntry.mockResolvedValue(false);
+      const job = Object.assign(
+        waitingJob(),
+        makeJob({
+          type: 'sop_approval',
+          payload: { approvalRequestId: 'apr-1' },
+        }),
+      );
+
+      await expect(processor.process(job, TOKEN)).resolves.toBeUndefined();
+
+      expect(moveToDelayed).not.toHaveBeenCalled();
+    });
   });
 
   // ── retry_last_turn dispatch (spec WS §4.2 worker handoff) ───────────────
