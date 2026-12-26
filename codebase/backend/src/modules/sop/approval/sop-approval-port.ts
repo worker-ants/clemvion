@@ -31,15 +31,16 @@ RETURNING ${RECORD_COLUMNS}`;
  * 닫는 쪽은 `action_started_at` 이 비어 있을 때만 `not_applied` 를 적는다. 두 UPDATE 가 겹치면 먼저 저장된 쪽이 이긴다.
  * 같은 결정을 다시 반영하는 턴이면 앞서 적은 시각을 그대로 둔다.
  *
- * 실패한 쓰기를 다시 부를 때는 결과를 `unknown` 으로 바꿔 둔다. 부르는 사이에 멈추면 앞의 실패가 이번 결과로 읽힌다.
+ * 반영까지 마친 실패만 다시 부를 수 있다. 반영하기 전에 닫혀 `failed` 가 된 행은 담당자에게 이미 끝난 것으로 보였다.
+ * 다시 부를 때는 결과를 `unknown` 으로 바꿔 둔다. 부르는 사이에 멈추면 앞의 실패가 이번 결과로 읽힌다.
  */
 const MARK_STARTED_SQL = `
 UPDATE sop_approval_request
    SET action_started_at = COALESCE(action_started_at, now()),
-       result = CASE WHEN result = 'failed' THEN 'unknown' END,
+       result = CASE WHEN result = 'failed' THEN 'unknown' ELSE result END,
        updated_at = now()
  WHERE id = $1 AND execution_id = $2 AND status = 'approved'
-   AND (result IS NULL OR result = 'failed')
+   AND (result IS NULL OR (result = 'failed' AND applied_at IS NOT NULL))
 RETURNING id`;
 
 const toRecord = (row: RecordRow): SopApprovalRecord => ({

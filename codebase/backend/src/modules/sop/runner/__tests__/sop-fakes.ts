@@ -301,6 +301,8 @@ export class FakeTraceSink implements SopTracePort {
 export class FakeApprovals implements SopApprovalPort {
   readonly rows = new Map<string, SopApprovalRecord>();
   readonly calls: string[] = [];
+  /** 턴 결과로 반영까지 마친 결정. 실패했을 때 이 행만 다시 부를 수 있다. */
+  private readonly applied = new Set<string>();
 
   read(id: string): Promise<SopApprovalRecord | null> {
     this.calls.push('read');
@@ -327,7 +329,8 @@ export class FakeApprovals implements SopApprovalPort {
     const row = this.rows.get(id);
     const allowed =
       row?.status === 'approved' &&
-      (row.result === null || row.result === 'failed');
+      (row.result === null ||
+        (row.result === 'failed' && this.applied.has(id)));
     if (allowed) {
       Object.assign(row, {
         actionStarted: true,
@@ -343,6 +346,7 @@ export class FakeApprovals implements SopApprovalPort {
       ?.settled ?? []) {
       const row = this.rows.get(approvalRequestId);
       if (row?.status === 'approved') row.result = value;
+      this.applied.add(approvalRequestId);
     }
     for (const { approvalRequestId } of result.approvals?.requested ?? []) {
       const row = this.rows.get(approvalRequestId);

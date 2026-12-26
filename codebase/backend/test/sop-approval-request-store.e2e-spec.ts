@@ -18,6 +18,7 @@ import {
   type SopApprovalTurnWrite,
 } from '../src/modules/sop/approval/sop-approval-request.store';
 import type { SopApprovalSignal } from '../src/modules/sop/approval/sop-approval-signal.port';
+import { mayHaveBeenDone } from '../src/modules/sop/runner/sop-approval-decision';
 import type {
   SopApprovalRequested,
   SopApprovalStatus,
@@ -689,6 +690,41 @@ describe('고객 요청 승인 SQL (e2e)', () => {
         expect(updatedAt!.getTime()).toBeGreaterThan(old.getTime());
       }
     });
+
+    it('실행하지 않은 것이 분명한 요청만 다시 열린 뒤 다시 판정한다', async () => {
+      const t = await setUp();
+      const started = { action_started_at: new Date() };
+      const ids = {
+        failed: await t.insert('approved', started),
+        done: await t.insert('approved', started),
+        unknown: await t.insert('approved', started),
+        dryRun: await t.insert('approved', { ...started, dry_run: true }),
+      };
+      await t.recordCall(ids.failed, 'not_executed');
+      await t.recordCall(ids.done, 'succeeded');
+      await ds.transaction((manager) =>
+        closeSopApprovalsForExecutionEnd(manager, t.scope.executionId),
+      );
+      expect((await t.read(ids.failed)).result).toBe('failed');
+
+      const to = await t.addNodeExecution(t.scope.nodeId);
+      await ds.transaction((manager) =>
+        reopenSopApprovalsForRetry(manager, {
+          fromNodeExecutionId: t.scope.nodeExecutionId,
+          toNodeExecutionId: to,
+        }),
+      );
+
+      const port = new SopApprovalPortFactory(ds).forExecution(
+        t.scope.executionId,
+      );
+      const judgedAgain = async (id: string) =>
+        !mayHaveBeenDone(await port.read(id));
+      expect(await judgedAgain(ids.failed)).toBe(true);
+      expect(await judgedAgain(ids.dryRun)).toBe(true);
+      expect(await judgedAgain(ids.done)).toBe(false);
+      expect(await judgedAgain(ids.unknown)).toBe(false);
+    });
   });
 
   describe('runner 포트', () => {
@@ -731,7 +767,10 @@ describe('고객 요청 승인 SQL (e2e)', () => {
       });
 
       // 실패한 쓰기를 다시 부르는 동안에는 결과를 모르는 것으로 둔다.
-      const failed = await t.insert('approved', { result: 'failed' });
+      const failed = await t.insert('approved', {
+        result: 'failed',
+        applied_at: new Date(),
+      });
       expect(await port.markActionStarted(failed)).toBe(true);
       expect(await port.read(failed)).toMatchObject({
         result: 'unknown',
@@ -744,6 +783,8 @@ describe('고객 요청 승인 SQL (e2e)', () => {
         await t.insert('pending'),
         await t.insert('rejected'),
         await t.insert('approved', { result: 'not_applied' }),
+        // 반영하기 전에 실행이 끝나 닫힌 요청이다. 담당자에게 이미 실패로 보였다.
+        await t.insert('approved', { result: 'failed' }),
       ]) {
         expect(await port.markActionStarted(id)).toBe(false);
         expect((await t.read(id)).action_started_at).toBeNull();

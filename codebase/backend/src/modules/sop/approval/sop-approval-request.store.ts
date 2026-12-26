@@ -313,6 +313,9 @@ export async function closeStaleSopApprovals(
 /**
  * 재시도하는 노드 실행이 끝나면서 닫은 요청을 다시 연다. 재시도 턴이 실행 수준 claim 을 얻는 트랜잭션에서 부른다.
  *
+ * 닫으면서 실행하지 않았거나 실패했다고 적은 결정은 실행 시작 표시도 지운다. 남겨 두면 결과를 모르는 실행으로 읽혀 역할과
+ * 조건을 다시 판정하지 않는다. 성공했거나 결과를 모르는 결정은 표시를 남겨 같은 실행 키로 결과를 확인한다.
+ *
  * 닫히지 않은 요청도 새 노드 실행으로 옮기고 `updated_at` 을 지금으로 바꾼다. 정리 작업은 재시도 턴이 도는 실행에서
  * 오래 바뀌지 않은 요청을 닫으므로 옛 시각을 두면 턴이 도는 사이에 닫힌다. 돌려주는 것은 다시 연 수다.
  */
@@ -335,7 +338,10 @@ export async function reopenSopApprovalsForRetry(
   const decided = updateReturningRows<{ id: string }>(
     await manager.query(
       `UPDATE sop_approval_request
-          SET result = NULL, node_execution_id = $2, updated_at = now()
+          SET result = NULL,
+              action_started_at = CASE WHEN result IN ('failed', 'not_applied') THEN NULL
+                                       ELSE action_started_at END,
+              node_execution_id = $2, updated_at = now()
         WHERE node_execution_id = $1 AND status IN ('approved', 'rejected', 'expired')
           AND applied_at IS NULL AND result IS NOT NULL
         RETURNING id`,
@@ -417,8 +423,7 @@ export async function sopApprovalTookWait(
          JOIN node_execution ne ON ne.id = ar.node_execution_id
         WHERE ar.node_execution_id = $1
           AND ne.status IN ('running', 'waiting_for_input')
-          AND ar.status IN ('approved', 'rejected', 'expired')
-          AND ((ar.applied_at IS NULL AND ar.result IS NULL) OR ar.applied_at >= $2)
+          AND (${sopApprovalUnappliedSql('ar')} OR ar.applied_at >= $2)
      ) AS took`,
     [nodeExecutionId, since],
   );
