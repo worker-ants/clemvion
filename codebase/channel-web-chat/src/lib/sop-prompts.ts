@@ -35,7 +35,7 @@ export interface SopPendingConfirmation {
   /** null 이면 「요약 없음」을 보인다. */
   summary: string | null;
   values: SopCardValue[];
-  /** 이 카드가 받는 응답. 승인을 기다리는 카드는 `cancel` 하나다. 대기 출력에 없으면 셋 다다. */
+  /** 이 카드가 받는 응답. 승인을 기다리는 카드는 `cancel` 하나다. 대기 출력에 이 필드가 없으면 세 응답을 모두 받는다. */
   allowedDecisions: SopCardDecision[];
 }
 
