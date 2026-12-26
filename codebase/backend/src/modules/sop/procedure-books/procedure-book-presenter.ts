@@ -17,7 +17,10 @@ import type {
  * DB 를 읽지 않는다. 서비스가 읽어 온 행을 받아 응답 모양으로 바꾼다.
  */
 
-/** 최신 승인 버전에서 응답에 필요한 열만 읽은 행. 임베딩 벡터 열은 읽지 않는다. */
+/**
+ * 최신 승인 버전에서 응답에 필요한 열만 읽은 행. 임베딩 벡터 열은 읽지 않는다. 컴파일 결과는 돌려받지 않고,
+ * `uses_knowledge_base` 만 데이터베이스가 컴파일 결과에서 계산한다.
+ */
 export interface LatestVersionRow {
   id: string;
   procedure_book_id: string;

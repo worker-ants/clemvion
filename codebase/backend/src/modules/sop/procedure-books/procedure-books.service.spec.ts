@@ -643,6 +643,27 @@ describe('ProcedureBooksService', () => {
       expect(versionRepo.createQueryBuilder).not.toHaveBeenCalled();
     });
 
+    // 실제 DB 의 결과는 `test/procedure-book-approve.e2e-spec.ts` 가 본다.
+    it('최신 승인 버전을 서브쿼리에서 고른 뒤에만 컴파일 결과를 읽는다', async () => {
+      listQb([makeBook({ id: BOOK })], 1);
+      const versionQb = queryBuilderMock({ getRawMany: [latestRow] });
+      versionRepo.createQueryBuilder.mockReturnValue(versionQb);
+
+      await service.findAll(WS, {});
+
+      expect(versionQb.calls.map((c) => c.method)).not.toContain('distinctOn');
+      const where = versionQb.calls.find((c) => c.method === 'where');
+      expect(where?.args[0]).toMatch(
+        /^v\.id IN \(SELECT DISTINCT ON \(latest\.procedure_book_id\) latest\.id /,
+      );
+      expect(where?.args[0]).not.toContain('compiled');
+      expect(where?.args[1]).toEqual({ bookIds: [BOOK] });
+      expect(versionQb.calls).toContainEqual({
+        method: 'addSelect',
+        args: [expect.stringContaining('v.compiled'), 'uses_knowledge_base'],
+      });
+    });
+
     it('승인 버전이 있는 책과 없는 책을 섞어 각각 매핑한다', async () => {
       listQb(
         [
