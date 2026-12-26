@@ -144,6 +144,14 @@ export function classifyOpFailure(
   if (ctx.write && failure.requestSent) {
     return sopToolFailure('SOP_TOOL_UNKNOWN_OUTCOME', { sourceCode });
   }
+  // 도구는 답했지만 응답이 커서 읽다가 끊었다. 다 읽은 결과가 큰 경우와 같은 분류를 써야 소유자를 확인하는 바인딩에서도
+  // 두 경우가 갈리지 않는다. 근거 코드도 그 경우처럼 싣지 않는다.
+  if (
+    failure.code === MCP_ERROR_CODES.READ_LIMIT_EXCEEDED &&
+    failure.requestSent
+  ) {
+    return sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH');
+  }
   if (ctx.ownerPath && failure.code === MCP_ERROR_CODES.TOOL_ERROR) {
     return sopToolFailure('SOP_TOOL_NOT_FOUND');
   }

@@ -258,6 +258,7 @@ describe('classifyOpFailure — MCP', () => {
     ['MCP_AUTH_FAILED', 'SOP_TOOL_AUTH_FAILED'],
     ['MCP_CONNECT_FAILED', 'SOP_TOOL_UNAVAILABLE'],
     ['MCP_LIST_FAILED', 'SOP_TOOL_UNAVAILABLE'],
+    ['MCP_READ_LIMIT_EXCEEDED', 'SOP_TOOL_UNAVAILABLE'],
     ['MCP_TIMEOUT', 'SOP_TOOL_UNAVAILABLE'],
   ] as const)(
     'maps %s before the tool call to %s for reads and writes alike',
@@ -296,6 +297,30 @@ describe('classifyOpFailure — MCP', () => {
       );
     },
   );
+
+  it('reads a tool result cut off at the read limit like an oversized one', () => {
+    const cut = failure({ code: 'MCP_READ_LIMIT_EXCEEDED' });
+    // 다 읽은 뒤에 큰 것을 안 응답과 같은 결과다. 근거 코드도 싣지 않는다.
+    expect(classifyOpFailure(cut, read)).toEqual(
+      sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH'),
+    );
+    expect(classifyOpFailure(cut, ownerRead)).toEqual(
+      sopToolFailure('SOP_TOOL_OUTPUT_MISMATCH'),
+    );
+    const written = classifyOpFailure(cut, write);
+    expect(written.code).toBe('SOP_TOOL_UNKNOWN_OUTCOME');
+    expect(ledgerStateForFailure(written, false)).toBe('unknown');
+  });
+
+  it('lets the status of an oversized error response decide', () => {
+    const cut = (status: number) =>
+      classifyOpFailure(
+        failure({ code: 'MCP_READ_LIMIT_EXCEEDED', status }),
+        read,
+      ).code;
+    expect(cut(401)).toBe('SOP_TOOL_AUTH_FAILED');
+    expect(cut(500)).toBe('SOP_TOOL_UNAVAILABLE');
+  });
 
   it('reads isError as a refusal, a missing target or an unknown outcome', () => {
     const reported = failure({ code: 'MCP_TOOL_ERROR' });

@@ -86,6 +86,7 @@ export const integrations: Dict["integrations"] = {
   nameUpdated: "Name updated",
   nameUpdateFailed: "Failed to update name",
   connectionPassed: "Connection test passed",
+  webhookReached: "Reached the server (HTTP {{status}}). The path and credentials were not checked.",
   connectionFailedMsg: "Test failed: {{error}}",
   testFailedToast: "Test failed",
   authenticationSection: "Authentication",

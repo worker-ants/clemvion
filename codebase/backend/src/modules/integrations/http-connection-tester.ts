@@ -1,7 +1,3 @@
-import { Logger } from '@nestjs/common';
-import type { Dispatcher } from 'undici';
-
-import { findCause } from '../../common/utils/guarded-lookup-dispatcher';
 import {
   appendQueryParams,
   resolveHttpCredentials,
@@ -9,31 +5,10 @@ import {
 import {
   discardBody,
   followRedirectsSafely,
-  outboundBlockReason,
 } from '../../nodes/integration/_ops/http-redirect';
-import {
-  SSRF_BLOCKED_CLIENT_MESSAGE,
-  SsrfBlockedError,
-  safeOutboundDispatcher,
-} from '../../common/utils/ssrf/outbound-guard';
-import { clampMessage } from './clamp-message';
 import { CONNECTION_TEST_CODES } from './connection-test-codes';
+import { blockedResult, sendTestRequest } from './http-test-request';
 import type { IntegrationTestResult } from './integrations.service';
-
-const logger = new Logger('HttpConnectionTester');
-
-/** HTTP 연결 테스트의 대기 상한(ms) — spec/2-navigation/4-integration.md §5.3. */
-export const HTTP_TEST_TIMEOUT_MS = 10_000;
-
-/** 차단 결과 — 호출마다 새 객체(호출 사이에 참조를 공유하지 않는다). 차단 원문은 서버 로그에만 남긴다. */
-function blocked(reason: string): IntegrationTestResult {
-  logger.warn(`SSRF block (http connection test): ${reason}`);
-  return {
-    success: false,
-    code: CONNECTION_TEST_CODES.HTTP_BLOCKED,
-    message: SSRF_BLOCKED_CLIENT_MESSAGE,
-  };
-}
 
 function isValidUrl(value: string): boolean {
   try {
@@ -67,14 +42,6 @@ function classify(status: number): IntegrationTestResult {
     };
   }
   return { success: true, message: 'Connection successful' };
-}
-
-function describeFailure(err: unknown): string {
-  if (!(err instanceof Error)) return String(err);
-  const cause = (err as Error & { cause?: unknown }).cause;
-  return cause instanceof Error
-    ? `${err.message}: ${cause.message}`
-    : err.message;
 }
 
 /**
@@ -121,53 +88,20 @@ export async function testHttpConnection(
   // 노드와 같은 함수로 query 자격증명을 붙인다 — 같은 URL 문자열이 나가야 테스트 통과가 실행 성공을 뜻한다.
   const url = appendQueryParams(resolved.baseUrl, queryParams);
 
-  try {
-    // preflight 도 이 `try` 안에서 부른다 — `outboundBlockReason` 은 차단 «판정» 만 사유로 돌리고 가드의 다른 오류는 던지므로,
-    // 밖에서 부르면 이 함수가 던져 «던지지 않는다»(`dispatchTest` 의 tester 계약)가 깨진다.
-    const preflight = await outboundBlockReason(url);
-    if (preflight !== null) return blocked(preflight);
-
-    // 대기 신호 하나가 리다이렉트 체인 전체에 걸린다 — 홉이 늘어도 10초를 넘지 않는다. **preflight 뒤에** 만든다 —
-    // `AbortSignal.timeout` 은 생성 시점부터 세므로 위에서 만들면 가드의 DNS 조회 시간만큼 전송 예산이 깎인다.
-    // `dispatcher` 는 Node fetch(undici) 확장이라 DOM 의 `RequestInit` 타입에 없다.
-    const init: RequestInit & { dispatcher?: Dispatcher } = {
-      method: 'GET',
-      headers: requestHeaders,
-      redirect: 'manual',
-      signal: AbortSignal.timeout(HTTP_TEST_TIMEOUT_MS),
-    };
-    // 연결할 때 푼 주소를 노드와 같은 대역표로 다시 판정한다(CLE-T-NESSYD). 위 사전 검사와 연결 사이에 DNS 응답이 바뀌어도
-    // 판정을 거치지 않은 주소로는 연결하지 않는다. 리다이렉트 홉은 `init` 을 펼쳐 만들므로 이 옵션을 물려받는다.
-    // `ALLOW_PRIVATE_HOST_TARGETS=true` 면 없어서 전역 dispatcher 를 쓴다.
-    const connectGuard = safeOutboundDispatcher();
-    if (connectGuard) init.dispatcher = connectGuard;
-    // 출처가 바뀐 홉에서 자격 증명을 빼는 규칙도 노드와 같다 — 같은 `credentials` 를 넘긴다.
-    const followed = await followRedirectsSafely(
-      await fetch(url, init),
-      url,
-      init,
-      resolved.credentials,
-    );
-    if (followed.blocked) return blocked(followed.reason);
-    await discardBody(followed.response);
-    return classify(followed.response.status);
-  } catch (err) {
-    // 연결 시점 판정이 막으면 fetch 는 `TypeError('fetch failed')` 로 끝나고 판정은 `cause` 에 있다. 사전 검사 차단과
-    // 같은 `HTTP_BLOCKED` 로 돌려준다. 막힌 host/IP 는 서버 로그에만 남긴다.
-    const connectBlock = findCause(err, SsrfBlockedError);
-    if (connectBlock) return blocked(connectBlock.message);
-    const name = (err as { name?: unknown } | null)?.name;
-    if (name === 'TimeoutError' || name === 'AbortError') {
-      return {
-        success: false,
-        code: CONNECTION_TEST_CODES.HTTP_CONNECT_FAILED,
-        message: `The request timed out after ${HTTP_TEST_TIMEOUT_MS / 1000} seconds.`,
-      };
-    }
-    return {
-      success: false,
-      code: CONNECTION_TEST_CODES.HTTP_CONNECT_FAILED,
-      message: clampMessage(describeFailure(err)),
-    };
-  }
+  return sendTestRequest(
+    url,
+    { method: 'GET', headers: requestHeaders },
+    async (first, init) => {
+      // 출처가 바뀐 홉에서 자격 증명을 빼는 규칙도 노드와 같다 — 같은 `credentials` 를 넘긴다.
+      const followed = await followRedirectsSafely(
+        first,
+        url,
+        init,
+        resolved.credentials,
+      );
+      if (followed.blocked) return blockedResult(followed.reason);
+      await discardBody(followed.response);
+      return classify(followed.response.status);
+    },
+  );
 }

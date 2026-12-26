@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-INTNODE"
 title: "에러 코드 카탈로그 — 통합 노드 · MCP"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "a3cee45cbf89fe1b220f5bca0fe2b2ecc3dcf0f58ca87a6408dc7911ed3e7a1d"
+content_hash: "4b5e9a5aeb68142332587eaf3f216f9a76d44c6e550bfdb58086543880e3b8d8"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-R552S8"
 source_paths: []
-mirror_sha256: "9ded148fcd2f824f394c25453d76ad4d2d77b15f15be691bb83976fc400899c7"
-etag: "sha256-ea03eac3872d11cbad59feeb457f3a300138e2b68d8d608a937eec8b1d35bb9e"
+mirror_sha256: "cea2bb38ab1faa62d2e2dd9d7e57a0599b5073860eb7b6fd334b26c12cd41bcc"
+etag: "sha256-9a3ea520c6df380bbdc8e35611f2494d48c127f9eb606aca034d86f70f639f29"
 ---
 ## 개요
 
@@ -43,13 +43,13 @@ etag: "sha256-ea03eac3872d11cbad59feeb457f3a300138e2b68d8d608a937eec8b1d35bb9e"
 | `CAFE24_MISSING_FIELDS` · `MAKESHOP_MISSING_FIELDS` | 없음 (노드 `output.error.code`) · 없음 (도구 결과 `error.code`) | 필수 필드가 비었거나 조건부 필수 제약을 어김. MakeShop 도구는 경로의 자리표시자가 채워지지 않아도 이 코드를 낸다 | [Cafe24 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-CAFE24.md#에러-코드), [MakeShop 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#에러-코드) |
 | `MAKESHOP_INVALID_PAGINATION` | 없음 (노드 `output.error.code`) | 외부 호출 전에 `pagination` 이 페이지네이션 변환 규칙을 어긴 것을 거름 | [MakeShop 노드 「에러 코드」](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#에러-코드) |
 | `INTEGRATION_TYPE_MISMATCH` · `INTEGRATION_NOT_CONNECTED` | 없음 (노드 `output.error.code`) · 400 (MCP 도구 목록 조회) | 참조한 통합의 서비스 유형이 노드와 다름 / 통합 상태가 `connected` 가 아님. [도구 목록 조회](../CLE-INT/CLE-INT-MCP-CONN.md#도구-목록-조회)는 MCP 가 아닌 통합과 연결됨이 아닌 통합을 이 코드로 거절한다 | [통합 노드 공통 「공통 에러 코드」](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#공통-에러-코드) |
-| `INTEGRATION_INCOMPLETE` | 없음 (노드 `output.error.code`) · 200 (연결 테스트 결과 `code`) | 자격 증명에 서비스별 필수 필드가 없음. SOP 의 [웹훅 발송](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md#요청-만들기)은 `url` 이 `http` · `https` 가 아니거나 서명 헤더 이름을 쓸 수 없을 때도 낸다. 연결 테스트는 설치 대기(`pending_install`) 통합에도 이 코드를 돌려준다 | [통합 노드 공통 「공통 에러 코드」](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#공통-에러-코드), [통합 관리 「연결 테스트」](../CLE-INT/CLE-INT-MANAGE.md#연결-테스트) |
+| `INTEGRATION_INCOMPLETE` | 없음 (노드 `output.error.code`) · 200 (연결 테스트 결과 `code`) | 자격 증명에 서비스별 필수 필드가 없음. SOP 의 [웹훅 발송](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md#요청-만들기)은 `url` 이 `http` · `https` 가 아니거나 기본 헤더 · 서명 헤더를 헤더로 쓸 수 없을 때도 내고 웹훅 연결 테스트도 같다. SOP 의 [MCP 호출](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MCP.md#실패-분류)은 기본 헤더나 인증 헤더를 헤더로 쓸 수 없을 때도 낸다. 연결 테스트는 설치 대기(`pending_install`) 통합에도 이 코드를 돌려준다 | [통합 노드 공통 「공통 에러 코드」](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#공통-에러-코드), [통합 관리 「연결 테스트」](../CLE-INT/CLE-INT-MANAGE.md#연결-테스트) |
 | `INTEGRATION_CALL_FAILED` | 없음 (노드 `output.error.code`) | 분류되지 않은 그 밖의 실패. `IntegrationError` 가 아닌 예외의 기본 코드다 | [통합 노드 공통 「공통 에러 코드」](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#공통-에러-코드) |
 | `INTEGRATION_SERVICE_UNAVAILABLE` | 없음 (노드 `output.error.code`) | 통합 서비스가 주입되지 않았거나 현재 워크스페이스가 없음(배포 구성 에러) | [통합 노드 공통 「공통 에러 코드」](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#공통-에러-코드) |
 | `INTEGRATION_AUTH_UNSUPPORTED` | 없음 (노드 `output.error.code`) · 200 (연결 테스트 결과 `code`) | HTTP 통합의 인증 방식을 지원하지 않음 | [서비스별 인증 방식과 자격 증명 「HTTP/REST」](../CLE-INT/CLE-INT-AUTH.md#httprest) |
 | `HTTP_ORIGIN_MISMATCH` | 없음 (실행 층 결과 `code`) | 실행 층의 HTTP 호출이 `baseUrlOnly` 인데 이은 URL 의 origin 이 연결 `base_url` 의 origin 과 다르거나 연결에 `base_url` 이 없어 보내지 않음(`requestSent: false`). `baseUrlOnly` 는 SOP 도구 실행기의 HTTP 바인딩만 쓰므로 노드 출력에는 나오지 않는다. 통합이 붙어 있으면 활동 로그와 통합의 `last_error.code` 에 남는다. `HTTP_BLOCKED`(§6.6)는 사설망 · 리다이렉트 차단 판정에 쓰고 이 코드는 연결 범위를 벗어난 구성 문제에 쓴다 | [통합 operation 실행 층 「결과와 에러」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#결과와-에러), [통합 노드 에러 「공통 에러 코드」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#공통-에러-코드) |
 | `INTEGRATION_CREDENTIALS_UNREADABLE` | 200 (연결 테스트 결과 `code`) · 400 (MCP 도구 목록 조회) | 저장된 자격 증명을 지금 키로 복호화하지 못함. 다시 연결해야 한다 | [통합 관리 「연결 테스트」](../CLE-INT/CLE-INT-MANAGE.md#연결-테스트) |
-| `HTTP_AUTH_FAILED` · `HTTP_SERVER_ERROR` · `HTTP_CONNECT_FAILED` | 200 (연결 테스트 결과 `code`) | HTTP 통합 연결 테스트가 401 · 403 을 받음 / 5xx 를 받음 / `base_url` 이 URL 이 아니거나 연결 · 타임아웃으로 실패함. 노드의 `HTTP_*`(§6.6)와 다른 이름이다 | [서비스별 인증 방식과 자격 증명 「HTTP/REST」](../CLE-INT/CLE-INT-AUTH.md#httprest) |
+| `HTTP_AUTH_FAILED` · `HTTP_SERVER_ERROR` · `HTTP_CONNECT_FAILED` | 200 (연결 테스트 결과 `code`) | HTTP 통합 연결 테스트가 401 · 403 을 받음 / 5xx 를 받음 / `base_url` 이 URL 이 아니거나 연결 · 타임아웃으로 실패함. 웹훅 통합 연결 테스트도 연결 · 타임아웃 실패에 `HTTP_CONNECT_FAILED` 를 낸다. 노드의 `HTTP_*`(§6.6)와 다른 이름이다 | [서비스별 인증 방식과 자격 증명 「HTTP/REST」](../CLE-INT/CLE-INT-AUTH.md#httprest) · [「Webhook」](../CLE-INT/CLE-INT-AUTH.md#webhook-outbound) |
 | `DB_AUTH_FAILED` · `DB_CONNECT_FAILED` | 200 (연결 테스트 결과 `code`) | Database 통합 연결 테스트가 인증 거부를 받음 / 그 밖의 이유로 연결하지 못함. 노드의 `DB_CONNECTION_ERROR`(§6.6)와 다른 이름이다 | [서비스별 인증 방식과 자격 증명 「Database」](../CLE-INT/CLE-INT-AUTH.md#database) |
 | `EMAIL_CONNECT_FAILED` | 200 (연결 테스트 결과 `code`) | SMTP 통합 연결 테스트가 서버에 연결하거나 인증하지 못함 | [서비스별 인증 방식과 자격 증명 「Email (SMTP)」](../CLE-INT/CLE-INT-AUTH.md#email-smtp) |
 | `CAFE24_INSUFFICIENT_SCOPE` | 200 (연결 테스트 결과 `code`) | Cafe24 연결 테스트가 403 을 받음(권한 범위 부족 · 앱 미설치). 통합 상태는 바꾸지 않는다. 노드는 같은 403 을 `CAFE24_AUTH_FAILED` 로 낸다(§6.21 표 아래) | [서비스별 인증 방식과 자격 증명 「Cafe24」](../CLE-INT/CLE-INT-AUTH.md#cafe24) |
@@ -69,18 +69,19 @@ etag: "sha256-ea03eac3872d11cbad59feeb457f3a300138e2b68d8d608a937eec8b1d35bb9e"
 
 | 코드 | HTTP | 설명 | 정의 문서 |
 |------|--------|------|-----------|
-| `MCP_CONNECT_FAILED` | 200 (연결 테스트 결과 `code`) · 502 (도구 목록 조회) · 없음 (`mcpDiagnostics.errors[].code`, 실행 층 결과 `code`) | 연결 · TLS · DNS 실패나 `initialize` 실패. 도구 목록을 만들 때 통합이 `connected` 가 아니어도 이 코드로 남는다. 도구 목록을 만들 때는 `MCP_HTTPS_REQUIRED` · `MCP_HOST_BLOCKED` 에 해당하는 실패도 이 코드로 남는다 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드), [MCP 클라이언트 — 연결과 URL 검증 「연결 테스트」](../CLE-INT/CLE-INT-MCP-CONN.md#연결-테스트) |
-| `MCP_LIST_FAILED` | 200 (연결 테스트 결과 `code`) · 502 (도구 목록 조회) · 없음 (`mcpDiagnostics.errors[].code`, 실행 층 결과 `code`) | `tools/list` 등 목록 RPC 실패 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드) |
-| `MCP_CALL_FAILED` | 없음 (도구 결과 `error`) · 없음 (실행 층 결과 `code`) | `tools/call` 이나 메타 도구(`resources/read` · `prompts/get` · `resources/list` · `prompts/list`) 호출 실패 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드) |
+| `MCP_CONNECT_FAILED` | 200 (연결 테스트 결과 `code`) · 502 (도구 목록 조회) · 없음 (`mcpDiagnostics.errors[].code`, 실행 층 결과 `code`) | 연결 · TLS · DNS 실패나 `initialize` 실패. AI 에이전트 노드가 도구 목록을 만들 때는 통합이 `connected` 가 아니거나 `MCP_HTTPS_REQUIRED` · `MCP_HOST_BLOCKED` 에 해당하는 실패, `initialize` 응답의 [읽기 한도](../CLE-INT/CLE-INT-MCP-CONN.md#응답-읽기-한도) 초과도 이 코드로 남는다 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드), [MCP 클라이언트 — 연결과 URL 검증 「연결 테스트」](../CLE-INT/CLE-INT-MCP-CONN.md#연결-테스트) |
+| `MCP_LIST_FAILED` | 200 (연결 테스트 결과 `code`) · 502 (도구 목록 조회) · 없음 (`mcpDiagnostics.errors[].code`, 실행 층 결과 `code`) | `tools/list` 등 목록 RPC 실패. AI 에이전트 노드에서는 응답이 읽기 한도를 넘은 것도 이 코드다 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드) |
+| `MCP_CALL_FAILED` | 없음 (도구 결과 `error`) · 없음 (실행 층 결과 `code`) | `tools/call` 이나 메타 도구(`resources/read` · `prompts/get` · `resources/list` · `prompts/list`) 호출 실패. AI 에이전트 노드에서는 응답이 읽기 한도를 넘은 것도 이 코드다 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드) |
 | `MCP_TOOL_ERROR` | 없음 (도구 결과 `error`) · 없음 (실행 층 결과 `code`) | `tools/call` 응답이 `isError: true` 임. AI 에이전트의 도구 결과에는 서버 content 를 함께 싣고 실행 층은 싣지 않는다 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드) |
 | `MCP_TIMEOUT` | 200 (연결 테스트 결과 `code`) · 502 (도구 목록 조회) · 없음 (도구 결과 `error`) · 없음 (실행 층 결과 `code`) | 연결 · 목록 · 호출 단계가 시간 안에 끝나지 않음 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드) |
-| `MCP_AUTH_FAILED` | 200 (연결 테스트 결과 `code`) · 400 (도구 목록 조회) · 없음 (도구 결과 `error`) · 없음 (실행 층 결과 `code`) | 자격 증명이 없거나 형식이 틀림, 또는 401 · 403. 도구 호출에서 나면 통합이 `error(auth_failed)` 가 된다. 실행 층은 도구를 부르기 전의 연결 · 목록 조회에서 나도 같다 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드), [MCP 클라이언트 — 에러 처리 「인증 실패 상태 전환」](../CLE-INT/CLE-INT-MCP-ERROR.md#인증-실패-상태-전환) |
+| `MCP_AUTH_FAILED` | 200 (연결 테스트 결과 `code`) · 400 (도구 목록 조회) · 없음 (도구 결과 `error`) · 없음 (실행 층 결과 `code`) | 자격 증명이 없거나 형식이 틀림, 또는 401 · 403. 도구 호출에서 나면 통합이 `error(auth_failed)` 가 된다. 실행 층은 401 · 403 에만 쓰고 도구를 부르기 전의 연결 · 목록 조회에서 나도 같다 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드), [MCP 클라이언트 — 에러 처리 「인증 실패 상태 전환」](../CLE-INT/CLE-INT-MCP-ERROR.md#인증-실패-상태-전환) |
 | `MCP_HTTPS_REQUIRED` | 200 (연결 테스트 결과 `code`) · 400 (도구 목록 조회) · 없음 (실행 층 결과 `code`) | URL 이 `https://` 가 아니거나 파싱되지 않음. 이름의 경위는 §3 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드), [MCP 클라이언트 — 연결과 URL 검증 「연결 테스트」](../CLE-INT/CLE-INT-MCP-CONN.md#연결-테스트) |
 | `MCP_HOST_BLOCKED` | 200 (연결 테스트 결과 `code`) · 400 (도구 목록 조회) · 없음 (실행 층 결과 `code`) | 호스트가 사설 · loopback · 메타데이터 주소이거나 그런 주소로 풀림(SSRF 차단). 리터럴 판정 · 연결 직전 해석 주소 검사 · 연결 시점 판정이 낸다. `message` 에는 호스트 이름만 싣는다 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드), [MCP 클라이언트 — 연결과 URL 검증 「자격 증명과 URL 검증」](../CLE-INT/CLE-INT-MCP-CONN.md#자격-증명과-url-검증) |
 | `MCP_UNKNOWN_TOOL` | 없음 (도구 결과 `error`) · 없음 (실행 층 결과 `code`) | 실행에 활성 세션이 없거나 세션이 노출하지 않은 도구를 LLM 이 부름. 실행 층은 서버의 도구 목록에 바인딩의 도구가 없을 때 낸다 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드) |
 | `MCP_TOOL_CHANGED` | 없음 (실행 층 결과 `code`) | 서버의 지금 도구 규격이 바인딩의 인자를 받지 않거나 태스크로만 부르는 도구임. 도구를 부르지 않는다(`requestSent: false`) | [통합 operation 실행 층 — MCP 대상 「인자 대조」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MCP.md#인자-대조) |
 | `INVALID_TOOL_ARGUMENTS` | 없음 (도구 결과 `error`) · 없음 (실행 층 결과 `code`) | 도구 이름 형식이 틀림, 인자가 JSON 객체가 아님, 또는 메타 도구 인자에 `uri` · `name` 이 없음. 실행 층에서는 인자가 바인딩의 규격 사본과 맞지 않음. 호출하지 않고 돌려준다. prefix 가 없는 이유는 §1 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드) |
 | `MCP_RESPONSE_TOO_LARGE` | 없음 (도구 결과 `error`) | 도구 결과 content 가 크기 상한을 넘음. 호출은 성공했고 결과 대신 `originalSizeBytes` 와 `previewBase64` 를 싣는다 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드) |
+| `MCP_READ_LIMIT_EXCEEDED` | 200 (연결 테스트 결과 `code`) · 502 (도구 목록 조회) · 없음 (실행 층 결과 `code`) | 응답이 읽기 한도를 넘어 읽다가 끊음. AI 에이전트 노드는 위의 단계별 코드를 쓴다 | [MCP 클라이언트 — 에러 처리 「에러 코드」](../CLE-INT/CLE-INT-MCP-ERROR.md#에러-코드) |
 
 ## Rationale
 

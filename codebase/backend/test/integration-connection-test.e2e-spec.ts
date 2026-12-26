@@ -8,7 +8,7 @@ import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
 
 /**
- * e2e: Database · HTTP 통합의 연결 테스트가 실제 연결 경로를 탄다 —
+ * e2e: Database · HTTP · 웹훅 통합의 연결 테스트가 실제 연결 경로를 탄다 —
  * spec/2-navigation/4-integration.md §5.3 · §5.4 · §9.2 `preview-test` 행.
  *
  * 종전에는 두 서비스에 transport tester 가 없어 필드 구조만 맞으면 «Connection successful» 이었다.
@@ -23,7 +23,7 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 
-describe('Integration connection test — Database · HTTP · MCP (e2e)', () => {
+describe('Integration connection test — Database · HTTP · MCP · Webhook (e2e)', () => {
   let db: Client;
   let token: string;
   let workspaceId: string;
@@ -319,6 +319,78 @@ describe('Integration connection test — Database · HTTP · MCP (e2e)', () => 
       details: { testCode: 'MCP_HTTPS_REQUIRED' },
     });
     expect((await readRow()).rows[0]).toEqual(before);
+  });
+
+  /**
+   * 웹훅도 실제로 접속한다(NERV Task `CLE-T-6ZE6TF`). 저장된 웹훅 통합의 실제 접속 갈래는 가짜 서버를 쓰는
+   * `sop-tool-message.e2e-spec.ts` 가 본다.
+   */
+  it('J. 웹훅 — 사설 주소는 preview-test · :id/test · rotate 모두 HTTP_BLOCKED 이고 url 을 싣지 않는다', async () => {
+    const blockedHook = {
+      url: 'http://127.0.0.1:3011/services/e2e-hook-token?key=e2e-query',
+      method: 'POST',
+    };
+    const leaked = /127\.0\.0\.1|e2e-hook-token|e2e-query/;
+
+    const previewed = await post('/api/integrations/preview-test').send({
+      serviceType: 'webhook',
+      authType: 'webhook_outbound',
+      credentials: blockedHook,
+    });
+    expect(previewed.status).toBe(200);
+    expect(previewed.body.data).toEqual({
+      success: false,
+      code: 'HTTP_BLOCKED',
+      message: 'Request blocked by SSRF policy.',
+    });
+
+    const id = await createIntegration({
+      serviceType: 'webhook',
+      authType: 'webhook_outbound',
+      credentials: blockedHook,
+    });
+    const tested = await post(`/api/integrations/${id}/test`).send();
+    expect(tested.status).toBe(200);
+    expect(tested.body.data).toMatchObject({
+      success: false,
+      code: 'HTTP_BLOCKED',
+    });
+
+    const readCredentials = async () =>
+      (
+        await db.query<{ credentials: string }>(
+          'SELECT credentials::text AS credentials FROM integration WHERE id = $1',
+          [id],
+        )
+      ).rows[0].credentials;
+    const before = await readCredentials();
+    const rotated = await post(`/api/integrations/${id}/rotate`).send({
+      credentials: { ...blockedHook, signing_secret: 'e2e-new-secret' },
+    });
+    expect(rotated.status).toBe(400);
+    expect(rotated.body.error).toMatchObject({
+      code: 'INTEGRATION_TEST_FAILED',
+      details: { testCode: 'HTTP_BLOCKED' },
+    });
+    expect(await readCredentials()).toBe(before);
+    expect(JSON.stringify([tested.body, rotated.body])).not.toMatch(leaked);
+  });
+
+  it('K. 웹훅 — 발송이 보내기 전에 거르는 값은 접속하지 않고 INTEGRATION_INCOMPLETE 다', async () => {
+    const res = await post('/api/integrations/preview-test').send({
+      serviceType: 'webhook',
+      authType: 'webhook_outbound',
+      credentials: {
+        url: 'https://user:e2e-password@hooks.example.com/hook',
+        method: 'POST',
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      success: false,
+      code: 'INTEGRATION_INCOMPLETE',
+    });
+    expect(JSON.stringify(res.body)).not.toContain('e2e-password');
   });
 
   it('I. auth_type CHECK 는 검증된 하나이고 서비스 목록의 인증 방식을 모두 받는다', async () => {

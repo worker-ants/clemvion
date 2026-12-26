@@ -6,10 +6,17 @@ import {
 import {
   McpAuthError,
   McpHostBlockedError,
+  McpClientService,
   McpHttpsRequiredError,
   McpSession,
 } from './mcp-client.service';
 import { TimeoutError } from '../../common/utils/with-timeout';
+import {
+  FLOOD,
+  floodReply,
+  startFakeMcpServer,
+  waitForTransfers,
+} from './__test-utils__/fake-mcp-server';
 
 function makeSession(overrides: Partial<McpSession> = {}): McpSession {
   return {
@@ -195,6 +202,36 @@ describe('McpTestConnectionService', () => {
     expectFailure(result, 'MCP_TIMEOUT');
     expect(session.close).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['initialize', 'tools/list'])(
+    'cuts off an oversized %s response with MCP_READ_LIMIT_EXCEEDED',
+    async (method) => {
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const server = await startFakeMcpServer({
+        respond: (message) =>
+          message.method === method
+            ? floodReply(message, { tools: [], note: FLOOD }, 30 * 1024 * 1024)
+            : undefined,
+      });
+      try {
+        const client = new McpClientService({
+          get: (key: string) => key === 'mcp.allowInsecureUrl' || undefined,
+        } as never);
+        const result = await new McpTestConnectionService(client).test({
+          url: server.url,
+          authType: 'none',
+        });
+        expectFailure(result, 'MCP_READ_LIMIT_EXCEEDED');
+        expect(await waitForTransfers(server)).toMatchObject([
+          { method, state: 'cut' },
+        ]);
+      } finally {
+        jest.restoreAllMocks();
+        await server.close();
+      }
+    },
+    30_000,
+  );
 
   it('passes through credentials structure into McpClientService.connect', async () => {
     connect.mockResolvedValueOnce(makeSession());

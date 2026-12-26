@@ -55,7 +55,7 @@ export class McpToolListService {
         message: params.problem,
       };
     }
-    // 쪽마다 한도가 있어도 스무 쪽이면 몇 분이 된다. 연결 테스트와 나눠 쓰는 자리를 오래 잡지 않게 전체를 도구 호출 한도로 묶는다.
+    // 쪽마다 한도가 있어도 스무 쪽이면 몇 분이 된다. 편집 화면이 그동안 기다리지 않게 전체를 도구 호출 한도로 묶는다.
     const whole = stageInterrupt(
       'mcp tool list',
       MCP_CALL_TIMEOUT_MS,

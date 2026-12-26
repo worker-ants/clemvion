@@ -9,10 +9,8 @@ import {
 import { appendQueryParams } from '../../nodes/integration/_ops/http-credentials';
 import { MAX_REDIRECT_HOPS } from '../../nodes/integration/_ops/http-redirect';
 import { MCP_ERROR_MESSAGE_MAX_LEN } from '../mcp/mcp-error-codes';
-import {
-  HTTP_TEST_TIMEOUT_MS,
-  testHttpConnection,
-} from './http-connection-tester';
+import { testHttpConnection } from './http-connection-tester';
+import { HTTP_TEST_TIMEOUT_MS } from './http-test-request';
 
 jest.mock('../../common/utils/ssrf/outbound-guard', () => ({
   ...jest.requireActual('../../common/utils/ssrf/outbound-guard'),

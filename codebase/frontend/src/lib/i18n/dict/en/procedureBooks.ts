@@ -387,7 +387,7 @@ export const procedureBooks: Dict["procedureBooks"] = {
     mcpToolSearch: "Find a tool",
     mcpToolNoMatch: "No matching tool",
     mcpToolsEmpty: "This server listed no tools",
-    mcpToolsTruncated: "This server has many tools, so only {{count}} were fetched. If yours isn't listed, enter its name and schema yourself",
+    mcpToolsTruncated: "The tool list is long, so only {{count}} tools were fetched. If yours isn't listed, enter its name and schema yourself",
     mcpTool: "Tool name",
     mcpReadHint: "This is a read contract. Make sure this tool doesn't change anything. The server's information can't tell",
     mcpInputSchema: "Input schema",
@@ -409,6 +409,7 @@ export const procedureBooks: Dict["procedureBooks"] = {
     mcpErrorConnect: "Couldn't connect to the MCP server. Check that it's running",
     mcpErrorList: "The MCP server didn't return its tool list",
     mcpErrorTimeout: "The MCP server didn't respond in time. Try again in a moment",
+    mcpErrorTooLarge: "The tool list from the MCP server is too large to read. Ask your operator to check the read limit",
   },
   check: {
     editorOnly: "Only editors and above can run the approval check",

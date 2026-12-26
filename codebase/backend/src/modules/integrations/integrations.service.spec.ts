@@ -45,6 +45,11 @@ import {
 } from '../../common/utils/ssrf/outbound-guard';
 import { testDatabaseConnection } from './database-connection-tester';
 import { testHttpConnection } from './http-connection-tester';
+import {
+  type FakeWebhookServer,
+  startFakeWebhookServer,
+} from '../../nodes/integration/_ops/__test-utils__/fake-webhook-server';
+import { setEnvForEach, withEnv } from '../../shared/testing/env';
 
 jest.mock('nodemailer', () => ({ createTransport: jest.fn() }));
 // SSRF 가드는 별도 unit spec(smtp-host-guard.spec.ts)이 검증한다. 여기서는
@@ -3698,6 +3703,122 @@ describe('IntegrationsService', () => {
   // -----------------------------------------------------------------
   // previewTest
   // -----------------------------------------------------------------
+  // 저장 전 테스트 · 저장된 통합의 테스트 · 자격 증명 교체가 같은 테스터를 쓴다. 테스터는 진짜이고 서버는 loopback 에 뜬다.
+  describe('웹훅 연결 테스트의 세 경로', () => {
+    setEnvForEach({ ALLOW_PRIVATE_HOST_TARGETS: 'true' });
+    const SECRET_PATH = '/services/s3cr3t';
+    const servers: FakeWebhookServer[] = [];
+
+    afterEach(async () => {
+      for (const server of servers.splice(0)) await server.close();
+    });
+
+    async function start(status = 200): Promise<FakeWebhookServer> {
+      const server = await startFakeWebhookServer((res) =>
+        res.writeHead(status).end(),
+      );
+      servers.push(server);
+      return server;
+    }
+
+    const credentialsOf = (url: string) => ({ url, method: 'POST' });
+
+    const preview = (url: string) =>
+      service.previewTest({
+        serviceType: 'webhook',
+        authType: 'webhook_outbound',
+        credentials: credentialsOf(url),
+      });
+
+    const saved = (url: string) => {
+      integrationRepo.findOne.mockResolvedValue(
+        makeIntegration({
+          serviceType: 'webhook',
+          authType: 'webhook_outbound',
+          credentials: credentialsOf(url),
+        }),
+      );
+      return service.testConnection('int-1', 'ws-1', 'user-1');
+    };
+
+    const rotate = (url: string) => {
+      integrationRepo.findOne.mockResolvedValue(
+        makeIntegration({
+          serviceType: 'webhook',
+          authType: 'webhook_outbound',
+          credentials: credentialsOf('https://hooks.example.com/old'),
+        }),
+      );
+      return service.rotate('int-1', 'ws-1', 'user-1', 'member', {
+        credentials: { url },
+      });
+    };
+
+    it.each([404, 405, 500])(
+      'HTTP %i 를 받으면 셋 다 접속 성공이다',
+      async (status) => {
+        const server = await start(status);
+        const url = `${server.origin}${SECRET_PATH}`;
+        for (const [result, dto] of [
+          [await preview(url), PreviewTestResultDto],
+          [await saved(url), TestConnectionResultDto],
+        ] as const) {
+          expect(result).toMatchObject({ success: true, statusCode: status });
+          assertMatchesContract(result, await contractForDto(dto));
+        }
+        await rotate(url);
+        expect(integrationRepo.update).toHaveBeenCalledTimes(1);
+        expect(server.requests().map(({ method }) => method)).toEqual([
+          'HEAD',
+          'HEAD',
+          'HEAD',
+        ]);
+      },
+    );
+
+    it.each<[string, (origin: string) => string, string]>([
+      // 포트를 닫은 뒤에 부른다.
+      ['닿지 않는 주소', (origin) => origin, 'HTTP_CONNECT_FAILED'],
+      [
+        'TLS 실패',
+        (origin) => origin.replace('http:', 'https:'),
+        'HTTP_CONNECT_FAILED',
+      ],
+      ['사설망 주소', (origin) => origin, 'HTTP_BLOCKED'],
+      [
+        '보낼 수 없는 URL',
+        (origin) => origin.replace('http:', 'ftp:'),
+        'INTEGRATION_INCOMPLETE',
+      ],
+    ])(
+      '%s 면 셋 다 실패이고 교체한 값을 저장하지 않는다',
+      async (name, urlOf, code) => {
+        const server = await start();
+        const url = `${urlOf(server.origin)}${SECRET_PATH}`;
+        if (name === '닿지 않는 주소') await servers.pop()?.close();
+        const allowed = name === '사설망 주소' ? undefined : 'true';
+        await withEnv({ ALLOW_PRIVATE_HOST_TARGETS: allowed }, async () => {
+          for (const result of [await preview(url), await saved(url)]) {
+            expect(result).toEqual({
+              success: false,
+              code,
+              message: expect.not.stringContaining('s3cr3t') as string,
+            });
+          }
+          await expect(rotate(url)).rejects.toMatchObject({
+            response: {
+              code: 'INTEGRATION_TEST_FAILED',
+              message: expect.not.stringContaining('s3cr3t') as string,
+              details: { testCode: code },
+            },
+          });
+        });
+        expect(integrationRepo.update).not.toHaveBeenCalled();
+        expect(server.requests()).toEqual([]);
+      },
+    );
+  });
+
   describe('previewTest', () => {
     it('returns success for valid credentials', async () => {
       const result = await service.previewTest({

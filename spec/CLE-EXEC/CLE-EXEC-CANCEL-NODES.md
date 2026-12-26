@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL-NODES"
 title: "노드 취소 — 노드별 적용과 구현 현황"
 type: "convention"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CANCEL"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CANCEL"]
 area: "CLE-EXEC"
-content_hash: "0c671bf82e5804dc697034637accd5e8b344c13c5571ee67fb7e4542e7b6bc1c"
+content_hash: "dc10ff8c59c964a9659617a8b40078b981fdcf39bb3173854d6c06fe03ab0dd2"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-R552S8"
 source_paths: []
-mirror_sha256: "84622d4c12331959669b5f644da3a6f36dcb4338fa6b6d77618be55689f51ab7"
-etag: "sha256-3e6983d01f083458555d04b34ffd74250b31cde9f081c82c518acad062b5245b"
+mirror_sha256: "0cd09661043c387b4a12b8943ffa5848f8c8fe75b9ec3e22885fe40284b94635"
+etag: "sha256-99383d5d21df1e5aaabc4ddb47364cbb3f33d01f9249f0af633b58280e51671f"
 ---
 ## 개요
 
@@ -102,6 +102,7 @@ chat-channel 은 노드가 아니다. `webhook` 트리거의 `config.chatChannel
 - `codebase/backend/src/nodes/integration/http-request/http-request.handler.ts`
 - `codebase/backend/src/nodes/integration/_ops/http-operation.ts` (HTTP 전송 경로. 노드 취소 신호 연쇄와 호출자 시한 판정)
 - `codebase/backend/src/nodes/integration/_ops/integration-ops.ts` (Cafe24 · MakeShop 호출의 중단 분류. 노드 취소는 다시 던지고 호출자 시한은 결과로 돌려준다)
+- `codebase/backend/src/nodes/integration/_ops/mcp-operation.ts`, `codebase/backend/src/modules/mcp/mcp-interrupt.ts` (SOP 도구 실행기가 부른 외부 MCP 서버 호출의 중단 분류와 신호 연결)
 - `codebase/backend/src/nodes/integration/cafe24/cafe24-api.client.ts`, `cafe24.handler.ts`
 - `codebase/backend/src/nodes/integration/makeshop/makeshop-api.client.ts`, `makeshop.handler.ts`
 - `codebase/backend/src/nodes/integration/database-query/database-query.handler.ts` (취소 판정에 `isAbortErrorLike` 를 쓴다)

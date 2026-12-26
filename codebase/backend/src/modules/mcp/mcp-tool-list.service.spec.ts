@@ -6,8 +6,11 @@ import {
   type FakeMcpScript,
   type FakeMcpServer,
   type FakeMcpTool,
+  FLOOD,
+  floodReply,
   startFakeMcpServer,
   waitForNoConnections,
+  waitForTransfers,
 } from './__test-utils__/fake-mcp-server';
 import { McpClientService, type McpRequestOptions } from './mcp-client.service';
 import { MCP_CALL_TIMEOUT_MS, MCP_LIST_TIMEOUT_MS } from './mcp-limits';
@@ -18,6 +21,7 @@ import {
 
 setEnvForEach({ ALLOW_PRIVATE_HOST_TARGETS: 'true' });
 
+const MB = 1024 * 1024;
 const SERVER_TEXT = 'internal host db-7 refused hong@example.com';
 const servers: FakeMcpServer[] = [];
 /** 이번 시험이 연 세션의 `close`. */
@@ -161,6 +165,20 @@ describe('McpToolListService', () => {
       expect(result.items).toHaveLength(20);
       expect(result.truncated).toBe(true);
     });
+
+    // 쪽마다 한도(5MB) 안이어도 스무 쪽을 다 받으면 100MB 가 된다.
+    it('받은 쪽의 합이 읽기 한도를 넘으면 넘긴 쪽을 버리고 멈춘다', async () => {
+      const server = await start({
+        pages: Array.from({ length: 5 }, (_, page) => [
+          { name: `p${page}`, description: 'x'.repeat(2 * MB) },
+        ]),
+      });
+      const result = await setup().list('none', { url: server.url });
+      if (!result.ok) throw new Error(result.code);
+      expect(result.items.map(({ name }) => name)).toEqual(['p0', 'p1']);
+      expect(result.truncated).toBe(true);
+      expect(server.received('tools/list')).toHaveLength(3);
+    });
   });
 
   describe('실패', () => {
@@ -210,6 +228,28 @@ describe('McpToolListService', () => {
       for (const close of opened) expect(close).toHaveBeenCalledTimes(1);
       expect(opened).toHaveLength(name.startsWith('연결') ? 0 : 1);
     });
+
+    it.each(['initialize', 'tools/list'])(
+      '%s 의 30MB 응답은 MCP_READ_LIMIT_EXCEEDED 다',
+      async (method) => {
+        const server = await start({
+          respond: (message) =>
+            message.method === method
+              ? floodReply(message, { tools: [], note: FLOOD }, 30 * MB)
+              : undefined,
+        });
+        const result = await setup().list('none', { url: server.url });
+        expect(result).toEqual({
+          ok: false,
+          code: 'MCP_READ_LIMIT_EXCEEDED',
+          message: expect.any(String) as string,
+        });
+        const [transfer] = await waitForTransfers(server);
+        expect(transfer.state).toBe('cut');
+        for (const close of opened) expect(close).toHaveBeenCalledTimes(1);
+      },
+      30_000,
+    );
 
     it('두 번째 쪽에서 실패하면 앞 쪽만 돌려주지 않는다', async () => {
       const server = await start({

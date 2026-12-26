@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON-ERROR"
 title: "통합 노드 공통 — 에러 코드와 사설망 차단"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
-content_hash: "bc766a8a72a3b70b424f13e36735bfc67032f8eeed5154d229cc117b0982408d"
+content_hash: "814b537facc1e890042aa628dd6cd6a46b56a9e6a3f68dee928ee988a8fc844b"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-R552S8"
 source_paths: []
-mirror_sha256: "153dd33c45bb2cbc89095e934d9e4272f4cd028eb2e3525cc617351a8d73043e"
-etag: "sha256-b41915bb9c70419d346999efdff74cd8aca1697b1a1443db333c74c32bf2beed"
+mirror_sha256: "f503efa8e98301f77d62a8537ef205c7110e3a7f393069b0a82b7519720f1804"
+etag: "sha256-7354f31f024aeeb7cad2a55ed3d8916e1c288612512b4ad89e56c4b832c9ed94"
 ---
 ## 개요
 
@@ -73,7 +73,7 @@ etag: "sha256-b41915bb9c70419d346999efdff74cd8aca1697b1a1443db333c74c32bf2beed"
   - IPv4 를 품은 IPv6 표기(IPv4-mapped · IPv4-compatible · SIIT · NAT64 `64:ff9b::/96` · 6to4 `2002::/16`)는 품은 IPv4 를 위 IPv4 표로 판정한다. 정규화하지 못하는 IPv6 리터럴은 막는다.
 - 호스트 이름은 DNS 로 해석한 뒤 IP 를 다시 검사한다(DNS rebinding 방어, `assertSafeOutboundHostResolved`). HTTP Request 는 그 전에 호스트 리터럴도 검사한다(`assertSafeOutboundUrl`).
 - DNS rebinding 방어의 범위는 경로마다 다르다. 위 검사는 연결 전에 한 번 푼 결과를 본다. 연결 시점 판정은 요청이 연결할 때 푼 주소를 같은 대역표로 다시 판정한다. 그래서 검사와 연결 사이에 DNS 응답이 바뀌어도 막힌 대역에 연결하지 않는다. 이 판정이 있는 경로는 다음과 같다.
-  - HTTP Request 와 HTTP 통합 연결 테스트(`safeOutboundDispatcher`, [HTTP Request 노드 — 실행 로직](CLE-NODE-HTTP-EXEC.md) 8단계)
+  - HTTP Request 노드, HTTP · 웹훅 통합 연결 테스트, SOP 의 HTTP · 웹훅 호출(`safeOutboundDispatcher`, [HTTP Request 노드 — 실행 로직](CLE-NODE-HTTP-EXEC.md) 8단계)
   - Database Query 노드와 Database 연결 테스트. 노드 실행의 풀, 진행 중 쿼리를 끊는 일회성 연결, 연결 테스트의 일회성 연결이 같은 연결 옵션을 쓴다([Database Query 노드 「사설망 차단」](CLE-NODE-DBQUERY.md#사설망-차단))
   - Send Email 노드의 발송과 Email 연결 테스트(`verify()`)([Send Email 노드 「연결 시점 판정」](CLE-NODE-EMAIL.md#연결-시점-판정))
   - 외부 MCP 서버([MCP 클라이언트 — 연결과 URL 검증](../CLE-INT/CLE-INT-MCP-CONN.md))
@@ -86,11 +86,11 @@ etag: "sha256-b41915bb9c70419d346999efdff74cd8aca1697b1a1443db333c74c32bf2beed"
   - nodemailer 의 `connectionTimeout` 은 넘겨받은 소켓의 TCP 연결을 기다리지 않는다. 그래서 가드가 같은 값(없으면 nodemailer 기본 2분)으로 연결 대기에 상한을 둔다.
 - 연결 시점 판정이 막으면 연결 전 검사와 같은 코드와 문구를 낸다. Database 는 노드와 연결 테스트 모두 `DB_HOST_BLOCKED` 와 `Database host resolves to a private/loopback address blocked by SSRF policy.` 를 낸다. Email 은 `EMAIL_HOST_BLOCKED` 와 `SMTP host points to a private/loopback address blocked by policy.` 를 낸다. 드라이버가 판정 오류를 감싸 올리면 `cause` 사슬에서 찾는다.
 - 기본은 차단이다(secure-by-default). 셀프 호스팅에서 내부 DB·on-prem API·내부 SMTP relay 같은 사설망 대상을 정당하게 불러야 할 때만 사설망 허용 플래그 `ALLOW_PRIVATE_HOST_TARGETS=true` 를 켠다. 외부 egress 방화벽이 있다는 전제다. 이 플래그는 연결 전 검사와 연결 시점 판정을 함께 끈다. 그러면 Database Query · Send Email 은 드라이버의 기본 연결을 그대로 쓴다.
-- 세 노드는 이 플래그 하나를 함께 쓴다. AI 에이전트의 외부 MCP 서버는 별도 정책(`MCP_ALLOW_INSECURE_URL`)을 따른다. [MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md)에서 정한다.
+- 세 노드는 이 플래그 하나를 함께 쓴다. 외부 MCP 서버는 별도 정책(`MCP_ALLOW_INSECURE_URL`)을 따른다. [MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md)에서 정한다.
 - MakeShop 노드는 호출 호스트가 `connect.makeshop.co.kr` 하나로 고정돼 사용자 입력이 호스트를 정하지 않는다. 그래서 이 가드를 쓰지 않고 `shop_uid` 형식 검증으로 경로 주입을 막는다([MakeShop 노드](CLE-NODE-MAKESHOP.md)).
-- 차단 코드는 차단 판정(`SsrfBlockedError`)에만 쓴다. 가드가 판정이 아닌 오류를 던지면(예: DNS 해석기가 낸 예기치 않은 예외) 가드의 고장으로 보고 분류되지 않은 실패 코드로 내보낸다. HTTP Request · Database Query 노드는 `INTEGRATION_CALL_FAILED`, HTTP 통합 연결 테스트는 `HTTP_CONNECT_FAILED`, Database 연결 테스트는 `DB_CONNECT_FAILED` 를 낸다. Send Email 노드는 `EMAIL_SEND_FAILED`, Email 연결 테스트는 `EMAIL_CONNECT_FAILED` 를 낸다. 메시지는 모두 고정 문구 `The outbound address check failed.` 이고 원문은 서버 경고 로그에만 남긴다. HTTP Request 노드는 preflight 와 리다이렉트 홉에서 같은 코드와 문구를 낸다. Send Email 노드는 `IntegrationError` 가 아닌 실패를 모두 `EMAIL_SEND_FAILED` 로 내는 노드라 가드 고장도 그 코드로 내고 `INTEGRATION_CALL_FAILED` 를 출력하지 않는다.
+- 차단 코드는 차단 판정(`SsrfBlockedError`)에만 쓴다. 가드가 판정이 아닌 오류를 던지면(예: DNS 해석기가 낸 예기치 않은 예외) 가드의 고장으로 보고 분류되지 않은 실패 코드로 내보낸다. HTTP Request · Database Query 노드는 `INTEGRATION_CALL_FAILED`, HTTP · 웹훅 통합 연결 테스트는 `HTTP_CONNECT_FAILED`, Database 연결 테스트는 `DB_CONNECT_FAILED` 를 낸다. Send Email 노드는 `EMAIL_SEND_FAILED`, Email 연결 테스트는 `EMAIL_CONNECT_FAILED` 를 낸다. 메시지는 모두 고정 문구 `The outbound address check failed.` 이고 원문은 서버 경고 로그에만 남긴다. Send Email 노드는 `IntegrationError` 가 아닌 실패를 모두 `EMAIL_SEND_FAILED` 로 내는 노드라 가드 고장도 그 코드로 내고 `INTEGRATION_CALL_FAILED` 를 출력하지 않는다.
 - 위 규칙의 예외가 하나 있다. HTTP Request 노드는 통합 인증에서 리다이렉트를 5홉 넘게 따라가야 하면 차단 판정 없이 `HTTP_BLOCKED` 를 낸다. 메시지는 차단 판정과 같은 일반화 문구다. 사람이 2026-11-14 에 이 예외를 받아들이기로 정했다. 이 예외는 그 경우에만 쓰고 다른 실패로 넓히지 않는다. 근거는 [HTTP Request 노드 — 출력과 에러](CLE-NODE-HTTP-OUTPUT.md) Rationale 「3xx 와 리다이렉트 한도 초과의 코드를 바꾸지 않는다」 에 있다.
-- 클라이언트에 나가는 `output.error.message` 에는 차단된 호스트나 IP 를 넣지 않는다. 일반화된 문구만 쓴다(내부망 정찰 방지, CWE-209). HTTP Request · Database Query · Send Email 노드와 두 연결 테스트는 차단된 host · IP 원문을 서버 경고 로그에만 남기고 노드 에러 · 활동 로그 · 연결 테스트 응답에는 싣지 않는다.
+- 클라이언트에 나가는 `output.error.message` 에는 차단된 호스트나 IP 를 넣지 않는다. 일반화된 문구만 쓴다(내부망 정찰 방지, CWE-209). HTTP Request · Database Query · Send Email 노드와 연결 테스트는 차단된 host · IP 원문을 서버 경고 로그에만 남기고 노드 에러 · 활동 로그 · 연결 테스트 응답에는 싣지 않는다.
 
 ## 구현 위치
 

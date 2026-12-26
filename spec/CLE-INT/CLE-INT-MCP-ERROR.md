@@ -2,19 +2,19 @@
 id: "CLE-INT-MCP-ERROR"
 title: "MCP 클라이언트 — 에러 처리"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MCP"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MCP"]
 area: "CLE-INT"
-content_hash: "a31ac75819d5ea1223dd001e37feaacbab2b910ec0793da8504a5b91207c5418"
+content_hash: "02be3960fd53f804807324ca74feaf762ee2c01a1b5299faed13a370f9e19e73"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-D5AEF6"
 source_paths: []
-mirror_sha256: "47675c547ae688a59a0312a80be314e1512b9165c6bc3f501a32f7023a47ed5f"
-etag: "sha256-2c157380ed28c8178219671692b338107484d9570cc690b3d9d8fbaba98167ba"
+mirror_sha256: "62103862b0cbecf2435908e2974a40bbbb581a9ab00a5ff9a13d0b762d801587"
+etag: "sha256-2d997899ca5d43281b332e0c4dbcbc9942b027ca10dcd152b5bdd81af2663f2d"
 ---
 ## 개요
 
@@ -33,7 +33,8 @@ MCP 서버 하나가 장애를 내도 AI 에이전트 노드 전체가 죽지 �
 | 노드 취소로 끊긴 `tools/call` | 실패로 넘기지 않는다. 노드 취소 신호가 켜진 뒤 호출이 `AbortError` 로 끝나면 `tool_result` 를 만들지 않고 그 `AbortError` 를 엔진까지 올린다. 노드 실행을 `cancelled` 로 끝낼지 `failed` 로 끝낼지는 엔진이 중단 사유를 보고 정한다([노드 취소 「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류)). 활동 로그와 `mcpDiagnostics.errors` 에 남기지 않는다([실행 층 — 시한은 결과로 돌려주고 취소는 다시 던진다](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#시한은-결과로-돌려주고-취소는-다시-던진다)). 지금 신호를 받는 도구는 내부 MCP 브리지(Cafe24 · MakeShop)뿐이다([노드 취소 — 노드별 적용과 구현 현황](../CLE-EXEC/CLE-EXEC-CANCEL-NODES.md#구현-현황)) |
 | 401·403(인증 실패) | 위와 같고, 추가로 `Integration.status` 를 `error(auth_failed)` 로 바꾸고(이미 `error(auth_failed)` 면 그대로 둔다) `last_error` 를 남긴다. 바꾸는 주체와 알림 계기는 외부 MCP 서버와 내부 MCP 브리지가 다르다. 사용자에게 복구를 권한다. 외부 MCP 는 자격 증명 교체나 OAuth 통합 재인증이고 Cafe24 · MakeShop 은 프로바이더마다 경로가 다르다([인증 실패 상태 전환](#인증-실패-상태-전환), [재인증과 추가 권한 요청](CLE-INT-OAUTH-REAUTH.md#통합-재인증과-추가-권한-요청)) |
 | 도구 인자 검증 실패 | LLM 이 보낸 인자가 틀리면 호출하지 않고 `tool_result` 의 `error` 를 `INVALID_TOOL_ARGUMENTS` 로 돌려준다. LLM 이 다음 턴에 고친다. 지금 확인하는 범위는 아래 `INVALID_TOOL_ARGUMENTS` 행이 정한다 |
-| 도구 결과가 너무 큼(JSON 으로 직렬화한 길이가 상한 초과) | 결과 대신 `{ "error": "MCP_RESPONSE_TOO_LARGE", "originalSizeBytes": <길이>, "previewBase64": "..." }` 를 넘긴다. `previewBase64` 는 앞에서부터 상한 길이만큼을 base64 로 바꾼 값이다. 상한은 102,400(환경 변수 `MCP_MAX_RESPONSE_BYTES` 로 바꾼다. `ConfigService` 를 거치지 않고 `process.env` 를 직접 읽는다)이고 텍스트와 바이너리를 나누지 않는다. 호출은 성공으로 치므로 활동 로그는 `success` 이고 `mcpDiagnostics.errors` 에 남기지 않는다. 외부 MCP 도구에만 적용한다 |
+| 다 읽은 도구 결과가 너무 큼(JSON 으로 직렬화한 길이가 상한 초과) | 결과 대신 `{ "error": "MCP_RESPONSE_TOO_LARGE", "originalSizeBytes": <길이>, "previewBase64": "..." }` 를 넘긴다. `previewBase64` 는 앞에서부터 상한 길이만큼을 base64 로 바꾼 값이다. 상한은 102,400(환경 변수 `MCP_MAX_RESPONSE_BYTES` 로 바꾼다. `ConfigService` 를 거치지 않고 `process.env` 를 직접 읽는다)이고 텍스트와 바이너리를 나누지 않는다. 호출은 성공으로 치므로 활동 로그는 `success` 이고 `mcpDiagnostics.errors` 에 남기지 않는다. 외부 MCP 도구에만 적용한다 |
+| 응답이 [읽기 한도](CLE-INT-MCP-CONN.md#응답-읽기-한도)를 넘어 읽는 중에 끊음 | 단계에 따라 위의 `initialize` · `tools/list` · `tools/call` 실패와 같이 다룬다. 코드도 `MCP_CONNECT_FAILED` · `MCP_LIST_FAILED` · `MCP_CALL_FAILED` 그대로다. 미리보기는 싣지 않는다 |
 
 ### 도구 결과의 `error` 모양
 
@@ -50,18 +51,19 @@ MCP 서버 하나가 장애를 내도 AI 에이전트 노드 전체가 죽지 �
 
 | 코드 | 뜻 |
 |------|------|
-| `MCP_CONNECT_FAILED` | TCP·TLS·DNS 실패, HTTPS 강제 위반과 SSRF 차단(connect 직전 해석 주소 검사 포함), `initialize` RPC 실패(프로토콜 버전 불일치 포함). connect 단계 실패를 모두 하나로 모은다. SDK 가 connect 와 initialize 를 한 호출로 묶어 두 단계를 뜻으로 나누기 어렵기 때문이다. 내는 곳은 [연결 테스트](CLE-INT-MCP-CONN.md#연결-테스트)(`McpTestConnectionService`)와 노드 실행 `buildTools`(`McpToolProvider.openServer`)다. `buildTools` 의 connect 실패(status 사전 검사 포함)는 `mcpDiagnostics.errors[].code = MCP_CONNECT_FAILED`(`phase='connect'`)로 드러난다 |
-| `MCP_LIST_FAILED` | `tools/list` 등 list RPC 실패. 내는 곳은 연결 테스트와 `buildTools` 다. `buildTools` 의 `tools/list` 실패는 `mcpDiagnostics.errors[].code = MCP_LIST_FAILED`(`phase='tools/list'`)로 드러난다 |
+| `MCP_CONNECT_FAILED` | TCP·TLS·DNS 실패, HTTPS 강제 위반과 SSRF 차단(connect 직전 해석 주소 검사 포함), `initialize` RPC 실패(프로토콜 버전 불일치 포함). connect 단계 실패를 모두 하나로 모은다. SDK 가 connect 와 initialize 를 한 호출로 묶어 두 단계를 뜻으로 나누기 어렵기 때문이다. 내는 곳은 [연결 테스트](CLE-INT-MCP-CONN.md#연결-테스트)(`McpTestConnectionService`), [도구 목록 조회](CLE-INT-MCP-CONN.md#도구-목록-조회), SOP 도구 실행기, AI 에이전트 노드의 `buildTools`(`McpToolProvider.openServer`)다. HTTPS 위반과 SSRF 차단을 이 코드로 모으는 곳은 `buildTools` 뿐이다. `buildTools` 의 connect 실패(status 사전 검사 포함)는 `mcpDiagnostics.errors[].code = MCP_CONNECT_FAILED`(`phase='connect'`)로 드러난다 |
+| `MCP_LIST_FAILED` | `tools/list` 등 list RPC 실패. 내는 곳은 연결 테스트, 도구 목록 조회, SOP 도구 실행기, `buildTools` 다. `buildTools` 의 `tools/list` 실패는 `mcpDiagnostics.errors[].code = MCP_LIST_FAILED`(`phase='tools/list'`)로 드러난다 |
 | `MCP_CALL_FAILED` | `tools/call`·`resources/read`·`prompts/get`·`resources/list`·`prompts/list` 실패. 노드 실행 `execute` 경로에서 낸다. `tool_result` 와 `mcpDiagnostics.errors[]`(phase 별) 양쪽에 드러난다 |
 | `MCP_TOOL_ERROR` | `tools/call` 응답이 MCP `isError: true` 인 도구 수준 실패. 전송은 성공했지만 도구가 에러를 보고했다. `tool_result.content` 에 서버 content 를 함께 싣고 `mcpDiagnostics.errors[]`(`phase='tools/call'`)에도 남긴다 |
-| `MCP_TIMEOUT` | [타임아웃](CLE-INT-MCP-CONN.md#타임아웃) 초과. `withTimeout` 의 `TimeoutError`(와 connect 단계 AbortController 만료, connect 직전 DNS 해석의 시간 초과)로 판정하며 모든 단계에서 드러난다. 도구 목록 구성 단계(connect·`tools/list`)와 호출 단계(`tools/call`·`resources/read`·`prompts/get` 등)는 `mcpDiagnostics.errors[].code = MCP_TIMEOUT`(해당 phase), 연결 테스트는 응답 `code = MCP_TIMEOUT` 이다 |
-| `MCP_AUTH_FAILED` | 자격 증명 누락·잘못된 형식, 또는 401·403. `Integration.status` 변경이 따른다 |
-| `MCP_HTTPS_REQUIRED` | URL 이 `https://` 가 아니거나 파싱할 수 없다. 연결 테스트(`preview-test` · `:id/test`)에서 낸다. 노드 실행 `buildTools` 에서는 같은 실패가 `MCP_CONNECT_FAILED` 로 모인다 |
-| `MCP_HOST_BLOCKED` | 호스트가 사설 · 내부망 · 메타데이터 주소라 막았다(SSRF 차단). 리터럴 판정, connect 직전 해석 주소 검사, 연결 시점 판정 세 곳이 낸다([자격 증명과 URL 검증](CLE-INT-MCP-CONN.md#자격-증명과-url-검증) 2 · 3항). message 에는 호스트 이름만 싣는다. 연결 테스트에서 낸다. 노드 실행 `buildTools` 에서는 같은 실패가 `MCP_CONNECT_FAILED` 로 모인다 |
+| `MCP_TIMEOUT` | [타임아웃](CLE-INT-MCP-CONN.md#타임아웃) 초과. `withTimeout` 의 `TimeoutError`(와 connect 단계 AbortController 만료, connect 직전 DNS 해석의 시간 초과)로 판정하며 모든 단계에서 드러난다. 도구 목록 구성 단계(connect·`tools/list`)와 호출 단계(`tools/call`·`resources/read`·`prompts/get` 등)는 `mcpDiagnostics.errors[].code = MCP_TIMEOUT`(해당 phase), 연결 테스트는 응답 `code = MCP_TIMEOUT` 이다. 도구 목록 조회는 전체 한도(`MCP_CALL_TIMEOUT_MS`, 기본 30초)를 넘겨도 낸다 |
+| `MCP_AUTH_FAILED` | 자격 증명 누락·잘못된 형식, 또는 401·403. 도구를 부르는 경로에서 나면 `Integration.status` 변경이 따른다([인증 실패 상태 전환](#인증-실패-상태-전환)). SOP 도구 실행기는 401·403 에만 쓴다. 자격 증명 누락과 헤더로 쓸 수 없는 값은 `INTEGRATION_INCOMPLETE` 이고 상태를 바꾸지 않는다 |
+| `MCP_HTTPS_REQUIRED` | URL 이 `https://` 가 아니거나 파싱할 수 없다. 연결 테스트(`preview-test` · `:id/test`), 도구 목록 조회, SOP 도구 실행기에서 낸다. 노드 실행 `buildTools` 에서는 같은 실패가 `MCP_CONNECT_FAILED` 로 모인다 |
+| `MCP_HOST_BLOCKED` | 호스트가 사설 · 내부망 · 메타데이터 주소라 막았다(SSRF 차단). 리터럴 판정, connect 직전 해석 주소 검사, 연결 시점 판정 세 곳이 낸다([자격 증명과 URL 검증](CLE-INT-MCP-CONN.md#자격-증명과-url-검증) 2 · 3항). message 에는 호스트 이름만 싣는다. 내는 경로는 `MCP_HTTPS_REQUIRED` 와 같다. 노드 실행 `buildTools` 에서는 같은 실패가 `MCP_CONNECT_FAILED` 로 모인다 |
 | `MCP_UNKNOWN_TOOL` | `execute` 단계에서 `<sid>` 에 맞는 활성 세션이 없거나, 세션이 노출하지 않은 도구 이름을 LLM 이 불렀다(`buildTools` 미실행, 도구 없음). SOP 도구 실행기에서는 바인딩의 도구가 서버의 도구 목록에 없다는 뜻이다 |
 | `MCP_TOOL_CHANGED` | 서버의 지금 도구 규격이 바인딩의 인자를 받지 않거나 태스크로만 부르는 도구다. 도구를 부르지 않는다. SOP 도구 실행기에서만 난다([인자 대조](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MCP.md#인자-대조)) |
 | `INVALID_TOOL_ARGUMENTS` | 도구 이름 형식이 틀렸거나, 인자가 JSON 객체가 아니거나, 메타 도구 인자에 `uri` · `name` 이 없다. 호출하지 않고 돌려준다. AI 에이전트가 부르는 외부 MCP 도구 인자의 `inputSchema` 검증은 미구현이다([미결 사항](CLE-INT-MCP.md#미결-사항) 참조). SOP 도구 실행기에서는 인자가 바인딩의 규격 사본과 맞지 않을 때다. 내부 MCP 브리지는 이 코드 대신 프로바이더 코드(`CAFE24_MCP_TOOL_ARGS_INVALID` · `CAFE24_MISSING_FIELDS` 등)를 쓴다 |
 | `MCP_RESPONSE_TOO_LARGE` | 도구 결과가 크기 상한을 넘었다. 호출은 성공했고 결과 대신 `originalSizeBytes` 와 `previewBase64` 를 싣는다([격리 원칙](#격리-원칙)) |
+| `MCP_READ_LIMIT_EXCEEDED` | 응답이 [읽기 한도](CLE-INT-MCP-CONN.md#응답-읽기-한도)를 넘어 읽다가 끊었다. 쓸 결과가 없으므로 실패다. 내는 곳은 연결 테스트, 도구 목록 조회, SOP 도구 실행기다. AI 에이전트 노드는 단계별 코드(`MCP_CONNECT_FAILED` · `MCP_LIST_FAILED` · `MCP_CALL_FAILED`)를 그대로 쓴다 |
 
 `tools/call` 이 실패하면 코드가 무엇이든 `Integration.last_error` 를 그 실패로 고친다. SOP 도구 실행기에서는 도구를 부르기 전의 연결 · 목록 조회 실패도 활동 로그에 남으면 같다. `last_error` 는 통합 행의 열이고 모양은 `{ code, message, at }` 이다. 활동 로그 행의 `error` 열(`{ code, message }`)과는 다른 열이고 실패 시각 `at` 이 더 붙는다. 외부 MCP 에서 상태까지 바꾸는 코드는 `MCP_AUTH_FAILED` 뿐이다. 내부 MCP 브리지는 API 클라이언트가 상태를 바꾼다([인증 실패 상태 전환](#인증-실패-상태-전환)). 성공한 호출은 `last_error` 를 지우지 않는다. 실패마다의 자세한 기록은 활동 로그와 `mcpDiagnostics.errors` 에 있다.
 
@@ -80,7 +82,7 @@ MCP 서버 하나가 장애를 내도 AI 에이전트 노드 전체가 죽지 �
 
 `api_*` 세 컬럼의 채우기 규칙과 길이 한도는 [통합 데이터와 흐름](CLE-INT-DATA.md#호출-api-식별-채우기-규칙)이 단일 기준이다.
 
-**내부 MCP 브리지의 행은 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 쓴다**: 브리지 도구 호출은 실행 층을 거치고, 실행 층이 노드 핸들러 경로와 같은 코드로 행을 쓴다. `api` 값(카탈로그 키 + operation 메서드 + operation 경로 템플릿), 기록 조건(`nodeExecutionId` 가 있을 때만 쓴다), 기록 실패 처리가 노드 경로와 같다. 행의 `error.code` 는 도구 결과와 같은 코드다([실행 층 — 결과와 에러 「도구 경로 규칙」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#도구-경로-규칙)). 남기는 범위의 경계도 노드 경로와 같다. 실행 층이 통합을 받기(`attach`) 전에 거절한 호출은 남기지 않고, 받은 뒤의 실패는 남긴다([통합 operation 실행 층 「통합 얻기는 호출자에게 남긴다」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#통합-얻기는-호출자에게-남긴다)). 그래서 도구 이름 · 세션 · 인자 JSON · 필수 필드 · 제약 검사에서 거절한 호출은 남지 않고, 연결 상태 확인에서 거절한 호출(`INTEGRATION_NOT_CONNECTED`)은 한 줄 남는다. 모의 응답으로 대신한 호출과 취소된 호출은 남기지 않는다. 외부 MCP 서버 경로(`McpToolProvider`)는 실행 층을 거치지 않고 `IntegrationsService.logUsage` 를 직접 불러 도구 이름을 넘긴다.
+**내부 MCP 브리지의 행은 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 쓴다**: 브리지 도구 호출은 실행 층을 거치고, 실행 층이 노드 핸들러 경로와 같은 코드로 행을 쓴다. `api` 값(카탈로그 키 + operation 메서드 + operation 경로 템플릿), 기록 조건(`nodeExecutionId` 가 있을 때만 쓴다), 기록 실패 처리가 노드 경로와 같다. 행의 `error.code` 는 도구 결과와 같은 코드다([실행 층 — 결과와 에러 「도구 경로 규칙」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#도구-경로-규칙)). 남기는 범위의 경계도 노드 경로와 같다. 실행 층이 통합을 받기(`attach`) 전에 거절한 호출은 남기지 않고, 받은 뒤의 실패는 남긴다([통합 operation 실행 층 「통합 얻기는 호출자에게 남긴다」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#통합-얻기는-호출자에게-남긴다)). 그래서 도구 이름 · 세션 · 인자 JSON · 필수 필드 · 제약 검사에서 거절한 호출은 남지 않고, 연결 상태 확인에서 거절한 호출(`INTEGRATION_NOT_CONNECTED`)은 한 줄 남는다. 모의 응답으로 대신한 호출과 취소된 호출은 남기지 않는다. AI 에이전트가 외부 MCP 서버를 부르는 경로(`McpToolProvider`)는 실행 층을 거치지 않고 `IntegrationsService.logUsage` 를 직접 불러 도구 이름을 넘긴다.
 
 브리지 전환은 실행 층 [옮기는 순서](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#옮기는-순서와-안전장치)의 3단계다. 도구 프로바이더(`Cafe24McpToolProvider`, `MakeshopMcpToolProvider`)는 실행 층을 도구 경로 규칙(`rules: 'tool'`)으로 부르고 `IntegrationsService.logUsage` 를 직접 부르지 않는다.
 
@@ -177,7 +179,7 @@ NERV Task `CLE-T-BR5WZN` 에서 정했다.
 브리지와 노드는 같은 Cafe24 · MakeShop operation 을 부르는데 `api` 값과 기록 조건을 따로 만들어 왔다. 브리지에서 `api` 를 빠뜨려도 노드 핸들러 테스트는 통과해서 사각지대였다. 기록 조건도 벌써 갈라져 브리지만 `workflowId` 를 요구했다. 실행 층이 쓰면 노드로 부른 호출과 도구로 부른 호출이 같은 조건 · 같은 `api` 로 남는다. 층을 하나로 두는 근거는 [실행 층 「통합 operation 실행 층을 하나로 둔다」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#통합-operation-실행-층을-하나로-둔다)에 있다.
 
 - **기각한 안**: 프로바이더가 계속 `IntegrationsService.logUsage` 를 직접 부른다. `api` 조립과 기록 조건이 두 벌로 남고 브리지 전용 차이가 다시 생긴다.
-- 외부 MCP 서버 경로는 이 결정에 넣지 않았다. 실행 층의 범위 밖이고 `api_label` 이 도구 이름이라 채우는 값도 다르다.
+- 외부 MCP 서버 경로는 이 결정에 넣지 않았다. 실행 층의 범위 밖이고 `api_label` 이 도구 이름이라 채우는 값도 다르다. 그때 이 경로는 AI 에이전트뿐이었다. 2026-12-26 에 생긴 SOP 도구 실행기의 MCP 호출은 실행 층이 기록한다.
 - **기록을 기다리는 것은 지금 동작 그대로다(2026-12-04 보탬).** 승인본(v8)은 활동 로그 쓰기를 경로 구분 없이 fire-and-forget 이라고 적었다. 코드는 외부 MCP 서버 경로(`mcp-tool-provider.ts` 의 `void` 호출)만 그렇고 두 브리지(`cafe24-mcp-tool-provider.ts` · `makeshop-mcp-tool-provider.ts`)는 성공과 실패 모두 `logUsage` 를 기다린 뒤 도구 결과를 돌려준다. 그래서 「활동 로그」 절을 코드에 맞췄고 실행 층도 노드 경로처럼 기다린다. 기록 실패는 삼키므로 도구 결과는 바뀌지 않고 늘어나는 것은 DB 쓰기 한 번의 대기뿐이다. 실행 층의 고정 테스트가 이 대기를 확인한다([실행 층 「의도한 동작 변경」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#의도한-동작-변경)).
 - **기각한 안**: 실행 층에서 브리지 호출만 기록을 기다리지 않는다. 공용 층에 호출자별 분기가 생기고 노드로 부른 호출과 도구로 부른 호출의 기록 시점이 갈린다.
 - **3단계 구현(2026-12-05 보탬).** 브리지가 실행 층을 거친다. 전환 전 프로바이더는 `nodeExecutionId` 와 `workflowId` 가 다 있을 때만 썼고 지금은 노드처럼 `nodeExecutionId` 만 본다. 실제 실행에는 `workflowId` 가 늘 있어 행 수는 같다. 브리지만 내던 코드(401 · 403 · 429 응답의 코드, `*_CALL_FAILED`)는 호출하는 쪽이 고른 도구 경로 규칙으로 실행 층이 낸다. 이 규칙은 코드만 고르고 기록 조건 · 시점은 노드와 같다. 그래서 위에서 기각한 「브리지 호출만 기록을 기다리지 않는다」 같은 기록 방식의 분기가 아니다([실행 층 — 결과와 에러 「도구 경로 규칙은 실행 층이 쓴다」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#도구-경로-규칙은-실행-층이-쓴다)). 브리지도 도구 호출마다 연결 상태를 보므로 연결 상태 확인에서 거절한 호출이 한 줄 남는다.
@@ -192,3 +194,13 @@ NERV Task `CLE-T-BR5WZN` 에서 정했다.
 - 기각: 취소를 실패 `tool_result` 로 LLM 에 넘긴다. 멈추기로 한 노드가 도구 루프를 이어 가고 그 실패가 진단 오류로 남는다.
 
 호출자가 건 시한은 다르다. 시한에 걸린 요청도 나간 외부 호출이라 실행 층이 결과로 돌려주고 활동 로그에 남긴다.
+
+### 읽다가 끊은 실패에는 새 코드를 쓴다
+
+결정일: 2026-12-26
+
+NERV Task `CLE-T-D5AEF6` 에서 정했다.
+
+- `MCP_RESPONSE_TOO_LARGE` 는 다 읽은 결과가 커서 미리보기로 바꾼 성공이다. 읽다가 끊으면 결과가 없고 실패다. 뜻이 다르므로 [에러 코드 규약](../CLE-API/CLE-API-ERRCODES.md) 규칙 6 에 따라 `MCP_READ_LIMIT_EXCEEDED` 를 만들었다.
+- 기각: 같은 코드를 두 뜻으로 쓰는 안. 활동 로그와 통합의 `last_error` 만 보고는 성공과 실패가 갈리지 않는다.
+- AI 에이전트 노드에는 새 분류를 두지 않는다. 읽기 한도를 넘는 도구 결과는 전에는 미리보기로 나갔지만 이제 미리보기 없이 호출 실패가 된다. 원인은 `message` 로 본다.

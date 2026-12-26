@@ -218,7 +218,7 @@ export class IntegrationsController {
    * Connection test with unsaved credentials.
    *
    * Credentials are schema-validated against the static SERVICE_REGISTRY first;
-   * services with a transport tester (mcp · email · database · http) then make a
+   * services with a transport tester (mcp · email · database · http · webhook) then make a
    * real outbound connection — the rest stop at the structural check. Throttled
    * because it would otherwise let a user drive repeated outbound probes.
    */
@@ -230,7 +230,7 @@ export class IntegrationsController {
   @ApiOperation({
     summary: '자격 증명 사전 검증',
     description:
-      '자격 증명을 저장하기 전에 연결을 테스트합니다. 필드 구조를 먼저 검증하고, MCP · Email · Database · HTTP 는 실제로 접속해 확인합니다(그 밖의 서비스는 구조 검증만). 남용 방지를 위해 분당 20회로 제한됩니다.',
+      '자격 증명을 저장하기 전에 연결을 테스트합니다. 필드 구조를 먼저 검증하고, MCP · Email · Database · HTTP · Webhook 은 실제로 접속해 확인합니다(그 밖의 서비스는 구조 검증만). 남용 방지를 위해 분당 20회로 제한됩니다.',
   })
   @ApiOkWrappedResponse(PreviewTestResultDto, {
     description: '연결 테스트 결과 — 실패 시 `code` 로 원인을 구분합니다',
@@ -604,7 +604,7 @@ export class IntegrationsController {
   @ApiTooManyRequestsResponse({ description: '요청 한도 초과 (분당 20회)' })
   @ApiBadGatewayResponse({
     description:
-      'MCP 서버에 닿지 못했거나 서버가 목록을 돌려주지 않음(`MCP_CONNECT_FAILED` · `MCP_LIST_FAILED` · `MCP_TIMEOUT`)',
+      'MCP 서버에 닿지 못했거나 서버가 목록을 돌려주지 않음(`MCP_CONNECT_FAILED` · `MCP_LIST_FAILED` · `MCP_TIMEOUT` · `MCP_READ_LIMIT_EXCEEDED`)',
   })
   async listMcpTools(
     @Param('id', ParseUUIDPipe) id: string,
@@ -620,7 +620,7 @@ export class IntegrationsController {
   @ApiOperation({
     summary: '자격 증명 교체(rotate)',
     description:
-      '저장된 자격 증명을 새 값으로 교체합니다. 새 값으로 연결 테스트를 먼저 실행해 통과해야 저장합니다 — MCP · Email · Database · HTTP 는 실제로 접속합니다. 관리자 권한이 필요할 수 있습니다.',
+      '저장된 자격 증명을 새 값으로 교체합니다. 새 값으로 연결 테스트를 먼저 실행해 통과해야 저장합니다 — MCP · Email · Database · HTTP · Webhook 은 실제로 접속합니다. 관리자 권한이 필요할 수 있습니다.',
   })
   @ApiParam({ name: 'id', description: '통합 UUID', format: 'uuid' })
   @ApiOkWrappedResponse(IntegrationDto, {

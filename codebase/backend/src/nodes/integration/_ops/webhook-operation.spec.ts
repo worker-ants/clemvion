@@ -216,6 +216,22 @@ describe('웹훅 대상 — 요청 만들기', () => {
       { signing_secret: SIGNING_SECRET, signature_header: 'X Sign' },
     ],
     ['기본 헤더 값에 쓸 수 없는 문자', { default_headers: { 'X-A': '한' } }],
+    [
+      '기본 헤더 값에 제어 문자',
+      { default_headers: { 'X-A': 'hdr-secret\u0001' } },
+    ],
+    [
+      'fetch 가 거절하는 기본 헤더 이름',
+      { default_headers: { 'Transfer-Encoding': 'hdr-secret' } },
+    ],
+    [
+      'fetch 가 거절하는 서명 헤더 이름',
+      { signing_secret: SIGNING_SECRET, signature_header: 'Upgrade' },
+    ],
+    [
+      'Content-Length 가 본문 길이와 다름',
+      { default_headers: { 'Content-Length': '1' } },
+    ],
   ])('%s 이면 INTEGRATION_INCOMPLETE 이고 보내지 않는다', async (_l, patch) => {
     const server = await hook();
     const { ops } = makeSubject();
@@ -229,6 +245,38 @@ describe('웹훅 대상 — 요청 만들기', () => {
     });
     expect(server.requests()).toHaveLength(0);
     expect(JSON.stringify(result)).not.toContain('pw@');
+    expect(JSON.stringify(result)).not.toContain('hdr-secret');
+    expect(JSON.stringify(result)).not.toContain(SIGNING_SECRET);
+  });
+
+  it('보낼 수 있는 기본 헤더는 적은 그대로 나간다', async () => {
+    const server = await hook();
+    const { ops } = makeSubject();
+    const length = String(Buffer.byteLength(JSON.stringify(BODY)));
+    const result = await send(
+      ops,
+      makeWebhookIntegration({
+        url: server.origin,
+        default_headers: {
+          Authorization: 'Bearer abc',
+          'X-Latin': 'caf\u00e9',
+          'X-Tab': 'a\tb',
+          'X-Newline': 'abc\r\n',
+          Connection: 'close',
+          'Content-Length': length,
+        },
+      }),
+    );
+
+    expect(result).toMatchObject({ kind: 'response', status: 200 });
+    expect(server.requests()[0].headers).toMatchObject({
+      authorization: 'Bearer abc',
+      'x-latin': 'caf\u00e9',
+      'x-tab': 'a\tb',
+      'x-newline': 'abc',
+      connection: 'close',
+      'content-length': length,
+    });
   });
 
   it('dry-run 은 보내지 않고 본문 앞부분만 싣는다', async () => {

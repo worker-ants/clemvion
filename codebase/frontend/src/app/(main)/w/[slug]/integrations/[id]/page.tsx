@@ -26,6 +26,7 @@ import {
   useIntegrationPermissions,
 } from "../_shared/integration-permissions";
 import { StatusBadge, humanizeUntil } from "../_shared/status-badge";
+import { webhookReachedMessage } from "../_shared/webhook-reached-message";
 import {
   Tooltip,
   TooltipContent,
@@ -272,8 +273,12 @@ function OverviewTab({
   const testMutation = useMutation({
     mutationFn: () => integrationsApi.test(integration.id),
     onSuccess: (res) => {
-      if (res.success) toast.success(t("integrations.connectionPassed"));
-      else toast.error(t("integrations.connectionFailedMsg", { error: res.message ?? "" }));
+      if (res.success) {
+        toast.success(
+          webhookReachedMessage(integration.serviceType, res.statusCode, t) ??
+            t("integrations.connectionPassed"),
+        );
+      } else toast.error(t("integrations.connectionFailedMsg", { error: res.message ?? "" }));
     },
     onError: () => toast.error(t("integrations.testFailedToast")),
   });

@@ -84,6 +84,7 @@ export const integrations = {
   nameUpdated: "이름을 변경했어요",
   nameUpdateFailed: "이름 변경에 실패했어요",
   connectionPassed: "연결 테스트에 성공했어요",
+  webhookReached: "서버에 닿았어요(HTTP {{status}}). 경로와 인증이 맞는지는 확인하지 않았어요.",
   connectionFailedMsg: "테스트 실패: {{error}}",
   testFailedToast: "연결 테스트에 실패했어요",
   authenticationSection: "인증",

@@ -2,19 +2,19 @@
 id: "CLE-INT-MANAGE-RUN"
 title: "통합 관리 — 사용처 · 연결 테스트 · 실행 연동"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MANAGE"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MANAGE"]
 area: "CLE-INT"
-content_hash: "7e888beced284b9e339a7d177bbb83d5a8711e42df497d29f5fe924641c0b148"
+content_hash: "fb4bfb230cba2eccdb2caf0c66cd588727989c1e83d0e04d4798216dbe2334b2"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-R552S8"
 source_paths: []
-mirror_sha256: "9b43af94b7a4c7b37ba246503ca7953d181c0ef9228b8de57773d83392d3b6c3"
-etag: "sha256-eac5cfe44927dff59d68d9a4427ce0c08bf01c0965271837d252e9a75e395321"
+mirror_sha256: "e7c23a4dd67f3664ab480960ae3a39357301fa3e35529b67a6c4338828b0f72a"
+etag: "sha256-2b3edb72a3f39cb283f4224bf4a838e4f20fff01e311ad78cf073c4baabd7898"
 ---
 ## 개요
 
@@ -63,7 +63,7 @@ etag: "sha256-eac5cfe44927dff59d68d9a4427ce0c08bf01c0965271837d252e9a75e395321"
 - 실패 코드는 노드 출력의 `output.error.code` 와 다른 이름공간이다. 노드 코드와 이름이 같은 값도 연결 테스트 결과로 받았으면 연결 테스트의 정의로 읽는다. 이름이 같은 값은 두 무리다.
   - host 차단 코드(`EMAIL_HOST_BLOCKED`·`DB_HOST_BLOCKED`·`HTTP_BLOCKED`)는 노드와 같은 SSRF 가드의 판정이라 뜻도 같다.
   - Cafe24·MakeShop 의 인증 실패와 전송 실패(`CAFE24_AUTH_FAILED`·`CAFE24_TRANSPORT_FAILED`·`MAKESHOP_AUTH_FAILED`·`MAKESHOP_TRANSPORT_FAILED`)는 노드와 같은 API 클라이언트가 내서 이름이 같다. 뜻은 다를 수 있다. MakeShop 연결 테스트는 403 을 `MAKESHOP_AUTH_FAILED` 로 내지만 통합 상태를 낮추지 않는다. 노드 실행은 같은 403 에 같은 코드를 내고 상태를 `error(auth_failed)` 로 낮춘다([서비스별 인증 방식과 자격 증명 「MakeShop」](CLE-INT-AUTH.md#makeshop)).
-- 외부를 실제로 부르는 서비스는 Email·MCP·HTTP·Database 이고 Cafe24·MakeShop·Google·GitHub·Webhook 은 저장 전 테스트에서 구조만 확인한다. Cafe24·MakeShop 은 저장 뒤 `:id/test` 에서 실제로 부른다.
+- 외부를 실제로 부르는 서비스는 Email·MCP·HTTP·Database·Webhook 이고 Cafe24·MakeShop·Google·GitHub 은 저장 전 테스트에서 구조만 확인한다. Cafe24·MakeShop 은 저장 뒤 `:id/test` 에서 실제로 부른다.
 - `preview-test` 와 `:id/test` 는 사용자 기준 분당 20회로 제한한다. 라우트마다 따로 센다. 수치의 정본은 [HTTP API 규약 — 요청 빈도 제한](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한) 표다. 두 경로는 사용자가 적은 공개 host 에 실제로 접속하고 실패 원인을 코드로 구분해 돌려주므로 제한적인 포트 탐색에 쓰일 수 있다. 이 위험은 받아들였다([연결 테스트의 탐색 위험을 받아들인다](#연결-테스트의-탐색-위험을-받아들인다)).
 - 설치 대기 통합에 `:id/test` 를 부르면 외부 호출 없이 `200 + { success:false, code:'INTEGRATION_INCOMPLETE' }` 로 바로 거절한다. 토큰이 없어 외부 호출이 의미가 없다. 서비스 유형이 아니라 상태만 보는 가드라 설치 대기를 쓰는 모든 서비스에 적용된다. 화면의 버튼 비활성을 우회한 API 직접 호출의 백엔드 방어다.
 - 같은 엔드포인트의 다른 가드도 같은 모양이다. 복호화 실패는 `INTEGRATION_CREDENTIALS_UNREADABLE`, Cafe24 자격 증명 필드 누락은 `INTEGRATION_INCOMPLETE` 를 200 과 `IntegrationTestResult` 로 돌려준다.
@@ -87,13 +87,15 @@ etag: "sha256-eac5cfe44927dff59d68d9a4427ce0c08bf01c0965271837d252e9a75e395321"
 
 활동 로그 기록 시점:
 
-| 노드 | 기록 조건 |
+| 노드 · 경로 | 기록 조건 |
 | --- | --- |
 | `send_email` | 매 호출(성공·실패 모두) |
 | `database_query` | 매 호출(성공·실패 모두) |
 | `http_request` | `authentication === 'integration'` 일 때만. None·Custom 은 대상이 아니다 |
 | `cafe24` | 매 호출(성공·실패 모두). AI 에이전트의 `Cafe24McpToolProvider` 호출도 같은 로그에 남긴다. `node_execution_id` 는 호출 시점의 AI 에이전트 노드 실행이다. 메타 도구 호출은 남기지 않는다([MCP 클라이언트](CLE-INT-MCP.md)) |
 | `makeshop` | 매 호출(성공·실패 모두). `MakeshopMcpToolProvider` 호출도 같다 |
+| AI 에이전트의 외부 MCP 서버 | `tools/call` 한 번마다. 연결 · 목록 조회와 메타 도구는 남기지 않는다([활동 로그](CLE-INT-MCP-ERROR.md#활동-로그)) |
+| SOP 도구 실행기 | 통합 operation 실행 층을 거친 호출마다. 규칙은 [실행 층 「인터페이스」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#인터페이스)가 정한다 |
 
 표의 «매 호출» 은 통합을 얻은 뒤의 호출이다. 통합을 얻기 전에 끝난 실패는 남기지 않는다. 실행 취소로 끝난 호출도 성공이나 실패가 아니라서 남기지 않는다. dry-run 재실행의 모의 출력 · 모의 응답도 외부로 나가지 않아 남기지 않는다([재실행 — dry-run 「부수효과 판정」](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정)). 그래서 통합의 `last_used_at` 도 바뀌지 않는다.
 

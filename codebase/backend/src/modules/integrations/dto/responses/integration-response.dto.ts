@@ -277,6 +277,13 @@ export class PreviewTestResultDto {
   /** MCP service_type 한정 — 등록 UI 의 capability 미리보기 */
   @ApiProperty({ required: false, type: McpConnectionPreviewDto })
   preview?: McpConnectionPreviewDto;
+
+  /**
+   * 웹훅 연결 테스트가 받은 HTTP 상태 코드. 성공했을 때만 실립니다. 서버에 닿으면 성공이라 4xx · 5xx 일 수 있고, 경로와
+   * 인증이 맞는지는 확인하지 않습니다.
+   */
+  @ApiPropertyOptional()
+  statusCode?: number;
 }
 
 // 근거: [OAuth 연결과 토큰 갱신 「oauth/begin 요청과 응답」](CLE-INT-OAUTH#oauthbegin-요청과-응답)
@@ -601,7 +608,7 @@ export class McpToolListDto {
   @ApiProperty({ type: [McpListedToolDto] })
   items: McpListedToolDto[];
 
-  /** 도구 500개나 20쪽에서 멈춰 받지 못한 도구가 남았는지 */
+  /** 도구 500개, 20쪽, 읽기 한도 중 하나에서 멈춰 받지 못한 도구가 남았는지 */
   @ApiProperty()
   truncated: boolean;
 }
@@ -660,6 +667,13 @@ export class TestConnectionResultDto {
   /** MCP service_type 한정 — 성공 시 capability 미리보기 */
   @ApiProperty({ required: false, type: McpConnectionPreviewDto })
   preview?: McpConnectionPreviewDto;
+
+  /**
+   * 웹훅 연결 테스트가 받은 HTTP 상태 코드. 성공했을 때만 실립니다. 서버에 닿으면 성공이라 4xx · 5xx 일 수 있고, 경로와
+   * 인증이 맞는지는 확인하지 않습니다.
+   */
+  @ApiPropertyOptional()
+  statusCode?: number;
 
   // `meta` 도 `latencyMs` 와 같은 유령이었다 — 이 DTO 를 쓰는 엔드포인트는 하나
   // (`POST /api/integrations/:id/test`, `integrations.controller.ts`)이고 그 핸들러가 돌려주는

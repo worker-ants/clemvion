@@ -101,6 +101,7 @@ import { IntegrationActionRequiredNotifier } from './integration-action-required
 import { clampMessage } from './clamp-message';
 import { testDatabaseConnection } from './database-connection-tester';
 import { testHttpConnection } from './http-connection-tester';
+import { testWebhookConnection } from './webhook-connection-tester';
 import { ServerCapabilities, ServerInfo } from '../mcp/mcp-client.service';
 import { listAllCafe24Operations } from '../../nodes/integration/cafe24/metadata';
 import { listAllMakeshopOperations } from '../../nodes/integration/makeshop/metadata';
@@ -136,6 +137,8 @@ export interface IntegrationTestResult {
   capabilities?: ServerCapabilities;
   serverInfo?: ServerInfo;
   preview?: ConnectionPreview;
+  /** 받은 HTTP 상태 코드. 웹훅 테스트가 성공했을 때만 싣는다. 성공은 서버에 닿았다는 뜻이라 4xx · 5xx 일 수 있다. */
+  statusCode?: number;
 }
 
 /**
@@ -175,7 +178,7 @@ const INTEGRATION_SORT_COLUMNS: Record<string, string> = {
 };
 
 /**
- * 프로세스 안에서 동시에 도는 연결 테스트의 상한 — transport 테스터(mcp · email · database · http)와 entity tester
+ * 프로세스 안에서 동시에 도는 연결 테스트의 상한 — transport 테스터(mcp · email · database · http · webhook)와 entity tester
  * (`registerEntityTester`, 지금은 Cafe24 · MakeShop)가 **한 줄을 공유**한다. 넘는 요청은 줄을 선다.
  *
  * 연결 테스트는 사용자가 준 host 를 `dns.lookup` 으로 푼다(SSRF 가드 · 드라이버 · `fetch`). `dns.lookup` 은 libuv
@@ -184,8 +187,8 @@ const INTEGRATION_SORT_COLUMNS: Record<string, string> = {
  * 같은 풀을 쓰는 무관한 작업(`fs` · `crypto` · `zlib`)까지 멈춘다 — `@Throttle` 은 요청 **속도**만 묶고 동시 **개수**는
  * 묶지 않는다. 슬롯은 영구히 잡히지 않는다: Database 는 가드 lookup(5) · 연결(10) · 쿼리(10) · 닫기(1) 상한의 합(약 26초),
  * HTTP 는 가드 lookup(5)과 리다이렉트 체인 전체에 걸린 10초 신호, 그리고 신호가 끝나기 직전에 시작한 홉 가드 lookup 하나(5)
- * 까지(약 20초)다.
- * Database · HTTP 테스트는 lookup 을 한 번에 하나씩 한다(가드 → 연결, 리다이렉트 홉마다 순차) — 그 둘만 보면 이 상한이
+ * 까지(약 20초)다. 웹훅은 리다이렉트를 따라가지 않아 가드 lookup(5)과 10초 신호(약 15초)다.
+ * Database · HTTP · 웹훅 테스트는 lookup 을 한 번에 하나씩 한다(가드 → 연결, 리다이렉트 홉마다 순차) — 그 셋만 보면 이 상한이
  * 테스트가 쥘 수 있는 스레드 수이고, 풀의 절반으로 둬 나머지를 남긴다. MCP 는 SDK 가 연결 중 요청을 겹치는지 재지
  * 않았으므로 테스트 하나가 스레드를 둘 이상 쥘 수 있다(그래도 테스트 수에 비례해 묶인다). 타임아웃을 거는 것으로는
  * 안 된다 — 응답만 끊을 뿐 스레드는 lookup 이 끝날 때까지 잡혀 있다.
@@ -206,6 +209,7 @@ const MCP_SERVER_SIDE_FAILURES: ReadonlySet<string> = new Set([
   MCP_ERROR_CODES.CONNECT_FAILED,
   MCP_ERROR_CODES.LIST_FAILED,
   MCP_ERROR_CODES.TIMEOUT,
+  MCP_ERROR_CODES.READ_LIMIT_EXCEEDED,
 ]);
 
 /**
@@ -637,6 +641,7 @@ export class IntegrationsService {
         (_authType, credentials) => testDatabaseConnection(credentials),
       ],
       ['http', testHttpConnection],
+      ['webhook', testWebhookConnection],
     ]);
   }
 

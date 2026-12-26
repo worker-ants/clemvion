@@ -501,6 +501,34 @@ describe('SopToolExecutor — 웹훅 바인딩', () => {
     expect(server.requests()).toHaveLength(1);
   });
 
+  it.each<[string, Record<string, unknown>]>([
+    ['제어 문자가 든 기본 헤더', { default_headers: { 'X-Shop': 'a\u0001' } }],
+    [
+      'fetch 가 거절하는 기본 헤더 이름',
+      { default_headers: { 'Transfer-Encoding': 'chunked' } },
+    ],
+    [
+      '본문 길이와 다른 Content-Length',
+      { default_headers: { 'Content-Length': '1' } },
+    ],
+  ])(
+    '%s: 보내지 않고 auth 다. 결과를 모르는 것으로 남기지 않는다',
+    async (_label, credentials) => {
+      const server = await hook();
+      const { executor, ledger } = setup(
+        makeWebhookIntegration({ url: server.origin, ...credentials }),
+      );
+      expect(failureOf(await executor.call(ticketCall()))).toEqual({
+        errorClass: 'auth',
+        code: 'SOP_TOOL_AUTH_FAILED',
+      });
+      expect(server.requests()).toEqual([]);
+      expect(ledger.finish).toHaveBeenCalledWith('l-1', 'not_executed', {
+        errorCode: 'SOP_TOOL_AUTH_FAILED',
+      });
+    },
+  );
+
   it('받은 뒤 답이 없어 시한이 지나면 unknown_outcome 이고 다시 보내지 않는다', async () => {
     const controller = new AbortController();
     const server = await hook(() =>

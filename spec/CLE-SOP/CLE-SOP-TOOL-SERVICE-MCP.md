@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE-MCP"
 title: "SOP 도구 실행기 — MCP 바인딩"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL-SERVICE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL", "CLE-SOP-TOOL-SERVICE"]
 area: "CLE-SOP"
-content_hash: "051277615918c95536393c8b1542612589beaafa12fe941a3b61819238db3211"
+content_hash: "91f9ca872e4ef0a5755df3a24e01ec5b99ec6db31b6289a24a3bfc377dc5aa1b"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-D5AEF6"
 source_paths: []
-mirror_sha256: "7a3f2094b2dba72e8560c68d495bc1d3df5d0cc4d553df0af117445a6670c930"
-etag: "sha256-3aece26a778469dbd93373b54a9ffa473487e2d3f7e14006e0a52e0e4d14da03"
+mirror_sha256: "91c3c6693b2d29960848157914ab345130748a8489d8d2e06955155a9ff26b50"
+etag: "sha256-cd1ec4aa2b079e8b7bc16793c133ad39e5e41eb33a71065cc48b0b4d0db4629e"
 ---
 ## 개요
 
@@ -72,7 +72,7 @@ MCP 바인딩은 2단계에서 더했다. 운영자가 이미 쓰는 MCP 서버�
 | 인자가 규격 사본과 맞지 않음 | `invalid_input` | `invalid_input` | `not_executed` |
 | 도구가 없거나 지금 규격이 인자를 받지 않음 | `auth`(`SOP_TOOL_BINDING_INVALID`) | 같음 | `not_executed` |
 | 통합 확인 · 자격 증명 · 주소 차단 · 인증 실패 | `auth` | `auth` | `not_executed` |
-| 연결 · 목록 조회의 그 밖의 실패와 시한 | `unavailable` | `unavailable` | `not_executed` |
+| 연결 · 목록 조회의 그 밖의 실패와 시한. 읽기 한도를 넘어 끊은 것도 같다 | `unavailable` | `unavailable` | `not_executed` |
 | 도구 호출에 끝난 세션(HTTP 404)이라고 답함 | `unavailable` | `unavailable` | `not_executed` |
 | 도구 호출에 HTTP 429 | `unavailable` | `unavailable` | `not_executed` |
 | 도구 호출에 그 밖의 4xx | `rejected` | `rejected` | `not_executed` |
@@ -81,6 +81,7 @@ MCP 바인딩은 2단계에서 더했다. 운영자가 이미 쓰는 MCP 서버�
 | 도구 호출에 다른 origin 으로 보내는 3xx | `rejected` | `unknown_outcome` | `unknown` |
 | 도구가 `isError: true` 로 답함 | `rejected`. 바인딩에 `owner.path` 가 있으면 `not_found` | `unknown_outcome` | `unknown` |
 | 도구 호출에 그 밖의 JSON-RPC 에러, 보낸 뒤 시한 · 끊김 | `unavailable` | `unknown_outcome` | `unknown` |
+| 도구 호출의 응답이 [읽기 한도](../CLE-INT/CLE-INT-MCP-CONN.md#응답-읽기-한도)를 넘어 끊음 | `output_mismatch` | `unknown_outcome` | `unknown` |
 
 - 도구를 부르기 전에 끝난 쓰기는 `unknown_outcome` 이 아니다. runner 가 같은 실행 키로 다시 불러도 된다.
 - `unknown_outcome` 이면 다시 보내지 않는다. action 에 `outcomeCheck` 가 있으면 runner 가 결과를 조회하고 없으면 사람에게 넘긴다([결과를 모르는 호출](CLE-SOP-TOOL-CALL-DEDUP.md#결과를-모르는-호출)).

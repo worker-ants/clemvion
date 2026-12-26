@@ -2,19 +2,19 @@
 id: "CLE-INT-STATUS-MODEL"
 title: "통합 상태와 만료 알림 — 상태 모델"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-STATUS"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-STATUS"]
 area: "CLE-INT"
-content_hash: "39a0cc466a1bcac71721188579295a8fb4d0c98d310cd86d8b533b4e68010e8c"
+content_hash: "003cd2d23c3e8b159bb7aa2fbfcca85af721a48a6544da211b2a71588fa3fbc8"
 read_as: "approved_fallback"
-task: "CLE-T-22PSME"
+task: "CLE-T-R552S8"
 source_paths: []
-mirror_sha256: "0bf684d449b70d0d4ca461ed0b08ca2ba4b115c3c1b3b08980562ed9072d277a"
-etag: "sha256-d6779ebe0cb10ceb063848792b63cc20f381c642ed3d1a0fbf88d26e86296f88"
+mirror_sha256: "8c0e8e61cc616e9f3958d12d2304f5ff98bcf54314b894f12bddf4e6c9cb4f87"
+etag: "sha256-5d127fb39b724dd53ec2b44f8bcd45a45de02fe077a8e10c39d3c36eeaca7122"
 ---
 ## 개요
 
@@ -88,7 +88,7 @@ stateDiagram-v2
 - **설치 기한 만료**: `pending-install-ttl` 작업이 `status='expired'`, `status_reason='install_timeout'`, `install_token=NULL`, `mall_id=NULL` 로 바꾼다. 설치 토큰이 지워져 App URL 이 없으므로 Cafe24 Private·MakeShop 모두 통합 재인증으로 되살릴 수 없다. 화면은 통합 재인증 버튼을 막는다. 상점 식별자를 비우므로 사용자는 이 행을 지우지 않고 같은 상점을 새로 등록한다. 이름은 그대로라 같은 이름이면 409 `INTEGRATION_NAME_TAKEN` 이고 다른 이름으로 등록한다([만료된 설치 대기 행은 상점 자리를 놓는다](CLE-INT-OAUTH-PENDING.md#만료된-설치-대기-행은-상점-자리를-놓는다)).
 - **인증 실패**: `error(auth_failed)` 가 되는 경우는 다음과 같다.
   - 토큰 갱신에서 refresh token 자체가 무효(`invalid_grant`)다.
-  - 외부 MCP 서버 호출이 인증 실패다.
+  - 외부 MCP 서버가 도구 호출에 401 · 403 으로 답했다. SOP 도구 실행기에서는 연결 · 목록 조회도 같다([상세](CLE-INT-MCP-ERROR.md#인증-실패-상태-전환)).
   - 통합 재인증이나 추가 권한 요청의 콜백에서 코드 교환이 실패했고(`OAUTH_TOKEN_EXCHANGE_FAILED`) 유효한 재설치 대기 표시가 없다([콜백 실패 기록](#콜백-실패-기록)).
   - Cafe24·MakeShop 클라이언트가 401 뒤 토큰 갱신과 1회 재시도에도 401 을 받았거나 403 을 받았다(`markAuthFailed`).
   - 그 밖의 서비스(HTTP·Database·Email) 노드 실행 중 401·403 이 상태를 바꾸는지는 정의가 갈린다. [미결 사항](CLE-INT-STATUS.md#미결-사항) 참조.

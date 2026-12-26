@@ -13,8 +13,12 @@ import {
   type FakeMcpScript,
   type FakeMcpServer,
   type FakeMcpTool,
+  FLOOD,
+  floodErrorReply,
+  floodReply,
   startFakeMcpServer,
   waitForMessages,
+  waitForTransfers,
 } from '../../../modules/mcp/__test-utils__/fake-mcp-server';
 import {
   McpClientService,
@@ -42,6 +46,7 @@ const CTX: OpContext = {
   dryRun: 'off',
 };
 const SERVER_TEXT = 'server says hong@example.com';
+const FLOOD_BYTES = 30 * 1024 * 1024;
 const INPUT_SCHEMA = {
   type: 'object',
   properties: {
@@ -495,23 +500,81 @@ describe('MCP 대상 — 도구를 부르기 전의 실패', () => {
     expect(rows(service)).toEqual([expect.objectContaining(failedRow(code))]);
   });
 
-  it('헤더로 쓸 수 없는 기본 헤더는 MCP_AUTH_FAILED 다', async () => {
-    const server = await mcp();
+  // 통합에 저장된 값이 틀린 것이지 서버가 인증을 거절한 것이 아니다. `MCP_AUTH_FAILED` 면 통합의 상태까지 바뀐다.
+  it.each([
+    ['기본 헤더', { default_headers: { 'X-Shop': 'a\r\nb' } }, 'none'],
+    ['한글 기본 헤더', { default_headers: { 'X-Shop': '상점' } }, 'none'],
+    ['토큰', { token: 'a\r\nb' }, 'bearer_token'],
+    ['인증 헤더 이름', { header_name: 'X Key', value: 'v' }, 'api_key'],
+  ])(
+    '헤더로 쓸 수 없는 %s 는 INTEGRATION_INCOMPLETE 이고 통합의 상태를 바꾸지 않는다',
+    async (_label, credentials, authType) => {
+      const server = await mcp();
+      const { ops, service } = makeSubject();
+      const failure = asFailure(
+        await send(
+          ops,
+          makeMcpIntegration({ url: server.url, ...credentials }, { authType }),
+        ),
+      );
+      expect(failure).toMatchObject({
+        code: 'INTEGRATION_INCOMPLETE',
+        requestSent: false,
+      });
+      expect(failure.message).not.toMatch(/a\r\nb|상점/);
+      expect(server.messages()).toEqual([]);
+      expect(rows(service)).toEqual([
+        expect.objectContaining(failedRow('INTEGRATION_INCOMPLETE')),
+      ]);
+    },
+  );
+
+  it.each(['initialize', 'tools/list'])(
+    '%s 의 답이 읽기 한도를 넘으면 도구를 부르지 않고 MCP_READ_LIMIT_EXCEEDED 다',
+    async (method) => {
+      const server = await mcp({
+        respond: (message) =>
+          message.method === method
+            ? floodReply(message, { tools: [], note: FLOOD }, FLOOD_BYTES)
+            : undefined,
+      });
+      const { ops, service, closes } = makeSubject();
+      const failure = asFailure(
+        await send(ops, makeMcpIntegration({ url: server.url })),
+      );
+      expect(failure).toEqual({
+        kind: 'failed',
+        code: 'MCP_READ_LIMIT_EXCEEDED',
+        message: expect.any(String),
+        requestSent: false,
+      });
+      expect(server.received('tools/call')).toEqual([]);
+      expect(rows(service)).toEqual([
+        expect.objectContaining(failedRow('MCP_READ_LIMIT_EXCEEDED')),
+      ]);
+      expect(closes.map((close) => close.mock.calls.length)).toEqual(
+        method === 'initialize' ? [] : [1],
+      );
+    },
+    30_000,
+  );
+
+  it('앞쪽 목록의 합이 읽기 한도를 넘으면 더 찾지 않고 MCP_UNKNOWN_TOOL 이다', async () => {
+    const page = (name: string): FakeMcpTool[] => [
+      { name, description: 'x'.repeat(2 * 1024 * 1024) },
+    ];
+    const server = await mcp({
+      pages: [page('a'), page('b'), page('c'), [CREATE_TICKET]],
+    });
     const failure = asFailure(
-      await send(
-        makeSubject().ops,
-        makeMcpIntegration({
-          url: server.url,
-          default_headers: { 'X-Shop': 'a\r\nb' },
-        }),
-      ),
+      await send(makeSubject().ops, makeMcpIntegration({ url: server.url })),
     );
     expect(failure).toMatchObject({
-      code: 'MCP_AUTH_FAILED',
+      code: 'MCP_UNKNOWN_TOOL',
       requestSent: false,
     });
-    expect(server.messages()).toEqual([]);
-  });
+    expect(server.received('tools/list')).toHaveLength(3);
+  }, 30_000);
 
   it.each([
     ['initialize', 401, 'MCP_AUTH_FAILED'],
@@ -658,6 +721,54 @@ describe('MCP 대상 — 도구를 부른 뒤의 실패', () => {
     });
     expect(logged).toHaveLength(1);
   });
+
+  it.each(['json', 'sse'] as const)(
+    '읽기 한도를 넘은 %s 답은 status 없는 MCP_READ_LIMIT_EXCEEDED 다',
+    async (format) => {
+      const server = await mcp({
+        respond: (message) =>
+          message.method === 'tools/call'
+            ? floodReply(
+                message,
+                { content: [{ type: 'text', text: FLOOD }] },
+                FLOOD_BYTES,
+                { format },
+              )
+            : undefined,
+      });
+      const { ops, service, closes } = makeSubject();
+      // 200 을 `status` 로 실으면 SOP 의 분류가 상태 코드부터 보고 다르게 나뉜다.
+      expect(await send(ops, makeMcpIntegration({ url: server.url }))).toEqual({
+        kind: 'failed',
+        code: 'MCP_READ_LIMIT_EXCEEDED',
+        message: expect.any(String),
+        requestSent: true,
+      });
+      expect(rows(service)).toEqual([
+        expect.objectContaining(failedRow('MCP_READ_LIMIT_EXCEEDED')),
+      ]);
+      expect(server.received('tools/call')).toHaveLength(1);
+      expect(closes).toHaveLength(1);
+      expect(closes[0]).toHaveBeenCalledTimes(1);
+      expect(await waitForTransfers(server)).toMatchObject([{ state: 'cut' }]);
+    },
+    30_000,
+  );
+
+  it.each([
+    [401, 'MCP_AUTH_FAILED'],
+    [400, 'MCP_CALL_FAILED'],
+    [500, 'MCP_CALL_FAILED'],
+  ])(
+    '본문이 읽기 한도를 넘은 HTTP %i 는 상태 코드로 나눈다',
+    async (status, code) => {
+      const { failure } = await callFailure(
+        floodErrorReply(status, FLOOD_BYTES),
+      );
+      expect(failure).toMatchObject({ code, status, requestSent: true });
+    },
+    30_000,
+  );
 
   it('isError 는 고정 문구의 MCP_TOOL_ERROR 다', async () => {
     const { failure, logged } = await callFailure({

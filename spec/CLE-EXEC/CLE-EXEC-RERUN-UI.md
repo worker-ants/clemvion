@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-UI"
 title: "재실행 — 화면"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "e9a60169251dd78d6b02bab2610833e1658be522cab8a7f92bf52fe8a42198fd"
-read_as: "approved"
-task: null
+content_hash: "8d6cced6e7dbfd90d216aa5728b316fe3348a6a3a889da01c8e797ea669dc920"
+read_as: "approved_fallback"
+task: "CLE-T-R552S8"
 source_paths: []
-mirror_sha256: "5ac390c4ec824222fd3b30bf753200d080515f78ff8b14371704e24b487c5d85"
-etag: "sha256-4546ebb43c6bb78cf713d9afd08815d91cf0b9b24de7f80c6e470878b8e34295"
+mirror_sha256: "d212098a8e5989b1fc77f5f30c6f487279b36b09adb9bbbddf9d75f5dc8bd488"
+etag: "sha256-09c31725be190dff8b3f4a1655002b36574847cd80cb21154152fea896975671"
 ---
 ## 개요
 
@@ -141,7 +141,7 @@ etag: "sha256-4546ebb43c6bb78cf713d9afd08815d91cf0b9b24de7f80c6e470878b8e34295"
 
 **결정**: [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)를 «MCP 서버를 연결한 AI 에이전트 노드» 줄에 함께 센다. 줄 문구는 «MCP 서버를 연결한 AI 에이전트 노드와 SOP 에이전트 노드 N개» 다. 노드 타입이 `sop_agent` 면 설정과 상관없이 1개로 센다. 부수효과 노드 수에는 더하지 않는다.
 
-**이유**: SOP 에이전트 노드는 AI 에이전트처럼 노드 자체는 그대로 실행하고 도구 호출마다 dry-run 을 판정한다([재실행 — dry-run 「부수효과 노드 분류」](CLE-EXEC-RERUN-DRYRUN.md#부수효과-노드-분류)). 그래서 `supportsDryRun` 을 선언하지 않고 부수효과 노드 수에도 들지 않는다. dry-run 을 끈 재실행에서는 Cafe24 · MakeShop · HTTP 바인딩의 쓰기 도구가 실제로 나갈 수 있다. 이 노드를 세지 않으면 위 결정이 기각한 «안내에 넣지 않는다» 가 이 노드에서 그대로 생긴다.
+**이유**: SOP 에이전트 노드는 AI 에이전트처럼 노드 자체는 그대로 실행하고 도구 호출마다 dry-run 을 판정한다([재실행 — dry-run 「부수효과 노드 분류」](CLE-EXEC-RERUN-DRYRUN.md#부수효과-노드-분류)). 그래서 `supportsDryRun` 을 선언하지 않고 부수효과 노드 수에도 들지 않는다. dry-run 을 끈 재실행에서는 Cafe24 · MakeShop · HTTP · 이메일 · 웹훅 · MCP 바인딩의 쓰기 도구가 실제로 나갈 수 있다. 이 노드를 세지 않으면 위 결정이 기각한 «안내에 넣지 않는다» 가 이 노드에서 그대로 생긴다.
 
 - **설정과 상관없이 센다**: 노드는 실행할 때 절차집의 최신 승인 버전을 쓴다. 창이 열릴 때는 어떤 도구를 부를지 정해지지 않는다. 표현식 `mcpServers` 를 연결된 것으로 보는 것과 같은 이유로 안전한 쪽으로 센다.
 - **dry-run 토글을 막지 않는다**: 이 노드가 `supportsDryRun` 을 선언하지 않는 것은 사전 점검의 거절 사유가 아니다. 사전 점검은 부수효과 노드만 보고 이 노드는 호출마다 판정해 모의 응답을 낸다.

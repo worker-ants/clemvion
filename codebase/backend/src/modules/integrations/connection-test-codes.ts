@@ -5,7 +5,7 @@ import type { MakeshopPingCode } from '../../nodes/integration/makeshop/makeshop
 
 /**
  * 연결 테스트의 transport tester 가 스스로 내는 결과 코드 — spec `2-navigation/4-integration.md` §5.3(HTTP) · §5.4(Database) ·
- * §5.5(Email) · §14.1. 생산자(`http-connection-tester.ts` · `database-connection-tester.ts` · `IntegrationsService.testEmailTransport`)가
+ * §5.5(Email) · §14.1. 생산자(`http-connection-tester.ts` · `http-test-request.ts` · `database-connection-tester.ts` · `IntegrationsService.testEmailTransport`)가
  * 이 상수를 쓴다.
  *
  * 노드 런타임 `ErrorCode`(`nodes/core/error-codes.ts`)와 **다른 namespace** 다(§14.1). 두 무리로 갈린다:
@@ -29,9 +29,9 @@ export type TransportTestCode =
   (typeof CONNECTION_TEST_CODES)[keyof typeof CONNECTION_TEST_CODES];
 
 /**
- * `IntegrationsService.testConnection` 이 테스터를 부르기 **전에** 스스로 돌려주는 코드 — 자격증명을 복호화하지 못함 ·
- * `pending_install`(spec §9.1). 상수로 빼지 않는다 — 쓰는 곳이 한 함수뿐이고, 둘 다 통합 전반의 코드라 테스터 어휘가 아니다.
- * 오타는 이 union 이 막는다.
+ * 연결을 시도하기 **전에** 돌려주는 코드 — `IntegrationsService.testConnection` 이 자격증명을 복호화하지 못함 ·
+ * `pending_install`(spec §9.1), 웹훅 테스터가 보낼 수 없는 값을 거름(`webhook-connection-tester.ts`). 상수로 빼지 않는다 —
+ * 둘 다 통합 전반의 코드라 테스터 어휘가 아니다. 오타는 이 union 이 막는다.
  */
 type TestGateCode =
   'INTEGRATION_CREDENTIALS_UNREADABLE' | 'INTEGRATION_INCOMPLETE';
@@ -39,8 +39,8 @@ type TestGateCode =
 /**
  * `IntegrationTestResult.code` 가 가질 수 있는 값 전부 — 생산자마다 자기 어휘를 내보내고 여기서 모은다(타입만 가져온다 — 런타임
  * import 가 아니라 순환이 생기지 않는다):
- * - 테스터 앞의 게이트 — {@link TestGateCode}
- * - transport tester 셋 — {@link CONNECTION_TEST_CODES}
+ * - 연결 전의 게이트 — {@link TestGateCode}
+ * - transport tester — {@link CONNECTION_TEST_CODES}
  * - MCP — `McpFailureCode`(spec `5-system/11-mcp-client.md` §8.2)
  * - HTTP 자격증명을 붙이기 전 실패 — `resolveHttpCredentials`(노드와 공유)
  * - Cafe24 · MakeShop entity tester — 각 클라이언트의 `pingConnection`
