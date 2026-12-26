@@ -86,7 +86,10 @@ export interface AwaitedChildResult {
   status: ExecutionStatus;
   /** 최종 출력. `completed` 가 아니면 뜻이 없다. */
   output: unknown;
-  /** 자식 행의 `error.code`. */
+  /**
+   * 자식 행의 `error.code`. 끝난 행을 읽지 못했고 부른 쪽이 끊은 자식이면 끊은 까닭의 코드(`CALLER_WAIT_TIMEOUT` ·
+   * `CALLER_ENDED`)다. 이때 자식은 아직 마감 전일 수 있다.
+   */
   errorCode?: string;
   /**
    * 부른 쪽이 그만 기다려 끊은 자식인가. 시한 · 부른 실행의 끝 · 사용자 취소 · 안전 종료가 여기 든다. 사용자가 부른 실행을

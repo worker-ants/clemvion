@@ -384,7 +384,7 @@ export class StuckExecutionRecoveryService implements OnModuleDestroy {
    * 않는다.
    *
    * 상태(`running` · `pending`)마다 트랜잭션 하나로 실행과 그 아래 노드 실행을 함께 닫는다. 한쪽이 실패해도 다른 쪽은
-   * 닫고, 실패한 쪽은 통째로 되돌아가 다음 부팅 때 다시 고른다. 종결 이벤트와 지표는 커밋한 뒤에 자식마다 따로 보낸다.
+   * 닫고, 실패한 쪽은 통째로 되돌아가 다음 정리 때 다시 고른다. 종결 이벤트와 지표는 커밋한 뒤에 자식마다 따로 보낸다.
    * 어느 실패도 던지지 않고 로그만 남긴다.
    */
   async closeAbandonedChildren(engine: StuckRecoveryEnginePort): Promise<void> {

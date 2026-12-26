@@ -33,7 +33,7 @@ export type SopWorkflowRunResult =
       completed: boolean;
       /** 최종 출력. */
       output: unknown;
-      /** 자식 실행의 에러 코드. */
+      /** 자식 실행의 에러 코드. 자식의 끝을 확인하지 못했으면 부른 쪽이 끊은 까닭의 코드다. */
       errorCode?: string;
       /** 부른 쪽이 그만 기다려 끊은 자식인가. 사용자 취소에는 에러 코드가 없어 이 값으로 가른다. */
       callerStopped: boolean;

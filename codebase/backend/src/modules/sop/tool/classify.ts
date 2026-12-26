@@ -165,7 +165,7 @@ const CHILD_FAILED_WITHOUT_CODE = 'SUB_WORKFLOW_FAILED';
 
 /** 성공하지 못한 자식 실행의 끝. */
 export interface FailedChildExecution {
-  /** 자식 실행의 `error.code`. */
+  /** 자식 실행의 `error.code`. 자식의 끝을 확인하지 못했으면 부른 쪽이 끊은 까닭의 코드다. */
   errorCode?: string;
   /** 부른 쪽이 그만 기다려 끊었는가. */
   callerStopped: boolean;

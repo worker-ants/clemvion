@@ -547,63 +547,71 @@ describe('executeSync — 결과를 기다리는 자식 실행', () => {
       ).toHaveLength(1);
     });
 
-    it('자식 행을 cancelled 로 닫지 못해도 시한 코드를 돌려주고 자식은 스스로 마감한다', async () => {
-      let finishNode: () => void = () => undefined;
-      register(
-        'stubborn',
-        () =>
-          new Promise((resolve) => {
-            finishNode = () => resolve(mockOutput({ late: true }));
-          }),
-      );
-      armGraphs(h, {
-        [workflowId]: chain(
-          workflowId,
-          graphNode('s', 'stubborn'),
-          graphNode('next', 'after'),
-        ),
-      });
-      const update = h.mockExecutionRepo.query.getMockImplementation()!;
-      let rejected = false;
-      h.mockExecutionRepo.query.mockImplementation(
-        (sql: string, params: unknown[]) => {
-          if (!rejected && params[1] === ExecutionStatus.CANCELLED) {
-            rejected = true;
-            return Promise.reject(new Error('connection reset'));
-          }
-          return update(sql, params) as unknown;
-        },
-      );
-      const caller = new AbortController();
-      const pending = run({ signal: caller.signal });
-      await flushPromises();
-      await flushPromises();
+    it.each(STOPS)(
+      '%s 자식 행을 cancelled 로 닫지 못해도 끊은 까닭을 돌려주고 자식은 스스로 마감한다',
+      async (_label, stop, { code, cancelledBy }) => {
+        let finishNode: () => void = () => undefined;
+        register(
+          'stubborn',
+          () =>
+            new Promise((resolve) => {
+              finishNode = () => resolve(mockOutput({ late: true }));
+            }),
+        );
+        armGraphs(h, {
+          [workflowId]: chain(
+            workflowId,
+            graphNode('s', 'stubborn'),
+            graphNode('next', 'after'),
+          ),
+        });
+        const update = h.mockExecutionRepo.query.getMockImplementation()!;
+        let rejected = false;
+        h.mockExecutionRepo.query.mockImplementation(
+          (sql: string, params: unknown[]) => {
+            if (!rejected && params[1] === ExecutionStatus.CANCELLED) {
+              rejected = true;
+              return Promise.reject(new Error('connection reset'));
+            }
+            return update(sql, params) as unknown;
+          },
+        );
+        const caller = new AbortController();
+        const pending = run({ signal: caller.signal });
+        await flushPromises();
+        await flushPromises();
 
-      caller.abort(timeoutReason);
-      await expect(pending).resolves.toEqual({
-        executionId: CHILD,
-        status: ExecutionStatus.FAILED,
-        output: null,
-        callerStopped: true,
-        errorCode: EngineErrorCode.CALLER_WAIT_TIMEOUT,
-      });
-      expect(rejected).toBe(true);
+        stop(caller);
+        await settle();
+        await expect(pending).resolves.toEqual({
+          executionId: CHILD,
+          status: ExecutionStatus.FAILED,
+          output: null,
+          callerStopped: true,
+          ...(code ? { errorCode: code } : {}),
+        });
+        expect(rejected).toBe(true);
 
-      finishNode();
-      for (let i = 0; i < 5; i++) await flushPromises();
-      expect(after).not.toHaveBeenCalled();
-      expect(rows.get(CHILD)).toMatchObject({
-        status: ExecutionStatus.CANCELLED,
-        error: { code: EngineErrorCode.CALLER_WAIT_TIMEOUT },
-      });
-      const cancelled = executionEvents(ExecutionEventType.EXECUTION_CANCELLED);
-      expect(cancelled).toHaveLength(1);
-      expect(cancelled[0]).toMatchObject({
-        result: { cancelledBy: 'timeout' },
-      });
-      expect(executionEvents(ExecutionEventType.EXECUTION_FAILED)).toEqual([]);
-      expectChildEnded();
-    });
+        finishNode();
+        for (let i = 0; i < 5; i++) await flushPromises();
+        expect(after).not.toHaveBeenCalled();
+        expect(rows.get(CHILD)).toMatchObject({
+          status: ExecutionStatus.CANCELLED,
+          error: code ? { code } : null,
+        });
+        const cancelled = executionEvents(
+          ExecutionEventType.EXECUTION_CANCELLED,
+        );
+        expect(cancelled).toHaveLength(1);
+        expect(cancelled[0]).toMatchObject({
+          result: { cancelledBy },
+        });
+        expect(executionEvents(ExecutionEventType.EXECUTION_FAILED)).toEqual(
+          [],
+        );
+        expectChildEnded();
+      },
+    );
 
     it('닫기 직전에 자식이 끝났으면 자식의 결과를 돌려주고 취소 이벤트를 내지 않는다', async () => {
       armGraphs(h, {
