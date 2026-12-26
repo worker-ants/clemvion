@@ -7,7 +7,7 @@
 export const MCP_LIST_TIMEOUT_MS =
   Number(process.env.MCP_LIST_TIMEOUT_MS) || 10_000;
 
-/** `tools/call` · 리소스 · 프롬프트 요청 하나의 한도. */
+/** `tools/call` · 리소스 · 프롬프트 요청 하나의 한도. 통합의 도구 목록 조회 전체(`McpToolListService`)에도 쓴다. */
 export const MCP_CALL_TIMEOUT_MS =
   Number(process.env.MCP_CALL_TIMEOUT_MS) || 30_000;
 

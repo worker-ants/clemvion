@@ -245,11 +245,16 @@ describe('Integration connection test — Database · HTTP · MCP (e2e)', () => 
    * 목록을 받는 갈래는 가짜 서버를 쓰는 단위 스펙(`mcp-tool-list.service.spec.ts`)이 본다.
    */
   it.each([
-    ['mcp', 'none', { url: 'https://127.0.0.1/mcp' }, 'MCP_HOST_BLOCKED'],
     [
       'mcp',
-      'none',
-      { url: 'http://mcp.example.com/mcp' },
+      'bearer_token',
+      { url: 'https://127.0.0.1/mcp', token: 'e2e-mcp-token' },
+      'MCP_HOST_BLOCKED',
+    ],
+    [
+      'mcp',
+      'bearer_token',
+      { url: 'http://mcp.example.com/mcp', token: 'e2e-mcp-token' },
       'MCP_HTTPS_REQUIRED',
     ],
     ['http', 'bearer_token', { token: 'x' }, 'INTEGRATION_TYPE_MISMATCH'],
