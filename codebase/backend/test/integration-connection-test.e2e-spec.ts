@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { Client } from 'pg';
 import request from 'supertest';
 
+import { SERVICE_REGISTRY } from '../src/modules/integrations/services/service-registry';
+
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
 
@@ -245,16 +247,11 @@ describe('Integration connection test — Database · HTTP · MCP (e2e)', () => 
    * 목록을 받는 갈래는 가짜 서버를 쓰는 단위 스펙(`mcp-tool-list.service.spec.ts`)이 본다.
    */
   it.each([
+    ['mcp', 'none', { url: 'https://127.0.0.1/mcp' }, 'MCP_HOST_BLOCKED'],
     [
       'mcp',
-      'bearer_token',
-      { url: 'https://127.0.0.1/mcp', token: 'e2e-mcp-token' },
-      'MCP_HOST_BLOCKED',
-    ],
-    [
-      'mcp',
-      'bearer_token',
-      { url: 'http://mcp.example.com/mcp', token: 'e2e-mcp-token' },
+      'none',
+      { url: 'http://mcp.example.com/mcp' },
       'MCP_HTTPS_REQUIRED',
     ],
     ['http', 'bearer_token', { token: 'x' }, 'INTEGRATION_TYPE_MISMATCH'],
@@ -286,6 +283,66 @@ describe('Integration connection test — Database · HTTP · MCP (e2e)', () => 
       expect(usage.rowCount).toBe(0);
     },
   );
+
+  /**
+   * 서비스 목록은 인증 없는 MCP 서버를 받는데 `integration.auth_type` 의 CHECK 에 `none` 이 없어 저장이 500 으로 실패했다(V167).
+   * 연결에 성공하는 갈래는 가짜 서버를 쓰는 `sop-tool-mcp.e2e-spec.ts` 가 본다. 교체 API 는 인증 방식을 받지 않으므로 다른
+   * 방식의 통합이 `none` 으로 바뀌는 길은 없다.
+   */
+  it('H. 인증 없는 MCP 통합도 저장되고 연결 테스트와 rotate 가 같은 테스터를 탄다', async () => {
+    const id = await createIntegration({
+      serviceType: 'mcp',
+      authType: 'none',
+      credentials: { url: 'https://127.0.0.1/mcp' },
+    });
+    const readRow = () =>
+      db.query<{ auth_type: string; credentials: string }>(
+        'SELECT auth_type, credentials::text AS credentials FROM integration WHERE id = $1',
+        [id],
+      );
+    const before = (await readRow()).rows[0];
+    expect(before.auth_type).toBe('none');
+
+    const tested = await post(`/api/integrations/${id}/test`).send();
+    expect(tested.status).toBe(200);
+    expect(tested.body.data).toMatchObject({
+      success: false,
+      code: 'MCP_HOST_BLOCKED',
+    });
+
+    const rotated = await post(`/api/integrations/${id}/rotate`).send({
+      credentials: { url: 'http://mcp.example.com/mcp' },
+    });
+    expect(rotated.status).toBe(400);
+    expect(rotated.body.error).toMatchObject({
+      code: 'INTEGRATION_TEST_FAILED',
+      details: { testCode: 'MCP_HTTPS_REQUIRED' },
+    });
+    expect((await readRow()).rows[0]).toEqual(before);
+  });
+
+  it('I. auth_type CHECK 는 검증된 하나이고 서비스 목록의 인증 방식을 모두 받는다', async () => {
+    const { rows } = await db.query<{
+      conname: string;
+      validated: boolean;
+      def: string;
+    }>(
+      `SELECT c.conname, c.convalidated AS validated, pg_get_constraintdef(c.oid) AS def
+         FROM pg_constraint c
+        WHERE c.conrelid = 'integration'::regclass AND c.contype = 'c'
+          AND pg_get_constraintdef(c.oid) LIKE '%auth_type%'`,
+    );
+    expect(rows.map((r) => [r.conname, r.validated])).toEqual([
+      ['integration_auth_type_check', true],
+    ]);
+    const offered = SERVICE_REGISTRY.flatMap(({ authVariants }) =>
+      authVariants.map(({ authType }) => authType),
+    );
+    expect(offered).toContain('none');
+    for (const authType of offered) {
+      expect(rows[0].def).toContain(`'${authType}'`);
+    }
+  });
 
   it('D. rotate — 새 자격증명이 테스트를 통과하지 못하면 교체하지 않는다', async () => {
     // base_url 이 없는 HTTP 통합으로 만든다(테스터가 호출하지 않는다) — 회전 입력만 loopback 을 가리킨다.

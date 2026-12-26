@@ -16,6 +16,9 @@ import {
   type FakeMcpServer,
   startFakeMcpServer,
 } from '../src/modules/mcp/__test-utils__/fake-mcp-server';
+import { readMcpConnectParams } from '../src/modules/mcp/mcp-connect-params';
+import { McpTestConnectionService } from '../src/modules/mcp/mcp-test-connection.service';
+import { McpToolListService } from '../src/modules/mcp/mcp-tool-list.service';
 import type { SopToolExecutor } from '../src/modules/sop/tool/sop-tool-executor';
 import type {
   SopToolCall,
@@ -46,6 +49,7 @@ import { createWorkspaceApi } from './helpers/workspace-api';
  * 단위 스펙(`sop-tool-executor-mcp.spec.ts`)은 승인 버전 · 연결 조회 · 호출 기록을 가짜로 둔다. 그래서 다음은 여기서만 본다.
  *
  * - 저장할 때 암호화한 토큰으로 서버에 연결하는지.
+ * - 인증 없는(`none`) 통합도 저장되고 연결 테스트 · 도구 목록 · 도구 호출이 되는지(V167).
  * - 같은 실행 키로 다시 부르거나 동시에 불러도 도구를 한 번만 부르는지.
  * - 결과를 알 수 없는 쓰기는 다시 부르지 않고, 도구를 부르기 전에 실패한 쓰기는 같은 실행 키로 다시 부를 수 있는지.
  * - 서버가 인증을 거절하면 통합 상태가 바뀌는지.
@@ -181,6 +185,7 @@ describe('SOP tool executor — MCP bindings (e2e)', () => {
   /** 가짜 MCP 서버를 띄우고 그 서버에 연결하는 통합을 저장한다. */
   async function mcpServer(
     script: FakeMcpScript = {},
+    authType: 'bearer_token' | 'none' = 'bearer_token',
   ): Promise<{ server: FakeMcpServer; integrationId: string }> {
     const server = await startFakeMcpServer({ tools: SERVER_TOOLS, ...script });
     closers.push(() => server.close());
@@ -190,8 +195,11 @@ describe('SOP tool executor — MCP bindings (e2e)', () => {
         workspaceId,
         serviceType: 'mcp',
         name: uniqueName('sop-mcp'),
-        authType: 'bearer_token',
-        credentials: { url: server.url, token: TOKEN },
+        authType,
+        credentials: {
+          url: server.url,
+          ...(authType === 'none' ? {} : { token: TOKEN }),
+        },
         scope: 'organization',
         status: 'connected',
         createdBy: userId,
@@ -287,6 +295,34 @@ describe('SOP tool executor — MCP bindings (e2e)', () => {
       expect(headers.authorization).toBe(`Bearer ${TOKEN}`);
     }
     expect(await ledgerRows(integrationId)).toEqual([]);
+  });
+
+  it('tests, lists and calls a server that needs no authentication', async () => {
+    const { server, integrationId } = await mcpServer(
+      { respond: structured({ status: 'open' }) },
+      'none',
+    );
+    const saved = await ds
+      .getRepository(Integration)
+      .findOneByOrFail({ id: integrationId });
+    const params = readMcpConnectParams(saved.authType, saved.credentials);
+    if ('problem' in params) throw new Error(params.problem);
+    const client = buildMcpClient({ allowInsecureUrl: true });
+
+    const tested = await new McpTestConnectionService(client).test(params);
+    expect(tested).toMatchObject({ success: true });
+    const listed = await new McpToolListService(client).list(
+      saved.authType,
+      saved.credentials,
+    );
+    expect(listed).toMatchObject({ ok: true, items: SERVER_TOOLS });
+    const result = await executor.call(await readCall(integrationId));
+    expect(result).toMatchObject({ ok: true, output: { status: 'open' } });
+
+    expect(server.messages()).not.toEqual([]);
+    for (const { headers } of server.messages()) {
+      expect(headers).not.toHaveProperty('authorization');
+    }
   });
 
   it('calls the tool once per action key and replays the recorded output', async () => {
