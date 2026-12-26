@@ -2,19 +2,19 @@
 id: "CLE-NODE-ARCH"
 title: "노드 시스템 구조와 카탈로그"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "da66615fca7b8522a52f3952bb174fdd1bf26862ddb12c6b6cd6c211423b4297"
+content_hash: "f96dfbfcba316a796adf7c79432fdf713ee6ced1237aee204b6b220231b447a1"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-THZB3M"
 source_paths: ["spec/4-nodes/0-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "e0fae4fb674904cb25c8928719cf906cf991119564e0a4c8b9b6e04fdfa1537b"
-etag: "sha256-8d0b40c33a7651753ba8000bf88cb0c2b3a62b83c23d97687e1d17bcc395e0e2"
+mirror_sha256: "bdafdd27dd92d3ee63aec7ff66485526833e85b54026fd57ec09442fc8b77666"
+etag: "sha256-74d4ec8e53e4d4e194b7d1aecbde6307c2f5fbde2a16cceeec3b4aea1fd246a0"
 ---
 > 구현 상태: 부분 구현(플러그인·마켓플레이스와 파일 시스템 샌드박스 정책은 미구현) · 원문: `spec/4-nodes/0-overview.md`, `spec/4-nodes/_product-overview.md` (§1, §2, §10) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -81,7 +81,7 @@ etag: "sha256-8d0b40c33a7651753ba8000bf88cb0c2b3a62b83c23d97687e1d17bcc395e0e2"
 
 그 밖의 규칙은 다음과 같다.
 
-1. 카테고리 폴더마다 `index.ts` 가 `<CATEGORY>_COMPONENTS` 배열을 내보낸다. 노드를 추가하는 단위는 카테고리 안에서 끝난다.
+1. 카테고리 폴더마다 `index.ts` 가 `<CATEGORY>_COMPONENTS` 배열을 내보낸다. 노드를 추가하는 단위는 카테고리 안에서 끝난다. 예외로 순환 경고의 출력 포트 분류표 `NODE_ROUTING`(`codebase/packages/graph-warning-rules/src/node-routing.ts`)에도 새 노드 유형을 넣는다. 빠뜨리면 백엔드 테스트 `node-routing-parity.spec.ts` 가 실패한다.
 2. `nodes/node-components.module.ts` 가 `NODE_COMPONENT` DI 토큰에 빌트인 카탈로그를 묶는다. 부팅 등록의 진입점이다.
 3. `nodes/index.ts` 는 카테고리 배열을 펼쳐 `ALL_NODE_COMPONENTS`·`ALL_NODE_TYPES` 를 만든다. 정적으로 소비하는 곳이 쓴다.
 4. 카테고리 안에서만 쓰는 유틸·베이스 클래스는 `<category>/_shared/`, `<category>/_base/`, `<category>/shared/` 에 둔다. 예: `integration/_base/integration-handler-base.ts`, `logic/_shared/condition-eval.util.ts`, `presentation/_shared/button.types.ts`, `ai/shared/system-context-prefix.ts`. 폴더 이름 앞의 `_` 유무는 카테고리마다 섞여 있다.
@@ -111,7 +111,6 @@ sequenceDiagram
 2. 정렬한 목록으로 `NodeComponentRegistry.bootstrap(...)` 을 부른다.
 3. `NodeComponentRegistry` 는 컴포넌트마다 `createHandler(deps)` 를 불러 `NodeHandlerRegistry` 에 등록한다.
 4. `NodeComponentRegistry` 는 `listDefinitions()` 로 메타데이터·포트·JSON Schema 를 프론트엔드에 내려 준다.
-5. 런타임 플러그인·마켓플레이스 로딩 경로는 없다([커스텀 노드 인터페이스](#커스텀-노드-인터페이스-미구현)).
 
 ### 메타데이터 API
 
@@ -169,9 +168,8 @@ sequenceDiagram
 2. 동적 포트는 설정 항목(Switch 케이스, 분류 카테고리, AI 에이전트 조건, Presentation 버튼 등)이 가진 고정 ID 를 포트 ID 로 쓴다. 형식은 `^[a-zA-Z0-9_-]{1,64}$` 다.
 3. 형식을 벗어나면 인덱스 기반 fallback(`case_0`, `branch_1` 등)으로 떨어진다.
 4. 포트 이름을 바꾸거나, 순서를 바꾸거나, 다른 포트를 지워도 기존 ID 는 바뀌지 않는다. 그래서 포트에 이어진 연결선이 편집 뒤에도 남는다.
-5. 검증과 해석의 단일 기준은 백엔드 `nodes/core/port-id.util.ts`(`resolveStablePortId`)와 프론트엔드 `lib/node-definitions/resolve-dynamic-ports.ts` 다. 둘은 함께 바꾼다.
-6. ID 를 만드는 곳은 노드마다 다르다. Switch 케이스는 사용자가 입력한 의미 있는 slug(`approve`)를 쓴다. AI 에이전트 조건(`ConditionDef`)과 Presentation 버튼(`ButtonDef`)은 프론트엔드 `crypto.randomUUID()` 가 발급한 UUID v4 를 쓴다. UUID v4 도 위 형식을 통과하므로 유효한 포트 ID 다. Parallel 노드의 병렬 분기 포트는 설정 항목의 ID 대신 인덱스 ID(`branch_<index>`)를 쓴다. `branchCount` 를 바꿔도 기존 인덱스의 포트 ID 는 그대로다([Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md)).
-7. 포트 ID 는 형식만 맞으면 만든 곳(의미 있는 slug, UUID v4)을 가리지 않는다. 근거는 [Rationale](#rationale)에 있다.
+5. 검증과 해석의 단일 기준은 백엔드 `nodes/core/port-id.util.ts`(`resolveStablePortId`)와 프론트엔드 `lib/node-definitions/resolve-dynamic-ports.ts` 다. 둘은 함께 바꾼다. 같은 해석이 따로 있는 백엔드 `workflow-assistant/tools/resolve-dynamic-ports.ts` 와 규칙 패키지 `node-routing.ts` 도 함께 바꾼다([근거](#rationale)).
+6. ID 를 만드는 곳은 노드마다 다르다. Switch 케이스는 사용자가 입력한 의미 있는 slug(`approve`)를 쓴다. AI 에이전트 조건(`ConditionDef`)과 Presentation 버튼(`ButtonDef`)은 프론트엔드 `crypto.randomUUID()` 가 발급한 UUID v4 를 쓴다. 둘 다 위 형식을 통과한다. Parallel 노드의 병렬 분기 포트는 설정 항목의 ID 대신 인덱스 ID(`branch_<index>`)를 쓴다. `branchCount` 를 바꿔도 기존 인덱스의 포트 ID 는 그대로다([Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md)).
 
 노드별 포트 구성의 기준은 각 노드 문서의 포트 절이다. 포트 색과 연결 규칙은 [노드 포트와 설정 패널](../CLE-WF/CLE-WF-NODEPANEL.md)과 [연결선](../CLE-WF/CLE-WF-EDGE.md)이 정한다.
 
@@ -377,7 +375,7 @@ execute(input, config, context) → NodeHandlerOutput
 
 ### 동적 포트 ID 모델: 형식 검증 하나, 생성 방식 여럿
 
-동적 포트 ID 는 `^[a-zA-Z0-9_-]{1,64}$` 형식을 만족하는 고정 문자열이다. 검증과 해석은 한 곳(`port-id.util.ts` 의 `resolveStablePortId`)에서 한다. 형식이 맞으면 그대로 쓰고, 아니면 인덱스 fallback(`case_0`)을 쓴다. 생성 방식은 노드마다 다르다. Switch 케이스는 사용자가 고칠 수 있는 의미 있는 ID(`approve`)이고 스키마가 `^[a-zA-Z0-9_-]+$` 를 강제한다. AI 에이전트 조건과 Presentation 버튼은 프론트엔드 `crypto.randomUUID()` 로 자동 발급한다. UUID v4 문자열도 형식을 통과하므로 별도 모델이 아니라 같은 ID 공간의 다른 생성 방식이다.
+동적 포트 ID 는 `^[a-zA-Z0-9_-]{1,64}$` 형식을 만족하는 고정 문자열이다. 백엔드에서는 `port-id.util.ts` 의 `resolveStablePortId` 가 ID 를 검증하고 해석한다. 형식이 맞으면 그대로 쓰고, 아니면 인덱스 fallback(`case_0`)을 쓴다. 생성 방식은 노드마다 다르다. Switch 케이스는 사용자가 고칠 수 있는 의미 있는 ID(`approve`)이고 스키마가 `^[a-zA-Z0-9_-]+$` 를 강제한다. AI 에이전트 조건과 Presentation 버튼은 프론트엔드 `crypto.randomUUID()` 로 자동 발급한다. UUID v4 문자열도 형식을 통과하므로 별도 모델이 아니라 같은 ID 공간의 다른 생성 방식이다.
 
 이렇게 한 이유는 세 가지다.
 
@@ -385,8 +383,10 @@ execute(input, config, context) → NodeHandlerOutput
 2. 검증 통일. 생성 방식과 관계없이 형식 검증 하나로 라우팅 키 주입을 막는다.
 3. 직렬화 안정성. 워크플로우 JSON 내보내기·가져오기와 다시 불러오기의 결과가 결정적이다.
 
-2026-06-20 에 옛 서술 "UUID v4 는 사용하지 않는다" 를 바로잡았다. UUID v4 는 조건과 버튼의 현행 생성 방식이고 형식 검증도 통과한다. 옛 서술은 같은 절에서 Presentation 버튼을 slug 예시로 들면서 UUID 라고도 적어 스스로 모순이었다. 이때 노드 문서 여러 곳의 서술을 이 모델 하나로 맞췄다. AI 에이전트의 LLM 도구 이름(`cond_` 접두사와 정리한 UUID)과 `meta.backgroundRunId`(실행 식별자)는 포트 ID 가 아니라서 이 규칙과 관계없다. 이 모순은 노드 등록 DI 리팩터링(M-5) 중 사전 검토가 찾아낸 문서 문제였고, 코드는 이미 이 모델대로였다.
+2026-06-20 에 옛 서술 "UUID v4 는 사용하지 않는다" 를 바로잡았다. AI 에이전트의 LLM 도구 이름(`cond_` 접두사와 정리한 UUID)과 `meta.backgroundRunId`(실행 식별자)는 포트 ID 가 아니라서 이 규칙과 관계없다. 문서만 틀렸고 코드는 이미 이 모델대로였다.
+
+순환 경고 규칙 패키지(`@workflow/graph-warning-rules`)에는 해석이 따로 있다. 프론트엔드 캔버스가 서버 없이 이 패키지로 판정하고 패키지는 백엔드 코드를 가져올 수 없기 때문이다. 해석을 패키지로 합치려면 에디터와 AI 어시스턴트의 포트 계산도 바꿔야 해서 아직 합치지 않았다. `node-routing-parity.spec.ts` 가 예시 설정으로 둘을 비교한다. 포트를 골라 여는 노드는 정상 결과 포트의 ID 목록을, 나머지는 그 포트가 여럿인지를 본다. 예시에 없는 모양의 설정에서 어긋나면 잡지 못한다.
 
 ### 노드 카탈로그를 DI 토큰으로 주입받는다
 
-노드 카탈로그를 정적 `import` 가 아니라 `NODE_COMPONENT` DI 토큰으로 받는 것은 구현 재량이다. 노드를 추가할 때 중앙 파일을 고치지 않게 하고, 나중에 동적 등록을 끼울 자리를 열어 두려는 것이다. 런타임 플러그인·마켓플레이스 로딩 경로는 여전히 없다.
+노드 카탈로그를 정적 `import` 가 아니라 `NODE_COMPONENT` DI 토큰으로 받는 것은 구현 재량이다. 노드를 추가할 때 중앙 파일을 고치지 않게 하고, 나중에 동적 등록을 끼울 자리를 열어 두려는 것이다. 런타임 플러그인·마켓플레이스 로딩 경로는 여전히 없다. 이 결정은 백엔드에 노드를 등록하는 방법에 관한 것이다. 규칙 패키지에 있는 분류표 `NODE_ROUTING` 은 예외다([연결선 R-3](../CLE-WF/CLE-WF-EDGE.md#r-3-되돌아가는-연결선의-출발-노드-대신-순환의-출구를-본다)).

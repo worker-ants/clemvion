@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-WF"
 title: "용어 사전 — 워크플로우 작성"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "5b93782c4d8f9dc2bfd41de4ce7e391933dcefdc8d27e1952a4e2ee6d47ab8c8"
-read_as: "approved_fallback"
-task: "CLE-T-PM6504"
+content_hash: "b3a6959903292ce65f38b8297cb3c681a91dac2c1e64f30eec97a7ad21da535c"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "8a617c8a243044ce96b15e9c1a97c33cddb0cf334a618597a3d9b0137ed68375"
-etag: "sha256-e0390a3beda40c5e2f7a6fc0ffee5fa25e8a8239e7041e3bbe8c55f58f9b378c"
+mirror_sha256: "d8064a68fef567ab0473c469e84d0fdd899a0b5f62fef6d3f13db65ac9e97287"
+etag: "sha256-b08712db496f724302ab805fae210b772d5af554971875f8aca16ad24f82c850"
 ---
 ## 개요
 
@@ -46,7 +46,7 @@ etag: "sha256-e0390a3beda40c5e2f7a6fc0ffee5fa25e8a8239e7041e3bbe8c55f58f9b378c"
 | 노드 경고 규칙 | `warningRules` | 노드 하나의 설정만 보고 누락이나 오류를 알리는 선언형 규칙. 심각도는 `blocking`(기본값)과 `advisory` 다. `advisory` 는 실행을 막지 않고 캔버스 노드 헤더에 경고 아이콘만 띄운다. | warningRule(본문) | [워크플로우 에디터와 캔버스](CLE-WF/CLE-WF-EDITOR.md) |
 | 미설정 경고 | not-configured badge | 필수 설정이 비었을 때 캔버스 노드에 붙는 경고 배지. 노드 경고 규칙 중 `blocking` 규칙의 결과다. | Not configured(본문) | [워크플로우 에디터와 캔버스](CLE-WF/CLE-WF-EDITOR.md) |
 | 그래프 경고 규칙 | `graphWarningRules` | 노드 사이 관계를 보고 판단하는 경고 규칙. 심각도가 `error` 면 저장을 막는다. | cross-node warningRule, graph-warning | [그래프 경고 규칙](CLE-WF/CLE-WF-WARN.md) |
-| 탈출 불가 순환 경고 | `graph:unescapable-cycle` | 분기 노드가 아닌 노드에서 되돌아가는 연결선이 만든 순환에 붙는 경고. 에디터는 순환 자체를 막지 않는다. | 글로벌 DAG 사이클 검사 | [그래프 경고 규칙](CLE-WF/CLE-WF-WARN.md) |
+| 탈출 불가 순환 경고 | `graph:unescapable-cycle` | 빠져나갈 출구가 있는 노드가 하나도 없는 순환에 붙는 경고. 순환의 출구와 진입 노드의 뜻은 [연결선](CLE-WF/CLE-WF-EDGE.md#순환은-경고만-하고-막지-않는다) 이 정한다. 에디터는 순환 자체를 막지 않는다. | 글로벌 DAG 사이클 검사 | [그래프 경고 규칙](CLE-WF/CLE-WF-WARN.md) |
 | 저장 | save, `saveCanvas` | 캔버스 내용을 서버에 쓰는 동작. 수동 저장과 실행 직전 저장 두 경로만 있고 타이머 자동 저장은 없다. | 자동 저장(실행 직전 저장 뜻으로), 캔버스 bulk save | [워크플로우 에디터와 캔버스](CLE-WF/CLE-WF-EDITOR.md) |
 | 앱 내부 클립보드 | `editorClipboard` | 복사한 노드와 그 사이 연결선을 담는 에디터 전용 버퍼. OS 클립보드가 아니다. | 클립보드(단독) | [워크플로우 에디터와 캔버스](CLE-WF/CLE-WF-EDITOR.md) |
 | 시작 가이드 카드 | `CanvasEmptyState` | 트리거 노드만 있을 때 캔버스에 뜨는 단계별 안내 카드. | 시작하기 카드, Empty State 카드 | [워크플로우 에디터와 캔버스](CLE-WF/CLE-WF-EDITOR.md) |

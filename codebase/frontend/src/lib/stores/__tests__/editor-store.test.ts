@@ -829,6 +829,45 @@ describe("useEditorStore", () => {
       expect(hasWarning).toBe(true);
     });
 
+    // 순환 경고는 노드 유형별 규칙과 다른 함수라 store 가 따로 합친다(CLE-WF-EDGE 「순환은 경고만
+    // 하고 막지 않는다」).
+    it.each([
+      { back: ["true"], warned: [] as string[] },
+      { back: ["true", "false"], warned: ["check"] },
+    ])(
+      "If/Else 의 $back 포트가 되돌아오면 순환 경고는 $warned 노드에 붙는다",
+      ({ back, warned }) => {
+        const node = (id: string, type: string): Node => ({
+          id,
+          position: { x: 0, y: 0 },
+          data: { type, label: id, config: {} },
+        });
+        const edge = (source: string, port: string, target: string): Edge => ({
+          id: `${source}-${port}-${target}`,
+          source,
+          sourceHandle: port,
+          target,
+        });
+        useEditorStore.setState({
+          nodes: [node("a", "transform"), node("check", "if_else")],
+          edges: [
+            edge("a", "out", "check"),
+            ...back.map((port) => edge("check", port, "a")),
+          ],
+        } as never);
+
+        useEditorStore.getState().evaluateGraphWarningsLocal();
+
+        const { results, hasError, hasWarning } =
+          useEditorStore.getState().graphWarnings;
+        expect(results.map((r) => [r.ruleId, r.nodeId])).toEqual(
+          warned.map((id) => ["graph:unescapable-cycle", id]),
+        );
+        expect(hasError).toBe(false);
+        expect(hasWarning).toBe(warned.length > 0);
+      },
+    );
+
     // W14 회귀 가드 — 평가기가 throw 하면 새 그래프 상태로 결과를 덮어쓰지 않고
     // 직전 `graphWarnings` 를 보존해야 한다 (spec: "평가 실패 시 기존 결과 유지").
     it("preserves prior graphWarnings when the evaluator throws", () => {

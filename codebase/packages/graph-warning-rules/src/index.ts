@@ -60,12 +60,15 @@ export {
   sopAgentGraphWarningRules,
 } from './rules/sop-agent';
 
-// graph-level 규칙 (per-node-type 아님) — 그래프 전체를 1회 순회. backend save +
+// graph-level 규칙 (per-node-type 아님) — 그래프 전체를 한 번에 평가. backend save +
 // frontend canvas 가 per-type 결과와 합쳐 사용한다. (§9 workflow-level graph 검증.)
 export {
   UNESCAPABLE_CYCLE_RULE_ID,
   evaluateGraphCycleWarnings,
 } from './rules/cycle';
+
+// 노드 유형별 분류표. 백엔드 테스트가 등록된 노드 유형 · 스키마 포트와 대조한다.
+export { NODE_ROUTING, type NodeRouting } from './node-routing';
 
 import { GraphWarningRule } from './types';
 import { parallelGraphWarningRules } from './rules/parallel';
