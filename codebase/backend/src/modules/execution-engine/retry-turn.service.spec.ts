@@ -1402,6 +1402,11 @@ describe('RetryTurnService', () => {
           ],
         ]);
         expect(mockDriver.runNodeDispatchLoop).not.toHaveBeenCalled();
+        // 부모 행은 같은 실행 안에서만 찾는다.
+        expect(mockNodeExecutionRepo.findOneBy).toHaveBeenCalledWith({
+          id: CALL_ROW,
+          executionId: EXEC,
+        });
       });
 
       it('자기 자신을 부른 재귀 호출이면 실행의 워크플로우에 있는 노드라도 호출 노드를 거쳐 이어 간다', async () => {
@@ -1463,7 +1468,7 @@ describe('RetryTurnService', () => {
           '부모 행이 고리를 이루면',
           () => (callRow!.parentNodeExecutionId = CALL_ROW),
         ],
-        ['부모 행이 없으면', () => (callRow = null)],
+        ['재시도할 노드의 부모 행이 없으면', () => (callRow = null)],
         ['호출 노드의 정의가 없으면', () => (callNode = null)],
         [
           '호출 노드의 부모 행이 없으면',
@@ -1482,6 +1487,11 @@ describe('RetryTurnService', () => {
         expect(mockDriver.driveCalledFrames).not.toHaveBeenCalled();
         expect(mockNodeExecutionRepo.create).not.toHaveBeenCalled();
         expect(spawnedRow.status).toBe(NodeExecutionStatus.FAILED);
+        // 읽다가 난 예외도 `failed` 로 마감되므로 문구로 구분한다.
+        expect(spawnedRow.error).toEqual({
+          message:
+            'Retry re-entry rejected: the sub-workflow call path of this node cannot be resumed',
+        });
       });
     });
 
