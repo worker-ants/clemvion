@@ -1326,6 +1326,81 @@ describe('RagSearchService', () => {
       ).toBeUndefined();
     });
 
+    describe('임베딩 호출의 429 재시도', () => {
+      const rateLimited = () => new Error('429 Too Many Requests');
+      const oneAttempt = { disableInnerRetry: true };
+
+      beforeEach(() => {
+        jest.useFakeTimers();
+        mockDataSource.query
+          .mockResolvedValueOnce([kb()])
+          .mockResolvedValueOnce([row(1, 0.9)]);
+      });
+      afterEach(() => jest.useRealTimers());
+
+      it('끊기지 않으면 다시 불러 성공한다', async () => {
+        mockLlmService.embed
+          .mockRejectedValueOnce(rateLimited())
+          .mockResolvedValue([vector()]);
+
+        const pending = service.searchOne(request());
+        await jest.runAllTimersAsync();
+
+        expect(await pending).toMatchObject({ ok: true });
+        expect(mockLlmService.embed).toHaveBeenCalledTimes(2);
+        expect(mockLlmService.embed.mock.calls[0][3]).toEqual(oneAttempt);
+        expect(mockLlmService.embed.mock.calls[1][3]).toEqual(oneAttempt);
+      });
+
+      it('429 가 이어지면 두 번까지만 다시 부르고 failed 다', async () => {
+        mockLlmService.embed.mockRejectedValue(rateLimited());
+
+        const pending = service.searchOne(request());
+        await jest.runAllTimersAsync();
+
+        expect(await pending).toEqual({ ok: false, reason: 'failed' });
+        expect(mockLlmService.embed).toHaveBeenCalledTimes(3);
+      });
+
+      it('429 를 기다리는 동안 끊기면 더 부르지 않는다', async () => {
+        const controller = new AbortController();
+        const reason = new Error('cancelled');
+        mockLlmService.embed.mockRejectedValue(rateLimited());
+
+        const settled = expect(
+          service.searchOne(request({ signal: controller.signal })),
+        ).rejects.toBe(reason);
+        await jest.advanceTimersByTimeAsync(10);
+        controller.abort(reason);
+        await jest.runAllTimersAsync();
+
+        await settled;
+        expect(mockLlmService.embed).toHaveBeenCalledTimes(1);
+        expect(mockLlmService.embed.mock.calls[0][3]).toEqual(oneAttempt);
+      });
+
+      it('429 가 아닌 오류는 다시 부르지 않는다', async () => {
+        mockLlmService.embed.mockRejectedValue(new Error('503 timeout'));
+
+        const pending = service.searchOne(request());
+        await jest.runAllTimersAsync();
+
+        expect(await pending).toEqual({ ok: false, reason: 'failed' });
+        expect(mockLlmService.embed).toHaveBeenCalledTimes(1);
+        expect(mockLlmService.embed.mock.calls[0][3]).toEqual(oneAttempt);
+      });
+
+      it('신호가 없는 검색은 옵션 없이 한 번만 부른다', async () => {
+        mockLlmService.embed.mockRejectedValue(rateLimited());
+
+        expect(await service.searchWithMeta('query', [KB_ID], 'ws-1')).toEqual({
+          results: [],
+        });
+        expect(mockLlmService.embed).toHaveBeenCalledTimes(1);
+        expect(mockLlmService.embed.mock.calls[0][3]).toBeUndefined();
+      });
+    });
+
     describe('중단', () => {
       it('이미 끊긴 신호면 아무것도 부르지 않고 중단 이유를 던진다', async () => {
         const controller = new AbortController();

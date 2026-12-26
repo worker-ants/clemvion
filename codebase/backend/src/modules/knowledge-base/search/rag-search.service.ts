@@ -2,7 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { errorMessage } from '../../../common/utils/error-message';
 import { isUuidShaped } from '../../../common/utils/uuid';
-import { LlmService } from '../../llm/llm.service';
+import { isLlmRateLimit, LlmService } from '../../llm/llm.service';
 import { sanitizeLlmErrorMessage } from '../../llm/utils/sanitize-error.util';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
 import { ModelConfigService } from '../../model-config/model-config.service';
@@ -20,6 +20,7 @@ import {
   SUPPORTED_EMBEDDING_DIMS,
   getEmbeddingCastType,
 } from '../embedding/embedding-dimensions.const';
+import { retryWithBackoff } from '../utils/retry-with-backoff.util';
 import {
   applyDynamicCut,
   hnswEfSearchFor,
@@ -33,6 +34,10 @@ import {
  * 실제 UUID 나 모델 이름과 충돌하지 않는 값으로 고정한다.
  */
 const NULL_KEY = 'null';
+
+/** 중단 신호가 있는 검색에서 429 를 받은 검색어 임베딩을 다시 부르는 횟수와 첫 대기 시간. */
+const QUERY_EMBED_RATE_LIMIT_RETRIES = 2;
+const QUERY_EMBED_RETRY_BASE_DELAY_MS = 1000;
 
 /**
  * KB 검색 불가 사유 (embedding_dimension NULL). tool_result `reason` 으로 그대로
@@ -445,13 +450,7 @@ export class RagSearchService {
       throw err;
     }
     run.signal?.throwIfAborted();
-    const embeddings = await this.llmService.embed(
-      resolved.config,
-      [run.query],
-      resolved.model,
-      undefined /* opts */,
-      'query',
-    );
+    const embeddings = await this.requestQueryEmbedding(run, resolved);
     run.signal?.throwIfAborted();
     const queryEmbedding = embeddings[0];
     if (!queryEmbedding || queryEmbedding.length !== dim) {
@@ -464,6 +463,43 @@ export class RagSearchService {
       return null;
     }
     return queryEmbedding;
+  }
+
+  /**
+   * 검색어 임베딩을 요청한다. 중단 신호가 있으면 LLM 서비스의 429 재시도를 끄고 여기서 다시 불러,
+   * 신호가 끊긴 뒤에는 새 요청을 보내지 않는다. 이미 보낸 요청은 끊지 않는다.
+   */
+  private requestQueryEmbedding(
+    run: SearchRun,
+    { config, model }: { config: ModelConfig; model: string },
+  ): Promise<number[][]> {
+    const { signal, query } = run;
+    if (!signal) {
+      return this.llmService.embed(
+        config,
+        [query],
+        model,
+        undefined /* opts */,
+        'query',
+      );
+    }
+    return retryWithBackoff(
+      async () => {
+        signal.throwIfAborted();
+        return this.llmService.embed(
+          config,
+          [query],
+          model,
+          { disableInnerRetry: true },
+          'query',
+        );
+      },
+      {
+        maxRetries: QUERY_EMBED_RATE_LIMIT_RETRIES,
+        baseDelayMs: QUERY_EMBED_RETRY_BASE_DELAY_MS,
+        isRetryable: (err) => !signal.aborted && isLlmRateLimit(err.message),
+      },
+    );
   }
 
   // 단일 KB cross_encoder/cross_encoder_llm 리랭크 경로:
