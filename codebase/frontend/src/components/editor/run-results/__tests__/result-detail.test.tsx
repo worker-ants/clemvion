@@ -792,11 +792,11 @@ describe("ResultDetail", () => {
       ["no_results", "임계값을 넘는 일치 청크가 없어요."],
       [
         "kb_unsearchable",
-        "지식 베이스가 재임베딩 중이거나 재임베딩이 필요해서 검색하지 못했어요.",
+        "지식 저장소가 재임베딩 중이거나 재임베딩이 필요해서 검색하지 못했어요.",
       ],
       [
         "search_failed",
-        "지식 베이스 검색에 실패했어요. 잠시 후 다시 실행해 주세요.",
+        "지식 저장소 검색에 실패했어요. 잠시 후 다시 실행해 주세요.",
       ],
     ])("explains why there are no chunks: %s", (skipReason, text) => {
       const diagnostics = {

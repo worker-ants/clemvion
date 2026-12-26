@@ -314,9 +314,9 @@ export class LlmService implements OnModuleInit {
    * @param config - LlmConfig 엔티티 (provider·credential 포함).
    * @param texts - 임베딩할 텍스트 배열.
    * @param model - 임베딩 모델 ID. 생략 시 provider 기본값.
-   * @param opts - 타임아웃·내부 재시도 제어. `undefined` = 기본(재시도 ON, 타임아웃 없음).
-   * @throws `opts.retrySignal` 이 끊기면 그 중단 이유.
+   * @param opts - 타임아웃·내부 재시도·중단 신호. `undefined` = 기본(재시도 ON, 타임아웃과 중단 신호 없음).
    * @param inputType - 비대칭 모델 힌트. 기본값 `'document'`(적재 경로). 검색 query 경로만 `'query'`.
+   * @throws `opts.retrySignal` 이 끊기면 그 중단 이유.
    */
   async embed(
     config: ModelConfig,

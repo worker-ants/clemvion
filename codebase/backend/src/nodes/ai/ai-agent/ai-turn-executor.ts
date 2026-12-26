@@ -165,7 +165,7 @@ interface RagDiagnostics {
   resultCount: number;
   /**
    * 사유 — KB 미설정 / 검색 불가 / 빈 결과 등 사용자 디버깅용
-   * (spec/5-system/9-rag-search.md §4.2). `resultCount === 0` 일 때만 세팅되며,
+   * (CLE-KB-SEARCH-TOOL 「검색 진단」). `resultCount === 0` 일 때만 세팅되며,
    * 우선순위 `empty_kb_list` → `kb_unsearchable` → `search_failed` → `no_results`.
    * `kb_unsearchable`: 호출된 KB 가 전부 검색 불가(embedding_dimension NULL).
    * `search_failed`: 임베딩이나 조회가 실패한 호출이 있음.
@@ -174,7 +174,7 @@ interface RagDiagnostics {
     'empty_kb_list' | 'kb_unsearchable' | 'search_failed' | 'no_results';
   /**
    * 리랭킹 후처리 진단 — `rerank_mode ≠ off` KB 호출 시에만 포함
-   * (spec/5-system/9-rag-search.md §4.2). KB tool 이 여러 번 호출되면 가장 최근
+   * (CLE-KB-SEARCH-TOOL 「검색 진단」). KB tool 이 여러 번 호출되면 가장 최근
    * rerank 진단을 보존한다 (단일 객체 스키마 — turn 단위 분리가 필요하면
    * `meta.turnDebug[].ragDiagnostics` 에서 확인).
    */
