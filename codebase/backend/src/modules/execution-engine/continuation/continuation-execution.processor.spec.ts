@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DelayedError, type Job } from 'bullmq';
 import {
@@ -369,6 +370,63 @@ describe('ContinuationExecutionProcessor', () => {
 
       expect(moveToDelayed).not.toHaveBeenCalled();
       expect(engine.applyContinuation).not.toHaveBeenCalled();
+    });
+
+    it('같은 대기로 두 번 온 입력은 둘 다 미루고 claim 을 얻는 대로 처리한다', async () => {
+      const [first, second] = [waitingJob(), waitingJob()];
+      for (const job of [first, second]) {
+        await expect(processor.process(job, TOKEN)).rejects.toBeInstanceOf(
+          DelayedError,
+        );
+      }
+
+      engine.claimResumeEntry.mockResolvedValue(true);
+      await processor.process(first, TOKEN);
+      await processor.process(second, TOKEN);
+
+      expect(engine.applyContinuation).toHaveBeenCalledTimes(2);
+    });
+
+    it('결정 턴을 확인하지 못하면 그 오류로 실패해 재시도에 맡긴다', async () => {
+      const failure = new Error('db down');
+      engine.sopApprovalTookWait.mockRejectedValue(failure);
+
+      await expect(processor.process(waitingJob(), TOKEN)).rejects.toBe(
+        failure,
+      );
+
+      expect(moveToDelayed).not.toHaveBeenCalled();
+      expect(engine.applyContinuation).not.toHaveBeenCalled();
+    });
+
+    it('미루지 못하면 미뤘다고 하지 않고 그 오류로 실패한다', async () => {
+      const failure = new Error('redis down');
+      moveToDelayed.mockRejectedValue(failure);
+
+      await expect(processor.process(waitingJob(), TOKEN)).rejects.toBe(
+        failure,
+      );
+
+      expect(engine.applyContinuation).not.toHaveBeenCalled();
+    });
+
+    it('기다리는 한도가 지나 버리는 입력은 경고로 남긴다', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+      await processor.process(
+        waitingJob({ timestamp: NOW - SOP_APPROVAL_TURN_MAX_WAIT_MS }),
+        TOKEN,
+      );
+      expect(warn).toHaveBeenCalledTimes(1);
+
+      await expect(
+        processor.process(
+          waitingJob({ timestamp: NOW - SOP_APPROVAL_TURN_MAX_WAIT_MS + 1 }),
+          TOKEN,
+        ),
+      ).rejects.toBeInstanceOf(DelayedError);
+      expect(warn).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
     });
 
     it('결정 턴 때문이 아니면 지금처럼 버린다', async () => {

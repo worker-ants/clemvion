@@ -68,7 +68,7 @@ function approvalRequestIdOf(payload: unknown): string {
  *
  * C-1 후속 ④ — `retry_last_turn` 분기는 engine→Retry 순환 DI 제거에 따라
  * 엔진 delegator 가 아니라 `RetryTurnService.applyRetryLastTurn` 을 직접 호출한다.
- * 나머지 분기(continue/cancel/button/ai)는 계속 `ExecutionEngineService` 경유.
+ * 나머지 분기(continue/cancel/button/ai/sop_approval)는 계속 `ExecutionEngineService` 경유.
  *
  * Worker 동시성은 `CONTINUATION_WORKER_CONCURRENCY` (기본 1, spec §7.4 / §11) 로
  * 설정. 기본 직렬이며, 대량 동시 resume 의 setup latency 가 관측되면 상향한다.
@@ -92,8 +92,9 @@ function approvalRequestIdOf(payload: unknown): string {
  * - BullMQ jobId 중복 = 거부 (publisher 측 nextSeq 단조 증가).
  * - 추가 가드(CLE-EXEC-RECOVERY-REHYDRATE 「재개 진입 원자 claim」): 처리 전 재개 진입을 DB 원자 claim
  *   (`claimResumeEntry` — waiting_for_input → running 조건부 UPDATE) 으로 획득.
- *   affected=0(다른 worker 가 이미 claim/terminal) 이면 ack-and-discard. 비원자
- *   SELECT 재검증과 달리 check-then-act 창이 없어 이중 실행 0 을 기계 보장.
+ *   affected=0(다른 worker 가 이미 claim/terminal) 이면 ack-and-discard. 담당자의 결정 턴과 겹친 고객 입력만
+ *   버리지 않고 미룬다(`waitForSopApprovalTurn`).
+ *   비원자 SELECT 재검증과 달리 check-then-act 창이 없어 이중 실행 0 을 기계 보장.
  */
 // concurrency 는 모듈 로드(데코레이터 평가) 시점에 1회 결정된다 — DI factory
 // 주입 불가 배경·env 파싱 규약은 resolveContinuationWorkerConcurrency JSDoc
@@ -127,7 +128,7 @@ export class ContinuationExecutionProcessor extends WorkerHost {
     // 재개 진입 원자 claim(CLE-EXEC-RECOVERY-REHYDRATE): 처리 전 대상 NodeExecution 을
     // waiting_for_input → running 으로 **조건부 원자 전이**해 재개 진입을 획득한다.
     // affected>=1 인 단일 worker 만 진행, affected=0(다른 worker 가 이미 claim 했거나
-    // terminal)이면 ack-and-discard. 비원자 SELECT 재검증과 달리 check-then-act 창이
+    // terminal)이면 ack-and-discard. 예외는 아래 `waitForSopApprovalTurn` 이다. 비원자 SELECT 재검증과 달리 check-then-act 창이
     // 없어 멀티 인스턴스·concurrency 상향에서도 이중 실행 0 을 기계적으로 보장한다.
     //
     // 이 claim 을 하는 타입과 하지 않는 타입, 하지 않을 때 누가 대신 하는지는
@@ -230,6 +231,8 @@ export class ContinuationExecutionProcessor extends WorkerHost {
    *
    * 실패해서 다시 도는 job(`attemptsMade` > 0)과 멈춘 worker 의 job 을 다시 받은 배달(`stalledCounter` > 0)은 미루지 않는다.
    * 앞선 배달이 같은 입력을 이미 처리했거나 처리하고 있을 수 있어 나중에 claim 하면 한 입력을 두 번 처리한다.
+   *
+   * 따로 온 두 입력은 내용이 같아도 가리지 않는다. 둘 다 결정 턴과 겹쳤으면 둘 다 미루고 claim 을 얻는 대로 차례로 처리한다.
    */
   private async waitForSopApprovalTurn(
     job: Job<ContinuationJob>,
@@ -237,8 +240,13 @@ export class ContinuationExecutionProcessor extends WorkerHost {
   ): Promise<void> {
     if (!token || job.attemptsMade > 0 || job.stalledCounter > 0) return;
     const now = Date.now();
-    if (now - job.timestamp >= SOP_APPROVAL_TURN_MAX_WAIT_MS) return;
     const { type, nodeExecutionId } = job.data;
+    if (now - job.timestamp >= SOP_APPROVAL_TURN_MAX_WAIT_MS) {
+      this.logger.warn(
+        `[${type}] 받은 지 ${SOP_APPROVAL_TURN_MAX_WAIT_MS}ms 가 지나도록 재개하지 못한 입력을 버린다 — nodeExec=${nodeExecutionId} jobId=${job.id}`,
+      );
+      return;
+    }
     if (
       !(await this.engine.sopApprovalTookWait(
         nodeExecutionId,
