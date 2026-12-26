@@ -39,13 +39,13 @@ code: ["codebase/backend/src/modules/knowledge-base/knowledge-base.controller.ts
 <Step>[지식 저장소](/knowledge-bases) 에서 `[+ New Collection]` 을 눌러 이름 · 설명 · 임베딩 설정 · 청크 파라미터를 입력해요.</Step>
 <Step>목록에서 새 컬렉션을 클릭해 상세 화면으로 들어가, `[Upload Documents]` 버튼을 누르거나 파일을 드래그 앤 드롭해요.</Step>
 <Step>지원 형식은 `.txt`, `.md`, `.pdf`, `.csv` 에요. 여러 파일을 한 번에 올릴 수 있고, 업로드 즉시 임베딩이 시작돼요.</Step>
-<Step>각 문서의 상태 배지가 `🔄 Processing` 에서 `✅ Ready` 로 바뀌면 검색에 사용할 수 있어요. 상태는 WebSocket으로 실시간 갱신돼요.</Step>
-<Step>실패한 문서는 `❌ Error` 로 표시돼요. 항목의 ⋮ 메뉴에서 `재임베딩` 을 눌러 파이프라인을 다시 실행할 수 있어요.</Step>
+<Step>각 문서의 상태 배지가 `처리 중` 에서 `준비됨` 으로 바뀌면 검색에 사용할 수 있어요. 상태는 WebSocket으로 실시간 갱신돼요.</Step>
+<Step>실패한 문서는 `실패` 로 표시돼요. 항목의 ⋮ 메뉴에서 `재임베딩` 을 눌러 파이프라인을 다시 실행할 수 있어요.</Step>
 </Steps>
 
 <Callout type="warn">CSV는 행 단위로 독립 청크가 생성돼요. 헤더가 없으면 각 셀의 의미가 흐려지므로, 첫 줄에 컬럼명을 두는 편이 검색 품질에 유리해요.</Callout>
 
-<Callout type="note">PDF는 파일에 들어 있는 글자만 읽어요. 스캔한 이미지만 있는 PDF는 `✅ Ready` 로 표시돼도 청크가 없어서 검색되지 않아요. 암호가 걸린 PDF는 `❌ Error` 로 표시되니 암호를 풀고 다시 올려 주세요.</Callout>
+<Callout type="note">PDF는 파일에 들어 있는 글자만 읽어요. 스캔한 이미지만 있는 PDF는 `준비됨` 으로 표시돼도 청크가 없어서 검색되지 않아요. 암호가 걸린 PDF는 `실패` 로 표시되니 암호를 풀고 다시 올려 주세요.</Callout>
 
 ## 임베딩 상태 이해하기
 
@@ -55,7 +55,8 @@ code: ["codebase/backend/src/modules/knowledge-base/knowledge-base.controller.ts
   { name: "pending", type: "상태", required: "-", description: "업로드 직후. 곧 파이프라인이 시작돼요." },
   { name: "processing", type: "상태", required: "-", description: "파싱 → 청킹 → 임베딩 진행 중. 청크 배치가 끝날 때마다 진행률이 올라가요." },
   { name: "completed", type: "상태", required: "-", description: "검색 대상에 포함돼요." },
-  { name: "error", type: "상태", required: "-", description: "파싱 실패나 임베딩 API 에러. `metadata.error` 로 원인을 확인해요." }
+  { name: "error", type: "상태", required: "-", description: "처리하다 오류가 나서 자동으로 다시 시도하는 중. 화면에는 `재시도 중` 으로 표시돼요." },
+  { name: "failed", type: "상태", required: "-", description: "처리에 실패해서 멈춘 상태. 문서 목록의 상태 배지에 마우스를 올리면 오류 메시지가 보여요." }
 ]} />
 
 동시에 처리되는 문서 수는 기본 3건으로 제한돼요. 대량 업로드 시에도 일부는 `pending` 으로 대기했다가 차례로 처리돼요.

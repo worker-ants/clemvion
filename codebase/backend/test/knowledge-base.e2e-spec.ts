@@ -403,6 +403,7 @@ describe('Knowledge Base (e2e)', () => {
       return rows;
     }
 
+    // 한글 쪽은 CMap 파일이 있어야 읽힌다. 배포 이미지에 그 파일이 들어 있는지도 함께 본다.
     it('K. 올린 PDF 의 청크에 쪽 번호가 남는다', async () => {
       const { id, document } = await embedPdf(
         buildPdf([[{ text: 'page one' }], [], [{ text: '환불 규정' }]]),
@@ -430,6 +431,7 @@ describe('Knowledge Base (e2e)', () => {
       expect(await chunksOf(id)).toEqual([]);
     });
 
+    // 저장하는 문구는 LLM 오류와 함께 쓰는 정리 함수가 정하므로 문구의 내용은 여기서 고정하지 않는다.
     it('M. 손상된 PDF 는 실패로 끝나고 청크를 남기지 않는다', async () => {
       const { id, document } = await embedPdf(Buffer.from('not a pdf'));
 

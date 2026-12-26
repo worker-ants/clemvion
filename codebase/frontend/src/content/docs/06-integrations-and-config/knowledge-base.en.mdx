@@ -28,13 +28,13 @@ A Knowledge Base is organized by **collection**. Each collection pins an embeddi
 <Step>At [Knowledge Bases](/knowledge-bases), click `[+ New Collection]` and fill in name, description, embedding configuration, and chunk parameters.</Step>
 <Step>Click the new collection to open its detail view. Use `[Upload Documents]` or drag-and-drop files.</Step>
 <Step>Supported formats: `.txt`, `.md`, `.pdf`, `.csv`. Multiple files at once are fine — embedding starts immediately.</Step>
-<Step>When each document's status flips from `🔄 Processing` to `✅ Ready`, it's searchable. Status streams in real time via WebSocket.</Step>
-<Step>Failures show `❌ Error`. Use the row's ⋮ menu → `Re-embed` to re-run the pipeline.</Step>
+<Step>When each document's status flips from `Processing` to `Ready`, it's searchable. Status streams in real time via WebSocket.</Step>
+<Step>Failures show `Failed`. Use the row's ⋮ menu → `Re-embed` to re-run the pipeline.</Step>
 </Steps>
 
 <Callout type="warn">CSV rows become independent chunks. Without a header, each cell loses context, so putting column names in the first row improves retrieval quality.</Callout>
 
-<Callout type="note">Only text stored in a PDF is read. A PDF that contains nothing but scanned images shows `✅ Ready` but has no chunks, so search won't find it. A password-protected PDF shows `❌ Error`. Remove the password and upload it again.</Callout>
+<Callout type="note">Only text stored in a PDF is read. A PDF that contains nothing but scanned images shows `Ready` but has no chunks, so search won't find it. A password-protected PDF shows `Failed`. Remove the password and upload it again.</Callout>
 
 ## Understanding embedding states
 
@@ -44,7 +44,8 @@ Status badges appear both on the document list and on the collection card.
   { name: "pending", type: "Status", required: "-", description: "Right after upload. The pipeline starts shortly." },
   { name: "processing", type: "Status", required: "-", description: "Parsing → chunking → embedding in progress. Progress advances per chunk batch." },
   { name: "completed", type: "Status", required: "-", description: "Included in search." },
-  { name: "error", type: "Status", required: "-", description: "Parse failure or embedding API error. Root cause in `metadata.error`." }
+  { name: "error", type: "Status", required: "-", description: "An attempt failed and is being retried automatically. Shown as `Retrying`." },
+  { name: "failed", type: "Status", required: "-", description: "Processing failed and stopped. Hover over the status badge in the document list to see the error message." }
 ]} />
 
 Concurrent document processing is capped at 3 by default. Bulk uploads queue some items as `pending` until earlier ones finish.
