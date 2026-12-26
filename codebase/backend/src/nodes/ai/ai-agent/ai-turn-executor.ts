@@ -55,6 +55,7 @@ import {
   carriedTurnSeqs,
   carryOverOf,
   carryStateFields,
+  firstTurnInputOf,
   readCarriedMessage,
   type CarriedMessage,
 } from '../shared/customer-message-carry';
@@ -62,7 +63,6 @@ import {
   CARRIED_OVER_FIELD,
   FIRST_TURN_INPUT_FIELD,
   isCarriedOverTurn,
-  type FirstTurnInput,
 } from '../../core/first-turn-input';
 import { isAbortErrorLike } from '../../core/abort-error.util';
 import { extractAiTurnErrorPayload } from '../shared/llm-error-payload';
@@ -194,14 +194,17 @@ interface RawAiAgentMultiTurnConfig {
   maxToolCalls?: number;
   knowledgeBases?: string[];
   conditions?: ConditionDef[];
-  carryOverMessage?: boolean;
 }
 
-/** 이어받기를 켠 멀티턴 노드의 설정 에코. 꺼져 있으면 싣지 않는다(CLE-NODE-AGENT-CARRY 「출력과 상태」). */
+/**
+ * 멀티턴 출력의 설정 에코에 싣는 이어받기 설정. 작성자가 저장한 원본 값을 늘 싣는다. 설정하지 않았으면 키는 있고 값은
+ * `undefined` 다(CLE-NODE-AGENT-CARRY 「출력과 상태」 · CLE-NODE-OUTPUT-ECHO 「명시 나열」 규칙 4).
+ */
 const carryOverEcho = (
   rawConfig: Record<string, unknown> | undefined,
-): { carryOverMessage?: true } =>
-  rawConfig?.carryOverMessage === true ? { carryOverMessage: true } : {};
+): { carryOverMessage: unknown } => ({
+  carryOverMessage: rawConfig?.carryOverMessage,
+});
 
 /**
  * multi-turn `_resumeState.ragSources` 의 최대 보존 개수. 노드 출력 메타용
@@ -2257,13 +2260,7 @@ export class AiTurnExecutor {
     // 입력만 싣고 턴은 엔진이 재개 턴 경로로 돌린다. 켜지 않은 노드의 상태에는 이어받기 필드를 두지 않는다.
     const carriesOver = config.carryOverMessage === true;
     const carryOver = carriesOver ? carryOverOf(context) : null;
-    const firstTurnInput: FirstTurnInput | null = carryOver && {
-      message: carryOver.input,
-      resumeFields: {
-        [CARRIED_OVER_FIELD]: true,
-        ...carriedMessageField(carryOver.carried),
-      },
-    };
+    const firstTurnInput = firstTurnInputOf(carryOver);
 
     // multi_turn 의 첫 메시지는 사용자가 채팅 UI 에서 입력하거나 앞 노드에서 이어받는다 — config
     // 의 userPrompt 는 single_turn 전용이며, mode 전환 시 leak 된 값일 수
@@ -3918,8 +3915,9 @@ export class AiTurnExecutor {
     if (Array.isArray(raw.conditions) && raw.conditions.length > 0) {
       echo.conditions = raw.conditions;
     }
-    if (echo.mode === 'multi_turn')
+    if (echo.mode === 'multi_turn') {
       Object.assign(echo, carryOverEcho(rawConfig));
+    }
     // spec §11.7 — default 일치 시 생략, 명시 변경 시 echo.
     Object.assign(echo, pickNonDefaultSystemContext(rawConfig));
     return echo;

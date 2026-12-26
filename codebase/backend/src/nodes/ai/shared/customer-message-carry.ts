@@ -3,6 +3,7 @@ import type { ConversationTurn } from '../../../shared/conversation-thread/conve
 import {
   CARRIED_OVER_FIELD,
   isCarriedOverTurn,
+  type FirstTurnInput,
 } from '../../core/first-turn-input';
 import type { ExecutionContext } from '../../core/node-handler.interface';
 import {
@@ -13,7 +14,8 @@ import {
 } from './node-output-fields';
 
 /**
- * 앞 노드가 처리하지 않고 넘긴 고객 메시지를 고른다([이어받는 메시지](CLE-NODE-SOP-CARRY#이어받는-메시지)).
+ * 앞 노드가 처리하지 않고 넘긴 고객 메시지를 고른다([이어받는 메시지](CLE-NODE-SOP-CARRY#이어받는-메시지)). SOP 에이전트와
+ * 멀티턴 AI 에이전트([고객 메시지 이어받기](CLE-NODE-AGENT-CARRY))가 함께 쓴다.
  *
  * 대화 스레드의 마지막 고객 항목과 실행 맥락의 노드 출력만 본다. 실제 마지막 메시지인지 분명하지 않으면 이어받지 않고
  * 입력 대기에 맡긴다. 이미 답한 메시지로 요청을 다시 처리하는 것보다 고객이 한 번 더 적는 편이 낫다.
@@ -66,6 +68,21 @@ export function carryStateFields(resumeState: Record<string, unknown>): {
     ...(isCarriedOverTurn(resumeState) ? { [CARRIED_OVER_FIELD]: true } : {}),
     ...carriedMessageField(readCarriedMessage(resumeState.carriedMessage)),
   };
+}
+
+/** 이어받은 메시지로 도는 첫 턴의 입력. 이어받을 메시지가 없으면 null 이다. */
+export function firstTurnInputOf(
+  carryOver: CarryOver | null,
+): FirstTurnInput | null {
+  return (
+    carryOver && {
+      message: carryOver.input,
+      resumeFields: {
+        [CARRIED_OVER_FIELD]: true,
+        ...carriedMessageField(carryOver.carried),
+      },
+    }
+  );
 }
 
 /** 이 노드가 이 실행에서 마지막으로 이어받은 고객 메시지. 앞 방문의 출력에서 읽는다. */

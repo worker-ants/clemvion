@@ -65,6 +65,8 @@ It takes over these two kinds of messages.
 - A message that an [SOP Agent](#sop-agent) passed through its `out_of_scope` port
 - A message that another Multi Turn AI Agent passed through a condition port
 
+The first turn that starts this way can use tools like any other turn, and it counts as one turn toward `maxTurns`.
+
 Even with the setting on, the agent waits for the customer's next message in these cases.
 
 - The earlier node has already replied.

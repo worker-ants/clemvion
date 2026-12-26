@@ -12,6 +12,7 @@ import {
   carriedTurnSeqs,
   carryOverOf,
   carryStateFields,
+  firstTurnInputOf,
   type CarriedMessage,
 } from './customer-message-carry';
 
@@ -650,6 +651,27 @@ describe('carriedTurnSeqs', () => {
       customerMessage: '다른 글\n네, 그거요',
     });
     expect(seqsOf(run)).toEqual([2]);
+  });
+});
+
+describe('firstTurnInputOf', () => {
+  it('넘긴 글을 입력으로 쓰고 첫 턴의 상태에 더할 값을 함께 돌려준다', () => {
+    expect(
+      firstTurnInputOf({
+        input: '쿠폰은 언제 와요\n주문 취소할래요',
+        carried: { seq: 2, text: '주문 취소할래요' },
+      }),
+    ).toEqual({
+      message: '쿠폰은 언제 와요\n주문 취소할래요',
+      resumeFields: {
+        carriedOver: true,
+        carriedMessage: { seq: 2, text: '주문 취소할래요' },
+      },
+    });
+  });
+
+  it('이어받을 메시지가 없으면 null 이다', () => {
+    expect(firstTurnInputOf(null)).toBeNull();
   });
 });
 

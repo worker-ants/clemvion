@@ -30,9 +30,9 @@ import { connectWs, waitForEvent, type SubscribedAck } from './helpers/ws';
  * e2e: SOP 에이전트의 범위 밖 문의 넘기기와 고객 메시지 이어받기(NERV Task `CLE-T-HBTKJ5` · `CLE-T-T9HFR3`, 스펙
  * CLE-NODE-SOP-CARRY · CLE-NODE-AGENT-CARRY · CLE-SOP-TURN-CASE 「범위 밖 문의」).
  *
- * 이어받는 조건과 턴 결과의 경우는 unit(`customer-message-carry.spec.ts` · `sop-out-of-scope.spec.ts` ·
- * `execution-engine.service.first-turn.spec.ts`)이 덮는다. 여기서는 실제 Postgres · 큐 · 재수화를 거친 여러 노드의 흐름을
- * 본다.
+ * 이어받는 조건과 턴 결과의 경우는 unit(`customer-message-carry.spec.ts` · `ai-agent.carry.spec.ts` ·
+ * `sop-out-of-scope.spec.ts` · `execution-engine.service.first-turn.spec.ts`)이 덮는다. 여기서는 실제 Postgres · 큐 ·
+ * 재수화를 거친 여러 노드의 흐름을 본다.
  *
  * - 유저 가이드가 권하는 순환(범위 밖 포트 → 단일 턴 AI 에이전트 → 템플릿 → 같은 SOP 에이전트)이 되풀이해서 돌고 이미 답한
  *   메시지를 다시 처리하지 않는다. 다시 기다리는 이벤트의 대화 기록에 AI 에이전트의 답이 있다(웹채팅 위젯이 이것으로 그린다).

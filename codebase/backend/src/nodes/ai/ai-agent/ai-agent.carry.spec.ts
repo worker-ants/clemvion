@@ -281,7 +281,7 @@ describe('AiAgentHandler 첫 진입에서 이어받기', () => {
     ]) {
       expect(stateOf(waiting)).not.toHaveProperty(key);
     }
-    expect(waiting.config).not.toHaveProperty('carryOverMessage');
+    expect(waiting.config).toHaveProperty('carryOverMessage', carryOverMessage);
   });
 
   it('넘긴 메시지가 없으면 켜도 끈 노드와 같은 상태로 기다린다', async () => {
@@ -472,21 +472,24 @@ describe('AiAgentHandler 이어받은 첫 턴', () => {
   });
 
   it.each([
-    ['끈 노드', { ...CONFIG, carryOverMessage: false }],
-    ['설정이 없는 옛 노드', CONFIG],
-  ])('%s의 출력과 상태에는 이어받기 필드가 없다', async (_label, config) => {
-    const waiting = await visit(agentLeft(empty(), [INQUIRY]), config);
-    stateOf(waiting).rawConfig = config;
-    answer('답');
-    const replied = await say(waiting, INQUIRY);
-    const ended = end(replied);
-    for (const output of [waiting, replied, ended]) {
-      expect(output.config).not.toHaveProperty('carryOverMessage');
-      expect(resultOf(output)).not.toHaveProperty('carriedMessage');
-    }
-    expect(stateOf(replied)).not.toHaveProperty('carriedOver');
-    expect(stateOf(replied)).not.toHaveProperty('carriedMessage');
-  });
+    ['끈 노드', { ...CONFIG, carryOverMessage: false }, false],
+    ['설정이 없는 옛 노드', CONFIG, undefined],
+  ])(
+    '%s의 출력에는 설정 원본만 있고 상태에는 이어받기 필드가 없다',
+    async (_label, config, echoed) => {
+      const waiting = await visit(agentLeft(empty(), [INQUIRY]), config);
+      stateOf(waiting).rawConfig = config;
+      answer('답');
+      const replied = await say(waiting, INQUIRY);
+      const ended = end(replied);
+      for (const output of [waiting, replied, ended]) {
+        expect(output.config).toHaveProperty('carryOverMessage', echoed);
+        expect(resultOf(output)).not.toHaveProperty('carriedMessage');
+      }
+      expect(stateOf(replied)).not.toHaveProperty('carriedOver');
+      expect(stateOf(replied)).not.toHaveProperty('carriedMessage');
+    },
+  );
 });
 
 describe('AiAgentHandler 이어받은 첫 턴의 실패와 재시도', () => {
