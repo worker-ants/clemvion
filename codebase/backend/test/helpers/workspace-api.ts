@@ -6,6 +6,8 @@ export interface WorkspaceApi {
   post(url: string, body?: object): request.Test;
   patch(url: string, body: object): request.Test;
   delete(url: string): request.Test;
+  /** 보내지 않은 POST. `field` · `attach` 로 폼을 채운다. */
+  form(url: string): request.Test;
 }
 
 export function createWorkspaceApi(
@@ -22,5 +24,6 @@ export function createWorkspaceApi(
     post: (url, body = {}) => authorize(request(baseUrl).post(url)).send(body),
     patch: (url, body) => authorize(request(baseUrl).patch(url)).send(body),
     delete: (url) => authorize(request(baseUrl).delete(url)),
+    form: (url) => authorize(request(baseUrl).post(url)),
   };
 }

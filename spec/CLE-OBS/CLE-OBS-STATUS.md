@@ -2,19 +2,19 @@
 id: "CLE-OBS-STATUS"
 title: "시스템 상태"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
 requirements: ["REQ-SYSSTAT-001", "REQ-SYSSTAT-002", "REQ-SYSSTAT-003", "REQ-SYSSTAT-004", "REQ-SYSSTAT-005", "REQ-SYSSTAT-006", "REQ-SYSSTAT-007", "REQ-SYSSTAT-008", "REQ-SYSSTAT-009", "REQ-SYSSTAT-010", "REQ-SYSSTAT-011", "REQ-SYSSTAT-012", "REQ-SYSSTAT-013", "REQ-SYSSTAT-014", "REQ-SYSSTAT-015", "REQ-SYSSTAT-016", "REQ-SYSSTAT-017", "REQ-SYSSTAT-018", "REQ-SYSSTAT-019", "REQ-SYSSTAT-020", "REQ-SYSSTAT-021", "REQ-SYSSTAT-022", "REQ-SYSSTAT-023", "REQ-SYSSTAT-024", "REQ-SYSSTAT-025"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "0f83bb37135585b7326c6c3ebf19bc5833a55f3b153862661c45cd382214eb18"
-read_as: "approved_fallback"
-task: "CLE-T-SQXE4V"
+content_hash: "37dc2e349e381fa9c28e881dc36d756e65b6349155c19f151ff23dc317d6a573"
+read_as: "approved"
+task: null
 source_paths: ["spec/2-navigation/15-system-status.md", "spec/2-navigation/_product-overview.md", "spec/5-system/16-system-status-api.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "785f6598b54d9b23c13ce969dc860108383a27c78cc1e7fb57f173f83da040c8"
-etag: "sha256-1f1ddeb66454cf2a0bf571e032fdae8b1befd4b05faebeed94474e4044b88445"
+mirror_sha256: "e096fb0012032fb54cac57ef8ba8291df63fbe507254e83b2065001568d0d80f"
+etag: "sha256-b8226c4897d64879ce801e87cec711978f2f6a4b892f40541748761a0d3d5612"
 ---
 > 구현 상태: 부분 구현(`agent-memory-extraction` 모니터링 미등재) · 원문: `spec/2-navigation/15-system-status.md`, `spec/5-system/16-system-status-api.md`, `spec/2-navigation/_product-overview.md` (§3.9), `spec/data-flow/9-observability.md` (§1.4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -114,6 +114,7 @@ etag: "sha256-1f1ddeb66454cf2a0bf571e032fdae8b1befd4b05faebeed94474e4044b88445"
 | `background-execution` | execution | 1 | Background 본문 실행 |
 | `execution-continuation` | execution | 1 (env `CONTINUATION_WORKER_CONCURRENCY`) | 사용자 입력 뒤 이어서 실행 |
 | `sop-scenario-run` | execution | 2 | 절차집 [시나리오 실행](../CLE-SOP/CLE-SOP-SCENARIO.md#시나리오-실행). 워크플로우 실행은 아니지만 `system` 그룹에 두면 카드에 "정기 작업" 라벨이 붙는다 |
+| `sop-authoring-run` | execution | 2 | 절차집 [작성 실행](../CLE-SOP/CLE-SOP-AUTHOR.md#작성-실행). 그룹을 고른 이유는 위와 같다 |
 | `document-embedding` | knowledge-base | 3 | 문서 임베딩 |
 | `graph-extraction` | knowledge-base | 2 | 그래프 추출 |
 | `agent-memory-extraction` | knowledge-base | 2 | 메모리 추출. **미구현**: 모니터링 대상으로 정했지만 코드 레지스트리에 없어 응답에 나오지 않는다 |

@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI-GRAPH"
 title: "절차집 화면과 API — 절차 그래프"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-UI"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-UI"]
 area: "CLE-SOP"
-content_hash: "3ea7512f0bbb69a1ea3c8195096ca35aff3249729a893937b667f3a27c442035"
+content_hash: "a114df9edaab03e28874e0b54d8624f76b0ecc28d62b9e7527eb36a44953ff41"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "159063a7045b2c2b95eaef37d7aaf25e2db79bcf48b757c005f8037fe6cea2b2"
-etag: "sha256-4abe2cef2f582905801bc2a1d6f4f7302f1fd5332bf0e1f75f8d3b73aa6292c5"
+mirror_sha256: "8359bf3e8b313b8c8328e99a2b96fce58c114558f6067a93c25437c3d240a3c5"
+etag: "sha256-009c478ebdc563370463630d24a646406dff2dfb17117f8a2752f4959ff8d1bc"
 ---
 ## 개요
 
@@ -22,7 +22,8 @@ etag: "sha256-4abe2cef2f582905801bc2a1d6f4f7302f1fd5332bf0e1f75f8d3b73aa6292c5"
 
 - 정의 필드의 뜻과 상속 규칙은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md)이 정한다. 그래프는 정의를 그리고 고칠 뿐 필드를 더하지 않는다.
 - 탭 구성, 저장과 revision 충돌, 떠날 때 확인, ID 필드 드롭다운은 [화면과 API 「상세」](CLE-SOP-BOOK-UI.md#상세)를 따른다.
-- 작성 어시스턴트의 변경 제안 표시와 초안 · 승인 버전 비교는 2 · 3단계 기능이라 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
+- 초안과 승인 버전의 비교는 뒤 단계 기능이라 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
+- [작성 어시스턴트](CLE-SOP-AUTHOR.md)의 제안은 그 패널에서 본다. 초안에 더한 항목은 다른 항목과 똑같이 그린다.
 
 ## 용어
 
@@ -144,7 +145,7 @@ etag: "sha256-4abe2cef2f582905801bc2a1d6f4f7302f1fd5332bf0e1f75f8d3b73aa6292c5"
 
 - 노드 위치 저장. 정의 형식에 위치 필드를 두지 않는다.
 - 도구 계약 · 안내 문서 노드.
-- 작성 어시스턴트의 변경 제안 표시, 초안과 승인 버전의 비교.
+- 아직 더하지 않은 작성 어시스턴트의 제안 표시, 초안과 승인 버전의 비교.
 - 그래프만의 되돌리기 · 다시 하기.
 
 ## 구현 위치

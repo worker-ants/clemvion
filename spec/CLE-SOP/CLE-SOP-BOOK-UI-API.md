@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI-API"
 title: "절차집 — API 요청 · 응답 · 에러"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-UI"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-UI"]
 area: "CLE-SOP"
-content_hash: "59b6b896da7742f4ba70ae5ebec0563f292c9a02dba7d3ab4794e2c93fd8f7ea"
-read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+content_hash: "22c11a6a433c2201b33ee865a019b1eb28fff4fbfff178dde1051e5e4762e6b9"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "b725113fdcde8a226b2798e418f7864f756c1542e653be2cdb6d73dff0cce51d"
-etag: "sha256-22b455b0ad9badf624f160d7242f0b33d3d7d6c71c11abe19d3329bfaf939da2"
+mirror_sha256: "a8783a5f3cd1999b15bf43065a8c2dd7e0ea31e2b14cedd8482d65cd7605e520"
+etag: "sha256-dc01502ddeaca20e9a5126cc5b9bcf41732f1051c3783e275d02ed683ab9803f"
 ---
 ## 개요
 
@@ -45,7 +45,7 @@ etag: "sha256-22b455b0ad9badf624f160d7242f0b33d3d7d6c71c11abe19d3329bfaf939da2"
 
 - 가져오기 · 검증 · 불러오기는 새 자원을 만들지 않으므로 200 이다([응답 규약 §6](../CLE-API/CLE-API-CONV-RESP.md#6-http-상태-코드)).
 - `:id` 는 UUID 이고 `:version` 은 1 이상의 정수다([경로 id 파라미터](../CLE-API/CLE-API-CONV-URL.md#43-경로-id-파라미터)).
-- `/api/procedure-books/:id/inbox` 아래 경로는 [SOP 보강함](CLE-SOP-INBOX.md#api)이, `/scenarios` · `/scenario-runs` · `/scenario-results` 아래 경로는 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#api)가 정한다.
+- `/api/procedure-books/:id/inbox` 아래 경로는 [SOP 보강함](CLE-SOP-INBOX.md#api)이, `/scenarios` · `/scenario-runs` · `/scenario-results` 아래 경로는 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#api)가, `/authoring-runs` 아래 경로는 [SOP 작성 어시스턴트](CLE-SOP-AUTHOR.md#api)가 정한다.
 
 ### 요청
 

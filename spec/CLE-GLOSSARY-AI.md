@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "ddf45b32c3b69152c39f43912fb528a9ec839907dad7ee5c861e1d3ee905dc30"
-read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+content_hash: "8e5567378164ecea5fc18a0f4af55ba2ea819ed242989a707a4e1f01b8ddaaea"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "1daf506875429181d848429f5dc6ea673c260f480bd4d33d1efe2bdb8f0c080d"
-etag: "sha256-ce58dedf691859d0bcae31194e3862e443babc6ceaa77b54911b4c869647a6be"
+mirror_sha256: "de2aafcc8b1f908408008fd9f5579bb2d182d50e0ec9d05182494ec6f93d4d91"
+etag: "sha256-897a0b09a2c6dabc2bac96ce62b58b66a47c52509543275681779fef72f1a4c1"
 ---
 ## 개요
 
@@ -107,6 +107,9 @@ etag: "sha256-ce58dedf691859d0bcae31194e3862e443babc6ceaa77b54911b4c869647a6be"
 | 시나리오 | scenario, `sop_scenario` | 절차집 편집자가 고객 · 턴 · 도구 값 · 기대를 적어 두고 화면에서 돌리는 대화. SOP 골든셋의 대본과 다르다. | 테스트 케이스 | [SOP 시나리오 테스트](CLE-SOP/CLE-SOP-SCENARIO.md) |
 | 시나리오 실행 | scenario run, `sop_scenario_run` | 시나리오를 하나 이상 골라 한 번에 돌린 것. 워크플로우 실행과 다르다. | 없음 | [SOP 시나리오 테스트](CLE-SOP/CLE-SOP-SCENARIO.md#시나리오-실행) |
 | 도구 값 | tool value | 시나리오에서 도구 계약이 불렸을 때 돌려줄 결과. 성공 값이거나 실패 종류다. | 모의 결과, 목 응답 | [SOP 시나리오 테스트](CLE-SOP/CLE-SOP-SCENARIO.md#도구-값) |
+| 작성 어시스턴트 | SOP authoring assistant | 규정 문서에서 절차집에 더할 개념 · 절차 · 안내 문서를 제안하는 절차집 상세의 기능. 화면 이름은 「문서에서 초안 만들기」 다. 워크플로우 에디터의 AI 어시스턴트와 다르다. | 어시스턴트(이 뜻으로 단독) | [SOP 작성 어시스턴트](CLE-SOP/CLE-SOP-AUTHOR.md) |
+| 작성 실행 | authoring run, `sop_authoring_run` | 작성 어시스턴트가 문서 하나로 제안을 만드는 일 한 번. 워크플로우 실행과 다르다. | 없음 | [SOP 작성 어시스턴트](CLE-SOP/CLE-SOP-AUTHOR.md#작성-실행) |
+| 근거 문장 | evidence | 제안 항목의 바탕이 된 규정 문서의 문장. 원문에 그대로 있는지 코드로 확인한 것이다. SOP 턴 처리의 근거 구간(`evidence`, 고객의 말에서 값이 나온 위치)과 다르다. | 없음 | [SOP 작성 어시스턴트 — 제안 만들기](CLE-SOP/CLE-SOP-AUTHOR-PROPOSAL.md) |
 | SOP 도구 실행기 | SOP tool executor | SOP 턴 처리가 도구 계약을 부를 때 쓰는 백엔드 서비스. 승인 버전의 바인딩대로 Cafe24 · MakeShop operation, HTTP 요청, 외부 MCP 서버의 도구, 다른 워크플로우를 부르거나 이메일 · 웹훅을 보낸다. 노드가 아니다. SOP 에이전트 영역 문서는 처음에 정의한 뒤 「실행기」 로 줄여 쓸 수 있다. | 없음 | [SOP 도구 실행기](CLE-SOP/CLE-SOP-TOOL.md) |
 | 호출 기록 | `sop_tool_call` | SOP 도구 실행기가 쓰기 호출을 보내기 전에 남기고 결과에 따라 끝맺는 기록. 같은 쓰기를 두 번 보내지 않게 하고 앞서 받은 결과를 다시 돌려줄 때 쓴다. LLM 호출 기록(`meta.turnDebug`), 통합의 활동 로그(`IntegrationUsageLog`), 실행기 결과의 외부 호출 기록(`calls`)과 다르다. SOP 에이전트를 다루지 않는 문서에서는 `sop_tool_call` 을 함께 적는다. | 장부(이 뜻으로) | [SOP 도구 실행기 — 외부 호출 · 중복 실행 방지](CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call) |
 | 실행 키 | action key, `actionKey` | 쓰기 action 하나를 가리키는 값. runner 가 만들어 SOP 도구 실행기에 넘기고 실행기는 이 값으로 호출 기록을 찾아 같은 쓰기를 두 번 보내지 않는다. 대상 잠금에 쓰는 대상 키(`targetKey`)와 다르다. action 정의의 `idempotencyKey` 는 대상 키를 정한다. | 멱등 키(이 뜻으로) | [SOP 도구 실행기 — 중복 실행 방지](CLE-SOP/CLE-SOP-TOOL-CALL-DEDUP.md#실행-키와-대상-키) |

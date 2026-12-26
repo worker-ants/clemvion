@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-POLY"
 title: "용어 사전 — 다의어 구분"
 type: "convention"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "619f6b6ae97cd4aaac3ff87b14483aec0ff0a50692d2cc204b3591a1e6178c3b"
-read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+content_hash: "4fce411ff81ef2574b08820dc813345f0cf74b6b33564d21ee325b75de042381"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "ecdebf3bda44b8a1c1abd2e01db97ac06678cdbac2408f200c72e5d4d8864818"
-etag: "sha256-15058361243fbf11f68fdd5264cc2c1103fe8c32098c8d9613c008c0e61b96eb"
+mirror_sha256: "518cde38e630bd83a36aea2e1d7e4ff7e288b008ef27b09f259c1bff29e7309a"
+etag: "sha256-cbdc28ae34c5bc1ea68b3f3cbb4b7de9a20b60580238ee903becc20dae68f6e0"
 ---
 ## 개요
 
@@ -35,6 +35,7 @@ etag: "sha256-15058361243fbf11f68fdd5264cc2c1103fe8c32098c8d9613c008c0e61b96eb"
 | 실행 | 핸들러의 `execute()` 호출(예: 엔진이 핸들러 호출 전에 설정을 평가한다) | 핸들러 호출 |
 | 실행 | 인증 설정 사용 내역의 한 건(예: 최근 인증 설정 호출 수) | 인증 설정 호출 |
 | 실행 | 절차집의 시나리오를 한 번에 돌린 것(`sop_scenario_run`). 예: 시나리오 실행은 실행 통계에 들지 않는다 | 시나리오 실행 |
+| 실행 | 작성 어시스턴트가 문서 하나로 절차집 제안을 만드는 것(`sop_authoring_run`). 예: 작성 실행을 취소하면 제안이 남지 않는다 | 작성 실행 |
 | 재실행 | 끝난 실행으로 새 실행 만들기(Re-run). 예: 재실행은 원본 실행과 같은 체인에 묶인다 | 재실행 |
 | 재실행 | AI 에이전트(멀티턴) · SOP 에이전트 노드의 마지막 턴 다시 돌리기(예: 마지막 턴 재시도는 같은 실행 안에서 돈다) | 마지막 턴 재시도 |
 | 재실행 | 서버 장애 뒤 실행 다시 굴리기(예: 부팅 복구 스캔이 실행을 재구동한다) | 재구동 |

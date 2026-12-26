@@ -10,6 +10,7 @@ import {
   makeBook,
   setRole,
 } from "@/components/procedure-book/__tests__/procedure-book-fixtures";
+import { makeRun, makeSummary } from "@/components/procedure-book/__tests__/authoring-fixtures";
 
 const pushMock = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -43,6 +44,16 @@ vi.mock("@/components/procedure-book/definition-graph-tab", () => ({
   DefinitionGraphTab: ({ issues }: { issues: { target: string }[] }) => (
     <div data-testid="graph-tab-issues">{issues.map((issue) => issue.target).join(",")}</div>
   ),
+}));
+
+const authoring = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn() }));
+vi.mock("@/lib/api/sop-authoring", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/api/sop-authoring")>()),
+  sopAuthoringApi: authoring,
+}));
+vi.mock("@/lib/api/model-configs", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/api/model-configs")>()),
+  modelConfigsApi: { list: async () => [] },
 }));
 
 import ProcedureBookDetailPage from "../[id]/page";
@@ -121,7 +132,7 @@ describe("ProcedureBookDetailPage", () => {
     await renderPage();
     await screen.findByRole("heading", { name: "CS 표준" });
 
-    for (const name of ["Check", "Approve", "Import", "Delete"]) {
+    for (const name of ["Check", "Approve", "Import", "Draft from a document", "Delete"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
     expect(screen.getByRole("button", { name: "Export" })).toBeInTheDocument();
@@ -213,10 +224,38 @@ describe("ProcedureBookDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(
       screen.getByText(
-        /Its scenarios and their results, and alert rules that watch only this procedure book, are deleted too/,
+        /Its scenarios and their results, suggestions made from documents, and alert rules that watch only this procedure book are deleted too/,
       ),
     ).toBeInTheDocument();
     expect(removeMock).not.toHaveBeenCalled();
+  });
+
+  it("문서에서 만든 제안을 편집 중인 초안에 더하고 저장하지 않은 편집을 남겨요", async () => {
+    authoring.list.mockResolvedValue({ items: [makeSummary()] });
+    authoring.get.mockResolvedValue(makeRun());
+    checkMock.mockResolvedValue({ ok: true, errorCount: 0, warningCount: 0, issues: [] });
+    await renderPage();
+    await screen.findByRole("heading", { name: "CS 표준" });
+    const labelOf = (id: string) =>
+      within(
+        document
+          .getElementById(`procedure-book-procedure-${id}`)!
+          .querySelector<HTMLElement>('[data-field-path="label"]')!,
+      ).getByRole("textbox");
+    fireEvent.change(labelOf("base"), { target: { value: "편집한 이름" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Draft from a document" }));
+    expect(await screen.findByText(/Unsaved changes aren't read/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: /^Open refund-policy/ }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select 환불 접수" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check 3 before adding" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add 3 to the draft" }));
+
+    // 절차집에 `refund` 가 있어 새 ID 로 들어간다.
+    await waitFor(() => expect(labelOf("refund-2")).toHaveValue("환불 접수"));
+    expect(labelOf("refund")).toHaveValue("환불");
+    expect(labelOf("base")).toHaveValue("편집한 이름");
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
   it("지우면 목록으로 돌아가요", async () => {

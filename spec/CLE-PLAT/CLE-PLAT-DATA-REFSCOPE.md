@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-REFSCOPE"
 title: "데이터 모델 개요 — 참조의 소속"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "c36a8a5eacb5700736d67045e63f3af05914acf2957816bc4f2312720eea0448"
-read_as: "approved_fallback"
-task: "CLE-T-SQXE4V"
+content_hash: "26355ddf4680884a01b3a57f0be5fd65e3fc745692a834c7799d6c1a88a50c56"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "d7f922a51d437a8842ec07f042985a3e99b23c2632c562ba163cd7b6e7f5798f"
-etag: "sha256-05d1b66a6dddeda54523976bac1d634a62a890cd2fd1d6d8562d9bae53b9094e"
+mirror_sha256: "2ea92c02d12f2ed74c14473f4bcc46f3bbda18e60af419d7f33bd2e433cfc173"
+etag: "sha256-0db02a394ea6f2446c42fb4352a51d247c8611e954262a4f90204d003909bb22"
 ---
 ## 개요
 
@@ -52,7 +52,7 @@ etag: "sha256-05d1b66a6dddeda54523976bac1d634a62a890cd2fd1d6d8562d9bae53b9094e"
 - 예외 3: 어시스턴트 세션 생성 `workflowId` 는 404 `WORKFLOW_NOT_FOUND` 다([에러 코드 규약과 카탈로그 §AI 어시스턴트 세션 API](../CLE-API/CLE-API-ERRCODES.md#619-ai-어시스턴트-세션-api-도메인-문서-참조)). 이 코드는 어시스턴트 세션 API 에서만 쓴다. 같은 API 의 조회 파라미터 검사는 [AI 어시스턴트 스트리밍과 세션 API 「세션 REST API」](../CLE-WF/CLE-WF-ASSIST-PROTO.md#세션-rest-api) 가 정한다.
 - 없는 id 와 다른 워크스페이스의 id 를 구분하지 않는다.
 
-절차집 자체를 고치는 API 의 요청 본문에는 다른 행을 가리키는 id 가 없다. 절차집과 버전은 경로 파라미터로 정하고 템플릿은 고정 키(`templateKey`)로 고른다([절차집 — 화면과 API 「요청」](../CLE-SOP/CLE-SOP-BOOK-UI.md#요청)). [보강함](../CLE-SOP/CLE-SOP-INBOX.md#요청) 요청의 항목 id 는 행에 저장할 참조가 아니라 처리할 대상이다. 경로의 절차집과 현재 워크스페이스에 없는 항목은 거절하지 않고 `not_found` 로 건너뛴다. [시나리오 실행](../CLE-SOP/CLE-SOP-SCENARIO.md#권한과-워크스페이스-경계) 요청은 시나리오 id 목록과 모델 설정 id 를 받는다. 시나리오는 경로의 절차집에서 찾고 하나라도 없으면 404 `RESOURCE_NOT_FOUND` 다. 모델 설정은 예외 1 과 같은 검증기를 쓴다.
+절차집 자체를 고치는 API 의 요청 본문에는 다른 행을 가리키는 id 가 없다. 절차집과 버전은 경로 파라미터로 정하고 템플릿은 고정 키(`templateKey`)로 고른다([절차집 — 화면과 API 「요청」](../CLE-SOP/CLE-SOP-BOOK-UI.md#요청)). [보강함](../CLE-SOP/CLE-SOP-INBOX.md#요청) 요청의 항목 id 는 행에 저장할 참조가 아니라 처리할 대상이다. 경로의 절차집과 현재 워크스페이스에 없는 항목은 거절하지 않고 `not_found` 로 건너뛴다. [시나리오 실행](../CLE-SOP/CLE-SOP-SCENARIO.md#권한과-워크스페이스-경계) 요청은 시나리오 id 목록과 모델 설정 id 를 받는다. 시나리오는 경로의 절차집에서 찾고 하나라도 없으면 404 `RESOURCE_NOT_FOUND` 다. 모델 설정은 예외 1 과 같은 검증기를 쓴다. [작성 실행](../CLE-SOP/CLE-SOP-AUTHOR.md#권한과-워크스페이스-경계) 요청은 모델 설정 id 하나를 받고 같은 검증기를 쓴다.
 
 현재 구현은 버전 복원 경로(`skipLegacyDataGates`)에서도 캔버스 저장의 참조 검사를 건너뛰지 않는다. 이 검사는 옛 데이터 호환 게이트가 아니라 워크스페이스 경계이기 때문이다(`workflows.service.ts`). 통합 참조도 복원에서 검사하지만 거절하지 않고 [노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#통합-참조) 대로 비운다. 결정의 근거와 이 규칙 밖에 남긴 것은 [Rationale](#본문-참조-id-도-저장-전에-소속을-본다) 에 있다.
 

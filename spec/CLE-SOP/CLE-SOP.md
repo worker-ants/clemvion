@@ -2,19 +2,19 @@
 id: "CLE-SOP"
 title: "SOP 에이전트"
 type: "area"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-VISION"
 ancestors: ["CLE-VISION"]
 area: null
-content_hash: "6d8009b64ed4294fd64f180dbe1357f728ae5acdce45ffc28e81c65714a0d92c"
-read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+content_hash: "7c1af2d2d13f77dbc572a6328902b2ac4131179176b40ea335df93d489ab45ad"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "3c9c6ee47a273b641ebabaa0ec3bcf5b87f68451d0a68f7b61523fd0e69bd5f9"
-etag: "sha256-374bca8b5423411769a0c89f42434a14336c08c52f8092e9079f36fb84683e9f"
+mirror_sha256: "d8d93ba0073f3626be2de144777f565aba2ddbb4955bdbe20f0c31175dac54c1"
+etag: "sha256-aa5b777ff81599f20b80863ccfc82dd967ee48fe31d3fe4ad3d31cd78515a753"
 ---
 ## 개요
 
@@ -104,7 +104,7 @@ flowchart LR
 
 ## 단계와 범위
 
-이 영역의 스펙은 0단계 · 1단계와 2단계 가운데 제품 지표 화면 · 알림 · 보강함 · 시나리오 테스트 · 이메일 · 웹훅 · MCP 바인딩 · 범위 밖 문의 넘기기와 고객 메시지 이어받기 · 지식 저장소 검색, 3단계 가운데 워크플로우 바인딩을 다룬다. 그 뒤 단계의 기능은 [범위 밖](#범위-밖)에 있다.
+이 영역의 스펙은 0단계 · 1단계와 2단계 가운데 제품 지표 화면 · 알림 · 보강함 · 시나리오 테스트 · 이메일 · 웹훅 · MCP 바인딩 · 범위 밖 문의 넘기기와 고객 메시지 이어받기 · 지식 저장소 검색, 3단계 가운데 워크플로우 바인딩 · 작성 어시스턴트를 다룬다. 그 뒤 단계의 기능은 [범위 밖](#범위-밖)에 있다.
 
 | 단계 | 내용 | 완료 기준 |
 | --- | --- | --- |
@@ -118,12 +118,13 @@ flowchart LR
 | 2단계(범위 밖 문의 넘기기 · 고객 메시지 이어받기) | 노드의 [`out_of_scope` 포트와 이어받기](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md). 둘 다 노드 설정으로 켠다 | 설정을 켜지 않은 노드의 포트와 출력 포트로 나가는 조건은 전과 같다. AI 에이전트의 조건 포트에서 넘어온 고객이 다시 적지 않아도 첫 턴이 돈다. 두 노드를 순환하게 이어도 고객의 새 메시지 없이는 돌지 않는다 |
 | 2단계(지식 저장소 검색) | 안내 문서 검색 계약의 [지식 저장소 검색](CLE-SOP-TOOL-SERVICE-KB.md), 노드의 [지식 저장소 설정](../CLE-NODE-AI/CLE-NODE-SOP-KB.md) | 가짜 임베딩으로 노드가 고른 저장소의 문서가 답변 재료로 들어간다. 다른 워크스페이스의 저장소에서는 아무것도 찾지 못하고 그 저장소가 있는지도 드러나지 않는다. 저장소를 지워도 대화는 이어지고 추적에 검색 실패가 남는다. AI 에이전트 노드의 검색 결과는 전과 같다 |
 | 3단계(워크플로우 바인딩) | 도구 계약의 [워크플로우 바인딩](CLE-SOP-TOOL-SERVICE-WF.md), 노드의 [워크플로우 설정](../CLE-NODE-AI/CLE-NODE-SOP-WF.md), 바인딩 편집기의 워크플로우 유형 | 실제 DB 로 부른 워크플로우의 최종 출력이 계약 출력으로 옮겨진다. 한 action 이 자식 실행을 한 번만 만든다. 시한이 지나거나 부모가 끝나거나 입력 대기를 만나도 자식이 실행 중이나 입력 대기로 남지 않는다. 다른 워크스페이스의 워크플로우와 지워진 워크플로우가 같은 결과다 |
+| 3단계(작성 어시스턴트) | 절차집 상세의 [「문서에서 초안 만들기」](CLE-SOP-AUTHOR.md) 패널과 API. 규정 문서에서 더할 개념 · 절차 · 안내 문서를 근거 문장과 함께 제안한다 | 가짜 모델로 문서 입력부터 항목 고르기, 초안에 더하기, 저장, 승인 검증까지 이어진다. 원문에 없는 근거나 수가 든 항목은 고를 수 없다. 문서 속 지시문으로 자동화 수준과 도구 연결이 바뀌지 않는다. 편집 중인 초안이 그대로 남는다 |
 
 ### 범위 밖
 
 아래는 아직 하지 않은 일이다. 따로 스펙을 쓰기 전까지 이 영역의 문서는 아래 기능을 요구사항으로 다루지 않는다.
 
-- 3단계: 규정 문서에서 절차 초안을 만드는 작성 어시스턴트, 사람의 승인 결과를 같은 대화로 되돌리는 방식, 절차집 템플릿 공유
+- 3단계: 사람의 승인 결과를 같은 대화로 되돌리는 방식, 절차집 템플릿 공유
 - Slack · Telegram · Discord 계정과 쇼핑몰 회원의 연결
 - MakeShop 쇼핑몰의 회원 확인과 그 쇼핑몰의 소유자 도구 · 쓰기 도구(주문 조회 · 반품 접수)
 - Cafe24 Front SDK 회원 JWT 로 고객을 식별하는 방식. `method: 'cafe24'` 는 이름만 예약해 둔다([웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md)).
@@ -146,6 +147,7 @@ flowchart LR
 - [SOP 추적과 평가](CLE-SOP-EVAL.md): 추적 이벤트, SOP 골든셋 기록 · 재생, 제품 지표.
 - [SOP 보강함](CLE-SOP-INBOX.md): 받지 못한 발화를 묶어 보이는 화면과 API, 처리 상태, 다시 분류.
 - [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md): 절차집 편집자가 적는 대화 시나리오, 도구 값, 기대와 판정, 실행과 결과 화면, API.
+- [SOP 작성 어시스턴트](CLE-SOP-AUTHOR.md): 규정 문서에서 절차집에 더할 항목을 제안하는 작성 실행, 근거 확인, 초안에 더하는 화면, API.
 - [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md): 노드 설정, 출력 포트와 처리 넘김 사유, 출력 구조, 확인 카드 대기, 절차 추적 탭, 사용량 기록.
 - [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md): HMAC 서명 규격, 고객 식별 시크릿 발급 · 교체, 회원 ID 출처, 검증과 트리거 출력의 `identity`.
 - [통합 노드 공통 — 통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md): 통합 노드 · AI 에이전트 브리지 · SOP 실행기 · HTTP Request 노드가 함께 쓰는 호출 층.
