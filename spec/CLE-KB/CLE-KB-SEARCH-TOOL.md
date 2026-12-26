@@ -2,19 +2,19 @@
 id: "CLE-KB-SEARCH-TOOL"
 title: "RAG 검색 — 도구 결과 · 출력 메타 · 에러"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-SEARCH"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-SEARCH"]
 area: "CLE-KB"
-content_hash: "7e3b8cd5db7740012e027235c1667395f915ee71cce90f0a3c9944c024ea9756"
+content_hash: "2924a7ea9d74e9b12269a51c35c20ec5c773b9fc4d9a45b7cbf83747781a4a89"
 read_as: "approved_fallback"
-task: "CLE-T-55J6ZX"
+task: "CLE-T-676BSB"
 source_paths: []
-mirror_sha256: "4a15129a5bcb736198e928e3f9b79e89adedc2b940bd5331b1d9af29c2eb3925"
-etag: "sha256-ef4630b379230102540133b9c1e16e2ce779a1679845a62b0ddaf80eb3156896"
+mirror_sha256: "0749183a8606fa571188e2b2f1a423586ab3a580875a957a17c8a982cecd9a2a"
+etag: "sha256-b5bdd32027b4ee03399b9168336cb603ba37d2729b0ab874dc04ba429e5a48dc"
 ---
 ## 개요
 
@@ -69,6 +69,7 @@ LLM 은 `source` 와 `score` 로 인용과 신뢰도를 판단한다.
   "kb": "Refund Policy",
   "query": "refund window",
   "error": "search_failed",
+  "message": "KB 검색이 일시적으로 실패했습니다. 잠시 후 다시 시도해 주세요.",
   "results": []
 }
 ```
@@ -166,10 +167,10 @@ AI 노드가 지식 저장소를 부르려 했으면(`ragDiagnostics.attempted=t
 | `searchedKbCount` | 불린 서로 다른 지식 저장소 수 |
 | `queriesUsed` | LLM 이 보낸 모든 질의의 합집합(호출 순서 유지) |
 | `resultCount` | 모든 호출에서 가져온 청크 수의 합 |
-| `skipReason` | `empty_kb_list`(지식 저장소 미설정), `kb_unsearchable`(불린 지식 저장소가 모두 검색 불가), `no_results`(검색은 했지만 모든 호출이 0건). 정상이면 생략 |
+| `skipReason` | `empty_kb_list`(지식 저장소 미설정), `kb_unsearchable`(불린 지식 저장소가 모두 검색 불가), `search_failed`(결과가 0건이고 실패한 호출이 있음), `no_results`(검색은 했지만 모든 호출이 0건). 정상이면 생략 |
 | `rerank?` | 리랭킹 진단. 리랭킹이 켜진 호출에만 있다 |
 
-`skipReason` 은 노드 단위 값 하나이고 `resultCount === 0` 일 때만 채운다. 결과가 하나라도 있으면 생략한다. 0건 원인이 둘 이상이면 `empty_kb_list`, `kb_unsearchable`, `no_results` 순서로 가장 구체적인 사유를 고른다. 호출 하나의 검색 불가 사실은 그 호출의 도구 결과로 이미 LLM 에 전달되므로 `skipReason` 은 실행 결과 화면의 요약 진단용이다.
+`skipReason` 은 노드 단위 값 하나이고 `resultCount === 0` 일 때만 채운다. 결과가 하나라도 있으면 생략한다. 0건 원인이 둘 이상이면 `empty_kb_list`, `kb_unsearchable`, `search_failed`, `no_results` 순서로 가장 구체적인 사유를 고른다. 호출 하나의 검색 불가 사실은 그 호출의 도구 결과로 이미 LLM 에 전달되므로 `skipReason` 은 실행 결과 화면의 요약 진단용이다.
 
 리랭킹 진단(`rerank`):
 
@@ -200,7 +201,8 @@ AI 노드가 지식 저장소를 부르려 했으면(`ragDiagnostics.attempted=t
 | LLM 이 도구를 부르지 않음 | 정상이다. `ragDiagnostics.attempted=false` |
 | 검색은 했지만 0건 | 도구 결과 `results: []`. LLM 이 다시 검색할지 일반 답변할지 정한다. 모든 호출이 0건이면 `skipReason="no_results"` |
 | 검색 불가(저장 청크 차원 NULL, `reembedding_required`·`reembedding_in_progress`) | 메타 단계에서 미리 막는다(벡터·seed 쿼리 실행 안 함). `status:"not_searchable"` 와 `note` 로 LLM 에 알린다. `skipReason="kb_unsearchable"`. 노드 실패가 아니다. 옛 벡터로 검색하지 않는다. 화면 경고는 [지식 저장소 관리](CLE-KB-MANAGE.md) |
-| 임베딩 API·pgvector 쿼리 실패 | 도구 결과 `error: "search_failed"`. LLM 이 알맞게 답한다. 노드 실패가 아니다. 일시 인프라 에러라 검색 불가와 다르다 |
+| 임베딩 설정을 찾을 수 없거나 임베딩 API·DB 조회가 실패함 | 도구 결과 `error: "search_failed"` 와 고정 안내 문구. 제공자나 DB 의 에러 원문은 싣지 않는다. LLM 이 알맞게 답한다. 노드 실패가 아니다. 일시 인프라 에러라 검색 불가와 다르다. 결과가 0건이면 `skipReason="search_failed"` |
+| 저장소의 벡터 길이를 지원하지 않거나 검색어 벡터의 길이가 저장소와 다름 | 그 저장소를 건너뛰고 서버 로그에 남긴다. 도구 결과는 `results: []` 이고 0건이면 `skipReason="no_results"` 다. 검색 불가로 알리는 것은 NERV Task `CLE-T-SEFFPS` 가 맡는다 |
 | 리랭커 엔드포인트 실패·타임아웃 | 코사인 점수 순으로 정렬한 뒤 동적 점수 컷으로 강등. `rerank.error = "RERANK_ENDPOINT_FAILED"` |
 | 리랭커가 유효 결과 0건 반환(모든 index 가 후보 범위 밖) | 코사인 점수 순으로 강등. `rerank.error = "RERANK_NO_VALID_RESULTS"`. 경고 로그 |
 | 리랭커 모델 설정 없음·지원하지 않는 프로바이더 | 그 지식 저장소를 리랭킹 끔(코사인 경로)으로 강등. `RERANK_CONFIG_INVALID`. 경고 로그 |
@@ -219,6 +221,17 @@ AI 노드가 지식 저장소를 부르려 했으면(`ragDiagnostics.attempted=t
 - 두 파일은 [RAG 검색](CLE-KB-SEARCH.md#구현-위치) 에도 적혀 있다. 리랭킹 · 동적 점수 컷 모듈은 [RAG 검색 — 유사도 검색 · 리랭킹 · 점수 컷](CLE-KB-SEARCH-RANK.md#구현-위치) 에 있다.
 
 ## Rationale
+
+### 검색 실패를 빈 결과와 나눈다
+
+결정일: 2026-12-26
+
+임베딩 호출이나 DB 조회가 실패하면 빈 결과로 바꾸지 않고 `search_failed` 로 돌려준다. 진단의 `skipReason` 도 `no_results` 와 나눈다.
+
+- 빈 결과를 받은 LLM 은 자료에 없다고 답할 수 있다. 실제로는 찾지 못한 것이라 사용자에게 틀린 답이 된다.
+- 실행 결과를 보는 사람도 `no_results` 만으로는 자료를 더 넣어야 하는지 장애를 봐야 하는지 알 수 없다.
+- **노드를 실패시키는 안**은 택하지 않았다. 지식 저장소 없이도 답할 수 있는 질문이 있고 LLM 이 다시 검색할 수도 있다.
+- 디버그 API 에서 저장소 하나가 실패했을 때 **나머지 저장소의 결과만 돌려주는 안**도 택하지 않았다. 응답에 실패를 적을 자리가 없어 결과가 빠진 것을 알 수 없다.
 
 ### `cutoffApplied` 의 뜻을 넓힌 이유
 

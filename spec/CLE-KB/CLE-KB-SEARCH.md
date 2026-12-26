@@ -2,19 +2,19 @@
 id: "CLE-KB-SEARCH"
 title: "RAG 검색"
 type: "feature"
-version: 5
+version: 6
 status: "approved"
 requirements: ["REQ-RAG-001", "REQ-RAG-002", "REQ-RAG-003", "REQ-RAG-004", "REQ-RAG-005", "REQ-RAG-006", "REQ-RAG-007", "REQ-RAG-008", "REQ-RAG-009", "REQ-RAG-010", "REQ-RAG-011", "REQ-RAG-012", "REQ-RAG-013", "REQ-RAG-014", "REQ-RAG-015", "REQ-RAG-016", "REQ-RAG-017", "REQ-RAG-018", "REQ-RAG-019", "REQ-RAG-020", "REQ-RAG-021", "REQ-RAG-022", "REQ-RAG-023", "REQ-RAG-024", "REQ-RAG-025", "REQ-RAG-026", "REQ-RAG-027", "REQ-RAG-028", "REQ-RAG-029", "REQ-RAG-030", "REQ-RAG-031", "REQ-RAG-032", "REQ-RAG-033", "REQ-RAG-034", "REQ-RAG-035", "REQ-RAG-036", "REQ-RAG-037", "REQ-RAG-038", "REQ-RAG-039", "REQ-RAG-040", "REQ-RAG-041", "REQ-RAG-042", "REQ-RAG-043"]
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "6c75f3753c5adfb182e138e6e837c8c76adad999016b9d3c3763a4b94b622096"
+content_hash: "52ca7ec46410ca284ad7998cb953945b263c5d0e725601e0a837890369285cf5"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-676BSB"
 source_paths: ["spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md", "spec/5-system/9-rag-search.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "7296bd6719ff25cd468897467c2b76eb8ece9ee38a7ffed73f78e7a667477268"
-etag: "sha256-205ba4b92e7343f767c4cd396a9e7228a938f08b032c31c2cc26e5546984eaef"
+mirror_sha256: "2c5bac0d1d880645d57441bec5b0266f8fe5005b9b931826263903cea18eeba8"
+etag: "sha256-e1b99b87e76e705d556956fc45a5c34e69c992865a95a57bc62cde08349c8bb5"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/9-rag-search.md`, `spec/data-flow/6-knowledge-base.md` (§1.3·§1.4), `spec/4-nodes/3-ai/_product-overview.md` (§3.5 KB-AG, §5 NF-AI-03), `spec/4-nodes/4-integration/_product-overview.md` (§3.4 KB-AG), `spec/2-navigation/_product-overview.md` (§3.5 NAV-KB-06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -82,14 +82,14 @@ SOP 에이전트 노드도 같은 검색 엔진을 쓴다. 이때는 LLM 이 부
 - REQ-RAG-033 WHEN 벡터 회수 쿼리를 실행하면 THE SYSTEM SHALL 트랜잭션 범위에서 `hnsw.ef_search` 를 `LIMIT×2` 를 40~1000 으로 자른 값으로 올린다.
 - REQ-RAG-034 WHEN AI 노드 실행이 끝나면 THE SYSTEM SHALL 검색 인용 메타(`meta.ragSources`)와 검색 진단(`meta.ragDiagnostics`)을 노드 출력에 싣는다.
 - REQ-RAG-035 WHEN 멀티턴 노드가 검색하면 THE SYSTEM SHALL 턴별 인용과 진단을 `meta.turnDebug[]` 에도 싣는다.
-- REQ-RAG-036 WHEN 모든 호출의 결과가 0건이면 THE SYSTEM SHALL `skipReason` 을 `empty_kb_list`, `kb_unsearchable`, `no_results` 순서로 가장 구체적인 하나만 채운다.
+- REQ-RAG-036 WHEN 모든 호출의 결과가 0건이면 THE SYSTEM SHALL `skipReason` 을 `empty_kb_list`, `kb_unsearchable`, `search_failed`, `no_results` 순서로 가장 구체적인 하나만 채운다.
 - REQ-RAG-037 WHEN 리랭킹이 켜진 호출이면 THE SYSTEM SHALL 검색 진단에 `rerank` 하위 객체를 싣는다.
 - REQ-RAG-038 WHEN 검색 질의를 임베딩하면 THE SYSTEM SHALL 그 지식 저장소의 임베딩 모델 설정과 같은 엔드포인트로 입력 유형 `query` 를 넘겨 임베딩한다.
 - REQ-RAG-039 IF 지식 저장소 메타 조회가 실패하면 THE SYSTEM SHALL 그 지식 저장소만 도구 노출에서 빼고 경고 로그를 남긴다.
 - REQ-RAG-040 WHEN AI 노드가 지식 저장소 도구를 한 번이라도 불렀거나 인용이 있으면 THE SYSTEM SHALL 실행 결과 화면에 References 탭을 보여 준다.
 - REQ-RAG-041 WHEN 디버그 API 로 여러 지식 저장소를 한 번에 검색하면 THE SYSTEM SHALL 임베딩 모델 설정과 저장 청크 차원이 같은 지식 저장소끼리 묶어 묶음마다 질의를 한 번 임베딩한다.
 - REQ-RAG-042 WHEN 청크 1만 개 규모의 지식 저장소를 검색하면 THE SYSTEM SHALL 500ms 안에 검색 결과를 돌려준다. (원본: AI PRD NF-AI-03)
-- REQ-RAG-043 WHEN SOP 도구 실행기가 지식 저장소를 검색하면 THE SYSTEM SHALL AI 에이전트 노드와 같은 유사도 검색 · 리랭킹 · 동적 점수 컷을 쓰되 검색 실패를 빈 결과로 바꾸지 않고 돌려주며 AI 에이전트 노드의 검색 결과는 바꾸지 않는다.
+- REQ-RAG-043 WHEN SOP 도구 실행기가 지식 저장소를 검색하면 THE SYSTEM SHALL AI 에이전트 노드와 같은 유사도 검색 · 리랭킹 · 동적 점수 컷을 쓰되 검색하지 못한 사유를 나눠 돌려준다.
 
 
 ## 하위 문서
