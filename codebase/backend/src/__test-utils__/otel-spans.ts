@@ -111,7 +111,13 @@ export function startOtel({
     instrumentations,
   });
   sdk.start();
-  return sdk;
+  return {
+    // undici 계측은 프로세스 전역 채널을 구독한다. 끄지 않으면 같은 worker 의 다른 테스트에 남는다.
+    async shutdown() {
+      instrumentations.forEach((item) => item.disable());
+      await sdk.shutdown();
+    },
+  };
 }
 
 /** 이름이 `name` 인 계측의 patch 정의. */

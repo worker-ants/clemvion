@@ -18,9 +18,9 @@
  *     override 하되, 네트워크 ACL·reverse proxy 로 scraper 만 접근하도록 제한할 것.
  *
  * Redis 스팬의 `db.query.text` 에는 명령 이름과 BullMQ 큐 이름만 남긴다
- * ({@link serializeRedisCommand}). HTTP 스팬에는 라우트와 상대 호스트만 남기고 URL 의 경로 · 쿼리와
- * 클라이언트 IP 는 내보내기 직전에 지운다({@link withRedactedUrls}). 스팬에 남는 에러 메시지는 거르지
- * 않는다.
+ * ({@link serializeRedisCommand}). HTTP 스팬에서는 URL 의 경로 · 쿼리와 클라이언트 IP 를 내보내기
+ * 직전에 지우고 라우트와 상대 호스트 같은 나머지 속성은 남긴다({@link withRedactedUrls}). 스팬에 남는
+ * 에러 메시지는 거르지 않는다.
  *
  * Collector 운영 예시: Jaeger / Tempo / Grafana Agent (traces) + Prometheus (metrics scrape).
  */

@@ -21,7 +21,7 @@ function originOf(url: unknown): string | undefined {
 /**
  * 스팬 속성에서 남겨도 되는 것만 골라 새 객체로 돌려준다.
  *
- * 가릴 쿼리 이름을 목록으로 두지 않는다. 텔레그램 봇 토큰은 경로에 있고, 워크플로우의 HTTP 노드는
+ * 가릴 쿼리 이름을 목록으로 두지 않는다. Telegram 봇 토큰은 경로에 있고, 워크플로우의 HTTP 노드는
  * 사용자가 정한 주소를 부르므로 이름을 미리 알 수 없다.
  * @internal — export 는 단위 테스트 전용.
  */
@@ -57,7 +57,10 @@ export function withRedactedUrls(exporter: SpanExporter): SpanExporter {
   };
 }
 
-/** 원래 스팬은 다른 처리기도 볼 수 있어서 고치지 않고 속성만 바꾼 스팬을 만든다. */
+/**
+ * 원래 스팬은 다른 처리기도 볼 수 있어서 고치지 않고 속성만 바꾼 스팬을 만든다. 나머지 값과
+ * `spanContext()` 같은 메서드는 프로토타입으로 이은 원래 스팬에서 읽는다(펼쳐서 복사하면 메서드가 빠진다).
+ */
 function redactSpan(span: FinishedSpan): FinishedSpan {
   return Object.create(span, {
     attributes: {
