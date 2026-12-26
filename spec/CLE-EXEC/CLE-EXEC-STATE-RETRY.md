@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-RETRY"
 title: "실행 상태 머신과 대기·재개 — 마지막 턴 재시도"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "01a443e651c80bcd80468c068c41d070f607f9e50127c64a953019ba1bd482f2"
+content_hash: "dd55ab0d4655ca108df2cbc874042e4cfeab0b118d8fe2c56a1143ec6020a83c"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "63ad6b36af52e87b98af58cf08324f00197c99e40e02d375d3db22496da1f2dd"
-etag: "sha256-a242554056e2d84106331ff74c33b01ee75cf2521cb785fa182e7f9bc009656d"
+mirror_sha256: "df644bbd33689b4dcb6208968618cbbba782728538a0b3f7737d27d012610fb3"
+etag: "sha256-e02cff8a97ad895e4e9c94894a7f868c37e32ebfa78d8a39394b522be733f24c"
 ---
 ## 개요
 
@@ -87,8 +87,8 @@ sequenceDiagram
   - 명령 시점: `retryLastTurn` 이 `_retryState` 를 소비하기 전에 실행을 읽는다. `failed` 가 아니거나 `finishedAt` 이 비어 있으면 `INVALID_EXECUTION_STATE` 로 거절한다. `finishedAt` 이 빈 `failed` 실행은 같은 실행의 다른 재시도 턴이 도는 중이다(아래 실행 단위 claim). 새 행을 만들지 않고 `_retryState` 도 소비하지 않는다.
   - 워커 진입 시점: `applyRetryLastTurn` 이 배달 claim 뒤 실행을 다시 읽는다. 명령과 워커 사이에 실행이 `failed` 에서 벗어났으면 새 행을 `failed` 로 마감하고 `node.failed` 를 낸 뒤 작업을 버린다. 같은 실행의 다른 재시도 턴이 park 했거나 실행이 취소된 경우다. 실행은 건드리지 않는다. 새 행 마감은 조건부 UPDATE(`status = 'running'`)라 이미 닫힌 행이면 이벤트도 내지 않는다.
 - 이 확인은 재시도 턴이 살아 있는 본 흐름과 같은 실행에서 함께 도는 것을 막는다.
-  - 노드가 에러로 끝나도 에러 포트로 흐름이 이어지면 실행은 `failed` 가 아니다(`running`·`waiting_for_input`·`completed`). 이때 [다시 시도] 버튼이 보여도 재시도는 거절된다.
-  - 재개 턴의 에러는 `port: 'error'` 여도 에러 포트로 흐름을 잇지 않고 실행을 `failed` 로 마감하므로 재시도 대상이다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)).
+  - 노드가 에러로 끝나도 그 노드나 호출 노드의 에러 포트로 이어지면 실행은 `failed` 가 아니다(`running`·`waiting_for_input`·`completed`). 이때 [다시 시도] 버튼이 보여도 재시도는 거절된다.
+  - 재개 턴의 에러는 `port: 'error'` 여도 그 노드의 에러 포트로 잇지 않는다. 실행이 `failed` 로 끝나면 재시도 대상이다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)).
   - [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md) 의 병렬 분기 안에서 실패했고 `errorPolicy` 가 `continue` 면 다른 분기가 도는 동안 실행은 `running` 이라 거절된다. 다른 정책에서는 모든 분기가 끝난 뒤에 실행이 `failed` 가 되므로 재시도 턴이 형제 분기와 겹치지 않는다.
 - **SOP 에이전트 노드는 실행 단위 claim 전에 그래프를 읽는다**: 다시 돌릴 턴에 `out_of_scope` 포트의 연결 여부를 넘겨야 하기 때문이다([턴 맥락](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)).
   - 읽지 못하면 새 행을 `failed` 로 마감하고 `node.failed` 를 낸 뒤 작업을 버린다. 실행은 건드리지 않는다. 소비한 `_retryState` 는 되살리지 않으므로 그 턴은 다시 재시도할 수 없다.

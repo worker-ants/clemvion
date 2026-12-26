@@ -2,19 +2,19 @@
 id: "CLE-NODE-ERROR"
 title: "노드 에러 처리 정책"
 type: "convention"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "a68b0f7b3f6bb9f5de392bd0d9000e9ba35f86b26cb4c6fcf9b99c02b48b2204"
+content_hash: "063f1de769dd4e56b7e9c346ed45353e56fcdcd4a1ecd412c90a713ca02d2388"
 read_as: "approved"
 task: null
 source_paths: ["spec/5-system/3-error-handling.md"]
-mirror_sha256: "6a60ef14573c57a6693fdcba9f724adaf8dc900ddd6b5a0a5558a49fad2b9ca8"
-etag: "sha256-151ea8ec2b129d3611ad8cccccfd72616b5dc72489d324ea656e5af62b1b2645"
+mirror_sha256: "c4b8f8539396de10d06059416891d23f82961aea762389350e9f3670ec2488ab"
+etag: "sha256-a1ce304f188db377c9fd8f59e310490920ab075557069ee96c0ea3d2e8e547bb"
 ---
 > 구현 상태: 부분 구현(재시도 간격 상한·워크플로우 수준 자동 재시도는 미구현) · 원문: `spec/5-system/3-error-handling.md` (§3, §4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -123,7 +123,7 @@ flowchart TD
 4. 에러 포트로 보낸 노드의 노드 실행 상태는 `failed` 로 기록한다. 실행은 계속 진행한다.
 5. 다음 노드는 `$node["X"].output.error?.code` 로 분기하거나 `$node["X"].port === 'error'` 로 판단한다.
 6. 멀티턴 AI 노드가 `max_retries` 같은 사유로 에러 종료하면 `output.error` 와 `output.result` 가 함께 있을 수 있다. 에러 여부는 `output.error` 가 있는지로 판단하고 부분 수집한 결과는 `output.result` 에서 읽는다.
-7. 입력 대기에서 재개된 멀티턴 AI 노드의 턴이 에러로 끝나 핸들러가 그 에러를 엔진의 턴 에러 처리에 넘기면 출력의 `port` 가 `error` 여도 규칙 2 ~ 4 를 적용하지 않는다. 엔진은 노드 실행과 실행을 `failed` 로 마감하고 다음 노드를 실행하지 않는다. 절차와 대상 노드는 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#적용-범위)에 있다. 정보 추출기가 LLM 호출 실패 · 수집 재시도 초과를 에러 출력으로 돌려준 재개 턴은 대상이 아니다. 이 턴은 규칙 2 를 따르고 규칙 3 · 4 는 적용하지 않는다. 노드 실행은 `completed` 이고 연결선이 없어도 실행은 `failed` 가 되지 않는다. 첫 진입 턴의 에러는 규칙 2 ~ 4 를 그대로 따른다. 다만 SOP 에이전트가 [이어받은 메시지](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)로 돌리는 첫 턴은 재개 턴 경로로 돌므로 이 규칙을 따른다.
+7. 입력 대기에서 재개된 멀티턴 AI 노드의 턴이 에러로 끝나 핸들러가 그 에러를 엔진의 턴 에러 처리에 넘기면 출력의 `port` 가 `error` 여도 규칙 2 ~ 4 를 적용하지 않는다. 엔진은 노드 실행과 실행을 `failed` 로 마감하고 다음 노드를 실행하지 않는다. 절차와 대상 노드, 동기 서브 워크플로우 안의 예외는 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#적용-범위)에 있다. 정보 추출기가 LLM 호출 실패 · 수집 재시도 초과를 에러 출력으로 돌려준 재개 턴은 대상이 아니다. 이 턴은 규칙 2 를 따르고 규칙 3 · 4 는 적용하지 않는다. 노드 실행은 `completed` 이고 연결선이 없어도 실행은 `failed` 가 되지 않는다. 첫 진입 턴의 에러는 규칙 2 ~ 4 를 그대로 따른다. 다만 SOP 에이전트가 [이어받은 메시지](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)로 돌리는 첫 턴은 재개 턴 경로로 돌므로 이 규칙을 따른다.
 
 핸들러가 실패를 throw 하고 이 정책이 걸리면 엔진이 출력을 만든다(`error-policy.handler.ts`). `output` 은 `{ error: { code, message } }` 이고 `details` 는 싣지 않는다. 엔진은 이 출력에 `error` 포트를 고르므로 위 규칙 2 · 3 · 4 가 `port: 'error'` 출력과 똑같이 걸린다.
 
