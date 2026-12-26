@@ -418,7 +418,9 @@ export function useEiaSession(deps: EiaSessionDeps) {
         if (presentations) dispatch({ type: "DISPLAY_MESSAGE", presentations, nodeId, at });
       } else if (name === "execution.user_message" || name === "execution.resumed") {
         // 앞의 입력 대기가 끝났다. 새로고침 뒤 재전송된 지난 대기가 입력창을 열어 두지 않게 닫는다.
-        dispatch({ type: "INPUT_TAKEN", at: serverTime((data as InputTakenEvent | undefined)?.timestamp) });
+        // `user_message` 에 실린 글은 보낸 메시지가 접수됐는지 가리는 데 쓴다(REQ-WCWIDGET-054).
+        const taken = data as InputTakenEvent | undefined;
+        dispatch({ type: "INPUT_TAKEN", text: taken?.message, at: serverTime(taken?.timestamp) });
       } else if (name === "execution.replay_unavailable") {
         // EIA 5분 버퍼 만료 — `seq > Last-Event-Id` 누락분 재전송 불가라는 서버 신호(EIA §5.2·NF-03).
         // 1-widget-app §3.1: getStatus snapshot(현재 conversationThread, EIA §5.3)으로 폴백해
