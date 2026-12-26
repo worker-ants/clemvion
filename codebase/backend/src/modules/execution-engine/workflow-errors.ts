@@ -363,6 +363,21 @@ export class CalledExecutionInputWaitSignal extends InputWaitEndSignal {
 }
 
 /**
+ * 재시도와 컨테이너의 항목 에러 정책이 다루지 않고 다시 던지는 에러인가. 사용자 취소 · 서버 쪽 중단([노드 취소] 규칙 23) ·
+ * 입력을 기다릴 수 없는 실행의 입력 대기다. 실행을 끝내는 에러를 새로 만들면 여기에 더한다. 노드 재시도 · ForEach ·
+ * Parallel · {@link isEngineControlSignal} 이 함께 쓴다.
+ *
+ * {@link ParkReleaseSignal} 은 실행의 끝이 아니라서 넣지 않는다.
+ */
+export function endsRunBeforeErrorPolicy(err: unknown): boolean {
+  return (
+    err instanceof ExecutionCancelledError ||
+    err instanceof ExecutionInterruptedError ||
+    err instanceof InputWaitEndSignal
+  );
+}
+
+/**
  * 서브 워크플로우 호출을 지나가는 에러 중 **호출자가 자기 실패로 바꾸지 않고 그대로 두어야 하는 엔진 제어 신호**다.
  * park({@link ParkReleaseSignal}) · 입력을 기다릴 수 없는 실행의 입력 대기({@link InputWaitEndSignal}) ·
  * 사용자 실행 중지({@link ExecutionCancelledError}) · 서버 쪽 중단({@link ExecutionInterruptedError})이 있고, 각자
@@ -374,12 +389,7 @@ export class CalledExecutionInputWaitSignal extends InputWaitEndSignal {
  * {@link SubWorkflowTimeoutError} 를 다시 감싸지 않고, 흡수 판단은 노드 취소(`AbortError`)도 다시 던진다.
  */
 export function isEngineControlSignal(err: unknown): boolean {
-  return (
-    err instanceof ParkReleaseSignal ||
-    err instanceof InputWaitEndSignal ||
-    err instanceof ExecutionCancelledError ||
-    err instanceof ExecutionInterruptedError
-  );
+  return err instanceof ParkReleaseSignal || endsRunBeforeErrorPolicy(err);
 }
 
 /**

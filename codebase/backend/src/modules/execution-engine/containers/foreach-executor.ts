@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ExecutionContext } from '../../../nodes/core/node-handler.interface';
-import { endsRunBeforeErrorPolicy, rethrowCallerAbort } from '../run-ending';
+import { rethrowCallerAbort } from '../run-ending';
+import { endsRunBeforeErrorPolicy } from '../workflow-errors';
 import { resolveIterationErrorCode } from './iteration-error-code';
 
 export type ForEachErrorPolicy = 'stop' | 'skip' | 'continue';

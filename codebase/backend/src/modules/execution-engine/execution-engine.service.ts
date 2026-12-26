@@ -48,6 +48,7 @@ import {
   ServerShutdownInterruptedError,
   MessageTooLongError,
   FormValidationError,
+  endsRunBeforeErrorPolicy,
   isEngineControlSignal,
   isSubWorkflowPassThroughError,
   ErrorPortFallbackError,
@@ -7718,15 +7719,9 @@ export class ExecutionEngineService
         // 이 sentinel 은 `name` 이 'AbortError' 가 아니라 `isAbortError` 에 걸리지 않아,
         // `policy:'retry'` 인 Sub-Workflow 노드에서 취소가 재시도 대상으로 오분류됐다
         // (최대 3회 재호출 + 최대 7초 백오프 뒤에야 cancelled 로 수렴).
-        // `err`(unknown) 로 판정한다 — `lastError` 는 선언 타입이 `Error | undefined`
-        // 라 instanceof 좌변으로 쓰면 TS2358 이 난다.
-        if (
-          isAbortError(lastError) ||
-          err instanceof ExecutionCancelledError ||
-          err instanceof ExecutionInterruptedError ||
-          // 다시 불러도 같은 자리에서 또 입력을 기다려야 한다. 서브 워크플로우만 되풀이해 돈다.
-          err instanceof InputWaitEndSignal
-        ) {
+        // 입력 대기로 끝난 것도 다시 부르지 않는다. 다시 불러도 같은 자리에서 또 기다려야 해서 서브
+        // 워크플로우만 되풀이해 돈다.
+        if (isAbortError(lastError) || endsRunBeforeErrorPolicy(err)) {
           throw lastError;
         }
 

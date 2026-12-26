@@ -6,10 +6,11 @@ import {
 } from '../../../nodes/core/node-handler.interface';
 import { ServerAbortReason } from '../server-abort';
 import {
+  endsRunBeforeErrorPolicy,
   ExecutionCancelledError,
   ExecutionInterruptedError,
 } from '../workflow-errors';
-import { endsRunBeforeErrorPolicy, rethrowCallerAbort } from '../run-ending';
+import { rethrowCallerAbort } from '../run-ending';
 import { resolveIterationErrorCode } from './iteration-error-code';
 
 export type ParallelErrorPolicy = 'stop' | 'continue' | 'cancel-others-on-fail';
@@ -323,7 +324,8 @@ export class ParallelExecutor {
       rethrowCallerAbort(upstreamSignal);
     }
     // 결과를 기다리는 자식 실행의 입력 대기는 정책과 상관없이 실행을 끝낸다(CLE-EXEC-AWAIT). 중단과 취소는 위에서
-    // 먼저 던졌으므로 여기 남는 것은 입력 대기다.
+    // 먼저 던졌으므로 여기 남는 것은 입력 대기다. `endsRunBeforeErrorPolicy` 에 더한 에러도 여기서 던진다. 순서를 앞당겨야
+    // 하는 에러면 위에 따로 둔다.
     const ending = failures.find((f) => endsRunBeforeErrorPolicy(f.error));
     if (ending) {
       throw ending.error;
