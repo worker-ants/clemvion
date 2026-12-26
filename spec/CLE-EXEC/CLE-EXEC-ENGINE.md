@@ -2,19 +2,19 @@
 id: "CLE-EXEC-ENGINE"
 title: "실행 엔진 개요와 그래프 순회"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "7dc465e47870fcc5f11146d16022f2809b1237d5c92ae2941b1b58e7afc6160c"
+content_hash: "feb6dd52240453b86af8191eb977286b94c4c02a5543ab2488f533f1dc692d39"
 read_as: "approved_fallback"
 task: "CLE-T-THZB3M"
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "1fc937e8ae04798e7107b1fb0b3da9a3533240df2e07975a4cfec62cca2fb579"
-etag: "sha256-021c39728f74fcbe41c6b0d695c22ca951eb364b8d15d166325d47b75aec846d"
+mirror_sha256: "da13332008feb0aa0d273b5aa2de8c5438365c4d53f1c525a439a338a9c240f6"
+etag: "sha256-0161f24430810d403d8ee1485c7cb435569591cbbdb3823e3c1545242a7c6c5a"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (Overview, §2, Rationale "C-1 god-class strangler-fig 분할"·"park 즉시 해제 + slow-path 일원화" 중 registry 항목과 `runNodeDispatchLoop` 반환 계약) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -157,8 +157,8 @@ dispatch 루프 `runNodeDispatchLoop` 는 `Promise<{ parked: boolean }>` 를 돌
 - 소스 노드 출력에 `_selectedPort` 가 있으면 연결선의 `sourcePort` 가 선택된 포트와 같을 때만 활성화한다.
 - `_selectedPort` 가 배열이면(Parallel 핸들러의 시작 시점 출력이나 Text Classifier 처럼 여러 포트를 한 번에 여는 경우) `sourcePort` 가 배열에 들어 있을 때 활성화한다. Parallel 은 `PARALLEL_ENGINE=v1` 에서 모든 병렬 분기가 끝나면 엔진이 `_selectedPort` 를 `'done'` 으로 덮어쓰므로 그 뒤 Parallel 에서 나가는 연결선 판정에는 `'done'` 이 쓰인다. `PARALLEL_ENGINE=off` 되돌림 경로에서는 시작 시점 배열이 그대로 쓰인다([Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#엔진-덮어쓰기-계약)). 포트 활성화 모델은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 5 를 따른다.
 - 소스 노드 출력에 `_selectedPort` 가 없거나 `undefined` 이거나 빈 배열이면 `error` 포트에서 나가는 연결선을 뺀 연결선은 항상 활성화된다(`GraphTraversalService.isPortFiltered`).
-  - 그래서 `_selectedPort` 를 내지 않는 일반 노드(값을 그대로 넘기는 노드)에 되돌아가는 연결선을 달면 빠져나올 수 없는 무한 루프가 된다.
-  - 이 루프는 `MAX_NODE_ITERATIONS` 한도에 걸려 결국 실패로 끝난다. 한 바퀴마다 입력 대기 노드를 지나면 한도에 걸리지 않는다([순환 안의 입력 대기 노드](#순환-안의-입력-대기-노드)).
+  - 그래서 `_selectedPort` 를 내지 않는 일반 노드(값을 그대로 넘기는 노드)에 단 되돌아가는 연결선은 그 노드가 실행을 마칠 때마다 활성화된다. 순환 안에 출구가 있는 노드가 하나도 없으면 빠져나올 수 없는 무한 루프가 된다.
+  - 그런 루프는 `MAX_NODE_ITERATIONS` 한도에 걸려 결국 실패로 끝난다. 한 바퀴마다 입력 대기 노드를 지나면 한도에 걸리지 않는다([순환 안의 입력 대기 노드](#순환-안의-입력-대기-노드)).
   - 그래서 순환 안에는 순환 밖으로 나가거나 실행을 끝내는 포트를 고를 수 있는 노드(출구가 있는 노드)가 있어야 한다. 되돌아가는 연결선이 꼭 그 노드에서 나올 필요는 없다. 출구의 뜻과 에디터가 출구가 없는 순환을 찾아 경고하는 규칙은 [연결선](../CLE-WF/CLE-WF-EDGE.md#순환은-경고만-하고-막지-않는다) 에 있다.
 - 활성화된 되돌아가는 연결선이 있으면 대상 노드부터 다시 실행한다. 다시 실행하는 구간의 포트 라우팅 건너뜀 상태는 초기화한다.
 

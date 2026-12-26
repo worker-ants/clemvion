@@ -2,19 +2,19 @@
 id: "CLE-WF-EDGE"
 title: "연결선"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
 requirements: ["REQ-EDGE-001", "REQ-EDGE-002", "REQ-EDGE-003", "REQ-EDGE-004", "REQ-EDGE-005", "REQ-EDGE-006", "REQ-EDGE-007", "REQ-EDGE-008", "REQ-EDGE-009", "REQ-EDGE-010", "REQ-EDGE-011", "REQ-EDGE-012", "REQ-EDGE-013", "REQ-EDGE-014", "REQ-EDGE-015", "REQ-EDGE-016", "REQ-EDGE-017", "REQ-EDGE-018", "REQ-EDGE-019", "REQ-EDGE-020", "REQ-EDGE-021", "REQ-EDGE-022", "REQ-EDGE-023", "REQ-EDGE-024", "REQ-EDGE-025", "REQ-EDGE-026", "REQ-EDGE-027", "REQ-EDGE-028", "REQ-EDGE-029", "REQ-EDGE-030", "REQ-EDGE-031", "REQ-EDGE-032", "REQ-EDGE-033", "REQ-EDGE-034", "REQ-EDGE-035", "REQ-EDGE-036", "REQ-EDGE-037", "REQ-EDGE-038", "REQ-EDGE-039"]
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "e90fcf7d931721a2b3bd708e5a188c948d4fc98f0f7e8009aa28ef93be2ee4f1"
+content_hash: "f9d58f0ac848f3761237e5862808fb1d84395625a3a8017d252e134a7454d052"
 read_as: "approved_fallback"
 task: "CLE-T-THZB3M"
 source_paths: ["spec/3-workflow-editor/2-edge.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "8a074e897b1853e4d543a4b32ab2ff0c1518efc4d3279906b2d357ce574f089c"
-etag: "sha256-628adddb4c11efccf33ae80d80a4dbc7cee439386abff72cf21e110821ab8c01"
+mirror_sha256: "0a19dd6e001722b0d30afd1726089e33efedeaa0fad3b8ca1ca69eae43d2e2b5"
+etag: "sha256-2229d2cc4c96db7bbac0c1c0260bcf36dffc70f7c5c7b04b997713239fc790e2"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/3-workflow-editor/2-edge.md`, `spec/3-workflow-editor/_product-overview.md` (§3.3 ED-EG-01~06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -196,6 +196,8 @@ AI 에이전트 노드 옆 도구 영역(Tool Area)에 노드를 놓아 도구�
 - `codebase/frontend/src/lib/utils/edge-utils.ts`
 - `codebase/frontend/src/app/(editor)/w/[slug]/workflows/[id]/editor-loader.tsx`
 - `codebase/backend/src/modules/edges/**`
+- `codebase/packages/graph-warning-rules/src/rules/cycle.ts`
+- `codebase/packages/graph-warning-rules/src/node-routing.ts`
 
 ## Rationale
 
@@ -224,7 +226,7 @@ AI 에이전트 노드 옆 도구 영역(Tool Area)에 노드를 놓아 도구�
 - 분기 노드가 순환 가운데 있으면 빠져나갈 수 있는데도 경고했다. 사용자 가이드가 권하는 구성(SOP 에이전트의 `out_of_scope` → AI 에이전트 → 템플릿 → SOP 에이전트)이 그랬다.
 - 어느 연결선이 되돌아가는 연결선인지는 DFS 를 시작한 노드에 따라 달라진다. 같은 순환이라도 노드 순서에 따라 경고가 붙기도 하고 안 붙기도 했다.
 
-그래서 순환에 든 노드에 출구가 있는지로 판정한다. 노드 순서에 기대던 판정을 없앴으므로 전에 경고가 없던 그래프에 새로 붙는 경우가 있다. 분기 노드의 정상 결과 포트가 모두 순환 안으로 이어진 그래프다. 통과형 노드가 하나라도 든 순환이라면 노드 순서에 따라 전에도 붙던 경고다. 저장과 실행은 막지 않는다.
+그래서 순환에 든 노드에 출구가 있는지로 판정한다. 노드 순서에 기대던 판정을 없앴으므로 전에 경고가 없던 그래프에 새로 붙는 경우가 있다. 분기 노드나 `http_request` 의 정상 결과 포트가 모두 순환 안으로 이어진 그래프다. 통과형 노드가 하나라도 든 순환이라면 노드 순서에 따라 전에도 붙던 경고다. 저장과 실행은 막지 않는다.
 
 - 기각: 비어 있는 `error` 포트도 출구로 보는 안. AI 에이전트 · HTTP Request · 텍스트 분류기는 `error` 포트를 비워 두는 일이 많아 정상 결과로는 끝나지 않는 순환의 경고까지 사라진다.
 - 기각: 분기 노드가 든 순환은 모두 빠져나갈 수 있다고 보는 안. 새 경고는 생기지 않지만 If/Else 의 두 포트가 모두 되돌아오는 순환을 놓친다.
