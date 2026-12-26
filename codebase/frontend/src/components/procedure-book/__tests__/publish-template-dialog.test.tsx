@@ -8,7 +8,10 @@ import {
   makeReview,
   makeSharedTemplate,
   makeSharedTemplateDetail,
+  neverAnswers,
+  REFRESHED_KEYS,
   setWorkspaces,
+  spyOnRefresh,
   TEMPLATE_ID,
 } from "./shared-template-fixtures";
 
@@ -68,6 +71,7 @@ describe("PublishTemplateDialog", () => {
   afterEach(cleanup);
 
   it("처음 게시하면 절차집의 이름과 설명을 채우고 확인한 승인 버전을 보내요", async () => {
+    const refreshed = spyOnRefresh();
     const { onOpenChange } = await renderDialog();
     await screen.findByLabelText("Template name");
 
@@ -90,6 +94,7 @@ describe("PublishTemplateDialog", () => {
     });
     expect(shared.get).not.toHaveBeenCalled();
     expect(toastSuccess).toHaveBeenCalledWith("Published as a template (published version 1)");
+    expect(refreshed()).toEqual(REFRESHED_KEYS);
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
@@ -218,6 +223,45 @@ describe("PublishTemplateDialog", () => {
         removeWorkspaceIds: ["ws-unknown-1"],
       }),
     );
+  });
+
+  it("목록을 읽은 뒤에 다른 관리자가 게시를 거뒀으면 처음 게시하는 것으로 시작해요", async () => {
+    shared.list.mockResolvedValue([makeSharedTemplate()]);
+    shared.get.mockRejectedValue(apiError(404, { error: { code: "RESOURCE_NOT_FOUND" } }));
+    await renderDialog();
+    await screen.findByLabelText("Template name");
+
+    expect(nameField()).toHaveValue("CS 표준");
+    fireEvent.click(confirmBox());
+    await publish();
+    expect(shared.publish).toHaveBeenCalledWith(BOOK_ID, expect.objectContaining({ expectedPublishVersion: null }));
+  });
+
+  it("게시본을 읽지 못한 까닭이 404 가 아니면 게시하지 못하게 막아요", async () => {
+    shared.list.mockResolvedValue([makeSharedTemplate()]);
+    shared.get.mockRejectedValue(apiError(500, { error: { code: "INTERNAL_ERROR" } }));
+    await renderDialog();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("A server error occurred");
+    expect(screen.queryByRole("button", { name: "Publish" })).not.toBeInTheDocument();
+  });
+
+  it("게시하는 동안에는 닫거나 고치거나 다시 보낼 수 없어요", async () => {
+    shared.publish.mockImplementation(neverAnswers);
+    const { onOpenChange } = await renderDialog();
+    await screen.findByLabelText("Template name");
+    fireEvent.click(confirmBox());
+    await publish();
+
+    expect(screen.getByRole("button", { name: "Publishing" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(nameField()).toBeDisabled();
+    expect(screen.getByLabelText("Template description")).toBeDisabled();
+    expect(confirmBox()).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    fireEvent.submit(nameField().closest("form")!);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(shared.publish).toHaveBeenCalledTimes(1);
   });
 
   it("버전이 어긋나면 확인할 자리를 다시 불러오고 확인 표시를 풀고 적은 값은 남겨요", async () => {

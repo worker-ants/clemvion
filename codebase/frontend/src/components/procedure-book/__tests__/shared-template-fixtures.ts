@@ -1,3 +1,5 @@
+import { QueryClient } from "@tanstack/react-query";
+import { vi } from "vitest";
 import type { WorkspaceRole } from "@/lib/stores/workspace-store";
 import { useWorkspaceStore } from "@/lib/stores/workspace-store";
 import type {
@@ -66,6 +68,22 @@ export function makeReview(
     ...overrides,
   };
 }
+
+/** 다시 읽게 한 조회의 키를 모은다. 게시와 공유가 바뀌면 {@link REFRESHED_KEYS} 를 모두 다시 읽어야 한다. */
+export function spyOnRefresh() {
+  const spy = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+  return () => spy.mock.calls.map(([filters]) => filters?.queryKey);
+}
+
+/** 공유 템플릿 목록과, 「새 버전 있음」을 보이는 절차집 목록 · 상세 */
+export const REFRESHED_KEYS = [
+  ["procedure-books", "shared-templates"],
+  ["procedure-books", "list"],
+  ["procedure-books", "detail"],
+];
+
+/** 응답이 오지 않는 요청 */
+export const neverAnswers = () => new Promise<never>(() => {});
 
 /** 지금 워크스페이스(ws-1)와 함께 공유 대상 후보를 가르는 워크스페이스들을 둔다. */
 export function setWorkspaces(role: WorkspaceRole) {

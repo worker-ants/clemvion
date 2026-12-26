@@ -6,7 +6,9 @@ import { apiError, BOOK_ID, createWrapper, makeBook } from "./procedure-book-fix
 import {
   makeReceivedTemplate,
   makeSharedTemplate,
+  REFRESHED_KEYS,
   setWorkspaces,
+  spyOnRefresh,
   TEMPLATE_ID,
 } from "./shared-template-fixtures";
 
@@ -452,9 +454,11 @@ describe("CreateProcedureBookDialog", () => {
       expect(dialog).toHaveTextContent("the publishing workspace has to share it again");
       expect(shared.leave).not.toHaveBeenCalled();
       shared.list.mockResolvedValue([]);
+      const refreshed = spyOnRefresh();
       await act(async () => {
         fireEvent.click(within(dialog).getByRole("button", { name: "Stop sharing" }));
       });
+      expect(refreshed()).toEqual(REFRESHED_KEYS);
 
       expect(shared.leave).toHaveBeenCalledWith(TEMPLATE_ID);
       await waitFor(() =>

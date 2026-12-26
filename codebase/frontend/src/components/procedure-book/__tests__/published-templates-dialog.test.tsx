@@ -6,7 +6,10 @@ import {
   makeReceivedTemplate,
   makeSharedTemplate,
   makeSharedTemplateDetail,
+  neverAnswers,
+  REFRESHED_KEYS,
   setWorkspaces,
+  spyOnRefresh,
   TEMPLATE_ID,
 } from "./shared-template-fixtures";
 
@@ -135,9 +138,11 @@ describe("PublishedTemplatesDialog", () => {
     expect(shared.withdraw).not.toHaveBeenCalled();
 
     shared.list.mockResolvedValue([]);
+    const refreshed = spyOnRefresh();
     await act(async () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Withdraw" }));
     });
+    expect(refreshed()).toEqual(REFRESHED_KEYS);
 
     expect(shared.withdraw).toHaveBeenCalledWith(TEMPLATE_ID);
     expect(await screen.findByText("No published templates")).toBeInTheDocument();
@@ -153,6 +158,37 @@ describe("PublishedTemplatesDialog", () => {
 
     expect(within(dialog).getByRole("alert")).toHaveTextContent(/admin/i);
     expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("거두는 동안에는 확인 창을 닫을 수 없어요", async () => {
+    shared.withdraw.mockImplementation(neverAnswers);
+    const { onOpenChange } = await renderDialog();
+    const dialog = await openWithdraw();
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Withdraw" }));
+    });
+
+    expect(within(dialog).getByRole("button", { name: "Withdraw" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(dialog).toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("공유 대상을 저장하는 동안에는 창을 닫을 수 없어요", async () => {
+    shared.updateTargets.mockImplementation(neverAnswers);
+    const { onOpenChange } = await renderDialog();
+    const dialog = await openTargets();
+    fireEvent.click(await within(dialog).findByRole("checkbox", { name: "3호점" }));
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    });
+
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(within(dialog).getByRole("checkbox", { name: "3호점" })).toBeDisabled();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(dialog).toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it("목록을 불러오지 못하면 알리고 다시 불러올 수 있어요", async () => {

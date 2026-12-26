@@ -16,6 +16,7 @@ import {
   type SharedTemplatePublishReview,
 } from "@/lib/api/shared-procedure-book-templates";
 import { useWorkspaceStore } from "@/lib/stores/workspace-store";
+import { readProcedureBookError } from "./procedure-book-errors";
 
 /** 지금 워크스페이스가 이 절차집으로 게시한 템플릿. 공유받은 템플릿은 원본 절차집을 알리지 않는다. */
 export function findPublishedTemplate(
@@ -49,6 +50,16 @@ export function useSharedTemplateDetail(templateId: string) {
   });
 }
 
+/** 게시한 템플릿을 읽는다. 목록을 읽은 뒤에 다른 관리자가 거뒀으면 게시하지 않은 것과 같다. */
+async function readPublishedTemplate(templateId: string): Promise<SharedProcedureBookTemplateDetail | null> {
+  try {
+    return await sharedProcedureBookTemplatesApi.get(templateId);
+  } catch (error) {
+    if (readProcedureBookError(error).status === 404) return null;
+    throw error;
+  }
+}
+
 /** 게시 대화상자가 여는 순간의 서버 상태. 처음 게시하면 `template` 이 `null` 이다. */
 export interface SharedTemplatePublishContext {
   review: SharedTemplatePublishReview;
@@ -71,7 +82,7 @@ export function useSharedTemplatePublishContext(bookId: string) {
       const published = findPublishedTemplate(templates, bookId);
       return {
         review,
-        template: published ? await sharedProcedureBookTemplatesApi.get(published.id) : null,
+        template: published ? await readPublishedTemplate(published.id) : null,
       };
     },
     ...SNAPSHOT_QUERY,

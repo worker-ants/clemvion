@@ -79,13 +79,15 @@ export function yamlRequestErrorKey(error: unknown): TranslationKey | undefined 
   return undefined;
 }
 
-/** 공유 템플릿 화면이 받는 코드의 문구. 역할 거부(403) 같은 그 밖의 코드는 공용 표에서 고른다. */
+/**
+ * 공유 템플릿 화면이 받는 코드의 문구. 역할 거부(403) 같은 그 밖의 코드는 공용 표에서 고른다. 공유 대상 한도 초과는 응답의
+ * 한도를 함께 적어야 해서 {@link sharedTemplateErrorMessage} 가 따로 만든다.
+ */
 export const SHARED_TEMPLATE_ERRORS: ServerErrorKeyTable = {
   [SHARED_TEMPLATE_ERROR_CODES.reviewRequired]: "procedureBooks.sharedTemplates.errors.reviewRequired",
   [SHARED_TEMPLATE_ERROR_CODES.versionConflict]: "procedureBooks.sharedTemplates.errors.versionConflict",
   [SHARED_TEMPLATE_ERROR_CODES.sourceNotApproved]: "procedureBooks.sharedTemplates.errors.sourceNotApproved",
   [SHARED_TEMPLATE_ERROR_CODES.targetNotAllowed]: "procedureBooks.sharedTemplates.errors.targetNotAllowed",
-  [SHARED_TEMPLATE_ERROR_CODES.targetLimitExceeded]: "procedureBooks.sharedTemplates.errors.targetLimitExceeded",
   [SHARED_TEMPLATE_ERROR_CODES.definitionInvalid]: "procedureBooks.sharedTemplates.errors.definitionInvalid",
   RESOURCE_NOT_FOUND: "procedureBooks.sharedTemplates.errors.notFound",
   VALIDATION_ERROR: "procedureBooks.sharedTemplates.errors.invalid",

@@ -22,15 +22,23 @@ import { Notice } from "./notice";
 import { sharedTemplateErrorMessage } from "./procedure-book-errors";
 import { useRefreshSharedTemplates } from "./use-shared-templates";
 
-/** 게시 거두기(게시한 쪽)와 공유 끊기(공유받은 쪽). 확인 창에 적을 말의 순서도 여기서 정한다. */
+/** 게시 거두기(게시한 쪽)와 공유 끊기(공유받은 쪽). `lines` 는 확인 창에 차례로 적을 문구의 키다. */
 const ACTIONS = {
   withdraw: {
     run: (id: string) => sharedProcedureBookTemplatesApi.withdraw(id),
-    lines: ["irreversible", "booksKept", "copiesKept"],
+    lines: [
+      "procedureBooks.sharedTemplates.withdraw.irreversible",
+      "procedureBooks.sharedTemplates.withdraw.booksKept",
+      "procedureBooks.sharedTemplates.withdraw.copiesKept",
+    ],
   },
   leave: {
     run: (id: string) => sharedProcedureBookTemplatesApi.leave(id),
-    lines: ["effect", "booksKept", "again"],
+    lines: [
+      "procedureBooks.sharedTemplates.leave.effect",
+      "procedureBooks.sharedTemplates.leave.booksKept",
+      "procedureBooks.sharedTemplates.leave.again",
+    ],
   },
 } as const;
 
@@ -86,10 +94,6 @@ function ConfirmBody({
       setMessage(sharedTemplateErrorMessage(error, t, t(`procedureBooks.sharedTemplates.${action}.failed`))),
   });
   const pending = mutation.isPending;
-  const lines =
-    action === "withdraw"
-      ? ACTIONS.withdraw.lines.map((line) => t(`procedureBooks.sharedTemplates.withdraw.${line}`))
-      : ACTIONS.leave.lines.map((line) => t(`procedureBooks.sharedTemplates.leave.${line}`));
 
   return (
     <div className="min-w-0 space-y-4">
@@ -99,8 +103,8 @@ function ConfirmBody({
         </DialogTitle>
         <DialogDescription asChild>
           <ul className="list-disc space-y-1 pl-5">
-            {lines.map((line) => (
-              <li key={line}>{line}</li>
+            {ACTIONS[action].lines.map((key) => (
+              <li key={key}>{t(key)}</li>
             ))}
           </ul>
         </DialogDescription>
