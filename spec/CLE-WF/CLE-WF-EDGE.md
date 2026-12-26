@@ -2,19 +2,19 @@
 id: "CLE-WF-EDGE"
 title: "연결선"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
 requirements: ["REQ-EDGE-001", "REQ-EDGE-002", "REQ-EDGE-003", "REQ-EDGE-004", "REQ-EDGE-005", "REQ-EDGE-006", "REQ-EDGE-007", "REQ-EDGE-008", "REQ-EDGE-009", "REQ-EDGE-010", "REQ-EDGE-011", "REQ-EDGE-012", "REQ-EDGE-013", "REQ-EDGE-014", "REQ-EDGE-015", "REQ-EDGE-016", "REQ-EDGE-017", "REQ-EDGE-018", "REQ-EDGE-019", "REQ-EDGE-020", "REQ-EDGE-021", "REQ-EDGE-022", "REQ-EDGE-023", "REQ-EDGE-024", "REQ-EDGE-025", "REQ-EDGE-026", "REQ-EDGE-027", "REQ-EDGE-028", "REQ-EDGE-029", "REQ-EDGE-030", "REQ-EDGE-031", "REQ-EDGE-032", "REQ-EDGE-033", "REQ-EDGE-034", "REQ-EDGE-035", "REQ-EDGE-036", "REQ-EDGE-037", "REQ-EDGE-038", "REQ-EDGE-039"]
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "172796e60cd029aba48b7273918e80238ae39ac9874f7f6e90f5acb00b766e74"
-read_as: "approved"
-task: null
+content_hash: "e90fcf7d931721a2b3bd708e5a188c948d4fc98f0f7e8009aa28ef93be2ee4f1"
+read_as: "approved_fallback"
+task: "CLE-T-THZB3M"
 source_paths: ["spec/3-workflow-editor/2-edge.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "b00db632c999963d5027ef064dc1dd467fa172c0878ce274e86f072729a0a604"
-etag: "sha256-095a788f82943582be0f9afc1c9434caf88a6291d7bcbf352452476949ef1fc7"
+mirror_sha256: "8a074e897b1853e4d543a4b32ab2ff0c1518efc4d3279906b2d357ce574f089c"
+etag: "sha256-628adddb4c11efccf33ae80d80a4dbc7cee439386abff72cf21e110821ab8c01"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/3-workflow-editor/2-edge.md`, `spec/3-workflow-editor/_product-overview.md` (§3.3 ED-EG-01~06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -211,9 +211,9 @@ AI 에이전트 노드 옆 도구 영역(Tool Area)에 노드를 놓아 도구�
 
 결정일: 2026-07-07
 
-처음에는 "연결선을 만들 때 DAG 인지 검사하고 순환이면 막는다" 를 계획했지만 구현하지 않은 상태였다. 그 사이 실행 엔진이 **분기 노드(Switch, If/Else 등)의 포트 경로 선택을 통한 되돌아가는 순환**(재시도·폴링 루프)을 정식 지원하게 됐다. 그러자 "모든 순환 차단" 은 정당한 워크플로우를 막게 되어 더는 맞지 않았다. 그래서 **에디터(사람이 그리는 캔버스)는 경고만 하고 막지 않기로** 확정했다. 순환 생성은 허용하고 **분기 노드로 탈출할 수 없는 순환**만 `graph:unescapable-cycle` 경고 배지로 드러낸다. 탈출할 수 있는지 판정하는 기준은 2026-12-26 에 [바꿨다](#r-3-되돌아가는-연결선의-출발-노드-대신-순환의-출구를-본다).
+처음에는 "연결선을 만들 때 DAG 인지 검사하고 순환이면 막는다" 를 계획했지만 구현하지 않은 상태였다. 그 사이 실행 엔진이 **분기 노드(Switch, If/Else 등)의 포트 경로 선택을 통한 되돌아가는 순환**(재시도·폴링 루프)을 정식 지원하게 됐다. 그러자 "모든 순환 차단" 은 정당한 워크플로우를 막게 되어 더는 맞지 않았다. 그래서 **에디터(사람이 그리는 캔버스)는 경고만 하고 막지 않기로** 확정했다. 순환 생성은 허용하고 **탈출할 수 없는 순환**만 `graph:unescapable-cycle` 경고 배지로 드러낸다. 탈출할 수 있는지 판정하는 기준은 2026-12-26 에 [바꿨다](#r-3-되돌아가는-연결선의-출발-노드-대신-순환의-출구를-본다).
 
-반면 백엔드 `shadow-workflow.ts`(AI 어시스턴트의 LLM 도구)는 **여전히 순환을 에러로 막는다**. **표면마다 요구가 다르기 때문**이다. 사람은 분기 노드로 탈출하는 순환을 일부러 그릴 수 있어야 한다(그래서 경고). LLM 이 자동으로 만드는 도구 호출 순서는 결정적인 DAG 로 검사하고 순서를 정해야 안전하다(그래서 차단). 두 판정 모두 **컨테이너 반복의 되돌아오는 연결선(`targetHandle === 'emit'`)을 예외**로 두고 기준(`CONTAINER_LOOPBACK_PORTS = {'emit'}`)을 공유한다.
+반면 백엔드 `shadow-workflow.ts`(AI 어시스턴트의 LLM 도구)는 **여전히 순환을 에러로 막는다**. **표면마다 요구가 다르기 때문**이다. 사람은 탈출할 수 있는 순환을 일부러 그릴 수 있어야 한다(그래서 경고). LLM 이 자동으로 만드는 도구 호출 순서는 결정적인 DAG 로 검사하고 순서를 정해야 안전하다(그래서 차단). 두 판정 모두 **컨테이너 반복의 되돌아오는 연결선(`targetHandle === 'emit'`)을 예외**로 두고 기준(`CONTAINER_LOOPBACK_PORTS = {'emit'}`)을 공유한다.
 
 ### R-3. 되돌아가는 연결선의 출발 노드 대신 순환의 출구를 본다
 
@@ -221,12 +221,13 @@ AI 에이전트 노드 옆 도구 영역(Tool Area)에 노드를 놓아 도구�
 
 처음에는 DFS 로 되돌아가는 연결선을 찾아 그 출발 노드가 분기 노드가 아니면 경고했다. 이 기준에는 문제가 둘 있었다.
 
-- 분기 노드가 순환 가운데 있으면 빠져나갈 수 있는데도 경고했다. 유저 가이드가 권하는 구성(SOP 에이전트의 `out_of_scope` → AI 에이전트 → 템플릿 → SOP 에이전트)이 그랬다.
+- 분기 노드가 순환 가운데 있으면 빠져나갈 수 있는데도 경고했다. 사용자 가이드가 권하는 구성(SOP 에이전트의 `out_of_scope` → AI 에이전트 → 템플릿 → SOP 에이전트)이 그랬다.
 - 어느 연결선이 되돌아가는 연결선인지는 DFS 를 시작한 노드에 따라 달라진다. 같은 순환이라도 노드 순서에 따라 경고가 붙기도 하고 안 붙기도 했다.
 
 그래서 순환에 든 노드에 출구가 있는지로 판정한다. 노드 순서에 기대던 판정을 없앴으므로 전에 경고가 없던 그래프에 새로 붙는 경우가 있다. 분기 노드의 정상 결과 포트가 모두 순환 안으로 이어진 그래프다. 통과형 노드가 하나라도 든 순환이라면 노드 순서에 따라 전에도 붙던 경고다. 저장과 실행은 막지 않는다.
 
 - 기각: 비어 있는 `error` 포트도 출구로 보는 안. AI 에이전트 · HTTP Request · 텍스트 분류기는 `error` 포트를 비워 두는 일이 많아 정상 결과로는 끝나지 않는 순환의 경고까지 사라진다.
 - 기각: 분기 노드가 든 순환은 모두 빠져나갈 수 있다고 보는 안. 새 경고는 생기지 않지만 If/Else 의 두 포트가 모두 되돌아오는 순환을 놓친다.
+- 기각: 노드 유형별 분류를 노드 정의에서 읽는 안. 노드 정의에는 포트를 하나만 고르는지 함께 여는지가 없어서 정의의 형식부터 넓혀야 한다. 규칙은 노드와 연결선만 받는 함수라서 정의를 넘기는 길도 새로 만들어야 한다. 그래서 분류표 `NODE_ROUTING` 을 규칙 패키지에 두고 백엔드 테스트로 노드 스키마와 대조한다.
 
 연결선 분할의 범위 결정은 [하위 문서](CLE-WF-EDGE-UI.md#rationale) 에 있다.

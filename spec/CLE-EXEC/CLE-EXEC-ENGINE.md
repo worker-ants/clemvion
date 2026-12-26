@@ -2,19 +2,19 @@
 id: "CLE-EXEC-ENGINE"
 title: "실행 엔진 개요와 그래프 순회"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "593b95574dde08bcba4cf79ae2d95ee0feaa62ac4b40d93ff5b8f8ac0e077c29"
-read_as: "approved"
-task: null
+content_hash: "7dc465e47870fcc5f11146d16022f2809b1237d5c92ae2941b1b58e7afc6160c"
+read_as: "approved_fallback"
+task: "CLE-T-THZB3M"
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "ffd9f30e15ea47ccc30c9e3d290744ed7ef8cf0d163437ddb68c869e5fd8043b"
-etag: "sha256-6c2cbb5ee7e46b29d437e34759f338117c1c2623837af543a1876a420346deb7"
+mirror_sha256: "1fc937e8ae04798e7107b1fb0b3da9a3533240df2e07975a4cfec62cca2fb579"
+etag: "sha256-021c39728f74fcbe41c6b0d695c22ca951eb364b8d15d166325d47b75aec846d"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (Overview, §2, Rationale "C-1 god-class strangler-fig 분할"·"park 즉시 해제 + slow-path 일원화" 중 registry 항목과 `runNodeDispatchLoop` 반환 계약) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -158,7 +158,7 @@ dispatch 루프 `runNodeDispatchLoop` 는 `Promise<{ parked: boolean }>` 를 돌
 - `_selectedPort` 가 배열이면(Parallel 핸들러의 시작 시점 출력이나 Text Classifier 처럼 여러 포트를 한 번에 여는 경우) `sourcePort` 가 배열에 들어 있을 때 활성화한다. Parallel 은 `PARALLEL_ENGINE=v1` 에서 모든 병렬 분기가 끝나면 엔진이 `_selectedPort` 를 `'done'` 으로 덮어쓰므로 그 뒤 Parallel 에서 나가는 연결선 판정에는 `'done'` 이 쓰인다. `PARALLEL_ENGINE=off` 되돌림 경로에서는 시작 시점 배열이 그대로 쓰인다([Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#엔진-덮어쓰기-계약)). 포트 활성화 모델은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 5 를 따른다.
 - 소스 노드 출력에 `_selectedPort` 가 없거나 `undefined` 이거나 빈 배열이면 `error` 포트에서 나가는 연결선을 뺀 연결선은 항상 활성화된다(`GraphTraversalService.isPortFiltered`).
   - 그래서 `_selectedPort` 를 내지 않는 일반 노드(값을 그대로 넘기는 노드)에 되돌아가는 연결선을 달면 빠져나올 수 없는 무한 루프가 된다.
-  - 이 루프는 `MAX_NODE_ITERATIONS` 한도에 걸려 결국 실패로 끝난다. 루프 안에 입력 대기 노드가 있으면 한도에 걸리지 않는다([순환 안의 입력 대기 노드](#순환-안의-입력-대기-노드)).
+  - 이 루프는 `MAX_NODE_ITERATIONS` 한도에 걸려 결국 실패로 끝난다. 한 바퀴마다 입력 대기 노드를 지나면 한도에 걸리지 않는다([순환 안의 입력 대기 노드](#순환-안의-입력-대기-노드)).
   - 그래서 순환 안에는 순환 밖으로 나가거나 실행을 끝내는 포트를 고를 수 있는 노드(출구가 있는 노드)가 있어야 한다. 되돌아가는 연결선이 꼭 그 노드에서 나올 필요는 없다. 출구의 뜻과 에디터가 출구가 없는 순환을 찾아 경고하는 규칙은 [연결선](../CLE-WF/CLE-WF-EDGE.md#순환은-경고만-하고-막지-않는다) 에 있다.
 - 활성화된 되돌아가는 연결선이 있으면 대상 노드부터 다시 실행한다. 다시 실행하는 구간의 포트 라우팅 건너뜀 상태는 초기화한다.
 
@@ -167,7 +167,8 @@ dispatch 루프 `runNodeDispatchLoop` 는 `Promise<{ parked: boolean }>` 를 돌
 컨테이너 본문에는 입력 대기 노드(form·버튼·멀티턴 AI·SOP 에이전트)를 둘 수 없다([컨테이너 실행](CLE-EXEC-CONTAINER.md)). 반면 글로벌 그래프의 순환은 입력 대기 노드를 본문에 포함하거나 대상으로 삼을 수 있고 엔진은 이를 막지 않는다.
 
 - 순환이 입력 대기 노드를 다시 지나면 그 노드는 다시 실행되고 사용자에게 입력을 다시 요청한다. 이것은 의도된 루프 동작이다. 반복마다 새 노드 실행 행이 생기고 이전 반복의 행은 `completed` 로 남는다.
-- 다시 묻는 횟수에는 한도가 없다. 입력을 받아 재개할 때마다 노드별 횟수를 0부터 다시 세므로 입력 대기를 사이에 둔 순환은 `MAX_NODE_ITERATIONS` 에 걸리지 않는다. 한 바퀴를 돌 때마다 사용자의 입력이 있어야 하므로 혼자 끝없이 돌지는 않는다.
+- 다시 묻는 횟수에는 한도가 없다. 입력을 받아 재개할 때마다 노드별 횟수를 0부터 다시 세므로 한 바퀴마다 입력 대기 노드를 지나는 순환은 `MAX_NODE_ITERATIONS` 에 걸리지 않는다. 그런 순환은 한 바퀴를 돌 때마다 사용자의 입력이 있어야 하므로 혼자 끝없이 돌지는 않는다.
+- 순환 안에 입력 대기 노드가 있어도 그 노드를 거치지 않고 도는 길이 있으면 그 길로 도는 동안에는 횟수가 쌓여 한도에 걸린다.
 - 입력 대기 노드가 있는 순환에서도 빠져나오려면 순환 밖으로 나가거나 실행을 끝내는 포트가 선택돼야 한다.
 - 마지막 턴 재시도로 재진입한 경우도 같다. 재시도에 성공한 AI 에이전트 노드가 되돌아가는 연결선의 소스이면 이어지는 순회는 일반 실행처럼 순환에 다시 들어간다. 실패 전에 이미 응답이 끝난 입력 대기 노드가 순환 본문에 있으면 다시 묻는다. 재진입이 끝난 뒤의 그래프 진행은 일반 `completed` 노드와 같다는 정책의 결과다. 재진입 흐름은 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 에 있다.
 
@@ -297,9 +298,9 @@ import 를 옮기자 `ws.service` ↔ `gateway` ↔ `retry` ↔ `event-emitter` 
 
 ### 글로벌 순환 안의 입력 대기 노드를 막지 않는다
 
-컨테이너 본문은 반복 회차마다 결과를 모으는 구조라서 입력 대기가 끼면 반복의 뜻이 흐려진다. 글로벌 순환은 사용자가 분기 노드로 만든 루프이고 루프를 돌 때마다 다시 묻는 것이 사용자가 기대하는 동작이다. 그래서 금지하지 않는다. 한 바퀴마다 사용자의 입력을 기다리므로 순환이 혼자 끝없이 돌지 않는다. 반복마다 노드 실행 행이 새로 생기므로 이전 응답 기록도 남는다.
+컨테이너 본문은 반복 회차마다 결과를 모으는 구조라서 입력 대기가 끼면 반복의 뜻이 흐려진다. 글로벌 순환은 사용자가 일부러 만든 루프이고 루프를 돌 때마다 다시 묻는 것이 사용자가 기대하는 동작이다. 그래서 금지하지 않는다. 한 바퀴마다 입력 대기 노드를 지나는 순환은 그때마다 사용자의 입력을 기다리므로 혼자 끝없이 돌지 않는다. 입력 대기 노드를 거치지 않고 도는 동안에는 `MAX_NODE_ITERATIONS` 가 횟수를 제한한다. 반복마다 노드 실행 행이 새로 생기므로 이전 응답 기록도 남는다.
 
-2026-12-26 에 근거를 바로잡았다. 전에는 `MAX_NODE_ITERATIONS` 로 횟수를 제한한다고 적었지만 재개할 때마다 횟수를 0부터 다시 세므로 입력 대기가 있는 순환은 이 한도에 걸리지 않는다. 동작은 바꾸지 않았다.
+2026-12-26 에 근거를 바로잡았다. 전에는 `MAX_NODE_ITERATIONS` 로 횟수를 제한한다고 적었지만 재개할 때마다 횟수를 0부터 다시 세므로 한 바퀴마다 입력 대기 노드를 지나는 순환은 이 한도에 걸리지 않는다. 동작은 바꾸지 않았다.
 
 ### 세그먼트 안의 노드는 같은 프로세스가 직접 dispatch 한다
 
