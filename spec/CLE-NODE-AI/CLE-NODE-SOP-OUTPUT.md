@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT"
 title: "SOP 에이전트 노드 — 출력과 절차 추적"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "680f79e6f27be5d4d3ec3895e25358580d0fa9b79a1ee76888fe1d18e632dbf2"
-read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+content_hash: "f3a6c8261328746c0c366ca687df2f19afb688e5ae483ae50a40ceffd342e1d3"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "b4c54b4683988b292e70945e6b10554883c4937352b937608a517c951a5ae55c"
-etag: "sha256-2f9ab7046bc82e2633cfd809af9f28ec10e8e59724b888fd8f661bee1e91071a"
+mirror_sha256: "5e50609043834008b04e3e56bdc137c584d4b385426d3674b39bfae8936eac39"
+etag: "sha256-694360fc274a8ee5360e13d7e728e397495907dc4191864a4c8dadbd8c5ba794"
 ---
 ## 개요
 
@@ -34,7 +34,7 @@ etag: "sha256-2f9ab7046bc82e2633cfd809af9f28ec10e8e59724b888fd8f661bee1e91071a"
 | 고객 종료 | `ended`, `user_ended` 포트 | `result` | `user_ended` |
 | 최대 턴 | `ended`, `max_turns` 포트 | `result` | `max_turns` |
 | 범위 밖 문의 | `ended`, `out_of_scope` 포트 | `result`(`customerMessage` 채움) | `out_of_scope` |
-| 에러 | `ended`, `error` 포트 | `error` · `result` | `error` |
+| 에러 | `ended`, `error` 포트 | `error` · `result` | `error`. 첫 진입 확인 실패면 없음 |
 | 취소 | 출력 없음. 노드 실행이 `cancelled` | 없음 | 없음 |
 | 재개 정리 | 노드 출력 없음. 엔진이 노드 실행을 `failed` 로 정리한다 | 없음 | 없음 |
 

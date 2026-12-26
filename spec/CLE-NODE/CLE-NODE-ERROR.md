@@ -2,19 +2,19 @@
 id: "CLE-NODE-ERROR"
 title: "노드 에러 처리 정책"
 type: "convention"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "bb42280e62ed12ffafb530fcb62b6415ab00c0aa93d67858a0f056b816c97d52"
-read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+content_hash: "a68b0f7b3f6bb9f5de392bd0d9000e9ba35f86b26cb4c6fcf9b99c02b48b2204"
+read_as: "approved"
+task: null
 source_paths: ["spec/5-system/3-error-handling.md"]
-mirror_sha256: "0c4f31d3e83ecd3f8d5d7feae8d6c63633a1d8d2cc1de28ad5c7b01f65a9ee53"
-etag: "sha256-b2fa24a61d67f0b2c0ec1872268665b9ed653b2595cef33e589ed82388345b82"
+mirror_sha256: "6a60ef14573c57a6693fdcba9f724adaf8dc900ddd6b5a0a5558a49fad2b9ca8"
+etag: "sha256-151ea8ec2b129d3611ad8cccccfd72616b5dc72489d324ea656e5af62b1b2645"
 ---
 > 구현 상태: 부분 구현(재시도 간격 상한·워크플로우 수준 자동 재시도는 미구현) · 원문: `spec/5-system/3-error-handling.md` (§3, §4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -299,7 +299,7 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 
 결정일: 2026-12-04
 
-입력 대기에서 재개된 멀티턴 AI 노드의 턴이 에러로 끝나면 `port` 가 `error` 여도 규칙 2 ~ 4 로 라우팅하지 않고 노드 실행과 실행을 `failed` 로 마감한다(§2 규칙 7). `port: 'error'` 출력을 경로와 무관하게 같은 규칙으로 다룬다는 앞선 결정([throw 한 실패도 `error` 포트를 고른다](#throw-한-실패도-error-포트를-고른다) 등)의 예외이고 재개 턴 하나로 좁힌다.
+입력 대기에서 재개된 멀티턴 AI 노드의 턴이 에러로 끝나면 `port` 가 `error` 여도 규칙 2 ~ 4 로 라우팅하지 않고 노드 실행과 실행을 `failed` 로 마감한다(§2 규칙 7). `port: 'error'` 출력을 경로와 무관하게 같은 규칙으로 다룬다는 앞선 결정([throw 한 실패도 `error` 포트를 고른다](#throw-한-실패도-error-포트를-고른다) 등)의 예외이고 재개 턴과 이어받은 첫 턴에만 둔다.
 
 - 입력 대기 중인 멀티턴 AI 턴의 에러는 실행을 `failed` 로 마감한다는 결정이 이미 있다([실행 상태 머신 — Rationale](../CLE-EXEC/CLE-EXEC-STATE.md#rationale) 의 `waiting_for_input → failed` 결정). 규칙 7 은 그 결정을 에러 포트 규칙 쪽에 적은 것이다.
 - 마지막 턴 재시도는 실행이 `failed` 일 때만 받는다([재시도 전제와 재시도 턴 시작](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작)). 에러 포트로 흐름을 이으면 실행이 `failed` 로 끝나지 않아 재시도할 수 없다.

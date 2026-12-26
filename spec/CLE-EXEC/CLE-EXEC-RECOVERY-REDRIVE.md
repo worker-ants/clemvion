@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-REDRIVE"
 title: "장애 복구와 안전 종료 — 크래시 재구동과 부팅 복구 스캔"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "b153dd919516bf2eef56fac41a78afd1ebc4edc1e88fab1caa350045783605d1"
-read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+content_hash: "33b02d09803e89a49cfdd5715b4904df2c029621a65a49d9e45241351af17d03"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "92736329acebad1c9d0585826747a451a649d9769e27886d70d77ef741c52c78"
-etag: "sha256-bbbd7881d78a4e6c71eaad06f15dd256e930bdf6f0553a590f97eb0c12ff6202"
+mirror_sha256: "512955f65ae0fc12064b93ba9a254f6b18065a0782116084e4ecd95e79ef63d4"
+etag: "sha256-bcc511b0f89cfd5de05d4c812f2649bc6c841902fe1ba81d8218818be757e965"
 ---
 ## 개요
 
@@ -107,7 +107,7 @@ lock 을 잡은 인스턴스는 네 단계를 차례로 돈다.
 - **best-effort**: 이 단계가 실패해도 부팅을 막지 않는다. 예외는 error 로그로만 남기고 다음 부팅 스캔이 같은 행을 다시 본다. lock 을 잡지 못한 인스턴스는 이 단계도 건너뛴다.
 - **덮는 출처**: 아래 세 경우는 모두 「부모 실행 종결 + 노드 실행 행 `running`」 이라 한 조건으로 닫힌다.
   1. 마지막 턴 재시도(`retry_last_turn`)의 2차 claim(`claimSpawnedRetryRow`)이 재배달을 버려서 남은 `running` 새 행. 실행은 `failed` 다.
-  2. 2차 claim 이 성공한 뒤 턴에 들어가기 전에 난 예외나 크래시로 남은 새 행. 그 뒤의 재배달은 claim 에 실패해 1 과 같이 끝난다.
+  2. 2차 claim 이 성공한 뒤 난 크래시로 남은 새 행. 서브 워크플로우 호출 노드의 새 행도 같다. 그 뒤의 재배달은 claim 에 실패해 1 과 같이 끝난다.
   3. 취소의 짝 전이가 실행을 `cancelled` 로 커밋한 뒤 `markNodeCancelled` 가 끝나기 전에 크래시해 남은 행.
   - `retryLastTurn` 이 새 행을 만든 뒤 재진입 작업을 잃은 경우도 모양이 같아 함께 닫힌다.
 - **대가**: 이 단계는 부팅 때만 돈다. 그래서 다음 부팅 스캔 전까지 그 행은 타임라인과 진행률 집계에 `running` 으로 보인다. 재부팅이 없으면 계속 남는다. 마지막 턴 재시도가 claim 에 실패한 배달을 버리는 결정은 그대로다. 결정 근거는 [Rationale](#종결된-실행-아래-남은-running-노드-행은-부팅-스캔이-닫는다) 에 있다.
@@ -180,7 +180,7 @@ lock 을 잡은 인스턴스는 네 단계를 차례로 돈다.
 - **마지막 턴 재시도의 버림 결정은 그대로 둔다**: claim 에 실패한 배달은 계속 버린다. 이전 방식은 claim 앞에서 `_retryState` 가 없으면 손상으로 보고 행을 `failed` 로 표시했다. 그 방식은 다른 배달이 처리 중인 살아 있는 행까지 `failed` 로 만들었다. 남은 행은 버림을 되돌리지 않고 이 단계가 나중에 닫는다.
 - **기각: 주기 스윕**: 재부팅 없이도 행이 닫힌다는 이점이 있다. 대신 새 BullMQ 반복 작업과 Redis 키 등재가 필요해 [비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md) 까지 바뀐다. 이점에 비해 바뀌는 표면이 커서 택하지 않았다.
 - **기각: 30분보다 짧은 임계**: 마지막 턴 재시도의 재진입 턴은 실행이 `failed` 인 채 새 행이 `running` 으로 돈다. 남은 행과 모양이 같다. 임계를 줄이면 살아 있는 재진입 턴의 행을 닫을 위험이 커진다.
-- **대가**: 부팅 때만 돌므로 다음 부팅 스캔 전까지 그 행은 `running` 으로 보이고 재부팅이 없으면 계속 남는다. 재진입 턴이 예외로 끝나는 경우는 `closeSpawnedRowIfRunning` 이 바로 닫는다. 그래서 이 대가는 크래시와 턴 진입 전 예외에만 남는다.
+- **대가**: 부팅 때만 돌므로 다음 부팅 스캔 전까지 그 행은 `running` 으로 보이고 재부팅이 없으면 계속 남는다. 2차 claim 뒤의 예외는 `closeRowIfRunning` 이 바로 닫는다(턴 진입 전 예외는 2026-12-26 부터, NERV Task `CLE-T-AMTCYH`). 그래서 이 대가는 크래시에만 남는다.
 
 ### 최상위 행에 닿은 체인의 행만 닫는다
 

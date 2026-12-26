@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행"
 type: "design"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "6705a51291d4344c5f6ae63a793bc49c78ebb50007f8dc429e45abd245909fb1"
-read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+content_hash: "63fe3b9b002ce6d7ec6db057f870cf62f1959ccef15f1d6db8210b2b77ce0b2c"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "6c3029f37ff14c836dd745d0760fc91a4c5fddd683f95e2ebc989d2b6c9d55bc"
-etag: "sha256-07c583e92e199b87eb36521f66e31fbcc3f42e71684737df36d988cb96addce9"
+mirror_sha256: "9855ea52c5d41121b8372c4943b1d951bc36a42c08648b27166089f4ef19282b"
+etag: "sha256-322351b7f9663eb0e016183d515931623c51ca7564c6c1d046895fbe15d7f55d"
 ---
 ## 개요
 
@@ -99,7 +99,7 @@ sequenceDiagram
 | `identity` | 엔진이 같은 이름의 필드로 넘긴 실행 입력의 `identity`. 검증 실패의 `reason` 까지 그대로이고 없으면 `null`. runner 는 [`turn_start` 추적](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)에만 싣는다 |
 | `connections` | 노드 설정의 연결 맵. 서비스 유형마다 `{ integrationId, fromExpression: false }` 로 넘긴다. 연결 필드는 리터럴만 받으므로 `fromExpression` 은 늘 false 다. Cafe24 연결에는 연결 행의 평문 `mall_id` 열([통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md))을 `mallId` 로 더한다. 열이 비었으면 `mallId` 를 넣지 않고 실행기가 대조할 때 막는다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)). 매 턴 다시 읽고 자격 증명은 풀지 않는다. 타입은 [SOP 도구 실행기 입력](../CLE-SOP/CLE-SOP-TOOL-IFACE.md#입력)이 정한다 |
 | `limits` | 노드 설정 셋(`maxTransitionsPerTurn` · `maxTurns` · `toolTimeoutSec`)과 서버 설정 여덟(`SOP_MAX_LLM_CALLS_PER_TURN` · `SOP_MAX_LLM_CALLS_PER_SESSION` · `SOP_MAX_REENTRIES` · `SOP_MAX_REASKS` · `SOP_MAX_ACTIVE_CASES` · `SOP_CANDIDATE_CLASSIFY_LIMIT` · `SOP_RELATION_MAX_HOPS` · `SOP_HISTORY_MESSAGES`. [서버 설정의 값](../CLE-SOP/CLE-SOP-TURN-RESIL.md#서버-설정의-값)) |
-| `outOfScopeAllowed` | `outOfScopePort` 설정이 켜져 있고 `out_of_scope` 포트에 연결선이 있으면 true. 연결 여부는 엔진이 첫 진입 · 재개 · 마지막 턴 재시도 때마다 그 턴 뒤에 따라갈 그래프에서 보고 `outOfScopePortConnected` 필드로 넘긴다 |
+| `outOfScopeAllowed` | `outOfScopePort` 설정이 켜져 있고 `out_of_scope` 포트에 연결선이 있으면 true. 연결 여부는 엔진이 첫 진입 · 재개 · 마지막 턴 재시도 때마다 노드가 든 워크플로우의 그래프에서 보고 `outOfScopePortConnected` 필드로 넘긴다. 서브 워크플로우 안의 노드도 같다 |
 | 모델 | 판단용 설정 · 모델, 응답 작성용 설정 · 모델. 응답 작성용이 비면 판단용 |
 
 runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 모듈이 만들어 넘긴다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#모듈-경계)).

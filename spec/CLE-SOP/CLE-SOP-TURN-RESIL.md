@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-RESIL"
 title: "SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "c418b0f1960f55b7e4f99668d43f27624a5f3990e174a9176072507a322d54aa"
-read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+content_hash: "39e1e09ae426f81fbc4d2631dcf07b39c1c7c5b8e4af51e8c1b0ef4f3c194283"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "1d39c85bbb889f0f8da39706158b8a1cea0154b1c647a48df7c2549b4d846d5b"
-etag: "sha256-1e6cbe344233973cf2441784614799e1169007fd8a19d1a5a4cbc20b92c706d6"
+mirror_sha256: "3ef7287ecd8453163ef5650c26f4424b1ff8c6c8407306ddee9967f3c9324827"
+etag: "sha256-a6ed7d4f5c118feaf3856f03e796ef1e9e9f8d7a1176d762a691c72f7fade980"
 ---
 ## 개요
 
@@ -145,6 +145,7 @@ runner 의 `state` 는 아래 필드로 이뤄진다.
 - 실행 식별 필드. 재개할 때 실행 엔진이 다시 만든다([식별 필드 불변식](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md#식별-필드-불변식)).
 - principal. 엔진이 실행 입력의 검증된 고객 식별로 만들어 노드 핸들러 맥락의 `principal` 로 넘기고 노드가 턴마다 턴 맥락에 넣는다([권한 경계와 LLM 에 넘기는 데이터](CLE-SOP-TURN-VALID-ACCESS.md#principal)).
 - identity. principal 과 같은 길로 엔진이 실행 입력의 `identity` 를 넘기고 노드가 턴마다 턴 맥락에 넣는다([SOP 에이전트 노드 — 실행 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)).
+- `out_of_scope` 포트의 연결 여부(`outOfScopePortConnected`). 엔진이 턴마다 그래프에서 다시 읽어 넘긴다([SOP 에이전트 노드 — 실행 「턴 맥락」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-맥락)).
 - 연결 맵 · 모델 설정. 노드 설정과 워크스페이스 설정에서 다시 읽는다.
 - 절차집 본문과 개념 · 진입 절차 벡터. 승인 버전 번호만 남기고 본문과 벡터는 캐시에서 읽는다.
 

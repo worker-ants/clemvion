@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-REHYDRATE"
 title: "장애 복구와 안전 종료 — 체크포인트와 rehydration"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "de7a472420e67e8b3e748f0d0ade6dacd5b85b8790be068c5974e35889ef5555"
-read_as: "approved_fallback"
-task: "CLE-T-H9GDDD"
+content_hash: "e775c7a06261b7db3f75fb4ef232177e875926f71e47649abe92f21e4b590e71"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "f84b06bda5174df25ad1c50d5abca1c472e539de4c10f49e968237603f793df7"
-etag: "sha256-0692b7d02b9b1c6a6b97f175055e8d09e1142f6b468e333266ed94c5936a59d3"
+mirror_sha256: "76257f6d2e7b30f0f24f95423458029e7007afb73d7f66e9dde0a9d66964024e"
+etag: "sha256-4256034fdc2e79bbc7b0c2b15301543c3dd8a5502642fa0fa668e652fafc3740"
 ---
 ## 개요
 
@@ -88,15 +88,15 @@ park 한 노드가 중첩 서브 워크플로우(`executeInline`) 안에 있으�
 
 1. **버전 확인**: `resume_call_stack.version` 이 `CALL_STACK_SCHEMA_VERSION` 보다 크면 `RESUME_INCOMPATIBLE_STATE` 로 안전하게 끝낸다. 롤링 배포 중 옛 인스턴스가 새 형식을 가져가는 경우를 막는다. AI 재개 체크포인트와 같은 방식이지만 **서로 다른 상수**다.
 2. **frame 확인**: frame 마다 `workflowId` · `invokerNodeId` 가 비어 있지 않은 문자열인지 본다. 하나라도 비면 재개 진입 claim 뒤, 조회 전에 `RESUME_CHECKPOINT_MISSING` 으로 마감한다([rehydration 실패](#rehydration-실패)). 두 값은 재개 조회의 조건이라 비면 조회가 일반 예외로 끝나 원인이 흐려진다([데이터 모델 개요 §조회 조건의 null · undefined](../CLE-PLAT/CLE-PLAT-DATA.md#조회-조건의-null--undefined)).
-3. **frame 단위 재진입(가장 안쪽부터, 바깥으로)**: `executeInline` 을 다시 부르지 않는다. `driveCallStackResume` 이 `frames` 를 직접 구동한다.
+3. **frame 단위 재진입(가장 안쪽부터, 바깥으로)**: `executeInline` 을 다시 부르지 않는다. `driveCallStackResume` 이 `driveCalledFrames` 로 `frames` 를 직접 구동한다. 마지막 턴 재시도도 이 함수를 쓴다([서브 워크플로우 안의 노드](CLE-EXEC-STATE-RETRY.md#서브-워크플로우-안의-노드)).
    - **가장 안쪽 frame**: 입력 대기 노드의 턴을 처리한다. 최상위와 같이 `dispatchResumeTurn` 으로 보낸다. 이어서 `driveResumeFrame` 이 그 frame 의 나머지 그래프를 `runNodeDispatchLoop` 로 진행한다.
-   - **바깥 frame**: 안쪽 frame 이 끝나면 그 서브 워크플로우 출력을 부모 frame 의 호출 노드(Workflow 노드) 출력으로 넣고(`injectInvokerOutput`) `driveResumeFrame` 으로 부모 frame 의 나머지를 진행한다. `i = frames.length-2` 부터 `i=0` 까지 되풀이한다.
+   - **바깥 frame**: 안쪽 frame 이 끝나면 그 서브 워크플로우 출력을 부모 frame 의 호출 노드(Workflow 노드) 출력으로 넣고 그 노드 실행을 `completed` 로 닫은 뒤(`completeCalledFrame`) `driveResumeFrame` 으로 부모 frame 의 나머지를 진행한다. `i = frames.length-2` 부터 `i=0` 까지 되풀이한다.
    - **최상위 진행**: 모든 frame 이 끝나면 `frames[0].invokerNodeId` 노드 출력을 넣고 최상위 그래프의 나머지를 진행한 뒤 실행을 `completed` 로 마감한다.
    - **frame 실패**: 서브 워크플로우 frame 이 실패하면 호출 노드에 런타임 에러 출력을 넣고 에러 포트로 진행한다([워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#요구사항)). 연결선이 없으면 호출 노드가 있는 frame 도 `ERROR_PORT_FALLBACK`([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)) 으로 실패한다. 최상위 그래프의 실패는 실행을 마감한다. park 신호 · 실행 중지 · 서버 쪽 중단 · 노드 취소와 rehydration 실패(`RehydrationError`)는 그대로 던진다.
    - 진행 중에 새 블로킹 노드가 park 하면 `executeInline` 이 `ParkReleaseSignal` 을 던지고 `runNodeDispatchLoop` 가 `{parked:true}` 로 받아 세그먼트를 끝낸다. 실행은 입력 대기로 남고 새 호출 스택을 다시 영속한다. 다음 재개가 같은 절차로 이어 간다.
    - **완료 노드 목록**: 각 frame 의 완료 노드 집합(`executedNodes`)은 따로 노드 실행 순서 로그에서 읽지 않는다. `rehydrateContext` 가 되살린 `context._executedNodes` 를 다시 쓴다. 그 Set 도 같은 executionId 의 노드 실행 순서 로그에서 왔으므로 결과는 같다.
 
-**선형 스택 불변식**: 컨테이너(Loop/ForEach/Map/Parallel) 본문에 블로킹 노드를 둘 수 없으므로 `frames` 는 항상 **선형**이다(분기나 반복 회차 상태가 없다). 금지 규칙은 [컨테이너 실행](CLE-EXEC-CONTAINER.md) 에 있다. 깊이는 `recursionDepth` 한도 안이다. `resume_call_stack IS NULL`(최상위 park, park 한 적 없는 실행, 배포 이전 행)이면 단일 수준 절차로 재개한다.
+**선형 스택 불변식**: 컨테이너(Loop/ForEach/Map/Parallel) 본문에 블로킹 노드를 둘 수 없으므로 `frames` 는 항상 **선형**이다(분기나 반복 회차 상태가 없다). 본문에서 부른 서브 워크플로우 안도 같다. 금지 규칙은 [컨테이너 실행](CLE-EXEC-CONTAINER.md#본문-제약) 에 있다. 깊이는 `recursionDepth` 한도 안이다. `resume_call_stack IS NULL`(최상위 park, park 한 적 없거나 마감한 실행, 배포 이전 행)이면 단일 수준 절차로 재개한다.
 
 ### 재개 진입 원자 claim
 
@@ -196,7 +196,7 @@ rehydration 실패 3종(`RESUME_CHECKPOINT_MISSING` / `RESUME_FAILED` / `RESUME_
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`rehydrateContext`, `driveCallStackResume`)
+- `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`rehydrateContext`, `driveCallStackResume`, `driveCalledFrames`)
 - `codebase/backend/src/modules/execution-engine/continuation/continuation-execution.processor.ts` (재개 큐 소비자, 취소 경로)
 - `codebase/backend/src/modules/execution-engine/resume-turn-dispatch.ts` (재개 turn 분기)
 - `codebase/backend/src/modules/execution-engine/park-entry-dispatch.ts` (park 진입 분기)

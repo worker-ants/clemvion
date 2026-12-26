@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CARRY"
 title: "SOP 에이전트 노드 — 고객 메시지 넘기기와 이어받기"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "0654deb51f123cbe46bbd92fc1a263cebfccdce3ab141a961aaf641e6a7f1a65"
-read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+content_hash: "41d6baf3203f2b3e381bdaf21c79f35dd9869e852b6c30b47bb31425605f1d3c"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "860cfb28abf33dba1f0fe3246fe36749c3f435dda8de20d967123f5ece95861c"
-etag: "sha256-f89774a267c4b1d6a66d6de34decb6cbbe9536b73690bb044693f706d1dcfd97"
+mirror_sha256: "eb7498169bcfd387139ee52a34b6ffcde54da66f82f37e5da6a2338a7b96abcd"
+etag: "sha256-cfd63bfae5b3fb7956a81aefce4a2a043dfdd48a22c874e9a6f9832ea2325690"
 ---
 ## 개요
 
@@ -117,7 +117,7 @@ flowchart TD
 - 첫 턴은 노드를 처음 실행하는 구간 안에서 돌아 실행 신호(`context.abortSignal`)가 있다. 엔진은 이 신호를 턴에 넘기지 않는다. 실행 중지 · 실행 시간 한도 · 동기 서브 워크플로우 시간 한도 · 안전 종료 어느 것도 진행 중인 턴을 끊지 않는다.
 - 턴이 포트로 끝나면 엔진이 다음 노드로 넘어가기 전에 취소와 두 시간 한도를 본다. 입력 대기로 끝나면 쓴 시간이 실행 활성 시간에 쌓이고 서브 워크플로우 시간 한도는 거기서 풀린다.
 
-컨테이너와 Parallel 분기 안에는 입력 대기 노드를 둘 수 없다([컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md)). 이어받을 메시지가 있어도 첫 턴을 돌리기 전에 같은 에러로 막힌다.
+컨테이너와 Parallel 분기 안에는 입력 대기 노드를 둘 수 없다([컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md)). 이어받을 메시지가 있어도 첫 턴을 돌리기 전에 같은 에러로 막힌다. 그 안에서 동기로 부른 서브 워크플로우의 노드도 같다([본문 제약](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약)).
 
 [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md)의 본문에서는 첫 턴을 돌리지 않는다. 본문은 입력 대기에 닿으면 에러 없이 끝나고 이어받을 메시지가 있어도 같다.
 
