@@ -457,6 +457,48 @@ describe('AiMemoryManager', () => {
       expect(am.recall.mock.calls[0][1]).toBe('exec:exec-1');
     });
 
+    // `CLE-NODE-AGENT-CARRY` 「자동 메모리 전략」. 이어받은 글은 이 노드의 `messages` 에 있어서 요약에 넣지 않는다.
+    // 번호가 같아도 글이 다르면 다른 항목이다.
+    it.each([
+      ['번호와 글이 맞으면 요약에서 뺀다', '이어받은 문의', false],
+      ['번호가 같아도 글이 다르면 요약한다', '다른 글', true],
+    ])('이어받은 메시지 — %s', async (_label, text, summarized) => {
+      const summaryChat = jest.fn().mockResolvedValue({
+        content: 'ROLLING SUMMARY',
+        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        model: 'm',
+        finishReason: 'stop',
+      });
+      const turns: FakeTurn[] = [0, 1, 2, 3, 4, 5].map((seq) => ({
+        seq,
+        source: seq === 0 ? 'ai_user' : 'ai_assistant',
+        text: seq === 0 ? '이어받은 문의' : 'w'.repeat(500),
+        nodeLabel: 'Prev',
+      }));
+      const mgr = new AiMemoryManager(
+        { resolveConfig: jest.fn(), chat: summaryChat } as unknown as Ctor[0],
+        threadFake(turns, turns),
+        agentMemFake(),
+      );
+
+      await mgr.injectMemoryContext(
+        baseInject({
+          tailMode: 'system-only',
+          config: { memoryTokenBudget: 100 },
+          target: {
+            conversationThread: { turns },
+          } as unknown as InjectArgs['target'],
+          carriedMessage: { seq: 0, text },
+        }),
+      );
+
+      expect(summaryChat).toHaveBeenCalledTimes(1);
+      const [, request] = summaryChat.mock.calls[0] as [unknown, unknown];
+      expect(JSON.stringify(request).includes('이어받은 문의')).toBe(
+        summarized,
+      );
+    });
+
     it('contextInjectionMode=system_text 는 꼬리를 system 메시지에 접고 messages 길이를 유지한다', async () => {
       const turns: FakeTurn[] = [
         { seq: 1, source: 'ai_user', text: 'older', nodeLabel: 'n' },

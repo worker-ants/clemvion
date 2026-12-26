@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-TURNFAIL"
 title: "실행 상태 머신과 대기·재개 — 재개 턴 에러 마감"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "ecaae89e3e29d09e991b815acff073983ebfefc125a52fbf8745326eb2839fe4"
-read_as: "approved"
-task: null
+content_hash: "fe59e5a72642104a0c19b67e35c586830da9d71f699525857e6795c010133850"
+read_as: "approved_fallback"
+task: "CLE-T-T9HFR3"
 source_paths: []
-mirror_sha256: "18e6803a97bac0c58a790cf9bdcccfc60f6a86780b58cfc8f121a01a61ab2e96"
-etag: "sha256-a93421a43d29972de7173bdb090c8c9f54022f031eef0ba01ba6e302eaf41107"
+mirror_sha256: "1eb8307effbedc82273926093ef1a9f8c76db929009f2e368adf01263fef4f46"
+etag: "sha256-ec585f01e8adb667a8d417fbaceecd04e872826aace85a9d75ab659ddac2e3bf"
 ---
 ## 개요
 
@@ -30,7 +30,7 @@ etag: "sha256-a93421a43d29972de7173bdb090c8c9f54022f031eef0ba01ba6e302eaf41107"
 
 - 에러 출력의 `port` 는 `error` 다. 그래도 엔진은 `error` 포트로 라우팅하지 않는다. 연결선이 있어도 다음 노드는 돌지 않고 실행이 `failed` 로 끝난다. [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅) 규칙 2 ~ 4 의 예외다.
 - 재개 턴은 claim 으로 실행이 이미 `running` 인 상태에서 끝나므로 `running → failed` 로 마감한다. 입력 대기에서 바로 `failed` 로 가는 마감([원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 2)과 다르다. 이렇게 나뉜 경위는 [실행 상태 머신 — Rationale](CLE-EXEC-STATE.md#rationale) 의 `waiting_for_input → failed` 결정에 있다.
-- SOP 에이전트가 [이어받은 메시지](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)로 돌리는 첫 턴도 대상이다. 입력 대기에 들어가지 않지만 재개 턴 경로로 돌고 실행은 이미 `running` 이다.
+- [이어받은 메시지](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)로 돌리는 첫 턴도 대상이다. 입력 대기에 들어가지 않지만 재개 턴 경로로 돌고 실행은 이미 `running` 이다.
 - 동기로 부른 서브 워크플로우 안의 노드면 노드 실행만 이 순서로 마감한다. 실행은 바로 `failed` 로 마감하지 않고 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#실행-로직)의 에러 출력으로 보낸다. 호출 노드에 에러 연결선이 있으면 실행이 이어지고 맨 바깥까지 없으면 `failed` 로 끝난다. 마지막 턴 재시도도 같다([서브 워크플로우 안의 노드](CLE-EXEC-STATE-RETRY.md#서브-워크플로우-안의-노드)).
 - 첫 진입에서 턴을 돌리기 전에 난 에러는 대상이 아니다. 일반 노드처럼 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)을 따른다.
 - 정보 추출기는 재개 턴의 LLM 호출 실패(`LLM_CALL_FAILED`)와 수집 재시도 초과(`max_retries`)를 핸들러 안에서 에러 출력(`port: 'error'`)으로 만들어 정상 턴 결과로 돌려준다([정보 추출기 — 실행 흐름 「멀티턴」](../CLE-NODE-AI/CLE-NODE-EXTRACTOR-EXEC.md#멀티턴)). 이 턴은 이 마감을 거치지 않는다. 엔진은 노드 실행을 `completed` 로 마감하고 `error` 연결선만 연다. 연결선이 없으면 다음 노드 없이 실행이 `completed` 로 끝난다. 이렇게 나눈 이유는 [정보 추출기는 LLM 호출 실패를 턴 결과로 돌려준다](#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다) 에 있다.

@@ -69,6 +69,10 @@ const credentialStripSubsetShape = {
   collectionRetryCount: z.number(),
   // form 제출 대기 중이면 존재 (그 외 부재).
   pendingFormToolCall: z.record(z.string(), z.unknown()).optional(),
+  // 이어받은 첫 턴을 돌리는 동안에만 있다(CLE-NODE-SOP-CARRY 「첫 턴」). SOP 에이전트와 AI 에이전트가 함께 쓴다.
+  [CARRIED_OVER_FIELD]: z.boolean().optional(),
+  // 노드가 마지막으로 이어받은 고객 메시지. 대화가 끝날 때까지 남는다.
+  carriedMessage: z.object({ seq: z.number(), text: z.string() }).optional(),
 };
 
 /**
@@ -88,10 +92,6 @@ const sopCheckpointShape = {
     })
     .optional(),
   turnDebugHistory: z.array(z.unknown()).optional(),
-  // 이어받은 첫 턴을 돌리는 동안에만 있다(CLE-NODE-SOP-CARRY 「첫 턴」).
-  [CARRIED_OVER_FIELD]: z.boolean().optional(),
-  // 노드가 마지막으로 이어받은 고객 메시지. 대화가 끝날 때까지 남는다.
-  carriedMessage: z.object({ seq: z.number(), text: z.string() }).optional(),
 };
 
 /**

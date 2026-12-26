@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-CONFIG"
 title: "AI 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "e7e227446c82da707410f9d330952b71546435e2f5f9760b7745ed2b2f8f5f1b"
+content_hash: "59f267f5e90c79c92cb3f716a57b7a3b06bf41ae7ebb1f750bbf874f1dfbd67b"
 read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+task: "CLE-T-T9HFR3"
 source_paths: []
-mirror_sha256: "9cbd2384f8cba3bd77f3460cc0b5382a4d0f1bc2b01912d16928abad0d4d1730"
-etag: "sha256-a4c909723ff3c4f9bea6ad9aaaa1c58dec8c668c99196f5673942fa1598f9829"
+mirror_sha256: "9d42aa654ad442efaa94b63e15919212c19aea19a89a054c4a105841bb084943"
+etag: "sha256-3c7a514e9ea14792881405dc50c2ef1c99275f4fd8b22edd84f6647e37c0aa0b"
 ---
 ## 개요
 
@@ -55,6 +55,7 @@ etag: "sha256-a4c909723ff3c4f9bea6ad9aaaa1c58dec8c668c99196f5673942fa1598f9829"
 | `summaryModelConfigId` | 모델 설정 선택 | | 없음 | 롤링 요약 LLM 호출용 chat 모델 설정 id(`chat-config-selector`). 비우면 노드 main 모델 설정. 다른 프로바이더의 저가 모델도 된다 |
 | `extractionModelConfigId` | 모델 설정 선택 | | 없음 | 메모리 추출 LLM 호출용 chat 모델 설정 id. 비우면 노드 `llmConfigId` → 기본 모델 |
 | `maxTurns` | Integer | | `20` | 멀티턴 최대 턴 수. `0` 무제한. 멀티턴일 때만 보인다 |
+| `carryOverMessage` | Boolean | | `false` | 앞 노드가 넘긴 고객 메시지로 첫 턴을 시작하기([고객 메시지 이어받기](CLE-NODE-AGENT-CARRY.md)). 멀티턴일 때만 보이고 단일 턴에서는 쓰지 않는다 |
 | `conditions` | ConditionDef[] | | `[]` | 조건 목록. 조건마다 `{condition.id}` 포트 |
 | `presentationTools` | PresentationToolDef[] | | `[]` | 표시 도구 등록 목록. 비어 있으면 꺼짐 |
 
@@ -97,7 +98,7 @@ etag: "sha256-a4c909723ff3c4f9bea6ad9aaaa1c58dec8c668c99196f5673942fa1598f9829"
 | 조건 | 조건 목록(번호·라벨·프롬프트·삭제), "Add Condition" | 선택 사항 |
 | 메모리 | "Strategy" 드롭다운과 조건부 필드 | 아래 노출 규칙 |
 | 대화 맥락 | "Scope", "Last N", "Mode", "Include tool turns in thread", "Exclude this node from thread" | 메모리 전략이 `manual` 일 때만 보인다 |
-| 멀티턴 설정 (맨 아래) | "Max Turns" | 멀티턴일 때만 보인다 |
+| 멀티턴 설정 (맨 아래) | "Max Turns", "Start with Passed Message" | 멀티턴일 때만 보인다. 뒤의 것은 켜고 끄는 항목이고 한국어 화면에는 SOP 에이전트와 같이 「앞 노드가 넘긴 메시지로 바로 시작하기」로 보인다 |
 
 **메모리 영역 노출 규칙(`visibleWhen`)**: "Strategy" 는 늘 보인다. "Token Budget"·"Summary Model" 은 `summary_buffer`·`persistent` 일 때, "Memory Key"·"Top-K"·"Threshold"·"TTL (days)"·"Extraction Model" 은 `persistent` 일 때만 보인다. `manual` 이면 대화 맥락 영역 5필드가 그대로 보이고, `manual` 이 아니면 대화 맥락 영역 전체를 숨긴다.
 

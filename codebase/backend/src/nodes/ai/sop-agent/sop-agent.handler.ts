@@ -30,7 +30,6 @@ import {
   CARRIED_OVER_FIELD,
   FIRST_TURN_INPUT_FIELD,
   isCarriedOverTurn,
-  type FirstTurnInput,
 } from '../../core/first-turn-input';
 import { evaluateMetadataBlockingErrors } from '../../core/metadata-validation';
 import type {
@@ -50,8 +49,9 @@ import {
   carriedMessageBefore,
   carriedMessageField,
   carryOverOf,
+  firstTurnInputOf,
   readCarriedMessage,
-} from './sop-agent-carry';
+} from '../shared/customer-message-carry';
 import { EMPTY_SOP_TOKENS, readSopCheckpoint } from './sop-agent-checkpoint';
 import {
   SopNodeError,
@@ -217,7 +217,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       judgmentModel: settings.model,
     };
     const firstTurnInput = settings.carryOverMessage
-      ? firstTurnInputOf(context)
+      ? firstTurnInputOf(carryOverOf(context))
       : null;
     return this.waitingOutput(session, {
       rawConfig,
@@ -831,20 +831,6 @@ interface SopFailedTurn {
   /** 다시 돌릴 때 보낼 입력 원문 */
   input: SopFailedInput;
   startedAt: number;
-}
-
-/** 앞 노드가 넘긴 고객 메시지로 도는 첫 턴의 입력. 이어받을 메시지가 없으면 null 이다. */
-function firstTurnInputOf(context: ExecutionContext): FirstTurnInput | null {
-  const carryOver = carryOverOf(context);
-  return (
-    carryOver && {
-      message: carryOver.input,
-      resumeFields: {
-        [CARRIED_OVER_FIELD]: true,
-        ...carriedMessageField(carryOver.carried),
-      },
-    }
-  );
 }
 
 /** 첫 진입 · 재개 턴 확인 실패를 에러로 옮긴다. 모두 재시도할 수 없다. */

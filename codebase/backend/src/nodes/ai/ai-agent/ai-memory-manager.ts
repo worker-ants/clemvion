@@ -24,6 +24,7 @@ import {
   applyCap,
   renderThreadAsSystemText,
 } from '../../../shared/conversation-thread/thread-renderer';
+import type { CarriedMessage } from '../shared/customer-message-carry';
 import type { ConversationTurn } from '../../../shared/conversation-thread/conversation-thread.types';
 import type { ThreadHolder } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
 import { aiAgentLlmCallTimeoutMs } from './llm-call-timeout';
@@ -141,6 +142,11 @@ export class AiMemoryManager {
      *    안정 프리픽스 (system 메시지) 만 갱신하고 꼬리는 다시 넣지 않는다.
      */
     tailMode: 'prepend' | 'system-only';
+    /**
+     * 이 노드가 이어받은 고객 메시지. 다른 노드가 남긴 항목이지만 이 노드의 항목과 같이 다룬다
+     * ([자동 메모리 전략](CLE-NODE-AGENT-CARRY#자동-메모리-전략)).
+     */
+    carriedMessage?: CarriedMessage | null;
   }): Promise<{
     messages: ChatMessage[];
     finalSystemPrompt: string;
@@ -177,8 +183,12 @@ export class AiMemoryManager {
     const fullTurns: readonly ConversationTurn[] = fullThread
       ? fullThread.turns
       : [];
-    // self 노드를 제외한 thread turns (중복 방지 — spec §6.2 d.5).
-    const turns = fullTurns.filter((t) => t.nodeId !== args.selfNodeId);
+    const isCarried = (t: ConversationTurn): boolean =>
+      t.seq === args.carriedMessage?.seq && t.text === args.carriedMessage.text;
+    // self 노드를 제외한 thread turns (중복 방지 — spec §6.2 d.5). 이어받은 메시지도 이 노드의 `messages` 에 있다.
+    const turns = fullTurns.filter(
+      (t) => t.nodeId !== args.selfNodeId && !isCarried(t),
+    );
 
     // ── [5a] persistent 회수 (LLM 호출 전 동기) ──
     let recalled: import('../../../modules/agent-memory/agent-memory.service').RecalledMemory[] =
@@ -297,11 +307,16 @@ export class AiMemoryManager {
     // (`seq > summarizedUpToSeq`) user-bearing turn 수를 센다 — 이것이 "물리적으로
     // 보존해야 할 최근 exchange 수" 이고, compactMessagesToTail 가 messages 끝에서
     // 그만큼의 user 경계까지만 남긴다.
-    const keepUserExchanges = selectVolatileTail(
-      fullTurns,
-      update.summarizedUpToSeq,
-    ).filter(
-      (t) => t.source === 'ai_user' || t.source === 'presentation_user',
+    //
+    // 이어받은 메시지는 뒤에 온 다른 노드의 항목까지 요약돼 번호가 요약 범위 안에 들어도 센다. 요약에는 없는 글이라
+    // 세지 않으면 LLM 입력에서 사라진다.
+    const uncovered = new Set(
+      selectVolatileTail(fullTurns, update.summarizedUpToSeq),
+    );
+    const keepUserExchanges = fullTurns.filter(
+      (t) =>
+        (t.source === 'ai_user' || t.source === 'presentation_user') &&
+        (uncovered.has(t) || isCarried(t)),
     ).length;
 
     const mode =

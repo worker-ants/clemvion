@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-FLOW"
 title: "실행 데이터와 흐름 — 흐름과 저장소 매핑"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "afe72a9497d88483280c36812c6316189073537596a44216022c6f0028a4428b"
+content_hash: "7f61d33455bc70ecc3fdc77c441571b8745290d28c8f2eabc3fcf1a404f33ed9"
 read_as: "approved_fallback"
-task: "CLE-T-SPW8MA"
+task: "CLE-T-T9HFR3"
 source_paths: []
-mirror_sha256: "36cfd1d9307649aa7d1887688c723f845c9dd9aae3306e4754950329083462b0"
-etag: "sha256-0dbe0a952c2139e9fbd811b295d549768b0c0ab1c496dbef7661d683dae3eb99"
+mirror_sha256: "ac9f8b0265f44ccffa36539153bb7ec9a037e20daefd461ca25abb1bf1562810"
+etag: "sha256-f4e8f9e149c4c6aa522cb455d781c4779e0c56db319105b4ffa20cca38bb2eda"
 ---
 ## 개요
 
@@ -187,7 +187,7 @@ Workflow 노드(`flow.workflow`)가 서브 워크플로우를 부를 때의 진�
 | `execution` | 상태 전이 | UPDATE `status, finished_at, duration_ms, output_data, error, active_running_ms`. `error` 는 최초 `failed` 노드 실행의 에러 + nodeId 복사다. **`status IN (종료 아닌 상태)` 조건부 UPDATE 이며 트랜잭션 안에서 실행한다**(2026-08-30). 결과 shape 확인이 throw 하면 이 UPDATE 도 함께 롤백된다. 원자성 규칙은 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md), 결정 배경은 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 의 Rationale 에 있다. 0행으로 끝난 뒤의 예외 쓰기는 다음 행에 있다. | 없음 |
 | `execution` | REST 중지 행의 마지막 구간 가산 | UPDATE `active_running_ms` 만. 위 상태 전이 UPDATE 가 0행으로 끝난 뒤 한 번 더 쓴다. 조건은 `WHERE id = $1 AND status = 'cancelled'` 다. 구간 끝은 엔진이 취소를 알아챈 시각과 `finished_at` 가운데 이른 쪽이다. 합은 int4 상한에서 멈춘다. `status` · `finished_at` · `duration_ms` 는 바꾸지 않는다. 이 예외가 쓰는 컬럼은 이것 하나뿐이다. 종결 뒤 쓰기의 다른 예외는 아래 재시도 claim 행이다. SQL 은 `ADD_STOPPED_SEGMENT_SQL`(`executions/utils/active-running-ms.ts`)이다. 근거는 [REST 중지 실행의 마지막 구간은 중지 시각까지 센다](CLE-EXEC-DATA-MODEL.md#rest-중지-실행의-마지막-구간은-중지-시각까지-센다) 에 있다. | 없음 |
 | `execution` | 마지막 턴 재시도의 실행 단위 claim | UPDATE `finished_at = NULL, error = NULL, duration_ms = NULL`. 조건은 `WHERE id = :id AND status = 'failed' AND finished_at IS NOT NULL` 이고 `status` 는 바꾸지 않는다. affected=1 인 재시도만 턴에 들어간다. 비운 `finished_at` 이 재시도 턴이 도는 중이라는 표지다. 턴이 다시 실패로 끝나면 위 상태 전이 UPDATE 가 셋을 다시 쓴다. 규칙은 [재시도 전제와 재시도 턴 시작](CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작) 에 있다. | 없음 |
-| `execution` | park 진입(영속 재개) | UPDATE `conversation_thread, user_variables, resume_call_stack`. `waiting_for_input` 전이와 같은 트랜잭션으로 커밋한다(V084/V085/V087). SOP 에이전트가 이어받은 메시지로 돌리는 [첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴) 직전에는 상태 전이 없이 셋만 쓴다. 엔진이 실행을 마감하면 `resume_call_stack` 을 비운다. | 없음 |
+| `execution` | park 진입(영속 재개) | UPDATE `conversation_thread, user_variables, resume_call_stack`. `waiting_for_input` 전이와 같은 트랜잭션으로 커밋한다(V084/V085/V087). 이어받은 메시지로 돌리는 [첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴) 직전에는 상태 전이 없이 셋만 쓴다. 엔진이 실행을 마감하면 `resume_call_stack` 을 비운다. | 없음 |
 | `node_execution` | 노드 실행 시작 | INSERT `execution_id, node_id, status='running', started_at, input_data, retry_count=0, parent_node_execution_id?`(V006/V012). 건너뛴 노드는 `status='skipped'` 로 바로 INSERT | `(execution_id)`, V034 `(execution_id, node_id, started_at DESC)` 복합, V095 `(execution_id, status) WHERE status IN ('waiting_for_input','running')` 부분 인덱스(활성 노드 조회·전이), V112 `(node_id)`(FK CASCADE, 캔버스 노드 삭제·워크플로우 삭제) |
 | `node_execution` | 노드 완료 | UPDATE `status, finished_at, duration_ms, output_data, error, retry_count, interaction_data`(V004) | 없음 |
 | `execution_node_log` | 노드 **처리 완료 때** | INSERT `execution_id, node_id, created_at`(append-only). throw 경로는 기록하지 않는다. | `(execution_id, id)`(V035). bigserial PK 가 인스턴스 사이 결정적 순서를 보장한다. |

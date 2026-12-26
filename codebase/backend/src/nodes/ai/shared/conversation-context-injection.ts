@@ -116,6 +116,8 @@ export function injectConversationContext<Target>(args: {
   config: Record<string, unknown>;
   messages: ChatMessage[];
   finalSystemPrompt: string;
+  /** 주입하지 않을 항목의 번호. `lastN` 은 뺀 뒤에 센다([대화 맥락](CLE-NODE-AGENT-CARRY#대화-맥락)). */
+  excludeSeqs?: readonly number[];
 }): ConversationContextInjectionResult {
   const noopMeta = {
     appliedScope: 'none' as const,
@@ -135,10 +137,9 @@ export function injectConversationContext<Target>(args: {
     };
   }
 
-  const allTurns = args.reader.getThreadExcludingNode(
-    args.target,
-    args.selfNodeId,
-  );
+  const allTurns = args.reader
+    .getThreadExcludingNode(args.target, args.selfNodeId)
+    .filter(({ seq }) => !args.excludeSeqs?.includes(seq));
   if (allTurns.length === 0) {
     return {
       messages: args.messages,

@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-MULTI"
 title: "AI 에이전트 노드 출력 — 멀티턴"
 type: "design"
-version: 6
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "0fbe1163a610c9212df4d522ea75056b65552a8b2e4bd9b2076dda68dc3937ff"
+content_hash: "0364869712742c8fa673ec6174c3c3322c6b8755669536e100e930d38f838d17"
 read_as: "approved_fallback"
-task: "CLE-T-ZEB8Y6"
+task: "CLE-T-T9HFR3"
 source_paths: []
-mirror_sha256: "6f09f0c175d4f858f5b45e0f40889512222e1b6267692e4c1d185119270f6b88"
-etag: "sha256-9abf0f266aa2d061c8be9492bae91548f5451e771ce8e1de129435e906802938"
+mirror_sha256: "3822c6f0ebea75954252e9b4d0ab4124c3c0d234c2ac69ae239f6949b308c29b"
+etag: "sha256-5b834ec42d3e6a981ee5a4a2be86bbe3092e2804719f826ce2e980c0fa7d4b3c"
 ---
 ## 개요
 
@@ -108,6 +108,8 @@ etag: "sha256-9abf0f266aa2d061c8be9492bae91548f5451e771ce8e1de129435e906802938"
 | `_resumeCheckpoint` (AI 에이전트·정보 추출기, 정보 추출기는 `partialResult`·`collectionRetryCount` 추가) | 입력 대기 진입과 매 턴 영속 시점에 엔진이 `_resumeState` 의 자격 증명을 뺀 부분집합을 싣는다. 저장 때 지우지 않고 남긴다. `_retryState` 와 같은 배제 정책이지만 TTL(`expiresAt`)이 없고(대화는 오래 뒤에도 재개 가능) `lastUserMessage` 가 없다(재개 때 도착한 메시지를 그대로 처리) | `NodeExecution.outputData._resumeCheckpoint` | 매 턴 재개 때 엔진이 읽는다. 같은 인스턴스·재시작·다른 인스턴스 모두 rehydration 한 경로다. `schemaVersion` 검사 → 맥락 결합 필드 재유도(조작 필드는 `node.config` 재평가, 식별 필드 `workflowId`·`nodeExecutionId`·`workspaceId` 는 호출 측 컨텍스트, `dryRun` 은 `variables.__dryRun`) → `_resumeState` 재구성(핵심 필드가 없으면 기본값 보강) → 멀티턴 반복 재진입. 없거나 손상되거나 미래 버전이면 우아하게 초기화한다(`RESUME_INCOMPATIBLE_STATE`) |
 | `_retryState` | 재시도 가능 에러로 끝날 때 `buildMultiTurnFinalOutput` 이 싣는다. 저장 때 지우지 않고 남긴다 | `NodeExecution.outputData._retryState` | WS `execution.retry_last_turn` 이 `nodeExecutionId` 로 찾아 `expiresAt` 을 확인하고 새 NodeExecution 행을 만들어 멀티턴 반복에 다시 들어간다. TTL 이 지나거나 한 번 쓰면 `RETRY_STATE_NOT_FOUND` 로 응답한다 |
 
+앞 노드의 고객 메시지를 이어받은 노드는 세 필드에 `carriedMessage` 가 더 있고 첫 턴이 끝날 때까지는 `carriedOver` 도 있다([고객 메시지 이어받기](CLE-NODE-AGENT-CARRY.md#출력과-상태)).
+
 세 필드 모두 자격 증명과 맥락 결합 필드(`llmConfigId` 가 가리키는 provider secret, `workspaceId` 등)를 싣지 않는다. `buildRetryState`·`buildResumeState` 가 옮길 키를 열거하는 허용 목록 방식으로 애초에 뺀다. 재개할 때는 두 경로로 다시 유도한다. 조작 필드(`llmConfigId`·`maxTurns` 등)는 `node.config` 재평가로, 식별 필드(`workflowId`·`nodeExecutionId`·`workspaceId`)는 호출 측 컨텍스트에서 가져온다. dry-run 여부(`dryRun`)도 체크포인트에 싣지 않고 실행 컨텍스트의 `variables.__dryRun` 에서 가져온다. 이 값이 빠지면 dry-run 재실행의 재개·재시도 턴이 부수효과 도구를 실제로 부른다. 두 경로의 상세와 사용량 귀속 불변식은 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) 에 있다. `_resumeCheckpoint` 와 `_retryState` 는 재구성 로직(`buildRetryReentryState`)을 함께 쓰고, 계기(재시작 재개 대 재시도 명령)와 수명(상시 대 에러 1회)만 다르다.
 
 ## 멀티턴 재개 (`status: "resumed"`, 일시)
@@ -118,7 +120,7 @@ etag: "sha256-9abf0f266aa2d061c8be9492bae91548f5451e771ce8e1de129435e906802938"
 
 스냅샷은 엔진이 직전 대기 스냅샷(노드 출력 캐시, 없으면 노드 실행 행의 `outputData`)을 이어 만든다. 핸들러는 만들지 않는다. 취소된 실행이면 내지 않는다.
 
-**라이브 조기 노출(`execution.user_message`)**: 채팅 메시지 턴이면 엔진은 같은 수신 시점(다음 턴 LLM 호출 전)에 WS 이벤트 `execution.user_message` 를 한 번 보내 사용자 발화를 라이브 대화 화면에 바로 보여 준다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)).
+**라이브 조기 노출(`execution.user_message`)**: 채팅 메시지 턴이면 엔진은 같은 수신 시점(다음 턴 LLM 호출 전)에 WS 이벤트 `execution.user_message` 를 한 번 보내 사용자 발화를 라이브 대화 화면에 바로 보여 준다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 이어받은 첫 턴에는 보내지 않는다([고객 메시지 이어받기](CLE-NODE-AGENT-CARRY.md)).
 
 - 이 이벤트의 `nodeExecutionId` 는 그 시점에 `waiting_for_input` 이던 NodeExecution 행의 PK 다. 엔진의 `execution_id + node_id + status='waiting_for_input'` 단일 매칭과 같은 행이다.
 - `receivedAt` 은 같은 턴 재개 스냅샷의 `output.interaction.receivedAt` 과 같은 값이다. 엔진이 한 번 만들어 두 곳에 쓴다. 중복 제거·재조정은 이 값의 일치에 기대지 않는다.
@@ -250,6 +252,7 @@ LLM 이 조건 도구를 불렀을 때다. 형태는 단일 턴 조건 매칭과
 | `output.result.endReason` | `"user_ended"` | 종료 사유 |
 | `output.result.response` | string | 마지막 메시지(보통 assistant). 메시지가 없으면 빈 문자열 |
 | `output.result.messages` | ChatMessage[] | 누적 대화. `source: 'injected'` 표시도 위와 같이 남는다 |
+| `output.result.carriedMessage` | object? | 이어받은 고객 메시지 `{ seq, text }`. 이어받은 적이 있는 노드에만 있고 네 종결 케이스가 같다([이어받은 고객 메시지](CLE-NODE-AGENT-OUTPUT.md#이어받은-고객-메시지)) |
 | `port` | `"user_ended"` | 시스템 포트 |
 
 ## 멀티턴 최대 턴 도달 (`max_turns`)

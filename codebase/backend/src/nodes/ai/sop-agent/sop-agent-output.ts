@@ -11,7 +11,10 @@ import type {
   TurnDebugEntry,
 } from '../../../shared/llm-tracing/llm-call-record';
 import type { VerifiedPrincipal } from '../../core/trigger-identity';
-import { carriedMessageField, type CarriedMessage } from './sop-agent-carry';
+import {
+  carriedMessageField,
+  type CarriedMessage,
+} from '../shared/customer-message-carry';
 import {
   SOP_TURN_DEBUG_HISTORY_LIMIT,
   type SopCheckpoint,
