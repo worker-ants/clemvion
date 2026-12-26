@@ -14,6 +14,7 @@ import {
   conditionOperatorNames,
   conditionValueName,
   isPrincipalVariable,
+  OUTPUT_VARIABLE_PREFIX,
 } from '../book/procedure-book-condition';
 import type { SopCaseValue, SopPrincipal } from './sop-runner.types';
 import { hasValue, rawValue, valueText } from './sop-values';
@@ -42,7 +43,6 @@ export interface SopConditionResult {
 }
 
 const COLLECTED_PREFIX = 'collected.';
-const OUTPUT_PREFIX = 'output.';
 const DAY_MS = 86_400_000;
 
 /** 평가를 멈추고 미확정으로 끝낸다 */
@@ -57,8 +57,11 @@ function resolveVariable(name: string): Resolved {
   if (isPrincipalVariable(name)) {
     return { kind: 'principal', path: name.split('.').slice(1) };
   }
-  if (name.startsWith(OUTPUT_PREFIX)) {
-    return { kind: 'output', field: name.slice(OUTPUT_PREFIX.length) };
+  if (name.startsWith(OUTPUT_VARIABLE_PREFIX)) {
+    return {
+      kind: 'output',
+      field: name.slice(OUTPUT_VARIABLE_PREFIX.length),
+    };
   }
   return {
     kind: 'need',

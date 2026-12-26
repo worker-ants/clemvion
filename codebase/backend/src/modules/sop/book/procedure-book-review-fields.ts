@@ -39,11 +39,20 @@ export type ReviewElementType =
  * - `fixed`: 값 식의 고정 값. 배열 · 객체는 잎마다 한 자리이고 참조 식은 뺀다. 객체의 키는 `path` 에만 나오므로 키를 사람이
  *   짓지 않는 자리에만 쓴다
  * - `keyed`: 깊은 객체까지 사람이 지은 키를 쉼표로 이은 한 자리와 `fixed` 의 자리
- * - `constants`: 조건식의 상수를 쉼표로 이은 글. 읽는 값의 이름은 뺀다
+ * - `constants`: 조건식의 상수를 쉼표로 이은 글. 읽는 값의 이름은 빼고 정의에 없는 이름은 상수처럼 넣는다
+ * - `unknown`: 작성 재료 가운데 정의에 없는 이름만 쉼표로 이은 글
  * - `id`: 요소의 ID. 모든 항목의 `element.id` 로 보이고 다른 글이 없는 요소에서는 항목 하나가 된다
  */
 export type ReviewValueForm =
-  'text' | 'list' | 'labels' | 'json' | 'fixed' | 'keyed' | 'constants' | 'id';
+  | 'text'
+  | 'list'
+  | 'labels'
+  | 'json'
+  | 'fixed'
+  | 'keyed'
+  | 'constants'
+  | 'unknown'
+  | 'id';
 
 /**
  * 보여 주지 않는 이유.
@@ -268,7 +277,7 @@ const NEED = fields({
       SETTING,
     ),
   ),
-  compose: fields({ from: REFERENCE, maxLength: SETTING }),
+  compose: fields({ from: show('procedure', 'unknown'), maxLength: SETTING }),
 });
 
 const PROCEDURES: ReviewFieldTable = {

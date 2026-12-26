@@ -29,6 +29,7 @@ import {
 type BookInput = Omit<ProcedureBookDefinitionInput, 'formatVersion'>;
 type ProcedureInput = NonNullable<BookInput['procedures']>[number];
 type ToolInput = NonNullable<BookInput['tools']>[number];
+type NeedInput = NonNullable<ProcedureInput['needs']>[string];
 
 function normalize(book: object): ProcedureBookDefinition {
   const result = normalizeProcedureBookDefinition({
@@ -272,6 +273,28 @@ const READS = {
   })),
 };
 
+/** 조건과 작성 재료가 정의에 없는 값을 가리키는 정의. 승인할 때 경고만 하므로 게시할 수 있다. */
+const UNKNOWN_NAMES = {
+  procedures: [
+    {
+      id: 'p',
+      label: '이름',
+      condition: { and: [{ var: '담당팀' }, { has: 'collected.창구' }] },
+      needs: {
+        본문: {
+          type: { kind: 'string' },
+          compose: { from: ['collected.내선'] },
+        },
+      },
+      escalateTo: {
+        level: 'approve',
+        when: { missing: ['지점'] },
+        reason: '확인',
+      },
+    },
+  ],
+};
+
 /** 스키마의 필드를 분류한 표의 항목 */
 function ruleOf(field: string): ReviewFieldRule {
   const entry = reviewTablePaths(PROCEDURE_BOOK_REVIEW_FIELDS).find(
@@ -313,7 +336,7 @@ function namesPointedBy(
     switch (rule.form) {
       case 'constants': {
         if (key) return []; // 연산자
-        const name = text.replace(/^(?:collected|output)\./, '');
+        const name = withoutPrefix(text);
         const read = procedureBookConditionFields(open);
         return read.has(text) || read.has(name) ? [name] : null;
       }
@@ -324,6 +347,10 @@ function namesPointedBy(
         return text.startsWith(INPUT_EXPRESSION_PREFIX)
           ? [text.slice(INPUT_EXPRESSION_PREFIX.length)]
           : null;
+      case 'unknown': {
+        const name = composeSourceValueName(text);
+        return name === null ? [] : [name];
+      }
       default:
         return null;
     }
@@ -349,13 +376,17 @@ function namesPointedBy(
 /** 바인딩이 응답에서 읽는 경로인가. 이런 경로는 보여 준 응답 예시 안의 키를 가리킨다. */
 const isResponsePath = (field: string): boolean => field.includes('.binding<');
 
+/** 정의에 없는 이름을 읽는 접두어까지 붙여 보여 주므로 접두어를 뗀 이름도 보인 것으로 본다 */
+const withoutPrefix = (name: string): string =>
+  name.replace(/^(?:collected|output)\./, '');
+
 /** 확인하는 사람에게 이름으로 보이는 글: 요소 ID, 항목의 값, 쉼표로 이은 값의 한 칸, HTTP 경로의 자리표시자 */
 function visibleNames(items: readonly ReviewItem[]): Set<string> {
   return new Set(
     items.flatMap(({ element, path, value }) => [
       element.id,
       value,
-      ...value.split(', '),
+      ...value.split(', ').flatMap((part) => [part, withoutPrefix(part)]),
       ...(path === 'binding.path'
         ? [...value.matchAll(/\{([^{}]+)\}/g)].map(([, name]) => name)
         : []),
@@ -549,6 +580,7 @@ describe('collectReviewItems', () => {
     it.each<[string, object]>([
       ['모든 필드를 쓴 정의', FULL],
       ['응답을 읽는 바인딩', READS],
+      ['정의에 없는 값을 가리키는 정의', UNKNOWN_NAMES],
       ['기본 템플릿', CAFE24_CS_STANDARD_DEFINITION],
     ])('%s', (_name, book) => {
       expect(unseenTexts(normalize(book))).toEqual([]);
@@ -680,8 +712,10 @@ describe('collectReviewItems', () => {
   });
 
   describe('조건식', () => {
+    const NEED: NeedInput = { type: { kind: 'string' } };
     const constantsOf = (condition: unknown): string[] =>
       ofProcedure({
+        needs: { x: NEED, a: NEED, b: NEED, 주문일: NEED },
         condition: condition as ProcedureInput['condition'],
       }).flatMap(([kind, , value]) => (kind === 'condition' ? [value] : []));
 
@@ -710,6 +744,121 @@ describe('collectReviewItems', () => {
       ['날짜 계산', { '<=': [{ daysSince: { var: '주문일' } }, 14] }, ['14']],
     ])('%s', (_name, condition, expected) => {
       expect(constantsOf(condition)).toEqual(expected);
+    });
+
+    it.each<[string, unknown, string[]]>([
+      ['var', { '>': [{ var: '담당팀' }, 3] }, ['담당팀, 3']],
+      [
+        'collected 접두어',
+        { '!!': { var: 'collected.담당팀' } },
+        ['collected.담당팀'],
+      ],
+      ['값 안의 자리', { '!!': { var: 'x.담당팀' } }, ['x.담당팀']],
+      ['missing 의 일부', { missing: ['a', '담당팀', 'b'] }, ['담당팀']],
+      [
+        'has 와 hasSource',
+        { and: [{ has: '담당팀' }, { hasSource: ['내선', 'user'] }] },
+        ['담당팀, 내선'],
+      ],
+      [
+        'principal 의 없는 필드',
+        { '!!': { var: 'principal.담당팀' } },
+        ['principal.담당팀'],
+      ],
+      ['객체에 원래 있는 이름', { '!!': { var: 'toString' } }, ['toString']],
+    ])('정의에 없는 이름은 보여 준다: %s', (_name, condition, expected) => {
+      expect(constantsOf(condition)).toEqual(expected);
+    });
+
+    it.each(['principal', 'principal.userId', 'collected.x'])(
+      '형식이 정한 변수와 접두어가 붙은 이름은 뺀다: %s',
+      (name) => {
+        expect(constantsOf({ '!!': { var: name } })).toEqual([]);
+      },
+    );
+
+    it('다른 절차의 값 · 저장할 값 · 결과 확인의 값 · 클래스 속성 · 도구 출력을 읽는 이름은 뺀다', () => {
+      const names = ['필요한값', '저장한값', '확인한값', '속성', 'output.출력'];
+      const items = collect({
+        ontology: { classes: [{ id: 'c', properties: ['속성'] }] },
+        procedures: [
+          {
+            id: 'p',
+            label: '이름',
+            condition: { and: names.map((name) => ({ var: name })) },
+          },
+          {
+            id: 'q',
+            label: '다른 절차',
+            needs: { 필요한값: NEED },
+            outputs: { 저장한값: '출력' },
+            action: {
+              toolId: 't',
+              type: 'create',
+              outcomeCheck: {
+                toolId: 't',
+                succeeded: true,
+                outputs: { 확인한값: '출력' },
+              },
+            },
+          },
+        ],
+        tools: [
+          { id: 't', type: 'read', output: { 출력: { kind: 'string' } } },
+        ],
+      });
+      expect(items.filter(({ element }) => element.id === 'p')).toEqual([
+        {
+          kind: 'procedure',
+          element: { type: 'procedure', id: 'p' },
+          path: 'label',
+          value: '이름',
+        },
+      ]);
+    });
+
+    it('담당자에게 넘기는 조건과 종료 조건, 결과 확인 조건도 같게 본다', () => {
+      const unknown = { '!!': { var: '담당팀' } };
+      expect(
+        ofProcedure({
+          escalateTo: { level: 'approve', when: unknown, reason: '확인' },
+          terminal: unknown,
+          action: {
+            toolId: 't',
+            type: 'create',
+            outcomeCheck: {
+              toolId: 't',
+              succeeded: { '!!': { var: 'output.담당팀' } },
+            },
+          },
+        }).filter(([kind]) => kind === 'condition'),
+      ).toEqual([
+        ['condition', 'escalateTo.when', '담당팀'],
+        ['condition', 'action.outcomeCheck.succeeded', 'output.담당팀'],
+        ['condition', 'terminal', '담당팀'],
+      ]);
+    });
+  });
+
+  describe('작성 재료', () => {
+    const sourcesOf = (from: string[]): [string, string, string][] =>
+      ofProcedure({
+        needs: {
+          본문: { type: { kind: 'string' }, compose: { from } },
+          사유: { type: { kind: 'string' } },
+        },
+      }).filter(([, path]) => path.endsWith('.from'));
+
+    it('정의에 없는 이름만 보여 준다', () => {
+      expect(
+        sourcesOf(['conversation', '사유', '담당팀', 'collected.내선']),
+      ).toEqual([
+        ['procedure', 'needs.본문.compose.from', '담당팀, collected.내선'],
+      ]);
+    });
+
+    it('모두 정의에 있으면 항목을 만들지 않는다', () => {
+      expect(sourcesOf(['conversation', 'collected.사유'])).toEqual([]);
     });
   });
 

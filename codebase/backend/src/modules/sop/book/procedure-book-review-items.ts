@@ -1,8 +1,12 @@
 import { INPUT_EXPRESSION_PREFIX } from './procedure-book-check-binding-context';
 import { PRINCIPAL_USER_ID_PARAM } from './procedure-book-check-context';
 import {
+  COLLECTED_VARIABLE_PREFIX,
+  composeSourceValueName,
   conditionOperatorNames,
   conditionValueName,
+  OUTPUT_VARIABLE_PREFIX,
+  PRINCIPAL_VARIABLE,
   VALUE_SOURCE_TAGS,
 } from './procedure-book-condition';
 import type {
@@ -40,6 +44,8 @@ interface Place {
   element: ReviewItem['element'] | null;
   /** 요소가 도구 계약일 때의 입력 규격. 값 식이 가리키는 입력이 있는지 본다. */
   input: ProcedureBookTool['input'];
+  /** 정의에 적은 값의 이름. 조건과 작성 재료가 가리키는 값이 있는지 본다. */
+  names: ReadonlySet<string>;
   path: string;
 }
 
@@ -53,9 +59,27 @@ export function collectReviewItems(
   definition: ProcedureBookDefinition,
 ): ReviewItem[] {
   const items: ReviewItem[] = [];
-  const place: Place = { element: null, input: {}, path: '' };
+  const names = valueNames(definition);
+  const place: Place = { element: null, input: {}, names, path: '' };
   collect(PROCEDURE_BOOK_REVIEW_FIELDS, definition, place, items);
   return items;
+}
+
+/** 조건과 작성 재료가 읽을 수 있는 값의 이름. 모두 이름을 적은 자리에서 보인다. */
+function valueNames({
+  ontology,
+  procedures = [],
+  tools = [],
+}: Partial<ProcedureBookDefinition>): Set<string> {
+  return new Set([
+    ...(ontology?.classes ?? []).flatMap(({ properties }) => properties),
+    ...procedures.flatMap(({ needs, outputs, action }) =>
+      [needs, outputs, action?.outcomeCheck?.outputs].flatMap((named) =>
+        Object.keys(named ?? {}),
+      ),
+    ),
+    ...tools.flatMap(({ output }) => Object.keys(output ?? {})),
+  ]);
 }
 
 type JsonObject = Readonly<Record<string, unknown>>;
@@ -115,7 +139,8 @@ function collect(
         const element = { type: table.element, id };
         const input = (item.input ?? {}) as Place['input'];
         const before = items.length;
-        collectFields(table.fields, item, { element, input, path: '' }, items);
+        const inside = { ...place, element, input, path: '' };
+        collectFields(table.fields, item, inside, items);
         if (items.length === before) {
           items.push({ kind: table.kind, element, path: '', value: id });
         }
@@ -148,7 +173,7 @@ function collectShown(
     collectFixedValues(kind, value as BindingParamValue, place, items);
     return;
   }
-  const text = readableText(form, value);
+  const text = readableText(form, value, place.names);
   if (text === '') return;
   if (place.element === null) {
     throw new Error(`요소 밖의 필드는 보여 줄 수 없다: ${place.path}`);
@@ -209,6 +234,7 @@ function isReference(
 function readableText(
   form: Exclude<ReviewValueForm, 'fixed' | 'keyed'>,
   value: unknown,
+  names: Place['names'],
 ): string {
   switch (form) {
     case 'id':
@@ -226,7 +252,14 @@ function readableText(
     case 'json':
       return value === '' ? '' : JSON.stringify(value);
     case 'constants':
-      return joined(conditionConstants(value));
+      return joined(conditionConstants(value, names));
+    case 'unknown':
+      return joined(
+        (value as readonly string[]).filter((source) => {
+          const name = composeSourceValueName(source);
+          return name !== null && !names.has(name);
+        }),
+      );
   }
 }
 
@@ -242,13 +275,29 @@ function joined(values: readonly unknown[]): string {
     .join(', ');
 }
 
+/** 조건이 읽는 이름이 정의나 형식에 있는가. 접두어가 붙은 이름은 뗀 이름으로 본다. */
+function isKnownName(name: string, known: Place['names']): boolean {
+  if (name === PRINCIPAL_VARIABLE || `$${name}` === PRINCIPAL_USER_ID_PARAM) {
+    return true;
+  }
+  const prefix = [COLLECTED_VARIABLE_PREFIX, OUTPUT_VARIABLE_PREFIX].find(
+    (item) => name.startsWith(item),
+  );
+  return known.has(name.slice(prefix?.length ?? 0));
+}
+
 /**
  * 조건식에 적은 상수를 적힌 순서로 모은다. 연산자가 읽는 값의 이름은 승인 검증 · runner 와 같은 규칙
- * ({@link conditionOperatorNames})으로 가려 뺀다. `hasSource` 의 출처 태그도 형식이 정한 값이라 뺀다.
+ * ({@link conditionOperatorNames})으로 가려 뺀다. 정의에 없는 이름은 승인할 때 경고만 하고 다른 자리에서 보이지도 않으므로
+ * 상수처럼 보여 준다. `hasSource` 의 출처 태그는 형식이 정한 값이라 뺀다.
  */
-function conditionConstants(rule: unknown, found: unknown[] = []): unknown[] {
+function conditionConstants(
+  rule: unknown,
+  known: Place['names'],
+  found: unknown[] = [],
+): unknown[] {
   if (Array.isArray(rule)) {
-    for (const item of rule) conditionConstants(item, found);
+    for (const item of rule) conditionConstants(item, known, found);
     return found;
   }
   if (!isObject(rule)) {
@@ -264,9 +313,10 @@ function conditionConstants(rule: unknown, found: unknown[] = []): unknown[] {
         nameCount < names.length &&
         conditionValueName(arg) === names[nameCount]
       ) {
+        if (!isKnownName(names[nameCount], known)) found.push(arg);
         nameCount += 1;
       } else if (operator !== 'hasSource' || !isSourceTag(arg)) {
-        conditionConstants(arg, found);
+        conditionConstants(arg, known, found);
       }
     }
   }
