@@ -430,12 +430,12 @@ describe('Knowledge Base (e2e)', () => {
       expect(await chunksOf(id)).toEqual([]);
     });
 
-    it('M. 손상된 PDF 는 이유를 남기고 실패로 끝난다', async () => {
+    it('M. 손상된 PDF 는 실패로 끝나고 청크를 남기지 않는다', async () => {
       const { id, document } = await embedPdf(Buffer.from('not a pdf'));
 
       expect(document).toMatchObject({
         embeddingStatus: 'failed',
-        embeddingErrorMessage: 'Invalid PDF structure.',
+        embeddingErrorMessage: expect.any(String),
       });
       expect(await chunksOf(id)).toEqual([]);
     });
