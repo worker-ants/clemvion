@@ -1453,7 +1453,7 @@ export class ExecutionEngineService
       cancelledBy: 'user' | 'system' | 'timeout';
       error?: { code: string; message: string };
       /**
-       * EIA §6 — 종결 3종 전부에 실린다. **호출부 7곳 모두 명시적으로 값을 넘긴다** —
+       * EIA §6 — 종결 3종 전부에 실린다. **호출부는 모두 명시적으로 값을 넘긴다** —
        * 엔티티 기로드 경로는 계산값을, raw UPDATE 경로는 `RETURNING` 으로 되받은 영속값을
        * 넘긴다. 계산이 불가능하면 `null`(키는 유지). 종전 JSDoc 은 "엔티티가 없으면
        * 생략한다" 고 적었는데 **어느 호출부도 생략하지 않는다** (`11_09_44` documentation W6).
@@ -5012,6 +5012,10 @@ export class ExecutionEngineService
         status: ExecutionStatus.FAILED,
         output: null,
         callerStopped: stop !== undefined,
+        // 행을 닫지 못한 채 자식이 아직 마감 전일 수 있다. 끊은 까닭의 코드를 알려 부른 쪽이 시한을 알아보게 한다.
+        ...(stop?.kind === 'cancel' && stop.error
+          ? { errorCode: stop.error.code }
+          : {}),
       };
     }
     const errorCode = row.error?.code;
@@ -5056,7 +5060,7 @@ export class ExecutionEngineService
       });
       return true;
     } catch (err) {
-      // 던지면 자식의 신호가 끊기지 않는다. 행은 자식의 마감이나 버려진 자식 정리가 닫는다.
+      // 던지면 자식의 신호가 끊기지 않는다. 행은 자식의 마감이나 버려진 자식 정리(서버가 뜰 때와 그 5분 뒤)가 닫는다.
       this.logger.warn(
         `executeSync(${executionId}): 자식 행을 cancelled 로 닫지 못했다: ${
           err instanceof Error ? err.message : String(err)
