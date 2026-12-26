@@ -1,12 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ExecutionContext } from '../../../nodes/core/node-handler.interface';
-import {
-  ExecutionCancelledError,
-  ExecutionInterruptedError,
-  InputWaitEndSignal,
-} from '../workflow-errors';
-import { rethrowAwaitedChildAbort } from '../awaited-child';
-import { rethrowSubWorkflowTimeout } from '../sub-workflow-timeout';
+import { endsRunBeforeErrorPolicy, rethrowCallerAbort } from '../run-ending';
 import { resolveIterationErrorCode } from './iteration-error-code';
 
 export type ForEachErrorPolicy = 'stop' | 'skip' | 'continue';
@@ -104,20 +98,15 @@ export class ForEachExecutor {
           // 에 묻힌다. `errorPolicy: 'stop'`(default)은 이미 아래 switch 로
           // 재throw 하지만, 다른 정책에서도 대칭적으로 즉시 전파한다.
           // 서버 쪽 중단(안전 종료 · 시간 한도)도 같은 이유로 바로 다시 던진다([노드 취소] 규칙 23).
-          if (
-            err instanceof ExecutionCancelledError ||
-            err instanceof ExecutionInterruptedError ||
-            // 입력을 기다릴 수 없는 자식 실행은 그 자리에서 끝난다(CLE-EXEC-AWAIT).
-            err instanceof InputWaitEndSignal
-          ) {
+          // 입력을 기다릴 수 없는 자식 실행의 입력 대기도 그 자리에서 끝난다(CLE-EXEC-AWAIT).
+          if (endsRunBeforeErrorPolicy(err)) {
             throw err;
           }
           // 동기 서브 워크플로우 시간 한도로 끊긴 아이템도 흡수하지 않는다. 흡수하면 한도를 넘긴 뒤에도 남은
           // 아이템을 돈다. 호출 노드가 한도 이유를 `SUB_WORKFLOW_TIMEOUT` 으로 바꾼다(REQ-SUBWF-012).
           // Parallel 은 분기가 모두 끝난 뒤 실패가 있을 때만 던지고, 여기는 아이템마다 즉시 던진다.
-          rethrowSubWorkflowTimeout(context.abortSignal);
           // 결과를 기다리던 쪽이 끊은 자식 실행도 남은 아이템을 돌지 않는다(CLE-EXEC-AWAIT).
-          rethrowAwaitedChildAbort(context.abortSignal);
+          rethrowCallerAbort(context.abortSignal);
           const errorMessage = err instanceof Error ? err.message : String(err);
           // Map 과 Parallel 이 같은 규칙을 쓴다(NERV Task `CLE-T-REC4X3`).
           const errorCode = resolveIterationErrorCode(err);

@@ -54,15 +54,12 @@ import {
   toExecutionErrorRecord,
 } from './workflow-errors';
 import { ServerAbortReason, serverInterruptionOf } from './server-abort';
-import {
-  armSubWorkflowTimeout,
-  rethrowSubWorkflowTimeout,
-} from './sub-workflow-timeout';
+import { armSubWorkflowTimeout } from './sub-workflow-timeout';
+import { rethrowCallerAbort } from './run-ending';
 import {
   AwaitedChildRun,
   awaitedChildAbortOf,
   type CallerStop,
-  rethrowAwaitedChildAbort,
   watchCaller,
 } from './awaited-child';
 import {
@@ -9865,8 +9862,7 @@ export class ExecutionEngineService
   ): Promise<void> {
     const interruption = serverInterruptionOf(signal);
     if (interruption) throw interruption;
-    rethrowSubWorkflowTimeout(signal);
-    rethrowAwaitedChildAbort(signal);
+    rethrowCallerAbort(signal);
     if (opts.timeLimitOf) this.assertActiveTimeWithinLimit(opts.timeLimitOf);
     await this.observeExecutionRow(executionId, {
       throttle: opts.throttle ?? false,

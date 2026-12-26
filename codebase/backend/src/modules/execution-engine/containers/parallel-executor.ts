@@ -8,10 +8,8 @@ import { ServerAbortReason } from '../server-abort';
 import {
   ExecutionCancelledError,
   ExecutionInterruptedError,
-  InputWaitEndSignal,
 } from '../workflow-errors';
-import { rethrowAwaitedChildAbort } from '../awaited-child';
-import { rethrowSubWorkflowTimeout } from '../sub-workflow-timeout';
+import { endsRunBeforeErrorPolicy, rethrowCallerAbort } from '../run-ending';
 import { resolveIterationErrorCode } from './iteration-error-code';
 
 export type ParallelErrorPolicy = 'stop' | 'continue' | 'cancel-others-on-fail';
@@ -322,15 +320,13 @@ export class ParallelExecutor {
     // 실패가 하나도 없으면 한도 abort 가 났어도 모든 분기가 정상으로 끝난 것이라 결과를 그대로 낸다.
     // 결과를 기다리던 쪽이 끊은 자식 실행도 같다(CLE-EXEC-AWAIT).
     if (failures.length > 0) {
-      rethrowSubWorkflowTimeout(upstreamSignal);
-      rethrowAwaitedChildAbort(upstreamSignal);
+      rethrowCallerAbort(upstreamSignal);
     }
-    // 결과를 기다리는 자식 실행의 입력 대기는 정책과 상관없이 실행을 끝낸다(CLE-EXEC-AWAIT).
-    const inputWait = failures.find(
-      (f) => f.error instanceof InputWaitEndSignal,
-    );
-    if (inputWait) {
-      throw inputWait.error;
+    // 결과를 기다리는 자식 실행의 입력 대기는 정책과 상관없이 실행을 끝낸다(CLE-EXEC-AWAIT). 중단과 취소는 위에서
+    // 먼저 던졌으므로 여기 남는 것은 입력 대기다.
+    const ending = failures.find((f) => endsRunBeforeErrorPolicy(f.error));
+    if (ending) {
+      throw ending.error;
     }
 
     // errorPolicy=stop: surface the first failure so the Parallel node

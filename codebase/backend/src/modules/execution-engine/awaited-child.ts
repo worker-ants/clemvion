@@ -85,7 +85,7 @@ export function awaitedChildAbortOf(
 /**
  * 신호가 부른 쪽의 그만 기다림으로 끊겼으면 그 이유를 던진다. 아니면 아무것도 하지 않는다.
  *
- * `rethrowSubWorkflowTimeout` 과 같은 자리에서 부른다. 컨테이너의 항목 에러 정책이 이 중단을 흡수하면 끊긴 뒤에도 남은
+ * `rethrowCallerAbort`(`run-ending.ts`)가 `rethrowSubWorkflowTimeout` 과 함께 부른다. 컨테이너의 항목 에러 정책이 이 중단을 흡수하면 끊긴 뒤에도 남은
  * 아이템 · 분기를 계속 돈다.
  */
 export function rethrowAwaitedChildAbort(
