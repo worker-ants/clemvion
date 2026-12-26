@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-IFACE"
 title: "SOP 도구 실행기 — 호출 인터페이스"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "61bab52e1962bd50eba8ba7b4de5e296668ce23a9f21a50e7be98e93f3489dd1"
+content_hash: "7f305fc2c30adb266e1439cfe982cdd6dda9e16a4363f57c54fb81692537b634"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "ff60281ce856f272420b0c8a09f6bc36a9b08eacbf6d6d9d7bb7fb279ca474ce"
-etag: "sha256-b7c3d39058865fbdb49a8a7d0b45eef4d64453256a617c21e4044a0e61b7b060"
+mirror_sha256: "9c580eac59d30908e6f8573e914f458614c6355f0a46a49611499ec609491602"
+etag: "sha256-91455f2d133f862b7c6e911c872002ca310536e4e7e39488f4f03e6cf2121587"
 ---
 ## 개요
 
@@ -34,10 +34,13 @@ interface SopToolCall {
   connections: Partial<Record<'http' | 'cafe24' | 'makeshop' | 'email' | 'webhook' | 'mcp',
     { integrationId: string; fromExpression: boolean; mallId?: string }>>;
   knowledgeBase: { id: string; threshold: number } | null;
+  workflows: Record<string, string>;
   dryRun: boolean;
   signal: AbortSignal;
   actionKey?: { executionId: string; nodeId: string; caseId: string; pendingActionId: string };
   targetKey?: string[];
+  executionId: string;
+  recursionDepth: number;
   nodeExecutionId: string;
   workflowId: string;
   nodeId: string;
@@ -68,11 +71,13 @@ interface SopToolFailure { ok: false; errorClass: SopErrorClass; code: string; m
 | `principal` | 엔진이 `verified=true` 인 고객 식별에서만 만들어 노드를 거쳐 넘긴다([값 출처와 검증](CLE-SOP-TURN-VALID.md#principal)). 실행기는 서명을 다시 검증하지 않는다. 없으면 null. `source` 는 회원 ID 가 속한 쇼핑몰이고 트리거 출력 `identity.source` 그대로다([회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처)). `method` 는 실행기가 쓰지 않는다 |
 | `connections` | 노드 설정의 서비스 유형별 연결. `fromExpression` 은 설정 값이 표현식이었는지이고 개인 통합 사용 판정에 쓴다. `mallId` 는 Cafe24 연결에만 있는 쇼핑몰 ID 다. 노드가 연결 행의 평문 `mall_id` 열([통합 데이터](../CLE-INT/CLE-INT-DATA.md))에서 읽어 넣는다. [출처 대조](CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)에 쓰고 `acquire` 전에 대조하므로 dry-run 에서도 같다 |
 | `knowledgeBase` | 노드 설정에서 고른 지식 저장소의 ID 와 점수 하한. 고르지 않았으면 null 이다. [지식 저장소 검색](CLE-SOP-TOOL-SERVICE-KB.md) 계약에만 쓴다 |
+| `workflows` | 노드 설정에서 이름표마다 고른 워크플로우 ID. 고르지 않은 이름표는 넣지 않는다. [워크플로우 바인딩](CLE-SOP-TOOL-SERVICE-WF.md)에만 쓴다 |
 | `dryRun` | dry-run 실행인가 |
 | `signal` | runner 가 도구 호출 시한(기본 30초)으로 만든 신호. 엔진이 턴에 신호를 넘기는 경우 그 신호와 묶는다(지금은 넘기는 쪽이 없다). 시한으로 끊기면 중단 이유가 `TimeoutError` 다 |
 | `actionKey` | 실행 키. 쓰기 계약이면 꼭 있어야 하고 읽기 계약에서는 쓰지 않는다. 구성은 [실행 키](CLE-SOP-TURN-RESIL.md#실행-키)가 정한다 |
 | `targetKey` | action 의 `idempotencyKey` 가 가리키는 필요 값을 그 순서대로 문자열로 넣은 목록. 없으면 대상 잠금을 하지 않는다 |
-| `nodeExecutionId` · `workflowId` · `nodeId` | 활동 로그 귀속과 서버 경고 로그 |
+| `executionId` · `recursionDepth` | 부른 실행의 ID 와 재귀 깊이. 워크플로우 바인딩이 자식 실행의 부모와 깊이를 정하는 데 쓴다 |
+| `nodeExecutionId` · `workflowId` · `nodeId` | 활동 로그 귀속과 서버 경고 로그. `nodeExecutionId` 는 자식 실행의 표시에도 쓴다([시작](../CLE-EXEC/CLE-EXEC-AWAIT.md#시작)) |
 
 ### 결과
 
@@ -84,7 +89,7 @@ interface SopToolFailure { ok: false; errorClass: SopErrorClass; code: string; m
 | `droppedRows` | 소유자가 달라 뺀 목록 행 수 |
 | `errorClass` | `not_found` · `invalid_input` · `rejected` · `auth` · `unavailable` · `unknown_outcome` · `output_mismatch` 가운데 하나 |
 | `code` · `message` | 실행기 코드(`SOP_TOOL_*`)와 코드마다 정한 고정 문장. 외부 응답 원문은 싣지 않는다 |
-| `sourceCode` | 분류의 근거가 된 실행 층 코드. `not_found` 에는 싣지 않는다 |
+| `sourceCode` | 분류의 근거가 된 실행 층 코드. 워크플로우 바인딩은 자식 실행의 `error.code` 다. `not_found` 에는 싣지 않는다 |
 | `retryAfterMs` | 429 응답의 `Retry-After` |
 | `effect` | 계약의 `type` |
 | `owner` | [추적 이벤트의 도구 호출](CLE-SOP-EVAL-TRACE.md#도구-호출) `owner` 와 같은 모양. `required` 는 `access: owner` 인가, `method` 는 쓴 확인 방법, `result` 는 대조 결과다 |
@@ -102,10 +107,11 @@ interface SopToolFailure { ok: false; errorClass: SopErrorClass; code: string; m
 | --- | --- |
 | `purpose` | `owner_check`(사전 조회) · `state_check`(클레임 상태 확인) · `main`(주 호출) |
 | `contractId` | 그 호출의 계약. 사전 조회면 조회 계약이고 상태 확인이면 그 확인을 부른 쓰기 계약이다(`operation` 은 `order_items_list`) |
-| `service` · `operation` | 서비스 유형과 operation ID. HTTP 는 메서드와 경로 템플릿이고 이메일 · 웹훅은 `send`, MCP 는 도구 이름이다 |
-| `outcome` | `response`(응답을 받음) · `mocked`(모의 응답으로 대신함) · `failed`(실행 층 실패) |
-| `status` · `code` | 응답의 HTTP 상태 코드와 실행 층 실패 코드. 이메일과 MCP 의 성공에는 `status` 가 없다 |
+| `service` · `operation` | 서비스 유형과 operation ID. HTTP 는 메서드와 경로 템플릿이고 이메일 · 웹훅은 `send`, MCP 는 도구 이름, 워크플로우는 이름표다 |
+| `outcome` | `response`(응답을 받음) · `mocked`(모의 응답으로 대신함) · `failed`(실행 층 실패나 자식 실행의 실패 · 취소) |
+| `status` · `code` | 응답의 HTTP 상태 코드와 실행 층 실패 코드. 워크플로우의 `code` 는 자식 실행의 `error.code` 다. 이메일 · MCP · 워크플로우의 성공에는 `status` 가 없다 |
 | `droppedContent` | MCP 응답에서 읽지 않은 content 의 종류와 개수(`{ image: 2 }`). 없으면 싣지 않는다([MCP 바인딩 「응답」](CLE-SOP-TOOL-SERVICE-MCP.md#응답)) |
+| `childExecutionId` | 워크플로우 바인딩이 만든 자식 실행의 ID. 자식을 만들지 않았으면 싣지 않는다 |
 | `durationMs` | 실행 층 호출에 걸린 시간 |
 
 - 주 호출 전에 끝났거나 같은 실행 키의 성공 기록을 되돌려 준 실행기 호출에는 `main` 기록이 없다. 사전 조회나 상태 확인을 보냈으면 그 기록만 있다.

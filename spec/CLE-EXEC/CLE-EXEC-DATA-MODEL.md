@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 13
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "7d5c79eb478707ca8269cd50c1b8c4750db57c8096a0d49eff3d28927f2c0153"
+content_hash: "fe94741ed38020d05eea937a21029094ee3324d281046c5cc4ba5799a2489ba4"
 read_as: "approved_fallback"
-task: "CLE-T-SPW8MA"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "5447afcb13d4025f5f2fb17c38ba46fa85d8f0bc5b8f403d4dea4da2e43976ad"
-etag: "sha256-2f8420d2771c10236545cdce59f119a6bcb3ced749e609f325370aed4aa27bed"
+mirror_sha256: "dea9c584ddb677698a839a4ba96ca6f614756d85b8cf22468450661396b8bd1e"
+etag: "sha256-80b0ea520f0790879f68821dbe399c6316eced20d677e0e9591d608144109898"
 ---
 ## 개요
 
@@ -38,11 +38,12 @@ etag: "sha256-2f8420d2771c10236545cdce59f119a6bcb3ced749e609f325370aed4aa27bed"
 | error | JSONB? | 에러 정보. 최초 `failed` 노드 실행의 에러를 복사하거나 엔진이 직접 쓴다. [실행 에러와 노드 실행 에러](#실행-에러와-노드-실행-에러) 참조. 마지막 턴 재시도 턴이 도는 동안에는 `failed` 실행이어도 비어 있을 수 있다(`finished_at` 행 참조) |
 | executed_by | UUID? | FK → User (NO ACTION). 수동 실행 때 |
 | parent_execution_id | UUID? | FK → Execution (SET NULL). 서브 워크플로우 실행의 부모 실행 |
+| caller_node_execution_id | UUID? | NULL 허용(V169). 부른 쪽이 결과를 기다리는 자식 실행이면 부른 노드 실행의 ID 다. 그 밖의 실행은 NULL 이다. FK 를 두지 않는다([결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md#시작)) |
 | recursion_depth | Integer | 서브 워크플로우 호출 깊이(root = 0) |
 | re_run_of | UUID? | FK → Execution (SET NULL). 재실행의 바로 앞 실행(원본 실행). NULL 이면 이 실행이 재실행 체인의 시작이다. 정책은 [재실행](CLE-EXEC-RERUN.md) |
 | chain_id | UUID? | NULL 허용(V067). v1 은 NULL 허용이 정식 모델이다. 같은 재실행 체인(re-run chain)의 실행을 모두 묶는 식별자다. 일반 실행(원본, 서브 워크플로우, Background)은 `chain_id = NULL` 이다. 재실행으로 만든 실행만 `chain_id = <체인 root id>`(= 원본 실행 id)다. 체인 전체 조회는 `id = rootId OR chain_id = rootId` 다. 체인 깊이 32 제한은 애플리케이션이 지킨다. 초기 설계(NOT NULL, 자기 참조)에서 NULL 허용으로 바꾼 근거는 [재실행](CLE-EXEC-RERUN.md#chain_id-는-nullable-이다) 과 `migrations/V067__execution_re_run_chain.sql` 헤더에 있다. |
 | dry_run | Boolean | `NOT NULL DEFAULT false`(V068). dry-run 재실행(RR-PL-01)으로 만든 실행과 dry-run 실행이 시작한 비동기 서브 워크플로우의 자식 실행만 true 다. 엔진이 `createContext` 때 `variables.__dryRun` 으로 넣어 부수효과 노드가 모의 출력을 돌려주게 한다. rehydration 때도 되살린다. AI 에이전트 도구 프로바이더는 같은 값을 `ProviderExecCtx.dryRun` 으로 받아 부수효과 도구 호출을 모의 응답으로 대신한다([재실행 — dry-run 의 AI 에이전트 도구](CLE-EXEC-RERUN-AGENT.md)). 기준은 [재실행](CLE-EXEC-RERUN.md) |
-| conversation_thread | JSONB? | NULL 허용(V084). 입력 대기 park 에 들어갈 때 대화 스레드(`ExecutionContext.conversationThread`) 전체 스냅샷을 커밋하는 영속 재개 매체다. rehydration 이 여기서 대화 스레드를 손실 없이 되살린다(`runningSummary` / `summarizedUpToSeq` 포함). SOP 에이전트가 이어받은 메시지로 돌리는 [첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴) 직전에도 park 없이 커밋한다. 그 밖의 단계에서는 낡을 수 있다(마지막으로 커밋한 값). 실행 내역 타임라인의 분산 기준(`NodeExecution.output_data` / `interaction_data`)과 목적·소비처가 다르다. 정책은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) |
+| conversation_thread | JSONB? | NULL 허용(V084). 입력 대기 park 에 들어갈 때 대화 스레드(`ExecutionContext.conversationThread`) 전체 스냅샷을 커밋하는 영속 재개 매체다. rehydration 이 여기서 대화 스레드를 손실 없이 되살린다(`runningSummary` / `summarizedUpToSeq` 포함). 이어받은 메시지로 돌리는 [첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴) 직전에도 park 없이 커밋한다. 그 밖의 단계에서는 낡을 수 있다(마지막으로 커밋한 값). 실행 내역 타임라인의 분산 기준(`NodeExecution.output_data` / `interaction_data`)과 목적·소비처가 다르다. 정책은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) |
 | user_variables | JSONB? | NULL 허용(V085). park 에 들어갈 때 실행 컨텍스트 변수 중 **시스템 예약 변수(`__*`)를 뺀 사용자 정의분**(변수 선언 노드·변수 수정 노드 값)을 커밋하는 영속 재개 매체다. rehydration 이 되살려 park 뒤 노드가 park 전 변수를 손실 없이 참조한다(`$var.X`). 시스템 `__*` 변수는 rehydration 이 따로 다시 넣으므로 담지 않는다. 커밋하는 때는 `conversation_thread` 와 같다. 커밋 규칙은 [실행 컨텍스트](CLE-EXEC-CONTEXT.md) |
 | resume_call_stack | JSONB? | NULL 허용(V087). **중첩 서브 워크플로우(`executeInline`) 안의 블로킹 노드**가 park 할 때 재개에 필요한 `executeInline` 호출 체인(바깥쪽부터 입력 대기 안쪽 직전까지, `{version, frames:[{workflowId, invokerNodeId, recursionDepth}]}`)을 커밋하는 영속 재개 매체다. rehydration 이 이 스택을 따라 가장 안쪽 입력 대기 노드부터 frame 단위로 재진입한다. 커밋하는 때는 `conversation_thread` 와 같다. **NULL = 최상위 park(중첩 깊이 0), park 한 적 없는 실행, 배포 이전 행, 엔진이 마감한 실행**이며 단일 수준으로 재개한다. 엔진은 실행을 마감할 때 이 값을 비운다. 입력을 기다리다 바로 취소된 실행에는 값이 남을 수 있고 읽지 않는다. 컨테이너 본문 블로킹이 금지라 선형 스택만 담는다(반복 회차·분기 상태 없음). `version` 은 `CALL_STACK_SCHEMA_VERSION`(체크포인트와 독립)이다. 재진입 절차는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
 | source_ip | Varchar(45)? | NULL 허용(V096). 웹훅·채팅 채널 트리거가 발사할 때 `hooks.service` 의 `extractClientIpFromHeaders` 결과다(CF-Connecting-IP 를 믿을 때, 아니면 X-Forwarded-For 첫 IP. 헤더 기반이며 `req.ip` 로 대신하지 않는다). HTTP 가 아닌 트리거(스케줄), 수동 실행, 배포 이전 행은 NULL 이다. [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) 사용 내역의 호출 이력 "소스 IP" 컬럼 출처다. 길이 45 는 IPv6 표기 최대(IPv4-mapped 포함)다. |
@@ -63,6 +64,8 @@ etag: "sha256-2f8420d2771c10236545cdce59f119a6bcb3ced749e609f325370aed4aa27bed"
 | `EXECUTION_TIME_LIMIT_EXCEEDED` | `ErrorCode` const | 엔진 수준 세그먼트 누적 시간 초과(입력 대기 시간 제외) | [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) |
 | `RESUME_FAILED` / `RESUME_CHECKPOINT_MISSING` / `RESUME_INCOMPATIBLE_STATE` | `RehydrationError.code` 리터럴 유니온 | 재개 rehydration 실패 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
 | `BACKGROUND_BODY_INPUT_WAIT` | `EngineErrorCode` const | Background 본문에서 입력을 기다려야 해 `skipped` 로 닫은 노드. 실행 행에는 쓰지 않는다 | [본문의 입력 대기](CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기) |
+| `CALLER_WAIT_TIMEOUT` · `CALLER_ENDED` · `CALLER_LOST` | `EngineErrorCode` const | 결과를 기다리던 쪽이 시한이 지났거나 끝났거나 없어져 끊은 자식 실행. `CALLER_LOST` 는 `running` 이던 자식이면 `failed`, 나머지는 모두 `cancelled` 다 | [기다림과 중단](CLE-EXEC-AWAIT.md#기다림과-중단) |
+| `CALLED_EXECUTION_INPUT_WAIT` | `EngineErrorCode` const | 결과를 기다리는 자식 실행에서 노드가 입력 대기를 내 `failed` 로 끝낸 자식 실행과 `skipped` 로 닫은 노드 | [입력 대기를 허용하지 않는다](CLE-EXEC-AWAIT.md#입력-대기를-허용하지-않는다) |
 
 상수로 한 번 더 옮기지 않는 이유는 `codebase/backend/src/nodes/core/error-codes.ts` 의 JSDoc 에 있다. 에러 코드 전체 카탈로그는 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 다.
 

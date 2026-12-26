@@ -2,19 +2,19 @@
 id: "CLE-EXEC-WORKER"
 title: "큐 워커와 동시 실행 제한"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "3ce6c5906870d22ba22b380167f4e4e51ee94d91e677e802bd257718ee6627fb"
+content_hash: "423bb765605991e324aacdc68b846de69258ce121191a553211ce53b5379f7f6"
 read_as: "approved_fallback"
-task: "CLE-T-T87TKE"
+task: "CLE-T-H04HYM"
 source_paths: ["spec/5-system/4-execution-engine.md", "spec/data-flow/3-execution.md"]
-mirror_sha256: "b7dfea7ad2aa51c16748f0f57ece46f1ccc2656b52cc2f2c5e438731909b44f7"
-etag: "sha256-1cf148bb0eed019593baf286ef27e8422ca4bacf73f50b0f38208b7265ddb9f0"
+mirror_sha256: "06033a23502370cb92a512cd16ee37ad8ff8826fe3106f09341a4c8ec25327cd"
+etag: "sha256-d61a0078255df8b024eb702160f4be17189714dc316f87c1543637199dd8aabe"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§4, §7.4 Continuation Bus, §7.5.1, §7.5.2, §8, §11 환경 변수 표, Rationale), `spec/data-flow/3-execution.md` (§1.1, §1.5, Rationale) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -108,7 +108,7 @@ flowchart LR
 
 ### 서브 워크플로우 자식 실행
 
-서브 워크플로우 호출은 시작 큐를 거치지 않는다. 비동기 호출(`executeAsync`)은 자식 실행 행을 만든 뒤 `runExecution` 을 자체 promise 로 실행한다. 동기 호출은 부모 실행 안에서 `executeInline` 으로 돈다. 모드 정의는 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md), 진입점별 데이터 흐름은 [실행 데이터와 흐름](CLE-EXEC-DATA.md) 에 있다. 자식 실행에 동시 실행 제한과 stalled 재배달이 적용되는지는 정의가 갈린다. [미결 사항](#미결-사항) 참조.
+서브 워크플로우 호출은 시작 큐를 거치지 않는다. 비동기 호출(`executeAsync`)은 자식 실행 행을 만든 뒤 `runExecution` 을 자체 promise 로 실행한다. 동기 호출은 부모 실행 안에서 `executeInline` 으로 돈다. SOP 도구 실행기가 결과를 기다리며 부르는 자식 실행(`executeSync`)도 시작 큐를 거치지 않고 같은 인스턴스에서 돈다([결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md)). 모드 정의는 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md), 진입점별 데이터 흐름은 [실행 데이터와 흐름](CLE-EXEC-DATA.md) 에 있다. 비동기 자식 실행에 동시 실행 제한과 stalled 재배달이 적용되는지는 정의가 갈린다([미결 사항](#미결-사항)). 결과를 기다리는 자식 실행은 정해져 있다. 제한에 막히지 않고 `running` 인 동안 실행 수에 들며 재배달하지 않는다.
 
 ## 재개 큐
 
@@ -183,7 +183,7 @@ flowchart LR
 
 ## 미결 사항
 
-- **서브 워크플로우 자식 실행의 큐·제한 적용 범위**: 데이터 흐름 문서는 서브 워크플로우 호출(`executeAsync`, 그리고 옛 서술의 `executeSync`)이 시작 큐를 타지 않는다고 적는다(관련: [실행 데이터와 흐름](CLE-EXEC-DATA.md)). 엔진 원문의 워커 모델과 동시 실행 제한 절은 새 실행이 시작 큐와 동시 실행 제한 검사를 거친다고만 적고 이 예외를 말하지 않는다. 그래서 비동기 자식 실행이 동시 실행 제한과 stalled 재배달의 대상인지 알 수 없다. 현재 구현은 `executeAsync` 가 `runExecution` 을 직접 부른다(원문 데이터 흐름 기준, 코드 재확인 안 함). 적용 범위를 정해야 한다.
+- **서브 워크플로우 자식 실행의 큐·제한 적용 범위**: 데이터 흐름 문서는 서브 워크플로우의 비동기 호출(`executeAsync`)이 시작 큐를 타지 않는다고 적는다(관련: [실행 데이터와 흐름](CLE-EXEC-DATA.md)). 엔진 원문의 워커 모델과 동시 실행 제한 절은 새 실행이 시작 큐와 동시 실행 제한 검사를 거친다고만 적고 이 예외를 말하지 않는다. 그래서 비동기 자식 실행이 동시 실행 제한과 stalled 재배달의 대상인지 알 수 없다. 현재 구현은 `executeAsync` 가 `runExecution` 을 직접 부른다(원문 데이터 흐름 기준, 코드 재확인 안 함). 적용 범위를 정해야 한다.
 - **동시 실행 제한 재발행 작업과 세그먼트 직렬화 불변식**: 워커 모델 절은 `jobId = executionId` 중복 제거로 한 실행의 세그먼트가 항상 하나라고 적는다. Rationale "방치된 대기 중 실행 회수" 는 동시 실행 제한에 걸려 다시 넣는 작업이 jobId 없는 자동 id 라고 적는다. 따라서 중복 제거는 첫 발행에만 걸린다. 실제 이중 진행은 동시 실행 제한 검사의 조건부 UPDATE(`WHERE status='pending'`)가 막는 것으로 보이나 원문에 명시되지 않았다(관련: [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md)). 불변식 서술에 재발행 작업의 처리를 적어야 한다.
 
 ## 구현 위치

@@ -2,35 +2,35 @@
 id: "CLE-SOP-TOOL"
 title: "SOP 도구 실행기"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
-requirements: ["REQ-SOPTOOL-001", "REQ-SOPTOOL-002", "REQ-SOPTOOL-003", "REQ-SOPTOOL-004", "REQ-SOPTOOL-005", "REQ-SOPTOOL-006", "REQ-SOPTOOL-007", "REQ-SOPTOOL-008", "REQ-SOPTOOL-009", "REQ-SOPTOOL-010", "REQ-SOPTOOL-011", "REQ-SOPTOOL-012", "REQ-SOPTOOL-013", "REQ-SOPTOOL-014", "REQ-SOPTOOL-015", "REQ-SOPTOOL-016", "REQ-SOPTOOL-017", "REQ-SOPTOOL-018", "REQ-SOPTOOL-019", "REQ-SOPTOOL-020", "REQ-SOPTOOL-021", "REQ-SOPTOOL-022", "REQ-SOPTOOL-023", "REQ-SOPTOOL-024", "REQ-SOPTOOL-025", "REQ-SOPTOOL-026", "REQ-SOPTOOL-027", "REQ-SOPTOOL-028", "REQ-SOPTOOL-029", "REQ-SOPTOOL-030", "REQ-SOPTOOL-031", "REQ-SOPTOOL-032", "REQ-SOPTOOL-033", "REQ-SOPTOOL-034", "REQ-SOPTOOL-035", "REQ-SOPTOOL-036", "REQ-SOPTOOL-037", "REQ-SOPTOOL-039", "REQ-SOPTOOL-040", "REQ-SOPTOOL-041", "REQ-SOPTOOL-042", "REQ-SOPTOOL-043", "REQ-SOPTOOL-044", "REQ-SOPTOOL-045", "REQ-SOPTOOL-046", "REQ-SOPTOOL-047", "REQ-SOPTOOL-048", "REQ-SOPTOOL-049", "REQ-SOPTOOL-050", "REQ-SOPTOOL-051", "REQ-SOPTOOL-052", "REQ-SOPTOOL-053", "REQ-SOPTOOL-054", "REQ-SOPTOOL-055", "REQ-SOPTOOL-056", "REQ-SOPTOOL-057", "REQ-SOPTOOL-058", "REQ-SOPTOOL-059", "REQ-SOPTOOL-060", "REQ-SOPTOOL-061", "REQ-SOPTOOL-062", "REQ-SOPTOOL-063", "REQ-SOPTOOL-064", "REQ-SOPTOOL-065", "REQ-SOPTOOL-066", "REQ-SOPTOOL-067", "REQ-SOPTOOL-068"]
+requirements: ["REQ-SOPTOOL-001", "REQ-SOPTOOL-002", "REQ-SOPTOOL-003", "REQ-SOPTOOL-004", "REQ-SOPTOOL-005", "REQ-SOPTOOL-006", "REQ-SOPTOOL-007", "REQ-SOPTOOL-008", "REQ-SOPTOOL-009", "REQ-SOPTOOL-010", "REQ-SOPTOOL-011", "REQ-SOPTOOL-012", "REQ-SOPTOOL-013", "REQ-SOPTOOL-014", "REQ-SOPTOOL-015", "REQ-SOPTOOL-016", "REQ-SOPTOOL-017", "REQ-SOPTOOL-018", "REQ-SOPTOOL-019", "REQ-SOPTOOL-020", "REQ-SOPTOOL-021", "REQ-SOPTOOL-022", "REQ-SOPTOOL-023", "REQ-SOPTOOL-024", "REQ-SOPTOOL-025", "REQ-SOPTOOL-026", "REQ-SOPTOOL-027", "REQ-SOPTOOL-028", "REQ-SOPTOOL-029", "REQ-SOPTOOL-030", "REQ-SOPTOOL-031", "REQ-SOPTOOL-032", "REQ-SOPTOOL-033", "REQ-SOPTOOL-034", "REQ-SOPTOOL-035", "REQ-SOPTOOL-036", "REQ-SOPTOOL-037", "REQ-SOPTOOL-039", "REQ-SOPTOOL-040", "REQ-SOPTOOL-041", "REQ-SOPTOOL-042", "REQ-SOPTOOL-043", "REQ-SOPTOOL-044", "REQ-SOPTOOL-045", "REQ-SOPTOOL-046", "REQ-SOPTOOL-047", "REQ-SOPTOOL-048", "REQ-SOPTOOL-049", "REQ-SOPTOOL-050", "REQ-SOPTOOL-051", "REQ-SOPTOOL-052", "REQ-SOPTOOL-053", "REQ-SOPTOOL-054", "REQ-SOPTOOL-055", "REQ-SOPTOOL-056", "REQ-SOPTOOL-057", "REQ-SOPTOOL-058", "REQ-SOPTOOL-059", "REQ-SOPTOOL-060", "REQ-SOPTOOL-061", "REQ-SOPTOOL-062", "REQ-SOPTOOL-063", "REQ-SOPTOOL-064", "REQ-SOPTOOL-065", "REQ-SOPTOOL-066", "REQ-SOPTOOL-067", "REQ-SOPTOOL-068", "REQ-SOPTOOL-069", "REQ-SOPTOOL-070", "REQ-SOPTOOL-071", "REQ-SOPTOOL-072", "REQ-SOPTOOL-073", "REQ-SOPTOOL-074"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "b7e32273f2c4d235052a61ed1e847fe4f422b32b51ab4659b60bb675237cb009"
+content_hash: "03160f18c56d650690acc880c5e7f25040471813724a1cee83182ec0a7405909"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "371e06988abd274a056f6f9c545baa93ed38659081d7aced47f9cf83c90a9cce"
-etag: "sha256-117cc74587d49723315fe046486aec8abcbba93f8248c54819636f3feeaf8012"
+mirror_sha256: "540de58ce4322c82e6c27120d75f8540ec30e388921fee5066c03153680cdf21"
+etag: "sha256-8a4f10775765e6b0534a7ac24380c24cb70cb2b442cf162dd46de10151f94c41"
 ---
 ## 개요
 
-SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 계약을 부를 때 쓰는 백엔드 서비스다. 노드가 아니다. runner 의 [`ToolPort`](CLE-SOP-TURN-RESIL.md#포트)를 구현하고 [절차집](CLE-SOP-BOOK.md) 승인 버전에 적힌 바인딩대로 Cafe24 · MakeShop operation 이나 HTTP 요청, MCP 서버의 도구를 부르고 이메일 · 웹훅을 보낸다. 상위 영역은 [SOP 에이전트](CLE-SOP.md)다.
+SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 계약을 부를 때 쓰는 백엔드 서비스다. 노드가 아니다. runner 의 [`ToolPort`](CLE-SOP-TURN-RESIL.md#포트)를 구현하고 [절차집](CLE-SOP-BOOK.md) 승인 버전에 적힌 바인딩대로 Cafe24 · MakeShop operation 이나 HTTP 요청, MCP 서버의 도구, 다른 워크플로우를 부르고 이메일 · 웹훅을 보낸다.
 
 이 문서와 하위 문서가 runner 가 보는 실행기 인터페이스의 정본이다. 입력과 결과의 모양, 에러 분류 일곱 가지, 실행 순서를 정한다. runner 가 결과에 어떻게 반응하는지는 [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)이 정한다.
 
-1단계 첫 적용 대상은 Cafe24 쇼핑몰이다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)). 주문 조회 · 반품 요청처럼 소유자 확인이 필요한 도구도 Cafe24 바인딩으로 부른다. 소유자는 HMAC 고객 식별로 만든 principal 로 확인한다. 그 회원 ID 는 서드파티 Cafe24 앱의 서버가 서명한 `member_id` 다. MakeShop 바인딩은 1단계에서 소유자 확인이 필요 없는 읽기 계약에만 쓴다([1단계 범위](CLE-SOP-TOOL-SERVICE.md#1단계-범위)).
+1단계 첫 적용 대상은 Cafe24 쇼핑몰이다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)). 소유자 확인이 필요한 도구도 Cafe24 바인딩으로 부르고 소유자는 서명된 고객 식별로 만든 principal 로 확인한다. MakeShop 바인딩은 소유자 확인이 필요 없는 읽기 계약에만 쓴다([1단계 범위](CLE-SOP-TOOL-SERVICE.md#1단계-범위)).
 
 | 말 | 뜻 |
 | --- | --- |
 | 도구 계약 | 절차집 `tools` 의 항목 하나. 입력 · 출력 규격, 접근 범위(`access`), 종류(`type`)를 적는다 |
 | 읽기 계약 · 쓰기 계약 | `type` 이 `read` 인 계약과 `create` · `update` · `delete` 인 계약 |
-| 바인딩 | 계약을 HTTP 요청이나 Cafe24 · MakeShop operation, 이메일, 웹훅, MCP 도구에 잇는 정의. `binding { service, operation, params, output, owner }` |
+| 바인딩 | 계약을 HTTP 요청이나 Cafe24 · MakeShop operation, 이메일, 웹훅, MCP 도구, 워크플로우에 잇는 정의. `binding { service, operation, params, output, owner }` |
 | principal | 엔진이 검증된 고객 식별로 만들어 노드가 넘긴 고객. 실행기는 회원 ID(`userId`)와 출처(`source`)를 쓴다 |
-| 실행 층 | [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md). 실행기의 외부 호출은 모두 이 층으로 간다 |
+| 실행 층 | [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md). 실행기의 외부 호출은 모두 이 층으로 간다. 워크플로우 바인딩만 [실행 엔진](../CLE-EXEC/CLE-EXEC-AWAIT.md)을 부른다 |
 | 실행 키 | 쓰기 action 한 번을 가리키는 키(`actionKey`). 턴을 다시 처리해도 바뀌지 않는다 |
 
 ## 다른 문서와 나눈 일
@@ -38,24 +38,26 @@ SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 �
 | 일 | 정본 |
 | --- | --- |
 | 계약 · 바인딩 · 값 식의 형식 | [절차집 — 정의 형식](CLE-SOP-BOOK-SCHEMA.md) |
-| 승인 때 바인딩 검사(operation 존재, 응답 예시 경로, 사전 조회 대상) | [절차집 — 승인 검증](CLE-SOP-BOOK-CHECK.md) |
+| 승인 때 바인딩 검사 | [절차집 — 승인 검증](CLE-SOP-BOOK-CHECK.md) |
 | 개념 · 안내 문서 임베딩 저장 | [절차집 「임베딩 저장」](CLE-SOP-BOOK.md#임베딩-저장) |
 | 값 출처 태그, principal 을 정하는 규칙 | [값 출처와 검증](CLE-SOP-TURN-VALID.md) |
 | 실행 키 구성, 분류별 반응, 결과 확인 조회(`outcomeCheck`) | [한도 · 체크포인트 · 모듈 경계](CLE-SOP-TURN-RESIL.md), [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md) |
 | operation 찾기, 부수효과 판정, 전송, 자격 증명, 사설망 차단, 활동 로그 쓰기, 시한과 취소 구분, 요청을 보냈는지 표시(`requestSent`), 권한 범위 판정 값 | [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md) |
-| 연결 맵과 지식 저장소 설정, 노드 저장 때 권한 범위 · 회원 ID 출처 경고, 에러 코드 카탈로그 등록 | [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) |
+| 연결 맵과 지식 저장소 · 워크플로우 설정, 노드 저장 때 권한 범위 · 회원 ID 출처 경고, 에러 코드 카탈로그 등록 | [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) |
+| 자식 실행의 시작 · 기다림 · 중단, 입력을 기다리는 노드 | [결과를 기다리는 자식 실행](../CLE-EXEC/CLE-EXEC-AWAIT.md) |
 | 추적 이벤트 `tool_call` 의 필드 | [추적 이벤트](CLE-SOP-EVAL-TRACE.md) |
-| 고객 식별 서명 검증과 회원 ID 출처. 1단계는 `hmac` 하나 | [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) |
+| 고객 식별 서명 검증과 회원 ID 출처 | [웹채팅 고객 식별](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md) |
 
 ## 출시 단계별 범위
 
 | 출시 단계 | 실행기가 하는 일 | 요구사항 |
 | --- | --- | --- |
 | 0단계 | 인터페이스, 실행 순서 전체, HTTP 바인딩, 역할 · 소유권 확인, 에러 분류, 실행 키 호출 기록 | REQ-SOPTOOL-001 ~ 011(009 는 배열 · 객체 입력 제외), 013 ~ 022, 024 ~ 032, 034 ~ 036, 039 ~ 041 |
-| 1단계 | dry-run, 대상 잠금, Cafe24 [소유자 도구](CLE-SOP-TOOL-SERVICE.md#cafe24-소유자-도구)(회원 ID 대조 · [출처 대조](CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인) · [클레임 상태 확인](CLE-SOP-TOOL-SERVICE.md#클레임-상태-확인))와 [쓰기 계약](CLE-SOP-TOOL-SERVICE.md#cafe24-쓰기-계약)(429 재전송 끄기), [배열 · 객체 입력](CLE-SOP-BOOK-SCHEMA.md#배열--객체-입력) 매핑, MakeShop 읽기 계약, Cafe24 권한 범위 확인, 안내 문서 검색 | REQ-SOPTOOL-009 의 배열 · 객체 입력, 012, 023, 033, 037, 042 ~ 047 |
+| 1단계 | dry-run, 대상 잠금, Cafe24 [소유자 도구](CLE-SOP-TOOL-SERVICE.md#cafe24-소유자-도구)와 [쓰기 계약](CLE-SOP-TOOL-SERVICE.md#cafe24-쓰기-계약)(429 재전송 끄기), [배열 · 객체 입력](CLE-SOP-BOOK-SCHEMA.md#배열--객체-입력) 매핑, MakeShop 읽기 계약, Cafe24 권한 범위 확인, 안내 문서 검색 | REQ-SOPTOOL-009 의 배열 · 객체 입력, 012, 023, 033, 037, 042 ~ 047 |
 | 2단계 | 쓰기 계약의 [이메일 · 웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md) | REQ-SOPTOOL-048 ~ 055 |
 | 2단계 | [MCP 바인딩](CLE-SOP-TOOL-SERVICE-MCP.md) | REQ-SOPTOOL-056 ~ 064 |
 | 2단계 | [지식 저장소 검색](CLE-SOP-TOOL-SERVICE-KB.md) | REQ-SOPTOOL-065 ~ 068 |
+| 3단계 | [워크플로우 바인딩](CLE-SOP-TOOL-SERVICE-WF.md) | REQ-SOPTOOL-069 ~ 074 |
 | 2단계 이후 | MakeShop 쓰기 계약과 소유자 확인 | [2단계에서 다룰 것](CLE-SOP-TOOL-SERVICE.md#2단계에서-다룰-것) |
 
 ## 호출 인터페이스
@@ -80,9 +82,9 @@ SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 �
 | --- | --- | --- | --- |
 | 1 계약 · 바인딩 찾기 | 승인 버전에서 계약과 바인딩을 찾고 서비스 유형으로 연결을 고른다 | `auth` | [계약과 연결 찾기](CLE-SOP-TOOL-STEPS.md#1단계-계약과-연결-찾기) |
 | 2 역할 · 소유권 | principal 과 역할을 본다. Cafe24 소유자 확인이면 회원 ID 출처를 대조하고 `owner.check` 가 있으면 사전 조회를 부른다 | `not_found` · `auth` · 사전 조회의 분류 | [소유권](CLE-SOP-TOOL-OWNER.md#소유권) |
-| 3 입력 매핑 · 규격 검사 | 인자를 계약 입력 규격과 참조 필드 출처로 검사하고 값 식을 풀어 operation 입력이나 HTTP 요청, 메일, 웹훅 본문, MCP 인자를 만든다 | `invalid_input` · `auth` | [입력 매핑](CLE-SOP-TOOL-STEPS.md#3단계-입력-매핑과-규격-검사) |
-| 4 dry-run | dry-run 실행에서 실행 층이 쓰기로 판정한 호출을 모의 응답으로 대신한다 | 없음 | [dry-run](CLE-SOP-TOOL-STEPS.md#4단계-dry-run) |
-| 5 실행 층 호출 | 쓰기면 호출 기록을 열고 실행 층 `run` 으로 보낸다. Cafe24 쓰기는 429 재전송을 끄고 클레임 생성이면 먼저 품목 상태를 확인한다 | 실행 층 결과대로, 이미 접수면 `rejected` | [실행 층 호출](CLE-SOP-TOOL-CALL.md#5단계-실행-층-호출) |
+| 3 입력 매핑 · 규격 검사 | 인자를 계약 입력 규격과 참조 필드 출처로 검사하고 값 식을 풀어 operation 입력이나 HTTP 요청, 메일, 웹훅 본문, MCP 인자, 워크플로우 입력을 만든다 | `invalid_input` · `auth` | [입력 매핑](CLE-SOP-TOOL-STEPS.md#3단계-입력-매핑과-규격-검사) |
+| 4 dry-run | dry-run 실행에서 실행 층이 쓰기로 판정한 호출과 워크플로우 호출을 모의 응답으로 대신한다 | 없음 | [dry-run](CLE-SOP-TOOL-STEPS.md#4단계-dry-run) |
+| 5 실행 층 호출 | 쓰기면 호출 기록을 열고 실행 층 `run` 으로 보낸다. 워크플로우는 자식 실행을 만들고 기다린다. Cafe24 쓰기는 429 재전송을 끄고 클레임 생성이면 먼저 품목 상태를 확인한다 | 실행 층 결과대로, 이미 접수면 `rejected` | [실행 층 호출](CLE-SOP-TOOL-CALL.md#5단계-실행-층-호출) |
 | 6 응답 매핑 · 출력 검증 | `owner.path` 를 대조하고 응답에서 계약 출력만 옮겨 규격을 검사한다 | `not_found` · `output_mismatch` | [응답 매핑](CLE-SOP-TOOL-STEPS.md#6단계-응답-매핑과-출력-검증) |
 | 7 에러 분류 · 활동 로그 | 실패를 일곱 분류로 나누고 호출 기록을 끝맺는다. 활동 로그는 5단계에서 실행 층이 쓴다 | | [에러 분류](CLE-SOP-TOOL-OWNER-ERROR.md#에러-분류), [활동 로그](CLE-SOP-TOOL-CALL.md#활동-로그) |
 
@@ -92,7 +94,7 @@ SOP 도구 실행기는 [SOP 턴 처리](CLE-SOP-TURN.md)의 runner 가 도구 �
 
 ## 0단계 완료 확인
 
-0단계는 가짜 HTTP 쇼핑몰 서버와 실제 실행 층으로 아래를 확인하면 끝난다. Cafe24 는 쓰지 않는다. 시험용 절차집에는 아래 계약 둘을 둔다.
+0단계는 가짜 HTTP 쇼핑몰 서버와 실제 실행 층으로 아래를 확인하면 끝난다. 시험용 절차집에는 계약 둘을 둔다.
 
 ```yaml
 tools:
@@ -128,7 +130,7 @@ tools:
       owner: { check: orders.get, params: { 주문번호: $input.주문번호 } }
 ```
 
-가짜 서버는 `A-100` 을 고객 `c-1` 의 주문으로, `B-200` 을 고객 `c-2` 의 주문으로 돌려주고 `X-404` 에는 404 를 준다. 가짜 서버가 로컬 주소라서 시험 환경은 [사설망 차단](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#사설망-차단)의 허용 설정을 켠다.
+가짜 서버는 `A-100` 을 `c-1` 의 주문으로, `B-200` 을 `c-2` 의 주문으로 돌려주고 `X-404` 에는 404 를 준다. 로컬 주소라서 [사설망 차단](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#사설망-차단)의 허용 설정을 켠다.
 
 | 시나리오 | 기대 |
 | --- | --- |
@@ -210,6 +212,12 @@ tools:
 - REQ-SOPTOOL-066 IF 지식 저장소를 고르지 않았거나 실행의 워크스페이스에 그 저장소가 없거나 그 저장소를 지금 검색할 수 없으면 THE SYSTEM SHALL `auth`(`SOP_TOOL_SEARCH_NOT_CONFIGURED`)를 돌려주고 없는 저장소와 다른 워크스페이스의 저장소를 같은 코드 · 메시지로 답한다
 - REQ-SOPTOOL-067 IF 지식 저장소 검색의 검색어 임베딩이나 DB 조회가 실패하면 THE SYSTEM SHALL 빈 결과로 바꾸지 않고 `unavailable`(`SOP_TOOL_SEARCH_UNAVAILABLE`)을 돌려준다
 - REQ-SOPTOOL-068 IF 지식 저장소의 리랭킹이 실패해 유사도 순서로 대신하면 THE SYSTEM SHALL 노드 설정의 점수 하한에 못 미치는 청크를 결과에서 뺀다
+- REQ-SOPTOOL-069 WHEN 워크플로우 바인딩을 부르면 THE SYSTEM SHALL 이름표에 고른 워크플로우를 실행의 워크스페이스에서만 찾아 자식 실행으로 시작하고 끝날 때까지 기다려 최종 출력을 응답 본문으로 읽는다
+- REQ-SOPTOOL-070 IF 이름표에 워크플로우를 고르지 않았거나 실행의 워크스페이스에 그 워크플로우가 없으면 THE SYSTEM SHALL 자식 실행을 만들지 않고 `auth`(`SOP_TOOL_NO_WORKFLOW`)를 돌려주고 지워진 워크플로우와 다른 워크스페이스의 워크플로우를 같은 코드 · 메시지로 답한다
+- REQ-SOPTOOL-071 IF 고른 워크플로우에 입력을 기다리는 노드가 있거나 파라미터가 맞지 않거나 재귀 깊이 한도를 넘으면 THE SYSTEM SHALL 자식 실행과 호출 기록을 만들지 않고 쓰기 계약이어도 `unknown_outcome` 이 아닌 분류로 끝낸다
+- REQ-SOPTOOL-072 WHEN 자식 실행을 기다리는 동안 도구 시한이 지나거나 부른 실행이 끝나거나 자식이 입력 대기를 내면 THE SYSTEM SHALL 자식 실행을 끝내고 쓰기 계약은 `unknown_outcome` 으로 돌려주고 읽기 계약은 `not_found` 로 바꾸지 않는다
+- REQ-SOPTOOL-073 WHEN REQ-SOPTOOL-072 의 경우를 빼고 자식 실행이 실패나 취소로 끝나면 THE SYSTEM SHALL 쓰기 계약은 `unknown_outcome`, `owner.path` 가 있는 읽기 계약은 `not_found`, 그 밖의 읽기 계약은 `unavailable` 로 돌려준다
+- REQ-SOPTOOL-074 WHEN dry-run 실행에서 워크플로우 바인딩을 부르면 THE SYSTEM SHALL 읽기 계약도 자식 실행을 만들지 않고 모의 응답을 돌려준다
 
 ## 하위 문서
 
@@ -217,10 +225,10 @@ tools:
 | --- | --- | --- |
 | 이 문서 | 7단계 개요, 0단계 완료 확인 | REQ-SOPTOOL-001, 004, 005 |
 | [호출 인터페이스](CLE-SOP-TOOL-IFACE.md) | 입력과 결과의 모양, 외부 호출 기록 | REQ-SOPTOOL-002, 003 |
-| [바인딩 해석 · 매핑 · dry-run](CLE-SOP-TOOL-STEPS.md) | 1 · 3 · 4 · 6단계. 계약과 연결 찾기, 입력 규격과 참조 필드 출처, 값 식과 배열 · 객체 입력, 모의 응답, 응답 경로, 출력 매핑과 규격 검사 | REQ-SOPTOOL-006 ~ 016 |
-| [외부 호출 · 중복 실행 방지](CLE-SOP-TOOL-CALL.md) | 5단계. 실행 층에 넘기는 값, 실행 키와 대상 키, 호출 기록, 시한과 취소, 활동 로그 | REQ-SOPTOOL-017 ~ 026 |
-| [역할 · 소유권 · 에러 분류](CLE-SOP-TOOL-OWNER.md) | 2 · 7단계. 역할, principal, 회원 ID 대조와 출처 확인, 사전 조회, 쓸 수 없는 조합, 분류 기준과 코드표 | REQ-SOPTOOL-027 ~ 036, 045 |
-| [통합별 규칙 · 안내 문서 검색](CLE-SOP-TOOL-SERVICE.md) | HTTP 바인딩, 이메일 · 웹훅 바인딩, MCP 바인딩, Cafe24 소유자 도구 · 쓰기 계약 · 클레임 상태 확인 · 권한 범위 확인, MakeShop 의 1단계 제한, 2단계에서 다룰 것, `returns: guides` 검색(절차집 안 · 지식 저장소) | REQ-SOPTOOL-037, 039 ~ 044, 046 ~ 068 |
+| [바인딩 해석 · 매핑 · dry-run](CLE-SOP-TOOL-STEPS.md) | 1 · 3 · 4 · 6단계. 계약과 연결 찾기, 입력 규격과 값 식, 모의 응답, 응답 경로와 출력 매핑 | REQ-SOPTOOL-006 ~ 016 |
+| [외부 호출 · 중복 실행 방지](CLE-SOP-TOOL-CALL.md) | 5단계. 실행 키와 대상 키, 호출 기록, 시한과 취소, 활동 로그 | REQ-SOPTOOL-017 ~ 026 |
+| [역할 · 소유권 · 에러 분류](CLE-SOP-TOOL-OWNER.md) | 2 · 7단계. 역할, 소유권, 쓸 수 없는 조합, 분류 기준과 코드표 | REQ-SOPTOOL-027 ~ 036, 045 |
+| [통합별 규칙 · 안내 문서 검색](CLE-SOP-TOOL-SERVICE.md) | HTTP · 이메일 · 웹훅 · MCP · 워크플로우 바인딩, Cafe24 · MakeShop 의 규칙, 2단계에서 다룰 것, `returns: guides` 검색 | REQ-SOPTOOL-037, 039 ~ 044, 046 ~ 074 |
 
 요구사항 번호 038 은 지운 번호라서 비워 두고 다시 쓰지 않는다.
 
@@ -242,7 +250,7 @@ tools:
 - 1단계 고객 식별은 HMAC 서명 하나다. Cafe24 쇼핑몰에 설치된 서드파티 앱의 서버가 로그인한 회원의 `member_id` 에 서명한다. clemvion 은 Cafe24 앱을 만들지 않는다.
 - 서명한 회원 ID 는 주문의 `member_id` 와 같은 체계라서 글자 그대로 견준다. 글자까지 같은지는 첫 쇼핑몰 연결 때 실제 호출로 확인한다.
 - 출처를 먼저 대조해서 다른 쇼핑몰의 회원 ID 로 이 연결의 주문을 견주지 않는다. 출처가 맞지 않으면 설정 잘못이다. 고객에게 「주문이 없다」고 답하지 않도록 `not_found` 대신 `auth` 로 돌려준다.
-- 이력: 2026-12-03 에는 HTTP 바인딩으로 열기로 했다. 0단계 조사([회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md))에서 Cafe24 호스팅 쇼핑몰은 상점주가 서버 코드를 돌릴 수 없어 HMAC 서명을 만들지 못한다고 보고 첫 대상을 자체 사이트 쇼핑몰로 바꿨기 때문이다. 1단계 Cafe24 소유자 도구는 HMAC principal 이 Cafe24 회원 ID 와 같다는 보장이 없다는 이유로 기각했다. 그때의 전제(호스팅 쇼핑몰은 서명 불가)가 서드파티 앱 서버 서명으로 풀렸다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)).
+- 이력: 2026-12-03 에는 HTTP 바인딩으로 열기로 하고 Cafe24 소유자 도구를 기각했다. Cafe24 호스팅 쇼핑몰은 HMAC 서명을 만들지 못하고 서명한 ID 가 Cafe24 회원 ID 와 같다는 보장도 없다고 봤기 때문이다([회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)). 이 전제는 서드파티 앱 서버의 서명으로 풀렸다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)).
 - 기각: 자체 사이트 쇼핑몰을 첫 대상으로 유지하는 안. 실제로 붙일 쇼핑몰 API 가 없어서 템플릿이 전제할 API 를 clemvion 이 임의로 정해야 한다.
 - 기각: Cafe24 Front SDK 회원 JWT(`method: 'cafe24'`)로 식별하는 안. clemvion 공개 앱과 실측 세 건이 필요해서 이름만 예약해 둔다.
 
@@ -259,6 +267,5 @@ tools:
 
 결정일: 2026-12-24
 
-- 본문이 19,963자로 한도(20,000자)에 닿아 「호출 인터페이스」를 [호출 인터페이스](CLE-SOP-TOOL-IFACE.md)로 옮겼다(NERV Task `CLE-T-S56K6B`). 옮긴 절의 결정 근거도 함께 옮기고 결정일은 그대로 두었다.
-- 다른 문서나 코드 주석이 가리키는 제목은 요약과 링크로 남겼다.
-- 기각: 중복 서술만 걷어내는 안. 걷어낼 중복이 적어 다음 개정에서 다시 한도에 닿는다.
+- 본문이 한도(20,000자)에 닿아 「호출 인터페이스」를 [호출 인터페이스](CLE-SOP-TOOL-IFACE.md)로 옮겼다.
+- 기각: 중복 서술만 걷어내는 안. 걷어낼 중복이 적다.

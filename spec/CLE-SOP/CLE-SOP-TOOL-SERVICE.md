@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE"
 title: "SOP 도구 실행기 — 통합별 규칙 · 안내 문서 검색"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "173a82ef6c7adfea8b1841a8d996490d50ff9b44cf69b5d83860fac311e7c6fd"
+content_hash: "4ecb4db02bd71b4d0867127e221b729e986542696bfa09258dad4e6b9a51c774"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "7833a60e7657c727de3317935821d0708b9d8f081bad5f2e6c16bbd7e85fb76e"
-etag: "sha256-20eb1be72a5b0e0777dfea993c1fe1858da3288e7af22bd796bbd88dad8d8297"
+mirror_sha256: "782bee4b2592573889f4f19200504f2e776f90d2ff811f5c1fd9082d8cb62abe"
+etag: "sha256-8bc30188efcd27513988bbbe4e40a0776266a4aff82cf14fcdce5a3afb01b40a"
 ---
 ## 개요
 
@@ -32,8 +32,9 @@ etag: "sha256-20eb1be72a5b0e0777dfea993c1fe1858da3288e7af22bd796bbd88dad8d8297"
 | MakeShop | 1단계 | 소유자 확인이 필요 없는 읽기 계약 | 없음 |
 | 안내 문서 검색 | 1단계 | `returns: guides` 계약 | 임베딩 유사도 검색 |
 | 지식 저장소 검색 | 2단계 | `source: knowledge_base` 인 `returns: guides` 계약 | 노드가 고른 저장소에서 찾기, 점수 하한, 실패와 빈 결과 가르기 |
+| 워크플로우 | 3단계 | 읽기 · 쓰기 계약 모두. 노드가 고른 같은 워크스페이스의 워크플로우를 부른다. 소유자 확인도 한다 | 부르기 전의 확인, 수동 트리거 파라미터 맞추기, 자식 실행 기다리기와 끊기 |
 
-서비스마다 operation 을 찾고 보내는 일은 [실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 한다. 바인딩 형식은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md#바인딩)이 정한다. MakeShop 쓰기 계약과 회원 확인은 [2단계에서 다룰 것](#2단계에서-다룰-것)에 있다.
+서비스마다 operation 을 찾고 보내는 일은 [실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 한다. 워크플로우만 [실행 엔진](../CLE-EXEC/CLE-EXEC-AWAIT.md)이 한다. 바인딩 형식은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md#바인딩)이 정한다. MakeShop 쓰기 계약과 회원 확인은 [2단계에서 다룰 것](#2단계에서-다룰-것)에 있다.
 
 ## HTTP 바인딩
 
@@ -50,6 +51,10 @@ HTTP 바인딩은 연결 `base_url` 아래의 경로 하나를 부른다. 요청
 ## MCP 바인딩
 
 MCP 바인딩은 외부 MCP 서버의 도구 하나를 부른다. 읽기 계약과 쓰기 계약에 모두 쓴다. 규격 사본 · 응답에서 출력을 읽는 법 · 결과를 모르는 쓰기 · dry-run 은 [SOP 도구 실행기 — MCP 바인딩](CLE-SOP-TOOL-SERVICE-MCP.md)이 정한다.
+
+## 워크플로우 바인딩
+
+워크플로우 바인딩은 같은 워크스페이스의 다른 워크플로우를 별도 실행으로 부르고 끝날 때까지 기다린다. 읽기 계약과 쓰기 계약에 모두 쓴다. 절차집에는 이름표만 적고 실제 워크플로우는 노드가 고른다. 부르기 전의 확인 · 입력과 응답 · 실패 분류 · 시한과 취소 · dry-run 은 [SOP 도구 실행기 — 워크플로우 바인딩](CLE-SOP-TOOL-SERVICE-WF.md)이 정한다.
 
 ## Cafe24 · MakeShop
 
@@ -242,6 +247,7 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 | [이메일 · 웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md) | 받는 주소 확인, 메일과 웹훅 요청 만들기, 응답, 결과 분류, 기록에 남기지 않는 것 | 읽기 계약 제한, 받는 주소, `Message-ID`, 일부 거절과 거절 분류, 웹훅 요청과 응답, 본문과 서명 키의 기록 |
 | [MCP 바인딩](CLE-SOP-TOOL-SERVICE-MCP.md) | 규격 사본, 요청 만들기, 응답 읽기, 실패 분류, dry-run, 기록에 남기지 않는 것 | 규격 사본과 바뀐 도구, 응답 본문과 크기 한도, 도구를 부르기 전의 실패, `isError`, MCP 의 dry-run, 에러 글의 기록 |
 | [지식 저장소 검색](CLE-SOP-TOOL-SERVICE-KB.md) | 찾는 법과 점수 하한, 결과의 모양, 실패 가르기, 시한과 취소, 사용량, 고객에게 보이는 범위 | 저장소 찾기, 검색할 수 없는 저장소, 검색 실패, 리랭킹이 실패했을 때의 하한 |
+| [워크플로우 바인딩](CLE-SOP-TOOL-SERVICE-WF.md) | 부르기 전의 확인, 입력과 파라미터, 응답, 실패 분류, 시한과 취소, dry-run | 자식 실행으로 부르기, 고르지 않았거나 없는 워크플로우, 부르기 전의 확인, 자식 실행 끊기, 자식의 실패, 워크플로우의 dry-run |
 
 요구사항 번호는 [SOP 도구 실행기 「하위 문서」](CLE-SOP-TOOL.md#하위-문서)에 있다.
 
@@ -250,7 +256,7 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 - `codebase/backend/src/modules/sop/tool/binding-adapter.ts` (어댑터의 모양)
 - `codebase/backend/src/modules/sop/tool/binding-adapters.ts` (서비스와 어댑터 짝)
 - `codebase/backend/src/modules/sop/tool/operation-binding.ts` (Cafe24 · MakeShop 어댑터)
-- `codebase/backend/src/modules/sop/sop-connections.ts` (바인딩 서비스 목록과 연결 타입의 정본)
+- `codebase/backend/src/modules/sop/sop-connections.ts` (연결을 쓰는 바인딩 서비스 목록과 연결 타입의 정본)
 - `codebase/backend/src/modules/sop/tool/sop-tool-executor.ts` (권한 범위 확인, 회원 ID 출처 확인, 클레임 상태 확인, 안내 문서 검색 분기)
 - `codebase/backend/src/modules/sop/tool/sop-tool-owner.ts` (회원 ID 출처 판정, MakeShop 제한)
 - `codebase/backend/src/modules/sop/tool/sop-tool-claim-state.ts` (클레임 상태 판정)

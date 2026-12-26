@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY"
 title: "장애 복구와 안전 종료"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "45427edcced1a9c9f6d63b38b3322e6b434030a0abc75195a5c4a0241ddf1df7"
+content_hash: "a0c5a6c607fe3ad9385eb353dd115ae212723456c1620b190d72d20d0d1f1fe7"
 read_as: "approved_fallback"
-task: "CLE-T-T87TKE"
+task: "CLE-T-H04HYM"
 source_paths: ["spec/5-system/4-execution-engine.md", "spec/data-flow/3-execution.md"]
-mirror_sha256: "bbfcea23bc32d9f4fdae2678e08fc17360ce3acf827356fc3631a36f4f2873a3"
-etag: "sha256-97198a2238c822025986d4048c7184bc15fe343680cdb8d27d1f2c0a356b2678"
+mirror_sha256: "47bac7b937dc974ee288ff17ab622e70ba724d7fb3387ef67d255c3b967ec594"
+etag: "sha256-575c50754ecbda02052015a3a6c347e921199507f10945a8dc3fb0767f533658"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§7.1–§7.5, §11, Rationale), `spec/data-flow/3-execution.md` (§3.3, Rationale) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -50,8 +50,9 @@ etag: "sha256-97198a2238c822025986d4048c7184bc15fe343680cdb8d27d1f2c0a356b2678"
 | 상황 | 트리거 | 대상 | 처리 | 끝내지 못할 때 |
 | --- | --- | --- | --- | --- |
 | 운영 중 워커 크래시 | stalled 재배달 | stall 된 세그먼트 작업의 실행(아직 `running`) | 같은 jobId 로 1회 재배달 → case B 재구동 | 재배달 소진: `failed` + `WORKER_HEARTBEAT_TIMEOUT` |
-| 전체 재시작, Redis 비영속, 작업 유실 | 부팅 복구 스캔 | `running` 이고 `started_at` 이 30분보다 오래된 실행 | row 단위 원자 re-claim → case B 재구동 | 재구동 불가: `RESUME_CHECKPOINT_MISSING` |
+| 전체 재시작, Redis 비영속, 작업 유실 | 부팅 복구 스캔 | `running` 이고 `started_at` 이 30분보다 오래된 실행. 부른 쪽이 기다리던 자식 실행은 뺀다 | row 단위 원자 re-claim → case B 재구동 | 재구동 불가: `RESUME_CHECKPOINT_MISSING` |
 | 작업을 잃은 대기 중 실행 | 같은 부팅 복구 스캔 | `pending` 이고 `queued_at` 이 큐 대기 한도(5분)보다 오래된 실행 | `cancelled` + `EXECUTION_QUEUE_WAIT_TIMEOUT` | 없음 |
+| 부른 쪽을 잃은 자식 실행 | 서버가 뜰 때 한 번, 5분 뒤 한 번 더 | 부른 쪽이 기다리던 실행(`caller_node_execution_id` 있음)이고 `pending` · `running` 이며 `started_at` 이 5분보다 오래된 실행 | 다시 돌리지 않고 닫는다. `running` 은 `failed`, `pending` 은 `cancelled`, 코드는 둘 다 `CALLER_LOST`([버려진 자식 실행](CLE-EXEC-AWAIT.md#버려진-자식-실행)) | 없음 |
 | 종결된 실행 아래 남은 노드 실행 행 | 같은 부팅 복구 스캔 | 실행이 종결(`completed` · `failed` · `cancelled`)됐고 `running` 이며 `started_at` 이 30분보다 오래된 노드 실행 행. Background 본문 행과 깊이 한도 안에서 최상위 행에 닿지 못한 행은 뺀다 | 노드 실행 행만 `failed` 로 닫고 실행 상태는 그대로 둔다([종결된 실행 아래 남은 노드 실행 행](CLE-EXEC-RECOVERY-REDRIVE.md#종결된-실행-아래-남은-노드-실행-행)) | 없음 |
 | 입력 대기 중 재시작 | 사용자 입력 도착 | 입력 대기 실행 | case A rehydration 재개 | `cancelled` + `RESUME_*` |
 | 배포·정상 종료 | SIGTERM | 이 인스턴스의 진행 중 노드 실행 | 유예 시간 동안 완료 대기 | `failed` + `SERVER_INTERRUPTED` |
@@ -66,13 +67,14 @@ flowchart TD
   R --> CB
   R --> PC["방치된 대기 중 실행 취소"]
   R --> ON["종결된 실행 아래 남은 노드 실행 행 닫기"]
+  B --> CL["부른 쪽을 잃은 자식 실행 닫기"]
   U["입력 대기 실행에 사용자 입력 도착"] --> CA["case A 재개"]
   CB --> H["rehydration"]
   CA --> H
   H --> F["마지막 완료 노드 뒤부터 그래프 진행"]
 ```
 
-그림은 복구 트리거가 rehydration 한 경로로 모이는 모습이다. case A 와 case B 는 도착 입력의 유무만 다르다. 부팅 복구 스캔의 두 정리 단계(방치된 대기 중 실행 취소, 남은 노드 실행 행 닫기)는 rehydration 을 거치지 않는다.
+그림은 복구 트리거가 rehydration 한 경로로 모이는 모습이다. case A 와 case B 는 도착 입력의 유무만 다르다. 부팅 복구 스캔의 두 정리 단계(방치된 대기 중 실행 취소, 남은 노드 실행 행 닫기)와 부른 쪽을 잃은 자식 실행을 닫는 일은 rehydration 을 거치지 않는다.
 
 ## 크래시 재구동
 

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE"
 title: "실행 상태 머신과 대기·재개"
 type: "design"
-version: 25
+version: 27
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "29b666f6a664aaec56de4eda7291d05cb5a0df4d6d2a54e4c2b90dd561f22238"
+content_hash: "e5c8779138437e1fceb52a04bb918bba92ae71ba285590f78595a96a654f900f"
 read_as: "approved_fallback"
-task: "CLE-T-SPW8MA"
+task: "CLE-T-H04HYM"
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "0596fb1e764b9a881175f297bf417b255decf6ec80645b90e2de6639e3dfe655"
-etag: "sha256-f1bfd8079e7a8c5d7ba274578e80265cb4abfdf6e59e7a0f5ea8450a5117fd69"
+mirror_sha256: "4305765195e5570ce936e436a8c0cc30823378c491d2b689053873683538029c"
+etag: "sha256-f6693679fb4ebb42477229e1d039a63da0a4fe2fc1ef08dc43af7cd385ffab6c"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§1.1~§1.3, Rationale 중 상태 전이·대기·재개·마지막 턴 재시도 항목) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -49,10 +49,10 @@ etag: "sha256-f1bfd8079e7a8c5d7ba274578e80265cb4abfdf6e59e7a0f5ea8450a5117fd69"
 stateDiagram-v2
   [*] --> pending
   pending --> running: 워커 할당
-  pending --> cancelled: 큐 대기 중 취소
+  pending --> cancelled: 큐 대기 중 취소·부른 쪽을 잃음
   running --> completed: 정상 종료
   running --> failed: 에러
-  running --> cancelled: 사용자 취소·claim 뒤 rehydration 실패
+  running --> cancelled: 사용자 취소·claim 뒤 rehydration 실패·부른 쪽이 끊음
   running --> waiting_for_input: 입력 대기 노드 도달
   waiting_for_input --> running: 재개 (원자 claim)
   waiting_for_input --> failed: 멀티턴 턴 LLM 에러
@@ -77,20 +77,20 @@ stateDiagram-v2
 
 건너뜀(`skipped`)은 노드 실행 전용이다. 실행 층에는 `skipped` 가 없다. 모든 노드가 건너뜀(노드 비활성·분기 미선택·도달 불가)으로 끝나 에러 없이 dispatch 루프가 끝나면 실행은 `completed` 로 마감한다. 그래서 [실행 내역](CLE-EXEC-HISTORY.md) 필터에도 실행 층 `skipped` 는 없고 모든 노드가 건너뛴 실행은 `completed` 로 보인다.
 
-시스템 에러로 끝나는 경로의 에러 코드는 다른 문서가 정한다. 실행 시간 한도 초과(`EXECUTION_TIME_LIMIT_EXCEEDED`)와 큐 대기 한도 초과(`EXECUTION_QUEUE_WAIT_TIMEOUT`)는 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md), stalled 재배달 소진(`WORKER_HEARTBEAT_TIMEOUT`)·안전 종료 중단(`SERVER_INTERRUPTED`)·rehydration 실패(`RESUME_*`)는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 에 있다. 취소 주체(`result.cancelledBy`)와 사유 코드의 대응은 [External Interaction API](../CLE-IX/CLE-EIA.md) 가 정한다.
+시스템 에러로 끝나는 경로의 에러 코드는 다른 문서가 정한다. 실행 시간 한도 초과(`EXECUTION_TIME_LIMIT_EXCEEDED`)와 큐 대기 한도 초과(`EXECUTION_QUEUE_WAIT_TIMEOUT`)는 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md), stalled 재배달 소진(`WORKER_HEARTBEAT_TIMEOUT`)·안전 종료 중단(`SERVER_INTERRUPTED`)·rehydration 실패(`RESUME_*`)는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 에, 부른 쪽이 결과를 기다리는 자식 실행의 끝(`CALLER_*`·`CALLED_EXECUTION_INPUT_WAIT`)은 [결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md) 에 있다. 취소 주체(`result.cancelledBy`)와 사유 코드의 대응은 [External Interaction API](../CLE-IX/CLE-EIA.md) 가 정한다.
 
 ### 허용 전이
 
 | 이전 | 다음 | 조건 |
 | --- | --- | --- |
 | `pending` | `running` | 워커 할당 |
-| `pending` | `cancelled` | 큐 대기 중 취소 |
+| `pending` | `cancelled` | 큐 대기 중 취소, 부른 쪽이 끊거나 잃은 [자식 실행](CLE-EXEC-AWAIT.md) |
 | `running` | `completed` | 정상 종료 |
 | `running` | `failed` | 에러 발생 |
-| `running` | `cancelled` | 사용자 취소, 재개 진입 claim 뒤 rehydration 실패(`RESUME_CHECKPOINT_MISSING`·`RESUME_FAILED`·`RESUME_INCOMPATIBLE_STATE`). claim 이 실행을 이미 `running` 으로 바꾼 뒤라 이 전이로 마감한다. 실패 경우별 코드와 원자 마감은 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md#rehydration-실패) 에 있다 |
+| `running` | `cancelled` | 사용자 취소, 부른 쪽이 끊은 [자식 실행](CLE-EXEC-AWAIT.md#기다림과-중단), 재개 진입 claim 뒤 rehydration 실패(`RESUME_CHECKPOINT_MISSING`·`RESUME_FAILED`·`RESUME_INCOMPATIBLE_STATE`). claim 이 실행을 이미 `running` 으로 바꾼 뒤라 이 전이로 마감한다. 실패 경우별 코드와 원자 마감은 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md#rehydration-실패) 에 있다 |
 | `running` | `waiting_for_input` | Form 노드 도달, 버튼이 설정된 Presentation 노드 도달, SOP 에이전트 노드 도달, 멀티턴 대화 턴 대기 |
 | `waiting_for_input` | `running` | 폼 제출, 버튼 클릭, AI 대화 메시지 수신이나 대화 종료로 재개. 재개 진입은 DB 원자 claim(`… WHERE status='waiting_for_input' RETURNING`)으로 조건부로 일어나고 affected=1 인 워커 하나만 진행한다. 동시 재개 경쟁을 이 조건이 막는다 |
-| `waiting_for_input` | `failed` | 멀티턴 턴 처리 중 LLM 에러(429·타임아웃·연결 실패). `handleAiTurnError` 가 `port='error', status='ended'` 모양으로 마감한다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)). 재개 턴의 LLM 에러는 claim 으로 이미 `running` 이므로 `running → failed` 로 마감한다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md)). SOP 에이전트가 이어받은 메시지로 돌리는 [첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)도 대기를 거치지 않아 `running → failed` 다. 이 행은 claim 을 거치지 않는 경로에만 해당한다. 정보 추출기가 턴 처리 중 만난 LLM 호출 실패는 어느 쪽도 아니다. 노드 실행을 `completed` 로 마감한다([재개 턴 에러 마감 「적용 범위」](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)) |
+| `waiting_for_input` | `failed` | 멀티턴 턴 처리 중 LLM 에러(429·타임아웃·연결 실패). `handleAiTurnError` 가 `port='error', status='ended'` 모양으로 마감한다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)). 재개 턴의 LLM 에러는 claim 으로 이미 `running` 이므로 `running → failed` 로 마감한다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md)). 이어받은 메시지로 돌리는 [첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)도 대기를 거치지 않아 `running → failed` 다. 이 행은 claim 을 거치지 않는 경로에만 해당한다. 정보 추출기가 턴 처리 중 만난 LLM 호출 실패는 어느 쪽도 아니다. 노드 실행을 `completed` 로 마감한다([재개 턴 에러 마감 「적용 범위」](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)) |
 | `waiting_for_input` | `waiting_for_input` | rehydration 재개. 상태 값은 그대로이고 사용자 입력이 오면 아무 워커나 컨텍스트를 되살려 다음 세그먼트를 시작한다. park 하면 코루틴을 해제하므로 같은 인스턴스가 우연히 받아도 같은 경로를 탄다 |
 | `waiting_for_input` | `cancelled` | 사용자 취소, 공개 웹채팅 유휴 실행 회수(`cancelledBy='timeout'`, `error.code='WEBCHAT_IDLE_TIMEOUT'`, [External Interaction API](../CLE-IX/CLE-EIA.md)), rehydration 실패(`RESUME_CHECKPOINT_MISSING`·`RESUME_FAILED`·`RESUME_INCOMPATIBLE_STATE`). 노드별 입력 대기 타임아웃은 없다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#규칙) 규칙 10) |
 | `failed` | `running` | 마지막 턴 재시도 재진입 전용(`allowRetryReentry` opt-in). [마지막 턴 재시도 재진입](CLE-EXEC-STATE-RETRY.md#마지막-턴-재시도-재진입) 참고 |
@@ -128,7 +128,7 @@ stateDiagram-v2
   running --> completed: 정상 완료
   running --> failed: 에러
   running --> cancelled: 취소 신호·DB 관측 취소
-  running --> skipped: 건너뜀·Background 본문의 입력 대기
+  running --> skipped: 건너뜀·Background 본문과 기다리는 자식 실행의 입력 대기
   running --> waiting_for_input: 입력 대기 노드
   waiting_for_input --> running: 재개 진입 원자 claim
   waiting_for_input --> completed: 폼 제출·버튼 클릭·대화 정상 종료
@@ -150,7 +150,7 @@ stateDiagram-v2
 | `completed` | 정상 완료 |
 | `failed` | 노드 핸들러 에러와 워크플로우 중단 정책 또는 에러 포트로 라우팅 정책, 또는 시스템 에러. rehydration 인프라 실패도 취소가 아닌 결함이므로 `failed` 다 |
 | `cancelled` | 노드가 실패한 것이 아니라 중단된 상태. 신호 경로(핸들러가 던진 `AbortError`, dispatch 직전 이미 취소된 신호 포함)와 DB 관측 경로(엔진이 노드 경계·턴 경계·짝 전이에서 실행 행을 다시 읽고 `ExecutionCancelledError` 를 던짐)가 같은 상태로 끝난다. 사용자 실행 중지는 신호를 만들지 않으므로 선형 경로와 재개 경로에서는 DB 관측이 유일한 수단이다. 끝날 때 `execution.node.cancelled` 이벤트를 낸다. 규칙은 [노드 취소](CLE-EXEC-CANCEL.md) 가 정한다 |
-| `skipped` | 건너뜀(노드 비활성, 노드 건너뛰기 정책, 조건 분기 미선택). Background 본문에서 입력을 기다려야 하는 노드와 그 노드까지 이어진 호출 Workflow 노드도 이 상태로 끝난다([본문의 입력 대기](CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기)) |
+| `skipped` | 건너뜀(노드 비활성, 노드 건너뛰기 정책, 조건 분기 미선택). Background 본문에서 입력을 기다려야 하는 노드와 그 노드까지 이어진 호출 Workflow 노드도 이 상태로 끝난다([본문의 입력 대기](CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기)). 부른 쪽이 결과를 기다리는 [자식 실행](CLE-EXEC-AWAIT.md#입력-대기를-허용하지-않는다)에서도 같다 |
 
 마지막 턴 재시도는 새 노드 실행 행을 만든다. 재시도 가능한 에러로 `failed` 가 된 멀티턴 노드 실행 행은 전이시키지 않고 그대로 둔다. `execution.retry_last_turn` 은 같은 노드의 **새 노드 실행 행을 `running` 으로 만들어** 마지막 턴을 다시 돌린다. 그래서 한 노드에 행이 여러 개일 수 있고 재시도 명령은 `nodeExecutionId` 로 행을 가리킨다(`nodeId` 로는 행 하나를 고를 수 없다). 실행 층의 `failed → running` 은 이 새 행을 구동하려는 실행 엔티티의 전이이고 기존 `failed` 행의 전이가 아니다.
 

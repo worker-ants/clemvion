@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-CALL"
 title: "SOP 도구 실행기 — 외부 호출 · 중복 실행 방지"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "5835bab1915dd4f2380f671c8c0382ac7e27293a3902f372cad93a8a4aa11ed6"
+content_hash: "a0ba80c8a7dbbc9eb1cbd719108aa18238dc4f5c0afda9f4ccd550154453b066"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "a25d8ceb147522d53891bdd3d59b2424ba5715a282854ab958af57854d2168ec"
-etag: "sha256-294f9f558c3372e26d9a19e34ea474c6e3e5896fc70e36e6125fdf3ecc947ca9"
+mirror_sha256: "08600674e25d34857a8fca64a2cc97ce4a18b9fc24168ae18ebe297d553e6ac6"
+etag: "sha256-5b31efa370d1e67986bb9c7b4e720380631fd189f455151ac5917839fa87a921"
 ---
 ## 개요
 
@@ -26,7 +26,7 @@ etag: "sha256-294f9f558c3372e26d9a19e34ea474c6e3e5896fc70e36e6125fdf3ecc947ca9"
 
 ### 실행 층에 넘기는 값
 
-실행기의 외부 호출은 모두 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#인터페이스)의 `run(target, ctx, acquire)` 로 간다.
+실행기의 외부 호출은 모두 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#인터페이스)의 `run(target, ctx, acquire)` 로 간다. 워크플로우 바인딩은 이 층을 쓰지 않고 [결과를 기다리는 자식 실행](../CLE-EXEC/CLE-EXEC-AWAIT.md)을 만든다. 아래의 호출 순서 · 호출 기록 · 시한은 워크플로우 바인딩에도 그대로 적용한다.
 
 | 값 | 넣는 것 |
 | --- | --- |
@@ -112,7 +112,8 @@ sequenceDiagram
 | `action_key` | 실행 키 문자열. `(workspace_id, action_key)` 가 유일하다 |
 | `target_key` | 잠금 키. 대상 키가 없으면 null |
 | `contract_id` · `service` · `operation` | 부른 계약과 operation |
-| `integration_id` | 쓴 연결. FK 를 두지 않는다. 통합을 지워도 기록과 값이 남는다 |
+| `integration_id` | 쓴 연결. FK 를 두지 않는다. 통합을 지워도 기록과 값이 남는다. 워크플로우 바인딩이면 null |
+| `called_workflow_id` | 워크플로우 바인딩이 부른 워크플로우. FK 를 두지 않는다. 그 밖의 바인딩이면 null. `integration_id` 와 이 열 가운데 하나만 값이 있다(CHECK) |
 | `state` | `started` · `succeeded` · `not_executed` · `unknown` |
 | `output` | 성공한 계약 출력. 성공이 아니면 null |
 | `error_code` | 실패 결과의 실행기 코드 |
@@ -164,6 +165,8 @@ runner 는 도구 호출 시한(노드 설정, 기본 30초)으로 실행기 입
 | 주 호출, `requestSent: false` | `unavailable`(`SOP_TOOL_TIMEOUT`) | `not_executed` |
 | 주 호출, `requestSent: true` | 읽기는 `unavailable`(`SOP_TOOL_TIMEOUT`), 쓰기는 `unknown_outcome`(`SOP_TOOL_UNKNOWN_OUTCOME`) | `unknown` |
 
+워크플로우 바인딩에서는 자식 실행을 만들었으면 요청을 보낸 것으로 본다.
+
 - 실행기 자기 단계에서는 신호가 끊겼는지와 중단 이유를 실행기가 직접 본다. 실행 층 호출 중이면 실행 층 결과의 `timedOut` 을 본다.
 - `timedOut` 이 있는 실패는 상태 코드 · 실행 층 코드보다 먼저 이 표로 나눈다. `sourceCode` 에는 실행 층 코드(`*_TRANSPORT_FAILED`, MCP 는 `MCP_TIMEOUT`)를 싣는다.
 - 요청을 보낸 뒤 끊긴 쓰기는 상대가 처리했는지 모른다. 그래서 결과 모름이다.
@@ -171,7 +174,7 @@ runner 는 도구 호출 시한(노드 설정, 기본 30초)으로 실행기 입
 - 중단 이유가 `TimeoutError` 가 아니면 실행기는 결과를 만들지 않고 받은 예외를 다시 던진다. 기록은 [보낸 뒤](CLE-SOP-TOOL-CALL-DEDUP.md#보낸-뒤) 표의 마지막 줄대로 둔다. 노드 실행과 실행을 `cancelled` 와 `failed` 가운데 어느 쪽으로 끝낼지는 엔진이 중단 이유로 가른다([취소 에러 분류](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 18 · 19 · 23).
 - 실행 층의 요청 하나 한도(`timeoutMs` 기본값)로 끝난 실패는 시한이 아니다. `timedOut` 이 없고 [상태 코드가 없는 실패](CLE-SOP-TOOL-OWNER-ERROR.md#상태-코드가-없는-실패) 표를 따른다.
 
-실행 중지 · 실행 시간 한도 · 안전 종료는 진행 중인 SOP 턴의 도구 호출을 끊지 않는다. 호출은 도구 호출 시한 안에서 끝까지 돌고 실행이 끝난 뒤에도 쓰기 요청이 나갈 수 있다. 같은 쓰기가 두 번 나가는 것은 실행 키와 대상 잠금이 막는다. 턴 끝의 저장이 반영되는지는 [저장 시점](CLE-SOP-TURN-RESIL.md#저장-시점)이 정한다.
+실행 중지 · 실행 시간 한도 · 안전 종료는 진행 중인 SOP 턴의 도구 호출을 끊지 않는다. 워크플로우 바인딩은 예외다. 자식을 기다리는 동안 부른 실행의 상태를 보고 끝났으면 자식도 끝낸다([시한과 취소](CLE-SOP-TOOL-SERVICE-WF.md#시한과-취소)). 호출은 도구 호출 시한 안에서 끝까지 돌고 실행이 끝난 뒤에도 쓰기 요청이 나갈 수 있다. 같은 쓰기가 두 번 나가는 것은 실행 키와 대상 잠금이 막는다. 턴 끝의 저장이 반영되는지는 [저장 시점](CLE-SOP-TURN-RESIL.md#저장-시점)이 정한다.
 
 ## 활동 로그
 
@@ -192,6 +195,7 @@ runner 는 도구 호출 시한(노드 설정, 기본 30초)으로 실행기 입
 | 엔진 신호의 중단으로 끊긴 호출 | 실행 층이 취소 예외를 기록 없이 다시 던진다 |
 | 성공 기록을 되돌려 준 주 호출, 상태 확인에서 멈춘 주 호출 | 보내지 않았다 |
 | 안내 문서 검색 | 외부 호출이 아니다 |
+| 워크플로우 바인딩 | 통합을 쓰지 않는다. 자식 실행 안의 통합 노드가 자기 노드 실행에 남긴다 |
 
 - API 식별 값은 실행 층 규칙을 따른다([호출 API 식별 채우기 규칙](../CLE-INT/CLE-INT-DATA-ENTITY.md#호출-api-식별-채우기-규칙)). HTTP 바인딩의 값은 [HTTP 바인딩](CLE-SOP-TOOL-SERVICE-HTTP.md#http-바인딩)에, 이메일 · 웹훅 바인딩의 값은 [기록에 남기지 않는 것](CLE-SOP-TOOL-SERVICE-MSG.md#기록에-남기지-않는-것)에 있다.
 - 활동 로그는 통합 사용 기록이다. 도구 호출의 판단 기록은 runner 가 남기는 [추적 이벤트](CLE-SOP-EVAL-TRACE.md#도구-호출)다. 실행기는 그 이벤트에 들어갈 값을 결과에 싣는다.
@@ -208,6 +212,8 @@ runner 는 도구 호출 시한(노드 설정, 기본 30초)으로 실행기 입
 ## 구현 위치
 
 - `codebase/backend/migrations/V160__sop_tool_call.sql` (호출 기록 테이블 `sop_tool_call` 과 인덱스)
+- `codebase/backend/migrations/V169__sop_workflow_binding.sql` (`integration_id` 를 비울 수 있게 하고 `called_workflow_id` 와 CHECK 를 더함)
+- `codebase/backend/migrations/V170__sop_workflow_binding_validate.sql` (CHECK 검증)
 - `codebase/backend/src/modules/sop/tool/sop-tool-call.entity.ts` (호출 기록 엔티티와 상태)
 - `codebase/backend/src/modules/sop/tool/sop-tool-executor.ts` (5단계 실행 층 호출, 호출 기록 결과를 결과 코드로 바꾸기)
 - `codebase/backend/src/modules/sop/tool/sop-tool-run.ts` (호출 하나의 외부 호출 기록과 결과 재료 `ToolRun`, 시한과 중단을 가르는 `checkSignal`)

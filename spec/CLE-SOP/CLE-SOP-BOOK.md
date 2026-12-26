@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK"
 title: "절차집"
 type: "feature"
-version: 17
+version: 18
 status: "approved"
-requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040", "REQ-SOPBOOK-041", "REQ-SOPBOOK-042", "REQ-SOPBOOK-043", "REQ-SOPBOOK-044", "REQ-SOPBOOK-045", "REQ-SOPBOOK-046", "REQ-SOPBOOK-047", "REQ-SOPBOOK-048", "REQ-SOPBOOK-049", "REQ-SOPBOOK-050", "REQ-SOPBOOK-051", "REQ-SOPBOOK-052", "REQ-SOPBOOK-053"]
+requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040", "REQ-SOPBOOK-041", "REQ-SOPBOOK-042", "REQ-SOPBOOK-043", "REQ-SOPBOOK-044", "REQ-SOPBOOK-045", "REQ-SOPBOOK-046", "REQ-SOPBOOK-047", "REQ-SOPBOOK-048", "REQ-SOPBOOK-049", "REQ-SOPBOOK-050", "REQ-SOPBOOK-051", "REQ-SOPBOOK-052", "REQ-SOPBOOK-053", "REQ-SOPBOOK-054", "REQ-SOPBOOK-055"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "ff981a439ac547fcb1751da0d8a3adcd8585691f23bb8356a445ac335c4a40a2"
+content_hash: "77c8b8fbdbb4a5146d12d0f1ff5f0aa1bd5b1643b174affc2d9aeb1eee211481"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "0d0155acbe97108fb27d543a3dee794a766d3c41ac8ae6f690bbe51bf2461b5b"
-etag: "sha256-5489c305c2210fb44c81ad58ef84cdac47c063d8748cde5ed36e0f45041a2a59"
+mirror_sha256: "3f980adef0d9383451b717cb151465bc9cc47f70ed15d04080ceaa99b25e36b9"
+etag: "sha256-0ef26d41950e005d95efe6c5043ced97698a58a8034e1ee1f2bcbd0dfad844c4"
 ---
 ## 개요
 
@@ -38,7 +38,7 @@ etag: "sha256-5489c305c2210fb44c81ad58ef84cdac47c063d8748cde5ed36e0f45041a2a59"
 | 개념 (`concept`) | 고객 발화를 분류하는 후보. 개념 체계(`ontology`)에서 분류용 클래스에 속한 인스턴스다. 「해당 없음」은 시스템이 늘 더한다 |
 | 개념 · 절차 · 안내 문서 임베딩 | 승인 때 계산해 승인 버전에 둔 벡터([임베딩 저장](CLE-SOP-BOOK-DATA.md#임베딩-저장)) |
 | 도구 계약 (`tool contract`) | 절차가 부르는 도구의 입력 · 출력 규격, 접근 권한, 부수효과 종류 |
-| 바인딩 (`binding`) | 도구 계약을 Cafe24 · MakeShop operation 이나 HTTP 요청에 잇는 구현 |
+| 바인딩 (`binding`) | 도구 계약을 Cafe24 · MakeShop operation, HTTP 요청, 다른 워크플로우 등에 잇는 구현 |
 | 안내 문서 (`guide`) | 응답을 쓸 때 넣거나 검색하는 정책 · 안내 글. 절차집 안에 두거나 [지식 저장소](CLE-SOP-TOOL-SERVICE-KB.md)에서 찾는다 |
 | 초안 | 편집 중인 정의. 절차집마다 한 벌이고 실행에 쓰지 않는다 |
 | 승인 버전 (`vN`) | 승인 검증을 통과해 저장한 불변 정의. 절차집마다 1부터 번호를 붙인다 |
@@ -58,7 +58,7 @@ etag: "sha256-5489c305c2210fb44c81ad58ef84cdac47c063d8748cde5ed36e0f45041a2a59"
 
 멤버가 아닌 요청은 역할 가드가 403 `NOT_A_MEMBER` 로 거절한다([API 인가](../CLE-ACCT/CLE-ACCT-WS-AUTHZ.md)).
 
-절차집에는 연결(통합 인스턴스)이 없다. 바인딩에는 서비스 유형과 operation 만 적고 어느 연결을 쓸지는 노드 설정에서 고른다. 그래서 절차집을 보거나 고칠 때 통합 권한을 따지지 않는다. 노드 작성자가 고른 연결을 쓸 수 있는지는 노드 저장 · 실행 때 [통합 사용 판정](../CLE-INT/CLE-INT-MANAGE-USE.md)으로 본다.
+절차집에는 연결(통합 인스턴스)이 없다. 바인딩에는 서비스 유형과 operation 만 적고 어느 연결을 쓸지는 노드 설정에서 고른다. 워크플로우 바인딩도 이름표만 적고 부를 워크플로우는 노드에서 고른다. 그래서 절차집을 보거나 고칠 때 통합 권한을 따지지 않는다. 노드 작성자가 고른 연결을 쓸 수 있는지는 노드 저장 · 실행 때 [통합 사용 판정](../CLE-INT/CLE-INT-MANAGE-USE.md)으로 본다.
 
 ## 저장 구조
 
@@ -187,6 +187,8 @@ flowchart LR
 - REQ-SOPBOOK-051 WHEN 조회(`read`) 계약이 MCP 도구에 바인딩되면 THE SYSTEM SHALL 승인을 막지 않고 도구가 조회만 하는지 확인할 수 없다는 승인 검증 경고를 낸다.
 - REQ-SOPBOOK-052 WHEN `returns: data` 계약에 `source` 를 적었거나 `source: knowledge_base` 계약의 `access` 가 `public` 이 아니거나 그 계약에 `requiredRoles` 가 있으면 THE SYSTEM SHALL 승인 검증 오류로 승인을 막는다.
 - REQ-SOPBOOK-053 WHEN 절차집 상세와 목록을 응답하면 THE SYSTEM SHALL 최신 승인 버전에 `source: knowledge_base` 계약이 있는지를 `latestVersion.usesKnowledgeBase` 에 싣는다.
+- REQ-SOPBOOK-054 WHEN 조회(`read`) 계약이 워크플로우에 바인딩되면 THE SYSTEM SHALL 승인을 막지 않고 워크플로우가 조회만 하는지 확인할 수 없다는 승인 검증 경고를 낸다.
+- REQ-SOPBOOK-055 WHEN 절차집 상세와 목록을 응답하면 THE SYSTEM SHALL 최신 승인 버전의 워크플로우 바인딩에 나오는 이름표를 겹치지 않게 `latestVersion.workflowLabels` 에 싣는다.
 
 ## 하위 문서
 
@@ -194,8 +196,8 @@ flowchart LR
 | --- | --- | --- |
 | [절차집 — 저장 구조](CLE-SOP-BOOK-DATA.md) | `procedure_book` · `procedure_book_version` 테이블, 승인 때 계산하는 개념 · 진입 절차 · 안내 문서 임베딩 | REQ-SOPBOOK-014, 016 |
 | [절차집 — 정의 형식](CLE-SOP-BOOK-SCHEMA.md) | 개념 체계 · 절차 · 도구 계약 · 바인딩 · 안내 문서의 형식, 상속, YAML 가져오기 · 내보내기, agent-demo 형식 변환 | REQ-SOPBOOK-007 ~ 009, 011, 040 |
-| [절차집 — 승인 검증](CLE-SOP-BOOK-CHECK.md) | 정의 검사 · 바인딩 검사 항목과 결과 형식 | REQ-SOPBOOK-010, 012, 013, 017 ~ 024, 036, 038 ~ 040, 050 ~ 052 |
-| [절차집 — 화면과 API](CLE-SOP-BOOK-UI.md) | 목록 · 편집 · 절차 그래프 · 바인딩 편집기 · 검증 결과 · 승인 · 버전 이력 · 가져오기 · 내보내기 · 템플릿 화면. REST API 와 에러 코드, 가져오기 한도는 하위 문서 [API 요청 · 응답 · 에러](CLE-SOP-BOOK-UI-API.md)에 있다 | REQ-SOPBOOK-002 ~ 004, 029 ~ 035, 041 ~ 049, 053 |
+| [절차집 — 승인 검증](CLE-SOP-BOOK-CHECK.md) | 정의 검사 · 바인딩 검사 항목과 결과 형식 | REQ-SOPBOOK-010, 012, 013, 017 ~ 024, 036, 038 ~ 040, 050 ~ 052, 054 |
+| [절차집 — 화면과 API](CLE-SOP-BOOK-UI.md) | 목록 · 편집 · 절차 그래프 · 바인딩 편집기 · 검증 결과 · 승인 · 버전 이력 · 가져오기 · 내보내기 · 템플릿 화면. REST API 와 에러 코드, 가져오기 한도는 하위 문서 [API 요청 · 응답 · 에러](CLE-SOP-BOOK-UI-API.md)에 있다 | REQ-SOPBOOK-002 ~ 004, 029 ~ 035, 041 ~ 049, 053, 055 |
 
 요구사항 줄은 모두 이 문서에 있고 하위 문서는 표의 요구사항을 어떻게 지키는지 자세히 적는다. 그래서 하위 문서의 frontmatter `requirements` 는 비어 있다. 절차 그래프 요구사항(041 ~ 046)은 화면과 API 의 하위 문서 [절차 그래프](CLE-SOP-BOOK-UI-GRAPH.md)가 자세히 적는다. 나머지 요구사항(001, 005, 006, 015, 025 ~ 028, 037)은 이 문서가 자세히 적는다.
 

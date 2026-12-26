@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE-FIELDS"
 title: "SOP 추적과 평가 — 추적 이벤트 세부 필드"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "428ac324854a0024d473d91e475e867b92ec969c8b7be090ee9f6d4545e92075"
+content_hash: "b3c01a8187a2008d96be63dbff63255ef22c50d41bd916d754368c3c2c1106be"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "1a9868711107709e0f1f989c8e54458e3da7f5bd2c6ec99c285a0033f5344ee8"
-etag: "sha256-5ebe5d31c7d9284826557715e9e173a2bef0d654fb09daa09b207a474db20422"
+mirror_sha256: "36e917bb98b062d990692d08835585202d3005123efe568d8035ea17230f390a"
+etag: "sha256-cf239c3a760d6cb5b2c45332f7562b7babce2756c38c3f0ca098d0c256ba6aa3"
 ---
 ## 개요
 
@@ -68,7 +68,7 @@ etag: "sha256-5ebe5d31c7d9284826557715e9e173a2bef0d654fb09daa09b207a474db20422"
 | 필드 | 뜻 |
 | --- | --- |
 | `callId` | 실행기 호출 ID. 다시 시도할 때마다 새로 만든다 |
-| `contractId` · `service` · `operation` | 도구 계약과 주 호출의 바인딩. `service` 는 `cafe24` · `makeshop` · `http` · `email` · `webhook` · `mcp` 가운데 하나다 |
+| `contractId` · `service` · `operation` | 도구 계약과 주 호출의 바인딩. `service` 는 `cafe24` · `makeshop` · `http` · `email` · `webhook` · `mcp` · `workflow` 가운데 하나다. `workflow` 의 `operation` 은 이름표다 |
 | `effect` | 계약 종류(`type`). `read` · `create` · `update` · `delete` 가운데 하나이고 `read` 가 아니면 상태 변경 호출이다 |
 | `args` | 인자 이름마다 `{ value, source }` |
 | `ok` · `errorClass` · `code` · `sourceCode` | 결과, 에러 분류, 실행기 코드(`SOP_TOOL_*`), [근거 코드](#도구-실패의-근거-코드) |
@@ -77,7 +77,7 @@ etag: "sha256-5ebe5d31c7d9284826557715e9e173a2bef0d654fb09daa09b207a474db20422"
 | `dryRun` | 모의 응답을 받았는가. dry-run 실행이어도 실제로 보낸 읽기 호출은 false 다 |
 | `replayed` | 같은 실행 키로 성공한 기록의 출력을 돌려받았는가 |
 | `owner` | `required`(소유자 도구인가), `method`(`path` · `check` · null), `result`(`matched` · `mismatched` · `no_principal` · null) |
-| `calls[]` | 외부 호출 기록. `purpose` · `contractId` · `service` · `operation` · `outcome` · `status` · `code` · `durationMs` · `droppedContent`(MCP 바인딩만)([외부 호출 기록](CLE-SOP-TOOL-IFACE.md#외부-호출-기록)). `purpose` 는 소유권 확인 호출 `owner_check`, 클레임 상태 확인 호출 `state_check`, 주 호출 `main` 셋 가운데 하나다 |
+| `calls[]` | 외부 호출 기록. `purpose` · `contractId` · `service` · `operation` · `outcome` · `status` · `code` · `durationMs` · `droppedContent`(MCP 바인딩만) · `childExecutionId`(워크플로우 바인딩만)([외부 호출 기록](CLE-SOP-TOOL-IFACE.md#외부-호출-기록)). `purpose` 는 소유권 확인 호출 `owner_check`, 클레임 상태 확인 호출 `state_check`, 주 호출 `main` 셋 가운데 하나다 |
 | `droppedRows` | 소유자가 달라 뺀 목록 행 수 |
 | `outputFields[]` | 응답 매핑으로 얻은 출력 필드 이름. 값은 싣지 않는다 |
 
@@ -99,9 +99,9 @@ etag: "sha256-5ebe5d31c7d9284826557715e9e173a2bef0d654fb09daa09b207a474db20422"
 
 ## 도구 실패의 근거 코드
 
-`tool_call.sourceCode` 는 실행기가 실패를 분류할 때 근거로 쓴 실행 층 코드다. 실행기 결과의 `sourceCode`([SOP 도구 실행기 — 호출 인터페이스](CLE-SOP-TOOL-IFACE.md#결과))를 바꾸지 않고 옮긴다. `SOP_TOOL_AUTH_FAILED` 처럼 여러 원인을 묶은 실행기 코드에서 운영자가 원인을 가를 때 쓴다.
+`tool_call.sourceCode` 는 실행기가 실패를 분류할 때 근거로 쓴 실행 층 코드다. 워크플로우 바인딩에서는 자식 실행의 `error.code` 이고 코드가 없으면 `SUB_WORKFLOW_FAILED` 다. 실행기 결과의 `sourceCode`([SOP 도구 실행기 — 호출 인터페이스](CLE-SOP-TOOL-IFACE.md#결과))를 바꾸지 않고 옮긴다. `SOP_TOOL_AUTH_FAILED` 처럼 여러 원인을 묶은 실행기 코드에서 운영자가 원인을 가를 때 쓴다.
 
-- 실행 층의 실패를 분류한 결과일 때만 값이 있다([실행기 코드](CLE-SOP-TOOL-OWNER.md#실행기-코드)). 성공한 호출, `not_found`, `output_mismatch`, 이미 접수된 클레임(`SOP_TOOL_ALREADY_APPLIED`), 권한 범위 부족, 실행 층을 부르기 전에 끝난 실패에는 없고 그때는 필드를 싣지 않는다.
+- 실행 층이나 자식 실행의 실패를 분류한 결과일 때만 값이 있다([실행기 코드](CLE-SOP-TOOL-OWNER.md#실행기-코드)). 성공한 호출, `not_found`, `output_mismatch`, 이미 접수된 클레임(`SOP_TOOL_ALREADY_APPLIED`), 권한 범위 부족, 실행 층을 부르기 전에 끝난 실패에는 없고 그때는 필드를 싣지 않는다.
 - 값은 서버가 정한 코드 이름이다(예: `HTTP_4XX` · `CAFE24_RATE_LIMITED` · `INTEGRATION_NOT_CONNECTED`). 상대 서비스의 응답 본문 · 에러 메시지 · 자체 에러 코드는 들어가지 않는다. 그래서 이 필드만의 길이 상한은 두지 않는다. 다른 필드와 똑같이 저장 전 자격 증명 가림과 [행 크기 상한](CLE-SOP-EVAL-TRACE-STORE.md#행-크기-상한)을 거친다.
 - 안내 문서 검색 실패(`knowledge`)에는 이 필드가 없다. 검색은 실행 층을 부르지 않아 근거로 쓸 코드가 없다.
 - 운영자가 보는 값이다. 다른 추적 필드와 같이 고객 응답과 외부 표면으로 나가지 않는다([실시간 전달](CLE-SOP-EVAL-TRACE.md#실시간-전달)).

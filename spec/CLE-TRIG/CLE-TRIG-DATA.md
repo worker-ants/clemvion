@@ -2,19 +2,19 @@
 id: "CLE-TRIG-DATA"
 title: "트리거 데이터와 흐름"
 type: "design"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-TRIG"
 ancestors: ["CLE-VISION", "CLE-TRIG"]
 area: "CLE-TRIG"
-content_hash: "43d32ee4233b4aac609813bef084ec64a041c14ecf92db6a62019a6ad352815b"
+content_hash: "ffe0bf4685fdc595d1c10a21e4f6fbe7f1bdce2257600c74b671b54c96010b09"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-H04HYM"
 source_paths: ["spec/1-data-model.md", "spec/2-navigation/2-trigger-list.md", "spec/data-flow/10-triggers.md"]
-mirror_sha256: "dc7964bbadd416fb6a30ca1f84ee57135cbf026d33aab640f7faa9caa20034a0"
-etag: "sha256-2059f4cd62d45b23c1e928b3bfaa98e51367528578930441f29f29409105c911"
+mirror_sha256: "28ac9f88a54660bb3da9097e4163b00ff1ed3fc366d480b97ebeb8f90821789d"
+etag: "sha256-d46642dfd4c7d8fa067f0b3dec16839df345e1aec2a87f239b5edc3eb68cb611"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/10-triggers.md`, `spec/1-data-model.md` (§2.8 Trigger, §2.8.1 WebhookEndpointReservation, §2.9 Schedule, §2.9.1 동기화 규칙, §2.17 AuthConfig, Rationale 네 절), `spec/2-navigation/2-trigger-list.md` (§4.3 자원 정리의 순서) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -89,7 +89,7 @@ erDiagram
 - 스케줄: 재시도하지 않고 `schedule_failed` 알림도 보내지 않는다. 스케줄 행의 활성 상태와 BullMQ job scheduler 는 그대로 둔다. 다음 Cron tick 에 다시 확인하므로 워크플로우를 활성으로 바꾸면 다음 발사부터 실행된다. 비활성인 동안 건너뛴 발사는 보충하지 않는다.
 - 조회 범위: 실행을 시작하는 쪽(트리거 · 스케줄)의 워크스페이스 안에서만 워크플로우를 찾는다. `execute()` 에 넘기는 워크스페이스와 같은 값이다. 그 워크스페이스에 없으면 관문은 통과시키고 뒤의 `execute()` 가 기존 응답으로 거부한다. 일반 웹훅은 404 `TRIGGER_NOT_FOUND`, 채팅 채널은 `202` ignored 와 `degraded`, 스케줄은 에러 로그를 남기고 건너뛴다. 채팅 채널의 인터랙션 요청은 `202` 대신 `200` 과 기본 인터랙션 응답으로 답한다([채팅 채널 분기](CLE-TRIG-DATA-FLOW.md#채팅-채널-분기)).
 - 빈 `workspaceId`: 값은 트리거 · 스케줄 행의 `workspace_id`(NOT NULL)에서 온다. 빈 문자열이 오면 맞는 워크플로우가 없으므로 관문은 통과하고 `execute()` 의 워크스페이스 대조가 거부한다. 엔진 대조와 같은 쪽(거부)으로 닫힌다.
-- 관문을 거치지 않는 경로: 에디터 수동 실행(`POST /api/workflows/:id/execute`), 에디터 단일 노드 실행(`POST /api/workflows/:id/nodes/:nodeId/execute`), 재실행, 스케줄 "지금 실행"(`POST /api/schedules/:id/run-now`), 워크플로우 호출 노드의 서브 워크플로우 실행([워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md)), [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) 워커(이미 시작된 실행의 본문을 같은 실행 안에서 돌린다), External Interaction API 의 진행 중 실행 명령, 채팅 채널의 진행 중인 대화. 이미 진행 중인 실행은 워크플로우를 비활성으로 바꿔도 취소하지 않는다.
+- 관문을 거치지 않는 경로: 에디터 수동 실행(`POST /api/workflows/:id/execute`), 에디터 단일 노드 실행(`POST /api/workflows/:id/nodes/:nodeId/execute`), 재실행, 스케줄 "지금 실행"(`POST /api/schedules/:id/run-now`), 워크플로우 호출 노드의 서브 워크플로우 실행([워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md)), SOP 도구 실행기의 [워크플로우 바인딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE-WF.md), [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) 워커(이미 시작된 실행의 본문을 같은 실행 안에서 돌린다), External Interaction API 의 진행 중 실행 명령, 채팅 채널의 진행 중인 대화. 이미 진행 중인 실행은 워크플로우를 비활성으로 바꿔도 취소하지 않는다.
 - 새 진입 경로: 실행을 시작하는 진입 경로를 새로 만들면 두 목록 가운데 한쪽에 더한다. 관문을 거치는 경로는 이 절의 경로 표와 `isWorkflowInactive` JSDoc 의 호출 지점 목록에 더한다. 거치지 않는 경로는 위 「관문을 거치지 않는 경로」 에 더한다. 어느 쪽이든 정적 가드의 허용 목록 `ENGINE_ENTRY_CALLERS` 에도 함께 더한다. 이 절이 두 목록의 정본이고 가드 파일과 `isWorkflowInactive` JSDoc 은 이 절을 가리킨다.
   - 정적 가드 `codebase/backend/src/repo-guards/__tests__/engine-execute-callers-guard.ts`(NERV Task `CLE-T-BMRXCS`)는 엔진 진입 메서드(`execute` · `executeSync` · `executeAsync` · `executeInline`)를 부르는 지점을 모두 세어 `ENGINE_ENTRY_CALLERS` 와 맞춘다. 목록에 없는 지점이 생기면 CI 가 실패한다.
   - 목록의 각 지점은 관문을 거치는 지점(`gated`)과 거치지 않는 지점(`exempt`, 이유 포함)으로 나뉜다. `gated` 지점은 같은 함수 안에서 `isWorkflowInactive` 를 불러야 한다. `isWorkflowInactive` 를 부르는 함수는 모두 `gated` 지점이어야 한다.
@@ -171,14 +171,14 @@ handshake 에 답하는 이유(2026-10-10 사용자 결정): 채팅 채널에서
 
 워크스페이스 안에서만 찾는 이유: 관문은 실행을 시작하는 쪽(트리거 · 스케줄)의 워크스페이스 안에서만 워크플로우를 찾는다. 저장 경계 이전에 남은 교차 행은 트리거와 워크플로우의 워크스페이스가 다르다([데이터 모델 개요 「저장된 교차 행 점검」](../CLE-PLAT/CLE-PLAT-DATA.md#저장된-교차-행-점검)). 워크스페이스를 가리지 않고 찾으면 그런 행에서 다른 워크스페이스 워크플로우의 활성 상태가 응답으로 샌다. 비활성이면 410, 활성이면 404 로 갈리기 때문이다. 그래서 그 워크스페이스에 없으면 관문을 통과시키고 뒤의 `execute()` 가 기존 응답으로 거부한다(NERV Task `CLE-T-XYR067`). `execute()` 에 넘기는 워크스페이스와 같은 값이라 두 확인의 범위가 어긋나지 않는다.
 
-관문 밖에 둔 것: 이미 진행 중인 실행은 취소하지 않는다. 채팅 채널의 진행 중인 대화도 이어진다. 사용자가 직접 시작하는 실행(에디터 수동 실행, 에디터 단일 노드 실행, 재실행, 스케줄 "지금 실행")과 External Interaction API 의 진행 중 실행 명령은 관문을 거치지 않는다. 수동 실행이 비활성 워크플로우도 실행하는 동작은 이 결정 전부터 있었고 그대로 둔다. 워크플로우 호출 노드의 서브 워크플로우 실행도 관문을 거치지 않는다(지금 동작). 호출은 이미 시작된 부모 실행의 한 단계이고 관문은 외부 이벤트로 새 실행이 생기는 것만 막는다. Background 노드 워커도 같은 이유로 관문을 거치지 않는다. 이미 시작된 실행의 본문을 같은 실행 안에서 돌린다.
+관문 밖에 둔 것: 이미 진행 중인 실행은 취소하지 않는다. 채팅 채널의 진행 중인 대화도 이어진다. 사용자가 직접 시작하는 실행(에디터 수동 실행, 에디터 단일 노드 실행, 재실행, 스케줄 "지금 실행")과 External Interaction API 의 진행 중 실행 명령은 관문을 거치지 않는다. 수동 실행이 비활성 워크플로우도 실행하는 동작은 이 결정 전부터 있었고 그대로 둔다. 워크플로우 호출 노드의 서브 워크플로우 실행도 관문을 거치지 않는다(지금 동작). 호출은 이미 시작된 부모 실행의 한 단계이고 관문은 외부 이벤트로 새 실행이 생기는 것만 막는다. SOP 도구 실행기의 워크플로우 바인딩도 같은 이유로 거치지 않는다(2026-12-26). Background 노드 워커도 같은 이유로 관문을 거치지 않는다. 이미 시작된 실행의 본문을 같은 실행 안에서 돌린다.
 
 왜 엔진이 아니라 호출부에서 확인하는가: 관문은 엔진 `execute()` 안에 두지 않았다. 진입점 세 곳이 각자 공용 함수 `isWorkflowInactive` 를 부른다. [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md#실행을-시작하는-워크스페이스를-진입-api-의-필수-옵션으로-둔다) 의 「실행을 시작하는 워크스페이스를 진입 API 의 필수 옵션으로 둔다」 는 워크스페이스 대조를 엔진 한 곳에 두었다. 진입 경로마다 대조하면 새 경로가 대조를 빠뜨려도 막을 수단이 없다는 이유였다(그 절의 「엔진 한 곳에서 본다」). 이 관문을 엔진에 두지 않은 이유는 막아야 하는 자리다. 두 경로는 `execute()` 보다 앞에서 막아야 한다.
 
 - 일반 웹훅은 인증보다 먼저 답한다. 비활성 트리거의 410 과 같은 자리에 두어 인증 설정 `last_used_at` 이 바뀌지 않게 했다. 엔진은 인증과 파라미터 검증 뒤에 불리므로 이 자리를 지킬 수 없다.
 - 채팅 채널은 update 마다 갈린다. 진행 중인 대화의 update 는 통과시키고 새 실행을 시작하는 update 만 막는다. 또 `/start` 의 기존 실행 취소보다 앞에서 막아야 한다. 엔진에서 막으면 기존 실행을 취소한 뒤에 새 실행이 거부돼 그 대화에 실행이 하나도 남지 않는다.
 
-관문을 거치지 않는 경로는 엔진에서도 가를 수 있다. [실행 컨텍스트 「트리거 입력 파라미터 싣기」](../CLE-EXEC/CLE-EXEC-CONTEXT.md#트리거-입력-파라미터-싣기) 의 진입 경로 표대로 트리거 경로는 `triggerId` 를 넘기고 에디터 수동 실행 · 재실행 · 스케줄 "지금 실행" 은 `executedBy` 를 넘긴다. 엔진에 확인을 두더라도 호출자를 가르는 인자를 새로 더할 필요는 없다. 워크플로우 호출 노드는 서브 워크플로우를 `executeInline` · `executeAsync` 로 실행한다. Background 노드 워커도 `executeInline` 을 쓴다. `executeSync` 는 엔진에 있지만 부르는 곳이 없다. 그래서 이 경로들은 `execute()` 에 둔 확인과 상관이 없다.
+관문을 거치지 않는 경로는 엔진에서도 가를 수 있다. [실행 컨텍스트 「트리거 입력 파라미터 싣기」](../CLE-EXEC/CLE-EXEC-CONTEXT.md#트리거-입력-파라미터-싣기) 의 진입 경로 표대로 트리거 경로는 `triggerId` 를 넘기고 에디터 수동 실행 · 재실행 · 스케줄 "지금 실행" 은 `executedBy` 를 넘긴다. 엔진에 확인을 두더라도 호출자를 가르는 인자를 새로 더할 필요는 없다. 워크플로우 호출 노드는 서브 워크플로우를 `executeInline` · `executeAsync` 로 실행한다. Background 노드 워커도 `executeInline` 을 쓴다. SOP 도구 실행기의 워크플로우 바인딩은 `executeSync` 를 쓴다. 그래서 이 경로들은 `execute()` 에 둔 확인과 상관이 없다.
 
 기각한 대안: 호출부 관문에 더해 엔진 `execute()` 에도 백스톱을 두는 안. 새 진입 경로가 관문을 빠뜨려도 엔진이 막는다. 2026-11-20 에 사용자가 기각을 유지했다(조율 세션에서 「권장안으로 진행」 으로 받은 결정). 이유는 다음과 같다.
 

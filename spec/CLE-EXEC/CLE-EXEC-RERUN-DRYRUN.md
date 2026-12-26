@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-DRYRUN"
 title: "재실행 — dry-run"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "daedeedcbbbfc222ada2ed25f7676bbd67a53c007153a57dd319e83c6fae9248"
+content_hash: "ce5daa943d092c3ccdb70302c103926786cf1ca16f742b963648616a97bced60"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "bed6ff0cbc32169f6a845fd8dab8f66f9289c7b5c9d5a74518d2ba8d074db8aa"
-etag: "sha256-1c648d69e319389ded4047974ced8e3f7c8aedc91ba73f2f18ff9bcbd39eb618"
+mirror_sha256: "641ad70490d1446aa447452ef5be681b2cb8d7322a22d1f8a4721767de1e4143"
+etag: "sha256-a66635f215b9403e0fb1efe88d95a572407767cae157165569b93701e2faf487"
 ---
 ## 개요
 
@@ -39,7 +39,7 @@ etag: "sha256-1c648d69e319389ded4047974ced8e3f7c8aedc91ba73f2f18ff9bcbd39eb618"
 
 AI 에이전트 노드 자체는 그대로 실행한다. 이 노드가 부르는 도구는 부수효과 판정 기준으로 모의 응답을 받거나 그대로 호출된다([재실행 — dry-run 의 AI 에이전트 도구](CLE-EXEC-RERUN-AGENT.md)).
 
-[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)도 노드 자체는 그대로 실행하고 LLM 도 실제로 부른다. 그래서 `supportsDryRun` 을 선언하지 않고 부수효과 노드 수에도 들지 않는다. 선언이 없어도 사전 점검(`assertDryRunSupported`)의 거절 사유가 아니다. 사전 점검은 부수효과 노드만 보기 때문이다. 노드는 `variables.__dryRun` 을 턴 맥락에 넘기고 SOP 도구 실행기가 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 거쳐 호출마다 판정한다. 읽기는 실제로 부르고 쓰기와 MCP 호출은 모의 응답으로 대신한다([SOP 에이전트 노드 — 실행 「dry-run」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#dry-run)).
+[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)도 노드 자체는 그대로 실행하고 LLM 도 실제로 부른다. 그래서 `supportsDryRun` 을 선언하지 않고 부수효과 노드 수에도 들지 않는다. 선언이 없어도 사전 점검(`assertDryRunSupported`)의 거절 사유가 아니다. 사전 점검은 부수효과 노드만 보기 때문이다. 노드는 `variables.__dryRun` 을 턴 맥락에 넘기고 SOP 도구 실행기가 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 거쳐 호출마다 판정한다. 읽기는 실제로 부르고 쓰기와 MCP · 워크플로우 호출은 모의 응답으로 대신한다([SOP 에이전트 노드 — 실행 「dry-run」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#dry-run)).
 
 분류 기준은 노드 메타 `category`([노드 시스템 구조와 카탈로그](../CLE-NODE/CLE-NODE-ARCH.md))와 노드별 boolean 메타 `supportsDryRun` 이다. `supportsDryRun` 은 노드가 모의 출력을 낼 수 있는지를 나타내는 노드 단위 값이다(노드 스키마 필드, `nodes/core/node-component.interface.ts`). 모든 부수효과 노드는 v1 에서 `supportsDryRun: true` 를 기본으로 제공하고 각 핸들러가 모의 출력을 돌려줄 수 있어야 한다. 현재 구현에서 `supportsDryRun: true` 를 선언한 노드 스키마는 위 다섯 노드뿐이다(각 노드의 `*.schema.ts`). 위 표의 노드 목록은 이 메타에서 나온다. 부수효과 노드를 새로 더하면 이 표도 함께 고친다.
 
@@ -54,7 +54,7 @@ dry-run 이 모의 출력 · 응답으로 대신할 호출을 고르는 기준�
 | HTTP Request · Send Email 노드 | 늘 | 노드 종류 |
 | Database Query 노드 | 읽기 작업으로 확인되지 않은 쿼리. 쓰기 작업과 쓰기 여부를 판정할 수 없는 쿼리(다중 문장 포함)가 여기 든다 | 노드 문서의 판정(쿼리 유형과 SQL 첫 동사) |
 | Cafe24 · MakeShop operation(노드와 내부 MCP 브리지 도구) | HTTP 메서드가 GET 이 아니거나, 메서드는 GET 인데 상태를 바꾸는 GET 예외 목록에 있다 | operation 메타데이터의 `method` 와 예외 목록 |
-| SOP 도구 실행기의 통합 호출 | Cafe24 · MakeShop 은 위 줄과 같다. HTTP 바인딩은 메서드가 GET · HEAD 가 아니면 부수효과다. 이메일 · 웹훅 · MCP 바인딩은 늘 부수효과다. 어느 쪽이든 도구 계약의 부수효과가 쓰기면 부수효과로 본다. | operation 메타데이터의 `method` 와 예외 목록, HTTP 메서드, 도구 계약의 부수효과([통합 operation 실행 층 「dry-run 판정」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#dry-run-판정)) |
+| SOP 도구 실행기의 통합 · 워크플로우 호출 | Cafe24 · MakeShop 은 위 줄과 같다. HTTP 바인딩은 메서드가 GET · HEAD 가 아니면 부수효과다. 이메일 · 웹훅 · MCP · 워크플로우 바인딩은 늘 부수효과다. 워크플로우 바인딩은 자식 실행을 만들지 않는다. 어느 쪽이든 도구 계약의 부수효과가 쓰기면 부수효과로 본다. | operation 메타데이터의 `method` 와 예외 목록, HTTP 메서드, 도구 계약의 부수효과([통합 operation 실행 층 「dry-run 판정」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#dry-run-판정)) |
 | 외부 MCP 서버의 도구(`tools/call`) | 늘 | 무엇을 하는지 판정할 수 없어 부수효과로 본다 |
 | MCP 메타 도구 · `kb_*` · `render_*` · `cond_*` | 보지 않는다(그대로 실행) | 프로토콜상 읽기 전용이거나 외부 시스템에 닿지 않는다. `cond_*` 는 그래프 분기만 고른다 |
 | AI 에이전트의 일반 도구 | 지금은 판정하지 않는다 | 노드를 도구로 연결하는 입력 경로를 없애 일반 도구는 stub 으로만 남았다. 입력 경로를 다시 열 때 이 표에 판정을 더한다([AI 에이전트 노드 「도구 연결 입력 경로 제거」](../CLE-NODE-AI/CLE-NODE-AGENT.md#도구-연결-입력-경로-제거)) |
@@ -108,6 +108,7 @@ dry-run 실행이 시작한 서브 워크플로우와 Background 본문도 dry-r
 | --- | --- |
 | 비동기 서브 워크플로우(`executeAsync`) | [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md) 가 `dryRun: isDryRun(context)` 를 엔진에 넘긴다. 엔진은 이 값을 자식 실행 행의 `dry_run` 에 남긴다. 자식 실행은 [동작](#동작) 의 규칙대로 이 컬럼에서 `variables.__dryRun` 을 만든다. 입력 대기 뒤 rehydration 에서도 같다 |
 | 동기 서브 워크플로우(`executeInline`) | 부모 실행 컨텍스트를 같이 쓰므로 `variables.__dryRun` 이 그대로 있다 |
+| SOP 에이전트의 [워크플로우 바인딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE-WF.md#dry-run) | 이어받지 않는다. dry-run 에서는 워크플로우를 부르지 않고 모의 응답으로 대신하므로 자식 실행이 생기지 않는다 |
 | Background 본문 | 본문을 큐에 넣을 때 `context.variables` 를 통째로 복사하므로 `__dryRun` 도 함께 실린다 |
 
 그래서 자식 실행 안에서도 부모와 같은 [부수효과 판정](#부수효과-판정) 으로 모의 출력 · 응답을 낸다. 비동기 자식 실행은 자기 실행 행에 `dry_run` 이 남아 실행 상세 화면에서도 배지가 붙는다([결과 표시](#결과-표시)).

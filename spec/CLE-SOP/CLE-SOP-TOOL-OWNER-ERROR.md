@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-OWNER-ERROR"
 title: "SOP 도구 실행기 — 에러 분류 기준"
 type: "design"
-version: 5
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL-OWNER"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL", "CLE-SOP-TOOL-OWNER"]
 area: "CLE-SOP"
-content_hash: "659731bf396e3730e62b1a9e7304dcdb3eba4f941753a471f662efb1ba53a36e"
+content_hash: "25c4474455b5ed9a4a1056f18a9f16ffc3dd36442081bc636a23f914f7baf533"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "a0bf9fb09dd41f76e0168dfeb0a688eb162966be7887a6c22d455441d8e49d4e"
-etag: "sha256-cb5ade65cd4a8ffcd3d01786a021ceb4a10d6bad0cb1e5aac1024d9ec175ee1d"
+mirror_sha256: "e35715b72738217d7c8a4649985dcf2d30f00dd7ccb6d50bf90400ef5e42503c"
+etag: "sha256-9e9bab3ab711c6014884edf026870155f3017e537a89c124bb8f32ec6a189e58"
 ---
 ## 개요
 
@@ -38,7 +38,7 @@ etag: "sha256-cb5ade65cd4a8ffcd3d01786a021ceb4a10d6bad0cb1e5aac1024d9ec175ee1d"
 
 runner 가 분류마다 어떻게 반응하는지는 [확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md#실행-6단계)이 정한다.
 
-실행 층 실패 결과는 네 가지를 알린다. `requestSent` 는 요청이 나갔을 수 있는지, `status` 는 상대 서버가 답한 HTTP 상태, `refused` 는 상태 코드로 옮길 수 없는 상대의 거절 종류, `timedOut` 은 입력 신호의 시한으로 끊겼는지다([결과와 에러](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#결과와-에러)). 실행기는 아래 순서로 나눈다.
+실행 층 실패 결과는 네 가지를 알린다. `requestSent` 는 요청이 나갔을 수 있는지, `status` 는 상대 서버가 답한 HTTP 상태, `refused` 는 상태 코드로 옮길 수 없는 상대의 거절 종류, `timedOut` 은 입력 신호의 시한으로 끊겼는지다([결과와 에러](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#결과와-에러)). 실행기는 아래 순서로 나눈다. 워크플로우 바인딩은 실행 층을 거치지 않아서 자식 실행이 어떻게 끝났는지로 [따로 나눈다](CLE-SOP-TOOL-SERVICE-WF.md#실패).
 
 1. `timedOut` 이 있으면 [시한과 취소](CLE-SOP-TOOL-CALL.md#시한과-취소)의 표로 나눈다.
 2. `status` 가 있으면 아래 「상태 코드가 있는 실패」로 나눈다.
@@ -87,6 +87,7 @@ runner 가 분류마다 어떻게 반응하는지는 [확인 · 실행 · 처리
 | `INTEGRATION_TYPE_MISMATCH` · `INTEGRATION_NOT_CONNECTED` · `INTEGRATION_INCOMPLETE` · `INTEGRATION_AUTH_UNSUPPORTED` · `INTEGRATION_SERVICE_UNAVAILABLE` · `*_INVALID_MALL_ID` · `*_INVALID_SHOP_UID` | `auth` | `auth` |
 | `HTTP_BLOCKED` · `HTTP_ORIGIN_MISMATCH` · `EMAIL_HOST_BLOCKED` · `MCP_HTTPS_REQUIRED` · `MCP_HOST_BLOCKED` · `MCP_AUTH_FAILED` | `auth` | `auth` |
 | `MCP_TOOL_ERROR` | `rejected`. 바인딩에 `owner.path` 가 있으면 `not_found` | 오지 않는다. 늘 `requestSent: true` 다 |
+| `MCP_READ_LIMIT_EXCEEDED` | 도구 호출의 응답을 읽다가 끊었으면(`requestSent: true`) `output_mismatch`, 연결 · 목록 조회의 응답이면 `unavailable` | `unavailable` |
 | `*_TRANSPORT_FAILED` · `EMAIL_SEND_FAILED` · `INTEGRATION_CALL_FAILED` · `*_CALL_FAILED` · `MCP_CONNECT_FAILED` · `MCP_LIST_FAILED` · `MCP_TIMEOUT` · 분류되지 않은 실패 | `unavailable` | `unavailable` |
 
 - 연결 얻기의 실패는 코드와 무관하게 `auth` 다. 실행 층은 `acquire` 실패를 `requestSent: false` 인 결과로 돌려준다. 실행기가 넘긴 `acquire` 에서 난 실패라서 실행기가 가릴 수 있다. 권한 범위 부족은 코드가 `SOP_TOOL_SCOPE_MISSING` 이다.
@@ -126,6 +127,7 @@ SOP 에이전트 0단계 스펙의 일관성 검토(2026-12-04)에서 `SOP_TOOL_
 
 - 분류마다 따로 이름을 둔 조건에 들지 않는 실패는 분류 이름의 코드가 받는다(`SOP_TOOL_NOT_FOUND` · `SOP_TOOL_INVALID_INPUT` · `SOP_TOOL_REJECTED` · `SOP_TOOL_AUTH_FAILED` · `SOP_TOOL_UNAVAILABLE` · `SOP_TOOL_UNKNOWN_OUTCOME` · `SOP_TOOL_OUTPUT_MISMATCH`). `SOP_TOOL_AUTH_FAILED` 는 `auth` 분류(연결 · 권한 · 역할 · 바인딩 · 실행기 구성 문제)의 나머지를 받고 원인은 `sourceCode` 가 가른다. runner 는 분류를 보고 반응을 고른다.
 - `SOP_TOOL_BINDING_INVALID` 의 세 조건(바인딩 에러, 쓸 수 없는 조합, 없는 operation)은 모두 승인 버전의 도구 바인딩을 고쳐야 풀린다. 고칠 곳이 같아 코드 하나로 둔다.
+- 2026-12-26: 바인딩이 부르는 상대의 지금 규격과 맞지 않는 인자(MCP 도구의 인자, 워크플로우의 파라미터)도 `SOP_TOOL_BINDING_INVALID` 다. 없는 operation 처럼 바인딩과 상대가 어긋난 것이다. 바인딩이나 상대 가운데 하나를 고쳐야 풀린다.
 - `SOP_TOOL_CALL_INVALID` 는 쓰기 계약을 실행 키 없이 부른 호출을 거절하는 요구사항이 이름으로 부른다([SOP 도구 실행기 「요구사항」](CLE-SOP-TOOL.md#요구사항)).
 - 받는 쪽은 표의 정의로 판단한다(규칙 4). 이름을 더 정확하게 하려는 목적만으로 바꾸지 않는다(규칙 5). 뜻이 갈리는 새 조건이 생기면 규칙 6 대로 새 코드를 만든다.
 - 이 결정은 이름 규칙을 다 따르지 못하는 이름을 유지하는 결정이다. 그래서 세 코드를 카탈로그에 올릴 때 [에러 코드 — 예외 · 내부 분류 · 은퇴 코드](../CLE-API/CLE-API-ERRCODES-EXCEPT.md#3-예외-등록-코드) 에도 올린다(규칙 7).
