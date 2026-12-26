@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI-API"
 title: "절차집 — API 요청 · 응답 · 에러"
 type: "design"
-version: 7
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-UI"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-UI"]
 area: "CLE-SOP"
-content_hash: "3520b4e30e6a4295e405128cb620f67a478cdfcf4752a715c279cdbded865d71"
-read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+content_hash: "22c11a6a433c2201b33ee865a019b1eb28fff4fbfff178dde1051e5e4762e6b9"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "875da99e8e97ca53e74db9623e9f55d7a700a8232b6f17c295346826bd9f8e75"
-etag: "sha256-0bf4b20e79105120bfa6609f03ddc18eeced55c3732b297f90c3c09d50cfc21f"
+mirror_sha256: "a8783a5f3cd1999b15bf43065a8c2dd7e0ea31e2b14cedd8482d65cd7605e520"
+etag: "sha256-dc01502ddeaca20e9a5126cc5b9bcf41732f1051c3783e275d02ed683ab9803f"
 ---
 ## 개요
 
@@ -45,7 +45,7 @@ etag: "sha256-0bf4b20e79105120bfa6609f03ddc18eeced55c3732b297f90c3c09d50cfc21f"
 
 - 가져오기 · 검증 · 불러오기는 새 자원을 만들지 않으므로 200 이다([응답 규약 §6](../CLE-API/CLE-API-CONV-RESP.md#6-http-상태-코드)).
 - `:id` 는 UUID 이고 `:version` 은 1 이상의 정수다([경로 id 파라미터](../CLE-API/CLE-API-CONV-URL.md#43-경로-id-파라미터)).
-- `/api/procedure-books/:id/inbox` 아래 경로는 [SOP 보강함](CLE-SOP-INBOX.md#api)이, `/scenarios` · `/scenario-runs` · `/scenario-results` 아래 경로는 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#api)가 정한다.
+- `/api/procedure-books/:id/inbox` 아래 경로는 [SOP 보강함](CLE-SOP-INBOX.md#api)이, `/scenarios` · `/scenario-runs` · `/scenario-results` 아래 경로는 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#api)가, `/authoring-runs` 아래 경로는 [SOP 작성 어시스턴트](CLE-SOP-AUTHOR.md#api)가 정한다.
 
 ### 요청
 
@@ -70,7 +70,7 @@ etag: "sha256-0bf4b20e79105120bfa6609f03ddc18eeced55c3732b297f90c3c09d50cfc21f"
 {
   "id": "…", "name": "CS 절차", "description": null, "templateKey": "cafe24-cs-standard",
   "draft": { "definition": { "formatVersion": 1 }, "revision": 7 },
-  "latestVersion": { "version": 3, "versionId": "…", "approvedAt": "…", "approvedBy": { "id": "…", "name": "…" }, "services": ["cafe24"], "warningCount": 2, "embeddingModel": "…", "needsReapproval": false, "usesKnowledgeBase": false },
+  "latestVersion": { "version": 3, "versionId": "…", "approvedAt": "…", "approvedBy": { "id": "…", "name": "…" }, "services": ["cafe24"], "warningCount": 2, "embeddingModel": "…", "needsReapproval": false, "usesKnowledgeBase": false, "workflowLabels": [] },
   "hasUnapprovedChanges": true,
   "embeddingConfigured": true,
   "createdAt": "…", "updatedAt": "…", "updatedBy": { "id": "…", "name": "…" }
@@ -81,6 +81,7 @@ etag: "sha256-0bf4b20e79105120bfa6609f03ddc18eeced55c3732b297f90c3c09d50cfc21f"
 - `embeddingConfigured` 는 워크스페이스에 기본 임베딩 설정이 있으면 `true` 다.
 - `latestVersion.needsReapproval` 은 그 버전의 임베딩 설정 ID · 모델이 지금 기본 임베딩 설정과 다르면 `true` 다. 기본 임베딩 설정이 없으면 `false` 다. 그때 화면은 승인 대화상자의 설정 안내로 알린다.
 - `latestVersion.usesKnowledgeBase` 는 그 버전에 [지식 저장소에서 찾는 계약](CLE-SOP-BOOK-SCHEMA.md#안내-문서-검색-계약의-출처-source)이 있으면 `true` 다. 노드 설정 화면이 [지식 저장소 묶음](../CLE-NODE-AI/CLE-NODE-SOP-KB.md#설정-화면)을 보일지 정할 때 쓴다.
+- `latestVersion.workflowLabels` 는 그 버전의 [워크플로우 바인딩](CLE-SOP-BOOK-SCHEMA-BINDING.md#워크플로우)에 나오는 이름표다. 절차집에 나오는 순서이고 같은 이름표는 한 번만 싣는다. 노드 설정 화면이 [워크플로우 묶음](../CLE-NODE-AI/CLE-NODE-SOP-WF.md#설정-화면)의 칸을 그릴 때 쓴다.
 - 저장 · 가져오기 · 불러오기 응답은 상세에 `check`(검증 결과)를 더한다. 검증 응답은 검증 결과 하나다([승인 검증 「결과 형식」](CLE-SOP-BOOK-CHECK.md#결과-형식)).
 - 절차집 목록은 [페이지 목록](../CLE-API/CLE-API-CONV-RESP.md#52-목록-응답) `{ data: [...], pagination }` 이고 [offset 방식](../CLE-API/CLE-API-CONV-RESP.md#81-offset-방식-기본)으로 나눈다. 항목은 상세에서 `draft` 와 `embeddingConfigured` 를 뺀 모양이다.
 - 버전 목록도 페이지 목록이다. 정렬 허용 목록과 기본 정렬 컬럼은 `version` 이다. 항목은 `{ version, versionId, approvedAt, approvedBy, note, services, warningCount, embeddingModel }` 다. 버전 하나는 여기에 `definition` · `warnings` 를 더한다. 실행용 컴파일 결과와 개념 · 진입 절차 · 안내 문서 임베딩 벡터는 API 로 내보내지 않는다.

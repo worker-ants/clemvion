@@ -2,19 +2,19 @@
 id: "CLE-AI-USAGE"
 title: "LLM 사용량 기록"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "8703e9b1d2048390c556e7367894af97c221f63fbbdb4462823c9af47cb0ab7d"
-read_as: "approved_fallback"
-task: "CLE-T-SQXE4V"
+content_hash: "848523b2ab4c60d197311d184001f71a64ded5099baa9d46393023d9766f3db1"
+read_as: "approved"
+task: null
 source_paths: ["spec/1-data-model.md", "spec/data-flow/7-llm-usage.md"]
-mirror_sha256: "bfac571572db7552e81c42545e77d3b4436279f96a9c50057b2dc50330b449f3"
-etag: "sha256-e6e3c4bd20499d6d53b606aa3a3ea8f924272fdeb15e2418f3824e866ee8dec1"
+mirror_sha256: "a408e7cb6ed9c4b5486c00d3ac973a399d4f489497ab5b239cf7da3969eb2fbb"
+etag: "sha256-a48f8fceb3398b6b0ecfbfb35ba55258036c8b22278e813fd84e0364fc8860b8"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/7-llm-usage.md`, `spec/1-data-model.md` (§2.16 ModelConfig, §2.24 LlmUsageLog) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -59,7 +59,7 @@ etag: "sha256-e6e3c4bd20499d6d53b606aa3a3ea8f924272fdeb15e2418f3824e866ee8dec1"
 
 | 종류 | 참조하는 필드 |
 |------|---------------|
-| chat | AI 노드 `config.llmConfigId`(JSONB, FK 없음), SOP 에이전트 노드 `config.replyLlmConfigId`(JSONB, FK 없음), `AssistantSession.llm_config_id`, `llm_usage_log.llm_config_id`, `sop_scenario_run.model_config_id`(FK 없음), `KnowledgeBase.extraction_llm_config_id`, `KnowledgeBase.rerank_llm_config_id` |
+| chat | AI 노드 `config.llmConfigId`(JSONB, FK 없음), SOP 에이전트 노드 `config.replyLlmConfigId`(JSONB, FK 없음), `AssistantSession.llm_config_id`, `llm_usage_log.llm_config_id`, `sop_scenario_run.model_config_id` · `sop_authoring_run.model_config_id`(둘 다 FK 없음), `KnowledgeBase.extraction_llm_config_id`, `KnowledgeBase.rerank_llm_config_id` |
 | embedding | `KnowledgeBase.embedding_model_config_id` (V091, FK `ON DELETE SET NULL`, NULL 이면 워크스페이스 기본 설정), `procedure_book_version.embedding_config_id`(FK 없음, 승인 때 쓴 기본 설정, [절차집 「저장 구조」](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조). 설정을 지우거나 바꿀 때의 영향은 [모델 설정](CLE-AI-MODELS.md#sop-절차집이-쓰는-설정)), `sop_inbox_item.embedding_config_id`(FK 없음, [보강함 「임베딩」](../CLE-SOP/CLE-SOP-INBOX.md#임베딩)) |
 | rerank | `KnowledgeBase.rerank_config_id` |
 
@@ -187,11 +187,12 @@ Chat 계열(사용량 적재):
 | AI 에이전트 롤링 요약 압축(`nodes/ai/shared/agent-memory-injection.ts`) | chat | 채운다. 단일 턴과 첫 턴은 `context.*`, 재개 턴은 `state.*`. `AiMemoryManager.injectMemoryContext` 가 `buildSummaryBufferUpdate` 로 `llmContext` 를 넘긴다 |
 | SOP 에이전트 노드의 SOP LLM 어댑터 | chat. 연산마다 한 행이다. 분류 · 값 추출 · 판정은 판단용 설정(`llmConfigId`), 응답 작성은 응답 작성용 설정(`replyLlmConfigId`, 비면 판단용)으로 부른다. `timeoutMs` 와 `disableInnerRetry` 를 쓰고 어댑터의 재시도도 한 행씩 남는다([LLM 연산 「사용량 기록」](../CLE-SOP/CLE-SOP-TURN-LLM.md#사용량-기록)) | 채운다. 첫 턴과 재개 턴 모두 매 턴 받은 턴 맥락의 `workflowId` · `executionId` · `nodeExecutionId` 를 쓴다. 크래시 재구동으로 노드 실행 행이 바뀌면 그 뒤 호출은 새 행 ID 로 남는다([SOP 에이전트 노드 — 실행 「사용량 기록」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#사용량-기록)) |
 | `WorkflowAssistantStreamService`(`workflow-assistant-stream.service.ts`) | chatStream | `workflow_id` 만 채운다(`{ workflowId: session.workflowId }`). 사용량은 어시스턴트 메시지 행(`AssistantTurnPersistenceService.persistAssistantTurn` → `appendMessage.usage`)과 사용량 로그 양쪽에 쌓인다 |
-| `GraphExtractionService`(그래프 추출, `knowledge-base/graph/graph-extraction.service.ts`) | chat | 사용량 귀속을 넘기지 않아 모두 NULL. `timeoutMs` 와 `disableInnerRetry` 를 쓴다(바깥 `retryWithBackoff` 가 재시도를 맡는다) |
-| `RerankService` LLM 그레이딩(`cross_encoder_llm` 에스컬레이션, `knowledge-base/search/rerank.service.ts`) | chat | 사용량 귀속을 넘기지 않아 모두 NULL |
-| 에이전트 메모리 추출 processor(BullMQ, `agent-memory/queues/agent-memory-extraction.processor.ts`) | chat | 사용량 귀속을 넘기지 않아 모두 NULL |
+| `GraphExtractionService`(그래프 추출, `knowledge-base/graph/graph-extraction.service.ts`) | chat | 모두 NULL. `timeoutMs` 와 `disableInnerRetry` 를 쓴다(바깥 `retryWithBackoff` 가 재시도를 맡는다) |
+| `RerankService` LLM 그레이딩(`cross_encoder_llm` 에스컬레이션, `knowledge-base/search/rerank.service.ts`) | chat | 모두 NULL |
+| 에이전트 메모리 추출 processor(BullMQ, `agent-memory/queues/agent-memory-extraction.processor.ts`) | chat | 모두 NULL |
 | 보강함의 다시 분류([SOP 보강함](../CLE-SOP/CLE-SOP-INBOX.md#다시-분류)) | chat. SOP LLM 어댑터의 분류 연산만 부른다 | 모두 NULL. 원래 실행에 귀속하지 않는다 |
 | [시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md#모델과-임베딩) | chat. SOP LLM 어댑터의 연산을 모두 부른다 | 모두 NULL |
+| [작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md#모델) | chat | 모두 NULL. 토큰 합계는 작성 실행 행에도 적는다 |
 
 임베딩 계열(사용량 미적재):
 
@@ -210,14 +211,13 @@ Chat 계열(사용량 적재):
 ### 사용량 귀속 현황
 
 - 노드에서 나온 호출(AI 에이전트와 그 롤링 요약 압축, 텍스트 분류기, 정보 추출기, SOP 에이전트)은 `workflow_id`·`execution_id`·`node_execution_id` 를 채운다. 멀티턴 노드는 첫 턴과 재개 턴 모두 채운다. ID 를 어디서 읽는지는 위 표에 있다.
-- 남은 NULL 은 두 종류다. (a) 워크플로우 밖 호출이라 노드 컨텍스트가 처음부터 없는 `GraphExtractionService`·에이전트 메모리 추출 processor·보강함의 다시 분류·시나리오 테스트는 의도한 누락이다. (b) 노드 실행 중이지만 사용량 귀속을 아직 배선하지 않은 `RerankService` LLM 그레이딩은 나중에 배선할 여지가 있다.
+- 남은 NULL 은 두 종류다. (a) 워크플로우 밖 호출이라 노드 컨텍스트가 처음부터 없는 `GraphExtractionService`·에이전트 메모리 추출 processor·보강함의 다시 분류·시나리오 테스트·작성 어시스턴트는 의도한 누락이다. (b) 노드 실행 중이지만 사용량 귀속을 아직 배선하지 않은 `RerankService` LLM 그레이딩은 나중에 배선할 여지가 있다.
 
 ## 비용 계산
 
 - `LlmUsageLogService.record` 가 프로바이더 응답의 토큰 수를 받아 `pricing.ts` 의 `calculateCostUsd(provider, model, promptTokens, completionTokens)` 로 `cost_usd` 를 계산한다.
 - 단가표 키는 `provider:model`(소문자 정규화)이고 값은 `(promptPer1k, completionPer1k)`(1K 토큰당 USD)다.
 - 단가표에 없는 모델은 `cost_usd = NULL` 이다. 통계 집계(`SUM(cost_usd)`)에서 NULL 은 자연히 빠질 뿐이고 따로 unknown 분류를 두지 않는다.
-- `thinking_tokens`(OpenAI reasoning, Gemini 2.5 등)는 V018 에서 더한 별도 컬럼으로 저장만 한다. `calculateCostUsd` 는 prompt·completion 토큰만 받으므로 비용에 넣지 않는다.
 
 ## 사용량을 읽는 쪽
 
@@ -242,7 +242,7 @@ Chat 계열(사용량 적재):
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-approval.service.ts` (절차집 승인의 임베딩 호출. 사용량을 적재하지 않는다)
 - `codebase/backend/src/modules/sop/llm/sop-llm.adapter.ts` (SOP LLM 어댑터. 연산마다 턴 맥락의 세 ID 로 사용량을 남긴다)
 - `codebase/backend/src/modules/sop/node/sop-embedding.adapter.ts` · `codebase/backend/src/modules/sop/tool/sop-query-embedder.ts` (SOP 고객 메시지 · 안내 문서 검색어 임베딩. 사용량을 적재하지 않는다)
-- 보강함과 시나리오 테스트의 호출은 [SOP 보강함](../CLE-SOP/CLE-SOP-INBOX.md#구현-위치) · [SOP 시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md#구현-위치)에 적는다
+- 보강함 · 시나리오 테스트 · 작성 어시스턴트의 호출은 [SOP 보강함](../CLE-SOP/CLE-SOP-INBOX.md#구현-위치) · [SOP 시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md#구현-위치) · [SOP 작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md#구현-위치)에 적는다
 
 ## Rationale
 

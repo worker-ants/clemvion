@@ -2,19 +2,19 @@
 id: "CLE-API-CONV-RESP"
 title: "HTTP API 규약 — 응답 형식과 상태 코드"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-CONV"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-CONV"]
 area: "CLE-API"
-content_hash: "9581eda924695cff00ce8dd309992b8534899ccef9453bda5b77a7de17707e51"
-read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+content_hash: "1b50f9a7fc73ccc8d7e1c8a915fcaade6102cdd421678e6d2c5d5bf5d81795ed"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "0472160ccd6ed91904dcccaba32d6ee90d082dded5a6bcbfd7d5f55cf2d9d1f1"
-etag: "sha256-83413a3fc5517103973b7ec40c9d7c9ed008f01e3c883d989f9c1813547e5803"
+mirror_sha256: "551ffff5912e3099ced0ce9d8ff58647e84576f3f9f2e05681074d8cca6314f0"
+etag: "sha256-45a3860c6179690b24d402cd6772255675273b243e975249f116290f070b9767"
 ---
 ## 개요
 
@@ -92,7 +92,7 @@ HTTP 에러 응답은 에러 응답 봉투(error envelope) `{ "error": { "code",
 - 클라이언트는 두 표현을 모두 안전하게 다뤄야 한다. optional chaining(`a?.b`)은 `undefined` 와 `null` 을 함께 건너뛰므로 대개 가드 하나로 충분하다.
 - **소급 적용하지 않는다.** 표현 선택과 DTO 선언 형태 모두 앞으로 도입하거나 바꾸는 필드에 적용한다. 이미 문서화된 키 생략 필드(`mcpDiagnostics`, Cafe24 `status`·`requiresCafe24Approval`, 채팅 채널 `details.statusCode` 등)는 기준 (b)를 충족하는 것으로 보고 사유 문구를 소급해 요구하지 않는다.
 
-이 절은 새로 만든 규칙이 아니라 이미 쓰던 관행을 문서로 옮긴 것이다. 기존 선례는 아래와 같다.
+기존 선례는 아래와 같다.
 
 | 표현 | 선례 |
 |------|------|
@@ -103,7 +103,7 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)의 `context.convers
 
 #### 검증 층: 이 규칙을 무엇이 강제하는가
 
-이 절은 선언과 실제가 같아야 한다고 정한다. 그런데 컨트롤러가 엔티티를 그대로 돌려주는 경로에서는 `tsc` 가 대조할 지점이 없다. 그 자리를 아래 검증자들이 나눠 맡는다. 이름이 비슷하니 어느 쪽인지 먼저 가려야 한다.
+컨트롤러가 엔티티를 그대로 돌려주는 경로에서는 `tsc` 가 선언과 실제를 대조할 지점이 없다. 그 자리를 아래 검증자들이 나눠 맡는다.
 
 | 검증자 | 무엇과 무엇을 대조하나 | 언제 | 못 보는 것 |
 |---|---|---|---|
@@ -114,7 +114,7 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)의 `context.convers
 
 - **개수를 세지 않는다.** 축이 늘 때마다 숫자가 낡는다. 문장은 나열을 가리키고 인벤토리는 위 표에 둔다.
 - **두 축이 서로 다른 규칙을 시행한다.** `response-contract.ts` 의 판정 중 required/nullable 축은 이 절을 시행하고 "스키마에 선언하지 않은 키가 응답에 있다" 축은 [OpenAPI 문서화](CLE-API-SWAGGER.md) 의 응답 DTO 위치 절(엔티티를 그대로 노출하지 않는다)을 시행한다. 그래서 그 검증자는 두 문서의 구현 위치에 모두 등재한다. 한쪽에만 등재하면 다른 축의 변경이 재검토를 부르지 못한다.
-- 판정 규칙의 상세 표는 코드 JSDoc 이 단일 기준이다. 여기에 옮겨 적으면 어긋날 원천이 하나 더 생길 뿐이다.
+- 판정 규칙의 상세 표는 코드 JSDoc 이 단일 기준이다.
 - `swagger-probe.ts` 는 스키마 생성 자체를 맡으므로 이 절과 무관한 이유로도 바뀔 수 있다. 그 변경이 이 문서를 재검토 대상으로 만드는 것은 의도한 과포함이다(판정 근거가 바뀌기 때문이다).
 
 ### 5.6 파일 내려받기 응답
@@ -172,11 +172,11 @@ Background 노드 본문의 노드 실행(NodeExecution) 목록처럼 대량으�
 | 항목 | 규칙 |
 |------|------|
 | 형식 | `multipart/form-data` (필드명 `file`) |
-| 최대 크기 | 엔드포인트마다 다르다. 지식 저장소 문서 50MB, 아바타 2MB (각 `FileInterceptor` 의 `limits.fileSize`) |
-| 허용 타입 | 엔드포인트마다 제한한다. 지식 저장소 문서는 PDF·Markdown·텍스트 등, 아바타는 `png`·`jpg`·`jpeg`·`webp`·`gif`(SVG 제외) |
-| 응답 | 엔드포인트마다 다르다. 지식 저장소 문서는 올린 파일 메타데이터(id, status 등), 아바타는 `PATCH /users/me` 와 같은 프로필 응답([내 프로필](../CLE-ACCT/CLE-ACCT-PROFILE.md)) |
+| 최대 크기 | 엔드포인트마다 다르다. 지식 저장소 문서 50MB, 아바타 2MB, 작성 실행의 규정 문서 5MB (각 `FileInterceptor` 의 `limits.fileSize`) |
+| 허용 타입 | 엔드포인트마다 제한한다. 지식 저장소 문서는 PDF·Markdown·텍스트 등, 아바타는 `png`·`jpg`·`jpeg`·`webp`·`gif`(SVG 제외), 규정 문서는 `md`·`txt`·`pdf` |
+| 응답 | 엔드포인트마다 다르다. 지식 저장소 문서는 올린 파일 메타데이터(id, status 등), 아바타는 `PATCH /users/me` 와 같은 프로필 응답([내 프로필](../CLE-ACCT/CLE-ACCT-PROFILE.md)), 규정 문서는 `202` 와 작성 실행 |
 
-파일 업로드 엔드포인트는 지식 저장소 문서 업로드(`POST /api/knowledge-bases/:id/documents`)와 아바타 업로드(`POST /api/users/me/avatar`, [내 프로필](../CLE-ACCT/CLE-ACCT-PROFILE.md))다. 아바타는 `PATCH /api/users/me` 의 `avatarUrl` 로 외부 URL 을 넣는 경로도 함께 유지한다. 두 경로가 같은 컬럼을 쓴다.
+파일 업로드 엔드포인트는 지식 저장소 문서 업로드(`POST /api/knowledge-bases/:id/documents`), 아바타 업로드(`POST /api/users/me/avatar`, [내 프로필](../CLE-ACCT/CLE-ACCT-PROFILE.md)), [작성 실행](../CLE-SOP/CLE-SOP-AUTHOR.md#api) 요청(`POST /api/procedure-books/:id/authoring-runs`)이다. 작성 실행은 파일 대신 `text` 필드로 글을 받을 수 있다. 아바타는 `PATCH /api/users/me` 의 `avatarUrl` 로 외부 URL 을 넣는 경로도 함께 유지한다. 두 경로가 같은 컬럼을 쓴다.
 
 ## 구현 위치
 
@@ -187,7 +187,7 @@ Background 노드 본문의 노드 실행(NodeExecution) 목록처럼 대량으�
 - `codebase/backend/src/shared/testing/swagger-probe*.ts`
 - `codebase/backend/src/repo-guards/__tests__/user-entity-exposure*.ts`
 - `codebase/backend/src/shared/testing/user-secret-absence*.ts`
-- 대조군(negative fixture). 위 가드가 강제하는 위반 형태의 실례다. 없으면 술어가 죽어도 테스트가 통과한다(실제로 그 상태로 한 라운드를 지났다).
+- 대조군(negative fixture). 위 가드가 강제하는 위반 형태의 실례다. 없으면 술어가 죽어도 테스트가 통과한다.
   - `codebase/backend/src/repo-guards/__tests__/fixtures/dto/responses/optional-nullable*.ts`
   - `codebase/backend/src/repo-guards/__tests__/fixtures/user-eager-relation*.ts`
   - `codebase/backend/src/repo-guards/__tests__/fixtures/user-relation-load*.ts`

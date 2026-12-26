@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM-SERVICE"
 title: "LLM 클라이언트 — 서비스 계층과 모델 목록"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-LLM"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-LLM"]
 area: "CLE-AI"
-content_hash: "c2dbfc2e050197aa964b14e4024cec9bfa00613527e4e844d14e7911c381446e"
-read_as: "approved_fallback"
-task: "CLE-T-EYVHR7"
+content_hash: "e46c584c7e8f3442fff7eefdf07487d431cdbab392d7d7fc9801044aa1bf8778"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "b3d49ce1b33c49ce17948648844ccb840fcd2ef16ce5ba3bdf0f58660f4763a8"
-etag: "sha256-a6e1701a87d86a91caf9db8c1ded09912a69099938845e1746d04e111fae5a15"
+mirror_sha256: "ea4d0d396cc86607014f9829acc7f81fa1c4687db708a4d4beb3b6befb71bd84"
+etag: "sha256-4242ca30c232c49db7da949fdd1de3fafd492b55978e7c67e6c12219000453b3"
 ---
 ## 개요
 
@@ -88,7 +88,7 @@ class LlmService {
 - Chat 종류 설정만 읽는다.
 - 프로바이더 매핑은 그대로다. Anthropic 클라이언트는 채운 temperature 도 보내지 않는다([인터페이스와 프로바이더 매핑 「Anthropic」](CLE-AI-LLM-IFACE.md#anthropic)).
 
-옵션은 사용자가 모델 설정을 골라 쓰는 호출에서 켠다. 내부 호출은 필요한 값을 직접 정하므로 켜지 않는다([Rationale](#모델-설정-기본-파라미터는-호출-옵션을-켠-곳에만-채운다)). 예외로 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) 는 사용자가 고른 모델 설정을 쓰지만 켜지 않는다([SOP 턴 처리 — LLM 연산 「모델 설정 기본 파라미터를 채우지 않는다」](../CLE-SOP/CLE-SOP-TURN-LLM.md#모델-설정-기본-파라미터를-채우지-않는다)).
+옵션은 사용자가 모델 설정을 골라 쓰는 호출에서 켠다. 내부 호출은 필요한 값을 직접 정하므로 켜지 않는다([Rationale](#모델-설정-기본-파라미터는-호출-옵션을-켠-곳에만-채운다)). 예외로 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) 와 [SOP 작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md) 는 사용자가 고른 모델 설정을 쓰지만 켜지 않는다. 이유는 [SOP 턴 처리 — LLM 연산 「모델 설정 기본 파라미터를 채우지 않는다」](../CLE-SOP/CLE-SOP-TURN-LLM.md#모델-설정-기본-파라미터를-채우지-않는다)와 [SOP 작성 어시스턴트 「모델 설정의 기본 파라미터를 채우지 않는다」](../CLE-SOP/CLE-SOP-AUTHOR.md#모델-설정의-기본-파라미터를-채우지-않는다)에 있다.
 
 | 호출 | `applyModelDefaults` |
 |------|----------------------|
@@ -99,6 +99,7 @@ class LlmService {
 | 지식 저장소 검색의 LLM 채점 리랭킹([RAG 검색](../CLE-KB/CLE-KB-SEARCH.md)) | 켜지 않는다 |
 | 메모리 추출 · 롤링 요약([에이전트 메모리](CLE-AI-MEMORY.md)), 지식 저장소 그래프 추출 | 켜지 않는다 |
 | [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) 의 판단 · 응답 작성 chat([SOP 턴 처리 — LLM 연산](../CLE-SOP/CLE-SOP-TURN-LLM.md)) | 켜지 않는다 |
+| [SOP 작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md) 의 후보 뽑기 · 칸 채우기 chat | 켜지 않는다 |
 
 노드 디버그 기록 `meta.llmCalls[].requestPayload` 에는 채우기 전의 호출 값이 남는다. 채우기는 노드 핸들러가 아니라 `LlmService` 안에서 하기 때문이다.
 
@@ -203,6 +204,8 @@ AI 제품 요구사항 NF-AI-01 은 LLM 호출 타임아웃을 120초(스트리�
 알고 받아들인 영향도 있다. OpenAI · Google 은 max_tokens 를 보내지 않으면 모델 상한까지 출력한다. 이제 설정의 max_tokens(폼 기본값 4096)가 들어가므로 그보다 긴 출력은 잘릴 수 있다. 사람이 이 점을 알고 이 안을 골랐다. 긴 출력이 필요하면 노드의 Max Tokens 나 모델 설정의 값을 올린다.
 
 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) 는 사용자가 모델 설정을 고르는 노드지만 이 옵션을 켜지 않는다. 채운 값이 호출 기록에 남지 않아 기록으로 호출을 재현할 수 없고, 대화형 노드에 맞춘 `max_tokens` 가 판단 연산의 JSON 출력을 자를 수 있어서다. 2026-12-03 에 정했고 근거는 [SOP 턴 처리 — LLM 연산](../CLE-SOP/CLE-SOP-TURN-LLM.md#모델-설정-기본-파라미터를-채우지-않는다) 에 있다.
+
+[SOP 작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md) 도 같은 이유로 켜지 않는다. 2026-12-26 에 정했고 근거는 [그 문서의 Rationale](../CLE-SOP/CLE-SOP-AUTHOR.md#모델-설정의-기본-파라미터를-채우지-않는다) 에 있다.
 
 ### 없는 설정의 연결 테스트는 404 로 거절한다
 

@@ -2,19 +2,19 @@
 id: "CLE-PLAT-QUEUE"
 title: "비동기 큐와 Redis 키 목록"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT"
 ancestors: ["CLE-VISION", "CLE-PLAT"]
 area: "CLE-PLAT"
-content_hash: "4f71c9459f9bf0207355bdfc46b0f841847968c8712cf515b401d212a8514c95"
-read_as: "approved_fallback"
-task: "CLE-T-SQXE4V"
+content_hash: "d61379c4b706440af6e55bd66b9b380e0e496ee015715ac4d49bf437e3d53158"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "969359e0e73dddb4bc4034f28c44977a70c0ea6d59f878172889c010497d6039"
-etag: "sha256-ecf411fc488f7335c5fb2911ad9683e5e06ed59ce86611ddd08978a999060642"
+mirror_sha256: "d33c204707c9fc209d26e5c7d0539419e313e92e9a89ccdd7ff9fb8da0caba36"
+etag: "sha256-9af937e6d4052b85a223836a0160daa8356e94aadba4b97b4373a282a989b3c4"
 ---
 > 구현 상태: 구현됨 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -29,7 +29,7 @@ etag: "sha256-ecf411fc488f7335c5fb2911ad9683e5e06ed59ce86611ddd08978a999060642"
 
 ## BullMQ 큐 목록
 
-현재 등록된 BullMQ 큐는 21개다. "반복 작업" 은 BullMQ job scheduler(`upsertJobScheduler`)로 주기 실행하는 내부 작업이다. 사용자가 만드는 스케줄과 다르다.
+현재 등록된 BullMQ 큐는 22개다. "반복 작업" 은 BullMQ job scheduler(`upsertJobScheduler`)로 주기 실행하는 내부 작업이다. 사용자가 만드는 스케줄과 다르다.
 
 | 큐 | 등록 모듈 | 생산자 | 소비자 | 작업 단위 | 상세 |
 | --- | --- | --- | --- | --- | --- |
@@ -37,6 +37,7 @@ etag: "sha256-ecf411fc488f7335c5fb2911ad9683e5e06ed59ce86611ddd08978a999060642"
 | `execution-continuation` | `execution-engine.module.ts` | `ContinuationBusService.publish` (WebSocket 게이트웨이·REST 컨트롤러 경유) | `ContinuationExecutionProcessor` | 사용자 입력(폼·버튼·AI 메시지)으로 이어지는 재개 세그먼트. 재개 큐 | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) · [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) |
 | `background-execution` | `execution-engine.module.ts` | `ExecutionEngineService.scheduleBackgroundBody` | `BackgroundExecutionProcessor` | Background 노드의 본문 흐름 | [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) |
 | `sop-scenario-run` | `sop-scenarios.module.ts` | `SopScenarioRunService` (편집자가 절차집 화면에서 실행을 누를 때) | `SopScenarioRunProcessor` (동시 처리 2) | 시나리오 실행 1건. 시나리오를 차례로 돌린다. 재시도하지 않는다 | [SOP 시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md#시나리오-실행) |
+| `sop-authoring-run` | `sop-authoring.module.ts` | `SopAuthoringRunService` (편집자가 규정 문서로 제안을 요청할 때) | `SopAuthoringRunProcessor` (동시 처리 2) | 작성 실행 1건. 재시도하지 않는다 | [SOP 작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md#작성-실행) |
 | `document-embedding` | `knowledge-base.module.ts` | 지식 저장소 문서 업로드·재임베딩 API·실패 문서 재시도·부팅 시 처리 중 문서 회수 | `DocumentEmbeddingProcessor` (동시 처리 3) | 문서 1건 임베딩 | [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md). 생산자·소비자·payload 는 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) |
 | `graph-extraction` | `knowledge-base.module.ts` | 임베딩 완료 hook·재추출 API·실패 문서 재시도·부팅 시 처리 중 문서 회수 | `GraphExtractionProcessor` (동시 처리 2) | 문서 1건의 엔티티·관계 추출 | [Graph RAG](../CLE-KB/CLE-KB-GRAPH.md). 생산자·소비자·payload 는 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) |
 | `agent-memory-extraction` | `agent-memory.module.ts` | `AgentMemoryService.scheduleExtraction`. AI 에이전트·정보 추출기 노드의 `memoryStrategy: 'persistent'` 가 대화 턴 경계에서 비동기로 넣는다. 핫 경로를 막지 않고, 넣기 실패는 흡수한다 | `AgentMemoryExtractionProcessor` (동시 처리 2) | 대화 턴 1건의 메모리 추출. jobId 를 `agent-memory:<workspaceId>:<scopeKey>` 로 고정해 같은 범위의 추출을 직렬화한다. 고정 jobId 는 `removeOnComplete: true` 와 짝으로 둔다. payload 는 상세 문서에 있다 | [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) |
@@ -55,7 +56,7 @@ etag: "sha256-ecf411fc488f7335c5fb2911ad9683e5e06ed59ce86611ddd08978a999060642"
 | `terminal-revoke-reconcile` | `external-interaction.module.ts` | `TerminalRevokeReconcilerService` (매분 반복 작업 `* * * * *`) | 같은 서비스 (`@Processor`, 동시 처리 1) | 종료된 실행에 남은 인터랙션 토큰을 훑어 폐기한다. 최소 1회 폐기를 보강한다(EIA-RL-06) | [External Interaction API](../CLE-IX/CLE-EIA.md) |
 | `webchat-idle-reaper` | `external-interaction.module.ts` | `WebChatIdleReaperService` (매분 반복 작업 `* * * * *`) | 같은 서비스 (`@Processor`, 동시 처리 1) | 웹채팅 위젯 유휴 실행 회수. 공개 웹훅(`auth_config_id IS NULL`)이 시작한 입력 대기 실행 가운데 실행 토큰 행이 하나 이상 있고 가장 늦은 `execution_token.exp_at` 뒤로 유예 시간(`WEBCHAT_IDLE_REAP_GRACE_MS`)이 지난 실행을 `cancelled`(`WEBCHAT_IDLE_TIMEOUT`)로 회수하고 토큰을 폐기한다. 토큰 행이 없는 실행은 대상이 아니다. 버려진 위젯 세션의 마지막 안전장치다(EIA-RL-07) | [External Interaction API](../CLE-IX/CLE-EIA.md) · [EIA 데이터와 흐름](../CLE-IX/CLE-EIA-DATA.md) |
 
-모니터링 레지스트리 `MONITORED_QUEUES` 는 이 표를 기준으로 삼는다. 현재 구현은 레지스트리에 `agent-memory-extraction` 이 빠져 있다([시스템 상태](../CLE-OBS/CLE-OBS-STATUS.md)). `notification-digest` 는 레지스트리의 시스템(`system`) 그룹에 동시 처리 1로 들어 있다.
+모니터링 레지스트리 `MONITORED_QUEUES` 는 이 표를 기준으로 삼는다. 현재 구현은 레지스트리에 `agent-memory-extraction` 이 빠져 있다([시스템 상태](../CLE-OBS/CLE-OBS-STATUS.md)).
 
 실행 엔진 큐(`execution-run` · `execution-continuation` · `background-execution`)의 재시도 · 작업 옵션과 DLQ 모니터링은 [실행 엔진 큐 옵션과 DLQ 모니터링](CLE-PLAT-QUEUE-ENGINE.md) 이 정한다.
 
@@ -103,7 +104,8 @@ etag: "sha256-ecf411fc488f7335c5fb2911ad9683e5e06ed59ce86611ddd08978a999060642"
 | `auth:webauthn-auth-challenge:<challenge>` | `modules/auth` | [가입과 로그인 — Passkey 로그인 인증과 counter 역행 「Passkey 인증 챌린지 기록」](../CLE-ACCT/CLE-ACCT-SIGNIN-PKAUTH.md#passkey-인증-챌린지-기록). 로그인 2단계 Passkey 인증 챌린지를 한 번만 쓰게 하는 기록이다 |
 | `auth:password-recheck-failures:<userId>` | `modules/auth` | [HTTP API 규약 — 요청 빈도 제한 「비밀번호 재확인 실패 한도」](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한). 사용자별 비밀번호 재확인 실패 카운터다 |
 | `throttle:hit:<key>` | `common/throttler` | [HTTP API 규약 — 요청 빈도 제한 「저장소」](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한). 요청 빈도 제한(`ThrottlerModule`)의 고정 창 요청 수다. TTL 은 그 한도의 창 길이(ttl)이고 창의 첫 요청에 건다. `<key>` 는 `@nestjs/throttler` 가드가 만든 SHA-256 hex 라 IP 와 사용자 id 원문이 없다. Redis 를 쓸 수 없으면 서버 인스턴스마다 메모리 저장소로 센다 |
-| `throttle:block:<key>` | `common/throttler` | [HTTP API 규약 — 요청 빈도 제한 「저장소」](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한). 한도를 넘은 키의 차단 표시다. 값은 차단할 때의 요청 수이고 TTL 은 차단 시간(blockDuration)이다. Redis 를 쓸 수 없으면 서버 인스턴스마다 메모리 저장소로 센다 |
+| `throttle:block:<key>` | `common/throttler` | 위와 같다. 한도를 넘은 키의 차단 표시다. 값은 차단할 때의 요청 수이고 TTL 은 차단 시간(blockDuration)이다 |
+| `sop:authoring-source:<runId>` | `modules/sop/authoring` | [SOP 작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md#작성-실행). 작성 실행이 읽을 때까지만 두는 규정 문서의 원문이다 |
 
 한 모듈이 접두를 여럿 쓴다. `external-interaction` 은 `iext:`·`interaction:`·`eia:` 를, `chat-channel` 은 긴 접두(`chat-channel:`·`chat-channel-lock:`)와 약어(`cc:`)를 함께 쓴다. `websocket` 은 `exec:seq`(이벤트 순번 키)와 `ws:sio`(adapter 채널 접두)를 함께 쓴다. `ws:sio` 는 라이브러리가 정하는 채널 이름의 접두라 예외로 둔다. 통일을 강제하지 않지만 모듈마다 접두가 더 늘지 않게 한다. 예외의 기준과 두 계열은 [Redis 키 명명 규약](../CLE-ENG/CLE-ENG-REDIS.md) 이 정한다.
 
@@ -148,13 +150,14 @@ BullMQ 내부 키(`bull:<queue>:*`)는 Redis 키지만 라이브러리가 이름
 - `codebase/backend/src/common/redis/**/*.ts`
 - `codebase/backend/src/common/throttler/redis-throttler.storage.ts` (`throttle:hit:<key>` · `throttle:block:<key>`)
 - `codebase/backend/src/modules/sop/scenarios/**/*.ts` (`sop-scenario-run` 큐)
+- `codebase/backend/src/modules/sop/authoring/**/*.ts` (`sop-authoring-run` 큐)
 - `codebase/backend/src/modules/system-status/system-status.constants.ts` (`MONITORED_QUEUES`)
 
 ## Rationale
 
 ### 큐와 Redis 키 목록을 한 문서에 둔 이유
 
-옛 문서 체계에서는 큐 목록이 데이터 흐름 개요 · 실행 엔진 문서 · Redis 키 규약 세 곳에 나뉘어 기준이 어긋났다. 이 문서는 전체 큐 목록을 한곳에 두어 목록을 하나로 모은다. 엔진 큐의 옵션은 하위 문서 [실행 엔진 큐 옵션과 DLQ 모니터링](CLE-PLAT-QUEUE-ENGINE.md) 이 정한다. Redis 키 목록도 여기로 모았다. 실행 엔진 키의 용도와 TTL 은 이 문서가, 다른 모듈 키의 상세는 각 소유 문서가 정한다.
+옛 문서 체계에서는 큐 목록이 데이터 흐름 개요 · 실행 엔진 문서 · Redis 키 규약 세 곳에 나뉘어 기준이 어긋났다. 이 문서는 전체 큐 목록을 한곳에 두어 목록을 하나로 모은다. Redis 키 목록도 여기로 모았다. 실행 엔진 키의 용도와 TTL 은 이 문서가, 다른 모듈 키의 상세는 각 소유 문서가 정한다.
 
 ### 작업 단위를 코드 동작 기준으로 적는 이유
 
