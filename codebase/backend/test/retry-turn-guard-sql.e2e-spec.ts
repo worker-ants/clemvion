@@ -29,7 +29,6 @@ import {
   ExecutionStatus,
 } from '../src/modules/executions/entities/execution.entity';
 import { AiTurnOrchestrator } from '../src/modules/execution-engine/ai-turn-orchestrator.service';
-import type { AwaitedChildResult } from '../src/modules/execution-engine/awaited-child';
 import { ButtonInteractionService } from '../src/modules/execution-engine/button-interaction.service';
 import { ForEachExecutor } from '../src/modules/execution-engine/containers/foreach-executor';
 import { LoopExecutor } from '../src/modules/execution-engine/containers/loop-executor';
@@ -68,6 +67,7 @@ import { NodeEventType } from '../src/modules/websocket/websocket-events.types';
 import { Workflow } from '../src/modules/workflows/entities/workflow.entity';
 import { EngineErrorCode } from '../src/nodes/core/error-codes';
 import { NodeHandlerRegistry } from '../src/nodes/core/node-handler.registry';
+import type { AwaitedChildResult } from '../src/nodes/core/workflow-executor.interface';
 import { PARK_RELEASED } from '../src/shared/execution-resume/process-turn-result';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
@@ -1129,6 +1129,7 @@ describe('마지막 턴 재시도 · 종결 가드의 조건부 UPDATE (실제 P
         executionId: result.executionId,
         status: ExecutionStatus.CANCELLED,
         output: null,
+        callerStopped: false,
       });
       const row = await readExecution(result.executionId);
       expect(row.status).toBe(ExecutionStatus.CANCELLED);
