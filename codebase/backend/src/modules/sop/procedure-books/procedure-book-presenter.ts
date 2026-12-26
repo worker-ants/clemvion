@@ -3,6 +3,7 @@ import type { ProcedureBookVersion } from './entities/procedure-book-version.ent
 import type {
   ProcedureBookDetailDto,
   ProcedureBookLatestVersionDto,
+  ProcedureBookSharedTemplateOriginDto,
   ProcedureBookSummaryDto,
   ProcedureBookUserRefDto,
 } from './dto/responses/procedure-book-response.dto';
@@ -79,6 +80,9 @@ export interface ProcedureBookUsageRow {
 
 export type UserNames = ReadonlyMap<string, string>;
 
+/** 공유 템플릿 ID 와 지금 게시 버전. 지금 워크스페이스가 쓸 수 있는 템플릿만 있다. */
+export type CurrentPublishVersions = ReadonlyMap<string, number>;
+
 export function userRef(id: string, names: UserNames): ProcedureBookUserRefDto {
   // 사용자 FK 는 NO ACTION 이라 행이 남아 있다. 그래도 이름을 못 찾으면 빈 이름으로 둔다(응답 모양을 지킨다).
   return { id, name: names.get(id) ?? '' };
@@ -118,17 +122,45 @@ export function toLatestVersionDto(
   };
 }
 
+/**
+ * 만들 때 쓴 공유 템플릿. 이름과 게시 버전은 만들 때의 값이다. 게시를 거뒀거나 공유가 끊겼으면 지금 게시 버전만 `null` 이다.
+ * 근거: NERV `CLE-SOP-TEMPLATE` REQ-SOPTEMPLATE-011.
+ */
+export function toSharedTemplateOriginDto(
+  book: Pick<
+    ProcedureBook,
+    'sharedTemplateId' | 'sharedTemplateName' | 'sharedTemplatePublishVersion'
+  >,
+  publishVersions: CurrentPublishVersions,
+): ProcedureBookSharedTemplateOriginDto | null {
+  const { sharedTemplateId, sharedTemplateName, sharedTemplatePublishVersion } =
+    book;
+  if (sharedTemplateName === null || sharedTemplatePublishVersion === null) {
+    return null;
+  }
+  return {
+    name: sharedTemplateName,
+    publishVersion: sharedTemplatePublishVersion,
+    currentPublishVersion:
+      sharedTemplateId === null
+        ? null
+        : (publishVersions.get(sharedTemplateId) ?? null),
+  };
+}
+
 export function toSummaryDto(
   book: ProcedureBook,
   latest: LatestVersionRow | undefined,
   names: UserNames,
   current: CurrentEmbeddingConfig | null,
+  publishVersions: CurrentPublishVersions,
 ): ProcedureBookSummaryDto {
   return {
     id: book.id,
     name: book.name,
     description: book.description,
     templateKey: book.templateKey,
+    sharedTemplate: toSharedTemplateOriginDto(book, publishVersions),
     latestVersion: latest ? toLatestVersionDto(latest, names, current) : null,
     // 승인 버전이 없으면 견줄 대상이 없어 false 다. 승인한 뒤 초안이 바뀌었는지만 알린다.
     hasUnapprovedChanges: latest
@@ -145,9 +177,10 @@ export function toDetailDto(
   latest: LatestVersionRow | undefined,
   names: UserNames,
   current: CurrentEmbeddingConfig | null,
+  publishVersions: CurrentPublishVersions,
 ): ProcedureBookDetailDto {
   return {
-    ...toSummaryDto(book, latest, names, current),
+    ...toSummaryDto(book, latest, names, current, publishVersions),
     draft: {
       definition: book.draft,
       revision: book.draftRevision,

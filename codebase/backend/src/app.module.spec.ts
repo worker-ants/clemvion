@@ -52,6 +52,8 @@ import { AgentMemory } from './modules/agent-memory/entities/agent-memory.entity
 import { WorkflowTestDataset } from './modules/workflow-test-datasets/entities/workflow-test-dataset.entity';
 import { ProcedureBook } from './modules/sop/procedure-books/entities/procedure-book.entity';
 import { ProcedureBookVersion } from './modules/sop/procedure-books/entities/procedure-book-version.entity';
+import { ProcedureBookSharedTemplate } from './modules/sop/shared-templates/entities/procedure-book-shared-template.entity';
+import { ProcedureBookSharedTemplateTarget } from './modules/sop/shared-templates/entities/procedure-book-shared-template-target.entity';
 import { SopApprovalRequest } from './modules/sop/approval/sop-approval-request.entity';
 import { SopAuthoringRun } from './modules/sop/authoring/sop-authoring-run.entity';
 import { SopInboxItem } from './modules/sop/inbox/sop-inbox-item.entity';
@@ -106,6 +108,8 @@ const REQUIRED_ENTITIES = [
   WorkflowTestDataset,
   ProcedureBook,
   ProcedureBookVersion,
+  ProcedureBookSharedTemplate,
+  ProcedureBookSharedTemplateTarget,
   SopToolLedgerEntry,
   SopTraceEventEntry,
   SopInboxItem,

@@ -80,6 +80,13 @@ const SNAPSHOT_REASON =
  */
 const REFERENCE_FIELD_CATALOG: Readonly<Record<string, Classification>> = {
   // ── 검사한다 ──
+  // 게시(`PublishProcedureBookDto`)가 이 DTO 를 상속해서 두 자리에서 검사한다.
+  'ChangeSharedTemplateTargetsDto.addWorkspaceIds': {
+    checkedAt: [
+      'modules/sop/procedure-books/procedure-book-publish.service.ts#publish',
+      'modules/sop/shared-templates/shared-procedure-book-templates.service.ts#changeTargets',
+    ],
+  },
   'CreateAlertRuleDto.procedureBookId': {
     checkedAt: ['modules/alerts/alerts.service.ts#create'],
   },
@@ -122,6 +129,11 @@ const REFERENCE_FIELD_CATALOG: Readonly<Record<string, Classification>> = {
   },
   'CreateNodeDto.toolOwnerId': {
     checkedAt: ['modules/nodes/nodes.service.ts#create'],
+  },
+  'CreateProcedureBookDto.sharedTemplateId': {
+    checkedAt: [
+      'modules/sop/procedure-books/procedure-books.service.ts#create',
+    ],
   },
   'CreateScheduleDto.workflowId': {
     checkedAt: ['modules/schedules/schedules.service.ts#create'],
@@ -214,6 +226,10 @@ const REFERENCE_FIELD_CATALOG: Readonly<Record<string, Classification>> = {
   'AssistantWorkflowNodeDto.toolOwnerId': { outOfScope: SNAPSHOT_REASON },
   'Cafe24PrecheckQueryDto.mallId': {
     outOfScope: '외부 시스템(Cafe24 쇼핑몰) id 다',
+  },
+  'ChangeSharedTemplateTargetsDto.removeWorkspaceIds': {
+    outOfScope:
+      '저장하지 않는다. 지금 워크스페이스가 게시한 템플릿의 공유 대상 행만 골라 지운다',
   },
   'ChatChannelBotIdentityDto.botId': {
     outOfScope: '외부 시스템(메신저 봇) id 다',

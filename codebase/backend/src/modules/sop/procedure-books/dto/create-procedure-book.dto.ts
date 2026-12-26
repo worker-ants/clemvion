@@ -3,6 +3,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   Validate,
   type ValidationArguments,
@@ -28,11 +29,24 @@ class FilesWithoutTemplateKeyConstraint implements ValidatorConstraintInterface 
   }
 }
 
-// 근거: NERV `CLE-SOP-BOOK-UI` 「요청」, `CLE-SOP-BOOK` REQ-SOPBOOK-001.
+/** `sharedTemplateId` 에 거는 검사. 초안을 채우는 다른 방법과 함께 주면 실패한다. */
+@ValidatorConstraint({ name: 'sharedTemplateIdAlone', async: false })
+class SharedTemplateIdAloneConstraint implements ValidatorConstraintInterface {
+  validate(_value: unknown, args: ValidationArguments): boolean {
+    const dto = args.object as CreateProcedureBookDto;
+    return dto.templateKey === undefined && dto.files === undefined;
+  }
+
+  defaultMessage(): string {
+    return 'sharedTemplateId cannot be given together with templateKey or files';
+  }
+}
+
+// 근거: NERV `CLE-SOP-BOOK-UI` 「요청」, `CLE-SOP-BOOK` REQ-SOPBOOK-001, `CLE-SOP-TEMPLATE` 「API」.
 /**
  * 절차집 만들기 요청.
  *
- * `templateKey` 와 `files` 는 함께 줄 수 없다. 둘 다 없으면 빈 정의로 만든다.
+ * `templateKey` · `files` · `sharedTemplateId` 는 하나만 줄 수 있다. 모두 없으면 빈 정의로 만든다.
  */
 export class CreateProcedureBookDto {
   @ApiProperty({ example: 'CS 절차', minLength: 1, maxLength: 100 })
@@ -72,4 +86,14 @@ export class CreateProcedureBookDto {
   @Validate(FilesWithoutTemplateKeyConstraint)
   @ProcedureBookFiles()
   files?: ProcedureBookFileDto[];
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      '공유 템플릿 UUID. 지금 게시 버전의 정의로 초안을 채운다. templateKey 나 files 와 함께 줄 수 없다',
+  })
+  @IsOptionalNonNull()
+  @Validate(SharedTemplateIdAloneConstraint)
+  @IsUUID()
+  sharedTemplateId?: string;
 }
