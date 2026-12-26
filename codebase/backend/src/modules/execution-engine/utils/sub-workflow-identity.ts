@@ -45,10 +45,14 @@ export function subWorkflowChildInput(input: unknown): unknown {
  * 노드 핸들러는 `triggerData` 를 읽지 않으므로 고객 식별이 필요하면 {@link visibleTriggerIdentityOf} 를 쓴다.
  *
  * 서브 워크플로우 깊이(`recursionDepth` 1 이상)에서는 `identity` 를 뺀 사본을 돌려준다. 동기 호출은 부모 실행의
- * context 를 같이 쓰므로 `triggerData` 에 부모의 검증 결과가 남아 있다. 엔진은 동기 호출 동안(`executeInline`), 중첩
- * 재개의 서브 워크플로우 frame 마다, 마지막 턴 재시도의 재개 상태를 짜기 전부터(`RetryTurnService`), 별도 자식 실행
- * 내내 `recursionDepth` 를 1 이상으로 둔다. 그래서 이 깊이로 가르면 네 경로가 같은 규칙을 따른다. 최상위 실행(깊이 0)은
- * 받은 값 그대로다. 받은 값은 바꾸지 않는다.
+ * context 를 같이 쓰므로 `triggerData` 에 부모의 검증 결과가 남아 있다. 최상위 실행(깊이 0)은 받은 값 그대로다. 받은
+ * 값은 바꾸지 않는다.
+ *
+ * 서브 워크플로우 안의 노드가 이 함수를 부르기 전에 엔진이 깊이를 올려 두는 곳:
+ * - 동기 호출: `executeInline`
+ * - 대기 뒤 재개: `driveCalledFrames`
+ * - 마지막 턴 재시도: `RetryTurnService` 가 재개 상태를 짜기 전에
+ * - 비동기 호출: 자식 실행의 `Execution.recursionDepth`
  */
 export function triggerDataOf(
   context: Pick<ExecutionContext, 'triggerData' | 'recursionDepth'>,

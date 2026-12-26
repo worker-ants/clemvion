@@ -26,7 +26,8 @@ const isWorkflowCall = ({ node }: NodeRow) => node.type === NODE_TYPES.WORKFLOW;
  *
  * 맨 바깥 그래프로 보는 것은 부모 사슬에 Workflow 노드가 없고 노드가 실행의 워크플로우에 있을 때다. 부모가 Parallel ·
  * Background 노드인 행도 여기 든다. 재귀 호출이면 서브 워크플로우 안의 노드도 실행의 워크플로우에 있으므로 노드의
- * 워크플로우만으로 판정하지 않는다.
+ * 워크플로우만으로 판정하지 않는다. 같은 이유로 사슬이 끊겼으면 거절한다. 끊긴 위에 호출 노드가 있었을 수 있고, 맨 바깥
+ * 노드로 보면 바깥 실행의 고객 식별이 보인다(REQ-SUBWF-032).
  *
  * 그 밖에는 사슬이 모두 컨테이너 밖의 Workflow 노드여야 이어 갈 수 있다. 컨테이너 회차나 병렬 분기 한가운데로는 다시
  * 들어갈 수 없다. 그 자리의 노드는 입력을 기다리지 못해 `_retryState` 가 남지 않으므로
@@ -39,7 +40,7 @@ export function resolveCallPath(
 ): NodeRow[] | null {
   const callPath = parents.filter(isWorkflowCall);
   if (callPath.length === 0) {
-    return node.workflowId === execution.workflowId ? [] : null;
+    return complete && node.workflowId === execution.workflowId ? [] : null;
   }
   const startsInTopGraph = callPath[0].node.workflowId === execution.workflowId;
   const onlyPlainCalls =

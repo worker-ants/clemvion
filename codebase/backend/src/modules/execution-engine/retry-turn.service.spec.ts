@@ -543,6 +543,22 @@ describe('RetryTurnService', () => {
       } as Record<string, unknown>;
     }
 
+    /** 부모 행이 있는 맨 바깥 그래프의 새 행. 부모까지 읽는 단계에 닿는 시험은 부모 행도 돌려줘야 한다. */
+    function installSpawnedRowWithParent() {
+      const row = makeSpawnedRow({ parentNodeExecutionId: 'ne-parent' });
+      const parent = {
+        id: 'ne-parent',
+        executionId: EXEC,
+        nodeId: 'n-parent',
+        parentNodeExecutionId: null,
+      };
+      mockNodeExecutionRepo.findOneBy.mockImplementation(
+        ({ id }: { id: string }) =>
+          Promise.resolve(id === parent.id ? parent : row),
+      );
+      return row;
+    }
+
     function expectGraphNotDriven() {
       expect(mockDriver.rehydrateContext).not.toHaveBeenCalled();
       expect(mockAiTurnOrchestrator.processAiResumeTurn).not.toHaveBeenCalled();
@@ -812,8 +828,7 @@ describe('RetryTurnService', () => {
     // CLE-T-T9HZX7 — 같은 실행의 형제 재시도(서로 다른 노드 실행 행)는 배달 claim 이
     // 행마다 따로라 둘 다 통과한다. 실행 행의 조건부 UPDATE 가 하나만 들여보낸다.
     it('(h) 실행 단위 claim 은 failed · finished_at 있음을 조건으로 옛 실패 필드를 DB 에서 비운다', async () => {
-      const row = makeSpawnedRow({ parentNodeExecutionId: 'ne-parent' });
-      mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
+      installSpawnedRowWithParent();
       mockExecutionRepo.findOneBy.mockResolvedValue({
         id: EXEC,
         workflowId: 'wf-1',
@@ -842,8 +857,7 @@ describe('RetryTurnService', () => {
     });
 
     it('(i) 실행 단위 claim 에 지면(0행) 새 행을 failed 로 마감하고 node.failed 를 낸다', async () => {
-      const row = makeSpawnedRow({ parentNodeExecutionId: 'ne-parent' });
-      mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
+      const row = installSpawnedRowWithParent();
       const execution = {
         id: EXEC,
         workflowId: 'wf-1',
@@ -945,7 +959,7 @@ describe('RetryTurnService', () => {
       let execution: Record<string, unknown>;
 
       beforeEach(() => {
-        row = makeSpawnedRow({ parentNodeExecutionId: 'ne-parent' });
+        row = installSpawnedRowWithParent();
         execution = {
           id: EXEC,
           workflowId: 'wf-1',
@@ -954,7 +968,6 @@ describe('RetryTurnService', () => {
           finishedAt: new Date(Date.now() - 5_000),
           error: { message: '앞선 실패' },
         };
-        mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
         mockExecutionRepo.findOneBy.mockResolvedValue(execution);
         mockNodeRepo.findOneBy.mockResolvedValue({
           id: NODE_ID,
@@ -1469,6 +1482,13 @@ describe('RetryTurnService', () => {
           () => (callRow!.parentNodeExecutionId = CALL_ROW),
         ],
         ['재시도할 노드의 부모 행이 없으면', () => (callRow = null)],
+        [
+          '재귀 호출이라 노드가 실행의 워크플로우에 있어도 부모 행이 없으면',
+          () => {
+            node.workflowId = 'wf-1';
+            callRow = null;
+          },
+        ],
         ['호출 노드의 정의가 없으면', () => (callNode = null)],
         [
           '호출 노드의 부모 행이 없으면',
