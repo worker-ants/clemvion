@@ -196,7 +196,7 @@ describe("표시 노드 결과 — 라이브", () => {
     expect(shown(result.current.state.messages)).toEqual(expected);
   });
 
-  it("단일 턴 AI 에이전트의 답과 이어지는 템플릿이 모두 제 순서로 남는다", async () => {
+  it("단일 턴 AI 에이전트의 답과 글이 다른 템플릿은 모두 제 순서로 남는다", async () => {
     const { emit, result } = await startLive();
     emit(waiting(SOP, [], 1));
     act(() => result.current.actions.submitMessage("배송이 언제 와요"));
@@ -226,6 +226,66 @@ describe("표시 노드 결과 — 라이브", () => {
       "user: 고마워요",
       "assistant: 또 물어보세요",
     ]);
+  });
+});
+
+/** 단일 턴 AI 에이전트의 답을 그대로 넣은 템플릿. 채팅 채널에도 답을 보이려고 두는 구성이다. */
+describe("답을 그대로 넣은 템플릿", () => {
+  const REPLY = "내일 도착해요";
+  const ANSWERED = [ASK, turn("ai_assistant", ANSWER, REPLY, 13)];
+  const once = ["user: 배송이 언제 와요", `assistant: ${REPLY}`];
+
+  it("먼저 온 템플릿은 다음 입력 대기에 같은 답이 실려 오면 답만 남긴다", async () => {
+    const { emit, result } = await startLive();
+    emit(waiting(SOP, [], 1));
+    act(() => result.current.actions.submitMessage("배송이 언제 와요"));
+    emit(userMessage(SOP, "배송이 언제 와요", 10), resumed(11), template(REPLY, 14));
+    expect(shown(result.current.state.messages)).toEqual(["user: 배송이 언제 와요", `assistant: [${REPLY}]`]);
+
+    emit(waiting(SOP, ANSWERED, 15));
+    expect(shown(result.current.state.messages)).toEqual(once);
+  });
+
+  it("새로고침 뒤 다시 온 템플릿도 그리지 않는다", async () => {
+    const { emit, result } = await reload({ nodeId: SOP, turns: ANSWERED });
+    await waitFor(() => expect(result.current.state.messages).toHaveLength(2));
+    emit(waiting(SOP, [], 1), userMessage(SOP, "배송이 언제 와요", 10), resumed(11), template(REPLY, 14));
+    expect(shown(result.current.state.messages)).toEqual(once);
+    emit(waiting(SOP, ANSWERED, 15));
+    expect(shown(result.current.state.messages)).toEqual(once);
+  });
+
+  it("고객이 다시 물어 같은 답이 또 나오면 물을 때마다 한 번씩 보인다", async () => {
+    const { emit, result } = await startLive();
+    emit(waiting(SOP, [], 1));
+    act(() => result.current.actions.submitMessage("배송이 언제 와요"));
+    emit(userMessage(SOP, "배송이 언제 와요", 10), resumed(11), template(REPLY, 14), waiting(SOP, ANSWERED, 15));
+    act(() => result.current.actions.submitMessage("언제 온다고요"));
+    emit(userMessage(SOP, "언제 온다고요", 20), resumed(21), template(REPLY, 24));
+    // 두 번째 답은 아직 스레드에 없다. 앞의 답은 다른 질문의 것이라 템플릿을 보인다.
+    expect(shown(result.current.state.messages)).toEqual([...once, "user: 언제 온다고요", `assistant: [${REPLY}]`]);
+
+    emit(waiting(SOP, [...ANSWERED, turn("ai_user", SOP, "언제 온다고요", 20), turn("ai_assistant", ANSWER, REPLY, 23)], 25));
+    expect(shown(result.current.state.messages)).toEqual([...once, "user: 언제 온다고요", `assistant: ${REPLY}`]);
+  });
+
+  it("접힌 채 받으면 읽지 않음 수가 한 번만 오른다", async () => {
+    const { emit, result } = await startLive();
+    emit(waiting(SOP, [], 1));
+    act(() => result.current.actions.submitMessage("배송이 언제 와요"));
+    act(() => result.current.actions.close());
+    emit(userMessage(SOP, "배송이 언제 와요", 10), resumed(11), template(REPLY, 14), waiting(SOP, ANSWERED, 15));
+    expect(result.current.state.unread).toBe(1);
+  });
+
+  it("이벤트로 먼저 온 답을 넣은 템플릿은 처음부터 그리지 않고 읽지 않음 수도 올리지 않는다", async () => {
+    const { emit, result } = await startLive();
+    emit(waiting(ANSWER, [], 1));
+    act(() => result.current.actions.submitMessage("배송이 언제 와요"));
+    act(() => result.current.actions.close());
+    emit(userMessage(ANSWER, "배송이 언제 와요", 10), aiMessage(ANSWER, REPLY, 12), resumed(13), template(REPLY, 14));
+    expect(shown(result.current.state.messages)).toEqual(once);
+    expect(result.current.state.unread).toBe(1);
   });
 });
 

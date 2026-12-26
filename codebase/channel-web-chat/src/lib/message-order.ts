@@ -9,6 +9,7 @@
 // 앞선 표시물을 서버 시각으로 가려낸다. 시각은 모두 서버가 적은 값이라 브라우저 시계와 견주지 않는다.
 
 import { stripUserInputMarkers, type DisplayMessage } from "./conversation";
+import { classifyPresentation, toTemplate } from "./presentation";
 
 /** 이벤트 한 건의 출처와 서버 시각. */
 export interface EventOrigin {
@@ -67,6 +68,28 @@ function hasUnknownOrder(messages: DisplayMessage[]): boolean {
   return messages.some((m) => isFromThread(m) && m.at === undefined);
 }
 
+const comparableText = (text: string) => stripUserInputMarkers(text).trim();
+
+/**
+ * 바로 앞 AI 답을 그대로 넣은 템플릿인지. `before` 는 템플릿이 들어갈 자리보다 앞선 메시지다.
+ *
+ * 채팅 채널은 단일 턴 AI 에이전트의 답을 보이지 않아 그 답을 템플릿에 넣어 보인다. 웹채팅에는 답이 스레드로도
+ * 오므로 둘 다 그리면 같은 말이 두 번 보인다. 답과 템플릿 사이의 다른 표시물은 건너뛰고, 고객 메시지가 있으면 앞의
+ * 답은 다른 질문의 것이라 그린다.
+ */
+function repeatsAnswer(display: DisplayMessage, before: DisplayMessage[]): boolean {
+  const [presentation, ...rest] = display.presentations ?? [];
+  if (rest.length > 0 || classifyPresentation(presentation) !== "template") return false;
+  const last = before.filter((m) => !m.displayOnly).at(-1);
+  return last?.role === "assistant" && comparableText(last.text) === comparableText(toTemplate(presentation).rendered);
+}
+
+/** `index` 자리에 넣는다. 바로 앞 답을 되풀이하는 템플릿이면 `messages` 를 그대로 돌려준다. */
+function insertAt(messages: DisplayMessage[], index: number, display: DisplayMessage): DisplayMessage[] {
+  const before = messages.slice(0, index);
+  return repeatsAnswer(display, before) ? messages : [...before, display, ...messages.slice(index)];
+}
+
 /**
  * 시각이 같거나 앞선 마지막 메시지 바로 뒤에 넣는다. 앞선 메시지가 없으면 맨 앞이다. 시각이 없는 표시물은 자리를
  * 정할 수 없어 뺀다.
@@ -75,11 +98,12 @@ function insertByTime(messages: DisplayMessage[], display: DisplayMessage): Disp
   const { at } = display;
   if (at === undefined) return messages;
   const index = messages.reduce((after, m, i) => (m.at !== undefined && m.at <= at ? i + 1 : after), 0);
-  return [...messages.slice(0, index), display, ...messages.slice(index)];
+  return insertAt(messages, index, display);
 }
 
 /**
- * 표시 노드 결과를 대화에 넣는다. 같은 이벤트가 다시 왔거나 순서를 알 수 없으면 `messages` 를 그대로 돌려준다.
+ * 표시 노드 결과를 대화에 넣는다. 같은 이벤트가 다시 왔거나 순서를 알 수 없거나 바로 앞 답을 되풀이하는 템플릿이면
+ * `messages` 를 그대로 돌려준다.
  *
  * 받은 메시지 가운데 가장 늦은 것이면 맨 끝에 붙인다. 시각이 없는 낙관적 말풍선도 그 앞에 둔다. 그보다 앞선
  * 시각이면 재전송된 것이라 제 순서에 끼운다.
@@ -88,7 +112,9 @@ export function addDisplayMessage(messages: DisplayMessage[], display: DisplayMe
   if (messages.some((m) => m.displayOnly && isSameEvent(m, display))) return messages;
   if (hasUnknownOrder(messages)) return messages;
   const newest = newestAt(messages);
-  if (display.at === undefined || newest === undefined || display.at >= newest) return [...messages, display];
+  if (display.at === undefined || newest === undefined || display.at >= newest) {
+    return insertAt(messages, messages.length, display);
+  }
   return insertByTime(messages, display);
 }
 

@@ -74,6 +74,54 @@ describe("mergeMessages — 표시물이 있는 화면과 스냅샷", () => {
   });
 });
 
+describe("바로 앞 답과 글이 같은 템플릿", () => {
+  const thread = [user("q1", 10), bot("답", 20)];
+  const template = (rendered: string, at: number, config: Record<string, unknown> = {}): DisplayMessage => ({
+    ...display(rendered, at),
+    presentations: [{ config, output: { rendered } }],
+  });
+  const table = (at: number): DisplayMessage => ({ ...display("표", at, "table"), presentations: [{ output: { rows: [] } }] });
+
+  it("넣을 때 그리지 않는다", () => {
+    expect(addDisplayMessage(thread, template("답", 21))).toBe(thread);
+    const later = [...thread, user("q2", 30)];
+    expect(addDisplayMessage(later, template("답", 21))).toBe(later);
+  });
+  it("스냅샷에 답이 들어오면 뺀다", () => {
+    expect(names(mergeMessages([user("q1", 10), template("답", 21)], thread))).toEqual(["q1", "답"]);
+  });
+  it.each(["text", "markdown", "html"])("출력 형식이 %s 여도 글로 견준다", (outputFormat) => {
+    expect(addDisplayMessage(thread, template("답", 21, { outputFormat }))).toBe(thread);
+  });
+  it("앞뒤 공백과 입력 표시는 빼고 견준다", () => {
+    expect(addDisplayMessage(thread, template("  답\n", 21))).toBe(thread);
+    const padded = [bot("답\n", 20)];
+    expect(addDisplayMessage(padded, template("답", 21))).toBe(padded);
+    expect(addDisplayMessage(thread, template("[user-input]답[/user-input]", 21))).toBe(thread);
+  });
+  it("사이에 있는 다른 표시물은 건너뛴다", () => {
+    const withTable = addDisplayMessage(thread, table(21));
+    expect(withTable).toHaveLength(3);
+    expect(addDisplayMessage(withTable, template("답", 22))).toBe(withTable);
+  });
+  it("글이 다르거나 사이에 고객 메시지가 있으면 그린다", () => {
+    expect(names(addDisplayMessage(thread, template("답이에요", 21)))).toEqual(["q1", "답", "[답이에요]"]);
+    expect(names(addDisplayMessage([...thread, user("q2", 30)], template("답", 31)))).toEqual(["q1", "답", "q2", "[답]"]);
+    expect(names(addDisplayMessage([...thread, optimistic("q2")], template("답", 31)))).toEqual(["q1", "답", "q2", "[답]"]);
+  });
+  it("답보다 앞서 온 템플릿과 고객 메시지를 따라 쓴 템플릿은 그린다", () => {
+    expect(names(addDisplayMessage(thread, template("답", 15)))).toEqual(["q1", "[답]", "답"]);
+    expect(names(addDisplayMessage([user("q1", 10)], template("q1", 11)))).toEqual(["q1", "[q1]"]);
+  });
+  it("템플릿이 아닌 표시물은 글이 없어 견주지 않는다", () => {
+    expect(addDisplayMessage([bot("", 20)], table(21))).toHaveLength(2);
+  });
+  it("다른 표시와 함께 온 템플릿은 나머지를 잃지 않도록 그대로 그린다", () => {
+    const both = { ...table(21), presentations: [...template("답", 21).presentations!, ...table(21).presentations!] };
+    expect(addDisplayMessage(thread, both)).toHaveLength(3);
+  });
+});
+
 describe("isAnswerShown — 다시 온 답", () => {
   const thread = [user("q1", 10), bot("a1", 20)];
   it("스레드의 마지막 항목보다 앞섰으면 이미 보인 답이다", () => {
