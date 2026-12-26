@@ -2,7 +2,8 @@ import { IntegrationError } from '../_base/integration-error.js';
 
 /**
  * 웹훅 통합(`service_type=webhook`)의 자격 증명 읽기([CLE-NODE-INT-COMMON-OPS-MSG] 「요청 만들기」). 발송과 연결 테스트가 함께
- * 써서 테스트를 통과한 값은 발송할 때도 걸리지 않는다. 문구에는 URL 과 헤더 값을 싣지 않는다.
+ * 써서 여기서 거르는 값은 두 곳에서 똑같이 걸린다. `Headers` 는 받고 `fetch` 가 거절하는 기본 헤더(제어 문자가 든 값,
+ * `Transfer-Encoding` 등)는 거르지 못해 보낼 때 실패한다. 문구에는 URL 과 헤더 값을 싣지 않는다.
  */
 
 const WEBHOOK_METHODS = new Set(['POST', 'PUT', 'PATCH']);

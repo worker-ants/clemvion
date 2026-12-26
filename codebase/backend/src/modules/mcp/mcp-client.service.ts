@@ -578,8 +578,9 @@ export class McpClientService {
         );
       }
       this.deleteHeaderCaseInsensitive(headers, 'authorization');
+      // 붙여 넣은 토큰의 끝에 남은 줄바꿈과 공백은 fetch 도 잘라 내고 보낸다.
       headers.Authorization = this.sanitizeHeaderValue(
-        `Bearer ${params.token}`,
+        `Bearer ${params.token.replace(/(?<![\t\n\r ])[\t\n\r ]+$/, '')}`,
       );
       return headers;
     }
@@ -624,7 +625,8 @@ export class McpClientService {
     if (typeof value !== 'string') {
       throw new McpInvalidHeaderError('Header value must be a string');
     }
-    // HTTP 요청에 실을 수 있는 글자는 탭과 Latin-1 의 인쇄 문자뿐이다. 그 밖의 글자는 보낼 때 fetch 가 값을 담은 문구로 거절한다.
+    // HTTP 요청에 실을 수 있는 글자는 탭, ASCII 인쇄 문자, `0x80`-`0xFF` 뿐이다. 그 밖의 글자는 보낼 때 fetch 가 값을 담은
+    // 문구로 거절한다.
     if (/[^\t\x20-\x7e\x80-\xff]/.test(value)) {
       throw new McpInvalidHeaderError(
         'Header value contains characters that cannot be sent',
@@ -675,18 +677,17 @@ class SessionImpl implements McpSession {
   ) {}
 
   listTools(params?: ListParams): Promise<ListToolsResult> {
-    return withReadLimit(undefined, (signal) =>
-      this.client.listTools(params, { signal }),
-    );
+    return this.limited((options) => this.client.listTools(params, options));
   }
 
   callTool(params: CallToolParams): Promise<CallToolResult> {
-    return withReadLimit(
-      undefined,
-      (signal) =>
-        this.client.callTool(params, undefined, {
-          signal,
-        }) as Promise<CallToolResult>,
+    return this.limited(
+      (options) =>
+        this.client.callTool(
+          params,
+          undefined,
+          options,
+        ) as Promise<CallToolResult>,
     );
   }
 
@@ -717,6 +718,13 @@ class SessionImpl implements McpSession {
     );
   }
 
+  /** 시한과 취소를 호출자가 맡는 요청. 읽기 한도만 건다. */
+  private limited<T>(
+    run: (options: { signal: AbortSignal }) => Promise<T>,
+  ): Promise<T> {
+    return withReadLimit(undefined, (signal) => run({ signal }));
+  }
+
   private async request<T>(
     label: string,
     { timeoutMs, signal }: McpRequestOptions,
@@ -738,27 +746,21 @@ class SessionImpl implements McpSession {
   }
 
   listResources(params?: ListParams): Promise<ListResourcesResult> {
-    return withReadLimit(undefined, (signal) =>
-      this.client.listResources(params, { signal }),
+    return this.limited((options) =>
+      this.client.listResources(params, options),
     );
   }
 
   readResource(params: { uri: string }): Promise<ReadResourceResult> {
-    return withReadLimit(undefined, (signal) =>
-      this.client.readResource(params, { signal }),
-    );
+    return this.limited((options) => this.client.readResource(params, options));
   }
 
   listPrompts(params?: ListParams): Promise<ListPromptsResult> {
-    return withReadLimit(undefined, (signal) =>
-      this.client.listPrompts(params, { signal }),
-    );
+    return this.limited((options) => this.client.listPrompts(params, options));
   }
 
   getPrompt(params: GetPromptParams): Promise<GetPromptResult> {
-    return withReadLimit(undefined, (signal) =>
-      this.client.getPrompt(params, { signal }),
-    );
+    return this.limited((options) => this.client.getPrompt(params, options));
   }
 
   async close(): Promise<void> {

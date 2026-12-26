@@ -161,16 +161,24 @@ describe("IntegrationDetailPage — 연결 테스트 결과", () => {
   it.each([
     [
       "웹훅은 받은 상태 코드와 확인하지 않은 것을 알린다",
+      "webhook",
       { success: true, message: "Reached", statusCode: 405 },
       "Reached the server (HTTP 405). The path and credentials were not checked.",
     ],
     [
-      "상태 코드가 없는 서비스는 성공만 알린다",
+      "상태 코드가 없는 결과는 성공만 알린다",
+      "webhook",
       { success: true, message: "Connection successful" },
       "Connection test passed",
     ],
-  ])("%s", async (_name, result, text) => {
-    getMock.mockResolvedValue(buildIntegration({ serviceType: "webhook" }));
+    [
+      "인증까지 본 다른 서비스는 상태 코드가 있어도 성공만 알린다",
+      "http",
+      { success: true, message: "Connection successful", statusCode: 200 },
+      "Connection test passed",
+    ],
+  ])("%s", async (_name, serviceType, result, text) => {
+    getMock.mockResolvedValue(buildIntegration({ serviceType }));
     testMock.mockResolvedValue(result);
     await renderPage();
 

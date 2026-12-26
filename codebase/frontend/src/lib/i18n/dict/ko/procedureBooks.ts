@@ -383,7 +383,7 @@ export const procedureBooks = {
     mcpToolSearch: "도구 찾기",
     mcpToolNoMatch: "찾는 도구가 없어요",
     mcpToolsEmpty: "이 서버가 알린 도구가 없어요",
-    mcpToolsTruncated: "도구가 많아서 일부만 가져왔어요 ({{count}}개). 찾는 도구가 없으면 이름과 규격을 직접 적어 주세요",
+    mcpToolsTruncated: "도구 목록이 길어서 일부만 가져왔어요 ({{count}}개). 찾는 도구가 없으면 이름과 규격을 직접 적어 주세요",
     mcpTool: "도구 이름",
     mcpReadHint: "조회 계약이에요. 이 도구가 상태를 바꾸지 않는지 확인하세요. 서버가 알린 정보로는 알 수 없어요",
     mcpInputSchema: "입력 규격",
@@ -405,7 +405,7 @@ export const procedureBooks = {
     mcpErrorConnect: "MCP 서버에 연결하지 못했어요. 서버가 켜져 있는지 확인하세요",
     mcpErrorList: "MCP 서버가 도구 목록을 돌려주지 않았어요",
     mcpErrorTimeout: "MCP 서버가 제때 응답하지 않았어요. 잠시 뒤 다시 시도하세요",
-    mcpErrorTooLarge: "MCP 서버가 보낸 도구 목록이 너무 커서 끝까지 읽지 못했어요. 도구 이름과 규격을 직접 적어 주세요",
+    mcpErrorTooLarge: "MCP 서버가 보낸 도구 목록이 너무 커서 끝까지 읽지 못했어요. 운영자에게 읽기 한도를 확인해 달라고 하세요",
   },
   check: {
     editorOnly: "승인 검증은 편집자 이상이 돌릴 수 있어요",

@@ -17,7 +17,7 @@ import type { IntegrationTestResult } from './integrations.service';
  * 사설망 차단과 대기 상한, 닿지 못했을 때의 결과가 같다.
  */
 
-const logger = new Logger('HttpConnectionTester');
+const logger = new Logger('HttpTestRequest');
 
 /** 연결 테스트 하나의 대기 상한(ms). */
 export const HTTP_TEST_TIMEOUT_MS = 10_000;
@@ -27,7 +27,7 @@ type TestRequestInit = RequestInit & { dispatcher?: Dispatcher };
 
 /** 차단 결과 — 호출마다 새 객체(호출 사이에 참조를 공유하지 않는다). 차단 원문은 서버 로그에만 남긴다. */
 export function blockedResult(reason: string): IntegrationTestResult {
-  logger.warn(`SSRF block (http connection test): ${reason}`);
+  logger.warn(`SSRF block (http/webhook connection test): ${reason}`);
   return {
     success: false,
     code: CONNECTION_TEST_CODES.HTTP_BLOCKED,

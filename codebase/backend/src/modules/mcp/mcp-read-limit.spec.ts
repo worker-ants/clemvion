@@ -13,6 +13,7 @@ import {
   waitForTransfers,
 } from './__test-utils__/fake-mcp-server';
 import { McpClientService, type McpSession } from './mcp-client.service';
+import { limitReads } from './mcp-read-limit';
 
 /**
  * 응답을 읽는 단계의 한도([CLE-INT-MCP-CONN] 「응답 읽기 한도」)를 실제 SDK 와 loopback 가짜 서버로 본다(NERV Task
@@ -237,14 +238,28 @@ describe('MCP 응답 읽기 한도', () => {
     expect(server.transfers()[0].sentBytes).toBeLessThan(MB);
   }, 30_000);
 
-  it.each([401, 404, 500])(
-    '본문이 30MB 인 HTTP %i 는 상태 코드의 실패다',
-    async (status) => {
+  it.each<[string, number, FakeMcpReply]>([
+    ['글', 401, floodErrorReply(401, FLOOD_BYTES)],
+    ['글', 404, floodErrorReply(404, FLOOD_BYTES)],
+    ['글', 500, floodErrorReply(500, FLOOD_BYTES)],
+    // SDK 는 2xx 가 아니면 형식을 보지 않고 본문을 한꺼번에 읽는다. 메시지마다 세면 총량에 한도가 없다.
+    [
+      '메시지 여러 개로 나뉜 SSE',
+      500,
+      {
+        status: 500,
+        headers: { 'content-type': 'text/event-stream' },
+        chunks: Array.from(
+          { length: FLOOD_BYTES / MB },
+          () => `data: ${'x'.repeat(MB)}\n\n`,
+        ),
+      },
+    ],
+  ])(
+    '본문이 30MB %s 인 HTTP %i 는 상태 코드의 실패다',
+    async (_name, status, reply) => {
       const server = await start({
-        respond: ({ method }) =>
-          method === 'tools/call'
-            ? floodErrorReply(status, FLOOD_BYTES)
-            : undefined,
+        respond: ({ method }) => (method === 'tools/call' ? reply : undefined),
       });
       const session = await connectTo(server);
       const err = await caught(session.invokeTool({ name: 'echo' }, OPTIONS));
@@ -316,5 +331,79 @@ describe('MCP 응답 읽기 한도', () => {
         session.invokeTool({ name: 'echo' }, OPTIONS),
       ).resolves.toMatchObject({ content: [{ text: 'ok' }] });
     }, 30_000);
+  });
+
+  it('상태 코드 · 헤더 · 주소는 받은 그대로 넘긴다', async () => {
+    const server = await start({
+      respondToGet: () => ({
+        status: 404,
+        headers: { 'content-type': 'text/plain', 'x-trace': 'abc' },
+        body: 'missing',
+      }),
+    });
+    const response = await limitReads(fetch)(server.url, { method: 'GET' });
+    expect(response).toMatchObject({ status: 404, url: server.url });
+    expect(response.headers.get('x-trace')).toBe('abc');
+    await expect(response.text()).resolves.toBe('missing');
+  });
+
+  describe('SSE 메시지의 크기', () => {
+    /** 조각을 그대로 흘려보내고 받은 바이트 수나 오류를 돌려준다. */
+    async function receive(chunks: string[]): Promise<unknown> {
+      const encoder = new TextEncoder();
+      const source = new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+          controller.close();
+        },
+      });
+      const response = await limitReads(() =>
+        Promise.resolve(
+          new Response(source, {
+            headers: { 'content-type': 'text/event-stream; charset=utf-8' },
+          }),
+        ),
+      )('http://mcp.test');
+      return response.arrayBuffer().then(
+        (body) => body.byteLength,
+        (err: unknown) => err,
+      );
+    }
+    const sizeOf = (chunks: string[]) => chunks.join('').length;
+    /** `data:` 한 줄. 줄 끝은 붙이지 않는다. */
+    const line = (bytes: number) => `data: ${'x'.repeat(bytes - 6)}`;
+
+    describe.each<[string, string[]]>([
+      ['LF', ['\n']],
+      ['CR', ['\r']],
+      ['CRLF', ['\r\n']],
+      ['조각이 나뉜 CRLF', ['\r', '\n']],
+    ])('줄 끝이 %s 일 때', (_name, eol) => {
+      it('여러 줄에 걸친 메시지는 줄을 모두 더한다', async () => {
+        const chunks = Array.from({ length: 6 }, () => [line(MB), ...eol]);
+        expect(await receive([...chunks.flat(), ...eol])).toMatchObject(
+          EXCEEDED,
+        );
+      });
+
+      it('빈 줄로 나뉜 메시지는 더하지 않는다', async () => {
+        const chunks = Array.from({ length: 6 }, () => [
+          line(MB),
+          ...eol,
+          line(MB),
+          ...eol,
+          ...eol,
+        ]).flat();
+        expect(await receive(chunks)).toBe(sizeOf(chunks));
+      });
+    });
+
+    it('한도와 같은 크기까지 받는다', async () => {
+      const fits = [line(READ_LIMIT - 2), '\n\n'];
+      expect(await receive(fits)).toBe(READ_LIMIT);
+      expect(await receive([line(READ_LIMIT - 1), '\n\n'])).toMatchObject(
+        EXCEEDED,
+      );
+    });
   });
 });

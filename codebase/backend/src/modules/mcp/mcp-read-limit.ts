@@ -62,7 +62,9 @@ function limitBody(
   onExceeded: (err: McpReadLimitExceededError) => void,
 ): Response {
   if (!response.body) return response;
-  const sizeAfter = isEventStream(response) ? sseMessageSize() : totalSize();
+  // SDK 는 2xx 가 아니면 형식을 보지 않고 본문을 한꺼번에 읽는다. 메시지마다 세면 총량에 한도가 없다.
+  const sizeAfter =
+    response.ok && isEventStream(response) ? sseMessageSize() : totalSize();
   const body = response.body.pipeThrough(
     new TransformStream<Uint8Array, Uint8Array>({
       transform(chunk, controller) {

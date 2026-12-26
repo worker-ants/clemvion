@@ -9,6 +9,7 @@ import {
   type ServiceDefinition,
 } from "@/lib/api/integrations";
 import type { TFunction } from "@/lib/i18n";
+import { webhookReachedMessage } from "../../_shared/webhook-reached-message";
 
 interface TestStepProps {
   service: ServiceDefinition;
@@ -74,7 +75,6 @@ export function TestStep({
     : test.isError
       ? (test.error as Error | undefined)?.message
       : null;
-  const statusCode = test.data?.statusCode;
 
   return (
     <div className="space-y-6 rounded-lg border border-[hsl(var(--border))] p-6">
@@ -99,12 +99,15 @@ export function TestStep({
               ? t("integrations.runningProbe")
               : failed
                 ? (message ?? t("integrations.checkAuthRetry"))
-                : statusCode !== undefined
-                  ? t("integrations.webhookReached", { status: statusCode })
-                  : t("integrations.readyMessage", {
-                      service: service.name,
-                      name,
-                    })}
+                : (webhookReachedMessage(
+                    serviceType,
+                    test.data?.statusCode,
+                    t,
+                  ) ??
+                  t("integrations.readyMessage", {
+                    service: service.name,
+                    name,
+                  }))}
           </p>
         </div>
       </div>

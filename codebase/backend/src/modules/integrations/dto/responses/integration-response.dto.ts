@@ -608,7 +608,7 @@ export class McpToolListDto {
   @ApiProperty({ type: [McpListedToolDto] })
   items: McpListedToolDto[];
 
-  /** 도구 500개나 20쪽에서 멈춰 받지 못한 도구가 남았는지 */
+  /** 도구 500개, 20쪽, 읽기 한도 중 하나에서 멈춰 받지 못한 도구가 남았는지 */
   @ApiProperty()
   truncated: boolean;
 }

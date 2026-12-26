@@ -20,7 +20,7 @@ import { TestStep } from "../test-step";
 const t: TFunction = (key, params) => translate("ko", key, params);
 const CREDENTIALS = { url: "https://hooks.example.com/hook", method: "POST" };
 
-function renderStep() {
+function renderStep(serviceType = "webhook") {
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -28,7 +28,7 @@ function renderStep() {
       <TestStep
         service={{ type: "webhook", name: "Webhook" } as ServiceDefinition}
         name="사내 알림"
-        serviceType="webhook"
+        serviceType={serviceType}
         authType="webhook_outbound"
         credentials={CREDENTIALS}
         skipProbe={false}
@@ -69,9 +69,16 @@ describe("TestStep", () => {
     });
   });
 
-  it("상태 코드가 없는 결과는 지금까지의 문구를 보인다", async () => {
-    previewTestMock.mockResolvedValue({ success: true, message: "ok" });
-    renderStep();
+  it.each([
+    ["상태 코드가 없는 결과", "webhook", { success: true, message: "ok" }],
+    [
+      "인증까지 본 다른 서비스의 결과",
+      "http",
+      { success: true, message: "ok", statusCode: 200 },
+    ],
+  ])("%s는 지금까지의 문구를 보인다", async (_name, serviceType, result) => {
+    previewTestMock.mockResolvedValue(result);
+    renderStep(serviceType);
     expect(await screen.findByText(/자격 증명이 준비됐어요/)).toBeInTheDocument();
   });
 

@@ -26,6 +26,7 @@ import {
   useIntegrationPermissions,
 } from "../_shared/integration-permissions";
 import { StatusBadge, humanizeUntil } from "../_shared/status-badge";
+import { webhookReachedMessage } from "../_shared/webhook-reached-message";
 import {
   Tooltip,
   TooltipContent,
@@ -274,9 +275,8 @@ function OverviewTab({
     onSuccess: (res) => {
       if (res.success) {
         toast.success(
-          res.statusCode === undefined
-            ? t("integrations.connectionPassed")
-            : t("integrations.webhookReached", { status: res.statusCode }),
+          webhookReachedMessage(integration.serviceType, res.statusCode, t) ??
+            t("integrations.connectionPassed"),
         );
       } else toast.error(t("integrations.connectionFailedMsg", { error: res.message ?? "" }));
     },

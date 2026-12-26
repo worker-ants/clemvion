@@ -771,6 +771,16 @@ describe('McpClientService', () => {
       expect(mockTransportInstances).toEqual([]);
     });
 
+    it('drops the line break pasted after the bearer token', async () => {
+      await service.connect({
+        url: 'https://mcp.example.com',
+        authType: 'bearer_token',
+        token: 'secret-token \r\n',
+      });
+      const headers = readHeaders(mockTransportInstances[0].options);
+      expect(headers.authorization).toBe('Bearer secret-token');
+    });
+
     it('rejects api_key with CRLF in headerName', async () => {
       await expect(
         service.connect({

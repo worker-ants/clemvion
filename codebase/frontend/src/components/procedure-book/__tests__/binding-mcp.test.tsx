@@ -147,7 +147,7 @@ describe("MCP 바인딩 칸", () => {
     mcpToolsMock.mockResolvedValueOnce({ items: [TICKET_TOOL], truncated: true });
     renderEditor({ ...WRITE_TOOL, binding: { service: "mcp" } });
     await fetchTools("m-1");
-    expect(await screen.findByText(/도구가 많아서 일부만 가져왔어요/)).toBeTruthy();
+    expect(await screen.findByText(/도구 목록이 길어서 일부만 가져왔어요/)).toBeTruthy();
 
     mcpToolsMock.mockResolvedValueOnce({ items: [], truncated: false });
     fireEvent.click(screen.getByRole("button", { name: "가져오기" }));
@@ -156,7 +156,7 @@ describe("MCP 바인딩 칸", () => {
 
   it.each([
     ["MCP_TIMEOUT", "MCP 서버가 제때 응답하지 않았어요. 잠시 뒤 다시 시도하세요"],
-    ["MCP_READ_LIMIT_EXCEEDED", "MCP 서버가 보낸 도구 목록이 너무 커서 끝까지 읽지 못했어요. 도구 이름과 규격을 직접 적어 주세요"],
+    ["MCP_READ_LIMIT_EXCEEDED", "MCP 서버가 보낸 도구 목록이 너무 커서 끝까지 읽지 못했어요. 운영자에게 읽기 한도를 확인해 달라고 하세요"],
   ])("가져오지 못하면 에러 코드 %s 로 고른 문구를 보이고 적은 값은 그대로 둔다", async (code, text) => {
     mcpToolsMock.mockRejectedValueOnce({ response: { status: 502, data: { error: { code, message: "Internal server error" } } } });
     renderEditor({ ...WRITE_TOOL, binding: MCP_BINDING });
