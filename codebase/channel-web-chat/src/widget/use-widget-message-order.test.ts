@@ -324,6 +324,17 @@ describe("첫 턴 도중 새로고침 — 지나간 입력 대기", () => {
     expect(result.current.state.pending?.nodeId).toBe("n-sop-2");
   });
 
+  it("복원한 대기보다 앞선 시각의 `user_message` · `resumed` 가 재전송돼도 입력을 닫지 않는다", async () => {
+    const thread = [ASK, turn("ai_assistant", SOP, "내일 도착해요", 11)];
+    const { emit, result } = await reload({ nodeId: SOP, turns: thread });
+    await waitFor(() => expect(result.current.state.phase).toBe("awaiting_user_message"));
+    emit(userMessage(SOP, "배송이 언제 와요", 10));
+    expect(result.current.state.phase).toBe("awaiting_user_message");
+    emit(resumed(9));
+    expect(result.current.state.phase).toBe("awaiting_user_message");
+    expect(result.current.state.pending?.nodeId).toBe(SOP);
+  });
+
   it("다음 노드가 기다리기 시작하면 다시 연다", async () => {
     const { emit, result } = await reload(null);
     emit(waiting(SOP, [], 1), userMessage(SOP, "환불해 주세요", 10), resumed(11));
