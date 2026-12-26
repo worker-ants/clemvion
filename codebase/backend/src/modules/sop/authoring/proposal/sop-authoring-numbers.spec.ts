@@ -111,12 +111,15 @@ describe('numbersNotInEvidence', () => {
     );
   });
 
-  it('긴 글도 바로 끝난다', () => {
-    const long = '일이삼사오육칠팔구 '.repeat(5_000) + '만'.repeat(20_000);
+  it.each([
+    ['한글 수가 이어진 글', '만'.repeat(40_000)],
+    ['한글 수를 띄어 쓴 글', '만 '.repeat(20_000)],
+    ['숫자가 이어진 글', '1 '.repeat(20_000)],
+  ])('%s 이 길어도 바로 끝난다', (_label, long) => {
     const started = performance.now();
 
-    numbersNotInEvidence([long], [long.slice(0, 1_000)]);
+    numbersNotInEvidence([long], []);
 
-    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(performance.now() - started).toBeLessThan(1_000);
   });
 });

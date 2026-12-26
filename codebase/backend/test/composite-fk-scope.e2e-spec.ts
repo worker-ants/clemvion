@@ -123,6 +123,17 @@ const SCOPED_FKS: readonly ScopedFk[] = [
     addedAfterV134: true,
   },
   {
+    child: 'sop_authoring_run',
+    column: 'procedure_book_id',
+    parent: 'procedure_book',
+    scope: 'workspace_id',
+    name: 'fk_sop_authoring_run_procedure_book_id',
+    onDelete: 'CASCADE',
+    row: 'authoringRun',
+    target: 'procedureBook',
+    addedAfterV134: true,
+  },
+  {
     child: 'workflow',
     column: 'folder_id',
     parent: 'folder',
@@ -315,6 +326,7 @@ function ids(suffix: 'a' | 'b') {
     inboxItem: suffix === 'a' ? '9000000000001' : '9000000000002',
     scenario: id('ce100000'),
     scenarioRun: id('ce200000'),
+    authoringRun: id('ce300000'),
     session: id('c9000000'),
     knowledgeBase: id('ca000000'),
     dataset: id('cb000000'),
@@ -426,6 +438,10 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
       await db.query(
         `INSERT INTO sop_scenario_run (id, workspace_id, procedure_book_id, draft_revision, model_config_id, model, requested_by) VALUES ($1, $2, $3, 1, $4, 'gpt', $5)`,
         [w.scenarioRun, w.workspace, w.procedureBook, w.modelConfig, USER],
+      );
+      await db.query(
+        `INSERT INTO sop_authoring_run (id, workspace_id, procedure_book_id, source_kind, source_chars, model_config_id, model, requested_by) VALUES ($1, $2, $3, 'text', 1, $4, 'gpt', $5)`,
+        [w.authoringRun, w.workspace, w.procedureBook, w.modelConfig, USER],
       );
       await db.query(
         `INSERT INTO workflow_assistant_session (id, workspace_id, workflow_id, user_id, llm_config_id) VALUES ($1, $2, $3, $4, $5)`,
@@ -684,6 +700,10 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
       cascaded.fk_sop_scenario_run_procedure_book_id = await gone(
         'sop_scenario_run',
         B.scenarioRun,
+      );
+      cascaded.fk_sop_authoring_run_procedure_book_id = await gone(
+        'sop_authoring_run',
+        B.authoringRun,
       );
       // B 의 처리 기록은 위에서 워크플로우를 지울 때 실행과 함께 지워졌다. 절차집만의 연쇄는 A 에서 본다
       await db.query('DELETE FROM procedure_book WHERE id = $1', [

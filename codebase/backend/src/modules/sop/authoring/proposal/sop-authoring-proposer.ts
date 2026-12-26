@@ -329,9 +329,9 @@ async function runTogether<T, R>(
         results[index] = await run(items[index], both);
         done += 1;
         onDone(done, items.length);
-      } catch (error) {
-        failure ??= { error };
-        stop.abort(error);
+      } catch (err) {
+        failure ??= { error: err };
+        stop.abort(err);
       }
     }
   };

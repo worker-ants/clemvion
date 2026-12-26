@@ -55,6 +55,9 @@ const BIG_SCALE: Readonly<Record<string, number>> = {
   조: 1_000_000_000_000,
 };
 
+/** 금액 앞에 붙는 통화 표기의 길이(「KRW 」) */
+const MAX_SIGN_CHARS = 4;
+
 const RANGE = /\s?[~∼〜–-]\s?(?=\d)/y;
 
 /** 전화번호, 시각과 1:1, 영문자로 시작하는 말에 든 수 */
@@ -70,6 +73,8 @@ const COUNTED = [
 ].join('|');
 const SINO_DIGIT = '일이삼사오육칠팔구';
 const SINO_SCALE = '십백천만억';
+/** 한글로 쓴 수에서 자릿수 앞뒤로 읽는 길이. 끝없이 이어진 글에서 되돌아가는 횟수를 묶는다. */
+const MAX_SINO_CHARS = 20;
 const DURATION_END = '이내|내|안|간|동안|전|후|까지|부터|이상|이하';
 
 /** 한글로 쓴 수. 앞 글자가 한글이면 다른 말의 일부라 읽지 않는다(「만일」의 「일」). */
@@ -77,7 +82,7 @@ const HANGUL_NUMBER = new RegExp(
   `(?<![가-힣])(?:${[
     `(?:(?:${NATIVE_TENS})?(?:${NATIVE_DIGIT})|두세|서너|너댓|대여섯|스무|${NATIVE_TENS})\\s?(?:${COUNTED})`,
     '일주일|하루|이틀|사흘|나흘|닷새|엿새|여드레|아흐레|열흘|보름|반년|반나절|한나절',
-    `(?!만일|만회|십분\\s?(?:활용|이해|고려|반영))[${SINO_DIGIT}${SINO_SCALE}]*[${SINO_SCALE}][${SINO_DIGIT}${SINO_SCALE}\\s]*(?:영업일|개월|시간|퍼센트|프로|달러|원|일|주|년|회|명|건|개|분|초|번|장|배)`,
+    `(?!만일|만회|십분\\s?(?:활용|이해|고려|반영))[${SINO_DIGIT}${SINO_SCALE}]{0,${MAX_SINO_CHARS}}[${SINO_SCALE}][${SINO_DIGIT}${SINO_SCALE}\\s]{0,${MAX_SINO_CHARS}}(?:영업일|개월|시간|퍼센트|프로|달러|원|일|주|년|회|명|건|개|분|초|번|장|배)`,
     `[${SINO_DIGIT}]\\s?(?:개월|년(?!도)|주일|영업일|퍼센트|프로)`,
     `[${SINO_DIGIT}]\\s?일(?=\\s?(?:${DURATION_END}))`,
   ].join('|')})`,
@@ -185,7 +190,7 @@ function readNumber(
       end = at;
       break;
     }
-    at += scale![0].length;
+    at += scale[0].length;
     end = at;
     if (text[at] === ' ' && /\d/.test(text[at + 1] ?? '')) at += 1;
   }
@@ -198,7 +203,7 @@ function readUnit(
   numberStart: number,
 ): { name: string; known: boolean; end: number } {
   const sign = /(?:([₩￦]|KRW ?)|([$]|USD ?))$/.exec(
-    text.slice(0, numberStart),
+    text.slice(Math.max(0, numberStart - MAX_SIGN_CHARS), numberStart),
   );
   if (sign) return { name: sign[1] ? '원' : '달러', known: true, end: at };
   const known = match(KNOWN_UNIT, text, at);

@@ -166,7 +166,7 @@ function describeTool(tool: ProcedureBookTool): Record<string, unknown> {
 
 /** 원문에 든 `<document>` 와 `</document>` 는 꺾쇠를 바꿔 문서가 스스로 경계를 닫지 못하게 한다. */
 function documentBlock(text: string): string {
-  const safe = text.replace(/<(\s*\/?\s*document\b[^>]*)>/gi, '‹$1›');
+  const safe = text.replace(/<(\s*(?:\/\s*)?document\b[^>]*)>/gi, '‹$1›');
   return `<document>\n${safe}\n</document>`;
 }
 

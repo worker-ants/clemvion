@@ -31,7 +31,7 @@ const MIN_QUOTE_CHARS = 8;
 
 const MAX_HEADING_CHARS = 100;
 
-const MARKDOWN_HEADING = /^\s{0,3}#{1,6}\s+(\S.*?)\s*#*\s*$/;
+const MARKDOWN_HEADING = /^\s{0,3}#{1,6}\s+(\S.*)$/;
 
 /**
  * 「제N장」 · 「제N조」로 시작하는 제목 줄. 줄이 바뀐 자리에서 「제5조에 따라」 · 「제5조 제2항의」처럼 문장이 이어지는 줄은
@@ -278,8 +278,15 @@ function* lines(text: string): Generator<SopAuthoringRange> {
 
 function headingOf(line: string): string | null {
   const markdown = MARKDOWN_HEADING.exec(line);
-  if (markdown) return shorten(markdown[1]);
+  if (markdown) return shorten(withoutClosingMarks(markdown[1]));
   return CLAUSE_HEADING.test(line) ? shorten(clauseTitle(line)) : null;
+}
+
+/** 제목 뒤에 붙인 「##」를 뺀다. 정규식 하나로 읽으면 공백이 긴 줄에서 끝나지 않아 뒤에서부터 센다. */
+function withoutClosingMarks(title: string): string {
+  let end = title.trimEnd().length;
+  while (end > 1 && title[end - 1] === '#') end -= 1;
+  return title.slice(0, end).trimEnd();
 }
 
 /** 「제1조(목적) 이 규정은 …」처럼 제목과 본문이 한 줄이면 괄호까지만 쓴다. */
@@ -341,7 +348,8 @@ function endsNumber(text: string, at: number): boolean {
   const before = text.slice(text.lastIndexOf('\n', at - 1) + 1, at);
   return (
     LIST_NUMBER.test(before) ||
-    (/\d$/.test(before) && /^\.[^\S\n]+\d/.test(text.slice(at, at + 4)))
+    (/\d/.test(before.at(-1) ?? '') &&
+      /^\.[^\S\n]+\d/.test(text.slice(at, at + 4)))
   );
 }
 

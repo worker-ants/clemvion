@@ -176,9 +176,9 @@ export class SopAuthoringLlm {
       this.usage.input += result.usage.inputTokens;
       this.usage.output += result.usage.outputTokens;
       return { ok: true, result };
-    } catch (error) {
+    } catch (err) {
       signal.throwIfAborted();
-      const { kind, status, retryAfterMs } = classifySopLlmError(error);
+      const { kind, status, retryAfterMs } = classifySopLlmError(err);
       if (withLimit && (status === 400 || status === 422)) {
         return { ok: false, rejectedLimit: true };
       }
@@ -196,9 +196,9 @@ export class SopAuthoringLlm {
   private async sleep(ms: number, signal: AbortSignal): Promise<void> {
     try {
       await (this.options.clock ?? REAL_CLOCK).sleep(ms, signal);
-    } catch (error) {
+    } catch (err) {
       signal.throwIfAborted();
-      throw error;
+      throw err;
     }
   }
 }

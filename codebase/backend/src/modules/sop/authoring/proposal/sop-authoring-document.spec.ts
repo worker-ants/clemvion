@@ -27,6 +27,26 @@ describe('SopAuthoringDocument 절', () => {
   });
 
   it.each([
+    ['# 환불 ##', '환불'],
+    ['# C# 규정', 'C# 규정'],
+    ['# 환불 #1', '환불 #1'],
+    ['# #', '#'],
+  ])('「%s」 의 제목에서 뒤에 붙인 표시만 뺀다', (line, heading) => {
+    const text = `${line}\n본문`;
+
+    expect(doc(text).place(text.indexOf('본문')).section).toBe(heading);
+  });
+
+  it('제목 줄에 공백이 길게 이어져도 바로 끝난다', () => {
+    const text = `# 제목${' '.repeat(3_000)}끝`;
+    const started = performance.now();
+
+    doc(text);
+
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
+  it.each([
     ['제1장 총칙', '제1장 총칙'],
     ['제 3 조 (환불 기한) 환불은 7일 안에 한다.', '제 3 조 (환불 기한)'],
     ['제12조의2(교환) 교환은 한 번만 한다.', '제12조의2(교환)'],
