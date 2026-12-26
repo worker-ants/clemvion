@@ -1491,6 +1491,54 @@ describe('GoogleClient.chat', () => {
     });
   });
 
+  it.each([
+    ['MAX_TOKENS', 'length'],
+    ['SAFETY', 'content_filter'],
+    ['STOP', 'stop'],
+  ])(
+    '제공자가 %s 로 끝낸 답은 finishReason 을 %s 로 돌려준다',
+    async (providerReason, expected) => {
+      const { client } = makeStubs({
+        generateContentResult: {
+          candidates: [
+            {
+              content: { parts: [{ text: '{"items":[{"id":"ret' }] },
+              finishReason: providerReason,
+            },
+          ],
+        },
+      });
+
+      const result = await client.chat({
+        model: 'gemini-2.5-flash',
+        messages: [{ role: 'user', content: '절차를 뽑아 줘' }],
+      });
+
+      expect(result.finishReason).toBe(expected);
+      expect(result.content).toBe('{"items":[{"id":"ret');
+    },
+  );
+
+  it('도구 호출이 있으면 제공자의 종료 사유와 상관없이 tool_calls 를 돌려준다', async () => {
+    const { client } = makeStubs({
+      generateContentResult: {
+        candidates: [
+          {
+            content: { parts: [{ functionCall: { name: 'do_it', args: {} } }] },
+            finishReason: 'MAX_TOKENS',
+          },
+        ],
+      },
+    });
+
+    const result = await client.chat({
+      model: 'gemini-2.5-flash',
+      messages: [{ role: 'user', content: 'run' }],
+    });
+
+    expect(result.finishReason).toBe('tool_calls');
+  });
+
   it('captures part.thoughtSignature into ToolCall.signature on chat (non-streaming) path', async () => {
     // Regression: Gemini 2.5+/3.x rejects multi-turn tool loops with
     // INVALID_ARGUMENT "Function call is missing a thought_signature" when

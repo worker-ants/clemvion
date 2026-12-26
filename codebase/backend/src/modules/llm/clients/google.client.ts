@@ -360,8 +360,12 @@ export class GoogleClient implements LLMClient {
 
     const toolCalls: ToolCall[] = [];
     let textContent = '';
+    let finishReason: ChatResult['finishReason'] = 'stop';
 
     for (const candidate of response.candidates || []) {
+      if (candidate.finishReason) {
+        finishReason = mapGoogleFinishReason(candidate.finishReason);
+      }
       for (const part of candidate.content?.parts ?? []) {
         if (part.text) {
           textContent += part.text;
@@ -380,8 +384,7 @@ export class GoogleClient implements LLMClient {
       }
     }
 
-    const finishReason: ChatResult['finishReason'] =
-      toolCalls.length > 0 ? 'tool_calls' : 'stop';
+    if (toolCalls.length > 0) finishReason = 'tool_calls';
 
     const usageMeta = response.usageMetadata;
     const thoughtsTokens = usageMeta?.thoughtsTokenCount;
