@@ -7,7 +7,7 @@ import { ExecutionStatus } from '../executions/entities/execution.entity';
 import {
   ExecutionEventType,
   NodeEventType,
-} from '../websocket/websocket.service';
+} from '../websocket/websocket-events.types';
 import { NodeHandler } from '../../nodes/core/node-handler.interface';
 import type { NodeTypeMetadata } from '../../nodes/core/node-type-metadata';
 import { PARK_RELEASED } from '../../shared/execution-resume/process-turn-result';

@@ -505,10 +505,10 @@ type ResumedFrameOutcome =
  */
 function forbiddenInputWaitError(
   node: Pick<Node, 'label' | 'type'>,
-  { code, place }: InputWaitForbiddenBy,
+  { messagePrefix, place }: InputWaitForbiddenBy,
 ): Error {
   return new Error(
-    `${code}: Blocking node "${node.label ?? node.type}" in a sub-workflow called inside ${place} is not supported.`,
+    `${messagePrefix}: Blocking node "${node.label ?? node.type}" in a sub-workflow called inside ${place} is not supported.`,
   );
 }
 
@@ -9005,7 +9005,7 @@ export class ExecutionEngineService
       ...context,
       ...(parentNodeExecutionId ? { parentNodeExecutionId } : {}),
       _inputWaitForbiddenBy: {
-        code: 'PARALLEL_INVALID_CHILD',
+        messagePrefix: 'PARALLEL_INVALID_CHILD',
         place: `Parallel node "${parallelNode.label ?? parallelNode.type}"`,
       } satisfies InputWaitForbiddenBy,
     };
@@ -9238,7 +9238,7 @@ export class ExecutionEngineService
     // 본문에서 부른 서브 워크플로우도 입력을 기다릴 수 없다. 중첩이면 가장 가까운 컨테이너를 적고 끝나면 되돌린다.
     const outerInputWaitForbiddenBy = context._inputWaitForbiddenBy;
     context._inputWaitForbiddenBy = {
-      code: 'CONTAINER_INVALID_CHILD',
+      messagePrefix: 'CONTAINER_INVALID_CHILD',
       place: `container "${containerNode.label ?? containerNode.type}"`,
     };
     try {

@@ -282,8 +282,8 @@ export interface ExecutionContext {
 
 /** 입력 대기를 막는 바깥 노드. 에러 메시지를 만드는 데 쓴다. */
 export interface InputWaitForbiddenBy {
-  /** 에러 메시지 접두사. 본문 · 분기에 바로 놓인 노드를 막을 때와 같다. */
-  code: 'CONTAINER_INVALID_CHILD' | 'PARALLEL_INVALID_CHILD';
+  /** 에러 메시지 앞에 붙는 말. 본문 · 분기에 바로 놓인 노드를 막을 때와 같다. 저장되는 `error.code` 가 아니다. */
+  messagePrefix: 'CONTAINER_INVALID_CHILD' | 'PARALLEL_INVALID_CHILD';
   /** 메시지에 적을 바깥 노드. 예: `container "주문마다"` */
   place: string;
 }
