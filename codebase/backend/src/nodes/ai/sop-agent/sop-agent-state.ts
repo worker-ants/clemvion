@@ -9,6 +9,7 @@ import {
   type TriggerIdentity,
   type VerifiedPrincipal,
 } from '../../core/trigger-identity';
+import { DEFAULT_RAG_THRESHOLD } from './sop-agent.schema';
 
 /** 노드 설정의 한도 기본값([출력 「설정 에코」](CLE-NODE-SOP-OUTPUT#설정-에코)) */
 export const DEFAULT_MAX_TRANSITIONS_PER_TURN = 10;
@@ -19,6 +20,10 @@ export const DEFAULT_TOOL_TIMEOUT_SEC = 30;
 export interface SopNodeSettings {
   procedureBookId: string | null;
   connections: Partial<Record<SopConnectionService, string>>;
+  /** 안내 문서를 찾을 지식 저장소 */
+  knowledgeBaseId: string | null;
+  /** 지식 저장소 검색의 점수 하한 */
+  ragThreshold: number;
   llmConfigId: string | null;
   model: string | null;
   replyLlmConfigId: string | null;
@@ -50,6 +55,8 @@ export function readSettings(config: Record<string, unknown>): SopNodeSettings {
   return {
     procedureBookId: stringOf(config.procedureBookId),
     connections,
+    knowledgeBaseId: stringOf(config.knowledgeBaseId),
+    ragThreshold: ratioOf(config.ragThreshold, DEFAULT_RAG_THRESHOLD),
     llmConfigId: stringOf(config.llmConfigId),
     model: stringOf(config.model),
     replyLlmConfigId: stringOf(config.replyLlmConfigId),
@@ -141,6 +148,13 @@ export function stringOf(value: unknown): string | null {
 
 export function countOf(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0
+    ? value
+    : fallback;
+}
+
+/** 0 이상 1 이하의 수. 0 은 비운 값이 아니라 그대로 쓴다. */
+export function ratioOf(value: unknown, fallback: number): number {
+  return typeof value === 'number' && value >= 0 && value <= 1
     ? value
     : fallback;
 }

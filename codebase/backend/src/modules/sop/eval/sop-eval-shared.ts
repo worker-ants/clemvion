@@ -13,6 +13,10 @@ import { z } from 'zod';
 import { guideEmbeddingText } from '../book/procedure-book-approval-inputs';
 import type { CompiledProcedureBook } from '../book/procedure-book-compile';
 import {
+  searchesKnowledgeBase,
+  type ProcedureBookTool,
+} from '../book/procedure-book-definition.schema';
+import {
   canSeeGuide,
   rankGuides,
   readGuideSearchInput,
@@ -55,9 +59,11 @@ export class SopInjectedFailureQueue {
 
 /**
  * 픽스처 안내 문서 검색. 운영 승인 경로의 문서 글(`guideEmbeddingText`)을 결정적 가짜 임베딩으로 견준다.
- * 안내 문서 `acl.roles` 는 principal 의 픽스처 역할로 본다.
+ * 안내 문서 `acl.roles` 는 principal 의 픽스처 역할로 본다. 지식 저장소에서 찾는 계약은 픽스처에 저장소가 없어 저장소를
+ * 고르지 않은 노드와 같은 실패로 끝낸다.
  */
 export function searchFixtureGuides(
+  tool: ProcedureBookTool,
   args: SopToolCall['args'],
   book: CompiledProcedureBook,
   roles: readonly string[],
@@ -66,6 +72,9 @@ export function searchFixtureGuides(
   | SopToolFailure {
   const input = readGuideSearchInput(args);
   if (input === null) return sopToolFailure('SOP_TOOL_INVALID_INPUT');
+  if (searchesKnowledgeBase(tool)) {
+    return sopToolFailure('SOP_TOOL_SEARCH_NOT_CONFIGURED');
+  }
   const candidates = book.guides
     .map((guide, order) => ({
       guide,

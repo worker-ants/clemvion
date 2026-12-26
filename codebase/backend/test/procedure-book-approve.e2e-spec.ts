@@ -369,8 +369,55 @@ describe('Procedure book check · approve (e2e)', () => {
       expect(detail.body.data.latestVersion).toMatchObject({
         version: 1,
         needsReapproval: false,
+        usesKnowledgeBase: false,
       });
       expect(detail.body.data.hasUnapprovedChanges).toBe(false);
+    });
+
+    it('D-2. 최신 승인 버전에 지식 저장소에서 찾는 계약이 있는지를 상세와 목록에 싣는다 (REQ-SOPBOOK-053)', async () => {
+      const search = (source?: string) => ({
+        ...VALID_DEFINITION,
+        tools: [
+          {
+            id: 'docs.search',
+            type: 'read',
+            returns: 'guides',
+            ...(source === undefined ? {} : { source }),
+          },
+        ],
+      });
+      const book = await createBook(editor, search('knowledge_base'));
+      const approve = async (expectedRevision: number) => {
+        const res = await as(editor)
+          .post(`${PREFIX}/${book.id}/approve`)
+          .send({ expectedRevision });
+        expect(answerOf(res)).toBe('201');
+      };
+      const usesKnowledgeBase = async () => {
+        const detail = await as(editor).get(`${PREFIX}/${book.id}`);
+        const list = await as(editor).get(`${PREFIX}?limit=100`);
+        const item = (
+          list.body.data as Array<{
+            id: string;
+            latestVersion: { usesKnowledgeBase: boolean };
+          }>
+        ).find((b) => b.id === book.id);
+        return [
+          detail.body.data.latestVersion.usesKnowledgeBase,
+          item?.latestVersion.usesKnowledgeBase,
+        ];
+      };
+      await approve(book.revision);
+      expect(await usesKnowledgeBase()).toEqual([true, true]);
+
+      // 절차집 안을 찾는 계약으로 바꿔도 승인하기 전까지는 앞 버전의 값이다.
+      const changed = await as(editor)
+        .patch(`${PREFIX}/${book.id}`)
+        .send({ expectedRevision: book.revision, definition: search() });
+      expect(changed.status).toBe(200);
+      expect(await usesKnowledgeBase()).toEqual([true, true]);
+      await approve(book.revision + 1);
+      expect(await usesKnowledgeBase()).toEqual([false, false]);
     });
 
     it('E. 같은 revision 을 같은 설정으로 다시 승인하면 200 과 그 버전이고 행은 그대로다 (REQ-SOPBOOK-016)', async () => {

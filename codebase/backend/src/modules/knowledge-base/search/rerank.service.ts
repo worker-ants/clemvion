@@ -18,6 +18,25 @@ const GRADING_CONTENT_CHARS = 500;
 const ESCALATE_TOP_SCORE_FLOOR = 0.6; // 최상위 점수가 낮으면 무엇이 관련인지 모호
 const ESCALATE_FLAT_REL_GAP = 0.05; // top1-top2 상대 격차가 작으면 순위 평탄
 
+/**
+ * 리랭킹을 하지 못해 유사도 순서로 대신했을 때의 코드. 이때는 점수 하한이 걸리지 않는다.
+ * `RERANK_LLM_GRADING_FAILED` 는 리랭킹 점수와 하한이 그대로라 여기에 들지 않는다.
+ */
+const RERANK_FALLBACK_CODES = [
+  'RERANK_CONFIG_INVALID',
+  'RERANK_NO_VALID_RESULTS',
+  'RERANK_ENDPOINT_FAILED',
+] as const;
+
+type RerankFallbackCode = (typeof RERANK_FALLBACK_CODES)[number];
+
+/** 리랭킹이 실패해 유사도 순서로 대신한 결과인가. */
+export function isRerankFallback(
+  diagnostics: Pick<RerankDiagnostics, 'error'>,
+): boolean {
+  return RERANK_FALLBACK_CODES.some((code) => code === diagnostics.error);
+}
+
 export interface RerankCandidate {
   chunkId: string;
   content: string;
@@ -64,6 +83,11 @@ export interface RerankParams {
   mode: 'cross_encoder' | 'cross_encoder_llm';
   // cross_encoder_llm grading 에 사용할 chat LLMConfig. NULL → 워크스페이스 default.
   rerankLlmConfigId?: string | null;
+  /**
+   * 호출자의 중단 신호. 끊기면 다음 단계를 시작하지 않고 중단 이유를 던진다. LLM 그레이딩 요청에도 넘긴다.
+   * SOP 도구 실행기의 검색만 넘긴다. 없으면 어떤 실패에도 던지지 않는다.
+   */
+  signal?: AbortSignal;
 }
 
 export interface RerankResponse {
@@ -78,6 +102,7 @@ export interface RerankResponse {
  *
  * 어떤 실패(설정 누락/미지원 provider/endpoint 실패)에도 throw 하지 않고
  * cosine score 순 안전 강등한다 (§6) — 노드 실패가 아니다.
+ * 호출자가 `signal` 을 넘겼고 그 신호가 끊겼을 때만 중단 이유를 던진다.
  */
 @Injectable()
 export class RerankService {
@@ -90,7 +115,7 @@ export class RerankService {
   ) {}
 
   async rerankCandidates(params: RerankParams): Promise<RerankResponse> {
-    const { query, candidates, workspaceId, rerankConfigId } = params;
+    const { query, candidates, workspaceId, rerankConfigId, signal } = params;
 
     // 설정 해석 — 실패 시 RERANK_CONFIG_INVALID 로 cosine 강등.
     let config: ModelConfig;
@@ -101,11 +126,14 @@ export class RerankService {
         'rerank',
       );
     } catch (err) {
+      signal?.throwIfAborted();
       this.logger.warn(
         `Rerank config resolution failed (ws=${workspaceId}); falling back to cosine order: ${this.errMsg(err)}`,
       );
       return this.fallback(params, 'RERANK_CONFIG_INVALID');
     }
+
+    signal?.throwIfAborted();
 
     // 클라이언트 생성 + 리랭크 호출 — 실패 시 RERANK_ENDPOINT_FAILED 로 강등.
     try {
@@ -126,6 +154,7 @@ export class RerankService {
         config.defaultModel,
         { topK: candidates.length },
       );
+      signal?.throwIfAborted();
 
       // 반환된 index 순서로 후보 재정렬, score 를 리랭크 점수로 치환.
       let reranked: RerankResult[] = scores
@@ -156,6 +185,8 @@ export class RerankService {
       ) {
         const survivors = reranked.slice(0, LLM_GRADING_POOL);
         const graded = await this.applyLlmGrading(query, survivors, params);
+        // 끊긴 그레이딩은 `failed` 로 돌아온다. 앞 단계 순서로 대신하지 않는다.
+        signal?.throwIfAborted();
         if (graded.outcome === 'applied') {
           reranked = graded.results;
           llmGradingApplied = true;
@@ -197,6 +228,7 @@ export class RerankService {
         },
       };
     } catch (err) {
+      signal?.throwIfAborted();
       this.logger.warn(
         `Rerank endpoint failed (provider=${config.provider}); falling back to cosine order: ${this.errMsg(err)}`,
       );
@@ -250,13 +282,21 @@ export class RerankService {
         params.rerankLlmConfigId ?? undefined,
         params.workspaceId,
       );
-      const result = await this.llmService.chat(config, {
-        model: config.defaultModel,
-        messages: [
-          { role: 'user', content: this.buildGradingPrompt(query, survivors) },
-        ],
-        responseFormat: 'json',
-      });
+      const result = await this.llmService.chat(
+        config,
+        {
+          model: config.defaultModel,
+          messages: [
+            {
+              role: 'user',
+              content: this.buildGradingPrompt(query, survivors),
+            },
+          ],
+          responseFormat: 'json',
+        },
+        undefined /* context */,
+        params.signal ? { signal: params.signal } : undefined,
+      );
       const ranking = this.parseGradingResponse(result.content);
       // parse 실패(null) = 실패. 유효하지만 빈 ranking = 근거 없음(grader 가 명시적으로 모두 무관).
       if (!ranking) return FAIL;
@@ -331,7 +371,10 @@ export class RerankService {
    * 안전 강등: 원본 cosine score 내림차순 정렬 후 §3.4 동적 컷. origin 은 붙이지
    * 않는다 — 강등 결과는 reranked 가 아니며 diagnostics.error 로 강등 사실을 표시한다.
    */
-  private fallback(params: RerankParams, error: string): RerankResponse {
+  private fallback(
+    params: RerankParams,
+    error: RerankFallbackCode,
+  ): RerankResponse {
     // cosine score 순 정렬 후 동적 컷(token-budget + inject-cap) — 강등 경로도 §3.4 일관.
     const sorted = [...params.candidates].sort((a, b) => b.score - a.score);
     const { kept, cutoffApplied } = applyDynamicCut(sorted, {

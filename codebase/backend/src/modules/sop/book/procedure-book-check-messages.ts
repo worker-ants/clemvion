@@ -67,6 +67,10 @@ export const PROCEDURE_BOOK_CHECK_MESSAGES = {
     "Class '{{classId}}' doesn't have the owner check property (owner.via: '{{via}}').",
   'missing-roles':
     'Access is role, but the required roles (requiredRoles) are empty.',
+  'search-source-misplaced':
+    "Only a guide search contract (returns: guides) can choose where to search. Remove 'source' or change 'returns' to guides.",
+  'search-source-restricted':
+    "Knowledge base documents have no role restrictions, so access can't be limited for a contract that searches a knowledge base. Set access to public and leave requiredRoles empty.",
   'reserved-output-name':
     "'rows' can't be used as an output field name. The rows of a list contract are stored in output.rows of the result.",
   'output-unspecified':

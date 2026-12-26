@@ -11,9 +11,7 @@ import { KnowledgeBaseController } from './knowledge-base.controller';
 import { GraphController } from './graph.controller';
 import { KnowledgeBaseService } from './knowledge-base.service';
 import { EmbeddingService } from './embedding/embedding.service';
-import { RagSearchService } from './search/rag-search.service';
-import { RerankService } from './search/rerank.service';
-import { RerankClientFactory } from '../llm/rerank/rerank-client.factory';
+import { RagSearchModule } from './search/rag-search.module';
 import { ModelConfigModule } from '../model-config/model-config.module';
 import { GraphExtractionService } from './graph/graph-extraction.service';
 import { GraphQueryService } from './graph/graph-query.service';
@@ -40,6 +38,8 @@ import { StuckDocumentRecoveryService } from './queues/stuck-document-recovery.s
     ]),
     LlmModule,
     ModelConfigModule,
+    // 검색 · 리랭킹. SOP 도구 모듈과 함께 써서 따로 떼었다.
+    RagSearchModule,
     forwardRef(() => WebsocketModule),
     // attempts=1 명시 — service 내부 retryWithBackoff 가 일시 오류를 책임지므로
     // BullMQ 의 외부 retry 는 사용하지 않는다. 손상 payload 도 UnrecoverableError 와
@@ -57,9 +57,6 @@ import { StuckDocumentRecoveryService } from './queues/stuck-document-recovery.s
   providers: [
     KnowledgeBaseService,
     EmbeddingService,
-    RagSearchService,
-    RerankService,
-    RerankClientFactory,
     GraphExtractionService,
     GraphQueryService,
     KbStatsHelper,
@@ -73,7 +70,7 @@ import { StuckDocumentRecoveryService } from './queues/stuck-document-recovery.s
   ],
   exports: [
     KnowledgeBaseService,
-    RagSearchService,
+    RagSearchModule,
     EmbeddingService,
     KbChannelAuthorizer,
   ],

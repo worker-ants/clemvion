@@ -576,6 +576,7 @@ describe('ProcedureBooksService', () => {
       embedding_config_id: 'cfg-1',
       embedding_model: 'm',
       source_revision: 3,
+      uses_knowledge_base: true,
     };
 
     function listQb(books: ProcedureBook[], total: number) {
@@ -658,6 +659,7 @@ describe('ProcedureBooksService', () => {
 
       expect(result.data.map((b) => b.id)).toEqual([BOOK, OTHER]);
       expect(result.data[0].latestVersion?.version).toBe(1);
+      expect(result.data[0].latestVersion?.usesKnowledgeBase).toBe(true);
       expect(result.data[0].hasUnapprovedChanges).toBe(true);
       expect(result.data[1].latestVersion).toBeNull();
       expect(result.data[1].hasUnapprovedChanges).toBe(false);
@@ -676,6 +678,7 @@ describe('ProcedureBooksService', () => {
       embedding_config_id: 'cfg-1',
       embedding_model: 'text-embedding-3-small',
       source_revision: 3,
+      uses_knowledge_base: false,
     };
 
     it('승인 버전이 없으면 latestVersion 은 null, 바뀐 내용 없음, 기본 임베딩 설정 여부를 싣는다', async () => {
@@ -714,6 +717,7 @@ describe('ProcedureBooksService', () => {
         warningCount: 2,
         embeddingModel: 'text-embedding-3-small',
         needsReapproval: false,
+        usesKnowledgeBase: false,
       });
     });
 

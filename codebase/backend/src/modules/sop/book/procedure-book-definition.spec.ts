@@ -270,6 +270,31 @@ describe('normalizeProcedureBookDefinition — 정규형', () => {
     });
   });
 
+  it('계약의 source 는 적은 값만 두고 빼면 키를 만들지 않는다', () => {
+    const tools = (source?: string) =>
+      normalizeProcedureBookDefinition({
+        formatVersion: 1,
+        tools: [
+          {
+            id: 'kb',
+            type: 'read',
+            returns: 'guides',
+            ...(source && { source }),
+          },
+        ],
+      });
+
+    const chosen = tools('knowledge_base');
+    expect(chosen.ok && chosen.definition.tools[0].source).toBe(
+      'knowledge_base',
+    );
+    const omitted = tools();
+    expect(
+      omitted.ok && Object.keys(omitted.definition.tools[0]),
+    ).not.toContain('source');
+    expect(tools('website').ok).toBe(false);
+  });
+
   it('절차의 failure · guides 를 빼면 { retries: 0 } · { inject: [] } 를 채운다', () => {
     const [procedure] = normalizeOk(
       withProcedure({ id: 'p', label: 'P' }),

@@ -28,6 +28,7 @@ import { editProcedure, runnerBook } from './runner/__tests__/sop-runner-book';
 import type { SopTurnResult } from './runner/sop-run-turn';
 import type { SopTurnInput } from './runner/sop-runner.types';
 import type { SopGuideSearch } from './tool/sop-guide-search';
+import type { SopKnowledgeSearch } from './tool/sop-knowledge-search';
 import type { SopToolContracts } from './tool/sop-tool-contracts';
 import { SopToolExecutor } from './tool/sop-tool-executor';
 import type { SopToolLedger } from './tool/sop-tool-ledger';
@@ -136,6 +137,7 @@ async function setup(
       finish: jest.fn().mockResolvedValue(undefined),
     } as unknown as SopToolLedger,
     { search: jest.fn() } as unknown as SopGuideSearch,
+    { search: jest.fn() } as unknown as SopKnowledgeSearch,
   );
 
   const ports = fakePorts(book);

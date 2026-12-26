@@ -9,6 +9,7 @@ import { McpClientService } from '../../src/modules/mcp/mcp-client.service';
 import { Node } from '../../src/modules/nodes/entities/node.entity';
 import { ProcedureBookVersion } from '../../src/modules/sop/procedure-books/entities/procedure-book-version.entity';
 import type { SopGuideSearch } from '../../src/modules/sop/tool/sop-guide-search';
+import type { SopKnowledgeSearch } from '../../src/modules/sop/tool/sop-knowledge-search';
 import { SopToolLedgerEntry } from '../../src/modules/sop/tool/sop-tool-call.entity';
 import { SopToolContracts } from '../../src/modules/sop/tool/sop-tool-contracts';
 import { SopToolExecutor } from '../../src/modules/sop/tool/sop-tool-executor';
@@ -92,6 +93,8 @@ export interface SopToolExecutorParts {
   shopFetch?: typeof fetch;
   /** 안내 문서 검색. 검색을 부르는 e2e 만 넣는다. */
   guides?: SopGuideSearch;
+  /** 지식 저장소 검색. 저장소를 찾는 e2e 만 넣는다. */
+  knowledge?: SopKnowledgeSearch;
   /** MCP 클라이언트. MCP 바인딩을 부르는 e2e 만 넣는다({@link buildMcpClient}). */
   mcpClient?: McpClientService;
 }
@@ -106,7 +109,7 @@ export function buildMcpClient({
 /** 실제 Postgres · 실제 실행 층 · 실제 호출 원장으로 도구 실행기를 조립한다. `ops` 는 호출을 엿볼 때 쓴다. */
 export function buildSopToolExecutor(
   dataSource: DataSource,
-  { shopFetch, guides, mcpClient }: SopToolExecutorParts = {},
+  { shopFetch, guides, knowledge, mcpClient }: SopToolExecutorParts = {},
 ): { executor: SopToolExecutor; ops: IntegrationOps } {
   const integrationsService = buildIntegrationsService(dataSource);
   const ops = new IntegrationOps({
@@ -123,6 +126,7 @@ export function buildSopToolExecutor(
       SOP_TOOL_TARGET_LOCK_MS_DEFAULT,
     ),
     guides ?? unusedDependency('SopGuideSearch'),
+    knowledge ?? unusedDependency('SopKnowledgeSearch'),
   );
   return { executor, ops };
 }

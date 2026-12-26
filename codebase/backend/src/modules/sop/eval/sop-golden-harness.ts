@@ -109,6 +109,7 @@ function buildTurnContext(
     // 운영 노드처럼 트리거 identity 에서 검증된 고객을 만든다.
     principal: verifiedPrincipalOf(identity),
     connections: {},
+    knowledgeBase: null,
     ...(scenario.limits ? { limits: scenario.limits } : {}),
     identity,
   };

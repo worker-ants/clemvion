@@ -212,6 +212,8 @@ export interface SopToolCall {
     source: { service: 'cafe24'; mallId: string } | null;
   } | null;
   connections: SopConnections;
+  /** 노드가 고른 지식 저장소와 점수 하한. 고르지 않았으면 null 이다. */
+  knowledgeBase: { id: string; threshold: number } | null;
   dryRun: boolean;
   signal: AbortSignal;
   actionKey?: {

@@ -14,6 +14,7 @@ import type {
 } from '../book';
 import { args, makeTool } from './__test-utils__/tool-fixtures';
 import type { SopGuideSearch } from './sop-guide-search';
+import type { SopKnowledgeSearch } from './sop-knowledge-search';
 import { CAFE24_CLAIM_CREATE_OPERATIONS } from './sop-tool-claim-state';
 import { sopToolFailure } from './sop-tool-codes';
 import type { SopToolContracts } from './sop-tool-contracts';
@@ -87,14 +88,25 @@ function setup(tools: ProcedureBookTool[] = [lookupTool, returnTool]) {
     finish: jest.fn().mockResolvedValue(undefined),
   };
   const guides = { search: jest.fn() };
+  const knowledge = { search: jest.fn() };
   const executor = new SopToolExecutor(
     contracts as unknown as SopToolContracts,
     ops as unknown as IntegrationOps,
     integrations as unknown as IntegrationsService,
     ledger as unknown as SopToolLedger,
     guides as unknown as SopGuideSearch,
+    knowledge as unknown as SopKnowledgeSearch,
   );
-  return { executor, contracts, ops, integrations, ledger, guides, compiled };
+  return {
+    executor,
+    contracts,
+    ops,
+    integrations,
+    ledger,
+    guides,
+    knowledge,
+    compiled,
+  };
 }
 
 function call(overrides: Partial<SopToolCall> = {}): SopToolCall {
@@ -107,6 +119,7 @@ function call(overrides: Partial<SopToolCall> = {}): SopToolCall {
     connections: {
       http: { integrationId: 'int-1', fromExpression: false },
     },
+    knowledgeBase: null,
     dryRun: false,
     signal: new AbortController().signal,
     nodeExecutionId: 'ne-1',
@@ -867,6 +880,98 @@ describe('SopToolExecutor — guide search contracts', () => {
 });
 
 /**
+ * `source: knowledge_base` 계약은 절차집 안이 아니라 노드가 고른 지식 저장소에서 찾는다
+ * (`CLE-SOP-TOOL-SERVICE-KB`). 검색 자체는 `sop-knowledge-search.spec.ts` 가 본다.
+ */
+describe('SopToolExecutor — knowledge base search contracts', () => {
+  const searchTool = makeTool({
+    id: 'kb_search',
+    input: { query: { kind: 'string' } },
+    returns: 'guides',
+    source: 'knowledge_base',
+  } as Partial<ProcedureBookTool>);
+  const rows = [
+    { docId: 'd-1', title: 'T', body: 'B', score: 0.8, chunkId: 'c-1' },
+  ];
+  const knowledgeBase = { id: 'kb-1', name: '고객 안내' };
+
+  it('hands the call to the knowledge base search and returns the rows with the knowledge base', async () => {
+    const { executor, guides, knowledge, ops, integrations, ledger } = setup([
+      searchTool,
+    ]);
+    knowledge.search.mockResolvedValue({ ok: true, rows, knowledgeBase });
+    const searchCall = call({
+      contractId: 'kb_search',
+      args: args({ query: '배송 기간' }),
+      connections: {},
+      knowledgeBase: { id: 'kb-1', threshold: 0.7 },
+    });
+    const result = await executor.call(searchCall);
+    expect(knowledge.search).toHaveBeenCalledWith(searchCall);
+    expect(guides.search).not.toHaveBeenCalled();
+    expect(result).toEqual(
+      expect.objectContaining({
+        ok: true,
+        output: { rows, knowledgeBase },
+        replayed: false,
+        droppedRows: 0,
+        effect: 'read',
+        owner: { required: false, method: null, result: null },
+        dryRun: false,
+        calls: [],
+      }),
+    );
+    expect(ops.run).not.toHaveBeenCalled();
+    expect(integrations.getForExecution).not.toHaveBeenCalled();
+    expect(ledger.start).not.toHaveBeenCalled();
+  });
+
+  it('searches the same way in dry-run', async () => {
+    const { executor, knowledge } = setup([searchTool]);
+    knowledge.search.mockResolvedValue({ ok: true, rows, knowledgeBase });
+    const result = await executor.call(
+      call({
+        contractId: 'kb_search',
+        args: args({ query: 'q' }),
+        dryRun: true,
+      }),
+    );
+    expect(knowledge.search).toHaveBeenCalledTimes(1);
+    expect(result).toEqual(
+      expect.objectContaining({ ok: true, dryRun: false }),
+    );
+  });
+
+  it('passes a search failure through with the common fields', async () => {
+    const { executor, knowledge } = setup([searchTool]);
+    knowledge.search.mockResolvedValue({
+      ok: false,
+      failure: sopToolFailure('SOP_TOOL_SEARCH_NOT_CONFIGURED'),
+    });
+    const result = await executor.call(
+      call({ contractId: 'kb_search', args: args({ query: 'q' }) }),
+    );
+    expect(failureOf(result)).toEqual({
+      errorClass: 'auth',
+      code: 'SOP_TOOL_SEARCH_NOT_CONFIGURED',
+    });
+    expect(result.effect).toBe('read');
+    expect(result.calls).toEqual([]);
+  });
+
+  it('rethrows what the search throws on a non-deadline abort', async () => {
+    const { executor, knowledge } = setup([searchTool]);
+    const reason = new Error('cancelled');
+    knowledge.search.mockRejectedValue(reason);
+    await expect(
+      executor.call(
+        call({ contractId: 'kb_search', args: args({ query: 'q' }) }),
+      ),
+    ).rejects.toBe(reason);
+  });
+});
+
+/**
  * dry-run 에서 무엇을 보내는지는 실제 실행 층의 판정으로 본다(`CLE-SOP-TOOL-STEPS` 「4단계 dry-run」,
  * `CLE-EXEC-RERUN-DRYRUN` 「부수효과 판정」). 연결 얻기를 실패시켜 실제로 보내려 한 호출은 `acquire` 를 부르고 실패로
  * 끝나게 한다. 모의 응답으로 대신한 호출은 연결을 얻지 않는다.
@@ -883,6 +988,7 @@ describe('SopToolExecutor — dry-run judgment by the exec layer', () => {
       base.integrations as unknown as IntegrationsService,
       base.ledger as unknown as SopToolLedger,
       base.guides as unknown as SopGuideSearch,
+      base.knowledge as unknown as SopKnowledgeSearch,
     );
     return { ...base, executor };
   }

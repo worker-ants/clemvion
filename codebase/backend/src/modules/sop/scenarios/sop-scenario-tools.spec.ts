@@ -38,6 +38,7 @@ const TOOLS: ProcedureBookTool[] = [
     rows: { 번호: { kind: 'string' }, 메모: { kind: 'text', optional: true } },
   }),
   tool({ id: 'guides.search', returns: 'guides' }),
+  tool({ id: 'kb.search', returns: 'guides', source: 'knowledge_base' }),
   tool({ id: 'orders.cancel', type: 'update' }),
 ];
 
@@ -62,6 +63,7 @@ function call(
     args: {},
     principal: { userId: 'member-1', source: null },
     connections: {},
+    knowledgeBase: null,
     dryRun: false,
     signal: new AbortController().signal,
     nodeExecutionId: 'ne',
@@ -344,6 +346,113 @@ describe('시나리오의 안내 문서 값', () => {
       ).problem,
     ).toBe('value_kind');
   });
+});
+
+describe('시나리오의 지식 저장소 문서 값', () => {
+  const kbSearch = (overrides: Partial<SopToolCall> = {}) =>
+    search({ contractId: 'kb.search', ...overrides });
+  const documents = (count: number): SopScenarioToolValue => ({
+    kind: 'documents',
+    documents: Array.from({ length: count }, (_, i) => ({
+      title: `문서 ${i + 1}`,
+      body: `내용 ${i + 1}`,
+    })),
+  });
+
+  it('노드가 저장소를 고르지 않아도 적은 차례대로 모두 돌려준다', async () => {
+    const port = tools({ 'kb.search': [documents(3)] });
+    const result = await port.call(
+      kbSearch({
+        principal: null,
+        knowledgeBase: null,
+        args: {
+          query: { value: '반품', source: 'user' },
+          topK: { value: 1, source: 'default' },
+        },
+      }),
+    );
+    expect(result).toMatchObject({ ok: true, effect: 'read' });
+    expect(result.ok && result.output).toEqual({
+      rows: [1, 2, 3].map((n) => ({
+        docId: `document-${n}`,
+        title: `문서 ${n}`,
+        body: `내용 ${n}`,
+        score: 0,
+      })),
+    });
+    // 본문은 기록에 남기지 않는다
+    expect(port.calls).toMatchObject([
+      {
+        valueIndex: 0,
+        result: 'succeeded',
+        output: {
+          rows: [
+            { docId: 'document-1', title: '문서 1' },
+            { docId: 'document-2', title: '문서 2' },
+            { docId: 'document-3', title: '문서 3' },
+          ],
+        },
+      },
+    ]);
+    expect(JSON.stringify(port.calls)).not.toContain('내용');
+    expect(port.calls[0].hiddenGuides).toBeUndefined();
+  });
+
+  it('빈 목록은 찾은 문서가 없는 검색이다', async () => {
+    const result = await tools({ 'kb.search': [documents(0)] }).call(
+      kbSearch(),
+    );
+    expect(result.ok && result.output).toEqual({ rows: [] });
+  });
+
+  it('실패 값이면 실패를 돌려주고 값이 없으면 멈춘다', async () => {
+    expect(
+      await tools({
+        'kb.search': [{ kind: 'failure', errorClass: 'unavailable' }],
+      }).call(kbSearch()),
+    ).toMatchObject({ ok: false, errorClass: 'unavailable' });
+    expect((await stopOf(tools({}).call(kbSearch()))).reason).toBe(
+      'tool_value_missing',
+    );
+  });
+
+  it.each([
+    [
+      '절차집 안을 찾는 계약에 문서를 적었다',
+      'guides.search',
+      { kind: 'documents', documents: [] },
+    ],
+    [
+      '지식 저장소에서 찾는 계약에 안내 문서 ID 를 적었다',
+      'kb.search',
+      { kind: 'guides', guideIds: ['g1'] },
+    ],
+    [
+      '단건 계약에 문서를 적었다',
+      'orders.get',
+      { kind: 'documents', documents: [] },
+    ],
+    [
+      '목록 계약에 문서를 적었다',
+      'orders.list',
+      { kind: 'documents', documents: [] },
+    ],
+  ] as [string, string, SopScenarioToolValue][])(
+    '찾을 곳과 맞지 않는 값에서 멈춘다: %s',
+    async (_, contractId, value) => {
+      const stop = await stopOf(
+        tools({ [contractId]: [value] }, [guide('g1')]).call(
+          search({ contractId }),
+        ),
+      );
+      expect(stop).toMatchObject({
+        reason: 'tool_value_invalid',
+        contractId,
+        field: null,
+        problem: 'value_kind',
+      });
+    },
+  );
 });
 
 describe('도구 호출 기록', () => {

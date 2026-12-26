@@ -62,6 +62,13 @@ export class ProcedureBookLatestVersionDto {
       '그 버전의 임베딩 설정 ID · 모델이 지금 워크스페이스 기본 임베딩 설정과 다르면 true. 기본 설정이 없으면 false',
   })
   needsReapproval: boolean;
+
+  @ApiProperty({
+    example: false,
+    description:
+      '그 버전에 노드가 고른 지식 저장소에서 찾는 도구 계약(`source: knowledge_base`)이 있으면 true',
+  })
+  usesKnowledgeBase: boolean;
 }
 
 /** 절차집 목록 항목. 상세에서 `draft` 와 `embeddingConfigured` 를 뺀 모양이다. */

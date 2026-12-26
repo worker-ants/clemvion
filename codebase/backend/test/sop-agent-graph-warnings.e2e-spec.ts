@@ -15,7 +15,8 @@ import {
 } from '../src/modules/workflows/dto/responses/workflow-response.dto';
 
 /**
- * e2e: SOP 에이전트 노드의 그래프 경고 네 규칙(CLE-NODE-SOP-CONFIG 「그래프 경고」, NERV Task `CLE-T-5HQCNT`).
+ * e2e: SOP 에이전트 노드의 백엔드 전용 그래프 경고(CLE-NODE-SOP-CONFIG 「그래프 경고」, NERV Task `CLE-T-5HQCNT` ·
+ * `CLE-T-DJKTQ3`).
  *
  * 규칙별 경우는 unit(`sop-agent-graph-warnings.spec.ts` · `workflows.service.spec.ts`)이 덮는다. 여기서는 unit 이 mock 으로
  * 건너뛰는 것을 실제 Postgres 로 본다.
@@ -23,6 +24,7 @@ import {
  * - 최신 승인 버전을 고르는 SQL(`DISTINCT ON` · 워크스페이스 조인)과 `compiled -> 'tools'` 읽기
  * - 평문 JSONB 자격 증명의 `scopes` 를 엔티티로 읽기
  * - 같은 워크플로우의 웹채팅 트리거와 회원 ID 출처
+ * - 고른 지식 저장소가 이 워크스페이스에 있는지
  * - 저장 · 복원 응답의 `graphWarnings` 와 그래프 경고 조회
  *
  * 액터는 Owner 한 명이다. 테스트는 순서대로 돈다(`maxWorkers: 1`).
@@ -123,9 +125,13 @@ describe('SOP 에이전트 노드 그래프 경고 (e2e)', () => {
     version: number,
     services: string[],
     bindings: Array<Record<string, unknown>>,
+    tools: Array<Record<string, unknown>> = [],
   ): Promise<void> {
     const compiled = {
-      tools: bindings.map((binding, i) => ({ id: `t${i}`, binding })),
+      tools: [
+        ...bindings.map((binding, i) => ({ id: `t${i}`, binding })),
+        ...tools,
+      ],
     };
     await db.query(
       `INSERT INTO procedure_book_version
@@ -376,5 +382,66 @@ describe('SOP 에이전트 노드 그래프 경고 (e2e)', () => {
         params: { service: 'cafe24' },
       },
     ]);
+  }, 30_000);
+
+  it('지식 저장소에서 찾는 계약이 있으면 고르지 않은 것 · 지운 것 · 다른 워크스페이스의 것이 모두 같은 경고다', async () => {
+    const created = await api.post('/api/procedure-books', {
+      name: uniqueName('sop-gw-kb-book').slice(0, 100),
+    });
+    expect(created.status).toBe(201);
+    const kbBook = created.body.data.id as string;
+    const search = { id: 'faq.search', returns: 'guides' };
+    await insertVersion(
+      kbBook,
+      1,
+      [],
+      [],
+      [{ ...search, source: 'knowledge_base' }],
+    );
+
+    const insertKnowledgeBase = async (workspaceId: string) => {
+      const r = await db.query<{ id: string }>(
+        `INSERT INTO knowledge_base (workspace_id, name) VALUES ($1, $2) RETURNING id`,
+        [workspaceId, uniqueName('sop-gw-kb')],
+      );
+      return r.rows[0].id;
+    };
+    const own = await insertKnowledgeBase(ws);
+    const otherWs = await createTeamWorkspace(
+      BASE_URL,
+      token,
+      uniqueName('SOPGW2'),
+    );
+    const foreign = await insertKnowledgeBase(otherWs);
+
+    expect(
+      (await save({ procedureBookId: kbBook, knowledgeBaseId: own }))
+        .graphWarnings,
+    ).toEqual([]);
+
+    const missing = {
+      ruleId: 'sop_agent:knowledge-base-missing',
+      severity: 'warning',
+      nodeId: sopId,
+      message: expect.any(String),
+    };
+    const unset = await save({ procedureBookId: kbBook });
+    expect(unset.graphWarnings).toEqual([missing]);
+    const other = await save({
+      procedureBookId: kbBook,
+      knowledgeBaseId: foreign,
+    });
+    await db.query('DELETE FROM knowledge_base WHERE id = $1', [own]);
+    const gone = await save({ procedureBookId: kbBook, knowledgeBaseId: own });
+    // 문구까지 같아야 다른 워크스페이스에 있는지가 드러나지 않는다.
+    expect(other.graphWarnings).toEqual(unset.graphWarnings);
+    expect(gone.graphWarnings).toEqual(unset.graphWarnings);
+
+    // 새 버전이 절차집 안에서만 찾으면 고른 저장소를 보지 않는다.
+    await insertVersion(kbBook, 2, [], [], [search]);
+    expect(
+      (await save({ procedureBookId: kbBook, knowledgeBaseId: foreign }))
+        .graphWarnings,
+    ).toEqual([]);
   }, 30_000);
 });

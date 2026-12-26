@@ -21,6 +21,7 @@ import type { Integration } from '../../integrations/entities/integration.entity
 import type { IntegrationsService } from '../../integrations/integrations.service';
 import type { CompiledProcedureBook } from '../book/procedure-book-compile';
 import type { SopGuideSearch } from '../tool/sop-guide-search';
+import type { SopKnowledgeSearch } from '../tool/sop-knowledge-search';
 import { CLAIM_STATE_CHECK_OPERATION } from '../tool/sop-tool-claim-state';
 import type { SopToolContracts } from '../tool/sop-tool-contracts';
 import { SopToolExecutor } from '../tool/sop-tool-executor';
@@ -221,6 +222,7 @@ function callOf(row: Row): SopToolCall {
     connections: {
       cafe24: { integrationId: 'int-c', fromExpression: false, mallId: MALL },
     },
+    knowledgeBase: null,
     dryRun: false,
     signal: new AbortController().signal,
     nodeExecutionId: 'ne',
@@ -330,6 +332,7 @@ function executorSide(row: Row): SopToolExecutor {
     } as unknown as IntegrationsService,
     memoryLedger(),
     { search: jest.fn() } as unknown as SopGuideSearch,
+    { search: jest.fn() } as unknown as SopKnowledgeSearch,
   );
 }
 

@@ -213,6 +213,7 @@ describe('SOP guide search (e2e, real Postgres · model config)', () => {
       args: { query: { value: RETURN_QUERY, source: 'user' } },
       principal: { userId: 'member-1', source: null },
       connections: {},
+      knowledgeBase: null,
       dryRun: false,
       signal: new AbortController().signal,
       nodeExecutionId: randomUUID(),

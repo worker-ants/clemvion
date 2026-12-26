@@ -90,6 +90,13 @@ function setup(edit?: Parameters<typeof runnerBook>[0]): Setup {
   return { ports };
 }
 
+/** 검색 계약이 지식 저장소에서 찾게 한다. */
+const searchInKnowledgeBase: Parameters<typeof runnerBook>[0] = (input) => {
+  input.tools = input.tools!.map((tool) =>
+    tool.id === 'kb.search' ? { ...tool, source: 'knowledge_base' } : tool,
+  );
+};
+
 function turn(
   env: Setup,
   state: SopRunnerState,
@@ -265,6 +272,116 @@ describe('runTurn — 읽기 절차를 자동으로 끝낸다', () => {
       errorClass: 'auth',
       code: 'SOP_TOOL_SEARCH_NOT_CONFIGURED',
     });
+  });
+});
+
+describe('runTurn — 지식 저장소에서 찾는 계약', () => {
+  const KB = { id: 'kb-1', threshold: 0.6 };
+  const rows = [
+    {
+      docId: 'doc-1',
+      title: '배송 안내.pdf',
+      body: '평일 출고',
+      score: 0.9,
+      chunkId: 'chunk-1',
+    },
+    {
+      docId: 'doc-1',
+      title: '배송 안내.pdf',
+      body: '주말에는 쉰다',
+      score: 0.8,
+      chunkId: 'chunk-2',
+    },
+  ];
+
+  function kbSetup(): Setup {
+    const env = setup(searchInKnowledgeBase);
+    env.context = { knowledgeBase: KB };
+    env.ports.tools.handlers['kb.search'] = () =>
+      toolOk({ rows, knowledgeBase: { id: KB.id, name: '고객 안내' } });
+    return env;
+  }
+
+  const ask = (env: Setup) =>
+    turn(
+      env,
+      createInitialSopRunnerState(),
+      message('A100 주문 조회해 주세요'),
+    );
+
+  it('턴 맥락의 저장소와 하한을 실행기에 넘기고 청크를 응답 재료로 쓴다', async () => {
+    const env = kbSetup();
+    await ask(env);
+
+    expect(env.ports.tools.callsTo('kb.search')[0].knowledgeBase).toEqual(KB);
+    expect(replyMaterials(env).cases[0].guides).toEqual([
+      { title: '배송 안내.pdf', body: '평일 출고' },
+      { title: '배송 안내.pdf', body: '주말에는 쉰다' },
+    ]);
+  });
+
+  it('추적에 저장소와 문서 이름 · 청크 ID 를 남기고 본문은 남기지 않는다', async () => {
+    const [event] = eventsOf(await ask(kbSetup()), 'knowledge');
+
+    expect(event.data).toMatchObject({
+      mode: 'search',
+      toolId: 'kb.search',
+      ok: true,
+      knowledgeBase: { id: 'kb-1', name: '고객 안내' },
+    });
+    expect(event.data.results).toEqual([
+      {
+        docId: 'doc-1',
+        score: 0.9,
+        chunkId: 'chunk-1',
+        title: '배송 안내.pdf',
+      },
+      {
+        docId: 'doc-1',
+        score: 0.8,
+        chunkId: 'chunk-2',
+        title: '배송 안내.pdf',
+      },
+    ]);
+    expect(JSON.stringify(event.data)).not.toContain('평일 출고');
+  });
+
+  it('검색이 실패하면 노드가 고른 저장소의 ID 만 남기고 결과 없이 답한다', async () => {
+    const env = kbSetup();
+    env.ports.tools.handlers['kb.search'] = () =>
+      toolFail('auth', 'SOP_TOOL_SEARCH_NOT_CONFIGURED');
+    const result = await ask(env);
+
+    expect(result.outcome).toBe('completed');
+    expect(env.ports.tools.callsTo('kb.search')).toHaveLength(1);
+    const [event] = eventsOf(result, 'knowledge');
+    expect(event.data).toMatchObject({
+      ok: false,
+      results: [],
+      errorClass: 'auth',
+      code: 'SOP_TOOL_SEARCH_NOT_CONFIGURED',
+    });
+    expect(event.data.knowledgeBase).toEqual({ id: 'kb-1' });
+  });
+
+  it('저장소를 고르지 않은 노드의 실패에는 저장소를 남기지 않는다', async () => {
+    const env = kbSetup();
+    env.context = { knowledgeBase: null };
+    env.ports.tools.handlers['kb.search'] = () =>
+      toolFail('auth', 'SOP_TOOL_SEARCH_NOT_CONFIGURED');
+    const [event] = eventsOf(await ask(env), 'knowledge');
+
+    expect(event.data.ok).toBe(false);
+    expect(event.data.knowledgeBase).toBeUndefined();
+  });
+
+  it('절차집 안에서 찾는 계약의 추적에는 저장소도 문서 이름도 없다', async () => {
+    const env = setup();
+    env.context = { knowledgeBase: KB };
+    const [event] = eventsOf(await ask(env), 'knowledge');
+
+    expect(event.data.knowledgeBase).toBeUndefined();
+    expect(event.data.results).toEqual([{ docId: 'faq-1', score: 0.9 }]);
   });
 });
 
@@ -2039,8 +2156,11 @@ describe('runTurn — 응답 작성에서 LLM 호출 한도에 닿은 턴', () =
   type LlmLimit = (typeof LIMITS)[number][1];
 
   /** 한도 없이 돌려 응답 작성 앞의 LLM 호출 수를 센다. 응답 작성이 마지막 호출이어야 한다. */
-  async function callsBeforeReply(text: string): Promise<number> {
-    const env = setup();
+  async function callsBeforeReply(
+    text: string,
+    edit?: Parameters<typeof runnerBook>[0],
+  ): Promise<number> {
+    const env = setup(edit);
     await turn(env, createInitialSopRunnerState(), message(text));
     const { calls } = env.ports.llm;
     expect(env.ports.llm.callsOf('compose', 'reply')).toHaveLength(1);
@@ -2065,6 +2185,47 @@ describe('runTurn — 응답 작성에서 LLM 호출 한도에 닿은 턴', () =
     expect(env.ports.llm.callsOf('compose', 'reply')).toEqual([]);
     return result;
   }
+
+  it.each(LIMITS)(
+    '%s 한도에 걸릴 턴에서는 지식 저장소를 찾지 않는다',
+    async (_label, limit, counter) => {
+      const text = 'A100 주문 조회해 주세요';
+      const env = setup(searchInKnowledgeBase);
+      env.limits = {
+        [limit]: await callsBeforeReply(text, searchInKnowledgeBase),
+      };
+      const result = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message(text),
+      );
+
+      expect(result.reply.text).toBe(SOP_SESSION_LIMIT_TEXT);
+      expect(env.ports.tools.callsTo('orders.get')).toHaveLength(1);
+      expect(env.ports.tools.callsTo('kb.search')).toEqual([]);
+      expect(eventsOf(result, 'knowledge')).toEqual([]);
+      expect(eventsOf(result, 'limit').map((event) => event.data)).toEqual([
+        expect.objectContaining({ counter }),
+      ]);
+    },
+  );
+
+  it.each(LIMITS)(
+    '%s 한도에 걸릴 턴에서도 절차집 안의 안내 문서는 전처럼 찾는다',
+    async (_label, limit) => {
+      const text = 'A100 주문 조회해 주세요';
+      const env = setup();
+      env.limits = { [limit]: await callsBeforeReply(text) };
+      const result = await turn(
+        env,
+        createInitialSopRunnerState(),
+        message(text),
+      );
+
+      expect(env.ports.tools.callsTo('kb.search')).toHaveLength(1);
+      expect(eventsOf(result, 'knowledge')).toHaveLength(1);
+    },
+  );
 
   const expectNoPrompts = (result: SopTurnResult) => {
     expect(result.reply.cards).toEqual([]);

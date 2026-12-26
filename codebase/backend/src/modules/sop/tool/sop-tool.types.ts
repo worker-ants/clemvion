@@ -41,6 +41,13 @@ export interface SopToolArg {
   readFromResponse?: true;
 }
 
+/** 노드가 고른 지식 저장소. `source: knowledge_base` 검색 계약만 쓴다. */
+export interface SopKnowledgeBaseChoice {
+  id: string;
+  /** 점수 하한(0~1) */
+  threshold: number;
+}
+
 export interface SopToolCall {
   workspaceId: string;
   bookVersionId: string;
@@ -48,6 +55,8 @@ export interface SopToolCall {
   args: Record<string, SopToolArg>;
   principal: SopPrincipal | null;
   connections: SopConnections;
+  /** 저장소를 고르지 않은 노드는 null 이다. */
+  knowledgeBase: SopKnowledgeBaseChoice | null;
   dryRun: boolean;
   /** 도구 호출 시한으로 만든 신호. 중단 이유가 `TimeoutError` 면 시한이다. */
   signal: AbortSignal;

@@ -1,6 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { errorMessage } from '../../../common/utils/error-message';
+import { isUuidShaped } from '../../../common/utils/uuid';
 import { LlmService } from '../../llm/llm.service';
+import { sanitizeLlmErrorMessage } from '../../llm/utils/sanitize-error.util';
+import type { ModelConfig } from '../../model-config/entities/model-config.entity';
 import { ModelConfigService } from '../../model-config/model-config.service';
 import {
   RerankService,
@@ -58,8 +62,73 @@ export type SearchWithMetaResult = {
   unsearchable?: { kbId: string; reason: KbUnsearchableReason }[];
 };
 
+/** `searchOne` 의 입력. */
+export interface SearchOneRequest {
+  query: string;
+  knowledgeBaseId: string;
+  workspaceId: string;
+  /** 돌려줄 청크 수의 상한. */
+  topK: number;
+  /** 점수 하한(0~1). 0 이면 유사도가 0 이상인 청크를 모두 쓴다. */
+  threshold: number;
+  /** 끊기면 다음 단계를 시작하지 않는다. */
+  signal: AbortSignal;
+}
+
+/**
+ * `searchOne` 이 찾지 못한 이유.
+ * - `not_found`: 이 워크스페이스에 그 저장소가 없다. 다른 워크스페이스의 저장소도 같다
+ * - `dimension_unsupported`: 저장소의 벡터 길이를 지원하지 않는다
+ * - `dimension_mismatch`: 검색어 벡터의 길이가 저장소와 다르다
+ * - `embedding_unusable`: 저장소의 임베딩 설정을 찾을 수 없다
+ * - `failed`: 임베딩 호출이나 DB 조회가 실패했다
+ */
+export type SearchOneFailureReason =
+  | KbUnsearchableReason
+  | 'not_found'
+  | 'dimension_unsupported'
+  | 'dimension_mismatch'
+  | 'embedding_unusable'
+  | 'failed';
+
+export type SearchOneResult =
+  | {
+      ok: true;
+      knowledgeBase: { id: string; name: string };
+      results: SearchResult[];
+      /** 리랭킹을 켠 저장소에서만 있다. */
+      rerank?: RerankDiagnostics;
+    }
+  | { ok: false; reason: SearchOneFailureReason };
+
+/** 저장소를 건너뛰어야 할 문제. `searchOne` 의 흐름에서만 던진다. */
+class SearchSkippedError extends Error {
+  constructor(
+    readonly reason: Extract<
+      SearchOneFailureReason,
+      'dimension_mismatch' | 'embedding_unusable'
+    >,
+  ) {
+    super(reason);
+  }
+}
+
+/** 검색 흐름의 단계가 함께 쓰는 값. */
+interface SearchRun {
+  query: string;
+  workspaceId: string;
+  threshold: number;
+  injectCap: number;
+  /**
+   * `searchOne` 이면 호출자의 신호, AI 에이전트 노드의 검색이면 없다. 있으면 단계 사이에서 신호를 확인하고,
+   * 저장소를 건너뛰는 대신 `SearchSkippedError` 를 던진다.
+   */
+  signal?: AbortSignal;
+}
+
 interface KbRow {
   id: string;
+  name: string;
   embeddingDimension: number | null;
   embeddingModelConfigId: string | null;
   ragMode: 'vector' | 'graph';
@@ -148,24 +217,7 @@ export class RagSearchService {
     const threshold = options?.threshold ?? 0.7;
 
     try {
-      const kbs = await this.dataSource.query<KbRow[]>(
-        `SELECT id,
-                embedding_dimension AS "embeddingDimension",
-                embedding_model_config_id AS "embeddingModelConfigId",
-                rag_mode AS "ragMode",
-                max_hops AS "maxHops",
-                vector_seed_top_k AS "vectorSeedTopK",
-                expanded_chunk_limit AS "expandedChunkLimit",
-                reembed_status AS "reembedStatus",
-                rerank_mode AS "rerankMode",
-                rerank_config_id AS "rerankConfigId",
-                rerank_candidate_k AS "rerankCandidateK",
-                rerank_score_threshold AS "rerankScoreThreshold",
-                rerank_llm_config_id AS "rerankLlmConfigId"
-         FROM knowledge_base
-         WHERE id = ANY($1::uuid[]) AND workspace_id = $2`,
-        [knowledgeBaseIds, workspaceId],
-      );
+      const kbs = await this.loadKbs(knowledgeBaseIds, workspaceId);
       if (kbs.length === 0) return { results: [] };
 
       // 검색 불가(embedding_dimension NULL) 사전 차단 (§3.1/§6): 저장 청크가 현재
@@ -179,10 +231,7 @@ export class RagSearchService {
         // no-unnecessary-type-assertion 이 오탐으로 지목한다(제거하면 widening 으로 컴파일 실패).
         .map((kb): { kbId: string; reason: KbUnsearchableReason } => ({
           kbId: kb.id,
-          reason:
-            kb.reembedStatus === 'in_progress'
-              ? 'reembedding_in_progress'
-              : 'reembedding_required',
+          reason: this.unsearchableReason(kb),
         }));
       const mergeUnsearchable = (
         r: SearchWithMetaResult,
@@ -193,94 +242,222 @@ export class RagSearchService {
         return mergeUnsearchable({ results: [] });
       }
 
-      // 검색 후처리(리랭킹) — 단일 KB + rerank_mode ≠ off 일 때 wide 회수 → 리랭크 → 동적 컷.
-      // cross_encoder 와 cross_encoder_llm 둘 다 cross-encoder 재점수화 레이어를 타며
-      // (§3.3.1 — cross_encoder_llm 은 cross_encoder 의 superset), cross_encoder_llm 은
-      // RerankService 안에서 추가 listwise LLM grading 까지 수행한다.
-      // agentic 경로(KbToolProvider)는 항상 단일 KB 로 호출하므로 이 분기가 적용된다.
-      // 멀티-KB 리랭크는 후속(plan/in-progress/rag-rerank-followup.md).
-      if (
-        searchableKbs.length === 1 &&
-        (searchableKbs[0].rerankMode === 'cross_encoder' ||
-          searchableKbs[0].rerankMode === 'cross_encoder_llm')
-      ) {
-        return mergeUnsearchable(
-          await this.searchWithRerank(
-            searchableKbs[0],
-            query,
-            injectCap,
-            threshold,
-            workspaceId,
-          ),
-        );
-      }
-
-      // KB 를 ragMode 로 분리: vector 는 (embeddingModelConfigId, dim) 그룹화, graph 는 KB 단위 처리.
-      // 각 그룹 / 각 graph KB 가 자체 embeddingModelConfigId 를 resolveEmbedding 으로 풀어 query 임베딩
-      // 호출에 사용한다. 청크가 특정 embedding config 로 임베딩됐다면 query 도 같은 config 로
-      // 임베딩해야 유사도가 맞기 때문.
-      const vectorKbs = searchableKbs.filter((kb) => kb.ragMode === 'vector');
-      const graphKbs = searchableKbs.filter((kb) => kb.ragMode === 'graph');
-
-      const vectorGroups = this.groupVectorKbs(vectorKbs);
-
-      // wide 회수: 고정 COUNT 선차단 폐기 — θ(cosine) 게이트는 SQL 에서 유지하되
-      // LIMIT 은 RAG_RECALL_K 로 넓힌다. 최종 주입 수는 아래 동적 컷이 결정 (§3.4).
-      const vectorTasks = Array.from(vectorGroups.values()).map((g) =>
-        this.searchVectorGroup(g, query, threshold, RAG_RECALL_K, workspaceId),
+      return mergeUnsearchable(
+        await this.searchKbs(searchableKbs, {
+          query,
+          workspaceId,
+          threshold,
+          injectCap,
+        }),
       );
-
-      // graph KB 는 maxHops/seedTopK 가 KB 마다 다를 수 있어 KB 단위 분리 처리.
-      const graphTasks = graphKbs
-        .filter((kb) => this.isGraphKbSearchable(kb))
-        .map((kb) => this.searchGraphKb(kb, query, threshold, workspaceId));
-
-      const [vectorResults, graphResultsRaw] = await Promise.all([
-        Promise.all(vectorTasks),
-        Promise.all(graphTasks),
-      ]);
-
-      const merged: SearchResult[] = [
-        ...vectorResults.flat(),
-        ...graphResultsRaw.flatMap((g) => g.rows),
-      ];
-      merged.sort((a, b) => b.score - a.score);
-      // 동적 점수 컷: token-budget + inject-cap (§3.4). 고정 topK slice 대체.
-      // θ 게이트는 vector(cosine SQL)·graph(seed SQL)에서 이미 적용된 상태.
-      const { kept: sliced } = applyDynamicCut(merged, {
-        tokenBudget: RAG_INJECT_TOKEN_BUDGET,
-        maxCount: injectCap,
-      });
-
-      let graphTraversal: GraphTraversalSummary | undefined;
-      if (graphResultsRaw.length > 0) {
-        graphTraversal = {
-          mode: 'graph',
-          seedChunkCount: graphResultsRaw.reduce(
-            (acc, g) => acc + g.seedChunkCount,
-            0,
-          ),
-          traversedEntityCount: graphResultsRaw.reduce(
-            (acc, g) => acc + g.traversedEntityCount,
-            0,
-          ),
-          maxDepth: graphResultsRaw.reduce(
-            (acc, g) => Math.max(acc, g.maxDepthUsed),
-            0,
-          ),
-          expandedChunkCount: graphResultsRaw.reduce(
-            (acc, g) => acc + g.expandedChunkCount,
-            0,
-          ),
-        };
-      }
-
-      return mergeUnsearchable({ results: sliced, graphTraversal });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown error';
       this.logger.warn(`RAG search failed: ${message}`);
       return { results: [] };
     }
+  }
+
+  /**
+   * 저장소 하나를 찾는다. 흐름은 `searchWithMeta` 와 같고 실패를 빈 결과로 바꾸지 않는다. SOP 도구 실행기가 쓴다
+   * (REQ-RAG-043). 하한을 넘는 청크가 없는 것은 실패가 아니다.
+   *
+   * 리랭킹이 실패하면 유사도 순서로 대신하고 이때는 하한이 걸리지 않는다. 대신했는지는 `isRerankFallback(rerank)` 로 안다.
+   *
+   * @throws 신호가 끊기면 그 중단 이유.
+   */
+  async searchOne(request: SearchOneRequest): Promise<SearchOneResult> {
+    const { knowledgeBaseId, workspaceId, signal } = request;
+    signal.throwIfAborted();
+    // UUID 모양이 아니면 쿼리의 캐스트가 실패한다. 그런 저장소는 없으므로 조회하지 않는다.
+    if (!isUuidShaped(knowledgeBaseId)) {
+      return { ok: false, reason: 'not_found' };
+    }
+    try {
+      const [kb] = await this.loadKbs([knowledgeBaseId], workspaceId);
+      signal.throwIfAborted();
+      if (!kb) return { ok: false, reason: 'not_found' };
+      if (kb.embeddingDimension == null) {
+        return { ok: false, reason: this.unsearchableReason(kb) };
+      }
+      if (!SUPPORTED_EMBEDDING_DIMS.has(kb.embeddingDimension)) {
+        return { ok: false, reason: 'dimension_unsupported' };
+      }
+      const knowledgeBase = { id: kb.id, name: kb.name };
+      if (!request.query.trim()) {
+        return { ok: true, knowledgeBase, results: [] };
+      }
+      const { results, rerank } = await this.searchKbs([kb], {
+        query: request.query,
+        workspaceId,
+        threshold: request.threshold,
+        injectCap: request.topK,
+        signal,
+      });
+      return { ok: true, knowledgeBase, results, rerank };
+    } catch (err) {
+      signal.throwIfAborted();
+      if (err instanceof SearchSkippedError) {
+        return { ok: false, reason: err.reason };
+      }
+      // 제공자 에러 문장에는 검색어나 키가 섞일 수 있어 정리한 문장만 남긴다.
+      this.logger.warn(
+        `Knowledge base search failed: kb=${knowledgeBaseId} ${sanitizeLlmErrorMessage(errorMessage(err))}`,
+      );
+      return { ok: false, reason: 'failed' };
+    }
+  }
+
+  private loadKbs(ids: string[], workspaceId: string): Promise<KbRow[]> {
+    return this.dataSource.query<KbRow[]>(
+      `SELECT id,
+              name,
+              embedding_dimension AS "embeddingDimension",
+              embedding_model_config_id AS "embeddingModelConfigId",
+              rag_mode AS "ragMode",
+              max_hops AS "maxHops",
+              vector_seed_top_k AS "vectorSeedTopK",
+              expanded_chunk_limit AS "expandedChunkLimit",
+              reembed_status AS "reembedStatus",
+              rerank_mode AS "rerankMode",
+              rerank_config_id AS "rerankConfigId",
+              rerank_candidate_k AS "rerankCandidateK",
+              rerank_score_threshold AS "rerankScoreThreshold",
+              rerank_llm_config_id AS "rerankLlmConfigId"
+       FROM knowledge_base
+       WHERE id = ANY($1::uuid[]) AND workspace_id = $2`,
+      [ids, workspaceId],
+    );
+  }
+
+  /** `embedding_dimension` 이 빈 저장소를 찾을 수 없는 이유. */
+  private unsearchableReason(kb: KbRow): KbUnsearchableReason {
+    return kb.reembedStatus === 'in_progress'
+      ? 'reembedding_in_progress'
+      : 'reembedding_required';
+  }
+
+  /** 찾을 수 있는 저장소들을 찾아 동적 컷까지 건다. `searchWithMeta` 와 `searchOne` 이 함께 쓴다. */
+  private async searchKbs(
+    kbs: KbRow[],
+    run: SearchRun,
+  ): Promise<SearchWithMetaResult> {
+    // 검색 후처리(리랭킹) — 단일 KB + rerank_mode ≠ off 일 때 wide 회수 → 리랭크 → 동적 컷.
+    // cross_encoder 와 cross_encoder_llm 둘 다 cross-encoder 재점수화 레이어를 타며
+    // (§3.3.1 — cross_encoder_llm 은 cross_encoder 의 superset), cross_encoder_llm 은
+    // RerankService 안에서 추가 listwise LLM grading 까지 수행한다.
+    // agentic 경로(KbToolProvider)는 항상 단일 KB 로 호출하므로 이 분기가 적용된다.
+    // 멀티-KB 리랭크는 후속(plan/in-progress/rag-rerank-followup.md).
+    if (
+      kbs.length === 1 &&
+      (kbs[0].rerankMode === 'cross_encoder' ||
+        kbs[0].rerankMode === 'cross_encoder_llm')
+    ) {
+      return this.searchWithRerank(kbs[0], run);
+    }
+
+    // KB 를 ragMode 로 분리: vector 는 (embeddingModelConfigId, dim) 그룹화, graph 는 KB 단위 처리.
+    // 각 그룹 / 각 graph KB 가 자체 embeddingModelConfigId 를 resolveEmbedding 으로 풀어 query 임베딩
+    // 호출에 사용한다. 청크가 특정 embedding config 로 임베딩됐다면 query 도 같은 config 로
+    // 임베딩해야 유사도가 맞기 때문.
+    const vectorKbs = kbs.filter((kb) => kb.ragMode === 'vector');
+    const graphKbs = kbs.filter((kb) => kb.ragMode === 'graph');
+
+    const vectorGroups = this.groupVectorKbs(vectorKbs);
+
+    // wide 회수: 고정 COUNT 선차단 폐기 — θ(cosine) 게이트는 SQL 에서 유지하되
+    // LIMIT 은 RAG_RECALL_K 로 넓힌다. 최종 주입 수는 아래 동적 컷이 결정 (§3.4).
+    const vectorTasks = Array.from(vectorGroups.values()).map((g) =>
+      this.searchVectorGroup(g, run, run.threshold, RAG_RECALL_K),
+    );
+
+    // graph KB 는 maxHops/seedTopK 가 KB 마다 다를 수 있어 KB 단위 분리 처리.
+    const graphTasks = graphKbs
+      .filter((kb) => this.isGraphKbSearchable(kb))
+      .map((kb) => this.searchGraphKb(kb, run, run.threshold));
+
+    const [vectorResults, graphResultsRaw] = await Promise.all([
+      Promise.all(vectorTasks),
+      Promise.all(graphTasks),
+    ]);
+
+    const merged: SearchResult[] = [
+      ...vectorResults.flat(),
+      ...graphResultsRaw.flatMap((g) => g.rows),
+    ];
+    merged.sort((a, b) => b.score - a.score);
+    // 동적 점수 컷: token-budget + inject-cap (§3.4). 고정 topK slice 대체.
+    // θ 게이트는 vector(cosine SQL)·graph(seed SQL)에서 이미 적용된 상태.
+    const { kept: sliced } = applyDynamicCut(merged, {
+      tokenBudget: RAG_INJECT_TOKEN_BUDGET,
+      maxCount: run.injectCap,
+    });
+
+    let graphTraversal: GraphTraversalSummary | undefined;
+    if (graphResultsRaw.length > 0) {
+      graphTraversal = {
+        mode: 'graph',
+        seedChunkCount: graphResultsRaw.reduce(
+          (acc, g) => acc + g.seedChunkCount,
+          0,
+        ),
+        traversedEntityCount: graphResultsRaw.reduce(
+          (acc, g) => acc + g.traversedEntityCount,
+          0,
+        ),
+        maxDepth: graphResultsRaw.reduce(
+          (acc, g) => Math.max(acc, g.maxDepthUsed),
+          0,
+        ),
+        expandedChunkCount: graphResultsRaw.reduce(
+          (acc, g) => acc + g.expandedChunkCount,
+          0,
+        ),
+      };
+    }
+
+    return { results: sliced, graphTraversal };
+  }
+
+  /**
+   * 청크 임베딩에 쓴 것과 같은 (config, model) 로 검색어를 임베딩한다. 벡터 길이가 `dim` 과 다르면 null 이다.
+   * `run.signal` 이 있으면(`searchOne`) null 대신 사유를 던진다.
+   */
+  private async embedQuery(
+    run: SearchRun,
+    embeddingModelConfigId: string | null,
+    dim: number,
+    target: string,
+  ): Promise<number[] | null> {
+    let resolved: { config: ModelConfig; model: string };
+    try {
+      resolved = await this.modelConfigService.resolveEmbedding({
+        embeddingModelConfigId,
+        workspaceId: run.workspaceId,
+      });
+    } catch (err) {
+      if (run.signal && err instanceof NotFoundException) {
+        throw new SearchSkippedError('embedding_unusable');
+      }
+      throw err;
+    }
+    run.signal?.throwIfAborted();
+    const embeddings = await this.llmService.embed(
+      resolved.config,
+      [run.query],
+      resolved.model,
+      undefined /* opts */,
+      'query',
+    );
+    run.signal?.throwIfAborted();
+    const queryEmbedding = embeddings[0];
+    if (!queryEmbedding || queryEmbedding.length !== dim) {
+      this.logger.warn(
+        `Skipping ${target} model=${resolved.model} dim=${dim}: returned embedding has unexpected dimension ${queryEmbedding?.length}`,
+      );
+      if (run.signal) throw new SearchSkippedError('dimension_mismatch');
+      return null;
+    }
+    return queryEmbedding;
   }
 
   // 단일 KB cross_encoder/cross_encoder_llm 리랭크 경로:
@@ -291,15 +468,13 @@ export class RagSearchService {
   // 신규 config 필드 증식 회피, ragThreshold 를 rerank 점수 임계로 재해석).
   private async searchWithRerank(
     kb: KbRow,
-    query: string,
-    injectCap: number,
-    threshold: number,
-    workspaceId: string,
+    run: SearchRun,
   ): Promise<{
     results: SearchResult[];
     graphTraversal?: GraphTraversalSummary;
     rerank: RerankDiagnostics;
   }> {
+    const { query, workspaceId } = run;
     const candidateK = kb.rerankCandidateK ?? 50;
 
     let candidates: SearchResult[] = [];
@@ -307,7 +482,7 @@ export class RagSearchService {
 
     if (kb.ragMode === 'graph') {
       if (this.isGraphKbSearchable(kb)) {
-        const g = await this.searchGraphKb(kb, query, 0, workspaceId);
+        const g = await this.searchGraphKb(kb, run, 0);
         candidates = g.rows.slice(0, candidateK);
         graphTraversal = {
           mode: 'graph',
@@ -327,14 +502,9 @@ export class RagSearchService {
         kbIds: [kb.id],
       };
       // wide 회수: threshold 0 (cosine 임계 미적용), candidateK 만큼.
-      candidates = await this.searchVectorGroup(
-        group,
-        query,
-        0,
-        candidateK,
-        workspaceId,
-      );
+      candidates = await this.searchVectorGroup(group, run, 0, candidateK);
     }
+    run.signal?.throwIfAborted();
 
     if (candidates.length === 0) {
       return {
@@ -371,15 +541,16 @@ export class RagSearchService {
       rerankConfigId: kb.rerankConfigId,
       rerankLlmConfigId: kb.rerankLlmConfigId,
       // 동적 컷: inject-cap(명시 top_k 또는 내부 ceiling) + token-budget (§3.4).
-      injectCap,
+      injectCap: run.injectCap,
       tokenBudget: RAG_INJECT_TOKEN_BUDGET,
       // rerank 점수 컷: KB 설정 우선, 미설정(NULL)이면 런타임 threshold fallback.
       // out-of-box(KB 설정 없음)에서도 관련도 컷이 걸리게 한다 (§3.3 / Rationale I4).
-      scoreThreshold: kb.rerankScoreThreshold ?? threshold,
+      scoreThreshold: kb.rerankScoreThreshold ?? run.threshold,
       mode:
         kb.rerankMode === 'cross_encoder_llm'
           ? 'cross_encoder_llm'
           : 'cross_encoder',
+      signal: run.signal,
     });
 
     const mapped: SearchResult[] = results.map((r) => ({
@@ -437,32 +608,18 @@ export class RagSearchService {
 
   private async searchVectorGroup(
     group: VectorGroup,
-    query: string,
+    run: SearchRun,
     threshold: number,
     topK: number,
-    workspaceId: string,
   ): Promise<SearchResult[]> {
     const { dim, kbIds, embeddingModelConfigId } = group;
-    // 그룹 KB 들이 청크 임베딩에 쓴 것과 동일한 (config, model) 로 query 임베딩.
-    const { config: llmConfig, model } =
-      await this.modelConfigService.resolveEmbedding({
-        embeddingModelConfigId,
-        workspaceId,
-      });
-    const embeddings = await this.llmService.embed(
-      llmConfig,
-      [query],
-      model,
-      undefined /* opts */,
-      'query',
+    const queryEmbedding = await this.embedQuery(
+      run,
+      embeddingModelConfigId,
+      dim,
+      'group',
     );
-    const queryEmbedding = embeddings[0];
-    if (!queryEmbedding || queryEmbedding.length !== dim) {
-      this.logger.warn(
-        `Skipping group model=${model} dim=${dim}: returned embedding has unexpected dimension ${queryEmbedding?.length}`,
-      );
-      return [];
-    }
+    if (!queryEmbedding) return [];
     const vectorStr = `[${queryEmbedding.join(',')}]`;
     const cast = getEmbeddingCastType(dim);
     const castExpr = `${cast}(${dim})`;
@@ -494,7 +651,7 @@ export class RagSearchService {
         AND 1 - (dc.embedding::${castExpr} <=> $1::${castExpr}) >= $3
       ORDER BY score DESC
       LIMIT $4`,
-        [vectorStr, kbIds, threshold, topK, workspaceId],
+        [vectorStr, kbIds, threshold, topK, run.workspaceId],
       );
     });
 
@@ -516,9 +673,8 @@ export class RagSearchService {
   // entity_count = 0 (추출 미완료) 이면 자동으로 vector seed 만 회수되어 graceful fallback.
   private async searchGraphKb(
     kb: KbRow,
-    query: string,
+    run: SearchRun,
     threshold: number,
-    workspaceId: string,
   ): Promise<GraphGroupResult> {
     if (kb.embeddingDimension == null) {
       return {
@@ -530,24 +686,13 @@ export class RagSearchService {
       };
     }
     const dim = kb.embeddingDimension;
-    // KB 가 청크 임베딩에 쓴 것과 동일한 (config, model) 로 query 임베딩 (mismatch 방지).
-    const { config: llmConfig, model: graphEmbeddingModel } =
-      await this.modelConfigService.resolveEmbedding({
-        embeddingModelConfigId: kb.embeddingModelConfigId,
-        workspaceId,
-      });
-    const embeddings = await this.llmService.embed(
-      llmConfig,
-      [query],
-      graphEmbeddingModel,
-      undefined /* opts */,
-      'query',
+    const queryEmbedding = await this.embedQuery(
+      run,
+      kb.embeddingModelConfigId,
+      dim,
+      `graph KB ${kb.id}`,
     );
-    const queryEmbedding = embeddings[0];
-    if (!queryEmbedding || queryEmbedding.length !== dim) {
-      this.logger.warn(
-        `Skipping graph KB ${kb.id}: returned embedding has unexpected dimension ${queryEmbedding?.length}`,
-      );
+    if (!queryEmbedding) {
       return {
         rows: [],
         seedChunkCount: 0,
@@ -654,7 +799,7 @@ export class RagSearchService {
         vectorStr,
         kb.id,
         threshold,
-        workspaceId,
+        run.workspaceId,
         seedTopK,
         maxHops,
         seedTopK + expandLimit,
@@ -679,6 +824,7 @@ export class RagSearchService {
 
     // 메타 추적: traversed entity 수는 별도 SQL 로 빠르게 조회 (위 CTE 안에서는 LIMIT 처리 후라 정확하지 않을 수 있음).
     let traversedEntityCount = 0;
+    run.signal?.throwIfAborted();
     if (seedRows.length > 0) {
       // expanded CTE 가 자기 자신을 참조하는 재귀 traversal 이므로 WITH RECURSIVE 필수
       // (앞서 searchGraphKb 본 쿼리에서 동일 이슈로 "relation does not exist" 발생).

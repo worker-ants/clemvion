@@ -2,18 +2,21 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { isUuidShaped } from '../../../common/utils/uuid';
-import type {
-  ProcedureBookBinding,
-  ProcedureBookTool,
+import {
+  type ProcedureBookBinding,
+  type ProcedureBookTool,
+  searchesKnowledgeBase,
 } from '../book/procedure-book-definition.schema';
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 
-/** 최신 승인 버전이 쓰는 서비스와 도구 바인딩 */
+/** 최신 승인 버전이 쓰는 서비스 · 도구 바인딩과 지식 저장소를 찾는지 */
 export interface ApprovedProcedureBookFacts {
   services: readonly string[];
   /** 도구 정의 순서다. 바인딩이 없는 도구는 뺀다 */
   bindings: readonly ProcedureBookBinding[];
+  /** 노드가 고른 지식 저장소에서 찾는 계약이 있는가 */
+  usesKnowledgeBase: boolean;
 }
 
 interface ApprovedBookRow {
@@ -23,7 +26,7 @@ interface ApprovedBookRow {
 }
 
 /**
- * 절차집 여러 개의 최신 승인 버전에서 서비스와 바인딩만 읽는 포트. SOP 에이전트 노드의 그래프 경고가 쓴다
+ * 절차집 여러 개의 최신 승인 버전에서 서비스와 도구 계약만 읽는 포트. SOP 에이전트 노드의 그래프 경고가 쓴다
  * (NERV `CLE-NODE-SOP-CONFIG` 「그래프 경고」).
  *
  * 노드 실행이 쓰는 절차집 포트(`ProcedureBookPortFactory`)는 절차집 하나의 컴파일 결과와 벡터를 통째로 캐시한다. 이 포트는
@@ -76,6 +79,7 @@ export class ProcedureBookApprovedFactsQuery {
         bindings: (row.tools ?? []).flatMap((tool) =>
           tool.binding ? [tool.binding] : [],
         ),
+        usesKnowledgeBase: (row.tools ?? []).some(searchesKnowledgeBase),
       });
     }
     return map;

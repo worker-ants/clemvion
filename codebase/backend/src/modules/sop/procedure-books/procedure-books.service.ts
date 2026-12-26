@@ -72,6 +72,12 @@ const SORT_COLUMNS: Readonly<Record<string, string>> = {
   updated_at: 'pb.updated_at',
 };
 
+/**
+ * 승인 버전에 지식 저장소에서 찾는 계약이 있는가. `searchesKnowledgeBase` 와 같은 판정을 SQL 로 한다. 목록의 절차집마다 컴파일
+ * 결과를 읽어 오지 않으려고 데이터베이스에서 판정한다.
+ */
+const USES_KNOWLEDGE_BASE_SQL = `COALESCE((v.compiled -> 'tools') @> '[{"returns":"guides","source":"knowledge_base"}]'::jsonb, false)`;
+
 /** 목록은 초안 정의(`draft`, 최대 1MB)를 읽지 않는다. 항목 모양에 초안이 없다. */
 const LIST_COLUMNS = [
   'pb.id',
@@ -486,6 +492,7 @@ export class ProcedureBooksService {
       .addSelect('v.embedding_config_id', 'embedding_config_id')
       .addSelect('v.embedding_model', 'embedding_model')
       .addSelect('v.source_revision', 'source_revision')
+      .addSelect(USES_KNOWLEDGE_BASE_SQL, 'uses_knowledge_base')
       .where('v.procedure_book_id IN (:...bookIds)', { bookIds })
       .orderBy('v.procedure_book_id', 'ASC')
       .addOrderBy('v.version', 'DESC')

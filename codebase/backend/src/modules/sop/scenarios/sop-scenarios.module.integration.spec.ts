@@ -9,8 +9,10 @@ import '../../../app.module';
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { IntegrationOps } from '../../../nodes/integration/_ops/integration-ops';
+import { RagSearchService } from '../../knowledge-base/search/rag-search.service';
 import { externalFreeImports } from '../../execution-engine/__test-utils__/module-wiring';
 import { SopGuideSearch } from '../tool/sop-guide-search';
+import { SopKnowledgeSearch } from '../tool/sop-knowledge-search';
 import { SopToolExecutor } from '../tool/sop-tool-executor';
 import { SopToolModule } from '../tool/sop-tool.module';
 import { SopScenarioRunExecutor } from './sop-scenario-run.executor';
@@ -69,13 +71,19 @@ describe('SopScenariosModule 배선', () => {
   });
 
   it.each([SopScenarioRunExecutor, SopScenarioRunService])(
-    '$name 에서 도구 실행기 · 통합 실행 층 · 안내 문서 검색에 닿지 않는다',
+    '$name 에서 도구 실행기 · 통합 실행 층 · 안내 문서 검색 · 지식 저장소 검색에 닿지 않는다',
     (entry) => {
       const names = reachable(moduleRef.get<object>(entry));
       // 모델 호출까지는 따라간다.
       expect(names).toContain('SopScenarioTargets');
       expect(names).toContain('LlmService');
-      const forbidden = [SopToolExecutor, IntegrationOps, SopGuideSearch];
+      const forbidden = [
+        SopToolExecutor,
+        IntegrationOps,
+        SopGuideSearch,
+        SopKnowledgeSearch,
+        RagSearchService,
+      ];
       expect(forbidden.filter(({ name }) => names.has(name))).toEqual([]);
     },
   );

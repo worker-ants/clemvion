@@ -91,7 +91,25 @@ describe('ProcedureBookApprovedFactsQuery', () => {
     expect(result.get(BOOK)).toEqual({
       services: ['cafe24'],
       bindings: [{ service: 'cafe24', operation: 'list_orders' }],
+      usesKnowledgeBase: false,
     });
+  });
+
+  it.each([
+    [
+      '지식 저장소에서 찾는 계약',
+      { returns: 'guides', source: 'knowledge_base' },
+      true,
+    ],
+    ['절차집 안을 찾는 계약', { returns: 'guides' }, false],
+  ])('usesKnowledgeBase: %s', async (_label, tool, expected) => {
+    queryBuilder.getRawMany.mockResolvedValue([
+      { bookId: BOOK, services: [], tools: [{ returns: 'data' }, tool] },
+    ]);
+
+    const result = await query.findLatest([BOOK], WORKSPACE);
+
+    expect(result.get(BOOK)?.usesKnowledgeBase).toBe(expected);
   });
 
   it('services · tools 가 null 이면 빈 목록으로 읽는다', async () => {
@@ -101,7 +119,11 @@ describe('ProcedureBookApprovedFactsQuery', () => {
 
     const result = await query.findLatest([BOOK], WORKSPACE);
 
-    expect(result.get(BOOK)).toEqual({ services: [], bindings: [] });
+    expect(result.get(BOOK)).toEqual({
+      services: [],
+      bindings: [],
+      usesKnowledgeBase: false,
+    });
   });
 
   // 컴파일 결과의 모양은 승인할 때 보장된다. 깨진 값은 바인딩 없음으로 넘기지 않고 던진다. 부르는 쪽이 로그를 남긴다.

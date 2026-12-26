@@ -183,6 +183,7 @@ function createRuntime(
     dryRun: false,
     principal: input.principal,
     connections: {},
+    knowledgeBase: null,
     ...(input.signal ? { signal: input.signal } : {}),
   };
   const state = createInitialSopRunnerState();

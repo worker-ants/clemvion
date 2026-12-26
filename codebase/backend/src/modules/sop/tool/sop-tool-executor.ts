@@ -19,6 +19,7 @@ import type {
   ProcedureBookBinding,
   ProcedureBookTool,
 } from '../book';
+import { searchesKnowledgeBase } from '../book';
 import { createBindingOperationLookup } from '../book/procedure-book-binding-metadata';
 import type { SopConnection } from '../sop-connections';
 import type { ResolvedBinding } from './binding-adapter';
@@ -37,6 +38,7 @@ import {
 } from './field-spec';
 import { operationResponseRoot } from './operation-binding';
 import { SopGuideSearch } from './sop-guide-search';
+import { SopKnowledgeSearch } from './sop-knowledge-search';
 import type { SopToolCallState } from './sop-tool-call.entity';
 import {
   CLAIM_STATE_CHECK_OPERATION,
@@ -133,7 +135,7 @@ type SentCall =
  *
  * HTTP · Cafe24 · MakeShop · 이메일 · 웹훅 · MCP 바인딩의 계약 찾기 · 역할 · 소유권 · 입력 매핑 · dry-run 값 전달 ·
  * 실행 층 호출 · 호출 기록 · 응답 매핑을 맡는다. `returns: guides` 계약은 바인딩 · 연결 · 2단계를 보지 않고 안내 문서
- * 검색(`SopGuideSearch`)으로 간다. Cafe24 바인딩의 소유자 확인 · `$principal.userId` 는 회원 ID 출처 확인을 거친다.
+ * 검색(`SopGuideSearch`)이나 지식 저장소 검색(`SopKnowledgeSearch`)으로 간다. Cafe24 바인딩의 소유자 확인 · `$principal.userId` 는 회원 ID 출처 확인을 거친다.
  * MakeShop 에서 아직 실행하지 않는 조합은 쓸 수 없는 조합으로 막는다(`findServiceConflict`). Cafe24 클레임 생성은
  * 시작 기록 뒤 주 호출 전에 품목 상태를 확인한다(`checkClaimState`).
  *
@@ -157,6 +159,7 @@ export class SopToolExecutor {
     private readonly integrations: SopToolIntegrations,
     private readonly ledger: SopToolLedger,
     private readonly guides: SopGuideSearch,
+    private readonly knowledge: SopKnowledgeSearch,
   ) {
     this.resolveBinding = createBindingResolver(
       createBindingOperationLookup(ops),
@@ -202,7 +205,7 @@ export class SopToolExecutor {
     const found = await this.findContract(call, run, lookup);
     if (!found.ok) return run.fail(found);
     if (found.tool.returns === 'guides') {
-      return this.searchGuides(call, run, found.compiled);
+      return this.searchGuides(call, run, found.compiled, found.tool);
     }
     const step1 = this.bindCall(call, run, lookup, found.compiled, found.tool);
     if (!step1.ok) return run.fail(step1);
@@ -271,7 +274,8 @@ export class SopToolExecutor {
   }
 
   /**
-   * `returns: guides` 계약. 바인딩 · 연결 · 2단계를 보지 않고 안내 문서 검색으로 간다.
+   * `returns: guides` 계약. 바인딩 · 연결 · 2단계를 보지 않고 검색으로 간다. `source: knowledge_base` 면 노드가 고른
+   * 지식 저장소에서, 아니면 승인 버전의 안내 문서에서 찾는다.
    * 결과 `effect` 는 계약 유형과 상관없이 `read` 이고 `calls` 는 비어 있다(「안내 문서 검색 — 결과」).
    * dry-run 에서도 같은 방법으로 찾고 모의 응답을 만들지 않는다(같은 절). 그래서 `call.dryRun` 을 보지 않는다.
    */
@@ -279,7 +283,17 @@ export class SopToolExecutor {
     call: SopToolCall,
     run: ToolRun,
     compiled: CompiledProcedureBook,
+    tool: ProcedureBookTool,
   ): Promise<SopToolResult> {
+    if (searchesKnowledgeBase(tool)) {
+      const found = await this.knowledge.search(call);
+      return found.ok
+        ? run.succeed(
+            { rows: found.rows, knowledgeBase: found.knowledgeBase },
+            false,
+          )
+        : run.fail(found.failure);
+    }
     const found = await this.guides.search(call, compiled.guides);
     return found.ok
       ? run.succeed({ rows: found.rows }, false)
@@ -417,6 +431,7 @@ export class SopToolExecutor {
       args: lookupArgs.args,
       principal: call.principal,
       connections: call.connections,
+      knowledgeBase: call.knowledgeBase,
       dryRun: call.dryRun,
       signal: call.signal,
       nodeExecutionId: call.nodeExecutionId,

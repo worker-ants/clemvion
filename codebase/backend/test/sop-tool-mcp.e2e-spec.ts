@@ -220,6 +220,7 @@ describe('SOP tool executor — MCP bindings (e2e)', () => {
       args: { title: { value: 'Late delivery', source: 'user' } },
       principal: null,
       connections: { mcp: { integrationId, fromExpression: false } },
+      knowledgeBase: null,
       dryRun: false,
       signal: new AbortController().signal,
       nodeExecutionId: await insertNodeExecution(db, executionId, nodeId),

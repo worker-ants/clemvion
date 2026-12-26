@@ -29,6 +29,7 @@ export interface LatestVersionRow {
   embedding_config_id: string;
   embedding_model: string;
   source_revision: number;
+  uses_knowledge_base: boolean;
 }
 
 /** 승인 버전 목록에서 응답에 필요한 열만 읽은 행. 정의 · 컴파일 결과 · 임베딩 열은 읽지 않는다. */
@@ -107,6 +108,7 @@ export function toLatestVersionDto(
     warningCount: Number(row.warning_count),
     embeddingModel: row.embedding_model,
     needsReapproval: needsReapproval(row, current),
+    usesKnowledgeBase: row.uses_knowledge_base,
   };
 }
 

@@ -718,6 +718,7 @@ describe('exportProcedureBookYaml', () => {
           output: { 아이디: 'list[0].id' },
         },
       },
+      { id: 'kb', type: 'read', returns: 'guides', source: 'knowledge_base' },
     ],
     guides: [
       { id: 'g', title: '제목', body: '첫 줄\n\n  들여쓴 줄\n끝 공백 ' },
@@ -750,6 +751,10 @@ describe('exportProcedureBookYaml', () => {
     expect(reimported.definition.guides[0].body).toBe(
       definition.guides[0].body,
     );
+    expect(reimported.definition.tools.map((tool) => tool.source)).toEqual([
+      undefined,
+      'knowledge_base',
+    ]);
     expect(reimported.definition.procedures[0].needs.n.type.values).toEqual([
       'yes',
       'no',

@@ -13,6 +13,8 @@ const CAFE24 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const OTHER_CAFE24 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const MAKESHOP = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const HTTP = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const KB = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+const OTHER_KB = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 
 const SCOPES: Record<string, string> = {
   orders_get: 'mall.read_order',
@@ -36,6 +38,7 @@ function makeDeps(
     books?: Record<string, SopApprovedBookFacts>;
     connections?: Record<string, SopConnectionFacts>;
     triggers?: SopIdentityTriggerFacts[];
+    knowledgeBases?: string[];
   } = {},
 ) {
   const loadApprovedBooks = jest.fn((ids: readonly string[]) =>
@@ -61,13 +64,25 @@ function makeDeps(
   const loadIdentityTriggers = jest.fn(() =>
     Promise.resolve(options.triggers ?? []),
   );
+  const loadKnowledgeBases = jest.fn((ids: readonly string[]) =>
+    Promise.resolve(
+      new Set(ids.filter((id) => options.knowledgeBases?.includes(id))),
+    ),
+  );
   const deps: SopAgentGraphWarningDeps = {
     loadApprovedBooks,
     loadConnections,
     loadIdentityTriggers,
+    loadKnowledgeBases,
     cafe24RequiredScope: (op) => SCOPES[op] ?? null,
   };
-  return { deps, loadApprovedBooks, loadConnections, loadIdentityTriggers };
+  return {
+    deps,
+    loadApprovedBooks,
+    loadConnections,
+    loadIdentityTriggers,
+    loadKnowledgeBases,
+  };
 }
 
 const granted = (...scopes: string[]): SopConnectionFacts => ({
@@ -111,7 +126,9 @@ describe('evaluateSopAgentGraphWarnings', () => {
 
     it('같은 절차집을 고른 노드가 여럿이어도 절차집은 한 번만 조회한다', async () => {
       const { deps, loadApprovedBooks } = makeDeps({
-        books: { [BOOK]: { services: [], bindings: [] } },
+        books: {
+          [BOOK]: { services: [], bindings: [], usesKnowledgeBase: false },
+        },
       });
       const results = await evaluateSopAgentGraphWarnings(
         [
@@ -136,6 +153,7 @@ describe('evaluateSopAgentGraphWarnings', () => {
           [BOOK]: {
             services: ['cafe24', 'http', 'makeshop'],
             bindings: [],
+            usesKnowledgeBase: false,
           },
         },
         connections: { [HTTP]: { grantedScopes: null } },
@@ -170,7 +188,9 @@ describe('evaluateSopAgentGraphWarnings', () => {
 
     it('승인 버전이 쓰지 않는 서비스의 연결은 보지 않는다', async () => {
       const { deps, loadConnections } = makeDeps({
-        books: { [BOOK]: { services: [], bindings: [] } },
+        books: {
+          [BOOK]: { services: [], bindings: [], usesKnowledgeBase: false },
+        },
       });
       const results = await evaluateSopAgentGraphWarnings(
         [node({ procedureBookId: BOOK, connections: { cafe24: CAFE24 } })],
@@ -182,7 +202,13 @@ describe('evaluateSopAgentGraphWarnings', () => {
 
     it('connections 가 객체가 아니면 연결이 없는 것으로 본다', async () => {
       const { deps } = makeDeps({
-        books: { [BOOK]: { services: ['http'], bindings: [] } },
+        books: {
+          [BOOK]: {
+            services: ['http'],
+            bindings: [],
+            usesKnowledgeBase: false,
+          },
+        },
       });
       const results = await evaluateSopAgentGraphWarnings(
         [node({ procedureBookId: BOOK, connections: 'nope' })],
@@ -196,6 +222,7 @@ describe('evaluateSopAgentGraphWarnings', () => {
     const book = (bindings: ProcedureBookBinding[]): SopApprovedBookFacts => ({
       services: ['cafe24'],
       bindings,
+      usesKnowledgeBase: false,
     });
 
     it('권한 범위가 목록에 없는 operation 을 처음 나온 순서로 한 번씩 이어 낸다', async () => {
@@ -285,6 +312,7 @@ describe('evaluateSopAgentGraphWarnings', () => {
         books: {
           [BOOK]: {
             services: ['makeshop'],
+            usesKnowledgeBase: false,
             bindings: [
               {
                 service: 'makeshop',
@@ -318,10 +346,82 @@ describe('evaluateSopAgentGraphWarnings', () => {
     });
   });
 
+  describe('sop_agent:knowledge-base-missing (REQ-SOPNODE-051)', () => {
+    const searching: SopApprovedBookFacts = {
+      services: [],
+      bindings: [],
+      usesKnowledgeBase: true,
+    };
+    const missing = (nodeId: string) => ({
+      ruleId: 'sop_agent:knowledge-base-missing',
+      severity: 'warning',
+      nodeId,
+      message:
+        'Choose a knowledge base for this node to search. If none is chosen or the chosen one was deleted, the agent replies without search results.',
+    });
+
+    it('고르지 않았거나 없는 저장소면 구별하지 않고 params 없이 낸다', async () => {
+      const { deps } = makeDeps({
+        books: { [BOOK]: searching },
+        knowledgeBases: [KB],
+      });
+      const results = await evaluateSopAgentGraphWarnings(
+        [
+          node({ procedureBookId: BOOK }, 'none'),
+          node({ procedureBookId: BOOK, knowledgeBaseId: '' }, 'empty'),
+          node({ procedureBookId: BOOK, knowledgeBaseId: OTHER_KB }, 'gone'),
+          node({ procedureBookId: BOOK, knowledgeBaseId: KB }, 'ok'),
+        ],
+        deps,
+      );
+      expect(results).toEqual([
+        missing('none'),
+        missing('empty'),
+        missing('gone'),
+      ]);
+    });
+
+    it('저장소는 이 계약이 있는 노드가 고른 것만 모아 한 번에 읽는다', async () => {
+      const { deps, loadKnowledgeBases } = makeDeps({
+        books: {
+          [BOOK]: searching,
+          [OTHER_BOOK]: { ...searching, usesKnowledgeBase: false },
+        },
+        knowledgeBases: [KB],
+      });
+      const results = await evaluateSopAgentGraphWarnings(
+        [
+          node({ procedureBookId: BOOK, knowledgeBaseId: KB }, 'n1'),
+          node({ procedureBookId: BOOK, knowledgeBaseId: KB }, 'n2'),
+          node({ procedureBookId: OTHER_BOOK, knowledgeBaseId: OTHER_KB }, 'x'),
+          node({ procedureBookId: 'gone', knowledgeBaseId: OTHER_KB }, 'y'),
+        ],
+        deps,
+      );
+      expect(loadKnowledgeBases.mock.calls).toEqual([[[KB]]]);
+      expect(results.map((r) => [r.ruleId, r.nodeId])).toEqual([
+        ['sop_agent:book-not-approved', 'y'],
+      ]);
+    });
+
+    it('고른 저장소가 하나도 없으면 조회하지 않고 경고만 낸다', async () => {
+      const { deps, loadKnowledgeBases } = makeDeps({
+        books: { [BOOK]: searching },
+      });
+      const results = await evaluateSopAgentGraphWarnings(
+        [node({ procedureBookId: BOOK })],
+        deps,
+      );
+      expect(loadKnowledgeBases).not.toHaveBeenCalled();
+      expect(results).toEqual([missing('n1')]);
+    });
+  });
+
   describe('sop_agent:member-source-mismatch', () => {
     const ownerBook: SopApprovedBookFacts = {
       services: ['cafe24'],
       bindings: [cafe24('orders_get', { owner: { path: 'member_id' } })],
+      usesKnowledgeBase: false,
     };
     const config = { procedureBookId: BOOK, connections: { cafe24: CAFE24 } };
     const connections = { [CAFE24]: { grantedScopes: null } };
@@ -390,6 +490,7 @@ describe('evaluateSopAgentGraphWarnings', () => {
         books: {
           [BOOK]: {
             services: ['cafe24'],
+            usesKnowledgeBase: false,
             bindings: [
               cafe24('orders_get', {
                 params: { member_id: '$principal.userId' },
@@ -411,6 +512,7 @@ describe('evaluateSopAgentGraphWarnings', () => {
         books: {
           [BOOK]: {
             services: ['cafe24', 'makeshop'],
+            usesKnowledgeBase: false,
             bindings: [
               cafe24('orders_get', {
                 params: { limit: 10 },

@@ -15,6 +15,10 @@ import {
   toolTarget,
 } from './procedure-book-check-context';
 import type { CheckTarget } from './procedure-book-check-issues';
+import {
+  type ProcedureBookTool,
+  searchesKnowledgeBase,
+} from './procedure-book-definition.schema';
 
 /**
  * 절차 밖 항목의 정의 검사: ID, 개념 체계, 도구 계약, 안내 문서.
@@ -310,13 +314,36 @@ function unknownRoleParams(unknown: readonly string[]): {
   };
 }
 
+/**
+ * 지식 저장소에서 찾는 계약의 접근 권한. 저장소 문서는 역할로 거르지 않으므로 적은 제한은 지켜지지 않는다. 고칠 곳이 하나라
+ * 계약마다 하나만 낸다.
+ */
+function checkSearchSourceAccess(
+  ctx: DefinitionCheckContext,
+  tool: ProcedureBookTool,
+  at: CheckTarget,
+): void {
+  if (tool.access !== 'public') {
+    ctx.issues.error('search-source-restricted', at, {}, 'access');
+  } else if (tool.requiredRoles.length > 0) {
+    ctx.issues.error('search-source-restricted', at, {}, 'requiredRoles');
+  }
+}
+
 /** 도구 계약 */
 export function checkTools(ctx: DefinitionCheckContext): void {
   ctx.definition.tools.forEach((tool, index) => {
     const at = toolTarget(index, tool.id);
+    if (tool.returns === 'data' && tool.source !== undefined) {
+      ctx.issues.error('search-source-misplaced', at, {}, 'source');
+    }
+    const inKnowledgeBase = searchesKnowledgeBase(tool);
+    if (inKnowledgeBase) checkSearchSourceAccess(ctx, tool, at);
     if (tool.access === 'owner') {
       if (tool.owner === undefined) {
-        ctx.issues.error('missing-owner', at, {}, 'owner');
+        if (!inKnowledgeBase) {
+          ctx.issues.error('missing-owner', at, {}, 'owner');
+        }
       } else {
         const ownerClass = ctx.classById.get(tool.owner.class);
         if (ownerClass === undefined) {
@@ -339,7 +366,11 @@ export function checkTools(ctx: DefinitionCheckContext): void {
         }
       }
     }
-    if (tool.access === 'role' && tool.requiredRoles.length === 0) {
+    if (
+      tool.access === 'role' &&
+      tool.requiredRoles.length === 0 &&
+      !inKnowledgeBase
+    ) {
       ctx.issues.error('missing-roles', at, {}, 'requiredRoles');
     }
     if (Object.hasOwn(tool.output, 'rows')) {

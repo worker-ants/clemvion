@@ -478,6 +478,82 @@ describe('checkProcedureBookDefinition — 계약', () => {
     ]);
   });
 
+  describe('지식 저장소에서 찾는 계약', () => {
+    /** `kb.search`(returns: guides) 계약을 지식 저장소에서 찾게 바꾸고 고친다. */
+    const checkSearch = (
+      edit: (tool: ProcedureBookDefinition['tools'][number]) => void,
+    ) =>
+      checkWith((d) => {
+        d.tools[2].source = 'knowledge_base';
+        edit(d.tools[2]);
+      });
+
+    it('누구나 부를 수 있는 검색 계약은 받는다', () => {
+      expect(checkSearch(() => undefined).issues).toEqual([]);
+    });
+
+    it('search-source-misplaced: returns: data 계약에 source 가 있다', () => {
+      const result = checkWith((d) => {
+        d.tools[0].source = 'knowledge_base';
+      });
+      expect(brief(result)).toEqual([
+        only(
+          'error',
+          'search-source-misplaced',
+          'tool',
+          'orders.get',
+          'source',
+        ),
+      ]);
+    });
+
+    it.each(['owner', 'role'] as const)(
+      'search-source-restricted: access 가 %s 면 소유자 · 역할 누락을 함께 내지 않는다',
+      (access) => {
+        const result = checkSearch((tool) => {
+          tool.access = access;
+        });
+        expect(brief(result)).toEqual([
+          only(
+            'error',
+            'search-source-restricted',
+            'tool',
+            'kb.search',
+            'access',
+          ),
+        ]);
+      },
+    );
+
+    it('search-source-restricted: access 가 public 이어도 requiredRoles 가 있으면 낸다', () => {
+      const result = checkSearch((tool) => {
+        tool.requiredRoles = ['customer'];
+      });
+      expect(brief(result)).toEqual([
+        only(
+          'error',
+          'search-source-restricted',
+          'tool',
+          'kb.search',
+          'requiredRoles',
+        ),
+      ]);
+    });
+
+    it('절차집 안을 찾는 계약의 승인 결과는 그대로다', () => {
+      const restricted = checkWith((d) => {
+        d.tools[2].requiredRoles = ['customer'];
+      });
+      expect(restricted.issues).toEqual([]);
+      const missingRoles = checkWith((d) => {
+        d.tools[2].access = 'role';
+      });
+      expect(brief(missingRoles)).toEqual([
+        only('error', 'missing-roles', 'tool', 'kb.search', 'requiredRoles'),
+      ]);
+    });
+  });
+
   it('dangling-owner-class · bad-owner-via', () => {
     const result = checkWith((d) => {
       d.tools[0].owner = { class: 'Missing', via: '회원' };

@@ -61,7 +61,7 @@ export const SOP_TOOL_CODES = {
   },
   SOP_TOOL_SEARCH_NOT_CONFIGURED: {
     errorClass: 'auth',
-    message: 'Guide search is not configured for this version.',
+    message: 'Guide search is not configured.',
   },
   SOP_TOOL_UNAVAILABLE: {
     errorClass: 'unavailable',

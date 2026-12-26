@@ -14,6 +14,7 @@ import { WorkflowVersionsModule } from '../workflow-versions/workflow-versions.m
 import { ModelConfigModule } from '../model-config/model-config.module';
 import { WorkflowChannelAuthorizer } from './workflow-channel-authorizer';
 import { IntegrationsModule } from '../integrations/integrations.module';
+import { KnowledgeBaseExistenceModule } from '../knowledge-base/knowledge-base-existence.module';
 import { ProcedureBooksModule } from '../sop/procedure-books/procedure-books.module';
 import { WebChatIdentityTriggersModule } from '../triggers/webchat-identity-triggers.module';
 import { AiAgentToolBudgetWarningEvaluator } from './ai-agent-tool-budget-warning.evaluator';
@@ -43,11 +44,13 @@ import { SopAgentGraphWarningEvaluator } from './sop-agent-graph-warning.evaluat
     forwardRef(() => ExecutionEngineModule),
     WorkflowVersionsModule,
     ModelConfigModule,
-    // SOP 에이전트 노드 그래프 경고가 쓰는 읽기 포트의 제공처. 셋 다 이 모듈로 돌아오는 import 가 없다. 트리거만
-    // `TriggersModule` 대신 읽기 포트 모듈을 쓴다(`webchat-identity-triggers.module.ts`).
+    // SOP 에이전트 노드 그래프 경고가 쓰는 읽기 포트의 제공처. 모두 이 모듈로 돌아오는 import 가 없다. 트리거와
+    // 지식 저장소는 순환을 피하려고 읽기 포트만 담은 모듈을 쓴다(`webchat-identity-triggers.module.ts` ·
+    // `knowledge-base-existence.module.ts`).
     IntegrationsModule,
     ProcedureBooksModule,
     WebChatIdentityTriggersModule,
+    KnowledgeBaseExistenceModule,
   ],
   controllers: [WorkflowsController],
   providers: [

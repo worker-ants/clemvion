@@ -304,6 +304,7 @@ export class SopTemplateTools implements SopToolPort {
     }
     if (tool.returns === 'guides') {
       const found = searchFixtureGuides(
+        tool,
         call.args,
         compiled,
         this.principalRoles(call.principal),

@@ -29,6 +29,7 @@ import { setEnvForEach } from '../../../shared/testing/env';
 import type { CompiledProcedureBook, ProcedureBookTool } from '../book';
 import { args, makeTool } from './__test-utils__/tool-fixtures';
 import type { SopGuideSearch } from './sop-guide-search';
+import type { SopKnowledgeSearch } from './sop-knowledge-search';
 import type { SopToolContracts } from './sop-tool-contracts';
 import { SopToolExecutor } from './sop-tool-executor';
 import { idempotencyKeyOf } from './sop-tool-keys';
@@ -161,6 +162,7 @@ function setup(integration: Integration, tools = TOOLS) {
     integrations as unknown as IntegrationsService,
     ledger as unknown as SopToolLedger,
     { search: jest.fn() } as unknown as SopGuideSearch,
+    { search: jest.fn() } as unknown as SopKnowledgeSearch,
   );
   return { executor, run, integrations, ledger, activity };
 }
@@ -183,6 +185,7 @@ function call(overrides: Partial<SopToolCall>): SopToolCall {
       email: { integrationId: 'mailpin000000001', fromExpression: false },
       webhook: { integrationId: 'hookpin000000001', fromExpression: false },
     },
+    knowledgeBase: null,
     dryRun: false,
     signal: new AbortController().signal,
     nodeExecutionId: 'ne-1',

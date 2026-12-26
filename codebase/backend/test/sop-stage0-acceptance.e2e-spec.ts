@@ -280,6 +280,7 @@ describe('SOP 0단계 완료 확인 — 가짜 HTTP 쇼핑몰 (e2e)', () => {
       args: { 주문번호: { value: orderNo, source: 'user' } },
       principal: { userId: CUSTOMER, source: null },
       connections: { http: { integrationId, fromExpression: false } },
+      knowledgeBase: null,
       dryRun: false,
       signal: new AbortController().signal,
       nodeExecutionId: await newNodeExecution(),

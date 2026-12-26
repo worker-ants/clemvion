@@ -373,6 +373,8 @@ export interface SopTurnContext {
   signal?: AbortSignal;
   principal: SopPrincipal | null;
   connections: SopConnections;
+  /** 노드가 고른 지식 저장소와 점수 하한. 고르지 않았으면 null 이다. 턴마다 다시 읽고 체크포인트에 넣지 않는다. */
+  knowledgeBase: { id: string; threshold: number } | null;
   limits?: Partial<SopRunnerLimits>;
   /**
    * 엔진이 트리거 identity 의 검증 결과 필드만 복사해 넘긴 값. `turn_start` 추적에만 싣고 권한 판단에는 쓰지 않는다
