@@ -2,19 +2,19 @@
 id: "CLE-SOP-APPROVAL"
 title: "SOP 승인 요청"
 type: "feature"
-version: 2
+version: 3
 status: "approved"
 requirements: ["REQ-SOPAPPROVAL-001", "REQ-SOPAPPROVAL-002", "REQ-SOPAPPROVAL-003", "REQ-SOPAPPROVAL-004", "REQ-SOPAPPROVAL-005", "REQ-SOPAPPROVAL-006", "REQ-SOPAPPROVAL-007", "REQ-SOPAPPROVAL-008", "REQ-SOPAPPROVAL-009", "REQ-SOPAPPROVAL-010", "REQ-SOPAPPROVAL-011", "REQ-SOPAPPROVAL-012", "REQ-SOPAPPROVAL-013", "REQ-SOPAPPROVAL-014", "REQ-SOPAPPROVAL-015", "REQ-SOPAPPROVAL-016", "REQ-SOPAPPROVAL-017", "REQ-SOPAPPROVAL-018", "REQ-SOPAPPROVAL-019", "REQ-SOPAPPROVAL-020", "REQ-SOPAPPROVAL-021", "REQ-SOPAPPROVAL-022", "REQ-SOPAPPROVAL-023", "REQ-SOPAPPROVAL-024"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "5c12fb299e8f05c71c7b12d9bed0e6d2a63e22bd479db7c067f7eb4ca7871170"
+content_hash: "d132e979deadb06748f794fc9d2571c6c473cbb362b2d9fe8993255baf4c7256"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "17ce9a34848349778a3739cbeb6479e1f80455adfd33c988db1cffef6ebe58a1"
-etag: "sha256-c59ce0571e748d370d6918b9ee61763a14c0c72af12c6ecbb9e76d548646d4d5"
+mirror_sha256: "19872769a6e6975eb72c805ac6d2dae7b6a02744354e3b3bd2e322902e55b06d"
+etag: "sha256-203f8e14332f194b46c760f02b7fdf68306692d1692171085a389ad036503b0a"
 ---
 > 구현 상태: 구현됨 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -151,7 +151,7 @@ SOP 승인 요청은 승인 수준의 action 을 담당자가 승인하거나 �
 
 - 승인한 action 은 [실행을 시작한다고 저장](CLE-SOP-APPROVAL-DATA.md#실행-시작-표시)한 뒤에만 실행한다. 그 사이 요청이 닫혔으면 실행하지 않고 턴을 끝낸다.
 - 실행기에 넘기는 principal 은 고객의 것이다. 소유권 확인과 사전 조회는 실행기가 이 호출에서 다시 한다([SOP 도구 실행기](CLE-SOP-TOOL.md)).
-- 결정 턴이 저장되기 전에 서버가 멈추면 같은 결정을 다시 반영한다. 실행 시작을 저장한 뒤에 멈췄으면 역할과 조건을 다시 판정하지 않는다. 실행 키가 같아서 이미 끝난 쓰기는 저장된 결과를 돌려받는다. 결과를 모르는 쓰기는 [결과 확인 조회](CLE-SOP-TURN-HITL.md#결과-확인-조회)의 규칙을 따른다.
+- 결정 턴이 저장되기 전에 서버가 멈추면 같은 결정을 다시 반영한다. 실행 시작을 저장한 뒤에 멈췄으면 역할과 조건을 [다시 판정하지 않는다](CLE-SOP-APPROVAL-DATA.md#시작한-쓰기는-다시-판정하지-않고-이어-간다). 실행 키가 같아서 이미 끝난 쓰기는 저장된 결과를 돌려받는다. 결과를 모르는 쓰기는 [결과 확인 조회](CLE-SOP-TURN-HITL.md#결과-확인-조회)의 규칙을 따른다.
 - 같은 신호가 두 번 오면 두 번째는 반영할 것이 없어 claim 에서 버린다. 턴이 돌지 않고 실행 상태도 바뀌지 않는다.
 - 결정 턴이 먼저 재개해 claim 을 얻지 못한 고객 입력은 버리지 않고 [미룬다](../CLE-EXEC/CLE-EXEC-WORKER-RESUME.md#결정-턴과-겹친-고객-입력).
 - 요청 건이 끝나 잠금이 풀리면 기다리던 요청 건을 그 턴에 이어 간다. 그 요청 건에 고객의 확정이 필요하면 카드까지만 보인다.
@@ -197,11 +197,11 @@ action 을 실행한 뒤 응답 작성에서 LLM 에러가 나면 `applied_at` �
 
 [마지막 턴 재시도](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작)로 대화를 이어 가면 재시도 턴이 돌기 전에 남은 요청을 다시 연다. 재시도 턴이 실행 단위 claim 을 얻는 트랜잭션에서 함께 한다. claim 을 얻지 못하면 요청도 다시 열리지 않는다.
 
-- 재시도하는 노드 실행(`node_execution_id`)이 끝나면서 닫은 요청만 연다. `close_reason` 이 `session_ended` 나 `execution_ended` 인 `closed` 는 `pending` 으로 되돌리고 `close_reason` 을 비운다. 반영하지 못한 결정과 만료는 `result` 를 비운다.
-- 어느 노드 실행이 닫았는지는 `_retryState` 의 `retriedNodeExecutionId` 로 안다. 이 값이 없는 옛 `_retryState` 로 재시도하면 요청을 다시 열지 않는다.
+- 재시도하는 노드 실행(`node_execution_id`)이 끝나면서 닫은 요청만 연다. `close_reason` 이 `session_ended` 나 `execution_ended` 인 `closed` 는 `pending` 으로 되돌리고 `close_reason` 을 비운다. 반영하지 못한 결정과 만료는 `result` 를 비운다. 비운 값이 `failed` · `not_applied` 이면 [실행 시작 표시](CLE-SOP-APPROVAL-DATA.md#실행-시작-표시)도 지운다.
+- 어느 노드 실행이 닫았는지는 `_retryState` 의 `retriedNodeExecutionId` 로 안다. 이 값이 없는 옛 `_retryState` 로는 요청을 다시 열지 않는다.
 - 고객의 취소나 버전 변경으로 닫은 요청은 다시 열지 않는다.
 - 재시도 턴이 도는 동안의 실행은 [끝난 실행](CLE-SOP-APPROVAL-DATA.md#정리-작업)이 아니다. 담당자는 다시 연 요청을 결정할 수 있고 정리 작업은 그 요청을 닫지 않는다.
-- 재시도 턴이 다시 실패하면 [남은 요청 닫기](#남은-요청-닫기)의 규칙으로 다시 닫는다.
+- 재시도 턴이 다시 실패하면 [남은 요청 닫기](#남은-요청-닫기)대로 닫는다.
 - 시한이 이미 지났으면 이어 간 턴 다음에 만료를 반영한다. 알림은 다시 보내지 않는다.
 
 ## 실행 유지
@@ -292,7 +292,7 @@ action 을 실행한 뒤 응답 작성에서 LLM 에러가 나면 `applied_at` �
 
 결정일: 2026-12-26
 
-실행이 취소돼도 진행 중인 결정 턴은 끝까지 돌고 그 결과는 저장되지 않는다([재개 턴의 취소는 턴 경계에서 처리한다](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-턴의-취소는-턴-경계에서-처리한다)). 이때 실행하지 않았다고 적으면 담당자가 같은 일을 다시 할 수 있다. 호출 기록만 보면 기록을 읽은 뒤에 나가는 쓰기를 놓친다. 그래서 action 을 실행하기 전에 요청 행에 표시를 남기고 닫힌 요청은 실행하지 않는다. 표시를 남긴 뒤 도구를 부르기 전에 닫으면 쓰기가 나가지 않았어도 `unknown` 이 된다. 담당자가 외부 서비스를 한 번 더 확인하는 편이 낫다고 보고 받아들인다.
+실행이 취소돼도 진행 중인 결정 턴은 끝까지 돌고 그 결과는 저장되지 않는다([재개 턴의 취소는 턴 경계에서 처리한다](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-턴의-취소는-턴-경계에서-처리한다)). 이때 실행하지 않았다고 적으면 담당자가 같은 일을 다시 할 수 있다. 호출 기록만 보면 기록을 읽은 뒤에 나가는 쓰기를 놓친다. 그래서 실행하기 전에 요청 행에 표시를 남기고 닫힌 요청은 실행하지 않는다. 표시를 남긴 뒤 도구를 부르기 전에 닫으면 쓰기가 나가지 않았어도 `unknown` 이다. 담당자가 외부 서비스를 한 번 더 확인하는 편이 낫다.
 
 - 기각한 대안: 턴 하나가 도는 시간만큼 기다렸다가 정한다. 대부분은 바로 정할 수 있는데 모두 늦어진다.
 
@@ -369,3 +369,4 @@ action 을 실행한 뒤 응답 작성에서 LLM 에러가 나면 `applied_at` �
 결정일: 2026-12-27
 
 `sopStateVersion` 을 올리면 배포할 때 입력을 기다리던 대화가 모두 끝난다([SOP 상태 버전](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md)). 새 상태는 승인 대기를 켠 노드에만 생기므로 켜는 순서로 막을 수 있다. 되돌리면 승인을 기다리던 대화를 재개할 수 없는 위험은 받아들인다.
+

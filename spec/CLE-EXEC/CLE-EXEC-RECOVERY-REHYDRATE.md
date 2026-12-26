@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-REHYDRATE"
 title: "장애 복구와 안전 종료 — 체크포인트와 rehydration"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "e775c7a06261b7db3f75fb4ef232177e875926f71e47649abe92f21e4b590e71"
-read_as: "approved"
-task: null
+content_hash: "eed4091856972a8af7b6220c42e3ce3f45faebd58a476b27f65720b2cbbac24d"
+read_as: "approved_fallback"
+task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "76257f6d2e7b30f0f24f95423458029e7007afb73d7f66e9dde0a9d66964024e"
-etag: "sha256-4256034fdc2e79bbc7b0c2b15301543c3dd8a5502642fa0fa668e652fafc3740"
+mirror_sha256: "157cb9029ba41436a375d56f0bc7af8af5296ba1feca20a58dbf334d119e674d"
+etag: "sha256-8480413f2544f2d19c8ad80bb72a085dbbc9a9329ceb46a7521c04dbebc822a1"
 ---
 ## 개요
 
@@ -73,7 +73,7 @@ rehydration 은 두 트리거로 들어온다. 둘 다 `rehydrateContext` 로 DB
 case A 는 다음 순서로 재개한다. case B 는 8단계의 "도착 입력으로 turn 핸들러 호출" 만 "turn 핸들러를 건너뛰고 진행" 으로 바꾸고 나머지(claim, rehydrate, routing 재등록, 진행)를 공유한다. 멀티턴 AI 노드의 처리 중이던 턴은 [재구동 절차](#재구동-절차) 3단계의 예외를 따른다.
 
 1. 클라이언트의 재개 명령이 controller 나 WS gateway 에 들어오고 재개 큐에 들어간다. 발행 쪽 규칙은 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) 에 있다.
-2. 임의 워커가 작업을 가져가 **재개 진입 원자 claim** 을 한다. `waiting_for_input` 조건부 UPDATE 로 `running` 으로 바꾼다. affected=0 이면 작업을 ack 하고 버린다([재개 진입 원자 claim](#재개-진입-원자-claim)).
+2. 임의 워커가 작업을 가져가 **재개 진입 원자 claim** 을 한다. `waiting_for_input` 조건부 UPDATE 로 `running` 으로 바꾼다. affected=0 이면 작업을 ack 하고 버린다. 예외까지 [재개 진입 원자 claim](#재개-진입-원자-claim) 이 정한다.
 3. **outbound routing context 를 다시 등록한다**(`triggerId` 와 `workflowId` 가 있을 때). 영속된 실행 행의 `triggerId` / `workflowId` / `input_data.chatChannel` 로 `execute()` 최초 등록과 같은 형태로 등록한다(CCH-AD-05). 등록이 실패해도 warn 로그만 남기고 rehydration 은 계속한다(best-effort). 종료 이벤트를 발행할 때 저절로 해제된다. park 한 서버 인스턴스에 남은 옛 등록은 유휴 TTL · 상한으로 회수되지만([WebSocket 연결과 채널 구독 — 메시지 · 구독 · 에러 「4.6 여러 서버 인스턴스에서의 전달」](../CLE-API/CLE-API-WS-MSG.md#46-여러-서버-인스턴스에서의-전달)) 이 단계가 다시 등록하므로 재개 뒤 전달에는 영향이 없다.
 4. `NodeExecution.outputData` 에서 원본 설정(`rawConfig`) 스냅샷과 멀티턴 AI 재개 체크포인트(`_resumeCheckpoint`)를 읽는다.
 5. `Execution.conversation_thread` 에서 대화 스레드 스냅샷을 손실 없이 되살린다. 영속 규칙은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 에 있다.
@@ -100,7 +100,7 @@ park 한 노드가 중첩 서브 워크플로우(`executeInline`) 안에 있으�
 
 ### 재개 진입 원자 claim
 
-- 워커는 처리 전에 재개 진입을 **DB 원자 claim** 으로 얻는다. 대상 행을 `waiting_for_input` 조건으로 `running` 으로 바꾸는 단일 UPDATE(`… WHERE status='waiting_for_input' RETURNING`)를 실행한다. **affected=1** 인 워커만 재개한다. **affected=0**(다른 워커가 이미 얻었거나 끝남)이면 바로 ack 하고 버린다.
+- 워커는 처리 전에 재개 진입을 **DB 원자 claim** 으로 얻는다. 대상 행을 `waiting_for_input` 조건으로 `running` 으로 바꾸는 단일 UPDATE(`… WHERE status='waiting_for_input' RETURNING`)를 실행한다. **affected=1** 인 워커만 재개한다. **affected=0**(다른 워커가 이미 얻었거나 끝남)이면 바로 ack 하고 버린다. 예외는 [결정 턴과 겹친 고객 입력](CLE-EXEC-WORKER-RESUME.md#결정-턴과-겹친-고객-입력) 하나다.
 - 이 claim 은 BullMQ 멱등성을 보완해 **정상 경로의 race 까지 기계적으로 막는다.** 확인과 실행 사이 틈이 없다. 그래서 여러 인스턴스(인스턴스마다 동시성 1이어도 인스턴스끼리는 병렬)와 재개 큐 동시성 상향 양쪽에서 "같은 턴 이중 실행 0" 불변식이 유지된다.
 - `waiting_for_input → running` 전이는 실행과 짝 노드 실행을 **단일 트랜잭션**으로 바꾼다. 원자성 규칙은 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 에 있다.
 - claim 을 얻은 **뒤**의 실패는 두 가지로 나뉜다.
@@ -147,7 +147,7 @@ park 한 노드가 중첩 서브 워크플로우(`executeInline`) 안에 있으�
 - **결과**: 재개한 턴의 LLM throw 는 claim 뒤 `running → failed` 로 끝낸다. 옛 "직접 `waiting_for_input → failed`" 를 **재개 경로에 한해** 부분 수정한 것이다. claim 이 끼지 않는 마감 서술은 바뀌지 않는다.
 - **기존 방식의 일반화**: 낙관적 claim 은 `_retryState` 소비("affected=1 인 쪽만 진행")에서 이미 쓰는 방식을 넓힌 것이지 새 동시성 프레임워크가 아니다. 동시성 1 전제를 유지하는 대안은 불변식을 운영 구성(단일 인스턴스)에 기대게 만든다. 동시성을 올릴 때 결국 이 변경이 필요해 비용만 뒤로 밀리므로 기각했다.
 - **구현**: 재개 진입 claim 은 affected 기반 race 판정이 필요해 `updateExecutionStatus`/`assertTransition` choke point 를 **거치지 않는** raw 조건부 UPDATE 로 실행과 노드 실행을 `waiting_for_input → running` 짝 전이한다. `ALLOWED_TRANSITIONS` 는 실행 전용이고 `waiting_for_input → running` 은 이미 표에 있다. 새 전이를 더한 것이 아니라 claim 이 그 전이를 조건부·원자로 하는 것이다. 실행 짝 UPDATE 가 종료 상태(동시 취소 등) 때문에 affected=0 이면 노드 claim 도 트랜잭션을 롤백해 버린다.
-- **착수 조건**: 같은 (executionId, nodeExecutionId) 를 동시에 두 번 재개하면 한쪽만 진행하는 unit 테스트와, form park 에 재개 작업 2건을 인위로 넣고 턴 이중 실행 0 을 확인하는 dockerized e2e. 사용자 승인 2026-07-02(Option A).
+- **착수 조건**: 같은 노드 실행을 동시에 두 번 재개해도 한쪽만 진행하는 unit 테스트와 form park 에 재개 작업 2건을 넣어도 한 번만 도는 dockerized e2e. 사용자 승인 2026-07-02(Option A).
 
 ### 마지막 턴 재시도에도 원자 claim 을 둔다
 

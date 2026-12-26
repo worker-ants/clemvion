@@ -2,19 +2,19 @@
 id: "CLE-PLAT-QUEUE"
 title: "비동기 큐와 Redis 키 목록"
 type: "design"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT"
 ancestors: ["CLE-VISION", "CLE-PLAT"]
 area: "CLE-PLAT"
-content_hash: "71abe1965f55a43bc456b4b88e1a355de06a184fb668046ef71a7226339b82f2"
+content_hash: "14b4d2599098b03b965b54890c90d872e95d095224ee1fdca2f75f0f97cda3c3"
 read_as: "approved_fallback"
 task: "CLE-T-9DF775"
 source_paths: []
-mirror_sha256: "a873facafc62e7495e0f69380c7dcfb3732e11927986132874e553bdc97816a2"
-etag: "sha256-0a8012e58c25037edce85baa2920664e7bd4f8fdc9b9f058e55fb5c631a85a5e"
+mirror_sha256: "55169c08024cff37874791cd2f5480580d0a1acb4566fa2f63f4eae0f414551d"
+etag: "sha256-fea44fccaba73f59b15133dcba9cedfad3bc47c7949e730dd62e24892abeb7bf"
 ---
 > 구현 상태: 구현됨 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -34,7 +34,7 @@ etag: "sha256-0a8012e58c25037edce85baa2920664e7bd4f8fdc9b9f058e55fb5c631a85a5e"
 | 큐 | 등록 모듈 | 생산자 | 소비자 | 작업 단위 | 상세 |
 | --- | --- | --- | --- | --- | --- |
 | `execution-run` | `execution-engine.module.ts` | `ExecutionEngineService.execute` (실행 행을 `pending` 으로 저장한 뒤 넣는다) | `ExecutionRunProcessor` (work-stealing, `runExecutionFromQueue`) | 실행의 첫 세그먼트(시작부터 첫 입력 대기나 종료까지). 시작 큐 | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) |
-| `execution-continuation` | `execution-engine.module.ts` | `ContinuationBusService.publish` (WebSocket 게이트웨이·REST 컨트롤러 경유) | `ContinuationExecutionProcessor` | 사용자 입력(폼·버튼·AI 메시지)이나 SOP 승인 요청의 결정으로 이어지는 재개 세그먼트. 재개 큐 | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) · [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) |
+| `execution-continuation` | `execution-engine.module.ts` | `ContinuationBusService.publish` (WebSocket·REST·`sop-approval-reconcile` 경유) | `ContinuationExecutionProcessor` | 사용자 입력(폼·버튼·AI 메시지)이나 SOP 승인 요청의 결정으로 이어지는 재개 세그먼트. 재개 큐 | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) · [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) |
 | `background-execution` | `execution-engine.module.ts` | `ExecutionEngineService.scheduleBackgroundBody` | `BackgroundExecutionProcessor` | Background 노드의 본문 흐름 | [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) |
 | `sop-scenario-run` | `sop-scenarios.module.ts` | `SopScenarioRunService` (편집자가 절차집 화면에서 실행을 누를 때) | `SopScenarioRunProcessor` (동시 처리 2) | 시나리오 실행 1건. 시나리오를 차례로 돌린다. 재시도하지 않는다 | [SOP 시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md#시나리오-실행) |
 | `sop-authoring-run` | `sop-authoring.module.ts` | `SopAuthoringRunService` (편집자가 규정 문서로 제안을 요청할 때) | `SopAuthoringRunProcessor` (동시 처리 2) | 작성 실행 1건. 재시도하지 않는다 | [SOP 작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md#작성-실행) |
@@ -203,3 +203,4 @@ BullMQ 내부 키(`bull:<queue>:*`)는 Redis 키지만 라이브러리가 이름
 - 기각: 외부 패키지(`@nest-lab/throttler-storage-redis` 등)를 쓴다. 새 의존성을 심사하는 부담이 커서 사람이 뺐다(2026-11-20).
 
 250ms 상한과 실패 뒤 5초 대기의 근거는 [HTTP API 규약 — 요청 빈도 제한](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한) 의 「저장소」 에 있다.
+
