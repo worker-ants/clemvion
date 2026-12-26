@@ -123,6 +123,7 @@ type NotifFixture = {
   type?: string;
   resourceId?: string | null;
   resourceType?: string | null;
+  approvalRequestId?: string | null;
 };
 
 function mockNotifResponse(notifs: NotifFixture[]) {
