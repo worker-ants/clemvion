@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-RETRY"
 title: "실행 상태 머신과 대기·재개 — 마지막 턴 재시도"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "dd55ab0d4655ca108df2cbc874042e4cfeab0b118d8fe2c56a1143ec6020a83c"
+content_hash: "097cc692853f64754256c911fa8d191f2c4bea506e31eebc6ee80ece637ea48c"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "df644bbd33689b4dcb6208968618cbbba782728538a0b3f7737d27d012610fb3"
-etag: "sha256-e02cff8a97ad895e4e9c94894a7f868c37e32ebfa78d8a39394b522be733f24c"
+mirror_sha256: "c5fac03d81a2d115b2f9625f5d372e7a9f9dbd342ea816d25afedb0117298510"
+etag: "sha256-fa5918b7d7991a008c7d9c70a7a8de3d635b8e7c3f89e3650746cb3ea73fb0a4"
 ---
 ## 개요
 
@@ -131,10 +131,11 @@ sequenceDiagram
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/execution-engine/retry-turn.service.ts` (재진입 `applyRetryLastTurn`, 재진입 확인 `admitReentry`, 포트 연결 여부 읽기 `loadOutOfScopePort`, 호출 경로 `loadCallPath`, 호출 노드의 새 행 `openCallRows`, 바깥 그래프 진행 `resumeCallersAfterRetry`, 새 행 마감 `closeRowIfRunning`)
-- `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (호출 경로 진행 `driveCalledFrames`)
-- `codebase/backend/src/nodes/ai/ai-agent/ai-turn-executor.ts` (AI 에이전트의 `_retryState`. `buildMultiTurnFinalOutput`)
-- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-retry.ts` (SOP 에이전트의 `_retryState`. `buildSopRetryState`)
+- `codebase/backend/src/modules/execution-engine/retry-turn.service.ts` (재진입 `applyRetryLastTurn` · `admitReentry`, 포트 연결 여부 `loadOutOfScopePort`, 호출 경로 `loadCallPath`, 호출 노드의 새 행 `openCallRows`, 바깥 그래프 진행 `resumeCallersAfterRetry`, 새 행 마감 `closeRowIfRunning`)
+- `codebase/backend/src/modules/execution-engine/retry-call-path.ts` (호출 경로 판정)
+- `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`driveCalledFrames`)
+- `codebase/backend/src/nodes/ai/ai-agent/ai-turn-executor.ts` (`buildMultiTurnFinalOutput`)
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-retry.ts` (`buildSopRetryState`)
 
 ## Rationale
 
