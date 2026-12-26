@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SYSVAL"
 title: "에러 코드 카탈로그 — 시스템 · 유효성 검증"
 type: "convention"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "9556d13ff201e1e509525618b31f332e3e021c9aa79d4302e2cc817c59eaecc6"
-read_as: "approved"
-task: null
+content_hash: "174c76c6ec53c2d80476ed35c154ec25160c233b2251e5d6560ecbc5a82bac56"
+read_as: "approved_fallback"
+task: "CLE-T-061X9H"
 source_paths: []
-mirror_sha256: "678b6984e39019ff95c4691bfb3f1ae48756df8985e944d3fa2b4686dd1c8093"
-etag: "sha256-eb78aadd155df4a7690a914e80a20316e7180e6fa43e318795960ad10d5f0820"
+mirror_sha256: "dea1a8ef2b5eb179fe5ae1a9d1b504d844dbca10c04384d51acda16dc9bc24ab"
+etag: "sha256-2a47d7f5c7ab3d2b37e91440341ce647dd172750115065f95deba54f77f60c82"
 ---
 ## 개요
 
@@ -27,7 +27,7 @@ etag: "sha256-eb78aadd155df4a7690a914e80a20316e7180e6fa43e318795960ad10d5f0820"
 | 코드 | 이름 | 설명 | 사용자 메시지 | 정의 문서 |
 |------|------|------|--------------|-----------|
 | `INTERNAL_ERROR` | 내부 서버 에러 | 예상하지 못한 서버 에러. 5xx 기본 코드. 클라이언트가 분기할 수 없는 예상된 내부 거부도 이 코드로 보낸다([시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 25 · 27) | "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요." | [에러 응답과 클라이언트 처리](CLE-API-ERROR.md) |
-| `SERVICE_UNAVAILABLE` | 서비스 불가 | 의존 서비스에 접근할 수 없거나 처리 대기열이 찼음. 다음 경우에 낸다. 1) 로그인 2단계 Passkey 인증 검증(`POST /api/auth/2fa/webauthn/authenticate/verify`)에서 Passkey 인증 챌린지를 기록하지 못할 때 낸다. 기록하지 못하는 조건은 [가입과 로그인 「Passkey 등록·인증 흐름」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-등록인증-흐름) 이 정한다. 2) 잠금 대기 상한(`SET LOCAL lock_timeout`)을 넘긴 요청(PostgreSQL `55P03`)에도 낸다([계정과 워크스페이스 데이터 흐름 「잠금 대기 초과는 503 `SERVICE_UNAVAILABLE` 로 낸다」](../CLE-ACCT/CLE-ACCT-DATA.md#잠금-대기-초과는-503-service_unavailable-로-낸다)). 3) 절차집 YAML 가져오기가 [대기 한도](../CLE-SOP/CLE-SOP-BOOK-SCHEMA.md#가져오기-한도)를 넘겨 들어올 때도 낸다. 4) [시나리오 실행](../CLE-SOP/CLE-SOP-SCENARIO.md#에러) 요청을 큐에 넣지 못할 때도 낸다. 5) [작성 실행](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) 요청의 원문이나 작업을 Redis 에 넣지 못하거나 글로 바꾸기를 기다리는 PDF 가 많을 때도 낸다 | "서비스를 일시적으로 사용할 수 없습니다." | [HTTP API 규약](CLE-API-CONV.md) 의 「6. HTTP 상태 코드」, [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md), [계정과 워크스페이스 데이터 흐름](../CLE-ACCT/CLE-ACCT-DATA.md), [절차집 — 화면과 API](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러), [SOP 시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md#에러), [SOP 작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) |
+| `SERVICE_UNAVAILABLE` | 서비스 불가 | 의존 서비스에 접근할 수 없거나 처리 대기열이 찼음. 다음 경우에 낸다. 1) 로그인 2단계 Passkey 인증 검증(`POST /api/auth/2fa/webauthn/authenticate/verify`)에서 Passkey 인증 챌린지를 기록하지 못할 때 낸다. 기록하지 못하는 조건은 [가입과 로그인 「Passkey 등록·인증 흐름」](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-등록인증-흐름) 이 정한다. 2) 잠금 대기 상한(`SET LOCAL lock_timeout`)을 넘긴 요청(PostgreSQL `55P03`)에도 낸다([계정과 워크스페이스 데이터 흐름 「잠금 대기 초과는 503 `SERVICE_UNAVAILABLE` 로 낸다」](../CLE-ACCT/CLE-ACCT-DATA.md#잠금-대기-초과는-503-service_unavailable-로-낸다)). 3) 절차집 YAML 가져오기가 [대기 한도](../CLE-SOP/CLE-SOP-BOOK-SCHEMA.md#가져오기-한도)를 넘겨 들어올 때도 낸다. 4) [시나리오 실행](../CLE-SOP/CLE-SOP-SCENARIO.md#에러) 요청을 큐에 넣지 못할 때도 낸다. 5) [작성 실행](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) 요청의 원문이나 작업을 Redis 에 넣지 못하거나, 글로 바꾸기를 기다리는 PDF 가 많거나, 서버가 내려가 PDF 를 읽다가 멈췄을 때도 낸다 | "서비스를 일시적으로 사용할 수 없습니다." | [HTTP API 규약](CLE-API-CONV.md) 의 「6. HTTP 상태 코드」, [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md), [계정과 워크스페이스 데이터 흐름](../CLE-ACCT/CLE-ACCT-DATA.md), [절차집 — 화면과 API](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러), [SOP 시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md#에러), [SOP 작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) |
 | `RATE_LIMITED` | 요청 빈도 제한 | 요청 빈도 제한 초과. 429 기본 코드 | "요청이 너무 많습니다. {retry_after}초 후 다시 시도해 주세요." | [HTTP API 규약](CLE-API-CONV.md) |
 
 ## 6.4 유효성 검증

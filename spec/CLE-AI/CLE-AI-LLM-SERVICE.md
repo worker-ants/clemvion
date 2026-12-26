@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM-SERVICE"
 title: "LLM 클라이언트 — 서비스 계층과 모델 목록"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-LLM"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-LLM"]
 area: "CLE-AI"
-content_hash: "e46c584c7e8f3442fff7eefdf07487d431cdbab392d7d7fc9801044aa1bf8778"
-read_as: "approved"
-task: null
+content_hash: "fd3ee32c88154e2f544c9fe1426c363935c9a2096065576349cd0eaaf4480548"
+read_as: "approved_fallback"
+task: "CLE-T-061X9H"
 source_paths: []
-mirror_sha256: "ea4d0d396cc86607014f9829acc7f81fa1c4687db708a4d4beb3b6befb71bd84"
-etag: "sha256-4242ca30c232c49db7da949fdd1de3fafd492b55978e7c67e6c12219000453b3"
+mirror_sha256: "8ba3ec1320110fb831b75dca62257f4f59e5b5b2ac56832469bd5e6a5aadf80a"
+etag: "sha256-bb6fffe9a40194765ab920bb2246e3cce49b37ab4fcd7243264723cbe92259d6"
 ---
 ## 개요
 
@@ -29,13 +29,13 @@ class LlmService {
   // chat / embed / resolveConfig 유지. testConnection 은 kind 별 probe 분기(아래 표).
 
   /** 배치 임베딩. 20개 단위로 나눠 보내고 내부 재시도를 한다. LLMClient.embed 의 래퍼.
-   *  opts(timeoutMs/disableInnerRetry)는 서비스 래퍼 전용이라 LLMClient 인터페이스에는 없다.
+   *  opts(timeoutMs/disableInnerRetry/retrySignal)는 서비스 래퍼 전용이라 LLMClient 인터페이스에는 없다.
    *  inputType 기본값은 'document'(적재), 검색 query 만 'query'. */
   embed(
     config: LlmConfig,
     texts: string[],
     model?: string,
-    opts?: Pick<LlmCallOptions, 'timeoutMs' | 'disableInnerRetry'>,
+    opts?: Pick<LlmCallOptions, 'timeoutMs' | 'disableInnerRetry'> & { retrySignal?: AbortSignal },
     inputType?: 'query' | 'document',   // 생략하면 'document'
   ): Promise<number[][]>;
 
@@ -51,18 +51,19 @@ class LlmService {
 }
 ```
 
-- `LlmCallOptions`(`timeoutMs`·`disableInnerRetry`·`signal`·`applyModelDefaults`)는 코드(`llm.service.ts`)가 기준이다. `chat` 은 넷을 모두 받는다. `embed` 는 그중 `timeoutMs`·`disableInnerRetry` 만 받는다. `chatStream` 은 `applyModelDefaults` 만 받고 취소 신호는 네 번째 인자 `signal` 로 받는다.
+- `LlmCallOptions`(`timeoutMs`·`disableInnerRetry`·`signal`·`applyModelDefaults`)는 코드(`llm.service.ts`)가 기준이다. `chat` 은 넷을 모두 받는다. `embed` 는 그중 `timeoutMs`·`disableInnerRetry` 만 받고 중단 신호(시한 초과나 취소)는 `retrySignal` 로 따로 받는다. `chatStream` 은 `applyModelDefaults` 만 받고 취소 신호는 네 번째 인자 `signal` 로 받는다.
 - 호출 예: `opts` 없이 query 임베딩만 원하면 네 번째 인자에 `undefined` 를 명시한다. `embed(config, texts, model, undefined, 'query')`. 위치 인자라서 `inputType` 만 넘길 때는 `opts` 자리를 비워야 한다.
 
 ### 호출 신뢰성 계약
 
-`chat` 호출은 `LlmCallOptions` 로 다음을 제어한다.
+`chat` 과 `embed` 호출은 옵션으로 다음을 제어한다. `embed` 가 받는 것은 `timeoutMs`·`disableInnerRetry`·`retrySignal` 이다.
 
 - `timeoutMs`: 주지 않으면 공통 기본값 10분(`LLM_CHAT_DEFAULT_TIMEOUT_MS = 600_000`)을 건다. `0` 이나 음수를 주면 타임아웃을 걸지 않는다. 0 보다 크면 `withTimeout` race 로 건다. 타임아웃은 `withRetry` 의 시도마다 따로 걸린다. 타임아웃이 난 시도는 다시 하지 않는다. `embed` 는 `timeoutMs` 를 받았을 때만 건다. 근거는 [LLM 클라이언트 Rationale](CLE-AI-LLM.md#llm-호출의-공통-상한을-정한다) 에 있다.
 - 프로바이더 SDK 에도 요청 타임아웃이 따로 있다. OpenAI·Anthropic·Azure OpenAI·Local(OpenAI 계열) 클라이언트는 SDK 를 만들 때 120초 요청 타임아웃이 들어간다. `timeoutMs` 는 이 SDK 타임아웃과 나란히 걸리고 먼저 발화하는 쪽이 실제 상한이다. 앱 레벨 값을 1차 상한으로 쓰려면 SDK 타임아웃보다 낮게 준다. Google 클라이언트는 SDK 를 만들 때 요청 타임아웃을 주지 않아(`new GoogleGenAI({ apiKey, apiVersion })`) SDK 타임아웃이 없다. SDK 요청 타이머는 응답 헤더가 오면 멈춘다. OpenAI·Anthropic SDK 는 429 · 5xx · 연결 실패 · 요청 타임아웃을 두 번 더 보낸다. 이 횟수는 네 클라이언트(OpenAI · Azure OpenAI · Local · Anthropic)의 SDK 생성자에 `maxRetries: 2`(`LLM_SDK_MAX_RETRIES`, `clients/sdk-options.ts`)로 고정한다. 그래서 한 호출이 SDK 타임아웃만으로 끝나기까지는 재전송을 포함해 최대 약 6분 걸린다. 노드별 앱 레벨 기본값(예: `AI_AGENT_LLM_CALL_TIMEOUT_MS`)은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 에서 정한다. 호출 경로별 값은 [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md) 의 NF-AI-01 이 모아 적는다.
 - `withTimeout` 은 콜백에 넘기는 내부 타임아웃 signal 을 호출자 `opts.signal` 과 `AbortSignal.any` 로 합쳐 SDK 요청에 넘긴다. 타임아웃이 나면 실제 프로바이더 HTTP 요청도 취소되므로 소켓이 남지 않는다(`listModels` 와 같은 방식). 타임아웃을 끄면(`0`) 호출자 `opts.signal` 만 넘긴다. Google 클라이언트는 `chat(params, signal)` 로 받은 signal 을 `generateContent` 의 `abortSignal` 로 넘긴다. `embed` 경로는 `client.embed` 가 signal 을 받지 않아 이 배선 밖이다.
 - `signal`: [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) 규약을 따른다. 취소되면 SDK 가 바로 throw 하고 재시도 대상이 아니다.
 - `disableInnerRetry`: 호출하는 쪽에 자체 재시도 층(예: 지식 저장소의 `retryWithBackoff`)이 있으면 내부 재시도를 꺼서 호출이 불어나지 않게 한다.
+- `retrySignal`: `embed` 만 받는다. 다음 배치나 재시도를 보내기 전에 끊긴 것을 보면 더 보내지 않고 그 중단 이유를 던진다. 재시도를 기다리는 중이면 바로 끝낸다. 이미 보낸 요청은 끊지 않는다(`LLMClient.embed` 가 신호를 받지 않는다). 요청까지 끊는 `chat` 의 `signal` 과 뜻이 달라서 이름을 나눴다. 넘기지 않는 호출은 재시도 횟수와 대기 시간이 그대로다. 지금은 SOP 의 질의 임베딩(`SopQueryEmbedder`)과 고객 메시지 임베딩(`SopEmbeddingAdapter`)이 넘긴다. 지식 저장소 검색은 넘기지 않는다. 중단 신호가 있는 검색(SOP 의 지식 저장소 도구)은 `disableInnerRetry` 를 켜고 자체 재시도에서 신호를 본다. 신호가 없는 검색(AI 에이전트의 검색 도구, 검색 API)은 내부 재시도를 그대로 쓴다.
 - 내부 `withRetry` 는 rate limit(HTTP 429 또는 "rate limit") 에만 최대 3회 재시도한다. 기본 대기는 지수 백오프(1초 · 2초 · 4초)다. RFC 7231 `Retry-After` 헤더(delta-seconds 또는 HTTP-date)가 더 긴 시간을 알리면 그 시간을 기다린다. 대기 상한은 60초다. 헤더 값이 0 이거나 지난 날짜여도 지수 백오프만큼은 기다린다([근거](#재시도-대기를-지수-백오프보다-짧게-잡지-않는다)). `withRetry` 의 시도마다 SDK 재전송이 따로 일어나므로 두 재시도는 곱해진다. 429 가 이어지면 한 `chat` 호출이 프로바이더에 최대 12번 요청을 보낸다(앱 시도 4번 × SDK 3번).
 - `chatStream` 에는 앱 재시도(`withRetry`)도 앱 타임아웃도 없다. 스트림을 열 때도 도중에도 앱이 다시 시도하지 않는다. OpenAI 계열과 Anthropic 은 스트림을 열 때 위 SDK 재전송만 있다. 열 때의 실패와 도중의 실패는 클라이언트가 스트림 `error` 이벤트로 넘긴다. 스트림을 여는 중에 취소되면 `done`(finishReason=`aborted`)으로 끝난다. 매핑은 [스트리밍 에러 매핑](CLE-AI-LLM-STREAM.md#스트리밍-에러-매핑) 에 있다. 근거는 [LLM 클라이언트 Rationale](CLE-AI-LLM.md#스트림-열기-실패를-모든-프로바이더에서-error-이벤트로-낸다) 에 있다.
 - 호출하는 쪽이 메시지에 붙인 `source` 마커(WebSocket emit 메타)는 프로바이더로 보내기 전에 떼어 낸다.

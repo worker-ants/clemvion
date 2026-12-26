@@ -2,19 +2,19 @@
 id: "CLE-SOP-AUTHOR"
 title: "SOP 작성 어시스턴트"
 type: "feature"
-version: 2
+version: 3
 status: "approved"
 requirements: ["REQ-SOPAUTHOR-001", "REQ-SOPAUTHOR-002", "REQ-SOPAUTHOR-003", "REQ-SOPAUTHOR-004", "REQ-SOPAUTHOR-005", "REQ-SOPAUTHOR-006", "REQ-SOPAUTHOR-007", "REQ-SOPAUTHOR-008", "REQ-SOPAUTHOR-009", "REQ-SOPAUTHOR-010", "REQ-SOPAUTHOR-011", "REQ-SOPAUTHOR-012", "REQ-SOPAUTHOR-013", "REQ-SOPAUTHOR-014", "REQ-SOPAUTHOR-015", "REQ-SOPAUTHOR-016", "REQ-SOPAUTHOR-017"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "1bde286a72e910b2b67264bce3944954b47bcf31c7d32a882a8693c0419e81d1"
-read_as: "approved"
-task: null
+content_hash: "071261f08118e217d64b57087b3866d29466695475c9a2067f4a350c8a1f1dc5"
+read_as: "approved_fallback"
+task: "CLE-T-061X9H"
 source_paths: []
-mirror_sha256: "5bab27a445b805cf574f6d2de03524f3c05c3edaa6680e7d25bf12dfbd44e2df"
-etag: "sha256-7c931c20fd1352aca1514c84f10b645e91ed50471d3b17e91a607676f82044a6"
+mirror_sha256: "ad9f36936ecdecd85965efb2ca9784fad28a1444fdf5214db9ff93b427e740a1"
+etag: "sha256-03d45aa80d1f012615fd1118a81c4ab0ecad6812cf6bd5acd2743812c7561d2b"
 ---
 ## 개요
 
@@ -81,6 +81,16 @@ etag: "sha256-7c931c20fd1352aca1514c84f10b645e91ed50471d3b17e91a607676f82044a6"
 
 글로 바꾸는 일은 요청을 처리하는 동안 끝낸다. 읽지 못하는 파일은 작성 실행을 만들기 전에 알려 준다. 스캔한 PDF 는 뽑을 글이 없어서 빈 문서로 거절한다.
 
+읽은 글은 다음 차례로 다듬는다. 이 문서와 하위 문서에서 원문은 이렇게 다듬은 글이다.
+
+1. 줄바꿈과 쪽 나눔 문자를 `\n` 으로 맞춘다.
+2. DB 에 저장할 수 없거나 화면에 보이지 않는 글자를 뺀다. NUL 과 짝 없는 서로게이트, 줄바꿈과 탭을 뺀 C0 제어 문자, DEL, U+FFFD, BOM 이다.
+3. 이어진 결합 문자를 30개까지만 남기고 NFC 로 정규화한다.
+
+파일 이름에도 2번과 3번을 적용하고 뒤의 255자만 남긴다.
+
+[상한](#상한)의 글자 수는 원문에서 유니코드 코드 포인트로 센다. 3번을 하기 전의 글이 상한의 4배를 넘으면 정규화하지 않고 `SOP_AUTHORING_SOURCE_TOO_LONG` 으로 거절한다. PDF 는 쪽마다 본다([Rationale](#정규화하기-전에도-길이를-본다)).
+
 ### 상한
 
 | 대상 | 상한 | 정하는 곳 |
@@ -107,7 +117,7 @@ stateDiagram-v2
   running --> failed: 시한 · 모델 에러 · 원문 없음 · 진행 신호 끊김
 ```
 
-1. 요청을 받으면 절차집, 채팅 모델 설정, 원문을 차례로 확인하고 `sop_authoring_run` 행을 만든다. 원문을 Redis 키 `sop:authoring-source:<작성 실행 ID>` 에 30분 시한으로 넣고 큐 `sop-authoring-run` 에 작성 실행 ID 만 넣는다. Redis 나 큐에 넣지 못하면 행을 지우고 503 `SERVICE_UNAVAILABLE` 로 답한다.
+1. 요청을 받으면 절차집, 채팅 모델 설정, 끝나지 않은 작성 실행, 원문을 차례로 확인하고 `sop_authoring_run` 행을 만든다. 이미 작성 실행이 있으면 파일을 읽기 전에 409 로 답한다. 원문을 Redis 키 `sop:authoring-source:<작성 실행 ID>` 에 30분 시한으로 넣고 큐 `sop-authoring-run` 에 작성 실행 ID 만 넣는다. Redis 나 큐에 넣지 못하면 행을 지우고 503 `SERVICE_UNAVAILABLE` 로 답한다. 응답은 늦었지만 워커가 이미 시작했으면 지우지 않고 202 로 답한다. 넣는 사이에 취소됐으면 원문을 지우고 `cancelled` 인 작성 실행을 돌려준다.
 2. 워커는 `queued` 인 행만 조건부 갱신으로 `running` 으로 바꾼다. 바꾸지 못하면 아무것도 하지 않는다.
 3. 원문을 읽으면서 Redis 에서 지운다. 원문이 없으면 `source_expired` 실패로 끝낸다.
 4. 저장된 초안을 한 번 읽어 그 revision 을 행에 적고 작성 실행이 끝날 때까지 쓴다.
@@ -166,7 +176,7 @@ stateDiagram-v2
 | 메서드 | 경로 | 하는 일 |
 | --- | --- | --- |
 | POST | `/authoring-runs` | multipart. `text` 나 `file` 하나와 `modelConfigId?`. 202 와 작성 실행 |
-| GET | `/authoring-runs` | [고정 목록](../CLE-API/CLE-API-CONV-RESP.md#53-고정-목록-응답). 남아 있는 작성 실행의 상태와 항목 수. 최근 것부터 놓고 제안은 싣지 않는다 |
+| GET | `/authoring-runs` | [고정 목록](../CLE-API/CLE-API-CONV-RESP.md#53-고정-목록-응답). 끝나지 않은 작성 실행, 완료한 최근 5개, 실패하거나 취소한 마지막 하나의 상태와 항목 수. 최근 것부터 놓고 제안은 싣지 않는다 |
 | GET | `/authoring-runs/:runId` | 상태, 진행, 토큰, 제안 |
 | POST | `/authoring-runs/:runId/cancel` | 200 과 작성 실행. 이미 끝났으면 그대로 돌려준다 |
 
@@ -178,7 +188,7 @@ stateDiagram-v2
 
 | 코드 | HTTP | 언제 |
 | --- | --- | --- |
-| `VALIDATION_ERROR` | 400 | 글과 파일이 둘 다 있거나 둘 다 없다 |
+| `VALIDATION_ERROR` | 400 | 글과 파일이 둘 다 있거나 둘 다 없다 · 정하지 않은 필드가 있다 · 붙여 넣은 글이 5MB 를 넘는다 |
 | `INVALID_FILE_TYPE` | 400 | 받지 않는 파일 형식이다 |
 | `MODEL_CONFIG_DEFAULT_MISSING` | 400 | 채팅 설정을 고르지 않았는데 워크스페이스 기본 채팅 설정이 없다 |
 | `EDITOR_REQUIRED` · `NOT_A_MEMBER` | 403 | 뷰어가 요청했다 · 멤버가 아니다 |
@@ -189,7 +199,7 @@ stateDiagram-v2
 | `SOP_AUTHORING_SOURCE_EMPTY` | 422 | 읽은 글이 없다. 스캔한 PDF 도 여기에 든다 |
 | `SOP_AUTHORING_SOURCE_TOO_LONG` | 422 | 글자 수나 PDF 쪽수가 상한을 넘는다. `details.unit`(`chars` · `pages`) · `details.limit` |
 | `SOP_AUTHORING_FILE_UNREADABLE` | 422 | 파일을 읽지 못했다. `details.reason`(`corrupt` · `password` · `encoding` · `timeout`) |
-| `SERVICE_UNAVAILABLE` | 503 | 큐나 Redis 에 넣지 못했다 · 기다리는 PDF 가 많다 |
+| `SERVICE_UNAVAILABLE` | 503 | 큐나 Redis 에 넣지 못했다 · 기다리는 PDF 가 많다 · 서버가 내려가 PDF 를 읽다가 멈췄다 |
 
 글과 파일 가운데 하나를 고르는 요청이라 파일이 없어도 `FILE_REQUIRED` 를 쓰지 않는다. 빈 파일은 `SOP_AUTHORING_SOURCE_EMPTY` 다.
 
@@ -260,6 +270,16 @@ AI 어시스턴트의 세션은 워크플로우 하나에 딸리고 모델이 �
 
 - 기각: 원문을 큐 작업에 싣는 안. 큐에 남은 작업과 실패한 작업의 기록에 원문이 남는다.
 - 기각: 원문을 행에 저장하고 끝나면 지우는 안. 백업과 복제에 남고 끊긴 작성 실행의 원문을 따로 치워야 한다.
+
+### 정규화하기 전에도 길이를 본다
+
+결정일: 2026-12-26
+
+NFC 로 정규화할 때는 이어진 결합 문자의 순서도 맞춘다. 그 시간은 이어진 길이의 제곱으로 늘고 그동안 서버가 다른 요청을 처리하지 못한다. 5MB 까지 받으므로 이런 글 하나로 서버가 멈출 수 있다. 30개는 유니코드가 정한 Stream-Safe 형식(UAX #15)의 수이고 실제 글자를 적는 데 쓰는 수보다 훨씬 많다.
+
+정규화하면 글자 수는 적어도 4분의 1이 남는다. 그래서 정규화하기 전에 상한의 4배를 넘은 글은 정규화해도 상한을 넘는다. 결합 문자를 아주 길게 이은 글은 30개까지 자르면 상한 안에 들 수도 있지만 함께 거절한다.
+
+- 기각: 정규화하기 전의 글자 수에 상한을 그대로 적용하는 안. macOS 에서 만든 글은 한글이 자모로 나뉘어 있어 화면에 보이는 글자 수가 상한 안이어도 거절된다.
 
 ### 절차집마다 작성 실행 하나만 받는다
 

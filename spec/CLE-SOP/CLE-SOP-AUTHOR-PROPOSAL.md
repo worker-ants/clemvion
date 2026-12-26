@@ -2,19 +2,19 @@
 id: "CLE-SOP-AUTHOR-PROPOSAL"
 title: "SOP 작성 어시스턴트 — 제안 만들기"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-AUTHOR"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-AUTHOR"]
 area: "CLE-SOP"
-content_hash: "74dc37418e154fb70a297289507620eddcfdfe54543a74fcffc4a7c69baece9c"
-read_as: "approved"
-task: null
+content_hash: "6d4748943aed3317f6e0340e304796cc1a1ffd6502e9dcb033ac1a8547790c9b"
+read_as: "approved_fallback"
+task: "CLE-T-061X9H"
 source_paths: []
-mirror_sha256: "3b069f86041ab5d5935fbc3fd9ffcaf888054ec017378d22ad68057f749a1a48"
-etag: "sha256-daae93389b321b8aff21b10bd4782439441252673d863087e7e67e1c39c37aa8"
+mirror_sha256: "3c0c1f84c7f1be6575f4f3c667e3fd7ff71463f1fd4e173e8110ec4760ef7be8"
+etag: "sha256-64751819814f0ba17a85d2e8166bb2c411b0d7d92eb2df2acfd0db191bf65065"
 ---
 ## 개요
 
@@ -49,7 +49,7 @@ etag: "sha256-daae93389b321b8aff21b10bd4782439441252673d863087e7e67e1c39c37aa8"
 | 안내 문서 | 고객에게 그대로 알려 줄 규정이나 설명. 「반품 배송비 기준」 |
 
 - 이름이 같은지는 공백과 대소문자를 무시하고 본다. 합친 후보의 인용문은 원문 순서로 놓고 겹치는 것을 하나로 만든다.
-- 저장된 초안에 이름이 같은 개념이 있으면 새로 제안하지 않고 절차를 그 개념에 잇는다.
+- 저장된 초안에 이름이 같은 개념이 있으면 새로 제안하지 않는다. 절차에 이을 개념은 저장된 개념과 새로 제안하는 개념의 목록에서 모델이 고른다.
 - 상한을 넘은 후보는 문서 순서로 뒤의 것부터 뺀다. 뺀 수를 제안에 적는다.
 
 ### 칸 채우기
@@ -91,7 +91,7 @@ etag: "sha256-daae93389b321b8aff21b10bd4782439441252673d863087e7e67e1c39c37aa8"
 
 ### 근거 문장
 
-1. 원문과 인용문을 NFC 로 맞추고 이어진 공백과 줄바꿈을 한 칸으로 본다. 그 밖의 글자는 그대로 견준다.
+1. 인용문을 [원문](CLE-SOP-AUTHOR.md#입력)과 같은 방법으로 정규화하고 이어진 공백과 줄바꿈을 한 칸으로 본다. 그 밖의 글자는 그대로 견준다.
 2. 원문에서 인용문을 찾는다. 없는 인용문은 버린다. 공백을 빼고 8자보다 짧은 인용문도 버린다. 버린 수를 항목에 적는다.
 3. 찾은 자리를 앞뒤의 문장 끝까지 넓힌다. 문장 끝은 마침표 · 물음표 · 느낌표 뒤의 공백, 빈 줄, 절이나 목록이 시작하는 자리, 마크다운 제목 줄의 끝이다. 줄 첫머리 번호의 마침표(「1. 접수」)와 날짜 사이의 마침표(「2026. 1. 3.」)는 문장 끝이 아니다. 넓힌 글이 500자를 넘으면 인용문만 쓴다.
 4. 넓힌 원문의 글, 절 제목, 쪽 번호를 저장한다. 항목마다 8개까지다. 안내 문서는 본문을 만드는 데 쓴 문장을 모두 저장한다.
@@ -159,7 +159,7 @@ etag: "sha256-daae93389b321b8aff21b10bd4782439441252673d863087e7e67e1c39c37aa8"
 | --- | --- |
 | `SOP_AUTHORING_EVIDENCE_NOT_FOUND` | 근거 문장을 원문에서 찾지 못했다 |
 | `SOP_AUTHORING_NUMBER_NOT_IN_EVIDENCE` | 근거 문장에 없는 수를 썼다. `params.numbers` |
-| `SOP_AUTHORING_ITEM_NOT_FILLED` | 모델이 형식에 맞는 답을 주지 못했거나, 답이 끊겼거나, 호출 상한에 닿아 칸을 채우지 못했다 |
+| `SOP_AUTHORING_ITEM_NOT_FILLED` | 모델 호출이 끝내 실패했거나, 모델이 형식에 맞는 답을 주지 못했거나, 답이 끊겼거나, 호출 상한에 닿아 칸을 채우지 못했다 |
 | `SOP_AUTHORING_ITEM_INVALID` | 만든 항목이 정의 스키마에 맞지 않는다 |
 
 ID 는 칸 채우기에서 받은 영문 이름으로 만들고 없으면 후보 뽑기에서 받은 것을 쓴다. 소문자 · 숫자 · 붙임표만 남기고 절차는 32자, 나머지는 60자로 자른다. 쓸 글자가 없으면 `procedure` · `concept` · `guide` 를 쓴다. 개념에는 `inq.`, 안내 문서에는 `kb.` 을 앞에 붙인다. 제안 안에서 겹치면 `-2`, `-3` 을 붙인다.

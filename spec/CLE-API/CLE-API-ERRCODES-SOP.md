@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SOP"
 title: "에러 코드 카탈로그 — SOP 에이전트 · 절차집"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "41016e4b110865dc879afd45b4f5f31517a0c961b9d26b7443125de6f33b8ece"
-read_as: "approved"
-task: null
+content_hash: "1c46439f997cd8aeba9bf0f09db0575595a135fe1a68952ffac9b3eb3c6bd309"
+read_as: "approved_fallback"
+task: "CLE-T-061X9H"
 source_paths: []
-mirror_sha256: "f14e318a4eb2344c0525fb932a53fc6a1267e7edbf7b3ec31da460be2c600f80"
-etag: "sha256-9cda43d903b5270f3f0de4059a40039643127fe2ac127d34760d67bcd701e0d3"
+mirror_sha256: "914268db2e98439c6f423f85dfaee99f8c171a8e1b699c99babc3995434281f8"
+etag: "sha256-6e489bbe68994bc7bbd108aa923e36518a858ce1788031389c8853f9379c847e"
 ---
 ## 개요
 
@@ -56,7 +56,7 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 | --- | --- |
 | `SOP_AUTHORING_EVIDENCE_NOT_FOUND` | 제안 항목의 근거 문장을 원문에서 찾지 못함 |
 | `SOP_AUTHORING_NUMBER_NOT_IN_EVIDENCE` | 제안 항목이 근거 문장에 없는 수를 씀. `params.numbers` |
-| `SOP_AUTHORING_ITEM_NOT_FILLED` | 모델의 답이 형식에 맞지 않거나 끊겼거나, 호출 상한에 닿아 제안 항목의 칸을 채우지 못함 |
+| `SOP_AUTHORING_ITEM_NOT_FILLED` | 모델 호출이 끝내 실패했거나, 답이 형식에 맞지 않거나 끊겼거나, 호출 상한에 닿아 제안 항목의 칸을 채우지 못함 |
 | `SOP_AUTHORING_ITEM_INVALID` | 만든 제안 항목이 정의 스키마에 맞지 않음 |
 
 ## 6.27 SOP 도구 실행기
