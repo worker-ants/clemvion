@@ -26,6 +26,7 @@ import {
   registerHandler,
 } from './__test-utils__/engine-spec-helpers';
 import { graphEdge, graphNode } from './__test-utils__/graph-fixtures';
+import { latestRowInCall } from './utils/node-execution-rows';
 import {
   type EngineServiceHarness,
   createEngineServiceHarness,
@@ -355,6 +356,44 @@ describe('컨테이너 본문 · 병렬 분기에서 부른 서브 워크플로�
       expect(nodeEvents(NodeEventType.NODE_FAILED, 'w')).toHaveLength(0);
     });
   });
+
+  // 지금은 `executeNode` 가 행을 늘 열어 두어 이 조회에 닿지 않는다. 열어 두지 않게 바꿔도 메인과 Background 본문이 같은
+  // 서브 워크플로우를 부를 때 상대의 행을 고르지 않아야 한다.
+  it.each(BOXES)(
+    '%s: 서브 워크플로우 안에서 열린 행이 없으면 같은 호출이 만든 행만 찾는다',
+    async (_name, graphOf) => {
+      jest
+        .spyOn(
+          service as unknown as { completesAfterEngineOverride: () => boolean },
+          'completesAfterEngineOverride',
+        )
+        .mockReturnValue(false);
+      const sub = graphOf('stop', MID_WF);
+      sub.nodes[0] = { ...sub.nodes[0], type: 'manual_trigger' };
+      register('manual_trigger', () =>
+        Promise.resolve(mockOutput({ items: [1, 2] })),
+      );
+
+      await run({
+        [workflowId]: {
+          nodes: [trigger('main-trig'), call('main-call', SUB_WF)],
+          edges: [graphEdge('main-trig', 'out', 'main-call')],
+        },
+        [SUB_WF]: sub,
+        [MID_WF]: waitingGraph(),
+      });
+
+      const box = (
+        h.mockNodeExecutionRepo.save.mock.calls as [Partial<NodeExecution>][]
+      ).find(([row]) => row.nodeId === 'box')?.[0];
+      expect(box?.parentNodeExecutionId).toEqual(expect.any(String));
+      expect(h.mockNodeExecutionRepo.findOne).toHaveBeenCalledWith(
+        latestRowInCall(executionId, 'box', {
+          parentNodeExecutionId: box!.parentNodeExecutionId!,
+        }),
+      );
+    },
+  );
 
   it('호출 노드에 에러 연결선이 있으면 그 병렬 분기는 이어서 돈다', async () => {
     const recover = register('recover', () => Promise.resolve(mockOutput({})));

@@ -1888,7 +1888,6 @@ export class ExecutionEngineService
     // startedAt DESC 전역 정렬에서 nodeId 별 첫 등장 row = 그 노드의 최신
     // COMPLETED (기존 per-node findOne(order DESC) 와 동일 의미론 — V034
     // (execution_id, node_id, started_at DESC) 인덱스가 정확히 커버).
-    // Background 본문은 메인과 executionId 가 같아 본문이 남긴 행도 읽힌다. 메인이 지나간 노드만 되살리도록 뺀다.
     const seenNodeIds: string[] = [];
     const seenNodeIdSet = new Set<string>();
     for (const log of logs) {
@@ -1898,6 +1897,8 @@ export class ExecutionEngineService
     }
     const latestCompletedByNodeId = new Map<string, NodeExecution>();
     if (seenNodeIds.length > 0) {
+      // Background 본문은 메인과 executionId 가 같아 본문이 남긴 행도 읽힌다. 메인이 지나간 노드만 되살리도록
+      // 뺀다. 부모가 있는 행이 있을 때만 부모 행과 Background 노드를 묶어서 더 읽는다.
       const completedRows = await excludeBackgroundBodyRows(
         await this.nodeExecutionRepository.find({
           where: {
