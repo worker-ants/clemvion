@@ -2,19 +2,19 @@
 id: "CLE-INT-MCP-CONN"
 title: "MCP 클라이언트 — 연결과 URL 검증"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MCP"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MCP"]
 area: "CLE-INT"
-content_hash: "d956bc51669e13673bf77f3ca612340524bd08871cef8fdeca76c5920e89ca32"
+content_hash: "7e5cd2b61733c56ad429ea26a053586023d7f0ad59f51dad45ebdbc00115c3a8"
 read_as: "approved_fallback"
 task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "2e07519a3e64997a6e74efa30b93411dd9e93ce47fe64dc22ffb846ab8bebd69"
-etag: "sha256-66dad6d52ec9db09ce6526a51990b6ed8cbad8db183652c2762f70a8007e37f4"
+mirror_sha256: "2d33eae184a738817b35ba1fffe16f52749222c51f3ed2336006ac95362ec2e5"
+etag: "sha256-258e3a6398c79169f6b0c9da01dcfe970fe06f48ba7d791252b7c132607b0cf2"
 ---
 ## 개요
 
@@ -70,11 +70,11 @@ URL 검증과 SSRF 차단은 외부 HTTP transport 에만 적용한다. 내부 M
 | `MCP_MAX_CONCURRENT_CONNECTIONS` | 20 | 워크스페이스 단위 동시 connect 상한. 외부 HTTP transport 만 센다 |
 | `MCP_CONNECT_TIMEOUT_MS` | 미설정 시 [타임아웃](#타임아웃) 기본값 | connect 타임아웃을 바꾼다 |
 | `MCP_ALLOW_INSECURE_URL` | `false` | 로컬 개발용 우회 플래그. 운영에서 켜면 부팅 거부 |
-| `MCP_CALL_TIMEOUT_MS` | 30000 | `tools/call` 타임아웃(ms) |
+| `MCP_CALL_TIMEOUT_MS` | 30000 | `tools/call` 타임아웃(ms). [도구 목록 조회](#도구-목록-조회) 전체의 한도로도 쓴다 |
 | `MCP_LIST_TIMEOUT_MS` | 10000 | `tools/list` 타임아웃(ms) |
 | `MCP_MAX_RESPONSE_BYTES` | 102400 | 도구 결과 크기 상한(byte). 넘으면 `MCP_RESPONSE_TOO_LARGE` 로 바꾼다([격리 원칙](CLE-INT-MCP-ERROR.md#격리-원칙)). SOP 의 MCP 바인딩은 같은 값을 쓰고 넘으면 `output_mismatch` 로 끝낸다([응답](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MCP.md#응답)) |
 
-`McpClientService` 는 `MCP_MAX_CONCURRENT_CONNECTIONS`·`MCP_CONNECT_TIMEOUT_MS`·`MCP_ALLOW_INSECURE_URL` 을 `process.env` 로 직접 읽지 않고 ConfigService 의 `mcp.*` namespace(`registerAs('mcp')`, `common/config/mcp.config.ts`)로 읽는다. 서비스 계층의 환경 변수 접근을 한곳에 모으기 위해서다. 도구 공급자(`mcp-tool-provider.ts`)는 `MCP_MAX_RESPONSE_BYTES`·`MCP_CALL_TIMEOUT_MS`·`MCP_LIST_TIMEOUT_MS`·`MCP_CONNECT_TIMEOUT_MS` 를 `process.env` 로 직접 읽고, 연결 테스트(`mcp-test-connection.service.ts`)도 `MCP_LIST_TIMEOUT_MS` 를 그렇게 읽는다. `MCP_ALLOW_INSECURE_URL` 의 단일 출처는 `McpClientService.allowInsecureUrl` getter 이고, `McpToolProvider` 는 주입받은 인스턴스로 같은 값을 쓴다. 부팅 시점 값이라 바꾸면 재기동해야 반영된다.
+`McpClientService` 는 `MCP_MAX_CONCURRENT_CONNECTIONS`·`MCP_CONNECT_TIMEOUT_MS`·`MCP_ALLOW_INSECURE_URL` 을 `process.env` 로 직접 읽지 않고 ConfigService 의 `mcp.*` namespace(`registerAs('mcp')`, `common/config/mcp.config.ts`)로 읽는다. 서비스 계층의 환경 변수 접근을 한곳에 모으기 위해서다. `MCP_MAX_RESPONSE_BYTES`·`MCP_CALL_TIMEOUT_MS`·`MCP_LIST_TIMEOUT_MS` 는 `mcp-limits.ts` 가 `process.env` 에서 읽고 MCP 를 부르는 모든 경로가 이 상수를 함께 쓴다. 도구 공급자(`mcp-tool-provider.ts`)는 `MCP_CONNECT_TIMEOUT_MS` 를 `process.env` 로 직접 읽는다. `MCP_ALLOW_INSECURE_URL` 의 단일 출처는 `McpClientService.allowInsecureUrl` getter 이고, `McpToolProvider` 는 주입받은 인스턴스로 같은 값을 쓴다. 부팅 시점 값이라 바꾸면 재기동해야 반영된다.
 
 ## capabilities 캐시를 두지 않는다
 
@@ -148,6 +148,7 @@ AI 에이전트 노드 실행 1회가 MCP 세션 1회다. 노드 실행이 시�
 - 호출 빈도는 연결 테스트와 같다([요청 빈도 제한](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한)).
 - 연결 테스트와 같은 길로 URL 검증과 SSRF 차단을 거쳐 연결한 뒤 `tools/list` 를 `nextCursor` 를 따라 읽고 세션을 닫는다. 도구는 부르지 않는다. 결과를 저장하지 않는다.
 - 도구 500개나 20쪽에서 멈춘다. 남은 도구가 있으면 `truncated` 가 `true` 다.
+- 연결부터 마지막 쪽까지 전체를 `MCP_CALL_TIMEOUT_MS`(기본 30초)로 묶는다. [단계마다의 한도](#타임아웃)와 따로 걸리고 넘으면 `MCP_TIMEOUT` 이다.
 
 ```json
 {
@@ -159,7 +160,8 @@ AI 에이전트 노드 실행 1회가 MCP 세션 1회다. 노드 실행이 시�
 ```
 
 - `title` 과 `description` 은 서버가 알린 값이 있을 때만 싣는다. 응답에 서버 주소와 자격 증명을 싣지 않는다.
-- 실패는 에러 봉투로 답한다. 연결과 목록 조회의 실패는 연결 테스트와 같은 코드와 고정 `message` 다. 서버가 돌려준 글은 싣지 않는다.
+- 실패는 에러 봉투로 답한다. 코드는 연결 테스트와 같은 것을 쓴다. 다만 서버가 401 · 403 으로 답하면 연결 단계든 목록 조회 단계든 `MCP_AUTH_FAILED` 다.
+- 서버가 돌려준 글은 싣지 않는다. 502 의 `message` 는 [5xx 공통 문구](../CLE-API/CLE-API-ERROR.md#21-형식)로 바뀐다. 화면은 `code` 로 안내 문구를 고른다.
 
 | HTTP | 코드 | 경우 |
 | --- | --- | --- |
@@ -183,9 +185,10 @@ AI 에이전트 노드 실행 1회가 MCP 세션 1회다. 노드 실행이 시�
 결정일: 2026-12-26
 
 - 연결 테스트는 실패도 확인한 결과라서 200 본문에 싣는다. 도구 목록 조회는 목록을 받지 못하면 돌려줄 결과가 없으므로 에러 봉투로 답한다.
-- 상대 서버 쪽 실패는 502 다([HTTP API 규약](../CLE-API/CLE-API-CONV.md#규칙) 규칙 11). `MCP_AUTH_FAILED` 는 400 이다. 사용자가 저장한 자격 증명을 고쳐야 풀리기 때문이다. 채팅 채널의 [`BOT_TOKEN_INVALID`](../CLE-CHAT/CLE-CHAT-CORE-TOKEN.md) 와 기준이 같다.
+- 상대 서버 쪽 실패는 502 다([HTTP API 규약](../CLE-API/CLE-API-CONV.md#규칙) 규칙 11). `MCP_AUTH_FAILED` 는 400 이다. 사용자가 저장한 자격 증명을 고쳐야 풀리기 때문이다. 서버의 401 · 403 을 이 코드로 내는 것도 같은 이유다. 연결 테스트가 내는 코드는 바꾸지 않았다. 채팅 채널의 [`BOT_TOKEN_INVALID`](../CLE-CHAT/CLE-CHAT-CORE-TOKEN.md) 와 기준이 같다.
 - 자격 증명 교체는 연결 테스트가 어떤 이유로 실패해도 [400](CLE-INT-MANAGE-RUN.md#자격-증명-교체의-연결-테스트-실패는-400-이다)이다. 그쪽은 저장을 거절하는 응답이라 그대로 둔다.
 - 기각: 모두 400 으로 답하는 안. 화면이 고칠 수 있는 설정 문제와 잠시 뒤 다시 해 볼 서버 장애를 상태 코드로 가르지 못한다.
+- 쪽마다 한도가 있어도 20쪽이면 몇 분이 걸린다. 연결 테스트와 나눠 쓰는 자리를 오래 잡지 않게 전체 한도를 둔다. 값은 `MCP_CALL_TIMEOUT_MS` 를 함께 쓰고 새 환경 변수를 만들지 않았다.
 
 ### stdio transport 를 지원하지 않는다
 

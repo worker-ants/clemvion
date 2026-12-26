@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "09adc92af08ae986240a2edbb725d8cdf8d2db31f07c4350e40669b137583511"
+content_hash: "21d4d41394f74ca31b87f65e8a06aa46f61475463407c3f922a0fba8f7248498"
 read_as: "approved_fallback"
 task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "b43ce010ef9bcf4fdce9c506dcda8da9bb0901e44b78aa7a8d82b5f923f6d2fe"
-etag: "sha256-1f879050c25b191a89fb2955ae019d72cbb91f255c4d8779c0d89bbb0b1491e0"
+mirror_sha256: "75ccfd4d00bda6caaf8e226943497b246408f7c41519b09278e7c87a9489454a"
+etag: "sha256-19e7c11e7b398ec0598e208551bc03d8a81892f617286aa52937dc23390a0394"
 ---
 ## 개요
 
@@ -115,13 +115,13 @@ etag: "sha256-1f879050c25b191a89fb2955ae019d72cbb91f255c4d8779c0d89bbb0b1491e0"
    - 출력 경로 후보는 `messageId` · `accepted` · `rejected` 와 두 목록의 첫 원소다. 다른 경로는 직접 적는다.
 8. 웹훅 바인딩이면 본문(JSON 편집기)과 응답 예시를 적는다. 주소 · 메서드 · 헤더 · 서명 키는 웹훅 통합이 정하므로 칸이 없다. 출력 경로는 응답 예시의 트리에서 고른다.
 9. MCP 바인딩이면 도구 · 도구 입력 규격 · 인자 · 응답 예시를 적는다.
-   - 「서버에서 가져오기」 묶음에서 MCP 통합을 고르고 「가져오기」를 누르면 [도구 목록 조회](../CLE-INT/CLE-INT-MCP-CONN.md#도구-목록-조회)로 그 서버의 도구를 보인다. 도구를 고르면 도구 이름과 입력 규격 사본이 채워진다. 이미 적은 인자는 지우지 않는다.
+   - 「서버에서 가져오기」 묶음에서 MCP 통합을 고르고 「가져오기」를 누르면 [도구 목록 조회](../CLE-INT/CLE-INT-MCP-CONN.md#도구-목록-조회)로 그 서버의 도구를 보인다. 목록은 도구 이름 · 표시 이름 · 설명으로 검색한다. 도구를 고르면 도구 이름과 입력 규격 사본이 채워진다. 이미 적은 인자는 지우지 않는다.
    - 고른 통합은 절차집에 남기지 않는다. 실행 때 부를 서버는 노드의 연결 칸이 정한다는 안내를 붙인다.
    - 도구 이름과 입력 규격은 손으로도 적는다. 통합을 볼 수 없는 편집자는 이 길을 쓴다.
    - 인자 칸은 규격의 `properties` 로 만들고 필수 인자를 표시한다. 규격에 없는 인자는 이름을 적어 더한다.
    - 서버가 알린 도구 설명은 고르는 목록에만 보이고 저장하지 않는다. 규격 사본에 든 설명 글은 사본과 함께 남는다.
    - 조회 계약이면 이 도구가 상태를 바꾸지 않는지 확인하라는 안내를 붙인다.
-   - 출력 경로는 응답 예시의 트리에서 고른다.
+   - 출력 경로는 응답 예시의 트리에서 고른다. 글만 돌려주는 도구는 출력 칸의 「결과 전체」를 켠다. 켜면 응답 경로가 빈 문자열이 되고 경로 칸이 잠긴다. 다른 서비스에서는 이미 빈 경로로 적힌 출력에만 이 칸이 보인다.
 
 - 1단계에는 MakeShop 바인딩에서 소유자 확인과 `$principal.userId` 를 고를 수 없다([승인 검증 「바인딩 검사」](CLE-SOP-BOOK-CHECK.md#바인딩-검사)). Cafe24 바인딩에서는 고를 수 있다.
 - `$` 로 시작하는 리터럴은 저장할 때 `$` 를 하나 더 붙인다. 값 식으로 읽히지 않게 하려는 것이다([값 식](CLE-SOP-TOOL-STEPS.md#값-식)).
