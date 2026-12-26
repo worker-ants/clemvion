@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SOP"
 title: "에러 코드 카탈로그 — SOP 에이전트 · 절차집"
 type: "convention"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "1825c537b4c2da708336e89c8ede451cfc0280cf505059ada48b80d53757b338"
+content_hash: "2202503bbb43542ccb76f32449a099376fc21d002277c3bde6d239709f0bf46d"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-KTPH58"
 source_paths: []
-mirror_sha256: "6341855ab1740cefb31bd26650e53b4280286f8a5652ae37dfbcb8ba35390e27"
-etag: "sha256-7005c2b067690cd09c8923030dbc85fe3fd6154e340914cd9bacecd2c3e026b5"
+mirror_sha256: "16d6d01e7ad374a6c580ed1702e61cb3aca95abcc39335e3250009fd4df736db"
+etag: "sha256-4bdefc675b30c4569304080b8b518878b8c306f2788d9b142b5388a111c614c3"
 ---
 ## 개요
 
@@ -25,6 +25,7 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 | 접두 | 나가는 곳 | 등재한 절 |
 | --- | --- | --- |
 | `PROCEDURE_BOOK_*` | 절차집 HTTP API 에러 응답의 `error.code` | §6.26 |
+| `PROCEDURE_BOOK_SHARED_TEMPLATE_*` | [절차집 템플릿 공유](../CLE-SOP/CLE-SOP-TEMPLATE.md#api) HTTP API 에러 응답의 `error.code`(아직 발행하지 않음) | §6.26 표 아래 목록 |
 | `SOP_TOOL_*` | 처리 넘김 출력 `output.result.handoff.detail` 의 `code` 와 추적 이벤트 `tool_call` | §6.27 |
 | `SOP_SCENARIO_*` | [시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md) HTTP API 에러 응답의 `error.code` | §6.26 |
 | `SOP_AUTHORING_*` | [작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md) HTTP API 에러 응답의 `error.code` 와 제안 항목의 `problems[].code` | §6.26 |
@@ -62,7 +63,18 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 | `SOP_AUTHORING_ITEM_NOT_FILLED` | 모델 호출이 끝내 실패했거나, 답이 형식에 맞지 않거나 끊겼거나, 호출 상한에 닿아 제안 항목의 칸을 채우지 못함 |
 | `SOP_AUTHORING_ITEM_INVALID` | 만든 제안 항목이 정의 스키마에 맞지 않음 |
 
+아직 발행하지 않는 코드는 아래와 같다. 구현할 때 이 절의 첫 표로 옮긴다(규칙 9 단서).
+
+- `PROCEDURE_BOOK_SHARED_TEMPLATE_REVIEW_REQUIRED`(422): 확인할 자리를 확인했다는 표시 없이 절차집을 게시하려 함. `details` 는 없다. 정의는 [SOP 절차집 템플릿 공유 「API」](../CLE-SOP/CLE-SOP-TEMPLATE.md#api)에 있다. 아래 다섯 코드도 같다.
+- `PROCEDURE_BOOK_SHARED_TEMPLATE_VERSION_CONFLICT`(409): 게시 요청의 승인 버전이 최신이 아니거나 `expectedPublishVersion` 이 지금 게시 버전과 다름. `details.approvedVersion` · `details.publishVersion`.
+- `PROCEDURE_BOOK_SHARED_TEMPLATE_SOURCE_NOT_APPROVED`(409): 승인 버전이 없는 절차집을 게시하려 함. `details` 는 없다.
+- `PROCEDURE_BOOK_SHARED_TEMPLATE_TARGET_NOT_ALLOWED`(422): 새로 더하는 공유 대상 가운데 없는 워크스페이스나 요청한 사람이 편집자 이상이 아닌 워크스페이스가 있음. `details.workspaceIds`.
+- `PROCEDURE_BOOK_SHARED_TEMPLATE_TARGET_LIMIT_EXCEEDED`(422): 바꾼 뒤의 공유 대상이 50곳을 넘음. `details` 는 `{ limit }` 다.
+- `PROCEDURE_BOOK_SHARED_TEMPLATE_DEFINITION_INVALID`(422): 공유 템플릿의 정의가 지금 서버의 형식에 맞지 않아 절차집을 만들 수 없음. `details` 는 없다. 만드는 사람이 고칠 수 없어서 `PROCEDURE_BOOK_DEFINITION_INVALID` 와 나눴다.
+
 승인 요청 결정 API 는 공용 코드도 낸다. 뷰어가 결정하면 403 `EDITOR_REQUIRED` 다. 관리자만 결정하는 요청을 편집자가 결정하면 403 `ADMIN_REQUIRED` 다. 두 코드의 뜻은 [§6.2](CLE-API-ERRCODES-AUTH.md)에 있다.
+
+절차집 템플릿 공유 API 도 공용 코드를 낸다(미구현). 공유 템플릿이 없거나 지금 워크스페이스와 공유되지 않았으면 404 `RESOURCE_NOT_FOUND` 다. 이름이나 설명이 길이를 넘거나 `sharedTemplateId` 를 `templateKey` · `files` 와 함께 주면 400 `VALIDATION_ERROR` 다.
 
 ## 6.27 SOP 도구 실행기
 

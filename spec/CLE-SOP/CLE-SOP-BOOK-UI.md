@@ -2,25 +2,25 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 24
+version: 25
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "e4de7763ae3197ad2b38a1e3a185b7a1fdffba9739a2c9cb1979d5f69db3f5a7"
+content_hash: "fbf127b1b075a1701a58676b70ae8fad8661098d39d2d146f937373733ed01cf"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-KTPH58"
 source_paths: []
-mirror_sha256: "4135acf835d9b1ed8bc4219396e3bc6b1d6459695804b0e93ae2fe2bdcd0009d"
-etag: "sha256-d938286ba4789489047bcd1779e9ee11d3eb3d4ffab43870f39182d265059e48"
+mirror_sha256: "8802fced393ff61801b81084001f9b9a21931afe12e1d2f9c14eb17c31c99d64"
+etag: "sha256-74b34d9788ac6cc48e8e516d40a46e33d9064d97d61b4c45cc45ac230a4b7d24"
 ---
 ## 개요
 
 [절차집](CLE-SOP-BOOK.md)의 1단계 화면과 템플릿을 정한다. REST API 는 하위 문서가 정한다. 이 문서에는 요구사항 번호가 없고 부모 문서의 권한 · 화면 요구사항을 자세히 적는다. 정의 필드의 뜻은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md), 검증 코드는 [승인 검증](CLE-SOP-BOOK-CHECK.md)에 있다.
 
-상세의 「보강함」 탭은 [SOP 보강함](CLE-SOP-INBOX.md#화면)이, 「시나리오」 탭은 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#화면)가, 「고객 요청 승인」 탭은 [SOP 승인 요청 「화면」](CLE-SOP-APPROVAL.md#화면)이, 「문서에서 초안 만들기」 패널은 [SOP 작성 어시스턴트](CLE-SOP-AUTHOR.md#화면)가 정한다. 초안과 승인 버전의 비교 화면 같은 나머지 2 · 3단계 화면은 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
+상세의 「보강함」 탭은 [SOP 보강함](CLE-SOP-INBOX.md#화면)이, 「시나리오」 탭은 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#화면)가, 「고객 요청 승인」 탭은 [SOP 승인 요청 「화면」](CLE-SOP-APPROVAL.md#화면)이, 「문서에서 초안 만들기」 패널은 [SOP 작성 어시스턴트](CLE-SOP-AUTHOR.md#화면)가 정한다. 템플릿으로 게시하는 화면과 게시한 템플릿 목록, 절차집에 붙는 공유 템플릿 표시(미구현)는 [SOP 절차집 템플릿 공유 「화면」](CLE-SOP-TEMPLATE.md#화면)이 정한다. 초안과 승인 버전의 비교 화면 같은 나머지 2 · 3단계 화면은 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
 
 ## 하위 문서
 
@@ -48,11 +48,12 @@ etag: "sha256-d938286ba4789489047bcd1779e9ee11d3eb3d4ffab43870f39182d265059e48"
 - 이름 검색 · 정렬 · 페이지는 [목록 조회 쿼리 파라미터](../CLE-API/CLE-API-CONV-URL.md#41-목록-조회-쿼리-파라미터)를 따른다. 정렬 허용 목록은 `name` · `created_at` · `updated_at` 이고 기본 정렬 컬럼은 `updated_at` 이다. 기본 순서는 수정 시각 내림차순이 된다.
 - 편집자 이상에게 「새 절차집」 버튼을 보인다. 대화상자에서 이름 · 설명과 시작 방법(빈 정의 · 템플릿 · YAML 파일)을 고른다.
 - 시작 방법으로 템플릿을 고르면 템플릿 목록에서 하나를 고른다. 템플릿이 하나뿐이면 미리 골라 둔다. 템플릿마다 쓰는 서비스를 보이고 고른 템플릿에 필요한 권한 안내도 보인다([템플릿](#템플릿)).
+- 공유 템플릿도 이 대화상자에서 고른다(미구현). 목록을 나누는 방법은 [공유 템플릿으로 만들기](CLE-SOP-TEMPLATE.md#공유-템플릿으로-만들기)에 있다.
 - 뷰어에게는 쓰기 버튼을 보이지 않는다.
 
 ### 상세
 
-머리에 이름 · 최신 승인 버전 · 배지와 버튼(저장 · 검증 · 승인 · 문서에서 초안 만들기 · 가져오기 · 내보내기 · 삭제)을 둔다. 탭은 아래와 같다.
+머리에 이름 · 최신 승인 버전 · 배지와 버튼(저장 · 검증 · 승인 · 문서에서 초안 만들기 · 가져오기 · 내보내기 · 템플릿으로 게시(미구현) · 삭제)을 둔다. 탭은 아래와 같다.
 
 | 탭 | 내용 |
 | --- | --- |
@@ -176,6 +177,8 @@ etag: "sha256-d938286ba4789489047bcd1779e9ee11d3eb3d4ffab43870f39182d265059e48"
 이 절차집을 고른 SOP 에이전트 노드가 지금 워크플로우 정의에 있는 워크플로우를 보여 준다. 워크플로우 이름과 노드 이름을 보이고 누르면 그 워크플로우 편집기로 간다.
 
 ## 템플릿
+
+이 절은 기본 템플릿만 다룬다. 공유 템플릿은 [SOP 절차집 템플릿 공유](CLE-SOP-TEMPLATE.md)가 정한다(미구현).
 
 | 키 | 이름 | 서비스 유형 |
 | --- | --- | --- |

@@ -2,19 +2,19 @@
 id: "CLE-OBS-AUDITNAME"
 title: "감사 action 명명"
 type: "convention"
-version: 4
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "7ad96432de16d04da73cc05a5d39a40c30c2080550bf340b474093468ee83cf3"
+content_hash: "7c72b72b73ff6d302d4d36cfd3646ddec7dce9cff42ad1c7a94bcae2c4823052"
 read_as: "approved_fallback"
-task: "CLE-T-95K2Q9"
+task: "CLE-T-KTPH58"
 source_paths: ["spec/5-system/1-auth.md", "spec/conventions/audit-actions.md"]
-mirror_sha256: "a03e3a862874f46aa55fe5379d4436a9a692d7f35acb3ce4d42a61e5a4b3799a"
-etag: "sha256-97bfcec2baf65e401fd4d21f6d151ce4b9b93129ce9038258180b44441968526"
+mirror_sha256: "52186c4386b34ea8ca12e3617318cd68582009ebd511687dc00384b4643950ec"
+etag: "sha256-30bd2b352955b7ab4d29ae3873bf431600c911c106ec6303dc03740b5d813814"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/audit-actions.md`, `spec/5-system/1-auth.md` (Rationale 4.1.A) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -60,14 +60,16 @@ etag: "sha256-97bfcec2baf65e401fd4d21f6d151ce4b9b93129ce9038258180b44441968526"
 | `member` | 5-1 과거분사 | `invited`, `role_changed`, `removed` |
 | `workflow` | 5-1 과거분사 | `created`, `updated`, `deleted`, `version_restored` |
 | `trigger` | 5-1 과거분사 | `created`, `updated`, `deleted` |
-| `trigger` | 5-1 과거분사 | `notification_secret_rotated`, `chat_channel_bot_token_rotated`, `interaction_token_revoked` |
+| `trigger` | 5-1 과거분사 | `notification_secret_rotated`, `chat_channel_bot_token_rotated`, `interaction_token_revoked`, `identity_secret_rotated` |
 | `schedule` | 5-1 과거분사 | `created`, `updated`, `deleted` |
 | `model_config` | 5-2 현재형 | `create`, `update`, `delete`, `set_default` |
+| `procedure_book_shared_template` (미구현) | 5-1 과거분사 | `published`, `targets_updated`, `withdrawn`, `left` |
 
 - `workspace` 가 두 갈래에 걸치는 것은 규칙 5 의 결과다. 소유자 이양은 단일 트랜잭션 행위(5-3)이고 `created`·`updated` 는 일반 CRUD 생애주기(5-1)다.
 - `model_config` 는 `set_default` 가 과거분사로 어색해 5-2 로 묶는다. 토큰 구분자는 규칙 4 대로 밑줄이다. `model_config` 에 `reveal` 이 없는 이유는 모델 설정에 평문 보기 엔드포인트가 없기 때문이다(`auth_config.reveal` 과 다르다).
-- `trigger` 의 `interaction_token_revoked` 만 `revoked` 다. 나머지 둘은 24시간 유예 동안 옛 자격 증명과 새 자격 증명이 함께 유효하다. 트리거 단위 토큰 재발급은 이전 토큰을 곧바로 무효로 한다. 규칙 5 의 "verb 의 성격" 기준에 따라 교체와 무효화를 같은 동사로 적지 않는다.
+- `trigger` 의 `interaction_token_revoked` 만 `revoked` 다. `*_rotated` 로 끝나는 교체 감사 액션은 24시간 유예 동안 옛 자격 증명과 새 자격 증명이 함께 유효하다. 고객 식별 시크릿 교체(`identity_secret_rotated`)도 직전 시크릿을 24시간 동안 함께 받는 유예가 기본이라 `rotated` 다. 요청이 `revokePrevious` 를 주면 직전 시크릿을 바로 지우고 그 선택을 `details.revokePrevious` 로 남긴다. 트리거 단위 토큰 재발급은 이전 토큰을 곧바로 무효로 한다. 규칙 5 의 "verb 의 성격" 기준에 따라 교체와 무효화를 같은 동사로 적지 않는다.
 - `workflow` 의 `version_restored` 는 버전 복원이다. `scope_changed`·`role_changed` 처럼 목적어에 과거분사를 붙인 합성 과거분사라 5-1 이다. 과거분사로 써도 뜻이 흐려지지 않으므로 5-3 도메인 동사(`restore_version`)로 두지 않는다. 구현 여부와 `details` 는 [감사 로그 — 감사 액션 카탈로그](CLE-OBS-AUDIT-CATALOG.md) 가 정한다.
+- `procedure_book_shared_template` 의 `withdrawn` 은 게시한 쪽이 게시를 거두는 일이고 `left` 는 공유받은 쪽이 공유를 끊는 일이다. 무효가 되는 범위가 달라서 동사를 나눈다. `targets_updated` 는 목적어에 과거분사를 붙인 합성 과거분사다. 감사 액션마다의 내용은 [SOP 절차집 템플릿 공유 「감사 로그」](../CLE-SOP/CLE-SOP-TEMPLATE.md#감사-로그)가 정한다.
 - `workspace.deleted` 는 표에 없다. 이름으로는 `deleted`(5-1)가 자연스럽지만 감사 행이 워크스페이스와 함께 지워져 남길 수 없다. 이름 문제가 아니라 워크스페이스 단위 감사 모델의 구조적 제약이다. 근거는 [감사 로그](CLE-OBS-AUDIT.md) 에 있다.
 - `workflow.executed` 도 표에 없다. 이름은 예전에 정해 두었지만 워크플로우 실행은 감사 로그에 남기지 않기로 했다. 근거는 [워크플로우 실행은 감사 로그에 남기지 않는다](CLE-OBS-AUDIT-CATALOG.md#워크플로우-실행은-감사-로그에-남기지-않는다) 에 있다.
 
@@ -110,12 +112,14 @@ etag: "sha256-97bfcec2baf65e401fd4d21f6d151ce4b9b93129ce9038258180b44441968526"
 
 이미 구현된 `workspace.transfer_ownership` 은 과거분사 기본형에도 CRUD 현재형 예외에도 깔끔히 맞지 않는다. 소유자 이양은 생애주기 CRUD 가 아니라 단일 트랜잭션 행위다. 과거분사로 바꾸면(`ownership_transferred`) 이미 적재된 행과 `AUDIT_ACTIONS` 표기가 깨지는데 얻는 것이 없다(append-only 원칙). 그래서 `execution.re_run` 과 같은 도메인 고유 동사로 분류했다(refactor 04 후속 A-2). 이 분류가 세 갈래 체계를 만든 계기다.
 
-### 트리거 시크릿·토큰 교체를 세 감사 액션으로 나눈다
+### 트리거 자격 증명 교체를 무효화 범위별 감사 액션으로 나눈다
 
 결정일: 2026-08-11
 
 선례는 양쪽에 다 있다. 한 감사 액션에 `details` 하위 필드로 담은 쪽(`integration.rotated`, `integration.reauthorized` + `details.mode`)과 대상별로 나눈 쪽(`user.password_changed`·`email_changed`·`2fa_enabled`·`2fa_disabled`)이다. 규약은 어느 쪽도 강제하지 않으므로 선택 근거를 남긴다.
 
-셋으로 가른 기준은 무효화 범위다. 세 자격 증명은 무효가 되는 대상이 서로 다르다. 알림 서명 시크릿은 EIA 알림 웹훅 수신자만, 봇 토큰은 그 채팅 채널의 봇 세션 전체, 트리거 단위 토큰은 그 트리거로 열린 모든 외부 대화에 영향을 준다. "무엇이 교체됐나" 를 `details` 를 열어야 알 수 있으면 그 질문이 조회 필터와 경보 규칙에서 사라진다. `integration` 은 자격 증명이 하나뿐이라 한 액션에 담는 것이 자연스러웠다. 여기서는 `user` 쪽 선례(대상별 개별 액션)가 맞다.
+감사 액션을 나눈 기준은 무효화 범위다. 자격 증명마다 무효가 되는 대상이 다르다. 알림 서명 시크릿은 EIA 알림 웹훅 수신자만, 봇 토큰은 그 채팅 채널의 봇 세션 전체, 트리거 단위 토큰은 그 트리거로 열린 모든 외부 대화에 영향을 준다. "무엇이 교체됐나" 를 `details` 를 열어야 알 수 있으면 그 질문이 조회 필터와 경보 규칙에서 사라진다. `integration` 은 자격 증명이 하나뿐이라 한 액션에 담는 것이 자연스러웠다. 여기서는 `user` 쪽 선례(대상별 개별 액션)가 맞다.
 
-감사 액션 이름에는 하위 채널 접두(`notification_*`, `chat_channel_*`, `interaction_*`)를 담는다. HTTP 경로(`/notification/rotate-secret`, `/chat-channel/rotate-bot-token`, `/interaction/revoke-token`), 엔티티 컬럼(`chat_channel_token_v2`), 스케줄러(`ChatChannelTokenRotatorService`)가 모두 그 접두를 쓴다. 감사만 다르게 적으면 같은 사실이 두 가지 표기로 갈린다.
+2026-12-04 에 웹채팅 고객 식별 시크릿 교체(`trigger.identity_secret_rotated`)를 같은 이유로 따로 두었다. 이 시크릿은 그 웹채팅 인스턴스의 회원 서명 검증에만 영향을 줘서 무효가 되는 대상이 앞의 자격 증명들과 다르다. 발급과 교체를 한 감사 액션으로 남기는 근거는 [감사 로그](CLE-OBS-AUDIT.md#고객-식별-시크릿의-발급과-교체를-한-action-으로-남긴다) 에 있다.
+
+감사 액션 이름에는 하위 자원 접두(`notification_*`, `chat_channel_*`, `interaction_*`, `identity_*`)를 담는다. HTTP 경로(`/notification/rotate-secret`, `/chat-channel/rotate-bot-token`, `/interaction/revoke-token`, `/identity/rotate-secret`), 엔티티 컬럼(`chat_channel_token_v2`), 스케줄러(`ChatChannelTokenRotatorService`)가 모두 그 접두를 쓴다. 감사만 다르게 적으면 같은 사실이 두 가지 표기로 갈린다.

@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "fb3a160e9b705a5118ab375472cac8c97de9d6c09c3dd2e48f7d270ac2251859"
+content_hash: "3773dbf0caa3581c3d148b7a995187050da1094c233ccba87886399a259a9212"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-KTPH58"
 source_paths: []
-mirror_sha256: "32b31dcd008c572b27f635259a9a42af2c9dfe44651979621a83bb8ee257d403"
-etag: "sha256-e7596c9bb5f12a700915e89c9fcfc35eb64b32631f59105d46244fe004cd3815"
+mirror_sha256: "4491b0467ffa1d3081426f8bd350472bba146659f38c988c882c95b401390ae9"
+etag: "sha256-49a795be61bcb960dc13a83f0eb4b0537d94541c8a69ba0ac022fee7ed60bf72"
 ---
 ## 개요
 
@@ -113,6 +113,12 @@ etag: "sha256-e7596c9bb5f12a700915e89c9fcfc35eb64b32631f59105d46244fe004cd3815"
 | 작성 어시스턴트 | SOP authoring assistant | 규정 문서에서 절차집에 더할 개념 · 절차 · 안내 문서를 제안하는 절차집 상세의 기능. 화면 이름은 「문서에서 초안 만들기」 다. 워크플로우 에디터의 AI 어시스턴트와 다르다. | 어시스턴트(이 뜻으로 단독) | [SOP 작성 어시스턴트](CLE-SOP/CLE-SOP-AUTHOR.md) |
 | 작성 실행 | authoring run, `sop_authoring_run` | 작성 어시스턴트가 문서 하나로 제안을 만드는 일 한 번. 워크플로우 실행과 다르다. | 없음 | [SOP 작성 어시스턴트](CLE-SOP/CLE-SOP-AUTHOR.md#작성-실행) |
 | 근거 문장 | evidence | 제안 항목의 바탕이 된 규정 문서의 문장. 원문에 그대로 있는지 코드로 확인한 것이다. SOP 턴 처리의 근거 구간(`evidence`, 고객의 말에서 값이 나온 위치)과 다르다. | 없음 | [SOP 작성 어시스턴트 — 제안 만들기](CLE-SOP/CLE-SOP-AUTHOR-PROPOSAL.md) |
+| 기본 템플릿 | `template_key`, `templateKey` | 서버와 함께 배포하는 절차집 템플릿. 모든 워크스페이스가 쓴다. 워크스페이스가 게시하는 공유 템플릿과 다르다. | 없음 | [절차집 「템플릿」](CLE-SOP/CLE-SOP-BOOK.md#템플릿) |
+| 공유 템플릿 | shared template, `procedure_book_shared_template` | (구현 전) 워크스페이스가 절차집의 승인 버전을 복사해 게시한 템플릿. 게시한 워크스페이스와 공유 대상으로 고른 워크스페이스만 쓴다. 기본 템플릿과 다르다. | 없음 | [SOP 절차집 템플릿 공유](CLE-SOP/CLE-SOP-TEMPLATE.md) |
+| 게시 | publish | (구현 전) 절차집의 최신 승인 버전을 복사해 공유 템플릿을 만들거나 그 내용을 바꾸는 일. 마켓플레이스에 공개하는 게시와 다르다. 구분 표기는 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 에 있다. | 없음 | [SOP 절차집 템플릿 공유 「게시」](CLE-SOP/CLE-SOP-TEMPLATE.md#게시) |
+| 게시 버전 | `publish_version`, `publishVersion` | (구현 전) 공유 템플릿을 게시할 때마다 1씩 오르는 번호. 절차집의 승인 버전 번호와 다르다. | 없음 | [SOP 절차집 템플릿 공유](CLE-SOP/CLE-SOP-TEMPLATE.md) |
+| 공유 대상 | `procedure_book_shared_template_target` | (구현 전) 공유 템플릿을 쓸 수 있게 고른 워크스페이스. 게시한 워크스페이스는 고르지 않아도 쓴다. | 없음 | [SOP 절차집 템플릿 공유](CLE-SOP/CLE-SOP-TEMPLATE.md) |
+| 게시 거두기 | withdraw, `DELETE` | (구현 전) 공유 템플릿과 공유 대상을 지우는 일. 이미 만든 절차집은 바뀌지 않는다. 공유받은 쪽이 자기 워크스페이스만 빼는 일은 「공유 끊기」(leave)다. | 없음 | [SOP 절차집 템플릿 공유](CLE-SOP/CLE-SOP-TEMPLATE.md) |
 | SOP 도구 실행기 | SOP tool executor | SOP 턴 처리가 도구 계약을 부를 때 쓰는 백엔드 서비스. 승인 버전의 바인딩대로 Cafe24 · MakeShop operation, HTTP 요청, 외부 MCP 서버의 도구, 다른 워크플로우를 부르거나 이메일 · 웹훅을 보낸다. 노드가 아니다. SOP 에이전트 영역 문서는 처음에 정의한 뒤 「실행기」 로 줄여 쓸 수 있다. | 없음 | [SOP 도구 실행기](CLE-SOP/CLE-SOP-TOOL.md) |
 | 호출 기록 | `sop_tool_call` | SOP 도구 실행기가 쓰기 호출을 보내기 전에 남기고 결과에 따라 끝맺는 기록. 같은 쓰기를 두 번 보내지 않게 하고 앞서 받은 결과를 다시 돌려줄 때 쓴다. LLM 호출 기록(`meta.turnDebug`), 통합의 활동 로그(`IntegrationUsageLog`), 실행기 결과의 외부 호출 기록(`calls`)과 다르다. SOP 에이전트를 다루지 않는 문서에서는 `sop_tool_call` 을 함께 적는다. | 장부(이 뜻으로) | [SOP 도구 실행기 — 외부 호출 · 중복 실행 방지](CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call) |
 | 실행 키 | action key, `actionKey` | 쓰기 action 하나를 가리키는 값. runner 가 만들어 SOP 도구 실행기에 넘기고 실행기는 이 값으로 호출 기록을 찾아 같은 쓰기를 두 번 보내지 않는다. 대상 잠금에 쓰는 대상 키(`targetKey`)와 다르다. action 정의의 `idempotencyKey` 는 대상 키를 정한다. | 멱등 키(이 뜻으로) | [SOP 도구 실행기 — 중복 실행 방지](CLE-SOP/CLE-SOP-TOOL-CALL-DEDUP.md#실행-키와-대상-키) |
@@ -184,3 +190,12 @@ NERV Task `CLE-T-HBTKJ5` 가 SOP 에이전트 노드에 더한 두 기능의 말
 [SOP 승인 요청](CLE-SOP/CLE-SOP-APPROVAL.md)이 쓰는 「승인 대기」 · 「승인 요청」 · 「결정 턴」 을 올렸다. 노드 출력 · 추적 · 데이터 모델 문서가 함께 쓴다.
 
 - 절차집의 「승인 검증」 · 「승인 버전」 과 글자가 겹쳐 정의에 서로 다르다고 적었다. 단독 「승인」 은 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 에서 「절차집 승인」 과 「고객 요청 승인」 으로 나눈다.
+
+### 템플릿 공유 용어를 더했다
+
+결정일: 2026-12-27
+
+[SOP 절차집 템플릿 공유](CLE-SOP/CLE-SOP-TEMPLATE.md) 가 쓰는 「공유 템플릿」 · 「게시」 · 「게시 버전」 · 「공유 대상」 · 「게시 거두기」 를 올렸다. 화면 · 데이터 모델 · 감사 로그 · 에러 코드 문서가 함께 쓴다. 아직 구현하지 않은 기능의 말이라 정의 머리에 「(구현 전)」 을 붙였다.
+
+- 「기본 템플릿」: 지금까지 «템플릿» 으로만 부르던 서버 코드의 템플릿이다. 공유 템플릿과 한 목록에 나와서 이름을 나눴다. 동작은 바뀌지 않는다.
+- 「게시 버전」: 같은 승인 버전을 다시 게시해도 오르므로 승인 버전 번호와 맞지 않는다.

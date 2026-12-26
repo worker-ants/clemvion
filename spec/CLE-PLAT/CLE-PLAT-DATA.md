@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA"
 title: "데이터 모델 개요"
 type: "design"
-version: 25
+version: 26
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT"
 ancestors: ["CLE-VISION", "CLE-PLAT"]
 area: "CLE-PLAT"
-content_hash: "3de27760c27bf7349b9fd3c697deee618f3afc98d33c48694edd1c87f9c3552f"
+content_hash: "660bbe4fe84d063134ae92483c1b7a5d129e70b8bb623f5fb1fc07f4d5c483f8"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-KTPH58"
 source_paths: ["spec/1-data-model.md", "spec/data-flow/0-overview.md", "spec/data-flow/12-workspace.md"]
-mirror_sha256: "a9f57109c42e60c71564b93b8571f2e941126a0bc4003c526fc98bc8b7fd629e"
-etag: "sha256-645eb91af27c4a20a12bc2885eb9e1b1b9adaee34ea687b329231af934d8e771"
+mirror_sha256: "2f9f5a9408546eae1c6399c16226e39f2a23b299d52d7b37efca66f510032b62"
+etag: "sha256-15ebe0ab735573f4e051edaf23d6e2b1a51a6913dcafcd59bea5560740fba9ae"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/1-data-model.md` (§1 엔티티 관계 개요, §1.1 참조의 소속, §2 FK 표기, §3 인덱스 전략, Rationale «`code:` 에 전용 e2e 가드 셋» · «§2 FK 삭제 동작 · 빠진 컬럼» · «쓸 인덱스가 없는 FK 서른하나의 처분»), `spec/data-flow/0-overview.md` (§3.3, §5 벡터 인덱스), `spec/data-flow/12-workspace.md` (Rationale «본문 참조 id 도 저장 전에 소속을 본다») · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -127,7 +127,7 @@ erDiagram
   Workspace ||--o{ AgentMemory : "에이전트 메모리"
 ```
 
-그림에 없는 관계: LLM 사용량 기록은 워크플로우·실행·노드 실행을 nullable FK 로 가리킨다. 시크릿 저장소(`SecretStore`)는 `workspace_id` 를 갖지만 FK 가 없다. 소셜 로그인 상태(`auth_oauth_state`)와 OAuth 미리보기(`integration_oauth_preview`)는 10분 만료 일시 행이다. 알림의 `approval_request_id`는 승인 요청을 가리키지만 FK 가 없다([알림 데이터](../CLE-OBS/CLE-OBS-NOTIFY-INBOX.md#notification)). SOP 절차집 두 테이블은 워크스페이스에, SOP 실행 기록 두 테이블은 실행에, SOP 보강함의 처리 기록(`sop_inbox_item`)은 실행과 절차집에, 시나리오 테스트의 세 테이블과 작성 실행(`sop_authoring_run`)은 절차집에, 승인 요청(`sop_approval_request`)은 실행 · 노드 실행 · 절차집에 속한다([FK 삭제 동작](CLE-PLAT-DATA-FK.md#fk-삭제-동작)).
+그림에 없는 관계: LLM 사용량 기록은 워크플로우·실행·노드 실행을 nullable FK 로 가리킨다. 시크릿 저장소(`SecretStore`)는 `workspace_id` 를 갖지만 FK 가 없다. 소셜 로그인 상태(`auth_oauth_state`)와 OAuth 미리보기(`integration_oauth_preview`)는 10분 만료 일시 행이다. 알림의 `approval_request_id`는 승인 요청을 가리키지만 FK 가 없다([알림 데이터](../CLE-OBS/CLE-OBS-NOTIFY-INBOX.md#notification)). SOP 절차집 두 테이블은 워크스페이스에, SOP 실행 기록 두 테이블은 실행에, SOP 보강함의 처리 기록(`sop_inbox_item`)은 실행과 절차집에, 시나리오 테스트의 세 테이블과 작성 실행(`sop_authoring_run`)은 절차집에, 승인 요청(`sop_approval_request`)은 실행 · 노드 실행 · 절차집에 속한다([FK 삭제 동작](CLE-PLAT-DATA-FK.md#fk-삭제-동작)). 공유 템플릿(미구현)은 게시한 워크스페이스에, 그 공유 대상 행(미구현)은 공유 템플릿과 대상 워크스페이스에 속한다. 절차집의 `shared_template_id`(미구현)는 다른 워크스페이스의 공유 템플릿을 가리킬 수 있다.
 
 ## 엔티티와 소유 문서
 
@@ -187,6 +187,8 @@ erDiagram
 | SopScenarioResult (`sop_scenario_result`) | 시나리오마다의 턴별 결과 | [SOP 시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md#데이터-모델) |
 | SopAuthoringRun (`sop_authoring_run`) | 규정 문서로 절차집 제안을 만든 기록 | [SOP 작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md#데이터-모델) |
 | SopApprovalRequest (`sop_approval_request`) | 고객이 확정한 승인 수준 action 의 승인 요청과 담당자의 결정. 알림을 보낸 시각(`notified_at`)도 담는다 | [SOP 승인 요청 — 데이터 모델과 API 「데이터 모델」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#데이터-모델) |
+| `procedure_book_shared_template` (미구현) | 워크스페이스가 게시한 절차집 템플릿. `procedure_book_id` 는 범위 참조(DB 제약만) | [SOP 절차집 템플릿 공유](../CLE-SOP/CLE-SOP-TEMPLATE.md#데이터-모델) |
+| `procedure_book_shared_template_target` (미구현) | 공유 템플릿의 공유 대상. `workspace_id` 가 대상 워크스페이스다 | [SOP 절차집 템플릿 공유](../CLE-SOP/CLE-SOP-TEMPLATE.md#데이터-모델) |
 
 표의 «범위 참조» 가 가리킬 수 있는 행의 범위는 [참조의 소속](CLE-PLAT-DATA-REFSCOPE.md#참조의-소속) 이 정한다.
 
@@ -194,7 +196,7 @@ erDiagram
 
 ## 공통 컬럼 규칙
 
-1. **기본 키**: 엔티티는 대개 `id`(UUID)를 PK 로 둔다. 예외는 여덟이다.
+1. **기본 키**: 엔티티는 대개 `id`(UUID)를 PK 로 둔다. 예외는 아홉이다.
    - ExecutionNodeLog: `id` 가 BIGSERIAL 이다. PostgreSQL sequence 가 부여한 순서가 곧 노드 실행 순서이고, 다중 인스턴스에서도 안전하다.
    - SOP 추적 이벤트(`sop_trace_event`): `id` 가 BIGSERIAL 이다. 조회와 탭의 이어 읽기가 이 순번을 기준으로 삼는다([추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-테이블)).
    - SOP 보강함의 처리 기록(`sop_inbox_item`): `trace_event_id` 가 PK 다. 가리키는 추적 이벤트 하나에 행이 하나뿐이다([데이터 모델](../CLE-SOP/CLE-SOP-INBOX.md#데이터-모델)).
@@ -202,8 +204,9 @@ erDiagram
    - SecretStore: `ref`(TEXT, `secret://<scope>/<resourceId>/<name>`)가 PK 다.
    - WebhookEndpointReservation: `endpoint_path` 가 PK 다. 예약하는 대상이 곧 경로라 별도 id 가 할 일이 없다.
    - ChunkEntity: `(chunk_id, entity_id)` 복합 PK 다.
+   - 공유 템플릿의 공유 대상(`procedure_book_shared_template_target`, 미구현): `(template_id, workspace_id)` 복합 PK 다.
    - 통합 OAuth 미리보기 토큰(`integration_oauth_preview`): `preview_token`(VARCHAR(64), `'tmp_'` + hex 32자)이 PK 다([통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md)).
-2. **시각 컬럼**: 대개 생성 시각 `created_at` 과 수정 시각 `updated_at` 을 둔다. `updated_at` 은 DB 트리거 `update_updated_at_column`(V001)이 갱신한다. SOP 실행 기록 두 테이블은 이 둘이 없다. `sop_tool_call` 은 시작 기록 시각 `started_at` 과 끝맺은 시각 `finished_at` 을 두고([호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call)), `sop_trace_event` 는 이벤트 시각 `at` 을 둔다. `sop_scenario_run` 과 `sop_authoring_run` 은 `updated_at` 대신 상태마다의 시각을 두고 `sop_scenario_result` 는 시각이 없다.
+2. **시각 컬럼**: 대개 생성 시각 `created_at` 과 수정 시각 `updated_at` 을 둔다. `updated_at` 은 DB 트리거 `update_updated_at_column`(V001)이 갱신한다. SOP 실행 기록 두 테이블은 이 둘이 없다. `sop_tool_call` 은 시작 기록 시각 `started_at` 과 끝맺은 시각 `finished_at` 을 두고([호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call)), `sop_trace_event` 는 이벤트 시각 `at` 을 둔다. `sop_scenario_run` 과 `sop_authoring_run` 은 `updated_at` 대신 상태마다의 시각을 두고 `sop_scenario_result` 는 시각이 없다. `procedure_book_shared_template_target`(미구현)은 `created_at` 만 둔다.
 3. **nullable 표기**: 컬럼 타입 뒤의 `?`(예: `String?`, `UUID?`)는 NULL 을 허용한다는 뜻이다.
 4. **FK 표기**: FK 컬럼은 `FK → 부모 (삭제 동작)` 으로 적는다. 모든 FK 행에 삭제 동작을 적는다. 동작 목록은 [FK 삭제 동작](CLE-PLAT-DATA-FK.md#fk-삭제-동작) 에 있다. 범위 참조([범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약))는 괄호에 범위를 덧붙인다. 예: `FK → Workflow (CASCADE, 같은 워크스페이스)`, `FK → Node (SET NULL, 같은 워크플로우)`. 이 표기의 SET NULL 은 참조 컬럼만 비운다.
 5. **워크스페이스 소속**: 워크스페이스 리소스는 `workspace_id` 로 워크스페이스에 속하고, 워크스페이스를 지우면 CASCADE 로 함께 지워진다. `workspace_id` 에 FK 가 없는 테이블은 셋이다. 시크릿 저장소는 앱이 트리거 단위로 정리한다([시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md)). SOP 실행 기록 두 테이블(`sop_tool_call` · `sop_trace_event`)은 `execution_id` FK(CASCADE)로 실행과 함께 지워지므로 워크스페이스를 지우면 워크플로우와 실행을 거쳐 함께 지워진다. `sop_tool_call` 의 `workspace_id` 는 실행 키 유일성 `(workspace_id, action_key)` 에 쓰인다([호출 기록의 FK 결정](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록의-workspace_id--integration_id-에는-fk-를-두지-않는다)). `sop_inbox_item` · `sop_scenario` · `sop_scenario_run` · `sop_authoring_run` · `sop_approval_request`의 `workspace_id` 는 절차집을 가리키는 복합 FK 에만 들고 절차집이 지워질 때 함께 지워진다.
@@ -221,8 +224,6 @@ erDiagram
 ## 참조의 소속
 
 → [데이터 모델 개요 — 참조의 소속](CLE-PLAT-DATA-REFSCOPE.md#참조의-소속)
-
-노드 `config` 안 통합 참조의 위치 목록과 경로별 거절 · 비우기(「통합 참조」 목록과 «비울 때»)는 [데이터 모델 개요 — 노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#통합-참조) 에 있다.
 
 ## 저장된 교차 행 점검
 
@@ -267,9 +268,9 @@ TypeORM 의 find 계열(`find` · `findOne` · `findBy` · `findOneBy` · `exist
   - `codebase/backend/test/deletion-cascade-indexes.e2e-spec.ts` (FK 인덱스)
   - `codebase/backend/test/trigger-endpoint-path-dedupe.e2e-spec.ts` (웹훅 경로 중복 정리 V131)
   - `codebase/backend/test/entity-schema-declarations.e2e-spec.ts` (엔티티 선언과 DB 대조)
-  - `codebase/backend/test/webhook-endpoint-reservation.e2e-spec.ts` (웹훅 경로 예약 V133)
+  - `codebase/backend/test/webhook-endpoint-reservation.e2e-spec.ts` (웹훅 경로 예약 V133 의 백필과 DB 트리거. 근거는 [트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md))
   - `codebase/backend/test/stored-cross-workspace-workflow-refs.e2e-spec.ts` (저장된 교차 행의 실행 시점 방어선)
-  - `codebase/backend/test/composite-fk-scope.e2e-spec.ts` (범위 참조의 복합 FK)
+  - `codebase/backend/test/composite-fk-scope.e2e-spec.ts` (범위 참조의 복합 FK 와 V134 사전 점검)
   - `codebase/backend/test/integration-personal-use.e2e-spec.ts` (통합 참조의 경로별 거절 · 비우기)
 - 조회 조건 규칙을 지키는 가드: `codebase/backend/src/repo-guards/__tests__/nullable-type-lie-cast*.ts`, `codebase/backend/src/common/__test-utils__/source-scan.ts` (`countNullishEscapeCasts`, nullish 를 타입 밖으로 빼는 캐스트)
 - 요청 본문 참조 id 의 소속 검사 호출을 지키는 가드: [참조의 소속](CLE-PLAT-DATA-REFSCOPE.md#구현-위치)
@@ -296,9 +297,9 @@ TypeORM 0.3 은 where 의 null · undefined 키를 조용히 빼고 조회했다
 
 결정일: 2026-09-19
 
-이 문서의 사실을 기계적으로 지키는 e2e 를 구현 위치에 넣었다(사용자 결정). `deletion-cascade-indexes` 는 FK 인덱스를, `trigger-endpoint-path-dedupe` 는 웹훅 경로 중복 정리(V131)를, `entity-schema-declarations` 는 엔티티 선언과 DB 를 지킨다. 인덱스와 제약은 선언에서 DB 한 방향으로, 컬럼 정의는 양방향으로 본다. `webhook-endpoint-reservation` 은 웹훅 경로 예약(V133 백필과 DB 트리거)을 지킨다([트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md) «지우거나 바꾼 웹훅 경로를 영구 예약하는 결정»). `composite-fk-scope` 는 범위 참조의 복합 FK 와 V134 사전 점검을 지킨다(2026-10-05). 구현 위치에 넣은 목적은 이 파일을 고치는 변경도 이 문서와 대조하는 것이다. 가드를 약하게 고치는 변경이 코드 리뷰만 거치고 지나가지 않게 하려는 것이다.
+이 문서의 사실을 기계적으로 지키는 e2e 를 구현 위치에 넣었다(사용자 결정). 가드마다 지키는 것은 [구현 위치](#구현-위치) 목록에 있다. 구현 위치에 넣은 목적은 이 파일을 고치는 변경도 이 문서와 대조하는 것이다. 가드를 약하게 고치는 변경이 코드 리뷰만 거치고 지나가지 않게 하려는 것이다.
 
-지금은 일관성 검토의 `--impl-done` 을 돌리면 구현 위치가 바뀐 파일을 덮는 문서가 검토 대상에 든다. 이 실행을 강제하는 것은 없다(처음 이 대조를 강제하던 push 리뷰 가드는 NERV 정본 전환 때 없어졌다). NERV done 게이트는 Task 에 묶인 consistency 라운드가 있고 통과했는지만 보고 그 라운드가 이 문서를 대상으로 했는지는 보지 않는다.
+지금은 일관성 검토의 `--impl-done` 을 돌리면 구현 위치가 바뀐 파일을 덮는 문서가 검토 대상에 든다. 이 실행을 강제하는 것은 없다. NERV done 게이트는 Task 에 묶인 consistency 라운드가 있고 통과했는지만 보고 그 라운드가 이 문서를 대상으로 했는지는 보지 않는다.
 
 - **넣지 않은 것**: 자기 기능의 인덱스나 컬럼을 곁들여 확인하는 기능 e2e(`background-monitoring`, `notifications-dismiss`, `terminal-duration-sql`, `webhook-trigger`). 넣으면 그 기능 e2e 를 고친 모든 작업의 구현 완료 검토가 이 문서를 대상으로 끌어들여, 이 문서가 무관한 기능 변경의 관문이 된다. 당시 백엔드 e2e 58개 가운데 어떤 스펙의 구현 위치에 걸린 것은 7개라, 기능 e2e 를 넣지 않는 쪽이 이 저장소의 정상이다.
 - **glob 이 아니라 나열한 이유**: 이 가드들은 이름으로 묶을 공통 접두가 없고, 새 전용 가드는 드물게 생긴다. 그 가드를 만드는 변경이 여기에 더한다.
