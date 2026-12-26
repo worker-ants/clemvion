@@ -7,7 +7,7 @@
  */
 import http, { type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { SpanKind } from '@opentelemetry/api';
+import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import { Controller, Get, type INestApplication } from '@nestjs/common';
 import * as routerExecutionContext from '@nestjs/core/router/router-execution-context';
 import { Test } from '@nestjs/testing';
@@ -178,6 +178,31 @@ describe('HTTP 스팬에 남는 값 (OTEL_ENABLED=true)', () => {
     });
     expect(dumpSpans(exported)).not.toContain(SECRET);
   });
+
+  it.each<[string, (url: string) => Promise<unknown>]>([
+    ['http.request', get],
+    ['fetch', (url) => fetch(url)],
+  ])(
+    '%s 연결 실패 스팬의 에러에도 URL 을 남기지 않는다',
+    async (_name, send) => {
+      const closed = http.createServer();
+      await new Promise<void>((resolve) =>
+        closed.listen(0, '127.0.0.1', () => resolve()),
+      );
+      const { port } = closed.address() as AddressInfo;
+      await new Promise((resolve) => closed.close(resolve));
+
+      await expect(
+        send(`http://127.0.0.1:${port}/bot${SECRET}/sendMessage?key=${SECRET}`),
+      ).rejects.toThrow();
+      await settle();
+
+      const [client] = ofKind(SpanKind.CLIENT);
+      expect(client.status.code).toBe(SpanStatusCode.ERROR);
+      expect(client.status.message).toContain('ECONNREFUSED');
+      expect(dumpSpans(exported)).not.toContain(SECRET);
+    },
+  );
 
   it('내보내는 스팬만 바꾸고 원래 스팬의 나머지 값은 그대로 둔다', async () => {
     await get(`http://127.0.0.1:${peerPort}/${SECRET}`);
