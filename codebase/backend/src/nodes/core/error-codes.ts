@@ -154,8 +154,8 @@ export type ErrorCodeValue = (typeof ErrorCode)[keyof typeof ErrorCode];
  *
  * ## 여기 있는 것 / 없는 것
  *
- * 여기 있는 넷은 전부 **맨 문자열이었다**(2026-08-31 실측: 5지점). DB 에 영속되고
- * FE·알림이 값으로 분기하는데 앵커가 없어 **오탈자가 조용히 통과**했다.
+ * `BACKGROUND_BODY_INPUT_WAIT` 를 뺀 넷은 전부 **맨 문자열이었다**(2026-08-31 실측: 5지점).
+ * DB 에 영속되고 FE·알림이 값으로 분기하는데 앵커가 없어 **오탈자가 조용히 통과**했다.
  *
  * 반면 아래 **셋**은 **이미 타입 앵커가 있어** 옮기지 않았다 — 옮기면 앵커가 두 개가 된다:
  *  - `INVALID_EXECUTION_STATE` / `ERROR_PORT_FALLBACK` — 에러 클래스의 `readonly code`
@@ -196,6 +196,12 @@ export const EngineErrorCode = {
    * `failed` 가 아니라 `cancelled` 로 마감된다.
    */
   WEBCHAT_IDLE_TIMEOUT: 'WEBCHAT_IDLE_TIMEOUT',
+  /**
+   * Background 본문에서 입력을 기다려야 하는 노드를 만나 본문을 끝낸 경우. 그 노드와 호출 Workflow
+   * 노드의 `NodeExecution.error` 에만 실리고 그 행들은 `skipped` 로 닫힌다. 실행 상태는 바꾸지 않는다
+   * ([컨테이너 안 Background 「본문의 입력 대기」](CLE-EXEC-CONTAINER-BG#본문의-입력-대기)).
+   */
+  BACKGROUND_BODY_INPUT_WAIT: 'BACKGROUND_BODY_INPUT_WAIT',
 } as const;
 
 export type EngineErrorCodeValue =

@@ -20,6 +20,7 @@ import {
 } from '../websocket/websocket-events.types';
 import { redactThreadForPublic } from '../../shared/conversation-thread/thread-renderer';
 import { toEngineFlatShape } from './handler-output.adapter';
+import { latestRowInCall } from './utils/node-execution-rows';
 import {
   PARK_RELEASED,
   type ProcessTurnResult,
@@ -91,10 +92,9 @@ export class FormInteractionService {
     // shape so REST polling reconciliation stays consistent with WS —
     // otherwise polling would overwrite the WS-delivered outputData with
     // `null`, making the rendered form declaration disappear between polls.
-    const nodeExec = await this.nodeExecutionRepository.findOne({
-      where: { executionId, nodeId: node.id },
-      order: { startedAt: 'DESC' },
-    });
+    const nodeExec = await this.nodeExecutionRepository.findOne(
+      latestRowInCall(executionId, node.id, context),
+    );
     if (nodeExec) {
       nodeExec.status = NodeExecutionStatus.WAITING_FOR_INPUT;
       // outputData 의 meta.interactionType 을 명시 보장 — 페이지 재마운트 시
@@ -188,6 +188,9 @@ export class FormInteractionService {
    * structured/flat output 갱신 → ConversationThread append → NodeExecution
    * COMPLETED + Execution RUNNING 전이 → NODE_COMPLETED / EXECUTION_RESUMED emit.
    *
+   * `nodeExec` 는 재개가 점유한 대기 행이다. 노드 ID 로 다시 찾지 않는다. Background 본문이 같은 서브 워크플로우를
+   * 불렀으면 같은 노드의 더 늦은 행이 있을 수 있다.
+   *
    * @throws {ExecutionCancelledError} RUNNING 재claim 짝 전이가 동시 Stop 에 선점당하면
    *   짝 행을 CANCELLED 로 마킹한 뒤 던진다(`assertLinkedTransitionApplied`).
    */
@@ -197,11 +200,8 @@ export class FormInteractionService {
     node: Node,
     context: ExecutionContext,
     payload: unknown,
+    nodeExec: NodeExecution | null,
   ): Promise<void> {
-    const nodeExec = await this.nodeExecutionRepository.findOne({
-      where: { executionId, nodeId: node.id },
-      order: { startedAt: 'DESC' },
-    });
     // spec §10.9 — sentinel unwrap. continueExecution 이 `{type:'form_submitted',
     // formData}` 로 wrap 해 publish 했으므로 sentinel guard 로 안전하게 unwrap.
     const formData = FormInteractionService.isFormSubmittedSentinel(payload)

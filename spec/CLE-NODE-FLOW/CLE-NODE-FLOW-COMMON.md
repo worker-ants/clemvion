@@ -2,19 +2,19 @@
 id: "CLE-NODE-FLOW-COMMON"
 title: "Flow 노드 공통"
 type: "convention"
-version: 1
-status: "draft"
+version: 2
+status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-FLOW"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-FLOW"]
 area: "CLE-NODE-FLOW"
-content_hash: "d241366d870c717a4b0e01757f7c6d9181732b646bb61a0476d4aa1af5179c9e"
-read_as: "approved"
-task: null
+content_hash: "78b2e7b1c507790e6af8c49a5cdc1c55581fca58c0dc0e5f59dc8cfcb3d355b9"
+read_as: "approved_fallback"
+task: "CLE-T-SPW8MA"
 source_paths: ["spec/4-nodes/2-flow/0-common.md"]
-mirror_sha256: "6c26e33da08dbdbe1b4258cd173a14bc11e02c87f69db0c9526ce2fd243a2e7b"
-etag: "sha256-b858e58a36019a9a1138426de1d5acb7d1b3fc2df4085ec90e0f4be6be3730ac"
+mirror_sha256: "9af0f8568f6af870030e1c94b4d95bc8bd5248f5f208086d213f48f3cd45a238"
+etag: "sha256-9ec4eea54ae285e2f250ab9587781810de7226d288898ffd106f6be49ffe4e9c"
 ---
 > 구현 상태: 부분 구현(메타 노출 일부 미구현) · 원문: `spec/4-nodes/2-flow/0-common.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -53,7 +53,7 @@ Flow 노드는 [노드 출력 규약 Principle 0](../CLE-NODE/CLE-NODE-OUTPUT.md
 | `port` | `out`(성공) 또는 `error`(동기 호출 실패, 비동기 호출의 큐 등록 실패) |
 | `status` | Flow 노드는 입력을 기다리지 않으므로 대체로 `undefined` 다. 워크플로우 호출 노드의 비동기 호출은 최상위 `status: 'started'` 를 돌려준다. 이 값을 허용할지는 [워크플로우 호출 노드](CLE-NODE-SUBWF.md#미결-사항)의 미결 사항이다. |
 
-동기 호출한 서브 워크플로우 안에서 블로킹 노드가 park 하면 핸들러는 출력을 돌려주지 않는다. `ParkReleaseSignal` 을 다시 던져 세그먼트를 끝내고, 엔진이 rehydration 으로 재개한다([장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md)). 이때도 핸들러가 `status` 를 내지 않는다.
+동기 호출한 서브 워크플로우 안에서 블로킹 노드가 park 하면 핸들러는 출력을 돌려주지 않는다. `ParkReleaseSignal` 을 다시 던져 세그먼트를 끝내고, 엔진이 rehydration 으로 재개한다([장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md)). 이때도 핸들러가 `status` 를 내지 않는다. Background 본문에서 부른 서브 워크플로우는 park 하지 않고 본문 전체를 끝낸다([본문의 입력 대기](../CLE-EXEC/CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기)).
 
 ### 3. 에러 계약
 

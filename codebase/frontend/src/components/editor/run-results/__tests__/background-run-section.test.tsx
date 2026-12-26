@@ -3,6 +3,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BackgroundRunSection } from "../background-run-section";
 import * as api from "@/lib/api/executions";
+import { ERROR_KO } from "@/lib/i18n/backend-labels";
+import { useLocaleStore } from "@/lib/stores/locale-store";
 
 // useBackgroundRun depends on WS client; mock the module so subscribe/unsubscribe
 // becomes no-op and we focus on rendering behavior.
@@ -87,6 +89,92 @@ describe("BackgroundRunSection", () => {
     expect(screen.getByText(/Run ID: bg-1/)).toBeInTheDocument();
     expect(screen.getByText(/본문 노드/)).toBeInTheDocument();
     expect(screen.getByText("node-A")).toBeInTheDocument();
+  });
+
+  describe("노드 행의 사유", () => {
+    const REASON =
+      'The Background body ended at "문의 폼" because that node needs user input and a Background body cannot wait for it.';
+    const row = (
+      over: Partial<api.BackgroundRunNodeExecution>,
+    ): api.BackgroundRunNodeExecution => ({
+      id: "ne-a",
+      executionId: "exec-1",
+      nodeId: "node-A",
+      parentNodeExecutionId: "p-1",
+      status: "skipped",
+      startedAt: "2026-12-26T05:04:38.000Z",
+      finishedAt: "2026-12-26T05:04:39.000Z",
+      durationMs: 1000,
+      inputData: null,
+      outputData: null,
+      error: null,
+      ...over,
+    });
+    const renderRow = async (
+      over: Partial<api.BackgroundRunNodeExecution>,
+    ): Promise<HTMLElement> => {
+      vi.spyOn(api.backgroundRunsApi, "getById").mockResolvedValue({
+        backgroundRunId: "bg-1",
+        executionId: "exec-1",
+        parentNodeExecutionId: "p-1",
+        status: "completed",
+        startedAt: "2026-12-26T05:04:37.123Z",
+        completedAt: "2026-12-26T05:04:50.000Z",
+        durationMs: 12877,
+        nodeExecutions: { data: [row(over)], nextCursor: null, hasMore: false },
+        notifications: [],
+      });
+      renderWithClient(
+        <BackgroundRunSection executionId="exec-1" backgroundRunId="bg-1" />,
+      );
+      return (await screen.findByText("node-A")).closest("li") as HTMLElement;
+    };
+
+    beforeEach(() => useLocaleStore.setState({ locale: "ko" }));
+    afterEach(() => useLocaleStore.setState({ locale: "ko" }));
+
+    it.each([
+      ["ko", ERROR_KO.BACKGROUND_BODY_INPUT_WAIT],
+      ["en", REASON],
+    ] as const)(
+      "입력을 기다려야 해서 끝난 노드의 사유를 %s 문구로 빨간색 없이 보인다",
+      async (locale, expected) => {
+        useLocaleStore.setState({ locale });
+        const li = await renderRow({
+          error: { code: "BACKGROUND_BODY_INPUT_WAIT", message: REASON },
+        });
+        expect(li).toHaveTextContent(expected);
+        // 멈춘 노드의 이름은 원문에만 있다. 원문은 한 번만 보인다.
+        expect(li.textContent?.split(REASON)).toHaveLength(2);
+        expect(li.outerHTML).not.toMatch(/red-/);
+      },
+    );
+
+    it("실패한 노드에는 한국어 문구만 보인다. 원문은 오류 탭에 있다", async () => {
+      const li = await renderRow({
+        status: "failed",
+        error: { code: "HTTP_BLOCKED", message: "timeout of 100ms exceeded" },
+      });
+      expect(li).toHaveTextContent(ERROR_KO.HTTP_BLOCKED);
+      expect(li).not.toHaveTextContent("timeout of 100ms exceeded");
+    });
+
+    it("실패한 노드의 에러 문구는 빨간색으로 보인다", async () => {
+      const li = await renderRow({
+        status: "failed",
+        error: { message: "Send email failed" },
+      });
+      expect(screen.getByText("Send email failed")).toHaveClass("text-red-700");
+      expect(li).toHaveClass("border-red-200");
+    });
+
+    it.each([
+      ["error 가 없는 행", null],
+      ["message 가 문자열이 아닌 행", { message: { nested: true } }],
+    ])("%s에는 사유 줄이 없다", async (_name, error) => {
+      const li = await renderRow({ error });
+      expect(li.querySelector("p")).toBeNull();
+    });
   });
 
   it("renders a 'more' hint when hasMore is true", async () => {
