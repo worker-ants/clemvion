@@ -290,6 +290,26 @@ describe('큐에 넣지 못했을 때', () => {
   });
 });
 
+describe('원문을 넣는 사이의 취소 (REQ-SOPAUTHOR-003)', () => {
+  it('취소됐으면 뒤에 넣은 원문을 지우고 취소된 상태로 답한다', async () => {
+    query.findAuthoringRunRow.mockResolvedValue(row({ status: 'cancelled' }));
+    await expect(start()).resolves.toMatchObject({ status: 'cancelled' });
+    expect(sources.drop).toHaveBeenCalledWith(RUN_ID);
+    expect(sources.put.mock.invocationCallOrder[0]).toBeLessThan(
+      sources.drop.mock.invocationCallOrder[0],
+    );
+  });
+
+  it.each(['queued', 'running'] as const)(
+    '%s 이면 워커가 읽을 원문을 지우지 않는다',
+    async (status) => {
+      query.findAuthoringRunRow.mockResolvedValue(row({ status }));
+      await start();
+      expect(sources.drop).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe('조회 (REQ-SOPAUTHOR-015 · 016)', () => {
   it('목록에는 제안을 싣지 않는다', async () => {
     query.listAuthoringRunRows.mockResolvedValue([

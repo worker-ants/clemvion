@@ -44,14 +44,10 @@ export class SopAuthoringRunExecutor {
     private readonly shutdown: ShutdownStateService,
   ) {}
 
-  /** 이미 시작했거나 끝났거나 지워진 작성 실행이면 남은 원문만 지운다. */
+  /** 이미 시작했거나 끝났거나 지워진 작성 실행이면 아무것도 하지 않는다. */
   async execute(runId: string): Promise<void> {
     const run = await claimAuthoringRun(this.dataSource.manager, runId);
-    if (!run) {
-      // 원문을 넣는 사이에 취소했으면 취소할 때 지우지 못한 원문이 남아 있다.
-      await this.sources.drop(runId);
-      return;
-    }
+    if (!run) return;
     const { timeoutMs } = sopAuthoringLimits();
     const state: SopAuthoringRunState = {
       draftRevision: null,

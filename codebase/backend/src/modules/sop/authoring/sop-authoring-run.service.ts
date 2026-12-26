@@ -107,7 +107,10 @@ export class SopAuthoringRunService {
     const source = await this.reader.read(input);
     const runId = await this.create(scope, userId, source, config);
     await this.enqueue(runId, source);
-    return this.requireRun(scope, runId);
+    const run = await this.requireRun(scope, runId);
+    // 원문을 넣는 사이에 취소했으면 취소할 때는 지울 원문이 없었다.
+    if (!isActive(run.status)) await this.forget(runId);
+    return run;
   }
 
   async list(scope: SopAuthoringScope): Promise<SopAuthoringRunListDto> {

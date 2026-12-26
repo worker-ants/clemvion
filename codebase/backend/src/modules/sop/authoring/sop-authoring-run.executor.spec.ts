@@ -47,7 +47,7 @@ const OUTLINE = {
 const db = jest.mocked(store);
 const manager = { name: 'manager' };
 const books = { findOne: jest.fn() };
-const sources = { take: jest.fn(), drop: jest.fn() };
+const sources = { take: jest.fn() };
 const shutdown = { isShuttingDown: false };
 let llm: FakeLlmService;
 let logs: jest.SpyInstance[];
@@ -235,10 +235,9 @@ describe('서버 설정으로 바꾼 상한', () => {
 });
 
 describe('시작하지 않거나 실패로 끝나는 작성 실행', () => {
-  it('이미 시작했거나 취소된 것이면 남은 원문만 지운다 (REQ-SOPAUTHOR-003)', async () => {
+  it('이미 시작했거나 취소된 것이면 원문도 건드리지 않는다', async () => {
     db.claimAuthoringRun.mockResolvedValue(null);
     await run();
-    expect(sources.drop).toHaveBeenCalledWith('run-1');
     expect(sources.take).not.toHaveBeenCalled();
     expect(db.finishAuthoringRun).not.toHaveBeenCalled();
     expect(jest.getTimerCount()).toBe(0);
