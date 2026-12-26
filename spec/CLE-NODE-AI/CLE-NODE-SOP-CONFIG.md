@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CONFIG"
 title: "SOP 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "b889729752b41b6c28ad23593c2a7f45881b5f505ff9b5ea70ed8e70f4a4778e"
+content_hash: "93e92c1a21625d09504c54635744ba7cb52b69159ceae24948cf8977e486a999"
 read_as: "approved_fallback"
 task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "913b5747c6a43bd6af4652f2ac70f74c954499b094373684e5aca1e9070c5cf0"
-etag: "sha256-26251ca8b3c66b1bd2b6139f0ff7803fb5976cf996cc2bb8b7f1be6324cf8f72"
+mirror_sha256: "f7bbb00f664bbe658654bd06445de0f1704165be9a2dccc0b5468485a5f962f2"
+etag: "sha256-7e9f888c44bddd2dbf7923b54ded69e407852d88591deb402771e899f1c4bf40"
 ---
 > 구현 상태: 구현됨 (설정 필드 · 저장 검증 · 노드 경고 · 그래프 경고 · 통합 참조 · 설정 화면 · 포트 · 캔버스 요약 · 절차집 화면 링크)
 
@@ -254,7 +254,7 @@ etag: "sha256-26251ca8b3c66b1bd2b6139f0ff7803fb5976cf996cc2bb8b7f1be6324cf8f72"
 같은 워크플로우의 대상 웹채팅 트리거 가운데 하나라도 `memberSource` 가 없거나 노드의 Cafe24 연결과 다르면 그래프 경고(`warning`)만 낸다. 저장과 실행은 막지 않는다.
 
 - 연결이 달라도 같은 쇼핑몰일 수 있다. 통합 ID 만으로는 쇼핑몰이 다르다고 단정할 수 없다.
-- 실행기가 호출마다 principal 의 쇼핑몰 ID 를 노드 연결의 쇼핑몰 ID 와 견준다. 고객 도구를 막는 자리는 그 대조 하나로 충분하다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)).
+- 실행기가 호출마다 principal 의 쇼핑몰 ID 를 노드 연결의 쇼핑몰 ID 와 견준다. Cafe24 바인딩의 고객 도구를 막는 자리는 그 대조 하나로 충분하다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)). [워크플로우 바인딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE-WF.md#회원-id-출처를-대조하지-않는다)은 이 대조를 하지 않는다.
 - 대상 트리거는 고객 식별 모드가 `off` 가 아닌 트리거로 좁힌다. 모드가 `off` 면 principal 이 생기지 않아 실행기의 출처 대조도 일어나지 않는다.
 - 기각: 저장을 막는 안. 위 첫째 이유로 같은 쇼핑몰을 가리키는 설정까지 막힌다.
 

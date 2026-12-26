@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-OWNER"
 title: "SOP 도구 실행기 — 역할 · 소유권 · 에러 분류"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "5948b20842c0e1f5007fcad797801820830615a6d47288a5d0ce9c99ad8e2139"
+content_hash: "5bfb97a569a626f91e5a3cf665c89ec3c329118e35f6e60854023f3b9c0b65d6"
 read_as: "approved_fallback"
 task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "6117fceb7c0915b71eaef5de6a3ba7fc8fe10515c354db5d772ea35f7b43f5ee"
-etag: "sha256-c5012e01a208a5b5ed083109452bd28e54ac322adcd3097d9472fdaff6c0adb2"
+mirror_sha256: "34032bed361cb29649b9a7efd18bc7eca38f731935ff339a9b098f85ac3243ab"
+etag: "sha256-de43f0a2e804e683f63b5546a3c09bea1bccd6476f339c3c6b89852c2cbb8b0e"
 ---
 ## 개요
 
@@ -321,6 +321,7 @@ principal `userId` 는 HMAC 서명에 넣은 회원 ID 다. 응답의 소유자 
 - 출처가 맞지 않는 것은 설정 잘못이다. `not_found` 로 답하면 고객은 주문이 없다는 틀린 답을 듣는다. `auth` 면 runner 가 바로 처리를 넘기고 운영자는 코드로 원인을 본다.
 - 연결의 쇼핑몰 ID 는 노드가 연결 맵에 넣은 값으로 본다. 연결을 얻는 `acquire` 는 5단계라서 외부 호출 전의 대조에 쓸 수 없다. 연결 맵의 값을 쓰면 연결을 얻지 않는 dry-run 에서도 같은 대조를 한다.
 - 연결에 쇼핑몰 ID 가 없으면 대조할 수 없으므로 막는다. 통과시키면 출처를 모르는 회원 ID 로 주문을 열게 된다.
+- 워크플로우 바인딩은 이 대조를 하지 않는다. 까닭과 받아들인 위험은 [회원 ID 출처를 대조하지 않는다](CLE-SOP-TOOL-SERVICE-WF.md#회원-id-출처를-대조하지-않는다)에 있다.
 - 기각: 대조 없이 Cafe24 를 여는 안. 위 첫째 이유로 남의 주문이 열린다.
 - 기각: 연결 ID 로 대조하는 안. 같은 쇼핑몰에 연결이 둘일 수 있다. 그래서 쇼핑몰 ID 로 본다.
 - 기각: `acquire` 결과에서 쇼핑몰 ID 를 읽는 안. 대조보다 늦게 불리고 dry-run 에서는 불리지 않는다.

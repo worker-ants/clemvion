@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-CALL"
 title: "SOP 도구 실행기 — 외부 호출 · 중복 실행 방지"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "bac621173e18e11126d4ad2f7bbd2e6e9bccce9e7a5249807ecfe4fcb00369ae"
+content_hash: "8f8c24c4f81035e9a7d0dd6736aebc878edbcb67004e047af9f800558a0f59d9"
 read_as: "approved_fallback"
 task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "95401dca263d707408810220227038b8f8a7ed66009d4b7e3549c6e04e48c917"
-etag: "sha256-0ddf484520eda1d2d2a37c3c5dffcec3a2f539cb9f8dcfaf31f28406c0bda536"
+mirror_sha256: "12f4d6ef1cabee06cd7564e5fdfcba7b09fc0e86d0cd1cff7ffdd79d44f2bbc5"
+etag: "sha256-e42ee0bbda957c114b927e07025b0895608629cf3d77ce8846e94d21f605b20a"
 ---
 ## 개요
 
@@ -174,7 +174,9 @@ runner 는 도구 호출 시한(노드 설정, 기본 30초)으로 실행기 입
 - 중단 이유가 `TimeoutError` 가 아니면 실행기는 결과를 만들지 않고 받은 예외를 다시 던진다. 기록은 [보낸 뒤](CLE-SOP-TOOL-CALL-DEDUP.md#보낸-뒤) 표의 마지막 줄대로 둔다. 노드 실행과 실행을 `cancelled` 와 `failed` 가운데 어느 쪽으로 끝낼지는 엔진이 중단 이유로 가른다([취소 에러 분류](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 18 · 19 · 23).
 - 실행 층의 요청 하나 한도(`timeoutMs` 기본값)로 끝난 실패는 시한이 아니다. `timedOut` 이 없고 [상태 코드가 없는 실패](CLE-SOP-TOOL-OWNER-ERROR.md#상태-코드가-없는-실패) 표를 따른다.
 
-실행 중지 · 실행 시간 한도 · 안전 종료는 진행 중인 SOP 턴의 도구 호출을 끊지 않는다. 워크플로우 바인딩은 예외다. 자식을 기다리는 동안 부른 실행의 상태를 보고 끝났으면 자식도 끝낸다([시한과 취소](CLE-SOP-TOOL-SERVICE-WF.md#시한과-취소)). 호출은 도구 호출 시한 안에서 끝까지 돌고 실행이 끝난 뒤에도 쓰기 요청이 나갈 수 있다. 같은 쓰기가 두 번 나가는 것은 실행 키와 대상 잠금이 막는다. 턴 끝의 저장이 반영되는지는 [저장 시점](CLE-SOP-TURN-RESIL.md#저장-시점)이 정한다.
+실행 중지 · 실행 시간 한도 · 안전 종료는 진행 중인 SOP 턴의 도구 호출을 끊지 않는다. 호출은 도구 호출 시한 안에서 끝까지 돌고 실행이 끝난 뒤에도 쓰기 요청이 나갈 수 있다. 같은 쓰기가 두 번 나가는 것은 실행 키와 대상 잠금이 막는다. 턴 끝의 저장이 반영되는지는 [저장 시점](CLE-SOP-TURN-RESIL.md#저장-시점)이 정한다.
+
+워크플로우 바인딩은 예외다. 자식을 기다리는 동안 부른 실행의 상태를 보고 끝났으면 자식도 끝낸다([시한과 취소](CLE-SOP-TOOL-SERVICE-WF.md#시한과-취소)).
 
 ## 활동 로그
 
@@ -229,6 +231,7 @@ runner 는 도구 호출 시한(노드 설정, 기본 30초)으로 실행기 입
 
 - 기록은 실행 FK(CASCADE)로 지워진다. 워크스페이스를 지우면 워크플로우와 실행을 거쳐 기록도 함께 지워진다. 같은 행을 다른 경로로 한 번 더 지우는 FK 는 두지 않는다. [FK 삭제 동작](../CLE-PLAT/CLE-PLAT-DATA-FK.md#fk-삭제-동작)의 Workspace 행에도 이 테이블이 없다.
 - 통합을 지워도 기록은 남아야 한다. 연결 맵이 새 통합을 가리킨 뒤 같은 실행 키로 다시 부를 때 기록이 있어야 보내지 않고 `SOP_TOOL_ALREADY_STARTED` 나 `replayed` 로 답한다.
+- 2026-12-26 에 더한 `called_workflow_id` 에도 같은 까닭으로 FK 를 두지 않는다. 부른 워크플로우를 지워도 결과 모름 기록이 남아야 같은 쓰기를 다시 보내지 않는다.
 - 기각: `integration_id` 를 CASCADE 로 두는 안. 통합을 지우면 결과 모름 기록이 사라져 같은 쓰기를 다시 보낼 수 있다.
 - 기각: `integration_id` 를 SET NULL 로 두는 안. 결과 모름 기록을 조사할 때 어느 연결로 보냈는지 잃는다. 잠금 키에는 통합 ID 가 이미 들어 있어서 잠금은 이 컬럼에 기대지 않는다.
 
