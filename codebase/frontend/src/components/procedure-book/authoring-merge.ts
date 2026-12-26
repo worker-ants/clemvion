@@ -61,7 +61,7 @@ const COLLECTIONS: Readonly<Record<SopAuthoringItemKind, Collection>> = {
   guide: "guides",
 };
 
-/** 서버가 후보의 이름을 합칠 때와 같은 기준으로 견준다. */
+/** 한글을 적은 방식(NFC · NFD), 공백, 대소문자가 달라도 같은 이름으로 본다. */
 const normalizeName = (name: unknown) =>
   typeof name === "string" ? name.normalize("NFC").replace(/\s+/g, "").toLowerCase() : "";
 

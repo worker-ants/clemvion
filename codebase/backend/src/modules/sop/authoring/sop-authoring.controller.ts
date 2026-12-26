@@ -43,6 +43,7 @@ import { SopAuthoringRunService } from './sop-authoring-run.service';
 import {
   SOP_AUTHORING_DEFAULT_LIMITS,
   SOP_AUTHORING_KEEP_COMPLETED,
+  SOP_AUTHORING_QUEUED_SECONDS,
   SOP_AUTHORING_MAX_FILE_BYTES,
   SOP_AUTHORING_PDF_LIMITS,
 } from './sop-authoring.config';
@@ -111,7 +112,7 @@ export class SopAuthoringController {
     description: '큐에 넣은 작성 실행',
   })
   @ApiBadRequestResponse({
-    description: `글과 파일이 둘 다 있거나 둘 다 없음 · 붙여 넣은 글이 ${FILE_MB}MB 를 넘음(VALIDATION_ERROR), 받지 않는 파일 형식(INVALID_FILE_TYPE), 기본 채팅 모델 설정이 없음(MODEL_CONFIG_DEFAULT_MISSING)`,
+    description: `글과 파일이 둘 다 있거나 둘 다 없음 · 붙여 넣은 글이 ${FILE_MB}MB 를 넘음 · 정하지 않은 필드가 있음(VALIDATION_ERROR), 받지 않는 파일 형식(INVALID_FILE_TYPE), 기본 채팅 모델 설정이 없음(MODEL_CONFIG_DEFAULT_MISSING)`,
   })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
@@ -131,7 +132,7 @@ export class SopAuthoringController {
   })
   @ApiServiceUnavailableResponse({
     description:
-      '큐에 넣지 못했거나 읽기를 기다리는 PDF 가 많음(SERVICE_UNAVAILABLE). 만든 것은 없고 다시 보낼 수 있다',
+      '큐에 넣지 못했거나 읽기를 기다리는 PDF 가 많거나 서버가 내려가 PDF 를 읽지 못함(SERVICE_UNAVAILABLE). 만든 것은 없고 다시 보낼 수 있다',
   })
   async start(
     @WorkspaceId() workspaceId: string,
@@ -146,7 +147,7 @@ export class SopAuthoringController {
   @Get(':id/authoring-runs')
   @ApiOperation({
     summary: '작성 실행 목록 조회',
-    description: `남아 있는 작성 실행을 새것부터 돌려준다. 새로 만들 때 완료한 것은 최근 ${SOP_AUTHORING_KEEP_COMPLETED}개, 실패하거나 취소한 것은 마지막 하나만 남기고 지운다. 제안은 싣지 않는다. 서버가 내려가 멈춘 것은 이때 failed 로 바꾼다.`,
+    description: `완료한 것은 최근 ${SOP_AUTHORING_KEEP_COMPLETED}개, 실패하거나 취소한 것은 마지막 하나를 새것부터 돌려준다. 제안은 싣지 않는다. 진행이 멈췄거나 ${SOP_AUTHORING_QUEUED_SECONDS / 60}분 넘게 시작하지 못한 것은 조회할 때 failed 로 바꾼다.`,
   })
   @ApiParam({ name: 'id', description: '절차집 UUID', format: 'uuid' })
   @ApiOkWrappedResponse(SopAuthoringRunListDto, {
@@ -165,8 +166,7 @@ export class SopAuthoringController {
   @Get(':id/authoring-runs/:runId')
   @ApiOperation({
     summary: '작성 실행 하나 조회',
-    description:
-      '상태와 진행, 지금까지 쓴 토큰, 제안을 돌려준다. 서버가 내려가 멈춘 작성 실행은 이때 failed 로 바꾼다.',
+    description: `상태와 진행, 지금까지 쓴 토큰, 제안을 돌려준다. 진행이 멈췄거나 ${SOP_AUTHORING_QUEUED_SECONDS / 60}분 넘게 시작하지 못한 것은 조회할 때 failed 로 바꾼다.`,
   })
   @ApiParam({ name: 'id', description: '절차집 UUID', format: 'uuid' })
   @ApiParam({ name: 'runId', description: '작성 실행 UUID', format: 'uuid' })

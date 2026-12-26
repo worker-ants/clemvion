@@ -332,12 +332,19 @@ describe('작성 실행 SQL (e2e)', () => {
     expect(await read(runId)).toMatchObject({ failureReason: 'model_error' });
   });
 
-  it('목록에는 완료한 최근 5개만 보인다', async () => {
+  it('목록에는 완료한 최근 5개와 마지막 실패 하나만 보인다', async () => {
     const { play, list } = await setUp();
     const runs: string[] = [];
     for (let i = 0; i < 6; i += 1) runs.push(await play(completedWith(1)));
-
+    // 마지막 완료를 만든 뒤에는 지우는 때가 없어 여섯 개가 남아 있다.
     expect((await list()).map(({ id }) => id)).toEqual(runs.slice(1).reverse());
+
+    await play(FAILED);
+    const last = await play(FAILED);
+    expect((await list()).map(({ id }) => id)).toEqual([
+      last,
+      ...runs.slice(1).reverse(),
+    ]);
   });
 
   it('실행 시간의 상한은 시작한 시각부터 잰다', async () => {

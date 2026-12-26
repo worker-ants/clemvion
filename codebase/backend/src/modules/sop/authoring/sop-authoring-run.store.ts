@@ -39,7 +39,10 @@ INSERT INTO sop_authoring_run
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING id`;
 
-/** `completed` 는 최근 몇 개, `failed` · `cancelled` 는 둘을 합쳐 마지막 하나만 남긴다. */
+/**
+ * `completed` 는 최근 몇 개, `failed` · `cancelled` 는 둘을 합쳐 마지막 하나만 남긴다. 목록(`listAuthoringRunRows`)도
+ * 같은 수만 보인다.
+ */
 const DROP_OLD_SQL = `
 DELETE FROM sop_authoring_run
  WHERE id IN (
@@ -238,7 +241,7 @@ UPDATE sop_authoring_run
      OR (status = 'queued' AND created_at < now() - make_interval(secs => ${SOP_AUTHORING_QUEUED_SECONDS})))
 RETURNING id`;
 
-/** 절차집에서 진행 신호가 끊겼거나 30분 넘게 시작하지 못한 작성 실행을 `interrupted` 실패로 바꾼다. 다시 돌리지 않는다. */
+/** 절차집에서 진행 신호가 끊겼거나 원문의 시한이 지나도록 시작하지 못한 작성 실행을 `interrupted` 실패로 바꾼다. 다시 돌리지 않는다. */
 export const interruptStaleAuthoringRuns = (
   db: SopAuthoringDb,
   { bookId, workspaceId }: SopAuthoringScope,

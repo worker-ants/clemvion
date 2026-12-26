@@ -57,7 +57,8 @@ SELECT ${LIST_COLUMNS}
 /**
  * 작성 실행을 새것부터 읽는다. 제안은 읽지 않는다.
  *
- * 오래된 것은 새 작성 실행을 만들 때 지우므로 마지막 것이 끝난 뒤에는 완료한 것이 하나 더 남아 있다. 그것은 뺀다.
+ * 완료한 것은 최근 몇 개만, 실패하거나 취소한 것은 마지막 하나만 돌려준다. 새로 만들 때 지우는 규칙
+ * (`sop-authoring-run.store.ts` 의 `DROP_OLD_SQL`)과 같다. 마지막 것이 끝난 뒤에는 하나 더 남아 있어 여기서도 뺀다.
  */
 export async function listAuthoringRunRows(
   db: SopAuthoringDb,
@@ -67,9 +68,13 @@ export async function listAuthoringRunRows(
     bookId,
     workspaceId,
   ]);
-  const completed = rows.filter(({ status }) => status === 'completed');
-  const old = new Set(completed.slice(SOP_AUTHORING_KEEP_COMPLETED));
-  return rows.filter((row) => !old.has(row));
+  let completed = 0;
+  let stopped = 0;
+  return rows.filter(({ status }) => {
+    if (status === 'queued' || status === 'running') return true;
+    if (status !== 'completed') return ++stopped <= 1;
+    return ++completed <= SOP_AUTHORING_KEEP_COMPLETED;
+  });
 }
 
 const RUN_SQL = `

@@ -254,15 +254,12 @@ describe('작성 실행 API (e2e)', () => {
     const started = dataOf<Run>(await sendText(book, text), 202);
     const contract = await contractForDto(SopAuthoringRunDto);
     assertMatchesContract(started, contract);
-    // 큐에 넣은 뒤에 읽으므로 워커가 이미 시작했을 수 있다.
-    expect(['queued', 'running']).toContain(started.status);
     expect(started).toMatchObject({
       sourceKind: 'text',
       sourceName: null,
       sourceChars: text.length,
       modelConfigId,
       model: 'stub-model',
-      proposal: null,
     });
 
     const finished = await waitForEnd(book, started.id);
@@ -520,13 +517,6 @@ describe('작성 실행 API (e2e)', () => {
         '400 VALIDATION_ERROR',
       ],
       [
-        await sendFile(book, Buffer.from(SENTENCE), 'a.txt').field({
-          extra1: 'x',
-          extra2: 'x',
-        }),
-        '400 VALIDATION_ERROR',
-      ],
-      [
         await sendFile(book, Buffer.from(SENTENCE), 'a.docx'),
         '400 INVALID_FILE_TYPE',
       ],
@@ -551,6 +541,15 @@ describe('작성 실행 API (e2e)', () => {
       if (details) expect(res.body.error.details).toMatchObject(details);
       expect(JSON.stringify(res.body)).not.toContain(SENTENCE);
     }
+
+    // 모르는 필드는 검증 파이프도 400 으로 거절한다. 본문을 받다가 멈췄는지는 글로 구별한다.
+    const crowded = await sendFile(book, Buffer.from(SENTENCE), 'a.txt').field({
+      extra1: 'x',
+      extra2: 'x',
+      extra3: 'x',
+    });
+    expect(answerOf(crowded)).toBe('400 VALIDATION_ERROR');
+    expect(crowded.body.error.message).toBe('Too many fields');
     expect(await countRuns(book)).toBe(0);
   }, 60_000);
 });

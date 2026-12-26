@@ -204,14 +204,14 @@ function RunView({
       ) : run.proposal ? (
         <AuthoringProposal bookId={bookId} proposal={run.proposal} {...rest} />
       ) : (
-        <Ended run={run} onRestart={onRestart} />
+        <EndedWithoutProposal run={run} onRestart={onRestart} />
       )}
     </>
   );
 }
 
 /** 제안 없이 끝난 작성 실행의 이유와 다시 시작하는 버튼 */
-function Ended({ run, onRestart }: { run: SopAuthoringRun; onRestart: () => void }) {
+function EndedWithoutProposal({ run, onRestart }: { run: SopAuthoringRun; onRestart: () => void }) {
   const t = useT();
   const failed = run.status === "failed";
   return (

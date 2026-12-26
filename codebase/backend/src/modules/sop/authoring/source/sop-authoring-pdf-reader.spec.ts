@@ -182,12 +182,17 @@ describe('SopAuthoringPdfReader', () => {
 
     await reader.onModuleDestroy();
 
-    expect((await results).map(({ status }) => status)).toEqual([503, 503]);
-    expect(
-      await rejection(reader.read(Buffer.from([3]), MAX_CHARS)),
-    ).toMatchObject({
+    const interrupted = {
       status: 503,
-    });
+      body: {
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'The server stopped while reading the PDF file. Try again.',
+      },
+    };
+    expect(await results).toEqual([interrupted, interrupted]);
+    expect(await rejection(reader.read(Buffer.from([3]), MAX_CHARS))).toEqual(
+      interrupted,
+    );
     expect(reader.started).toBe(started ? 1 : 0);
   });
 });
