@@ -70,6 +70,17 @@ function mapGoogleFinishReason(
   }
 }
 
+/**
+ * 도구 호출이 담긴 답의 종료 사유. Gemini 는 도구를 부를 때도 `STOP` 으로 끝내므로 `tool_calls` 로 바꾼다.
+ * 끊긴 답(`length` · `content_filter`)은 도구 인자가 잘렸을 수 있어서 그대로 알린다.
+ */
+function withToolCalls<T extends ChatResult['finishReason'] | 'aborted'>(
+  reason: T,
+  toolCallCount: number,
+): T | 'tool_calls' {
+  return toolCallCount > 0 && reason === 'stop' ? 'tool_calls' : reason;
+}
+
 function classifyStreamError(message: string): LlmStreamErrorCode {
   return message.includes('429') ? 'LLM_RATE_LIMIT' : 'LLM_CONNECTION_ERROR';
 }
@@ -384,7 +395,7 @@ export class GoogleClient implements LLMClient {
       }
     }
 
-    if (toolCalls.length > 0) finishReason = 'tool_calls';
+    finishReason = withToolCalls(finishReason, toolCalls.length);
 
     const usageMeta = response.usageMetadata;
     const thoughtsTokens = usageMeta?.thoughtsTokenCount;
@@ -537,9 +548,7 @@ export class GoogleClient implements LLMClient {
       }
     }
 
-    if (toolCallCount > 0 && finishReason === 'stop') {
-      finishReason = 'tool_calls';
-    }
+    finishReason = withToolCalls(finishReason, toolCallCount);
 
     const finalTotal = totalTokens || inputTokens + outputTokens;
     // 신 SDK 는 스트림 마지막 청크에 usage 를 싣는 것이 공식 계약이지만 일부
