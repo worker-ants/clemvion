@@ -2,19 +2,19 @@
 id: "CLE-SOP-AUTHOR"
 title: "SOP 작성 어시스턴트"
 type: "feature"
-version: 1
+version: 2
 status: "approved"
 requirements: ["REQ-SOPAUTHOR-001", "REQ-SOPAUTHOR-002", "REQ-SOPAUTHOR-003", "REQ-SOPAUTHOR-004", "REQ-SOPAUTHOR-005", "REQ-SOPAUTHOR-006", "REQ-SOPAUTHOR-007", "REQ-SOPAUTHOR-008", "REQ-SOPAUTHOR-009", "REQ-SOPAUTHOR-010", "REQ-SOPAUTHOR-011", "REQ-SOPAUTHOR-012", "REQ-SOPAUTHOR-013", "REQ-SOPAUTHOR-014", "REQ-SOPAUTHOR-015", "REQ-SOPAUTHOR-016", "REQ-SOPAUTHOR-017"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "45d66dff17be2560cb408334b6913f17195e9d48469cc23df78ec0e8efdbc5c9"
+content_hash: "1bde286a72e910b2b67264bce3944954b47bcf31c7d32a882a8693c0419e81d1"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "f72e3f36fb79ba942076bb583a9b123103d6aaa35cd052bba19fd78721f5f221"
-etag: "sha256-dc3270e128fcb6b29ff1dcb3f5d267e63e11edf5d478ed5fe62334be88d94151"
+mirror_sha256: "5bab27a445b805cf574f6d2de03524f3c05c3edaa6680e7d25bf12dfbd44e2df"
+etag: "sha256-7c931c20fd1352aca1514c84f10b645e91ed50471d3b17e91a607676f82044a6"
 ---
 ## 개요
 
@@ -184,14 +184,14 @@ stateDiagram-v2
 | `EDITOR_REQUIRED` · `NOT_A_MEMBER` | 403 | 뷰어가 요청했다 · 멤버가 아니다 |
 | `RESOURCE_NOT_FOUND` | 404 | 절차집이나 작성 실행이 없다 |
 | `MODEL_CONFIG_NOT_FOUND` | 404 | 고른 설정이 없거나 채팅 설정이 아니다 |
-| `SOP_AUTHORING_RUN_IN_PROGRESS` (미구현) | 409 | 이 절차집에 끝나지 않은 작성 실행이 있다. `details.runId` |
+| `SOP_AUTHORING_RUN_IN_PROGRESS` | 409 | 이 절차집에 끝나지 않은 작성 실행이 있다. `details.runId` |
 | `PAYLOAD_TOO_LARGE` | 413 | 파일이 5MB 를 넘는다 |
-| `SOP_AUTHORING_SOURCE_EMPTY` (미구현) | 422 | 읽은 글이 없다. 스캔한 PDF 도 여기에 든다 |
-| `SOP_AUTHORING_SOURCE_TOO_LONG` (미구현) | 422 | 글자 수나 PDF 쪽수가 상한을 넘는다. `details.unit`(`chars` · `pages`) · `details.limit` |
-| `SOP_AUTHORING_FILE_UNREADABLE` (미구현) | 422 | 파일을 읽지 못했다. `details.reason`(`corrupt` · `password` · `encoding` · `timeout`) |
+| `SOP_AUTHORING_SOURCE_EMPTY` | 422 | 읽은 글이 없다. 스캔한 PDF 도 여기에 든다 |
+| `SOP_AUTHORING_SOURCE_TOO_LONG` | 422 | 글자 수나 PDF 쪽수가 상한을 넘는다. `details.unit`(`chars` · `pages`) · `details.limit` |
+| `SOP_AUTHORING_FILE_UNREADABLE` | 422 | 파일을 읽지 못했다. `details.reason`(`corrupt` · `password` · `encoding` · `timeout`) |
 | `SERVICE_UNAVAILABLE` | 503 | 큐나 Redis 에 넣지 못했다 · 기다리는 PDF 가 많다 |
 
-글과 파일 가운데 하나를 고르는 요청이라 파일이 없어도 `FILE_REQUIRED` 를 쓰지 않는다. 빈 파일은 `SOP_AUTHORING_SOURCE_EMPTY` 다. 「미구현」 표시가 있는 코드는 NERV Task `CLE-T-061X9H` 가 구현한다.
+글과 파일 가운데 하나를 고르는 요청이라 파일이 없어도 `FILE_REQUIRED` 를 쓰지 않는다. 빈 파일은 `SOP_AUTHORING_SOURCE_EMPTY` 다.
 
 ### 권한과 워크스페이스 경계
 
@@ -217,10 +217,13 @@ stateDiagram-v2
 
 ## 구현 위치
 
-- `codebase/backend/migrations/`: `sop_authoring_run` 마이그레이션. 번호는 [번호 규칙](../CLE-ENG/CLE-ENG-MIGRATION.md)대로 머지할 때의 다음 번호를 쓴다
+- `codebase/backend/migrations/V*__sop_authoring_run.sql`: 테이블과 인덱스
 - `codebase/backend/src/modules/sop/authoring/`: 컨트롤러, 서비스, 큐 워커, 문서 읽기, 제안 만들기
-- `codebase/frontend/src/components/procedure-book/`: `authoring-*` 패널과 더하기 함수
-- `codebase/backend/test/sop-authoring.e2e-spec.ts`
+- `codebase/frontend/src/components/procedure-book/authoring-*`: 패널과 더하기 함수
+- `codebase/frontend/src/lib/api/sop-authoring.ts`: API 호출과 응답 타입
+- `codebase/backend/test/sop-authoring.e2e-spec.ts`: 요청부터 승인 검증까지의 흐름, 권한, 입력 거절
+- `codebase/backend/test/sop-authoring-store.e2e-spec.ts`: 상태 전이와 보관
+- `codebase/frontend/e2e/procedure-books/procedure-book-authoring.spec.ts`: 화면에서 제안을 받아 더하고 저장하는 흐름
 
 ## Rationale
 
@@ -311,7 +314,7 @@ AI 어시스턴트의 세션은 워크플로우 하나에 딸리고 모델이 �
 
 결정일: 2026-12-26
 
-제안은 편집자가 초안에 그대로 더할 글이다. 자격 증명으로 보이는 글자를 가리면 안내 문서에 가림 표시가 들어간다. 초안의 정의도 적은 그대로 둔다. [시나리오 결과](CLE-SOP-SCENARIO.md)의 응답을 가리는 것과 다른 점은 둘이다. 제안은 그대로 정의가 되는 글이고 편집자만 읽는다. 그래서 입력 화면에서 고객 정보와 비밀값이 든 문서를 넣지 말라고 알리고 조회를 편집자로 제한한다.
+제안은 편집자가 초안에 그대로 더할 글이라 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)을 적용하지 않는다. 자격 증명으로 보이는 글자를 가리면 안내 문서에 가림 표시가 들어간다. 초안의 정의도 적은 그대로 둔다. [시나리오 결과](CLE-SOP-SCENARIO.md)의 응답을 가리는 것과 다른 점은 둘이다. 제안은 그대로 정의가 되는 글이고 편집자만 읽는다. 그래서 입력 화면에서 고객 정보와 비밀값이 든 문서를 넣지 말라고 알리고 조회를 편집자로 제한한다.
 
 - 기각: 저장하거나 조회할 때 가리는 안. 근거 문장이 원문과 달라 보이고 더한 글을 사람이 다시 고쳐야 한다.
 
@@ -320,3 +323,5 @@ AI 어시스턴트의 세션은 워크플로우 하나에 딸리고 모델이 �
 결정일: 2026-12-26
 
 [정의 형식](CLE-SOP-BOOK-SCHEMA.md)에 출처 칸을 더하면 승인 버전과 내보낸 YAML 에 내부 규정의 문장이 섞인다. 편집자가 항목을 고치면 근거와 내용이 어긋나는데 그것을 알려 줄 방법도 없다. 근거는 고를 때 필요하고 최근 작성 실행에서 다시 볼 수 있다.
+
+이 결정은 출처를 적는 칸에만 해당한다. 안내 문서의 본문은 [근거 문장을 이어 만들므로](CLE-SOP-AUTHOR-PROPOSAL.md#안내-문서-본문은-원문-문장을-그대로-잇는다) 편집자가 더하면 그 문장이 절차집에 남는다.

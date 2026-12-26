@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SOP"
 title: "에러 코드 카탈로그 — SOP 에이전트 · 절차집"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "93fb8956c80710ff6798439e3ca5a3e8dd5875f5da80e5d0e341bcfc7e80e92d"
+content_hash: "41016e4b110865dc879afd45b4f5f31517a0c961b9d26b7443125de6f33b8ece"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "bfd0d0337f3e4f6231534ce725d3d478adf4999874421872de1b00d4d077858d"
-etag: "sha256-22dc2025977c7324f582d6d9eab20e87941d1f350c3ddf295f0dd78658fe7e30"
+mirror_sha256: "f14e318a4eb2344c0525fb932a53fc6a1267e7edbf7b3ec31da460be2c600f80"
+etag: "sha256-9cda43d903b5270f3f0de4059a40039643127fe2ac127d34760d67bcd701e0d3"
 ---
 ## 개요
 
@@ -27,12 +27,12 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 | `PROCEDURE_BOOK_*` | 절차집 HTTP API 에러 응답의 `error.code` | §6.26 |
 | `SOP_TOOL_*` | 처리 넘김 출력 `output.result.handoff.detail` 의 `code` 와 추적 이벤트 `tool_call` | §6.27 |
 | `SOP_SCENARIO_*` | [시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md) HTTP API 에러 응답의 `error.code` | §6.26 |
-| `SOP_AUTHORING_*` (미구현) | [작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md) HTTP API 에러 응답의 `error.code` 와 제안 항목의 `problems[].code` | §6.26 |
+| `SOP_AUTHORING_*` | [작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md) HTTP API 에러 응답의 `error.code` 와 제안 항목의 `problems[].code` | §6.26 |
 | 그 밖의 `SOP_*` | SOP 에이전트 노드의 `output.error.code`(error 포트) | [워크플로우 실행](CLE-API-ERRCODES-EXEC.md) §6.6 |
 
 ## 6.26 SOP 에이전트 · 절차집
 
-절차집과 시나리오 테스트의 HTTP API 가 내는 코드다. 작성 어시스턴트의 코드는 표 아래에 있다. 시나리오 실행 요청도 초안을 대상으로 하면 `PROCEDURE_BOOK_REVISION_CONFLICT` 와 `PROCEDURE_BOOK_CHECK_FAILED` 를 낸다. 조건과 `details` 의 정본은 행마다 링크한 정의 문서다. SOP 에이전트 노드의 error 포트 코드 5개(`SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` · `SOP_CONNECTION_MISSING` · `SOP_WORKFLOW_MISSING` · `SOP_TURN_FAILED`)는 §6.6 표에 있다.
+절차집, 시나리오 테스트, 작성 어시스턴트의 HTTP API 가 내는 코드다. 시나리오 실행 요청도 초안을 대상으로 하면 `PROCEDURE_BOOK_REVISION_CONFLICT` 와 `PROCEDURE_BOOK_CHECK_FAILED` 를 낸다. 조건과 `details` 의 정본은 행마다 링크한 정의 문서다. SOP 에이전트 노드의 error 포트 코드 5개(`SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` · `SOP_CONNECTION_MISSING` · `SOP_WORKFLOW_MISSING` · `SOP_TURN_FAILED`)는 §6.6 표에 있다.
 
 | 코드 | HTTP | 설명 | 정의 문서 |
 | --- | --- | --- | --- |
@@ -45,19 +45,19 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 | `SOP_SCENARIO_REVISION_CONFLICT` | 409 | 요청의 `expectedRevision` 이 지금 시나리오 revision 과 다름. `details.currentRevision` | [SOP 시나리오 테스트 「에러」](../CLE-SOP/CLE-SOP-SCENARIO.md#에러) |
 | `SOP_SCENARIO_RUN_IN_PROGRESS` | 409 | 워크스페이스에 끝나지 않은 시나리오 실행이 있음. `details.runId` · `details.procedureBookId` | [SOP 시나리오 테스트 「에러」](../CLE-SOP/CLE-SOP-SCENARIO.md#에러) |
 | `SOP_SCENARIO_LIMIT_EXCEEDED` | 422 | 절차집의 시나리오 수가 [상한](../CLE-SOP/CLE-SOP-SCENARIO.md#상한)임 | [SOP 시나리오 테스트 「에러」](../CLE-SOP/CLE-SOP-SCENARIO.md#에러) |
+| `SOP_AUTHORING_RUN_IN_PROGRESS` | 409 | 절차집에 끝나지 않은 작성 실행이 있음. `details.runId` | [SOP 작성 어시스턴트 「에러」](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) |
+| `SOP_AUTHORING_SOURCE_EMPTY` | 422 | 규정 문서에서 읽은 글이 없음. 스캔한 PDF 도 여기에 듦 | [SOP 작성 어시스턴트 「에러」](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) |
+| `SOP_AUTHORING_SOURCE_TOO_LONG` | 422 | 규정 문서의 글자 수나 PDF 쪽수가 [상한](../CLE-SOP/CLE-SOP-AUTHOR.md#상한)을 넘음. `details.unit` · `details.limit` | [SOP 작성 어시스턴트 「에러」](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) |
+| `SOP_AUTHORING_FILE_UNREADABLE` | 422 | 올린 파일을 글로 바꾸지 못함(손상 · 암호 · 인코딩 · 시한). `details.reason` | [SOP 작성 어시스턴트 「에러」](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) |
 
-[작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md)의 코드 여덟 개는 정했지만 아직 구현하지 않았다. NERV Task `CLE-T-061X9H` 가 구현하면서 위 표로 옮긴다(규칙 9).
+작성 어시스턴트의 다음 코드는 에러 응답이 아니라 작성 실행 조회 응답(200)의 제안 항목 `problems[].code` 에 실린다. 정의 문서는 모두 [제안의 모양](../CLE-SOP/CLE-SOP-AUTHOR-PROPOSAL.md#제안의-모양)이다.
 
-- `SOP_AUTHORING_RUN_IN_PROGRESS`(409): 절차집에 끝나지 않은 작성 실행이 있다. `details.runId`.
-- `SOP_AUTHORING_SOURCE_EMPTY`(422): 규정 문서에서 읽은 글이 없다. 스캔한 PDF 도 여기에 든다.
-- `SOP_AUTHORING_SOURCE_TOO_LONG`(422): 규정 문서의 글자 수나 PDF 쪽수가 [상한](../CLE-SOP/CLE-SOP-AUTHOR.md#상한)을 넘는다. `details.unit` · `details.limit`.
-- `SOP_AUTHORING_FILE_UNREADABLE`(422): 올린 파일을 글로 바꾸지 못했다(손상 · 암호 · 인코딩 · 시한). `details.reason`.
-- `SOP_AUTHORING_EVIDENCE_NOT_FOUND`: 제안 항목의 근거 문장을 원문에서 찾지 못했다.
-- `SOP_AUTHORING_NUMBER_NOT_IN_EVIDENCE`: 제안 항목이 근거 문장에 없는 수를 썼다. `params.numbers`.
-- `SOP_AUTHORING_ITEM_NOT_FILLED`: 모델의 답이 형식에 맞지 않거나 끊겼거나, 호출 상한에 닿아 제안 항목의 칸을 채우지 못했다.
-- `SOP_AUTHORING_ITEM_INVALID`: 만든 제안 항목이 정의 스키마에 맞지 않는다.
-
-앞의 네 코드는 [에러 응답](../CLE-SOP/CLE-SOP-AUTHOR.md#에러)에 실린다. 상태 코드가 없는 뒤의 네 코드는 작성 실행 조회 응답의 제안 항목 `problems[].code` 에 실린다([제안의 모양](../CLE-SOP/CLE-SOP-AUTHOR-PROPOSAL.md#제안의-모양)).
+| 코드 | 설명 |
+| --- | --- |
+| `SOP_AUTHORING_EVIDENCE_NOT_FOUND` | 제안 항목의 근거 문장을 원문에서 찾지 못함 |
+| `SOP_AUTHORING_NUMBER_NOT_IN_EVIDENCE` | 제안 항목이 근거 문장에 없는 수를 씀. `params.numbers` |
+| `SOP_AUTHORING_ITEM_NOT_FILLED` | 모델의 답이 형식에 맞지 않거나 끊겼거나, 호출 상한에 닿아 제안 항목의 칸을 채우지 못함 |
+| `SOP_AUTHORING_ITEM_INVALID` | 만든 제안 항목이 정의 스키마에 맞지 않음 |
 
 ## 6.27 SOP 도구 실행기
 
