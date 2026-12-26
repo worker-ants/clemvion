@@ -201,9 +201,9 @@ describe('GraphWarningRule (parallel-p2 결정 D + E + I)', () => {
   });
 
   describe('evaluateGraphCycleWarnings — entity → 순수 shape 매핑', () => {
-    it('분기 노드 없는 순환은 back-edge source 에 warning (entity shape)', () => {
-      const a = makeNode('a', 'http');
-      const b = makeNode('b', 'http');
+    it('빠져나갈 수 없는 순환은 되돌아가는 연결선의 출발 노드에 warning (entity shape)', () => {
+      const a = makeNode('a', 'transform');
+      const b = makeNode('b', 'transform');
       const graph = {
         nodes: [a, b],
         edges: [makeEdge('e1', 'a', 'b'), makeEdge('e2', 'b', 'a')],
@@ -217,7 +217,7 @@ describe('GraphWarningRule (parallel-p2 결정 D + E + I)', () => {
 
     it('컨테이너 반복(body/emit) 엣지는 순환으로 보지 않음', () => {
       const loop = makeNode('loop', 'loop');
-      const child = makeNode('child', 'http');
+      const child = makeNode('child', 'transform');
       const graph = {
         nodes: [loop, child],
         edges: [
@@ -238,7 +238,7 @@ describe('GraphWarningRule (parallel-p2 결정 D + E + I)', () => {
 
     it('순환이 없으면 빈 배열', () => {
       const graph = {
-        nodes: [makeNode('a', 'http'), makeNode('b', 'http')],
+        nodes: [makeNode('a', 'transform'), makeNode('b', 'transform')],
         edges: [makeEdge('e1', 'a', 'b')],
       };
       expect(evaluateGraphCycleWarnings(graph)).toEqual([]);

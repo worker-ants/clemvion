@@ -2121,7 +2121,7 @@ describe('WorkflowsService', () => {
   // cycle 경고를 병합하는 지점(warn-not-block)의 통합 테스트.
   describe('getGraphWarnings — graph-level cycle 병합 (§2.3)', () => {
     const cycleNode = (id: string) =>
-      ({ id, type: 'action', workflowId: 'wf-uuid-1' }) as unknown as Node;
+      ({ id, type: 'transform', workflowId: 'wf-uuid-1' }) as unknown as Node;
     const cycleEdge = (id: string, source: string, target: string) =>
       ({
         id,
@@ -2137,8 +2137,8 @@ describe('WorkflowsService', () => {
       mockRegistry.getComponent.mockReturnValue(undefined);
     });
 
-    it('분기 노드 없는 순환이면 graph:unescapable-cycle 경고를 결과에 포함하고 저장을 막지 않는다', async () => {
-      // a → b → c → a (모두 pass-through action) — 탈출 불가 순환.
+    it('빠져나갈 수 없는 순환이면 graph:unescapable-cycle 경고를 결과에 포함하고 저장을 막지 않는다', async () => {
+      // a → b → c → a (모두 통과형 노드) — 탈출 불가 순환.
       mockNodeRepository.find.mockResolvedValue([
         cycleNode('a'),
         cycleNode('b'),
