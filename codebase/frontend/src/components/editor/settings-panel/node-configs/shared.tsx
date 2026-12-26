@@ -97,6 +97,7 @@ export function NumberField({
   onChange,
   min,
   max,
+  step,
   hint,
   required,
 }: {
@@ -105,6 +106,7 @@ export function NumberField({
   onChange: (value: number) => void;
   min?: number;
   max?: number;
+  step?: number;
   hint?: string;
   required?: boolean;
 }) {
@@ -123,6 +125,7 @@ export function NumberField({
         onChange={(e) => onChange(Number(e.target.value))}
         min={min}
         max={max}
+        step={step}
         aria-required={required || undefined}
         className="h-8 text-xs"
       />

@@ -43,6 +43,7 @@ type Loose = Record<string, unknown>;
 const TOOL_TYPES = ["read", "create", "update", "delete"] as const;
 const ACCESS = ["public", "owner", "role"] as const;
 const RETURNS = ["data", "guides"] as const;
+const SOURCES = ["knowledge_base"] as const;
 
 interface TabProps {
   definition: ProcedureBookDefinition;
@@ -130,9 +131,11 @@ export function ToolFields({
   actions: DefinitionEditActions;
   candidates: ToolCandidates;
 }) {
+  const t = useT();
   const { label, editorLabel } = useFieldLabels();
   const set = useItemSetter(actions.update, "tools");
   const id = asString(tool.id);
+  const searchesGuides = tool.returns === "guides";
   const owner = isRecord(tool.owner) ? tool.owner : undefined;
   const ownerClass = asString(owner?.class);
   const propertiesOf = (classId: string) => candidatesOf(candidates.classProperties, classId) ?? NO_OPTIONS;
@@ -204,9 +207,26 @@ export function ToolFields({
         path="returns"
         value={tool.returns ?? "data"}
         options={RETURNS}
-        onChange={(v) => set(index, ["returns"], v)}
+        onChange={(v) => {
+          set(index, ["returns"], v);
+          // 찾을 곳은 안내 문서 검색 계약에만 쓴다. 남겨 두면 승인 검증에서 오류가 난다.
+          if (v !== "guides") set(index, ["source"], undefined);
+        }}
       />
-      {(tool.returns ?? "data") !== "guides" && (
+      {searchesGuides ? (
+        <SelectField
+          label={label("source")}
+          path="source"
+          value={tool.source}
+          options={SOURCES}
+          optionLabel={() => t("procedureBooks.definition.sources.knowledgeBase")}
+          emptyLabel={t("procedureBooks.definition.sources.book")}
+          hint={
+            tool.source === "knowledge_base" ? t("procedureBooks.editor.knowledgeBaseSourceHint") : undefined
+          }
+          onChange={(v) => set(index, ["source"], v)}
+        />
+      ) : (
         <BindingEditor
           tools={candidates.tools}
           tool={tool}

@@ -1,5 +1,5 @@
 // SOP 에이전트 노드 설정 패널. 화면 구성과 동작의 기준은 NERV CLE-NODE-SOP-CONFIG
-// 「설정 화면」(절차집 · 연결 · 모델 · 고객 식별 · 한도 다섯 묶음)이다. Task CLE-T-JYXQTF.
+// 「설정 화면」과 CLE-NODE-SOP-KB 「설정 화면」(지식 저장소 묶음)이다.
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
@@ -16,6 +16,7 @@ import { useState } from "react";
 const listBooksMock = vi.fn();
 const listIntegrationsMock = vi.fn();
 const listModelConfigsMock = vi.fn();
+const listKnowledgeBasesMock = vi.fn();
 
 vi.mock("@/lib/api/procedure-books", async () => {
   const actual = await vi.importActual<
@@ -44,6 +45,19 @@ vi.mock("@/lib/api/model-configs", async () => {
     ...actual,
     modelConfigsApi: {
       list: (...args: unknown[]) => listModelConfigsMock(...args),
+    },
+  };
+});
+
+vi.mock("@/lib/api/knowledge-bases", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/lib/api/knowledge-bases")
+  >("@/lib/api/knowledge-bases");
+  return {
+    ...actual,
+    knowledgeBaseOptionsQuery: {
+      ...actual.knowledgeBaseOptionsQuery,
+      queryFn: () => listKnowledgeBasesMock(),
     },
   };
 });
@@ -84,7 +98,11 @@ const USER = { id: "u1", name: "Kim" };
 function book(
   id: string,
   name: string,
-  latest: { version: number; services: string[] } | null,
+  latest: {
+    version: number;
+    services: string[];
+    usesKnowledgeBase?: boolean;
+  } | null,
 ): ProcedureBookSummary {
   return {
     id,
@@ -101,6 +119,7 @@ function book(
           warningCount: 0,
           embeddingModel: "text-embedding-3-small",
           needsReapproval: false,
+          usesKnowledgeBase: latest.usesKnowledgeBase ?? false,
         }
       : null,
     hasUnapprovedChanges: false,
@@ -118,6 +137,12 @@ const DRAFT_BOOK = book("book-draft", "Draft only", null);
 const NO_SERVICE_BOOK = book("book-plain", "FAQ only", {
   version: 1,
   services: [],
+});
+
+const KB_BOOK = book("book-kb", "KB book", {
+  version: 2,
+  services: ["cafe24"],
+  usesKnowledgeBase: true,
 });
 
 function integration(
@@ -198,11 +223,12 @@ beforeEach(() => {
   listBooksMock.mockResolvedValue({
     items: [CS_BOOK, DRAFT_BOOK, NO_SERVICE_BOOK],
   });
+  listKnowledgeBasesMock.mockResolvedValue({ items: [] });
   listModelConfigsMock.mockResolvedValue([]);
   setIntegrations({});
 });
 
-describe("SopAgentConfig — 여섯 묶음", () => {
+describe("SopAgentConfig — 묶음 순서", () => {
   it("절차집 · 연결 · 모델 · 고객 식별 · 한도 · 대화 넘기기 순서로 묶음을 보여요", () => {
     renderPanel();
 
@@ -220,6 +246,166 @@ describe("SopAgentConfig — 여섯 묶음", () => {
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     }
+  });
+});
+
+describe("SopAgentConfig — 지식 저장소 묶음", () => {
+  const KB_ID = "11111111-2222-4333-8444-555555555555";
+  const kb = (id: string, name: string) => ({ id, name });
+  const withKbBook = (extra: Config = {}): Config => ({
+    procedureBookId: "book-kb",
+    procedureBookName: "KB book",
+    ...extra,
+  });
+
+  beforeEach(() => {
+    listBooksMock.mockResolvedValue({ items: [CS_BOOK, DRAFT_BOOK, KB_BOOK] });
+    listKnowledgeBasesMock.mockResolvedValue({
+      items: [kb(KB_ID, "배송 안내"), kb("kb-2", "반품 안내")],
+    });
+  });
+
+  async function kbSelect() {
+    const select = (await screen.findByRole("combobox", {
+      name: "지식 저장소",
+    })) as HTMLSelectElement;
+    await waitFor(() =>
+      expect(within(select).getAllByRole("option").length).toBeGreaterThan(1),
+    );
+    return select;
+  }
+
+  it("지식 저장소에서 찾는 절차집이면 연결과 모델 사이에 묶음을 보여요", async () => {
+    renderPanel(withKbBook());
+    await kbSelect();
+
+    const titles = ["연결", "지식 저장소", "모델"].map(
+      (title) => screen.getAllByText(title)[0],
+    );
+    for (let i = 1; i < titles.length; i += 1) {
+      expect(
+        titles[i - 1].compareDocumentPosition(titles[i]) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    expect(
+      screen.getByText(
+        "고른 저장소의 모든 문서가 답변에 쓰일 수 있어요. 고객에게 보여도 되는 문서만 넣어 주세요.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "점수가 이보다 낮은 문서는 답변에 쓰지 않아요. 리랭킹을 켠 저장소에서는 리랭킹 점수와 견주고 저장소에 점수 컷이 있으면 그 값을 써요.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["찾는 계약이 없는 절차집", { procedureBookId: "book-cs" }],
+    ["승인된 버전이 없는 절차집", { procedureBookId: "book-draft" }],
+    ["찾을 수 없는 절차집", { procedureBookId: "gone" }],
+    ["절차집을 고르지 않음", {}],
+  ])("묶음을 숨기고 저장소 목록을 읽지 않아요: %s", async (_, config) => {
+    renderPanel(config);
+    await bookSelect();
+
+    expect(
+      screen.queryByRole("combobox", { name: "지식 저장소" }),
+    ).not.toBeInTheDocument();
+    expect(listKnowledgeBasesMock).not.toHaveBeenCalled();
+  });
+
+  it("저장소를 고르고 비울 수 있어요", async () => {
+    renderPanel(withKbBook());
+    const select = await kbSelect();
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["저장소 선택", "배송 안내", "반품 안내"]);
+    expect(select.value).toBe("");
+
+    fireEvent.change(select, { target: { value: "kb-2" } });
+    expect(latestConfig.knowledgeBaseId).toBe("kb-2");
+    fireEvent.change(select, { target: { value: "" } });
+    expect(latestConfig.knowledgeBaseId).toBe("");
+  });
+
+  it("저장소가 하나뿐이어도 저절로 채우지 않아요", async () => {
+    listKnowledgeBasesMock.mockResolvedValue({ items: [kb(KB_ID, "하나")] });
+    renderPanel();
+    const books = await bookSelect();
+    fireEvent.change(books, { target: { value: "book-kb" } });
+
+    expect((await kbSelect()).value).toBe("");
+    expect(latestConfig).not.toHaveProperty("knowledgeBaseId");
+  });
+
+  it("저장된 저장소가 목록에 없으면 ID 앞 8자에 (찾을 수 없음)을 붙여 보여요", async () => {
+    listKnowledgeBasesMock.mockResolvedValue({ items: [kb("kb-2", "반품")] });
+    renderPanel(withKbBook({ knowledgeBaseId: KB_ID }));
+    const select = await kbSelect();
+
+    const missing = await within(select).findByRole("option", {
+      name: "11111111 (찾을 수 없음)",
+    });
+    expect((missing as HTMLOptionElement).value).toBe(KB_ID);
+    expect(select.value).toBe(KB_ID);
+  });
+
+  it("저장소가 하나도 없으면 안내와 지식 저장소 화면 링크를 보여요", async () => {
+    listKnowledgeBasesMock.mockResolvedValue({ items: [] });
+    renderPanel(withKbBook());
+
+    expect(
+      await screen.findByText("아직 지식 저장소가 없어요"),
+    ).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "지식 저장소 화면 열기" });
+    expect(link.getAttribute("href")).toBe("/w/acme/knowledge-bases");
+    expect(link.getAttribute("target")).toBe("_blank");
+  });
+
+  it("저장소 목록을 읽지 못하면 알리고 저장된 값을 (찾을 수 없음)으로 보이지 않아요", async () => {
+    listKnowledgeBasesMock.mockRejectedValue(new Error("boom"));
+    renderPanel(withKbBook({ knowledgeBaseId: KB_ID }));
+
+    expect(
+      await screen.findByText("지식 저장소 목록을 불러오지 못했어요"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/찾을 수 없음/)).not.toBeInTheDocument();
+    const select = screen.getByRole("combobox", {
+      name: "지식 저장소",
+    }) as HTMLSelectElement;
+    expect(select.value).toBe(KB_ID);
+  });
+
+  it("유사도 임계값은 0.7 로 시작하고 0 도 그대로 저장해요", async () => {
+    renderPanel(withKbBook());
+    await kbSelect();
+    const input = screen.getByRole("spinbutton", {
+      name: "유사도 임계값",
+    }) as HTMLInputElement;
+    expect(input.value).toBe("0.7");
+    expect([input.min, input.max]).toEqual(["0", "1"]);
+
+    fireEvent.change(input, { target: { value: "0" } });
+    expect(latestConfig.ragThreshold).toBe(0);
+    expect(input.value).toBe("0");
+  });
+
+  it("절차집을 바꿔 묶음이 사라져도 저장된 두 값은 남겨요", async () => {
+    renderPanel(withKbBook({ knowledgeBaseId: KB_ID, ragThreshold: 0.4 }));
+    await kbSelect();
+    fireEvent.change(await bookSelect(), { target: { value: "book-cs" } });
+
+    expect(
+      screen.queryByRole("combobox", { name: "지식 저장소" }),
+    ).not.toBeInTheDocument();
+    expect(latestConfig).toMatchObject({
+      procedureBookId: "book-cs",
+      knowledgeBaseId: KB_ID,
+      ragThreshold: 0.4,
+    });
   });
 });
 

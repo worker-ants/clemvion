@@ -66,6 +66,7 @@ const BOOKS = [
       warningCount: 0,
       embeddingModel: null,
       needsReapproval: false,
+      usesKnowledgeBase: false,
     },
   },
   {

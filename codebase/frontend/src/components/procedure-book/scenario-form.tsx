@@ -145,6 +145,7 @@ export function ScenarioForm({
           book={book}
           tools={definition.tools}
           onChange={(tools) => onChange({ ...definition, tools })}
+          problemAt={problemAt}
           readOnly={readOnly}
         />
       </Section>

@@ -622,6 +622,7 @@ export const nodeConfigs: Dict["nodeConfigs"] = {
     groups: {
       book: "Procedure book",
       connections: "Connections",
+      knowledgeBase: "Knowledge base",
       models: "Models",
       identity: "Customer identification",
       limits: "Limits",
@@ -651,6 +652,20 @@ export const nodeConfigs: Dict["nodeConfigs"] = {
       webhook: "Webhook connection",
       mcp: "MCP connection",
       httpHint: "Only HTTP integrations with a base URL are listed",
+    },
+    knowledgeBase: {
+      label: "Knowledge base",
+      placeholder: "Select a knowledge base",
+      loading: "Loading…",
+      loadFailed: "Couldn't load knowledge bases",
+      missingSuffix: " (not found)",
+      empty: "No knowledge bases yet",
+      link: "Open knowledge bases",
+      customerNotice:
+        "Any document in this knowledge base can be used in replies. Add only documents customers may see.",
+      threshold: "Similarity threshold",
+      thresholdHint:
+        "Documents that score below this aren't used in replies. If reranking is on for the knowledge base, the rerank score is compared instead. If the knowledge base has its own score cutoff, that value is used.",
     },
     models: {
       judgeConfig: "Decision model config",

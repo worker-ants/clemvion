@@ -15,6 +15,7 @@ import {
   type ProcedureBookSummary,
 } from "@/lib/api/procedure-books";
 import type { IntegrationDto } from "@/lib/api/integrations";
+import { knowledgeBaseOptionsQuery } from "@/lib/api/knowledge-bases";
 import { useT } from "@/lib/i18n";
 import { translateGraphWarning } from "@/lib/i18n/backend-labels";
 import { useLocaleStore } from "@/lib/stores/locale-store";
@@ -41,7 +42,8 @@ import {
 
 /**
  * SOP 에이전트 노드 설정 패널. 화면의 기준은 NERV CLE-NODE-SOP-CONFIG 「설정 화면」이다.
- * 절차집 · 연결 · 모델 · 고객 식별 · 한도 · 대화 넘기기 여섯 묶음을 차례로 그린다.
+ * 절차집 · 연결 · 지식 저장소 · 모델 · 고객 식별 · 한도 · 대화 넘기기 일곱 묶음을 차례로 그린다. 지식 저장소 묶음은 고른
+ * 절차집이 지식 저장소에서 찾을 때만 그린다(CLE-NODE-SOP-KB 「설정 화면」).
  *
  * 연결 칸(`integration-selector` 위젯)은 auto-form 이 그리지 못해 수작업 폼 트랙에 둔다(REQ-NODEUI-037).
  */
@@ -58,6 +60,9 @@ const LIMIT_DEFAULTS = {
   maxTurns: 30,
   toolTimeoutSec: 30,
 } as const;
+
+/** 스키마의 `ragThreshold` 기본값. */
+const DEFAULT_RAG_THRESHOLD = 0.7;
 
 function readString(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -263,6 +268,9 @@ export function SopAgentConfig({
         permissionWarnings={permissionWarnings}
         onSelect={setConnection}
       />
+      {selectedBook?.latestVersion?.usesKnowledgeBase && (
+        <KnowledgeBaseSection config={config} update={update} />
+      )}
       <ModelsSection config={config} update={update} />
       <IdentitySection />
       <LimitsSection config={config} update={update} />
@@ -360,6 +368,91 @@ function BookSection({
           <ExternalLink size={12} aria-hidden="true" />
         </Link>
       )}
+    </>
+  );
+}
+
+/** 이 노드가 찾아볼 지식 저장소와 점수 하한. 고르지 않은 저장소를 저절로 채우지 않는다. */
+function KnowledgeBaseSection({
+  config,
+  update,
+}: {
+  config: Config;
+  update: (patch: Config) => void;
+}) {
+  const t = useT();
+  const slug = useWorkspaceSlug();
+  const selectId = useId();
+  const query = useQuery({ ...knowledgeBaseOptionsQuery, staleTime: 30_000 });
+  const knowledgeBaseId = readString(config.knowledgeBaseId);
+  const items = query.data?.items ?? [];
+  const listed = items.some((kb) => kb.id === knowledgeBaseId);
+  const shortId = knowledgeBaseId.slice(0, 8);
+  return (
+    <>
+      <SectionTitle>
+        {t("nodeConfigs.sopAgent.groups.knowledgeBase")}
+      </SectionTitle>
+      <FieldGroup
+        label={t("nodeConfigs.sopAgent.knowledgeBase.label")}
+        htmlFor={selectId}
+        hint={t("nodeConfigs.sopAgent.knowledgeBase.customerNotice")}
+      >
+        <select
+          id={selectId}
+          value={knowledgeBaseId}
+          onChange={(e) => update({ knowledgeBaseId: e.target.value })}
+          className="h-8 rounded-md border border-[hsl(var(--input))] bg-transparent px-2 text-xs text-[hsl(var(--foreground))]"
+        >
+          <option value="">
+            {query.isPending
+              ? t("nodeConfigs.sopAgent.knowledgeBase.loading")
+              : t("nodeConfigs.sopAgent.knowledgeBase.placeholder")}
+          </option>
+          {items.map((kb) => (
+            <option key={kb.id} value={kb.id}>
+              {kb.name}
+            </option>
+          ))}
+          {knowledgeBaseId !== "" && !listed && (
+            <option value={knowledgeBaseId}>
+              {query.isSuccess
+                ? `${shortId}${t("nodeConfigs.sopAgent.knowledgeBase.missingSuffix")}`
+                : shortId}
+            </option>
+          )}
+        </select>
+      </FieldGroup>
+      {query.isError && (
+        <p className="text-[11px] text-[hsl(var(--destructive))]">
+          {t("nodeConfigs.sopAgent.knowledgeBase.loadFailed")}
+        </p>
+      )}
+      {query.isSuccess && items.length === 0 && (
+        <>
+          <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
+            {t("nodeConfigs.sopAgent.knowledgeBase.empty")}
+          </p>
+          <Link
+            href={buildWorkspaceHref(slug, "/knowledge-bases")}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-xs text-[hsl(var(--primary))] hover:underline"
+          >
+            {t("nodeConfigs.sopAgent.knowledgeBase.link")}
+            <ExternalLink size={12} aria-hidden="true" />
+          </Link>
+        </>
+      )}
+      <NumberField
+        label={t("nodeConfigs.sopAgent.knowledgeBase.threshold")}
+        value={readNumber(config.ragThreshold, DEFAULT_RAG_THRESHOLD)}
+        onChange={(v) => update({ ragThreshold: v })}
+        min={0}
+        max={1}
+        step={0.05}
+        hint={t("nodeConfigs.sopAgent.knowledgeBase.thresholdHint")}
+      />
     </>
   );
 }

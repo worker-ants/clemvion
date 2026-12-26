@@ -502,6 +502,7 @@ export const editor: Dict["editor"] = {
       acquireFailed: "Value not obtained",
       knowledgeInject: "Guides added",
       knowledgeSearch: "Guide search",
+      knowledgeBaseSearch: "Knowledge base search",
       validation: "Check",
       automation: "Automation level",
       confirm: "Confirmation card",

@@ -29,6 +29,23 @@ interface RawPaginatedShape {
   };
 }
 
+/**
+ * 목록을 끝 페이지까지 읽어 하나로 합친다. 읽는 동안 목록이 바뀌면 같은 항목이 두 페이지에 걸쳐 올 수 있어 id 로 겹친 것을
+ * 뺀다.
+ */
+export async function collectAllPages<T extends { id: string }>(
+  fetchPage: (page: number) => Promise<PagedResult<T>>,
+): Promise<T[]> {
+  const byId = new Map<string, T>();
+  let totalPages = 1;
+  for (let page = 1; page <= totalPages; page += 1) {
+    const result = await fetchPage(page);
+    result.items.forEach((item) => byId.set(item.id, item));
+    totalPages = result.totalPages;
+  }
+  return [...byId.values()];
+}
+
 export function normalizePagedResponse<T>(
   body: unknown,
   fallbackPage = 1,

@@ -286,6 +286,8 @@ export function SelectField({
   options,
   onChange,
   emptyLabel,
+  optionLabel,
+  hint,
   notes,
 }: {
   label: string;
@@ -295,11 +297,14 @@ export function SelectField({
   onChange: (value: string | undefined) => void;
   /** 주면 맨 위에 빈 선택지를 두고 고르면 키를 지운다(기본값이 있는 선택 키). */
   emptyLabel?: string;
+  /** 주면 선택지를 값 대신 이 이름으로 보인다. */
+  optionLabel?: (value: string) => string;
+  hint?: string;
   notes?: ReactNode;
 }) {
   const current = typeof value === "string" ? value : "";
   return (
-    <FieldRow label={label} path={path} notes={notes}>
+    <FieldRow label={label} path={path} hint={hint} notes={notes}>
       {(id, describedBy) => (
         <NativeSelect
           id={id}
@@ -312,7 +317,7 @@ export function SelectField({
           {current && !options.includes(current) && <option value={current}>{current}</option>}
           {options.map((item) => (
             <option key={item} value={item}>
-              {item}
+              {optionLabel ? optionLabel(item) : item}
             </option>
           ))}
         </NativeSelect>

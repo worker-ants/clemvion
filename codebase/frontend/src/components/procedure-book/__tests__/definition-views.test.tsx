@@ -7,6 +7,7 @@ import {
   locateIssue,
   readDefinition,
 } from "../definition-model";
+import { useLocaleStore } from "@/lib/stores/locale-store";
 import { GuidesView, OntologyView, ProceduresView, ToolsView } from "../definition-views";
 import { makeBook } from "./procedure-book-fixtures";
 
@@ -81,6 +82,23 @@ describe("정의 보기 앵커", () => {
     );
     expect(document.getElementById(definitionAnchorId("tool", "refund.create"))).not.toBeNull();
     expect(document.getElementById(definitionAnchorId("guide", "policy"))).not.toBeNull();
+  });
+
+  it("안내 문서 검색 계약의 찾을 곳을 이름으로 적고 없으면 줄을 그리지 않는다", () => {
+    useLocaleStore.setState({ locale: "ko" });
+    const guides = readDefinition({
+      formatVersion: 1,
+      tools: [
+        { id: "kb", type: "read", returns: "guides", source: "knowledge_base" },
+        { id: "book", type: "read", returns: "guides" },
+      ],
+    });
+    render(<ToolsView definition={guides} issues={indexIssues([])} />);
+    const sourceOf = (id: string) =>
+      document.getElementById(definitionAnchorId("tool", id))!.querySelector('[data-field-path="source"]');
+    expect(sourceOf("kb")).toHaveTextContent("찾을 곳");
+    expect(sourceOf("kb")).toHaveTextContent("지식 저장소");
+    expect(sourceOf("book")).toBeNull();
   });
 
   it("온톨로지 클래스 항목에 앵커를 단다", () => {

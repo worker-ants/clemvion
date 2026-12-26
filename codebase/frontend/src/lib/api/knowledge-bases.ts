@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import { collectAllPages, normalizePagedResponse } from "./paginated";
 import { unwrap } from "./unwrap";
 
 export type RagMode = "vector" | "graph";
@@ -149,7 +150,25 @@ export interface GraphVisualizationData {
   truncated: boolean;
 }
 
+/** 저장소 하나를 고르는 자리(SOP 에이전트 노드 설정)가 쓰는 쿼리. 워크스페이스의 저장소가 이름순으로 모두 들어 있다. */
+export const knowledgeBaseOptionsQuery = {
+  queryKey: ["knowledge-bases", "options"] as const,
+  queryFn: () => knowledgeBasesApi.listOptions(),
+};
+
 export const knowledgeBasesApi = {
+  /** 워크스페이스의 저장소를 끝 페이지까지 읽는다. 한 페이지는 백엔드 상한인 100개다. */
+  async listOptions(): Promise<{ items: KnowledgeBaseData[] }> {
+    return {
+      items: await collectAllPages(async (page) => {
+        const { data } = await apiClient.get("/knowledge-bases", {
+          params: { limit: 100, sort: "name", order: "asc", page },
+        });
+        return normalizePagedResponse<KnowledgeBaseData>(data, page);
+      }),
+    };
+  },
+
   async getAll(params?: { page?: number; limit?: number; search?: string }) {
     const { data } = await apiClient.get("/knowledge-bases", { params });
     return data;

@@ -85,6 +85,7 @@ const LABEL_KO: Record<string, string> = {
   Items: "항목",
   "JSON Schema": "JSON 스키마",
   Key: "키",
+  "Knowledge Base": "지식 저장소",
   "Knowledge Bases": "지식 베이스",
   Label: "라벨",
   Language: "언어",
@@ -725,7 +726,7 @@ export const ERROR_KO: Record<string, string> = {
   SOP_TOOL_CALL_INVALID:
     "쓰기 도구 계약에 실행 키가 없어 요청을 보내지 않았어요.",
   SOP_TOOL_SEARCH_NOT_CONFIGURED:
-    "이 절차집 버전에서는 안내 문서 검색을 쓸 수 없어요. 임베딩 설정을 확인해 주세요.",
+    "안내 문서 검색을 쓸 수 없어요. 절차집의 임베딩 설정이나 이 노드가 고른 지식 저장소를 확인해 주세요.",
   SOP_TOOL_UNAVAILABLE:
     "연결된 서비스를 잠시 쓸 수 없어요. 잠시 뒤 다시 시도해 주세요.",
   SOP_TOOL_TIMEOUT: "도구 호출이 제한 시간 안에 끝나지 않았어요.",
@@ -758,15 +759,17 @@ export const GRAPH_WARNING_KO: Record<string, string> = {
   // -rules §5 예외). P3-C-1 가드가 backend-only ruleId 목록으로 이 매핑을 강제한다.
   "ai_agent:tool-payload-budget":
     'AI 에이전트 "{{node}}" 에 연결된 도구 정의가 {{bytes}} bytes, 도구 {{toolCount}}개로 기준({{budget}} bytes 또는 도구 {{toolCountMax}}개)을 넘어요. 프롬프트가 너무 커지면 모델이 응답하지 못할 수 있어요 — MCP 서버의 enabledTools 로 노출 도구를 줄이거나 서버를 꺼 주세요.',
-  // SOP 에이전트 노드 backend-only graph warning 넷 (CLE-NODE-SOP-CONFIG 「그래프 경고」).
+  // SOP 에이전트 노드 backend-only graph warning (CLE-NODE-SOP-CONFIG 「그래프 경고」).
   // params: book-not-approved → procedureBookId, connection-missing → service,
-  // connection-permission → service · operations(문자열), member-source-mismatch → 없음.
+  // connection-permission → service · operations(문자열), member-source-mismatch · knowledge-base-missing → 없음.
   "sop_agent:book-not-approved":
     "고른 절차집이 지워졌거나 아직 승인된 버전이 없어요. 절차집을 승인하거나 다른 절차집을 골라 주세요.",
   "sop_agent:connection-missing":
     "절차집이 쓰는 {{service}} 연결이 없거나 고른 통합이 지워졌어요. 설정 패널의 연결 묶음에서 {{service}} 통합을 골라 주세요.",
   "sop_agent:connection-permission":
     "{{service}} 연결에 절차집이 쓰는 operation 의 권한이 없어요: {{operations}}. 권한이 없는 operation 은 실행할 때 호출하지 않아요. 통합에 권한을 더해 다시 연결해 주세요.",
+  "sop_agent:knowledge-base-missing":
+    "이 노드가 찾아볼 지식 저장소를 골라 주세요. 고르지 않았거나 지워졌으면 검색 결과 없이 답해요.",
   // 공유 패키지 규칙(편집기가 그래프를 고칠 때마다 판정한다)
   "sop_agent:out-of-scope-not-connected":
     "범위 밖 포트를 다른 노드에 연결해 주세요. 연결하기 전에는 범위 밖 문의를 넘기지 않고 고객에게 계속 되물어요.",

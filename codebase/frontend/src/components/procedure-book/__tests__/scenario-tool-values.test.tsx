@@ -10,7 +10,7 @@ import { SCENARIO_BOOK } from "./scenario-fixtures";
 type Tools = SopScenarioDefinition["tools"];
 
 /** 편집 화면처럼 바뀐 도구 값을 다시 넘긴다. 돌려주는 함수는 마지막으로 바뀐 도구 값을 읽는다. */
-function renderTools(initial: Tools, book = SCENARIO_BOOK) {
+function renderTools(initial: Tools, book = SCENARIO_BOOK, problemAt: (path: string) => string | null = () => null) {
   const onTools = vi.fn<(tools: Tools) => void>();
   function Harness() {
     const [tools, setTools] = useState(initial);
@@ -18,7 +18,9 @@ function renderTools(initial: Tools, book = SCENARIO_BOOK) {
       setTools(next);
       onTools(next);
     };
-    return <ScenarioToolValues book={book} tools={tools} onChange={change} readOnly={false} />;
+    return (
+      <ScenarioToolValues book={book} tools={tools} onChange={change} problemAt={problemAt} readOnly={false} />
+    );
   }
   render(<Harness />);
   return () => onTools.mock.lastCall?.[0];
@@ -105,6 +107,55 @@ describe("값 적기", () => {
     expect(tools()).toEqual({ "search-guides": [{ kind: "guides", guideIds: ["exchange", "refund"] }] });
     click("Remove exchange");
     expect(tools()).toEqual({ "search-guides": [{ kind: "guides", guideIds: ["refund"] }] });
+  });
+
+  describe("지식 저장소에서 찾는 계약", () => {
+    const book = {
+      ...SCENARIO_BOOK,
+      tools: [{ id: "search-kb", type: "read", returns: "guides", source: "knowledge_base" }],
+    } as unknown as ProcedureBookDefinition;
+    const doc = (title: string, body: string) => ({ title, body });
+    const documentsOf = (...documents: { title: string; body: string }[]): Tools => ({
+      "search-kb": [{ kind: "documents", documents }],
+    });
+    const fill = (n: number, label: string, value: string) =>
+      fireEvent.change(within(screen.getByRole("group", { name: `Document ${n}` })).getByLabelText(label), {
+        target: { value },
+      });
+
+    it("문서의 제목과 본문을 직접 적고 더하고 지운다", () => {
+      const tools = renderTools({}, book);
+      fireEvent.change(screen.getByLabelText("Choose a tool"), { target: { value: "search-kb" } });
+      fill(1, "Title", "Shipping");
+      fill(1, "Body", "Three days");
+      click("Add document");
+      fill(2, "Title", "Returns");
+      expect(tools()).toEqual(documentsOf(doc("Shipping", "Three days"), doc("Returns", "")));
+
+      click("Delete document 1");
+      expect(tools()).toEqual(documentsOf(doc("Returns", "")));
+      click("Delete document 1");
+      expect(tools()).toEqual(documentsOf());
+      expect(screen.getByText("No documents. Runs as a search that found nothing")).toBeInTheDocument();
+    });
+
+    it("문서가 10개면 더하는 버튼을 숨긴다", () => {
+      renderTools(documentsOf(...Array.from({ length: 10 }, (_, i) => doc(`t${i}`, "b"))), book);
+      expect(screen.queryByRole("button", { name: "Add document" })).not.toBeInTheDocument();
+    });
+
+    it("저장 전 검사가 짚은 칸 아래에 문제를 보인다", () => {
+      renderTools(documentsOf(doc("Shipping", "")), book, (path) =>
+        path === "tools.search-kb[0].documents[0].body" ? "Enter the document body" : null,
+      );
+      expect(screen.getByLabelText("Body")).toHaveAccessibleDescription("Enter the document body");
+      expect(screen.getByLabelText("Title")).not.toHaveAccessibleDescription();
+    });
+
+    it("절차집 안에서 찾던 때의 값은 종류가 다르다고 알린다", () => {
+      renderTools({ "search-kb": [{ kind: "guides", guideIds: ["refund"] }] }, book);
+      expect(screen.getByText(/type differs from the tool in the saved draft/)).toBeInTheDocument();
+    });
   });
 
   it("행을 더하고 가운데 행을 지운다", () => {

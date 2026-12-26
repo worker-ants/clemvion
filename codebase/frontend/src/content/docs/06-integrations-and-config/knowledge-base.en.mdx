@@ -103,6 +103,12 @@ After execution, the AI Agent result carries RAG-source metadata so you can see 
 
 <Callout type="tip">When the top match scores below `threshold`, the LLM is called without RAG context. If answers look weak, try lowering the threshold to about 0.6, or shrink chunk size and re-embed.</Callout>
 
+## Reference from the SOP Agent
+
+The SOP Agent node can also search this knowledge base for guides. Set a tool contract in the procedure book to search **Knowledge base**, then pick the knowledge base in the node settings. Every document in it can be used to write replies that customers see, so first read the warning in [SOP Agent knowledge base settings](/docs/02-nodes/ai#search-guides-in-a-knowledge-base).
+
+You can delete a knowledge base even if an SOP Agent node has selected it. That node then replies without search results.
+
 ## Reranking
 
 <ImplAnchor

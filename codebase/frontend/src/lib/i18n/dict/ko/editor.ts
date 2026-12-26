@@ -499,6 +499,7 @@ export const editor = {
       acquireFailed: "값 받지 못함",
       knowledgeInject: "안내 문서 넣음",
       knowledgeSearch: "안내 문서 검색",
+      knowledgeBaseSearch: "지식 저장소 검색",
       validation: "검증",
       automation: "자동화 수준",
       confirm: "확인 카드",
