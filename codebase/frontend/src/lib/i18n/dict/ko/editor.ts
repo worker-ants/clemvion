@@ -327,7 +327,7 @@ export const editor = {
     metaThinkingTokens: "Thinking 토큰",
     metaTurnCount: "턴 수",
     metaToolCalls: "도구 호출 수",
-    ragNoKbConfigured: "이 노드에 지식 베이스가 설정되어 있지 않아요.",
+    ragNoKbConfigured: "이 노드에 지식 저장소가 설정되어 있지 않아요.",
     ragEmptyUserPrompt: "사용자 메시지가 비어 있어 RAG 검색을 건너뛰었어요.",
     ragKbUnsearchable: "지식 저장소가 재임베딩 중이거나 재임베딩이 필요해서 검색하지 못했어요.",
     ragSearchFailed:

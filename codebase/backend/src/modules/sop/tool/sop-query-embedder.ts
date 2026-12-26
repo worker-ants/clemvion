@@ -81,7 +81,9 @@ export class SopQueryEmbedder implements SopEmbeddingPort {
     }
     if (vectors === 'aborted') return FAILED;
     if (!isUsableEmbeddingBatch(vectors, 1)) {
-      this.logger.warn('query embedding returned an unusable vector');
+      this.logger.warn(
+        `query embedding returned an unusable vector (config ${request.configId}, model ${request.model})`,
+      );
       return FAILED;
     }
     return { ok: true, vector: vectors[0] };
