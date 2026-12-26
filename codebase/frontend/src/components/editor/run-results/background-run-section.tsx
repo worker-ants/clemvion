@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/date";
 import { useBackgroundRun } from "@/lib/websocket/use-background-run";
-import { useLocale, useT, type Locale, type TFunction } from "@/lib/i18n";
+import { useLocale, useT, type TFunction } from "@/lib/i18n";
 import { translateNodeError } from "@/lib/i18n/backend-labels";
 import { extractNodeErrorCode } from "@/lib/websocket/execution-event-payload";
 import type {
@@ -229,7 +229,14 @@ function NodeExecutionsList({
       </div>
       <ul className="space-y-1">
         {sorted.map((n) => {
-          const reason = nodeErrorText(n, locale);
+          const message = nodeErrorMessage(n);
+          const reason =
+            message &&
+            translateNodeError(
+              extractNodeErrorCode(n.error, n.outputData),
+              message,
+              locale,
+            );
           return (
             <li
               key={n.id}
@@ -259,6 +266,11 @@ function NodeExecutionsList({
                   {reason}
                 </p>
               )}
+              {n.status === "skipped" && message !== reason && (
+                <p className="mt-0.5 break-words text-[10px] text-gray-500">
+                  {t("editor.runResults.errorOriginalMessage")}: {message}
+                </p>
+              )}
             </li>
           );
         })}
@@ -273,20 +285,17 @@ function NodeExecutionsList({
 }
 
 /**
- * 노드 행의 `error.message` 를 화면 문구로 바꾼다. 실패한 노드의 에러와 입력을 기다려야 해서 본문을 끝낸
- * 노드의 사유(`skipped`)가 여기 온다. 문구를 고르는 규칙은 [i18n 백엔드 문구](CLE-UI-I18N-BACKEND) 규칙 5 다.
+ * 노드 행의 `error.message` 원문. 실패한 노드의 에러와 입력을 기다려야 해서 본문을 끝낸 노드의 사유(`skipped`)가
+ * 여기 온다. 한국어 문구로 바꾸는 규칙은 [i18n 백엔드 문구](CLE-UI-I18N-BACKEND) 규칙 5 다.
+ *
+ * `skipped` 행은 원문도 함께 보인다. 멈춘 노드의 라벨은 원문에만 있고 실행 결과 타임라인이 이 행을 숨겨 오류
+ * 탭에서 볼 수 없다.
  */
-function nodeErrorText(
+function nodeErrorMessage(
   node: BackgroundRunNodeExecution,
-  locale: Locale,
 ): string | undefined {
   const message = node.error?.message;
-  if (typeof message !== "string" || message === "") return undefined;
-  return translateNodeError(
-    extractNodeErrorCode(node.error, node.outputData),
-    message,
-    locale,
-  );
+  return typeof message === "string" && message !== "" ? message : undefined;
 }
 
 function NodeStatusTag({ status }: { status: string }) {

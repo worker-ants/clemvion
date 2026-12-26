@@ -144,9 +144,20 @@ describe("BackgroundRunSection", () => {
           error: { code: "BACKGROUND_BODY_INPUT_WAIT", message: REASON },
         });
         expect(li).toHaveTextContent(expected);
+        // 멈춘 노드의 이름은 원문에만 있다. 원문은 한 번만 보인다.
+        expect(li.textContent?.split(REASON)).toHaveLength(2);
         expect(li.outerHTML).not.toMatch(/red-/);
       },
     );
+
+    it("실패한 노드에는 한국어 문구만 보인다. 원문은 오류 탭에 있다", async () => {
+      const li = await renderRow({
+        status: "failed",
+        error: { code: "HTTP_BLOCKED", message: "timeout of 100ms exceeded" },
+      });
+      expect(li).toHaveTextContent(ERROR_KO.HTTP_BLOCKED);
+      expect(li).not.toHaveTextContent("timeout of 100ms exceeded");
+    });
 
     it("실패한 노드의 에러 문구는 빨간색으로 보인다", async () => {
       const li = await renderRow({
