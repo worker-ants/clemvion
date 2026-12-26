@@ -462,6 +462,7 @@ describe('요청 형식', () => {
     ['글이 null', { text: null }],
     ['모델 설정이 빈 글', { modelConfigId: '' }],
     ['모델 설정이 UUID 가 아님', { modelConfigId: 'cfg' }],
+    ['정하지 않은 칸이 있음', { text: '환불', extra: 'x' }],
   ])('%s 이면 400 이다', async (_label, body) => {
     await expect(failureOf(validate(body))).resolves.toMatchObject({
       status: 400,

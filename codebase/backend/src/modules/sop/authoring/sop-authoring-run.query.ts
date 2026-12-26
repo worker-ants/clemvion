@@ -57,7 +57,7 @@ SELECT ${LIST_COLUMNS}
 /**
  * 작성 실행을 새것부터 읽는다. 제안은 읽지 않는다.
  *
- * 완료한 것은 최근 몇 개만, 실패하거나 취소한 것은 마지막 하나만 돌려준다. 새로 만들 때 지우는 규칙
+ * 끝나지 않은 것은 모두 돌려준다. 완료한 것은 최근 몇 개만, 실패하거나 취소한 것은 마지막 하나만 돌려준다. 새로 만들 때 지우는 규칙
  * (`sop-authoring-run.store.ts` 의 `DROP_OLD_SQL`)과 같다. 마지막 것이 끝난 뒤에는 하나 더 남아 있어 여기서도 뺀다.
  */
 export async function listAuthoringRunRows(

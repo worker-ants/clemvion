@@ -147,7 +147,7 @@ export class SopAuthoringController {
   @Get(':id/authoring-runs')
   @ApiOperation({
     summary: '작성 실행 목록 조회',
-    description: `완료한 것은 최근 ${SOP_AUTHORING_KEEP_COMPLETED}개, 실패하거나 취소한 것은 마지막 하나를 새것부터 돌려준다. 제안은 싣지 않는다. 진행이 멈췄거나 ${SOP_AUTHORING_QUEUED_SECONDS / 60}분 넘게 시작하지 못한 것은 조회할 때 failed 로 바꾼다.`,
+    description: `끝나지 않은 것, 완료한 최근 ${SOP_AUTHORING_KEEP_COMPLETED}개, 실패하거나 취소한 마지막 하나를 새것부터 돌려준다. 제안은 싣지 않는다. 진행이 멈췄거나 ${SOP_AUTHORING_QUEUED_SECONDS / 60}분 넘게 시작하지 못한 것은 조회할 때 failed 로 바꾼다.`,
   })
   @ApiParam({ name: 'id', description: '절차집 UUID', format: 'uuid' })
   @ApiOkWrappedResponse(SopAuthoringRunListDto, {

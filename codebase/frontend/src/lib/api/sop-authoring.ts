@@ -24,7 +24,6 @@ export const SOP_AUTHORING_ERROR_CODES = {
   defaultModelMissing: "MODEL_CONFIG_DEFAULT_MISSING",
   modelNotFound: "MODEL_CONFIG_NOT_FOUND",
   notFound: "RESOURCE_NOT_FOUND",
-  unavailable: "SERVICE_UNAVAILABLE",
 } as const;
 
 export type SopAuthoringRunStatus = "queued" | "running" | "completed" | "failed" | "cancelled";

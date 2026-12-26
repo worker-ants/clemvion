@@ -6,7 +6,8 @@ import {
   type SopAuthoringProblemCode,
 } from '../../sop-authoring.types';
 
-// 근거: NERV `CLE-SOP-AUTHOR-PROPOSAL` 「제안의 모양」. 값이 없는 필드는 빼지 않고 null 로 싣는다.
+// 근거: NERV `CLE-SOP-AUTHOR-PROPOSAL` 「제안의 모양」. 값이 없는 필드는 빼지 않고 null 로 싣는다. `params.numbers` 만
+// `SOP_AUTHORING_NUMBER_NOT_IN_EVIDENCE` 일 때 붙는 값이라 다른 코드에서는 뺀다.
 
 /** 고를 수 없는 이유의 값 */
 export class SopAuthoringProblemParamsDto {
@@ -60,6 +61,7 @@ export class SopAuthoringItemDto {
   @ApiProperty({ enum: SOP_AUTHORING_ITEM_KINDS })
   kind: SopAuthoringItemKind;
 
+  // 형태는 정해져 있지만 기준이 둘이 되지 않게 연다. 절차 · 인스턴스 · 안내 문서의 형태는 NERV `CLE-SOP-BOOK-SCHEMA` 가 정한다.
   @ApiProperty({
     type: 'object',
     additionalProperties: true,

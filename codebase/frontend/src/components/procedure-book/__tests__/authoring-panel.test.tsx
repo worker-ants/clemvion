@@ -233,7 +233,10 @@ describe("AuthoringPanel", () => {
       [404, "MODEL_CONFIG_NOT_FOUND", {}, /selected model configuration doesn't exist/],
       [404, "RESOURCE_NOT_FOUND", {}, /doesn't exist or was deleted/],
       [503, "SERVICE_UNAVAILABLE", {}, "The service is temporarily unavailable. Try again in a moment."],
-      [500, "INTERNAL_ERROR", {}, /Failed to request suggestions/],
+      [403, "EDITOR_REQUIRED", {}, "Editor role or higher is required."],
+      [429, "RATE_LIMITED", {}, "Too many requests. Please try again in a moment."],
+      [500, "INTERNAL_ERROR", {}, "A server error occurred. Try again in a moment."],
+      [502, undefined, undefined, /Failed to request suggestions/],
     ])("요청이 %i %s 로 실패하면 이유를 보이고 글을 남긴다 (%o)", async (status, code, details, message) => {
       api.start.mockRejectedValue(apiError(status, code ? { error: { code, message: "raw", details } } : "<html>"));
       await renderPanel();

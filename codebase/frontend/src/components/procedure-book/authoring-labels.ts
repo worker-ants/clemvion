@@ -1,5 +1,6 @@
 import axios from "axios";
 import { extractApiCode, extractApiDetails, type ApiErrorBody } from "@/lib/api/errors";
+import { serverErrorMessage, type ServerErrorKeyTable } from "@/lib/api/server-error-messages";
 import {
   SOP_AUTHORING_ERROR_CODES as CODES,
   SOP_AUTHORING_FILE_MAX_BYTES,
@@ -32,10 +33,20 @@ export interface AuthoringStartFailure {
 
 const UNREADABLE_REASONS = ["corrupt", "password", "encoding", "timeout"] as const;
 
+/** 이 화면에서만 다르게 읽거나 이 화면만 받는 코드의 문구. 그 밖의 코드는 공용 표에서 고른다. */
+const START_ERRORS: ServerErrorKeyTable = {
+  [CODES.runInProgress]: "procedureBooks.authoring.errors.inProgress",
+  [CODES.sourceEmpty]: "procedureBooks.authoring.errors.sourceEmpty",
+  [CODES.invalidFileType]: "procedureBooks.authoring.errors.fileType",
+  [CODES.defaultModelMissing]: "procedureBooks.authoring.errors.defaultModelMissing",
+  [CODES.modelNotFound]: "procedureBooks.authoring.errors.modelMissing",
+  [CODES.notFound]: "procedureBooks.detail.notFound",
+};
+
 /** 작성 실행 요청의 실패를 화면 문구로 바꾼다. 상한은 서버 설정으로 바뀔 수 있어 응답의 값을 적는다. */
 export function readStartFailure(t: TFunction, error: unknown): AuthoringStartFailure {
-  const failed = { message: t("procedureBooks.authoring.errors.failed") };
-  if (!axios.isAxiosError<ApiErrorBody>(error)) return failed;
+  const message = serverErrorMessage(error, t, t("procedureBooks.authoring.errors.failed"), START_ERRORS);
+  if (!axios.isAxiosError<ApiErrorBody>(error)) return { message };
   const raw = extractApiDetails(error);
   const details = isRecord(raw) ? raw : {};
   const code = extractApiCode(error);
@@ -45,12 +56,7 @@ export function readStartFailure(t: TFunction, error: unknown): AuthoringStartFa
   }
   switch (code) {
     case CODES.runInProgress:
-      return {
-        message: t("procedureBooks.authoring.errors.inProgress"),
-        ...(typeof details.runId === "string" ? { activeRunId: details.runId } : {}),
-      };
-    case CODES.sourceEmpty:
-      return { message: t("procedureBooks.authoring.errors.sourceEmpty") };
+      return { message, ...(typeof details.runId === "string" ? { activeRunId: details.runId } : {}) };
     case CODES.sourceTooLong: {
       const limit = Number(details.limit).toLocaleString();
       return {
@@ -64,17 +70,7 @@ export function readStartFailure(t: TFunction, error: unknown): AuthoringStartFa
       const reason = UNREADABLE_REASONS.find((item) => item === details.reason) ?? "corrupt";
       return { message: t(`procedureBooks.authoring.errors.${reason}`) };
     }
-    case CODES.invalidFileType:
-      return { message: t("procedureBooks.authoring.errors.fileType") };
-    case CODES.defaultModelMissing:
-      return { message: t("procedureBooks.authoring.errors.defaultModelMissing") };
-    case CODES.modelNotFound:
-      return { message: t("procedureBooks.authoring.errors.modelMissing") };
-    case CODES.notFound:
-      return { message: t("procedureBooks.detail.notFound") };
-    case CODES.unavailable:
-      return { message: t("errors.codes.serviceUnavailable") };
     default:
-      return failed;
+      return { message };
   }
 }
