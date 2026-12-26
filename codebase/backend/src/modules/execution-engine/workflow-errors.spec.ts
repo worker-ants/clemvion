@@ -1,4 +1,5 @@
 import {
+  ErrorPortFallbackError,
   ExecutionCancelledError,
   ExecutionError,
   ExecutionTimeLimitError,
@@ -9,6 +10,7 @@ import {
   RetryLastTurnError,
   ServerShutdownInterruptedError,
   SubWorkflowTimeoutError,
+  toExecutionErrorRecord,
   WorkflowForbiddenWorkspaceError,
   WorkflowNotFoundError,
 } from './workflow-errors';
@@ -240,5 +242,41 @@ describe('isSubWorkflowPassThroughError', () => {
     ['null', null],
   ])('%s 은 에러 포트로 보낸다', (_label, err) => {
     expect(isSubWorkflowPassThroughError(err)).toBe(false);
+  });
+});
+
+describe('toExecutionErrorRecord', () => {
+  const shutdown = new ServerShutdownInterruptedError();
+  const timeLimit = new ExecutionTimeLimitError(2000, 1000);
+
+  it.each<[string, unknown, { message: string; code?: string }]>([
+    [
+      '에러 포트에 연결선이 없는 실패',
+      new ErrorPortFallbackError('429'),
+      { message: '429', code: 'ERROR_PORT_FALLBACK' },
+    ],
+    [
+      '안전 종료',
+      shutdown,
+      { message: shutdown.message, code: 'SERVER_INTERRUPTED' },
+    ],
+    [
+      '워크플로우 시간 한도',
+      timeLimit,
+      { message: timeLimit.message, code: 'EXECUTION_TIME_LIMIT_EXCEEDED' },
+    ],
+  ])('%s는 code 를 옮긴다', (_label, err, expected) => {
+    expect(toExecutionErrorRecord(err)).toStrictEqual(expected);
+  });
+
+  it.each<[string, unknown, string]>([
+    [
+      '엔진이 던지지 않은 에러의 code',
+      Object.assign(new Error('connect'), { code: 'ECONNRESET' }),
+      'connect',
+    ],
+    ['Error 가 아닌 값', 'boom', 'boom'],
+  ])('%s는 메시지만 남긴다', (_label, err, message) => {
+    expect(toExecutionErrorRecord(err)).toStrictEqual({ message });
   });
 });

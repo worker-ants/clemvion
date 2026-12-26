@@ -15,7 +15,7 @@ AI 노드(AI Agent · Information Extractor · SOP 에이전트)가 생산하는
 | | |
 |---|---|
 | **소유** | endReason **값 도메인** (`AiAgentEndReason` / `InformationExtractorEndReason` / `SopAgentEndReason` / 파생 `ConversationEndReason` + 런타임 배열) |
-| **소유하지 않음** | 값의 **의미·port 매핑** → `spec/4-nodes/3-ai/{1-ai-agent,3-information-extractor}.md`, SOP 에이전트는 NERV `CLE-NODE-SOP-OUTPUT` · 출력 **봉투 구조** → `spec/conventions/node-output.md` |
+| **소유하지 않음** | 값의 **의미·port 매핑** → NERV `CLE-NODE-AGENT-OUTPUT` · `CLE-NODE-EXTRACTOR-OUTPUT` · `CLE-NODE-SOP-OUTPUT` · 출력 **봉투 구조** → NERV `CLE-NODE-OUTPUT` |
 
 ## 왜 노드마다 유니온이 다른가
 

@@ -990,6 +990,51 @@ describe('ExecutionEngineService', () => {
       expect(finalizeSpy).not.toHaveBeenCalled();
     });
 
+    // CLE-T-AMTCYH — 서브 워크플로우 안의 턴이 포트로 끝난 뒤 다음 대기 전에 서버가 죽으면 실행 행에 앞 대기의 호출
+    // 스택이 남아 있다. 종결한 실행은 재개 대상이 아니므로 비운다.
+    it('앞 대기의 resume_call_stack 이 남은 실행도 COMPLETED 로 마감하면 비운다', async () => {
+      updateStatusSpy.mockRestore();
+      loopSpy.mockResolvedValue({ parked: false });
+      const exec = mkExec();
+      exec.resumeCallStack = {
+        version: 1,
+        frames: [
+          { workflowId: 'sub-wf', invokerNodeId: 'n1', recursionDepth: 1 },
+        ],
+      } as Execution['resumeCallStack'];
+      await (
+        service as unknown as {
+          driveStuckRedrive: (
+            e: Execution,
+            c: unknown,
+            g: unknown,
+          ) => Promise<void>;
+        }
+      ).driveStuckRedrive(exec, ctx(), graphState);
+      expect(finalizeSpy).not.toHaveBeenCalled();
+      expect(exec.status).toBe(ExecutionStatus.COMPLETED);
+      expect(exec.resumeCallStack).toBeNull();
+    });
+
+    it.each([ExecutionStatus.FAILED, ExecutionStatus.CANCELLED])(
+      '앞 대기의 resume_call_stack 이 남은 실행을 %s 로 마감해도 비운다',
+      async (status) => {
+        updateStatusSpy.mockRestore();
+        const exec = mkExec();
+        exec.resumeCallStack = {
+          version: 1,
+          frames: [
+            { workflowId: 'sub-wf', invokerNodeId: 'n1', recursionDepth: 1 },
+          ],
+        } as Execution['resumeCallStack'];
+
+        await service.updateExecutionStatus(exec, status);
+
+        expect(exec.status).toBe(status);
+        expect(exec.resumeCallStack).toBeNull();
+      },
+    );
+
     it('재구동 중 downstream 이 fresh park 하면 COMPLETED 마감 없이 반환', async () => {
       loopSpy.mockResolvedValue({ parked: true });
       await (

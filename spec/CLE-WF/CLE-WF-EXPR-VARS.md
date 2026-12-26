@@ -2,19 +2,19 @@
 id: "CLE-WF-EXPR-VARS"
 title: "표현식 언어 — 내장 참조 변수"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-EXPR"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-EXPR"]
 area: "CLE-WF"
-content_hash: "8cb49b87c696af2ea465f0be7255d3c0d67cdb6e204ab2bb1fefd4f172e8c652"
+content_hash: "ae010119bdda4170a1ee2fb7bcac30121b721a377525cdc594c92b551bf3977b"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "15a6c038307ec24d594e5184f181536a519400570fad44034877a12e47e8838d"
-etag: "sha256-b45e4ffacf3f24181f1d85c00a045f234cc616327fa870ff9e6d4f8924311004"
+mirror_sha256: "767a13bdb821953823f3379992870fe587ebcf7324d1d24d033767f19f85677c"
+etag: "sha256-274b5895df2c3e207005418fe6b02e29d31699b77d1ec43b6056f528ed94de38"
 ---
 ## 개요
 
@@ -123,7 +123,7 @@ etag: "sha256-b45e4ffacf3f24181f1d85c00a045f234cc616327fa870ff9e6d4f8924311004"
 - `codebase/backend/src/repo-guards/__tests__/trigger-data-readers.spec.ts` (`triggerData` 를 직접 읽는 코드를 막는 저장소 가드)
 - `codebase/backend/src/modules/execution-engine/expression/expression-resolver.service.ts` (`buildTriggerView`: `$trigger` 뷰 구성 · 헤더 가림 · `identity` 노출)
 - `$trigger`·`$env` 를 넣는 컨텍스트 빌더(`expression-resolver.service.ts`)는 [에디터와 실행 엔진 통합](CLE-WF-EXPR-ENGINE.md#구현-위치) 에 있다.
-- `codebase/backend/src/nodes/core/node-handler.interface.ts` (`SopAgentExecutionContext`: SOP 에이전트 노드 핸들러가 받는 `principal` · `identity` 필드)
+- `codebase/backend/src/nodes/core/node-handler.interface.ts` (`SopAgentExecutionContext`: SOP 에이전트 노드 핸들러가 받는 `principal` · `identity` · `outOfScopePortConnected` 필드)
 - `codebase/backend/src/nodes/core/trigger-identity.ts` (`verifiedPrincipalOf`: 실행 입력의 `identity` 로 `principal` 을 만든다. 검증된 HMAC 신원이 아니면 `null`. `triggerIdentityOf`: 실행 입력의 `identity` 를 모양만 확인해 복사한다. 없거나 모양이 다르면 `null`)
 - `codebase/frontend/src/components/editor/expression/expression-constants.ts` (`TRIGGER_VIEW_SCHEMA`: 에디터 자동완성의 `$trigger` 하위 키) · `use-expression-suggestions.ts`
 
@@ -171,7 +171,7 @@ etag: "sha256-b45e4ffacf3f24181f1d85c00a045f234cc616327fa870ff9e6d4f8924311004"
 SOP 추적의 `turn_start` 는 트리거가 넘긴 `identity` 를 바꾸지 않고 싣는다([추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)). 1단계 기준 「서명 검증을 거치지 않은 principal 0건」은 이 값과 runner 가 쓴 principal 을 대조해 센다. 엔진이 principal 만 넘기던 동안 이 값은 늘 null 이었고 서명 검증을 거친 고객의 턴도 모두 위반으로 셌다(NERV Task `CLE-T-5XADFF`).
 
 - 엔진이 `Execution.inputData` 최상위 `identity` 를 바꾸지 않고 SOP 노드 핸들러 맥락의 `identity` 필드로도 넘긴다. 검증에 실패한 값도 그대로 넘기고 없으면 `null` 이다. 핸들러는 이 값을 턴 맥락에 넣기만 하고 runner 는 추적에만 싣는다. 권한 판단은 여전히 principal 로만 한다.
-- 예외로 둔 이유는 principal 과 같다. 이 값은 서버가 검증 결과로만 채우고 실패하면 `userId` 도 `null` 이라([트리거 출력 identity](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#트리거-출력-identity)) 고객이 보낸 원문이 담기지 않는다. 검증에 실패한 결과도 담으므로 [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md) 규칙 3 은 이 갈래를 「서버의 검증 결과로 채우는 필드」로 적는다.
+- 예외로 둔 이유는 principal 과 같다. 이 값은 서버가 검증 결과로만 채우고 실패하면 `userId` 도 `null` 이라([트리거 출력 identity](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#트리거-출력-identity)) 고객이 보낸 원문이 담기지 않는다. 검증에 실패한 결과도 담으므로 [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md) 규칙 3 은 이 갈래를 「엔진이 서버의 검증 결과나 실행 그래프에서 읽은 값으로 채우는 필드」로 적는다.
 - 재개 체크포인트에는 넣지 않고 재개할 때마다 실행 입력에서 다시 읽는다. principal 과 같은 이유다([값 출처와 검증](../CLE-SOP/CLE-SOP-TURN-VALID.md#principal-은-턴-맥락으로만-받는다)).
 - 기각: 핸들러가 principal 에서 `identity` 를 다시 만드는 안. 트리거가 넘긴 값이 아니라서 대조가 늘 맞고 기준이 아무것도 세지 못한다.
 - 기각: 위반 판정이 principal 만 보게 바꾸는 안. 서명 검증을 거쳤는지 확인할 근거가 추적에서 사라진다.

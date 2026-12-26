@@ -267,8 +267,8 @@ export class AiTurnOrchestrator {
    * 돌리면 고객이 답할 수 없는 대화가 시작된다.
    *
    * - Background 본문: 맥락의 키가 실행 ID 가 아니다.
-   * - 컨테이너 회차 · Parallel 분기: 그 안의 입력 대기 노드는 여기 오기 전에 막힌다. 여기서 거르는 것은 거기서 부른
-   *   서브 워크플로우 안의 노드다.
+   * - 컨테이너 회차 · Parallel 분기: 바로 놓인 노드도 거기서 부른 서브 워크플로우 안의 노드도 여기 오기 전에 엔진이
+   *   막는다. 그 앞단이 빠져도 답할 수 없는 대화를 시작하지 않게 여기서도 본다.
    */
   private canReceiveReply(
     executionId: string,

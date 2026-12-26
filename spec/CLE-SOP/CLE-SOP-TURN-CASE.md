@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-CASE"
 title: "SOP 턴 처리 — 요청 건과 절차 진행"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "efa73d2644dfbbdabe09faa719bc4622acb1332afd9bb7e1aed425ab1660395e"
-read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+content_hash: "8c22fffc7ce1dcce7b39e13e398ffb4cfb39525752cd6e6bf787650ddd323a2f"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "78885eae5f14efb0039b3a33a62594543162b376ec9846d9bc60b36237a69813"
-etag: "sha256-e0cb2b0766d6896c827acbb431c97010894ac24f4322ef8f8c6043ace6eed995"
+mirror_sha256: "d99a560962e2f07def08dde0ed8acace1736c59b542b24a075031bdb21ba401d"
+etag: "sha256-0e33683cd1077892ba828e644944391f06df22bd9c3e8764014fb6e87ca0b5ba"
 ---
 ## 개요
 
@@ -152,7 +152,7 @@ stateDiagram-v2
 - 개념은 정해졌지만 맞는 절차가 없는 메시지(`unmatched` 의 `procedure`)는 범위 밖 문의가 아니다. 되묻는 요청 건이 남는다.
 - 개념 후보를 임베딩으로 추리지 못한 메시지는 분류가 에러로 끝난 것이라 범위 밖 문의가 아니다.
 - 분류 응답이 [스키마를 어겨 「해당 없음」이 된](CLE-SOP-TURN-LLM.md#스키마를-어기면-해당-없음으로-본다) 메시지는 다른 「해당 없음」과 같이 본다. LLM 호출이 에러로 끝난 턴은 에러 처리로 가고 범위 밖 문의로 세지 않는다.
-- 처리 도중 한도에 닿아 멈춘 턴은 판정하지 않는다. 턴 결과는 한도 규칙을 따른다([한도](CLE-SOP-TURN-RESIL.md#한도)).
+- 처리 도중 한도에 닿아 멈춘 턴은 판정하지 않는다. 턴 결과는 한도 규칙을 따른다([한도](CLE-SOP-TURN-RESIL.md#한도)). 이어진 기록은 지운다. 고객이 버튼이나 확인 카드로 답한 턴도 같다.
 - 최대 턴에 닿은 턴이 `out_of_scope` 로 끝날 턴이면 `max_turns` 로 바꾸지 않는다.
 - 되물은 범위 밖 문의는 체크포인트의 `outOfScopeMessage` 에 둔다([체크포인트](CLE-SOP-TURN-RESIL.md#체크포인트)). 노드가 `out_of_scope` 포트를 쓸 때만 싣는다. 그래서 포트를 쓰지 않는 노드의 체크포인트는 그대로다.
 - 턴 결과에는 되물은 메시지와 이번 메시지를 받은 순서대로 줄바꿈으로 이은 글(`customerMessage`)을 싣는다. 다음 노드는 이 글을 넘겨받은 문의로 쓴다.

@@ -49,6 +49,7 @@ import { BACKGROUND_EXECUTION_QUEUE } from '../src/modules/execution-engine/queu
 import { EXECUTION_RUN_QUEUE } from '../src/modules/execution-engine/queues/execution-run.queue';
 import { RetryTurnService } from '../src/modules/execution-engine/retry-turn.service';
 import { ShutdownStateService } from '../src/modules/execution-engine/shutdown/shutdown-state.service';
+import type { CalledFramesDriveParams } from '../src/modules/execution-engine/types/graph-dispatch.types';
 import {
   ExecutionCancelledError,
   RetryLastTurnError,
@@ -96,7 +97,8 @@ import { raceUnderHeldLock, waitForLockWaiters } from './helpers/concurrency';
  *
  * DB 를 쓰는 부분(리포지토리 · DataSource · 엔진의 `updateExecutionStatus`)은 진짜다. 이벤트 발행 · AI 턴 처리 ·
  * 컨텍스트 재구성 · 메트릭 · 알림은 stub 이다. 이 파일이 보는 것은 SQL 가드와 "0행이면 발행하지 않는다" 는 판정뿐이다.
- * AI 턴 자체는 `retry-turn.service.spec.ts` 와 `ai-turn-orchestrator.service.spec.ts` 가 본다.
+ * AI 턴 자체는 `retry-turn.service.spec.ts` 와 `ai-turn-orchestrator.service.spec.ts` 가 본다. 서브 워크플로우에서 바깥
+ * 그래프로 이어 가는 진행(`driveCalledFrames`)도 stub 이고 `execution-engine.service.retry-sub-workflow.spec.ts` 가 본다.
  *
  * ## Stop 을 흉내 내는 이유
  *
@@ -166,6 +168,17 @@ describe('마지막 턴 재시도 · 종결 가드의 조건부 UPDATE (실제 P
     seedNodeOutput: jest.fn(),
     deleteContext: jest.fn(),
   };
+  /** 호출 노드를 따라 바깥으로 이어 가는 엔진 진입점. 여기서는 턴만 돌리고 다시 대기한 것으로 끝낸다. */
+  const driveCalledFrames = jest.fn(
+    async (
+      _execution: Execution,
+      _context: unknown,
+      { runTurn }: CalledFramesDriveParams,
+    ) => {
+      await runTurn(new Map());
+      return { parked: true, output: undefined };
+    },
+  );
 
   function repo<T extends object>(entity: new () => T) {
     return ds.getRepository<T>(entity);
@@ -450,6 +463,7 @@ describe('마지막 턴 재시도 · 종결 가드의 조건부 UPDATE (실제 P
         (context: unknown) => (context as { executionId: string }).executionId,
       ),
       clearLlmDefaultConfigCache: jest.fn(),
+      driveCalledFrames,
     };
     retry = new RetryTurnService(
       repo(Execution),
@@ -695,6 +709,178 @@ describe('마지막 턴 재시도 · 종결 가드의 조건부 UPDATE (실제 P
         finished_at: null,
       });
     });
+  });
+
+  // CLE-T-AMTCYH — 호출 경로는 새 행의 parent_node_execution_id 를 따라 올라가며 찾는다. 노드를 지우면 그 노드의 실행
+  // 행이 함께 지워지고(CASCADE) 그 행을 부모로 둔 행의 컬럼은 NULL 이 된다(SET NULL). 이 외래 키 동작은 mock 으로 볼 수 없다.
+  describe('G7 · 서브 워크플로우 안 노드의 재시도가 만드는 호출 노드의 새 행', () => {
+    async function insertWorkflow(name: string): Promise<string> {
+      const { createdBy } = await repo(Workflow).findOneByOrFail({
+        id: workflowId,
+      });
+      const workflows = repo(Workflow);
+      const saved = await workflows.save(
+        workflows.create({ workspaceId, createdBy, name: uniqueName(name) }),
+      );
+      return saved.id;
+    }
+
+    async function insertNode(
+      ownerWorkflowId: string,
+      type: string,
+      category: NodeCategory,
+    ): Promise<string> {
+      const nodes = repo(Node);
+      const saved = await nodes.save(
+        nodes.create({
+          workflowId: ownerWorkflowId,
+          type,
+          category,
+          label: `retry nested ${type}`,
+          config: {},
+        }),
+      );
+      return saved.id;
+    }
+
+    /** 맨 바깥 → 중간 → 안쪽으로 두 번 부른 뒤 안쪽 AI 노드가 실패한 실행과, 그 노드의 재시도가 만든 새 행. */
+    async function seedNestedRetry() {
+      const midWorkflowId = await insertWorkflow('retry-nested-mid');
+      const subWorkflowId = await insertWorkflow('retry-nested-sub');
+      const outerCall = await insertNode(
+        workflowId,
+        'workflow',
+        NodeCategory.FLOW,
+      );
+      const innerCall = await insertNode(
+        midWorkflowId,
+        'workflow',
+        NodeCategory.FLOW,
+      );
+      const agent = await insertNode(
+        subWorkflowId,
+        'ai_agent',
+        NodeCategory.AI,
+      );
+      const { executionId, spawnedId: unused } = await seedSpawnedRetryRow();
+      await db.query('DELETE FROM node_execution WHERE id = $1', [unused]);
+      const outerRow = await insertNodeExecution(
+        executionId,
+        NodeExecutionStatus.FAILED,
+        { nodeId: outerCall, inputData: { from: 'outer' } },
+      );
+      const innerRow = await insertNodeExecution(
+        executionId,
+        NodeExecutionStatus.FAILED,
+        {
+          nodeId: innerCall,
+          parentNodeExecutionId: outerRow,
+          inputData: { from: 'inner' },
+        },
+      );
+      const spawnedId = await insertNodeExecution(
+        executionId,
+        NodeExecutionStatus.RUNNING,
+        {
+          nodeId: agent,
+          parentNodeExecutionId: innerRow,
+          inputData: { _retryState: retryStateFixture() },
+        },
+      );
+      return {
+        executionId,
+        spawnedId,
+        outer: { nodeId: outerCall, row: outerRow },
+        inner: { nodeId: innerCall, row: innerRow },
+        midWorkflowId,
+        subWorkflowId,
+      };
+    }
+
+    async function rowsOf(executionId: string) {
+      const res = await db.query<{
+        id: string;
+        node_id: string;
+        status: string;
+        parent_node_execution_id: string | null;
+        input_data: Record<string, unknown> | null;
+      }>(
+        `SELECT id, node_id, status, parent_node_execution_id, input_data
+           FROM node_execution WHERE execution_id = $1`,
+        [executionId],
+      );
+      return res.rows;
+    }
+
+    it('호출 노드마다 running 행을 새로 만들어 부모로 잇고 옛 failed 행은 그대로 둔다', async () => {
+      const seeded = await seedNestedRetry();
+      const { executionId, spawnedId, outer, inner } = seeded;
+      orchestrator.processAiResumeTurn.mockResolvedValue(PARK_RELEASED);
+
+      await retry.applyRetryLastTurn(executionId, spawnedId);
+
+      expect(orchestrator.processAiResumeTurn).toHaveBeenCalledTimes(1);
+      expect(driveCalledFrames.mock.calls.map((c) => c[2].frames)).toEqual([
+        [
+          {
+            workflowId: seeded.midWorkflowId,
+            invokerNodeId: outer.nodeId,
+            recursionDepth: 1,
+          },
+          {
+            workflowId: seeded.subWorkflowId,
+            invokerNodeId: inner.nodeId,
+            recursionDepth: 2,
+          },
+        ],
+      ]);
+
+      const rows = await rowsOf(executionId);
+      expect(rows).toHaveLength(5);
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      const newInner = byId.get(
+        byId.get(spawnedId)!.parent_node_execution_id!,
+      )!;
+      const newOuter = byId.get(newInner.parent_node_execution_id!)!;
+      expect(newInner).toMatchObject({
+        node_id: inner.nodeId,
+        status: NodeExecutionStatus.RUNNING,
+        input_data: { from: 'inner' },
+      });
+      expect(newOuter).toMatchObject({
+        node_id: outer.nodeId,
+        status: NodeExecutionStatus.RUNNING,
+        input_data: { from: 'outer' },
+        parent_node_execution_id: null,
+      });
+      expect(newInner.id).not.toBe(inner.row);
+      expect(newOuter.id).not.toBe(outer.row);
+      expect(byId.get(outer.row)!.status).toBe(NodeExecutionStatus.FAILED);
+      expect(byId.get(inner.row)!.status).toBe(NodeExecutionStatus.FAILED);
+    });
+
+    it.each(['outer', 'inner'] as const)(
+      '재시도 전에 %s 호출 노드를 지웠으면 거절하고 실행을 건드리지 않는다',
+      async (deleted) => {
+        const seeded = await seedNestedRetry();
+        const { executionId, spawnedId } = seeded;
+        const before = await readExecution(executionId);
+        await db.query('DELETE FROM node WHERE id = $1', [
+          seeded[deleted].nodeId,
+        ]);
+
+        await retry.applyRetryLastTurn(executionId, spawnedId);
+
+        expect(orchestrator.processAiResumeTurn).not.toHaveBeenCalled();
+        expect(driveCalledFrames).not.toHaveBeenCalled();
+        expect((await readNodeExecution(spawnedId)).status).toBe(
+          NodeExecutionStatus.FAILED,
+        );
+        // 지운 노드의 행만 사라지고 새 호출 행은 생기지 않았다.
+        expect(await rowsOf(executionId)).toHaveLength(2);
+        expect(await readExecution(executionId)).toEqual(before);
+      },
+    );
   });
 
   describe('G3 · finalizeGuarded 의 취소 멱등 분기 (`COALESCE` + `setParameter` + `.returning`)', () => {

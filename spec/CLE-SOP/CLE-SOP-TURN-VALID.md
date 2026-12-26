@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-VALID"
 title: "SOP 턴 처리 — 값 출처와 검증"
 type: "design"
-version: 24
+version: 25
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "faecd4ae6660ac7162f587db53310022cec9bbff7d6afd7dd03891cf585016ca"
-read_as: "approved_fallback"
-task: "CLE-T-Z6QBFX"
+content_hash: "d909437375034ed28463c4159adc364359b55c15ff8b3fa7a9f0073c1a1358fd"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "7d72f334369ae06db697140f8bd8f5148aeb31179bec4b87ebdbab2804403e10"
-etag: "sha256-523be5c6a795cc950e8fa37c4de5ba4dacd653e45f5be5188d4650e916d523e3"
+mirror_sha256: "bbd9498f5a3a933d886671081150ce6e7347a6c46fc05117423646f4fc9396b7"
+etag: "sha256-32ea86ee0d1393e15c91c77973ed786fbe8aca6aee402059a8fed0f373afd20b"
 ---
 ## 개요
 
@@ -34,7 +34,7 @@ etag: "sha256-523be5c6a795cc950e8fa37c4de5ba4dacd653e45f5be5188d4650e916d523e3"
 | --- | --- | --- | --- |
 | `user` | 고객 발화. 근거 구간을 코드가 확인했다. 확인 카드에서 고객이 직접 고친 값도 여기다 | 받는다 | 하지 않는다 |
 | `user-classified` | 절차집에 등록한 선택지 가운데 LLM 이 고른 값 | 받지 않는다 | 값 검증 |
-| `api` | 조회 도구의 응답. 고객이 말한 참조값을 조회로 확인한 값도 여기로 올린다 | 받는다 | 하지 않는다 |
+| `api` | 조회 도구의 응답. 고객이 말한 참조값을 조회로 확인한 값도 여기로 올린다([참조값 확인](CLE-SOP-TURN-VALID-ACCESS.md#참조값-확인)) | 받는다 | 하지 않는다 |
 | `previous-output` | 같은 요청 건에서 앞서 마친 절차의 action 출력이나 그 action 의 결과 확인 조회 응답. 출력 매핑(`outputs` · `outcomeCheck.outputs`)으로 들어온 값이다 | 받는다 | 하지 않는다 |
 | `llm-composed` | LLM 이 쓴 글, 또는 근거로 끌어낼 수 없어 낮춘 추출 값 | 받지 않는다 | 낮춘 값은 값 검증, 쓴 글은 글 검증 |
 | `default` | 절차집에 적힌 기본값 | 받지 않는다 | 하지 않는다 |
