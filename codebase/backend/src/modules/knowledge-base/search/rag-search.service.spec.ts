@@ -162,7 +162,43 @@ describe('RagSearchService', () => {
       expect(error).toBeInstanceOf(Error);
       expect(error).not.toBeInstanceOf(HttpException);
       expect(error).not.toHaveProperty('status');
+      // `cause` 로 원본을 달면 제공자의 상태와 문장이 다시 따라 나간다.
+      expect(error).not.toHaveProperty('cause');
       expect((error as Error).stack).not.toContain('sk-secret');
+    });
+
+    // 찾은 것만 돌려주면 부르는 쪽은 나머지 저장소에 자료가 없다고 읽는다.
+    it('should throw when only one of the embedding groups fails', async () => {
+      mockDataSource.query
+        .mockResolvedValueOnce([
+          makeKbRow({ id: 'kb-1' }),
+          makeKbRow({
+            id: 'kb-2',
+            embeddingModelConfigId: 'emb-large',
+            embeddingDimension: 3072,
+          }),
+        ])
+        .mockResolvedValue([
+          {
+            chunkId: 'c1',
+            documentId: 'd1',
+            documentName: 'A.txt',
+            content: 'ok',
+            metadata: {},
+            score: '0.9',
+          },
+        ]);
+      mockLlmService.embed.mockImplementation(
+        (_cfg: unknown, _texts: string[], model: string) =>
+          model === 'text-embedding-3-large'
+            ? Promise.reject(new Error('boom'))
+            : Promise.resolve([new Array(1536).fill(0.1)]),
+      );
+
+      await expect(
+        service.searchWithMeta('query', ['kb-1', 'kb-2'], 'ws-1'),
+      ).rejects.toThrow('boom');
+      expect(mockLlmService.embed).toHaveBeenCalledTimes(2);
     });
 
     // 빈 결과로 바꾸면 부르는 쪽이 「자료에 없다」와 「찾지 못했다」를 가를 수 없다. 사유가 필요한 쪽은 searchOne 을 쓴다.
@@ -650,6 +686,34 @@ describe('RagSearchService', () => {
   });
 
   describe('search (graph mode)', () => {
+    // 벡터 저장소의 결과가 있어도 그래프 조회의 실패를 빈 결과로 덮지 않는다.
+    it('should throw when the graph expansion fails next to a vector KB that has results', async () => {
+      mockDataSource.query.mockImplementation((sql: string) => {
+        if (sql.includes('FROM knowledge_base')) {
+          return Promise.resolve([
+            makeKbRow({ id: 'kb-1' }),
+            makeKbRow({ id: 'kb-2', ragMode: 'graph' }),
+          ]);
+        }
+        if (sql.includes('expanded')) return Promise.reject(new Error('boom'));
+        return Promise.resolve([
+          {
+            chunkId: 'c1',
+            documentId: 'd1',
+            documentName: 'A.txt',
+            content: 'ok',
+            metadata: {},
+            score: '0.9',
+          },
+        ]);
+      });
+      mockLlmService.embed.mockResolvedValue([new Array(1536).fill(0.1)]);
+
+      await expect(
+        service.searchWithMeta('query', ['kb-1', 'kb-2'], 'ws-1'),
+      ).rejects.toThrow('boom');
+    });
+
     it('routes graph KB through searchGraphKb (Hybrid SQL with seed/expanded CTEs)', async () => {
       mockDataSource.query
         .mockResolvedValueOnce([
