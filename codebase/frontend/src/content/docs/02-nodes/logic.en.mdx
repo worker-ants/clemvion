@@ -100,7 +100,7 @@ Loop is a container node. It has two input ports (`in`, `emit`) and two output p
 </Example>
 
 <Callout type="warn">
-A container's `emit` port must have **exactly one body node** connected. Wiring zero or multiple fails the run, and the failure **message is prefixed** with `CONTAINER_MISSING_EMIT` or `CONTAINER_MULTIPLE_EMIT` — **there is no dedicated error code, so read the message rather than the code.** Cycles (back-edges) and blocking nodes (Form, blocking button, AI multi-turn) are not allowed inside the body.
+A container's `emit` port must have **exactly one body node** connected. Wiring zero or multiple fails the run, and the failure **message is prefixed** with `CONTAINER_MISSING_EMIT` or `CONTAINER_MULTIPLE_EMIT` — **there is no dedicated error code, so read the message rather than the code.** Cycles (back-edges) and blocking nodes (Form, blocking button, AI multi-turn) are not allowed inside the body. The same goes for a sub-workflow that a Workflow node in the body calls in sync mode: if a node in it tries to wait for user input, the Workflow node fails.
 </Callout>
 
 ## ForEach
@@ -405,7 +405,7 @@ Both patterns can coexist — use `done` for the full list and Merge for a resha
 </Example>
 
 <Callout type="warn">
-Inside a Parallel branch you cannot use **blocking nodes** — Form, blocking buttons, AI multi-turn. If a node in a branch ends up waiting for user input while it runs, that branch fails. Back-edges (cycles) are blocked. Nested Parallel is allowed up to **depth 2** (one inner Parallel inside an outer Parallel). The body behind a Background node's `background` port inside a branch runs on a separate worker, so it is excluded from this depth and from the blocking-node check. A Parallel in that body counts depth from 1. When outer × inner concurrency exceeds 32, the inner one is silently clamped — see `meta.clampedConcurrency` on the Parallel result.
+Inside a Parallel branch you cannot use **blocking nodes** — Form, blocking buttons, AI multi-turn. If a node in a branch ends up waiting for user input while it runs, that branch fails. The same goes for a sub-workflow that a Workflow node in the branch calls in sync mode: if a node in it tries to wait for user input, the Workflow node fails. Back-edges (cycles) are blocked. Nested Parallel is allowed up to **depth 2** (one inner Parallel inside an outer Parallel). The body behind a Background node's `background` port inside a branch runs on a separate worker, so it is excluded from this depth and from the blocking-node check. A Parallel in that body counts depth from 1. When outer × inner concurrency exceeds 32, the inner one is silently clamped — see `meta.clampedConcurrency` on the Parallel result.
 </Callout>
 
 <Callout type="tip">
