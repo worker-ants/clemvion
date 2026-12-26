@@ -393,6 +393,137 @@ describe('빠져나갈 수 없는 순환', () => {
     expect(warned(true, ['sop out_of_scope end'])).toEqual([]);
   });
 
+  describe('설정 때문에 선택되지 않는 포트는 출구가 아니다', () => {
+    const cases = [{ id: 'k1' }];
+    const multiTurn = { mode: 'multi_turn' };
+    const itemButtons = [{ id: 'shared', type: 'port' }];
+    const items = [{ buttons: [{ id: 'own', type: 'port' }] }];
+    const buttons = [{ id: 'all', type: 'port' }];
+
+    /** `ports` 는 모두 되돌아가고 `rest` 는 비었거나 순환 밖으로 나간다. 두 경우의 결과를 돌려준다. */
+    const warned = (x: NodeSpec, ports: string[], rest: string) => {
+      const nodes = { a: 'transform', x, end: 'transform' };
+      const back = [...ports.map((p) => `x ${p} a`), 'a out x'];
+      return [back, [...back, `x ${rest} end`]].map((edges) =>
+        evaluateGraphCycleWarnings(graphOf(nodes, edges)).map((r) => r.nodeId),
+      );
+    };
+
+    it.each<[string, NodeSpec, string[], string]>([
+      [
+        '스위치의 `hasDefault` 가 false',
+        ['switch', { cases, hasDefault: false }],
+        ['k1'],
+        'default',
+      ],
+      [
+        'AI 에이전트의 `maxTurns` 가 0',
+        ['ai_agent', { ...multiTurn, maxTurns: 0 }],
+        ['user_ended'],
+        'max_turns',
+      ],
+      [
+        '정보 추출기의 `maxTurns` 가 0',
+        ['information_extractor', { ...multiTurn, maxTurns: 0 }],
+        ['completed', 'user_ended'],
+        'max_turns',
+      ],
+      [
+        '정적 모드 캐러셀의 공통 항목 버튼',
+        ['carousel', { mode: 'static', items, itemButtons }],
+        ['own'],
+        'shared',
+      ],
+    ])('경고한다: %s', (_name, x, ports, rest) => {
+      expect(warned(x, ports, rest)).toEqual([['x'], ['x']]);
+    });
+
+    it.each<[string, NodeSpec, string[], string]>([
+      // 스키마 기본값은 false 지만 핸들러는 값이 없으면 `default` 로 보낸다.
+      ['`hasDefault` 없음', ['switch', { cases }], ['k1'], 'default'],
+      [
+        '`hasDefault` 가 true',
+        ['switch', { cases, hasDefault: true }],
+        ['k1'],
+        'default',
+      ],
+      // 값이 없으면 AI 에이전트는 20턴, 정보 추출기는 10턴에서 끝난다.
+      [
+        'AI 에이전트의 `maxTurns` 없음',
+        ['ai_agent', multiTurn],
+        ['user_ended'],
+        'max_turns',
+      ],
+      [
+        'AI 에이전트의 `maxTurns` 가 1',
+        ['ai_agent', { ...multiTurn, maxTurns: 1 }],
+        ['user_ended'],
+        'max_turns',
+      ],
+      [
+        '정보 추출기의 `maxTurns` 없음',
+        ['information_extractor', multiTurn],
+        ['completed', 'user_ended'],
+        'max_turns',
+      ],
+      [
+        '정보 추출기의 `maxTurns` 가 1',
+        ['information_extractor', { ...multiTurn, maxTurns: 1 }],
+        ['completed', 'user_ended'],
+        'max_turns',
+      ],
+      // 턴 제한이 없어도 세션의 LLM 호출 한도에 닿으면 `max_turns` 로 나간다.
+      [
+        'SOP 에이전트의 `maxTurns` 가 0',
+        ['sop_agent', { maxTurns: 0 }],
+        ['completed', 'handoff', 'user_ended'],
+        'max_turns',
+      ],
+      // `mode` 가 없으면 동적 모드다.
+      [
+        '캐러셀의 `mode` 없음',
+        ['carousel', { buttons, itemButtons }],
+        ['all'],
+        'shared',
+      ],
+    ])('선택될 수 있으면 경고하지 않는다: %s', (_name, x, ports, rest) => {
+      expect(warned(x, ports, rest)).toEqual([[], []]);
+    });
+
+    const toErrorPort = { errorHandling: { policy: 'route_to_error_port' } };
+
+    it('고를 포트가 하나도 없는 스위치는 늘 실패하므로 경고한다', () => {
+      const config = { cases: [], hasDefault: false };
+      expect(
+        warnedInAnyOrder({ a: 'transform', x: ['switch', config] }, [
+          'x default a',
+          'a out x',
+        ]),
+      ).toEqual(['x']);
+      // 실패하면 `error` 포트로 되돌아온다. 순환 밖으로 가는 `default` 는 열리지 않는다.
+      expect(
+        warnedInAnyOrder(
+          {
+            a: 'transform',
+            x: ['switch', { ...config, ...toErrorPort }],
+            end: 'transform',
+          },
+          ['x default end', 'x error a', 'a out x'],
+        ),
+      ).toEqual(['x']);
+    });
+
+    it('쓰는 버튼이 없는 정적 모드 캐러셀은 정상 연결선이 열리므로 출구가 있다', () => {
+      const config = { mode: 'static', itemButtons, ...toErrorPort };
+      expect(
+        warnedInAnyOrder(
+          { a: 'transform', x: ['carousel', config], end: 'transform' },
+          ['x out end', 'x error a', 'a out x'],
+        ),
+      ).toEqual(['없음']);
+    });
+  });
+
   it('바깥에서 들어오는 노드로 되돌아가는 연결선의 출발 노드에 붙인다', () => {
     expect(
       warnedInAnyOrder(

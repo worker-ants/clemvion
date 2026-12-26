@@ -4,16 +4,20 @@
  *
  * 포트 목록의 정본은 백엔드 노드 스키마의 `outputs` · `dynamicPorts` 다. 백엔드 테스트
  * `nodes/core/node-routing-parity.spec.ts` 가 등록된 유형이 빠짐없이 있는지와 포트가 같은지를 대조한다.
+ * 화면에는 있지만 실행이 고르지 않는 포트는 그 테스트의 `NOT_SELECTED` 에 적는다.
  */
 
 type NodeConfig = Record<string, unknown>;
 
 export interface NodeRouting {
   /**
-   * 하나를 골라 여는 정상 결과 포트(`error` 제외). 없거나 빈 목록이면 정상 연결선이 함께 열린다.
-   * 설정이 예상한 모양이 아니어서 포트를 알 수 없으면 `null` 을 돌려준다.
+   * 하나를 골라 여는 정상 결과 포트(`error` 제외). 화면에 있어도 이 설정으로는 고르지 않는 포트는 뺀다.
+   * 이 항목이 없거나 `undefined` 를 돌려주면 정상 연결선이 함께 열린다. 빈 목록이면 고를 포트가 없어서 늘
+   * 실패한다. 설정이 예상한 모양이 아니어서 포트를 알 수 없으면 `null` 을 돌려준다.
    */
-  selectablePorts?: (config: NodeConfig) => readonly string[] | null;
+  selectablePorts?: (
+    config: NodeConfig,
+  ) => readonly string[] | null | undefined;
   /** 연결하지 않으면 엔진이 고르지 않는 정상 결과 포트. */
   portsNeedingEdge?: readonly string[];
   /** 에러 처리 정책과 상관없이 `error` 포트가 있는지. */
@@ -54,8 +58,8 @@ function entryPorts(
 }
 
 /**
- * `type: 'port'` 인 버튼의 포트. 링크 버튼은 포트를 만들지 않는다. 백엔드의 버튼 포트 계산과 같게 ID 의 글자를
- * 검사하지 않고 그대로 쓴다.
+ * `type: 'port'` 인 버튼의 포트. 링크 버튼은 포트를 만들지 않는다. 백엔드 `presentationButtonPorts` 와 같게
+ * ID 의 글자를 검사하지 않고 그대로 쓴다.
  */
 function buttonPorts(value: unknown, prefix: string): string[] | null {
   const buttons = readEntries(value);
@@ -66,25 +70,41 @@ function buttonPorts(value: unknown, prefix: string): string[] | null {
   });
 }
 
-/** 캐러셀은 전체 버튼에 더해 항목마다 다른 버튼과 모든 항목이 함께 쓰는 버튼도 포트가 된다. */
-function carouselPorts(config: NodeConfig): readonly string[] | null {
-  const items = config.mode === 'static' ? readEntries(config.items) : [];
+/** 버튼 묶음의 포트를 모은다. 포트 버튼이 하나도 없으면 정상 연결선이 함께 열리므로 `undefined` 다. */
+function mergeButtonPorts(
+  groups: readonly (string[] | null)[],
+): string[] | null | undefined {
+  if (groups.includes(null)) return null;
+  const ports = groups.flatMap((group) => group ?? []);
+  return ports.length > 0 ? ports : undefined;
+}
+
+/** 캐러셀은 전체 버튼에 더해 정적 모드면 항목마다 적은 버튼을, 동적 모드면 항목이 함께 쓰는 버튼을 쓴다. */
+function carouselPorts(config: NodeConfig): string[] | null | undefined {
+  const all = buttonPorts(config.buttons, 'btn');
+  if (config.mode !== 'static') {
+    return mergeButtonPorts([buttonPorts(config.itemButtons, 'itemBtn'), all]);
+  }
+  const items = readEntries(config.items);
   if (!items) return null;
-  const groups = [
+  return mergeButtonPorts([
     ...items.map((item, i) => buttonPorts(item.buttons, `items_${i}_btn`)),
-    buttonPorts(config.itemButtons, 'itemBtn'),
-    buttonPorts(config.buttons, 'btn'),
-  ];
-  return groups.includes(null) ? null : groups.flatMap((ports) => ports ?? []);
+    all,
+  ]);
 }
 
 const isMultiTurn = (config: NodeConfig): boolean =>
   config.mode === 'multi_turn';
 
+/** `maxTurns` 가 0 이면 턴 수를 제한하지 않아 `max_turns` 로 나가지 않는다. 값이 없으면 기본 턴 수가 적용된다. */
+const maxTurnsPort = (config: NodeConfig): readonly string[] =>
+  config.maxTurns === 0 ? [] : ['max_turns'];
+
 const TOGETHER: NodeRouting = {};
 const SUCCESS_OR_ERROR: NodeRouting = { hasErrorPort: true };
 const BUTTONS: NodeRouting = {
-  selectablePorts: (config) => buttonPorts(config.buttons, 'btn'),
+  selectablePorts: (config) =>
+    mergeButtonPorts([buttonPorts(config.buttons, 'btn')]),
 };
 
 /** 등록된 노드 유형 전체. 새 유형을 더하면 여기에도 넣는다. */
@@ -93,8 +113,13 @@ export const NODE_ROUTING: ReadonlyMap<string, NodeRouting> = new Map(
     // 결과에 따라 정상 결과 포트를 고른다.
     if_else: { selectablePorts: () => ['true', 'false'] },
     switch: {
+      // 스키마 기본값은 false 지만 핸들러는 값이 없으면 `default` 로 보낸다.
       selectablePorts: (config) =>
-        entryPorts(config.cases, 'case', ['default']),
+        entryPorts(
+          config.cases,
+          'case',
+          config.hasDefault === false ? [] : ['default'],
+        ),
     },
     text_classifier: {
       selectablePorts: (config) =>
@@ -106,18 +131,21 @@ export const NODE_ROUTING: ReadonlyMap<string, NodeRouting> = new Map(
         entryPorts(
           config.conditions,
           'cond',
-          isMultiTurn(config) ? ['user_ended', 'max_turns'] : ['out'],
+          isMultiTurn(config)
+            ? ['user_ended', ...maxTurnsPort(config)]
+            : ['out'],
         ),
       hasErrorPort: true,
     },
     information_extractor: {
       selectablePorts: (config) =>
         isMultiTurn(config)
-          ? ['completed', 'user_ended', 'max_turns']
+          ? ['completed', 'user_ended', ...maxTurnsPort(config)]
           : ['out'],
       hasErrorPort: true,
     },
     sop_agent: {
+      // 턴 수를 제한하지 않아도 세션의 LLM 호출 한도에 닿으면 `max_turns` 로 나간다.
       selectablePorts: (config) => [
         'completed',
         'handoff',
@@ -199,7 +227,7 @@ export function hasExit(
 
   const ports = routing.selectablePorts?.(config);
   if (ports === null) return true;
-  if (!ports?.length) return !staysInside(normalEdges);
+  if (!ports) return !staysInside(normalEdges);
   return ports.some((port) => {
     const group = normalEdges.filter(
       (e) => (e.sourceHandle || DEFAULT_PORT) === port,
