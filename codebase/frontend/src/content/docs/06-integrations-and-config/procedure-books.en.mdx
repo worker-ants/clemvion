@@ -104,11 +104,11 @@ On the **Tools** tab, editors and above edit a tool's binding in a form on its t
   kind="component"
   file="codebase/frontend/src/components/procedure-book/binding-editor.tsx"
   symbol="BindingEditor"
-  describes="Binding editor on the tool card — service type, operation, input mapping, HTTP, email, and webhook requests, output mapping, owner check"
+  describes="Binding editor on the tool card — service type, operation, input mapping, HTTP, email, webhook, and MCP requests, output mapping, owner check"
 />
 
 <Steps>
-<Step>Pick one of cafe24, makeshop, http, email, or webhook in **Service type**. You can pick email and webhook only on contracts that change state (create, update, delete). Pick "(no binding)" to clear the binding. Changing the service type clears the operation, input mapping, and request fields (HTTP, email, webhook), and keeps the output, list, and owner mappings. The binding editor does not appear for `returns: guides` contracts.</Step>
+<Step>Pick one of cafe24, makeshop, http, email, webhook, or mcp in **Service type**. You can pick email and webhook only on contracts that change state (create, update, delete). Pick "(no binding)" to clear the binding. Changing the service type clears the operation, input mapping, and request fields (HTTP, email, webhook, MCP), and keeps the output, list, and owner mappings. The binding editor does not appear for `returns: guides` contracts.</Step>
 <Step>For Cafe24 and MakeShop, search by name, ID, or description in **Find an operation**, then pick from the dropdown. The dropdown is grouped by resource. Picking one adds a "Read" or "Side effects" mark, and an operation that needs separate approval also gets a "Separate approval" mark. When you change the operation, only the input mappings that the new operation also has are kept.</Step>
 <Step>In the **Input mapping** table, pick a value for each operation input field. "Required" and "Path input" rows come first. A value is "Contract input · field" (`$input.field`), "Customer ID ($principal.userId)", or "Literal". Pick "(not mapped)" to remove that key.</Step>
 <Step>In **Output mapping**, enter a response path for each contract output field. Clearing a field removes that mapping. If the contract has rows, also enter the **List path** and a path for each row field. If you clear the list path, the whole response body is read as the list.</Step>
@@ -186,6 +186,44 @@ A webhook binding sends one request through a [webhook integration](/docs/06-int
 - Requests are not sent to private network addresses, or to URLs that contain user info (`user:pass@`).
 - Redirect (3xx) responses are not followed. The outcome is treated as unknown and the request is not sent again.
 
+#### MCP
+
+One MCP binding calls one tool of an [MCP server integration](/docs/06-integrations-and-config/mcp-servers). The approved procedure book decides which tool is called and with which arguments. The LLM does not pick the tool.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/binding-mcp.tsx"
+  symbol="McpRequest"
+  describes="MCP binding fields — fetch from a server, tool name, input schema, arguments, response example"
+/>
+
+<Steps>
+<Step>Under **Fetch from a server**, pick an integration in **MCP integration** and select **Fetch**.</Step>
+<Step>Pick a tool from the list. **Tool name** and **Input schema** are filled in, and arguments you already entered are kept.</Step>
+<Step>Under **Arguments**, pick a value for each argument. To add one that is not in the schema, enter its name in **New argument name** and select **Add argument**.</Step>
+</Steps>
+
+The integration you pick here is not saved in the procedure book. The **MCP connection** field on the SOP Agent node decides which server is called at run time. You can also type the tool name and input schema yourself without fetching them.
+
+<FieldTable rows={[
+  { name: "Tool name", type: "String", required: "Yes", description: "The name of the tool to call on the MCP server." },
+  { name: "Input schema", type: "JSON object", required: "Yes", description: "The JSON Schema for the tool's arguments. Its top-level `type` is `object`, and it can be up to 32 KB." },
+  { name: "Arguments", type: "Rows", required: "-", description: "One row for each entry in the schema. Required arguments come first." },
+  { name: "Response example", type: "JSON", required: "Conditional", description: "Needed only when the contract uses an output, list, or owner ID path. Write an example tool result." }
+]} />
+
+These rules apply when an MCP tool is called.
+
+- You can pick it on both read contracts and contracts that change state. On a read contract, check yourself that the tool changes nothing. The approval check reports a warning about it.
+- An optional input with no value is left out of the arguments.
+- Output paths are read from `structuredContent` when the server returns it, and from the result text otherwise. For a tool whose text is not JSON, select **Whole result** under **Output mapping** to receive the text as is.
+- Before the call, the server's current schema is compared with the saved copy. If the schema changed so that it no longer accepts these arguments, or the tool is gone, the tool is not called. Select **Fetch** again and approve the procedure book.
+- If the tool answers with an error on a contract that changes state, the outcome is treated as unknown and the request is not sent again.
+- If the tool answers with an error on a read contract, the call fails. If the binding checks the owner with **Response path**, the answer is that the target does not exist.
+- Error text returned by the server is not sent to the customer.
+- When a contract reads the response and the result is larger than `MCP_MAX_RESPONSE_BYTES` (102,400 bytes by default), it is not truncated. The call fails. On a contract that changes state, the call is recorded with an unknown outcome and is not sent again.
+- In a dry-run, the tool is not called even on a read contract, and a mock response is used. A dry-run may therefore not show the whole procedure flow. Check the flow with [scenario tests](#test-with-scenarios).
+
 #### Sending email and webhooks
 
 - On read contracts, email and webhook are not offered in the service type list. If a read contract already uses one, the approval check blocks it.
@@ -195,7 +233,7 @@ A webhook binding sends one request through a [webhook integration](/docs/06-int
 
 #### Output path suggestions
 
-Output path suggestions come from the Cafe24 response field list, the HTTP or webhook response example, or the email result (`messageId`, `accepted`, `rejected`). A path that is not among the suggestions is marked "Unverified path". MakeShop has no suggestions, so every path gets this mark.
+Output path suggestions come from the Cafe24 response field list, the HTTP, webhook, or MCP response example, or the email result (`messageId`, `accepted`, `rejected`). A path that is not among the suggestions is marked "Unverified path". MakeShop has no suggestions, so every path gets this mark.
 
 #### Pre-check lookup
 

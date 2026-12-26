@@ -155,4 +155,27 @@ describe('bindingUsesPrincipal', () => {
       true,
     );
   });
+
+  it('looks at every argument of an MCP binding', () => {
+    const mcp = (extra: object): ProcedureBookBinding =>
+      ({ service: 'mcp', operation: 'find', ...extra }) as ProcedureBookBinding;
+    expect(bindingUsesPrincipal(mcp({}))).toBe(false);
+    expect(bindingUsesPrincipal(mcp({ params: { a: '$input.orderId' } }))).toBe(
+      false,
+    );
+    expect(
+      bindingUsesPrincipal(
+        mcp({ params: { a: { b: ['$principal.userId'] } } }),
+      ),
+    ).toBe(true);
+    // 규격 사본과 응답 예시에 적힌 글은 값 식이 아니다.
+    expect(
+      bindingUsesPrincipal(
+        mcp({
+          inputSchema: { description: '$principal.userId' },
+          responseExample: '$principal.userId',
+        }),
+      ),
+    ).toBe(false);
+  });
 });

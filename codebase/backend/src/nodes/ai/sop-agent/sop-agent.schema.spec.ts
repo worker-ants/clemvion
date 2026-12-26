@@ -134,13 +134,14 @@ describe('SOP 에이전트 설정 스키마 (CLE-NODE-SOP-CONFIG 「설정 필�
     expect(keys.some((k) => /version/i.test(k))).toBe(false);
   });
 
-  it('connections 키는 http · cafe24 · makeshop · email · webhook 다섯이다', () => {
+  it('connections 키는 http · cafe24 · makeshop · email · webhook · mcp 여섯이다', () => {
     expect([...SOP_AGENT_CONNECTION_KEYS]).toEqual([
       'http',
       'cafe24',
       'makeshop',
       'email',
       'webhook',
+      'mcp',
     ]);
   });
 
@@ -198,7 +199,7 @@ describe('SOP 에이전트 설정 스키마 (CLE-NODE-SOP-CONFIG 「설정 필�
     expect(issues.map((i) => i.field)).toEqual([`config.${field}`]);
   });
 
-  it('connections 에 세 키 밖의 키가 있으면 그 키를 짚어 거부한다 (REQ-SOPNODE-005)', () => {
+  it('connections 에 모르는 키가 있으면 그 키를 짚어 거부한다 (REQ-SOPNODE-005)', () => {
     const issues = collectSopAgentConfigIssues({
       connections: { cafe24: INTEGRATION_ID, shopify: INTEGRATION_ID },
     });

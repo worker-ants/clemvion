@@ -20,7 +20,7 @@ export interface ProcedureBookLatestVersion {
   versionId: string;
   approvedAt: string;
   approvedBy: ProcedureBookUserRef;
-  /** 그 버전의 바인딩이 쓰는 서비스 유형 목록(`http` · `cafe24` · `makeshop` · `email` · `webhook`). */
+  /** 그 버전의 바인딩이 쓰는 서비스 유형 목록(`http` · `cafe24` · `makeshop` · `email` · `webhook` · `mcp`). */
   services: string[];
   warningCount: number;
   embeddingModel: string;

@@ -2,19 +2,19 @@
 id: "CLE-INT-STATUS-SCAN"
 title: "통합 상태와 만료 알림 — 만료 스캐너와 알림"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-STATUS"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-STATUS"]
 area: "CLE-INT"
-content_hash: "d0086bbf22adc871493d023e59a9d20d9bf1575c18defcc25b1cdd1fefab0caf"
+content_hash: "11fb671d1eeafd447fd77e357895039406dc73e330086ae6d99e726d138f50d0"
 read_as: "approved_fallback"
-task: "CLE-T-24PRNR"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "9711eb4b00d1bda0238f4139b194fddd6b47ebe51a49d4808b012a58913da805"
-etag: "sha256-d805464bb18ef19ba4b93773734dfc784aba41bb506f117190e5d82b65235265"
+mirror_sha256: "5bc5b660238fbab0678b8b87d54e265672587ac6807cadcd597e3da2e10cc165"
+etag: "sha256-789601bac9c0f78e7d9b0006fa512fe2565035952d1d4268f550303d7916a7b3"
 ---
 ## 개요
 
@@ -57,7 +57,7 @@ flowchart TD
 - 갱신 가능 통합은 상태를 낮추지 않고 만료 알림도, 발사 기록 선점도 하지 않는다. Cafe24 는 남은 시간이 0 이하면 `cafe24-token-refresh` 큐에 넣는다(`jobId` 중복 제거, `cafe24-background-refresh` 와 같은 경로의 안전망). MakeShop 은 큐에 넣지 않고 호출 직전 갱신과 401 뒤 갱신에 맡긴다. 갱신이 실패하면 갱신 워커(`Cafe24TokenRefreshProcessor`)나 호출 경로가 `error(auth_failed)`·`error(network)` 로 바꾸고, 그때 조치 필요 알림이 나간다. 이 작업은 상태를 바꾸지 않는다.
 - refresh token 이 없는 통합은 임계(7d·3d·0d)마다 `integration_expiry_dispatch` 에 `INSERT … ON CONFLICT DO NOTHING` 으로 선점하고, 선점에 성공한 경우만 알림을 보낸다. 당일(0d)이면 `status='expired', status_reason='token_expired'` 로 바꾼다.
 - MakeShop 에는 `cafe24-background-refresh` 같은 배경 갱신 작업이 없다. refresh token 수명이 30~90일로 충분히 길어 호출 직전 갱신과 401 뒤 갱신으로 덮인다([MakeShop 노드](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md)). 그래도 갱신 가능 통합으로 취급하므로 access token 만 만료된 MakeShop 통합이 `expired` 로 잘못 바뀌거나 만료 알림을 받지 않는다.
-- 외부 MCP 서버 통합은 refresh token 흐름이 아니라 `token_expires_at` 이 항상 NULL 이므로 이 작업 대상이 아니다. 인증 실패는 노드 실행 중 도구 호출에서 `error(auth_failed)` 로 바뀌고 그때 [조치 필요 알림](#조치-필요-알림-integration_action_required)이 나간다. 사용자는 자격 증명 교체로 토큰을 바꾼다([MCP 클라이언트](CLE-INT-MCP.md)).
+- 외부 MCP 서버 통합은 refresh token 흐름이 아니라 `token_expires_at` 이 항상 NULL 이므로 이 작업 대상이 아니다. 인증 실패는 노드 실행 중 도구 호출(SOP 도구 실행기에서는 그 앞의 연결 · 목록 조회 포함)에서 `error(auth_failed)` 로 바뀌고 그때 [조치 필요 알림](#조치-필요-알림-integration_action_required)이 나간다. 사용자는 자격 증명 교체로 토큰을 바꾼다([MCP 클라이언트](CLE-INT-MCP.md)).
 
 ## 알림
 
@@ -89,7 +89,7 @@ flowchart TD
 - 발사 시점: 오류 전이가 일어나는 그 자리에서 보낸다. 매일 도는 스캐너가 보내는 것이 아니다. 부르는 자리는 API 호출 · OAuth 콜백 · MCP 도구 호출 세 곳이다. 알림기 `IntegrationActionRequiredNotifier.notify` 는 계기(`api_call` · `oauth_callback` · `mcp_call`)를 보고 `auth_failed` 문구를 고른다.
 - API 호출: Cafe24·MakeShop 클라이언트의 `markAuthFailed`(`auth_failed`·`insufficient_scope`)와 `recordNetworkFailure`(3회 누적 뒤 `network`) 안에서 알림기를 계기 `api_call` 로 부른다. 메시지에 «Cafe24» 가 고정된 문제는 [미결 사항](CLE-INT-STATUS.md#미결-사항) 에 있다.
 - OAuth 콜백: 통합 재인증이나 추가 권한 요청의 콜백이 코드 교환에 실패해(`OAUTH_TOKEN_EXCHANGE_FAILED`) 연결됨 통합을 `error(auth_failed)` 로 바꾸면 콜백 실패 기록(`markIntegrationCallbackError`)이 그 행을 저장한 뒤 같은 알림기를 계기 `oauth_callback` 으로 부른다. 저장이 실패하면 보내지 않는다. 이 경로는 서비스 유형을 가리지 않으므로 표의 OAuth 콜백 문구에는 서비스 이름이 없다. 제목이 API 호출의 `auth_failed` 와 같아 24시간 중복 방지를 함께 쓴다.
-- MCP 도구 호출: 외부 MCP 서버의 도구 호출(`tools/call`)이 401·403 으로 `MCP_AUTH_FAILED` 가 되면 `IntegrationsService.logUsage` 가 활동 로그를 쓰고 통합을 조건부 UPDATE 로 `error(auth_failed)` 로 바꾼다. 조건은 `status <> 'error' OR status_reason IS DISTINCT FROM 'auth_failed'` 이고 같은 UPDATE 에서 `last_used_at` · `last_error` 도 쓴다. 그래서 다른 사유(`network` · `insufficient_scope` 등)로 `error` 인 통합도 `auth_failed` 로 바뀐다. Cafe24·MakeShop 클라이언트의 `markAuthFailed` 와 같은 기준이다. 이 UPDATE 가 행을 바꿨을 때만 알림기를 계기 `mcp_call` 로 부른다. 이미 `error(auth_failed)` 인 통합은 `last_used_at` · `last_error` 만 고치고 알림을 보내지 않는다. 같은 통합의 두 호출이 동시에 실패해도 한쪽만 행을 바꾸므로 알림은 한 번만 나간다. 알림이 실패하면 경고 로그만 남기고 `logUsage` 는 예외를 던지지 않는다. 이 문구에도 서비스 이름이 없다. 제목이 다른 `auth_failed` 와 같아 24시간 중복 방지를 함께 쓴다. 상태 전환 전체는 [MCP 클라이언트 — 에러 처리](CLE-INT-MCP-ERROR.md#인증-실패-상태-전환)에 있다.
+- MCP 도구 호출: 외부 MCP 서버의 도구 호출(`tools/call`)이 401·403 으로 `MCP_AUTH_FAILED` 가 되면(SOP 도구 실행기에서는 그 앞의 연결 · 목록 조회가 401·403 이어도) `IntegrationsService.logUsage` 가 활동 로그를 쓰고 통합을 조건부 UPDATE 로 `error(auth_failed)` 로 바꾼다. 조건은 `status <> 'error' OR status_reason IS DISTINCT FROM 'auth_failed'` 이고 같은 UPDATE 에서 `last_used_at` · `last_error` 도 쓴다. 그래서 다른 사유(`network` · `insufficient_scope` 등)로 `error` 인 통합도 `auth_failed` 로 바뀐다. Cafe24·MakeShop 클라이언트의 `markAuthFailed` 와 같은 기준이다. 이 UPDATE 가 행을 바꿨을 때만 알림기를 계기 `mcp_call` 로 부른다. 이미 `error(auth_failed)` 인 통합은 `last_used_at` · `last_error` 만 고치고 알림을 보내지 않는다. 같은 통합의 두 호출이 동시에 실패해도 한쪽만 행을 바꾸므로 알림은 한 번만 나간다. 알림이 실패하면 경고 로그만 남기고 `logUsage` 는 예외를 던지지 않는다. 이 문구에도 서비스 이름이 없다. 제목이 다른 `auth_failed` 와 같아 24시간 중복 방지를 함께 쓴다. 절차집 편집기의 [도구 목록 조회](CLE-INT-MCP-CONN.md#도구-목록-조회)는 401·403 을 받아도 상태를 바꾸지 않고 알림도 보내지 않는다. 상태 전환 전체는 [MCP 클라이언트 — 에러 처리](CLE-INT-MCP-ERROR.md#인증-실패-상태-전환)에 있다.
 - 중복 방지: 정의가 갈린다. [미결 사항](CLE-INT-STATUS.md#미결-사항) 참조. 중복 방지 헬퍼 `hasRecentByResource` 는 알림 행이 있는지만 보므로 사용자가 닫은(`dismissed_at` 이 채워진) 알림도 센다. 닫기는 표시 결정일 뿐 다시 보내는 빈도와 무관하다([알림](../CLE-OBS/CLE-OBS-NOTIFY.md)).
 
 ### 채널과 이메일
@@ -156,6 +156,7 @@ flowchart TD
 - **영향 행 수로 판정한다**: 알림 여부는 조건부 UPDATE(`status <> 'error' OR status_reason IS DISTINCT FROM 'auth_failed'`)가 행을 바꿨는지로 정한다. 기준은 `markAuthFailed` 와 같고 판정 방법만 다르다. 같은 통합에 두 호출이 동시에 실패하면 두 호출이 메모리에 읽어 둔 통합은 둘 다 `connected` 다. 이 스냅샷의 상태를 비교하면 둘 다 전이로 보고 알림을 두 번 보낸다. 조건부 UPDATE 는 DB 가 행 잠금으로 한쪽만 행을 바꾸게 하므로 원자적이다. 24시간 중복 방지로는 이 경우를 막지 못한다. 조회한 뒤 만드는 방식이라 동시에 들어온 두 알림이 둘 다 조회를 통과할 수 있다.
 - **기각한 안**: 이미 `error` 인 통합은 사유가 무엇이든 그대로 두는 안. 같은 Task 의 첫 구현이 이렇게 했다. 먼저 기록된 원인은 남지만 위 요구사항과 어긋난다. 사유가 `network` 로 남으면 사용자는 자격 증명을 바꿔야 한다는 것을 알 수 없다.
 - **문구를 나눈다**: API 호출의 `auth_failed` 문구에는 «Cafe24 rejected the access token» 이 들어 있다. 외부 MCP 서버는 Cafe24 가 아니므로 이 문구를 쓰면 다른 서비스 통합의 알림에 Cafe24 이름이 나간다. 제목은 API 호출 · OAuth 콜백과 같은 `Integration disconnected` 로 둔다. 근거는 위 절의 «제목은 같게 둔다» 와 같다.
+- **SOP 도구 실행기는 연결 · 목록 조회의 인증 실패도 센다(2026-12-26)**: 호출마다 새로 연결하므로 자격 증명이 거절되면 `tools/call` 까지 가지 못한다. 근거는 [MCP 클라이언트 — 에러 처리](CLE-INT-MCP-ERROR.md#sop-도구-실행기는-연결과-목록-조회의-인증-실패로도-상태를-바꾼다)에 있다.
 
 ### `cafe24-background-refresh` 는 7일 기준과 6시간 주기다
 

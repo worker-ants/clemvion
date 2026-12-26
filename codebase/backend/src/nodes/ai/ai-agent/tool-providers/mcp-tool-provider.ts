@@ -25,6 +25,11 @@ import {
   MCP_ERROR_CODES,
   sanitizeMcpErrorMessage,
 } from '../../../../modules/mcp/mcp-error-codes';
+import {
+  MCP_CALL_TIMEOUT_MS,
+  MCP_LIST_TIMEOUT_MS,
+  MCP_MAX_RESPONSE_BYTES,
+} from '../../../../modules/mcp/mcp-limits';
 import type { Integration } from '../../../../modules/integrations/entities/integration.entity';
 import {
   AgentToolProvider,
@@ -64,16 +69,6 @@ const MAX_INTEGRATION_NAME_LEN = 80;
 /** Allowed authType strings — anything outside this set must be rejected. */
 const SUPPORTED_AUTH_TYPES = new Set(['bearer_token', 'api_key', 'none']);
 
-/**
- * Cap on the JSON-serialized tool_result content delivered to the LLM. Spec
- * §8.1 sets 100 KB as the soft limit; configurable via env so an operator can
- * tune for very large MCP servers without redeploying.
- */
-const MAX_RESPONSE_BYTES =
-  Number(process.env.MCP_MAX_RESPONSE_BYTES) || 102_400;
-
-const CALL_TIMEOUT_MS = Number(process.env.MCP_CALL_TIMEOUT_MS) || 30_000;
-const LIST_TIMEOUT_MS = Number(process.env.MCP_LIST_TIMEOUT_MS) || 10_000;
 const CONNECT_TIMEOUT_MS = Number(process.env.MCP_CONNECT_TIMEOUT_MS) || 10_000;
 
 /**
@@ -460,7 +455,7 @@ export class McpToolProvider implements AgentToolProvider {
     try {
       const result = await withTimeout(
         entry.session.callTool({ name: originalName, arguments: args }),
-        CALL_TIMEOUT_MS,
+        MCP_CALL_TIMEOUT_MS,
         `tools/call ${originalName}`,
       );
       // Honor the MCP spec's `isError` flag so the LLM doesn't mistake an
@@ -768,7 +763,7 @@ export class McpToolProvider implements AgentToolProvider {
       try {
         const list = await withTimeout(
           session.listTools(),
-          LIST_TIMEOUT_MS,
+          MCP_LIST_TIMEOUT_MS,
           `tools/list ${integration.name}`,
         );
 
@@ -1050,7 +1045,7 @@ export class McpToolProvider implements AgentToolProvider {
           entry.session.listResources({
             cursor: typeof args.cursor === 'string' ? args.cursor : undefined,
           }),
-          LIST_TIMEOUT_MS,
+          MCP_LIST_TIMEOUT_MS,
           'resources/list',
         );
         return this.successResult(toolCallId, r);
@@ -1065,7 +1060,7 @@ export class McpToolProvider implements AgentToolProvider {
         }
         const r = await withTimeout(
           entry.session.readResource({ uri: args.uri }),
-          CALL_TIMEOUT_MS,
+          MCP_CALL_TIMEOUT_MS,
           'resources/read',
         );
         return this.successResult(toolCallId, r);
@@ -1075,7 +1070,7 @@ export class McpToolProvider implements AgentToolProvider {
           entry.session.listPrompts({
             cursor: typeof args.cursor === 'string' ? args.cursor : undefined,
           }),
-          LIST_TIMEOUT_MS,
+          MCP_LIST_TIMEOUT_MS,
           'prompts/list',
         );
         return this.successResult(toolCallId, r);
@@ -1091,7 +1086,7 @@ export class McpToolProvider implements AgentToolProvider {
       const promptArgs = this.coerceStringArgs(args.arguments);
       const r = await withTimeout(
         entry.session.getPrompt({ name: args.name, arguments: promptArgs }),
-        CALL_TIMEOUT_MS,
+        MCP_CALL_TIMEOUT_MS,
         'prompts/get',
       );
       return this.successResult(toolCallId, r);
@@ -1124,7 +1119,7 @@ export class McpToolProvider implements AgentToolProvider {
 
   private successResult(toolCallId: string, payload: unknown): AgentToolResult {
     const json = JSON.stringify(payload ?? null);
-    if (json.length <= MAX_RESPONSE_BYTES) {
+    if (json.length <= MCP_MAX_RESPONSE_BYTES) {
       return { toolCallId, content: json };
     }
     // Truncated payload — keep the JSON parseable and stream-friendly. We
@@ -1133,9 +1128,9 @@ export class McpToolProvider implements AgentToolProvider {
     const truncated = JSON.stringify({
       error: 'MCP_RESPONSE_TOO_LARGE',
       originalSizeBytes: json.length,
-      previewBase64: Buffer.from(json.slice(0, MAX_RESPONSE_BYTES)).toString(
-        'base64',
-      ),
+      previewBase64: Buffer.from(
+        json.slice(0, MCP_MAX_RESPONSE_BYTES),
+      ).toString('base64'),
     });
     return { toolCallId, content: truncated };
   }

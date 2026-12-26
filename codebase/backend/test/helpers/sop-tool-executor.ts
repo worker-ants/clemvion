@@ -1,9 +1,11 @@
+import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 
 import { ROOT_ENTITIES } from '../../src/database/root-entities';
 import { Integration } from '../../src/modules/integrations/entities/integration.entity';
 import { IntegrationUsageLog } from '../../src/modules/integrations/entities/integration-usage-log.entity';
 import { IntegrationsService } from '../../src/modules/integrations/integrations.service';
+import { McpClientService } from '../../src/modules/mcp/mcp-client.service';
 import { Node } from '../../src/modules/nodes/entities/node.entity';
 import { ProcedureBookVersion } from '../../src/modules/sop/procedure-books/entities/procedure-book-version.entity';
 import type { SopGuideSearch } from '../../src/modules/sop/tool/sop-guide-search';
@@ -81,25 +83,36 @@ function buildIntegrationsService(dataSource: DataSource): IntegrationsService {
     unusedDependency('IntegrationCacheBus'),
     dataSource,
     unusedDependency('IntegrationActionRequiredNotifier'),
+    unusedDependency('McpToolListService'),
   );
 }
 
 export interface SopToolExecutorParts {
-  /** 주면 Cafe24 · MakeShop 클라이언트를 이 `fetch` 로 조립한다. 없으면 실행 층은 HTTP 만 다룬다. */
+  /** 주면 Cafe24 · MakeShop 클라이언트를 이 `fetch` 로 조립한다. 없으면 쇼핑몰 바인딩을 부르지 못한다. */
   shopFetch?: typeof fetch;
   /** 안내 문서 검색. 검색을 부르는 e2e 만 넣는다. */
   guides?: SopGuideSearch;
+  /** MCP 클라이언트. MCP 바인딩을 부르는 e2e 만 넣는다({@link buildMcpClient}). */
+  mcpClient?: McpClientService;
+}
+
+/** 배포 설정과 같은 한도의 MCP 클라이언트. `allowInsecureUrl` 을 켜면 loopback 의 가짜 서버에 http 로 연결한다. */
+export function buildMcpClient({
+  allowInsecureUrl = false,
+}: { allowInsecureUrl?: boolean } = {}): McpClientService {
+  return new McpClientService(new ConfigService({ mcp: { allowInsecureUrl } }));
 }
 
 /** 실제 Postgres · 실제 실행 층 · 실제 호출 원장으로 도구 실행기를 조립한다. `ops` 는 호출을 엿볼 때 쓴다. */
 export function buildSopToolExecutor(
   dataSource: DataSource,
-  { shopFetch, guides }: SopToolExecutorParts = {},
+  { shopFetch, guides, mcpClient }: SopToolExecutorParts = {},
 ): { executor: SopToolExecutor; ops: IntegrationOps } {
   const integrationsService = buildIntegrationsService(dataSource);
   const ops = new IntegrationOps({
     integrationsService,
     ...(shopFetch ? buildShopClients(dataSource, shopFetch) : {}),
+    mcpClient,
   });
   const executor = new SopToolExecutor(
     new SopToolContracts(dataSource.getRepository(ProcedureBookVersion)),

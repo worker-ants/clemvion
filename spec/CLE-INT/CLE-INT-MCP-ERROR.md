@@ -2,25 +2,27 @@
 id: "CLE-INT-MCP-ERROR"
 title: "MCP 클라이언트 — 에러 처리"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MCP"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MCP"]
 area: "CLE-INT"
-content_hash: "7831bc683f13df189797538ad8e93690c9ad952a4abee61acf1df6b41dd9126e"
+content_hash: "a31ac75819d5ea1223dd001e37feaacbab2b910ec0793da8504a5b91207c5418"
 read_as: "approved_fallback"
-task: "CLE-T-NFQZ06"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "84a0bd926acbd310bc1a2ab3860502c0f47cbade08119cdd77e9c416130ca532"
-etag: "sha256-b2d824aa48aa44acbe39615958c1676bd0419d13ebd41164bd5eeb9232cf427e"
+mirror_sha256: "47675c547ae688a59a0312a80be314e1512b9165c6bc3f501a32f7023a47ed5f"
+etag: "sha256-2c157380ed28c8178219671692b338107484d9570cc690b3d9d8fbaba98167ba"
 ---
 ## 개요
 
 이 문서는 [MCP 클라이언트](CLE-INT-MCP.md) 의 하위 문서로 MCP 도구의 에러 격리, 에러 코드, 활동 로그, 인증 실패 상태 전환을 정한다. 내부 MCP 브리지와 다른 점은 절마다 적는다.
 
 ## 격리 원칙
+
+이 절은 AI 에이전트 노드의 규칙이다. SOP 도구 실행기는 실패를 [도구 실패 분류](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MCP.md#실패)로 바꿔 돌려준다.
 
 MCP 서버 하나가 장애를 내도 AI 에이전트 노드 전체가 죽지 않는다. 실패한 서버만 빼고 나머지 서버로 계속 실행한다. 지식 저장소 검색도 같은 방식이다.
 
@@ -44,7 +46,7 @@ MCP 서버 하나가 장애를 내도 AI 에이전트 노드 전체가 죽지 �
 
 ## 에러 코드
 
-`tool_result` 의 `error`([모양](#도구-결과의-error-모양))나 `mcpDiagnostics.errors[].code` 에 쓴다. 단일 기준은 `codebase/backend/src/modules/mcp/mcp-error-codes.ts` 의 `MCP_ERROR_CODES` 상수다.
+`tool_result` 의 `error`([모양](#도구-결과의-error-모양))나 `mcpDiagnostics.errors[].code` 에 쓴다. 단일 기준은 `codebase/backend/src/modules/mcp/mcp-error-codes.ts` 의 `MCP_ERROR_CODES` 상수다. SOP 도구 실행기가 쓰는 [MCP 대상](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MCP.md#실패-분류)도 같은 코드를 활동 로그의 `error.code` 와 도구 결과의 `sourceCode` 에 쓴다. 그 경로에서는 `MCP_HTTPS_REQUIRED` · `MCP_HOST_BLOCKED` 가 `MCP_CONNECT_FAILED` 로 모이지 않는다.
 
 | 코드 | 뜻 |
 |------|------|
@@ -56,15 +58,16 @@ MCP 서버 하나가 장애를 내도 AI 에이전트 노드 전체가 죽지 �
 | `MCP_AUTH_FAILED` | 자격 증명 누락·잘못된 형식, 또는 401·403. `Integration.status` 변경이 따른다 |
 | `MCP_HTTPS_REQUIRED` | URL 이 `https://` 가 아니거나 파싱할 수 없다. 연결 테스트(`preview-test` · `:id/test`)에서 낸다. 노드 실행 `buildTools` 에서는 같은 실패가 `MCP_CONNECT_FAILED` 로 모인다 |
 | `MCP_HOST_BLOCKED` | 호스트가 사설 · 내부망 · 메타데이터 주소라 막았다(SSRF 차단). 리터럴 판정, connect 직전 해석 주소 검사, 연결 시점 판정 세 곳이 낸다([자격 증명과 URL 검증](CLE-INT-MCP-CONN.md#자격-증명과-url-검증) 2 · 3항). message 에는 호스트 이름만 싣는다. 연결 테스트에서 낸다. 노드 실행 `buildTools` 에서는 같은 실패가 `MCP_CONNECT_FAILED` 로 모인다 |
-| `MCP_UNKNOWN_TOOL` | `execute` 단계에서 `<sid>` 에 맞는 활성 세션이 없거나, 세션이 노출하지 않은 도구 이름을 LLM 이 불렀다(`buildTools` 미실행, 도구 없음) |
-| `INVALID_TOOL_ARGUMENTS` | 도구 이름 형식이 틀렸거나, 인자가 JSON 객체가 아니거나, 메타 도구 인자에 `uri` · `name` 이 없다. 호출하지 않고 돌려준다. 외부 MCP 도구 인자의 `inputSchema` 검증은 미구현이다([미결 사항](CLE-INT-MCP.md#미결-사항) 참조). 내부 MCP 브리지는 이 코드 대신 프로바이더 코드(`CAFE24_MCP_TOOL_ARGS_INVALID` · `CAFE24_MISSING_FIELDS` 등)를 쓴다 |
+| `MCP_UNKNOWN_TOOL` | `execute` 단계에서 `<sid>` 에 맞는 활성 세션이 없거나, 세션이 노출하지 않은 도구 이름을 LLM 이 불렀다(`buildTools` 미실행, 도구 없음). SOP 도구 실행기에서는 바인딩의 도구가 서버의 도구 목록에 없다는 뜻이다 |
+| `MCP_TOOL_CHANGED` | 서버의 지금 도구 규격이 바인딩의 인자를 받지 않거나 태스크로만 부르는 도구다. 도구를 부르지 않는다. SOP 도구 실행기에서만 난다([인자 대조](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MCP.md#인자-대조)) |
+| `INVALID_TOOL_ARGUMENTS` | 도구 이름 형식이 틀렸거나, 인자가 JSON 객체가 아니거나, 메타 도구 인자에 `uri` · `name` 이 없다. 호출하지 않고 돌려준다. AI 에이전트가 부르는 외부 MCP 도구 인자의 `inputSchema` 검증은 미구현이다([미결 사항](CLE-INT-MCP.md#미결-사항) 참조). SOP 도구 실행기에서는 인자가 바인딩의 규격 사본과 맞지 않을 때다. 내부 MCP 브리지는 이 코드 대신 프로바이더 코드(`CAFE24_MCP_TOOL_ARGS_INVALID` · `CAFE24_MISSING_FIELDS` 등)를 쓴다 |
 | `MCP_RESPONSE_TOO_LARGE` | 도구 결과가 크기 상한을 넘었다. 호출은 성공했고 결과 대신 `originalSizeBytes` 와 `previewBase64` 를 싣는다([격리 원칙](#격리-원칙)) |
 
-`tools/call` 이 실패하면 코드가 무엇이든 `Integration.last_error` 를 그 실패로 고친다. `last_error` 는 통합 행의 열이고 모양은 `{ code, message, at }` 이다. 활동 로그 행의 `error` 열(`{ code, message }`)과는 다른 열이고 실패 시각 `at` 이 더 붙는다. 외부 MCP 에서 상태까지 바꾸는 코드는 `MCP_AUTH_FAILED` 뿐이다. 내부 MCP 브리지는 API 클라이언트가 상태를 바꾼다([인증 실패 상태 전환](#인증-실패-상태-전환)). 성공한 호출은 `last_error` 를 지우지 않는다. 실패마다의 자세한 기록은 활동 로그와 `mcpDiagnostics.errors` 에 있다.
+`tools/call` 이 실패하면 코드가 무엇이든 `Integration.last_error` 를 그 실패로 고친다. SOP 도구 실행기에서는 도구를 부르기 전의 연결 · 목록 조회 실패도 활동 로그에 남으면 같다. `last_error` 는 통합 행의 열이고 모양은 `{ code, message, at }` 이다. 활동 로그 행의 `error` 열(`{ code, message }`)과는 다른 열이고 실패 시각 `at` 이 더 붙는다. 외부 MCP 에서 상태까지 바꾸는 코드는 `MCP_AUTH_FAILED` 뿐이다. 내부 MCP 브리지는 API 클라이언트가 상태를 바꾼다([인증 실패 상태 전환](#인증-실패-상태-전환)). 성공한 호출은 `last_error` 를 지우지 않는다. 실패마다의 자세한 기록은 활동 로그와 `mcpDiagnostics.errors` 에 있다.
 
 ## 활동 로그
 
-통합 노드의 활동 로그(`IntegrationUsageLog`) 기록 방식은 AI 에이전트의 MCP 호출에도 적용한다. `tools/call` 1회당 1행을 쓰고, `node_execution_id` 는 호출 시점의 AI 에이전트 노드 실행이다. 컬럼 정의는 [통합 데이터와 흐름](CLE-INT-DATA.md#활동-로그-integration_usage_log)이 정한다.
+통합 노드의 활동 로그(`IntegrationUsageLog`) 기록 방식은 AI 에이전트와 SOP 도구 실행기의 MCP 호출에도 적용한다. AI 에이전트는 `tools/call` 1회당 1행을 쓰고, `node_execution_id` 는 호출 시점의 AI 에이전트 노드 실행이다. SOP 도구 실행기의 호출은 [실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MCP.md#실패-분류)이 1행을 쓰고 `node_execution_id` 는 SOP 에이전트 노드 실행이다. 이 경로에서는 도구를 부르기 전의 연결 · 목록 조회 실패도 남긴다. 컬럼 정의는 [통합 데이터와 흐름](CLE-INT-DATA.md#활동-로그-integration_usage_log)이 정한다.
 
 | 필드 | 타입 | MCP 호출의 값 |
 |------|------|----|
@@ -85,7 +88,7 @@ MCP 서버 하나가 장애를 내도 AI 에이전트 노드 전체가 죽지 �
 
 dry-run 재실행에서 모의 응답으로 대신한 호출은 남기지 않고 실제로 부른 GET 내부 MCP 브리지 operation 은 남긴다([dry-run 재실행](CLE-INT-MCP-DRYRUN.md#기록과-집계)).
 
-외부 MCP 서버 경로의 활동 로그 쓰기는 fire-and-forget 이다. `tools/call` 응답을 돌려준 직후 비동기로 보내 주 경로를 막지 않는다. 내부 MCP 브리지는 노드 경로와 같이 기록을 기다린 뒤 도구 결과를 돌려준다. 어느 경로든 DB 쓰기가 실패하면 `IntegrationsService.logUsage` 가 삼키고 warn 로그만 남긴다. 기록 실패로 도구 결과가 바뀌지 않는다.
+AI 에이전트가 외부 MCP 서버를 부르는 경로의 활동 로그 쓰기는 fire-and-forget 이다. `tools/call` 응답을 돌려준 직후 비동기로 보내 주 경로를 막지 않는다. 내부 MCP 브리지와 SOP 도구 실행기는 노드 경로와 같이 기록을 기다린 뒤 도구 결과를 돌려준다. 어느 경로든 DB 쓰기가 실패하면 `IntegrationsService.logUsage` 가 삼키고 warn 로그만 남긴다. 기록 실패로 도구 결과가 바뀌지 않는다.
 
 ## 인증 실패 상태 전환
 
@@ -96,9 +99,11 @@ dry-run 재실행에서 모의 응답으로 대신한 호출은 남기지 않고
 3. 통합이 `error(auth_failed)` 가 아니면 `Integration.status` 를 `error` 로, `status_reason` 을 `auth_failed` 로 바꾼다. 다른 사유로 `error` 인 통합도 사유가 `auth_failed` 로 바뀐다. 조건(`status <> 'error' OR status_reason IS DISTINCT FROM 'auth_failed'`)을 건 UPDATE 한 번으로 `last_used_at` · `last_error` 와 함께 쓴다. 그러면 통합 관리 화면에 «주의 필요» 배너가 자동으로 뜬다([통합 상태와 만료 알림](CLE-INT-STATUS.md#주의-필요-배너)). 이미 `error(auth_failed)` 인 통합은 `last_used_at` · `last_error` 만 고친다.
 4. 3단계의 UPDATE 가 행을 바꿨을 때만 조치 필요 알림(`integration_action_required`)을 보낸다. 이미 `error(auth_failed)` 였으면 보내지 않는다. 문구 · 수신자 · 중복 방지는 [만료 스캐너와 알림](CLE-INT-STATUS-SCAN.md#조치-필요-알림-integration_action_required) 이 정한다.
 
+SOP 도구 실행기가 부른 외부 MCP 서버의 401 · 403 도 2~4단계를 따른다. 연결 · 목록 조회에서 난 401 · 403 도 든다. LLM 에 넘기는 1단계 대신 분류 `auth` 로 끝난다. 절차집 편집기의 [도구 목록 조회](CLE-INT-MCP-CONN.md#도구-목록-조회)와 연결 테스트는 401 · 403 을 받아도 상태를 바꾸지 않는다.
+
 이 정책은 refresh token 이 없는 토큰 모델인 외부 MCP 서버에만 적용한다. `error → connected` 자동 복구는 하지 않는다. 토큰이 다시 유효해지면 사용자가 자격 증명 교체나 OAuth 통합 재인증으로 `connected` 로 되돌린다. 자동 복구를 들이면 만료된 토큰이 잠깐 살아나는 시각 경쟁(race-of-clock) 상황에서 상태가 깜빡여 운영 가시성을 해친다.
 
-**내부 MCP 브리지 예외(refresh token 이 있는 프로바이더)**: Cafe24 처럼 자체 OAuth refresh token 이 있는 프로바이더의 401 은 이 정책 대신 [Cafe24 노드](../CLE-NODE-INT/CLE-NODE-CAFE24.md#인증-실패-처리)의 «토큰 갱신 + 1회 재시도» 자가 회복 정책을 쓴다([MCP 클라이언트 Rationale](CLE-INT-MCP.md#내부-mcp-브리지와-자가-회복-예외)). 403(권한 범위·권한 부족)은 내부 MCP 브리지도 이 절과 똑같이 즉시 격하한다. 다만 위 1~4단계를 거치지 않는다. Cafe24 · MakeShop API 클라이언트의 `markAuthFailed` 가 상태를 바꾸고 조치 필요 알림을 계기 `api_call` 로 보낸다([만료 스캐너와 알림](CLE-INT-STATUS-SCAN.md#조치-필요-알림-integration_action_required)). 도구 결과와 활동 로그의 코드는 `MCP_AUTH_FAILED` 가 아니라 `CAFE24_AUTH_FAILED` · `MAKESHOP_AUTH_FAILED` 다. 계기 `mcp_call` 은 외부 MCP 서버의 `tools/call` 에만 쓴다. 이 분기의 결정 근거는 [OAuth 연결과 토큰 갱신](CLE-INT-OAUTH.md#401-을-받으면-갱신하고-한-번-다시-보낸다)에 있다.
+**내부 MCP 브리지 예외(refresh token 이 있는 프로바이더)**: Cafe24 처럼 자체 OAuth refresh token 이 있는 프로바이더의 401 은 이 정책 대신 [Cafe24 노드](../CLE-NODE-INT/CLE-NODE-CAFE24.md#인증-실패-처리)의 «토큰 갱신 + 1회 재시도» 자가 회복 정책을 쓴다([MCP 클라이언트 Rationale](CLE-INT-MCP.md#내부-mcp-브리지와-자가-회복-예외)). 403(권한 범위·권한 부족)은 내부 MCP 브리지도 이 절과 똑같이 즉시 격하한다. 다만 위 1~4단계를 거치지 않는다. Cafe24 · MakeShop API 클라이언트의 `markAuthFailed` 가 상태를 바꾸고 조치 필요 알림을 계기 `api_call` 로 보낸다([만료 스캐너와 알림](CLE-INT-STATUS-SCAN.md#조치-필요-알림-integration_action_required)). 도구 결과와 활동 로그의 코드는 `MCP_AUTH_FAILED` 가 아니라 `CAFE24_AUTH_FAILED` · `MAKESHOP_AUTH_FAILED` 다. 계기 `mcp_call` 은 외부 MCP 서버를 부른 실패에만 쓴다. AI 에이전트 노드에서는 `tools/call` 이고 SOP 도구 실행기에서는 연결 · 목록 조회도 든다. 이 분기의 결정 근거는 [OAuth 연결과 토큰 갱신](CLE-INT-OAUTH.md#401-을-받으면-갱신하고-한-번-다시-보낸다)에 있다.
 
 실패 한 번으로 상태를 바꾸는 것은 기존 OAuth 통합 정책과 같고 의도한 것이다. 외부 MCP 서버에만 해당한다. 임계값(예: 연속 3회)을 들일지는 반복 실패 비용과 상태 가시성 사이의 trade-off 를 분석한 뒤 따로 정한다.
 
@@ -120,6 +125,17 @@ URL userinfo(`scheme://user:pass@host`) 패턴과 쿼리의 bare `token=` 은 �
 
 3단계를 조건부 UPDATE 로 하고 행이 바뀐 호출만 알리는 근거는 [만료 스캐너와 알림](CLE-INT-STATUS-SCAN.md#mcp-도구-호출의-인증-실패도-조치-필요-알림을-보낸다) 에 있다. 동시에 실패한 두 호출이 알림을 두 번 보내지 않게 하려는 것이다. 다른 사유의 `error` 도 `auth_failed` 로 바꾸는 근거도 같은 절에 있다.
 
+### SOP 도구 실행기는 연결과 목록 조회의 인증 실패로도 상태를 바꾼다
+
+결정일: 2026-12-26
+
+NERV Task `CLE-T-BR5WZN` 에서 정했다.
+
+- AI 에이전트 노드는 연결하지 못한 서버를 빼고 실행을 이어 간다. 그 실패는 `mcpDiagnostics.errors` 에만 남고 상태는 `tools/call` 이 실패할 때 바뀐다.
+- SOP 도구 실행기는 호출마다 새로 연결한다. 자격 증명이 거절되면 대개 연결에서 끝나고 `tools/call` 까지 가지 못한다. `tools/call` 만 보면 통합이 연결됨으로 남고 조치 필요 알림도 나가지 않는다.
+- 편집기의 도구 목록 조회는 연결 테스트처럼 확인하려고 부르는 것이라 상태를 바꾸지 않는다.
+- 기각: AI 에이전트 노드도 같은 규칙으로 바꾸는 안. 그 노드의 동작은 이 Task 에서 바꾸지 않는다.
+
 ### `last_error` 는 모든 `tools/call` 실패를 남긴다
 
 결정일: 2026-11-14
@@ -128,6 +144,7 @@ URL userinfo(`scheme://user:pass@host`) 패턴과 쿼리의 bare `token=` 은 �
 
 - **기각한 안**: 구현을 옛 서술에 맞춰 상태 전이를 일으킨 에러만 남기는 안. 기존 동작을 바꾸는 일이라 이번 Task 범위 밖이다.
 - **가림과 자르기는 활동 로그와 같다**: MCP 도구 프로바이더(`mcp-tool-provider.ts`)가 `sanitizeMcpErrorMessage`(공용 `SECRET_LEAK_PATTERNS`)로 가린 message 를 `logUsage` 에 넘긴다. `logUsage` 는 그 message 를 `clampMessage` 로 `MCP_ERROR_MESSAGE_MAX_LEN`(2048자)에서 자른다. 그래서 [활동 로그](#활동-로그) `error` 행에 적은 가림과 2KB 자르기가 `last_error` 에도 똑같이 적용된다.
+- **SOP 도구 실행기는 부르기 전의 실패도 남긴다(2026-12-26)**: 호출마다 새로 연결하므로 연결 · 목록 조회의 실패가 그 호출의 실패다. `logUsage` 를 함께 쓰므로 활동 로그에 남은 실패가 `last_error` 에도 남는다.
 
 ### 크기 상한 서술을 구현에 맞췄다
 

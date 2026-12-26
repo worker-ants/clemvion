@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-CALL-DEDUP"
 title: "SOP 도구 실행기 — 중복 실행 방지"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL-CALL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL", "CLE-SOP-TOOL-CALL"]
 area: "CLE-SOP"
-content_hash: "ead4e853cf1f7733099edc750fc95891b46dde84c8749fcd711d6f7e36197d1e"
+content_hash: "ad07c477450ec7b0d613f8b6f244be4d478623fc769199cbd563f738dd2549b2"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "2f31dc6a0de7a9346e12b5b909e9980ffa848b313a2da23fccd020973be8d946"
-etag: "sha256-a0f43960606036bc612d848e8d8eb0e3572815dd50cd158b611d266fec043d7a"
+mirror_sha256: "31891680824972fb192625a71c3e51bde447936a5069eed24a07506bdf834bb0"
+etag: "sha256-bd54cb94dbe0aadc505507aa44d62f69c014446a34ed9e56d1f842ddbf3cc278"
 ---
 ## 개요
 
@@ -30,7 +30,7 @@ etag: "sha256-a0f43960606036bc612d848e8d8eb0e3572815dd50cd158b611d266fec043d7a"
 | 대상 잠금 | 다른 action 이 같은 대상을 겹쳐 바꾸는 것 | 실행기. 아래 「대상 잠금」 |
 | 결과 확인 조회 | 결과를 모르는 쓰기를 성공으로도 실패로도 단정하는 것 | runner. action 의 `outcomeCheck` |
 
-HTTP 바인딩은 쓰기 요청에 실행 키로 만든 `Idempotency-Key` 를 싣는다([HTTP 바인딩](CLE-SOP-TOOL-SERVICE-HTTP.md#http-바인딩)). 웹훅 바인딩도 같은 헤더를 싣고 이메일 바인딩은 실행 키로 만든 `Message-ID` 를 싣는다([이메일 · 웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md)). 상대 서버가 이 값을 지키면 한 겹이 더 생긴다. 실행기의 규칙은 이 값이 무시된다고 보고 정한다.
+HTTP 바인딩은 쓰기 요청에 실행 키로 만든 `Idempotency-Key` 를 싣는다([HTTP 바인딩](CLE-SOP-TOOL-SERVICE-HTTP.md#http-바인딩)). 웹훅 바인딩도 같은 헤더를 싣고 이메일 바인딩은 실행 키로 만든 `Message-ID` 를 싣는다([이메일 · 웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md)). MCP 바인딩은 아무것도 싣지 않는다([멱등 키를 싣지 않는다](CLE-SOP-TOOL-SERVICE-MCP.md#멱등-키를-싣지-않는다)). 상대 서버가 이 값을 지키면 한 겹이 더 생긴다. 실행기의 규칙은 이 값이 무시된다고 보고 정한다.
 
 Cafe24 클레임 생성 operation 에는 서비스 규칙이 한 겹 더 있다. 주 호출 전에 품목 상태를 보고 이미 접수된 품목이면 보내지 않는다([클레임 상태 확인](CLE-SOP-TOOL-SERVICE.md#클레임-상태-확인)). 다른 경로로 먼저 접수된 클레임도 이 확인으로 거른다. 확인과 주 호출 사이에 다른 경로로 들어온 접수는 막지 못한다.
 
@@ -42,7 +42,7 @@ Cafe24 클레임 생성 operation 에는 서비스 규칙이 한 겹 더 있다.
 | 대상 키(`targetKey`) | 다른 action 이 같은 대상을 동시에 바꾸는 것. 같은 주문의 반품을 두 요청 건이 함께 접수하는 경우다 | runner. action 의 `idempotencyKey` 가 가리키는 필요 값을 그 순서대로 넣는다([실행](CLE-SOP-BOOK-SCHEMA.md#실행-action)) |
 
 - 실행 키 네 값(`executionId` · `nodeId` · `caseId` · `pendingActionId`)을 이은 문자열을 기록의 키로 쓴다.
-- 잠금 키는 연결의 통합 ID, operation, 대상 키 값을 이어 만든다. 같은 값이어도 연결이나 operation 이 다르면 다른 대상이다. HTTP 의 operation 은 메서드와 경로 템플릿이고 이메일 · 웹훅의 operation 은 `send` 다.
+- 잠금 키는 연결의 통합 ID, operation, 대상 키 값을 이어 만든다. 같은 값이어도 연결이나 operation 이 다르면 다른 대상이다. HTTP 의 operation 은 메서드와 경로 템플릿이고 이메일 · 웹훅의 operation 은 `send`, MCP 의 operation 은 도구 이름이다.
 
 ### 보내기 전
 
@@ -76,9 +76,9 @@ Cafe24 클레임 생성 operation 에는 서비스 규칙이 한 겹 더 있다.
 
 - 끝맺는 기록을 쓰지 못하면 서버 에러 로그를 남기고 결과는 그대로 돌려준다. 기록은 `started` 로 남고 같은 실행 키로 다시 부르면 `unknown_outcome` 이다.
 - 실패 결과에는 기록을 끝맺은 상태를 싣지 않는다. runner 는 분류로만 반응한다.
-- `not_executed` 는 상대가 주 호출을 처리하지 않았다고 판단한 기록이다. 세 경우가 여기에 든다. 주 호출을 보내지 않은 경우, 실행 층이 요청을 보내지 않았다고 알린 실패(`requestSent: false`), 상대가 4xx · 429 나 메일 서버의 거절(`refused`)로 답한 실패다. 판단 기준은 [에러 분류](CLE-SOP-TOOL-OWNER-ERROR.md#분류-기준)에 있다.
+- `not_executed` 는 상대가 주 호출을 처리하지 않았다고 판단한 기록이다. 세 경우가 여기에 든다. 주 호출을 보내지 않은 경우, 실행 층이 요청을 보내지 않았다고 알린 실패(`requestSent: false`), 상대가 4xx · 429 나 거절(`refused`)로 답한 실패다. 판단 기준은 [에러 분류](CLE-SOP-TOOL-OWNER-ERROR.md#분류-기준)에 있다.
 - Cafe24 쓰기는 429 재전송을 끄고 보내므로 처음 받은 429 로 `not_executed` 가 된다([Cafe24 쓰기의 429](CLE-SOP-TOOL-CALL.md#cafe24-쓰기의-429)).
-- 요청을 보낸 뒤 상태 코드 없이 끝난 실패와 5xx 는 `unknown_outcome` 이라서 `unknown` 이다.
+- 요청을 보낸 뒤 상태 코드도 `refused` 도 없이 끝난 실패와 5xx 는 `unknown_outcome` 이라서 `unknown` 이다. MCP 쓰기의 `isError` 도 여기에 든다.
 
 ### 결과를 모르는 호출
 

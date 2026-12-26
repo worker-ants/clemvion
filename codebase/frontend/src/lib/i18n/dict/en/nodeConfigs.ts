@@ -649,6 +649,7 @@ export const nodeConfigs: Dict["nodeConfigs"] = {
       makeshop: "MakeShop connection",
       email: "Email connection",
       webhook: "Webhook connection",
+      mcp: "MCP connection",
       httpHint: "Only HTTP integrations with a base URL are listed",
     },
     models: {

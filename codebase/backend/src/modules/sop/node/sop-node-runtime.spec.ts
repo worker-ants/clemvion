@@ -21,6 +21,7 @@ const HTTP_ID = '22222222-2222-4222-8222-222222222222';
 const CAFE24_ID = '33333333-3333-4333-8333-333333333333';
 const EMAIL_ID = '44444444-4444-4444-8444-444444444444';
 const WEBHOOK_ID = '55555555-5555-4555-8555-555555555555';
+const MCP_ID = '66666666-6666-4666-8666-666666666666';
 
 interface Setup {
   runtime: SopNodeRuntime;
@@ -233,19 +234,20 @@ describe('SopNodeRuntime.check', () => {
     });
   });
 
-  it('이메일 · 웹훅 연결도 턴 맥락에 넘기고 기준 URL 을 찾지 않는다', async () => {
+  it('이메일 · 웹훅 · MCP 연결도 턴 맥락에 넘기고 기준 URL 을 찾지 않는다', async () => {
     const s = setup({
-      services: ['email', 'webhook'],
+      services: ['email', 'webhook', 'mcp'],
       rows: [
         { id: EMAIL_ID, serviceType: 'email' },
         { id: WEBHOOK_ID, serviceType: 'webhook' },
+        { id: MCP_ID, serviceType: 'mcp' },
       ],
     });
     await expect(
       s.runtime.check({
         workspaceId: WS,
         procedureBookId: BOOK,
-        connections: { email: EMAIL_ID, webhook: WEBHOOK_ID },
+        connections: { email: EMAIL_ID, webhook: WEBHOOK_ID, mcp: MCP_ID },
       }),
     ).resolves.toEqual({
       ok: true,
@@ -253,6 +255,7 @@ describe('SopNodeRuntime.check', () => {
       connections: {
         email: { integrationId: EMAIL_ID, fromExpression: false },
         webhook: { integrationId: WEBHOOK_ID, fromExpression: false },
+        mcp: { integrationId: MCP_ID, fromExpression: false },
       },
     });
     // 자격 증명은 HTTP 연결의 기준 URL 을 볼 때만 읽는다.
@@ -262,6 +265,7 @@ describe('SopNodeRuntime.check', () => {
   it.each([
     ['email', EMAIL_ID, 'webhook'],
     ['webhook', WEBHOOK_ID, 'http'],
+    ['mcp', MCP_ID, 'webhook'],
   ] as const)(
     '%s 칸에 다른 유형의 통합을 고르면 type_mismatch 다',
     async (service, id, serviceType) => {

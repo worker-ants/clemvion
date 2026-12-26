@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT"
 title: "SOP 에이전트 노드 — 출력과 절차 추적"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "f3a6c8261328746c0c366ca687df2f19afb688e5ae483ae50a40ceffd342e1d3"
-read_as: "approved"
-task: null
+content_hash: "425039679ae88d313a0a27a453f284fddd63f0f7afff020be73ac5a818a210d2"
+read_as: "approved_fallback"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "5e50609043834008b04e3e56bdc137c584d4b385426d3674b39bfae8936eac39"
-etag: "sha256-694360fc274a8ee5360e13d7e728e397495907dc4191864a4c8dadbd8c5ba794"
+mirror_sha256: "3a34521f0c9f9c336f8852762b3ae4edaeda99d179d7ec4c56fa6eefbb0d3cb5"
+etag: "sha256-2e2a4b4415fdf1103f1c0cde42ce95b4676e91e453699aef0546252c26d45ded"
 ---
 ## 개요
 
@@ -53,7 +53,7 @@ etag: "sha256-694360fc274a8ee5360e13d7e728e397495907dc4191864a4c8dadbd8c5ba794"
 | --- | --- | --- |
 | `config.procedureBookId` | string | 절차집 ID |
 | `config.procedureBookName?` | string | 설정하지 않으면 캔버스 요약이 절차집 ID 를 보인다 |
-| `config.connections?` | object | 서비스 유형마다 고른 통합 ID(`http` · `cafe24` · `makeshop`). 설정하지 않으면 연결이 없는 것과 같다 |
+| `config.connections?` | object | 서비스 유형마다 고른 통합 ID(`http` · `cafe24` · `makeshop` · `email` · `webhook` · `mcp`). 설정하지 않으면 연결이 없는 것과 같다 |
 | `config.llmConfigId` | string | 판단용 모델 설정 |
 | `config.model?` | string | 설정하지 않으면 모델 설정의 기본 모델과 같다 |
 | `config.replyLlmConfigId?` | string | 설정하지 않으면 판단용 설정과 같다 |

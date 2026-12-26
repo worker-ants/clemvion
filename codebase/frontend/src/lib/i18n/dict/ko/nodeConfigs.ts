@@ -646,6 +646,7 @@ export const nodeConfigs = {
       makeshop: "MakeShop 연결",
       email: "이메일 연결",
       webhook: "웹훅 연결",
+      mcp: "MCP 연결",
       httpHint: "기준 URL 이 있는 HTTP 통합만 보여요",
     },
     models: {

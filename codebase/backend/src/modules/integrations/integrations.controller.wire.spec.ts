@@ -15,13 +15,18 @@ import { WorkspacesService } from '../workspaces/workspaces.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { IntegrationCacheBus } from '../../common/redis/integration-cache-bus.service';
 import { McpTestConnectionService } from '../mcp/mcp-test-connection.service';
+import { McpToolListService } from '../mcp/mcp-tool-list.service';
 import { McpAuthError, McpClientService } from '../mcp/mcp-client.service';
+import { GlobalExceptionFilter } from '../../common/filters/http-exception.filter';
 import { TransformInterceptor } from '../../common/interceptors/transform.interceptor';
 import {
   assertMatchesContract,
   contractForDto,
 } from '../../shared/testing/response-contract';
-import { TestConnectionResultDto } from './dto/responses/integration-response.dto';
+import {
+  McpToolListDto,
+  TestConnectionResultDto,
+} from './dto/responses/integration-response.dto';
 
 /**
  * `POST /integrations/:id/test` — **와이어에 실제로 실리는 것**을 본다. 자매
@@ -93,6 +98,7 @@ describe('POST /integrations/:id/test — 와이어 계약 (HTTP)', () => {
       providers: [
         IntegrationsService,
         McpTestConnectionService,
+        McpToolListService,
         { provide: McpClientService, useValue: { connect } },
         {
           provide: getRepositoryToken(Integration),
@@ -118,6 +124,7 @@ describe('POST /integrations/:id/test — 와이어 계약 (HTTP)', () => {
     });
     // 봉투(`{ data }`)는 이 인터셉터가 만든다 — 붙이지 않으면 클라이언트가 실제로 읽는 자리를 보지 못한다.
     app.useGlobalInterceptors(new TransformInterceptor());
+    app.useGlobalFilters(new GlobalExceptionFilter());
     await app.init();
   });
 
@@ -189,6 +196,79 @@ describe('POST /integrations/:id/test — 와이어 계약 (HTTP)', () => {
       success: false,
       code: 'MCP_AUTH_FAILED',
       message: 'MCP server rejected the credentials (401).',
+    });
+  });
+
+  /**
+   * `GET /integrations/:id/mcp-tools`. 목록 서비스까지 진짜이고 mock 은 MCP 세션뿐이다. 도구 필드의 이름은 실제 생산자가
+   * 싣는 것을 본다.
+   */
+  describe('GET /integrations/:id/mcp-tools', () => {
+    const get = () =>
+      request(app.getHttpServer())
+        .get(`/integrations/${INTEGRATION_UUID}/mcp-tools`)
+        .set('X-Workspace-Id', WORKSPACE_UUID);
+    const listing = (listToolsPage: jest.Mock) => ({
+      listToolsPage,
+      close: jest.fn().mockResolvedValue(undefined),
+    });
+
+    it('도구 목록이 선언대로 실린다', async () => {
+      const inputSchema = { type: 'object', properties: { id: {} } };
+      connect.mockResolvedValue(
+        listing(
+          jest.fn().mockResolvedValue({
+            tools: [
+              {
+                name: 'find',
+                title: '찾기',
+                description: '찾는다',
+                inputSchema,
+                outputSchema: { type: 'object' },
+                _meta: { host: 'db-7' },
+              },
+              { name: 'bare', inputSchema },
+            ],
+          }),
+        ),
+      );
+      const res = await get();
+      expect(res.status).toBe(200);
+      expect(res.body.data).toStrictEqual({
+        items: [
+          { name: 'find', title: '찾기', description: '찾는다', inputSchema },
+          { name: 'bare', inputSchema },
+        ],
+        truncated: false,
+      });
+      assertMatchesContract(
+        res.body.data,
+        await contractForDto(McpToolListDto),
+      );
+    });
+
+    it('저장한 자격 증명을 서버가 거절하면 400 봉투다', async () => {
+      connect.mockRejectedValue(new McpAuthError('rejected'));
+      const res = await get();
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatchObject({
+        code: 'MCP_AUTH_FAILED',
+        message: 'rejected',
+      });
+    });
+
+    it('서버 쪽 실패는 502 봉투이고 서버 글과 주소를 싣지 않는다', async () => {
+      connect.mockResolvedValue(
+        listing(jest.fn().mockRejectedValue(new Error('db-7 refused'))),
+      );
+      const res = await get();
+      expect(res.status).toBe(502);
+      // 5xx 의 문구는 전역 필터가 공통 문구로 바꾼다. 화면은 `code` 로 안내 문구를 고른다.
+      expect(res.body.error).toMatchObject({
+        code: 'MCP_LIST_FAILED',
+        message: 'An unexpected error occurred. Please try again later.',
+      });
+      expect(JSON.stringify(res.body)).not.toMatch(/db-7|mcp\.example\.com/);
     });
   });
 });

@@ -74,6 +74,18 @@ export function checkValueExpressions(
   });
 }
 
+/** 값 식이 가리키는 계약 입력. `$input` 이 아니거나 없는 필드면 `undefined` 다. */
+export function inputSpecOf(
+  t: ToolCheck,
+  value: BindingParamValue,
+): ToolCheck['tool']['input'][string] | undefined {
+  if (typeof value !== 'string' || !value.startsWith(INPUT_EXPRESSION_PREFIX)) {
+    return undefined;
+  }
+  const field = value.slice(INPUT_EXPRESSION_PREFIX.length);
+  return Object.hasOwn(t.tool.input, field) ? t.tool.input[field] : undefined;
+}
+
 /** 부수효과 판정(「부수효과 판정」). 읽기 계약은 부수효과가 없는 호출에, 상태를 바꾸는 계약은 있는 호출에 묶는다. */
 export function checkEffect(
   t: ToolCheck,

@@ -3,6 +3,7 @@ import {
   checkEffect,
   checkOutputMapping,
   checkValueExpressions,
+  inputSpecOf,
 } from './procedure-book-check-binding-common';
 import {
   type EmailBinding,
@@ -98,16 +99,4 @@ function checkRecipient(
   if (!isEmailRecipient(address)) {
     t.issues.error('binding-email-recipient:format', t.at, { address }, at);
   }
-}
-
-/** 값 식이 가리키는 계약 입력. `$input` 이 아니거나 없는 필드면 `undefined` 다. */
-function inputSpecOf(
-  t: ToolCheck,
-  value: ValueExpression,
-): ToolCheck['tool']['input'][string] | undefined {
-  if (typeof value !== 'string' || !value.startsWith(INPUT_EXPRESSION_PREFIX)) {
-    return undefined;
-  }
-  const field = value.slice(INPUT_EXPRESSION_PREFIX.length);
-  return Object.hasOwn(t.tool.input, field) ? t.tool.input[field] : undefined;
 }

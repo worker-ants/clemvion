@@ -11,6 +11,12 @@ import {
   ServerCapabilities,
   ServerInfo,
 } from './mcp-client.service';
+import { MCP_LIST_TIMEOUT_MS } from './mcp-limits';
+import {
+  GENERIC_CONNECT_FAILURE_MESSAGE,
+  GENERIC_LIST_FAILURE_MESSAGE,
+  GENERIC_TIMEOUT_MESSAGE,
+} from './mcp-reach-failure';
 
 /**
  * Result returned to the integrations preview-test endpoint when the user
@@ -48,18 +54,6 @@ export type McpFailureCode =
   | 'MCP_CONNECT_FAILED'
   | 'MCP_LIST_FAILED'
   | 'MCP_TIMEOUT';
-
-/** Generic message body for a connect/list deadline (spec §4.4 / §8.2). */
-const GENERIC_TIMEOUT_MESSAGE =
-  'The MCP server did not respond within the allotted time. Verify the URL is reachable and the server is healthy.';
-
-/** Generic message bodies — keeps internal IPs / paths out of API responses. */
-const GENERIC_CONNECT_FAILURE_MESSAGE =
-  'Failed to connect to the MCP server. Verify the URL is reachable and the credentials are correct.';
-const GENERIC_LIST_FAILURE_MESSAGE =
-  'Connected to the MCP server but failed to list tools.';
-
-const LIST_TIMEOUT_MS = Number(process.env.MCP_LIST_TIMEOUT_MS) || 10_000;
 
 /**
  * Performs a one-shot connect → optional tools/list probe against an MCP
@@ -99,7 +93,7 @@ export class McpTestConnectionService {
         try {
           const list = await withTimeout(
             session.listTools(),
-            LIST_TIMEOUT_MS,
+            MCP_LIST_TIMEOUT_MS,
             'tools/list',
           );
           toolCount = list.tools.length;

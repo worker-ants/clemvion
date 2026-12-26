@@ -213,7 +213,7 @@ const procedureSchema = z.strictObject({
 /** 값 식 하나. `$input.<필드>` · `$principal.userId` · `$$…` · 그 밖의 리터럴. 뜻은 승인 검증이 본다. */
 export type ValueExpression = string | number | boolean;
 
-/** Cafe24 · MakeShop 입력과 HTTP · 웹훅 본문의 값. 배열 · 객체 입력은 잎이 값 식인 JSON 값이다. */
+/** Cafe24 · MakeShop 입력, HTTP · 웹훅 본문, MCP 도구 인자의 값. 배열 · 객체 입력은 잎이 값 식인 JSON 값이다. */
 export type BindingParamValue =
   ValueExpression | BindingParamValue[] | { [key: string]: BindingParamValue };
 
@@ -299,6 +299,9 @@ const httpBindingSchema = z.strictObject({
   ...commonBindingShape,
 });
 
+/** MCP 도구 이름의 최대 길이 */
+const MAX_MCP_TOOL_NAME_LENGTH = 200;
+
 /** 메일 한 통에 적는 받는 주소의 최대 개수 */
 const MAX_EMAIL_RECIPIENTS = 10;
 
@@ -323,6 +326,19 @@ const webhookBindingSchema = z.strictObject({
   ...commonBindingShape,
 });
 
+/**
+ * MCP 서버의 도구 하나. 서버 주소와 자격 증명은 연결에서 온다. `inputSchema` 는 편집기가 서버에서 가져온 도구 입력 규격의
+ * 사본이다. 사본이 있는지, 객체 규격인지, 크기가 한도 안인지는 승인 검증이 본다.
+ */
+const mcpBindingSchema = z.strictObject({
+  service: z.literal('mcp'),
+  operation: z.string().min(1).max(MAX_MCP_TOOL_NAME_LENGTH),
+  params: z.record(z.string(), bindingParamValueSchema).optional(),
+  inputSchema: z.record(z.string(), z.json()).optional(),
+  responseExample: z.json().optional(),
+  ...commonBindingShape,
+});
+
 /** 서비스 유형의 목록은 `../sop-connections` 의 `SOP_CONNECTION_SERVICES` 와 같아야 한다(`sop-connections.spec.ts`). */
 export const bindingSchema = z.discriminatedUnion('service', [
   cafe24BindingSchema,
@@ -330,6 +346,7 @@ export const bindingSchema = z.discriminatedUnion('service', [
   httpBindingSchema,
   emailBindingSchema,
   webhookBindingSchema,
+  mcpBindingSchema,
 ]);
 
 // ── 도구 계약 · 안내 문서 ──

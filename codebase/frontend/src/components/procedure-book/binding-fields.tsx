@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
+import { Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { ProcedureBookCheckIssue } from "@/lib/api/procedure-books";
@@ -254,14 +256,14 @@ export function ValueExpressionInput({
 }
 
 /** 입력 매핑 행의 라벨. 필드 이름과 필수 · 경로 입력 · 모르는 입력 표시다. */
-function MappingLabel({ row }: { row: MappingRow }) {
+function MappingLabel({ row, unknownLabel }: { row: MappingRow; unknownLabel?: string }) {
   const t = useT();
   return (
     <span className="flex flex-wrap items-center gap-1">
       <span className="font-mono text-[hsl(var(--foreground))]">{row.name}</span>
       {row.required && <Badge variant="warning">{t("procedureBooks.binding.required")}</Badge>}
       {row.pathInput && <Badge variant="outline">{t("procedureBooks.binding.pathInput")}</Badge>}
-      {!row.known && <Badge variant="destructive">{t("procedureBooks.binding.unknownField")}</Badge>}
+      {!row.known && <Badge variant="destructive">{unknownLabel ?? t("procedureBooks.binding.unknownField")}</Badge>}
       {row.type && <span className="font-mono text-[10px]">{row.type}</span>}
     </span>
   );
@@ -277,6 +279,7 @@ export function ParamMappingRows({
   inputFields,
   allowPrincipal,
   allowLiteral = true,
+  unknownLabel,
   issues,
   onChange,
 }: {
@@ -285,6 +288,8 @@ export function ParamMappingRows({
   inputFields: readonly string[];
   allowPrincipal: boolean;
   allowLiteral?: boolean;
+  /** 모르는 입력에 붙일 글. 주지 않으면 operation 에 없는 입력이라고 적는다. */
+  unknownLabel?: string;
   issues: readonly ProcedureBookCheckIssue[] | undefined;
   onChange: (name: string, value: unknown) => void;
 }) {
@@ -298,7 +303,7 @@ export function ParamMappingRows({
           return (
             <JsonField
               key={row.name}
-              label={<MappingLabel row={row} />}
+              label={<MappingLabel row={row} unknownLabel={unknownLabel} />}
               path={path}
               value={row.value}
               onChange={(next) => onChange(row.name, next)}
@@ -308,7 +313,7 @@ export function ParamMappingRows({
           );
         }
         return (
-          <FieldRow key={row.name} label={<MappingLabel row={row} />} path={path} hint={row.description} notes={notes}>
+          <FieldRow key={row.name} label={<MappingLabel row={row} unknownLabel={unknownLabel} />} path={path} hint={row.description} notes={notes}>
             {(id, describedBy) => (
               <ValueExpressionInput
                 id={id}
@@ -330,6 +335,48 @@ export function ParamMappingRows({
   );
 }
 
+/** 이름을 적어 입력 매핑 행을 더하는 칸(HTTP 쿼리 · MCP 인자). 이미 있는 이름은 더하지 않는다. */
+export function AddNameField({
+  label,
+  buttonLabel,
+  taken,
+  onAdd,
+}: {
+  label: string;
+  buttonLabel: string;
+  taken: readonly string[];
+  onAdd: (name: string) => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const name = draft.trim();
+  const add = () => {
+    if (!name || taken.includes(name)) return;
+    onAdd(name);
+    setDraft("");
+  };
+  return (
+    <div className="flex items-center gap-1.5 px-1">
+      <Input
+        aria-label={label}
+        placeholder={label}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            add();
+          }
+        }}
+        className="h-8 w-48 font-mono text-xs"
+      />
+      <Button type="button" variant="outline" size="sm" onClick={add} disabled={name === ""}>
+        <Plus className="h-3.5 w-3.5" aria-hidden />
+        {buttonLabel}
+      </Button>
+    </div>
+  );
+}
+
 /**
  * 응답 경로 칸. 후보(응답 필드 목록 · 응답 예시의 경로)에서 고르거나 직접 쓴다. 후보에 없는 경로는 「확인 안 된
  * 경로」로 표시한다. 후보가 없는 operation(1단계 MakeShop)은 적힌 경로가 모두 이 표시를 받는다.
@@ -341,6 +388,7 @@ export function ResponsePathField({
   candidates,
   issues,
   onChange,
+  disabled,
   extra,
 }: {
   label: ReactNode;
@@ -349,6 +397,7 @@ export function ResponsePathField({
   candidates: readonly string[];
   issues: readonly ProcedureBookCheckIssue[] | undefined;
   onChange: (value: string) => void;
+  disabled?: boolean;
   extra?: ReactNode;
 }) {
   const t = useT();
@@ -378,6 +427,7 @@ export function ResponsePathField({
             aria-describedby={describedBy}
             list={candidates.length > 0 ? listId : undefined}
             value={text}
+            disabled={disabled}
             onChange={(event) => onChange(event.target.value)}
             className="h-9 max-w-md font-mono text-xs"
           />

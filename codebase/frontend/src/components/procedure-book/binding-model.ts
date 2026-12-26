@@ -14,16 +14,17 @@ import { isRecord } from "./definition-model";
  */
 
 /** 고를 수 있는 서비스 유형. 백엔드의 `SOP_CONNECTION_SERVICES` 와 같아야 한다(백엔드 `sop-connections.spec.ts` 가 대조한다). */
-export const BINDING_SERVICES = ["cafe24", "makeshop", "http", "email", "webhook"] as const;
+export const BINDING_SERVICES = ["cafe24", "makeshop", "http", "email", "webhook", "mcp"] as const;
 export type BindingService = (typeof BINDING_SERVICES)[number];
 
 /** 서비스마다 요청을 적는 칸의 종류. 서비스를 더하면 여기에 빠졌다는 타입 오류가 난다. */
-export const REQUEST_FORMS: Record<BindingService, "operation" | "http" | "email" | "webhook"> = {
+export const REQUEST_FORMS: Record<BindingService, "operation" | "http" | "email" | "webhook" | "mcp"> = {
   cafe24: "operation",
   makeshop: "operation",
   http: "http",
   email: "email",
   webhook: "webhook",
+  mcp: "mcp",
 };
 
 /** 부르면 늘 밖으로 보내는 서비스. 상태를 바꾸는 계약에서만 고른다. */
@@ -138,7 +139,7 @@ export interface MappingRow {
   pathInput: boolean;
   /** 배열 · 객체 종류라 JSON 값으로 적는다(「배열 · 객체 입력」). */
   structured: boolean;
-  /** operation 입력 필드에 있는 이름이다. */
+  /** operation 입력 필드에 있거나 MCP 도구가 받을 수 있는 이름이다. */
   known: boolean;
   mapped: boolean;
   value: unknown;
@@ -150,7 +151,7 @@ export function plainRecord(value: unknown): Record<string, unknown> {
 }
 
 /** `params` 에는 있지만 알려진 이름에는 없는 키의 행. 지우지 않고 모르는 행으로 남긴다. */
-function unknownRow(key: string, value: unknown): MappingRow {
+export function unknownRow(key: string, value: unknown): MappingRow {
   return { name: key, required: false, pathInput: false, structured: isStructuredValue(value), known: false, mapped: true, value };
 }
 
@@ -470,11 +471,12 @@ export function contractFieldNames(value: unknown): string[] {
   return isRecord(value) ? Object.keys(value) : [];
 }
 
-/** 응답 경로를 뽑을 예시. HTTP · 웹훅은 적힌 응답 예시이고 이메일은 정해진 결과 모양이다. operation 바인딩에는 없다. */
+/** 응답 경로를 뽑을 예시. HTTP · 웹훅 · MCP 는 적힌 응답 예시이고 이메일은 정해진 결과 모양이다. operation 바인딩에는 없다. */
 function pathExample(binding: Binding): { example: unknown } | undefined {
   switch (binding.service) {
     case "http":
     case "webhook":
+    case "mcp":
       return { example: binding.responseExample };
     case "email":
       return { example: EMAIL_RESULT };
@@ -483,7 +485,7 @@ function pathExample(binding: Binding): { example: unknown } | undefined {
   }
 }
 
-/** 응답 경로 후보. Cafe24 는 응답 필드 목록, HTTP · 웹훅 · 이메일은 예시에서 뽑고 MakeShop 은 1단계에 없다. */
+/** 응답 경로 후보. Cafe24 는 응답 필드 목록, HTTP · 웹훅 · MCP · 이메일은 예시에서 뽑고 MakeShop 은 1단계에 없다. */
 export function pathCandidates(binding: Binding, operation: BindingOperation | undefined) {
   const rowsPathValue = plainRecord(binding.rows).path;
   const rowsPath = typeof rowsPathValue === "string" ? rowsPathValue : "";

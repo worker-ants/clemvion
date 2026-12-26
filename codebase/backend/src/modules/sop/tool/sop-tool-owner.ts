@@ -138,7 +138,7 @@ export type SopBindingConflict =
  *   넘겨 429 에 다시 보내지 않는다(REQ-SOPTOOL-046). 클레임 생성 operation 여섯은 실행기가 주 호출 전에 품목 상태를
  *   확인한다(REQ-SOPTOOL-047, `sop-tool-claim-state`).
  * - 이메일 · 웹훅 바인딩은 늘 밖으로 보내므로 읽기 계약을 막는다(`message-read`).
- * - HTTP 바인딩에는 서비스 줄이 없다.
+ * - HTTP · MCP 바인딩에는 서비스 줄이 없다.
  *
  * @param operationWrite 실행 층 `describe` 의 `effect` 가 쓰기인가. 읽기 계약을 쓰기 operation 에 묶어도 실행 층은
  *   쓰기로 보낸다(MakeShop 은 429 에 다시 보낸다). 그래서 계약 `type` 과 함께 본다.
@@ -152,6 +152,7 @@ export function findServiceConflict(
   switch (binding.service) {
     case 'http':
     case 'cafe24':
+    case 'mcp':
       return null;
     case 'makeshop': {
       const ownerUse =

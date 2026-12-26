@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-IFACE"
 title: "SOP 도구 실행기 — 호출 인터페이스"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "eceab0ac8077649bf61ae9c4cd7a98f30cc0f606710e97150239580a414c1b76"
+content_hash: "e060058fcf6dc213e0061dcd11211f16b4486f1b8fe3ef31380572c7c3333fbd"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "59127f0b6127272c371a34ef30002535f8446bd7d38d5d9ef4d63f06f8955b0a"
-etag: "sha256-5c9e0183f37fc1431787184261401a32e85db03f04a2ab04780dc9b6ab30cd0e"
+mirror_sha256: "1d3ed3bd446b132bdf8bc1460f51d37010c552fa9df370a49dec89ce90cdba92"
+etag: "sha256-b1380856fb17da30261acbcf34bf60c74c0bb0053cc3b952e79e65ad4d93437e"
 ---
 ## 개요
 
@@ -31,7 +31,7 @@ interface SopToolCall {
   contractId: string;
   args: Record<string, { value: unknown; source: SopValueSource; readFromResponse?: true }>;
   principal: { userId: string; source: { service: 'cafe24'; mallId: string } | null } | null;
-  connections: Partial<Record<'http' | 'cafe24' | 'makeshop' | 'email' | 'webhook',
+  connections: Partial<Record<'http' | 'cafe24' | 'makeshop' | 'email' | 'webhook' | 'mcp',
     { integrationId: string; fromExpression: boolean; mallId?: string }>>;
   dryRun: boolean;
   signal: AbortSignal;
@@ -100,9 +100,10 @@ interface SopToolFailure { ok: false; errorClass: SopErrorClass; code: string; m
 | --- | --- |
 | `purpose` | `owner_check`(사전 조회) · `state_check`(클레임 상태 확인) · `main`(주 호출) |
 | `contractId` | 그 호출의 계약. 사전 조회면 조회 계약이고 상태 확인이면 그 확인을 부른 쓰기 계약이다(`operation` 은 `order_items_list`) |
-| `service` · `operation` | 서비스 유형과 operation ID. HTTP 는 메서드와 경로 템플릿이고 이메일 · 웹훅은 `send` 다 |
+| `service` · `operation` | 서비스 유형과 operation ID. HTTP 는 메서드와 경로 템플릿이고 이메일 · 웹훅은 `send`, MCP 는 도구 이름이다 |
 | `outcome` | `response`(응답을 받음) · `mocked`(모의 응답으로 대신함) · `failed`(실행 층 실패) |
-| `status` · `code` | 응답의 HTTP 상태 코드와 실행 층 실패 코드. 이메일에는 `status` 가 없다 |
+| `status` · `code` | 응답의 HTTP 상태 코드와 실행 층 실패 코드. 이메일과 MCP 의 성공에는 `status` 가 없다 |
+| `droppedContent` | MCP 응답에서 읽지 않은 content 의 종류와 개수(`{ image: 2 }`). 없으면 싣지 않는다([MCP 바인딩 「응답」](CLE-SOP-TOOL-SERVICE-MCP.md#응답)) |
 | `durationMs` | 실행 층 호출에 걸린 시간 |
 
 - 주 호출 전에 끝났거나 같은 실행 키의 성공 기록을 되돌려 준 실행기 호출에는 `main` 기록이 없다. 사전 조회나 상태 확인을 보냈으면 그 기록만 있다.

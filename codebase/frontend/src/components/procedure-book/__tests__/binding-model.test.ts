@@ -311,6 +311,9 @@ describe("바인딩 고치기", () => {
     expect(switchService(before, undefined, "read")).toBeUndefined();
     expect(switchService(undefined, "email", "create")).toEqual({ service: "email" });
     expect(switchService({ service: "http", method: "POST", path: "/a", responseExample: {} }, "webhook", "create")).toEqual({ service: "webhook" });
+    expect(
+      switchService({ service: "mcp", operation: "a", inputSchema: {}, params: { b: "" }, responseExample: {}, output: { 번호: "id" } }, "http", "read"),
+    ).toEqual({ service: "http", method: "GET", output: { 번호: "id" } });
   });
 
   it("operation 을 바꾸면 새 operation 에도 있는 입력 매핑만 남긴다", () => {
@@ -382,11 +385,11 @@ describe("expressionRows", () => {
   });
 });
 
-describe("이메일 · 웹훅 바인딩", () => {
+describe("이메일 · 웹훅 · MCP 바인딩", () => {
   it("읽기 계약에는 후보에 두지 않고 이미 적힌 서비스는 남긴다", () => {
-    expect(serviceChoices("create", undefined)).toEqual(["cafe24", "makeshop", "http", "email", "webhook"]);
-    expect(serviceChoices("read", undefined)).toEqual(["cafe24", "makeshop", "http"]);
-    expect(serviceChoices("read", "email")).toEqual(["cafe24", "makeshop", "http", "email"]);
+    expect(serviceChoices("create", undefined)).toEqual(["cafe24", "makeshop", "http", "email", "webhook", "mcp"]);
+    expect(serviceChoices("read", undefined)).toEqual(["cafe24", "makeshop", "http", "mcp"]);
+    expect(serviceChoices("read", "email")).toEqual(["cafe24", "makeshop", "http", "email", "mcp"]);
   });
 
   it("받는 주소는 한 칸도 없으면 빈 칸 하나를 보이고 칸마다 바꾸거나 뺀다", () => {
@@ -398,7 +401,7 @@ describe("이메일 · 웹훅 바인딩", () => {
     expect(setRecipient(["a@b.co", "c@d.co"], 0, undefined)).toEqual(["c@d.co"]);
   });
 
-  it("응답 경로 후보는 이메일이면 정해진 결과이고 웹훅이면 응답 예시다", () => {
+  it("응답 경로 후보는 이메일이면 정해진 결과이고 웹훅 · MCP 면 응답 예시다", () => {
     expect(pathCandidates({ service: "email" }, undefined).output).toEqual([
       "messageId",
       "accepted",
@@ -407,6 +410,7 @@ describe("이메일 · 웹훅 바인딩", () => {
       "rejected[0]",
     ]);
     expect(pathCandidates({ service: "webhook", responseExample: { id: "T-1" } }, undefined).output).toEqual(["id"]);
+    expect(pathCandidates({ service: "mcp", responseExample: { id: "T-1" } }, undefined).output).toEqual(["id"]);
   });
 });
 

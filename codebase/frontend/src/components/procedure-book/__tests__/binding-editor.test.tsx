@@ -347,10 +347,10 @@ describe("BindingEditor", () => {
 
   it("이메일 · 웹훅은 상태를 바꾸는 계약에서만 고른다", () => {
     const { unmount } = render(<Harness initial={{ ...NOTICE_TOOL, type: "read" }} />);
-    expect(serviceNames()).toEqual(["", "cafe24", "makeshop", "http"]);
+    expect(serviceNames()).toEqual(["", "cafe24", "makeshop", "http", "mcp"]);
     unmount();
     render(<Harness initial={NOTICE_TOOL} />);
-    expect(serviceNames()).toEqual(["", "cafe24", "makeshop", "http", "email", "webhook"]);
+    expect(serviceNames()).toEqual(["", "cafe24", "makeshop", "http", "email", "webhook", "mcp"]);
   });
 
   it("이메일은 받는 주소를 더하고 빼며 제목과 여러 줄 본문을 적는다", () => {

@@ -17,6 +17,7 @@ export const SOP_CONNECTION_SERVICES = [
   'makeshop',
   'email',
   'webhook',
+  'mcp',
 ] as const;
 export type SopConnectionService = (typeof SOP_CONNECTION_SERVICES)[number];
 

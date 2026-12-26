@@ -521,6 +521,39 @@ const BINDINGS: BookInput = {
         output: { status: 'accepted[0].status' },
       },
     },
+    {
+      ...readTool('p.arguments', {
+        input: { title: { ...string, optional: true } },
+        output: {},
+      }),
+      type: 'create',
+      binding: {
+        service: 'mcp',
+        operation: 'open_case',
+        params: { title: '$input.title', count: '$$many', level: 'low' },
+        inputSchema: {
+          type: 'object',
+          required: ['title'],
+          properties: {
+            title: { type: 'string' },
+            count: { type: ['integer', 'null'] },
+            level: { type: 'string', enum: ['normal', 'urgent'] },
+          },
+        },
+      },
+    },
+    ...(
+      [
+        ['p.noSchema', undefined],
+        ['p.listSchema', { type: 'array' }],
+        ['p.largeSchema', { type: 'object', description: 'x'.repeat(32_768) }],
+      ] as const
+    ).map(([id, inputSchema]) =>
+      readTool(id, {
+        output: {},
+        binding: { service: 'mcp', operation: 'find_case', inputSchema },
+      }),
+    ),
   ],
 };
 

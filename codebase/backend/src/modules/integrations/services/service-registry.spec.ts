@@ -1,3 +1,6 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
 import {
   findService,
   findVariant,
@@ -6,6 +9,46 @@ import {
   SERVICE_REGISTRY,
   validateCredentials,
 } from './service-registry';
+
+/**
+ * 마이그레이션이 마지막으로 정한 `integration.auth_type` 허용값. 실제 DB 의 제약은 `integration-connection-test.e2e-spec.ts` 가
+ * 본다. 여기서는 인증 방식을 더하고 마이그레이션을 빠뜨린 것을 DB 없이 찾는다.
+ */
+function authTypesAllowedByMigrations(): string[] {
+  const dir = join(__dirname, '../../../../migrations');
+  const versionOf = (file: string) => Number(/^V(\d+)__/.exec(file)?.[1]);
+  const definitions = readdirSync(dir)
+    .filter((file) => file.endsWith('.sql'))
+    .sort((a, b) => versionOf(a) - versionOf(b))
+    .flatMap((file) => {
+      // DOWN 절은 주석이라 되돌릴 때의 옛 목록이 섞이지 않게 뺀다.
+      const sql = readFileSync(join(dir, file), 'utf8').replace(/--.*$/gm, '');
+      return [
+        ...sql.matchAll(
+          /ADD CONSTRAINT integration_auth_type_check\s+CHECK \(auth_type IN \(([^)]*)\)/g,
+        ),
+      ].map(([, list]) => list);
+    });
+  return [...(definitions.at(-1) ?? '').matchAll(/'([^']+)'/g)].map(
+    ([, value]) => value,
+  );
+}
+
+describe('service-registry — integration.auth_type CHECK', () => {
+  it('저장할 수 있는 인증 방식은 모두 DB 제약에 있다', () => {
+    const allowed = authTypesAllowedByMigrations();
+    // 정규식이 아무것도 못 찾으면 아래 비교가 뜻을 잃는다.
+    expect(allowed).toContain('oauth2');
+    const offered = new Set(
+      SERVICE_REGISTRY.flatMap(({ authVariants }) =>
+        authVariants.map(({ authType }) => authType),
+      ),
+    );
+    expect(
+      [...offered].filter((authType) => !allowed.includes(authType)),
+    ).toEqual([]);
+  });
+});
 
 describe('service-registry — mcp service', () => {
   it('registers the mcp service with three auth variants', () => {

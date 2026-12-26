@@ -111,6 +111,7 @@ export function operationBindingAdapter(
     return {
       operation: binding.operation,
       operationWrite: info.effect === 'write',
+      mocksReadInDryRun: info.effect === 'write',
       scopeOperation: rules.checksScope ? binding.operation : null,
       mainWriteContext: rules.mainWriteContext,
       buildTarget: (ctx, { write }) =>

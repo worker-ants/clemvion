@@ -1,7 +1,7 @@
 /**
  * `integrationOpsProvider` 팩토리를 Nest DI 로 해석한다.
  *
- * optional 인 두 API 클라이언트의 유무 조합마다 실행 층이 만들어지는지 본다. 주입된 클라이언트로 호출하고
+ * optional 인 API · MCP 클라이언트의 유무 조합마다 실행 층이 만들어지는지 본다. 주입된 클라이언트로 호출하고
  * 주입된 `IntegrationsService` 에 활동 로그를 남기는지, 없는 서비스는 `INTEGRATION_SERVICE_UNAVAILABLE` 로
  * 거절하는지도 본다. 실제 모듈 배선은 `modules/execution-engine/execution-engine.module.integration.spec.ts` 가 본다.
  */
@@ -12,6 +12,7 @@ import {
   asIntegrationsService,
   makeIntegrationsServiceMock,
 } from '../../../modules/integrations/__test-utils__/integrations-service.mock';
+import { McpClientService } from '../../../modules/mcp/mcp-client.service';
 import { Cafe24ApiClient } from '../cafe24/cafe24-api.client';
 import { MakeshopApiClient } from '../makeshop/makeshop-api.client';
 import { listAllMakeshopOperations } from '../makeshop/metadata/index';
@@ -20,6 +21,7 @@ import {
   makeMakeshopIntegration,
   rows,
 } from '../ops-pin/__test-utils__/ops-pin-fixtures';
+import { makeMcpIntegration } from './__test-utils__/message-integrations';
 import { IntegrationOps } from './integration-ops';
 import { IntegrationOpsModule } from './integration-ops.module';
 import { integrationOpsProvider } from './integration-ops.provider';
@@ -123,6 +125,51 @@ describe('integrationOpsProvider', () => {
       expect(rows(service)).toHaveLength(present.length);
     },
   );
+});
+
+describe('integrationOpsProvider — MCP 클라이언트', () => {
+  const target = {
+    service: 'mcp',
+    tool: 'echo',
+    args: {},
+    inputSchema: { type: 'object' },
+  } as const;
+
+  async function opsWith(providers: Provider[]): Promise<IntegrationOps> {
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        integrationOpsProvider,
+        {
+          provide: IntegrationsService,
+          useValue: asIntegrationsService(makeIntegrationsServiceMock()),
+        },
+        ...providers,
+      ],
+    }).compile();
+    return moduleRef.get(IntegrationOps);
+  }
+
+  it('주입되면 그 클라이언트로 연결한다', async () => {
+    const connect = jest.fn().mockRejectedValue(new Error('refused'));
+    const ops = await opsWith([
+      { provide: McpClientService, useValue: { connect } },
+    ]);
+    await expect(
+      ops.run(target, CTX, () =>
+        Promise.resolve(makeMcpIntegration({ url: 'https://mcp.example.com' })),
+      ),
+    ).resolves.toMatchObject({ kind: 'failed', code: 'MCP_CONNECT_FAILED' });
+    expect(connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('없으면 INTEGRATION_SERVICE_UNAVAILABLE 이다', async () => {
+    const ops = await opsWith([]);
+    expect(ops.begin(target, CTX)).toMatchObject({
+      kind: 'failed',
+      code: 'INTEGRATION_SERVICE_UNAVAILABLE',
+      requestSent: false,
+    });
+  });
 });
 
 describe('IntegrationOpsModule', () => {

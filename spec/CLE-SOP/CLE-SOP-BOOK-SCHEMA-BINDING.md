@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-SCHEMA-BINDING"
 title: "절차집 정의 형식 — 바인딩"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-SCHEMA"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-SCHEMA"]
 area: "CLE-SOP"
-content_hash: "21d06d815e4cb5f6ee407bfed52d0a1ebb236d76b9f4a2349f95612d921d4b8e"
+content_hash: "648a54cbf39e82a015ba485ad313dbc458bb22e7376637b69fc886da9f04de59"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "febcdcae1792854507b518384fb2c0dbf3fe5e76e39e6d3c2a9bddf6f7ddeab6"
-etag: "sha256-947f747147c1687e9ec84a0b432a7c1f1cb19873c817d65caadeae7fc73bb3d2"
+mirror_sha256: "9652e36557d64893d0acb78eb1ae5ad33d7296106a8a7fbbecdea26492754d55"
+etag: "sha256-62badb4a8380de091dd844a8de3ac391b5ea43e7c6bccfd3f90587baabc844de"
 ---
 ## 개요
 
@@ -27,9 +27,9 @@ etag: "sha256-947f747147c1687e9ec84a0b432a7c1f1cb19873c817d65caadeae7fc73bb3d2"
 
 | 필드 | 형식 | 뜻 |
 | --- | --- | --- |
-| `service` | `cafe24` · `makeshop` · `http` · `email` · `webhook` | 서비스 유형. 필수 |
-| `operation` | 문자열 | Cafe24 · MakeShop 의 operation ID(예 `order_get`). 카탈로그 키는 쓰지 않는다. 나머지 서비스에는 없다 |
-| `params` | operation 입력 필드 → 값 식 | 입력 매핑. `http` · `email` · `webhook` 은 아래 서비스별 절 |
+| `service` | `cafe24` · `makeshop` · `http` · `email` · `webhook` · `mcp` | 서비스 유형. 필수 |
+| `operation` | 문자열 | Cafe24 · MakeShop 의 operation ID(예 `order_get`)나 MCP 서버의 도구 이름. 카탈로그 키는 쓰지 않는다. 나머지 서비스에는 없다 |
+| `params` | operation 입력 필드 → 값 식 | 입력 매핑. `http` · `email` · `webhook` · `mcp` 는 아래 서비스별 절 |
 | `output` | 계약 출력 필드 → 응답 경로 | 출력 매핑 |
 | `rows` | `{ path, fields }` | 목록 매핑. `path` 는 응답의 목록 경로, `fields` 는 행 필드 → 행 안 경로 |
 | `owner` | `{ path }` 또는 `{ check, params }` | 소유자 확인. 아래 「소유자 확인」 |
@@ -49,7 +49,7 @@ etag: "sha256-947f747147c1687e9ec84a0b432a7c1f1cb19873c817d65caadeae7fc73bb3d2"
 
 - 그 밖의 `$` 로 시작하는 값은 승인 검증 오류다.
 - 문자열 중간의 `$` 는 리터럴 글자다. 값 식은 값 하나 전체를 차지하고 문자열 안에 끼워 넣지 못한다.
-- 값 식 하나는 단일 값 하나를 만든다. Cafe24 · MakeShop 의 배열 · 객체 종류 입력은 아래 「배열 · 객체 입력」대로 JSON 값 안에 값 식을 둔다.
+- 값 식 하나는 단일 값 하나를 만든다. Cafe24 · MakeShop 과 MCP 의 배열 · 객체 종류 입력은 아래 「배열 · 객체 입력」대로 JSON 값 안에 값 식을 둔다.
 
 ## 배열 · 객체 입력
 
@@ -57,10 +57,11 @@ Cafe24 · MakeShop operation 입력 가운데 종류가 배열 · 객체인 것�
 
 - 실행 때는 HTTP `params.body` 와 같은 규칙으로 푼다.
 - 승인 검증은 잎 값이 올바른 값 식인지와 값의 모양이 입력 종류와 맞는지만 보고 어기면 오류다([승인 검증 「바인딩 검사」](CLE-SOP-BOOK-CHECK.md#바인딩-검사)). 원소 안의 필드 이름과 형식은 [공통 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 operation 정의로 검사하고 그 실패는 [SOP 도구 실행기](CLE-SOP-TOOL.md)의 에러 분류를 따른다.
+- MCP 도구의 배열 · 객체 인자도 같은 방법으로 적는다. 원소 안의 필드는 실행 층도 보지 않고 서버가 검사한다.
 
 ## 응답 경로
 
-`a.b[0].c` 처럼 점으로 조각을 나누고 조각마다 키 이름 하나와 `[n]` 0개 이상을 적는다. 빈 문자열은 응답 본문 전체다. 뿌리는 [공통 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 돌려준 응답 본문이다. 이메일의 뿌리는 아래 「이메일」에 있다.
+`a.b[0].c` 처럼 점으로 조각을 나누고 조각마다 키 이름 하나와 `[n]` 0개 이상을 적는다. 빈 문자열은 응답 본문 전체다. 뿌리는 [공통 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 돌려준 응답 본문이다. 이메일과 MCP 의 뿌리는 아래 「이메일」 · 「MCP」에 있다.
 
 - 키가 없거나 첨자가 범위 밖이거나 값이 JSON `null` 이면 값이 없는 것이다.
 - 점이나 대괄호가 들어간 키는 경로로 적지 못한다.
@@ -128,6 +129,23 @@ Cafe24 · MakeShop operation 입력 가운데 종류가 배열 · 객체인 것�
 | `output` · `rows` · `owner` | 공통 필드와 같다 | `owner` 는 `check` 만 쓴다 |
 
 URL · 메서드 · 헤더 · 서명 키는 적지 않는다. 모두 연결에서 온다. 요청을 만드는 규칙은 [웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md#웹훅-바인딩)에 있다.
+
+## MCP
+
+외부 MCP 서버의 도구 하나를 부른다. 읽기 계약과 쓰기 계약에 모두 쓴다.
+
+| 필드 | 형식 | 뜻 |
+| --- | --- | --- |
+| `operation` | 문자열. 1 ~ 200자 | 필수. 서버가 알린 도구 이름. AI 에이전트가 쓰는 `mcp_` 접두 이름이 아니다 |
+| `params` | 인자 이름 → 값 식이나 JSON 값 | 도구에 넘길 인자 |
+| `inputSchema` | JSON 객체 | 도구 입력 규격(JSON Schema)의 사본. 편집기가 서버에서 가져와 적는다. 승인하려면 있어야 한다 |
+| `responseExample` | JSON | `output` · `rows` · `owner.path` 가운데 하나라도 있으면 필수. 승인 검증이 경로를 이 예시로 확인한다 |
+| `output` · `rows` · `owner` | 공통 필드와 같다 | |
+
+- `inputSchema` 의 최상위 `type` 은 `object` 다. 크기는 JSON 으로 적은 글의 UTF-8 기준 32KB(32,768바이트)까지다. 둘 다 승인 검증이 본다. 사본이 없어도 초안은 저장된다.
+- 사본에서 읽는 항목은 최상위의 `required` · `properties` · `additionalProperties` 와 인자마다의 `type` · `enum` 이다([인자 대조](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MCP.md#인자-대조)). 나머지는 그대로 두고 쓰지 않는다.
+- 응답 경로의 뿌리는 도구 결과의 `structuredContent` 다. 없으면 글 content 를 이은 값이다. 고르는 차례는 [MCP 바인딩 「응답」](CLE-SOP-TOOL-SERVICE-MCP.md#응답)에 있다. `responseExample` 에는 그 뿌리의 예시를 적는다.
+- 서버 주소 · 인증 · 헤더는 적지 않는다. 모두 연결에서 온다. 도구가 알린 `outputSchema` 도 적지 않는다.
 
 ## 예시
 
@@ -215,6 +233,27 @@ tools:
       output: { 티켓번호: id }
 ```
 
+사내 티켓 서버의 도구로 접수 상태를 읽는 계약은 아래처럼 적는다.
+
+```yaml
+tools:
+  - id: tickets.get
+    type: read
+    access: public
+    input: { 접수번호: { kind: string } }
+    output: { 상태: { kind: string } }
+    binding:
+      service: mcp
+      operation: get_ticket
+      params: { ticket_id: $input.접수번호 }
+      inputSchema:
+        type: object
+        properties: { ticket_id: { type: string } }
+        required: [ticket_id]
+      responseExample: { status: open }
+      output: { 상태: status }
+```
+
 ## Rationale
 
 ### 바인딩을 계약 안에 둔다
@@ -252,3 +291,13 @@ tools:
 - 승인한 사람이 볼 것은 누구에게 무엇을 보내는가다. 그래서 바인딩에는 받는 주소 · 제목 · 본문과 웹훅 본문만 둔다.
 - 기각: 바인딩에서 보내는 주소를 바꿀 수 있게 하는 안. 메일 서버가 허락하지 않은 주소면 거절되고 받는 사람이 보낸 곳을 잘못 안다.
 - 기각: 이메일에도 `responseExample` 을 적게 하는 안. 응답 모양이 하나로 정해져 있어 예시를 적을 까닭이 없다.
+
+### MCP 바인딩에는 도구 규격의 사본을 적는다
+
+결정일: 2026-12-26
+
+- 승인 검증은 외부를 부르지 않는다. 필수 인자가 빠졌는지, 없는 인자를 적었는지 보려면 규격이 정의 안에 있어야 한다.
+- 사본은 편집자가 가져올 때만 바뀐다. 서버 규격이 바뀌었는지는 실행할 때 다시 본다. 자세한 까닭은 [도구 규격의 사본을 절차집에 둔다](CLE-SOP-TOOL-SERVICE-MCP.md#도구-규격의-사본을-절차집에-둔다)에 있다.
+- 크기 한도를 두지 않으면 도구 몇 개로 정의 본문 한도(1MB)가 찬다. 실제로 쓰는 도구 규격은 대개 수 KB 다.
+- 기각: `outputSchema` 도 함께 적는 안. 알리지 않는 서버가 많아 응답 예시를 없앨 수 없다. 둘을 함께 두면 어느 쪽으로 경로를 확인했는지 헷갈린다.
+- 기각: 연결 ID 를 바인딩에 적는 안. 위 「바인딩을 계약 안에 둔다」에서 버린 안과 같다.

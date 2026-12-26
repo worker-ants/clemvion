@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE"
 title: "SOP 도구 실행기 — 통합별 규칙 · 안내 문서 검색"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "f16886a2b783245daa7318a20e699989fb22ae4afafdc295e99fe11c8dca8833"
+content_hash: "6aec6a293eec1af5add689fd6bb29e827165b0106748585a8d5da7e4e0fddb32"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "11adcee35b8e5675c28ed0a8fa20b4b41ed955932ea963445913194ad4a00701"
-etag: "sha256-3cbe5849dd7a6e009d68d189960e76a7bf9570883616b46170044ede80c3829b"
+mirror_sha256: "346f15301b5cce75d1732b2f52a6e0a992cc9d764c7aa994560cbee45e7906db"
+etag: "sha256-83741e9eff04f64895e8d79a7df58031a2ba6e3cab105e83fc5e626e8b505282"
 ---
 ## 개요
 
@@ -27,6 +27,7 @@ etag: "sha256-3cbe5849dd7a6e009d68d189960e76a7bf9570883616b46170044ede80c3829b"
 | HTTP | 0단계부터 | 운영자가 자기 API 로 만드는 도구. 소유자 확인도 한다 | 경로 · 질의 · 본문 조립, 헤더, JSON 응답 읽기 |
 | 이메일 | 2단계 | 쓰기 계약. 정해 둔 주소나 조회 응답에서 읽은 주소에 알린다 | 받는 주소 출처 · 형식 확인, `Message-ID`, SMTP 거절 분류 |
 | 웹훅 | 2단계 | 쓰기 계약. 운영자의 다른 시스템에 알린다 | 본문 조립, `Idempotency-Key` · 서명 헤더 |
+| MCP | 2단계 | 읽기 · 쓰기 계약 모두. 운영자의 외부 MCP 서버 도구를 부른다. 소유자 확인도 한다 | 규격 사본과 인자 대조, 도구 결과 읽기, 읽지 않은 content 기록 |
 | Cafe24 | 1단계 | 읽기 · 쓰기 계약 모두. 소유자 확인도 한다 | 권한 범위 확인, 회원 ID 출처 대조, 쓰기의 429 재전송 끄기, 클레임 상태 확인 |
 | MakeShop | 1단계 | 소유자 확인이 필요 없는 읽기 계약 | 없음 |
 | 안내 문서 검색 | 1단계 | `returns: guides` 계약 | 임베딩 유사도 검색 |
@@ -44,6 +45,10 @@ HTTP 바인딩은 연결 `base_url` 아래의 경로 하나를 부른다. 요청
 ## 이메일 · 웹훅 바인딩
 
 이메일 바인딩은 메일 한 통을, 웹훅 바인딩은 통합에 적은 URL 로 JSON 본문 하나를 보낸다. 둘 다 쓰기 계약에만 쓴다. 받는 주소 확인 · 요청 조립 · 응답 · 결과 분류는 [SOP 도구 실행기 — 이메일 · 웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md)이 정한다.
+
+## MCP 바인딩
+
+MCP 바인딩은 외부 MCP 서버의 도구 하나를 부른다. 읽기 계약과 쓰기 계약에 모두 쓴다. 규격 사본 · 응답에서 출력을 읽는 법 · 결과를 모르는 쓰기 · dry-run 은 [SOP 도구 실행기 — MCP 바인딩](CLE-SOP-TOOL-SERVICE-MCP.md)이 정한다.
 
 ## Cafe24 · MakeShop
 
@@ -166,7 +171,7 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 
 ## 2단계에서 다룰 것
 
-이 절은 요구사항이 아니다. 1단계에서 쓰지 않는 MakeShop 쓰기 계약과 회원 확인의 규칙을 남긴다. 2단계에서 정해지면 이 절을 요구사항으로 옮긴다. 근거는 [회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)다. MCP 바인딩은 [영역 문서의 범위 밖](CLE-SOP.md#범위-밖)이 다룬다.
+이 절은 요구사항이 아니다. 1단계에서 쓰지 않는 MakeShop 쓰기 계약과 회원 확인의 규칙을 남긴다. 2단계에서 정해지면 이 절을 요구사항으로 옮긴다. 근거는 [회원 확인 조사](../CLE-RESEARCH/CLE-RESEARCH-SOP-MEMBER.md)다.
 
 ### MakeShop
 
@@ -234,6 +239,7 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 | 이 문서 | Cafe24 소유자 도구 · 쓰기 계약 · 클레임 상태 확인 · 권한 범위 확인, MakeShop 의 1단계 제한, 안내 문서 검색 | 권한 범위, MakeShop 제한, 429 재전송 끄기, 클레임 상태 확인, 안내 문서 검색 |
 | [HTTP 바인딩](CLE-SOP-TOOL-SERVICE-HTTP.md) | 연결, 요청 조립, 소유자 확인, 헤더, 응답, dry-run, 활동 로그 | 요청 조립, 헤더, JSON 이 아닌 응답 |
 | [이메일 · 웹훅 바인딩](CLE-SOP-TOOL-SERVICE-MSG.md) | 받는 주소 확인, 메일과 웹훅 요청 만들기, 응답, 결과 분류, 기록에 남기지 않는 것 | 읽기 계약 제한, 받는 주소, `Message-ID`, 일부 거절과 거절 분류, 웹훅 요청과 응답, 본문과 서명 키의 기록 |
+| [MCP 바인딩](CLE-SOP-TOOL-SERVICE-MCP.md) | 규격 사본, 요청 만들기, 응답 읽기, 실패 분류, dry-run, 기록에 남기지 않는 것 | 규격 사본과 바뀐 도구, 응답 본문과 크기 한도, 도구를 부르기 전의 실패, `isError`, MCP 의 dry-run, 에러 글의 기록 |
 
 요구사항 번호는 [SOP 도구 실행기 「하위 문서」](CLE-SOP-TOOL.md#하위-문서)에 있다.
 

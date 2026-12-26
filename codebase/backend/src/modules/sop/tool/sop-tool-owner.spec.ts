@@ -316,6 +316,15 @@ describe('findServiceConflict', () => {
     },
   );
 
+  it('MCP 바인딩은 읽기 계약과 쓰기 계약에 모두 쓴다', () => {
+    const mcp: ProcedureBookBinding = { service: 'mcp', operation: 'find' };
+    for (const type of ['read', 'create', 'update', 'delete'] as const) {
+      expect(
+        findServiceConflict(makeTool({ type, access: 'owner' }), mcp, false),
+      ).toBeNull();
+    }
+  });
+
   it('소유자 확인이 없는 읽기 계약의 읽기 operation 은 통과한다', () => {
     expect(findServiceConflict(readTool, makeshopRead, false)).toBeNull();
     expect(findServiceConflict(readTool, cafe24Read, false)).toBeNull();

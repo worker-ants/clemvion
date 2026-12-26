@@ -2,19 +2,19 @@
 id: "CLE-INT-MANAGE-RUN"
 title: "통합 관리 — 사용처 · 연결 테스트 · 실행 연동"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MANAGE"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MANAGE"]
 area: "CLE-INT"
-content_hash: "767d87fc81ae910da10c16dffe0f66b1efffd9fd307258d0d0eeb9577568772b"
+content_hash: "7e888beced284b9e339a7d177bbb83d5a8711e42df497d29f5fe924641c0b148"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "0b40ae8c025f0137991e240056c518cde043ae9814c75e94ac45dd869f57bebd"
-etag: "sha256-feb7c86718fa6b52075a691118271d5f940dac4ab3471d23f3d92e5a05ab1497"
+mirror_sha256: "9b43af94b7a4c7b37ba246503ca7953d181c0ef9228b8de57773d83392d3b6c3"
+etag: "sha256-eac5cfe44927dff59d68d9a4427ce0c08bf01c0965271837d252e9a75e395321"
 ---
 ## 개요
 
@@ -26,7 +26,7 @@ etag: "sha256-feb7c86718fa6b52075a691118271d5f940dac4ab3471d23f3d92e5a05ab1497"
 
 - 직접 참조: 최상위 `config->>'integrationId' = :id`. HTTP·Database·Send Email·Cafe24·MakeShop 등 통합 노드다. 목록의 «조건» 열은 보지 않는다. HTTP Request 노드는 `authentication` 이 `integration` 이 아니어도 남아 있는 `integrationId` 가 사용처로 잡힌다.
 - MCP 참조: AI 에이전트 노드 `config->'mcpServers'` 배열 안 객체의 `integrationId`. JSONB containment 로 찾는다: `config->'mcpServers' @> '[{"integrationId":"<id>"}]'::jsonb`.
-- 연결 참조: SOP 에이전트 노드(`sop_agent`)의 `config.connections` 안 서비스 유형 키(`http`·`cafe24`·`makeshop`)의 값. 키마다 JSONB containment 로 찾는다: `config @> '{"connections":{"<키>":"<id>"}}'::jsonb`. 다른 유형의 노드는 `connections` 가 있어도 보지 않는다.
+- 연결 참조: SOP 에이전트 노드(`sop_agent`)의 `config.connections` 안 서비스 유형 키의 값. 키 목록은 [노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)가 정한다(`http` · `cafe24` · `makeshop` · `email` · `webhook` · `mcp`). 키마다 JSONB containment 로 찾는다: `config @> '{"connections":{"<키>":"<id>"}}'::jsonb`. 다른 유형의 노드는 `connections` 가 있어도 보지 않는다.
 
 결과는 워크플로우 단위로 묶는다: `{ workflowId, workflowName, isActive, authorIsIntegrationOwner, nodes: [{ id, label, type, usageKind }] }[]`.
 

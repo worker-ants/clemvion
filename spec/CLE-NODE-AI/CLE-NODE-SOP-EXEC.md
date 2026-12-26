@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행"
 type: "design"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "63fe3b9b002ce6d7ec6db057f870cf62f1959ccef15f1d6db8210b2b77ce0b2c"
-read_as: "approved"
-task: null
+content_hash: "d99731a1c09ce0fecb2d5410034bbac7cbbdb812e5af71fec88408105c26ccba"
+read_as: "approved_fallback"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "9855ea52c5d41121b8372c4943b1d951bc36a42c08648b27166089f4ef19282b"
-etag: "sha256-322351b7f9663eb0e016183d515931623c51ca7564c6c1d046895fbe15d7f55d"
+mirror_sha256: "3e6553526fb721c88c7db1b033b1907e2b2c2b149ac7089c485a518ca35ff47d"
+etag: "sha256-8f5e4bbd8d51d7c9e92bbfaf04249bd6f334e8dc8832cdccbf6363b9855fac84"
 ---
 ## 개요
 
@@ -204,7 +204,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 용어는 [용어 사전 — 실행](../CLE-GLOSSARY-EXEC.md)을 따른다.
 
 - 노드는 dry-run 실행에서도 대화를 그대로 진행한다. `variables.__dryRun` 을 턴 맥락의 `dryRun` 으로 넘기기만 한다.
-- 실행기는 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 `dryRun: 'writes'` 로 부른다. 읽기는 실제로 부르고 쓰기는 외부로 보내지 않고 모의 응답을 runner 에 돌려준다([외부 호출 기록](../CLE-SOP/CLE-SOP-TOOL-IFACE.md#외부-호출-기록)). runner 는 그 action 을 요청 건 출력의 `outcome: 'mocked'` 로 남긴다.
+- 실행기는 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 `dryRun: 'writes'` 로 부른다. 읽기는 실제로 부르고 쓰기는 외부로 보내지 않고 모의 응답을 runner 에 돌려준다([외부 호출 기록](../CLE-SOP/CLE-SOP-TOOL-IFACE.md#외부-호출-기록)). MCP 바인딩은 읽기 계약도 모의 응답으로 대신한다([MCP 바인딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MCP.md#dry-run)). runner 는 모의 응답으로 대신한 action 을 요청 건 출력의 `outcome: 'mocked'` 로 남긴다.
 - 모의 응답으로 대신한 호출은 호출 기록과 활동 로그를 남기지 않는다.
 - LLM 은 dry-run 에서도 실제로 부른다. AI 노드와 같다. 그래서 노드는 부수효과 노드 표시(`supportsDryRun`)를 하지 않는다([재실행 — dry-run](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정)).
 - 재실행 창의 안내에서 SOP 노드는 부수효과 노드 수에 들지 않고 MCP 서버를 연결한 AI 에이전트 노드와 같은 줄에서 센다([재실행 화면](../CLE-EXEC/CLE-EXEC-RERUN-UI.md)). 표시가 없다는 이유로 dry-run 재실행을 거절하지 않는다.

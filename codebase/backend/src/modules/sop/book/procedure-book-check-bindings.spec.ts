@@ -3,6 +3,7 @@ import {
   type BindingFixture,
   type EmailBindingFixture,
   type HttpBindingFixture,
+  type McpBindingFixture,
   type OperationBindingFixture,
   type ToolFixture,
   type WebhookBindingFixture,
@@ -272,6 +273,44 @@ function baseTools(): ToolFixture[] {
         output: { 티켓번호: 'id' },
       },
     },
+    // MCP: 규격 사본 · 선택지 · 배열 인자 · 응답 예시.
+    {
+      id: 'cases.open',
+      type: 'create',
+      input: {
+        제목: { kind: 'text' },
+        등급: { kind: 'enum', values: ['일반', '긴급'] },
+        건수: { kind: 'number', optional: true },
+      },
+      output: { 접수번호: { kind: 'string' } },
+      binding: {
+        service: 'mcp',
+        operation: 'open_case',
+        params: {
+          title: '$input.제목',
+          level: '$input.등급',
+          member: '$principal.userId',
+          count: '$input.건수',
+          tags: ['$$vip'],
+        },
+        inputSchema: {
+          type: 'object',
+          required: ['title', 'member'],
+          additionalProperties: false,
+          properties: {
+            title: { type: 'string' },
+            level: { type: 'string', enum: ['일반', '긴급', '보류'] },
+            member: { type: 'string' },
+            count: { type: ['integer', 'null'] },
+            tags: { type: 'array', items: { type: 'number' } },
+            ref: { $ref: '#/$defs/ref', type: 'number' },
+            urgent: { type: 'boolean' },
+          },
+        },
+        responseExample: { case: { id: 'C-1' } },
+        output: { 접수번호: 'case.id' },
+      },
+    },
     // 안내 문서 검색 계약은 바인딩이 없다.
     { id: 'guides.search', type: 'read', returns: 'guides', input: {} },
   ];
@@ -352,6 +391,29 @@ function webhookBinding(
   return binding;
 }
 
+/** 계약의 MCP 바인딩. 픽스처를 고칠 수 있게 원본을 돌려준다. */
+function mcpBinding(tools: ToolFixture[], id = 'cases.open') {
+  const { binding } = tool(tools, id);
+  if (binding?.service !== 'mcp') throw new Error(`no mcp binding ${id}`);
+  return binding as McpBindingFixture & {
+    params: NonNullable<McpBindingFixture['params']>;
+    inputSchema: NonNullable<McpBindingFixture['inputSchema']>;
+  };
+}
+
+/** `cases.open` 을 다른 ID 로 하나 더 넣는다. */
+function addMcpTool(tools: ToolFixture[], id: string) {
+  tools.push({ ...structuredClone(tool(tools, 'cases.open')), id });
+  return mcpBinding(tools, id);
+}
+
+/** JSON 으로 적은 글이 꼭 `bytes` 바이트인 객체 규격 */
+function schemaOfBytes(bytes: number): McpBindingFixture['inputSchema'] {
+  const empty = { type: 'object', description: '' };
+  const rest = bytes - Buffer.byteLength(JSON.stringify(empty), 'utf8');
+  return { ...empty, description: '가a'.padEnd(rest - 2, 'a') };
+}
+
 /** 배열 · 객체 값 안의 잎 하나를 고칠 때 쓴다. 모양이 다르면 픽스처가 틀린 것이라 던진다. */
 function asArray(value: unknown): unknown[] {
   if (!Array.isArray(value)) throw new Error('픽스처 값이 배열이 아닙니다');
@@ -392,8 +454,8 @@ describe('checkProcedureBookBindings', () => {
       ...PROCEDURE_BOOK_DEFINITION_CHECK_ERRORS,
       ...PROCEDURE_BOOK_DEFINITION_CHECK_WARNINGS,
     ]);
-    expect(PROCEDURE_BOOK_BINDING_CHECK_ERRORS).toHaveLength(20);
-    expect(PROCEDURE_BOOK_BINDING_CHECK_WARNINGS).toHaveLength(3);
+    expect(PROCEDURE_BOOK_BINDING_CHECK_ERRORS).toHaveLength(21);
+    expect(PROCEDURE_BOOK_BINDING_CHECK_WARNINGS).toHaveLength(4);
     expect(new Set(bindingCodes).size).toBe(bindingCodes.length);
     expect(bindingCodes.filter((code) => definitionCodes.has(code))).toEqual(
       [],
@@ -456,11 +518,19 @@ describe('checkProcedureBookBindings', () => {
       code: 'binding-unknown-field',
       pass: (tools) => {
         operationParams(tools, 'orders.get').embed = 'items';
+        // 규격이 다른 인자를 막지 않으면 `properties` 에 없어도 된다.
+        const mcp = mcpBinding(tools);
+        delete mcp.inputSchema.additionalProperties;
+        mcp.params.extra = '$$x';
       },
       fail: (tools) => {
         operationParams(tools, 'orders.get').embedded = 'items';
+        mcpBinding(tools).params.extra = '$$x';
       },
-      expected: [{ target: 'orders.get', path: 'binding.params.embedded' }],
+      expected: [
+        { target: 'orders.get', path: 'binding.params.embedded' },
+        { target: 'cases.open', path: 'binding.params.extra' },
+      ],
     },
     {
       code: 'binding-field-kind-mismatch',
@@ -468,6 +538,12 @@ describe('checkProcedureBookBindings', () => {
         operationParams(tools, 'orders.requestReturn').pickup = {
           name: '$input.사유',
         };
+        const { params } = mcpBinding(tools);
+        params.level = '보류';
+        params.count = 3;
+        // 조합 규격으로 적은 인자는 종류를 보지 않는다.
+        params.ref = 'any';
+        params.urgent = true;
       },
       fail: (tools) => {
         const params = operationParams(tools, 'orders.requestReturn');
@@ -478,12 +554,30 @@ describe('checkProcedureBookBindings', () => {
         // 스칼라 입력에 배열 · 객체
         params.reason = ['$input.사유'];
         params.order_id = { id: '$input.주문번호' };
+        addMcpTool(tools, 'cases.byInput');
+        tool(tools, 'cases.byInput').input!.등급.values = ['일반', '낮음'];
+        const mcp = mcpBinding(tools).params;
+        // 종류를 바꾸지 않으므로 숫자 입력은 문자열 인자에, 문자열은 정수 · 불리언 인자에 쓰지 못한다.
+        mcp.title = '$input.건수';
+        mcp.member = { id: '$principal.userId' };
+        mcp.count = 1.5;
+        mcp.tags = '$$vip';
+        mcp.urgent = '$principal.userId';
+        // 선택지 밖의 값
+        mcp.level = '낮음';
       },
       expected: [
         { target: 'orders.requestReturn', path: 'binding.params.order_id' },
         { target: 'orders.requestReturn', path: 'binding.params.items' },
         { target: 'orders.requestReturn', path: 'binding.params.reason' },
         { target: 'orders.requestReturn', path: 'binding.params.pickup' },
+        { target: 'cases.open', path: 'binding.params.title' },
+        { target: 'cases.open', path: 'binding.params.level' },
+        { target: 'cases.open', path: 'binding.params.member' },
+        { target: 'cases.open', path: 'binding.params.count' },
+        { target: 'cases.open', path: 'binding.params.tags' },
+        { target: 'cases.open', path: 'binding.params.urgent' },
+        { target: 'cases.byInput', path: 'binding.params.level' },
       ],
     },
     {
@@ -512,6 +606,9 @@ describe('checkProcedureBookBindings', () => {
         const notify = tool(tools, 'notify.team');
         notify.input!.제목.optional = true;
         notify.input!.내용.optional = true;
+        // MCP 규격의 필수 인자
+        tool(tools, 'cases.open').input!.제목.optional = true;
+        delete mcpBinding(tools).params.member;
       },
       expected: [
         { target: 'orders.get', path: 'binding.params' },
@@ -521,6 +618,8 @@ describe('checkProcedureBookBindings', () => {
         { target: 'orders.list', path: 'binding.params' },
         { target: 'notify.team', path: 'binding.params.subject' },
         { target: 'notify.team', path: 'binding.params.text' },
+        { target: 'cases.open', path: 'binding.params.title' },
+        { target: 'cases.open', path: 'binding.params' },
       ],
     },
     {
@@ -811,15 +910,46 @@ describe('checkProcedureBookBindings', () => {
         tool(tools, 'tickets.notify').output = {};
         delete bindingOf(tools, 'tickets.notify').output;
         delete webhookBinding(tools, 'tickets.notify').responseExample;
+        // MCP 도 응답에서 읽는 것이 없으면 예시가 없어도 된다.
+        tool(tools, 'cases.open').output = {};
+        delete mcpBinding(tools).output;
+        delete mcpBinding(tools).responseExample;
       },
       fail: (tools) => {
         delete httpBinding(tools, 'tickets.create').responseExample;
         delete webhookBinding(tools, 'tickets.notify').responseExample;
+        delete mcpBinding(tools).responseExample;
+        // 소유자 경로만 있어도 예시가 있어야 한다.
+        const byOwner = addMcpTool(tools, 'cases.byOwner');
+        tool(tools, 'cases.byOwner').type = 'read';
+        tool(tools, 'cases.byOwner').output = {};
+        delete byOwner.output;
+        delete byOwner.responseExample;
+        byOwner.owner = { path: 'member' };
       },
       expected: [
         { target: 'tickets.create', path: 'binding.responseExample' },
         { target: 'tickets.notify', path: 'binding.responseExample' },
+        { target: 'cases.open', path: 'binding.responseExample' },
+        { target: 'cases.byOwner', path: 'binding.responseExample' },
       ],
+    },
+    {
+      code: 'binding-mcp-schema',
+      pass: (tools) => {
+        mcpBinding(tools).inputSchema = schemaOfBytes(32_768)!;
+      },
+      fail: (tools) => {
+        delete (addMcpTool(tools, 'cases.none') as McpBindingFixture)
+          .inputSchema;
+        addMcpTool(tools, 'cases.list').inputSchema.type = 'array';
+        delete addMcpTool(tools, 'cases.untyped').inputSchema.type;
+        addMcpTool(tools, 'cases.large').inputSchema = schemaOfBytes(32_769)!;
+      },
+      expected: ['none', 'list', 'untyped', 'large'].map((name) => ({
+        target: `cases.${name}`,
+        path: 'binding.inputSchema',
+      })),
     },
     {
       code: 'binding-email-recipient',
@@ -896,6 +1026,7 @@ describe('checkProcedureBookBindings', () => {
         email.rows = { path: 'accepted', fields: { 주소: 'address' } };
         const webhook = webhookBinding(tools, 'tickets.notify');
         webhook.output = { 티켓번호: 'ticket.id' };
+        mcpBinding(tools).output = { 접수번호: 'case.number' };
       },
       expected: [
         { target: 'tracking.get', path: 'binding.output.송장번호' },
@@ -908,6 +1039,7 @@ describe('checkProcedureBookBindings', () => {
         { target: 'notify.team', path: 'binding.output.받은주소' },
         { target: 'notify.team', path: 'binding.rows.fields.주소' },
         { target: 'tickets.notify', path: 'binding.output.티켓번호' },
+        { target: 'cases.open', path: 'binding.output.접수번호' },
       ],
     },
     {
@@ -976,6 +1108,15 @@ describe('checkProcedureBookBindings', () => {
       expected: [{ target: 'orders.list', path: 'binding.operation' }],
     },
   ];
+
+  CASES.push({
+    code: 'binding-mcp-read-unverified',
+    pass: () => {},
+    fail: (tools) => {
+      tool(tools, 'cases.open').type = 'read';
+    },
+    expected: [{ target: 'cases.open', path: 'binding.operation' }],
+  });
 
   it('표가 모든 바인딩 코드를 덮는다', () => {
     expect(CASES.map((item) => item.code).sort()).toEqual(
@@ -1068,6 +1209,72 @@ describe('checkProcedureBookBindings', () => {
     expect(result.issues.map(({ code, path }) => ({ code, path }))).toEqual([
       { code: 'binding-owner-path-on-write', path: 'binding.owner' },
     ]);
+  });
+
+  describe('MCP', () => {
+    const codesOf = (result: ProcedureBookCheckResult) =>
+      result.issues.map(({ code, path }) => ({ code, path }));
+
+    it('규격 사본이 틀리면 인자는 견주지 않고 값 식은 본다', () => {
+      const result = check((tools) => {
+        const mcp = mcpBinding(tools);
+        mcp.inputSchema.type = 'array';
+        mcp.params = { extra: '$bad', level: 7 };
+      });
+      expect(codesOf(result)).toEqual([
+        { code: 'binding-mcp-schema', path: 'binding.inputSchema' },
+        { code: 'binding-bad-expression', path: 'binding.params.extra' },
+      ]);
+    });
+
+    it('틀린 값 식과 없는 입력은 종류 불일치로 다시 알리지 않는다', () => {
+      const result = check((tools) => {
+        const { params } = mcpBinding(tools);
+        params.count = '$bad';
+        params.level = '$input.없는입력';
+      });
+      expect(codesOf(result)).toEqual([
+        { code: 'binding-unknown-input', path: 'binding.params.level' },
+        { code: 'binding-bad-expression', path: 'binding.params.count' },
+      ]);
+    });
+
+    it('응답에서 읽는 것이 없으면 응답 예시가 있어도 보지 않는다', () => {
+      const result = check((tools) => {
+        tool(tools, 'cases.open').output = {};
+        const mcp = mcpBinding(tools);
+        delete mcp.output;
+        mcp.responseExample = '예시가 객체가 아니다';
+      });
+      expect(result.issues).toEqual([]);
+    });
+
+    it('조회 계약은 경고만 받고 사전 조회로 쓸 수 있다', () => {
+      const result = check((tools) => {
+        const lookup = addMcpTool(tools, 'cases.owner');
+        Object.assign(tool(tools, 'cases.owner'), {
+          type: 'read',
+          input: { 접수번호: { kind: 'string' } },
+        });
+        lookup.params = { id: '$input.접수번호' };
+        lookup.inputSchema = { type: 'object', required: ['id'] };
+        lookup.responseExample = { case: { id: 'C-1', member: 'm1' } };
+        lookup.owner = { path: 'case.member' };
+        const open = tool(tools, 'cases.open');
+        open.access = 'owner';
+        open.owner = { class: '주문', via: 'member_id' };
+        mcpBinding(tools).owner = {
+          check: 'cases.owner',
+          params: { 접수번호: '$input.제목' },
+        };
+      });
+      expect(
+        result.issues.map(({ code, target }) => ({ code, target })),
+      ).toEqual([
+        { code: 'binding-mcp-read-unverified', target: 'cases.owner' },
+      ]);
+      expect(result.ok).toBe(true);
+    });
   });
 
   it('소유자 계약인 이메일 · 웹훅 바인딩에는 사전 조회가 있어야 한다', () => {

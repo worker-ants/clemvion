@@ -567,6 +567,45 @@ export class IntegrationActivityDto {
   summary: Record<string, unknown>;
 }
 
+// 근거: [MCP 연결 「도구 목록 조회」](CLE-INT-MCP-CONN#도구-목록-조회)
+/** MCP 서버가 알린 도구 하나 */
+export class McpListedToolDto {
+  /** 도구 이름. `tools/call` 에 그대로 쓴다. */
+  @ApiProperty({ example: 'create_ticket' })
+  name: string;
+
+  /** 서버가 알린 표시 이름. 알리지 않았으면 실리지 않습니다. */
+  @ApiPropertyOptional()
+  title?: string;
+
+  /** 서버가 알린 설명. 알리지 않았으면 실리지 않습니다. */
+  @ApiPropertyOptional()
+  description?: string;
+
+  /** 서버가 알린 입력 규격(JSON Schema) */
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: true,
+    example: {
+      type: 'object',
+      properties: { title: { type: 'string' } },
+      required: ['title'],
+    },
+  })
+  inputSchema: Record<string, unknown>;
+}
+
+/** MCP 도구 목록 */
+export class McpToolListDto {
+  /** 서버가 알린 도구 목록 */
+  @ApiProperty({ type: [McpListedToolDto] })
+  items: McpListedToolDto[];
+
+  /** 도구 500개나 20쪽에서 멈춰 받지 못한 도구가 남았는지 */
+  @ApiProperty()
+  truncated: boolean;
+}
+
 /** 연결 테스트 결과 */
 export class TestConnectionResultDto {
   @ApiProperty()

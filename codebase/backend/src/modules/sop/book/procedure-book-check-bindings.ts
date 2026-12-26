@@ -5,6 +5,7 @@ import type {
   ToolCheck,
 } from './procedure-book-check-binding-context';
 import { checkHttpBinding } from './procedure-book-check-binding-http';
+import { checkMcpBinding } from './procedure-book-check-binding-mcp';
 import {
   checkEmailBinding,
   checkWebhookBinding,
@@ -29,7 +30,7 @@ import type {
  *
  * 계약마다 바인딩이 있어야 하는지 보고 바인딩 종류별 검사로 넘긴다. Cafe24 · MakeShop 은
  * `procedure-book-check-binding-operation.ts`, HTTP 는 `procedure-book-check-binding-http.ts`, 이메일 · 웹훅은
- * `procedure-book-check-binding-notify.ts` 다.
+ * `procedure-book-check-binding-notify.ts`, MCP 는 `procedure-book-check-binding-mcp.ts` 다.
  * 코드 목록과 검사 파일들이 함께 쓰는 타입은 `procedure-book-check-binding-context.ts` 에 있다.
  */
 
@@ -57,6 +58,7 @@ const BINDING_CHECKS: {
   makeshop: checkOperationBinding,
   email: checkEmailBinding,
   webhook: checkWebhookBinding,
+  mcp: checkMcpBinding,
 };
 
 /** 바인딩 검사를 돌려 발견을 정의 순서(계약 순서)로 돌려준다. */

@@ -35,6 +35,7 @@ import { EmailRequest } from "./binding-email";
 import { HttpRequest } from "./binding-http";
 import { OutputMapping } from "./binding-output";
 import { OwnerCheck } from "./binding-owner";
+import { McpRequest } from "./binding-mcp";
 import { WebhookRequest } from "./binding-webhook";
 import { FieldRow } from "./form-fields";
 import { useFieldLabels } from "./editor-parts";
@@ -42,7 +43,7 @@ import { useFieldLabels } from "./editor-parts";
 /**
  * 도구 계약의 바인딩 편집기(CLE-SOP-BOOK-UI 「바인딩 편집기」, 형식은 CLE-SOP-BOOK-SCHEMA 「바인딩」).
  *
- * 서비스 유형을 고르고 Cafe24 · MakeShop 은 operation 과 입력 매핑을, HTTP · 이메일 · 웹훅은 저마다의 요청 칸을
+ * 서비스 유형을 고르고 Cafe24 · MakeShop 은 operation 과 입력 매핑을, HTTP · 이메일 · 웹훅 · MCP 는 저마다의 요청 칸을
  * 채운다. 출력 매핑 · 목록 매핑 · 소유자 확인은 모두 같다. 바인딩이 맞는지는 서버 승인 검증(「바인딩 검사」)이
  * 판정하고 그 항목을 해당 칸 아래에 보인다. 화면에는 규칙을 따로 두지 않고 고를 수 없는 것(MakeShop 의 고객 ID ·
  * 소유자 확인, 쓰기 계약의 응답 경로 소유자 확인, 읽기 계약의 이메일 · 웹훅, 받는 주소의 고객 ID)만 후보에서 뺀다.
@@ -131,6 +132,9 @@ export function BindingEditor({
       {binding && requestForm === "http" && <HttpRequest binding={binding} inputFields={inputFields} issues={issues} onChange={onChange} />}
       {binding && requestForm === "email" && <EmailRequest binding={binding} inputFields={inputFields} issues={issues} onChange={onChange} />}
       {binding && requestForm === "webhook" && <WebhookRequest binding={binding} issues={issues} onChange={onChange} />}
+      {binding && requestForm === "mcp" && (
+        <McpRequest binding={binding} isRead={tool.type === "read"} inputFields={inputFields} issues={issues} onChange={onChange} />
+      )}
       {binding && service && (
         <>
           <OutputMapping tool={tool} binding={binding} operation={operation} issues={issues} onChange={onChange} />

@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-DATA"
 title: "절차집 — 저장 구조"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "2914dc36051dfc21fae6da126b02ae6e47d7710a3c9bed7b750e8bf3a5e3898c"
+content_hash: "ded0fa7ceac3cbaccfe68e024c64c73479399b400563e936d55b0a1d7b51dddf"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "53e9ab2400188e07505df4ab0d24a039bc10bcab597fc25180dc7637f5b558f8"
-etag: "sha256-a70caeb6c6abe13a73e80b3a4f4626659c02aadfe677db1c48cf8ef04c9508b9"
+mirror_sha256: "d9a2847445541e72b9d289e18a25a2616acacd40a58c6e37d9f8389789717d09"
+etag: "sha256-ad2ee04d19df0be9e055249bbea63b9b5f11eaf146869ab7ea70a543621cfe31"
 ---
 ## 개요
 
@@ -43,7 +43,7 @@ etag: "sha256-a70caeb6c6abe13a73e80b3a4f4626659c02aadfe677db1c48cf8ef04c9508b9"
 | `version` | integer | 1부터. (`procedure_book_id`, `version`) 유일 |
 | `definition` | jsonb | 승인한 정의 원본. 옛 버전 보기 · 내보내기 · 불러오기에 쓴다 |
 | `compiled` | jsonb | 상속을 풀고 시스템 개념을 더한 실행용 정의. 턴 처리와 도구 실행기는 이것을 읽는다 |
-| `services` | text[] | 바인딩이 쓰는 서비스 유형(`cafe24` · `makeshop` · `http` · `email` · `webhook`). 노드 설정이 연결 칸을 그릴 때 쓴다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)) |
+| `services` | text[] | 바인딩이 쓰는 서비스 유형(`cafe24` · `makeshop` · `http` · `email` · `webhook` · `mcp`). 노드 설정이 연결 칸을 그릴 때 쓴다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)) |
 | `warnings` | jsonb | 승인 때 남은 경고 |
 | `embedding_config_id` | uuid | 아래 세 임베딩을 계산한 모델 설정. 승인 때의 워크스페이스 기본 임베딩 설정이다. FK 를 걸지 않아 설정을 지워도 값이 남는다 |
 | `embedding_model` | varchar(200) | 그 임베딩 모델 ID |

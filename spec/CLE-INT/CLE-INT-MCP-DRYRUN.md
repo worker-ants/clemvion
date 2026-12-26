@@ -2,23 +2,23 @@
 id: "CLE-INT-MCP-DRYRUN"
 title: "MCP 클라이언트 — dry-run 재실행"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MCP"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MCP"]
 area: "CLE-INT"
-content_hash: "2899435f385c8fda05aea79d23b93ae9fbb9727d730055120bb1c0cd8ed3ef5b"
+content_hash: "903a2ba2e934b98b6c5236fdc0fc0d78d42afbe8d2682274e239f95845b0490a"
 read_as: "approved_fallback"
-task: "CLE-T-ZVYG4H"
+task: "CLE-T-BR5WZN"
 source_paths: []
-mirror_sha256: "9225460ac97731a4ba3d0bed433191586075507ae6c042ae90b6dfeb8421a8ca"
-etag: "sha256-b7eb0d1c0c788065ec7f2456bae18384d5b4f8704f7d40426b6cf7c1d1839c18"
+mirror_sha256: "24ba0d4f4d4f14c7d62ec22449b6ed239e04d39ee835ca66cea3fd8edafa6e35"
+etag: "sha256-5e5e22e5a50345ab297eb4b4e74eda062f71f5cfa9afe5d7a65cd2d22db227a6"
 ---
 ## 개요
 
-이 문서는 [MCP 클라이언트](CLE-INT-MCP.md) 의 하위 문서로 dry-run 재실행에서 MCP 도구(외부 MCP 서버 도구와 Cafe24 · MakeShop 내부 MCP 브리지 도구)를 처리하는 도구 프로바이더의 동작과 모의 응답의 형식을 정한다.
+이 문서는 [MCP 클라이언트](CLE-INT-MCP.md) 의 하위 문서로 dry-run 재실행에서 MCP 도구(외부 MCP 서버 도구와 Cafe24 · MakeShop 내부 MCP 브리지 도구)를 처리하는 도구 프로바이더의 동작과 모의 응답의 형식을 정한다. SOP 도구 실행기가 부르는 외부 MCP 도구는 [MCP 바인딩 「dry-run」](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MCP.md#dry-run)이 정한다. 판정은 같고 연결과 도구 목록 조회도 하지 않는 점이 다르다.
 
 ## 범위와 판정
 

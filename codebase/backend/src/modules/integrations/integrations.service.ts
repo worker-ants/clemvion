@@ -1,6 +1,7 @@
 import {
   Injectable,
   Logger,
+  BadGatewayException,
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
@@ -90,16 +91,17 @@ import {
   ConnectionPreview,
   McpTestConnectionService,
 } from '../mcp/mcp-test-connection.service';
+import {
+  type McpListedTool,
+  McpToolListService,
+} from '../mcp/mcp-tool-list.service';
+import { readMcpConnectParams } from '../mcp/mcp-connect-params';
 import { MCP_ERROR_CODES } from '../mcp/mcp-error-codes';
 import { IntegrationActionRequiredNotifier } from './integration-action-required-notifier.service';
 import { clampMessage } from './clamp-message';
 import { testDatabaseConnection } from './database-connection-tester';
 import { testHttpConnection } from './http-connection-tester';
-import {
-  McpConnectParams,
-  ServerCapabilities,
-  ServerInfo,
-} from '../mcp/mcp-client.service';
+import { ServerCapabilities, ServerInfo } from '../mcp/mcp-client.service';
 import { listAllCafe24Operations } from '../../nodes/integration/cafe24/metadata';
 import { listAllMakeshopOperations } from '../../nodes/integration/makeshop/metadata';
 import { OperationCatalogDto } from './dto/responses/integration-response.dto';
@@ -188,10 +190,23 @@ const INTEGRATION_SORT_COLUMNS: Record<string, string> = {
  * 않았으므로 테스트 하나가 스레드를 둘 이상 쥘 수 있다(그래도 테스트 수에 비례해 묶인다). 타임아웃을 거는 것으로는
  * 안 된다 — 응답만 끊을 뿐 스레드는 lookup 이 끝날 때까지 잡혀 있다.
  *
+ * MCP 도구 목록 조회(`listMcpTools`)도 이 줄을 함께 쓴다. 슬롯을 얻은 뒤의 전체 한도는 `MCP_CALL_TIMEOUT_MS`(기본
+ * 30초)이고 닫기에 최대 1초가 더 든다. 데이터베이스 연결 테스트가 잡는 시간과 비슷하다.
+ *
  * 지금의 entity tester 둘은 호스트가 `*.cafe24api.com` · `connect.makeshop.co.kr` 로 고정이라 이 위험이 없지만, 확장점으로
  * 들어오는 테스터가 사용자 host 를 받을 수 있으므로 기본적으로 같은 상한에 묶는다.
  */
 export const CONNECTION_TEST_MAX_CONCURRENCY = 2;
+
+const UNREADABLE_CREDENTIALS_MESSAGE =
+  'Credentials cannot be decrypted with the current key. Reconnect to rebuild this integration.';
+
+/** 저장한 값을 고쳐도 풀리지 않는 도구 목록 조회 실패. 에러 봉투의 상태가 502 다. */
+const MCP_SERVER_SIDE_FAILURES: ReadonlySet<string> = new Set([
+  MCP_ERROR_CODES.CONNECT_FAILED,
+  MCP_ERROR_CODES.LIST_FAILED,
+  MCP_ERROR_CODES.TIMEOUT,
+]);
 
 /**
  * `integration_usage_log.api_{label,method,path}` 컬럼의 길이 제약 (각각 128/8/256)
@@ -612,6 +627,7 @@ export class IntegrationsService {
     private readonly integrationCacheBus: IntegrationCacheBus,
     private readonly dataSource: DataSource,
     private readonly actionRequiredNotifier: IntegrationActionRequiredNotifier,
+    private readonly mcpToolList: McpToolListService,
   ) {
     this.transportTesters = new Map<string, TransportTester>([
       ['mcp', this.testMcpTransport.bind(this)],
@@ -1363,8 +1379,7 @@ export class IntegrationsService {
       return {
         success: false,
         code: 'INTEGRATION_CREDENTIALS_UNREADABLE',
-        message:
-          'Credentials cannot be decrypted with the current key. Reconnect to rebuild this integration.',
+        message: UNREADABLE_CREDENTIALS_MESSAGE,
       };
     }
     // pending_install: token not yet issued — external probe is meaningless.
@@ -1392,6 +1407,48 @@ export class IntegrationsService {
       entity.authType,
       entity.credentials,
     );
+  }
+
+  /**
+   * 저장된 MCP 통합의 도구 목록([MCP 연결 「도구 목록 조회」](CLE-INT-MCP-CONN#도구-목록-조회)). 연결 테스트처럼 활동 로그를
+   * 남기지 않고 통합 상태도 바꾸지 않는다. 동시 실행 상한도 연결 테스트와 나눠 쓴다. 실패는 에러 봉투로 답한다. 저장한 값을
+   * 고쳐야 풀리면 400, 상대 서버 쪽 실패면 502 다.
+   */
+  async listMcpTools(
+    id: string,
+    workspaceId: string,
+    userId: string,
+  ): Promise<{ items: McpListedTool[]; truncated: boolean }> {
+    const entity = await this.requireVisible(id, workspaceId, userId);
+    if (entity.serviceType !== 'mcp') {
+      throw new BadRequestException({
+        code: 'INTEGRATION_TYPE_MISMATCH',
+        message: 'This integration is not an MCP server',
+      });
+    }
+    if (entity.status !== 'connected') {
+      throw new BadRequestException({
+        code: 'INTEGRATION_NOT_CONNECTED',
+        message: 'This integration is not connected',
+      });
+    }
+    if (isUnreadableCredentials(entity.credentials)) {
+      throw new BadRequestException({
+        code: 'INTEGRATION_CREDENTIALS_UNREADABLE',
+        message: UNREADABLE_CREDENTIALS_MESSAGE,
+      });
+    }
+    const { authType, credentials } = entity;
+    const result = await this.connectionTestLimit(() =>
+      this.mcpToolList.list(authType, credentials),
+    );
+    if (result.ok) {
+      return { items: result.items, truncated: result.truncated };
+    }
+    const { code, message } = result;
+    throw MCP_SERVER_SIDE_FAILURES.has(code)
+      ? new BadGatewayException({ code, message })
+      : new BadRequestException({ code, message });
   }
 
   async previewTest(body: PreviewTestDto): Promise<IntegrationTestResult> {
@@ -2250,9 +2307,15 @@ export class IntegrationsService {
     authType: string,
     credentials: Record<string, unknown>,
   ): Promise<IntegrationTestResult> {
-    const result = await this.mcpTestConnection.test(
-      this.toMcpConnectParams(authType, credentials),
-    );
+    const params = readMcpConnectParams(authType, credentials);
+    if ('problem' in params) {
+      return {
+        success: false,
+        message: params.problem,
+        code: MCP_ERROR_CODES.AUTH_FAILED,
+      };
+    }
+    const result = await this.mcpTestConnection.test(params);
     if (result.success) {
       return {
         success: true,
@@ -2267,37 +2330,5 @@ export class IntegrationsService {
       message: result.message,
       code: result.code ?? 'MCP_CONNECT_FAILED',
     };
-  }
-
-  /**
-   * Converts the validated `Integration.credentials` JSONB shape into the
-   * discriminated union {@link McpConnectParams} that {@link McpClientService}
-   * accepts. Validation has already ensured required fields exist.
-   */
-  private toMcpConnectParams(
-    authType: string,
-    credentials: Record<string, unknown>,
-  ): McpConnectParams {
-    const url = credentials.url as string;
-    const defaultHeaders = credentials.default_headers as
-      Record<string, string> | undefined;
-    if (authType === 'bearer_token') {
-      return {
-        authType: 'bearer_token',
-        url,
-        token: credentials.token as string,
-        defaultHeaders,
-      };
-    }
-    if (authType === 'api_key') {
-      return {
-        authType: 'api_key',
-        url,
-        headerName: credentials.header_name as string,
-        value: credentials.value as string,
-        defaultHeaders,
-      };
-    }
-    return { authType: 'none', url, defaultHeaders };
   }
 }

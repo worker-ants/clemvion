@@ -23,7 +23,7 @@ export const SOP_AGENT_CONNECTION_KEYS = SOP_CONNECTION_SERVICES;
 
 /** 화면 번역의 키라 원문 그대로 적는다(`backend-labels.test.ts`). 목록과 같은지는 `sop-agent.schema.spec.ts` 가 본다. */
 const UNKNOWN_CONNECTION_KEY =
-  'Unknown connection key. Use http, cafe24, makeshop, email or webhook.';
+  'Unknown connection key. Use http, cafe24, makeshop, email, webhook or mcp.';
 
 /** 표현식을 평가하는 필드. 나머지 필드는 리터럴만 받는다(REQ-SOPNODE-008). */
 const EXPRESSION_FIELDS: ReadonlySet<string> = new Set(['model', 'replyModel']);
@@ -62,6 +62,7 @@ const CONNECTION_FIELDS = {
   makeshop: connectionField('MakeShop Connection', 4),
   email: connectionField('Email Connection', 5),
   webhook: connectionField('Webhook Connection', 6),
+  mcp: connectionField('MCP Connection', 7),
 } satisfies Record<SopConnectionService, ReturnType<typeof connectionField>>;
 
 export const sopAgentNodeConfigSchema = z
@@ -76,23 +77,23 @@ export const sopAgentNodeConfigSchema = z
       .meta({ ui: { label: 'Procedure Book', widget: 'text', hidden: true } }),
     connections: z.object(CONNECTION_FIELDS).strict().nullish(),
     llmConfigId: optionalId({
-      ui: { label: 'LLM Provider', widget: 'llm-config-selector', order: 7 },
+      ui: { label: 'LLM Provider', widget: 'llm-config-selector', order: 8 },
     }),
     model: z
       .string()
       .nullish()
-      .meta({ ui: { label: 'Model', widget: 'text', order: 8 } }),
+      .meta({ ui: { label: 'Model', widget: 'text', order: 9 } }),
     replyLlmConfigId: optionalId({
       ui: {
         label: 'Reply LLM Provider',
         widget: 'llm-config-selector',
-        order: 9,
+        order: 10,
       },
     }),
     replyModel: z
       .string()
       .nullish()
-      .meta({ ui: { label: 'Reply Model', widget: 'text', order: 10 } }),
+      .meta({ ui: { label: 'Reply Model', widget: 'text', order: 11 } }),
     maxTransitionsPerTurn: z
       .number()
       .int()
@@ -100,7 +101,7 @@ export const sopAgentNodeConfigSchema = z
       .max(50)
       .default(10)
       .meta({
-        ui: { label: 'Max Transitions per Turn', widget: 'number', order: 11 },
+        ui: { label: 'Max Transitions per Turn', widget: 'number', order: 12 },
       }),
     maxTurns: z
       .number()
@@ -108,7 +109,7 @@ export const sopAgentNodeConfigSchema = z
       .min(0)
       .max(200)
       .default(30)
-      .meta({ ui: { label: 'Max Turns', widget: 'number', order: 12 } }),
+      .meta({ ui: { label: 'Max Turns', widget: 'number', order: 13 } }),
     toolTimeoutSec: z
       .number()
       .int()
@@ -116,7 +117,7 @@ export const sopAgentNodeConfigSchema = z
       .max(120)
       .default(30)
       .meta({
-        ui: { label: 'Tool Timeout (sec)', widget: 'number', order: 13 },
+        ui: { label: 'Tool Timeout (sec)', widget: 'number', order: 14 },
       }),
     /** 켜면 `out_of_scope` 포트가 보이고, 포트가 이어졌을 때 범위 밖 문의를 답하지 않고 넘긴다(REQ-SOPNODE-044 · 045). */
     outOfScopePort: z
@@ -126,7 +127,7 @@ export const sopAgentNodeConfigSchema = z
         ui: {
           label: 'Pass Out-of-Scope Inquiries',
           widget: 'checkbox',
-          order: 14,
+          order: 15,
         },
       }),
     /** 켜면 앞 노드가 답하지 않고 넘긴 고객 메시지로 첫 턴을 바로 돌린다(CLE-NODE-SOP-CARRY). */
@@ -137,7 +138,7 @@ export const sopAgentNodeConfigSchema = z
         ui: {
           label: 'Start with Passed Message',
           widget: 'checkbox',
-          order: 15,
+          order: 16,
         },
       }),
   })

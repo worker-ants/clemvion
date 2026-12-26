@@ -129,6 +129,7 @@ export function readHttpResponseBody(
 export const httpBindingAdapter: BindingAdapter<HttpBinding> = (binding) => ({
   operation: bindingOperationName(binding),
   operationWrite: false,
+  mocksReadInDryRun: !NO_BODY_METHODS.has(binding.method),
   scopeOperation: null,
   mainWriteContext: {},
   buildTarget: (ctx, options) => ({
