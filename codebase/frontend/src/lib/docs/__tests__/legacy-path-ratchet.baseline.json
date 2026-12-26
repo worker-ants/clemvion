@@ -293,7 +293,7 @@
     "codebase/backend/src/nodes/ai/ai-agent/ai-agent.thread.spec.ts": 3,
     "codebase/backend/src/nodes/ai/ai-agent/ai-condition-evaluator.ts": 2,
     "codebase/backend/src/nodes/ai/ai-agent/ai-memory-manager.ts": 2,
-    "codebase/backend/src/nodes/ai/ai-agent/ai-turn-executor.ts": 28,
+    "codebase/backend/src/nodes/ai/ai-agent/ai-turn-executor.ts": 26,
     "codebase/backend/src/nodes/ai/ai-agent/tool-payload-budget.ts": 1,
     "codebase/backend/src/nodes/ai/ai-agent/tool-providers/agent-tool-provider.interface.ts": 10,
     "codebase/backend/src/nodes/ai/ai-agent/tool-providers/cafe24-mcp-tool-provider.spec.ts": 4,
