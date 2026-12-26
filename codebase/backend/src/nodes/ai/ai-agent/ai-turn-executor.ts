@@ -166,10 +166,12 @@ interface RagDiagnostics {
   /**
    * 사유 — KB 미설정 / 검색 불가 / 빈 결과 등 사용자 디버깅용
    * (spec/5-system/9-rag-search.md §4.2). `resultCount === 0` 일 때만 세팅되며,
-   * 우선순위 `empty_kb_list` → `kb_unsearchable` → `no_results`.
+   * 우선순위 `empty_kb_list` → `kb_unsearchable` → `search_failed` → `no_results`.
    * `kb_unsearchable`: 호출된 KB 가 전부 검색 불가(embedding_dimension NULL).
+   * `search_failed`: 임베딩이나 조회가 실패한 호출이 있음.
    */
-  skipReason?: 'empty_kb_list' | 'kb_unsearchable' | 'no_results';
+  skipReason?:
+    'empty_kb_list' | 'kb_unsearchable' | 'search_failed' | 'no_results';
   /**
    * 리랭킹 후처리 진단 — `rerank_mode ≠ off` KB 호출 시에만 포함
    * (spec/5-system/9-rag-search.md §4.2). KB tool 이 여러 번 호출되면 가장 최근
@@ -379,9 +381,10 @@ export function capFormDataBytes(
  * `meta.ragDiagnostics` / `meta.ragSources` 의 값을 한곳에서 만들기 위한 헬퍼.
  *
  * `skipReason` 판정 (`getDiagnostics`, spec §4.2): `resultCount === 0` 일 때만
- * 세팅하며 우선순위는 `empty_kb_list` → `kb_unsearchable` → `no_results`. 그중
- * `kb_unsearchable` 은 **모든 KB 호출이 검색 불가**일 때 — 즉
- * `unsearchableKbCallCount === kbCallCount (> 0)` — 로 판정한다.
+ * 세팅하며 우선순위는 `empty_kb_list` → `kb_unsearchable` → `search_failed` →
+ * `no_results`. 그중 `kb_unsearchable` 은 **모든 KB 호출이 검색 불가**일 때 — 즉
+ * `unsearchableKbCallCount === kbCallCount (> 0)` — 로 판정하고 `search_failed` 는
+ * 실패한 호출이 **하나라도** 있으면 고른다. 0건이 자료 때문인지 알 수 없기 때문이다.
  */
 class RagAccumulator {
   private readonly searchedKbIds = new Set<string>();
@@ -391,6 +394,7 @@ class RagAccumulator {
   // KB tool 호출 총 횟수와 그중 검색 불가(unsearchable) 판정된 호출 수.
   private kbCallCount = 0;
   private unsearchableKbCallCount = 0;
+  private failedKbCallCount = 0;
   // 마지막으로 관측된 rerank 진단 (rerank_mode ≠ off KB 호출에서만 set). 여러 KB
   // tool 호출 시 가장 최근 것을 보존 — 단일 객체 스키마(spec §4.2).
   private rerank?: import('../../../modules/knowledge-base/search/rerank.service').RerankDiagnostics;
@@ -426,6 +430,7 @@ class RagAccumulator {
     this.resultCount += d.resultCount;
     this.kbCallCount += 1;
     if (d.unsearchable) this.unsearchableKbCallCount += 1;
+    if (d.failed) this.failedKbCallCount += 1;
     // rerank 진단은 rerank_mode ≠ off KB 호출 시에만 delta 에 실린다. 있으면
     // 가장 최근 것으로 갱신 (단일 객체 스키마 — spec §4.2).
     if (d.rerank) this.rerank = d.rerank;
@@ -461,12 +466,17 @@ class RagAccumulator {
     };
     if (this.resultCount === 0) {
       // 우선순위: 호출된 KB 가 전부 검색 불가(embedding_dimension NULL)면
-      // kb_unsearchable, 그 외(검색은 됐으나 임계 미달 등)면 no_results (spec §4.2).
-      base.skipReason =
+      // kb_unsearchable, 실패한 호출이 있으면 search_failed, 그 외(검색은 됐으나
+      // 임계 미달 등)면 no_results (CLE-KB-SEARCH-TOOL 「검색 진단」).
+      if (
         this.kbCallCount > 0 &&
         this.unsearchableKbCallCount === this.kbCallCount
-          ? 'kb_unsearchable'
-          : 'no_results';
+      ) {
+        base.skipReason = 'kb_unsearchable';
+      } else {
+        base.skipReason =
+          this.failedKbCallCount > 0 ? 'search_failed' : 'no_results';
+      }
     }
     // rerank_mode ≠ off KB 가 호출됐다면 가장 최근 rerank 진단을 노출 (spec §4.2).
     if (this.rerank) {

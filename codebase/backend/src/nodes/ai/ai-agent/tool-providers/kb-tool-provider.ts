@@ -3,6 +3,7 @@ import {
   ToolCall,
   ToolDef,
 } from '../../../../modules/llm/interfaces/llm-client.interface';
+import { describeSearchError } from '../../../../modules/knowledge-base/search/describe-search-error.util';
 import { RagSearchService } from '../../../../modules/knowledge-base/search/rag-search.service';
 import { KnowledgeBaseService } from '../../../../modules/knowledge-base/knowledge-base.service';
 import {
@@ -232,7 +233,7 @@ export class KbToolProvider implements AgentToolProvider {
         );
         kbName = kb.name;
       } catch {
-        // KB 메타 조회 실패해도 검색은 시도. 검색이 빈 결과로 graceful fallback.
+        // KB 메타 조회 실패해도 검색은 시도한다. 이름은 결과에 보이는 값일 뿐이다.
       }
     }
 
@@ -254,12 +255,13 @@ export class KbToolProvider implements AgentToolProvider {
       rerankDiagnostics = meta.rerank;
       unsearchable = meta.unsearchable;
     } catch (err) {
-      const rawMsg = err instanceof Error ? err.message : String(err);
-      KbToolProvider.logger.warn(`KB search failed (kb=${kbId}): ${rawMsg}`);
-      // 원시 예외 메시지(`KB search failed: ${rawMsg}`)는 내부 호스트명·DB
-      // 연결 문자열·스택 단편 등을 포함할 수 있다. tool_result content 는 그대로
-      // LLM 다음 turn 에 주입돼 사용자 응답으로 인용될 수 있으므로, 외부에는
-      // 고정 사용자 메시지만 노출하고 원시 메시지는 logger.warn 으로만 남긴다.
+      KbToolProvider.logger.warn(
+        `KB search failed (kb=${kbId}): ${describeSearchError(err)}`,
+      );
+      // 원시 예외 메시지는 내부 호스트명·DB 연결 문자열·스택 단편 등을 포함할 수
+      // 있다. tool_result content 는 그대로 LLM 다음 turn 에 주입돼 사용자 응답으로
+      // 인용될 수 있고 `error` 는 도구 호출 이벤트와 실행 기록에 실려 화면에 보인다.
+      // 그래서 밖에는 고정 문구와 코드만 싣고 원인은 정리해서 로그에만 남긴다.
       const safeMessage =
         'KB 검색이 일시적으로 실패했습니다. 잠시 후 다시 시도해 주세요.';
       return {
@@ -272,11 +274,12 @@ export class KbToolProvider implements AgentToolProvider {
           results: [],
         }),
         status: 'error',
-        error: rawMsg,
+        error: 'search_failed',
         ragDiagnosticsDelta: {
           kbId,
           query: args.query,
           resultCount: 0,
+          failed: true,
         },
       };
     }

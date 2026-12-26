@@ -332,6 +332,9 @@ export const editor: Dict["editor"] = {
     metaToolCalls: "Tool Calls",
     ragNoKbConfigured: "No knowledge bases configured for this node.",
     ragEmptyUserPrompt: "User message was empty — RAG search skipped.",
+    ragKbUnsearchable:
+      "The knowledge base could not be searched because it is being re-embedded or needs re-embedding.",
+    ragSearchFailed: "Knowledge base search failed. Run it again shortly.",
     ragNoResults: "No matching chunks found above threshold.",
     ragNotRun: "RAG search did not run.",
     references: "References",

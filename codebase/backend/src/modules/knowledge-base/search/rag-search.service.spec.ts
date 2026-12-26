@@ -1,4 +1,4 @@
-import { Logger, NotFoundException } from '@nestjs/common';
+import { HttpException, Logger, NotFoundException } from '@nestjs/common';
 import { RagSearchService, type SearchOneRequest } from './rag-search.service';
 
 // PR4b: KB 의 legacy embeddingModel / embeddingLlmConfigId 컬럼이 은퇴됨.
@@ -135,17 +135,37 @@ describe('RagSearchService', () => {
       expect(mockLlmService.embed).not.toHaveBeenCalled();
     });
 
-    it('should gracefully degrade on error and return empty array', async () => {
+    it('should pass the 404 for a missing embedding config through', async () => {
+      const missing = new NotFoundException({ code: 'MODEL_CONFIG_NOT_FOUND' });
       mockDataSource.query.mockResolvedValueOnce([makeKbRow({ id: 'kb-1' })]);
-      mockModelConfigService.resolveEmbedding.mockRejectedValue(
-        new Error('Config not found'),
-      );
+      mockModelConfigService.resolveEmbedding.mockRejectedValue(missing);
 
-      const result = await service.search('query', ['kb-1'], 'ws-1');
-      expect(result).toEqual([]);
+      await expect(service.search('query', ['kb-1'], 'ws-1')).rejects.toBe(
+        missing,
+      );
     });
 
-    // AI 에이전트 노드가 쓰는 검색은 실패를 사유 없이 빈 결과로 돌려준다. 사유가 필요한 쪽은 searchOne 을 쓴다.
+    // 제공자 SDK 오류의 `status` 가 이 API 의 응답 상태가 되면 안 된다.
+    // 오류에 상태가 없으면 공용 예외 필터가 500 `INTERNAL_ERROR` 로 답한다.
+    it('should drop the status and the text of a provider error', async () => {
+      mockDataSource.query.mockResolvedValueOnce([makeKbRow({ id: 'kb-1' })]);
+      mockLlmService.embed.mockRejectedValue(
+        Object.assign(
+          new Error('401 Incorrect API key provided: sk-secret-1234567890ab'),
+          { status: 401 },
+        ),
+      );
+
+      const error: unknown = await service
+        .search('query', ['kb-1'], 'ws-1')
+        .catch((err: unknown) => err);
+      expect(error).toBeInstanceOf(Error);
+      expect(error).not.toBeInstanceOf(HttpException);
+      expect(error).not.toHaveProperty('status');
+      expect((error as Error).stack).not.toContain('sk-secret');
+    });
+
+    // 빈 결과로 바꾸면 부르는 쪽이 「자료에 없다」와 「찾지 못했다」를 가를 수 없다. 사유가 필요한 쪽은 searchOne 을 쓴다.
     it.each([
       [
         'knowledge base lookup',
@@ -172,12 +192,12 @@ describe('RagSearchService', () => {
         },
       ],
     ])(
-      'searchWithMeta should return empty results when the %s fails',
+      'searchWithMeta should throw when the %s fails',
       async (_label, arrange) => {
         arrange();
-        expect(await service.searchWithMeta('query', ['kb-1'], 'ws-1')).toEqual(
-          { results: [] },
-        );
+        await expect(
+          service.searchWithMeta('query', ['kb-1'], 'ws-1'),
+        ).rejects.toThrow('boom');
       },
     );
 
@@ -1435,9 +1455,9 @@ describe('RagSearchService', () => {
       it('신호가 없는 검색은 옵션 없이 한 번만 부른다', async () => {
         mockLlmService.embed.mockRejectedValue(rateLimited());
 
-        expect(await service.searchWithMeta('query', [KB_ID], 'ws-1')).toEqual({
-          results: [],
-        });
+        await expect(
+          service.searchWithMeta('query', [KB_ID], 'ws-1'),
+        ).rejects.toThrow('429');
         expect(mockLlmService.embed).toHaveBeenCalledTimes(1);
         expect(mockLlmService.embed.mock.calls[0][3]).toBeUndefined();
       });
