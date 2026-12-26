@@ -275,7 +275,8 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
       if (isBeforeThread(state.messages, action.at)) return state;
       if (state.phase === "awaiting_user_message") return { ...state, phase: "streaming", pending: null };
       // 방금 보낸 글이 실려 왔으면 서버가 그 메시지를 받았다. 뒤늦게 전송이 실패로 끝나도 되돌리지 않는다. 글이 다르면
-      // 겹쳐 보낸 앞 메시지나 다른 탭의 메시지라 그대로 둔다.
+      // 접수된 것으로 보지 않는다. 겹쳐 보낸 앞 메시지, 다른 탭의 메시지, 서버가 시크릿처럼 보이는 부분을 가린 메시지가
+      // 그렇다. 글이 똑같은 다른 메시지는 구분하지 못한다.
       if (action.text === undefined || state.unconfirmedSend?.text !== action.text) return state;
       return { ...state, unconfirmedSend: undefined };
     case "DISPLAY_MESSAGE":
@@ -400,8 +401,8 @@ function sopCardsWithout(state: WidgetState, cardKey: string | undefined): Parti
  *
  * `[ended]` 로 가지 않는다. 메시지 전송이 실패했고 그 사이 SSE 로 접수 이벤트 · 응답 · 대기 표면이 오지
  * 않았으면 낙관적으로 그린 말풍선을 거두고 보낸 글을 입력창에 되돌린다(REQ-WCWIDGET-054). 하나라도 왔으면
- * 서버가 받은 것이라 안내만 보인다. 그 판정은 `unconfirmedSend` 가 남아 있는지 하나로 한다(셋 중 하나가
- * 오면 지운다). SOP 카드 응답이 실패했으면 그 카드의 버튼을 다시 켠다. 이미 끝났거나 차단된 화면은
+ * 서버가 받은 것이라 안내만 보인다. 그 판정은 `unconfirmedSend` 가 남아 있는지 하나로 한다(지우는 조건은 그
+ * 필드의 주석에 있다). SOP 카드 응답이 실패했으면 그 카드의 버튼을 다시 켠다. 이미 끝났거나 차단된 화면은
  * 바꾸지 않는다.
  */
 function applyCommandFailure(
