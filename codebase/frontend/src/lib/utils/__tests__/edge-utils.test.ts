@@ -24,6 +24,7 @@ import {
 import type { Node, Edge } from "@xyflow/react";
 import { useNodeDefinitionsStore } from "@/lib/stores/node-definitions-store";
 import type { NodeDefinition } from "@/lib/node-definitions";
+import { resolveDynamicPorts } from "@/lib/node-definitions/resolve-dynamic-ports";
 
 beforeAll(() => {
   const make = (
@@ -45,7 +46,7 @@ beforeAll(() => {
   useNodeDefinitionsStore.setState({
     status: "ready",
     error: null,
-    order: ["loop", "map", "foreach", "http_request", "sop_agent"],
+    order: ["loop", "map", "foreach", "http_request", "sop_agent", "information_extractor"],
     definitions: {
       loop: make("loop", { isContainer: true }),
       map: make("map", { isContainer: true }),
@@ -68,6 +69,15 @@ beforeAll(() => {
           { id: "out_of_scope", label: "Out of Scope", type: "system" },
           { id: "error", label: "Error", type: "error" },
         ],
+      }),
+      // 백엔드 `information-extractor.schema.ts` 와 같다. 정적 `outputs` 에는 멀티턴 포트가 없고 `out` 이 data 다.
+      information_extractor: make("information_extractor", {
+        category: "ai",
+        outputs: [
+          { id: "out", label: "Output", type: "data" },
+          { id: "error", label: "Error", type: "error" },
+        ],
+        dynamicPorts: { kind: "info-extractor-mode", modeField: "mode", multiTurnValue: "multi_turn" },
       }),
     },
   });
@@ -99,6 +109,16 @@ describe("resolvePortType", () => {
       expect(resolvePortType(handle, "sop_agent")).toBe("system");
     },
   );
+
+  // 정보 추출기의 포트 점은 모드별 동적 포트로 칠한다. 연결선도 같은 정의에서 색을 얻어야 한다(CLE-T-7ZZ7KD).
+  it.each(["single_turn", "multi_turn"])("정보 추출기(%s)의 연결선은 포트 점과 종류가 같다", (mode) => {
+    const definition = useNodeDefinitionsStore.getState().definitions.information_extractor;
+    const ports = resolveDynamicPorts("information_extractor", { mode }, definition);
+    expect(ports.length).toBeGreaterThan(1);
+    for (const port of ports) {
+      expect(resolvePortType(port.id, "information_extractor"), port.id).toBe(port.type);
+    }
+  });
 
   it("returns 'system' for container done port", () => {
     expect(resolvePortType("done", "loop")).toBe("system");

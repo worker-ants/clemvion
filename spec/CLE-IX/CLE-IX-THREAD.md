@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD"
 title: "대화 스레드"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "3b2dd8f7859983eb000d2bce7d2120b29313449c258af52095f4e9a6510013d9"
+content_hash: "fa1d7ba769571754a9ff798494efdaf38d5e3828e6d55c606280bd2c48f618ac"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-7ZZ7KD"
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "4d41bd0f459882df30f84e75e79632d7e1a1357ea564a8866bf9f2fe0f81daa1"
-etag: "sha256-05b7d5400ee815eda0b135bfbbc65b4ac205d4fb163cc3573b27e281f241c7fc"
+mirror_sha256: "d5352653d2fe133ac1f79ba93bb35cd5096e3552b16d15fc96e266d64a20f653"
+etag: "sha256-3334013772dde22d828d4ff94ebd4f94afb8c71c258ff9011a41271a94c1705a"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§1~§8, 1–467행. §9 미리보기 렌더 규칙과 §8.1·§8.2·§8.5 근거는 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 에 있다) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -77,7 +77,7 @@ etag: "sha256-05b7d5400ee815eda0b135bfbbc65b4ac205d4fb163cc3573b27e281f241c7fc"
 
 #### `system_error`
 
-`system_error` 는 프런트엔드 store 와 내역 화면 전용 출처다. 대화 노드(멀티턴 AI Agent · 멀티턴 정보 추출기 · SOP 에이전트)가 `output.error` 와 함께 끝나면 store 가 대화 끝에 인라인 `system_error` 항목을 붙인다. 실시간 경로는 WS `execution.node.failed` 나 `output.error` 가 설정된 `execution.node.completed` 를 받을 때 붙인다(`use-execution-events.ts`). 내역 화면은 영속된 대화 메시지(`output.result.messages`) 끝에 `output.error` 로 같은 항목을 합성한다(`parseHistoryMessages`).
+`system_error` 는 프런트엔드 store 와 내역 화면 전용 출처다. 대화 노드(멀티턴 AI Agent · 멀티턴 정보 추출기 · SOP 에이전트)가 `output.error` 와 함께 끝나면 store 가 그 노드의 대화 끝에 인라인 `system_error` 항목을 붙인다. 화면에 다른 노드의 대화가 있을 때는 [대화 미리보기 — 다른 노드의 대화가 떠 있을 때의 에러](../CLE-EXEC/CLE-EXEC-PREVIEW-STORE.md#다른-노드의-대화가-떠-있을-때의-에러)를 따른다. 실시간 경로는 WS `execution.node.failed` 나 `output.error` 가 설정된 `execution.node.completed` 를 받을 때 붙인다(`use-execution-events.ts`). 내역 화면은 영속된 대화 메시지(`output.result.messages`) 끝에 `output.error` 로 같은 항목을 합성한다(`parseHistoryMessages`).
 
 단일 턴 AI Agent · 단일 턴 정보 추출기(설정 에코 `config.mode: 'single_turn'`)의 실패 출력에도 `output.error` 가 있지만 실시간 `system_error` 는 붙이지 않는다. 조건은 [대화 미리보기 §다시 시도 버튼 조건](../CLE-EXEC/CLE-EXEC-PREVIEW.md#다시-시도-버튼-조건), 이유는 [대화 미리보기 §단일 턴 실패에는 `system_error` 를 붙이지 않는다](../CLE-EXEC/CLE-EXEC-PREVIEW.md#단일-턴-실패에는-system_error-를-붙이지-않는다) 에 있다. 단일 턴 실패 출력에는 `output.result.messages` 가 없어서 대화형 출력(`isConversationOutput`)으로 보지 않고 내역 화면도 이 항목을 합성하지 않는다(`parseHistoryMessages` 가 빈 목록을 돌려준다). 데이터 형태는 아래 [`system_error` 데이터](#system_error-데이터), 시각 규칙은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 가 정한다.
 
