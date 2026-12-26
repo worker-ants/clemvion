@@ -2,19 +2,19 @@
 id: "CLE-OBS-AUDITNAME"
 title: "감사 action 명명"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "7c72b72b73ff6d302d4d36cfd3646ddec7dce9cff42ad1c7a94bcae2c4823052"
+content_hash: "9cbf881892c937709dcd971898c0dabab9f20ade11ffd03ea1d5b651e2f48851"
 read_as: "approved_fallback"
 task: "CLE-T-KTPH58"
 source_paths: ["spec/5-system/1-auth.md", "spec/conventions/audit-actions.md"]
-mirror_sha256: "52186c4386b34ea8ca12e3617318cd68582009ebd511687dc00384b4643950ec"
-etag: "sha256-30bd2b352955b7ab4d29ae3873bf431600c911c106ec6303dc03740b5d813814"
+mirror_sha256: "372bd5253fc5cbba7f5dc16b9e638064908ed4db2e64ea3f3232eb4c0bb5ed0e"
+etag: "sha256-fa3b67e55bc1e2e96469a881b8bb3232c3f8deeee3398a2278556ae7919a94ed"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/audit-actions.md`, `spec/5-system/1-auth.md` (Rationale 4.1.A) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -63,7 +63,7 @@ etag: "sha256-30bd2b352955b7ab4d29ae3873bf431600c911c106ec6303dc03740b5d813814"
 | `trigger` | 5-1 과거분사 | `notification_secret_rotated`, `chat_channel_bot_token_rotated`, `interaction_token_revoked`, `identity_secret_rotated` |
 | `schedule` | 5-1 과거분사 | `created`, `updated`, `deleted` |
 | `model_config` | 5-2 현재형 | `create`, `update`, `delete`, `set_default` |
-| `procedure_book_shared_template` (미구현) | 5-1 과거분사 | `published`, `targets_updated`, `withdrawn`, `left` |
+| `procedure_book_shared_template` | 5-1 과거분사 | `published`, `targets_updated`, `withdrawn`, `left` |
 
 - `workspace` 가 두 갈래에 걸치는 것은 규칙 5 의 결과다. 소유자 이양은 단일 트랜잭션 행위(5-3)이고 `created`·`updated` 는 일반 CRUD 생애주기(5-1)다.
 - `model_config` 는 `set_default` 가 과거분사로 어색해 5-2 로 묶는다. 토큰 구분자는 규칙 4 대로 밑줄이다. `model_config` 에 `reveal` 이 없는 이유는 모델 설정에 평문 보기 엔드포인트가 없기 때문이다(`auth_config.reveal` 과 다르다).
@@ -123,3 +123,4 @@ etag: "sha256-30bd2b352955b7ab4d29ae3873bf431600c911c106ec6303dc03740b5d813814"
 2026-12-04 에 웹채팅 고객 식별 시크릿 교체(`trigger.identity_secret_rotated`)를 같은 이유로 따로 두었다. 이 시크릿은 그 웹채팅 인스턴스의 회원 서명 검증에만 영향을 줘서 무효가 되는 대상이 앞의 자격 증명들과 다르다. 발급과 교체를 한 감사 액션으로 남기는 근거는 [감사 로그](CLE-OBS-AUDIT.md#고객-식별-시크릿의-발급과-교체를-한-action-으로-남긴다) 에 있다.
 
 감사 액션 이름에는 하위 자원 접두(`notification_*`, `chat_channel_*`, `interaction_*`, `identity_*`)를 담는다. HTTP 경로(`/notification/rotate-secret`, `/chat-channel/rotate-bot-token`, `/interaction/revoke-token`, `/identity/rotate-secret`), 엔티티 컬럼(`chat_channel_token_v2`), 스케줄러(`ChatChannelTokenRotatorService`)가 모두 그 접두를 쓴다. 감사만 다르게 적으면 같은 사실이 두 가지 표기로 갈린다.
+

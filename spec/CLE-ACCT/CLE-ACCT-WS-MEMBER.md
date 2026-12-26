@@ -2,19 +2,19 @@
 id: "CLE-ACCT-WS-MEMBER"
 title: "워크스페이스와 멤버 — 멤버 관리와 역할"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ACCT-WS"
 ancestors: ["CLE-VISION", "CLE-ACCT", "CLE-ACCT-WS"]
 area: "CLE-ACCT"
-content_hash: "5cef78b13b5c4f9a0ae0deefa9c30edaed5978917d0f67a90c638197fb995df9"
+content_hash: "30316e77c9b487f50a7f37f1db1d465d5f094b2ce915154fc87b790c15c6f8da"
 read_as: "approved_fallback"
 task: "CLE-T-KTPH58"
 source_paths: []
-mirror_sha256: "ae3bf525346d80743c1bef417a512b4436ed79670d14d6f1ba4398090ecae611"
-etag: "sha256-8fc19398c1dc004112a8908dc4d99abb52371d5287f076d3167388c2519b9f23"
+mirror_sha256: "a7d2660a30443bcb1e2e11874a149f4d904942cbd0f6a280d757df98b15ef9d8"
+etag: "sha256-041ab76a9563fa5bf46f7e5db737630a4a21632507fc84fd117653b2101ca762"
 ---
 ## 개요
 
@@ -157,7 +157,7 @@ etag: "sha256-8fc19398c1dc004112a8908dc4d99abb52371d5287f076d3167388c2519b9f23"
 - ¶ 입력 대기 응답은 대기 중인 실행에 폼 · 확인 카드 · 버튼 · 메시지를 보내거나 대화를 끝내는 동작이다. REST `POST /api/executions/:id/continue` 는 `@Roles('editor')` 이고 WebSocket 재개 명령 넷과 `execution.retry_last_turn` 은 명령마다 지금 역할을 다시 읽는다([실행 제어 명령과 ack](../CLE-API/CLE-API-WS-EVENTS-COMMANDS.md#23-재개-명령의-에러)). 마지막 턴 재시도에는 재실행의 시작자 조건(§)을 적용하지 않는다. 뷰어 화면에서는 이 입력들을 끄고 이유를 보인다. EIA 토큰 · 채팅 채널 · 웹채팅으로 들어오는 응답은 워크스페이스 역할을 보지 않으므로 이 표의 대상이 아니다. 멤버가 [웹채팅 콘솔](../CLE-WEBCHAT/CLE-WEBCHAT-CONSOLE.md) 의 라이브 미리보기에서 대화하는 것도 위젯이 EIA 토큰으로 보내는 응답이라 여기에 든다.
 - 인증 설정의 R(편집자·뷰어)은 마스킹된 응답 조회(`***<last4>`)를 포함한다. 평문 보기(`POST /api/auth-configs/:id/reveal`)는 별도 동작으로 관리자 이상만 할 수 있고 로그인 비밀번호 재확인과 감사 기록이 필요하다. 인증 설정 API 는 [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) 이 정한다.
 - 폴더·스케줄 지금 실행·에이전트 메모리 행은 각 API 의 권한을 옮긴 것이다([워크플로우 목록과 폴더 §폴더 API](../CLE-WF/CLE-WF-LIST.md#폴더-api), [스케줄 §API](../CLE-TRIG/CLE-TRIG-SCHEDULE.md#api), [에이전트 메모리 §관리 API](../CLE-AI/CLE-AI-MEMORY.md#관리-api)). 에이전트 메모리는 추출이 만들므로 API 에는 조회와 삭제만 있다. 지금 실행 버튼의 화면 노출은 [스케줄의 미결 사항](../CLE-TRIG/CLE-TRIG-SCHEDULE.md#미결-사항) 이다.
-- 이 표에 없는 리소스의 권한은 그 리소스 문서가 정한다. [절차집 템플릿 공유](../CLE-SOP/CLE-SOP-TEMPLATE.md#권한)(미구현)는 지금 워크스페이스의 역할과 함께 공유 대상 워크스페이스에서의 역할도 본다.
+- 이 표에 없는 리소스의 권한은 그 리소스 문서가 정한다. [절차집 템플릿 공유](../CLE-SOP/CLE-SOP-TEMPLATE.md#권한)는 지금 워크스페이스의 역할과 함께 공유 대상 워크스페이스에서의 역할도 본다.
 
 ## 구현 위치
 
@@ -268,3 +268,4 @@ etag: "sha256-8fc19398c1dc004112a8908dc4d99abb52371d5287f076d3167388c2519b9f23"
 - **기각: 모호한 경우에 새 에러 코드를 둔다.** 관리자는 그 계정들을 정리할 수 없고 정리는 운영자가 한다([계정과 워크스페이스 데이터 흐름 「User」](CLE-ACCT-DATA.md#user)). 관리자가 할 수 있는 일은 위 두 길뿐이라 404 의 안내로 충분하다. 새 코드는 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 와 화면 처리도 늘린다.
 - **기각: 묶음 가운데 한 계정을 골라 추가하거나 알린다.** 가장 먼저 가입한 계정을 쓰는 안은 로그인에서도 기각했다([가입과 로그인 Rationale](CLE-ACCT-SIGNIN.md#대소문자만-다른-기존-계정은-대소문자까지-같은-계정만-쓰고-나머지는-모호로-거부한다)). 관리자가 뜻한 사람과 다른 계정이 멤버가 되거나 알림을 받을 수 있다.
 - **기각: 초대에서 묶음 가운데 하나라도 멤버면 409 로 막는다.** 멤버가 아닌 다른 계정이 초대받을 길이 막힌다. 모호한 경우에도 계정 묶음을 돌려주도록 `UsersService.lookupByEmail` 을 바꿔야 한다.
+

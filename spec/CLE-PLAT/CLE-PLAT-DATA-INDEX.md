@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-INDEX"
 title: "데이터 모델 개요 — 인덱스 전략"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "9b32d68ceb33fb127ee0c799ea8ceecd5383c341e4321cc08aa2fb5fa2b960b4"
+content_hash: "cf8a5e750cae011de24521279a7c85285db6a3acf48ead511fd40255375e34a5"
 read_as: "approved_fallback"
 task: "CLE-T-KTPH58"
 source_paths: []
-mirror_sha256: "0314eb59cd1d14a9401111097a5f45e68afb5c472e537dd4456decefae19a6fa"
-etag: "sha256-94f6a00338c6e57e00713bff39093e7296e7a3b526f23828136c6dbc4e585eb8"
+mirror_sha256: "52c3062c6d705e3016f2a938830fd34e90b511da5924459a4def6f3de9f13afb"
+etag: "sha256-a2240dd9351ef47175e3f14ae3d2530580cd631ff9824d16a84c8869f3467ae8"
 ---
 ## 개요
 
@@ -164,8 +164,8 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | 테이블 | 인덱스 | 목적과 근거 |
 | --- | --- | --- |
 | ProcedureBook | `(workspace_id, updated_at DESC)` | 워크스페이스별 절차집 목록의 기본 정렬. FK `ON DELETE CASCADE`(워크스페이스 삭제)도 선두 컬럼으로 쓴다([절차집 저장 구조](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조)) |
-| ProcedureBook | `(id, workspace_id)` UNIQUE | 복합 FK 의 참조 대상(알림 규칙 · 보강함 처리 기록 · 시나리오 · 시나리오 실행 · 작성 실행 · 승인 요청 · 공유 템플릿(미구현)의 `procedure_book_id`). `uq_procedure_book_id_workspace_id`, V162 |
-| ProcedureBook | `(shared_template_id)` WHERE `shared_template_id IS NOT NULL` (미구현) | FK `ON DELETE SET NULL`. [게시 거두기](../CLE-SOP/CLE-SOP-TEMPLATE.md#게시-거두기) |
+| ProcedureBook | `(id, workspace_id)` UNIQUE | 복합 FK 의 참조 대상(알림 규칙 · 보강함 처리 기록 · 시나리오 · 시나리오 실행 · 작성 실행 · 승인 요청 · 공유 템플릿의 `procedure_book_id`). `uq_procedure_book_id_workspace_id`, V162 |
+| ProcedureBook | `(shared_template_id)` WHERE `shared_template_id IS NOT NULL` | FK `ON DELETE SET NULL`. [게시 거두기](../CLE-SOP/CLE-SOP-TEMPLATE.md#게시-거두기) |
 | ProcedureBookVersion | `(procedure_book_id, version)` UNIQUE | 절차집별 버전 번호 유일성과 버전 목록 · 단건 조회. FK `ON DELETE CASCADE`(절차집 삭제)도 쓴다 |
 | `sop_tool_call` | `(workspace_id, action_key)` UNIQUE | 보내기 전의 실행 키 조회. 같은 실행 키의 호출을 한 번만 보낸다 |
 | `sop_tool_call` | `(execution_id)` | FK `ON DELETE CASCADE`. 실행을 지울 때 이 테이블 전체를 읽지 않게 한다 |
@@ -184,8 +184,8 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | `sop_approval_request` | `(execution_id, node_id, case_id, action_id)` UNIQUE, `(node_execution_id)` | 같은 확정에 승인 요청 하나. 실행 · 노드 실행 삭제의 FK CASCADE |
 | `sop_approval_request` | `(procedure_book_id, workspace_id, created_at DESC)` | 복합 FK CASCADE 와 목록 |
 | `sop_approval_request` | 부분 `(expires_at)`, 부분 `(updated_at)` | 만료와 반영하지 않은 결정 찾기. 조건은 [SOP 승인 요청 — 데이터 모델과 API](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#sop_approval_request)에 있다 |
-| `procedure_book_shared_template` (미구현) | `(procedure_book_id)` UNIQUE WHERE `procedure_book_id IS NOT NULL`, `(workspace_id, published_at DESC)` | 절차집마다 공유 템플릿 하나와 FK SET NULL. 게시한 목록과 FK CASCADE |
-| `procedure_book_shared_template_target` (미구현) | `(workspace_id)` | 공유받은 목록과 FK CASCADE |
+| `procedure_book_shared_template` | `(procedure_book_id)` UNIQUE WHERE `procedure_book_id IS NOT NULL`, `(workspace_id, published_at DESC)` | 절차집마다 공유 템플릿 하나와 FK SET NULL. 게시한 목록과 FK CASCADE |
+| `procedure_book_shared_template_target` | `(workspace_id)` | 공유받은 목록과 FK CASCADE |
 
 이 표의 테이블에서 사용자를 가리키는 FK([목록](CLE-PLAT-DATA-FK.md#fk-삭제-동작)의 NO ACTION 열)는 아래 Rationale 의 «라» 와 같은 이유로 인덱스를 두지 않는다. `sop_tool_call` 인덱스 셋의 정본은 [호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call) 이다.
 
@@ -260,3 +260,4 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 - 기각한 대안은 `CONCURRENTLY` 로 UNIQUE 인덱스를 먼저 만드는 파일과 나머지 파일로 나누는 안이다. 얻는 것은 14 ms 동안의 쓰기뿐이고 중간에 실패하면 invalid 인덱스를 치워야 한다.
 
 `alert_rule.procedure_book_id` 에는 인덱스를 두지 않는다. 위 [처분](#쓸-인덱스가-없는-fk-서른하나의-처분)의 «바» 에 있는 `alert_rule.workflow_id` 와 같은 경우다. 절차집을 지울 때 한 번 훑고 조회 경로가 없다.
+

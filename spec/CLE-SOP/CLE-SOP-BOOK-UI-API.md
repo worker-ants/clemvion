@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI-API"
 title: "절차집 — API 요청 · 응답 · 에러"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-UI"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-UI"]
 area: "CLE-SOP"
-content_hash: "dd861bf63c49a46717f853ef779de7eb6b64a01d30b66c370a4661f0c443cda1"
+content_hash: "6bc31f1febec1aa7446420cf6c5375c615a175e9021259407d047f988813c6c7"
 read_as: "approved_fallback"
 task: "CLE-T-KTPH58"
 source_paths: []
-mirror_sha256: "2d03becb86d698eba9fe3c8bf0abfa49532d6dbd0224d725ca39c1fefcbc7a76"
-etag: "sha256-ceb44ff9abdb49859ded82e529838d3fc26498e910226604136687f0dda328e7"
+mirror_sha256: "fe4c3eacdb00747d963e1d034fa5b118ed43025dcb3a6b42f64b8433fe3a6f2e"
+etag: "sha256-5add20849f2de1880ca36c94745316d740408391d0e879e55997de053c33ec55"
 ---
 ## 개요
 
@@ -46,13 +46,13 @@ etag: "sha256-ceb44ff9abdb49859ded82e529838d3fc26498e910226604136687f0dda328e7"
 - 가져오기 · 검증 · 불러오기는 새 자원을 만들지 않으므로 200 이다([응답 규약 §6](../CLE-API/CLE-API-CONV-RESP.md#6-http-상태-코드)).
 - `:id` 는 UUID 이고 `:version` 은 1 이상의 정수다([경로 id 파라미터](../CLE-API/CLE-API-CONV-URL.md#43-경로-id-파라미터)).
 - `/api/procedure-books/:id/inbox` 아래 경로는 [SOP 보강함](CLE-SOP-INBOX.md#api)이, `/scenarios` · `/scenario-runs` · `/scenario-results` 아래 경로는 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#api)가, `/authoring-runs` 아래 경로는 [SOP 작성 어시스턴트](CLE-SOP-AUTHOR.md#api)가, `/approval-requests` 아래 경로는 [SOP 승인 요청 — 데이터 모델과 API](CLE-SOP-APPROVAL-DATA.md#api)가 정한다.
-- 템플릿을 게시하는 `/publish-review-items` · `/publish` 경로와 `/api/shared-procedure-book-templates` 경로(미구현)는 [SOP 절차집 템플릿 공유](CLE-SOP-TEMPLATE.md#api)가 정한다.
+- 템플릿을 게시하는 `/publish-review-items` · `/publish` 경로와 `/api/shared-procedure-book-templates` 경로는 [SOP 절차집 템플릿 공유](CLE-SOP-TEMPLATE.md#api)가 정한다.
 
 ### 요청
 
 | 요청 | 본문 |
 | --- | --- |
-| 만들기 | `{ name, description?, templateKey?, sharedTemplateId?, files? }`. `templateKey` · `sharedTemplateId`(미구현) · `files` 는 하나만 줄 수 있다. 모두 없으면 빈 정의다 |
+| 만들기 | `{ name, description?, templateKey?, sharedTemplateId?, files? }`. `templateKey` · `sharedTemplateId` · `files` 는 하나만 줄 수 있다. 모두 없으면 빈 정의다 |
 | 저장 | `{ name?, description?, definition?, expectedRevision? }`. `definition` 을 주면 `expectedRevision` 이 필요하다 |
 | 가져오기 | `{ files: [{ name, content }], expectedRevision }` |
 | 검증 | `{ definition? }`. 없으면 지금 초안을 검증한다 |
@@ -85,7 +85,7 @@ etag: "sha256-ceb44ff9abdb49859ded82e529838d3fc26498e910226604136687f0dda328e7"
 - `latestVersion.needsReapproval` 은 그 버전의 임베딩 설정 ID · 모델이 지금 기본 임베딩 설정과 다르면 `true` 다. 기본 임베딩 설정이 없으면 `false` 다. 그때 화면은 승인 대화상자의 설정 안내로 알린다.
 - `latestVersion.usesKnowledgeBase` 는 그 버전에 [지식 저장소에서 찾는 계약](CLE-SOP-BOOK-SCHEMA.md#안내-문서-검색-계약의-출처-source)이 있으면 `true` 다. 노드 설정 화면이 [지식 저장소 묶음](../CLE-NODE-AI/CLE-NODE-SOP-KB.md#설정-화면)을 보일지 정할 때 쓴다.
 - `latestVersion.workflowLabels` 는 그 버전의 [워크플로우 바인딩](CLE-SOP-BOOK-SCHEMA-BINDING.md#워크플로우)에 나오는 이름표다. 절차집에 나오는 순서이고 같은 이름표는 한 번만 싣는다. 노드 설정 화면이 [워크플로우 묶음](../CLE-NODE-AI/CLE-NODE-SOP-WF.md#설정-화면)의 칸을 그릴 때 쓴다.
-- `sharedTemplate`(미구현)은 공유 템플릿으로 만든 절차집에 `{ name, publishVersion, currentPublishVersion }` 으로 싣고 나머지는 `null` 이다. 값의 뜻은 [SOP 절차집 템플릿 공유 「API」](CLE-SOP-TEMPLATE.md#api)에 있다. 기본 템플릿의 키는 지금처럼 `templateKey` 에 싣는다.
+- `sharedTemplate` 은 공유 템플릿으로 만든 절차집에 `{ name, publishVersion, currentPublishVersion }` 으로 싣고 나머지는 `null` 이다. 값의 뜻은 [SOP 절차집 템플릿 공유 「API」](CLE-SOP-TEMPLATE.md#api)에 있다. 기본 템플릿의 키는 지금처럼 `templateKey` 에 싣는다.
 - 저장 · 가져오기 · 불러오기 응답은 상세에 `check`(검증 결과)를 더한다. 검증 응답은 검증 결과 하나다([승인 검증 「결과 형식」](CLE-SOP-BOOK-CHECK.md#결과-형식)).
 - 절차집 목록은 [페이지 목록](../CLE-API/CLE-API-CONV-RESP.md#52-목록-응답) `{ data: [...], pagination }` 이고 [offset 방식](../CLE-API/CLE-API-CONV-RESP.md#81-offset-방식-기본)으로 나눈다. 항목은 상세에서 `draft` 와 `embeddingConfigured` 를 뺀 모양이다.
 - 버전 목록도 페이지 목록이다. 정렬 허용 목록과 기본 정렬 컬럼은 `version` 이다. 항목은 `{ version, versionId, approvedAt, approvedBy, note, services, warningCount, embeddingModel }` 다. 버전 하나는 여기에 `definition` · `warnings` 를 더한다. 실행용 컴파일 결과와 개념 · 진입 절차 · 안내 문서 임베딩 벡터는 API 로 내보내지 않는다.
@@ -96,11 +96,11 @@ etag: "sha256-ceb44ff9abdb49859ded82e529838d3fc26498e910226604136687f0dda328e7"
 
 | 코드 | HTTP | 언제 |
 | --- | --- | --- |
-| `VALIDATION_ERROR` | 400 | 요청 본문 · 경로 · 쿼리 값이 틀렸다. 이름 길이, `templateKey` · `sharedTemplateId`(미구현) · `files` 가운데 둘 이상을 함께 줌, `files` 가 20개를 넘음, `definition` 만 주고 `expectedRevision` 이 없음, `:id` 가 UUID 가 아님, `:version` 이 양의 정수가 아님, `version` 쿼리가 숫자도 `draft` 도 아님, 형식이 틀린 `sort` · `order` |
+| `VALIDATION_ERROR` | 400 | 요청 본문 · 경로 · 쿼리 값이 틀렸다. 이름 길이, `templateKey` · `sharedTemplateId` · `files` 가운데 둘 이상을 함께 줌, `files` 가 20개를 넘음, `definition` 만 주고 `expectedRevision` 이 없음, `:id` 가 UUID 가 아님, `:version` 이 양의 정수가 아님, `version` 쿼리가 숫자도 `draft` 도 아님, 형식이 틀린 `sort` · `order` |
 | `PROCEDURE_BOOK_DEFINITION_INVALID` | 400 | 정의가 YAML 로 읽히지 않거나 구조가 틀렸다. `details.errors[{ file, line, column, path, pathTruncated, code, message, params }]` · `details.totalErrors` · `details.totalErrorsExact`([정의 형식 에러 항목](#정의-형식-에러-항목), [정의 형식 에러의 한도](#정의-형식-에러의-한도)) |
 | `EDITOR_REQUIRED` | 403 | 뷰어가 쓰기를 요청했다 |
 | `NOT_A_MEMBER` | 403 | 워크스페이스 멤버가 아니다 |
-| `RESOURCE_NOT_FOUND` | 404 | 절차집 · 버전 · 템플릿이 없다. 공유받지 않은 공유 템플릿도 같다(미구현) |
+| `RESOURCE_NOT_FOUND` | 404 | 절차집 · 버전 · 템플릿이 없다. 공유받지 않은 공유 템플릿도 같다 |
 | `MODEL_CONFIG_NOT_FOUND` | 404 | 승인할 때 워크스페이스에 기본 임베딩 설정이 없다 |
 | `PROCEDURE_BOOK_REVISION_CONFLICT` | 409 | `expectedRevision` 이 지금 값과 다르다. `details.currentRevision` |
 | `PROCEDURE_BOOK_IN_USE` | 409 | 쓰는 워크플로우가 있어 지우지 못한다. `details.usages` |
@@ -108,6 +108,7 @@ etag: "sha256-ceb44ff9abdb49859ded82e529838d3fc26498e910226604136687f0dda328e7"
 | `PAYLOAD_TOO_LARGE` | 413 | 본문이 한도를 넘었다 |
 | `PROCEDURE_BOOK_CHECK_FAILED` | 422 | 승인 검증에 「오류」가 있다. `details.check` 에 검증 결과 |
 | `PROCEDURE_BOOK_IMPORT_TIMEOUT` | 422 | 만들기 · 가져오기의 YAML 처리가 10초를 넘었다. 초안은 그대로다 |
+| `PROCEDURE_BOOK_SHARED_TEMPLATE_DEFINITION_INVALID` | 422 | 만들기에 고른 공유 템플릿의 정의가 지금 형식에 맞지 않는다. 절차집을 만들지 않는다. 공유 템플릿의 다른 코드는 [SOP 절차집 템플릿 공유 「API」](CLE-SOP-TEMPLATE.md#api)에 있다 |
 | `INTERNAL_ERROR` | 500 | 만들기 · 가져오기의 YAML 을 처리하던 워커가 죽었거나 서버가 꺼지는 중이다. 초안은 그대로다 |
 | `PROCEDURE_BOOK_EMBEDDING_FAILED` | 502 | 승인할 때 개념 · 진입 절차 · 안내 문서 임베딩 호출이 실패했다. 같은 요청을 다시 보낼 수 있다 |
 | `SERVICE_UNAVAILABLE` | 503 | 기다리는 가져오기가 한도만큼 있어 만들기 · 가져오기를 받지 못했다. 같은 요청을 다시 보낼 수 있다 |
@@ -174,7 +175,8 @@ etag: "sha256-ceb44ff9abdb49859ded82e529838d3fc26498e910226604136687f0dda328e7"
 
 - `codebase/backend/src/modules/sop/procedure-books/**`: 저장 · 조회 · 가져오기 · 내보내기 · 검증 · 승인 API
 - `codebase/backend/src/modules/sop/procedure-books/{procedure-book-yaml-importer,procedure-book-yaml-import.worker,procedure-book-yaml-import.protocol,procedure-book-import-limits}.ts`: YAML 가져오기를 돌리는 워커 스레드, 처리 시간과 대기 한도, 한도 값
-- `codebase/backend/src/modules/sop/procedure-books/procedure-book-templates.controller.ts`: 템플릿 목록 API
+- `codebase/backend/src/modules/sop/procedure-books/procedure-book-templates.controller.ts`: 기본 템플릿 목록 API
+- `codebase/backend/src/modules/sop/procedure-books/procedure-book-publish.service.ts`: 게시와 확인할 자리 조회. 공유 템플릿의 나머지는 [SOP 절차집 템플릿 공유 「구현 위치」](CLE-SOP-TEMPLATE.md#구현-위치)에 있다
 - `codebase/backend/src/bootstrap/procedure-book-body-parser.ts`: 만들기 · 초안 저장 · 가져오기 · 검증 본문의 1MB 한도
 - `codebase/backend/src/modules/sop/book/procedure-book-errors.ts`: 절차집 에러 코드 상수, 정의 형식 에러 항목의 모양
 - `codebase/backend/src/modules/sop/book/{procedure-book-definition-messages,message-template}.ts`: 정의 형식 에러의 코드와 영문 문장 표, 문장에 값을 끼우는 함수(승인 검증 문장도 쓴다)

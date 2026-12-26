@@ -2,19 +2,19 @@
 id: "CLE-ACCT-WS-AUTHZ"
 title: "워크스페이스와 멤버 — API 인가"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ACCT-WS"
 ancestors: ["CLE-VISION", "CLE-ACCT", "CLE-ACCT-WS"]
 area: "CLE-ACCT"
-content_hash: "1bf0be2b6edb2f644cbe62ff8b68679475356cde69abbfc6e6b230a86cba1d19"
+content_hash: "0317daca363533e036429f8b9dfcdb7a5976232f5a251b4ceea4d856808f96b6"
 read_as: "approved_fallback"
 task: "CLE-T-KTPH58"
 source_paths: []
-mirror_sha256: "2422339cfea9d7266d45db2c5ea1181f803f9f8d02a2f93a6a274d21de37490a"
-etag: "sha256-2b5293f3cf37b3715f53596079e9f6670d018c45e81266ea026364607f79390b"
+mirror_sha256: "d41c730aaa5664f593cdb4c904add354d73952693d0955439322b155cd583c59"
+etag: "sha256-5089a3c34009fd6dba874d82a80c20d5c2f5c36db3f34aeb5d90124b91553aa8"
 ---
 ## 개요
 
@@ -37,7 +37,7 @@ etag: "sha256-2b5293f3cf37b3715f53596079e9f6670d018c45e81266ea026364607f79390b"
 - 가드는 `@WorkspaceId()` 를 소비하는(`handlerConsumesWorkspaceId`) 라우트와 경로 파라미터로 받는 워크스페이스 없이 `@Roles()` 가 붙은 라우트에서 헤더 · 토큰이 가리키는 현재 워크스페이스를 검사한다. `@Roles()` 라우트는 파라미터로 드러내지 않아도 토큰의 `activeWorkspaceId` 클레임이 가리키는 현재 워크스페이스를 쓸 수 있어서다. 경로로 받는 워크스페이스(`@WorkspaceParam(...)`)는 아래 「경로 파라미터로 받는 워크스페이스」 가 다룬다. 그 라우트는 검증에서 빠지는 것이 아니라 인가 대상이 경로 값으로 바뀐다. `@WorkspaceId()` 도 함께 쓸 때만 헤더 · 토큰이 가리키는 현재 워크스페이스의 멤버십을 따로 본다.
 - 제외 대상은 (a) `@Public()` 라우트와 `request.user` 가 없는 미인증 요청(판정은 `JwtAuthGuard` 몫), (b) `@Roles()` · `@WorkspaceId()` · `@WorkspaceParam(...)` 을 하나도 쓰지 않는 라우트다. 시스템 전역 API `GET /api/system-status/overview` 가 (b) 의 예이고 헤더가 와도 멤버십을 확인하지 않는다([시스템 상태](../CLE-OBS/CLE-OBS-STATUS.md)).
 - WebSocket 게이트웨이는 (a) 에 든다. 게이트웨이는 `@Public()` 이고 소켓 요청에는 `request.user` 가 없다. 핸드셰이크에서 토큰의 서명과 `exp` 만 확인하고 토큰 클레임의 워크스페이스를 그대로 쓴다. 그래서 멤버 제거는 액세스 토큰 만료(최대 15분)까지 구독에 반영되지 않는다. 이 창은 받아들인 동작이다([WebSocket 연결 「멤버 제거는 …」](../CLE-API/CLE-API-WS-CONN.md#멤버-제거는-액세스-토큰-만료까지-소켓에-전파하지-않는다)). 재개 명령과 마지막 턴 재시도는 명령마다 역할을 DB 에서 읽고 가드와 같은 코드로 거부한다.
-- 가드는 요청 본문이 가리키는 워크스페이스를 보지 않는다. [절차집 템플릿 공유](../CLE-SOP/CLE-SOP-TEMPLATE.md#권한)(미구현)의 공유 대상 워크스페이스는 서비스가 대상마다 요청자의 역할을 확인한다. 역할이 모자라면 가드의 403 이 아니라 422 `PROCEDURE_BOOK_SHARED_TEMPLATE_TARGET_NOT_ALLOWED` 로 거부한다.
+- 가드는 요청 본문이 가리키는 워크스페이스를 보지 않는다. [절차집 템플릿 공유](../CLE-SOP/CLE-SOP-TEMPLATE.md#권한)의 공유 대상 워크스페이스는 서비스가 대상마다 요청자의 역할을 확인한다. 역할이 모자라면 가드의 403 이 아니라 422 `PROCEDURE_BOOK_SHARED_TEMPLATE_TARGET_NOT_ALLOWED` 로 거부한다.
 
 ### 경로 파라미터로 받는 워크스페이스
 
@@ -191,3 +191,4 @@ NERV Task `CLE-T-CHP94Z` 에서 가드 거부 본문(`workspace-roles.ts`)과 �
 
 - **기각: 한국어를 그대로 둔다.** 영어 로케일에서 한국어가 보이고 규칙 3 과 어긋난 채 남는다.
 - **기각: 서버가 `Accept-Language` 로 문구를 고른다.** 규칙 3 이 금지하고 사전이 둘로 갈린다.
+

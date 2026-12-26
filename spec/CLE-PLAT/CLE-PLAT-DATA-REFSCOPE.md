@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-REFSCOPE"
 title: "데이터 모델 개요 — 참조의 소속"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "50b91cae96a276edbf8754852424f1f794103c4fd4b7a82304f400a2e34bdae6"
+content_hash: "3cc28fc1fe0779c2b1cc7404316d294050a355a7d1e5a3bcc2910fa7feb53343"
 read_as: "approved_fallback"
 task: "CLE-T-KTPH58"
 source_paths: []
-mirror_sha256: "9f1c9be984810be9693f7231e7e032672633c55a7b48bd25775a9fb0c86b01ba"
-etag: "sha256-f41793441b2a77cb1f58853ac763adaf0f56b3a6c9158f4bcf3c85cc270297ca"
+mirror_sha256: "779bb777e93e348002d7313ec5b368283054cc7150b66091435334590e598f79"
+etag: "sha256-c87b177e872d330c3fd460017a37545180ad91c67a1196f7d95032ca6e49eeb2"
 ---
 ## 개요
 
@@ -24,7 +24,7 @@ etag: "sha256-f41793441b2a77cb1f58853ac763adaf0f56b3a6c9158f4bcf3c85cc270297ca"
 
 참조의 소속(reference ownership)은 요청 본문이 가리키는 행의 범위를 정하는 공통 규칙이다. 클라이언트가 요청 본문으로 보내 컬럼에 저장되는 참조 id 는 요청자의 워크스페이스에 있는 행만 가리킨다. 노드 `config` 안에 저장되는 통합 참조 id 와 절차집 참조 id 도 같다([노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#통합-참조)). 워크플로우 안의 구조 참조는 같은 워크플로우의 행만 가리킨다. 구조 참조는 노드의 `container_id`·`tool_owner_id`, 연결선 끝점, 캔버스 저장이 새 노드로 싣는 노드 `id` 다.
 
-[절차집 템플릿 공유](../CLE-SOP/CLE-SOP-TEMPLATE.md)(미구현)의 두 필드 `sharedTemplateId` 와 `addWorkspaceIds` 는 이 규칙의 예외다. 워크스페이스 사이에서 절차집을 옮기는 기능이라 다른 워크스페이스를 가리키는 것이 정상이다. 서버는 두 필드에 소속 대신 아래 예외 4 · 5 의 검사를 저장 전에 한다.
+[절차집 템플릿 공유](../CLE-SOP/CLE-SOP-TEMPLATE.md)의 두 필드 `sharedTemplateId` 와 `addWorkspaceIds` 는 이 규칙의 예외다. 워크스페이스 사이에서 절차집을 옮기는 기능이라 다른 워크스페이스를 가리키는 것이 정상이다. 서버는 두 필드에 소속 대신 아래 예외 4 · 5 의 검사를 저장 전에 한다.
 
 서버는 이 규칙을 어긴 요청을 저장 전에 거부한다. 실행 경로나 조회 경로가 워크스페이스로 거르는지에 기대지 않는다. 저장이 첫 방어선이다. 노드 `config` 안의 통합 참조와 절차집 참조만은 복제·가져오기·버전 복원에서 거부하지 않고 비운다([노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#통합-참조)).
 
@@ -44,8 +44,8 @@ etag: "sha256-f41793441b2a77cb1f58853ac763adaf0f56b3a6c9158f4bcf3c85cc270297ca"
 | 노드 `config` 안의 통합 참조([노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#통합-참조) 목록의 자리). 노드 생성·수정과 캔버스 저장은 거부하고 가져오기·복제·버전 복원은 비운다 | Integration | 워크스페이스. 개인 통합이면 [개인 통합 사용 판정](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)을 통과해야 한다. 새로 넣거나 바꾼 참조만 보고 표현식 참조는 판정하지 않는다 |
 | SOP 에이전트 노드 `config.procedureBookId`([노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#통합-참조) 목록의 자리). 거부와 비우기는 위 행과 같다 | ProcedureBook | 워크스페이스. 개인 통합 판정은 없다 |
 | 트리거 생성·수정 `interaction.identity.memberSource.integrationId`([회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처)) | Integration(Cafe24) | 워크스페이스. 조직 통합(공개 범위 `organization`)만 받는다. 없는 통합 · 다른 워크스페이스 통합 · 개인 통합을 구분하지 않는다. 트리거 `config` JSONB 안의 값이라 DB 제약은 없다 |
-| 절차집 만들기 `sharedTemplateId` (미구현) | 공유 템플릿(`procedure_book_shared_template`) | 지금 워크스페이스가 게시했거나 공유받은 템플릿. 다른 워크스페이스의 행일 수 있다. 응답은 아래 예외 4 |
-| 절차집 게시와 공유 대상 바꾸기 `addWorkspaceIds` (미구현) | Workspace | 다른 워크스페이스. 새로 더하는 대상마다 요청한 사람이 그 워크스페이스의 편집자 이상이어야 한다. 응답은 아래 예외 5 |
+| 절차집 만들기 `sharedTemplateId` | 공유 템플릿(`procedure_book_shared_template`) | 지금 워크스페이스가 게시했거나 공유받은 템플릿. 다른 워크스페이스의 행일 수 있다. 응답은 아래 예외 4 |
+| 절차집 게시와 공유 대상 바꾸기 `addWorkspaceIds` | Workspace | 다른 워크스페이스. 새로 더하는 대상마다 요청한 사람이 그 워크스페이스의 편집자 이상이어야 한다. 응답은 아래 예외 5 |
 
 거부 응답은 다음과 같다.
 
@@ -54,18 +54,18 @@ etag: "sha256-f41793441b2a77cb1f58853ac763adaf0f56b3a6c9158f4bcf3c85cc270297ca"
 - 예외 1: 모델 설정 참조는 기존 검증기(`findEntity(id, workspaceId, kind)`)를 그대로 써서 404 `MODEL_CONFIG_NOT_FOUND` 다.
 - 예외 2: 트리거 `authConfigId` 는 400 `AUTH_CONFIG_NOT_FOUND` 다([에러 코드 규약과 카탈로그 §트리거 인증 설정 연결](../CLE-API/CLE-API-ERRCODES.md#614-트리거-인증-설정-연결-도메인-문서-참조)).
 - 예외 3: 어시스턴트 세션 생성 `workflowId` 는 404 `WORKFLOW_NOT_FOUND` 다([에러 코드 규약과 카탈로그 §AI 어시스턴트 세션 API](../CLE-API/CLE-API-ERRCODES.md#619-ai-어시스턴트-세션-api-도메인-문서-참조)). 이 코드는 어시스턴트 세션 API 에서만 쓴다. 같은 API 의 조회 파라미터 검사는 [AI 어시스턴트 스트리밍과 세션 API 「세션 REST API」](../CLE-WF/CLE-WF-ASSIST-PROTO.md#세션-rest-api) 가 정한다.
-- 예외 4 (미구현): 절차집 만들기의 `sharedTemplateId` 는 지금 워크스페이스가 게시했거나 공유받은 템플릿인지 본다. 아니면 404 `RESOURCE_NOT_FOUND` 다. 없는 템플릿과 공유되지 않은 템플릿을 구분하지 않는다.
-- 예외 5 (미구현): 절차집 게시와 공유 대상 바꾸기의 `addWorkspaceIds` 는 새로 더하는 대상마다 요청한 사람이 그 워크스페이스의 편집자 이상인지 본다. 하나라도 아니면 422 `PROCEDURE_BOOK_SHARED_TEMPLATE_TARGET_NOT_ALLOWED` 와 `details: { workspaceIds }` 를 돌려주고 아무것도 바꾸지 않는다. 없는 워크스페이스와 권한이 없는 워크스페이스를 구분하지 않는다.
+- 예외 4: 절차집 만들기의 `sharedTemplateId` 는 지금 워크스페이스가 게시했거나 공유받은 템플릿인지 본다. 아니면 404 `RESOURCE_NOT_FOUND` 다. 없는 템플릿과 공유되지 않은 템플릿을 구분하지 않는다.
+- 예외 5: 절차집 게시와 공유 대상 바꾸기의 `addWorkspaceIds` 는 새로 더하는 대상마다 요청한 사람이 그 워크스페이스의 편집자 이상인지 본다. 하나라도 아니면 422 `PROCEDURE_BOOK_SHARED_TEMPLATE_TARGET_NOT_ALLOWED` 와 `details: { workspaceIds }` 를 돌려주고 아무것도 바꾸지 않는다. 없는 워크스페이스와 권한이 없는 워크스페이스를 구분하지 않는다.
 - 예외 4 · 5 의 정본은 [다른 워크스페이스를 가리키는 두 필드](../CLE-SOP/CLE-SOP-TEMPLATE.md#다른-워크스페이스를-가리키는-두-필드)다.
 - 없는 id 와 다른 워크스페이스의 id 를 구분하지 않는다.
 
-절차집 자체를 고치는 API 의 요청 본문에는 예외 4 의 `sharedTemplateId`(미구현) 말고는 다른 행을 가리키는 id 가 없다. 절차집과 버전은 경로 파라미터로 정하고 기본 템플릿은 고정 키(`templateKey`)로 고른다([절차집 — 화면과 API 「요청」](../CLE-SOP/CLE-SOP-BOOK-UI.md#요청)). 게시와 공유 대상 바꾸기(미구현)도 절차집이나 공유 템플릿은 경로 파라미터로 정한다. 그 본문에서 저장할 참조를 담는 필드는 예외 5 의 `addWorkspaceIds` 하나다. `removeWorkspaceIds` 는 이미 저장한 대상에서 찾기만 한다. [보강함](../CLE-SOP/CLE-SOP-INBOX.md#요청) 요청의 항목 id 는 행에 저장할 참조가 아니라 처리할 대상이다. 경로의 절차집과 현재 워크스페이스에 없는 항목은 거절하지 않고 `not_found` 로 건너뛴다. [시나리오 실행](../CLE-SOP/CLE-SOP-SCENARIO.md#권한과-워크스페이스-경계) 요청은 시나리오 id 목록과 모델 설정 id 를 받는다. 시나리오는 경로의 절차집에서 찾고 하나라도 없으면 404 `RESOURCE_NOT_FOUND` 다. 모델 설정은 예외 1 과 같은 검증기를 쓴다. [작성 실행](../CLE-SOP/CLE-SOP-AUTHOR.md#권한과-워크스페이스-경계) 요청은 모델 설정 id 하나를 받고 같은 검증기를 쓴다.
+절차집 자체를 고치는 API 의 요청 본문에는 예외 4 의 `sharedTemplateId` 말고는 다른 행을 가리키는 id 가 없다. 절차집과 버전은 경로 파라미터로 정하고 기본 템플릿은 고정 키(`templateKey`)로 고른다([절차집 — 화면과 API 「요청」](../CLE-SOP/CLE-SOP-BOOK-UI.md#요청)). 게시와 공유 대상 바꾸기도 절차집이나 공유 템플릿은 경로 파라미터로 정한다. 그 본문에서 저장할 참조를 담는 필드는 예외 5 의 `addWorkspaceIds` 하나다. `removeWorkspaceIds` 는 이미 저장한 대상에서 찾기만 한다. [보강함](../CLE-SOP/CLE-SOP-INBOX.md#요청) 요청의 항목 id 는 행에 저장할 참조가 아니라 처리할 대상이다. 경로의 절차집과 현재 워크스페이스에 없는 항목은 거절하지 않고 `not_found` 로 건너뛴다. [시나리오 실행](../CLE-SOP/CLE-SOP-SCENARIO.md#권한과-워크스페이스-경계) 요청은 시나리오 id 목록과 모델 설정 id 를 받는다. 시나리오는 경로의 절차집에서 찾고 하나라도 없으면 404 `RESOURCE_NOT_FOUND` 다. 모델 설정은 예외 1 과 같은 검증기를 쓴다. [작성 실행](../CLE-SOP/CLE-SOP-AUTHOR.md#권한과-워크스페이스-경계) 요청은 모델 설정 id 하나를 받고 같은 검증기를 쓴다.
 
 현재 구현은 버전 복원 경로(`skipLegacyDataGates`)에서도 캔버스 저장의 참조 검사를 건너뛰지 않는다. 이 검사는 옛 데이터 호환 게이트가 아니라 워크스페이스 경계이기 때문이다(`workflows.service.ts`). 통합 참조도 복원에서 검사하지만 거절하지 않고 [노드의 통합 참조](CLE-PLAT-DATA-INTREF.md#통합-참조) 대로 비운다. 결정의 근거와 이 규칙 밖에 남긴 것은 [Rationale](#본문-참조-id-도-저장-전에-소속을-본다) 에 있다.
 
 ## 저장된 교차 행 점검
 
-[참조의 소속](#참조의-소속) 의 저장 경계(2026-09-27) 이전에 저장된 행은 다른 워크스페이스의 행을 가리킬 수 있었다. 이 절은 그런 행이 실행에 닿을 때의 동작을 정한다. 2026-10-05 의 복합 FK 검증(V147) 뒤로는 [범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약) 의 참조에 그런 행이 남지 않는다. FK 트리거를 끄는 복제 모드의 쓰기는 예외다. 이 절의 «교차 행» 은 id 참조가 다른 워크스페이스의 행을 가리키는 행이다. 노드 구조 참조와 연결선 끝점은 다른 워크플로우의 행을 가리키는 행이다. 절차집의 `shared_template_id` 와 공유 템플릿의 공유 대상 행(미구현)은 다른 워크스페이스를 가리키는 것이 정상이라 교차 행이 아니다. 트리거 `config` 안의 비밀 참조는 이 절 밖이다. 그쪽은 [시크릿 저장소 「교차 행 점검과 정리」](../CLE-INT/CLE-INT-SECRET.md#교차-행-점검과-정리) 가 다룬다.
+[참조의 소속](#참조의-소속) 의 저장 경계(2026-09-27) 이전에 저장된 행은 다른 워크스페이스의 행을 가리킬 수 있었다. 이 절은 그런 행이 실행에 닿을 때의 동작을 정한다. 2026-10-05 의 복합 FK 검증(V147) 뒤로는 [범위 참조의 DB 제약](CLE-PLAT-DATA-FK.md#범위-참조의-db-제약) 의 참조에 그런 행이 남지 않는다. FK 트리거를 끄는 복제 모드의 쓰기는 예외다. 이 절의 «교차 행» 은 id 참조가 다른 워크스페이스의 행을 가리키는 행이다. 노드 구조 참조와 연결선 끝점은 다른 워크플로우의 행을 가리키는 행이다. 절차집의 `shared_template_id` 와 공유 템플릿의 공유 대상 행은 다른 워크스페이스를 가리키는 것이 정상이라 교차 행이 아니다. 트리거 `config` 안의 비밀 참조는 이 절 밖이다. 그쪽은 [시크릿 저장소 「교차 행 점검과 정리」](../CLE-INT/CLE-INT-SECRET.md#교차-행-점검과-정리) 가 다룬다.
 
 2026-10-05 운영 DB 점검에서 교차 행은 0 행이었고 점검 SQL 은 걷었다. 노드 구조 참조와 연결선 끝점은 그 점검이 다 보지 못했다. 경위와 한계는 [Rationale](#저장된-교차-행은-실행-때-한-번-더-막고-운영-점검으로-찾는다) 에 있다.
 
@@ -131,8 +131,9 @@ etag: "sha256-f41793441b2a77cb1f58853ac763adaf0f56b3a6c9158f4bcf3c85cc270297ca"
 
 결정일: 2026-12-27
 
-[절차집 템플릿 공유](../CLE-SOP/CLE-SOP-TEMPLATE.md)(미구현)의 `sharedTemplateId` 와 `addWorkspaceIds` 를 [참조의 소속](#참조의-소속) 의 예외 4 · 5 로 더했다. 저장 전에 검사한다는 [위 결정](#본문-참조-id-도-저장-전에-소속을-본다)은 그대로다. 기각한 안은 [두 필드는 참조의 소속 규칙에서 뺀다](../CLE-SOP/CLE-SOP-TEMPLATE.md#두-필드는-참조의-소속-규칙에서-뺀다) 에 있다.
+[절차집 템플릿 공유](../CLE-SOP/CLE-SOP-TEMPLATE.md)의 `sharedTemplateId` 와 `addWorkspaceIds` 를 [참조의 소속](#참조의-소속) 의 예외 4 · 5 로 더했다. 저장 전에 검사한다는 [위 결정](#본문-참조-id-도-저장-전에-소속을-본다)은 그대로다. 기각한 안은 [두 필드는 참조의 소속 규칙에서 뺀다](../CLE-SOP/CLE-SOP-TEMPLATE.md#두-필드는-참조의-소속-규칙에서-뺀다) 에 있다.
 
 - **다른 워크스페이스를 가리켜도 되는 이유**: 이 규칙이 막으려던 것은 권한 없는 행을 가리키는 일이다. 두 예외의 검사가 그것을 막는다. 템플릿은 게시했거나 공유받은 것만 고를 수 있고 공유 대상은 요청한 사람이 편집자 이상인 곳만 더할 수 있다.
 - **400 을 쓰지 않는 이유**: 공유되지 않은 템플릿은 그 워크스페이스에 없는 것과 같아서 404 다. 공유 대상은 본문의 형식은 맞고 요청한 사람의 역할이 모자란 경우라서 422 다.
 - **DB 가 한 번 더 막지 않는다**: 두 참조는 부모와 자식의 워크스페이스가 달라도 되므로 복합 FK 로 대조할 수 없다. 그래서 저장 전 검사가 빠지면 막을 곳이 없다. 구현할 때 정적 가드(`reference-scope-guard.ts`)의 분류에 두 필드를 «검사한다» 로 올리고 예외 4 · 5 의 검증기를 검사 호출 목록에 더한다.
+

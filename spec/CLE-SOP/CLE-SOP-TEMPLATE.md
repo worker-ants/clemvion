@@ -2,21 +2,21 @@
 id: "CLE-SOP-TEMPLATE"
 title: "SOP 절차집 템플릿 공유"
 type: "feature"
-version: 1
+version: 2
 status: "approved"
 requirements: ["REQ-SOPTEMPLATE-001", "REQ-SOPTEMPLATE-002", "REQ-SOPTEMPLATE-003", "REQ-SOPTEMPLATE-004", "REQ-SOPTEMPLATE-005", "REQ-SOPTEMPLATE-006", "REQ-SOPTEMPLATE-007", "REQ-SOPTEMPLATE-008", "REQ-SOPTEMPLATE-009", "REQ-SOPTEMPLATE-010", "REQ-SOPTEMPLATE-011", "REQ-SOPTEMPLATE-012", "REQ-SOPTEMPLATE-013", "REQ-SOPTEMPLATE-014", "REQ-SOPTEMPLATE-015", "REQ-SOPTEMPLATE-016", "REQ-SOPTEMPLATE-017"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "07820e37f4ea26ee57e39ccbc8e53a39db315c33a378e423858e9f35e7b7dec1"
+content_hash: "c3ebbf74d45d8e9c2c1c2d9f7a26a80512ec1bbc562d1c8cdf5ee4e96825c046"
 read_as: "approved_fallback"
 task: "CLE-T-KTPH58"
 source_paths: []
-mirror_sha256: "5a357a914ed9caa4dfaaaec7c7f8cb3532cb98f98c01882202458c24811c3e6b"
-etag: "sha256-afcacc41bc55201aac47a24fdcb83524382da1e61d1884d8175cc55f6bde4ffc"
+mirror_sha256: "4b566d388d9fed0fe253afe1f0496d9f013f60efe5455d29acd2a9c5a15984e2"
+etag: "sha256-1b0eb16c459b653279a7e9cd7b6537eebfa6d773e15652662ef5ce54fd541749"
 ---
-> 구현 상태: 미구현 · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -90,19 +90,19 @@ SOP 절차집 템플릿 공유는 승인한 절차집을 템플릿으로 게시�
 | --- | --- |
 | 안내 문서 | 제목 · 본문 · 볼 수 있는 역할 |
 | 고객에게 하는 말 | 절차의 `unavailable`, `escalateTo` 의 `reason` |
-| 절차 설명 | 절차의 이름 · 의미 조건, 필요한 값의 이름 · 설명 · 값 목록과 값 이름 · 기본값 |
-| 조건식 | `condition` · `terminal` · `escalateTo.when` · `outcomeCheck.succeeded` 에 적은 상수 |
-| 개념 체계 | 클래스의 이름과 속성 이름, 인스턴스의 이름 · 설명, 관계의 이름 · 설명 |
-| 도구 계약 | 계약의 설명, 필요한 역할, 입력 · 출력 · 행의 값 이름과 값 목록 |
-| HTTP 바인딩 | 경로, 경로 · 쿼리 · 본문의 고정 값, 응답 예시 |
+| 절차 설명 | 절차의 이름 · 의미 조건, 필요한 값의 이름 · 설명 · 값 목록과 값 이름 · 기본값, 저장할 값의 이름, 작성 재료(`compose.from`) 가운데 정의에 없는 이름 |
+| 조건식 | `condition` · `terminal` · `escalateTo.when` · `outcomeCheck.succeeded` 에 적은 상수와 정의에 없는 이름 |
+| 개념 체계 | 클래스의 이름과 속성 이름(식별 속성 · 소유자 속성 포함), 인스턴스의 이름 · 설명, 관계의 이름 · 설명 |
+| 도구 계약 | 계약의 설명, 필요한 역할, 입력 · 출력 · 행의 값 이름과 값 목록, 소유자 확인에 쓰는 속성 |
+| HTTP 바인딩 | 경로, 경로 · 쿼리 · 본문의 고정 값, 쿼리 · 본문 입력의 이름, 응답 예시 |
 | 이메일 바인딩 | 받는 주소, 제목, 본문 |
-| 웹훅 바인딩 | 본문의 고정 값, 응답 예시 |
-| MCP 바인딩 | 도구 이름, 고정 값, 입력 규격, 응답 예시 |
-| [워크플로우 바인딩](CLE-SOP-TOOL-SERVICE-WF.md) | 이름표, 고정 값, 응답 예시 |
+| 웹훅 바인딩 | 본문의 고정 값, 본문 입력의 이름, 응답 예시 |
+| MCP 바인딩 | 도구 이름, 고정 값, 입력의 이름, 입력 규격, 응답 예시 |
+| [워크플로우 바인딩](CLE-SOP-TOOL-SERVICE-WF.md) | 이름표, 고정 값, 입력의 이름, 응답 예시 |
 | 쇼핑몰 바인딩 | 입력의 고정 값 |
 
 - 자리마다 그 글이 있는 곳을 절차 · 도구 계약 · 클래스 같은 요소의 ID 로 알린다. ID 도 사람이 짓는 이름이라 회사 안의 말이 들어 있을 수 있다. 다른 글이 없는 요소도 ID 는 보여 준다.
-- 다른 요소나 값을 가리키는 이름과 값 식(`$` 로 시작하는 참조), 형식이 정한 값은 보여 주지 않는다. 가리키는 대상의 자리에서 이미 보인다.
+- 다른 요소나 값을 가리키는 이름과 값 식(`$` 로 시작하는 참조), 형식이 정한 값은 보여 주지 않는다. 가리키는 대상의 자리에서 이미 보인다. 조건식과 작성 재료에서 정의에 없는 값을 가리키는 이름은 보여 준다. 승인할 때는 경고만 하고 다른 자리에서는 보이지 않는 이름이다.
 - 정의 형식의 필드마다 「보여 준다」와 「보여 주지 않는다」 가운데 하나를 코드의 표에 적는다. 표에 없는 필드가 있으면 테스트가 실패한다. 형식에 필드를 더한 사람이 이 표를 빠뜨리지 않게 하려는 것이다.
 - 자동으로 찾아 지우는 기능은 없다. 무엇이 내부 정보인지는 회사마다 다르다.
 
@@ -129,7 +129,7 @@ SOP 절차집 템플릿 공유는 승인한 절차집을 템플릿으로 게시�
 
 - 만들기 창의 템플릿 목록을 「기본 템플릿」과 「공유 템플릿」으로 나눈다. 공유 템플릿이 없으면 두 번째 묶음은 보이지 않는다. 고를 템플릿이 하나뿐이면 지금처럼 미리 골라 두고 둘 이상이면 고르지 않은 채로 연다.
 - 늘 지금 게시 버전으로 만든다. 옛 게시 버전은 고를 수 없다.
-- 정의는 [옛 버전 불러오기](CLE-SOP-BOOK.md#저장-구조)와 같은 방식으로 다시 정규화한다. 지금 서버가 읽지 못하는 형식이면 422 로 거절하고 만들지 않는다. 화면은 게시한 쪽에서 다시 게시해야 한다고 알린다. 만드는 사람은 그 정의를 고칠 수 없어서 [YAML 을 가져올 때](CLE-SOP-BOOK-UI-API.md)의 형식 에러와 안내가 다르다. 서버를 차례로 배포하는 동안 새 서버가 게시한 정의를 옛 서버가 읽는 경우가 여기에 든다.
+- 정의는 [초안을 저장할 때](CLE-SOP-BOOK.md#초안)와 같은 방식으로 다시 정규화한다. 지금 서버가 읽지 못하는 형식이면 422 로 거절하고 만들지 않는다. 화면은 게시한 쪽에서 다시 게시해야 한다고 알린다. 만드는 사람은 그 정의를 고칠 수 없어서 [YAML 을 가져올 때](CLE-SOP-BOOK-UI-API.md)의 형식 에러와 안내가 다르다. 서버를 차례로 배포하는 동안 새 서버가 게시한 정의를 옛 서버가 읽는 경우가 여기에 든다.
 - 정의에는 연결 · 지식 저장소 · 워크플로우의 ID 가 없다. 만든 쪽이 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 설정에서 자기 워크스페이스의 것을 고른다. 고르지 않았을 때의 경고와 실행 결과는 노드의 기존 규칙을 따른다. 무엇을 골라야 하는지는 목록에서 알 수 있다. 바인딩에 쓰인 서비스 유형, 워크플로우 바인딩의 이름표, 지식 저장소를 찾는지가 나온다.
 - 만든 절차집은 원본과 따로 고치고 따로 승인한다. 승인 검증과 임베딩은 만든 워크스페이스의 설정으로 한다.
 
@@ -202,12 +202,12 @@ PK 는 `(template_id, workspace_id)` 다. 공유받은 목록을 찾는 `(worksp
 | `POST /api/procedure-books` | 편집자 | `sharedTemplateId` 를 받는다. `templateKey` · `files` 와 함께 주면 400 `VALIDATION_ERROR` 다 |
 
 - 에러 코드의 접두는 `PROCEDURE_BOOK_SHARED_TEMPLATE_` 다. 아래에는 뒷부분만 적는다. 기본 템플릿에는 쓰지 않는다.
-- 게시 본문은 `{ approvedVersion, expectedPublishVersion, name, description?, reviewed, addWorkspaceIds?, removeWorkspaceIds? }` 다. 처음 게시할 때 `expectedPublishVersion` 은 `null` 이다. 이름과 설명이 길이를 넘으면 400 `VALIDATION_ERROR` 다.
+- 게시 본문은 `{ approvedVersion, expectedPublishVersion, name, description?, reviewed, addWorkspaceIds?, removeWorkspaceIds? }` 다. 처음 게시할 때 `expectedPublishVersion` 은 `null` 이다. 이름과 설명이 길이를 넘으면 400 `VALIDATION_ERROR` 다. `description` 을 생략하거나 `null` 로 주면 설명이 없다. 다시 게시할 때도 전에 있던 설명이 지워지므로 화면은 늘 지금 설명을 보낸다.
 - `reviewed` 가 `true` 가 아니면 422 `…_REVIEW_REQUIRED` 다. `details` 는 없다.
-- 승인 버전이 최신이 아니거나 게시 버전이 다르면 409 `…_VERSION_CONFLICT` 와 `details: { approvedVersion, publishVersion }` 이다. 두 값은 지금 값이다. 어느 쪽이 달라도 화면은 확인할 자리를 다시 불러오므로 코드를 나누지 않는다.
+- 승인 버전이 최신이 아니거나 게시 버전이 다르면 409 `…_VERSION_CONFLICT` 와 `details: { approvedVersion, publishVersion }` 이다. 두 값은 지금 값이다. 게시한 템플릿이 없으면 `publishVersion` 은 `null` 이다. 어느 쪽이 달라도 화면은 확인할 자리를 다시 불러오므로 코드를 나누지 않는다.
 - 승인 버전이 없는 절차집은 409 `…_SOURCE_NOT_APPROVED` 다. `details` 는 없다.
 - 공유 템플릿의 정의가 지금 형식에 맞지 않아 절차집을 만들 수 없으면 422 `…_DEFINITION_INVALID` 다. `details` 는 없다. 어긋난 자리는 서버 로그에만 남긴다.
-- 공유 대상은 더할 것과 뺄 것만 보낸다([근거](#공유-대상은-더할-것과-뺄-것만-보낸다)). 이미 있는 대상을 더하거나 없는 대상을 빼는 것은 무시한다. 같은 워크스페이스가 두 목록에 함께 있으면 400 `VALIDATION_ERROR` 다. 바꾼 뒤의 대상이 50곳을 넘으면 422 `…_TARGET_LIMIT_EXCEEDED` 와 `details: { limit }` 이고 아무것도 바꾸지 않는다.
+- 공유 대상은 더할 것과 뺄 것만 보낸다([근거](#공유-대상은-더할-것과-뺄-것만-보낸다)). 두 목록은 생략할 수 있고 `null` 이나 UUID 가 아닌 값은 400 `VALIDATION_ERROR` 다. 겹친 값은 하나로 센다. 이미 있는 대상을 더하거나 없는 대상을 빼는 것은 무시한다. 같은 워크스페이스가 두 목록에 함께 있으면 400 `VALIDATION_ERROR` 다. 바꾼 뒤의 대상이 50곳을 넘으면 422 `…_TARGET_LIMIT_EXCEEDED` 와 `details: { limit }` 이고 아무것도 바꾸지 않는다.
 - 공유 대상에 더할 수 없는 워크스페이스가 있으면 422 `…_TARGET_NOT_ALLOWED` 와 `details: { workspaceIds }` 다. 없는 워크스페이스와 권한이 없는 워크스페이스를 가르지 않는다. 하나라도 있으면 아무것도 바꾸지 않는다.
 - 목록은 기본 템플릿 목록처럼 [고정 목록](../CLE-API/CLE-API-CONV-RESP.md#53-고정-목록-응답) `{ data: { items } }` 다. 한 워크스페이스에서 보이는 템플릿은 많아야 수십 건이다. 마지막 게시 시각이 늦은 것부터 준다. 항목은 `{ id, name, description, publisherName, publishVersion, publishedAt, services, workflowLabels, usesKnowledgeBase, owned }` 다. `procedureBookId`(원본 절차집)와 `shareCount`(공유 대상 수)도 모든 항목에 있다. 공유받은 항목(`owned: false`)에서는 둘 다 `null` 이고 게시한 항목에서 원본을 지웠으면 `procedureBookId` 만 `null` 이다.
 - 게시와 공유 대상 바꾸기는 관리자 조회와 같은 모양으로 답한다. 목록 항목에 `shares: [{ workspaceId, workspaceName }]` 를 더한 것이다.
@@ -246,7 +246,7 @@ PK 는 `(template_id, workspace_id)` 다. 공유받은 목록을 찾는 `(worksp
 | `procedure_book_shared_template.withdrawn` | 게시한 곳 | `procedureBookId`(원본을 지웠으면 `null`), `publishVersion` |
 | `procedure_book_shared_template.left` | 공유받은 곳 | `publishVersion` |
 
-`resource_type` 은 `procedure_book_shared_template` 이고 `resource_id` 는 템플릿 ID 다. 정의의 내용은 감사 로그에 싣지 않는다. 공유받은 곳에서 템플릿으로 절차집을 만드는 일은 지금의 절차집 만들기처럼 감사 로그에 남기지 않는다.
+`resource_type` 은 `procedure_book_shared_template` 이고 `resource_id` 는 템플릿 ID 다. 정의의 내용은 감사 로그에 싣지 않는다. `shareWorkspaceIds` 는 게시한 뒤의 공유 대상 전체다. `targets_updated` 에는 실제로 더하거나 뺀 것만 싣고 바뀐 것이 없으면 남기지 않는다. 공유받은 곳에서 템플릿으로 절차집을 만드는 일은 지금의 절차집 만들기처럼 감사 로그에 남기지 않는다.
 
 ## 배포
 
@@ -262,7 +262,19 @@ PK 는 `(template_id, workspace_id)` 다. 공유받은 목록을 찾는 `(worksp
 
 ## 구현 위치
 
-미구현이다. 구현하는 PR 이 이 절을 채운다.
+- `codebase/backend/src/modules/sop/book/procedure-book-review-items.ts`: 확인할 자리 모으기
+- `codebase/backend/src/modules/sop/book/procedure-book-review-fields.ts`: 정의 형식의 필드마다 보여 줄지 감출지 적은 표
+- `codebase/backend/src/modules/sop/procedure-books/procedure-book-publish.service.ts`: 확인할 자리 조회와 게시
+- `codebase/backend/src/modules/sop/procedure-books/procedure-books.service.ts`: 공유 템플릿으로 만들기
+- `codebase/backend/src/modules/sop/shared-templates/**`: 목록 · 조회 · 공유 대상 바꾸기 · 게시 거두기 · 공유 끊기, 두 테이블의 엔티티
+- `codebase/backend/migrations/V175__procedure_book_shared_template.sql`: 두 테이블
+- `codebase/backend/migrations/V176__procedure_book_shared_template_source.sql` ~ `codebase/backend/migrations/V178__procedure_book_shared_template_source_index.sql`: `procedure_book` 의 새 컬럼 · FK · 인덱스
+- `codebase/frontend/src/lib/api/shared-procedure-book-templates.ts` · `codebase/frontend/src/components/procedure-book/use-shared-templates.ts`: 화면의 API 호출
+- `codebase/frontend/src/components/procedure-book/publish-template-button.tsx` · `codebase/frontend/src/components/procedure-book/publish-template-dialog.tsx`: 게시 버튼과 게시 창
+- `codebase/frontend/src/components/procedure-book/shared-template-review-items.tsx` · `codebase/frontend/src/components/procedure-book/shared-template-targets.tsx`: 확인할 자리와 공유 대상 고르기
+- `codebase/frontend/src/components/procedure-book/published-templates-dialog.tsx` · `codebase/frontend/src/components/procedure-book/shared-template-confirm-dialog.tsx`: 게시한 템플릿 창, 게시 거두기 · 공유 끊기 확인 창
+- `codebase/frontend/src/components/procedure-book/template-picker.tsx` · `codebase/frontend/src/components/procedure-book/shared-template-origin.tsx`: 만들기 창의 템플릿 목록, 절차집의 출처와 새 버전 표시
+- `codebase/backend/test/sop-shared-template.e2e-spec.ts` · `codebase/backend/test/sop-shared-template-store.e2e-spec.ts`: 전체 흐름과 겹친 요청
 
 ## Rationale
 
@@ -319,10 +331,17 @@ PK 는 `(template_id, workspace_id)` 다. 공유받은 목록을 찾는 `(worksp
 
 결정일: 2026-12-26
 
-- 이 기능은 워크스페이스 사이에서 옮기는 것이라 두 필드가 다른 워크스페이스를 가리키는 것이 정상이다. 막으려던 것은 권한 없는 행을 가리키는 일이고 위 표의 검사가 그것을 막는다.
+- 이 기능은 워크스페이스 사이에서 옮기는 것이라 두 필드가 다른 워크스페이스를 가리키는 것이 정상이다. 막으려던 것은 권한 없는 행을 가리키는 일이고 위 표의 검사가 그것을 막는다. 대상 쪽 역할은 더할 때만 확인한다. 더한 사람이 나중에 그 워크스페이스를 떠나도 공유는 이어진다. 원하지 않으면 어느 쪽이든 끊을 수 있다.
 - `sharedTemplateId` 를 400 이 아니라 404 로 거절한다. 공유받지 않은 템플릿은 그 워크스페이스에 없는 것과 같다. 목록에서 고르는 사이에 게시가 거둬지는 경우가 가장 흔하다.
 - `addWorkspaceIds` 는 422 다. 본문의 형식은 맞고 요청한 사람의 역할이 모자란 경우다. 여러 개 가운데 어느 것이 걸렸는지 알려야 고칠 수 있다.
 - 기각: 요청마다 대상 워크스페이스로 전환해 거기서 받아 오게 하는 안. 받는 쪽이 게시한 워크스페이스의 템플릿을 고르려면 그쪽 목록을 봐야 해서 같은 예외가 생긴다.
+
+### 공유 템플릿의 정의가 맞지 않으면 422 로 거절한다
+
+결정일: 2026-12-26
+
+- 요청 본문은 맞고 저장된 정의가 문제라서 만드는 사람이 요청을 고쳐 풀 수 없다. 게시한 쪽이 다시 게시해야 한다.
+- 기각: YAML 을 가져올 때의 형식 에러(400)와 같은 코드를 쓰는 안. 그 코드는 보낸 내용을 고치라는 뜻이다.
 
 ### 공유 대상은 더할 것과 뺄 것만 보낸다
 

@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-DATA"
 title: "절차집 — 저장 구조"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "4f271a645e8863540790f86ab1f7cd14c0e42cd53b837b8edf89f391c91ee886"
+content_hash: "1475033db30c0e0de15564e98f0e1291edac9ba16c82a0ead5bff70fcff921e3"
 read_as: "approved_fallback"
 task: "CLE-T-KTPH58"
 source_paths: []
-mirror_sha256: "865fa8ce3edc96265bfd6d3d4f40ec8b16f9e7e37234fd95c0f7ceafc12edd2b"
-etag: "sha256-b94a63f1e8e6acb4abed892b7ef13937393d098964b77eb5944348562e0dfdc4"
+mirror_sha256: "f95ff935a83bd7231bbd8f42c0ed047353037390118d6ae847984becc5536681"
+etag: "sha256-126bcd7200be04ccb8f52d9269e1bda06597614c78d2fbc369b5df3b35ff59c5"
 ---
 ## 개요
 
@@ -31,9 +31,9 @@ etag: "sha256-b94a63f1e8e6acb4abed892b7ef13937393d098964b77eb5944348562e0dfdc4"
 | `draft` | jsonb | 초안 정의. 형식은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md) |
 | `draft_revision` | integer | 초안을 바꿀 때마다 1씩 오른다. 만들 때 1 |
 | `template_key` | varchar(64), null | 기본 템플릿으로 만들었으면 그 키 |
-| `shared_template_id` (미구현) | uuid, null | 공유 템플릿으로 만들었으면 그 템플릿의 ID. FK SET NULL |
-| `shared_template_name` (미구현) | varchar(100), null | 만들 때의 공유 템플릿 이름 |
-| `shared_template_publish_version` (미구현) | integer, null | 만들 때의 게시 버전 |
+| `shared_template_id` | uuid, null | 공유 템플릿으로 만들었으면 그 템플릿의 ID. FK SET NULL |
+| `shared_template_name` | varchar(100), null | 만들 때의 공유 템플릿 이름 |
+| `shared_template_publish_version` | integer, null | 만들 때의 게시 버전 |
 | `created_by` · `updated_by` | uuid | 만든 사람 · 마지막으로 고친 사람. FK NO ACTION |
 | `created_at` · `updated_at` | timestamptz | 만든 시각 · 고친 시각 |
 
@@ -86,6 +86,7 @@ etag: "sha256-b94a63f1e8e6acb4abed892b7ef13937393d098964b77eb5944348562e0dfdc4"
 ## 구현 위치
 
 - `codebase/backend/migrations/V159__procedure_book.sql`: `procedure_book` · `procedure_book_version` 테이블
+- `codebase/backend/migrations/V176__procedure_book_shared_template_source.sql` ~ `codebase/backend/migrations/V178__procedure_book_shared_template_source_index.sql`: 공유 템플릿으로 만든 절차집의 출처 컬럼 셋과 FK · 인덱스. 공유 템플릿 테이블은 [SOP 절차집 템플릿 공유 「구현 위치」](CLE-SOP-TEMPLATE.md#구현-위치)에 있다
 - `codebase/backend/src/modules/sop/book/procedure-book-approval-inputs.ts`: 임베딩할 글 · 서비스 유형 · 벡터 검사(「임베딩 저장」)
 
 ## Rationale

@@ -2,21 +2,21 @@
 id: "CLE-OBS-AUDIT-CATALOG"
 title: "감사 로그 — 감사 액션 카탈로그"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-AUDIT"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-AUDIT"]
 area: "CLE-OBS"
-content_hash: "c7caf07a049ecc269458e944cda10ebb5dcf3b7375b656b6681aa4aff5610f99"
+content_hash: "0d5741feb5565cd771ab2ee69fe09b07aa6b5e32d362849f30ea4e5f0edeeee7"
 read_as: "approved_fallback"
 task: "CLE-T-KTPH58"
 source_paths: ["spec/5-system/1-auth.md", "spec/conventions/audit-actions.md", "spec/data-flow/1-audit.md"]
-mirror_sha256: "79e4621eb7b8237629f0a087ab3c18ce4041c105714aee5105c1437ed872f7ef"
-etag: "sha256-95469bc11559e50103d2a8368495a2816e8ab19fed74a7a5b3fdfef7778dac40"
+mirror_sha256: "18abbcf5728932bbf9876fb59d499cbccb68c60228fb5316c3fba9baf93f814a"
+etag: "sha256-57bfb1396e7bcf15087594e56acff233005b0eb800826a4410cc4e0e4e29cded"
 ---
-> 구현 상태: 부분 구현(`alerts` 모듈 커버리지 갭, 공유 템플릿 감사 액션 미구현) · 상위: [감사 로그](CLE-OBS-AUDIT.md) · 원문: `spec/5-system/1-auth.md` (§4), `spec/data-flow/1-audit.md`, `spec/conventions/audit-actions.md` (§3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 부분 구현(`alerts` 모듈 커버리지 갭) · 상위: [감사 로그](CLE-OBS-AUDIT.md) · 원문: `spec/5-system/1-auth.md` (§4), `spec/data-flow/1-audit.md`, `spec/conventions/audit-actions.md` (§3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -72,10 +72,10 @@ etag: "sha256-95469bc11559e50103d2a8368495a2816e8ab19fed74a7a5b3fdfef7778dac40"
 | `model_config.update` | model_config | 〃 | 모델 설정 수정 | 구현됨 |
 | `model_config.delete` | model_config | 〃 | 모델 설정 삭제 | 구현됨 |
 | `model_config.set_default` | model_config | 〃 | 워크스페이스 기본 모델 지정 | 구현됨 |
-| `procedure_book_shared_template.published` | procedure_book_shared_template | — | 절차집을 템플릿으로 게시하거나 다시 게시 | 미구현 |
-| `procedure_book_shared_template.targets_updated` | procedure_book_shared_template | — | 공유 대상 바꾸기 | 미구현 |
-| `procedure_book_shared_template.withdrawn` | procedure_book_shared_template | — | 게시 거두기 | 미구현 |
-| `procedure_book_shared_template.left` | procedure_book_shared_template | — | 공유받은 워크스페이스에서 공유 끊기 | 미구현 |
+| `procedure_book_shared_template.published` | procedure_book_shared_template | — | 절차집을 템플릿으로 게시하거나 다시 게시 | 구현됨 |
+| `procedure_book_shared_template.targets_updated` | procedure_book_shared_template | — | 공유 대상 바꾸기 | 구현됨 |
+| `procedure_book_shared_template.withdrawn` | procedure_book_shared_template | — | 게시 거두기 | 구현됨 |
+| `procedure_book_shared_template.left` | procedure_book_shared_template | — | 공유받은 워크스페이스에서 공유 끊기 | 구현됨 |
 
 카탈로그에 딸린 규칙과 사실:
 
@@ -83,7 +83,7 @@ etag: "sha256-95469bc11559e50103d2a8368495a2816e8ab19fed74a7a5b3fdfef7778dac40"
 - **`workspace.deleted` 는 남기지 않는다.** 결정4 는 워크스페이스 CRUD 전체의 감사를 의도했다. 그런데 `audit_log.workspace_id` 가 `REFERENCES workspace(id) ON DELETE CASCADE`(V001)다. 삭제 전에 남기면 삭제와 함께 cascade 로 지워지고 삭제 뒤에 남기면 FK 위반이 난다. 그래서 `AUDIT_ACTIONS` 에 두지 않는다. 삭제 이력을 남기려면 워크스페이스에 묶이지 않은 별도 저장소가 필요하고 이는 범위 밖이다. 근거 원본은 [계정과 워크스페이스 데이터 흐름](../CLE-ACCT/CLE-ACCT-DATA.md) 의 Rationale 이다.
 - **워크플로우 실행과 캔버스 저장은 남기지 않는다.** 실행은 `execution` 행이 실행자와 시작 시각을 남긴다. 캔버스 저장은 저장마다 생기는 `workflow_version` 스냅샷이 저장한 사람과 시각을 남긴다. 워크플로우 쪽에서 새로 남기는 것은 버전 복원(`workflow.version_restored`) 하나다([실행](#워크플로우-실행은-감사-로그에-남기지-않는다), [캔버스 저장](#캔버스-저장은-감사-로그에-남기지-않고-버전-복원만-남긴다)).
 - **짝 리소스는 호출된 엔드포인트 쪽만 남긴다.** 트리거의 켜기·끄기와 스케줄의 활성 상태는 서로를 동기화한다. `SchedulesService` 가 짝 트리거를 만들고 지운다. `TriggersService` 의 `syncScheduleActivation` 이 짝 스케줄의 `isActive` 를 바꾼다. 이때 상대 리소스의 감사 액션은 남기지 않는다. 사용자가 한 행위는 하나(스케줄 생성, 트리거 끄기)인데 양쪽을 다 남기면 같은 조작이 두 행으로 보여 "누가 트리거를 따로 건드렸나" 를 되묻게 된다. 짝 행의 변화는 호출된 감사 액션의 부수 효과로 읽는다. 멤버가 나가거나 제거될 때 남는 `member.removed` 한 행과 `integration.deleted` 여러 행은 이 규칙의 대상이 아니다. 지운 개인 통합은 멤버십과 서로의 행을 맞추는 짝 리소스가 아니고 그 요청으로 실제로 지워진 리소스라서 통합마다 남긴다([Rationale](#나가기와-제거가-지운-개인-통합은-통합마다-한-행씩-남긴다)).
-- **공유 템플릿의 네 감사 액션은 아직 구현하지 않았다.** `AUDIT_ACTIONS` 에도 없다. 앞의 셋은 게시한 워크스페이스에, `left` 는 공유받은 워크스페이스에 남긴다. 상대 워크스페이스에는 남기지 않는다. `details` 에 싣는 것은 [SOP 절차집 템플릿 공유 「감사 로그」](../CLE-SOP/CLE-SOP-TEMPLATE.md#감사-로그)가 정한다.
+- **공유 템플릿의 네 감사 액션**: 앞의 셋은 게시한 워크스페이스에, `left` 는 공유받은 워크스페이스에 남긴다. 상대 워크스페이스에는 남기지 않는다. `details` 에 싣는 것은 [SOP 절차집 템플릿 공유 「감사 로그」](../CLE-SOP/CLE-SOP-TEMPLATE.md#감사-로그)가 정한다.
 - **트리거 시크릿·토큰 교체는 CRUD 와 다른 축이다.** 특권 작업이라 따로 기록한다. 알림 서명 시크릿 교체 · 봇 토큰 재발급 · 트리거 단위 토큰 재발급은 편집자 이상이 부른다. 고객 식별 시크릿 발급과 교체는 관리자 이상이 부른다. 교체하면 기존 자격 증명이 무효가 되고 무효가 되는 대상은 감사 액션마다 다르다. 고객 식별 시크릿의 첫 발급은 무효로 하는 자격 증명이 없지만 교체와 같은 감사 액션으로 남는다. 계정 탈취 뒤의 조용한 교체를 `audit_log` 만으로 재구성할 수 있어야 해서 기록한다. 네 감사 액션으로 나눈 근거는 [감사 action 명명](CLE-OBS-AUDITNAME.md#트리거-자격-증명-교체를-무효화-범위별-감사-액션으로-나눈다) 에 있다. 트리거 생성 · 수정 요청이 첫 알림 서명 시크릿이나 트리거 단위 토큰을 발급하는 일에는 전용 감사 액션을 두지 않는다. 그 요청의 `trigger.created` · `trigger.updated` 행이 `details.issuedSecrets` 로 발급을 표시한다([Rationale](#첫-발급-표시는-생성과-수정-기록에-싣는다)). 고객 식별 시크릿은 생성 · 수정 요청이 발급하지 않으므로 `issuedSecrets` 에 들지 않는다.
 - **Telegram 인바운드 서명의 서버 재발급에는 전용 감사 액션이 없다.** Telegram 어댑터는 `setupChannel()` 이 불릴 때마다 `secret_token` 을 새로 만들어 등록한다. 서버는 그 값을 다시 저장한다([채팅 채널 「인바운드 서명 자료 변경」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-서명-자료-변경)). 이 재발급은 사용자가 고른 자격 증명 교체가 아니라 프로바이더 등록의 일부라서 위 교체 감사 액션의 대상이 아니다. 재발급을 일으킨 요청의 감사 액션(`trigger.created`, `trigger.updated`, `trigger.chat_channel_bot_token_rotated`)이 그 기록을 겸한다. 감사 로그 조회에서 서명 재발급만 따로 거를 수는 없다(알려진 한계, [Rationale](#telegram-서버-발급-서명에-전용-감사-액션을-두지-않는다)).
 - **모델 설정 레거시 행**: 모델 설정 통합(2026-08-01) 전에 `llm_config.*`·`rerank_config.*` 로 남은 행은 append-only 로 보존하고 다시 쓰지 않는다. 모델 설정 감사를 조회할 때는 두 집합(`model_config.*` 또는 `llm_config.*`·`rerank_config.*`)을 OR 로 묶는다.
@@ -170,3 +170,4 @@ NERV Task `CLE-T-W11BQ9` 에서 정했다.
 - **대가**: 요청 하나가 여러 행으로 남는다. 같은 요청의 행은 행위자와 `details.mode` · `details.memberUserId` 로 묶어 본다. 두 키는 `member.removed` 와 같은 값이다.
 
 감사 행은 나가기·제거 트랜잭션이 커밋된 뒤에 남긴다. 그래서 그 트랜잭션이 롤백되면 `member.removed` 와 `integration.deleted` 둘 다 남지 않는다.
+
