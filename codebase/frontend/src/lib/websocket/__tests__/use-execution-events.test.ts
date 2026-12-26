@@ -4564,6 +4564,76 @@ describe("useExecutionEvents — execution.sop_trace", () => {
       });
     });
 
+    // 에러로 대화를 바꾼 뒤에 오는 스냅샷은 그때 적어 둔 반영 위치(`conversationCoverage`)부터 이어 붙인다.
+    describe("에러로 대화를 바꾼 뒤의 스냅샷", () => {
+      const RETRY_ROW = "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c23";
+      const carried = { role: "user", content: CARRIED };
+      const row = (id: string, overrides: Record<string, unknown>) => ({
+        id,
+        executionId: "exec-1",
+        nodeId: SECOND,
+        node: { type: "sop_agent", label: "환불" },
+        startedAt: second.startedAt,
+        ...overrides,
+      });
+      /** 첫 턴을 돌리는 중(`resumed`)이거나 끝내고 기다리는 저장 출력 */
+      const turnOutput = (status: string, messages: unknown[]) => ({
+        config: {},
+        output: { result: { messages, turnCount: 1 } },
+        meta: { interactionType: "ai_conversation" },
+        status,
+      });
+      const snapshot = (rows: ReturnType<typeof row>[]) =>
+        act(() =>
+          emitSnapshot(
+            createMockExecution({
+              nodeExecutions: rows,
+            }) as Parameters<typeof emitSnapshot>[0],
+          ),
+        );
+
+      beforeEach(() => {
+        fire("execution.node.failed", {
+          ...second,
+          error: "절차를 진행하지 못했습니다",
+          output: turnError([carried]),
+        });
+        expect(texts()).toEqual([`user:${CARRIED}`, errorLine]);
+      });
+
+      it("실패하기 전의 응답이 늦게 와도 고객 메시지를 되풀이하지 않는다", () => {
+        snapshot([
+          row(SECOND_ROW, {
+            status: "running",
+            outputData: turnOutput("resumed", [carried]),
+          }),
+        ]);
+        expect(texts()).toEqual([`user:${CARRIED}`, errorLine]);
+      });
+
+      it("재시도한 행의 응답은 새 메시지만 붙인다", () => {
+        snapshot([
+          row(SECOND_ROW, {
+            status: "failed",
+            outputData: turnError([carried]),
+          }),
+          row(RETRY_ROW, {
+            status: "waiting_for_input",
+            startedAt: "2026-04-01T00:02:00Z",
+            outputData: turnOutput("waiting_for_input", [
+              carried,
+              { role: "assistant", content: "환불을 도와드릴게요" },
+            ]),
+          }),
+        ]);
+        expect(texts()).toEqual([
+          `user:${CARRIED}`,
+          errorLine,
+          "assistant:환불을 도와드릴게요",
+        ]);
+      });
+    });
+
     it("대화를 시작하기 전에 끝난 에러는 앞 노드의 대화에 붙이지 않는다", () => {
       const before = texts();
       fire("execution.node.failed", {
