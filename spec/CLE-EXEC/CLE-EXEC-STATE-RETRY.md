@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-RETRY"
 title: "실행 상태 머신과 대기·재개 — 마지막 턴 재시도"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "097cc692853f64754256c911fa8d191f2c4bea506e31eebc6ee80ece637ea48c"
-read_as: "approved"
-task: null
+content_hash: "5908846c44e9ab76ff5ed89b6a846179460a6e404691c39e92bf2749db66c9ca"
+read_as: "approved_fallback"
+task: "CLE-T-T9HFR3"
 source_paths: []
-mirror_sha256: "c5fac03d81a2d115b2f9625f5d372e7a9f9dbd342ea816d25afedb0117298510"
-etag: "sha256-fa5918b7d7991a008c7d9c70a7a8de3d635b8e7c3f89e3650746cb3ea73fb0a4"
+mirror_sha256: "f014f6d13cb7a3ada05e946dcb449f7f4334d8bf91a13f38654634f3349d9d3c"
+etag: "sha256-c4c228fb12b67e232d16eb1c62b9f5aa9ade25561d683e14d09b59ef803c98d4"
 ---
 ## 개요
 
@@ -222,7 +222,7 @@ NERV Task `CLE-T-T9HZX7`.
 
 [재시도 가능한 에러로 끝나면 `_retryState` 를 남긴다](#재시도-가능한-에러로-끝나면-_retrystate-를-남긴다) 의 "에러 포트 뒤 노드(알림 등)의 의미가 바뀌지 않는다" 와 "재시도는 에러 라우팅 뒤의 별도 사용자 행동" 은 첫 진입 턴의 에러처럼 에러 포트로 흐름이 이어지는 경우를 말한다. 입력 대기에서 재개된 턴이 에러로 끝나면 엔진은 `port: 'error'` 여도 에러 포트로 흐름을 잇지 않고 실행을 `failed` 로 마감한다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)). 그래서 재개 턴에서는 에러 포트 뒤 노드가 돌지 않고, 실행이 [재시도 전제](#재시도-전제와-재시도-턴-시작)를 채워 재시도 대상이 된다. 앞 결정의 문장은 그때의 서술로 남긴다.
 
-2026-12-25 부터 SOP 에이전트가 이어받은 메시지로 돌리는 첫 턴도 재개 턴과 같이 다룬다([첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)).
+2026-12-25 부터 이어받은 메시지로 돌리는 첫 턴도 재개 턴과 같이 다룬다([첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)).
 
 ### 배달 claim 뒤의 예외는 그 자리에서 마감한다
 

@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD-STORE"
 title: "대화 스레드 — 누적과 영속화"
 type: "convention"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX-THREAD"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-IX-THREAD"]
 area: "CLE-IX"
-content_hash: "8d01f7161704a819c1b4dcc48d3cc0a072520b22944d4816d48a29aec67ce687"
-read_as: "approved"
-task: null
+content_hash: "8a62a2fc9262960493e768aaff4aa3c691c01f6a6207ae76b4ab547cedbeb714"
+read_as: "approved_fallback"
+task: "CLE-T-T9HFR3"
 source_paths: []
-mirror_sha256: "a9bb07d30916ecb7048f507f4757a096918f3aedb1bc281b165b50279fff0ce9"
-etag: "sha256-20f5a5e03f8571acaa5916e497f88bc30716f60745dd386ecd2fdde4da778d17"
+mirror_sha256: "4969b7fef89c2b7b827ad16d673e4e9b2dc141cc7825dc2beb310493e7f6c426"
+etag: "sha256-21a6943e8edac0033739cbca9a755a5034fc31c13110ef3c21e4c685083c0535"
 ---
 ## 개요
 
@@ -44,6 +44,8 @@ Presentation 노드가 그린 표시물(`{ config, output }`)은 스레드에 �
 | 단일 턴 `userPrompt`(resolve 된 값) | `ai_user`(한 번) |
 | 단일 턴 최종 `output.result.response` | `ai_assistant`(한 번) |
 | 도구 루프 중 어시스턴트와 도구 결과 | `ai_assistant`·`ai_tool`(`includeToolTurns: true` 일 때만) |
+
+앞 노드가 남긴 고객 메시지를 이어받은 첫 턴은 `ai_user` 항목을 쌓지 않는다([고객 메시지 이어받기](../CLE-NODE-AI/CLE-NODE-AGENT-CARRY.md#첫-진입)).
 
 AI 에이전트 단일 턴은 LLM 호출 전에 `ai_user` 항목을 쌓는다. LLM 호출이 실패하거나 노드가 취소되면 최종 `ai_assistant` 항목은 쌓지 않는다. 그래서 `ai_user` 항목이 응답 없이 남는다. 도구 기록(`includeToolTurns`)을 켰으면 실패나 취소 전까지 도구 반복에서 쌓은 assistant 항목과 도구 결과 항목도 남는다. 남은 항목의 처리는 [미결 사항](CLE-IX-THREAD.md#미결-사항) 에 있다.
 
@@ -128,7 +130,7 @@ AI 에이전트 단일 턴은 LLM 호출 전에 `ai_user` 항목을 쌓는다. L
 
 - **풀려는 어긋남**: 실행 엔진과 이 규약은 rehydration 이 대화 스레드를 되살린다고 약속했으나, 실제 구현(`rehydrateContext`)은 빈 스레드(`createEmptyConversationThread()`)로 되돌려 park 뒤 재시작이나 다른 인스턴스 재개 때 스레드·`runningSummary`·멀티턴 누적이 사라졌다. 프로세스 안 실행 컨텍스트는 Redis 영속이 없어 재개하는 인스턴스가 되살릴 매체가 없었다. 이 컬럼이 그 매체를 준다.
 - **실행 수준 컬럼 하나인 이유**: v1 스레드는 실행당 하나(`id: 'default'`)라 실행 범위 컬럼이 자연스럽다. 노드 실행에 흩어 저장하면 교차 노드 조회가 N+1 이다. park 마다 "지금 스레드 전체" 를 한 행에 덮어쓰면 마지막 쓰기가 곧 최신 스냅샷이라 재개 로드가 단순하다(O(1)).
-- **대기 없이 돌리는 첫 턴 앞에서도 커밋한다(2026-12-25, NERV Task `CLE-T-HBTKJ5`)**: SOP 에이전트가 이어받은 메시지로 첫 턴을 돌리면 대기 단계가 없다. 커밋하지 않으면 턴 도중 서버가 죽었을 때 앞 노드에서 온 고객 메시지가 되살린 스레드에 없다.
+- **대기 없이 돌리는 첫 턴 앞에서도 커밋한다(2026-12-25, NERV Task `CLE-T-HBTKJ5`)**: 이어받은 메시지로 첫 턴을 돌리면 대기 단계가 없다. 커밋하지 않으면 턴 도중 서버가 죽었을 때 앞 노드에서 온 고객 메시지가 되살린 스레드에 없다. 처음에는 SOP 에이전트만 해당했고 2026-12-26 부터 AI 에이전트의 첫 턴도 같다.
 - **기각한 대안: 컬럼 없이 파생 보기로 다시 만들기**: rehydration 이 노드 실행 저장(`output.interaction`·`output.result.messages`)에서 스레드를 다시 만드는 안이다. 여러 노드의 Presentation·AI 항목을 정확한 `seq`·timestamp·출처로 끼워 맞추는 정책은 실행 내역 보기용으로 v2 UI(EH-DETAIL-12)에 넘긴 미해결 과제다. `runningSummary`·`summarizedUpToSeq` 같은 스레드 메타는 노드별 출력에 저장되지 않아 손실 없이 되살릴 수 없다. 직접 스냅샷이 손실 없고 단순하다. 내역 화면용 파생 보기는 소비처가 달라 그대로 둔다.
 - **"새 컬럼 없음" 원칙과의 관계**: 옛 원칙은 실행 내역 재구성에는 노드별 저장으로 충분하다는 판단이었고, 영속 재개 요구는 다루지 않았다. 이 컬럼은 채워지지 않았던 요구(손실 없는 재개)를 위한 별도 매체라 원칙을 뒤집지 않고 적용 범위를 나눈다.
 - **공개 조회에 싣는 소비처가 늘었다(2026-07-09)**: EIA 상태 조회가 입력 대기일 때 이 스냅샷을 `context.conversationThread` 에 읽기 전용으로 싣는다. 임베드 웹채팅 위젯의 새로고침 기록 복원을 5분 SSE 버퍼나 서버 재시작과 관계없이 지원하려는 것이다([EIA 수신 API와 SSE](CLE-EIA-INBOUND.md)). 이미 SSE `waiting_for_input` 으로 공개 중인 데이터를 REST 로 다시 싣는 것이라 새 민감 표면이 아니다. 노드 핸들러가 항목 텍스트에 민감한 중간 결과를 남기지 않는다는 제약은 그대로이고, 이 불변식은 SSE 발행과 상태 조회가 함께 쓰는 `redactThreadForPublic` 가 출구에서 강제한다. 자유 텍스트(`turns[].text`·`runningSummary`)와 구조화 필드(`turns[].data`·`presentations[].payload` 는 깊은 가리기, `toolCalls[].arguments` 는 JSON 을 깨지 않는 가리기)를 가린다. 적용 범위의 기준은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이다.

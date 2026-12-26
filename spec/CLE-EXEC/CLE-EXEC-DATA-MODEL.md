@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "7d5c79eb478707ca8269cd50c1b8c4750db57c8096a0d49eff3d28927f2c0153"
+content_hash: "9b3d65e4e969e8aae1cd63f60de4c35032d4d6381bb88a0ccea04142540244c0"
 read_as: "approved_fallback"
-task: "CLE-T-SPW8MA"
+task: "CLE-T-T9HFR3"
 source_paths: []
-mirror_sha256: "5447afcb13d4025f5f2fb17c38ba46fa85d8f0bc5b8f403d4dea4da2e43976ad"
-etag: "sha256-2f8420d2771c10236545cdce59f119a6bcb3ced749e609f325370aed4aa27bed"
+mirror_sha256: "d4cadfe32a4c52b0066841b64f324d5a1b6e56cd65fcef8a2705d12e8d47f2b9"
+etag: "sha256-177078d9e3eec586e74ece940865025a07c4adefcac31e7faf8deaf883d121da"
 ---
 ## 개요
 
@@ -42,7 +42,7 @@ etag: "sha256-2f8420d2771c10236545cdce59f119a6bcb3ced749e609f325370aed4aa27bed"
 | re_run_of | UUID? | FK → Execution (SET NULL). 재실행의 바로 앞 실행(원본 실행). NULL 이면 이 실행이 재실행 체인의 시작이다. 정책은 [재실행](CLE-EXEC-RERUN.md) |
 | chain_id | UUID? | NULL 허용(V067). v1 은 NULL 허용이 정식 모델이다. 같은 재실행 체인(re-run chain)의 실행을 모두 묶는 식별자다. 일반 실행(원본, 서브 워크플로우, Background)은 `chain_id = NULL` 이다. 재실행으로 만든 실행만 `chain_id = <체인 root id>`(= 원본 실행 id)다. 체인 전체 조회는 `id = rootId OR chain_id = rootId` 다. 체인 깊이 32 제한은 애플리케이션이 지킨다. 초기 설계(NOT NULL, 자기 참조)에서 NULL 허용으로 바꾼 근거는 [재실행](CLE-EXEC-RERUN.md#chain_id-는-nullable-이다) 과 `migrations/V067__execution_re_run_chain.sql` 헤더에 있다. |
 | dry_run | Boolean | `NOT NULL DEFAULT false`(V068). dry-run 재실행(RR-PL-01)으로 만든 실행과 dry-run 실행이 시작한 비동기 서브 워크플로우의 자식 실행만 true 다. 엔진이 `createContext` 때 `variables.__dryRun` 으로 넣어 부수효과 노드가 모의 출력을 돌려주게 한다. rehydration 때도 되살린다. AI 에이전트 도구 프로바이더는 같은 값을 `ProviderExecCtx.dryRun` 으로 받아 부수효과 도구 호출을 모의 응답으로 대신한다([재실행 — dry-run 의 AI 에이전트 도구](CLE-EXEC-RERUN-AGENT.md)). 기준은 [재실행](CLE-EXEC-RERUN.md) |
-| conversation_thread | JSONB? | NULL 허용(V084). 입력 대기 park 에 들어갈 때 대화 스레드(`ExecutionContext.conversationThread`) 전체 스냅샷을 커밋하는 영속 재개 매체다. rehydration 이 여기서 대화 스레드를 손실 없이 되살린다(`runningSummary` / `summarizedUpToSeq` 포함). SOP 에이전트가 이어받은 메시지로 돌리는 [첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴) 직전에도 park 없이 커밋한다. 그 밖의 단계에서는 낡을 수 있다(마지막으로 커밋한 값). 실행 내역 타임라인의 분산 기준(`NodeExecution.output_data` / `interaction_data`)과 목적·소비처가 다르다. 정책은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) |
+| conversation_thread | JSONB? | NULL 허용(V084). 입력 대기 park 에 들어갈 때 대화 스레드(`ExecutionContext.conversationThread`) 전체 스냅샷을 커밋하는 영속 재개 매체다. rehydration 이 여기서 대화 스레드를 손실 없이 되살린다(`runningSummary` / `summarizedUpToSeq` 포함). 이어받은 메시지로 돌리는 [첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴) 직전에도 park 없이 커밋한다. 그 밖의 단계에서는 낡을 수 있다(마지막으로 커밋한 값). 실행 내역 타임라인의 분산 기준(`NodeExecution.output_data` / `interaction_data`)과 목적·소비처가 다르다. 정책은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) |
 | user_variables | JSONB? | NULL 허용(V085). park 에 들어갈 때 실행 컨텍스트 변수 중 **시스템 예약 변수(`__*`)를 뺀 사용자 정의분**(변수 선언 노드·변수 수정 노드 값)을 커밋하는 영속 재개 매체다. rehydration 이 되살려 park 뒤 노드가 park 전 변수를 손실 없이 참조한다(`$var.X`). 시스템 `__*` 변수는 rehydration 이 따로 다시 넣으므로 담지 않는다. 커밋하는 때는 `conversation_thread` 와 같다. 커밋 규칙은 [실행 컨텍스트](CLE-EXEC-CONTEXT.md) |
 | resume_call_stack | JSONB? | NULL 허용(V087). **중첩 서브 워크플로우(`executeInline`) 안의 블로킹 노드**가 park 할 때 재개에 필요한 `executeInline` 호출 체인(바깥쪽부터 입력 대기 안쪽 직전까지, `{version, frames:[{workflowId, invokerNodeId, recursionDepth}]}`)을 커밋하는 영속 재개 매체다. rehydration 이 이 스택을 따라 가장 안쪽 입력 대기 노드부터 frame 단위로 재진입한다. 커밋하는 때는 `conversation_thread` 와 같다. **NULL = 최상위 park(중첩 깊이 0), park 한 적 없는 실행, 배포 이전 행, 엔진이 마감한 실행**이며 단일 수준으로 재개한다. 엔진은 실행을 마감할 때 이 값을 비운다. 입력을 기다리다 바로 취소된 실행에는 값이 남을 수 있고 읽지 않는다. 컨테이너 본문 블로킹이 금지라 선형 스택만 담는다(반복 회차·분기 상태 없음). `version` 은 `CALL_STACK_SCHEMA_VERSION`(체크포인트와 독립)이다. 재진입 절차는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
 | source_ip | Varchar(45)? | NULL 허용(V096). 웹훅·채팅 채널 트리거가 발사할 때 `hooks.service` 의 `extractClientIpFromHeaders` 결과다(CF-Connecting-IP 를 믿을 때, 아니면 X-Forwarded-For 첫 IP. 헤더 기반이며 `req.ip` 로 대신하지 않는다). HTTP 가 아닌 트리거(스케줄), 수동 실행, 배포 이전 행은 NULL 이다. [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) 사용 내역의 호출 이력 "소스 IP" 컬럼 출처다. 길이 45 는 IPv6 표기 최대(IPv4-mapped 포함)다. |

@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT"
 title: "AI 에이전트 노드 출력과 디버그"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "baa3c0f87776488a7bd195b1a2351175d7c2edc79e9ab198993f3c9872e69454"
-read_as: "approved"
-task: null
+content_hash: "cd5a6df497ba9226629b71122fb4e4a3fafc94ca15807141915ea9955998d68c"
+read_as: "approved_fallback"
+task: "CLE-T-T9HFR3"
 source_paths: ["spec/4-nodes/3-ai/1-ai-agent.md"]
-mirror_sha256: "1f13722f6df387a752c7cd426d1ef0c479bf189e4945ba96ed0215ba9f31e271"
-etag: "sha256-ec0afbc9fa609b87a34c7b87e572b560e86ca0df1f7fe7d48830ffe8b09f9968"
+mirror_sha256: "a60c3387db2d535ae70143e0a1cbba6f2a5473e33c21fe02e9126acf8a4c80a6"
+etag: "sha256-2d92a9d2680f1632ba6655f63f2014ffe223042051520ab7604286eeb6baeb1d"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/3-ai/1-ai-agent.md` (§7 출력 구조, §8 디버그 데이터) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -54,10 +54,14 @@ etag: "sha256-ec0afbc9fa609b87a34c7b87e572b560e86ca0df1f7fe7d48830ffe8b09f9968"
 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 7 에 따라 모든 종결 시점(`out`·`{condition.id}`·`user_ended`·`max_turns`·`error`)과 멀티턴 입력 대기·재개 시점에 `output.config` 는 사용자가 입력한 원본 값(템플릿 `{{ ... }}` 보존)을 에코한다. 엔진이 dispatch 직전 평가한 값이 아니다.
 
 - 멀티턴 후속 턴도 `state.rawConfig` 로 같은 원본을 에코한다. 고정 범위는 한 턴 처리다. 매 턴 재개(rehydration) 때 엔진이 현재 `node.config` 에서 새로 유도해 다시 고정한다(D3 fresh-per-turn). park 중 워크플로우를 고치면 다음 턴부터 반영된다([실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md)).
-- 후속 노드의 `$node["X"].config.{mode, model, systemPrompt, userPrompt, maxTurns, maxToolCalls, knowledgeBases, conditions, responseFormat, includeSystemContext?, systemContextSections?, memoryStrategy?, memoryTokenBudget?, memoryKey?, memoryTopK?, memoryThreshold?, memoryTtlDays?, embeddingModelConfigId?, summaryModelConfigId?, extractionModelConfigId?}` 는 노드 수명 내내 원본 값을 본다.
-- `includeSystemContext`·`systemContextSections` 와 메모리 필드(`memoryStrategy`·`memoryTokenBudget`·`memoryKey`·`memoryTopK`·`memoryThreshold`·`memoryTtlDays`·`embeddingModelConfigId`·`summaryModelConfigId`·`extractionModelConfigId`)는 기본값이나 미설정과 같으면 에코에서 뺀다. 사용자가 명시적으로 바꾼 경우에만 나온다([AI 노드 공통](CLE-NODE-AI-COMMON.md) 과 같은 패턴).
+- 후속 노드의 `$node["X"].config.{mode, model, systemPrompt, userPrompt, maxTurns, maxToolCalls, knowledgeBases, conditions, responseFormat, includeSystemContext?, systemContextSections?, memoryStrategy?, memoryTokenBudget?, memoryKey?, memoryTopK?, memoryThreshold?, memoryTtlDays?, embeddingModelConfigId?, summaryModelConfigId?, extractionModelConfigId?, carryOverMessage?}` 는 노드 수명 내내 원본 값을 본다.
+- `includeSystemContext`·`systemContextSections`·`carryOverMessage` 와 메모리 필드(`memoryStrategy`·`memoryTokenBudget`·`memoryKey`·`memoryTopK`·`memoryThreshold`·`memoryTtlDays`·`embeddingModelConfigId`·`summaryModelConfigId`·`extractionModelConfigId`)는 기본값이나 미설정과 같으면 에코에서 뺀다. 사용자가 명시적으로 바꾼 경우에만 나온다([AI 노드 공통](CLE-NODE-AI-COMMON.md) 과 같은 패턴).
 - 멀티턴 종결·조건 출력의 `config.model` 도 `rawConfig.model` 이 템플릿이면 그대로 에코한다. 평가한 모델 ID 는 `meta.model` 에서 읽는다.
 - 자격 증명(`llmConfigId` 가 가리키는 provider secret 등)은 에코를 조립할 때 애초에 넣지 않는다. 위 필드 목록이 곧 허용 목록이고 `llmConfigId` 는 거기 없다(`assembleSingleTurnConfigEcho`·`buildMultiTurnConfigEcho` 양쪽 실측 0건). 마스킹과는 무관하다.
+
+## 이어받은 고객 메시지
+
+앞 노드가 넘긴 고객 메시지를 이어받은 멀티턴 노드는 종결 출력의 `output.result.carriedMessage?: { seq, text }` 에 그 메시지의 대화 스레드 번호와 글을 남긴다. 네 종결 케이스(조건 매칭 · 사용자 종료 · 최대 턴 도달 · 에러)가 같다. 입력 대기와 재개 출력, 단일 턴 출력, 이어받은 적이 없는 노드의 출력에는 없다. 같은 메시지를 다시 이어받지 않게 견주는 값이다([고객 메시지 이어받기](CLE-NODE-AGENT-CARRY.md#출력과-상태)).
 
 ## 하위 문서
 

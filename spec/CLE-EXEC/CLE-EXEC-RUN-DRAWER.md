@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-DRAWER"
 title: "에디터 실행과 디버깅 — 실행 결과 드로어"
 type: "design"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "cd48841b3334079ca2d9fc57f85e2288d31e913e8670083c20417730bca4cf25"
-read_as: "approved"
-task: null
+content_hash: "f652e15272d1961f4a8bf2907c518112711996c90b094f77ea93d90fd1e01358"
+read_as: "approved_fallback"
+task: "CLE-T-T9HFR3"
 source_paths: []
-mirror_sha256: "7e980794c23f8d3c3a85d7b19ca5944fefc3b9d5d5e75733657df4d677e7143e"
-etag: "sha256-413ed431d58e63a66e35f02219176142354c97f57295cc49153dbc9f1e85fa50"
+mirror_sha256: "dd75cac6929dc36379d79a806630533bb96554c47e55661349f1e8db49c0bf7c"
+etag: "sha256-dd2ac0c3da026cb85259127224710fc271147f98fd404765c2dac74f92d53abf"
 ---
 ## 개요
 
@@ -153,7 +153,7 @@ flowchart TD
 
 예외가 하나 있다. 멀티턴 AI 노드나 SOP 에이전트 노드가 대화 출력(`output.result.messages`)을 남기고 **에러로 끝났으면**(`output.error` 가 채워짐, retryable 여부와 상관없음) 미리보기 탭이 먼저다. 근거는 [Rationale](#rationale) 에 있다.
 
-이 예외는 받은 이벤트 종류나 `port: 'error'` 로 판정하지 않고 결과에 대화 출력이 있는지로 판정한다. 에러로 끝난 멀티턴 노드가 보내는 이벤트가 노드와 턴마다 다르기 때문이다. 첫 턴의 에러는 [에러 포트](../CLE-NODE/CLE-NODE-ERROR.md) 규칙 4 대로 노드 실행이 `failed` 가 되어 `execution.node.failed` 로 온다. SOP 에이전트가 [이어받은 첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)은 여기에 들지 않고 재개된 턴과 같다. 입력 대기에서 재개된 턴의 에러도 AI 에이전트와 SOP 에이전트는 엔진이 노드 실행을 `failed` 로 마감하므로([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)) `execution.node.failed` 로 온다. 정보 추출기는 재개된 턴의 LLM 호출 실패를 핸들러가 `error` 포트 출력(`port: 'error'`·`status: 'ended'`)으로 돌려준다([정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) REQ-EXTRACT-009). 엔진은 이 출력을 정상 턴 결과로 받아 노드 실행을 `completed` 로 마감하므로 이때는 `execution.node.completed` 로 온다.
+이 예외는 받은 이벤트 종류나 `port: 'error'` 로 판정하지 않고 결과에 대화 출력이 있는지로 판정한다. 에러로 끝난 멀티턴 노드가 보내는 이벤트가 노드와 턴마다 다르기 때문이다. 첫 턴의 에러는 [에러 포트](../CLE-NODE/CLE-NODE-ERROR.md) 규칙 4 대로 노드 실행이 `failed` 가 되어 `execution.node.failed` 로 온다. [이어받은 첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)은 여기에 들지 않고 재개된 턴과 같다. 입력 대기에서 재개된 턴의 에러도 AI 에이전트와 SOP 에이전트는 엔진이 노드 실행을 `failed` 로 마감하므로([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)) `execution.node.failed` 로 온다. 정보 추출기는 재개된 턴의 LLM 호출 실패를 핸들러가 `error` 포트 출력(`port: 'error'`·`status: 'ended'`)으로 돌려준다([정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) REQ-EXTRACT-009). 엔진은 이 출력을 정상 턴 결과로 받아 노드 실행을 `completed` 로 마감하므로 이때는 `execution.node.completed` 로 온다.
 
 단일 턴 AI 에이전트의 LLM 호출 실패는 이 예외에 들지 않고 오류 탭이 기본 탭이다. 단일 턴 출력에는 대화 기록(`output.result.messages`)이 없고 대화 스레드에 `system_error` 항목도 생기지 않는다. 엔진은 `error` 포트로 돌려준 이 실패도 노드 실행을 `failed` 로 마감하므로 오류 탭에 에러가 표시된다.
 

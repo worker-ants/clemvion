@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-RESUME"
 title: "실행 상태 머신과 대기·재개 — 입력 대기와 재개 상태"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "5a2d61f23e83d6879e76921da3bd492972697a8886cadab9ba6fa7723bd5b00d"
+content_hash: "b0706beb8aa42152268b82453f8566cc56712b95942b7c3e0c074c4c8a3745f5"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-T9HFR3"
 source_paths: []
-mirror_sha256: "8d4bb82913c32eaf68bdaa990d8897e74669561397446e8558581e886b7c0dc7"
-etag: "sha256-bfb0ae1d13148717214558104e828a224fd31d470c695e19d07015870c76694f"
+mirror_sha256: "f2881917319896f1c7dd0507eb3f2c155272e9efb78121a2b9bf5a708cd8e358"
+etag: "sha256-e07f8131ed1cc34412b08176bbcb66bd967d8cdfa8d215d09ad82778cb9d7917"
 ---
 ## 개요
 
@@ -59,7 +59,7 @@ stateDiagram-v2
 ```
 
 - **입력 대기**: `status: "waiting_for_input"`. `output` 에는 런타임에 계산한 값만 둔다.
-- **첫 턴의 입력이 함께 온 대기**: 핸들러가 재개 상태에 첫 턴의 입력을 함께 돌려주면 엔진은 `waiting_for_input` 으로 전이하지 않는다. 대화 스레드 · 사용자 변수 · 호출 체인을 저장한 뒤 재개 턴 경로로 그 턴을 돌린다. Background 본문에서는 돌리지 않는다. 실행은 `running` 그대로고 크래시 재구동도 재개 턴과 같다. 지금은 SOP 에이전트의 [고객 메시지 이어받기](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)만 쓴다.
+- **첫 턴의 입력이 함께 온 대기**: 핸들러가 재개 상태에 첫 턴의 입력을 함께 돌려주면 엔진은 `waiting_for_input` 으로 전이하지 않는다. 대화 스레드 · 사용자 변수 · 호출 체인을 저장한 뒤 재개 턴 경로로 그 턴을 돌린다. Background 본문에서는 돌리지 않는다. 실행은 `running` 그대로고 크래시 재구동도 재개 턴과 같다. [고객 메시지 이어받기](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)가 쓴다.
 - **재개 출력**: `status: "resumed"`. `output` 은 대기 시점의 런타임 필드를 그대로 두고 `interaction: { type, data, receivedAt }` 를 더한다. `type` 은 `form_submitted`·`button_click`·`button_continue`·`message_received` 중 하나다. 타입별 `data` 모양과 적용 노드는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 `interaction.data` 규격이 정한다. AI 대화 노드의 재개 출력이 다른 점(사용자 메시지를 `output.result.messages` 에 더하고 `meta.interactionType` 을 고정한다)은 [노드 출력 규약 4.1](../CLE-NODE/CLE-NODE-OUTPUT.md#41-상태-전이) 에 있다.
 - **대화 종료**: 멀티턴 LLM 이 종료 조건에 닿으면 `status: "ended"` 와 종료 사유에 따른 `port`, `output: { result }` 또는 `output: { error }` 를 낸다.
 - **단일 턴 AI 에이전트 종료**: 입력 대기 없이 한 번에 끝나는 단일 턴 AI 에이전트도 `status: "ended"` 를 낸다. `port` 는 정상 완료면 `out`, 조건 분기면 그 조건의 포트, LLM 호출 실패 · 도구 정의 크기 예산 초과면 `error` 다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)).
@@ -79,7 +79,7 @@ Presentation 노드의 `interaction` 과 멀티턴 AI 노드의 `message_receive
 
 `_resumeCheckpoint` 는 서버가 다시 시작된 뒤나 다른 인스턴스에서 멀티턴 대화를 이어 가려고 DB 에 남기는 재개 상태의 일부다.
 
-- **적용 범위**: `ai_agent` · `information_extractor` · `sop_agent` 의 멀티턴(`ai_conversation`). 저장 허용 목록은 세 핸들러 런타임 상태의 합집합이다. `ai_agent` 는 messages·turnCount·토큰·RAG·MCP·`pendingFormToolCall` 을, `information_extractor` 는 여기에 `partialResult`·`collectionRetryCount`(둘 다 자격 증명 없는 런타임 값)를 더한다. `sop_agent` 는 `sopStateVersion`·`state`(runner 상태)·`sessionId`·`tokens`·`turnDebugHistory`·`carriedOver`·`carriedMessage` 를 싣는다([SOP 에이전트 노드 — 재개 체크포인트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-체크포인트)). 설정 필드는 노드마다 다르지만(`ai_agent`: `llmConfigId`·`maxTurns`·`conditions`·`presentationTools`, `information_extractor`: `outputSchema`·`examples`·`instructions`·`maxCollectionRetries`, `sop_agent`: 절차집 · 연결 · 모델 · 한도) 재구성 때 공통 함수 `resolveRetryNodeConfig` 가 `node.config` 에서 다시 만든다. `buildRetryReentryState` 는 세 모양의 합집합을 채우고 각 핸들러의 `processMultiTurnMessage` 가 자기 필드만 읽는다. 그 밖의 `ai_conversation` 핸들러는 고유 런타임 상태가 허용 목록에 없어 체크포인트를 남기지 않는다. 이런 노드는 재시작 뒤 재개하면 `RESUME_INCOMPATIBLE_STATE` 로 정리된다.
+- **적용 범위**: `ai_agent` · `information_extractor` · `sop_agent` 의 멀티턴(`ai_conversation`). 저장 허용 목록은 세 핸들러 런타임 상태의 합집합이다. `ai_agent` 는 messages·turnCount·토큰·RAG·MCP·`pendingFormToolCall` 을, `information_extractor` 는 여기에 `partialResult`·`collectionRetryCount`(둘 다 자격 증명 없는 런타임 값)를 더한다. `sop_agent` 는 `sopStateVersion`·`state`(runner 상태)·`sessionId`·`tokens`·`turnDebugHistory` 를 싣는다([SOP 에이전트 노드 — 재개 체크포인트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-체크포인트)). 고객 메시지를 이어받은 노드는 `carriedOver`·`carriedMessage` 도 싣는다. 설정 필드는 노드마다 다르지만(`ai_agent`: `llmConfigId`·`maxTurns`·`conditions`·`presentationTools`, `information_extractor`: `outputSchema`·`examples`·`instructions`·`maxCollectionRetries`, `sop_agent`: 절차집 · 연결 · 모델 · 한도) 재구성 때 공통 함수 `resolveRetryNodeConfig` 가 `node.config` 에서 다시 만든다. `buildRetryReentryState` 는 세 모양의 합집합을 채우고 각 핸들러의 `processMultiTurnMessage` 가 자기 필드만 읽는다. 그 밖의 `ai_conversation` 핸들러는 고유 런타임 상태가 허용 목록에 없어 체크포인트를 남기지 않는다. 이런 노드는 재시작 뒤 재개하면 `RESUME_INCOMPATIBLE_STATE` 로 정리된다.
 - **SOP 상태 버전**: `sopStateVersion` 은 runner 상태 형식의 버전이고 아래 `CHECKPOINT_SCHEMA_VERSION` 과 따로 센다. 모르는 값이면 체크포인트를 읽을 수 없는 재개로 보고 다른 노드와 같이 엔진의 재개 정리를 따른다(`RESUME_INCOMPATIBLE_STATE`, 실행 `cancelled` · 노드 실행 `failed`. [실행 상태 머신 Rationale](CLE-EXEC-STATE.md#rehydration-실패의-종결-상태를-실행-cancelled-노드-실행-failed-로-나눈다)). 노드 `error` 포트로는 가지 않는다. 절차집 본문 · 연결 맵 · principal 은 싣지 않고 재개할 때 승인 버전 · `node.config` · 실행 입력에서 다시 구한다.
 - **저장 시점**: 입력 대기에 들어갈 때(`emitAiWaitingForInput`)와 턴마다(`handleAiMessageTurn`) 엔진이 `_resumeState` 의 자격 증명을 뺀 부분집합을 `_resumeCheckpoint` 로 옮겨 `NodeExecution.outputData._resumeCheckpoint` 에 저장한다. 재개 턴에는 LLM 을 부르기 전에 저장하는 재개 스냅샷에도 직전 대기와 같은 재개 상태로 만든 체크포인트를 싣는다. LLM 호출 중 서버가 재시작해도 체크포인트가 남는다.
 - **저장 예외**: 저장할 때 `_resumeState` 만 지우고 `_resumeCheckpoint` 는 남긴다. 다음 노드 입력에는 구조화 출력의 `output` 만 넘어가므로 두 필드 모두 들어가지 않는다.
