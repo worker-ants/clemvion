@@ -4,6 +4,7 @@
 
 import type { DisplayMessage } from "./conversation";
 import type { ExternalInteractionType, InteractCommand } from "./eia-types";
+import { addDisplayMessage, isAnswerShown, isBeforeThread, mergeMessages, type EventOrigin } from "./message-order";
 
 export type WidgetPhase =
   | "collapsed"
@@ -90,6 +91,11 @@ export interface WidgetState {
    * 응답 실패로 버튼만 다시 켜질 때는 세대가 그대로라 수정 모드와 입력 값이 남는다.
    */
   sopWaitGen?: number;
+  /**
+   * 지금까지 받은 대화 스레드의 마지막 위치(`threadPosition`). 새로고침 뒤 재전송된 지난 입력 대기를 가려낸다
+   * (`isPastWaiting`).
+   */
+  threadPosition?: number;
 }
 
 export const initialState: WidgetState = {
@@ -134,10 +140,18 @@ export type WidgetAction =
       type: "WAITING";
       interaction: PendingInteraction;
       threadMessages?: DisplayMessage[];
+      /** 이 대기가 실어 온 스레드의 마지막 위치(`threadPosition`). */
+      threadPosition?: number;
+      /** 서버가 이벤트를 낸 시각. 상태 조회로 받은 대기에는 없다. */
+      at?: number;
       /** 명령 `409` 뒤 재동기화면 true. 방금 띄운 실패 안내와 필드 문구를 지우지 않는다. */
       keepCommandFeedback?: boolean;
     }
-  | { type: "AI_MESSAGE"; text: string; presentations?: Array<Record<string, unknown>> }
+  | ({ type: "AI_MESSAGE"; text: string; presentations?: Array<Record<string, unknown>> } & EventOrigin)
+  /** 표시 노드(버튼 없는 템플릿 · 캐러셀 · 표 · 차트)의 결과(`execution.message`). */
+  | ({ type: "DISPLAY_MESSAGE"; presentations: Array<Record<string, unknown>> } & EventOrigin)
+  /** 앞의 입력 대기가 끝났다(`execution.user_message` · `execution.resumed`). 다음 대기가 올 때까지 입력을 닫는다. */
+  | { type: "INPUT_TAKEN"; at?: number }
   | { type: "USER_MESSAGE"; text: string; localId?: string }
   /** 명령을 보내기 직전. 지난 명령 실패 안내와 필드 문구를 지운다(REQ-WCWIDGET-056). */
   | { type: "COMMAND_SENT" }
@@ -165,13 +179,16 @@ export type WidgetAction =
 
 function assistantMsg(
   text: string,
-  presentations?: Array<Record<string, unknown>>,
+  presentations: Array<Record<string, unknown>> | undefined,
+  { nodeId, at }: EventOrigin,
 ): DisplayMessage {
   return {
     role: "assistant",
     text,
     source: "live",
     presentations: presentations?.length ? presentations : undefined,
+    nodeId,
+    at,
   };
 }
 function userMsg(text: string): DisplayMessage {
@@ -215,10 +232,10 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
       //
       // `WAITING` 의 `ended` 가드는 유지된다 — 그건 다른 것을 막는다(world 가 바뀐 뒤 도착한
       // **옛 세계의** stale seed. 각 case 주석 참조).
-      return { ...state, executionId: action.executionId, phase: "streaming" };
+      return { ...state, executionId: action.executionId, phase: "streaming", threadPosition: undefined };
     case "BOOTED":
       // `START`(→`booting`) 직후에만 오므로 `ended` 에서 도달 불가 — `RESTORED` 와 대칭으로 무가드.
-      return { ...state, executionId: action.executionId, phase: "streaming" };
+      return { ...state, executionId: action.executionId, phase: "streaming", threadPosition: undefined };
     case "WAITING":
       // **종료된 대화는 입력 표면을 다시 열지 않는다** — 최후 방어선.
       //
@@ -238,6 +255,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
       // `RESTORED` 가 바로 그 재발이었다).
       // (ai-review 2026-07-17 08_29_33 W4 / 17_36_57 documentation / 18_39_11 requirement)
       if (state.phase === "ended") return state;
+      if (isPastWaiting(state, action)) return state;
       return {
         ...state,
         ...(action.keepCommandFeedback ? { unconfirmedSend: undefined } : CLEARED_COMMAND_FEEDBACK),
@@ -247,13 +265,21 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
         messages: action.threadMessages
           ? mergeMessages(state.messages, action.threadMessages)
           : state.messages,
+        threadPosition: action.threadPosition ?? state.threadPosition,
       };
+    case "INPUT_TAKEN":
+      // 이미 받은 스레드보다 앞선 시각이면 지난 대기가 끝난 것이다. 지금 대기는 그대로 둔다.
+      if (state.phase !== "awaiting_user_message" || isBeforeThread(state.messages, action.at)) return state;
+      return { ...state, phase: "streaming", pending: null };
+    case "DISPLAY_MESSAGE":
+      return applyDisplayMessage(state, action);
     case "AI_MESSAGE":
+      if (isAnswerShown(state.messages, action)) return state;
       return {
         ...state,
         // 응답이 왔으면 서버가 앞선 메시지를 처리했다 — 나중에 그 명령이 실패로 끝나도 되돌리지 않는다.
         unconfirmedSend: undefined,
-        messages: [...state.messages, assistantMsg(action.text, action.presentations)],
+        messages: [...state.messages, assistantMsg(action.text, action.presentations, action)],
         // 패널 닫힌 채 도착한 in-flight 메시지 → unread(N4).
         unread: state.open ? state.unread : state.unread + 1,
       };
@@ -396,12 +422,38 @@ function applyCommandFailure(
 }
 
 /**
- * durable thread snapshot 과 로컬 라이브 메시지 중 **하나를 통째로 선택**한다(interleave·dedup 아님):
- * snapshot 이 로컬과 같거나 길면 정본(snapshot), 짧으면 로컬을 그대로 채택. 복원(getStatus/SSE replay)이
- * 실어온 snapshot 이 아직 반영 못 한 최신 라이브 메시지(로컬이 더 김)를 stale snapshot 으로 되돌리지 않기
- * 위한 length-기반 선택이다. 분기 고정: widget-state.test.ts §mergeMessages.
+ * 재전송된 지난 입력 대기인지(CLE-T-JQQC4T). 이미 받은 대화보다 스레드가 짧고 시각도 앞섰을 때만 그렇다고 본다.
+ *
+ * 둘 중 하나로 정하지 않는 이유: 지금 대기를 지난 것으로 잘못 보면 입력창이 다시 열리지 않는다. 시각만 보면
+ * 서버 사이의 시계 차이에, 위치만 보면 순번을 새로 매기는 스레드에 걸린다. 상태 조회로 받은 대기는 시각이 없어
+ * 여기에 걸리지 않는다.
  */
-function mergeMessages(local: DisplayMessage[], snapshot: DisplayMessage[]): DisplayMessage[] {
-  if (snapshot.length >= local.length) return snapshot;
-  return local;
+function isPastWaiting(
+  state: WidgetState,
+  { threadPosition, at }: Extract<WidgetAction, { type: "WAITING" }>,
+): boolean {
+  if (threadPosition === undefined || state.threadPosition === undefined) return false;
+  return threadPosition < state.threadPosition && isBeforeThread(state.messages, at);
+}
+
+/**
+ * 표시 노드 결과를 대화에 넣는다. 자리는 `addDisplayMessage` 가 정한다.
+ *
+ * 맨 끝에 붙었으면 새로 온 메시지라 AI 답과 같이 다룬다. 앞선 자리에 끼웠으면 지난 메시지라 읽지 않음 수를
+ * 올리지 않고 `unconfirmedSend` 도 남긴다(마지막 메시지가 여전히 그 말풍선이다).
+ */
+function applyDisplayMessage(
+  state: WidgetState,
+  action: Extract<WidgetAction, { type: "DISPLAY_MESSAGE" }>,
+): WidgetState {
+  const display: DisplayMessage = { ...assistantMsg("", action.presentations, action), displayOnly: true };
+  const messages = addDisplayMessage(state.messages, display);
+  if (messages === state.messages) return state;
+  if (messages.at(-1) !== display) return { ...state, messages };
+  return {
+    ...state,
+    messages,
+    unconfirmedSend: undefined,
+    unread: state.open ? state.unread : state.unread + 1,
+  };
 }

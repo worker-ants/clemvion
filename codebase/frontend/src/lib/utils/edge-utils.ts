@@ -48,11 +48,9 @@ export function resolvePortType(
   const def = getNodeDefinition(sourceNodeType);
   if (def?.isContainer && sourceHandle === "done") return "system";
 
-  // Check static definition for error ports
-  if (def) {
-    const port = def.outputs.find((p) => p.id === sourceHandle);
-    if (port?.type === "error") return "error";
-  }
+  // 정의에 적힌 포트 종류를 따른다. SOP 에이전트의 시스템 포트가 여기로 온다.
+  const declared = def?.outputs.find((p) => p.id === sourceHandle)?.type;
+  if (declared === "error" || declared === "system") return declared;
 
   return "data";
 }

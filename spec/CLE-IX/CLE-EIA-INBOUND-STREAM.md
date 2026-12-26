@@ -2,19 +2,19 @@
 id: "CLE-EIA-INBOUND-STREAM"
 title: "EIA 수신 API — SSE 이벤트 스트림"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-INBOUND"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-INBOUND"]
 area: "CLE-IX"
-content_hash: "4fc2042b5866bbd24aa3d8da70089923f3fca0ad9539e33953c284d9d8a9773e"
-read_as: "approved_fallback"
-task: "CLE-T-18C572"
+content_hash: "1c6fa06c8077c58a5feb55236f53ffb4dea2077b5a732a48165a7b81fcd3042b"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "8347160241dad139d5efa2c24bd434cc335f0cbc8be843d3918aaf7f30fa4236"
-etag: "sha256-36d66f5f4709be08fa55eb517f2d323b255a65360f0881788a8a8cf17c2b1757"
+mirror_sha256: "90dc4f0b6a3b70905cb50a207945aa5529517f299cffb7d1529bf99e899b0b43"
+etag: "sha256-261816218bd733cc6728e644035db1749645070a52cd16b93996e041c8359a39"
 ---
 ## 개요
 
@@ -177,7 +177,7 @@ v1 에서 외부 WebSocket 채널을 새로 만들지 않는다. SSE 와 REST �
 
 버튼 없이 자동으로 진행하는 Presentation 노드(캐러셀·표·차트·템플릿)는 핸들러가 `status` 없이 `{ config, output }` 만 돌려주고, 엔진은 노드 수준 `execution.node.completed` 만 냈다. 이 이벤트는 SSE 까지 가지만 웹채팅 위젯에는 노드 수준 핸들러가 없어 무시했다. 그 결과 노드 사이의 표시 메시지(예: 캐러셀 다음 템플릿 메시지)가 미리보기에서 빠졌다(2026-06-25). 입력 대기(차단)와 `ai_message`(AI 생성)는 보였지만, 자동 진행 표시 노드의 출력을 싣는 실행 수준 이벤트가 없었다.
 
-그래서 Presentation 네 종류가 차단 없이 완료되면 실행 수준 `execution.message` 를 새로 낸다. `presentations` 는 `{ config, output }` 평면 객체라 위젯의 기존 렌더 경로(`classifyPresentation`)를 그대로 쓴다. 위젯은 이 이벤트를 기존 `AI_MESSAGE` reducer 로 보내되 텍스트를 비워 표시물만 그린다. 텍스트와 표시물이 겹쳐 말풍선이 두 번 생기는 것을 막기 위해서다.
+그래서 Presentation 네 종류가 차단 없이 완료되면 실행 수준 `execution.message` 를 새로 낸다. `presentations` 는 `{ config, output }` 평면 객체라 위젯의 기존 렌더 경로(`classifyPresentation`)를 그대로 쓴다. 위젯은 이 이벤트에서 텍스트를 빼고 표시물만 그린다. 텍스트와 표시물이 겹쳐 말풍선이 두 번 생기는 것을 막기 위해서다. AI 응답과는 따로 처리한다. 표시 노드 결과는 대화 스레드에 없어 새로고침 뒤 순서를 따로 맞춰야 한다. 대화에서의 자리와 다시 왔을 때의 처리는 [대화를 합치는 규칙](../CLE-WEBCHAT/CLE-WEBCHAT-WIDGET-STATE.md#대화를-합치는-규칙)이 정한다. 2026-12-26 전에는 AI 응답의 처리에 합쳐 두었지만 위젯이 구독하는 이벤트 이름에 `execution.message` 가 없어 화면에 오지 않았다(NERV Task `CLE-T-HX2X03`).
 
 기각한 대안:
 

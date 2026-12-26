@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HYDRATION"
 title: "실행 화면 복원 규약"
 type: "convention"
-version: 11
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "81dc3be28bf238bcd426632a78e81f31720c8f9688e0b8022730dc1cf9915796"
-read_as: "approved_fallback"
-task: "CLE-T-ZEB8Y6"
+content_hash: "115162e9ecc2bfa78e1d0c16eb2479a37de98906ab9c359012dbfceb2fa58e4d"
+read_as: "approved"
+task: null
 source_paths: ["spec/conventions/data-hydration-surfaces.md"]
-mirror_sha256: "78d56b25a935e9f21fcbeae29bc6b4d153d6347d8963f6350b8ca462d1802cd9"
-etag: "sha256-421a0bb0d4e377715adef40ff4cca495fe25c20e3a6c929957087944e41c8c6a"
+mirror_sha256: "a7761f9ab4079127cbb13f18b813f2506b96c36c97f0334e5866fa13e0334c56"
+etag: "sha256-d3ac8f73f5a79c65b860ad4a01c1b43b5b3257f781ab7d819e9054ada89ec73a"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/data-hydration-surfaces.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -78,7 +78,7 @@ etag: "sha256-421a0bb0d4e377715adef40ff4cca495fe25c20e3a6c929957087944e41c8c6a"
 | 트리거 | 함수 |
 | --- | --- |
 | `execution.ai_message` 이벤트 | `handleAiMessage` → `messagesToConversationItems` |
-| `execution.user_message` 이벤트 | 현재 구현은 `handleUserMessage`. store 반영 규칙(같은 발화의 말풍선이 있으면 `receivedAt` 만 찍고 없을 때만 `ai_user` 항목을 붙임)은 [대화 미리보기](CLE-EXEC-PREVIEW.md) 가 정한다 |
+| `execution.user_message` 이벤트 | `handleUserMessage`. [이어받은 첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)에는 이 이벤트가 오지 않는다. 앞 노드가 메시지를 받을 때 이미 왔다. store 반영 규칙(같은 발화의 말풍선이 있으면 `receivedAt` 만 찍고 없을 때만 `ai_user` 항목을 붙임)은 [대화 미리보기](CLE-EXEC-PREVIEW.md) 가 정한다 |
 | `execution.waiting_for_input` 이벤트(`ai_conversation`, `ai_form_render`, `sop_confirmation`) | `handleWaitingForInput` → `threadTurnsToConversationItems` 와 `mergeOrphanToolItems`(스레드 스냅샷 우선) |
 | `execution.tool_call_started`, `execution.tool_call_completed` 이벤트 | `upsertToolItem`, `updateToolItem` |
 
@@ -89,9 +89,10 @@ etag: "sha256-421a0bb0d4e377715adef40ff4cca495fe25c20e3a6c929957087944e41c8c6a"
 | REST `/executions/:id` 응답(실행 상세 화면의 폴링, 에디터의 [REST 폴링 대체 경로](CLE-EXEC-RUN-SYNC.md#노드-결과-수집)) | `applyExecutionSnapshot` 대기 분기 → `pauseForConversation` 과 `syncStoredConversation`. 카드 · 선택지 · 폼은 [같은 노드의 다음 입력 대기](#같은-노드의-다음-입력-대기) 의 규칙으로 띄우고 대화는 [저장된 대화의 새 턴](#저장된-대화의-새-턴) 의 규칙으로 맞춘다 |
 | `execution.snapshot` 이벤트 | REST 응답 행과 같다 |
 
-실행은 `running` 인데 대기 행이 함께 온 응답도 이 분기에서 다룬다. 두 경우가 있다.
+실행은 `running` 인데 대기 행이 함께 온 응답도 이 분기에서 다룬다. 세 경우가 있다.
 
 - **같은 노드가 다음 턴을 처리하는 중이다**: 그 노드 행의 출력은 `status: 'resumed'` · `meta.interactionType: 'ai_conversation'` 인 재개 스냅샷이다. 서버 조회의 대기 정규화(`reconcilePreParkWaitingStatus`)가 이 행의 상태를 `waiting_for_input` 으로 바꿔 보내고 프런트 `isNodeWaitingForInput` 도 같은 조건으로 이 행을 대기 행으로 본다. 재개 스냅샷인지는 행 상태가 아니라 출력의 `status` 로 가린다(`isAiResumedWaitingEnvelope`). 이때는 카드 · 선택지 · 폼을 바꾸지 않고 대화만 맞춘다.
+- **더 늦게 시작한 다른 노드가 이어받은 첫 턴을 처리하는 중이다**: 출력은 위와 같은 재개 스냅샷이지만 이 노드는 입력 대기에 들어간 적이 없다([첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)). 화면의 입력 대기를 이 노드로 옮기고 AI 응답 대기 표시를 켠다. 카드 · 선택지 · 폼은 띄우지 않는다. 화면의 대기가 언제 시작했는지 모르면 노드가 다른지만 본다.
 - **턴이 끝나 대기 출력은 저장됐는데 실행 상태가 아직 바뀌지 않았다**: 그 대기가 새 입력 대기면 `waiting_for_input` 응답을 받았을 때와 같이 띄운다.
 
 #### 같은 노드의 다음 입력 대기
@@ -102,7 +103,7 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 | --- | --- |
 | 화면에 띄운 대기와 같은 노드 실행 행이다 | 저장된 턴 수(`output.result.turnCount`)가 화면에 띄운 대기의 턴 수보다 크다 |
 | 다른 노드 실행 행이다(반복 안의 다음 회차 등) | 그 행이 더 늦게 시작했다(`startedAt`) |
-| 재개 스냅샷이다(`status: 'resumed'`) | 새 입력 대기로 보지 않는다. 노드가 턴을 처리하는 중이고 저장된 카드는 이미 답한 것일 수 있다 |
+| 재개 스냅샷이다(`status: 'resumed'`) | 위 두 행보다 먼저 본다. 새 입력 대기로 보지 않는다. 노드가 턴을 처리하는 중이고 저장된 카드는 이미 답한 것일 수 있다. 더 늦게 시작한 다른 행이면 [대기 맞추기](#대기-맞추기-페이지-진입재구독)대로 대기 표시만 옮긴다 |
 | 견줄 값이 없다 | 새 입력 대기로 보지 않는다 |
 
 - 새 입력 대기면 `execution.waiting_for_input` 이벤트를 받았을 때처럼 카드 · 선택지 · 폼을 처음 모습으로 그리고 AI 응답 대기 표시를 끈다.
@@ -122,10 +123,16 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 | 마지막으로 반영한 행이고 저장된 턴 수가 더 작다 | 없음. 늦게 온 옛 응답이다 |
 | 마지막으로 반영한 행이고 저장된 턴 수가 더 작지 않다 | 적어 둔 메시지 목록의 끝이 저장된 메시지의 어디까지인지 찾아 그 뒤의 메시지. 같은 대기를 다시 받은 응답이면 붙일 것이 없다. 메모리 압축으로 앞쪽 메시지가 지워졌어도 찾을 수 있다. 겹치는 메시지가 하나도 없으면 전부 |
 | 같은 노드에서 더 늦게 시작한 다른 행이고 마지막으로 반영한 행이 `failed` 다(마지막 턴 재시도) | 바로 위 행과 같다. 재시도한 행의 메시지는 앞 행의 대화로 시작한다 |
-| 그 밖에 더 늦게 시작한 다른 행이거나 반영한 행이 아직 없다(반복 안의 다음 회차, 다음 AI 노드, 첫 턴) | 앞 노드에서 주입한 메시지(`source: 'injected'`)를 뺀 전부 |
+| 그 밖에 더 늦게 시작한 다른 행이거나 반영한 행이 아직 없다(반복 안의 다음 회차, 다음 AI 노드, 첫 턴) | 앞 노드에서 주입한 메시지(`source: 'injected'`)를 뺀 전부. 화면에 이미 있는 [넘겨받은 고객 메시지](#넘겨받은-고객-메시지)도 뺀다 |
 | 다른 행인데 더 늦게 시작하지 않았거나 견줄 `startedAt` 이 없다 | 없음 |
 
 앞 노드에서 주입한 메시지의 `source: 'injected'` 표시는 저장된 노드 출력에도 남는다([AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md) §4.6).
+
+##### 넘겨받은 고객 메시지
+
+앞 노드는 처리하지 못한 고객 메시지들을 줄바꿈으로 이어 다음 노드의 첫 메시지로 넘긴다([이어받은 첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)). 새 행에서 주입한 메시지를 뺀 첫 메시지가 화면 뒤쪽의 고객 메시지(여럿이면 줄바꿈으로 이은 글)와 같으면 화면에 이미 있는 것으로 보고 붙이지 않는다. 화면의 마지막 고객 메시지 뒤에 AI 응답이 있으면 넘길 메시지가 남아 있지 않으므로 고객이 다시 쓴 것으로 보고 붙인다. 마지막으로 반영한 행이 조건 포트로 끝났으면(`output.result.endReason` 이 `condition`) 그 행이 남긴 AI 응답은 세지 않는다. 고객 메시지에 답하지 않고 넘긴 것이기 때문이다([이어받는 메시지](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#이어받는-메시지)). 붙일 메시지가 없어도 `conversationCoverage` 는 새 행으로 옮긴다.
+
+##### 합치는 방법
 
 메시지가 같은지는 도구 결과면 `toolCallId` 로, 사용자 · AI 메시지면 역할과 글로 견준다. `render_form` 폼을 제출하면 같은 `toolCallId` 의 도구 결과가 그 자리에서 바뀐다.
 
@@ -189,6 +196,18 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 - **알려진 한계 (a)**: 다른 화면이나 채널에서 답해 소켓이 끊긴 사이 두 턴 이상 지나면 글은 모두 붙지만 `presentations` 는 마지막 턴 것만 그려진다. 대기 출력에는 그 턴 것만 저장된다.
 - **알려진 한계 (b)**: 보낸 메시지에 자격 증명이 있으면 저장된 글은 마스킹돼 화면의 글과 다르다. 이때는 같은 메시지가 두 번 보일 수 있고 다음 실시간 이벤트에서 맞는다.
 - **알려진 한계 (c)**: 저장된 메시지나 `execution.ai_message` 의 메시지 목록으로 채운 대화에서는 앞 노드의 폼 제출 카드에 필드 표 대신 한 줄 글이 보인다. 저장된 메시지에는 폼의 `data` 가 없기 때문이다([주입된 메시지의 표시](CLE-EXEC-PREVIEW-RENDER.md#주입된-메시지의-표시)). 이 카드는 2026-12-24 NERV Task `CLE-T-8GAWWA` 에서 들였다. 그 전에는 출처 접두가 붙은 사용자 말풍선이었다.
+
+### 이어받은 첫 턴의 재개 스냅샷은 대기 표시를 옮긴다
+
+결정일: 2026-12-26 (NERV Task `CLE-T-JQQC4T`)
+
+이어받은 첫 턴은 입력 대기 없이 돌아서 폴링 화면이 이 노드를 처음 보는 모습이 재개 스냅샷이다. 전에는 재개 스냅샷이면 모두 대화만 맞췄다. 그래서 첫 턴이 끝날 때까지 대기 표시가 이미 끝난 앞 노드에 남았고 고객 메시지는 앞 노드의 것과 새 행의 것이 함께 보였다.
+
+- **카드를 띄우지 않는다**: 재개 스냅샷의 카드는 이미 답한 것일 수 있다는 기존 규칙을 그대로 쓴다.
+- **고객 메시지를 글로 견준다**: 저장된 메시지에 넘겨받았다는 표시가 없다. 저장 형태와 이벤트를 바꾸지 않으려고 글과 순서로 가린다.
+- **조건 포트로 나가며 남긴 응답은 답으로 세지 않는다**: 멀티턴 AI 에이전트는 조건 포트로 나가는 턴에도 응답을 남기고 글이 비어도 남긴다. 이것을 답으로 세면 AI 에이전트가 SOP 에이전트로 넘긴 메시지가 두 번 보인다.
+- **기각: 새 행의 첫 고객 메시지를 늘 뺀다**: 화면을 늦게 열어 앞 메시지를 보지 못했으면 고객이 무엇을 물었는지 보이지 않는다.
+- **알려진 한계**: 고객이 서로 다른 두 노드에 같은 글을 연달아 보내고 그 사이에 AI 응답이 없거나 조건 포트로 나가며 남긴 응답뿐이면 한 번만 보일 수 있다.
 
 ### 같은 노드의 다음 입력 대기는 저장된 턴 수로 가린다
 

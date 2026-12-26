@@ -45,7 +45,7 @@ beforeAll(() => {
   useNodeDefinitionsStore.setState({
     status: "ready",
     error: null,
-    order: ["loop", "map", "foreach", "http_request"],
+    order: ["loop", "map", "foreach", "http_request", "sop_agent"],
     definitions: {
       loop: make("loop", { isContainer: true }),
       map: make("map", { isContainer: true }),
@@ -54,6 +54,18 @@ beforeAll(() => {
         category: "integration",
         outputs: [
           { id: "success", label: "Success", type: "data" },
+          { id: "error", label: "Error", type: "error" },
+        ],
+      }),
+      // 백엔드 `sop-agent.schema.ts` 의 `ports.outputs` 와 같다.
+      sop_agent: make("sop_agent", {
+        category: "ai",
+        outputs: [
+          { id: "completed", label: "Completed", type: "system" },
+          { id: "handoff", label: "Handoff", type: "system" },
+          { id: "user_ended", label: "User Ended", type: "system" },
+          { id: "max_turns", label: "Max Turns", type: "system" },
+          { id: "out_of_scope", label: "Out of Scope", type: "system" },
           { id: "error", label: "Error", type: "error" },
         ],
       }),
@@ -79,6 +91,14 @@ describe("resolvePortType", () => {
   it("returns 'data' for AI agent custom condition ports", () => {
     expect(resolvePortType("some_condition_id", "ai_agent")).toBe("data");
   });
+
+  // 노드의 포트 점은 정의의 `type` 으로 칠한다(`custom-node.tsx`). 연결선이 다르면 같은 포트가 두 색으로 보인다.
+  it.each(["completed", "handoff", "user_ended", "max_turns", "out_of_scope"])(
+    "SOP 에이전트의 %s 포트는 'system' 이다",
+    (handle) => {
+      expect(resolvePortType(handle, "sop_agent")).toBe("system");
+    },
+  );
 
   it("returns 'system' for container done port", () => {
     expect(resolvePortType("done", "loop")).toBe("system");
