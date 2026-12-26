@@ -2,19 +2,19 @@
 id: "CLE-NODE-SUBWF"
 title: "워크플로우 호출 노드"
 type: "feature"
-version: 15
+version: 16
 status: "approved"
 requirements: ["REQ-SUBWF-001", "REQ-SUBWF-002", "REQ-SUBWF-003", "REQ-SUBWF-004", "REQ-SUBWF-005", "REQ-SUBWF-006", "REQ-SUBWF-007", "REQ-SUBWF-008", "REQ-SUBWF-009", "REQ-SUBWF-010", "REQ-SUBWF-011", "REQ-SUBWF-012", "REQ-SUBWF-013", "REQ-SUBWF-014", "REQ-SUBWF-015", "REQ-SUBWF-016", "REQ-SUBWF-017", "REQ-SUBWF-018", "REQ-SUBWF-019", "REQ-SUBWF-020", "REQ-SUBWF-021", "REQ-SUBWF-022", "REQ-SUBWF-023", "REQ-SUBWF-024", "REQ-SUBWF-025", "REQ-SUBWF-026", "REQ-SUBWF-027", "REQ-SUBWF-028", "REQ-SUBWF-029", "REQ-SUBWF-030", "REQ-SUBWF-031", "REQ-SUBWF-032", "REQ-SUBWF-033"]
 basis_superseded: false
 parent: "CLE-NODE-FLOW"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-FLOW"]
 area: "CLE-NODE-FLOW"
-content_hash: "ed57af4d37d7f058d961d4bfbc04fa7bff1081a3c525790bca86f7fa9fde25f9"
-read_as: "approved_fallback"
-task: "CLE-T-WG54QQ"
+content_hash: "71b7ed61df05dd11a2edcc21c8b0eee1c9014427ecde27ae1196c81bd8133364"
+read_as: "approved"
+task: null
 source_paths: ["spec/4-nodes/2-flow/1-workflow.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "3cb898629f084b5b1804d84abf06935f75806629a81f0dc24c718eaa89028a5d"
-etag: "sha256-d36be52486fa8501cf6e4f83f382e7c35d54fc1386e3fe3b14cc0c52edf361d4"
+mirror_sha256: "f1420a3b367fd007dc3fbf4eeac930aa10ba2524677811b15aee976563a6248b"
+etag: "sha256-29bc1ca13962bed3697b24dabc54ca5a20ccb055a263350789dc07f4a3df117d"
 ---
 > 구현 상태: 부분 구현(메타 노출 일부 미구현) · 원문: `spec/4-nodes/2-flow/1-workflow.md`, `spec/4-nodes/_product-overview.md` (§5.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -146,7 +146,7 @@ flowchart TD
 1. 사전 검증(throw, [노드 출력 규약 Principle 3](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-3-에러-계약)의 3.1). 조건과 메시지는 [사전 검증 throw](CLE-NODE-SUBWF-OUTPUT.md#사전-검증-throw-포트-라우팅-없음) 표가 정한다.
 2. 서브 워크플로우 입력을 만든다. `inputMapping` 이 있으면 `{ [paramName]: 평가한 expression }`, 비어 있으면 부모 `input` 이다. 어느 쪽이든 최상위 `identity` 키는 엔진이 뺀다([고객 식별](#고객-식별)).
 3. 호출 방식에 따라 나뉜다.
-   - 동기: `executionEngine.executeInline(workflowId, effectiveInput, { executionId, context, executedNodes, recursionDepth: depth+1, parentNodeExecutionId, invokerNodeId, timeoutMs })` 를 부른다. 반환값([최종 노드 출력](CLE-NODE-SUBWF-OUTPUT.md#최종-노드-출력))을 `output: { result: <inlineResult> }` 로 한 겹 감싼다([동기 호출 성공](CLE-NODE-SUBWF-OUTPUT.md#동기-호출-성공-port-out)). `invokerNodeId` 는 이 노드의 `Node.id` 이고 park 때 호출 스택 프레임 키가 된다. rehydration 은 부모 그래프에서 이 노드까지 나아간 뒤 다시 들어온다([장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md)). `timeoutMs` 는 `timeout`(초)을 ms 로 바꾼 값이다(`syncTimeoutMs`). 설정이 없거나 숫자가 아니면 기본값 300초를 쓰고 `0` 이하는 `0`(무제한)이다([동기 호출 시간 한도](#동기-호출-시간-한도)). 동기 호출은 부모 실행 컨텍스트를 같이 쓰므로 부모가 dry-run 이면 서브 워크플로우도 dry-run 이다.
+   - 동기: `executionEngine.executeInline(workflowId, effectiveInput, { executionId, context, executedNodes, recursionDepth: depth+1, parentNodeExecutionId, invokerNodeId, timeoutMs })` 를 부른다. 반환값([최종 노드 출력](CLE-NODE-SUBWF-OUTPUT.md#최종-노드-출력))을 `output: { result: <inlineResult> }` 로 한 겹 감싼다([동기 호출 성공](CLE-NODE-SUBWF-OUTPUT.md#동기-호출-성공-port-out)). `invokerNodeId` 는 이 노드의 `Node.id` 이고 park 때 호출 스택 프레임 키가 된다([중첩 서브 워크플로우 재개](../CLE-EXEC/CLE-EXEC-RECOVERY-REHYDRATE.md#중첩-서브-워크플로우-재개)). `timeoutMs` 는 `timeout`(초)을 ms 로 바꾼 값이다(`syncTimeoutMs`). 없거나 숫자가 아니면 300초, `0` 이하는 무제한이다. 동기 호출은 부모 실행 컨텍스트를 같이 쓰므로 부모가 dry-run 이면 서브 워크플로우도 dry-run 이다.
    - 비동기: `executionEngine.executeAsync(workflowId, effectiveInput, { parentExecutionId, recursionDepth: depth+1, dryRun })` 를 부른다. 추적 정보와 최상위 `status: 'started'` 를 바로 돌려준다([비동기 호출 성공](CLE-NODE-SUBWF-OUTPUT.md#비동기-호출-성공-port-out)). `dryRun` 은 `isDryRun(context)` 이고, 엔진은 이를 서브 실행 행의 `dry_run` 에 남겨 서브 실행도 dry-run 으로 돌린다. 기준 규칙은 [재실행](../CLE-EXEC/CLE-EXEC-RERUN.md#서브-워크플로우와-background-본문)에 있다.
 4. 런타임 에러를 처리한다.
    - `executeInline`·`executeAsync` 가 throw 하면 [런타임 에러](CLE-NODE-SUBWF-OUTPUT.md#런타임-에러-port-error) 출력으로 에러 포트에 보낸다. `code` 는 실행기 에러(typed error 또는 메시지)로 정한다([에러 코드](CLE-NODE-SUBWF-OUTPUT.md#에러-코드)).
@@ -155,21 +155,21 @@ flowchart TD
      - 노드 취소(`AbortError`): 엔진이 이 노드 실행을 `cancelled` 로 마감한다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) 규칙 19 · 20).
      - 서버 쪽 중단(`ExecutionInterruptedError`): 엔진이 이 노드 실행을 `failed` 로 마감한다(같은 문서 규칙 23).
      - 사용자 실행 중지(`ExecutionCancelledError`): 엔진이 실행을 `cancelled` 로 마감한다(같은 문서 규칙 21).
-   - park 뒤 재개한 동기 호출의 실패도 대기 없는 실패와 같다. 재개 경로(`driveCallStackResume`)가 에러 출력과 노드 이벤트를 남기고 이 노드 실행을 `failed` 로 닫는다. 에러 연결선이 없으면 이 노드가 있는 프레임이 `ERROR_PORT_FALLBACK` 으로 실패하고(REQ-SUBWF-030) 그 프레임이 서브 워크플로우면 바깥 호출 노드의 에러 출력이 된다. 다시 던지는 에러에는 재개 절차 실패(`RehydrationError`)가 더해진다.
+   - park 뒤 재개하거나 안쪽 노드를 [재시도](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#서브-워크플로우-안의-노드)한 동기 호출도 대기 없는 호출과 같이 끝난다. 엔진(`driveCalledFrames`)이 출력과 노드 이벤트를 남기고 이 노드 실행을 `completed` 나 `failed` 로 닫는다. 실패했을 때 에러 연결선이 없으면 이 노드가 있는 프레임이 `ERROR_PORT_FALLBACK` 으로 실패하고(REQ-SUBWF-030) 그 프레임이 서브 워크플로우면 바깥 호출 노드의 에러 출력이 된다. 다시 던지는 에러에는 재개 절차 실패(`RehydrationError`)가 더해진다.
 5. 재귀 깊이(`recursionDepth`)는 자식을 부를 때 1 을 더해 넘긴다(동기는 실행 컨텍스트, 비동기는 `Execution` 행). 최대 깊이는 10 이고 자기 호출(A→A)도 한도 안에서 허용한다.
 6. 동기 호출한 서브 워크플로우의 진입점 트리거는 `manual_trigger` 만 허용한다. 다른 트리거 카테고리 노드를 만나면 엔진이 `INVALID_SUB_WORKFLOW_TRIGGER:` 로 시작하는 메시지를 throw 한다(`execution-engine.service.ts`). 지금 트리거 카테고리 노드는 `manual_trigger` 뿐이다.
 7. 동기 호출한 서브 워크플로우 안의 Parallel 도 엔진의 Parallel 실행 경로를 탄다(`PARALLEL_ENGINE=v1`, 코드 기본값). 병렬 분기를 동시에 실행하고 완료 시점 엔진 덮어쓰기(`{ branches, count, skipped? }`, `port: 'done'`)를 받는다. 실행 규칙은 [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#컨테이너-본문과-서브-워크플로우의-parallel-도-parallel-실행-경로로-넘긴다) 가 정한다.
    - 서브 워크플로우는 Parallel 중첩 깊이를 1부터 새로 센다(REQ-SUBWF-031). 병렬 분기 안에서 불러도 맨 바깥 Parallel 은 깊이 1 이다(근거와 대가는 [Rationale](#서브-워크플로우의-parallel-은-깊이를-새로-센다)). `executeInline` 은 실행하는 동안 `parentParallelConcurrency` 를 떼었다가 끝나면(실패해도) 되돌린다.
-   - 서브 워크플로우 안 Parallel 의 깊이 위반(`PARALLEL_NESTED_DEPTH_EXCEEDED:`)·병렬 분기 안 블로킹 노드(`PARALLEL_INVALID_CHILD:`) 에러는 `executeInline` 이 던지고 이 노드가 `error` 포트로 보낸다(REQ-SUBWF-018, `code` 는 `SUB_WORKFLOW_FAILED`).
+   - 서브 워크플로우 안 Parallel 의 깊이 위반(`PARALLEL_NESTED_DEPTH_EXCEEDED:`)·병렬 분기 안 블로킹 노드(`PARALLEL_INVALID_CHILD:`) 에러는 `executeInline` 이 던지고 이 노드가 `error` 포트로 보낸다(REQ-SUBWF-018, `code` 는 `SUB_WORKFLOW_FAILED`). 컨테이너 본문이나 병렬 분기에서 부른 호출의 [입력 대기 금지](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약)도 같다.
    - `PARALLEL_ENGINE=off` 되돌림 경로에서는 병렬 분기 노드를 서브 워크플로우 루프가 차례로 실행한다.
 
 ### 동기 호출 시간 한도
 
 `executeInline` 은 `timeoutMs` 를 넘긴 호출을 끊는다(REQ-SUBWF-012). 한도는 노드 취소 신호로 건다. 신호를 걸고 푸는 규칙은 [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) 규칙 9 에 있다. 근거는 [Rationale](#동기-호출-시간-한도를-넘긴-호출은-한도-초과로-끝낸다) 에 있다.
 
-- 한도가 지나면 진행 중인 안쪽 노드를 끊는다. 그 노드 실행은 `cancelled` 로 남는다.
-- 신호를 보지 않는 노드가 한도를 넘겨 끝나면 다음 노드 경계에서 한도를 확인한다. 그 노드가 마지막이면 루프가 끝난 뒤에 확인한다.
-- 한도를 넘긴 호출은 뒤 노드를 돌리지 않고 `SubWorkflowTimeoutError` 를 던진다. 한도를 넘긴 뒤에 난 다른 에러(끊긴 안쪽 노드의 `AbortError` 포함)도 이 에러로 바꾼다. 이 노드는 이를 `SUB_WORKFLOW_TIMEOUT` 으로 에러 포트에 보낸다.
+- 한도가 지나면 진행 중인 안쪽 노드를 끊고 그 실행은 `cancelled` 로 남긴다.
+- 신호를 보지 않는 노드가 한도를 넘겨 끝나면 다음 노드 경계에서 한도를 확인한다. 마지막 노드면 루프가 끝난 뒤에 확인한다.
+- 한도를 넘긴 호출은 뒤 노드를 돌리지 않고 `SubWorkflowTimeoutError` 를 던진다. 한도를 넘긴 뒤에 난 다른 에러(끊긴 안쪽 노드의 `AbortError` 포함)도 이 에러로 바꾼다. 이 노드는 `error` 포트에 `SUB_WORKFLOW_TIMEOUT` 으로 보낸다.
 - 서브 워크플로우 안의 ForEach · Map · Parallel 은 항목 에러 정책으로 한도 abort 를 흡수하지 않는다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) 규칙 21).
 - 서버 쪽 중단(`ExecutionInterruptedError`) · 사용자 실행 중지(`ExecutionCancelledError`) · park(`ParkReleaseSignal`)는 한도 초과보다 먼저다. 한도를 넘긴 뒤에 나도 그 에러를 그대로 던진다.
 - 호출이 겹쳐 있으면 바깥 호출의 한도가 안쪽 호출에도 걸린다. 바깥 한도가 지나면 안쪽 호출의 신호도 같은 이유로 끊긴다. 안쪽 워크플로우 호출 노드는 그 `AbortError` 를 다시 던지고([실행 로직](#실행-로직) 4번) 바깥 `executeInline` 이 한도 초과로 바꾼다.
@@ -189,7 +189,7 @@ flowchart TD
 
 ## 출력 구조
 
-호출 방식별 노드 출력과 사전 검증 throw 는 하위 문서 [워크플로우 호출 노드 — 출력 구조](CLE-NODE-SUBWF-OUTPUT.md#출력-구조) 에 있다.
+하위 문서 [워크플로우 호출 노드 — 출력 구조](CLE-NODE-SUBWF-OUTPUT.md#출력-구조) 에 있다.
 
 ### 동기 호출 성공 (port `out`)
 
@@ -209,7 +209,7 @@ flowchart TD
 
 ## 에러 코드
 
-이 노드가 에러 포트로 보내는 코드는 [워크플로우 호출 노드 — 출력 구조](CLE-NODE-SUBWF-OUTPUT.md#에러-코드)에 있다.
+하위 문서 [워크플로우 호출 노드 — 출력 구조](CLE-NODE-SUBWF-OUTPUT.md#에러-코드) 에 있다.
 
 ## 설정 요약
 
@@ -229,7 +229,7 @@ flowchart TD
 ## 구현 위치
 
 - `codebase/backend/src/nodes/flow/workflow/`: `workflow.handler.ts`(핸들러, `syncTimeoutMs`), `sub-workflow-error-output.ts`(에러 출력 `buildSubWorkflowErrorOutput` · `buildWorkflowConfigEcho` · `mapSubWorkflowError`, 핸들러와 엔진 재개 경로가 함께 쓴다), `workflow.schema.ts`(설정 스키마, `summaryTemplate`, 경고 규칙), `workflow.component.ts`(컴포넌트)
-- `codebase/backend/src/modules/execution-engine/`: `execution-engine.service.ts`(동기 호출 실행 `executeInline`(최종 노드 출력, Parallel 넘기기, Parallel 깊이 새로 세기, 시간 한도 확인), 재개한 호출의 최종 노드 출력 `driveResumeFrame`, 재개한 호출의 실패 라우팅 `routeCalledFrameFailure`), `utils/sub-workflow-identity.ts`(입력의 `identity` 제외 `subWorkflowChildInput`, 깊이에 따라 `identity` 를 뺀 트리거 데이터 `triggerDataOf`), `workflow-errors.ts`(다시 던질 에러 판정 `isSubWorkflowPassThroughError`), `sub-workflow-timeout.ts`(동기 호출 시간 한도 `armSubWorkflowTimeout`)
+- `codebase/backend/src/modules/execution-engine/`: `execution-engine.service.ts`(동기 호출 실행 `executeInline`(최종 노드 출력, Parallel 넘기기, Parallel 깊이 새로 세기, 시간 한도 확인), 재개한 호출의 최종 노드 출력 `driveResumeFrame`, 성공 마감 `completeCalledFrame`, 실패 라우팅 `routeCalledFrameFailure`), `utils/sub-workflow-identity.ts`(입력의 `identity` 제외 `subWorkflowChildInput`, 깊이에 따라 `identity` 를 뺀 트리거 데이터 `triggerDataOf`), `workflow-errors.ts`(다시 던질 에러 판정 `isSubWorkflowPassThroughError`), `sub-workflow-timeout.ts`(동기 호출 시간 한도 `armSubWorkflowTimeout`)
 
 ## Rationale
 
@@ -241,7 +241,7 @@ flowchart TD
 
 결정일: 2026-06-19 (PR #637)
 
-예전에는 호출자 워크스페이스 ID 가 없으면 로그만 남기고 통과시켰다(fail-open). 운영 호출처가 모두 이 값을 넘기는 것을 확인하고 값이 없어도 막도록 바꿨다. 경위는 [실행 엔진 개요와 그래프 순회](../CLE-EXEC/CLE-EXEC-ENGINE.md#서브-워크플로우-워크스페이스-격리를-fail-closed-로-바꾼다) 의 Rationale 「서브 워크플로우 워크스페이스 격리를 fail-closed 로 바꾼다」 에 있다.
+예전에는 호출자 워크스페이스 ID 가 없으면 로그만 남기고 통과시켰다(fail-open). 운영 호출처가 모두 이 값을 넘기는 것을 확인하고 값이 없어도 막도록 바꿨다. 경위는 [실행 엔진 개요와 그래프 순회](../CLE-EXEC/CLE-EXEC-ENGINE.md#서브-워크플로우-워크스페이스-격리를-fail-closed-로-바꾼다) 의 Rationale 에 있다.
 
 ### 서브 워크플로우의 Parallel 은 깊이를 새로 센다
 
@@ -268,11 +268,11 @@ NERV Task `CLE-T-WZ77R2` 에서 정했다. 한도를 노드 취소 신호로 거
 
 - **한도를 넘긴 뒤의 에러는 모두 `SubWorkflowTimeoutError` 로 바꾼다**: 한도로 끊긴 안쪽 노드는 `AbortError` 나 다른 에러를 던진다. 그대로 두면 이 호출이 취소나 일반 실패(`SUB_WORKFLOW_FAILED`)로 보인다. 사용자는 한도 때문에 끊겼다는 것을 알 수 없다.
 - **서버 쪽 중단 · 사용자 실행 중지 · park 는 한도보다 먼저다**: 세 신호는 엔진이 실행 단위로 따로 마감한다. 한도 초과로 바꾸면 이 노드가 에러 포트로 보내므로 엔진의 마감 경로에 닿지 않는다.
-- **기존 워크플로우 영향**: 전에는 `timeout` 이 실제로 걸리지 않았다. 이제 기본값 300초가 걸리므로 그보다 오래 걸리던 동기 호출은 에러 포트로 간다. `timeout` 이 `0` 이면 무제한이라 바뀌지 않는다.
+- **기존 워크플로우 영향**: 전에는 `timeout` 이 걸리지 않았다. 이제 기본값 300초가 걸려 그보다 오래 걸리던 동기 호출은 에러 포트로 간다. `timeout` 이 `0` 이면 무제한이라 바뀌지 않는다.
 
 ### 재개한 호출의 실패도 같은 에러 출력으로 보낸다
 
-결정일: 2026-12-03 (NERV Task `CLE-T-H9GDDD`)
+결정일: 2026-12-03 (NERV Task `CLE-T-H9GDDD`). 2026-12-26 에 성공한 호출의 마감도 맞췄다(`CLE-T-RWBCH5`).
 
 실패 출력을 정한 REQ-SUBWF-018 은 대기 여부를 조건으로 두지 않는다. 같은 서브 워크플로우가 중간에 입력을 기다렸는지에 따라 호출 노드 출력이 달라지면 사용자가 에러 연결선으로 짠 처리가 돌기도 하고 안 돌기도 한다. 출력은 핸들러와 같은 함수로 만들어 두 경로가 갈라지지 않게 했다.
 

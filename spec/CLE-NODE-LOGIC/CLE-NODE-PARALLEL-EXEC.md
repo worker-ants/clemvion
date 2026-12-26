@@ -2,19 +2,19 @@
 id: "CLE-NODE-PARALLEL-EXEC"
 title: "Parallel 노드 — 실행 로직"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PARALLEL"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC", "CLE-NODE-PARALLEL"]
 area: "CLE-NODE-LOGIC"
-content_hash: "2c1c49d70efe408d064c596fae312d207bc01864171e62132143b0625484173b"
+content_hash: "1018f8857beaccfb5df2cba4a2d7ed1135fa0e24f2002812f3d7d71da28635a1"
 read_as: "approved"
 task: null
 source_paths: []
-mirror_sha256: "71a32e55aee8fb2007fc2cbad2872b2b4bde4e1a7abdbef9e542c675fa76f209"
-etag: "sha256-6c9e8370c70ab4cccc3209e1ad248a2dec559047d2d55353a76042022d0b833d"
+mirror_sha256: "d1ea68efc970135250af579accad9d3f8cd8a5c5efb54528175d3be1baee57b3"
+etag: "sha256-c82c7b635716ca269cb5a625218c140b54777d99c7147ed667c7899586f661c9"
 ---
 ## 개요
 
@@ -153,6 +153,8 @@ flowchart LR
 [Background 노드](CLE-NODE-BACKGROUND.md#본문의-블로킹-노드가-입력-대기로-멈추면-곧바로-조용히-끝낸다) 는 같은 상황에서 본문을 에러 없이 끝낸다. Background 본문의 결과는 메인 흐름으로 돌아오지 않으므로 조용히 끝내도 메인 흐름이 잃는 값이 없다. Parallel 에서는 메인 흐름이 모든 병렬 분기의 결과를 `done` 으로 합친다. 병렬 분기를 조용히 끝내면 끝나지 않은 병렬 분기가 성공처럼 보이므로 실패로 드러낸다.
 
 기존 가드를 문서로 옮겼으므로 기각한 대안은 없다. 입력 대기를 낸 자식 노드의 실행 기록이 어느 상태로 끝나는지는 [미결 사항](CLE-NODE-PARALLEL.md#미결-사항) 에 남겼다.
+
+2026-12-26 부터 병렬 분기가 부른 서브 워크플로우 안의 노드도 입력을 기다리지 못한다(NERV Task `CLE-T-AMTCYH`). 실패하는 자리가 다르다. 병렬 분기에 바로 놓인 노드가 기다리려 하면 병렬 분기가 실패한다(REQ-PARALLEL-032). 서브 워크플로우 안의 노드가 기다리려 하면 워크플로우 호출 노드가 `SUB_WORKFLOW_FAILED` 로 실패해 `error` 포트로 나간다. 에러 연결선이 있으면 그 병렬 분기는 이어서 돌고 없으면 병렬 분기가 실패한다. 메시지 접두는 둘 다 `PARALLEL_INVALID_CHILD:` 다. 규칙은 [본문 제약](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약) 에 있다.
 
 ### 합류 노드를 실행하는 루프를 바로잡는다
 
