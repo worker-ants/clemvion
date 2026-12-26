@@ -199,6 +199,8 @@ export const PROCEDURE_BOOK_CHECK_KO: Readonly<Record<string, string>> = {
   "binding-mcp-schema:too-large": "도구 입력 규격이 {{limit}}바이트를 넘어요",
   "binding-mcp-read-unverified":
     "읽기 계약이 MCP 도구에 바인딩됐어요: {{operation}}. 이 도구가 조회만 하는지 확인할 방법이 없어요. dry-run 에서는 도구를 부르지 않고 모의 응답을 써요",
+  "binding-workflow-read-unverified":
+    "읽기 계약이 워크플로우에 바인딩됐어요: {{operation}}. 이 워크플로우가 조회만 하는지 확인할 방법이 없어요. dry-run 에서는 워크플로우를 실행하지 않고 모의 응답을 써요",
   "binding-http-no-example": "바인딩에 응답 예시(responseExample)가 없어요",
   "binding-path-not-in-example:response": "응답 예시에 없는 경로예요: {{path}}",
   "binding-path-not-in-example:item": "응답 예시 목록의 항목에 없는 경로예요: {{path}}",

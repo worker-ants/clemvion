@@ -158,6 +158,7 @@ export function bindingUsesPrincipal(binding: ProcedureBookBinding): boolean {
     case 'cafe24':
     case 'makeshop':
     case 'mcp':
+    case 'workflow':
       return jsonUsesPrincipal(binding.params);
     case 'email': {
       const { to, subject, text } = binding.params;

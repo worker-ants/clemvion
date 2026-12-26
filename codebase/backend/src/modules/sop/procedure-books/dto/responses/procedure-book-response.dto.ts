@@ -46,7 +46,8 @@ export class ProcedureBookLatestVersionDto {
   @ApiProperty({
     type: [String],
     example: ['cafe24'],
-    description: '바인딩이 쓰는 서비스 유형',
+    description:
+      '바인딩이 쓰는 연결의 서비스 유형. 통합을 쓰지 않는 `workflow` 는 넣지 않는다(이름표는 `workflowLabels`)',
   })
   services: string[];
 
@@ -69,6 +70,14 @@ export class ProcedureBookLatestVersionDto {
       '그 버전에 노드가 고른 지식 저장소에서 찾는 도구 계약(`source: knowledge_base`)이 있으면 true',
   })
   usesKnowledgeBase: boolean;
+
+  @ApiProperty({
+    type: [String],
+    example: ['교환 접수'],
+    description:
+      '그 버전의 워크플로우 바인딩에 나오는 이름표. 절차집에 나오는 순서이고 같은 이름표는 한 번만 싣는다',
+  })
+  workflowLabels: string[];
 }
 
 /** 절차집 목록 항목. 상세에서 `draft` 와 `embeddingConfigured` 를 뺀 모양이다. */

@@ -234,6 +234,8 @@ export interface ExecutionContext {
    *  - `ParallelExecutor` 의 cancel-others-on-fail errorPolicy (parallel-p2 §5)
    *  - 엔진의 선형 세그먼트(`armSegmentAbort`) — 시간 한도 · 안전 종료가 `ServerAbortReason` 태그를 실어
    *    abort 한다 (`server-abort.ts`, [노드 취소] 규칙 23)
+   *  - 결과를 기다리는 자식 실행을 부른 쪽(`executeSync`) — 시한이 지났거나 부른 실행이 끝났을 때
+   *    `AwaitedChildAbortReason` 을 실어 abort 한다 (CLE-EXEC-AWAIT)
    *  - 향후 사용자 cancel 버튼 (외부 cancel 은 아직 신호를 보내지 않는다)
    *
    * **소비자** (signal 을 fetch / SDK 인자로 전파하는 handler):
@@ -278,6 +280,13 @@ export interface ExecutionContext {
    * 워크플로우까지 이어진다. 비동기 호출과 Background 본문은 새 맥락에서 돌므로 이어지지 않는다. 핸들러는 읽지 않는다.
    */
   _inputWaitForbiddenBy?: InputWaitForbiddenBy;
+  /**
+   * 엔진 내부 상태 — 부른 쪽이 결과를 기다리는 자식 실행(`executeSync`)이면 `true`. 노드가 입력을 기다리려 하면 엔진이
+   * 에러 처리 정책과 상관없이 실행을 끝낸다(CLE-EXEC-AWAIT 「입력 대기를 허용하지 않는다」). 동기로 부른 서브 워크플로우 ·
+   * 컨테이너 본문 · 병렬 분기까지 이어지고, 비동기 호출과 Background 본문은 새 맥락에서 돌아 이어지지 않는다. 핸들러는
+   * 읽지 않는다.
+   */
+  _calledForResult?: boolean;
 }
 
 /** 입력 대기를 막는 바깥 노드. 에러 메시지를 만드는 데 쓴다. */
@@ -319,7 +328,8 @@ export interface ParallelBranchContext extends ExecutionContext {
 /**
  * SOP 에이전트 노드 전용 맥락([실행 컨텍스트](CLE-EXEC-CONTEXT) 규칙 3). 엔진이 `sop_agent` 노드를 실행할 때만 채운다.
  * 이 필드들은 다른 노드 핸들러에는 보이지 않는다. 재개 체크포인트에 넣지 않고 재개할 때마다 엔진이 다시 만든다. 고객 식별은
- * 실행 입력에서, 연결 여부는 그래프에서 읽는다([SOP 에이전트 노드 「턴 맥락」](CLE-NODE-SOP-EXEC#턴-맥락)).
+ * 실행 입력에서, 연결 여부는 그래프에서 읽는다([SOP 에이전트 노드 「턴 맥락」](CLE-NODE-SOP-EXEC#턴-맥락)). 공통 필드인
+ * `recursionDepth` 도 재개 상태에 다시 넣는다. 도구로 부른 워크플로우의 깊이를 이 값에서 센다.
  */
 export interface SopAgentExecutionContext extends ExecutionContext {
   /** 실행 입력의 최상위 `identity` 를 서버가 검증한 결과(`verifiedPrincipalOf`). 검증된 고객이 없으면 `null` 이다. */

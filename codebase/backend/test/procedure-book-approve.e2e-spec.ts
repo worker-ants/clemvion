@@ -370,6 +370,7 @@ describe('Procedure book check · approve (e2e)', () => {
         version: 1,
         needsReapproval: false,
         usesKnowledgeBase: false,
+        workflowLabels: [],
       });
       expect(detail.body.data.hasUnapprovedChanges).toBe(false);
     });
@@ -418,6 +419,69 @@ describe('Procedure book check · approve (e2e)', () => {
       expect(await usesKnowledgeBase()).toEqual([true, true]);
       await approve(book.revision + 1);
       expect(await usesKnowledgeBase()).toEqual([false, false]);
+    });
+
+    it('D-3. 최신 승인 버전의 워크플로우 바인딩에 나오는 이름표를 상세와 목록에 싣는다 (REQ-SOPBOOK-055)', async () => {
+      const call = (id: string, operation: string) => ({
+        id,
+        type: 'create',
+        input: { orderId: { kind: 'string' } },
+        output: { ticket: { kind: 'string' } },
+        binding: {
+          service: 'workflow',
+          operation,
+          params: { orderId: '$input.orderId' },
+          responseExample: { ticket: 'T-1' },
+          output: { ticket: 'ticket' },
+        },
+      });
+      const calling = (...tools: Array<ReturnType<typeof call>>) => ({
+        ...VALID_DEFINITION,
+        tools,
+      });
+      const book = await createBook(
+        editor,
+        calling(
+          call('exchange.request', '교환 접수'),
+          call('address.change', '배송지 변경'),
+          call('exchange.again', '교환 접수'),
+        ),
+      );
+      const approve = async (expectedRevision: number) => {
+        const res = await as(editor)
+          .post(`${PREFIX}/${book.id}/approve`)
+          .send({ expectedRevision });
+        expect(answerOf(res)).toBe('201');
+      };
+      const labels = async () => {
+        const detail = await as(editor).get(`${PREFIX}/${book.id}`);
+        const list = await as(editor).get(`${PREFIX}?limit=100`);
+        const item = (
+          list.body.data as Array<{
+            id: string;
+            latestVersion: { workflowLabels: string[]; services: string[] };
+          }>
+        ).find((b) => b.id === book.id);
+        expect(item?.latestVersion.services).toEqual([]);
+        return [
+          detail.body.data.latestVersion.workflowLabels,
+          item?.latestVersion.workflowLabels,
+        ];
+      };
+      await approve(book.revision);
+      const first = ['교환 접수', '배송지 변경'];
+      expect(await labels()).toEqual([first, first]);
+
+      const changed = await as(editor)
+        .patch(`${PREFIX}/${book.id}`)
+        .send({
+          expectedRevision: book.revision,
+          definition: calling(call('address.change', '배송지 변경')),
+        });
+      expect(changed.status).toBe(200);
+      expect(await labels()).toEqual([first, first]);
+      await approve(book.revision + 1);
+      expect(await labels()).toEqual([['배송지 변경'], ['배송지 변경']]);
     });
 
     it('E. 같은 revision 을 같은 설정으로 다시 승인하면 200 과 그 버전이고 행은 그대로다 (REQ-SOPBOOK-016)', async () => {

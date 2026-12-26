@@ -17,16 +17,16 @@ export function actionKeyString(key: SopActionKey): string {
 }
 
 /**
- * 잠금 키. 연결의 통합 ID, operation, 대상 키 값을 잇는다(`CLE-SOP-TOOL-CALL` 「실행 키와 대상 키」).
- * 대상 키가 없거나 비었으면 `null` 이다.
+ * 잠금 키. 부르는 대상의 ID(연결의 통합 ID, 워크플로우 바인딩이면 워크플로우 ID), operation, 대상 키 값을
+ * 잇는다(`CLE-SOP-TOOL-CALL` 「실행 키와 대상 키」). 대상 키가 없거나 비었으면 `null` 이다.
  */
 export function targetKeyString(
-  integrationId: string,
+  calledTargetId: string,
   operation: string,
   targetKey: readonly string[] | undefined,
 ): string | null {
   if (!targetKey || targetKey.length === 0) return null;
-  return JSON.stringify([integrationId, operation, ...targetKey]);
+  return JSON.stringify([calledTargetId, operation, ...targetKey]);
 }
 
 /** `Idempotency-Key` 값. 실행 키 문자열의 SHA-256 16진 문자열이다. */

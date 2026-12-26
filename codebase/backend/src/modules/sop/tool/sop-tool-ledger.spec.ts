@@ -12,6 +12,7 @@ const input = {
   service: 'http',
   operation: 'POST /returns',
   integrationId: 'int-1',
+  calledWorkflowId: null,
 };
 
 const LOCK_MS = 120_000;
@@ -131,6 +132,33 @@ describe('SopToolLedger.start', () => {
     expect(repo.update.mock.calls[0][1]).toMatchObject({
       startedAt: expect.any(Function),
     });
+  });
+
+  // 계약의 바인딩이 통합에서 워크플로우로 바뀐 뒤 되돌리면 두 열을 함께 바꿔야 CHECK 를 지킨다.
+  it('replaces both target columns when a restart changes the binding kind', async () => {
+    const { ledger, repo } = setup();
+    repo.findOne.mockResolvedValue({
+      id: 'l-0',
+      state: 'not_executed',
+      integrationId: 'int-1',
+      calledWorkflowId: null,
+    });
+    await ledger.start({
+      ...input,
+      service: 'workflow',
+      operation: '교환 접수',
+      integrationId: null,
+      calledWorkflowId: 'wf-1',
+    });
+    expect(repo.update).toHaveBeenCalledWith(
+      { id: 'l-0', state: 'not_executed' },
+      expect.objectContaining({
+        service: 'workflow',
+        operation: '교환 접수',
+        integrationId: null,
+        calledWorkflowId: 'wf-1',
+      }),
+    );
   });
 
   it('loses a concurrent restart as already started', async () => {

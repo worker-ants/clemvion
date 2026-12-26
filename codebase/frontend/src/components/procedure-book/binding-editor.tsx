@@ -36,6 +36,7 @@ import { HttpRequest } from "./binding-http";
 import { OutputMapping } from "./binding-output";
 import { OwnerCheck } from "./binding-owner";
 import { McpRequest } from "./binding-mcp";
+import { WorkflowRequest } from "./binding-workflow";
 import { WebhookRequest } from "./binding-webhook";
 import { FieldRow } from "./form-fields";
 import { useFieldLabels } from "./editor-parts";
@@ -134,6 +135,9 @@ export function BindingEditor({
       {binding && requestForm === "webhook" && <WebhookRequest binding={binding} issues={issues} onChange={onChange} />}
       {binding && requestForm === "mcp" && (
         <McpRequest binding={binding} isRead={tool.type === "read"} inputFields={inputFields} issues={issues} onChange={onChange} />
+      )}
+      {binding && requestForm === "workflow" && (
+        <WorkflowRequest binding={binding} isRead={tool.type === "read"} inputFields={inputFields} issues={issues} onChange={onChange} />
       )}
       {binding && service && (
         <>

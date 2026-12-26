@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Integration } from '../../integrations/entities/integration.entity';
 import { LlmModule } from '../../llm/llm.module';
 import { ModelConfigModule } from '../../model-config/model-config.module';
+import { CallableWorkflowModule } from '../../workflows/callable-workflow.module';
 import { SopLlmModule } from '../llm/sop-llm.module';
 import { ProcedureBook } from '../procedure-books/entities/procedure-book.entity';
 import { ProcedureBookVersion } from '../procedure-books/entities/procedure-book-version.entity';
@@ -13,7 +14,7 @@ import { SopNodeRuntime } from './sop-node-runtime';
 
 /**
  * SOP 에이전트 노드 런타임 모듈. 실행 엔진이 가져와 노드 핸들러 의존성(`HandlerDependencies.sopNodeRuntime`)으로 넘긴다.
- * runner 포트를 만드는 모듈(승인 버전 · 도구 실행기 · LLM 어댑터)과 임베딩 어댑터를 묶는다.
+ * runner 포트를 만드는 모듈(승인 버전 · 도구 실행기 · LLM 어댑터)과 임베딩 어댑터, 부를 워크플로우를 찾는 읽기 포트를 묶는다.
  */
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { SopNodeRuntime } from './sop-node-runtime';
     SopLlmModule,
     ModelConfigModule,
     LlmModule,
+    CallableWorkflowModule,
   ],
   providers: [SopEmbeddingAdapter, SopNodeRuntime],
   exports: [SopNodeRuntime],

@@ -39,6 +39,10 @@ export const PROCEDURE_BOOK_DEFINITION_MESSAGES = {
   'owner-path-or-check':
     'The owner check must have either path or check, but not both.',
   'params-without-check': 'params can only be used together with check.',
+  'bad-workflow-label':
+    "A workflow label must be 1 to {{max}} characters long and start and end with a letter or a digit. It can have spaces, '_' and '-' in between.",
+  'bad-parameter-name':
+    "A workflow parameter name must start with an English letter or '_' and can only have English letters, digits and '_'.",
 
   // ── 정의 전체 ──
   'too-many-values': 'The definition has more than {{max}} values.',

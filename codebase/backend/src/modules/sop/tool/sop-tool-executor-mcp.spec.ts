@@ -32,6 +32,7 @@ import type { SopGuideSearch } from './sop-guide-search';
 import type { SopKnowledgeSearch } from './sop-knowledge-search';
 import type { SopToolContracts } from './sop-tool-contracts';
 import { SopToolExecutor } from './sop-tool-executor';
+import type { SopToolWorkflows } from './sop-tool-workflows';
 import type { SopToolLedger } from './sop-tool-ledger';
 import type { SopToolCall, SopToolResult } from './sop-tool.types';
 
@@ -244,6 +245,7 @@ function setup(server: FakeMcpServer, http?: FakeWebhookServer) {
     ledger as unknown as SopToolLedger,
     { search: jest.fn() } as unknown as SopGuideSearch,
     { search: jest.fn() } as unknown as SopKnowledgeSearch,
+    { check: jest.fn() } as unknown as SopToolWorkflows,
   );
   return { executor, integrations, ledger, activity };
 }
@@ -259,10 +261,13 @@ function call(overrides: Partial<SopToolCall> = {}): SopToolCall {
       mcp: { integrationId: MCP_ID, fromExpression: false },
       http: { integrationId: HTTP_ID, fromExpression: false },
     },
+    workflows: {},
     knowledgeBase: null,
     dryRun: false,
     signal: new AbortController().signal,
     nodeExecutionId: 'ne-1',
+    executionId: 'e-1',
+    recursionDepth: 0,
     workflowId: 'wf-1',
     nodeId: 'n-1',
     actionKey: {

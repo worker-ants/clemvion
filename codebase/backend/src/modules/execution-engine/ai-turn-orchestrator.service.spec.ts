@@ -2740,9 +2740,12 @@ describe('AiTurnOrchestrator', () => {
 
     beforeEach(async () => {
       runtime = {
-        check: jest
-          .fn()
-          .mockResolvedValue({ ok: true, connections: {}, version: 3 }),
+        check: jest.fn().mockResolvedValue({
+          ok: true,
+          connections: {},
+          workflows: {},
+          version: 3,
+        }),
         runTurn: jest.fn().mockResolvedValue(choiceTurn()),
       };
       const handler = new SopAgentHandler(runtime);

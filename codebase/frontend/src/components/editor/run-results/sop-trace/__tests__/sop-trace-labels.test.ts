@@ -124,7 +124,7 @@ describe("sop-trace-labels 사전", () => {
   });
 });
 
-// 도구 실행기 코드 21개(CLE-SOP-TOOL-OWNER 「실행기 코드」). 백엔드 표와의 대조는 아래 describe.runIf 가 한다.
+// 도구 실행기 코드 23개(CLE-SOP-TOOL-OWNER 「실행기 코드」). 백엔드 표와의 대조는 아래 describe.runIf 가 한다.
 const TOOL_CODES = [
   "SOP_TOOL_NOT_FOUND",
   "SOP_TOOL_INVALID_INPUT",
@@ -136,6 +136,8 @@ const TOOL_CODES = [
   "SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH",
   "SOP_TOOL_CONTRACT_NOT_FOUND",
   "SOP_TOOL_NO_CONNECTION",
+  "SOP_TOOL_NO_WORKFLOW",
+  "SOP_TOOL_WORKFLOW_NOT_CALLABLE",
   "SOP_TOOL_BINDING_INVALID",
   "SOP_TOOL_CALL_INVALID",
   "SOP_TOOL_SEARCH_NOT_CONFIGURED",
@@ -151,7 +153,7 @@ const TOOL_CODES = [
 
 describe("도구 실행기 코드의 짧은 표기", () => {
   for (const locale of ["ko", "en"] as const) {
-    it(`21개 코드가 모두 ${locale} 짧은 표기를 가진다`, () => {
+    it(`23개 코드에 모두 ${locale} 짧은 표기가 있다`, () => {
       const t = tFor(locale);
       for (const code of TOOL_CODES) {
         const text = toolCodeLabel(t, code);

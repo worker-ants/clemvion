@@ -24,6 +24,7 @@ describe('WorkflowHandler', () => {
     mockExecutor = {
       executeInline: jest.fn(),
       executeAsync: jest.fn(),
+      executeSync: jest.fn(),
     };
     handler = new WorkflowHandler(mockExecutor);
     context = {

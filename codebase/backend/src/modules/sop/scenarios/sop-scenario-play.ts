@@ -369,6 +369,8 @@ function turnContext(input: SopScenarioPlayInput): SopTurnContext {
     principal:
       verified && userId !== undefined ? { userId, source: null } : null,
     connections: {},
+    workflows: {},
+    recursionDepth: 0,
     knowledgeBase: null,
     limits: input.limits,
     signal: input.signal,

@@ -303,7 +303,7 @@ export function buildMeta(
 
 /**
  * 설정 에코. `context.rawConfig` 에서 정한 키만 나열하고 한도 셋과 점수 하한은 기본값을 채운다. 대화 넘기기 둘은 참 · 거짓으로 적혀
- * 있을 때만 싣는다.
+ * 있을 때만 싣는다. `workflows` 는 설정하지 않았어도 저장한 값 그대로 싣는다.
  */
 export function buildConfigEcho(
   raw: Record<string, unknown>,
@@ -324,6 +324,7 @@ export function buildConfigEcho(
       echo[key] = value;
     }
   }
+  echo.workflows = raw.workflows;
   echo.maxTransitionsPerTurn = countOf(
     raw.maxTransitionsPerTurn,
     DEFAULT_MAX_TRANSITIONS_PER_TURN,

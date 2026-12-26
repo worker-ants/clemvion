@@ -22,11 +22,14 @@ import {
 describe('SOP_CONNECTION_SERVICES', () => {
   const sorted = (items: readonly string[]) => [...items].sort();
 
-  it('바인딩 형식이 받는 서비스와 같다', () => {
+  // 워크플로우 바인딩에는 연결이 없다. 부를 워크플로우는 노드가 이름표로 고른다(CLE-SOP-TOOL-SERVICE-WF).
+  it('바인딩 형식이 받는 서비스에서 워크플로우를 뺀 것과 같다', () => {
     const services = bindingSchema.options.map(
       (option) => option.shape.service.value,
     );
-    expect(sorted(services)).toEqual(sorted(SOP_CONNECTION_SERVICES));
+    expect(sorted(services)).toEqual(
+      sorted([...SOP_CONNECTION_SERVICES, 'workflow']),
+    );
   });
 
   it('노드 설정의 연결 칸과 같다', () => {
@@ -131,12 +134,14 @@ describe('SOP_CONNECTION_SERVICES', () => {
       expect(sorted(listed)).toEqual(sorted(sending));
     });
 
-    it('바인딩 편집기에서 고르는 서비스와 같다', () => {
+    it('바인딩 편집기에서 고르는 서비스에서 연결이 없는 workflow 를 뺀 것과 같다', () => {
       const services = frontendList(
         'procedure-book/binding-model.ts',
         'BINDING_SERVICES',
       );
-      expect(sorted(services)).toEqual(sorted(SOP_CONNECTION_SERVICES));
+      expect(sorted(services)).toEqual(
+        sorted([...SOP_CONNECTION_SERVICES, 'workflow']),
+      );
     });
 
     it('노드 설정 패널의 연결 칸과 순서까지 같다', () => {

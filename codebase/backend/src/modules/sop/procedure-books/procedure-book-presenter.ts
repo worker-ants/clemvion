@@ -19,7 +19,7 @@ import type {
 
 /**
  * 최신 승인 버전에서 응답에 필요한 열만 읽은 행. 임베딩 벡터 열은 읽지 않는다. 컴파일 결과는 돌려받지 않고,
- * `uses_knowledge_base` 만 데이터베이스가 컴파일 결과에서 계산한다.
+ * `uses_knowledge_base` 와 `workflow_labels` 만 데이터베이스가 컴파일 결과에서 계산한다.
  */
 export interface LatestVersionRow {
   id: string;
@@ -33,6 +33,8 @@ export interface LatestVersionRow {
   embedding_model: string;
   source_revision: number;
   uses_knowledge_base: boolean;
+  /** 워크플로우 바인딩마다 하나. 절차집에 나오는 순서이고 겹칠 수 있다 */
+  workflow_labels: string[];
 }
 
 /** 승인 버전 목록에서 응답에 필요한 열만 읽은 행. 정의 · 컴파일 결과 · 임베딩 열은 읽지 않는다. */
@@ -112,6 +114,7 @@ export function toLatestVersionDto(
     embeddingModel: row.embedding_model,
     needsReapproval: needsReapproval(row, current),
     usesKnowledgeBase: row.uses_knowledge_base,
+    workflowLabels: [...new Set(row.workflow_labels)],
   };
 }
 

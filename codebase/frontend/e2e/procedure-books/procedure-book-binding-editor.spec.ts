@@ -6,6 +6,7 @@ import { mockAuth, PAGE_READY_TIMEOUT, USER, WORKSPACE } from "../helpers/mock-a
  * 오류가 사라진다 (CLE-SOP-BOOK-UI 「바인딩 편집기」).
  *
  * MCP 는 통합의 도구 목록을 가져와 고르고, 고른 통합은 저장하지 않는다(같은 절 9번).
+ * 워크플로우는 이름표와 파라미터만 적고, 실제로 부를 워크플로우는 노드 설정에서 고른다(같은 절 10번).
  *
  * operation 목록은 노드 정의 API 의 Cafe24 부가 정보에서 온다. 백엔드 응답은 상태를 가진 mock 이고, 검증은
  * 저장한 바인딩이 기대 바인딩과 같아질 때까지 고정된 오류를 돌려준다(편집기 배선만 본다. 서버 규칙은 backend 테스트가 본다).
@@ -119,6 +120,7 @@ interface State {
 }
 
 const TICKET_TOOL = "tickets.create";
+const EXCHANGE_TOOL = "exchange.create";
 const MCP_INTEGRATION_ID = "44444444-4444-4444-8444-444444444444";
 const TICKET_SCHEMA = {
   type: "object",
@@ -320,6 +322,60 @@ test.describe("절차집 바인딩 편집기", () => {
       params: { title: "$input.내용", channel: "web" },
       responseExample: "접수했어요",
       output: { 안내: "" },
+    });
+  });
+
+  test("워크플로우 바인딩은 이름표를 적고 파라미터와 결과를 매핑해 저장해요", async ({ page }) => {
+    const definition: Definition = {
+      ...initialDefinition(),
+      procedures: [{ id: "exchange", label: "교환 접수", entry: true, action: { toolId: EXCHANGE_TOOL, type: "create" } }],
+      tools: [
+        {
+          id: EXCHANGE_TOOL,
+          type: "create",
+          access: "public",
+          input: { 주문번호: { kind: "string" }, 품목코드: { kind: "string" } },
+          output: { 접수번호: { kind: "string" } },
+        },
+      ],
+    };
+    const state: State = { revision: 1, definition, patchBodies: [] };
+    await mockAuth(page);
+    await mockBackend(page, state, () => ({ ok: true, errorCount: 0, warningCount: 0, issues: [] }));
+    await page.goto(`/w/${WORKSPACE.slug}/procedure-books/${BOOK_ID}`);
+    await expect(page.getByRole("heading", { name: "반품 절차" })).toBeVisible({ timeout: PAGE_READY_TIMEOUT });
+    await page.getByRole("tab", { name: "도구" }).click();
+    const card = toolCard(page, EXCHANGE_TOOL);
+
+    await card.getByLabel("서비스 유형").selectOption("workflow");
+    await expect(card.locator('[data-field-path="binding.operation"]')).toContainText("SOP 에이전트 노드에서 골라요");
+    await card.getByLabel("워크플로우 이름표").fill("교환 접수");
+
+    const addParameter = async (name: string) => {
+      await card.getByLabel("새 파라미터 이름").fill(name);
+      await card.getByRole("button", { name: "파라미터 추가" }).click();
+    };
+    await addParameter("orderId");
+    await card.getByLabel("orderId 에 넣을 값").selectOption({ label: "계약 입력 · 주문번호" });
+    await addParameter("items");
+    await card.getByLabel("items 에 넣을 값").selectOption({ label: "JSON 값 (배열 · 객체)" });
+    await card
+      .locator('[data-field-path="binding.params.items"]')
+      .getByRole("textbox")
+      .fill('[{ "code": "$input.품목코드", "count": 1 }]');
+    await card.locator('[data-field-path="binding.responseExample"]').getByRole("textbox").fill('{ "ticket": "T-1" }');
+    await card.locator('[data-field-path="binding.output.접수번호"]').getByRole("combobox").fill("ticket");
+
+    await page.getByTestId("procedure-book-save").click();
+    await expect(page.getByTestId("procedure-book-unsaved")).toBeHidden();
+
+    expect(state.patchBodies).toHaveLength(1);
+    expect(state.patchBodies[0].definition.tools[0].binding).toEqual({
+      service: "workflow",
+      operation: "교환 접수",
+      params: { orderId: "$input.주문번호", items: [{ code: "$input.품목코드", count: 1 }] },
+      responseExample: { ticket: "T-1" },
+      output: { 접수번호: "ticket" },
     });
   });
 });

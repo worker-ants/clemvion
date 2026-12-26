@@ -455,7 +455,7 @@ describe('checkProcedureBookBindings', () => {
       ...PROCEDURE_BOOK_DEFINITION_CHECK_WARNINGS,
     ]);
     expect(PROCEDURE_BOOK_BINDING_CHECK_ERRORS).toHaveLength(21);
-    expect(PROCEDURE_BOOK_BINDING_CHECK_WARNINGS).toHaveLength(4);
+    expect(PROCEDURE_BOOK_BINDING_CHECK_WARNINGS).toHaveLength(5);
     expect(new Set(bindingCodes).size).toBe(bindingCodes.length);
     expect(bindingCodes.filter((code) => definitionCodes.has(code))).toEqual(
       [],
@@ -1116,6 +1116,24 @@ describe('checkProcedureBookBindings', () => {
       tool(tools, 'cases.open').type = 'read';
     },
     expected: [{ target: 'cases.open', path: 'binding.operation' }],
+  });
+
+  const askWorkflow = (type: 'create' | 'read'): ToolFixture => ({
+    id: 'exchange.open',
+    type,
+    input: {},
+    output: {},
+    binding: { service: 'workflow', operation: '교환 접수' },
+  });
+  CASES.push({
+    code: 'binding-workflow-read-unverified',
+    pass: (tools) => {
+      tools.push(askWorkflow('create'));
+    },
+    fail: (tools) => {
+      tools.push(askWorkflow('read'));
+    },
+    expected: [{ target: 'exchange.open', path: 'binding.operation' }],
   });
 
   it('표가 모든 바인딩 코드를 덮는다', () => {

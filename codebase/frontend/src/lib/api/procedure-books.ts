@@ -31,6 +31,8 @@ export interface ProcedureBookLatestVersion {
   needsReapproval: boolean;
   /** 그 버전에 노드가 고른 지식 저장소에서 찾는 계약이 있는지. 노드 설정의 지식 저장소 묶음을 보일지 정한다. */
   usesKnowledgeBase: boolean;
+  /** 그 버전의 워크플로우 바인딩에 나오는 이름표(절차집에 나오는 순서, 중복 없음). 노드 설정이 이름표마다 워크플로우를 고르게 한다. */
+  workflowLabels: string[];
 }
 
 export interface ProcedureBookSummary {

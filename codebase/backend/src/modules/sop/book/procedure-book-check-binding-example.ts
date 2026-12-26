@@ -4,6 +4,7 @@ import type {
   McpBinding,
   ToolCheck,
   WebhookBinding,
+  WorkflowBinding,
 } from './procedure-book-check-binding-context';
 import type { ProcedureBookCheckMessageKey } from './procedure-book-check-messages';
 import type { ProcedureBookBinding } from './procedure-book-definition.schema';
@@ -15,7 +16,7 @@ import {
 
 /**
  * 바인딩이 읽는 응답 경로를 예시에서 찾는 검사. 근거: NERV `CLE-SOP-BOOK-CHECK` 「바인딩 검사」의 `binding-http-no-example` ·
- * `binding-path-not-in-example`. HTTP · 웹훅 · MCP 는 작성자가 적은 `responseExample` 을, 이메일은 정해진 결과 모양을 예시로 쓴다.
+ * `binding-path-not-in-example`. HTTP · 웹훅 · MCP · 워크플로우는 작성자가 적은 `responseExample` 을, 이메일은 정해진 결과 모양을 예시로 쓴다.
  */
 
 type NotInExample = Extract<
@@ -53,7 +54,7 @@ export function checkEmailResultPaths(
 /** 작성자가 적은 응답 예시로 경로를 본다. 예시가 없으면 `binding-http-no-example` 이다. */
 export function checkResponseExample(
   t: ToolCheck,
-  binding: HttpBinding | WebhookBinding | McpBinding,
+  binding: HttpBinding | WebhookBinding | McpBinding | WorkflowBinding,
 ): void {
   const example = binding.responseExample;
   if (example === undefined) {

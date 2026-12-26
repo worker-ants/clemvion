@@ -246,10 +246,13 @@ describe('SOP tool executor — Cafe24 binding (e2e)', () => {
       connections: {
         cafe24: { integrationId, fromExpression: false, mallId: MALL_ID },
       },
+      workflows: {},
       knowledgeBase: null,
       dryRun: false,
       signal: new AbortController().signal,
       nodeExecutionId,
+      executionId,
+      recursionDepth: 0,
       workflowId,
       nodeId: SOP_NODE_ID,
       ...overrides,

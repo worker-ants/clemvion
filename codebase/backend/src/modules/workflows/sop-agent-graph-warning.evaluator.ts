@@ -9,6 +9,7 @@ import type {
   BackendGraphWarningContext,
   BackendGraphWarningEvaluator,
 } from './backend-graph-warning-evaluator';
+import { CallableWorkflowQuery } from './callable-workflow.query';
 import { createSopAgentGraphWarningDeps } from './sop-agent-graph-warning-facts';
 
 /**
@@ -27,6 +28,7 @@ export class SopAgentGraphWarningEvaluator implements BackendGraphWarningEvaluat
     private readonly grantedScopes: IntegrationGrantedScopesQuery,
     private readonly identityTriggers: WebChatIdentityTriggersQuery,
     private readonly knowledgeBases: KnowledgeBaseExistenceQuery,
+    private readonly workflows: CallableWorkflowQuery,
   ) {}
 
   async evaluate({
@@ -45,6 +47,7 @@ export class SopAgentGraphWarningEvaluator implements BackendGraphWarningEvaluat
           grantedScopes: this.grantedScopes,
           identityTriggers: this.identityTriggers,
           knowledgeBases: this.knowledgeBases,
+          workflows: this.workflows,
         },
         { workspaceId, workflowId },
       ),

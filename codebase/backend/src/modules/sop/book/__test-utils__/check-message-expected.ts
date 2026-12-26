@@ -850,6 +850,12 @@ const EXPECTED_BINDINGS: ReadonlyArray<ExpectedIssue> = [
     path: 'output',
   },
   {
+    code: 'output-unspecified',
+    kind: 'tool',
+    target: 'p.workflow',
+    path: 'output',
+  },
+  {
     code: 'binding-missing',
     kind: 'tool',
     target: 'b.missing',
@@ -1366,6 +1372,13 @@ const EXPECTED_BINDINGS: ReadonlyArray<ExpectedIssue> = [
     target: 'p.largeSchema',
     path: 'binding.operation',
     params: { operation: 'find_case' },
+  },
+  {
+    code: 'binding-workflow-read-unverified',
+    kind: 'tool',
+    target: 'p.workflow',
+    path: 'binding.operation',
+    params: { operation: '재고 확인' },
   },
 ];
 

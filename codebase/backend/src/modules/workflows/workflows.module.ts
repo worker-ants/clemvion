@@ -22,6 +22,7 @@ import {
   BACKEND_GRAPH_WARNING_EVALUATORS,
   type BackendGraphWarningEvaluator,
 } from './backend-graph-warning-evaluator';
+import { CallableWorkflowModule } from './callable-workflow.module';
 import { SopAgentGraphWarningEvaluator } from './sop-agent-graph-warning.evaluator';
 
 @Module({
@@ -45,12 +46,13 @@ import { SopAgentGraphWarningEvaluator } from './sop-agent-graph-warning.evaluat
     WorkflowVersionsModule,
     ModelConfigModule,
     // SOP 에이전트 노드 그래프 경고가 쓰는 읽기 포트의 제공처. 모두 이 모듈로 돌아오는 import 가 없다. 트리거와
-    // 지식 저장소는 순환을 피하려고 읽기 포트만 담은 모듈을 쓴다(`webchat-identity-triggers.module.ts` ·
-    // `knowledge-base-existence.module.ts`).
+    // 지식 저장소, 부를 워크플로우는 순환을 피하려고 읽기 포트만 담은 모듈을 쓴다(`webchat-identity-triggers.module.ts` ·
+    // `knowledge-base-existence.module.ts` · `callable-workflow.module.ts`).
     IntegrationsModule,
     ProcedureBooksModule,
     WebChatIdentityTriggersModule,
     KnowledgeBaseExistenceModule,
+    CallableWorkflowModule,
   ],
   controllers: [WorkflowsController],
   providers: [

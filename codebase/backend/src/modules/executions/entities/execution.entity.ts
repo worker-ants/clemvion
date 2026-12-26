@@ -159,6 +159,14 @@ export class Execution {
   @Column({ name: 'previous_execution_id', type: 'uuid', nullable: true })
   previousExecutionId: string | null;
 
+  /**
+   * 부른 쪽이 결과를 기다리는 자식 실행(`executeSync`)이면 부른 노드 실행의 ID, 그 밖의 실행이면 null(V169).
+   * 부팅 복구 스캔이 이 표시로 자식을 가려 다시 돌리지 않고 닫는다. FK 를 두지 않는 이유는 `CLE-EXEC-AWAIT`
+   * 「표시 열에 FK 를 두지 않는다」에 있다. 재실행 · 비동기 자식 실행에는 채우지 않는다.
+   */
+  @Column({ name: 'caller_node_execution_id', type: 'uuid', nullable: true })
+  callerNodeExecutionId: string | null;
+
   // conversation_thread: waiting_for_input park 진입 시 ExecutionContext의
   //   conversationThread 전체 스냅샷을 commit 하는 durable resume 매체 (V084).
   //   rehydration(§7.5)이 여기서 thread를 무손실 복원(runningSummary 포함).

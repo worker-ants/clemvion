@@ -50,8 +50,8 @@ export function OutputMapping({
           onChange={(value) => setOutput(name, value === "" ? undefined : value)}
           disabled={output[name] === ""}
           extra={
-            // 빈 경로는 결과 전체다. 글만 돌려주는 도구가 있는 MCP 에서 고르고, 다른 서비스는 이미 그렇게 적힌 값만 보인다.
-            (binding.service === "mcp" || output[name] === "") && (
+            // 빈 경로는 결과 전체다. 글이나 값 하나를 돌려줄 수 있는 MCP · 워크플로우에서 고르고, 다른 서비스는 이미 그렇게 적힌 값만 보인다.
+            (binding.service === "mcp" || binding.service === "workflow" || output[name] === "") && (
               <label className="flex shrink-0 items-center gap-1 text-xs text-[hsl(var(--muted-foreground))]">
                 <input
                   type="checkbox"

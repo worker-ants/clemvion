@@ -2,19 +2,19 @@
 id: "CLE-SOP-SCENARIO"
 title: "SOP 시나리오 테스트"
 type: "feature"
-version: 3
+version: 4
 status: "approved"
 requirements: ["REQ-SOPSCENARIO-001", "REQ-SOPSCENARIO-002", "REQ-SOPSCENARIO-003", "REQ-SOPSCENARIO-004", "REQ-SOPSCENARIO-005", "REQ-SOPSCENARIO-006", "REQ-SOPSCENARIO-007", "REQ-SOPSCENARIO-008", "REQ-SOPSCENARIO-009", "REQ-SOPSCENARIO-010", "REQ-SOPSCENARIO-011", "REQ-SOPSCENARIO-012", "REQ-SOPSCENARIO-013", "REQ-SOPSCENARIO-014", "REQ-SOPSCENARIO-015"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "568140628903762169c7aaba54c7bec458cd6911441b7cc15ccb5799e1013461"
+content_hash: "61409ab1e6c782fe84f4ffdedde22a68c84ce77dc519a705933d7db1eac032c4"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "2f823e888b1a6ccaba18a9c4fbb9ba7f8d0a4f24d2cf77bf327ec809c9072dfa"
-etag: "sha256-6ff6843ceb191580765e7a0cf78872d2fc5bd6bd8729d8ba4020d2fcce9b1d0c"
+mirror_sha256: "78f081c83afe34649334bcc410149d5c1db4b2303571b1e616d9a66ab1e610c7"
+etag: "sha256-1e0250f87f3f146d3e0cd5307a78d77268f2fe056d74e2cce76795cbcdd7b115"
 ---
 ## 개요
 
@@ -286,7 +286,7 @@ stateDiagram-v2
 
 실제 조회를 부르면 주문 상태에 따라 결과가 달라져 같은 시나리오를 견줄 수 없고 고객 정보가 결과에 남는다. 값이 없을 때 실제 연동으로 넘어가지 않으므로 시나리오가 쇼핑몰에 닿을 길이 없다.
 
-- 기각: 노드의 dry-run 으로 돌리는 안. dry-run 은 읽기를 실제로 부르고 쓰기에는 고정된 모의 응답을 돌려준다.
+- 기각: 노드의 dry-run 으로 돌리는 안. dry-run 은 MCP · 워크플로우 바인딩을 뺀 읽기를 실제로 부르고 나머지에는 고정된 모의 응답을 돌려준다.
 - 기각: 값이 없으면 빈 결과를 돌려주는 안. 「주문이 없는 고객」과 「값을 적지 않은 시나리오」를 가를 수 없다.
 - 기각: 안내 문서만 실제로 검색하는 안. 초안에는 문서 임베딩이 없고 검색 결과가 임베딩 모델에 따라 달라진다.
 - 2026-12-26: 지식 저장소에서 찾는 계약에도 같은 이유로 문서를 직접 적는다. 저장소의 문서는 승인과 상관없이 바뀌어서 실제로 찾으면 같은 시나리오의 결과가 달라진다. 초안을 시험할 때는 저장소를 고른 노드도 없다. 골든셋과 템플릿의 절차집에는 이 계약이 없다. 두 곳에서도 쓰게 되면 `documents` 와 같은 모양으로 적는다.

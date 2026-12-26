@@ -1,5 +1,5 @@
 // SOP 에이전트 노드 설정 패널. 화면 구성과 동작의 기준은 NERV CLE-NODE-SOP-CONFIG
-// 「설정 화면」과 CLE-NODE-SOP-KB 「설정 화면」(지식 저장소 묶음)이다.
+// 「설정 화면」과 CLE-NODE-SOP-KB(지식 저장소 묶음) · CLE-NODE-SOP-WF(워크플로우 묶음)의 「설정 화면」이다.
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
@@ -17,6 +17,7 @@ const listBooksMock = vi.fn();
 const listIntegrationsMock = vi.fn();
 const listModelConfigsMock = vi.fn();
 const listKnowledgeBasesMock = vi.fn();
+const listWorkflowsMock = vi.fn();
 
 vi.mock("@/lib/api/procedure-books", async () => {
   const actual = await vi.importActual<
@@ -62,6 +63,19 @@ vi.mock("@/lib/api/knowledge-bases", async () => {
   };
 });
 
+vi.mock("@/lib/api/workflows", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api/workflows")>(
+    "@/lib/api/workflows",
+  );
+  return {
+    ...actual,
+    workflowOptionsQuery: {
+      ...actual.workflowOptionsQuery,
+      queryFn: () => listWorkflowsMock(),
+    },
+  };
+});
+
 vi.mock("next/navigation", () => ({
   useParams: () => ({ slug: "acme" }),
 }));
@@ -102,6 +116,7 @@ function book(
     version: number;
     services: string[];
     usesKnowledgeBase?: boolean;
+    workflowLabels?: string[];
   } | null,
 ): ProcedureBookSummary {
   return {
@@ -120,6 +135,7 @@ function book(
           embeddingModel: "text-embedding-3-small",
           needsReapproval: false,
           usesKnowledgeBase: latest.usesKnowledgeBase ?? false,
+          workflowLabels: latest.workflowLabels ?? [],
         }
       : null,
     hasUnapprovedChanges: false,
@@ -143,6 +159,13 @@ const KB_BOOK = book("book-kb", "KB book", {
   version: 2,
   services: ["cafe24"],
   usesKnowledgeBase: true,
+});
+
+const WF_BOOK = book("book-wf", "Workflow book", {
+  version: 4,
+  services: ["cafe24"],
+  usesKnowledgeBase: true,
+  workflowLabels: ["배송지 변경 가능 확인", "교환 접수"],
 });
 
 function integration(
@@ -224,6 +247,7 @@ beforeEach(() => {
     items: [CS_BOOK, DRAFT_BOOK, NO_SERVICE_BOOK],
   });
   listKnowledgeBasesMock.mockResolvedValue({ items: [] });
+  listWorkflowsMock.mockResolvedValue({ items: [] });
   listModelConfigsMock.mockResolvedValue([]);
   setIntegrations({});
 });
@@ -435,6 +459,177 @@ describe("SopAgentConfig — 지식 저장소 묶음", () => {
       procedureBookId: "book-cs",
       knowledgeBaseId: KB_ID,
       ragThreshold: 0.4,
+    });
+  });
+});
+
+describe("SopAgentConfig — 워크플로우 묶음", () => {
+  const WF_ID = "99999999-2222-4333-8444-555555555555";
+  const wf = (id: string, name: string) => ({ id, name });
+  const withWfBook = (extra: Config = {}): Config => ({
+    procedureBookId: "book-wf",
+    procedureBookName: "Workflow book",
+    ...extra,
+  });
+
+  beforeEach(() => {
+    listBooksMock.mockResolvedValue({ items: [CS_BOOK, DRAFT_BOOK, WF_BOOK] });
+    listWorkflowsMock.mockResolvedValue({
+      items: [wf(WF_ID, "교환 접수"), wf("wf-2", "배송지 확인")],
+    });
+  });
+
+  async function workflowSelect(label: string) {
+    const select = (await screen.findByRole("combobox", {
+      name: label,
+    })) as HTMLSelectElement;
+    await waitFor(() =>
+      expect(within(select).getAllByRole("option").length).toBeGreaterThan(1),
+    );
+    return select;
+  }
+
+  it("승인 버전의 이름표마다 칸을 하나씩 지식 저장소와 모델 사이에 보여요", async () => {
+    renderPanel(withWfBook());
+    const first = await workflowSelect("배송지 변경 가능 확인");
+    const second = await workflowSelect("교환 접수");
+
+    const order = [
+      screen.getAllByText("연결")[0],
+      screen.getAllByText("지식 저장소")[0],
+      screen.getByText("워크플로우"),
+      first,
+      second,
+      screen.getByText(
+        "폼처럼 입력을 기다리는 노드가 있는 워크플로우는 부를 수 없어요. 도구 시한 안에 끝나는 워크플로우를 골라 주세요.",
+      ),
+      screen.getAllByText("모델")[0],
+    ];
+    for (let i = 1; i < order.length; i += 1) {
+      expect(
+        order[i - 1].compareDocumentPosition(order[i]) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+  });
+
+  it.each([
+    ["워크플로우를 쓰지 않는 절차집", { procedureBookId: "book-cs" }],
+    ["승인된 버전이 없는 절차집", { procedureBookId: "book-draft" }],
+    ["찾을 수 없는 절차집", { procedureBookId: "gone" }],
+    ["절차집을 고르지 않음", {}],
+  ])("묶음을 숨기고 워크플로우 목록을 읽지 않아요: %s", async (_, config) => {
+    renderPanel(config);
+    await bookSelect();
+
+    expect(screen.queryByText("워크플로우")).not.toBeInTheDocument();
+    expect(listWorkflowsMock).not.toHaveBeenCalled();
+  });
+
+  it("이름표마다 워크플로우를 고르고 비울 수 있고 다른 이름표의 값은 그대로예요", async () => {
+    renderPanel(withWfBook({ workflows: { "이전 이름표": "wf-old" } }));
+    const check = await workflowSelect("배송지 변경 가능 확인");
+    const exchange = await workflowSelect("교환 접수");
+    expect(
+      within(check)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["워크플로우 선택", "교환 접수", "배송지 확인"]);
+
+    fireEvent.change(check, { target: { value: "wf-2" } });
+    fireEvent.change(exchange, { target: { value: WF_ID } });
+    expect(latestConfig.workflows).toEqual({
+      "이전 이름표": "wf-old",
+      "배송지 변경 가능 확인": "wf-2",
+      "교환 접수": WF_ID,
+    });
+
+    fireEvent.change(check, { target: { value: "" } });
+    expect(latestConfig.workflows).toEqual({
+      "이전 이름표": "wf-old",
+      "교환 접수": WF_ID,
+    });
+    expect(check.value).toBe("");
+  });
+
+  it("워크플로우가 하나뿐이고 이름이 이름표와 같아도 저절로 채우지 않아요", async () => {
+    listWorkflowsMock.mockResolvedValue({ items: [wf(WF_ID, "교환 접수")] });
+    renderPanel();
+    fireEvent.change(await bookSelect(), { target: { value: "book-wf" } });
+
+    expect((await workflowSelect("교환 접수")).value).toBe("");
+    expect(latestConfig).not.toHaveProperty("workflows");
+  });
+
+  it("저장된 워크플로우가 목록에 없으면 ID 앞 8자에 (찾을 수 없음)을 붙여 보여요", async () => {
+    listWorkflowsMock.mockResolvedValue({ items: [wf("wf-2", "배송지 확인")] });
+    renderPanel(withWfBook({ workflows: { "교환 접수": WF_ID } }));
+    const select = await workflowSelect("교환 접수");
+
+    const missing = await within(select).findByRole("option", {
+      name: "99999999 (찾을 수 없음)",
+    });
+    expect((missing as HTMLOptionElement).value).toBe(WF_ID);
+    expect(select.value).toBe(WF_ID);
+    expect(latestConfig.workflows).toEqual({ "교환 접수": WF_ID });
+  });
+
+  it("객체에 원래 있는 이름과 같은 이름표도 고르지 않은 것으로 보여요", async () => {
+    listBooksMock.mockResolvedValue({
+      items: [
+        book("book-wf", "Workflow book", {
+          version: 1,
+          services: [],
+          workflowLabels: ["constructor"],
+        }),
+      ],
+    });
+    renderPanel(withWfBook());
+    const select = await workflowSelect("constructor");
+    expect(select.value).toBe("");
+    expect(within(select).getAllByRole("option")).toHaveLength(3);
+
+    fireEvent.change(select, { target: { value: "wf-2" } });
+    expect(select.value).toBe("wf-2");
+  });
+
+  it("워크플로우가 하나도 없으면 안내와 워크플로우 화면 링크를 보여요", async () => {
+    listWorkflowsMock.mockResolvedValue({ items: [] });
+    renderPanel(withWfBook());
+
+    expect(
+      await screen.findByText("아직 워크플로우가 없어요"),
+    ).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "워크플로우 화면 열기" });
+    expect(link.getAttribute("href")).toBe("/w/acme/workflows");
+    expect(link.getAttribute("target")).toBe("_blank");
+  });
+
+  it("워크플로우 목록을 읽지 못하면 알리고 저장된 값을 (찾을 수 없음)으로 보이지 않아요", async () => {
+    listWorkflowsMock.mockRejectedValue(new Error("boom"));
+    renderPanel(withWfBook({ workflows: { "교환 접수": WF_ID } }));
+
+    expect(
+      await screen.findByText("워크플로우 목록을 불러오지 못했어요"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/찾을 수 없음/)).not.toBeInTheDocument();
+    const select = screen.getByRole("combobox", {
+      name: "교환 접수",
+    }) as HTMLSelectElement;
+    expect(select.value).toBe(WF_ID);
+  });
+
+  it("절차집을 바꿔 묶음이 사라져도 저장된 값은 남겨요", async () => {
+    renderPanel(withWfBook({ workflows: { "교환 접수": WF_ID } }));
+    await workflowSelect("교환 접수");
+    fireEvent.change(await bookSelect(), { target: { value: "book-cs" } });
+
+    expect(
+      screen.queryByRole("combobox", { name: "교환 접수" }),
+    ).not.toBeInTheDocument();
+    expect(latestConfig).toMatchObject({
+      procedureBookId: "book-cs",
+      workflows: { "교환 접수": WF_ID },
     });
   });
 });

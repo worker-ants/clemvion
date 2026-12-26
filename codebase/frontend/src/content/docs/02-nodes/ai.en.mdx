@@ -373,7 +373,7 @@ You can use both nodes in the same workflow.
 
 ### Settings panel
 
-The settings panel has six groups, from top to bottom. When the procedure book searches a knowledge base for guides, one more group, [Knowledge base](#search-guides-in-a-knowledge-base), appears below **Connections**.
+The settings panel always shows the six groups below, from top to bottom. Depending on the chosen procedure book, a [Knowledge base](#search-guides-in-a-knowledge-base) group and a [Workflows](#choose-the-workflows-to-call) group also appear, in that order, between **Connections** and **Models**.
 
 - **Procedure book**: Pick the procedure book in the **Procedure book** dropdown. After you pick one, `Latest approved version v{N} · {approval date}` appears below. If there is no approved version, `No approved version yet` appears.
 - **Connections**: One integration picker appears for each service type used by the latest approved version of the chosen procedure book. The order is **HTTP connection**, **Cafe24 connection**, **MakeShop connection**, **Email connection**, **Webhook connection**, **MCP connection**, and unused types are hidden. If the workspace has only one integration of a type, it is filled in automatically when you pick the procedure book. A connection you already chose is not changed. The HTTP picker lists only HTTP integrations that have a base URL. If there is no approved version, `Approve the procedure book to see the connections it needs` appears. Before you pick a procedure book, `Select a procedure book to see the connections it needs` appears. Changing the procedure book does not clear connections you already chose. An integration chosen as a connection can't be deleted while this node uses it, and it appears in the integration's usage list with an `SOP` badge ([integration details](/docs/06-integrations-and-config/integration-management)).
@@ -416,6 +416,25 @@ If no document passes the floor, the agent replies without search results. A fai
   describes="Knowledge base group in SOP Agent node settings — knowledge base picker and similarity threshold"
 />
 
+#### Choose the workflows to call
+
+When the latest approved version of the chosen procedure book has a [contract that calls a sub-workflow](/docs/06-integrations-and-config/procedure-books#sub-workflow), a **Workflows** group appears. The order is **Connections**, **Knowledge base**, **Workflows**, **Models**.
+
+- There is one picker for each workflow label. The label is the field name.
+- Nothing is filled in for you. You pick it yourself even when there is only one workflow or its name matches the label.
+- Changing the procedure book does not clear the values you picked.
+- If a picked workflow was deleted, you see the first 8 characters of its ID and `(not found)`.
+- If there are no workflows, you see `No workflows yet` and an **Open workflows** link.
+
+If a label has no workflow, or the picked one was deleted, the conversation can't start. The node exits through the `error` port with the code `SOP_WORKFLOW_MISSING`.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-workflows.tsx"
+  symbol="SopAgentWorkflowsSection"
+  describes="Workflows group of the SOP Agent node settings — pick the workflow to call for each label"
+/>
+
 #### Graph warnings
 
 The server checks the node and shows the following warnings as a yellow warning badge on the canvas node. Hover over the badge to see the reason in a tooltip.
@@ -425,8 +444,11 @@ The server checks the node and shows the following warnings as a yellow warning 
 - The connected integration lacks permission for an operation the procedure book uses.
 - The member ID source of the web chat trigger does not match this node's Cafe24 connection.
 - The procedure book searches a knowledge base, but none is chosen or the chosen one was deleted. This warning does not appear while the knowledge base is being re-embedded.
+- A workflow label has no workflow, or the picked workflow was deleted.
+- The picked workflow has a node that waits for input.
+- The parameters of the picked workflow do not match the procedure book.
 
-The editor fetches these once when it opens, and again every time you save the workflow. These warnings do not block saving.
+The editor fetches these once when it opens, and again every time you save the workflow. These warnings do not block saving. Editing or deleting a workflow you call does not raise a warning right away. It is checked again when you open or save the workflow that holds this node.
 
 Separately, if **Pass out-of-scope inquiries to another node** is on and the `out_of_scope` port is not connected, you see the warning `Connect the out-of-scope port to another node. Until it's connected, out-of-scope inquiries aren't passed on and the agent keeps asking the customer to clarify.` The editor checks this every time you change the canvas, and it does not block saving or running.
 
@@ -450,6 +472,7 @@ The first use case is customer support for a Cafe24 store.
 - Use the MakeShop connection only for lookup tools that do not depend on the customer, such as product lookup and shipping policy answers.
 - Use the HTTP connection to attach your own API. The member ID source is not checked against it.
 - Use the email and webhook connections for tools that change state by sending an email or a webhook. See [Procedure books](/docs/06-integrations-and-config/procedure-books#edit-a-binding).
+- A [sub-workflow](/docs/06-integrations-and-config/procedure-books#sub-workflow) that receives the customer ID must look things up with a connection for the same store as this node's Cafe24 connection. Otherwise another person's orders could be shown.
 - Pick the MCP connection when the procedure book uses a tool on an MCP server to look something up or submit a request. The server address and credentials come from the [MCP server integration](/docs/06-integrations-and-config/mcp-servers).
 
 ### Fields
@@ -459,6 +482,7 @@ The first use case is customer support for a Cafe24 store.
   {name: "connections", required: false, type: "`{ http, cafe24, makeshop, email, webhook, mcp }`", description: "One integration per service type. An integration of another service type, or an HTTP integration without a base URL, can't be saved.", default: "-"},
   {name: "knowledgeBaseId", required: false, type: "UUID", description: "The knowledge base to search for guides. Used only when the procedure book has a contract that searches a knowledge base.", default: "-"},
   {name: "ragThreshold", required: false, type: "number (0–1)", description: "Score floor for knowledge base search (the similarity threshold).", default: "0.7"},
+  {name: "workflows", required: false, type: "`{ label: workflow ID }`", description: "One workflow to call for each workflow label. Used only when the procedure book has a contract that calls a sub-workflow.", default: "-"},
   {name: "llmConfigId", required: false, type: "UUID", description: "LLM provider config used for decisions. When empty, adding the node fills in the workspace default.", default: "-"},
   {name: "model", required: false, type: "string (expression)", description: "Model ID used for decisions.", default: "-"},
   {name: "replyLlmConfigId", required: false, type: "UUID", description: "LLM provider config used to write replies. When empty, the decision config is used.", default: "-"},

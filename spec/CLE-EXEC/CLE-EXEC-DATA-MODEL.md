@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "9b3d65e4e969e8aae1cd63f60de4c35032d4d6381bb88a0ccea04142540244c0"
+content_hash: "fe94741ed38020d05eea937a21029094ee3324d281046c5cc4ba5799a2489ba4"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "d4cadfe32a4c52b0066841b64f324d5a1b6e56cd65fcef8a2705d12e8d47f2b9"
-etag: "sha256-177078d9e3eec586e74ece940865025a07c4adefcac31e7faf8deaf883d121da"
+mirror_sha256: "dea9c584ddb677698a839a4ba96ca6f614756d85b8cf22468450661396b8bd1e"
+etag: "sha256-80b0ea520f0790879f68821dbe399c6316eced20d677e0e9591d608144109898"
 ---
 ## 개요
 
@@ -38,6 +38,7 @@ etag: "sha256-177078d9e3eec586e74ece940865025a07c4adefcac31e7faf8deaf883d121da"
 | error | JSONB? | 에러 정보. 최초 `failed` 노드 실행의 에러를 복사하거나 엔진이 직접 쓴다. [실행 에러와 노드 실행 에러](#실행-에러와-노드-실행-에러) 참조. 마지막 턴 재시도 턴이 도는 동안에는 `failed` 실행이어도 비어 있을 수 있다(`finished_at` 행 참조) |
 | executed_by | UUID? | FK → User (NO ACTION). 수동 실행 때 |
 | parent_execution_id | UUID? | FK → Execution (SET NULL). 서브 워크플로우 실행의 부모 실행 |
+| caller_node_execution_id | UUID? | NULL 허용(V169). 부른 쪽이 결과를 기다리는 자식 실행이면 부른 노드 실행의 ID 다. 그 밖의 실행은 NULL 이다. FK 를 두지 않는다([결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md#시작)) |
 | recursion_depth | Integer | 서브 워크플로우 호출 깊이(root = 0) |
 | re_run_of | UUID? | FK → Execution (SET NULL). 재실행의 바로 앞 실행(원본 실행). NULL 이면 이 실행이 재실행 체인의 시작이다. 정책은 [재실행](CLE-EXEC-RERUN.md) |
 | chain_id | UUID? | NULL 허용(V067). v1 은 NULL 허용이 정식 모델이다. 같은 재실행 체인(re-run chain)의 실행을 모두 묶는 식별자다. 일반 실행(원본, 서브 워크플로우, Background)은 `chain_id = NULL` 이다. 재실행으로 만든 실행만 `chain_id = <체인 root id>`(= 원본 실행 id)다. 체인 전체 조회는 `id = rootId OR chain_id = rootId` 다. 체인 깊이 32 제한은 애플리케이션이 지킨다. 초기 설계(NOT NULL, 자기 참조)에서 NULL 허용으로 바꾼 근거는 [재실행](CLE-EXEC-RERUN.md#chain_id-는-nullable-이다) 과 `migrations/V067__execution_re_run_chain.sql` 헤더에 있다. |
@@ -63,6 +64,8 @@ etag: "sha256-177078d9e3eec586e74ece940865025a07c4adefcac31e7faf8deaf883d121da"
 | `EXECUTION_TIME_LIMIT_EXCEEDED` | `ErrorCode` const | 엔진 수준 세그먼트 누적 시간 초과(입력 대기 시간 제외) | [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) |
 | `RESUME_FAILED` / `RESUME_CHECKPOINT_MISSING` / `RESUME_INCOMPATIBLE_STATE` | `RehydrationError.code` 리터럴 유니온 | 재개 rehydration 실패 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
 | `BACKGROUND_BODY_INPUT_WAIT` | `EngineErrorCode` const | Background 본문에서 입력을 기다려야 해 `skipped` 로 닫은 노드. 실행 행에는 쓰지 않는다 | [본문의 입력 대기](CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기) |
+| `CALLER_WAIT_TIMEOUT` · `CALLER_ENDED` · `CALLER_LOST` | `EngineErrorCode` const | 결과를 기다리던 쪽이 시한이 지났거나 끝났거나 없어져 끊은 자식 실행. `CALLER_LOST` 는 `running` 이던 자식이면 `failed`, 나머지는 모두 `cancelled` 다 | [기다림과 중단](CLE-EXEC-AWAIT.md#기다림과-중단) |
+| `CALLED_EXECUTION_INPUT_WAIT` | `EngineErrorCode` const | 결과를 기다리는 자식 실행에서 노드가 입력 대기를 내 `failed` 로 끝낸 자식 실행과 `skipped` 로 닫은 노드 | [입력 대기를 허용하지 않는다](CLE-EXEC-AWAIT.md#입력-대기를-허용하지-않는다) |
 
 상수로 한 번 더 옮기지 않는 이유는 `codebase/backend/src/nodes/core/error-codes.ts` 의 JSDoc 에 있다. 에러 코드 전체 카탈로그는 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 다.
 

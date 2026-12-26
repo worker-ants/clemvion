@@ -51,6 +51,14 @@ export const SOP_TOOL_CODES = {
     errorClass: 'auth',
     message: 'No connection is configured for the tool binding service.',
   },
+  SOP_TOOL_NO_WORKFLOW: {
+    errorClass: 'auth',
+    message: 'No workflow is chosen for the tool binding.',
+  },
+  SOP_TOOL_WORKFLOW_NOT_CALLABLE: {
+    errorClass: 'auth',
+    message: 'The chosen workflow cannot be called by a tool.',
+  },
   SOP_TOOL_BINDING_INVALID: {
     errorClass: 'auth',
     message: 'The tool binding is invalid.',

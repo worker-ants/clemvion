@@ -10,8 +10,8 @@
  * **쓰기 범위 계약(CLE-T-84YZDS)**: SET 절은 상태와 관계없이 일곱 컬럼을 모두 쓴다. 특히
  * `error` 는 모든 전이에서 in-memory `execution.error` 로 덮인다(없으면 `NULL`). 그래서
  * 호출부는 전이 전에 `error` 를 "이 전이 뒤 DB 에 남아야 할 값" 으로 맞춰 둬야 한다.
- * - FAILED 로 가는 호출부(`finalizeFailedExecution` · `failFirstSegmentSetup` ·
- *   `executeSync` timeout)는 이번 실패의 `error` 를 먼저 채운다.
+ * - FAILED 로 가는 호출부(`finalizeFailedExecution` · `failFirstSegmentSetup`)는 이번 실패의 `error` 를 먼저 채운다.
+ *   결과를 기다리던 쪽이 자식 실행을 닫을 때(`closeAwaitedChildRow`)도 취소 사유를 먼저 채운다.
  * - 재시도는 턴 시작 때 엔티티의 `error` 를 비우고 턴 끝 전이가 이 SET 으로 옛 값을
  *   지우는 데 기댄다. SET 을 전이별로 좁히면 그 정리가 사라진다. CLE-EXEC-STATE-RETRY
  *   「재시도 전에 실행 `failed` 를 두 번 확인한다」가 이 공유 SET 을 재시도 전용으로 바꾸지

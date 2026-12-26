@@ -1,5 +1,7 @@
 import {
   BackgroundBodyInputWaitSignal,
+  CalledExecutionInputWaitSignal,
+  endsRunBeforeErrorPolicy,
   ErrorPortFallbackError,
   ExecutionCancelledError,
   ExecutionError,
@@ -204,6 +206,31 @@ describe('WorkflowForbiddenWorkspaceError 클래스 계약 (W-6)', () => {
   });
 });
 
+/** 노드 재시도 · ForEach · Parallel 이 함께 쓰는 판정이라 표로 고정한다. */
+describe('endsRunBeforeErrorPolicy', () => {
+  it.each<[string, unknown, boolean]>([
+    ['사용자 실행 중지', new ExecutionCancelledError(), true],
+    ['안전 종료', new ServerShutdownInterruptedError(), true],
+    ['워크플로우 시간 한도', new ExecutionTimeLimitError(2000, 1000), true],
+    [
+      'Background 본문의 입력 대기',
+      new BackgroundBodyInputWaitSignal('Form'),
+      true,
+    ],
+    [
+      '결과를 기다리는 자식 실행의 입력 대기',
+      new CalledExecutionInputWaitSignal(),
+      true,
+    ],
+    ['park 신호', new ParkReleaseSignal(), false],
+    ['동기 호출 시간 한도 초과', new SubWorkflowTimeoutError(1000), false],
+    ['일반 에러', new Error('boom'), false],
+    ['null', null, false],
+  ])('%s', (_label, err, expected) => {
+    expect(endsRunBeforeErrorPolicy(err)).toBe(expected);
+  });
+});
+
 /**
  * 서브 워크플로우 호출 실패를 에러 포트로 보내지 않고 다시 던질 에러인지 가르는 기준(REQ-SUBWF-020 · 018).
  * `WorkflowHandler` 와 엔진의 재개 경로(`captureCalledFrameFailure`)가 같은 판정을 쓰므로 표로 고정한다.
@@ -212,6 +239,10 @@ describe('isSubWorkflowPassThroughError', () => {
   it.each<[string, unknown]>([
     ['park 신호', new ParkReleaseSignal()],
     ['Background 본문의 입력 대기', new BackgroundBodyInputWaitSignal('Form')],
+    [
+      '결과를 기다리는 자식 실행의 입력 대기',
+      new CalledExecutionInputWaitSignal(),
+    ],
     ['사용자 실행 중지', new ExecutionCancelledError()],
     ['서버 쪽 중단(안전 종료)', new ServerShutdownInterruptedError()],
     [

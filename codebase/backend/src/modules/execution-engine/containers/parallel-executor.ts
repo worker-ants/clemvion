@@ -6,10 +6,11 @@ import {
 } from '../../../nodes/core/node-handler.interface';
 import { ServerAbortReason } from '../server-abort';
 import {
+  endsRunBeforeErrorPolicy,
   ExecutionCancelledError,
   ExecutionInterruptedError,
 } from '../workflow-errors';
-import { rethrowSubWorkflowTimeout } from '../sub-workflow-timeout';
+import { rethrowCallerAbort } from '../run-ending';
 import { resolveIterationErrorCode } from './iteration-error-code';
 
 export type ParallelErrorPolicy = 'stop' | 'continue' | 'cancel-others-on-fail';
@@ -318,7 +319,17 @@ export class ParallelExecutor {
     // 동기 서브 워크플로우 시간 한도로 끊긴 분기 실패도 정책보다 먼저 다시 던진다. `continue` 가 흡수하면
     // Parallel 이 `done` 으로 끝나 한도를 넘긴 서브 워크플로우가 뒤 노드를 돈다(REQ-SUBWF-012).
     // 실패가 하나도 없으면 한도 abort 가 났어도 모든 분기가 정상으로 끝난 것이라 결과를 그대로 낸다.
-    if (failures.length > 0) rethrowSubWorkflowTimeout(upstreamSignal);
+    // 결과를 기다리던 쪽이 끊은 자식 실행도 같다(CLE-EXEC-AWAIT).
+    if (failures.length > 0) {
+      rethrowCallerAbort(upstreamSignal);
+    }
+    // 결과를 기다리는 자식 실행의 입력 대기는 정책과 상관없이 실행을 끝낸다(CLE-EXEC-AWAIT). 중단과 취소는 위에서
+    // 먼저 던졌으므로 여기 남는 것은 입력 대기다. `endsRunBeforeErrorPolicy` 에 더한 에러도 여기서 던진다. 순서를 앞당겨야
+    // 하는 에러면 위에 따로 둔다.
+    const ending = failures.find((f) => endsRunBeforeErrorPolicy(f.error));
+    if (ending) {
+      throw ending.error;
+    }
 
     // errorPolicy=stop: surface the first failure so the Parallel node
     // transitions to FAILED via executeNode's catch + errorPolicyHandler.

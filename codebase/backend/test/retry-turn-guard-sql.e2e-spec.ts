@@ -7,6 +7,7 @@ import {
   beforeEach,
   jest,
 } from '@jest/globals';
+import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { getQueueToken } from '@nestjs/bullmq';
@@ -53,7 +54,6 @@ import type { CalledFramesDriveParams } from '../src/modules/execution-engine/ty
 import {
   ExecutionCancelledError,
   RetryLastTurnError,
-  SubWorkflowTimeoutError,
 } from '../src/modules/execution-engine/workflow-errors';
 import { LlmService } from '../src/modules/llm/llm.service';
 import { BusinessMetricsService } from '../src/modules/metrics/business-metrics.service';
@@ -65,7 +65,9 @@ import { Node, NodeCategory } from '../src/modules/nodes/entities/node.entity';
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
 import { NodeEventType } from '../src/modules/websocket/websocket-events.types';
 import { Workflow } from '../src/modules/workflows/entities/workflow.entity';
+import { EngineErrorCode } from '../src/nodes/core/error-codes';
 import { NodeHandlerRegistry } from '../src/nodes/core/node-handler.registry';
+import type { AwaitedChildResult } from '../src/nodes/core/workflow-executor.interface';
 import { PARK_RELEASED } from '../src/shared/execution-resume/process-turn-result';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
@@ -111,7 +113,7 @@ const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 /** 먼저 커밋된 Stop 의 소요시간. 서비스가 계산할 값(분 단위)과 겹치지 않게 작은 값을 쓴다. */
 const STOP_DURATION_MS = 1_234;
 
-/** executeSync timeout. locker 가 잠금을 잡을 시간보다 충분히 길어야 한다. */
+/** executeSync 를 부른 쪽의 시한. locker 가 잠금을 잡을 시간보다 충분히 길어야 한다. */
 const SYNC_TIMEOUT_MS = 2_000;
 
 type AsyncFn = (...args: unknown[]) => Promise<unknown>;
@@ -1061,12 +1063,12 @@ describe('마지막 턴 재시도 · 종결 가드의 조건부 UPDATE (실제 P
 
     /**
      * executeSync 가 실행 행을 새로 만들기 때문에 id 를 미리 알 수 없다. 그래서 `runExecution` 대역이 행을 `running` 으로
-     * 옮긴 뒤 locker 로 잠그고 멈춘다. timeout 이 터지면 catch 의 조건부 UPDATE 가 그 잠금을 기다린다.
+     * 옮긴 뒤 locker 로 잠그고 멈춘다. 부른 쪽의 시한이 지나면 자식 행을 닫는 조건부 UPDATE 가 그 잠금을 기다린다.
      */
     async function runSyncWithHeldRow(
       whileWaiting:
         ((conn: Client, executionId: string) => Promise<unknown>) | null,
-    ): Promise<{ executionId: string; error: unknown }> {
+    ): Promise<AwaitedChildResult> {
       let executionId: string | undefined;
       let markStarted: () => void = () => undefined;
       const started = new Promise<void>((resolve) => {
@@ -1089,67 +1091,74 @@ describe('마지막 턴 재시도 · 종결 가드의 조건부 UPDATE (실제 P
           markStarted();
           return new Promise<void>(() => undefined);
         });
-      let pending: Promise<unknown> | undefined;
+      const parentExecutionId = await insertExecution(ExecutionStatus.RUNNING);
       if (whileWaiting) await locker.query('BEGIN');
       try {
-        pending = engine
-          .executeSync(
-            workflowId,
-            {},
-            { timeoutMs: SYNC_TIMEOUT_MS, parentWorkspaceId: workspaceId },
-          )
-          .then(
-            () => null,
-            (err: unknown) => err,
-          );
+        const pending = engine.executeSync(
+          workflowId,
+          {},
+          {
+            parentExecutionId,
+            parentWorkspaceId: workspaceId,
+            callerNodeExecutionId: randomUUID(),
+            recursionDepth: 1,
+            signal: AbortSignal.timeout(SYNC_TIMEOUT_MS),
+          },
+        );
         await started;
         if (whileWaiting) {
-          await waitForLockWaiters(db, lockerPid, 1, 'G4 executeSync timeout');
+          await waitForLockWaiters(db, lockerPid, 1, 'G4 executeSync 시한');
           await whileWaiting(locker, executionId!);
           await locker.query('COMMIT');
         }
-        const error = await pending;
-        return { executionId: executionId!, error };
+        return await pending;
       } finally {
         if (whileWaiting) await locker.query('ROLLBACK').catch(() => undefined);
         runSpy.mockRestore();
       }
     }
 
-    it('executeSync timeout catch', async () => {
-      const warn = jest.spyOn(enginePrivates.logger, 'warn');
+    it('executeSync 시한 — Stop 이 이기면 자식은 사용자 취소 그대로다', async () => {
       const stopFinishedAt = new Date(Date.now() - 2 * 60_000);
 
-      const { executionId, error } = await runSyncWithHeldRow((conn, id) =>
+      const result = await runSyncWithHeldRow((conn, id) =>
         stopCommittedAt(id, stopFinishedAt, STOP_DURATION_MS)(conn),
       );
 
-      expect(error).toBeInstanceOf(SubWorkflowTimeoutError);
-      const row = await readExecution(executionId);
+      expect(result).toEqual({
+        executionId: result.executionId,
+        status: ExecutionStatus.CANCELLED,
+        output: null,
+        callerStopped: false,
+      });
+      const row = await readExecution(result.executionId);
       expect(row.status).toBe(ExecutionStatus.CANCELLED);
       expect(row.finished_at?.getTime()).toBe(stopFinishedAt.getTime());
       expect(row.duration_ms).toBe(STOP_DURATION_MS);
       expect(row.error).toBeNull();
-      expect(
-        warn.mock.calls.some((call) =>
-          String(call[0]).includes('timeout FAILED 마킹 skip'),
-        ),
-      ).toBe(true);
+      expect(emitter.emitTerminalExecution).not.toHaveBeenCalled();
       expect(metrics.recordExecutionTerminal).not.toHaveBeenCalled();
-      warn.mockRestore();
     });
 
-    it('[대조] executeSync timeout catch — Stop 이 없으면 failed 로 쓴다', async () => {
-      const { executionId, error } = await runSyncWithHeldRow(null);
+    it('[대조] executeSync 시한 — Stop 이 없으면 cancelled + CALLER_WAIT_TIMEOUT 으로 쓰고 이벤트를 낸다', async () => {
+      const result = await runSyncWithHeldRow(null);
 
-      expect(error).toBeInstanceOf(SubWorkflowTimeoutError);
-      const row = await readExecution(executionId);
-      expect(row.status).toBe(ExecutionStatus.FAILED);
-      expect(row.error).toMatchObject({
-        message: new SubWorkflowTimeoutError(SYNC_TIMEOUT_MS).message,
+      expect(result).toMatchObject({
+        status: ExecutionStatus.CANCELLED,
+        errorCode: EngineErrorCode.CALLER_WAIT_TIMEOUT,
       });
+      const row = await readExecution(result.executionId);
+      expect(row.status).toBe(ExecutionStatus.CANCELLED);
+      expect(row.error).toMatchObject({
+        code: EngineErrorCode.CALLER_WAIT_TIMEOUT,
+      });
+      expect(emitter.emitTerminalExecution).toHaveBeenCalledTimes(1);
+      expect(emitter.emitTerminalExecution).toHaveBeenCalledWith(
+        result.executionId,
+        expect.objectContaining({ type: 'cancelled', cancelledBy: 'timeout' }),
+      );
       expect(metrics.recordExecutionTerminal).toHaveBeenCalledWith(
-        ExecutionStatus.FAILED,
+        ExecutionStatus.CANCELLED,
       );
     });
   });

@@ -3,6 +3,7 @@ import {
   customIssueParams,
   definitionErrorText,
 } from './procedure-book-definition-messages';
+import { isWorkflowLabel, WORKFLOW_LABEL_MAX_LENGTH } from './workflow-label';
 
 /**
  * 절차집 정의 형식의 구조 스키마. 근거: NERV `CLE-SOP-BOOK-SCHEMA`.
@@ -213,7 +214,7 @@ const procedureSchema = z.strictObject({
 /** 값 식 하나. `$input.<필드>` · `$principal.userId` · `$$…` · 그 밖의 리터럴. 뜻은 승인 검증이 본다. */
 export type ValueExpression = string | number | boolean;
 
-/** Cafe24 · MakeShop 입력, HTTP · 웹훅 본문, MCP 도구 인자의 값. 배열 · 객체 입력은 잎이 값 식인 JSON 값이다. */
+/** Cafe24 · MakeShop 입력, HTTP · 웹훅 본문, MCP 도구 인자, 워크플로우 파라미터의 값. 배열 · 객체 입력은 잎이 값 식인 JSON 값이다. */
 export type BindingParamValue =
   ValueExpression | BindingParamValue[] | { [key: string]: BindingParamValue };
 
@@ -339,7 +340,40 @@ const mcpBindingSchema = z.strictObject({
   ...commonBindingShape,
 });
 
-/** 서비스 유형의 목록은 `../sop-connections` 의 `SOP_CONNECTION_SERVICES` 와 같아야 한다(`sop-connections.spec.ts`). */
+const BAD_WORKFLOW_LABEL = definitionErrorText('bad-workflow-label', {
+  max: WORKFLOW_LABEL_MAX_LENGTH,
+});
+const BAD_PARAMETER_NAME = definitionErrorText('bad-parameter-name');
+
+/** 수동 트리거 파라미터의 이름 */
+const workflowParameterNameSchema = z
+  .string()
+  .refine((name) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name), {
+    error: BAD_PARAMETER_NAME.message,
+    params: customIssueParams(BAD_PARAMETER_NAME),
+  });
+
+/**
+ * 같은 워크스페이스의 다른 워크플로우 하나. `operation` 은 워크플로우의 이름표이고 실제 워크플로우는 노드 설정 `workflows` 가 이름표마다
+ * 고른다. 통합 연결은 쓰지 않는다.
+ */
+const workflowBindingSchema = z.strictObject({
+  service: z.literal('workflow'),
+  operation: z.string().refine(isWorkflowLabel, {
+    error: BAD_WORKFLOW_LABEL.message,
+    params: customIssueParams(BAD_WORKFLOW_LABEL),
+  }),
+  params: z
+    .record(workflowParameterNameSchema, bindingParamValueSchema)
+    .optional(),
+  responseExample: z.json().optional(),
+  ...commonBindingShape,
+});
+
+/**
+ * 바인딩의 종류. 워크플로우를 뺀 나머지는 `../sop-connections` 의 `SOP_CONNECTION_SERVICES` 와 같아야 한다
+ * (`sop-connections.spec.ts`).
+ */
 export const bindingSchema = z.discriminatedUnion('service', [
   cafe24BindingSchema,
   makeshopBindingSchema,
@@ -347,6 +381,7 @@ export const bindingSchema = z.discriminatedUnion('service', [
   emailBindingSchema,
   webhookBindingSchema,
   mcpBindingSchema,
+  workflowBindingSchema,
 ]);
 
 // ── 도구 계약 · 안내 문서 ──

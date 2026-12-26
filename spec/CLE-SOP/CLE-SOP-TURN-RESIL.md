@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-RESIL"
 title: "SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "6d7ca66948226d782669d813bd9901764134ee07d2f00c58beb62ba0c5650a6c"
+content_hash: "90abbdbfa24e63f9a8f65e7fc140fc0565c23cdd0947f96606655126ded8d88a"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "aada8af8b1f5ec5e15af095ba0683a8f5cb032f020474c49140662d1ceaa2524"
-etag: "sha256-3aab7c13b8ebb4655ae01c52fcee13dbee21129978656bce8fbc9f0a838c21b0"
+mirror_sha256: "23844c350f91b959edf2471f1019e578e5518a897c5edfd005ec099ed2a85e70"
+etag: "sha256-bb95846d5c5e6468510db3f42d3d25583ed9f3bddc86f57fcfe7fa656f491f7b"
 ---
 ## 개요
 
@@ -108,7 +108,7 @@ runner 한도를 정하는 `SOP_*` 여덟 개에 적용한다. LLM 호출 시한
 
 ### 진행 중인 턴과 실행 종결
 
-SOP 노드의 턴은 모두 엔진의 재개 턴 경로로 돈다. 엔진은 재개 턴에 취소 신호를 넘기지 않는다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#신호를-만드는-쪽) 규칙 9). 그래서 실행 중지 · 실행 시간 한도 · 안전 종료 어느 것도 진행 중인 턴을 끊지 않는다.
+SOP 노드의 턴은 모두 엔진의 재개 턴 경로로 돈다. 엔진은 재개 턴에 취소 신호를 넘기지 않는다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#신호를-만드는-쪽) 규칙 9). 그래서 실행 중지 · 실행 시간 한도 · 안전 종료 어느 것도 진행 중인 턴을 끊지 않는다. 턴이 워크플로우 바인딩으로 부른 자식 실행을 기다리고 있었으면 그 자식만 끝낸다([기다림과 중단](../CLE-EXEC/CLE-EXEC-AWAIT.md#기다림과-중단)). 그 도구 호출은 실패로 돌아오고 턴은 이어진다.
 
 - 진행 중인 턴은 LLM 호출 시한(`SOP_LLM_CALL_TIMEOUT_MS`)과 도구 호출 시한(`toolTimeoutSec`) 안에서 끝까지 돈다. 그 사이 쓰기 도구 요청이 나갈 수 있다. 같은 쓰기가 두 번 나가는 것은 [실행 키](#실행-키)와 [대상 잠금](CLE-SOP-TOOL-CALL-DEDUP.md#대상-잠금)이 막는다.
 - 턴이 끝나면 노드가 체크포인트 · 추적 이벤트 · `turnDebug` 를 한 트랜잭션으로 저장한다([턴 처리](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#턴-처리) 7단계). 이 저장은 park·재개 짝 전이의 종결 가드 아래 있다([DB 관측 취소 가드](../CLE-EXEC/CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 13). 실행이 이미 종결됐으면 저장은 반영되지 않는다.

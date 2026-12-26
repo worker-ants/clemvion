@@ -183,6 +183,8 @@ function createRuntime(
     dryRun: false,
     principal: input.principal,
     connections: {},
+    workflows: {},
+    recursionDepth: 0,
     knowledgeBase: null,
     ...(input.signal ? { signal: input.signal } : {}),
   };

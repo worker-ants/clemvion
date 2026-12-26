@@ -561,6 +561,10 @@ const BINDINGS: BookInput = {
         binding: { service: 'mcp', operation: 'find_case', inputSchema },
       }),
     ),
+    readTool('p.workflow', {
+      output: {},
+      binding: { service: 'workflow', operation: '재고 확인' },
+    }),
   ],
 };
 

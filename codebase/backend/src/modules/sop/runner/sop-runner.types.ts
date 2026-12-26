@@ -371,12 +371,16 @@ export interface SopTurnContext {
   nodeExecutionId: string;
   workflowId: string;
   executionId: string;
+  /** 부른 실행의 재귀 깊이. 워크플로우 바인딩이 만드는 자식 실행은 이 값에 1 을 더한다. */
+  recursionDepth: number;
   workspaceId: string;
   dryRun: boolean;
   /** 엔진이 넘긴 노드 취소 신호. 지금은 넘기는 쪽이 없다. */
   signal?: AbortSignal;
   principal: SopPrincipal | null;
   connections: SopConnections;
+  /** 노드가 이름표마다 고른 워크플로우의 ID. 연결 맵처럼 턴마다 다시 읽고 체크포인트에 넣지 않는다. */
+  workflows: Readonly<Record<string, string>>;
   /** 노드가 고른 지식 저장소와 점수 하한. 고르지 않았으면 null 이다. 턴마다 다시 읽고 체크포인트에 넣지 않는다. */
   knowledgeBase: SopKnowledgeBaseChoice | null;
   limits?: Partial<SopRunnerLimits>;

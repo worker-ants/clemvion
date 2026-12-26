@@ -100,8 +100,8 @@ export function outOfScopePortFields(
  * 재개 상태를 SOP 에이전트 노드에 맞게 다듬는다(SOP 노드가 아니면 아무것도 하지 않는다).
  *
  * runner 상태 형식이 다르거나 상태를 읽을 수 없으면 던진다. 던지면 재개 관문이 `RESUME_INCOMPATIBLE_STATE` 로
- * 정리한다(CLE-NODE-SOP-EXEC 「턴 처리」 1단계). principal · identity 와 평가한 노드 설정은 체크포인트에 없으므로
- * 재개할 때마다 실행 입력과 노드 설정에서 다시 만든다. `out_of_scope` 포트의 연결 여부도 넘겨받은 값으로 늘 덮어쓴다.
+ * 정리한다(CLE-NODE-SOP-EXEC 「턴 처리」 1단계). principal · identity · 재귀 깊이와 평가한 노드 설정은 체크포인트에
+ * 없으므로 재개할 때마다 실행 입력 · 실행 행 · 노드 설정에서 다시 만든다. `out_of_scope` 포트의 연결 여부도 넘겨받은 값으로 늘 덮어쓴다.
  * 넘기지 않으면 이어지지 않은 것으로 본다.
  */
 export function prepareSopResumeState(
@@ -120,6 +120,7 @@ export function prepareSopResumeState(
     );
   }
   Object.assign(resumeState, sopIdentityFieldsOf(context));
+  resumeState.recursionDepth = context.recursionDepth;
   resumeState.outOfScopePortConnected = outOfScopePortConnected === true;
   resumeState.sopNodeConfig = { ...resolvedConfig };
 }

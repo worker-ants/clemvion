@@ -18,7 +18,7 @@ import { checkResponseExample } from './procedure-book-check-binding-example';
 import { checkOwner } from './procedure-book-check-binding-owner';
 import { PRINCIPAL_USER_ID_PARAM } from './procedure-book-check-context';
 import type { BindingParamValue } from './procedure-book-definition.schema';
-import { readsMcpResponse } from './procedure-book-response-path';
+import { readsOutputOrOwner } from './procedure-book-response-path';
 
 /**
  * MCP 바인딩 검사. 근거: NERV `CLE-SOP-BOOK-CHECK` 「바인딩 검사」 · 「MCP」.
@@ -45,7 +45,7 @@ export function checkMcpBinding(t: ToolCheck, binding: McpBinding): void {
       'binding.operation',
     );
   }
-  if (readsMcpResponse(binding)) {
+  if (readsOutputOrOwner(binding)) {
     checkResponseExample(t, binding);
   }
   checkOutputMapping(t, binding);
