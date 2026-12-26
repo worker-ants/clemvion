@@ -4,6 +4,8 @@ import request from 'supertest';
 
 import { createDbClient, uniqueEmail, uniqueName } from './helpers/db';
 import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
+import { pollUntil } from './helpers/execution-polling';
+import { buildPdf } from '../src/modules/knowledge-base/parsers/__test-utils__/build-pdf';
 import {
   assertMatchesContract,
   contractForDto,
@@ -20,13 +22,16 @@ import {
  * e2e: Knowledge Base CRUD + 격리 — spec/5-system/8-embedding-pipeline.md /
  * spec/5-system/10-graph-rag.md.
  *
- * 임베딩·그래프 추출 자체는 LLM 의존이라 e2e 환경에서 안정적으로 검증하기 어렵다.
+ * 임베딩·그래프 추출의 품질은 LLM 의존이라 e2e 환경에서 안정적으로 검증하기 어렵다.
  * 본 spec 은 KB 엔티티 라이프사이클 (생성·조회·수정·삭제·격리) 과 ragMode 가 생성
- * 후 불변임만 확인. 실제 임베딩·검색 동작은 unit / embedding-pipeline.service.spec
+ * 후 불변임을 확인하고, 올린 PDF 가 실제 이미지의 PDF 라이브러리와 스텁 임베딩을 거쳐
+ * 청크로 남는지 본다. 그 밖의 임베딩·검색 동작은 unit / embedding-pipeline.service.spec
  * 가 담당.
  */
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
+/** 올린 문서의 임베딩이 끝날 때까지 기다리는 시간. */
+const EMBEDDING_TIMEOUT_MS = 20_000;
 
 describe('Knowledge Base (e2e)', () => {
   let db: Client;
@@ -329,6 +334,111 @@ describe('Knowledge Base (e2e)', () => {
       description: null,
       mentionedInChunks: [],
       truncated: false,
+    });
+  });
+
+  describe('PDF 임베딩', () => {
+    interface EmbeddedDocument {
+      embeddingStatus: string;
+      chunkCount: number;
+      embeddingErrorMessage: string | null;
+    }
+
+    let kbId: string;
+
+    beforeAll(async () => {
+      const config = await request(BASE_URL)
+        .post('/api/model-configs')
+        .set(authHeaders())
+        .send({
+          kind: 'embedding',
+          provider: 'openai',
+          name: uniqueName('kb-pdf-embed'),
+          apiKey: 'sk-kb-pdf-embed-key',
+          defaultModel: 'text-embedding-3-small',
+          isDefault: true,
+        });
+      expect(config.status).toBe(201);
+      kbId = await createKb(uniqueName('kb-pdf'));
+    });
+
+    /** PDF 를 올리고 임베딩이 끝나거나 실패한 뒤의 문서를 돌려준다. */
+    async function embedPdf(
+      file: Buffer,
+    ): Promise<{ id: string; document: EmbeddedDocument }> {
+      const uploaded = await request(BASE_URL)
+        .post(`/api/knowledge-bases/${kbId}/documents`)
+        .set(authHeaders())
+        .attach('file', file, {
+          filename: `${uniqueName('kb-pdf')}.pdf`,
+          contentType: 'application/pdf',
+        });
+      expect(uploaded.status).toBe(201);
+      const id = uploaded.body.data.id as string;
+
+      let last: EmbeddedDocument | undefined;
+      const document = await pollUntil(
+        async () => {
+          const res = await request(BASE_URL)
+            .get(`/api/knowledge-bases/${kbId}/documents/${id}`)
+            .set(authHeaders());
+          last = res.body.data as EmbeddedDocument;
+          return ['completed', 'failed'].includes(last?.embeddingStatus)
+            ? last
+            : undefined;
+        },
+        EMBEDDING_TIMEOUT_MS,
+        () => `document ${id} did not settle: ${JSON.stringify(last)}`,
+      );
+      return { id, document };
+    }
+
+    async function chunksOf(
+      documentId: string,
+    ): Promise<{ content: string; metadata: unknown }[]> {
+      const { rows } = await db.query<{ content: string; metadata: unknown }>(
+        `SELECT content, metadata FROM document_chunk
+          WHERE document_id = $1 ORDER BY chunk_index`,
+        [documentId],
+      );
+      return rows;
+    }
+
+    it('K. 올린 PDF 의 청크에 쪽 번호가 남는다', async () => {
+      const { id, document } = await embedPdf(
+        buildPdf([[{ text: 'page one' }], [], [{ text: 'page three' }]]),
+      );
+
+      expect(document).toMatchObject({
+        embeddingStatus: 'completed',
+        chunkCount: 2,
+        embeddingErrorMessage: null,
+      });
+      expect(await chunksOf(id)).toEqual([
+        { content: 'page one', metadata: { page: 1 } },
+        { content: 'page three', metadata: { page: 3 } },
+      ]);
+    });
+
+    it('L. 글이 없는 PDF 는 청크 없이 끝난다', async () => {
+      const { id, document } = await embedPdf(buildPdf([[]]));
+
+      expect(document).toMatchObject({
+        embeddingStatus: 'completed',
+        chunkCount: 0,
+        embeddingErrorMessage: null,
+      });
+      expect(await chunksOf(id)).toEqual([]);
+    });
+
+    it('M. 손상된 PDF 는 이유를 남기고 실패로 끝난다', async () => {
+      const { id, document } = await embedPdf(Buffer.from('not a pdf'));
+
+      expect(document).toMatchObject({
+        embeddingStatus: 'failed',
+        embeddingErrorMessage: 'Invalid PDF structure.',
+      });
+      expect(await chunksOf(id)).toEqual([]);
     });
   });
 });

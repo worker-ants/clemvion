@@ -227,7 +227,6 @@
     "codebase/backend/src/modules/knowledge-base/knowledge-base.service.ts": 1,
     "codebase/backend/src/modules/knowledge-base/parsers/md.parser.ts": 1,
     "codebase/backend/src/modules/knowledge-base/parsers/parser.factory.ts": 1,
-    "codebase/backend/src/modules/knowledge-base/parsers/pdf.parser.ts": 1,
     "codebase/backend/src/modules/knowledge-base/search/dynamic-cut.util.ts": 5,
     "codebase/backend/src/modules/knowledge-base/search/rag-search.service.ts": 2,
     "codebase/backend/src/modules/llm/clients/stub.client.ts": 1,
