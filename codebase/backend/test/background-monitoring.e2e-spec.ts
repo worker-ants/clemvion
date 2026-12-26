@@ -485,6 +485,7 @@ describe('Background body monitoring (e2e)', () => {
       id: string;
       status: string;
       error: { code?: string; message?: string } | null;
+      started_at: Date;
       finished_at: Date | null;
       parent_node_execution_id: string | null;
       background_run_id: string | null;
@@ -553,7 +554,8 @@ describe('Background body monitoring (e2e)', () => {
     ): Promise<NodeRow[]> =>
       (
         await db.query<NodeRow>(
-          `SELECT id, status, error, finished_at, parent_node_execution_id,
+          `SELECT id, status, error, started_at, finished_at,
+                  parent_node_execution_id,
                   output_data -> 'meta' ->> 'backgroundRunId' AS background_run_id
              FROM node_execution
             WHERE execution_id = $1 AND node_id = $2
@@ -582,13 +584,15 @@ describe('Background body monitoring (e2e)', () => {
       );
     };
 
-    const executionStatus = async (executionId: string): Promise<string> =>
+    const executionRow = async (
+      executionId: string,
+    ): Promise<{ status: string; finished_at: Date | null }> =>
       (
-        await db.query<{ status: string }>(
-          'SELECT status FROM execution WHERE id = $1',
+        await db.query<{ status: string; finished_at: Date | null }>(
+          'SELECT status, finished_at FROM execution WHERE id = $1',
           [executionId],
         )
-      ).rows[0].status;
+      ).rows[0];
 
     const bodyResult = async (executionId: string, bg: GraphNode) => {
       const [row] = await rowsOf(executionId, bg);
@@ -598,7 +602,9 @@ describe('Background body monitoring (e2e)', () => {
       expect(res.status).toBe(200);
       return res.body.data as {
         status: string;
-        nodeExecutions: { nodeId: string; status: string; error: unknown }[];
+        nodeExecutions: {
+          data: { nodeId: string; status: string; error: unknown }[];
+        };
       };
     };
 
@@ -610,6 +616,14 @@ describe('Background body monitoring (e2e)', () => {
       },
       finished_at: expect.any(Date),
     });
+
+    const answerForm = async (executionId: string): Promise<void> => {
+      const answered = await api.post(
+        `/api/executions/${executionId}/continue`,
+        { formData: { note: 'parent-answer' } },
+      );
+      expect([200, 202]).toContain(answered.status);
+    };
 
     beforeAll(() => {
       api = createWorkspaceApi(BASE_URL, owner.accessToken, workspaceId);
@@ -632,20 +646,25 @@ describe('Background body monitoring (e2e)', () => {
       );
 
       const executionId = await startManually(api, workflowId);
-      expect(await finishedRow(executionId, bodyForm)).toMatchObject(
-        closedAt('Body form'),
+      const closed = await finishedRow(executionId, bodyForm);
+      expect(closed).toMatchObject(closedAt('Body form'));
+      // 본문이 닫힌 뒤에 읽은 부모 상태다. 그 사이 부모가 끝났을 수는 있어도 대기로 바뀌면 안 된다.
+      expect(['running', 'completed']).toContain(
+        (await executionRow(executionId)).status,
       );
-      // 본문이 끝난 순간 부모는 아직 코드 노드를 돌고 있다.
-      expect((await rowsOf(executionId, mainSlow))[0].finished_at).toBeNull();
-      expect(await executionStatus(executionId)).toBe('running');
 
       expect(await waitForTerminal(api, executionId)).toBe('completed');
-      expect((await rowsOf(executionId, mainSlow))[0].status).toBe('completed');
+      const slow = await finishedRow(executionId, mainSlow);
+      expect(slow.status).toBe('completed');
+      // 본문은 부모가 코드 노드를 도는 동안 닫혔다.
+      expect(closed.finished_at!.getTime()).toBeLessThan(
+        slow.finished_at!.getTime(),
+      );
       expect(await rowsOf(executionId, bodyAfter)).toHaveLength(0);
 
       const body = await bodyResult(executionId, bg);
       expect(body.status).toBe('completed');
-      expect(body.nodeExecutions).toEqual([
+      expect(body.nodeExecutions.data).toEqual([
         expect.objectContaining({
           nodeId: bodyForm.id,
           status: 'skipped',
@@ -660,44 +679,104 @@ describe('Background body monitoring (e2e)', () => {
       const mainForm = form('Main form');
       const mainAfter = code('Main after');
       const bodySlow = code('Body slow', 3_000);
+      const bodySteps = ['Body step 1', 'Body step 2'].map((l) => code(l));
       const bodyButtons = buttons('Body buttons');
       const workflowId = await saveGraph(
-        [trigger, bg, mainForm, mainAfter, bodySlow, bodyButtons],
+        [trigger, bg, mainForm, mainAfter, bodySlow, ...bodySteps, bodyButtons],
         [
           [trigger, 'out', bg],
           [bg, 'main', mainForm],
           [mainForm, 'out', mainAfter],
           [bg, 'background', bodySlow],
-          [bodySlow, 'out', bodyButtons],
+          [bodySlow, 'success', bodySteps[0]],
+          [bodySteps[0], 'success', bodySteps[1]],
+          [bodySteps[1], 'success', bodyButtons],
         ],
       );
 
       const executionId = await startManually(api, workflowId);
       await waitForInput(api, executionId);
-      // 부모가 먼저 기다리기 시작했다. 본문은 아직 버튼에 닿지 않았다.
-      expect(await rowsOf(executionId, bodyButtons)).toHaveLength(0);
-
-      expect(await finishedRow(executionId, bodyButtons)).toMatchObject(
-        closedAt('Body buttons'),
+      const closed = await finishedRow(executionId, bodyButtons);
+      expect(closed).toMatchObject(closedAt('Body buttons'));
+      const [waiting] = await rowsOf(executionId, mainForm);
+      expect(waiting.status).toBe('waiting_for_input');
+      // 부모가 먼저 폼에 닿았고 본문은 그 뒤에 버튼을 만났다.
+      expect(waiting.started_at.getTime()).toBeLessThan(
+        closed.started_at.getTime(),
       );
-      expect(await executionStatus(executionId)).toBe('waiting_for_input');
-      expect((await rowsOf(executionId, mainForm))[0].status).toBe(
+      expect((await executionRow(executionId)).status).toBe(
         'waiting_for_input',
       );
 
-      const answered = await api.post(
-        `/api/executions/${executionId}/continue`,
-        { formData: { note: 'parent-answer' } },
-      );
-      expect([200, 202]).toContain(answered.status);
+      await answerForm(executionId);
       expect(await waitForTerminal(api, executionId)).toBe('completed');
-      expect((await rowsOf(executionId, mainForm))[0].status).toBe('completed');
-      expect((await rowsOf(executionId, mainAfter))[0].status).toBe(
-        'completed',
-      );
-      expect((await rowsOf(executionId, bodyButtons))[0].status).toBe(
+      for (const target of [mainForm, mainAfter, bodySlow, ...bodySteps]) {
+        // 본문이 지나간 노드를 부모가 재개하며 다시 돌리면 행이 둘이 된다.
+        expect(await finishedRow(executionId, target)).toMatchObject({
+          status: 'completed',
+        });
+      }
+      expect((await finishedRow(executionId, bodyButtons)).status).toBe(
         'skipped',
       );
+    }, 60_000);
+
+    it('부모와 본문이 같은 서브 워크플로우의 폼에 닿으면 본문의 행만 닫히고 부모는 자기 행으로 이어진다', async () => {
+      const subTrigger = manualTriggerNode();
+      const subForm = form('Sub form');
+      const subAfter = code('Sub after');
+      const subWorkflowId = await saveGraph(
+        [subTrigger, subForm, subAfter],
+        [
+          [subTrigger, 'out', subForm],
+          [subForm, 'out', subAfter],
+        ],
+      );
+      const trigger = manualTriggerNode();
+      const bg = background();
+      const mainCall = callSync('Main call', subWorkflowId);
+      const bodySlow = code('Body slow', 3_000);
+      const bodyCall = callSync('Body call', subWorkflowId);
+      const workflowId = await saveGraph(
+        [trigger, bg, mainCall, bodySlow, bodyCall],
+        [
+          [trigger, 'out', bg],
+          [bg, 'main', mainCall],
+          [bg, 'background', bodySlow],
+          [bodySlow, 'success', bodyCall],
+        ],
+      );
+
+      const executionId = await startManually(api, workflowId);
+      await waitForInput(api, executionId);
+      const bodyCallRow = await finishedRow(executionId, bodyCall);
+      expect(bodyCallRow).toMatchObject(closedAt('Sub form'));
+      const [mainCallRow] = await rowsOf(executionId, mainCall);
+      const formRows = () => rowsOf(executionId, subForm);
+      const inMain = { parent_node_execution_id: mainCallRow.id };
+      const inBody = {
+        ...closedAt('Sub form'),
+        parent_node_execution_id: bodyCallRow.id,
+      };
+      // 본문의 행이 더 늦게 생겼다.
+      expect(await formRows()).toMatchObject([
+        { ...inMain, status: 'waiting_for_input' },
+        inBody,
+      ]);
+
+      await answerForm(executionId);
+      expect(await waitForTerminal(api, executionId)).toBe('completed');
+      expect(await formRows()).toMatchObject([
+        { ...inMain, status: 'completed' },
+        inBody,
+      ]);
+      expect(await finishedRow(executionId, subAfter)).toMatchObject({
+        ...inMain,
+        status: 'completed',
+      });
+      expect(await finishedRow(executionId, mainCall)).toMatchObject({
+        status: 'completed',
+      });
     }, 60_000);
 
     it('부모가 끝난 뒤 본문이 부른 서브 워크플로우가 폼을 만나면 두 노드 행을 닫고 부모는 끝난 채로 남는다', async () => {
@@ -721,24 +800,28 @@ describe('Background body monitoring (e2e)', () => {
         [
           [trigger, 'out', bg],
           [bg, 'background', bodySlow],
-          [bodySlow, 'out', call],
+          [bodySlow, 'success', call],
           [call, 'out', bodyAfter],
         ],
       );
 
       const executionId = await startManually(api, workflowId);
       expect(await waitForTerminal(api, executionId)).toBe('completed');
-      expect(await rowsOf(executionId, call)).toHaveLength(0);
+      const parent = await executionRow(executionId);
 
       const callRow = await finishedRow(executionId, call);
       expect(callRow).toMatchObject(closedAt('Sub form'));
+      // 본문은 부모가 끝난 뒤에 서브 워크플로우를 불렀다.
+      expect(parent.finished_at!.getTime()).toBeLessThan(
+        callRow.started_at.getTime(),
+      );
       expect(await finishedRow(executionId, subForm)).toMatchObject({
         ...closedAt('Sub form'),
         parent_node_execution_id: callRow.id,
       });
       expect(await rowsOf(executionId, subAfter)).toHaveLength(0);
       expect(await rowsOf(executionId, bodyAfter)).toHaveLength(0);
-      expect(await executionStatus(executionId)).toBe('completed');
+      expect(await executionRow(executionId)).toEqual(parent);
       expect((await bodyResult(executionId, bg)).status).toBe('completed');
     }, 60_000);
 
@@ -800,7 +883,9 @@ describe('Background body monitoring (e2e)', () => {
       expect(await waitForTerminal(api, executionId)).toBe('completed');
       expect(await bodyResult(executionId, subBg)).toMatchObject({
         status: 'completed',
-        nodeExecutions: [{ nodeId: subBody.id, status: 'completed' }],
+        nodeExecutions: {
+          data: [{ nodeId: subBody.id, status: 'completed' }],
+        },
       });
     }, 60_000);
   });
