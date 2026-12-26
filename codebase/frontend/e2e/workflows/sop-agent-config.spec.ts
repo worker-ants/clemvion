@@ -357,11 +357,12 @@ async function expectBadgeTooltip(
   text: string,
 ): Promise<Locator> {
   const tooltip = page.getByRole("tooltip");
-  await expect(async () => {
-    await page.mouse.move(0, 0);
-    await badge.hover();
-    await expect(tooltip).toContainText(text, { timeout: 2_000 });
-  }).toPass({ timeout: 15_000 });
+  await expect
+    .poll(async () => {
+      await badge.hover();
+      return (await tooltip.allTextContents()).join("\n");
+    })
+    .toContain(text);
   return tooltip;
 }
 
