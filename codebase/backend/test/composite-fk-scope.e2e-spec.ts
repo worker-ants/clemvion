@@ -8,7 +8,7 @@ import { createDbClient } from './helpers/db';
 /**
  * e2e: 워크스페이스 · 워크플로우 범위 참조(`SCOPED_FKS`)를 DB 의 복합 FK 가 막는다(V134~V147, NERV Task `CLE-T-QTRRE6`. 알림 규칙의
  * 절차집은 V162 · V163, NERV Task `CLE-T-4ZCVS4`. 보강함 처리 기록의 절차집은 V164, NERV Task `CLE-T-QD1FF9`. SOP 시나리오와 시나리오 실행의 절차집은
- * V166, NERV Task `CLE-T-SQXE4V`).
+ * V166, NERV Task `CLE-T-SQXE4V`. 공유 템플릿의 원본 절차집은 V175, NERV Task `CLE-T-KTPH58`).
  * 근거: [데이터 모델 개요 「워크스페이스 범위 참조를 복합 FK 로도 막는다」](CLE-PLAT-DATA#워크스페이스-범위-참조를-복합-fk-로도-막는다)
  *
  * 저장 시점 검사(`assertReferenceInScope` 등)가 첫 방어선이고 이 파일은 그 뒤의 DB 층만 본다. 서비스를 거치지 않는
@@ -141,6 +141,17 @@ const SCOPED_FKS: readonly ScopedFk[] = [
     name: 'fk_sop_approval_request_procedure_book_id',
     onDelete: 'CASCADE',
     row: 'approvalRequest',
+    target: 'procedureBook',
+    addedAfterV134: true,
+  },
+  {
+    child: 'procedure_book_shared_template',
+    column: 'procedure_book_id',
+    parent: 'procedure_book',
+    scope: 'workspace_id',
+    name: 'fk_procedure_book_shared_template_procedure_book_id',
+    onDelete: 'SET NULL',
+    row: 'sharedTemplate',
     target: 'procedureBook',
     addedAfterV134: true,
   },
@@ -340,6 +351,7 @@ function ids(suffix: 'a' | 'b') {
     scenarioRun: id('ce200000'),
     authoringRun: id('ce300000'),
     approvalRequest: id('ce400000'),
+    sharedTemplate: id('ce500000'),
     session: id('c9000000'),
     knowledgeBase: id('ca000000'),
     dataset: id('cb000000'),
@@ -444,6 +456,14 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
         `INSERT INTO sop_inbox_item (trace_event_id, execution_id, procedure_book_id, workspace_id) VALUES ($1, $2, $3, $4)`,
         [w.inboxItem, w.execution, w.procedureBook, w.workspace],
       );
+      // 절차집 하나에 공유 템플릿은 하나다. B 의 절차집에 두면 교차 쓰기가 FK 보다 UNIQUE 에 먼저 걸려서 A 에만 둔다
+      if (w === A) {
+        await db.query(
+          `INSERT INTO procedure_book_shared_template (id, workspace_id, procedure_book_id, name, publish_version, approved_version, definition, services, workflow_labels, uses_knowledge_base, published_by, published_at)
+         VALUES ($1, $2, $3, 'template', 1, 1, '{}', '{}', '{}', false, $4, now())`,
+          [w.sharedTemplate, w.workspace, w.procedureBook, USER],
+        );
+      }
       await db.query(
         `INSERT INTO sop_scenario (id, workspace_id, procedure_book_id, name, definition, created_by, updated_by) VALUES ($1, $2, $3, 'scenario', '{}', $4, $4)`,
         [w.scenario, w.workspace, w.procedureBook, USER],
@@ -748,6 +768,15 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
         'sop_approval_request',
         A.approvalRequest,
       );
+      // 공유 템플릿은 원본 절차집을 지워도 남는다
+      expect(
+        (
+          await db.query(
+            'SELECT workspace_id, procedure_book_id FROM procedure_book_shared_template WHERE id = $1',
+            [A.sharedTemplate],
+          )
+        ).rows,
+      ).toEqual([{ workspace_id: A.workspace, procedure_book_id: null }]);
       expect(cascaded).toEqual(
         Object.fromEntries(
           SCOPED_FKS.filter((fk) => fk.onDelete === 'CASCADE').map((fk) => [
