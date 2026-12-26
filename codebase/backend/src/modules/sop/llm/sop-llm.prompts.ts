@@ -248,6 +248,8 @@ const COMPOSE_TASK: Record<SopComposePurpose, string[]> = {
     'When several requests wait for the customer, write about them in the order the materials list them.',
     'A request with "awaitingConfirm": true has not been submitted yet. The customer sees a confirmation card for it with this message, and it goes ahead only after the customer confirms it on the card. Ask the customer to check the card and confirm there.',
     'For such a request, do not say that it was received or is being processed, or that the store is checking it. If a guide document says the store checks requests, that happens only after the customer confirms.',
+    'A request with "awaitingApproval" was confirmed by the customer and now waits for a staff member to check it. Say that a staff member is checking it. The only thing you can tell about the wait is when it was requested, given in "requestedAt".',
+    'For such a request, do not say that it was approved, finalized, or completed, and do not say when the check will finish.',
   ],
   card_summary: [
     'You write a short summary of the action that the customer is asked to confirm, in one or two sentences.',
@@ -289,9 +291,10 @@ const composeRules = (purpose: SopComposePurpose): string[] => [
  * reply@4: 확인 카드를 기다리는 요청은 아직 접수되지 않았고 고객이 카드에서 확정해야 한다고 쓴다.
  * reply@5 · card_summary@3 · need_text@3: AI 가 만든 값을 재료에 실리는 표시(`aiGenerated`)로 설명한다. 표시가 없는
  * need_text 에서는 그 규칙을 뺀다.
+ * reply@6: 담당자의 승인을 기다리는 요청은 확인을 기다린다고 알리고 요청한 시각만 말한다(`CLE-SOP-APPROVAL` 「고객에게 보이는 것」).
  */
 const COMPOSE_VERSION: Record<SopComposePurpose, number> = {
-  reply: 5,
+  reply: 6,
   card_summary: 3,
   need_text: 3,
 };

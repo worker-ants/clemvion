@@ -5,8 +5,10 @@ import {
   AI_RESUMED_OUTPUT_STATUS,
   buildAiResumedSnapshot,
   buildConversationMetaFromResumeState,
+  crashedTurnPayloadOf,
   isAiResumedWaitingEnvelope,
   readCrashedAiTurn,
+  userMessageSignalApplies,
 } from './ai-conversation-helpers';
 
 describe('aiWaitingInteractionTypeOf', () => {
@@ -30,6 +32,17 @@ describe('aiPersistedInteractionTypeOf', () => {
     [undefined, 'ai_conversation'],
   ])('핸들러 meta 값 %p 의 저장 값은 %s', (meta, expected) => {
     expect(aiPersistedInteractionTypeOf(meta)).toBe(expected);
+  });
+});
+
+describe('userMessageSignalApplies', () => {
+  it.each([
+    ['ai_message', true],
+    ['form_submitted', false],
+    // 담당자의 결정은 고객이 한 말이 아니다.
+    ['sop_approval', false],
+  ] as const)('%s 턴이면 고객 발화 이벤트 %p', (source, expected) => {
+    expect(userMessageSignalApplies(source)).toBe(expected);
   });
 });
 
@@ -143,6 +156,23 @@ describe('buildAiResumedSnapshot', () => {
     expect(snapshot.status).toBe(AI_RESUMED_OUTPUT_STATUS);
     expect(snapshot._resumeState).toBe(base.resumeState);
   });
+
+  it('담당자의 결정은 messages 를 그대로 두고 요청 ID 만 싣는다', () => {
+    const snapshot = buildAiResumedSnapshot({
+      ...base,
+      previous: { output: { result: { messages: [1] } } },
+      interaction: { type: 'approval_decided', approvalRequestId: 'apr-1' },
+    });
+    expect(snapshot.output).toEqual({
+      result: { messages: [1] },
+      interaction: {
+        type: 'approval_decided',
+        data: { approvalRequestId: 'apr-1' },
+        receivedAt: base.receivedAt,
+      },
+    });
+    expect(isAiResumedWaitingEnvelope(snapshot)).toBe(true);
+  });
 });
 
 describe('AI 재개 판정 계약 (생산자 ↔ 판정자)', () => {
@@ -200,7 +230,8 @@ describe('readCrashedAiTurn — 크래시 재구동이 처리 중이던 턴을 �
   const persisted = (
     interaction:
       | { type: 'message_received'; content: string }
-      | { type: 'form_submitted'; data: Record<string, unknown> },
+      | { type: 'form_submitted'; data: Record<string, unknown> }
+      | { type: 'approval_decided'; approvalRequestId: string },
   ): Record<string, unknown> => {
     // 저장소에 남는 재개 스냅샷과 같은 모양: `_resumeState` 는 빼고 체크포인트를 싣는다.
     const { _resumeState: _drop, ...rest } = buildAiResumedSnapshot({
@@ -246,6 +277,20 @@ describe('readCrashedAiTurn — 크래시 재구동이 처리 중이던 턴을 �
     expect(turn?.waitingEnvelope._resumeCheckpoint).toBe(checkpoint);
   });
 
+  it('담당자의 결정 턴: 요청 ID 를 돌려주고 messages 는 그대로 둔다', () => {
+    const turn = readCrashedAiTurn(
+      persisted({ type: 'approval_decided', approvalRequestId: 'apr-1' }),
+    );
+    expect(turn?.interaction).toEqual({
+      type: 'approval_decided',
+      approvalRequestId: 'apr-1',
+    });
+    expect(turn?.waitingEnvelope).toEqual({
+      ...waiting,
+      meta: { ...waiting.meta, durationMs: 0 },
+    });
+  });
+
   it('스냅샷 끝 메시지가 입력과 다르면 messages 를 건드리지 않는다', () => {
     const snap = persisted({ type: 'message_received', content: 'turn-two' });
     const output = snap.output as {
@@ -283,6 +328,18 @@ describe('readCrashedAiTurn — 크래시 재구동이 처리 중이던 턴을 �
       },
     ],
     [
+      '승인 요청 ID 가 문자열 아님',
+      {
+        ...persisted({ type: 'approval_decided', approvalRequestId: 'apr-1' }),
+        output: {
+          interaction: {
+            type: 'approval_decided',
+            data: { approvalRequestId: 1 },
+          },
+        },
+      },
+    ],
+    [
       '모르는 interaction',
       {
         ...persisted({ type: 'message_received', content: 'x' }),
@@ -291,5 +348,24 @@ describe('readCrashedAiTurn — 크래시 재구동이 처리 중이던 턴을 �
     ],
   ])('재료가 없으면 null: %s', (_label, outputData) => {
     expect(readCrashedAiTurn(outputData)).toBeNull();
+  });
+});
+
+describe('crashedTurnPayloadOf — 재생할 턴을 재개 job 의 모양으로', () => {
+  it.each([
+    [
+      { type: 'message_received', content: '안녕' },
+      { type: 'ai_message', message: '안녕' },
+    ],
+    [
+      { type: 'form_submitted', data: { k: 'v' } },
+      { type: 'form_submitted', formData: { k: 'v' } },
+    ],
+    [
+      { type: 'approval_decided', approvalRequestId: 'apr-1' },
+      { type: 'sop_approval', approvalRequestId: 'apr-1' },
+    ],
+  ] as const)('%j', (interaction, payload) => {
+    expect(crashedTurnPayloadOf(interaction)).toEqual(payload);
   });
 });

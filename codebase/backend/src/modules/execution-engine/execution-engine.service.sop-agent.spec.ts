@@ -238,6 +238,39 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       });
     });
 
+    // 근거: CLE-SOP-TURN-RESIL. 고객 메시지가 없는 턴이라 결정을 저장된 요청에서 다시 읽게 요청 ID 만 넘긴다.
+    it('담당자의 결정을 반영하던 턴을 다시 돌릴 때는 요청 ID 로 시작한다', () => {
+      const cp = subject();
+      const warnSpy = jest.spyOn(
+        (service as unknown as { logger: { warn: jest.Mock } }).logger,
+        'warn',
+      );
+
+      const { resumeState, initialAction } = cp.buildRetryReentryState(
+        { id: 'exec-sop-1', workflowId: 'wf-1', startedAt: new Date() },
+        { id: SOP_NODE_ID, type: 'sop_agent', config: {} },
+        cp.contextService.createContext('exec-sop-1', 'wf-1'),
+        {
+          messages: [],
+          turnCount: 2,
+          ...sopCheckpointFields(),
+          approval: { approvalRequestId: 'apr-1' },
+          retriedNodeExecutionId: 'ne-failed',
+        },
+      );
+
+      expect(initialAction).toEqual({
+        type: 'sop_approval',
+        approvalRequestId: 'apr-1',
+      });
+      // 재시도에만 쓰는 값은 이어 갈 상태에 남기지 않는다.
+      expect(resumeState).not.toHaveProperty('approval');
+      expect(resumeState).not.toHaveProperty('retriedNodeExecutionId');
+      expect(warnSpy).not.toHaveBeenCalledWith(
+        expect.stringContaining('no lastUserMessage'),
+      );
+    });
+
     // 근거: CLE-NODE-SOP-EXEC 「턴 맥락」. identity 는 실행 입력의 값을 바꾸지 않고 넘긴다.
     it('검증에 실패한 identity 도 사유까지 그대로 넘기고 principal 은 null 이다', () => {
       const resume = reenter(sopCheckpointFields(), {

@@ -362,6 +362,7 @@ export interface SopApprovalSignalRow {
   nodeId: string;
   workspaceId: string;
   status: SopApprovalStatus;
+  decidedAt: Date | null;
   customerMessage: string | null;
   appliedAt: Date | null;
   result: SopApprovalResult | null;
@@ -375,7 +376,7 @@ export async function readSopApprovalSignal(
   const rows: SopApprovalSignalRow[] = await manager.query(
     `SELECT id AS "approvalRequestId", execution_id AS "executionId",
             node_execution_id AS "nodeExecutionId", node_id AS "nodeId",
-            workspace_id AS "workspaceId", status,
+            workspace_id AS "workspaceId", status, decided_at AS "decidedAt",
             customer_message AS "customerMessage", applied_at AS "appliedAt", result
        FROM sop_approval_request
       WHERE id = $1`,

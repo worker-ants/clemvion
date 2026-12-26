@@ -3773,7 +3773,10 @@ export class AiTurnExecutor {
         ? {
             lastUserMessage:
               truncateForErrorDetails(failedUserMessage) ?? failedUserMessage,
-            lastUserMessageSource: failedUserMessageSource ?? 'ai_message',
+            lastUserMessageSource:
+              failedUserMessageSource === 'form_submitted'
+                ? 'form_submitted'
+                : 'ai_message',
           }
         : {}),
       expiresAt,

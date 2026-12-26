@@ -1,5 +1,9 @@
 import type { NodeRef } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
 import {
+  SOP_APPROVER_ROLES,
+  type SopApprovalWaitConfig,
+} from '../../../modules/sop/runner';
+import {
   SOP_CONNECTION_SERVICES,
   type SopConnectionService,
 } from '../../../modules/sop/sop-connections';
@@ -9,7 +13,14 @@ import {
   type TriggerIdentity,
   type VerifiedPrincipal,
 } from '../../core/trigger-identity';
-import { DEFAULT_RAG_THRESHOLD } from './sop-agent.schema';
+import {
+  APPROVAL_TIMEOUT_HOURS,
+  DEFAULT_APPROVAL_ACTION,
+  DEFAULT_APPROVER_ROLE,
+  DEFAULT_RAG_THRESHOLD,
+  SOP_APPROVAL_ACTIONS,
+  type SopApprovalAction,
+} from './sop-agent.schema';
 
 /** 노드 설정의 한도 기본값([출력 「설정 에코」](CLE-NODE-SOP-OUTPUT#설정-에코)) */
 export const DEFAULT_MAX_TRANSITIONS_PER_TURN = 10;
@@ -37,6 +48,10 @@ export interface SopNodeSettings {
   outOfScopePort: boolean;
   /** 앞 노드가 넘긴 메시지로 바로 시작하기 */
   carryOverMessage: boolean;
+  /** 고객이 확정한 승인 수준 action 을 넘길지 담당자의 결정을 기다릴지 */
+  approvalAction: SopApprovalAction;
+  /** 승인 시한과 결정할 역할. `approvalAction` 이 `wait` 일 때만 쓴다 */
+  approvalWait: SopApprovalWaitConfig;
 }
 
 /** AI 에이전트 멀티턴과 같은 대화 기록 항목 */
@@ -72,7 +87,47 @@ export function readSettings(config: Record<string, unknown>): SopNodeSettings {
     toolTimeoutSec: countOf(config.toolTimeoutSec, DEFAULT_TOOL_TIMEOUT_SEC),
     outOfScopePort: config.outOfScopePort === true,
     carryOverMessage: config.carryOverMessage === true,
+    ...approvalSettingsOf(config),
   };
+}
+
+/**
+ * 승인 처리 설정. 저장된 워크플로우에 값이 없거나 정한 값이 아니면 기본값으로 읽는다. 정한 값이 아닌 `approvalAction` 은
+ * 기다리지 않고 넘기는 쪽이 된다.
+ */
+export function approvalSettingsOf(
+  config: Record<string, unknown>,
+): Pick<SopNodeSettings, 'approvalAction' | 'approvalWait'> {
+  const hours = config.approvalTimeoutHours;
+  return {
+    approvalAction: oneOf(
+      SOP_APPROVAL_ACTIONS,
+      config.approvalAction,
+      DEFAULT_APPROVAL_ACTION,
+    ),
+    approvalWait: {
+      timeoutHours:
+        typeof hours === 'number' &&
+        Number.isInteger(hours) &&
+        hours >= APPROVAL_TIMEOUT_HOURS.min &&
+        hours <= APPROVAL_TIMEOUT_HOURS.max
+          ? hours
+          : APPROVAL_TIMEOUT_HOURS.default,
+      approverRole: oneOf(
+        SOP_APPROVER_ROLES,
+        config.approverRole,
+        DEFAULT_APPROVER_ROLE,
+      ),
+    },
+  };
+}
+
+function oneOf<T extends string>(
+  values: readonly T[],
+  value: unknown,
+  fallback: T,
+): T {
+  return values.find((item) => item === value) ?? fallback;
 }
 
 function workflowsOf(value: unknown): Record<string, string> {

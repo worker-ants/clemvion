@@ -18,6 +18,10 @@ import {
   installTxUpdateBuilders,
   type TxAffected,
 } from './__test-utils__/update-query-builder.mock';
+import {
+  approvedSignal,
+  makeSopApprovalManager,
+} from './__test-utils__/sop-approval-manager';
 
 /**
  * ExecutionEngineService 단위 테스트: 재개 진입점 · durable WAITING 취소 · 재개 claim · 롤백 · 경로 기록.
@@ -133,6 +137,31 @@ describe('ExecutionEngineService', () => {
         nodeExecutionId: 'ne-waiting',
         payload: { message: 'hi' },
       });
+    });
+
+    // 결정 API 와 정리 작업이 부른다. 대기 노드를 다시 찾지 않고 요청에 저장된 노드 실행을 그대로 싣는다.
+    it('publishSopApprovalSignal → 저장된 노드 실행과 요청 ID 만 싣고 대기 노드를 찾지 않는다', async () => {
+      const signal = {
+        approvalRequestId: 'apr-1',
+        executionId: 'exec-1',
+        nodeExecutionId: 'ne-approval',
+      };
+
+      await expect(service.publishSopApprovalSignal(signal)).resolves.toEqual(
+        expect.objectContaining({ queued: true }),
+      );
+      expect(mockBus.publish).toHaveBeenCalledWith({
+        type: 'sop_approval',
+        executionId: 'exec-1',
+        nodeExecutionId: 'ne-approval',
+        payload: { approvalRequestId: 'apr-1' },
+      });
+      expect(mockNodeExecutionRepo.find).not.toHaveBeenCalled();
+
+      mockBus.publish.mockResolvedValueOnce(null);
+      await expect(
+        service.publishSopApprovalSignal(signal),
+      ).resolves.toMatchObject({ queued: false });
     });
 
     it('cancelWaitingExecution → bus.publish({type:"cancel"}) 후 ContinuationPublishResult 반환 (C-1)', async () => {
@@ -872,6 +901,8 @@ describe('ExecutionEngineService', () => {
       expect(execQb.execute).toHaveBeenCalled();
     });
 
+    const GRACE_MS = 3_600_000;
+
     // EIA-RL-07 markWebChatIdleTimeout — 공개 위젯 idle-wait 회수 (§R19).
     // Execution+NodeExecution UPDATE 는 dataSource.transaction 안에서 manager.createQueryBuilder
     // 로 순차 수행(review W1 원자화). tx 콜백을 in-memory 즉시 실행하고 qb 를 순서대로 반환한다.
@@ -903,7 +934,10 @@ describe('ExecutionEngineService', () => {
       installIdleTx({ execution: 0, nodeExecution: 0 });
       const emitSpy = jest.spyOn(idleEmitter(), 'emitExecution');
 
-      const result = await service.markWebChatIdleTimeout('exec-running');
+      const result = await service.markWebChatIdleTimeout(
+        'exec-running',
+        GRACE_MS,
+      );
 
       expect(result).toBe(false);
       expect(emitSpy).not.toHaveBeenCalled();
@@ -920,7 +954,10 @@ describe('ExecutionEngineService', () => {
         .mockResolvedValue(undefined as never);
       const releaseSpy = jest.spyOn(idleEmitter(), 'releaseExecutionRouting');
 
-      const result = await service.markWebChatIdleTimeout('exec-idle');
+      const result = await service.markWebChatIdleTimeout(
+        'exec-idle',
+        GRACE_MS,
+      );
 
       expect(result).toBe(true);
       // Execution UPDATE 의 set 에 WEBCHAT_IDLE_TIMEOUT error.code + WAITING 가드.
@@ -950,6 +987,40 @@ describe('ExecutionEngineService', () => {
       expect(releaseSpy).toHaveBeenCalledWith('exec-idle');
     });
 
+    // 회수 조회와 취소 사이에 승인 요청이 생기거나 결정이 반영될 수 있다. 행을 잠근 뒤 다시 확인한다.
+    it('markWebChatIdleTimeout — 고객 요청 승인이 기다리는 실행이면 되돌리고 false, NodeExecution 과 이벤트를 건드리지 않는다', async () => {
+      const query = jest.fn().mockResolvedValue([{ held: true }]);
+      const { tx, order } = installTxUpdateBuilders(service, {
+        execution: { affected: 1, raw: idleRaw },
+        query,
+      });
+      const cleanupSpy = stubFinalize();
+      const emitSpy = jest.spyOn(idleEmitter(), 'emitExecution');
+      const errorSpy = jest.spyOn(
+        (service as unknown as { logger: { error: jest.Mock } }).logger,
+        'error',
+      );
+
+      await expect(
+        service.markWebChatIdleTimeout('exec-held', GRACE_MS),
+      ).resolves.toBe(false);
+
+      // 회수 조회와 같은 유예로 확인한다.
+      expect(query).toHaveBeenCalledWith(expect.any(String), [
+        'exec-held',
+        GRACE_MS,
+      ]);
+      // 실행 행을 잠근 뒤에 확인한다. 트랜잭션 콜백이 던져야 잠근 UPDATE 가 되돌아간다.
+      expect(order).toEqual(['Execution']);
+      await expect(tx.mock.results[0].value).rejects.toMatchObject({
+        name: 'IdleTimeoutHeldError',
+      });
+      expect(cleanupSpy).not.toHaveBeenCalled();
+      expect(emitSpy).not.toHaveBeenCalled();
+      // 장애가 아니라 정상 경합이다.
+      expect(errorSpy).not.toHaveBeenCalled();
+    });
+
     // review W6/testing — 에러 경로.
     it('markWebChatIdleTimeout — 트랜잭션 throw → false + emit 미발생 (DB 롤백, 다음 tick 재시도)', async () => {
       (
@@ -959,7 +1030,7 @@ describe('ExecutionEngineService', () => {
         .mockRejectedValue(new Error('db down'));
       const emitSpy = jest.spyOn(idleEmitter(), 'emitExecution');
 
-      const result = await service.markWebChatIdleTimeout('exec-err');
+      const result = await service.markWebChatIdleTimeout('exec-err', GRACE_MS);
 
       expect(result).toBe(false);
       expect(emitSpy).not.toHaveBeenCalled();
@@ -973,7 +1044,10 @@ describe('ExecutionEngineService', () => {
         .mockRejectedValue(new Error('ws disconnect') as never);
       const releaseSpy = jest.spyOn(idleEmitter(), 'releaseExecutionRouting');
 
-      const result = await service.markWebChatIdleTimeout('exec-emit-fail');
+      const result = await service.markWebChatIdleTimeout(
+        'exec-emit-fail',
+        GRACE_MS,
+      );
 
       // 커밋 이후 emit 실패는 흡수 — cancel 은 이미 DB 반영이라 true, routing 은 여전히 release.
       expect(result).toBe(true);
@@ -1289,6 +1363,96 @@ describe('ExecutionEngineService', () => {
       await expect(service.claimResumeEntry('exec-1', '')).resolves.toBe(true);
       expect(ds().dataSource.transaction).not.toHaveBeenCalled();
     });
+  });
+
+  // 고객 요청 승인의 결정 신호는 고객 메시지와 같은 전이를 얻고, 같은 트랜잭션에서 요청도 확인한다.
+  describe('claimSopApprovalEntry — 결정 신호의 재개 진입', () => {
+    const segments = () =>
+      (service as unknown as { segmentStartMs: Map<string, number> })
+        .segmentStartMs;
+    const install = (
+      signal: Parameters<typeof makeSopApprovalManager>[0],
+      nodeAffected = 1,
+    ) => {
+      const { query } = makeSopApprovalManager(signal);
+      segments().delete('exec-1');
+      return {
+        query,
+        ...installTxUpdateBuilders(service, {
+          execution: { affected: 1 },
+          nodeExecution: { affected: nodeAffected },
+          query,
+        }),
+      };
+    };
+
+    it('두 행을 얻은 뒤 같은 트랜잭션에서 요청을 확인하고 true', async () => {
+      const { order, query } = install(approvedSignal());
+
+      await expect(
+        service.claimSopApprovalEntry('exec-1', 'ne-1', 'apr-1'),
+      ).resolves.toBe(true);
+
+      expect(order).toEqual(['Execution', 'NodeExecution']);
+      expect(query).toHaveBeenCalledWith(expect.any(String), ['apr-1']);
+      expect(segments().has('exec-1')).toBe(true);
+    });
+
+    it.each([
+      [
+        '같은 신호가 두 번 옴(이미 반영)',
+        approvedSignal({ appliedAt: new Date() }),
+      ],
+      ['아직 결정 전', approvedSignal({ status: 'pending' })],
+      ['닫힌 요청', approvedSignal({ status: 'closed' })],
+      ['다른 노드 실행의 요청', approvedSignal({ nodeExecutionId: 'ne-0' })],
+      ['다른 실행의 요청', approvedSignal({ executionId: 'exec-0' })],
+      ['요청 없음', null],
+    ])(
+      '반영할 결정이 없으면 얻은 전이를 되돌리고 false: %s',
+      async (_label, signal) => {
+        const { tx } = install(signal);
+
+        await expect(
+          service.claimSopApprovalEntry('exec-1', 'ne-1', 'apr-1'),
+        ).resolves.toBe(false);
+
+        // 콜백이 던져야 앞선 두 UPDATE 가 되돌아가고 대기가 그대로 남는다.
+        await expect(tx.mock.results[0].value).rejects.toMatchObject({
+          name: 'ResumeClaimNodeLostError',
+        });
+        expect(segments().has('exec-1')).toBe(false);
+      },
+    );
+
+    it('고객 메시지가 먼저 얻은 대기면 요청을 읽지 않고 false', async () => {
+      const { query } = install(approvedSignal(), 0);
+
+      await expect(
+        service.claimSopApprovalEntry('exec-1', 'ne-1', 'apr-1'),
+      ).resolves.toBe(false);
+      expect(query).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['요청 ID 없음', 'ne-1', ''],
+      ['노드 실행 ID 없음', '', 'apr-1'],
+      ['옛 표시값', '__no_node_exec__', 'apr-1'],
+    ])(
+      '가리키는 대기를 모르면 claim 없이 통과시키지 않는다: %s',
+      async (_label, nodeExecutionId, approvalRequestId) => {
+        const { tx } = install(approvedSignal());
+
+        await expect(
+          service.claimSopApprovalEntry(
+            'exec-1',
+            nodeExecutionId,
+            approvalRequestId,
+          ),
+        ).resolves.toBe(false);
+        expect(tx).not.toHaveBeenCalled();
+      },
+    );
   });
 
   // CLE-EXEC-RECOVERY-REHYDRATE 「rehydration 실패」 — claim 후 rehydration 실패 롤백. markNodeExecutionFailed 가 claim 된

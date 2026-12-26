@@ -3,7 +3,7 @@ import {
   sopCardResponseViolationOf,
   sopConversationPromptsOf,
   sopResumedFormData,
-  sopTurnSkipped,
+  sopTurnWithoutReply,
   withSopConversationPrompts,
 } from './sop-agent-engine';
 import { SOP_TURN_SKIPPED_FIELD } from '../../../nodes/ai/sop-agent/sop-agent-prompts';
@@ -171,10 +171,10 @@ describe('SOP 카드 · 선택지 엔진 helper (CLE-NODE-SOP-CARD 「확인 카
     });
   });
 
-  describe('sopTurnSkipped (CLE-NODE-SOP-CARD 「응답」)', () => {
+  describe('sopTurnWithoutReply (CLE-NODE-SOP-CARD 「응답」)', () => {
     it('SOP 노드가 턴을 돌리지 않았다는 표지를 실었으면 true 다', () => {
       expect(
-        sopTurnSkipped('sop_agent', {
+        sopTurnWithoutReply('sop_agent', {
           status: 'waiting_for_input',
           [SOP_TURN_SKIPPED_FIELD]: true,
         }),
@@ -187,12 +187,12 @@ describe('SOP 카드 · 선택지 엔진 helper (CLE-NODE-SOP-CARD 「확인 카
       ['반환이 객체가 아님', 'waiting'],
       ['반환이 없음', undefined],
     ])('%s 이면 false 다', (_label, result) => {
-      expect(sopTurnSkipped('sop_agent', result)).toBe(false);
+      expect(sopTurnWithoutReply('sop_agent', result)).toBe(false);
     });
 
     it('SOP 노드가 아니면 표지가 있어도 false 다(다른 대화 노드의 응답 이벤트는 그대로 나간다)', () => {
       expect(
-        sopTurnSkipped('ai_agent', { [SOP_TURN_SKIPPED_FIELD]: true }),
+        sopTurnWithoutReply('ai_agent', { [SOP_TURN_SKIPPED_FIELD]: true }),
       ).toBe(false);
     });
   });

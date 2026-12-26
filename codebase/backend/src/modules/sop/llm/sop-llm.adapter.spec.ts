@@ -798,7 +798,7 @@ describe('SopLlmAdapter — 프롬프트', () => {
     expect(replySystem).toMatch(/several values to ask.*all of them/s);
     expect(replySystem).toMatch(/order the materials list them/);
     expect(cardSystem).not.toMatch(/several values to ask/);
-    expect(reply.meta.promptVersion).toBe('sop.compose.reply@5');
+    expect(reply.meta.promptVersion).toBe('sop.compose.reply@6');
   });
 
   it('응답 작성 지시문은 확인 카드를 기다리는 요청을 아직 접수되지 않은 요청으로 안내하게 한다', async () => {
@@ -808,6 +808,22 @@ describe('SopLlmAdapter — 프롬프트', () => {
     const { content } = env.llm.calls[0].params.messages[0];
     expect(content).toMatch(/"awaitingConfirm": true has not been submitted/);
     expect(content).toMatch(/store is checking it/);
+  });
+
+  it('응답 작성 지시문은 담당자의 승인을 기다리는 요청을 끝난 일로 쓰지 않고 요청한 시각만 말하게 한다', async () => {
+    const env = setup();
+    env.llm.replies = [chatResult('답'), chatResult('요약')];
+    await env.adapter.compose(composeRequest, scope());
+    await env.adapter.compose(
+      { ...composeRequest, purpose: 'card_summary' },
+      scope(),
+    );
+    const [reply, card] = env.llm.calls.map(
+      (call) => call.params.messages[0].content,
+    );
+    expect(reply).toMatch(/"awaitingApproval".*staff member.*"requestedAt"/);
+    expect(reply).toMatch(/do not say that it was approved.*when the check/);
+    expect(card).not.toMatch(/awaitingApproval/);
   });
 
   it.each([
@@ -862,7 +878,7 @@ describe('SopLlmAdapter — 프롬프트', () => {
   });
 
   it.each([
-    ['reply', 'sop.compose.reply@5'],
+    ['reply', 'sop.compose.reply@6'],
     ['card_summary', 'sop.compose.card_summary@3'],
     ['need_text', 'sop.compose.need_text@3'],
   ] as const)(

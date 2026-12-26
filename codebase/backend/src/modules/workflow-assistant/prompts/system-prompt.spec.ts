@@ -212,6 +212,15 @@ describe('buildSystemPrompt', () => {
     expect(line).toContain('result.ports');
   });
 
+  it('SOP 에이전트에서 승인이 필요한 action 을 어떻게 할지 정하는 설정을 알린다', () => {
+    const line = buildSystemPrompt(defs as never, emptySnapshot)
+      .split('\n')
+      .find((text) => text.startsWith('- `sop_agent`'));
+    expect(line).toMatch(/`config\.approvalAction`.*`handoff` \(default\)/);
+    expect(line).toMatch(/`config\.approvalTimeoutHours` \(1-72, default 24\)/);
+    expect(line).toContain('`config.approverRole`');
+  });
+
   describe('Active plan context section', () => {
     const activePlan = {
       status: 'active' as const,

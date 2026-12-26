@@ -109,6 +109,7 @@ describe('AiTurnOrchestrator', () => {
     findOne: jest.Mock;
     update: jest.Mock;
   };
+  let approvalNotifier: { notifyCreated: jest.Mock };
 
   beforeEach(() => {
     handlerRegistry = new NodeHandlerRegistry();
@@ -125,12 +126,16 @@ describe('AiTurnOrchestrator', () => {
       update: jest.fn().mockResolvedValue({ affected: 1 }),
     };
 
+    approvalNotifier = {
+      notifyCreated: jest.fn().mockResolvedValue(undefined),
+    };
     orchestrator = new AiTurnOrchestrator(
       handlerRegistry,
       contextService,
       mockEventEmitter as never,
       mockNodeExecutionRepo as never,
       driver,
+      approvalNotifier as never,
     );
   });
 
@@ -1847,7 +1852,7 @@ describe('AiTurnOrchestrator', () => {
       );
     });
 
-    it('준비된 에러 출력 없이 던진 턴 에러는 기록이 없으면 기록 쓰기도 응답 이벤트도 넘기지 않는다', async () => {
+    it('준비된 에러 출력 없이 던진 턴 에러는 기록이 없으면 승인 요청 닫기만 넘기고 응답 이벤트는 보내지 않는다', async () => {
       register({
         processMultiTurnMessage: jest
           .fn()
@@ -1868,7 +1873,8 @@ describe('AiTurnOrchestrator', () => {
       const failedLocks =
         driver.tryLockActiveExecutionAndSaveNodeExec.mock.calls;
       expect(failedLocks.length).toBeGreaterThan(0);
-      for (const c of failedLocks) expect(c).toHaveLength(3);
+      // SOP 노드는 기록 없이 끝나도 남은 승인 요청을 닫는다. 닫는 내용은 sop-approval spec 이 본다.
+      for (const c of failedLocks) expect(c[3]).toEqual(expect.any(Function));
       expect(aiMessageCalls()).toHaveLength(0);
     });
 
@@ -3142,10 +3148,9 @@ describe('AiTurnOrchestrator', () => {
       executionId: string,
       contextKey: string,
       node: Node,
-      message: string,
+      input: { source: string; message: string },
       resumeState: Record<string, unknown>,
       nodeExec: unknown,
-      source?: string,
     ) => Promise<{
       resumeState: Record<string, unknown>;
       ended: boolean;
@@ -3190,7 +3195,7 @@ describe('AiTurnOrchestrator', () => {
     const callTurn = (
       contextKey: string,
       nodeExec: unknown,
-      source?: string,
+      source = 'ai_message',
     ): ReturnType<HandleAiMessageTurn> =>
       (
         orchestrator as unknown as { handleAiMessageTurn: HandleAiMessageTurn }
@@ -3198,10 +3203,9 @@ describe('AiTurnOrchestrator', () => {
         executionId,
         contextKey,
         aiNode as Node,
-        'user message',
+        { source, message: 'user message' },
         { messages: [], turnCount: 0 },
         nodeExec,
-        source,
       );
 
     // 호출부(re-park · 노드 마감)가 저장을 커밋한 뒤 부르는 응답 이벤트까지 돌린다.
@@ -4513,10 +4517,9 @@ describe('AiTurnOrchestrator', () => {
         executionId,
         executionId,
         portNode as Node,
-        'user message',
+        { source: 'ai_message', message: 'user message' },
         { messages: [], turnCount: 0 },
         { id: 'ne-port' },
-        undefined,
       );
 
     it('다음 턴(waiting_for_input)에서 두 캐시의 표지 분리가 유지된다', async () => {

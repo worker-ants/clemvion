@@ -47,7 +47,10 @@ describe('ContinuationExecutionProcessor', () => {
   let engine: jest.Mocked<
     Pick<
       ExecutionEngineService,
-      'applyContinuation' | 'applyCancellation' | 'claimResumeEntry'
+      | 'applyContinuation'
+      | 'applyCancellation'
+      | 'claimResumeEntry'
+      | 'claimSopApprovalEntry'
     >
   >;
   // C-1 후속 ④ — retry_last_turn 재진입은 엔진 delegator 제거 후 RetryTurnService
@@ -59,6 +62,7 @@ describe('ContinuationExecutionProcessor', () => {
       applyContinuation: jest.fn().mockResolvedValue(undefined),
       applyCancellation: jest.fn().mockResolvedValue(undefined),
       claimResumeEntry: jest.fn().mockResolvedValue(true),
+      claimSopApprovalEntry: jest.fn().mockResolvedValue(true),
     };
     const retryMock = {
       applyRetryLastTurn: jest.fn().mockResolvedValue(undefined),
@@ -118,6 +122,7 @@ describe('ContinuationExecutionProcessor', () => {
         button_click: 'resume-entry',
         ai_message: 'resume-entry',
         ai_end_conversation: 'resume-entry',
+        sop_approval: 'resume-entry',
         cancel: 'none',
         retry_last_turn: RETRY_LAST_TURN_DELIVERY_CLAIM,
       });
@@ -228,6 +233,59 @@ describe('ContinuationExecutionProcessor', () => {
         type: 'ai_end_conversation',
       });
     });
+  });
+
+  // 고객 요청 승인의 결정 신호. 정본은 저장된 요청이라 job 은 요청 ID 만 싣는다.
+  describe('sop_approval dispatch', () => {
+    const job = (payload: unknown) =>
+      makeJob({ type: 'sop_approval', payload });
+
+    it('요청을 함께 확인하는 claim 을 얻은 뒤 요청 ID 만 넘긴다', async () => {
+      await processor.process(
+        job({ approvalRequestId: 'apr-1', decision: 'approved' }),
+      );
+
+      expect(engine.claimResumeEntry).not.toHaveBeenCalled();
+      expect(engine.claimSopApprovalEntry).toHaveBeenCalledWith(
+        'exec-1',
+        'ne-1',
+        'apr-1',
+      );
+      expect(engine.applyContinuation).toHaveBeenCalledWith('exec-1', 'ne-1', {
+        type: 'sop_approval',
+        approvalRequestId: 'apr-1',
+      });
+    });
+
+    it('claim 을 얻지 못하면 아무것도 하지 않고 job 을 끝낸다', async () => {
+      engine.claimSopApprovalEntry.mockResolvedValueOnce(false);
+
+      await expect(
+        processor.process(job({ approvalRequestId: 'apr-1' })),
+      ).resolves.toBeUndefined();
+
+      expect(engine.applyContinuation).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['payload 없음', undefined],
+      ['키 없음', {}],
+      ['문자열 아님', { approvalRequestId: 1 }],
+    ])(
+      '요청 ID 를 읽을 수 없으면 빈 ID 로 claim 한다: %s',
+      async (_l, payload) => {
+        engine.claimSopApprovalEntry.mockResolvedValueOnce(false);
+
+        await processor.process(job(payload));
+
+        expect(engine.claimSopApprovalEntry).toHaveBeenCalledWith(
+          'exec-1',
+          'ne-1',
+          '',
+        );
+        expect(engine.applyContinuation).not.toHaveBeenCalled();
+      },
+    );
   });
 
   // ── retry_last_turn dispatch (spec WS §4.2 worker handoff) ───────────────

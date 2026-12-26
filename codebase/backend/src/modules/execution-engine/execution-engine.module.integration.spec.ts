@@ -5,6 +5,9 @@
  * 부팅은 되고 브리지 도구만 경고와 함께 사라진다. 그래서 실제 모듈을 컴파일해 `HandlerDependencies` 에 실행 층과
  * 두 API 클라이언트가 들어가고, AI 에이전트의 provider 조립에 두 브리지가 들어가는지 본다.
  *
+ * 고객 요청 승인의 결정 신호와 알림 배선도 함께 본다. 승인 모듈이 이 모듈을 가져오고 엔진은 승인의 저장과 알림을 써서
+ * 파일이 서로를 부른다. 순서가 어긋나면 부팅할 때 주입할 클래스가 undefined 가 된다.
+ *
  * 외부 연결 없이 컴파일한다. DB 는 가짜 DataSource 로, BullMQ 큐는 연결하지 않는 가짜 클래스로 바꾼다.
  * 컴파일만 하고 `init()` 은 부르지 않아서 lifecycle 훅(워커 · 스케줄러)은 돌지 않는다.
  */
@@ -25,8 +28,18 @@ import { RenderToolProvider } from '../../nodes/ai/ai-agent/tool-providers/rende
 import { Cafe24ApiClient } from '../../nodes/integration/cafe24/cafe24-api.client';
 import { MakeshopApiClient } from '../../nodes/integration/makeshop/makeshop-api.client';
 import { IntegrationOps } from '../../nodes/integration/_ops/integration-ops';
+import { NotificationsService } from '../notifications/notifications.service';
+import { SopApprovalNotifier } from '../sop/approval/sop-approval-notifier';
+import { SopApprovalPortFactory } from '../sop/approval/sop-approval-port';
+import { SopApprovalReconcileService } from '../sop/approval/sop-approval-reconcile.service';
+import { SopApprovalRequestService } from '../sop/approval/sop-approval-request.service';
+import { SopApprovalSignalAdapter } from '../sop/approval/sop-approval-signal.adapter';
+import { SOP_APPROVAL_SIGNAL } from '../sop/approval/sop-approval-signal.port';
+import { SopApprovalModule } from '../sop/approval/sop-approval.module';
 import { SopToolExecutor } from '../sop/tool/sop-tool-executor';
+import { AiTurnOrchestrator } from './ai-turn-orchestrator.service';
 import { ExecutionEngineModule } from './execution-engine.module';
+import { ExecutionEngineService } from './execution-engine.service';
 import {
   externalFreeImports,
   integrationOpsOf,
@@ -49,7 +62,11 @@ describe('ExecutionEngineModule 배선 — AI 에이전트 통합 도구 브리�
   // 어긋났는지 의심한다. 모듈 컴파일이 오래 걸릴 수 있어 타임아웃을 명시한다.
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
-      imports: [...externalFreeImports(), ExecutionEngineModule],
+      imports: [
+        ...externalFreeImports(),
+        ExecutionEngineModule,
+        SopApprovalModule,
+      ],
     }).compile();
     deps = moduleRef
       .get(NodeHandlerDependenciesProvider)
@@ -75,6 +92,28 @@ describe('ExecutionEngineModule 배선 — AI 에이전트 통합 도구 브리�
     expect(executorOps).toBeInstanceOf(IntegrationOps);
     expect(executorOps).toBe(ops);
     expect(deps.integrationOps).toBe(ops);
+  });
+
+  it('승인 결정의 신호는 같은 실행 엔진으로 가고 새 요청의 알림은 한 인스턴스가 보낸다', () => {
+    const get = (token: Parameters<TestingModule['get']>[0]): unknown =>
+      moduleRef.get(token, { strict: false });
+    const signal = get(SOP_APPROVAL_SIGNAL) as SopApprovalSignalAdapter;
+    expect(signal).toBeInstanceOf(SopApprovalSignalAdapter);
+    expect(signal['engine']).toBe(get(ExecutionEngineService));
+
+    const notifier = get(SopApprovalNotifier) as SopApprovalNotifier;
+    expect(notifier).toBeInstanceOf(SopApprovalNotifier);
+    expect(notifier['notifications']).toBeInstanceOf(NotificationsService);
+    const orchestrator = get(AiTurnOrchestrator) as AiTurnOrchestrator;
+    expect(orchestrator['approvalNotifier']).toBe(notifier);
+
+    expect(get(SopApprovalPortFactory)).toBeInstanceOf(SopApprovalPortFactory);
+    expect(get(SopApprovalRequestService)).toBeInstanceOf(
+      SopApprovalRequestService,
+    );
+    expect(get(SopApprovalReconcileService)).toBeInstanceOf(
+      SopApprovalReconcileService,
+    );
   });
 
   it('AI 에이전트 provider 조립에 두 브리지가 들어가고 조립 중 경고가 없다', () => {

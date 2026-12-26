@@ -1,6 +1,7 @@
 import type { TriggerIdentity, VerifiedPrincipal } from './trigger-identity';
 import type { ConversationThread } from '../../shared/conversation-thread/conversation-thread.types';
 import type { ResumeCallStackFrame } from '../../shared/execution-resume/resume-call-stack.types';
+import type { SopTurnInput } from '../../modules/sop/runner/sop-runner.types';
 
 import type {
   ConversationEndReason,
@@ -449,8 +450,18 @@ export interface NodeHandler {
  *
  * 옵션 미전달 시 (구 호출자 / `information_extractor`) handler 는 기존 휴리스틱
  * (`state.pendingFormToolCall` set 여부 + userMessage shape) 로 분기 — 하위 호환.
+ *
+ * `'sop_approval'` 은 사용자 입력이 아니다. SOP 에이전트 노드에만 오고 담당자의 결정이나 시한 만료를 반영하는 턴이다
+ * (CLE-SOP-APPROVAL 「결정 턴」). 이때 `userMessage` 는 승인 요청 ID 이고 결정은 {@link ResumableMessageOptions.approval} 에 있다.
  */
-export type ResumableMessageSource = 'ai_message' | 'form_submitted';
+export type ResumableMessageSource =
+  'ai_message' | 'form_submitted' | 'sop_approval';
+
+/** 결정 턴의 입력. 엔진이 재개 신호의 ID 로 승인 요청 행을 읽어 만든다. */
+export type SopApprovalTurnInput = Omit<
+  Extract<SopTurnInput, { kind: 'approval' }>,
+  'kind'
+>;
 
 /**
  * `processMultiTurnMessage` 의 세 번째 파라미터 타입. `source` 외 필드가 추가될
@@ -462,6 +473,8 @@ export type ResumableMessageSource = 'ai_message' | 'form_submitted';
  */
 export interface ResumableMessageOptions {
   source: ResumableMessageSource;
+  /** `source` 가 `'sop_approval'` 일 때만 있다. */
+  approval?: SopApprovalTurnInput;
   /**
    * resume 턴 LLM 호출과 provider 도구 호출(`ProviderExecCtx.signal`)에 전파할 abort signal
    * (defense-in-depth cancellation).

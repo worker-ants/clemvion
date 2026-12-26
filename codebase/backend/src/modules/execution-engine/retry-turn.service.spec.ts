@@ -16,6 +16,7 @@ import {
 } from './workflow-errors';
 import { PARK_RELEASED } from '../../shared/execution-resume/process-turn-result';
 import { mockGuardedUpdateBuilder } from './__test-utils__/update-query-builder.mock';
+import { makeSopApprovalManager } from './__test-utils__/sop-approval-manager';
 
 // ────────────────────────────────────────────────────────────────────────────
 // C-1 step4 — RetryTurnService 단위 테스트.
@@ -261,6 +262,20 @@ describe('RetryTurnService', () => {
       );
       expect(consumeAndWhereParams[0]).toEqual({
         retryStateKey: '_retryState',
+      });
+    });
+
+    it('새 행의 _retryState 에 실패한 행의 ID 를 붙인다', async () => {
+      const failed = makeFailedNodeExec();
+      installRetryMocks(failed);
+
+      await service.retryLastTurn(EXEC, NE_ID);
+
+      expect(createdEntities[0].inputData).toMatchObject({
+        _retryState: {
+          ...failed.outputData._retryState,
+          retriedNodeExecutionId: NE_ID,
+        },
       });
     });
 
@@ -1358,6 +1373,96 @@ describe('RetryTurnService', () => {
 
         expect(mockDriver.loadAndBuildGraph).not.toHaveBeenCalled();
         expect(retryOptions()).toEqual({ nodeExecutionId: SPAWNED_ID });
+      });
+    });
+
+    // 실패한 행이 끝나면서 닫은 승인 요청은 재시도가 대화를 이어 갈 때만 다시 연다(CLE-SOP-APPROVAL 「저장과 반영」).
+    describe('승인 요청 다시 열기', () => {
+      /** 실행 단위 claim 과 다시 열기가 도는 트랜잭션. claim 의 영향 행 수를 정한다. */
+      function installClaimTx(affected: number) {
+        const manager = {
+          ...makeSopApprovalManager(null),
+          getRepository: jest.fn(() => ({
+            createQueryBuilder: mockGuardedUpdateBuilder({ affected }),
+          })),
+        };
+        const transaction = jest.fn((cb: (m: unknown) => Promise<unknown>) =>
+          cb(manager),
+        );
+        (service as unknown as { dataSource: unknown }).dataSource = {
+          transaction,
+        };
+        return { manager, transaction };
+      }
+      const reopened = (manager: { query: jest.Mock }) =>
+        (manager.query.mock.calls as [string, unknown[]][]).filter(([sql]) =>
+          sql.includes("SET status = 'pending'"),
+        );
+
+      beforeEach(() => {
+        node.type = 'sop_agent';
+        spawnedRow.inputData = {
+          _retryState: {
+            messages: [],
+            turnCount: 1,
+            retriedNodeExecutionId: 'ne-failed',
+          },
+        };
+        (mockDriver.loadAndBuildGraph as jest.Mock).mockResolvedValue({
+          outgoingEdgeMap: new Map(),
+        });
+        (
+          mockAiTurnOrchestrator.processAiResumeTurn as jest.Mock
+        ).mockResolvedValue(PARK_RELEASED);
+      });
+
+      it('실행을 얻은 재시도는 같은 트랜잭션에서 실패한 행의 요청을 새 행으로 옮겨 연다', async () => {
+        const { manager, transaction } = installClaimTx(1);
+
+        await service.applyRetryLastTurn(EXEC, SPAWNED_ID);
+
+        expect(transaction).toHaveBeenCalledTimes(1);
+        expect(manager.getRepository).toHaveBeenCalledTimes(1);
+        expect(reopened(manager).map(([, params]) => params)).toEqual([
+          ['ne-failed', SPAWNED_ID],
+        ]);
+        expect(mockAiTurnOrchestrator.processAiResumeTurn).toHaveBeenCalled();
+      });
+
+      it('실행을 얻지 못한 재시도는 열지 않고 턴도 돌리지 않는다', async () => {
+        const { manager } = installClaimTx(0);
+
+        await service.applyRetryLastTurn(EXEC, SPAWNED_ID);
+
+        expect(manager.query).not.toHaveBeenCalled();
+        expect(
+          mockAiTurnOrchestrator.processAiResumeTurn,
+        ).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        [
+          'SOP 에이전트 노드가 아님',
+          () => {
+            node.type = 'ai_agent';
+          },
+        ],
+        [
+          '실패한 행의 ID 가 없는 옛 재시도',
+          () => {
+            spawnedRow.inputData = {
+              _retryState: { messages: [], turnCount: 1 },
+            };
+          },
+        ],
+      ])('%s: 기존 claim 만 하고 열지 않는다', async (_label, arrange) => {
+        arrange();
+        const { transaction } = installClaimTx(1);
+
+        await service.applyRetryLastTurn(EXEC, SPAWNED_ID);
+
+        expect(transaction).not.toHaveBeenCalled();
+        expect(mockAiTurnOrchestrator.processAiResumeTurn).toHaveBeenCalled();
       });
     });
 

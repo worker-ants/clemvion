@@ -133,6 +133,8 @@ export interface TxUpdateBuildersOptions {
   execution: UpdateQbOptions;
   /** 트랜잭션 안 둘째 UPDATE(NodeExecution). 기본값 `{ affected: 1 }`. */
   nodeExecution?: UpdateQbOptions;
+  /** 트랜잭션 manager 의 `query`(고객 요청 승인의 확인이 쓴다). 기본값은 빈 결과. */
+  query?: jest.Mock;
 }
 
 export interface TxUpdateBuilders {
@@ -185,6 +187,7 @@ export function installTxUpdateBuilders(
   const tx = jest.fn(async (cb: (m: unknown) => Promise<unknown>) => {
     let i = 0;
     return cb({
+      query: options.query ?? jest.fn().mockResolvedValue([]),
       createQueryBuilder: (...args: unknown[]) => {
         managerCqb(...args);
         if (i >= qbs.length) {

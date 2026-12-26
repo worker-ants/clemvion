@@ -20,6 +20,43 @@ describe('stripExternalOnlyFields', () => {
     expect(out.a.b.c.keep).toBe(1);
   });
 
+  it('SOP 문의의 담당자 승인 기록을 빼고 문의의 나머지는 남긴다', () => {
+    const v = {
+      output: {
+        result: {
+          cases: [
+            {
+              caseId: 'case-1',
+              status: 'cancelled',
+              approval: { approvalRequestId: 'ap-1', status: 'rejected' },
+            },
+            { caseId: 'case-2', status: 'done' },
+          ],
+        },
+      },
+    };
+    const out = stripExternalOnlyFields(v, DEEP);
+    expect(out.output.result.cases).toEqual([
+      { caseId: 'case-1', status: 'cancelled' },
+      { caseId: 'case-2', status: 'done' },
+    ]);
+    // 저장 출력과 다음 노드의 입력이 같은 객체를 쓰므로 원본에는 남아야 한다.
+    expect(v.output.result.cases[0]).toHaveProperty('approval');
+  });
+
+  it.each([
+    ['글', '승인함'],
+    ['승인 요청 ID 가 없는 객체', { by: '팀장' }],
+    ['ID 가 문자열이 아닌 객체', { approvalRequestId: 7 }],
+    ['null', null],
+  ])(
+    '워크플로 작성자가 쓴 approval 값(%s)은 그대로 둔다',
+    (_label, approval) => {
+      const v = { output: { approval } };
+      expect(stripExternalOnlyFields(v, DEEP)).toBe(v);
+    },
+  );
+
   it('입력을 변형하지 않는다 — 내부 WS wire 는 full payload 를 유지해야 한다', () => {
     const v = { nested: { llmCalls: ['secret'] } };
     const snapshot = JSON.stringify(v);

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, forwardRef } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { channelForRecipient } from '../../notifications/notification-channel';
@@ -47,6 +47,8 @@ export class SopApprovalNotifier {
 
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
+    // 알림 서비스 파일이 웹소켓 게이트웨이와 실행 엔진을 거쳐 이 파일을 다시 부른다. 클래스를 늦게 읽어야 부팅할 때 undefined 가 되지 않는다.
+    @Inject(forwardRef(() => NotificationsService))
     private readonly notifications: NotificationsService,
     private readonly workspaces: WorkspacesService,
   ) {}

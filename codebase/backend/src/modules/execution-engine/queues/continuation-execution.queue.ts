@@ -125,7 +125,9 @@ export type ContinuationPayload =
   | { type: 'button_click'; buttonId?: string }
   | { type: 'ai_message'; message: string }
   | { type: 'ai_end_conversation' }
-  | { type: 'form_submitted'; formData?: unknown };
+  | { type: 'form_submitted'; formData?: unknown }
+  // SOP 에이전트 노드의 고객 요청 승인이 결정됐다. 결정 내용은 싣지 않고 요청만 가리킨다(CLE-SOP-APPROVAL 「저장과 반영」).
+  | { type: 'sop_approval'; approvalRequestId: string };
 
 /**
  * spec/5-system/6-websocket-protocol.md §4.2 "Continuation Bus 경유 (worker
@@ -155,6 +157,7 @@ export interface ContinuationJob {
     | 'button_click'
     | 'ai_message'
     | 'ai_end_conversation'
+    | 'sop_approval'
     | 'retry_last_turn';
   executionId: string;
   nodeExecutionId: string;

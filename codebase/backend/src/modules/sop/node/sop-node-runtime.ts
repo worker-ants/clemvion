@@ -5,6 +5,7 @@ import { isUuidShaped } from '../../../common/utils/uuid';
 import { Integration } from '../../integrations/entities/integration.entity';
 import { isUnreadableCredentials } from '../../integrations/services/credentials-transformer';
 import { CallableWorkflowQuery } from '../../workflows/callable-workflow.query';
+import { SopApprovalPortFactory } from '../approval/sop-approval-port';
 import { chosenWorkflowId, procedureBookWorkflowLabels } from '../book';
 import type {
   SopLlmCallRecordEvent,
@@ -136,6 +137,7 @@ export class SopNodeRuntime implements SopNodeRuntimePort {
     private readonly llm: SopLlmAdapterFactory,
     private readonly embedding: SopEmbeddingAdapter,
     private readonly workflows: CallableWorkflowQuery,
+    private readonly approvals: SopApprovalPortFactory,
     @Optional() @Inject(SOP_RUN_TURN) runner?: SopRunTurnFn,
   ) {
     this.runner = runner ?? runTurn;
@@ -203,6 +205,8 @@ export class SopNodeRuntime implements SopNodeRuntimePort {
         request.procedureBookId,
       ),
       embedding: this.embedding,
+      // 노드 설정이 넘기기여도 늘 넘긴다. 기다리는 동안 설정이 바뀌어도 이미 만든 요청의 취소와 결정을 처리해야 한다.
+      approvals: this.approvals.forExecution(request.ctx.executionId),
       ...(request.trace ? { trace: request.trace } : {}),
       clock: SYSTEM_CLOCK,
     };

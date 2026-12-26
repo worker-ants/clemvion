@@ -16,6 +16,7 @@ import {
   createInitialSopRunnerState,
   serializeSopRunnerState,
   type SopHandoffResult,
+  type SopTurnApprovals,
   type SopTurnInput,
   type SopTurnOutcome,
   type SopTurnResult,
@@ -53,6 +54,10 @@ import {
   firstTurnInputOf,
   readCarriedMessage,
 } from '../shared/customer-message-carry';
+import {
+  attachEndedApprovals,
+  attachWaitingApprovals,
+} from './sop-agent-approval';
 import { EMPTY_SOP_TOKENS, readSopCheckpoint } from './sop-agent-checkpoint';
 import {
   SopNodeError,
@@ -76,6 +81,7 @@ import { checkSopCardResponse } from './sop-agent-card-response';
 import {
   EMPTY_SOP_PROMPTS,
   SOP_CONFIRMATION_INTERACTION_TYPE,
+  SOP_NO_REPLY_FIELD,
   SOP_TURN_SKIPPED_FIELD,
   hasPendingConfirmation,
   matchChoice,
@@ -96,6 +102,7 @@ import {
   sopNodeConfigOf,
   stringOf,
   workspaceIdOf,
+  type SopChatMessage,
   type SopNodeSettings,
 } from './sop-agent-state';
 import {
@@ -112,6 +119,7 @@ const WAITING_OUTCOMES: ReadonlySet<SopTurnOutcome> = new Set([
   'asking',
   'answered',
   'awaiting_confirm',
+  'awaiting_approval',
   'awaiting_choice',
   'blocked_on_lock',
 ]);
@@ -136,6 +144,9 @@ const PORT_OUTCOMES: Readonly<
  * - 재개 턴: 체크포인트의 runner 상태로 `runTurn` 을 한 번 부르고 턴 결과를 대기나 포트로 옮긴다. 실패는 던져서
  *   엔진의 턴 에러 처리에 넘긴다(정상 결과로 돌려주면 노드 실행이 `completed` 로 끝난다).
  * - 대화 종료: runner 를 부르지 않고 `user_ended` 포트로 끝낸다.
+ * - 결정 턴: 담당자의 결정이나 시한 만료로 재개한 턴이다. 고객이 보낸 글이 없으므로 응답만 대화 기록과 스레드에 남긴다.
+ *
+ * 턴이 만든 승인 요청과 반영 결과도 반환의 내부 필드에 실어 엔진이 같은 트랜잭션에서 저장하게 한다(`sop-agent-approval.ts`).
  *
  * 재개 턴의 runner 이벤트와 포트로 나갈 때의 `node_end` 는 저장 행으로 바꿔 반환의 내부 필드에 싣는다. 엔진이
  * 체크포인트나 마지막 노드 출력과 같은 트랜잭션에 넣는다(`sop-agent-trace.ts`).
@@ -278,6 +289,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       userMessage,
       options?.source,
       shownPrompts.pendingChoices,
+      options?.approval,
     );
     if (
       !input ||
@@ -287,16 +299,22 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       // 형식이 맞지 않는 카드 응답(명령 경계가 먼저 거부한다)이거나 보류 중인 카드가 없는데 온 카드 응답이다.
       // 턴을 돌리지 않고 지금 대기를 그대로 둔다([응답](CLE-NODE-SOP-CARD#응답)). 응답이 없으므로 표지를 달아
       // 엔진이 응답 이벤트 없이 같은 대기만 다시 보내게 한다.
-      return {
-        ...this.waitingOutput(session, {
-          rawConfig,
-          principal,
-          message: lastAssistantText(session.messages),
-          prompts: shownPrompts,
-          resumeState: state,
-        }),
-        [SOP_TURN_SKIPPED_FIELD]: true,
-      };
+      const waiting = this.waitingOutput(session, {
+        rawConfig,
+        principal,
+        message: lastAssistantText(session.messages),
+        prompts: shownPrompts,
+        resumeState: state,
+      });
+      return attachWaitingApprovals(
+        { ...waiting, [SOP_TURN_SKIPPED_FIELD]: true },
+        state,
+        {
+          approvals: undefined,
+          before: checkpoint.state,
+          after: checkpoint.state,
+        },
+      );
     }
 
     const workspaceId = stringOf(state.workspaceId) ?? '';
@@ -311,10 +329,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     const llmCalls: LlmCallRecord[] = [];
     const turnIndex = checkpoint.state.counters.turns + 1;
     const trace = new SopTraceCollector();
-    const userText =
-      input.kind === 'confirmation'
-        ? CONFIRMATION_LABELS[input.decision]
-        : userMessage;
+    const userText = customerTextOf(input, userMessage);
     const failedTurn: SopFailedTurn = {
       state,
       session,
@@ -325,7 +340,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       llmCalls,
       turnIndex,
       userText,
-      input: { message: userMessage, source: options?.source ?? 'ai_message' },
+      input: failedInputOf(userMessage, options?.source),
       startedAt: Date.now(),
     };
     let result: SopTurnResult;
@@ -349,6 +364,10 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
           // 설정과 연결선이 모두 있어야 켠다. 하나라도 없으면 턴 처리가 전처럼 되묻는다. 연결 여부는 엔진이 넘긴 값만 본다.
           ...(settings.outOfScopePort && state.outOfScopePortConnected === true
             ? { outOfScopeAllowed: true }
+            : {}),
+          // 넘기지 않으면 runner 는 고객이 확정한 승인 수준 action 을 전처럼 담당자에게 넘긴다.
+          ...(settings.approvalAction === 'wait'
+            ? { approvalWait: settings.approvalWait }
             : {}),
           connections: check.connections,
           workflows: check.workflows,
@@ -411,15 +430,21 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     }
 
     const next = advanceSession(session, result, llmCalls, turnIndex);
+    // 이미 끝난 요청 건에 온 결정처럼 고객에게 알릴 것이 없는 결정 턴은 응답이 비어 있다. 보이는 글은 직전 응답 그대로다.
+    const silent = input.kind === 'approval' && result.reply.text === '';
+    const message = silent
+      ? lastAssistantText(session.messages)
+      : result.reply.text;
     next.messages = [
       ...session.messages,
-      { role: 'user', content: userText },
+      ...customerEntry(userText),
       // 답하지 않고 넘기는 턴에는 응답 항목이 없다.
-      ...(result.outcome === 'out_of_scope'
+      ...(silent || result.outcome === 'out_of_scope'
         ? []
         : [{ role: 'assistant' as const, content: result.reply.text }]),
     ];
     this.pushThread(state, userText, result.reply.text);
+    const noReply = silent ? { [SOP_NO_REPLY_FIELD]: true } : {};
 
     const scope = traceScopeOf(
       state,
@@ -439,23 +464,41 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
         rawConfig,
         principal,
         endReason,
-        message: result.reply.text,
+        message,
         handoff: result.handoff,
         customerMessage: result.customerMessage,
       });
-      return attachTraceRows(output, trace, scope, this.logger);
+      return attachTraceRows(
+        attachEndedApprovals(
+          { ...output, ...noReply },
+          state,
+          result.approvals,
+        ),
+        trace,
+        scope,
+        this.logger,
+      );
     }
     const waiting = this.waitingOutput(next, {
       rawConfig,
       principal,
-      message: result.reply.text,
+      message,
       prompts: {
         pendingConfirmations: toPendingConfirmations(result.reply.cards),
         pendingChoices: toPendingChoices(result.reply.choices),
       },
       resumeState: state,
     });
-    return attachTraceRows(waiting, trace, scope, this.logger);
+    return attachTraceRows(
+      attachWaitingApprovals({ ...waiting, ...noReply }, state, {
+        approvals: result.approvals,
+        before: checkpoint.state,
+        after: next.checkpoint.state,
+      }),
+      trace,
+      scope,
+      this.logger,
+    );
   }
 
   /**
@@ -532,16 +575,18 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       cases: checkpoint.state.cases,
       turns: checkpoint.state.counters.turns,
     });
-    const output = attachTraceRows(ended, trace, scope, this.logger);
+    const output = attachTraceRows(
+      attachEndedApprovals(ended, state),
+      trace,
+      scope,
+      this.logger,
+    );
     if (!error) return output;
 
     const failed: SopFailedInput | null =
       failedUserMessage === undefined
         ? null
-        : {
-            message: failedUserMessage,
-            source: failedUserMessageSource ?? 'ai_message',
-          };
+        : failedInputOf(failedUserMessage, failedUserMessageSource);
     // 체크포인트를 읽지 못한 재개는 되돌아갈 턴 전 상태가 없다. 다시 돌릴 수 없으므로 싣지 않는다.
     return withErrorBlock(
       output,
@@ -574,11 +619,13 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     );
     next.messages = [
       ...turn.session.messages,
-      { role: 'user', content: turn.userText },
+      ...customerEntry(turn.userText),
       ...(reply !== '' ? [{ role: 'assistant' as const, content: reply }] : []),
     ];
     this.pushThread(turn.state, turn.userText, reply);
-    const output = this.turnErrorOutput(err, turn, next, reply);
+    const output = this.turnErrorOutput(err, turn, next, reply, {
+      approvals: result.approvals,
+    });
     return attachTurnErrorOutput(err, { output, hasReply: reply !== '' });
   }
 
@@ -600,32 +647,34 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       turn.llmCalls,
       turn.turnIndex,
     );
-    next.messages = [
-      ...turn.session.messages,
-      { role: 'user', content: turn.userText },
-    ];
+    next.messages = [...turn.session.messages, ...customerEntry(turn.userText)];
     this.pushThread(turn.state, turn.userText, '');
     const output = this.turnErrorOutput(
       err,
       turn,
       next,
       lastAssistantText(turn.session.messages),
-      { scope: 'runner', kind: err.code },
+      { runnerError: { scope: 'runner', kind: err.code } },
     );
     return attachTurnErrorOutput(err, { output, hasReply: false });
   }
 
   /**
    * 재개 턴 에러의 노드 출력. `error` 포트로 끝난 출력에 `output.error` 를 싣고, 재시도할 수 있으면 턴 전 상태와 그
-   * 턴의 입력을 `_retryState` 로 싣는다. `runnerError` 를 주면 `node_end` 앞에 그 `error` 이벤트를 남긴다.
+   * 턴의 입력을 `_retryState` 로 싣는다. `runnerError` 를 주면 `node_end` 앞에 그 `error` 이벤트를 남긴다. `approvals` 는
+   * 턴이 에러로 끝나기 전에 실행한 승인 action 의 결과다. runner 가 던진 예외에는 없다.
    */
   private turnErrorOutput(
     err: SopNodeError,
     turn: SopFailedTurn,
     next: SopSession,
     message: string,
-    runnerError?: { scope: 'runner'; kind: string },
+    extra: {
+      runnerError?: { scope: 'runner'; kind: string };
+      approvals?: SopTurnApprovals;
+    },
   ): Record<string, unknown> {
+    const { runnerError, approvals } = extra;
     const error = sopErrorBlock(err.code, err.message, err.details);
     const { checkpoint } = next;
     const scope = traceScopeOf(
@@ -661,7 +710,12 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       message,
       handoff: null,
     });
-    const output = attachTraceRows(ended, turn.trace, scope, this.logger);
+    const output = attachTraceRows(
+      attachEndedApprovals(ended, turn.state, approvals),
+      turn.trace,
+      scope,
+      this.logger,
+    );
     return withErrorBlock(output, error, () =>
       buildSopRetryState(
         turn.session.checkpoint,
@@ -697,11 +751,11 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
 
   /**
    * 고객 입력과 응답을 대화 스레드에 쌓는다. 스레드가 없으면(테스트 · 옛 경로) 건너뛴다. 이어받은 첫 턴의 고객 메시지는 앞
-   * 노드가 이미 쌓았으므로 응답만 쌓는다.
+   * 노드가 이미 쌓았으므로 응답만 쌓는다. 결정 턴에는 고객이 보낸 글이 없다.
    */
   private pushThread(
     state: Record<string, unknown>,
-    userText: string,
+    userText: string | null,
     replyText: string,
   ): void {
     const thread = state.conversationThreadRef as
@@ -709,7 +763,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     if (!this.conversationThreadService || !thread) return;
     const holder: ThreadHolder = { conversationThread: thread };
     const node = nodeRefOf(state);
-    if (!isCarriedOverTurn(state)) {
+    if (userText !== null && !isCarriedOverTurn(state)) {
       this.conversationThreadService.appendAiUserMessage(holder, {
         node,
         content: userText,
@@ -835,8 +889,8 @@ interface SopFailedTurn {
   trace: SopTraceCollector;
   llmCalls: LlmCallRecord[];
   turnIndex: number;
-  /** 대화 기록과 스레드에 남길 고객 입력. 확인 카드 응답은 결정 문구다 */
-  userText: string;
+  /** 대화 기록과 스레드에 남길 고객 입력. 확인 카드 응답은 결정 문구이고 결정 턴은 null 이다 */
+  userText: string | null;
   /** 다시 돌릴 때 보낼 입력 원문 */
   input: SopFailedInput;
   startedAt: number;
@@ -875,16 +929,45 @@ function checkFailureError(failure: SopNodeCheckFailure): SopNodeError {
   }
 }
 
+/** 대화 기록과 스레드에 남길 고객 입력. 결정 턴은 고객이 보낸 글이 없어 null 이다. */
+function customerTextOf(
+  input: SopTurnInput,
+  userMessage: string,
+): string | null {
+  if (input.kind === 'approval') return null;
+  return input.kind === 'confirmation'
+    ? CONFIRMATION_LABELS[input.decision]
+    : userMessage;
+}
+
+function customerEntry(userText: string | null): SopChatMessage[] {
+  return userText === null ? [] : [{ role: 'user', content: userText }];
+}
+
+/** 다시 돌릴 때 쓸 입력. 결정 턴의 `userMessage` 는 승인 요청 ID 다. */
+function failedInputOf(
+  userMessage: string,
+  source: ResumableMessageSource = 'ai_message',
+): SopFailedInput {
+  return source === 'sop_approval'
+    ? { approvalRequestId: userMessage }
+    : { message: userMessage, source };
+}
+
 /**
  * 재개 입력을 runner 입력으로 바꾼다([턴 처리](CLE-NODE-SOP-EXEC#턴-처리)). 카드 응답은 `formData` 의 키를 그대로
  * 옮기고 형식이 맞지 않으면 null 이다. 메시지는 직전 대기에 보인 선택지 문구와 정확히 같으면 고르기 응답이다
- * ([선택지](CLE-NODE-SOP-CARD#선택지)).
+ * ([선택지](CLE-NODE-SOP-CARD#선택지)). 결정 턴은 엔진이 승인 요청 행에서 읽은 결정을 그대로 쓰고, 결정이 없으면 null 이다.
  */
 export function toTurnInput(
   userMessage: string,
   source: ResumableMessageOptions['source'] | undefined,
   pendingChoices: readonly SopPendingChoice[] = [],
+  approval?: ResumableMessageOptions['approval'],
 ): SopTurnInput | null {
+  if (source === 'sop_approval') {
+    return approval ? { kind: 'approval', ...approval } : null;
+  }
   if (source !== 'form_submitted') {
     const choice = matchChoice(userMessage, pendingChoices);
     return choice

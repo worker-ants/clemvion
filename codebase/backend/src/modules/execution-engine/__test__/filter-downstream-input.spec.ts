@@ -24,6 +24,7 @@ import { FormInteractionService } from '../form-interaction.service';
 import { ButtonInteractionService } from '../button-interaction.service';
 import { RetryTurnService } from '../retry-turn.service';
 import { ENGINE_DRIVER } from '../engine-driver.interface';
+import { SopApprovalNotifier } from '../../sop/approval/sop-approval-notifier';
 import { ExecutionContextService } from '../context/execution-context.service';
 import { ErrorPolicyHandler } from '../error/error-policy.handler';
 import { ExpressionResolverService } from '../expression/expression-resolver.service';
@@ -175,6 +176,10 @@ describe('Filter 다음 노드가 받는 입력: 현재 동작 실측 (CLE-T-4EV
         ButtonInteractionService,
         RetryTurnService,
         { provide: ENGINE_DRIVER, useExisting: ExecutionEngineService },
+        {
+          provide: SopApprovalNotifier,
+          useValue: { notifyCreated: jest.fn().mockResolvedValue(undefined) },
+        },
         BusinessMetricsService,
         ExecutionEventEmitter,
         GraphTraversalService,

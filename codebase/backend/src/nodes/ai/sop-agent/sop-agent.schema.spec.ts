@@ -139,6 +139,55 @@ describe('SOP 에이전트 설정 스키마 (CLE-NODE-SOP-CONFIG 「설정 필�
     },
   );
 
+  it('승인 처리 셋의 기본값은 넘기기 · 24시간 · 편집자 이상이다 (CLE-SOP-APPROVAL 「노드 설정」)', () => {
+    expect(sopAgentNodeConfigSchema.parse({})).toMatchObject({
+      approvalAction: 'handoff',
+      approvalTimeoutHours: 24,
+      approverRole: 'editor',
+    });
+    for (const approvalTimeoutHours of [1, 72]) {
+      expect(
+        collectSopAgentConfigIssues({
+          approvalAction: 'wait',
+          approvalTimeoutHours,
+          approverRole: 'admin',
+        }),
+      ).toEqual([]);
+    }
+  });
+
+  it.each([
+    ['approvalAction', 'approve'],
+    ['approvalAction', ''],
+    ['approvalAction', '{{ $json.mode }}'],
+    ['approvalTimeoutHours', 0],
+    ['approvalTimeoutHours', 73],
+    ['approvalTimeoutHours', 1.5],
+    ['approvalTimeoutHours', '24'],
+    ['approverRole', 'viewer'],
+    ['approverRole', '{{ $vars.role }}'],
+  ])('%s=%p 는 정한 값이 아니라 거부한다', (field, value) => {
+    const fields = collectSopAgentConfigIssues({ [field]: value }).map(
+      (issue) => issue.field,
+    );
+    expect(new Set(fields)).toEqual(new Set([`config.${field}`]));
+  });
+
+  it('승인 시한과 결정할 역할은 기다릴 때만 화면에 보인다', () => {
+    const uiOf = (field: 'approvalTimeoutHours' | 'approverRole') =>
+      (
+        sopAgentNodeConfigSchema.shape[field].meta() as {
+          ui: { visibleWhen?: unknown };
+        }
+      ).ui;
+    for (const field of ['approvalTimeoutHours', 'approverRole'] as const) {
+      expect(uiOf(field).visibleWhen).toEqual({
+        field: 'approvalAction',
+        equals: 'wait',
+      });
+    }
+  });
+
   it('절차집 버전을 고르는 필드를 두지 않는다 (REQ-SOPNODE-004)', () => {
     const keys = Object.keys(sopAgentNodeConfigSchema.shape);
     expect(keys).toContain('procedureBookId');

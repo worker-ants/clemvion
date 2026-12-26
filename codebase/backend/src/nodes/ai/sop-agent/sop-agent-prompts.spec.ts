@@ -69,6 +69,27 @@ describe('toPendingConfirmations', () => {
   });
 });
 
+describe('승인을 기다리는 카드 (CLE-NODE-SOP-CARD 「확인 카드」)', () => {
+  it('고를 수 있는 결정을 카드에서 그대로 옮기고 없으면 키를 만들지 않는다', () => {
+    const [waiting, plain] = toPendingConfirmations([
+      card({ allowedDecisions: ['cancel'] }),
+      card(),
+    ]);
+    expect(waiting.allowedDecisions).toEqual(['cancel']);
+    expect(plain).not.toHaveProperty('allowedDecisions');
+  });
+
+  it('직전 대기 출력에서 되돌려 읽어도 고를 수 있는 결정이 남는다', () => {
+    const pendingConfirmations = toPendingConfirmations([
+      card({ allowedDecisions: ['cancel'] }),
+    ]);
+    expect(readPendingPrompts({ pendingConfirmations })).toEqual({
+      pendingConfirmations,
+      pendingChoices: [],
+    });
+  });
+});
+
 describe('matchChoice', () => {
   const choices: SopPendingChoice[] = [
     {

@@ -78,8 +78,11 @@ describe('WebChatIdleReaperService [Spec EIA §3.4 EIA-RL-07 / §R19]', () => {
 
     await service.reap();
 
-    expect(engine.markWebChatIdleTimeout).toHaveBeenCalledWith('e1');
-    expect(engine.markWebChatIdleTimeout).toHaveBeenCalledWith('e2');
+    // 취소하는 쪽이 끝난 직후의 승인 요청을 한 번 더 보려면 조회와 같은 대기 시간이 필요하다.
+    const graceMs = tokenService.findIdleWebChatExecutionIds.mock.calls[0][0];
+    expect(graceMs).toEqual(expect.any(Number));
+    expect(engine.markWebChatIdleTimeout).toHaveBeenCalledWith('e1', graceMs);
+    expect(engine.markWebChatIdleTimeout).toHaveBeenCalledWith('e2', graceMs);
     // cancel=true 인 e1 만 revoke, e2 는 skip.
     expect(tokenService.revokeAllForExecution).toHaveBeenCalledTimes(1);
     expect(tokenService.revokeAllForExecution).toHaveBeenCalledWith('e1');

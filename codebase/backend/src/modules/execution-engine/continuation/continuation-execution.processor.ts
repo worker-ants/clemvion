@@ -19,6 +19,8 @@ import {
  *
  * - `resume-entry`: 처리기가 `claimResumeEntry`(waiting_for_input → running 조건부
  *   UPDATE)로 재개 진입을 먼저 얻는다. affected=0 이면 ack-and-discard 한다.
+ *   `sop_approval` 은 같은 전이를 `claimSopApprovalEntry` 로 얻는다. 승인 요청이 반영할
+ *   수 있는 상태인지도 같은 트랜잭션에서 확인한다.
  * - `RETRY_LAST_TURN_DELIVERY_CLAIM`: 대상이 대기 행이 아니라 spawn 된 RUNNING 행이라
  *   위 전이가 성립하지 않는다. `RetryTurnService.applyRetryLastTurn` 이 `_retryState`
  *   키 원자 제거로 배달 claim 을 직접 한다.
@@ -39,9 +41,17 @@ export const CONTINUATION_DELIVERY_CLAIM: Readonly<
   button_click: 'resume-entry',
   ai_message: 'resume-entry',
   ai_end_conversation: 'resume-entry',
+  sop_approval: 'resume-entry',
   cancel: 'none',
   retry_last_turn: RETRY_LAST_TURN_DELIVERY_CLAIM,
 });
+
+/** `sop_approval` job 이 가리키는 요청. 모양이 다르면 빈 문자열이고 재개 진입에서 버려진다. */
+function approvalRequestIdOf(payload: unknown): string {
+  const id = (payload as { approvalRequestId?: unknown } | undefined)
+    ?.approvalRequestId;
+  return typeof id === 'string' ? id : '';
+}
 
 /**
  * Phase 2 — Durable Continuation Worker.
@@ -123,10 +133,14 @@ export class ContinuationExecutionProcessor extends WorkerHost {
     // 적었다. 그 검증은 read-then-branch 라 check-then-act 창이 있었고 ai-review 5차
     // 라운드가 CRITICAL 로 지적했다.)
     if (CONTINUATION_DELIVERY_CLAIM[type] === 'resume-entry') {
-      const claimed = await this.engine.claimResumeEntry(
-        executionId,
-        nodeExecutionId,
-      );
+      const claimed =
+        type === 'sop_approval'
+          ? await this.engine.claimSopApprovalEntry(
+              executionId,
+              nodeExecutionId,
+              approvalRequestIdOf(payload),
+            )
+          : await this.engine.claimResumeEntry(executionId, nodeExecutionId);
       if (!claimed) {
         this.logger.debug(
           `[${type}] ack-and-discard — nodeExec=${nodeExecutionId} claim 실패(이미 claim/terminal). (정상 race)`,
@@ -172,6 +186,12 @@ export class ContinuationExecutionProcessor extends WorkerHost {
       case 'ai_end_conversation':
         await this.engine.applyContinuation(executionId, nodeExecutionId, {
           type: 'ai_end_conversation',
+        });
+        break;
+      case 'sop_approval':
+        await this.engine.applyContinuation(executionId, nodeExecutionId, {
+          type: 'sop_approval',
+          approvalRequestId: approvalRequestIdOf(payload),
         });
         break;
       case 'retry_last_turn': {

@@ -88,7 +88,7 @@ export class WebChatIdleReaperService
       const results = await processInBatches(
         executionIds,
         REAP_CONCURRENCY,
-        (id) => this.reapOne(id),
+        (id) => this.reapOne(id, graceMs),
       );
       results.forEach((r, idx) => {
         if (r.status === 'fulfilled') {
@@ -117,9 +117,14 @@ export class WebChatIdleReaperService
    * cancel 이 no-op(재개로 이미 RUNNING/terminal)이면 revoke 를 건너뛴다(이미 처리된 것).
    * @returns 실제 cancel 전이가 일어났으면 true.
    */
-  private async reapOne(executionId: string): Promise<boolean> {
-    const cancelled =
-      await this.executionEngineService.markWebChatIdleTimeout(executionId);
+  private async reapOne(
+    executionId: string,
+    graceMs: number,
+  ): Promise<boolean> {
+    const cancelled = await this.executionEngineService.markWebChatIdleTimeout(
+      executionId,
+      graceMs,
+    );
     if (cancelled) {
       // soft-terminal — 토큰 일괄 revoke(EIA-RL-06 재사용, idempotent).
       await this.tokenService.revokeAllForExecution(executionId);

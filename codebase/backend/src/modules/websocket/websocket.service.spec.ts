@@ -1187,6 +1187,71 @@ describe('WebsocketService', () => {
       expect(wireOut).toHaveProperty('someUnknownInternalField');
     });
 
+    it('SOP 문의의 담당자 승인 기록은 편집기에만 보내고 고객이 받는 이벤트에서는 뺀다', async () => {
+      const eventP = nextFanoutEvent(service);
+      await service.emitNodeEvent(
+        'exec-sop-approval',
+        'n-sop',
+        NodeEventType.NODE_COMPLETED,
+        {
+          nodeType: 'sop_agent',
+          status: 'completed',
+          output: {
+            config: {},
+            output: {
+              result: {
+                cases: [
+                  {
+                    caseId: 'case-1',
+                    status: 'cancelled',
+                    approval: {
+                      approvalRequestId: 'ap-1',
+                      status: 'rejected',
+                      decidedAt: '2026-12-27T00:00:00.000Z',
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      );
+      const payload = (await eventP).payload;
+      expect(payload.output).toEqual({
+        config: {},
+        output: {
+          result: { cases: [{ caseId: 'case-1', status: 'cancelled' }] },
+        },
+      });
+
+      const wire = gateway.broadcastToChannel.mock.calls[0][2] as {
+        output: { output: { result: { cases: { approval?: unknown }[] } } };
+      };
+      expect(wire.output.output.result.cases[0].approval).toMatchObject({
+        approvalRequestId: 'ap-1',
+      });
+    });
+
+    it('승인을 기다리는 카드의 allowedDecisions 는 고객이 받는 대기 이벤트에 남는다', async () => {
+      const eventP = nextFanoutEvent(service);
+      const conversationConfig = {
+        pendingConfirmations: [
+          {
+            caseId: 'case-1',
+            actionId: 'act-1',
+            version: 3,
+            allowedDecisions: ['cancel'],
+          },
+        ],
+      };
+      await service.emitExecutionEvent(
+        'exec-sop-approval-waiting',
+        ExecutionEventType.EXECUTION_WAITING_FOR_INPUT,
+        { nodeOutput: { conversationConfig } },
+      );
+      expect((await eventP).payload.nodeOutput).toEqual({ conversationConfig });
+    });
+
     /**
      * **`.failed` 도 같은 문을 지난다** (`11_34_04` testing INFO 2).
      *

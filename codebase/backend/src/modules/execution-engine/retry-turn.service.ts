@@ -19,7 +19,11 @@ import {
 import { Node } from '../nodes/entities/node.entity';
 import { ExecutionContext } from '../../nodes/core/node-handler.interface';
 import { ExecutionContextService } from './context/execution-context.service';
-import type { RetryState } from './utils/resume-state.schema';
+import { reopenSopApprovalsForRetry } from '../sop/approval/sop-approval-request.store';
+import {
+  RETRIED_NODE_EXECUTION_KEY,
+  type RetryState,
+} from './utils/resume-state.schema';
 import {
   SOP_AGENT_NODE_TYPE,
   outOfScopePortFields,
@@ -299,7 +303,12 @@ export class RetryTurnService {
     // 6. ATOMIC CONSUME + SPAWN — 동일 트랜잭션. `_retryState` 키를 JSONB `-`
     //    연산으로 제거(소비)하되 affected=1 인 writer 만 새 row 를 spawn 한다.
     //    동시 retry 의 두 번째 호출은 affected=0 → RETRY_STATE_NOT_FOUND.
-    const seededInput = { [RETRY_STATE_KEY]: retryState };
+    const seededInput = {
+      [RETRY_STATE_KEY]: {
+        ...retryState,
+        [RETRIED_NODE_EXECUTION_KEY]: nodeExecutionId,
+      },
+    };
     let spawned: NodeExecution | null = null;
     await this.dataSource.transaction(async (manager) => {
       const consume = await manager
@@ -444,7 +453,11 @@ export class RetryTurnService {
     const retryState = await this.claimAndSyncRetryState(spawnedRow);
     if (!retryState) return;
 
-    const admitted = await this.admitReentry(executionId, spawnedRow);
+    const admitted = await this.admitReentry(
+      executionId,
+      spawnedRow,
+      retryState[RETRIED_NODE_EXECUTION_KEY],
+    );
     if (!admitted) return;
     const { execution, node, callPath } = admitted;
     // 이 재시도가 만든 호출 노드 행. 도중에 예외가 나도 catch 가 닫을 수 있게 만들 때마다 넣는다.
@@ -530,6 +543,7 @@ export class RetryTurnService {
   private async admitReentry(
     executionId: string,
     spawnedRow: NodeExecution,
+    retriedNodeExecutionId: string | undefined,
   ): Promise<AdmittedReentry | null> {
     let node: Node | null = null;
     try {
@@ -598,7 +612,13 @@ export class RetryTurnService {
       const claimed = await this.admissionStep(
         executionId,
         'execution could not be claimed',
-        () => this.claimFailedExecution(executionId),
+        () =>
+          foundNode.type === SOP_AGENT_NODE_TYPE && retriedNodeExecutionId
+            ? this.claimAndReopenApprovals(executionId, {
+                fromNodeExecutionId: retriedNodeExecutionId,
+                toNodeExecutionId: spawnedRow.id,
+              })
+            : this.claimFailedExecution(executionId),
       );
       if (!claimed) {
         throw new ReentryRejectedError(
@@ -855,8 +875,11 @@ export class RetryTurnService {
    * 상태를 바꾸면 표시가 풀린다. 이긴 쪽이 턴 도중 죽으면 표시가 남아 형제 재시도가
    * 거절된다. 그 창은 `_retryState` 의 60분 TTL 안이다.
    */
-  private async claimFailedExecution(executionId: string): Promise<boolean> {
-    const result = await this.executionRepository
+  private async claimFailedExecution(
+    executionId: string,
+    executions: Repository<Execution> = this.executionRepository,
+  ): Promise<boolean> {
+    const result = await executions
       .createQueryBuilder()
       .update(Execution)
       .set({ finishedAt: null, error: null, durationMs: null })
@@ -865,6 +888,25 @@ export class RetryTurnService {
       .andWhere('finished_at IS NOT NULL')
       .execute();
     return (result.affected ?? 0) === 1;
+  }
+
+  /**
+   * SOP 에이전트 노드의 실행 단위 claim. 실패한 행이 끝나면서 닫은 승인 요청을 같은 트랜잭션에서 새 행으로 다시 연다
+   * (CLE-SOP-APPROVAL 「저장과 반영」). claim 을 얻지 못한 재시도는 열지 않는다. 열어 두면 이어 갈 대화가 없는 요청에
+   * 담당자가 결정하게 된다.
+   */
+  private async claimAndReopenApprovals(
+    executionId: string,
+    rows: { fromNodeExecutionId: string; toNodeExecutionId: string },
+  ): Promise<boolean> {
+    return this.dataSource.transaction(async (manager) => {
+      const executions = manager.getRepository(Execution);
+      if (!(await this.claimFailedExecution(executionId, executions))) {
+        return false;
+      }
+      await reopenSopApprovalsForRetry(manager, rows);
+      return true;
+    });
   }
 
   /**

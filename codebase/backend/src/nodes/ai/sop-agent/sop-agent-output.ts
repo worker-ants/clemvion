@@ -1,6 +1,8 @@
 import type { SopAgentEndReason } from '@workflow/ai-end-reason';
 import type {
   SopActionRecord,
+  SopApprovalResult,
+  SopApprovalStatus,
   SopCase,
   SopHandoffResult,
   SopTurnResult,
@@ -24,6 +26,7 @@ import {
   DEFAULT_MAX_TRANSITIONS_PER_TURN,
   DEFAULT_MAX_TURNS,
   DEFAULT_TOOL_TIMEOUT_SEC,
+  approvalSettingsOf,
   countOf,
   finite,
   ratioOf,
@@ -48,6 +51,19 @@ interface SopCaseOutput {
   status: string;
   actions: SopActionOutput[];
   values: Record<string, { value: unknown; source: string }>;
+  /** 승인 요청을 만든 요청 건에만 있다. 고객에게 가는 이벤트에는 싣지 않는다 */
+  approval?: SopCaseApprovalOutput;
+}
+
+/**
+ * `output.result.cases[].approval`. 고객이 취소한 요청 건과 담당자가 거절한 요청 건을 이 값으로 가른다
+ * (CLE-SOP-APPROVAL 「넘김과 노드 출력」).
+ */
+export interface SopCaseApprovalOutput {
+  approvalRequestId: string;
+  status: SopApprovalStatus;
+  decidedAt: string | null;
+  result?: SopApprovalResult;
 }
 
 /** `output.result.handoff` */
@@ -225,6 +241,18 @@ function caseOutput(
       actionOutput(record, nodeExecutionId),
     ),
     values: rawValues(item.values),
+    ...(item.approval ? { approval: approvalOutput(item.approval) } : {}),
+  };
+}
+
+function approvalOutput(
+  approval: NonNullable<SopCase['approval']>,
+): SopCaseApprovalOutput {
+  return {
+    approvalRequestId: approval.approvalRequestId,
+    status: approval.status,
+    decidedAt: approval.decidedAt,
+    ...(approval.result ? { result: approval.result } : {}),
   };
 }
 
@@ -303,7 +331,8 @@ export function buildMeta(
 
 /**
  * 설정 에코. `context.rawConfig` 에서 정한 키만 나열하고 한도 셋과 점수 하한은 기본값을 채운다. 대화 넘기기 둘은 참 · 거짓으로 적혀
- * 있을 때만 싣는다. `workflows` 는 설정하지 않았어도 저장한 값 그대로 싣는다.
+ * 있을 때만 싣는다. 승인 처리 셋은 적혀 있을 때만 싣고 정한 값이 아니면 실제로 쓰는 기본값을 싣는다. `workflows` 는 설정하지
+ * 않았어도 저장한 값 그대로 싣는다.
  */
 export function buildConfigEcho(
   raw: Record<string, unknown>,
@@ -334,6 +363,14 @@ export function buildConfigEcho(
   echo.ragThreshold = ratioOf(raw.ragThreshold, DEFAULT_RAG_THRESHOLD);
   for (const key of ['outOfScopePort', 'carryOverMessage']) {
     if (typeof raw[key] === 'boolean') echo[key] = raw[key];
+  }
+  const { approvalAction, approvalWait } = approvalSettingsOf(raw);
+  for (const [key, value] of [
+    ['approvalAction', approvalAction],
+    ['approvalTimeoutHours', approvalWait.timeoutHours],
+    ['approverRole', approvalWait.approverRole],
+  ] as const) {
+    if (raw[key] !== undefined && raw[key] !== null) echo[key] = value;
   }
   return echo;
 }
