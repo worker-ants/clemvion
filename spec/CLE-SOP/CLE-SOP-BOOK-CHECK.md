@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK"
 title: "절차집 — 승인 검증"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "f6f5fafd242152bffd971f40ad1f9e9ce632876ad9b7840e8b715d739b15e743"
+content_hash: "caadea115348c125e43484991417ed2aed612be96331ddf284ddcb798cfd9442"
 read_as: "approved_fallback"
 task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "e9076b92c74eb76b3ea2441d83a5d1ae8a4e1235f0268480ec544d92ecd1b12d"
-etag: "sha256-90c12f912399fab3b7efecb01af493ae76d81be08ac2a834ff899b864d6802d2"
+mirror_sha256: "d3d28810705984c5b1f2944000827740c1d68dbb05b0d484a436f7e2cb5d19ab"
+etag: "sha256-102f4cebeb0ff8cd58c538a973a03ff8ed911a82766b0b63784d039ad5ce5b6f"
 ---
 ## 개요
 
@@ -232,7 +232,7 @@ HTTP 바인딩으로 붙이는 조회 API 는 `GET` 이어야 한다. `POST` 로
 - `scopeType` 은 OAuth 권한 범위의 분류다. 같은 읽기 권한 안에도 상태를 바꾸는 호출이 있어 부수효과의 기준이 되지 못한다.
 - 기각: 메타데이터 `scopeType` 으로 판정하는 안. 위 이유로 받지 않는다.
 - 기각: HTTP 읽기 계약의 `GET` 아닌 메서드를 경고로 두는 안. 이 문서의 앞 초안이 그렇게 적었다. 위 둘째 이유로 받지 않는다.
-- 2026-12-26: MCP 읽기 계약은 이 결정의 예외다. 아래 「MCP 읽기 계약은 경고로 둔다」에 까닭을 적었다.
+- 2026-12-26: MCP 와 워크플로우의 읽기 계약은 이 결정의 예외다. 아래 「MCP 읽기 계약은 경고로 둔다」에 까닭을 적었다.
 
 ### MCP 읽기 계약은 경고로 둔다
 
@@ -284,6 +284,7 @@ HTTP 바인딩으로 붙이는 조회 API 는 `GET` 이어야 한다. `POST` 로
 - 클라이언트가 다시 보낸 요청은 도구 실행기의 호출 기록에 남지 않는다. 고객이 한 번 확인한 쓰기가 실행기가 모르는 사이 여러 번 나갈 수 있다.
 - 계약 `type` 만 보지 않고 operation 의 `effect` 도 본다. 읽기 계약을 쓰기 operation 에 묶어도 나가는 요청은 쓰기다.
 - 이력: 2026-12-03 에는 Cafe24 바인딩도 읽기 계약에만 썼다. 재전송 끄기 옵션이 2단계였고 1단계 쓰기 계약은 HTTP 바인딩으로 적었다. 2026-12-04 첫 적용 대상을 Cafe24 쇼핑몰로 바꾸면서 옵션을 1단계로 당기고 Cafe24 쓰기 계약을 열었다([Cafe24 쓰기 계약](CLE-SOP-TOOL-SERVICE.md#cafe24-쓰기-계약)). 템플릿의 취소 · 반품 · 교환 요청이 Cafe24 쓰기 계약이다([템플릿](CLE-SOP-BOOK.md#템플릿)).
+- 이 제한은 MakeShop 바인딩에만 건다. 워크플로우 바인딩이 부른 워크플로우 안의 MakeShop 노드에는 걸리지 않는다. 받아들인 까닭은 [자식 실행 안의 쓰기는 워크플로우 작성자가 맡는다](CLE-SOP-TOOL-SERVICE-WF.md#자식-실행-안의-쓰기는-워크플로우-작성자가-맡는다)에 있다.
 - 기각: 경고로 두고 승인을 받는 안. 다시 보내기를 끌 수 없는 동안에는 경고를 본 운영자도 막을 방법이 없다.
 
 ### 배열 · 객체 입력은 잎 값만 검사한다

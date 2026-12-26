@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-WF"
 title: "SOP 에이전트 노드 — 워크플로우"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "da4c63f6d28e2074ad9bdc91505466f4093f25af9630a208d02b40c6005f6d37"
+content_hash: "065b589f10ded8127c94ab8950c77bd3830d7a6239eaa3f8a4adb138255fcf68"
 read_as: "approved_fallback"
 task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "80df27681848a25af8436ff2085e7aaf1fa3a0111098494287a62ab0d4f56fb0"
-etag: "sha256-abd8cf55d86dac56fe49ad162db7aad072a37a04518f3c402e34e61610d6049a"
+mirror_sha256: "67b14ecac56679c8610e18622b7143ef1e31d843155efc96dee4abfcbfb41dc8"
+etag: "sha256-5ab11fea6a58561a265c86807c1950d10d71a2289ea849b0ea4c2033fd077e11"
 ---
 ## 개요
 
@@ -84,7 +84,8 @@ etag: "sha256-abd8cf55d86dac56fe49ad162db7aad072a37a04518f3c402e34e61610d6049a"
 - `codebase/backend/src/modules/sop/node/sop-node-runtime.ts` 실행할 때의 확인
 - `codebase/backend/src/nodes/ai/sop-agent/sop-agent-graph-warnings.ts` 그래프 경고 판정
 - `codebase/backend/src/modules/workflows/sop-agent-graph-warning-facts.ts` 워크플로우 · 파라미터 · 입력 대기 노드 읽기
-- `codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx` 설정 화면
+- `codebase/backend/src/modules/workflows/callable-workflow.query.ts` 고른 워크플로우가 이 워크스페이스에 있는지 읽기
+- `codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-workflows.tsx` 설정 화면의 「워크플로우」 묶음
 
 ## Rationale
 

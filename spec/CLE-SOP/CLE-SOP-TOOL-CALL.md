@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-CALL"
 title: "SOP 도구 실행기 — 외부 호출 · 중복 실행 방지"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "a0ba80c8a7dbbc9eb1cbd719108aa18238dc4f5c0afda9f4ccd550154453b066"
+content_hash: "bac621173e18e11126d4ad2f7bbd2e6e9bccce9e7a5249807ecfe4fcb00369ae"
 read_as: "approved_fallback"
 task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "08600674e25d34857a8fca64a2cc97ce4a18b9fc24168ae18ebe297d553e6ac6"
-etag: "sha256-5b31efa370d1e67986bb9c7b4e720380631fd189f455151ac5917839fa87a921"
+mirror_sha256: "95401dca263d707408810220227038b8f8a7ed66009d4b7e3549c6e04e48c917"
+etag: "sha256-0ddf484520eda1d2d2a37c3c5dffcec3a2f539cb9f8dcfaf31f28406c0bda536"
 ---
 ## 개요
 
@@ -259,6 +259,7 @@ runner 는 도구 호출 시한(노드 설정, 기본 30초)으로 실행기 입
 - 재전송 끄기 옵션을 켜지 않은 Cafe24 · MakeShop 클라이언트는 429 에 쓰기도 다시 보낸다. 1단계에서 실행 층 `run` 에 그 옵션을 더하고 실행기는 Cafe24 쓰기를 그 옵션으로 보낸다([Cafe24 쓰기 계약](CLE-SOP-TOOL-SERVICE.md#cafe24-쓰기-계약)). 그래서 Cafe24 에는 429 재전송 예외가 남지 않는다. 401 에 토큰을 갱신하고 한 번 다시 보내는 것은 예외로 남는다. 상대가 인증 단계에서 거절해 요청을 처리하지 않았기 때문이다([다시 보내기](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#다시-보내기)).
 - MakeShop 은 그 옵션의 대상이 아니다. 그래서 1단계에서는 MakeShop 쓰기 계약을 막는다([1단계 범위](CLE-SOP-TOOL-SERVICE.md#1단계-범위)).
 - 처음 정할 때(2026-12-03)는 그 옵션이 2단계 작업이어서 두 서비스의 쓰기 계약을 모두 막았다. 1단계 첫 대상이 Cafe24 쇼핑몰로 바뀌면서(2026-12-04) 옵션을 1단계로 당겼다([첫 적용 대상](CLE-SOP.md#첫-적용-대상은-cafe24-쇼핑몰-cs-다)).
+- 2026-12-26: 워크플로우 바인딩이 부른 자식 실행 안에는 이 원칙을 적용하지 않는다([근거](CLE-SOP-TOOL-SERVICE-WF.md#자식-실행-안의-쓰기는-워크플로우-작성자가-맡는다)).
 - 기각: 읽기 계약만 실행기가 한 번 다시 보내는 안. runner 재시도와 겹치고 시한 안의 남은 시간을 실행기가 따로 계산해야 한다.
 
 ### 중복 실행 방지를 하위 문서로 나눴다

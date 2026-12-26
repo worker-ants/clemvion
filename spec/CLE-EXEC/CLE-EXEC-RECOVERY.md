@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY"
 title: "장애 복구와 안전 종료"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "a0c5a6c607fe3ad9385eb353dd115ae212723456c1620b190d72d20d0d1f1fe7"
+content_hash: "f74d04a8ac7217dc36680a9829ca8279226aeb95bee41eb23110f1ed217cc5f6"
 read_as: "approved_fallback"
 task: "CLE-T-H04HYM"
 source_paths: ["spec/5-system/4-execution-engine.md", "spec/data-flow/3-execution.md"]
-mirror_sha256: "47bac7b937dc974ee288ff17ab622e70ba724d7fb3387ef67d255c3b967ec594"
-etag: "sha256-575c50754ecbda02052015a3a6c347e921199507f10945a8dc3fb0767f533658"
+mirror_sha256: "07f67903d7fe39c8b86819aadd29dcb67aa982234ce17fcac5bd420e2bae3451"
+etag: "sha256-dac59bffc70b6aec3c3c48181a2d3a3c6558679c9c5c01397de2c1ac0b88599e"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§7.1–§7.5, §11, Rationale), `spec/data-flow/3-execution.md` (§3.3, Rationale) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -51,7 +51,7 @@ etag: "sha256-575c50754ecbda02052015a3a6c347e921199507f10945a8dc3fb0767f533658"
 | --- | --- | --- | --- | --- |
 | 운영 중 워커 크래시 | stalled 재배달 | stall 된 세그먼트 작업의 실행(아직 `running`) | 같은 jobId 로 1회 재배달 → case B 재구동 | 재배달 소진: `failed` + `WORKER_HEARTBEAT_TIMEOUT` |
 | 전체 재시작, Redis 비영속, 작업 유실 | 부팅 복구 스캔 | `running` 이고 `started_at` 이 30분보다 오래된 실행. 부른 쪽이 기다리던 자식 실행은 뺀다 | row 단위 원자 re-claim → case B 재구동 | 재구동 불가: `RESUME_CHECKPOINT_MISSING` |
-| 작업을 잃은 대기 중 실행 | 같은 부팅 복구 스캔 | `pending` 이고 `queued_at` 이 큐 대기 한도(5분)보다 오래된 실행 | `cancelled` + `EXECUTION_QUEUE_WAIT_TIMEOUT` | 없음 |
+| 작업을 잃은 대기 중 실행 | 같은 부팅 복구 스캔 | `pending` 이고 `queued_at` 이 큐 대기 한도(5분)보다 오래된 실행. 부른 쪽이 기다리던 자식 실행은 뺀다 | `cancelled` + `EXECUTION_QUEUE_WAIT_TIMEOUT` | 없음 |
 | 부른 쪽을 잃은 자식 실행 | 서버가 뜰 때 한 번, 5분 뒤 한 번 더 | 부른 쪽이 기다리던 실행(`caller_node_execution_id` 있음)이고 `pending` · `running` 이며 `started_at` 이 5분보다 오래된 실행 | 다시 돌리지 않고 닫는다. `running` 은 `failed`, `pending` 은 `cancelled`, 코드는 둘 다 `CALLER_LOST`([버려진 자식 실행](CLE-EXEC-AWAIT.md#버려진-자식-실행)) | 없음 |
 | 종결된 실행 아래 남은 노드 실행 행 | 같은 부팅 복구 스캔 | 실행이 종결(`completed` · `failed` · `cancelled`)됐고 `running` 이며 `started_at` 이 30분보다 오래된 노드 실행 행. Background 본문 행과 깊이 한도 안에서 최상위 행에 닿지 못한 행은 뺀다 | 노드 실행 행만 `failed` 로 닫고 실행 상태는 그대로 둔다([종결된 실행 아래 남은 노드 실행 행](CLE-EXEC-RECOVERY-REDRIVE.md#종결된-실행-아래-남은-노드-실행-행)) | 없음 |
 | 입력 대기 중 재시작 | 사용자 입력 도착 | 입력 대기 실행 | case A rehydration 재개 | `cancelled` + `RESUME_*` |

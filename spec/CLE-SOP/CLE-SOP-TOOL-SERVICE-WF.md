@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE-WF"
 title: "SOP 도구 실행기 — 워크플로우 바인딩"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL-SERVICE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL", "CLE-SOP-TOOL-SERVICE"]
 area: "CLE-SOP"
-content_hash: "bebaa7962526f0bf6ec321c58d1344b013a6769838a6ba023ac46a2dc56de03d"
+content_hash: "de499475ef81da689243980a4e1bcd4c807b8e37a13e2ea6a20edf4d94219d7c"
 read_as: "approved_fallback"
 task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "f4b9319945309dafb97b15f5ff15d6472f8877585f992eeb08e159854eee5448"
-etag: "sha256-a753a4e0fc8a062417c93c74e0b73685989a87ab5e842d7b21d5a4e01ecf3440"
+mirror_sha256: "accbe2a1f5f5b4b610d6de271053caa415881f7e31b23e2dcd7d1ca1495b041a"
+etag: "sha256-265bd1b940050811790169e2f1e3dd85a681e7e561d3deed6d1e93631e2b0cf3"
 ---
 ## 개요
 
@@ -30,6 +30,7 @@ etag: "sha256-a753a4e0fc8a062417c93c74e0b73685989a87ab5e842d7b21d5a4e01ecf3440"
 - 통합 연결을 쓰지 않는다. 노드의 `connections` 에 넣지 않고 실행기 입력 `workflows`(이름표 → 워크플로우 ID)로 따로 받는다([입력](CLE-SOP-TOOL-IFACE.md#입력)). 부른 워크플로우 안의 통합은 그 워크플로우의 노드 설정을 따른다.
 - 소유자 확인은 HTTP 바인딩과 같다. 읽기 계약은 `owner.path` 나 `owner.check`, 쓰기 계약은 `owner.check` 만 쓴다([소유권](CLE-SOP-TOOL-OWNER.md#소유권)).
 - `$principal.userId` 를 쓸 수 있다. 회원 ID 출처는 대조하지 않는다. 워크플로우가 그 값으로 조회하는 곳이 같은 회원 체계인지는 워크플로우를 만든 사람이 맞춘다([소유자 값과 서명한 회원 ID](CLE-SOP-TOOL-OWNER.md#소유자-값과-서명한-회원-id)).
+- 자식 실행 안의 노드는 보통 워크플로우처럼 돈다. 노드의 재시도 정책과 Cafe24 · MakeShop 클라이언트의 [429 재전송](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-RESULT.md#다시-보내기)이 쓰기에도 걸린다. 실행기의 쓰기 규칙은 워크플로우를 한 번 부르는 데까지다([근거](#자식-실행-안의-쓰기는-워크플로우-작성자가-맡는다)).
 - 쓰기 계약의 호출 기록과 대상 잠금은 다른 쓰기와 같다. operation 이름은 이름표이고 잠금 키의 연결 자리에는 워크플로우 ID 를 쓴다([중복 실행 방지](CLE-SOP-TOOL-CALL-DEDUP.md#중복-실행-방지)).
 
 ## 부르기 전
@@ -120,10 +121,13 @@ etag: "sha256-a753a4e0fc8a062417c93c74e0b73685989a87ab5e842d7b21d5a4e01ecf3440"
 ## 구현 위치
 
 - `codebase/backend/src/modules/sop/tool/workflow-binding.ts` (워크플로우 어댑터: 파라미터 맞추기, 응답 읽기)
+- `codebase/backend/src/modules/sop/tool/sop-tool-workflows.ts` (「부르기 전」의 확인)
+- `codebase/backend/src/modules/workflows/callable-workflow.query.ts` (워크스페이스 안의 워크플로우 · 파라미터 · 입력 대기 노드 읽기)
 - `codebase/backend/src/modules/sop/tool/sop-workflow-runner.port.ts` (실행 엔진을 부르는 포트)
+- `codebase/backend/src/nodes/ai/sop-agent/sop-workflow-runner.ts` (노드가 받은 실행 함수로 만든 포트의 구현)
 - `codebase/backend/src/modules/sop/tool/classify.ts` (자식 실행의 끝을 분류로 바꾸기)
 - `codebase/backend/src/modules/sop/tool/sop-tool-executor.ts` (단계와 호출 기록)
-- `codebase/backend/src/modules/execution-engine/awaited-child.ts` (포트의 구현이 쓰는 자식 실행)
+- `codebase/backend/src/modules/execution-engine/awaited-child.ts` (자식 실행의 기다림과 중단)
 - `codebase/backend/test/sop-tool-workflow.e2e-spec.ts` (실제 DB 로 본 성공 · 실패 · 시한 · 취소 · 입력 대기 · 재귀 한도)
 
 ## Rationale
@@ -161,8 +165,21 @@ etag: "sha256-a753a4e0fc8a062417c93c74e0b73685989a87ab5e842d7b21d5a4e01ecf3440"
 
 - 실행기는 워크플로우 안의 노드가 어느 연결을 쓰는지 알 수 없다. 대조할 쇼핑몰이 정해지지 않는다. HTTP · MCP 바인딩과 같은 자리다.
 - 받아들인 위험: 워크플로우가 고객의 쇼핑몰과 다른 Cafe24 연결로 조회하면 회원 ID 가 같은 다른 사람의 주문을 볼 수 있다. 사용자 가이드에 회원 ID 를 넘기는 워크플로우는 웹채팅의 회원 확인과 같은 쇼핑몰의 연결을 쓰라고 적는다.
+- 받아들인 위험: MakeShop 바인딩에는 소유자 확인과 `$principal.userId` 를 막았는데([1단계 범위](CLE-SOP-TOOL-SERVICE.md#1단계-범위)) 워크플로우 안의 MakeShop 노드에는 그 값이 닿을 수 있다. 서명한 회원 ID 는 Cafe24 의 것이라 MakeShop 에서는 다른 사람을 가리킨다. 사용자 가이드에 MakeShop 조회에는 고객 ID 를 쓰지 말라고 적는다.
 - 기각: `$principal.userId` 를 막는 안. 회원의 주문을 찾는 워크플로우를 만들 수 없다.
 - 기각: 노드의 회원 ID 출처 경고를 부르는 워크플로우 안의 Cafe24 노드까지 넓히는 안. 그 노드가 회원 ID 를 쓰는지는 표현식과 실행에 달려 있어 맞는 설정에도 경고가 붙는다.
+
+### 자식 실행 안의 쓰기는 워크플로우 작성자가 맡는다
+
+결정일: 2026-12-26
+
+- [쓰기 요청은 자동으로 다시 보내지 않는다](CLE-SOP-TOOL-CALL.md#쓰기-요청은-자동으로-다시-보내지-않는다)는 원칙은 실행기가 직접 보내는 요청의 규칙이다. 자식 실행 안의 노드는 이 규칙을 모른다. 노드의 재시도 정책과 클라이언트의 429 재전송이 쓰기에도 걸리고, 클레임 전의 품목 상태 확인도 없다.
+- 1단계에 막은 MakeShop 쓰기도 워크플로우 안의 노드로는 나간다. 막은 까닭이 429 재전송이므로 같은 위험이 있다. 이 재전송은 워크플로우 작성자도 끌 수 없어 남는 위험이다.
+- 그래도 받아들인다. MakeShop 바인딩을 막은 것은 실행기가 고객의 확인 한 번에 쓰기 요청 한 번을 약속하기 때문이다. 워크플로우 바인딩에서는 워크플로우를 한 번 부르는 데까지만 약속한다.
+- 워크플로우는 사람이 만들고 따로 시험하는 것이고 노드의 재시도와 중복 확인은 그 안에서 정할 수 있다. 부른 쪽에 따라 노드의 동작이 달라지면 수동 실행으로 확인한 결과와 어긋난다.
+- 실행기가 지키는 것은 같은 실행 키로 워크플로우를 두 번 부르지 않는 것과 결과를 모르는 호출을 다시 부르지 않는 것이다.
+- 사용자 가이드에 노드의 재시도와 중복 접수 확인은 워크플로우를 만드는 사람이 챙기라고 적는다.
+- 기각: 자식 실행에 429 재전송 끄기를 넘기는 안. MakeShop 클라이언트에는 그 옵션이 없고 노드의 재시도 정책은 그대로 남는다.
 
 ### dry-run 에서 자식을 만들지 않는다
 

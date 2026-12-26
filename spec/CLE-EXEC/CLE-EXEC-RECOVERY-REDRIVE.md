@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-REDRIVE"
 title: "장애 복구와 안전 종료 — 크래시 재구동과 부팅 복구 스캔"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "9a466b6b333523d4108fc40e367035f5785619a58bf487c3a62a78add5dfe544"
+content_hash: "37386a2934f68d01a9885a3b8e8ad876906beddb4bd9ec08cb51e57bbcc97baa"
 read_as: "approved_fallback"
 task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "2b3cdcbd2a4eff5c7945d420baab86d5145cd85f1d824a53c40876ad4f5f6f2b"
-etag: "sha256-80a4ce2c4b3f7fc4591e617ae8ea77bbb1640a11aa1cb3de6827c1d046615d19"
+mirror_sha256: "edfc095758a4eb4af0cdd90648175c7d57d33327c2bdc2b46b9d444a0bda5afd"
+etag: "sha256-fd43114a6b3a0cb0f904c47fbd3026603028bc75f7653f2f2d3dde8b298d8cb0"
 ---
 ## 개요
 
@@ -83,7 +83,7 @@ lock 을 잡은 인스턴스는 네 단계를 차례로 돈다.
 | 상태 | 임계 | 기준 컬럼 | 처리 |
 | --- | --- | --- | --- |
 | `running` | `STUCK_RECOVERY_STALE_MS`(30분) | `started_at` | row 단위 re-claim 뒤 case B 재구동. 부분 완료 노드라는 진행 흔적이 있다. |
-| `pending`(작업을 잃은 것) | `EXECUTION_QUEUE_WAIT_TIMEOUT_MS`(5분) | `queued_at` | `recoverOrphanPendingExecutions` 가 `markQueueWaitTimeout`(조건부 UPDATE `WHERE status='pending'`)으로 `cancelled` 마감. `error.code='EXECUTION_QUEUE_WAIT_TIMEOUT'`, `cancelledBy='timeout'`, `releaseExecutionRouting`. 작업을 가져갈 때의 큐 대기 한도 처리와 같다. |
+| `pending`(작업을 잃은 것) | `EXECUTION_QUEUE_WAIT_TIMEOUT_MS`(5분) | `queued_at` | 부른 쪽이 기다리던 [자식 실행](CLE-EXEC-AWAIT.md#버려진-자식-실행)은 뺀다. `recoverOrphanPendingExecutions` 가 `markQueueWaitTimeout`(조건부 UPDATE `WHERE status='pending'`)으로 `cancelled` 마감. `error.code='EXECUTION_QUEUE_WAIT_TIMEOUT'`, `cancelledBy='timeout'`, `releaseExecutionRouting`. 작업을 가져갈 때의 큐 대기 한도 처리와 같다. |
 | 노드 실행 `running`(실행은 종결) | `STUCK_RECOVERY_STALE_MS`(30분) | 노드 실행 `started_at` | `closeOrphanRunningNodeExecutions` 가 노드 실행 행을 `failed` 로 닫는다. 실행 상태는 바꾸지 않는다. Background 본문 행은 뺀다. |
 | `waiting_for_input` | 없음 | 없음 | 무시한다. 기한 없이 보존하고 입력이 오면 rehydration 으로 재개한다. |
 
@@ -165,7 +165,7 @@ lock 을 잡은 인스턴스는 네 단계를 차례로 돈다.
 - **같은 함수와 트리거를 다시 쓴다(별도 스캐너·주기 tick 없음)**: 부팅 복구 스캔(`onApplicationBootstrap` 1회 + 전역 lock)에 `pending` 스캔을 더한다. "heartbeat 대신 stalled 로 일원화, 새 주기 스캐너는 두지 않는다" 원칙을 유지한다. 별도 lock·env·마이그레이션이 없다.
   - **원칙의 범위는 작업이 있는 엔진 복구에 한정된다**: "새 주기 스캐너를 두지 않는다" 는 BullMQ 작업이 있는 `running`/`pending` 의 엔진 복구에 대한 원칙이다(stalled 재배달이 본래 담당이라 주기 스캔이 필요 없다). 입력 대기 park 의 클라이언트 이탈 회수(웹채팅 위젯 토큰 영구 만료, EIA-RL-07)는 이 원칙과 **관계없다.** park 는 정의상 작업이 없어 엔진 복구 대상이 아니다. 그 회수는 EIA 계층의 토큰 수명 반복 sweep(EIA-RL-06 의 짝, `execution_token` 만료 기반)이 맡는다. 원칙의 예외가 아니라 원칙이 다루지 않는 다른 층·다른 신호의 작업이다.
 - **`pending` 은 취소, `running` 은 재구동(상태마다 다름)**: `running` stale 은 부분 완료 노드라는 **진행 흔적**이 있어 case B 로 손실 없이 재구동한다. `pending` 은 첫 세그먼트도 시작하지 않아 재구동할 흔적이 없고 큐 대기 한도를 **이미 넘었다.** 그래서 큐 대기 한도의 `cancelled`(`EXECUTION_QUEUE_WAIT_TIMEOUT`)를 그대로 적용한다. 소비자가 가져갔을 때의 결과(재발행 → 재검사 → 취소)와 같으므로 바로 취소하는 편이 단순하고 안전하다. 오래된 실행을 `running` 으로 되살리지 않는다.
-- **멱등하고 race 에 안전하다**: 대상은 `queued_at < now − EXECUTION_QUEUE_WAIT_TIMEOUT_MS` 인 `pending` 뿐이다. 회수는 기존 `markQueueWaitTimeout` 을 다시 쓴다. 동시에 소비자가 들이거나 취소해도 affected=0 no-op 으로 끝난다.
+- **멱등하고 race 에 안전하다**: 대상은 `queued_at < now − EXECUTION_QUEUE_WAIT_TIMEOUT_MS` 인 `pending` 이다. [기다리는 자식 실행](CLE-EXEC-AWAIT.md)은 뺀다. 회수는 기존 `markQueueWaitTimeout` 을 다시 쓴다. 동시에 소비자가 들이거나 취소해도 affected=0 no-op 으로 끝난다.
 - **한도 안쪽의 작업 없는 실행**: 아직 한도 전인 실행은 다음 부팅 스캔에서 회수한다. 운영 중 필요할 때 도는 복구 트리거는 stalled 재배달 관측성과 함께 따로 검토한다.
 
 ### 종결된 실행 아래 남은 running 노드 행은 부팅 스캔이 닫는다

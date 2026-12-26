@@ -2,19 +2,19 @@
 id: "CLE-EXEC-WORKER-LIMIT"
 title: "큐 워커 — 동시 실행 제한과 시간 한도"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-WORKER"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-WORKER"]
 area: "CLE-EXEC"
-content_hash: "97dccff9bb10bd211e201a8e464f796cfea4ad603059047d0d9c4a14a9fb9ad0"
+content_hash: "7ca4aadcd630ffbb36b20eeacf8e26707237c42b079331d88b1370731aabbffd"
 read_as: "approved_fallback"
-task: "CLE-T-JPSHKZ"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "569cae6b600ddd643e32d3658765ee028510c43e6134c162145fa17c559d4831"
-etag: "sha256-651ad5e1d76f3872b582ad74bb20f199455339158b87f154af34cf37de98c84a"
+mirror_sha256: "590ade1ac3ac78a0f097272845094c6444e39bcbe784e6d46a6f17ce492c8b1b"
+etag: "sha256-56c2fcd1f2b96bea821861d835e0a895a172469f610a0423fa0fc5f13843f282"
 ---
 ## 개요
 
@@ -41,7 +41,7 @@ etag: "sha256-651ad5e1d76f3872b582ad74bb20f199455339158b87f154af34cf37de98c84a"
 - **실행 시간 한도 도달**: 누적 시간이 **한도 이상**(`activeNow >= maxActiveRunningMs`, 경계값 포함)이면 `EXECUTION_TIME_LIMIT_EXCEEDED` 에러로 실행을 `failed` 로 끝낸다. 엔진 수준 누적 타임아웃 전용 코드다. Code 노드 스크립트 타임아웃 `EXECUTION_TIMEOUT` 과 뜻이 달라 코드를 나눴다. 기준은 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 다.
 - **큐 대기 한도(`EXECUTION_QUEUE_WAIT_TIMEOUT`) 초과**: 큐 대기 시간(`now - queued_at`)이 기본 5분(시스템 env `EXECUTION_QUEUE_WAIT_TIMEOUT_MS`, 기본 `300000`ms)을 넘으면 실행을 `cancelled` + `error.code='EXECUTION_QUEUE_WAIT_TIMEOUT'` 로 끝낸다. 시스템 취소이며 취소 주체(`cancelledBy`)는 `'timeout'` 이다. `execution.cancelled` 이벤트는 rehydration 실패 취소와 같은 경로로 발행한다. 이벤트 형식은 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 에 있다.
   - **주 경로는 작업을 가져갈 때의 검사다.** 소비자가 작업을 가져가면 동시 실행 제한 검사 전에 `now - queued_at` 을 본다. 한도를 넘었으면 다시 넣지 않고 `cancelled` 로 끝낸다. 한도 초과로 지연 재발행된 작업은 재시도 때마다 다시 검사되므로 대기 초과를 반드시 잡는다.
-  - **작업 자체를 잃은 대기 중 실행**(Redis 비영속, 작업 유실 등)은 부팅 복구 스캔이 같은 방식(`EXECUTION_QUEUE_WAIT_TIMEOUT`, `cancelledBy='timeout'`, `releaseExecutionRouting`)으로 회수한다. 2026-07-04 에 구현됐다. 한도 안쪽의 방치된 작업은 다음 스캔 때 한도를 넘었으면 회수한다(드문 경우, 부팅 때만 도는 best-effort). 규칙은 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 에 있다.
+  - **작업 자체를 잃은 대기 중 실행**(Redis 비영속, 작업 유실 등)은 부팅 복구 스캔이 같은 방식(`EXECUTION_QUEUE_WAIT_TIMEOUT`, `cancelledBy='timeout'`, `releaseExecutionRouting`)으로 회수한다. 2026-07-04 에 구현됐다. 부른 쪽이 기다리던 [자식 실행](CLE-EXEC-AWAIT.md#버려진-자식-실행)은 큐를 거치지 않으므로 빼고 따로 닫는다. 한도 안쪽의 방치된 작업은 다음 스캔 때 한도를 넘었으면 회수한다(드문 경우, 부팅 때만 도는 best-effort). 규칙은 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 에 있다.
 
 **동시 실행 제한 검사의 원자성(TOCTOU)**: 여러 소비자가 같은 슬롯을 두고 경쟁하므로 "세기 → 비교 → 전이" 가 원자적이어야 한다. 읽고 나서 판단하는 방식은 한도를 넘게 허용한다.
 

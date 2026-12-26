@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL"
 title: "SOP 도구 실행기"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-SOPTOOL-001", "REQ-SOPTOOL-002", "REQ-SOPTOOL-003", "REQ-SOPTOOL-004", "REQ-SOPTOOL-005", "REQ-SOPTOOL-006", "REQ-SOPTOOL-007", "REQ-SOPTOOL-008", "REQ-SOPTOOL-009", "REQ-SOPTOOL-010", "REQ-SOPTOOL-011", "REQ-SOPTOOL-012", "REQ-SOPTOOL-013", "REQ-SOPTOOL-014", "REQ-SOPTOOL-015", "REQ-SOPTOOL-016", "REQ-SOPTOOL-017", "REQ-SOPTOOL-018", "REQ-SOPTOOL-019", "REQ-SOPTOOL-020", "REQ-SOPTOOL-021", "REQ-SOPTOOL-022", "REQ-SOPTOOL-023", "REQ-SOPTOOL-024", "REQ-SOPTOOL-025", "REQ-SOPTOOL-026", "REQ-SOPTOOL-027", "REQ-SOPTOOL-028", "REQ-SOPTOOL-029", "REQ-SOPTOOL-030", "REQ-SOPTOOL-031", "REQ-SOPTOOL-032", "REQ-SOPTOOL-033", "REQ-SOPTOOL-034", "REQ-SOPTOOL-035", "REQ-SOPTOOL-036", "REQ-SOPTOOL-037", "REQ-SOPTOOL-039", "REQ-SOPTOOL-040", "REQ-SOPTOOL-041", "REQ-SOPTOOL-042", "REQ-SOPTOOL-043", "REQ-SOPTOOL-044", "REQ-SOPTOOL-045", "REQ-SOPTOOL-046", "REQ-SOPTOOL-047", "REQ-SOPTOOL-048", "REQ-SOPTOOL-049", "REQ-SOPTOOL-050", "REQ-SOPTOOL-051", "REQ-SOPTOOL-052", "REQ-SOPTOOL-053", "REQ-SOPTOOL-054", "REQ-SOPTOOL-055", "REQ-SOPTOOL-056", "REQ-SOPTOOL-057", "REQ-SOPTOOL-058", "REQ-SOPTOOL-059", "REQ-SOPTOOL-060", "REQ-SOPTOOL-061", "REQ-SOPTOOL-062", "REQ-SOPTOOL-063", "REQ-SOPTOOL-064", "REQ-SOPTOOL-065", "REQ-SOPTOOL-066", "REQ-SOPTOOL-067", "REQ-SOPTOOL-068", "REQ-SOPTOOL-069", "REQ-SOPTOOL-070", "REQ-SOPTOOL-071", "REQ-SOPTOOL-072", "REQ-SOPTOOL-073", "REQ-SOPTOOL-074"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "03160f18c56d650690acc880c5e7f25040471813724a1cee83182ec0a7405909"
+content_hash: "4efb2b3acff94b46f0e65b71540a8a7051cd9d47357ecd05d7bc080c66ec6760"
 read_as: "approved_fallback"
 task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "540de58ce4322c82e6c27120d75f8540ec30e388921fee5066c03153680cdf21"
-etag: "sha256-8a4f10775765e6b0534a7ac24380c24cb70cb2b442cf162dd46de10151f94c41"
+mirror_sha256: "8cc6f00e343ac2c0bcdf52ce8c36d54f4353da5366edb1c6cfacb0c34a224707"
+etag: "sha256-0a4f8c49039da84c7b7221f9c31e799efdfb1d66656500055eada78c166e453b"
 ---
 ## 개요
 
@@ -203,7 +203,7 @@ tools:
 - REQ-SOPTOOL-057 WHEN MCP 인자가 바인딩의 규격 사본과 맞지 않으면 THE SYSTEM SHALL 서버에 연결하지 않고 `invalid_input` 을 돌려준다
 - REQ-SOPTOOL-058 WHEN 서버에 그 도구가 없거나 서버의 지금 규격이 인자를 받지 않으면 THE SYSTEM SHALL 도구를 부르지 않고 `auth`(`SOP_TOOL_BINDING_INVALID`)를 돌려준다
 - REQ-SOPTOOL-059 WHEN MCP 도구가 성공으로 답하면 THE SYSTEM SHALL `structuredContent` 를, 없으면 이어 붙인 글 content 를 응답 본문으로 읽고 읽지 않은 content 는 종류와 개수만 외부 호출 기록에 남긴다
-- REQ-SOPTOOL-060 WHEN MCP 응답 본문이 크기 한도를 넘으면 THE SYSTEM SHALL 자르지 않고 `output_mismatch` 를 돌려준다
+- REQ-SOPTOOL-060 WHEN 끝까지 읽은 MCP 응답의 본문이 크기 한도를 넘으면 THE SYSTEM SHALL 자르지 않고 `output_mismatch` 를 돌려준다
 - REQ-SOPTOOL-061 WHEN MCP 도구를 부르기 전의 연결이나 목록 조회가 실패하거나 시한이 지나면 THE SYSTEM SHALL 쓰기 계약이어도 `unknown_outcome` 으로 돌려주지 않고 호출 기록을 실행하지 않음으로 남긴다
 - REQ-SOPTOOL-062 WHEN MCP 도구가 `isError` 로 답하면 THE SYSTEM SHALL 쓰기 계약은 `unknown_outcome`, `owner.path` 가 있는 읽기 계약은 `not_found`, 그 밖의 읽기 계약은 `rejected` 로 돌려준다
 - REQ-SOPTOOL-063 WHEN dry-run 실행에서 MCP 바인딩을 부르면 THE SYSTEM SHALL 읽기 계약도 서버에 연결하지 않고 모의 응답을 돌려주며 사전 조회가 모의 응답으로 끝나면 주 호출도 모의 응답이 될 때만 이어 간다
@@ -267,5 +267,5 @@ tools:
 
 결정일: 2026-12-24
 
-- 본문이 한도(20,000자)에 닿아 「호출 인터페이스」를 [호출 인터페이스](CLE-SOP-TOOL-IFACE.md)로 옮겼다.
+- 본문이 한도에 닿아 [호출 인터페이스](CLE-SOP-TOOL-IFACE.md)를 따로 두었다.
 - 기각: 중복 서술만 걷어내는 안. 걷어낼 중복이 적다.

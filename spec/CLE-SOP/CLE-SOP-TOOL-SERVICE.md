@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE"
 title: "SOP 도구 실행기 — 통합별 규칙 · 안내 문서 검색"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "4ecb4db02bd71b4d0867127e221b729e986542696bfa09258dad4e6b9a51c774"
+content_hash: "b9f7313df6a807557d36169033d39133f498ae4ec22c7a6c893b1226369edcab"
 read_as: "approved_fallback"
 task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "782bee4b2592573889f4f19200504f2e776f90d2ff811f5c1fd9082d8cb62abe"
-etag: "sha256-8bc30188efcd27513988bbbe4e40a0776266a4aff82cf14fcdce5a3afb01b40a"
+mirror_sha256: "3c3a1f482fd0c2921d7a907be53fc0188b43ed482de69f8e651148dc4a6eabde"
+etag: "sha256-9dec11115f50f6ef7cf82dc0672a7f67cc383c2cdadd1ab6a7ca93278a22f61f"
 ---
 ## 개요
 
@@ -66,6 +66,8 @@ Cafe24 와 MakeShop 은 1단계에서 쓸 수 있는 범위가 다르다.
 | --- | --- | --- |
 | Cafe24 | 쓴다. 외부 호출 전에 회원 ID 출처를 대조한다 | 쓴다. 429 재전송을 끄고 보낸다 |
 | MakeShop | 쓰지 않는다 | 쓰지 않는다 |
+
+이 표는 서비스 바인딩의 범위다. 워크플로우 바인딩이 부른 워크플로우 안의 Cafe24 · MakeShop 노드에는 걸리지 않는다([워크플로우 바인딩](CLE-SOP-TOOL-SERVICE-WF.md#자식-실행-안의-쓰기는-워크플로우-작성자가-맡는다)).
 
 Cafe24 바인딩은 아래 규칙을 따른다.
 

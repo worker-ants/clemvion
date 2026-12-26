@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS"
 title: "WebSocket 이벤트와 명령"
 type: "design"
-version: 21
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "52a07a0d61b6544a2f217f56510b3dc2d525f9e184ba6d69936bf41c865dbbd9"
+content_hash: "9e6fd8ece0b7635bddd1f5b49df3c4466203074c0fc9492258394ac3b256c441"
 read_as: "approved_fallback"
 task: "CLE-T-H04HYM"
 source_paths: ["spec/5-system/6-websocket-protocol.md"]
-mirror_sha256: "b5e71b6a04af5c2d63513a1e24971f0d1a2c1f224028028646623f9f22d9a30d"
-etag: "sha256-8bf85a09cdce3bf9b69db58718c2728b924c3285124d8862c0a5230cff4f59e1"
+mirror_sha256: "908ea3f6fc6bb6063e69a5f1f58ed95eb56fcf0b07113f41ceb75ffd9fd1c8fb"
+etag: "sha256-e34ae1183825d33c4b05c7896997c54cf103e06e7d45c6a3208fcb12ee78b395"
 ---
 > 구현 상태: 구현됨 (브레이크포인트 관련 이벤트·명령은 미구현, 실행 시작·중단 명령은 비채택) · 원문: `spec/5-system/6-websocket-protocol.md` (§4, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -85,8 +85,8 @@ JSON 예시의 `{ "type", "id", "payload" }` 는 논리 구조 표기다. 실제
 
 - WebSocket 봉투는 **평면**이다. 필드 집합이 `executionId`·`seq`·`timestamp` 와 같은 층에 펼쳐지고 웹훅의 `payload` 래퍼는 **없다**.
 - 평면은 봉투 차원 이야기라 필드 집합 안쪽의 중첩은 유지된다. 취소 사유는 `result.cancelledBy` 이지 최상위 `cancelledBy` 가 아니다.
-- 이 문서 계열은 `durationMs` 를 `duration` 으로 적어 왔다. 같은 값이며 표기 차이는 그대로 둔다.
-- 시스템 취소로 끝나는 코드(`EXECUTION_QUEUE_WAIT_TIMEOUT`, `WEBCHAT_IDLE_TIMEOUT`, `RESUME_*`, `CALLER_*`)는 `execution.cancelled` 의 `error.code` 로 온다([에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md)).
+- 이 문서 계열은 `durationMs` 를 `duration` 으로 적어 왔다. 값은 같다.
+- 시스템 취소로 끝나는 코드(`EXECUTION_QUEUE_WAIT_TIMEOUT`, `WEBCHAT_IDLE_TIMEOUT`, `RESUME_*`, `CALLER_*`)는 `execution.cancelled` 의 `error.code` 로 온다([에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md)). 돌던 자식을 닫은 `CALLER_LOST` 만 `execution.failed` 다.
 
 ### 1.2 `execution.node.failed` 의 `error` 와 `output`
 

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-AWAIT"
 title: "결과를 기다리는 자식 실행"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "47b474fb34270bde0717da64bcb397cff9e33745b918cc46945fe33c44a7f830"
+content_hash: "5fffc626a3bf4647ff3adb0043461131a41fe192e0d7e0edcb3d99f415ff4070"
 read_as: "approved_fallback"
 task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "77a3b0bcb036cfeaac4fb29d306ef0655a728e3e25aea0d74c2df099497e7928"
-etag: "sha256-448a1409fbb2365ba512d3e212bba4995eb23030178edc79c93962dda015227e"
+mirror_sha256: "212cad264a6dfa9e6ac3fac0dd5ad81088a6b97d4bdb678f30d6f209cecafd35"
+etag: "sha256-842fb8a8164bcfb76baed7d39d95d2e9b6ed2eb3d468ef868f221e8e33ac2630"
 ---
 > 구현 상태: 구현됨 · 원문: 없음(2026-12-26 에 새로 정한 규칙) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -54,9 +54,10 @@ etag: "sha256-448a1409fbb2365ba512d3e212bba4995eb23030178edc79c93962dda015227e"
 | 부른 실행을 사용자가 취소했다 | `cancelled` | 없음 | `user` |
 | 부른 실행이 그 밖의 이유로 끝났거나 부른 쪽의 신호가 시한이 아닌 이유로 끊겼다 | `cancelled` | `CALLER_ENDED` | `system` |
 
-- 부른 실행의 상태는 기다리는 동안에만 1초마다 DB 에서 읽는다. `cancelled` · `failed` · `completed` 를 모두 끝난 것으로 본다. `cancelled` 이고 `error.code` 가 없으면 사용자 취소다. 이때는 자식 행에도 `error` 를 두지 않는다. 자식이 다시 자식을 기다리고 있었으면 같은 규칙으로 이어진다.
+- 부른 실행의 상태는 기다리는 동안에만 1초마다 DB 에서 읽는다. `cancelled` · `failed` · `completed` 를 모두 끝난 것으로 본다. `cancelled` 이고 `error.code` 가 없으면 사용자 취소다. 이때는 자식 행에도 `error` 를 두지 않는다. 자식이 다시 자식을 기다리고 있었으면 같은 규칙으로 이어진다. 부른 실행의 행이 없으면 끝난 것으로 본다.
+- 처음 읽었을 때 이미 `failed` 면 `failed` 를 끝난 것으로 보지 않는다. [마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md)는 실행이 `failed` 인 채로 턴을 돌린다. 그 턴에서 부른 자식을 끊지 않으려는 것이다.
 - 그 조회가 실패하면 자식을 끊지 않고 다음 차례에 다시 읽는다. 시한은 조회와 상관없이 지켜진다.
-- 끊을 때는 자식 행을 먼저 `cancelled` 로 바꾸고 그다음 자식의 신호를 중단한다. 행은 `pending` · `running` 일 때만 바꾼다. 그 사이 자식이 끝났으면 행을 바꾸지 않고 자식의 결과를 쓴다.
+- 끊을 때는 자식 행을 먼저 `cancelled` 로 바꾸고 그다음 자식의 신호를 중단한다. 행은 `pending` · `running` 일 때만 바꾼다. 그 사이 자식이 끝났으면 행을 바꾸지 않고 자식의 결과를 쓴다. 종결 이벤트는 행을 바꾼 쪽이 한 번만 보낸다.
 - 신호를 받은 노드는 [노드 취소](CLE-EXEC-CANCEL.md) 규칙대로 외부 I/O 를 멈춘다. 신호를 받지 않는 노드는 하던 일을 마치고 다음 노드 경계에서 멈춘다. 이미 나간 외부 호출은 되돌리지 않는다.
 - 부른 쪽은 자식의 마지막 노드가 멈출 때까지 기다리지 않는다. 행을 바꾼 뒤 바로 돌아간다.
 - 자식 안에서 비동기로 시작한 다른 실행은 함께 끊지 않는다. 워크플로우 호출 노드의 비동기 호출과 같은 규칙이다.
@@ -96,7 +97,7 @@ sequenceDiagram
 결과를 기다리는 자식 실행은 `waiting_for_input` 이 되지 않는다. 부른 쪽의 시한이 최대 120초라 입력이 올 때까지 기다릴 수 없다.
 
 - 부르는 쪽이 부르기 전에 [입력을 기다리는 노드](#입력을-기다리는-노드)가 있는지 본다.
-- 그래도 노드가 입력 대기를 내면 엔진이 상태를 바꾸지 않고 자식을 끝낸다. 자식은 `failed` + `CALLED_EXECUTION_INPUT_WAIT`, 그 노드 실행은 `skipped` 다. [Background 본문](CLE-EXEC-CONTAINER-BG.md)과 같은 방식이고 노드의 에러 처리 정책과 재시도는 이 끝을 바꾸지 못한다.
+- 그래도 노드가 입력 대기를 내면 엔진이 상태를 바꾸지 않고 자식을 끝낸다. 자식은 `failed` + `CALLED_EXECUTION_INPUT_WAIT`, 그 노드 실행은 `skipped` 다. 그 노드까지 이어진 바깥 노드(워크플로우 호출 노드 · 컨테이너 · Parallel)의 실행도 같은 `error.code` 로 `skipped` 다. 컨테이너 본문이나 병렬 분기에서 부른 서브 워크플로우 안이어도 [본문 제약](CLE-EXEC-CONTAINER.md#본문-제약)보다 이 규칙이 먼저다. [Background 본문](CLE-EXEC-CONTAINER-BG.md)과 같은 방식이고 노드의 에러 처리 정책과 재시도는 이 끝을 바꾸지 못한다.
 - 메시지는 늘 같다: `This workflow was called for a result and cannot wait for user input.`
 
 ### 입력을 기다리는 노드
@@ -121,8 +122,10 @@ sequenceDiagram
 
 - 대상은 `caller_node_execution_id` 가 있고 상태가 `pending` · `running` 이며 `started_at` 이 5분(`AWAITED_CHILD_STALE_MS`)보다 오래된 실행이다.
 - `running` 은 `failed`, `pending` 은 `cancelled` 로 닫고 `error.code` 는 둘 다 `CALLER_LOST` 다. `cancelled` 로 닫은 자식의 취소 사유는 `system` 이다. 그 아래 `running` 노드 실행 행도 `failed` 로 함께 닫는다. 실행 행은 상태를 조건으로 건 UPDATE 로 바꾸므로 그 사이 끝난 실행을 덮지 않는다.
+- 닫은 실행마다 종결 이벤트(`execution.failed` · `execution.cancelled`)를 보내고 실행 지표에 센다. 함께 닫은 노드 실행 행은 이벤트로 알리지 않는다.
 - 서버가 뜰 때 한 번, 그 5분 뒤에 한 번 더 본다. 뜰 때만 보면 막 죽은 서버의 자식은 아직 5분이 안 돼 남는다. 조건부 UPDATE 라서 여러 인스턴스가 함께 봐도 결과가 같다. 실패하면 로그만 남긴다.
 - [부팅 복구 스캔](CLE-EXEC-RECOVERY-REDRIVE.md#부팅-복구-스캔)의 재구동은 표시가 있는 실행을 고르지 않는다. 고르는 UPDATE 의 조건에 `caller_node_execution_id IS NULL` 을 둔다. 순서에 기대지 않는다.
+- 같은 스캔의 [작업을 잃은 대기 중 실행](CLE-EXEC-RECOVERY-REDRIVE.md#부팅-복구-스캔) 회수도 표시가 있는 실행을 고르지 않는다. 이 자식은 큐를 거치지 않으므로 큐 대기 한도를 적용할 까닭이 없다. 두 규칙이 겹치면 먼저 도는 쪽에 따라 에러 코드와 취소 사유가 달라진다.
 - 5분은 부른 쪽 시한의 최댓값(SOP 도구 시한 120초)보다 길어야 한다. 짧으면 살아 있는 자식을 닫는다. 도구 시한의 최댓값을 올리면 이 값도 함께 본다. 두 값의 관계는 테스트가 견준다.
 
 ## 실행 내역 · 알림 · 통계
@@ -136,7 +139,7 @@ sequenceDiagram
 
 - `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`executeSync`, `runExecution` 의 바깥 신호 · 입력 대기 금지)
 - `codebase/backend/src/modules/execution-engine/awaited-child.ts` (중단 이유 태그와 `error.code` 정하기, 부른 실행의 상태 보기)
-- `codebase/backend/src/modules/execution-engine/recovery/stuck-execution-recovery.service.ts` (버려진 자식 실행 닫기, 재구동 조건)
+- `codebase/backend/src/modules/execution-engine/recovery/stuck-execution-recovery.service.ts` (버려진 자식 실행 닫기, 재구동과 대기 중 실행 회수의 제외 조건)
 - `codebase/backend/src/modules/execution-engine/events/cancellation-reason.ts` (취소 사유)
 - `codebase/backend/src/nodes/core/error-codes.ts` (`EngineErrorCode`)
 - `codebase/packages/graph-warning-rules/src/input-wait.ts` (입력을 기다리는 노드인지 정하기)
@@ -171,6 +174,7 @@ sequenceDiagram
 
 - 사용자 중지는 신호를 만들지 않고 행만 바꾼다([노드 취소](CLE-EXEC-CANCEL.md) 규칙 7). 재개 턴에는 엔진 신호가 없다. 그래서 신호만으로는 부모의 끝을 알 수 없다.
 - 다른 도구 호출은 부모가 끝나도 시한까지 그대로 둔다. 자식 실행은 여러 노드가 이어서 돌아 그 사이에 쓰기가 더 나갈 수 있으므로 1초마다 본다.
+- 마지막 턴 재시도에서는 실행이 처음부터 `failed` 라 이 값으로 끝을 알 수 없다. 이때는 `failed` 를 끝으로 보지 않는다. 대가: 재시도 턴에서 부른 자식은 부른 쪽이 먼저 끝나도 시한까지 돌 수 있다.
 - 기각: 재개 턴에 엔진 신호를 넘기는 안. AI 노드를 포함한 모든 재개 턴의 규칙이 바뀐다.
 
 ### 입력 대기는 에러 처리 정책을 거치지 않고 끝낸다

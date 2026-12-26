@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTAINER"
 title: "컨테이너 실행"
 type: "design"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "21ac240289e937f01f51fd0a4754782d66951fbbef8d64f9f7b13734085f653c"
-read_as: "approved"
-task: null
+content_hash: "634b02ab6a0986f1fe58eaad1b0d97869e99f9867be44ec5af88104755641cc1"
+read_as: "approved_fallback"
+task: "CLE-T-H04HYM"
 source_paths: ["spec/4-nodes/1-logic/0-common.md", "spec/5-system/4-execution-engine.md", "spec/conventions/node-output.md"]
-mirror_sha256: "36b5fb12684ec1346ee52c92236cd0994c37addffc47812f68c77b02f14895ed"
-etag: "sha256-f87a0bb43590073ee4b13cec9303035300d58ef1e3f6781e4efb4acdb4db5e60"
+mirror_sha256: "0b63548a252bda5d88addfa9471e2f6e77e4097edbf89c62423662b68d0fe585"
+etag: "sha256-0bee6dd1f0902c4049c7f140a9542a086a2a3c10b3d683ba917f6084f457a7e2"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§3.0~§3.4), 엔진 덮어쓰기 대조: `spec/conventions/node-output.md` (Principle 9), `spec/4-nodes/1-logic/0-common.md` (§4, §9.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -79,7 +79,7 @@ flowchart TD
   - 엔진은 대기에 들어가기 전에 그 노드를 실패시킨다. 대기 이벤트 · 대화 스레드 · 호출 스택 · `_retryState` 를 남기지 않는다. 늘 입력을 기다리는 노드(`blocking`)는 핸들러를 부르기 전에 막고 나머지는 핸들러가 대기를 돌려줄 때 막는다.
   - 메시지는 `CONTAINER_INVALID_CHILD: Blocking node "<node>" in a sub-workflow called inside container "<label>" is not supported.` 다. 병렬 분기면 `PARALLEL_INVALID_CHILD:` 와 `Parallel node "<label>"` 을 쓴다. 겹쳐 있으면 가장 가까운 바깥 노드를 적는다. 호출 노드의 `code` 는 `SUB_WORKFLOW_FAILED` 다.
   - 막힌 노드에도 자기 [에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#1-에러-처리-정책-다섯-가지)을 적용한다. `stop_workflow`(기본)와 `retry` 면 호출 노드까지 실패한다. `retry` 여도 다시 실행하지 않는다. `skip_node` · `use_default_output` 이거나 `route_to_error_port` 에 `error` 연결선이 있으면 서브 워크플로우가 이어지고 호출 노드는 실패하지 않는다.
-  - 비동기 호출과 Background 본문에는 이어지지 않는다. 비동기 호출은 실행이 따로 있고 Background 본문은 [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md)가 정한다.
+  - 비동기 호출과 [Background 본문](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md)에는 이어지지 않는다. 결과를 기다리는 자식 실행에서는 [그쪽 규칙](CLE-EXEC-AWAIT.md#입력-대기를-허용하지-않는다)이 먼저다.
 - **중첩 허용**: 본문 안에 다른 컨테이너를 둘 수 있다. 본문 루프는 안쪽 Loop · ForEach · Map 을 컨테이너 실행 경로로 넘겨 회차마다 안쪽 본문을 끝까지 실행한다. 스코프 규칙은 [중첩 컨테이너 스코프](#중첩-컨테이너-스코프) 에 있다.
 - **Parallel 허용**: 본문 안에 Parallel 을 둘 수 있다. 규칙은 [본문 안 Parallel](#본문-안-parallel) 에 있다.
 - **Background 허용**: 본문 안에 Background 를 둘 수 있다. 회차마다 본문을 큐에 넣는다. 규칙은 [컨테이너 본문 안 Background](CLE-EXEC-CONTAINER-BG.md#컨테이너-본문-안-background) 에 있다.
