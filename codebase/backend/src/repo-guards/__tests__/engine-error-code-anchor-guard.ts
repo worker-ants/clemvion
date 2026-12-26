@@ -35,7 +35,7 @@ export const ANCHORED_ELSEWHERE: Record<string, string> = {
   INVALID_EXECUTION_STATE:
     'workflow-errors.ts `InvalidExecutionStateError.code` 클래스 필드 (`readonly … as const`)',
   ERROR_PORT_FALLBACK:
-    'execution-engine.service.ts `ErrorPortFallbackError.code` 클래스 필드',
+    'workflow-errors.ts `ErrorPortFallbackError.code` 클래스 필드',
   // 아래 넷은 봉투 `code` 가 아니라 `error.details[].code` 레이어다 —
   // `spec/conventions/error-codes.md §4.2` 가 소유하며 `TriggerParameterErrorDetail['code']`
   // 유니온이 붙잡는다(오탈자는 `tsc` 에서 죽는다).

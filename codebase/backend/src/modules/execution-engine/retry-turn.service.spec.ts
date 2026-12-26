@@ -10,7 +10,10 @@ import {
   ExecutionEventType,
   NodeEventType,
 } from '../websocket/websocket-events.types';
-import { ExecutionCancelledError } from './workflow-errors';
+import {
+  ExecutionCancelledError,
+  ServerShutdownInterruptedError,
+} from './workflow-errors';
 import { PARK_RELEASED } from '../../shared/execution-resume/process-turn-result';
 import { mockGuardedUpdateBuilder } from './__test-utils__/update-query-builder.mock';
 
@@ -1349,25 +1352,25 @@ describe('RetryTurnService', () => {
     // 엔진에 넘기는 값만 본다.
     describe('서브 워크플로우 안의 노드', () => {
       const CALL_ROW = 'ne-call-old';
-      let callNode: Record<string, unknown>;
+      let callNode: Record<string, unknown> | null;
+      let callRow: Record<string, unknown> | null;
 
       beforeEach(() => {
         callNode = { id: 'n-call', workflowId: 'wf-1', type: 'workflow' };
+        callRow = {
+          id: CALL_ROW,
+          executionId: EXEC,
+          nodeId: 'n-call',
+          status: NodeExecutionStatus.FAILED,
+          parentNodeExecutionId: null,
+          inputData: { from: 'old' },
+        };
         spawnedRow.parentNodeExecutionId = CALL_ROW;
         node.workflowId = 'wf-sub';
         mockNodeExecutionRepo.findOneBy.mockImplementation(
           ({ id }: { id: string }) =>
             Promise.resolve(
-              id === CALL_ROW
-                ? {
-                    id,
-                    executionId: EXEC,
-                    nodeId: 'n-call',
-                    status: NodeExecutionStatus.FAILED,
-                    parentNodeExecutionId: null,
-                    inputData: { from: 'old' },
-                  }
-                : spawnedRow,
+              { [CALL_ROW]: callRow, [SPAWNED_ID]: spawnedRow }[id] ?? null,
             ),
         );
         mockNodeExecutionRepo.create = jest.fn((e: object) => ({
@@ -1454,7 +1457,17 @@ describe('RetryTurnService', () => {
         ],
         [
           '맨 바깥 호출 노드가 실행의 워크플로우에 없으면',
-          () => (callNode.workflowId = 'wf-other'),
+          () => (callNode!.workflowId = 'wf-other'),
+        ],
+        [
+          '부모 행이 고리를 이루면',
+          () => (callRow!.parentNodeExecutionId = CALL_ROW),
+        ],
+        ['부모 행이 없으면', () => (callRow = null)],
+        ['호출 노드의 정의가 없으면', () => (callNode = null)],
+        [
+          '호출 노드의 부모 행이 없으면',
+          () => (callRow!.parentNodeExecutionId = 'ne-gone'),
         ],
       ])('%s 거절하고 실행을 건드리지 않는다', async (_when, arrange) => {
         arrange();
@@ -2148,6 +2161,29 @@ describe('RetryTurnService', () => {
       );
 
       expect(emittedTypes()).toContain(ExecutionEventType.EXECUTION_FAILED);
+    });
+
+    it('안전 종료로 끊긴 재시도는 code 를 실행과 종결 이벤트에 남긴다', async () => {
+      const execution = mkExec();
+
+      await priv().failRetryExecution(
+        execution,
+        EXEC_ID,
+        new ServerShutdownInterruptedError(),
+      );
+
+      expect(execution).toMatchObject({
+        error: { code: 'SERVER_INTERRUPTED' },
+      });
+      expect(mockEventEmitter.emitTerminalExecution).toHaveBeenCalledWith(
+        EXEC_ID,
+        expect.objectContaining({
+          type: 'failed',
+          error: expect.objectContaining({
+            code: 'SERVER_INTERRUPTED',
+          }) as unknown,
+        }),
+      );
     });
 
     it('취소 경로도 가드를 거친다 — 선점 시 EXECUTION_CANCELLED 미발행', async () => {

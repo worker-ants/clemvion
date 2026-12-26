@@ -49,6 +49,12 @@ describe('resolveCallPath', () => {
     },
   );
 
+  it('사슬이 끊겼어도 호출 노드가 없고 노드가 실행의 워크플로우에 있으면 맨 바깥 그래프로 본다', () => {
+    expect(
+      resolveCallPath(execution, target(TOP), { parents: [], complete: false }),
+    ).toEqual([]);
+  });
+
   it.each<[string, NodeRow[], boolean, Node]>([
     ['부모가 없는데 노드가 다른 워크플로우에 있으면', [], true, target(SUB)],
     ['사슬이 도중에 끊겼으면', [call], false, target(SUB)],
