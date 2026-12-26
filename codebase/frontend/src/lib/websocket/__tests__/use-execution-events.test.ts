@@ -4509,7 +4509,10 @@ describe("useExecutionEvents — execution.sop_trace", () => {
         output: {
           config: {},
           output: {
-            result: { messages: [...TURN1, { role: "user", content: SENT }] },
+            result: {
+              messages: [...TURN1, { role: "user", content: SENT }],
+              endReason: "out_of_scope",
+            },
           },
           status: "ended",
           port: "out_of_scope",
@@ -4551,6 +4554,14 @@ describe("useExecutionEvents — execution.sop_trace", () => {
       expect(texts()).toEqual([`user:${CARRIED}`, errorLine]);
       expect(state().conversationCoverage?.nodeExecutionId).toBe(SECOND_ROW);
       expect(state().selectedResultNodeId).toBe(SECOND_ROW);
+      // 앞 노드의 대화는 그 노드의 결과에 남아 있어 행을 고르면 다시 보인다.
+      expect(
+        state().nodeResults.find((r) => r.nodeId === FIRST)?.outputData,
+      ).toMatchObject({
+        output: {
+          result: { messages: [...TURN1, { role: "user", content: SENT }] },
+        },
+      });
     });
 
     it("대화를 시작하기 전에 끝난 에러는 앞 노드의 대화에 붙이지 않는다", () => {
