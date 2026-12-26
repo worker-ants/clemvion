@@ -74,6 +74,14 @@ const BOOK = {
       description: '환불을 접수한다',
       input: {},
       output: { receiptNo: { kind: 'string' } },
+      binding: {
+        service: 'http',
+        method: 'POST',
+        path: '/refunds',
+        params: { body: { channel: 'sop' } },
+        output: { receiptNo: 'id' },
+        responseExample: { id: 'R-1' },
+      },
     },
   ],
   guides: [],
@@ -446,7 +454,7 @@ describe('작성 실행 API (e2e)', () => {
   it('진행 신호가 끊긴 작성 실행은 조회할 때 닫히고 새 요청을 막지 않는다', async () => {
     const book = await newBook();
     const interrupted = { status: 'failed', failureReason: 'interrupted' };
-    const lost = await insertRun(book, 'running', 120);
+    const lost = await insertRun(book, 'running', 7_200);
     expect(
       dataOf(await editor.get(urlOf(book, `/${lost}`)), 200),
     ).toMatchObject(interrupted);

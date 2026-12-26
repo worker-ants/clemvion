@@ -440,7 +440,9 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
         [w.scenarioRun, w.workspace, w.procedureBook, w.modelConfig, USER],
       );
       await db.query(
-        `INSERT INTO sop_authoring_run (id, workspace_id, procedure_book_id, source_kind, source_chars, model_config_id, model, requested_by) VALUES ($1, $2, $3, 'text', 1, $4, 'gpt', $5)`,
+        // 끝나지 않은 행으로 두면 B 로 옮기는 쓰기가 FK 보다 먼저 절차집마다 하나인 부분 UNIQUE 에 걸린다
+        `INSERT INTO sop_authoring_run (id, workspace_id, procedure_book_id, status, finished_at, source_kind, source_chars, model_config_id, model, requested_by)
+         VALUES ($1, $2, $3, 'cancelled', now(), 'text', 1, $4, 'gpt', $5)`,
         [w.authoringRun, w.workspace, w.procedureBook, w.modelConfig, USER],
       );
       await db.query(
