@@ -65,13 +65,11 @@ const config: Config = {
   // 0.1 s to start one. `--runInBand` (`test:debug`) still has no worker to
   // restart. test/jest-e2e.json is a separate config and does not set this.
   workerIdleMemoryLimit: '1.5GB',
-  // No forceExit: the unit suite exits on its own. The single open handle that
-  // forceExit previously masked was a process-lifetime `CustomGC` libuv handle
-  // from the native `@napi-rs/canvas` addon, which `pdf-parse` (via pdfjs-dist)
-  // loaded at *import* time — pulled in transitively by knowledge-base parser
-  // specs that never actually parse a PDF. `pdf.parser.ts` now `require`s
-  // pdf-parse lazily on first parse, so the addon never loads during unit tests
-  // and `pnpm test -- --detectOpenHandles` reports zero handles. If a future
+  // No forceExit: the unit suite exits on its own. `pdf.parser.ts` still
+  // `require`s pdf-parse on first parse, so only the parser specs load the native
+  // `@napi-rs/canvas` addon behind it (pdfjs-dist), which once kept a
+  // process-lifetime `CustomGC` handle open. Those specs read real PDFs, and
+  // `pnpm test -- --detectOpenHandles` reports zero handles for them. If a future
   // change reintroduces a leak, that flag is the diagnostic; close the resource
   // in afterAll rather than re-adding forceExit. The run-test.sh watchdog
   // remains the backstop for a hang *during* execution.

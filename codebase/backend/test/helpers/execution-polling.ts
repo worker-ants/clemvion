@@ -17,7 +17,7 @@ const isTerminal = (status: string): boolean =>
   TERMINAL_STATUSES.includes(status);
 
 /** `probe` 가 값을 돌려줄 때까지 되풀이한다. 제한 시간을 넘기면 `describeTimeout` 의 문구로 실패한다. */
-async function pollUntil<T>(
+export async function pollUntil<T>(
   probe: () => Promise<T | undefined>,
   timeoutMs: number,
   describeTimeout: () => string,
