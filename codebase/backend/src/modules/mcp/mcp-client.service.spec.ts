@@ -452,7 +452,9 @@ describe('McpClientService', () => {
 
     it('hands the transport a fetch that keeps the init and adds one shared guard dispatcher', async () => {
       const originalFetch = global.fetch;
-      const fetchSpy = jest.fn(() => Promise.resolve(new Response('ok')));
+      const fetchSpy = jest.fn<Promise<Response>, Parameters<typeof fetch>>(
+        () => Promise.resolve(new Response('ok')),
+      );
       global.fetch = fetchSpy;
       try {
         const first = await connectAndTakeFetch();
