@@ -1,0 +1,711 @@
+import { RetryTurnService } from './retry-turn.service';
+import {
+  Execution,
+  ExecutionStatus,
+} from '../executions/entities/execution.entity';
+import {
+  NodeExecution,
+  NodeExecutionStatus,
+} from '../node-executions/entities/node-execution.entity';
+import { Node, NodeCategory } from '../nodes/entities/node.entity';
+import { Edge } from '../edges/entities/edge.entity';
+import { NodeHandler } from '../../nodes/core/node-handler.interface';
+import { CALL_STACK_SCHEMA_VERSION } from '../../shared/execution-resume/resume-call-stack.types';
+import { ExecutionCancelledError } from './workflow-errors';
+import { mockOutput } from './__test__/mock-output';
+import { graphEdge, graphNode } from './__test-utils__/graph-fixtures';
+import { makeUpdateQb } from './__test-utils__/update-query-builder.mock';
+import {
+  type EngineServiceHarness,
+  createEngineServiceHarness,
+  executionId,
+  flushPromises,
+} from './__test-utils__/engine-service-harness';
+
+/**
+ * 서브 워크플로우 안의 노드에서 마지막 턴을 재시도한다(CLE-T-AMTCYH 1번).
+ *
+ * 재시도한 노드가 끝나면 그 서브 워크플로우의 나머지 노드가 돌고, 결과가 호출 노드로 올라가 바깥 워크플로우가 이어진다.
+ * 호출 노드마다 새 행을 만들고 옛 `failed` 행은 그대로 둔다.
+ *
+ * `RetryTurnService` 와 진짜 엔진을 함께 돌린다. 노드 실행 행과 실행 행은 이 파일의 표가 대신한다.
+ */
+describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () => {
+  const TOP_WF = 'top-wf';
+  const MID_WF = 'mid-wf';
+  const SUB_WF = 'sub-wf';
+  const SPAWNED = 'ne-ai-new';
+
+  type Graph = { nodes: Partial<Node>[]; edges: Partial<Edge>[] };
+
+  let h: EngineServiceHarness;
+  let retryTurnService: RetryTurnService;
+
+  /** 실행한 leaf 노드 ID(돈 순서). */
+  let ran: string[];
+  /** 노드 실행 행 표. 엔진이 받아 가는 객체를 그대로 두어 상태를 여기서 읽는다. */
+  let rows: Map<string, Partial<NodeExecution>>;
+  /** 실행 행에 저장된 값. 상태는 하네스의 `dbExecutionStatus` 다. */
+  let executionRow: Partial<Execution>;
+
+  const inWorkflow = (
+    wf: string,
+    nodes: Partial<Node>[],
+    edges: Partial<Edge>[],
+  ): Graph => ({
+    nodes: nodes.map((n) => ({ ...n, workflowId: wf })),
+    edges: edges.map((e) => ({ ...e, workflowId: wf })),
+  });
+
+  const trigger = (id: string) =>
+    graphNode(id, 'manual_trigger', {}, { category: NodeCategory.TRIGGER });
+  const workflowCall = (id: string, target: string) =>
+    graphNode(id, 'workflow', { workflowId: target, mode: 'sync' });
+  const agent = (id = 'ai') =>
+    graphNode(
+      id,
+      'ai_agent',
+      { mode: 'multi_turn', llmConfigId: 'cfg-1', maxTurns: 20 },
+      { category: NodeCategory.AI },
+    );
+
+  // sub-trig → ai → sub-after
+  const subGraph = (after: 'f_leaf' | 'f_boom' = 'f_leaf') =>
+    inWorkflow(
+      SUB_WF,
+      [trigger('sub-trig'), agent(), graphNode('sub-after', after)],
+      [
+        graphEdge('sub-trig', 'out', 'ai'),
+        graphEdge('ai', 'user_ended', 'sub-after'),
+      ],
+    );
+  // mid-trig → wf-mid(SUB_WF 호출) → mid-after. wf-mid 에는 에러 연결선이 없다.
+  const midGraph = () =>
+    inWorkflow(
+      MID_WF,
+      [
+        trigger('mid-trig'),
+        workflowCall('wf-mid', SUB_WF),
+        graphNode('mid-after', 'f_leaf'),
+      ],
+      [
+        graphEdge('mid-trig', 'out', 'wf-mid'),
+        graphEdge('wf-mid', 'out', 'mid-after'),
+      ],
+    );
+  // top-trig → wf-top ─out→ top-ok
+  //                   └error→ top-err (errorEdge 일 때만)
+  const topGraph = (
+    target: string,
+    { errorEdge = false, extra = [] as Partial<Node>[] } = {},
+  ) =>
+    inWorkflow(
+      TOP_WF,
+      [
+        trigger('top-trig'),
+        workflowCall('wf-top', target),
+        graphNode('top-ok', 'f_leaf'),
+        graphNode('top-err', 'f_leaf'),
+        ...extra,
+      ],
+      [
+        graphEdge('top-trig', 'out', 'wf-top'),
+        graphEdge('wf-top', 'out', 'top-ok'),
+        ...(errorEdge ? [graphEdge('wf-top', 'error', 'top-err')] : []),
+      ],
+    );
+
+  const armGraphs = (...graphs: Graph[]) => {
+    const nodes = graphs.flatMap((g) => g.nodes);
+    const edges = graphs.flatMap((g) => g.edges);
+    h.mockNodeRepo.findBy.mockImplementation(
+      ({ workflowId: wf }: { workflowId: string }) =>
+        Promise.resolve(nodes.filter((n) => n.workflowId === wf)),
+    );
+    h.mockEdgeRepo.findBy.mockImplementation(
+      ({ workflowId: wf }: { workflowId: string }) =>
+        Promise.resolve(edges.filter((e) => e.workflowId === wf)),
+    );
+    h.mockNodeRepo.findOneBy.mockImplementation(({ id }: { id: string }) =>
+      Promise.resolve(nodes.find((n) => n.id === id) ?? null),
+    );
+  };
+
+  const addRow = (
+    id: string,
+    nodeId: string,
+    status: NodeExecutionStatus,
+    parentNodeExecutionId: string | null,
+    inputData: Record<string, unknown> = {},
+  ) => {
+    const row: Partial<NodeExecution> = {
+      id,
+      executionId,
+      nodeId,
+      status,
+      parentNodeExecutionId,
+      inputData,
+      startedAt: new Date(Date.now() - 60_000),
+    };
+    rows.set(id, row);
+    return row;
+  };
+
+  /** 재시도 명령이 만든 새 행. 부모는 옛 행에서 옮긴 값이다. */
+  const addSpawnedRow = (parentNodeExecutionId: string | null) =>
+    addRow(SPAWNED, 'ai', NodeExecutionStatus.RUNNING, parentNodeExecutionId, {
+      _retryState: {
+        messages: [
+          { role: 'system', content: 'sys' },
+          { role: 'user', content: 'first' },
+          { role: 'assistant', content: 'ack' },
+        ],
+        turnCount: 1,
+        totalInputTokens: 10,
+        totalOutputTokens: 5,
+        toolCalls: 0,
+        model: 'test-model',
+        lastUserMessage: 'please retry me',
+        lastUserMessageSource: 'ai_message',
+        expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+      },
+    });
+
+  /** 한 단계 중첩의 실패 기록과 새 행. wf-top 이 부른 SUB_WF 안에서 ai 가 실패했다. */
+  const seedOneLevel = () => {
+    const oldTop = addRow(
+      'ne-top-old',
+      'wf-top',
+      NodeExecutionStatus.FAILED,
+      null,
+      { q: 'top-input' },
+    );
+    addRow('ne-ai-old', 'ai', NodeExecutionStatus.FAILED, 'ne-top-old');
+    const spawned = addSpawnedRow('ne-top-old');
+    return { oldTop, spawned };
+  };
+
+  /** 두 단계 중첩의 실패 기록과 새 행. wf-top → wf-mid → ai. */
+  const seedTwoLevels = () => {
+    addRow('ne-top-old', 'wf-top', NodeExecutionStatus.FAILED, null);
+    addRow('ne-mid-old', 'wf-mid', NodeExecutionStatus.FAILED, 'ne-top-old');
+    return { spawned: addSpawnedRow('ne-mid-old') };
+  };
+
+  /** 재시도가 만든 호출 노드의 새 행. */
+  const newRowsOf = (nodeId: string) =>
+    [...rows.values()].filter(
+      (r) => r.nodeId === nodeId && !String(r.id).endsWith('-old'),
+    );
+  const runningRows = () =>
+    [...rows.values()].filter((r) => r.status === NodeExecutionStatus.RUNNING);
+
+  const nodeEvents = (type: string) =>
+    h.mockWebsocketService.emitNodeEvent.mock.calls
+      .filter((c: unknown[]) => c[2] === `execution.node.${type}`)
+      .map((c: unknown[]) => c[3] as Record<string, unknown>);
+  const executionEvents = () =>
+    h.mockWebsocketService.emitExecutionEvent.mock.calls.map(
+      (c: unknown[]) => c[1],
+    );
+
+  const registerAgent = (turn: () => unknown) => {
+    const handler = {
+      validate: () => ({ valid: true, errors: [] }),
+      execute: jest.fn(),
+      processMultiTurnMessage: jest.fn(async () => turn()),
+      endMultiTurnConversation: jest.fn(),
+    } as unknown as NodeHandler & { processMultiTurnMessage: jest.Mock };
+    h.handlerRegistry.register('ai_agent', handler);
+    return handler;
+  };
+
+  const turnMessages = [
+    { role: 'user', content: 'please retry me' },
+    { role: 'assistant', content: 'retried OK' },
+  ];
+  const endedTurn = () => ({
+    config: { mode: 'multi_turn' },
+    output: {
+      result: {
+        messages: turnMessages,
+        message: 'retried OK',
+        turnCount: 2,
+        endReason: 'user_ended',
+      },
+    },
+    meta: { interactionType: 'ai_conversation', model: 'test-model' },
+    port: 'user_ended',
+    status: 'ended',
+  });
+  const waitingTurn = () => ({
+    config: { mode: 'multi_turn' },
+    output: {
+      result: { messages: turnMessages, message: 'retried OK', turnCount: 2 },
+    },
+    meta: { interactionType: 'ai_conversation', model: 'test-model' },
+    status: 'waiting_for_input',
+    _resumeState: {
+      messages: turnMessages,
+      turnCount: 2,
+      totalInputTokens: 20,
+      totalOutputTokens: 10,
+      toolCalls: 0,
+      model: 'test-model',
+    },
+  });
+  const failedTurn = () => {
+    throw Object.assign(new Error('429'), { status: 429 });
+  };
+
+  const retry = async () => {
+    await retryTurnService.applyRetryLastTurn(executionId, SPAWNED);
+    await flushPromises();
+  };
+
+  beforeEach(async () => {
+    h = await createEngineServiceHarness();
+    ({ retryTurnService } = h);
+    ran = [];
+    rows = new Map();
+
+    const register = (type: string, execute: NodeHandler['execute']) =>
+      h.handlerRegistry.register(type, {
+        validate: () => ({ valid: true, errors: [] }),
+        execute: jest.fn(execute),
+      });
+    register('f_leaf', async (_input, _config, context) => {
+      ran.push(context.nodeId as string);
+      return mockOutput({ ran: context.nodeId });
+    });
+    register('f_boom', async () => {
+      throw new Error('inner node blew up');
+    });
+
+    // 실행 행: 실패로 끝난 실행. 상태 전이 UPDATE 는 SQL 의 상태 목록과 지금 상태를 대조한다.
+    executionRow = {
+      id: executionId,
+      workflowId: TOP_WF,
+      startedAt: new Date(Date.now() - 120_000),
+      finishedAt: new Date(Date.now() - 30_000),
+      recursionDepth: 0,
+      inputData: { parameters: { from: 'execution' } },
+    };
+    h.dbExecutionStatus = ExecutionStatus.FAILED;
+    h.mockExecutionRepo.findOneBy.mockImplementation(() =>
+      Promise.resolve({ ...executionRow, status: h.dbExecutionStatus }),
+    );
+    h.mockExecutionRepo.save.mockImplementation(
+      (entity: Partial<Execution>) => {
+        Object.assign(executionRow, entity);
+        if (entity.status) h.dbExecutionStatus = entity.status;
+        return Promise.resolve(entity);
+      },
+    );
+    h.mockExecutionRepo.query.mockImplementation(
+      (sql: string, params: unknown[]) => {
+        if (!sql.includes(`'${h.dbExecutionStatus}'`)) {
+          return Promise.resolve([]);
+        }
+        h.dbExecutionStatus = params[1] as ExecutionStatus;
+        executionRow.outputData = params[5]
+          ? (JSON.parse(params[5] as string) as Record<string, unknown>)
+          : undefined;
+        return Promise.resolve([{ id: executionId }]);
+      },
+    );
+
+    // 노드 실행 행 표
+    let created = 0;
+    h.mockNodeExecutionRepo.create.mockImplementation(
+      (data: Partial<NodeExecution>) => {
+        created += 1;
+        return {
+          id: `ne-${data.nodeId}-new-${created}`,
+          startedAt: new Date(),
+          ...data,
+        };
+      },
+    );
+    h.mockNodeExecutionRepo.save.mockImplementation(
+      (entity: Partial<NodeExecution>) => {
+        rows.set(entity.id as string, entity);
+        return Promise.resolve(entity);
+      },
+    );
+    h.mockNodeExecutionRepo.findOneBy = jest.fn(({ id }: { id: string }) =>
+      Promise.resolve(rows.get(id) ?? null),
+    );
+    h.mockNodeExecutionRepo.findOne.mockImplementation(
+      ({ where }: { where: Partial<NodeExecution> }) =>
+        Promise.resolve(
+          where.id !== undefined
+            ? (rows.get(where.id) ?? null)
+            : ([...rows.values()]
+                .filter(
+                  (r) =>
+                    r.nodeId === where.nodeId &&
+                    (where.status === undefined || r.status === where.status),
+                )
+                .at(-1) ?? null),
+        ),
+    );
+    // 조건부 UPDATE: 행 ID 와 상태 조건을 표에 대조하고 적용한다.
+    h.mockNodeExecutionRepo.createQueryBuilder.mockImplementation(() => {
+      const where: Record<string, unknown> = {};
+      let set: Record<string, unknown> = {};
+      const collect = (_sql: string, params?: Record<string, unknown>) =>
+        Object.assign(where, params);
+      return makeUpdateQb({
+        set: (values: Record<string, unknown>) => {
+          set = values;
+        },
+        where: collect,
+        andWhere: collect,
+        execute: jest.fn(() => {
+          const row = rows.get(where.id as string);
+          const applies =
+            row !== undefined &&
+            (where.running === undefined || row.status === where.running);
+          if (applies) {
+            Object.assign(
+              row,
+              Object.fromEntries(
+                Object.entries(set).filter(([, v]) => typeof v !== 'function'),
+              ),
+            );
+          }
+          return Promise.resolve({ affected: applies ? 1 : 0 });
+        }),
+      });
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  describe('재시도한 턴이 대화를 끝냈다', () => {
+    it('서브 워크플로우의 나머지 노드와 바깥 노드를 이어서 돌리고 실행을 완료한다', async () => {
+      armGraphs(subGraph(), topGraph(SUB_WF));
+      seedOneLevel();
+      registerAgent(endedTurn);
+
+      await retry();
+
+      expect(ran).toEqual(['sub-after', 'top-ok']);
+      expect(h.dbExecutionStatus).toBe(ExecutionStatus.COMPLETED);
+      // 실행 결과는 맨 바깥 그래프에서 읽는다.
+      expect(executionRow.outputData).toEqual({ ran: 'top-ok' });
+      expect(
+        executionEvents().filter((e) => e === 'execution.completed'),
+      ).toHaveLength(1);
+      expect(runningRows()).toEqual([]);
+    });
+
+    it('호출 노드의 새 행을 만들어 completed 로 닫고 옛 failed 행은 그대로 둔다', async () => {
+      armGraphs(subGraph(), topGraph(SUB_WF));
+      const { oldTop, spawned } = seedOneLevel();
+      const oldBefore = { ...oldTop };
+      registerAgent(endedTurn);
+
+      await retry();
+
+      const [newTop, ...others] = newRowsOf('wf-top');
+      expect(others).toEqual([]);
+      expect(newTop).toMatchObject({
+        executionId,
+        status: NodeExecutionStatus.COMPLETED,
+        parentNodeExecutionId: null,
+        inputData: { q: 'top-input' },
+        outputData: expect.objectContaining({
+          output: { result: { ran: 'sub-after' } },
+        }) as unknown,
+      });
+      expect(oldTop).toEqual(oldBefore);
+      // 재시도한 노드와 그 뒤 노드는 새 호출 노드 행 아래에 묶인다.
+      expect(spawned.parentNodeExecutionId).toBe(newTop.id);
+      expect(newRowsOf('sub-after')[0].parentNodeExecutionId).toBe(newTop.id);
+      expect(newRowsOf('top-ok')[0].parentNodeExecutionId).toBeNull();
+    });
+
+    it('바깥 호출 노드부터 node.started 를 보낸다', async () => {
+      armGraphs(subGraph(), midGraph(), topGraph(MID_WF));
+      seedTwoLevels();
+      registerAgent(endedTurn);
+
+      await retry();
+
+      const [newTop] = newRowsOf('wf-top');
+      const [newMid] = newRowsOf('wf-mid');
+      expect(nodeEvents('started').slice(0, 3)).toEqual([
+        expect.objectContaining({
+          nodeExecutionId: newTop.id,
+          parentNodeExecutionId: undefined,
+          nodeType: 'workflow',
+          nodeLabel: 'wf-top',
+        }),
+        expect.objectContaining({
+          nodeExecutionId: newMid.id,
+          parentNodeExecutionId: newTop.id,
+        }),
+        expect.objectContaining({
+          nodeExecutionId: SPAWNED,
+          parentNodeExecutionId: newMid.id,
+        }),
+      ]);
+    });
+
+    it('두 단계 중첩이면 안쪽부터 차례로 올라간다', async () => {
+      armGraphs(subGraph(), midGraph(), topGraph(MID_WF));
+      seedTwoLevels();
+      registerAgent(endedTurn);
+
+      await retry();
+
+      expect(ran).toEqual(['sub-after', 'mid-after', 'top-ok']);
+      expect(newRowsOf('wf-mid')).toEqual([
+        expect.objectContaining({
+          status: NodeExecutionStatus.COMPLETED,
+          parentNodeExecutionId: newRowsOf('wf-top')[0].id,
+        }),
+      ]);
+      expect(newRowsOf('wf-top')).toEqual([
+        expect.objectContaining({
+          status: NodeExecutionStatus.COMPLETED,
+          parentNodeExecutionId: null,
+        }),
+      ]);
+      expect(h.dbExecutionStatus).toBe(ExecutionStatus.COMPLETED);
+    });
+
+    it('뒤에 온 서브 워크플로우 노드가 실패하면 호출 노드의 에러 포트로 간다', async () => {
+      armGraphs(subGraph('f_boom'), topGraph(SUB_WF, { errorEdge: true }));
+      seedOneLevel();
+      registerAgent(endedTurn);
+
+      await retry();
+
+      expect(ran).toEqual(['top-err']);
+      expect(newRowsOf('wf-top')).toEqual([
+        expect.objectContaining({ status: NodeExecutionStatus.FAILED }),
+      ]);
+      expect(h.dbExecutionStatus).toBe(ExecutionStatus.COMPLETED);
+    });
+  });
+
+  describe('재시도한 턴이 다시 기다린다', () => {
+    it('호출 스택을 저장하고 새 호출 노드 행을 running 으로 둔다', async () => {
+      armGraphs(subGraph(), midGraph(), topGraph(MID_WF));
+      const { spawned } = seedTwoLevels();
+      registerAgent(waitingTurn);
+
+      await retry();
+
+      expect(ran).toEqual([]);
+      expect(h.dbExecutionStatus).toBe(ExecutionStatus.WAITING_FOR_INPUT);
+      expect(spawned.status).toBe(NodeExecutionStatus.WAITING_FOR_INPUT);
+      expect(executionRow.resumeCallStack).toEqual({
+        version: CALL_STACK_SCHEMA_VERSION,
+        frames: [
+          { workflowId: MID_WF, invokerNodeId: 'wf-top', recursionDepth: 1 },
+          { workflowId: SUB_WF, invokerNodeId: 'wf-mid', recursionDepth: 2 },
+        ],
+      });
+      // 다음 재개는 대기 행의 부모를 따라 이 행들을 찾아 닫는다.
+      expect(newRowsOf('wf-top')[0].status).toBe(NodeExecutionStatus.RUNNING);
+      expect(newRowsOf('wf-mid')[0].status).toBe(NodeExecutionStatus.RUNNING);
+      expect(spawned.parentNodeExecutionId).toBe(newRowsOf('wf-mid')[0].id);
+    });
+  });
+
+  describe('재시도한 턴이 다시 실패한다', () => {
+    it('호출 노드의 에러 포트에 연결선이 있으면 그쪽으로 이어 간다', async () => {
+      armGraphs(subGraph(), topGraph(SUB_WF, { errorEdge: true }));
+      const { spawned } = seedOneLevel();
+      registerAgent(failedTurn);
+
+      await retry();
+
+      expect(ran).toEqual(['top-err']);
+      expect(spawned.status).toBe(NodeExecutionStatus.FAILED);
+      expect(newRowsOf('wf-top')).toEqual([
+        expect.objectContaining({ status: NodeExecutionStatus.FAILED }),
+      ]);
+      expect(h.dbExecutionStatus).toBe(ExecutionStatus.COMPLETED);
+      expect(executionEvents()).not.toContain('execution.failed');
+    });
+
+    it('연결선이 없으면 새 호출 노드 행을 모두 failed 로 닫고 실행을 실패로 끝낸다', async () => {
+      armGraphs(subGraph(), midGraph(), topGraph(MID_WF));
+      const { spawned } = seedTwoLevels();
+      registerAgent(failedTurn);
+
+      await retry();
+
+      expect(ran).toEqual([]);
+      expect(spawned.status).toBe(NodeExecutionStatus.FAILED);
+      for (const nodeId of ['wf-top', 'wf-mid']) {
+        expect(newRowsOf(nodeId)).toEqual([
+          expect.objectContaining({ status: NodeExecutionStatus.FAILED }),
+        ]);
+      }
+      expect(h.dbExecutionStatus).toBe(ExecutionStatus.FAILED);
+      expect(
+        executionEvents().filter((e) => e === 'execution.failed'),
+      ).toHaveLength(1);
+    });
+  });
+
+  describe('재시도가 도중에 끝난다', () => {
+    it('실행 중지로 끝나면 새 호출 노드 행을 cancelled 로 닫는다', async () => {
+      armGraphs(subGraph(), midGraph(), topGraph(MID_WF));
+      seedTwoLevels();
+      registerAgent(endedTurn);
+      jest
+        .spyOn(h.aiTurnOrchestrator, 'processAiResumeTurn')
+        .mockImplementation(() => {
+          h.dbExecutionStatus = ExecutionStatus.CANCELLED;
+          return Promise.reject(new ExecutionCancelledError(executionId));
+        });
+
+      await retry();
+
+      for (const nodeId of ['wf-top', 'wf-mid']) {
+        expect(newRowsOf(nodeId)).toEqual([
+          expect.objectContaining({ status: NodeExecutionStatus.CANCELLED }),
+        ]);
+      }
+      expect(runningRows()).toEqual([]);
+      expect(h.dbExecutionStatus).toBe(ExecutionStatus.CANCELLED);
+    });
+
+    it('호출 노드 행을 만들다 예외가 나면 앞서 만든 행을 닫고 실행을 실패로 끝낸다', async () => {
+      armGraphs(subGraph(), midGraph(), topGraph(MID_WF));
+      const { spawned } = seedTwoLevels();
+      const handler = registerAgent(endedTurn);
+      const save = h.mockNodeExecutionRepo.save.getMockImplementation();
+      h.mockNodeExecutionRepo.save.mockImplementation(
+        (entity: Partial<NodeExecution>) =>
+          entity.nodeId === 'wf-mid'
+            ? Promise.reject(new Error('db down'))
+            : save?.(entity),
+      );
+
+      await retry();
+
+      expect(handler.processMultiTurnMessage).not.toHaveBeenCalled();
+      expect(newRowsOf('wf-top')).toEqual([
+        expect.objectContaining({ status: NodeExecutionStatus.FAILED }),
+      ]);
+      expect(spawned.status).toBe(NodeExecutionStatus.FAILED);
+      expect(h.dbExecutionStatus).toBe(ExecutionStatus.FAILED);
+      expect(executionEvents()).toContain('execution.failed');
+    });
+  });
+
+  describe('재진입을 거절한다', () => {
+    /** 새 행만 failed 로 닫히고 호출 노드 행 · 턴 · 실행 행에는 아무 일도 없다. */
+    const expectRejected = async (reason: RegExp) => {
+      const handler = registerAgent(endedTurn);
+      const callRows = () =>
+        [...rows.values()].filter((r) => String(r.nodeId).startsWith('wf-'));
+      const before = callRows().map((r) => ({ ...r }));
+
+      await retry();
+
+      expect(rows.get(SPAWNED)).toMatchObject({
+        status: NodeExecutionStatus.FAILED,
+        error: { message: expect.stringMatching(reason) as unknown },
+      });
+      expect(handler.processMultiTurnMessage).not.toHaveBeenCalled();
+      expect(ran).toEqual([]);
+      expect(callRows()).toEqual(before);
+      expect(executionRow.finishedAt).toBeInstanceOf(Date);
+      expect(executionEvents()).toEqual([]);
+    };
+
+    it('실행이 이미 failed 가 아니면 호출 노드 행을 만들지 않는다', async () => {
+      armGraphs(subGraph(), topGraph(SUB_WF));
+      seedOneLevel();
+      h.dbExecutionStatus = ExecutionStatus.RUNNING;
+
+      await expectRejected(/no longer failed/);
+    });
+
+    it('부모 사슬에 Workflow 노드가 아닌 행이 끼어 있으면 거절한다', async () => {
+      // 병렬 분기에서 부른 서브 워크플로우 안의 노드다. 분기 한가운데로는 되돌아갈 수 없다.
+      armGraphs(
+        subGraph(),
+        topGraph(SUB_WF, { extra: [graphNode('par', 'parallel')] }),
+      );
+      addRow('ne-par', 'par', NodeExecutionStatus.FAILED, null);
+      addRow('ne-top-old', 'wf-top', NodeExecutionStatus.FAILED, 'ne-par');
+      addSpawnedRow('ne-top-old');
+
+      await expectRejected(/call path/);
+    });
+
+    it('호출 노드가 컨테이너 본문에 있으면 거절한다', async () => {
+      const top = topGraph(SUB_WF);
+      const invoker = top.nodes.find((n) => n.id === 'wf-top');
+      Object.assign(invoker!, { containerId: 'loop-1' });
+      armGraphs(subGraph(), top);
+      seedOneLevel();
+
+      await expectRejected(/call path/);
+    });
+
+    it('호출 노드 행이 없으면 거절한다', async () => {
+      armGraphs(subGraph(), midGraph(), topGraph(MID_WF));
+      addRow('ne-mid-old', 'wf-mid', NodeExecutionStatus.FAILED, 'ne-gone');
+      addSpawnedRow('ne-mid-old');
+
+      await expectRejected(/call path/);
+    });
+
+    it('호출 노드 정의가 지워졌으면 거절한다', async () => {
+      const top = topGraph(SUB_WF);
+      top.nodes = top.nodes.filter((n) => n.id !== 'wf-top');
+      armGraphs(subGraph(), top);
+      seedOneLevel();
+
+      await expectRejected(/call path/);
+    });
+
+    it('다른 워크플로우의 노드인데 부모 행이 없으면 거절한다', async () => {
+      // 부모 행을 남기기 전에 만든 옛 행이다. 어느 호출에서 돌았는지 알 수 없다.
+      armGraphs(subGraph(), topGraph(SUB_WF));
+      addSpawnedRow(null);
+
+      await expectRejected(/call path/);
+    });
+  });
+
+  it('부모가 Background 노드 행뿐이면 종전처럼 실행의 그래프로 이어 간다', async () => {
+    // Background 본문의 입력 대기는 CLE-T-SPW8MA 가 정한다. 이 수정은 그 동작을 바꾸지 않는다.
+    armGraphs(
+      inWorkflow(
+        TOP_WF,
+        [
+          graphNode('bg', 'background'),
+          agent(),
+          graphNode('bg-after', 'f_leaf'),
+        ],
+        [
+          graphEdge('bg', 'background', 'ai'),
+          graphEdge('ai', 'user_ended', 'bg-after'),
+        ],
+      ),
+    );
+    addRow('ne-bg', 'bg', NodeExecutionStatus.COMPLETED, null);
+    addSpawnedRow('ne-bg');
+    registerAgent(endedTurn);
+
+    await retry();
+
+    expect(ran).toEqual(['bg-after']);
+    expect(newRowsOf('bg').map((r) => r.id)).toEqual(['ne-bg']);
+    expect(h.dbExecutionStatus).toBe(ExecutionStatus.COMPLETED);
+  });
+});

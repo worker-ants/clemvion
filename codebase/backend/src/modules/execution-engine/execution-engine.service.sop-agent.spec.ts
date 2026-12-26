@@ -739,11 +739,11 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
               : [],
         );
         const nested = service as unknown as {
-          driveResumeFrame: (
+          driveCallStackResume: (
             execution: unknown,
             context: unknown,
             opts: Record<string, unknown>,
-          ) => Promise<{ parked: boolean }>;
+          ) => Promise<void>;
           dispatchResumeTurn: (
             ctx: Record<string, unknown>,
           ) => Promise<unknown>;
@@ -752,15 +752,22 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
           .spyOn(nested, 'dispatchResumeTurn')
           .mockResolvedValue(PARK_RELEASED);
 
-        await nested.driveResumeFrame(
-          { id: executionId, workflowId },
+        await nested.driveCallStackResume(
+          { id: executionId, workflowId, status: ExecutionStatus.RUNNING },
           subject().contextService.createContext(executionId, workflowId),
           {
-            workflowId: SUB_WORKFLOW_ID,
-            startNode: subNode,
-            isInnermost: true,
-            resultBasis: 'last-executed',
-            executedNodes: new Set<string>(),
+            node: subNode,
+            nodeExec: { id: 'ne-sub', parentNodeExecutionId: 'ne-call' },
+            callStack: {
+              version: 1,
+              frames: [
+                {
+                  workflowId: SUB_WORKFLOW_ID,
+                  invokerNodeId: 'node-call',
+                  recursionDepth: 1,
+                },
+              ],
+            },
             isAiConversation: true,
           },
         );

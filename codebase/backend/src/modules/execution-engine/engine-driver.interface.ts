@@ -11,6 +11,7 @@ import type { GraphEdge } from './graph/graph-builder';
 import type { TransitionOptions } from './state/state-machine';
 // C-1 후속 — graph/dispatch 헬퍼 타입을 leaf 모듈에서 가져온다 (이전엔 execution-engine.service.ts 에서 import → 타입 레벨 순환).
 import type {
+  CalledFramesDriveParams,
   ExecutionGraphState,
   NodeDispatchLoopParams,
 } from './types/graph-dispatch.types';
@@ -293,6 +294,20 @@ export interface RetryEngineDriver
   runNodeDispatchLoop(
     params: NodeDispatchLoopParams,
   ): Promise<{ parked: boolean; lastExecutedNodeId?: string }>;
+
+  /**
+   * 서브 워크플로우 안의 노드에서 턴을 이어 가고 호출 체인을 따라 맨 바깥 그래프까지 진행한다. 대기 뒤 재개와 마지막 턴
+   * 재시도가 함께 쓴다. `parked` 면 실행이 다시 기다리는 중이고, 아니면 `output` 이 실행의 결과다. 실행을 마감하는 것은
+   * 호출부가 한다.
+   *
+   * @throws 맨 바깥 그래프의 실패, 에러 포트에 연결선이 없는 서브 워크플로우 실패, 취소, 서버 쪽 중단.
+   * @internal — EngineDriver 계약(ENGINE_DRIVER)을 통해서만 호출. 모듈 외부 직접 참조 금지.
+   */
+  driveCalledFrames(
+    savedExecution: Execution,
+    context: ExecutionContext,
+    params: CalledFramesDriveParams,
+  ): Promise<{ parked: boolean; output: unknown }>;
 
   /**
    * back-edge(loop) 후보 중 source 노드의 출력 포트가 통과시킨 첫 활성 back-edge

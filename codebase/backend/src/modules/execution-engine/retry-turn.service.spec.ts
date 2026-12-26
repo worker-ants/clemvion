@@ -115,6 +115,9 @@ describe('RetryTurnService', () => {
       rehydrateContext: jest.fn(),
       loadAndBuildGraph: jest.fn(),
       runNodeDispatchLoop: jest.fn().mockResolvedValue({ parked: false }),
+      driveCalledFrames: jest
+        .fn()
+        .mockResolvedValue({ parked: true, output: undefined }),
       findActivatedBackEdge: jest.fn().mockReturnValue(null),
       clearLlmDefaultConfigCache: jest.fn(),
     } as unknown as jest.Mocked<RetryEngineDriver>;
@@ -777,10 +780,15 @@ describe('RetryTurnService', () => {
         mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
         mockExecutionRepo.findOneBy.mockResolvedValue({
           id: EXEC,
+          workflowId: 'wf-1',
           status,
           startedAt: new Date(),
         });
-        mockNodeRepo.findOneBy.mockResolvedValue({ id: NODE_ID, type: 'ai' });
+        mockNodeRepo.findOneBy.mockResolvedValue({
+          id: NODE_ID,
+          workflowId: 'wf-1',
+          type: 'ai',
+        });
         const nodeUpdates = captureNodeUpdates();
         const claim = installExecutionClaim(1);
 
@@ -805,11 +813,16 @@ describe('RetryTurnService', () => {
       mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
       mockExecutionRepo.findOneBy.mockResolvedValue({
         id: EXEC,
+        workflowId: 'wf-1',
         status: ExecutionStatus.FAILED,
         startedAt: new Date(),
         finishedAt: new Date(),
       });
-      mockNodeRepo.findOneBy.mockResolvedValue({ id: NODE_ID, type: 'ai' });
+      mockNodeRepo.findOneBy.mockResolvedValue({
+        id: NODE_ID,
+        workflowId: 'wf-1',
+        type: 'ai',
+      });
       captureNodeUpdates();
       const claim = installExecutionClaim(0);
 
@@ -830,13 +843,18 @@ describe('RetryTurnService', () => {
       mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
       const execution = {
         id: EXEC,
+        workflowId: 'wf-1',
         status: ExecutionStatus.FAILED,
         startedAt: new Date(),
         finishedAt: new Date(),
         error: { message: '앞선 실패' },
       };
       mockExecutionRepo.findOneBy.mockResolvedValue(execution);
-      mockNodeRepo.findOneBy.mockResolvedValue({ id: NODE_ID, type: 'ai' });
+      mockNodeRepo.findOneBy.mockResolvedValue({
+        id: NODE_ID,
+        workflowId: 'wf-1',
+        type: 'ai',
+      });
       const nodeUpdates = captureNodeUpdates();
       installExecutionClaim(0);
 
@@ -857,10 +875,15 @@ describe('RetryTurnService', () => {
       mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
       mockExecutionRepo.findOneBy.mockResolvedValue({
         id: EXEC,
+        workflowId: 'wf-1',
         status: ExecutionStatus.RUNNING,
         startedAt: new Date(),
       });
-      mockNodeRepo.findOneBy.mockResolvedValue({ id: NODE_ID, type: 'ai' });
+      mockNodeRepo.findOneBy.mockResolvedValue({
+        id: NODE_ID,
+        workflowId: 'wf-1',
+        type: 'ai',
+      });
       mockNodeExecutionRepo.createQueryBuilder = mockGuardedUpdateBuilder(
         (n) => ({ affected: n === 1 ? 1 : 0 }),
       );
@@ -888,6 +911,7 @@ describe('RetryTurnService', () => {
       mockExecutionRepo.findOneBy.mockResolvedValue(execution);
       mockNodeRepo.findOneBy.mockResolvedValue({
         id: NODE_ID,
+        workflowId: 'wf-1',
         type: 'sop_agent',
       });
       (mockDriver.loadAndBuildGraph as jest.Mock).mockRejectedValue(
@@ -929,7 +953,11 @@ describe('RetryTurnService', () => {
         };
         mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
         mockExecutionRepo.findOneBy.mockResolvedValue(execution);
-        mockNodeRepo.findOneBy.mockResolvedValue({ id: NODE_ID, type: 'ai' });
+        mockNodeRepo.findOneBy.mockResolvedValue({
+          id: NODE_ID,
+          workflowId: 'wf-1',
+          type: 'ai',
+        });
       });
 
       const nodeFailed = () =>
@@ -1101,6 +1129,7 @@ describe('RetryTurnService', () => {
       });
       mockNodeRepo.findOneBy.mockResolvedValue({
         id: NODE_ID,
+        workflowId: 'wf-1',
         type: 'sop_agent',
       });
       (mockDriver.loadAndBuildGraph as jest.Mock).mockRejectedValue(
@@ -1131,7 +1160,11 @@ describe('RetryTurnService', () => {
       mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
       mockExecutionRepo.findOneBy.mockResolvedValue(null);
       // node lookup would succeed, but execution-not-found takes precedence.
-      mockNodeRepo.findOneBy.mockResolvedValue({ id: NODE_ID, type: 'ai' });
+      mockNodeRepo.findOneBy.mockResolvedValue({
+        id: NODE_ID,
+        workflowId: 'wf-1',
+        type: 'ai',
+      });
       await service.applyRetryLastTurn(EXEC, SPAWNED_ID);
       expectGraphNotDriven();
       expect(row.status).toBe(NodeExecutionStatus.FAILED);
@@ -1202,7 +1235,13 @@ describe('RetryTurnService', () => {
         status: ExecutionStatus.FAILED,
         startedAt: new Date(Date.now() - 10_000),
       };
-      node = { id: NODE_ID, type: 'ai', label: 'AI', config: {} };
+      node = {
+        id: NODE_ID,
+        workflowId: 'wf-1',
+        type: 'ai',
+        label: 'AI',
+        config: {},
+      };
 
       mockNodeExecutionRepo.findOneBy.mockResolvedValue(spawnedRow);
       // 2026-07-27 — 종결부의 guarded 마감이 **DB 를 다시 읽는다.** 재진입 claim 이
@@ -1303,6 +1342,112 @@ describe('RetryTurnService', () => {
 
         expect(mockDriver.loadAndBuildGraph).not.toHaveBeenCalled();
         expect(retryOptions()).toEqual({ nodeExecutionId: SPAWNED_ID });
+      });
+    });
+
+    // CLE-T-AMTCYH — 전체 흐름은 `execution-engine.service.retry-sub-workflow.spec.ts` 가 본다. 여기서는 경로 판정과
+    // 엔진에 넘기는 값만 본다.
+    describe('서브 워크플로우 안의 노드', () => {
+      const CALL_ROW = 'ne-call-old';
+      let callNode: Record<string, unknown>;
+
+      beforeEach(() => {
+        callNode = { id: 'n-call', workflowId: 'wf-1', type: 'workflow' };
+        spawnedRow.parentNodeExecutionId = CALL_ROW;
+        node.workflowId = 'wf-sub';
+        mockNodeExecutionRepo.findOneBy.mockImplementation(
+          ({ id }: { id: string }) =>
+            Promise.resolve(
+              id === CALL_ROW
+                ? {
+                    id,
+                    executionId: EXEC,
+                    nodeId: 'n-call',
+                    status: NodeExecutionStatus.FAILED,
+                    parentNodeExecutionId: null,
+                    inputData: { from: 'old' },
+                  }
+                : spawnedRow,
+            ),
+        );
+        mockNodeExecutionRepo.create = jest.fn((e: object) => ({
+          id: 'ne-call-new',
+          ...e,
+        }));
+        mockNodeRepo.findOneBy.mockImplementation(({ id }: { id: string }) =>
+          Promise.resolve(id === 'n-call' ? callNode : node),
+        );
+      });
+
+      const drivenFrames = () =>
+        (mockDriver.driveCalledFrames as jest.Mock).mock.calls.map(
+          (c: unknown[]) => (c[2] as { frames: unknown }).frames,
+        );
+
+      it('실행의 재귀 깊이부터 세어 호출 스택을 만들고 엔진에 넘긴다', async () => {
+        execution.recursionDepth = 2;
+
+        await service.applyRetryLastTurn(EXEC, SPAWNED_ID);
+
+        expect(drivenFrames()).toEqual([
+          [
+            {
+              workflowId: 'wf-sub',
+              invokerNodeId: 'n-call',
+              recursionDepth: 3,
+            },
+          ],
+        ]);
+        expect(mockDriver.runNodeDispatchLoop).not.toHaveBeenCalled();
+      });
+
+      it('자기 자신을 부른 재귀 호출이면 실행의 워크플로우에 있는 노드라도 호출 노드를 거쳐 이어 간다', async () => {
+        node.workflowId = 'wf-1';
+        execution.recursionDepth = 0;
+
+        await service.applyRetryLastTurn(EXEC, SPAWNED_ID);
+
+        expect(drivenFrames()).toEqual([
+          [{ workflowId: 'wf-1', invokerNodeId: 'n-call', recursionDepth: 1 }],
+        ]);
+        expect(mockDriver.loadAndBuildGraph).not.toHaveBeenCalled();
+      });
+
+      it('SOP 에이전트 노드의 out_of_scope 포트는 서브 워크플로우의 그래프에서 본다', async () => {
+        node.type = 'sop_agent';
+        (mockDriver.loadAndBuildGraph as jest.Mock).mockResolvedValue({
+          outgoingEdgeMap: new Map(),
+        });
+
+        await service.applyRetryLastTurn(EXEC, SPAWNED_ID);
+
+        expect((mockDriver.loadAndBuildGraph as jest.Mock).mock.calls).toEqual([
+          ['wf-sub'],
+        ]);
+      });
+
+      it.each([
+        [
+          '재시도할 노드가 서브 워크플로우의 컨테이너 본문에 있으면',
+          () => (node.containerId = 'n-loop'),
+        ],
+        [
+          '맨 바깥 호출 노드가 실행의 워크플로우에 없으면',
+          () => (callNode.workflowId = 'wf-other'),
+        ],
+      ])('%s 거절하고 실행을 건드리지 않는다', async (_when, arrange) => {
+        arrange();
+        const claim = jest.fn();
+        mockExecutionRepo.createQueryBuilder = mockGuardedUpdateBuilder({
+          execute: claim,
+        });
+
+        await service.applyRetryLastTurn(EXEC, SPAWNED_ID);
+
+        expect(claim).not.toHaveBeenCalled();
+        expect(mockDriver.driveCalledFrames).not.toHaveBeenCalled();
+        expect(mockNodeExecutionRepo.create).not.toHaveBeenCalled();
+        expect(spawnedRow.status).toBe(NodeExecutionStatus.FAILED);
       });
     });
 

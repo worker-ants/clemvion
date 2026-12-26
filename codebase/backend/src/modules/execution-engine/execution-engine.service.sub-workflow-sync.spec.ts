@@ -1037,7 +1037,7 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
           .filter((c: unknown[]) => c[2] === event)
           .map((c: unknown[]) => ({
             nodeId: c[1] as string,
-            ...(c[3] as Record<string, unknown>),
+            ...(c[3] as { parentNodeExecutionId?: string }),
           }));
       const loggedPath = () =>
         h.mockExecutionNodeLogRepo.insert.mock.calls.map(
