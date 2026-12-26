@@ -8,7 +8,9 @@ import { ServerAbortReason } from '../server-abort';
 import {
   ExecutionCancelledError,
   ExecutionInterruptedError,
+  InputWaitEndSignal,
 } from '../workflow-errors';
+import { rethrowAwaitedChildAbort } from '../awaited-child';
 import { rethrowSubWorkflowTimeout } from '../sub-workflow-timeout';
 import { resolveIterationErrorCode } from './iteration-error-code';
 
@@ -318,7 +320,18 @@ export class ParallelExecutor {
     // 동기 서브 워크플로우 시간 한도로 끊긴 분기 실패도 정책보다 먼저 다시 던진다. `continue` 가 흡수하면
     // Parallel 이 `done` 으로 끝나 한도를 넘긴 서브 워크플로우가 뒤 노드를 돈다(REQ-SUBWF-012).
     // 실패가 하나도 없으면 한도 abort 가 났어도 모든 분기가 정상으로 끝난 것이라 결과를 그대로 낸다.
-    if (failures.length > 0) rethrowSubWorkflowTimeout(upstreamSignal);
+    // 결과를 기다리던 쪽이 끊은 자식 실행도 같다(CLE-EXEC-AWAIT).
+    if (failures.length > 0) {
+      rethrowSubWorkflowTimeout(upstreamSignal);
+      rethrowAwaitedChildAbort(upstreamSignal);
+    }
+    // 결과를 기다리는 자식 실행의 입력 대기는 정책과 상관없이 실행을 끝낸다(CLE-EXEC-AWAIT).
+    const inputWait = failures.find(
+      (f) => f.error instanceof InputWaitEndSignal,
+    );
+    if (inputWait) {
+      throw inputWait.error;
+    }
 
     // errorPolicy=stop: surface the first failure so the Parallel node
     // transitions to FAILED via executeNode's catch + errorPolicyHandler.

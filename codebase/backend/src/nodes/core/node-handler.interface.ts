@@ -234,6 +234,8 @@ export interface ExecutionContext {
    *  - `ParallelExecutor` 의 cancel-others-on-fail errorPolicy (parallel-p2 §5)
    *  - 엔진의 선형 세그먼트(`armSegmentAbort`) — 시간 한도 · 안전 종료가 `ServerAbortReason` 태그를 실어
    *    abort 한다 (`server-abort.ts`, [노드 취소] 규칙 23)
+   *  - 결과를 기다리는 자식 실행을 부른 쪽(`executeSync`) — 시한이 지났거나 부른 실행이 끝났을 때
+   *    `AwaitedChildAbortReason` 을 실어 abort 한다 (CLE-EXEC-AWAIT)
    *  - 향후 사용자 cancel 버튼 (외부 cancel 은 아직 신호를 보내지 않는다)
    *
    * **소비자** (signal 을 fetch / SDK 인자로 전파하는 handler):
@@ -278,6 +280,13 @@ export interface ExecutionContext {
    * 워크플로우까지 이어진다. 비동기 호출과 Background 본문은 새 맥락에서 돌므로 이어지지 않는다. 핸들러는 읽지 않는다.
    */
   _inputWaitForbiddenBy?: InputWaitForbiddenBy;
+  /**
+   * 엔진 내부 상태 — 부른 쪽이 결과를 기다리는 자식 실행(`executeSync`)이면 `true`. 노드가 입력을 기다리려 하면 엔진이
+   * 에러 처리 정책과 상관없이 실행을 끝낸다(CLE-EXEC-AWAIT 「입력 대기를 허용하지 않는다」). 동기로 부른 서브 워크플로우 ·
+   * 컨테이너 본문 · 병렬 분기까지 이어지고, 비동기 호출과 Background 본문은 새 맥락에서 돌아 이어지지 않는다. 핸들러는
+   * 읽지 않는다.
+   */
+  _calledForResult?: boolean;
 }
 
 /** 입력 대기를 막는 바깥 노드. 에러 메시지를 만드는 데 쓴다. */

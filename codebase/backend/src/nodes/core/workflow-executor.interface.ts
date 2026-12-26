@@ -1,10 +1,8 @@
-import { ExecutionStatus } from '../../modules/executions/entities/execution.entity.js';
 import { ExecutionContext } from './node-handler.interface.js';
 
 export interface SubWorkflowOptions {
   parentExecutionId?: string;
   recursionDepth?: number;
-  timeoutMs?: number;
   /**
    * 호출자 workspace 의 ID. 엔진은 target workflow 의 workspaceId 와 비교해
    * 일치하지 않으면 `WORKFLOW_FORBIDDEN_WORKSPACE` 로 차단한다.
@@ -17,12 +15,6 @@ export interface SubWorkflowOptions {
    * ([재실행](CLE-EXEC-RERUN) 의 dry-run 절, CLE-T-Y2F1NG). 비우면 `false` 다.
    */
   dryRun?: boolean;
-}
-
-export interface SubWorkflowResult {
-  executionId: string;
-  output: unknown;
-  status: ExecutionStatus;
 }
 
 export interface InlineExecutionOptions {
@@ -87,7 +79,7 @@ export interface WorkflowExecutor {
   executeAsync(
     workflowId: string,
     input: unknown,
-    options?: Omit<SubWorkflowOptions, 'timeoutMs'>,
+    options?: SubWorkflowOptions,
   ): Promise<string>;
 }
 

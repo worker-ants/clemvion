@@ -154,7 +154,7 @@ export type ErrorCodeValue = (typeof ErrorCode)[keyof typeof ErrorCode];
  *
  * ## 여기 있는 것 / 없는 것
  *
- * `BACKGROUND_BODY_INPUT_WAIT` 를 뺀 넷은 전부 **맨 문자열이었다**(2026-08-31 실측: 5지점).
+ * 앞의 넷은 전부 **맨 문자열이었다**(2026-08-31 실측: 5지점).
  * DB 에 영속되고 FE·알림이 값으로 분기하는데 앵커가 없어 **오탈자가 조용히 통과**했다.
  *
  * 반면 아래 **셋**은 **이미 타입 앵커가 있어** 옮기지 않았다 — 옮기면 앵커가 두 개가 된다:
@@ -202,6 +202,26 @@ export const EngineErrorCode = {
    * ([컨테이너 안 Background 「본문의 입력 대기」](CLE-EXEC-CONTAINER-BG#본문의-입력-대기)).
    */
   BACKGROUND_BODY_INPUT_WAIT: 'BACKGROUND_BODY_INPUT_WAIT',
+  /**
+   * 결과를 기다리는 자식 실행을 부른 쪽의 시한이 지나 끊은 경우. 자식은 `cancelled` 이고 취소 사유는 `timeout` 이다
+   * ([결과를 기다리는 자식 실행 「기다림과 중단」](CLE-EXEC-AWAIT#기다림과-중단)). 아래 셋도 같은 문서가 정한다.
+   */
+  CALLER_WAIT_TIMEOUT: 'CALLER_WAIT_TIMEOUT',
+  /**
+   * 부른 실행이 사용자 취소가 아닌 이유로 끝났거나 부른 쪽의 신호가 시한이 아닌 이유로 끊겨 자식을 끊은 경우. 자식은
+   * `cancelled` 이고 취소 사유는 `system` 이다. 사용자 취소로 끊긴 자식에는 코드를 두지 않는다.
+   */
+  CALLER_ENDED: 'CALLER_ENDED',
+  /**
+   * 부른 서버가 죽어 결과를 기다리는 쪽이 없어진 자식을 닫은 경우. `running` 이었으면 `failed`, `pending` 이었으면
+   * `cancelled`(취소 사유 `system`)다.
+   */
+  CALLER_LOST: 'CALLER_LOST',
+  /**
+   * 결과를 기다리는 자식 실행의 노드가 입력을 기다리려 해서 자식을 끝낸 경우. 자식은 `failed`, 그 노드와 호출
+   * 노드의 행은 `skipped` 이고 모두 이 코드를 싣는다.
+   */
+  CALLED_EXECUTION_INPUT_WAIT: 'CALLED_EXECUTION_INPUT_WAIT',
 } as const;
 
 export type EngineErrorCodeValue =

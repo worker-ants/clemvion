@@ -3,7 +3,9 @@ import { ExecutionContext } from '../../../nodes/core/node-handler.interface';
 import {
   ExecutionCancelledError,
   ExecutionInterruptedError,
+  InputWaitEndSignal,
 } from '../workflow-errors';
+import { rethrowAwaitedChildAbort } from '../awaited-child';
 import { rethrowSubWorkflowTimeout } from '../sub-workflow-timeout';
 import { resolveIterationErrorCode } from './iteration-error-code';
 
@@ -104,7 +106,9 @@ export class ForEachExecutor {
           // 서버 쪽 중단(안전 종료 · 시간 한도)도 같은 이유로 바로 다시 던진다([노드 취소] 규칙 23).
           if (
             err instanceof ExecutionCancelledError ||
-            err instanceof ExecutionInterruptedError
+            err instanceof ExecutionInterruptedError ||
+            // 입력을 기다릴 수 없는 자식 실행은 그 자리에서 끝난다(CLE-EXEC-AWAIT).
+            err instanceof InputWaitEndSignal
           ) {
             throw err;
           }
@@ -112,6 +116,8 @@ export class ForEachExecutor {
           // 아이템을 돈다. 호출 노드가 한도 이유를 `SUB_WORKFLOW_TIMEOUT` 으로 바꾼다(REQ-SUBWF-012).
           // Parallel 은 분기가 모두 끝난 뒤 실패가 있을 때만 던지고, 여기는 아이템마다 즉시 던진다.
           rethrowSubWorkflowTimeout(context.abortSignal);
+          // 결과를 기다리던 쪽이 끊은 자식 실행도 남은 아이템을 돌지 않는다(CLE-EXEC-AWAIT).
+          rethrowAwaitedChildAbort(context.abortSignal);
           const errorMessage = err instanceof Error ? err.message : String(err);
           // Map 과 Parallel 이 같은 규칙을 쓴다(NERV Task `CLE-T-REC4X3`).
           const errorCode = resolveIterationErrorCode(err);

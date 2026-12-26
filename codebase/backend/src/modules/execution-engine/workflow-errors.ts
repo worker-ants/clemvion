@@ -62,8 +62,8 @@ export class WorkflowNotFoundError extends Error {
 
 /**
  * sync 모드 sub-workflow 의 시간 한도 초과(REQ-SUBWF-012). Workflow 노드의 sync 호출은 `executeInline` 이
- * 한도를 넘긴 것을 보고 던지고(`sub-workflow-timeout.ts`), `executeSync` 는 `Promise.race` 의 timeout
- * branch 에서 던진다.
+ * 한도를 넘긴 것을 보고 던진다(`sub-workflow-timeout.ts`). `executeSync` 는 던지지 않는다. 부른 쪽의 시한이 지나면
+ * 자식을 `cancelled` 로 닫고 상태로 알린다(`awaited-child.ts`).
  */
 export class SubWorkflowTimeoutError extends Error {
   readonly timeoutMs: number;
@@ -71,6 +71,17 @@ export class SubWorkflowTimeoutError extends Error {
     super(`Sub-workflow execution timed out after ${timeoutMs}ms`);
     this.name = 'SubWorkflowTimeoutError';
     this.timeoutMs = timeoutMs;
+  }
+}
+
+/**
+ * 서브 워크플로우 재귀 깊이가 한도(`SUB_WORKFLOW_MAX_RECURSION_DEPTH`)를 넘었다. 자식 실행을 만드는 두 진입점
+ * (`executeSync` · `executeAsync`)이 워크플로우를 읽기 전에 던진다.
+ */
+export class SubWorkflowRecursionLimitError extends Error {
+  constructor(depth: number, maxDepth: number) {
+    super(`Sub-workflow recursion depth ${depth} exceeds maximum ${maxDepth}`);
+    this.name = 'SubWorkflowRecursionLimitError';
   }
 }
 
@@ -278,8 +289,8 @@ export class ErrorPortFallbackError extends Error {
  * 실행을 `failed` 로 마감할 때 `Execution.error` 에 쓰는 값. 일반 마감(`finalizeFailedExecution`)과 마지막 턴 재시도의
  * 마감(`RetryTurnService.failRetryExecution`)이 함께 쓴다.
  *
- * `code` 는 엔진이 던진 두 가지({@link ErrorPortFallbackError} · {@link ExecutionInterruptedError})에서만 옮긴다. 다른
- * 에러에 우연히 있는 `code` 가 `Execution.error` 로 새지 않게 타입으로 좁힌다
+ * `code` 는 엔진이 던진 세 가지({@link ErrorPortFallbackError} · {@link ExecutionInterruptedError} ·
+ * {@link InputWaitEndSignal})에서만 옮긴다. 다른 에러에 우연히 있는 `code` 가 `Execution.error` 로 새지 않게 타입으로 좁힌다
  * (`review/code/2026/05/29/01_22_01` side_effect).
  */
 export function toExecutionErrorRecord(error: unknown): {
@@ -289,10 +300,26 @@ export function toExecutionErrorRecord(error: unknown): {
   return {
     message: error instanceof Error ? error.message : String(error),
     ...(error instanceof ErrorPortFallbackError ||
-    error instanceof ExecutionInterruptedError
+    error instanceof ExecutionInterruptedError ||
+    error instanceof InputWaitEndSignal
       ? { code: error.code }
       : {}),
   };
+}
+
+/**
+ * 입력을 기다릴 수 없는 실행의 노드가 입력을 기다리려 할 때 던지는 신호의 공통 부모다. Background 본문
+ * ({@link BackgroundBodyInputWaitSignal})과 결과를 기다리는 자식 실행({@link CalledExecutionInputWaitSignal})이 있다.
+ *
+ * 노드 실패가 아니므로 노드 에러 처리 정책 · 재시도 · 에러 포트 · 컨테이너 항목 에러 정책이 다루지 않는다. 대기 노드에서
+ * 바깥으로 올라가며 지나는 노드의 실행 기록을 `skipped` + `code` 로 닫는다.
+ *
+ * `message` 는 노드 실행의 `error.message` 로 저장돼 화면과 API 에 나간다. 실행 ID 같은 내부 값을 넣지 않는다.
+ *
+ * @internal
+ */
+export abstract class InputWaitEndSignal extends Error {
+  abstract readonly code: string;
 }
 
 /**
@@ -300,16 +327,16 @@ export function toExecutionErrorRecord(error: unknown): {
  * 밖에서 재개할 경로가 없어 기다리지 않고 그 지점에서 끝난다(REQ-BGRUN-010,
  * [컨테이너 안 Background 「본문의 입력 대기」](CLE-EXEC-CONTAINER-BG#본문의-입력-대기)).
  *
- * 노드 실패가 아니므로 노드 에러 처리 정책 · 재시도 · 에러 포트가 다루지 않는다. 대기 노드에서 바깥 호출 Workflow
- * 노드까지 올라가며 각자의 실행 기록을 `skipped` 로 닫고, `executeBackgroundSubgraph` 가 받아 본문을 에러 없이 끝낸다.
+ * 대기 노드에서 바깥 호출 Workflow 노드까지 올라가며 각자의 실행 기록을 `skipped` 로 닫고, `executeBackgroundSubgraph` 가
+ * 받아 본문을 에러 없이 끝낸다.
  *
  * park 를 뜻하는 {@link ParkReleaseSignal} 과 나눈다. 그 신호를 받는 쪽은 실행 행에 대기 상태가 이미 저장됐다고 본다.
  *
- * `message` 는 노드 실행의 `error.message` 로 저장돼 화면과 API 에 나간다. 실행 ID 같은 내부 값을 넣지 않는다.
- *
  * @internal
  */
-export class BackgroundBodyInputWaitSignal extends Error {
+export class BackgroundBodyInputWaitSignal extends InputWaitEndSignal {
+  readonly code = EngineErrorCode.BACKGROUND_BODY_INPUT_WAIT;
+
   constructor(waitingNodeLabel: string) {
     super(
       `The Background body ended at "${waitingNodeLabel}" because that node needs user input and a Background body cannot wait for it.`,
@@ -319,8 +346,25 @@ export class BackgroundBodyInputWaitSignal extends Error {
 }
 
 /**
+ * 결과를 기다리는 자식 실행의 노드가 입력을 기다리려 할 때 던지는 신호. 부른 쪽의 시한이 짧아 입력이 올 때까지 기다릴 수
+ * 없으므로 자식을 `failed` 로 끝낸다([결과를 기다리는 자식 실행 「입력 대기를 허용하지 않는다」](CLE-EXEC-AWAIT)).
+ *
+ * @internal
+ */
+export class CalledExecutionInputWaitSignal extends InputWaitEndSignal {
+  readonly code = EngineErrorCode.CALLED_EXECUTION_INPUT_WAIT;
+
+  constructor() {
+    super(
+      'This workflow was called for a result and cannot wait for user input.',
+    );
+    this.name = 'CalledExecutionInputWaitSignal';
+  }
+}
+
+/**
  * 서브 워크플로우 호출을 지나가는 에러 중 **호출자가 자기 실패로 바꾸지 않고 그대로 두어야 하는 엔진 제어 신호**다.
- * park({@link ParkReleaseSignal}) · Background 본문의 입력 대기({@link BackgroundBodyInputWaitSignal}) ·
+ * park({@link ParkReleaseSignal}) · 입력을 기다릴 수 없는 실행의 입력 대기({@link InputWaitEndSignal}) ·
  * 사용자 실행 중지({@link ExecutionCancelledError}) · 서버 쪽 중단({@link ExecutionInterruptedError})이 있고, 각자
  * 엔진이 따로 마감한다.
  *
@@ -332,7 +376,7 @@ export class BackgroundBodyInputWaitSignal extends Error {
 export function isEngineControlSignal(err: unknown): boolean {
   return (
     err instanceof ParkReleaseSignal ||
-    err instanceof BackgroundBodyInputWaitSignal ||
+    err instanceof InputWaitEndSignal ||
     err instanceof ExecutionCancelledError ||
     err instanceof ExecutionInterruptedError
   );
@@ -344,7 +388,8 @@ export function isEngineControlSignal(err: unknown): boolean {
  *
  * - park 신호(`ParkReleaseSignal`): 서브 워크플로우 안의 블로킹 노드가 park 했다. 엔진이 세그먼트를 끝내고
  *   rehydration 으로 재개한다.
- * - Background 본문의 입력 대기(`BackgroundBodyInputWaitSignal`): 엔진이 이 노드 실행을 `skipped` 로 닫고 본문을 끝낸다.
+ * - 입력을 기다릴 수 없는 실행의 입력 대기(`InputWaitEndSignal`): 엔진이 이 노드 실행을 `skipped` 로 닫고 Background
+ *   본문이나 결과를 기다리는 자식 실행을 끝낸다.
  * - 사용자 실행 중지(`ExecutionCancelledError`): 노드 경계 취소 가드가 던진다. 에러 포트로 흡수하면 하류가 한 번 더
  *   돌고, 취소가 `SUB_WORKFLOW_FAILED` 로 잘못 분류되고, 에러 연결선이 없으면 실행이 `cancelled` 대신 `failed`
  *   로 끝난다.

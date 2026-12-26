@@ -10,7 +10,13 @@ import {
 import { ModuleRef } from '@nestjs/core';
 import { sanitizeErrorMessage } from './sanitize-error-message';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import {
+  DataSource,
+  DeepPartial,
+  EntityManager,
+  In,
+  Repository,
+} from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import {
   Execution,
@@ -28,9 +34,12 @@ import { channelForRecipient } from '../notifications/notification-channel';
 import { ExecutionNodeLog } from './entities/execution-node-log.entity';
 import {
   BackgroundBodyInputWaitSignal,
+  CalledExecutionInputWaitSignal,
+  InputWaitEndSignal,
   ExecutionCancelledError,
   NodeCancelMarkingError,
   WorkflowNotFoundError,
+  SubWorkflowRecursionLimitError,
   SubWorkflowTimeoutError,
   WorkflowForbiddenWorkspaceError,
   InvalidExecutionStateError,
@@ -49,6 +58,14 @@ import {
   armSubWorkflowTimeout,
   rethrowSubWorkflowTimeout,
 } from './sub-workflow-timeout';
+import {
+  type AwaitedChildOptions,
+  type AwaitedChildResult,
+  AwaitedChildRun,
+  awaitedChildAbortOf,
+  rethrowAwaitedChildAbort,
+  watchCaller,
+} from './awaited-child';
 import {
   extractFormFields,
   validateAllFields,
@@ -213,7 +230,6 @@ import {
 import {
   WorkflowExecutor,
   SubWorkflowOptions,
-  SubWorkflowResult,
   InlineExecutionOptions,
 } from '../../nodes/core/workflow-executor.interface';
 import type {
@@ -926,8 +942,7 @@ export class ExecutionEngineService
     try {
       const row = await this.executionRepository.findOneBy({ id: executionId });
       // terminal 집합은 단일 출처(`TERMINAL_STATUSES`)로 비교한다 — 인라인 열거는
-      // 원소가 조용히 빠질 수 있다(같은 파일 `executeSync` timeout 경로가 실제로
-      // CANCELLED 를 누락했다, 2026-07-27).
+      // 원소가 조용히 빠질 수 있다.
       if (!row || ExecutionEngineService.TERMINAL_STATUSES.has(row.status)) {
         return;
       }
@@ -1408,7 +1423,7 @@ export class ExecutionEngineService
       cancelledBy: 'user' | 'system' | 'timeout';
       error?: { code: string; message: string };
       /**
-       * EIA §6 — 종결 3종 전부에 실린다. **호출부 5곳 모두 명시적으로 값을 넘긴다**(내가 4곳이라 적었다 — `11_29_02` W4) —
+       * EIA §6 — 종결 3종 전부에 실린다. **호출부 6곳 모두 명시적으로 값을 넘긴다** —
        * 엔티티 기로드 경로는 계산값을, raw UPDATE 경로는 `RETURNING` 으로 되받은 영속값을
        * 넘긴다. 계산이 불가능하면 `null`(키는 유지). 종전 JSDoc 은 "엔티티가 없으면
        * 생략한다" 고 적었는데 **어느 호출부도 생략하지 않는다** (`11_09_44` documentation W6).
@@ -4424,7 +4439,7 @@ export class ExecutionEngineService
     // 세그먼트를 종료하므로 단순 `await` 로 동일 효과. setup 단계 throw 는 runExecution
     // 자체 catch 가 못 잡으므로 여기서 best-effort 마감한다.
     try {
-      await this.runExecution(execution, input, true);
+      await this.runExecution(execution, input, { alreadyRunning: true });
     } catch (err: unknown) {
       this.logger.error(
         `Background execution failed for ${executionId}: ${
@@ -4884,32 +4899,174 @@ export class ExecutionEngineService
   }
 
   /**
-   * Execute a sub-workflow synchronously (blocking).
-   * Creates an Execution record, runs it inline, and returns the output.
+   * 워크플로우를 별도 자식 실행으로 돌리고 끝날 때까지 기다린다. SOP 도구의 워크플로우 바인딩이 부른다.
+   * 정본은 [결과를 기다리는 자식 실행](CLE-EXEC-AWAIT)이고 보조 로직은 `awaited-child.ts` 에 있다.
    *
-   * **Timeout TOCTOU 주의 (WARN #13)**: timeout 분기에서 인-flight runExecution
-   * 은 즉시 중단되지 않고 백그라운드에서 계속 진행될 수 있다. 따라서 짧은 시점
-   * 동안:
-   *   1) executeSync 가 FAILED 로 마킹 → 호출부에 throw
-   *   2) 백그라운드 runExecution 이 완료되면 COMPLETED 로 다시 마킹
-   * 의 race window 가 존재한다. timeout 후 reload → guarded `updateExecutionStatus`
-   * (`status IN (non-terminal)`) 로 마킹해 그 사이 동시 Stop 이 이미 CANCELLED 로
-   * 커밋한 경우의 덮어쓰기는 막지만(ai-review WARNING #1, 2026-07-27, 7차 라운드),
-   * "백그라운드가 이겨 COMPLETED 로 재마킹" 자체는 완전 차단 X. 완전한 cancel 은
-   * AbortSignal 주입 + 워커 협력이 필요하며 별도 인프라 PR (CRIT/WARN backlog) 로
-   * 분리.
+   * **계약**: 예외를 던졌으면 자식 실행이 만들어지지 않았다(깊이 한도 · 없는 워크플로우 · 다른 워크스페이스 · 행 저장
+   * 실패). 자식을 만든 뒤에는 던지지 않고 자식의 끝 상태로 알린다. 부른 쪽은 이 구분으로 「부르지 않았다」와 「불렀지만
+   * 결과를 모른다」를 가른다.
+   *
+   * 부른 쪽의 신호가 끊기거나 부른 실행이 끝나면 자식 행을 먼저 닫고 자식을 끊는다. 자식의 마지막 노드가 멈출 때까지
+   * 기다리지 않는다. 결과는 늘 DB 행에서 읽는다. 끊는 사이에 자식이 먼저 끝났으면 그 결과가 돌아간다.
    */
   async executeSync(
     workflowId: string,
-    input?: unknown,
-    options?: SubWorkflowOptions,
-  ): Promise<SubWorkflowResult> {
+    input: unknown,
+    options: AwaitedChildOptions,
+  ): Promise<AwaitedChildResult> {
+    const { subInput, childColumns } = await this.prepareChildExecution(
+      workflowId,
+      input,
+      options,
+    );
+    const savedExecution = await this.executionRepository.save(
+      this.executionRepository.create({
+        ...childColumns,
+        callerNodeExecutionId: options.callerNodeExecutionId,
+      }),
+    );
+    const executionId = savedExecution.id;
+
+    const child = new AwaitedChildRun();
+    const finished = this.runExecution(savedExecution, subInput, {
+      awaitedChild: child,
+    }).catch((err: unknown) => {
+      this.logger.error(
+        `Awaited sub-workflow execution failed for ${executionId}: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+      // 마감이 되지 않은 채 던져졌으면 행이 `running` 으로 남는다. `executeAsync` 와 같은 헬퍼로 닫는다.
+      return this.failFirstSegmentSetupBestEffort(executionId, err);
+    });
+    const caller = watchCaller({
+      signal: options.signal,
+      readCaller: () =>
+        this.executionRepository.findOne({
+          where: { id: options.parentExecutionId },
+          select: { id: true, status: true, error: true },
+        }),
+      onReadError: (err) =>
+        this.logger.warn(
+          `executeSync(${executionId}): 부른 실행의 상태를 읽지 못해 다음 차례에 다시 읽는다: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        ),
+    });
+    try {
+      const stop = await Promise.race([
+        finished.then(() => undefined),
+        caller.stopped,
+      ]);
+      if (stop) {
+        await child.stop(stop, (cancel) =>
+          this.closeAwaitedChildRow(executionId, cancel.error),
+        );
+        // 안전 종료는 노드를 돌리던 실행을 먼저 `failed` 로 표시한다. 노드와 노드 사이였던 자식은 표시가 없으므로 다음
+        // 노드 경계에서 스스로 마감할 때까지 기다린다.
+        if (
+          stop.kind === 'shutdown' &&
+          !(await this.readEndedRow(executionId))
+        ) {
+          await finished;
+        }
+      }
+    } finally {
+      caller.dispose();
+    }
+    const row = await this.readEndedRow(executionId);
+    if (!row) {
+      return { executionId, status: ExecutionStatus.FAILED, output: null };
+    }
+    const errorCode = row.error?.code;
+    return {
+      executionId,
+      status: row.status,
+      output: row.outputData ?? null,
+      ...(typeof errorCode === 'string' ? { errorCode } : {}),
+    };
+  }
+
+  /**
+   * 부른 쪽이 그만 기다린 자식의 행을 `cancelled` 로 닫고 취소 이벤트를 보낸다. 아직 끝나지 않은 행만 닫는다.
+   *
+   * @returns 이 호출이 행을 닫았으면 `true`. 자식이 먼저 끝났거나 닫지 못했으면 `false` 다. 던지지 않는다.
+   */
+  private async closeAwaitedChildRow(
+    executionId: string,
+    error: { code: string; message: string } | null,
+  ): Promise<boolean> {
+    try {
+      const row = await this.executionRepository.findOneBy({ id: executionId });
+      if (!row || ExecutionEngineService.TERMINAL_STATUSES.has(row.status)) {
+        return false;
+      }
+      row.error = error;
+      row.finishedAt = new Date();
+      applyResolvedDuration(row);
+      const closed = await this.updateExecutionStatus(
+        row,
+        ExecutionStatus.CANCELLED,
+      );
+      if (!closed) return false;
+      await this.emitCancellationEvent(executionId, {
+        ...cancellationReasonFromError(error),
+        durationMs: resolveTerminalDurationMs(row),
+        logContext: 'executeSync',
+      });
+      return true;
+    } catch (err) {
+      // 던지면 자식의 신호가 끊기지 않는다. 행은 자식의 마감이나 버려진 자식 정리가 닫는다.
+      this.logger.warn(
+        `executeSync(${executionId}): 자식 행을 cancelled 로 닫지 못했다: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+      return false;
+    }
+  }
+
+  /**
+   * 끝난 자식의 행을 읽는다. 읽지 못했거나 아직 끝나지 않았으면 `null` 이다. 부른 쪽은 자식이 만들어진 것을 알아야
+   * 하므로 던지지 않는다.
+   */
+  private async readEndedRow(executionId: string): Promise<Execution | null> {
+    try {
+      const row = await this.executionRepository.findOneBy({ id: executionId });
+      return row && ExecutionEngineService.TERMINAL_STATUSES.has(row.status)
+        ? row
+        : null;
+    } catch (err) {
+      this.logger.warn(
+        `executeSync(${executionId}): 자식의 결과를 읽지 못했다: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+      return null;
+    }
+  }
+
+  /**
+   * 자식 실행을 만드는 두 진입점({@link executeSync} · {@link executeAsync})의 앞부분이다. 깊이 한도와 대상 워크플로우를
+   * 확인하고 자식 행에 넣을 값을 만든다. 걸리면 행을 만들기 전에 던진다.
+   */
+  private async prepareChildExecution(
+    workflowId: string,
+    input: unknown,
+    options:
+      | Pick<
+          SubWorkflowOptions,
+          'parentExecutionId' | 'parentWorkspaceId' | 'recursionDepth'
+        >
+      | undefined,
+  ): Promise<{ subInput: unknown; childColumns: DeepPartial<Execution> }> {
     // WARN #9 (Security) — workflow A 가 자기 자신을 서브 워크플로우로 부르는 무한 재귀가
     // 메모리 · DB 를 소진하지 않게 공용 한도({@link SUB_WORKFLOW_MAX_RECURSION_DEPTH})로 막는다.
     const depth = options?.recursionDepth ?? 0;
     if (depth > SUB_WORKFLOW_MAX_RECURSION_DEPTH) {
-      throw new Error(
-        `Sub-workflow recursion depth ${depth} exceeds maximum ${SUB_WORKFLOW_MAX_RECURSION_DEPTH}`,
+      throw new SubWorkflowRecursionLimitError(
+        depth,
+        SUB_WORKFLOW_MAX_RECURSION_DEPTH,
       );
     }
 
@@ -4924,118 +5081,15 @@ export class ExecutionEngineService
     // 서브 워크플로우 실행에는 최상위 identity 가 없다(REQ-WCIDENT-025, CLE-WEBCHAT-IDENTITY 「미결 사항」).
     // 입력 매핑이나 앞 노드 출력에 같은 이름의 값이 있어도 자식 실행 입력과 $trigger 로 옮기지 않는다.
     const subInput = subWorkflowChildInput(input);
-    const execution = this.executionRepository.create({
-      workflowId,
-      status: ExecutionStatus.PENDING,
-      inputData: (subInput as Record<string, unknown>) ?? {},
-      parentExecutionId: options?.parentExecutionId ?? undefined,
-      recursionDepth: depth,
-    });
-    const savedExecution = await this.executionRepository.save(execution);
-
-    const timeoutMs = options?.timeoutMs ?? 300_000;
-    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
-    // timeoutMs === 0 means "no timeout" per spec; skip Promise.race entirely.
-    const timeoutPromise =
-      timeoutMs > 0
-        ? new Promise<never>((_, reject) => {
-            timeoutHandle = setTimeout(() => {
-              reject(new SubWorkflowTimeoutError(timeoutMs));
-            }, timeoutMs);
-          })
-        : null;
-
-    try {
-      if (timeoutPromise) {
-        await Promise.race([
-          this.runExecution(savedExecution, subInput),
-          timeoutPromise,
-        ]);
-      } else {
-        await this.runExecution(savedExecution, subInput);
-      }
-    } catch (err: unknown) {
-      // On timeout, mark the sub-execution as failed
-      const reloaded = await this.executionRepository.findOneBy({
-        id: savedExecution.id,
-      });
-      // 2026-07-27 — terminal 집합을 인라인 열거하면 원소가 조용히 빠진다. 실제로
-      // 이 자리는 COMPLETED/FAILED 만 열거해 **CANCELLED 를 누락**했고, 그래서 동시
-      // Stop 으로 이미 취소된 sub-execution 을 timeout 경로가 FAILED 로 덮어썼다
-      // (본 PR 이 닫아온 "취소 소실" 과 같은 클래스). 이름 있는 단일 출처
-      // `TERMINAL_STATUSES` 로 비교해 원소 추가/변경 시 자동으로 따라오게 한다.
-      if (
-        reloaded &&
-        !ExecutionEngineService.TERMINAL_STATUSES.has(reloaded.status)
-      ) {
-        reloaded.error = {
-          message: err instanceof Error ? err.message : String(err),
-        };
-        reloaded.finishedAt = new Date();
-        if (reloaded.startedAt) {
-          applyResolvedDuration(reloaded);
-        }
-        // ai-review WARNING #1 (2026-07-27, 7차 라운드) — 무가드 full-entity
-        // `save()` 대신 형제 종결 헬퍼와 동일한 guarded `updateExecutionStatus`
-        // (`status IN (non-terminal)`) 경유로 마킹한다. 위 reload 이후 동시 Stop 이
-        // DB 를 이미 CANCELLED 로 커밋했다면 guarded UPDATE 가 0행 매칭으로 no-op
-        // 한다. `reloaded.status` 가 PENDING 이면(극히 좁은 소-timeoutMs 레이스로
-        // RUNNING 전이 완료 전에 timeout 이 먼저 발화) 상태머신이 PENDING→FAILED 를
-        // 의도적으로 금지하므로(`state-machine.spec.ts` "disallow pending ->
-        // failed") `assertTransition` 이 throw 하는데, 원본 timeout 에러(`err`)를
-        // 가리지 않도록 여기서 흡수하고 마킹만 skip 한다 — `CoreEngineDriver` JSDoc
-        // 의 choke point 예외 참조.
-        try {
-          // C-4 (`ie-resume-turn-boundary-cancel.md` 8R) — **반환값도 소비한다.**
-          // 종전에는 `false`(동시 Stop 이 이미 terminal 로 선점 → 0행 매칭)가
-          // 조용히 버려져, 형제 종결 경로(`failFirstSegmentSetup`)는 같은 상황에
-          // warn 을 남기는데 여기만 무로그였다. 동작은 양쪽 다 정확하지만 관측이
-          // 갈리면 "왜 이 실행만 FAILED 가 안 찍혔나" 를 로그로 추적할 수 없다.
-          const persisted = await this.updateExecutionStatus(
-            reloaded,
-            ExecutionStatus.FAILED,
-          );
-          if (!persisted) {
-            this.logger.warn(
-              `executeSync(${savedExecution.id}): 동시 cancel 이 이미 terminal 로 ` +
-                `선점 — timeout FAILED 마킹 skip`,
-            );
-          }
-        } catch (transitionErr) {
-          this.logger.warn(
-            `executeSync(${savedExecution.id}) timeout 마킹 skip — ` +
-              `${reloaded.status} → FAILED 전이 거부: ${
-                transitionErr instanceof Error
-                  ? transitionErr.message
-                  : String(transitionErr)
-              }`,
-          );
-        }
-      }
-      throw err;
-    } finally {
-      if (timeoutHandle) clearTimeout(timeoutHandle);
-    }
-
-    // INFO #19 — 성공 path 의 findOneBy 재조회 제거. runExecution 은 자신이 받은
-    // savedExecution 참조를 in-place mutation 하므로 (status / outputData /
-    // finishedAt / durationMs) 별도 SELECT 없이 in-memory 값을 그대로 사용한다.
-    // catch block 의 reloaded 재조회는 timeout TOCTOU 방어를 위해 유지한다 —
-    // runExecution 이 background 에서 완료했을 가능성을 DB 에서 확인해야 한다.
-    if (savedExecution.status === ExecutionStatus.FAILED) {
-      const errRecord = savedExecution.error as Record<string, string> | null;
-      const errMsg: string = errRecord?.message ?? 'Unknown error';
-      throw new Error(`Sub-workflow execution failed: ${errMsg}`);
-    }
-
-    if (savedExecution.status === ExecutionStatus.CANCELLED) {
-      throw new Error('Sub-workflow execution was cancelled');
-    }
-
     return {
-      executionId: savedExecution.id,
-      output: savedExecution.outputData ?? {},
-      status: savedExecution.status,
+      subInput,
+      childColumns: {
+        workflowId,
+        status: ExecutionStatus.PENDING,
+        inputData: (subInput as Record<string, unknown>) ?? {},
+        parentExecutionId: options?.parentExecutionId ?? undefined,
+        recursionDepth: depth,
+      },
     };
   }
 
@@ -5046,34 +5100,15 @@ export class ExecutionEngineService
   async executeAsync(
     workflowId: string,
     input?: unknown,
-    options?: Omit<SubWorkflowOptions, 'timeoutMs'>,
+    options?: SubWorkflowOptions,
   ): Promise<string> {
-    // WARN #9 (Security) — workflow A 가 자기 자신을 서브 워크플로우로 부르는 무한 재귀가
-    // 메모리 · DB 를 소진하지 않게 공용 한도({@link SUB_WORKFLOW_MAX_RECURSION_DEPTH})로 막는다.
-    const depth = options?.recursionDepth ?? 0;
-    if (depth > SUB_WORKFLOW_MAX_RECURSION_DEPTH) {
-      throw new Error(
-        `Sub-workflow recursion depth ${depth} exceeds maximum ${SUB_WORKFLOW_MAX_RECURSION_DEPTH}`,
-      );
-    }
-
-    const workflow = await this.workflowRepository.findOneBy({
-      id: workflowId,
-    });
-    if (!workflow) {
-      throw new WorkflowNotFoundError(workflowId);
-    }
-    this.assertSameWorkspace(workflow.workspaceId, options?.parentWorkspaceId);
-
-    // 서브 워크플로우 실행에는 최상위 identity 가 없다(REQ-WCIDENT-025, CLE-WEBCHAT-IDENTITY 「미결 사항」).
-    // 입력 매핑이나 앞 노드 출력에 같은 이름의 값이 있어도 자식 실행 입력과 $trigger 로 옮기지 않는다.
-    const subInput = subWorkflowChildInput(input);
-    const execution = this.executionRepository.create({
+    const { subInput, childColumns } = await this.prepareChildExecution(
       workflowId,
-      status: ExecutionStatus.PENDING,
-      inputData: (subInput as Record<string, unknown>) ?? {},
-      parentExecutionId: options?.parentExecutionId ?? undefined,
-      recursionDepth: depth,
+      input,
+      options,
+    );
+    const execution = this.executionRepository.create({
+      ...childColumns,
       // CLE-T-Y2F1NG — 부모가 dry-run 이면 자식 실행 행에도 남긴다. runExecution 과
       // rehydrateContext 가 이 컬럼으로 `__dryRun` 을 만들어 자식 안 부수효과 노드가
       // 모의 출력으로 돈다.
@@ -5127,11 +5162,20 @@ export class ExecutionEngineService
   private async runExecution(
     savedExecution: Execution,
     input: unknown,
-    // PR2b — 큐 경로의 admission gate 가 이미 pending→running 전이 + STARTED emit
-    // 을 했으면 true. 그 외 진입점(executeSync/executeInline 등)은 기본 false 로
-    // 여기서 정상 전이한다.
-    alreadyRunning = false,
+    options: {
+      /**
+       * PR2b — 큐 경로의 admission gate 가 이미 pending→running 전이 + STARTED emit 을 했으면 true. 그 외
+       * 진입점(executeSync · executeAsync)은 비워 두고 여기서 정상 전이한다.
+       */
+      alreadyRunning?: boolean;
+      /**
+       * 부른 쪽이 결과를 기다리는 자식 실행이면 그 중단 신호(CLE-EXEC-AWAIT). 입력 대기를 허용하지 않고, 최종 출력은
+       * 그래프의 마지막 노드가 아니라 마지막으로 실행한 노드에서 꺼낸다.
+       */
+      awaitedChild?: AwaitedChildRun;
+    } = {},
   ): Promise<void> {
+    const { alreadyRunning = false, awaitedChild } = options;
     const executionId = savedExecution.id;
     const workflowId = savedExecution.workflowId;
     let disarmSegmentAbort: (() => void) | undefined;
@@ -5142,10 +5186,17 @@ export class ExecutionEngineService
       //    전이를 건너뛴다(RUNNING→RUNNING assertTransition throw 회피). admission
       //    미경유 경로는 alreadyRunning=false 라 정상 전이·emit 한다.
       if (!alreadyRunning) {
-        await this.updateExecutionStatus(
+        const started = await this.updateExecutionStatus(
           savedExecution,
           ExecutionStatus.RUNNING,
         );
+        if (!started && awaitedChild) {
+          // 시작하기 전에 부른 쪽이 그만 기다렸다. 시작 이벤트를 내지 않고 끝낸다.
+          // noinspection ExceptionCaughtLocallyJS — 아래 catch 의 취소 마감을 쓴다.
+          throw new ExecutionCancelledError(
+            'Execution cancelled before it started',
+          );
+        }
         await this.eventEmitter.emitExecution(
           executionId,
           ExecutionEventType.EXECUTION_STARTED,
@@ -5243,6 +5294,13 @@ export class ExecutionEngineService
       }
 
       let pointer = 0;
+      // 결과를 기다리는 자식의 최종 출력. 실행한 노드가 없으면 받은 입력이다(`executeInline` 과 같은 규칙).
+      let lastNodeResult: unknown = input;
+      if (awaitedChild) {
+        // 세그먼트 신호가 이 신호를 이어 받는다.
+        context.abortSignal = awaitedChild.signal;
+        context._calledForResult = true;
+      }
       disarmSegmentAbort = this.armSegmentAbort(savedExecution, context);
       while (pointer < sortedNodeIds.length) {
         // 노드 사이마다 서버 쪽 중단 · 시간 한도 · 외부 cancel 을 본다(CLE-T-ST51H4).
@@ -5348,6 +5406,7 @@ export class ExecutionEngineService
               ? { forwardEdges, backEdges, outgoingEdgeMap, reachable }
               : undefined,
         });
+        lastNodeResult = resolveNodeResultValue(context, node.id);
         if (ranParallel) {
           // Skip downstream checks — runParallel already handled
           // branch bodies, reachability propagation, and neutralized
@@ -5417,7 +5476,9 @@ export class ExecutionEngineService
       // (downstream 미진행이라 마지막 실행 노드 = 대상 노드).
       const resultNodeId =
         singleNodeId ?? sortedNodeIds[sortedNodeIds.length - 1];
-      if (resultNodeId) {
+      if (awaitedChild) {
+        savedExecution.outputData = lastNodeResult ?? {};
+      } else if (resultNodeId) {
         savedExecution.outputData = resolveExecutionOutputValue(
           context,
           resultNodeId,
@@ -5451,8 +5512,15 @@ export class ExecutionEngineService
       // ai-review C4/W12 (2026-07-26) — §2.3 node-boundary cancel 가드가 관측한
       // 외부 cancel. 재개 세그먼트(finalizeResumedExecutionOutcome)와 동일한 종결
       // 처리를 공유 헬퍼로 위임 ({@link finalizeCancelledExecution} JSDoc 참조).
-      if (err instanceof ExecutionCancelledError) {
-        await this.finalizeCancelledExecution(savedExecution, 'runExecution');
+      //
+      // 결과를 기다리는 자식을 부른 쪽이 끊었으면 노드가 어떤 에러로 멈췄든 같은 취소 마감이다. 부른 쪽이 행을 이미
+      // 닫았으면 그쪽이 이벤트를 보냈으므로 여기서는 보내지 않는다.
+      const awaitedAbort = awaitedChildAbortOf(awaitedChild?.signal);
+      if (err instanceof ExecutionCancelledError || awaitedAbort) {
+        if (awaitedAbort) savedExecution.error = awaitedAbort.stop.error;
+        await this.finalizeCancelledExecution(savedExecution, 'runExecution', {
+          announced: (await awaitedChild?.closedByCaller()) ?? false,
+        });
         return;
       }
 
@@ -5543,29 +5611,26 @@ export class ExecutionEngineService
   }
 
   /**
-   * Background 본문이 입력 대기 때문에 끝날 때 노드 실행 한 행을 `skipped` 로 닫는다. 대기 노드와 그 노드까지 이어진
-   * 호출 Workflow 노드가 한 번씩 부르고 `error` 는 모두 같다
-   * ([컨테이너 안 Background 「본문의 입력 대기」](CLE-EXEC-CONTAINER-BG#본문의-입력-대기)).
+   * Background 본문이나 결과를 기다리는 자식 실행이 입력 대기 때문에 끝날 때 노드 실행 한 행을 `skipped` 로 닫는다. 대기
+   * 노드와 그 노드까지 이어진 바깥 노드(호출 Workflow 노드 · 컨테이너 · Parallel)가 한 번씩 부르고 `error` 는 모두 같다
+   * ([컨테이너 안 Background 「본문의 입력 대기」](CLE-EXEC-CONTAINER-BG#본문의-입력-대기) · CLE-EXEC-AWAIT).
    *
    * 아직 `running` 인 행만 닫는다. 그 사이 안전 종료 등 다른 쪽이 먼저 마감했으면 그 상태를 두고 이벤트도 보내지 않는다.
    *
    * 닫기에 실패해도 던지지 않는다. 여기서 다른 에러를 던지면 바깥 호출 노드가 그 에러를 자기 실패로 받아 에러 포트로
    * 보내고 본문이 계속 돈다.
    */
-  private async markNodeSkippedByBodyInputWait(
+  private async markNodeSkippedByInputWait(
     nodeExecution: NodeExecution,
     node: Node,
     context: ExecutionContext,
     executionId: string,
-    signal: BackgroundBodyInputWaitSignal,
+    signal: InputWaitEndSignal,
   ): Promise<void> {
     const finishedAt = new Date();
     const closed = {
       status: NodeExecutionStatus.SKIPPED,
-      error: {
-        code: EngineErrorCode.BACKGROUND_BODY_INPUT_WAIT,
-        message: signal.message,
-      },
+      error: { code: signal.code, message: signal.message },
       finishedAt,
       durationMs: finishedAt.getTime() - nodeExecution.startedAt.getTime(),
     };
@@ -5599,7 +5664,7 @@ export class ExecutionEngineService
       );
     } catch (err) {
       this.logger.error(
-        `[background] skipped 로 닫거나 이벤트를 보내지 못함 — nodeExec=${nodeExecution.id}: ${
+        `[input-wait] skipped 로 닫거나 이벤트를 보내지 못함 — nodeExec=${nodeExecution.id}: ${
           err instanceof Error ? err.message : String(err)
         }`,
       );
@@ -5633,10 +5698,13 @@ export class ExecutionEngineService
    *
    * @param logContext — 호출자 식별용 (`emitCancellationEvent` 로그 태그). 두 호출자가 다른 값을
    *   전달하는 유일한 파라미터라 헬퍼 추출 전에는 이 한 값 차이 때문에 8줄 블록이 손으로 복제됐다.
+   * @param opts.announced — 다른 쪽이 행을 닫고 취소 이벤트까지 보냈으면 `true`. 이 함수는 실행 시간만 더하고
+   *   이벤트를 다시 보내지 않는다. 부른 쪽이 닫은 자식 실행({@link closeAwaitedChildRow})만 넘긴다.
    */
   private async finalizeCancelledExecution(
     savedExecution: Execution,
     logContext: string,
+    opts: { announced?: boolean } = {},
   ): Promise<void> {
     savedExecution.finishedAt = savedExecution.finishedAt ?? new Date();
     // 헬퍼 경유 — `startedAt` 이 없는 행에서 `.getTime()` 이 throw 해 종결 흐름을 깨뜨리던
@@ -5652,6 +5720,7 @@ export class ExecutionEngineService
       savedExecution,
       ExecutionStatus.CANCELLED,
     );
+    if (opts.announced) return;
     // 취소 사유는 DB 행의 `error.code` 로 정한다(CLE-T-NP5VPK). 이 함수가 CANCELLED 를
     // 썼으면 방금 쓴 `savedExecution.error` 가, 0행이면 재조회한 `live.error` 가 DB 값이다.
     let dbError = savedExecution.error;
@@ -6763,10 +6832,15 @@ export class ExecutionEngineService
       // 입력을 기다릴 수 없는 자리면 종류만 보고 대기를 알 수 있는 노드는 핸들러를 부르기 전에 막는다. 나머지는 아래에서
       // 핸들러가 돌려준 `status` 를 본다.
       const inputWaitForbiddenBy = options?.inputWaitForbiddenBy;
-      if (
-        inputWaitForbiddenBy &&
-        this.handlerRegistry.getMetadata(node.type).kind === 'blocking'
-      ) {
+      const isBlockingKind =
+        (context._calledForResult || inputWaitForbiddenBy) &&
+        this.handlerRegistry.getMetadata(node.type).kind === 'blocking';
+      // 결과를 기다리는 자식 실행이 먼저다. 본문 · 분기의 에러 처리 정책이 이 끝을 바꾸지 못한다(CLE-EXEC-AWAIT).
+      if (isBlockingKind && context._calledForResult) {
+        // noinspection ExceptionCaughtLocallyJS — 아래 catch 가 행을 `skipped` 로 닫는다.
+        throw new CalledExecutionInputWaitSignal();
+      }
+      if (isBlockingKind && inputWaitForbiddenBy) {
         // noinspection ExceptionCaughtLocallyJS — 아래 catch 의 에러 정책이 행을 마감한다.
         throw forbiddenInputWaitError(node, inputWaitForbiddenBy);
       }
@@ -6876,6 +6950,10 @@ export class ExecutionEngineService
         typeof output === 'object' &&
         (output as Record<string, unknown>).status === 'waiting_for_input';
       // 대기 출력을 캐시와 행에 남기기 전에 막는다.
+      if (isBlocking && context._calledForResult) {
+        // noinspection ExceptionCaughtLocallyJS — 아래 catch 가 행을 `skipped` 로 닫는다.
+        throw new CalledExecutionInputWaitSignal();
+      }
       if (isBlocking && inputWaitForbiddenBy) {
         // noinspection ExceptionCaughtLocallyJS — 아래 catch 의 에러 정책이 행을 마감한다.
         throw forbiddenInputWaitError(node, inputWaitForbiddenBy);
@@ -7019,10 +7097,11 @@ export class ExecutionEngineService
         throw err;
       }
 
-      // Background 본문은 입력을 기다리지 않고 여기서 끝난다. 대기 노드가 던진 신호가 호출 Workflow 노드들을 차례로
-      // 지나 올라가므로 노드마다 자기 행을 닫는다. 재개해서 이 행을 마감할 경로가 없어 park 처럼 두면 안 된다.
-      if (err instanceof BackgroundBodyInputWaitSignal) {
-        await this.markNodeSkippedByBodyInputWait(
+      // Background 본문과 결과를 기다리는 자식 실행은 입력을 기다리지 않고 여기서 끝난다. 대기 노드가 던진 신호가 호출
+      // Workflow 노드들을 차례로 지나 올라가므로 노드마다 자기 행을 닫는다. 재개해서 이 행을 마감할 경로가 없어 park 처럼
+      // 두면 안 된다.
+      if (err instanceof InputWaitEndSignal) {
+        await this.markNodeSkippedByInputWait(
           nodeExecution,
           node,
           context,
@@ -7311,7 +7390,8 @@ export class ExecutionEngineService
 
   /**
    * 엔진 덮어쓰기 실행 경로(컨테이너 · Parallel)가 실패했을 때 `executeNode` 가 열어 둔 행을
-   * 마감한다. 외부 취소면 CANCELLED, 그 밖의 실패면 FAILED + `execution.node.failed` 다.
+   * 마감한다. 외부 취소이거나 결과를 기다리던 쪽이 끊었으면 CANCELLED, 결과를 기다리는 자식의 입력 대기면 SKIPPED,
+   * 그 밖의 실패면 FAILED + `execution.node.failed` 다.
    * 원래 에러를 다시 던지는 것은 호출부가 한다(CLE-T-JXD0W5 · CLE-T-JQHZ99).
    */
   private async markDeferredNodeFailed(
@@ -7321,7 +7401,10 @@ export class ExecutionEngineService
     err: unknown,
     pending: DeferredNodeCompletion,
   ): Promise<void> {
-    if (err instanceof ExecutionCancelledError) {
+    if (
+      err instanceof ExecutionCancelledError ||
+      awaitedChildAbortOf(context.abortSignal)
+    ) {
       await this.markEngineOverrideNodeCancelled(
         executionId,
         node,
@@ -7330,12 +7413,22 @@ export class ExecutionEngineService
       );
       return;
     }
+    if (err instanceof InputWaitEndSignal) {
+      await this.markNodeSkippedByInputWait(
+        pending.nodeExecution,
+        node,
+        context,
+        executionId,
+        err,
+      );
+      return;
+    }
     await this.markNodeRowFailed(executionId, node, pending.nodeExecution, err);
   }
 
   /**
    * 컨테이너(Loop · ForEach · Map) 실행 경로가 실패했을 때 그 노드의 행을 마감한다. 열린 행이
-   * 있으면 {@link markDeferredNodeFailed} 로 마감한다. 열린 행이 없을 때 외부 취소면 두고,
+   * 있으면 {@link markDeferredNodeFailed} 로 마감한다. 열린 행이 없을 때 외부 취소이거나 기다리던 쪽이 끊었으면 두고,
    * 그 밖의 실패면 그 노드의 최근 행을 찾아 FAILED 로 바꾼다(예전 동작).
    */
   private async markContainerNodeFailed(
@@ -7355,7 +7448,12 @@ export class ExecutionEngineService
       );
       return;
     }
-    if (err instanceof ExecutionCancelledError) return;
+    if (
+      err instanceof ExecutionCancelledError ||
+      awaitedChildAbortOf(context.abortSignal)
+    ) {
+      return;
+    }
     const nodeExec = await this.nodeExecutionRepository.findOne(
       latestRowInCall(executionId, node.id, context),
     );
@@ -7581,7 +7679,7 @@ export class ExecutionEngineService
           err instanceof ExecutionCancelledError ||
           err instanceof ExecutionInterruptedError ||
           // 다시 불러도 같은 자리에서 또 입력을 기다려야 한다. 서브 워크플로우만 되풀이해 돈다.
-          err instanceof BackgroundBodyInputWaitSignal
+          err instanceof InputWaitEndSignal
         ) {
           throw lastError;
         }
@@ -9696,7 +9794,8 @@ export class ExecutionEngineService
    *
    * 1. 실행 신호가 서버 쪽 생산자 태그로 abort 됐으면 그 중단 에러를 던진다([노드 취소] 규칙 23).
    *    동기 서브 워크플로우 시간 한도로 abort 됐으면 그 이유(`SubWorkflowTimeoutAbortReason`)를 던진다. 컨테이너
-   *    아이템 경계에서도 한도를 넘긴 뒤 다음 아이템으로 넘어가지 않는다(REQ-SUBWF-012).
+   *    아이템 경계에서도 한도를 넘긴 뒤 다음 아이템으로 넘어가지 않는다(REQ-SUBWF-012). 결과를 기다리던 쪽이 끊은
+   *    자식 실행도 같은 방식으로 그 이유(`AwaitedChildAbortReason`)를 던진다(CLE-EXEC-AWAIT).
    * 2. `timeLimitOf` 를 넘긴 호출부(선형 루프 두 곳)만 시간 한도를 본다. 인라인 · 분기 · 컨테이너는 바깥
    *    선형 루프가 시간 한도를 보므로 여기서 따로 계산하지 않는다.
    * 3. 실행 행을 다시 읽는다. `cancelled` 면 `ExecutionCancelledError`, 안전 종료가 `failed` +
@@ -9718,6 +9817,7 @@ export class ExecutionEngineService
     const interruption = serverInterruptionOf(signal);
     if (interruption) throw interruption;
     rethrowSubWorkflowTimeout(signal);
+    rethrowAwaitedChildAbort(signal);
     if (opts.timeLimitOf) this.assertActiveTimeWithinLimit(opts.timeLimitOf);
     await this.observeExecutionRow(executionId, {
       throttle: opts.throttle ?? false,

@@ -1,10 +1,7 @@
 import { createEmptyConversationThread } from '../../shared/conversation-thread/conversation-thread.types';
 import { ExecutionEngineService } from './execution-engine.service';
 import { SUB_WORKFLOW_MAX_RECURSION_DEPTH } from '../../nodes/core/node-types.constants';
-import {
-  WorkflowForbiddenWorkspaceError,
-  ExecutionCancelledError,
-} from './workflow-errors';
+import { ExecutionCancelledError } from './workflow-errors';
 import { NodeHandlerRegistry } from '../../nodes/core/node-handler.registry';
 import { isDryRun } from '../../nodes/core/dry-run.util';
 import { ExecutionContextService } from './context/execution-context.service';
@@ -31,7 +28,6 @@ import {
   withWorkspace,
   workflowId,
 } from './__test-utils__/engine-service-harness';
-import { findExecutionStatusUpdate } from './__test-utils__/raw-update-params';
 import {
   SOP_AGENT_NODE_TYPE,
   sopEntryContextFields,
@@ -536,15 +532,13 @@ describe('ExecutionEngineService', () => {
     });
   });
 
-  // CRIT #5 — executeSync / executeAsync 가 Sub-Workflow handler 가 직접
-  // 호출하는 public API 임에도 완전 미테스트 상태였다. workflow-not-found,
-  // FAILED / CANCELLED 상태 전파, timeout 경로의 최소 커버리지를 확보한다.
+  // 자식 실행을 따로 만드는 두 진입점. `executeAsync` 는 워크플로우 호출 노드가, `executeSync` 는 SOP 도구의 워크플로우
+  // 바인딩이 부른다. `executeSync` 가 기다리고 끊는 동작은 `execution-engine.service.awaited-child.spec.ts` 가 본다.
   describe('executeSync / executeAsync — Sub-Workflow public API', () => {
     beforeEach(() => {
       // 노드 0개로 단축 — runExecution 이 그래프 순회 없이 빠르게 끝나
       // appendExecutionPath 의 findOneBy 호출이 발생하지 않는다. 본 describe
-      // 의 모든 테스트는 executeSync 의 후처리 경로 (status 분기 / timeout 경로)
-      // 만 검증하므로 노드 그래프는 무관하다.
+      // 는 자식 실행을 만드는 조건만 검증하므로 노드 그래프는 무관하다.
       mockNodeRepo.findBy.mockResolvedValue([]);
       mockEdgeRepo.findBy.mockResolvedValue([]);
     });
@@ -558,7 +552,12 @@ describe('ExecutionEngineService', () => {
           service.executeSync(
             'nonexistent-wf',
             {},
-            { timeoutMs: 0, recursionDepth: depth },
+            {
+              parentExecutionId: 'parent-1',
+              parentWorkspaceId: 'ws-1',
+              callerNodeExecutionId: 'ne-caller',
+              recursionDepth: depth,
+            },
           ),
       ],
       [
@@ -580,251 +579,6 @@ describe('ExecutionEngineService', () => {
           `Sub-workflow recursion depth ${depth} exceeds maximum ${SUB_WORKFLOW_MAX_RECURSION_DEPTH}`,
         );
         expect(mockWorkflowRepo.findOneBy).not.toHaveBeenCalled();
-      });
-    });
-
-    describe('executeSync', () => {
-      it('throws when workflow does not exist', async () => {
-        mockWorkflowRepo.findOneBy.mockResolvedValueOnce(null);
-        await expect(
-          service.executeSync('nonexistent-wf', {}, { timeoutMs: 0 }),
-        ).rejects.toThrow('Workflow not found: nonexistent-wf');
-      });
-
-      // INFO #19 — runExecution 은 savedExecution 참조를 in-place mutation 하므로
-      // 테스트는 runExecution 을 spy 하여 in-memory 상태를 직접 set 한다.
-      // (이전 패턴은 mockExecutionRepo.findOneBy 로 post-execution 재조회를
-      // 가로챘으나, INFO #19 적용으로 success path 의 findOneBy 가 제거됐다.)
-      const stubRunExecution = (
-        mutator: (execution: Record<string, unknown>) => void,
-      ) =>
-        jest
-          .spyOn(
-            service as unknown as {
-              runExecution: (...args: unknown[]) => Promise<unknown>;
-            },
-            'runExecution',
-          )
-          .mockImplementation(async (execution: unknown) => {
-            mutator(execution as Record<string, unknown>);
-          });
-
-      it('returns SubWorkflowResult shape on COMPLETED', async () => {
-        const spy = stubRunExecution((execution) => {
-          execution.status = ExecutionStatus.COMPLETED;
-          execution.outputData = { final: 'value' };
-        });
-        const result = await service.executeSync(
-          workflowId,
-          { foo: 'bar' },
-          { timeoutMs: 0, parentWorkspaceId: 'ws-1' },
-        );
-        expect(result.executionId).toBe(executionId);
-        expect(result.output).toEqual({ final: 'value' });
-        expect(result.status).toBe(ExecutionStatus.COMPLETED);
-        spy.mockRestore();
-      });
-
-      // W-6 fail-closed — public sub-workflow API 도 parentWorkspaceId 없으면 차단.
-      // typed error 계층 검증 (dev 1b — message regex 외 instanceof 가드).
-      it('throws WORKFLOW_FORBIDDEN_WORKSPACE when parentWorkspaceId is absent (fail-closed)', async () => {
-        await expect(
-          service.executeSync(workflowId, {}, { timeoutMs: 0 }),
-        ).rejects.toThrow(/WORKFLOW_FORBIDDEN_WORKSPACE/);
-        await expect(
-          service.executeSync(workflowId, {}, { timeoutMs: 0 }),
-        ).rejects.toBeInstanceOf(WorkflowForbiddenWorkspaceError);
-      });
-
-      // W-6 — parentWorkspaceId 가 존재하나 target workspace 와 불일치 → 차단.
-      it('throws WORKFLOW_FORBIDDEN_WORKSPACE when parentWorkspaceId mismatches target', async () => {
-        await expect(
-          service.executeSync(
-            workflowId,
-            {},
-            { timeoutMs: 0, parentWorkspaceId: 'ws-other' },
-          ),
-        ).rejects.toThrow(/WORKFLOW_FORBIDDEN_WORKSPACE/);
-      });
-
-      it('throws when sub-workflow status is FAILED', async () => {
-        const spy = stubRunExecution((execution) => {
-          execution.status = ExecutionStatus.FAILED;
-          execution.error = { message: 'inner failure' };
-        });
-        await expect(
-          service.executeSync(
-            workflowId,
-            {},
-            { timeoutMs: 0, parentWorkspaceId: 'ws-1' },
-          ),
-        ).rejects.toThrow('Sub-workflow execution failed: inner failure');
-        spy.mockRestore();
-      });
-
-      it('throws when sub-workflow status is CANCELLED', async () => {
-        const spy = stubRunExecution((execution) => {
-          execution.status = ExecutionStatus.CANCELLED;
-        });
-        await expect(
-          service.executeSync(
-            workflowId,
-            {},
-            { timeoutMs: 0, parentWorkspaceId: 'ws-1' },
-          ),
-        ).rejects.toThrow('Sub-workflow execution was cancelled');
-        spy.mockRestore();
-      });
-
-      // CRIT #5 — timeout 경로 보강. graph traversal 이 hang 됐을 때
-      // executeSync 가 (1) Promise.race 의 timeout 가지로 reject 되고,
-      // (2) 후처리 catch 블록이 reloaded execution 을 FAILED 로 마킹해
-      // 영구 stuck 상태가 남지 않는지 확인한다.
-      it('times out when runExecution hangs and marks execution FAILED', async () => {
-        // runExecution 을 영구 hang 으로 모킹 — 외부 timeout 만 reject 한다.
-        const runExecutionSpy = jest
-          .spyOn(
-            service as unknown as {
-              runExecution: (...args: unknown[]) => Promise<unknown>;
-            },
-            'runExecution',
-          )
-          .mockImplementation(() => new Promise<unknown>(() => undefined));
-
-        // catch 블록의 reloaded.status 가 RUNNING (즉 COMPLETED/FAILED 가
-        // 아닌 상태) 이어야 FAILED 로 전환되는 path 가 검증된다.
-        mockExecutionRepo.findOneBy.mockResolvedValueOnce({
-          id: executionId,
-          status: ExecutionStatus.RUNNING,
-          startedAt: new Date(Date.now() - 100),
-        });
-        mockExecutionRepo.save.mockClear();
-
-        await expect(
-          service.executeSync(
-            workflowId,
-            {},
-            { timeoutMs: 50, parentWorkspaceId: 'ws-1' },
-          ),
-        ).rejects.toThrow(/timed out after 50ms/);
-
-        // ai-review WARNING #1 (2026-07-27, 7차 라운드) — guarded
-        // `updateExecutionStatus`(raw UPDATE) 경유로 바뀌어 더 이상 full-entity
-        // `.save()` 를 호출하지 않는다(형제 `finalizeFailedExecution` 과 동일 패턴).
-        const failedUpdate = findExecutionStatusUpdate(
-          mockExecutionRepo.query.mock.calls,
-          ExecutionStatus.FAILED,
-        );
-        expect(failedUpdate).toBeDefined();
-        expect(failedUpdate!.error).toMatch(/timed out after 50ms/);
-
-        runExecutionSpy.mockRestore();
-      });
-
-      // ai-review WARNING #1 (2026-07-27, 7차 라운드) — 위 두 회귀는 `findOneBy`
-      // mock 을 고정값(RUNNING/CANCELLED)으로 관측해 초기 `TERMINAL_STATUSES`
-      // 가드만 검증했을 뿐, guarded UPDATE 자체의 race 보호(reload 이후 실제 DB
-      // 커밋 사이의 좁은 창)는 재현하지 않았다는 지적을 닫는다. reload 는 RUNNING
-      // 을 관측하지만(초기 가드 통과), guarded UPDATE 가 도달하는 순간엔 동시
-      // Stop 이 DB 를 이미 CANCELLED 로 커밋해 `WHERE status IN (non-terminal)`
-      // 가 0행 매칭(no-op)하는 시나리오를 직접 재현한다. 가드가 제거되면(naked
-      // `save()` 로 되돌아가면) 아래 단언이 RED 가 된다.
-      it('timeout 경로 — reload 이후 guarded UPDATE 를 동시 cancel 이 선점하면(0행) naked save 로 폴백하지 않는다 (실제 race)', async () => {
-        const runExecutionSpy = jest
-          .spyOn(
-            service as unknown as {
-              runExecution: (...args: unknown[]) => Promise<unknown>;
-            },
-            'runExecution',
-          )
-          .mockImplementation(() => new Promise<unknown>(() => undefined));
-        const warnSpy = jest
-          .spyOn(
-            (service as unknown as { logger: { warn: (m: string) => void } })
-              .logger,
-            'warn',
-          )
-          .mockImplementation(() => undefined);
-
-        mockExecutionRepo.findOneBy.mockResolvedValueOnce({
-          id: executionId,
-          status: ExecutionStatus.RUNNING,
-          startedAt: new Date(Date.now() - 100),
-        });
-        mockExecutionRepo.save.mockClear();
-        // guarded UPDATE 가 0행 매칭 — 동시 cancel 선점 시뮬레이션.
-        mockExecutionRepo.query.mockResolvedValueOnce([]);
-
-        await expect(
-          service.executeSync(
-            workflowId,
-            {},
-            { timeoutMs: 50, parentWorkspaceId: 'ws-1' },
-          ),
-        ).rejects.toThrow(/timed out after 50ms/);
-
-        const failedSaveCall = mockExecutionRepo.save.mock.calls.find(
-          ([entity]) =>
-            (entity as { status?: ExecutionStatus }).status ===
-            ExecutionStatus.FAILED,
-        );
-        expect(failedSaveCall).toBeUndefined();
-
-        // C-4 — 선점을 **관측 가능하게** 남기는지까지 본다. 이 전제(0행 매칭)는
-        // 이미 세팅돼 있었지만 warn 은 단언되지 않아, 로그 블록을 통째로 지워도
-        // RED 가 안 났다. 형제 종결 경로(`failFirstSegmentSetup`)는 같은 상황에
-        // warn 을 남기므로, 여기만 조용하면 "왜 이 실행만 FAILED 가 안 찍혔나" 를
-        // 로그로 추적할 수 없다.
-        expect(warnSpy).toHaveBeenCalledWith(
-          expect.stringMatching(
-            /executeSync\(.*\): 동시 cancel 이 이미 terminal 로 선점/,
-          ),
-        );
-
-        runExecutionSpy.mockRestore();
-      });
-
-      // 2026-07-27 — 위 timeout 경로의 terminal 가드가 `COMPLETED`/`FAILED` 만
-      // 인라인 열거하고 **CANCELLED 를 누락**해, 동시 Stop 으로 이미 취소된
-      // sub-execution 을 FAILED 로 덮어쓰던 결함의 회귀 고정. 본 PR 이 닫아온
-      // "취소가 조용히 소실된다" 와 같은 클래스다.
-      //   가드를 `TERMINAL_STATUSES` 단일 출처 비교로 바꿔 해소했다 — 인라인 열거는
-      //   원소가 조용히 빠질 수 있고, 실제로 빠졌다.
-      it('timeout 경로가 이미 CANCELLED 인 sub-execution 을 FAILED 로 덮어쓰지 않는다', async () => {
-        const runExecutionSpy = jest
-          .spyOn(
-            service as unknown as {
-              runExecution: (...args: unknown[]) => Promise<unknown>;
-            },
-            'runExecution',
-          )
-          .mockImplementation(() => new Promise<unknown>(() => undefined));
-
-        // 동시 Stop 이 이미 CANCELLED 로 마감한 상태를 재조회가 관측한다.
-        mockExecutionRepo.findOneBy.mockResolvedValueOnce({
-          id: executionId,
-          status: ExecutionStatus.CANCELLED,
-          startedAt: new Date(Date.now() - 100),
-        });
-        mockExecutionRepo.save.mockClear();
-
-        await expect(
-          service.executeSync(
-            workflowId,
-            {},
-            { timeoutMs: 50, parentWorkspaceId: 'ws-1' },
-          ),
-        ).rejects.toThrow(/timed out after 50ms/);
-
-        // 취소를 FAILED 로 덮어쓰는 save 가 있어서는 안 된다.
-        const failedSaveCall = mockExecutionRepo.save.mock.calls.find(
-          ([entity]) =>
-            (entity as { status?: ExecutionStatus }).status ===
-            ExecutionStatus.FAILED,
-        );
-        expect(failedSaveCall).toBeUndefined();
-
-        runExecutionSpy.mockRestore();
       });
     });
 
@@ -1107,8 +861,10 @@ describe('ExecutionEngineService', () => {
       it.each(cases)('executeSync — %s', async (_label, makeInput) => {
         const raw = makeInput();
         await service.executeSync(workflowId, raw, {
-          timeoutMs: 0,
+          parentExecutionId: 'parent-1',
           parentWorkspaceId: 'ws-1',
+          callerNodeExecutionId: 'ne-caller',
+          recursionDepth: 1,
         });
 
         expectNoIdentityInChild(raw);
