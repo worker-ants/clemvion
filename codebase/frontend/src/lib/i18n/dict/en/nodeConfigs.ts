@@ -628,6 +628,7 @@ export const nodeConfigs: Dict["nodeConfigs"] = {
       identity: "Customer identification",
       limits: "Limits",
       passing: "Conversation handover",
+      approval: "Approval handling",
     },
     book: {
       label: "Procedure book",
@@ -707,6 +708,19 @@ export const nodeConfigs: Dict["nodeConfigs"] = {
       carryOver: "Start with the message passed by an earlier node",
       carryOverHint:
         "If an earlier node passed a customer message without replying, the agent handles it right away. The customer doesn't have to type it again.",
+    },
+    approval: {
+      action: "Requests that need approval",
+      actionHandoff: "Hand off to staff",
+      actionWait: "Wait for approval and continue",
+      timeoutHours: "Approval time limit (hours)",
+      timeoutHint:
+        "1 to 72 hours. Without a decision in this time, the request is handed off to staff.",
+      approverRole: "Who can decide",
+      roleEditor: "Editor or above",
+      roleAdmin: "Admin or above",
+      webchatNotice:
+        "Web chat customers who leave the page might not see the result.",
     },
   },
 };

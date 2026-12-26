@@ -8,17 +8,19 @@ import {
   CHECK_WITH_ISSUES,
   createWrapper,
   makeBook,
+  setDetailUrl,
   setRole,
 } from "@/components/procedure-book/__tests__/procedure-book-fixtures";
+import {
+  makeApprovalPage,
+  makeApprovalRequest,
+} from "@/components/procedure-book/__tests__/approval-request-fixtures";
 import { makeRun, makeSummary } from "@/components/procedure-book/__tests__/authoring-fixtures";
 
 const pushMock = vi.fn();
-vi.mock("next/navigation", () => ({
-  useParams: () => ({ slug: "team-1", id: BOOK_ID }),
-  useRouter: () => ({ push: pushMock, replace: vi.fn() }),
-  usePathname: () => `/w/team-1/procedure-books/${BOOK_ID}`,
-  useSearchParams: () => new URLSearchParams(),
-}));
+vi.mock("next/navigation", async () =>
+  (await import("@/components/procedure-book/__tests__/procedure-book-fixtures")).mockDetailNavigationModule({ push: () => pushMock }),
+);
 
 const toastError = vi.fn();
 vi.mock("sonner", async () =>
@@ -44,6 +46,12 @@ vi.mock("@/components/procedure-book/definition-graph-tab", () => ({
   DefinitionGraphTab: ({ issues }: { issues: { target: string }[] }) => (
     <div data-testid="graph-tab-issues">{issues.map((issue) => issue.target).join(",")}</div>
   ),
+}));
+
+const approvalsMock = vi.fn();
+vi.mock("@/lib/api/sop-approval-requests", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/api/sop-approval-requests")>()),
+  sopApprovalRequestsApi: { list: (...args: unknown[]) => approvalsMock(...args) },
 }));
 
 const authoring = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn() }));
@@ -79,6 +87,7 @@ async function renderPage() {
 describe("ProcedureBookDetailPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setDetailUrl();
     useLocaleStore.setState({ locale: "en" });
     setRole("editor");
     getMock.mockResolvedValue(makeBook());
@@ -217,6 +226,33 @@ describe("ProcedureBookDetailPage", () => {
     expect(pushMock).not.toHaveBeenCalled();
   });
 
+  it("끝나지 않은 고객 요청이 있어 지우지 못하면 건수를 알리고 고객 요청 승인 탭으로 옮겨요", async () => {
+    approvalsMock.mockResolvedValue(makeApprovalPage([makeApprovalRequest()]));
+    removeMock.mockRejectedValue(
+      apiError(409, {
+        error: {
+          code: "PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN",
+          details: { openApprovalRequests: 3 },
+        },
+      }),
+    );
+    await renderPage();
+    await screen.findByRole("heading", { name: "CS 표준" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("confirm-modal-confirm-btn"));
+    });
+
+    expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/^3 customer requests are waiting/));
+    expect(screen.getByRole("tab", { name: "Customer request approvals" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(await screen.findByText("Request a return")).toBeInTheDocument();
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
   // 규칙을 직접 지우는 권한은 관리자에게만 있지만 절차집은 편집자도 지운다(CLE-SOP-BOOK 「삭제」).
   it("삭제 확인 창에서 알림 규칙과 시나리오도 지워진다고 알려요", async () => {
     await renderPage();
@@ -224,7 +260,7 @@ describe("ProcedureBookDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(
       screen.getByText(
-        /Its scenarios and their results, suggestions made from documents, and alert rules that watch only this procedure book are deleted too/,
+        /Its scenarios and their results, suggestions made from documents, customer request approval records, and alert rules that watch only this procedure book are deleted too/,
       ),
     ).toBeInTheDocument();
     expect(removeMock).not.toHaveBeenCalled();

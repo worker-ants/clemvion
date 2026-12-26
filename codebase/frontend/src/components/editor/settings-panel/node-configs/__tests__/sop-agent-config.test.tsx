@@ -253,7 +253,7 @@ beforeEach(() => {
 });
 
 describe("SopAgentConfig — 묶음 순서", () => {
-  it("절차집 · 연결 · 모델 · 고객 식별 · 한도 · 대화 넘기기 순서로 묶음을 보여요", () => {
+  it("절차집 · 연결 · 모델 · 고객 식별 · 한도 · 대화 넘기기 · 승인 처리 순서로 묶음을 보여요", () => {
     renderPanel();
 
     const titles = [
@@ -263,6 +263,7 @@ describe("SopAgentConfig — 묶음 순서", () => {
       "고객 식별",
       "한도",
       "대화 넘기기",
+      "승인 처리",
     ].map((title) => screen.getAllByText(title)[0]);
     for (let i = 1; i < titles.length; i += 1) {
       expect(
@@ -1179,6 +1180,89 @@ describe("SopAgentConfig — 대화 넘기기 묶음", () => {
     for (const { label } of FIELDS) {
       expect(screen.getByRole("checkbox", { name: label })).not.toBeChecked();
     }
+  });
+});
+
+describe("SopAgentConfig — 승인 처리 묶음", () => {
+  const ACTION = "승인이 필요한 요청";
+  const TIMEOUT = "승인 시한(시간)";
+  const ROLE = "결정할 역할";
+  const WEBCHAT_NOTICE =
+    "웹채팅 고객이 자리를 비우면 결과를 보지 못할 수 있어요.";
+
+  function select(name: string): HTMLSelectElement {
+    return screen.getByRole("combobox", { name }) as HTMLSelectElement;
+  }
+
+  function optionsOf(name: string): [string, string | null][] {
+    return Array.from(select(name).options).map((o) => [o.value, o.textContent]);
+  }
+
+  function expectWaitFieldsHidden() {
+    expect(screen.queryByLabelText(TIMEOUT)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(ROLE)).not.toBeInTheDocument();
+    expect(screen.queryByText(WEBCHAT_NOTICE)).not.toBeInTheDocument();
+  }
+
+  it("값이 없으면 담당자에게 넘기기이고 시한 · 역할 · 안내를 숨겨요", () => {
+    renderPanel();
+
+    expect(select(ACTION).value).toBe("handoff");
+    expect(optionsOf(ACTION)).toEqual([
+      ["handoff", "담당자에게 넘기기"],
+      ["wait", "승인을 받아 이어서 처리"],
+    ]);
+    expectWaitFieldsHidden();
+  });
+
+  it("승인을 받아 이어서 처리를 고르면 시한 24 · 편집자 이상 · 웹채팅 안내를 보여요", () => {
+    renderPanel({ maxTurns: 30 });
+
+    fireEvent.change(select(ACTION), { target: { value: "wait" } });
+
+    expect(latestConfig).toEqual({ maxTurns: 30, approvalAction: "wait" });
+    const timeout = screen.getByLabelText(TIMEOUT) as HTMLInputElement;
+    expect([timeout.value, timeout.min, timeout.max]).toEqual(["24", "1", "72"]);
+    expect(select(ROLE).value).toBe("editor");
+    expect(optionsOf(ROLE)).toEqual([
+      ["editor", "편집자 이상"],
+      ["admin", "관리자 이상"],
+    ]);
+    expect(screen.getByText(WEBCHAT_NOTICE)).toBeInTheDocument();
+  });
+
+  it("시한과 역할을 저장하고 다시 넘기기로 바꿔도 두 값은 남겨요", () => {
+    renderPanel({ approvalAction: "wait" });
+
+    fireEvent.change(screen.getByLabelText(TIMEOUT), { target: { value: "48" } });
+    fireEvent.change(select(ROLE), { target: { value: "admin" } });
+    fireEvent.change(select(ACTION), { target: { value: "handoff" } });
+
+    expect(latestConfig).toEqual({
+      approvalAction: "handoff",
+      approvalTimeoutHours: 48,
+      approverRole: "admin",
+    });
+    expectWaitFieldsHidden();
+  });
+
+  it("시한 칸을 비우면 기본값 24 를 저장해요", () => {
+    renderPanel({ approvalAction: "wait", approvalTimeoutHours: 48 });
+
+    fireEvent.change(screen.getByLabelText(TIMEOUT), { target: { value: "" } });
+
+    expect(latestConfig.approvalTimeoutHours).toBe(24);
+  });
+
+  it("모르는 값은 기본값으로 보여요", () => {
+    const { unmount } = renderPanel({ approvalAction: "later" });
+    expect(select(ACTION).value).toBe("handoff");
+    expectWaitFieldsHidden();
+    unmount();
+
+    renderPanel({ approvalAction: "wait", approvalTimeoutHours: "48", approverRole: "owner" });
+    expect((screen.getByLabelText(TIMEOUT) as HTMLInputElement).value).toBe("24");
+    expect(select(ROLE).value).toBe("editor");
   });
 });
 

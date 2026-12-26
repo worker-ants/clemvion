@@ -12,10 +12,13 @@ import {
   groupSopTraceTurns,
   listSopTraceCases,
   summarizeSopTrace,
+  type SopAgentCaseApproval,
   type SopTraceBundle,
   type SopTraceTurn,
 } from "./sop-trace-view-model";
 import {
+  approvalResultLabel,
+  approvalStatusLabel,
   caseStatusLabel,
   endReasonLabel,
   handoffReasonLabel,
@@ -126,6 +129,12 @@ export function SopTraceTab({
                 <span className={muted}>
                   {" · "}
                   {caseStatusLabel(t, c.status)}
+                </span>
+              )}
+              {c.approval && c.approval.status !== "pending" && (
+                <span className={muted}>
+                  {" · "}
+                  {caseApprovalText(t, c.approval)}
                 </span>
               )}
             </FilterChip>
@@ -265,7 +274,9 @@ function TurnItem({
 
       {turn.input && (
         <p className="mt-1">
-          <span className={muted}>{t("editor.sopTrace.customerInput")}: </span>
+          {turn.input.kind !== "approval" && (
+            <span className={muted}>{t("editor.sopTrace.customerInput")}: </span>
+          )}
           {turnInputText(t, turn.input)}
         </p>
       )}
@@ -336,9 +347,26 @@ function turnInputText(
       return t("editor.sopTrace.inputConfirmation", { decision: input.decision });
     case "choice":
       return t("editor.sopTrace.inputChoice", { procedureId: input.procedureId });
+    case "approval":
+      return t("editor.sopTrace.inputApproval", {
+        decision: approvalStatusLabel(t, input.decision),
+      });
     default:
       return t("editor.sopTrace.inputOther");
   }
+}
+
+/**
+ * 요청 건 칩에 덧붙이는 승인 결과. 담당자가 거절한 요청 건과 고객이 취소한 요청 건은 상태가 모두 「취소」라
+ * 이 문구로 가른다. 기다리는 동안에는 요청 건 상태가 이미 「승인 대기」라 부르지 않는다.
+ */
+function caseApprovalText(t: TFunction, approval: SopAgentCaseApproval): string {
+  const status = approvalStatusLabel(t, approval.status);
+  return t("editor.sopTrace.caseApproval", {
+    status: approval.result
+      ? `${status} · ${approvalResultLabel(t, approval.result)}`
+      : status,
+  });
 }
 
 const BUNDLE_TITLE = {

@@ -12,15 +12,13 @@ import {
   CHECK_WITH_ISSUES,
   createWrapper,
   makeBook,
+  setDetailUrl,
   setRole,
 } from "@/components/procedure-book/__tests__/procedure-book-fixtures";
 
-vi.mock("next/navigation", () => ({
-  useParams: () => ({ slug: "team-1", id: BOOK_ID }),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  usePathname: () => `/w/team-1/procedure-books/${BOOK_ID}`,
-  useSearchParams: () => new URLSearchParams(),
-}));
+vi.mock("next/navigation", async () =>
+  (await import("@/components/procedure-book/__tests__/procedure-book-fixtures")).mockDetailNavigationModule(),
+);
 
 const toastSuccess = vi.fn();
 const toastError = vi.fn();
@@ -140,6 +138,7 @@ function editBaseLabel(value = "공통") {
 describe("절차집 편집 폼", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setDetailUrl();
     useLocaleStore.setState({ locale: "en" });
     setRole("editor");
     getMock.mockResolvedValue(makeBook());

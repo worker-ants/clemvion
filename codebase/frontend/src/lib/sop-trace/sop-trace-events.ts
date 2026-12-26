@@ -7,7 +7,7 @@
  * 이벤트 ID 는 같은 실행 안에서 저장 순서대로 오르므로 id 오름차순이 이벤트 순서다.
  */
 
-/** 이벤트 종류 23개. 서버 `SOP_TRACE_KINDS` 와 같은 목록이다. */
+/** 이벤트 종류 24개. 서버 `SOP_TRACE_KINDS` 와 같은 목록이다. */
 export const SOP_TRACE_EVENT_TYPES = [
   "turn_start",
   "version",
@@ -21,6 +21,7 @@ export const SOP_TRACE_EVENT_TYPES = [
   "validation",
   "automation",
   "confirm",
+  "approval",
   "lock",
   "tool_call",
   "llm",

@@ -409,6 +409,36 @@ describe("SopPendingPrompts — SOP 확인 카드 · 선택지", () => {
     expect(screen.getByRole("button", { name: "수정" })).toBeDisabled();
   });
 
+  it("취소만 받는 카드는 취소 버튼만 보이고 값은 고칠 수 없는 글로 보인다", () => {
+    const { onRespond } = renderPrompts({
+      conversationConfig: {
+        pendingConfirmations: [{ ...CARD, level: "approve", allowedDecisions: ["cancel"] }],
+      },
+      // 확정하기 전에 고치던 글이 남아 있어도 수정 칸을 열지 않는다.
+      initialDrafts: { "case-1:act-1:2": { reason: "고치던 글", qty: "3" } },
+    });
+    const card = screen.getByTestId("sop-confirmation-card");
+    expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual(["취소"]);
+    expect(within(card).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(within(card).getByText("단순 변심")).toBeInTheDocument();
+
+    fireEvent.click(within(card).getByRole("button", { name: "취소" }));
+    expect(onRespond).toHaveBeenLastCalledWith(
+      { decision: "cancel", caseId: "case-1", actionId: "act-1", version: 2 },
+      "취소",
+      expect.anything(),
+    );
+  });
+
+  it("받지 않는 응답의 버튼만 빠진다", () => {
+    renderPrompts({
+      conversationConfig: {
+        pendingConfirmations: [{ ...CARD, allowedDecisions: ["cancel", "confirm"] }],
+      },
+    });
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["확정", "취소"]);
+  });
+
   it("선택지 버튼을 누르면 그 문구를 넘긴다", () => {
     const { onChoose } = renderPrompts();
     const group = screen.getByTestId("sop-choice");

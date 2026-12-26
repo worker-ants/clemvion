@@ -35,6 +35,8 @@ export interface SopPendingConfirmation {
   /** null 이면 「요약 없음」을 보인다. */
   summary: string | null;
   values: SopCardValue[];
+  /** 이 카드가 받는 응답. 승인을 기다리는 카드는 `cancel` 하나다. 대기 출력에 없으면 셋 다다. */
+  allowedDecisions: SopCardDecision[];
 }
 
 /** 선택지 하나(요청 건 하나의 후보 절차들). */
@@ -63,6 +65,17 @@ function parseValue(raw: unknown): SopCardValue | null {
   };
 }
 
+const CARD_DECISIONS: readonly SopCardDecision[] = ["confirm", "modify", "cancel"];
+
+/**
+ * 카드가 받는 응답을 읽는다. 모르는 값은 버린다. 아는 값이 하나도 남지 않으면 필드가 없는 카드로 본다.
+ * 버튼이 하나도 없는 카드에는 고객이 답할 수 없기 때문이다. 받지 않는 응답은 서버가 다시 거른다.
+ */
+function parseAllowedDecisions(raw: unknown): SopCardDecision[] {
+  const known = Array.isArray(raw) ? CARD_DECISIONS.filter((d) => raw.includes(d)) : [];
+  return known.length > 0 ? known : [...CARD_DECISIONS];
+}
+
 function parseCard(raw: unknown): SopPendingConfirmation | null {
   if (!isRecord(raw)) return null;
   const { caseId, actionId, version } = raw;
@@ -78,6 +91,7 @@ function parseCard(raw: unknown): SopPendingConfirmation | null {
     procedureName: typeof raw.procedureName === "string" ? raw.procedureName : "",
     summary: typeof raw.summary === "string" ? raw.summary : null,
     values,
+    allowedDecisions: parseAllowedDecisions(raw.allowedDecisions),
   };
 }
 

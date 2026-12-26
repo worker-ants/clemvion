@@ -21,6 +21,9 @@ import { interpolate } from "./core";
 
 const LABEL_KO: Record<string, string> = {
   Aggregation: "집계",
+  "Approval Handling": "승인 처리",
+  "Approval Time Limit (hours)": "승인 시한(시간)",
+  "Approver Role": "결정할 역할",
   "Array Field": "배열 필드",
   Authentication: "인증",
   Body: "본문",
@@ -351,6 +354,7 @@ const GROUP_KO: Record<string, string> = {
 };
 
 const OPTION_LABEL_KO: Record<string, string> = {
+  "Admin or Above": "관리자 이상",
   Ascending: "오름차순",
   Card: "카드",
   Continue: "계속",
@@ -358,7 +362,9 @@ const OPTION_LABEL_KO: Record<string, string> = {
   Descending: "내림차순",
   "Dynamic (from data)": "동적 (데이터 기반)",
   "Dynamic (from input)": "동적 (입력 기반)",
+  "Editor or Above": "편집자 이상",
   "Full History": "전체 히스토리",
+  "Hand Off to Staff": "담당자에게 넘기기",
   Image: "이미지",
   "Last N — inject most recent N turns":
     "최근 N — 가장 최근 N개 턴 주입",
@@ -387,6 +393,7 @@ const OPTION_LABEL_KO: Record<string, string> = {
   "System Text — append to system prompt":
     "시스템 텍스트 — 시스템 프롬프트에 덧붙임",
   "Thread — inject full thread": "스레드 — 전체 스레드 주입",
+  "Wait for Approval": "승인을 받아 이어서 처리",
   "Current time (ISO 8601 with offset)":
     "현재 시각 (ISO 8601, 오프셋 포함)",
   "Timezone (IANA + UTC offset)": "타임존 (IANA + UTC 오프셋)",

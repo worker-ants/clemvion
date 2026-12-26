@@ -44,7 +44,7 @@ import { WorkspaceOptionSelect } from "./workspace-option-select";
 
 /**
  * SOP 에이전트 노드 설정 패널. 화면의 기준은 NERV CLE-NODE-SOP-CONFIG 「설정 화면」이다.
- * 절차집 · 연결 · 지식 저장소 · 워크플로우 · 모델 · 고객 식별 · 한도 · 대화 넘기기 여덟 묶음을 차례로 그린다. 지식 저장소
+ * 절차집 · 연결 · 지식 저장소 · 워크플로우 · 모델 · 고객 식별 · 한도 · 대화 넘기기 · 승인 처리 아홉 묶음을 차례로 그린다. 지식 저장소
  * 묶음은 고른 절차집이 지식 저장소에서 찾을 때만(CLE-NODE-SOP-KB 「설정 화면」), 워크플로우 묶음은 고른 절차집에 워크플로우
  * 바인딩이 있을 때만 그린다(CLE-NODE-SOP-WF 「설정 화면」).
  *
@@ -63,6 +63,9 @@ const LIMIT_DEFAULTS = {
   maxTurns: 30,
   toolTimeoutSec: 30,
 } as const;
+
+/** 스키마의 `approvalTimeoutHours` 기본값과 범위. */
+const APPROVAL_TIMEOUT_HOURS = { default: 24, min: 1, max: 72 } as const;
 
 /** 스키마의 `ragThreshold` 기본값. */
 const DEFAULT_RAG_THRESHOLD = 0.7;
@@ -286,6 +289,7 @@ export function SopAgentConfig({
       <IdentitySection />
       <LimitsSection config={config} update={update} />
       <PassingSection config={config} update={update} />
+      <ApprovalSection config={config} update={update} />
     </div>
   );
 }
@@ -589,6 +593,103 @@ function PassingSection({
         {hint(t("nodeConfigs.sopAgent.passing.carryOverHint"))}
       </div>
     </>
+  );
+}
+
+/**
+ * 고객이 확정한 승인 수준 action 을 넘길지 승인을 기다릴지. 시한과 역할은 기다릴 때만 쓰므로 그때만 보인다.
+ * 넘기기로 되돌려도 두 값은 지우지 않는다.
+ */
+function ApprovalSection({
+  config,
+  update,
+}: {
+  config: Config;
+  update: (patch: Config) => void;
+}) {
+  const t = useT();
+  const waits = config.approvalAction === "wait";
+  return (
+    <>
+      <SectionTitle>{t("nodeConfigs.sopAgent.groups.approval")}</SectionTitle>
+      <ChoiceSelect
+        label={t("nodeConfigs.sopAgent.approval.action")}
+        value={waits ? "wait" : "handoff"}
+        onChange={(v) => update({ approvalAction: v })}
+        options={[
+          {
+            value: "handoff",
+            label: t("nodeConfigs.sopAgent.approval.actionHandoff"),
+          },
+          { value: "wait", label: t("nodeConfigs.sopAgent.approval.actionWait") },
+        ]}
+      />
+      {waits && (
+        <>
+          <NumberField
+            label={t("nodeConfigs.sopAgent.approval.timeoutHours")}
+            value={readNumber(
+              config.approvalTimeoutHours,
+              APPROVAL_TIMEOUT_HOURS.default,
+            )}
+            defaultValue={APPROVAL_TIMEOUT_HOURS.default}
+            onChange={(v) => update({ approvalTimeoutHours: v })}
+            min={APPROVAL_TIMEOUT_HOURS.min}
+            max={APPROVAL_TIMEOUT_HOURS.max}
+            hint={t("nodeConfigs.sopAgent.approval.timeoutHint")}
+          />
+          <ChoiceSelect
+            label={t("nodeConfigs.sopAgent.approval.approverRole")}
+            value={config.approverRole === "admin" ? "admin" : "editor"}
+            onChange={(v) => update({ approverRole: v })}
+            options={[
+              {
+                value: "editor",
+                label: t("nodeConfigs.sopAgent.approval.roleEditor"),
+              },
+              {
+                value: "admin",
+                label: t("nodeConfigs.sopAgent.approval.roleAdmin"),
+              },
+            ]}
+          />
+          <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
+            {t("nodeConfigs.sopAgent.approval.webchatNotice")}
+          </p>
+        </>
+      )}
+    </>
+  );
+}
+
+/** 이름이 붙은 선택 칸. 공용 `SelectField` 는 이름을 `select` 에 잇지 않아서 이 패널의 절차집 칸처럼 `htmlFor` 로 잇는다. */
+function ChoiceSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+}) {
+  const id = useId();
+  return (
+    <FieldGroup label={label} htmlFor={id}>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-8 rounded-md border border-[hsl(var(--input))] bg-transparent px-2 text-xs text-[hsl(var(--foreground))]"
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </FieldGroup>
   );
 }
 

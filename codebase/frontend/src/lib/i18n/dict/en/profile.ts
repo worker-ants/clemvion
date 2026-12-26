@@ -231,10 +231,12 @@ export const profile: Dict["profile"] = {
     typeExecutionFailed: "Workflow run failed",
     typeScheduleFailed: "Schedule run failed",
     typeIntegrationExpired: "Integration connection expiring",
+    typeSopApprovalRequested: "Customer request approval",
     inAppAria: "{{type}} bell notification",
     emailAria: "{{type}} email",
     bothOff:
       "With both bell and email off, you won't receive this notification.",
+    alwaysOn: "Always on",
     alwaysOnNote:
       "Team invitations, Background failures, alert rules, and integration action-required notifications can't be turned off here.",
     saved: "Notification settings saved",

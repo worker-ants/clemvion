@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
 import { useWorkspaceStore, type WorkspaceRole } from "@/lib/stores/workspace-store";
@@ -168,6 +168,46 @@ export function mockSonnerModule(handlers: { success?: Thunk; error?: Thunk } = 
     toast: {
       success: (...args: unknown[]) => handlers.success?.()(...args),
       error: (...args: unknown[]) => handlers.error?.()(...args),
+    },
+  };
+}
+
+const DETAIL_PATH = `/w/team-1/procedure-books/${BOOK_ID}`;
+const urlListeners = new Set<() => void>();
+let historyPatched = false;
+
+/** Next 는 `window.history.replaceState` 를 감싸 바뀐 주소를 `useSearchParams` 에 알린다. jsdom 에서도 그렇게 한다. */
+function patchHistory() {
+  if (historyPatched) return;
+  historyPatched = true;
+  const original = window.history.replaceState.bind(window.history);
+  window.history.replaceState = (data, unused, url) => {
+    original(data, unused, url);
+    for (const listener of urlListeners) listener();
+  };
+}
+
+/** 상세 화면의 주소를 바꾼다. 테스트마다 부르지 않으면 앞 테스트가 연 탭이 주소에 남는다. */
+export function setDetailUrl(query = "") {
+  patchHistory();
+  window.history.replaceState(null, "", `${DETAIL_PATH}${query}`);
+}
+
+function subscribeUrl(listener: () => void) {
+  urlListeners.add(listener);
+  return () => urlListeners.delete(listener);
+}
+
+/** `vi.mock("next/navigation", ...)` 팩토리가 쓰는 상세 화면용 목. 주소는 `setDetailUrl` 로 정한다. */
+export function mockDetailNavigationModule(router: { push?: Thunk } = {}) {
+  patchHistory();
+  return {
+    useParams: () => ({ slug: "team-1", id: BOOK_ID }),
+    useRouter: () => ({ push: (...args: unknown[]) => router.push?.()(...args), replace: () => {} }),
+    usePathname: () => DETAIL_PATH,
+    useSearchParams: () => {
+      const search = useSyncExternalStore(subscribeUrl, () => window.location.search);
+      return useMemo(() => new URLSearchParams(search), [search]);
     },
   };
 }

@@ -13,11 +13,12 @@ import {
 
 /**
  * 유형별 인앱 · 이메일 토글 표 (CLE-OBS-NOTIFY-SETTINGS 「알림 설정 화면과 수신 거부 링크」, CLE-T-EJFQ1Y).
- * 키가 없는 유형(팀 초대 · Background 실패 · 알림 규칙 · 통합 조치 필요)에는 토글을 두지 않는다.
+ * 키가 없는 유형(팀 초대 · Background 실패 · 알림 규칙 · 통합 조치 필요)에는 토글을 두지 않는다. 고객 요청 승인은
+ * 벨 알림을 늘 보내서 이메일 토글만 있다.
  */
 const ROWS: Array<{
   labelKey: TranslationKey;
-  inApp: NotificationSettingKey;
+  inApp?: NotificationSettingKey;
   email: NotificationSettingKey;
 }> = [
   {
@@ -34,6 +35,10 @@ const ROWS: Array<{
     labelKey: "profile.notifications.typeIntegrationExpired",
     inApp: "integrationExpiryInApp",
     email: "integrationExpiryEmail",
+  },
+  {
+    labelKey: "profile.notifications.typeSopApprovalRequested",
+    email: "sopApprovalRequestedEmail",
   },
 ];
 
@@ -96,12 +101,12 @@ export function NotificationSettingsPanel() {
             </tr>
           </thead>
           <tbody>
-            {ROWS.map((row) => {
-              const label = t(row.labelKey);
-              const off = !settings[row.inApp] && !settings[row.email];
+            {ROWS.map(({ labelKey, inApp, email }) => {
+              const label = t(labelKey);
+              const off = inApp && !settings[inApp] && !settings[email];
               return (
                 <tr
-                  key={row.inApp}
+                  key={email}
                   className="border-b border-[hsl(var(--border))] last:border-b-0"
                 >
                   <td className="px-4 py-3">
@@ -113,15 +118,21 @@ export function NotificationSettingsPanel() {
                     ) : null}
                   </td>
                   <td className="px-4 py-3 text-center">
-                    <input
-                      type="checkbox"
-                      aria-label={t("profile.notifications.inAppAria", {
-                        type: label,
-                      })}
-                      checked={settings[row.inApp]}
-                      disabled={mutation.isPending}
-                      onChange={(e) => toggle(row.inApp, e.target.checked)}
-                    />
+                    {inApp ? (
+                      <input
+                        type="checkbox"
+                        aria-label={t("profile.notifications.inAppAria", {
+                          type: label,
+                        })}
+                        checked={settings[inApp]}
+                        disabled={mutation.isPending}
+                        onChange={(e) => toggle(inApp, e.target.checked)}
+                      />
+                    ) : (
+                      <span className="text-xs text-[hsl(var(--muted-foreground))]">
+                        {t("profile.notifications.alwaysOn")}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-center">
                     <input
@@ -129,9 +140,9 @@ export function NotificationSettingsPanel() {
                       aria-label={t("profile.notifications.emailAria", {
                         type: label,
                       })}
-                      checked={settings[row.email]}
+                      checked={settings[email]}
                       disabled={mutation.isPending}
-                      onChange={(e) => toggle(row.email, e.target.checked)}
+                      onChange={(e) => toggle(email, e.target.checked)}
                     />
                   </td>
                 </tr>

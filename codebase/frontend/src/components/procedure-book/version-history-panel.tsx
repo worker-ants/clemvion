@@ -234,7 +234,8 @@ function VersionView({
   const detail = versionQuery.data;
   const definition = detail ? readDefinition(detail.definition) : null;
   const issues = indexIssues(detail?.warnings);
-  const { tab, setTab, selectIssue, openItem } = useIssueNavigation("procedures");
+  const [tab, setTab] = useState("procedures");
+  const { selectIssue, openItem } = useIssueNavigation(tab, setTab);
 
   return (
     <div className="space-y-4" data-testid="version-view">

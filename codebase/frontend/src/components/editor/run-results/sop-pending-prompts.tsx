@@ -26,7 +26,8 @@ import {
  * 표시와 응답 규칙은 CLE-NODE-SOP-CARD 「표면별 표시와 응답」 · 「선택지」가 정한다.
  *
  * - 카드: 값 표와 AI 작성 · 확인 필요 표시, 확정 · 취소 · 수정 버튼. 수정은 `editable` 값을 그 자리에서 고친다.
- *   세 버튼 모두 `onRespond` 로 `execution.submit_form` 의 `formData` 를 넘긴다.
+ *   세 버튼 모두 `onRespond` 로 `execution.submit_form` 의 `formData` 를 넘긴다. 카드의 `allowedDecisions` 에 없는
+ *   응답은 버튼을 그리지 않는다. 승인을 기다리는 카드에는 취소만 남는다.
  * - 선택지: 버튼마다 그 문구를 `onChoose` 로 넘기고 호출자가 보통 메시지(`execution.submit_message`)로 보낸다.
  *
  * 응답한 카드는 호출자가 store 의 `pendingConfirmations` 를 비워 내린다(`resumeFromSopConfirmation`).
@@ -112,7 +113,7 @@ export function SopPendingPrompts({
 function SopConfirmationCard({
   card,
   isDisabled,
-  drafts,
+  drafts: savedDrafts,
   onDraftsChange,
   onRespond,
 }: {
@@ -125,6 +126,8 @@ function SopConfirmationCard({
 }) {
   const t = useT();
   const editableValues = card.values.filter((v) => v.editable);
+  // 수정을 받지 않는 카드는 고치던 글이 남아 있어도 수정 칸을 열지 않는다.
+  const drafts = card.allowedDecisions.includes("modify") ? savedDrafts : null;
   const editing = drafts !== null;
   const { changes, invalid, masked } = useMemo(
     () =>
@@ -227,6 +230,7 @@ function SopConfirmationCard({
           />
         ) : (
           <SopCardDecisionButtons
+            allowed={card.allowedDecisions}
             isDisabled={isDisabled}
             hasEditableValues={editableValues.length > 0}
             onConfirm={() => respond("confirm")}
@@ -296,14 +300,16 @@ function SopCardValueRow({
   );
 }
 
-/** 수정 중이 아닐 때의 확정 · 취소 · 수정 버튼. 고칠 수 있는 값이 없으면 수정만 잠근다. */
+/** 수정 중이 아닐 때의 확정 · 취소 · 수정 버튼. 카드가 받는 응답만 그리고, 고칠 수 있는 값이 없으면 수정만 잠근다. */
 function SopCardDecisionButtons({
+  allowed,
   isDisabled,
   hasEditableValues,
   onConfirm,
   onCancel,
   onModify,
 }: {
+  allowed: readonly SopCardDecision[];
   isDisabled: boolean;
   hasEditableValues: boolean;
   onConfirm: () => void;
@@ -313,28 +319,34 @@ function SopCardDecisionButtons({
   const t = useT();
   return (
     <>
-      <Button type="button" size="sm" disabled={isDisabled} onClick={onConfirm}>
-        {t("editor.sopCard.confirm")}
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={isDisabled}
-        onClick={onCancel}
-      >
-        {t("editor.sopCard.cancel")}
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={isDisabled || !hasEditableValues}
-        title={hasEditableValues ? undefined : t("editor.sopCard.noEditableValues")}
-        onClick={onModify}
-      >
-        {t("editor.sopCard.modify")}
-      </Button>
+      {allowed.includes("confirm") && (
+        <Button type="button" size="sm" disabled={isDisabled} onClick={onConfirm}>
+          {t("editor.sopCard.confirm")}
+        </Button>
+      )}
+      {allowed.includes("cancel") && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={isDisabled}
+          onClick={onCancel}
+        >
+          {t("editor.sopCard.cancel")}
+        </Button>
+      )}
+      {allowed.includes("modify") && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={isDisabled || !hasEditableValues}
+          title={hasEditableValues ? undefined : t("editor.sopCard.noEditableValues")}
+          onClick={onModify}
+        >
+          {t("editor.sopCard.modify")}
+        </Button>
+      )}
     </>
   );
 }

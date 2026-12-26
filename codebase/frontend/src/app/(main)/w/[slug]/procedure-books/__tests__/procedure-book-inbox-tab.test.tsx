@@ -8,6 +8,7 @@ import {
   CHECK_WARNINGS_ONLY,
   createWrapper,
   makeBook,
+  setDetailUrl,
   setRole,
 } from "@/components/procedure-book/__tests__/procedure-book-fixtures";
 import {
@@ -16,12 +17,9 @@ import {
   makeInboxItem,
 } from "@/components/procedure-book/__tests__/inbox-fixtures";
 
-vi.mock("next/navigation", () => ({
-  useParams: () => ({ slug: "team-1", id: BOOK_ID }),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  usePathname: () => `/w/team-1/procedure-books/${BOOK_ID}`,
-  useSearchParams: () => new URLSearchParams(),
-}));
+vi.mock("next/navigation", async () =>
+  (await import("@/components/procedure-book/__tests__/procedure-book-fixtures")).mockDetailNavigationModule(),
+);
 
 vi.mock("sonner", async () =>
   (await import("@/components/procedure-book/__tests__/procedure-book-fixtures")).mockSonnerModule(),
@@ -84,6 +82,7 @@ const CONCEPT_GROUP = makeInboxGroup([
 describe("절차집 상세 「보강함」 탭", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    setDetailUrl();
     useLocaleStore.setState({ locale: "en" });
     setRole("editor");
     getMock.mockResolvedValue(makeBook());

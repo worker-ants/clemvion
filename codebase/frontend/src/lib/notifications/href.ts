@@ -19,17 +19,21 @@ export type { NotificationLite };
  */
 const SAFE_ID = /^[a-zA-Z0-9_-]{1,128}$/;
 
+function safeIdOf(id: string | null | undefined): string | null {
+  return id && SAFE_ID.test(id) ? id : null;
+}
+
 /**
  * 알림의 type / resourceId 로 클릭 시 이동할 라우트를 반환한다.
  * 매핑되지 않는 type 이거나 type 이 없으면 null 을 반환 — 클릭 시 라우팅 없음.
  * resourceId 는 SAFE_ID 패턴(`/^[a-zA-Z0-9_-]{1,128}$/`) 으로 검증 후 사용한다.
- * 패턴 불일치 시 목록 경로(`/integrations`, `/workflows`)나 `/profile`(초대)로 폴백한다.
+ * 패턴 불일치 시 목록 경로(`/integrations`, `/workflows`, `/procedure-books`)나 `/profile`(초대)로 폴백한다.
  */
 export function notificationHref(notif: NotificationLite): string | null {
   const { type, resourceId } = notif;
   if (!type) return null;
   // resourceId 화이트리스트 검증 — 패턴 불일치 또는 빈 문자열은 폴백 처리
-  const safeId = resourceId && SAFE_ID.test(resourceId) ? resourceId : null;
+  const safeId = safeIdOf(resourceId);
   switch (type) {
     // 통합 관련 알림은 detail 페이지로 직접 deep-link — `/integrations/<id>`.
     // resourceId 가 없거나 비정상 값이면 목록으로 폴백 (404 회피 + 경로 탐색 방지).
@@ -46,6 +50,13 @@ export function notificationHref(notif: NotificationLite): string | null {
     // 초대 알림은 resourceId(초대 id)로 수락 페이지를 연다(CLE-T-86E38Q). id 가 없거나 비정상이면 프로필로 간다.
     case "team_invite":
       return safeId ? invitationAcceptByIdPath(safeId) : "/profile";
+    // 승인할 요청은 절차집 상세의 탭에 있다. resourceId 는 절차집 id 다.
+    case "sop_approval_requested": {
+      if (!safeId) return "/procedure-books";
+      const tab = `/procedure-books/${safeId}?tab=approvals`;
+      const requestId = safeIdOf(notif.approvalRequestId);
+      return requestId ? `${tab}&request=${requestId}` : tab;
+    }
     default:
       return null;
   }

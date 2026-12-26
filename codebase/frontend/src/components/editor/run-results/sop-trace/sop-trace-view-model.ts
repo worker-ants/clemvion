@@ -40,6 +40,7 @@ const BUNDLE_OF_TYPE: Readonly<Record<string, SopTraceBundleKey>> = {
   validation: "validation",
   automation: "validation",
   confirm: "validation",
+  approval: "validation",
   tool_call: "tools",
 };
 
@@ -64,6 +65,8 @@ export type SopTraceTurnInput =
   | { kind: "message"; text: string }
   | { kind: "confirmation"; decision: string; caseId?: string }
   | { kind: "choice"; procedureId: string; caseId?: string }
+  /** 담당자의 결정이나 승인 시한 만료로 시작한 턴. 고객 입력이 아니다. */
+  | { kind: "approval"; decision: string }
   | { kind: "other" };
 
 export interface SopTraceTurn {
@@ -114,6 +117,8 @@ function readTurnInput(data: Record<string, unknown>): SopTraceTurnInput | null 
         procedureId: str(input.procedureId) ?? "",
         ...(str(input.caseId) ? { caseId: str(input.caseId)! } : {}),
       };
+    case "approval":
+      return { kind: "approval", decision: str(input.decision) ?? "" };
     default:
       return { kind: "other" };
   }
@@ -247,10 +252,19 @@ export function groupSopTraceTurns(
 
 /* ─────────── 노드 출력 ─────────── */
 
+/** 요청 건의 마지막 고객 요청 승인. */
+export interface SopAgentCaseApproval {
+  status: string;
+  /** 승인한 action 의 처리 결과. 결정을 반영하기 전이면 null. */
+  result: string | null;
+}
+
 export interface SopAgentResultCase {
   caseId: string;
   concept: string | null;
   status: string | null;
+  /** 승인 요청을 만든 요청 건에만 있다. */
+  approval?: SopAgentCaseApproval;
 }
 
 /** 탭이 쓰는 `output.result` 필드만 읽은 모양. */
@@ -262,6 +276,13 @@ export interface SopAgentResultView {
   cases: SopAgentResultCase[];
   handoff: { reason: string | null } | null;
   principal: { userId: string | null } | null;
+}
+
+/** `cases[].approval` 과 `approval` 이벤트의 `data` 를 읽는다. `status` 가 없으면 null. */
+function readCaseApproval(raw: unknown): SopAgentCaseApproval | null {
+  const approval = asRecord(raw);
+  const status = str(approval?.status);
+  return approval && status ? { status, result: str(approval.result) } : null;
 }
 
 /** `sop_agent` 노드 출력의 `output.result` 를 읽는다. 없으면 null. */
@@ -277,7 +298,13 @@ export function extractSopAgentResult(
       const c = asRecord(raw);
       const id = str(c?.caseId);
       if (!c || !id) continue;
-      cases.push({ caseId: id, concept: str(c.concept), status: str(c.status) });
+      const approval = readCaseApproval(c.approval);
+      cases.push({
+        caseId: id,
+        concept: str(c.concept),
+        status: str(c.status),
+        ...(approval ? { approval } : {}),
+      });
     }
   }
   const handoff = asRecord(result.handoff);
@@ -350,7 +377,7 @@ export function summarizeSopTrace(
 /* ─────────── 요청 건 칩 ─────────── */
 
 /**
- * 요청 건 칩 목록. 노드 출력의 `cases` 를 먼저 두고 추적 이벤트의 최신 상태 · 개념으로 덮는다.
+ * 요청 건 칩 목록. 노드 출력의 `cases` 를 먼저 두고 추적 이벤트의 최신 상태 · 개념 · 승인으로 덮는다.
  * 안전망으로 지운 요청 건(`case.dropped`)은 뺀다. 이벤트에만 나온 요청 건은 처음 나온 순서로 뒤에 붙는다.
  */
 export function listSopTraceCases(
@@ -374,6 +401,8 @@ export function listSopTraceCases(
       }
       current.status = str(e.data.status) ?? current.status;
       current.concept = str(e.data.concept) ?? current.concept;
+    } else if (e.type === "approval") {
+      current.approval = readCaseApproval(e.data) ?? current.approval;
     }
     byId.set(e.caseId, current);
   }

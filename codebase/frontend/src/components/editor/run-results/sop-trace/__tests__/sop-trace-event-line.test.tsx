@@ -77,6 +77,9 @@ const ROWS: Array<{ name: string; event: SopTraceEvent; expected: string[] }> = 
   { name: "knowledge inject", event: event("knowledge", { mode: "inject", docIds: ["d1", "d2"] }), expected: ["안내 문서 넣음", "d1, d2"] },
   { name: "validation 성공", event: event("validation", { layer: "schema", target: "orderId", ok: true }), expected: ["검증 (schema)", "orderId", "성공"] },
   { name: "validation 실패", event: event("validation", { layer: "api", target: "orderId", ok: false, reason: "bad" }), expected: ["검증 (api)", "실패", "bad"] },
+  { name: "approval 생성", event: event("approval", { approvalRequestId: "ar-1", status: "pending" }, "c-1"), expected: ["고객 요청 승인: 승인 대기"] },
+  { name: "approval 승인", event: event("approval", { approvalRequestId: "ar-1", status: "approved", result: "executed" }, "c-1"), expected: ["고객 요청 승인: 승인 · 실행됨"] },
+  { name: "approval 종료", event: event("approval", { approvalRequestId: "ar-1", status: "closed", closeReason: "customer_cancelled" }, "c-1"), expected: ["고객 요청 승인: 종료", "(customer_cancelled)"] },
   { name: "automation", event: event("automation", { procedureId: "p-1", level: "auto", raised: true }), expected: ["자동화 수준", "p-1 · auto", "수준 올림"] },
   { name: "confirm", event: event("confirm", { actionId: "a-1", state: "approved", version: 4 }), expected: ["확인 카드", "a-1 · approved", "(v4)"] },
   {

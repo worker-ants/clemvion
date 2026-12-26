@@ -17,6 +17,7 @@ describe("filterNotifications", () => {
     n("d", "team_invite"),
     n("e", "integration_action_required"),
     n("f", undefined), // legacy row without type — treat as 'general'
+    n("g", "sop_approval_requested"),
   ];
 
   it("returns all when filter='all'", () => {
@@ -27,6 +28,7 @@ describe("filterNotifications", () => {
       "d",
       "e",
       "f",
+      "g",
     ]);
   });
 
@@ -47,6 +49,7 @@ describe("filterNotifications", () => {
       "c",
       "d",
       "f",
+      "g",
     ]);
   });
 

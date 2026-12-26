@@ -239,6 +239,28 @@ describe("Sidebar — notification UI (integration_action_required)", () => {
     expect(mockPush).toHaveBeenCalledWith("/integrations/int-abc-123");
   });
 
+  it("고객 요청 승인 알림을 누르면 그 요청을 연다", async () => {
+    await renderAndOpenNotifPopover([
+      {
+        id: "n10",
+        title: "Approval needed",
+        message: "Return an order",
+        isRead: true,
+        createdAt: new Date().toISOString(),
+        type: "sop_approval_requested",
+        resourceId: "book-1",
+        resourceType: "procedure_book",
+        approvalRequestId: "request-1",
+      },
+    ]);
+    await act(async () => {
+      fireEvent.click(await screen.findByText("Approval needed"));
+    });
+    expect(mockPush).toHaveBeenCalledWith(
+      "/procedure-books/book-1?tab=approvals&request=request-1",
+    );
+  });
+
   it("filter chip 'integration-action-required' shows only that type", async () => {
     await renderAndOpenNotifPopover([
       {

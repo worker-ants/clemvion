@@ -300,6 +300,7 @@ export function Sidebar() {
         createdAt: string;
         resourceType?: string | null;
         resourceId?: string | null;
+        approvalRequestId?: string | null;
         type?: string;
       }>;
     },
@@ -370,6 +371,7 @@ export function Sidebar() {
     type?: string;
     resourceType?: string | null;
     resourceId?: string | null;
+    approvalRequestId?: string | null;
   }) {
     if (!notif.isRead) {
       markReadMutation.mutate(notif.id);

@@ -174,4 +174,32 @@ describe("notificationHref", () => {
       ).toBe("/integrations");
     });
   });
+
+  // 근거: CLE-SOP-APPROVAL-DATA 「알림」
+  describe("고객 요청 승인", () => {
+    const BOOK = "11111111-1111-4111-8111-111111111111";
+    const REQUEST = "22222222-2222-4222-8222-222222222222";
+    const href = (resourceId: string | null, approvalRequestId?: string | null) =>
+      notificationHref(
+        notif({ type: "sop_approval_requested", resourceId, approvalRequestId }),
+      );
+
+    it("절차집의 고객 요청 승인 탭에서 그 요청을 연다", () => {
+      expect(href(BOOK, REQUEST)).toBe(
+        `/procedure-books/${BOOK}?tab=approvals&request=${REQUEST}`,
+      );
+    });
+
+    it("요청 ID 가 없거나 비정상이면 탭만 연다", () => {
+      const tab = `/procedure-books/${BOOK}?tab=approvals`;
+      expect(href(BOOK)).toBe(tab);
+      expect(href(BOOK, null)).toBe(tab);
+      expect(href(BOOK, "x&tab=check")).toBe(tab);
+    });
+
+    it("절차집 ID 가 없거나 비정상이면 목록으로 간다", () => {
+      expect(href(null, REQUEST)).toBe("/procedure-books");
+      expect(href("../../etc", REQUEST)).toBe("/procedure-books");
+    });
+  });
 });

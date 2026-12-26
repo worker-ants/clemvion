@@ -9,16 +9,14 @@ import {
   CHECK_WITH_ISSUES,
   createWrapper,
   makeBook,
+  setDetailUrl,
   setRole,
 } from "@/components/procedure-book/__tests__/procedure-book-fixtures";
 import { makeListItem, makeScenario } from "@/components/procedure-book/__tests__/scenario-fixtures";
 
-vi.mock("next/navigation", () => ({
-  useParams: () => ({ slug: "team-1", id: BOOK_ID }),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  usePathname: () => `/w/team-1/procedure-books/${BOOK_ID}`,
-  useSearchParams: () => new URLSearchParams(),
-}));
+vi.mock("next/navigation", async () =>
+  (await import("@/components/procedure-book/__tests__/procedure-book-fixtures")).mockDetailNavigationModule(),
+);
 
 vi.mock("sonner", async () =>
   (await import("@/components/procedure-book/__tests__/procedure-book-fixtures")).mockSonnerModule(),
@@ -69,6 +67,7 @@ const openTab = (name: string | RegExp) => fireEvent.mouseDown(screen.getByRole(
 describe("절차집 상세 「시나리오」 탭", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    setDetailUrl();
     useLocaleStore.setState({ locale: "en" });
     setRole("editor");
     getMock.mockResolvedValue(makeBook());

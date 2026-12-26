@@ -152,6 +152,28 @@ describe("readSopPendingPrompts", () => {
       editable: true,
     });
   });
+
+  // 승인을 기다리는 카드는 취소만 받는다(CLE-NODE-SOP-CARD 「확인 카드」).
+  it("allowedDecisions 를 그대로 읽고 없으면 셋 다 받는 카드로 본다", () => {
+    const read = (extra: Record<string, unknown>) =>
+      readSopPendingPrompts({ pendingConfirmations: [{ ...CARD, ...extra }] })
+        .confirmations[0].allowedDecisions;
+
+    expect(read({})).toEqual(["confirm", "modify", "cancel"]);
+    expect(read({ allowedDecisions: ["cancel"] })).toEqual(["cancel"]);
+    expect(read({ allowedDecisions: ["confirm", "cancel"] })).toEqual(["confirm", "cancel"]);
+  });
+
+  it("allowedDecisions 의 모르는 값은 버리고, 남는 값이 없으면 셋 다 받는 카드로 본다", () => {
+    const read = (allowedDecisions: unknown) =>
+      readSopPendingPrompts({ pendingConfirmations: [{ ...CARD, allowedDecisions }] })
+        .confirmations[0].allowedDecisions;
+
+    expect(read(["cancel", "postpone", 1, null])).toEqual(["cancel"]);
+    for (const broken of [[], ["postpone"], "cancel", null, { 0: "cancel" }]) {
+      expect(read(broken)).toEqual(["confirm", "modify", "cancel"]);
+    }
+  });
 });
 
 describe("buildSopCardFormData", () => {
