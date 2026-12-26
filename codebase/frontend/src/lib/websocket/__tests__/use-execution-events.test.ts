@@ -4564,6 +4564,34 @@ describe("useExecutionEvents — execution.sop_trace", () => {
       });
     });
 
+    // 대화 스레드에는 여러 노드의 메시지가 섞여 있어 대기의 행이 그 대화의 행이라고 할 수 없다. 그래서 바꾸지 않고 붙인다.
+    it("앞 노드의 대기가 대화 스레드만 실었으면 보이던 대화를 두고 에러를 그 뒤에 붙인다", () => {
+      state().reset();
+      state().startExecution("exec-1");
+      fire("execution.waiting_for_input", {
+        waitingNodeId: FIRST,
+        waitingNodeType: "sop_agent",
+        interactionType: "ai_conversation",
+        nodeExecutionId: FIRST_ROW,
+        startedAt: "2026-04-01T00:00:00Z",
+        nodeOutput: { conversationConfig: { turnCount: 0 } },
+        conversationThread: {
+          turns: [{ seq: 0, source: "ai_user", nodeId: FIRST, text: SENT }],
+          nextSeq: 1,
+        },
+      });
+      expect(state().conversationCoverage?.nodeExecutionId).toBeUndefined();
+      expect(state().conversationWait?.nodeExecutionId).toBe(FIRST_ROW);
+
+      fire("execution.node.started", second);
+      fire("execution.node.failed", {
+        ...second,
+        error: "절차를 진행하지 못했습니다",
+        output: turnError([{ role: "user", content: CARRIED }]),
+      });
+      expect(texts()).toEqual([`user:${SENT}`, errorLine]);
+    });
+
     // 에러로 대화를 바꾼 뒤에 오는 스냅샷은 그때 적어 둔 반영 위치(`conversationCoverage`)부터 이어 붙인다.
     describe("에러로 대화를 바꾼 뒤의 스냅샷", () => {
       const RETRY_ROW = "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c23";
