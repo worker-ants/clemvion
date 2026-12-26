@@ -409,6 +409,7 @@ export const procedureBooks: Dict["procedureBooks"] = {
     mcpErrorConnect: "Couldn't connect to the MCP server. Check that it's running",
     mcpErrorList: "The MCP server didn't return its tool list",
     mcpErrorTimeout: "The MCP server didn't respond in time. Try again in a moment",
+    mcpErrorTooLarge: "The tool list from the MCP server is too large to read. Enter the tool name and schema yourself",
   },
   check: {
     editorOnly: "Only editors and above can run the approval check",

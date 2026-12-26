@@ -168,15 +168,17 @@ How reauthorizing and adding scopes (Request scopes) work depends on the provide
 <Callout type="note">
 What a connection test checks depends on the service.
 
-- **Actually connects**: Email (through SMTP login), MCP server, Database, HTTP/REST.
-- **Checks input format only** (no external call): Google, GitHub, Webhook.
+- **Actually connects**: Email (through SMTP login), MCP server, Database, HTTP/REST, Webhook.
+- **Checks input format only** (no external call): Google, GitHub.
 - **Cafe24 · MakeShop**: format-only while adding the integration (Step 3); once connected, `Test connection` on the detail page makes a real call.
 
 Database opens a connection and runs `SELECT 1`. A wrong password or missing access privileges fail the test, and the test connection closes right after. HTTP/REST sends a request to `base_url` using the same credentials the node would use — only a 401 or 403 response confirms the credentials are wrong. Other 4xx responses count as a pass (the server was reachable) but don't confirm the credentials are correct, and a 5xx response fails. If `base_url` is empty (the node supplies the full URL instead), no request is sent. Database waits up to 10 seconds each for the connection and for `SELECT 1`; HTTP/REST waits up to 10 seconds for the whole request, redirects included.
 
+For Webhook, the pre-save test, `Test connection`, and `Rotate credentials` all send a single `HEAD` request to the integration's `url`. No body, signature, or default headers are sent, so the receiver does not treat it as a real notification. Any HTTP response passes, whatever the status code (404, 405, and 500 included). The pre-save test and `Test connection` show the status code and say that the path and credentials were not checked. A successful `Rotate credentials` only shows the rotation-complete notice. A failed name lookup, a private network address, a TLS failure, and a 10-second timeout fail the test, and redirects are not followed.
+
 For Cafe24 and MakeShop, `Test connection` renews the token and checks once more when it gets a 401. If the retry is still a 401, the integration flips to `error` and you need to reauthorize. A 5xx or rate-limit (429) response is not a token problem, so the token is not renewed and the integration status stays as it is. The test then fails with `CAFE24_API_ERROR` or `MAKESHOP_API_ERROR`; try again in a moment.
 
-Database, HTTP and Email (SMTP) connections aimed at private, loopback or CGNAT (`100.64.0.0/10`) addresses are blocked for security, and the test fails (unless the operator has allowed internal addresses for the installation). Nodes that use the integration in a workflow are blocked by the same rule. The blocked address is not shown in the error message.
+Database, HTTP, Webhook and Email (SMTP) connections aimed at private, loopback or CGNAT (`100.64.0.0/10`) addresses are blocked for security, and the test fails (unless the operator has allowed internal addresses for the installation). Nodes that use the integration in a workflow are blocked by the same rule. The blocked address is not shown in the error message.
 </Callout>
 
 <Callout type="tip">When an integration flips to `expired` or `error`, the sidebar shows an attention badge and the list displays a `Need attention` banner. Clicking it jumps to the matching status filter. Attention also includes `connected` integrations whose token expires soon (within 7 days). **Note: integrations that support refresh_token auto-renewal (Cafe24, MakeShop) are NOT included in the `Need attention` banner, sidebar badge, or `Expiring` filter even when expiry is near** — the system renews them automatically in the background, so no action is needed (for the same reason, no passive `integration_expired` notification is sent when the access_token expires). If auto-renewal fails and the integration flips to `error`/`expired`, it then appears in attention as usual and an `integration_action_required` active alert is sent. Google and GitHub integrations are not renewed automatically. They appear in attention once the token expires within 7 days, so reauthorize them before it expires.</Callout>

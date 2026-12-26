@@ -272,6 +272,14 @@ function unwrap<T>(raw: { data?: T } | T): T {
   return raw as T;
 }
 
+/** 연결 테스트 결과. */
+export interface ConnectionTestResult {
+  success: boolean;
+  message: string;
+  /** 웹훅 테스트가 받은 HTTP 상태 코드. 성공은 서버에 닿았다는 뜻이라 4xx · 5xx 일 수 있다. */
+  statusCode?: number;
+}
+
 export const integrationsApi = {
   async list(params: ListParams = {}) {
     const { data } = await apiClient.get("/integrations", { params });
@@ -330,9 +338,9 @@ export const integrationsApi = {
     serviceType: string;
     authType: string;
     credentials: Record<string, unknown>;
-  }): Promise<{ success: boolean; message: string }> {
+  }): Promise<ConnectionTestResult> {
     const { data } = await apiClient.post("/integrations/preview-test", body);
-    return unwrap<{ success: boolean; message: string }>(data);
+    return unwrap<ConnectionTestResult>(data);
   },
 
   async oauthBegin(body: {
@@ -367,9 +375,9 @@ export const integrationsApi = {
     await apiClient.delete(`/integrations/${id}`);
   },
 
-  async test(id: string): Promise<{ success: boolean; message: string }> {
+  async test(id: string): Promise<ConnectionTestResult> {
     const { data } = await apiClient.post(`/integrations/${id}/test`);
-    return unwrap<{ success: boolean; message: string }>(data);
+    return unwrap<ConnectionTestResult>(data);
   },
 
   /** MCP 통합의 도구 목록. 부를 때마다 서버에 연결해 읽고 도구는 부르지 않는다. NERV CLE-INT-MCP-CONN 「도구 목록 조회」. */

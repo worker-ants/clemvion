@@ -26,37 +26,19 @@ import {
   notSent,
 } from './message-op-call.js';
 import { isDeadlineSignal } from './op-deadline.js';
+import {
+  type WebhookEndpoint,
+  type WebhookSettings,
+  DEFAULT_WEBHOOK_METHOD,
+  IDEMPOTENCY_HEADER,
+  readWebhookEndpoint,
+  readWebhookSettings,
+} from './webhook-settings.js';
 
 export const WEBHOOK_LABEL = 'Webhook';
 const WEBHOOK_SITE = 'webhook';
 
-const WEBHOOK_METHODS = new Set(['POST', 'PUT', 'PATCH']);
-const DEFAULT_METHOD = 'POST';
-const DEFAULT_SIGNATURE_HEADER = 'X-Signature';
-const IDEMPOTENCY_HEADER = 'Idempotency-Key';
 const BODY_PREVIEW_LIMIT = 200;
-
-/** 웹훅 통합(`service_type=webhook`)의 자격 증명. 값의 모양은 보내기 전에 확인한다. */
-interface WebhookCredentials {
-  url?: unknown;
-  method?: unknown;
-  default_headers?: unknown;
-  signing_secret?: unknown;
-  signature_header?: unknown;
-}
-
-interface WebhookEndpoint {
-  url: URL;
-  method: string;
-}
-
-function incomplete(message: string): IntegrationError {
-  return new IntegrationError('INTEGRATION_INCOMPLETE', message);
-}
-
-function textOf(value: unknown): string | undefined {
-  return typeof value === 'string' && value !== '' ? value : undefined;
-}
 
 /**
  * 웹훅 하나를 보내는 호출([CLE-NODE-INT-COMMON-OPS-MSG] 「웹훅」). URL · 메서드 · 기본 헤더 · 서명 키는 붙인 통합에서만
@@ -79,7 +61,7 @@ export class WebhookOperationCall extends MessageOpCall {
 
   get api(): ApiIdentity {
     return {
-      method: this.endpoint?.method ?? DEFAULT_METHOD,
+      method: this.endpoint?.method ?? DEFAULT_WEBHOOK_METHOD,
       path: this.endpoint?.url.host ?? null,
     };
   }
@@ -93,23 +75,17 @@ export class WebhookOperationCall extends MessageOpCall {
   }
 
   protected onAttached(integration: Integration): void {
-    this.endpoint = readEndpoint(integration.credentials);
+    this.endpoint = readWebhookEndpoint(integration.credentials);
   }
 
   protected async deliver(
     integration: Integration,
   ): Promise<OpResponse | OpFailure> {
-    const { endpoint } = this;
-    if (!endpoint) {
-      return this.fail(
-        integration,
-        notSent(incomplete('Webhook integration has no usable url or method')),
-      );
+    const settings = readWebhookSettings(integration.credentials);
+    if (settings instanceof IntegrationError) {
+      return this.fail(integration, notSent(settings));
     }
-    const headers = this.buildHeaders(integration.credentials);
-    if (headers instanceof IntegrationError) {
-      return this.fail(integration, notSent(headers));
-    }
+    const { endpoint } = settings;
 
     const url = endpoint.url.toString();
     const blocked = await checkOutboundAddress(url, WEBHOOK_SITE);
@@ -125,7 +101,7 @@ export class WebhookOperationCall extends MessageOpCall {
 
     const fetchOptions: HttpFetchOptions = {
       method: endpoint.method,
-      headers,
+      headers: this.buildHeaders(settings),
       body: this.body,
     };
     const exchanged = await exchangeHttp(
@@ -177,42 +153,27 @@ export class WebhookOperationCall extends MessageOpCall {
     return { response, durationMs, body: {} };
   }
 
-  /**
-   * 기본 헤더 위에 `Content-Type` · `Idempotency-Key` · 서명을 덮는다. `Headers` 는 이름의 대소문자를 가리지 않고, 헤더로
-   * 쓸 수 없는 이름 · 값이면 던진다. 문구에는 헤더 값을 싣지 않는다.
-   */
-  private buildHeaders(raw: WebhookCredentials): Headers | IntegrationError {
-    const headers = new Headers();
-    try {
-      for (const [name, value] of defaultHeaderEntries(raw.default_headers)) {
-        headers.set(name, value);
-      }
-    } catch {
-      return incomplete('Webhook default_headers cannot be sent as headers');
-    }
+  /** 기본 헤더 위에 `Content-Type` · `Idempotency-Key` · 서명을 덮는다. */
+  private buildHeaders({ defaultHeaders, signing }: WebhookSettings): Headers {
+    const headers = new Headers(defaultHeaders);
     headers.set('Content-Type', 'application/json');
     if (this.target.idempotencyKey !== undefined) {
       headers.set(IDEMPOTENCY_HEADER, this.target.idempotencyKey);
     }
-
-    const secret = textOf(raw.signing_secret);
-    if (secret === undefined) return headers;
-    const name = textOf(raw.signature_header) ?? DEFAULT_SIGNATURE_HEADER;
-    const reserved = ['content-type', IDEMPOTENCY_HEADER.toLowerCase()];
-    if (reserved.includes(name.toLowerCase())) {
-      return incomplete(`Webhook signature_header cannot be "${name}"`);
-    }
-    const timestamp = Math.floor(Date.now() / 1000);
-    try {
+    if (signing) {
+      const timestamp = Math.floor(Date.now() / 1000);
       headers.set(
-        name,
+        signing.headerName,
         buildSignatureHeader(
           timestamp,
-          computeHmacSignature('hmac-sha256', secret, timestamp, this.body),
+          computeHmacSignature(
+            'hmac-sha256',
+            signing.secret,
+            timestamp,
+            this.body,
+          ),
         ),
       );
-    } catch {
-      return incomplete('Webhook signature_header is not a valid header name');
     }
     return headers;
   }
@@ -246,22 +207,4 @@ function responseFailure(response: Response): OpFailureInput {
     status: response.status,
     ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
   };
-}
-
-/**
- * 통합의 URL 과 메서드. 보낼 수 없는 값이면 `undefined` 다. 사용자 정보(`user:pass@`)가 든 URL 은 `fetch` 가 받지 않아
- * 여기서 막는다.
- */
-function readEndpoint(raw: WebhookCredentials): WebhookEndpoint | undefined {
-  const text = textOf(raw.url);
-  const url = text === undefined ? null : URL.parse(text);
-  if (!url || !['http:', 'https:'].includes(url.protocol)) return undefined;
-  if (url.username !== '' || url.password !== '') return undefined;
-  const method = (textOf(raw.method) ?? DEFAULT_METHOD).toUpperCase();
-  return WEBHOOK_METHODS.has(method) ? { url, method } : undefined;
-}
-
-function defaultHeaderEntries(raw: unknown): Array<[string, string]> {
-  if (typeof raw !== 'object' || raw === null) return [];
-  return Object.entries(raw).map(([name, value]) => [name, String(value)]);
 }

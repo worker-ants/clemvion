@@ -30,6 +30,7 @@ export const MCP_TOOL_LIST_ERRORS: ServerErrorKeyTable = {
   MCP_CONNECT_FAILED: "procedureBooks.binding.mcpErrorConnect",
   MCP_LIST_FAILED: "procedureBooks.binding.mcpErrorList",
   MCP_TIMEOUT: "procedureBooks.binding.mcpErrorTimeout",
+  MCP_READ_LIMIT_EXCEEDED: "procedureBooks.binding.mcpErrorTooLarge",
 };
 
 const mutedText = "text-xs text-[hsl(var(--muted-foreground))]";

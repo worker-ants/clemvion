@@ -192,7 +192,7 @@
     "codebase/backend/src/modules/integrations/entities/integration-usage-log.entity.ts": 1,
     "codebase/backend/src/modules/integrations/entities/integration.entity.ts": 1,
     "codebase/backend/src/modules/integrations/http-connection-tester.spec.ts": 1,
-    "codebase/backend/src/modules/integrations/http-connection-tester.ts": 2,
+    "codebase/backend/src/modules/integrations/http-connection-tester.ts": 1,
     "codebase/backend/src/modules/integrations/integration-action-required-notifier.service.ts": 1,
     "codebase/backend/src/modules/integrations/integration-expiry-scanner.service.spec.ts": 3,
     "codebase/backend/src/modules/integrations/integration-expiry-scanner.service.ts": 7,

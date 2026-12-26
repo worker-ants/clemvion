@@ -74,6 +74,7 @@ export function TestStep({
     : test.isError
       ? (test.error as Error | undefined)?.message
       : null;
+  const statusCode = test.data?.statusCode;
 
   return (
     <div className="space-y-6 rounded-lg border border-[hsl(var(--border))] p-6">
@@ -98,10 +99,12 @@ export function TestStep({
               ? t("integrations.runningProbe")
               : failed
                 ? (message ?? t("integrations.checkAuthRetry"))
-                : t("integrations.readyMessage", {
-                    service: service.name,
-                    name,
-                  })}
+                : statusCode !== undefined
+                  ? t("integrations.webhookReached", { status: statusCode })
+                  : t("integrations.readyMessage", {
+                      service: service.name,
+                      name,
+                    })}
           </p>
         </div>
       </div>

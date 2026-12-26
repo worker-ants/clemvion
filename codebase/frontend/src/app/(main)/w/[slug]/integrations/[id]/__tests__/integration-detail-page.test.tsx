@@ -15,6 +15,7 @@ import type { IntegrationDto } from "@/lib/api/integrations";
 import { seedWorkspaceViewer } from "@/test/seed-workspace-viewer";
 
 const getMock = vi.fn();
+const testMock = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({}),
@@ -31,11 +32,13 @@ vi.mock("@/lib/api/integrations", async () => {
     ...actual,
     integrationsApi: {
       get: (...args: unknown[]) => getMock(...args),
+      test: (...args: unknown[]) => testMock(...args),
       services: () => Promise.resolve([]),
     },
   };
 });
 
+import { toast } from "sonner";
 import IntegrationDetailPage from "../page";
 
 function buildIntegration(
@@ -144,5 +147,38 @@ describe("IntegrationDetailPage — 역할과 통합 소유에 따른 표시", (
     expect(
       screen.getByRole("button", { name: "Test connection" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("IntegrationDetailPage — 연결 테스트 결과", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useLocaleStore.setState({ locale: "en" });
+    seedWorkspaceViewer("editor");
+  });
+  afterEach(() => cleanup());
+
+  it.each([
+    [
+      "웹훅은 받은 상태 코드와 확인하지 않은 것을 알린다",
+      { success: true, message: "Reached", statusCode: 405 },
+      "Reached the server (HTTP 405). The path and credentials were not checked.",
+    ],
+    [
+      "상태 코드가 없는 서비스는 성공만 알린다",
+      { success: true, message: "Connection successful" },
+      "Connection test passed",
+    ],
+  ])("%s", async (_name, result, text) => {
+    getMock.mockResolvedValue(buildIntegration({ serviceType: "webhook" }));
+    testMock.mockResolvedValue(result);
+    await renderPage();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Test connection" }),
+    );
+
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith(text));
+    expect(testMock).toHaveBeenCalledWith("int-1");
   });
 });

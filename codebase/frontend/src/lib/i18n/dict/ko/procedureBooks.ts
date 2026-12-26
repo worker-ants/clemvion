@@ -405,6 +405,7 @@ export const procedureBooks = {
     mcpErrorConnect: "MCP 서버에 연결하지 못했어요. 서버가 켜져 있는지 확인하세요",
     mcpErrorList: "MCP 서버가 도구 목록을 돌려주지 않았어요",
     mcpErrorTimeout: "MCP 서버가 제때 응답하지 않았어요. 잠시 뒤 다시 시도하세요",
+    mcpErrorTooLarge: "MCP 서버가 보낸 도구 목록이 너무 커서 끝까지 읽지 못했어요. 도구 이름과 규격을 직접 적어 주세요",
   },
   check: {
     editorOnly: "승인 검증은 편집자 이상이 돌릴 수 있어요",

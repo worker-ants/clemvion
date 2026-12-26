@@ -154,11 +154,14 @@ describe("MCP 바인딩 칸", () => {
     expect(await screen.findByText("이 서버가 알린 도구가 없어요")).toBeTruthy();
   });
 
-  it("가져오지 못하면 에러 코드로 고른 문구를 보이고 적은 값은 그대로 둔다", async () => {
-    mcpToolsMock.mockRejectedValueOnce({ response: { status: 502, data: { error: { code: "MCP_TIMEOUT", message: "Internal server error" } } } });
+  it.each([
+    ["MCP_TIMEOUT", "MCP 서버가 제때 응답하지 않았어요. 잠시 뒤 다시 시도하세요"],
+    ["MCP_READ_LIMIT_EXCEEDED", "MCP 서버가 보낸 도구 목록이 너무 커서 끝까지 읽지 못했어요. 도구 이름과 규격을 직접 적어 주세요"],
+  ])("가져오지 못하면 에러 코드 %s 로 고른 문구를 보이고 적은 값은 그대로 둔다", async (code, text) => {
+    mcpToolsMock.mockRejectedValueOnce({ response: { status: 502, data: { error: { code, message: "Internal server error" } } } });
     renderEditor({ ...WRITE_TOOL, binding: MCP_BINDING });
     await fetchTools("m-1");
-    expect(await screen.findByText("MCP 서버가 제때 응답하지 않았어요. 잠시 뒤 다시 시도하세요")).toBeTruthy();
+    expect(await screen.findByText(text)).toBeTruthy();
     expect(screen.queryByText("Internal server error")).toBeNull();
     expect(lastBinding).toBeUndefined();
     expect(screen.getByLabelText<HTMLInputElement>("도구 이름").value).toBe("create_ticket");
