@@ -17,6 +17,7 @@ import {
 } from '../../core/first-turn-input';
 import type { NodeHandlerOutput } from '../../core/node-handler.interface';
 import { turnErrorOutputOf } from '../../core/turn-error-output';
+import { carryStateFields } from '../shared/customer-message-carry';
 import {
   CONFIG,
   confirmCard,
@@ -27,7 +28,6 @@ import {
   type Output,
   type World,
 } from './__tests__/sop-visit';
-import { pickSopCheckpointFields } from './sop-agent-checkpoint';
 
 const CARRY = { ...CONFIG, carryOverMessage: true };
 const CANCEL = 'A100 주문 취소해 주세요';
@@ -135,10 +135,10 @@ describe('SopAgentHandler 첫 진입에서 이어받기', () => {
       },
     });
     // 첫 턴을 돌리지 않고 기다리게 되는 자리(Background 본문)에 이어받았다는 표지가 남지 않는다.
-    expect(pickSopCheckpointFields(stateOf(waiting))).not.toHaveProperty(
+    expect(carryStateFields(stateOf(waiting))).not.toHaveProperty(
       'carriedOver',
     );
-    expect(pickSopCheckpointFields(stateOf(waiting))).not.toHaveProperty(
+    expect(carryStateFields(stateOf(waiting))).not.toHaveProperty(
       'carriedMessage',
     );
     expect(env.runtime.runTurn).not.toHaveBeenCalled();
@@ -206,7 +206,7 @@ describe('SopAgentHandler 이어받은 첫 턴', () => {
     const env = world(threads);
     const card = await firstTurn(env, await visit(env, agentLeft(CANCEL)));
 
-    const checkpoint = pickSopCheckpointFields(stateOf(card));
+    const checkpoint = carryStateFields(stateOf(card));
     expect(checkpoint).not.toHaveProperty('carriedOver');
     expect(checkpoint.carriedMessage).toEqual({ seq: 0, text: CANCEL });
     expect(stateOf(card)).not.toHaveProperty(FIRST_TURN_INPUT_FIELD);
@@ -324,7 +324,7 @@ describe('SopAgentHandler 이어받은 첫 턴의 실패와 재시도', () => {
     expect(threadOf(before).filter(([source]) => source === 'ai_user')).toEqual(
       [['ai_user', CANCEL]],
     );
-    const checkpoint = pickSopCheckpointFields(stateOf(card));
+    const checkpoint = carryStateFields(stateOf(card));
     expect(checkpoint).not.toHaveProperty('carriedOver');
     expect(checkpoint.carriedMessage).toEqual({ seq: 0, text: CANCEL });
   });
@@ -417,7 +417,7 @@ describe('SopAgentHandler 다시 들어온 노드의 이어받은 메시지', ()
     await carriedVisit(env, before);
 
     const waiting = await visit(env, before);
-    expect(pickSopCheckpointFields(stateOf(waiting)).carriedMessage).toEqual({
+    expect(carryStateFields(stateOf(waiting)).carriedMessage).toEqual({
       seq: 0,
       text: CANCEL,
     });
@@ -447,7 +447,7 @@ describe('SopAgentHandler 다시 들어온 노드의 이어받은 메시지', ()
     agentSpoke(before, 'A200 주문 취소해 주세요');
 
     const card = await firstTurn(env, await visit(env, before));
-    const carried = pickSopCheckpointFields(stateOf(card)).carriedMessage;
+    const carried = carryStateFields(stateOf(card)).carriedMessage;
     expect(carried).toMatchObject({ text: 'A200 주문 취소해 주세요' });
     await confirmCard(env, card);
     expect(env.sent.map((item) => item.orderNo)).toEqual(['A100', 'A200']);

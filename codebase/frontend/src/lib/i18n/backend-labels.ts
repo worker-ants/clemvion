@@ -194,6 +194,8 @@ const HINT_KO: Record<string, string> = {
     "LLM 에게 표시할 도구 설명을 재정의해요. 미설정 시 type 별 기본 설명을 사용해요.",
   "0 = no timeout (wait indefinitely)": "0 = 타임아웃 없음 (무한 대기)",
   "0 = unlimited": "0 = 무제한",
+  "If an earlier node passed a customer message without replying, the agent handles it right away. The customer doesn't have to type it again.":
+    "앞 노드가 답하지 않고 넘긴 고객 메시지가 있으면 고객이 다시 적지 않아도 바로 처리해요.",
   "1-16 parallel branches": "1~16개의 병렬 분기",
   "Add a workspace-registered MCP server to let the LLM autonomously call its tools.":
     "워크스페이스에 등록된 MCP 서버를 추가하면 LLM 이 해당 서버의 도구를 능동적으로 호출합니다.",

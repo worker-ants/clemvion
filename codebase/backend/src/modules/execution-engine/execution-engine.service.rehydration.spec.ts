@@ -822,6 +822,84 @@ describe('ExecutionEngineService', () => {
       expect(resumeState.nodeId).toBe('node-1');
     });
 
+    // 이어받은 고객 메시지의 두 값은 SOP 에이전트와 AI 에이전트가 함께 쓴다(CLE-NODE-AGENT-CARRY 「출력과 상태」).
+    describe('이어받은 고객 메시지', () => {
+      const carried = {
+        carriedOver: true,
+        carriedMessage: { seq: 3, text: '주문을 취소해 주세요' },
+      };
+      /** 이어받기가 생기기 전부터 AI 에이전트와 정보 추출기의 체크포인트에 있던 키 */
+      const COMMON_KEYS = [
+        'schemaVersion',
+        'messages',
+        'turnCount',
+        'totalInputTokens',
+        'totalOutputTokens',
+        'totalThinkingTokens',
+        'toolCalls',
+        'model',
+        'temperature',
+        'maxTokens',
+        'knowledgeBases',
+        'ragTopK',
+        'ragThreshold',
+        'ragSources',
+        'mcpServers',
+        'mcpServerFromExpression',
+        'partialResult',
+        'collectionRetryCount',
+      ].sort();
+      const aiAgent = { messages: [], turnCount: 1, model: 'm' };
+      const extractor = {
+        ...aiAgent,
+        partialResult: { orderNo: 'A100' },
+        collectionRetryCount: 1,
+      };
+
+      it('AI 에이전트의 체크포인트에 싣고 재개 상태로 되돌린다', () => {
+        const cp = cpSubject();
+        const checkpoint = cp.buildResumeCheckpoint({
+          ...aiAgent,
+          ...carried,
+        }) as Record<string, unknown>;
+        expect(checkpoint).toMatchObject({ schemaVersion: 1, ...carried });
+
+        const ctx = cp.contextService.createContext('exec-carry-1', 'wf-1', {
+          initialVariables: { __workspaceId: 'ws-1' },
+        });
+        const { resumeState } = cp.buildRetryReentryState(
+          { id: 'exec-carry-1', workflowId: 'wf-1', startedAt: new Date() },
+          { id: 'node-1', type: 'ai_agent', config: { mode: 'multi_turn' } },
+          ctx,
+          checkpoint,
+          { resumeMode: true },
+        );
+        expect(resumeState).toMatchObject(carried);
+      });
+
+      it.each([
+        ['AI 에이전트', aiAgent],
+        ['정보 추출기', extractor],
+      ])(
+        '이어받지 않은 %s의 체크포인트는 전과 같은 키만 싣는다',
+        (_label, state) => {
+          const checkpoint = cpSubject().buildResumeCheckpoint(state);
+          expect(Object.keys(checkpoint!).sort()).toEqual(COMMON_KEYS);
+          expect(checkpoint).toMatchObject(state);
+        },
+      );
+
+      it('SOP 에이전트의 체크포인트에는 SOP 필드와 함께 싣는다', () => {
+        const sop = { sopStateVersion: 1, state: { a: 1 }, sessionId: 's-1' };
+        expect(
+          cpSubject().buildResumeCheckpoint({ ...sop, ...carried }),
+        ).toMatchObject({ ...sop, ...carried });
+        expect(
+          Object.keys(cpSubject().buildResumeCheckpoint(sop)!).sort(),
+        ).toEqual([...COMMON_KEYS, ...Object.keys(sop)].sort());
+      });
+    });
+
     // 개인 통합 사용 판정 — MCP 서버의 표현식 여부는 서버 항목 밖 평행 배열 `mcpServerFromExpression` 으로
     // 첫 턴에 정한 값을 이어 받는다(CLE-EXEC-STATE 「보존 예외 `_resumeCheckpoint`」, CLE-T-68XG50).
     // 배열이 없는 옛 체크포인트는 복원할 때 항목 값을 옮기고, 서버 목록이 없으면 노드 설정에서 첫 턴처럼 다시 정한다.

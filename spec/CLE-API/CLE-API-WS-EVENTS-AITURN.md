@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-AITURN"
 title: "WebSocket 이벤트와 명령 — AI 대화 턴 이벤트"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "8dde41e3091872938ed7f3a2c0c626c164c8658ffee39016db9cafa538b0768b"
+content_hash: "cad80596c700878a2d64a43a47bec5698eaba4738cbfa39510f8f416b0ecb053"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-T9HFR3"
 source_paths: []
-mirror_sha256: "b1e83d931debffc64a331c24bf20063bc496d99f30451ae57b375d50c6c2b989"
-etag: "sha256-980ce7dc0d1e3f163ce95d62cfb6fe3c306581ab17985e7d875c7e67d5d646bd"
+mirror_sha256: "ade6949e52e87f03aecc40d1e43b4d13f897af1cec4c6e1576e61dd24df2bcfd"
+etag: "sha256-272778e90d98c5c83f77877e0b76466f278e4371f7abcfbc282d9a6c997492c9"
 ---
 > 구현 상태: 구현됨 · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -87,6 +87,8 @@ SOP 에이전트 노드는 응답이 있는 턴마다 한 번 보낸다. `presen
 엔진이 사용자 메시지를 받아 멀티턴 노드를 재개하는 시점([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 `message_received` 재개 tick, **다음 턴 LLM 호출 전**)에 1회 보낸다. 사용자 발화가 AI 응답 생성 전에 라이브 대화 화면에 바로 보이게 하는 것이 목적이다. WebSocket `submit_message` 와 채널 텍스트 인바운드(Telegram 등)가 함께 지나는 재개 관문에서 보내므로 채널에서 온 메시지도 자동으로 덮인다.
 
 SOP 에이전트 노드는 메시지로 재개할 때와 선택지 버튼 문구에 보낸다. 확인 카드 응답(`submit_form`)과 대화 종료에는 보내지 않는다. 정본은 [SOP 에이전트 노드 — 실행 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)다.
+
+SOP 에이전트 노드와 멀티턴 AI 에이전트 노드가 앞 노드의 고객 메시지를 이어받아 시작한 첫 턴에는 보내지 않는다. 앞 노드가 그 메시지를 받을 때 이미 이 이벤트가 나갔으므로 클라이언트가 고객 메시지를 놓치지 않는다. 규칙의 정본은 [「첫 턴」](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)이고 AI 에이전트의 동작은 [고객 메시지 이어받기](../CLE-NODE-AI/CLE-NODE-AGENT-CARRY.md)에 있다.
 
 | 필드 | 타입 | 설명 |
 |------|------|------|

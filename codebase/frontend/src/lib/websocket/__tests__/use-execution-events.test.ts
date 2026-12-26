@@ -4797,12 +4797,16 @@ describe("useExecutionEvents — execution.sop_trace", () => {
   });
 
   // 멀티턴 AI 에이전트는 조건 포트로 나가는 턴에도 응답을 남긴다. 글이 비어도 남긴다(CLE-NODE-SOP-CARRY 「앞 노드가 넘긴
-  // 메시지만 이어받는다」). 그 응답은 고객 메시지에 답한 것이 아니다.
-  describe("AI 에이전트가 응답을 남기고 끝난 뒤 시작한 SOP 노드", () => {
+  // 메시지만 이어받는다」). 그 응답은 고객 메시지에 답한 것이 아니다. 이어받는 노드는 SOP 에이전트이거나 멀티턴 AI
+  // 에이전트다(CLE-NODE-AGENT-CARRY).
+  describe.each([
+    ["SOP", "sop_agent"],
+    ["AI 에이전트", "ai_agent"],
+  ])("AI 에이전트가 응답을 남기고 끝난 뒤 시작한 %s 노드", (_name, nextType) => {
     const AGENT = "ai-agent";
-    const SOP = "sop";
+    const NEXT = "next-agent";
     const AGENT_ROW = "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c31";
-    const SOP_ROW = "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c32";
+    const NEXT_ROW = "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c32";
     const SENT = "환불해 주세요";
     const user = { role: "user", content: SENT };
     const state = () => useExecutionStore.getState();
@@ -4858,11 +4862,11 @@ describe("useExecutionEvents — execution.sop_trace", () => {
       expect(texts()).toEqual([`user:${SENT}`, `assistant:${reply}`]);
     }
 
-    /** SOP 노드가 첫 턴을 돌리는 중이거나 끝낸 응답 */
+    /** 이어받은 노드가 첫 턴을 돌리는 중이거나 끝낸 응답 */
     const snapshot = (
       endReason: string,
       reply: string,
-      sop: { status: "resumed" | "waiting_for_input"; messages: unknown[] },
+      next: { status: "resumed" | "waiting_for_input"; messages: unknown[] },
     ) =>
       act(() =>
         emitSnapshot(
@@ -4878,18 +4882,18 @@ describe("useExecutionEvents — execution.sop_trace", () => {
                 outputData: agentOutput(endReason, reply),
               },
               {
-                id: SOP_ROW,
+                id: NEXT_ROW,
                 executionId: "exec-1",
-                nodeId: SOP,
-                node: { type: "sop_agent", label: "환불" },
+                nodeId: NEXT,
+                node: { type: nextType, label: "환불" },
                 status:
-                  sop.status === "resumed" ? "running" : "waiting_for_input",
+                  next.status === "resumed" ? "running" : "waiting_for_input",
                 startedAt: "2026-04-01T00:01:00Z",
                 outputData: {
                   config: {},
-                  output: { result: { messages: sop.messages, turnCount: 1 } },
+                  output: { result: { messages: next.messages, turnCount: 1 } },
                   meta: { interactionType: "ai_conversation" },
-                  status: sop.status,
+                  status: next.status,
                 },
               },
             ],
@@ -4915,6 +4919,26 @@ describe("useExecutionEvents — execution.sop_trace", () => {
       snapshot("condition", reply, {
         status: "waiting_for_input",
         messages: [user, { role: "assistant", content: "주문 번호를 알려 주세요" }],
+      });
+      expect(texts()).toEqual([
+        `user:${SENT}`,
+        `assistant:${reply}`,
+        "assistant:주문 번호를 알려 주세요",
+      ]);
+    });
+
+    // AI 에이전트는 대화 맥락으로 주입한 앞 대화도 메시지 목록에 남긴다.
+    it("주입한 앞 대화가 목록 앞에 있어도 넘긴 고객 메시지를 되풀이하지 않는다", () => {
+      const reply = "담당 부서로 연결할게요";
+      agentEnds("condition", reply);
+
+      snapshot("condition", reply, {
+        status: "waiting_for_input",
+        messages: [
+          { role: "assistant", content: reply, source: "injected" },
+          user,
+          { role: "assistant", content: "주문 번호를 알려 주세요" },
+        ],
       });
       expect(texts()).toEqual([
         `user:${SENT}`,

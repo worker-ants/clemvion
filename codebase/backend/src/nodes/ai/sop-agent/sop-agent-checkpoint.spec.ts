@@ -40,15 +40,14 @@ describe('SOP 체크포인트 필드', () => {
     });
   });
 
-  it('이어받은 메시지의 두 필드는 있을 때만 싣고 읽는다', () => {
+  it('이어받은 메시지의 두 필드는 있을 때만 읽는다. 고르는 일은 AI 노드 공용 함수가 한다', () => {
     const carried = {
       carriedOver: true,
       carriedMessage: { seq: 3, text: '문의' },
     };
-    expect(pickSopCheckpointFields({ ...resume(), ...carried })).toEqual({
-      ...resume(),
-      ...carried,
-    });
+    expect(pickSopCheckpointFields({ ...resume(), ...carried })).toEqual(
+      resume(),
+    );
     expect(readSopCheckpoint({ ...resume(), ...carried })).toMatchObject(
       carried,
     );

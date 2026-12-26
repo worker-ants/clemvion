@@ -212,6 +212,78 @@ describe('injectConversationContext', () => {
   });
 });
 
+describe('injectConversationContext 뺄 항목', () => {
+  const service = new ConversationThreadService();
+  /** 고객 메시지 두 개와 응답 하나. 번호는 차례로 0 · 1 · 2 · 3 이다 */
+  const inject = (
+    config: Record<string, unknown>,
+    excludeSeqs?: readonly number[],
+  ) => {
+    const target = makeTarget();
+    seedThread(service, target, [
+      { nodeId: 'a', type: 'ai_agent', user: '안녕하세요', assistant: '네' },
+      {
+        nodeId: 'a',
+        type: 'ai_agent',
+        user: '취소할래요',
+        assistant: '잠시만요',
+      },
+    ]);
+    return injectConversationContext({
+      reader: service,
+      target,
+      selfNodeId: 'self',
+      config,
+      messages: baseMessages('sys', 'q'),
+      finalSystemPrompt: 'sys',
+      ...(excludeSeqs ? { excludeSeqs } : {}),
+    });
+  };
+  const injectedOf = (result: ReturnType<typeof inject>) =>
+    result.messages
+      .filter((m) => m.source === 'injected')
+      .map((m) => m.content);
+
+  it('messages 형식에서 고른 항목만 뺀다', () => {
+    const result = inject({ contextScope: 'thread' }, [2]);
+    expect(injectedOf(result)).toEqual(['안녕하세요', '네', '잠시만요']);
+    expect(result.injection.injectedTurns).toBe(3);
+  });
+
+  it('system_text 형식에서 고른 항목만 뺀다', () => {
+    const { finalSystemPrompt } = inject(
+      { contextScope: 'thread', contextInjectionMode: 'system_text' },
+      [2],
+    );
+    expect(finalSystemPrompt).not.toContain('취소할래요');
+    expect(finalSystemPrompt).toContain('안녕하세요');
+    expect(finalSystemPrompt).toContain('잠시만요');
+  });
+
+  it('lastN 은 뺀 뒤에 남은 항목으로 센다', () => {
+    const result = inject({ contextScope: 'lastN', contextScopeN: 2 }, [2]);
+    expect(injectedOf(result)).toEqual(['네', '잠시만요']);
+  });
+
+  it('남은 항목이 없으면 주입하지 않는다', () => {
+    const result = inject({ contextScope: 'thread' }, [0, 1, 2, 3]);
+    expect(result.messages).toEqual(baseMessages('sys', 'q'));
+    expect(result.injection).toMatchObject({
+      appliedScope: 'thread',
+      injectedTurns: 0,
+    });
+  });
+
+  it('뺄 항목을 주지 않으면 모두 주입한다', () => {
+    expect(injectedOf(inject({ contextScope: 'thread' }))).toEqual([
+      '안녕하세요',
+      '네',
+      '취소할래요',
+      '잠시만요',
+    ]);
+  });
+});
+
 describe('mapTurnsToChatMessages — per-source mapping', () => {
   it('presentation_user → user role with [from <label>] prefix', () => {
     const out = mapTurnsToChatMessages([

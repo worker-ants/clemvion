@@ -17,7 +17,7 @@ import { truncateForErrorDetails } from '../../core/error-codes';
 import type { ResumableMessageSource } from '../../core/node-handler.interface';
 import { retryStateExpiresAt } from '../shared/retry-state-ttl';
 import { CARRIED_OVER_FIELD } from '../../core/first-turn-input';
-import { carriedMessageField } from './sop-agent-carry';
+import { carriedMessageField } from '../shared/customer-message-carry';
 import type { SopCheckpoint } from './sop-agent-checkpoint';
 import type { SopChatMessage } from './sop-agent-state';
 

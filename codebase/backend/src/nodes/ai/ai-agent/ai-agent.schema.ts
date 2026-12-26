@@ -483,6 +483,20 @@ export const aiAgentNodeConfigSchema = z
           visibleWhen: { field: 'mode', equals: 'multi_turn' },
         },
       }),
+    /** 켜면 앞 노드가 답하지 않고 넘긴 고객 메시지로 첫 턴을 바로 돌린다(CLE-NODE-AGENT-CARRY). */
+    carryOverMessage: z
+      .boolean()
+      .default(false)
+      .meta({
+        ui: {
+          label: 'Start with Passed Message',
+          widget: 'checkbox',
+          hint: "If an earlier node passed a customer message without replying, the agent handles it right away. The customer doesn't have to type it again.",
+          order: 51,
+          group: 'Multi Turn Settings',
+          visibleWhen: { field: 'mode', equals: 'multi_turn' },
+        },
+      }),
   })
   .passthrough();
 export type AiAgentConfig = z.infer<typeof aiAgentNodeConfigSchema>;
@@ -532,6 +546,11 @@ export const aiAgentNodeOutputSchema = z
             label: z.string(),
             reason: z.string(),
           })
+          .partial()
+          .optional(),
+        // 앞 노드에서 이어받은 고객 메시지. 포트로 끝난 멀티턴 출력에만 있다.
+        carriedMessage: z
+          .object({ seq: z.number(), text: z.string() })
           .partial()
           .optional(),
       })

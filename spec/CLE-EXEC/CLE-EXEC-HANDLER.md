@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HANDLER"
 title: "노드 핸들러 계약"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: ["REQ-HANDLER-001", "REQ-HANDLER-002", "REQ-HANDLER-003", "REQ-HANDLER-004"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "72e5e214b3cc0aa668dd57c49b439ed2b86891cdc866f9fb6518da0c06b5a204"
-read_as: "approved"
-task: null
+content_hash: "166ff1a8f53e7f44583d49a3950e8a920144e34e39a82789d8439c0ff32d39ea"
+read_as: "approved_fallback"
+task: "CLE-T-T9HFR3"
 source_paths: ["spec/4-nodes/_product-overview.md", "spec/5-system/4-execution-engine.md"]
-mirror_sha256: "08e37397a27e23ba9a17be95981e842303cd7fedd87087538e5038648e458150"
-etag: "sha256-572ee02cd618f365b84f398d79cb63ee20dff8b5b370e0d9a36081fc145bf178"
+mirror_sha256: "2159ff4286a52bbed92e0f32f0c89fab5313274c2509f688ceec5fe8abd4a7c0"
+etag: "sha256-fea68e6a647084b82c461ce0b6b64282396e84fa184c930ef4596e0da0fb497c"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§5.1~§5.7, Rationale "Engine Raw Config Exposure"), `spec/4-nodes/_product-overview.md` (§11 ENG-RC-01~04) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -60,7 +60,7 @@ interface NodeHandlerOutput {
 }
 ```
 
-입력을 기다리는 노드가 고객 메시지를 이미 갖고 있으면 대기 출력의 재개 상태(`_resumeState`)에 첫 턴의 입력(`firstTurnInput`: `message`, `resumeFields?`)을 함께 싣는다. 엔진은 이 값을 꺼내면서 지우고 대기에 들어가지 않은 채 재개 턴을 한 번 돌린다. 지금은 SOP 에이전트만 싣는다([첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)).
+입력을 기다리는 노드가 고객 메시지를 이미 갖고 있으면 대기 출력의 재개 상태(`_resumeState`)에 첫 턴의 입력(`firstTurnInput`: `message`, `resumeFields?`)을 함께 싣는다. 엔진은 이 값을 꺼내면서 지우고 대기에 들어가지 않은 채 재개 턴을 한 번 돌린다. SOP 에이전트와 멀티턴 AI 에이전트가 싣는다([첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)).
 
 | 메서드 | 설명 |
 | --- | --- |

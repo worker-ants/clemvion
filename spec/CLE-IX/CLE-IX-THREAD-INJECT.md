@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD-INJECT"
 title: "대화 스레드 — 텍스트 변환과 AI 노드 주입"
 type: "convention"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX-THREAD"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-IX-THREAD"]
 area: "CLE-IX"
-content_hash: "9f78d19f320f93c4522a19810c9b44ecdd2a4004b53d9df19e4be5594d8ae5c6"
+content_hash: "8936b1083cad14c37a56cd3c8437a7795222fbc71be1e9c5fe03a31488dd085f"
 read_as: "approved_fallback"
-task: "CLE-T-ZEB8Y6"
+task: "CLE-T-T9HFR3"
 source_paths: []
-mirror_sha256: "bd4d3a801e6d1c6efc724f30dfd90cf500eada3373c8d125bbd448c49716c1a0"
-etag: "sha256-81900af98c9d85759d93d5d20c51baa4dcd0705a05c5ea553bf32a58d081b77d"
+mirror_sha256: "e003b8f6aaa6ee6d6f369d1b37472236281ff1c16728621b7c14adff166b0d54"
+etag: "sha256-c339c1a145c3132b26ffaf0b576933fd9d9e90d9c98e9d3006b13c0c7fce6969"
 ---
 ## 개요
 
@@ -63,7 +63,7 @@ messages 모드의 `[from <nodeLabel>] ` 접두와 system_text 모드의 스레�
 - `text_classifier`: 분류 LLM 호출 직전
 - `information_extractor`: 단일 턴 LLM 호출 직전, 그리고 멀티턴 첫 진입(`executeMultiTurn`)의 초기 메시지를 만든 직후
 
-메시지 배열은 `[system, ...injectedThread, ...selfHistory]` 로 만든다. `injectedThread` 에서 자기 노드가 만든 항목은 `getThreadExcludingNode` 로 빼 중복을 막는다.
+메시지 배열은 `[system, ...injectedThread, ...selfHistory]` 로 만든다. `injectedThread` 에서 자기 노드가 만든 항목은 `getThreadExcludingNode` 로 빼 중복을 막는다. AI 에이전트가 앞 노드에서 [이어받은 고객 메시지](../CLE-NODE-AI/CLE-NODE-AGENT-CARRY.md#대화-맥락)도 같은 이유로 뺀다.
 
 자동 메모리 전략 경로는 이 공유 주입을 대신한다. `ai_agent` 의 `summary_buffer`·`persistent`, `information_extractor` 의 `persistent`(회수한 안정 접두 주입)가 그렇다. `text_classifier` 에는 `memoryStrategy` 필드가 없어 늘 이 경로를 쓴다. `information_extractor` 도 `memoryStrategy = manual`(기본)이면 이 경로를 쓴다.
 

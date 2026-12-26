@@ -1,4 +1,10 @@
 import type { ExecutionContext } from '../../core/node-handler.interface';
+import {
+  nonNegativeIntOf,
+  previousOutputOf,
+  recordOf,
+  resultOf,
+} from '../shared/node-output-fields';
 
 /**
  * 같은 실행에서 SOP 에이전트 노드에 다시 들어올 때 앞 방문의 출력에서 이어받는 값
@@ -37,30 +43,6 @@ export function openedCaseCountOfState(state: unknown): number {
   return nonNegativeIntOf(recordOf(recordOf(state)?.counters)?.caseSeq) ?? 0;
 }
 
-/** 0 이상의 정수만 읽는다. */
-export function nonNegativeIntOf(value: unknown): number | null {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-    ? value
-    : null;
-}
-
-/** 이 노드가 앞서 남긴 출력. 처음 들어왔으면 null 이다. */
-export function previousOutputOf(
-  context: ExecutionContext,
-): Record<string, unknown> | null {
-  // 엔진이 만든 맥락에는 캐시가 늘 있다. 핸들러를 직접 부르는 시험은 뺄 수 있다.
-  const outputs = context.structuredOutputCache as
-    ExecutionContext['structuredOutputCache'] | undefined;
-  return context.nodeId ? recordOf(outputs?.[context.nodeId]) : null;
-}
-
-/** 노드 출력의 `output.result` */
-export function resultOf(
-  output: Record<string, unknown>,
-): Record<string, unknown> | null {
-  return recordOf(recordOf(output.output)?.result);
-}
-
 function largestCaseNumber(cases: unknown): number {
   if (!Array.isArray(cases)) return 0;
   let largest = 0;
@@ -71,10 +53,4 @@ function largestCaseNumber(cases: unknown): number {
     if (Number.isSafeInteger(number)) largest = Math.max(largest, number);
   }
   return largest;
-}
-
-export function recordOf(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
 }

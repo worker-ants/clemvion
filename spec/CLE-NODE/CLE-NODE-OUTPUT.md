@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT"
 title: "노드 출력 규약"
 type: "convention"
-version: 25
+version: 26
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "b4fcaeb70b66d469eaa92a2fef61a1ad71c9982ac5385266a5de8a0e9b47807f"
-read_as: "approved"
-task: null
+content_hash: "c952ce09af9544e638312e00b8c2436b761888e4a1865e4ea1f4a06abf63a1db"
+read_as: "approved_fallback"
+task: "CLE-T-T9HFR3"
 source_paths: ["spec/conventions/node-output.md"]
-mirror_sha256: "d8363b271703e12dca9aa62136392448b0aeaaf5e8453f7e775da86966f34f81"
-etag: "sha256-4f7b320f4a57b0d1913c616c6dbfb7f93daa9d73c1d72f423fb55bb5d6e7ff9e"
+mirror_sha256: "b153acc5bf2c849188c50b0ab0bea9c189510744dc8245faa08a16c3dd28abe4"
+etag: "sha256-d2fa50e569bfb07c6715fe534d67b4a67d3b4f842d6bf2d4e80640a9f657578b"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/node-output.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -80,7 +80,7 @@ etag: "sha256-4f7b320f4a57b0d1913c616c6dbfb7f93daa9d73c1d72f423fb55bb5d6e7ff9e"
 | 렌더링한 표시용 런타임 값 | LLM 모델 이름, 디버그 로그 |
 | 사용자 입력, 버튼 클릭 기록 | 실행 횟수, 재시도 횟수 |
 
-SOP 에이전트의 `output.result.carriedMessage` 는 예외다. 노드가 다시 들어올 때 견주는 값이고 고객이 적은 글이라 `meta` 에도 둘 수 없다([근거](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#요청-건-수는-meta-에-이어받은-메시지는-outputresult-에-남긴다)).
+SOP 에이전트와 AI 에이전트의 `output.result.carriedMessage` 는 예외다. 같은 메시지를 다시 이어받지 않게 견주는 값이고 고객이 적은 글이라 `meta` 에도 둘 수 없다([근거](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#요청-건-수는-meta-에-이어받은-메시지는-outputresult-에-남긴다)).
 
 실행 메트릭은 [Principle 2](#principle-2-실행-메트릭에는-관측-값만-둔다)에 따라 `meta` 에 둔다.
 
@@ -264,7 +264,7 @@ AI 노드의 `meta` 필드는 다음과 같다.
 | # | 한 줄 요약 | 주로 영향받는 노드 |
 | --- | --- | --- |
 | [0](#principle-0-노드-출력의-다섯-필드) | 다섯 필드 고정 | 모든 노드 |
-| [1](#principle-1-출력-값에는-비즈니스-결과만-둔다) | `output` 에는 비즈니스 데이터만(SOP 에이전트의 `carriedMessage` 는 예외다) | ai_agent, sop_agent |
+| [1](#principle-1-출력-값에는-비즈니스-결과만-둔다) | `output` 에는 비즈니스 데이터만(`carriedMessage` 는 예외다) | ai_agent, sop_agent |
 | [1.1](#principle-11-설정과-출력-값은-겹치지-않는다) | `config` 와 `output` 은 겹치지 않는다 | form, carousel, chart, template, ai_agent(멀티턴), information_extractor(멀티턴), sop_agent, manual_trigger, loop, parallel, workflow |
 | [2](#principle-2-실행-메트릭에는-관측-값만-둔다) | `meta` 에는 실행 메트릭만(Merge 의 설정 에코와 트리거의 진입 경로 `meta.source` 는 예외다) | ai_agent, text_classifier, code, loop, foreach, map, parallel, merge, manual_trigger |
 | [3](CLE-NODE-OUTPUT-FLOW.md#principle-3-에러-계약) | 에러 계약 통일 | send_email, code, transform |

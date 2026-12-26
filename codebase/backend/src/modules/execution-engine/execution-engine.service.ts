@@ -127,6 +127,7 @@ import {
   type TransitionOptions,
 } from './state/state-machine';
 import { NodeHandlerRegistry } from '../../nodes/core/node-handler.registry';
+import { carryStateFields } from '../../nodes/ai/shared/customer-message-carry';
 import { ExecutionContextService } from './context/execution-context.service';
 // C-1 step2 — sanitizeLastErrorMessage / extractRetryAfterMs 는 AI turn 오류
 // 분류(extractAiTurnErrorPayload)에서만 쓰였고 그 cluster 는 지금
@@ -6408,6 +6409,8 @@ export class ExecutionEngineService
       ...(pendingFormToolCall ? { pendingFormToolCall } : {}),
       // SOP 에이전트 노드 고유 필드(체크포인트 형식은 `sopCheckpointFieldsOf`).
       ...sopCheckpointFieldsOf(s),
+      // 이어받은 고객 메시지. SOP 에이전트와 AI 에이전트가 이어받았을 때만 있다(CLE-NODE-AGENT-CARRY 「출력과 상태」).
+      ...carryStateFields(s),
     };
   }
 

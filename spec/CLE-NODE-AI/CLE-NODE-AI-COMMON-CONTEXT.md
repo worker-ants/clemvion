@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON-CONTEXT"
 title: "AI 노드 공통 — 대화 맥락 · 메모리 · 시스템 컨텍스트"
 type: "convention"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AI-COMMON"]
 area: "CLE-NODE-AI"
-content_hash: "70cf6af97f694ffc79c093c056423670a002aec7187d360c011db96df9ef680d"
+content_hash: "2c97ef0b874bd28d4be4fc7d25c1728a7a392b735b73e75f92f556a7494ae8af"
 read_as: "approved_fallback"
-task: "CLE-T-TV4VA8"
+task: "CLE-T-T9HFR3"
 source_paths: []
-mirror_sha256: "c9edd72bf301414c9adafbc6073d73120732a009516a5f2d3d43743fd0f05e74"
-etag: "sha256-80041769b0e2350e0626ed65fea4c0a510bd783b8808bce00f8a45b561cbaeec"
+mirror_sha256: "042e1ad6b43883024bec90f59a549f6c1d75b5851e78f93a1ca60b3ca1de8835"
+etag: "sha256-f600e71cf9890400871bf172cfd0f4601c7347ec92d578e27ec7d53ba343a9ae"
 ---
 ## 개요
 
@@ -35,6 +35,7 @@ etag: "sha256-80041769b0e2350e0626ed65fea4c0a510bd783b8808bce00f8a45b561cbaeec"
 - 기본값 `contextScope: 'none'` 이라 기존 워크플로우는 영향이 없다.
 - 세 노드가 5필드를 같은 인터페이스로 쓴다. 스키마는 공유 조각 `buildConversationContextSchemaFields()`(`shared/conversation-context-schema.ts`), 주입은 공유 유틸 `injectConversationContext()` 를 쓴다.
 - 주입 시점은 노드마다 다르다. AI 에이전트 멀티턴은 매 턴 다시 주입한다. 정보 추출기 멀티턴은 첫 진입 때 한 번 주입하고 이후 턴은 `_resumeState.messages` 로 운반한다. 텍스트 분류기는 분류 LLM 호출 직전에 주입한다.
+- AI 에이전트가 앞 노드에서 이어받은 고객 메시지는 주입에서 뺀다. 그 메시지는 첫 턴의 사용자 메시지로 들어간다([고객 메시지 이어받기](CLE-NODE-AGENT-CARRY.md#대화-맥락)).
 - 주입 위치·messages 매핑·길이 상한·영속화·로드맵은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 가 단일 기준이다.
 
 ## 메모리 전략

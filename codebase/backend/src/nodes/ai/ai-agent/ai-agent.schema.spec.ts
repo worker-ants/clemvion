@@ -49,6 +49,24 @@ describe('aiAgentNodeConfigSchema', () => {
     expect(clearFields).toContain('userPrompt');
   });
 
+  it('carryOverMessage 는 기본이 꺼짐이고 멀티턴에서만 보인다 (REQ-AGENT-056)', () => {
+    expect(aiAgentNodeConfigSchema.parse({}).carryOverMessage).toBe(false);
+    expect(
+      aiAgentNodeConfigSchema.parse({ carryOverMessage: true })
+        .carryOverMessage,
+    ).toBe(true);
+    const { properties } = z.toJSONSchema(
+      aiAgentNodeConfigSchema,
+    ) as unknown as {
+      properties: Record<string, { ui: Record<string, unknown> }>;
+    };
+    expect(properties.carryOverMessage.ui).toMatchObject({
+      widget: 'checkbox',
+      group: 'Multi Turn Settings',
+      visibleWhen: { field: 'mode', equals: 'multi_turn' },
+    });
+  });
+
   it('accepts valid conditions with required id', () => {
     const cond = { id: 'cond-1', label: 'Refund', prompt: 'About refunds' };
     const result = aiAgentNodeConfigSchema.parse({ conditions: [cond] });

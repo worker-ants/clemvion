@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-AGENT"
 title: "재실행 — dry-run 의 AI 에이전트 도구"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "42eb8f96f5d34e8d0b38d65025afd3b52877313589a948c347862f2b0e180dd5"
+content_hash: "b12ed46b2cff2099c83ca2fdcc81b8a4a023c64456fdeee64a4bb9503b8b8b52"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-T9HFR3"
 source_paths: []
-mirror_sha256: "1156c74259769b8209e1d1210f1de393583deb5d5d4fe2ac9d5421e22146b63e"
-etag: "sha256-aff91cd8e36a316690a865b7163e1df353fc6565f0e1838789c867a431a4adf9"
+mirror_sha256: "03ab5a3bf8890ed0fca5ca605da6ab0db2ce72da95763fcc6ac88a9cd38055df"
+etag: "sha256-d8580fbe5bedc4a51108d86d3f6e1cb566396389d8ed3cdde5a11e736e42717b"
 ---
 ## 개요
 
@@ -44,9 +44,10 @@ AI 에이전트에는 노드를 도구로 연결하는 입력 경로가 없다([
 | --- | --- |
 | 단일 턴 | `isDryRun(context)`(`variables.__dryRun === true`) |
 | 멀티턴 재개 턴 | 엔진이 다시 만든 `_resumeState.dryRun` |
+| 멀티턴 [이어받은 첫 턴](../CLE-NODE-AI/CLE-NODE-AGENT-CARRY.md#첫-진입) | 첫 진입이 `isDryRun(context)` 로 채운 `_resumeState.dryRun` |
 | 마지막 턴 재시도 재진입 | 엔진이 다시 만든 `_resumeState.dryRun` |
 
-멀티턴 첫 진입은 LLM 을 부르지 않아 도구 호출이 없다.
+고객 메시지를 이어받지 않은 멀티턴 첫 진입은 LLM 을 부르지 않아 도구 호출이 없다.
 
 엔진은 `_resumeState` 를 다시 만들 때(`buildRetryReentryState`, 재개와 재시도가 함께 쓴다) `dryRun` 을 AI 재개 체크포인트에서 읽지 않는다. 실행 컨텍스트의 `variables.__dryRun` 에서 다시 구한다. `variables.__dryRun` 은 입력 대기 뒤 `Execution.dry_run` 으로 복원된다([동작](CLE-EXEC-RERUN-DRYRUN.md#동작)). 그래서 값의 출처는 실행 행 하나다. `dryRun` 은 AI 재개 체크포인트에 넣지 않는 컨텍스트 필드 목록(`CREDENTIAL_CONTEXT_FIELDS`)에 들어 있다.
 
