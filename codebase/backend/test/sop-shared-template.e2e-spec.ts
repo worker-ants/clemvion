@@ -325,6 +325,18 @@ describe('SOP 절차집 템플릿 공유 (e2e)', () => {
 
     seen(await approve(branchEditor, made.id, 1), '201');
 
+    // 게시한 워크스페이스는 공유 대상이 아니어도 자기 템플릿으로 만든다
+    const ownCopy = seen(await createFromShared(hqEditor, templateId), '201');
+    expect(ownCopy.id).not.toBe(bookId);
+    expect(ownCopy).toMatchObject({
+      sharedTemplate: {
+        name: '본점 CS',
+        publishVersion: 1,
+        currentPublishVersion: 1,
+      },
+      draft: { definition: source.body.data.draft.definition },
+    });
+
     // 응답 전체와 저장한 게시본에 본점의 연결 · 자격 증명 · 지식 저장소 · 워크플로우를 가리키는 값이 없다
     const stored = await db.query<{ row: string }>(
       `SELECT row_to_json(t)::text AS row FROM procedure_book_shared_template t WHERE id = $1`,
