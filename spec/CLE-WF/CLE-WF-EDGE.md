@@ -2,19 +2,19 @@
 id: "CLE-WF-EDGE"
 title: "연결선"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-EDGE-001", "REQ-EDGE-002", "REQ-EDGE-003", "REQ-EDGE-004", "REQ-EDGE-005", "REQ-EDGE-006", "REQ-EDGE-007", "REQ-EDGE-008", "REQ-EDGE-009", "REQ-EDGE-010", "REQ-EDGE-011", "REQ-EDGE-012", "REQ-EDGE-013", "REQ-EDGE-014", "REQ-EDGE-015", "REQ-EDGE-016", "REQ-EDGE-017", "REQ-EDGE-018", "REQ-EDGE-019", "REQ-EDGE-020", "REQ-EDGE-021", "REQ-EDGE-022", "REQ-EDGE-023", "REQ-EDGE-024", "REQ-EDGE-025", "REQ-EDGE-026", "REQ-EDGE-027", "REQ-EDGE-028", "REQ-EDGE-029", "REQ-EDGE-030", "REQ-EDGE-031", "REQ-EDGE-032", "REQ-EDGE-033", "REQ-EDGE-034", "REQ-EDGE-035", "REQ-EDGE-036", "REQ-EDGE-037", "REQ-EDGE-038", "REQ-EDGE-039"]
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "f9d58f0ac848f3761237e5862808fb1d84395625a3a8017d252e134a7454d052"
+content_hash: "3aa5fea2608368f2927210c09a7a7bcf53da474bf8eee7b55120547097ce23ef"
 read_as: "approved_fallback"
 task: "CLE-T-THZB3M"
 source_paths: ["spec/3-workflow-editor/2-edge.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "0a19dd6e001722b0d30afd1726089e33efedeaa0fad3b8ca1ca69eae43d2e2b5"
-etag: "sha256-2229d2cc4c96db7bbac0c1c0260bcf36dffc70f7c5c7b04b997713239fc790e2"
+mirror_sha256: "5305241d2742a2717f891e13f8c21b6d82a4b27b5c6b1d18e88be89ff26ba57e"
+etag: "sha256-6d990ca93fb0d0ead8db92d27e737c6f6c9fd927306ab191fd3ce96d6f5608c5"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/3-workflow-editor/2-edge.md`, `spec/3-workflow-editor/_product-overview.md` (§3.3 ED-EG-01~06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -129,7 +129,7 @@ flowchart LR
 | 그 밖의 노드. 통과형 노드, Filter, Parallel 등 | 없다. 나가는 연결선이 함께 열리므로 하나라도 순환 안으로 가면 계속 돈다 |
 
 - **비어 있는 `error` 포트는 출구가 아니다.** `error` 포트가 비어 있고 정상 결과는 모두 순환 안으로 가면 노드가 실패해야만 순환이 끝난다. 이런 순환은 탈출 불가로 본다. 단일 턴 AI 에이전트의 `out` 이 템플릿을 거쳐 그 AI 에이전트로 되돌아오는 순환이 그 예다.
-- 정상 결과 포트는 `error` 를 뺀 출력 포트다. 노드 유형과 설정으로 구한다. SOP 에이전트의 `out_of_scope` 는 켜고 연결했을 때만 센다. 연결하지 않으면 끈 것과 같기 때문이다([근거](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#연결하지-않은-out_of_scope-포트는-끈-것으로-본다)). 설정 모양이 달라 포트를 구할 수 없는 분기 노드와 규칙 패키지가 모르는 유형의 노드에는 출구가 있다고 본다.
+- 정상 결과 포트는 `error` 를 뺀 출력 포트다. 노드 유형과 설정으로 구한다. 설정 때문에 선택되지 않는 포트는 세지 않는다. `hasDefault` 가 `false` 인 Switch 의 `default`, `maxTurns` 가 0 인 AI 에이전트 · 정보 추출기의 `max_turns`, 정적 모드 캐러셀의 `itemButtons` 가 그렇다. 값이 없으면 실행할 때 쓰는 기본값으로 판단한다. SOP 에이전트의 `out_of_scope` 는 켜고 연결했을 때만 센다. 연결하지 않으면 끈 것과 같기 때문이다([근거](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#연결하지-않은-out_of_scope-포트는-끈-것으로-본다)). 설정 모양이 달라 포트를 구할 수 없는 분기 노드와 규칙 패키지가 모르는 유형의 노드에는 출구가 있다고 본다.
 - 순환이 겹치면 순환마다 따로 판정한다. 서로 오갈 수 있는 노드 묶음에서 출구가 있는 노드를 빼고 남은 노드로 묶음을 다시 구한다. 더 뺄 노드가 없을 때까지 되풀이하고 그래도 남은 묶음이 탈출 불가 순환이다. 그래서 바깥 순환의 분기 노드가 안쪽 통과형 순환의 경고를 가리지 않는다.
 - 경고는 **순환의 진입 노드**로 되돌아가는 연결선의 출발 노드에 붙인다. 순환 밖에서 연결선이 들어오는 노드가 순환의 진입 노드다. 그런 노드가 여럿이면 그 가운데, 없으면 순환 전체에서 노드 ID 순으로 가장 앞선 노드를 쓴다. 경고를 붙인 노드를 빼고 같은 판정을 되풀이하므로 탈출 불가 순환마다 경고가 하나 이상 붙는다.
 - 노드와 연결선을 어떤 순서로 넘겨도 결과가 같다.
