@@ -6,6 +6,7 @@
 import type {
   SopConnections,
   SopConnectionService,
+  SopKnowledgeBaseChoice,
   SopPrincipal,
 } from '../sop-connections';
 
@@ -39,13 +40,6 @@ export interface SopToolArg {
    * 주소는 이 표시가 있는 `api` 값만 쓴다.
    */
   readFromResponse?: true;
-}
-
-/** 노드가 고른 지식 저장소. `source: knowledge_base` 검색 계약만 쓴다. */
-export interface SopKnowledgeBaseChoice {
-  id: string;
-  /** 점수 하한(0~1) */
-  threshold: number;
 }
 
 export interface SopToolCall {

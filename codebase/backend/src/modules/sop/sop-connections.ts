@@ -1,5 +1,5 @@
 /**
- * SOP 의 외부 연결 서비스 유형 목록과 연결 · 고객(principal) 타입의 정본. NestJS · DB · 다른 SOP 모듈에 기대지 않는다.
+ * SOP 의 외부 연결 서비스 유형 목록과 연결 · 고객(principal) · 지식 저장소 선택 타입의 정본. NestJS · DB · 다른 SOP 모듈에 기대지 않는다.
  *
  * 도구 실행기(`tool/`) · 턴 처리(`runner/`) · 노드 런타임(`node/`)과 노드 설정 스키마(`nodes/ai/sop-agent`)가 이 목록을
  * 함께 쓴다. 서비스를 더하면 아래 자리가 비었다는 타입 오류나 시험 실패가 난다.
@@ -41,4 +41,11 @@ export interface SopPrincipal {
   method?: string;
   /** 회원 ID 가 속한 쇼핑몰. 트리거 출력 `identity.source` 그대로다. 회원 ID 출처 확인(`principalSourceMismatch`)이 쓴다. */
   source: { service: 'cafe24'; mallId: string } | null;
+}
+
+/** 노드가 고른 지식 저장소. `source: knowledge_base` 검색 계약만 쓴다. */
+export interface SopKnowledgeBaseChoice {
+  id: string;
+  /** 점수 하한(0~1) */
+  threshold: number;
 }
