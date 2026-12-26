@@ -16,10 +16,11 @@ import { MULTI_TURN_INTERACTION_TYPES } from "@/lib/conversation/interaction-typ
 // `mergeRagRetrievalItems` 가 `TurnRagDelta` 를 받는데 이 타입이 여기
 // (components/)에 있으면 lib → components 레이어 역전이 된다. 이 디렉터리의
 // 기존 소비처는 안정성을 위해 로컬 경로 import 를 유지하도록 re-export 한다.
-import type {
-  RagSource,
-  RagDiagnostics,
-  TurnRagDelta,
+import {
+  RAG_SKIP_REASONS,
+  type RagSource,
+  type RagDiagnostics,
+  type TurnRagDelta,
 } from "@/lib/conversation/rag-types";
 export type { RagSource, RagDiagnostics, TurnRagDelta };
 
@@ -483,19 +484,14 @@ function extractRagDiagnostics(raw: unknown): RagDiagnostics | null {
   const queriesUsed = Array.isArray(r.queriesUsed)
     ? r.queriesUsed.filter((q): q is string => typeof q === "string")
     : [];
-  const skipReasonValid =
-    r.skipReason === "empty_user_prompt" ||
-    r.skipReason === "empty_kb_list" ||
-    r.skipReason === "no_results";
+  const skipReason = RAG_SKIP_REASONS.find((known) => known === r.skipReason);
   return {
     attempted: r.attempted,
     searchedKbCount:
       typeof r.searchedKbCount === "number" ? r.searchedKbCount : 0,
     queriesUsed,
     resultCount: typeof r.resultCount === "number" ? r.resultCount : 0,
-    ...(skipReasonValid
-      ? { skipReason: r.skipReason as RagDiagnostics["skipReason"] }
-      : {}),
+    ...(skipReason ? { skipReason } : {}),
   };
 }
 

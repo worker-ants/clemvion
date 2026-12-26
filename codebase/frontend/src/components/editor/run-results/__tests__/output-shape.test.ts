@@ -125,7 +125,13 @@ describe("extractAiMetadata", () => {
     ]);
   });
 
-  it("preserves skipReason in ragDiagnostics when search returns no chunks", () => {
+  it.each([
+    "empty_user_prompt",
+    "empty_kb_list",
+    "kb_unsearchable",
+    "search_failed",
+    "no_results",
+  ])("preserves skipReason %s in ragDiagnostics", (skipReason) => {
     const raw = {
       config: {},
       output: { result: { response: "ok" } },
@@ -138,12 +144,32 @@ describe("extractAiMetadata", () => {
           searchedKbCount: 1,
           queriesUsed: ["주문 취소"],
           resultCount: 0,
-          skipReason: "no_results",
+          skipReason,
         },
       },
     };
     const meta = extractAiMetadata(raw);
-    expect(meta?.ragDiagnostics?.skipReason).toBe("no_results");
+    expect(meta?.ragDiagnostics?.skipReason).toBe(skipReason);
+  });
+
+  it("drops a skipReason it does not know", () => {
+    const meta = extractAiMetadata({
+      config: {},
+      output: { result: { response: "ok" } },
+      meta: {
+        model: "openai/gpt-5",
+        inputTokens: 5,
+        outputTokens: 5,
+        ragDiagnostics: {
+          attempted: true,
+          searchedKbCount: 1,
+          queriesUsed: [],
+          resultCount: 0,
+          skipReason: "something_new",
+        },
+      },
+    });
+    expect(meta?.ragDiagnostics).not.toHaveProperty("skipReason");
   });
 
   it("extracts Information Extractor single-turn meta", () => {

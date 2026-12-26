@@ -2,19 +2,19 @@
 id: "CLE-KB-SEARCH-RANK"
 title: "RAG 검색 — 유사도 검색 · 리랭킹 · 점수 컷"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-SEARCH"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-SEARCH"]
 area: "CLE-KB"
-content_hash: "0377ad94cf6c73b9c5880646082792a3464400e226a6b8d493282de1a550c325"
+content_hash: "83903c9b802972344341849b8e72cd94c81ee5ed6dad4615baa9e9f509654bef"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-676BSB"
 source_paths: []
-mirror_sha256: "eb2f1a8c8ad74c25cbbc2eae81d8f95cf1db3af0c9232c00aaf48fa4fc00531e"
-etag: "sha256-a4d8db04c8ca5fcfcb41b82e042cd6502596fa67d709a489045eeefa9cd320e1"
+mirror_sha256: "f3c3d29eff30289b8ba09f8005d998c8a4ba95a2aa1386d5e6be61c97fd6e588"
+etag: "sha256-ffa87da2f9544727d8df246490e6322cbaf5b22959fc99744e46b1de5bf53b5c"
 ---
 ## 개요
 
@@ -85,6 +85,7 @@ LIMIT $4;
 - Vector 지식 저장소는 `(embedding_model_config_id, embedding_dimension)` 묶음으로 나눠 묶음마다 질의를 한 번 임베딩하고 병렬로 검색한다. 모델 설정이 같으면 모델, 모델 프로바이더, 차원이 같아 질의 임베딩을 함께 쓸 수 있다. 다르면 엔드포인트 호환을 보장할 수 없어 묶음을 나눈다.
 - Graph 지식 저장소는 `max_hops`, `vector_seed_top_k` 가 저장소마다 달라 저장소 단위로 병렬 처리한다.
 - 합친 결과 전체를 점수 내림차순으로 정렬한 뒤 동적 점수 컷을 적용한다.
+- 저장소 하나라도 임베딩 호출이나 DB 조회에 실패하면 다른 저장소의 결과도 돌려주지 않고 검색 전체가 실패한다.
 - Graph 지식 저장소가 하나라도 끼면 그래프 순회 요약(`graphTraversal`)을 함께 돌려준다.
 
 AI 에이전트 노드는 이 병합 경로를 쓰지 않는다([RAG 검색](CLE-KB-SEARCH.md#개요)).
@@ -174,7 +175,7 @@ flowchart TD
 - 새 지식 저장소·노드 설정 필드는 없다. 사용자와 LLM 에 노출하는 값은 임계값(`ragThreshold`)과 `top_k`(`ragTopK` 나 LLM 인자)뿐이다.
 - 토큰 추정은 청킹 경로의 `chunking/text-chunker.estimateTokens`(글자 수 / 3, 동기, 의존성 없음)를 쓴다. 청크 도메인과 같은 추정이다. AI 에이전트 작업 메모리의 언어별 추정과는 일부러 분리했다.
 - 적용 경로: 지식 저장소 하나의 벡터 검색, 디버그 API 의 여러 지식 저장소 병합, 그래프 통합 결과 모두 마지막 단계에서 똑같이 적용한다(`applyDynamicCut`).
-- 실패 처리: 프로세스 안의 순수 후처리(필터와 합산)라 따로 실패하는 경우가 없다. 그 앞의 예외는 기존 검색 예외 처리(빈 결과, `search_failed`)가 맡는다.
+- 실패 처리: 프로세스 안의 순수 후처리(필터와 합산)라 따로 실패하는 경우가 없다. 그 앞의 임베딩 호출이나 DB 조회가 실패하면 빈 결과로 바꾸지 않고 검색 실패(`search_failed`)로 돌려준다([에러 처리](CLE-KB-SEARCH-TOOL.md#에러-처리)). 그래프 확장 조회가 실패해도 같다. vector seed 결과만으로 이어 가지 않는다.
 
 ### pgvector `ef_search`
 

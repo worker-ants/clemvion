@@ -104,6 +104,8 @@ The AI Agent node's settings panel has a multi-select `Knowledge Bases` field. S
 
 After execution, the AI Agent result carries RAG-source metadata so you can see which chunks from which documents were referenced, and with what scores. You can also read them via expressions — e.g. `{{ $node["AI Agent"].meta.ragSources[0].documentName }}`.
 
+If no document was referenced, the node result view shows why. You see a different message when no chunk matched, when the knowledge base could not be searched because it is being re-embedded or needs re-embedding, and when the search failed. If it needs re-embedding, re-embed the knowledge base. If the search failed, run it again shortly, and check the embedding model settings if it keeps failing.
+
 <Callout type="tip">When the top match scores below `threshold`, the LLM is called without RAG context. If answers look weak, try lowering the threshold to about 0.6, or shrink chunk size and re-embed.</Callout>
 
 ## Reference from the SOP Agent

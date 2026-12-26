@@ -99,7 +99,6 @@ import {
   SopAgentConfig,
   computeAutoFilledConnections,
 } from "../sop-agent-config";
-import { NumberField } from "../shared";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { useEditorStore } from "@/lib/stores/editor-store";
 import { stableConfigKey } from "@/lib/stores/backend-graph-warnings";
@@ -446,17 +445,6 @@ describe("SopAgentConfig — 지식 저장소 묶음", () => {
 
     expect(latestConfig.ragThreshold).toBe(0);
     expect(input.value).toBe("0");
-  });
-
-  it("onClear 를 주지 않은 숫자 칸은 비우면 0 을 넘겨요", () => {
-    const onChange = vi.fn();
-    render(<NumberField label="한도" value={5} onChange={onChange} />);
-
-    fireEvent.change(screen.getByRole("spinbutton", { name: "한도" }), {
-      target: { value: "" },
-    });
-
-    expect(onChange).toHaveBeenCalledWith(0);
   });
 
   it("절차집을 바꿔 묶음이 사라져도 저장된 두 값은 남겨요", async () => {
@@ -1136,6 +1124,18 @@ describe("SopAgentConfig — 한도 묶음", () => {
     });
 
     expect(latestConfig.maxTurns).toBe(0);
+  });
+
+  it.each([
+    { label: "턴당 이동 한도", key: "maxTransitionsPerTurn", initial: 5, saved: 10 },
+    { label: "최대 턴", key: "maxTurns", initial: 5, saved: 30 },
+    { label: "도구 호출 시한(초)", key: "toolTimeoutSec", initial: 60, saved: 30 },
+  ])("$label 칸을 비우면 기본값 $saved 을 저장해요", ({ label, key, initial, saved }) => {
+    renderPanel({ [key]: initial });
+
+    fireEvent.change(screen.getByLabelText(label), { target: { value: "" } });
+
+    expect(latestConfig[key]).toBe(saved);
   });
 });
 

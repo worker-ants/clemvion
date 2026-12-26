@@ -2,23 +2,23 @@
 id: "CLE-WF-NODEPANEL-AUTOFORM"
 title: "노드 포트와 설정 패널 — auto-form"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-NODEPANEL"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-NODEPANEL"]
 area: "CLE-WF"
-content_hash: "a1db400711c90de7e55fa8dd3671f30efc4c10ae1ca451a270d64a70d1f4e014"
+content_hash: "43cfdc39c07a9695d7a5de096c85ce48550e56404a3ae8c10607970ad3074cd6"
 read_as: "approved_fallback"
-task: "CLE-T-JYXQTF"
+task: "CLE-T-TMWBYF"
 source_paths: []
-mirror_sha256: "aad9a4279c102408f00702c15ed60bf619a46a768f6ab428594af6a89eb65d1b"
-etag: "sha256-ee09af47903f57c8b834cbc2fac0cdc71a0df51875b18d61a998878dde5817a7"
+mirror_sha256: "5aa68830c4983ad627769994069f97f644d9476cabf88ef6b0c1b62a722b5d0d"
+etag: "sha256-2da2633fcee834a772a5cc03df2b253ad50d4270b0ae0f0ce9558e833f790267"
 ---
 ## 개요
 
-이 문서는 [노드 포트와 설정 패널](CLE-WF-NODEPANEL.md) 의 하위 문서로 설정 패널 Settings 탭의 노드별 설정 폼을 그리는 방식을 정한다. 수작업 폼과 스키마 기반 auto-form(`SchemaForm`, `UiHint`) 두 트랙, UiHint 어휘, 위젯 어휘, 트랙 배정 현황을 다룬다. 패널 구성 · 공통 필드 · 에러 처리 정책 설정은 부모 문서가 정한다.
+이 문서는 [노드 포트와 설정 패널](CLE-WF-NODEPANEL.md) 의 하위 문서로 설정 패널 Settings 탭의 노드별 설정 폼을 그리는 방식을 정한다. 수작업 폼과 스키마 기반 auto-form(`SchemaForm`, `UiHint`) 두 트랙, UiHint 어휘, 위젯 어휘, 숫자 칸의 저장 규칙, 트랙 배정 현황을 다룬다. 패널 구성 · 공통 필드 · 에러 처리 정책 설정은 부모 문서가 정한다.
 
 ## 두 트랙
 
@@ -59,6 +59,22 @@ Settings 탭의 노드별 설정 폼은 두 트랙으로 그린다(`node-configs
 | 배열 편집(2) | `field-array`, `button-list` |
 | 수작업 폼 강제(3) | `integration-selector`, `condition-builder`, `table-grid`. `UnsupportedWidget` 으로 대응돼 auto-form 만으로는 그릴 수 없다. 이 위젯을 쓰는 노드는 수작업 폼 트랙에 남아야 한다. |
 
+## 숫자 칸
+
+두 트랙의 숫자 칸은 같은 규칙을 쓴다. 화면에 보이는 값과 저장되는 값이 같아야 한다.
+
+| 상황 | 기본값이 있는 칸 | 기본값이 없는 칸 |
+| --- | --- | --- |
+| 저장된 값이 없음 | 기본값을 보인다 | 빈 칸으로 보인다 |
+| 칸을 비움 | 기본값을 저장한다. 칸을 벗어날 때까지는 빈 칸이고 벗어나면 기본값이 보인다 | 저장된 값을 지운다. 벗어나도 빈 칸이다 |
+| 0 을 입력함 | 0 을 저장한다 | 0 을 저장한다 |
+
+- 기본값은 auto-form 에서는 백엔드 스키마의 `default` 이고 수작업 폼에서는 그 폼이 값이 없을 때 보이는 값이다.
+- 화면을 열기만 해서는 저장된 값을 바꾸지 않는다.
+- 숫자가 아닌 글자는 저장하지 않는다.
+- SOP 에이전트 노드의 유사도 임계값은 비우면 값을 지운다. 값이 없을 때 실행이 쓰는 값과 화면에 보이는 기본값이 0.7 로 같아서 결과는 다른 칸과 같다.
+- AI 에이전트 노드는 유사도 임계값 0 을 실행할 때 0.7 로 읽는다. 저장과 표시는 이 규칙을 따르고 실행의 차이는 NERV Task `CLE-T-SEFFPS` 가 맡는다.
+
 ## 트랙 배정 현황
 
 - **auto-form 으로 옮긴 노드**: `split`, `map`, `foreach`, `merge`, `carousel`, `ai_agent`, `text_classifier`, `information_extractor`
@@ -87,3 +103,13 @@ auto-form(SchemaForm, UiHint DSL, 위젯 레지스트리, override 레지스트�
 결정일: 2026-06-11
 
 두 AI 노드의 수작업 폼(`ai-configs.tsx`)은 zod 스키마가 드러낸 필드(대화 맥락 5개, 에이전트 메모리 7개, 시스템 맥락 2개, few-shot `examples`, `enumValues`, `maxCollectionRetries`)를 그리지 못해 사용자는 Code 탭 JSON 으로만 설정할 수 있었다. 두 스키마는 이미 이 필드 전부를 auto-form 위젯(`field-array`, `llm-config-selector`, `multiselect`, `expression`, `visibleWhen` 조건 등)으로 표현할 UI 힌트를 내보내고 있었다. 그래서 `ai_agent` 처럼 `OVERRIDE_REGISTRY` 에서 빼 auto-form 으로 옮기고 수작업 컴포넌트는 없앴다. 백엔드 스키마는 바꾸지 않았다. 누락은 수작업 폼이 스키마 힌트를 무시해서 생긴 것이었다.
+
+### R-9. 숫자 칸을 비우면 0 이 아니라 기본값을 저장한다
+
+결정일: 2026-12-26
+
+전에는 칸을 비우면 0 을 저장했다. 턴 수나 시한처럼 0 이 제한 없음을 뜻하는 칸은 비우기만 해도 제한이 풀렸다. auto-form 은 저장된 값이 없는 칸에도 0 을 보여 실제로 쓰는 값과 달랐다.
+
+- **비우면 모든 칸의 값을 지우는 안**: 재시도 횟수, 표의 쪽 크기, 캐러셀의 최대 개수, MakeShop 의 Limit 은 값이 없을 때의 동작이 화면의 기본값과 다르다. 값을 지우면 실행이 실패하거나 제한이 사라진다.
+- **빈 칸을 오류로 막는 안**: 기본값이 있는데도 사용자가 값을 찾아 다시 넣어야 한다.
+- 새 노드는 만들 때 기본값을 모두 저장하므로 기본값을 저장하는 것은 이미 있는 저장 방식과 같다.

@@ -424,6 +424,80 @@ describe('AiAgentHandler', () => {
       expect(diag.skipReason).toBe('kb_unsearchable');
     });
 
+    // 실패를 no_results 로 적으면 자료를 더 넣어야 하는지 장애를 봐야 하는지 알 수 없다.
+    it.each([
+      ['every call fails', ['fail'], 'search_failed'],
+      [
+        'a failed call sits beside an empty one',
+        ['none', 'fail'],
+        'search_failed',
+      ],
+      [
+        'a failed call sits beside an unsearchable one',
+        ['stale', 'fail'],
+        'search_failed',
+      ],
+      [
+        'an unsearchable call sits beside an empty one',
+        ['stale', 'none'],
+        'no_results',
+      ],
+      ['another call has results', ['hit', 'fail'], undefined],
+    ])('sets skipReason when %s', async (_label, queries, expected) => {
+      mockRagService.searchWithMeta.mockImplementation((q: string) => {
+        if (q === 'fail') return Promise.reject(new Error('db down'));
+        if (q === 'stale')
+          return Promise.resolve({
+            results: [],
+            unsearchable: [{ kbId: 'kb-1', reason: 'reembedding_required' }],
+          });
+        return Promise.resolve({
+          results:
+            q === 'hit'
+              ? [
+                  {
+                    chunkId: 'c-1',
+                    documentId: 'd-1',
+                    documentName: 'doc',
+                    content: 'text',
+                    score: 0.9,
+                    metadata: {},
+                  },
+                ]
+              : [],
+        });
+      });
+      mockLlmService.chat
+        .mockResolvedValueOnce({
+          content: null,
+          toolCalls: queries.map((query, i) => ({
+            id: `tc-${i}`,
+            name: kbToolName('kb-1'),
+            arguments: JSON.stringify({ query }),
+          })),
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+          model: 'gpt-4o',
+          finishReason: 'tool_calls',
+        })
+        .mockResolvedValueOnce({
+          content: 'answer',
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+          model: 'gpt-4o',
+          finishReason: 'stop',
+        });
+
+      const result = (await handler.execute(
+        {},
+        {
+          systemPrompt: 'Helper',
+          userPrompt: 'question',
+          knowledgeBases: ['kb-1'],
+        },
+        baseContext,
+      )) as { meta?: { ragDiagnostics?: { skipReason?: string } } };
+      expect(result.meta?.ragDiagnostics?.skipReason).toBe(expected);
+    });
+
     it('runs parallel kb_ tool calls when LLM emits multiple in one response', async () => {
       mockRagService.searchWithMeta.mockImplementation((q: string) =>
         Promise.resolve({
@@ -3478,7 +3552,7 @@ describe('AiAgentHandler', () => {
       expect(tc[0]).toMatchObject({
         toolCallId: 'tc-err',
         status: 'error',
-        error: 'KB DOWN',
+        error: 'search_failed',
       });
 
       // WS event reports error too
@@ -3488,7 +3562,7 @@ describe('AiAgentHandler', () => {
       expect(completed?.payload).toMatchObject({
         toolCallId: 'tc-err',
         status: 'error',
-        error: 'KB DOWN',
+        error: 'search_failed',
       });
 
       // Final assistant response is preserved (turn recovered)

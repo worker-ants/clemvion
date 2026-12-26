@@ -93,6 +93,41 @@ describe("NodeSettingsPanel — error handling", () => {
     });
   });
 
+  it("saves the shown defaults when the retry inputs are cleared", async () => {
+    const user = userEvent.setup();
+    seedNode({
+      errorHandling: {
+        policy: "retry",
+        retryConfig: { maxRetries: 7, retryInterval: 50 },
+      },
+    });
+    render(<NodeSettingsPanel />);
+
+    await user.clear(screen.getByLabelText("Max Retries"));
+    await user.clear(screen.getByLabelText("Retry Interval (ms)"));
+    await user.click(screen.getByText("Save Changes"));
+
+    expect(savedConfig().errorHandling).toMatchObject({
+      policy: "retry",
+      retryConfig: { maxRetries: 3, retryInterval: 1000 },
+    });
+  });
+
+  it("saves 0 retries when 0 is typed", async () => {
+    const user = userEvent.setup();
+    seedNode({ errorHandling: { policy: "retry" } });
+    render(<NodeSettingsPanel />);
+
+    const maxRetries = screen.getByLabelText("Max Retries");
+    await user.clear(maxRetries);
+    await user.type(maxRetries, "0");
+    await user.click(screen.getByText("Save Changes"));
+
+    expect(savedConfig().errorHandling).toMatchObject({
+      retryConfig: { maxRetries: 0, retryInterval: 1000 },
+    });
+  });
+
   it("blocks save on invalid default-output JSON", async () => {
     const user = userEvent.setup();
     seedNode({ errorHandling: { policy: "use_default_output" } });

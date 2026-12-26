@@ -2,19 +2,19 @@
 id: "CLE-KB-GRAPH-SEARCH"
 title: "Graph RAG — 검색 흐름"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-GRAPH"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-GRAPH"]
 area: "CLE-KB"
-content_hash: "60d1e209bc20a05bb21a5804805c6823b0d6eebbd7f78d8ec135708b416c74af"
+content_hash: "7ffb2f4ee4d676e8ae54727fb591130cd06ddeac06a1573e894c24a6e015d5c3"
 read_as: "approved_fallback"
-task: "CLE-T-55J6ZX"
+task: "CLE-T-676BSB"
 source_paths: []
-mirror_sha256: "3b5a0695b56a510dce65a7409c240b6d8261515614bb97b82f329370512bd9f0"
-etag: "sha256-464417ffc8680c65a232320cd09dd5953c4cb2c98640d57fed0ee9c2d54eeeab"
+mirror_sha256: "550b2d4185726663095fbb95e3297bd90afac1d423046e8b2ae2151529244225"
+etag: "sha256-56cf8b1b4937a58dffdc95c0dbbf2ab8d3b7ce33e1daf21bd3693a44de891d90"
 ---
 ## 개요
 
@@ -151,6 +151,6 @@ Graph 검색 결과에는 그래프 순회 요약이 더 붙는다.
 |---|---|
 | Graph 지식 저장소인데 `entity_count = 0`(추출 전이거나 실패) | Vector 흐름으로 자동으로 돌아간다. 빈 그래프 확장은 vector seed 결과와 같다 |
 
-원칙: Graph 검색이 어떤 이유로든 빈 결과를 내면 vector seed 결과만으로 응답을 만든다.
+원칙: 조회가 성공했는데 그래프 확장 결과가 비면 vector seed 결과만으로 응답을 만든다. 임베딩 호출이나 DB 조회가 실패한 것은 빈 결과로 보지 않는다. 그래프 확장 조회만 실패해도 vector seed 결과로 이어 가지 않고 검색 실패로 돌려준다([에러 처리](CLE-KB-SEARCH-TOOL.md#에러-처리)).
 
 추출 쪽 에러 처리는 [Graph RAG — 그래프 추출](CLE-KB-GRAPH-EXTRACT.md#에러-처리) 에 있다.
