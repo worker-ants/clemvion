@@ -157,7 +157,7 @@ export interface ExecutionMessageEvent {
  * 대화에서 이어 가는 메시지에는 `user_message` 가, 폼 제출 · 버튼 · 대화 노드의 종료에는 `resumed` 가 온다.
  */
 export interface InputTakenEvent {
-  /** 서버가 받은 고객 메시지. `user_message` 에만 있고 위젯이 보낸 글과 같다. */
+  /** 서버가 받은 고객 메시지. `user_message` 에만 있다. 시크릿으로 보이는 부분은 가려져서 보낸 글과 다를 수 있다. */
   message?: string;
   timestamp?: string;
 }
