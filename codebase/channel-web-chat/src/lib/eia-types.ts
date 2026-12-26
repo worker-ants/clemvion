@@ -65,6 +65,12 @@ export interface ConversationTurn {
   data?: Record<string, unknown>;
   /** 명시 role — 있으면 source 매핑보다 우선(라이브 dispatch·구형 fixture 호환). */
   role?: "user" | "assistant";
+  /** 이 항목을 쌓은 노드. */
+  nodeId?: string;
+  /** 스레드 안 순번. 항목을 쌓을 때마다 늘어나고 줄지 않는다. SSE 이벤트의 `seq` 와 다른 번호다. */
+  seq?: number;
+  /** 항목을 쌓은 서버 시각(ISO 8601). */
+  timestamp?: string;
   /** carousel/table/chart/template presentation 페이로드(메시지 타임라인 inline 렌더). */
   presentations?: Array<Record<string, unknown>>;
 }
@@ -79,6 +85,7 @@ export type EiaEventName =
   | "execution.waiting_for_input"
   | "execution.ai_message"
   | "execution.message"
+  | "execution.user_message"
   | "execution.resumed"
   | "execution.completed"
   | "execution.failed"
@@ -115,6 +122,8 @@ export interface WaitingForInputEvent {
   /** buttons interactionType 전용 — `{ buttons, nodeOutput }`. */
   buttonConfig?: Record<string, unknown>;
   seq?: number;
+  /** 서버가 이벤트를 낸 시각(ISO 8601). 재전송할 때도 처음 낸 시각이다. 상태 조회 `context` 에는 없다. */
+  timestamp?: string;
 }
 
 /** SSE `execution.ai_message` — wire 형태. 어시스턴트 텍스트는 `message`(not `text`). */
@@ -124,6 +133,8 @@ export interface AiMessageEvent {
   turnCount?: number;
   presentations?: Array<Record<string, unknown>>;
   seq?: number;
+  /** 서버가 이벤트를 낸 시각(ISO 8601). 재전송할 때도 처음 낸 시각이다. */
+  timestamp?: string;
 }
 
 /**
@@ -137,6 +148,16 @@ export interface ExecutionMessageEvent {
   nodeType?: string;
   presentations?: Array<Record<string, unknown>>;
   seq?: number;
+  /** 서버가 이벤트를 낸 시각(ISO 8601). 재전송할 때도 처음 낸 시각이다. */
+  timestamp?: string;
+}
+
+/**
+ * SSE `execution.user_message` · `execution.resumed` 에서 위젯이 읽는 부분. 둘 다 앞의 입력 대기가 끝났다는 뜻이다.
+ * 대화에서 이어 가는 메시지에는 `user_message` 가, 폼 제출 · 버튼 · 대화 노드의 종료에는 `resumed` 가 온다.
+ */
+export interface InputTakenEvent {
+  timestamp?: string;
 }
 
 /**

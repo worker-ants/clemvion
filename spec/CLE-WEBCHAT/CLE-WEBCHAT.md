@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT"
 title: "웹채팅"
 type: "area"
-version: 4
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "c6f435b947d581ed814d40d486bce917dbd4afa6271af7ad87aa354c83f496a4"
-read_as: "approved_fallback"
-task: "CLE-T-18C572"
+content_hash: "933c1183ea3b986b3ef76ff1c661ca05fe5b2c2ac6f4a8d7e399c3996bec1196"
+read_as: "approved"
+task: null
 source_paths: ["spec/7-channel-web-chat/_product-overview.md"]
-mirror_sha256: "b0645321d77109589b507a448dbd01bf83d58d4957a750ad9df9f1d8ab4a10fa"
-etag: "sha256-445f934337d7c3e63f0eeb84059742222cff63504e937a4d882bfda142f94c3a"
+mirror_sha256: "2e3e47f3723c00670af02c663881fd72a96ddc84701ba416deaf1a8f12737b29"
+etag: "sha256-3f48fb6599fd7d3ca0f3de8f98d10f14232ed7dc23fce201a1d354d0f2ecc8e9"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/_product-overview.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -44,11 +44,11 @@ etag: "sha256-445f934337d7c3e63f0eeb84059742222cff63504e937a4d882bfda142f94c3a"
 
 ### 비목표 (v1 → 백로그)
 
-- 표시 전용 Presentation 노드 표시물의 새로고침 복원. 영속 대화 스레드에는 AI 표시 도구(`render_*`)의 표시물만 저장되므로(`turn.presentations[]` 는 `source: 'ai_assistant'` 에만 있다) 노드 표시물은 라이브 대화에서만 보인다. 넓히려면 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md)의 백엔드 항목 출처 다섯 값을 늘려야 해서 v2 에서 검토한다. 라이브 렌더와 AI 표시 도구 표시물 복원은 v1 범위다([웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)).
-- 파일 첨부와 이모지 선택기(Form 파일 업로드와 연동할 때).
+- 표시 전용 Presentation 노드 표시물의 영속 복원. 영속 대화 스레드에는 AI 표시 도구(`render_*`)의 표시물만 저장되므로(`turn.presentations[]` 는 `source: 'ai_assistant'` 에만 있다) 노드 표시물은 라이브 대화에서 보이고, 새로고침 뒤에는 SSE 재전송 버퍼(5분)에 남은 것만 보인다. 넓히려면 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md)의 백엔드 항목 출처 다섯 값을 늘려야 해서 v2 에서 검토한다. 라이브 렌더와 AI 표시 도구 표시물 복원은 v1 범위다([웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)).
+- 파일 첨부와 이모지 선택기(Form 파일 업로드와 함께 다룰 때).
 - 음성·통화, 상담원 연결, 봇이 먼저 말을 거는 프로액티브 메시지.
 - 워크스페이스 단위 테마·브랜딩 관리 콘솔(워크스페이스 외형 JSON 서빙·테마 라이브러리)은 백로그다. 다만 [웹채팅 운영 콘솔](CLE-WEBCHAT-CONSOLE.md)의 웹채팅 인스턴스 단위 외형 저장(트리거 `config.interaction.appearance`)은 v1 범위다(결정 2026-06-24). 경계는 [Rationale](#rationale)에 있다.
-- 호스트가 주는 사용자 식별 키(사칭을 막는 서명 포함)는 나중에 한다. v1 은 익명만 지원한다.
+- 호스트가 주는 사용자 식별 키(사칭을 막는 서명 포함)는 v1 에서 뺐다. 지금은 [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)이 정한다(결정 2026-12-03). 인스턴스의 고객 식별 검증을 끄면 v1 처럼 익명으로만 동작한다.
 - 사용자별 여러 대화 목록 노출. 사용자 식별과 사용자별 실행 목록 API 가 먼저 있어야 한다. 백로그다.
 - React·Vue 프레임워크 래퍼. v1 은 프레임워크와 무관한 JS API 와 타입만 준다.
 - 위젯 UI 다국어의 남은 비목표. (i) 운영자가 넣은 콘텐츠(`headerTitle`·`welcome`·`launcher.suggestions`·`disclaimer`)와 백엔드가 보낸 페이로드의 언어별 현지화, (ii) 위젯을 메인 앱 dict 체계(`frontend/src/lib/i18n/dict`)에 넣는 것, (iii) 위젯 안에서 엔드유저가 언어를 바꾸는 토글. 모두 백로그다.
@@ -58,7 +58,7 @@ etag: "sha256-445f934337d7c3e63f0eeb84059742222cff63504e937a4d882bfda142f94c3a"
 | 시나리오 | 배포·모드 | 설명 |
 |---|---|---|
 | 마케터가 랜딩 페이지에 AI 상담 위젯을 붙인다 | 설치 스크립트(Hosted iframe) | `<script>` 와 `ClemvionChat('boot', {...})` 한 블록 |
-| 개발자가 SPA 에 위젯을 넣고 사용자 식별 정보를 넘긴다 | npm(Hosted iframe) | `profile` 을 웹훅 페이로드로 넘긴다 |
+| 개발자가 SPA 에 위젯을 넣고 사용자 식별 정보를 넘긴다 | npm(Hosted iframe) | `profile` 을 웹훅 페이로드로 넘긴다. 회원임을 보증하려면 호스트 서버가 서명한 `identity` 를 함께 넘긴다([웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)) |
 | AI FAQ 봇 | 둘 다(Hosted iframe) | 런처 추천 질문 → 패널 → 멀티턴 AI |
 | 개발자가 자체 UI 를 만들어 자기 도메인에서 서빙한다 | npm headless(BYO-UI) | EIA 클라이언트로 완전한 맞춤 UI. 호출 Origin 이 고객 도메인이라 워크스페이스 단위 CORS([웹채팅 보안](CLE-WEBCHAT-SECURITY.md)) |
 | 데모·문서용 임베드 예제 | 샘플 | 위 표면을 보여 주는 정적 데모 |
@@ -80,6 +80,7 @@ etag: "sha256-445f934337d7c3e63f0eeb84059742222cff63504e937a4d882bfda142f94c3a"
 - [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md): 공개 웹훅, 실행 단위 토큰, 세션 시퀀스, 첫 노드 보정, 재로드 복원, 유휴 실행 회수.
 - [웹채팅 보안](CLE-WEBCHAT-SECURITY.md): CORS, 임베드 검증, 공개 웹훅 남용 방어, sanitize, iframe sandbox, 프라이버시.
 - [웹채팅 운영 콘솔](CLE-WEBCHAT-CONSOLE.md): 웹채팅 인스턴스 관리, 외형 빌더, 설치 스크립트, 라이브 미리보기, 권한.
+- [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md): 호스트 서버가 서명한 회원 ID 의 검증, 고객 식별 검증 설정(끔 · 선택 · 필수), 고객 식별 시크릿 발급 · 교체, 트리거 출력 `identity`.
 
 ## Rationale
 
@@ -92,3 +93,9 @@ etag: "sha256-445f934337d7c3e63f0eeb84059742222cff63504e937a4d882bfda142f94c3a"
 결정일: 2026-06-24
 
 비목표가 겨냥한 것은 워크스페이스 단위 외형을 관리하는 별도 테마·브랜딩 콘솔(워크스페이스 외형 JSON 서빙·테마 라이브러리)이다. 운영 콘솔의 웹채팅 인스턴스 단위 외형 저장(웹채팅 = 트리거 단위, `config.interaction.appearance`, 새 엔티티 없이 기존 트리거 설정 재사용)은 2026-06-24 결정으로 v1 범위다. 운영자가 브라우저를 바꿔도 같은 미리보기와 설치 스크립트가 나오도록 localStorage 에만 두던 한계를 없앤다. 워크스페이스 단위 테마 관리 콘솔은 여전히 백로그다. 예전 "저장하지 않음" 결정과의 관계는 [웹채팅 운영 콘솔](CLE-WEBCHAT-CONSOLE.md)에 있다.
+
+### 호스트 사용자 식별을 비목표에서 뺐다
+
+결정일: 2026-12-03
+
+v1 은 호스트가 주는 사용자 식별 키를 비목표로 두고 익명으로만 동작했다. 2026-12-03 결정으로 이 비목표를 거두고 호스트 서버가 서명한 회원 ID 를 검증하는 고객 식별을 넣었다. 검증을 끄면 예전처럼 익명으로 동작하므로 기존 설치는 바뀌지 않는다. 서명 방식과 검증 모드를 고른 근거는 [웹채팅 고객 식별](CLE-WEBCHAT-IDENTITY.md)에 있다.

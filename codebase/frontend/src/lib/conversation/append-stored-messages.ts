@@ -29,12 +29,14 @@ export interface ConversationCoverage {
  * 화면에만 더해진 것이다.
  *
  * - `all`: 화면의 대화가 비어 있다. 저장된 메시지를 모두 붙인다.
- * - `newRow`: 새로 시작한 노드 실행 행이다. 앞 노드에서 주입한 메시지를 빼고 모두 붙인다.
+ * - `newRow`: 새로 시작한 노드 실행 행이다. 앞 노드에서 주입한 메시지를 빼고 모두 붙인다. 첫 메시지가 앞 노드에서
+ *   넘겨받은 고객 메시지이고 화면에 이미 있으면 그것도 뺀다({@link carriedMessageEnd}). `leftByCondition` 은 마지막으로
+ *   반영한 행이 조건 포트로 나갔다는 뜻이다. 그 행의 응답은 고객 메시지에 답한 것으로 보지 않는다.
  * - `after`: 적어 둔 메시지 목록(`messages`)이 저장된 메시지의 어디까지인지 찾아 그 뒤만 붙인다.
  */
 export type AppliedConversation =
   | { kind: "all" }
-  | { kind: "newRow"; itemCount: number }
+  | { kind: "newRow"; itemCount: number; leftByCondition?: boolean }
   | { kind: "after"; messages: readonly RawMessage[]; itemCount: number };
 
 /** 화면에 항목으로 그리는 메시지만 남긴다. 결과의 순서와 수는 `messagesToConversationItems` 의 항목과 같다. */
@@ -252,6 +254,41 @@ function attachMissingPresentations(
 
 const isInjectedMessage = (message: RawMessage) => message.source === "injected";
 
+/**
+ * 새 행의 첫 메시지(`first`)가 화면에 이미 보이는 고객 메시지를 넘겨받은 것이면 그 화면 항목 바로 뒤의 자리를, 아니면
+ * -1 을 돌려준다. 앞 노드는 아직 처리하지 못한 고객 메시지들을 줄바꿈으로 이어 다음 노드의 첫 메시지로 넘긴다
+ * (CLE-NODE-SOP-CARRY 「첫 턴」). 화면의 뒤쪽 고객 메시지를 같은 방법으로 이어 견준다. 마지막 고객 메시지에 이미
+ * 답했으면 넘길 메시지가 없으므로 고객이 같은 말을 다시 한 것으로 본다. AI 에이전트는 메시지를 넘기며 조건 포트로 나갈
+ * 때도 응답을 남기므로(글이 비어도 남긴다) `leftByCondition` 이면 응답이 있어도 견준다.
+ *
+ * 웹채팅 위젯은 같은 메시지를 `channel-web-chat/src/lib/conversation.ts` 의 `repeatsCustomerMessages` 가 가린다.
+ * 판정을 바꾸면 그쪽도 본다.
+ */
+function carriedMessageEnd(
+  prev: readonly ConversationItem[],
+  first: RawMessage | undefined,
+  leftByCondition: boolean,
+): number {
+  if (first?.role !== "user") return -1;
+  const carried = stripInlineMarkers(first.content);
+  const isCustomer = (item: ConversationItem) =>
+    item.type === "user" && !item.isInjected;
+  const last = lastIndexOf(prev, isCustomer);
+  const isAnswered = prev
+    .slice(last + 1)
+    .some((item) => item.type === "assistant");
+  if (isAnswered && !leftByCondition) return -1;
+  let joined = "";
+  for (let i = last; i >= 0; i--) {
+    if (!isCustomer(prev[i])) continue;
+    const text = stripInlineMarkers(prev[i].content);
+    joined = i === last ? text : `${text}\n${joined}`;
+    if (joined === carried) return last + 1;
+    if (joined.length >= carried.length) return -1;
+  }
+  return -1;
+}
+
 /** 저장된 메시지 가운데 새로 붙일 것의 자리. 무엇을 붙이는지는 {@link AppliedConversation} 에 적었다. */
 function freshIndexes(
   applied: AppliedConversation,
@@ -299,7 +336,8 @@ function settlePending(
  * 정한다(`apply-execution-snapshot.ts` `appliedConversationFor`).
  *
  * 돌려주는 `messages` · `itemCount` 는 붙인 뒤의 반영 위치다. 붙인 메시지가 없으면 `appended` 가 `false` 이고 둘은
- * 받은 값 그대로다.
+ * 받은 값 그대로다. 새 행의 메시지가 화면에 이미 있는 넘겨받은 메시지뿐이면 늘어난 항목이 없어도 반영 위치가 새 행으로
+ * 옮겨 가므로 `appended` 는 `true` 다.
  */
 export function appendStoredMessages(
   prev: ConversationItem[],
@@ -320,12 +358,24 @@ export function appendStoredMessages(
     ? ((resultNode?.presentations as PresentationPayload[] | undefined) ?? [])
     : [];
 
-  const itemCount = applied.kind === "all" ? 0 : applied.itemCount;
+  const unapplied = freshIndexes(applied, stored);
+  const carriedEnd =
+    applied.kind === "newRow"
+      ? carriedMessageEnd(
+          prev,
+          stored[unapplied[0]],
+          applied.leftByCondition ?? false,
+        )
+      : -1;
+  const isCarried = carriedEnd !== -1;
+  const freshAt = isCarried ? unapplied.slice(1) : unapplied;
+  // 넘겨받은 고객 메시지는 화면에 있는 것까지 반영한 것으로 본다.
+  const itemCount =
+    applied.kind === "all" ? 0 : Math.max(applied.itemCount, carriedEnd);
   const appliedItems = prev.slice(0, itemCount);
   const screenOnly = prev.slice(itemCount);
-  const freshAt = freshIndexes(applied, stored);
   // 폴링은 같은 대화를 거듭 받는다. 붙일 메시지가 없으면 저장된 출력을 항목으로 바꾸지 않는다.
-  if (freshAt.length === 0) {
+  if (freshAt.length === 0 && !isCarried) {
     const attached = attachMissingPresentations(appliedItems, presentations);
     return {
       items: attached === appliedItems ? prev : [...attached, ...screenOnly],
@@ -348,8 +398,9 @@ export function appendStoredMessages(
 
   // 재개 스냅샷은 턴을 처리하는 중의 출력이다. 마지막 메시지가 사용자 것이면 그 확인이 아직 오지 않았을 수 있다.
   const lastUserAwaitsEcho =
-    raw?.status === "resumed" && fresh[fresh.length - 1].type === "user";
-  const kept = appliedItems.map(clearPending);
+    raw?.status === "resumed" && fresh.at(-1)?.type === "user";
+  // 넘겨받은 메시지뿐이면 화면에 있는 그 메시지의 확인도 아직 오지 않았을 수 있다.
+  const kept = fresh.length === 0 ? appliedItems : appliedItems.map(clearPending);
   const reflected = attachMissingPresentations(
     [
       ...kept,

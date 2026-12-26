@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-CONSOLE"
 title: "웹채팅 운영 콘솔"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-WCCON-001", "REQ-WCCON-002", "REQ-WCCON-003", "REQ-WCCON-004", "REQ-WCCON-005", "REQ-WCCON-006", "REQ-WCCON-007", "REQ-WCCON-008", "REQ-WCCON-009", "REQ-WCCON-010", "REQ-WCCON-011", "REQ-WCCON-012", "REQ-WCCON-013", "REQ-WCCON-014", "REQ-WCCON-015", "REQ-WCCON-016", "REQ-WCCON-017", "REQ-WCCON-018", "REQ-WCCON-019", "REQ-WCCON-020", "REQ-WCCON-021", "REQ-WCCON-022", "REQ-WCCON-023", "REQ-WCCON-024", "REQ-WCCON-025", "REQ-WCCON-026", "REQ-WCCON-027", "REQ-WCCON-028", "REQ-WCCON-029", "REQ-WCCON-030", "REQ-WCCON-031", "REQ-WCCON-032", "REQ-WCCON-033", "REQ-WCCON-034", "REQ-WCCON-035", "REQ-WCCON-036", "REQ-WCCON-037", "REQ-WCCON-038", "REQ-WCCON-039", "REQ-WCCON-040", "REQ-WCCON-041", "REQ-WCCON-042"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "e02ae5d36131df317693ce1aaf1b5ad73478179465a2751fedf92d8a455ed9d5"
-read_as: "approved_fallback"
-task: "CLE-T-BRY86F"
+content_hash: "d09e3653d5ab56b200b050751249dde6f5bbecb4f3735c63b590520ea54bf6ac"
+read_as: "approved"
+task: null
 source_paths: ["spec/2-navigation/_product-overview.md", "spec/7-channel-web-chat/5-admin-console.md"]
-mirror_sha256: "715a55f98251e792dce9272eaf182372b41b60cebac245fcc2c02540a90263b3"
-etag: "sha256-1d9386162cced9fb91f7b9ab5e74b6e2840062c1428317c6b13568febce0d4b3"
+mirror_sha256: "8236dd5eff05a973b139383b20effba5c266a6aa6771c637c0c09bcdcca8aa2f"
+etag: "sha256-9ff97f99e950db3659489242f6aedc1fbadefaf2d4bb3dce39339492e3936152"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/5-admin-console.md`, `spec/2-navigation/_product-overview.md` (§3.14 NAV-WC-01..06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -168,7 +168,7 @@ etag: "sha256-1d9386162cced9fb91f7b9ab5e74b6e2840062c1428317c6b13568febce0d4b3"
 - **EIA 대화 배선은 이미 되어 있다.** 위젯은 자체 `eia-client.ts` 로 `POST /api/hooks/:path`(즉시 시작), SSE `/api/external/*`, `submit_message` 를 직접 부른다([웹채팅 구조](CLE-WEBCHAT-ARCH.md)). 웹채팅 SDK 와 `@workflow/sdk` 의 관계는 [웹채팅 SDK 미결 사항](CLE-WEBCHAT-SDK.md#미결-사항) 참조.
 - **첫 노드 보정**: 시작 직후 빠른 첫 노드의 `waiting_for_input` 을 놓치지 않게 하는 보정은 모든 임베드에 적용되는 위젯 동작이다. [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md)의 첫 노드 보정을 따른다.
 - **CORS**: 위젯 origin 이 API origin 과 다르면(프론트엔드와 API 를 나눠 배포하거나 엣지 CDN 을 쓸 때) 그 origin 을 백엔드 `WEB_CHAT_WIDGET_ORIGINS` 에 넣어야 한다. 빠지면 SSE 가 막혀 미리보기에 환영 메시지만 뜨고 대화가 진행되지 않는다. 규칙은 [웹채팅 보안](CLE-WEBCHAT-SECURITY.md)에 있다.
-- **표시 전용 Presentation 노드**: 버튼 없이 넘어가는 Presentation 노드(template·carousel·table·chart)의 결과는 위젯이 표시 메시지 이벤트(`execution.message`)로 받아 말풍선으로 그린다([웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)). 그래서 노드 사이의 표시 메시지가 미리보기에 빠짐없이 나온다.
+- **표시 전용 Presentation 노드**: 버튼 없이 넘어가는 Presentation 노드(template·carousel·table·chart)의 결과는 위젯이 표시 메시지 이벤트(`execution.message`)로 받아 말풍선으로 그린다([웹채팅 위젯](CLE-WEBCHAT-WIDGET.md)). 그리지 않는 경우는 [대화를 합치는 규칙](CLE-WEBCHAT-WIDGET-STATE.md#대화를-합치는-규칙)이 정한다.
 - **"새 세션" 버튼**: 미리보기 머리글의 "새 세션" 버튼은 위젯에 `wc:command resetSession`([웹채팅 SDK](CLE-WEBCHAT-SDK.md))을 보내 대화를 처음부터 다시 시작한다. 시나리오를 반복해서 시험할 수 있다. 위젯이 ready 상태일 때만 켠다.
 
 ### 부팅 설정 전달

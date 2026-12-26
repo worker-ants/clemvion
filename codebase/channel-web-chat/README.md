@@ -63,7 +63,8 @@ path(UUID)** 를 trigger 칸에 붙여넣어야 한다(backend 트리거 화면�
 
 구현됨: 상태기계(`src/lib/widget-state`), EIA 클라이언트(`src/lib/eia-client`), conversation 렌더 규약
 (`src/lib/conversation` — `[user-input]` strip + turn `source`(백엔드 5값 `presentation_user`/`ai_user`/
-`ai_assistant`/`ai_tool`/`system`)→말풍선 role 매핑), 세션 복원(`src/lib/session-store` + EIA `getStatus` 가
+`ai_assistant`/`ai_tool`/`system`)→말풍선 role 매핑), 표시 노드 결과를 대화의 제자리에 합치는 규칙
+(`src/lib/message-order`), 세션 복원(`src/lib/session-store` + EIA `getStatus` 가
 durable `conversationThread` 동봉 → 새로고침 시 대화 히스토리 전체 복원), 헤더 세션 컨트롤(새 대화·대화 종료 +
 가벼운 확인), 화면(런처/패널/메시지/Form/입력/면책), host↔iframe bridge(`src/widget/host-bridge`),
 rich presentation 렌더러(carousel/table/chart/template — `src/widget/components/presentations.tsx`),

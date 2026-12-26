@@ -4444,4 +4444,498 @@ describe("useExecutionEvents — execution.sop_trace", () => {
       expect(state().conversationMessages).toHaveLength(7);
     });
   });
+
+  // 앞 노드가 범위 밖 메시지를 넘기면 다음 SOP 노드는 입력 대기 없이 첫 턴을 돈다(CLE-NODE-SOP-CARRY 「첫 턴」).
+  // 이벤트의 순서와 payload 는 `sop-agent-handover.e2e-spec.ts` 와 `sop-agent.handler.ts` 의 턴 에러 출력을 따랐다.
+  describe("앞 노드가 넘긴 메시지로 시작한 첫 턴", () => {
+    const FIRST = "sop-first";
+    const SECOND = "sop-second";
+    const FIRST_ROW = "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c21";
+    const SECOND_ROW = "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c22";
+    const SENT = "돈을 돌려받고 싶어요";
+    const CARRIED = `신발을 샀어요\n${SENT}`;
+    const TURN1 = [
+      { role: "user", content: "신발을 샀어요" },
+      { role: "assistant", content: "무엇을 도와드릴까요?" },
+    ];
+    const state = () => useExecutionStore.getState();
+    const texts = () =>
+      state().conversationMessages.map((m) => `${m.type}:${m.content}`);
+    const fire = (event: string, payload: Record<string, unknown>) =>
+      act(() => getHandler(event)({ executionId: "exec-1", ...payload }));
+    const second = {
+      nodeId: SECOND,
+      nodeExecutionId: SECOND_ROW,
+      nodeType: "sop_agent",
+      nodeLabel: "환불",
+      startedAt: "2026-04-01T00:01:00Z",
+    };
+    /** `runnerTurnError` · `llmTurnError` 가 남기는 error 포트 출력 */
+    const turnError = (messages?: { role: string; content: string }[]) => ({
+      config: { maxTurns: 20 },
+      output: {
+        error: {
+          code: "SOP_TURN_FAILED",
+          message: "절차를 진행하지 못했습니다",
+          details: { retryable: false },
+        },
+        result: { turnCount: messages ? 1 : 0, ...(messages ? { messages } : {}) },
+      },
+      status: "ended",
+      port: "error",
+    });
+    const errorLine = "system_error:절차를 진행하지 못했습니다";
+
+    /** 앞 노드가 기다리는 화면에서 고객이 메시지를 보내고, 앞 노드가 끝나 다음 노드가 시작한 데까지 */
+    function handOver(): void {
+      fire("execution.waiting_for_input", {
+        waitingNodeId: FIRST,
+        waitingNodeType: "sop_agent",
+        interactionType: "ai_conversation",
+        nodeExecutionId: FIRST_ROW,
+        startedAt: "2026-04-01T00:00:00Z",
+        nodeOutput: { conversationConfig: { messages: TURN1, turnCount: 1 } },
+      });
+      fire("execution.user_message", {
+        nodeId: FIRST,
+        nodeExecutionId: FIRST_ROW,
+        message: SENT,
+        receivedAt: "2026-04-01T00:00:50Z",
+      });
+      fire("execution.node.completed", {
+        nodeId: FIRST,
+        nodeExecutionId: FIRST_ROW,
+        nodeType: "sop_agent",
+        output: {
+          config: {},
+          output: {
+            result: {
+              messages: [...TURN1, { role: "user", content: SENT }],
+              endReason: "out_of_scope",
+            },
+          },
+          status: "ended",
+          port: "out_of_scope",
+        },
+      });
+      fire("execution.resumed", { status: "running" });
+      fire("execution.node.started", second);
+      expect(state().selectedResultNodeId).toBe(FIRST_ROW);
+    }
+    const aiMessage = () =>
+      fire("execution.ai_message", {
+        ...second,
+        message: "환불을 도와드릴게요",
+        messages: [
+          { role: "user", content: CARRIED },
+          { role: "assistant", content: "환불을 도와드릴게요" },
+        ],
+        turnCount: 1,
+      });
+
+    beforeEach(() => {
+      state().reset();
+      state().startExecution("exec-1");
+      renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+      handOver();
+    });
+
+    // error 포트에 다음 노드가 이어져 있으면 `node.completed` 로 온다.
+    it.each([
+      ["execution.node.failed"],
+      ["execution.node.completed"],
+    ])("안내 없이 끝난 에러는 앞 노드의 대화가 아니라 그 노드의 대화에 붙인다(%s)", (event) => {
+      fire(event, {
+        ...second,
+        error: "절차를 진행하지 못했습니다",
+        output: turnError([{ role: "user", content: CARRIED }]),
+      });
+
+      expect(texts()).toEqual([`user:${CARRIED}`, errorLine]);
+      expect(state().conversationCoverage?.nodeExecutionId).toBe(SECOND_ROW);
+      expect(state().selectedResultNodeId).toBe(SECOND_ROW);
+      // 앞 노드의 대화는 그 노드의 결과에 남아 있어 행을 고르면 다시 보인다.
+      expect(
+        state().nodeResults.find((r) => r.nodeId === FIRST)?.outputData,
+      ).toMatchObject({
+        output: {
+          result: { messages: [...TURN1, { role: "user", content: SENT }] },
+        },
+      });
+    });
+
+    // 대화 스레드에는 여러 노드의 메시지가 섞여 있어 대기의 행이 그 대화의 행이라고 할 수 없다. 그래서 바꾸지 않고 붙인다.
+    it("앞 노드의 대기가 대화 스레드만 실었으면 보이던 대화를 두고 에러를 그 뒤에 붙인다", () => {
+      state().reset();
+      state().startExecution("exec-1");
+      fire("execution.waiting_for_input", {
+        waitingNodeId: FIRST,
+        waitingNodeType: "sop_agent",
+        interactionType: "ai_conversation",
+        nodeExecutionId: FIRST_ROW,
+        startedAt: "2026-04-01T00:00:00Z",
+        nodeOutput: { conversationConfig: { turnCount: 0 } },
+        conversationThread: {
+          turns: [{ seq: 0, source: "ai_user", nodeId: FIRST, text: SENT }],
+          nextSeq: 1,
+        },
+      });
+      expect(state().conversationCoverage?.nodeExecutionId).toBeUndefined();
+      expect(state().conversationWait?.nodeExecutionId).toBe(FIRST_ROW);
+
+      fire("execution.node.started", second);
+      fire("execution.node.failed", {
+        ...second,
+        error: "절차를 진행하지 못했습니다",
+        output: turnError([{ role: "user", content: CARRIED }]),
+      });
+      expect(texts()).toEqual([`user:${SENT}`, errorLine]);
+    });
+
+    // 에러로 대화를 바꾼 뒤에 오는 스냅샷은 그때 적어 둔 반영 위치(`conversationCoverage`)부터 이어 붙인다.
+    describe("에러로 대화를 바꾼 뒤의 스냅샷", () => {
+      const RETRY_ROW = "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c23";
+      const carried = { role: "user", content: CARRIED };
+      const row = (id: string, overrides: Record<string, unknown>) => ({
+        id,
+        executionId: "exec-1",
+        nodeId: SECOND,
+        node: { type: "sop_agent", label: "환불" },
+        startedAt: second.startedAt,
+        ...overrides,
+      });
+      /** 첫 턴을 돌리는 중(`resumed`)이거나 끝내고 기다리는 저장 출력 */
+      const turnOutput = (status: string, messages: unknown[]) => ({
+        config: {},
+        output: { result: { messages, turnCount: 1 } },
+        meta: { interactionType: "ai_conversation" },
+        status,
+      });
+      const snapshot = (rows: ReturnType<typeof row>[]) =>
+        act(() =>
+          emitSnapshot(
+            createMockExecution({
+              nodeExecutions: rows,
+            }) as Parameters<typeof emitSnapshot>[0],
+          ),
+        );
+
+      beforeEach(() => {
+        fire("execution.node.failed", {
+          ...second,
+          error: "절차를 진행하지 못했습니다",
+          output: turnError([carried]),
+        });
+        expect(texts()).toEqual([`user:${CARRIED}`, errorLine]);
+      });
+
+      it("실패하기 전의 응답이 늦게 와도 고객 메시지를 되풀이하지 않는다", () => {
+        snapshot([
+          row(SECOND_ROW, {
+            status: "running",
+            outputData: turnOutput("resumed", [carried]),
+          }),
+        ]);
+        expect(texts()).toEqual([`user:${CARRIED}`, errorLine]);
+      });
+
+      it("재시도한 행의 응답은 새 메시지만 붙인다", () => {
+        snapshot([
+          row(SECOND_ROW, {
+            status: "failed",
+            outputData: turnError([carried]),
+          }),
+          row(RETRY_ROW, {
+            status: "waiting_for_input",
+            startedAt: "2026-04-01T00:02:00Z",
+            outputData: turnOutput("waiting_for_input", [
+              carried,
+              { role: "assistant", content: "환불을 도와드릴게요" },
+            ]),
+          }),
+        ]);
+        expect(texts()).toEqual([
+          `user:${CARRIED}`,
+          errorLine,
+          "assistant:환불을 도와드릴게요",
+        ]);
+      });
+    });
+
+    it("대화를 시작하기 전에 끝난 에러는 앞 노드의 대화에 붙이지 않는다", () => {
+      const before = texts();
+      fire("execution.node.failed", {
+        ...second,
+        error: "절차를 진행하지 못했습니다",
+        output: turnError(),
+      });
+
+      expect(texts()).toEqual(before);
+      expect(
+        state().nodeResults.find((r) => r.nodeId === SECOND)?.status,
+      ).toBe("failed");
+    });
+
+    it("안내를 보낸 뒤 끝난 에러는 그 안내 뒤에 한 번 붙인다", () => {
+      aiMessage();
+      fire("execution.node.failed", {
+        ...second,
+        error: "절차를 진행하지 못했습니다",
+        output: turnError([
+          { role: "user", content: CARRIED },
+          { role: "assistant", content: "환불을 도와드릴게요" },
+        ]),
+      });
+
+      expect(texts()).toEqual([
+        `user:${CARRIED}`,
+        "assistant:환불을 도와드릴게요",
+        errorLine,
+      ]);
+    });
+
+    it("입력 대기 없이 끝난 첫 턴의 노드를 고른다", () => {
+      aiMessage();
+      expect(state().selectedResultNodeId).toBe(SECOND_ROW);
+
+      fire("execution.node.completed", {
+        ...second,
+        output: { config: {}, output: { result: {} }, status: "ended", port: "completed" },
+      });
+      fire("execution.completed", {});
+      expect(state().selectedResultNodeId).toBe(SECOND_ROW);
+    });
+
+    it("같은 노드의 다음 응답은 사용자가 고른 노드를 바꾸지 않는다", () => {
+      aiMessage();
+      act(() => state().selectResultNode(FIRST_ROW));
+      aiMessage();
+      expect(state().selectedResultNodeId).toBe(FIRST_ROW);
+    });
+
+    // 메시지를 싣지 않고 대화 스레드만 실은 대기는 `conversationCoverage` 에 행 ID 를 남기지 않는다.
+    it("대화 스레드만 실은 대기 뒤 같은 행의 응답도 사용자가 고른 노드를 바꾸지 않는다", () => {
+      state().reset();
+      state().startExecution("exec-1");
+      fire("execution.node.started", second);
+      fire("execution.waiting_for_input", {
+        waitingNodeId: SECOND,
+        waitingNodeType: "sop_agent",
+        interactionType: "ai_conversation",
+        nodeExecutionId: SECOND_ROW,
+        startedAt: second.startedAt,
+        nodeOutput: { conversationConfig: { turnCount: 0 } },
+        conversationThread: {
+          turns: [{ seq: 0, source: "ai_user", nodeId: SECOND, text: SENT }],
+          nextSeq: 1,
+        },
+      });
+      expect(state().conversationCoverage?.nodeExecutionId).toBeUndefined();
+      expect(state().conversationWait?.nodeExecutionId).toBe(SECOND_ROW);
+
+      act(() => state().selectResultNode(FIRST_ROW));
+      aiMessage();
+      expect(state().selectedResultNodeId).toBe(FIRST_ROW);
+    });
+
+    it("실패로 끝난 다른 노드의 대화에는 다음 노드의 에러를 붙이지 않는다", () => {
+      aiMessage();
+      fire("execution.node.failed", {
+        ...second,
+        error: "절차를 진행하지 못했습니다",
+        output: turnError([{ role: "user", content: CARRIED }]),
+      });
+      const third = {
+        ...second,
+        nodeId: "sop-third",
+        nodeExecutionId: "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c24",
+        startedAt: "2026-04-01T00:03:00Z",
+      };
+      fire("execution.node.started", third);
+      fire("execution.node.failed", {
+        ...third,
+        error: "절차를 진행하지 못했습니다",
+        output: turnError([{ role: "user", content: "다른 문의" }]),
+      });
+
+      expect(texts()).toEqual(["user:다른 문의", errorLine]);
+    });
+
+    it("반복 안에서 같은 노드의 새 행이 실패하면 앞 행의 대화에 붙이지 않는다", () => {
+      const again = { ...second, nodeId: FIRST };
+      fire("execution.node.started", again);
+      fire("execution.node.failed", {
+        ...again,
+        error: "절차를 진행하지 못했습니다",
+        output: turnError([{ role: "user", content: CARRIED }]),
+      });
+
+      expect(texts()).toEqual([`user:${CARRIED}`, errorLine]);
+    });
+
+    it("마지막 턴 재시도의 새 행이 실패하면 보이던 대화 뒤에 붙인다", () => {
+      aiMessage();
+      const failed = {
+        error: "절차를 진행하지 못했습니다",
+        output: turnError([
+          { role: "user", content: CARRIED },
+          { role: "assistant", content: "환불을 도와드릴게요" },
+        ]),
+      };
+      fire("execution.node.failed", { ...second, ...failed });
+      const shown = texts();
+      const retried = {
+        ...second,
+        nodeExecutionId: "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c23",
+        startedAt: "2026-04-01T00:02:00Z",
+      };
+      fire("execution.node.started", retried);
+      fire("execution.node.failed", { ...retried, ...failed });
+
+      expect(texts()).toEqual([...shown, errorLine]);
+    });
+  });
+
+  // 멀티턴 AI 에이전트는 조건 포트로 나가는 턴에도 응답을 남긴다. 글이 비어도 남긴다(CLE-NODE-SOP-CARRY 「앞 노드가 넘긴
+  // 메시지만 이어받는다」). 그 응답은 고객 메시지에 답한 것이 아니다.
+  describe("AI 에이전트가 응답을 남기고 끝난 뒤 시작한 SOP 노드", () => {
+    const AGENT = "ai-agent";
+    const SOP = "sop";
+    const AGENT_ROW = "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c31";
+    const SOP_ROW = "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c32";
+    const SENT = "환불해 주세요";
+    const user = { role: "user", content: SENT };
+    const state = () => useExecutionStore.getState();
+    const texts = () =>
+      state().conversationMessages.map((m) => `${m.type}:${m.content}`);
+    const fire = (event: string, payload: Record<string, unknown>) =>
+      act(() => getHandler(event)({ executionId: "exec-1", ...payload }));
+    const agentOutput = (endReason: string, reply: string) => ({
+      config: { mode: "multi_turn" },
+      output: {
+        result: {
+          response: reply,
+          messages: [user, { role: "assistant", content: reply }],
+          turnCount: 1,
+          endReason,
+        },
+      },
+      meta: { interactionType: "ai_conversation" },
+      port: endReason,
+      status: "ended",
+    });
+
+    /** AI 에이전트가 고객 메시지를 받아 응답을 남기고 끝난 데까지의 이벤트 */
+    function agentEnds(endReason: string, reply: string): void {
+      fire("execution.waiting_for_input", {
+        waitingNodeId: AGENT,
+        waitingNodeType: "ai_agent",
+        interactionType: "ai_conversation",
+        nodeExecutionId: AGENT_ROW,
+        startedAt: "2026-04-01T00:00:00Z",
+        nodeOutput: { conversationConfig: { messages: [], turnCount: 0 } },
+      });
+      fire("execution.user_message", {
+        nodeId: AGENT,
+        nodeExecutionId: AGENT_ROW,
+        message: SENT,
+        receivedAt: "2026-04-01T00:00:50Z",
+      });
+      fire("execution.node.completed", {
+        nodeId: AGENT,
+        nodeExecutionId: AGENT_ROW,
+        nodeType: "ai_agent",
+        output: agentOutput(endReason, reply),
+      });
+      fire("execution.ai_message", {
+        nodeId: AGENT,
+        nodeExecutionId: AGENT_ROW,
+        message: reply,
+        messages: [user, { role: "assistant", content: reply }],
+        turnCount: 1,
+      });
+      fire("execution.resumed", { status: "running" });
+      expect(texts()).toEqual([`user:${SENT}`, `assistant:${reply}`]);
+    }
+
+    /** SOP 노드가 첫 턴을 돌리는 중이거나 끝낸 응답 */
+    const snapshot = (
+      endReason: string,
+      reply: string,
+      sop: { status: "resumed" | "waiting_for_input"; messages: unknown[] },
+    ) =>
+      act(() =>
+        emitSnapshot(
+          createMockExecution({
+            nodeExecutions: [
+              {
+                id: AGENT_ROW,
+                executionId: "exec-1",
+                nodeId: AGENT,
+                node: { type: "ai_agent", label: "상담" },
+                status: "completed",
+                startedAt: "2026-04-01T00:00:00Z",
+                outputData: agentOutput(endReason, reply),
+              },
+              {
+                id: SOP_ROW,
+                executionId: "exec-1",
+                nodeId: SOP,
+                node: { type: "sop_agent", label: "환불" },
+                status:
+                  sop.status === "resumed" ? "running" : "waiting_for_input",
+                startedAt: "2026-04-01T00:01:00Z",
+                outputData: {
+                  config: {},
+                  output: { result: { messages: sop.messages, turnCount: 1 } },
+                  meta: { interactionType: "ai_conversation" },
+                  status: sop.status,
+                },
+              },
+            ],
+          }) as Parameters<typeof emitSnapshot>[0],
+        ),
+      );
+
+    beforeEach(() => {
+      state().reset();
+      state().startExecution("exec-1");
+      renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+    });
+
+    it.each([
+      ["글을 낸", "담당 부서로 연결할게요"],
+      ["빈 글을 남긴", ""],
+    ])("조건 포트로 나가며 %s 응답이 있어도 넘긴 고객 메시지를 되풀이하지 않는다", (_label, reply) => {
+      agentEnds("condition", reply);
+
+      snapshot("condition", reply, { status: "resumed", messages: [user] });
+      expect(texts()).toEqual([`user:${SENT}`, `assistant:${reply}`]);
+
+      snapshot("condition", reply, {
+        status: "waiting_for_input",
+        messages: [user, { role: "assistant", content: "주문 번호를 알려 주세요" }],
+      });
+      expect(texts()).toEqual([
+        `user:${SENT}`,
+        `assistant:${reply}`,
+        "assistant:주문 번호를 알려 주세요",
+      ]);
+    });
+
+    it.each(["max_turns", "user_ended"])(
+      "다른 까닭으로 끝났으면(%s) 같은 글은 고객이 다시 보낸 것으로 보고 붙인다",
+      (endReason) => {
+        const reply = "무엇을 도와드릴까요?";
+        agentEnds(endReason, reply);
+
+        snapshot(endReason, reply, { status: "resumed", messages: [user] });
+        expect(texts()).toEqual([
+          `user:${SENT}`,
+          `assistant:${reply}`,
+          `user:${SENT}`,
+        ]);
+      },
+    );
+  });
 });

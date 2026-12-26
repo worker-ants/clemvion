@@ -1064,6 +1064,58 @@ describe("ResultDetail", () => {
       expect(screen.queryByText("다시 시도")).toBeNull();
     });
 
+    // 다음 노드의 첫 턴이 에러로 끝나면 store 의 대화가 그 노드의 것으로 바뀐다(CLE-EXEC-PREVIEW-STORE 「다른 노드의
+    // 대화가 떠 있을 때의 에러」). 앞 노드의 대화는 저장된 노드 출력으로 그 결과 행에서 계속 보여야 한다.
+    it("store 의 대화가 다음 노드의 것으로 바뀌어도 앞 노드의 결과에는 그 노드의 대화가 보인다", () => {
+      render(
+        <ResultDetail
+          result={makeResult({
+            nodeId: "first",
+            nodeType: "sop_agent",
+            nodeCategory: "ai",
+            status: "completed",
+            outputData: {
+              config: { maxTurns: 20 },
+              output: {
+                result: {
+                  messages: [
+                    { role: "user", content: "주문 상태 확인" },
+                    { role: "assistant", content: "주문번호를 알려주세요" },
+                  ],
+                  turnCount: 1,
+                  endReason: "out_of_scope",
+                },
+              },
+              port: "out_of_scope",
+              status: "ended",
+            },
+          })}
+          {...defaultProps}
+          conversationMessages={[
+            { type: "user", content: "환불해 주세요", turnIndex: 1 },
+            {
+              type: "system_error",
+              content: "Request timed out.",
+              turnIndex: 1,
+              systemError: {
+                code: "LLM_CALL_FAILED",
+                message: "Request timed out.",
+                retryable: true,
+                nodeId: "second",
+                nodeLabel: "환불",
+                nodeExecutionId: "22222222-2222-4222-8222-222222222222",
+              },
+            },
+          ]}
+        />,
+      );
+
+      expect(screen.getByText("주문 상태 확인")).toBeDefined();
+      expect(screen.getByText("주문번호를 알려주세요")).toBeDefined();
+      expect(screen.queryByText("환불해 주세요")).toBeNull();
+      expect(screen.queryByText(/Request timed out/)).toBeNull();
+    });
+
     it("비대화형 노드는 기존대로 오류 탭 기본 — ED-EX-13 일반 원칙 보존", () => {
       render(
         <ResultDetail
