@@ -297,7 +297,10 @@ test.describe("문서에서 초안 만들기", () => {
     await page.getByTestId("procedure-book-save").click();
     const conflict = page.getByRole("dialog", { name: "다른 곳에서 초안을 먼저 저장했어요" });
     await expect(conflict).toBeVisible();
-    await expect(labelOf(page, "refund-2")).toHaveValue("교환 접수");
+    // 대화상자가 열린 동안 뒤 화면은 접근성 트리에서 가려진다. 편집이 남았는지는 가려진 입력란까지 찾아 본다.
+    await expect(
+      page.locator('#procedure-book-procedure-refund-2 [data-field-path="label"]').getByRole("textbox", { includeHidden: true }),
+    ).toHaveValue("교환 접수");
     await conflict.getByRole("button", { name: "다시 불러오기" }).click();
     await expect(labelOf(page, "refund")).toHaveValue("환불");
     await expect(labelOf(page, "refund-2")).toBeHidden();

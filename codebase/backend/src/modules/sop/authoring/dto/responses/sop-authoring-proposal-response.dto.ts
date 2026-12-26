@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   SOP_AUTHORING_ITEM_KINDS,
   SOP_AUTHORING_PROBLEM_CODES,
@@ -10,9 +10,8 @@ import {
 
 /** 고를 수 없는 이유의 값 */
 export class SopAuthoringProblemParamsDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: [String],
-    required: false,
     description: '근거 문장에 없는 수',
     example: ['14'],
   })
