@@ -10,7 +10,7 @@ import { cancelWaitingCase, closeRequest } from './sop-approval';
 import {
   beginDecision,
   readApproval,
-  resultOfEarlierCall,
+  mayHaveBeenDone,
 } from './sop-approval-decision';
 import type { SopBookVersion } from './sop-runner.ports';
 import type { SopCase, SopTurnInput } from './sop-runner.types';
@@ -114,8 +114,8 @@ async function releaseOutdated(
   ) {
     if (input.decision !== 'approved') return 'keep';
     const row = await readApproval(rt, input.approvalRequestId);
-    // 앞선 결정 턴이 이미 실행했으면 카드를 다시 보이지 않는다.
-    if (resultOfEarlierCall(row) !== null) return 'keep';
+    // 앞선 결정 턴이 이미 실행했거나 했을 수 있으면 카드를 다시 보이지 않는다.
+    if (mayHaveBeenDone(row)) return 'keep';
     beginDecision(rt, item, input, row);
     return 'migrate';
   }

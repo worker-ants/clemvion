@@ -408,6 +408,8 @@ export interface SopApprovalRecord {
   closeReason: SopApprovalCloseReason | null;
   result: SopApprovalResult | null;
   decidedAt: string | null;
+  /** 승인한 action 을 실행하기 시작했다고 저장했는가 */
+  actionStarted: boolean;
 }
 
 /**
@@ -429,8 +431,10 @@ export interface SopApprovalPort {
     >,
   ): Promise<SopApprovalRecord | null>;
   /**
-   * 승인한 action 을 실행하기 시작한다고 저장한다. `approved` 이고 `result` 가 빈 행에만 저장하고 이미 시작한 행이면 값을
-   * 그대로 둔 채 참을 돌려준다. 거짓이면 요청이 이미 닫힌 것이므로 도구를 부르지 않는다.
+   * 승인한 action 을 실행하기 시작한다고 저장한다. `approved` 이고 `result` 가 비었거나 `failed` 인 행에만 저장하고 이미
+   * 시작한 행이면 시각을 그대로 둔 채 참을 돌려준다. 거짓이면 요청이 이미 닫힌 것이므로 도구를 부르지 않는다.
+   *
+   * 앞선 결과가 `failed` 면 `unknown` 으로 바꾼다. 다시 부르는 사이에 멈추면 이번 결과를 모르기 때문이다.
    */
   markActionStarted(approvalRequestId: string): Promise<boolean>;
 }

@@ -25,16 +25,27 @@ export async function readApproval(
 
 /**
  * 앞선 결정 턴이 이미 도구를 부르고 남긴 처리 결과. 실행한 뒤 응답 작성이 실패하면 상태는 턴 전으로 돌아가지만 이 값은
- * 행에 남는다. 없으면 null 이다.
+ * 행에 남는다. 실행을 시작했다고 저장하고 결과를 저장하기 전에 멈췄으면 `unknown` 이다. 부른 적이 없으면 null 이다.
  */
-export function resultOfEarlierCall(
+function resultOfEarlierCall(
   row: SopApprovalRecord | null,
 ): SopApprovalSettled['result'] {
-  return row?.result === 'executed' ||
-    row?.result === 'failed' ||
-    row?.result === 'unknown'
+  if (!row) return null;
+  if (row.result === null) return row.actionStarted ? 'unknown' : null;
+  return row.result === 'executed' ||
+    row.result === 'failed' ||
+    row.result === 'unknown'
     ? row.result
     : null;
+}
+
+/**
+ * 앞선 결정 턴의 쓰기가 끝났거나 끝났을 수 있는가. 그러면 다시 판정하지 않는다. 거절로 바꾸면 끝난 쓰기를 하지 않은
+ * 것으로 답하게 된다. 실패한 쓰기는 반영된 것이 없으므로 처음 실행할 때처럼 다시 판정한다.
+ */
+export function mayHaveBeenDone(row: SopApprovalRecord | null): boolean {
+  const earlier = resultOfEarlierCall(row);
+  return earlier === 'executed' || earlier === 'unknown';
 }
 
 /** 결정을 이 턴이 반영할 것으로 적고 요청 건의 사본을 고친다. */
@@ -87,9 +98,8 @@ export async function applyDecision(
     );
   }
   const procedure = rt.procedure(pending.procedureId);
-  if (resultOfEarlierCall(row) !== null) {
-    // 이미 부른 action 이다. 다시 판정해 거절하면 끝난 쓰기를 하지 않은 것으로 답하게 된다. 같은 실행 키로 불러 저장된
-    // 결과를 돌려받는다.
+  if (mayHaveBeenDone(row)) {
+    // 같은 실행 키로 불러 저장된 결과를 돌려받는다.
     if (procedure?.action?.toolId !== pending.toolContractId) {
       throw cannotRun(item, pending);
     }

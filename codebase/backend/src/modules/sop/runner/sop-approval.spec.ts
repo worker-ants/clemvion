@@ -967,7 +967,7 @@ describe('결정 턴 — 승인', () => {
       },
       targetKey: ['A100'],
     });
-    expect(env.approvals.started).toEqual(new Set([idOf()]));
+    expect(env.approvals.rows.get(idOf())!.actionStarted).toBe(true);
     expect(result.approvals).toEqual({
       requested: [],
       settled: [{ approvalRequestId: idOf(), result: 'executed' }],
@@ -993,7 +993,7 @@ describe('결정 턴 — 승인', () => {
     const first = await waiting(env);
     let startedBeforeCall = false;
     env.ports.tools.handlers['orders.cancel'] = () => {
-      startedBeforeCall = env.approvals.started.has(idOf());
+      startedBeforeCall = env.approvals.rows.get(idOf())!.actionStarted;
       return toolOk({ result: '취소 접수' });
     };
     await decide(env, first.state, 'approved');
@@ -1410,6 +1410,105 @@ describe('결정 턴 — 되풀이와 에러', () => {
     });
     expect(result.approvals!.settled).toEqual([
       { approvalRequestId: idOf(), result: 'executed' },
+    ]);
+  });
+
+  /** 승인한 취소가 실패로 끝나고 응답 작성도 실패한 턴. 처리 결과 `failed` 만 남고 상태는 턴 전으로 돌아간다. */
+  async function failedCall(env: Env) {
+    const first = await waiting(env);
+    env.ports.tools.handlers['orders.cancel'] = () =>
+      toolFail('unavailable', 'UPSTREAM_DOWN');
+    env.ports.llm.failOn = {
+      op: 'compose',
+      purpose: 'reply',
+      kind: 'unavailable',
+    };
+    const failed = await decide(env, first.state, 'approved');
+    expect(failed.outcome).toBe('error');
+    expect(env.approvals.rows.get(idOf())!.result).toBe('failed');
+    env.ports.llm.failOn = null;
+    env.ports.tools.calls.length = 0;
+    env.approvals.calls.length = 0;
+    env.ports.tools.handlers['orders.cancel'] = () =>
+      toolOk({ result: '취소 접수' });
+    return failed;
+  }
+
+  it('실패한 action 을 재시도할 때 고객 역할이 맞지 않으면 실행하지 않고 실패로 남긴다', async () => {
+    const env = setup();
+    const failed = await failedCall(env);
+    const retried = await decide(env, failed.state, 'approved', {
+      context: { principal: null },
+    });
+    expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(0);
+    expect(env.approvals.calls).not.toContain('mark');
+    expect(retried.approvals!.settled).toEqual([
+      { approvalRequestId: idOf(), result: 'failed' },
+    ]);
+  });
+
+  it('실패한 action 을 재시도할 때 조건이 그대로면 다시 실행하고 새 결과를 남긴다', async () => {
+    const env = setup();
+    const failed = await failedCall(env);
+    let whileRunning: string | null | undefined;
+    env.ports.tools.handlers['orders.cancel'] = () => {
+      whileRunning = env.approvals.rows.get(idOf())!.result;
+      return toolOk({ result: '취소 접수' });
+    };
+    const retried = await decide(env, failed.state, 'approved');
+    expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(1);
+    // 부르는 사이 서버가 멈추면 앞의 실패가 아니라 모르는 결과로 남아야 한다.
+    expect(whileRunning).toBe('unknown');
+    expect(retried.approvals!.settled).toEqual([
+      { approvalRequestId: idOf(), result: 'executed' },
+    ]);
+  });
+
+  it('실패한 action 을 재시도하는 사이 새 버전이 나왔으면 실행하지 않고 이행한다', async () => {
+    const env = setup();
+    const failed = await failedCall(env);
+    publish(env, 2);
+    const retried = await decide(env, failed.state, 'approved');
+    expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(0);
+    expect(eventsOf(retried, 'version')).toHaveLength(1);
+    expect(retried.approvals!.settled).toEqual([
+      { approvalRequestId: idOf(), result: 'failed' },
+    ]);
+  });
+
+  it.each([
+    ['고객 역할이 달라졌어도', { principal: null }, false],
+    ['새 버전이 나왔어도', {}, true],
+  ])(
+    '실행을 시작한 뒤 멈춘 결정은 %s 다시 판정하지 않고 같은 실행 키로 확인한다',
+    async (_name, context, republish) => {
+      const env = setup();
+      const first = await waiting(env);
+      env.approvals.put(idOf(), { status: 'approved', actionStarted: true });
+      if (republish) publish(env, 2);
+      const result = await decide(env, first.state, 'approved', { context });
+      expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(1);
+      expect(result.approvals!.settled).toEqual([
+        { approvalRequestId: idOf(), result: 'executed' },
+      ]);
+    },
+  );
+
+  it('실행을 시작한 뒤 멈춘 결정을 더는 실행할 수 없으면 실행하지 않았다고 적지 않는다', async () => {
+    const env = setup();
+    const first = await waiting(env);
+    env.approvals.put(idOf(), { status: 'approved', actionStarted: true });
+    publish(env, 2, (input) => {
+      editProcedure(input, 'cancel', {
+        automation: 'auto',
+        action: undefined,
+        outputs: {},
+      });
+    });
+    const result = await decide(env, first.state, 'approved');
+    expect(env.ports.tools.callsTo('orders.cancel')).toHaveLength(0);
+    expect(result.approvals!.settled).toEqual([
+      { approvalRequestId: idOf(), result: 'unknown' },
     ]);
   });
 

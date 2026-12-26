@@ -13,7 +13,8 @@ type RecordRow = Omit<SopApprovalRecord, 'decidedAt'> & {
 };
 
 const RECORD_COLUMNS = `id AS "approvalRequestId", status, close_reason AS "closeReason",
-          result, decided_at AS "decidedAt"`;
+          result, decided_at AS "decidedAt",
+          action_started_at IS NOT NULL AS "actionStarted"`;
 
 const READ_SQL = `
 SELECT ${RECORD_COLUMNS}
@@ -29,11 +30,16 @@ RETURNING ${RECORD_COLUMNS}`;
 /**
  * 닫는 쪽은 `action_started_at` 이 비어 있을 때만 `not_applied` 를 적는다. 두 UPDATE 가 겹치면 먼저 저장된 쪽이 이긴다.
  * 같은 결정을 다시 반영하는 턴이면 앞서 적은 시각을 그대로 둔다.
+ *
+ * 실패한 쓰기를 다시 부를 때는 결과를 `unknown` 으로 바꿔 둔다. 부르는 사이에 멈추면 앞의 실패가 이번 결과로 읽힌다.
  */
 const MARK_STARTED_SQL = `
 UPDATE sop_approval_request
-   SET action_started_at = COALESCE(action_started_at, now()), updated_at = now()
- WHERE id = $1 AND execution_id = $2 AND status = 'approved' AND result IS NULL
+   SET action_started_at = COALESCE(action_started_at, now()),
+       result = CASE WHEN result = 'failed' THEN 'unknown' END,
+       updated_at = now()
+ WHERE id = $1 AND execution_id = $2 AND status = 'approved'
+   AND (result IS NULL OR result = 'failed')
 RETURNING id`;
 
 const toRecord = (row: RecordRow): SopApprovalRecord => ({
@@ -42,6 +48,7 @@ const toRecord = (row: RecordRow): SopApprovalRecord => ({
   closeReason: row.closeReason,
   result: row.result,
   decidedAt: row.decidedAt?.toISOString() ?? null,
+  actionStarted: row.actionStarted,
 });
 
 /**

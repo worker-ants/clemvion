@@ -300,7 +300,6 @@ export class FakeTraceSink implements SopTracePort {
  */
 export class FakeApprovals implements SopApprovalPort {
   readonly rows = new Map<string, SopApprovalRecord>();
-  readonly started = new Set<string>();
   readonly calls: string[] = [];
 
   read(id: string): Promise<SopApprovalRecord | null> {
@@ -326,8 +325,15 @@ export class FakeApprovals implements SopApprovalPort {
   markActionStarted(id: string): Promise<boolean> {
     this.calls.push('mark');
     const row = this.rows.get(id);
-    const allowed = row?.status === 'approved' && row.result === null;
-    if (allowed) this.started.add(id);
+    const allowed =
+      row?.status === 'approved' &&
+      (row.result === null || row.result === 'failed');
+    if (allowed) {
+      Object.assign(row, {
+        actionStarted: true,
+        result: row.result === null ? null : 'unknown',
+      });
+    }
     return Promise.resolve(allowed);
   }
 
@@ -353,6 +359,7 @@ export class FakeApprovals implements SopApprovalPort {
       closeReason: null,
       result: null,
       decidedAt: null,
+      actionStarted: false,
       ...patch,
     });
   }

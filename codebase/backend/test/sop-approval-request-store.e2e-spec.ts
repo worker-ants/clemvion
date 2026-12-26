@@ -705,6 +705,7 @@ describe('고객 요청 승인 SQL (e2e)', () => {
         closeReason: 'customer_cancelled',
         result: null,
         decidedAt: null,
+        actionStarted: false,
       });
       expect(await port.close(decided, 'version_changed')).toMatchObject({
         status: 'approved',
@@ -714,7 +715,7 @@ describe('고객 요청 승인 SQL (e2e)', () => {
       expect(await port.close(randomUUID(), 'version_changed')).toBeNull();
     });
 
-    it('실행 시작 표시는 승인되고 결과가 없는 요청에만 남고 처음 시각을 지킨다', async () => {
+    it('실행 시작 표시는 승인되고 결과가 없거나 실패한 요청에만 남고 처음 시각을 지킨다', async () => {
       const t = await setUp();
       const port = portOf(t.scope);
       const approved = await t.insert('approved');
@@ -723,8 +724,22 @@ describe('고객 요청 승인 SQL (e2e)', () => {
       expect(first).toBeInstanceOf(Date);
       expect(await port.markActionStarted(approved)).toBe(true);
       expect((await t.read(approved)).action_started_at).toEqual(first);
+      expect(await port.read(approved)).toMatchObject({
+        result: null,
+        actionStarted: true,
+      });
+
+      // 실패한 쓰기를 다시 부르는 동안에는 결과를 모르는 것으로 둔다.
+      const failed = await t.insert('approved', { result: 'failed' });
+      expect(await port.markActionStarted(failed)).toBe(true);
+      expect(await port.read(failed)).toMatchObject({
+        result: 'unknown',
+        actionStarted: true,
+      });
 
       for (const id of [
+        await t.insert('approved', { result: 'executed' }),
+        await t.insert('approved', { result: 'unknown' }),
         await t.insert('pending'),
         await t.insert('rejected'),
         await t.insert('approved', { result: 'not_applied' }),
@@ -829,6 +844,7 @@ describe('고객 요청 승인 SQL (e2e)', () => {
         workspaceId: t.scope.workspaceId,
         status: 'rejected',
         customerMessage: '이미 배송이 시작됐어요.',
+        decidedAt: expect.any(Date),
         appliedAt: null,
         result: null,
       });

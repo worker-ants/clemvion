@@ -10,6 +10,7 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   closeReason: null,
   result: null,
   decidedAt: null,
+  actionStarted: false,
   ...overrides,
 });
 
@@ -37,8 +38,23 @@ describe('SopApprovalPortFactory', () => {
       closeReason: null,
       result: null,
       decidedAt: '2026-12-27T01:02:03.000Z',
+      actionStarted: false,
     });
     expect(query.mock.calls[0][1]).toEqual([REQUEST, EXECUTION]);
+  });
+
+  it('실행을 시작했다고 저장한 요청인지 돌려준다', async () => {
+    const { port, query } = portWith([
+      row({ status: 'approved', actionStarted: true }),
+    ]);
+
+    await expect(port.read(REQUEST)).resolves.toMatchObject({
+      result: null,
+      actionStarted: true,
+    });
+    expect(query.mock.calls[0][0]).toContain(
+      'action_started_at IS NOT NULL AS "actionStarted"',
+    );
   });
 
   it('없는 요청은 null 이다', async () => {
