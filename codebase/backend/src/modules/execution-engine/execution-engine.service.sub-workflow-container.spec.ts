@@ -2,7 +2,10 @@ import { ExecutionEngineService } from './execution-engine.service';
 import { NodeHandlerRegistry } from '../../nodes/core/node-handler.registry';
 import { Node, NodeCategory } from '../nodes/entities/node.entity';
 import { Edge } from '../edges/entities/edge.entity';
-import { NodeExecutionStatus } from '../node-executions/entities/node-execution.entity';
+import {
+  NodeExecution,
+  NodeExecutionStatus,
+} from '../node-executions/entities/node-execution.entity';
 import { ExecutionStatus } from '../executions/entities/execution.entity';
 import {
   ExecutionEventType,
@@ -256,6 +259,81 @@ describe('컨테이너 본문 · 병렬 분기에서 부른 서브 워크플로�
       expect(form).not.toHaveBeenCalled();
       expectNoWaitLeft();
       expect(nodeEvents(NodeEventType.NODE_FAILED, 'w')).toHaveLength(1);
+    });
+
+    it.each([
+      ['skip_node', NodeExecutionStatus.SKIPPED],
+      ['use_default_output', NodeExecutionStatus.COMPLETED],
+    ])(
+      '막힌 노드의 에러 처리 정책이 %s 면 호출 노드는 실패하지 않는다',
+      async (policy, status) => {
+        const sub = waitingGraph();
+        sub.nodes[1] = {
+          ...sub.nodes[1],
+          config: { errorHandling: { policy, defaultOutput: { a: 1 } } },
+        };
+
+        await run({ [workflowId]: graphOf('stop'), [SUB_WF]: sub });
+
+        expectNoWaitLeft();
+        expect(wait).toHaveBeenCalledTimes(attempts);
+        const blocked = (
+          h.mockNodeExecutionRepo.save.mock.calls as [Partial<NodeExecution>][]
+        ).filter(([row]) => row.nodeId === 'w');
+        expect(blocked.at(-1)?.[0].status).toBe(status);
+        expect(nodeEvents(NodeEventType.NODE_FAILED, 'w')).toHaveLength(0);
+        expect(nodeEvents(NodeEventType.NODE_FAILED, 'call')).toHaveLength(0);
+        expect(nodeEvents(NodeEventType.NODE_COMPLETED, 'call')).toHaveLength(
+          attempts,
+        );
+        expect(executionEvents()).toContain(
+          ExecutionEventType.EXECUTION_COMPLETED,
+        );
+      },
+    );
+
+    it('막힌 노드의 에러 처리 정책이 retry 여도 다시 실행하지 않고 실패한다', async () => {
+      const sub = waitingGraph();
+      sub.nodes[1] = {
+        ...sub.nodes[1],
+        config: {
+          errorHandling: {
+            policy: 'retry',
+            retryConfig: {
+              maxRetries: 2,
+              retryInterval: 1,
+              backoffMultiplier: 1,
+            },
+          },
+        },
+      };
+
+      await run({ [workflowId]: graphOf('stop'), [SUB_WF]: sub });
+
+      expectNoWaitLeft();
+      expect(wait).toHaveBeenCalledTimes(1);
+      expect(nodeEvents(NodeEventType.NODE_FAILED, 'w')).toHaveLength(1);
+      expect(nodeEvents(NodeEventType.NODE_FAILED, 'call')).toHaveLength(1);
+    });
+
+    it('막힌 노드가 에러 포트로 라우팅하면 서브 워크플로우 안에서 처리한다', async () => {
+      const handled = register('handled', (input) =>
+        Promise.resolve(mockOutput(input)),
+      );
+      const sub = waitingGraph();
+      sub.nodes[1] = {
+        ...sub.nodes[1],
+        config: { errorHandling: { policy: 'route_to_error_port' } },
+      };
+      sub.nodes.push(graphNode('handled', 'handled'));
+      sub.edges.push(graphEdge('w', 'error', 'handled'));
+
+      await run({ [workflowId]: graphOf('stop'), [SUB_WF]: sub });
+
+      expectNoWaitLeft();
+      expect(handled).toHaveBeenCalledTimes(attempts);
+      expect(JSON.stringify(handled.mock.calls[0][0])).toContain(prefix);
+      expect(nodeEvents(NodeEventType.NODE_FAILED, 'call')).toHaveLength(0);
     });
 
     it('서브 워크플로우가 부른 서브 워크플로우 안에서도 막는다', async () => {
