@@ -802,6 +802,25 @@ describe("appendStoredMessages — 앞 노드가 넘긴 고객 메시지", () =>
     );
     expect(outline(next.items).slice(2)).toEqual(["user:안녕:2", "assistant:네:2"]);
   });
+
+  it("앞 노드가 조건 포트로 나갔으면 응답이 있어도 넘긴 메시지를 다시 붙이지 않는다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      { ...NEW_ROW, leftByCondition: true },
+      stored([u("안녕"), a("네")]),
+    );
+    // 같은 고객 메시지에 답한 것이라 턴 번호가 그 메시지와 같다.
+    expect(outline(next.items)).toEqual([...outline(TURN1_ITEMS), "assistant:네:1"]);
+  });
+
+  it("앞 노드가 조건 포트로 나갔어도 글이 다르면 붙인다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      { ...NEW_ROW, leftByCondition: true },
+      stored([u("환불해 주세요"), a("네")]),
+    );
+    expect(next.items.slice(2).map((item) => item.content)).toEqual(["환불해 주세요", "네"]);
+  });
 });
 
 // 붙이는 쪽은 `timelineMessages` 의 자리로 `messagesToConversationItems` 의 항목을 꺼낸다. 두 함수의 role
