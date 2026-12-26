@@ -120,9 +120,11 @@ interface SearchRun {
   threshold: number;
   injectCap: number;
   /**
-   * `searchOne` 이면 호출자의 신호, AI 에이전트 노드의 검색이면 없다. 있으면 단계 사이에서 신호를 확인하고,
-   * 저장소를 건너뛰는 대신 `SearchSkippedError` 를 던진다.
+   * 저장소를 건너뛸 문제를 만났을 때의 처리. `'throw'` 면 `SearchSkippedError` 를 던지고(`searchOne`),
+   * `'empty'` 면 빈 결과로 둔다(AI 에이전트 노드의 검색).
    */
+  onSkip: 'throw' | 'empty';
+  /** 호출자의 중단 신호. 있으면 단계 사이에서 확인한다. */
   signal?: AbortSignal;
 }
 
@@ -248,6 +250,7 @@ export class RagSearchService {
           workspaceId,
           threshold,
           injectCap,
+          onSkip: 'empty',
         }),
       );
     } catch (err) {
@@ -291,6 +294,7 @@ export class RagSearchService {
         workspaceId,
         threshold: request.threshold,
         injectCap: request.topK,
+        onSkip: 'throw',
         signal,
       });
       return { ok: true, knowledgeBase, results, rerank };
@@ -420,7 +424,7 @@ export class RagSearchService {
 
   /**
    * 청크 임베딩에 쓴 것과 같은 (config, model) 로 검색어를 임베딩한다. 벡터 길이가 `dim` 과 다르면 null 이다.
-   * `run.signal` 이 있으면(`searchOne`) null 대신 사유를 던진다.
+   * `run.onSkip` 이 `'throw'` 면 null 대신 사유를 던진다.
    */
   private async embedQuery(
     run: SearchRun,
@@ -435,7 +439,7 @@ export class RagSearchService {
         workspaceId: run.workspaceId,
       });
     } catch (err) {
-      if (run.signal && err instanceof NotFoundException) {
+      if (run.onSkip === 'throw' && err instanceof NotFoundException) {
         throw new SearchSkippedError('embedding_unusable');
       }
       throw err;
@@ -454,7 +458,9 @@ export class RagSearchService {
       this.logger.warn(
         `Skipping ${target} model=${resolved.model} dim=${dim}: returned embedding has unexpected dimension ${queryEmbedding?.length}`,
       );
-      if (run.signal) throw new SearchSkippedError('dimension_mismatch');
+      if (run.onSkip === 'throw') {
+        throw new SearchSkippedError('dimension_mismatch');
+      }
       return null;
     }
     return queryEmbedding;
