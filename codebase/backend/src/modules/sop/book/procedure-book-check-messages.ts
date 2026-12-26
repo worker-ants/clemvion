@@ -305,6 +305,8 @@ export const PROCEDURE_BOOK_CHECK_MESSAGES = {
     "The operation belongs to a permission scope that needs separate approval: {{operation}}. If the connection doesn't have that approval, it fails at run time.",
   'binding-mcp-read-unverified':
     'A read contract is bound to an MCP tool: {{operation}}. There is no way to check that the tool only reads. A dry run uses a mock response instead of calling it.',
+  'binding-workflow-read-unverified':
+    'A read contract is bound to a workflow: {{operation}}. There is no way to check that the workflow only reads. A dry run uses a mock response instead of running it.',
 
   // ── 조건식 ──
   'condition-syntax:no-key':

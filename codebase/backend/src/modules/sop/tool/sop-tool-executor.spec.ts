@@ -19,6 +19,7 @@ import { CAFE24_CLAIM_CREATE_OPERATIONS } from './sop-tool-claim-state';
 import { sopToolFailure } from './sop-tool-codes';
 import type { SopToolContracts } from './sop-tool-contracts';
 import { SopToolExecutor } from './sop-tool-executor';
+import type { SopToolWorkflows } from './sop-tool-workflows';
 import { idempotencyKeyOf } from './sop-tool-keys';
 import type { SopToolLedger } from './sop-tool-ledger';
 import type { SopToolCall, SopToolResult } from './sop-tool.types';
@@ -96,6 +97,7 @@ function setup(tools: ProcedureBookTool[] = [lookupTool, returnTool]) {
     ledger as unknown as SopToolLedger,
     guides as unknown as SopGuideSearch,
     knowledge as unknown as SopKnowledgeSearch,
+    { check: jest.fn() } as unknown as SopToolWorkflows,
   );
   return {
     executor,
@@ -119,10 +121,13 @@ function call(overrides: Partial<SopToolCall> = {}): SopToolCall {
     connections: {
       http: { integrationId: 'int-1', fromExpression: false },
     },
+    workflows: {},
     knowledgeBase: null,
     dryRun: false,
     signal: new AbortController().signal,
     nodeExecutionId: 'ne-1',
+    executionId: 'e-1',
+    recursionDepth: 0,
     workflowId: 'wf-1',
     nodeId: 'n-1',
     ...overrides,
@@ -990,6 +995,7 @@ describe('SopToolExecutor — dry-run judgment by the exec layer', () => {
       base.ledger as unknown as SopToolLedger,
       base.guides as unknown as SopGuideSearch,
       base.knowledge as unknown as SopKnowledgeSearch,
+      { check: jest.fn() } as unknown as SopToolWorkflows,
     );
     return { ...base, executor };
   }

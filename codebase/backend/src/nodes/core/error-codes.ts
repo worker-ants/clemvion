@@ -53,10 +53,13 @@ export const ErrorCode = {
   //  - SOP_BOOK_NOT_FOUND: 절차집이 같은 워크스페이스에 없거나 지워졌다.
   //  - SOP_BOOK_NOT_APPROVED: 승인 버전이 하나도 없다.
   //  - SOP_CONNECTION_MISSING: 최신 승인 버전이 쓰는 서비스의 연결이 없거나 쓸 수 없다(`details.service` · `details.cause`).
+  //  - SOP_WORKFLOW_MISSING: 최신 승인 버전에 나오는 이름표에 고른 워크플로우가 없거나 이 워크스페이스에 없다(`details.workflow` ·
+  //    `details.cause`).
   //  - SOP_TURN_FAILED: runner 가 분류되지 않은 예외로 끝났다.
   SOP_BOOK_NOT_FOUND: 'SOP_BOOK_NOT_FOUND',
   SOP_BOOK_NOT_APPROVED: 'SOP_BOOK_NOT_APPROVED',
   SOP_CONNECTION_MISSING: 'SOP_CONNECTION_MISSING',
+  SOP_WORKFLOW_MISSING: 'SOP_WORKFLOW_MISSING',
   SOP_TURN_FAILED: 'SOP_TURN_FAILED',
   // Code execution
   CODE_EXECUTION_FAILED: 'CODE_EXECUTION_FAILED',

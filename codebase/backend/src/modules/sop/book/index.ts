@@ -67,6 +67,7 @@ export {
   type ProcedureBookEmbeddingMaps,
   type ProcedureBookEmbeddingTarget,
   procedureBookServices,
+  procedureBookWorkflowLabels,
 } from './procedure-book-approval-inputs';
 export {
   checkProcedureBook,
@@ -90,6 +91,7 @@ export type {
   BindingOperationService,
 } from './procedure-book-binding-operations';
 export { bindingOperationName } from './procedure-book-binding-operation-name';
+export { isWorkflowLabel, WORKFLOW_LABEL_MAX_LENGTH } from './workflow-label';
 export {
   PRINCIPAL_USER_ID_PARAM,
   SOP_PRINCIPAL_ROLES,

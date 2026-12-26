@@ -93,6 +93,15 @@ const BINDINGS: unknown = {
         },
       },
     },
+    {
+      id: 't.workflow',
+      type: 'create',
+      binding: {
+        service: 'workflow',
+        operation: '접수!',
+        params: { 'order id': '1' },
+      },
+    },
   ],
 };
 

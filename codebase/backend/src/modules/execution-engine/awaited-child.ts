@@ -29,30 +29,6 @@ const CALLER_ENDED_MESSAGE = 'The caller ended before this execution finished.';
 export const CALLER_LOST_MESSAGE =
   'The server that was waiting for this execution stopped.';
 
-/** `executeSync` 의 옵션. */
-export interface AwaitedChildOptions {
-  /** 부른 실행. 자식의 `parent_execution_id` 이고 기다리는 동안 이 실행의 상태를 본다. */
-  parentExecutionId: string;
-  /** 부른 쪽의 워크스페이스. 대상 워크플로우가 다른 워크스페이스에 있으면 부르지 않는다. */
-  parentWorkspaceId: string;
-  /** 부른 노드 실행. 부른 쪽이 기다리는 자식이라는 표시로 자식 행에 남긴다. */
-  callerNodeExecutionId: string;
-  /** 자식의 재귀 깊이. 부른 실행의 깊이에 1 을 더한 값이다. */
-  recursionDepth: number;
-  /** 부른 쪽의 신호. 시한은 중단 이유의 이름(`TimeoutError`)으로 알아본다. */
-  signal?: AbortSignal;
-}
-
-/** `executeSync` 의 결과. 자식을 만든 뒤에는 예외를 던지지 않고 늘 이 값으로 알린다. */
-export interface AwaitedChildResult {
-  executionId: string;
-  status: ExecutionStatus;
-  /** 최종 출력. `completed` 가 아니면 뜻이 없다. */
-  output: unknown;
-  /** 자식 행의 `error.code`. */
-  errorCode?: string;
-}
-
 /** 부른 쪽이 그만 기다리는 까닭. */
 export type CallerStop =
   | {

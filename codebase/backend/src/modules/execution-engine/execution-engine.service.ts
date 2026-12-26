@@ -59,10 +59,9 @@ import {
   rethrowSubWorkflowTimeout,
 } from './sub-workflow-timeout';
 import {
-  type AwaitedChildOptions,
-  type AwaitedChildResult,
   AwaitedChildRun,
   awaitedChildAbortOf,
+  type CallerStop,
   rethrowAwaitedChildAbort,
   watchCaller,
 } from './awaited-child';
@@ -229,6 +228,8 @@ import {
   wrapBareAsNodeHandlerOutput,
 } from './handler-output.adapter';
 import {
+  type AwaitedChildOptions,
+  type AwaitedChildResult,
   WorkflowExecutor,
   SubWorkflowOptions,
   InlineExecutionOptions,
@@ -4982,8 +4983,9 @@ export class ExecutionEngineService
           }`,
         ),
     });
+    let stop: CallerStop | undefined;
     try {
-      const stop = await Promise.race([
+      stop = await Promise.race([
         finished.then(() => undefined),
         caller.stopped,
       ]);
@@ -5005,13 +5007,22 @@ export class ExecutionEngineService
     }
     const row = await this.readEndedRow(executionId);
     if (!row) {
-      return { executionId, status: ExecutionStatus.FAILED, output: null };
+      return {
+        executionId,
+        status: ExecutionStatus.FAILED,
+        output: null,
+        callerStopped: stop !== undefined,
+      };
     }
     const errorCode = row.error?.code;
     return {
       executionId,
       status: row.status,
       output: row.outputData ?? null,
+      callerStopped:
+        stop?.kind === 'shutdown'
+          ? row.status !== ExecutionStatus.COMPLETED
+          : await child.closedByCaller(),
       ...(typeof errorCode === 'string' ? { errorCode } : {}),
     };
   }

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { sopAgentGraphWarningRules } from '@workflow/graph-warning-rules';
 import { isUuidShaped } from '../../../common/utils/uuid';
+import { isWorkflowLabel } from '../../../modules/sop/book/workflow-label';
 import {
   SOP_CONNECTION_SERVICES,
   type SopConnectionService,
@@ -27,6 +28,10 @@ export const SOP_AGENT_CONNECTION_KEYS = SOP_CONNECTION_SERVICES;
 /** 화면 번역의 키라 원문 그대로 적는다(`backend-labels.test.ts`). 목록과 같은지는 `sop-agent.schema.spec.ts` 가 본다. */
 const UNKNOWN_CONNECTION_KEY =
   'Unknown connection key. Use http, cafe24, makeshop, email, webhook or mcp.';
+
+/** 화면 번역의 키라 원문 그대로 적는다. 길이가 상수와 같은지는 `sop-agent.schema.spec.ts` 가 본다. */
+const BAD_WORKFLOW_LABEL =
+  'Not a workflow label. Use 1 to 40 letters, digits, spaces, _ or -, starting and ending with a letter or digit.';
 
 /** 표현식을 평가하는 필드. 나머지 필드는 리터럴만 받는다(REQ-SOPNODE-008). */
 const EXPRESSION_FIELDS: ReadonlySet<string> = new Set(['model', 'replyModel']);
@@ -79,6 +84,16 @@ export const sopAgentNodeConfigSchema = z
       .nullish()
       .meta({ ui: { label: 'Procedure Book', widget: 'text', hidden: true } }),
     connections: z.object(CONNECTION_FIELDS).strict().nullish(),
+    /**
+     * 절차집이 정한 이름표마다 고른 워크플로우. 저장할 때는 모양만 보고 있는지 · 부를 수 있는지는 그래프 경고와 실행할 때
+     * 본다(CLE-NODE-SOP-WF 「검증」).
+     */
+    workflows: z
+      .record(
+        z.string().refine(isWorkflowLabel, { message: BAD_WORKFLOW_LABEL }),
+        optionalId({}),
+      )
+      .nullish(),
     /** 안내 문서를 찾을 지식 저장소. 저장할 때는 모양만 보고 있는지는 그래프 경고와 실행기가 본다(CLE-NODE-SOP-KB 「검증」). */
     knowledgeBaseId: optionalId({
       ui: { label: 'Knowledge Base', widget: 'text', order: 8 },
@@ -186,21 +201,33 @@ function fieldPath(path: ReadonlyArray<PropertyKey>): string {
   return ['config', ...path.map(String)].join('.');
 }
 
-/** 표현식을 받지 않는 문자열 필드의 경로와 값. 객체가 아닌 `connections` 는 zod 가 따로 짚는다. */
+/** 칸마다 ID 하나를 고르는 필드와 그 칸의 키. `workflows` 의 키는 절차집이 정하므로 설정에 적힌 것을 모두 본다. */
+const ID_MAP_FIELDS: Readonly<
+  Record<'connections' | 'workflows', (value: object) => readonly string[]>
+> = {
+  connections: () => SOP_AGENT_CONNECTION_KEYS,
+  workflows: (value) => Object.keys(value),
+};
+
+/** 표현식을 받지 않는 문자열 필드의 경로와 값. 객체가 아닌 `connections` · `workflows` 는 zod 가 따로 짚는다. */
 function literalOnlyStrings(
   config: Record<string, unknown>,
 ): Array<[string, unknown]> {
   const entries: Array<[string, unknown]> = Object.keys(
     sopAgentNodeConfigSchema.shape,
   )
-    .filter((key) => key !== 'connections' && !EXPRESSION_FIELDS.has(key))
+    .filter(
+      (key) =>
+        !Object.hasOwn(ID_MAP_FIELDS, key) && !EXPRESSION_FIELDS.has(key),
+    )
     .map((key) => [`config.${key}`, config[key]]);
-  const connections = config.connections;
-  if (typeof connections === 'object' && connections !== null) {
-    for (const key of SOP_AGENT_CONNECTION_KEYS) {
+  for (const [field, keysOf] of Object.entries(ID_MAP_FIELDS)) {
+    const value = config[field];
+    if (typeof value !== 'object' || value === null) continue;
+    for (const key of keysOf(value)) {
       entries.push([
-        `config.connections.${key}`,
-        (connections as Record<string, unknown>)[key],
+        `config.${field}.${key}`,
+        (value as Record<string, unknown>)[key],
       ]);
     }
   }
@@ -208,7 +235,7 @@ function literalOnlyStrings(
 }
 
 /**
- * 설정의 모양 문제를 모두 모은다(CLE-NODE-SOP-CONFIG 「저장 검증」). 노드 스키마(zod)가 타입 · 범위 · `connections` 의 키를
+ * 설정의 모양 문제를 모두 모은다(CLE-NODE-SOP-CONFIG 「저장 검증」). 노드 스키마(zod)가 타입 · 범위 · `connections` 와 `workflows` 의 키를
  * 보고, 이 함수가 표현식이 모델 ID 두 필드에만 있는지 본다. 저장 서비스는 이 결과로 400 `VALIDATION_ERROR` 를 내고 핸들러의
  * `validateConfig` 는 메시지만 쓴다. 필수 필드가 비어 있는 것은 여기서 보지 않는다(노드 경고가 맡는다).
  */
@@ -235,6 +262,13 @@ export function collectSopAgentConfigIssues(
             message: UNKNOWN_CONNECTION_KEY,
           });
         }
+        continue;
+      }
+      if (issue.code === 'invalid_key') {
+        issues.push({
+          field: fieldPath(issue.path),
+          message: BAD_WORKFLOW_LABEL,
+        });
         continue;
       }
       issues.push({ field: fieldPath(issue.path), message: issue.message });

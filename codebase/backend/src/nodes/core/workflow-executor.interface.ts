@@ -1,3 +1,4 @@
+import type { ExecutionStatus } from '../../modules/executions/entities/execution.entity.js';
 import { ExecutionContext } from './node-handler.interface.js';
 
 export interface SubWorkflowOptions {
@@ -60,6 +61,36 @@ export interface InlineExecutionOptions {
   timeoutMs?: number;
 }
 
+/** {@link WorkflowExecutor.executeSync} 의 옵션. */
+export interface AwaitedChildOptions {
+  /** 부른 실행. 자식의 `parent_execution_id` 이고 기다리는 동안 이 실행의 상태를 본다. */
+  parentExecutionId: string;
+  /** 부른 쪽의 워크스페이스. 대상 워크플로우가 다른 워크스페이스에 있으면 부르지 않는다. */
+  parentWorkspaceId: string;
+  /** 부른 노드 실행. 부른 쪽이 기다리는 자식이라는 표시로 자식 행에 남긴다. */
+  callerNodeExecutionId: string;
+  /** 자식의 재귀 깊이. 부른 실행의 깊이에 1 을 더한 값이다. */
+  recursionDepth: number;
+  /** 부른 쪽의 신호. 시한은 중단 이유의 이름(`TimeoutError`)으로 알아본다. */
+  signal?: AbortSignal;
+}
+
+/** {@link WorkflowExecutor.executeSync} 의 결과. */
+export interface AwaitedChildResult {
+  executionId: string;
+  status: ExecutionStatus;
+  /** 최종 출력. `completed` 가 아니면 뜻이 없다. */
+  output: unknown;
+  /** 자식 행의 `error.code`. */
+  errorCode?: string;
+  /**
+   * 부른 쪽이 그만 기다려 끊은 자식인가. 시한 · 부른 실행의 끝 · 사용자 취소 · 안전 종료가 여기 든다. 사용자가 부른 실행을
+   * 취소하면 자식의 `error` 가 비어 `errorCode` 만으로는 스스로 취소된 자식과 가를 수 없다. 끊기 전에 자식이 먼저 끝났으면
+   * 거짓이다.
+   */
+  callerStopped: boolean;
+}
+
 export interface WorkflowExecutor {
   /**
    * Execute a sub-workflow inline within the parent execution.
@@ -81,6 +112,18 @@ export interface WorkflowExecutor {
     input: unknown,
     options?: SubWorkflowOptions,
   ): Promise<string>;
+
+  /**
+   * 별도 자식 실행을 만들고 끝날 때까지 기다린다. 부르는 곳은 SOP 도구의 워크플로우 바인딩이다.
+   *
+   * 예외를 던졌으면 자식을 만들지 않은 것이다. 만든 뒤에는 던지지 않고 결과로 알린다. 부른 쪽의 신호가 끊기면 자식도
+   * 끊는다([결과를 기다리는 자식 실행](CLE-EXEC-AWAIT)).
+   */
+  executeSync(
+    workflowId: string,
+    input: unknown,
+    options: AwaitedChildOptions,
+  ): Promise<AwaitedChildResult>;
 }
 
 /**

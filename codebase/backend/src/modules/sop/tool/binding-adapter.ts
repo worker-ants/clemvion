@@ -13,7 +13,7 @@ import {
 /**
  * 서비스별 바인딩 해석의 모양. 실행기는 이 인터페이스만 보고 서비스마다 다른 규칙은 어댑터가 맡는다.
  * 어댑터는 `http-binding.ts`(HTTP) · `operation-binding.ts`(Cafe24 · MakeShop) · `email-binding.ts` · `webhook-binding.ts` ·
- * `mcp-binding.ts` 에 있고 `binding-adapters.ts` 가 묶는다.
+ * `mcp-binding.ts` · `workflow-binding.ts` 에 있고 `binding-adapters.ts` 가 묶는다.
  */
 
 export interface BindingTargetOptions {
@@ -45,6 +45,20 @@ export type BindingBodyRead = (
   droppedContent?: Record<string, number>;
 };
 
+/**
+ * 워크플로우 바인딩을 푼 요청. 실행 층의 요청(`OpTarget`)이 아니다. 실행기가 이름표를 노드가 고른 워크플로우로 바꾸고 값을 그
+ * 워크플로우의 파라미터에 맞춘 뒤 부른다.
+ */
+export interface WorkflowBindingRequest {
+  service: 'workflow';
+  /** 이름표. */
+  label: string;
+  /** 바인딩에 적은 파라미터 이름 전부. 값이 없어 빠진 선택 입력도 든다. */
+  names: string[];
+  /** 값 식을 푼 파라미터. */
+  params: Record<string, unknown>;
+}
+
 /** 바인딩 하나를 푼 것. */
 export interface ResolvedBinding {
   /** 호출 기록과 결과의 operation 값. */
@@ -69,8 +83,8 @@ export interface ResolvedBinding {
   buildTarget(
     ctx: ValueExpressionContext,
     options: BindingTargetOptions,
-  ): OpTarget;
-  /** 실행 층이 돌려준 응답에서 응답 경로의 뿌리를 읽는다. */
+  ): OpTarget | WorkflowBindingRequest;
+  /** 실행 층이 돌려준 응답이나 자식 실행의 최종 출력에서 응답 경로의 뿌리를 읽는다. */
   readBody(raw: unknown): BindingBodyRead;
 }
 

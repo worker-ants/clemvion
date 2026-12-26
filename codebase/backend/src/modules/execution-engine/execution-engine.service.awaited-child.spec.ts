@@ -33,11 +33,8 @@ import {
   registerHandler,
 } from './__test-utils__/engine-spec-helpers';
 import { graphEdge, graphNode } from './__test-utils__/graph-fixtures';
-import {
-  type AwaitedChildOptions,
-  CALLER_POLL_INTERVAL_MS,
-  awaitedChildAbortOf,
-} from './awaited-child';
+import type { AwaitedChildOptions } from '../../nodes/core/workflow-executor.interface';
+import { CALLER_POLL_INTERVAL_MS, awaitedChildAbortOf } from './awaited-child';
 import type { ExecutionEngineService } from './execution-engine.service';
 import { ServerAbortReason } from './server-abort';
 import {
@@ -269,6 +266,7 @@ describe('executeSync — 결과를 기다리는 자식 실행', () => {
         executionId: CHILD,
         status: ExecutionStatus.COMPLETED,
         output: { ok: true, memberId: 'm1' },
+        callerStopped: false,
       });
       expect(rows.get(CHILD)).toMatchObject({
         status: ExecutionStatus.COMPLETED,
@@ -346,6 +344,7 @@ describe('executeSync — 결과를 기다리는 자식 실행', () => {
         executionId: CHILD,
         status: ExecutionStatus.FAILED,
         output: null,
+        callerStopped: false,
       });
     });
   });
@@ -480,6 +479,7 @@ describe('executeSync — 결과를 기다리는 자식 실행', () => {
           executionId: CHILD,
           status: ExecutionStatus.CANCELLED,
           output: null,
+          callerStopped: true,
           ...(code ? { errorCode: code } : {}),
         });
         const error = rows.get(CHILD)?.error;
@@ -567,6 +567,7 @@ describe('executeSync — 결과를 기다리는 자식 실행', () => {
       await expect(run({ signal: caller.signal })).resolves.toMatchObject({
         status: ExecutionStatus.COMPLETED,
         output: { ok: true, memberId: 'm1' },
+        callerStopped: false,
       });
       await flushPromises();
       expect(executionEvents(ExecutionEventType.EXECUTION_CANCELLED)).toEqual(
@@ -650,6 +651,7 @@ describe('executeSync — 결과를 기다리는 자식 실행', () => {
       await expect(pending).resolves.toMatchObject({
         status: ExecutionStatus.FAILED,
         errorCode: 'SERVER_INTERRUPTED',
+        callerStopped: true,
       });
       expect(executionEvents(ExecutionEventType.EXECUTION_CANCELLED)).toEqual(
         [],
@@ -747,6 +749,7 @@ describe('executeSync — 결과를 기다리는 자식 실행', () => {
       expect(result).toMatchObject({
         status: ExecutionStatus.FAILED,
         errorCode: EngineErrorCode.CALLED_EXECUTION_INPUT_WAIT,
+        callerStopped: false,
       });
       expect(rows.get(CHILD)?.error).toEqual({
         code: EngineErrorCode.CALLED_EXECUTION_INPUT_WAIT,

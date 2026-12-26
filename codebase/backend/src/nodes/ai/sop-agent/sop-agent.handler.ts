@@ -21,6 +21,7 @@ import {
   type SopTurnResult,
 } from '../../../modules/sop/runner';
 import { sopServerLimits } from '../../../modules/sop/sop-limits.config';
+import type { SopWorkflowRunner } from '../../../modules/sop/tool/sop-workflow-runner.port';
 import { SopTraceCollector } from '../../../modules/sop/trace';
 import type { LlmCallRecord } from '../../../shared/llm-tracing/llm-call-record';
 import { isDryRun } from '../../core/dry-run.util';
@@ -129,7 +130,7 @@ const PORT_OUTCOMES: Readonly<
 /**
  * SOP 에이전트 노드 핸들러([SOP 에이전트 노드 — 실행](CLE-NODE-SOP-EXEC), [출력과 절차 추적](CLE-NODE-SOP-OUTPUT)).
  *
- * - 첫 진입: 절차집 · 승인 버전 · 연결을 확인하고 LLM 을 부르지 않은 채 `ai_conversation` 대기에 들어간다. 확인이
+ * - 첫 진입: 절차집 · 승인 버전 · 연결 · 워크플로우를 확인하고 LLM 을 부르지 않은 채 `ai_conversation` 대기에 들어간다. 확인이
  *   실패하면 대기에 들어가지 않고 `error` 포트로 나간다. 이어받기를 켰고 앞 노드가 넘긴 고객 메시지가 있으면 대기 출력에
  *   첫 턴의 입력을 함께 돌려주고 엔진이 대기하지 않고 그 턴을 돌린다(CLE-NODE-SOP-CARRY 「첫 턴」).
  * - 재개 턴: 체크포인트의 runner 상태로 `runTurn` 을 한 번 부르고 턴 결과를 대기나 포트로 옮긴다. 실패는 던져서
@@ -139,8 +140,8 @@ const PORT_OUTCOMES: Readonly<
  * 재개 턴의 runner 이벤트와 포트로 나갈 때의 `node_end` 는 저장 행으로 바꿔 반환의 내부 필드에 싣는다. 엔진이
  * 체크포인트나 마지막 노드 출력과 같은 트랜잭션에 넣는다(`sop-agent-trace.ts`).
  *
- * principal · identity 와 `out_of_scope` 포트의 연결 여부는 엔진이 넘긴 값만 쓴다. 첫 진입은 노드 핸들러 맥락의 같은 이름 필드, 재개는 엔진이 재개 상태에
- * 다시 넣은 값이다. 셋 다 메모리에만 있고 체크포인트에 넣지 않는다. 권한 판단은 principal 로만 하고 identity 는 runner 가
+ * principal · identity 와 재귀 깊이, `out_of_scope` 포트의 연결 여부는 엔진이 넘긴 값만 쓴다. 첫 진입은 노드 핸들러 맥락의 같은 이름 필드, 재개는 엔진이 재개 상태에
+ * 다시 넣은 값이다. 모두 메모리에만 있고 체크포인트에 넣지 않는다. 권한 판단은 principal 로만 하고 identity 는 runner 가
  * `turn_start` 추적에 싣는 데만 쓴다(CLE-NODE-SOP-EXEC 「턴 맥락」).
  */
 export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> {
@@ -150,6 +151,8 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
   constructor(
     private readonly runtime?: SopNodeRuntimePort,
     private readonly conversationThreadService?: ConversationThreadService,
+    /** 워크플로우 바인딩의 자식 실행을 만드는 함수. 노드 등록이 엔진의 실행 함수로 만들어 넣는다. */
+    private readonly workflowRunner?: SopWorkflowRunner,
   ) {}
 
   validate(config: Record<string, unknown>): ValidationResult {
@@ -175,6 +178,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       workspaceId,
       procedureBookId: settings.procedureBookId,
       connections: settings.connections,
+      workflows: settings.workflows,
     });
     if (!check.ok) {
       const error = checkFailureError(check.failure);
@@ -236,6 +240,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
         principal: principal ?? null,
         identity: identity ?? null,
         outOfScopePortConnected: outOfScopePortConnected === true,
+        recursionDepth: context.recursionDepth,
         conversationThreadRef: context.conversationThread,
         ...(firstTurnInput ? { [FIRST_TURN_INPUT_FIELD]: firstTurnInput } : {}),
       },
@@ -299,6 +304,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       workspaceId,
       procedureBookId: settings.procedureBookId,
       connections: settings.connections,
+      workflows: settings.workflows,
     });
     if (!check.ok) throw checkFailureError(check.failure);
 
@@ -345,6 +351,8 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
             ? { outOfScopeAllowed: true }
             : {}),
           connections: check.connections,
+          workflows: check.workflows,
+          recursionDepth: recursionDepthOf(state),
           knowledgeBase: settings.knowledgeBaseId
             ? {
                 id: settings.knowledgeBaseId,
@@ -377,6 +385,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
             llmCalls[event.callIndex] = event.record;
           }
         },
+        workflowRunner: this.workflowRunner,
       });
     } catch (err) {
       // 노드 취소는 실패로 바꾸지 않고 엔진에 AbortError 로 넘긴다(시간 한도와 취소 「취소 신호」).
@@ -833,6 +842,11 @@ interface SopFailedTurn {
   startedAt: number;
 }
 
+/** 이 실행의 재귀 깊이. 최상위 실행은 0 이고 엔진 맥락의 기본값과 같다. */
+function recursionDepthOf(state: Record<string, unknown>): number {
+  return typeof state.recursionDepth === 'number' ? state.recursionDepth : 0;
+}
+
 /** 첫 진입 · 재개 턴 확인 실패를 에러로 옮긴다. 모두 재시도할 수 없다. */
 function checkFailureError(failure: SopNodeCheckFailure): SopNodeError {
   switch (failure.code) {
@@ -851,6 +865,12 @@ function checkFailureError(failure: SopNodeCheckFailure): SopNodeError {
         ErrorCode.SOP_CONNECTION_MISSING,
         `Connection for ${failure.service} is missing or unusable (${failure.cause}).`,
         { service: failure.service, cause: failure.cause },
+      );
+    case 'SOP_WORKFLOW_MISSING':
+      return new SopNodeError(
+        ErrorCode.SOP_WORKFLOW_MISSING,
+        `Workflow for "${failure.workflow}" is missing or unusable (${failure.cause}).`,
+        { workflow: failure.workflow, cause: failure.cause },
       );
   }
 }

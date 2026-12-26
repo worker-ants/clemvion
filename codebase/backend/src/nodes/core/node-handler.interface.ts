@@ -328,7 +328,8 @@ export interface ParallelBranchContext extends ExecutionContext {
 /**
  * SOP 에이전트 노드 전용 맥락([실행 컨텍스트](CLE-EXEC-CONTEXT) 규칙 3). 엔진이 `sop_agent` 노드를 실행할 때만 채운다.
  * 이 필드들은 다른 노드 핸들러에는 보이지 않는다. 재개 체크포인트에 넣지 않고 재개할 때마다 엔진이 다시 만든다. 고객 식별은
- * 실행 입력에서, 연결 여부는 그래프에서 읽는다([SOP 에이전트 노드 「턴 맥락」](CLE-NODE-SOP-EXEC#턴-맥락)).
+ * 실행 입력에서, 연결 여부는 그래프에서 읽는다([SOP 에이전트 노드 「턴 맥락」](CLE-NODE-SOP-EXEC#턴-맥락)). 공통 필드인
+ * `recursionDepth` 도 재개 상태에 다시 넣는다. 도구로 부른 워크플로우의 깊이를 이 값에서 센다.
  */
 export interface SopAgentExecutionContext extends ExecutionContext {
   /** 실행 입력의 최상위 `identity` 를 서버가 검증한 결과(`verifiedPrincipalOf`). 검증된 고객이 없으면 `null` 이다. */

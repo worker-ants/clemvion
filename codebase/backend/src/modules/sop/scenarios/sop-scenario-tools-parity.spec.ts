@@ -17,6 +17,7 @@ import { SopGuideSearch } from '../tool/sop-guide-search';
 import { SopKnowledgeSearch } from '../tool/sop-knowledge-search';
 import type { SopToolContracts } from '../tool/sop-tool-contracts';
 import { SopToolExecutor } from '../tool/sop-tool-executor';
+import type { SopToolWorkflows } from '../tool/sop-tool-workflows';
 import type { SopToolLedger } from '../tool/sop-tool-ledger';
 import type { SopScenarioToolValue } from './sop-scenario-definition';
 import { SopScenarioTools } from './sop-scenario-tools';
@@ -239,10 +240,13 @@ function callOf(row: Row[1]): SopToolCall {
     args: {},
     principal: member,
     connections: { http: { integrationId: 'int-1', fromExpression: false } },
+    workflows: {},
     knowledgeBase: { id: 'kb-1', threshold: 0.7 },
     dryRun: false,
     signal: new AbortController().signal,
     nodeExecutionId: 'ne',
+    executionId: 'e',
+    recursionDepth: 0,
     workflowId: 'wf',
     nodeId: 'n',
     ...row,
@@ -295,6 +299,7 @@ function executor(): SopToolExecutor {
     } as unknown as SopToolLedger,
     search,
     knowledge,
+    { check: jest.fn() } as unknown as SopToolWorkflows,
   );
 }
 

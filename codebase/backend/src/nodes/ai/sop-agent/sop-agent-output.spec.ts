@@ -47,6 +47,37 @@ describe('buildConfigEcho', () => {
   });
 });
 
+// 근거: [출력과 절차 추적 「설정 에코」](CLE-NODE-SOP-OUTPUT)
+describe('buildConfigEcho 의 workflows', () => {
+  it('고른 값을 저장한 모양 그대로 에코한다', () => {
+    const workflows = { '교환 접수': 'wf-1', '옛 이름표': null };
+    expect(buildConfigEcho({ workflows }).workflows).toEqual(workflows);
+  });
+
+  it('설정하지 않았어도 키를 싣는다', () => {
+    const echo = buildConfigEcho({});
+    expect(Object.keys(echo)).toContain('workflows');
+    expect(echo.workflows).toBeUndefined();
+  });
+});
+
+describe('readSettings 의 workflows', () => {
+  it('문자열 값만 남긴다', () => {
+    expect(
+      readSettings({
+        workflows: { '교환 접수': 'wf-1', '고르지 않음': null, 숫자: 3 },
+      }).workflows,
+    ).toEqual({ '교환 접수': 'wf-1' });
+  });
+
+  it.each([undefined, null, 'x', 3, ['wf-1']])(
+    '객체가 아닌 %p 는 빈 맵이다',
+    (workflows) => {
+      expect(readSettings({ workflows }).workflows).toEqual({});
+    },
+  );
+});
+
 describe('buildResult 의 내부용 값', () => {
   // 내부용 값의 타입에는 `value` 가 없다. 상태에 저장된 모양대로 적으려고 타입을 붙이지 않은 변수로 둔다.
   const storedCode = {

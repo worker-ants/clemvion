@@ -483,6 +483,7 @@ export class SopTurnRuntime {
           }
         : null,
       connections: this.ctx.connections,
+      workflows: this.ctx.workflows,
       knowledgeBase: this.ctx.knowledgeBase,
       dryRun: this.ctx.dryRun,
       signal,
@@ -498,6 +499,8 @@ export class SopTurnRuntime {
         : {}),
       ...(options.targetKey ? { targetKey: options.targetKey } : {}),
       nodeExecutionId: this.ctx.nodeExecutionId,
+      executionId: this.ctx.executionId,
+      recursionDepth: this.ctx.recursionDepth,
       workflowId: this.ctx.workflowId,
       nodeId: this.ctx.nodeId,
     });

@@ -1,4 +1,5 @@
 import {
+  classifyChildExecution,
   classifyOpFailure,
   ledgerStateForFailure,
   type ClassifiableFailure,
@@ -379,5 +380,54 @@ describe('ledgerStateForFailure', () => {
     expect(
       ledgerStateForFailure(sopToolFailure('SOP_TOOL_BINDING_INVALID'), false),
     ).toBe('not_executed');
+  });
+});
+
+describe('classifyChildExecution', () => {
+  const plainRead = { write: false, ownerPath: false };
+  const checkedRead = { write: false, ownerPath: true };
+  const writing = { write: true, ownerPath: false };
+
+  it.each([
+    // [자식의 끝, 읽기, owner.path 가 있는 읽기]
+    [
+      { errorCode: 'HTTP_5XX', callerStopped: false },
+      'SOP_TOOL_UNAVAILABLE',
+      'SOP_TOOL_NOT_FOUND',
+    ],
+    [{ callerStopped: false }, 'SOP_TOOL_UNAVAILABLE', 'SOP_TOOL_NOT_FOUND'],
+    [
+      { errorCode: 'CALLER_WAIT_TIMEOUT', callerStopped: true },
+      'SOP_TOOL_TIMEOUT',
+      'SOP_TOOL_TIMEOUT',
+    ],
+    [
+      { errorCode: 'CALLED_EXECUTION_INPUT_WAIT', callerStopped: false },
+      'SOP_TOOL_WORKFLOW_NOT_CALLABLE',
+      'SOP_TOOL_WORKFLOW_NOT_CALLABLE',
+    ],
+    [
+      { errorCode: 'CALLER_ENDED', callerStopped: true },
+      'SOP_TOOL_UNAVAILABLE',
+      'SOP_TOOL_UNAVAILABLE',
+    ],
+    // 부른 실행을 사용자가 취소하면 자식에 에러가 없다. 그래도 대상이 없는 것으로 바꾸지 않는다.
+    [{ callerStopped: true }, 'SOP_TOOL_UNAVAILABLE', 'SOP_TOOL_UNAVAILABLE'],
+  ] as const)('%o', (end, plain, checked) => {
+    const sourceCode =
+      'errorCode' in end ? end.errorCode : 'SUB_WORKFLOW_FAILED';
+    expect(classifyChildExecution(end, plainRead)).toEqual(
+      sopToolFailure(plain, { sourceCode }),
+    );
+    expect(classifyChildExecution(end, checkedRead)).toEqual(
+      checked === 'SOP_TOOL_NOT_FOUND'
+        ? sopToolFailure(checked)
+        : sopToolFailure(checked, { sourceCode }),
+    );
+    const failure = classifyChildExecution(end, writing);
+    expect(failure).toEqual(
+      sopToolFailure('SOP_TOOL_UNKNOWN_OUTCOME', { sourceCode }),
+    );
+    expect(ledgerStateForFailure(failure, false)).toBe('unknown');
   });
 });

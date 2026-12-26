@@ -20,6 +20,8 @@ export const DEFAULT_TOOL_TIMEOUT_SEC = 30;
 export interface SopNodeSettings {
   procedureBookId: string | null;
   connections: Partial<Record<SopConnectionService, string>>;
+  /** 절차집이 정한 이름표마다 고른 워크플로우 ID. 고르지 않은 이름표는 없다. */
+  workflows: Record<string, string>;
   /** 안내 문서를 찾을 지식 저장소 */
   knowledgeBaseId: string | null;
   /** 지식 저장소 검색의 점수 하한 */
@@ -55,6 +57,7 @@ export function readSettings(config: Record<string, unknown>): SopNodeSettings {
   return {
     procedureBookId: stringOf(config.procedureBookId),
     connections,
+    workflows: workflowsOf(config.workflows),
     knowledgeBaseId: stringOf(config.knowledgeBaseId),
     ragThreshold: ratioOf(config.ragThreshold, DEFAULT_RAG_THRESHOLD),
     llmConfigId: stringOf(config.llmConfigId),
@@ -70,6 +73,16 @@ export function readSettings(config: Record<string, unknown>): SopNodeSettings {
     outOfScopePort: config.outOfScopePort === true,
     carryOverMessage: config.carryOverMessage === true,
   };
+}
+
+function workflowsOf(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([label, raw]) => {
+      const id = stringOf(raw);
+      return id ? [[label, id]] : [];
+    }),
+  );
 }
 
 export function workspaceIdOf(context: ExecutionContext): string {

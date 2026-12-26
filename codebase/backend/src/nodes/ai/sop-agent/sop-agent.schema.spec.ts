@@ -1,3 +1,4 @@
+import { WORKFLOW_LABEL_MAX_LENGTH } from '../../../modules/sop/book/workflow-label';
 import { GRAPH_WARNING_RULES_BY_TYPE } from '@workflow/graph-warning-rules';
 import { renderSummaryTemplate } from '@workflow/node-summary';
 import { resolveEffectiveOutputPorts } from '../../../modules/workflow-assistant/tools/resolve-dynamic-ports';
@@ -268,6 +269,77 @@ describe('SOP 에이전트 설정 스키마 (CLE-NODE-SOP-CONFIG 「설정 필�
       expect(issues[0].message).toMatch(/expression/i);
     },
   );
+
+  // 근거: [SOP 에이전트 노드 — 워크플로우 「검증」](CLE-NODE-SOP-WF)
+  describe('workflows (REQ-SOPNODE-052)', () => {
+    const WORKFLOW_ID = '55555555-5555-4555-8555-555555555555';
+    const fieldsOf = (workflows: unknown) =>
+      collectSopAgentConfigIssues({ workflows }).map((i) => i.field);
+
+    it.each([
+      ['적지 않음', undefined],
+      ['null', null],
+      ['빈 객체', {}],
+      ['UUID', { '배송지 변경 가능 확인': WORKFLOW_ID }],
+      ['고르지 않은 이름표', { '교환 접수': null }],
+      ['비운 이름표', { '교환 접수': '' }],
+      ['물려받은 속성과 같은 이름표', { constructor: WORKFLOW_ID }],
+    ])('받는다: %s', (_, workflows) => {
+      expect(fieldsOf(workflows)).toEqual([]);
+    });
+
+    it('적지 않으면 기본값도 채우지 않는다', () => {
+      expect(sopAgentNodeConfigSchema.parse({})).not.toHaveProperty(
+        'workflows',
+      );
+    });
+
+    it('이름표 형식이 아닌 키는 그 키를 짚어 거부한다', () => {
+      const issues = collectSopAgentConfigIssues({
+        workflows: { '교환 접수': WORKFLOW_ID, ' 접수': WORKFLOW_ID },
+      });
+      expect(issues).toEqual([
+        {
+          field: 'config.workflows. 접수',
+          message:
+            'Not a workflow label. Use 1 to 40 letters, digits, spaces, _ or -, starting and ending with a letter or digit.',
+        },
+      ]);
+    });
+
+    it('안내 문구의 길이가 이름표 한도와 같다', () => {
+      const [issue] = collectSopAgentConfigIssues({
+        workflows: { ['가'.repeat(WORKFLOW_LABEL_MAX_LENGTH + 1)]: null },
+      });
+      expect(issue.message).toContain(`1 to ${WORKFLOW_LABEL_MAX_LENGTH} `);
+    });
+
+    it.each([['not-a-uuid'], [123], [{ id: WORKFLOW_ID }]])(
+      '값이 %p 면 그 이름표를 짚어 거부한다',
+      (value) => {
+        expect(fieldsOf({ '교환 접수': value })).toEqual([
+          'config.workflows.교환 접수',
+        ]);
+      },
+    );
+
+    it.each([['x'], [[]], [[WORKFLOW_ID]], [3]])(
+      '객체가 아닌 %p 는 거부한다',
+      (workflows) => {
+        expect(fieldsOf(workflows)).toEqual(['config.workflows']);
+      },
+    );
+
+    it('표현식은 받지 않는다 (REQ-SOPNODE-008)', () => {
+      const issues = collectSopAgentConfigIssues({
+        workflows: { '교환 접수': '{{ $vars.workflowId }}' },
+      });
+      expect(issues.map((i) => i.field)).toEqual([
+        'config.workflows.교환 접수',
+      ]);
+      expect(issues[0].message).toMatch(/expression/i);
+    });
+  });
 
   it('모델 ID 두 필드는 표현식을 받는다 (REQ-SOPNODE-008)', () => {
     expect(

@@ -369,9 +369,12 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
     );
 
     runtime = {
-      check: jest
-        .fn()
-        .mockResolvedValue({ ok: true, connections: {}, version: 1 }),
+      check: jest.fn().mockResolvedValue({
+        ok: true,
+        connections: {},
+        workflows: {},
+        version: 1,
+      }),
       runTurn: jest.fn(),
     };
     answers();
@@ -530,7 +533,12 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
       // 첫 진입 확인이 끝난 뒤 취소가 들어온다. 노드 경계 검사는 이미 지났다.
       runtime.check.mockImplementation(() => {
         cancelled = true;
-        return Promise.resolve({ ok: true, connections: {}, version: 1 });
+        return Promise.resolve({
+          ok: true,
+          connections: {},
+          workflows: {},
+          version: 1,
+        });
       });
 
       await run();

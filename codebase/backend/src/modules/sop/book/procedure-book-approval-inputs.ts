@@ -1,3 +1,4 @@
+import type { SopConnectionService } from '../sop-connections';
 import type {
   CompiledConcept,
   CompiledProcedure,
@@ -89,15 +90,34 @@ export function collectEmbeddingTargets(
   ];
 }
 
-/** 바인딩이 쓰는 서비스 유형. 중복 없이 이름순이다. 승인 버전의 `services` 컬럼 값이다. */
+/**
+ * 바인딩이 쓰는 연결의 서비스 유형. 중복 없이 이름순이다. 승인 버전의 `services` 컬럼 값이다. 워크플로우 바인딩은 통합 연결을 쓰지 않아
+ * 넣지 않는다.
+ */
 export function procedureBookServices(
   definition: Pick<ProcedureBookDefinition, 'tools'>,
-): ProcedureBookBinding['service'][] {
-  const services = new Set<ProcedureBookBinding['service']>();
-  for (const tool of definition.tools) {
-    if (tool.binding) services.add(tool.binding.service);
+): SopConnectionService[] {
+  const services = new Set<SopConnectionService>();
+  for (const { binding } of definition.tools) {
+    if (binding && binding.service !== 'workflow') {
+      services.add(binding.service);
+    }
   }
   return [...services].sort();
+}
+
+/**
+ * 워크플로우 바인딩의 이름표. 절차집에 나오는 순서이고 같은 이름표는 한 번만 싣는다. 노드의 턴 시작 확인 · 그래프 경고와 절차집
+ * 응답의 `workflowLabels` 가 함께 쓴다(NERV `CLE-NODE-SOP-WF`).
+ */
+export function procedureBookWorkflowLabels(
+  bindings: Iterable<ProcedureBookBinding | null | undefined>,
+): string[] {
+  const labels = new Set<string>();
+  for (const binding of bindings) {
+    if (binding?.service === 'workflow') labels.add(binding.operation);
+  }
+  return [...labels];
 }
 
 /**
