@@ -2,19 +2,19 @@
 id: "CLE-WF-EDGE"
 title: "연결선"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-EDGE-001", "REQ-EDGE-002", "REQ-EDGE-003", "REQ-EDGE-004", "REQ-EDGE-005", "REQ-EDGE-006", "REQ-EDGE-007", "REQ-EDGE-008", "REQ-EDGE-009", "REQ-EDGE-010", "REQ-EDGE-011", "REQ-EDGE-012", "REQ-EDGE-013", "REQ-EDGE-014", "REQ-EDGE-015", "REQ-EDGE-016", "REQ-EDGE-017", "REQ-EDGE-018", "REQ-EDGE-019", "REQ-EDGE-020", "REQ-EDGE-021", "REQ-EDGE-022", "REQ-EDGE-023", "REQ-EDGE-024", "REQ-EDGE-025", "REQ-EDGE-026", "REQ-EDGE-027", "REQ-EDGE-028", "REQ-EDGE-029", "REQ-EDGE-030", "REQ-EDGE-031", "REQ-EDGE-032", "REQ-EDGE-033", "REQ-EDGE-034", "REQ-EDGE-035", "REQ-EDGE-036", "REQ-EDGE-037", "REQ-EDGE-038", "REQ-EDGE-039"]
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "fec10a36ea7a490514a370dd0e1200b442885322781f0bf14842780661bc9b57"
-read_as: "approved_fallback"
-task: "CLE-T-3WDHJT"
+content_hash: "172796e60cd029aba48b7273918e80238ae39ac9874f7f6e90f5acb00b766e74"
+read_as: "approved"
+task: null
 source_paths: ["spec/3-workflow-editor/2-edge.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "8db360eab21ab55f60ce699bfb63d9ca200ac2a6b56433c0c3710e3171fa1fc3"
-etag: "sha256-661e2ea476fe05ebd7d9232f6772c26f9141ddd34385d3d54a1515755f9ab59a"
+mirror_sha256: "b00db632c999963d5027ef064dc1dd467fa172c0878ce274e86f072729a0a604"
+etag: "sha256-095a788f82943582be0f9afc1c9434caf88a6291d7bcbf352452476949ef1fc7"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/3-workflow-editor/2-edge.md`, `spec/3-workflow-editor/_product-overview.md` (§3.3 ED-EG-01~06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -52,7 +52,7 @@ etag: "sha256-661e2ea476fe05ebd7d9232f6772c26f9141ddd34385d3d54a1515755f9ab59a"
 - REQ-EDGE-018 IF 출력 포트끼리나 입력 포트끼리 이으려 하면 THE SYSTEM SHALL 금지 커서를 보이고 연결선을 만들지 않는다.
 - REQ-EDGE-019 IF 같은 출발 노드·출발 포트·도착 노드·도착 포트의 연결선이 이미 있으면 THE SYSTEM SHALL "already connected" 토스트를 보이고 연결선을 만들지 않는다.
 - REQ-EDGE-020 WHEN 사용자가 순환을 만드는 연결선을 그리면 THE SYSTEM SHALL 연결선 생성을 막지 않는다.
-- REQ-EDGE-021 IF 되돌아가는 연결선의 출발 노드가 분기 노드가 아니면 THE SYSTEM SHALL 그 노드에 `graph:unescapable-cycle` 경고(`warning`, 노란 배지)를 붙인다.
+- REQ-EDGE-021 IF 순환 안에 출구가 있는 노드가 하나도 없으면 THE SYSTEM SHALL 그 순환의 진입 노드로 되돌아가는 연결선의 출발 노드에 `graph:unescapable-cycle` 경고(`warning`, 노란 배지)를 붙인다. 출구와 진입 노드의 뜻은 [순환은 경고만 하고 막지 않는다](#순환은-경고만-하고-막지-않는다) 가 정한다.
 - REQ-EDGE-022 WHILE 연결선을 그리는 동안 THE SYSTEM SHALL 출발 포트 종류에 따라 데이터는 초록, 에러는 빨강, 시스템은 파랑, 컨테이너 본문 진입은 보라로 칠한다.
 - REQ-EDGE-023 WHILE 실행 중에 출발 노드가 완료되고 도착 노드가 실행 중인 동안 THE SYSTEM SHALL 연결선을 흐르는 점선 애니메이션으로 그린다.
 - REQ-EDGE-024 WHEN 출발 노드와 도착 노드가 모두 완료되면 THE SYSTEM SHALL 연결선을 잠깐 초록으로 바꿨다가 원래 색으로 돌린다.
@@ -120,11 +120,22 @@ flowchart LR
 
 캔버스는 순환을 만드는 연결선을 **막지 않는다**. 실행 엔진이 분기 노드(Switch, If/Else 등)의 포트 경로 선택을 통한 되돌아가는 연결선 순환(재시도·폴링 루프)을 정식으로 지원하기 때문이다([실행 엔진 개요와 그래프 순회](../CLE-EXEC/CLE-EXEC-ENGINE.md)). 대신 **탈출할 수 없다고 판정되는 위험한 순환만 경고 배지**로 드러낸다.
 
-- 그래프 전체를 DFS 로 한 번 돌아 되돌아가는 연결선(back-edge)을 찾는다.
-- 되돌아가는 연결선의 **출발 노드가 분기 노드가 아니면**(조건이나 케이스로 출력 포트를 고르지 못하는 통과형 노드) 그 순환은 정적으로 탈출할 수 없다고 보고 그 노드에 탈출 불가 순환 경고(`graph:unescapable-cycle`, 심각도 `warning`, 노란 배지)를 붙인다. 출발 노드가 분기 노드면 탈출할 수 있다고 보고 경고하지 않는다.
+순환에 든 노드의 결과에 따라 실행이 순환 밖으로 나가거나 거기서 끝날 수 있으면 그 노드에 **출구**가 있다고 본다. 출구가 있는 노드가 하나라도 있으면 그 순환에는 경고하지 않는다. 하나도 없으면 탈출 불가 순환 경고(`graph:unescapable-cycle`, 심각도 `warning`, 노란 배지)를 붙인다. 경고 문구는 정상 경로로 빠져나갈 길이 없다고 알린다.
+
+| 순환에 든 노드 | 출구가 있는 경우 |
+| --- | --- |
+| 분기 노드. If/Else, Switch, 텍스트 분류기, AI 에이전트, 정보 추출기, SOP 에이전트, 포트 버튼이 있는 표시 노드(템플릿 · 표 · 차트 · 캐러셀) | 정상 결과 포트 가운데 순환 안으로 가는 연결선이 없는 포트가 있다. 연결선이 아예 없는 포트도 출구다. 그 포트가 선택되면 실행이 거기서 끝난다. 한 포트의 연결선이 순환 안과 밖으로 함께 나가면 출구가 아니다 |
+| `error` 포트에 연결선이 있는 노드. 처음부터 `error` 포트가 있는 노드와 에러 처리 정책을 「에러 포트로 라우팅」으로 고른 노드가 모두 해당한다 | `error` 포트의 연결선이 모두 순환 밖으로 간다. 또는 정상 결과 포트에 순환 안으로 가는 연결선이 없다(실패했을 때만 되돌아가는 재시도 순환) |
+| 그 밖의 노드. 통과형 노드, Filter, Parallel 등 | 없다. 나가는 연결선이 함께 열리므로 하나라도 순환 안으로 가면 계속 돈다 |
+
+- **비어 있는 `error` 포트는 출구가 아니다.** `error` 포트가 비어 있고 정상 결과는 모두 순환 안으로 가면 노드가 실패해야만 순환이 끝난다. 이런 순환은 탈출 불가로 본다. 단일 턴 AI 에이전트의 `out` 이 템플릿을 거쳐 그 AI 에이전트로 되돌아오는 순환이 그 예다.
+- 정상 결과 포트는 `error` 를 뺀 출력 포트다. 노드 유형과 설정으로 구한다. SOP 에이전트의 `out_of_scope` 는 켜고 연결했을 때만 센다. 연결하지 않으면 끈 것과 같기 때문이다([근거](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#연결하지-않은-out_of_scope-포트는-끈-것으로-본다)). 설정 모양이 달라 포트를 구할 수 없는 분기 노드와 규칙 패키지가 모르는 유형의 노드에는 출구가 있다고 본다.
+- 순환이 겹치면 순환마다 따로 판정한다. 서로 오갈 수 있는 노드 묶음에서 출구가 있는 노드를 빼고 남은 노드로 묶음을 다시 구한다. 더 뺄 노드가 없을 때까지 되풀이하고 그래도 남은 묶음이 탈출 불가 순환이다. 그래서 바깥 순환의 분기 노드가 안쪽 통과형 순환의 경고를 가리지 않는다.
+- 경고는 **순환의 진입 노드**로 되돌아가는 연결선의 출발 노드에 붙인다. 순환 밖에서 연결선이 들어오는 노드가 순환의 진입 노드다. 그런 노드가 여럿이면 그 가운데, 없으면 순환 전체에서 노드 ID 순으로 가장 앞선 노드를 쓴다. 경고를 붙인 노드를 빼고 같은 판정을 되풀이하므로 탈출 불가 순환마다 경고가 하나 이상 붙는다.
+- 노드와 연결선을 어떤 순서로 넘겨도 결과가 같다.
 - **예외(순환으로 보지 않음)**: 컨테이너 반복 구조의 연결선. 컨테이너에서 자식으로 들어가는 연결선(`sourceHandle === 'body'`)과 자식에서 조상 컨테이너의 `emit` 포트로 모으는 연결선(`targetHandle === 'emit'`)은 노드 안의 반복이지 그래프 순환이 아니므로 검사에서 뺀다. 되돌아가는 방향의 기준은 백엔드 `shadow-workflow.ts` 의 `CONTAINER_LOOPBACK_PORTS = {'emit'}` 이다.
 
-구현: 그래프 수준 규칙 `evaluateGraphCycleWarnings`(`@workflow/graph-warning-rules` 의 `rules/cycle.ts`)가 위 판정을 한다. 프론트엔드 캔버스는 `editor-store.ts` 의 `evaluateGraphWarningsLocal` 에서 노드 유형별 규칙 결과와 합쳐 배지로 보여 준다. 백엔드는 `GET /workflows/:id/graph-warnings` 응답(`workflows.service.ts` 의 `getGraphWarnings`)에 같은 결과를 넣어 두 쪽이 일치한다. 심각도가 `warning` 이라 저장을 막지 않는다. 분기 노드 판정은 실행 시 `_selectedPort` 를 정적으로 근사한 것(규칙 파일의 `BRANCH_NODE_TYPES` 집합)이다. 권고 경고라 근사가 조금 틀려도 치명적이지 않다. 규칙 등록과 심각도 정책은 [그래프 경고 규칙](CLE-WF-WARN.md) 에 있다.
+구현: 그래프 수준 규칙 `evaluateGraphCycleWarnings`(`@workflow/graph-warning-rules` 의 `rules/cycle.ts`)가 위 판정을 한다. 프론트엔드 캔버스는 `editor-store.ts` 의 `evaluateGraphWarningsLocal` 에서 노드 유형별 규칙 결과와 합쳐 배지로 보여 준다. 백엔드는 `GET /workflows/:id/graph-warnings` 응답(`workflows.service.ts` 의 `getGraphWarnings`)에 같은 결과를 넣어 두 쪽이 일치한다. 심각도가 `warning` 이라 저장을 막지 않는다. 출구 판정은 실행 시 `_selectedPort` 를 정적으로 근사한 것이다. 조건식이 늘 같은 포트를 고르는지는 보지 않는다. 노드 유형별 분류와 정상 결과 포트는 규칙 패키지가 정의한다. 백엔드 테스트가 등록된 노드 유형이 모두 분류됐는지 보고 노드 스키마의 출력 포트와 대조한다. 규칙 등록과 심각도 정책은 [그래프 경고 규칙](CLE-WF-WARN.md) 에 있다.
 
 
 ## 컨테이너 연결선 규칙
@@ -200,9 +211,22 @@ AI 에이전트 노드 옆 도구 영역(Tool Area)에 노드를 놓아 도구�
 
 결정일: 2026-07-07
 
-처음에는 "연결선을 만들 때 DAG 인지 검사하고 순환이면 막는다" 를 계획했지만 구현하지 않은 상태였다. 그 사이 실행 엔진이 **분기 노드(Switch, If/Else 등)의 포트 경로 선택을 통한 되돌아가는 순환**(재시도·폴링 루프)을 정식 지원하게 됐다. 그러자 "모든 순환 차단" 은 정당한 워크플로우를 막게 되어 더는 맞지 않았다. 그래서 **에디터(사람이 그리는 캔버스)는 경고만 하고 막지 않기로** 확정했다. 순환 생성은 허용하고 **분기 노드로 탈출할 수 없는 순환**(통과형 노드에서 되돌아가는 연결선)만 `graph:unescapable-cycle` 경고 배지로 드러낸다.
+처음에는 "연결선을 만들 때 DAG 인지 검사하고 순환이면 막는다" 를 계획했지만 구현하지 않은 상태였다. 그 사이 실행 엔진이 **분기 노드(Switch, If/Else 등)의 포트 경로 선택을 통한 되돌아가는 순환**(재시도·폴링 루프)을 정식 지원하게 됐다. 그러자 "모든 순환 차단" 은 정당한 워크플로우를 막게 되어 더는 맞지 않았다. 그래서 **에디터(사람이 그리는 캔버스)는 경고만 하고 막지 않기로** 확정했다. 순환 생성은 허용하고 **분기 노드로 탈출할 수 없는 순환**만 `graph:unescapable-cycle` 경고 배지로 드러낸다. 탈출할 수 있는지 판정하는 기준은 2026-12-26 에 [바꿨다](#r-3-되돌아가는-연결선의-출발-노드-대신-순환의-출구를-본다).
 
 반면 백엔드 `shadow-workflow.ts`(AI 어시스턴트의 LLM 도구)는 **여전히 순환을 에러로 막는다**. **표면마다 요구가 다르기 때문**이다. 사람은 분기 노드로 탈출하는 순환을 일부러 그릴 수 있어야 한다(그래서 경고). LLM 이 자동으로 만드는 도구 호출 순서는 결정적인 DAG 로 검사하고 순서를 정해야 안전하다(그래서 차단). 두 판정 모두 **컨테이너 반복의 되돌아오는 연결선(`targetHandle === 'emit'`)을 예외**로 두고 기준(`CONTAINER_LOOPBACK_PORTS = {'emit'}`)을 공유한다.
 
+### R-3. 되돌아가는 연결선의 출발 노드 대신 순환의 출구를 본다
+
+결정일: 2026-12-26
+
+처음에는 DFS 로 되돌아가는 연결선을 찾아 그 출발 노드가 분기 노드가 아니면 경고했다. 이 기준에는 문제가 둘 있었다.
+
+- 분기 노드가 순환 가운데 있으면 빠져나갈 수 있는데도 경고했다. 유저 가이드가 권하는 구성(SOP 에이전트의 `out_of_scope` → AI 에이전트 → 템플릿 → SOP 에이전트)이 그랬다.
+- 어느 연결선이 되돌아가는 연결선인지는 DFS 를 시작한 노드에 따라 달라진다. 같은 순환이라도 노드 순서에 따라 경고가 붙기도 하고 안 붙기도 했다.
+
+그래서 순환에 든 노드에 출구가 있는지로 판정한다. 노드 순서에 기대던 판정을 없앴으므로 전에 경고가 없던 그래프에 새로 붙는 경우가 있다. 분기 노드의 정상 결과 포트가 모두 순환 안으로 이어진 그래프다. 통과형 노드가 하나라도 든 순환이라면 노드 순서에 따라 전에도 붙던 경고다. 저장과 실행은 막지 않는다.
+
+- 기각: 비어 있는 `error` 포트도 출구로 보는 안. AI 에이전트 · HTTP Request · 텍스트 분류기는 `error` 포트를 비워 두는 일이 많아 정상 결과로는 끝나지 않는 순환의 경고까지 사라진다.
+- 기각: 분기 노드가 든 순환은 모두 빠져나갈 수 있다고 보는 안. 새 경고는 생기지 않지만 If/Else 의 두 포트가 모두 되돌아오는 순환을 놓친다.
 
 연결선 분할의 범위 결정은 [하위 문서](CLE-WF-EDGE-UI.md#rationale) 에 있다.
