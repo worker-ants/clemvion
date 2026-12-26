@@ -1362,6 +1362,48 @@ describe('RagSearchService', () => {
         expect(mockLlmService.embed).toHaveBeenCalledTimes(3);
       });
 
+      it.each([
+        ['없으면 1초 넘게 기다린다', undefined, 999, 1_300],
+        ['더 길면 그 시간을 지킨다', '20', 19_999, 20_000],
+        ['60초를 넘으면 60초만 기다린다', '3600', 59_999, 60_000],
+      ])(
+        '`Retry-After` 가 %s',
+        async (_label, retryAfter, notYet, retriedBy) => {
+          mockLlmService.embed
+            .mockRejectedValueOnce(
+              Object.assign(rateLimited(), {
+                headers: new Headers(
+                  retryAfter ? { 'retry-after': retryAfter } : {},
+                ),
+              }),
+            )
+            .mockResolvedValue([vector()]);
+
+          const pending = service.searchOne(request());
+          await jest.advanceTimersByTimeAsync(notYet);
+          expect(mockLlmService.embed).toHaveBeenCalledTimes(1);
+          await jest.advanceTimersByTimeAsync(retriedBy - notYet);
+
+          expect(mockLlmService.embed).toHaveBeenCalledTimes(2);
+          expect(await pending).toMatchObject({ ok: true });
+        },
+      );
+
+      it('부르는 동안 끊기고 429 를 받으면 더 부르지 않고 바로 중단 이유를 던진다', async () => {
+        const controller = new AbortController();
+        const reason = new Error('cancelled');
+        mockLlmService.embed.mockImplementation(() => {
+          controller.abort(reason);
+          return Promise.reject(rateLimited());
+        });
+
+        await expect(
+          service.searchOne(request({ signal: controller.signal })),
+        ).rejects.toBe(reason);
+        expect(mockLlmService.embed).toHaveBeenCalledTimes(1);
+        expect(jest.getTimerCount()).toBe(0);
+      });
+
       it('429 를 기다리는 동안 끊기면 더 부르지 않는다', async () => {
         const controller = new AbortController();
         const reason = new Error('cancelled');
@@ -1372,9 +1414,9 @@ describe('RagSearchService', () => {
         ).rejects.toBe(reason);
         await jest.advanceTimersByTimeAsync(10);
         controller.abort(reason);
-        await jest.runAllTimersAsync();
 
         await settled;
+        expect(jest.getTimerCount()).toBe(0);
         expect(mockLlmService.embed).toHaveBeenCalledTimes(1);
         expect(mockLlmService.embed.mock.calls[0][3]).toEqual(oneAttempt);
       });

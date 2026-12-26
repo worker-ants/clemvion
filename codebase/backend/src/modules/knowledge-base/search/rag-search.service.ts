@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { errorMessage } from '../../../common/utils/error-message';
 import { isUuidShaped } from '../../../common/utils/uuid';
+import { extractRetryAfterMs } from '../../../shared/utils/retry-after';
 import { isLlmRateLimit, LlmService } from '../../llm/llm.service';
 import { sanitizeLlmErrorMessage } from '../../llm/utils/sanitize-error.util';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
@@ -38,6 +39,8 @@ const NULL_KEY = 'null';
 /** 중단 신호가 있는 검색에서 429 를 받은 검색어 임베딩을 다시 부르는 횟수와 첫 대기 시간. */
 const QUERY_EMBED_RATE_LIMIT_RETRIES = 2;
 const QUERY_EMBED_RETRY_BASE_DELAY_MS = 1000;
+/** 제공자가 `Retry-After` 로 더 긴 시간을 알려도 이보다 오래 기다리지 않는다. LLM 서비스의 상한과 같다. */
+const QUERY_EMBED_RETRY_MAX_DELAY_MS = 60_000;
 
 /**
  * KB 검색 불가 사유 (embedding_dimension NULL). tool_result `reason` 으로 그대로
@@ -467,39 +470,25 @@ export class RagSearchService {
 
   /**
    * 검색어 임베딩을 요청한다. 중단 신호가 있으면 LLM 서비스의 429 재시도를 끄고 여기서 다시 불러,
-   * 신호가 끊긴 뒤에는 새 요청을 보내지 않는다. 이미 보낸 요청은 끊지 않는다.
+   * 신호가 끊긴 뒤에는 새 요청을 보내지 않는다. 이미 보낸 요청은 끊지 않는다. 다시 부르기 전에는 LLM 서비스처럼
+   * 지수 백오프와 제공자가 `Retry-After` 로 알린 시간 가운데 긴 쪽을 기다린다.
    */
   private requestQueryEmbedding(
     run: SearchRun,
     { config, model }: { config: ModelConfig; model: string },
   ): Promise<number[][]> {
     const { signal, query } = run;
-    if (!signal) {
-      return this.llmService.embed(
-        config,
-        [query],
-        model,
-        undefined /* opts */,
-        'query',
-      );
-    }
-    return retryWithBackoff(
-      async () => {
-        signal.throwIfAborted();
-        return this.llmService.embed(
-          config,
-          [query],
-          model,
-          { disableInnerRetry: true },
-          'query',
-        );
-      },
-      {
-        maxRetries: QUERY_EMBED_RATE_LIMIT_RETRIES,
-        baseDelayMs: QUERY_EMBED_RETRY_BASE_DELAY_MS,
-        isRetryable: (err) => !signal.aborted && isLlmRateLimit(err.message),
-      },
-    );
+    const embed = (opts?: { disableInnerRetry: true }) =>
+      this.llmService.embed(config, [query], model, opts, 'query');
+    if (!signal) return embed();
+    return retryWithBackoff(() => embed({ disableInnerRetry: true }), {
+      signal,
+      maxRetries: QUERY_EMBED_RATE_LIMIT_RETRIES,
+      baseDelayMs: QUERY_EMBED_RETRY_BASE_DELAY_MS,
+      minDelayMs: (err) =>
+        Math.min(extractRetryAfterMs(err) ?? 0, QUERY_EMBED_RETRY_MAX_DELAY_MS),
+      isRetryable: (err) => isLlmRateLimit(err.message),
+    });
   }
 
   // 단일 KB cross_encoder/cross_encoder_llm 리랭크 경로:

@@ -1,7 +1,8 @@
 /**
  * SOP 도구 실행기의 입력과 결과. 정본은 NERV `CLE-SOP-TOOL-IFACE` 「호출 인터페이스」다.
  *
- * runner(SOP 턴 처리)가 이 타입으로 실행기를 부른다. 연결 서비스 유형 · 연결 · principal 의 정본은 `../sop-connections` 다.
+ * runner(SOP 턴 처리)가 이 타입으로 실행기를 부른다. 연결 서비스 유형 · 연결 · principal · 지식 저장소 선택의 정본은
+ * `../sop-connections` 다.
  */
 import type {
   SopConnections,
