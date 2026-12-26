@@ -45,4 +45,10 @@ export class NotificationSettingsDto {
       '일일 요약 메일 (opt-in — 기본 false). 매일 09:00(Asia/Seoul)에 지난 24시간의 실패 알림을 한 통으로 보낸다',
   })
   dailyDigestEmail: boolean;
+
+  @ApiProperty({
+    description:
+      '고객 요청 승인 이메일 수신 (opt-in, 기본 false). 인앱 알림은 이 키와 관계없이 늘 보낸다',
+  })
+  sopApprovalRequestedEmail: boolean;
 }

@@ -21,6 +21,7 @@ import { NOTIFICATION_SECRET_ROTATOR_QUEUE } from '../triggers/notification-secr
 import { CHAT_CHANNEL_TOKEN_ROTATOR_QUEUE } from '../triggers/chat-channel-token-rotator.service';
 import { ALERTS_EVALUATOR_QUEUE } from '../alerts/alerts-evaluator.service';
 import { NOTIFICATION_DIGEST_QUEUE } from '../notifications/jobs/notification-digest.constants';
+import { SOP_APPROVAL_RECONCILE_QUEUE } from '../sop/approval/sop-approval-reconcile.queue';
 import {
   SOP_AUTHORING_RUN_CONCURRENCY,
   SOP_AUTHORING_RUN_QUEUE,
@@ -105,6 +106,7 @@ export const MONITORED_QUEUES: readonly MonitoredQueue[] = [
     concurrency: 1,
   },
   { name: WEBCHAT_IDLE_REAPER_QUEUE, group: 'system', concurrency: 1 },
+  { name: SOP_APPROVAL_RECONCILE_QUEUE, group: 'system', concurrency: 1 },
   { name: CHAT_CHANNEL_TOKEN_ROTATOR_QUEUE, group: 'system', concurrency: 1 },
   { name: INTEGRATION_EXPIRY_QUEUE, group: 'system', concurrency: 1 },
   { name: ALERTS_EVALUATOR_QUEUE, group: 'system', concurrency: 1 },

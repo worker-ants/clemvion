@@ -35,7 +35,9 @@ import {
   isAdminOrAbove,
   NOT_A_MEMBER,
   ROLE_REQUIRED,
+  WORKSPACE_ROLE_LEVEL,
   type WorkspaceRoleName,
+  workspaceRoleLevel,
 } from '../../common/constants/workspace-roles';
 
 /**
@@ -154,6 +156,21 @@ export class WorkspacesService {
       ],
     });
     return admins.map((m) => m.userId);
+  }
+
+  /** 워크스페이스에서 역할이 `role` 이상인 멤버의 사용자 ID. 서열은 `@Roles()` 판정과 같은 표를 쓴다. */
+  async findUserIdsWithRoleAtLeast(
+    workspaceId: string,
+    role: WorkspaceRoleName,
+  ): Promise<string[]> {
+    const roles = Object.keys(WORKSPACE_ROLE_LEVEL).filter(
+      (candidate) => workspaceRoleLevel(candidate) >= workspaceRoleLevel(role),
+    );
+    const members = await this.memberRepository.find({
+      where: { workspaceId, role: In(roles) },
+      select: { userId: true },
+    });
+    return members.map((member) => member.userId);
   }
 
   /**

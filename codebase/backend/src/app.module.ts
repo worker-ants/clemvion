@@ -57,6 +57,7 @@ import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { AuthConfigsModule } from './modules/auth-configs/auth-configs.module';
 import { WorkflowTestDatasetsModule } from './modules/workflow-test-datasets/workflow-test-datasets.module';
 import { ProcedureBooksModule } from './modules/sop/procedure-books/procedure-books.module';
+import { SopApprovalModule } from './modules/sop/approval/sop-approval.module';
 import { SopAuthoringModule } from './modules/sop/authoring/sop-authoring.module';
 import { SopInboxModule } from './modules/sop/inbox/sop-inbox.module';
 import { SopScenariosModule } from './modules/sop/scenarios/sop-scenarios.module';
@@ -168,6 +169,7 @@ export { ROOT_ENTITIES } from './database/root-entities';
     AuthConfigsModule,
     WorkflowTestDatasetsModule,
     ProcedureBooksModule,
+    SopApprovalModule,
     SopAuthoringModule,
     SopInboxModule,
     SopScenariosModule,

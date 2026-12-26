@@ -36,6 +36,12 @@ const DECISION_CODES: Record<SopCardDecision, 'c' | 'x'> = {
   cancel: 'x',
 };
 
+/** 채널에 버튼이 있는 결정. 버튼을 다는 순서다. */
+const CHANNEL_DECISIONS: readonly SopCardDecision[] = ['confirm', 'cancel'];
+
+/** 카드의 `allowedDecisions` 에 올 수 있는 값. 채널은 수정을 받지 않지만 모르는 값과 구분한다. */
+const KNOWN_DECISIONS: readonly string[] = ['confirm', 'modify', 'cancel'];
+
 /** 카드 값 한 줄. */
 export interface SopCardValue {
   label: string;
@@ -54,6 +60,8 @@ export interface SopCard {
   /** null 이면 `sopNoSummary` 를 보인다. */
   summary: string | null;
   values: SopCardValue[];
+  /** 이 카드에 달 버튼. 승인을 기다리는 카드는 `cancel` 하나다. 대기 출력에 없으면 확정 · 취소다. */
+  allowedDecisions: SopCardDecision[];
 }
 
 /** 선택지 후보 하나. */
@@ -129,6 +137,17 @@ function parseValue(raw: unknown): SopCardValue | null {
   };
 }
 
+/**
+ * 카드가 받는 응답 가운데 채널에 버튼이 있는 것만 고른다. 모르는 값은 버린다. 아는 값이 하나도 남지 않으면 필드가 없는
+ * 카드로 본다. 버튼이 하나도 없는 카드에는 고객이 답할 수 없기 때문이다. 받지 않는 응답은 노드가 다시 거른다.
+ */
+function parseAllowedDecisions(raw: unknown): SopCardDecision[] {
+  if (!Array.isArray(raw) || !KNOWN_DECISIONS.some((d) => raw.includes(d))) {
+    return [...CHANNEL_DECISIONS];
+  }
+  return CHANNEL_DECISIONS.filter((d) => raw.includes(d));
+}
+
 function parseCard(raw: unknown): SopCard | null {
   if (!isRecord(raw)) return null;
   const { caseId, actionId, version } = raw;
@@ -149,6 +168,7 @@ function parseCard(raw: unknown): SopCard | null {
     values: Array.isArray(raw.values)
       ? raw.values.map(parseValue).filter((v): v is SopCardValue => v !== null)
       : [],
+    allowedDecisions: parseAllowedDecisions(raw.allowedDecisions),
   };
 }
 
@@ -348,7 +368,8 @@ export function formatSopValue(value: unknown): string {
 /**
  * 카드 문구. 머리(절차 이름, 승인 수준이면 `sopApprovalNotice`) · 요약(없으면 `sopNoSummary`) · 값(한 줄에
  * `label: value`, 표시 문구를 덧붙인다) 순서로 빈 줄을 사이에 둔다. 응답 문장은 `ai_message` 로 이미 나가서
- * 싣지 않는다(R-CCA-6). 반환값은 escape 한 문구다.
+ * 싣지 않는다(R-CCA-6). 확정을 받지 않는 카드는 이미 승인을 요청한 카드라 `sopApprovalNotice` 를 붙이지 않는다.
+ * 반환값은 escape 한 문구다.
  */
 export function composeSopCardText(
   card: SopCard,
@@ -357,7 +378,9 @@ export function composeSopCardText(
 ): string {
   const head: string[] = [];
   if (card.procedureName !== '') head.push(escape(card.procedureName));
-  if (card.level === 'approve') head.push(escape(texts.sopApprovalNotice));
+  if (card.level === 'approve' && card.allowedDecisions.includes('confirm')) {
+    head.push(escape(texts.sopApprovalNotice));
+  }
   const values = card.values.map((v) => {
     let line = `${escape(v.label)}: ${escape(formatSopValue(v.value))}`;
     if (v.aiGenerated) line += ` ${escape(texts.sopAiGeneratedMark)}`;
@@ -411,49 +434,47 @@ function attachButtonsToLast(
   ];
 }
 
+/** 결정마다 버튼에 쓰는 문구와 모양. */
+const DECISION_BUTTONS: Record<
+  SopCardDecision,
+  { labelKey: SopTextKey; style: ChannelButton['style'] }
+> = {
+  confirm: { labelKey: 'sopConfirmLabel', style: 'primary' },
+  cancel: { labelKey: 'sopCancelLabel', style: 'none' },
+};
+
 function renderCard(
   card: SopCard,
   texts: SopTexts,
   opts: SopRenderOptions,
 ): ChannelMessage[] {
   const text = composeSopCardText(card, texts, opts.escape);
-  const ids = {
-    caseId: card.caseId,
-    actionId: card.actionId,
-    version: card.version,
-  };
-  const confirmData = carriableSopCallbackData(
-    { kind: 'card', decision: 'confirm', ...ids },
-    opts.callbackLimit,
-  );
-  const cancelData = carriableSopCallbackData(
-    { kind: 'card', decision: 'cancel', ...ids },
-    opts.callbackLimit,
-  );
-  if (confirmData === null || cancelData === null) {
+  const buttons: ChannelButton[] = [];
+  for (const decision of card.allowedDecisions) {
+    const id = carriableSopCallbackData(
+      {
+        kind: 'card',
+        decision,
+        caseId: card.caseId,
+        actionId: card.actionId,
+        version: card.version,
+      },
+      opts.callbackLimit,
+    );
+    if (id === null) continue;
+    const { labelKey, style } = DECISION_BUTTONS[decision];
+    buttons.push({
+      id,
+      label: truncateSopButtonLabel(texts[labelKey], opts.buttonLabelLimit),
+      type: 'callback',
+      style,
+    });
+  }
+  // 결정만 다른 콜백 데이터는 길이가 같아서 버튼은 모두 실리거나 하나도 실리지 않는다.
+  if (buttons.length === 0) {
     // 버튼을 달 수 없을 때: 같은 문구 끝에 확정할 수 없다는 안내를 붙인다. 고객의 텍스트 답은 확정이 아니다.
     return opts.chunk(`${text}\n\n${opts.escape(texts.sopConfirmUnavailable)}`);
   }
-  const buttons: ChannelButton[] = [
-    {
-      id: confirmData,
-      label: truncateSopButtonLabel(
-        texts.sopConfirmLabel,
-        opts.buttonLabelLimit,
-      ),
-      type: 'callback',
-      style: 'primary',
-    },
-    {
-      id: cancelData,
-      label: truncateSopButtonLabel(
-        texts.sopCancelLabel,
-        opts.buttonLabelLimit,
-      ),
-      type: 'callback',
-      style: 'none',
-    },
-  ];
   return attachButtonsToLast(opts.chunk(text), buttons);
 }
 

@@ -134,6 +134,17 @@ const SCOPED_FKS: readonly ScopedFk[] = [
     addedAfterV134: true,
   },
   {
+    child: 'sop_approval_request',
+    column: 'procedure_book_id',
+    parent: 'procedure_book',
+    scope: 'workspace_id',
+    name: 'fk_sop_approval_request_procedure_book_id',
+    onDelete: 'CASCADE',
+    row: 'approvalRequest',
+    target: 'procedureBook',
+    addedAfterV134: true,
+  },
+  {
     child: 'workflow',
     column: 'folder_id',
     parent: 'folder',
@@ -322,11 +333,13 @@ function ids(suffix: 'a' | 'b') {
     sopAlertRule: id('c8100000'),
     procedureBook: id('ce000000'),
     execution: id('cf000000'),
+    nodeExecution: id('cf100000'),
     // 추적 이벤트 번호다. FK 가 없어 이벤트 행 없이도 넣을 수 있다
     inboxItem: suffix === 'a' ? '9000000000001' : '9000000000002',
     scenario: id('ce100000'),
     scenarioRun: id('ce200000'),
     authoringRun: id('ce300000'),
+    approvalRequest: id('ce400000'),
     session: id('c9000000'),
     knowledgeBase: id('ca000000'),
     dataset: id('cb000000'),
@@ -475,6 +488,21 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
       await db.query(
         `INSERT INTO edge (id, workflow_id, source_node_id, target_node_id) VALUES ($1, $2, $3, $4), ($5, $2, $4, $6)`,
         [w.edge, w.workflow, w.container, w.node, w.edge2, w.tool],
+      );
+      await db.query(
+        `INSERT INTO node_execution (id, execution_id, node_id, status, started_at) VALUES ($1, $2, $3, 'completed', now())`,
+        [w.nodeExecution, w.execution, w.node],
+      );
+      await db.query(
+        `INSERT INTO sop_approval_request (id, execution_id, node_execution_id, procedure_book_id, workspace_id, book_version, node_id, case_id, action_id, action, approver_role, dry_run, status, expires_at)
+         VALUES ($1, $2, $3, $4, $5, 1, 'node', 'case', 'action', '{}', 'editor', false, 'closed', now())`,
+        [
+          w.approvalRequest,
+          w.execution,
+          w.nodeExecution,
+          w.procedureBook,
+          w.workspace,
+        ],
       );
     }
   }
@@ -707,7 +735,7 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
         'sop_authoring_run',
         B.authoringRun,
       );
-      // B 의 처리 기록은 위에서 워크플로우를 지울 때 실행과 함께 지워졌다. 절차집만의 연쇄는 A 에서 본다
+      // B 의 처리 기록과 승인 요청은 위에서 워크플로우를 지울 때 실행과 함께 지워졌다. 절차집만의 연쇄는 A 에서 본다
       await db.query('DELETE FROM procedure_book WHERE id = $1', [
         A.procedureBook,
       ]);
@@ -715,6 +743,10 @@ describe('워크스페이스 · 워크플로우 범위 참조의 복합 FK (e2e)
         'sop_inbox_item',
         A.inboxItem,
         'trace_event_id',
+      );
+      cascaded.fk_sop_approval_request_procedure_book_id = await gone(
+        'sop_approval_request',
+        A.approvalRequest,
       );
       expect(cascaded).toEqual(
         Object.fromEntries(

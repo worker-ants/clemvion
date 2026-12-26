@@ -3,16 +3,20 @@ import type { User } from '../users/entities/user.entity';
 /** 알림 행의 채널. DB CHECK 값과 같다. */
 export type NotificationChannel = 'in_app' | 'email' | 'both';
 
-/** 인앱 키와 이메일 키가 함께 있어 사용자가 채널을 고르는 알림 유형. */
+/** 설정 키로 채널을 계산하는 알림 유형. 고객 요청 승인만 인앱 키가 없다. */
 export type ChannelToggleType =
-  'execution_failed' | 'schedule_failed' | 'integration_expired';
+  | 'execution_failed'
+  | 'schedule_failed'
+  | 'integration_expired'
+  | 'sop_approval_requested';
 
 type Prefs = User['notificationPreferences'];
 
 interface ChannelKeys {
-  inApp: keyof Prefs;
+  /** 인앱 키. `null` 이면 늘 인앱으로 보낸다. */
+  inApp: keyof Prefs | null;
   email: keyof Prefs;
-  /** 이메일 키가 opt-in(기본 꺼짐)인지. 인앱 키는 셋 다 opt-out 이다. */
+  /** 이메일 키가 opt-in(기본 꺼짐)인지. 인앱 키는 모두 opt-out 이다. */
   emailOptIn: boolean;
 }
 
@@ -35,6 +39,12 @@ const CHANNEL_KEYS: Record<ChannelToggleType, ChannelKeys> = {
     email: 'integrationExpiryEmail',
     emailOptIn: true,
   },
+  // 고객이 대화에서 결정을 기다리므로 인앱은 끌 수 없다.
+  sop_approval_requested: {
+    inApp: null,
+    email: 'sopApprovalRequestedEmail',
+    emailOptIn: true,
+  },
 };
 
 /**
@@ -49,7 +59,7 @@ export function computeNotificationChannel(
 ): NotificationChannel | null {
   const keys = CHANNEL_KEYS[type];
   const p = prefs ?? {};
-  const inApp = p[keys.inApp] !== false;
+  const inApp = keys.inApp === null || p[keys.inApp] !== false;
   const email = keys.emailOptIn
     ? p[keys.email] === true
     : p[keys.email] !== false;
@@ -61,7 +71,7 @@ export function computeNotificationChannel(
 
 /**
  * 발사원이 `resolveNotificationChannels` 결과에서 수신자 한 명의 채널을 꺼낸다.
- * `null` 이면 그 수신자에게 알림 행을 만들지 않는다. 세 발사원(실행 실패 · 스케줄 실패 · 통합 만료)이
+ * `null` 이면 그 수신자에게 알림 행을 만들지 않는다. 발사원(실행 실패 · 스케줄 실패 · 통합 만료 · 고객 요청 승인)이
  * 같은 규칙을 쓰도록 한 곳에 모았다(CLE-T-EJFQ1Y).
  *
  * 맵에 항목이 없으면(조회되지 않은 사용자) 설정이 없는 것으로 보고 유형별 기본값을 계산한다.

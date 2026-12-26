@@ -52,6 +52,7 @@ import { AgentMemory } from './modules/agent-memory/entities/agent-memory.entity
 import { WorkflowTestDataset } from './modules/workflow-test-datasets/entities/workflow-test-dataset.entity';
 import { ProcedureBook } from './modules/sop/procedure-books/entities/procedure-book.entity';
 import { ProcedureBookVersion } from './modules/sop/procedure-books/entities/procedure-book-version.entity';
+import { SopApprovalRequest } from './modules/sop/approval/sop-approval-request.entity';
 import { SopAuthoringRun } from './modules/sop/authoring/sop-authoring-run.entity';
 import { SopInboxItem } from './modules/sop/inbox/sop-inbox-item.entity';
 import { SopScenario } from './modules/sop/scenarios/sop-scenario.entity';
@@ -112,6 +113,7 @@ const REQUIRED_ENTITIES = [
   SopScenarioRun,
   SopScenarioResult,
   SopAuthoringRun,
+  SopApprovalRequest,
 ];
 
 describe('AppModule — root entities registration guard', () => {

@@ -1435,6 +1435,28 @@ describe('WebsocketService', () => {
       });
     });
 
+    it('고객 요청 승인 알림에는 approvalRequestId 를 함께 싣는다', () => {
+      service.emitNotificationEvent('user-42', {
+        id: 'notif-3',
+        type: 'sop_approval_requested',
+        title: 't',
+        message: 'm',
+        resourceType: 'procedure_book',
+        resourceId: 'book-1',
+        approvalRequestId: 'req-1',
+      });
+
+      expect(gateway.broadcastToChannel.mock.calls[0][2]).toEqual({
+        id: 'notif-3',
+        type: 'sop_approval_requested',
+        title: 't',
+        message: 'm',
+        resourceType: 'procedure_book',
+        resourceId: 'book-1',
+        approvalRequestId: 'req-1',
+      });
+    });
+
     it('resource attribution 누락 시 payload resource* 를 null 로 정규화', () => {
       service.emitNotificationEvent('user-1', {
         id: 'notif-2',

@@ -325,6 +325,7 @@ export enum InAppNotificationEventType {
  * spec/5-system/6-websocket-protocol.md §4.5 의 shape
  * `{ id, type, title, message, resourceType, resourceId }`. `resourceType` /
  * `resourceId` 는 리소스 attribution 이 없는 알림에서 null.
+ * `approvalRequestId` 는 고객 요청 승인 알림에만 싣는다. 다른 유형에서는 키를 뺀다.
  */
 export interface NotificationNewPayload {
   id: string;
@@ -333,6 +334,7 @@ export interface NotificationNewPayload {
   message: string;
   resourceType?: string | null;
   resourceId?: string | null;
+  approvalRequestId?: string;
 }
 
 /**

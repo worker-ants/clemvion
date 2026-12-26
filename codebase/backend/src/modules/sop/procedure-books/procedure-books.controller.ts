@@ -217,7 +217,7 @@ export class ProcedureBooksController {
   @ApiOperation({
     summary: '절차집 삭제',
     description:
-      '워크플로우의 SOP 에이전트 노드가 참조하면 지우지 않고 409 와 사용처를 돌려준다. 승인 버전은 함께 지운다.',
+      '워크플로우의 SOP 에이전트 노드가 참조하거나 기다리는 고객 요청 승인이 있으면 지우지 않고 409 를 돌려준다. 승인 버전은 함께 지운다.',
   })
   @ApiParam({ name: 'id', description: '절차집 UUID', format: 'uuid' })
   @ApiNoContentResponse({ description: '삭제됨' })
@@ -226,7 +226,8 @@ export class ProcedureBooksController {
   @ApiNotFoundResponse({ description: NOT_FOUND })
   @ApiConflictResponse({
     description:
-      '워크플로우가 참조하는 절차집(PROCEDURE_BOOK_IN_USE, details.usages)',
+      '워크플로우가 참조하는 절차집(PROCEDURE_BOOK_IN_USE, details.usages) 또는 ' +
+      '기다리는 고객 요청 승인이 있는 절차집(PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN, details.openApprovalRequests)',
   })
   async remove(
     @Param('id', ParseUUIDPipe) id: string,

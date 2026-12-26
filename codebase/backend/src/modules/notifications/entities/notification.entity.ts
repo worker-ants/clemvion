@@ -62,6 +62,11 @@ export class Notification {
   })
   backgroundRunId: string | null;
 
+  // 고객 요청 승인 알림의 승인 요청 ID. 화면이 절차집 ID(resource_id)와 함께 링크를 만들므로 REST 응답에 싣는다.
+  // FK 가 없어 승인 요청이 실행과 함께 지워져도 알림은 남는다(CLE-SOP-APPROVAL-DATA 「알림」).
+  @Column({ name: 'approval_request_id', type: 'uuid', nullable: true })
+  approvalRequestId: string | null;
+
   @Column({ name: 'is_read', default: false })
   isRead: boolean;
 

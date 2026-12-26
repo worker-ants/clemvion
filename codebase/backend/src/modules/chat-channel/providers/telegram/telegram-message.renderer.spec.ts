@@ -1391,6 +1391,30 @@ describe('renderTelegramMessages — SOP 확인 카드 · 선택지', () => {
     ]);
   });
 
+  it('승인을 기다리는 카드(allowedDecisions: cancel)는 취소 버튼만 단다', () => {
+    const msgs = renderTelegramMessages(
+      sopEvent('sop_confirmation', {
+        pendingConfirmations: [
+          sopCard({ level: 'approve', allowedDecisions: ['cancel'] }),
+        ],
+      }),
+      BASE_CONFIG,
+    );
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0].body).toEqual({
+      kind: 'buttons',
+      text: 'A&B <취소\\>\n\n주문 1001 을 취소합니다\\.\n\n주문 번호: 1001 \\(확인 필요\\)',
+      buttons: [
+        {
+          id: 'sc:x:7:case_1:act_1',
+          label: '취소',
+          type: 'callback',
+          style: 'none',
+        },
+      ],
+    });
+  });
+
   it('콜백 데이터가 64바이트를 넘는 카드는 버튼 없이 sopConfirmUnavailable 을 붙인다', () => {
     // sc:c:7:<52자>:act_1 = 7 + 52 + 1 + 5 = 65바이트.
     const m = renderTelegramMessages(

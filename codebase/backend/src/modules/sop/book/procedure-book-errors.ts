@@ -29,6 +29,13 @@ export const PROCEDURE_BOOK_REVISION_CONFLICT =
 export const PROCEDURE_BOOK_IN_USE = 'PROCEDURE_BOOK_IN_USE';
 
 /**
+ * 결정을 기다리거나 결정 · 만료를 아직 대화에 반영하지 않은 고객 요청 승인이 있는 절차집을 지우려 할 때의 409 코드.
+ * `details.openApprovalRequests` 에 그 수를 싣는다. 근거: NERV `CLE-SOP-APPROVAL-DATA` 「API」.
+ */
+export const PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN =
+  'PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN';
+
+/**
  * 승인을 요청한 초안의 승인 검증에 오류가 있을 때의 422 코드. `details.check` 에 검증 결과를 싣는다.
  * 근거: NERV `CLE-SOP-BOOK` REQ-SOPBOOK-013.
  */

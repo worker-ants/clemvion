@@ -81,6 +81,7 @@ describe('Notifications — 인앱 토글 · email 행 벨 제외 e2e', () => {
       scheduleFailedInApp: true,
       integrationExpiryInApp: true,
       dailyDigestEmail: false,
+      sopApprovalRequestedEmail: false,
     });
   });
 

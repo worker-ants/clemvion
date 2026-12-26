@@ -41,6 +41,7 @@ const EXPECTED_QUEUE_NAMES = [
   'notification-secret-rotator',
   'terminal-revoke-reconcile',
   'webchat-idle-reaper',
+  'sop-approval-reconcile',
   'chat-channel-token-rotator',
   'integration-expiry-scanner',
   'alerts-evaluator',

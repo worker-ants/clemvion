@@ -871,6 +871,30 @@ describe('renderSlackEvent — SOP 확인 카드 · 선택지', () => {
     });
   });
 
+  it('승인을 기다리는 카드(allowedDecisions: cancel)는 취소 버튼만 단다', () => {
+    const msgs = renderSlackEvent(
+      sopEvent('sop_confirmation', {
+        pendingConfirmations: [
+          sopCard({ level: 'approve', allowedDecisions: ['cancel'] }),
+        ],
+      }),
+      CONFIG,
+    );
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0].body).toEqual({
+      kind: 'buttons',
+      text: 'A&amp;B &lt;취소&gt;\n\n주문 1001 을 취소합니다.\n\n주문 번호: 1001 (확인 필요)',
+      buttons: [
+        {
+          id: 'sc:x:7:case_1:act_1',
+          label: '취소',
+          type: 'callback',
+          style: 'none',
+        },
+      ],
+    });
+  });
+
   it('카드 문구는 3000자 한도로 나누고 버튼은 마지막 조각에만 단다', () => {
     const summary = Array.from({ length: 700 }, (_, i) => `줄${i}`).join(' ');
     const msgs = renderSlackEvent(

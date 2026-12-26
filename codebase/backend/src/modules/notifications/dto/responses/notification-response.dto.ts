@@ -32,7 +32,7 @@ export class NotificationDto {
    * 관련 리소스 타입 — 팝오버 딥링크 계약의 라우팅 키.
    * 알림 유형에 따라 `workflow` (실행/스케줄/Background 실패 — `/workflows/<resourceId>`),
    * `integration` (통합 관련 — `/integrations/<resourceId>`),
-   * `workspace_invitation` (팀 초대) 등이 들어간다. 클라이언트는 unknown 값을 dead link 로 처리한다.
+   * `workspace_invitation` (팀 초대), `procedure_book` (고객 요청 승인) 등이 들어간다. 클라이언트는 unknown 값을 dead link 로 처리한다.
    * (Background 본문 실패의 per-run attribution 은 REST 에 노출되지 않는 내부 컬럼 `background_run_id` 가 담당.)
    */
   @ApiProperty({
@@ -40,13 +40,17 @@ export class NotificationDto {
     nullable: true,
     example: 'workflow',
     description:
-      '연관 리소스 종류 (딥링크 라우팅 키) — 현재 발행되는 값: `workflow`, `integration`, `workspace_invitation`',
+      '연관 리소스 종류 (딥링크 라우팅 키) — 현재 발행되는 값: `workflow`, `integration`, `workspace_invitation`, `procedure_book`',
   })
   resourceType: string | null;
 
   /** 관련 리소스 UUID (딥링크 대상 — 실패 알림은 workflow id) */
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   resourceId: string | null;
+
+  /** 고객 요청 승인 알림(`sop_approval_requested`)의 승인 요청 UUID. 다른 유형이면 `null` 이다. */
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  approvalRequestId: string | null;
 
   /** 읽음 여부 */
   @ApiProperty()
