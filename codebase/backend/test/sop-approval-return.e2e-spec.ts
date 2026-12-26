@@ -21,6 +21,7 @@ import {
   type ChainNode,
 } from './helpers/sop-workflow';
 import { createWorkspaceApi, type WorkspaceApi } from './helpers/workspace-api';
+import { connectWs, waitForEvent } from './helpers/ws';
 
 /**
  * e2e: 고객 요청 승인이 대화로 돌아오는 흐름(NERV Task CLE-T-9DF775, 스펙 CLE-SOP-APPROVAL 「승인 대기」 · 「결정 턴」 ·
@@ -108,6 +109,11 @@ interface ApprovalRow {
   applied_at: Date | null;
 }
 
+interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 /** 담당자의 결정을 기다리는 대화 */
 interface WaitingApproval {
   executionId: string;
@@ -118,6 +124,8 @@ interface WaitingApproval {
 describe('고객 요청 승인이 대화로 돌아온다 (e2e)', () => {
   let db: Client;
   let api: WorkspaceApi;
+  /** WS 는 토큰의 활성 워크스페이스로 소유권을 본다 */
+  let wsToken: string;
   let workspaceId: string;
   let bookId: string;
   /** manual_trigger → sop_agent */
@@ -174,9 +182,12 @@ describe('고객 요청 승인이 대화로 돌아온다 (e2e)', () => {
 
   async function finishedNode(
     executionId: string,
-  ): Promise<{ port: string; cases: Fields[] }> {
+  ): Promise<{ port: string; cases: Fields[]; messages: ChatMessage[] }> {
     const r = await db.query<{
-      output_data: { port: string; output: { result: { cases: Fields[] } } };
+      output_data: {
+        port: string;
+        output: { result: { cases: Fields[]; messages: ChatMessage[] } };
+      };
     }>(
       `SELECT output_data FROM node_execution
         WHERE execution_id = $1 AND node_id = $2 AND status = 'completed'`,
@@ -184,21 +195,36 @@ describe('고객 요청 승인이 대화로 돌아온다 (e2e)', () => {
     );
     expect(r.rows).toHaveLength(1);
     const { port, output } = r.rows[0].output_data;
-    return { port, cases: output.result.cases };
+    return {
+      port,
+      cases: output.result.cases,
+      messages: output.result.messages,
+    };
   }
 
-  async function threadTexts(
-    executionId: string,
-    source: 'ai_user' | 'ai_assistant',
-  ): Promise<string[]> {
+  /** 입력을 기다리는 SOP 노드 실행과 그때까지의 대화 */
+  async function waitingNode(executionId: string): Promise<{
+    id: string;
+    config: Fields;
+    checkpoint: Fields & { messages: ChatMessage[] };
+    thread: unknown;
+  }> {
     const r = await db.query<{
-      conversation_thread: { turns: { source: string; text: string }[] };
-    }>('SELECT conversation_thread FROM execution WHERE id = $1', [
-      executionId,
-    ]);
-    return r.rows[0].conversation_thread.turns
-      .filter((turn) => turn.source === source)
-      .map((turn) => turn.text);
+      id: string;
+      config: Fields;
+      checkpoint: Fields & { messages: ChatMessage[] };
+      thread: unknown;
+    }>(
+      `SELECT ne.id, ne.output_data->'config' AS config,
+              ne.output_data->'_resumeCheckpoint' AS checkpoint,
+              e.conversation_thread AS thread
+         FROM node_execution ne JOIN execution e ON e.id = ne.execution_id
+        WHERE ne.execution_id = $1 AND ne.node_id = $2
+          AND ne.status = 'waiting_for_input'`,
+      [executionId, sopId],
+    );
+    expect(r.rows).toHaveLength(1);
+    return r.rows[0];
   }
 
   const decide = (requestId: string, body: Fields) =>
@@ -247,6 +273,12 @@ describe('고객 요청 승인이 대화로 돌아온다 (e2e)', () => {
       uniqueName('SOPAPPROVALRETURN'),
     );
     api = createWorkspaceApi(BASE_URL, owner.accessToken, workspaceId);
+    const switched = await request(BASE_URL)
+      .post(`/api/auth/workspaces/${workspaceId}/switch`)
+      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .send();
+    expect(switched.status).toBe(200);
+    wsToken = (switched.body.data as { accessToken: string }).accessToken;
 
     // 승인은 워크스페이스 기본 임베딩 설정을 쓴다. e2e 백엔드는 LLM 스텁 모드라 키는 쓰이지 않는다.
     const embedding = await api.post('/api/model-configs', {
@@ -333,8 +365,7 @@ describe('고객 요청 승인이 대화로 돌아온다 (e2e)', () => {
         expect.objectContaining({ id: requestId, status: 'pending' }),
       ]);
 
-      const customerTurns = await threadTexts(executionId, 'ai_user');
-      const agentTurns = await threadTexts(executionId, 'ai_assistant');
+      const { checkpoint } = await waitingNode(executionId);
       const decided = await decide(requestId, { decision: 'approve' });
       expect(decided.status).toBe(200);
       expect(await waitForTerminal(api, executionId)).toBe('completed');
@@ -346,7 +377,7 @@ describe('고객 요청 승인이 대화로 돌아온다 (e2e)', () => {
         result: 'executed',
         applied_at: expect.any(Date),
       });
-      const { port, cases } = await finishedNode(executionId);
+      const { port, cases, messages } = await finishedNode(executionId);
       expect(port).toBe('completed');
       expect(cases).toEqual([
         expect.objectContaining({
@@ -360,10 +391,10 @@ describe('고객 요청 승인이 대화로 돌아온다 (e2e)', () => {
         }),
       ]);
       // 결정은 고객의 말이 아니라서 응답만 대화에 쌓인다.
-      expect(await threadTexts(executionId, 'ai_user')).toEqual(customerTurns);
-      expect(await threadTexts(executionId, 'ai_assistant')).toHaveLength(
-        agentTurns.length + 1,
-      );
+      expect(messages).toEqual([
+        ...checkpoint.messages,
+        { role: 'assistant', content: expect.stringMatching(/./) },
+      ]);
       // 고객이 읽는 상태에는 승인 기록이 없다.
       const publicStatus = await external(executionId).status();
       expect(publicStatus.status).toBe('completed');
@@ -391,10 +422,11 @@ describe('고객 요청 승인이 대화로 돌아온다 (e2e)', () => {
         result: null,
         applied_at: expect.any(Date),
       });
-      expect((await threadTexts(executionId, 'ai_assistant')).at(-1)).toContain(
-        customerMessage,
-      );
-      const { cases } = await finishedNode(executionId);
+      const { cases, messages } = await finishedNode(executionId);
+      expect(messages.at(-1)).toEqual({
+        role: 'assistant',
+        content: expect.stringContaining(customerMessage),
+      });
       expect(cases).toEqual([
         expect.objectContaining({
           status: 'cancelled',
@@ -437,6 +469,95 @@ describe('고객 요청 승인이 대화로 돌아온다 (e2e)', () => {
       expect(late.status).toBe(409);
       expect(late.body.error.code).toBe('SOP_APPROVAL_NOT_PENDING');
       expect(await toolRuns(executionId)).toEqual([]);
+    },
+    SCENARIO_TIMEOUT_MS,
+  );
+
+  it(
+    '실행한 뒤 응답 작성이 실패한 결정 턴을 재시도하면 action 을 다시 실행하지 않고 결과를 알린다',
+    async () => {
+      const { executionId, requestId } = await waitForApproval();
+      const waiting = await waitingNode(executionId);
+      expect((await decide(requestId, { decision: 'approve' })).status).toBe(
+        200,
+      );
+      expect(await waitForTerminal(api, executionId)).toBe('completed');
+      const applied = await approvalOf(executionId);
+      expect(applied).toMatchObject({ status: 'approved', result: 'executed' });
+
+      // LLM 스텁은 실패하지 못한다. 결정은 반영된 채로 두고 노드와 실행만 응답 작성이 실패한 때의 상태로 되돌린다.
+      const { messages } = waiting.checkpoint;
+      await db.query(
+        `UPDATE node_execution SET status = 'failed', output_data = $2::jsonb WHERE id = $1`,
+        [
+          waiting.id,
+          JSON.stringify({
+            config: waiting.config,
+            output: {
+              error: {
+                code: 'LLM_CALL_FAILED',
+                message: 'Service Unavailable',
+                details: { retryable: true },
+              },
+              result: { messages, endReason: 'error' },
+            },
+            _retryState: {
+              ...waiting.checkpoint,
+              approval: { approvalRequestId: requestId },
+              expiresAt: new Date(Date.now() + 600_000).toISOString(),
+            },
+            port: 'error',
+            status: 'ended',
+          }),
+        ],
+      );
+      await db.query(
+        `UPDATE execution SET status = 'failed', conversation_thread = $2::jsonb WHERE id = $1`,
+        [executionId, JSON.stringify(waiting.thread)],
+      );
+
+      const socket = await connectWs(BASE_URL, wsToken);
+      try {
+        const ack = waitForEvent<Fields>(
+          socket,
+          'execution.retry_last_turn.ack',
+        );
+        socket.emit('execution.retry_last_turn', {
+          executionId,
+          nodeExecutionId: waiting.id,
+        });
+        expect(await ack).toMatchObject({ success: true });
+      } finally {
+        socket.close();
+      }
+      // 재시도 전에 읽은 실행 상태가 조회 캐시에 남으므로 DB 에서 읽는다.
+      await pollUntil(
+        async () =>
+          (await executionStatus(executionId)) === 'completed'
+            ? true
+            : undefined,
+        SCENARIO_TIMEOUT_MS / 2,
+        () => `재시도한 실행이 끝나지 않았다 (${executionId})`,
+      );
+
+      expect(await toolRuns(executionId)).toEqual(['completed']);
+      const settled = await approvalOf(executionId);
+      expect(settled).toMatchObject({ status: 'approved', result: 'executed' });
+      const finished = await finishedNode(executionId);
+      expect(finished.port).toBe('completed');
+      expect(finished.cases).toEqual([
+        expect.objectContaining({
+          status: 'done',
+          approval: expect.objectContaining({
+            approvalRequestId: requestId,
+            result: 'executed',
+          }),
+        }),
+      ]);
+      expect(finished.messages).toEqual([
+        ...messages,
+        { role: 'assistant', content: expect.stringMatching(/./) },
+      ]);
     },
     SCENARIO_TIMEOUT_MS,
   );
