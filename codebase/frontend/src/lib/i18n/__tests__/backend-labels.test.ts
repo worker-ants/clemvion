@@ -357,7 +357,7 @@ describe("저장을 거부하는 고정 문구", () => {
   );
 });
 
-// SOP 에이전트 노드가 `output.error.code` 로 내는 코드 넷(CLE-NODE-SOP-EXEC 「에러 코드」).
+// SOP 에이전트 노드가 `output.error.code` 로 내는 코드 다섯(CLE-NODE-SOP-EXEC 「에러 코드」).
 // 도구 실행기 코드(`SOP_TOOL_*`)는 error 포트 코드가 아니라서 아래 SOP_TOOL_ERROR_CODES 에 따로 둔다.
 const SOP_NODE_ERROR_CODES = [
   "SOP_BOOK_NOT_FOUND",

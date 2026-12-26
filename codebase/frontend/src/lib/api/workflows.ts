@@ -155,9 +155,12 @@ export interface WorkflowVersionDetail extends WorkflowVersionSummary {
   snapshot: VersionSnapshot;
 }
 
-/** 워크플로우 하나를 고르는 자리(SOP 에이전트 노드 설정)가 쓰는 쿼리. 워크스페이스의 워크플로우가 이름순으로 모두 들어 있다. */
+/**
+ * 워크플로우 하나를 고르는 자리(SOP 에이전트 노드 설정)가 쓰는 쿼리. 워크스페이스의 워크플로우가 이름순으로 모두 들어 있다.
+ * `["workflows", "options"]` 는 웹채팅 만들기 창(`use-web-chat.ts`)이 모양이 다른 값을 넣는 키라서 쓰지 않는다.
+ */
 export const workflowOptionsQuery = {
-  queryKey: ["workflows", "options"] as const,
+  queryKey: ["workflows", "all-options"] as const,
   queryFn: () => workflowsApi.listOptions(),
 };
 
