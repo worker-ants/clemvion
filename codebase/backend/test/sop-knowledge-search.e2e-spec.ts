@@ -219,6 +219,29 @@ describe('SOP knowledge base search (e2e, real Postgres · pgvector)', () => {
     return { id, name };
   }
 
+  /**
+   * 저장소를 그래프 방식으로 바꾼다. 시작 청크는 가장 가까운 하나이고 찾을 수 있는 나머지 청크는 같은 엔티티를 거쳐 넓혀서만
+   * 찾는다. 엔티티가 하나라 넓힌 청크의 점수에 붙는 가중치는 1 이다.
+   */
+  async function linkAsGraph(knowledgeBaseId: string): Promise<void> {
+    await db.query(
+      `UPDATE knowledge_base
+          SET rag_mode = 'graph', vector_seed_top_k = 1, max_hops = 1, expanded_chunk_limit = 10
+        WHERE id = $1`,
+      [knowledgeBaseId],
+    );
+    const { rows } = await db.query<{ id: string }>(
+      `INSERT INTO entity (knowledge_base_id, name, display_name, type, mention_count)
+       VALUES ($1, '배송', '배송', 'concept', 3) RETURNING id`,
+      [knowledgeBaseId],
+    );
+    await db.query(
+      `INSERT INTO chunk_entity (chunk_id, entity_id)
+       SELECT id, $2 FROM document_chunk WHERE knowledge_base_id = $1`,
+      [knowledgeBaseId, rows[0].id],
+    );
+  }
+
   function call(
     knowledgeBase: SopToolCall['knowledgeBase'],
     overrides: Partial<SopToolCall> = {},
@@ -446,5 +469,31 @@ describe('SOP knowledge base search (e2e, real Postgres · pgvector)', () => {
       scoresOf(await executor.call(call({ id: kb.id, threshold })));
     expect(await search(0.7)).toEqual([0.95, 0.8]);
     expect(await search(0.5)).toEqual([0.95, 0.8, 0.6]);
+  });
+
+  it('G. cuts expanded graph chunks only when reranking falls back to similarity order', async () => {
+    const plain = await seedKnowledgeBase();
+    const reranked = await seedKnowledgeBase({ rerankMode: 'cross_encoder' });
+    const search = async (id: string) =>
+      scoresOf(
+        await executor.call(
+          call(
+            { id, threshold: 0.7 },
+            {
+              args: {
+                query: { value: QUERY, source: 'user' },
+                topK: { value: 3, source: 'user' },
+              },
+            },
+          ),
+        ),
+      );
+    await linkAsGraph(plain.id);
+    await linkAsGraph(reranked.id);
+
+    // 리랭킹을 쓰지 않으면 하한은 시작 청크에만 걸리고 넓힌 청크는 그대로 온다.
+    expect(await search(plain.id)).toEqual([0.95, 0.8, 0.6]);
+    // 리랭킹이 실패하면 넓힌 청크에도 노드의 하한을 건다.
+    expect(await search(reranked.id)).toEqual([0.95, 0.8]);
   });
 });
