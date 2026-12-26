@@ -18,6 +18,7 @@ import {
   LLM_STREAMING_UNSUPPORTED,
 } from './interfaces/llm-client.interface';
 import type { EmbedInputType } from './embedding-input-type';
+import { abortableDelay } from '../../shared/utils/abortable-delay';
 import { extractRetryAfterMs } from '../../shared/utils/retry-after';
 import { LlmUsageLogService } from './llm-usage-log.service';
 import { StubLlmClient } from './clients/stub.client';
@@ -85,6 +86,18 @@ export interface LlmCallOptions {
    */
   applyModelDefaults?: boolean;
 }
+
+/** `LlmService.embed` 호출 옵션. */
+export type LlmEmbedOptions = Pick<
+  LlmCallOptions,
+  'timeoutMs' | 'disableInnerRetry'
+> & {
+  /**
+   * 끊기면 429 재시도와 남은 배치를 더 요청하지 않는다. 재시도를 기다리는 중이면 바로 끝낸다.
+   * 이미 보낸 요청은 끊지 않는다. 그래서 요청까지 끊는 `chat` 의 `signal` 과 이름을 달리했다.
+   */
+  retrySignal?: AbortSignal;
+};
 
 @Injectable()
 export class LlmService implements OnModuleInit {
@@ -302,13 +315,14 @@ export class LlmService implements OnModuleInit {
    * @param texts - 임베딩할 텍스트 배열.
    * @param model - 임베딩 모델 ID. 생략 시 provider 기본값.
    * @param opts - 타임아웃·내부 재시도 제어. `undefined` = 기본(재시도 ON, 타임아웃 없음).
+   * @throws `opts.retrySignal` 이 끊기면 그 중단 이유.
    * @param inputType - 비대칭 모델 힌트. 기본값 `'document'`(적재 경로). 검색 query 경로만 `'query'`.
    */
   async embed(
     config: ModelConfig,
     texts: string[],
     model?: string,
-    opts?: Pick<LlmCallOptions, 'timeoutMs' | 'disableInnerRetry'>,
+    opts?: LlmEmbedOptions,
     inputType: EmbedInputType = 'document',
   ): Promise<number[][]> {
     const client = this.createClient(config);
@@ -316,6 +330,7 @@ export class LlmService implements OnModuleInit {
     const batchSize = 20;
     const allEmbeddings: number[][] = [];
     for (let i = 0; i < texts.length; i += batchSize) {
+      opts?.retrySignal?.throwIfAborted();
       const batch = texts.slice(i, i + batchSize);
       // batch 단위로 timeout 적용 — 한 batch 가 hang 되면 race 로 즉시 reject.
       const run = () =>
@@ -327,7 +342,7 @@ export class LlmService implements OnModuleInit {
           : client.embed(batch, model, inputType);
       const embeddings = await (opts?.disableInnerRetry
         ? run()
-        : this.withRetry(run));
+        : this.withRetry(run, { signal: opts?.retrySignal }));
       allEmbeddings.push(...embeddings);
     }
     return allEmbeddings;
@@ -503,12 +518,20 @@ export class LlmService implements OnModuleInit {
     return config !== null;
   }
 
-  private async withRetry<T>(fn: () => Promise<T>, maxRetries = 3): Promise<T> {
+  /** 429 를 다시 부른다. `signal` 이 끊기면 더 부르지 않고 그 중단 이유를 던진다. 이미 부른 `fn` 은 끊지 않는다. */
+  private async withRetry<T>(
+    fn: () => Promise<T>,
+    {
+      maxRetries = 3,
+      signal,
+    }: { maxRetries?: number; signal?: AbortSignal } = {},
+  ): Promise<T> {
     let lastError: Error | undefined;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         return await fn();
       } catch (err) {
+        signal?.throwIfAborted();
         lastError = err instanceof Error ? err : new Error(String(err));
         // AbortError 는 retry 대상이 아님 — abort 이후 LLM retry 낭비 방지
         if (lastError.name === 'AbortError') {
@@ -536,7 +559,8 @@ export class LlmService implements OnModuleInit {
         this.logger.warn(
           `Rate limited, retrying in ${delay}ms (${source}, attempt ${attempt + 1}/${maxRetries})`,
         );
-        await new Promise((resolve) => setTimeout(resolve, delay));
+        await abortableDelay(delay, signal);
+        signal?.throwIfAborted();
       }
     }
     throw lastError || new Error('Max retries exceeded');

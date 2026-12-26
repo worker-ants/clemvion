@@ -137,6 +137,20 @@ describe('SopQueryEmbedder', () => {
     expect(llm.embed).not.toHaveBeenCalled();
   });
 
+  // 기다리기를 멈춘 뒤에도 429 재시도가 뒤에서 이어지면 쓰지 않을 요청이 나간다.
+  it('hands the signal to the model call so that it stops retrying', async () => {
+    const { embedder, llm } = setup();
+    const { signal } = new AbortController();
+    await embedder.embed({ ...request, signal });
+    expect(llm.embed).toHaveBeenCalledWith(
+      config,
+      ['반품하고 싶어요'],
+      'embed-small',
+      { timeoutMs: SOP_QUERY_EMBED_TIMEOUT_MS, retrySignal: signal },
+      'query',
+    );
+  });
+
   it('stops waiting for the model when the signal aborts', async () => {
     const { embedder, llm } = setup();
     const controller = new AbortController();

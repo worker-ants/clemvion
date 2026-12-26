@@ -23,13 +23,13 @@ describe('SopEmbeddingAdapter', () => {
       modelConfigs as unknown as ModelConfigService,
       llm as unknown as LlmService,
     );
-    jest
+    const warn = jest
       .spyOn(
         (adapter as unknown as { logger: { warn: () => void } }).logger,
         'warn',
       )
       .mockImplementation(() => undefined);
-    return { adapter, modelConfigs, llm };
+    return { adapter, modelConfigs, llm, warn };
   }
 
   it('기록한 설정 · 모델로 질의 임베딩을 부르고 벡터를 돌려준다', async () => {
@@ -101,5 +101,57 @@ describe('SopEmbeddingAdapter', () => {
       adapter.embed({ ...request, signal: controller.signal }),
     ).resolves.toEqual({ ok: false, reason: 'failed' });
     expect(modelConfigs.findEntity).not.toHaveBeenCalled();
+  });
+
+  it('설정을 읽는 동안 중단되면 모델을 부르지 않고 failed 다', async () => {
+    const { adapter, modelConfigs, llm } = setup();
+    const controller = new AbortController();
+    modelConfigs.findEntity.mockImplementation(() => {
+      controller.abort();
+      return Promise.resolve(config);
+    });
+    await expect(
+      adapter.embed({ ...request, signal: controller.signal }),
+    ).resolves.toEqual({ ok: false, reason: 'failed' });
+    expect(llm.embed).not.toHaveBeenCalled();
+  });
+
+  it('부른 뒤에 중단되면 모델을 기다리지 않고 failed 다', async () => {
+    const { adapter, llm } = setup();
+    const controller = new AbortController();
+    llm.embed.mockReturnValue(new Promise(() => undefined));
+    const result = adapter.embed({ ...request, signal: controller.signal });
+    const nextTick = () => new Promise((resolve) => setImmediate(resolve));
+    await nextTick();
+    controller.abort(new DOMException('deadline', 'TimeoutError'));
+    const stillWaiting = nextTick().then(() => 'still waiting');
+    expect(await Promise.race([result, stillWaiting])).toEqual({
+      ok: false,
+      reason: 'failed',
+    });
+  });
+
+  // 기다리기를 멈춘 뒤에도 429 재시도가 뒤에서 이어지면 쓰지 않을 요청이 나간다.
+  it('재시도를 멈추도록 신호를 모델 호출에 넘긴다', async () => {
+    const { adapter, llm } = setup();
+    const { signal } = new AbortController();
+    await adapter.embed({ ...request, signal });
+    expect(llm.embed).toHaveBeenCalledWith(
+      config,
+      ['주문 취소'],
+      'embed-v1',
+      { timeoutMs: SOP_QUERY_EMBED_TIMEOUT_MS, retrySignal: signal },
+      'query',
+    );
+  });
+
+  it('제공자의 오류 문장을 그대로 로그에 남기지 않는다', async () => {
+    const { adapter, llm, warn } = setup();
+    llm.embed.mockRejectedValue(
+      new Error('401 Incorrect API key provided: sk-secret-1234567890abcdef'),
+    );
+    await adapter.embed(request);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('sk-secret');
   });
 });

@@ -798,6 +798,85 @@ describe('LlmService', () => {
         'query',
       );
     });
+
+    // 부른 쪽이 답을 더 기다리지 않는데 429 재시도가 이어지면 쓰지 않을 요청이 나간다.
+    describe('retrySignal', () => {
+      const config = { provider: 'openai', defaultModel: 'e5' } as any;
+      const rateLimited = () => new Error('429 Too Many Requests');
+      const embedQuery = (retrySignal?: AbortSignal) =>
+        service.embed(config, ['검색어'], 'e5', { retrySignal }, 'query');
+
+      beforeEach(() => {
+        jest.useFakeTimers();
+      });
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      it('재시도를 기다리는 동안 끊기면 다시 요청하지 않고 바로 끝낸다', async () => {
+        mockClient.embed.mockRejectedValue(rateLimited());
+        const controller = new AbortController();
+        const settled = jest.fn();
+        void embedQuery(controller.signal).catch(settled);
+        await jest.advanceTimersByTimeAsync(500);
+        expect(mockClient.embed).toHaveBeenCalledTimes(1);
+
+        controller.abort(new DOMException('deadline', 'TimeoutError'));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(settled).toHaveBeenCalledWith(controller.signal.reason);
+        expect(jest.getTimerCount()).toBe(0);
+
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(mockClient.embed).toHaveBeenCalledTimes(1);
+      });
+
+      it('요청이 나가 있는 동안 끊기면 그 요청이 429 로 끝나도 다시 요청하지 않는다', async () => {
+        const controller = new AbortController();
+        mockClient.embed.mockImplementation(() => {
+          controller.abort();
+          return Promise.reject(rateLimited());
+        });
+        const result = expect(embedQuery(controller.signal)).rejects.toBe(
+          controller.signal.reason,
+        );
+        await jest.advanceTimersByTimeAsync(60_000);
+        await result;
+        expect(mockClient.embed).toHaveBeenCalledTimes(1);
+      });
+
+      it('끊긴 뒤에는 남은 배치도 요청하지 않는다', async () => {
+        const controller = new AbortController();
+        mockClient.embed.mockImplementation((batch: string[]) => {
+          controller.abort();
+          return Promise.resolve(batch.map(() => [0.1]));
+        });
+        const texts = Array.from({ length: 25 }, (_, i) => `text-${i}`);
+        await expect(
+          service.embed(config, texts, 'e5', {
+            retrySignal: controller.signal,
+          }),
+        ).rejects.toBe(controller.signal.reason);
+        expect(mockClient.embed).toHaveBeenCalledTimes(1);
+      });
+
+      it.each([
+        ['신호를 넘기지 않으면', undefined],
+        ['신호가 끊기지 않으면', new AbortController().signal],
+      ])(
+        '%s 1초 · 2초 · 4초를 기다려 세 번 더 요청한다',
+        async (_name, signal) => {
+          mockClient.embed.mockRejectedValue(rateLimited());
+          const failed = expect(embedQuery(signal)).rejects.toThrow('429');
+          const calls = [];
+          for (const ms of [999, 1, 1_999, 1, 3_999, 1, 60_000]) {
+            await jest.advanceTimersByTimeAsync(ms);
+            calls.push(mockClient.embed.mock.calls.length);
+          }
+          await failed;
+          expect(calls).toEqual([1, 2, 2, 3, 3, 4, 4]);
+        },
+      );
+    });
   });
 
   describe('testConnection', () => {
