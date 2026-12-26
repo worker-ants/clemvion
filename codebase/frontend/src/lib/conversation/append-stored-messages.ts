@@ -30,12 +30,13 @@ export interface ConversationCoverage {
  *
  * - `all`: 화면의 대화가 비어 있다. 저장된 메시지를 모두 붙인다.
  * - `newRow`: 새로 시작한 노드 실행 행이다. 앞 노드에서 주입한 메시지를 빼고 모두 붙인다. 첫 메시지가 앞 노드에서
- *   넘겨받은 고객 메시지이고 화면에 이미 있으면 그것도 뺀다({@link carriedMessageEnd}).
+ *   넘겨받은 고객 메시지이고 화면에 이미 있으면 그것도 뺀다({@link carriedMessageEnd}). `leftByCondition` 은 마지막으로
+ *   반영한 행이 조건 포트로 나갔다는 뜻이다. 그 행의 응답은 고객 메시지에 답한 것으로 보지 않는다.
  * - `after`: 적어 둔 메시지 목록(`messages`)이 저장된 메시지의 어디까지인지 찾아 그 뒤만 붙인다.
  */
 export type AppliedConversation =
   | { kind: "all" }
-  | { kind: "newRow"; itemCount: number }
+  | { kind: "newRow"; itemCount: number; leftByCondition?: boolean }
   | { kind: "after"; messages: readonly RawMessage[]; itemCount: number };
 
 /** 화면에 항목으로 그리는 메시지만 남긴다. 결과의 순서와 수는 `messagesToConversationItems` 의 항목과 같다. */
@@ -257,7 +258,8 @@ const isInjectedMessage = (message: RawMessage) => message.source === "injected"
  * 새 행의 첫 메시지(`first`)가 화면에 이미 보이는 고객 메시지를 넘겨받은 것이면 그 화면 항목 바로 뒤의 자리를, 아니면
  * -1 을 돌려준다. 앞 노드는 아직 처리하지 못한 고객 메시지들을 줄바꿈으로 이어 다음 노드의 첫 메시지로 넘긴다
  * (CLE-NODE-SOP-CARRY 「첫 턴」). 화면의 뒤쪽 고객 메시지를 같은 방법으로 이어 견준다. 마지막 고객 메시지에 이미
- * 답했으면 넘길 메시지가 없으므로 고객이 같은 말을 다시 한 것으로 본다.
+ * 답했으면 넘길 메시지가 없으므로 고객이 같은 말을 다시 한 것으로 본다. AI 에이전트는 메시지를 넘기며 조건 포트로 나갈
+ * 때도 응답을 남기므로(글이 비어도 남긴다) `leftByCondition` 이면 응답이 있어도 견준다.
  *
  * 웹채팅 위젯은 같은 메시지를 `channel-web-chat/src/lib/conversation.ts` 의 `repeatsCustomerMessages` 가 가린다.
  * 판정을 바꾸면 그쪽도 본다.
@@ -265,13 +267,17 @@ const isInjectedMessage = (message: RawMessage) => message.source === "injected"
 function carriedMessageEnd(
   prev: readonly ConversationItem[],
   first: RawMessage | undefined,
+  leftByCondition: boolean,
 ): number {
   if (first?.role !== "user") return -1;
   const carried = stripInlineMarkers(first.content);
   const isCustomer = (item: ConversationItem) =>
     item.type === "user" && !item.isInjected;
   const last = lastIndexOf(prev, isCustomer);
-  if (prev.slice(last + 1).some((item) => item.type === "assistant")) return -1;
+  const isAnswered = prev
+    .slice(last + 1)
+    .some((item) => item.type === "assistant");
+  if (isAnswered && !leftByCondition) return -1;
   let joined = "";
   for (let i = last; i >= 0; i--) {
     if (!isCustomer(prev[i])) continue;
@@ -355,7 +361,11 @@ export function appendStoredMessages(
   const unapplied = freshIndexes(applied, stored);
   const carriedEnd =
     applied.kind === "newRow"
-      ? carriedMessageEnd(prev, stored[unapplied[0]])
+      ? carriedMessageEnd(
+          prev,
+          stored[unapplied[0]],
+          applied.leftByCondition ?? false,
+        )
       : -1;
   const isCarried = carriedEnd !== -1;
   const freshAt = isCarried ? unapplied.slice(1) : unapplied;

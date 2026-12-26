@@ -4697,4 +4697,147 @@ describe("useExecutionEvents — execution.sop_trace", () => {
       expect(texts()).toEqual([...shown, errorLine]);
     });
   });
+
+  // 멀티턴 AI 에이전트는 조건 포트로 나가는 턴에도 응답을 남긴다. 글이 비어도 남긴다(CLE-NODE-SOP-CARRY 「앞 노드가 넘긴
+  // 메시지만 이어받는다」). 그 응답은 고객 메시지에 답한 것이 아니다.
+  describe("AI 에이전트가 응답을 남기고 끝난 뒤 시작한 SOP 노드", () => {
+    const AGENT = "ai-agent";
+    const SOP = "sop";
+    const AGENT_ROW = "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c31";
+    const SOP_ROW = "0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c32";
+    const SENT = "환불해 주세요";
+    const user = { role: "user", content: SENT };
+    const state = () => useExecutionStore.getState();
+    const texts = () =>
+      state().conversationMessages.map((m) => `${m.type}:${m.content}`);
+    const fire = (event: string, payload: Record<string, unknown>) =>
+      act(() => getHandler(event)({ executionId: "exec-1", ...payload }));
+    const agentOutput = (endReason: string, reply: string) => ({
+      config: { mode: "multi_turn" },
+      output: {
+        result: {
+          response: reply,
+          messages: [user, { role: "assistant", content: reply }],
+          turnCount: 1,
+          endReason,
+        },
+      },
+      meta: { interactionType: "ai_conversation" },
+      port: endReason,
+      status: "ended",
+    });
+
+    /** AI 에이전트가 고객 메시지를 받아 응답을 남기고 끝난 데까지의 이벤트 */
+    function agentEnds(endReason: string, reply: string): void {
+      fire("execution.waiting_for_input", {
+        waitingNodeId: AGENT,
+        waitingNodeType: "ai_agent",
+        interactionType: "ai_conversation",
+        nodeExecutionId: AGENT_ROW,
+        startedAt: "2026-04-01T00:00:00Z",
+        nodeOutput: { conversationConfig: { messages: [], turnCount: 0 } },
+      });
+      fire("execution.user_message", {
+        nodeId: AGENT,
+        nodeExecutionId: AGENT_ROW,
+        message: SENT,
+        receivedAt: "2026-04-01T00:00:50Z",
+      });
+      fire("execution.node.completed", {
+        nodeId: AGENT,
+        nodeExecutionId: AGENT_ROW,
+        nodeType: "ai_agent",
+        output: agentOutput(endReason, reply),
+      });
+      fire("execution.ai_message", {
+        nodeId: AGENT,
+        nodeExecutionId: AGENT_ROW,
+        message: reply,
+        messages: [user, { role: "assistant", content: reply }],
+        turnCount: 1,
+      });
+      fire("execution.resumed", { status: "running" });
+      expect(texts()).toEqual([`user:${SENT}`, `assistant:${reply}`]);
+    }
+
+    /** SOP 노드가 첫 턴을 돌리는 중이거나 끝낸 응답 */
+    const snapshot = (
+      endReason: string,
+      reply: string,
+      sop: { status: "resumed" | "waiting_for_input"; messages: unknown[] },
+    ) =>
+      act(() =>
+        emitSnapshot(
+          createMockExecution({
+            nodeExecutions: [
+              {
+                id: AGENT_ROW,
+                executionId: "exec-1",
+                nodeId: AGENT,
+                node: { type: "ai_agent", label: "상담" },
+                status: "completed",
+                startedAt: "2026-04-01T00:00:00Z",
+                outputData: agentOutput(endReason, reply),
+              },
+              {
+                id: SOP_ROW,
+                executionId: "exec-1",
+                nodeId: SOP,
+                node: { type: "sop_agent", label: "환불" },
+                status:
+                  sop.status === "resumed" ? "running" : "waiting_for_input",
+                startedAt: "2026-04-01T00:01:00Z",
+                outputData: {
+                  config: {},
+                  output: { result: { messages: sop.messages, turnCount: 1 } },
+                  meta: { interactionType: "ai_conversation" },
+                  status: sop.status,
+                },
+              },
+            ],
+          }) as Parameters<typeof emitSnapshot>[0],
+        ),
+      );
+
+    beforeEach(() => {
+      state().reset();
+      state().startExecution("exec-1");
+      renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+    });
+
+    it.each([
+      ["글을 낸", "담당 부서로 연결할게요"],
+      ["빈 글을 남긴", ""],
+    ])("조건 포트로 나가며 %s 응답이 있어도 넘긴 고객 메시지를 되풀이하지 않는다", (_label, reply) => {
+      agentEnds("condition", reply);
+
+      snapshot("condition", reply, { status: "resumed", messages: [user] });
+      expect(texts()).toEqual([`user:${SENT}`, `assistant:${reply}`]);
+
+      snapshot("condition", reply, {
+        status: "waiting_for_input",
+        messages: [user, { role: "assistant", content: "주문 번호를 알려 주세요" }],
+      });
+      expect(texts()).toEqual([
+        `user:${SENT}`,
+        `assistant:${reply}`,
+        "assistant:주문 번호를 알려 주세요",
+      ]);
+    });
+
+    it.each(["max_turns", "user_ended"])(
+      "다른 까닭으로 끝났으면(%s) 같은 글은 고객이 다시 보낸 것으로 보고 붙인다",
+      (endReason) => {
+        const reply = "무엇을 도와드릴까요?";
+        agentEnds(endReason, reply);
+
+        snapshot(endReason, reply, { status: "resumed", messages: [user] });
+        expect(texts()).toEqual([
+          `user:${SENT}`,
+          `assistant:${reply}`,
+          `user:${SENT}`,
+        ]);
+      },
+    );
+  });
 });

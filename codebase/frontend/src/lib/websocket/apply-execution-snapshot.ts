@@ -14,6 +14,7 @@ import {
   appendStoredMessages,
   type AppliedConversation,
 } from "../conversation/append-stored-messages";
+import { readStoredOutput } from "../conversation/conversation-utils";
 import { extractNodeErrorCode } from "./execution-event-payload";
 
 /**
@@ -527,7 +528,16 @@ function appliedConversationFor(
   const isLastTurnRetry =
     coverage.nodeExecutionId !== undefined &&
     continuesFailedRow(coverage.nodeExecutionId, row.nodeId, nodeResults);
-  return isLastTurnRetry ? after : newRow;
+  if (isLastTurnRetry) return after;
+  const appliedRow = nodeResults.find(
+    (result) => result.nodeExecutionId === coverage.nodeExecutionId,
+  );
+  return { ...newRow, leftByCondition: endedByCondition(appliedRow?.outputData) };
+}
+
+/** AI 에이전트가 조건 포트로 나간 출력인지. 다음 노드로 고객 메시지를 넘겼을 수 있다(CLE-NODE-SOP-CARRY). */
+function endedByCondition(outputData: unknown): boolean {
+  return readStoredOutput(outputData).resultNode?.endReason === "condition";
 }
 
 /** 저장 출력의 턴 수(`output.result.turnCount`). 없으면 `undefined` 다. */
