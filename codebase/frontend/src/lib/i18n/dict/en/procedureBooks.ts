@@ -323,6 +323,7 @@ export const procedureBooks: Dict["procedureBooks"] = {
     valuePrincipal: "Customer ID ($principal.userId)",
     valuePrincipalBlocked: "Customer ID (not allowed here)",
     valueLiteral: "Literal",
+    valueJson: "JSON value (array, object)",
     literalOf: "Literal value for {{field}}",
     literalHint: "Values starting with $ are saved with one more $",
     structuredHint: "Write a JSON value. Each leaf is $input.<field>, $principal.userId or a literal",

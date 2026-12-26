@@ -54,6 +54,7 @@ export function WorkflowRequest({
           basePath="binding.params"
           inputFields={inputFields}
           allowPrincipal
+          allowJson
           issues={issues}
           onChange={setParameter}
         />

@@ -267,7 +267,7 @@ Re-running a run that started from the web chat does not carry the customer iden
 
 The top of the Re-run dialog shows how many side-effect nodes the workflow has (nodes that can change external systems, such as HTTP Request and Send Email) and of which kinds. If the workflow has AI agent nodes with MCP servers or Cafe24·MakeShop tools connected, or SOP agent nodes, their count appears on one more line. Which tools an agent actually calls is only known at run time, so an AI agent node is counted as soon as a server is connected, and an SOP agent node is always counted. If you re-run with dry-run off, these nodes can change external systems again.
 
-Turn on **Dry-run mode** in the Re-run dialog to check the flow without changing external systems. HTTP Request, Send Email, database write, and Cafe24·MakeShop write nodes are not called and return a mock result instead. Cafe24·MakeShop read nodes are really called. An operation that is a read request but changes settings, such as MakeShop's "Update Cart Free Config", returns a mock result like a write. The Database Query node really runs only read queries such as SELECT. Even when Query Type is left as SELECT, a write statement such as DELETE, or a query whose kind is unclear such as one that starts with WITH, returns a mock result. MCP tools called by an SOP Agent node always get a mock response, read tools included.
+Turn on **Dry-run mode** in the Re-run dialog to check the flow without changing external systems. HTTP Request, Send Email, database write, and Cafe24·MakeShop write nodes are not called and return a mock result instead. Cafe24·MakeShop read nodes are really called. An operation that is a read request but changes settings, such as MakeShop's "Update Cart Free Config", returns a mock result like a write. The Database Query node really runs only read queries such as SELECT. Even when Query Type is left as SELECT, a write statement such as DELETE, or a query whose kind is unclear such as one that starts with WITH, returns a mock result. MCP tools called by an SOP Agent node always get a mock response, read tools included. The same goes for sub-workflow lookups: the workflow is not called, and a mock response is used.
 
 Dry-run also carries into sub-workflows, both synchronous and asynchronous. If a sub-workflow contains a node that does not support dry-run, the re-run is rejected and does not start.
 
@@ -319,13 +319,13 @@ This code has a Korean guidance text, so with the language set to Korean the Err
 | Database | `DB_QUERY_FAILED` · `DB_CONNECTION_ERROR` · `DB_CONSTRAINT_VIOLATION` · `DB_PERMISSION_DENIED` · `DB_HOST_BLOCKED` · `INVALID_PARAMETERS` |
 | Email | `EMAIL_SEND_FAILED` · `EMAIL_HOST_BLOCKED` · `EMAIL_NO_RECIPIENTS` |
 | AI · LLM | `LLM_CALL_FAILED` · `LLM_RATE_LIMIT` · `LLM_RESPONSE_INVALID` · `MAX_COLLECTION_RETRIES_EXCEEDED` · `TOOL_DEFINITION_PAYLOAD_EXCEEDED` |
-| SOP Agent | `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` · `SOP_CONNECTION_MISSING` · `SOP_TURN_FAILED` |
+| SOP Agent | `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` · `SOP_CONNECTION_MISSING` · `SOP_WORKFLOW_MISSING` · `SOP_TURN_FAILED` |
 | Code | `CODE_EXECUTION_FAILED` · `CODE_TIMEOUT` · `CODE_MEMORY_LIMIT` |
 | Sub-workflow | `SUB_WORKFLOW_FAILED` · `SUB_WORKFLOW_NOT_FOUND` · `SUB_WORKFLOW_TIMEOUT` · `SUB_WORKFLOW_QUEUE_FAILED` · `WORKFLOW_FORBIDDEN_WORKSPACE` |
 
 An LLM call that times out has no dedicated code. It shows up as `LLM_CALL_FAILED`.
 
-An SOP Agent shows `SOP_BOOK_NOT_FOUND` when its procedure book is missing, `SOP_BOOK_NOT_APPROVED` when the book has no approved version, `SOP_CONNECTION_MISSING` when a service the book uses has no usable connection, and `SOP_TURN_FAILED` when a turn fails for any other reason. If its LLM call fails, it shows one of the AI · LLM codes.
+An SOP Agent shows `SOP_BOOK_NOT_FOUND` when its procedure book is missing, `SOP_BOOK_NOT_APPROVED` when the book has no approved version, `SOP_CONNECTION_MISSING` when a service the book uses has no usable connection, `SOP_WORKFLOW_MISSING` when a workflow label has no workflow picked or it can't be found, and `SOP_TURN_FAILED` when a turn fails for any other reason. If its LLM call fails, it shows one of the AI · LLM codes.
 
 `*_HOST_BLOCKED` means the server blocked the request **before** it left — the node tried to reach a private or loopback address that workflows may not call. Point it at a public host and it clears.
 

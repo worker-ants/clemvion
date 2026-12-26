@@ -93,6 +93,20 @@ describe("워크플로우 바인딩 칸", () => {
     expect(lastBinding).toEqual({ ...WORKFLOW_BINDING, params: { items: ["$input.주문번호"] } });
   });
 
+  it("새 파라미터도 「JSON 값」을 골라 배열 · 객체를 적고 칸을 비우면 뺀다", () => {
+    render(<Harness initial={{ ...WRITE_TOOL, binding: WORKFLOW_BINDING }} />);
+    addParameter("items");
+    const value = screen.getByLabelText("items 에 넣을 값");
+    expect(within(value).getByText("JSON 값 (배열 · 객체)")).toBeTruthy();
+    fireEvent.change(value, { target: { value: "json" } });
+    expect(lastBinding).toEqual({ ...WORKFLOW_BINDING, params: { items: [] } });
+
+    fireEvent.change(textOf("binding.params.items"), { target: { value: '[{"id":"$input.주문번호"}]' } });
+    expect(lastBinding).toEqual({ ...WORKFLOW_BINDING, params: { items: [{ id: "$input.주문번호" }] } });
+    fireEvent.change(textOf("binding.params.items"), { target: { value: "" } });
+    expect(lastBinding).toEqual(WORKFLOW_BINDING);
+  });
+
   it("이름은 부를 워크플로우의 수동 트리거 파라미터와 같게 적으라고 알린다", () => {
     render(<Harness initial={{ ...WRITE_TOOL, binding: WORKFLOW_BINDING }} />);
     expect(within(fieldRow("binding.params")).getByText(/수동 트리거 파라미터와 같게/)).toBeTruthy();

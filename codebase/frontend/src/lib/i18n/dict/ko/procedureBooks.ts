@@ -319,6 +319,7 @@ export const procedureBooks = {
     valuePrincipal: "고객 ID ($principal.userId)",
     valuePrincipalBlocked: "고객 ID (여기서는 못 써요)",
     valueLiteral: "직접 입력",
+    valueJson: "JSON 값 (배열 · 객체)",
     literalOf: "{{field}} 리터럴 값",
     literalHint: "$ 로 시작하는 값은 저장할 때 $ 를 하나 더 붙여요",
     structuredHint: "JSON 값으로 써요. 잎마다 $input.<필드> · $principal.userId · 리터럴 가운데 하나를 적어요",

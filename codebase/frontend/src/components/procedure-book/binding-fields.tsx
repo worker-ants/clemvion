@@ -178,11 +178,14 @@ function LiteralInput({
   );
 }
 
+const JSON_OPTION = "json";
+
 /**
  * 값 식 하나를 고르는 칸. 계약 입력(`$input.<필드>`) · `$principal.userId` · 리터럴 가운데 고르고 「매핑 안 함」은
  * 키를 지운다. `allowPrincipal` 이 거짓(MakeShop · 사전 조회 입력)이면 `$principal.userId` 를, `allowLiteral` 이
  * 거짓(사전 조회 입력)이면 리터럴을 후보에 두지 않는다. 이미 적힌 값은 지우지 않고 그대로 보인다. `multiline` 이면
- * 리터럴을 여러 줄로 쓴다(이메일 본문).
+ * 리터럴을 여러 줄로 쓴다(이메일 본문). `allowJson` 이면 「JSON 값」도 후보에 둔다. 고르면 빈 배열이 되고 그때부터
+ * {@link ParamMappingRows} 가 JSON 칸으로 그린다.
  */
 export function ValueExpressionInput({
   id,
@@ -194,6 +197,7 @@ export function ValueExpressionInput({
   inputFields,
   allowPrincipal,
   allowLiteral = true,
+  allowJson = false,
   multiline = false,
   onChange,
 }: {
@@ -206,6 +210,7 @@ export function ValueExpressionInput({
   inputFields: readonly string[];
   allowPrincipal: boolean;
   allowLiteral?: boolean;
+  allowJson?: boolean;
   multiline?: boolean;
   onChange: (value: unknown) => void;
 }) {
@@ -217,6 +222,10 @@ export function ValueExpressionInput({
   const invalid = missingInput || blockedPrincipal;
 
   const pick = (next: string) => {
+    if (next === JSON_OPTION) {
+      onChange([]);
+      return;
+    }
     const picked = choiceFromKey(next, initialLiteral(type, enumValues));
     onChange(picked.mode === "none" ? undefined : choiceValue(picked, type));
   };
@@ -247,6 +256,7 @@ export function ValueExpressionInput({
           </option>
         )}
         {(allowLiteral || choice.mode === "literal") && <option value={choiceKey({ mode: "literal", text: "" })}>{t("procedureBooks.binding.valueLiteral")}</option>}
+        {allowJson && <option value={JSON_OPTION}>{t("procedureBooks.binding.valueJson")}</option>}
       </NativeSelect>
       {choice.mode === "literal" && (
         <LiteralInput field={field} type={type} enumValues={enumValues} text={choice.text} multiline={multiline} onChange={onChange} />
@@ -279,6 +289,7 @@ export function ParamMappingRows({
   inputFields,
   allowPrincipal,
   allowLiteral = true,
+  allowJson = false,
   unknownLabel,
   issues,
   onChange,
@@ -288,6 +299,8 @@ export function ParamMappingRows({
   inputFields: readonly string[];
   allowPrincipal: boolean;
   allowLiteral?: boolean;
+  /** 입력의 종류를 모르는 표(워크플로우 파라미터)에서 배열 · 객체를 고를 수 있게 한다. */
+  allowJson?: boolean;
   /** 모르는 입력에 붙일 글. 주지 않으면 operation 에 없는 입력이라고 적는다. */
   unknownLabel?: string;
   issues: readonly ProcedureBookCheckIssue[] | undefined;
@@ -325,6 +338,7 @@ export function ParamMappingRows({
                 inputFields={inputFields}
                 allowPrincipal={allowPrincipal}
                 allowLiteral={allowLiteral}
+                allowJson={allowJson}
                 onChange={(next) => onChange(row.name, next)}
               />
             )}
