@@ -234,7 +234,7 @@ describe('빠져나갈 수 있는 순환', () => {
     ['배열이 아닌 버튼', 'template', { buttons: 'none' }],
     ['배열이 아닌 항목', 'carousel', { mode: 'static', items: 'none' }],
   ])('포트를 알 수 없으면 경고하지 않는다: %s', (_name, type, config) => {
-    const ports = ['default', 'fallback', 'out', 'k1'];
+    const ports = ['default', 'fallback', 'out', 'k1', 'case_0'];
     expect(
       warnedInAnyOrder({ a: 'transform', x: config ? [type, config] : type }, [
         ...ports.map((p) => `x ${p} a`),
@@ -410,6 +410,34 @@ describe('빠져나갈 수 없는 순환', () => {
     ).toEqual(['a']);
   });
 
+  it('바깥에서 들어오는 노드가 여럿이면 노드 ID 순으로 가장 앞선 노드로 되돌아가는 연결선을 본다', () => {
+    // 바깥에서 b 와 c 로 들어온다. b 로 되돌아가는 연결선은 a 에서 나온다.
+    expect(
+      warnedInAnyOrder(
+        {
+          t: 'manual_trigger',
+          a: 'transform',
+          b: 'transform',
+          c: 'transform',
+        },
+        ['t out b', 't out c', 'a out b', 'b out c', 'c out a'],
+      ),
+    ).toEqual(['a']);
+  });
+
+  it('노드가 2만 개인 순환도 판정한다', () => {
+    const ids = Array.from({ length: 20_000 }, (_, i) => `n${i}`);
+    const results = evaluateGraphCycleWarnings({
+      nodes: ids.map((id) => ({ id, type: 'transform' })),
+      edges: ids.map((source, i) => ({
+        source,
+        sourceHandle: 'out',
+        target: ids[(i + 1) % ids.length],
+      })),
+    });
+    expect(results.map((r) => r.nodeId)).toEqual(['n19999']);
+  });
+
   it('겹친 순환이 둘 다 빠져나갈 수 없으면 둘 다 경고한다', () => {
     // s ↔ a 와 b ↔ c 가 한 묶음으로 이어져 있다.
     expect(
@@ -426,6 +454,13 @@ describe('빠져나갈 수 없는 순환', () => {
   });
 });
 
+/** 무작위 그래프에 쓰는 노드 유형과 그 포트. */
+const PORTS: Record<string, readonly string[]> = {
+  transform: ['out'],
+  if_else: ['true', 'false'],
+  http_request: ['success', 'error'],
+};
+
 /**
  * 규칙과 다른 방법으로 만든 판정기. 실행이 끝날 수 있는 노드를 아래에서부터 모은다.
  *
@@ -438,16 +473,11 @@ function unfinishable(
   edges: GraphRuleEdge[],
   assumedDone: readonly string[] = [],
 ): string[] {
-  const choices: Record<string, string[]> = {
-    transform: ['out'],
-    if_else: ['true', 'false'],
-    http_request: ['success', 'error'],
-  };
   const done = new Set(assumedDone);
   for (let before = -1; before !== done.size;) {
     before = done.size;
     for (const n of nodes) {
-      const canEnd = choices[n.type].some((port) => {
+      const canEnd = PORTS[n.type].some((port) => {
         const out = edges.filter(
           (e) => e.source === n.id && e.sourceHandle === port,
         );
@@ -479,12 +509,7 @@ describe('무작위 그래프', () => {
       .sort((x, y) => x.key - y.key)
       .map(({ item }) => item);
 
-  const PORTS = {
-    transform: ['out'],
-    if_else: ['true', 'false'],
-    http_request: ['success', 'error'],
-  } as const;
-  const TYPES = Object.keys(PORTS) as (keyof typeof PORTS)[];
+  const TYPES = Object.keys(PORTS);
 
   it('끝날 수 없는 노드가 있을 때만 경고하고 순서를 바꿔도 결과가 같다', () => {
     let trapped = 0;

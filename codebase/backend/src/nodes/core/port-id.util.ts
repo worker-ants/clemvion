@@ -10,7 +10,9 @@
  * direct service call).
  *
  * Frontend has a sibling `codebase/frontend/src/lib/node-definitions/resolve-dynamic-ports.ts`
- * that intentionally inlines the same rule — keep all three call sites in sync.
+ * that intentionally inlines the same rule. The graph-warning package repeats it once more
+ * in `codebase/packages/graph-warning-rules/src/node-routing.ts` because it cannot import
+ * backend code (`node-routing-parity.spec.ts` compares the two). Keep every copy in sync.
  */
 
 /**

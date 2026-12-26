@@ -15,10 +15,31 @@ type Config = Record<string, unknown>;
 const PORT = { type: 'port' };
 const LINK = { type: 'link', id: 'site' };
 
+/**
+ * 정상 결과 포트가 둘 이상이고 연결선이 함께 열리는 유형. 노드 스키마에는 포트가 어떻게 열리는지가 없어서
+ * 직접 적는다. 핸들러가 포트를 고르는 방식을 바꿔도 이 시험은 실패하지 않는다.
+ */
+const OPENS_TOGETHER: ReadonlySet<string> = new Set([
+  'filter',
+  'foreach',
+  'loop',
+  'map',
+  'parallel',
+  'background',
+]);
+
 /** 동적 포트 종류마다 포트 목록이 달라지는 설정들. 빈 설정은 모든 노드에 공통으로 넣는다. */
 const CONFIGS: Record<DynamicPortsSpec['kind'], Config[]> = {
   'switch-cases': [
     { cases: [{ id: 'vip' }, {}, { id: ' trimmed ' }, { id: '한글' }] },
+    {
+      cases: [
+        { id: 'a'.repeat(64) },
+        { id: 'a'.repeat(65) },
+        { id: '  ' },
+        { id: 7 },
+      ],
+    },
   ],
   'classifier-categories': [{ categories: [{ id: 'refund' }, {}] }],
   'ai-agent-conditional': [
@@ -29,6 +50,7 @@ const CONFIGS: Record<DynamicPortsSpec['kind'], Config[]> = {
   'info-extractor-mode': [{ mode: 'multi_turn' }],
   'presentation-buttons': [
     { buttons: [{ ...PORT, id: 'yes' }, PORT, LINK] },
+    { buttons: [LINK, { ...PORT, id: '' }, { ...PORT, id: '한글 버튼' }] },
     { buttons: [LINK] },
     {
       mode: 'static',
@@ -68,20 +90,15 @@ describe('NODE_ROUTING — 등록된 노드 스키마와 대조', () => {
 
     expect(routing?.hasErrorPort === true).toBe(normal.length < ports.length);
 
-    const selectable = routing?.selectablePorts?.(config);
-    if (selectable?.length) {
+    const selectable = routing?.selectablePorts?.(config) ?? [];
+    if (OPENS_TOGETHER.has(type)) {
+      expect(selectable).toEqual([]);
+      expect(normal.length).toBeGreaterThan(1);
+    } else if (selectable.length > 0) {
       expect(selectable).toEqual(normal);
     } else {
-      // 고를 포트가 없다고 분류했으면 정상 결과 포트가 하나이거나 함께 열리는 유형이다.
-      const opensTogether = [
-        'filter',
-        'foreach',
-        'loop',
-        'map',
-        'parallel',
-        'background',
-      ].includes(type);
-      expect(normal.length > 1).toBe(opensTogether);
+      // 고를 포트가 없다고 분류했으면 정상 결과 포트가 하나뿐이다.
+      expect(normal).toHaveLength(1);
     }
   });
 });

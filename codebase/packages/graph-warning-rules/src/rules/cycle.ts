@@ -107,11 +107,11 @@ export function evaluateGraphCycleWarnings(
   );
   // 컨테이너가 본문의 결과를 모으는 `emit` 과 본문으로 들어가는 `body` 는 노드 안의 반복이라 순환에서 뺀다.
   // `body` 는 본문 안 순환이 시작하는 노드를 찾을 때만 본다.
-  const entryEdges = graph.edges.filter(
+  const edgesWithBody = graph.edges.filter(
     (e) =>
       nodes.has(e.source) && nodes.has(e.target) && e.targetHandle !== 'emit',
   );
-  const edges = entryEdges.filter((e) => e.sourceHandle !== 'body');
+  const edges = edgesWithBody.filter((e) => e.sourceHandle !== 'body');
   const outgoing = new Map<string, GraphRuleEdge[]>();
   for (const edge of edges) {
     const list = outgoing.get(edge.source);
@@ -133,13 +133,14 @@ export function evaluateGraphCycleWarnings(
         pending.push(without(cycle, exits));
         continue;
       }
-      const start = findStart(cycle, entryEdges);
+      const start = findStart(cycle, edgesWithBody);
       const sources = new Set(
         edges
           .filter((e) => e.target === start && cycle.has(e.source))
           .map((e) => e.source),
       );
       for (const id of sources) warned.add(id);
+      // 경고한 노드를 빼고 남은 순환도 따로 경고한다.
       pending.push(without(cycle, sources));
     }
   }
