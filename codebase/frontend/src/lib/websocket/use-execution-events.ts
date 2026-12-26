@@ -98,6 +98,10 @@ function isMultiTurnConversationContext(
 /**
  * 화면의 대화가 이 노드 실행 행의 것인지. 마지막 턴 재시도의 새 행은 실패한 행의 대화를 이어 가므로 그 대화도
  * 자기 것이다. 화면의 대화가 어느 행의 것인지 모르면(`conversationCoverage`) 자기 것으로 본다.
+ *
+ * `execution.ai_message` 처리와 달리 지금 대기의 행(`conversationWait`)은 보지 않는다. 대화 스레드만 실은 대기는
+ * 여러 노드의 메시지로 화면을 채우므로 대기의 행이 그 대화의 행이라고 할 수 없다. 저쪽은 고른 노드만 정하지만
+ * 여기서 다른 행의 것으로 잘못 보면 에러 줄이 빠지거나 보이던 대화가 바뀐다.
  */
 function ownsShownConversation(
   nodeId: string,
