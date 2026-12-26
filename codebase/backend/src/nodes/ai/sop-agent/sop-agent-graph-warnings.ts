@@ -11,13 +11,13 @@
 import type { GraphWarningRuleResult } from '../../core/graph-warning-rule';
 import type { TriggerParameterDefinition } from '../../../modules/execution-engine/types/trigger-parameter.types';
 import { procedureBookWorkflowLabels } from '../../../modules/sop/book/procedure-book-approval-inputs';
+import { chosenWorkflowId } from '../../../modules/sop/book/workflow-label';
 import type { ProcedureBookBinding } from '../../../modules/sop/book/procedure-book-definition.schema';
 import { mismatchedParameterNames } from '../../../modules/sop/tool/workflow-binding';
 import { bindingUsesPrincipal } from '../../../modules/sop/tool/value-expression';
 import { scopeStatusIn } from '../../integration/_ops/scope-status';
 import { IntegrationOps } from '../../integration/_ops/integration-ops';
 import { isPlainRecord } from '../../../common/utils/plain-record';
-import { isUuidShaped } from '../../../common/utils/uuid';
 
 export const SOP_AGENT_BOOK_NOT_APPROVED_RULE_ID =
   'sop_agent:book-not-approved';
@@ -121,17 +121,13 @@ function connectionOf(
   return nonEmptyString(connections[service]);
 }
 
-/** 이름표에 고른 워크플로우 ID. UUID 모양이 아니면 고르지 않은 것으로 본다 */
+/** 이름표에 고른 워크플로우 ID. 고르는 규칙은 {@link chosenWorkflowId} 다. */
 function workflowOf(
   config: Record<string, unknown>,
   label: string,
 ): string | null {
-  const workflows = config.workflows;
-  if (!isPlainRecord(workflows) || !Object.hasOwn(workflows, label)) {
-    return null;
-  }
-  const id = nonEmptyString(workflows[label]);
-  return id && isUuidShaped(id) ? id : null;
+  const workflows = isPlainRecord(config.workflows) ? config.workflows : null;
+  return chosenWorkflowId(workflows, label) ?? null;
 }
 
 /** 소유자 확인이나 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있는가 */

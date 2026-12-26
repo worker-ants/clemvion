@@ -264,7 +264,7 @@ export function collectSopAgentConfigIssues(
         }
         continue;
       }
-      if (issue.code === 'invalid_key') {
+      if (issue.code === 'invalid_key' && issue.path[0] === 'workflows') {
         issues.push({
           field: fieldPath(issue.path),
           message: BAD_WORKFLOW_LABEL,

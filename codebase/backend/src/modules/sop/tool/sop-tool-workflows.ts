@@ -3,6 +3,7 @@ import { errorMessage } from '../../../common/utils/error-message';
 import { SUB_WORKFLOW_MAX_RECURSION_DEPTH } from '../../../nodes/core/node-types.constants';
 import type { TriggerParameterDefinition } from '../../execution-engine/types/trigger-parameter.types';
 import { CallableWorkflowQuery } from '../../workflows/callable-workflow.query';
+import { chosenWorkflowId } from '../book/workflow-label';
 import { sopToolFailure } from './sop-tool-codes';
 import type { SopToolCall, SopToolFailure } from './sop-tool.types';
 
@@ -38,10 +39,7 @@ export class SopToolWorkflows {
     label: string,
   ): Promise<CallableWorkflow | SopToolFailure> {
     const { workspaceId } = call;
-    // 이름표는 절차집 작성자가 정한 글이라 `constructor` 도 온다. 물려받은 속성을 고른 값으로 읽지 않는다.
-    const workflowId = Object.hasOwn(call.workflows, label)
-      ? call.workflows[label]
-      : undefined;
+    const workflowId = chosenWorkflowId(call.workflows, label);
     if (!workflowId) {
       return this.refuse(call, 'SOP_TOOL_NO_WORKFLOW', 'not-set');
     }

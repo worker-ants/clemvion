@@ -5,7 +5,7 @@ import { isUuidShaped } from '../../../common/utils/uuid';
 import { Integration } from '../../integrations/entities/integration.entity';
 import { isUnreadableCredentials } from '../../integrations/services/credentials-transformer';
 import { CallableWorkflowQuery } from '../../workflows/callable-workflow.query';
-import { procedureBookWorkflowLabels } from '../book';
+import { chosenWorkflowId, procedureBookWorkflowLabels } from '../book';
 import type {
   SopLlmCallRecordEvent,
   SopLlmModelChoice,
@@ -233,7 +233,7 @@ export class SopNodeRuntime implements SopNodeRuntimePort {
     );
     if (labels.length === 0) return { ok: true, chosen: {} };
     const chosen = labels.map(
-      (label) => [label, configuredWorkflow(request.workflows, label)] as const,
+      (label) => [label, chosenWorkflowId(request.workflows, label)] as const,
     );
     const existing = await this.workflows.findExistingIds(
       [...new Set(chosen.flatMap(([, id]) => (id ? [id] : [])))],
@@ -334,16 +334,6 @@ function configuredConnections(
     if (typeof id === 'string' && isUuidShaped(id)) out[key] = id;
   }
   return out;
-}
-
-/** 이름표에 고른 워크플로우 ID. UUID 모양이 아니면 고르지 않은 것으로 본다. 이름표가 `constructor` 여도 물려받은 속성을 읽지 않는다. */
-function configuredWorkflow(
-  workflows: SopNodeCheckRequest['workflows'],
-  label: string,
-): string | undefined {
-  if (!workflows || !Object.hasOwn(workflows, label)) return undefined;
-  const id = workflows[label];
-  return typeof id === 'string' && isUuidShaped(id) ? id : undefined;
 }
 
 /**
