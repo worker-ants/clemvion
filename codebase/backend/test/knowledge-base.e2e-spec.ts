@@ -437,7 +437,7 @@ describe('Knowledge Base (e2e)', () => {
 
       expect(document).toMatchObject({
         embeddingStatus: 'failed',
-        embeddingErrorMessage: expect.any(String),
+        embeddingErrorMessage: expect.stringMatching(/\S/),
       });
       expect(await chunksOf(id)).toEqual([]);
     });
