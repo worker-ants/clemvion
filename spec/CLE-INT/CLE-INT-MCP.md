@@ -2,19 +2,19 @@
 id: "CLE-INT-MCP"
 title: "MCP 클라이언트"
 type: "design"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "e3336a2f6e41a0e9b2eebaa054f59c8ede945360d35af7cd80488727a0daace6"
+content_hash: "a31e1e69fa749d05653533b35c088f160ed5f93aa3a3cb9ed8057bc4f23a4a2c"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-D5AEF6"
 source_paths: ["spec/5-system/11-mcp-client.md"]
-mirror_sha256: "121635b9ccce199683683ea244fb30f2f7dae421e998421ed62f8437543ca07c"
-etag: "sha256-b22e0161420606a89f4f25cd8c8c77ba0f81f9e9b2c7158f68f1c6cc40a8cfde"
+mirror_sha256: "362218f6d5c43b84ecea8170bfc573f00fe25edfa855fc8a6a1f1fa50c96e3a4"
+etag: "sha256-bbb7878b490ec085337a7747ddcb089f3c48d5e5aa0c049a220cc5a011920dc0"
 ---
 > 구현 상태: 부분 구현 (외부 MCP 도구 인자의 `inputSchema` 검증과 외부 MCP 서버의 `lookup_failed` 요약은 미구현) · 원문: `spec/5-system/11-mcp-client.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -197,9 +197,11 @@ MCP 서버는 새 노드가 아니라 기존 통합 엔티티의 새 `service_ty
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/mcp/mcp-client.service.ts` (Streamable HTTP 클라이언트, URL 검증, connect 직전 해석 주소 검사 `requireSafeResolvedHost`, 연결 시점 주소 판정 fetch `guardedFetch`, 주소 차단 오류 `McpHostBlockedError` 와 https 위반 오류 `McpHttpsRequiredError`)
+- `codebase/backend/src/modules/mcp/mcp-client.service.ts` (Streamable HTTP 클라이언트, URL 검증, connect 직전 해석 주소 검사 `requireSafeResolvedHost`, 연결할 때 주소를 판정하고 응답 읽기 한도를 거는 fetch `transportFetch`, 주소 차단 오류 `McpHostBlockedError` 와 https 위반 오류 `McpHttpsRequiredError`)
 - `codebase/backend/src/common/utils/guarded-lookup-dispatcher.ts` (연결할 때 푼 주소를 판정하는 undici dispatcher, HTTP Request 노드 · 알림 웹훅과 공용)
 - `codebase/backend/src/common/utils/ssrf/ip-classifier.ts` (URL 검증과 해석 주소 판정이 쓰는 IP 리터럴 판정 `isBlockedIpLiteral`. 대역표 · IPv6 정규화 · 품은 IPv4 판정을 SSRF 가드 넷이 함께 쓴다)
+- `codebase/backend/src/modules/mcp/mcp-read-limit.ts` (응답을 읽는 단계의 한도. [응답 읽기 한도](CLE-INT-MCP-CONN.md#응답-읽기-한도))
+- `codebase/backend/src/modules/mcp/mcp-tool-pages.ts` (도구 목록을 한 쪽씩 받기. 쪽수와 합계 크기의 한도)
 - `codebase/backend/src/modules/mcp/mcp-test-connection.service.ts` (연결 테스트)
 - `codebase/backend/src/modules/mcp/mcp-tool-list.service.ts` (도구 목록 조회)
 - `codebase/backend/src/modules/mcp/mcp-connect-params.ts` (통합 자격 증명을 연결 값으로 바꾸기)

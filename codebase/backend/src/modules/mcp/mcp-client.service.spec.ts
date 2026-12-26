@@ -83,7 +83,7 @@ const mockedLookup = lookup as unknown as jest.MockedFunction<
 >;
 const PUBLIC_ADDRESS: LookupAddress = { address: '93.184.216.34', family: 4 };
 
-// 연결 시점 판정(`guardedFetch`)의 주소 조회는 콜백형 `node:dns` 의 `lookup` 을 쓴다. 사전 검사와 따로 답하게 해서
+// 연결 시점 판정(`transportFetch`)의 주소 조회는 콜백형 `node:dns` 의 `lookup` 을 쓴다. 사전 검사와 따로 답하게 해서
 // 검사 뒤에 DNS 응답이 바뀌는 경우(rebinding)를 만든다(NERV Task `CLE-T-BS1WD1`).
 jest.mock('node:dns', () => ({
   ...jest.requireActual('node:dns'),
@@ -452,7 +452,9 @@ describe('McpClientService', () => {
 
     it('hands the transport a fetch that keeps the init and adds one shared guard dispatcher', async () => {
       const originalFetch = global.fetch;
-      const fetchSpy = jest.fn().mockResolvedValue(new Response('ok'));
+      const fetchSpy = jest.fn<Promise<Response>, Parameters<typeof fetch>>(
+        () => Promise.resolve(new Response('ok')),
+      );
       global.fetch = fetchSpy;
       try {
         const first = await connectAndTakeFetch();
@@ -486,10 +488,25 @@ describe('McpClientService', () => {
       }
     });
 
-    it('allowInsecureUrl=true 면 SDK 기본 fetch 를 쓴다', async () => {
+    it('allowInsecureUrl=true 면 주소 판정 없이 응답 읽기 한도만 거는 fetch 를 넘긴다', async () => {
       allowInsecure = true;
-
-      expect(await connectAndTakeFetch()).toBeUndefined();
+      const send = jest
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(new Response('x'.repeat(6 * 1024 * 1024)));
+      try {
+        const transportFetch = await connectAndTakeFetch();
+        const response = await transportFetch!('https://mcp.example.com/mcp', {
+          method: 'POST',
+        });
+        expect(send).toHaveBeenCalledWith('https://mcp.example.com/mcp', {
+          method: 'POST',
+        });
+        await expect(response.text()).rejects.toMatchObject({
+          code: 'MCP_READ_LIMIT_EXCEEDED',
+        });
+      } finally {
+        send.mockRestore();
+      }
     });
 
     it('연결 단계 오류의 cause 에 있는 SSRF 판정을 그대로 던진다', async () => {
@@ -557,8 +574,8 @@ describe('McpClientService', () => {
           .mockImplementation(() => undefined);
         const before = requests;
         try {
-          const guardedFetch = await connectAndTakeFetch();
-          const failure = await guardedFetch!(
+          const transportFetch = await connectAndTakeFetch();
+          const failure = await transportFetch!(
             `http://rebind.test:${port}/mcp`,
           ).catch((err: unknown) => err);
 
@@ -734,6 +751,36 @@ describe('McpClientService', () => {
       }
     });
 
+    it.each([
+      ['a line break in the bearer token', { token: 'a\r\nb' }],
+      ['a non-Latin-1 bearer token', { token: '토큰' }],
+      [
+        'a non-Latin-1 default header',
+        { token: 't', defaultHeaders: { 'X-Shop': '상점' } },
+      ],
+    ])('rejects %s without echoing the value', async (_name, credentials) => {
+      const failure: unknown = await service
+        .connect({
+          url: 'https://mcp.example.com',
+          authType: 'bearer_token',
+          ...credentials,
+        })
+        .catch((err: unknown) => err);
+      expect(failure).toBeInstanceOf(McpInvalidHeaderError);
+      expect((failure as Error).message).not.toMatch(/토큰|상점|a\r\nb/);
+      expect(mockTransportInstances).toEqual([]);
+    });
+
+    it('drops the line break pasted after the bearer token', async () => {
+      await service.connect({
+        url: 'https://mcp.example.com',
+        authType: 'bearer_token',
+        token: 'secret-token \r\n',
+      });
+      const headers = readHeaders(mockTransportInstances[0].options);
+      expect(headers.authorization).toBe('Bearer secret-token');
+    });
+
     it('rejects api_key with CRLF in headerName', async () => {
       await expect(
         service.connect({
@@ -818,7 +865,7 @@ describe('McpClientService', () => {
       expect(mockClientInstances[0].callTool).toHaveBeenCalledWith(
         { name: 'echo', arguments: { message: 'hi' } },
         undefined,
-        undefined,
+        { signal: expect.any(AbortSignal) as AbortSignal },
       );
     });
 
@@ -831,9 +878,10 @@ describe('McpClientService', () => {
         resources: [{ uri: 'file://x', name: 'X' }],
       });
       const result = await session.listResources({ cursor: 'c1' });
-      expect(mockClientInstances[0].listResources).toHaveBeenCalledWith({
-        cursor: 'c1',
-      });
+      expect(mockClientInstances[0].listResources).toHaveBeenCalledWith(
+        { cursor: 'c1' },
+        { signal: expect.any(AbortSignal) as AbortSignal },
+      );
       expect(result.resources[0].uri).toBe('file://x');
     });
 
@@ -845,7 +893,7 @@ describe('McpClientService', () => {
       await session.readResource({ uri: 'file://x' });
       expect(mockClientInstances[0].readResource).toHaveBeenCalledWith(
         { uri: 'file://x' },
-        undefined,
+        { signal: expect.any(AbortSignal) as AbortSignal },
       );
     });
 
@@ -860,6 +908,7 @@ describe('McpClientService', () => {
       const result = await session.listPrompts();
       expect(mockClientInstances[0].listPrompts).toHaveBeenCalledWith(
         undefined,
+        { signal: expect.any(AbortSignal) as AbortSignal },
       );
       expect(result.prompts[0].name).toBe('greet');
     });
@@ -872,7 +921,7 @@ describe('McpClientService', () => {
       await session.getPrompt({ name: 'hello', arguments: { who: 'world' } });
       expect(mockClientInstances[0].getPrompt).toHaveBeenCalledWith(
         { name: 'hello', arguments: { who: 'world' } },
-        undefined,
+        { signal: expect.any(AbortSignal) as AbortSignal },
       );
     });
 

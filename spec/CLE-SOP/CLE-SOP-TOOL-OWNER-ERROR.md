@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-OWNER-ERROR"
 title: "SOP 도구 실행기 — 에러 분류 기준"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL-OWNER"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL", "CLE-SOP-TOOL-OWNER"]
 area: "CLE-SOP"
-content_hash: "659731bf396e3730e62b1a9e7304dcdb3eba4f941753a471f662efb1ba53a36e"
+content_hash: "7e10f6d4cd038bab0ef2791bc6ba699342fd5e4042ce28a42a0c627c9933eccf"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-D5AEF6"
 source_paths: []
-mirror_sha256: "a0bf9fb09dd41f76e0168dfeb0a688eb162966be7887a6c22d455441d8e49d4e"
-etag: "sha256-cb5ade65cd4a8ffcd3d01786a021ceb4a10d6bad0cb1e5aac1024d9ec175ee1d"
+mirror_sha256: "d86f99fa66cb3b647897803622e670cd97824a1111c11ebce7c3387d29933f5e"
+etag: "sha256-c3542755b571ac3d346487706abca7c671d7281e5e8890ce5e468d931e4c3a9d"
 ---
 ## 개요
 
@@ -87,6 +87,7 @@ runner 가 분류마다 어떻게 반응하는지는 [확인 · 실행 · 처리
 | `INTEGRATION_TYPE_MISMATCH` · `INTEGRATION_NOT_CONNECTED` · `INTEGRATION_INCOMPLETE` · `INTEGRATION_AUTH_UNSUPPORTED` · `INTEGRATION_SERVICE_UNAVAILABLE` · `*_INVALID_MALL_ID` · `*_INVALID_SHOP_UID` | `auth` | `auth` |
 | `HTTP_BLOCKED` · `HTTP_ORIGIN_MISMATCH` · `EMAIL_HOST_BLOCKED` · `MCP_HTTPS_REQUIRED` · `MCP_HOST_BLOCKED` · `MCP_AUTH_FAILED` | `auth` | `auth` |
 | `MCP_TOOL_ERROR` | `rejected`. 바인딩에 `owner.path` 가 있으면 `not_found` | 오지 않는다. 늘 `requestSent: true` 다 |
+| `MCP_READ_LIMIT_EXCEEDED` | 도구 호출의 응답을 읽다가 끊었으면(`requestSent: true`) `output_mismatch`, 연결 · 목록 조회의 응답이면 `unavailable` | `unavailable` |
 | `*_TRANSPORT_FAILED` · `EMAIL_SEND_FAILED` · `INTEGRATION_CALL_FAILED` · `*_CALL_FAILED` · `MCP_CONNECT_FAILED` · `MCP_LIST_FAILED` · `MCP_TIMEOUT` · 분류되지 않은 실패 | `unavailable` | `unavailable` |
 
 - 연결 얻기의 실패는 코드와 무관하게 `auth` 다. 실행 층은 `acquire` 실패를 `requestSent: false` 인 결과로 돌려준다. 실행기가 넘긴 `acquire` 에서 난 실패라서 실행기가 가릴 수 있다. 권한 범위 부족은 코드가 `SOP_TOOL_SCOPE_MISSING` 이다.

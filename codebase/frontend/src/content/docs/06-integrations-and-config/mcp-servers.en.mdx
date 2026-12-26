@@ -90,6 +90,8 @@ The list for adding MCP servers shows Personal integrations that this workflow c
 
 - **No duplicate `integrationId` in a single node.** Two entries pointing at the same server cause sid collisions, so the LLM can't disambiguate tools. The validator rejects this.
 - Tool responses are truncated to **100 KB by default** (`MCP_MAX_RESPONSE_BYTES`). For frequently large responses, raise the env var or paginate on the tool side. This applies to the AI Agent. An SOP procedure book does not truncate a response over the limit and treats the call as failed.
+- Reading a server response has its own limit of **5 MB by default** (5,242,880 bytes, `MCP_MAX_READ_BYTES`). It applies to the whole body of a JSON response and to each message of a stream (SSE) response. Past the limit, reading stops and the call fails; nothing is truncated. When a tool list arrives in several pages, the procedure book editor shows only the tools received before the total passes the limit. The SOP agent cannot find the tools after that point either. If you set it lower than `MCP_MAX_RESPONSE_BYTES`, the server logs a warning at startup and uses the larger value.
+- When the read limit is exceeded, the AI Agent records that server or tool call as failed with `MCP_CONNECT_FAILED`, `MCP_LIST_FAILED`, or `MCP_CALL_FAILED`, depending on the step. The connection test and the tool-list fetch in the procedure book editor fail with `MCP_READ_LIMIT_EXCEEDED`.
 - A single tool call has a default **30-second** timeout (`MCP_CALL_TIMEOUT_MS`); `tools/list` is capped at 10 seconds and the initial connect at 10 seconds.
 - Auth methods are limited to `bearer_token`, `api_key`, and `none`. Anything else is rejected at registration.
 

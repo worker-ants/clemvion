@@ -1,17 +1,23 @@
 import { TimeoutError } from '../../../common/utils/with-timeout.js';
-import { McpHostBlockedError } from '../../../modules/mcp/mcp-client.service.js';
+import {
+  McpHostBlockedError,
+  McpInvalidHeaderError,
+} from '../../../modules/mcp/mcp-client.service.js';
 import { MCP_ERROR_CODES } from '../../../modules/mcp/mcp-error-codes.js';
 import {
+  GENERIC_READ_LIMIT_MESSAGE,
   GENERIC_TIMEOUT_MESSAGE,
   type McpReachStage,
   classifyMcpReachError,
 } from '../../../modules/mcp/mcp-reach-failure.js';
+import { McpReadLimitExceededError } from '../../../modules/mcp/mcp-read-limit.js';
 import {
   mcpErrorHint,
   mcpHttpStatusOf,
   mcpRpcCodeOf,
 } from '../../../modules/mcp/mcp-sdk-error.js';
-import type { OpFailureInput } from './message-op-call.js';
+import { IntegrationError } from '../_base/integration-error.js';
+import { type OpFailureInput, notSent } from './message-op-call.js';
 
 /**
  * MCP 호출의 실패 분류([CLE-NODE-INT-COMMON-OPS-MCP] 「실패 분류」). 문구에는 상태 번호와 JSON-RPC 코드만 덧붙이고 서버가
@@ -26,6 +32,10 @@ export function mcpReachFailure(
   err: unknown,
   stage: McpReachStage,
 ): OpFailureInput {
+  // 통합에 저장된 값이 틀렸고 서버는 자격 증명을 본 적이 없다. `MCP_AUTH_FAILED` 로 내면 통합의 상태까지 바뀐다.
+  if (err instanceof McpInvalidHeaderError) {
+    return notSent(new IntegrationError('INTEGRATION_INCOMPLETE', err.message));
+  }
   const { code, message } = classifyMcpReachError(err, stage);
   return {
     code,
@@ -44,6 +54,14 @@ export function mcpCallFailure(err: unknown): OpFailureInput {
     return {
       code: MCP_ERROR_CODES.TIMEOUT,
       message: GENERIC_TIMEOUT_MESSAGE,
+      requestSent: true,
+    };
+  }
+  // 2xx 응답을 읽다가 끊었다. 서버는 이미 도구를 실행했을 수 있다. 2xx 는 실패가 아니므로 `status` 로 싣지 않는다.
+  if (err instanceof McpReadLimitExceededError) {
+    return {
+      code: err.code,
+      message: GENERIC_READ_LIMIT_MESSAGE,
       requestSent: true,
     };
   }

@@ -2,21 +2,21 @@
 id: "CLE-INT-AUTH"
 title: "서비스별 인증 방식과 자격 증명"
 type: "design"
-version: 12
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "5dc905b407d19518d7fd17fbafd75995925d2d98e2890a7e9b8dca309fc52005"
+content_hash: "17244a42620bd9c40f87f45e8469270f95f26bda07ac48a132722d656b5adf9f"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-6ZE6TF"
 source_paths: ["spec/2-navigation/4-integration.md"]
-mirror_sha256: "9a76d3cf71d0c8f8f6bbf5125b45711ec9581aadd9a07c6657caeb06d892633b"
-etag: "sha256-8d217e4e3c653787cb7bf0154bbc3f576efb6283bd80fac14327009fb1aa4898"
+mirror_sha256: "909aa4c1fdd6916222c5e6e67cea8028996866b9a66348d4130e527f176563e0"
+etag: "sha256-0964df09811da6aa096ab34c78fd7193903cacc794281b3ca7fe0ba129a9fe45"
 ---
-> 구현 상태: 구현됨 · 원문: `spec/2-navigation/4-integration.md` (§5, Rationale «연결 테스트 — Database · HTTP 는 실제로 접속한다»·«SMTP 연결 테스트를 verify() 로 구현»·«SMTP SSRF 가드를 http/db 와 동일 ALLOW_PRIVATE_HOST_TARGETS 로 통일»·«연결 테스트 endpoint 를 /store 에서 /apps 로 전환») · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 · 원문: `spec/2-navigation/4-integration.md` (§5 와 연결 테스트 Rationale 네 절) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -45,12 +45,12 @@ etag: "sha256-8d217e4e3c653787cb7bf0154bbc3f576efb6283bd80fac14327009fb1aa4898"
 | `http` | `api_key`, `bearer_token`, `basic` (`none` 은 [미결](#미결-사항)) | `base_url` 로 실제 요청 | [HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md) |
 | `database` | `connection_string` | 일회성 연결 후 `SELECT 1` | [Database Query 노드](../CLE-NODE-INT/CLE-NODE-DBQUERY.md) |
 | `email` | `smtp` | `nodemailer` `verify()` | [Send Email 노드](../CLE-NODE-INT/CLE-NODE-EMAIL.md), [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MSG.md) |
-| `mcp` | `bearer_token`, `api_key`, `none` | MCP `initialize` | AI 에이전트 `mcpServers` |
-| `webhook` | `webhook_outbound` | 필드 구조 검증만 | [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MSG.md). 쓰는 노드는 아직 없음 |
+| `mcp` | `bearer_token`, `api_key`, `none` | MCP `initialize` | AI 에이전트 `mcpServers`, [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MCP.md) |
+| `webhook` | `webhook_outbound` | `url` 로 `HEAD` 요청 | [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MSG.md). 쓰는 노드는 아직 없음 |
 | `cafe24` | `oauth2` | 연결 뒤 `GET /apps` | [Cafe24 노드](../CLE-NODE-INT/CLE-NODE-CAFE24.md), AI 에이전트 내부 MCP 브리지 |
 | `makeshop` | `oauth2` | 연결 뒤 `GET /information` | [MakeShop 노드](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md), AI 에이전트 내부 MCP 브리지 |
 
-저장 전 연결 테스트(`preview-test`)는 이 표에서 «실제 요청» 인 Email·MCP·HTTP·Database 만 외부를 부르고, 나머지는 구조 검증만 한다. Cafe24·MakeShop 은 연결 뒤 `:id/test` 에서 실제로 부른다.
+저장 전 연결 테스트(`preview-test`)는 이 표에서 «실제 요청» 인 Email·MCP·HTTP·Database·Webhook 만 외부를 부르고, 나머지는 구조 검증만 한다. Cafe24·MakeShop 은 연결 뒤 `:id/test` 에서 실제로 부른다.
 
 ## Google (OAuth2)
 
@@ -192,7 +192,7 @@ SMTP host 의 사설망 차단은 Send Email 노드와 같다. 막는 대역과 
 
 ## MCP 서버
 
-AI 에이전트 노드가 쓰는 외부 [Model Context Protocol](https://modelcontextprotocol.io) 서버를 워크스페이스에 등록한다. 워크플로우 노드로는 직접 쓰지 않고 AI 에이전트의 `mcpServers` 설정에서 참조한다. 도구 노출 모델과 동작은 [MCP 클라이언트](CLE-INT-MCP.md) 가 정한다.
+외부 [Model Context Protocol](https://modelcontextprotocol.io) 서버를 워크스페이스에 등록한다. 워크플로우 노드로는 직접 쓰지 않는다. AI 에이전트 노드는 `mcpServers` 설정에서, SOP 에이전트 노드는 연결 설정 `connections.mcp` 에서 참조한다. AI 에이전트의 도구 노출 모델과 동작은 [MCP 클라이언트](CLE-INT-MCP.md) 가, SOP 의 도구 호출은 [서비스별 도구 바인딩 — MCP](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MCP.md) 가 정한다.
 
 인증 유형은 `bearer_token` / `api_key` / `none` 중에서 고른다.
 
@@ -222,7 +222,16 @@ MCP 서버는 OAuth refresh token 을 갖지 않으므로 `token_expires_at` 이
 - `signing_secret` 을 지정하면 호출 페이로드를 HMAC-SHA256 으로 서명해 `signature_header` 에 붙인다. 서명할 문자열과 헤더 값의 형식은 [웹훅 요청 만들기](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md#요청-만들기)가 정한다.
 - 이 통합은 밖으로 보내는 호출 대상만 정한다. 들어오는 웹훅 URL 은 트리거(`type=webhook`)가 따로 관리하며 이 통합과 공유하지 않는다([웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md)).
 
-연결 테스트: 현재는 필드 구조만 검증한다. 그래서 틀린 URL 로도 테스트가 성공하고 처음 보낼 때 실패가 드러난다. 이 통합을 쓰는 노드가 생길 때 `HEAD url` 호출 테스트를 함께 만든다. SOP 도구 실행기가 먼저 쓰게 된 뒤에도 미룬 이유는 [근거](#sop-가-웹훅-통합을-써도-연결-테스트는-따로-만든다)에 있다.
+연결 테스트: `url` 에 `HEAD` 요청을 한 번 보내 서버에 닿는지만 확인한다. 본문 · 서명 · `default_headers` 는 싣지 않는다. 리다이렉트는 따라가지 않는다. 대기 시간은 10초이고 host 의 SSRF 가드는 [HTTP/REST](#httprest) 와 같다.
+
+| 결과 | 코드 |
+| --- | --- |
+| HTTP 응답을 받음(상태 코드와 상관없음) | `success: true`. 받은 상태 코드를 `statusCode` 로 싣는다. 화면에 상태 코드와 함께 경로와 인증이 맞는지는 확인하지 않았다고 안내한다 |
+| host 가 SSRF 가드에 차단됨 | `HTTP_BLOCKED` |
+| 이름 풀이 · 연결 · TLS 실패, 시간 초과, 가드 고장 | `HTTP_CONNECT_FAILED`. 가드 고장의 문구는 HTTP/REST 와 같다 |
+| 웹훅 발송이 [보내기 전에 거르는 값](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md#요청-만들기)(`http` · `https` 가 아닌 `url`, 헤더로 쓸 수 없는 `default_headers` 등) | `INTEGRATION_INCOMPLETE`. 요청을 보내지 않는다 |
+
+실패 메시지에는 `url` 의 경로와 질의를 싣지 않는다. 비밀값이 들어 있을 수 있다. `statusCode` 는 부가 정보라 웹훅 테스트가 성공했을 때만 싣고 그 밖에는 키를 생략한다([부재 표현](../CLE-API/CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략) 기준 (b)).
 
 ## Cafe24
 
@@ -243,8 +252,9 @@ MCP 서버는 OAuth refresh token 을 갖지 않으므로 `token_expires_at` 이
 ## 구현 위치
 
 - `codebase/backend/src/modules/integrations/services/service-registry.ts` (서비스와 인증 유형 조합, 서비스별 자격 증명 필드와 가림, 권한 범위 프리셋)
-- `codebase/backend/src/modules/integrations/integrations.service.ts` (연결 테스트 분기, Email(SMTP) 의 `verify()`, Google · GitHub · Webhook 의 구조만 검증하는 연결 테스트)
-- `codebase/backend/src/modules/integrations/*-connection-tester.ts` (HTTP/REST · Database 연결 테스트)
+- `codebase/backend/src/modules/integrations/integrations.service.ts` (연결 테스트 분기, Email(SMTP) 의 `verify()`, Google · GitHub 의 구조만 검증하는 연결 테스트)
+- `codebase/backend/src/modules/integrations/*-connection-tester.ts` (HTTP/REST · Database · Webhook 연결 테스트)
+- `codebase/backend/src/modules/integrations/http-test-request.ts` (HTTP/REST · Webhook 연결 테스트의 전송)
 - `codebase/backend/src/modules/integrations/connection-test-codes.ts` (연결 테스트 결과 코드)
 - `codebase/backend/src/nodes/integration/_ops/http-credentials.ts` (HTTP/REST 인증 유형별 부착)
 - `codebase/backend/src/nodes/integration/database-query/database-connection.ts` (Database 연결 옵션 빌더와 연결 시점 판정 `stream` 팩토리. 노드와 연결 테스트가 함께 쓴다)
@@ -266,23 +276,34 @@ Google `account_email` 과 GitHub `login` 은 저장의 필수 필드인데 두 
 
 결정일: 2026-09-19
 
-통합 화면 정의는 다섯 서비스(Google·GitHub·HTTP·Database·Webhook)에 실제 연결 테스트(`tokeninfo`·`GET /user`·`GET base_url`·`SELECT 1`·`HEAD url`)를 약속했다. 그런데 `IntegrationsService.dispatchTest` 에는 그 테스터가 없었다. transport 테스터는 `mcp`·`email`, entity 테스터는 `cafe24`·`makeshop` 뿐이라 나머지는 구조만 맞으면 «Connection successful» 이었다. 틀린 비밀번호로도 연결 테스트가 성공했고, 테스트 성공을 조건으로 하는 자격 증명 교체도 통과했다. SMTP 가 같은 상태였다가 `verify()` 로 고친 선례와 같은 결함이다.
+Webhook 은 2026-12-26 에 [바꿨다](#웹훅-연결-테스트는-head-로-닿는지만-본다).
+
+통합 화면 정의는 다섯 서비스(Google·GitHub·HTTP·Database·Webhook)에 실제 연결 테스트(`tokeninfo`·`GET /user`·`GET base_url`·`SELECT 1`·`HEAD url`)를 약속했다. 그런데 `IntegrationsService.dispatchTest` 에는 그 테스터가 없었다. transport 테스터는 `mcp`·`email`, entity 테스터는 `cafe24`·`makeshop` 뿐이라 나머지는 구조만 맞으면 «Connection successful» 이었다. 틀린 비밀번호로도 연결 테스트가 성공했고, 테스트 성공을 조건으로 하는 자격 증명 교체도 통과했다.
 
 - **범위(사용자 결정, 2026-09-19)**: 처음에는 다섯 모두 구현하기로 했다. 조사해 보니 Google·GitHub·Webhook 은 그 통합을 쓰는 노드가 없었고 Google 은 토큰 갱신 경로도 없었다. 그래서 Database·HTTP 만 구현한다. 쓰는 곳이 있는 두 서비스에 피해가 몰린다. 나머지 셋은 테스트를 붙여도 확인할 대상이 없고, Google 은 갱신이 없어 테스트가 곧 거짓 실패가 된다. 노드가 생길 때 테스터를 함께 만든다.
 - **HTTP 의 4xx(401·403 제외)는 성공으로 둔다**: `base_url` 은 대개 API 의 뿌리라 404·405 가 흔하다. 실패로 두면 맞는 자격 증명의 교체가 막힌다. 메시지로 «확인하지 못했다» 를 분명히 하고 401·403 만 거부로 본다. 리다이렉트는 노드와 같이 5홉까지 따라가 리다이렉트 뒤에서 거부하는 서비스를 놓치지 않는다.
 - **코드 이름**: host 차단은 노드와 같은 코드를 쓴다(`DB_HOST_BLOCKED`·`HTTP_BLOCKED`, `EMAIL_HOST_BLOCKED` 선례). 나머지 다섯(`DB_AUTH_FAILED`·`DB_CONNECT_FAILED`·`HTTP_AUTH_FAILED`·`HTTP_CONNECT_FAILED`·`HTTP_SERVER_ERROR`)은 연결 테스트 전용이다. 이름이 가까운 노드 코드와 모집합이 다를 수 있다. 연결 테스트 코드는 UPPER_SNAKE_CASE 다(통합 상태 사유의 소문자 `auth_failed` 등과 다른 층의 값이다). `INTEGRATION_INCOMPLETE`·`INTEGRATION_AUTH_UNSUPPORTED` 는 그 다섯에 들지 않는다. 노드와 공유하는 공통 코드이고(`resolveHttpCredentials`) 요청을 보내기 전에 나온다.
-- **저장 전 연결 테스트의 «외부 호출 없음» 범위**: 구조 검증만 하는 서비스는 Cafe24·MakeShop(설계상, 토큰이 막 발급됐거나 설치 대기다)과 Google·GitHub·Webhook(구현 범위, 쓰는 노드가 없다)이다.
+- **저장 전 연결 테스트의 «외부 호출 없음» 범위**: 구조 검증만 하는 서비스는 Cafe24·MakeShop(설계상, 토큰이 막 발급됐거나 설치 대기다)과 Google·GitHub(구현 범위, 쓰는 노드가 없다)이다.
 - **카운터**: 연결 테스트 실패는 연속 네트워크 실패에 합산하지 않는다. Database 연결 테스트의 일회성 연결은 노드 실행의 커넥션 풀과 별개다.
-
 
 ### SOP 가 웹훅 통합을 써도 연결 테스트는 따로 만든다
 
 결정일: 2026-12-25
 
-위 결정은 「확인할 대상이 없다」 는 이유로 웹훅 연결 테스트를 미뤘다. SOP 도구 실행기가 웹훅 통합으로 요청을 보내면서 이 이유는 사라졌다. NERV Task `CLE-T-C1GEEQ` 는 바인딩만 다루고 연결 테스트는 후속 작업으로 남긴다.
+위 결정은 「확인할 대상이 없다」 는 이유로 웹훅 연결 테스트를 미뤘다. SOP 도구 실행기가 웹훅 통합으로 요청을 보내면서 이 이유는 사라졌다. NERV Task `CLE-T-C1GEEQ` 는 바인딩만 다루고 어떤 요청으로 확인할지는 후속 작업에서 정하기로 했다. 웹훅 수신 서버는 `POST` 만 받는 일이 많아 `HEAD url` 에 404 · 405 를 돌려준다.
 
-- 어떤 요청으로 확인할지부터 정해야 한다. 웹훅 수신 서버는 `POST` 만 받는 일이 많아 `HEAD url` 에 404 · 405 를 돌려준다. 실제 본문을 보내면 받는 쪽에 접수가 생긴다.
-- 그때까지 틀린 URL 은 첫 발송의 활동 로그와 통합의 `last_error` 로 드러난다.
+### 웹훅 연결 테스트는 `HEAD` 로 닿는지만 본다
+
+결정일: 2026-12-26
+
+위에서 미룬 연결 테스트를 NERV Task `CLE-T-6ZE6TF` 에서 만들었다.
+
+- 위에 적은 404 · 405 때문에 상태 코드로 실패를 가르지 않는다. 닿지 않는 주소와 TLS 문제는 걸러지고 경로와 인증은 첫 발송에서 드러난다.
+- 받는 서버가 내려가 있으면 자격 증명 교체도 막힌다. HTTP/REST 와 같다.
+- 상태 코드가 결과를 바꾸지 않으므로 인증 값이 든 기본 헤더를 보낼 까닭이 없다. 리다이렉트도 따라가지 않는다. 발송도 [따라가지 않는다](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md).
+- 코드는 HTTP/REST 연결 테스트와 함께 쓴다. 상태 코드 표시는 [받아들인 탐색 위험](CLE-INT-MANAGE-RUN.md#연결-테스트의-탐색-위험을-받아들인다) 안이다.
+- 기각: 시험용 본문을 보내는 안. 받는 쪽에 접수가 생긴다.
+- 기각: 이름 풀이와 TLS 까지만 확인하는 안. HTTP 로 답하지 않는 서버도 성공이 된다.
 
 ### SMTP 연결 테스트를 `verify()` 로 구현한다
 
@@ -292,7 +313,7 @@ Google `account_email` 과 GitHub `login` 은 저장의 필수 필드인데 두 
 
 ### SMTP SSRF 가드를 HTTP·Database 와 같은 `ALLOW_PRIVATE_HOST_TARGETS` 로 통일한다
 
-SMTP host 도 사설·loopback 주소를 가리킬 수 있어 SSRF 표면이 된다. 별도 opt-in 플래그(`SMTP_BLOCK_PRIVATE_HOSTS` 안)를 새로 만드는 대신 HTTP Request 와 Database Query 가 이미 쓰는 `ALLOW_PRIVATE_HOST_TARGETS` 를 다시 쓴다. 통합 노드 전반의 SSRF 방침(기본 차단, 셀프 호스팅만 해제)을 일관되게 지키고 노드마다 플래그가 갈리는 혼란을 막는다. 연결 테스트만 막고 실제 발송은 뚫리는 비대칭을 막기 위해 Send Email 핸들러에도 같은 가드를 적용한다.
+SMTP host 도 사설·loopback 주소를 가리킬 수 있어 SSRF 표면이 된다. 별도 opt-in 플래그(`SMTP_BLOCK_PRIVATE_HOSTS` 안)를 새로 만드는 대신 HTTP Request 와 Database Query 가 이미 쓰는 `ALLOW_PRIVATE_HOST_TARGETS` 를 다시 쓴다. 통합 노드의 SSRF 방침(기본 차단, 셀프 호스팅만 해제)이 플래그 하나로 유지된다. 연결 테스트만 막고 실제 발송은 뚫리는 비대칭을 막기 위해 Send Email 핸들러에도 같은 가드를 적용한다.
 
 코드 이름은 `EMAIL_HOST_BLOCKED` 다. HTTP 의 `HTTP_BLOCKED` 와 같은 메커니즘이지만 차단 원인(host)과 노드 도메인(email)을 드러내려고 `EMAIL_` prefix 에 `HOST_BLOCKED` 를 붙였다. 에러 코드 enum 은 노드 카테고리별 prefix 가 기준이므로 `HTTP_BLOCKED` 와 형태가 갈리는 것은 의도한 도메인 구분이다.
 
@@ -312,7 +333,7 @@ HTTP · Database 연결 테스트에서 SSRF 가드가 차단 판정이 아닌 �
 
 결정일: 2026-11-20
 
-NERV Task `CLE-T-691T4G`(Database) · `CLE-T-PTCRM4`(Email) 에서 두 연결 테스트도 노드와 같은 연결 시점 판정을 쓰게 했다. 연결 테스트만 연결 전 검사에 머물면 같은 자격 증명으로 테스트는 통과하는데 노드 실행은 막힐 수 있다. 테스트 결과와 노드 실행 결과가 갈리지 않도록 Database 는 노드와 같은 연결 옵션 빌더를, Email 은 노드와 같은 `getSocket` 을 쓴다. 방식과 기각한 대안은 [통합 노드 공통 — 에러 코드와 사설망 차단 Rationale](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#database-query--send-email-에도-연결-시점-판정을-넣는다) 에 있다.
+NERV Task `CLE-T-691T4G`(Database) · `CLE-T-PTCRM4`(Email) 에서 두 연결 테스트도 노드와 같은 연결 시점 판정을 쓰게 했다. 연결 테스트만 연결 전 검사에 머물면 같은 자격 증명으로 테스트는 통과하는데 노드 실행은 막힐 수 있다. 그래서 Database 는 노드와 같은 연결 옵션 빌더를, Email 은 노드와 같은 `getSocket` 을 쓴다. 방식과 기각한 대안은 [통합 노드 공통 — 에러 코드와 사설망 차단 Rationale](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#database-query--send-email-에도-연결-시점-판정을-넣는다) 에 있다.
 
 - Email 연결 테스트의 가드 고장은 코드를 `EMAIL_CONNECT_FAILED` 그대로 두고 메시지만 고정 문구 `The outbound address check failed.` 로 바꿨다. 2026-11-20 조율 세션에서 사람이 권장안을 골랐다. HTTP · Database 연결 테스트도 가드 고장을 각자의 연결 실패 코드로 내므로 같은 규칙을 따른다. 메시지를 고정한 이유는 [「연결 테스트도 가드 고장을 고정 문구로 알린다」](#연결-테스트도-가드-고장을-고정-문구로-알린다) 와 같다.
 

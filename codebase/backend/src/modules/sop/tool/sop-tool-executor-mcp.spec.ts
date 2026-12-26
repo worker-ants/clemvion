@@ -7,6 +7,9 @@ import {
   type FakeMcpReply,
   type FakeMcpScript,
   type FakeMcpServer,
+  FLOOD,
+  floodErrorReply,
+  floodReply,
   startFakeMcpServer,
 } from '../../mcp/__test-utils__/fake-mcp-server';
 import { McpClientService } from '../../mcp/mcp-client.service';
@@ -175,6 +178,23 @@ const onCall =
 
 const answer = (result: Record<string, unknown>) =>
   mcp({ respond: onCall({ result: { content: [], ...result } }) });
+
+/** 도구 호출에 `bytes` 만큼 큰 결과를 준다. */
+const oversized = (bytes: number) =>
+  mcp({
+    respond: (message) =>
+      message.method === 'tools/call'
+        ? floodReply(
+            message,
+            { content: [], structuredContent: { status: FLOOD } },
+            bytes,
+          )
+        : undefined,
+  });
+
+/** SOP 가 읽는 응답의 한도(100KB)를 넘는 크기와 MCP 응답을 읽는 한도(5MB)를 넘는 크기. */
+const OVER_RESPONSE_LIMIT = 102_401;
+const OVER_READ_LIMIT = 30 * 1024 * 1024;
 
 async function web(): Promise<FakeWebhookServer> {
   const server = await startFakeWebhookServer((res) => {
@@ -355,6 +375,42 @@ describe('SopToolExecutor — MCP 바인딩', () => {
       expect(failureOf(result).code).toBe('SOP_TOOL_OUTPUT_MISMATCH');
       expect(JSON.stringify(warn.mock.calls)).toContain('too_large');
     });
+
+    it.each(['tickets.get', 'tickets.mine', 'tickets.list', 'files.close'])(
+      '%s 에서 다 읽고 큰 것을 안 응답과 읽다가 끊은 응답은 같은 실패다',
+      async (contractId) => {
+        const seen: unknown[] = [];
+        for (const bytes of [OVER_RESPONSE_LIMIT, OVER_READ_LIMIT]) {
+          const http = await web();
+          const server = await oversized(bytes);
+          const { executor, ledger } = setup(server, http);
+          const result = await executor.call(call({ contractId }));
+          seen.push({ ...result, calls: [], durationMs: 0 });
+          expect(result.calls).toHaveLength(1);
+          expect(toolCalls(server)).toHaveLength(1);
+          expect(http.requests()).toEqual([]);
+          expect(ledger.start).not.toHaveBeenCalled();
+        }
+        expect(seen[0]).toMatchObject({
+          ok: false,
+          code: 'SOP_TOOL_OUTPUT_MISMATCH',
+        });
+        expect(seen[1]).toEqual(seen[0]);
+      },
+      30_000,
+    );
+
+    it('읽다가 끊은 까닭은 호출 기록과 활동 로그의 코드로 남는다', async () => {
+      const { executor, activity } = setup(await oversized(OVER_READ_LIMIT));
+      const result = await executor.call(call());
+      expect(result).not.toHaveProperty('sourceCode');
+      expect(result.calls).toMatchObject([
+        { outcome: 'failed', code: 'MCP_READ_LIMIT_EXCEEDED' },
+      ]);
+      expect(JSON.stringify(activity.logUsage.mock.calls)).toContain(
+        'MCP_READ_LIMIT_EXCEEDED',
+      );
+    }, 30_000);
 
     it('도구가 에러를 알리면 rejected 이고 서버의 글은 결과와 기록에 없다', async () => {
       const logs = (['log', 'warn', 'error', 'debug'] as const).map((level) =>
@@ -639,6 +695,47 @@ describe('SopToolExecutor — MCP 바인딩', () => {
           expect.anything(),
         );
       },
+    );
+
+    it('결과를 읽다가 끊으면 다시 부르지 않고 unknown_outcome 이다', async () => {
+      const server = await mcp({
+        respond: (message) =>
+          message.method === 'tools/call'
+            ? floodReply(message, { content: [], note: FLOOD }, OVER_READ_LIMIT)
+            : undefined,
+      });
+      const { executor, ledger } = setup(server);
+      expect(failureOf(await executor.call(createCall())).errorClass).toBe(
+        'unknown_outcome',
+      );
+      expect(toolCalls(server)).toHaveLength(1);
+      expect(ledger.finish).toHaveBeenCalledWith(
+        'l-1',
+        'unknown',
+        expect.anything(),
+      );
+    }, 30_000);
+
+    it.each([
+      [422, 'rejected', 'not_executed'],
+      [500, 'unknown_outcome', 'unknown'],
+    ])(
+      '본문이 읽기 한도를 넘은 HTTP %i 는 상태 코드로 나눈다',
+      async (status, errorClass, state) => {
+        const server = await mcp({
+          respond: onCall(floodErrorReply(status, OVER_READ_LIMIT)),
+        });
+        const { executor, ledger } = setup(server);
+        expect(failureOf(await executor.call(createCall())).errorClass).toBe(
+          errorClass,
+        );
+        expect(ledger.finish).toHaveBeenCalledWith(
+          'l-1',
+          state,
+          expect.anything(),
+        );
+      },
+      30_000,
     );
 
     it('부른 뒤 시한이 지나면 unknown_outcome 이고 연결 중에 지나면 다시 부를 수 있다', async () => {

@@ -2,19 +2,19 @@
 id: "CLE-INT-DATA-RUN"
 title: "통합 데이터와 흐름 — 실행과 정리 흐름"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-DATA"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-DATA"]
 area: "CLE-INT"
-content_hash: "7a992362c6cb2e3a11fadf4985db329522ef237f381670396154ec807151edc6"
+content_hash: "f64467237d00d3b792b6f76cad5436315b24ae3a9c7e939e023ee27d9b71aefe"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-R552S8"
 source_paths: []
-mirror_sha256: "6766cdf4b7efa8e8167514abc0b53a17f0032856abfb2a2e2b038910c9333ddd"
-etag: "sha256-4e066185de16d8172ff5d8de7403d93e72d0087a251e198617961f7d5e3a0d2d"
+mirror_sha256: "b9c2a398ac240fb3b7fccc8344c209c3a5151c768a2c42a7819e36b80ca39db5"
+etag: "sha256-56d26a97cd4b2f598acbd6ca3e5ae174ac1956cdaf50a575f9b63316d1713553"
 ---
 > 구현 상태: 구현됨 · 원문 출처는 부모 [통합 데이터와 흐름](CLE-INT-DATA.md) 머리 줄 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -63,7 +63,7 @@ sequenceDiagram
 - `IntegrationsService.logUsage` 는 통합 ID 대신 `getForExecution` 이 돌려준 통합을 받는다. 활동 로그 행의 `integration_id` 와 통합 행 UPDATE 는 그 통합의 `id` 로 하고 받은 엔티티를 저장하지 않는다. 통합을 얻기 전에 끝난 실행은 넘길 통합이 없어 기록하지 않는다. 자격 증명을 읽지 못한 경우(`IntegrationCredentialsUnreadableError`)도 `getForExecution` 이 통합을 돌려주지 않으므로 기록하지 않는다([통합 노드 공통 「자격 증명을 읽지 못한 통합은 얻지 못한 통합으로 본다」](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#자격-증명을-읽지-못한-통합은-얻지-못한-통합으로-본다)). 얻기 전에 끝나는 실패의 목록은 [통합 노드 공통 「공통 에러 코드」](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#공통-에러-코드) 의 «통합을 얻기 전에 끝난 실행의 기록» 이 정본이다. 서명은 [통합 노드 공통](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#integrationsservice-api-실행-엔진용) 에 있다.
 - 서비스 유형과 연결 상태는 서비스가 아니라 핸들러 기반 클래스가 3단계에서 검증한다(`integration-handler-base.ts`, [통합 노드 공통 「IntegrationHandlerBase」](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#integrationhandlerbase)). 연결 상태 실패의 메시지에는 상태와 사유를 싣는다. 통합을 얻은 뒤의 실패라 그 통합에 활동 로그를 남긴다.
 - `logUsage` 는 예외를 던지지 않는다. 기록 실패가 노드 실행을 깨지 않도록 삼킨다. `nodeExecutionId` 가 없으면 행을 쓰지 않는다.
-- MCP 도구 호출이 `MCP_AUTH_FAILED` 로 실패하면 `logUsage` 가 조건부 UPDATE 한 번으로 통합을 `error(auth_failed)` 로 바꾼다. 다른 사유의 `error` 도 바뀌고, 이미 `error(auth_failed)` 면 바뀌지 않는다. UPDATE 가 행을 바꾼 호출만 조치 필요 알림(계기 `mcp_call`)을 보낸다. 규칙의 정본은 [MCP 클라이언트 — 에러 처리 「인증 실패 상태 전환」](CLE-INT-MCP-ERROR.md#인증-실패-상태-전환) 이고 문구는 [통합 상태와 만료 알림 — 만료 스캐너와 알림 「조치 필요 알림」](CLE-INT-STATUS-SCAN.md#조치-필요-알림-integration_action_required) 이 정한다.
+- 외부 MCP 서버의 도구를 부르다 `MCP_AUTH_FAILED` 로 실패하면(SOP 도구 실행기는 도구를 부르기 전의 연결 · 목록 조회도 포함한다) `logUsage` 가 조건부 UPDATE 한 번으로 통합을 `error(auth_failed)` 로 바꾼다. 다른 사유의 `error` 도 바뀌고, 이미 `error(auth_failed)` 면 바뀌지 않는다. UPDATE 가 행을 바꾼 호출만 조치 필요 알림(계기 `mcp_call`)을 보낸다. 규칙의 정본은 [MCP 클라이언트 — 에러 처리 「인증 실패 상태 전환」](CLE-INT-MCP-ERROR.md#인증-실패-상태-전환) 이고 문구는 [통합 상태와 만료 알림 — 만료 스캐너와 알림 「조치 필요 알림」](CLE-INT-STATUS-SCAN.md#조치-필요-알림-integration_action_required) 이 정한다.
 - Cafe24·MakeShop 의 인증 실패와 네트워크 실패로 인한 오류 전이는 `logUsage` 가 아니라 각 클라이언트의 `markAuthFailed`·`recordNetworkFailure` 가 한다. 노드 실행 실패가 통합 상태를 어디까지 바꾸는지는 [통합 상태와 만료 알림](CLE-INT-STATUS.md) 의 미결 사항이다.
 - 재설치 대기 표시는 실행 경로가 보지 않는다. 표시가 있는 연결됨 행은 기존 토큰으로 계속 실행된다. 표시가 있는 오류·만료됨 행은 위 상태 검사에서 막힌다.
 
@@ -132,6 +132,7 @@ Redis pub/sub 을 고른 근거와 기각한 대안(유휴 타임아웃 단축)�
 - `codebase/backend/src/nodes/integration/cafe24/`, `codebase/backend/src/nodes/integration/makeshop/` (클라이언트의 토큰 갱신·상태 전이, 갱신 큐 워커)
 - `codebase/backend/src/nodes/ai/ai-agent/tool-providers/` (외부 MCP `McpToolProvider` 의 활동 로그 기록)
 - `codebase/backend/src/nodes/integration/_ops/integration-ops.ts` · `integration-usage.ts` (통합 operation 실행 층의 활동 로그 기록. Cafe24 · MakeShop 노드와 내부 MCP 브리지 `Cafe24McpToolProvider` · `MakeshopMcpToolProvider` 의 도구 호출이 같은 코드로 쓴다)
+- `codebase/backend/src/nodes/integration/_ops/mcp-operation.ts` · `mcp-failure.ts` (SOP 도구 실행기가 부른 외부 MCP 서버 호출의 활동 로그 기록과 실패 분류)
 
 ## Rationale
 

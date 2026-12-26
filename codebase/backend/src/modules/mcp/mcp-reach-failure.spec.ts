@@ -9,6 +9,7 @@ import {
   McpInvalidHeaderError,
 } from './mcp-client.service';
 import { classifyMcpReachError } from './mcp-reach-failure';
+import { McpReadLimitExceededError } from './mcp-read-limit';
 import { mcpErrorHint, mcpHttpStatusOf, mcpRpcCodeOf } from './mcp-sdk-error';
 
 const SERVER_TEXT = 'db-7 refused';
@@ -20,6 +21,7 @@ describe('classifyMcpReachError', () => {
     [new McpAuthError('x'), 'MCP_AUTH_FAILED'],
     [new McpInvalidHeaderError('x'), 'MCP_AUTH_FAILED'],
     [new TimeoutError('connect', 10), 'MCP_TIMEOUT'],
+    [new McpReadLimitExceededError(), 'MCP_READ_LIMIT_EXCEEDED'],
     [new StreamableHTTPError(401, SERVER_TEXT), 'MCP_AUTH_FAILED'],
     [new StreamableHTTPError(403, SERVER_TEXT), 'MCP_AUTH_FAILED'],
   ])('%s 은 단계와 무관하게 %s', (err, code) => {

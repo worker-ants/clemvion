@@ -15,8 +15,10 @@ import { MCP_LIST_TIMEOUT_MS } from './mcp-limits';
 import {
   GENERIC_CONNECT_FAILURE_MESSAGE,
   GENERIC_LIST_FAILURE_MESSAGE,
+  GENERIC_READ_LIMIT_MESSAGE,
   GENERIC_TIMEOUT_MESSAGE,
 } from './mcp-reach-failure';
+import { McpReadLimitExceededError } from './mcp-read-limit';
 
 /**
  * Result returned to the integrations preview-test endpoint when the user
@@ -53,7 +55,8 @@ export type McpFailureCode =
   | 'MCP_AUTH_FAILED'
   | 'MCP_CONNECT_FAILED'
   | 'MCP_LIST_FAILED'
-  | 'MCP_TIMEOUT';
+  | 'MCP_TIMEOUT'
+  | 'MCP_READ_LIMIT_EXCEEDED';
 
 /**
  * Performs a one-shot connect → optional tools/list probe against an MCP
@@ -98,14 +101,8 @@ export class McpTestConnectionService {
           );
           toolCount = list.tools.length;
         } catch (err) {
-          if (err instanceof TimeoutError) {
-            this.logInternal('MCP_TIMEOUT', err);
-            return {
-              success: false,
-              code: 'MCP_TIMEOUT',
-              message: GENERIC_TIMEOUT_MESSAGE,
-            };
-          }
+          const interrupted = this.classifyInterrupted(err);
+          if (interrupted) return interrupted;
           this.logInternal('MCP_LIST_FAILED', err);
           return {
             success: false,
@@ -133,7 +130,8 @@ export class McpTestConnectionService {
     }
   }
 
-  private classifyConnectError(err: unknown): TestConnectionResult {
+  /** 어느 단계에서든 같은 코드로 끝나는 실패. 시간이나 크기 한도에서 우리가 끊은 것이다. */
+  private classifyInterrupted(err: unknown): TestConnectionResult | undefined {
     if (err instanceof TimeoutError) {
       this.logInternal('MCP_TIMEOUT', err);
       return {
@@ -142,6 +140,20 @@ export class McpTestConnectionService {
         message: GENERIC_TIMEOUT_MESSAGE,
       };
     }
+    if (err instanceof McpReadLimitExceededError) {
+      this.logInternal(err.code, err);
+      return {
+        success: false,
+        code: err.code,
+        message: GENERIC_READ_LIMIT_MESSAGE,
+      };
+    }
+    return undefined;
+  }
+
+  private classifyConnectError(err: unknown): TestConnectionResult {
+    const interrupted = this.classifyInterrupted(err);
+    if (interrupted) return interrupted;
     if (err instanceof McpHttpsRequiredError) {
       return {
         success: false,

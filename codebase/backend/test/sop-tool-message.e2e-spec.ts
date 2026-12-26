@@ -12,6 +12,7 @@ import type { DataSource } from 'typeorm';
 
 import { verifySignatureHeader } from '../src/modules/external-interaction/notification-signature.util';
 import { Integration } from '../src/modules/integrations/entities/integration.entity';
+import { testWebhookConnection } from '../src/modules/integrations/webhook-connection-tester';
 import type { SopToolExecutor } from '../src/modules/sop/tool/sop-tool-executor';
 import { idempotencyKeyOf } from '../src/modules/sop/tool/sop-tool-keys';
 import type {
@@ -57,6 +58,7 @@ import { createWorkspaceApi } from './helpers/workspace-api';
  * - 저장할 때 암호화한 자격 증명으로 로그인하고 서명하는지.
  * - 같은 실행 키로 다시 부르거나 동시에 불러도 호출 기록 덕분에 한 번만 보내는지.
  * - 결과를 알 수 없는 발송을 같은 실행 키로 다시 보내지 않는지.
+ * - 저장한 웹훅 통합의 연결 테스트가 서버에 닿고 그 뒤의 발송도 되는지.
  * - 활동 로그가 한 줄 남고 메일 본문 · 받는 주소 · 서명 키는 없는지.
  *
  * 가짜 서버는 이 러너 프로세스의 loopback 에 띄운다. 사설 주소라 SSRF 가드를 이 프로세스에서만 끈다. 통합 행도 이
@@ -449,6 +451,29 @@ describe('SOP tool executor — email and webhook bindings (e2e)', () => {
   });
 
   describe('webhook', () => {
+    it('tests a stored webhook with one HEAD request before anything is sent', async () => {
+      const { hook, integrationId } = await hookServer((res, request) => {
+        res.writeHead(request.method === 'HEAD' ? 405 : 200).end();
+      });
+      const saved = await ds
+        .getRepository(Integration)
+        .findOneByOrFail({ id: integrationId });
+
+      const tested = await testWebhookConnection(
+        saved.authType,
+        saved.credentials,
+      );
+      const sent = await executor.call(await hookCall(integrationId, 'c-test'));
+
+      expect(tested).toMatchObject({ success: true, statusCode: 405 });
+      expect(sent).toMatchObject({ ok: true });
+      const [head, post] = hook.requests();
+      expect(hook.requests()).toHaveLength(2);
+      expect(head).toMatchObject({ method: 'HEAD', url: '/hook', rawBody: '' });
+      expect(head.headers).not.toHaveProperty('x-shop-signature');
+      expect(post).toMatchObject({ method: 'POST', url: '/hook' });
+    });
+
     it('sends one signed request per action key', async () => {
       const { hook, integrationId } = await hookServer();
 

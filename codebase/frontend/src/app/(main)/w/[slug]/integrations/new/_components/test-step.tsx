@@ -9,6 +9,7 @@ import {
   type ServiceDefinition,
 } from "@/lib/api/integrations";
 import type { TFunction } from "@/lib/i18n";
+import { webhookReachedMessage } from "../../_shared/webhook-reached-message";
 
 interface TestStepProps {
   service: ServiceDefinition;
@@ -98,10 +99,15 @@ export function TestStep({
               ? t("integrations.runningProbe")
               : failed
                 ? (message ?? t("integrations.checkAuthRetry"))
-                : t("integrations.readyMessage", {
+                : (webhookReachedMessage(
+                    serviceType,
+                    test.data?.statusCode,
+                    t,
+                  ) ??
+                  t("integrations.readyMessage", {
                     service: service.name,
                     name,
-                  })}
+                  }))}
           </p>
         </div>
       </div>
