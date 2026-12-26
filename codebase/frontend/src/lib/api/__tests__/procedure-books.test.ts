@@ -37,6 +37,7 @@ const BOOK: ProcedureBookSummary = {
   name: "Cafe24 CS 표준",
   description: null,
   templateKey: "cafe24-cs-standard",
+  sharedTemplate: null,
   latestVersion: {
     version: 3,
     versionId: "22222222-2222-4222-8222-222222222222",
@@ -175,6 +176,14 @@ describe("procedureBooksApi 상세 · 쓰기 엔드포인트", () => {
       name: "CS",
       files: [{ name: "book.yaml", content: "formatVersion: 1\n" }],
     });
+  });
+
+  it("공유 템플릿으로 만들면 sharedTemplateId 만 보내요", async () => {
+    postMock.mockResolvedValue(fakeAxios({ data: { id: BOOK.id } }));
+
+    await procedureBooksApi.create({ name: "CS", sharedTemplateId: "t-1" });
+
+    expect(postMock).toHaveBeenCalledWith("/procedure-books", { name: "CS", sharedTemplateId: "t-1" });
   });
 
   it("템플릿으로 만들면 templateKey 를 보내요", async () => {

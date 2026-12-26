@@ -11,7 +11,12 @@ import {
   type ProcedureBookDefinitionErrors,
   type ProcedureBookUsage,
 } from "@/lib/api/procedure-books";
-import type { TranslationKey } from "@/lib/i18n";
+import { serverErrorMessage, type ServerErrorKeyTable } from "@/lib/api/server-error-messages";
+import {
+  SHARED_TEMPLATE_ERROR_CODES,
+  SHARED_TEMPLATE_TARGET_LIMIT,
+} from "@/lib/api/shared-procedure-book-templates";
+import type { TFunction, TranslationKey } from "@/lib/i18n";
 import { YamlFileReadError } from "./read-yaml-files";
 
 /** 절차집 API 에러를 화면이 가르는 모양으로 읽는다. 코드별 `details` 모양은 CLE-SOP-BOOK-UI 「에러」. */
@@ -72,4 +77,46 @@ export function yamlRequestErrorKey(error: unknown): TranslationKey | undefined 
   if (code === PROCEDURE_BOOK_ERROR_CODES.importTimeout) return "procedureBooks.files.timedOut";
   if (code === "SERVICE_UNAVAILABLE") return "errors.codes.serviceUnavailable";
   return undefined;
+}
+
+/** 공유 템플릿 화면이 받는 코드의 문구. 역할 거부(403) 같은 그 밖의 코드는 공용 표에서 고른다. */
+export const SHARED_TEMPLATE_ERRORS: ServerErrorKeyTable = {
+  [SHARED_TEMPLATE_ERROR_CODES.reviewRequired]: "procedureBooks.sharedTemplates.errors.reviewRequired",
+  [SHARED_TEMPLATE_ERROR_CODES.versionConflict]: "procedureBooks.sharedTemplates.errors.versionConflict",
+  [SHARED_TEMPLATE_ERROR_CODES.sourceNotApproved]: "procedureBooks.sharedTemplates.errors.sourceNotApproved",
+  [SHARED_TEMPLATE_ERROR_CODES.targetNotAllowed]: "procedureBooks.sharedTemplates.errors.targetNotAllowed",
+  [SHARED_TEMPLATE_ERROR_CODES.targetLimitExceeded]: "procedureBooks.sharedTemplates.errors.targetLimitExceeded",
+  [SHARED_TEMPLATE_ERROR_CODES.definitionInvalid]: "procedureBooks.sharedTemplates.errors.definitionInvalid",
+  RESOURCE_NOT_FOUND: "procedureBooks.sharedTemplates.errors.notFound",
+  VALIDATION_ERROR: "procedureBooks.sharedTemplates.errors.invalid",
+};
+
+/**
+ * 공유 템플릿 API 의 실패를 화면 문구로 바꾼다. 공유 대상 때문에 막혔으면 응답의 값(막힌 워크스페이스 · 한도)을 함께 적는다.
+ * `workspaceName` 은 워크스페이스 ID 를 화면에 보이는 이름으로 바꾼다. 이름을 모르는 대상은 적지 않는다.
+ */
+export function sharedTemplateErrorMessage(
+  error: unknown,
+  t: TFunction,
+  fallback: string,
+  workspaceName?: (id: string) => string | undefined,
+): string {
+  if (axios.isAxiosError<ApiErrorBody>(error)) {
+    const code = extractApiCode(error);
+    const details = extractApiDetails(error);
+    if (code === SHARED_TEMPLATE_ERROR_CODES.targetLimitExceeded) {
+      const limit = field<unknown>(details, "limit");
+      return t("procedureBooks.sharedTemplates.errors.targetLimitExceeded", {
+        limit: typeof limit === "number" ? limit : SHARED_TEMPLATE_TARGET_LIMIT,
+      });
+    }
+    if (code === SHARED_TEMPLATE_ERROR_CODES.targetNotAllowed) {
+      const ids = field<unknown>(details, "workspaceIds");
+      const names = (Array.isArray(ids) ? ids : []).flatMap((id) => workspaceName?.(String(id)) ?? []);
+      if (names.length > 0) {
+        return t("procedureBooks.sharedTemplates.errors.targetNotAllowedNames", { names: names.join(", ") });
+      }
+    }
+  }
+  return serverErrorMessage(error, t, fallback, SHARED_TEMPLATE_ERRORS);
 }

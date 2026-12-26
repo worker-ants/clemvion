@@ -46,7 +46,9 @@ import { SopInboxPanel } from "@/components/procedure-book/inbox-panel";
 import { InboxReference } from "@/components/procedure-book/inbox-reference";
 import { ProcedureBookBadges } from "@/components/procedure-book/procedure-book-badges";
 import { readProcedureBookError } from "@/components/procedure-book/procedure-book-errors";
+import { PublishTemplateButton } from "@/components/procedure-book/publish-template-button";
 import { SopScenarioPanel } from "@/components/procedure-book/scenario-panel";
+import { SharedTemplateOrigin } from "@/components/procedure-book/shared-template-origin";
 import { useDetailTab } from "@/components/procedure-book/use-detail-tab";
 import { useIssueNavigation } from "@/components/procedure-book/use-issue-navigation";
 import { useDefinitionEditor } from "@/components/procedure-book/use-definition-editor";
@@ -211,6 +213,7 @@ export default function ProcedureBookDetailPage({
             {book.description && (
               <p className="text-sm text-[hsl(var(--muted-foreground))]">{book.description}</p>
             )}
+            <SharedTemplateOrigin origin={book.sharedTemplate} />
             <p className="text-xs text-[hsl(var(--muted-foreground))]">
               {t("procedureBooks.detail.updated", {
                 date: formatDate(book.updatedAt, "datetime", locale),
@@ -259,13 +262,13 @@ export default function ProcedureBookDetailPage({
                 <ShieldCheck className="mr-1.5 h-4 w-4" aria-hidden="true" />
                 {t("procedureBooks.detail.actions.approve")}
               </Button>
-              <Button variant="outline" size="sm" onClick={() => setShowImport(true)}>
-                <Upload className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                {t("procedureBooks.detail.actions.import")}
-              </Button>
               <Button variant="outline" size="sm" onClick={() => setShowAuthoring(true)}>
                 <FileText className="mr-1.5 h-4 w-4" aria-hidden="true" />
                 {t("procedureBooks.authoring.title")}
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setShowImport(true)}>
+                <Upload className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                {t("procedureBooks.detail.actions.import")}
               </Button>
             </RoleGate>
             <Button
@@ -277,6 +280,9 @@ export default function ProcedureBookDetailPage({
               <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
               {t("procedureBooks.detail.actions.export")}
             </Button>
+            <RoleGate minRole="admin">
+              <PublishTemplateButton book={book} />
+            </RoleGate>
             <RoleGate minRole="editor">
               <Button
                 variant="outline"

@@ -4,7 +4,8 @@ import { mockAuth, PAGE_READY_TIMEOUT, USER, WORKSPACE } from "../helpers/mock-a
 /**
  * e2e: 절차집 목록 → 새 절차집 → 템플릿으로 만들기 → 상세 (CLE-SOP-BOOK-UI 「목록」 · 「템플릿」).
  *
- * 템플릿 목록(`GET /api/procedure-book-templates`)과 만들기(`POST /api/procedure-books`) 응답은 mock 이다.
+ * 기본 템플릿 목록(`GET /api/procedure-book-templates`) · 공유 템플릿 목록(`GET /api/shared-procedure-book-templates`)과
+ * 만들기(`POST /api/procedure-books`) 응답은 mock 이다. 공유 템플릿이 없어서 하나뿐인 기본 템플릿이 미리 골라진다.
  * 만들기 요청에 고른 템플릿 키가 실리고, 만든 절차집은 승인 전 초안으로 열린다.
  */
 
@@ -32,6 +33,7 @@ function detail() {
     name: "우리 쇼핑몰 CS",
     description: null,
     templateKey: TEMPLATE.key,
+    sharedTemplate: null,
     latestVersion: null,
     hasUnapprovedChanges: true,
     createdAt: NOW,
@@ -51,6 +53,9 @@ test.describe("템플릿으로 절차집 만들기", () => {
       templateRequests += 1;
       return json(route, 200, { data: { items: [TEMPLATE] } });
     });
+    await page.route(/\/api\/shared-procedure-book-templates(\?|$)/, (route) =>
+      json(route, 200, { data: { items: [] } }),
+    );
     await page.route(/\/api\/procedure-books(\?|$)/, (route) => {
       if (route.request().method() === "POST") {
         createBodies.push(route.request().postDataJSON());

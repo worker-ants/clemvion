@@ -16,6 +16,11 @@ import {
   makeApprovalRequest,
 } from "@/components/procedure-book/__tests__/approval-request-fixtures";
 import { makeRun, makeSummary } from "@/components/procedure-book/__tests__/authoring-fixtures";
+import {
+  makeReceivedTemplate,
+  makeReview,
+  makeSharedTemplate,
+} from "@/components/procedure-book/__tests__/shared-template-fixtures";
 
 const pushMock = vi.fn();
 vi.mock("next/navigation", async () =>
@@ -64,6 +69,12 @@ vi.mock("@/lib/api/model-configs", async (importActual) => ({
   modelConfigsApi: { list: async () => [] },
 }));
 
+const sharedTemplates = vi.hoisted(() => ({ list: vi.fn(), publishReview: vi.fn() }));
+vi.mock("@/lib/api/shared-procedure-book-templates", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/api/shared-procedure-book-templates")>()),
+  sharedProcedureBookTemplatesApi: sharedTemplates,
+}));
+
 import ProcedureBookDetailPage from "../[id]/page";
 
 async function openGraphTab() {
@@ -100,6 +111,8 @@ describe("ProcedureBookDetailPage", () => {
       },
     ]);
     listVersionsMock.mockResolvedValue({ items: [], page: 1, totalItems: 0, totalPages: 0 });
+    sharedTemplates.list.mockResolvedValue([]);
+    sharedTemplates.publishReview.mockResolvedValue(makeReview());
   });
   afterEach(cleanup);
 
@@ -263,7 +276,80 @@ describe("ProcedureBookDetailPage", () => {
         /Its scenarios and their results, suggestions made from documents, customer request approval records, and alert rules that watch only this procedure book are deleted too/,
       ),
     ).toBeInTheDocument();
+    expect(screen.getByText(/A template published from this procedure book isn't deleted/)).toBeInTheDocument();
     expect(removeMock).not.toHaveBeenCalled();
+  });
+
+  it("머리 버튼을 저장 · 검증 · 승인 · 문서에서 초안 만들기 · 가져오기 · 내보내기 · 게시 · 삭제 순서로 놓아요", async () => {
+    setRole("admin");
+    await renderPage();
+    const publish = await screen.findByRole("button", { name: "Publish as template" });
+
+    const names = within(publish.closest("header")!)
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+    expect(names).toEqual([
+      "Save",
+      "Check",
+      "Approve",
+      "Draft from a document",
+      "Import",
+      "Export",
+      "Publish as template",
+      "Delete",
+    ]);
+  });
+
+  it("편집자에게는 게시 버튼을 숨기고 공유 템플릿 목록도 부르지 않아요", async () => {
+    await renderPage();
+    await screen.findByRole("heading", { name: "CS 표준" });
+
+    expect(screen.queryByRole("button", { name: /Publish/ })).not.toBeInTheDocument();
+    expect(sharedTemplates.list).not.toHaveBeenCalled();
+  });
+
+  it("승인 버전이 없으면 게시 버튼을 막고 이유를 보여요", async () => {
+    setRole("admin");
+    getMock.mockResolvedValue(makeBook({ latestVersion: null }));
+    await renderPage();
+
+    const button = await screen.findByRole("button", { name: "Publish as template" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription("You need an approved version to publish as a template");
+    expect(screen.getByText("You need an approved version to publish as a template")).toBeVisible();
+  });
+
+  it("이 워크스페이스가 이 절차집을 게시했을 때만 새 버전 게시로 보이고 누르면 게시 창을 열어요", async () => {
+    setRole("admin");
+    // 공유받은 템플릿과 다른 절차집으로 게시한 템플릿은 세지 않는다.
+    sharedTemplates.list.mockResolvedValue([
+      makeReceivedTemplate({ id: "t-a", procedureBookId: BOOK_ID }),
+      makeSharedTemplate({ id: "t-b", procedureBookId: "other-book" }),
+    ]);
+    await renderPage();
+    const first = await screen.findByRole("button", { name: "Publish as template" });
+    expect(first).not.toHaveAccessibleDescription();
+    fireEvent.click(first);
+    expect(await screen.findByRole("dialog", { name: "Publish as template" })).toBeInTheDocument();
+    expect(await screen.findByLabelText("Template name")).toHaveValue("CS 표준");
+
+    cleanup();
+    sharedTemplates.list.mockResolvedValue([makeSharedTemplate()]);
+    await renderPage();
+    expect(await screen.findByRole("button", { name: "Publish new version" })).toBeEnabled();
+  });
+
+  it("공유 템플릿으로 만든 절차집이면 머리에 템플릿과 새 버전을 알려요", async () => {
+    getMock.mockResolvedValue(
+      makeBook({ sharedTemplate: { name: "본사 CS 표준", publishVersion: 1, currentPublishVersion: 4 } }),
+    );
+    await renderPage();
+
+    expect(await screen.findByText("Template: 본사 CS 표준 (published version 1)")).toBeInTheDocument();
+    expect(screen.getByText("New version available")).toHaveAttribute(
+      "title",
+      expect.stringContaining("Published version 4"),
+    );
   });
 
   it("문서에서 만든 제안을 편집 중인 초안에 더하고 저장하지 않은 편집을 남겨요", async () => {
