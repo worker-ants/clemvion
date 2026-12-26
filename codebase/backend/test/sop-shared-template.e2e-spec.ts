@@ -77,6 +77,9 @@ describe('SOP 절차집 템플릿 공유 (e2e)', () => {
   let branchEditor: WorkspaceApi;
   let branchViewer: WorkspaceApi;
   let unshared: WorkspaceApi;
+  /** 본점 소유자가 소유한 워크스페이스를 하나 더 만든다. 지우는 테스트가 쓴다. */
+  let ownWorkspace: (name: string) => Promise<string>;
+  let asOwner: (workspaceId: string) => WorkspaceApi;
 
   const templateUrl = (id: string, rest = '') =>
     `${SHARED_TEMPLATES_URL}/${id}${rest}`;
@@ -122,12 +125,12 @@ describe('SOP 절차집 템플릿 공유 (e2e)', () => {
 
     const owner = await registerAndLogin(BASE_URL, uniqueEmail('spt'), db);
     ownerId = owner.userId;
-    const ownWorkspace = (name: string) =>
+    ownWorkspace = (name) =>
       createTeamWorkspace(BASE_URL, owner.accessToken, uniqueName(name));
     hqId = await ownWorkspace('SPT-HQ');
     branchId = await ownWorkspace('SPT-BRANCH');
     unsharedId = await ownWorkspace('SPT-UNSHARED');
-    const asOwner = (workspaceId: string) =>
+    asOwner = (workspaceId) =>
       createWorkspaceApi(BASE_URL, owner.accessToken, workspaceId);
     hq = asOwner(hqId);
     branch = asOwner(branchId);
@@ -565,6 +568,58 @@ describe('SOP 절차집 템플릿 공유 (e2e)', () => {
       shareCount: 0,
     });
     expect(republished.body.data.id).not.toBe(templateId);
+  }, 60_000);
+
+  it('워크스페이스를 지우면 게시한 템플릿과 공유 대상도 지워지고 다른 워크스페이스의 절차집은 남는다', async () => {
+    const deleteWorkspace = async (api: WorkspaceApi, workspaceId: string) =>
+      expect(answerOf(await api.delete(`/api/workspaces/${workspaceId}`))).toBe(
+        '200',
+      );
+    const publisherId = await ownWorkspace('SPT-CLOSING-HQ');
+    const publisher = asOwner(publisherId);
+    await createDefaultEmbedding(publisher);
+    const receiverId = await ownWorkspace('SPT-CLOSING-BRANCH');
+    const receiver = asOwner(receiverId);
+
+    const { bookId } = await createApprovedSource(publisher);
+    const templateId = await publishNew(publisher, bookId, [
+      branchId,
+      receiverId,
+    ]);
+    const made = (await createFromShared(branchEditor, templateId)).body.data;
+    expect(answerOf(await createFromShared(receiver, templateId))).toBe('201');
+
+    // 공유받은 쪽을 지우면 그 공유 대상만 빠진다
+    await deleteWorkspace(receiver, receiverId);
+    const detail = await publisher.get(templateUrl(templateId));
+    expect(answerOf(detail)).toBe('200');
+    expect(detail.body.data).toMatchObject({
+      publishVersion: 1,
+      shareCount: 1,
+    });
+    expect(
+      (detail.body.data.shares as Array<{ workspaceId: string }>).map(
+        ({ workspaceId }) => workspaceId,
+      ),
+    ).toEqual([branchId]);
+
+    // 게시한 쪽을 지우면 게시를 거둔 것과 같다
+    await deleteWorkspace(publisher, publisherId);
+    expect(await listItem(branchViewer, templateId)).toBeUndefined();
+    expect(answerOf(await createFromShared(branchEditor, templateId))).toBe(
+      NOT_FOUND,
+    );
+    expect(await originOf(branchViewer, made.id)).toEqual({
+      name: '본점 CS',
+      publishVersion: 1,
+      currentPublishVersion: null,
+    });
+    const left = await db.query(
+      `SELECT (SELECT count(*)::int FROM procedure_book_shared_template WHERE id = $1) AS templates,
+              (SELECT count(*)::int FROM procedure_book_shared_template_target WHERE template_id = $1) AS targets`,
+      [templateId],
+    );
+    expect(left.rows).toEqual([{ templates: 0, targets: 0 }]);
   }, 60_000);
 
   it('공유 대상은 더하고 뺀 뒤의 수로 50곳까지고 바꾼 것만 감사 로그에 남는다', async () => {
