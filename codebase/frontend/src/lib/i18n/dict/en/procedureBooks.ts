@@ -400,6 +400,17 @@ export const procedureBooks: Dict["procedureBooks"] = {
     mcpAddArgument: "Add argument",
     mcpResponseExampleHint:
       "Needed only when the contract maps outputs, a list or an owner ID path. Write an example tool result as JSON",
+    workflowRequest: "Workflow call",
+    workflowLabel: "Workflow label",
+    workflowLabelHint: "The workflow to call is chosen on the SOP Agent node. Enter only the name this procedure book uses for it",
+    workflowReadHint: "This is a read contract. Make sure this workflow doesn't change anything. The approval check can't tell",
+    workflowParams: "Parameters",
+    workflowParamsHint: "Use the same names as the manual trigger parameters of the workflow you'll call",
+    workflowParamsNone: "No parameters added",
+    workflowParamName: "New parameter name",
+    workflowAddParam: "Add parameter",
+    workflowResponseExampleHint:
+      "Needed only when the contract maps outputs, a list or an owner ID path. Write an example of what the workflow's last node returns as JSON",
     mcpErrorNotFound: "This integration can't be found. It was deleted or you can't view it",
     mcpErrorNotMcp: "This isn't an MCP integration",
     mcpErrorNotConnected: "This integration isn't connected. Check it on the integrations page",

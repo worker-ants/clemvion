@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import { collectAllPages, normalizePagedResponse } from "./paginated";
 
 export interface WorkflowData {
   id: string;
@@ -154,7 +155,25 @@ export interface WorkflowVersionDetail extends WorkflowVersionSummary {
   snapshot: VersionSnapshot;
 }
 
+/** 워크플로우 하나를 고르는 자리(SOP 에이전트 노드 설정)가 쓰는 쿼리. 워크스페이스의 워크플로우가 이름순으로 모두 들어 있다. */
+export const workflowOptionsQuery = {
+  queryKey: ["workflows", "options"] as const,
+  queryFn: () => workflowsApi.listOptions(),
+};
+
 export const workflowsApi = {
+  /** 워크스페이스의 워크플로우를 끝 페이지까지 읽는다. 한 페이지는 백엔드 상한인 100개다. */
+  async listOptions(): Promise<{ items: WorkflowData[] }> {
+    return {
+      items: await collectAllPages(async (page) => {
+        const { data } = await apiClient.get("/workflows", {
+          params: { limit: 100, sort: "name", order: "asc", page },
+        });
+        return normalizePagedResponse<WorkflowData>(data, page);
+      }),
+    };
+  },
+
   list: (params?: Record<string, string>) =>
     apiClient.get("/workflows", { params }),
 

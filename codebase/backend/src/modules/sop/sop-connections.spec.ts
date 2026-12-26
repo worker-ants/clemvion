@@ -134,12 +134,14 @@ describe('SOP_CONNECTION_SERVICES', () => {
       expect(sorted(listed)).toEqual(sorted(sending));
     });
 
-    it('바인딩 편집기에서 고르는 서비스와 같다', () => {
+    it('바인딩 편집기에서 고르는 서비스에서 연결이 없는 workflow 를 뺀 것과 같다', () => {
       const services = frontendList(
         'procedure-book/binding-model.ts',
         'BINDING_SERVICES',
       );
-      expect(sorted(services)).toEqual(sorted(SOP_CONNECTION_SERVICES));
+      expect(sorted(services)).toEqual(
+        sorted([...SOP_CONNECTION_SERVICES, 'workflow']),
+      );
     });
 
     it('노드 설정 패널의 연결 칸과 순서까지 같다', () => {

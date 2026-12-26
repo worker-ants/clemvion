@@ -29,6 +29,9 @@ export const BACKEND_ONLY_GRAPH_WARNING_RULE_IDS: ReadonlySet<string> =
     "sop_agent:connection-permission",
     "sop_agent:knowledge-base-missing",
     "sop_agent:member-source-mismatch",
+    "sop_agent:workflow-missing",
+    "sop_agent:workflow-params",
+    "sop_agent:workflow-waits-input",
   ]);
 
 /** SOP 에이전트 연결 권한 부족 경고 규칙. 설정 패널 연결 칸이 이 규칙만 골라 보인다. */

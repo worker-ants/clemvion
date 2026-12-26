@@ -473,6 +473,8 @@ export const editor: Dict["editor"] = {
       principalSourceMismatch: "Customer not verified",
       contractNotFound: "Tool contract not found",
       noConnection: "No connection",
+      noWorkflow: "No workflow",
+      workflowNotCallable: "Workflow not callable",
       bindingInvalid: "Invalid binding",
       callInvalid: "Missing action key",
       searchNotConfigured: "Guide search not configured",

@@ -64,7 +64,7 @@ export const ERROR_CLASS: Readonly<Record<string, TranslationKey>> = {
 };
 
 /**
- * 도구 실행기 코드 21개(백엔드 `SOP_TOOL_CODES`)의 짧은 표기. 설명 문장은 `ERROR_KO` 에 있다.
+ * 도구 실행기 코드 23개(백엔드 `SOP_TOOL_CODES`)의 짧은 표기. 설명 문장은 `ERROR_KO` 에 있다.
  * @internal — exported for parity guard (`__tests__/sop-trace-labels.test.ts`).
  */
 export const TOOL_CODE: Readonly<Record<string, TranslationKey>> = {
@@ -79,6 +79,8 @@ export const TOOL_CODE: Readonly<Record<string, TranslationKey>> = {
     "editor.sopTrace.toolCode.principalSourceMismatch",
   SOP_TOOL_CONTRACT_NOT_FOUND: "editor.sopTrace.toolCode.contractNotFound",
   SOP_TOOL_NO_CONNECTION: "editor.sopTrace.toolCode.noConnection",
+  SOP_TOOL_NO_WORKFLOW: "editor.sopTrace.toolCode.noWorkflow",
+  SOP_TOOL_WORKFLOW_NOT_CALLABLE: "editor.sopTrace.toolCode.workflowNotCallable",
   SOP_TOOL_BINDING_INVALID: "editor.sopTrace.toolCode.bindingInvalid",
   SOP_TOOL_CALL_INVALID: "editor.sopTrace.toolCode.callInvalid",
   SOP_TOOL_SEARCH_NOT_CONFIGURED: "editor.sopTrace.toolCode.searchNotConfigured",

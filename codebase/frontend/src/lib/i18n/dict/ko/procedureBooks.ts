@@ -396,6 +396,17 @@ export const procedureBooks = {
     mcpAddArgument: "인자 추가",
     mcpResponseExampleHint:
       "출력 · 목록 · 소유자 ID 경로를 적는 계약에만 필요해요. 도구가 돌려주는 결과 예시를 JSON 으로 써요",
+    workflowRequest: "워크플로우 호출",
+    workflowLabel: "워크플로우 이름표",
+    workflowLabelHint: "실제로 부를 워크플로우는 SOP 에이전트 노드에서 골라요. 여기에는 절차집에서 부를 이름만 적어요",
+    workflowReadHint: "조회 계약이에요. 이 워크플로우가 상태를 바꾸지 않는지 확인하세요. 승인 검증에서는 알 수 없어요",
+    workflowParams: "파라미터",
+    workflowParamsHint: "이름은 부를 워크플로우의 수동 트리거 파라미터와 같게 적어요",
+    workflowParamsNone: "더한 파라미터가 없어요",
+    workflowParamName: "새 파라미터 이름",
+    workflowAddParam: "파라미터 추가",
+    workflowResponseExampleHint:
+      "출력 · 목록 · 소유자 ID 경로를 적는 계약에만 필요해요. 워크플로우의 마지막 노드가 내는 결과 예시를 JSON 으로 써요",
     mcpErrorNotFound: "이 통합을 찾을 수 없어요. 지워졌거나 볼 수 없는 통합이에요",
     mcpErrorNotMcp: "MCP 통합이 아니에요",
     mcpErrorNotConnected: "연결된 상태가 아닌 통합이에요. 통합 화면에서 연결을 확인하세요",

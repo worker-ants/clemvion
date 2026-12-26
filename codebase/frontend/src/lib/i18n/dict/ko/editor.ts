@@ -470,6 +470,8 @@ export const editor = {
       principalSourceMismatch: "고객 확인 불가",
       contractNotFound: "도구 계약 없음",
       noConnection: "연결 없음",
+      noWorkflow: "워크플로우 없음",
+      workflowNotCallable: "부를 수 없는 워크플로우",
       bindingInvalid: "바인딩 오류",
       callInvalid: "실행 키 없음",
       searchNotConfigured: "안내 검색 미설정",

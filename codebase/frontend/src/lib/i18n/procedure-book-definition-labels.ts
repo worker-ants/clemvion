@@ -31,6 +31,9 @@ export const PROCEDURE_BOOK_DEFINITION_KO: Readonly<Record<string, string>> = {
     "응답 경로는 'a.b[0].c' 꼴이어야 해요. 조각마다 키 이름 하나와 [n] 0개 이상을 적고, 빈 문자열은 본문 전체예요",
   "owner-path-or-check": "소유자 확인은 path 와 check 가운데 하나만 적어야 해요",
   "params-without-check": "params 는 check 와 함께만 적을 수 있어요",
+  "bad-workflow-label":
+    "워크플로우 이름표는 1~{{max}}자이고 글자나 숫자로 시작하고 끝나야 해요. 사이에는 빈칸 · _ · - 도 쓸 수 있어요",
+  "bad-parameter-name": "파라미터 이름은 영문자나 _ 로 시작하고 영문자 · 숫자 · _ 로만 적어야 해요",
 
   // ── 정의 전체 ──
   "too-many-values": "정의의 값이 {{max}}개를 넘어요",

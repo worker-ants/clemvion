@@ -623,6 +623,7 @@ export const nodeConfigs: Dict["nodeConfigs"] = {
       book: "Procedure book",
       connections: "Connections",
       knowledgeBase: "Knowledge base",
+      workflows: "Workflows",
       models: "Models",
       identity: "Customer identification",
       limits: "Limits",
@@ -666,6 +667,16 @@ export const nodeConfigs: Dict["nodeConfigs"] = {
       threshold: "Similarity threshold",
       thresholdHint:
         "Documents that score below this aren't used in replies. If reranking is on for the knowledge base, the rerank score is compared instead. If the knowledge base has its own score cutoff, that value is used.",
+    },
+    workflows: {
+      placeholder: "Select a workflow",
+      loading: "Loading…",
+      loadFailed: "Couldn't load workflows",
+      missingSuffix: " (not found)",
+      empty: "No workflows yet",
+      link: "Open workflows",
+      notice:
+        "Workflows with nodes that wait for input, such as forms, can't be called. Pick a workflow that finishes within the tool timeout.",
     },
     models: {
       judgeConfig: "Decision model config",

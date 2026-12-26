@@ -58,6 +58,7 @@ function detail(state: State) {
           embeddingModel: "text-embedding-3-small",
           needsReapproval: false,
           usesKnowledgeBase: false,
+          workflowLabels: [],
         }
       : null,
     hasUnapprovedChanges: state.version === null,
