@@ -19,6 +19,8 @@ import {
 } from '../../common/utils/guarded-lookup-dispatcher';
 import { isBlockedIpLiteral } from '../../common/utils/ssrf/ip-classifier';
 import { stageInterrupt, untilAborted } from './mcp-interrupt';
+import { MCP_READ_LIMIT_WARNING } from './mcp-limits';
+import { limitReads, withReadLimit } from './mcp-read-limit';
 
 /**
  * Identifier sent to MCP servers in `clientInfo`. The MCP spec is happy with
@@ -275,6 +277,9 @@ const FORBIDDEN_HEADER_NAMES = new Set(
  * caps the number of simultaneous outbound MCP connections so a single
  * workspace cannot exhaust the Node event loop's connection capacity.
  *
+ * 서버의 응답은 읽기 한도(`MCP_MAX_READ_BYTES`)까지만 읽는다. 세션의 어느 요청이든 응답이 한도를 넘으면 그 요청만
+ * `McpReadLimitExceededError` 로 실패하고 세션은 남는다.
+ *
  * Connection failures surface as the SDK's native errors verbatim — callers
  * are expected to translate them into the `MCP_*` vocabulary at the boundary
  * where they enter user-visible state (`mcpDiagnostics`, `IntegrationUsageLog`).
@@ -284,7 +289,7 @@ export class McpClientService {
   private readonly logger = new Logger(McpClientService.name);
   private readonly limit: LimitFunction;
   private readonly connectTimeoutMs: number;
-  /** {@link guardedFetch} 가 나눠 쓰는 연결 시점 판정 dispatcher. 처음 쓸 때 만든다. */
+  /** {@link transportFetch} 가 나눠 쓰는 연결 시점 판정 dispatcher. 처음 쓸 때 만든다. */
   private readonly connectGuardDispatcher = createLazyGuardedDispatcher(() =>
     createGuardedLookupDispatcher(({ address }, hostname) => {
       if (!this.isBlockedHost(address.toLowerCase())) return null;
@@ -309,6 +314,7 @@ export class McpClientService {
     this.connectTimeoutMs =
       this.configService?.get<number>('mcp.connectTimeoutMs') ||
       DEFAULT_CONNECT_TIMEOUT_MS;
+    if (MCP_READ_LIMIT_WARNING) this.logger.warn(MCP_READ_LIMIT_WARNING);
   }
 
   /**
@@ -354,7 +360,7 @@ export class McpClientService {
     // 세션을 닫아서 건다. MCP 규격은 `initialize` 의 취소 통지를 금지하므로 SDK 의 `signal` 옵션도 쓰지 않는다.
     const transport = new StreamableHTTPClientTransport(url, {
       requestInit: { headers },
-      fetch: this.guardedFetch(),
+      fetch: this.transportFetch(),
     });
     const cancelNoticeSent = trackCancelNotice(transport);
 
@@ -369,12 +375,20 @@ export class McpClientService {
       signal,
     );
     try {
-      await untilAborted(() => client.connect(transport), stage.signal);
+      // 서버가 보내는 알림의 스트림도 이 문맥에서 열린다. 연결이 끝난 뒤 그 스트림이 읽기 한도를 넘으면 스트림만 끊긴다.
+      await withReadLimit(stage.signal, async (interrupted) => {
+        try {
+          await untilAborted(() => client.connect(transport), interrupted);
+        } catch (err) {
+          if (interrupted.aborted) {
+            client
+              .close()
+              .catch((closeErr: unknown) => this.warnClose(closeErr));
+          }
+          throw err;
+        }
+      });
     } catch (err) {
-      if (stage.signal.aborted) {
-        client.close().catch((closeErr: unknown) => this.warnClose(closeErr));
-        throw stage.signal.reason;
-      }
       // 연결 시점 판정이 막으면 fetch 오류의 `cause` 에 판정 오류가 있다. 사전 검사 차단과 같은 오류로 올린다.
       throw findCause(err, McpHostBlockedError) ?? err;
     } finally {
@@ -466,7 +480,7 @@ export class McpClientService {
    * - 해석에는 connect 타임아웃(`mcp.connectTimeoutMs`)과 같은 상한을 둔다. 시간 초과는 `TimeoutError` 로 던져
    *   `MCP_TIMEOUT` 으로 분류된다(검사를 건너뛰지 않는다).
    * - 시간 초과가 아닌 DNS 해석 실패는 막지 않는다(fail-open). 같은 이름은 SDK 의 fetch 에서도 풀리지 않아 연결 실패로 드러난다.
-   * - 검사와 SDK 의 실제 연결은 각자 해석한다. 그 사이 DNS 응답이 바뀌는 경우는 {@link guardedFetch} 가 연결할 때 다시
+   * - 검사와 SDK 의 실제 연결은 각자 해석한다. 그 사이 DNS 응답이 바뀌는 경우는 {@link transportFetch} 가 연결할 때 다시
    *   판정해서 막는다(NERV Task `CLE-T-BS1WD1`). 이 검사는 차단을 연결 전에 같은 오류로 알리려고 남긴다.
    */
   private async requireSafeResolvedHost(url: URL): Promise<void> {
@@ -501,20 +515,24 @@ export class McpClientService {
   }
 
   /**
-   * SDK transport 에 넘기는 fetch. 실제 연결이 쓰는 주소 조회에 {@link isBlockedHost} 판정을 넣은 dispatcher 를 붙인다.
-   * 연결할 때 푼 주소가 막힌 대역이면 연결하지 않고, `fetch` 오류의 `cause` 에 {@link McpHostBlockedError} 를 싣는다.
+   * SDK transport 에 넘기는 fetch. 응답을 읽기 한도까지만 읽고, 실제 연결이 쓰는 주소 조회에 {@link isBlockedHost} 판정을
+   * 넣은 dispatcher 를 붙인다. 연결할 때 푼 주소가 막힌 대역이면 연결하지 않고, `fetch` 오류의 `cause` 에
+   * {@link McpHostBlockedError} 를 싣는다.
    *
    * - 메시지는 사전 검사와 같이 사용자가 적은 호스트 이름만 싣는다. 해석된 주소는 서버 로그에만 남긴다.
-   * - `MCP_ALLOW_INSECURE_URL` 이 켜져 있으면 `undefined` 다. SDK 는 전역 fetch 를 쓴다.
-   * - SDK 의 요청(초기화 · 알림 스트림 · 인증 탐색)이 모두 이 fetch 를 쓰므로 같은 판정을 받는다.
+   * - `MCP_ALLOW_INSECURE_URL` 이 켜져 있으면 주소 판정만 빠진다. 읽기 한도는 그대로 건다.
+   * - SDK 의 요청(초기화 · 알림 스트림 · 인증 탐색)이 모두 이 fetch 를 쓰므로 같은 판정과 한도를 받는다.
    * - IP 리터럴 호스트는 연결 때 조회하지 않으므로 {@link requireSafeHttpsUrl} 이 맡는다.
    */
-  private guardedFetch(): FetchLike | undefined {
-    if (this.allowInsecureUrl) return undefined;
+  private transportFetch(): FetchLike {
+    if (this.allowInsecureUrl) {
+      return limitReads((input, init) => fetch(input, init));
+    }
     const dispatcher = this.connectGuardDispatcher.get();
     // `dispatcher` 는 Node fetch(undici) 확장이라 DOM 의 `RequestInit` 타입에 없다.
-    return (input, init) =>
-      fetch(input, { ...init, dispatcher } as RequestInit);
+    return limitReads((input, init) =>
+      fetch(input, { ...init, dispatcher } as RequestInit),
+    );
   }
 
   /**
@@ -560,7 +578,9 @@ export class McpClientService {
         );
       }
       this.deleteHeaderCaseInsensitive(headers, 'authorization');
-      headers.Authorization = `Bearer ${params.token}`;
+      headers.Authorization = this.sanitizeHeaderValue(
+        `Bearer ${params.token}`,
+      );
       return headers;
     }
 
@@ -604,9 +624,10 @@ export class McpClientService {
     if (typeof value !== 'string') {
       throw new McpInvalidHeaderError('Header value must be a string');
     }
-    if (/[\r\n\0]/.test(value)) {
+    // HTTP 요청에 실을 수 있는 글자는 탭과 Latin-1 의 인쇄 문자뿐이다. 그 밖의 글자는 보낼 때 fetch 가 값을 담은 문구로 거절한다.
+    if (/[^\t\x20-\x7e\x80-\xff]/.test(value)) {
       throw new McpInvalidHeaderError(
-        'Header value contains forbidden control characters',
+        'Header value contains characters that cannot be sent',
       );
     }
     return value;
@@ -654,15 +675,19 @@ class SessionImpl implements McpSession {
   ) {}
 
   listTools(params?: ListParams): Promise<ListToolsResult> {
-    return this.client.listTools(params);
+    return withReadLimit(undefined, (signal) =>
+      this.client.listTools(params, { signal }),
+    );
   }
 
   callTool(params: CallToolParams): Promise<CallToolResult> {
-    return this.client.callTool(
-      params,
+    return withReadLimit(
       undefined,
-      undefined,
-    ) as Promise<CallToolResult>;
+      (signal) =>
+        this.client.callTool(params, undefined, {
+          signal,
+        }) as Promise<CallToolResult>,
+    );
   }
 
   listToolsPage(
@@ -699,12 +724,13 @@ class SessionImpl implements McpSession {
   ): Promise<T> {
     const stage = stageInterrupt(label, timeoutMs, signal);
     try {
-      return await run({
-        signal: stage.signal,
-        timeout: timeoutMs + SDK_TIMEOUT_MARGIN_MS,
-      });
+      return await withReadLimit(stage.signal, (interrupted) =>
+        run({
+          signal: interrupted,
+          timeout: timeoutMs + SDK_TIMEOUT_MARGIN_MS,
+        }),
+      );
     } catch (err) {
-      if (stage.signal.aborted) throw stage.signal.reason;
       throw findCause(err, McpHostBlockedError) ?? err;
     } finally {
       stage.dispose();
@@ -712,19 +738,27 @@ class SessionImpl implements McpSession {
   }
 
   listResources(params?: ListParams): Promise<ListResourcesResult> {
-    return this.client.listResources(params);
+    return withReadLimit(undefined, (signal) =>
+      this.client.listResources(params, { signal }),
+    );
   }
 
   readResource(params: { uri: string }): Promise<ReadResourceResult> {
-    return this.client.readResource(params, undefined);
+    return withReadLimit(undefined, (signal) =>
+      this.client.readResource(params, { signal }),
+    );
   }
 
   listPrompts(params?: ListParams): Promise<ListPromptsResult> {
-    return this.client.listPrompts(params);
+    return withReadLimit(undefined, (signal) =>
+      this.client.listPrompts(params, { signal }),
+    );
   }
 
   getPrompt(params: GetPromptParams): Promise<GetPromptResult> {
-    return this.client.getPrompt(params, undefined);
+    return withReadLimit(undefined, (signal) =>
+      this.client.getPrompt(params, { signal }),
+    );
   }
 
   async close(): Promise<void> {

@@ -6,6 +6,7 @@ import {
   McpInvalidHeaderError,
 } from './mcp-client.service';
 import { MCP_ERROR_CODES } from './mcp-error-codes';
+import { McpReadLimitExceededError } from './mcp-read-limit';
 import { mcpHttpStatusOf } from './mcp-sdk-error';
 
 /**
@@ -22,6 +23,8 @@ export const GENERIC_CONNECT_FAILURE_MESSAGE =
   'Failed to connect to the MCP server. Verify the URL is reachable and the credentials are correct.';
 export const GENERIC_LIST_FAILURE_MESSAGE =
   'Connected to the MCP server but failed to list tools.';
+export const GENERIC_READ_LIMIT_MESSAGE =
+  'The MCP server response was too large to read.';
 const GENERIC_AUTH_FAILURE_MESSAGE = 'The MCP server rejected the credentials.';
 
 export type McpReachStage = 'connect' | 'list';
@@ -32,7 +35,8 @@ export type McpReachFailureCode =
   | typeof MCP_ERROR_CODES.AUTH_FAILED
   | typeof MCP_ERROR_CODES.CONNECT_FAILED
   | typeof MCP_ERROR_CODES.LIST_FAILED
-  | typeof MCP_ERROR_CODES.TIMEOUT;
+  | typeof MCP_ERROR_CODES.TIMEOUT
+  | typeof MCP_ERROR_CODES.READ_LIMIT_EXCEEDED;
 
 export interface McpReachFailure {
   code: McpReachFailureCode;
@@ -53,6 +57,9 @@ export function classifyMcpReachError(
   }
   if (err instanceof TimeoutError) {
     return { code: MCP_ERROR_CODES.TIMEOUT, message: GENERIC_TIMEOUT_MESSAGE };
+  }
+  if (err instanceof McpReadLimitExceededError) {
+    return { code: err.code, message: GENERIC_READ_LIMIT_MESSAGE };
   }
   const status = mcpHttpStatusOf(err);
   if (status === 401 || status === 403) {

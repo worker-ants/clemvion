@@ -11,10 +11,13 @@ import type { DataSource } from 'typeorm';
 
 import { Integration } from '../src/modules/integrations/entities/integration.entity';
 import {
+  FLOOD,
   type FakeMcpReply,
   type FakeMcpScript,
   type FakeMcpServer,
+  floodReply,
   startFakeMcpServer,
+  waitForTransfers,
 } from '../src/modules/mcp/__test-utils__/fake-mcp-server';
 import { readMcpConnectParams } from '../src/modules/mcp/mcp-connect-params';
 import { McpTestConnectionService } from '../src/modules/mcp/mcp-test-connection.service';
@@ -52,7 +55,8 @@ import { createWorkspaceApi } from './helpers/workspace-api';
  * - 인증 없는(`none`) 통합도 저장되고 연결 테스트 · 도구 목록 · 도구 호출이 되는지(V167).
  * - 같은 실행 키로 다시 부르거나 동시에 불러도 도구를 한 번만 부르는지.
  * - 결과를 알 수 없는 쓰기는 다시 부르지 않고, 도구를 부르기 전에 실패한 쓰기는 같은 실행 키로 다시 부를 수 있는지.
- * - 서버가 인증을 거절하면 통합 상태가 바뀌는지.
+ * - 서버가 인증을 거절하면 통합 상태가 바뀌고, 헤더로 쓸 수 없는 값이 저장돼 있으면 바뀌지 않는지.
+ * - 응답이 읽기 한도를 넘으면 쓰기는 결과를 알 수 없음으로 남고 다시 부르지 않는지.
  * - 활동 로그가 한 줄 남고 서버가 돌려준 글과 토큰은 없는지.
  *
  * 가짜 서버는 이 러너 프로세스의 loopback 에 띄운다. http 주소라 이 프로세스가 조립한 MCP 클라이언트만 주소 검사를 끈다.
@@ -186,6 +190,7 @@ describe('SOP tool executor — MCP bindings (e2e)', () => {
   async function mcpServer(
     script: FakeMcpScript = {},
     authType: 'bearer_token' | 'none' = 'bearer_token',
+    credentials: Record<string, unknown> = {},
   ): Promise<{ server: FakeMcpServer; integrationId: string }> {
     const server = await startFakeMcpServer({ tools: SERVER_TOOLS, ...script });
     closers.push(() => server.close());
@@ -199,6 +204,7 @@ describe('SOP tool executor — MCP bindings (e2e)', () => {
         credentials: {
           url: server.url,
           ...(authType === 'none' ? {} : { token: TOKEN }),
+          ...credentials,
         },
         scope: 'organization',
         status: 'connected',
@@ -395,6 +401,45 @@ describe('SOP tool executor — MCP bindings (e2e)', () => {
     ]);
   });
 
+  /** 도구 결과로 30MB 를 보내는 서버. 받는 쪽이 읽는 만큼만 보낸다. */
+  const floodedServer = () =>
+    mcpServer({
+      respond: (message) =>
+        message.method === 'tools/call'
+          ? floodReply(
+              message,
+              { content: [], structuredContent: { status: 'open', id: FLOOD } },
+              30 * 1024 * 1024,
+            )
+          : undefined,
+    });
+
+  it('stops reading an oversized write result, keeps it as unknown and does not call it again', async () => {
+    const { server, integrationId } = await floodedServer();
+
+    const first = await executor.call(await call(integrationId, 'c-flood'));
+    const again = await executor.call(await call(integrationId, 'c-flood'));
+
+    expect(codeOf(first)).toBe('SOP_TOOL_UNKNOWN_OUTCOME');
+    expect(codeOf(again)).toBe('SOP_TOOL_ALREADY_STARTED');
+    expect(toolCalls(server)).toHaveLength(1);
+    expect(await waitForTransfers(server)).toMatchObject([{ state: 'cut' }]);
+    expect(await ledgerRows(integrationId)).toMatchObject([
+      { state: 'unknown', output: null },
+    ]);
+    expect(await integrationHealth(integrationId)).toMatchObject({
+      status: 'connected',
+      lastErrorCode: 'MCP_READ_LIMIT_EXCEEDED',
+    });
+  }, 30_000);
+
+  it('stops reading an oversized read result and reports an output mismatch', async () => {
+    const { server, integrationId } = await floodedServer();
+    const result = await executor.call(await readCall(integrationId));
+    expect(codeOf(result)).toBe('SOP_TOOL_OUTPUT_MISMATCH');
+    expect(await waitForTransfers(server)).toMatchObject([{ state: 'cut' }]);
+  }, 30_000);
+
   it('records a write that failed before the tool call as not executed', async () => {
     // 목록에 도구가 없어서 쓰기를 보내지 않았다.
     const { server, integrationId } = await mcpServer({ tools: [] });
@@ -424,6 +469,24 @@ describe('SOP tool executor — MCP bindings (e2e)', () => {
       status: 'error',
       statusReason: 'auth_failed',
       lastErrorCode: 'MCP_AUTH_FAILED',
+    });
+  });
+
+  it('keeps the integration connected when a stored default header cannot be sent', async () => {
+    const { server, integrationId } = await mcpServer({}, 'bearer_token', {
+      default_headers: { 'X-Team': 'cs\r\nX-Injected: 1' },
+    });
+    const result = await executor.call(
+      await call(integrationId, 'c-bad-header'),
+    );
+    expect(result.ok).toBe(false);
+    expect(server.messages()).toEqual([]);
+    expect(await ledgerRows(integrationId)).toMatchObject([
+      { state: 'not_executed' },
+    ]);
+    expect(await integrationHealth(integrationId)).toMatchObject({
+      status: 'connected',
+      lastErrorCode: 'INTEGRATION_INCOMPLETE',
     });
   });
 
