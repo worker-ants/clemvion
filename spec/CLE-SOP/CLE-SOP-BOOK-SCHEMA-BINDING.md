@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-SCHEMA-BINDING"
 title: "절차집 정의 형식 — 바인딩"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-SCHEMA"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-SCHEMA"]
 area: "CLE-SOP"
-content_hash: "648a54cbf39e82a015ba485ad313dbc458bb22e7376637b69fc886da9f04de59"
+content_hash: "4603e15309c8014185176a38f3188aa769958684793e4d4aacd6a1a890d77087"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "9652e36557d64893d0acb78eb1ae5ad33d7296106a8a7fbbecdea26492754d55"
-etag: "sha256-62badb4a8380de091dd844a8de3ac391b5ea43e7c6bccfd3f90587baabc844de"
+mirror_sha256: "872d97e8c2836cff96c49b58d2f3437f9460694feadb94cebbef18542ef4f441"
+etag: "sha256-e23e1fed453e09311c792dcd6086f0dc5227c411c01aca9212675cdce2111bf7"
 ---
 ## 개요
 
@@ -27,14 +27,14 @@ etag: "sha256-62badb4a8380de091dd844a8de3ac391b5ea43e7c6bccfd3f90587baabc844de"
 
 | 필드 | 형식 | 뜻 |
 | --- | --- | --- |
-| `service` | `cafe24` · `makeshop` · `http` · `email` · `webhook` · `mcp` | 서비스 유형. 필수 |
-| `operation` | 문자열 | Cafe24 · MakeShop 의 operation ID(예 `order_get`)나 MCP 서버의 도구 이름. 카탈로그 키는 쓰지 않는다. 나머지 서비스에는 없다 |
-| `params` | operation 입력 필드 → 값 식 | 입력 매핑. `http` · `email` · `webhook` · `mcp` 는 아래 서비스별 절 |
+| `service` | `cafe24` · `makeshop` · `http` · `email` · `webhook` · `mcp` · `workflow` | 서비스 유형. 필수 |
+| `operation` | 문자열 | Cafe24 · MakeShop 의 operation ID(예 `order_get`), MCP 서버의 도구 이름, 워크플로우의 이름표. 카탈로그 키는 쓰지 않는다. 나머지 서비스에는 없다 |
+| `params` | operation 입력 필드 → 값 식 | 입력 매핑. `http` · `email` · `webhook` · `mcp` · `workflow` 는 아래 서비스별 절 |
 | `output` | 계약 출력 필드 → 응답 경로 | 출력 매핑 |
 | `rows` | `{ path, fields }` | 목록 매핑. `path` 는 응답의 목록 경로, `fields` 는 행 필드 → 행 안 경로 |
 | `owner` | `{ path }` 또는 `{ check, params }` | 소유자 확인. 아래 「소유자 확인」 |
 
-연결은 바인딩에 적지 않는다. 노드가 서비스 유형마다 연결을 고른다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)).
+연결은 바인딩에 적지 않는다. 노드가 서비스 유형마다 연결을 고른다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)). 워크플로우 바인딩은 이름표만 적고 실제 워크플로우는 노드가 이름표마다 고른다([워크플로우 설정](../CLE-NODE-AI/CLE-NODE-SOP-WF.md)).
 
 ## 값 식
 
@@ -49,7 +49,7 @@ etag: "sha256-62badb4a8380de091dd844a8de3ac391b5ea43e7c6bccfd3f90587baabc844de"
 
 - 그 밖의 `$` 로 시작하는 값은 승인 검증 오류다.
 - 문자열 중간의 `$` 는 리터럴 글자다. 값 식은 값 하나 전체를 차지하고 문자열 안에 끼워 넣지 못한다.
-- 값 식 하나는 단일 값 하나를 만든다. Cafe24 · MakeShop 과 MCP 의 배열 · 객체 종류 입력은 아래 「배열 · 객체 입력」대로 JSON 값 안에 값 식을 둔다.
+- 값 식 하나는 단일 값 하나를 만든다. Cafe24 · MakeShop, MCP, 워크플로우의 배열 · 객체 종류 입력은 아래 「배열 · 객체 입력」대로 JSON 값 안에 값 식을 둔다.
 
 ## 배열 · 객체 입력
 
@@ -58,10 +58,11 @@ Cafe24 · MakeShop operation 입력 가운데 종류가 배열 · 객체인 것�
 - 실행 때는 HTTP `params.body` 와 같은 규칙으로 푼다.
 - 승인 검증은 잎 값이 올바른 값 식인지와 값의 모양이 입력 종류와 맞는지만 보고 어기면 오류다([승인 검증 「바인딩 검사」](CLE-SOP-BOOK-CHECK.md#바인딩-검사)). 원소 안의 필드 이름과 형식은 [공통 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 operation 정의로 검사하고 그 실패는 [SOP 도구 실행기](CLE-SOP-TOOL.md)의 에러 분류를 따른다.
 - MCP 도구의 배열 · 객체 인자도 같은 방법으로 적는다. 원소 안의 필드는 실행 층도 보지 않고 서버가 검사한다.
+- 워크플로우의 배열 · 객체 파라미터도 같은 방법으로 적는다. 원소 안의 필드는 검사하지 않는다.
 
 ## 응답 경로
 
-`a.b[0].c` 처럼 점으로 조각을 나누고 조각마다 키 이름 하나와 `[n]` 0개 이상을 적는다. 빈 문자열은 응답 본문 전체다. 뿌리는 [공통 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 돌려준 응답 본문이다. 이메일과 MCP 의 뿌리는 아래 「이메일」 · 「MCP」에 있다.
+`a.b[0].c` 처럼 점으로 조각을 나누고 조각마다 키 이름 하나와 `[n]` 0개 이상을 적는다. 빈 문자열은 응답 본문 전체다. 뿌리는 [공통 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 돌려준 응답 본문이다. 이메일 · MCP · 워크플로우의 뿌리는 아래 「이메일」 · 「MCP」 · 「워크플로우」에 있다.
 
 - 키가 없거나 첨자가 범위 밖이거나 값이 JSON `null` 이면 값이 없는 것이다.
 - 점이나 대괄호가 들어간 키는 경로로 적지 못한다.
@@ -147,6 +148,22 @@ URL · 메서드 · 헤더 · 서명 키는 적지 않는다. 모두 연결에�
 - 응답 경로의 뿌리는 도구 결과의 `structuredContent` 다. 없으면 글 content 를 이은 값이다. 고르는 차례는 [MCP 바인딩 「응답」](CLE-SOP-TOOL-SERVICE-MCP.md#응답)에 있다. `responseExample` 에는 그 뿌리의 예시를 적는다.
 - 서버 주소 · 인증 · 헤더는 적지 않는다. 모두 연결에서 온다. 도구가 알린 `outputSchema` 도 적지 않는다.
 
+## 워크플로우
+
+같은 워크스페이스의 다른 워크플로우를 부르고 결과를 기다린다. 읽기 계약과 쓰기 계약에 모두 쓴다.
+
+| 필드 | 형식 | 뜻 |
+| --- | --- | --- |
+| `operation` | 문자열. 1 ~ 40자 | 필수. 워크플로우의 이름표. 글자 · 숫자로 시작하고 끝나며 사이에는 빈칸 · `_` · `-` 도 쓴다. 한글을 쓸 수 있다 |
+| `params` | 파라미터 이름 → 값 식이나 JSON 값 | 워크플로우의 수동 트리거 파라미터에 넣을 값. 이름은 영문자나 `_` 로 시작하고 영문자 · 숫자 · `_` 로만 적는다 |
+| `responseExample` | JSON | `output` · `rows` · `owner.path` 가운데 하나라도 있으면 필수. 승인 검증이 경로를 이 예시로 확인한다 |
+| `output` · `rows` · `owner` | 공통 필드와 같다 | |
+
+- 이름표는 워크플로우의 이름과 같지 않아도 된다. 두 계약이 같은 이름표를 적으면 같은 워크플로우를 부른다. 절차집에 워크플로우 ID 는 적지 않는다([근거](CLE-SOP-TOOL-SERVICE-WF.md#절차집에는-이름표만-적는다)).
+- 이름표나 파라미터 이름의 형식이 틀리면 정의 형식 에러다. 초안도 저장되지 않는다.
+- 파라미터가 실제 워크플로우와 맞는지는 절차집에서 볼 수 없다. 노드의 [그래프 경고](../CLE-NODE-AI/CLE-NODE-SOP-WF.md#그래프-경고)가 알리고 실행할 때 다시 본다([부르기 전](CLE-SOP-TOOL-SERVICE-WF.md#부르기-전)).
+- 응답 경로의 뿌리는 워크플로우의 최종 출력이다([응답](CLE-SOP-TOOL-SERVICE-WF.md#응답)). `responseExample` 에는 최종 출력의 예시를 적는다.
+
 ## 예시
 
 주문 조회 · 반품 요청 · 상품 조회를 Cafe24 바인딩으로 적었다. 주문 조회는 응답 경로로, 반품 요청은 주문 조회를 사전 조회로 불러 소유자를 확인한다. 상품 조회는 고객을 가리지 않는다.
@@ -204,7 +221,7 @@ tools:
       output: { 상품명: product.product_name, 판매가: product.price }
 ```
 
-담당 부서에 메일로 알리는 계약과 접수 사실을 웹훅으로 알리는 계약은 아래처럼 적는다.
+담당 부서에 메일로 알리는 계약, 접수 사실을 웹훅으로 알리는 계약, 교환을 접수하는 워크플로우를 부르는 계약은 아래처럼 적는다.
 
 ```yaml
 tools:
@@ -231,6 +248,22 @@ tools:
       params: { body: { event: ticket.created, ticket: $input.접수번호 } }
       responseExample: { id: T-100 }
       output: { 티켓번호: id }
+
+  - id: exchanges.request
+    type: create
+    access: owner
+    owner: { class: 주문, via: member_id }
+    input:
+      주문번호: { kind: string }
+      수량: { kind: number }
+    output: { 접수번호: { kind: string } }
+    binding:
+      service: workflow
+      operation: 교환 접수
+      params: { orderId: $input.주문번호, count: $input.수량 }
+      responseExample: { ticket: T-1 }
+      output: { 접수번호: ticket }
+      owner: { check: orders.get, params: { 주문번호: $input.주문번호 } }
 ```
 
 사내 티켓 서버의 도구로 접수 상태를 읽는 계약은 아래처럼 적는다.

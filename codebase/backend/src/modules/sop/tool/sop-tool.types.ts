@@ -4,9 +4,9 @@
  * runner(SOP 턴 처리)가 이 타입으로 실행기를 부른다. 연결 서비스 유형 · 연결 · principal · 지식 저장소 선택의 정본은
  * `../sop-connections` 다.
  */
+import type { ProcedureBookBinding } from '../book';
 import type {
   SopConnections,
-  SopConnectionService,
   SopKnowledgeBaseChoice,
   SopPrincipal,
 } from '../sop-connections';
@@ -50,6 +50,8 @@ export interface SopToolCall {
   args: Record<string, SopToolArg>;
   principal: SopPrincipal | null;
   connections: SopConnections;
+  /** 노드가 이름표마다 고른 워크플로우의 ID. 고르지 않은 이름표는 없다. */
+  workflows: Readonly<Record<string, string>>;
   /** 저장소를 고르지 않은 노드는 null 이다. */
   knowledgeBase: SopKnowledgeBaseChoice | null;
   dryRun: boolean;
@@ -60,6 +62,10 @@ export interface SopToolCall {
   /** action 의 `idempotencyKey` 가 가리키는 필요 값. 호출 기록의 잠금 키가 되어 대상 잠금이 쓴다. */
   targetKey?: string[];
   nodeExecutionId: string;
+  /** 부른 실행. 워크플로우 바인딩이 만드는 자식 실행의 부모다. */
+  executionId: string;
+  /** 부른 실행의 재귀 깊이. */
+  recursionDepth: number;
   workflowId: string;
   nodeId: string;
 }
@@ -81,14 +87,16 @@ export type SopCallPurpose = 'owner_check' | 'state_check' | 'main';
 export interface SopToolCallRecord {
   purpose: SopCallPurpose;
   contractId: string;
-  service: SopConnectionService;
-  /** operation ID. HTTP 는 메서드와 경로 템플릿(`GET /orders/{orderNo}`)이다. */
+  service: ProcedureBookBinding['service'];
+  /** operation ID. HTTP 는 메서드와 경로 템플릿(`GET /orders/{orderNo}`), 워크플로우는 이름표다. */
   operation: string;
   outcome: 'response' | 'mocked' | 'failed';
   status?: number;
   code?: string;
   /** MCP 응답에서 읽지 않은 content 의 종류마다 개수. 내용은 남기지 않는다. */
   droppedContent?: Record<string, number>;
+  /** 워크플로우 바인딩이 만든 자식 실행의 ID. 자식을 만들지 않았으면 없다. */
+  childExecutionId?: string;
   durationMs: number;
 }
 

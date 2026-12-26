@@ -14,8 +14,11 @@ import { SopToolLedgerEntry } from '../../src/modules/sop/tool/sop-tool-call.ent
 import { SopToolContracts } from '../../src/modules/sop/tool/sop-tool-contracts';
 import { SopToolExecutor } from '../../src/modules/sop/tool/sop-tool-executor';
 import { SopToolLedger } from '../../src/modules/sop/tool/sop-tool-ledger';
+import { SopToolWorkflows } from '../../src/modules/sop/tool/sop-tool-workflows';
 import { SOP_TOOL_TARGET_LOCK_MS_DEFAULT } from '../../src/modules/sop/tool/sop-tool.config';
 import type { SopActionKey } from '../../src/modules/sop/tool/sop-tool.types';
+import { CallableWorkflowQuery } from '../../src/modules/workflows/callable-workflow.query';
+import { Workflow } from '../../src/modules/workflows/entities/workflow.entity';
 import { IntegrationOps } from '../../src/nodes/integration/_ops/integration-ops';
 import { Cafe24ApiClient } from '../../src/nodes/integration/cafe24/cafe24-api.client';
 import { MakeshopApiClient } from '../../src/nodes/integration/makeshop/makeshop-api.client';
@@ -127,6 +130,12 @@ export function buildSopToolExecutor(
     ),
     guides ?? unusedDependency('SopGuideSearch'),
     knowledge ?? unusedDependency('SopKnowledgeSearch'),
+    new SopToolWorkflows(
+      new CallableWorkflowQuery(
+        dataSource.getRepository(Workflow),
+        dataSource.getRepository(Node),
+      ),
+    ),
   );
   return { executor, ops };
 }

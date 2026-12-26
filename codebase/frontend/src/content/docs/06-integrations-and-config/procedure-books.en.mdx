@@ -122,11 +122,11 @@ On the **Tools** tab, editors and above edit a tool's binding in a form on its t
   kind="component"
   file="codebase/frontend/src/components/procedure-book/binding-editor.tsx"
   symbol="BindingEditor"
-  describes="Binding editor on the tool card — service type, operation, input mapping, HTTP, email, webhook, and MCP requests, output mapping, owner check"
+  describes="Binding editor on the tool card — service type, operation, input mapping, HTTP, email, webhook, MCP, and workflow requests, output mapping, owner check"
 />
 
 <Steps>
-<Step>Pick one of cafe24, makeshop, http, email, webhook, or mcp in **Service type**. You can pick email and webhook only on contracts that change state (create, update, delete). Pick "(no binding)" to clear the binding. Changing the service type clears the operation, input mapping, and request fields (HTTP, email, webhook, MCP), and keeps the output, list, and owner mappings. The binding editor does not appear for `returns: guides` contracts.</Step>
+<Step>Pick one of cafe24, makeshop, http, email, webhook, mcp, or workflow in **Service type**. You can pick email and webhook only on contracts that change state (create, update, delete). Pick "(no binding)" to clear the binding. Changing the service type clears the operation, input mapping, and request fields (HTTP, email, webhook, MCP, workflow), and keeps the output, list, and owner mappings. The binding editor does not appear for `returns: guides` contracts.</Step>
 <Step>For Cafe24 and MakeShop, search by name, ID, or description in **Find an operation**, then pick from the dropdown. The dropdown is grouped by resource. Picking one adds a "Read" or "Side effects" mark, and an operation that needs separate approval also gets a "Separate approval" mark. When you change the operation, only the input mappings that the new operation also has are kept.</Step>
 <Step>In the **Input mapping** table, pick a value for each operation input field. "Required" and "Path input" rows come first. A value is "Contract input · field" (`$input.field`), "Customer ID ($principal.userId)", or "Literal". Pick "(not mapped)" to remove that key.</Step>
 <Step>In **Output mapping**, enter a response path for each contract output field. Clearing a field removes that mapping. If the contract has rows, also enter the **List path** and a path for each row field. If you clear the list path, the whole response body is read as the list.</Step>
@@ -243,6 +243,58 @@ These rules apply when an MCP tool is called.
 - If the server response exceeds the read limit (`MCP_MAX_READ_BYTES`, 5 MB by default), reading stops. A read contract fails because the response cannot be used. On a contract that changes state, the request has already gone out, so the call is recorded with an unknown outcome and is not sent again. If the tool list is too large under **Fetch from a server**, the editor tells you it could not be read. Runs look the tool up in the same list, so a tool in the unread part cannot be called even if you enter its name yourself. In that case, the operator has to raise the limit or the server has to offer a shorter tool list.
 - In a dry-run, the tool is not called even on a read contract, and a mock response is used. A dry-run may therefore not show the whole procedure flow. Check the flow with [scenario tests](#test-with-scenarios).
 
+#### Sub-workflow
+
+The `workflow` service type calls another workflow in the same workspace as a sub-workflow and waits for its result. Use it when a lookup or a request takes more than one API call: build it as a workflow and call that.
+
+The procedure book holds only a label. You [choose the actual workflow for each label](/docs/02-nodes/ai#choose-the-workflows-to-call) on the SOP Agent node.
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/binding-workflow.tsx"
+  symbol="WorkflowRequest"
+  describes="Workflow binding fields — workflow label, parameters, response example"
+/>
+
+<FieldTable rows={[
+  { name: "Workflow label", type: "String (1–40 characters)", required: "Yes", description: "The name the procedure book uses for the call. It starts and ends with a letter or digit, and spaces, `_`, and `-` are allowed in between. Two contracts with the same label call the same workflow." },
+  { name: "Parameters", type: "Rows", required: "-", description: "Enter a name in **New parameter name** and select **Add parameter**. Use the same names as the manual trigger parameters of the workflow you'll call. A name starts with an English letter or `_` and uses only English letters, digits, and `_`." },
+  { name: "Response example", type: "JSON", required: "Conditional", description: "Needed only when the contract maps outputs, a list, or an owner ID path. Write an example of what the workflow's last node returns." }
+]} />
+
+The called workflow reads a parameter as `$params.<name>`. An optional input with no value is left out of the parameters. To pass an array or object, pick "JSON value (array, object)" as the value and write a value expression at each leaf. Clearing the JSON field removes the parameter.
+
+##### Build the workflow you'll call
+
+- Do not add nodes that wait for input, such as forms. Display nodes with buttons, multi-turn AI nodes, and SOP Agent nodes wait for input too.
+- Make it finish within the tool call timeout. You set it in **Tool call timeout (sec)** on the SOP Agent node.
+- The output of the last node that ran is the result. If there are branches, return the same shape from every branch.
+- If the target you're looking for doesn't exist, return an empty result instead of failing.
+- Return a business rejection as output too. Example: `{ "result": "rejected", "reason": "past the deadline" }`
+
+##### Pass the customer ID
+
+Member information is not passed on by itself. If the workflow needs the customer ID, pick "Customer ID ($principal.userId)" as a parameter value. The conversation is not passed either.
+
+<Callout type="warn">Which store the customer ID belongs to is not checked. A workflow that receives it must look things up with a Cafe24 connection for the same store as the web chat's [member ID source](/docs/06-integrations-and-config/web-chat#use-with-a-cafe24-store). Do not use the customer ID for MakeShop lookups. Otherwise another person's orders could be shown.</Callout>
+
+##### Failures and repeat calls
+
+- If the chosen workflow can't be called, or the parameters don't match, the workflow is not started. A mismatch means you entered a parameter the manual trigger doesn't have, or left out a required one.
+- On a read contract, the call fails if the workflow fails. If the binding checks the owner with **Response path**, the answer is that the target does not exist.
+- On a contract that changes state, if the workflow fails or the timeout passes after it started, the outcome is recorded as unknown and it is not called again.
+- When the timeout passes or the conversation's run ends, the called workflow's run is cancelled too. External requests already sent are not undone.
+
+"Not called again" means the workflow is not started again. Node retries inside the workflow and duplicate request checks are up to whoever builds it.
+
+##### Things to know
+
+- You can pick it on both read contracts and contracts that change state. On a read contract, check yourself that the workflow changes nothing. The approval check reports a warning about it.
+- Editing the workflow does not require approving the procedure book again. The change takes effect right away.
+- Workflows can call other workflows up to 10 levels deep. A call made by the SOP Agent counts as one level.
+- Each call leaves its own run in the called workflow's [execution history](/docs/05-run-and-debug/run-results#browsing-execution-history), with **Sub-workflow** as the trigger source.
+- In a dry-run, the workflow is not called even on a read contract, and a mock response is used. Scenario tests don't call it either. Test that workflow separately with a manual run.
+
 #### Sending email and webhooks
 
 - On read contracts, email and webhook are not offered in the service type list. If a read contract already uses one, the approval check blocks it.
@@ -252,7 +304,7 @@ These rules apply when an MCP tool is called.
 
 #### Output path suggestions
 
-Output path suggestions come from the Cafe24 response field list, the HTTP, webhook, or MCP response example, or the email result (`messageId`, `accepted`, `rejected`). A path that is not among the suggestions is marked "Unverified path". MakeShop has no suggestions, so every path gets this mark.
+Output path suggestions come from the Cafe24 response field list, the HTTP, webhook, MCP, or workflow response example, or the email result (`messageId`, `accepted`, `rejected`). A path that is not among the suggestions is marked "Unverified path". MakeShop has no suggestions, so every path gets this mark.
 
 #### Pre-check lookup
 

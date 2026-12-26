@@ -62,6 +62,9 @@ describe("BACKEND_ONLY_GRAPH_WARNING_RULE_IDS", () => {
       "sop_agent:connection-permission",
       "sop_agent:knowledge-base-missing",
       "sop_agent:member-source-mismatch",
+      "sop_agent:workflow-missing",
+      "sop_agent:workflow-params",
+      "sop_agent:workflow-waits-input",
     ]);
     // 로컬 평가와 겹치는 규칙은 담지 않는다.
     expect(

@@ -8,6 +8,7 @@ import type {
   SopToolResult,
   SopToolSuccess,
 } from './sop-tool.types';
+import type { SopWorkflowRunner } from './sop-workflow-runner.port';
 
 /** 실행기 자기 단계에서 시한이 지났다. `SopToolExecutor.call` 이 `SOP_TOOL_TIMEOUT` 결과로 바꾼다. */
 export class DeadlineReached extends Error {}
@@ -23,7 +24,11 @@ export class ToolRun {
   };
   readonly calls: SopToolCallRecord[] = [];
 
-  constructor(private readonly call: SopToolCall) {}
+  /** @param workflowRunner 자식 실행을 부르는 함수. 사전 조회의 결과 재료에도 같은 것을 넘긴다. */
+  constructor(
+    private readonly call: SopToolCall,
+    readonly workflowRunner?: SopWorkflowRunner,
+  ) {}
 
   /** 주 호출이 성공 응답을 받았는가. 그 뒤의 실패는 상대가 처리했을 수 있다. */
   mainAnswered(): boolean {

@@ -76,6 +76,7 @@ const OK_CHECK: SopNodeCheckResult = {
       mallId: 'shop1',
     },
   },
+  workflows: {},
   version: 3,
 };
 
@@ -319,6 +320,7 @@ describe('SopAgentHandler 첫 진입', () => {
       workspaceId: 'ws-1',
       procedureBookId: BOOK_ID,
       connections: { cafe24: CAFE24_ID },
+      workflows: {},
     });
     expect(runtime.runTurn).not.toHaveBeenCalled();
     expect(out.status).toBe('waiting_for_input');
@@ -425,6 +427,15 @@ describe('SopAgentHandler 첫 진입', () => {
         cause: 'not_found' as const,
       },
       { service: 'cafe24', cause: 'not_found' },
+    ],
+    [
+      'SOP_WORKFLOW_MISSING',
+      {
+        code: 'SOP_WORKFLOW_MISSING' as const,
+        workflow: '교환 접수',
+        cause: 'not_set' as const,
+      },
+      { workflow: '교환 접수', cause: 'not_set' },
     ],
   ])(
     '확인이 실패하면(%s) 대기 없이 error 포트로 끝난다',
@@ -2579,6 +2590,121 @@ describe('toTurnInput', () => {
     ],
   ])('형식이 맞지 않으면 null 이다: %s', (_name, raw) => {
     expect(toTurnInput(raw, 'form_submitted')).toBeNull();
+  });
+});
+
+// 근거: [SOP 에이전트 노드 — 워크플로우](CLE-NODE-SOP-WF), [워크플로우 바인딩 「부르기 전」](CLE-SOP-TOOL-SERVICE-WF)
+describe('SopAgentHandler 의 서브 워크플로우', () => {
+  const WORKFLOW_ID = '44444444-4444-4444-8444-444444444444';
+  const WF_CONFIG = { ...CONFIG, workflows: { '교환 접수': WORKFLOW_ID } };
+  const WF_CHECK: SopNodeCheckResult = {
+    ...(OK_CHECK as Extract<SopNodeCheckResult, { ok: true }>),
+    workflows: { '교환 접수': WORKFLOW_ID },
+  };
+
+  async function enter(
+    runtime: SopNodeRuntimePort,
+    config: Record<string, unknown>,
+    overrides: Partial<ExecutionContext> = {},
+  ): Promise<Record<string, unknown>> {
+    const out = (await new SopAgentHandler(runtime).execute(
+      {},
+      config,
+      context({ rawConfig: config, ...overrides }),
+    )) as ResumableNodeHandlerOutput;
+    return out._resumeState as Record<string, unknown>;
+  }
+
+  it('첫 진입과 턴마다 노드 설정의 값을 확인에 넘긴다', async () => {
+    const runtime = fakeRuntime(WF_CHECK);
+    const state = await enter(runtime, WF_CONFIG);
+    await new SopAgentHandler(runtime).processMultiTurnMessage('x', state, {
+      source: 'ai_message',
+    });
+    expect(
+      runtime.check.mock.calls.map(([request]) => request.workflows),
+    ).toEqual([WF_CONFIG.workflows, WF_CONFIG.workflows]);
+  });
+
+  it('확인이 돌려준 맵과 깊이를 턴 맥락에 넣는다', async () => {
+    const runtime = fakeRuntime(WF_CHECK);
+    const state = await enter(runtime, WF_CONFIG, { recursionDepth: 4 });
+    await new SopAgentHandler(runtime).processMultiTurnMessage('x', state, {
+      source: 'ai_message',
+    });
+    const { ctx } = runtime.runTurn.mock.calls[0][0];
+    expect(ctx.workflows).toEqual({ '교환 접수': WORKFLOW_ID });
+    expect(ctx.recursionDepth).toBe(4);
+  });
+
+  it('재개할 때는 엔진이 다시 넣은 깊이를 쓴다', async () => {
+    const runtime = fakeRuntime(WF_CHECK);
+    const state = await enter(runtime, WF_CONFIG, { recursionDepth: 4 });
+    await new SopAgentHandler(runtime).processMultiTurnMessage(
+      'x',
+      { ...state, recursionDepth: 7 },
+      { source: 'ai_message' },
+    );
+    expect(runtime.runTurn.mock.calls[0][0].ctx.recursionDepth).toBe(7);
+  });
+
+  it('확인에서 걸리면 runner 를 부르지 않고 이름표와 까닭을 던진다 (REQ-SOPNODE-054)', async () => {
+    const runtime = fakeRuntime(WF_CHECK);
+    const state = await enter(runtime, WF_CONFIG);
+    runtime.check.mockResolvedValue({
+      ok: false,
+      failure: {
+        code: 'SOP_WORKFLOW_MISSING',
+        workflow: '교환 접수',
+        cause: 'not_found',
+      },
+    });
+    await expect(
+      new SopAgentHandler(runtime).processMultiTurnMessage('x', state, {
+        source: 'ai_message',
+      }),
+    ).rejects.toMatchObject({
+      code: 'SOP_WORKFLOW_MISSING',
+      details: { workflow: '교환 접수', cause: 'not_found' },
+    });
+    expect(runtime.runTurn).not.toHaveBeenCalled();
+  });
+
+  it('노드 등록이 받은 엔진의 실행 함수로 자식을 만든다', async () => {
+    const runtime = fakeRuntime(WF_CHECK);
+    const executeSync = jest.fn().mockResolvedValue({
+      executionId: 'child-1',
+      status: 'completed',
+      output: { ticket: 'T-1' },
+      callerStopped: false,
+    });
+    const handler = sopAgentNodeComponent.createHandler({
+      sopNodeRuntime: runtime,
+      workflowExecutor: { executeSync },
+    } as unknown as Parameters<
+      typeof sopAgentNodeComponent.createHandler
+    >[0]) as SopAgentHandler;
+    await handler.processMultiTurnMessage(
+      'x',
+      await enter(runtime, WF_CONFIG),
+      {
+        source: 'ai_message',
+      },
+    );
+
+    const { workflowRunner } = runtime.runTurn.mock.calls[0][0];
+    await expect(
+      workflowRunner?.run({
+        workspaceId: 'ws-1',
+        workflowId: WORKFLOW_ID,
+        input: {},
+        parentExecutionId: 'exec-1',
+        callerNodeExecutionId: 'ne-1',
+        recursionDepth: 1,
+        signal: new AbortController().signal,
+      }),
+    ).resolves.toMatchObject({ kind: 'ended', executionId: 'child-1' });
+    expect(executeSync).toHaveBeenCalledTimes(1);
   });
 });
 

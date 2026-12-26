@@ -47,6 +47,7 @@ const BOOK: ProcedureBookSummary = {
     embeddingModel: "text-embedding-3-small",
     needsReapproval: false,
     usesKnowledgeBase: false,
+    workflowLabels: [],
   },
   hasUnapprovedChanges: false,
   createdAt: "2026-11-01T09:00:00.000Z",

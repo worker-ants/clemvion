@@ -7,6 +7,10 @@ describe('cancellationReasonFromError (CLE-T-NP5VPK)', () => {
     ['RESUME_INCOMPATIBLE_STATE', 'system'],
     ['EXECUTION_QUEUE_WAIT_TIMEOUT', 'timeout'],
     ['WEBCHAT_IDLE_TIMEOUT', 'timeout'],
+    // 결과를 기다리는 자식 실행을 끊은 이유(CLE-EXEC-AWAIT). 등록하지 않으면 「사용자가 취소」로 알려진다.
+    ['CALLER_WAIT_TIMEOUT', 'timeout'],
+    ['CALLER_ENDED', 'system'],
+    ['CALLER_LOST', 'system'],
   ])('error.code=%s → cancelledBy=%s, error 를 그대로 싣는다', (code, by) => {
     expect(cancellationReasonFromError({ code, message: `m:${code}` })).toEqual(
       {

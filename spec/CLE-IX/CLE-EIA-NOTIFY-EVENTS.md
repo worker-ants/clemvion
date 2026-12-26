@@ -2,19 +2,19 @@
 id: "CLE-EIA-NOTIFY-EVENTS"
 title: "EIA 알림 웹훅 — 이벤트와 payload"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-NOTIFY"]
 area: "CLE-IX"
-content_hash: "c810942657747df53ebf8c7168afec2a2bb8f1193e1d0b60b4fce5f578ea772d"
+content_hash: "6ecc2524a56ab779b35710ae32b6c44e28524f7ab256ec50ad75f80d34f9be0e"
 read_as: "approved_fallback"
-task: "CLE-T-CZBP9M"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "6d12288956712afedbf8c519609af7d8ef44010497d611d3fd19f08c3c08e3f1"
-etag: "sha256-44174040d866311a65930c4d5b2751c9e65b8fbf2715c8b4a5476b089d171b62"
+mirror_sha256: "7645418cbace9fa14d1fe7249ecf0b1a490fc19bb56ff56234ddc4474b32a830"
+etag: "sha256-6f927f69709a5255bd4e6b7e22be6660caf21f77ecfd4cfdc9fbd0a8c7accbfb"
 ---
 ## 개요
 
@@ -70,8 +70,11 @@ etag: "sha256-44174040d866311a65930c4d5b2751c9e65b8fbf2715c8b4a5476b089d171b62"
   | `system` | `RESUME_*`(`CHECKPOINT_MISSING`·`FAILED`·`INCOMPATIBLE_STATE`) | rehydration 실패([장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md)) |
   | `timeout` | `EXECUTION_QUEUE_WAIT_TIMEOUT` | admission 큐 대기 5분 초과([큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md)) |
   | `timeout` | `WEBCHAT_IDLE_TIMEOUT` | 웹채팅 위젯 입력 대기 회수([External Interaction API](CLE-EIA.md)) |
+  | `timeout` | `CALLER_WAIT_TIMEOUT` | 자식 실행의 결과를 기다리던 쪽의 시한이 지남([기다림과 중단](../CLE-EXEC/CLE-EXEC-AWAIT.md#기다림과-중단)) |
+  | `system` | `CALLER_ENDED` | 자식 실행을 부른 실행이 사용자 취소가 아닌 이유로 끝남 |
+  | `system` | `CALLER_LOST` | 부른 서버가 없어져 시작하지 못한 자식 실행([버려진 자식 실행](../CLE-EXEC/CLE-EXEC-AWAIT.md#버려진-자식-실행)) |
 
-- 일반 사용자 취소에는 `error` 키가 없다. `null` 도 싣지 않는 부재다. `error` 는 시스템 취소의 사유를 더하는 부가 맥락이다. 사용자 취소는 `cancelledBy` 로 충분하므로 `error` 가 없는 것이 수신 측의 정상 경로다. 이 키 생략은 응답 바디 규칙인 [HTTP API 규약 §5.5](../CLE-API/CLE-API-CONV.md#55-부재-표현-null-과-키-생략) 의 기준 (b) 를 준용한다.
+- 일반 사용자 취소에는 `error` 키가 없다. `null` 도 싣지 않는 부재다. 부른 실행을 사용자가 취소해 끊긴 [자식 실행](../CLE-EXEC/CLE-EXEC-AWAIT.md#기다림과-중단)도 같다. `error` 는 시스템 취소의 사유를 더하는 부가 맥락이다. 사용자 취소는 `cancelledBy` 로 충분하므로 `error` 가 없는 것이 수신 측의 정상 경로다. 이 키 생략은 응답 바디 규칙인 [HTTP API 규약 §5.5](../CLE-API/CLE-API-CONV.md#55-부재-표현-null-과-키-생략) 의 기준 (b) 를 준용한다.
 - 같은 취소 전이를 여러 종결자가 각자 관측하면 저마다 `execution.cancelled` 를 낸다. 단일 발행 관문이 없다. payload 값은 모두 DB 정본을 읽어 같으므로 모순은 없고 중복만 생긴다. 수신 측은 `executionId` 와 종결 여부로 멱등하게 처리한다.
 - `cancelled` 의 `error` 는 자격 증명 가리기 대상이 아니다. 시스템 취소 경로가 `{ code, message }` 를 손으로 만들고 `toTerminalErrorPayload` 를 거치지 않기 때문이다. 지금은 모두 정적 상수 문자열이라 유출 위험이 없지만 구조적 보장은 아니다.
 
@@ -188,7 +191,7 @@ etag: "sha256-44174040d866311a65930c4d5b2751c9e65b8fbf2715c8b4a5476b089d171b62"
 ```
 
 - `error.code` 는 엔진 수준 에러 코드이거나 노드 수준 실패의 노드 에러 코드(예: `LLM_CALL_FAILED`)다. 엔진 코드 목록은 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md), 노드 코드 목록은 `codebase/backend/src/nodes/core/error-codes.ts` 에 있다. `EXECUTION_TIMEOUT` 은 Code 노드 스크립트 타임아웃, `EXECUTION_TIME_LIMIT_EXCEEDED` 는 엔진의 누적 실행 시간 한도 초과다.
-- `code` 는 `null` 일 수 있다. 코드를 만드는 경로는 여럿이다(sentinel `ErrorPortFallbackError`·`ExecutionTimeLimitError`, 늘 붙는 `WORKER_HEARTBEAT_TIMEOUT`, 취소 계열 `RESUME_*`·`EXECUTION_QUEUE_WAIT_TIMEOUT`·`WEBCHAT_IDLE_TIMEOUT`). 그러나 일반 `catch` 경로에는 분류할 코드가 없어 "항상 있다" 를 약속할 수 없다. 수신 측 처리는 정해져 있다. [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md) 은 `error.code === null` 을 내부 실패 안내로 대신한다.
+- `code` 는 `null` 일 수 있다. 코드를 만드는 경로는 여럿이다(sentinel `ErrorPortFallbackError`·`ExecutionTimeLimitError`, 늘 붙는 `WORKER_HEARTBEAT_TIMEOUT`, 취소 계열 `RESUME_*`·`EXECUTION_QUEUE_WAIT_TIMEOUT`·`WEBCHAT_IDLE_TIMEOUT`·`CALLER_*`). 그러나 일반 `catch` 경로에는 분류할 코드가 없어 "항상 있다" 를 약속할 수 없다. 수신 측 처리는 정해져 있다. [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md) 은 `error.code === null` 을 내부 실패 안내로 대신한다.
 - `failed` 의 `error` 는 모든 발행 경로에서 객체다(`toTerminalErrorPayload` 로 발행 네 곳을 일원화). 다만 배포 경계에서 다시 재생되는 옛 이벤트는 문자열을 실을 수 있다. 그래서 채팅 채널 디스패처와 에디터 프런트엔드는 문자열을 받는 분기를 일부러 남긴다. 그 분기는 지울 대상이 아니다.
 - `message`·`details` 는 자격 증명 패턴(`Bearer …`, 자격 증명이 든 URI 등)을 `***` 로 가린다. `code`·`nodeId` 는 원문 그대로다. JSON 형태의 `message` 는 가린 뒤 다시 직렬화하므로 공백 같은 서식이 달라질 수 있다(파싱은 된다). 범위와 남은 갭은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이 정한다.
 

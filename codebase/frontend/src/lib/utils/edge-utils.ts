@@ -48,6 +48,10 @@ export function resolvePortType(
   const def = getNodeDefinition(sourceNodeType);
   if (def?.isContainer && sourceHandle === "done") return "system";
 
+  // 정보 추출기는 모드와 상관없이 `error` 말고는 모두 시스템 포트를 낸다. 정의의 정적 `outputs` 에는 멀티턴
+  // 포트가 없고 `out` 도 data 로 적혀 있어 아래 규칙으로는 알 수 없다.
+  if (def?.dynamicPorts?.kind === "info-extractor-mode") return "system";
+
   // 정의에 적힌 포트 종류를 따른다. SOP 에이전트의 시스템 포트가 여기로 온다.
   const declared = def?.outputs.find((p) => p.id === sourceHandle)?.type;
   if (declared === "error" || declared === "system") return declared;

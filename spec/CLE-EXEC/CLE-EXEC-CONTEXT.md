@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTEXT"
 title: "실행 컨텍스트"
 type: "convention"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "3824b78a8d07bf22a9223608d9ff3a509cf4a205d14aa78ae61e9e9d694b8cd8"
+content_hash: "b8c2ab590aa1a0b37ce41ba0ff9ada0718d78e036d6b3bdea9e6e0cf6cc5971b"
 read_as: "approved_fallback"
-task: "CLE-T-SPW8MA"
+task: "CLE-T-H04HYM"
 source_paths: ["spec/5-system/4-execution-engine.md", "spec/conventions/execution-context.md"]
-mirror_sha256: "509ee72fe8dcec0edaf28627ab0b5b58d67e23b4533835b85d915f1922bfd7cd"
-etag: "sha256-7b494bdaeb78f28eb84113b37b8916a3da251aed3c7e6075cb8409f17d114b2f"
+mirror_sha256: "a68f189c5de6587dbc576e35f30145d0ebcfe70623e85702f439a7fc2e02c8f3"
+etag: "sha256-32f0399a9b328d7ba1720f23d62657943c4cc42c627ffe4208b2b3017e7d4621"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/execution-context.md` (전체), `spec/5-system/4-execution-engine.md` (§6.1~§6.3, Rationale "실행 컨텍스트 in-memory + DB durable") · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -60,9 +60,10 @@ etag: "sha256-7b494bdaeb78f28eb84113b37b8916a3da251aed3c7e6075cb8409f17d114b2f"
    - 한 노드 종류만 읽고 엔진이 서버의 검증 결과나 실행 그래프에서 읽은 값으로 채우는 필드는 그 노드 전용 확장 인터페이스(`extends ExecutionContext`)에 둔다. 엔진은 그 노드를 실행하거나 재개할 때만 채우고 요청 원문은 넣지 않는다. 이 갈래의 필드는 SOP 에이전트 노드의 `principal` · `identity` · `outOfScopePortConnected` 셋이다. 분류 근거는 [Rationale](#sop-에이전트-노드의-principal-을-노드-전용-확장-필드로-둔다)에 있다.
    - 기존 필드(`abortSignal`, `rawConfig`, `recursionDepth` 등)는 도입 때의 근거를 각자 갖고 있다. 이 규칙은 그 필드들을 옮기라는 뜻이 아니고 **앞으로 더하는 필드**에 적용한다.
 4. **엔진 내부 필드(`_` 접두)**: 노드 핸들러가 **읽지 않고** 엔진의 그래프 순회와 컨텍스트 라우팅에만 쓰는 상태는 `_` 접두로 표시한다. `node-handler.interface.ts` 에 `_` 접두 선택 필드로 두되 핸들러 계약 표면에는 넣지 않는다. 안정 핵심도 컨테이너 전용도 아닌 엔진 전용 범주다.
-   - `_executedNodes`: 서브 워크플로우 인라인 순회에서 이미 실행한 노드 집합.
-   - `_contextKey?: string`: `ExecutionContextService` 의 메모리 `Map<key, ExecutionContext>` 라우팅 키. 기본값은 `executionId` 다. 백그라운드가 아닌 컨텍스트는 늘 이 값이라 동작이 그대로다. Background 본문만 `bg:<executionId>:<backgroundRunId>` 형태의 별도 키를 쓴다. 메모리 Map 라우팅 전용이고 Redis 키 패턴과 무관하다([비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md)).
-   - `_callStack?: ResumeCallStackFrame[]`: 중첩 `executeInline` 호출 체인을 park·재개하기 위한 엔진 내부 프레임 스택. 새로 park 할 때 `Execution.resume_call_stack` 에 저장되고 rehydration 이 이 스택으로 서브 워크플로우 프레임을 하나씩 다시 들어간다. 핸들러는 읽지 않고 엔진(`driveCallStackResume`·`driveResumeFrame`)만 참조한다([장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md)).
+   - `_executedNodes`: 인라인 순회에서 이미 실행한 노드 집합.
+   - `_contextKey?: string`: `ExecutionContextService` 의 메모리 `Map<key, ExecutionContext>` 라우팅 키. 기본값은 `executionId` 다. Background 본문만 `bg:<executionId>:<backgroundRunId>` 형태의 별도 키를 쓴다. 메모리 Map 라우팅 전용이고 Redis 키 패턴과 무관하다([비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md)).
+   - `_callStack?: ResumeCallStackFrame[]`: 중첩 `executeInline` 호출 체인을 park·재개하기 위한 프레임 스택. 새로 park 할 때 `Execution.resume_call_stack` 에 저장되고 rehydration 이 이 스택으로 서브 워크플로우 프레임을 하나씩 다시 들어간다. 엔진(`driveCallStackResume`·`driveResumeFrame`)만 참조한다([장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md)).
+   - `_inputWaitForbiddenBy` · `_calledForResult`: 입력 대기 금지 표시([본문 제약](CLE-EXEC-CONTAINER.md#본문-제약), [결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md#입력-대기를-허용하지-않는다)).
    - `_executedNodes` 와 `_contextKey` 는 이 분류가 생기기 전에 더해졌고 규칙 4 를 만들며 소급해 분류했다.
    - `_resumeState`·`_retryState` 는 `ExecutionContext` 필드가 아니고 핸들러 반환값(`NodeHandlerOutput`)의 최상위 내부 필드다. 정본은 [노드 출력 규약 Principle 0](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-0-노드-출력의-다섯-필드) 이다.
 5. **`variables.__*` 시스템 예약 이름**: `ExecutionContext.variables` 는 사용자 정의 워크플로우 변수 맵이다. 엔진은 실행을 시작할 때 시스템 값을 `__`(밑줄 두 개) 접두 키로 이 맵에 넣는다. `__*` 는 예약 접두어이고 사용자 변수 이름에 `__` 를 쓸 수 없다.

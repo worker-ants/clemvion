@@ -213,6 +213,8 @@ export interface SopToolCall {
     source: { service: 'cafe24'; mallId: string } | null;
   } | null;
   connections: SopConnections;
+  /** 노드가 이름표마다 고른 워크플로우의 ID. 고르지 않은 이름표는 없다. */
+  workflows: Readonly<Record<string, string>>;
   /** 노드가 고른 지식 저장소와 점수 하한. 고르지 않았으면 null 이다. */
   knowledgeBase: SopKnowledgeBaseChoice | null;
   dryRun: boolean;
@@ -225,6 +227,9 @@ export interface SopToolCall {
   };
   targetKey?: string[];
   nodeExecutionId: string;
+  /** 부른 실행과 그 재귀 깊이. 워크플로우 바인딩이 만드는 자식 실행의 부모와 깊이가 된다. */
+  executionId: string;
+  recursionDepth: number;
   workflowId: string;
   nodeId: string;
 }
@@ -239,6 +244,8 @@ export interface SopToolCallRecord {
   code?: string | null;
   /** MCP 응답에서 읽지 않은 content 의 종류마다 개수 */
   droppedContent?: Record<string, number>;
+  /** 워크플로우 바인딩이 만든 자식 실행의 ID */
+  childExecutionId?: string;
   durationMs: number;
 }
 

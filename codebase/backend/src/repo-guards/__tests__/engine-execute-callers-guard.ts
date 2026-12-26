@@ -104,6 +104,12 @@ export const ENGINE_ENTRY_CALLERS: Readonly<Record<string, EngineEntryCaller>> =
         reason:
           '워크플로우 호출 노드의 인라인 서브 워크플로우. 부모 실행 안에서 돈다',
       },
+    'codebase/backend/src/nodes/ai/sop-agent/sop-workflow-runner.ts::run::executeSync':
+      {
+        kind: 'exempt',
+        reason:
+          'SOP 에이전트 노드가 도구로 부른 서브 워크플로우. 이미 시작된 부모 실행의 한 단계',
+      },
     'codebase/backend/src/modules/execution-engine/execution-engine.service.ts::executeBackgroundSubgraph::executeInline':
       {
         kind: 'exempt',

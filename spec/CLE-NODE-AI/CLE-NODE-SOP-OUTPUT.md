@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT"
 title: "SOP 에이전트 노드 — 출력과 절차 추적"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "1c62ccaabe207fc2af5e6087b18ca92c41b7ce0e8a3a3a1090fc3fc664aec82b"
+content_hash: "cafd78d096b10dff41713f2a3c20fb18fd2224b8c48c9b006609f9373a87d901"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "bc4ca4f13075122b7873909a9f88f21ae2499d68e3b674b0d6c4b8bef3bd8f67"
-etag: "sha256-39a1cd49fdeba9b7542ff7a98a4d11e790c8564fa7db66a04c82727d4705796e"
+mirror_sha256: "7309cd1fabfce106f633b320e8b9869a0952eca613fa0b67701f82aad4713823"
+etag: "sha256-061dc2acbbbd7c5bd87f22a80c85ec50fcabf091201c67254532b8b4a9de21c6"
 ---
 ## 개요
 
@@ -54,6 +54,7 @@ etag: "sha256-39a1cd49fdeba9b7542ff7a98a4d11e790c8564fa7db66a04c82727d4705796e"
 | `config.procedureBookId` | string | 절차집 ID |
 | `config.procedureBookName?` | string | 설정하지 않으면 캔버스 요약이 절차집 ID 를 보인다 |
 | `config.connections?` | object | 서비스 유형마다 고른 통합 ID(`http` · `cafe24` · `makeshop` · `email` · `webhook` · `mcp`). 설정하지 않으면 연결이 없는 것과 같다 |
+| `config.workflows?` | object | 이름표마다 고른 [워크플로우](CLE-NODE-SOP-WF.md) ID. 설정하지 않으면 하나도 고르지 않은 것과 같다 |
 | `config.knowledgeBaseId?` | string | [지식 저장소](CLE-NODE-SOP-KB.md) ID. 고르지 않았으면 없다 |
 | `config.ragThreshold` | number | 핸들러가 기본값 0.7 을 채운다 |
 | `config.llmConfigId` | string | 판단용 모델 설정 |
@@ -66,7 +67,7 @@ etag: "sha256-39a1cd49fdeba9b7542ff7a98a4d11e790c8564fa7db66a04c82727d4705796e"
 | `config.outOfScopePort?` | boolean | 설정하지 않으면 꺼진 것과 같다 |
 | `config.carryOverMessage?` | boolean | 설정하지 않으면 꺼진 것과 같다 |
 
-- 통합 ID 는 설정 에코에만 있고 `output` 에는 싣지 않는다([Principle 1.1](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-11-설정과-출력-값은-겹치지-않는다)). 자격 증명은 어디에도 싣지 않는다.
+- 통합 ID 와 워크플로우 ID 는 설정 에코에만 있고 `output` 에는 싣지 않는다([Principle 1.1](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-11-설정과-출력-값은-겹치지-않는다)). 자격 증명은 어디에도 싣지 않는다.
 - `model` · `replyModel` 이 표현식이면 원문을 싣는다. 평가한 판단용 모델은 `meta.model` 에 있다.
 
 ## `output.result`
@@ -113,7 +114,7 @@ interface SopCaseOutput {
 - `values` 의 키는 절차집이 정한 필요 값 이름이다. `source` 는 [값 출처와 검증](../CLE-SOP/CLE-SOP-TURN-VALID.md)의 출처 태그다. 이 `source` 는 문자열이다. `principal.source` 와 `identity.source` 는 회원 ID 출처를 담은 객체라서 이름만 같고 뜻이 다르다.
 - `principal` 은 이번 실행에 쓴 검증된 고객이다. 고객이 없으면 `null` 이다. 대기 출력에도 같은 값을 싣는다.
 - `principal.source` 는 회원 ID 출처다. 웹채팅 트리거가 검증한 `identity.source` 를 그대로 옮기고 출처가 없으면 `null` 이다([회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처)).
-- 자격 증명은 싣지 않는다. 통합 ID 와 연결 맵은 [설정 에코](#설정-에코)에만 있다.
+- 자격 증명은 싣지 않는다. 통합 ID, 연결 맵, 워크플로우 ID 는 [설정 에코](#설정-에코)에만 있다.
 
 ## 출력 예시
 
@@ -163,7 +164,7 @@ interface SopHandoffOutput {
 다른 점:
 
 - 작성자가 정하는 조건 포트가 없다. 설정으로 켜는 포트는 `out_of_scope` 하나다.
-- `cases` · `handoff` · `customerMessage` · `carriedMessage` · `principal` · `sessionId` 는 이 노드에만 있다.
+- `cases` · `handoff` · `customerMessage` · `principal` · `sessionId` 는 이 노드에만 있다. `carriedMessage` 는 [AI 에이전트](CLE-NODE-AGENT-CARRY.md#출력과-상태)도 싣는다.
 - 종료 사유 도메인이 따로 있다.
 - `meta.turnDebug` 항목에 `toolCalls` · RAG · MCP 진단을 싣지 않는다. 도구 호출은 추적 이벤트에 있다.
 - [출력 구조 색인](CLE-NODE-AI-COMMON-OUTPUT.md#출력-구조-색인)과 [에러 계약](CLE-NODE-AI-COMMON-OUTPUT.md#에러-계약)의 노드별 코드 표에 이 노드의 줄을 더한다.

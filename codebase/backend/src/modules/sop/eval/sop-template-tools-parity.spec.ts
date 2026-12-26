@@ -25,6 +25,7 @@ import type { SopKnowledgeSearch } from '../tool/sop-knowledge-search';
 import { CLAIM_STATE_CHECK_OPERATION } from '../tool/sop-tool-claim-state';
 import type { SopToolContracts } from '../tool/sop-tool-contracts';
 import { SopToolExecutor } from '../tool/sop-tool-executor';
+import type { SopToolWorkflows } from '../tool/sop-tool-workflows';
 import type {
   LedgerStart,
   LedgerStartInput,
@@ -222,10 +223,13 @@ function callOf(row: Row): SopToolCall {
     connections: {
       cafe24: { integrationId: 'int-c', fromExpression: false, mallId: MALL },
     },
+    workflows: {},
     knowledgeBase: null,
     dryRun: false,
     signal: new AbortController().signal,
     nodeExecutionId: 'ne',
+    executionId: 'e',
+    recursionDepth: 0,
     workflowId: 'wf',
     nodeId: 'n',
     ...(row.withActionKey ? { actionKey: actionKey('p1') } : {}),
@@ -333,6 +337,7 @@ function executorSide(row: Row): SopToolExecutor {
     memoryLedger(),
     { search: jest.fn() } as unknown as SopGuideSearch,
     { search: jest.fn() } as unknown as SopKnowledgeSearch,
+    { check: jest.fn() } as unknown as SopToolWorkflows,
   );
 }
 

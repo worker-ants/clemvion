@@ -22,10 +22,15 @@ import type {
 import { searchesKnowledgeBase } from '../book';
 import { createBindingOperationLookup } from '../book/procedure-book-binding-metadata';
 import type { SopConnection } from '../sop-connections';
-import type { ResolvedBinding } from './binding-adapter';
+import type {
+  ResolvedBinding,
+  WorkflowBindingRequest,
+} from './binding-adapter';
 import { createBindingResolver } from './binding-adapters';
 import {
   ACQUIRE_SCOPE_MISSING,
+  childFailureCode,
+  classifyChildExecution,
   classifyOpFailure,
   ledgerStateForFailure,
 } from './classify';
@@ -47,7 +52,7 @@ import {
   isCafe24ClaimCreate,
   judgeClaimState,
 } from './sop-tool-claim-state';
-import { sopToolFailure } from './sop-tool-codes';
+import { sopToolFailure, type SopToolCode } from './sop-tool-codes';
 import { SopToolContracts } from './sop-tool-contracts';
 import { actionKeyString, targetKeyString } from './sop-tool-keys';
 import { SopToolLedger } from './sop-tool-ledger';
@@ -64,6 +69,7 @@ import {
   type OwnerCheckArgs,
 } from './sop-tool-owner';
 import { DeadlineReached, failureOf, ToolRun } from './sop-tool-run';
+import { childDepthOf, SopToolWorkflows } from './sop-tool-workflows';
 import type {
   SopPrincipal,
   SopToolCall,
@@ -72,11 +78,16 @@ import type {
   SopToolOwner,
   SopToolResult,
 } from './sop-tool.types';
+import type {
+  SopWorkflowRunner,
+  SopWorkflowRunResult,
+} from './sop-workflow-runner.port';
 import {
   bindingUsesPrincipal,
   SopBindingInputError,
   SopBindingInvalidError,
 } from './value-expression';
+import { fitWorkflowParameters, workflowRunInput } from './workflow-binding';
 
 /** 실행기가 통합 서비스에서 쓰는 것. 실행 시점 조회 하나뿐이다. */
 export type SopToolIntegrations = Pick<IntegrationsService, 'getForExecution'>;
@@ -103,12 +114,35 @@ interface BoundCall {
   compiled: CompiledProcedureBook;
   tool: ProcedureBookTool;
   binding: ProcedureBookBinding;
-  connection: SopConnection;
+  /** 워크플로우 바인딩은 연결을 쓰지 않아 null 이다. */
+  connection: SopConnection | null;
   /** 회원 ID 가 빈 principal 은 없는 것으로 본다. */
   principal: SopPrincipal | null;
   /** 쓰기 계약인가. */
   write: boolean;
 }
+
+/** 부를 워크플로우와 그 입력. */
+interface WorkflowTarget {
+  service: 'workflow';
+  workflowId: string;
+  input: Record<string, unknown>;
+}
+
+/** 3단계가 만든 주 호출의 요청. 워크플로우 바인딩만 실행 층을 거치지 않는다. */
+type MainTarget = OpTarget | WorkflowTarget;
+
+/** 자식 실행을 만들지 못한 까닭과 실행기 코드. */
+const NOT_STARTED_CODES: Readonly<
+  Record<
+    Extract<SopWorkflowRunResult, { kind: 'not_started' }>['reason'],
+    SopToolCode
+  >
+> = {
+  not_found: 'SOP_TOOL_NO_WORKFLOW',
+  too_deep: 'SOP_TOOL_WORKFLOW_NOT_CALLABLE',
+  unavailable: 'SOP_TOOL_UNAVAILABLE',
+};
 
 /** 실행 층 호출 하나를 보내는 데 필요한 값. 상태 확인과 주 호출이 함께 쓴다. */
 interface OpSend {
@@ -130,7 +164,7 @@ type SentCall =
   | { kind: 'response'; body: unknown; record: SopToolCallRecord };
 
 /**
- * SOP 도구 실행기. 절차집 승인 버전의 도구 계약 하나를 실행 층(`IntegrationOps.run`)으로 부른다.
+ * SOP 도구 실행기. 절차집 승인 버전의 도구 계약 하나를 실행 층(`IntegrationOps.run`)이나 자식 실행으로 부른다.
  * 정본은 NERV `CLE-SOP-TOOL` 「실행 7단계」와 하위 문서(`-STEPS` · `-OWNER` · `-CALL` · `-SERVICE`)다.
  *
  * HTTP · Cafe24 · MakeShop · 이메일 · 웹훅 · MCP 바인딩의 계약 찾기 · 역할 · 소유권 · 입력 매핑 · dry-run 값 전달 ·
@@ -139,10 +173,14 @@ type SentCall =
  * MakeShop 에서 아직 실행하지 않는 조합은 쓸 수 없는 조합으로 막는다(`findServiceConflict`). Cafe24 클레임 생성은
  * 시작 기록 뒤 주 호출 전에 품목 상태를 확인한다(`checkClaimState`).
  *
+ * 워크플로우 바인딩은 연결을 보지 않고 노드가 고른 워크플로우를 자식 실행으로 부른다(`callWorkflow`). 부를 수 있는지는
+ * 3단계에서 확인한다(`SopToolWorkflows`). 정본은 `CLE-SOP-TOOL-SERVICE-WF` 다.
+ *
  * `execute` 가 단계 순서를 정하고 단계마다 메서드 하나가 맡는다. 서비스마다 다른 요청 조립 · 응답 읽기 · 권한 범위는
  * 바인딩 어댑터(`binding-adapters.ts`)가 정한다.
  *
- * 신호가 시한이 아닌 이유로 끊기면 받은 예외를 다시 던진다. 그 밖의 실패는 모두 결과로 돌려준다.
+ * 신호가 시한이 아닌 이유로 끊기면 받은 예외를 다시 던진다. 자식 실행을 부른 뒤에는 던지지 않고 끊긴 자식의 결과를
+ * 돌려준다. 그 밖의 실패는 모두 결과로 돌려준다.
  *
  * 평가 하네스의 템플릿 픽스처 도구(`eval/sop-template-tools.ts`)가 이 판정 차례를 복제하고, 패리티 테스트
  * (`eval/sop-template-tools-parity.spec.ts`)가 두 쪽의 결과를 견줘 어긋남을 잡는다.
@@ -160,6 +198,7 @@ export class SopToolExecutor {
     private readonly ledger: SopToolLedger,
     private readonly guides: SopGuideSearch,
     private readonly knowledge: SopKnowledgeSearch,
+    private readonly workflows: SopToolWorkflows,
   ) {
     this.resolveBinding = createBindingResolver(
       createBindingOperationLookup(ops),
@@ -177,11 +216,15 @@ export class SopToolExecutor {
   /**
    * 도구 계약 하나를 부른다.
    *
+   * @param workflowRunner 자식 실행을 부르는 함수. 워크플로우 바인딩을 실제로 부르는 실행에만 쓴다. dry-run 에는 없어도 된다.
    * @returns 성공 또는 분류된 실패. 계약 · 연결 · 호출 기록의 문제와 시한 초과도 실패 결과로 돌려준다.
    * @throws 신호가 시한이 아닌 이유로 끊기면 그 중단 이유. 주 호출을 실행 층에 넘긴 뒤라면 호출 기록은 `started` 로 남는다.
    */
-  async call(call: SopToolCall): Promise<SopToolResult> {
-    const run = new ToolRun(call);
+  async call(
+    call: SopToolCall,
+    workflowRunner?: SopWorkflowRunner,
+  ): Promise<SopToolResult> {
+    const run = new ToolRun(call, workflowRunner);
     try {
       return await this.execute(call, run, null);
     } catch (err) {
@@ -217,20 +260,29 @@ export class SopToolExecutor {
     const { resolved } = step2;
 
     // 3단계 입력 매핑과 규격 검사
-    const step3 = this.assembleTarget(bound, resolved);
+    const step3 = await this.assembleTarget(bound, resolved);
     if (!step3.ok) return run.fail(step3);
     const { target } = step3;
     run.checkSignal();
 
     // 4 · 5단계 dry-run 값 전달 · 호출 기록 · 실행 층 호출
-    const opened = await this.openRecord(run, bound, resolved.operation);
+    const opened = await this.openRecord(
+      run,
+      bound,
+      resolved.operation,
+      target,
+    );
     if (!opened.ok) return run.fail(opened);
     if ('replay' in opened) return run.succeed(opened.replay, true);
     const { ledgerId } = opened;
 
     // Cafe24 클레임 생성은 시작 기록 뒤 주 호출 전에 품목 상태를 본다. 대상 잠금이 확인부터 주 호출까지 이어진다.
     // dry-run 은 주 호출을 모의 응답으로 대신하므로 보지 않는다(`CLE-SOP-TOOL-SERVICE` 「클레임 상태 확인」).
-    if (!call.dryRun && isCafe24ClaimCreate(target)) {
+    if (
+      !call.dryRun &&
+      target.service !== 'workflow' &&
+      isCafe24ClaimCreate(target)
+    ) {
       const refused = await this.checkClaimState(run, bound, target, ledgerId);
       if (refused) return run.fail(refused);
     }
@@ -300,7 +352,11 @@ export class SopToolExecutor {
       : run.fail(found.failure);
   }
 
-  /** 1단계 뒷부분. 쓰기 계약의 실행 키 · 바인딩 · 연결이 있는지 본다. */
+  /**
+   * 1단계 뒷부분. 쓰기 계약의 실행 키 · 바인딩 · 연결이 있는지 본다. 워크플로우 바인딩은 연결을 보지 않는다.
+   *
+   * @throws 자식 실행을 부르는 함수 없이 워크플로우 바인딩을 실제로 부르려 했다. 조립이 잘못된 것이라 결과로 바꾸지 않는다.
+   */
   private bindCall(
     call: SopToolCall,
     run: ToolRun,
@@ -314,8 +370,17 @@ export class SopToolExecutor {
       return sopToolFailure('SOP_TOOL_CALL_INVALID');
     const { binding } = tool;
     if (!binding) return sopToolFailure('SOP_TOOL_BINDING_INVALID');
-    const connection = call.connections[binding.service];
-    if (!connection) return sopToolFailure('SOP_TOOL_NO_CONNECTION');
+    let connection: SopConnection | null = null;
+    if (binding.service === 'workflow') {
+      if (!call.dryRun && !run.workflowRunner) {
+        throw new Error(
+          'workflow binding was called without a workflow runner',
+        );
+      }
+    } else {
+      connection = call.connections[binding.service] ?? null;
+      if (!connection) return sopToolFailure('SOP_TOOL_NO_CONNECTION');
+    }
     const principal = effectivePrincipal(call.principal);
     return {
       ok: true,
@@ -354,7 +419,7 @@ export class SopToolExecutor {
     if (principal !== null && usesPrincipalSourceCheck(binding)) {
       const mismatch = principalSourceMismatch(
         principal.source,
-        connection.mallId,
+        connection?.mallId,
       );
       if (mismatch !== null) {
         this.logger.warn(
@@ -431,14 +496,17 @@ export class SopToolExecutor {
       args: lookupArgs.args,
       principal: call.principal,
       connections: call.connections,
+      workflows: call.workflows,
       knowledgeBase: call.knowledgeBase,
       dryRun: call.dryRun,
       signal: call.signal,
       nodeExecutionId: call.nodeExecutionId,
+      executionId: call.executionId,
+      recursionDepth: call.recursionDepth,
       workflowId: call.workflowId,
       nodeId: call.nodeId,
     };
-    const lookupRun = new ToolRun(lookupCall);
+    const lookupRun = new ToolRun(lookupCall, run.workflowRunner);
     let result: SopToolResult;
     try {
       result = await this.execute(lookupCall, lookupRun, {
@@ -470,11 +538,11 @@ export class SopToolExecutor {
     return failureOf(result);
   }
 
-  /** 3단계. 인자를 입력 규격으로 검사하고 실행 층에 넘길 요청을 만든다. */
-  private assembleTarget(
+  /** 3단계. 인자를 입력 규격으로 검사하고 실행 층이나 자식 실행에 넘길 요청을 만든다. */
+  private async assembleTarget(
     { call, lookup, compiled, tool, principal, write }: BoundCall,
     resolved: ResolvedBinding,
-  ): Step<{ target: OpTarget }> {
+  ): Promise<Step<{ target: MainTarget }>> {
     const referenceFields = referenceFieldNames(compiled.ontology);
     for (const name of lookup?.trusted ?? []) referenceFields.delete(name);
     const checked = checkToolInput(tool, call.args, referenceFields);
@@ -491,13 +559,42 @@ export class SopToolExecutor {
         },
         { write, actionKey: call.actionKey },
       );
-      return { ok: true, target };
+      return target.service === 'workflow'
+        ? await this.assembleWorkflow(call, target)
+        : { ok: true, target };
     } catch (err) {
       if (err instanceof SopBindingInputError) {
         return this.inputRejected(tool.id, err.field, err.reason);
       }
       return this.bindingFailure(tool.id, err);
     }
+  }
+
+  /** 이름표를 노드가 고른 워크플로우로 바꾸고 값을 그 워크플로우의 파라미터에 맞춘다. */
+  private async assembleWorkflow(
+    call: SopToolCall,
+    { label, names, params }: WorkflowBindingRequest,
+  ): Promise<Step<{ target: WorkflowTarget }>> {
+    const callable = await this.workflows.check(call, label);
+    if (!callable.ok) return callable;
+    const fitted = fitWorkflowParameters(callable.definitions, {
+      names,
+      params,
+    });
+    if (!fitted.ok) {
+      this.logger.warn(
+        `sop tool workflow input rejected: contract=${call.contractId} reason=${fitted.reason}`,
+      );
+      return sopToolFailure(fitted.code);
+    }
+    return {
+      ok: true,
+      target: {
+        service: 'workflow',
+        workflowId: callable.workflowId,
+        input: workflowRunInput(fitted.parameters),
+      },
+    };
   }
 
   /**
@@ -510,25 +607,32 @@ export class SopToolExecutor {
     run: ToolRun,
     { call, tool, binding, connection, write }: BoundCall,
     operation: string,
+    target: MainTarget,
   ): Promise<
     Step<{ ledgerId: string | null } | { replay: Record<string, unknown> }>
   > {
     if (!write || call.dryRun || !call.actionKey) {
       return { ok: true, ledgerId: null };
     }
+    // 호출 대상은 둘 가운데 하나다. 워크플로우 바인딩은 연결이 없고 나머지는 1단계에서 연결을 얻었다.
+    const integrationId = connection?.integrationId ?? null;
+    const calledWorkflowId =
+      target.service === 'workflow' ? target.workflowId : null;
+    const calleeId = integrationId ?? calledWorkflowId;
+    // 표의 CHECK 도 같은 것을 본다.
+    if (calleeId === null) {
+      throw new Error('write call has neither a connection nor a workflow');
+    }
     const started = await this.ledger.start({
       workspaceId: call.workspaceId,
       executionId: call.actionKey.executionId,
       actionKey: actionKeyString(call.actionKey),
-      targetKey: targetKeyString(
-        connection.integrationId,
-        operation,
-        call.targetKey,
-      ),
+      targetKey: targetKeyString(calleeId, operation, call.targetKey),
       contractId: tool.id,
       service: binding.service,
       operation,
-      integrationId: connection.integrationId,
+      integrationId,
+      calledWorkflowId,
     });
     // 실행 키 확인 · 시작 기록 · 대상 잠금 중에 시한이 지났으면 그 결과보다 시한이 먼저다(`CLE-SOP-TOOL-CALL`
     // 「시한과 취소」). 잠금 대기 상한과 도구 호출 시한 최솟값이 둘 다 5초라 `target_busy` 와 시한이 함께 올 수 있다.
@@ -647,28 +751,33 @@ export class SopToolExecutor {
 
   /**
    * 주 호출과 6단계. 실행 층이 던지는 것은 시한이 아닌 중단뿐이다. 주 호출을 넘긴 뒤라 호출 기록은 `started` 로
-   * 둔 채 다시 던진다(`CLE-SOP-TOOL-CALL` 「보낸 뒤」).
+   * 둔 채 다시 던진다(`CLE-SOP-TOOL-CALL` 「보낸 뒤」). 자식 실행은 끊겨도 결과로 돌아온다.
    */
   private async callMain(
     run: ToolRun,
     bound: BoundCall,
     resolved: ResolvedBinding,
-    target: OpTarget,
+    target: MainTarget,
     ledgerId: string | null,
   ): Promise<SopToolResult> {
     const { call, lookup, tool, write } = bound;
     await this.stopIfAborted(call, run, ledgerId);
-    const ctx = opContextOf(call);
-    // 사전 조회는 주 호출이 아니라서 쓰기 주 호출의 값을 더하지 않는다.
-    const mainWrite = lookup === null && (write || resolved.operationWrite);
-    const sent = await this.send(run, bound, {
-      purpose: 'main',
-      operation: resolved.operation,
-      scopeOperation: resolved.scopeOperation,
-      target,
-      ctx: mainWrite ? { ...ctx, ...resolved.mainWriteContext } : ctx,
-      write,
-    });
+    let sent: SentCall;
+    if (target.service === 'workflow') {
+      sent = await this.callWorkflow(run, bound, resolved.operation, target);
+    } else {
+      const ctx = opContextOf(call);
+      // 사전 조회는 주 호출이 아니라서 쓰기 주 호출의 값을 더하지 않는다.
+      const mainWrite = lookup === null && (write || resolved.operationWrite);
+      sent = await this.send(run, bound, {
+        purpose: 'main',
+        operation: resolved.operation,
+        scopeOperation: resolved.scopeOperation,
+        target,
+        ctx: mainWrite ? { ...ctx, ...resolved.mainWriteContext } : ctx,
+        write,
+      });
+    }
     switch (sent.kind) {
       case 'mocked':
         return run.succeed(mockToolOutput(tool), false);
@@ -680,6 +789,71 @@ export class SopToolExecutor {
         return run.succeed(step6.output, false, step6.droppedRows);
       }
     }
+  }
+
+  /**
+   * 고른 워크플로우를 자식 실행으로 부르고 `calls` 에 남긴다. dry-run 이면 자식을 만들지 않는다.
+   *
+   * 신호가 끊겨도 던지지 않는다. 자식이 어떻게 끝났는지 알고 있으므로 쓰기의 호출 기록을 `unknown` 으로 끝맺을 수 있다.
+   */
+  private async callWorkflow(
+    run: ToolRun,
+    { call, tool, binding, write }: BoundCall,
+    operation: string,
+    { workflowId, input }: WorkflowTarget,
+  ): Promise<SentCall> {
+    const record = {
+      purpose: 'main' as const,
+      contractId: tool.id,
+      service: binding.service,
+      operation,
+    };
+    if (call.dryRun) {
+      run.calls.push({ ...record, outcome: 'mocked', durationMs: 0 });
+      return { kind: 'mocked' };
+    }
+    const sentAt = Date.now();
+    // 부르는 함수가 없으면 1단계가 이미 던졌다.
+    const result = await run.workflowRunner!.run({
+      workspaceId: call.workspaceId,
+      workflowId,
+      input,
+      parentExecutionId: call.executionId,
+      callerNodeExecutionId: call.nodeExecutionId,
+      recursionDepth: childDepthOf(call),
+      signal: call.signal,
+    });
+    const durationMs = Date.now() - sentAt;
+    if (result.kind === 'not_started') {
+      const code = NOT_STARTED_CODES[result.reason];
+      run.calls.push({ ...record, outcome: 'failed', code, durationMs });
+      return { kind: 'failed', failure: sopToolFailure(code) };
+    }
+    const childExecutionId = result.executionId;
+    if (!result.completed) {
+      run.calls.push({
+        ...record,
+        outcome: 'failed',
+        code: childFailureCode(result),
+        childExecutionId,
+        durationMs,
+      });
+      return {
+        kind: 'failed',
+        failure: classifyChildExecution(result, {
+          write,
+          ownerPath: binding.owner?.path !== undefined,
+        }),
+      };
+    }
+    const answered: SopToolCallRecord = {
+      ...record,
+      outcome: 'response',
+      childExecutionId,
+      durationMs,
+    };
+    run.calls.push(answered);
+    return { kind: 'response', body: result.output, record: answered };
   }
 
   /**
@@ -752,6 +926,10 @@ export class SopToolExecutor {
     { call, binding, connection }: BoundCall,
     scopeOperation: string | null,
   ): Promise<Integration | OpFailure> {
+    // 연결이 없는 호출은 1단계가 끝냈고 워크플로우 바인딩은 실행 층에 오지 않는다. 닿으면 보내지 않는다.
+    if (connection === null) {
+      return acquireFailure('INTEGRATION_NOT_CONNECTED', 'no connection');
+    }
     try {
       const integration = await this.integrations.getForExecution(
         connection.integrationId,

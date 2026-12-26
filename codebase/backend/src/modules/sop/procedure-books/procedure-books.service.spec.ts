@@ -577,6 +577,7 @@ describe('ProcedureBooksService', () => {
       embedding_model: 'm',
       source_revision: 3,
       uses_knowledge_base: true,
+      workflow_labels: ['교환 접수', '배송지 변경 가능 확인', '교환 접수'],
     };
 
     function listQb(books: ProcedureBook[], total: number) {
@@ -662,6 +663,10 @@ describe('ProcedureBooksService', () => {
         method: 'addSelect',
         args: [expect.stringContaining('v.compiled'), 'uses_knowledge_base'],
       });
+      expect(versionQb.calls).toContainEqual({
+        method: 'addSelect',
+        args: [expect.stringContaining('v.compiled'), 'workflow_labels'],
+      });
     });
 
     it('승인 버전이 있는 책과 없는 책을 섞어 각각 매핑한다', async () => {
@@ -681,6 +686,10 @@ describe('ProcedureBooksService', () => {
       expect(result.data.map((b) => b.id)).toEqual([BOOK, OTHER]);
       expect(result.data[0].latestVersion?.version).toBe(1);
       expect(result.data[0].latestVersion?.usesKnowledgeBase).toBe(true);
+      expect(result.data[0].latestVersion?.workflowLabels).toEqual([
+        '교환 접수',
+        '배송지 변경 가능 확인',
+      ]);
       expect(result.data[0].hasUnapprovedChanges).toBe(true);
       expect(result.data[1].latestVersion).toBeNull();
       expect(result.data[1].hasUnapprovedChanges).toBe(false);
@@ -700,6 +709,7 @@ describe('ProcedureBooksService', () => {
       embedding_model: 'text-embedding-3-small',
       source_revision: 3,
       uses_knowledge_base: false,
+      workflow_labels: [],
     };
 
     it('승인 버전이 없으면 latestVersion 은 null, 바뀐 내용 없음, 기본 임베딩 설정 여부를 싣는다', async () => {
@@ -739,6 +749,7 @@ describe('ProcedureBooksService', () => {
         embeddingModel: 'text-embedding-3-small',
         needsReapproval: false,
         usesKnowledgeBase: false,
+        workflowLabels: [],
       });
     });
 

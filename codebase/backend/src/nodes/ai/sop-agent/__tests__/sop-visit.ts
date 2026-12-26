@@ -62,9 +62,12 @@ export function world(threads?: ConversationThreadService): World {
   };
 
   const runtime: SopNodeRuntimePort = {
-    check: jest
-      .fn()
-      .mockResolvedValue({ ok: true, connections: {}, version: 1 }),
+    check: jest.fn().mockResolvedValue({
+      ok: true,
+      connections: {},
+      workflows: {},
+      version: 1,
+    }),
     runTurn: jest.fn((request) =>
       runTurn(
         request.state,

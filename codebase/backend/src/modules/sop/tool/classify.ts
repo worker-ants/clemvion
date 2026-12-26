@@ -1,3 +1,4 @@
+import { EngineErrorCode } from '../../../nodes/core/error-codes';
 import type {
   OpFailure,
   OpRefusal,
@@ -10,7 +11,8 @@ import type { SopToolFailure } from './sop-tool.types';
 /**
  * 실행 층 실패 결과를 실행기 에러 분류로 나눈다. 정본은 NERV `CLE-SOP-TOOL-OWNER` 「에러 분류」와
  * `CLE-SOP-TOOL-CALL` 「시한과 취소」다. 순서는 `timedOut` → 연결 얻기 실패 → `status` → `refused` → 상태 코드 없는 실패다.
- * MCP 의 코드마다의 분류는 `CLE-SOP-TOOL-SERVICE-MCP` 「실패 분류」가 정한다.
+ * MCP 의 코드마다의 분류는 `CLE-SOP-TOOL-SERVICE-MCP` 「실패 분류」가 정한다. 워크플로우 바인딩은 실행 층을 거치지 않아
+ * `classifyChildExecution` 이 따로 나눈다.
  */
 
 export interface ClassifyContext {
@@ -156,6 +158,48 @@ export function classifyOpFailure(
     return sopToolFailure('SOP_TOOL_NOT_FOUND');
   }
   return sopToolFailure(codeWithoutStatus(failure.code), { sourceCode });
+}
+
+/** 에러 코드 없이 실패로 끝난 자식 실행의 근거 코드. */
+const CHILD_FAILED_WITHOUT_CODE = 'SUB_WORKFLOW_FAILED';
+
+/** 성공하지 못한 자식 실행의 끝. */
+export interface FailedChildExecution {
+  /** 자식 실행의 `error.code`. 자식의 끝을 확인하지 못했으면 부른 쪽이 끊은 까닭의 코드다. */
+  errorCode?: string;
+  /** 부른 쪽이 그만 기다려 끊었는가. */
+  callerStopped: boolean;
+}
+
+/** 자식 실행의 실패에 남길 코드. */
+export function childFailureCode(end: FailedChildExecution): string {
+  return end.errorCode ?? CHILD_FAILED_WITHOUT_CODE;
+}
+
+/**
+ * 성공하지 못한 자식 실행을 실행기 에러 분류로 나눈다. 정본은 NERV `CLE-SOP-TOOL-SERVICE-WF` 「실패」다.
+ *
+ * 쓰기는 어디까지 처리했는지 알 수 없어 늘 결과를 모르는 것이다. 소유자 경로가 있는 읽기는 자식이 스스로 실패한 경우만 없는
+ * 대상으로 바꾼다. 시한 · 부른 쪽의 끝 · 입력 대기는 대상이 있는지와 상관없다.
+ */
+export function classifyChildExecution(
+  end: FailedChildExecution,
+  ctx: Pick<ClassifyContext, 'write' | 'ownerPath'>,
+): SopToolFailure {
+  const sourceCode = childFailureCode(end);
+  if (ctx.write) {
+    return sopToolFailure('SOP_TOOL_UNKNOWN_OUTCOME', { sourceCode });
+  }
+  switch (end.errorCode) {
+    case EngineErrorCode.CALLER_WAIT_TIMEOUT:
+      return sopToolFailure('SOP_TOOL_TIMEOUT', { sourceCode });
+    case EngineErrorCode.CALLED_EXECUTION_INPUT_WAIT:
+      return sopToolFailure('SOP_TOOL_WORKFLOW_NOT_CALLABLE', { sourceCode });
+  }
+  if (ctx.ownerPath && !end.callerStopped) {
+    return sopToolFailure('SOP_TOOL_NOT_FOUND');
+  }
+  return sopToolFailure('SOP_TOOL_UNAVAILABLE', { sourceCode });
 }
 
 /**

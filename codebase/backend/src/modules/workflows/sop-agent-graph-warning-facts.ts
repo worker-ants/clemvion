@@ -1,15 +1,23 @@
-import type { SopAgentGraphWarningDeps } from '../../nodes/ai/sop-agent/sop-agent-graph-warnings';
+import type {
+  SopAgentGraphWarningDeps,
+  SopCallableWorkflowFacts,
+} from '../../nodes/ai/sop-agent/sop-agent-graph-warnings';
 import type { IntegrationGrantedScopesQuery } from '../integrations/integration-granted-scopes.query';
 import type { KnowledgeBaseExistenceQuery } from '../knowledge-base/knowledge-base-existence.query';
 import type { ProcedureBookApprovedFactsQuery } from '../sop/procedure-books/procedure-book-approved-facts.query';
 import type { WebChatIdentityTriggersQuery } from '../triggers/webchat-identity-triggers.query';
+import type { CallableWorkflowQuery } from './callable-workflow.query';
 
-/** 도메인 모듈이 내놓는 읽기 포트. 절차집 · 통합 · 트리거 · 지식 저장소 모듈이 자기 엔티티를 직접 읽는다. */
+/** 도메인 모듈이 내놓는 읽기 포트. 절차집 · 통합 · 트리거 · 지식 저장소 · 워크플로우 모듈이 자기 엔티티를 직접 읽는다. */
 export interface SopAgentGraphWarningPorts {
   approvedBooks: Pick<ProcedureBookApprovedFactsQuery, 'findLatest'>;
   grantedScopes: Pick<IntegrationGrantedScopesQuery, 'findByIds'>;
   identityTriggers: Pick<WebChatIdentityTriggersQuery, 'findByWorkflow'>;
   knowledgeBases: Pick<KnowledgeBaseExistenceQuery, 'findExistingIds'>;
+  workflows: Pick<
+    CallableWorkflowQuery,
+    'findExistingIds' | 'waitsForUserInput' | 'loadParameters'
+  >;
 }
 
 /**
@@ -27,6 +35,22 @@ export function createSopAgentGraphWarningDeps(
       ports.grantedScopes.findByIds(integrationIds, scope.workspaceId),
     loadKnowledgeBases: (knowledgeBaseIds) =>
       ports.knowledgeBases.findExistingIds(knowledgeBaseIds, scope.workspaceId),
+    loadWorkflows: async (workflowIds) => {
+      const existing = await ports.workflows.findExistingIds(
+        workflowIds,
+        scope.workspaceId,
+      );
+      const facts = new Map<string, SopCallableWorkflowFacts>();
+      for (const id of workflowIds) {
+        if (!existing.has(id)) continue;
+        const [waitsForInput, parameters] = await Promise.all([
+          ports.workflows.waitsForUserInput(id, scope.workspaceId),
+          ports.workflows.loadParameters(id, scope.workspaceId),
+        ]);
+        facts.set(id, { waitsForInput, parameters });
+      }
+      return facts;
+    },
     loadIdentityTriggers: () =>
       ports.identityTriggers.findByWorkflow(
         scope.workflowId,

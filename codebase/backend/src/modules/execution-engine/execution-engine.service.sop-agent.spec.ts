@@ -97,6 +97,7 @@ type CheckpointSubject = {
       opts?: {
         initialVariables?: Record<string, unknown>;
         triggerData?: Record<string, unknown>;
+        recursionDepth?: number;
       },
     ) => unknown;
   };
@@ -200,11 +201,13 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       triggerData?: Record<string, unknown>,
       type = 'sop_agent',
       opts: { outOfScopePortConnected?: boolean } = {},
+      recursionDepth?: number,
     ): Record<string, unknown> {
       const cp = subject();
       const ctx = cp.contextService.createContext('exec-sop-1', 'wf-1', {
         initialVariables: { __workspaceId: 'ws-1' },
         ...(triggerData ? { triggerData } : {}),
+        ...(recursionDepth === undefined ? {} : { recursionDepth }),
       });
       return cp.buildRetryReentryState(
         { id: 'exec-sop-1', workflowId: 'wf-1', startedAt: new Date() },
@@ -291,6 +294,24 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       },
     );
 
+    // 근거: CLE-SOP-TOOL-SERVICE-WF 「부르기 전」. 깊이가 빠지면 서로 부르는 워크플로우가 한도에 걸리지 않고 끝없이 돈다.
+    it('재귀 깊이를 실행 맥락에서 다시 넣는다. 저장된 값은 쓰지 않는다', () => {
+      const resume = reenter(
+        { ...sopCheckpointFields(), recursionDepth: 0 },
+        undefined,
+        'sop_agent',
+        {},
+        6,
+      );
+      expect(resume.recursionDepth).toBe(6);
+    });
+
+    it('다른 노드 타입의 재개 상태에는 재귀 깊이를 넣지 않는다', () => {
+      expect(reenter({}, undefined, 'ai_agent', {}, 6)).not.toHaveProperty(
+        'recursionDepth',
+      );
+    });
+
     it('다른 노드 타입의 재개 상태에는 연결 여부를 넣지 않는다', () => {
       const resume = reenter({}, undefined, 'ai_agent', {
         outOfScopePortConnected: true,
@@ -324,9 +345,12 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
 
     function fakeRuntime(): jest.Mocked<SopNodeRuntimePort> {
       return {
-        check: jest
-          .fn()
-          .mockResolvedValue({ ok: true, connections: {}, version: 1 }),
+        check: jest.fn().mockResolvedValue({
+          ok: true,
+          connections: {},
+          workflows: {},
+          version: 1,
+        }),
         runTurn: jest.fn().mockResolvedValue(turnResult()),
       };
     }
@@ -449,6 +473,46 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       });
       expect(checkpoint).not.toHaveProperty('principal');
       expect(checkpoint).not.toHaveProperty('identity');
+    });
+
+    // 근거: CLE-SOP-TOOL-SERVICE-WF 「부르기 전」. 자식 실행 안의 SOP 노드가 다시 부르는 워크플로우의 깊이는 그 실행의 깊이에서 센다.
+    it('실행 행의 재귀 깊이를 재개 턴의 맥락에 넣고 체크포인트에는 남기지 않는다', async () => {
+      const atDepth = (row: Record<string, unknown> | null) =>
+        row ? { ...row, recursionDepth: 9 } : row;
+      h.mockExecutionRepo.create.mockReturnValue(
+        atDepth({
+          id: executionId,
+          workflowId,
+          status: ExecutionStatus.PENDING,
+          inputData: WEBHOOK_INPUT,
+          startedAt: new Date(),
+        }),
+      );
+      mockNodeRepo.findBy.mockResolvedValue([sopNode]);
+      mockEdgeRepo.findBy.mockResolvedValue([]);
+      const runtime = fakeRuntime();
+      handlerRegistry.register(
+        'sop_agent',
+        new SopAgentHandler(runtime) as unknown as NodeHandler,
+      );
+      await service.execute(workflowId, WEBHOOK_INPUT, { workspaceId: 'ws-1' });
+      await flushPromises();
+      armSlowPathResume(h, SOP_NODE_ID, sopNode);
+      const armed = h.mockExecutionRepo.findOneBy;
+      h.mockExecutionRepo.findOneBy = jest.fn(async (...args: unknown[]) =>
+        atDepth((await armed(...args)) as Record<string, unknown> | null),
+      );
+      mockNodeExecutionRepo.save.mockClear();
+
+      await service.continueAiConversation(executionId, '안녕하세요');
+
+      const request = runtime.runTurn.mock.calls[0][0] as SopNodeTurnRequest;
+      expect(request.ctx.recursionDepth).toBe(9);
+      const rows = savedRows(SOP_NODE_ID);
+      expect(
+        (rows[rows.length - 1].outputData as Record<string, unknown>)
+          ._resumeCheckpoint,
+      ).not.toHaveProperty('recursionDepth');
     });
 
     // CLE-WEBCHAT-IDENTITY 「트리거 출력 identity」. 단일 노드 실행은 이전 실행의 앞 노드 출력을 되살리므로 웹채팅

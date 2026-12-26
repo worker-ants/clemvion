@@ -6,6 +6,7 @@ import {
   guideEmbeddingText,
   isUsableEmbeddingBatch,
   procedureBookServices,
+  procedureBookWorkflowLabels,
   type ProcedureBookEmbeddingTarget,
 } from './procedure-book-approval-inputs';
 import {
@@ -143,6 +144,16 @@ describe('procedure book approval inputs', () => {
   });
 
   describe('procedureBookServices', () => {
+    it('워크플로우 바인딩은 연결을 쓰지 않아 넣지 않는다', () => {
+      const binding = { service: 'workflow', operation: '교환 접수' } as const;
+      const tools = [{ binding }, { binding: { service: 'mcp' } }];
+      expect(
+        procedureBookServices({
+          tools,
+        } as unknown as ProcedureBookDefinition),
+      ).toEqual(['mcp']);
+    });
+
     it('바인딩이 쓰는 서비스 유형을 중복 없이 정렬해 돌려준다', () => {
       const tools = [
         { binding: { service: 'http' } },
@@ -155,6 +166,31 @@ describe('procedure book approval inputs', () => {
 
     it('바인딩이 없으면 빈 배열이다', () => {
       expect(procedureBookServices({ tools: [] })).toEqual([]);
+    });
+  });
+
+  describe('procedureBookWorkflowLabels', () => {
+    const labelsOf = (bindings: unknown[]) =>
+      procedureBookWorkflowLabels(
+        bindings as Parameters<typeof procedureBookWorkflowLabels>[0],
+      );
+
+    it('워크플로우 바인딩의 이름표를 나오는 순서대로 한 번씩만 돌려준다', () => {
+      expect(
+        labelsOf([
+          { service: 'workflow', operation: '교환 접수' },
+          undefined,
+          { service: 'http', operation: 'GET /orders' },
+          { service: 'workflow', operation: '배송지 변경 가능 확인' },
+          { service: 'workflow', operation: '교환 접수' },
+        ]),
+      ).toEqual(['교환 접수', '배송지 변경 가능 확인']);
+    });
+
+    it('워크플로우 바인딩이 없으면 빈 배열이다', () => {
+      expect(labelsOf([undefined, { service: 'mcp', operation: 'x' }])).toEqual(
+        [],
+      );
     });
   });
 

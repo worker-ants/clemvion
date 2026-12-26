@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 21
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "de769f45f727526f316e809751cca4bdfdd199ccd7b4d23ad6bdc6b4e8ad1755"
-read_as: "approved"
-task: null
+content_hash: "3763f56d9038964f8f3e08ff9426643048e396dedeb3047e675d8fedf0a1d603"
+read_as: "approved_fallback"
+task: "CLE-T-061X9H"
 source_paths: []
-mirror_sha256: "49bc6c3dc2cab3cf871459350ec1792b08ca7eb4b4bf9cfffbc216dd4d421ff6"
-etag: "sha256-b5ddd2960aa3084e06a27532670cd4fe26efcf1c7a2d9eadce63321d283edc44"
+mirror_sha256: "eebc684e2becb5af29a33544299e3f25d725168b689162b98b5dcdaa283873e0"
+etag: "sha256-3fc21c51f2055ea4df919db1fd38a7a075b35a5bcbce16b63f9a0a081c9b4138"
 ---
 ## 개요
 
@@ -124,7 +124,7 @@ etag: "sha256-b5ddd2960aa3084e06a27532670cd4fe26efcf1c7a2d9eadce63321d283edc44"
    - 출력 경로는 응답 예시의 트리에서 고른다. 글만 돌려주는 도구는 출력 칸의 「결과 전체」를 켠다. 켜면 응답 경로가 빈 문자열이 되고 경로 칸이 잠긴다. 다른 서비스에서는 이미 빈 경로로 적힌 출력에만 이 칸이 보인다.
 10. 워크플로우 바인딩이면 이름표 · 파라미터 · 응답 예시를 적는다.
    - 이름표 칸 아래에 실제로 부를 워크플로우는 SOP 에이전트 노드에서 고른다고 알린다.
-   - 파라미터는 이름을 적어 더하고 값 칸은 MCP 인자와 같다. 이름은 부를 워크플로우의 수동 트리거 파라미터와 같게 적으라고 알린다.
+   - 파라미터는 이름을 적어 더하고 값 칸은 MCP 인자와 같다. 이름은 부를 워크플로우의 수동 트리거 파라미터와 같게 적으라고 알린다. 파라미터의 종류를 모르므로 배열 · 객체는 값 칸에서 「JSON 값」을 골라 적는다.
    - 조회 계약이면 이 워크플로우가 상태를 바꾸지 않는지 확인하라는 안내를 붙인다.
    - 출력 경로는 응답 예시의 트리에서 고른다. 「결과 전체」 칸도 MCP 와 같이 보인다.
 

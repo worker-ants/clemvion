@@ -83,10 +83,10 @@ export function readsBindingResponse(
 }
 
 /**
- * MCP 바인딩이 도구 결과를 읽는가. 소유자를 응답에서 확인하는 계약(`owner.path`)도 읽는다(NERV
- * `CLE-SOP-TOOL-SERVICE-MCP`).
+ * MCP · 워크플로우 바인딩이 도구 결과나 최종 출력을 읽는가. 소유자를 응답에서 확인하는 계약(`owner.path`)도 읽는다(NERV
+ * `CLE-SOP-TOOL-SERVICE-MCP` · `CLE-SOP-TOOL-SERVICE-WF`).
  */
-export function readsMcpResponse(
+export function readsOutputOrOwner(
   binding: Pick<ProcedureBookBinding, 'output' | 'rows' | 'owner'>,
 ): boolean {
   return readsBindingResponse(binding) || binding.owner?.path !== undefined;
@@ -105,7 +105,7 @@ export interface BindingResponsePath {
 /**
  * 바인딩이 응답에서 읽는 경로를 모은다. 순서는 `output` · `rows.path` · `rows.fields` · `owner.path` 이고 `list` 는
  * 늘 `item` 보다 앞이다. 행이 있으면 소유자 경로도 목록 항목 기준이다(`CLE-SOP-BOOK-CHECK` `binding-path-not-in-example`).
- * 바인딩 검사의 응답 예시 대조(HTTP · 웹훅 · MCP)와 응답 필드 목록 대조(Cafe24 · MakeShop)가 같은 목록을 쓴다.
+ * 바인딩 검사의 응답 예시 대조(HTTP · 웹훅 · MCP · 워크플로우)와 응답 필드 목록 대조(Cafe24 · MakeShop)가 같은 목록을 쓴다.
  */
 export function collectBindingResponsePaths(
   binding: Pick<ProcedureBookBinding, 'output' | 'rows' | 'owner'>,

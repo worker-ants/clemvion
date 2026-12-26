@@ -4,6 +4,8 @@ import { In, type Repository } from 'typeorm';
 import { isUuidShaped } from '../../../common/utils/uuid';
 import { Integration } from '../../integrations/entities/integration.entity';
 import { isUnreadableCredentials } from '../../integrations/services/credentials-transformer';
+import { CallableWorkflowQuery } from '../../workflows/callable-workflow.query';
+import { chosenWorkflowId, procedureBookWorkflowLabels } from '../book';
 import type {
   SopLlmCallRecordEvent,
   SopLlmModelChoice,
@@ -28,13 +30,17 @@ import {
   type SopConnectionService,
 } from '../sop-connections';
 import { SopToolExecutor } from '../tool/sop-tool-executor';
+import type { SopWorkflowRunner } from '../tool/sop-workflow-runner.port';
 import { SopEmbeddingAdapter } from './sop-embedding.adapter';
 
 /** `SOP_CONNECTION_MISSING` 의 `details.cause` */
 export type SopConnectionMissingCause =
   'not_set' | 'not_found' | 'type_mismatch' | 'base_url_missing';
 
-/** 첫 진입 · 턴마다의 절차집 · 연결 확인이 실패한 이유. 노드가 에러 코드로 옮긴다. */
+/** `SOP_WORKFLOW_MISSING` 의 `details.cause`. 지워진 것과 다른 워크스페이스의 것은 둘 다 `not_found` 다. */
+export type SopWorkflowMissingCause = 'not_set' | 'not_found';
+
+/** 첫 진입 · 턴마다의 절차집 · 연결 · 워크플로우 확인이 실패한 이유. 노드가 에러 코드로 옮긴다. */
 export type SopNodeCheckFailure =
   | { code: 'SOP_BOOK_NOT_FOUND' }
   | { code: 'SOP_BOOK_NOT_APPROVED' }
@@ -42,6 +48,12 @@ export type SopNodeCheckFailure =
       code: 'SOP_CONNECTION_MISSING';
       service: string;
       cause: SopConnectionMissingCause;
+    }
+  | {
+      code: 'SOP_WORKFLOW_MISSING';
+      /** 절차집이 정한 이름표 */
+      workflow: string;
+      cause: SopWorkflowMissingCause;
     };
 
 export type SopNodeCheckResult =
@@ -49,6 +61,8 @@ export type SopNodeCheckResult =
       ok: true;
       /** 턴 맥락에 넣을 연결 맵 */
       connections: SopConnections;
+      /** 턴 맥락에 넣을 워크플로우 맵. 최신 승인 버전에 나오는 이름표만 있다. */
+      workflows: Record<string, string>;
       /** 확인에 쓴 최신 승인 버전 번호 */
       version: number;
     }
@@ -62,6 +76,9 @@ export interface SopNodeCheckRequest {
     | Partial<Record<SopConnectionService, string | null | undefined>>
     | null
     | undefined;
+  /** 노드 설정의 워크플로우 맵. 이름표마다 워크플로우 ID 다. */
+  workflows:
+    Readonly<Record<string, string | null | undefined>> | null | undefined;
 }
 
 export interface SopNodeTurnRequest {
@@ -74,6 +91,8 @@ export interface SopNodeTurnRequest {
   /** chat 시도마다 요청 · 응답 기록을 받는다. 노드가 그 턴 `turnDebug` 항목에 싣는다. */
   onCallRecord?: (event: SopLlmCallRecordEvent) => void;
   trace?: SopTracePort;
+  /** 워크플로우 바인딩의 자식 실행을 만드는 함수. 없으면 워크플로우 바인딩을 부르지 못한다. */
+  workflowRunner: SopWorkflowRunner | undefined;
 }
 
 /** SOP 에이전트 노드 핸들러가 쓰는 런타임 표면. 핸들러 단위 테스트는 가짜를 넣는다. */
@@ -92,12 +111,14 @@ const SYSTEM_CLOCK: SopClock = {
 };
 
 /**
- * SOP 에이전트 노드 런타임. 노드 핸들러가 첫 진입과 턴마다 절차집 · 연결을 확인하고, runner 포트(LLM · 도구 · 승인 버전 ·
+ * SOP 에이전트 노드 런타임. 노드 핸들러가 첫 진입과 턴마다 절차집 · 연결 · 워크플로우를 확인하고, runner 포트(LLM · 도구 · 승인 버전 ·
  * 임베딩 · 시계)를 만들어 턴 하나를 돌린다([SOP 에이전트 노드 — 실행](CLE-NODE-SOP-EXEC)).
  *
- * - 확인은 [첫 진입](CLE-NODE-SOP-EXEC#첫-진입)의 순서를 따른다. 절차집 → 승인 버전 → 최신 승인 버전 `services` 의 연결.
+ * - 확인은 [첫 진입](CLE-NODE-SOP-EXEC#첫-진입)의 순서를 따른다. 절차집 → 승인 버전 → 최신 승인 버전 `services` 의 연결 → 그 버전에
+ *   나오는 이름표의 워크플로우.
  * - 연결 맵은 턴마다 다시 읽는다. Cafe24 연결에는 평문 `mall_id` 열을 `mallId` 로 더하고 자격 증명은 풀지 않는다. HTTP 연결의
  *   기준 URL 확인만 그 통합 하나의 자격 증명을 읽는다.
+ * - 자식 실행을 만드는 함수는 엔진에 있다. 주입하면 모듈이 순환하므로 턴마다 받아 도구 호출에 붙인다.
  */
 @Injectable()
 export class SopNodeRuntime implements SopNodeRuntimePort {
@@ -114,6 +135,7 @@ export class SopNodeRuntime implements SopNodeRuntimePort {
     private readonly tools: SopToolExecutor,
     private readonly llm: SopLlmAdapterFactory,
     private readonly embedding: SopEmbeddingAdapter,
+    private readonly workflows: CallableWorkflowQuery,
     @Optional() @Inject(SOP_RUN_TURN) runner?: SopRunTurnFn,
   ) {
     this.runner = runner ?? runTurn;
@@ -151,9 +173,16 @@ export class SopNodeRuntime implements SopNodeRuntimePort {
       );
       if (failure) return { ok: false, failure };
     }
+    const workflows = await this.checkWorkflows(
+      request,
+      bookId,
+      latest.version,
+    );
+    if (!workflows.ok) return workflows;
     return {
       ok: true,
       connections: buildConnections(configured, rows),
+      workflows: workflows.chosen,
       version: latest.version,
     };
   }
@@ -165,7 +194,10 @@ export class SopNodeRuntime implements SopNodeRuntimePort {
         reply: request.models.reply,
         ...(request.onCallRecord ? { onCallRecord: request.onCallRecord } : {}),
       }),
-      tools: this.tools,
+      tools: {
+        call: (call) => this.tools.call(call, request.workflowRunner),
+        principalRoles: (principal) => this.tools.principalRoles(principal),
+      },
       book: this.bookPorts.forBook(
         request.ctx.workspaceId,
         request.procedureBookId,
@@ -175,6 +207,53 @@ export class SopNodeRuntime implements SopNodeRuntimePort {
       clock: SYSTEM_CLOCK,
     };
     return this.runner(request.state, request.input, request.ctx, ports);
+  }
+
+  /**
+   * 이 버전에 나오는 이름표마다 고른 워크플로우가 이 워크스페이스에 있는지 본다. 이름표는 버전 ID 로 캐시하는 절차집 포트에서
+   * 읽는다. 입력 대기 노드와 파라미터는 그 계약을 부를 때 실행기가 본다(CLE-NODE-SOP-WF 「실행할 때의 확인」).
+   */
+  private async checkWorkflows(
+    request: SopNodeCheckRequest,
+    bookId: string,
+    version: number,
+  ): Promise<
+    | { ok: true; chosen: Record<string, string> }
+    | { ok: false; failure: SopNodeCheckFailure }
+  > {
+    const approved = await this.bookPorts
+      .forBook(request.workspaceId, bookId)
+      .byVersion(version);
+    // 번호를 읽은 뒤 절차집이 지워졌다.
+    if (!approved) {
+      return { ok: false, failure: { code: 'SOP_BOOK_NOT_FOUND' } };
+    }
+    const labels = procedureBookWorkflowLabels(
+      approved.book.tools.map((tool) => tool.binding),
+    );
+    if (labels.length === 0) return { ok: true, chosen: {} };
+    const chosen = labels.map(
+      (label) => [label, chosenWorkflowId(request.workflows, label)] as const,
+    );
+    const existing = await this.workflows.findExistingIds(
+      [...new Set(chosen.flatMap(([, id]) => (id ? [id] : [])))],
+      request.workspaceId,
+    );
+    const found: Array<[string, string]> = [];
+    for (const [workflow, id] of chosen) {
+      if (!id || !existing.has(id)) {
+        return {
+          ok: false,
+          failure: {
+            code: 'SOP_WORKFLOW_MISSING',
+            workflow,
+            cause: id ? 'not_found' : 'not_set',
+          },
+        };
+      }
+      found.push([workflow, id]);
+    }
+    return { ok: true, chosen: Object.fromEntries(found) };
   }
 
   /** 연결 행의 ID · 유형 · `mall_id` 만 읽는다. 자격 증명 열은 읽지 않는다. */

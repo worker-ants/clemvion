@@ -621,6 +621,7 @@ export const nodeConfigs = {
       book: "절차집",
       connections: "연결",
       knowledgeBase: "지식 저장소",
+      workflows: "워크플로우",
       models: "모델",
       identity: "고객 식별",
       limits: "한도",
@@ -663,6 +664,16 @@ export const nodeConfigs = {
       threshold: "유사도 임계값",
       thresholdHint:
         "점수가 이보다 낮은 문서는 답변에 쓰지 않아요. 리랭킹을 켠 저장소에서는 리랭킹 점수와 견주고 저장소에 점수 컷이 있으면 그 값을 써요.",
+    },
+    workflows: {
+      placeholder: "워크플로우 선택",
+      loading: "불러오는 중…",
+      loadFailed: "워크플로우 목록을 불러오지 못했어요",
+      missingSuffix: " (찾을 수 없음)",
+      empty: "아직 워크플로우가 없어요",
+      link: "워크플로우 화면 열기",
+      notice:
+        "폼처럼 입력을 기다리는 노드가 있는 워크플로우는 부를 수 없어요. 도구 시한 안에 끝나는 워크플로우를 골라 주세요.",
     },
     models: {
       judgeConfig: "판단용 모델 설정",

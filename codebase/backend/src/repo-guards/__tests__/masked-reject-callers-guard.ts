@@ -40,6 +40,8 @@ export const ALLOWED_DIRECT_CALLERS: readonly string[] = [
   // 외부 시스템이 저작하는 페이로드 — 마커 리터럴이 정상 값일 수 있다(EIA §R17).
   'codebase/backend/src/modules/hooks/hooks.service.ts',
   'codebase/backend/src/modules/schedules/schedule-runner.service.ts',
+  // SOP 도구의 워크플로우 바인딩 — 고객이 적은 값과 앞 도구의 응답이라 마커 리터럴이 정상 값일 수 있다.
+  'codebase/backend/src/modules/sop/tool/workflow-binding.ts',
   // 이 가드 자신과 형제 spec 은 **여기 없다** — 이름을 상수·픽스처 *문자열*로 들고 있을
   // 뿐이라 파서가 식별자로 보지 않는다. 초판(정규식)은 JSDoc 안의 import 예시까지 잡아 두
   // 파일을 여기 얹었는데, 그건 오판을 허용목록으로 은폐한 것이었다(`02_04_38` W1).

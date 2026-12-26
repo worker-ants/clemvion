@@ -24,7 +24,10 @@ export interface LedgerStartInput {
   contractId: string;
   service: string;
   operation: string;
-  integrationId: string;
+  /** 부른 통합. 워크플로우 바인딩이면 null 이다. */
+  integrationId: string | null;
+  /** 부른 워크플로우. 그 밖의 바인딩이면 null 이다. 두 값 가운데 하나만 있다(`chk_sop_tool_call_target_kind`). */
+  calledWorkflowId: string | null;
 }
 
 export type LedgerStart =
@@ -157,6 +160,7 @@ export class SopToolLedger {
         service: input.service,
         operation: input.operation,
         integrationId: input.integrationId,
+        calledWorkflowId: input.calledWorkflowId,
         output: null,
         errorCode: null,
         startedAt: () => 'now()',

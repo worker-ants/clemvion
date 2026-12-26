@@ -206,7 +206,8 @@ export function TableConfig({ config, onChange }: { config: Config; onChange: On
       {(config.pagination as boolean) !== false && (
         <NumberField
           label={t("nodeConfigs.presentation.pageSize")}
-          value={(config.pageSize as number) ?? 20}
+          value={config.pageSize as number | undefined}
+          defaultValue={20}
           onChange={(v) => onChange({ ...config, pageSize: v })}
           min={1}
           max={100}

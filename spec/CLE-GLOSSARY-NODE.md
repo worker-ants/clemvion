@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-NODE"
 title: "용어 사전 — 노드"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "c7599c7fbfa56ab25b69808b1a71f9a0a8f54c16cf86371e69b1e02796c86c7d"
+content_hash: "105863615f4b3d86476fface42783c61ac22ae7cb48f33ebe0442a1e679f39b6"
 read_as: "approved_fallback"
-task: "CLE-T-WK8116"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "25db6e95fb132972cf997fd4b2daef092db3174116ee37998e110d8e878f7ad2"
-etag: "sha256-eee118f0e0afdb2b53ad5d9fc241d29f02f31e56ac6f5ee5e45f36401d21495a"
+mirror_sha256: "ea47dab3ff033887a1866f01ed0170b2991dff940cb64c133b96217572a3736d"
+etag: "sha256-af7a19999b19fa3468257f1eb780b2d7720c265476d3021233714f8f50c0d424"
 ---
 ## 개요
 
@@ -77,7 +77,7 @@ etag: "sha256-eee118f0e0afdb2b53ad5d9fc241d29f02f31e56ac6f5ee5e45f36401d21495a"
 | fire-and-forget | fire-and-forget | 부모가 결과를 기다리지 않는 실행. Background 본문과 워크플로우 호출 노드 비동기 모드가 해당한다. | 없음 | [Background 노드](CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) |
 | 본문 실패 알림 | `notifyOnFailure` | Background 본문이 실패하면 워크스페이스 관리자에게 인앱 알림을 보내는 옵션. 이메일은 보내지 않는다. | 없음 | [Background 노드](CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) |
 | 워크플로우 호출 노드 | Workflow node, `workflow` | 다른 워크플로우를 동기 또는 비동기로 부르는 Flow 노드. | Workflow 노드, 워크플로우 노드 | [워크플로우 호출 노드](CLE-NODE-FLOW/CLE-NODE-SUBWF.md) |
-| 서브 워크플로우 | sub-workflow | 워크플로우 호출 노드가 부른 워크플로우와 그 실행. | 하위 워크플로우, 하위 워크플로, sub-workflow(본문), Sub-Workflow | [워크플로우 호출 노드](CLE-NODE-FLOW/CLE-NODE-SUBWF.md) |
+| 서브 워크플로우 | sub-workflow | 워크플로우 호출 노드나 SOP 도구가 부른 워크플로우와 그 실행. | 하위 워크플로우, 하위 워크플로, sub-workflow(본문), Sub-Workflow | [워크플로우 호출 노드](CLE-NODE-FLOW/CLE-NODE-SUBWF.md) |
 | 동기 호출·비동기 호출 | sync mode, async mode | 동기 호출은 부모 실행 안에서 바로 돌려 결과를 받는다(`executeInline`). 비동기 호출은 자식 실행을 따로 만들고 추적 ID 만 받는다(`executeAsync`). | 없음 | [워크플로우 호출 노드](CLE-NODE-FLOW/CLE-NODE-SUBWF.md) |
 | 입력 매핑 | `inputMapping` | 서브 워크플로우에 넘길 파라미터를 표현식으로 정하는 설정. | 입력 파라미터 매핑 | [워크플로우 호출 노드](CLE-NODE-FLOW/CLE-NODE-SUBWF.md) |
 | 재귀 깊이 | `recursionDepth` | 서브 워크플로우가 중첩된 깊이. 상한을 넘으면 실패한다. | 없음 | [워크플로우 호출 노드](CLE-NODE-FLOW/CLE-NODE-SUBWF.md) |

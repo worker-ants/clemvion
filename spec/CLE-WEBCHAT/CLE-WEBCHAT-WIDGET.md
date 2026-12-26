@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-WIDGET"
 title: "웹채팅 위젯"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-WCWIDGET-001", "REQ-WCWIDGET-002", "REQ-WCWIDGET-003", "REQ-WCWIDGET-004", "REQ-WCWIDGET-005", "REQ-WCWIDGET-006", "REQ-WCWIDGET-007", "REQ-WCWIDGET-008", "REQ-WCWIDGET-009", "REQ-WCWIDGET-010", "REQ-WCWIDGET-011", "REQ-WCWIDGET-012", "REQ-WCWIDGET-013", "REQ-WCWIDGET-014", "REQ-WCWIDGET-015", "REQ-WCWIDGET-016", "REQ-WCWIDGET-017", "REQ-WCWIDGET-018", "REQ-WCWIDGET-019", "REQ-WCWIDGET-020", "REQ-WCWIDGET-021", "REQ-WCWIDGET-022", "REQ-WCWIDGET-023", "REQ-WCWIDGET-024", "REQ-WCWIDGET-025", "REQ-WCWIDGET-026", "REQ-WCWIDGET-027", "REQ-WCWIDGET-028", "REQ-WCWIDGET-029", "REQ-WCWIDGET-030", "REQ-WCWIDGET-031", "REQ-WCWIDGET-032", "REQ-WCWIDGET-033", "REQ-WCWIDGET-034", "REQ-WCWIDGET-035", "REQ-WCWIDGET-036", "REQ-WCWIDGET-037", "REQ-WCWIDGET-038", "REQ-WCWIDGET-039", "REQ-WCWIDGET-040", "REQ-WCWIDGET-041", "REQ-WCWIDGET-042", "REQ-WCWIDGET-043", "REQ-WCWIDGET-044", "REQ-WCWIDGET-045", "REQ-WCWIDGET-046", "REQ-WCWIDGET-047", "REQ-WCWIDGET-048", "REQ-WCWIDGET-049", "REQ-WCWIDGET-050", "REQ-WCWIDGET-051", "REQ-WCWIDGET-052", "REQ-WCWIDGET-053", "REQ-WCWIDGET-054", "REQ-WCWIDGET-055", "REQ-WCWIDGET-056"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "aa095e0869129ea5fe73963b1a2c53d4bec67daf0fa9fd690a43da22ff9adc6e"
+content_hash: "043fc307ab8bc4a2cc19a5a3bf878d07e21e67b7ccf2e03e5489df610f56af09"
 read_as: "approved_fallback"
-task: "CLE-T-2M0591"
+task: "CLE-T-7ZZ7KD"
 source_paths: ["spec/7-channel-web-chat/1-widget-app.md"]
-mirror_sha256: "ba84ae2433bcc7c23f271d1de0375e5ffcb8e17a41a90cda371e4b1c82e952da"
-etag: "sha256-6bb99f7a7366597ea78a3c46f0b8e5aac11421e3d9b6bf6a0720061bbc8e35fc"
+mirror_sha256: "6b4b732ee9c5d60e2495e629a1f8251c55cfd59d893efe4f26c7a5ca38cd92da"
+etag: "sha256-199f06b5b3d70e460eba31dc57f34b708418c533d9a8fd44caf35942d671ede8"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/1-widget-app.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -58,7 +58,7 @@ etag: "sha256-6bb99f7a7366597ea78a3c46f0b8e5aac11421e3d9b6bf6a0720061bbc8e35fc"
 - REQ-WCWIDGET-030 IF 재동기화 스냅샷의 상태가 종료(`completed`·`failed`·`cancelled`)면 THE SYSTEM SHALL 위젯 세션을 정리하고 `[ended]` 로 바꾸며 호스트에 `conversationEnded` 를 알린다.
 - REQ-WCWIDGET-031 IF 세션을 복원할 때 스냅샷이 이미 종료 상태면 THE SYSTEM SHALL 대화 표면 대신 `[ended]` 화면을 보인다.
 - REQ-WCWIDGET-032 WHEN 메시지 리스트를 그리면 THE SYSTEM SHALL `waiting_for_input.conversationThread.turns` 스냅샷과 로컬 라이브 이벤트를 소스로 쓰고 `ai_message.messages[]` 원본을 직접 보이지 않는다.
-- REQ-WCWIDGET-033 WHEN 대화 기록 항목을 말풍선으로 그리면 THE SYSTEM SHALL `presentation_user`·`ai_user` 를 user 로, `ai_assistant`·`ai_tool`·`system` 을 assistant 로 그린다.
+- REQ-WCWIDGET-033 WHEN 대화 기록 항목을 말풍선으로 그리면 THE SYSTEM SHALL `presentation_user`·`ai_user` 를 user 로, `ai_assistant`·`ai_tool`·`system` 을 assistant 로 그린다. 단, 앞 노드가 넘긴 고객 메시지를 다시 쌓은 항목은 그리지 않는다([대화를 합치는 규칙](CLE-WEBCHAT-WIDGET-STATE.md#대화를-합치는-규칙)).
 - REQ-WCWIDGET-034 WHEN 대화 기록 항목의 텍스트를 그리면 THE SYSTEM SHALL `[user-input]…[/user-input]` 마커를 지운다.
 - REQ-WCWIDGET-035 WHEN 표시물을 그리면 THE SYSTEM SHALL 노드 출력 형태(`{config, output}`)와 표시물 페이로드(`PresentationPayload`)를 모두 받아들여 같은 렌더러로 그린다.
 - REQ-WCWIDGET-036 WHEN 표시물이 잘렸으면(`truncation` 또는 `output.rowsTruncated`·`output.itemsTruncated`) THE SYSTEM SHALL 잘림 배너를 표시하고 총 개수가 있으면 "총 N개 중 일부만 표시돼요." 로 알린다.
@@ -79,7 +79,7 @@ etag: "sha256-6bb99f7a7366597ea78a3c46f0b8e5aac11421e3d9b6bf6a0720061bbc8e35fc"
 - REQ-WCWIDGET-051 WHEN 운영자 콘텐츠·백엔드 페이로드 라벨·AI 본문을 그리면 THE SYSTEM SHALL 번역하지 않고 입력 언어 그대로 그린다.
 - REQ-WCWIDGET-052 IF 재동기화 상태 조회가 `401` 이고 그 복구로 토큰이 바뀌면 THE SYSTEM SHALL 새 토큰으로 상태를 한 번 더 조회해 현재 표면을 다시 맞춘다.
 - REQ-WCWIDGET-053 IF 명령이 실패하고 그 실패로 종료가 확정되지 않으면 THE SYSTEM SHALL `[ended]` 로 가지 않고 명령 실패 안내를 보인 채 현재 표면에서 다시 보낼 수 있게 한다.
-- REQ-WCWIDGET-054 IF `submit_message` 가 실패하고 그 사이 SSE 로 새 응답이나 대기 표면이 오지 않았으면 THE SYSTEM SHALL 낙관적으로 그린 사용자 말풍선을 거두고 보낸 글을 입력창에 되돌려 `awaiting_user_message` 로 돌아간다.
+- REQ-WCWIDGET-054 IF `submit_message` 가 실패하고 그 사이 SSE 로 그 메시지의 입력 접수 이벤트나 새 응답 · 대기 표면이 오지 않았으면 THE SYSTEM SHALL 낙관적으로 그린 사용자 말풍선을 거두고 보낸 글을 입력창에 되돌려 `awaiting_user_message` 로 돌아간다.
 - REQ-WCWIDGET-055 IF 명령이 `409` 로 거부되면 THE SYSTEM SHALL 상태 조회 스냅샷으로 현재 표면을 다시 맞추고 스냅샷이 종료 상태면 종료로 확정한다.
 - REQ-WCWIDGET-056 WHEN 다음 명령을 보내거나 새 대기 표면을 받으면 THE SYSTEM SHALL 명령 실패 안내를 지운다.
 
@@ -130,6 +130,8 @@ etag: "sha256-6bb99f7a7366597ea78a3c46f0b8e5aac11421e3d9b6bf6a0720061bbc8e35fc"
 ## 구현 위치
 
 - `codebase/channel-web-chat/**`
+- `codebase/channel-web-chat/src/lib/widget-state.ts` (상태 전이와 명령 실패 처리)
+- `codebase/channel-web-chat/src/lib/message-order.ts` (대화를 합칠 때의 순서 판정)
 
 ## Rationale
 

@@ -5,14 +5,21 @@ import type { SopLlmAdapterFactory } from '../llm/sop-llm.adapter.factory';
 import type { ProcedureBook } from '../procedure-books/entities/procedure-book.entity';
 import type { ProcedureBookVersion } from '../procedure-books/entities/procedure-book-version.entity';
 import type { ProcedureBookPortFactory } from '../procedure-books/procedure-book-port';
+import type { CallableWorkflowQuery } from '../../workflows/callable-workflow.query';
 import {
   createInitialSopRunnerState,
+  type SopRunnerPorts,
   type SopTurnContext,
   type SopTurnResult,
 } from '../runner';
 import type { SopToolExecutor } from '../tool/sop-tool-executor';
+import type { SopToolCall } from '../tool/sop-tool.types';
 import type { SopEmbeddingAdapter } from './sop-embedding.adapter';
-import { SopNodeRuntime, type SopRunTurnFn } from './sop-node-runtime';
+import {
+  type SopNodeCheckRequest,
+  SopNodeRuntime,
+  type SopRunTurnFn,
+} from './sop-node-runtime';
 
 // 근거: [SOP 노드 「첫 진입」 · 「턴 맥락」](CLE-NODE-SOP-EXEC)
 const WS = 'ws-1';
@@ -22,6 +29,8 @@ const CAFE24_ID = '33333333-3333-4333-8333-333333333333';
 const EMAIL_ID = '44444444-4444-4444-8444-444444444444';
 const WEBHOOK_ID = '55555555-5555-4555-8555-555555555555';
 const MCP_ID = '66666666-6666-4666-8666-666666666666';
+const WORKFLOW_ID = '77777777-7777-4777-8777-777777777777';
+const OTHER_WORKFLOW_ID = '88888888-8888-4888-8888-888888888888';
 
 interface Setup {
   runtime: SopNodeRuntime;
@@ -31,6 +40,9 @@ interface Setup {
   runner: jest.Mock;
   llm: { create: jest.Mock };
   bookPorts: { forBook: jest.Mock };
+  byVersion: jest.Mock;
+  tools: { call: jest.Mock; principalRoles: jest.Mock };
+  workflows: { findExistingIds: jest.Mock };
 }
 
 function setup(
@@ -40,6 +52,12 @@ function setup(
     credentials?: Record<string, unknown> | null;
     noBook?: boolean;
     noVersion?: boolean;
+    /** 최신 승인 버전의 워크플로우 바인딩 이름표 */
+    labels?: string[];
+    /** 이 워크스페이스에 있는 워크플로우 */
+    existing?: string[];
+    /** 버전 번호를 읽은 뒤 절차집이 지워졌다 */
+    versionGone?: boolean;
   } = {},
 ): Setup {
   const books = {
@@ -66,18 +84,62 @@ function setup(
   };
   const runner = jest.fn();
   const llm = { create: jest.fn().mockReturnValue({ kind: 'llm' }) };
-  const bookPorts = { forBook: jest.fn().mockReturnValue({ kind: 'book' }) };
+  const byVersion = jest.fn().mockResolvedValue(
+    options.versionGone
+      ? null
+      : {
+          version: 4,
+          book: {
+            tools: [
+              { id: 'http', binding: { service: 'http', operation: 'GET /' } },
+              { id: 'none' },
+              ...(options.labels ?? []).map((operation, index) => ({
+                id: `wf-${index}`,
+                binding: { service: 'workflow', operation },
+              })),
+            ],
+          },
+        },
+  );
+  const bookPorts = {
+    forBook: jest.fn().mockReturnValue({ kind: 'book', byVersion }),
+  };
+  const tools = {
+    call: jest.fn().mockResolvedValue({ kind: 'result' }),
+    principalRoles: jest.fn().mockReturnValue(['customer']),
+  };
+  const workflows = {
+    findExistingIds: jest
+      .fn()
+      .mockImplementation((ids: string[]) =>
+        Promise.resolve(
+          new Set(ids.filter((id) => options.existing?.includes(id))),
+        ),
+      ),
+  };
   const runtime = new SopNodeRuntime(
     books as unknown as Repository<ProcedureBook>,
     versions as unknown as Repository<ProcedureBookVersion>,
     integrations as unknown as Repository<Integration>,
     bookPorts as unknown as ProcedureBookPortFactory,
-    { kind: 'tools' } as unknown as SopToolExecutor,
+    tools as unknown as SopToolExecutor,
     llm as unknown as SopLlmAdapterFactory,
     { kind: 'embedding' } as unknown as SopEmbeddingAdapter,
+    workflows as unknown as CallableWorkflowQuery,
     runner as unknown as SopRunTurnFn,
   );
-  return { runtime, books, versions, integrations, runner, llm, bookPorts };
+  return {
+    runtime,
+    books,
+    versions,
+    integrations,
+    runner,
+    llm,
+    bookPorts,
+    byVersion,
+    tools,
+    workflows,
+  };
 }
 
 describe('SopNodeRuntime.check', () => {
@@ -91,6 +153,7 @@ describe('SopNodeRuntime.check', () => {
         workspaceId: WS,
         procedureBookId: id,
         connections: {},
+        workflows: {},
       }),
     ).resolves.toEqual({ ok: false, failure: { code: 'SOP_BOOK_NOT_FOUND' } });
     expect(s.books.findOne).not.toHaveBeenCalled();
@@ -103,6 +166,7 @@ describe('SopNodeRuntime.check', () => {
         workspaceId: WS,
         procedureBookId: BOOK,
         connections: {},
+        workflows: {},
       }),
     ).resolves.toEqual({ ok: false, failure: { code: 'SOP_BOOK_NOT_FOUND' } });
     expect(s.books.findOne).toHaveBeenCalledWith(
@@ -117,6 +181,7 @@ describe('SopNodeRuntime.check', () => {
         workspaceId: WS,
         procedureBookId: BOOK,
         connections: {},
+        workflows: {},
       }),
     ).resolves.toEqual({
       ok: false,
@@ -156,6 +221,7 @@ describe('SopNodeRuntime.check', () => {
           workspaceId: WS,
           procedureBookId: BOOK,
           connections: opts.connections,
+          workflows: {},
         }),
       ).resolves.toEqual({
         ok: false,
@@ -175,6 +241,7 @@ describe('SopNodeRuntime.check', () => {
         workspaceId: WS,
         procedureBookId: BOOK,
         connections: { http: HTTP_ID },
+        workflows: {},
       }),
     ).resolves.toEqual({
       ok: false,
@@ -197,6 +264,7 @@ describe('SopNodeRuntime.check', () => {
         workspaceId: WS,
         procedureBookId: BOOK,
         connections: { http: HTTP_ID },
+        workflows: {},
       }),
     ).resolves.toMatchObject({ ok: true });
   });
@@ -214,10 +282,12 @@ describe('SopNodeRuntime.check', () => {
         workspaceId: WS,
         procedureBookId: BOOK,
         connections: { cafe24: CAFE24_ID, http: HTTP_ID, makeshop: '' },
+        workflows: {},
       }),
     ).resolves.toEqual({
       ok: true,
       version: 4,
+      workflows: {},
       connections: {
         cafe24: {
           integrationId: CAFE24_ID,
@@ -248,10 +318,12 @@ describe('SopNodeRuntime.check', () => {
         workspaceId: WS,
         procedureBookId: BOOK,
         connections: { email: EMAIL_ID, webhook: WEBHOOK_ID, mcp: MCP_ID },
+        workflows: {},
       }),
     ).resolves.toEqual({
       ok: true,
       version: 4,
+      workflows: {},
       connections: {
         email: { integrationId: EMAIL_ID, fromExpression: false },
         webhook: { integrationId: WEBHOOK_ID, fromExpression: false },
@@ -275,6 +347,7 @@ describe('SopNodeRuntime.check', () => {
           workspaceId: WS,
           procedureBookId: BOOK,
           connections: { [service]: id },
+          workflows: {},
         }),
       ).resolves.toEqual({
         ok: false,
@@ -294,6 +367,7 @@ describe('SopNodeRuntime.check', () => {
         workspaceId: WS,
         procedureBookId: BOOK,
         connections: { cafe24: CAFE24_ID },
+        workflows: {},
       }),
     ).resolves.toMatchObject({ ok: true });
   });
@@ -319,6 +393,7 @@ describe('SopNodeRuntime.runTurn', () => {
           reply: null,
         },
         onCallRecord,
+        workflowRunner: undefined,
       }),
     ).resolves.toBe(result);
 
@@ -334,11 +409,149 @@ describe('SopNodeRuntime.runTurn', () => {
     expect(passedCtx).toBe(ctx);
     expect(ports).toMatchObject({
       llm: { kind: 'llm' },
-      tools: { kind: 'tools' },
       book: { kind: 'book' },
       embedding: { kind: 'embedding' },
     });
     expect(typeof ports.clock.now).toBe('function');
     expect(typeof ports.clock.monotonicMs).toBe('function');
+  });
+
+  // 근거: [워크플로우 바인딩 「부르기 전」](CLE-SOP-TOOL-SERVICE-WF). 자식을 만드는 함수는 턴마다 받는다.
+  it.each([
+    ['받은 함수를', { run: jest.fn() }],
+    ['받지 않았으면 undefined 를', undefined],
+  ])(
+    '도구를 부를 때마다 %s 실행기에 함께 넘긴다',
+    async (_, workflowRunner) => {
+      const s = setup();
+      s.runner.mockResolvedValue({ outcome: 'asking' });
+      await s.runtime.runTurn({
+        procedureBookId: BOOK,
+        state: createInitialSopRunnerState(),
+        input: { kind: 'message', text: 'x' },
+        ctx: { workspaceId: WS } as SopTurnContext,
+        models: { judgment: { llmConfigId: 'l', model: 'm' }, reply: null },
+        workflowRunner,
+      });
+      const ports = s.runner.mock.calls[0][3] as SopRunnerPorts;
+      const call = { contractId: 'orders.get' } as SopToolCall;
+
+      await expect(ports.tools.call(call)).resolves.toEqual({
+        kind: 'result',
+      });
+      expect(s.tools.call).toHaveBeenCalledWith(call, workflowRunner);
+      expect(ports.tools.principalRoles(null)).toEqual(['customer']);
+    },
+  );
+});
+
+// 근거: [SOP 에이전트 노드 — 워크플로우 「실행할 때의 확인」](CLE-NODE-SOP-WF)
+describe('SopNodeRuntime.check 의 워크플로우', () => {
+  const check = (
+    s: Setup,
+    workflows: SopNodeCheckRequest['workflows'],
+    connections: SopNodeCheckRequest['connections'] = {},
+  ) =>
+    s.runtime.check({
+      workspaceId: WS,
+      procedureBookId: BOOK,
+      connections,
+      workflows,
+    });
+
+  it('이름표마다 고른 워크플로우가 있으면 턴 맥락에 넣을 맵을 돌려준다 (REQ-SOPNODE-054)', async () => {
+    const s = setup({ labels: ['교환 접수'], existing: [WORKFLOW_ID] });
+    await expect(check(s, { '교환 접수': WORKFLOW_ID })).resolves.toEqual({
+      ok: true,
+      connections: {},
+      workflows: { '교환 접수': WORKFLOW_ID },
+      version: 4,
+    });
+    expect(s.workflows.findExistingIds).toHaveBeenCalledWith([WORKFLOW_ID], WS);
+    // 번호를 읽은 그 버전의 도구 계약을 본다. 그 사이 새 버전이 승인돼도 섞이지 않는다.
+    expect(s.bookPorts.forBook).toHaveBeenCalledWith(WS, BOOK);
+    expect(s.byVersion).toHaveBeenCalledWith(4);
+  });
+
+  it('승인 버전에 없는 이름표의 값은 찾지도 넘기지도 않는다', async () => {
+    const s = setup({ labels: ['교환 접수'], existing: [WORKFLOW_ID] });
+    const result = await check(s, {
+      '옛 이름표': OTHER_WORKFLOW_ID,
+      '교환 접수': WORKFLOW_ID,
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      workflows: { '교환 접수': WORKFLOW_ID },
+    });
+    expect(result).not.toHaveProperty(['workflows', '옛 이름표']);
+    expect(s.workflows.findExistingIds).toHaveBeenCalledWith([WORKFLOW_ID], WS);
+  });
+
+  it('워크플로우 바인딩이 없으면 워크플로우를 찾지 않는다', async () => {
+    const s = setup();
+    await expect(check(s, { '옛 이름표': WORKFLOW_ID })).resolves.toMatchObject(
+      { ok: true, workflows: {} },
+    );
+    expect(s.workflows.findExistingIds).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['설정이 없음', undefined],
+    ['설정이 null', null],
+    ['이름표가 없음', {}],
+    ['값이 null', { '교환 접수': null }],
+    ['값이 빈 문자열', { '교환 접수': '' }],
+    ['값이 UUID 모양이 아님', { '교환 접수': '{{ $vars.wf }}' }],
+  ])('고르지 않았으면 not_set 이다: %s', async (_, workflows) => {
+    const s = setup({ labels: ['교환 접수'], existing: [WORKFLOW_ID] });
+    await expect(check(s, workflows)).resolves.toEqual({
+      ok: false,
+      failure: {
+        code: 'SOP_WORKFLOW_MISSING',
+        workflow: '교환 접수',
+        cause: 'not_set',
+      },
+    });
+  });
+
+  it('이 워크스페이스에서 찾을 수 없으면 not_found 다', async () => {
+    const s = setup({ labels: ['교환 접수'], existing: [] });
+    await expect(check(s, { '교환 접수': WORKFLOW_ID })).resolves.toEqual({
+      ok: false,
+      failure: {
+        code: 'SOP_WORKFLOW_MISSING',
+        workflow: '교환 접수',
+        cause: 'not_found',
+      },
+    });
+  });
+
+  it('여럿 빠졌으면 절차집에 먼저 나오는 것 하나만 알린다', async () => {
+    const s = setup({ labels: ['나 접수', '가 접수'], existing: [] });
+    await expect(check(s, { '나 접수': WORKFLOW_ID })).resolves.toMatchObject({
+      failure: { workflow: '나 접수', cause: 'not_found' },
+    });
+  });
+
+  it('연결과 함께 빠졌으면 연결부터 알린다', async () => {
+    const s = setup({ services: ['cafe24'], labels: ['교환 접수'] });
+    await expect(check(s, {})).resolves.toMatchObject({
+      failure: { code: 'SOP_CONNECTION_MISSING', service: 'cafe24' },
+    });
+  });
+
+  it('이름표가 물려받은 속성의 이름이어도 고르지 않은 것으로 본다', async () => {
+    const s = setup({ labels: ['constructor'] });
+    await expect(check(s, {})).resolves.toMatchObject({
+      failure: { workflow: 'constructor', cause: 'not_set' },
+    });
+  });
+
+  it('그 사이 절차집이 지워졌으면 절차집이 없는 것으로 끝낸다', async () => {
+    const s = setup({ versionGone: true });
+    await expect(check(s, {})).resolves.toEqual({
+      ok: false,
+      failure: { code: 'SOP_BOOK_NOT_FOUND' },
+    });
   });
 });

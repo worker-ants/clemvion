@@ -241,6 +241,8 @@ export interface KbSearchDiagnostic {
    * (`kb_unsearchable`) 산정에 쓰인다 (spec/5-system/9-rag-search.md §4.2).
    */
   unsearchable?: boolean;
+  /** 임베딩이나 조회가 실패한 호출이면 true. 노드 진단의 `skipReason`(`search_failed`) 산정에 쓰인다. */
+  failed?: boolean;
   /** 리랭킹 후처리 진단 — `rerank_mode ≠ off` 호출 시에만 포함. */
   rerank?: import('../../../../modules/knowledge-base/search/rerank.service').RerankDiagnostics;
 }

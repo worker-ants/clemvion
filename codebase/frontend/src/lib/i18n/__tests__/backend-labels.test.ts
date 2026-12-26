@@ -357,16 +357,17 @@ describe("저장을 거부하는 고정 문구", () => {
   );
 });
 
-// SOP 에이전트 노드가 `output.error.code` 로 내는 코드 넷(CLE-NODE-SOP-EXEC 「에러 코드」).
+// SOP 에이전트 노드가 `output.error.code` 로 내는 코드 다섯(CLE-NODE-SOP-EXEC 「에러 코드」).
 // 도구 실행기 코드(`SOP_TOOL_*`)는 error 포트 코드가 아니라서 아래 SOP_TOOL_ERROR_CODES 에 따로 둔다.
 const SOP_NODE_ERROR_CODES = [
   "SOP_BOOK_NOT_FOUND",
   "SOP_BOOK_NOT_APPROVED",
   "SOP_CONNECTION_MISSING",
+  "SOP_WORKFLOW_MISSING",
   "SOP_TURN_FAILED",
 ];
 
-// SOP 도구 실행기 코드 21개(CLE-SOP-TOOL-OWNER 「실행기 코드」, CLE-API-ERRCODES-SOP §6.27).
+// SOP 도구 실행기 코드 23개(CLE-SOP-TOOL-OWNER 「실행기 코드」, CLE-API-ERRCODES-SOP §6.27).
 // 처리 넘김 출력 `detail.code` 와 추적 이벤트 `tool_call` 에 실린다. 이 목록이 백엔드
 // `sop/tool/sop-tool-codes.ts` 와 어긋나면 아래 「SOP 도구 실행기 코드 대조」가 잡는다.
 const SOP_TOOL_ERROR_CODES = [
@@ -380,6 +381,8 @@ const SOP_TOOL_ERROR_CODES = [
   "SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH",
   "SOP_TOOL_CONTRACT_NOT_FOUND",
   "SOP_TOOL_NO_CONNECTION",
+  "SOP_TOOL_NO_WORKFLOW",
+  "SOP_TOOL_WORKFLOW_NOT_CALLABLE",
   "SOP_TOOL_BINDING_INVALID",
   "SOP_TOOL_CALL_INVALID",
   "SOP_TOOL_SEARCH_NOT_CONFIGURED",
@@ -437,6 +440,11 @@ describe("i18n Principle 3-C — 코드/동적 메시지 매핑 parity", () => {
       "GRAPH_VALIDATION_FAILED",
       // Background 본문을 끝낸 입력 대기(CLE-EXEC-CONTAINER-BG 「본문의 입력 대기」).
       "BACKGROUND_BODY_INPUT_WAIT",
+      // 결과를 기다리며 부른 자식 실행의 코드 넷(CLE-EXEC-AWAIT).
+      "CALLED_EXECUTION_INPUT_WAIT",
+      "CALLER_WAIT_TIMEOUT",
+      "CALLER_ENDED",
+      "CALLER_LOST",
       // SSRF 차단 코드군 (CLE-NODE-INT-COMMON-ERROR) — 사용자에게 차단 사유를
       // 한국어로 안내. HTTP/DB 가 대칭으로 ERROR_KO 에 매핑돼 있어야 한다.
       "HTTP_BLOCKED",
@@ -457,9 +465,9 @@ describe("i18n Principle 3-C — 코드/동적 메시지 매핑 parity", () => {
       // setupChannel(봇 토큰 회전) 실패 코드 (spec §5.4).
       "BOT_TOKEN_INVALID",
       "CHAT_CHANNEL_SETUP_FAILED",
-      // SOP 에이전트 노드의 error 포트 코드 넷(CLE-NODE-SOP-EXEC 「에러 코드」).
+      // SOP 에이전트 노드의 error 포트 코드 다섯(CLE-NODE-SOP-EXEC 「에러 코드」).
       ...SOP_NODE_ERROR_CODES,
-      // SOP 도구 실행기 코드 21개(CLE-NODE-SOP-EXEC 「도구 실행기 코드」).
+      // SOP 도구 실행기 코드 23개(CLE-NODE-SOP-EXEC 「도구 실행기 코드」).
       ...SOP_TOOL_ERROR_CODES,
     ];
     const koKeys = new Set(Object.keys(ERROR_KO));
@@ -603,6 +611,28 @@ describe("SOP 에이전트 그래프 경고 — 한국어 문구 (CLE-NODE-SOP-C
     expect(translated).not.toContain("{{");
   });
 
+  it.each([
+    [
+      "sop_agent:workflow-missing",
+      "「교환 접수」에 연결할 워크플로우를 골라 주세요. 고르지 않았거나 지워졌으면 이 노드에서 대화를 시작할 수 없어요.",
+    ],
+    [
+      "sop_agent:workflow-waits-input",
+      "「교환 접수」에 고른 워크플로우에 입력을 기다리는 노드가 있어서 부를 수 없어요. 그 노드를 빼 주세요.",
+    ],
+    [
+      "sop_agent:workflow-params",
+      "「교환 접수」에 고른 워크플로우의 파라미터가 절차집과 맞지 않아요: orderId, count",
+    ],
+  ])("%s 는 이름표를 끼운 스펙 문장으로 보여요", (ruleId, text) => {
+    expect(
+      translateGraphWarning(
+        { ruleId, message: "english fallback", params: { workflow: "교환 접수", params: "orderId, count" } },
+        "ko",
+      ),
+    ).toBe(text);
+  });
+
   it("book-not-approved 는 params 가 있어도 보간 자리 없이 한국어로 보여요", () => {
     const translated = translateGraphWarning(
       {
@@ -712,7 +742,7 @@ describe("translateBackendError — 직접 단위 테스트", () => {
     expect(translated).not.toBe(fallback);
   });
 
-  it("(10) ko + SOP 에이전트 노드 에러 코드 넷 → 각 ERROR_KO 한국어 문구 반환 (영문 fallback 아님)", () => {
+  it("(10) ko + SOP 에이전트 노드 에러 코드 다섯 → 각 ERROR_KO 한국어 문구 반환 (영문 fallback 아님)", () => {
     for (const code of SOP_NODE_ERROR_CODES) {
       const fallback = `english fallback for ${code}`;
       const translated = translateBackendError(code, undefined, "ko", fallback);

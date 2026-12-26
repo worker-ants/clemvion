@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-HITL"
 title: "SOP 턴 처리 — 확인 · 실행 · 처리 넘김"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "3a362fa80d393b3adf6d7dc8c6bf3b961d91ac1db7e76b69cd7d5fdb4d1310a6"
+content_hash: "d7dbd04315d10f345d6d7448e43e75fc49699a90a5eeb584d857b9590a6d5777"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "613f55140246dcac4b0a67bd0bea788c5424227906aa58458abac37d07db51c4"
-etag: "sha256-7e838900484a011cfdd0f309ddb6b59d84005c82883444f763d63e8225a0b4fd"
+mirror_sha256: "d30bb4dd8b953889b19b5a9eec3580d3fc84f89396aad2865129a22547dbacde"
+etag: "sha256-cc30a2d7761051b48e46af7473fb96e9dacec805af9879a1fe1b9eabe6327c5b"
 ---
 ## 개요
 
@@ -117,7 +117,7 @@ clemvion 에는 승인 큐가 없다. 승인 수준 action 은 실행하지 않�
 | `output_mismatch` | 다시 부르지 않는다. 계약과 실제 응답이 어긋난 것이라 절차집이나 연결을 고쳐야 한다 | `tool_failed` |
 
 - 이 반응표는 절차 action 의 결과에만 쓴다. 응답 작성 직전에 부르는 안내 문서 검색이 실패하면 [안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md#안내-문서-검색)대로 결과 없이 작성한다.
-- `unknown_outcome` 은 쓰기 호출이 본 호출 뒤에 시한을 넘긴 경우와 같은 실행 키의 호출이 이미 시작됐거나 결과를 모르는 경우(`SOP_TOOL_ALREADY_STARTED`)에 온다.
+- `unknown_outcome` 은 쓰기 호출이 본 호출 뒤에 시한을 넘긴 경우, 워크플로우 바인딩의 자식 실행이 시작된 뒤 성공하지 못한 경우, 같은 실행 키의 호출이 이미 시작됐거나 결과를 모르는 경우(`SOP_TOOL_ALREADY_STARTED`)에 온다.
 - 실행되지 않은 것으로 기록된 실행 키는 실행기가 같은 키로 다시 보낸다. 그래서 `unavailable` 재시도는 같은 키를 쓴다.
 - 도구 실패가 넘김을 만들면 넘김 결과의 `detail` 에 실행기 결과의 `errorClass` 와 `code`(`SOP_TOOL_*`)를 함께 싣는다. 실행기가 준 그 밖의 사실(`sourceCode` 등)도 싣는다. 제공자가 준 에러 원문은 싣지 않는다.
 - 값 획득 조회의 실패로 [답할 수 없는 값](CLE-SOP-TURN-VALID.md#답할-수-없는-값)이 남아 넘기면(`unanswerable`) `errorClass` 와 `code` 만 싣는다. 나머지 필드로는 없는 대상인지 남의 대상인지 갈릴 수 있어서다([없는 것과 남의 것을 같은 답으로 한다](CLE-SOP-TURN-VALID-ACCESS.md#없는-것과-남의-것을-같은-답으로-한다)).

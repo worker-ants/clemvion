@@ -63,10 +63,13 @@ function call(
     args: {},
     principal: { userId: 'member-1', source: null },
     connections: {},
+    workflows: {},
     knowledgeBase: null,
     dryRun: false,
     signal: new AbortController().signal,
     nodeExecutionId: 'ne',
+    executionId: 'e',
+    recursionDepth: 0,
     workflowId: 'wf',
     nodeId: 'n',
     ...overrides,
@@ -123,6 +126,41 @@ describe('시나리오의 도구 값', () => {
     expect(await port.call(call('orders.cancel', { actionKey }))).toMatchObject(
       { ok: true, output: {} },
     );
+  });
+
+  // 이 포트에는 워크플로우를 부를 길이 없다. 턴 맥락에 고른 워크플로우가 없어도 시나리오에 적은 값으로 답한다.
+  it('워크플로우 바인딩도 적은 값을 돌려주고 값이 없으면 멈춘다', async () => {
+    const binding = {
+      service: 'workflow',
+      operation: '교환 접수',
+      params: {},
+      output: { 접수번호: 'ticket' },
+    } as const;
+    const spec = { 접수번호: { kind: 'string' } } as const;
+    const port = new SopScenarioTools(
+      {
+        tools: [
+          tool({ id: 'exchange.open', type: 'create', binding, output: spec }),
+          tool({ id: 'exchange.get', binding, output: spec }),
+        ],
+        guides: [],
+        ontology: { classes: [] },
+      } as never,
+      {
+        'exchange.open': [{ kind: 'output', output: { 접수번호: 'T-1' } }],
+      },
+    );
+    const actionKey = {
+      executionId: 'e',
+      nodeId: 'n',
+      caseId: 'c1',
+      pendingActionId: 'p1',
+    };
+    expect(await port.call(call('exchange.open', { actionKey }))).toMatchObject(
+      { ok: true, output: { 접수번호: 'T-1' } },
+    );
+    const stop = await stopOf(port.call(call('exchange.get')));
+    expect(stop.reason).toBe('tool_value_missing');
   });
 
   it('실행기 판정에 걸린 호출은 도구 값을 쓰지 않는다', async () => {

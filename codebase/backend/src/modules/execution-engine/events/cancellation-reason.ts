@@ -1,3 +1,5 @@
+import { EngineErrorCode } from '../../../nodes/core/error-codes';
+
 /**
  * 취소 종결 이벤트의 `cancelledBy` · `error` 를 DB 행의 `error` 에서 정한다(CLE-T-NP5VPK).
  *
@@ -7,8 +9,8 @@
  *
  * | `error.code` | `cancelledBy` |
  * | --- | --- |
- * | `RESUME_*` | `system` |
- * | `EXECUTION_QUEUE_WAIT_TIMEOUT` · `WEBCHAT_IDLE_TIMEOUT` | `timeout` |
+ * | `RESUME_*` · `CALLER_ENDED` · `CALLER_LOST` | `system` |
+ * | `EXECUTION_QUEUE_WAIT_TIMEOUT` · `WEBCHAT_IDLE_TIMEOUT` · `CALLER_WAIT_TIMEOUT` | `timeout` |
  * | 그 밖의 코드 · 코드 없음 | `user` |
  *
  * - 코드가 없으면 `error` 를 싣지 않는다. 일반 사용자 취소는 `error` 키가 없어야 한다.
@@ -25,6 +27,13 @@ export interface CancellationReason {
 const TIMEOUT_CODES: ReadonlySet<string> = new Set([
   'EXECUTION_QUEUE_WAIT_TIMEOUT',
   'WEBCHAT_IDLE_TIMEOUT',
+  EngineErrorCode.CALLER_WAIT_TIMEOUT,
+]);
+
+/** `RESUME_*` 밖에서 `system` 인 코드. 둘 다 부른 쪽이 끝난 자식 실행이다(CLE-EXEC-AWAIT). */
+const SYSTEM_CODES: ReadonlySet<string> = new Set([
+  EngineErrorCode.CALLER_ENDED,
+  EngineErrorCode.CALLER_LOST,
 ]);
 
 export function cancellationReasonFromError(
@@ -33,10 +42,11 @@ export function cancellationReasonFromError(
   const code = error?.code;
   if (typeof code !== 'string' || code === '') return { cancelledBy: 'user' };
   const message = typeof error?.message === 'string' ? error.message : code;
-  const cancelledBy = code.startsWith('RESUME_')
-    ? 'system'
-    : TIMEOUT_CODES.has(code)
-      ? 'timeout'
-      : 'user';
+  const cancelledBy =
+    code.startsWith('RESUME_') || SYSTEM_CODES.has(code)
+      ? 'system'
+      : TIMEOUT_CODES.has(code)
+        ? 'timeout'
+        : 'user';
   return { cancelledBy, error: { code, message } };
 }

@@ -79,6 +79,12 @@ const SORT_COLUMNS: Readonly<Record<string, string>> = {
  */
 const USES_KNOWLEDGE_BASE_SQL = `COALESCE((v.compiled -> 'tools') @> '[{"returns":"guides","source":"knowledge_base"}]'::jsonb, false)`;
 
+/**
+ * 승인 버전의 워크플로우 바인딩에 나오는 이름표. `procedureBookWorkflowLabels` 와 같은 바인딩을 도구 순서대로 고른다. 겹치는
+ * 이름표는 응답을 만들 때 하나로 줄인다. 위 식과 같은 이유로 데이터베이스에서 뽑는다.
+ */
+const WORKFLOW_LABELS_SQL = `COALESCE(jsonb_path_query_array(v.compiled, '$.tools[*].binding ? (@.service == "workflow").operation'), '[]'::jsonb)`;
+
 /** `bookIds` 의 절차집마다 가장 큰 `version` 을 가진 승인 버전을 고르는 조건. */
 const LATEST_VERSION_IDS_SQL = `v.id IN (SELECT DISTINCT ON (latest.procedure_book_id) latest.id FROM procedure_book_version latest WHERE latest.procedure_book_id IN (:...bookIds) ORDER BY latest.procedure_book_id, latest.version DESC)`;
 
@@ -477,7 +483,8 @@ export class ProcedureBooksService {
 
   /**
    * 절차집마다 최신 승인 버전(가장 큰 `version`)을 읽는다. 응답에 쓰는 열만 돌려주고 정의 · 컴파일 결과 · 임베딩은 돌려주지
-   * 않는다. 최신 버전은 서브쿼리에서 먼저 고른다. 그래서 `USES_KNOWLEDGE_BASE_SQL` 이 지난 버전의 컴파일 결과를 읽지 않는다.
+   * 않는다. 최신 버전은 서브쿼리에서 먼저 고른다. 그래서 `USES_KNOWLEDGE_BASE_SQL` 과
+   * `WORKFLOW_LABELS_SQL` 이 지난 버전의 컴파일 결과를 읽지 않는다.
    */
   private async findLatestVersions(
     bookIds: readonly string[],
@@ -496,6 +503,7 @@ export class ProcedureBooksService {
       .addSelect('v.embedding_model', 'embedding_model')
       .addSelect('v.source_revision', 'source_revision')
       .addSelect(USES_KNOWLEDGE_BASE_SQL, 'uses_knowledge_base')
+      .addSelect(WORKFLOW_LABELS_SQL, 'workflow_labels')
       .where(LATEST_VERSION_IDS_SQL, { bookIds })
       .getRawMany();
     return new Map(rows.map((row) => [row.procedure_book_id, row]));

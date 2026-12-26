@@ -39,11 +39,14 @@ import {
   IntegrationSelector,
   integrationListQuery,
 } from "./integration-selector";
+import { SopAgentWorkflowsSection } from "./sop-agent-workflows";
+import { WorkspaceOptionSelect } from "./workspace-option-select";
 
 /**
  * SOP 에이전트 노드 설정 패널. 화면의 기준은 NERV CLE-NODE-SOP-CONFIG 「설정 화면」이다.
- * 절차집 · 연결 · 지식 저장소 · 모델 · 고객 식별 · 한도 · 대화 넘기기 일곱 묶음을 차례로 그린다. 지식 저장소 묶음은 고른
- * 절차집이 지식 저장소에서 찾을 때만 그린다(CLE-NODE-SOP-KB 「설정 화면」).
+ * 절차집 · 연결 · 지식 저장소 · 워크플로우 · 모델 · 고객 식별 · 한도 · 대화 넘기기 여덟 묶음을 차례로 그린다. 지식 저장소
+ * 묶음은 고른 절차집이 지식 저장소에서 찾을 때만(CLE-NODE-SOP-KB 「설정 화면」), 워크플로우 묶음은 고른 절차집에 워크플로우
+ * 바인딩이 있을 때만 그린다(CLE-NODE-SOP-WF 「설정 화면」).
  *
  * 연결 칸(`integration-selector` 위젯)은 auto-form 이 그리지 못해 수작업 폼 트랙에 둔다(REQ-NODEUI-037).
  */
@@ -243,6 +246,7 @@ export function SopAgentConfig({
   };
 
   const services = servicesOf(selectedBook);
+  const workflowLabels = selectedBook?.latestVersion?.workflowLabels ?? [];
   const permissionWarnings = useConnectionPermissionWarnings(connections);
 
   return (
@@ -270,6 +274,13 @@ export function SopAgentConfig({
       />
       {selectedBook?.latestVersion?.usesKnowledgeBase && (
         <KnowledgeBaseSection config={config} update={update} />
+      )}
+      {workflowLabels.length > 0 && (
+        <SopAgentWorkflowsSection
+          labels={workflowLabels}
+          value={config.workflows}
+          onChange={(workflows) => update({ workflows })}
+        />
       )}
       <ModelsSection config={config} update={update} />
       <IdentitySection />
@@ -382,47 +393,26 @@ function KnowledgeBaseSection({
 }) {
   const t = useT();
   const slug = useWorkspaceSlug();
-  const selectId = useId();
   const query = useQuery({ ...knowledgeBaseOptionsQuery, staleTime: 30_000 });
-  const knowledgeBaseId = readString(config.knowledgeBaseId);
   const items = query.data?.items ?? [];
-  const listed = items.some((kb) => kb.id === knowledgeBaseId);
-  const shortId = knowledgeBaseId.slice(0, 8);
   return (
     <>
       <SectionTitle>
         {t("nodeConfigs.sopAgent.groups.knowledgeBase")}
       </SectionTitle>
-      <FieldGroup
+      <WorkspaceOptionSelect
         label={t("nodeConfigs.sopAgent.knowledgeBase.label")}
-        htmlFor={selectId}
         hint={t("nodeConfigs.sopAgent.knowledgeBase.customerNotice")}
-      >
-        <select
-          id={selectId}
-          value={knowledgeBaseId}
-          onChange={(e) => update({ knowledgeBaseId: e.target.value })}
-          className="h-8 rounded-md border border-[hsl(var(--input))] bg-transparent px-2 text-xs text-[hsl(var(--foreground))]"
-        >
-          <option value="">
-            {query.isPending
-              ? t("nodeConfigs.sopAgent.knowledgeBase.loading")
-              : t("nodeConfigs.sopAgent.knowledgeBase.placeholder")}
-          </option>
-          {items.map((kb) => (
-            <option key={kb.id} value={kb.id}>
-              {kb.name}
-            </option>
-          ))}
-          {knowledgeBaseId !== "" && !listed && (
-            <option value={knowledgeBaseId}>
-              {query.isSuccess
-                ? `${shortId}${t("nodeConfigs.sopAgent.knowledgeBase.missingSuffix")}`
-                : shortId}
-            </option>
-          )}
-        </select>
-      </FieldGroup>
+        value={readString(config.knowledgeBaseId)}
+        onChange={(id) => update({ knowledgeBaseId: id })}
+        items={items}
+        status={query.status}
+        texts={{
+          placeholder: t("nodeConfigs.sopAgent.knowledgeBase.placeholder"),
+          loading: t("nodeConfigs.sopAgent.knowledgeBase.loading"),
+          missingSuffix: t("nodeConfigs.sopAgent.knowledgeBase.missingSuffix"),
+        }}
+      />
       {query.isError && (
         <p className="text-[11px] text-[hsl(var(--destructive))]">
           {t("nodeConfigs.sopAgent.knowledgeBase.loadFailed")}
@@ -541,6 +531,7 @@ function LimitsSection({
           config.maxTransitionsPerTurn,
           LIMIT_DEFAULTS.maxTransitionsPerTurn,
         )}
+        defaultValue={LIMIT_DEFAULTS.maxTransitionsPerTurn}
         onChange={(v) => update({ maxTransitionsPerTurn: v })}
         min={1}
         max={50}
@@ -548,6 +539,7 @@ function LimitsSection({
       <NumberField
         label={t("nodeConfigs.sopAgent.limits.maxTurns")}
         value={readNumber(config.maxTurns, LIMIT_DEFAULTS.maxTurns)}
+        defaultValue={LIMIT_DEFAULTS.maxTurns}
         onChange={(v) => update({ maxTurns: v })}
         min={0}
         max={200}
@@ -556,6 +548,7 @@ function LimitsSection({
       <NumberField
         label={t("nodeConfigs.sopAgent.limits.toolTimeout")}
         value={readNumber(config.toolTimeoutSec, LIMIT_DEFAULTS.toolTimeoutSec)}
+        defaultValue={LIMIT_DEFAULTS.toolTimeoutSec}
         onChange={(v) => update({ toolTimeoutSec: v })}
         min={5}
         max={120}

@@ -24,7 +24,7 @@ export class SubWorkflowTimeoutAbortReason extends Error {
  *
  * 한도 abort 는 서버 쪽 중단 태그가 없는 노드 취소라서 컨테이너의 항목 에러 정책(ForEach · Map 의 `skip` ·
  * `continue`, Parallel 의 `continue`)이 그대로 두면 흡수한다. 흡수하면 한도를 넘긴 뒤에도 남은 아이템 · 분기를
- * 계속 돈다. 노드 경계 가드와 컨테이너 executor 는 {@link rethrowSubWorkflowTimeout} 으로 정책보다 먼저 다시 던진다.
+ * 계속 돈다. 노드 경계 가드와 컨테이너 executor 는 `rethrowCallerAbort`(`run-ending.ts`)로 정책보다 먼저 다시 던진다.
  */
 export function subWorkflowTimeoutOf(
   signal: AbortSignal | undefined,
@@ -38,8 +38,8 @@ export function subWorkflowTimeoutOf(
 /**
  * 신호가 동기 서브 워크플로우 시간 한도로 abort 됐으면 그 이유를 던진다. 아니면 아무것도 하지 않는다.
  *
- * 컨테이너 executor(ForEach · Map · Parallel 등)는 항목 에러 정책을 적용하기 전에 이 함수를 부른다.
- * 새 컨테이너 executor 를 더하면 정책 분기 앞에 이 호출을 둔다. 노드 경계 가드(`assertNodeBoundary`)도 같다.
+ * 컨테이너 executor(ForEach · Map · Parallel 등)와 노드 경계 가드(`assertNodeBoundary`)는 직접 부르지 않고
+ * `rethrowCallerAbort`(`run-ending.ts`)를 부른다.
  */
 export function rethrowSubWorkflowTimeout(
   signal: AbortSignal | undefined,

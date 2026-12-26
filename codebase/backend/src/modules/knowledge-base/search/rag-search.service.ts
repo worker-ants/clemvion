@@ -1,10 +1,14 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  HttpException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { errorMessage } from '../../../common/utils/error-message';
 import { isUuidShaped } from '../../../common/utils/uuid';
 import { extractRetryAfterMs } from '../../../shared/utils/retry-after';
 import { isLlmRateLimit, LlmService } from '../../llm/llm.service';
-import { sanitizeLlmErrorMessage } from '../../llm/utils/sanitize-error.util';
+import { describeSearchError } from './describe-search-error.util';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
 import { ModelConfigService } from '../../model-config/model-config.service';
 import {
@@ -193,24 +197,38 @@ export class RagSearchService {
     private readonly rerankService: RerankService,
   ) {}
 
+  /**
+   * 디버그 검색 API 가 쓴다. 이 앱이 만든 오류(임베딩 설정이 없다는 404 등)는 그대로 던지고 나머지는 상태가 없는
+   * 오류로 바꾼다.
+   * 공용 예외 필터는 오류의 `status` 를 응답 상태로 쓰므로 제공자 SDK 의 오류를 그대로 던지면 제공자가 준 401 이
+   * 이 API 의 401 이 된다. 문장은 서버 로그에 남으므로 원문을 싣지 않는다.
+   */
   async search(
     query: string,
     knowledgeBaseIds: string[],
     workspaceId: string,
     options?: { topK?: number; threshold?: number },
   ): Promise<SearchResult[]> {
-    const { results } = await this.searchWithMeta(
-      query,
-      knowledgeBaseIds,
-      workspaceId,
-      options,
-    );
-    return results;
+    try {
+      const { results } = await this.searchWithMeta(
+        query,
+        knowledgeBaseIds,
+        workspaceId,
+        options,
+      );
+      return results;
+    } catch (err) {
+      if (err instanceof HttpException) throw err;
+      // `cause` 를 붙이면 제공자의 원문과 상태가 오류에 그대로 남는다.
+      // eslint-disable-next-line preserve-caught-error -- 위 주석. 사유는 describeSearchError 가 정리해 싣는다
+      throw new Error(`RAG search failed: ${describeSearchError(err)}`);
+    }
   }
 
   // graph 모드 KB 가 검색에 한 번이라도 참여했다면 graphTraversal 메타를 함께 반환.
   // 호출부 (AI Agent 등) 가 응답 metadata 에 노출할 수 있다.
   // rerank 필드는 리랭크 모드 경로에서만 존재(off 경로는 undefined). SearchWithMetaResult 참조.
+  // 임베딩이나 조회가 실패하면 빈 결과로 바꾸지 않고 원래 오류를 던진다. 문장을 밖에 싣기 전에 부르는 쪽이 정리한다.
   async searchWithMeta(
     query: string,
     knowledgeBaseIds: string[],
@@ -226,50 +244,44 @@ export class RagSearchService {
     const injectCap = options?.topK ?? RAG_MAX_INJECT_COUNT;
     const threshold = options?.threshold ?? 0.7;
 
-    try {
-      const kbs = await this.loadKbs(knowledgeBaseIds, workspaceId);
-      if (kbs.length === 0) return { results: [] };
+    const kbs = await this.loadKbs(knowledgeBaseIds, workspaceId);
+    if (kbs.length === 0) return { results: [] };
 
-      // 검색 불가(embedding_dimension NULL) 사전 차단 (§3.1/§6): 저장 청크가 현재
-      // 모델과 차원/공간이 일치한다는 보장이 없어 stale 비교가 되므로 vector/seed
-      // 쿼리를 아예 실행하지 않는다. silent 빈 결과 대신 unsearchable 로 노출해
-      // 호출부가 `status:"not_searchable"` 신호로 변환하게 한다 (§2.2).
-      const unsearchable = kbs
-        .filter((kb) => kb.embeddingDimension == null)
-        // 반환 타입을 명시해 삼항의 문자열 리터럴이 `string` 으로 넓어지지 않게 한다.
-        // 종전엔 `as KbUnsearchableReason` 로 같은 효과를 냈으나, 그 assertion 은
-        // no-unnecessary-type-assertion 이 오탐으로 지목한다(제거하면 widening 으로 컴파일 실패).
-        .map((kb): { kbId: string; reason: KbUnsearchableReason } => ({
-          kbId: kb.id,
-          reason: this.unsearchableReason(kb),
-        }));
-      const mergeUnsearchable = (
-        r: SearchWithMetaResult,
-      ): SearchWithMetaResult =>
-        unsearchable.length ? { ...r, unsearchable } : r;
-      const searchableKbs = kbs.filter((kb) => kb.embeddingDimension != null);
-      if (searchableKbs.length === 0) {
-        return mergeUnsearchable({ results: [] });
-      }
-
-      return mergeUnsearchable(
-        await this.searchKbs(searchableKbs, {
-          query,
-          workspaceId,
-          threshold,
-          injectCap,
-          onSkip: 'empty',
-        }),
-      );
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unknown error';
-      this.logger.warn(`RAG search failed: ${message}`);
-      return { results: [] };
+    // 검색 불가(embedding_dimension NULL) 사전 차단 (§3.1/§6): 저장 청크가 현재
+    // 모델과 차원/공간이 일치한다는 보장이 없어 stale 비교가 되므로 vector/seed
+    // 쿼리를 아예 실행하지 않는다. silent 빈 결과 대신 unsearchable 로 노출해
+    // 호출부가 `status:"not_searchable"` 신호로 변환하게 한다 (§2.2).
+    const unsearchable = kbs
+      .filter((kb) => kb.embeddingDimension == null)
+      // 반환 타입을 명시해 삼항의 문자열 리터럴이 `string` 으로 넓어지지 않게 한다.
+      // 종전엔 `as KbUnsearchableReason` 로 같은 효과를 냈으나, 그 assertion 은
+      // no-unnecessary-type-assertion 이 오탐으로 지목한다(제거하면 widening 으로 컴파일 실패).
+      .map((kb): { kbId: string; reason: KbUnsearchableReason } => ({
+        kbId: kb.id,
+        reason: this.unsearchableReason(kb),
+      }));
+    const mergeUnsearchable = (
+      r: SearchWithMetaResult,
+    ): SearchWithMetaResult =>
+      unsearchable.length ? { ...r, unsearchable } : r;
+    const searchableKbs = kbs.filter((kb) => kb.embeddingDimension != null);
+    if (searchableKbs.length === 0) {
+      return mergeUnsearchable({ results: [] });
     }
+
+    return mergeUnsearchable(
+      await this.searchKbs(searchableKbs, {
+        query,
+        workspaceId,
+        threshold,
+        injectCap,
+        onSkip: 'empty',
+      }),
+    );
   }
 
   /**
-   * 저장소 하나를 찾는다. 흐름은 `searchWithMeta` 와 같고 실패를 빈 결과로 바꾸지 않는다. SOP 도구 실행기가 쓴다
+   * 저장소 하나를 찾는다. 흐름은 `searchWithMeta` 와 같고 실패를 던지지 않고 사유로 돌려준다. SOP 도구 실행기가 쓴다
    * (REQ-RAG-043). 하한을 넘는 청크가 없는 것은 실패가 아니다.
    *
    * 리랭킹이 실패하면 유사도 순서로 대신하고 이때는 하한이 걸리지 않는다. 대신했는지는 `isRerankFallback(rerank)` 로 안다.
@@ -313,7 +325,7 @@ export class RagSearchService {
       }
       // 제공자 에러 문장에는 검색어나 키가 섞일 수 있어 정리한 문장만 남긴다.
       this.logger.warn(
-        `Knowledge base search failed: kb=${knowledgeBaseId} ${sanitizeLlmErrorMessage(errorMessage(err))}`,
+        `Knowledge base search failed: kb=${knowledgeBaseId} ${describeSearchError(err)}`,
       );
       return { ok: false, reason: 'failed' };
     }

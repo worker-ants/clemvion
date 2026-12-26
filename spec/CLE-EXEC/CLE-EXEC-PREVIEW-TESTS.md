@@ -2,23 +2,23 @@
 id: "CLE-EXEC-PREVIEW-TESTS"
 title: "대화 미리보기 — 회귀 차단 시나리오"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "334c8e2decd56b1f8877334b5484b1b9193b16b3405727509adb18c30c60b758"
+content_hash: "57125b77c182dac4dea6b2908e64f3aa11f5bd05f504d50ea3ef05e390427607"
 read_as: "approved_fallback"
-task: "CLE-T-ZEB8Y6"
+task: "CLE-T-7ZZ7KD"
 source_paths: []
-mirror_sha256: "e76fe212742378878062811f68fb9e814731294e935579dc82b30987b1effe91"
-etag: "sha256-a383cb7aa78a01e1a94e5046a9a243b04482fd512a74a0c3a568956892c5ba41"
+mirror_sha256: "a2aec096a9ce076a1c38fd0f16f91d762d36f870f03512b4225340dc8f84238e"
+etag: "sha256-c28d007d40757c606832df0ad935cd6296b941af4b1d057e43154991b8903d9a"
 ---
 ## 개요
 
-이 문서는 [대화 미리보기](CLE-EXEC-PREVIEW.md) 의 하위 문서로 대화 타임라인 회귀 차단 시나리오(CT-S1~CT-S21), 입력 fixture 위치, 충족 테스트 매핑을 정한다. `Inv-N` 불변량은 [대화 미리보기 §UI 불변량](CLE-EXEC-PREVIEW.md#ui-불변량) 이 정한다.
+이 문서는 [대화 미리보기](CLE-EXEC-PREVIEW.md) 의 하위 문서로 대화 타임라인 회귀 차단 시나리오(CT-S1~CT-S22), 입력 fixture 위치, 충족 테스트 매핑을 정한다. `Inv-N` 불변량은 [대화 미리보기 §UI 불변량](CLE-EXEC-PREVIEW.md#ui-불변량) 이 정한다.
 
 ## 회귀 차단 시나리오
 
@@ -47,10 +47,11 @@ etag: "sha256-a383cb7aa78a01e1a94e5046a9a243b04482fd512a74a0c3a568956892c5ba41"
 | CT-S19 | `meta.turnDebug` 없음(옛 실행, legacy payload) | 🔎 줄 **생략**, 배치 손상 없음([요소별 시각과 소요 시간](CLE-EXEC-PREVIEW-RENDER.md#요소별-시각과-소요-시간) 의 결측 허용). 나머지 턴 렌더는 영향 없음 | `conversation-utils.test.ts`, `result-detail.test.tsx` |
 | CT-S20 | **여러 노드가 공유하는 스레드**: 다른 노드(Presentation, 다른 AI 노드)의 턴이 섞인 스레드에서 선택한 노드의 `meta.turnDebug` 만 있음 | 선택한 노드가 만들지 않은 턴 앞에는 🔎 줄이 **붙지 않는다**. 스레드는 실행 범위지만 `meta` 는 노드 범위라 두 데이터의 범위가 다름을 고정한다. "노드 필터 없음" 원칙의 **예외가 아니다** | `conversation-utils.test.ts` |
 | CT-S21 | AI 에이전트 · 정보 추출기 단일 턴(설정 에코 `config.mode: 'single_turn'`)의 LLM 호출이 실패해 `port: 'error'` 와 `output.error` 를 실은 `node.failed` 나 `node.completed` 가 옴. store 에는 앞선 노드의 대화가 있음 | (a) 대화 미리보기 목록에 `system_error` 줄이 붙지 않음. `details.retryable === true` 여도 같음 (b) `[다시 시도]` **없음** (c) 실패는 오류 탭과 노드 결과 `output.error` 로 보임 | `use-execution-events.test.ts` |
+| CT-S22 | 앞 노드의 대화가 화면에 있는데 그 대화를 이어받은 다른 대화 노드가 `ai_message` 없이 에러로 끝남 | (a) 에러 출력에 `output.result.messages` 가 있으면 이 노드의 대화로 바꾸고 끝에 `system_error` 를 붙임. 결과 상세도 이 노드를 고름 (b) 에러 출력에 대화가 없으면 앞 노드의 대화를 그대로 두고 `system_error` 를 붙이지 않음 (c) 같은 노드에서 `failed` 로 끝난 행을 재시도한 행이면 보이던 대화 끝에 붙임 | `use-execution-events.test.ts` |
 
 시나리오의 **입력 fixture** 는 `codebase/frontend/src/components/editor/run-results/__tests__/fixtures/conversation-scenarios.ts` 에 한 export 로 둔다. 새 시나리오를 찾으면 이 표, fixture, 해당 테스트를 함께 추가하는 것이 PR 리뷰의 의무다.
 
-**충족 테스트 매핑**: 아래 표는 CT-S1~CT-S8 을 채우는 기존 단위 테스트다. CT-S9~CT-S21 은 위 시나리오 표의 "1차 테스트 파일" 열이 대응 파일을 가리키고 테스트 이름 단위 매핑은 아직 이 표에 적지 않았다. 새 시나리오를 더하면 이 표의 충족 테스트도 함께 갱신한다.
+**충족 테스트 매핑**: 아래 표는 CT-S1~CT-S8 을 채우는 기존 단위 테스트다. CT-S9~CT-S22 는 위 시나리오 표의 "1차 테스트 파일" 열이 대응 파일을 가리키고 테스트 이름 단위 매핑은 아직 이 표에 적지 않았다. 새 시나리오를 더하면 이 표의 충족 테스트도 함께 갱신한다.
 
 | ID | 충족 테스트 |
 | --- | --- |

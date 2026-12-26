@@ -28,6 +28,7 @@ export function makeBook(overrides: Partial<ProcedureBookDetail> = {}): Procedur
       embeddingModel: "text-embedding-3-small",
       needsReapproval: false,
       usesKnowledgeBase: false,
+      workflowLabels: [],
     },
     hasUnapprovedChanges: true,
     createdAt: "2026-11-01T00:00:00.000Z",

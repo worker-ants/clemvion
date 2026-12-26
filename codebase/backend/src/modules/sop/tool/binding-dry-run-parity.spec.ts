@@ -13,6 +13,8 @@ import { createBindingResolver } from './binding-adapters';
  * 읽기 계약을 dry-run 으로 부를 때 어댑터가 미리 아는 모의 여부(`mocksReadInDryRun`)와 실행 층이 정하는 모의 여부의 대조.
  * 소유자 사전 조회가 모의로 끝나면 실행기는 이 값으로 주 호출을 이어 갈지 정한다(NERV `CLE-SOP-TOOL-OWNER`). 둘이
  * 어긋나면 소유자를 확인하지 못한 주 호출이 실제로 나간다.
+ *
+ * 워크플로우 바인딩은 뺀다. 실행 층을 거치지 않고 dry-run 에서는 늘 모의다(`workflow-binding.spec.ts`).
  */
 
 /** 모의 여부는 요청을 보내기 전에 정해져서 클라이언트를 부르지 않는다. */
@@ -58,6 +60,9 @@ function mockedByOps(binding: ProcedureBookBinding): boolean {
     // 이메일 · 웹훅은 읽기 계약에 묶이지 않지만 요청을 만들려면 실행 키가 있어야 한다.
     { write: false, actionKey: ACTION_KEY },
   );
+  if (target.service === 'workflow') {
+    throw new Error('워크플로우 바인딩은 실행 층을 거치지 않는다');
+  }
   const call = ops.begin(target, {
     nodeExecutionId: 'ne-1',
     workflowId: 'wf-1',

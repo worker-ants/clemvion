@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW"
 title: "대화 미리보기"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-CONVPV-001", "REQ-CONVPV-002", "REQ-CONVPV-003", "REQ-CONVPV-004", "REQ-CONVPV-005", "REQ-CONVPV-006", "REQ-CONVPV-007", "REQ-CONVPV-008", "REQ-CONVPV-009", "REQ-CONVPV-010", "REQ-CONVPV-011", "REQ-CONVPV-012", "REQ-CONVPV-013", "REQ-CONVPV-014", "REQ-CONVPV-015", "REQ-CONVPV-016", "REQ-CONVPV-017", "REQ-CONVPV-018", "REQ-CONVPV-019", "REQ-CONVPV-020", "REQ-CONVPV-021", "REQ-CONVPV-022", "REQ-CONVPV-023", "REQ-CONVPV-024", "REQ-CONVPV-025", "REQ-CONVPV-026", "REQ-CONVPV-027", "REQ-CONVPV-028", "REQ-CONVPV-029", "REQ-CONVPV-030", "REQ-CONVPV-031", "REQ-CONVPV-032", "REQ-CONVPV-033", "REQ-CONVPV-034", "REQ-CONVPV-035", "REQ-CONVPV-036", "REQ-CONVPV-037", "REQ-CONVPV-038", "REQ-CONVPV-039", "REQ-CONVPV-040", "REQ-CONVPV-041", "REQ-CONVPV-042", "REQ-CONVPV-043", "REQ-CONVPV-044", "REQ-CONVPV-045", "REQ-CONVPV-046", "REQ-CONVPV-047"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "da4e70a8bbbaadcb9c2931c1f0301be478696c654f695089baef9cd4e4d8fe12"
-read_as: "approved"
-task: null
+content_hash: "0c6806157df776a289e42a27778c0eb03a72d61c674849385f6024933d8e6b20"
+read_as: "approved_fallback"
+task: "CLE-T-7ZZ7KD"
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "d0d9122bc9abfe5b99422d3ff48b984e77138aa2fad99443cec6cf6c7af67ea4"
-etag: "sha256-ce8e31f859d3ba16f7bea194c07717e830e34e65b6312b7ae073e6525090e91a"
+mirror_sha256: "27c111e8d9bc71b564131b5ad0d0c5eba006ac72ccaa8f4def7640f3730408e4"
+etag: "sha256-b50c2c157efc5d89012a98a9e31e9cbbfaec36c764ab2fb4d58fb28d37f548d9"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§9 미리보기 UI 렌더 규칙, 줄 433–756. 근거는 §8.1·§8.2·§8.3·§8.5·§8.6) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -23,7 +23,7 @@ etag: "sha256-ce8e31f859d3ba16f7bea194c07717e830e34e65b6312b7ae073e6525090e91a"
 대화 미리보기(Conversation Preview)는 실행 결과의 미리보기 탭 안에서 대화 스레드(`ConversationThread`)를 항목 출처별 모양으로 그리는 화면이다. 이 문서는 대화 미리보기와 실행 트리의 대화 타임라인이 지켜야 하는 렌더 규칙을 정한다. 두 축으로 나뉜다.
 
 - **시각 매핑**: 항목 출처(`ConversationTurnSource`)마다 어떤 모양으로 그리는지, 무엇으로 서로 구분하는지, 어떤 데이터를 1차 소스로 쓰는지.
-- **UI 계약**: 실시간 이벤트가 프런트 store 를 어떻게 바꾸는지, 실행 단계별 store 초기화, 빈 content 판정, UI 불변량(Inv-1~Inv-9), 회귀 차단 시나리오(CT-S1~CT-S21), 변환 함수 계약, 요소별 시각 표시.
+- **UI 계약**: 실시간 이벤트가 프런트 store 를 어떻게 바꾸는지, 실행 단계별 store 초기화, 빈 content 판정, UI 불변량(Inv-1~Inv-9), 회귀 차단 시나리오(CT-S1~CT-S22), 변환 함수 계약, 요소별 시각 표시.
 
 대상 화면은 에디터와 콘솔의 디버깅 화면이다. 실행 결과 드로어의 미리보기 탭과 실행 트리, 실행 내역 화면의 실행 상세가 여기에 들어간다. 탭 가시성과 기본 탭 고르기는 [에디터 실행과 디버깅](CLE-EXEC-RUN.md) 이 정한다.
 
@@ -65,7 +65,7 @@ etag: "sha256-ce8e31f859d3ba16f7bea194c07717e830e34e65b6312b7ae073e6525090e91a"
 - REQ-CONVPV-027 WHEN `interactionType` 이 `ai_conversation` 인 입력 대기 이벤트를 받으면 THE SYSTEM SHALL 스레드 스냅샷으로 교체하고 스냅샷에 없는 도구·중간 assistant 항목을 합친다. (원본: CT §9.7)
 - REQ-CONVPV-028 IF 이미 적용한 `nextSeq` 의 스냅샷이 다시 오면 THE SYSTEM SHALL 그 스냅샷을 적용하지 않는다. (원본: CT §9.7)
 - REQ-CONVPV-029 WHEN `interactionType` 이 `ai_form_render` 인 입력 대기 이벤트를 받으면 THE SYSTEM SHALL `ai_conversation` 과 같이 적용하고 `pendingFormToolCall` 을 store 에 저장한다. (원본: CT §9.7)
-- REQ-CONVPV-030 WHEN 대화 노드(멀티턴 AI 에이전트 · 멀티턴 정보 추출기 · SOP 에이전트)가 `node.failed` 로 끝나거나 `port: 'error'` 와 `output.error` 를 실은 `node.completed` 가 오면 THE SYSTEM SHALL `payload.output.output.error` 로 `system_error` 항목을 만들어 그 노드의 대화 끝에 붙인다. (원본: CT §9.7)
+- REQ-CONVPV-030 WHEN 대화 노드(멀티턴 AI 에이전트 · 멀티턴 정보 추출기 · SOP 에이전트)가 `node.failed` 로 끝나거나 `port: 'error'` 와 `output.error` 를 실은 `node.completed` 가 오면 THE SYSTEM SHALL `payload.output.output.error` 로 `system_error` 항목을 만들어 그 노드의 대화 끝에 붙인다. 단, 화면의 대화가 다른 노드의 것이고 에러 출력에 이 노드의 대화가 없으면 붙이지 않는다([다른 노드의 대화가 떠 있을 때의 에러](CLE-EXEC-PREVIEW-STORE.md#다른-노드의-대화가-떠-있을-때의-에러)). (원본: CT §9.7)
 - REQ-CONVPV-031 WHEN 새 실행이 시작되면 THE SYSTEM SHALL 입력 대기 UI 상태와 대화 스냅샷을 모두 초기화한다. (원본: CT §9.7.1)
 - REQ-CONVPV-032 WHEN 실행이 정상 종료되거나 실패하면 THE SYSTEM SHALL 입력 대기 UI 상태만 초기화하고 대화 스냅샷은 보존한다. (원본: CT §9.7.1, Inv-6)
 - REQ-CONVPV-033 WHEN `render_form` 활성 폼이 제출되면 THE SYSTEM SHALL `pendingFormToolCall` 만 비우고 나머지 멀티턴 대기 상태를 보존한다. (원본: Inv-7)
@@ -75,7 +75,7 @@ etag: "sha256-ce8e31f859d3ba16f7bea194c07717e830e34e65b6312b7ae073e6525090e91a"
 - REQ-CONVPV-037 WHILE 스레드 스냅샷이 도구 항목을 뺀 lean 형태인 동안 THE SYSTEM SHALL store 의 라이브 도구 행을 보존한다. (원본: Inv-4)
 - REQ-CONVPV-038 IF 대화형 노드가 에러로 끝났으면 THE SYSTEM SHALL `result.status` 와 상관없이 그 대화를 대화 미리보기에서 볼 수 있게 한다. (원본: Inv-8)
 - REQ-CONVPV-039 WHEN `rag` 줄·📚 칩·참조 탭이 같은 `turnIndex` 를 표시하면 THE SYSTEM SHALL 같은 `sources[]` 를 보여 준다. (원본: Inv-9)
-- REQ-CONVPV-040 WHEN 대화 타임라인 관련 코드를 고치는 PR 이 올라오면 THE SYSTEM SHALL 회귀 차단 시나리오 CT-S1~CT-S21 의 단위 테스트 통과를 요구한다. (원본: CT §9.10)
+- REQ-CONVPV-040 WHEN 대화 타임라인 관련 코드를 고치는 PR 이 올라오면 THE SYSTEM SHALL 회귀 차단 시나리오 CT-S1~CT-S22 의 단위 테스트 통과를 요구한다. (원본: CT §9.10)
 - REQ-CONVPV-041 WHEN 새 변환 경로를 도입하면 THE SYSTEM SHALL 변환 함수 계약 표를 갱신하고 등가성 정의를 만족하는지 검토한다. (원본: CT §9.11)
 - REQ-CONVPV-042 WHEN 디버깅 화면이 멀티턴 대화 항목을 표시하면 THE SYSTEM SHALL 항목마다 절대 발생 시각을 표시하고 assistant·tool 항목에는 소요 시간도 표시한다. (원본: CT §9.12)
 - REQ-CONVPV-043 IF 항목에 발생 시각이나 소요 시간이 없으면 THE SYSTEM SHALL 그 표기를 생략하고 배치를 깨지 않는다. (원본: CT §9.12)
@@ -100,7 +100,7 @@ etag: "sha256-ce8e31f859d3ba16f7bea194c07717e830e34e65b6312b7ae073e6525090e91a"
 
 - [대화 미리보기 — 시각 매핑과 데이터 소스](CLE-EXEC-PREVIEW-RENDER.md): 출처별 시각 매핑, [다시 시도] 버튼 조건, 세 가지 구분 신호, 데이터 소스, 원문 노출 금지와 마커 제거, 도구 호출 묶음, 빈 content 판정, 요소별 시각과 소요 시간. 다루는 요구사항: REQ-CONVPV-001~022, REQ-CONVPV-034, REQ-CONVPV-042~044, REQ-CONVPV-047.
 - [대화 미리보기 — store 변환과 변환 함수](CLE-EXEC-PREVIEW-STORE.md): 한 턴이 표시되는 흐름, 이벤트별 store 변환, store 초기화 정책, 변환 함수 계약. 다루는 요구사항: REQ-CONVPV-023~033, REQ-CONVPV-041. Inv-4(REQ-CONVPV-037)를 지키는 MERGE 규칙도 이 문서에 있다.
-- [대화 미리보기 — 회귀 차단 시나리오](CLE-EXEC-PREVIEW-TESTS.md): 회귀 차단 시나리오 CT-S1~CT-S21, fixture 위치, 충족 테스트 매핑. 다루는 요구사항: REQ-CONVPV-040.
+- [대화 미리보기 — 회귀 차단 시나리오](CLE-EXEC-PREVIEW-TESTS.md): 회귀 차단 시나리오 CT-S1~CT-S22, fixture 위치, 충족 테스트 매핑. 다루는 요구사항: REQ-CONVPV-040.
 
 요구사항 줄(REQ-CONVPV-001~047)은 모두 이 문서의 요구사항 절에 있다. 위 목록의 "다루는 요구사항" 은 그 요구사항의 본문 규칙이 어느 하위 문서에 있는지를 가리킨다. 적용 범위(REQ-CONVPV-045~046)와 UI 불변량(REQ-CONVPV-035~039)은 세 하위 문서에 함께 걸치는 규칙이라 본문도 이 문서에 둔다.
 

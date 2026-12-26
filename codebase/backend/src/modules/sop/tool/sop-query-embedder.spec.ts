@@ -105,7 +105,7 @@ describe('SopQueryEmbedder', () => {
       await embedder.embed(request);
       const logged = warn.mock.calls.map(([message]) => String(message));
       expect(logged).toEqual([
-        'query embedding failed: Authentication failed. Please check your API key.',
+        'query embedding failed (config cfg-1, model embed-small): Authentication failed. Please check your API key.',
       ]);
     } finally {
       warn.mockRestore();
@@ -135,6 +135,20 @@ describe('SopQueryEmbedder', () => {
     ).toEqual({ ok: false, reason: 'failed' });
     expect(configs.findEntity).not.toHaveBeenCalled();
     expect(llm.embed).not.toHaveBeenCalled();
+  });
+
+  // 기다리기를 멈춘 뒤에도 429 재시도가 뒤에서 이어지면 쓰지 않을 요청이 나간다.
+  it('hands the signal to the model call so that it stops retrying', async () => {
+    const { embedder, llm } = setup();
+    const { signal } = new AbortController();
+    await embedder.embed({ ...request, signal });
+    expect(llm.embed).toHaveBeenCalledWith(
+      config,
+      ['반품하고 싶어요'],
+      'embed-small',
+      { timeoutMs: SOP_QUERY_EMBED_TIMEOUT_MS, retrySignal: signal },
+      'query',
+    );
   });
 
   it('stops waiting for the model when the signal aborts', async () => {

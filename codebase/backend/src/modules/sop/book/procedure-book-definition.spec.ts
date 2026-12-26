@@ -1015,6 +1015,69 @@ describe('normalizeProcedureBookDefinition — 바인딩', () => {
     }
   });
 
+  describe('워크플로우 바인딩', () => {
+    const binding = {
+      service: 'workflow',
+      operation: '배송지 변경 가능 확인',
+      params: { orderId: '$input.번호', _tags: ['$$vip', { a: 1 }] },
+      responseExample: { ok: true, memberId: 'm1' },
+      output: { 가능: 'ok' },
+      owner: { path: 'memberId' },
+    };
+    const withBinding = (value: unknown) =>
+      withTool({ id: 't', type: 'read', binding: value });
+    const errors = (extra: Record<string, unknown>) =>
+      errorsOf(withBinding({ ...binding, ...extra }));
+
+    it('이름표 · 파라미터 · 응답 예시만 받는다', () => {
+      expect(normalizeOk(withBinding(binding)).tools[0].binding).toEqual(
+        binding,
+      );
+      const draft = { service: 'workflow', operation: '교환 접수' };
+      expect(normalizeOk(withBinding(draft)).tools[0].binding).toEqual(draft);
+      const extra = { workflowId: 'w', async: true, inputSchema: {} };
+      expect(errors(extra).map(({ path }) => path)).toEqual(
+        Object.keys(extra).map((key) => `tools[0].binding.${key}`),
+      );
+    });
+
+    it.each(['가', 'a', '7', 'a-b_c d', '가'.repeat(40), '교환 접수 2'])(
+      '이름표로 받는다: %s',
+      (operation) => {
+        const parsed = normalizeOk(withBinding({ ...binding, operation }));
+        expect(parsed.tools[0].binding).toMatchObject({ operation });
+      },
+    );
+
+    it.each([
+      '',
+      ' 접수',
+      '접수 ',
+      '-접수',
+      '접수_',
+      '접수.확인',
+      '접수\n확인',
+      '접수\t확인',
+      '가'.repeat(41),
+    ])('이름표의 형식이 아니면 에러다: %j', (operation) => {
+      expect(errors({ operation })).toEqual([
+        {
+          path: 'tools[0].binding.operation',
+          ...definitionErrorText('bad-workflow-label', { max: 40 }),
+        },
+      ]);
+    });
+
+    it.each(['주문', '1order', 'order id', 'order-id', 'order.id', ''])(
+      '파라미터 이름의 형식이 아니면 에러다: %j',
+      (name) => {
+        expect(errors({ params: { [name]: '$input.번호' } })).toEqual([
+          expect.objectContaining(definitionErrorText('bad-parameter-name')),
+        ]);
+      },
+    );
+  });
+
   it('서비스 유형이 틀리면 받을 수 있는 유형을 알린다', () => {
     expect(
       errorsOf(
@@ -1024,7 +1087,8 @@ describe('normalizeProcedureBookDefinition — 바인딩', () => {
       {
         path: 'tools[0].binding.service',
         ...definitionErrorText('unlisted-value', {
-          allowed: '"cafe24", "makeshop", "http", "email", "webhook", "mcp"',
+          allowed:
+            '"cafe24", "makeshop", "http", "email", "webhook", "mcp", "workflow"',
         }),
       },
     ]);

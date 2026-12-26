@@ -1,6 +1,6 @@
 import { MCP_MAX_RESPONSE_BYTES } from '../../mcp/mcp-limits';
 import { bindingOperationName, type ProcedureBookBinding } from '../book';
-import { readsMcpResponse } from '../book/procedure-book-response-path';
+import { readsOutputOrOwner } from '../book/procedure-book-response-path';
 import type { BindingAdapter, BindingBodyRead } from './binding-adapter';
 import { resolveBindingJson, SopBindingInvalidError } from './value-expression';
 
@@ -92,5 +92,5 @@ export const mcpBindingAdapter: BindingAdapter<McpBinding> = (binding) => ({
     };
   },
   readBody: (raw) =>
-    readsMcpResponse(binding) ? readToolResult(raw) : { ok: true, body: {} },
+    readsOutputOrOwner(binding) ? readToolResult(raw) : { ok: true, body: {} },
 });

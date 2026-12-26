@@ -1,4 +1,4 @@
-import { Logger, NotFoundException } from '@nestjs/common';
+import { HttpException, Logger, NotFoundException } from '@nestjs/common';
 import { RagSearchService, type SearchOneRequest } from './rag-search.service';
 
 // PR4b: KB 의 legacy embeddingModel / embeddingLlmConfigId 컬럼이 은퇴됨.
@@ -135,17 +135,73 @@ describe('RagSearchService', () => {
       expect(mockLlmService.embed).not.toHaveBeenCalled();
     });
 
-    it('should gracefully degrade on error and return empty array', async () => {
+    it('should pass the 404 for a missing embedding config through', async () => {
+      const missing = new NotFoundException({ code: 'MODEL_CONFIG_NOT_FOUND' });
       mockDataSource.query.mockResolvedValueOnce([makeKbRow({ id: 'kb-1' })]);
-      mockModelConfigService.resolveEmbedding.mockRejectedValue(
-        new Error('Config not found'),
-      );
+      mockModelConfigService.resolveEmbedding.mockRejectedValue(missing);
 
-      const result = await service.search('query', ['kb-1'], 'ws-1');
-      expect(result).toEqual([]);
+      await expect(service.search('query', ['kb-1'], 'ws-1')).rejects.toBe(
+        missing,
+      );
     });
 
-    // AI 에이전트 노드가 쓰는 검색은 실패를 사유 없이 빈 결과로 돌려준다. 사유가 필요한 쪽은 searchOne 을 쓴다.
+    // 제공자 SDK 오류의 `status` 가 이 API 의 응답 상태가 되면 안 된다.
+    // 오류에 상태가 없으면 공용 예외 필터가 500 `INTERNAL_ERROR` 로 답한다.
+    it('should drop the status and the text of a provider error', async () => {
+      mockDataSource.query.mockResolvedValueOnce([makeKbRow({ id: 'kb-1' })]);
+      mockLlmService.embed.mockRejectedValue(
+        Object.assign(
+          new Error('401 Incorrect API key provided: sk-secret-1234567890ab'),
+          { status: 401 },
+        ),
+      );
+
+      const error: unknown = await service
+        .search('query', ['kb-1'], 'ws-1')
+        .catch((err: unknown) => err);
+      expect(error).toBeInstanceOf(Error);
+      expect(error).not.toBeInstanceOf(HttpException);
+      expect(error).not.toHaveProperty('status');
+      // `cause` 로 원본을 달면 제공자의 상태와 문장이 다시 따라 나간다.
+      expect(error).not.toHaveProperty('cause');
+      expect((error as Error).stack).not.toContain('sk-secret');
+    });
+
+    // 찾은 것만 돌려주면 부르는 쪽은 나머지 저장소에 자료가 없다고 읽는다.
+    it('should throw when only one of the embedding groups fails', async () => {
+      mockDataSource.query
+        .mockResolvedValueOnce([
+          makeKbRow({ id: 'kb-1' }),
+          makeKbRow({
+            id: 'kb-2',
+            embeddingModelConfigId: 'emb-large',
+            embeddingDimension: 3072,
+          }),
+        ])
+        .mockResolvedValue([
+          {
+            chunkId: 'c1',
+            documentId: 'd1',
+            documentName: 'A.txt',
+            content: 'ok',
+            metadata: {},
+            score: '0.9',
+          },
+        ]);
+      mockLlmService.embed.mockImplementation(
+        (_cfg: unknown, _texts: string[], model: string) =>
+          model === 'text-embedding-3-large'
+            ? Promise.reject(new Error('boom'))
+            : Promise.resolve([new Array(1536).fill(0.1)]),
+      );
+
+      await expect(
+        service.searchWithMeta('query', ['kb-1', 'kb-2'], 'ws-1'),
+      ).rejects.toThrow('boom');
+      expect(mockLlmService.embed).toHaveBeenCalledTimes(2);
+    });
+
+    // 빈 결과로 바꾸면 부르는 쪽이 「자료에 없다」와 「찾지 못했다」를 가를 수 없다. 사유가 필요한 쪽은 searchOne 을 쓴다.
     it.each([
       [
         'knowledge base lookup',
@@ -172,12 +228,12 @@ describe('RagSearchService', () => {
         },
       ],
     ])(
-      'searchWithMeta should return empty results when the %s fails',
+      'searchWithMeta should throw when the %s fails',
       async (_label, arrange) => {
         arrange();
-        expect(await service.searchWithMeta('query', ['kb-1'], 'ws-1')).toEqual(
-          { results: [] },
-        );
+        await expect(
+          service.searchWithMeta('query', ['kb-1'], 'ws-1'),
+        ).rejects.toThrow('boom');
       },
     );
 
@@ -630,6 +686,34 @@ describe('RagSearchService', () => {
   });
 
   describe('search (graph mode)', () => {
+    // 벡터 저장소의 결과가 있어도 그래프 조회의 실패를 빈 결과로 덮지 않는다.
+    it('should throw when the graph expansion fails next to a vector KB that has results', async () => {
+      mockDataSource.query.mockImplementation((sql: string) => {
+        if (sql.includes('FROM knowledge_base')) {
+          return Promise.resolve([
+            makeKbRow({ id: 'kb-1' }),
+            makeKbRow({ id: 'kb-2', ragMode: 'graph' }),
+          ]);
+        }
+        if (sql.includes('expanded')) return Promise.reject(new Error('boom'));
+        return Promise.resolve([
+          {
+            chunkId: 'c1',
+            documentId: 'd1',
+            documentName: 'A.txt',
+            content: 'ok',
+            metadata: {},
+            score: '0.9',
+          },
+        ]);
+      });
+      mockLlmService.embed.mockResolvedValue([new Array(1536).fill(0.1)]);
+
+      await expect(
+        service.searchWithMeta('query', ['kb-1', 'kb-2'], 'ws-1'),
+      ).rejects.toThrow('boom');
+    });
+
     it('routes graph KB through searchGraphKb (Hybrid SQL with seed/expanded CTEs)', async () => {
       mockDataSource.query
         .mockResolvedValueOnce([
@@ -1435,9 +1519,9 @@ describe('RagSearchService', () => {
       it('신호가 없는 검색은 옵션 없이 한 번만 부른다', async () => {
         mockLlmService.embed.mockRejectedValue(rateLimited());
 
-        expect(await service.searchWithMeta('query', [KB_ID], 'ws-1')).toEqual({
-          results: [],
-        });
+        await expect(
+          service.searchWithMeta('query', [KB_ID], 'ws-1'),
+        ).rejects.toThrow('429');
         expect(mockLlmService.embed).toHaveBeenCalledTimes(1);
         expect(mockLlmService.embed.mock.calls[0][3]).toBeUndefined();
       });

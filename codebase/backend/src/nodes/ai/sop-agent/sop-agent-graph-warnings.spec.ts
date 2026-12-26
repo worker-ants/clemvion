@@ -3,6 +3,7 @@ import {
   evaluateSopAgentGraphWarnings,
   type SopAgentGraphWarningDeps,
   type SopApprovedBookFacts,
+  type SopCallableWorkflowFacts,
   type SopConnectionFacts,
   type SopIdentityTriggerFacts,
 } from './sop-agent-graph-warnings';
@@ -15,6 +16,8 @@ const MAKESHOP = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const HTTP = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const KB = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const OTHER_KB = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+const WORKFLOW = '99999999-9999-4999-8999-999999999999';
+const OTHER_WORKFLOW = '88888888-8888-4888-8888-888888888888';
 
 const SCOPES: Record<string, string> = {
   orders_get: 'mall.read_order',
@@ -39,6 +42,7 @@ function makeDeps(
     connections?: Record<string, SopConnectionFacts>;
     triggers?: SopIdentityTriggerFacts[];
     knowledgeBases?: string[];
+    workflows?: Record<string, SopCallableWorkflowFacts>;
   } = {},
 ) {
   const loadApprovedBooks = jest.fn((ids: readonly string[]) =>
@@ -69,11 +73,21 @@ function makeDeps(
       new Set(ids.filter((id) => options.knowledgeBases?.includes(id))),
     ),
   );
+  const loadWorkflows = jest.fn((ids: readonly string[]) =>
+    Promise.resolve(
+      new Map(
+        ids.flatMap((id) =>
+          options.workflows?.[id] ? [[id, options.workflows[id]] as const] : [],
+        ),
+      ),
+    ),
+  );
   const deps: SopAgentGraphWarningDeps = {
     loadApprovedBooks,
     loadConnections,
     loadIdentityTriggers,
     loadKnowledgeBases,
+    loadWorkflows,
     cafe24RequiredScope: (op) => SCOPES[op] ?? null,
   };
   return {
@@ -82,6 +96,7 @@ function makeDeps(
     loadConnections,
     loadIdentityTriggers,
     loadKnowledgeBases,
+    loadWorkflows,
   };
 }
 
@@ -414,6 +429,206 @@ describe('evaluateSopAgentGraphWarnings', () => {
       );
       expect(loadKnowledgeBases).not.toHaveBeenCalled();
       expect(results).toEqual([missing('n1')]);
+    });
+  });
+
+  // 근거: [SOP 에이전트 노드 — 워크플로우 「그래프 경고」](CLE-NODE-SOP-WF)
+  describe('sop_agent:workflow-* (REQ-SOPNODE-053)', () => {
+    const LABEL = '교환 접수';
+    const OTHER_LABEL = '배송지 변경 가능 확인';
+    const call = (operation: string, ...names: string[]) =>
+      ({
+        service: 'workflow',
+        operation,
+        params: Object.fromEntries(names.map((name) => [name, 'x'])),
+      }) as unknown as ProcedureBookBinding;
+    const books = (...bindings: ProcedureBookBinding[]) => ({
+      [BOOK]: { services: [], bindings, usesKnowledgeBase: false },
+    });
+    const facts = (
+      overrides: Partial<SopCallableWorkflowFacts> = {},
+    ): SopCallableWorkflowFacts => ({
+      waitsForInput: false,
+      parameters: [{ name: 'orderId', type: 'string', required: true }],
+      ...overrides,
+    });
+    const evaluate = (
+      options: Parameters<typeof makeDeps>[0],
+      workflows: unknown,
+    ) => {
+      const made = makeDeps(options);
+      return {
+        ...made,
+        results: evaluateSopAgentGraphWarnings(
+          [node({ procedureBookId: BOOK, workflows })],
+          made.deps,
+        ),
+      };
+    };
+    const missing = (workflow: string) => ({
+      ruleId: 'sop_agent:workflow-missing',
+      severity: 'warning',
+      nodeId: 'n1',
+      message: `Choose a workflow for "${workflow}". If none is chosen or the chosen one was deleted, this node cannot start a conversation.`,
+      params: { workflow },
+    });
+
+    it('부를 수 있고 파라미터가 맞으면 내지 않는다', async () => {
+      const { results } = evaluate(
+        {
+          books: books(call(LABEL, 'orderId')),
+          workflows: { [WORKFLOW]: facts() },
+        },
+        { [LABEL]: WORKFLOW },
+      );
+      await expect(results).resolves.toEqual([]);
+    });
+
+    it.each([
+      ['workflows 가 없음', undefined],
+      ['객체가 아님', 'x'],
+      ['이름표가 없음', {}],
+      ['null', { [LABEL]: null }],
+      ['빈 문자열', { [LABEL]: '' }],
+      ['UUID 모양이 아님', { [LABEL]: '{{ $vars.wf }}' }],
+    ])(
+      '고르지 않았으면 조회하지 않고 workflow-missing 을 낸다: %s',
+      async (_, workflows) => {
+        const { results, loadWorkflows } = evaluate(
+          { books: books(call(LABEL)) },
+          workflows,
+        );
+        await expect(results).resolves.toEqual([missing(LABEL)]);
+        expect(loadWorkflows).not.toHaveBeenCalled();
+      },
+    );
+
+    it('이 워크스페이스에 없는 워크플로우도 같은 경고다', async () => {
+      const { results, loadWorkflows } = evaluate(
+        { books: books(call(LABEL)) },
+        { [LABEL]: WORKFLOW },
+      );
+      await expect(results).resolves.toEqual([missing(LABEL)]);
+      expect(loadWorkflows).toHaveBeenCalledWith([WORKFLOW]);
+    });
+
+    it('이름표가 물려받은 속성의 이름이어도 고르지 않은 것으로 본다', async () => {
+      const { results } = evaluate({ books: books(call('constructor')) }, {});
+      await expect(results).resolves.toEqual([missing('constructor')]);
+    });
+
+    it('이름표마다 하나씩 절차집에 나오는 순서로 낸다', async () => {
+      const { results } = evaluate(
+        {
+          books: books(call(OTHER_LABEL), call(LABEL), call(OTHER_LABEL)),
+        },
+        { '옛 이름표': WORKFLOW },
+      );
+      await expect(results).resolves.toEqual([
+        missing(OTHER_LABEL),
+        missing(LABEL),
+      ]);
+    });
+
+    it('입력을 기다리는 노드가 있으면 workflow-waits-input 을 낸다', async () => {
+      const { results } = evaluate(
+        {
+          books: books(call(LABEL, 'orderId')),
+          workflows: { [WORKFLOW]: facts({ waitsForInput: true }) },
+        },
+        { [LABEL]: WORKFLOW },
+      );
+      await expect(results).resolves.toEqual([
+        {
+          ruleId: 'sop_agent:workflow-waits-input',
+          severity: 'warning',
+          nodeId: 'n1',
+          message: `The workflow chosen for "${LABEL}" waits for user input, so the agent cannot call it. Remove the nodes that wait for input.`,
+          params: { workflow: LABEL },
+        },
+      ]);
+    });
+
+    it('모르는 파라미터와 적지 않은 필수 파라미터의 이름을 쉼표로 이어 낸다', async () => {
+      const { results } = evaluate(
+        {
+          books: books(call(LABEL, 'orderNo', 'memo')),
+          workflows: {
+            [WORKFLOW]: facts({
+              parameters: [
+                { name: 'orderId', type: 'string', required: true },
+                { name: 'count', type: 'number' },
+                { name: 'memo', type: 'string' },
+              ],
+            }),
+          },
+        },
+        { [LABEL]: WORKFLOW },
+      );
+      await expect(results).resolves.toEqual([
+        {
+          ruleId: 'sop_agent:workflow-params',
+          severity: 'warning',
+          nodeId: 'n1',
+          message: `The parameters of the workflow chosen for "${LABEL}" do not match the procedure book: orderNo, orderId.`,
+          params: { workflow: LABEL, params: 'orderNo, orderId' },
+        },
+      ]);
+    });
+
+    it('같은 이름표를 쓰는 계약이 여럿이면 어긋난 이름을 한 경고에 모은다', async () => {
+      const { results } = evaluate(
+        {
+          books: books(call(LABEL, 'orderId', 'a'), call(LABEL, 'a', 'b')),
+          workflows: { [WORKFLOW]: facts() },
+        },
+        { [LABEL]: WORKFLOW },
+      );
+      const found = await results;
+      expect(found).toHaveLength(1);
+      expect(found[0].params).toEqual({
+        workflow: LABEL,
+        params: 'a, b, orderId',
+      });
+    });
+
+    it('입력 대기와 파라미터 경고는 함께 낼 수 있다', async () => {
+      const { results } = evaluate(
+        {
+          books: books(call(LABEL)),
+          workflows: { [WORKFLOW]: facts({ waitsForInput: true }) },
+        },
+        { [LABEL]: WORKFLOW },
+      );
+      expect((await results).map((r) => r.ruleId)).toEqual([
+        'sop_agent:workflow-waits-input',
+        'sop_agent:workflow-params',
+      ]);
+    });
+
+    it('노드가 여럿이어도 승인 버전에 나오는 이름표의 값만 모아 한 번에 읽는다', async () => {
+      const { deps, loadWorkflows } = makeDeps({
+        books: books(call(LABEL, 'orderId'), call(OTHER_LABEL, 'orderId')),
+        workflows: { [WORKFLOW]: facts(), [OTHER_WORKFLOW]: facts() },
+      });
+      const config = (first: string, second: string) => ({
+        procedureBookId: BOOK,
+        workflows: {
+          [LABEL]: first,
+          [OTHER_LABEL]: second,
+          '옛 이름표': '77777777-7777-4777-8777-777777777777',
+        },
+      });
+      await expect(
+        evaluateSopAgentGraphWarnings(
+          [
+            node(config(WORKFLOW, OTHER_WORKFLOW), 'a'),
+            node(config(WORKFLOW, WORKFLOW), 'b'),
+          ],
+          deps,
+        ),
+      ).resolves.toEqual([]);
+      expect(loadWorkflows.mock.calls).toEqual([[[WORKFLOW, OTHER_WORKFLOW]]]);
     });
   });
 

@@ -17,6 +17,7 @@ import { SopGuideSearch } from '../tool/sop-guide-search';
 import { SopKnowledgeSearch } from '../tool/sop-knowledge-search';
 import type { SopToolContracts } from '../tool/sop-tool-contracts';
 import { SopToolExecutor } from '../tool/sop-tool-executor';
+import type { SopToolWorkflows } from '../tool/sop-tool-workflows';
 import type { SopToolLedger } from '../tool/sop-tool-ledger';
 import type { SopScenarioToolValue } from './sop-scenario-definition';
 import { SopScenarioTools } from './sop-scenario-tools';
@@ -68,6 +69,16 @@ const book = {
         params: { query: { member: '$principal.userId' } },
         output: {},
       } as never,
+    }),
+    contract({
+      id: 'workflow',
+      input: orderInput,
+      binding: {
+        service: 'workflow',
+        operation: '주문 확인',
+        params: { orderId: '$input.주문번호', member: '$principal.userId' },
+        output: {},
+      },
     }),
     contract({ id: 'staff', requiredRoles: ['staff'], input: orderInput }),
     contract({
@@ -176,6 +187,16 @@ const ROWS: Row[] = [
     'SOP_TOOL_NOT_FOUND',
   ],
   [
+    '워크플로우 바인딩이 회원 ID 를 쓰는데 고객이 없다',
+    { contractId: 'workflow', args: order, principal: null },
+    'SOP_TOOL_NOT_FOUND',
+  ],
+  [
+    '워크플로우 바인딩의 필수 입력이 없다',
+    { contractId: 'workflow' },
+    'SOP_TOOL_INVALID_INPUT',
+  ],
+  [
     '역할이 없고 입력도 틀리다',
     { contractId: 'staff' },
     'SOP_TOOL_ROLE_DENIED',
@@ -239,10 +260,13 @@ function callOf(row: Row[1]): SopToolCall {
     args: {},
     principal: member,
     connections: { http: { integrationId: 'int-1', fromExpression: false } },
+    workflows: {},
     knowledgeBase: { id: 'kb-1', threshold: 0.7 },
     dryRun: false,
     signal: new AbortController().signal,
     nodeExecutionId: 'ne',
+    executionId: 'e',
+    recursionDepth: 0,
     workflowId: 'wf',
     nodeId: 'n',
     ...row,
@@ -295,6 +319,7 @@ function executor(): SopToolExecutor {
     } as unknown as SopToolLedger,
     search,
     knowledge,
+    { check: jest.fn() } as unknown as SopToolWorkflows,
   );
 }
 
@@ -305,7 +330,9 @@ describe('시나리오의 도구 값 포트와 실행기', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it.each(ROWS)('%s', async (_, row, code) => {
-    const real = await executor().call(callOf(row) as never);
+    const workflowRunner = { run: jest.fn() };
+    const real = await executor().call(callOf(row) as never, workflowRunner);
+    expect(workflowRunner.run).not.toHaveBeenCalled();
     const scenario = await new SopScenarioTools(book, VALUES).call(callOf(row));
     const view = (result: typeof scenario) => ({
       ok: result.ok,

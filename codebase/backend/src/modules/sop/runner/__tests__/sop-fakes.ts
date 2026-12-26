@@ -329,6 +329,8 @@ export function testContext(
     dryRun: false,
     principal: { userId: TEST_MEMBER_ID, source: null },
     connections: {},
+    workflows: {},
+    recursionDepth: 0,
     knowledgeBase: null,
     ...overrides,
   };

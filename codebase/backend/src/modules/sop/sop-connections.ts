@@ -8,6 +8,9 @@
  * - 바인딩 어댑터(`tool/binding-adapters.ts`) · 승인 검사(`book/procedure-book-check-bindings.ts`): 타입 오류
  * - 노드 설정의 연결 칸(`nodes/ai/sop-agent/sop-agent.schema.ts`): 타입 오류
  * - 프런트엔드의 목록 사본(바인딩 편집기 · 노드 설정 패널): `sop-connections.spec.ts`
+ *
+ * 워크플로우 바인딩(`service: workflow`)은 통합을 쓰지 않으므로 이 목록에 없다. 부를 워크플로우는 노드 설정 `workflows` 에서
+ * 이름표마다 고른다(NERV `CLE-NODE-SOP-WF`).
  */
 
 /** 절차집 바인딩이 부르는 서비스 유형. 노드 설정 `connections` 의 키와 같다. */

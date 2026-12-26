@@ -2,19 +2,19 @@
 id: "CLE-EXEC"
 title: "실행"
 type: "area"
-version: 1
-status: "draft"
+version: 2
+status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-VISION"
 ancestors: ["CLE-VISION"]
 area: null
-content_hash: "623d5768211d255be403eebc16c8615a8888fffe42d8cfd2f5bce33570177a3b"
-read_as: "approved"
-task: null
+content_hash: "50a2af7954696b1c8dadcca3e08b3d69d34254e382ec92e20d257f40bce8614a"
+read_as: "approved_fallback"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "c71a5eb86143d671af207bfb2ad8c396c0a1746237fc66206987f02b98f50ed6"
-etag: "sha256-d28717e1a6bed8a0155213a1f8ea1037778e91bdadbd2b78975a9b63b7e28d45"
+mirror_sha256: "fa788168b69a2525b8683431f6e09e77ab686f79733431d7d9f67722242212d8"
+etag: "sha256-fafdad777df9eeef5a11e43d632169b5e9f1830683f2e84bf29a37927e3fa139"
 ---
 > 구현 상태: 구현됨 (문서별 예외는 각 문서 머리 줄) · 원문: 없음(영역 안내 문서) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -72,6 +72,7 @@ flowchart LR
 | --- | --- |
 | [실행 엔진 개요와 그래프 순회](CLE-EXEC-ENGINE.md) | 엔진 구성 요소와 그래프 순회 규칙 |
 | [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) | 실행·노드 실행 상태 전이, 블로킹 노드와 재개 계약 |
+| [결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md) | 다른 워크플로우를 별도 실행으로 부르고 끝날 때까지 기다리는 규칙. 시한과 중단, 입력을 기다리는 노드, 부른 쪽을 잃은 자식 실행 |
 | [컨테이너 실행](CLE-EXEC-CONTAINER.md) | Loop·ForEach·Map·Parallel 본문 실행과 엔진 덮어쓰기 |
 | [노드 핸들러 계약](CLE-EXEC-HANDLER.md) | 엔진이 노드 핸들러를 부르는 계약 |
 | [실행 컨텍스트](CLE-EXEC-CONTEXT.md) | 실행 컨텍스트 필드 분류·저장과 새 필드 추가 규칙 |

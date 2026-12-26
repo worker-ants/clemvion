@@ -31,6 +31,7 @@ import type { SopGuideSearch } from './tool/sop-guide-search';
 import type { SopKnowledgeSearch } from './tool/sop-knowledge-search';
 import type { SopToolContracts } from './tool/sop-tool-contracts';
 import { SopToolExecutor } from './tool/sop-tool-executor';
+import type { SopToolWorkflows } from './tool/sop-tool-workflows';
 import type { SopToolLedger } from './tool/sop-tool-ledger';
 
 setEnvForEach({ ALLOW_PRIVATE_HOST_TARGETS: 'true' });
@@ -138,6 +139,7 @@ async function setup(
     } as unknown as SopToolLedger,
     { search: jest.fn() } as unknown as SopGuideSearch,
     { search: jest.fn() } as unknown as SopKnowledgeSearch,
+    { check: jest.fn() } as unknown as SopToolWorkflows,
   );
 
   const ports = fakePorts(book);

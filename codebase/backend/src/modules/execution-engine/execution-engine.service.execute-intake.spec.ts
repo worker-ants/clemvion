@@ -1031,7 +1031,7 @@ describe('ExecutionEngineService', () => {
       runSpy.mockRestore();
     });
 
-    it('admission admitted → runExecution(execution, input, true) 진행 + release 안 함', async () => {
+    it('admission admitted → runExecution(execution, input, { alreadyRunning: true }) 진행 + release 안 함', async () => {
       mockExecutionRepo.findOneBy.mockResolvedValueOnce(
         pendingRow({ triggerId: 'trg-admit' }),
       );
@@ -1042,7 +1042,7 @@ describe('ExecutionEngineService', () => {
       expect(runSpy).toHaveBeenCalledWith(
         expect.objectContaining({ id: executionId }),
         input,
-        true,
+        { alreadyRunning: true },
       );
       expect(
         mockWebsocketService.releaseExecutionRouting,

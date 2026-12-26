@@ -1,4 +1,7 @@
-import { createSopAgentGraphWarningDeps } from './sop-agent-graph-warning-facts';
+import {
+  createSopAgentGraphWarningDeps,
+  type SopAgentGraphWarningPorts,
+} from './sop-agent-graph-warning-facts';
 
 const WORKSPACE = 'ws-uuid-1';
 const WORKFLOW = 'wf-uuid-1';
@@ -15,6 +18,11 @@ describe('createSopAgentGraphWarningDeps', () => {
     const findByIds = jest.fn().mockResolvedValue(connections);
     const findByWorkflow = jest.fn().mockResolvedValue(triggers);
     const findExistingIds = jest.fn().mockResolvedValue(knowledgeBases);
+    const workflows = {
+      findExistingIds: jest.fn(),
+      waitsForUserInput: jest.fn(),
+      loadParameters: jest.fn(),
+    };
 
     const deps = createSopAgentGraphWarningDeps(
       {
@@ -22,6 +30,7 @@ describe('createSopAgentGraphWarningDeps', () => {
         grantedScopes: { findByIds },
         identityTriggers: { findByWorkflow },
         knowledgeBases: { findExistingIds },
+        workflows,
       },
       { workspaceId: WORKSPACE, workflowId: WORKFLOW },
     );
@@ -36,5 +45,39 @@ describe('createSopAgentGraphWarningDeps', () => {
     expect(findByIds.mock.calls).toEqual([[['i-1'], WORKSPACE]]);
     expect(findByWorkflow.mock.calls).toEqual([[WORKFLOW, WORKSPACE]]);
     expect(findExistingIds.mock.calls).toEqual([[['kb-1'], WORKSPACE]]);
+  });
+
+  it('워크플로우는 이 워크스페이스에 있는 것만 입력 대기와 파라미터를 읽는다', async () => {
+    const parameters = [{ name: 'orderId', type: 'string', required: true }];
+    const workflows = {
+      findExistingIds: jest.fn().mockResolvedValue(new Set(['w-2', 'w-1'])),
+      waitsForUserInput: jest.fn((id: string) => Promise.resolve(id === 'w-2')),
+      loadParameters: jest.fn((id: string) =>
+        Promise.resolve(id === 'w-1' ? parameters : []),
+      ),
+    };
+    const deps = createSopAgentGraphWarningDeps(
+      { workflows } as unknown as SopAgentGraphWarningPorts,
+      { workspaceId: WORKSPACE, workflowId: WORKFLOW },
+    );
+
+    await expect(deps.loadWorkflows(['w-1', 'gone', 'w-2'])).resolves.toEqual(
+      new Map([
+        ['w-1', { waitsForInput: false, parameters }],
+        ['w-2', { waitsForInput: true, parameters: [] }],
+      ]),
+    );
+    expect(workflows.findExistingIds.mock.calls).toEqual([
+      [['w-1', 'gone', 'w-2'], WORKSPACE],
+    ]);
+    for (const read of [
+      workflows.waitsForUserInput,
+      workflows.loadParameters,
+    ]) {
+      expect([...read.mock.calls].sort()).toEqual([
+        ['w-1', WORKSPACE],
+        ['w-2', WORKSPACE],
+      ]);
+    }
   });
 });

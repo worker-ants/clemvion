@@ -311,6 +311,31 @@ describe("useWidget — 종료로 확정되지 않는 명령 실패는 대화를
     expect(result.current.state.phase).toBe("streaming");
   });
 
+  it.each([
+    ["보낸 글의 접수 이벤트가 왔으면 말풍선을 거두지 않고 입력창도 다시 열지 않는다", "안녕하세요", true],
+    ["다른 글의 접수 이벤트면 말풍선을 거두고 글을 되돌린다", "다른 탭에서 보낸 글", false],
+  ])("실패 전에 %s(CLE-T-7ZZ7KD)", async (_, acceptedText, kept) => {
+    const { server, getEs, result } = await startAt(TEXT_SURFACE);
+    server.holdInteract = true;
+    server.interactReply = "network";
+
+    act(() => result.current.actions.submitMessage("안녕하세요"));
+    act(() =>
+      getEs()?.emit("execution.user_message", {
+        nodeId: "n1",
+        message: acceptedText,
+        timestamp: new Date().toISOString(),
+      }),
+    );
+    for (const held of server.heldInteract.splice(0)) held.release();
+    await waitFor(() => expect(result.current.state.commandFailed).toBe(true));
+
+    const s = result.current.state;
+    expect(s.messages.map((m) => m.text)).toEqual(kept ? ["안녕하세요"] : []);
+    expect(s.composerDraft).toEqual(kept ? undefined : { text: "안녕하세요" });
+    expect(s.phase).toBe(kept ? "streaming" : "awaiting_user_message");
+  });
+
   it("명령이 뜬 사이 새 대화로 바뀌면 옛 실패를 새 대화에 그리지 않는다(staleness)", async () => {
     const { server, result } = await startAt(TEXT_SURFACE);
     server.holdInteract = true;

@@ -185,6 +185,8 @@ function setup(
     workflowId: 'sop-confirm',
     executionId: 'sop-confirm-ex',
     workspaceId: 'ws',
+    workflows: {},
+    recursionDepth: 0,
     knowledgeBase: null,
     dryRun: false,
     // 운영 노드처럼 서명 검증한 트리거 identity 에서 고객을 만든다.

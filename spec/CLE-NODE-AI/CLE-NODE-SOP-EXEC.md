@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행"
 type: "design"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "8379ab3ca913f76552be8930a85302abba54703d3e218f66f29db63645361121"
+content_hash: "5707f26e14feedb2509cc0f40b2100c2a3bacf6f30628f684be51adcc4f00560"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-H04HYM"
 source_paths: []
-mirror_sha256: "4fdd7a200daf3719d206eb0afead5de3b98cdf95f7fddbee4a8268bf1857c36e"
-etag: "sha256-33097ef5792f52fba5f660109641c6bd3f46b4e67ac790853f785c178b0ce7a9"
+mirror_sha256: "bab0115763657a33830a05aaedfbc61df1910513ac8ea7f8f6eae985664dcff2"
+etag: "sha256-6200b42880d04ac9df1eae7ab5dd2d9ed8d89e1f38674c2877c42d853855a836"
 ---
 ## 개요
 
@@ -32,7 +32,7 @@ sequenceDiagram
   participant R as runner
   participant S as 고객 표면
   E->>N: execute (in 포트)
-  N->>N: 절차집 · 연결 확인, sessionId 생성
+  N->>N: 절차집 · 연결 · 워크플로우 확인, sessionId 생성
   alt 이어받을 고객 메시지가 없음
     N-->>E: waiting_for_input (ai_conversation)
     S->>E: 메시지 · 카드 응답
@@ -40,7 +40,7 @@ sequenceDiagram
     N-->>E: 대기에 들어가지 않고 그 메시지로 첫 턴 요청
   end
   E->>N: 턴 (체크포인트, 입력, principal · identity · outOfScopePortConnected)
-  N->>N: 입력 변환, 절차집 · 연결 재확인
+  N->>N: 입력 변환, 절차집 · 연결 · 워크플로우 재확인
   N->>R: runTurn(state, input, ctx, ports)
   R-->>N: state · reply · outcome · trace
   alt 기다리는 턴 결과
@@ -59,6 +59,7 @@ sequenceDiagram
 1. `procedureBookId` 의 절차집이 같은 워크스페이스에 있는지 본다. 없거나 지워졌으면 `SOP_BOOK_NOT_FOUND`.
 2. 승인 버전이 하나라도 있는지 본다. 없으면 `SOP_BOOK_NOT_APPROVED`.
 3. 최신 승인 버전의 `services` 에 있는 서비스 유형마다 `connections` 에 통합이 있고 그 통합이 남아 있으며 유형이 맞는지 본다. HTTP 통합에는 기준 URL(`base_url`)이 있어야 한다. 아니면 `SOP_CONNECTION_MISSING`.
+4. 최신 승인 버전에 나오는 이름표마다 워크플로우를 골랐고 이 워크스페이스에 있는지 본다. 아니면 `SOP_WORKFLOW_MISSING`([실행할 때의 확인](CLE-NODE-SOP-WF.md#실행할-때의-확인)).
 
 통과하면 대화 ID `sessionId`(UUID v7)를 만든다. 이어받을 고객 메시지가 있으면 그 메시지로 첫 턴을 돌린다([고객 메시지 이어받기](CLE-NODE-SOP-CARRY.md)). 없으면 LLM 을 부르지 않은 채 `ai_conversation` 입력 대기에 들어간다. 대기 출력은 `output.result.message` 가 빈 문자열이고 `turnCount` 가 0 이다. 첫 인사가 필요하면 앞 노드가 보낸다.
 
@@ -70,7 +71,7 @@ sequenceDiagram
 
 1. 재개 체크포인트에서 상태를 꺼낸다. `sopStateVersion` 을 읽을 수 없으면 턴을 돌리지 않고 엔진의 재개 정리를 따른다. 실행은 `cancelled`, 노드 실행은 `failed` 로 끝나고 `error` 포트로 가지 않는다([실행 상태 머신 — Rationale](../CLE-EXEC/CLE-EXEC-STATE.md#rationale), [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) 규칙 22).
 2. 재개 입력을 runner 입력으로 바꾼다. 규칙은 아래 표다.
-3. 첫 진입과 같은 절차집 · 연결 확인을 다시 한다. 대화 도중 절차집이 지워졌거나 새 승인 버전이 연결 없는 서비스 유형을 쓰면 같은 에러 코드의 턴 에러로 끝난다.
+3. 첫 진입과 같은 확인을 다시 한다. 대화 도중 절차집이 지워졌거나 새 승인 버전이 노드에 없는 연결 · 워크플로우를 쓰면 같은 에러 코드의 턴 에러로 끝난다.
 4. 엔진이 넘긴 `principal` · `identity` · `outOfScopePortConnected` 를 받는다([턴 맥락](#턴-맥락)).
 5. 턴 맥락을 만들어 `runTurn` 을 한 번 부른다.
 6. 턴 결과를 대기나 포트로 옮긴다([턴 결과와 포트](CLE-NODE-SOP.md#턴-결과와-포트)). 고객 입력과 응답을 대화 스레드에 쌓는다. 이어받은 첫 턴은 응답만 쌓고 `out_of_scope` 턴은 고객 입력만 쌓는다.
@@ -99,6 +100,8 @@ sequenceDiagram
 | `identity` | 엔진이 같은 이름의 필드로 넘긴 실행 입력의 `identity`. 검증 실패의 `reason` 까지 그대로이고 없으면 `null`. runner 는 [`turn_start` 추적](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)에만 싣는다 |
 | `connections` | 노드 설정의 연결 맵. 서비스 유형마다 `{ integrationId, fromExpression: false }` 로 넘긴다. 연결 필드는 리터럴만 받으므로 `fromExpression` 은 늘 false 다. Cafe24 연결에는 연결 행의 평문 `mall_id` 열([통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md))을 `mallId` 로 더한다. 열이 비었으면 `mallId` 를 넣지 않고 실행기가 대조할 때 막는다([회원 ID 출처 확인](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인)). 매 턴 다시 읽고 자격 증명은 풀지 않는다. 타입은 [SOP 도구 실행기 입력](../CLE-SOP/CLE-SOP-TOOL-IFACE.md#입력)이 정한다 |
 | `knowledgeBase` | 노드 설정의 지식 저장소 `{ id, threshold }`. 고르지 않았으면 null. 매 턴 다시 읽으므로 대화 도중 저장소를 바꾸면 다음 턴부터 새 저장소에서 찾는다([지식 저장소](CLE-NODE-SOP-KB.md)) |
+| `workflows` | 노드 설정의 이름표 → 워크플로우 ID. 고르지 않은 이름표는 넣지 않는다. 매 턴 다시 읽는다([워크플로우](CLE-NODE-SOP-WF.md)) |
+| `recursionDepth` | 이 실행의 재귀 깊이. 엔진이 턴마다 같은 이름의 필드로 넘긴다. 자식 실행의 깊이를 정할 때 쓴다([부르기 전](../CLE-SOP/CLE-SOP-TOOL-SERVICE-WF.md#부르기-전)) |
 | `limits` | 노드 설정 셋(`maxTransitionsPerTurn` · `maxTurns` · `toolTimeoutSec`)과 서버 설정 여덟(`SOP_MAX_LLM_CALLS_PER_TURN` · `SOP_MAX_LLM_CALLS_PER_SESSION` · `SOP_MAX_REENTRIES` · `SOP_MAX_REASKS` · `SOP_MAX_ACTIVE_CASES` · `SOP_CANDIDATE_CLASSIFY_LIMIT` · `SOP_RELATION_MAX_HOPS` · `SOP_HISTORY_MESSAGES`. [서버 설정의 값](../CLE-SOP/CLE-SOP-TURN-RESIL.md#서버-설정의-값)) |
 | `outOfScopeAllowed` | `outOfScopePort` 설정이 켜져 있고 `out_of_scope` 포트에 연결선이 있으면 true. 연결 여부는 엔진이 첫 진입 · 재개 · 마지막 턴 재시도 때마다 노드가 든 워크플로우의 그래프에서 보고 `outOfScopePortConnected` 필드로 넘긴다. 서브 워크플로우 안의 노드도 같다 |
 | 모델 | 판단용 설정 · 모델, 응답 작성용 설정 · 모델. 응답 작성용이 비면 판단용 |
@@ -109,7 +112,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 
 - `principal` 은 `verified` 가 `true` 일 때만 `{ userId, method, source }` 로 만들어 넘긴다. `source` 는 `identity.source` 를 그대로 옮기고 없으면 `null` 이다([회원 ID 출처](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY.md#회원-id-출처)).
 - SOP 노드 핸들러는 두 값을 그대로 턴 맥락에 넣고 `$trigger` · triggerData 는 직접 읽지 않는다.
-- 두 값과 `outOfScopePortConnected`, 연결 맵, 지식 저장소는 체크포인트에 넣지 않는다. 재개할 때마다 엔진과 노드가 실행 입력 · 그래프 · 노드 설정에서 다시 만든다.
+- 두 값과 `outOfScopePortConnected`, `recursionDepth`, 연결 맵, 워크플로우, 지식 저장소는 체크포인트에 넣지 않는다. 재개할 때마다 엔진과 노드가 실행 입력 · 그래프 · 노드 설정에서 다시 만든다.
 
 ## 실시간 이벤트
 
@@ -137,7 +140,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 | `carriedOver?` | 이어받은 메시지로 첫 턴을 돌리는 중이면 true. 그 턴이 끝나면 뺀다([고객 메시지 이어받기](CLE-NODE-SOP-CARRY.md#첫-턴)) |
 | `carriedMessage?` | 이 실행에서 이 노드가 마지막으로 이어받은 고객 메시지. 끝날 때 출력에 남긴다([다시 들어온 노드](CLE-NODE-SOP-CARRY.md#다시-들어온-노드)) |
 
-- 넣지 않는 것: 실행 식별 필드, principal · identity · outOfScopePortConnected, 연결 맵, 지식 저장소, 모델 설정, 절차집 본문, 자격 증명.
+- 넣지 않는 것: 실행 식별 필드, principal · identity · outOfScopePortConnected · recursionDepth, 연결 맵, 워크플로우, 지식 저장소, 모델 설정, 절차집 본문, 자격 증명.
 - 실행 엔진의 체크포인트 허용 목록에 `sop_agent` 와 위 필드를 올린다. 올리지 않으면 재개가 `RESUME_INCOMPATIBLE_STATE` 로 거절된다([입력 대기와 재개](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md)).
 - `sopStateVersion` 은 엔진이 체크포인트에 함께 싣는 `CHECKPOINT_SCHEMA_VERSION` 과 따로 센다. runner 상태 형식이 바뀔 때만 올린다([입력 대기와 재개](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md)).
 - 크래시 재구동은 엔진의 `resumed` 스냅샷에서 그 턴을 처음부터 다시 돌린다. 턴 입력은 스냅샷의 `output.interaction` 에서 [턴 처리](#턴-처리) 2단계 규칙으로 다시 만든다([크래시 재구동](../CLE-SOP/CLE-SOP-TURN-RESIL.md#크래시-재구동)). 스냅샷이 없으면 노드가 첫 진입부터 다시 시작하고 새 `sessionId` 를 만든다.
@@ -155,6 +158,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 | `SOP_BOOK_NOT_FOUND` | 절차집이 없거나 지워졌다 | false |
 | `SOP_BOOK_NOT_APPROVED` | 승인 버전이 없다 | false |
 | `SOP_CONNECTION_MISSING` | 필요한 연결이 없거나 쓸 수 없다. `details.service` 와 `details.cause`(`not_set` · `not_found` · `type_mismatch` · `base_url_missing`) | false |
+| `SOP_WORKFLOW_MISSING` | 이름표에 고른 워크플로우가 없거나 찾을 수 없다. `details.workflow`(이름표)와 `details.cause`(`not_set` · `not_found`) | false |
 | `SOP_TURN_FAILED` | runner 가 분류되지 않은 예외를 던졌다. 원문 메시지는 서버 로그에만 남긴다 | false |
 
 턴 결과가 `error` 면 LLM 에러 분류를 AI 노드의 기존 코드로 옮긴다. 분류 원문은 `details.llmErrorClass` 에 싣는다.
@@ -196,7 +200,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 - **도구 호출**: 노드는 `toolTimeoutSec` 을 한도로 넘긴다. runner 는 시한 신호를 만든다. 엔진이 노드 취소 신호를 넘기는 경우에는 둘을 묶어 실행기에 넘긴다([확인 · 실행 · 처리 넘김](../CLE-SOP/CLE-SOP-TURN-HITL.md#실행-6단계)). 시한으로 끊긴 호출의 분류는 [시한과 취소](../CLE-SOP/CLE-SOP-TOOL-CALL.md#시한과-취소)가, 최댓값과 대상 잠금 시간의 관계는 [설정과 포트](CLE-NODE-SOP-CONFIG.md#설정-필드)가 정한다.
 - **LLM 호출**: 호출 하나의 시한은 서버 설정 `SOP_LLM_CALL_TIMEOUT_MS` 다. [AI 노드 공통](CLE-NODE-AI-COMMON.md#llm-호출-경로별-타임아웃)의 경로별 표에 이 노드의 줄이 있다.
 - **실행 시간**: 턴 처리 시간은 실행 활성 시간에 쌓이고 기다리는 시간은 쌓이지 않는다. 한도에 닿으면 실행 엔진이 실행을 실패로 끝내고 노드 포트로는 나가지 않는다([실행 시간 한도](../CLE-EXEC/CLE-EXEC-WORKER-LIMIT.md)).
-- **진행 중인 턴**: 실행 중지 · 실행 시간 한도 · 안전 종료 어느 것도 진행 중인 턴을 끊지 않는다. 턴은 LLM 호출 시한과 도구 호출 시한 안에서 끝까지 돈다. 그 사이 쓰기 도구 요청이 나갈 수 있다. 같은 쓰기가 두 번 나가는 것은 실행 키와 대상 잠금이 막는다([진행 중인 턴과 실행 종결](../CLE-SOP/CLE-SOP-TURN-RESIL.md#진행-중인-턴과-실행-종결)).
+- **진행 중인 턴**: 실행 중지 · 실행 시간 한도 · 안전 종료 어느 것도 진행 중인 턴을 끊지 않는다. 워크플로우 바인딩이 기다리던 자식 실행만 끝낸다([시한과 취소](../CLE-SOP/CLE-SOP-TOOL-SERVICE-WF.md#시한과-취소)). 턴은 LLM 호출 시한과 도구 호출 시한 안에서 끝까지 돈다. 그 사이 쓰기 도구 요청이 나갈 수 있다. 같은 쓰기가 두 번 나가는 것은 실행 키와 대상 잠금이 막는다([진행 중인 턴과 실행 종결](../CLE-SOP/CLE-SOP-TURN-RESIL.md#진행-중인-턴과-실행-종결)).
 - **종결 뒤 저장**: 턴 끝의 [턴 처리](#턴-처리) 7단계 저장은 park · 재개 짝 전이의 종결 가드를 거친다([DB 관측 취소 가드](../CLE-EXEC/CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 13). 실행이 이미 종결됐으면 저장은 반영되지 않는다. 노드 실행과 실행의 상태는 엔진 규칙(같은 문서 규칙 10 · 12 · 13, [실행 시간 한도](../CLE-EXEC/CLE-EXEC-WORKER-LIMIT.md))을 따른다.
 - **취소 신호**: 앞으로 엔진이 신호를 넘길 때의 계약이다. 턴 맥락의 신호가 중단되면 runner 는 새 LLM · 도구 호출을 시작하지 않는다. 실행기는 시한이 아닌 중단에 결과를 만들지 않고 취소 예외를 다시 던진다. 노드는 `AbortError` 를 던지고 엔진이 노드 실행을 `cancelled` 로 기록한다. `error` 포트로 가지 않는다([AI 노드 공통](CLE-NODE-AI-COMMON.md#규칙)).
 
@@ -205,7 +209,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 용어는 [용어 사전 — 실행](../CLE-GLOSSARY-EXEC.md)을 따른다.
 
 - 노드는 dry-run 실행에서도 대화를 그대로 진행한다. `variables.__dryRun` 을 턴 맥락의 `dryRun` 으로 넘기기만 한다.
-- 실행기는 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 `dryRun: 'writes'` 로 부른다. 읽기는 실제로 부르고 쓰기는 외부로 보내지 않고 모의 응답을 runner 에 돌려준다([외부 호출 기록](../CLE-SOP/CLE-SOP-TOOL-IFACE.md#외부-호출-기록)). MCP 바인딩은 읽기 계약도 모의 응답으로 대신한다([MCP 바인딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MCP.md#dry-run)). runner 는 모의 응답으로 대신한 action 을 요청 건 출력의 `outcome: 'mocked'` 로 남긴다.
+- 실행기는 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 `dryRun: 'writes'` 로 부른다. 읽기는 실제로 부르고 쓰기는 외부로 보내지 않고 모의 응답을 runner 에 돌려준다([외부 호출 기록](../CLE-SOP/CLE-SOP-TOOL-IFACE.md#외부-호출-기록)). [MCP](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MCP.md#dry-run) · [워크플로우](../CLE-SOP/CLE-SOP-TOOL-SERVICE-WF.md#dry-run) 바인딩은 읽기 계약도 모의 응답으로 대신한다. runner 는 모의 응답으로 대신한 action 을 요청 건 출력의 `outcome: 'mocked'` 로 남긴다.
 - 모의 응답으로 대신한 호출은 호출 기록과 활동 로그를 남기지 않는다.
 - LLM 은 dry-run 에서도 실제로 부른다. AI 노드와 같다. 그래서 노드는 부수효과 노드 표시(`supportsDryRun`)를 하지 않는다([재실행 — dry-run](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-판정)).
 - 재실행 창의 안내에서 SOP 노드는 부수효과 노드 수에 들지 않고 MCP 서버를 연결한 AI 에이전트 노드와 같은 줄에서 센다([재실행 화면](../CLE-EXEC/CLE-EXEC-RERUN-UI.md)). 표시가 없다는 이유로 dry-run 재실행을 거절하지 않는다.
@@ -274,7 +278,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적)는 노드 �
 
 ### 도구 실행기 코드 이름은 분류 이름을 따르고 바꾸지 않는다
 
-이름이 맡는 범위와 맞지 않아 이름 규칙을 다 따르지 못하는 코드가 셋 있지만 이름을 그대로 두고 카탈로그의 예외 표에 올린다. 근거와 기각한 대안은 [에러 분류 기준](../CLE-SOP/CLE-SOP-TOOL-OWNER-ERROR.md#도구-실행기-코드-이름은-분류-이름을-따르고-바꾸지-않는다)에 있다.
+이름 규칙을 다 따르지 못하는 코드 셋도 이름을 그대로 둔다. 근거와 기각한 대안은 [에러 분류 기준](../CLE-SOP/CLE-SOP-TOOL-OWNER-ERROR.md#도구-실행기-코드-이름은-분류-이름을-따르고-바꾸지-않는다)에 있다.
 
 ### 추적은 턴 끝 저장과 같은 트랜잭션에 넣는다
 
@@ -302,9 +306,10 @@ SOP 재개 턴은 AI 노드의 멀티턴 재개와 같이 다룬다. 엔진이 �
 
 - 재개 턴 신호를 만들 생산자를 새로 두면 엔진 전체가 바뀐다. AI 에이전트 노드의 재개 턴도 같은 상태다.
 - 사용자 실행 중지는 첫 턴에도 신호를 만들지 않는다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#신호를-만드는-쪽) 규칙 7). 생산자를 새로 둬도 이 경로는 턴 경계에서 멈춘다.
-- 대가로 실행이 끝난 뒤에도 진행 중인 턴은 끝까지 돌고 쓰기 요청이 나갈 수 있다. 길어야 LLM 호출 시한과 도구 호출 시한을 더한 만큼이다. 그 턴의 저장은 종결 가드에 막혀 반영되지 않는다.
+- 대가로 실행이 끝난 뒤에도 진행 중인 턴은 끝까지 돌고 쓰기 요청이 나갈 수 있다. 길어야 LLM 호출 시한과 도구 호출 시한을 더한 만큼이다.
 - 기각: SOP 노드만 재개 턴 신호 생산자를 두는 안. 생산자 도입은 AI 노드와 함께 따로 다룬다.
-- 재개 턴 신호의 생산자를 도입하는 작업이 신호가 중단될 때의 동작(본문 「취소 신호」 줄)을 요구사항으로 올린다. 그때 REQ-SOPNODE-023 을 고칠지 끝번호로 새 요구사항을 더할지 함께 정한다. 그때까지 REQ-SOPNODE-023 은 이 결정을 따른다.
+- 재개 턴 신호의 생산자를 도입하는 작업이 신호가 중단될 때의 동작(본문 「취소 신호」 줄)을 요구사항으로 올리고 REQ-SOPNODE-023 을 고칠지도 함께 정한다. 그때까지 REQ-SOPNODE-023 은 이 결정을 따른다.
+- 2026-12-26: 워크플로우 바인딩이 기다리는 자식 실행만 예외로 끝낸다. 신호 생산자는 두지 않고 [부른 실행의 상태를 DB 에서 읽는다](../CLE-EXEC/CLE-EXEC-AWAIT.md#부른-실행의-끝은-db-를-읽어-안다). 위 기각은 그대로다.
 
 ### 핸들러는 엔진이 넘긴 값만 받는다
 
@@ -315,5 +320,5 @@ SOP 재개 턴은 AI 노드의 멀티턴 재개와 같이 다룬다. 엔진이 �
 - 실행 컨텍스트 규약은 핸들러가 읽는 표면을 최소로 둔다. triggerData 는 표현식 resolver 만 쓰는 출처다([표현식 변수](../CLE-WF/CLE-WF-EXPR-VARS.md#sop-노드의-principal-은-엔진이-넘긴다)). 엔진이 좁은 필드만 넘기면 이 원칙의 예외가 그 필드로 그친다.
 - 고객 식별에 쓰는 값은 서버가 서명 검증 결과로 채운 것뿐이다. 고객이 보낸 요청 원문은 핸들러에 닿지 않는다.
 - 기각: 핸들러가 triggerData 에서 `identity` 를 읽는 안. 핸들러가 요청 원문 전체에 닿고 다른 노드도 같은 길을 쓰게 된다.
-- 2026-12-17: 추적용 `identity` 도 같은 길로 넘겨 예외가 두 필드가 됐고 제목과 「필드 하나」 문장을 고쳤다([표현식 변수](../CLE-WF/CLE-WF-EXPR-VARS.md#sop-노드의-identity-도-엔진이-넘긴다)).
-- 2026-12-26: `out_of_scope` 포트의 연결 여부(`outOfScopePortConnected`)도 엔진이 그래프에서 읽어 넘긴다. 고객 요청과 상관없는 값이라 위 원칙은 그대로다. 필드 분류는 [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md#필드-분류)에 있다.
+- 2026-12-17: 추적용 `identity` 도 같은 길로 넘긴다([표현식 변수](../CLE-WF/CLE-WF-EXPR-VARS.md#sop-노드의-identity-도-엔진이-넘긴다)).
+- 2026-12-26: `out_of_scope` 포트의 연결 여부(`outOfScopePortConnected`)와 재귀 깊이(`recursionDepth`)도 엔진이 넘긴다. 고객 요청과 상관없는 값이라 위 원칙은 그대로다. 필드 분류는 [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md#필드-분류)에 있다.

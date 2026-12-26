@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA"
 title: "실행 데이터와 흐름"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "212e356f3f0de150b831d5b55edc18ea52a83c32bfc09c5403953137b90a4beb"
+content_hash: "1f831c3ee572e702828c3fc00636a738375106de3abe7a4c9e11e1e1a5a54627"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-H04HYM"
 source_paths: ["spec/1-data-model.md", "spec/5-system/4-execution-engine.md", "spec/data-flow/3-execution.md"]
-mirror_sha256: "e36531310cc1b4968698d499b48a7f0687d3275c6ad923609a13c10622355c32"
-etag: "sha256-e49a20d314cf24249313fd301e704b0123a1f091e07f2ab6ed52050d8a77594e"
+mirror_sha256: "078436e9ea141f6e4d44dcaf72e41f446d5e6f0e90d53fb73e6df2fc1fe546c3"
+etag: "sha256-7bf5a572b5526d56e9ddae426d253804836be5a4611cac1a2534e5982172d0ff"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/3-execution.md`, `spec/1-data-model.md` (§2.13 Execution, §2.13.1 ExecutionNodeLog, §2.13.3 WorkflowTestDataset, §2.14 NodeExecution, Rationale "삭제 연쇄의 FK 인덱스 다섯", "Execution.execution_path → ExecutionNodeLog"), `spec/5-system/4-execution-engine.md` (§7.4 `execution_node_log` 모델) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -80,11 +80,14 @@ erDiagram
 | `failed` | `EXECUTION_TIME_LIMIT_EXCEEDED` | 노드 사이 `assertActiveTimeWithinLimit` 검사에서 세그먼트 누적 시간 한도 초과 | [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) |
 | `failed` | `WORKER_HEARTBEAT_TIMEOUT` | stalled 재배달(`maxStalledCount=1`) 소진 때 `finalizeStalledExhausted` 가 표시. 부팅 복구 스캔 재구동은 이 코드를 쓰지 않는다. | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
 | `failed` | `SERVER_INTERRUPTED` | SIGTERM 안전 종료 유예 시간 초과 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
+| `failed` | `CALLED_EXECUTION_INPUT_WAIT` | 부른 쪽이 결과를 기다리는 자식 실행에서 노드가 입력 대기를 냄. 그 노드 실행은 `skipped` | [결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md) |
+| `failed` / `cancelled` | `CALLER_LOST` | 결과를 기다리던 서버가 없어진 자식 실행. `running` 이었으면 `failed`, `pending` 이었으면 `cancelled` | [버려진 자식 실행](CLE-EXEC-AWAIT.md#버려진-자식-실행) |
+| `cancelled` | `CALLER_WAIT_TIMEOUT` / `CALLER_ENDED` | 결과를 기다리던 쪽의 시한이 지났거나 부른 실행이 사용자 취소가 아닌 이유로 끝나 끊은 자식 실행 | [기다림과 중단](CLE-EXEC-AWAIT.md#기다림과-중단) |
 | `cancelled` | `EXECUTION_QUEUE_WAIT_TIMEOUT` | 큐 대기 5분 초과. 작업을 가져갈 때 검사하거나 작업을 잃은 경우 부팅 복구 스캔이 회수한다. 취소 주체는 `timeout` 이다. | [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) |
 | `cancelled` | `RESUME_CHECKPOINT_MISSING` / `RESUME_FAILED` / `RESUME_INCOMPATIBLE_STATE` | rehydration 실패. 짝 노드 실행은 `failed` | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
 | `cancelled` | `WEBCHAT_IDLE_TIMEOUT` | 공개 웹채팅 위젯 입력 대기 회수(익명 per_execution 토큰 영구 만료 + 유예, EIA-RL-07) | [External Interaction API](../CLE-IX/CLE-EIA.md) |
 
-사용자 실행 중지로도 `cancelled` 가 된다. 큐에서 기다리던 실행이 중지되면 `runExecutionFromQueue` 가 작업을 ack 하고 버린다. 중지 규칙은 [에디터 실행과 디버깅](CLE-EXEC-RUN.md) 과 [노드 취소](CLE-EXEC-CANCEL.md) 에 있다.
+사용자 실행 중지로도 `cancelled` 가 된다. 이때는 `error.code` 가 없고 그 실행이 결과를 기다리던 자식 실행도 코드 없이 `cancelled` 가 된다. 큐에서 기다리던 실행이 중지되면 `runExecutionFromQueue` 가 작업을 ack 하고 버린다. 중지 규칙은 [에디터 실행과 디버깅](CLE-EXEC-RUN.md) 과 [노드 취소](CLE-EXEC-CANCEL.md) 에 있다.
 
 비정상 종료 회수(stalled 재배달, 부팅 복구 스캔, 안전 종료)는 입력 대기 실행을 건드리지 않는다. 입력이 도착하면 rehydration 으로 재개한다. 세 경로의 규칙은 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 가 한 곳에서 정한다.
 

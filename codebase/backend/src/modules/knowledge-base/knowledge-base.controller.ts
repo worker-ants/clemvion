@@ -450,7 +450,7 @@ export class KnowledgeBaseController {
   @ApiOperation({
     summary: 'RAG 검색 (디버그)',
     description:
-      '지정한 지식 베이스들을 대상으로 벡터 유사도 기반 검색을 수행합니다. 디버깅/테스트 용도이며 실제 워크플로우 실행에서는 노드 엔진이 직접 호출합니다.',
+      '지정한 지식 저장소에서 벡터 유사도로 검색합니다. 한 곳이라도 임베딩 호출이나 조회에 실패하면 오류로 답합니다. 임베딩하지 않았거나 벡터 길이가 맞지 않는 지식 저장소는 오류 없이 빠집니다. 디버깅용이고 워크플로우 실행에서는 쓰지 않습니다.',
   })
   @ApiOkWrappedResponse(RagSearchResultDto, {
     description: '검색 결과 (유사 청크 목록)',
@@ -458,6 +458,7 @@ export class KnowledgeBaseController {
   @ApiBadRequestResponse({ description: '입력값 검증 실패' })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: forbiddenForRole('viewer') })
+  @ApiNotFoundResponse({ description: '쓸 수 있는 임베딩 모델 설정이 없음' })
   async search(@WorkspaceId() workspaceId: string, @Body() body: RagSearchDto) {
     return this.ragSearchService.search(
       body.query,

@@ -492,6 +492,8 @@ export const WARNING_KO: Record<string, string> = {
     "표현식을 쓸 수 없는 항목이에요. 표현식은 모델 ID 두 항목에만 쓸 수 있어요.",
   "Unknown connection key. Use http, cafe24, makeshop, email, webhook or mcp.":
     "알 수 없는 연결 키예요. http, cafe24, makeshop, email, webhook, mcp 중 하나를 써 주세요.",
+  "Not a workflow label. Use 1 to 40 letters, digits, spaces, _ or -, starting and ending with a letter or digit.":
+    "워크플로우 이름표 형식이 아니에요. 글자 · 숫자 · 빈칸 · _ · - 로 40자까지 쓰고 글자나 숫자로 시작하고 끝나야 해요.",
   "Must be a UUID.": "UUID 형식이어야 해요.",
   'Parameter name "identity" is reserved. Use a different name.':
     '"identity" 는 쓸 수 없는 파라미터 이름이에요. 다른 이름을 써 주세요.',
@@ -635,6 +637,12 @@ export const ERROR_KO: Record<string, string> = {
   // 실패가 아니다. 본문 카드가 `skipped` 행 아래에 보인다. 노드 라벨은 백엔드 영문 `message` 에만 있다.
   BACKGROUND_BODY_INPUT_WAIT:
     "사용자 입력을 기다려야 하는 노드를 만나 본문을 여기서 끝냈어요. Background 본문에서는 입력을 기다릴 수 없어요.",
+  // 결과를 기다리며 부른 자식 실행의 코드 넷(CLE-EXEC-AWAIT). 실행 상세와 노드 행에 보인다.
+  CALLED_EXECUTION_INPUT_WAIT:
+    "다른 실행이 결과를 기다리는 실행에서는 사용자 입력을 받을 수 없어요. 입력을 기다리는 노드를 만나 여기서 끝냈어요.",
+  CALLER_WAIT_TIMEOUT: "이 실행을 부른 쪽의 제한 시간이 지나서 멈췄어요.",
+  CALLER_ENDED: "이 실행을 부른 실행이 먼저 끝나서 멈췄어요.",
+  CALLER_LOST: "이 실행의 결과를 기다리던 서버가 멈춰서 실행을 끝냈어요.",
   // PR1 — 통합 모델 설정(ModelConfig) 에러 코드 (spec/2-navigation/6-config.md).
   MODEL_CONFIG_INVALID:
     "모델 설정 값이 올바르지 않아요. 입력 내용을 확인해 주세요.",
@@ -694,7 +702,7 @@ export const ERROR_KO: Record<string, string> = {
   // A-1 typed-error — submit_message 길이 초과 (MessageTooLongError §7.5.2).
   EXECUTION_MESSAGE_TOO_LONG:
     "메시지가 너무 길어요. 더 짧게 작성해 주세요.",
-  // SOP 에이전트 노드의 error 포트 코드 넷 (CLE-NODE-SOP-EXEC 「에러 코드」). 넷 다 retryable: false.
+  // SOP 에이전트 노드의 error 포트 코드 다섯 (CLE-NODE-SOP-EXEC 「에러 코드」). 모두 retryable: false.
   SOP_BOOK_NOT_FOUND:
     "절차집을 찾을 수 없어요. 지워졌거나 이 워크스페이스에 없는 절차집이에요. 설정 패널에서 절차집을 다시 골라 주세요.",
   SOP_BOOK_NOT_APPROVED:
@@ -703,9 +711,12 @@ export const ERROR_KO: Record<string, string> = {
   // 규칙 5 「끼워 넣기 계약」) 이 코드는 빠진 서비스를 `details.service` · `details.cause` 로만 싣는다.
   SOP_CONNECTION_MISSING:
     "절차집이 쓰는 서비스의 연결이 없거나 쓸 수 없어요. 설정 패널의 연결 묶음에서 고른 통합을 확인해 주세요.",
+  // 이름표와 까닭은 `details` 에만 있어서 위와 같이 보간하지 않는다.
+  SOP_WORKFLOW_MISSING:
+    "절차집이 부르는 워크플로우를 고르지 않았거나 찾을 수 없어요. 설정 패널의 워크플로우 묶음에서 이름표마다 고른 워크플로우를 확인해 주세요.",
   SOP_TURN_FAILED:
     "대화 턴을 처리하다 예상하지 못한 문제가 생겼어요. 문제가 계속되면 관리자에게 문의해 주세요.",
-  // SOP 도구 실행기 코드 21개 (CLE-SOP-TOOL-OWNER 「실행기 코드」, 카탈로그 CLE-API-ERRCODES-SOP §6.27).
+  // SOP 도구 실행기 코드 23개 (CLE-SOP-TOOL-OWNER 「실행기 코드」, 카탈로그 CLE-API-ERRCODES-SOP §6.27).
   // 노드 error 포트가 아니라 처리 넘김 출력 `detail.code` 와 추적 이벤트 `tool_call` 에 실린다.
   // 백엔드가 `params` 를 보내지 않으므로 보간 없는 고정 문장이다. 분류 7개와 코드별 짧은 표기는
   // 「절차 추적」 탭 사전(`editor.sopTrace.errorClass` · `editor.sopTrace.toolCode`)에 있다.
@@ -727,6 +738,10 @@ export const ERROR_KO: Record<string, string> = {
     "승인된 절차집 버전이나 그 안의 도구 계약을 찾을 수 없어요.",
   SOP_TOOL_NO_CONNECTION:
     "이 도구가 쓰는 서비스의 연결이 없어요. 설정 패널의 연결 묶음에서 그 서비스의 통합을 골라 주세요.",
+  SOP_TOOL_NO_WORKFLOW:
+    "이 도구가 부를 워크플로우를 고르지 않았거나 찾을 수 없어요. 설정 패널의 워크플로우 묶음에서 골라 주세요.",
+  SOP_TOOL_WORKFLOW_NOT_CALLABLE:
+    "고른 워크플로우를 도구로 부를 수 없어요. 입력을 기다리는 노드가 있거나 워크플로우끼리 부르는 단계가 너무 깊지 않은지 확인해 주세요.",
   SOP_TOOL_BINDING_INVALID:
     "도구 바인딩이 올바르지 않거나 쓸 수 없는 조합이에요. 절차집의 도구 바인딩을 고친 뒤 다시 승인해 주세요.",
   SOP_TOOL_CALL_INVALID:
@@ -767,7 +782,8 @@ export const GRAPH_WARNING_KO: Record<string, string> = {
     'AI 에이전트 "{{node}}" 에 연결된 도구 정의가 {{bytes}} bytes, 도구 {{toolCount}}개로 기준({{budget}} bytes 또는 도구 {{toolCountMax}}개)을 넘어요. 프롬프트가 너무 커지면 모델이 응답하지 못할 수 있어요 — MCP 서버의 enabledTools 로 노출 도구를 줄이거나 서버를 꺼 주세요.',
   // SOP 에이전트 노드 backend-only graph warning (CLE-NODE-SOP-CONFIG 「그래프 경고」).
   // params: book-not-approved → procedureBookId, connection-missing → service,
-  // connection-permission → service · operations(문자열), member-source-mismatch · knowledge-base-missing → 없음.
+  // connection-permission → service · operations(문자열), workflow-* → workflow(이름표), workflow-params → params(문자열),
+  // member-source-mismatch · knowledge-base-missing → 없음.
   "sop_agent:book-not-approved":
     "고른 절차집이 지워졌거나 아직 승인된 버전이 없어요. 절차집을 승인하거나 다른 절차집을 골라 주세요.",
   "sop_agent:connection-missing":
@@ -776,6 +792,12 @@ export const GRAPH_WARNING_KO: Record<string, string> = {
     "{{service}} 연결에 절차집이 쓰는 operation 의 권한이 없어요: {{operations}}. 권한이 없는 operation 은 실행할 때 호출하지 않아요. 통합에 권한을 더해 다시 연결해 주세요.",
   "sop_agent:knowledge-base-missing":
     "이 노드가 찾아볼 지식 저장소를 골라 주세요. 고르지 않았거나 지워졌으면 검색 결과 없이 답해요.",
+  "sop_agent:workflow-missing":
+    "「{{workflow}}」에 연결할 워크플로우를 골라 주세요. 고르지 않았거나 지워졌으면 이 노드에서 대화를 시작할 수 없어요.",
+  "sop_agent:workflow-waits-input":
+    "「{{workflow}}」에 고른 워크플로우에 입력을 기다리는 노드가 있어서 부를 수 없어요. 그 노드를 빼 주세요.",
+  "sop_agent:workflow-params":
+    "「{{workflow}}」에 고른 워크플로우의 파라미터가 절차집과 맞지 않아요: {{params}}",
   // 공유 패키지 규칙(편집기가 그래프를 고칠 때마다 판정한다)
   "sop_agent:out-of-scope-not-connected":
     "범위 밖 포트를 다른 노드에 연결해 주세요. 연결하기 전에는 범위 밖 문의를 넘기지 않고 고객에게 계속 되물어요.",

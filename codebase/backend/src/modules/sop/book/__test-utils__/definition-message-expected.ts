@@ -85,7 +85,8 @@ const EXPECTED_BINDINGS: ReadonlyArray<ExpectedError> = [
     path: 'tools[0].binding.service',
     code: 'unlisted-value',
     params: {
-      allowed: '"cafe24", "makeshop", "http", "email", "webhook", "mcp"',
+      allowed:
+        '"cafe24", "makeshop", "http", "email", "webhook", "mcp", "workflow"',
     },
   },
   {
@@ -126,6 +127,15 @@ const EXPECTED_BINDINGS: ReadonlyArray<ExpectedError> = [
     path: 'tools[4].binding.params.to',
     code: 'too-many-items',
     params: { max: 10 },
+  },
+  {
+    path: 'tools[5].binding.operation',
+    code: 'bad-workflow-label',
+    params: { max: 40 },
+  },
+  {
+    path: 'tools[5].binding.params.order id',
+    code: 'bad-parameter-name',
   },
 ];
 

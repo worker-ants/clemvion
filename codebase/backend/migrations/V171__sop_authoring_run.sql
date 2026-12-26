@@ -1,4 +1,4 @@
--- V173: sop_authoring_run — SOP 작성 어시스턴트의 작성 실행
+-- V171: sop_authoring_run — SOP 작성 어시스턴트의 작성 실행
 --
 -- 근거: NERV CLE-SOP-AUTHOR 「데이터 모델」 · 「작성 실행」, CLE-PLAT-DATA-FK 「FK 삭제 동작」 · 「범위 참조의 DB 제약」,
 -- CLE-PLAT-DATA-INDEX 「인덱스 목록」. 구현 Task CLE-T-061X9H.

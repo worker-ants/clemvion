@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE-KB"
 title: "SOP 도구 실행기 — 지식 저장소 검색"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL-SERVICE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL", "CLE-SOP-TOOL-SERVICE"]
 area: "CLE-SOP"
-content_hash: "d20b4eb991bc9e0eaf242a3d7c8a0477f5a838f7ff0677ac03bd2f234a3e8159"
+content_hash: "c0d39e531e214a360c29cb6e85f4d8d0881e4a6e7907178eeb79a6427a8c98c8"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-676BSB"
 source_paths: []
-mirror_sha256: "f2fe599c8524b266244274796630ec001f37ef95ff7377902be9d4057e1d0779"
-etag: "sha256-5fe6b7621cbe44c1404d2f355c07d3b8cd6b959628f266335715efe91965b1c6"
+mirror_sha256: "81770a60063d3ce05cb8d69a5fbe086695f1d4ede5416267d4c948573e5b76a8"
+etag: "sha256-f06f7f75d3b1830b4c376a371a986cf63941573c327c6f6d9cc068751a31f102"
 ---
 ## 개요
 
@@ -81,7 +81,7 @@ etag: "sha256-5fe6b7621cbe44c1404d2f355c07d3b8cd6b959628f266335715efe91965b1c6"
 
 ## 실패
 
-검색 엔진은 AI 에이전트 노드에 실패를 빈 결과로 돌려준다. 실행기는 실패를 빈 결과와 갈라 받는다.
+임베딩 호출이나 DB 조회가 실패하면 검색 엔진은 빈 결과로 바꾸지 않는다. AI 에이전트 노드는 이 실패를 [`search_failed`](../CLE-KB/CLE-KB-SEARCH-TOOL.md#에러-처리) 하나로 받는다. 실행기는 검색하지 못한 사유를 아래처럼 나눠 받는다.
 
 | 상황 | 결과 |
 | --- | --- |
