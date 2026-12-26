@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT"
 title: "AI 에이전트 노드 출력과 디버그"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "cd5a6df497ba9226629b71122fb4e4a3fafc94ca15807141915ea9955998d68c"
+content_hash: "19f68e5a8f99a1d56d9768bf6a7143161a12981947abbee8c654e93608e4acdb"
 read_as: "approved_fallback"
 task: "CLE-T-T9HFR3"
 source_paths: ["spec/4-nodes/3-ai/1-ai-agent.md"]
-mirror_sha256: "a60c3387db2d535ae70143e0a1cbba6f2a5473e33c21fe02e9126acf8a4c80a6"
-etag: "sha256-2d92a9d2680f1632ba6655f63f2014ffe223042051520ab7604286eeb6baeb1d"
+mirror_sha256: "6a1debdb580e1dd183ab0120ed249f6727fc1f39b7297700ee16e0e293a0bca1"
+etag: "sha256-21fa91812dc765194bd896bc7953b6025d388af4f56f723c10fffc4ed82a209a"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/3-ai/1-ai-agent.md` (§7 출력 구조, §8 디버그 데이터) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -55,7 +55,8 @@ etag: "sha256-2d92a9d2680f1632ba6655f63f2014ffe223042051520ab7604286eeb6baeb1d"
 
 - 멀티턴 후속 턴도 `state.rawConfig` 로 같은 원본을 에코한다. 고정 범위는 한 턴 처리다. 매 턴 재개(rehydration) 때 엔진이 현재 `node.config` 에서 새로 유도해 다시 고정한다(D3 fresh-per-turn). park 중 워크플로우를 고치면 다음 턴부터 반영된다([실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md)).
 - 후속 노드의 `$node["X"].config.{mode, model, systemPrompt, userPrompt, maxTurns, maxToolCalls, knowledgeBases, conditions, responseFormat, includeSystemContext?, systemContextSections?, memoryStrategy?, memoryTokenBudget?, memoryKey?, memoryTopK?, memoryThreshold?, memoryTtlDays?, embeddingModelConfigId?, summaryModelConfigId?, extractionModelConfigId?, carryOverMessage?}` 는 노드 수명 내내 원본 값을 본다.
-- `includeSystemContext`·`systemContextSections`·`carryOverMessage` 와 메모리 필드(`memoryStrategy`·`memoryTokenBudget`·`memoryKey`·`memoryTopK`·`memoryThreshold`·`memoryTtlDays`·`embeddingModelConfigId`·`summaryModelConfigId`·`extractionModelConfigId`)는 기본값이나 미설정과 같으면 에코에서 뺀다. 사용자가 명시적으로 바꾼 경우에만 나온다([AI 노드 공통](CLE-NODE-AI-COMMON.md) 과 같은 패턴).
+- `includeSystemContext`·`systemContextSections` 와 메모리 필드(`memoryStrategy`·`memoryTokenBudget`·`memoryKey`·`memoryTopK`·`memoryThreshold`·`memoryTtlDays`·`embeddingModelConfigId`·`summaryModelConfigId`·`extractionModelConfigId`)는 기본값이나 미설정과 같으면 에코에서 뺀다. 사용자가 명시적으로 바꾼 경우에만 나온다([AI 노드 공통](CLE-NODE-AI-COMMON.md) 과 같은 패턴).
+- `carryOverMessage` 는 멀티턴 출력에 원본 값 그대로 늘 싣는다. 끄면 `false` 다. 설정하지 않으면 값이 `undefined` 라 저장된 출력에는 보이지 않고 꺼진 것과 같다([명시 나열](../CLE-NODE/CLE-NODE-OUTPUT-ECHO.md#명시-나열) 규칙 4).
 - 멀티턴 종결·조건 출력의 `config.model` 도 `rawConfig.model` 이 템플릿이면 그대로 에코한다. 평가한 모델 ID 는 `meta.model` 에서 읽는다.
 - 자격 증명(`llmConfigId` 가 가리키는 provider secret 등)은 에코를 조립할 때 애초에 넣지 않는다. 위 필드 목록이 곧 허용 목록이고 `llmConfigId` 는 거기 없다(`assembleSingleTurnConfigEcho`·`buildMultiTurnConfigEcho` 양쪽 실측 0건). 마스킹과는 무관하다.
 

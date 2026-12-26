@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-CARRY"
 title: "AI 에이전트 노드 — 고객 메시지 이어받기"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "ce2cc516d67d1db4f4ec8dee3cb389178f0759cf7c42c032822cb333dd058fb3"
+content_hash: "8ddb944a6bdb71cbe3a051b78e1fe5955c3cd47369dd74a2440732b036a702cf"
 read_as: "approved_fallback"
 task: "CLE-T-T9HFR3"
 source_paths: []
-mirror_sha256: "0d7ceb64f9e1fcdd3af2e631d989b04eced388ddf4cfad399bb1cd42feaf64f2"
-etag: "sha256-ee39460409f00b2c401940ae054f16c0ba24cf068fd54242f46d4291274ef834"
+mirror_sha256: "a14bde3d508c63faf522fdaab309b55af5ed6d54b785a18fe32f7d183fc056e8"
+etag: "sha256-92dffe462adde3de7899cd27106acfe3df8ec8f4100b1781d8abef544f6f2290"
 ---
 ## 개요
 
@@ -28,7 +28,7 @@ etag: "sha256-ee39460409f00b2c401940ae054f16c0ba24cf068fd54242f46d4291274ef834"
 
 | 상태 | 처음 들어왔을 때 |
 | --- | --- |
-| 끔, 값이 없음 | LLM 을 부르지 않고 고객의 다음 메시지를 기다린다. 상태와 출력에 이어받기 필드가 없다 |
+| 끔, 값이 없음 | LLM 을 부르지 않고 고객의 다음 메시지를 기다린다. 재개 상태와 `output.result` 에 이어받기 필드가 없다 |
 | 켬, 이어받을 메시지가 없음 | 끈 노드와 같이 기다린다 |
 | 켬, 이어받을 메시지가 있음 | 기다리지 않고 그 메시지로 첫 턴을 돌린다 |
 
@@ -105,7 +105,7 @@ dry-run 재실행에서도 보통 턴과 같다. 첫 진입이 재개 상태에 
 | 값 | 설명 |
 | --- | --- |
 | `output.result.carriedMessage?` | 이 실행에서 이 노드가 마지막으로 이어받은 고객 메시지. `{ seq, text }` 이고 뜻은 [다시 들어온 노드](CLE-NODE-SOP-CARRY.md#다시-들어온-노드)와 같다. 포트로 끝나는 출력에만 있다 |
-| `config.carryOverMessage?` | 설정 에코. 꺼져 있으면 싣지 않는다 |
+| `config.carryOverMessage?` | 설정 에코. 멀티턴 출력에 작성자가 저장한 원본 값을 싣는다. 설정하지 않으면 꺼진 것과 같다 |
 | 재개 상태의 `carriedOver?` | 이어받은 메시지로 첫 턴을 돌리는 중이면 true. 그 턴이 끝나면 뺀다 |
 | 재개 상태의 `carriedMessage?` | 대화가 끝날 때 출력에 남길 값 |
 

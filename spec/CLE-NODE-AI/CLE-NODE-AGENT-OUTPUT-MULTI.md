@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-MULTI"
 title: "AI 에이전트 노드 출력 — 멀티턴"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "383c9ed630a4c7d863c67df0f3975534d088f229bfb212e87acc3d38eeca5e54"
+content_hash: "0364869712742c8fa673ec6174c3c3322c6b8755669536e100e930d38f838d17"
 read_as: "approved_fallback"
 task: "CLE-T-T9HFR3"
 source_paths: []
-mirror_sha256: "38d1cfe73dfe98596f11834f32f57cc7b2e60daeb1cbd9f2f224b26237a4e66c"
-etag: "sha256-43c8a1f01a84e62e8b2de73456fac45101be57d8d3657ba962534bc27fc320d2"
+mirror_sha256: "3822c6f0ebea75954252e9b4d0ab4124c3c0d234c2ac69ae239f6949b308c29b"
+etag: "sha256-5b834ec42d3e6a981ee5a4a2be86bbe3092e2804719f826ce2e980c0fa7d4b3c"
 ---
 ## 개요
 
@@ -120,7 +120,7 @@ etag: "sha256-43c8a1f01a84e62e8b2de73456fac45101be57d8d3657ba962534bc27fc320d2"
 
 스냅샷은 엔진이 직전 대기 스냅샷(노드 출력 캐시, 없으면 노드 실행 행의 `outputData`)을 이어 만든다. 핸들러는 만들지 않는다. 취소된 실행이면 내지 않는다.
 
-**라이브 조기 노출(`execution.user_message`)**: 채팅 메시지 턴이면 엔진은 같은 수신 시점(다음 턴 LLM 호출 전)에 WS 이벤트 `execution.user_message` 를 한 번 보내 사용자 발화를 라이브 대화 화면에 바로 보여 준다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)).
+**라이브 조기 노출(`execution.user_message`)**: 채팅 메시지 턴이면 엔진은 같은 수신 시점(다음 턴 LLM 호출 전)에 WS 이벤트 `execution.user_message` 를 한 번 보내 사용자 발화를 라이브 대화 화면에 바로 보여 준다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 이어받은 첫 턴에는 보내지 않는다([고객 메시지 이어받기](CLE-NODE-AGENT-CARRY.md)).
 
 - 이 이벤트의 `nodeExecutionId` 는 그 시점에 `waiting_for_input` 이던 NodeExecution 행의 PK 다. 엔진의 `execution_id + node_id + status='waiting_for_input'` 단일 매칭과 같은 행이다.
 - `receivedAt` 은 같은 턴 재개 스냅샷의 `output.interaction.receivedAt` 과 같은 값이다. 엔진이 한 번 만들어 두 곳에 쓴다. 중복 제거·재조정은 이 값의 일치에 기대지 않는다.
