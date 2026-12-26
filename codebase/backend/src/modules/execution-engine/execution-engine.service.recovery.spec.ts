@@ -1016,6 +1016,25 @@ describe('ExecutionEngineService', () => {
       expect(exec.resumeCallStack).toBeNull();
     });
 
+    it.each([ExecutionStatus.FAILED, ExecutionStatus.CANCELLED])(
+      '앞 대기의 resume_call_stack 이 남은 실행을 %s 로 마감해도 비운다',
+      async (status) => {
+        updateStatusSpy.mockRestore();
+        const exec = mkExec();
+        exec.resumeCallStack = {
+          version: 1,
+          frames: [
+            { workflowId: 'sub-wf', invokerNodeId: 'n1', recursionDepth: 1 },
+          ],
+        } as Execution['resumeCallStack'];
+
+        await service.updateExecutionStatus(exec, status);
+
+        expect(exec.status).toBe(status);
+        expect(exec.resumeCallStack).toBeNull();
+      },
+    );
+
     it('재구동 중 downstream 이 fresh park 하면 COMPLETED 마감 없이 반환', async () => {
       loopSpy.mockResolvedValue({ parked: true });
       await (

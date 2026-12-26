@@ -665,6 +665,23 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
       expect(executionEvents()).not.toContain('execution.failed');
     });
 
+    // 이 실패는 에러 포트로 흡수돼 `applyRetryLastTurn` 의 catch 까지 오지 않는다.
+    it('턴이 새 행을 마감하지 못하고 던졌으면 새 행을 failed 로 닫고 에러 포트로 이어 간다', async () => {
+      armGraphs(subGraph(), topGraph(SUB_WF, { errorEdge: true }));
+      const { spawned } = seedOneLevel();
+      registerAgent(endedTurn);
+      jest
+        .spyOn(h.aiTurnOrchestrator, 'processAiResumeTurn')
+        .mockRejectedValue(new Error('row not closed'));
+
+      await retry();
+
+      expect(ran).toEqual(['top-err']);
+      expect(spawned.status).toBe(NodeExecutionStatus.FAILED);
+      expect(runningRows()).toEqual([]);
+      expect(h.dbExecutionStatus).toBe(ExecutionStatus.COMPLETED);
+    });
+
     it('연결선이 없으면 새 호출 노드 행을 모두 failed 로 닫고 실행을 실패로 끝낸다', async () => {
       armGraphs(subGraph(), midGraph(), topGraph(MID_WF));
       const { spawned } = seedTwoLevels();
@@ -716,7 +733,7 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
     });
   });
 
-  // 근거: REQ-SUBWF-032. 처음 돌 때와 대기 뒤 재개는 `driveCalledFrames` · `executeInline` 이 깊이를 먼저 올린다.
+  // 근거: REQ-SUBWF-032. 처음 돌 때와 대기 뒤 재개는 `executeInline` · `driveCalledFrames` 가 깊이를 먼저 올린다.
   describe('바깥 실행에 검증된 고객이 있다', () => {
     const IDENTITY = {
       userId: 'member-1',
@@ -962,6 +979,10 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
 
     expect(ran).toEqual(['bg-after']);
     expect(newRowsOf('bg').map((r) => r.id)).toEqual(['ne-bg']);
+    // 이어서 돈 노드도 같은 Background 행 아래에 놓인다.
+    expect(newRowsOf('bg-after')).toEqual([
+      expect.objectContaining({ parentNodeExecutionId: 'ne-bg' }),
+    ]);
     expect(h.dbExecutionStatus).toBe(ExecutionStatus.COMPLETED);
   });
 });
