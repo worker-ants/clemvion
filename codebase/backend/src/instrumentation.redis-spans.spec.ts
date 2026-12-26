@@ -5,23 +5,20 @@
  * `instrumentation.ts` 가 만든 계측을 그대로 가져와 실제 ioredis · BullMQ 에 붙이고, 스팬은
  * 메모리에 모은다. Redis 는 RESP 요청에 정해진 답만 주는 로컬 TCP 서버로 대신한다. 스팬에 남는
  * 값은 클라이언트가 보내는 명령에서 정해지므로 서버가 명령을 실제로 실행할 필요가 없다.
- *
- * jest 는 Node 의 `require` 를 거치지 않아서 계측의 require 훅이 걸리지 않는다. 그래서 계측이
- * 등록한 patch 함수를 직접 부른다.
  */
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import { trace } from '@opentelemetry/api';
-import type { NodeSDKConfiguration } from '@opentelemetry/sdk-node';
 import { Queue } from 'bullmq';
 import Redis from 'ioredis';
+import {
+  dumpSpans,
+  loadConfiguredOtel,
+  moduleDefinitionsOf,
+  startOtel,
+  type FinishedSpan,
+  type Instrumentation,
+} from './__test-utils__/otel-spans';
 import { serializeRedisCommand } from './instrumentation';
-
-type Instrumentations = NodeSDKConfiguration['instrumentations'];
-type Instrumentation = Exclude<Instrumentations[number], unknown[]>;
-type SpanProcessor = NonNullable<
-  NodeSDKConfiguration['spanProcessors']
->[number];
-type FinishedSpan = Parameters<SpanProcessor['onEnd']>[0];
 
 /** 스팬 어디에도 나오면 안 되는 표시. 명령의 키 · 인자 · 스크립트에 섞어 보낸다. */
 const SECRET = 'SECRET-VALUE';
@@ -93,88 +90,23 @@ function startFakeRedis(received: string[][]): Promise<Server> {
   );
 }
 
-/**
- * `OTEL_ENABLED=true` 로 `instrumentation.ts` 를 읽어 NodeSDK 에 넘긴 계측을 돌려준다. NodeSDK 와
- * Prometheus 서버만 가짜이고 계측은 실제 패키지다.
- */
-function loadConfiguredInstrumentations(): Instrumentation[] {
-  const captured: Instrumentations[] = [];
-  const originalEnv = process.env;
-  process.env = {
-    ...originalEnv,
-    OTEL_ENABLED: 'true',
-    // 나머지 계측은 만들지 않는다. undici 처럼 프로세스 전역 채널을 구독하는 계측이 있어서
-    // 같은 jest worker 의 다른 테스트에 남을 수 있다.
-    OTEL_NODE_ENABLED_INSTRUMENTATIONS: 'ioredis,redis',
-  };
-  const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-  const once = jest.spyOn(process, 'once').mockReturnValue(process);
-  jest.doMock('@opentelemetry/sdk-node', () => ({
-    NodeSDK: class {
-      constructor(config: Partial<NodeSDKConfiguration>) {
-        captured.push(config.instrumentations ?? []);
-      }
-      start() {}
-    },
-  }));
-  jest.doMock('@opentelemetry/exporter-prometheus', () => ({
-    PrometheusExporter: class {},
-  }));
-  try {
-    jest.isolateModules(() => {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      require('./instrumentation');
-    });
-  } finally {
-    jest.dontMock('@opentelemetry/sdk-node');
-    jest.dontMock('@opentelemetry/exporter-prometheus');
-    process.env = originalEnv;
-    once.mockRestore();
-    log.mockRestore();
-  }
-  expect(captured).toHaveLength(1);
-  return captured[0].flat() as Instrumentation[];
-}
-
 describe('Redis 스팬에 남는 값 (OTEL_ENABLED=true)', () => {
-  const spans: FinishedSpan[] = [];
+  let spans: FinishedSpan[] = [];
   const received: string[][] = [];
   let instrumentations: Instrumentation[];
-  let sdk: { start(): void; shutdown(): Promise<void> };
+  let sdk: { shutdown(): Promise<void> };
   let unpatch: () => void;
   let server: Server;
   let redis: Redis;
   let queue: Queue;
 
   beforeAll(async () => {
-    instrumentations = loadConfiguredInstrumentations();
-    const collector: SpanProcessor = {
-      onStart: () => undefined,
-      onEnd: (span) => void spans.push(span),
-      forceFlush: () => Promise.resolve(),
-      shutdown: () => Promise.resolve(),
-    };
-    const { NodeSDK } = jest.requireActual<
-      typeof import('@opentelemetry/sdk-node')
-    >('@opentelemetry/sdk-node');
-    sdk = new NodeSDK({
-      autoDetectResources: false,
-      spanProcessors: [collector],
-      metricReaders: [],
-      logRecordProcessors: [],
-      instrumentations,
-    });
-    sdk.start();
+    const otel = loadConfiguredOtel('ioredis,redis');
+    instrumentations = otel.instrumentations;
+    spans = otel.exported;
+    sdk = startOtel(otel);
 
-    const ioredis = instrumentations.find(
-      (item) => item.instrumentationName === IOREDIS,
-    ) as unknown as {
-      getModuleDefinitions(): {
-        patch(moduleExports: unknown, version?: string): unknown;
-        unpatch(moduleExports: unknown): void;
-      }[];
-    };
-    const [definition] = ioredis.getModuleDefinitions();
+    const [definition] = moduleDefinitionsOf(instrumentations, IOREDIS);
     definition.patch(Redis);
     unpatch = () => definition.unpatch(Redis);
 
@@ -212,17 +144,6 @@ describe('Redis 스팬에 남는 값 (OTEL_ENABLED=true)', () => {
   const queryTexts = (list: FinishedSpan[]) =>
     list.map((span) => span.attributes['db.query.text']);
 
-  /** 속성 · 상태 · 이벤트를 모두 이어 붙인 글. 어느 자리에 남아도 잡는다. */
-  const dump = (list: FinishedSpan[]) =>
-    JSON.stringify(
-      list.map(({ name, attributes, status, events }) => ({
-        name,
-        attributes,
-        status,
-        events,
-      })),
-    );
-
   /**
    * 비밀값을 실어 서버까지 간 명령 수. 0 이면 스팬에 비밀값이 없는 것이 당연하므로 테스트마다 확인한다.
    *
@@ -243,7 +164,7 @@ describe('Redis 스팬에 남는 값 (OTEL_ENABLED=true)', () => {
 
     expect(sentWithSecret()).toBe(1);
     expect(queryTexts(list)).toEqual(['evalsha bull:execution-run']);
-    expect(dump(list)).not.toContain(SECRET);
+    expect(dumpSpans(list)).not.toContain(SECRET);
   });
 
   it('BullMQ 가 여러 작업을 한꺼번에 넣을 때도 명령마다 큐 이름만 남긴다', async () => {
@@ -258,7 +179,7 @@ describe('Redis 스팬에 남는 값 (OTEL_ENABLED=true)', () => {
     expect(
       queryTexts(list).filter((text) => String(text).startsWith('evalsha')),
     ).toEqual(['evalsha bull:execution-run', 'evalsha bull:execution-run']);
-    expect(dump(list)).not.toContain(SECRET);
+    expect(dumpSpans(list)).not.toContain(SECRET);
   });
 
   it('직접 부른 EVAL · EVALSHA 스팬에 스크립트 본문 · 키 · 인자를 남기지 않는다', async () => {
@@ -269,7 +190,7 @@ describe('Redis 스팬에 남는 값 (OTEL_ENABLED=true)', () => {
 
     expect(sentWithSecret()).toBe(2);
     expect(queryTexts(list)).toEqual(['eval', 'evalsha']);
-    expect(dump(list)).not.toContain(SECRET);
+    expect(dumpSpans(list)).not.toContain(SECRET);
   });
 
   it('일반 명령 스팬에 키와 값을 남기지 않는다', async () => {
@@ -282,7 +203,7 @@ describe('Redis 스팬에 남는 값 (OTEL_ENABLED=true)', () => {
 
     expect(sentWithSecret()).toBe(4);
     expect(queryTexts(list)).toEqual(['set', 'get', 'hset', 'publish']);
-    expect(dump(list)).not.toContain(SECRET);
+    expect(dumpSpans(list)).not.toContain(SECRET);
   });
 
   it('명령이 WRONGTYPE 에러로 끝난 스팬에도 인자를 남기지 않는다', async () => {
@@ -293,7 +214,7 @@ describe('Redis 스팬에 남는 값 (OTEL_ENABLED=true)', () => {
     expect(sentWithSecret()).toBe(1);
     expect(list).toHaveLength(1);
     expect(list[0].status.message).toContain('WRONGTYPE');
-    expect(dump(list)).not.toContain(SECRET);
+    expect(dumpSpans(list)).not.toContain(SECRET);
   });
 
   it('node-redis 계측에도 같은 직렬화를 준다', () => {
