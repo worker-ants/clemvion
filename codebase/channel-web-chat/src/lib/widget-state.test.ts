@@ -308,9 +308,9 @@ describe("widgetReducer", () => {
 });
 
 // WAITING 의 threadMessages 병합(mergeMessages) — 새로고침 복원 시 getStatus/SSE 가 실어오는 durable
-// conversationThread snapshot 과 로컬 라이브 메시지를 합치는 분기. mergeMessages 는 비공개라 유일한 공개
-// 진입점인 WAITING 액션을 통해 두 분기(snapshot 채택 / local 보존)를 전수 고정한다.
-// SoT: widget-state.ts mergeMessages, spec/7-channel-web-chat/1-widget-app §2·§3.
+// conversationThread snapshot 과 로컬 라이브 메시지를 합치는 분기. 여기서는 WAITING 액션을 거쳐 두 분기
+// (snapshot 채택 / local 보존)를 전수 고정한다. 표시물이 섞인 경우는 `message-order.test.ts` 가 직접 본다.
+// SoT: message-order.ts mergeMessages, CLE-WEBCHAT-WIDGET-STATE 「대화를 합치는 규칙」.
 describe("widgetReducer — WAITING threadMessages 병합(mergeMessages, 복원 시드)", () => {
   const user = (text: string): DisplayMessage => ({ role: "user", text, source: "ai_user" });
   const bot = (text: string): DisplayMessage => ({ role: "assistant", text, source: "ai_assistant" });
@@ -638,6 +638,10 @@ describe("widgetReducer — 지난 이벤트", () => {
     const s = widgetReducer(current, waiting("next", [user("q1", 10), bot("a1", 20), user("q2", 15)], 16));
     expect(s.pending?.nodeId).toBe("next");
   });
+  it("스레드 위치가 같으면 시각이 앞서도 새 대기로 받는다(스레드가 늘지 않은 다음 노드)", () => {
+    const s = widgetReducer(current, waiting("next", [user("q1", 10), bot("a1", 20)], 16));
+    expect(s.pending?.nodeId).toBe("next");
+  });
   it("스레드만 짧으면 새 대기로 받는다(순번을 새로 매긴 스레드)", () => {
     expect(widgetReducer(current, waiting("next", [], 30)).pending?.nodeId).toBe("next");
   });
@@ -651,6 +655,11 @@ describe("widgetReducer — 지난 이벤트", () => {
   it("다시 복원하면 앞에서 받은 스레드 위치를 잊는다", () => {
     const restored = widgetReducer(current, { type: "RESTORED", executionId: "e2" });
     expect(widgetReducer(restored, waiting("next", [], 5)).pending?.nodeId).toBe("next");
+  });
+
+  it("새로 시작한 실행은 앞에서 받은 스레드 위치를 잊는다", () => {
+    const booted = widgetReducer(current, { type: "BOOTED", executionId: "e2" });
+    expect(widgetReducer(booted, waiting("next", [], 5)).pending?.nodeId).toBe("next");
   });
 
   it("INPUT_TAKEN 은 기다리는 중에만, 지난 이벤트가 아닐 때만 입력을 닫는다", () => {
