@@ -164,7 +164,8 @@ describe('SopAuthoringSourceReader', () => {
     await expect(reader.read({ text: '😀😀😀' })).resolves.toMatchObject({
       chars: 3,
     });
-    expect(await rejection({ text: '환불 7일' })).toMatchObject({
+    // 상한보다 한 글자 많다.
+    expect(await rejection({ text: '환불 7' })).toMatchObject({
       status: 422,
       body: {
         code: 'SOP_AUTHORING_SOURCE_TOO_LONG',
