@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS-SURFACE"
 title: "응답 자격 증명 마스킹 — 실행 표면"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-EGRESS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-EGRESS"]
 area: "CLE-API"
-content_hash: "8e65d0f4b78004d3236c491af19fa364682fe6ec9cdadfd1dbb878ef18df86a1"
-read_as: "approved_fallback"
-task: "CLE-T-SQXE4V"
+content_hash: "625c35b0e6659d693787616acfd82541359e586c89074870f803bac273a9f270"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "fef622b33697d33c836e77a2332f85308f5f349f7e85921c7da7ec2522d11c0f"
-etag: "sha256-ce3187758e128c7fcd244228c842618b594e6b1fc2d10ae2d5df872d31a086d0"
+mirror_sha256: "5f5b9fdba587c04a391b0333e8ab7637fc2af9ee906b1a6a2ee52de3cc15ca69"
+etag: "sha256-fa487522211c2baf335dc0047b3cc1d0efe53eee655ecb74c358020bc0cea9bc"
 ---
 ## 개요
 
@@ -206,8 +206,8 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 - **fanout 이 없다.** `execution.sop_trace` 는 SSE · EIA 알림 웹훅으로 나가지 않는다([WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md#7-외부-표면-매핑-external-interaction-api)). 그래서 `stripExternalOnlyFields` 와 §3.8 허용 목록은 걸지 않는다(§3.11 과 같다).
 - **규칙 7 과의 관계**: 추적 이벤트에는 LLM 요청 · 응답 본문이 없다. 본문은 노드 출력 `meta.turnDebug[].llmCalls` 에 남고 규칙 7 과 §5 를 그대로 따른다. 추적의 값 마스킹은 `llmCalls` 를 건드리지 않는다. 그래서 같은 턴의 고객 메시지가 추적에서는 가려지고 에디터의 `llmCalls` 프롬프트에서는 원문으로 보일 수 있다.
 - **DB `sop_trace_event` 에는 가린 값이 남는다.** 추적 이벤트 `data` 는 저장 전에 `sanitizeSopTraceData` 가 `deepRedactSecrets` 로 가린다. 그래서 이 표면은 §1.1 egress-only 의 예외다([Rationale](#절차-추적은-저장-전에도-가린다)). `sop_scenario_result.turns` 도 같은 함수로 가린 뒤 저장한다.
-- **시나리오 정의는 가리지 않는다.** 편집자가 적은 고객 메시지와 도구 값은 절차집 초안과 같은 설정이라 적은 그대로 돌려준다.
-- **네 관문은 이미 가린 값을 다시 가린다.** 값 패턴으로 가린 마커는 그대로 남는다. 키 이름으로 가린 값(`***`)은 세 조회 응답에서는 그대로이고 WebSocket 발행에서는 `sanitizePayloadForWs` 가 `[REDACTED]` 로 바꾼다.
+- **시나리오 정의와 작성 실행의 제안은 가리지 않는다.** 시나리오 정의는 편집자가 적은 설정이고 [제안](../CLE-SOP/CLE-SOP-AUTHOR.md#제안의-글은-가리지-않는다)은 편집자 이상만 읽는 절차집 초안의 재료다.
+- **네 관문은 이미 가린 값을 다시 가린다.** 값 패턴 마커는 그대로다. 키 이름으로 가린 값(`***`)은 세 조회 응답에서는 그대로이고 WebSocket 발행에서는 `sanitizePayloadForWs` 가 `[REDACTED]` 로 바꾼다.
 
 ## Rationale
 

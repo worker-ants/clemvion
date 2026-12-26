@@ -31,13 +31,13 @@ If you delete or change the embedding config an approved version uses, conversat
 
 ## Detail screen
 
-Select a procedure book in the list to open its detail screen. The header shows the name, the latest approved version, and the status, with **Save**, **Check**, **Approve**, **Import**, **Export**, and **Delete** buttons. Except for Export, these need editor access or higher.
+Select a procedure book in the list to open its detail screen. The header shows the name, the latest approved version, and the status, with **Save**, **Check**, **Approve**, **Import**, **Draft from a document**, **Export**, and **Delete** buttons. Except for Export, these need editor access or higher.
 
 <ImplAnchor
   kind="ui-entry"
   file="codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx"
   symbol="ProcedureBookDetailPage"
-  describes="Procedure book detail screen — tabs, save, check, approve, import, export, delete"
+  describes="Procedure book detail screen — tabs, save, check, approve, import, draft from a document, export, delete"
 />
 
 <FieldTable rows={[
@@ -389,6 +389,59 @@ The graph has no undo of its own. Before saving, use the **Discard changes** flo
 
 Viewers see the graph read-only, with no connect, delete, or add buttons. When you open an old version in **Version history**, that version's definition also shows as a read-only graph.
 
+## Draft from a document
+
+Add a document such as a return policy to get suggested procedures, concepts, and guides. Only the items you select are added to the draft you're editing, and you save and approve it yourself. This needs editor access or higher.
+
+<ImplAnchor
+  kind="ui-entry"
+  file="codebase/frontend/src/components/procedure-book/authoring-panel.tsx"
+  symbol="AuthoringPanel"
+  describes="Draft from a document panel — text or file input, progress and cancel, suggestion selection, add to the draft"
+/>
+
+<Steps>
+<Step>Select **Draft from a document** in the header of the detail screen. A side panel opens.</Step>
+<Step>Choose **Paste text** or **Upload a file** and add the document. You can upload one md, txt, or pdf file. Also pick the **Model**.</Step>
+<Step>Select **Create suggestions**.</Step>
+<Step>Watch the progress. It continues even if you close the panel, and **Cancel** stops it.</Step>
+<Step>Select the items to add. Selecting a procedure also selects its linked concepts and guides. You can clear any you don't need.</Step>
+<Step>Select **Check N before adding** to see the new errors and warnings that adding would cause. You can still add the items if there are errors.</Step>
+<Step>Select **Add N to the draft**.</Step>
+<Step>Select **Save** on the detail screen. The added items are kept only after you save.</Step>
+</Steps>
+
+These are the limits.
+
+- Text can be up to 30,000 characters, a file up to 5 MB, and a PDF up to 50 pages. The operator can change the character limit in the server settings.
+- md and txt files must be saved as UTF-8. PDFs that contain only scanned images can't be read.
+- A procedure book creates suggestions for one request at a time.
+- You can reopen the latest 5 finished results under **Past authoring runs**.
+
+### Review the suggestions
+
+Each item shows its **Evidence**, sentences copied from the document as they are, with their place (section title or page). For guides, select **Evidence** to expand it. The items below show a reason and can't be selected.
+
+| Can't be selected when | Meaning |
+| --- | --- |
+| No evidence found | The evidence wasn't found in the document. |
+| Numbers not in the evidence | The item has numbers that the evidence doesn't have. The numbers are listed. |
+| Not filled in | The model couldn't fill in this item. |
+| Wrong format | The item doesn't match the procedure book format. |
+
+If some parts couldn't be read, or some items were left out because there were too many, a notice appears above the list.
+
+### What you fill in yourself
+
+- Tool contracts aren't created. When no contract matches, **Needed tools** shows only the name and purpose. Create the contract yourself on the **Tools** tab.
+- Existing items aren't changed or deleted. Only new items are added.
+- In procedures, the condition, message when unavailable, escalation to confirm or approve, terminal condition, next procedures, extends, procedure on business failure, and outcome check are left blank. If the policy covers them, fill them in on the **Procedures** tab after adding.
+- A procedure that uses a write tool comes in with automation set to `approve`. In that state, even if the customer confirms, the action isn't run and the case is handed off. To run it right away, lower it to `confirm` after adding.
+
+<Callout type="warn">The document is sent to the model provider, and model usage costs apply. The original document isn't stored, and only the quoted sentences stay in the suggestions. Don't add documents that contain customer information or secrets. Unsaved changes aren't read. Suggestions are based on the tool contracts and concepts in the saved draft.</Callout>
+
+If suggestions can't be created, the reason is shown. Add the text or file again to make a new request.
+
 ## Import and export
 
 <Steps>
@@ -512,7 +565,7 @@ Review approved versions in the **Version history** tab.
 
 The **Used by** tab lists workflows that have an SOP Agent node using this procedure book. Select one to open that workflow's editor.
 
-You cannot delete a procedure book that a workflow uses. Trying to do so points you to the **Used by** tab. Deleting removes all approved versions, along with the procedure book's scenarios and their results, and any [alert rules](/docs/07-workspace-and-team/notification-settings#create-alert-rules) that watch only this procedure book. This cannot be undone.
+You cannot delete a procedure book that a workflow uses. Trying to do so points you to the **Used by** tab. Deleting removes all approved versions, along with the procedure book's scenarios and their results, the suggestions made from documents, and any [alert rules](/docs/07-workspace-and-team/notification-settings#create-alert-rules) that watch only this procedure book. This cannot be undone.
 
 ## Inbox
 

@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-INDEX"
 title: "데이터 모델 개요 — 인덱스 전략"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "077793353ee8de0fbdd79d0fca4428ab6dc05c308f1eaf82df56762f5f8aedf7"
-read_as: "approved_fallback"
-task: "CLE-T-SQXE4V"
+content_hash: "4130bba01127367534d4a23c70af34417c35b9238f9e7c6ccc89ac90f55af3bd"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "865feb24105d529b817b896ef2c9ec30b68d39c16c87cb5b6a1e840b381f0e10"
-etag: "sha256-63babf26af650886e076ac10ea31fe4b461b5dac4df4413a6084fa0788824f8f"
+mirror_sha256: "775d6ebf8541ebabe11a1185b828591ffd873e4f3c2506f54a1da76073a021d8"
+etag: "sha256-14f302ad847a037d1cf3e75b7689aa384daa3fc3af9ea8988f23ea0cd88a4b7f"
 ---
 ## 개요
 
@@ -63,9 +63,9 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | --- | --- | --- |
 | Workflow | `(workspace_id, is_active)` | 워크스페이스별 활성 워크플로우 조회 |
 | Workflow | `(workspace_id, name)` | 이름 검색 |
-| Workflow | `(folder_id)` WHERE `folder_id IS NOT NULL` | FK `ON DELETE SET NULL`. 폴더 삭제에서 지워지는 하위 폴더마다 찾는다. 폴더 밖 워크플로우(NULL)는 뺀다. CONCURRENTLY, V123 |
+| Workflow | `(folder_id)` WHERE `folder_id IS NOT NULL` | FK `ON DELETE SET NULL`. 폴더 삭제에서 지워지는 하위 폴더마다 찾는다. CONCURRENTLY, V123 |
 | Folder | `(workspace_id, parent_id)` | 워크스페이스별 폴더 조회 |
-| Folder | `(parent_id)` WHERE `parent_id IS NOT NULL` | FK `ON DELETE CASCADE`. 폴더 삭제의 하위 폴더마다 찾는다. `(workspace_id, parent_id)` 는 선두가 달라 인덱스 전체를 훑었다. 루트 폴더(NULL)는 뺀다. CONCURRENTLY, V124 |
+| Folder | `(parent_id)` WHERE `parent_id IS NOT NULL` | FK `ON DELETE CASCADE`. 폴더 삭제의 하위 폴더마다 찾는다. `(workspace_id, parent_id)` 는 선두가 달라 인덱스 전체를 훑었다. CONCURRENTLY, V124 |
 | Node | `(workflow_id)` | 워크플로우별 노드 조회 |
 | Node | `(container_id)` | 컨테이너별 자식 노드 조회 |
 | Node | `(tool_owner_id)` | AI 에이전트별 도구 영역 노드 조회. 도구 영역(Tool Area)은 제거된 기능이다([워크플로우 데이터와 저장 흐름](../CLE-WF/CLE-WF-DATA.md)) |
@@ -85,7 +85,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | Execution | `(status)` | 상태별 실행 조회 |
 | Execution | `(re_run_of)` | 재실행의 직계 부모 조회(체인 배지의 부모 표시) |
 | Execution | `(chain_id, started_at)` | 재실행 체인 전체 조회(`GET /api/executions/:id/chain`, [재실행](../CLE-EXEC/CLE-EXEC-RERUN.md)) |
-| Execution | `(trigger_id, started_at DESC)` WHERE `trigger_id IS NOT NULL` | 인증 설정 사용 내역(`GET /api/auth-configs/:id/usage`, [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md))의 `trigger_id IN (...)` + `started_at` 집계(totalCalls·periodCounts·recentCalls) 가속. 인덱스 이름 `idx_execution_trigger_started`. 스케줄·수동 실행(`trigger_id` NULL)을 빼서 가볍게 한다. V096 |
+| Execution | `(trigger_id, started_at DESC)` WHERE `trigger_id IS NOT NULL` | 인증 설정 사용 내역(`GET /api/auth-configs/:id/usage`, [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md))의 `trigger_id IN (...)` + `started_at` 집계(totalCalls·periodCounts·recentCalls) 가속. 인덱스 이름 `idx_execution_trigger_started`. V096 |
 | NodeExecution | `(execution_id)` | 실행별 노드 실행 조회 |
 | NodeExecution | `(execution_id, status)` WHERE `status IN ('waiting_for_input','running')` | 끝나지 않은 노드 실행의 조회와 전이. rehydration `resolveWaitingNodeExecutionId` 와 running 조회·UPDATE 가 핫 경로다. 끝난 행은 아래 `(execution_id, node_id, started_at DESC)` 가 덮으므로 활성 행만 인덱싱해 크기와 쓰기 증폭을 줄인다. CONCURRENTLY, V095 |
 | NodeExecution | `(execution_id, node_id, started_at DESC)` | 실행·노드별 최신 노드 실행 조회(rehydration `DISTINCT ON`, `findOne ... ORDER BY started_at DESC`). CONCURRENTLY, V034 |
@@ -104,7 +104,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | Trigger | `(workspace_id, type)` | 유형별 트리거 조회 |
 | Trigger | `(endpoint_path)` UNIQUE WHERE `endpoint_path IS NOT NULL` | 웹훅 URL 라우팅. 라우팅 키(`/api/hooks/:endpointPath`)가 워크스페이스와 무관한 전역 키라 유일성도 전역이다. 수신·공개 가드·웹채팅 embed-config 가 이 컬럼 하나로 찾는다. V002 의 `(workspace_id, endpoint_path)` UNIQUE 를 교체했다(V131 중복 정리, V132 CONCURRENTLY). 근거는 [트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md) |
 | Trigger | `(workflow_id)` | 워크플로우 삭제 경로. 트리거 자원 정리의 열거 두 번(`WHERE workflow_id = ?`, 하나는 `workflow` 행 잠금 안)과 FK `ON DELETE CASCADE` 가 쓴다. 이 셋 말고 `workflow_id` 로 트리거를 찾는 곳은 없다. CONCURRENTLY, V111 |
-| Trigger | `(notification_health)` WHERE `notification_health = 'degraded'` | 발송 건강도가 `degraded` 인 트리거를 전체 스캔 없이 찾으려고 만들었다(부분 인덱스). 지금 코드에는 이 조건으로 트리거를 찾는 조회가 없다. V061 |
+| Trigger | `(notification_health)` WHERE `notification_health = 'degraded'` | 발송 건강도가 `degraded` 인 트리거를 전체 스캔 없이 찾으려고 만들었다. 지금 코드에는 이 조건으로 트리거를 찾는 조회가 없다. V061 |
 | Trigger | `(auth_config_id)` WHERE `auth_config_id IS NOT NULL` | 인증 설정 사용처(`GET /api/auth-configs/:id/usage`)가 이 컬럼 하나로 트리거를 찾는다. 이어서 위 Execution `(trigger_id, started_at DESC)` 를 쓴다. FK `ON DELETE SET NULL`(인증 설정 삭제)도 이 인덱스를 쓴다. CONCURRENTLY, V126 |
 | Trigger | `(id, workspace_id)` UNIQUE | 복합 FK 의 참조 대상(스케줄 `trigger_id`). `uq_trigger_id_workspace_id`, CONCURRENTLY, V139 |
 | AuthConfig | `(id, workspace_id)` UNIQUE | 복합 FK 의 참조 대상(트리거 `auth_config_id`). `uq_auth_config_id_workspace_id`, CONCURRENTLY, V136 |
@@ -121,7 +121,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | Integration | `(workspace_id, service_type)` | 서비스별 통합 조회 |
 | Integration | `(workspace_id, name)` UNIQUE | 워크스페이스 안 별칭 유일성 |
 | Integration | `(workspace_id, status)` | 만료·에러 상태 배지 수 세기, `pending_install` TTL 스캐너 조회, 중복 방지 조회 겸용([통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)) |
-| Integration | `(install_token)` UNIQUE WHERE `install_token IS NOT NULL` | Cafe24 Private App URL(`/3rd-party/cafe24/install/:installToken`)과 MakeShop ShopStore 설치 우선 App URL 의 단일 행 식별. `pending_install` 상태에서 쓴다. NULL 을 저장하지 않는 부분 인덱스로 크기를 줄인다. V043 |
+| Integration | `(install_token)` UNIQUE WHERE `install_token IS NOT NULL` | Cafe24 Private App URL(`/3rd-party/cafe24/install/:installToken`)과 MakeShop ShopStore 설치 우선 App URL 의 단일 행 식별. `pending_install` 상태에서 쓴다. V043 |
 | Integration | `(workspace_id, service_type, mall_id)` UNIQUE WHERE `mall_id IS NOT NULL` | 상점 식별자 중복 방지(`idx_integration_workspace_service_mall`). 서비스 종류와 무관해 새 통합은 인덱스를 더할 필요가 없다. 한 워크스페이스 안에서 같은 `(service_type, mall_id)` 통합은 최대 1행이다(Cafe24 는 `mall_id`, MakeShop 은 `shop_uid` 투영, Public 과 Private 동시 보유 불가). 옛 서비스별 UNIQUE(V046 Cafe24, V071 MakeShop)를 합쳤다. V072 |
 | Integration | `(service_type, mall_id)` WHERE `mall_id IS NOT NULL` | `mall_id` 조회(`idx_integration_service_mall`). Cafe24 `tryRecoverByMallId` 같은 회복 검색을 모든 서비스로 넓혔다. 옛 Cafe24 전용 조회 인덱스(V051 `idx_integration_cafe24_mall_id_partial`)를 합쳤다. V072 |
 | Integration | `(token_expires_at)` | 만료 스캐너 배치 조회 |
@@ -151,13 +151,13 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | LlmUsageLog | `(workspace_id, created_at DESC)` | 워크스페이스별 LLM 사용량 조회. V014 |
 | LlmUsageLog | `(provider, model, created_at DESC)` | 프로바이더×모델별 집계(통계 요약). V014 |
 | LlmUsageLog | `(workflow_id, created_at DESC)` WHERE `workflow_id IS NOT NULL` | 워크플로우별 비용 집계. 노드 밖·워크플로우 밖 호출(NULL)을 뺀다. V014 |
-| LlmUsageLog | `(node_execution_id)` WHERE `node_execution_id IS NOT NULL` | FK `ON DELETE SET NULL`. 노드 실행 행이 지워질 때마다 찾는다. 노드 밖 호출(NULL)을 뺀다. CONCURRENTLY, V115 |
+| LlmUsageLog | `(node_execution_id)` WHERE `node_execution_id IS NOT NULL` | FK `ON DELETE SET NULL`. 노드 실행 행이 지워질 때마다 찾는다. CONCURRENTLY, V115 |
 | LlmUsageLog | `(execution_id)` WHERE `execution_id IS NOT NULL` | FK `ON DELETE SET NULL`. 실행 행이 지워질 때마다(워크플로우 삭제) 찾는다. CONCURRENTLY, V116 |
-| LlmUsageLog | `(llm_config_id)` WHERE `llm_config_id IS NOT NULL` | FK `ON DELETE SET NULL`. 모델 설정 삭제. 설정 없이 부른 호출(NULL)을 뺀다. CONCURRENTLY, V122 |
+| LlmUsageLog | `(llm_config_id)` WHERE `llm_config_id IS NOT NULL` | FK `ON DELETE SET NULL`. 모델 설정 삭제. CONCURRENTLY, V122 |
 | AgentMemory | `(workspace_id, scope_key, created_at)` | 메모리 범위별 회수와 FIFO/LRU 정리 조회. `created_at` 을 넣어 정리 정렬까지 인덱스가 덮는다. 워크스페이스 격리를 강제한다. V073 |
-| AgentMemory | `(workspace_id, scope_key, updated_at)` | 관리 화면 범위 목록(`GET /agent-memories/scopes`)의 `MAX(updated_at)` 정렬을 index-only 로 덮는다. `created_at` 인덱스와 직교한다. CONCURRENTLY, V086 |
+| AgentMemory | `(workspace_id, scope_key, updated_at)` | 관리 화면 범위 목록(`GET /agent-memories/scopes`)의 `MAX(updated_at)` 정렬을 index-only 로 덮는다. CONCURRENTLY, V086 |
 | AgentMemory | 차원별 부분 HNSW `(embedding)` | pgvector 유사도 회수([벡터 인덱스](#벡터-인덱스)) |
-| AgentMemory | 부분 `(expires_at)` WHERE `expires_at IS NOT NULL` | TTL 만료 정리 스캔 가속. 만료 없는(NULL) 행을 빼서 가볍게 한다. V080 |
+| AgentMemory | 부분 `(expires_at)` WHERE `expires_at IS NOT NULL` | TTL 만료 정리 스캔 가속. V080 |
 | AssistantSession | `(workflow_id, user_id, status, last_interaction_at DESC)` | 워크플로우별 최근 활성 세션 조회 |
 | AssistantSession | `(workspace_id, user_id, updated_at DESC)` | 사용자별 세션 목록 |
 | AssistantSession | `(llm_config_id)` WHERE `llm_config_id IS NOT NULL` | FK `ON DELETE SET NULL`. 모델 설정 삭제. 세션은 대화마다 생기고 자동 정리가 없어 사용량으로 자란다. CONCURRENTLY, V125 |
@@ -168,11 +168,11 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | 테이블 | 인덱스 | 목적과 근거 |
 | --- | --- | --- |
 | ProcedureBook | `(workspace_id, updated_at DESC)` | 워크스페이스별 절차집 목록의 기본 정렬. FK `ON DELETE CASCADE`(워크스페이스 삭제)도 선두 컬럼으로 쓴다([절차집 저장 구조](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조)) |
-| ProcedureBook | `(id, workspace_id)` UNIQUE | 복합 FK 의 참조 대상(알림 규칙 · 보강함 처리 기록 · 시나리오 · 시나리오 실행의 `procedure_book_id`). `uq_procedure_book_id_workspace_id`, V162 |
+| ProcedureBook | `(id, workspace_id)` UNIQUE | 복합 FK 의 참조 대상(알림 규칙 · 보강함 처리 기록 · 시나리오 · 시나리오 실행 · 작성 실행의 `procedure_book_id`). `uq_procedure_book_id_workspace_id`, V162 |
 | ProcedureBookVersion | `(procedure_book_id, version)` UNIQUE | 절차집별 버전 번호 유일성과 버전 목록 · 단건 조회. FK `ON DELETE CASCADE`(절차집 삭제)도 쓴다 |
 | `sop_tool_call` | `(workspace_id, action_key)` UNIQUE | 보내기 전의 실행 키 조회. 같은 실행 키의 호출을 한 번만 보낸다 |
 | `sop_tool_call` | `(execution_id)` | FK `ON DELETE CASCADE`. 실행을 지울 때 이 테이블 전체를 읽지 않게 한다 |
-| `sop_tool_call` | `(workspace_id, target_key, started_at)` WHERE `target_key IS NOT NULL AND state IN ('started', 'unknown')` | 대상 잠금 조회와 잠금 시간이 지난 `started` 기록을 `unknown` 으로 바꾸는 갱신. 끝맺은 기록과 대상 키가 없는 기록은 뺀다 |
+| `sop_tool_call` | `(workspace_id, target_key, started_at)` WHERE `target_key IS NOT NULL AND state IN ('started', 'unknown')` | 대상 잠금 조회와 잠금 시간이 지난 `started` 기록을 `unknown` 으로 바꾸는 갱신 |
 | `sop_trace_event` | `(execution_id, id)` | 실행 상세 탭의 추적 조회. FK `ON DELETE CASCADE`(실행 삭제)도 쓴다([추적 저장 테이블](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-테이블)) |
 | `sop_trace_event` | `(session_id, id)` | 대화 단위 추적 조회 |
 | `sop_trace_event` | `(workspace_id, type, at)` | 지표 리포트 |
@@ -182,6 +182,8 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | `sop_scenario` · `sop_scenario_run` | `(procedure_book_id, workspace_id)` | 복합 FK CASCADE 와 목록. V166 |
 | `sop_scenario_run` | `(workspace_id)` UNIQUE WHERE `status IN ('queued', 'running')` | 워크스페이스마다 시나리오 실행 하나. V166 |
 | `sop_scenario_result` | `(run_id, scenario_id)` UNIQUE, `(scenario_id)` | 결과 조회와 FK CASCADE 둘. V166 |
+| `sop_authoring_run` | `(procedure_book_id, workspace_id, created_at DESC)` | 복합 FK CASCADE 와 최근 목록 |
+| `sop_authoring_run` | `(procedure_book_id)` UNIQUE WHERE `status IN ('queued', 'running')` | 절차집마다 작성 실행 하나 |
 
 사용자를 가리키는 FK(`created_by` · `updated_by` · `approved_by` · `status_changed_by` · `requested_by`)는 아래 Rationale 의 «라» 와 같은 이유로 인덱스를 두지 않는다. `sop_tool_call` 인덱스 셋의 정본은 [호출 기록](../CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call) 이다.
 
