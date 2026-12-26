@@ -294,7 +294,7 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       },
     );
 
-    // 근거: CLE-SOP-TOOL-SERVICE-WF 「자식 실행」. 깊이가 빠지면 서로 부르는 워크플로우가 한도에 걸리지 않고 끝없이 돈다.
+    // 근거: CLE-SOP-TOOL-SERVICE-WF 「부르기 전」. 깊이가 빠지면 서로 부르는 워크플로우가 한도에 걸리지 않고 끝없이 돈다.
     it('재귀 깊이를 실행 맥락에서 다시 넣는다. 저장된 값은 쓰지 않는다', () => {
       const resume = reenter(
         { ...sopCheckpointFields(), recursionDepth: 0 },
@@ -475,7 +475,7 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       expect(checkpoint).not.toHaveProperty('identity');
     });
 
-    // 근거: CLE-SOP-TOOL-SERVICE-WF 「자식 실행」. 자식 실행 안의 SOP 노드가 다시 부르는 워크플로우의 깊이는 그 실행의 깊이에서 센다.
+    // 근거: CLE-SOP-TOOL-SERVICE-WF 「부르기 전」. 자식 실행 안의 SOP 노드가 다시 부르는 워크플로우의 깊이는 그 실행의 깊이에서 센다.
     it('실행 행의 재귀 깊이를 재개 턴의 맥락에 넣고 체크포인트에는 남기지 않는다', async () => {
       const atDepth = (row: Record<string, unknown> | null) =>
         row ? { ...row, recursionDepth: 9 } : row;

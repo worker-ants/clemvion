@@ -14,7 +14,7 @@ import type {
 import type { WorkflowExecutor } from '../../core/workflow-executor.interface';
 
 /**
- * 노드가 받은 엔진의 실행 함수로 도구 실행기의 자식 실행 포트를 만든다. 정본은 NERV `CLE-SOP-TOOL-SERVICE-WF` 「자식 실행」이다.
+ * 노드가 받은 엔진의 실행 함수로 도구 실행기의 자식 실행 포트를 만든다. 정본은 NERV `CLE-SOP-TOOL-SERVICE-WF` 와 `CLE-EXEC-AWAIT` 다.
  *
  * `executeSync` 는 자식을 만들지 못했을 때만 던진다. 그래서 예외는 모두 `not_started` 다. 지워진 워크플로우와 다른 워크스페이스의
  * 워크플로우는 다른 예외로 오지만 같은 결과로 돌려준다.

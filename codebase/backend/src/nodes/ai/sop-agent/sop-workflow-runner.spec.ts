@@ -8,7 +8,7 @@ import type { SopWorkflowRun } from '../../../modules/sop/tool/sop-workflow-runn
 import type { WorkflowExecutor } from '../../core/workflow-executor.interface';
 import { WorkflowExecutorSopRunner } from './sop-workflow-runner';
 
-// 근거: [워크플로우 바인딩 「자식 실행」 · 「실패」](CLE-SOP-TOOL-SERVICE-WF)
+// 근거: [워크플로우 바인딩 「실패」 · 「시한과 취소」](CLE-SOP-TOOL-SERVICE-WF)
 const WORKFLOW_ID = '44444444-4444-4444-8444-444444444444';
 
 function request(overrides: Partial<SopWorkflowRun> = {}): SopWorkflowRun {

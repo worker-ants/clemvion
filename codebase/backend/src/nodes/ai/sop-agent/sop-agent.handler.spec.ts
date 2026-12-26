@@ -2593,7 +2593,7 @@ describe('toTurnInput', () => {
   });
 });
 
-// 근거: [SOP 에이전트 노드 — 워크플로우](CLE-NODE-SOP-WF), [워크플로우 바인딩 「자식 실행」](CLE-SOP-TOOL-SERVICE-WF)
+// 근거: [SOP 에이전트 노드 — 워크플로우](CLE-NODE-SOP-WF), [워크플로우 바인딩 「부르기 전」](CLE-SOP-TOOL-SERVICE-WF)
 describe('SopAgentHandler 의 서브 워크플로우', () => {
   const WORKFLOW_ID = '44444444-4444-4444-8444-444444444444';
   const WF_CONFIG = { ...CONFIG, workflows: { '교환 접수': WORKFLOW_ID } };

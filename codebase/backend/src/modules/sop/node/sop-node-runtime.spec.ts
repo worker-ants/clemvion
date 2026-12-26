@@ -416,7 +416,7 @@ describe('SopNodeRuntime.runTurn', () => {
     expect(typeof ports.clock.monotonicMs).toBe('function');
   });
 
-  // 근거: [워크플로우 바인딩 「자식 실행」](CLE-SOP-TOOL-SERVICE-WF). 자식을 만드는 함수는 턴마다 받는다.
+  // 근거: [워크플로우 바인딩 「부르기 전」](CLE-SOP-TOOL-SERVICE-WF). 자식을 만드는 함수는 턴마다 받는다.
   it.each([
     ['받은 함수를', { run: jest.fn() }],
     ['받지 않았으면 undefined 를', undefined],

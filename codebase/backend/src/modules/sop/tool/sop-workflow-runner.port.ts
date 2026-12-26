@@ -1,5 +1,5 @@
 /**
- * 워크플로우 바인딩이 자식 실행을 만들고 끝날 때까지 기다리는 포트. 정본은 NERV `CLE-SOP-TOOL-SERVICE-WF` 「자식 실행」이다.
+ * 워크플로우 바인딩이 자식 실행을 만들고 끝날 때까지 기다리는 포트. 정본은 NERV `CLE-SOP-TOOL-SERVICE-WF` 와 `CLE-EXEC-AWAIT` 다.
  *
  * 구현은 SOP 에이전트 노드가 받는 워크플로우 실행 함수로 만든다(`nodes/ai/sop-agent/sop-workflow-runner.ts`). 도구 모듈에
  * 엔진을 주입하면 `ExecutionEngineModule` → `SopNodeModule` → `SopToolModule` 로 순환이 닫힌다. 그래서 턴마다 호출 인자로
