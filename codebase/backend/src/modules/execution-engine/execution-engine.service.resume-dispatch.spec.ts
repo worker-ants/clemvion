@@ -402,6 +402,7 @@ describe('ExecutionEngineService', () => {
         context: unknown,
         invokerNode: unknown,
         subOutput: unknown,
+        opts: { durationMs: number | undefined; executedNodes: Set<string> },
       ) => void;
       markExecutionCancelled: (
         executionId: string,

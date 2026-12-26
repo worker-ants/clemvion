@@ -293,6 +293,25 @@ describe('컨테이너 본문 · 병렬 분기에서 부른 서브 워크플로�
     });
   });
 
+  it('호출 노드에 에러 연결선이 있으면 그 병렬 분기는 이어서 돈다', async () => {
+    const recover = register('recover', () => Promise.resolve(mockOutput({})));
+    const graph = parallelGraph('stop');
+    await run({
+      [workflowId]: {
+        nodes: [...graph.nodes, graphNode('rec', 'recover')],
+        edges: [...graph.edges, graphEdge('call', 'error', 'rec')],
+      },
+      [SUB_WF]: waitingGraph(),
+    });
+
+    expectNoWaitLeft();
+    expect(nodeEvents(NodeEventType.NODE_FAILED, 'call')).toHaveLength(1);
+    expect(recover).toHaveBeenCalledTimes(1);
+    expect(nodeEvents(NodeEventType.NODE_FAILED, 'box')).toHaveLength(0);
+    expect(sink).toHaveBeenCalledTimes(1);
+    expect(executionEvents()).toContain(ExecutionEventType.EXECUTION_COMPLETED);
+  });
+
   it('ForEach 를 감싼 Parallel 이면 가장 가까운 ForEach 이름으로 알린다', async () => {
     const inner = forEachGraph('stop');
     await run({
