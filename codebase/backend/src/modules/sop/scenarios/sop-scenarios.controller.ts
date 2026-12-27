@@ -277,7 +277,7 @@ export class SopScenariosController {
   @ApiOperation({
     summary: '시나리오 실행 취소',
     description:
-      '시작하지 않았으면 바로 취소하고 도는 중이면 취소를 요청한다(cancelRequested). 이미 끝난 턴의 결과는 남는다. 끝난 시나리오 실행은 그대로 돌려준다.',
+      '시작하지 않았으면 바로 취소하고 도는 중이면 취소를 요청한다(cancelRequested). 끝나기 전에 요청하면 cancelled 로 끝난다. 이미 끝난 턴의 결과는 남는다. 끝난 시나리오 실행은 그대로 돌려준다.',
   })
   @ApiParam({ name: 'id', description: '절차집 UUID', format: 'uuid' })
   @ApiParam({

@@ -951,6 +951,7 @@ describe('toStoredSopScenarioTurn', () => {
       },
       { path: `${at}.주문번호.value`, expected: 'A100', actual: 'A200' },
       { path: 'turnEnd', expected: 'handoff', actual: 'asking' },
+      { path: `${at}.password.source`, expected: 'user', actual: 'tool' },
     ];
     const masked = [
       { path: `${at}.password.value`, expected: '***', actual: '***' },
@@ -962,6 +963,7 @@ describe('toStoredSopScenarioTurn', () => {
       },
       { path: `${at}.주문번호.value`, expected: 'A100', actual: 'A200' },
       { path: 'turnEnd', expected: 'handoff', actual: 'asking' },
+      { path: `${at}.password.source`, expected: '***', actual: '***' },
     ];
 
     it('기대와 실제 값을 저장하기 전에 가린다', () => {
@@ -980,6 +982,21 @@ describe('toStoredSopScenarioTurn', () => {
           .failures,
       ).toEqual([maskedValue, maskedWhole, ...same]);
     });
+
+    it.each(['주문 비밀번호', 'user_password'])(
+      '공용 마스킹이 모르는 이름은 값이 자격 증명 모양일 때만 가린다: %s',
+      (name) => {
+        const path = `${at}.${name}.value`;
+        expect(
+          present({
+            ...turn,
+            failures: [
+              { path, expected: 'hunter2', actual: 'Bearer abcdefghijk' },
+            ],
+          }).failures,
+        ).toEqual([{ path, expected: 'hunter2', actual: '***' }]);
+      },
+    );
   });
 
   it.each([

@@ -200,7 +200,7 @@ export class SopScenarioCollectedValueDto {
     enum: SOP_VALUE_SOURCES,
     nullable: true,
     description:
-      '값을 어디에서 받았는가. 필요 값의 이름이 비밀번호나 토큰 같은 자격 증명 이름이라 값을 가렸으면 null',
+      '값을 어디에서 받았는가. 필요 값의 이름이 password 나 orderToken 같은 영문 자격 증명 이름이라 값을 가렸으면 null',
   })
   source: SopValueSource | null;
 }
@@ -297,7 +297,7 @@ export class SopScenarioFailureDto {
   @ApiProperty({
     ...ANY_VALUE,
     description:
-      '적어 둔 기대. 필요 값의 이름이 비밀번호나 토큰 같은 자격 증명 이름이면 가린다',
+      '적어 둔 기대. 필요 값의 이름이 password 나 orderToken 같은 영문 자격 증명 이름이면 가린다',
   })
   expected: unknown;
 
