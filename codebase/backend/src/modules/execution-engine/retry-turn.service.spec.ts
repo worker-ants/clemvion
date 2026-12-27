@@ -999,12 +999,16 @@ describe('RetryTurnService', () => {
           (c: unknown[]) => c[2] === NodeEventType.NODE_FAILED,
         );
 
+      /** `failure` 는 어느 단계에서 멈췄는지 적는 고정 문구다. 예외의 원문은 로그에만 남는다. */
       function expectRowClosed(
         nodeUpdates: ReturnType<typeof captureNodeUpdates>,
+        failure: string,
       ) {
+        const message = `Retry re-entry failed: ${failure}`;
         expect(row.status).toBe(NodeExecutionStatus.FAILED);
         expect(nodeUpdates.sets[1]).toMatchObject({
           status: NodeExecutionStatus.FAILED,
+          error: { message },
         });
         expect(nodeUpdates.conds[1]).toEqual([
           ['id = :id', { id: SPAWNED_ID }],
@@ -1020,6 +1024,7 @@ describe('RetryTurnService', () => {
             nodeExecutionId: SPAWNED_ID,
             parentNodeExecutionId: 'ne-parent',
             status: NodeExecutionStatus.FAILED,
+            error: message,
           }),
         ]);
       }
@@ -1039,7 +1044,7 @@ describe('RetryTurnService', () => {
           ).resolves.toBeUndefined();
 
           expectGraphNotDriven();
-          expectRowClosed(nodeUpdates);
+          expectRowClosed(nodeUpdates, 'execution or node could not be loaded');
           expect(claim.execute).not.toHaveBeenCalled();
           expect(mockDriver.updateExecutionStatus).not.toHaveBeenCalled();
           expect(mockEventEmitter.emitTerminalExecution).not.toHaveBeenCalled();
@@ -1056,7 +1061,7 @@ describe('RetryTurnService', () => {
         ).resolves.toBeUndefined();
 
         expectGraphNotDriven();
-        expectRowClosed(nodeUpdates);
+        expectRowClosed(nodeUpdates, 'execution could not be claimed');
         // claim 을 이겼는지 모르므로 실행을 마감하지 않는다. 다른 재시도가 도는 중일 수 있다.
         expect(claim.execute).toHaveBeenCalledTimes(1);
         expect(mockEventEmitter.emitTerminalExecution).not.toHaveBeenCalled();
@@ -1108,7 +1113,10 @@ describe('RetryTurnService', () => {
           expect(
             mockAiTurnOrchestrator.processAiResumeTurn,
           ).not.toHaveBeenCalled();
-          expectRowClosed(nodeUpdates);
+          expectRowClosed(
+            nodeUpdates,
+            'execution context could not be restored',
+          );
           // 두 번째 UPDATE 가 finished_at 을 다시 채워 claim 표시를 푼다.
           expect(claim.set).toEqual([
             { finishedAt: null, error: null, durationMs: null },

@@ -194,6 +194,8 @@ export const EngineErrorCode = {
    * (`shutdown-state.service.ts`). Execution·NodeExecution 양쪽 봉투에 실린다.
    * 서버가 멈춘 뒤 다시 배달된 Background 본문이 닫는 앞선 노드 실행에도 쓴다. 이때는 NodeExecution 에만 실린다
    * ([끝난 노드의 복원과 이어 갈 지점 「Background 본문의 행」](CLE-EXEC-RECOVERY-RESTORE#background-본문의-행)).
+   * 마지막 턴을 재시도하다 서버가 멈춘 실행을 부팅 스캔이 닫을 때도 쓴다. 이때는 Execution 에만 실린다
+   * ([멈춘 재시도 턴의 실행](CLE-EXEC-RECOVERY-LEFTOVER#멈춘-재시도-턴의-실행)).
    */
   SERVER_INTERRUPTED: 'SERVER_INTERRUPTED',
   /**

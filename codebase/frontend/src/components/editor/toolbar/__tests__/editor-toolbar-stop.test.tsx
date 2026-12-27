@@ -117,6 +117,24 @@ describe("EditorToolbar — Stop button", () => {
     await waitFor(() => expect(stopMock).toHaveBeenCalledWith("e1"));
   });
 
+  // 히스토리에서 다른 실행을 불러오면 도는 턴의 화면을 덮는다.
+  it("disables Execution History while the last turn is being retried", () => {
+    executionState.status = "failed";
+    executionState.pendingLastTurnRetry = { nodeExecutionId: "ne-1" };
+    renderToolbar();
+
+    fireEvent.click(screen.getByTestId("editor-toolbar-more-menu"));
+    expect(screen.getByTestId("editor-execution-history-menu")).toBeDisabled();
+  });
+
+  it("keeps Execution History available on a failed execution that is not being retried", () => {
+    executionState.status = "failed";
+    renderToolbar();
+
+    fireEvent.click(screen.getByTestId("editor-toolbar-more-menu"));
+    expect(screen.getByTestId("editor-execution-history-menu")).toBeEnabled();
+  });
+
   it("hides the Stop button on a failed execution that is not being retried", () => {
     executionState.status = "failed";
     renderToolbar();
