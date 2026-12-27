@@ -839,7 +839,7 @@ Each request shows:
 
 - The procedure and action names, and whether it is a read, create, update, or delete
 - When it was requested, the time left, and an **Open run** link
-- Each input's name, value, and source. Values the customer doesn't see are marked "Internal".
+- Each input's name, value, and source. Values the customer doesn't see are marked "Internal". A value whose name means a credential, such as `password` or `user_password`, shows as `***`. When you approve, the action still runs with the original value.
 - The result of checking it against what the customer said. If it doesn't match, you see "Check this before you approve" with the reason. You can still decide.
 - A "Test" mark on requests from a dry run. Approving one doesn't change the external service, and no notification is sent.
 
