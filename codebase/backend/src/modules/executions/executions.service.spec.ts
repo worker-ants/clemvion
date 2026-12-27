@@ -69,6 +69,8 @@ describe('ExecutionsService', () => {
     findOne: jest.Mock;
     manager: { transaction: jest.Mock };
   };
+  /** 트랜잭션의 manager 로 얻는 Execution repository. 트랜잭션 밖의 `executionRepo` 와 구분한다. */
+  let managerExecutionRepo: { createQueryBuilder: jest.Mock };
   let nodeExecutionRepo: {
     find: jest.Mock;
     findOne: jest.Mock;
@@ -160,6 +162,7 @@ describe('ExecutionsService', () => {
       const manager = {
         createQueryBuilder: (..._a: unknown[]) =>
           executionRepo.createQueryBuilder(),
+        getRepository: () => managerExecutionRepo,
         find: (entity: unknown, opts: unknown) => {
           // Route by entity name. `name` is the class name string.
           const ctor = entity as { name?: string } | undefined;
@@ -194,6 +197,7 @@ describe('ExecutionsService', () => {
       findOne: jest.fn(),
       manager: { transaction: jest.fn(transactionImpl) },
     } as unknown as typeof executionRepo;
+    managerExecutionRepo = { createQueryBuilder: jest.fn() };
     nodeExecutionRepo = {
       find: jest.fn(),
       findOne: jest.fn(),
@@ -538,6 +542,25 @@ describe('ExecutionsService', () => {
       };
       expect(result.executionPath.length).toBe(MAX_EXECUTION_PATH_ROWS);
       expect(result.executionPathTruncated).toBe(true);
+    });
+
+    // 트랜잭션 안에서 다른 repository 로 읽으면 요청 하나가 DB 연결을 두 개 쓴다. 동시 조회가 연결 수만큼 몰리면 서로를
+    // 기다린다.
+    it('부모 워크플로우 이름도 같은 트랜잭션의 manager 로 읽는다', async () => {
+      executionRepo.createQueryBuilder.mockReturnValueOnce(
+        buildSingleQB(
+          baseFake({ id: 'eF-child', parentExecutionId: 'p1' }),
+        ) as unknown,
+      );
+      managerExecutionRepo.createQueryBuilder.mockReturnValueOnce(
+        buildParentNameQB([{ parent_id: 'p1', workflow_name: '부모' }]),
+      );
+      nodeExecutionRepo.find.mockResolvedValue([]);
+
+      const result = await service.findById('eF-child');
+
+      expect(result.triggerLabel).toBe('부모');
+      expect(executionRepo.createQueryBuilder).toHaveBeenCalledTimes(1);
     });
 
     // CLE-T-3MPVKE — 끝난 실행도 바뀐다. 마지막 턴을 재시도하면 `failed` 가 다시 진행되고, 백그라운드 본문은 부모

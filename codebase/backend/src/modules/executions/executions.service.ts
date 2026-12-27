@@ -682,9 +682,10 @@ export class ExecutionsService {
         const executionPathTruncated =
           pathRows.length >= MAX_EXECUTION_PATH_ROWS;
 
+        // 이 트랜잭션의 연결로 읽는다. `this.executionRepository` 로 읽으면 요청 하나가 연결을 두 개 쓴다.
         const parentWorkflowName = execution.parentExecutionId
           ? ((
-              await loadParentWorkflowNames(this.executionRepository, [
+              await loadParentWorkflowNames(manager.getRepository(Execution), [
                 execution,
               ])
             ).get(execution.parentExecutionId) ?? null)
