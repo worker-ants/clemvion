@@ -186,11 +186,16 @@ The input schema of each Presentation node (Carousel / Table / Chart / Form / Te
 
 // Output (on a condition port)
 {
-  response: "…",
-  condition: { id: "uuid-1", label: "Refund request detected", reason: "…" },
-  // Single Turn output echoes the full raw config so downstream nodes can read every field
+  // On a condition port, config also carries knowledgeBases. llmConfigId and mcpServers are not included
   config: { mode: "single_turn", model: "gpt-4o", systemPrompt: "…", userPrompt: "{{ $input.message }}", knowledgeBases: ["faq-kb-id"], conditions: [...] },
-  metadata: { model: "gpt-4o", totalTokens: 1600, toolCalls: 2, ragSources: [...] }
+  output: {
+    result: {
+      response: "…",
+      endReason: "condition",
+      condition: { id: "uuid-1", label: "Refund request detected", reason: "…" }
+    }
+  },
+  meta: { model: "gpt-4o", totalTokens: 1600, toolCalls: 2, ragSources: [...] }
 }
 ```
 </Example>
@@ -200,7 +205,7 @@ In Multi Turn mode, user responses are **awaited indefinitely**. No timeout fire
 </Callout>
 
 <Callout type="note">
-**Single Turn vs. Multi Turn — `config` echo differences.** Both modes put the raw settings, before expressions are evaluated, in `config`. You can read `mode`, `model`, `systemPrompt`, `userPrompt`, `responseFormat`, and `conditions` in either mode. `maxTurns`, `maxToolCalls`, and `knowledgeBases` are in Multi Turn terminal outputs (`user_ended`, `max_turns`, `error`, condition ports) but not in the Single Turn `out` output. Values that are unset or empty may be left out.
+**Single Turn vs. Multi Turn — `config` echo differences.** Both modes put the raw settings, before expressions are evaluated, in `config`. You can read `mode`, `model`, `systemPrompt`, `userPrompt`, `responseFormat`, and `conditions` in either mode. `maxTurns`, `maxToolCalls`, and `knowledgeBases` are in Multi Turn terminal outputs (`user_ended`, `max_turns`, `error`, condition ports) and in Single Turn condition port outputs. They are not in the Single Turn `out` and `error` outputs. Values that are unset or empty may be left out.
 </Callout>
 
 ## Text Classifier
