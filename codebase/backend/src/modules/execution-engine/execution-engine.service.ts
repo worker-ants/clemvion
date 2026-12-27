@@ -3351,7 +3351,7 @@ export class ExecutionEngineService
   /**
    * 대기 뒤 재개한 서브 워크플로우가 끝난 호출을 마감한다. 대기 없이 끝난 호출(`executeNode`)과 같이 출력을 넣고,
    * 호출 노드 행을 `completed` 로 닫고, `execution.node.completed` 를 보내고, 실행 순서 로그에 남긴다. 다음
-   * rehydration 은 이 행과 로그로 호출 노드의 출력을 되살린다(`rehydrateContext`).
+   * rehydration 은 이 행으로 호출 노드의 출력을 되살린다(`rehydrateContext`). 순서 로그는 읽지 않는다.
    *
    * 호출 시간은 호출 노드 행이 시작된 때부터 잰다. 그래서 입력을 기다린 시간이 들어간다.
    *
