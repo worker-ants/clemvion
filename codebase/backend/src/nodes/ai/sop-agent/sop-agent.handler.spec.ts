@@ -1646,6 +1646,31 @@ describe('SopAgentHandler 대화 종료', () => {
     expect(out._retryState).not.toHaveProperty('principal');
   });
 
+  // CLE-T-XVM2SP
+  it.each([
+    ['ai_message' as const, `${'가'.repeat(9_990)} 마지막 문장`],
+    [
+      'form_submitted' as const,
+      JSON.stringify({ memo: '나'.repeat(2_000), last: 'end' }),
+    ],
+  ])('재시도할 긴 입력(%s)을 자르지 않고 싣는다', async (source, message) => {
+    const out = new SopAgentHandler(fakeRuntime()).endMultiTurnConversation(
+      await stateAfterOneTurn(),
+      'error',
+      {
+        code: 'LLM_CALL_FAILED',
+        message: 'x',
+        details: { llmErrorClass: 'unavailable' },
+      },
+      message,
+      source,
+    ) as Record<string, unknown>;
+    expect(out._retryState).toMatchObject({
+      lastUserMessage: message,
+      lastUserMessageSource: source,
+    });
+  });
+
   it('error 종료는 node_end 앞에 runner 범위의 error 이벤트를 남긴다', async () => {
     const state = await stateAfterOneTurn();
     const out = new SopAgentHandler(fakeRuntime()).endMultiTurnConversation(

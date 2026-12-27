@@ -86,7 +86,6 @@ import type {
   ThreadHolder,
 } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
 import { LlmCallRecord } from '../../../shared/llm-tracing/llm-call-record';
-import { truncateForErrorDetails } from '../../core/error-codes';
 import { isDryRun } from '../../core/dry-run.util';
 import { retryStateExpiresAt } from '../shared/retry-state-ttl';
 import { markMcpServerRefOrigins } from './mcp-server-ref-use';
@@ -3767,12 +3766,11 @@ export class AiTurnExecutor {
       // spec §7.9 — 실패한 turn 의 사용자 메시지. retry 재진입(`applyRetryLastTurn`)
       // 이 이 메시지를 `ai_message` action 으로 replay 해 마지막 LLM 호출을
       // 재실행한다. messages snapshot 에는 포함되지 않는다 (pre-turn history).
-      // S2: 길이 제한 적용 — 사용자 입력 원문을 길이 제한 없이 DB 영속하면 PII
-      // 노출·스토리지 증가 위험. truncateForErrorDetails(500자 기본) 로 cap.
+      // 그대로 다시 보내므로 자르지 않는다(CLE-NODE-OUTPUT-FLOW 4.2.1 규칙 1). 채팅 입력은 받을 때 10,000자로,
+      // 폼 제출은 LLM 에 넣을 때 `FORM_SUBMITTED_MAX_BYTES` 로 제한한다.
       ...(typeof failedUserMessage === 'string'
         ? {
-            lastUserMessage:
-              truncateForErrorDetails(failedUserMessage) ?? failedUserMessage,
+            lastUserMessage: failedUserMessage,
             lastUserMessageSource:
               failedUserMessageSource === 'form_submitted'
                 ? 'form_submitted'
