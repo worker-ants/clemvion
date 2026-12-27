@@ -11,9 +11,11 @@
  * 미확정을 어떻게 다룰지는 조건을 쓰는 자리가 정한다. 이 평가기는 판정만 한다.
  */
 import {
+  COLLECTED_VARIABLE_PREFIX,
   conditionOperatorNames,
   conditionValueName,
   isPrincipalVariable,
+  OUTPUT_VARIABLE_PREFIX,
 } from '../book/procedure-book-condition';
 import type { SopCaseValue, SopPrincipal } from './sop-runner.types';
 import { hasValue, rawValue, valueText } from './sop-values';
@@ -41,8 +43,6 @@ export interface SopConditionResult {
   referenced: Record<string, unknown>;
 }
 
-const COLLECTED_PREFIX = 'collected.';
-const OUTPUT_PREFIX = 'output.';
 const DAY_MS = 86_400_000;
 
 /** 평가를 멈추고 미확정으로 끝낸다 */
@@ -57,13 +57,16 @@ function resolveVariable(name: string): Resolved {
   if (isPrincipalVariable(name)) {
     return { kind: 'principal', path: name.split('.').slice(1) };
   }
-  if (name.startsWith(OUTPUT_PREFIX)) {
-    return { kind: 'output', field: name.slice(OUTPUT_PREFIX.length) };
+  if (name.startsWith(OUTPUT_VARIABLE_PREFIX)) {
+    return {
+      kind: 'output',
+      field: name.slice(OUTPUT_VARIABLE_PREFIX.length),
+    };
   }
   return {
     kind: 'need',
-    name: name.startsWith(COLLECTED_PREFIX)
-      ? name.slice(COLLECTED_PREFIX.length)
+    name: name.startsWith(COLLECTED_VARIABLE_PREFIX)
+      ? name.slice(COLLECTED_VARIABLE_PREFIX.length)
       : name,
   };
 }

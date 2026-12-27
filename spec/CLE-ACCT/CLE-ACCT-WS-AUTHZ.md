@@ -2,19 +2,19 @@
 id: "CLE-ACCT-WS-AUTHZ"
 title: "워크스페이스와 멤버 — API 인가"
 type: "design"
-version: 9
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ACCT-WS"
 ancestors: ["CLE-VISION", "CLE-ACCT", "CLE-ACCT-WS"]
 area: "CLE-ACCT"
-content_hash: "2011c19d3fc5453f32692617f2cc9da8e1c28b9b4c97b0c91c693f892635354b"
-read_as: "approved"
-task: null
+content_hash: "0317daca363533e036429f8b9dfcdb7a5976232f5a251b4ceea4d856808f96b6"
+read_as: "approved_fallback"
+task: "CLE-T-KTPH58"
 source_paths: []
-mirror_sha256: "ea3f8a3e87c8bd8d4eb2f30eac9645cb52d587cc0409f5c6abe2ed0f8339b0ed"
-etag: "sha256-621ad24c5dc6d6347373684be0379bae3b85698af150c1665da57c2192a59c0b"
+mirror_sha256: "d41c730aaa5664f593cdb4c904add354d73952693d0955439322b155cd583c59"
+etag: "sha256-5089a3c34009fd6dba874d82a80c20d5c2f5c36db3f34aeb5d90124b91553aa8"
 ---
 ## 개요
 
@@ -37,12 +37,13 @@ etag: "sha256-621ad24c5dc6d6347373684be0379bae3b85698af150c1665da57c2192a59c0b"
 - 가드는 `@WorkspaceId()` 를 소비하는(`handlerConsumesWorkspaceId`) 라우트와 경로 파라미터로 받는 워크스페이스 없이 `@Roles()` 가 붙은 라우트에서 헤더 · 토큰이 가리키는 현재 워크스페이스를 검사한다. `@Roles()` 라우트는 파라미터로 드러내지 않아도 토큰의 `activeWorkspaceId` 클레임이 가리키는 현재 워크스페이스를 쓸 수 있어서다. 경로로 받는 워크스페이스(`@WorkspaceParam(...)`)는 아래 「경로 파라미터로 받는 워크스페이스」 가 다룬다. 그 라우트는 검증에서 빠지는 것이 아니라 인가 대상이 경로 값으로 바뀐다. `@WorkspaceId()` 도 함께 쓸 때만 헤더 · 토큰이 가리키는 현재 워크스페이스의 멤버십을 따로 본다.
 - 제외 대상은 (a) `@Public()` 라우트와 `request.user` 가 없는 미인증 요청(판정은 `JwtAuthGuard` 몫), (b) `@Roles()` · `@WorkspaceId()` · `@WorkspaceParam(...)` 을 하나도 쓰지 않는 라우트다. 시스템 전역 API `GET /api/system-status/overview` 가 (b) 의 예이고 헤더가 와도 멤버십을 확인하지 않는다([시스템 상태](../CLE-OBS/CLE-OBS-STATUS.md)).
 - WebSocket 게이트웨이는 (a) 에 든다. 게이트웨이는 `@Public()` 이고 소켓 요청에는 `request.user` 가 없다. 핸드셰이크에서 토큰의 서명과 `exp` 만 확인하고 토큰 클레임의 워크스페이스를 그대로 쓴다. 그래서 멤버 제거는 액세스 토큰 만료(최대 15분)까지 구독에 반영되지 않는다. 이 창은 받아들인 동작이다([WebSocket 연결 「멤버 제거는 …」](../CLE-API/CLE-API-WS-CONN.md#멤버-제거는-액세스-토큰-만료까지-소켓에-전파하지-않는다)). 재개 명령과 마지막 턴 재시도는 명령마다 역할을 DB 에서 읽고 가드와 같은 코드로 거부한다.
+- 가드는 요청 본문이 가리키는 워크스페이스를 보지 않는다. [절차집 템플릿 공유](../CLE-SOP/CLE-SOP-TEMPLATE.md#권한)의 공유 대상 워크스페이스는 서비스가 대상마다 요청자의 역할을 확인한다. 역할이 모자라면 가드의 403 이 아니라 422 `PROCEDURE_BOOK_SHARED_TEMPLATE_TARGET_NOT_ALLOWED` 로 거부한다.
 
 ### 경로 파라미터로 받는 워크스페이스
 
 - 경로로 워크스페이스를 받는 라우트(`/api/workspaces/:id/...` 14곳과 전환 `POST /api/auth/workspaces/:id/switch` 1곳)는 헤더·토큰이 아니라 경로 값이 인가 대상이다. 이 파라미터는 `@WorkspaceParam('<name>')` 으로 바인딩한다.
 - `RolesGuard` 는 `@WorkspaceId()` 와 같은 방식(`ROUTE_ARGS_METADATA` 의 팩토리 identity)으로 이 소비를 알아보고 등록된 이름의 경로 값을 인가 대상으로 쓴다. 경로 값은 토큰이 확인한 적이 없으므로 멤버십을 항상 조회한다.
-- 역할 요구는 서비스 계층과 같게 `@Roles()` 로 적는다. 소유자·관리자 요구 8곳은 `@Roles('admin')`, 소유자 요구 2곳(워크스페이스 삭제 `remove`, `transferOwnership`)은 `@Roles('owner')`, 멤버면 되는 곳은 `@Roles()` 없이 둔다. `transferOwnership` 은 처음 만들 때부터 `@Roles('owner')` 였다.
+- 역할 요구는 서비스 계층과 같게 `@Roles()` 로 적는다. 소유자·관리자 요구 8곳은 `@Roles('admin')`, 소유자 요구 2곳(워크스페이스 삭제 `remove`, `transferOwnership`)은 `@Roles('owner')`, 멤버면 되는 곳은 `@Roles()` 없이 둔다.
 - 컨트롤러 핸들러가 워크스페이스 ID 를 평범한 `@Param` 으로 받는 것은 저장소 가드가 금지한다. `@Param(...)` 으로 받은 파라미터 이름이 `workspaceId` 이거나 `WorkspaceId` 로 끝나면 CI 가 실패한다. 허용 목록은 없다. 이름이 규칙 밖(`id` 등)이면 가드가 알아보지 못한다. 이것이 가드의 한계다.
 - Nest 는 가드를 파이프보다 먼저 돌린다. 가드가 받는 경로 값은 검증 전 원문이다. 가드는 헤더와 같은 `isUuidShaped` 로 형식만 보고, 형식이 아니면 판정하지 않고 넘긴다. 뒤의 `ParseUUIDPipe` 가 400 을 내고 핸들러는 돌지 않는다. 형식이 맞으면 파이프 범위 밖의 값이든 없는 워크스페이스든 가드가 멤버십을 조회해 403 이 된다.
 - 서비스 계층의 `assertMembership`·`assertAdmin` 검사는 남긴다. 가드 인식이 깨져 조용히 통과될 때의 두 번째 방어선이다. `leaveWorkspace`·`addMemberByEmail`·`transferOwnership` 은 워크스페이스를 조회하기 전에 인가를 먼저 한다. `removeMember` 는 대상 멤버를 조회하기 전에 요청자 멤버십을 먼저 본다. 관리자 이상 판정은 자기 자신 제거를 나가기로 넘긴 뒤에 한다. 트랜잭션 안에서 잠금을 잡고 다시 검사하는 곳(`leaveWorkspace`, `transferOwnership`)은 그 재검사를 두고 앞에 잠금 없는 인가를 먼저 둔다.
@@ -75,7 +76,7 @@ etag: "sha256-621ad24c5dc6d6347373684be0379bae3b85698af150c1665da57c2192a59c0b"
 - 관리 경로는 인가를 먼저 한다. 비멤버와 없는 워크스페이스는 그 단계에서 둘을 구분하지 않고 403 `NOT_A_MEMBER` 로 거부된다([가드 거부 에러 코드](#가드-거부-에러-코드)). 워크스페이스를 지우면 멤버십도 함께 지워진다. 그래서 404 는 사실상 인가와 조회 사이에 다른 요청이 그 워크스페이스를 지운 경합에서만 난다.
 - 통합을 만드는 트랜잭션(통합 생성, Cafe24 Private·MakeShop `oauth/begin`)은 같은 경합에서 이 코드를 쓰지 않는다. 워크스페이스 자체가 아니라 그 안에 통합을 만드는 요청이라 가드와 같은 403 `NOT_A_MEMBER` 로 거부한다([가드 거부 에러 코드](#가드-거부-에러-코드)). 공개 범위 전환은 대상 통합도 워크스페이스와 함께 지워졌으므로 404 `RESOURCE_NOT_FOUND` 다([통합 관리](../CLE-INT/CLE-INT-MANAGE.md#위험-영역-탭)).
 - 토큰 검증의 401 은 액세스 토큰으로 인증하는 모든 요청에서 날 수 있다. 예를 들어 초대로 가입해 개인 워크스페이스가 없는 사용자가 유일한 팀 워크스페이스에서 나가면 그 뒤 요청은 이 401 이 된다. 토큰 클레임을 대신할 워크스페이스를 찾는 순서는 [전환 API 와 토큰](CLE-ACCT-WS-SPACE.md#전환-api-와-토큰) 과 같다.
-- 토큰 검증의 401 은 2026-11-12 결정대로 2026-11-14 부터 `NO_WORKSPACE_AVAILABLE` 로 나간다(NERV Task `CLE-T-ZPPWK4`). 조건과 메시지는 바뀌지 않았다. `WORKSPACE_NOT_FOUND` 는 관리 경로의 404 하나만 남았다. 카탈로그는 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 에 있다.
+- `WORKSPACE_NOT_FOUND` 는 관리 경로의 404 에만 쓴다. 토큰 검증의 401 에 다른 코드를 쓰는 이유는 [Rationale](#토큰-검증의-401-에-새-코드-no_workspace_available-을-주기로-했다) 에 있다. 카탈로그는 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 에 있다.
 
 ### `X-Workspace-Id` 형식 검사
 
@@ -190,3 +191,4 @@ NERV Task `CLE-T-CHP94Z` 에서 가드 거부 본문(`workspace-roles.ts`)과 �
 
 - **기각: 한국어를 그대로 둔다.** 영어 로케일에서 한국어가 보이고 규칙 3 과 어긋난 채 남는다.
 - **기각: 서버가 `Accept-Language` 로 문구를 고른다.** 규칙 3 이 금지하고 사전이 둘로 갈린다.
+

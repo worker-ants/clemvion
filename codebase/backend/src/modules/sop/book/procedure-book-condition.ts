@@ -56,6 +56,8 @@ export const VALUE_SOURCE_TAGS = [
 
 /** 요청 건이 수집한 필요 값을 읽는 변수의 접두어 */
 export const COLLECTED_VARIABLE_PREFIX = 'collected.';
+/** 결과 확인 조회의 출력을 읽는 변수의 접두어. `outcomeCheck.succeeded` 에만 쓴다. */
+export const OUTPUT_VARIABLE_PREFIX = 'output.';
 /** principal 을 읽는 변수. 필요 값 이름으로 세지 않는다. */
 export const PRINCIPAL_VARIABLE = 'principal';
 

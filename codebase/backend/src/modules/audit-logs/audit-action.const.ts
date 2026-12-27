@@ -72,6 +72,15 @@ export const AUDIT_ACTIONS = {
   MODEL_CONFIG_UPDATE: 'model_config.update',
   MODEL_CONFIG_DELETE: 'model_config.delete',
   MODEL_CONFIG_SET_DEFAULT: 'model_config.set_default',
+  // 절차집 템플릿 공유. `left` 만 공유받은 워크스페이스에 남고 나머지는 게시한 워크스페이스에 남는다. `details` 에 정의의
+  // 내용은 싣지 않는다. 근거: [SOP 절차집 템플릿 공유](CLE-SOP-TEMPLATE) 「감사 로그」.
+  PROCEDURE_BOOK_SHARED_TEMPLATE_PUBLISHED:
+    'procedure_book_shared_template.published',
+  PROCEDURE_BOOK_SHARED_TEMPLATE_TARGETS_UPDATED:
+    'procedure_book_shared_template.targets_updated',
+  PROCEDURE_BOOK_SHARED_TEMPLATE_WITHDRAWN:
+    'procedure_book_shared_template.withdrawn',
+  PROCEDURE_BOOK_SHARED_TEMPLATE_LEFT: 'procedure_book_shared_template.left',
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

@@ -80,6 +80,29 @@ export class ProcedureBookLatestVersionDto {
   workflowLabels: string[];
 }
 
+// 근거: NERV `CLE-SOP-TEMPLATE` 「새 버전 알림」 · 「API」.
+/** 절차집을 만들 때 쓴 공유 템플릿. */
+export class ProcedureBookSharedTemplateOriginDto {
+  @ApiProperty({
+    example: '본점 CS 절차',
+    description: '만들 때의 템플릿 이름',
+  })
+  name: string;
+
+  @ApiProperty({ example: 1, minimum: 1, description: '만들 때의 게시 버전' })
+  publishVersion: number;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 2,
+    minimum: 1,
+    description:
+      '지금 게시 버전. 공유가 끊겼거나 게시를 거뒀으면 null 이다. publishVersion 보다 크면 새 버전이 있다',
+  })
+  currentPublishVersion: number | null;
+}
+
 /** 절차집 목록 항목. 상세에서 `draft` 와 `embeddingConfigured` 를 뺀 모양이다. */
 export class ProcedureBookSummaryDto {
   @ApiProperty({ format: 'uuid' })
@@ -97,6 +120,13 @@ export class ProcedureBookSummaryDto {
     example: 'cafe24-cs-standard',
   })
   templateKey: string | null;
+
+  @ApiProperty({
+    type: () => ProcedureBookSharedTemplateOriginDto,
+    nullable: true,
+    description: '공유 템플릿으로 만들지 않았으면 null',
+  })
+  sharedTemplate: ProcedureBookSharedTemplateOriginDto | null;
 
   @ApiProperty({
     type: () => ProcedureBookLatestVersionDto,

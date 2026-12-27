@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuditLogsModule } from '../../audit-logs/audit-logs.module';
 import { LlmModule } from '../../llm/llm.module';
 import { ModelConfigModule } from '../../model-config/model-config.module';
 import { Node } from '../../nodes/entities/node.entity';
@@ -12,6 +13,7 @@ import { ProcedureBookApprovalService } from './procedure-book-approval.service'
 import { ProcedureBookApprovedFactsQuery } from './procedure-book-approved-facts.query';
 import { ProcedureBookChecker } from './procedure-book-checker';
 import { ProcedureBookPortFactory } from './procedure-book-port';
+import { ProcedureBookPublishService } from './procedure-book-publish.service';
 import { ProcedureBookTemplatesController } from './procedure-book-templates.controller';
 import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
@@ -25,6 +27,7 @@ import { ProcedureBooksService } from './procedure-books.service';
     TypeOrmModule.forFeature([ProcedureBook, ProcedureBookVersion, User, Node]),
     ModelConfigModule,
     LlmModule,
+    AuditLogsModule,
   ],
   controllers: [
     ProcedureBooksController,
@@ -38,6 +41,7 @@ import { ProcedureBooksService } from './procedure-books.service';
     ModelConfigUsagesService,
     ProcedureBookChecker,
     ProcedureBookApprovalService,
+    ProcedureBookPublishService,
     ProcedureBookPortFactory,
     ProcedureBookYamlImporter,
     ProcedureBookApprovedFactsQuery,

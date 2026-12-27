@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
@@ -20,6 +21,12 @@ import {
 } from '../book';
 import { PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN } from '../book/procedure-book-errors';
 import { countOpenSopApprovalRequests } from '../approval/sop-approval-request.store';
+import {
+  findCurrentPublishVersions,
+  lockUsableSharedTemplate,
+  sharedTemplateDefinitionInvalid,
+  type UsableSharedTemplate,
+} from '../shared-templates';
 import { findProcedureBookTemplate } from '../templates/procedure-book-templates';
 import { CreateProcedureBookDto } from './dto/create-procedure-book.dto';
 import { ImportProcedureBookDto } from './dto/import-procedure-book.dto';
@@ -67,6 +74,26 @@ interface DraftUpdateSet {
   updatedBy?: string;
 }
 
+/** 새 절차집의 초안과 그 초안의 출처. 기본 템플릿과 공유 템플릿 가운데 하나만 있거나 둘 다 없다. */
+type InitialDraft = Pick<
+  ProcedureBook,
+  | 'draft'
+  | 'templateKey'
+  | 'sharedTemplateId'
+  | 'sharedTemplateName'
+  | 'sharedTemplatePublishVersion'
+>;
+
+/** 공유 템플릿으로 만들지 않은 절차집의 세 열 */
+const NO_SHARED_TEMPLATE = {
+  sharedTemplateId: null,
+  sharedTemplateName: null,
+  sharedTemplatePublishVersion: null,
+} as const;
+
+/** 공유 템플릿의 정의가 맞지 않을 때 서버 로그에 남기는 자리의 수 */
+const MAX_LOGGED_PATHS = 10;
+
 /** 목록 정렬 허용 목록. 근거: NERV `CLE-SOP-BOOK-UI` 「목록」. */
 const SORT_COLUMNS: Readonly<Record<string, string>> = {
   name: 'pb.name',
@@ -98,6 +125,9 @@ const LIST_COLUMNS = [
   'pb.description',
   'pb.draftRevision',
   'pb.templateKey',
+  'pb.sharedTemplateId',
+  'pb.sharedTemplateName',
+  'pb.sharedTemplatePublishVersion',
   'pb.createdBy',
   'pb.updatedBy',
   'pb.createdAt',
@@ -161,6 +191,8 @@ function buildDraftSet(dto: UpdateProcedureBookDto): DraftUpdateSet {
  */
 @Injectable()
 export class ProcedureBooksService {
+  private readonly logger = new Logger(ProcedureBooksService.name);
+
   constructor(
     @InjectRepository(ProcedureBook)
     private readonly bookRepository: Repository<ProcedureBook>,
@@ -198,15 +230,20 @@ export class ProcedureBooksService {
     const [books, totalItems] = await qb.getManyAndCount();
 
     const latest = await this.findLatestVersions(books.map((b) => b.id));
-    const [names, current] = await Promise.all([
+    const [names, current, publishVersions] = await Promise.all([
       findProcedureBookUserNames(this.userRepository, [
         ...books.map((b) => b.updatedBy),
         ...[...latest.values()].map((v) => v.approved_by),
       ]),
       this.findCurrentEmbeddingConfig(workspaceId),
+      findCurrentPublishVersions(
+        this.dataSource.manager,
+        workspaceId,
+        books.map((b) => b.sharedTemplateId),
+      ),
     ]);
     const items = books.map((book) =>
-      toSummaryDto(book, latest.get(book.id), names, current),
+      toSummaryDto(book, latest.get(book.id), names, current, publishVersions),
     );
     return PaginatedResponseDto.create(items, totalItems, page, limit);
   }
@@ -223,27 +260,43 @@ export class ProcedureBooksService {
    * 초안과 revision 1 로 만든다. 승인 버전은 만들지 않는다(REQ-SOPBOOK-001).
    *
    * - `files` 를 주면 가져오기와 같은 규칙으로 읽어 초안을 채운다. 읽지 못하거나 구조가 틀리면 400 이다(REQ-SOPBOOK-007).
-   *   둘 다 없으면 빈 정의다. `templateKey` 와 `files` 를 함께 주는 요청은 DTO 가 400 으로 막는다.
+   *   셋 다 없으면 빈 정의다. `files` · `templateKey` · `sharedTemplateId` 를 함께 주는 요청은 DTO 가 400 으로 막는다.
    * - `templateKey` 를 주면 그 시점의 템플릿 정의를 초안으로 복사하고 `template_key` 를 남긴다(REQ-SOPBOOK-034).
    *   템플릿을 나중에 바꿔도 이미 만든 절차집은 바뀌지 않는다. 없는 키는 404 `RESOURCE_NOT_FOUND` 다(REQ-SOPBOOK-004).
+   * - `sharedTemplateId` 를 주면 지금 게시 버전의 정의를 초안으로 복사하고 만들 때의 이름과 게시 버전을 남긴다. 템플릿 행을
+   *   잠근 트랜잭션에서 저장하므로 게시 거두기나 공유 끊기와 겹치면 먼저 끝난 쪽을 따른다. 쓸 수 없는 템플릿은 404,
+   *   지금 형식에 맞지 않는 정의는 422 다(NERV `CLE-SOP-TEMPLATE` REQ-SOPTEMPLATE-008 ~ 010).
    */
   async create(
     workspaceId: string,
     userId: string,
     dto: CreateProcedureBookDto,
   ): Promise<ProcedureBookDetailDto> {
-    const { draft, templateKey } = await this.initialDraft(dto);
-    const entity = this.bookRepository.create({
-      workspaceId,
-      name: dto.name,
-      description: dto.description ?? null,
-      draft,
-      draftRevision: 1,
-      templateKey,
-      createdBy: userId,
-      updatedBy: userId,
+    const { sharedTemplateId } = dto;
+    if (sharedTemplateId === undefined) {
+      const initial = await this.initialDraft(dto);
+      const saved = await this.insertBook(
+        this.bookRepository,
+        workspaceId,
+        userId,
+        dto,
+        initial,
+      );
+      return this.buildDetail(saved);
+    }
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const template = await lockUsableSharedTemplate(sharedTemplateId, {
+        manager,
+        workspaceId,
+      });
+      return this.insertBook(
+        manager.getRepository(ProcedureBook),
+        workspaceId,
+        userId,
+        dto,
+        this.sharedTemplateDraft(template),
+      );
     });
-    const saved = await this.bookRepository.save(entity);
     return this.buildDetail(saved);
   }
 
@@ -398,13 +451,13 @@ export class ProcedureBooksService {
   }
 
   /**
-   * 만들기 요청의 첫 초안과 `template_key`. 템플릿 · YAML 파일 · 빈 정의 순으로 본다.
+   * 만들기 요청의 첫 초안과 `template_key`. 기본 템플릿 · YAML 파일 · 빈 정의 순으로 본다. 공유 템플릿은 잠근 트랜잭션에서
+   * 읽으므로 여기서 보지 않는다(`create`).
    * 템플릿 키가 없으면 404 다. YAML 가져오기의 거절은 `importDefinitionOrThrow` 와 같다.
    */
-  private async initialDraft(dto: CreateProcedureBookDto): Promise<{
-    draft: ProcedureBookDefinition;
-    templateKey: string | null;
-  }> {
+  private async initialDraft(
+    dto: CreateProcedureBookDto,
+  ): Promise<InitialDraft> {
     if (dto.templateKey !== undefined) {
       const template = findProcedureBookTemplate(dto.templateKey);
       if (!template) {
@@ -413,15 +466,69 @@ export class ProcedureBooksService {
           message: 'Procedure book template not found',
         });
       }
-      return { draft: template.definition, templateKey: template.key };
+      return {
+        draft: template.definition,
+        templateKey: template.key,
+        ...NO_SHARED_TEMPLATE,
+      };
     }
     if (dto.files !== undefined) {
       return {
         draft: await this.importDefinitionOrThrow(dto.files),
         templateKey: null,
+        ...NO_SHARED_TEMPLATE,
       };
     }
-    return { draft: createEmptyProcedureBookDefinition(), templateKey: null };
+    return {
+      draft: createEmptyProcedureBookDefinition(),
+      templateKey: null,
+      ...NO_SHARED_TEMPLATE,
+    };
+  }
+
+  /**
+   * 공유 템플릿으로 만드는 초안. 게시한 뒤 정의 형식이 바뀌었을 수 있어서 다시 정규화한다. 맞지 않으면 422 다. 만드는 사람은
+   * 그 정의를 볼 수 없으므로 어긋난 자리는 서버 로그에만 남긴다. 정의에 적힌 값은 로그에도 남기지 않는다.
+   */
+  private sharedTemplateDraft(template: UsableSharedTemplate): InitialDraft {
+    const normalized = normalizeProcedureBookDefinition(template.definition);
+    if (!normalized.ok) {
+      const paths = normalized.errors
+        .slice(0, MAX_LOGGED_PATHS)
+        .map((error) => error.path);
+      this.logger.error(
+        `shared template definition is invalid (template ${template.id}, publish version ${template.publishVersion}, ${normalized.totalErrors} errors): ${JSON.stringify(paths)}`,
+      );
+      throw sharedTemplateDefinitionInvalid();
+    }
+    return {
+      draft: normalized.definition,
+      templateKey: null,
+      sharedTemplateId: template.id,
+      sharedTemplateName: template.name,
+      sharedTemplatePublishVersion: template.publishVersion,
+    };
+  }
+
+  /** 절차집 행을 만든다. 초안 revision 은 1 이다. */
+  private insertBook(
+    repository: Repository<ProcedureBook>,
+    workspaceId: string,
+    userId: string,
+    dto: CreateProcedureBookDto,
+    initial: InitialDraft,
+  ): Promise<ProcedureBook> {
+    return repository.save(
+      repository.create({
+        workspaceId,
+        name: dto.name,
+        description: dto.description ?? null,
+        ...initial,
+        draftRevision: 1,
+        createdBy: userId,
+        updatedBy: userId,
+      }),
+    );
   }
 
   /**
@@ -478,14 +585,17 @@ export class ProcedureBooksService {
     book: ProcedureBook,
   ): Promise<ProcedureBookDetailDto> {
     const latest = (await this.findLatestVersions([book.id])).get(book.id);
-    const [names, current] = await Promise.all([
+    const [names, current, publishVersions] = await Promise.all([
       findProcedureBookUserNames(
         this.userRepository,
         latest ? [book.updatedBy, latest.approved_by] : [book.updatedBy],
       ),
       this.findCurrentEmbeddingConfig(book.workspaceId),
+      findCurrentPublishVersions(this.dataSource.manager, book.workspaceId, [
+        book.sharedTemplateId,
+      ]),
     ]);
-    return toDetailDto(book, latest, names, current);
+    return toDetailDto(book, latest, names, current, publishVersions);
   }
 
   /** 상세에 저장한 초안의 승인 검증 결과(정의 검사 · 바인딩 검사)를 더한다. 검증 요청 · 승인과 같은 검사다. */

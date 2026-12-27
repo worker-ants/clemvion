@@ -107,8 +107,17 @@ const graphNode = (page: Page, key: string) => page.locator(`.react-flow__node[d
 const graphEdge = (page: Page, key: string) => page.locator(`.react-flow__edge[data-id="${key}"]`);
 const panel = (page: Page) => page.getByTestId("graph-panel");
 
+/**
+ * 그래프를 화면 가운데로 옮긴다. `page.mouse` 는 화면 좌표를 쓰고 스크롤하지 않는다. 저장하지 않은 변경 안내처럼 그래프 위에
+ * 줄이 더해지면 노드가 화면 밖으로 밀리므로 좌표를 읽기 전에 부른다.
+ */
+async function showGraph(page: Page) {
+  await page.locator(".react-flow").evaluate((canvas) => canvas.scrollIntoView({ block: "center" }));
+}
+
 /** 간선 경로의 가운데 점을 누른다. 곡선이라 상자 가운데가 선 위에 있지 않다. */
 async function clickEdge(page: Page, key: string) {
+  await showGraph(page);
   const point = await graphEdge(page, key)
     .locator("path.react-flow__edge-path")
     .evaluate((path: SVGPathElement) => {
@@ -125,6 +134,7 @@ async function clickEdge(page: Page, key: string) {
 
 /** 노드를 세로로 끌어 옮긴다. */
 async function dragNode(page: Page, key: string, dy: number) {
+  await showGraph(page);
   const box = await graphNode(page, key).boundingBox();
   if (!box) throw new Error("node not on screen");
   const x = box.x + box.width / 2;
@@ -137,6 +147,7 @@ async function dragNode(page: Page, key: string, dy: number) {
 
 /** 노드의 시작 연결점에서 다른 노드의 몸통까지 끌어 놓는다. */
 async function dragConnect(page: Page, from: string, to: string) {
+  await showGraph(page);
   const handle = graphNode(page, from).locator(".react-flow__handle.source");
   const start = await handle.boundingBox();
   const end = await graphNode(page, to).boundingBox();

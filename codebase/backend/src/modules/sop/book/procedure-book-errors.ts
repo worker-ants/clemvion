@@ -55,6 +55,42 @@ export const PROCEDURE_BOOK_EMBEDDING_FAILED =
 export const PROCEDURE_BOOK_IMPORT_TIMEOUT = 'PROCEDURE_BOOK_IMPORT_TIMEOUT';
 
 /**
+ * 확인할 자리를 확인했다는 표시(`reviewed: true`) 없이 절차집을 게시하려 할 때의 422 코드. `details` 는 없다.
+ * 근거: NERV `CLE-SOP-TEMPLATE` REQ-SOPTEMPLATE-005.
+ */
+export const PROCEDURE_BOOK_SHARED_TEMPLATE_REVIEW_REQUIRED =
+  'PROCEDURE_BOOK_SHARED_TEMPLATE_REVIEW_REQUIRED';
+
+/**
+ * 게시 요청의 승인 버전이 최신이 아니거나 `expectedPublishVersion` 이 지금 게시 버전과 다를 때의 409 코드.
+ * `details.approvedVersion` · `details.publishVersion` 에 지금 값을 싣는다. 근거: NERV `CLE-SOP-TEMPLATE` REQ-SOPTEMPLATE-003.
+ */
+export const PROCEDURE_BOOK_SHARED_TEMPLATE_VERSION_CONFLICT =
+  'PROCEDURE_BOOK_SHARED_TEMPLATE_VERSION_CONFLICT';
+
+/** 승인 버전이 없는 절차집을 게시하려 할 때의 409 코드. `details` 는 없다. 근거: NERV `CLE-SOP-TEMPLATE` 「API」. */
+export const PROCEDURE_BOOK_SHARED_TEMPLATE_SOURCE_NOT_APPROVED =
+  'PROCEDURE_BOOK_SHARED_TEMPLATE_SOURCE_NOT_APPROVED';
+
+/**
+ * 새로 더하는 공유 대상 가운데 없는 워크스페이스나 요청한 사람이 편집자 이상이 아닌 워크스페이스가 있을 때의 422 코드.
+ * 둘을 가르지 않고 `details.workspaceIds` 에 함께 싣는다. 근거: NERV `CLE-SOP-TEMPLATE` REQ-SOPTEMPLATE-006.
+ */
+export const PROCEDURE_BOOK_SHARED_TEMPLATE_TARGET_NOT_ALLOWED =
+  'PROCEDURE_BOOK_SHARED_TEMPLATE_TARGET_NOT_ALLOWED';
+
+/** 바꾼 뒤의 공유 대상이 상한을 넘을 때의 422 코드. `details` 는 `{ limit }` 다. 근거: NERV `CLE-SOP-TEMPLATE` 「API」. */
+export const PROCEDURE_BOOK_SHARED_TEMPLATE_TARGET_LIMIT_EXCEEDED =
+  'PROCEDURE_BOOK_SHARED_TEMPLATE_TARGET_LIMIT_EXCEEDED';
+
+/**
+ * 공유 템플릿의 정의가 지금 형식에 맞지 않아 절차집을 만들 수 없을 때의 422 코드. `details` 는 없다. 만드는 사람이 고칠 수
+ * 없어서 `PROCEDURE_BOOK_DEFINITION_INVALID` 와 나눴다. 근거: NERV `CLE-SOP-TEMPLATE` REQ-SOPTEMPLATE-009.
+ */
+export const PROCEDURE_BOOK_SHARED_TEMPLATE_DEFINITION_INVALID =
+  'PROCEDURE_BOOK_SHARED_TEMPLATE_DEFINITION_INVALID';
+
+/**
  * 구조 에러 하나. 400 응답의 `details.errors[]` 항목 모양이다(`CLE-SOP-BOOK-UI-API` 「에러」).
  *
  * - `file` · `line` · `column` 은 YAML 가져오기에서 위치를 찾았을 때만 싣는다. 줄과 열은 1부터 센다.

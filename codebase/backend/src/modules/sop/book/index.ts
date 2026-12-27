@@ -124,3 +124,8 @@ export {
   validateProcedureBookCondition,
   VALUE_SOURCE_TAGS,
 } from './procedure-book-condition';
+export {
+  collectReviewItems,
+  type ReviewItem,
+  type ReviewItemKind,
+} from './procedure-book-review-items';

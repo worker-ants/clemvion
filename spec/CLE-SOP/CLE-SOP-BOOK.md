@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK"
 title: "절차집"
 type: "feature"
-version: 21
+version: 23
 status: "approved"
 requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040", "REQ-SOPBOOK-041", "REQ-SOPBOOK-042", "REQ-SOPBOOK-043", "REQ-SOPBOOK-044", "REQ-SOPBOOK-045", "REQ-SOPBOOK-046", "REQ-SOPBOOK-047", "REQ-SOPBOOK-048", "REQ-SOPBOOK-049", "REQ-SOPBOOK-050", "REQ-SOPBOOK-051", "REQ-SOPBOOK-052", "REQ-SOPBOOK-053", "REQ-SOPBOOK-054", "REQ-SOPBOOK-055"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "5b56dab189422b20b9802eb9eeed04af2093c74e4dce3b4331adc09a45c31469"
+content_hash: "6bc39f08d051d5bca2f609b9fcae480c5a123ef25c8e704d801129a3454ef03f"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-KTPH58"
 source_paths: []
-mirror_sha256: "901659d955890516da8a93e13bbf684129acb465638ab77ce8ce035bbc13c981"
-etag: "sha256-3ba6f4b4256ee64818ee38aadf7def87e661e3fca845cf393e723131a1437302"
+mirror_sha256: "17369a6e8742a4dc739595d3e9c2b9943b894e407a8c903417211d4d79239fc9"
+etag: "sha256-da63972315d0ad2b67894f77a0bf3bef163e69ecfea619c5666eb3f491ddeedf"
 ---
 ## 개요
 
@@ -29,7 +29,8 @@ etag: "sha256-3ba6f4b4256ee64818ee38aadf7def87e661e3fca845cf393e723131a1437302"
 - 대화 시나리오를 돌려 기대와 비교하는 화면과 API: [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md)
 - 규정 문서에서 초안에 더할 항목을 제안받는 화면과 API: [SOP 작성 어시스턴트](CLE-SOP-AUTHOR.md)
 - 고객이 확정한 승인 수준의 action 을 담당자가 승인하거나 거절하는 화면과 API: [SOP 승인 요청](CLE-SOP-APPROVAL.md). 이 문서의 승인은 초안을 승인 버전으로 만드는 일이다
-- 뒤 단계의 기능(템플릿 공유 등): [SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)
+- 승인 버전을 템플릿으로 게시해 다른 워크스페이스에서도 쓰는 기능: [SOP 절차집 템플릿 공유](CLE-SOP-TEMPLATE.md)
+- 뒤 단계의 기능: [SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)
 
 ## 용어
 
@@ -60,6 +61,7 @@ etag: "sha256-3ba6f4b4256ee64818ee38aadf7def87e661e3fca845cf393e723131a1437302"
 | [작성 실행](CLE-SOP-AUTHOR.md#권한과-워크스페이스-경계) 요청 · 조회 · 취소 | 가능 | 403 `EDITOR_REQUIRED` |
 | 고객 요청 승인의 목록 조회([SOP 승인 요청 — 데이터 모델과 API 「API」](CLE-SOP-APPROVAL-DATA.md#api)) | 가능 | 가능 |
 | 고객 요청의 승인 · 거절 | 가능. 관리자만 결정하게 한 요청이면 편집자는 403 `ADMIN_REQUIRED` | 403 `EDITOR_REQUIRED` |
+| [템플릿 게시와 공유 관리](CLE-SOP-TEMPLATE.md#권한) | 관리자 이상만 가능. 편집자는 403 `ADMIN_REQUIRED` | 403 `ADMIN_REQUIRED` |
 
 멤버가 아닌 요청은 역할 가드가 403 `NOT_A_MEMBER` 로 거절한다([API 인가](../CLE-ACCT/CLE-ACCT-WS-AUTHZ.md)).
 
@@ -128,8 +130,11 @@ flowchart LR
 - 사용처는 워크플로우의 현재 정의만 본다. 버전 스냅샷의 참조는 삭제를 막지 않고 복원할 때 비운다([노드의 통합 참조](../CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조)).
 - 결정을 기다리거나 아직 반영하지 않은 고객 요청의 승인 요청이 있는 절차집은 409 `PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN` 으로 거절한다([SOP 승인 요청 — 데이터 모델과 API 「API」](CLE-SOP-APPROVAL-DATA.md#api)).
 - 지우면 초안과 승인 버전, [보강함의 처리 기록](CLE-SOP-INBOX.md#삭제), [시나리오와 시나리오 실행 결과](CLE-SOP-SCENARIO.md#데이터-모델), [작성 실행과 그 제안](CLE-SOP-AUTHOR.md#데이터-모델), 고객 요청의 승인 기록([SOP 승인 요청 — 데이터 모델과 API 「데이터 모델」](CLE-SOP-APPROVAL-DATA.md#데이터-모델))을 모두 지운다. 그 절차집으로 좁힌 [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md)도 함께 지운다. 규칙을 직접 지우는 권한은 관리자에게만 있지만 절차집은 편집자도 지우므로 삭제 확인 창에서 규칙도 지워진다고 알린다. 작성 실행의 제안도 지워진다고 함께 알린다. 지운 절차집을 노드가 찾지 못할 때의 결과는 [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 정한다.
+- 게시한 공유 템플릿은 함께 지우지 않고 확인 창에서 알린다([근거](CLE-SOP-TEMPLATE.md#원본을-지워도-공유-템플릿은-남긴다)).
 
 ## 템플릿
+
+이 절은 서버와 함께 배포하는 기본 템플릿만 다룬다. 워크스페이스가 게시한 공유 템플릿은 [SOP 절차집 템플릿 공유](CLE-SOP-TEMPLATE.md)가 정한다.
 
 1단계 템플릿은 「Cafe24 쇼핑몰 CS 표준 절차집」(`cafe24-cs-standard`) 하나다. agent-demo 의 이커머스 CS 절차 · 개념 · 안내 문서를 옮기고 `returns: data` 계약마다 Cafe24 바인딩을 붙인 정의다. 계약 ID 는 agent-demo 도구 카탈로그의 ID 를 그대로 쓴다. 주문 품목 계약 `orders.listItems` 만 새로 더했다.
 
@@ -298,6 +303,7 @@ flowchart LR
 
 - 백엔드 실행 이미지에는 빌드 결과(`dist`)만 들어간다.
 - 기각: 저장소의 YAML 파일을 서버가 읽는 안. 빌드에 파일 복사 단계를 더해야 한다.
+- 2026-12-27: 이 결정은 기본 템플릿에만 해당한다. 공유 템플릿은 DB 에 둔다.
 
 ### 저장 구조는 하위 문서로 나눈다
 

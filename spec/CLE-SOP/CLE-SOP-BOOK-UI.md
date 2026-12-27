@@ -2,25 +2,25 @@
 id: "CLE-SOP-BOOK-UI"
 title: "절차집 — 화면과 API"
 type: "design"
-version: 24
+version: 26
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "e4de7763ae3197ad2b38a1e3a185b7a1fdffba9739a2c9cb1979d5f69db3f5a7"
+content_hash: "8abaea54476f44ac6db02ed318300c2731245df4344ff3f5d6c593fd4223400e"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-KTPH58"
 source_paths: []
-mirror_sha256: "4135acf835d9b1ed8bc4219396e3bc6b1d6459695804b0e93ae2fe2bdcd0009d"
-etag: "sha256-d938286ba4789489047bcd1779e9ee11d3eb3d4ffab43870f39182d265059e48"
+mirror_sha256: "9253c2f3c7849d51027707bfd1bcf233f07e5934e77dfd85d27ef97f416c98a4"
+etag: "sha256-a178ccc818f24ae83c1f32f2ecf2bce63a70978c45e4bdeb401d9f81dcc2a6b9"
 ---
 ## 개요
 
 [절차집](CLE-SOP-BOOK.md)의 1단계 화면과 템플릿을 정한다. REST API 는 하위 문서가 정한다. 이 문서에는 요구사항 번호가 없고 부모 문서의 권한 · 화면 요구사항을 자세히 적는다. 정의 필드의 뜻은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md), 검증 코드는 [승인 검증](CLE-SOP-BOOK-CHECK.md)에 있다.
 
-상세의 「보강함」 탭은 [SOP 보강함](CLE-SOP-INBOX.md#화면)이, 「시나리오」 탭은 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#화면)가, 「고객 요청 승인」 탭은 [SOP 승인 요청 「화면」](CLE-SOP-APPROVAL.md#화면)이, 「문서에서 초안 만들기」 패널은 [SOP 작성 어시스턴트](CLE-SOP-AUTHOR.md#화면)가 정한다. 초안과 승인 버전의 비교 화면 같은 나머지 2 · 3단계 화면은 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
+상세의 「보강함」 탭은 [SOP 보강함](CLE-SOP-INBOX.md#화면)이, 「시나리오」 탭은 [SOP 시나리오 테스트](CLE-SOP-SCENARIO.md#화면)가, 「고객 요청 승인」 탭은 [SOP 승인 요청 「화면」](CLE-SOP-APPROVAL.md#화면)이, 「문서에서 초안 만들기」 패널은 [SOP 작성 어시스턴트](CLE-SOP-AUTHOR.md#화면)가 정한다. 템플릿으로 게시하는 화면과 게시한 템플릿 목록, 절차집에 붙는 공유 템플릿 표시는 [SOP 절차집 템플릿 공유 「화면」](CLE-SOP-TEMPLATE.md#화면)이 정한다. 초안과 승인 버전의 비교 화면 같은 나머지 2 · 3단계 화면은 여기서 정하지 않는다([SOP 에이전트 「범위 밖」](CLE-SOP.md#범위-밖)).
 
 ## 하위 문서
 
@@ -48,11 +48,12 @@ etag: "sha256-d938286ba4789489047bcd1779e9ee11d3eb3d4ffab43870f39182d265059e48"
 - 이름 검색 · 정렬 · 페이지는 [목록 조회 쿼리 파라미터](../CLE-API/CLE-API-CONV-URL.md#41-목록-조회-쿼리-파라미터)를 따른다. 정렬 허용 목록은 `name` · `created_at` · `updated_at` 이고 기본 정렬 컬럼은 `updated_at` 이다. 기본 순서는 수정 시각 내림차순이 된다.
 - 편집자 이상에게 「새 절차집」 버튼을 보인다. 대화상자에서 이름 · 설명과 시작 방법(빈 정의 · 템플릿 · YAML 파일)을 고른다.
 - 시작 방법으로 템플릿을 고르면 템플릿 목록에서 하나를 고른다. 템플릿이 하나뿐이면 미리 골라 둔다. 템플릿마다 쓰는 서비스를 보이고 고른 템플릿에 필요한 권한 안내도 보인다([템플릿](#템플릿)).
+- 공유 템플릿도 이 대화상자에서 고른다. 목록을 나누는 방법은 [공유 템플릿으로 만들기](CLE-SOP-TEMPLATE.md#공유-템플릿으로-만들기)에 있다.
 - 뷰어에게는 쓰기 버튼을 보이지 않는다.
 
 ### 상세
 
-머리에 이름 · 최신 승인 버전 · 배지와 버튼(저장 · 검증 · 승인 · 문서에서 초안 만들기 · 가져오기 · 내보내기 · 삭제)을 둔다. 탭은 아래와 같다.
+머리에 이름 · 최신 승인 버전 · 배지와 버튼(저장 · 검증 · 승인 · 문서에서 초안 만들기 · 가져오기 · 내보내기 · 템플릿으로 게시 · 삭제)을 둔다. 탭은 아래와 같다.
 
 | 탭 | 내용 |
 | --- | --- |
@@ -177,6 +178,8 @@ etag: "sha256-d938286ba4789489047bcd1779e9ee11d3eb3d4ffab43870f39182d265059e48"
 
 ## 템플릿
 
+이 절은 기본 템플릿만 다룬다. 공유 템플릿은 [SOP 절차집 템플릿 공유](CLE-SOP-TEMPLATE.md)가 정한다.
+
 | 키 | 이름 | 서비스 유형 |
 | --- | --- | --- |
 | `cafe24-cs-standard` | Cafe24 쇼핑몰 CS 표준 절차집 | `cafe24` |
@@ -236,7 +239,7 @@ etag: "sha256-d938286ba4789489047bcd1779e9ee11d3eb3d4ffab43870f39182d265059e48"
 - `codebase/frontend/src/components/procedure-book/definition-edit.ts` · `reference-fields.ts` · `id-candidates.ts` · `editor-candidates.ts`: 정의 고치기 도우미, 「ID 필드 드롭다운」 표의 선언 테이블과 후보 모으기
 - `codebase/frontend/src/components/procedure-book/editor-dialogs.tsx` · `definition-yaml.ts`: 저장 충돌 대화상자(「다시 불러오기」 · 「내 변경 내려받기」 YAML 파일 `<절차집 이름>-unsaved.yaml`)와 ID 바꾸기 확인 대화상자
 - `codebase/frontend/src/components/procedure-book/use-leave-guard.ts`: 저장하지 않은 변경이 있을 때 떠나기 전에 묻기
-- `codebase/frontend/src/components/procedure-book/**` 의 나머지: 정의 보기 · 승인 검증 · 버전 이력 · 사용처 탭과 승인 · 가져오기 · 새 절차집 대화상자
+- `codebase/frontend/src/components/procedure-book/**` 의 나머지: 정의 보기 · 승인 검증 · 버전 이력 · 사용처 탭과 승인 · 가져오기 · 새 절차집 대화상자. 공유 템플릿 화면의 파일은 [SOP 절차집 템플릿 공유 「구현 위치」](CLE-SOP-TEMPLATE.md#구현-위치)에 있다
 - `codebase/frontend/src/lib/api/procedure-books.ts`: 절차집 API 클라이언트
 - `codebase/frontend/src/lib/i18n/dict/ko/procedureBooks.ts` · `codebase/frontend/src/lib/i18n/dict/en/procedureBooks.ts`: 화면 문구
 - `codebase/frontend/e2e/procedure-books/procedure-book-lifecycle.spec.ts`: 가져오기 → 검증 → 승인 → 버전 이력 e2e

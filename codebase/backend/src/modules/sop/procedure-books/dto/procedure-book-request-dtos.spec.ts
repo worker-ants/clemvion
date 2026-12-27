@@ -5,6 +5,7 @@ import { CreateProcedureBookDto } from './create-procedure-book.dto';
 import { ExportProcedureBookQueryDto } from './export-procedure-book-query.dto';
 import { ImportProcedureBookDto } from './import-procedure-book.dto';
 import { ListProcedureBookVersionsQueryDto } from './list-procedure-book-versions-query.dto';
+import { PublishProcedureBookDto } from './publish-procedure-book.dto';
 import { RestoreProcedureBookVersionDto } from './restore-procedure-book-version.dto';
 
 /** 전역 ValidationPipe 와 같은 옵션(whitelist · forbidNonWhitelisted)으로 검사해 실패한 속성 경로를 모은다. */
@@ -101,6 +102,109 @@ describe('CreateProcedureBookDto — files', () => {
     expect(
       (await failedPaths(CreateProcedureBookDto, { name: 'CS', files })).length,
     ).toBeGreaterThan(0);
+  });
+});
+
+describe('CreateProcedureBookDto — sharedTemplateId', () => {
+  const sharedTemplateId = '00000000-0000-4000-8000-0000000000c1';
+
+  it('sharedTemplateId 만 주면 받는다', async () => {
+    expect(
+      await failedPaths(CreateProcedureBookDto, {
+        name: 'CS',
+        sharedTemplateId,
+      }),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['templateKey', { templateKey: 'cafe24-cs-standard' }],
+    ['files', { files: [yamlFile] }],
+  ])('%s 와 함께 주면 400 이다', async (_label, other) => {
+    expect(
+      await failedPaths(CreateProcedureBookDto, {
+        name: 'CS',
+        sharedTemplateId,
+        ...other,
+      }),
+    ).toEqual(['sharedTemplateId']);
+  });
+
+  it.each([null, '', 'not-a-uuid', 1])(
+    'sharedTemplateId 가 %j 면 400 이다',
+    async (value) => {
+      expect(
+        await failedPaths(CreateProcedureBookDto, {
+          name: 'CS',
+          sharedTemplateId: value,
+        }),
+      ).toEqual(['sharedTemplateId']);
+    },
+  );
+});
+
+describe('PublishProcedureBookDto', () => {
+  const base = {
+    approvedVersion: 3,
+    expectedPublishVersion: null,
+    name: '본점 CS',
+    reviewed: true,
+  };
+
+  it.each<[string, Record<string, unknown>]>([
+    ['처음 게시', {}],
+    ['다시 게시', { expectedPublishVersion: 4 }],
+    ['설명 null', { description: null }],
+    [
+      '이름 100자 · 설명 500자',
+      { name: '가'.repeat(100), description: '가'.repeat(500) },
+    ],
+    // 400 이 아니라 서비스가 422 로 거절한다
+    ['reviewed false', { reviewed: false }],
+    ['reviewed 없음', { reviewed: undefined }],
+    [
+      '공유 대상',
+      { addWorkspaceIds: ['00000000-0000-4000-8000-000000000002'] },
+    ],
+  ])('%s 은 받는다', async (_label, over) => {
+    expect(
+      await failedPaths(PublishProcedureBookDto, { ...base, ...over }),
+    ).toEqual([]);
+  });
+
+  it.each<[string, Record<string, unknown>, string]>([
+    ['approvedVersion 없음', { approvedVersion: undefined }, 'approvedVersion'],
+    ['approvedVersion 0', { approvedVersion: 0 }, 'approvedVersion'],
+    // integer 열의 범위를 넘는 값이 500 이 되지 않게 막는다
+    [
+      'approvedVersion 2147483648',
+      { approvedVersion: 2_147_483_648 },
+      'approvedVersion',
+    ],
+    [
+      'expectedPublishVersion 없음',
+      { expectedPublishVersion: undefined },
+      'expectedPublishVersion',
+    ],
+    [
+      'expectedPublishVersion 0',
+      { expectedPublishVersion: 0 },
+      'expectedPublishVersion',
+    ],
+    [
+      'expectedPublishVersion 2147483648',
+      { expectedPublishVersion: 2_147_483_648 },
+      'expectedPublishVersion',
+    ],
+    ['빈 이름', { name: '' }, 'name'],
+    ['이름 101자', { name: '가'.repeat(101) }, 'name'],
+    ['설명 501자', { description: '가'.repeat(501) }, 'description'],
+    ['addWorkspaceIds null', { addWorkspaceIds: null }, 'addWorkspaceIds'],
+    ['모르는 필드', { definition: {} }, 'definition'],
+  ])('%s 은 400 이다', async (_label, over, path) => {
+    expect(
+      await failedPaths(PublishProcedureBookDto, { ...base, ...over }),
+    ).toEqual([path]);
   });
 });
 

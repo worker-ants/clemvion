@@ -10,15 +10,16 @@ Open the **Procedure Books** item in the sidebar.
   kind="ui-entry"
   file="codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx"
   symbol="ProcedureBooksPage"
-  describes="Procedure book list screen — name search, sorting, new procedure book"
+  describes="Procedure book list screen — name search, sorting, new procedure book, published templates"
 />
 
 - Search by name and sort by **Recently updated**, **Recently created**, or **Name**.
 - Each row shows the name, the latest approved version, the status, and update info. A book that was never approved shows **Not approved**.
 - Editors and above see the **New procedure book** button. Enter a name and description, then pick how to start.
   - **Empty definition**: start with no procedures.
-  - **Template**: start from a copy of a prepared procedure book. See [Cafe24 store CS standard template](#cafe24-store-cs-standard-template).
+  - **Template**: start from a copy of a template. Templates are split into **Built-in templates** and **Shared templates**. See [Cafe24 store CS standard template](#cafe24-store-cs-standard-template) and [Share as a template](#share-as-a-template).
   - **YAML files**: start from an exported procedure book or a YAML file you wrote. You can pick up to 20 files at a time, and the same processing limits as [Import](#import-and-export) apply.
+- Admins and above see the **Published templates** button. See [Share as a template](#share-as-a-template).
 
 There are two status badges.
 
@@ -31,13 +32,13 @@ If you delete or change the embedding config an approved version uses, conversat
 
 ## Detail screen
 
-Select a procedure book in the list to open its detail screen. The header shows the name, the latest approved version, and the status, with **Save**, **Check**, **Approve**, **Import**, **Draft from a document**, **Export**, and **Delete** buttons. Except for Export, these need editor access or higher.
+Select a procedure book in the list to open its detail screen. The header shows the name, the latest approved version, and the status, with **Save**, **Check**, **Approve**, **Draft from a document**, **Import**, **Export**, and **Delete** buttons. Except for Export, these need editor access or higher. Admins and above also see the [Publish as template](#share-as-a-template) button next to Export.
 
 <ImplAnchor
   kind="ui-entry"
   file="codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx"
   symbol="ProcedureBookDetailPage"
-  describes="Procedure book detail screen — tabs, save, check, approve, import, draft from a document, export, delete"
+  describes="Procedure book detail screen — tabs, save, check, approve, draft from a document, import, export, publish as template, delete"
 />
 
 <FieldTable rows={[
@@ -484,18 +485,19 @@ A book can be approved only when it has 0 errors. Remaining warnings do not bloc
 
 ## Cafe24 store CS standard template
 
-Pick **Template** under **Start from** in **New procedure book** and the template list appears. For now there is one, "Cafe24 store CS standard procedure book", so it is already selected. Under the template name you see **Services: cafe24** and a note on the Cafe24 scopes it needs.
+Pick **Template** under **Start from** in **New procedure book** and the template list appears. Under **Built-in templates** there is currently one, "Cafe24 store CS standard procedure book". If you have no [shared templates](#share-as-a-template), published or received, it is already selected. Otherwise you select it yourself. Under the template name you see **Services: cafe24** and a note on the Cafe24 scopes it needs.
 
 <ImplAnchor
   kind="component"
   file="codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx"
   symbol="CreateProcedureBookDialog"
-  describes="New procedure book dialog — empty definition, template, and YAML start options with template selection"
+  describes="New procedure book dialog — empty definition, template, and YAML start options with built-in template selection"
 />
 
 <Steps>
 <Step>Select **New procedure book** in the list and enter a name and description.</Step>
 <Step>Pick **Template** under **Start from**.</Step>
+<Step>Under **Built-in templates**, choose "Cafe24 store CS standard procedure book".</Step>
 <Step>Select **Create**. You get a **draft** copied from the template definition. No approved version is created.</Step>
 </Steps>
 
@@ -555,6 +557,110 @@ The template's order contracts handle only the customer's own orders. An order o
 <Step>**Approve** it. Only the approved version is used by an SOP Agent node.</Step>
 </Steps>
 
+## Share as a template
+
+To let other workspaces use an approved procedure book as a starting point, publish it as a template. For example, a head office can share a procedure book it refined and approved with its branch workspaces. A shared template is visible only to the publishing workspace and the workspaces you choose to share with. There is no public list.
+
+| Action | Role needed |
+| --- | --- |
+| Publish, publish a new version, change sharing, withdraw | Admin or higher in the publishing workspace |
+| Add a workspace to sharing | The role above, plus Editor or higher in the workspace you add |
+| Create a procedure book from a shared template | Editor or higher in the workspace where you create it |
+| Stop sharing | Admin or higher in the workspace the template is shared with |
+
+### Publish
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/publish-template-dialog.tsx"
+  symbol="PublishTemplateDialog"
+  describes="Publish as template dialog — template name and description, content to review, share with"
+/>
+
+<Steps>
+<Step>On the procedure book detail screen, select **Publish as template**. For a procedure book you already published, the button reads **Publish new version**. It is disabled until there is an approved version.</Step>
+<Step>Check the **Template name** (up to 100 characters) and **Template description** (up to 500 characters). The first time, they are filled in from the procedure book.</Step>
+<Step>Go through **Content to review** and check **I've reviewed this content**.</Step>
+<Step>Choose workspaces under **Share with**. You can add only workspaces where you are an Editor or higher, up to 50. If you choose none, only the current workspace can use the template.</Step>
+<Step>Select **Publish**.</Step>
+</Steps>
+
+- Only the latest approved version is published. You cannot publish the saved draft or an older approved version.
+- The workspaces you share with see the name of the publishing workspace.
+- Publishing does not change the source procedure book. Editing or approving the source again does not change the published template.
+- If a new version is approved or someone else publishes while you are reviewing, nothing is published. The content to review is loaded again, so look through it and check the box again.
+
+### Content to review
+
+**Content to review** gathers the text and values people wrote in the approved version, grouped by kind: guides, messages to customers, procedure descriptions, values in conditions, the ontology, tool contracts, and the fixed values, recipient addresses, paths, and sample responses in bindings. Check that there is no customer information or internal company information. The IDs of elements such as procedures and tool contracts are shown too, so look for internal terms in the IDs.
+
+This screen does not remove values or block publishing automatically. If something needs to change, edit the procedure book, approve it again, then publish.
+
+<Callout type="warn">A condition, or the **Compose** setting of a required value, that points to a value not in the definition only raises a warning at approval. That name appears as is in the content to review. Resolve the [warnings from approval](#check-and-approve) before you publish.</Callout>
+
+### What is not included
+
+A template carries only the procedure book definition. The following are not included.
+
+- Integration connections and credentials
+- Knowledge bases
+- Sub-workflows
+- Scenarios, inbox records, and conversation records
+
+Whoever creates a procedure book from the template has to choose their own connections, knowledge bases, and sub-workflows in the [SOP Agent node](/docs/02-nodes/ai#sop-agent) settings.
+
+### Create from a shared template
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/template-picker.tsx"
+  symbol="TemplatePicker"
+  describes="Template list in the New procedure book dialog — built-in and shared templates, stop sharing"
+/>
+
+<Steps>
+<Step>Select **New procedure book** in the list and enter a name and description.</Step>
+<Step>Pick **Template** under **Start from**.</Step>
+<Step>Choose one under **Shared templates**. You see the publishing workspace, the description, the published version, and the publish time. **To connect after creating** lists the services, workflows, and knowledge base you need.</Step>
+<Step>Select **Create**. You get a **draft** copied from the current published version.</Step>
+</Steps>
+
+The new procedure book is separate from the source. Adapt it to your own policy, review it, and [approve it](#check-and-approve) before runs can use it. You cannot pick an older published version. If you see that the template doesn't match the current format, ask the publishing workspace to publish it again.
+
+### Check for a new version
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/shared-template-origin.tsx"
+  symbol="SharedTemplateOrigin"
+  describes="Template origin and New version available badge in the procedure book list and detail"
+/>
+
+A procedure book created from a shared template shows "Template: name (published version N)" in the list and on the detail screen. When the template is published again, **New version available** appears next to it.
+
+Procedure books you already created do not change on their own and are not merged with the new version. To use the new version, create a new procedure book and move your edits yourself. If sharing stopped or the template was withdrawn, only the name and published version from the time of creation remain.
+
+### Change sharing or stop using it
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/published-templates-dialog.tsx"
+  symbol="PublishedTemplatesDialog"
+  describes="Published templates dialog — change sharing, withdraw"
+/>
+
+| Action | Where | Result |
+| --- | --- | --- |
+| **Change sharing** | **Published templates** in the procedure book list (publisher) | Adds or removes workspaces that can use the template. The published version does not change. |
+| **Withdraw** | **Published templates** in the procedure book list (publisher) | Deletes the template, so no workspace can use it. |
+| **Stop sharing** | The **Shared templates** list in **New procedure book** (receiving side) | Removes only your workspace from sharing. To use it again, the publisher has to share it again. |
+
+- In every case, procedure books already created from the template stay.
+- **Withdraw** can't be undone. If you publish the same procedure book again, it becomes a new template starting at published version 1. Content already copied into other procedure books can't be removed.
+- A published template stays even if you delete the source procedure book. You can no longer publish new versions of it. To remove the template, withdraw it.
+- Deleting the publishing workspace also deletes its templates.
+- Publishing, changing sharing, withdrawing, and stopping sharing are recorded in the audit log of the workspace that did it.
+
 ## Version history
 
 Review approved versions in the **Version history** tab.
@@ -567,7 +673,7 @@ Review approved versions in the **Version history** tab.
 
 The **Used by** tab lists workflows that have an SOP Agent node using this procedure book. Select one to open that workflow's editor.
 
-You cannot delete a procedure book that a workflow uses. Trying to do so points you to the **Used by** tab. Deleting removes all approved versions, along with the procedure book's scenarios and their results, the suggestions made from documents, customer request approval records, and any [alert rules](/docs/07-workspace-and-team/notification-settings#create-alert-rules) that watch only this procedure book. This cannot be undone.
+You cannot delete a procedure book that a workflow uses. Trying to do so points you to the **Used by** tab. Deleting removes all approved versions, along with the procedure book's scenarios and their results, the suggestions made from documents, customer request approval records, and any [alert rules](/docs/07-workspace-and-team/notification-settings#create-alert-rules) that watch only this procedure book. This cannot be undone. A [template published](#share-as-a-template) from this procedure book is not deleted.
 
 You also cannot delete it while customer requests are waiting for a decision or still being processed. A message shows how many there are and points you to the **Customer request approvals** tab. Decide them, or wait for processing to finish, then delete again.
 

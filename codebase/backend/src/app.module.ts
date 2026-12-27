@@ -61,6 +61,7 @@ import { SopApprovalModule } from './modules/sop/approval/sop-approval.module';
 import { SopAuthoringModule } from './modules/sop/authoring/sop-authoring.module';
 import { SopInboxModule } from './modules/sop/inbox/sop-inbox.module';
 import { SopScenariosModule } from './modules/sop/scenarios/sop-scenarios.module';
+import { SharedProcedureBookTemplatesModule } from './modules/sop/shared-templates/shared-procedure-book-templates.module';
 import { SopToolModule } from './modules/sop/tool/sop-tool.module';
 import { FoldersModule } from './modules/folders/folders.module';
 import { ExecutionEngineModule } from './modules/execution-engine/execution-engine.module';
@@ -173,6 +174,7 @@ export { ROOT_ENTITIES } from './database/root-entities';
     SopAuthoringModule,
     SopInboxModule,
     SopScenariosModule,
+    SharedProcedureBookTemplatesModule,
     SopToolModule,
     FoldersModule,
     ExecutionEngineModule,

@@ -18,6 +18,7 @@ export function makeBook(overrides: Partial<ProcedureBookDetail> = {}): Procedur
     name: "CS 표준",
     description: "주문 · 배송 문의",
     templateKey: null,
+    sharedTemplate: null,
     latestVersion: {
       version: 2,
       versionId: "v-2",

@@ -35,11 +35,21 @@ export interface ProcedureBookLatestVersion {
   workflowLabels: string[];
 }
 
+/** 공유 템플릿으로 만든 절차집의 출처. 이름과 게시 버전은 만들 때의 값이다. */
+export interface ProcedureBookSharedTemplateOrigin {
+  name: string;
+  publishVersion: number;
+  /** 지금 게시 버전. 공유가 끊겼거나 게시를 거뒀으면 `null` 이고 새 버전을 알리지 않는다. */
+  currentPublishVersion: number | null;
+}
+
 export interface ProcedureBookSummary {
   id: string;
   name: string;
   description: string | null;
   templateKey: string | null;
+  /** 공유 템플릿으로 만들지 않았으면 `null` 이다. */
+  sharedTemplate: ProcedureBookSharedTemplateOrigin | null;
   latestVersion: ProcedureBookLatestVersion | null;
   hasUnapprovedChanges: boolean;
   createdAt: string;
@@ -206,9 +216,11 @@ export const PROCEDURE_BOOK_ERROR_CODES = {
 export interface ProcedureBookCreateInput {
   name: string;
   description?: string | null;
-  /** 이 템플릿의 정의를 초안으로 복사한다. `files` 와 함께 줄 수 없다. */
+  /** 이 기본 템플릿의 정의를 초안으로 복사한다. `sharedTemplateId` · `files` 와 함께 줄 수 없다. */
   templateKey?: string;
-  /** `templateKey` 와 `files` 를 모두 주지 않으면 빈 정의로 만든다. */
+  /** 이 공유 템플릿의 지금 게시 버전을 초안으로 복사한다. `templateKey` · `files` 와 함께 줄 수 없다. */
+  sharedTemplateId?: string;
+  /** 셋을 모두 주지 않으면 빈 정의로 만든다. */
   files?: ProcedureBookFile[];
 }
 
@@ -248,6 +260,11 @@ export interface ProcedureBookVersionListParams {
 
 /** 내보낼 대상. 승인 버전 번호나 지금 초안. */
 export type ProcedureBookExportTarget = number | "draft";
+
+/** 상세 쿼리 전체의 접두 키. 절차집과 무관하게 모든 상세 캐시를 무효화할 때 쓴다. */
+export function procedureBookDetailQueryPrefix() {
+  return ["procedure-books", "detail"] as const;
+}
 
 export function procedureBookDetailQueryKey(id: string) {
   return ["procedure-books", "detail", id] as const;
@@ -320,11 +337,12 @@ export const procedureBooksApi = {
     return unwrap<ProcedureBookDetail>(await apiClient.get(base(id)));
   },
 
-  /** 빈 정의 · 템플릿 · YAML 파일로 만든다. 템플릿이 없으면 404 `RESOURCE_NOT_FOUND` 다. */
+  /** 빈 정의 · 기본 템플릿 · 공유 템플릿 · YAML 파일로 만든다. 템플릿이 없으면 404 `RESOURCE_NOT_FOUND` 다. */
   async create(input: ProcedureBookCreateInput): Promise<ProcedureBookSaveResult> {
     const body: Record<string, unknown> = { name: input.name };
     if (input.description) body.description = input.description;
     if (input.templateKey) body.templateKey = input.templateKey;
+    if (input.sharedTemplateId) body.sharedTemplateId = input.sharedTemplateId;
     if (input.files && input.files.length > 0) body.files = input.files;
     return unwrap<ProcedureBookSaveResult>(
       await apiClient.post("/procedure-books", body),

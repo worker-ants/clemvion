@@ -124,6 +124,7 @@ function book(
     name,
     description: null,
     templateKey: null,
+    sharedTemplate: null,
     latestVersion: latest
       ? {
           version: latest.version,

@@ -3,13 +3,13 @@ title: "절차집"
 title_en: "Procedure books"
 section: "06-integrations-and-config"
 order: 13
-summary: "SOP 에이전트가 따를 절차집을 목록에서 찾고, 가져오기 · 검증 · 승인하고, 버전 이력 · 사용처 · 보강함 · SOP 지표를 확인하고, 시나리오로 시험하는 방법을 설명해요."
-summary_en: "Find procedure books for the SOP Agent, import, check, and approve them, review version history, usage, the inbox, and SOP metrics, and test them with scenarios."
-spec: ["CLE-SOP-BOOK-UI", "CLE-SOP-BOOK-UI-GRAPH", "CLE-OBS-STATS", "CLE-SOP-EVAL-METRIC", "CLE-SOP-INBOX", "CLE-SOP-SCENARIO", "CLE-SOP-BOOK-SCHEMA", "CLE-SOP-TOOL-SERVICE-KB", "CLE-SOP-TOOL-SERVICE-WF", "CLE-SOP-AUTHOR", "CLE-SOP-APPROVAL"]
-code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx", "codebase/frontend/src/components/procedure-book/approve-dialog.tsx", "codebase/frontend/src/components/procedure-book/import-dialog.tsx", "codebase/frontend/src/components/procedure-book/procedure-editor.tsx", "codebase/frontend/src/components/procedure-book/editor-dialogs.tsx", "codebase/frontend/src/components/procedure-book/binding-editor.tsx", "codebase/frontend/src/components/procedure-book/binding-email.tsx", "codebase/frontend/src/components/procedure-book/binding-webhook.tsx", "codebase/frontend/src/components/procedure-book/binding-mcp.tsx", "codebase/frontend/src/components/procedure-book/binding-workflow.tsx", "codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx", "codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx", "codebase/frontend/src/components/statistics/sop-metrics-panel.tsx", "codebase/frontend/src/components/procedure-book/inbox-panel.tsx", "codebase/frontend/src/components/procedure-book/inbox-group-card.tsx", "codebase/frontend/src/components/procedure-book/inbox-item-row.tsx", "codebase/frontend/src/components/procedure-book/inbox-dismiss-dialog.tsx", "codebase/frontend/src/components/procedure-book/inbox-reference.tsx", "codebase/frontend/src/components/procedure-book/use-sop-inbox.ts", "codebase/frontend/src/components/procedure-book/scenario-panel.tsx", "codebase/frontend/src/components/procedure-book/scenario-detail.tsx", "codebase/frontend/src/components/procedure-book/scenario-form.tsx", "codebase/frontend/src/components/procedure-book/scenario-expect-fields.tsx", "codebase/frontend/src/components/procedure-book/scenario-tool-values.tsx", "codebase/frontend/src/components/procedure-book/scenario-result-view.tsx", "codebase/frontend/src/components/procedure-book/scenario-run-dialog.tsx", "codebase/frontend/src/components/procedure-book/scenario-run-progress.tsx", "codebase/frontend/src/components/procedure-book/authoring-panel.tsx", "codebase/frontend/src/components/procedure-book/authoring-input.tsx", "codebase/frontend/src/components/procedure-book/authoring-proposal.tsx", "codebase/frontend/src/components/procedure-book/authoring-item-card.tsx", "codebase/frontend/src/components/procedure-book/authoring-merge.ts", "codebase/frontend/src/components/procedure-book/authoring-labels.ts", "codebase/frontend/src/components/procedure-book/use-sop-authoring.ts", "codebase/frontend/src/lib/api/sop-authoring.ts", "codebase/frontend/src/components/procedure-book/approval-requests-panel.tsx", "codebase/frontend/src/components/procedure-book/approval-request-card.tsx", "codebase/frontend/src/components/procedure-book/approval-request-dialog.tsx"]
+summary: "SOP 에이전트가 따를 절차집을 목록에서 찾고, 가져오기 · 검증 · 승인하고, 템플릿으로 공유하고, 버전 이력 · 사용처 · 보강함 · SOP 지표를 확인하고, 시나리오로 시험하는 방법을 설명해요."
+summary_en: "Find procedure books for the SOP Agent, import, check, and approve them, share them as templates, review version history, usage, the inbox, and SOP metrics, and test them with scenarios."
+spec: ["CLE-SOP-BOOK-UI", "CLE-SOP-BOOK-UI-GRAPH", "CLE-OBS-STATS", "CLE-SOP-EVAL-METRIC", "CLE-SOP-INBOX", "CLE-SOP-SCENARIO", "CLE-SOP-BOOK-SCHEMA", "CLE-SOP-TOOL-SERVICE-KB", "CLE-SOP-TOOL-SERVICE-WF", "CLE-SOP-AUTHOR", "CLE-SOP-APPROVAL", "CLE-SOP-TEMPLATE"]
+code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx", "codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx", "codebase/frontend/src/components/procedure-book/approve-dialog.tsx", "codebase/frontend/src/components/procedure-book/import-dialog.tsx", "codebase/frontend/src/components/procedure-book/procedure-editor.tsx", "codebase/frontend/src/components/procedure-book/editor-dialogs.tsx", "codebase/frontend/src/components/procedure-book/binding-editor.tsx", "codebase/frontend/src/components/procedure-book/binding-email.tsx", "codebase/frontend/src/components/procedure-book/binding-webhook.tsx", "codebase/frontend/src/components/procedure-book/binding-mcp.tsx", "codebase/frontend/src/components/procedure-book/binding-workflow.tsx", "codebase/frontend/src/components/procedure-book/definition-graph-tab.tsx", "codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx", "codebase/frontend/src/components/statistics/sop-metrics-panel.tsx", "codebase/frontend/src/components/procedure-book/inbox-panel.tsx", "codebase/frontend/src/components/procedure-book/inbox-group-card.tsx", "codebase/frontend/src/components/procedure-book/inbox-item-row.tsx", "codebase/frontend/src/components/procedure-book/inbox-dismiss-dialog.tsx", "codebase/frontend/src/components/procedure-book/inbox-reference.tsx", "codebase/frontend/src/components/procedure-book/use-sop-inbox.ts", "codebase/frontend/src/components/procedure-book/scenario-panel.tsx", "codebase/frontend/src/components/procedure-book/scenario-detail.tsx", "codebase/frontend/src/components/procedure-book/scenario-form.tsx", "codebase/frontend/src/components/procedure-book/scenario-expect-fields.tsx", "codebase/frontend/src/components/procedure-book/scenario-tool-values.tsx", "codebase/frontend/src/components/procedure-book/scenario-result-view.tsx", "codebase/frontend/src/components/procedure-book/scenario-run-dialog.tsx", "codebase/frontend/src/components/procedure-book/scenario-run-progress.tsx", "codebase/frontend/src/components/procedure-book/authoring-panel.tsx", "codebase/frontend/src/components/procedure-book/authoring-input.tsx", "codebase/frontend/src/components/procedure-book/authoring-proposal.tsx", "codebase/frontend/src/components/procedure-book/authoring-item-card.tsx", "codebase/frontend/src/components/procedure-book/authoring-merge.ts", "codebase/frontend/src/components/procedure-book/authoring-labels.ts", "codebase/frontend/src/components/procedure-book/use-sop-authoring.ts", "codebase/frontend/src/lib/api/sop-authoring.ts", "codebase/frontend/src/components/procedure-book/approval-requests-panel.tsx", "codebase/frontend/src/components/procedure-book/approval-request-card.tsx", "codebase/frontend/src/components/procedure-book/approval-request-dialog.tsx", "codebase/frontend/src/components/procedure-book/publish-template-button.tsx", "codebase/frontend/src/components/procedure-book/publish-template-dialog.tsx", "codebase/frontend/src/components/procedure-book/use-publish-template.ts", "codebase/frontend/src/components/procedure-book/use-shared-templates.ts", "codebase/frontend/src/components/procedure-book/shared-template-review-items.tsx", "codebase/frontend/src/components/procedure-book/shared-template-targets.tsx", "codebase/frontend/src/components/procedure-book/published-templates-dialog.tsx", "codebase/frontend/src/components/procedure-book/template-picker.tsx", "codebase/frontend/src/components/procedure-book/shared-template-confirm-dialog.tsx", "codebase/frontend/src/components/procedure-book/shared-template-origin.tsx"]
 ---
 
-이 페이지에서는 [절차집](/procedure-books) 화면에서 절차집을 만들고, 검증 · 승인하고, 버전 이력 · 사용처 · 보강함을 확인하고, 시나리오로 시험하는 방법을 설명해요.
+이 페이지에서는 [절차집](/procedure-books) 화면에서 절차집을 만들고, 검증 · 승인하고, 템플릿으로 공유하고, 버전 이력 · 사용처 · 보강함을 확인하고, 시나리오로 시험하는 방법을 설명해요.
 
 절차집은 SOP 에이전트가 따를 절차 · 개념 체계 · 도구 · 안내 문서를 하나로 묶은 정의예요. 승인한 버전만 실행에 쓰이고, 승인하기 전의 내용은 초안으로 남아요.
 
@@ -21,15 +21,16 @@ code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "code
   kind="ui-entry"
   file="codebase/frontend/src/app/(main)/w/[slug]/procedure-books/page.tsx"
   symbol="ProcedureBooksPage"
-  describes="절차집 목록 화면 — 이름 검색 · 정렬 · 새 절차집"
+  describes="절차집 목록 화면 — 이름 검색 · 정렬 · 새 절차집 · 게시한 템플릿"
 />
 
 - 이름으로 검색하고 **최근 수정 순** · **최근 만든 순** · **이름 순**으로 정렬해요.
 - 각 줄에 이름, 최신 승인 버전, 상태, 수정 정보가 보여요. 아직 승인하지 않았다면 **승인 전**으로 표시돼요.
 - 편집자 이상이면 **새 절차집** 버튼이 보여요. 이름과 설명을 적고 시작 방법을 골라요.
   - **빈 정의**: 절차가 하나도 없는 상태로 시작해요.
-  - **템플릿**: 준비된 절차집을 복사해서 시작해요. 자세한 내용은 [Cafe24 쇼핑몰 CS 표준 템플릿](#cafe24-쇼핑몰-cs-표준-템플릿)을 보세요.
+  - **템플릿**: 템플릿을 복사해서 시작해요. 템플릿은 **기본 템플릿**과 **공유 템플릿**으로 나뉘어요. 자세한 내용은 [Cafe24 쇼핑몰 CS 표준 템플릿](#cafe24-쇼핑몰-cs-표준-템플릿)과 [템플릿으로 공유하기](#템플릿으로-공유하기)를 보세요.
   - **YAML 파일**: 내보낸 절차집이나 직접 쓴 YAML 파일로 시작해요. 한 번에 20개까지 고를 수 있고 처리 한도는 [가져오기](#가져오기와-내보내기)와 같아요.
+- 관리자 이상이면 **게시한 템플릿** 버튼이 보여요. 자세한 내용은 [템플릿으로 공유하기](#템플릿으로-공유하기)를 보세요.
 
 상태 배지는 두 가지예요.
 
@@ -42,13 +43,13 @@ code: ["codebase/backend/src/modules/sop/templates/cafe24-cs-standard.ts", "code
 
 ## 상세 화면
 
-목록에서 절차집을 누르면 상세 화면이 열려요. 머리에 이름, 최신 승인 버전, 상태가 보이고 **저장** · **검증** · **승인** · **가져오기** · **문서에서 초안 만들기** · **내보내기** · **삭제** 버튼이 있어요. 내보내기를 뺀 나머지는 편집자 이상만 쓸 수 있어요.
+목록에서 절차집을 누르면 상세 화면이 열려요. 머리에 이름, 최신 승인 버전, 상태가 보이고 **저장** · **검증** · **승인** · **문서에서 초안 만들기** · **가져오기** · **내보내기** · **삭제** 버튼이 있어요. 내보내기를 뺀 나머지는 편집자 이상만 쓸 수 있어요. 관리자 이상에게는 내보내기 옆에 [템플릿으로 게시](#템플릿으로-공유하기) 버튼도 보여요.
 
 <ImplAnchor
   kind="ui-entry"
   file="codebase/frontend/src/app/(main)/w/[slug]/procedure-books/[id]/page.tsx"
   symbol="ProcedureBookDetailPage"
-  describes="절차집 상세 화면 — 탭 · 저장 · 검증 · 승인 · 가져오기 · 문서에서 초안 만들기 · 내보내기 · 삭제"
+  describes="절차집 상세 화면 — 탭 · 저장 · 검증 · 승인 · 문서에서 초안 만들기 · 가져오기 · 내보내기 · 템플릿으로 게시 · 삭제"
 />
 
 <FieldTable rows={[
@@ -495,18 +496,19 @@ MCP 도구를 부를 때는 다음 규칙을 따라요.
 
 ## Cafe24 쇼핑몰 CS 표준 템플릿
 
-**새 절차집**에서 시작 방법을 **템플릿**으로 고르면 템플릿 목록이 나와요. 지금은 「Cafe24 쇼핑몰 CS 표준 절차집」 하나라서 미리 골라져 있어요. 템플릿 이름 아래에 **쓰는 서비스: cafe24**와 필요한 Cafe24 권한 안내가 보여요.
+**새 절차집**에서 시작 방법을 **템플릿**으로 고르면 템플릿 목록이 나와요. **기본 템플릿**은 지금 「Cafe24 쇼핑몰 CS 표준 절차집」 하나예요. 게시했거나 공유받은 [공유 템플릿](#템플릿으로-공유하기)이 없으면 이 템플릿이 미리 골라져 있고 있으면 직접 골라요. 템플릿 이름 아래에 **쓰는 서비스: cafe24**와 필요한 Cafe24 권한 안내가 보여요.
 
 <ImplAnchor
   kind="component"
   file="codebase/frontend/src/components/procedure-book/create-procedure-book-dialog.tsx"
   symbol="CreateProcedureBookDialog"
-  describes="새 절차집 대화상자 — 빈 정의 · 템플릿 · YAML 파일 시작 방법과 템플릿 선택"
+  describes="새 절차집 대화상자 — 빈 정의 · 템플릿 · YAML 파일 시작 방법과 기본 템플릿 선택"
 />
 
 <Steps>
 <Step>목록에서 **새 절차집**을 누르고 이름과 설명을 적어요.</Step>
 <Step>**시작 방법**에서 **템플릿**을 골라요.</Step>
+<Step>**기본 템플릿**에서 「Cafe24 쇼핑몰 CS 표준 절차집」을 골라요.</Step>
 <Step>**만들기**를 눌러요. 템플릿 정의를 복사한 **초안**이 만들어지고 승인 버전은 만들어지지 않아요.</Step>
 </Steps>
 
@@ -566,6 +568,110 @@ Cafe24 연결에 `mall.read_order` · `mall.write_order` · `mall.read_product` 
 <Step>**승인**해요. 승인한 버전만 SOP 에이전트 노드가 써요.</Step>
 </Steps>
 
+## 템플릿으로 공유하기
+
+승인한 절차집을 다른 워크스페이스에서 시작점으로 쓰게 하려면 템플릿으로 게시해요. 예를 들면 본점에서 다듬어 승인한 절차집을 지점 워크스페이스에 공유할 수 있어요. 공유 템플릿은 게시한 워크스페이스와 공유 대상으로 고른 워크스페이스에서만 보여요. 누구나 보는 공개 목록은 없어요.
+
+| 하는 일 | 필요한 역할 |
+| --- | --- |
+| 게시, 새 버전 게시, 공유 대상 변경, 게시 거두기 | 게시하는 워크스페이스의 관리자 이상 |
+| 공유 대상에 워크스페이스 더하기 | 위 역할과 함께 더할 워크스페이스의 편집자 이상 |
+| 공유 템플릿으로 절차집 만들기 | 만드는 워크스페이스의 편집자 이상 |
+| 공유 끊기 | 공유받은 워크스페이스의 관리자 이상 |
+
+### 게시하기
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/publish-template-dialog.tsx"
+  symbol="PublishTemplateDialog"
+  describes="템플릿으로 게시 대화상자 — 템플릿 이름 · 설명, 확인할 자리, 공유 대상"
+/>
+
+<Steps>
+<Step>절차집 상세 화면에서 **템플릿으로 게시**를 눌러요. 이미 게시한 절차집이면 버튼 이름이 **새 버전 게시**예요. 승인 버전이 없으면 누를 수 없어요.</Step>
+<Step>**템플릿 이름**(100자까지)과 **템플릿 설명**(500자까지)을 확인해요. 처음 게시할 때는 절차집의 이름과 설명이 채워져 있어요.</Step>
+<Step>**확인할 자리**를 살펴보고 **확인했습니다**에 표시해요.</Step>
+<Step>**공유 대상**에서 워크스페이스를 골라요. 내가 편집자 이상으로 속한 워크스페이스만 더할 수 있고 50곳까지예요. 고르지 않으면 지금 워크스페이스에서만 써요.</Step>
+<Step>**게시**를 눌러요.</Step>
+</Steps>
+
+- 최신 승인 버전만 게시해요. 저장한 초안과 옛 승인 버전은 게시할 수 없어요.
+- 공유 대상에는 게시한 워크스페이스의 이름이 보여요.
+- 게시해도 원본 절차집은 바뀌지 않아요. 원본을 고치거나 다시 승인해도 게시한 템플릿은 그대로예요.
+- 확인하는 동안 새 버전이 승인됐거나 다른 사람이 먼저 게시하면 게시되지 않아요. 확인할 자리를 다시 불러오니 보고 다시 표시하세요.
+
+### 확인할 자리
+
+**확인할 자리**에는 승인 버전에 사람이 적은 글과 값이 종류별로 모여 있어요. 안내 문서, 고객에게 하는 말, 절차 설명, 조건식의 값, 개념 체계, 도구 계약, 바인딩의 고정 값 · 받는 주소 · 경로 · 응답 예시 같은 것이에요. 고객 정보나 회사 내부 정보가 없는지 확인하세요. 절차와 도구 계약 같은 요소의 ID도 함께 보이니 ID에 회사 안에서 쓰는 말이 있는지도 살펴보세요.
+
+이 화면은 값을 자동으로 지우거나 게시를 막지 않아요. 고칠 것이 있으면 절차집에서 고치고 다시 승인한 뒤 게시하세요.
+
+<Callout type="warn">조건식이나 필요한 값의 **합성** 설정이 정의에 없는 값을 가리키면 승인할 때 경고만 나와요. 그 이름은 확인할 자리에 그대로 보여요. 게시하기 전에 [승인할 때 나온 경고](#검증하고-승인하기)를 먼저 정리하세요.</Callout>
+
+### 함께 나가지 않는 것
+
+템플릿에는 절차집의 정의만 담겨요. 다음은 함께 나가지 않아요.
+
+- 통합 연결과 자격 증명
+- 지식 저장소
+- 서브 워크플로우
+- 시나리오, 보강함 기록, 대화 기록
+
+템플릿으로 만든 쪽은 자기 워크스페이스의 연결 · 지식 저장소 · 서브 워크플로우를 [SOP 에이전트 노드](/docs/02-nodes/ai#sop-에이전트) 설정에서 새로 골라야 해요.
+
+### 공유 템플릿으로 만들기
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/template-picker.tsx"
+  symbol="TemplatePicker"
+  describes="새 절차집 대화상자의 템플릿 목록 — 기본 템플릿 · 공유 템플릿, 공유 끊기"
+/>
+
+<Steps>
+<Step>절차집 목록에서 **새 절차집**을 누르고 이름과 설명을 적어요.</Step>
+<Step>**시작 방법**에서 **템플릿**을 골라요.</Step>
+<Step>**공유 템플릿**에서 하나를 골라요. 게시한 워크스페이스, 설명, 게시 버전, 게시 시각이 보여요. **만든 뒤 이어야 할 것**에는 필요한 서비스, 워크플로우, 지식 저장소가 나와요.</Step>
+<Step>**만들기**를 눌러요. 지금 게시 버전을 복사한 **초안**이 만들어져요.</Step>
+</Steps>
+
+만든 절차집은 원본과 따로예요. 자기 정책에 맞게 고친 뒤 검토하고 [새로 승인](#검증하고-승인하기)해야 실행에 쓸 수 있어요. 옛 게시 버전은 고를 수 없어요. 「이 템플릿은 지금 형식에 맞지 않아서 절차집을 만들 수 없어요」가 보이면 게시한 워크스페이스에 다시 게시해 달라고 하세요.
+
+### 새 버전 확인하기
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/shared-template-origin.tsx"
+  symbol="SharedTemplateOrigin"
+  describes="절차집 목록 · 상세의 템플릿 출처와 새 버전 있음 배지"
+/>
+
+공유 템플릿으로 만든 절차집에는 목록과 상세에 「템플릿: 이름 (게시 버전 N)」이 보여요. 템플릿을 다시 게시하면 **새 버전 있음**이 함께 표시돼요.
+
+이미 만든 절차집은 저절로 바뀌거나 새 버전과 합쳐지지 않아요. 새 버전을 쓰려면 새 절차집을 만들고 그동안 고친 내용을 직접 옮기세요. 공유가 끊겼거나 게시를 거뒀으면 만들 때의 이름과 게시 버전만 남아요.
+
+### 공유 대상 바꾸기와 그만 쓰기
+
+<ImplAnchor
+  kind="component"
+  file="codebase/frontend/src/components/procedure-book/published-templates-dialog.tsx"
+  symbol="PublishedTemplatesDialog"
+  describes="게시한 템플릿 대화상자 — 공유 대상 변경, 게시 거두기"
+/>
+
+| 하는 일 | 어디서 | 결과 |
+| --- | --- | --- |
+| **공유 대상 변경** | 절차집 목록의 **게시한 템플릿** (게시한 쪽) | 템플릿을 쓸 워크스페이스를 더하거나 빼요. 게시 버전은 오르지 않아요. |
+| **게시 거두기** | 절차집 목록의 **게시한 템플릿** (게시한 쪽) | 템플릿을 지워 모든 워크스페이스에서 쓸 수 없게 해요. |
+| **공유 끊기** | **새 절차집**의 **공유 템플릿** 목록 (공유받은 쪽) | 내 워크스페이스만 공유 대상에서 빠져요. 다시 쓰려면 게시한 쪽이 다시 공유해야 해요. |
+
+- 어느 경우든 이 템플릿으로 이미 만든 절차집은 남아요.
+- **게시 거두기**는 되돌릴 수 없어요. 같은 절차집을 다시 게시하면 새 템플릿이 되고 게시 버전은 1부터예요. 이미 만든 절차집에 복사된 내용은 지우지 못해요.
+- 원본 절차집을 지워도 게시한 템플릿은 남아요. 이때는 새 버전을 게시할 수 없어요. 템플릿을 없애려면 게시를 거두세요.
+- 게시한 워크스페이스를 삭제하면 그 워크스페이스의 템플릿도 함께 지워져요.
+- 게시 · 공유 대상 변경 · 게시 거두기 · 공유 끊기는 그 일을 한 워크스페이스의 감사 로그에 남아요.
+
 ## 버전 이력
 
 **버전 이력** 탭에서 승인한 버전을 확인해요.
@@ -578,7 +684,7 @@ Cafe24 연결에 `mall.read_order` · `mall.write_order` · `mall.read_product` 
 
 **사용처** 탭에는 이 절차집을 고른 SOP 에이전트 노드가 있는 워크플로우가 나와요. 항목을 누르면 그 워크플로우의 편집기가 열려요.
 
-워크플로우가 쓰고 있는 절차집은 삭제할 수 없어요. 삭제하려고 하면 **사용처** 탭에서 확인하라는 안내가 나와요. 삭제하면 승인 버전이 모두 지워지고, 이 절차집의 시나리오와 결과, 문서에서 만든 제안, 고객 요청 승인 기록도 함께 지워져요. 이 절차집만 살피는 [알림 규칙](/docs/07-workspace-and-team/notification-settings#알림-규칙-만들기)도 함께 지워져요. 삭제한 것은 되돌릴 수 없어요.
+워크플로우가 쓰고 있는 절차집은 삭제할 수 없어요. 삭제하려고 하면 **사용처** 탭에서 확인하라는 안내가 나와요. 삭제하면 승인 버전이 모두 지워지고, 이 절차집의 시나리오와 결과, 문서에서 만든 제안, 고객 요청 승인 기록도 함께 지워져요. 이 절차집만 살피는 [알림 규칙](/docs/07-workspace-and-team/notification-settings#알림-규칙-만들기)도 함께 지워져요. 삭제한 것은 되돌릴 수 없어요. 이 절차집으로 [게시한 템플릿](#템플릿으로-공유하기)은 지워지지 않아요.
 
 결정을 기다리거나 처리 중인 고객 요청이 있어도 삭제할 수 없어요. 남은 건수와 함께 **고객 요청 승인** 탭에서 확인하라는 안내가 나와요. 요청을 결정하거나 처리가 끝난 뒤에 다시 삭제하세요.
 

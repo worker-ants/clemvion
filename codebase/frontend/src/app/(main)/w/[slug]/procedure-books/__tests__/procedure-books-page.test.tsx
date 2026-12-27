@@ -25,6 +25,12 @@ vi.mock("@/lib/api/procedure-books", async (importActual) => {
   };
 });
 
+const sharedListMock = vi.fn();
+vi.mock("@/lib/api/shared-procedure-book-templates", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/api/shared-procedure-book-templates")>()),
+  sharedProcedureBookTemplatesApi: { list: () => sharedListMock() },
+}));
+
 import ProcedureBooksPage from "../page";
 
 async function renderPage() {
@@ -99,6 +105,47 @@ describe("ProcedureBooksPage", () => {
     });
 
     expect(listMock).toHaveBeenLastCalledWith({ page: 1, limit: 20, sort: "name", order: "asc" });
+  });
+
+  it("공유 템플릿으로 만든 절차집에 템플릿 이름과 게시 버전을 붙이고 더 큰 게시 버전이 있을 때만 알려요", async () => {
+    const origin = { name: "본사 CS 표준", publishVersion: 2 };
+    listMock.mockResolvedValue({
+      items: [
+        makeBook({ id: "b-1", name: "뒤처짐", sharedTemplate: { ...origin, currentPublishVersion: 3 } }),
+        makeBook({ id: "b-2", name: "최신", sharedTemplate: { ...origin, currentPublishVersion: 2 } }),
+        makeBook({ id: "b-3", name: "끊김", sharedTemplate: { ...origin, currentPublishVersion: null } }),
+        makeBook({ id: "b-4", name: "직접 만듦" }),
+      ],
+      page: 1,
+      totalItems: 4,
+      totalPages: 1,
+    });
+    await renderPage();
+
+    const rowOf = async (name: string) => (await screen.findByRole("link", { name })).closest("tr")!;
+    const label = "Template: 본사 CS 표준 (published version 2)";
+    expect(within(await rowOf("뒤처짐")).getByText(label)).toBeInTheDocument();
+    expect(within(await rowOf("뒤처짐")).getByText("New version available")).toBeInTheDocument();
+    for (const name of ["최신", "끊김"]) {
+      expect(within(await rowOf(name)).getByText(label)).toBeInTheDocument();
+      expect(within(await rowOf(name)).queryByText("New version available")).not.toBeInTheDocument();
+    }
+    expect(within(await rowOf("직접 만듦")).queryByText(/^Template:/)).not.toBeInTheDocument();
+  });
+
+  it("게시한 템플릿은 관리자 이상만 열 수 있어요", async () => {
+    await renderPage();
+    await screen.findByRole("link", { name: "CS 표준" });
+    expect(screen.queryByRole("button", { name: "Published templates" })).not.toBeInTheDocument();
+
+    cleanup();
+    setRole("admin");
+    sharedListMock.mockResolvedValue([]);
+    await renderPage();
+    expect(sharedListMock).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Published templates" }));
+    expect(await screen.findByRole("dialog", { name: "Published templates" })).toBeInTheDocument();
+    expect(await screen.findByText("No published templates")).toBeInTheDocument();
   });
 
   it("뷰어에게는 새 절차집 버튼을 숨겨요", async () => {

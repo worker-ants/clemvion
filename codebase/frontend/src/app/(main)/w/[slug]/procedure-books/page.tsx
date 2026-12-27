@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ListChecks, Loader2, Plus, Search } from "lucide-react";
+import { ListChecks, Loader2, Plus, Search, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,8 @@ import { Pagination } from "@/components/ui/pagination";
 import { RoleGate } from "@/components/auth/role-gate";
 import { CreateProcedureBookDialog } from "@/components/procedure-book/create-procedure-book-dialog";
 import { ProcedureBookBadges } from "@/components/procedure-book/procedure-book-badges";
+import { PublishedTemplatesDialog } from "@/components/procedure-book/published-templates-dialog";
+import { SharedTemplateOrigin } from "@/components/procedure-book/shared-template-origin";
 import { usePageParam } from "@/lib/hooks/use-page-param";
 import { useT } from "@/lib/i18n";
 import { useLocaleStore } from "@/lib/stores/locale-store";
@@ -41,6 +43,7 @@ export default function ProcedureBooksPage() {
   const locale = useLocaleStore((s) => s.locale);
   const { page, setPage } = usePageParam();
   const [showCreate, setShowCreate] = useState(false);
+  const [showPublished, setShowPublished] = useState(false);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("updatedDesc");
@@ -86,15 +89,24 @@ export default function ProcedureBooksPage() {
             {t("procedureBooks.description")}
           </p>
         </div>
-        <RoleGate minRole="editor">
-          <Button onClick={() => setShowCreate(true)}>
-            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
-            {t("procedureBooks.newBook")}
-          </Button>
-        </RoleGate>
+        <div className="flex flex-wrap gap-2">
+          <RoleGate minRole="admin">
+            <Button variant="outline" onClick={() => setShowPublished(true)}>
+              <Share2 className="mr-2 h-4 w-4" aria-hidden="true" />
+              {t("procedureBooks.sharedTemplates.published.action")}
+            </Button>
+          </RoleGate>
+          <RoleGate minRole="editor">
+            <Button onClick={() => setShowCreate(true)}>
+              <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+              {t("procedureBooks.newBook")}
+            </Button>
+          </RoleGate>
+        </div>
       </div>
 
       <CreateProcedureBookDialog open={showCreate} onOpenChange={setShowCreate} />
+      <PublishedTemplatesDialog open={showPublished} onOpenChange={setShowPublished} />
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full max-w-sm">
@@ -174,6 +186,7 @@ export default function ProcedureBooksPage() {
                           {book.description}
                         </p>
                       )}
+                      <SharedTemplateOrigin origin={book.sharedTemplate} />
                     </td>
                     <td className="px-4 py-3 font-mono">
                       {book.latestVersion ? (

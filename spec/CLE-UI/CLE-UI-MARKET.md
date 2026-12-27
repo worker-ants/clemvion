@@ -2,19 +2,19 @@
 id: "CLE-UI-MARKET"
 title: "마켓플레이스 (구상)"
 type: "feature"
-version: 1
-status: "draft"
+version: 2
+status: "approved"
 requirements: ["REQ-MARKET-001", "REQ-MARKET-002", "REQ-MARKET-003", "REQ-MARKET-004", "REQ-MARKET-005", "REQ-MARKET-006", "REQ-MARKET-007", "REQ-MARKET-008", "REQ-MARKET-009", "REQ-MARKET-010", "REQ-MARKET-011", "REQ-MARKET-012", "REQ-MARKET-013", "REQ-MARKET-014", "REQ-MARKET-015", "REQ-MARKET-016", "REQ-MARKET-017", "REQ-MARKET-018", "REQ-MARKET-019", "REQ-MARKET-020"]
 basis_superseded: false
 parent: "CLE-UI"
 ancestors: ["CLE-VISION", "CLE-UI"]
 area: "CLE-UI"
-content_hash: "ece00b53cb1e4de83c4c1d4b0623d0525b7bf14c1fc2a3d8c26d2720453e0714"
-read_as: "approved"
-task: null
+content_hash: "fd4b7ff6c95858d1312483b26d5510278e29387b2ab92b337d080a7db403b45b"
+read_as: "approved_fallback"
+task: "CLE-T-KTPH58"
 source_paths: ["spec/2-navigation/8-marketplace.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md"]
-mirror_sha256: "9210ddaf9e49444e19ae01d8aa7bea19a07802b5b9e2668eca40b0eedae5ff69"
-etag: "sha256-125f5a185e7232175a4dce8e96d03ef537f56cd185f6a635132b455ca57796dc"
+mirror_sha256: "36e379fedc0901442fa692c8de3c91715691579f6415350afa3354f58bbd557d"
+etag: "sha256-ea81f613a41a5e99eeed579215f828f34ba625db9c996819c08030be800390c0"
 ---
 > 구현 상태: 미구현 · 원문: `spec/2-navigation/8-marketplace.md` (전체), `spec/2-navigation/_product-overview.md` (§3.10 Marketplace), `spec/4-nodes/4-integration/_product-overview.md` (§4 Marketplace) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -29,6 +29,7 @@ etag: "sha256-125f5a185e7232175a4dce8e96d03ef537f56cd185f6a635132b455ca57796dc"
 - 사이드바 메뉴 위치는 [레이아웃과 내비게이션](CLE-UI-LAYOUT.md) 이 정한다. 아직 정하지 않았다.
 - 셀프 호스팅 환경에서 마켓플레이스에 닿는 방식(프록시 또는 오프라인 패키지)은 [시스템 아키텍처](../CLE-PLAT/CLE-PLAT-ARCH.md) 의 배포 환경 분리 절에 있다.
 - 로드맵 안의 위치는 [Clemvion 제품 개요](../CLE-VISION.md) 에 있다.
+- [SOP 절차집 템플릿 공유](../CLE-SOP/CLE-SOP-TEMPLATE.md) 는 고른 워크스페이스끼리만 쓰는 기능이다. 공개 마켓플레이스가 아니므로 아래 요구사항을 채우지 않는다.
 
 ## 요구사항
 
