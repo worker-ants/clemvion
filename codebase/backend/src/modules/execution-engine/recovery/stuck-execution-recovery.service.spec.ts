@@ -422,10 +422,9 @@ describe('StuckExecutionRecoveryService', () => {
       expect(typeof setArg.durationMs).toBe('function');
       // 이미 failed 다. 상태는 쓰지 않는다.
       expect(setArg).not.toHaveProperty('status');
-      expect(retryChain.where).toHaveBeenCalledWith('status = :failed', {
-        failed: ExecutionStatus.FAILED,
-      });
-      expect(retryChain.andWhere).toHaveBeenCalledWith('finished_at IS NULL');
+      expect(retryChain.where).toHaveBeenCalledWith(
+        "(status = 'failed' AND finished_at IS NULL)",
+      );
       const [recent, params] = retryChain.andWhere.mock.calls.find((c) =>
         String(c[0]).includes('NOT EXISTS'),
       ) as [string, { recentThreshold: Date }];

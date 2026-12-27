@@ -35,6 +35,8 @@ const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   // 에 넣지 않고 `allowRetryReentry` opt-in 으로만 허용한다 (W5 하드닝, 2026-07-30
   // ai-review CRITICAL #1 후속으로 WAITING_FOR_INPUT 대상 추가) — 아래 canTransition
   // 참조.
+  // 재시도 턴이 도는 중의 중지(FAILED → CANCELLED)도 이 표에 없다. 상태 머신을 지나지 않고
+  // `ExecutionsService.stop` 이 조건부 UPDATE 로 쓴다(`executions/utils/last-turn-retry.ts`).
   [ExecutionStatus.FAILED]: [],
   [ExecutionStatus.CANCELLED]: [],
 };

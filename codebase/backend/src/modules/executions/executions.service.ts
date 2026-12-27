@@ -49,6 +49,10 @@ import {
 } from './dto/responses/execution-response.dto';
 import { toActiveRunningMsForResponse } from './utils/active-running-ms';
 import { deriveExecutionTrigger } from './utils/execution-trigger';
+import {
+  isRetryingLastTurn,
+  retryingLastTurnSql,
+} from './utils/last-turn-retry';
 import { loadParentWorkflowNames } from './utils/load-parent-workflow-names';
 import { redactStoredFieldsForResponse } from '../../shared/utils/redact-stored-error';
 
@@ -904,15 +908,11 @@ export class ExecutionsService {
       });
     }
 
-    // 마지막 턴 재시도는 턴이 끝날 때까지 상태를 `failed` 로 두고 `finished_at` 만 비운다.
-    const isRetryingLastTurn =
-      execution.status === ExecutionStatus.FAILED && !execution.finishedAt;
-
     if (
       execution.status !== ExecutionStatus.RUNNING &&
       execution.status !== ExecutionStatus.PENDING &&
       execution.status !== ExecutionStatus.WAITING_FOR_INPUT &&
-      !isRetryingLastTurn
+      !isRetryingLastTurn(execution)
     ) {
       // 카탈로그(CLE-API-ERRCODES §6.4)대로 422 다(NERV Task `CLE-T-B9CRCF`).
       throw new UnprocessableEntityException({
@@ -963,13 +963,9 @@ export class ExecutionsService {
         durationMs,
       })
       .where('id = :id', { id })
-      .andWhere(
-        '(status IN (:...stoppable) OR (status = :retrying AND finished_at IS NULL))',
-        {
-          stoppable: [ExecutionStatus.RUNNING, ExecutionStatus.PENDING],
-          retrying: ExecutionStatus.FAILED,
-        },
-      )
+      .andWhere(`(status IN (:...stoppable) OR ${retryingLastTurnSql()})`, {
+        stoppable: [ExecutionStatus.RUNNING, ExecutionStatus.PENDING],
+      })
       .execute();
 
     // `affected=0` 이면 다른 요청이 먼저 상태를 바꿨다. 최신 상태는 응답을 조립하는 쪽(`stopWithResponse`)이 다시 읽는다.

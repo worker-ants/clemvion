@@ -16,6 +16,7 @@ import {
   NodeExecution,
   NodeExecutionStatus,
 } from '../node-executions/entities/node-execution.entity';
+import { isRetryingLastTurn } from '../executions/utils';
 import { Node } from '../nodes/entities/node.entity';
 import { ExecutionContext } from '../../nodes/core/node-handler.interface';
 import { ExecutionContextService } from './context/execution-context.service';
@@ -234,7 +235,7 @@ export class RetryTurnService {
     //      바꾸므로 지금은 아직 `failed` 로 읽힌다. 소비하기 전에 거절해야 그 턴이
     //      끝난 뒤 다시 시도할 수 있다. 판정은 워커의 조건부 UPDATE 가 하고 이
     //      확인은 앞단 거름망이다.
-    if (execution.finishedAt == null) {
+    if (isRetryingLastTurn(execution)) {
       throw InvalidExecutionStateError.retryInProgress(
         `retry_last_turn: another retry of execution ${executionId} is running`,
       );
@@ -888,7 +889,7 @@ export class RetryTurnService {
    * 상태를 바꾸면 표시가 풀린다. 이긴 쪽이 턴 도중 죽으면 표시가 남아 형제 재시도가
    * 거절되고, 부팅 스캔(`closeInterruptedRetryExecutions`)이 그 실행을 마감할 때 풀린다.
    *
-   * 부른 실행을 지켜보는 `awaited-child.ts` 의 `watchCaller` 도 이 표시를 읽는다.
+   * 표시를 읽는 곳은 모두 `executions/utils/last-turn-retry.ts` 의 판정을 쓴다. 이 claim 의 조건은 그 반대다.
    */
   private async claimFailedExecution(
     executionId: string,

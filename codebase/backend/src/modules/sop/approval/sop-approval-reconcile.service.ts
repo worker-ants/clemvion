@@ -6,6 +6,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { processInBatches } from '../../../common/utils/process-in-batches';
 import { updateReturningRows } from '../../../common/utils/update-returning-rows';
 import { resolveRetryStateTtlMinutes } from '../../../nodes/ai/shared/retry-state-ttl';
+import { retryingLastTurnSql } from '../../executions/utils';
 import { SopApprovalNotifier } from './sop-approval-notifier';
 import {
   SOP_APPROVAL_NOTIFY_DELAY_SECONDS,
@@ -52,14 +53,11 @@ SELECT DISTINCT ar.execution_id AS "executionId"
  WHERE ${sopApprovalOpenSql('ar')} AND ${sopApprovalEndedExecutionSql('e')}
  LIMIT $1`;
 
-/** 재시도 턴이 돌다 멈춘 실행 */
-const STALE_RETRY = `(e.status = 'failed' AND e.finished_at IS NULL)`;
-
 const STALE_SQL = `
 SELECT DISTINCT ar.execution_id AS "executionId"
   FROM sop_approval_request ar
   JOIN execution e ON e.id = ar.execution_id
- WHERE ${sopApprovalOpenSql('ar')} AND ${STALE_RETRY}
+ WHERE ${sopApprovalOpenSql('ar')} AND ${retryingLastTurnSql('e')}
    AND ar.updated_at < now() - make_interval(secs => $2::int)
  LIMIT $1`;
 
@@ -176,8 +174,11 @@ export class SopApprovalReconcileService
       STALE_SQL,
       [SOP_APPROVAL_RECONCILE_BATCH_LIMIT, staleSeconds],
     );
-    return this.closeEach(rows, STALE_RETRY, (manager, executionId) =>
-      closeStaleSopApprovals(manager, { executionId, staleSeconds }),
+    return this.closeEach(
+      rows,
+      retryingLastTurnSql('e'),
+      (manager, executionId) =>
+        closeStaleSopApprovals(manager, { executionId, staleSeconds }),
     );
   }
 

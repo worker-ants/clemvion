@@ -14,3 +14,4 @@ export {
   addRunningSegmentMs,
   toActiveRunningMsForResponse,
 } from './active-running-ms';
+export { isRetryingLastTurn, retryingLastTurnSql } from './last-turn-retry';

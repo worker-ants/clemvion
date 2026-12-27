@@ -1178,11 +1178,10 @@ describe('ExecutionsService', () => {
         Record<string, unknown>,
       ];
       expect(sql).toBe(
-        '(status IN (:...stoppable) OR (status = :retrying AND finished_at IS NULL))',
+        "(status IN (:...stoppable) OR (status = 'failed' AND finished_at IS NULL))",
       );
       expect(params).toEqual({
         stoppable: [ExecutionStatus.RUNNING, ExecutionStatus.PENDING],
-        retrying: ExecutionStatus.FAILED,
       });
     });
 

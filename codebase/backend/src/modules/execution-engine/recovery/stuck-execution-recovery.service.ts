@@ -8,6 +8,7 @@ import {
   Execution,
   ExecutionStatus,
 } from '../../executions/entities/execution.entity';
+import { retryingLastTurnSql } from '../../executions/utils';
 import {
   NodeExecution,
   NodeExecutionStatus,
@@ -367,7 +368,7 @@ export class StuckExecutionRecoveryService implements OnModuleDestroy {
    * 마지막 턴 재시도가 도는 중에 서버가 멈춘 실행을 닫는다(CLE-EXEC-RECOVERY-LEFTOVER 「멈춘 재시도 턴의 실행」).
    *
    * 재시도 턴은 실행을 `failed` 로 둔 채 `finished_at` · `error` · `duration_ms` 를 비우고 시작한다. 턴이 끝나지 못하면 그
-   * 모양이 남아 같은 실행의 재시도가 모두 거절되고 실행 상세에 에러가 보이지 않는다. 상태는 그대로 두고 빈 필드만 채운다.
+   * 모양이 남아 같은 실행의 재시도가 모두 거절되고 실행 상세에 에러가 보이지 않는다. 상태는 그대로 두고 세 필드를 다시 쓴다.
    *
    * 최근 {@link STUCK_RECOVERY_STALE_MS} 안에 시작한 노드가 있으면 다른 인스턴스에서 턴이 돌고 있을 수 있어 건드리지
    * 않는다. 실행이 처음 실패할 때 `execution.failed` 가 이미 나갔으므로 이벤트는 내지 않는다. 실패해도 부팅을 막지 않고 error
@@ -390,8 +391,7 @@ export class StuckExecutionRecoveryService implements OnModuleDestroy {
           durationMs: () => TERMINAL_DURATION_MS_SQL,
         })
         .setParameter(TERMINAL_FINISHED_AT_PARAM, finishedAt)
-        .where('status = :failed', { failed: ExecutionStatus.FAILED })
-        .andWhere('finished_at IS NULL')
+        .where(retryingLastTurnSql())
         // 테이블 이름은 따옴표로 감싼다. 감싸지 않으면 UpdateQueryBuilder 가 엔티티 속성 이름과 같은 낱말을 컬럼 이름으로 바꾼다.
         .andWhere(
           `NOT EXISTS (
