@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-STATUS"
 title: "용어 사전 — 상태값과 enum 표기"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "b8bcf13520bac3adf7d4a4d77c24f12d398b641c6286887bc8a4c1555b650126"
+content_hash: "071a1038580a439da034a86a51314fc1f8b802dcffc4ada6220dee1cd1cef607"
 read_as: "approved_fallback"
 task: "CLE-T-Y9P0GB"
 source_paths: []
-mirror_sha256: "3c3e69aa29d7d5dfb69ed85092ff997ad7722dec2971ecfb8efae3340d49ca4f"
-etag: "sha256-c322ca92076a01d6d5ccabebd80376a6bda316ea66e66032e26e7a6e5fb1366b"
+mirror_sha256: "259d8543810d67eb01e87f732fcd71622003f1cfc46bd8292da3d7bda3140d41"
+etag: "sha256-540e3ec2ac1d8321493732545b7f69012347ce05c2cfba3e200c61cb1f64c6f2"
 ---
 ## 개요
 
@@ -135,6 +135,7 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 | 승인 요청을 닫은 이유 `sop_approval_request.close_reason` | `customer_cancelled`, `version_changed`, `session_ended`, `execution_ended` | 없음 | 값 그대로 |
 | 보강함 항목 `sop_inbox_item.status` | `new`, `reviewing`, `resolved`, `dismissed` | 새 항목, 검토 중, 해결, 제외 | 같음 |
 | 보강함 다시 분류 결과 `sop_inbox_item.result` | `procedure_found`, `undecided`, `concept_only`, `none`, `human`, `end`, `failed` | 절차 찾음, 후보 절차가 여럿, 개념만 찾음, 맞는 개념 없음, 상담원 연결, 대화 끝, 판정 실패 | 같음. `failed` 는 응답에만 쓰고 행에는 실패 이유만 저장한다 |
+| 보강함 다시 분류 실패 이유 `sop_inbox_item.result_reason` | `provider_error`, `invalid_answer`, `narrow_failed`, `model_unavailable`, `time_limit` | 모델 호출 실패, 모델 답을 읽을 수 없음, 개념이나 절차 후보를 고르지 못함, 쓸 수 있는 모델이 없음, 시간 한도 초과 | 값 그대로 |
 | 시나리오 실행 `sop_scenario_run.status` | `queued`, `running`, `completed`, `failed`, `cancelled` | 대기 중, 돌리는 중, 끝남, 실패, 취소됨 | 같음 |
 | 시나리오 결과 `sop_scenario_result.status` | `pending`, `running`, `passed`, `failed`, `unjudged`, `skipped` | 대기, 돌리는 중, 통과, 실패, 견준 기대 없음, 돌리지 못함 | 같음 |
 | 시나리오 실행 실패 이유 `sop_scenario_run.failure_reason` | `draft_changed`, `embedding_failed`, `timeout`, `interrupted`, `internal_error` | 초안이 바뀜, 임베딩 실패, 시한 초과, 중단됨, 내부 오류 | 값 그대로 |

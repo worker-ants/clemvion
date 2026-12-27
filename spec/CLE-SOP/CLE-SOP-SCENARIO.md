@@ -2,19 +2,19 @@
 id: "CLE-SOP-SCENARIO"
 title: "SOP 시나리오 테스트"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-SOPSCENARIO-001", "REQ-SOPSCENARIO-002", "REQ-SOPSCENARIO-003", "REQ-SOPSCENARIO-004", "REQ-SOPSCENARIO-005", "REQ-SOPSCENARIO-006", "REQ-SOPSCENARIO-007", "REQ-SOPSCENARIO-008", "REQ-SOPSCENARIO-009", "REQ-SOPSCENARIO-010", "REQ-SOPSCENARIO-011", "REQ-SOPSCENARIO-012", "REQ-SOPSCENARIO-013", "REQ-SOPSCENARIO-014", "REQ-SOPSCENARIO-015"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "9e2a5d853afe87b36490ce880714a6ca1a2050ea149ad7e35a637fe8e6c76a4c"
+content_hash: "ae1e93b96307618b1952126882dc2dd8fabfeb5a198dd74e322c7e4800ad39f7"
 read_as: "approved_fallback"
 task: "CLE-T-WP1S2A"
 source_paths: []
-mirror_sha256: "bf769484d3ea20272e86dd4434af4b2dc7e0ee21a2abb08fc2dc3b5769b55c99"
-etag: "sha256-6f452c8af94ac6659b2ab999ef8f91c7fee4b6b26e72051c71eda1a90542cc21"
+mirror_sha256: "52ccffe731ae98ee9dfc45779657619d0a5d8ba760a8a2180dce1ef2fc236141"
+etag: "sha256-2a0ab81a1c4d5feef55bff870969659166852142125ec930e5a6f71c9d62725d"
 ---
 ## 개요
 
@@ -215,7 +215,7 @@ stateDiagram-v2
 
 ### 모델과 임베딩
 
-- 시나리오를 돌릴 때 채팅 모델 설정 하나를 고른다. 고르지 않으면 워크스페이스 기본 설정이고 기본 설정도 없으면 요청을 400 `MODEL_CONFIG_DEFAULT_MISSING` 으로 거절한다. 판단과 응답 작성에 같은 모델을 쓴다.
+- 시나리오를 돌릴 때 채팅 모델 설정 하나를 고른다. 고르지 않으면 워크스페이스 기본 설정이고 기본 설정도 없으면 요청을 400 `MODEL_CONFIG_DEFAULT_MISSING` 으로 거절한다. 판단과 응답 작성에 같은 모델을 쓴다([이유](#시나리오는-모델-하나로-돌린다)).
 - 모델 호출은 [LLM 사용량](../CLE-AI/CLE-AI-USAGE.md)에 워크스페이스 · 모델과 함께 남고 워크플로우 · 워크플로우 실행 · 노드 실행은 비운다.
 - 승인 버전은 저장된 임베딩을 쓴다. 초안에는 임베딩이 없다. 개념이나 진입 절차 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT` 을 넘는 초안만 시작할 때 워크스페이스 기본 임베딩 설정으로 [승인 때와 같은 글](CLE-SOP-BOOK-DATA.md#임베딩-저장)을 계산해 그 시나리오 실행에만 쓴다. 고객 메시지도 후보를 계산한 그 임베딩 설정으로 계산한다. 실행 도중 기본 설정이 바뀌어도 한 시나리오 실행 안에서는 섞이지 않는다. 기본 임베딩 설정이 없으면 요청을 404 `MODEL_CONFIG_NOT_FOUND` 로 거절하고 계산이 실패하면 `embedding_failed` 로 끝낸다. 계산하는 동안 취소하거나 시한이 지나면 결과를 기다리지 않고 끝내며 재시도하지 않는다. 이미 보낸 임베딩 요청은 끊지 않는다.
 - 임베딩 호출의 토큰은 시나리오 실행의 토큰 합계와 사용량 기록에 들어가지 않는다. 임베딩 클라이언트가 토큰 수를 돌려주지 않는다([임베딩 사용량을 기록하지 않는 이유](../CLE-AI/CLE-AI-USAGE.md#임베딩-사용량을-기록하지-않는-이유)).
@@ -337,6 +337,14 @@ stateDiagram-v2
 결정일: 2026-12-25
 
 개념 ID · 절차 ID · 상태 이름을 손으로 적기는 어렵다. 먼저 돌려 보고 맞는 결과를 기대로 옮기면 편집자는 결과가 맞는지만 판단한다. 저절로 저장하지 않는 것은 틀린 결과가 기대로 굳는 것을 막으려는 것이다.
+
+### 시나리오는 모델 하나로 돌린다
+
+결정일: 2026-12-27
+
+시나리오는 절차집에 딸리고 노드 설정을 읽지 않는다. 한 절차집을 여러 노드가 다른 모델로 쓸 수 있어 어느 노드의 설정을 따를지 정할 수 없다. 기대로 견주는 값은 대부분 판단 모델이 정하고 회신 글은 견주지 않는다. 그래서 판단 모델로 쓸 설정 하나만 고른다.
+
+- 한계: 노드가 [판단 모델과 응답 작성 모델을 나눠](CLE-SOP-TURN-LLM.md#판단-모델과-응답-작성-모델을-나눈다) 쓰면 작성 모델이 만드는 글(응답, 확인 카드 요약, 작성 획득 값)이 운영과 다를 수 있다.
 
 ### 초안의 임베딩은 필요할 때만 시나리오 실행마다 계산한다
 
