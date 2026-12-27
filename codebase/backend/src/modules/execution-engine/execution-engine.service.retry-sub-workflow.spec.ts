@@ -51,6 +51,10 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
   let ran: string[];
   /** 노드 실행 행 표. 엔진이 받아 가는 객체를 그대로 두어 상태를 여기서 읽는다. */
   let rows: Map<string, Partial<NodeExecution>>;
+  let rowUpdates: Array<{
+    set: Record<string, unknown>;
+    where: Record<string, unknown>;
+  }>;
   /** 실행 행에 저장된 값. 상태는 하네스의 `dbExecutionStatus` 다. */
   let executionRow: Partial<Execution>;
 
@@ -302,6 +306,7 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
     ({ retryTurnService } = h);
     ran = [];
     rows = new Map();
+    rowUpdates = [];
 
     const register = (type: string, execute: NodeHandler['execute']) =>
       h.handlerRegistry.register(type, {
@@ -400,6 +405,7 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
         where: collect,
         andWhere: collect,
         execute: jest.fn(() => {
+          rowUpdates.push({ set, where });
           const row = rows.get(where.id as string);
           const applies =
             row !== undefined &&
@@ -472,6 +478,36 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
       expect(spawned.parentNodeExecutionId).toBe(newTop.id);
       expect(newRowsOf('sub-after')[0].parentNodeExecutionId).toBe(newTop.id);
       expect(newRowsOf('top-ok')[0].parentNodeExecutionId).toBeNull();
+      // 그사이 다른 경로가 새 행을 닫았으면 부모를 바꾸지 않는다.
+      expect(
+        rowUpdates.filter(({ set }) => 'parentNodeExecutionId' in set),
+      ).toEqual([
+        {
+          set: { parentNodeExecutionId: newTop.id },
+          where: { id: SPAWNED, running: NodeExecutionStatus.RUNNING },
+        },
+      ]);
+    });
+
+    it('호출 입력을 알 수 없으면 실행이 처음 받은 입력을 대신 넣지 않는다', async () => {
+      // 끝난 노드의 기록이 없어 서브 워크플로우가 받은 입력을 되살릴 수 없다. 트리거의 출력도 받는 노드로 확인한다.
+      const sub = subGraph();
+      sub.edges.push({
+        ...graphEdge('sub-trig', 'out', 'sub-after'),
+        workflowId: SUB_WF,
+      });
+      armGraphs(sub, topGraph(SUB_WF));
+      seedOneLevel();
+      registerAgent(endedTurn);
+
+      await retry();
+
+      expect(executionRow.inputData).not.toEqual({});
+      expect(newRowsOf('sub-after')).toEqual([
+        expect.objectContaining({
+          inputData: expect.objectContaining({ 'sub-trig': {} }) as unknown,
+        }),
+      ]);
     });
 
     it('바깥 호출 노드부터 node.started 를 보낸다', async () => {
@@ -851,6 +887,12 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
       }
       expect(runningRows()).toEqual([]);
       expect(h.dbExecutionStatus).toBe(ExecutionStatus.CANCELLED);
+      // 안쪽 노드가 끝나야 그 노드를 부른 호출 노드도 끝난다.
+      expect(
+        h.mockWebsocketService.emitNodeEvent.mock.calls
+          .filter((c: unknown[]) => c[2] === 'execution.node.cancelled')
+          .map((c: unknown[]) => c[1]),
+      ).toEqual(['ai', 'wf-mid', 'wf-top']);
     });
 
     // 거절 판정은 턴보다 먼저 끝난다. 그 뒤에 지워진 호출 노드는 그래프를 이어 갈 때 알게 된다.
@@ -977,6 +1019,23 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
       addSpawnedRow('ne-mid-old');
 
       await expectRejected(/call path/);
+    });
+
+    it('부모 행이 서로를 가리키면 끝없이 따라가지 않고 거절한다', async () => {
+      armGraphs(subGraph(), midGraph(), topGraph(MID_WF));
+      addRow('ne-top-old', 'wf-top', NodeExecutionStatus.FAILED, 'ne-mid-old');
+      addRow('ne-mid-old', 'wf-mid', NodeExecutionStatus.FAILED, 'ne-top-old');
+      addSpawnedRow('ne-mid-old');
+      // 고리를 끊지 못하면 시험이 멈추지 않도록 읽는 횟수를 제한한다. 그때의 에러 문구는 아래 문구와 다르다.
+      let reads = 0;
+      h.mockNodeExecutionRepo.findOneBy = jest.fn(({ id }: { id: string }) => {
+        reads += 1;
+        return reads > 20
+          ? Promise.reject(new Error('부모 행을 너무 많이 읽었다'))
+          : Promise.resolve(rows.get(id) ?? null);
+      });
+
+      await expectRejected(/call path of this node cannot be resumed/);
     });
 
     it('호출 노드 정의가 지워졌으면 거절한다', async () => {

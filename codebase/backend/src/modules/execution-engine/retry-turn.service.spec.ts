@@ -559,9 +559,8 @@ describe('RetryTurnService', () => {
       } as Record<string, unknown>;
     }
 
-    /** 부모 행이 있는 맨 바깥 그래프의 새 행. 부모까지 읽는 단계에 닿는 시험은 부모 행도 돌려줘야 한다. */
-    function installSpawnedRowWithParent() {
-      const row = makeSpawnedRow({ parentNodeExecutionId: 'ne-parent' });
+    /** 새 행과 그 부모 행을 ID 로 찾아 돌려준다. 다른 ID 에는 행이 없다. */
+    function answerRowsById(row: Record<string, unknown>) {
       const parent = {
         id: 'ne-parent',
         executionId: EXEC,
@@ -570,8 +569,14 @@ describe('RetryTurnService', () => {
       };
       mockNodeExecutionRepo.findOneBy.mockImplementation(
         ({ id }: { id: string }) =>
-          Promise.resolve(id === parent.id ? parent : row),
+          Promise.resolve([row, parent].find((r) => r.id === id) ?? null),
       );
+    }
+
+    /** 부모 행이 있는 맨 바깥 그래프의 새 행. 부모까지 읽는 단계에 닿는 시험은 부모 행도 돌려줘야 한다. */
+    function installSpawnedRowWithParent() {
+      const row = makeSpawnedRow({ parentNodeExecutionId: 'ne-parent' });
+      answerRowsById(row);
       return row;
     }
 
@@ -677,7 +682,7 @@ describe('RetryTurnService', () => {
     // 죽이지 않는다.
     it('(c) findOneBy 가 처음부터 status:RUNNING + _retryState 없음(이미 다른 delivery 가 claim)을 반환하면 discard 하고 save() 를 호출하지 않는다', async () => {
       const row = makeSpawnedRow({ inputData: {} });
-      mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
+      answerRowsById(row);
       // 실 Postgres 라면 jsonb_exists(input_data, '_retryState') 가 false 라
       // claim UPDATE 가 0행에 매칭된다 — 그 결과를 흉내낸다.
       mockNodeExecutionRepo.createQueryBuilder = mockGuardedUpdateBuilder({
@@ -703,7 +708,7 @@ describe('RetryTurnService', () => {
       // findOneBy 가 반환하는 spawnedRow.inputData 에 `_retryState` 키가 아예
       // 없다 — 그런데 claim UPDATE 자체는 (mock 상) `affected:1` 로 성공한다.
       const row = makeSpawnedRow({ inputData: {} });
-      mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
+      answerRowsById(row);
       mockNodeExecutionRepo.createQueryBuilder = mockGuardedUpdateBuilder({
         affected: 1,
       });
@@ -811,8 +816,7 @@ describe('RetryTurnService', () => {
     ])(
       '(g) claim 뒤 실행이 %s 면 새 행을 failed 로 마감하고 node.failed 를 낸다',
       async (status) => {
-        const row = makeSpawnedRow({ parentNodeExecutionId: 'ne-parent' });
-        mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
+        const row = installSpawnedRowWithParent();
         mockExecutionRepo.findOneBy.mockResolvedValue({
           id: EXEC,
           workflowId: 'wf-1',
@@ -904,8 +908,7 @@ describe('RetryTurnService', () => {
     });
 
     it('(j) 새 행이 이미 running 이 아니면(0행) 마감 이벤트를 내지 않는다', async () => {
-      const row = makeSpawnedRow({ parentNodeExecutionId: 'ne-parent' });
-      mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
+      const row = installSpawnedRowWithParent();
       mockExecutionRepo.findOneBy.mockResolvedValue({
         id: EXEC,
         workflowId: 'wf-1',
@@ -931,8 +934,7 @@ describe('RetryTurnService', () => {
     // SOP 에이전트 노드는 재진입 전에 그래프를 읽는다. 배달 claim 이 이미 `_retryState` 를 지웠으므로 여기서 던지면 재배달은
     // 버려지고 새 행이 `running` 으로 남는다.
     it('(k) 그래프를 읽지 못하면 새 행을 failed 로 마감하고 실행은 건드리지 않는다', async () => {
-      const row = makeSpawnedRow({ parentNodeExecutionId: 'ne-parent' });
-      mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
+      const row = installSpawnedRowWithParent();
       const execution = {
         id: EXEC,
         workflowId: 'wf-1',
@@ -1154,8 +1156,7 @@ describe('RetryTurnService', () => {
     });
 
     it('(k2) 그래프를 읽지 못했는데 새 행 마감까지 실패해도 던지지 않는다', async () => {
-      const row = makeSpawnedRow({ parentNodeExecutionId: 'ne-parent' });
-      mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
+      installSpawnedRowWithParent();
       mockExecutionRepo.findOneBy.mockResolvedValue({
         id: EXEC,
         workflowId: 'wf-1',
@@ -1193,7 +1194,7 @@ describe('RetryTurnService', () => {
 
     it('(d) marks spawned row FAILED when parent execution is not found', async () => {
       const row = makeSpawnedRow();
-      mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
+      answerRowsById(row);
       mockExecutionRepo.findOneBy.mockResolvedValue(null);
       // node lookup would succeed, but execution-not-found takes precedence.
       mockNodeRepo.findOneBy.mockResolvedValue({
@@ -1219,7 +1220,7 @@ describe('RetryTurnService', () => {
 
     it('(e) marks spawned row FAILED when node definition is not found', async () => {
       const row = makeSpawnedRow();
-      mockNodeExecutionRepo.findOneBy.mockResolvedValue(row);
+      answerRowsById(row);
       mockExecutionRepo.findOneBy.mockResolvedValue({
         id: EXEC,
         startedAt: new Date(),
