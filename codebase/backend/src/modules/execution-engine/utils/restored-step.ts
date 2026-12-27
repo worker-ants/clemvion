@@ -2,6 +2,7 @@ import { RESERVED_ERROR_PORT_ID } from '../../../nodes/core/port-id.util';
 import type { NodeHandlerOutput } from '../../../nodes/core/node-handler.interface';
 import type {
   RestoredCall,
+  RestoredRouting,
   RestoredStep,
 } from '../../../shared/execution-resume/restored-call.types';
 import type { GraphEdge } from '../graph/graph-builder';
@@ -16,7 +17,7 @@ import {
   toEngineFlatShape,
   wrapBareAsNodeHandlerOutput,
 } from '../handler-output.adapter';
-import type { CallRow } from './node-execution-rows';
+import { isDisabled, type CallRow } from './node-execution-rows';
 import { RETRY_STATE_KEY } from './resume-state.schema';
 
 /** 저장된 출력에서 되살린 두 캐시의 값. */
@@ -69,20 +70,44 @@ export function restoreRow({
     ...(withinRowId ? { withinRowId } : {}),
   };
   if (row.status === NodeExecutionStatus.SKIPPED) {
-    return { step: { ...base, opensNext: Boolean(row.error) } };
+    return { step: { ...base, opensNext: !isDisabled(row) } };
   }
   if (row.status === NodeExecutionStatus.COMPLETED) {
     if (row.outputData === null || row.outputData === undefined) {
       return { step: { ...base, opensNext: true } };
     }
     const stored = readStoredOutput(row.outputData);
-    return { step: { ...base, output: stored.flat, opensNext: true }, stored };
+    return {
+      step: { ...base, routing: routingOf(stored.flat), opensNext: true },
+      stored,
+    };
   }
   const stored = readErrorPortOutput(row.outputData);
   if (!stored) return null;
   return {
-    step: { ...base, output: stored.flat, opensNext: true, failed: true },
+    step: {
+      ...base,
+      routing: routingOf(stored.flat),
+      opensNext: true,
+      failed: true,
+    },
     stored,
+  };
+}
+
+/** 평면 출력에서 다음 노드를 정할 때 읽는 값만 꺼낸다. */
+export function routingOf(flat: unknown): RestoredRouting {
+  if (!flat || typeof flat !== 'object' || Array.isArray(flat)) return {};
+  const { _selectedPort, count, branches } = flat as Record<string, unknown>;
+  const branchCount =
+    typeof count === 'number'
+      ? count
+      : Array.isArray(branches)
+        ? branches.length
+        : undefined;
+  return {
+    ...(_selectedPort === undefined ? {} : { _selectedPort }),
+    ...(branchCount === undefined ? {} : { branchCount }),
   };
 }
 

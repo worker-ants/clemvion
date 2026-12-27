@@ -1420,13 +1420,7 @@ export class RetryTurnService {
     const graphState = await this.driver.loadAndBuildGraph(
       savedExecution.workflowId,
     );
-    const {
-      nodes,
-      sortedNodeIds,
-      sortedIndexMap,
-      backEdgeMap,
-      outgoingEdgeMap,
-    } = graphState;
+    const { nodes, sortedNodeIds, sortedIndexMap } = graphState;
 
     // 2. defensive fallback — graph 없으면 즉시 COMPLETED 마감.
     if (nodes.length === 0) {
@@ -1457,29 +1451,12 @@ export class RetryTurnService {
     // back-edge 처리. nodeExecutionCount 초기값은 helper 호출 직전 0 으로 set
     // (WARNING #16 — MAX_NODE_ITERATIONS=1 환경 false positive 방지).
     executedNodes.add(completedNode.id);
-    this.graphTraversal.propagateReachability(
-      completedNode.id,
-      outgoingEdgeMap,
+    const pointer = this.graphTraversal.advanceFrom(
+      graphState,
+      completedPointer,
       context.nodeOutputCache,
       reachable,
     );
-
-    let pointer = completedPointer + 1;
-    const backEdgesFromCompleted = backEdgeMap.get(completedNode.id);
-    if (backEdgesFromCompleted?.length) {
-      const activated = this.driver.findActivatedBackEdge(
-        completedNode.id,
-        backEdgesFromCompleted,
-        context.nodeOutputCache,
-      );
-      if (activated) {
-        for (let i = activated.targetIndex; i <= completedPointer; i++) {
-          reachable.delete(sortedNodeIds[i]);
-        }
-        reachable.add(sortedNodeIds[activated.targetIndex]);
-        pointer = activated.targetIndex;
-      }
-    }
 
     const nodeExecutionCount = new Map<string, number>();
     nodeExecutionCount.set(completedNode.id, 0);

@@ -105,8 +105,7 @@ describe('RetryTurnService', () => {
         reachable: new Set<string>(),
         executedNodes: new Set<string>(),
       })),
-      propagateReachability: jest.fn(),
-      isPortFiltered: jest.fn(() => false),
+      advanceFrom: jest.fn((_graph, pointer: number) => pointer + 1),
     } as unknown as GraphTraversalService;
     mockAiTurnOrchestrator = {
       processAiResumeTurn: jest.fn(),
@@ -125,7 +124,6 @@ describe('RetryTurnService', () => {
       driveCalledFrames: jest
         .fn()
         .mockResolvedValue({ parked: true, output: undefined }),
-      findActivatedBackEdge: jest.fn().mockReturnValue(null),
       clearLlmDefaultConfigCache: jest.fn(),
     } as unknown as jest.Mocked<RetryEngineDriver>;
     contextService = new ExecutionContextService();

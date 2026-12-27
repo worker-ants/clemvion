@@ -63,7 +63,10 @@ export interface RowsByCall<T> {
    * 새 행으로 바꾼 실패 행은 들어가지 않는다.
    */
   calls: CallRow<T>[][];
-  /** 호출마다 처음 시작한 행. 아무 노드도 시작하지 않았으면 `null` 이다. */
+  /**
+   * 호출마다 처음 실행한 노드의 행. 비활성 노드의 행에는 입력이 없어서 지나친다. 비활성 노드는 다음 노드를 열지 않으므로 그
+   * 다음에 시작한 노드도 트리거의 출력을 받는다. 아무 노드도 시작하지 않았으면 `null` 이다.
+   */
   firstRows: (RowLink | null)[];
   /** Background 본문이 남긴 행과 `calls` 에서 뺀 행을 제외한 모든 행. 받은 순서(시작이 늦은 순서)를 지킨다. */
   rows: T[];
@@ -84,7 +87,7 @@ export interface RowsByCall<T> {
  * @param rows 끝난 행. 시작이 늦은 순서다.
  */
 export async function groupRowsByCall<
-  T extends RowLink & Pick<NodeExecution, 'status'>,
+  T extends RowLink & Pick<NodeExecution, 'status' | 'error'>,
 >(
   rows: T[],
   anchor: RowLink | null,
@@ -138,7 +141,7 @@ export async function groupRowsByCall<
       return !dropped.has(entry.row.id);
     });
     calls.push(settled);
-    firstRows.push(entries[0]?.row ?? last);
+    firstRows.push(entries.find(({ row }) => !isDisabled(row))?.row ?? last);
     outer = entries;
   }
   return {
@@ -180,6 +183,13 @@ function withEarlierAttempts<T extends RowLink & Pick<NodeExecution, 'status'>>(
     entries = [...earlier, ...entries];
   }
   return entries;
+}
+
+/** 비활성 노드의 행인가. 에러 처리 정책으로 건너뛴 노드의 행에는 `error` 가 있다. */
+export function isDisabled(
+  row: Pick<NodeExecution, 'status' | 'error'>,
+): boolean {
+  return row.status === NodeExecutionStatus.SKIPPED && !row.error;
 }
 
 /** 행이 속한 호출과 그 호출 안에서의 자리. Background 본문의 행이면 `null` 이다. */

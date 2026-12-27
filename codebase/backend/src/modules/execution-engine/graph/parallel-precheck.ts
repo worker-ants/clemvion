@@ -39,10 +39,6 @@ export const BACKGROUND_BODY_PARALLEL_DEPTH = 1;
  * `sortedNodeIds` — forward-edge topological order of `bodyNodeIds`.
  * `entryNodeIds` — direct targets of `branch_N` edges; seed the reachability
  *   set for the sequential body traversal.
- * `exitNodeIds` — body nodes that have at least one outgoing edge to a node
- *   outside the body (join nodes or unrelated downstream). After the branch
- *   completes, propagation from these nodes re-activates the main loop's
- *   `reachable` set.
  */
 export interface ParallelBranchPlan {
   branchIndex: number;
@@ -50,7 +46,6 @@ export interface ParallelBranchPlan {
   bodyNodeIds: Set<string>;
   sortedNodeIds: string[];
   entryNodeIds: Set<string>;
-  exitNodeIds: Set<string>;
   internalEdges: GraphEdge[];
   outgoingEdgeMap: Map<string, GraphEdge[]>;
 }
@@ -59,6 +54,8 @@ export interface ParallelPlan {
   branches: ParallelBranchPlan[];
   joinNodeIds: Set<string>;
   allBodyNodeIds: Set<string>;
+  /** 모든 병렬 분기가 끝난 뒤 메인 루프로 이어 갈 본문 노드({@link ParallelBranchMembership.exitNodeIds}). */
+  exitNodeIds: Set<string>;
 }
 
 /**
@@ -137,11 +134,11 @@ export class ParallelPrecheck {
     currentDepth: number,
   ): ParallelPlan {
     const {
-      forwardAdj,
       branchEntries,
       bodyNodeIdsPerBranch,
       joinNodeIds,
       allBodyNodeIds,
+      exitNodeIds,
     } = collectParallelBranchMembership(
       parallelNode.id,
       forwardEdges,
@@ -187,35 +184,18 @@ export class ParallelPrecheck {
         outgoingEdgeMap.set(edge.sourceNodeId, list);
       }
 
-      // Exit nodes: body nodes whose outgoing edges leave the body (typically
-      // into a join node such as a Merge). Used after dispatch to propagate
-      // reachability into the main loop's `reachable` set.
-      const exitNodeIds = new Set<string>();
-      for (const id of bodyNodeIds) {
-        const out = forwardAdj.get(id) ?? [];
-        for (const edge of out) {
-          if (!bodyNodeIds.has(edge.targetNodeId)) {
-            exitNodeIds.add(id);
-            break;
-          }
-        }
-        // A body node with no outgoing edges at all is still a terminal leaf;
-        // no propagation needed, so we don't add it to exitNodeIds.
-      }
-
       branches.push({
         branchIndex: i,
         branchPort: `branch_${i}`,
         bodyNodeIds,
         sortedNodeIds,
         entryNodeIds: branchEntries[i],
-        exitNodeIds,
         internalEdges,
         outgoingEdgeMap,
       });
     }
 
-    return { branches, joinNodeIds, allBodyNodeIds };
+    return { branches, joinNodeIds, allBodyNodeIds, exitNodeIds };
   }
 
   /**

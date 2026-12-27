@@ -272,7 +272,7 @@ describe('BullMQ stalled 재배달 → RUNNING 세그먼트 재구동 (e2e, PR4 
     expect(finalStatus).toBe('completed');
 
     // 7. §7.2c/§7.3 exactly-once — 완료 노드(trigger·codeA)는 재실행되지 않았다
-    //    (row 수 불변). skipExecutedNodes 가드 회귀 게이트.
+    //    (row 수 불변).
     expect(await nodeExecRowCount(executionId, trigger.id)).toBe(
       triggerCountBefore,
     );

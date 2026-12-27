@@ -31,6 +31,22 @@ describe('collectParallelBranchMembership', () => {
     expect(m.allBodyNodeIds).toEqual(new Set(['a', 'b']));
   });
 
+  it('본문 밖으로 나가는 연결선이 있는 본문 노드만 출구다', () => {
+    // branch_0 → a → b → merge, branch_1 → c (나가는 연결선 없음), branch_1 → merge
+    const edges = [
+      edge('par', 'branch_0', 'a'),
+      edge('a', 'out', 'b'),
+      edge('b', 'out', 'merge'),
+      edge('par', 'branch_1', 'c'),
+      edge('par', 'branch_1', 'merge'),
+    ];
+
+    const m = collectParallelBranchMembership('par', edges, 2);
+
+    expect(m.allBodyNodeIds).toEqual(new Set(['a', 'b', 'c']));
+    expect(m.exitNodeIds).toEqual(new Set(['b']));
+  });
+
   it('branchCount 이상 번호의 branch_N 연결선은 따라가지 않는다', () => {
     const edges = [
       edge('par', 'branch_0', 'a'),

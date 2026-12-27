@@ -6,6 +6,17 @@
  * ([「끝난 노드를 호출별로 나눈다」](CLE-EXEC-RECOVERY-RESTORE#끝난-노드를-호출별로-나눈다)).
  */
 
+/**
+ * 끝난 노드의 출력에서 다음 노드를 정할 때 읽는 값. 출력 전체는 출력 캐시에만 둔다. 순환을 돈 실행은 바퀴마다 단계가
+ * 하나씩 있어서 단계마다 출력을 들고 있으면 메모리가 바퀴 수만큼 늘어난다.
+ */
+export interface RestoredRouting {
+  /** 고른 포트. 고르지 않았으면 없다. */
+  _selectedPort?: unknown;
+  /** Parallel 이 실행한 병렬 분기 수. */
+  branchCount?: number;
+}
+
 /** 끝난 노드 실행 하나. */
 export interface RestoredStep {
   rowId: string;
@@ -15,8 +26,11 @@ export interface RestoredStep {
    * 노드에는 없다.
    */
   withinRowId?: string;
-  /** 포트 선택까지 붙인 평면 출력. 실패해서 건너뛴 노드와 비활성 노드에는 없다. */
-  output?: unknown;
+  /**
+   * 저장된 출력이 없으면 이 값도 없다. 건너뛴 노드, 비활성 노드, 출력을 저장하지 않은 옛 완료 행이다. 엔진도 이때 출력
+   * 캐시를 바꾸지 않으므로 앞 바퀴의 값이 남는다.
+   */
+  routing?: RestoredRouting;
   /** 다음 노드로 이어지는가. 비활성 노드만 `false` 다. */
   opensNext: boolean;
   /** 에러 포트로 끝난 실패인가. 에러 연결선이 없으면 그 자리에서 멈춘 것이라 끝난 노드로 치지 않는다. */

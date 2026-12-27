@@ -2,7 +2,10 @@ import { NodeExecutionStatus } from '../node-executions/entities/node-execution.
 import type { Node } from '../nodes/entities/node.entity';
 import { mockOutput } from './__test__/mock-output';
 import { registerHandler } from './__test-utils__/engine-spec-helpers';
-import { workflowId } from './__test-utils__/engine-service-harness';
+import {
+  executionId,
+  workflowId,
+} from './__test-utils__/engine-service-harness';
 import { graphEdge, graphNode } from './__test-utils__/graph-fixtures';
 import {
   SUB_WF,
@@ -278,6 +281,125 @@ describe('끝난 행에서 이어서 실행할 노드를 되살린다', () => {
       expect(s.inputs['side']).toEqual({ order: 'A-1' });
     });
 
+    it('행을 저장된 호출대로 나누지 못하면 경고를 한 번 남긴다', async () => {
+      s.armNodes({
+        [workflowId]: {
+          nodes: [trigger('t', workflowId), callOf('call', SUB_WF)],
+          edges: [graphEdge('t', 'out', 'call')],
+        },
+        [SUB_WF]: {
+          nodes: [trigger('st', SUB_WF), inSub('ask', 'form')],
+          edges: [graphEdge('st', 'out', 'ask')],
+        },
+      });
+      const warn = jest.spyOn(s.h.service['logger'], 'warn');
+      const mismatches = () =>
+        warn.mock.calls.filter(([message]) =>
+          String(message).startsWith('Restored call count'),
+        );
+      s.row('row-t', 't');
+      s.row('row-call', 'call', { status: RUNNING });
+      s.waitingRow('row-ask', 'ask', inCall('row-call'));
+      const stack = callStackOf([SUB_WF, 'call']);
+
+      await s.resume('row-ask', undefined, stack);
+      expect(mismatches()).toEqual([]);
+
+      // 호출한 노드의 행이 지워지면 부모 링크도 비워진다.
+      s.rowOf('row-ask').parentNodeExecutionId = null;
+      s.rowOf('row-ask').status = NodeExecutionStatus.WAITING_FOR_INPUT;
+      await s.resume('row-ask', undefined, stack).catch(() => undefined);
+      expect(mismatches()).toEqual([
+        [expect.stringContaining('Restored call count 1 differs')],
+      ]);
+    });
+
+    it('첫 노드가 비활성이어도 나란한 갈래에 호출 입력을 넘긴다', async () => {
+      s.armNodes({
+        [workflowId]: {
+          nodes: [trigger('t', workflowId), callOf('call', SUB_WF)],
+          edges: [graphEdge('t', 'out', 'call')],
+        },
+        [SUB_WF]: {
+          nodes: [
+            trigger('st', SUB_WF),
+            { ...inSub('a-off', 'step'), isDisabled: true },
+            inSub('ask', 'form'),
+            inSub('side', 'step'),
+          ],
+          edges: [
+            graphEdge('st', 'out', 'a-off'),
+            graphEdge('st', 'out', 'ask'),
+            graphEdge('st', 'out', 'side'),
+          ],
+        },
+      });
+      s.row('row-t', 't');
+      s.row('row-call', 'call', { status: RUNNING });
+      s.row('row-off', 'a-off', {
+        ...inCall('row-call'),
+        status: SKIPPED,
+        outputData: null,
+      });
+      s.waitingRow('row-ask', 'ask', {
+        ...inCall('row-call'),
+        inputData: { order: 'A-1' },
+      });
+
+      await s.resume('row-ask', undefined, callStackOf([SUB_WF, 'call']));
+
+      expect(s.ran).toEqual(['side']);
+      expect(s.inputs['side']).toEqual({ order: 'A-1' });
+    });
+
+    it('두 단계 안에서 기다렸으면 가운데 호출의 나란한 갈래에 그 호출의 입력을 넘긴다', async () => {
+      const INNER_WF = 'inner-wf';
+      s.armNodes({
+        [workflowId]: {
+          nodes: [trigger('t', workflowId), callOf('call', SUB_WF)],
+          edges: [graphEdge('t', 'out', 'call')],
+        },
+        [SUB_WF]: {
+          nodes: [
+            trigger('st', SUB_WF),
+            { ...callOf('deeper', INNER_WF), workflowId: SUB_WF },
+            inSub('side', 'step'),
+          ],
+          edges: [
+            graphEdge('st', 'out', 'deeper'),
+            graphEdge('st', 'out', 'side'),
+          ],
+        },
+        [INNER_WF]: {
+          nodes: [
+            trigger('it', INNER_WF),
+            graphNode('ask', 'form', {}, { workflowId: INNER_WF }),
+          ],
+          edges: [graphEdge('it', 'out', 'ask')],
+        },
+      });
+      s.row('row-t', 't');
+      s.row('row-call', 'call', { status: RUNNING });
+      s.row('row-deeper', 'deeper', {
+        ...inCall('row-call'),
+        status: RUNNING,
+        inputData: { order: 'A-1' },
+      });
+      s.waitingRow('row-ask', 'ask', {
+        ...inCall('row-deeper'),
+        inputData: { item: 'B-2' },
+      });
+
+      await s.resume(
+        'row-ask',
+        undefined,
+        callStackOf([SUB_WF, 'call'], [INNER_WF, 'deeper']),
+      );
+
+      expect(s.ran).toEqual(['side']);
+      expect(s.inputs['side']).toEqual({ order: 'A-1' });
+    });
+
     it('재시도로 새로 생긴 호출은 실패한 옛 호출에서 끝난 노드를 이어받는다', async () => {
       let input: unknown;
       registerHandler(s.h.handlerRegistry, 'merge', (given) => {
@@ -465,5 +587,64 @@ describe('끝난 행에서 이어서 실행할 노드를 되살린다', () => {
 
       expect(s.ran).toEqual(['done', 'tail']);
     });
+
+    it('서버가 멈춘 뒤 다시 돌리면 바깥 노드는 안쪽 호출의 출력을 받지 않는다', async () => {
+      s.armNodes({
+        [workflowId]: {
+          nodes: [
+            trigger('t', workflowId),
+            graphNode('src', 'route'),
+            callOf('again', workflowId),
+            graphNode('tail', 'step'),
+          ],
+          edges: [
+            graphEdge('t', 'out', 'src'),
+            graphEdge('src', 'deeper', 'again'),
+            graphEdge('src', 'deeper', 'tail'),
+            graphEdge('again', 'out', 'tail'),
+          ],
+        },
+      });
+      s.row('row-t', 't');
+      s.row('outer-src', 'src', { port: 'deeper' });
+      s.row('row-again', 'again');
+      s.row('inner-src', 'src', {
+        parentNodeExecutionId: 'row-again',
+        port: 'leaf',
+      });
+      s.row('row-tail', 'tail', { status: RUNNING });
+
+      await s.redrive();
+
+      expect(s.ran).toEqual(['tail']);
+      expect(s.inputs['tail']).toMatchObject({ src: { by: 'outer-src' } });
+    });
+  });
+
+  it('앞선 재개가 남긴 실행 컨텍스트를 다시 써도 끝난 노드는 새로 읽는다', async () => {
+    s.armNodes({
+      [workflowId]: {
+        nodes: [
+          trigger('t', workflowId),
+          graphNode('a-wait', 'form'),
+          graphNode('b-done', 'step'),
+          graphNode('c-side', 'step'),
+        ],
+        edges: [
+          graphEdge('t', 'out', 'a-wait'),
+          graphEdge('t', 'out', 'b-done'),
+          graphEdge('t', 'out', 'c-side'),
+        ],
+      },
+    });
+    s.row('row-t', 't');
+    s.row('row-done', 'b-done');
+    s.waitingRow('row-wait', 'a-wait');
+    const context = s.h.contextService.createContext(executionId, workflowId);
+    context._restoredCalls = [{ steps: [] }];
+
+    await s.resume('row-wait');
+
+    expect(s.ran).toEqual(['c-side']);
   });
 });

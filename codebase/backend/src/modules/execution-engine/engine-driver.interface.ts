@@ -7,7 +7,6 @@ import type { NodeExecution } from '../node-executions/entities/node-execution.e
 import type { Node } from '../nodes/entities/node.entity';
 import type { ExecutionContext } from '../../nodes/core/node-handler.interface';
 import type { ContinuationPayload } from './queues/continuation-execution.queue';
-import type { GraphEdge } from './graph/graph-builder';
 import type { TransitionOptions } from './state/state-machine';
 // C-1 후속 — graph/dispatch 헬퍼 타입을 leaf 모듈에서 가져온다 (이전엔 execution-engine.service.ts 에서 import → 타입 레벨 순환).
 import type {
@@ -307,19 +306,6 @@ export interface RetryEngineDriver
     context: ExecutionContext,
     params: CalledFramesDriveParams,
   ): Promise<{ parked: boolean; output: unknown }>;
-
-  /**
-   * back-edge(loop) 후보 중 source 노드의 출력 포트가 통과시킨 첫 활성 back-edge
-   * 를 찾는다. retry 성공 후 graph 재진입(`resumeGraphAfterRetry`)의 cyclic
-   * workflow 처리에 사용.
-   *
-   * @internal — EngineDriver 계약(ENGINE_DRIVER)을 통해서만 호출. 모듈 외부 직접 참조 금지.
-   */
-  findActivatedBackEdge(
-    sourceNodeId: string,
-    backEdges: Array<{ edge: GraphEdge; targetIndex: number }>,
-    nodeOutputCache: Record<string, unknown>,
-  ): { edge: GraphEdge; targetIndex: number } | null;
 
   /**
    * 해당 execution 의 per-node LLM default config 캐시 항목을 모두 제거한다.

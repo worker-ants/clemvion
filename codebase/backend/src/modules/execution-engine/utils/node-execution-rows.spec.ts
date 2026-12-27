@@ -35,14 +35,18 @@ describe('latestRowInCall', () => {
 describe('groupRowsByCall', () => {
   type Row = Pick<
     NodeExecution,
-    'id' | 'nodeId' | 'parentNodeExecutionId' | 'status'
+    'id' | 'nodeId' | 'parentNodeExecutionId' | 'status' | 'error'
   >;
   /** ID 가 곧 노드 ID 다. 같은 노드의 행이 여럿이면 `nodeId` 로 따로 준다. */
   const row = (
     id: string,
     parent: string | null = null,
-    { nodeId = id, status = NodeExecutionStatus.COMPLETED } = {},
-  ): Row => ({ id, nodeId, parentNodeExecutionId: parent, status });
+    {
+      nodeId = id,
+      status = NodeExecutionStatus.COMPLETED,
+      error = null,
+    }: Partial<Row> = {},
+  ): Row => ({ id, nodeId, parentNodeExecutionId: parent, status, error });
 
   /**
    * `started` 는 시작한 순서다. `types` 는 노드 종류이고 없으면 보통 노드다. `others` 는 끝나지 않아 넘기지 않은 행이다.
@@ -189,6 +193,46 @@ describe('groupRowsByCall', () => {
       [row('y', 'x')],
     );
     expect(calls).toEqual([['orphan', 'x']]);
+  });
+
+  it('호출의 첫 행을 고를 때 비활성 노드는 지나치고 정책으로 건너뛴 노드는 지나치지 않는다', async () => {
+    const status = NodeExecutionStatus.SKIPPED;
+    const firstRowOf = async (error: Row['error']) =>
+      (
+        await group(
+          [
+            row('t'),
+            row('off', 'call', { status, error }),
+            row('next', 'call'),
+          ],
+          row('ask', 'call'),
+          { call: 'workflow' },
+          [row('call')],
+        )
+      ).firstRows[1];
+
+    expect(await firstRowOf(null)).toBe('next');
+    expect(await firstRowOf({ message: '실패' })).toBe('off');
+  });
+
+  it('서버가 멈춰 처음부터 다시 부른 호출에는 앞 호출의 행을 붙이지 않는다', async () => {
+    const call = { nodeId: 'call' };
+    const { calls } = await group(
+      [
+        row('t'),
+        row('call-1', null, { ...call, status: NodeExecutionStatus.FAILED }),
+        row('pre-1', 'call-1', { nodeId: 'pre' }),
+        row('work-1', 'call-1', {
+          nodeId: 'work',
+          status: NodeExecutionStatus.FAILED,
+        }),
+        row('pre-2', 'call-2', { nodeId: 'pre' }),
+      ],
+      row('ask', 'call-2'),
+      { call: 'workflow' },
+      [row('call-2', null, call)],
+    );
+    expect(calls).toEqual([['t'], ['pre-2']]);
   });
 
   describe('마지막 턴 재시도', () => {

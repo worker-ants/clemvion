@@ -9,6 +9,7 @@ import {
   firstInputOf,
   restoreRow,
   restoredCallOf,
+  routingOf,
 } from './restored-step';
 
 describe('restoreRow', () => {
@@ -23,14 +24,21 @@ describe('restoreRow', () => {
   const { COMPLETED, FAILED, SKIPPED, CANCELLED } = NodeExecutionStatus;
   const base = { rowId: 'r', nodeId: 'n' };
 
-  it('완료한 행은 고른 포트를 붙인 출력으로 이어 간다', () => {
+  it('완료한 행은 고른 포트로 이어 가고 출력은 캐시에 넣을 값에만 남긴다', () => {
     const restored = restore(COMPLETED, {
       config: { a: 1 },
       output: { b: 2 },
       port: 'yes',
     });
-    expect(restored?.step).toMatchObject({ ...base, opensNext: true });
-    expect(restored?.step.output).toMatchObject({ b: 2, _selectedPort: 'yes' });
+    expect(restored?.step).toEqual({
+      ...base,
+      routing: { _selectedPort: 'yes' },
+      opensNext: true,
+    });
+    expect(restored?.stored?.flat).toMatchObject({
+      b: 2,
+      _selectedPort: 'yes',
+    });
     expect(restored?.stored?.structured).toMatchObject({
       output: { b: 2 },
       port: 'yes',
@@ -56,7 +64,7 @@ describe('restoreRow', () => {
   ])('에러 포트로 끝난 실패는 끝난 노드다: %s', (_name, outputData) => {
     const restored = restore(FAILED, outputData);
     expect(restored?.step).toMatchObject({ failed: true, opensNext: true });
-    expect(restored?.step.output).toMatchObject({ _selectedPort: 'error' });
+    expect(restored?.step.routing).toEqual({ _selectedPort: 'error' });
     expect(restored?.stored?.structured.port).toBe('error');
   });
 
@@ -68,6 +76,19 @@ describe('restoreRow', () => {
     ['취소', CANCELLED, null],
   ])('실행을 멈춘 행은 끝난 노드가 아니다: %s', (_name, status, output) => {
     expect(restore(status, output)).toBeNull();
+  });
+});
+
+describe('routingOf', () => {
+  it.each([
+    ['고른 포트', { _selectedPort: 'a', b: 1 }, { _selectedPort: 'a' }],
+    ['Parallel 의 분기 수', { count: 3, branches: [1] }, { branchCount: 3 }],
+    ['분기 수가 없는 Parallel 출력', { branches: [1, 2] }, { branchCount: 2 }],
+    ['숫자가 아닌 count', { count: '3' }, {}],
+    ['원시값', 'text', {}],
+    ['없음', null, {}],
+  ])('다음 노드를 고를 때 읽는 값만 남긴다: %s', (_name, flat, expected) => {
+    expect(routingOf(flat)).toEqual(expected);
   });
 });
 

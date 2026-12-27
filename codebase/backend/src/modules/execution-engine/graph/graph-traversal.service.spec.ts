@@ -84,28 +84,47 @@ describe('GraphTraversalService.propagateReachability', () => {
   });
 });
 
-describe('GraphTraversalService.findActivatedBackEdge', () => {
+describe('GraphTraversalService.advanceFrom', () => {
   const svc = new GraphTraversalService();
-  const back = (sourcePort: string, targetIndex: number) => ({
-    edge: { sourceNodeId: 'n', sourcePort, targetNodeId: 'top' } as GraphEdge,
-    targetIndex,
+  const edge = (sourcePort: string, targetNodeId: string) =>
+    ({ sourceNodeId: 'n', sourcePort, targetNodeId }) as GraphEdge;
+  /** 순서는 top · mid · n · next 다. `n` 에서 앞으로 가는 연결선은 `out` 하나고 나머지 포트로는 되돌아간다. */
+  const advance = (output: unknown, reachable: Set<string>) =>
+    svc.advanceFrom(
+      {
+        sortedNodeIds: ['top', 'mid', 'n', 'next'],
+        outgoingEdgeMap: new Map([['n', [edge('out', 'next')]]]),
+        backEdgeMap: new Map([
+          [
+            'n',
+            [
+              { edge: edge('error', 'top'), targetIndex: 0 },
+              { edge: edge('again', 'mid'), targetIndex: 1 },
+            ],
+          ],
+        ]),
+      },
+      2,
+      { n: output },
+      reachable,
+    );
+
+  it('되돌아가는 연결선을 고르지 않았으면 다음 노드를 열고 다음 순서로 간다', () => {
+    const reachable = new Set<string>();
+    expect(advance({ _selectedPort: 'out' }, reachable)).toBe(3);
+    expect([...reachable]).toEqual(['next']);
   });
 
-  it('고른 포트의 연결선을 돌려주고 없으면 null 을 돌려준다', () => {
-    const edges = [back('a', 0), back('b', 1)];
-    expect(
-      svc.findActivatedBackEdge('n', edges, { n: { _selectedPort: 'b' } }),
-    ).toBe(edges[1]);
-    expect(
-      svc.findActivatedBackEdge('n', edges, { n: { _selectedPort: 'c' } }),
-    ).toBeNull();
+  it('고른 포트의 연결선으로 되돌아가고 그 구간에서 열어 둔 노드를 닫는다', () => {
+    const reachable = new Set(['top', 'mid', 'n', 'next']);
+    expect(advance({ _selectedPort: 'again' }, reachable)).toBe(1);
+    expect([...reachable].sort()).toEqual(['mid', 'next', 'top']);
   });
 
   it('포트를 고르지 않은 출력은 error 연결선으로 되돌아가지 않는다', () => {
-    const edges = [back('error', 0), back('out', 1)];
-    expect(svc.findActivatedBackEdge('n', edges, { n: { ok: true } })).toBe(
-      edges[1],
-    );
+    const reachable = new Set<string>();
+    expect(advance({ ok: true }, reachable)).toBe(1);
+    expect([...reachable].sort()).toEqual(['mid', 'next']);
   });
 });
 
@@ -154,11 +173,11 @@ describe('GraphTraversalService.replaySteps', () => {
   const done = (nodeId: string, over: Partial<RestoredStep> = {}) => ({
     rowId: `row-${nodeId}`,
     nodeId,
-    output: {},
+    routing: {},
     opensNext: true,
     ...over,
   });
-  const port = (name: string) => ({ output: { _selectedPort: name } });
+  const port = (name: string) => ({ routing: { _selectedPort: name } });
   const replay = (graph: ReplayGraph, steps: RestoredStep[]) => {
     const { reachable, executedNodes } = svc.replaySteps(graph, steps);
     return {
@@ -257,14 +276,27 @@ describe('GraphTraversalService.replaySteps', () => {
       done('y', { withinRowId: 'row-p' }),
     ];
 
-    it('마친 Parallel 은 본문을 끝난 노드로 치고 본문 뒤의 노드를 연다', () => {
+    it.each([
+      ['병렬 분기 수를 아는 출력', 2],
+      ['병렬 분기 수가 없는 옛 출력', undefined],
+    ])(
+      '마친 Parallel 은 본문을 끝난 노드로 치고 본문 뒤의 노드를 연다: %s',
+      (_name, branchCount) => {
+        const finished = done('p', {
+          routing: { _selectedPort: 'done', branchCount },
+        });
+        expect(replay(graph, [finished, ...body])).toEqual({
+          reachable: ['join'],
+          executed: ['p', 'x', 'y'],
+        });
+      },
+    );
+
+    it('마친 Parallel 이 쓰지 않은 병렬 분기의 본문은 끝난 노드로 치지 않는다', () => {
       const finished = done('p', {
-        output: { _selectedPort: 'done', count: 2 },
+        routing: { _selectedPort: 'done', branchCount: 1 },
       });
-      expect(replay(graph, [finished, ...body])).toEqual({
-        reachable: ['join'],
-        executed: ['p', 'x', 'y'],
-      });
+      expect(replay(graph, [finished, body[0]]).executed).not.toContain('y');
     });
 
     it('도중에 멈춘 Parallel 은 본문이 끝났어도 처음부터 다시 연다', () => {
