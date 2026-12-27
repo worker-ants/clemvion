@@ -874,6 +874,8 @@ export class RetryTurnService {
    * 「재시도 턴이 도는 중」 표시로 쓴다. 턴 끝 전이가 finished_at 을 다시 쓰거나
    * 상태를 바꾸면 표시가 풀린다. 이긴 쪽이 턴 도중 죽으면 표시가 남아 형제 재시도가
    * 거절된다. 그 창은 `_retryState` 의 60분 TTL 안이다.
+   *
+   * 부른 실행을 지켜보는 `awaited-child.ts` 의 `watchCaller` 도 이 표시를 읽는다.
    */
   private async claimFailedExecution(
     executionId: string,
