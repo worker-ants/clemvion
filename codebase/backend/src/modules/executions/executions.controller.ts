@@ -131,7 +131,7 @@ export class ExecutionsController {
   @ApiOperation({
     summary: '실행 중지',
     description:
-      '진행 중(pending/running/waiting_for_input)인 실행을 취소합니다. 입력 대기 상태인 경우 예약된 이어실행을 취소합니다.',
+      '진행 중(pending/running/waiting_for_input)인 실행과 마지막 턴을 재시도하는 실행(failed 이고 finishedAt 이 null)을 취소합니다. 입력 대기 상태인 경우 예약된 이어실행을 취소합니다.',
   })
   @ApiParam({ name: 'id', description: '실행 UUID', format: 'uuid' })
   @ApiOkWrappedResponse(ExecutionDto, {
@@ -139,7 +139,7 @@ export class ExecutionsController {
   })
   @ApiUnprocessableEntityResponse({
     description:
-      'INVALID_STATE — 중지할 수 없는 상태 (이미 완료/실패/취소된 실행)',
+      'INVALID_STATE — 중지할 수 없는 상태 (완료되었거나 취소되었거나 재시도 없이 실패로 끝난 실행)',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: forbiddenForRole('editor') })
