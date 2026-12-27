@@ -51,6 +51,7 @@ import {
   type NodeRow,
   type ParentChain,
 } from './retry-call-path';
+import { RehydrationError } from './ai-conversation-helpers';
 import { AiTurnOrchestrator } from './ai-turn-orchestrator.service';
 import {
   ENGINE_DRIVER,
@@ -521,13 +522,23 @@ export class RetryTurnService {
       // (FAILED 면 processAiResumeTurn 내 finalizeAiNode 가 sentinel throw → 아래 catch.)
       await this.resumeGraphAfterRetry(execution, executionId, context, node);
     } catch (err: unknown) {
+      // 턴이 도는 사이 호출 노드가 지워졌으면 그래프를 이어 가다 복원 에러가 난다. 그 문구에는 노드 ID 와 내부 사정이
+      // 들어 있어 로그에만 남긴다. 거절은 턴 전에 판정한다(`loadCallPath`).
+      const cause =
+        err instanceof RehydrationError
+          ? this.reentryFailure(
+              executionId,
+              'caller nodes could not be resumed',
+              err,
+            )
+          : err;
       // 노드가 먼저 끝나고 실행이 끝난다. 새 행이 아직 `running` 이면 여기서
       // 마감한다(CLE-T-DJ3VC8). 호출 노드 행은 안쪽부터 닫는다.
-      await this.closeRowIfRunning(spawnedRow, node, executionId, err);
+      await this.closeRowIfRunning(spawnedRow, node, executionId, cause);
       for (const { row, node: caller } of callRows.reverse()) {
-        await this.closeRowIfRunning(row, caller, executionId, err);
+        await this.closeRowIfRunning(row, caller, executionId, cause);
       }
-      await this.failRetryExecution(execution, executionId, err);
+      await this.failRetryExecution(execution, executionId, cause);
     } finally {
       // 실행 단위 claim 을 이긴 뒤라 이 실행의 context 를 쓰는 재시도는 이 배달뿐이다.
       this.contextService.deleteContext(executionId);

@@ -853,6 +853,34 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
       expect(h.dbExecutionStatus).toBe(ExecutionStatus.CANCELLED);
     });
 
+    // 거절 판정은 턴보다 먼저 끝난다. 그 뒤에 지워진 호출 노드는 그래프를 이어 갈 때 알게 된다.
+    it('턴이 도는 사이 호출 노드가 지워지면 고정 문구로 실패하고 노드 ID 를 드러내지 않는다', async () => {
+      armGraphs(subGraph(), topGraph(SUB_WF));
+      seedOneLevel();
+      registerAgent(() => {
+        const top = topGraph(SUB_WF);
+        top.nodes = top.nodes.filter((n) => n.id !== 'wf-top');
+        armGraphs(subGraph(), top);
+        return endedTurn();
+      });
+
+      await retry();
+
+      const error = {
+        message: 'Retry re-entry failed: caller nodes could not be resumed',
+      };
+      expect(newRowsOf('wf-top')).toEqual([
+        expect.objectContaining({ status: NodeExecutionStatus.FAILED, error }),
+      ]);
+      expect(runningRows()).toEqual([]);
+      expect(h.dbExecutionStatus).toBe(ExecutionStatus.FAILED);
+      const failed = h.mockWebsocketService.emitExecutionEvent.mock.calls.find(
+        (call) => call[1] === 'execution.failed',
+      );
+      expect(JSON.stringify(failed)).toContain(error.message);
+      expect(JSON.stringify(failed)).not.toContain('invoker');
+    });
+
     it('호출 노드 행을 만들다 예외가 나면 앞서 만든 행을 닫고 실행을 실패로 끝낸다', async () => {
       armGraphs(subGraph(), midGraph(), topGraph(MID_WF));
       const { spawned } = seedTwoLevels();
