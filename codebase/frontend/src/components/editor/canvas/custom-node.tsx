@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useMemo } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import {
   Handle,
   Position,
@@ -127,9 +127,14 @@ function CustomNodeComponent({ id, data, selected }: NodeProps<CustomNodeType>) 
 
   // Force React Flow to re-measure handle positions when outputs change
   // (e.g. button reorder in presentation nodes, condition changes in AI Agent)
+  // 마운트할 때는 부르지 않는다. 처음 크기는 React Flow 가 모든 노드를 한 번에 재고, 여기서 노드 하나만 먼저 재면
+  // 예약된 처음 화면 맞춤이 그 노드에만 맞춘다. 근거: NERV `CLE-WF-EDITOR-CANVAS` R-8.
   const updateNodeInternals = useUpdateNodeInternals();
   const outputKey = outputs.map((p) => p.id).join(",");
+  const measuredOutputKey = useRef(outputKey);
   useEffect(() => {
+    if (measuredOutputKey.current === outputKey) return;
+    measuredOutputKey.current = outputKey;
     updateNodeInternals(id);
   }, [outputKey, id, updateNodeInternals]);
 
