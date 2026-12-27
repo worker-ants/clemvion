@@ -193,7 +193,11 @@ export class SopScenarioReplyDto {
 
 /** 요청 건이 받은 값 하나 */
 export class SopScenarioCollectedValueDto {
-  @ApiProperty({ ...ANY_VALUE, description: '받은 값' })
+  @ApiProperty({
+    ...ANY_VALUE,
+    description:
+      '받은 값. 필요 값의 이름이 영문 자격 증명 이름이거나 값이 자격 증명 모양이면 가린다',
+  })
   value: unknown;
 
   @ApiProperty({

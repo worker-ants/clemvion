@@ -370,6 +370,24 @@ describe('시나리오 실행 SQL (e2e)', () => {
     expect(await statusesOf(runId)).toEqual(['passed']);
   });
 
+  it('취소를 요청받은 실행도 그 사이 실패하면 failed 로 끝난다', async () => {
+    const { queue } = await setUp(1);
+    const runId = await queue();
+    await claimScenarioRun(ds.manager, runId);
+    await requestScenarioRunCancel(ds.manager, runId);
+    expect(
+      await finishScenarioRun(ds, runId, 'running', {
+        status: 'failed',
+        reason: 'draft_changed',
+      }),
+    ).toBe(true);
+    expect(await runOf(runId)).toMatchObject({
+      status: 'failed',
+      failure_reason: 'draft_changed',
+      finished: true,
+    });
+  });
+
   it.each([
     ['running', 'heartbeat_at', 55, 61],
     ['queued', 'created_at', 30 * 60 - 5, 30 * 60 + 1],

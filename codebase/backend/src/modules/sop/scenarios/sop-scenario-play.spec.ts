@@ -912,6 +912,8 @@ describe('toStoredSopScenarioTurn', () => {
             options: [],
             collected: {
               orderToken: { value: 'tok-123456', source: 'user' },
+              password: { value: 'hunter2', source: 'user' },
+              user_password: { value: 'hunter2', source: 'user' },
               주문번호: { value: 'A100', source: 'user' },
             },
             handoff: null,
@@ -923,6 +925,9 @@ describe('toStoredSopScenarioTurn', () => {
     const { collected } = presented.actual!.cases[0];
     expect(collected).toEqual({
       orderToken: { value: '***', source: null },
+      password: { value: '***', source: null },
+      // 공용 마스킹이 자격 증명으로 보지 않는 이름은 값이 자격 증명 모양일 때만 가린다.
+      user_password: { value: 'hunter2', source: 'user' },
       주문번호: { value: 'A100', source: 'user' },
     });
     // 키가 이름마다 달라 턴의 계약 대조는 이 값까지 내려가지 않는다. 그래서 값마다 따로 본다.
@@ -975,12 +980,12 @@ describe('toStoredSopScenarioTurn', () => {
     });
 
     it('가리지 않고 저장한 옛 결과도 응답에서 가린다', () => {
-      const [value, whole, , ...plain] = failures;
-      const [maskedValue, maskedWhole, , ...same] = masked;
+      const [value, whole, , ...rest] = failures;
+      const [maskedValue, maskedWhole, , ...maskedRest] = masked;
       expect(
-        presentScenarioTurn({ ...turn, failures: [value, whole, ...plain] })
+        presentScenarioTurn({ ...turn, failures: [value, whole, ...rest] })
           .failures,
-      ).toEqual([maskedValue, maskedWhole, ...same]);
+      ).toEqual([maskedValue, maskedWhole, ...maskedRest]);
     });
 
     it.each(['주문 비밀번호', 'user_password'])(
