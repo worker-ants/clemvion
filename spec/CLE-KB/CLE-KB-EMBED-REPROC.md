@@ -2,19 +2,19 @@
 id: "CLE-KB-EMBED-REPROC"
 title: "문서 임베딩 — 재임베딩과 실패 처리"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-EMBED"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-EMBED"]
 area: "CLE-KB"
-content_hash: "d638c6ef74c6e5d7faf90f63dbaacb24b65fe60b53ced5b0a919f66ab5bf49db"
+content_hash: "6b0ee32407ef324159e6652c18e314656124baab02751e7810508752e05eb6d4"
 read_as: "approved_fallback"
 task: "CLE-T-VF6WE6"
 source_paths: []
-mirror_sha256: "d52ce996619617dd12c8b2523f69426b9358ce08282501b6df381c888b5b4930"
-etag: "sha256-bff11bc463df3c944cc7121c2e93340da8929cf5458b447fc3ad34457076a7fc"
+mirror_sha256: "c7493531a4171c248e4587742105913803ca3daa6a4881d34d4d5acd80a07646"
+etag: "sha256-48a612f77625807e2ba92c3f9bd8fee0eca83312bdbfa339bf2028aeae97393e"
 ---
 > 원문 · 구현 상태: [문서 임베딩](CLE-KB-EMBED.md) 머리 줄과 같다 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -76,7 +76,7 @@ Graph RAG 지식 저장소는 재임베딩한 문서의 그래프 추출도 이�
 
 ### 실패 문구
 
-`embedding_error_message` 에는 원인마다 정한 영문 문구를 저장한다. 파서나 모델 프로바이더가 던진 원문은 저장하지 않는다.
+`embedding_error_message` 와 `graph_error_message` 에는 원인마다 정한 영문 문구를 저장한다. 파서나 모델 프로바이더가 던진 원문은 저장하지 않는다.
 
 | 원인 | 저장하는 문구 |
 |---|---|
@@ -92,7 +92,7 @@ Graph RAG 지식 저장소는 재임베딩한 문서의 그래프 추출도 이�
 | 그 밖의 에러 | `Document processing failed. Try again later or check the model settings.` |
 
 - 표의 처음 다섯 줄(암호 · 손상 · 쪽수 · 시간 · 메모리)은 문서를 읽지 못한 에러다. 다시 읽어도 결과가 같아서 재시도하지 않는다.
-- LLM 서비스의 고정 문구 가운데 연결 테스트용 기본 문구는 쓰지 않고 「그 밖의 에러」의 문구로 바꾼다. 그래프 추출의 `graph_error_message` 도 같다.
+- LLM 서비스의 고정 문구 가운데 연결 테스트용 기본 문구는 쓰지 않고 「그 밖의 에러」의 문구로 바꾼다.
 
 ### 처리 중 문서 회수
 
@@ -127,6 +127,7 @@ SELECT id FROM document
 
 - `codebase/backend/src/modules/knowledge-base/queues/document-embedding.processor.ts` (재시도 · 전체 재임베딩 마무리)
 - `codebase/backend/src/modules/knowledge-base/queues/stuck-document-recovery.service.ts`
+- `codebase/backend/src/modules/knowledge-base/document-error.ts` (실패 문구 · 재시도 여부 판정)
 
 ## Rationale
 
@@ -140,7 +141,7 @@ SELECT id FROM document
 
 결정일: 2026-12-27
 
-전에는 문서 하나를 다시 임베딩해도 앞서 센 횟수에 이어서 셌다. 여러 번 다시 처리한 문서에는 최대 횟수보다 큰 값이 보였다. 이번 처리에서 몇 번 실패했는지가 필요한 값이라 처리를 시작할 때 비운다. 그래프 추출의 `graph_retry_count` 는 이 결정에 넣지 않았고 성공할 때까지 이어서 센다.
+전에는 문서 하나를 다시 임베딩해도 앞서 센 횟수에 이어서 셌다. 여러 번 다시 처리한 문서에는 최대 횟수보다 큰 값이 보였다. 이번 처리에서 몇 번 실패했는지가 필요한 값이라 처리를 시작할 때 비운다. 그래프 추출의 `graph_retry_count` 는 이 결정에 넣지 않고 전의 동작을 그대로 두었다. 재추출이나 실패 문서 재시도로 되돌릴 때는 비우지만 재임베딩에 이어지는 추출과 부팅할 때 되돌린 문서의 추출에서는 앞선 횟수에 이어서 센다([그래프 추출](CLE-KB-GRAPH-EXTRACT.md#에러-처리)).
 
 ### 부팅 회수 임계를 10분으로 둔 이유
 
@@ -151,4 +152,3 @@ BullMQ 의 멈춘 작업 판정 주기(`stalledInterval` 30초)의 두 배에 �
 결정일: 2026-08-14
 
 잠금은 처음부터 CAS 였지만 raw `UPDATE … RETURNING` 의 반환값이 행 배열이 아니라 `[rows, affectedCount]` 튜플이라 길이가 늘 2 였다. 그래서 "바뀐 행 0개" 판정이 성립하지 않아 동시 요청을 거절하지 못했고 409 도 나지 않았다. 그래프 재추출 잠금도 같은 결함이었다([Graph RAG](CLE-KB-GRAPH.md)). 결과를 읽는 규칙은 [raw SQL 결과 읽기 규약](../CLE-ENG/CLE-ENG-RAWQUERY.md) 에서 정한다.
-

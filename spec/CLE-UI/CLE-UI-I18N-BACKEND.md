@@ -2,19 +2,19 @@
 id: "CLE-UI-I18N-BACKEND"
 title: "다국어와 화면 문구 — 백엔드 문구 매핑"
 type: "convention"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-UI-I18N"
 ancestors: ["CLE-VISION", "CLE-UI", "CLE-UI-I18N"]
 area: "CLE-UI"
-content_hash: "1197b9c3b89b58124524175f6e4a05943431ab0e8a18cef4f3bf91ede122fb0f"
+content_hash: "a54d2db5a7bf2626ff57c244e0bd55510c1711a310b17b7af904c49c7b2ec4ad"
 read_as: "approved_fallback"
 task: "CLE-T-VF6WE6"
 source_paths: []
-mirror_sha256: "1405db21b93745f2693b6a879230fa1c2647cc61a01aff6251c238be63235d08"
-etag: "sha256-0bff851e32990857dca0e60bf780fd1cddbb80a9857da5c05ba5420bf60f0eda"
+mirror_sha256: "821bc513c1e19efb113f173d1b379c73d4ecc1485e997d5152d4d0278175823a"
+etag: "sha256-e0370bb0e9bf6c2ecbfad058581d9c6204fd7dc7f621ca2c8940ce8f6553b849"
 ---
 ## 개요
 
@@ -74,7 +74,7 @@ etag: "sha256-0bff851e32990857dca0e60bf780fd1cddbb80a9857da5c05ba5420bf60f0eda"
 - 금지: 백엔드 응답에 한국어를 직접 넣는 것, `Accept-Language` 로 서버에서 지역화하는 것. 규칙 3 의 영문 원문 원칙을 어기고 사전이 둘로 갈린다.
 - **영문으로 옮긴 범위**: 인증 · 트리거 모듈, 가드 거부 본문(NERV Task `CLE-T-CHP94Z`, [워크스페이스 가드 「가드 거부 에러 코드」](../CLE-ACCT/CLE-ACCT-WS-AUTHZ.md#가드-거부-에러-코드)), `modules/workspaces`(워크스페이스 · 초대 서비스)와 `modules/users` 의 응답 문구(2026-11-28, NERV Task `CLE-T-MBMPX5`)가 코드별 고정 영문이다. 초대 서비스의 소문자 코드는 화면이 `code` 로 분기해 바꾸지 않았고 5행 표에도 그 철자로 올린다. 새 코드의 선례가 아니다. 백엔드 테스트(`server-message-language.spec.ts`)가 이 범위의 한국어 응답 문구를 막는다. 절차집의 승인 검증 문구(NERV Task `CLE-T-GWBPH5`)와 형식 에러 문구(NERV Task `CLE-T-6B5T4H`)도 2026-12-25 에 영문으로 옮겼고 이 가드가 `modules/sop/book` 을 본다. 초대 서비스의 `notify(…)` 인앱 알림 본문은 응답이 아니라 저장되는 알림이라 가드에서 빼고 아직 한국어다(NERV Task `CLE-T-18ZV7W`).
 - **의무와 점진의 경계**: 등록된 모든 `GraphWarningRule.id` 는 `GRAPH_WARNING_KO` 매핑과 동적 값 `params` 노출이 의무다(새 규칙을 더하면 같은 변경 안에서). `GRAPH_VALIDATION_FAILED` 의 `ERROR_KO` 매핑도 의무다. `ErrorCode` enum 전체의 `ERROR_KO` 매핑은 한꺼번에 강제하지 않는다. 영문 폴백 상태에서 사용자에게 자주 보이는 순서로 늘린다. 동등성을 강제하는 집합은 여섯이다. 그래프 경고 규칙 전체, 사용자 노출용으로 명시 등록한 API 에러 코드 집합, 어시스턴트 SSE `error` 코드 집합(백엔드 문구 표와 `ERROR_MESSAGE_KEYS` 가 같은 코드를 가진다), SOP 도구 실행기 코드 집합, 절차집 승인 검증 문구, 절차집 형식 에러 문구다. 절차집 문구 둘은 백엔드 영문 표와 프론트엔드 표(6 · 7행)의 키와 끼우는 값 이름이 같아야 한다(`procedure-book-check-labels.test.ts` · `procedure-book-definition-labels.test.ts`). 승인 검증 문구는 백엔드 검사 코드마다 영문 문장도 있어야 한다. SOP 도구 실행기 코드는 백엔드 `SOP_TOOL_CODES` 의 키, `ERROR_KO` 의 `SOP_TOOL_*` 키, 탭 짧은 표기 표 `TOOL_CODE` 의 키가 같아야 한다. 분류 표 `ERROR_CLASS` 의 키는 백엔드 `SopErrorClass` 의 값과 같아야 한다. 통합 화면 에러 코드는 백엔드 코드 집합과의 동등성이 아니라 매핑 완결성만 강제한다. `INTEGRATION_ERROR_CODE_TO_I18N` 에 올린 코드마다 사전 키가 있어야 한다. 백엔드가 통합 화면에 보일 코드를 새로 내도 이 표에 저절로 들어오지 않는다. 5행 공용 코드 매핑은 두 가지를 강제한다. 표에 올린 코드마다 ko/en 사전 키가 있어야 하고, 위 가드가 보는 모듈(가드 모듈의 `SCANNED_PATHS`)이 내는 코드는 표에 있거나 매핑하지 않는 코드 목록에 있어야 한다(`server-error-messages.test.ts`). 대조 범위는 그 목록을 읽어 정한다. 그 밖의 코드는 점진 대상이다.
-- **정적 매핑 가드와의 경계**: 규칙 3 의 가드(P1-B)는 `*.schema.ts` 의 정적 `warningRules[].message` 만 본다. 저장 거부 문구와 문서 처리 에러 문구는 같은 테스트가 손으로 적은 목록으로 대조한다. 동적 `graphWarningRules` 메시지와 에러 코드는 그 가드 밖이다. 이것은 규칙 5 의 가드(P3-C-1, P3-C-2)가 맡는다. 어시스턴트 SSE 코드와 통합 화면 에러 코드를 보는 테스트는 [자동 가드 요약](CLE-UI-I18N.md#자동-가드-요약) 의 5 행에 있다.
+- **정적 매핑 가드와의 경계**: 규칙 3 의 가드(P1-B)는 `*.schema.ts` 의 정적 `warningRules[].message` 만 본다. 저장 거부 문구는 같은 테스트가 손으로 적은 목록으로, 문서 처리 에러 문구는 서버 소스에서 읽어 대조한다. 동적 `graphWarningRules` 메시지와 에러 코드는 그 가드 밖이다. 이것은 규칙 5 의 가드(P3-C-1, P3-C-2)가 맡는다. 어시스턴트 SSE 코드와 통합 화면 에러 코드를 보는 테스트는 [자동 가드 요약](CLE-UI-I18N.md#자동-가드-요약) 의 5 행에 있다.
 
 ## 구현 위치
 
@@ -182,4 +182,3 @@ etag: "sha256-0bff851e32990857dca0e60bf780fd1cddbb80a9857da5c05ba5420bf60f0eda"
 - **끼울 값이 없으면 `message` 로 폴백한다.** 승인할 때 저장한 경고에는 `params` 가 없던 때의 것이 있다. 한국어 문장에 빈자리를 남기지 않으려는 것이다.
 - **기각: ko/en 짝 사전 키로 둔다.** 영어 문장이 백엔드와 사전 두 곳에 생겨 어긋날 수 있다. 사전은 ko/en 끝 키가 같아야 해서(규칙 2) 한국어 문장만 둘 수 없다. 그래서 사전 밖의 파일에 둔다.
 - **형식 에러 문구도 같은 방식이다(NERV Task `CLE-T-6B5T4H`).** 표는 승인 검증과 따로 둔다. 형식 에러의 코드는 문장의 이름이고 승인 검증의 코드는 판정의 이름이라 키를 만드는 규칙이 다르다. 응답 형식의 근거는 [절차집 API](../CLE-SOP/CLE-SOP-BOOK-UI-API.md#정의-형식-에러도-영문으로-보내고-한국어-문장은-화면이-고른다) 에 있다.
-

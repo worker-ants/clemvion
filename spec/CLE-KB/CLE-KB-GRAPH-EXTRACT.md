@@ -2,19 +2,19 @@
 id: "CLE-KB-GRAPH-EXTRACT"
 title: "Graph RAG — 그래프 추출"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-GRAPH"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-GRAPH"]
 area: "CLE-KB"
-content_hash: "f089dadba1efedf3d2d47f4c5976f50d760e6cc6620bc5f5dfeffb82a4d6c16b"
+content_hash: "3500925d718bf257a6ed7ab6b36b73be56f603c5cf80f2b21a33ae10f92a5371"
 read_as: "approved_fallback"
-task: "CLE-T-95K2Q9"
+task: "CLE-T-VF6WE6"
 source_paths: []
-mirror_sha256: "8704d760865bcec4444449c718e683a649ad1bee98efc6bb22e6ab308a9ce338"
-etag: "sha256-ef702135f08c93e707e74a34e270ba5b892a99e55ae6a677e77af68ac81eee30"
+mirror_sha256: "be62794350d830a29f211fb353a976aaf2a62e97b259ebad36f010d9a10a9071"
+etag: "sha256-d95751f85f743a90cf67f20a4cd8ac4b0f4aa7759bec857872baa9cb3b88e554"
 ---
 ## 개요
 
@@ -150,6 +150,9 @@ LLM 을 부를 때 JSON 스키마를 강제한다.
 | Relation 의 head·tail 이 응답 Entity 에 없음 | 그 Relation 을 버리고 경고(LLM 환각) |
 | 전체 재추출 동시 호출 | 재처리 잠금(`reextract_status`) 비교 후 교체로 막는다. 409 `KB_REEXTRACT_IN_PROGRESS` |
 | 워커가 멈춰 처리 중으로 남음 | 부팅할 때 `graph_last_attempted_at < NOW() - 10분` 인 문서를 회수해 큐에 다시 넣는다 |
+
+- `graph_error_message` 에는 [실패 문구](CLE-KB-EMBED-REPROC.md#실패-문구) 표의 문구를 쓴다. 다시 시도할지도 임베딩과 같은 기준으로 정한다.
+- `graph_retry_count` 는 성공했을 때, 재추출이나 실패 문서 재시도로 문서를 되돌릴 때 0 이 된다. 재임베딩에 이어지는 추출과 [부팅할 때 되돌린 문서](CLE-KB-EMBED-REPROC.md#처리-중-문서-회수)의 추출에서는 앞선 횟수에 이어서 센다.
 
 검색 쪽 에러 처리(빈 그래프의 Vector 폴백)는 [Graph RAG — 검색 흐름](CLE-KB-GRAPH-SEARCH.md#에러-처리) 에 있다.
 

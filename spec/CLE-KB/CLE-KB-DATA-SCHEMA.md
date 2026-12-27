@@ -2,19 +2,19 @@
 id: "CLE-KB-DATA-SCHEMA"
 title: "지식 저장소 데이터와 흐름 — 엔티티 스키마"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-DATA"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-DATA"]
 area: "CLE-KB"
-content_hash: "a50910ff08b840fe54d692859a872bb4b8226ab32de6138765ccf429c8391e56"
+content_hash: "5a02d6129820fb819f248e14f1ba70d4e8cfff03026d2ee19b2d08309c4df97e"
 read_as: "approved_fallback"
 task: "CLE-T-VF6WE6"
 source_paths: []
-mirror_sha256: "d10e7dee66b42d7e95a755ed93e88c9df2a5145f32b713b6bc9b69a38ce1369d"
-etag: "sha256-2245e01338c2d2a5f308e471619ea06f1ca1ff40923864fdc853d3e4cd8a6ec8"
+mirror_sha256: "e9af1058fd9a90f1c1e65277e53a296f8b14084d75b887c19504631873f50fbb"
+etag: "sha256-7946788c2acbb57c5e7d5eb680fa1bfe98197186bb0fd451d8d089a64f03f177"
 ---
 ## 개요
 
@@ -103,7 +103,7 @@ etag: "sha256-2245e01338c2d2a5f308e471619ea06f1ca1ff40923864fdc853d3e4cd8a6ec8"
 | embedding_last_attempted_at | Timestamp? | 마지막 임베딩 시도 시각. 처리 중 문서 회수의 임계 비교에 쓴다 |
 | embedding_error_message | Text? | 마지막 임베딩 에러 메시지(사용자에게 보여도 되게 정리한 값). 새로 처리하기 시작하거나 성공하면 NULL |
 | graph_extraction_status | Enum? | `pending`, `processing`, `completed`, `error`, `failed`. Vector 모드 문서는 NULL. 뜻은 `embedding_status` 와 같다 |
-| graph_retry_count | Integer | 그래프 추출 재시도 누적 횟수. 성공하면 0 |
+| graph_retry_count | Integer | 그래프 추출이 실패한 누적 횟수. 성공하거나 재추출 · 실패 문서 재시도로 되돌리면 0 |
 | graph_last_attempted_at | Timestamp? | 마지막 그래프 추출 시도 시각 |
 | graph_error_message | Text? | 마지막 그래프 추출 에러 메시지 |
 | chunk_count | Integer | 만든 청크 수 |
@@ -240,4 +240,3 @@ Graph 지식 저장소에서만 쓴다. 동작은 [Graph RAG](CLE-KB-GRAPH.md) �
 쓰기 비용(10만 행 INSERT 5회 중앙값, FK 컬럼을 모두 채운 최악): `entity` 부분 인덱스 `(last_seen_chunk_id)` 는 1,438.8 → 1,467.9 ms(+2.0%, 잡음 수준), `relation` 인덱스 셋은 1,879.3 → 2,084.0 ms(행당 +2.05 µs, +10.9%)다. 인덱스가 있는 쪽을 먼저 쟀으므로 오버헤드는 과대평가된 방향이다. 그래프 추출은 청크마다 LLM 호출(수백 ms~수 초) 뒤에 쓰므로 무시할 만하다. `last_seen_chunk_id` 와 `evidence_chunk_id` 는 NULL 을 허용해 부분 인덱스로 뒀다.
 
 `chunk_entity` 는 `(chunk_id, entity_id)` PK 와 `(entity_id)` 인덱스가 모두 앞 컬럼이라 이미 쓰인다(지식 저장소 삭제에서 호출당 0.1 ms 미만).
-
