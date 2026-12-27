@@ -65,7 +65,7 @@ function safeSlice(value: string | null | undefined, max: number): string {
  * vector 모드 KB 의 문서가 들어오면 즉시 skip (GraphExtractionProcessor 에서 큐잉되지
  * 않지만 방어적으로 한 번 더 검증).
  *
- * 재시도 정책 (NERV CLE-KB-EMBED-REPROC 「자동 재시도」):
+ * 재시도 정책 (NERV CLE-KB-GRAPH-EXTRACT 「재시도와 회수」):
  * - 문서 단위로 retryWithBackoff 1s / 4s / 16s 백오프 3회 (timeout / 5xx / network 일시 오류)
  * - chunk_entity 재진입 안전성은 try 진입부의 DELETE 로 idempotent 보장
  * - 재시도 진행 중: graph_extraction_status='error' + graph_retry_count++ + WS document:graph_retry

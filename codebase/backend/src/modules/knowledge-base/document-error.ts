@@ -44,10 +44,13 @@ export class DocumentError extends Error {
   }
 }
 
-/** 모델 설정을 찾거나 모델을 부르다 난 에러. 원래 문구를 그대로 두어 재시도 판정과 로그가 달라지지 않는다. */
+/**
+ * 모델 설정을 찾거나 모델을 부르다 난 에러. 원래 문구를 그대로 두어 재시도 판정과 로그가 달라지지 않는다. 모델 SDK 의
+ * 에러는 응답 헤더와 본문을 속성으로 들고 있어서 `cause` 로 붙이지 않는다(NERV `CLE-OBS-LOGGING` 의 부착 기준 C2).
+ */
 class ModelCallError extends Error {
-  constructor(cause: unknown) {
-    super(cause instanceof Error ? cause.message : String(cause), { cause });
+  constructor(err: unknown) {
+    super(err instanceof Error ? err.message : String(err));
     this.name = 'ModelCallError';
   }
 }

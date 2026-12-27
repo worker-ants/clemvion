@@ -1,3 +1,4 @@
+import type { Worker } from 'node:worker_threads';
 import { DOCUMENT_ERROR_MESSAGES, DocumentError } from '../document-error';
 import { buildPdf } from './__test-utils__/build-pdf';
 import { KB_PDF_LIMITS, KbPdfReader } from './kb-pdf-reader';
@@ -78,14 +79,17 @@ describe('KbPdfReader', () => {
     });
   });
 
-  it('서버가 내려가며 멈춘 것은 파일 탓으로 알리지 않는다', async () => {
-    stubResult({ ok: false, reason: 'closed' });
+  it.each(['closed', 'busy', 'too_long'] as const)(
+    '파일 탓이 아닌 결과 %s 는 문서 에러로 알리지 않는다',
+    async (reason) => {
+      stubResult({ ok: false, reason });
 
-    const failure = reader.read(Buffer.alloc(0));
+      const failure = reader.read(Buffer.alloc(0));
 
-    await expect(failure).rejects.toBeInstanceOf(Error);
-    await expect(failure).rejects.not.toBeInstanceOf(DocumentError);
-  });
+      await expect(failure).rejects.toThrow(reason);
+      await expect(failure).rejects.not.toBeInstanceOf(DocumentError);
+    },
+  );
 
   it('글의 길이는 제한하지 않는다', async () => {
     const read = stubResult({ ok: true, pages: [] });
@@ -95,18 +99,26 @@ describe('KbPdfReader', () => {
     expect(read).toHaveBeenCalledWith(Buffer.from('x'));
   });
 
-  it('서버가 내려가면 읽던 것을 멈추고 파일 탓으로 알리지 않는다', async () => {
-    const running = reader.read(buildPdf([[]])).catch((err: unknown) => err);
+  it('서버가 내려가면 읽던 워커를 끝내고 새로 읽지 않는다', async () => {
+    const createWorker = jest.spyOn(
+      PdfWorkerReader.prototype as unknown as { createWorker: () => Worker },
+      'createWorker',
+    );
+    const failed = (data: Buffer) =>
+      reader.read(data).catch((err: unknown) => err);
+    const running = failed(buildPdf([[]]));
+    // 차례를 받은 다음에야 워커를 띄운다.
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(createWorker).toHaveBeenCalledTimes(1);
 
     await reader.onApplicationShutdown();
+    const next = await failed(buildPdf([[]]));
 
-    for (const err of [
-      await running,
-      await reader.read(buildPdf([[]])).catch((err: unknown) => err),
-    ]) {
-      expect(err).toBeInstanceOf(Error);
+    for (const err of [await running, next]) {
       expect(err).not.toBeInstanceOf(DocumentError);
+      expect(err).toMatchObject({ message: expect.stringContaining('closed') });
     }
+    expect(createWorker).toHaveBeenCalledTimes(1);
   });
 
   it('큐 워커가 닫히는 단계(onModuleDestroy)에서는 닫지 않는다', () => {

@@ -81,11 +81,16 @@ describe('modelCall', () => {
     await expect(modelCall(() => Promise.resolve([1]))).resolves.toEqual([1]);
   });
 
-  it('원래 에러를 cause 에 남긴다', async () => {
-    const cause = new Error('boom');
-    await expect(modelCall(() => Promise.reject(cause))).rejects.toMatchObject({
-      message: 'boom',
-      cause,
+  it('원래 문구만 옮기고 응답 헤더가 든 원본은 붙이지 않는다', async () => {
+    const original = Object.assign(new Error('boom'), {
+      headers: { 'x-request-id': 'req-1' },
     });
+    const thrown = await modelCall(() => Promise.reject(original)).catch(
+      (err: unknown) => err,
+    );
+
+    expect(thrown).toMatchObject({ message: 'boom' });
+    expect(thrown).not.toHaveProperty('cause');
+    expect(thrown).not.toHaveProperty('headers');
   });
 });

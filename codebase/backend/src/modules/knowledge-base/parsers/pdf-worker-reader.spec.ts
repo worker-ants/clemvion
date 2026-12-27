@@ -100,6 +100,7 @@ describe('PdfWorkerReader', () => {
   });
 
   it('시한 안에 끝나지 않으면 워커를 끝내고 다음 파일을 읽는다', async () => {
+    // 다음 파일의 워커도 같은 시한 안에 떠서 답해야 한다. 바쁜 서버에서 모자라지 않게 넉넉히 둔다.
     use({ timeoutMs: 3_000 }).script = FOREVER;
     await expect(reader.read(bytes(1))).resolves.toEqual({
       ok: false,
@@ -111,7 +112,7 @@ describe('PdfWorkerReader', () => {
       ok: true,
       pages: [{ page: 1, text: '2' }],
     });
-  });
+  }, 30_000);
 
   it.each([
     [
@@ -157,6 +158,30 @@ describe('PdfWorkerReader', () => {
       reason: 'memory',
     });
     expect(heap).toHaveBeenCalledTimes(2);
+  });
+
+  it('메모리를 재는 동안 결과가 나오면 다시 재지 않는다', async () => {
+    const reply = { ok: true, pages: [{ page: 1, text: '환불 규정' }] };
+    const worker = new EventEmitter();
+    const heap = jest.fn(
+      () =>
+        new Promise((_, reject) => {
+          setImmediate(() => {
+            worker.emit('message', reply);
+            // 워커가 끝나면 재던 것이 거절된다.
+            setImmediate(() => reject(new Error('not running')));
+          });
+        }),
+    );
+    reader.fake = Object.assign(worker, {
+      getHeapStatistics: heap,
+      terminate: () => Promise.resolve(0),
+    }) as unknown as Worker;
+
+    await expect(reader.read(bytes(1))).resolves.toEqual(reply);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+
+    expect(heap).toHaveBeenCalledTimes(1);
   });
 
   it('V8 이 힙 한도로 워커를 끝내도 메모리로 본다', async () => {
