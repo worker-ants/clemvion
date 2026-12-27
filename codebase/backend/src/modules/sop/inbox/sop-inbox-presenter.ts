@@ -81,6 +81,7 @@ function presentItem(
     changedBy: entry.changedBy,
     changedAt: entry.changedAt?.toISOString() ?? null,
     result: entry.result && presentResult(entry.result, labels),
+    lastFailureReason: entry.lastFailureReason,
   };
 }
 
@@ -90,7 +91,6 @@ function presentResult(
 ): SopInboxResultDto {
   return {
     outcome: result.outcome,
-    reason: result.reason,
     version: result.version,
     concept: labels.concept(result.conceptId),
     procedure: labels.procedure(result.procedureId),

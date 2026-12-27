@@ -34,17 +34,10 @@ export class SopInboxTargetRefDto {
   label: string;
 }
 
-/** 마지막 다시 분류의 결과 */
+/** 마지막으로 판정한 다시 분류 결과 */
 export class SopInboxResultDto {
   @ApiProperty({ enum: SOP_INBOX_RESULTS })
   outcome: SopInboxResult;
-
-  @ApiProperty({
-    enum: SOP_INBOX_FAILURE_REASONS,
-    nullable: true,
-    description: 'outcome 이 failed 일 때의 이유',
-  })
-  reason: SopInboxFailureReason | null;
 
   @ApiProperty({ description: '판정에 쓴 승인 버전', minimum: 1, example: 4 })
   version: number;
@@ -124,8 +117,21 @@ export class SopInboxItemDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   changedAt: string | null;
 
-  @ApiProperty({ type: () => SopInboxResultDto, nullable: true })
+  @ApiProperty({
+    type: () => SopInboxResultDto,
+    nullable: true,
+    description:
+      '마지막으로 판정한 다시 분류 결과. 판정한 적이 없으면 null. 뒤에 다시 분류가 실패해도 그대로다.',
+  })
   result: SopInboxResultDto | null;
+
+  @ApiProperty({
+    enum: SOP_INBOX_FAILURE_REASONS,
+    nullable: true,
+    description:
+      '마지막 다시 분류가 실패한 이유. 실패하지 않았거나 다시 분류하지 않았으면 null',
+  })
+  lastFailureReason: SopInboxFailureReason | null;
 }
 
 /** 종류와 기준 개념이 같고 글이 같거나 비슷한 항목의 모음 */
@@ -247,7 +253,8 @@ export class SopInboxReclassifiedItemDto {
 
   @ApiProperty({
     enum: SOP_INBOX_OUTCOMES,
-    description: 'skipped 는 처리하지 않았고 저장하지 않는다.',
+    description:
+      'failed 는 이유만 저장하고 앞서 판정한 결과를 그대로 둔다. skipped 는 처리하지 않았고 저장하지 않는다.',
   })
   outcome: SopInboxOutcome;
 

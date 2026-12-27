@@ -250,6 +250,44 @@ describe('목록', () => {
       changedBy: null,
       changedAt: null,
       result: null,
+      lastFailureReason: null,
+    });
+  });
+
+  it('판정한 뒤 실패한 항목은 앞서 판정한 결과와 실패 이유를 함께 싣는다 (REQ-SOPINBOX-010)', async () => {
+    listEntries.mockResolvedValue([
+      inboxEntry(1, {
+        kind: 'procedure',
+        conceptId: 'refund',
+        result: {
+          outcome: 'concept_only',
+          version: 3,
+          conceptId: 'refund',
+          procedureId: null,
+          at: new Date('2026-12-02T00:00:00.000Z'),
+        },
+        lastFailureReason: 'time_limit',
+      }),
+    ]);
+    const [item] = (await list()).groups[0].items;
+    expect(item.result).toEqual({
+      outcome: 'concept_only',
+      version: 3,
+      concept: { id: 'refund', label: '환불' },
+      procedure: null,
+      at: '2026-12-02T00:00:00.000Z',
+    });
+    expect(item.lastFailureReason).toBe('time_limit');
+  });
+
+  it('판정한 적 없이 실패한 항목은 결과 없이 실패 이유만 싣는다', async () => {
+    listEntries.mockResolvedValue([
+      inboxEntry(1, { lastFailureReason: 'provider_error' }),
+    ]);
+    const [item] = (await list()).groups[0].items;
+    expect(item).toMatchObject({
+      result: null,
+      lastFailureReason: 'provider_error',
     });
   });
 
@@ -262,7 +300,6 @@ describe('목록', () => {
         changedAt: new Date('2026-12-02T00:00:00.000Z'),
         result: {
           outcome: 'procedure_found',
-          reason: null,
           version: 4,
           conceptId: 'refund',
           procedureId: 'refund.request',
@@ -278,7 +315,6 @@ describe('목록', () => {
       changedAt: '2026-12-02T00:00:00.000Z',
       result: {
         outcome: 'procedure_found',
-        reason: null,
         version: 4,
         concept: { id: 'refund', label: '환불' },
         procedure: { id: 'refund.request', label: '환불 접수' },

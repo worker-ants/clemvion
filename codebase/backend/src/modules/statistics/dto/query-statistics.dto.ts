@@ -42,7 +42,7 @@ export class QueryStatisticsDto {
   /** custom 기간 종료일 (날짜 또는 ISO 8601 시각) */
   @ApiPropertyOptional({
     description:
-      'custom 기간 종료일. 날짜(YYYY-MM-DD)만 보내면 워크스페이스 시간대의 그날이 끝날 때까지 집계합니다. 시각까지 보내면(시간대를 붙인 ISO 8601) 실행 통계는 그 시각을 넣고 SOP 지표는 뺍니다. 미지정 시 현재 시각을 사용. 달력에 없는 날짜는 400 입니다',
+      'custom 기간 종료일. 날짜(YYYY-MM-DD)만 보내면 워크스페이스 시간대의 그날이 끝날 때까지 집계합니다. 시각까지 보내면(시간대를 붙인 ISO 8601) 실행 통계는 그 시각을 넣고 SOP 지표와 보강함은 뺍니다. 미지정 시 현재 시각을 사용. 달력에 없는 날짜는 400 입니다',
     example: '2026-04-14',
   })
   @IsOptional()

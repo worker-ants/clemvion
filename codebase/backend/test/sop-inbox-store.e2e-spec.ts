@@ -15,6 +15,7 @@ import {
   releaseInboxLeases,
   saveInboxEmbeddings,
   saveInboxResult,
+  type SopInboxClassification,
 } from '../src/modules/sop/inbox/sop-inbox-record.store';
 import {
   readInboxNodeModels,
@@ -32,6 +33,7 @@ import { uniqueEmail, uniqueName } from './helpers/db';
  * - 항목을 고르는 조건(워크스페이스 · 절차집 · 종류 · dry-run · 기간 · 상태)과 원문 · 기준 개념을 읽는 행.
  * - 길이가 다른 벡터와 0 벡터가 섞여도 에러 없이 견주는지.
  * - 상태 변경 · 점유 · 결과 저장이 동시에 와도 서로 덮어쓰지 않는지.
+ * - 실패한 다시 분류가 앞서 판정한 결과를 지우지 않는지.
  */
 
 const FROM = new Date('2026-01-01T00:00:00.000Z');
@@ -230,6 +232,7 @@ describe('보강함 SQL (e2e)', () => {
         changedAt: null,
         embedded: false,
         result: null,
+        lastFailureReason: null,
       });
     });
 
@@ -767,6 +770,36 @@ describe('보강함 SQL (e2e)', () => {
       conceptId: 'refund',
       procedureId: 'refund.request',
     };
+    const conceptOnly = {
+      outcome: 'concept_only' as const,
+      reason: null,
+      conceptId: 'exchange',
+      procedureId: null,
+    };
+    const timedOut = {
+      outcome: 'failed' as const,
+      reason: 'time_limit' as const,
+      conceptId: null,
+      procedureId: null,
+    };
+    /** 점유하고 결과를 저장한다. 앞 저장이 점유를 풀지 않았으면 점유에서 실패한다. */
+    async function leaseAndSave(
+      bookId: string,
+      item: { id: number; executionId: string },
+      classification: SopInboxClassification,
+      version = 4,
+    ) {
+      const token = randomUUID();
+      const [lease] = await leaseInboxItems(ds, scopeOf(bookId), [item], token);
+      expect(lease.state).toBe('leased');
+      return saveInboxResult(ds.manager, scopeOf(bookId), {
+        id: item.id,
+        leaseToken: token,
+        version,
+        userId,
+        classification,
+      });
+    }
 
     it('점유한 요청만 저장하고 저장하면 점유가 풀린다', async () => {
       const { bookId, id, item } = await openItem();
@@ -795,11 +828,11 @@ describe('보강함 SQL (e2e)', () => {
         changedBy: { id: userId, name: '보강함 편집자' },
         result: {
           outcome: 'procedure_found',
-          reason: null,
           version: 4,
           conceptId: 'refund',
           procedureId: 'refund.request',
         },
+        lastFailureReason: null,
       });
       expect(await save(token)).toBeNull();
     });
@@ -947,26 +980,104 @@ describe('보강함 SQL (e2e)', () => {
 
     it('concept_only 는 상태를 두고 찾은 개념의 절차 공백으로 읽힌다', async () => {
       const { bookId, id, item } = await openItem('reviewing');
-      const token = randomUUID();
-      await leaseInboxItems(ds, scopeOf(bookId), [item], token);
-      expect(
-        await saveInboxResult(ds.manager, scopeOf(bookId), {
-          id,
-          leaseToken: token,
-          version: 4,
-          userId,
-          classification: {
-            outcome: 'concept_only',
-            reason: null,
-            conceptId: 'exchange',
-            procedureId: null,
-          },
-        }),
-      ).toBe('reviewing');
+      expect(await leaseAndSave(bookId, item, conceptOnly)).toBe('reviewing');
       expect(await one(bookId, id)).toMatchObject({
         kind: 'procedure',
         conceptId: 'exchange',
         status: 'reviewing',
+      });
+    });
+
+    it('판정한 뒤 다시 분류가 실패하면 판정과 상태를 두고 이유만 남긴다. 다시 판정하면 이유를 비운다 (REQ-SOPINBOX-010)', async () => {
+      const { bookId, id, item } = await openItem('reviewing');
+      await leaseAndSave(bookId, item, conceptOnly);
+      const judged = await one(bookId, id);
+      expect(judged.lastFailureReason).toBeNull();
+
+      await insertVersion(bookId, 5);
+      expect(await leaseAndSave(bookId, item, timedOut, 5)).toBe('reviewing');
+      // 결과의 버전 · 시각과 묶음을 정하는 종류 · 기준 개념까지 그대로다
+      expect(await one(bookId, id)).toEqual({
+        ...judged,
+        lastFailureReason: 'time_limit',
+      });
+
+      await leaseAndSave(
+        bookId,
+        item,
+        { ...conceptOnly, outcome: 'none', conceptId: null },
+        5,
+      );
+      expect(await one(bookId, id)).toMatchObject({
+        kind: 'concept',
+        conceptId: null,
+        result: { outcome: 'none', version: 5, conceptId: null },
+        lastFailureReason: null,
+      });
+    });
+
+    it('해결을 되돌린 항목의 다시 분류가 실패해도 앞서 찾은 절차가 남는다', async () => {
+      const { bookId, id, item } = await openItem();
+      expect(await leaseAndSave(bookId, item, found)).toBe('resolved');
+      await changeInboxStatus(ds, scopeOf(bookId), {
+        items: [{ ...item, from: 'resolved' }],
+        status: 'reviewing',
+        dismissReason: null,
+        userId,
+      });
+      const reopened = await one(bookId, id);
+      expect(await leaseAndSave(bookId, item, timedOut)).toBe('reviewing');
+      expect(await one(bookId, id)).toEqual({
+        ...reopened,
+        lastFailureReason: 'time_limit',
+      });
+    });
+
+    it('판정한 적 없는 항목이 실패하면 결과 없이 이유만 읽는다', async () => {
+      const { bookId, id, item } = await openItem();
+      expect(await leaseAndSave(bookId, item, timedOut)).toBe('new');
+      expect(await one(bookId, id)).toMatchObject({
+        kind: 'concept',
+        status: 'new',
+        result: null,
+        lastFailureReason: 'time_limit',
+      });
+    });
+
+    it('점유를 잃은 요청은 실패한 이유도 저장하지 못한다', async () => {
+      const { bookId, id, item } = await openItem();
+      await leaseInboxItems(ds, scopeOf(bookId), [item], randomUUID());
+      expect(
+        await saveInboxResult(ds.manager, scopeOf(bookId), {
+          id,
+          leaseToken: randomUUID(),
+          version: 4,
+          userId,
+          classification: timedOut,
+        }),
+      ).toBeNull();
+      expect((await one(bookId, id)).lastFailureReason).toBeNull();
+    });
+
+    it('결과에 failed 가 적힌 옛 행은 결과 없이 이유만 읽는다. 다시 판정하면 결과가 생긴다', async () => {
+      const { bookId, id, item } = await openItem('reviewing');
+      await ds.query(
+        `UPDATE sop_inbox_item
+         SET result = 'failed', result_reason = 'provider_error', result_version = 4, result_at = now()
+         WHERE trace_event_id = $1`,
+        [id],
+      );
+      expect(await one(bookId, id)).toMatchObject({
+        kind: 'concept',
+        conceptId: null,
+        result: null,
+        lastFailureReason: 'provider_error',
+      });
+      await leaseAndSave(bookId, item, conceptOnly);
+      expect(await one(bookId, id)).toMatchObject({
+        kind: 'procedure',
+        result: { outcome: 'concept_only', version: 4 },
+        lastFailureReason: null,
       });
     });
 

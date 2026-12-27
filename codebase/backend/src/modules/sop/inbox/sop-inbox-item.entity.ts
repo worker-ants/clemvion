@@ -7,7 +7,11 @@ import {
   PrimaryColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import type { SopInboxResult, SopInboxStatus } from './sop-inbox.types';
+import type {
+  SopInboxFailureReason,
+  SopInboxResultColumn,
+  SopInboxStatus,
+} from './sop-inbox.types';
 
 /**
  * 보강함의 처리 기록. 근거: NERV `CLE-SOP-INBOX` 「`sop_inbox_item`」.
@@ -79,16 +83,18 @@ export class SopInboxItem {
   })
   embeddingModel: string | null;
 
+  /** 마지막으로 판정한 다시 분류의 결과. 실패는 적지 않는다. */
   @Column({ type: 'varchar', length: 32, nullable: true })
-  result: SopInboxResult | null;
+  result: SopInboxResultColumn | null;
 
+  /** 마지막 다시 분류가 실패한 이유. 다음에 판정하면 비운다. */
   @Column({
     name: 'result_reason',
     type: 'varchar',
     length: 32,
     nullable: true,
   })
-  resultReason: string | null;
+  resultReason: SopInboxFailureReason | null;
 
   @Column({ name: 'result_version', type: 'integer', nullable: true })
   resultVersion: number | null;
