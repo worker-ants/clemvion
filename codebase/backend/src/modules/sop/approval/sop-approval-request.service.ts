@@ -13,6 +13,7 @@ import type {
 import type { DecideSopApprovalRequestDto } from './dto/decide-sop-approval-request.dto';
 import type { QuerySopApprovalRequestDto } from './dto/query-sop-approval-request.dto';
 import type { SopApprovalRequestDto } from './dto/responses/sop-approval-request-response.dto';
+import { redactSopApprovalAction } from './sop-approval-redact';
 import { sopApprovalEndedExecutionSql } from './sop-approval-request.conditions';
 import {
   customerMessageWithApprove,
@@ -77,6 +78,7 @@ const toItem = ({
   ...row
 }: ItemRow): SopApprovalRequestDto => ({
   ...row,
+  action: redactSopApprovalAction(row.action),
   decidedBy:
     decidedById === null
       ? null

@@ -286,6 +286,11 @@ function isHttpWhitespace(code: number): boolean {
 const CREDENTIAL_KEY_PATTERN =
   /^(password|passwd|pwd|api[_-]?key|secret|[a-z0-9_-]*token|private[_-]?key|client[_-]?secret|authorization|cookie|x[_-]api[_-]?key)$/i;
 
+/** 공용 마스킹이 자격 증명으로 보는 키 이름인가. */
+export function isCredentialKeyName(key: string): boolean {
+  return CREDENTIAL_KEY_PATTERN.test(key);
+}
+
 /**
  * Recursion depth cap. Beyond this, a subtree is masked wholesale to `***` rather
  * than trusted — an unbounded walk over low-trust LLM/tool output can blow the

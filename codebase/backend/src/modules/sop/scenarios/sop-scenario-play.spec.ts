@@ -888,14 +888,21 @@ describe('toStoredSopScenarioTurn', () => {
         {
           contractId: 'orders.get',
           effect: 'read',
-          args: { apiKey: 'sk-live-123456', orderNo: 'A100' },
+          args: {
+            apiKey: 'sk-live-123456',
+            '회원 비밀번호': 'hunter2',
+            orderNo: 'A100',
+          },
           valueIndex: 0,
           result: 'succeeded',
         },
       ],
     });
-    expect(JSON.stringify(stored)).not.toContain('sk-live-123456');
-    expect(JSON.stringify(stored)).toContain('A100');
+    expect(stored.toolCalls![0].args).toEqual({
+      apiKey: '***',
+      '회원 비밀번호': '***',
+      orderNo: 'A100',
+    });
   });
 
   it('받은 값의 이름이 자격 증명 이름이면 값만 가리고 응답의 모양은 지킨다', () => {
@@ -914,6 +921,8 @@ describe('toStoredSopScenarioTurn', () => {
               orderToken: { value: 'tok-123456', source: 'user' },
               password: { value: 'hunter2', source: 'user' },
               user_password: { value: 'hunter2', source: 'user' },
+              '회원 비밀번호': { value: 'hunter2', source: 'user' },
+              메모: { value: 'Bearer abcdefghijk', source: 'user' },
               주문번호: { value: 'A100', source: 'user' },
             },
             handoff: null,
@@ -924,10 +933,13 @@ describe('toStoredSopScenarioTurn', () => {
     });
     const { collected } = presented.actual!.cases[0];
     expect(collected).toEqual({
+      // 공용 마스킹도 아는 이름은 그 마스킹이 출처까지 통째로 가린다.
       orderToken: { value: '***', source: null },
       password: { value: '***', source: null },
-      // 공용 마스킹이 자격 증명으로 보지 않는 이름은 값이 자격 증명 모양일 때만 가린다.
-      user_password: { value: 'hunter2', source: 'user' },
+      user_password: { value: '***', source: 'user' },
+      '회원 비밀번호': { value: '***', source: 'user' },
+      // 이름으로 알 수 없으면 값이 자격 증명 모양일 때 가린다.
+      메모: { value: '***', source: 'user' },
       주문번호: { value: 'A100', source: 'user' },
     });
     // 키가 이름마다 달라 턴의 계약 대조는 이 값까지 내려가지 않는다. 그래서 값마다 따로 본다.
@@ -951,7 +963,12 @@ describe('toStoredSopScenarioTurn', () => {
       },
       {
         path: 'cases[1]',
-        expected: { collected: { password: { value: 'hunter2' } } },
+        expected: {
+          collected: {
+            password: { value: 'hunter2' },
+            비밀번호: { value: 'hunter2', source: 'user' },
+          },
+        },
         actual: ['order-cancel'],
       },
       { path: `${at}.주문번호.value`, expected: 'A100', actual: 'A200' },
@@ -960,15 +977,24 @@ describe('toStoredSopScenarioTurn', () => {
     ];
     const masked = [
       { path: `${at}.password.value`, expected: '***', actual: '***' },
-      { path: `${at}.orderToken`, expected: '***', actual: null },
+      {
+        path: `${at}.orderToken`,
+        expected: { value: '***', source: 'user' },
+        actual: null,
+      },
       {
         path: 'cases[1]',
-        expected: { collected: { password: '***' } },
+        expected: {
+          collected: {
+            password: '***',
+            비밀번호: { value: '***', source: 'user' },
+          },
+        },
         actual: ['order-cancel'],
       },
       { path: `${at}.주문번호.value`, expected: 'A100', actual: 'A200' },
       { path: 'turnEnd', expected: 'handoff', actual: 'asking' },
-      { path: `${at}.password.source`, expected: '***', actual: '***' },
+      { path: `${at}.password.source`, expected: 'user', actual: 'tool' },
     ];
 
     it('기대와 실제 값을 저장하기 전에 가린다', () => {
@@ -980,28 +1006,102 @@ describe('toStoredSopScenarioTurn', () => {
     });
 
     it('가리지 않고 저장한 옛 결과도 응답에서 가린다', () => {
-      const [value, whole, , ...rest] = failures;
-      const [maskedValue, maskedWhole, , ...maskedRest] = masked;
+      const presented = presentScenarioTurn({ ...turn, failures }).failures!;
+      const missing = masked.findIndex(({ path }) => path === 'cases[1]');
+      expect(presented.filter((_, i) => i !== missing)).toEqual(
+        masked.filter((_, i) => i !== missing),
+      );
+      // 저장한 행은 공용 마스킹을 거치기 전이라 `password` 의 출처가 아직 없던 그대로다.
+      expect(presented[missing]).toEqual({
+        path: 'cases[1]',
+        expected: {
+          collected: {
+            password: { value: '***' },
+            비밀번호: { value: '***', source: 'user' },
+          },
+        },
+        actual: ['order-cancel'],
+      });
+    });
+
+    it('출처만 적은 기대는 값이 없으므로 출처를 남긴다', () => {
+      const expected = { source: 'user' };
+      const sourceOnly = [
+        { path: `${at}.비밀번호`, expected, actual: undefined },
+        {
+          path: 'cases[1]',
+          expected: { collected: { 비밀번호: expected } },
+          actual: ['order-cancel'],
+        },
+      ];
       expect(
-        presentScenarioTurn({ ...turn, failures: [value, whole, ...rest] })
-          .failures,
-      ).toEqual([maskedValue, maskedWhole, ...maskedRest]);
+        present({ ...turn, failures: sourceOnly }).failures!.map(
+          (failure) => failure.expected,
+        ),
+      ).toEqual([expected, { collected: { 비밀번호: expected } }]);
     });
 
     it.each(['주문 비밀번호', 'user_password'])(
-      '공용 마스킹이 모르는 이름은 값이 자격 증명 모양일 때만 가린다: %s',
+      '공용 마스킹이 모르는 이름도 가린다: %s',
       (name) => {
         const path = `${at}.${name}.value`;
         expect(
           present({
             ...turn,
-            failures: [
-              { path, expected: 'hunter2', actual: 'Bearer abcdefghijk' },
-            ],
+            failures: [{ path, expected: 'hunter2', actual: 'swordfish' }],
           }).failures,
-        ).toEqual([{ path, expected: 'hunter2', actual: '***' }]);
+        ).toEqual([{ path, expected: '***', actual: '***' }]);
       },
     );
+
+    it('자격 증명이 아닌 이름은 값이 자격 증명 모양일 때만 가린다', () => {
+      const path = `${at}.메모.value`;
+      expect(
+        present({
+          ...turn,
+          failures: [{ path, expected: '문 앞', actual: 'Bearer abcdefghijk' }],
+        }).failures,
+      ).toEqual([{ path, expected: '문 앞', actual: '***' }]);
+    });
+  });
+
+  describe('이름으로 가리지 않고 저장한 옛 결과', () => {
+    it('받은 값과 도구 입력을 응답에서 가린다', () => {
+      const presented = presentScenarioTurn({
+        ...turn,
+        actual: {
+          ...turn.actual!,
+          cases: [
+            {
+              concept: 'login',
+              procedure: 'login',
+              status: 'done',
+              asks: [],
+              options: [],
+              collected: { 비밀번호: { value: 'hunter2', source: 'user' } },
+              handoff: null,
+              pendingAction: null,
+            },
+          ],
+        },
+        toolCalls: [
+          {
+            contractId: 'login',
+            effect: 'read',
+            args: { 비밀번호: 'hunter2', 주문번호: 'A100' },
+            valueIndex: 0,
+            result: 'succeeded',
+          },
+        ],
+      });
+      expect(presented.actual!.cases[0].collected).toEqual({
+        비밀번호: { value: '***', source: 'user' },
+      });
+      expect(presented.toolCalls![0].args).toEqual({
+        비밀번호: '***',
+        주문번호: 'A100',
+      });
+    });
   });
 
   it.each([

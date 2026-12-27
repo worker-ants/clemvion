@@ -6,6 +6,7 @@ export {
   type SopNodeEndInput,
   type SopTraceSaveContext,
 } from './sop-trace-collector';
+export { redactSopTraceNames } from './sop-credential-name';
 export {
   isSopTraceFieldDropped,
   sanitizeSopTraceData,

@@ -14,6 +14,7 @@ const itemRow = (overrides: Record<string, unknown> = {}) => ({
   status: 'pending',
   decidedById: null,
   decidedByName: null,
+  action: { procedureId: 'cancel', params: [], checks: [] },
   ...overrides,
 });
 
@@ -101,6 +102,26 @@ describe('SopApprovalRequestService.list', () => {
     expect(data[0].decidedBy).toBeNull();
     expect(data[1].decidedBy).toEqual({ id: USER, name: '김담당' });
     expect(data[1]).not.toHaveProperty('decidedById');
+  });
+
+  it('가리지 않고 저장한 옛 사본도 응답에서 가린다', async () => {
+    const param = { name: 'pw', label: '비밀번호', source: 'user' };
+    const action = {
+      procedureId: 'cancel',
+      params: [
+        { ...param, value: 'hunter2' },
+        { ...param, name: 'reason', label: '취소 사유', value: '단순 변심' },
+      ],
+      checks: [],
+    };
+    const t = setup({ replies: [[{ count: 1 }], [itemRow({ action })]] });
+
+    const { data } = await t.service.list(target, {});
+
+    expect(data[0].action.params.map(({ value }) => value)).toEqual([
+      '***',
+      '단순 변심',
+    ]);
   });
 
   it('워크스페이스에 없는 절차집은 404 다', async () => {

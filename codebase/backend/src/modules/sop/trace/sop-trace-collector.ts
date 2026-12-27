@@ -9,6 +9,8 @@
  */
 import type { SopTraceEvent, SopTracePort } from '../runner/sop-runner.ports';
 import { omitUndefined } from '../runner/sop-trace';
+import { toStorableJson } from '../sop-storable-json';
+import { redactSopTraceNames } from './sop-credential-name';
 import { sanitizeSopTraceData } from './sop-trace-sanitize';
 import type {
   SopTraceBufferedEvent,
@@ -40,11 +42,12 @@ export class SopTraceCollector implements SopTracePort {
   private buffer: SopTraceBufferedEvent[] = [];
 
   /**
-   * runner 가 단계마다 부른다. 이벤트를 깊이 복사해 버퍼 끝에 붙인다.
+   * runner 가 단계마다 부른다. 저장할 수 있게 고친 사본을 버퍼 끝에 붙인다.
    * `data` 가 runner 상태의 배열 · 객체를 가리켜도 턴 뒤쪽의 변경이 이미 남긴 이벤트에 번지지 않는다.
+   * 고객이 카드 응답에 아주 깊은 값을 보내면 `structuredClone` 은 던진다. {@link toStorableJson} 은 깊이 상한에서 멈춘다.
    */
   emit(event: SopTraceEvent): void {
-    this.buffer.push(structuredClone(event));
+    this.buffer.push({ ...event, data: storableData(event.data) });
   }
 
   /** 노드가 끝날 때 남긴다. 같은 턴의 runner 이벤트 뒤에 온다. */
@@ -59,7 +62,7 @@ export class SopTraceCollector implements SopTracePort {
       bookId: input.bookId,
       bookVersion: input.bookVersion,
       at: input.at.toISOString(),
-      data: omitUndefined(input.data) as Record<string, unknown>,
+      data: storableData(omitUndefined(input.data)),
     });
   }
 
@@ -70,7 +73,7 @@ export class SopTraceCollector implements SopTracePort {
 
   /**
    * 버퍼를 저장 행으로 바꾸고 비운다. 행 순서는 버퍼 순서다.
-   * `data` 는 자격 증명을 가리고 행 크기 상한(문자열 2,000자 · 배열 50개 · 16 KiB)을 건 값이다.
+   * `data` 는 저장하지 못하는 글자를 고치고 자격 증명을 가린 뒤 행 크기 상한(문자열 2,000자 · 배열 50개 · 16 KiB)을 건 값이다.
    * 절차집을 정하기 전의 이벤트가 있으면 던진다. runner 는 이벤트를 내기 전에 승인 버전을 정한다.
    * 던지면 버퍼는 그대로 남는다. 부른 쪽이 이어서 {@link SopTraceCollector.discard} 로 버리거나 처리한다.
    */
@@ -108,7 +111,14 @@ function toRow(
     bookId: event.bookId,
     bookVersion: event.bookVersion,
     type: event.type,
-    data: sanitizeSopTraceData(event.data),
+    data: sanitizeSopTraceData(redactSopTraceNames(event.type, event.data)),
     at: new Date(event.at),
   };
 }
+
+/**
+ * 버퍼에 넣을 때 글자를 고치고 너무 깊은 값을 가린다. NUL 이 끼어 끊긴 자격 증명은 저장할 때의 가림 패턴에 걸리지 않고,
+ * 아주 깊은 값은 뒤의 재귀 처리에서 던진다.
+ */
+const storableData = (data: unknown): Record<string, unknown> =>
+  toStorableJson(data) as Record<string, unknown>;

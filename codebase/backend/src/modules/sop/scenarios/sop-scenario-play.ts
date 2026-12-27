@@ -40,6 +40,7 @@ import type {
 import { runTurn, type SopTurnResult } from '../runner/sop-run-turn';
 import { SopTurnAbortedError } from '../runner/sop-turn-runtime';
 import { rawValues } from '../runner/sop-values';
+import { toStorableJson } from '../sop-storable-json';
 import { sanitizeSopTraceData } from '../trace/sop-trace-sanitize';
 import {
   comparableSopScenarioExpect,
@@ -50,8 +51,7 @@ import {
   type SopScenarioTurn,
   type SopScenarioTurnInput,
 } from './sop-scenario-definition';
-import { toStorableJson } from './sop-scenario-json';
-import { redactSopScenarioFailures } from './sop-scenario-redact';
+import { redactSopScenarioTurn } from './sop-scenario-redact';
 import {
   SopScenarioStopError,
   SopScenarioTools,
@@ -215,10 +215,7 @@ export function toStoredSopScenarioTurn(
   turn: SopScenarioTurnResult,
 ): SopScenarioStoredTurn {
   const storable = toStorableJson(turn) as SopScenarioTurnResult;
-  return sanitizeSopTraceData({
-    ...storable,
-    failures: redactSopScenarioFailures(storable.failures),
-  });
+  return sanitizeSopTraceData({ ...redactSopScenarioTurn(storable) });
 }
 
 interface PlayedTurn {

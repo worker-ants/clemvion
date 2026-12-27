@@ -5,6 +5,7 @@
  *
  * 스펙은 발행 · 조회 때 자격 증명 마스킹을 건다. 저장 전에도 같은 함수(`deepRedactSecrets`)로 가려 DB 에 비밀 값이
  * 남지 않게 한다. 같은 마스킹을 두 번 걸어도 결과가 같아서 발행 · 조회에서 보이는 값은 달라지지 않는다.
+ * 값과 떨어진 자리에 있는 이름으로 가리는 일은 여기서 하지 않는다. 부르는 쪽이 먼저 한다(`sop-credential-name.ts`).
  */
 import { deepRedactSecrets } from '../../../shared/utils/sanitize-error-message';
 import {

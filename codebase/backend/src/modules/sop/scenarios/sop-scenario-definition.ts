@@ -11,7 +11,7 @@ import {
   sopGoldenExpectSchema,
 } from '../eval/sop-golden-expect';
 import type { SopErrorClass } from '../tool/sop-tool.types';
-import { isStorableJson } from './sop-scenario-json';
+import { isStorableJson } from '../sop-storable-json';
 
 /** 정의 하나에 거는 상한 */
 export const SOP_SCENARIO_LIMITS = {

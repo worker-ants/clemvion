@@ -2,19 +2,19 @@
 id: "CLE-SOP-SCENARIO"
 title: "SOP 시나리오 테스트"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
 requirements: ["REQ-SOPSCENARIO-001", "REQ-SOPSCENARIO-002", "REQ-SOPSCENARIO-003", "REQ-SOPSCENARIO-004", "REQ-SOPSCENARIO-005", "REQ-SOPSCENARIO-006", "REQ-SOPSCENARIO-007", "REQ-SOPSCENARIO-008", "REQ-SOPSCENARIO-009", "REQ-SOPSCENARIO-010", "REQ-SOPSCENARIO-011", "REQ-SOPSCENARIO-012", "REQ-SOPSCENARIO-013", "REQ-SOPSCENARIO-014", "REQ-SOPSCENARIO-015"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "3ac7671ebebd3cff7f91b5fba1bc365f9f4d6bed037b0e4550fd6e58c01ddd2d"
+content_hash: "8c58cbee6f12d6863c3310e2835f3543545226bd55ff18bf7f518cf5b27a3327"
 read_as: "approved_fallback"
-task: "CLE-T-WP1S2A"
+task: "CLE-T-GX65PJ"
 source_paths: []
-mirror_sha256: "e577fcf24a45295d4ba6eb1620bb13b9fe803a37f1222c0390216e8e69c85c7c"
-etag: "sha256-f7c60d694043839dc5a6fd92ed5bc1cad38ca5acd9d321570d1c730958f262bd"
+mirror_sha256: "2dcab77565844fb026a80d04bc7013e0c90b3993e97eb7c8c3ba8127cd325e04"
+etag: "sha256-9c1fdd3ef3a84788173f017fc90062e54c312ac107d52abc357ebccd9214d15e"
 ---
 ## 개요
 
@@ -172,7 +172,7 @@ etag: "sha256-f7c60d694043839dc5a6fd92ed5bc1cad38ca5acd9d321570d1c730958f262bd"
 
 - 턴은 배열 순서로 읽는다. 추적 이벤트의 `at` 은 기준 시각에 고정되어 순서를 가르지 못한다.
 - 턴 하나를 저장하기 전에 [추적 이벤트의 저장 규칙](CLE-SOP-EVAL-TRACE-STORE.md)과 같은 함수로 자격 증명을 가리고 길이를 줄인다. 견주는 일은 가리기 전 값으로 한다. 저장 전에 가리는 근거는 [절차 추적](../CLE-API/CLE-API-EGRESS-SURFACE.md#절차-추적은-저장-전에도-가린다)과 같다.
-- 필요 값의 이름이 `password` 나 `orderToken` 처럼 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 자격 증명으로 보는 영문 이름이면 값을 가리고 출처는 `null` 로 돌려준다. 그 값이 기대와 달라 `failures` 에 실릴 때도 기대와 실제 값을 가린다. 한글 이름이나 `user_password` 같은 이름은 값이 자격 증명 모양일 때만 가린다.
+- 필요 값이나 도구 입력의 이름이 자격 증명을 뜻하면 값을 가린다. 이름과 자리는 [이름으로 가리는 값](CLE-SOP-EVAL-TRACE-STORE.md#이름으로-가리는-값)이 정한다. 출처까지 가려진 값은 출처를 `null` 로 돌려준다.
 - 크기 상한을 넘으면 큰 필드부터 뺀다. 줄이거나 뺀 자리는 `truncated` 에 남고 뺀 필드는 `null` 로 돌려준다. `failures` 가 `null` 이면 다른 항목이 있었지만 뺀 것이다. 도중에 멈춘 턴의 `reply` · `actual` 과 끝까지 돈 턴의 `stop` 도 `null` 이다.
 
 ### 인덱스와 마이그레이션
@@ -401,4 +401,5 @@ stateDiagram-v2
 추적 이벤트는 워크플로우 실행을 지울 때 함께 지워진다. 시나리오 결과는 워크플로우 실행에 딸리지 않아 따로 상한이 없으면 계속 쌓인다. 고치기 전과 뒤를 견주는 데는 최근 몇 개면 충분하다. 취소나 실패로 먼저 끝난 시나리오 실행의 `skipped` 까지 세면 몇 번 취소한 것만으로 실제로 돌린 결과가 지워지므로 세지 않는다. 시나리오가 `stop_reason` 으로 스스로 멈춘 결과는 고칠 거리를 보여 주므로 `failed` 로 센다.
 
 - 기각: 기간으로 지우는 배치. 가끔 돌리는 시나리오는 마지막 결과까지 지워져 승인 화면에 보일 것이 없다.
+
 

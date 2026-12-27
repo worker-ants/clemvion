@@ -2,25 +2,26 @@
 id: "CLE-SOP-EVAL-TRACE-STORE"
 title: "SOP 추적과 평가 — 추적 저장 규칙"
 type: "design"
-version: 8
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL-TRACE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL", "CLE-SOP-EVAL-TRACE"]
 area: "CLE-SOP"
-content_hash: "a8f8203fec0f0d0fc3e65402007facca4dbb49c2e5091e64e2c20a95f6de53fe"
+content_hash: "e7e1727174dd18bd8778687dcf87c22c416ba27b44d70195cba38962f78f149c"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-GX65PJ"
 source_paths: []
-mirror_sha256: "6c348985e3bc6ed7a157d2f520e391b35b9f86f82fda908fec5d00291c64ee11"
-etag: "sha256-3a294901bf42284a35090a3df96b48c3c2e36f7c0a50598ae7c7a27aab1f5508"
+mirror_sha256: "2f2d92a19c9f16653139d608550da3d1b452e35b5dd5778a599b93ad5c686785"
+etag: "sha256-69d66bf354ecc80f6ffe978372be3cb500d77dbba2e764ddf67af86df63b7a11"
 ---
 ## 개요
 
-[추적 이벤트](CLE-SOP-EVAL-TRACE.md)를 [저장 테이블](#저장-테이블) `sop_trace_event` 에 넣을 때 지키는 규칙을 정한다. 다루는 것은 다섯이다.
+[추적 이벤트](CLE-SOP-EVAL-TRACE.md)를 [저장 테이블](#저장-테이블) `sop_trace_event` 에 넣을 때 지키는 규칙을 정한다. 다루는 것은 여섯이다.
 
 - 테이블 컬럼과 인덱스
+- 값의 이름이 자격 증명을 뜻할 때 그 값을 가리는 규칙. [시나리오 테스트](CLE-SOP-SCENARIO.md)의 턴 결과와 [승인 요청](CLE-SOP-APPROVAL-DATA.md)의 사본도 같이 쓴다
 - 행 하나의 `data` 크기 상한과 줄인 자리를 적는 `data.truncated[]`
 - 크기 상한 때문에 지운 필드를 위반 로그와 지표 리포트가 읽는 법
 - 행을 얼마나 두는가(보존 기간)
@@ -55,13 +56,58 @@ etag: "sha256-3a294901bf42284a35090a3df96b48c3c2e36f7c0a50598ae7c7a27aab1f5508"
 - 따로 보존 기간을 두지 않는다([보존 기간](#보존-기간)).
 - 한 턴의 이벤트는 버퍼 순서대로 넣는다. 그래서 같은 턴 안에서는 `id` 순서가 생긴 순서와 같다.
 
+## 이름으로 가리는 값
+
+[응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)은 값이 바로 든 키의 이름과 값의 모양을 본다. 추적 이벤트에는 이름이 값과 떨어져 있는 자리가 있다. 예를 들어 `acquire` 는 `{ field, value }` 로 싣는다. 이런 자리의 값은 이 절의 규칙으로 가린다.
+
+| 자리 | 이름 | 가리는 값 |
+| --- | --- | --- |
+| `acquire` | `field` | `value` 와 `offered[]` 의 항목마다 |
+| `turn_start` 의 `input.changes` | 키 | 값 |
+| `tool_call` 의 `args`, `handoff` 의 `heldActions[].args` | 키 | `value` |
+| 시나리오 턴 결과의 `actual.cases[].collected` | 키 | `value` |
+| 시나리오 턴 결과의 `toolCalls[].args` | 키 | 값 |
+| 시나리오 턴 결과의 `failures[]` 가운데 받은 값이 다른 항목 | `path` 에 든 필요 값 이름 | 값을 견준 `expected` · `actual` |
+| 승인 요청 `action` 사본의 `params[]` | `name` 과 표시 이름 `label` | `value` |
+
+- 가린 값은 `***` 하나다. 배열이나 객체인 값도 통째로 바꾼다. `null` 과 빈 글은 그대로 두고 이미 가린 값은 다시 가리지 않는다.
+- 이름 · 출처 · 못 받은 까닭은 남긴다. 어떤 값을 어디서 받았는지는 그대로 보인다.
+- 저장하기 전에 가리고 추적 · 시나리오 결과 · 승인 요청을 조회하는 응답에서 한 번 더 가린다. 규칙이 없을 때 저장한 행도 응답에서는 가려진다.
+- 추적과 시나리오 결과에서는 저장하지 못하는 글자(NUL 문자와 짝이 없는 서로게이트)를 가리기 전에 고친다. 그런 글자가 끼면 자격 증명의 모양을 알아보지 못한다.
+
+### 자격 증명으로 보는 이름
+
+이름에서 끝에 붙은 괄호 안 설명과 숫자, 빈칸과 기호를 빼고 소문자로 바꾼 글이 아래 말로 끝나면 자격 증명으로 본다.
+
+| 종류 | 끝나는 말 |
+| --- | --- |
+| 영문 | `password` · `passwd` · `pwd` · `passcode` · `passphrase` · `secret` · `token` · `otp` · `apikey` · `privatekey` · `secretkey` · `accesskey` |
+| 한글 | 비밀번호 · 비밀번호확인 · 비번 · 암호 · 패스워드 · 토큰 · 시크릿 · 인증번호 · 인증코드 · 핀번호 · `pin번호` · `otp번호` · 비밀키 · 개인키 · 인증키 · 액세스키 · `api키` |
+
+- 예: `user_password`, `orderToken`, 「회원 비밀번호」, 「인증번호(6자리)」, `password2`.
+- 끝만 본다. 「비밀번호 재설정 이메일」이나 `token_count` 는 자격 증명이 아니므로 가리지 않는다.
+- 응답 자격 증명 마스킹이 키로 보는 이름(`authorization` · `cookie` 등)도 자격 증명으로 본다.
+
+### 이름으로 가리지 못하는 자리
+
+아래 자리의 값은 자격 증명 모양일 때만 가린다.
+
+- 고객 메시지 · 회신 · 확인 카드 · 의도 부합 검증 결과(`checks`)의 글에 섞인 값과 목록에 없는 이름의 값
+- `lock` 의 `key`. 어느 필요 값에서 왔는지 적지 않는다
+- 이름이 다른 도구 입력으로 넘긴 값. `args` 에서는 도구 입력의 이름만 본다
+- 시나리오 도구 호출의 `output`. 시나리오 정의에 적은 도구 값이고 정의는 가리지 않는다
+
+`args` · `collected` 의 키가 응답 자격 증명 마스킹도 자격 증명으로 보는 이름(`password` · `orderToken` 등)이면 그 마스킹이 `{ value, source }` 를 통째로 가려서 출처도 남지 않는다.
+
+[노드 출력](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md)과 실행 상세 응답에는 이 규칙을 쓰지 않는다. 그쪽은 응답 자격 증명 마스킹만 거친다.
+
 ## 행 크기 상한
 
 수집기는 이벤트를 저장 행으로 바꿀 때 `data` 에 아래 순서로 상한을 건다. 실시간 전달과 조회 API 는 상한을 건 저장 값을 싣는다.
 
 | 순서 | 대상 | 상한 | 넘으면 |
 | --- | --- | --- | --- |
-| 1 | 자격 증명 | — | 저장 전에 가린다 |
+| 1 | 자격 증명 | — | 저장 전에 가린다([이름으로 가리는 값](#이름으로-가리는-값)이 먼저, [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)의 규칙이 다음) |
 | 2 | 문자열 값 | 2,000자(코드 포인트) | 앞 2,000자만 남긴다 |
 | 3 | 배열 | 항목 50개 | 앞 50개만 남긴다 |
 | 4 | `data` 전체 | UTF-8 JSON 으로 16 KiB | 최상위 필드를 하나씩 지운다 |
@@ -144,6 +190,8 @@ etag: "sha256-3a294901bf42284a35090a3df96b48c3c2e36f7c0a50598ae7c7a27aab1f5508"
 
 ## 구현 위치
 
+- `codebase/backend/src/modules/sop/trace/sop-credential-name.ts` 자격 증명으로 보는 이름과 추적 이벤트의 가리는 자리. 시나리오 결과의 자리는 `codebase/backend/src/modules/sop/scenarios/sop-scenario-redact.ts`, 승인 요청 사본의 자리는 `codebase/backend/src/modules/sop/approval/sop-approval-redact.ts` 에 있다
+- `codebase/backend/src/modules/sop/sop-storable-json.ts` 저장하지 못하는 글자를 고치고 공용 마스킹이 살피는 깊이를 넘는 값을 `***` 로 바꾼다
 - `codebase/backend/src/modules/sop/trace/sop-trace-sanitize.ts` `sanitizeSopTraceData`(자격 증명 가림, 문자열 2,000자 · 배열 50개 · `data` 16 KiB 상한과 `truncated`) · `isSopTraceFieldDropped`(지운 필드 판정)
 - `codebase/backend/src/modules/sop/metrics/` 위반과 미판정 판정 · 로그 · 지표에서 뺀 수. 파일별 역할은 [제품 지표의 구현 위치](CLE-SOP-EVAL-METRIC.md#구현-위치)에 있다
 - `codebase/backend/src/modules/sop/trace/sop-trace-event.types.ts` `SOP_TRACE_STRING_LIMIT` · `SOP_TRACE_ARRAY_LIMIT` · `SOP_TRACE_DATA_BYTE_LIMIT`
@@ -151,6 +199,23 @@ etag: "sha256-3a294901bf42284a35090a3df96b48c3c2e36f7c0a50598ae7c7a27aab1f5508"
 - `codebase/backend/migrations/V161__sop_trace_event.sql` FK 와 인덱스. 보강함이 쓰는 부분 인덱스는 `V165__sop_trace_event_unmatched_index.sql` 이다
 
 ## Rationale
+
+### 이름이 떨어져 있는 값은 SOP 안의 규칙으로 가린다
+
+결정일: 2026-12-27
+
+추적 이벤트와 시나리오 결과는 「비밀번호」 같은 필요 값을 원문으로 남겼다. 공용 규칙은 값이 든 키가 `value` 이면 이름을 알 수 없고 한글 이름과 `user_password` 처럼 앞말이 붙은 이름은 자격 증명으로 보지 않는다. 시나리오 결과는 「기대와 다른 항목」만 따로 가려서 같은 값이 자리마다 다르게 보였다.
+
+- 규칙을 추적과 시나리오가 함께 쓴다. 나누면 한쪽만 고쳤을 때 같은 값이 화면마다 다르게 가려진다.
+- 끝말만 본다. 필요 값 이름은 「무엇의 비밀번호」처럼 끝말이 값의 종류를 뜻한다.
+- 대가: 「KC 인증번호」처럼 자격 증명이 아닌 값도 가릴 수 있다. 추적 · 시나리오 결과 · 승인 요청에서 보이지 않을 뿐 대화와 도구 호출에는 원래 값을 쓰므로 받아들인다.
+- 대가: 가린 값은 DB 에서도 알 수 없다. 이유는 [절차 추적은 저장 전에도 가린다](../CLE-API/CLE-API-EGRESS-SURFACE.md#절차-추적은-저장-전에도-가린다)와 같다.
+- 새로 만드는 조회 경로가 추적 · 시나리오 결과 · 승인 요청을 읽으면 이 규칙을 직접 걸어야 한다. 저장 전에 가리므로 빠뜨려도 드러나는 것은 규칙을 넣기 전에 저장한 행뿐이다.
+- 남은 틈: 노드 출력의 `cases[]` 와 노드 meta 의 `turnDebug` 에는 같은 값이 남고 실행 상세를 보는 사람이 읽을 수 있다. 받는 사람이 같으면 같은 기준으로 가린다는 [규칙 2](../CLE-API/CLE-API-EGRESS.md#규칙)의 예외다. 노드 출력은 다음 노드가 읽는 데이터라 저장한 값을 바꿀 수 없고 응답 마스킹은 모든 노드가 함께 쓰는 관문이다.
+- 승인 요청의 사본도 같은 기준으로 가린다. 담당자가 비밀번호를 눈으로 확인할 일은 없다. 계약의 입력 이름은 `pw` 처럼 짧을 수 있어 고객이 본 표시 이름도 본다. 저장 전에 가리는 근거는 [사본은 저장 전에 가린다](CLE-SOP-APPROVAL-DATA.md#사본은-저장-전에-가린다)에 있다.
+- 기각: 공용 키 이름 규칙에 한글 이름과 앞말이 붙은 이름을 더하는 안. 모든 실행 응답 · WebSocket · 외부 이벤트가 그 규칙을 함께 쓰므로 다른 노드의 정상 데이터까지 가려진다.
+- 기각: 이름 어디에 있어도 가리는 안. 「비밀번호 재설정 이메일」처럼 디버깅에 필요한 값이 가려진다.
+- 기각: 절차집의 필요 값에 비밀 표시를 두는 안. 이미 승인한 절차집에는 표시가 없어 이름을 보는 규칙이 그래도 필요하다. 이름으로 알아보지 못하는 값이 문제가 되면 그때 다시 본다.
 
 ### 추적 행의 크기에 상한을 둔다
 
@@ -219,3 +284,5 @@ etag: "sha256-3a294901bf42284a35090a3df96b48c3c2e36f7c0a50598ae7c7a27aab1f5508"
 - 복합 FK(`(execution_id, workspace_id)` → 실행 `(id, workspace_id)`)로 소속까지 막으려면 실행 테이블에 그 UNIQUE 인덱스를 하나 더 두어야 한다. 그 비용에 비해 막을 경로가 좁다. 추적 행을 쓰는 경로는 노드의 턴 끝 저장 하나다.
 - 같은 판단의 선례가 있다. LLM 사용량 기록의 `workflow_id` · `llm_config_id` 를 서버만 쓰는 기록이라는 이유로 복합 FK 에 넣지 않았다([워크스페이스 범위 참조를 복합 FK 로도 막는다](../CLE-PLAT/CLE-PLAT-DATA-FK.md#워크스페이스-범위-참조를-복합-fk-로도-막는다)). SOP 도구 호출 기록의 `workspace_id` 도 FK 가 없다([호출 기록의 FK 결정](CLE-SOP-TOOL-CALL.md#호출-기록의-workspace_id--integration_id-에는-fk-를-두지-않는다)).
 - 기각: 두 컬럼에 단일 FK(CASCADE)를 두는 안. 삭제 연쇄가 실행 FK 와 겹치고, 추적 행을 넣을 때마다 부모 행을 확인하는 비용만 는다. 다른 워크스페이스의 실행을 적은 행도 막지 못한다.
+
+

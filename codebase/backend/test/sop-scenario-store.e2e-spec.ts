@@ -386,6 +386,7 @@ describe('시나리오 실행 SQL (e2e)', () => {
       failure_reason: 'draft_changed',
       finished: true,
     });
+    expect(await statusesOf(runId)).toEqual(['skipped']);
   });
 
   it.each([

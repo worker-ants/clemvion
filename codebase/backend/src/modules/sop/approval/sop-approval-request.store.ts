@@ -15,6 +15,7 @@ import type {
   SopApprovalStatus,
 } from '../runner/sop-runner.types';
 import { actionKeyString } from '../tool/sop-tool-keys';
+import { redactSopApprovalAction } from './sop-approval-redact';
 import {
   sopApprovalHoldSql,
   sopApprovalOpenSql,
@@ -141,7 +142,7 @@ export async function saveSopApprovalTurn(
       request.bookVersion,
       request.caseId,
       request.actionId,
-      JSON.stringify(request.action),
+      JSON.stringify(redactSopApprovalAction(request.action)),
       request.approverRole,
       write.dryRun,
       request.timeoutHours,

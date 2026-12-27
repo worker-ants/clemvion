@@ -96,7 +96,8 @@ export class SopScenarioRunDto {
   outputTokens: number;
 
   @ApiProperty({
-    description: '취소를 요청했는가. 워커가 읽으면 cancelled 로 끝난다',
+    description:
+      '취소를 요청했는가. 워커가 읽으면 cancelled 로 끝나고 그 전에 실패하면 failed 로 끝난다',
   })
   cancelRequested: boolean;
 

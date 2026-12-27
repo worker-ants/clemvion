@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL"
 title: "SOP 추적과 평가"
 type: "feature"
-version: 16
+version: 17
 status: "approved"
 requirements: ["REQ-SOPEVAL-001", "REQ-SOPEVAL-002", "REQ-SOPEVAL-003", "REQ-SOPEVAL-004", "REQ-SOPEVAL-005", "REQ-SOPEVAL-006", "REQ-SOPEVAL-007", "REQ-SOPEVAL-008", "REQ-SOPEVAL-009", "REQ-SOPEVAL-010", "REQ-SOPEVAL-011", "REQ-SOPEVAL-012", "REQ-SOPEVAL-013", "REQ-SOPEVAL-014", "REQ-SOPEVAL-015", "REQ-SOPEVAL-016", "REQ-SOPEVAL-017", "REQ-SOPEVAL-018", "REQ-SOPEVAL-019", "REQ-SOPEVAL-020", "REQ-SOPEVAL-021", "REQ-SOPEVAL-022", "REQ-SOPEVAL-023", "REQ-SOPEVAL-024", "REQ-SOPEVAL-025", "REQ-SOPEVAL-026", "REQ-SOPEVAL-027", "REQ-SOPEVAL-028", "REQ-SOPEVAL-029", "REQ-SOPEVAL-030"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "fd0028d93b5d1c028eaea43722db0628d3080a0eff2add8904720028354936c3"
+content_hash: "93368b611f7ad49520a5de4a78d819c037ff99bf7976fe098d7fef3716a0de72"
 read_as: "approved_fallback"
-task: "CLE-T-SQXE4V"
+task: "CLE-T-GX65PJ"
 source_paths: []
-mirror_sha256: "a25d0545ccaa5212262f921023d18c1556c944dfdbf3f23a4e5c3279f2e5f253"
-etag: "sha256-a3934ae7e3789a18ea0d3c083752af2bf33fcf39659eb3a1a1b7c769c55915ee"
+mirror_sha256: "c13f50442bdc89cfaf289df99e32af0609bb61f45489ac2d7e415fec8a07667c"
+etag: "sha256-47d1e8146971610bfc30b544f05c8e911798ced9413f1d69e0593e5dcb701068"
 ---
 ## 개요
 
@@ -76,14 +76,14 @@ LLM 요청 · 응답 본문은 이벤트에 넣지 않고 노드 meta 의 `turnD
 
 ### 이벤트 종류
 
-이벤트 종류는 23가지다. 종류별 필드는 [추적 이벤트](CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)가 정한다.
+이벤트 종류는 24가지다. 종류별 필드는 [추적 이벤트](CLE-SOP-EVAL-TRACE.md#이벤트-종류와-필드)가 정한다.
 
 | 묶음 | 종류 |
 | --- | --- |
 | 턴 | `turn_start` · `reply` · `turn_end` |
 | 판단 | `version` · `concept` · `candidates` · `declined` · `choice` · `transition` |
 | 값 | `knowledge` · `acquire` · `validation` |
-| 실행 | `automation` · `confirm` · `lock` · `tool_call` |
+| 실행 | `automation` · `confirm` · `approval` · `lock` · `tool_call` |
 | LLM | `llm` |
 | 요청 건과 종료 | `case` · `handoff` · `limit` · `error` · `unmatched` · `node_end` |
 
@@ -92,7 +92,7 @@ LLM 요청 · 응답 본문은 이벤트에 넣지 않고 노드 meta 의 `turnD
 - **저장**: 추적 이벤트의 정본은 append-only 테이블 `sop_trace_event` 다. 실행을 지우면 함께 지워진다. 따로 보존 기간을 두지 않는다.
 - **전달**: 저장이 커밋되면 그 턴의 묶음을 실행 채널 `execution:{executionId}` 에 `execution.sop_trace` 이벤트로 보낸다. 이 이벤트는 내부 WebSocket 전용이고 실행 이벤트 순번(`seq`)을 받지 않는다. 외부 표면인 SSE 와 EIA 알림 웹훅으로는 보내지 않는다. 웹채팅 위젯이 SSE 를 받기 때문이다. 외부 매핑 표와 `seq` 규칙의 정본은 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md#7-외부-표면-매핑-external-interaction-api)이다.
 - **조회**: `GET /api/executions/:executionId/sop-trace` 가 이벤트를 id 순서로 돌려준다. 페이지는 [HTTP API 규약 §8.2](../CLE-API/CLE-API-CONV-RESP.md#82-cursor-방식-대량-노드-실행-목록-등)의 커서 방식이다. `afterId` 는 페이지 커서가 아니라 빠진 이벤트를 채울 때 시작점을 정하는 필터다. 탭은 WebSocket 을 다시 구독하거나 실행 스냅샷을 받으면 마지막으로 받은 id 를 `afterId` 로 준다. 다음 페이지는 그때도 `cursor` 로 넘기고 둘이 함께 오면 `cursor` 를 따른다([근거](CLE-SOP-EVAL-TRACE.md#조회-api-는-커서-페이지와-afterid-를-함께-둔다)). query 와 실패 코드는 [절차 추적 「조회 API」](CLE-SOP-EVAL-TRACE.md#조회-api)에 있다. 권한은 실행 상세 조회와 같다.
-- **가림과 상한**: 저장하기 전에 자격 증명을 가리고 행 크기 상한을 건다([행 크기 상한](CLE-SOP-EVAL-TRACE-STORE.md#행-크기-상한)). 발행과 조회 응답에는 노드 실행 출력과 같은 자격 증명 마스킹을 한 번 더 적용한다. 범위와 관문은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 정한다.
+- **가림과 상한**: 저장하기 전에 자격 증명을 가리고 행 크기 상한을 건다([행 크기 상한](CLE-SOP-EVAL-TRACE-STORE.md#행-크기-상한)). 이름이 자격 증명을 뜻하는 필요 값과 도구 입력도 가린다([이름으로 가리는 값](CLE-SOP-EVAL-TRACE-STORE.md#이름으로-가리는-값)). 발행과 조회 응답에는 노드 실행 출력과 같은 자격 증명 마스킹을 한 번 더 적용하고 조회 응답에는 이름 규칙도 다시 건다. 범위와 관문은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 정한다.
 - **LLM 호출 기록**: 요청 · 응답 본문은 기존 [LLM 호출 기록](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#llm-호출-기록-metaturndebug) 형식으로 노드 meta 의 `turnDebug` 에 남는다. `llm` 이벤트에는 그 위치(`turnIndex` 와 `callIndex`)와 요약만 싣는다.
 
 ### 받지 못한 발화
@@ -157,7 +157,7 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 - REQ-SOPEVAL-011 WHEN 턴이 끝날 때 고객 메시지를 받은 개념이나 절차가 없으면 THE SYSTEM SHALL `unmatched` 이벤트를 남기고 선택지 · 확인 카드에 답한 메시지와 분류가 에러로 끝난 메시지는 남기지 않는다
 - REQ-SOPEVAL-012 WHEN 턴이 끝나면 THE SYSTEM SHALL `turn_end` 이벤트에 턴 전체 소요 시간과 단계별 소요 시간, LLM · 도구 소요 시간의 합을 싣는다
 - REQ-SOPEVAL-013 WHEN 사용자가 실행의 절차 추적을 조회하면 THE SYSTEM SHALL 실행 상세 조회와 같은 권한을 확인하고 이벤트를 id 순서의 커서 페이지로 돌려주며 `afterId` 를 받으면 그보다 큰 id 부터 돌려준다
-- REQ-SOPEVAL-014 WHEN 추적 이벤트를 발행하거나 조회 응답에 실으면 THE SYSTEM SHALL 노드 실행 출력과 같은 자격 증명 마스킹을 적용한다
+- REQ-SOPEVAL-014 WHEN 추적 이벤트를 발행하거나 조회 응답에 실으면 THE SYSTEM SHALL 노드 실행 출력과 같은 자격 증명 마스킹을 적용하고 조회 응답에서는 이름이 자격 증명을 뜻하는 값도 가린다
 - REQ-SOPEVAL-015 WHEN 실행이 지워지면 THE SYSTEM SHALL 그 실행의 추적 이벤트를 함께 지운다
 - REQ-SOPEVAL-016 WHEN CI 가 backend 단위 테스트를 돌리면 THE SYSTEM SHALL SOP 골든셋 56개 시나리오를 기록한 LLM 응답으로 재생하고 한 시나리오라도 판정에 실패하면 테스트를 실패시킨다
 - REQ-SOPEVAL-017 WHEN 재생 중 판단 연산의 기록이 없으면 THE SYSTEM SHALL 그 시나리오를 실패로 판정하고 연산 이름과 프롬프트 버전을 실패 메시지에 싣는다
@@ -172,7 +172,7 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 - REQ-SOPEVAL-026 WHEN 운영자가 지표 리포트를 요청하면 THE SYSTEM SHALL 워크스페이스 · 기간 · 절차집 범위에서 dry-run 실행을 빼고 이 문서의 정의대로 제품 지표를 계산한다
 - REQ-SOPEVAL-027 WHEN 확인 없는 상태 변경, 소유권 판정 없이 성공한 소유자 도구 호출, 서명 검증을 거치지 않은 principal 가운데 하나가 기록되면 THE SYSTEM SHALL 위반 종류와 실행 · 노드 실행 · 이벤트 id 를 담은 error 등급 서버 로그를 남긴다
 - REQ-SOPEVAL-028 WHEN 0단계 턴 지연을 측정하면 THE SYSTEM SHALL 실제 모델로 SOP 골든셋을 돌려 턴 전체 · 단계별 · LLM 연산별 소요 시간의 p50 · p95 를 리포트하고 재생한 호출은 뺀다
-- REQ-SOPEVAL-029 WHEN 추적 이벤트를 저장 행으로 바꾸면 THE SYSTEM SHALL `data` 의 자격 증명을 먼저 가린 다음 문자열 2,000자 · 배열 50개 · `data` 16 KiB 상한으로 줄이고 줄인 자리를 `data.truncated[]` 에 적는다
+- REQ-SOPEVAL-029 WHEN 추적 이벤트를 저장 행으로 바꾸면 THE SYSTEM SHALL `data` 의 자격 증명과 이름이 자격 증명을 뜻하는 값을 먼저 가린 다음 문자열 2,000자 · 배열 50개 · `data` 16 KiB 상한으로 줄이고 줄인 자리를 `data.truncated[]` 에 적는다
 - REQ-SOPEVAL-030 WHEN 위반 로그나 지표 리포트가 읽을 필드가 `data` 크기 상한 때문에 지워졌으면 THE SYSTEM SHALL 남은 필드로 답이 정해지지 않는 위반 판정을 미판정으로 남기고 지워진 필드를 쓰는 지표의 분자와 분모에서 그 이벤트를 빼며 미판정 수와 뺀 수를 리포트에 싣는다
 
 ## 하위 문서
@@ -246,3 +246,4 @@ SOP 골든셋은 agent-demo 가 쓰던 대본 56개와 clemvion runner 로 그 �
 - 본문이 19,986자로 한도(20,000자)에 닿아 「제품 지표」와 「턴 지연 측정」을 [제품 지표와 턴 지연 측정](CLE-SOP-EVAL-METRIC.md)으로 옮겼다(NERV Task `CLE-T-S56K6B`). 옮긴 절의 결정 근거도 함께 옮기고 결정일은 그대로 두었다.
 - 다른 문서나 코드 주석이 가리키는 제목은 요약과 링크로 남겼다.
 - 기각: 중복 서술만 걷어내는 안. 걷어낼 중복이 적어 다음 개정에서 다시 한도에 닿는다.
+

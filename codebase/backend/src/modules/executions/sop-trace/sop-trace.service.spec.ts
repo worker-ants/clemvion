@@ -216,4 +216,24 @@ describe('SopTraceService (CLE-SOP-EVAL-TRACE 「조회 API」)', () => {
     // 저장 행은 바꾸지 않는다.
     expect(JSON.stringify(rows[0].data)).toContain('eyJhbGciOiJIUzI1NiJ9');
   });
+
+  it('이름으로 가리지 않고 저장한 옛 행도 응답에서 가린다', async () => {
+    rows = [
+      Object.assign(entry(1, { field: '회원 비밀번호', value: 'hunter2' }), {
+        type: 'acquire',
+      }),
+      Object.assign(
+        entry(2, { args: { 비밀번호: { value: 'hunter2', source: 'user' } } }),
+        { type: 'tool_call' },
+      ),
+    ];
+
+    const page = await service.list(EXECUTION_ID, {}, WORKSPACE_ID);
+
+    expect(page.items.map((item) => item.data)).toEqual([
+      { field: '회원 비밀번호', value: '***' },
+      { args: { 비밀번호: { value: '***', source: 'user' } } },
+    ]);
+    expect(rows[0].data.value).toBe('hunter2');
+  });
 });

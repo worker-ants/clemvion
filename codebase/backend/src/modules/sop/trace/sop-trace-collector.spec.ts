@@ -1,3 +1,4 @@
+import { MAX_REDACT_DEPTH } from '../../../shared/utils/sanitize-error-message';
 import type { SopTraceEvent } from '../runner/sop-runner.ports';
 import { SopTraceCollector } from './sop-trace-collector';
 import {
@@ -109,6 +110,79 @@ describe('SopTraceCollector', () => {
     expect(text).not.toContain('sk-live-abc123.DEF-456');
     expect(Array.from(text)).toHaveLength(SOP_TRACE_STRING_LIMIT);
     expect(row.data.truncated).toEqual(['text']);
+  });
+
+  it('이름이 자격 증명을 뜻하는 필요 값과 도구 입력을 가린다', () => {
+    const collector = new SopTraceCollector();
+    const acquire = event('acquire', {
+      field: '회원 비밀번호',
+      resolver: 'user',
+      ok: true,
+      source: 'user',
+      value: 'hunter2',
+    });
+    collector.emit(acquire);
+    collector.emit(
+      event('tool_call', {
+        contractId: 'login',
+        args: {
+          비밀번호: { value: 'hunter2', source: 'user' },
+          password: { value: 'hunter2', source: 'user' },
+          주문번호: { value: 'A100', source: 'user' },
+        },
+      }),
+    );
+
+    const rows = collector.takeRows(CTX);
+    expect(rows.map((row) => row.data)).toEqual([
+      {
+        field: '회원 비밀번호',
+        resolver: 'user',
+        ok: true,
+        source: 'user',
+        value: '***',
+      },
+      {
+        contractId: 'login',
+        args: {
+          비밀번호: { value: '***', source: 'user' },
+          // 공용 마스킹도 아는 이름은 그 마스킹이 통째로 가린다.
+          password: '***',
+          주문번호: { value: 'A100', source: 'user' },
+        },
+      },
+    ]);
+    // 실행기가 들고 있는 값은 바꾸지 않는다.
+    expect(acquire.data.value).toBe('hunter2');
+  });
+
+  it('저장하지 못하는 글자를 고친 뒤에 가린다', () => {
+    const collector = new SopTraceCollector();
+    collector.emit(event('reply', { text: 'Bearer abcdef\0ghijkl \uD800' }));
+    collector.emit(event('acquire', { field: '비밀\0번호', value: 'hunter2' }));
+
+    const [reply, acquire] = collector.takeRows(CTX);
+    expect(reply.data.text).not.toMatch(/abcdef|ghijkl|\0/);
+    expect(reply.data.text).toContain('\uFFFD');
+    expect(acquire.data).toEqual({ field: '비밀번호', value: '***' });
+  });
+
+  it('고객이 아주 깊은 값을 보내도 저장 행을 만든다', () => {
+    const deep = JSON.parse(
+      `${'['.repeat(50_000)}${']'.repeat(50_000)}`,
+    ) as unknown;
+    const collector = new SopTraceCollector();
+    collector.emit(event('turn_start', { input: { changes: { 메모: deep } } }));
+
+    const [row] = collector.takeRows(CTX);
+    // `data` 아래로 공용 마스킹이 살피는 깊이까지만 남는다.
+    let value = (row.data.input as { changes: { 메모: unknown } }).changes.메모;
+    let depth = 3;
+    while (Array.isArray(value)) {
+      value = (value as unknown[])[0];
+      depth += 1;
+    }
+    expect({ value, depth }).toEqual({ value: '***', depth: MAX_REDACT_DEPTH });
   });
 
   it('저장 행의 data 에는 배열 50개 상한과 16 KiB 상한도 걸린다', () => {

@@ -116,6 +116,38 @@ describe('saveSopApprovalTurn', () => {
     expect(createdIds).toEqual([REQUEST]);
   });
 
+  it('이름 · 표시 이름 · 값의 모양이 자격 증명인 입력을 가려 저장한다', async () => {
+    const db = fakeDb([{ match: /^\s*INSERT/, reply: [{ id: REQUEST }] }]);
+    const request = requested();
+    const param = (name: string, label: string, value = 'hunter2') => ({
+      name,
+      label,
+      value,
+      source: 'user' as const,
+      internal: false,
+    });
+    request.action.params = [
+      param('reason', '취소 사유'),
+      param('user_password', '확인 값'),
+      param('pw', '주문 비밀번호'),
+      param('memo', '메모', 'Bearer abcdefghijk'),
+    ];
+
+    await saveSopApprovalTurn(db, write({ requested: [request] }));
+
+    const stored = JSON.parse(db.calls[0].params[9] as string) as {
+      params: unknown[];
+    };
+    expect(stored.params).toEqual([
+      param('reason', '취소 사유'),
+      { ...param('user_password', '확인 값'), value: '***' },
+      { ...param('pw', '주문 비밀번호'), value: '***' },
+      param('memo', '메모', '***'),
+    ]);
+    // 이 턴이 들고 있는 값은 바꾸지 않는다.
+    expect(request.action.params[2].value).toBe('hunter2');
+  });
+
   it('같은 요청이 이미 있으면 알림을 보낼 ID 에 넣지 않는다', async () => {
     const db = fakeDb([{ match: /^\s*INSERT/, reply: [] }]);
 
