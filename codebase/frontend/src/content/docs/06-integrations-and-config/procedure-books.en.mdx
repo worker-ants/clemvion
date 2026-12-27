@@ -695,7 +695,7 @@ Messages are split into two kinds.
 
 ### Filters and groups
 
-The tab first shows **Open** messages from the last 30 days. Open messages have the status **New** or **In review**. The status filter also offers **Resolved**, **Excluded**, and **All**. A custom period can cover up to 90 days and takes effect when you select **Apply**. Dates are read the same way as the period for [SOP metrics](#view-sop-metrics-in-statistics). If more than 300 messages match, only the latest 300 are shown.
+The tab first shows **Open** messages from the last 30 days. Open messages have the status **New** or **In review**. The status filter also offers **Resolved**, **Excluded**, and **All**. A custom period can cover up to 90 days and takes effect when you select **Apply**. Dates are read the same way as the period for [SOP metrics](#view-sop-metrics-in-statistics). If more than 300 messages match, only the latest 300 are shown. The time zone used to split dates is shown below the filters.
 
 Messages with identical or similar text form one group. In procedure gaps, only messages with the same concept are grouped. Expand a group to see each message's original text, status, the approved version that handled it, and an **Open run** link.
 
@@ -717,7 +717,7 @@ You may see these marks on the original text.
 
 Reclassifying uses only the latest approved version. Changes you saved but did not approve are not used. Up to 20 messages are classified at a time. If there are more, the oldest 20 go first. If a message was over the storage size limit and its customer information was dropped, it is not classified, because the result can depend on the customer. Messages from visitors who are not signed in are classified. Classifying calls a model, so it uses tokens.
 
-A message changes to **Resolved** when a procedure is found or there are several candidate procedures. Any other result, including a failed classification, leaves the status as it is. To check a **Resolved** message against a newer version, change its status to **In review** and reclassify it.
+A message changes to **Resolved** when a procedure is found or there are several candidate procedures. Any other result, including a failed classification, leaves the status as it is. If reclassifying fails, the earlier result is kept and the reason for the failure is shown next to it. Select the button again to classify the message anew. To check a **Resolved** message against a newer version, change its status to **In review** and reclassify it.
 
 ### Exclude and restore
 
@@ -780,11 +780,11 @@ A passing scenario doesn't tell you whether a tool's connection settings and res
 
 Under **Expected** on each turn, set what must be true. You can set the turn result, whether a concept matches, no state changes, and for each request the concept, procedure, status, values asked for, choices shown, handoff reason, confirmation card tool, and collected values.
 
-- Only the items you set are compared. If you set none, only the actual result is shown.
+- Only the items you set are compared. If you set none, only the actual result is shown. A request whose expectations you leave empty isn't compared either.
 - The reply text is shown but not compared.
 - A tool that changes state, called without a confirmation card, fails the turn even if you set no expectation.
 
-If writing expectations by hand is hard, run the scenario first. On a turn with the right result, select **Use this result as expected** to fill in that turn. Select **Save** to keep it. Masked or shortened items aren't filled, and you can't fill a turn whose input changed after the run.
+If writing expectations by hand is hard, run the scenario first. On a turn with the right result, select **Use this result as expected** to fill in that turn. Select **Save** to keep it. You can't select **Use this result as expected** while the scenario is being saved. Masked or shortened items aren't filled, and you can't fill a turn whose input changed after the run.
 
 ### Run
 
@@ -792,7 +792,7 @@ If writing expectations by hand is hard, run the scenario first. On a turn with 
 <Step>Select scenarios in the list and select **Run N** (the number selected), or open a scenario and select **Run this scenario**.</Step>
 <Step>In **Target**, pick the **Saved draft** or an **Approved version**, then pick the **Model**. If you don't pick a model, the workspace's default chat model is used.</Step>
 <Step>Check the number of scenarios and turns and the cost notice, then select **Run**.</Step>
-<Step>Watch the progress, or select **Cancel** to stop. Results of finished turns are kept.</Step>
+<Step>Watch the progress, or select **Cancel** to stop. A cancelled run ends as **Cancelled** and keeps the results it already has. This also applies when you cancel after the last scenario has run but before the run ends.</Step>
 </Steps>
 
 - Unsaved draft and scenario changes aren't included. The saved content is used.
@@ -813,6 +813,8 @@ Open a scenario and check each turn under **Results**.
 - **Differs from expected**: each item shows the expected and actual values.
 - **Actual result**: the turn result and the state of each request.
 - Tool calls: which tools were called with what input, and which value each returned.
+
+A needed value whose name looks like a password or token is masked as `***`, including under **Differs from expected**. If a result is too large, the largest items are shortened or removed first, and "Some content was too long and was shortened when saved" appears. If **Differs from expected** was removed, "Some items differ from expected, but they were too long to save" appears in its place.
 
 Only the latest 5 results of each scenario are kept. Pick one in **Result to view**. Results that weren't run don't count toward the 5. If you edit the draft or the scenario after a result, "The draft changed after this result" or "The scenario changed after this result" appears.
 
