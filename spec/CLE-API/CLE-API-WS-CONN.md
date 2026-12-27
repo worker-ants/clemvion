@@ -2,19 +2,19 @@
 id: "CLE-API-WS-CONN"
 title: "WebSocket 연결과 채널 구독 — 연결 · 인증 · 재연결"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS"]
 area: "CLE-API"
-content_hash: "5a5aaba93f4cb024ece4fe4dda3d255b817a0d7b0e9aefb57daf389c1cf09e7d"
-read_as: "approved"
-task: null
+content_hash: "850524ad0e52ce3337ae02977387597fdd7edeaaea1e2e6225c04aadf147ca84"
+read_as: "approved_fallback"
+task: "CLE-T-3MPVKE"
 source_paths: ["spec/5-system/6-websocket-protocol.md"]
-mirror_sha256: "ef24f43635566a4a3b9c4c60d716fb1906e2254c1456a9e39743718162e57450"
-etag: "sha256-e38c794c1192001517b3d197497a6118e065c3b2b5610be578f4cb486b100fdc"
+mirror_sha256: "af2c2711bb8c312abc87f14fd41cb87fcae4b28dc79ab487fb1deeed3b37100e"
+etag: "sha256-784bd96a14aad6c573154d1fb5ad4672542be929f0fe2dff8c17c8e9751f6423"
 ---
 > 구현 상태: 구현됨 (raw WebSocket 전제 항목 일부는 비채택) · 원문: `spec/5-system/6-websocket-protocol.md` (§2 · §5 · §6 · §9, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -131,7 +131,8 @@ socket.emit("subscribe", { channel: "execution:550e8400..." });
 - **소켓의 첫 구독에서만 1회 보낸다.** 같은 소켓이 이미 구독한 채널을 다시 구독해도 중복으로 보내지 않는다(`isNewSubscription` 가드). 연결 자체가 아니라 구독이 발행 시점이다.
 - **`seq` 기반 정밀 재전송은 SSE 표면의 장치다.** 끊긴 구간의 개별 이벤트를 `seq > lastSeq` 단위로 손실 없이 재생하는 경로(5분 SSE 재전송 버퍼)는 native WebSocket 구독이 아니라 SSE 어댑터(`sse-adapter.service.ts`)가 `Last-Event-Id` 헤더로 제공한다([EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)). 두 전송은 같은 `seq` 공간만 공유하고 버퍼는 공유하지 않는다.
 - **`execution.replay_unavailable` 은 SSE 에만 있다.** SSE 는 버퍼가 요청 범위를 채우지 못하면(만료, 폐기) 이 신호를 1회 보내고 클라이언트는 REST 로 다시 조회한다. native WebSocket 은 `seq` 버퍼 자체가 없어 만료 신호가 구조적으로 필요 없으므로 대응 이벤트를 두지 않는다.
-- **다른 서버 인스턴스로 다시 연결해도 같다.** 스냅샷은 구독을 받은 서버 인스턴스가 DB 에서 읽어 만든다. 연결이 이어진 동안의 채널 이벤트는 어느 서버 인스턴스가 만들었든 받는다([WebSocket 연결과 채널 구독 — 메시지 · 구독 · 에러 「4.6 여러 서버 인스턴스에서의 전달」](CLE-API-WS-MSG.md#46-여러-서버-인스턴스에서의-전달)).
+- **스냅샷은 보낼 때마다 DB 에서 읽는다.** 끝난 실행도 같다. 실행 상세 조회(`GET /api/executions/:id`)와 같은 함수를 쓰고 응답을 서버 메모리에 남겨 두지 않는다([Rationale](#끝난-실행의-상세도-저장해-두지-않는다)).
+- **다른 서버 인스턴스로 다시 연결해도 같다.** 스냅샷은 구독을 받은 서버 인스턴스가 만든다. 연결이 이어진 동안의 채널 이벤트는 어느 서버 인스턴스가 만들었든 받는다([WebSocket 연결과 채널 구독 — 메시지 · 구독 · 에러 「4.6 여러 서버 인스턴스에서의 전달」](CLE-API-WS-MSG.md#46-여러-서버-인스턴스에서의-전달)).
 
 
 ## 9. 클라이언트 구현 지침
@@ -258,3 +259,14 @@ NERV Task `CLE-T-4YT18G` 에서 사람이 정한 결정이다. polling 은 한 �
 - **전송은 Socket.IO 로 둔다**: [WebSocket 연결과 채널 구독 「raw WebSocket 전제·REST 대체 항목 비채택」](CLE-API-WS.md#raw-websocket-전제rest-대체-항목-비채택) 은 Socket.IO 의 재연결 · 멀티플렉싱 · 폴백 이점을 들어 전송을 raw WebSocket 으로 바꾸지 않았다. 이번 결정은 그중 폴백만 내려놓는다. 재연결과 멀티플렉싱은 그대로 쓰므로 그 결정은 유지된다.
 - **기각한 대안**: backend Ingress 에 쿠키 고정을 거는 안. polling 은 동작하지만 쿠키를 받지 않는 클라이언트에는 효과가 없고 Ingress 컨트롤러 종류마다 설정이 다르다.
 - **기각한 대안**: 코드와 배포는 그대로 두고 «polling 은 sticky session 이 있어야 동작한다» 는 한계만 적는 안. 지금 배포가 그 한계를 어긴 채 남는다.
+
+### 끝난 실행의 상세도 저장해 두지 않는다
+
+결정일: 2026-12-27
+
+- **문제**: `ExecutionsService.findById` 는 끝난 실행의 응답을 서버 인스턴스 메모리에 두고 다음 조회와 스냅샷에 그대로 썼다. 끝난 실행도 바뀐다. 마지막 턴을 재시도하면 `failed` 실행이 다시 진행된다. 백그라운드 본문은 부모 실행이 끝난 뒤에도 노드 실행을 남긴다. 그래서 재시도한 실행이 계속 `failed` 로 보였다.
+- **결정**: 응답을 저장해 두지 않는다.
+- **근거**: 진행 중인 실행은 원래 저장하지 않았고 화면은 실행이 끝나면 폴링을 멈춘다. 로컬 e2e 환경에서 중앙값을 쟀다. 노드 실행 10개(응답 25KB)는 저장한 응답 1.7ms, DB 조회 3.6ms 였다. 300개(3.1MB)는 9.4ms 와 33.4ms 였다.
+- **기각한 대안**:
+  - 재시도할 때 저장한 응답 지우기: 재시도를 처리한 서버 인스턴스에서만 지워진다.
+  - 상태와 끝난 시각을 확인하고 쓰기: 백그라운드 본문이 남긴 노드 실행은 부모 실행의 상태와 끝난 시각을 바꾸지 않아서 찾지 못한다.
