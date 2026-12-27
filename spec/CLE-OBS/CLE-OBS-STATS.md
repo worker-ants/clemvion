@@ -2,19 +2,19 @@
 id: "CLE-OBS-STATS"
 title: "통계"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-STATS-001", "REQ-STATS-002", "REQ-STATS-003", "REQ-STATS-004", "REQ-STATS-005", "REQ-STATS-006", "REQ-STATS-007", "REQ-STATS-008", "REQ-STATS-009", "REQ-STATS-010", "REQ-STATS-011", "REQ-STATS-012", "REQ-STATS-013", "REQ-STATS-014", "REQ-STATS-015", "REQ-STATS-016", "REQ-STATS-017", "REQ-STATS-018", "REQ-STATS-019", "REQ-STATS-020", "REQ-STATS-021", "REQ-STATS-022", "REQ-STATS-023", "REQ-STATS-024", "REQ-STATS-025", "REQ-STATS-026", "REQ-STATS-027", "REQ-STATS-028", "REQ-STATS-029", "REQ-STATS-030", "REQ-STATS-031", "REQ-STATS-032", "REQ-STATS-033"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "40680af9ef969da9c2b23e0848daf552609664cbb6f204aa7eb7a1f6ee391dc3"
+content_hash: "46f8d7e3944fa9ab732b8f19e60f6c8b2e6488a0e710b0708f9fc37a04f0d0e4"
 read_as: "approved_fallback"
-task: "CLE-T-73JK04"
+task: "CLE-T-Y9P0GB"
 source_paths: ["spec/2-navigation/0-dashboard.md", "spec/2-navigation/7-statistics.md", "spec/2-navigation/_product-overview.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "1a42c12ba2ca45c43c6941c1bd1c458de9a7cbf301c0965e8589226a2e815515"
-etag: "sha256-361c92e2483591dd79837f857958b7cc0d34d53977960806d9c81c2f22a8e806"
+mirror_sha256: "bbbfbbc4888993b86ffef8d5b9199263f6e13c60afdd28c8a03a719b541c4b05"
+etag: "sha256-87959307f29e1b711f9979b4d4338d7f3735bddb78e7cc27dcfd5479d9cafc6f"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/2-navigation/7-statistics.md`, `spec/2-navigation/_product-overview.md` (§3.8), `spec/2-navigation/0-dashboard.md` (Rationale 의 지표 정의), `spec/data-flow/9-observability.md` (§1.2·§2.1·Rationale 의 통계 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -172,12 +172,12 @@ SOP 에이전트 노드의 운영 품질을 보인다. 지표의 정의와 기�
 
 ## 기간 해석
 
-실행 탭의 모든 집계와 내보내기, LLM 토큰 사용량, SOP 탭은 기간을 같은 방법으로 읽는다. 하루는 워크스페이스 시간대로 나눈다. 워크스페이스 시간대는 `settings.timezone` 이고 값이 없거나 올바르지 않으면 제품 기본 시간대다([기본 시간대](../CLE-ACCT/CLE-ACCT-WS.md#기본-시간대)). 서버가 이 값을 읽으므로 요청에 시간대를 싣지 않는다.
+실행 탭의 모든 집계와 내보내기, LLM 토큰 사용량, SOP 탭, 절차집의 [보강함](../CLE-SOP/CLE-SOP-INBOX.md)은 기간을 같은 방법으로 읽는다. 하루는 워크스페이스 시간대로 나눈다. 워크스페이스 시간대는 `settings.timezone` 이고 값이 없거나 올바르지 않으면 제품 기본 시간대다([기본 시간대](../CLE-ACCT/CLE-ACCT-WS.md#기본-시간대)). 서버가 이 값을 읽으므로 요청에 시간대를 싣지 않는다.
 
 | 요청 값 | 시작 | 끝 |
 | --- | --- | --- |
 | 날짜(`2026-12-25`) | 그날 0시부터 | 다음 날 0시 전까지. 종료일 당일이 모두 들어간다 |
-| 시각(`2026-12-25T09:00:00Z`) | 그 시각부터 | 실행 탭은 그 시각까지 넣고 SOP 탭은 그 시각을 뺀다 |
+| 시각(`2026-12-25T09:00:00Z`) | 그 시각부터 | 실행 탭은 그 시각까지 넣고 SOP 탭과 보강함은 그 시각을 뺀다 |
 | 종료일이 없는 `custom` | 시작일 규칙대로 | 요청한 때까지 |
 | 프리셋 | 끝에서 1 · 7 · 30 · 90일 전부터 | 요청한 때까지. `endDate` 를 함께 보내면 그 끝을 쓴다 |
 
@@ -185,8 +185,8 @@ SOP 에이전트 노드의 운영 품질을 보인다. 지표의 정의와 기�
 - **서머타임**: 시간대에 서머타임이 있으면 하루가 23시간이나 25시간인 날이 있다. 0시가 없는 날은 그날의 첫 시각부터 센다.
 - **형식**: 날짜는 `YYYY-MM-DD` 다. 시각은 그 뒤에 시각을 붙인 ISO 8601 이고 시간대(`Z` · `+09:00`)를 붙인다. 시간대가 없는 시각은 서버 프로세스의 시간대로 읽으므로 외부 호출은 시간대를 붙인다. 연도나 연월만 적은 값, 주 번호 · 연중 일수로 적은 값은 받지 않는다.
 - **일별 집계**: 실행 추이, 일별 토큰 사용량, CSV 의 `date` 는 워크스페이스 시간대의 날짜다. 프리셋은 0시에 시작하지 않으므로 첫날 값은 그날의 일부다. 요청할 때 집계하므로 워크스페이스 시간대를 바꾸면 지난 날짜의 값도 새 시간대로 다시 나뉜다.
-- **SOP 90일 상한**: 시작일과 종료일이 모두 날짜면 두 날을 넣어 센 날 수가 90일까지다. 하나라도 시각이거나 종료일이 없으면 구간 길이가 90 × 24시간까지다.
-- **화면**: 필터 아래에 기준 시간대의 이름을 보인다. 두 탭에 같은 줄을 둔다.
+- **SOP 탭과 보강함의 90일 상한**: 시작일과 종료일이 모두 날짜면 두 날을 넣어 센 날 수가 90일까지다. 하나라도 시각이거나 종료일이 없으면 구간 길이가 90 × 24시간까지다.
+- **화면**: 필터 아래에 기준 시간대의 이름을 보인다. 두 탭과 보강함에 같은 줄을 둔다.
 - **리포트 명령과의 차이**: `report:sop-metrics` 는 `--from` · `--to` 의 날짜를 UTC 0시로 읽고 `--to` 날짜를 넣지 않는다. 같은 날짜를 적어도 화면과 구간이 다르다. 화면의 값과 대조할 때는 응답의 `scope.from` · `scope.to` 를 그대로 넣는다.
 
 ## API
@@ -328,3 +328,4 @@ LLM 토큰 사용량 위젯에는 집계 축이 다른 두 뷰가 있다. 표는
 
 - UTC 로 고정하고 화면에 안내한다. 한국 워크스페이스의 하루가 오전 9시에 바뀌어 화면의 날짜와 사용자의 하루가 다르다.
 - 브라우저 시간대를 파라미터로 받는다. 같은 워크스페이스를 보는 두 사람의 값이 달라지고 외부 호출마다 기준을 따로 넘겨야 한다.
+

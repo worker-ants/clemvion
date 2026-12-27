@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-STATUS"
 title: "용어 사전 — 상태값과 enum 표기"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "1def2282473ecadd101b1de43cb7240493ba7d173a2197402d6d45fddf798c0c"
+content_hash: "b8bcf13520bac3adf7d4a4d77c24f12d398b641c6286887bc8a4c1555b650126"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-Y9P0GB"
 source_paths: []
-mirror_sha256: "733773c8d23fa627ef55aff605e4390f4cbf4e8694a2b94970a039f6d5185a4a"
-etag: "sha256-f8b79a5167625a93775da8b6d0f6effb690402a6bdacad870396f205d0488002"
+mirror_sha256: "3c3e69aa29d7d5dfb69ed85092ff997ad7722dec2971ecfb8efae3340d49ca4f"
+etag: "sha256-c322ca92076a01d6d5ccabebd80376a6bda316ea66e66032e26e7a6e5fb1366b"
 ---
 ## 개요
 
@@ -134,9 +134,9 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 | 승인 요청 처리 결과 `sop_approval_request.result` | `executed`, `failed`, `unknown`, `not_run`, `not_applied` | 실행됨, 실행 실패, 처리 결과를 확인하지 못함, 실행하지 않음, 실행하지 않고 대화가 끝남 | 같음 |
 | 승인 요청을 닫은 이유 `sop_approval_request.close_reason` | `customer_cancelled`, `version_changed`, `session_ended`, `execution_ended` | 없음 | 값 그대로 |
 | 보강함 항목 `sop_inbox_item.status` | `new`, `reviewing`, `resolved`, `dismissed` | 새 항목, 검토 중, 해결, 제외 | 같음 |
-| 보강함 다시 분류 결과 `sop_inbox_item.result` | `procedure_found`, `undecided`, `concept_only`, `none`, `human`, `end`, `failed` | 절차 찾음, 후보 절차가 여럿, 개념만 찾음, 맞는 개념 없음, 상담원 연결, 대화 끝, 판정 실패 | 같음 |
-| 시나리오 실행 `sop_scenario_run.status` | `queued`, `running`, `completed`, `failed`, `cancelled` | 대기 중, 실행 중, 완료, 실패, 취소됨 | 같음 |
-| 시나리오 결과 `sop_scenario_result.status` | `pending`, `running`, `passed`, `failed`, `unjudged`, `skipped` | 대기 중, 실행 중, 통과, 실패, 기대 없음, 건너뜀 | 같음 |
+| 보강함 다시 분류 결과 `sop_inbox_item.result` | `procedure_found`, `undecided`, `concept_only`, `none`, `human`, `end`, `failed` | 절차 찾음, 후보 절차가 여럿, 개념만 찾음, 맞는 개념 없음, 상담원 연결, 대화 끝, 판정 실패 | 같음. `failed` 는 응답에만 쓰고 행에는 실패 이유만 저장한다 |
+| 시나리오 실행 `sop_scenario_run.status` | `queued`, `running`, `completed`, `failed`, `cancelled` | 대기 중, 돌리는 중, 끝남, 실패, 취소됨 | 같음 |
+| 시나리오 결과 `sop_scenario_result.status` | `pending`, `running`, `passed`, `failed`, `unjudged`, `skipped` | 대기, 돌리는 중, 통과, 실패, 견준 기대 없음, 돌리지 못함 | 같음 |
 | 시나리오 실행 실패 이유 `sop_scenario_run.failure_reason` | `draft_changed`, `embedding_failed`, `timeout`, `interrupted`, `internal_error` | 초안이 바뀜, 임베딩 실패, 시한 초과, 중단됨, 내부 오류 | 값 그대로 |
 | 시나리오가 멈춘 이유 `sop_scenario_result.stop_reason` | `tool_value_missing`, `tool_value_invalid`, `decision_target_missing`, `model_error`, `internal_error` | 도구 값 없음, 도구 값 오류, 고를 대상 없음, 모델 호출 실패, 내부 오류 | 값 그대로 |
 | 작성 실행 `sop_authoring_run.status` | `queued`, `running`, `completed`, `failed`, `cancelled` | 대기 중, 실행 중, 완료, 실패, 취소됨 | 같음 |
@@ -204,3 +204,4 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 결정일: 2026-12-25
 
 NERV Task `CLE-T-H5GAS8` 에서 알림 규칙 화면에 채널 선택과 채널 열이 생겼다. `email` 규칙은 인앱과 이메일로 함께 보낸다([알림 규칙](CLE-OBS/CLE-OBS-NOTIFY-RULES.md)). 그래서 라벨은 「인앱 + 이메일」이다. 본문에서 값을 가리킬 때는 「이메일」로 쓴다.
+
