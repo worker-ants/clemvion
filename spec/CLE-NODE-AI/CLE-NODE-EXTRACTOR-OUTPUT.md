@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR-OUTPUT"
 title: "정보 추출기 노드 — 출력 구조와 에러"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-EXTRACTOR"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-EXTRACTOR"]
 area: "CLE-NODE-AI"
-content_hash: "d367db89dc336ca676215a2b3eb111a1cdb04cbb9ea99475263c0af297a2124f"
+content_hash: "278b5d119f21fa97ba218a82419d32992514f42531ed32618c445f027ca877a6"
 read_as: "approved_fallback"
-task: "CLE-T-EYVHR7"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "cfb3c36f5ae53ffa6bed1390a0d16580fb07cd53f2db310508f6fed7ab2069c9"
-etag: "sha256-544e00130d46191c7a39346cdc2d8b8580785726399e341dae8db0b89b1438b9"
+mirror_sha256: "0d16b05d6cc99d0d1360e4873901f8d3a82ace384beb348f8b0d2de916ad273f"
+etag: "sha256-d953abe7418162f27823b17475c03c4a8546294d52906269c2d521acb4521a1d"
 ---
 ## 개요
 
@@ -194,7 +194,7 @@ etag: "sha256-544e00130d46191c7a39346cdc2d8b8580785726399e341dae8db0b89b1438b9"
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
 | `config.schema`·`config.mode`·`config.maxCollectionRetries` | | 설정 에코 | `maxCollectionRetries` 는 대기 화면 진행률 표시용(`output.partial.collectionRetryCount` 와 비교) |
-| `output.result.messages` | `ChatMessage[]` | 핸들러 | 누적 대화(system 제외, user·assistant·tool). AI 에이전트와 같은 구조 |
+| `output.result.messages` | `ChatMessage[]` | 핸들러 | 누적 대화(system·user·assistant·tool). AI 에이전트와 같은 구조다. 예시에서는 시스템 메시지를 생략했다. 시스템 메시지는 WS 이벤트에서만 뺀다 |
 | `output.result.message` | string | 핸들러 | 가장 최근 assistant 후속 질문 |
 | `output.result.turnCount` | number | 핸들러 | 지금까지 진행한 턴 수. 분모 `maxTurns` 는 `config.maxTurns` 에서 읽는다 |
 | `output.partial.extracted` | `Record<string, unknown>` | 핸들러 | 스키마 전 필드 기준 현재 스냅샷. 미수집은 `null` |
@@ -249,7 +249,7 @@ etag: "sha256-544e00130d46191c7a39346cdc2d8b8580785726399e341dae8db0b89b1438b9"
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
 | `config.*` | | 설정 에코 | 대기 시점과 같은 원본 |
-| `output.result.messages` | `ChatMessage[]` | 엔진 | 직전 대기의 누적 대화(system 제외) 끝에 사용자 메시지를 더한 값 |
+| `output.result.messages` | `ChatMessage[]` | 엔진 | 직전 대기의 누적 대화 끝에 사용자 메시지를 더한 값 |
 | `output.partial` | object | 엔진 | 직전 대기 값을 그대로 잇는다(새 LLM 결과가 아직 없음) |
 | `output.interaction.type` | `'message_received'` | 엔진 | 재개 계기 종류([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 4.5). 핸들러는 `waiting_for_input` 만 내고 `output.interaction.*` 와 `status: 'resumed'` 는 엔진이 넣는다 |
 | `output.interaction.data.content` | string | 엔진 | 사용자 메시지 |

@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD-INJECT"
 title: "대화 스레드 — 텍스트 변환과 AI 노드 주입"
 type: "convention"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX-THREAD"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-IX-THREAD"]
 area: "CLE-IX"
-content_hash: "8936b1083cad14c37a56cd3c8437a7795222fbc71be1e9c5fe03a31488dd085f"
+content_hash: "b5f660591c56b9a57d7f196d3b0512a2b85351e39193c9b2f523836e92157ca1"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "e003b8f6aaa6ee6d6f369d1b37472236281ff1c16728621b7c14adff166b0d54"
-etag: "sha256-c339c1a145c3132b26ffaf0b576933fd9d9e90d9c98e9d3006b13c0c7fce6969"
+mirror_sha256: "3a2424d14b2ca7ea78405a92b56f1931547c427d143d225c5407079326fa811f"
+etag: "sha256-0582b1042fd4cabc1313f15f0f843dc7aa74319fc621611ddc7906c1f643fb2d"
 ---
 ## 개요
 
@@ -57,9 +57,9 @@ messages 모드의 `[from <nodeLabel>] ` 접두와 system_text 모드의 스레�
 
 세 AI 노드(`ai_agent`·`text_classifier`·`information_extractor`)는 대화 맥락 설정 다섯 필드(`contextScope`·`contextScopeN`·`contextInjectionMode`·`includeToolTurns`·`excludeFromConversationThread`)를 함께 쓴다. 필드 정의와 기본값은 [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md) 이 정한다. 스키마 조각은 `shared/conversation-context-schema.ts`, 주입 로직은 `shared/conversation-context-injection.ts` 다.
 
-주입 위치는 LLM 호출 직전이다.
+주입 위치는 노드마다 다르다.
 
-- `ai_agent`: `processMultiTurnMessageInner` 의 매 턴 `llmService.chat` 직전(단일 턴은 첫 chat 직전)
+- `ai_agent`: 단일 턴은 첫 `llmService.chat` 직전, 멀티턴은 첫 진입(`executeMultiTurn`)의 초기 메시지를 만든 직후. 이후 턴에는 다시 주입하지 않는다
 - `text_classifier`: 분류 LLM 호출 직전
 - `information_extractor`: 단일 턴 LLM 호출 직전, 그리고 멀티턴 첫 진입(`executeMultiTurn`)의 초기 메시지를 만든 직후
 

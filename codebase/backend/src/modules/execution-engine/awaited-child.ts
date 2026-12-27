@@ -111,13 +111,10 @@ export function callerStopOfSignal(signal: AbortSignal): CallerStop {
     : CALLER_ENDED;
 }
 
-type CallerRow = Pick<Execution, 'status' | 'error'>;
+type CallerRow = Pick<Execution, 'status' | 'error' | 'finishedAt'>;
 
 /** 부른 실행의 행을 보고 끝났으면 {@link CallerStop} 을 돌려준다. 행이 없으면 끝난 것으로 본다. */
-function callerStopOfRow(
-  row: CallerRow | null,
-  failedFromStart: boolean,
-): CallerStop | undefined {
+function callerStopOfRow(row: CallerRow | null): CallerStop | undefined {
   if (!row) return CALLER_ENDED;
   switch (row.status) {
     case ExecutionStatus.CANCELLED:
@@ -125,7 +122,8 @@ function callerStopOfRow(
     case ExecutionStatus.COMPLETED:
       return CALLER_ENDED;
     case ExecutionStatus.FAILED:
-      return failedFromStart ? undefined : CALLER_ENDED;
+      // 끝난 시각이 비어 있으면 마지막 턴 재시도가 도는 중이다.
+      return row.finishedAt ? CALLER_ENDED : undefined;
     default:
       return undefined;
   }
@@ -145,8 +143,8 @@ export interface CallerWatch {
  * - 부른 실행은 시작할 때 한 번 읽고 그 뒤 {@link CALLER_POLL_INTERVAL_MS} 마다 읽는다. 사용자 중지는 신호를 만들지
  *   않고 재개 턴에는 엔진 신호가 없어 행을 읽어야만 안다.
  * - 조회가 실패하면 끝난 것으로 보지 않고 다음 차례에 다시 읽는다. 시한은 신호로 오므로 조회와 상관없이 지켜진다.
- * - 처음 읽었을 때 이미 `failed` 면 `failed` 를 끝난 것으로 보지 않는다. 마지막 턴 재시도(`execution.retry_last_turn`)는
- *   실행이 `failed` 인 채로 턴을 돌린다.
+ * - `failed` 는 끝난 시각(`finished_at`)이 있을 때만 끝난 것으로 본다. 마지막 턴 재시도(`execution.retry_last_turn`)는
+ *   끝난 시각을 비우고 실행이 `failed` 인 채로 턴을 돌린다.
  */
 export function watchCaller(options: {
   signal?: AbortSignal;
@@ -156,7 +154,6 @@ export function watchCaller(options: {
   const { signal, readCaller, onReadError } = options;
   let disposed = false;
   let timer: NodeJS.Timeout | undefined;
-  let failedFromStart: boolean | undefined;
   let onAbort: (() => void) | undefined;
 
   const stopped = new Promise<CallerStop>((resolve) => {
@@ -169,9 +166,7 @@ export function watchCaller(options: {
 
     const readOnce = async (): Promise<void> => {
       try {
-        const row = await readCaller();
-        failedFromStart ??= row?.status === ExecutionStatus.FAILED;
-        const stop = callerStopOfRow(row, failedFromStart);
+        const stop = callerStopOfRow(await readCaller());
         if (stop) {
           resolve(stop);
           return;

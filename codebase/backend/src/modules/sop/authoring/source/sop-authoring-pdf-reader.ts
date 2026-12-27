@@ -126,12 +126,19 @@ export class SopAuthoringPdfReader implements OnModuleDestroy {
     let deadline: NodeJS.Timeout | undefined;
     try {
       return await new Promise((resolve) => {
-        const lost = (what: string) => {
-          this.logger.warn(`authoring PDF worker stopped: ${what}`);
-          resolve({ ok: false, reason: 'corrupt' });
+        // 워커가 끝날 때 밀린 답 · 에러와 `exit` 이 한 번에 온다. 먼저 온 것만 결과로 본다.
+        let settled = false;
+        const settle = (reply: SopAuthoringPdfReply | 'timeout') => {
+          settled = true;
+          resolve(reply);
         };
-        deadline = setTimeout(() => resolve('timeout'), this.timeLimitMs);
-        worker.on('message', resolve);
+        const lost = (what: string) => {
+          if (settled) return;
+          this.logger.warn(`authoring PDF worker stopped: ${what}`);
+          settle({ ok: false, reason: 'corrupt' });
+        };
+        deadline = setTimeout(() => settle('timeout'), this.timeLimitMs);
+        worker.on('message', settle);
         worker.on('messageerror', () => lost('unreadable reply'));
         worker.on('error', (err: unknown) => lost(authoringErrorKind(err)));
         worker.on('exit', (code) => lost(`exit code ${code}`));

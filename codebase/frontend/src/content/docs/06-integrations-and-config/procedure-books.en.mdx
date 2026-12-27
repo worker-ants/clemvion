@@ -287,7 +287,7 @@ Member information is not passed on by itself. If the workflow needs the custome
 - On a contract that changes state, if the workflow fails or the timeout passes after it started, the outcome is recorded as unknown and it is not called again.
 - When the timeout passes or the conversation's run ends, the called workflow's run is cancelled too. External requests already sent are not undone.
 
-"Not called again" means the workflow is not started again. Node retries inside the workflow and duplicate request checks are up to whoever builds it.
+"Not called again" means the workflow is not started again. Node retries inside the workflow and duplicate request checks are up to whoever builds it. Cafe24 and MakeShop nodes inside it automatically resend a request up to 2 times after a rate limit (429) response, even if the request changes data. You can't turn this off.
 
 ##### Things to know
 

@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-SINGLE"
 title: "AI 에이전트 노드 출력 — 단일 턴"
 type: "design"
-version: 3
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "5405e98f948e8d7480048d35c6cb0d08deb252f4450c3ad7462fc04a2f13a70e"
+content_hash: "d7564012bf76cb6bf97b7f299762bfe48c5565f94e725a6c680c8f95a37e1a1c"
 read_as: "approved_fallback"
-task: "CLE-T-ZEB8Y6"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "1ec5fb2c30b0a7b58d95f428170836495c013680087305506fdc25e32a1b0843"
-etag: "sha256-05c143e8f92e3926775524f00a7248c0bfbf46db80ff2b5c112320a890fb7f69"
+mirror_sha256: "e4e5f2b38a873a3bf58a9f0109efe2d3e623931d81b36fcd72229f620aeda637"
+etag: "sha256-4a07c379e188f4e88917e0f181d84f3673eead627cd2d18e6a1f38e6eca47d88"
 ---
 ## 개요
 
@@ -88,7 +88,7 @@ etag: "sha256-05c143e8f92e3926775524f00a7248c0bfbf46db80ff2b5c112320a890fb7f69"
 
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
-| `config.*` | 사용자 입력 원본 | 설정 에코(Principle 7) | `mode`·`model`·`systemPrompt`·`userPrompt`·`responseFormat`·`conditions?`·`knowledgeBases?` 등. 표현식 `{{ }}` 보존 |
+| `config.*` | 사용자 입력 원본 | 설정 에코(Principle 7) | `mode`·`model`·`systemPrompt`·`userPrompt`·`responseFormat`·`conditions?`. 표현식 `{{ }}` 보존. `knowledgeBases` 등 이 출력에 없는 필드는 [설정 에코 정책](CLE-NODE-AGENT-OUTPUT.md#설정-에코-정책)의 표에 있다 |
 | `output.result.response` | string \| object | 핸들러 반환 | LLM 최종 응답. `responseFormat=json` 이면 파싱한 객체(파싱 실패 시 원문 문자열) |
 | `output.result.endReason` | `"out"` | 핸들러 반환 | 단일 턴 정상 종료 사유 |
 | `output.result.turnCount` | number | 핸들러 반환 | 단일 턴은 늘 `1` |
@@ -163,7 +163,7 @@ etag: "sha256-05c143e8f92e3926775524f00a7248c0bfbf46db80ff2b5c112320a890fb7f69"
 | `output.result.response` | string | 핸들러 반환 | 조건 도구 호출 직전 마지막 assistant 메시지 |
 | `output.result.endReason` | `"condition"` | 핸들러 반환 | 조건 매칭으로 끝났음 |
 | `output.result.turnCount` | number | 핸들러 반환 | 단일 턴은 `1`. 멀티턴 조건 매칭은 누적 턴 수 |
-| `output.result.messages` | ChatMessage[] | 핸들러 반환 | system 을 뺀 user·assistant·tool 메시지 누적. 앞 노드에서 주입한 메시지에는 `source: 'injected'` 가 남는다([AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#46-messagessource-표시) §4.6). 지우면 화면을 복원할 때 앞 노드의 메시지가 중복된다 |
+| `output.result.messages` | ChatMessage[] | 핸들러 반환 | 메시지 누적(system·user·assistant·tool). 예시에서는 시스템 메시지를 생략했다. 시스템 메시지는 WS 이벤트에서만 뺀다. 앞 노드에서 주입한 메시지에는 `source: 'injected'` 가 남는다([AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#46-messagessource-표시) §4.6). 지우면 화면을 복원할 때 앞 노드의 메시지가 중복된다 |
 | `output.result.condition.id` | string | 핸들러 반환 | 매칭된 조건 ID(= `port`) |
 | `output.result.condition.label` | string | 핸들러 반환 | 매칭된 조건 라벨 |
 | `output.result.condition.reason` | string | 핸들러 반환(`extractConditionReason`) | LLM 이 조건 도구 `reason` 인자로 보낸 이유. 500자로 자른다 |

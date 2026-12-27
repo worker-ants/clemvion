@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-DATA"
 title: "절차집 — 저장 구조"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "1475033db30c0e0de15564e98f0e1291edac9ba16c82a0ead5bff70fcff921e3"
+content_hash: "bc03a44e7902e47142d01ef80366450f816fd8fd84a2341477606604780d62fb"
 read_as: "approved_fallback"
-task: "CLE-T-KTPH58"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "f95ff935a83bd7231bbd8f42c0ed047353037390118d6ae847984becc5536681"
-etag: "sha256-126bcd7200be04ccb8f52d9269e1bda06597614c78d2fbc369b5df3b35ff59c5"
+mirror_sha256: "b58b0b8f0e1c4b1fe9dd140be6c9731025fda2b8058edc87e844e2eafc63f5de"
+etag: "sha256-d50b91ee4543405d8bfdb1c72ea92923435679713cea4d5725c5d4fa72cd723f"
 ---
 ## 개요
 
@@ -76,7 +76,7 @@ etag: "sha256-126bcd7200be04ccb8f52d9269e1bda06597614c78d2fbc369b5df3b35ff59c5"
 - 세 대상 모두 문서 쪽 입력 유형(`document`)으로 부른다([LLM 인터페이스](../CLE-AI/CLE-AI-LLM-IFACE.md)).
 - 안내 문서의 임베딩할 글은 3,000자(코드 포인트) 이하다. 넘는 문서는 승인 검증이 오류로 막는다([승인 검증](CLE-SOP-BOOK-CHECK.md)). 서버는 글을 자르거나 나누지 않는다.
 - 안내 문서는 검색 역할(`acl.roles`)과 상관없이 모두 계산한다. 역할로 거르는 일은 검색할 때 한다([안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)).
-- 실행 중에는 고객 발화와 검색어를 버전에 적힌 임베딩 설정으로만 임베딩한다. 그 설정이 지워졌거나 모델이 `embedding_model` 과 다를 때의 동작은 [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)과 [안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)이 정한다.
+- 실행 중에는 고객 발화와 절차집 안의 안내 문서를 찾는 검색어를 버전에 적힌 임베딩 설정으로만 임베딩한다. 지식 저장소에서 찾는 검색어는 [그 저장소의 임베딩 설정](CLE-SOP-TOOL-SERVICE-KB.md#개요)을 쓴다. 그 설정이 지워졌거나 모델이 `embedding_model` 과 다를 때의 동작은 [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)과 [안내 문서 검색](CLE-SOP-TOOL-SERVICE.md#안내-문서-검색)이 정한다.
 - 지금 기본 설정과는 [승인](CLE-SOP-BOOK.md#승인) 2단계의 같은 버전 판정과 「다시 승인 필요」 표시([화면과 API](CLE-SOP-BOOK-UI.md#승인-대화상자))만 설정 ID · 모델 ID 로 견준다.
 
 ## 남은 결정
@@ -105,12 +105,12 @@ etag: "sha256-126bcd7200be04ccb8f52d9269e1bda06597614c78d2fbc369b5df3b35ff59c5"
 
 진입 절차 임베딩도 같은 설정으로 함께 계산한다. 사람 확인 전이다(「남은 결정」).
 
-- SOP 골든셋 재생은 같은 승인 버전이면 같은 후보와 같은 검색 결과를 내야 한다. 벡터가 버전에 있으면 재생이 문서 쪽 임베딩을 다시 부르지 않는다.
+- SOP 골든셋 재생은 같은 승인 버전이면 같은 후보와 같은 검색 결과를 내야 한다. 검색 결과는 절차집 안의 안내 문서에서 찾은 것만 해당한다. 벡터가 버전에 있으면 재생이 문서 쪽 임베딩을 다시 부르지 않는다.
 - 승인한 것만 실행한다. 턴 처리나 도구 실행기가 문서 쪽 임베딩을 그때그때 계산하면 임베딩 모델이 바뀔 때 승인 없이 분류와 검색이 달라진다.
 - 모든 대상을 한 설정으로 계산하면 다시 승인할지를 설정 ID · 모델 한 쌍으로 판정한다.
 - 턴은 고객 발화와 검색어만 임베딩한다. 개념 · 절차 · 문서 수만큼 임베딩을 부르지 않는다.
 - 진입 절차의 임베딩할 글은 agent-demo 의 절차 선택과 같은 `label` 과 `semanticCondition` 이다.
-- 발화와 검색어를 버전과 다른 설정으로 임베딩하면 다른 모델의 벡터와 견주게 되어 후보와 검색 결과가 틀린다.
+- 발화와 절차집 안의 안내 문서 검색어를 버전과 다른 설정으로 임베딩하면 다른 모델의 벡터와 견주게 되어 후보와 검색 결과가 틀린다.
 - 설정이 없을 때의 404 `MODEL_CONFIG_NOT_FOUND` 는 워크스페이스 기본 임베딩 설정을 찾는 다른 경로와 같은 코드다([에러 코드 카탈로그](../CLE-API/CLE-API-ERRCODES-SYSVAL.md#64-유효성-검증)). 호출 실패는 외부 제공자의 실패라 502 다([응답 규약](../CLE-API/CLE-API-CONV-RESP.md)).
 - 기각: 턴 처리가 처음 쓸 때 계산해 캐시하는 안. 위 첫째 · 둘째 이유로 받지 않는다.
 - 기각: 안내 문서 임베딩만 도구 실행기가 처음 검색할 때 (버전 ID, 임베딩 모델) 단위로 만들어 다시 쓰는 안. 도구 실행기 초안이 처음 적은 방식이다. 첫 검색 때 문서 수만큼 임베딩을 부르는 동안 고객이 기다리고 그 호출이 실패하면 승인한 버전이 검색하지 못한다.
@@ -129,3 +129,4 @@ etag: "sha256-126bcd7200be04ccb8f52d9269e1bda06597614c78d2fbc369b5df3b35ff59c5"
 - 본문이 2,000자를 넘을 때 내는 `guide-long` 경고는 검색 품질을 위한 것이다. 이 한도와 따로 둔다.
 - 기각: 긴 문서를 조각으로 나눠 조각마다 임베딩하는 안. 검색 결과가 문서가 아니라 조각이 되어 문서 하나를 검색 한 단위로 쓰는 agent-demo 방식과 갈린다. 긴 문서를 청크로 나눠 찾으려면 [지식 저장소](CLE-SOP-TOOL-SERVICE-KB.md)를 쓴다.
 - 기각: 모델 한도까지 잘라 임베딩하는 안. 위 첫째 이유로 받지 않는다.
+

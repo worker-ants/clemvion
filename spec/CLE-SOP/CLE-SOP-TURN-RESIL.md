@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-RESIL"
 title: "SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "2cb5995152c16d5b695d0c19fa3ee3ffcad1e6068ad2297992d4f80ace17331a"
+content_hash: "8281031d48d944d9a0510618e95dd9b02e8a171f45c6dfeeeef1859e86cee04f"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "70d65718bf88c0a0b3e9c08d897b9212db82b66e0b094055d8632b60ec4eadc3"
-etag: "sha256-3dc39e874183c153a3220614b051b31a5073577e3bcfeff7d08c9be283f4b44a"
+mirror_sha256: "30e0b2c0973cb9b83f90f60eb5fec18f6599dbb46e72514d57fe04c6f37d0cd8"
+etag: "sha256-d21e24e77201e612a6236c177af95d41cacc8769254fc0bf4aaa2f55590e2081"
 ---
 ## 개요
 
@@ -63,7 +63,7 @@ runner 한도를 정하는 `SOP_*` 여덟 개에 적용한다. LLM 호출 시한
 
 - 행동하기 전에 센다. 한도가 N 이면 N 번까지 하고 N+1 번째를 하기 전에 멈춘다.
 - LLM 호출 수는 `LlmPort` 호출 하나를 한 번으로 센다. 어댑터 안의 재시도는 세지 않는다.
-- 임베딩 호출은 세지 않는다.
+- 임베딩 호출과 [지식 저장소의 LLM 그레이딩](CLE-SOP-TOOL-SERVICE-KB.md#기록과-사용량) 호출은 세지 않는다.
 - 한도에 실제로 닿아 멈췄을 때만 `limit` 으로 넘긴다. 마지막 허용 행동으로 일이 끝났으면 넘기지 않는다.
 - 턴당 한도는 턴마다 0 에서 다시 센다. 재진입 수는 요청 건이 끝날 때까지 센다. 되묻기 수는 한 절차 안에서 세고 절차를 옮기면 지운다([되묻기 한도](CLE-SOP-TURN-VALID.md#되묻기-한도)). 세션 LLM 호출 수와 턴 수는 노드가 끝날 때까지 센다. 최대 턴 수에는 고객 턴만 센다. 결정 턴에도 턴 번호를 매기고 LLM 호출은 센다.
 - 최대 턴 수 0 은 제한 없음이다.

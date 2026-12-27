@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-POLICY"
 title: "재실행 — 정책"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "72eac5b87a08e11b533657915cd497080544c553437dd4614bf8696236ab9259"
-read_as: "approved"
-task: null
+content_hash: "3614bf9646f90bc2c2042439e7a290b7024a6d71d4b56141bdb60581ef9da548"
+read_as: "approved_fallback"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "6db31d82f0f8fbb560fbcbb36bd3808913c659128da979089c7f525413adf914"
-etag: "sha256-dbc8f4039549b4b79b5c13628e1e33aa410a1b727db78e8bb0ca4f9606bb3719"
+mirror_sha256: "edb582886baa8fd8c7d4ab311ab5cca655fe5273a892640ca205d1402fde813a"
+etag: "sha256-e26dc945698b83851199b1aec43b1124d8984dd2249469b650b1a776736522ca"
 ---
 ## 개요
 
@@ -56,6 +56,7 @@ v1 은 워크플로우 전체만 재실행한다. 실패한 노드부터 이어 
 - AI 에이전트 멀티턴과 SOP 에이전트는 첫 턴부터 다시 시작하고 사용자가 새 메시지를 입력한다.
 - Form·버튼은 새로 입력을 기다린다.
 - 원본 세션의 사용자 응답을 자동으로 다시 쓰지 않는다.
+- 원본에서 이어받은 고객 메시지(`carriedMessage`)도 새 실행에 옮기지 않는다. [고객 메시지 이어받기](../CLE-NODE-AI/CLE-NODE-AGENT-CARRY.md#첫-진입)를 켠 노드는 새 실행에서 앞 노드가 받은 메시지만 이어받는다.
 
 멀티턴 입력 재사용(D2)은 별도 계획으로 나눴다.
 
@@ -217,3 +218,4 @@ dry-run 은 2026-11-19 부터 읽기로 판정한 호출을 실제로 실행한�
 
 - 남기되 원본 서명 시각으로 만료를 다시 확인한다: 웹채팅으로 시작하지 않은 실행(입력 매핑으로 `identity` 가 들어간 자식 실행 등)을 어떻게 다룰지 따로 정해야 한다. 실행 입력에 남은 원래 서명 시각도 믿어야 한다. 만료 전의 재실행은 여전히 다른 사람이 고객 권한을 쓰게 한다.
 - 지금처럼 복사하고 문서에 적는다: 오래된 고객 principal 로 소유자 도구를 다시 부르는 위험이 그대로 남는다.
+

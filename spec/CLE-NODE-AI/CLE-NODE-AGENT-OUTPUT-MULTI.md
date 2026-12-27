@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-MULTI"
 title: "AI 에이전트 노드 출력 — 멀티턴"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "0364869712742c8fa673ec6174c3c3322c6b8755669536e100e930d38f838d17"
+content_hash: "2843d47a98da7b908e4dea4c6c1305629017c65f46f4a1c12c50ee52188c9916"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "3822c6f0ebea75954252e9b4d0ab4124c3c0d234c2ac69ae239f6949b308c29b"
-etag: "sha256-5b834ec42d3e6a981ee5a4a2be86bbe3092e2804719f826ce2e980c0fa7d4b3c"
+mirror_sha256: "9480a04be9935c0e4ad7a9c9febbfd83435d4a202d88179b5da9bd99280dfebf"
+etag: "sha256-bc3650c5b9ab02493e62b5930a50c90ce857c1389c625608630b4ab3f780d5ed"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-5b834ec42d3e6a981ee5a4a2be86bbe3092e2804719f826ce2e980c0fa7d4b3c"
 
 ## 멀티턴 입력 대기 (`status: "waiting_for_input"`)
 
-첫 진입 직후, 그리고 매 턴이 종료 조건 없이 끝난 뒤에 낸다. `output` 은 런타임 누적 대화 상태만 싣고 리터럴 설정은 에코하지 않는다(Principle 1.1).
+첫 진입 직후, 그리고 매 턴이 종료 조건 없이 끝난 뒤에 낸다. 고객 메시지를 이어받은 노드는 첫 진입 직후에 내지 않고 첫 턴부터 돌린다. `output` 은 런타임 누적 대화 상태만 싣고 리터럴 설정은 에코하지 않는다(Principle 1.1).
 
 ```json
 {
@@ -86,17 +86,18 @@ etag: "sha256-5b834ec42d3e6a981ee5a4a2be86bbe3092e2804719f826ce2e980c0fa7d4b3c"
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
 | `config.*` | 원본 에코 | Principle 7 | 첫 턴은 `context.rawConfig`, 후속 턴은 `state.rawConfig`. 고정 범위는 한 턴 |
-| `output.result.messages` | ChatMessage[] | 런타임 누적 | 첫 턴은 빈 배열(LLM 호출 전). 후속 턴부터 system 을 뺀 user·assistant·tool 누적. 앞 노드에서 주입한 메시지에는 `source: 'injected'` 가 남는다([AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#46-messagessource-표시) §4.6). 지우면 화면을 복원할 때 앞 노드의 메시지가 중복된다 |
+| `config.carryOverMessage?` | boolean | Principle 7 | [고객 메시지 이어받기](CLE-NODE-AGENT-CARRY.md#켜고-끄기). 설정하지 않으면 꺼진 것과 같다 |
+| `output.result.messages` | ChatMessage[] | 런타임 누적 | 첫 진입에는 시스템 메시지와 앞 노드에서 주입한 메시지만 있다. 턴마다 user·assistant·tool 이 쌓인다. 시스템 메시지는 재개 · 종결 출력에도 남고(예시에서는 생략) WS 이벤트에서만 뺀다. 앞 노드에서 주입한 메시지에는 `source: 'injected'` 가 남는다([AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#46-messagessource-표시) §4.6). 지우면 화면을 복원할 때 앞 노드의 메시지가 중복된다 |
 | `output.result.message` | string | 핸들러 반환 | 현재 턴 assistant 응답. 첫 진입 때는 `""` |
-| `output.result.turnCount` | number | 핸들러 반환 | 누적 턴 수(첫 진입 때 `0`). 진행률 분모 `maxTurns` 는 `config.maxTurns` 에서 읽고 출력에는 싣지 않는다(Principle 1.1) |
+| `output.result.turnCount` | number | 핸들러 반환 | 누적 턴 수(첫 진입 때 `0`). 진행률 분모는 `config.maxTurns` 다 |
 | `output.interaction` | object? | 핸들러 반환 | `render_form` 이 불려 폼 제출을 기다릴 때만 있다. 형태는 `{ type: 'ai_form_render', data: { toolCallId, formConfig }, receivedAt }` 이다. `data` 는 `_resumeState.pendingFormToolCall` 과 같은 값이고 `receivedAt` 은 핸들러가 이 출력을 만든 시각이다. 화면이 그릴 폼 요청이고 사용자 입력 기록이 아니다([노드 출력 규약 — 포트 · 흐름 상태 · 에러 「4.4 재개 출력의 출력 값」](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#44-재개-출력의-출력-값)의 예외). 저장된 대기 출력에도 남는다. 대기 이벤트를 받지 못한 화면은 이 필드로 폼을 복원한다([실행 화면 복원 규약](../CLE-EXEC/CLE-EXEC-HYDRATION.md)). `_resumeCheckpoint` 에도 같은 값이 있지만 재개용 내부 필드라 화면은 읽지 않는다 |
 | `meta.interactionType` | `"ai_conversation"` \| `"ai_form_render"` | 핸들러 반환 | `render_form` 폼 제출을 기다리면 `ai_form_render` 다. 엔진은 첫 대기에서만 이 값을 그대로 저장하고 다음 턴부터는 `ai_conversation` 으로 저장한다. 실행 결과 화면의 대화 미리보기 탭 식별자. 노드 판별자(Principle 1.1.4)가 아니라 대기 표면 라벨이다. 탭 렌더 규칙은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 가 정하며 1차 소스는 내보낸 messages 가 아니라 대화 스레드 스냅샷이다 |
 | `meta.durationMs`·토큰·`turnDebug` | | 단일 턴과 같은 위치 | 진행 중 누적치를 실어 참조·LLM 사용량 탭이 동작한다. `turnDebug[].ragSources` 는 대화 미리보기의 보조 관찰성 레인(🔎 `rag` 행, 📚 칩)도 쓴다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md), [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md)). `rag` 행은 이 턴의 `kb_*` 도구 호출이 가져온 청크를 턴 단위로 모은 표시다([RAG 검색](../CLE-KB/CLE-KB-SEARCH.md)). `llmCalls` 는 디버그 탭 전용이다 |
 | `status` | `"waiting_for_input"` | 핸들러 반환 | 엔진이 실행을 멈춘다 |
-| `_resumeState` | object(최상위) | 핸들러 반환 | 다음 턴 처리용 내부 상태. 표현식 resolver 에 노출하지 않는다(Principle 4.2). DB 저장 때 지운다. 매 턴 재개를 위해 엔진이 자격 증명을 뺀 부분집합을 `_resumeCheckpoint` 로 `outputData` 에 영속한다 |
+| `_resumeState` | object(최상위) | 핸들러 반환 | 다음 턴 처리용 내부 상태. 표현식 resolver 에 노출하지 않는다(Principle 4.2). 저장과 재개는 아래 수명 주기 표를 따른다 |
 | `_resumeState.ragSources` | Array | `RagAccumulator`(상한) | 최근 `MAX_RESUME_RAG_SOURCES = 200` 건만 둔다. 긴 대화에서 `outputData` JSONB 비대화를 막는다. 잘린 청크는 이후 중복 제거에서 빠진다(의도한 절충) |
 | `_resumeState.turnDebugHistory` | Array | 핸들러 반환 | 최근 `MAX_TURN_DEBUG_HISTORY = 50` 턴만 둔다 |
-| `_resumeState.pendingFormToolCall` | object? | 핸들러 반환 | `render_form` 이 불려 폼 제출을 기다릴 때만 있다. 형태는 `{ toolCallId: string, formConfig: object }`. 다음 `execution.submit_form` 을 `toolCallId` 로 대조해 맞으면 tool_result 를 채워 LLM 을 다시 부르고 이 필드를 지운다. `interactionType: 'ai_form_render'` 진입과 이 필드 존재는 1:1 불변식이다. 엔진의 입력 대기 이벤트는 이 객체를 그대로 `conversationConfig.pendingFormToolCall` 로 싣는다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 내부 형태와 wire 형태가 같다 |
+| `_resumeState.pendingFormToolCall` | object? | 핸들러 반환 | `render_form` 이 불려 폼 제출을 기다릴 때만 있다. 형태는 `{ toolCallId: string, formConfig: object }`. 다음 `execution.submit_form` 을 `toolCallId` 로 대조해 맞으면 tool_result 를 채워 LLM 을 다시 부르고 이 필드를 지운다. `interactionType: 'ai_form_render'` 진입과 이 필드 존재는 1:1 불변식이다. 엔진의 입력 대기 이벤트는 이 객체를 그대로 `conversationConfig.pendingFormToolCall` 로 싣는다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)) |
 
 `_resumeState` 는 `output` 밖 최상위 필드라 자격 증명 누락과 누적 비대화 우려로 표현식 자동완성에도 노출하지 않는다.
 
@@ -114,7 +115,7 @@ etag: "sha256-5b834ec42d3e6a981ee5a4a2be86bbe3092e2804719f826ce2e980c0fa7d4b3c"
 
 ## 멀티턴 재개 (`status: "resumed"`, 일시)
 
-사용자 메시지나 `render_form` 폼 제출을 받으면 엔진이 다음 턴 LLM 호출 전에 한 번 낸다. 이 스냅샷은 일시적이다. 엔진은 곧바로 다음 턴을 처리해 `waiting_for_input` 이나 `ended` 로 수렴한다. `resumed` 시점에는 연결선 라우팅이 없다.
+사용자 메시지나 `render_form` 폼 제출을 받으면 엔진이 다음 턴 LLM 호출 전에 한 번 낸다. 엔진은 곧바로 다음 턴을 처리해 `waiting_for_input` 이나 `ended` 로 수렴한다. `resumed` 시점에는 연결선 라우팅이 없다.
 
 엔진은 이 스냅샷을 노드 출력 캐시에 싣고 그 노드 실행 행의 `outputData` 에도 저장한다. 저장본에서는 `_resumeState` 를 빼고 체크포인트 대상 노드면 `_resumeCheckpoint` 를 싣는다. 행 상태가 `running` 이나 `waiting_for_input` 일 때만 저장하므로 그사이 취소로 종결된 행의 출력은 덮지 않는다. 엔진은 저장을 마친 뒤 LLM 을 부른다. LLM 응답이 오면 대기나 종결 출력이 두 곳을 다시 덮는다. 그래서 재개 턴의 LLM 호출 동안 REST 로 읽은 실행 상세에만 보인다. 그동안 행 상태는 `running` 이고 출력 상태는 `resumed` 다. REST 대기 정규화와 프런트 대기 판정은 `meta.interactionType` 이 `ai_conversation` 인 이 조합도 대기로 본다([실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md)).
 
@@ -124,10 +125,10 @@ etag: "sha256-5b834ec42d3e6a981ee5a4a2be86bbe3092e2804719f826ce2e980c0fa7d4b3c"
 
 - 이 이벤트의 `nodeExecutionId` 는 그 시점에 `waiting_for_input` 이던 NodeExecution 행의 PK 다. 엔진의 `execution_id + node_id + status='waiting_for_input'` 단일 매칭과 같은 행이다.
 - `receivedAt` 은 같은 턴 재개 스냅샷의 `output.interaction.receivedAt` 과 같은 값이다. 엔진이 한 번 만들어 두 곳에 쓴다. 중복 제거·재조정은 이 값의 일치에 기대지 않는다.
-- 권위 출처는 여전히 턴 종료 `execution.ai_message.messages` 스냅샷이다. `user_message` 는 라이브 전용 비권위 진행 신호이며 영속 대상이 아니다. 재개 스냅샷 저장본의 `output.result.messages` 에도 이 발화가 들어가지만 그것은 노드 출력을 저장한 것이고 턴이 끝나면 대기나 종결 출력이 덮는다.
-- 이 이벤트는 엔진의 멀티턴 메시지 턴 공통 경로에서 나가므로 노드 타입과 무관하다. 정보 추출기 등 다른 `ai_conversation` 재개 노드에도 똑같이 적용된다.
+- 권위 출처는 여전히 턴 종료 `execution.ai_message.messages` 스냅샷이다. `user_message` 는 라이브 전용 비권위 진행 신호이며 영속 대상이 아니다. 재개 스냅샷 저장본의 `output.result.messages` 에도 이 발화가 들어가지만 턴이 끝나면 대기나 종결 출력이 덮는다.
+- 이 이벤트는 엔진의 멀티턴 메시지 턴 공통 경로에서 나가므로 정보 추출기 등 다른 `ai_conversation` 재개 노드에도 똑같이 적용된다.
 
-아래 예시는 노드 출력 캐시에 싣는 형태다. 노드 실행 행 저장본은 `_resumeState` 를 빼고 체크포인트 대상 노드면 `_resumeCheckpoint` 를 싣는다.
+아래 예시는 노드 출력 캐시에 싣는 형태다.
 
 ```json
 {
@@ -157,7 +158,7 @@ etag: "sha256-5b834ec42d3e6a981ee5a4a2be86bbe3092e2804719f826ce2e980c0fa7d4b3c"
 | `output.result` 의 다른 키 | | 직전 대기 값을 그대로 잇는다 |
 | `output.interaction.type` | `"message_received"` \| `"form_submitted"` | 사용자 입력 기록 종류(Principle 4.5). `render_form` 폼을 제출한 턴은 `form_submitted` 다 |
 | `output.interaction.data` | object | 채팅은 `{ content, role: "user" }`, 폼은 제출 값 `{ <field>: value }` 다 |
-| `output.interaction.receivedAt` | ISO8601 string | 엔진의 수신 시각. 같은 턴 `execution.user_message` 의 `receivedAt` 과 같다 |
+| `output.interaction.receivedAt` | ISO8601 string | 엔진의 수신 시각 |
 | `meta.*` | | 직전 대기의 `meta` 를 잇는다. 진행 중 누적 토큰과 `turnDebug` 가 남는다. `contextInjection` 은 빼고 `durationMs` 는 `0` 이다 |
 | `meta.interactionType` | `"ai_conversation"` | 늘 `ai_conversation` 이다. `render_form` 폼을 제출한 턴도 폼 입력을 더는 기다리지 않는다 |
 | `status` | `"resumed"` | 1회성 일시 표지 |
@@ -393,3 +394,4 @@ form · buttons 경로만 `resumed` 스냅샷을 내던 계약을 사람 결정�
 결정일: 2026-12-20
 
 핸들러는 전부터 폼 정보를 `output.interaction` 에 실었지만 이 문서의 입력 대기 표에는 없었다. 실행 화면을 새로 열면 대기 이벤트를 받지 못하므로 화면은 저장된 이 필드로 폼을 복원한다. 화면이 읽는 값이 되었으므로 계약으로 적었다. 이 값은 사용자 입력 기록이 아니라서 노드 출력 규약 Principle 4 의 예외다. 구현이 먼저 있어 이름과 자리를 그대로 두었다. `output.interaction` 이 있는지만 보고 재개된 출력이라고 판단하면 안 되고 `status` 나 `type` 을 봐야 한다. 저장 형태와 조회 응답의 마스킹은 바꾸지 않았다. 이 결정은 NERV Task `CLE-T-G4RZ2Y` 에서 내렸다.
+

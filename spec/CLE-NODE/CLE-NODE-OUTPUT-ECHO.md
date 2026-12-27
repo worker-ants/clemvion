@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-ECHO"
 title: "노드 출력 규약 — 설정 에코"
 type: "convention"
-version: 6
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "4d24e190f3e4d40d607a7de7b39f31463a314aa355cea84cb00d0db57f332fb6"
+content_hash: "5dde8f0cd1f7ff8cc486cad7825a58cbb31e17400e1ba42d00325459529edff5"
 read_as: "approved_fallback"
-task: "CLE-T-GC9EZS"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "30b2e4e9b2fcaba35604eb5052c6ad8d5e8856ab21003cc75fe05d82d03e5da7"
-etag: "sha256-dd33ab549e0c6609ecca5afab0dd967b1720c62c9f2452ebdcd61f60d58f6bd5"
+mirror_sha256: "45f06dd9e07388f058b4060796b168b9cb7341c36a3f04075e5dcc66e61cd5bf"
+etag: "sha256-8a7e2a482a1a9368373d05152514e9bb080903e62a2b8a4da6a08310cba5878d"
 ---
 ## 개요
 
@@ -126,6 +126,7 @@ async execute(input, config /* 평가된 설정 */, context /* { rawConfig, ... 
 ## 미결 사항
 
 - **정보 추출기의 설정 에코 키 이름(Principle 7)**: 이 규약은 비민감 스키마 필드를 모두 항상 싣는다고 정한다. [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md)는 `outputSchema` 를 `schema` 키로 싣고 이를 미뤄 둔 알려진 결함으로 적는다. 결정 필요: 이 이름을 예외로 인정할지, 노드를 규약에 맞출지. Loop `breakCondition` 은 2026-11-12 에 싣기로 정했고 구현됐다(결정 NERV Task `CLE-T-QV1NFT`, 구현 `CLE-T-CYCGST`, `loop.handler.ts`). ForEach `errorPolicy` 는 핸들러가 이미 싣고 [ForEach 노드](../CLE-NODE-LOGIC/CLE-NODE-FOREACH.md) 출력 표 정리는 NERV Task `CLE-T-W0377J` 가 맡는다.
+- **늘 싣지는 않는 AI 노드 필드([명시 나열](#명시-나열) 규칙 4)**: AI 에이전트 · 텍스트 분류기 · 정보 추출기는 `includeSystemContext` · `systemContextSections` 가 기본값과 같으면 에코에서 뺀다. AI 에이전트는 출력에 따라 빠지는 필드가 더 있다. 단일 턴 `out` · `error` 출력에는 `maxTurns` · `maxToolCalls` · `knowledgeBases` 가 없고 입력 대기 출력에는 `userPrompt` · `responseFormat` · `includeSystemContext` · `systemContextSections` 가 없다. 메모리 필드는 바꿔도 어느 출력에도 실리지 않는다([출력별 표](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md#설정-에코-정책)). 결정 필요: 규칙 4 대로 늘 실을지, 예외로 인정할지. 예외 목록을 두는 안은 2026-11-12 에 기각했다([Rationale](#설정-에코를-명시-나열로-만드는-이유)). 예외로 인정하려면 그 기각을 뒤집는 근거를 Rationale 에 새로 적는다. NERV Task `CLE-T-GTMPK5` 에서 정한다.
 
 ## Rationale
 

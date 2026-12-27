@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "7d8ea16a892840e7887f3b09f5e43d85a02547e9a3b429025ef9d6cb00517ac2"
+content_hash: "304dd25ba87a7cb5127bf5cd5b4d36c2b20bd3d61ae2f3a83b393c64f61665aa"
 read_as: "approved_fallback"
-task: "CLE-T-WP1S2A"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "5ffcace8f80c4d9b65f6d18e5f97903f4cc7e2a3bff84bd156c4c7ee74a2b9fe"
-etag: "sha256-faf5e752088df16558ab567dcdcde0420b455b956abac66ee3ff22d38f855217"
+mirror_sha256: "252e4e0a7e8425bc5e4a5e2b2804679472aa14abe845f7dd00f1c66fd17f7ac5"
+etag: "sha256-86061b0b75f413346fe7123238f7c8136134b8ffb427f962899ab769c3fcfae7"
 ---
 ## 개요
 
@@ -278,7 +278,7 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 
 결정일: 2026-12-03
 
-후보 추리기와 안내 문서 검색 모두 고객 메시지와 검색어를 승인 버전에 기록한 임베딩 설정으로 임베딩한다. 지금 워크스페이스 기본 임베딩 설정과 견주지 않는다.
+후보 추리기와 절차집 안의 안내 문서 검색 모두 고객 메시지와 검색어를 승인 버전에 기록한 임베딩 설정으로 임베딩한다. 지금 워크스페이스 기본 임베딩 설정과 견주지 않는다.
 
 - 유사도는 같은 모델로 만든 벡터끼리만 뜻이 있다. 버전의 벡터를 만든 설정으로 임베딩하면 기본 설정이 무엇이든 견줄 수 있다.
 - 기본 설정을 바꿨다고 승인한 버전이 후보를 추리지 못하면 설정 하나를 바꾼 일로 모든 절차집을 다시 승인해야 한다.
@@ -316,4 +316,5 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 - 본문이 19,966자로 한도(20,000자)에 닿아 「응답 작성」 절을 [응답 작성과 안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md)으로 옮겼다(NERV Task `CLE-T-S56K6B`). 옮긴 절의 결정 근거도 함께 옮기고 결정일은 그대로 두었다.
 - 다른 문서나 코드 주석이 가리키는 제목은 요약과 링크로 남겼다.
 - 기각: 중복 서술만 걷어내는 안. 걷어낼 중복이 적어 다음 개정에서 다시 한도에 닿는다.
+
 

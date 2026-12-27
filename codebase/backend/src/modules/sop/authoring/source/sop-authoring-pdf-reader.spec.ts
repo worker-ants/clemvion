@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { Worker } from 'node:worker_threads';
 import { HttpException, Logger } from '@nestjs/common';
 import { buildPdf } from '../../../knowledge-base/parsers/__test-utils__/build-pdf';
@@ -8,6 +9,8 @@ import { SopAuthoringPdfReader } from './sop-authoring-pdf-reader';
 /** 워커가 할 일을 바꿔 끼운다. `null` 이면 실제 워커를 띄운다. */
 class TestReader extends SopAuthoringPdfReader {
   script: string | null = null;
+  /** 워커 대신 쓸 것. `script` 보다 먼저 본다. */
+  fake: Worker | null = null;
   limitMs = 20_000;
   started = 0;
 
@@ -17,6 +20,7 @@ class TestReader extends SopAuthoringPdfReader {
 
   protected override createWorker(request: SopAuthoringPdfRequest): Worker {
     this.started += 1;
+    if (this.fake) return this.fake;
     return this.script === null
       ? super.createWorker(request)
       : new Worker(this.script, { eval: true, workerData: request });
@@ -149,6 +153,41 @@ describe('SopAuthoringPdfReader', () => {
       expect(JSON.stringify(warn.mock.calls)).not.toContain('환불');
     },
   );
+
+  /** 워커가 끝날 때 Node 는 밀린 답 · 에러와 `exit` 을 한 번에 알린다. */
+  const endingWith = (event: string, value: unknown) => {
+    const worker = Object.assign(new EventEmitter(), {
+      terminate: () => Promise.resolve(0),
+    });
+    setImmediate(() => {
+      worker.emit(event, value);
+      worker.emit('exit', 1);
+    });
+    return worker as unknown as Worker;
+  };
+
+  it('에러와 종료를 한 번에 받아도 로그를 한 번만 남긴다', async () => {
+    reader.fake = endingWith('error', new TypeError('환불은 7일 안에'));
+
+    expect(
+      await rejection(reader.read(Buffer.from([1]), MAX_CHARS)),
+    ).toMatchObject({ body: { details: { reason: 'corrupt' } } });
+
+    expect(warn.mock.calls).toEqual([
+      ['authoring PDF worker stopped: TypeError'],
+    ]);
+  });
+
+  it('답을 받은 뒤의 종료는 로그에 남기지 않는다', async () => {
+    const pages = [{ page: 1, text: '환불 규정' }];
+    reader.fake = endingWith('message', { ok: true, pages });
+
+    await expect(reader.read(Buffer.from([1]), MAX_CHARS)).resolves.toEqual(
+      pages,
+    );
+
+    expect(warn).not.toHaveBeenCalled();
+  });
 
   it('한 번에 하나만 읽고 온 순서대로 처리하며 네 건까지만 기다리게 한다', async () => {
     reader.script = REPLY;

@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-EXEC"
 title: "SOP 에이전트 노드 — 실행"
 type: "design"
-version: 23
+version: 24
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "850b363816683cddf76ea9360ed0ecdc1f6dc6c6b5433d22b291b229f377aec5"
+content_hash: "388be088df162558fd945db1bd0bb341475a66a8de20306623892c5f74041cc3"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "e9ed54832a6efbc80fc565b2790988c0aaed07590a247ec070684c78effb715b"
-etag: "sha256-6d0f8fe8e9789158970fbd1774ec11a7e110923e4bb542cd4287fc3840ea1e15"
+mirror_sha256: "09b38d7ac9ada7a2762694ad66ab9c02ebec4d2e32c5188c067aad43f1553415"
+etag: "sha256-067df949329844589b895439dd15bbc30218cd4471c68533d21d14ae1f423972"
 ---
 ## 개요
 
@@ -186,7 +186,7 @@ runner 포트(LLM · 도구 · 승인 버전 · 임베딩 · 추적 · 승인 �
 | 남는 곳 | 내용 |
 | --- | --- |
 | 처리 넘김 출력 | 도구 실패가 넘김 사유를 만들었으면 `output.result.handoff.detail` 에 `errorClass` 와 실행기 `code` 를 싣는다. `tool_failed` 가 대표이고 `rejected` 뒤의 `unavailable` 도 같다. `validation_failed` 는 값 획득 조회가 `not_found` · `invalid_input` 으로 실패해 [답할 수 없는 값](../CLE-SOP/CLE-SOP-TURN-VALID.md#답할-수-없는-값)이 남았을 때만 둘을 싣는다. 조회 결과가 비었거나, 물을 단계가 없거나, 되묻기 한도에 닿은 넘김에는 싣지 않는다 |
-| 추적 이벤트 `tool_call` | 호출마다 분류 · 코드 · 소유자 확인 · 외부 호출 기록. 「절차 추적」 탭이 보여 준다 |
+| 추적 이벤트 `tool_call` | 호출마다 분류 · 코드 · 소유자 확인 · 외부 호출 기록. 안내 문서 검색은 `knowledge` 에 남는다. 「절차 추적」 탭에 표시된다 |
 
 - 코드 목록과 분류는 [실행기 코드](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드)가 정본이다. 메시지는 코드마다 정한 고정 문장이고 외부 응답 원문은 싣지 않는다.
 - 코드는 [에러 코드 카탈로그 「6.27 SOP 도구 실행기」](../CLE-API/CLE-API-ERRCODES-SOP.md#627-sop-도구-실행기)에 있다.
@@ -324,3 +324,4 @@ SOP 재개 턴은 AI 노드의 멀티턴 재개와 같이 다룬다. 엔진이 �
 - 기각: 핸들러가 triggerData 에서 `identity` 를 읽는 안. 핸들러가 요청 원문 전체에 닿고 다른 노드도 같은 길을 쓰게 된다.
 - 2026-12-17: 추적용 `identity` 도 같은 길로 넘긴다([표현식 변수](../CLE-WF/CLE-WF-EXPR-VARS.md#sop-노드의-identity-도-엔진이-넘긴다)).
 - 2026-12-26: `out_of_scope` 포트의 연결 여부(`outOfScopePortConnected`)와 재귀 깊이(`recursionDepth`)도 엔진이 넘긴다. 고객 요청과 상관없는 값이라 위 원칙은 그대로다. 필드 분류는 [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md#필드-분류)에 있다.
+

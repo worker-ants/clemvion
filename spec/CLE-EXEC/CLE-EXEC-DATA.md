@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA"
 title: "실행 데이터와 흐름"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "1f831c3ee572e702828c3fc00636a738375106de3abe7a4c9e11e1e1a5a54627"
+content_hash: "9a903fca118019c878fc1e5c0d287f9afb66683f44718e659f3db8a5f1320238"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-J6SZC1"
 source_paths: ["spec/1-data-model.md", "spec/5-system/4-execution-engine.md", "spec/data-flow/3-execution.md"]
-mirror_sha256: "078436e9ea141f6e4d44dcaf72e41f446d5e6f0e90d53fb73e6df2fc1fe546c3"
-etag: "sha256-7bf5a572b5526d56e9ddae426d253804836be5a4611cac1a2534e5982172d0ff"
+mirror_sha256: "b9bb867afae48c8a24d9a866a2f802baf08a06bdbd6c0d39cab329b5b6fd5438"
+etag: "sha256-e47b50818627ebf1c9a8878a30c4d4f8734f576a9580109836754c64c335f385"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/3-execution.md`, `spec/1-data-model.md` (§2.13 Execution, §2.13.1 ExecutionNodeLog, §2.13.3 WorkflowTestDataset, §2.14 NodeExecution, Rationale "삭제 연쇄의 FK 인덱스 다섯", "Execution.execution_path → ExecutionNodeLog"), `spec/5-system/4-execution-engine.md` (§7.4 `execution_node_log` 모델) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -98,7 +98,7 @@ erDiagram
 | 트리거 | 진입 | 웹훅·스케줄·수동 트리거가 실행을 만든다. [트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md) |
 | LLM 사용량 | AI 노드 호출 때 | LLM 호출 뒤 `llm_usage_log` 적재. [LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md) |
 | 통합 | HTTP Request·Database Query·Send Email 노드 | 자격 증명 해석. [통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md) |
-| 지식 저장소 | AI 에이전트의 지식 저장소 도구(`kb_*`) 호출 | RAG 검색 진입. [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) |
+| 지식 저장소 | AI 에이전트의 지식 저장소 도구(`kb_*`) 호출, [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-SERVICE-KB.md)의 안내 문서 검색 | RAG 검색 진입. [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) |
 | 알림 | `execution_failed` / `background_failed` | [알림](../CLE-OBS/CLE-OBS-NOTIFY.md) |
 | WebSocket | 모든 상태 전이 발행 | 단일 발행 경로. [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) |
 

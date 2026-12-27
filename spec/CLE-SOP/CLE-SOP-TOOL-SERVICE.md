@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE"
 title: "SOP 도구 실행기 — 통합별 규칙 · 안내 문서 검색"
 type: "design"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL"]
 area: "CLE-SOP"
-content_hash: "b9f7313df6a807557d36169033d39133f498ae4ec22c7a6c893b1226369edcab"
+content_hash: "606ee7b4cee799332946a613ae714aba985e27aaaee0eb2bffeb9c54b12c68fd"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "3c3a1f482fd0c2921d7a907be53fc0188b43ed482de69f8e651148dc4a6eabde"
-etag: "sha256-9dec11115f50f6ef7cf82dc0672a7f67cc383c2cdadd1ab6a7ca93278a22f61f"
+mirror_sha256: "e21dd2d978aea2634d729c761c1a953a7d3f16a2af6514c83d7ac8023fe07729"
+etag: "sha256-807b272f467974801e0fc9155fecc02325e6204a2dd287190ed5166593b9d87d"
 ---
 ## 개요
 
@@ -325,6 +325,8 @@ Cafe24 클레임 생성 operation 은 주 호출 전에 주문 품목 상태를 
 ### 안내 문서 임베딩은 승인 때 계산해 버전에 둔다
 
 결정일: 2026-12-03
+
+이 결정은 절차집 안의 안내 문서에만 해당한다. 지식 저장소의 문서는 [승인 없이 바뀐다](CLE-SOP-TOOL-SERVICE-KB.md#승인-없이-바뀌는-내용을-받아들인다).
 
 - 개념 임베딩과 같은 방식이다. 승인 버전 하나에 분류와 검색이 쓰는 벡터가 함께 들어 있다.
 - SOP 골든셋 재생은 같은 승인 버전이면 같은 검색 결과를 내야 한다. 벡터가 버전에 있으면 재생이 문서 쪽 임베딩을 다시 부르지 않는다.

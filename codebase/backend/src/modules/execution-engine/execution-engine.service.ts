@@ -5075,7 +5075,7 @@ export class ExecutionEngineService
       readCaller: () =>
         this.executionRepository.findOne({
           where: { id: options.parentExecutionId },
-          select: { id: true, status: true, error: true },
+          select: { id: true, status: true, error: true, finishedAt: true },
         }),
       onReadError: (err) =>
         this.logger.warn(

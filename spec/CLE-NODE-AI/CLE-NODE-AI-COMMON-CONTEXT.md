@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON-CONTEXT"
 title: "AI 노드 공통 — 대화 맥락 · 메모리 · 시스템 컨텍스트"
 type: "convention"
-version: 5
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AI-COMMON"]
 area: "CLE-NODE-AI"
-content_hash: "2c97ef0b874bd28d4be4fc7d25c1728a7a392b735b73e75f92f556a7494ae8af"
+content_hash: "1459d171d17de0e4ad1e4b9937411dc24aebe6544d1881db8458e561d85e85a2"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "042e1ad6b43883024bec90f59a549f6c1d75b5851e78f93a1ca60b3ca1de8835"
-etag: "sha256-f600e71cf9890400871bf172cfd0f4601c7347ec92d578e27ec7d53ba343a9ae"
+mirror_sha256: "01784270a0cc435202a6da5438ed603866df7119af91cd364752a42d7c50cec7"
+etag: "sha256-bd599379ed27b8f9817a19f47db59b6ea695fbb193b10e3544914d0945c21f74"
 ---
 ## 개요
 
@@ -34,7 +34,7 @@ etag: "sha256-f600e71cf9890400871bf172cfd0f4601c7347ec92d578e27ec7d53ba343a9ae"
 
 - 기본값 `contextScope: 'none'` 이라 기존 워크플로우는 영향이 없다.
 - 세 노드가 5필드를 같은 인터페이스로 쓴다. 스키마는 공유 조각 `buildConversationContextSchemaFields()`(`shared/conversation-context-schema.ts`), 주입은 공유 유틸 `injectConversationContext()` 를 쓴다.
-- 주입 시점은 노드마다 다르다. AI 에이전트 멀티턴은 매 턴 다시 주입한다. 정보 추출기 멀티턴은 첫 진입 때 한 번 주입하고 이후 턴은 `_resumeState.messages` 로 운반한다. 텍스트 분류기는 분류 LLM 호출 직전에 주입한다.
+- 주입 시점은 노드마다 다르다. AI 에이전트와 정보 추출기의 멀티턴은 첫 진입 때 한 번 주입하고 이후 턴은 `_resumeState.messages` 로 운반한다. 텍스트 분류기는 분류 LLM 호출 직전에 주입한다.
 - AI 에이전트가 앞 노드에서 이어받은 고객 메시지는 주입에서 뺀다. 그 메시지는 첫 턴의 사용자 메시지로 들어간다([고객 메시지 이어받기](CLE-NODE-AGENT-CARRY.md#대화-맥락)).
 - 주입 위치·messages 매핑·길이 상한·영속화·로드맵은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 가 단일 기준이다.
 
@@ -160,7 +160,7 @@ UTC 워크스페이스의 접두 예시:
 
 ### 설정 에코
 
-두 필드(`includeSystemContext`·`systemContextSections`)는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 7 의 설정 에코 대상이다. 단 기본값과 같으면 뺀다. 사용자가 명시적으로 바꾼 경우에만 `config` 에 나온다. 각 노드의 출력 구조 표가 이를 따른다.
+두 필드(`includeSystemContext`·`systemContextSections`)는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 7 의 설정 에코 대상이다. 단 기본값과 같으면 뺀다. 사용자가 명시적으로 바꾼 경우에만 `config` 에 나온다. AI 에이전트의 입력 대기 · 재개 출력에는 바꿔도 나오지 않는다([출력별 표](CLE-NODE-AGENT-OUTPUT.md#설정-에코-정책)). 각 노드의 출력 구조 표가 이를 따른다.
 
 ## 구현 위치
 
