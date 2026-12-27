@@ -235,8 +235,6 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
       armStatusQueryBuilders();
 
       const context = newContext();
-      // rehydration 이 복원한 상태: 트리거는 대기 전에 끝났다.
-      context._executedNodes = new Set(['trig']);
       const savedExecution: Partial<Execution> = {
         id: executionId,
         workflowId: TOP_WF,
@@ -277,7 +275,6 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
         {
           executionId,
           context: newContext(),
-          executedNodes: new Set<string>(),
           recursionDepth: 1,
           invokerNodeId: 'wf-node',
         },
@@ -292,7 +289,6 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
         {
           executionId,
           context: newContext(),
-          executedNodes: new Set<string>(),
           recursionDepth: 1,
           invokerNodeId: 'wf-node',
         },
@@ -518,7 +514,6 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
     /** 같은 호출을 대기 없이 돌렸을 때 Workflow 노드 핸들러가 돌려주는 출력. */
     const liveCallOutput = async (callNode: Partial<Node>) => {
       const context = newContext();
-      context._executedNodes = new Set<string>();
       const output = await new WorkflowHandler(service).execute(
         {},
         callNode.config ?? {},
@@ -570,8 +565,6 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
       armStatusQueryBuilders();
 
       const context = newContext();
-      // rehydration 이 복원한 상태: 각 frame 의 트리거는 대기 전에 끝났다.
-      context._executedNodes = new Set(['trig', 'mid-trig']);
       const savedExecution: Partial<Execution> = {
         id: executionId,
         workflowId: TOP_WF,
@@ -1344,7 +1337,6 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
         {
           executionId,
           context,
-          executedNodes: new Set<string>(),
           recursionDepth: 1,
           invokerNodeId: 'wf-node',
           timeoutMs,
@@ -1556,6 +1548,54 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
       );
       expect(jest.getTimerCount()).toBe(0);
       expect(context.abortSignal).toBe(before);
+    });
+  });
+
+  describe('같은 서브 워크플로우를 대기 없이 두 번 부른다', () => {
+    // trig → pick ─a→ onA ─┐
+    //             └b→ onB ─┴→ merge
+    it('두 번째 호출의 합류 노드가 첫 번째 호출에서만 돈 노드의 출력을 받지 않는다', async () => {
+      armGraphs({
+        [SUB_WF]: inWorkflow(
+          SUB_WF,
+          [
+            trigger(),
+            graphNode('pick', 'pick'),
+            graphNode('onA', 'leaf'),
+            graphNode('onB', 'leaf'),
+            graphNode('merge', 'join'),
+          ],
+          [
+            graphEdge('trig', 'out', 'pick'),
+            graphEdge('pick', 'a', 'onA'),
+            graphEdge('pick', 'b', 'onB'),
+            graphEdge('onA', 'out', 'merge'),
+            graphEdge('onB', 'out', 'merge'),
+          ],
+        ),
+      });
+      const ports = ['a', 'b'];
+      register('pick', async () => mockOutput({}, { port: ports.shift() }));
+      register('leaf', async (_input, _config, context) =>
+        mockOutput({ from: context.nodeId }),
+      );
+      const joined: unknown[] = [];
+      register('join', async (input) => {
+        joined.push(input);
+        return mockOutput({});
+      });
+
+      const context = newContext();
+      const handler = new WorkflowHandler(service);
+      const config = { workflowId: SUB_WF, mode: 'sync' };
+      for (const nodeId of ['call-1', 'call-2']) {
+        context.nodeId = nodeId;
+        await handler.execute({}, config, context);
+      }
+
+      expect(JSON.stringify(joined[0])).toContain('onA');
+      expect(JSON.stringify(joined[1])).toContain('onB');
+      expect(JSON.stringify(joined[1])).not.toContain('onA');
     });
   });
 });

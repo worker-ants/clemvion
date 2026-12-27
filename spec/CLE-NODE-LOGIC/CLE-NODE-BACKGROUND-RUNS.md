@@ -2,19 +2,19 @@
 id: "CLE-NODE-BACKGROUND-RUNS"
 title: "Background 노드 — 본문 실행 모니터링"
 type: "design"
-version: 3
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-BACKGROUND"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC", "CLE-NODE-BACKGROUND"]
 area: "CLE-NODE-LOGIC"
-content_hash: "fb357c6d89203d659e71b7d793677ee7370578824520d08920f784de2cc1e7b6"
+content_hash: "13f76c1456489c9af81f6a6349beb8ac819489d5a92d24c4eb55c73d8ab25f0c"
 read_as: "approved_fallback"
-task: "CLE-T-PVGKXK"
+task: "CLE-T-KMNQWT"
 source_paths: []
-mirror_sha256: "1c850590b498949eb8937058553b33e9e25e3a14e61813812fff4cc814163f64"
-etag: "sha256-5c072e122274cae69d864b08f35e31cf9b973d7fa7e4d679d211ba36964780a9"
+mirror_sha256: "dec6fc1020be91af53e427cb69d3ef8596d0d70692e5c232ea91de13ed9d8da5"
+etag: "sha256-14b4067895260f064d4e7ef766e864e44a2567e5af69ddcb2efe670fda497b54"
 ---
 > 구현 상태: 부분 구현 (AI 어시스턴트 조회 도구는 미구현) · 상위 문서: [Background 노드](CLE-NODE-BACKGROUND.md)
 
@@ -64,7 +64,7 @@ URL 은 중첩 구조(`executions/:id/background-runs/:id`)를 쓴다. 이유는
 | `backgroundRunId` | string (UUID v4) | 요청 값 |
 | `executionId` | string (UUID) | 메인 실행 ID |
 | `parentNodeExecutionId` | string (UUID) | Background 노드 자신의 `NodeExecution.id`. 본문 노드들이 이 ID 를 `parentNodeExecutionId` 로 받는다 |
-| `status` | `'pending' \| 'running' \| 'completed' \| 'failed'` | 본문 집계 상태. `pending` 은 본문 노드가 아직 실행 전, `running` 은 일부 본문 노드가 진행 중이거나 기다리는 중, `completed` 는 모든 본문 노드가 completed / skipped, `failed` 는 하나 이상 failed (메인 상태와 무관). `cancelled` 상태는 내지 않는다. 원문은 메인 실행 취소가 본문 실행으로 전파되는 흐름이 없기 때문이라고 적지만 현재 구현은 다르다([미결 사항](#미결-사항)) |
+| `status` | `'pending' \| 'running' \| 'completed' \| 'failed'` | 본문 집계 상태. `pending` 은 본문 노드가 아직 실행 전, `running` 은 일부 본문 노드가 진행 중이거나 기다리는 중, `completed` 는 모든 본문 노드가 completed / skipped, `failed` 는 하나 이상 failed (메인 상태와 무관). 서버가 멈춰 끊긴 행은 [다시 돈 본문의 집계](#다시-돈-본문의-집계)를 따른다. `cancelled` 상태는 내지 않는다. 원문은 메인 실행 취소가 본문 실행으로 전파되는 흐름이 없기 때문이라고 적지만 현재 구현은 다르다([미결 사항](#미결-사항)) |
 | `startedAt` | ISO8601 | 본문 enqueue 시각(`meta.forkedAt` 과 같은 기준) |
 | `completedAt` | ISO8601 \| null | 본문 종료 시각. `status` 가 `running` / `pending` 이면 null |
 | `durationMs` | number \| null | `completedAt - startedAt` (서버 계산). 진행 중이면 null |
@@ -72,6 +72,15 @@ URL 은 중첩 구조(`executions/:id/background-runs/:id`)를 쓴다. 이유는
 | `nodeExecutions.nextCursor` | string \| null | 다음 페이지 cursor. `hasMore: false` 면 null |
 | `nodeExecutions.hasMore` | boolean | 다음 페이지가 있는지 |
 | `notifications` | Notification[] | 이 본문 실행과 관련된 알림. `type: background_failed` (`config.notifyOnFailure: true` 면 발행. 노드 실패와 `maxDurationMs` 시간 초과를 모두 포함). 관련 여부는 알림의 `background_run_id` 컬럼(본문 실행별 귀속 전용)으로 조회한다. 딥링크용 `resource_type` / `resource_id` (워크플로우)와 따로 둔다([알림](../CLE-OBS/CLE-OBS-NOTIFY.md)) |
+
+### 다시 돈 본문의 집계
+
+서버가 멈춰 본문 작업이 다시 배달되면 본문은 처음부터 새 행으로 다시 돈다([Background 본문의 행](../CLE-EXEC/CLE-EXEC-RECOVERY-RESTORE.md#background-본문의-행)). 끊긴 행은 `failed` + `SERVER_INTERRUPTED` 로 남는다.
+
+1. `status` 와 `completedAt` 은 `SERVER_INTERRUPTED` 로 실패한 행 가운데 그 행보다 늦게 시작한 본문 행이 있는 것을 세지 않는다. 그래서 다시 돈 본문이 성공하면 `completed` 다.
+2. 뒤에 시작한 본문 행이 없으면 그 행을 실패로 센다. 본문이 다시 돌지 않은 것이다.
+3. 다른 코드의 실패와 코드가 없는 실패는 뒤에 시작한 행이 있어도 실패로 센다.
+4. `nodeExecutions` 는 끊긴 행도 함께 돌려준다. 같은 노드가 두 번 나올 수 있다.
 
 ## 페이지네이션
 
@@ -149,6 +158,20 @@ AI 어시스턴트의 읽기 전용 실행 조회 도구(`ED-AI-35~38`)가 이 A
 
 조회 성능은 `NodeExecution.outputData` JSONB 의 `meta.backgroundRunId` 경로에 대한 부분 식 B-tree 인덱스(`output_data #>> '{meta,backgroundRunId}'`, `WHERE ... IS NOT NULL`)로 보강한다. Background 노드의 노드 실행 행만 색인해 크기를 줄인다(`migrations/V047__node_execution_background_run_id_index.sql`). 조회는 `executionId` 범위와 이 식 인덱스를 함께 쓴다.
 
+### 끊긴 행을 집계에서 뺀다
+
+결정일: 2026-12-27
+
+다시 배달된 본문은 끊긴 행을 `failed` 로 닫고 새 행으로 돈다. 닫은 행까지 세면 다시 돈 본문이 성공해도 상태가 `failed` 로 남는다.
+
+본문은 바로 아래 노드를 하나씩 실행한다. 그래서 끊긴 행보다 늦게 시작한 행이 있으면 본문이 다시 돈 것이다. 끝난 시각과는 비교하지 않는다. 시작 시각은 DB 시계로 적고 끝난 시각은 서버 시계로 적어서 두 시계가 어긋나면 판정이 틀린다.
+
+Loop · ForEach · Map 의 행은 예외다. 이 노드의 본문 행도 Background 행을 부모로 두고 컨테이너 행이 열린 동안 시작한다. 안전 종료는 본문을 도는 컨테이너 행을 닫지 않는다. 본문이 다시 배달될 때만 닫고 곧바로 새 행이 생긴다. 닫은 직후 새 행이 생기기 전에 서버가 또 멈추면 `completed` 로 보일 수 있다. 큐는 본문을 한 번만 다시 배달하고 그 사이가 아주 짧아 받아들인다. Parallel 분기의 행은 Parallel 행을 부모로 두어 집계에 들지 않는다.
+
+- **기각: 노드마다 가장 늦은 행만 센다**: 본문의 반복 구간에서 앞 바퀴의 실패가 사라진다.
+- **기각: 끊긴 행을 `cancelled` 로 닫는다**: 집계는 `cancelled` 를 세지 않아 상태가 `running` 으로 남는다. 노드 실행이 `cancelled` 가 되는 경로는 [실행 데이터 모델](../CLE-EXEC/CLE-EXEC-DATA-MODEL.md)이 둘로 정해 두었고 서버가 멈춘 경우는 거기에 없다.
+- **기각: 새 에러 코드를 둔다**: `SERVER_INTERRUPTED` 가 이미 서버가 멈춰 끊긴 노드라는 뜻이다.
+
 ### 페이지네이션을 처음부터 둔다
 
 `nodeExecutions` 에 처음부터 cursor 페이지네이션을 넣었다.
@@ -172,3 +195,5 @@ AI 어시스턴트의 읽기 전용 실행 조회 도구(`ED-AI-35~38`)가 이 A
 - Background 는 fire-and-forget 이지만 사용자에게는 "메인 실행의 비동기 자식" 이다. 어시스턴트가 "왜 background 가 실패했나" 에 답하려면 본문 노드 실행 기록을 읽어야 한다.
 - 읽기 전용 도구로만 노출한다. 어시스턴트가 Background 재실행이나 취소 같은 부수 효과를 일으킬 수 없다.
 - 깊이 1로 제한한다. Background 본문 안의 서브 워크플로우까지는 노출하지 않는다(토큰·권한 폭증 차단).
+
+

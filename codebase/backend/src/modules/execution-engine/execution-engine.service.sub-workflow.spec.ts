@@ -88,7 +88,6 @@ describe('ExecutionEngineService', () => {
         {
           executionId,
           context,
-          executedNodes: new Set<string>(),
           recursionDepth: 1,
           parentNodeExecutionId: 'workflow-node-row-1',
         },
@@ -151,7 +150,6 @@ describe('ExecutionEngineService', () => {
           {
             executionId,
             context,
-            executedNodes: new Set<string>(),
             recursionDepth: 1,
             parentNodeExecutionId: 'workflow-node-row-cancel',
           },
@@ -174,7 +172,6 @@ describe('ExecutionEngineService', () => {
         {
           executionId,
           context,
-          executedNodes: new Set<string>(),
           recursionDepth: 1,
           parentNodeExecutionId: 'inner-parent',
         },
@@ -202,7 +199,6 @@ describe('ExecutionEngineService', () => {
           {
             executionId,
             context,
-            executedNodes: new Set<string>(),
             recursionDepth: 1,
             parentNodeExecutionId: 'inner-parent',
           },
@@ -248,7 +244,6 @@ describe('ExecutionEngineService', () => {
         {
           executionId,
           context,
-          executedNodes: new Set<string>(),
           recursionDepth: 1,
           parentNodeExecutionId: 'inline-parent',
         },
@@ -288,7 +283,6 @@ describe('ExecutionEngineService', () => {
           {
             executionId,
             context,
-            executedNodes: new Set<string>(),
             recursionDepth: 1,
             parentNodeExecutionId: 'parent-x',
           },
@@ -315,7 +309,6 @@ describe('ExecutionEngineService', () => {
           {
             executionId,
             context,
-            executedNodes: new Set<string>(),
             recursionDepth: 1,
             parentNodeExecutionId: 'p',
           },
@@ -354,7 +347,6 @@ describe('ExecutionEngineService', () => {
           {
             executionId,
             context,
-            executedNodes: new Set<string>(),
             recursionDepth: 1,
             parentNodeExecutionId: 'p',
           },
@@ -380,7 +372,6 @@ describe('ExecutionEngineService', () => {
           {
             executionId,
             context,
-            executedNodes: new Set<string>(),
             recursionDepth: 1,
             parentNodeExecutionId: 'p',
           },
@@ -414,7 +405,6 @@ describe('ExecutionEngineService', () => {
           {
             executionId,
             context,
-            executedNodes: new Set<string>(),
             recursionDepth: 1,
             parentNodeExecutionId: 'parent-y',
           },
@@ -474,7 +464,6 @@ describe('ExecutionEngineService', () => {
         {
           executionId,
           context,
-          executedNodes: new Set<string>(),
           recursionDepth: 1,
           parentNodeExecutionId: 'parent-y',
           invokerNodeId: 'workflow-node-1',
@@ -521,7 +510,6 @@ describe('ExecutionEngineService', () => {
         {
           executionId,
           context,
-          executedNodes: new Set<string>(),
           recursionDepth: 1,
           parentNodeExecutionId: 'parent-y',
         },
@@ -1311,7 +1299,7 @@ describe('ExecutionEngineService', () => {
       inlineSpy.mockRestore();
     });
 
-    it('passes a fresh executedNodes Set so body execution does not collide with the main flow', async () => {
+    it('본문은 메인이 남긴 출력의 사본을 받고 메인에서 끝난 노드 목록은 받지 않는다', async () => {
       const inlineSpy = jest
         .spyOn(service, 'executeInline')
         .mockResolvedValue(undefined);
@@ -1332,14 +1320,8 @@ describe('ExecutionEngineService', () => {
       });
 
       const passed = inlineSpy.mock.calls[0][2];
-      // A new Set, not the main run's executedNodes — body must be free to
-      // re-execute nodes that the main flow already executed (e.g. when the
-      // user wires a body branch back through a node also reachable from main).
-      expect(passed.executedNodes).toBeInstanceOf(Set);
-      expect(passed.executedNodes.size).toBe(0);
-      // The snapshot of nodeOutputCache from the main flow IS available to
-      // the body via context, but it lives on the cloned context object —
-      // not on the executedNodes set.
+      // 목록을 받으면 본문과 메인이 함께 닿는 노드를 본문에서 건너뛴다.
+      expect(passed.context._restoredCalls).toBeUndefined();
       expect(passed.context.nodeOutputCache).toEqual({
         'node-1': { from: 'main' },
       });
@@ -1387,7 +1369,6 @@ describe('ExecutionEngineService', () => {
         {
           executionId,
           context,
-          executedNodes: new Set<string>(),
           recursionDepth: 1,
           parentNodeExecutionId: 'parent-exec',
           invokerNodeId: 'node-invoker-wf-1',
@@ -1422,7 +1403,6 @@ describe('ExecutionEngineService', () => {
         {
           executionId,
           context,
-          executedNodes: new Set<string>(),
           recursionDepth: 1,
           parentNodeExecutionId: 'parent-exec',
           invokerNodeId: 'node-invoker-wf-2',
@@ -1452,7 +1432,6 @@ describe('ExecutionEngineService', () => {
           {
             executionId,
             context,
-            executedNodes: new Set<string>(),
             recursionDepth: 1,
             parentNodeExecutionId: 'parent-exec',
             invokerNodeId: 'node-invoker-wf-3',
@@ -1481,7 +1460,6 @@ describe('ExecutionEngineService', () => {
         {
           executionId,
           context,
-          executedNodes: new Set<string>(),
           recursionDepth: 1,
           parentNodeExecutionId: 'parent-exec',
           // invokerNodeId 없음

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-ENGINE"
 title: "실행 엔진 개요와 그래프 순회"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "feb6dd52240453b86af8191eb977286b94c4c02a5543ab2488f533f1dc692d39"
+content_hash: "6332d5ebcdff206e26865d6ef019d2c04492a3f1cdb3a3dcc6ec0ff260d81fff"
 read_as: "approved_fallback"
-task: "CLE-T-THZB3M"
+task: "CLE-T-KMNQWT"
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "da13332008feb0aa0d273b5aa2de8c5438365c4d53f1c525a439a338a9c240f6"
-etag: "sha256-0161f24430810d403d8ee1485c7cb435569591cbbdb3823e3c1545242a7c6c5a"
+mirror_sha256: "78d293e37d95ba3bbef8698a436d066d73b78ad0d846881c82cdd3ccea7026ea"
+etag: "sha256-5a5aad5ddb8defe9a4459eca201713adc05798cd2294ac883303a04946ebeb95"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (Overview, §2, Rationale "C-1 god-class strangler-fig 분할"·"park 즉시 해제 + slow-path 일원화" 중 registry 항목과 `runNodeDispatchLoop` 반환 계약) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -82,7 +82,7 @@ flowchart LR
 | `InteractionEngineDriver` | Core + `stageDurableResumeSnapshot`, `markNodeCancelled` | Form·Button 서비스 |
 | `ReentryStateDriver` | `buildRetryReentryState` | AiTurn·Retry 공유 |
 | `AiTurnEngineDriver` | Interaction + Reentry + `buildResumeCheckpoint`, `isCheckpointEligibleNodeType`, `applyPortSelection`, 취소 가드 2종(`assertExecutionNotCancelled`, `tryLockActiveExecutionAndSaveNodeExec`) | `AiTurnOrchestrator` |
-| `RetryEngineDriver` | Core + Reentry + `rehydrateContext`, `loadAndBuildGraph`, `runNodeDispatchLoop`, `findActivatedBackEdge`, `clearLlmDefaultConfigCache` | `RetryTurnService` |
+| `RetryEngineDriver` | Core + Reentry + `rehydrateContext`, `loadAndBuildGraph`, `runNodeDispatchLoop`, `driveCalledFrames`, `clearLlmDefaultConfigCache` | `RetryTurnService` |
 | `EngineDriver` | AiTurn + Retry 전체 | 엔진만 구현한다 |
 
 취소 가드 가운데 `assertExecutionNotCancelled` 와 `tryLockActiveExecutionAndSaveNodeExec` 는 `AiTurnOrchestrator` 만 쓰므로 그 인터페이스에 둔다. 노드 단위 취소 마감 `markNodeCancelled` 는 짝 전이 종결 가드를 함께 쓰는 Form·버튼 서비스도 부르므로 `InteractionEngineDriver` 에 둔다(CLE-T-J6GRJ9). 정확한 멤버 목록의 기준은 언제나 `engine-driver.interface.ts` 의 타입 정의다. 스펙이 정하는 것은 "엔진 내부 계약은 `EngineDriver` 하나다" 라는 점까지이고 부분 인터페이스 분해는 코드 수준의 설계다.
@@ -315,3 +315,4 @@ import 를 옮기자 `ws.service` ↔ `gateway` ↔ `retry` ↔ `event-emitter` 
 결정일: 2026-11-15
 
 선행이 여럿인 노드의 실행 시점과 입력 모양을 정한 문서가 없었다. 그래서 [Merge 노드](../CLE-NODE-LOGIC/CLE-NODE-MERGE.md) 문서의 해석이 갈렸다(CLE-T-CE31NB). [노드 핸들러 계약](CLE-EXEC-HANDLER.md) 은 본문 한도(20,000자)에 가까워 이 문서에 둔다. 엔진 동작은 바꾸지 않고 현재 동작을 적었다. 그래서 기존 워크플로우에는 영향이 없다.
+

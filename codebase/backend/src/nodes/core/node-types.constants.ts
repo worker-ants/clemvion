@@ -21,6 +21,8 @@ export const NODE_TYPES = {
   TEMPLATE: 'template',
   /** 서브 워크플로우 노드. 재실행 dry-run 사전 검사가 자식 워크플로우를 따라갈 때 쓴다. */
   WORKFLOW: 'workflow',
+  /** Parallel 노드. 실행을 이어 갈 때 끝난 본문에서 나가는 연결선을 다시 연다. */
+  PARALLEL: 'parallel',
   /** Background 노드. 부팅 복구 스캔이 Background 본문 행을 가려낼 때 쓴다. */
   BACKGROUND: 'background',
 } as const;

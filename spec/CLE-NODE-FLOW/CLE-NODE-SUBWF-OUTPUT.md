@@ -2,19 +2,19 @@
 id: "CLE-NODE-SUBWF-OUTPUT"
 title: "워크플로우 호출 노드 — 출력 구조"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SUBWF"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-FLOW", "CLE-NODE-SUBWF"]
 area: "CLE-NODE-FLOW"
-content_hash: "f56ddbf43555d022f2ec740c1a765aa1ab0e40fa1d9f676be610c3415474b654"
-read_as: "approved"
-task: null
+content_hash: "509e7345302c667a99e373cec2da9aad35168da4fcb3d8140e134cddf723d1bb"
+read_as: "approved_fallback"
+task: "CLE-T-KMNQWT"
 source_paths: []
-mirror_sha256: "6ebf17df53ce572eafb119fadfe6602e466472616af79a4f33b0d3ca946e74f1"
-etag: "sha256-0c73da43487d0067ec613b10d055bce38d84a124563e0498d922de7ada207b90"
+mirror_sha256: "01ab2c25010ac76b3432c26707f183d20f83eee366cd76fb2e94d4d13d8d6b79"
+etag: "sha256-a63d4d4390e097127da633acbe4c8657dd870031454dc9892cec12e950db498b"
 ---
 ## 개요
 
@@ -141,7 +141,6 @@ etag: "sha256-0c73da43487d0067ec613b10d055bce38d84a124563e0498d922de7ada207b90"
 | `inputMapping` 이 배열이 아님 | `inputMapping must be an array` | `validateConfig` |
 | `inputMapping[i].paramName` 이 없거나 문자열이 아니거나 빈 문자열 | `inputMapping[i].paramName is required and must be a string` | `validateConfig` |
 | `context.recursionDepth >= 10` | `Maximum recursion depth exceeded (limit: 10)` | 실행 중 |
-| 동기 호출에서 `context._executedNodes` 가 없음 | `Inline execution requires _executedNodes in context` | 실행 중(내부 불변식 방어) |
 
 ## 최종 노드 출력
 
@@ -189,3 +188,4 @@ Parallel 노드가 병렬 분기 결과를 「출력을 쓴 노드 가운데 위
 기각한 대안은 Parallel 처럼 출력을 쓴 노드로 좁히는 안이다. 반환값이 바뀌어 기존 워크플로우 동작이 달라지고 엔진 코드를 바꿔야 한다. 기존 워크플로우 영향은 없다.
 
 2026-11-19 에 이 값을 마지막 노드의 핸들러 `output` 으로 정했다(NERV Task `CLE-T-JDYHCF`). 근거와 기각한 대안은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md#실행-결과와-서브워크플로-결과도-핸들러-output-을-싣는다)에 있다.
+

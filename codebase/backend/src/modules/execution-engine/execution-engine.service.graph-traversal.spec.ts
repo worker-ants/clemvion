@@ -1837,7 +1837,6 @@ describe('ExecutionEngineService', () => {
           {
             executionId,
             context,
-            executedNodes: new Set<string>(),
             recursionDepth: 1,
             parentNodeExecutionId: 'workflow-node-row',
           },
@@ -1884,7 +1883,6 @@ describe('ExecutionEngineService', () => {
         {
           executionId,
           context,
-          executedNodes: new Set<string>(),
           recursionDepth: 1,
           parentNodeExecutionId: 'workflow-node-row',
         },

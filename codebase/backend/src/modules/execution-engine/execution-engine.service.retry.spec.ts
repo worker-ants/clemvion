@@ -678,6 +678,55 @@ describe('ExecutionEngineService', () => {
       expect(completed.length).toBe(1);
     });
 
+    it('재시도한 노드와 나란히 갈라진 갈래도 실행한다', async () => {
+      const node = (id: string, type: string, category: NodeCategory) => ({
+        id,
+        workflowId,
+        type,
+        category,
+        label: id,
+        config:
+          type === 'ai_agent'
+            ? { mode: 'multi_turn', llmConfigId: 'cfg-1', maxTurns: 20 }
+            : {},
+        isDisabled: false,
+      });
+      const type = 'test_downstream_w10';
+      const { downstreamHandler } = installReentryWithDownstream({
+        nodes: [
+          node('start', 'manual_trigger', NodeCategory.TRIGGER),
+          node(AGENT_ID, 'ai_agent', NodeCategory.AI),
+          node('z-sibling', type, NodeCategory.LOGIC),
+        ],
+        edges: [
+          { sourceNodeId: 'start', targetNodeId: AGENT_ID, sourcePort: 'out' },
+          {
+            sourceNodeId: 'start',
+            targetNodeId: 'z-sibling',
+            sourcePort: 'out',
+          },
+        ],
+      });
+      mockNodeExecutionRepo.find = jest.fn().mockResolvedValue([
+        {
+          id: 'row-start',
+          nodeId: 'start',
+          parentNodeExecutionId: null,
+          status: NodeExecutionStatus.COMPLETED,
+          startedAt: new Date(Date.now() - 60_000),
+          outputData: { config: {}, output: {} },
+        },
+      ]);
+
+      await retryTurnService.applyRetryLastTurn(EXEC, SPAWNED);
+      await flushPromises();
+
+      expect(downstreamHandler.execute).toHaveBeenCalledTimes(1);
+      expect(
+        (downstreamHandler.execute.mock.calls[0] as unknown[])[2],
+      ).toMatchObject({ nodeId: 'z-sibling' });
+    });
+
     // (b/e) downstream 없음 (leaf) — retry 성공 후 Execution.COMPLETED 자연 마감.
     // 기존 동작과 회귀 없음.
     it('completes Execution naturally when retry succeeds on a leaf node (no downstream)', async () => {

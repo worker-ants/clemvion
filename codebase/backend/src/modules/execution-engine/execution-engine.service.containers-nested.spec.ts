@@ -962,7 +962,6 @@ describe('ExecutionEngineService', () => {
               context: withWorkspace(
                 contextService.createContext(executionId, workflowId),
               ),
-              executedNodes: new Set<string>(),
               recursionDepth: 1,
             },
           );

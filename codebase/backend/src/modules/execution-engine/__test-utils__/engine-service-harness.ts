@@ -433,7 +433,7 @@ export async function createEngineServiceHarness(): Promise<EngineServiceHarness
 
   const mockNodeRepo: Record<string, jest.Mock> = {
     findBy: jest.fn().mockResolvedValue(mockNodes),
-    // 재개 복원이 부모 행 가운데 Background 노드를 고르는 조회(`excludeBackgroundBodyRows`).
+    // 재개 복원이 부모 행 가운데 Background 노드를 고르는 조회(`withoutBackgroundBodyRows`).
     find: jest.fn().mockResolvedValue([]),
     // assertFormSubmissionValid (continueExecution publisher 검증) 의 Node 정의 lookup.
     // 기본값 null → form field 검증 skip (form 검증 무관 테스트의 기존 동작 유지).

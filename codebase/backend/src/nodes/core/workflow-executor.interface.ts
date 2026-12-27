@@ -21,7 +21,6 @@ export interface SubWorkflowOptions {
 export interface InlineExecutionOptions {
   executionId: string;
   context: ExecutionContext;
-  executedNodes: Set<string>;
   recursionDepth: number;
   /**
    * Stamp every NodeExecution produced by this inline run with this parent

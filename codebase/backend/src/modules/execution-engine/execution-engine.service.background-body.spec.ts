@@ -306,6 +306,56 @@ describe('Background 본문의 입력 대기와 서브 워크플로우 호출', 
     });
   });
 
+  describe('본문을 돌리던 서버가 죽어 같은 작업이 다시 왔다', () => {
+    beforeEach(() => {
+      armGraphs(h, {
+        [workflowId]: { nodes: [graphNode('src', 'after')], edges: [] },
+      });
+      armParent(ExecutionStatus.RUNNING);
+    });
+
+    it('앞서 돌던 본문이 남긴 실행 중 행을 닫고 처음부터 다시 돈다', async () => {
+      const running = [
+        { id: 'old-call', parent: 'ne-bg' },
+        { id: 'old-inner', parent: 'old-call' },
+        { id: 'main-row', parent: null },
+        { id: 'other-body', parent: 'ne-bg-2' },
+      ];
+      h.mockNodeExecutionRepo.find.mockImplementation(({ where }) =>
+        Promise.resolve(
+          where.status === NodeExecutionStatus.RUNNING
+            ? running.filter(({ parent }) =>
+                where.parentNodeExecutionId.value.includes(parent),
+              )
+            : [],
+        ),
+      );
+
+      await service.executeBackgroundSubgraph(job('src'));
+
+      expect(h.retryClaimQb.set.mock.calls[0][0]).toEqual({
+        status: NodeExecutionStatus.FAILED,
+        error: {
+          code: 'SERVER_INTERRUPTED',
+          message:
+            'Node run interrupted: the server running the background body stopped',
+        },
+        finishedAt: expect.any(Date),
+      });
+      expect(h.retryClaimQb.andWhere.mock.calls.slice(0, 2)).toEqual([
+        ['status = :running', { running: NodeExecutionStatus.RUNNING }],
+        ['id IN (:...ids)', { ids: ['old-call', 'old-inner'] }],
+      ]);
+      expect(after).toHaveBeenCalledTimes(1);
+    });
+
+    it('남은 행이 없으면 아무 행도 닫지 않는다', async () => {
+      await service.executeBackgroundSubgraph(job('src'));
+      expect(h.retryClaimQb.set).not.toHaveBeenCalled();
+      expect(after).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('본문이 부른 서브 워크플로우 안의 입력 대기', () => {
     /** 본문 `call` → 가운데 워크플로우 `mid` → 서브 워크플로우의 대기 노드 `w`. */
     const armNested = (callConfig: Record<string, unknown> = {}): void => {

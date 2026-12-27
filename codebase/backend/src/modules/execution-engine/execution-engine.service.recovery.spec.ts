@@ -13,6 +13,7 @@ import {
   NodeExecution,
   NodeExecutionStatus,
 } from '../node-executions/entities/node-execution.entity';
+import { FindOperator } from 'typeorm';
 import { Node } from '../nodes/entities/node.entity';
 import { EngineErrorCode } from '../../nodes/core/error-codes';
 import { CALLER_LOST_MESSAGE } from './awaited-child';
@@ -39,6 +40,28 @@ import { makeSopApprovalManager } from './__test-utils__/sop-approval-manager';
  * 서비스 구성과 mock 레포지토리는 `__test-utils__/engine-service-harness.ts` 공용 하네스가 만든다.
  */
 describe('ExecutionEngineService', () => {
+  /** Background 노드 `bg` 의 행. 본문 행의 부모다. */
+  const backgroundRow = {
+    id: 'ne-bg',
+    nodeId: 'bg',
+    status: NodeExecutionStatus.COMPLETED,
+    parentNodeExecutionId: null,
+  };
+  /** 다른 워커에서 돌고 있는 본문의 행. */
+  const bodyRow = {
+    id: 'ne-body',
+    nodeId: 'n-body',
+    status: NodeExecutionStatus.RUNNING,
+    parentNodeExecutionId: 'ne-bg',
+  };
+  /** `running` 행을 달라면 `running` 을, 부모 행을 ID 로 달라면 Background 행을 준다. */
+  const findRows = (running: unknown[]) =>
+    jest.fn(({ where }: { where: { id?: FindOperator<string> } }) =>
+      Promise.resolve(where.id ? [backgroundRow] : running),
+    );
+  const findBackgroundNode = () =>
+    jest.fn().mockResolvedValue([{ id: 'bg', type: 'background' }]);
+
   let h: EngineServiceHarness;
   let service: ExecutionEngineService;
 
@@ -314,7 +337,7 @@ describe('ExecutionEngineService', () => {
           },
           'rehydrateContext',
         )
-        .mockResolvedValue({ nodeOutputCache: {}, _executedNodes: new Set() });
+        .mockResolvedValue({ nodeOutputCache: {} });
       jest
         .spyOn(
           service as unknown as {
@@ -448,7 +471,7 @@ describe('ExecutionEngineService', () => {
     };
     const internals = (): Internals => service as unknown as Internals;
     const checkpoint = { schemaVersion: 1, turnCount: 1, messages: [] };
-    const context = { nodeOutputCache: {}, _executedNodes: new Set() };
+    const context = { nodeOutputCache: {} };
     const newRow = {
       id: 'ne-new',
       startedAt: new Date('2026-11-19T00:00:00Z'),
@@ -507,6 +530,7 @@ describe('ExecutionEngineService', () => {
     let seedSpy: jest.SpyInstance;
     let cancelSpy: jest.SpyInstance;
     let nodeFailSpy: jest.SpyInstance;
+    let restoreSpy: jest.SpyInstance;
 
     beforeEach(() => {
       const svc = internals();
@@ -516,7 +540,9 @@ describe('ExecutionEngineService', () => {
       driveSpy = jest
         .spyOn(svc, 'driveStuckRedrive')
         .mockResolvedValue(undefined);
-      jest.spyOn(svc, 'rehydrateContext').mockResolvedValue(context);
+      restoreSpy = jest
+        .spyOn(svc, 'rehydrateContext')
+        .mockResolvedValue(context);
       jest
         .spyOn(svc, 'loadAndBuildGraph')
         .mockResolvedValue({ sortedNodeIds: [] });
@@ -567,6 +593,36 @@ describe('ExecutionEngineService', () => {
       expect(orphanSpy).toHaveBeenCalledWith('e1');
       expect(driveSpy).toHaveBeenCalled();
     };
+
+    it('끝난 노드는 처리 중이던 행이 있는 호출에서 되살린다', async () => {
+      const exec = execution();
+      const row = aiRow();
+      await run(exec, [row]);
+      expect(restoreSpy).toHaveBeenCalledWith(exec, null, row);
+    });
+
+    it('Background 본문이 돌고 있어도 처리 중이던 턴을 다시 돌린다', async () => {
+      mockExecutionRepo.findOneBy.mockResolvedValueOnce(execution());
+      mockNodeExecutionRepo.find = findRows([bodyRow, aiRow()]);
+      mockNodeRepo.find = findBackgroundNode();
+      await internals().redriveStuckExecution('e1');
+
+      expect(orphanSpy.mock.calls).toEqual([['e1', 'ne-old']]);
+      expect(resumeSpy).toHaveBeenCalledTimes(1);
+      expect(driveSpy).not.toHaveBeenCalled();
+    });
+
+    it('Background 본문에서 돌고 있는 SOP 에이전트의 승인 요청은 닫지 않는다', async () => {
+      const { tx } = installApprovalTx();
+      mockExecutionRepo.findOneBy.mockResolvedValueOnce(execution());
+      mockNodeExecutionRepo.find = findRows([bodyRow]);
+      mockNodeRepo.find = findBackgroundNode();
+      mockNodeRepo.findBy = jest.fn().mockResolvedValue([{ id: 'n-body' }]);
+      await internals().redriveStuckExecution('e1');
+
+      expectFallback();
+      expect(tx).not.toHaveBeenCalled();
+    });
 
     it('최상위 메시지 턴: 옛 행만 마감하고 새 행으로 그 턴을 다시 돌린다', async () => {
       await run(execution(), [aiRow()]);
@@ -968,37 +1024,9 @@ describe('ExecutionEngineService', () => {
     });
   });
 
-  // PR3 — failOrphanRunningNodeExecutions: 크래시 orphan RUNNING NodeExecution 마감.
+  // failOrphanRunningNodeExecutions: 크래시로 남은 RUNNING 행 마감.
   describe('failOrphanRunningNodeExecutions (PR3 orphan cascade)', () => {
-    it('executionId 의 RUNNING NodeExecution 만 FAILED 로 마감한다', async () => {
-      const qb = {
-        update: jest.fn().mockReturnThis(),
-        set: jest.fn().mockReturnThis(),
-        setParameter: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockReturnThis(),
-        returning: jest.fn().mockReturnThis(),
-        execute: jest.fn().mockResolvedValue({ affected: 1 }),
-      };
-      mockNodeExecutionRepo.createQueryBuilder = jest.fn().mockReturnValue(qb);
-      await (
-        service as unknown as {
-          failOrphanRunningNodeExecutions: (id: string) => Promise<void>;
-        }
-      ).failOrphanRunningNodeExecutions('e1');
-      expect(qb.set).toHaveBeenCalledWith(
-        expect.objectContaining({ status: NodeExecutionStatus.FAILED }),
-      );
-      expect(qb.where).toHaveBeenCalledWith('execution_id = :executionId', {
-        executionId: 'e1',
-      });
-      expect(qb.andWhere).toHaveBeenCalledWith(
-        'status = :running',
-        expect.objectContaining({ running: NodeExecutionStatus.RUNNING }),
-      );
-    });
-
-    it('행 id 를 주면 그 RUNNING 행 하나만 마감한다 (CLE-T-K9RZQV 재생 경로)', async () => {
+    const installQb = () => {
       const qb = {
         update: jest.fn().mockReturnThis(),
         set: jest.fn().mockReturnThis(),
@@ -1007,17 +1035,57 @@ describe('ExecutionEngineService', () => {
         execute: jest.fn().mockResolvedValue({ affected: 1 }),
       };
       mockNodeExecutionRepo.createQueryBuilder = jest.fn().mockReturnValue(qb);
-      await (
+      return qb;
+    };
+    const closeOrphans = (...args: [string, string?]): Promise<void> =>
+      (
         service as unknown as {
           failOrphanRunningNodeExecutions: (
             id: string,
             nodeExecutionId?: string,
           ) => Promise<void>;
         }
-      ).failOrphanRunningNodeExecutions('e1', 'ne-old');
-      expect(qb.andWhere).toHaveBeenCalledWith('id = :nodeExecutionId', {
-        nodeExecutionId: 'ne-old',
+      ).failOrphanRunningNodeExecutions(...args);
+
+    it('메인의 RUNNING 행만 FAILED 로 마감하고 Background 본문의 행은 그대로 둔다', async () => {
+      const qb = installQb();
+      mockNodeExecutionRepo.find = findRows([
+        { id: 'ne-main', nodeId: 'n-main', parentNodeExecutionId: null },
+        bodyRow,
+      ]);
+      mockNodeRepo.find = findBackgroundNode();
+      await closeOrphans('e1');
+
+      expect(mockNodeExecutionRepo.find).toHaveBeenCalledWith({
+        where: { executionId: 'e1', status: NodeExecutionStatus.RUNNING },
       });
+      expect(qb.set).toHaveBeenCalledWith(
+        expect.objectContaining({ status: NodeExecutionStatus.FAILED }),
+      );
+      expect(qb.where).toHaveBeenCalledWith('execution_id = :executionId', {
+        executionId: 'e1',
+      });
+      expect(qb.andWhere.mock.calls).toEqual([
+        ['status = :running', { running: NodeExecutionStatus.RUNNING }],
+        ['id IN (:...ids)', { ids: ['ne-main'] }],
+      ]);
+    });
+
+    it('Background 본문의 행만 돌고 있으면 아무 행도 고치지 않는다', async () => {
+      const qb = installQb();
+      mockNodeExecutionRepo.find = findRows([bodyRow]);
+      mockNodeRepo.find = findBackgroundNode();
+      await closeOrphans('e1');
+      expect(qb.execute).not.toHaveBeenCalled();
+    });
+
+    it('행 id 를 주면 그 RUNNING 행 하나만 마감한다 (CLE-T-K9RZQV 재생 경로)', async () => {
+      const qb = installQb();
+      await closeOrphans('e1', 'ne-old');
+      expect(qb.andWhere.mock.calls).toEqual([
+        ['status = :running', { running: NodeExecutionStatus.RUNNING }],
+        ['id IN (:...ids)', { ids: ['ne-old'] }],
+      ]);
     });
   });
 
@@ -1040,8 +1108,7 @@ describe('ExecutionEngineService', () => {
         status: ExecutionStatus.RUNNING,
         startedAt: new Date(),
       }) as unknown as Execution;
-    const ctx = () =>
-      ({ nodeOutputCache: {}, _executedNodes: new Set() }) as never;
+    const ctx = () => ({ nodeOutputCache: {} }) as never;
 
     beforeEach(() => {
       const gt = (
@@ -1113,10 +1180,6 @@ describe('ExecutionEngineService', () => {
         }
       ).driveStuckRedrive(mkExec(), ctx(), graphState);
       expect(loopSpy).toHaveBeenCalled();
-      // skipExecutedNodes 가 case B 에서 켜져 완료 노드 재실행을 막는다.
-      expect(loopSpy.mock.calls[0][0]).toEqual(
-        expect.objectContaining({ skipExecutedNodes: true, pointer: 0 }),
-      );
       expect(updateStatusSpy).toHaveBeenCalledWith(
         expect.anything(),
         ExecutionStatus.COMPLETED,
@@ -1213,7 +1276,17 @@ describe('ExecutionEngineService', () => {
   describe('finalizeStalledExhausted (PR4)', () => {
     // 자매 `installCancelTx` 와 같은 유틸 — 두 UPDATE 가 **같은 트랜잭션 manager** 를 탄다.
     // 트랜잭션 밖 repo 를 쓰면 즉시 터지도록 무장해, 다시 밖으로 나가는 회귀를 잡는다.
-    const installStalledTx = ({ execution }: Pick<TxAffected, 'execution'>) => {
+    const mainRow = {
+      id: 'ne-main',
+      nodeId: 'n-main',
+      parentNodeExecutionId: null,
+    };
+    const installStalledTx = (
+      { execution }: Pick<TxAffected, 'execution'>,
+      running: unknown[] = [mainRow, bodyRow],
+    ) => {
+      const nodeExecutions = { find: findRows(running) };
+      const nodes = { find: findBackgroundNode() };
       const { execQb, nodeQb, tx, managerCqb } = installTxUpdateBuilders(
         service,
         {
@@ -1224,8 +1297,13 @@ describe('ExecutionEngineService', () => {
             raw: [{ id: 'exec-stalled', duration_ms: 4242 }],
           },
           nodeExecution: { affected: 1 },
+          getRepository: (entity) =>
+            entity === NodeExecution ? nodeExecutions : nodes,
         },
       );
+      mockNodeExecutionRepo.find = jest.fn(() => {
+        throw new Error('트랜잭션 밖 nodeExecutionRepository 사용');
+      });
       mockExecutionRepo.createQueryBuilder = jest.fn(() => {
         throw new Error('트랜잭션 밖 executionRepository 사용');
       });
@@ -1321,6 +1399,10 @@ describe('ExecutionEngineService', () => {
       expect(nodeQb.andWhere).toHaveBeenCalledWith('status = :running', {
         running: NodeExecutionStatus.RUNNING,
       });
+      // Background 본문은 메인이 끝나도 계속 돌 수 있어 본문의 행은 닫지 않는다.
+      expect(nodeQb.andWhere).toHaveBeenCalledWith('id IN (:...ids)', {
+        ids: ['ne-main'],
+      });
       expect(nodeQb.set).toHaveBeenCalledWith(
         expect.objectContaining({
           status: NodeExecutionStatus.FAILED,
@@ -1349,6 +1431,29 @@ describe('ExecutionEngineService', () => {
           durationMs: 4242,
         },
       );
+      emitSpy.mockRestore();
+    });
+
+    it('Background 본문의 행만 돌고 있으면 실행만 끝내고 종결 이벤트를 보낸다', async () => {
+      const { execQb, nodeQb } = installStalledTx({ execution: 1 }, [bodyRow]);
+      const emitSpy = jest
+        .spyOn(
+          (
+            service as unknown as {
+              eventEmitter: {
+                emitExecution: (...a: unknown[]) => Promise<void>;
+              };
+            }
+          ).eventEmitter,
+          'emitExecution',
+        )
+        .mockResolvedValue(undefined);
+
+      await service.finalizeStalledExhausted('exec-stalled');
+
+      expect(execQb.execute).toHaveBeenCalledTimes(1);
+      expect(nodeQb.execute).not.toHaveBeenCalled();
+      expect(emitSpy).toHaveBeenCalledTimes(1);
       emitSpy.mockRestore();
     });
 

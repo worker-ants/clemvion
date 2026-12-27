@@ -168,8 +168,8 @@ import {
 } from './utils/coerce-container-param';
 import { extractBackgroundRunId } from './utils/extract-background-run-id';
 import {
-  excludeBackgroundBodyRows,
   latestRowInCall,
+  withoutBackgroundBodyRows,
 } from './utils/node-execution-rows';
 import {
   RETRIED_NODE_EXECUTION_KEY,
@@ -201,7 +201,11 @@ import {
 import { ExecutionEventEmitter } from './events/execution-event-emitter.service';
 import { cancellationReasonFromError } from './events/cancellation-reason';
 import { PRESENTATION_NODE_TYPES } from '../../common/constants/presentation';
-import { GraphTraversalService } from './graph/graph-traversal.service';
+import {
+  GraphTraversalService,
+  type ReplayedReachability,
+} from './graph/graph-traversal.service';
+import type { RestoredStep } from '../../shared/execution-resume/restored-call.types';
 import { ConfigService } from '@nestjs/config';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
@@ -227,13 +231,19 @@ import {
 } from './queues/execution-run.queue';
 import {
   adaptHandlerReturn,
-  isCanonicalHandlerOutput,
+  applyPortSelection,
   resolveExecutionOutputValue,
   resolveNodeResultValue,
   storedOutputAsStructured,
   toEngineFlatShape,
-  wrapBareAsNodeHandlerOutput,
 } from './handler-output.adapter';
+import { loadFinishedNodes, type FinishedNodes } from './utils/finished-nodes';
+import {
+  callInputOf,
+  readStoredOutput,
+  restoredCallOf,
+  routingOf,
+} from './utils/restored-step';
 import {
   type AwaitedChildOptions,
   type AwaitedChildResult,
@@ -513,6 +523,13 @@ interface ParallelBranchBodyOptions {
   branchInput: unknown;
 }
 
+/** 이어서 실행할 그래프 하나의 상태(`restoreFrame`). */
+interface RestoredFrame extends ReplayedReachability {
+  graphState: ExecutionGraphState;
+  /** 들어오는 연결선이 없는 노드가 받는 입력. 서브 워크플로우면 그 호출의 입력이다. */
+  input: Record<string, unknown>;
+}
+
 /**
  * 재개한 서브 워크플로우 frame 하나의 결과(`driveCalledFrames`). frame 이 실패하면 그 에러를 담아 바깥 frame 의
  * 호출 노드(Workflow 노드)로 넘긴다. 대기 없이 끝난 호출에서 `executeInline` 이 던진 에러를 `WorkflowHandler` 가
@@ -781,8 +798,8 @@ export interface ExecuteWorkspaceScope {
  *  - **이벤트 발행**: WebsocketService 를 canonical sink 로 emit (§4.4 — 추가
  *    추상화 도입하지 않음).
  *  - **분산 실행**: ContinuationBusService (Redis pub/sub) 가 사용자 입력 fan-out,
- *    `execution_node_log` 테이블 (BIGSERIAL) 이 인스턴스 간 노드 순서 보장
- *    (§7.4).
+ *    `execution_node_log` 테이블 (BIGSERIAL) 이 `executionPath` 응답의 노드 순서를 보장
+ *    (§7.4). 재개와 재구동은 노드 실행 행을 읽는다.
  *  - **공개 API**: `execute` / `executeSync` / `executeAsync` / `executeInline` /
  *    `continueExecution` / `continueButtonClick` / `continueAiConversation` /
  *    `endAiConversation` / `cancelWaitingExecution`.
@@ -1743,9 +1760,8 @@ export class ExecutionEngineService
    *
    * BullMQ Worker 가 사용자 입력을 받으면 어느 인스턴스에서든 본 메서드가:
    *   1. Execution / NodeExecution / Node 정의의 invariant 검증
-   *   2. `rehydrateContext` — execution_node_log 의 완료 노드 순서와
-   *      NodeExecution.outputData 로 ExecutionContext (nodeOutputCache /
-   *      executedNodes / variables) 재구성
+   *   2. `rehydrateContext` — 끝난 노드의 NodeExecution 행으로
+   *      ExecutionContext (nodeOutputCache / _restoredCalls / variables) 재구성
    *   3. `resumeFromCheckpoint` — 그래프 순회 재개. executeNode 를 거치지 않고
    *      (기존 NodeExecution row 가 이미 WAITING_FOR_INPUT) 도착 payload 를
    *      `dispatchResumeTurn` 으로 노드 타입별 resume 처리기에 넘긴 뒤 그래프
@@ -1916,18 +1932,16 @@ export class ExecutionEngineService
    * 우선순위:
    *   1. `ExecutionContextService.getContext(executionId)` 가 살아있으면 그대로
    *      사용 (단일 process 재진입 — 거의 발생하지 않음).
-   *   2. 없으면 새로 생성하고 DB 의 `execution_node_log` (완료 노드 순서) +
-   *      `node_execution.output_data` (각 노드 출력) 로 채운다.
+   *   2. 없으면 새로 생성하고 DB 의 `node_execution` 행으로 채운다.
    *
    * 채워지는 항목:
    *   - `variables` — workflow.workspace 의 `__workspaceId / Name / Timezone`.
-   *   - `nodeOutputCache` — execution_node_log 의 각 nodeId 의 최신 COMPLETED
-   *     `NodeExecution.outputData`. 같은 nodeId 의 loop iteration 은 마지막
-   *     COMPLETED 만 보존 (downstream gather 가 그 값만 읽음).
+   *   - `nodeOutputCache` — 끝난 노드의 최신 출력. 에러 포트로 끝난 노드도 넣는다
+   *     (`restoreFinishedNodes`).
    *   - Waiting node 의 outputData (status=waiting_for_input + meta) — 별도 set
    *     해 graph loop 의 blocking check 가 인식.
-   *   - `_executedNodes` (Set) — `gatherNodeInput` 이 predecessor 완료 여부
-   *     판단에 사용.
+   *   - `_restoredCalls` — 호출별로 끝난 노드. 이어서 실행할 노드를 여기서 구한다
+   *     (`restoreFrame`). 살아 있는 context 를 쓸 때도 행에서 새로 읽는다.
    *   - `conversationThread` — park 시 durable commit 된
    *     `Execution.conversation_thread` 스냅샷에서 `rehydrateConversationThread`
    *     로 무손실 복원 (spec §6.2/§7.5, conversation-thread §4·§8.4). NULL(park
@@ -1946,12 +1960,19 @@ export class ExecutionEngineService
   public async rehydrateContext(
     execution: Execution,
     // case A(waiting 재개)는 waiting NodeExecution 을 전달해 그 봉투를 복원한다.
-    // case B(크래시 re-drive, §7.5)는 waiting 노드가 없으므로 null — 완료 노드만
-    // execution_node_log 로 복원한다.
+    // case B(크래시 re-drive, §7.5)는 waiting 노드가 없으므로 null — 끝난 노드만
+    // 복원한다.
     waitingNodeExec: NodeExecution | null,
+    // 이어서 실행할 노드의 행. 어느 호출 안에 있는지로 끝난 노드를 나눈다. 크래시한 AI 턴을 다시 돌릴 때는
+    // 대기 봉투 없이 이 값만 넘긴다.
+    anchor: NodeExecution | null = waitingNodeExec,
   ): Promise<ExecutionContext> {
     const existing = this.contextService.getContext(execution.id);
-    if (existing) return existing;
+    if (existing) {
+      const { calls } = await this.restoreFinishedNodes(execution.id, anchor);
+      existing._restoredCalls = calls;
+      return existing;
+    }
 
     const workflow = await this.workflowRepository.findOne({
       where: { id: execution.workflowId },
@@ -2000,62 +2021,18 @@ export class ExecutionEngineService
         triggerData: extractTriggerData(execution.inputData),
       },
     );
-    const executedNodes = new Set<string>();
-    context._executedNodes = executedNodes;
-
-    const logs = await this.executionNodeLogRepository.find({
-      where: { executionId: execution.id },
-      order: { id: 'ASC' },
-    });
-
-    // 같은 nodeId 가 loop iteration 으로 여러 row 일 수 있음 — 1회만 처리.
-    // perf #1 — nodeId 당 findOne(N+1) 직렬 왕복을 단일 In() 배치 조회로.
-    // startedAt DESC 전역 정렬에서 nodeId 별 첫 등장 row = 그 노드의 최신
-    // COMPLETED (기존 per-node findOne(order DESC) 와 동일 의미론 — V034
-    // (execution_id, node_id, started_at DESC) 인덱스가 정확히 커버).
-    const seenNodeIds: string[] = [];
-    const seenNodeIdSet = new Set<string>();
-    for (const log of logs) {
-      if (seenNodeIdSet.has(log.nodeId)) continue;
-      seenNodeIdSet.add(log.nodeId);
-      seenNodeIds.push(log.nodeId);
-    }
-    const latestCompletedByNodeId = new Map<string, NodeExecution>();
-    if (seenNodeIds.length > 0) {
-      // Background 본문은 메인과 executionId 가 같아 본문이 남긴 행도 읽힌다. 메인이 지나간 노드만 되살리도록
-      // 뺀다. 부모가 있는 행이 있을 때만 부모 행과 Background 노드를 묶어서 더 읽는다.
-      const completedRows = await excludeBackgroundBodyRows(
-        await this.nodeExecutionRepository.find({
-          where: {
-            executionId: execution.id,
-            nodeId: In(seenNodeIds),
-            status: NodeExecutionStatus.COMPLETED,
-          },
-          order: { startedAt: 'DESC' },
-        }),
-        {
-          nodeExecutions: this.nodeExecutionRepository,
-          nodes: this.nodeRepository,
-        },
+    const { calls, outputs } = await this.restoreFinishedNodes(
+      execution.id,
+      anchor,
+    );
+    context._restoredCalls = calls;
+    for (const [nodeId, { structured, flat }] of outputs) {
+      this.contextService.setNodeOutputs(
+        this.contextKeyOf(context),
+        nodeId,
+        structured,
+        flat,
       );
-      for (const row of completedRows) {
-        if (!latestCompletedByNodeId.has(row.nodeId)) {
-          latestCompletedByNodeId.set(row.nodeId, row);
-        }
-      }
-    }
-    // log 순서(id ASC 의 distinct 순) 순회는 보존 — 복원 순서 의미 불변.
-    for (const nodeId of seenNodeIds) {
-      const ne = latestCompletedByNodeId.get(nodeId);
-      if (!ne) continue;
-      if (ne.outputData) {
-        this.restoreStoredNodeOutput(
-          this.contextKeyOf(context),
-          nodeId,
-          ne.outputData,
-        );
-      }
-      executedNodes.add(nodeId);
     }
 
     // Waiting node 의 outputData 복원 — 평면 캐시에는 저장된 대기 봉투(status=
@@ -2073,6 +2050,84 @@ export class ExecutionEngineService
     }
 
     return context;
+  }
+
+  /** 끝난 노드를 호출별로 읽는다({@link loadFinishedNodes}). */
+  private restoreFinishedNodes(
+    executionId: string,
+    anchor: NodeExecution | null,
+  ): Promise<FinishedNodes> {
+    return loadFinishedNodes(executionId, anchor, {
+      nodeExecutions: this.nodeExecutionRepository,
+      nodes: this.nodeRepository,
+    });
+  }
+
+  /**
+   * 그래프 하나를 이어서 실행할 준비를 한다. 그 그래프의 호출에서 끝난 노드를 시작한 순서대로 다시 따라가 실행할 차례가 된
+   * 노드를 구한다(`GraphTraversalService.replaySteps`). `depth` 는 맨 바깥이 0 이고 `callCount` 는 이어서 실행할 그래프
+   * 수다.
+   *
+   * 서브 워크플로우의 트리거는 행을 남기지 않는다. 호출할 때(`executeInline`)처럼 호출 입력을 트리거의 출력으로 넣는다. 호출
+   * 입력은 그 호출에서 처음 시작한 노드(비활성 노드 제외)의 입력에서 읽고, 알 수 없으면 `workflowInput` 을 쓴다.
+   */
+  private restoreFrame(
+    context: ExecutionContext,
+    graphState: ExecutionGraphState,
+    opts: {
+      depth: number;
+      callCount: number;
+      workflowInput: Record<string, unknown>;
+    },
+  ): RestoredFrame {
+    const restoredCount = context._restoredCalls?.length ?? opts.callCount;
+    // 가장 안쪽 그래프는 이어서 돌릴 때마다 한 번만 준비하므로 경고도 한 번만 남는다.
+    if (restoredCount !== opts.callCount && opts.depth === opts.callCount - 1) {
+      this.logger.warn(
+        `Restored call count ${restoredCount} differs from the saved call chain ${opts.callCount} (execution=${context.executionId}); finished nodes are not split by call`,
+      );
+    }
+    const { steps, firstInput } = restoredCallOf(
+      context._restoredCalls,
+      opts.depth,
+      opts.callCount,
+    );
+    if (opts.depth === 0) {
+      return {
+        graphState,
+        ...this.graphTraversal.replaySteps(graphState, steps),
+        input: opts.workflowInput,
+      };
+    }
+    const triggerIds = graphState.sortedNodeIds.filter((nodeId) => {
+      const node = graphState.nodeMap.get(nodeId);
+      return node?.category === NodeCategory.TRIGGER && !node.isDisabled;
+    });
+    const input =
+      callInputOf(firstInput, triggerIds, graphState.incomingEdgeMap) ??
+      opts.workflowInput;
+    for (const nodeId of triggerIds) {
+      this.contextService.setNodeOutputs(
+        this.contextKeyOf(context),
+        nodeId,
+        { config: {}, output: input },
+        input,
+      );
+    }
+    const triggerSteps = triggerIds.map((nodeId): RestoredStep => ({
+      rowId: nodeId,
+      nodeId,
+      routing: routingOf(input),
+      opensNext: true,
+    }));
+    return {
+      graphState,
+      ...this.graphTraversal.replaySteps(graphState, [
+        ...triggerSteps,
+        ...steps,
+      ]),
+      input,
+    };
   }
 
   /**
@@ -2166,7 +2221,8 @@ export class ExecutionEngineService
    *
    * 호출자가 helper 호출 **전에** 처리:
    *   - graph state 구축 (`loadAndBuildGraph`)
-   *   - reachable seed (트리거 + no-incoming + executedNodes + 시작 노드)
+   *   - reachable seed. 처음 실행이면 트리거와 들어오는 연결선이 없는 노드, 이어서 실행하면
+   *     `GraphTraversalService.replaySteps` 의 결과와 시작 노드
    *   - 시작 노드의 `executedNodes.add` + `propagateReachability` + back-edge
    *     처리 → params.pointer 도출
    *   - `nodeExecutionCount` 초기 entry — **시작 노드는 0 으로 set** (WARNING #16
@@ -2222,7 +2278,6 @@ export class ExecutionEngineService
       forwardEdges,
       backEdges,
       sortedNodeIds,
-      backEdgeMap,
       outgoingEdgeMap,
       incomingEdgeMap,
       nodeMap,
@@ -2245,14 +2300,6 @@ export class ExecutionEngineService
           continue;
         }
         if (!reachable.has(nodeId)) {
-          pointer++;
-          continue;
-        }
-        // §7.3 멱등 — case B 크래시 re-drive 전용 완료 노드 skip. rehydrateContext 가
-        // execution_node_log + 완료 NodeExecution 으로 복원한 executedNodes 를 신뢰해
-        // 완료 노드를 재실행하지 않는다(exactly-once). 기본 경로(runExecution / case A)는
-        // skipExecutedNodes 미전달이라 이 가드가 꺼져 cycle 재실행(pointer 되감기)이 보존된다.
-        if (params.skipExecutedNodes && executedNodes.has(nodeId)) {
           pointer++;
           continue;
         }
@@ -2328,30 +2375,12 @@ export class ExecutionEngineService
           if (parkSignal === PARK_RELEASED) return { parked: true };
         }
 
-        this.graphTraversal.propagateReachability(
-          nodeId,
-          outgoingEdgeMap,
+        pointer = this.graphTraversal.advanceFrom(
+          graphState,
+          pointer,
           context.nodeOutputCache,
           reachable,
         );
-
-        const downstreamBackEdges = backEdgeMap.get(nodeId);
-        if (downstreamBackEdges?.length) {
-          const activated = this.findActivatedBackEdge(
-            nodeId,
-            downstreamBackEdges,
-            context.nodeOutputCache,
-          );
-          if (activated) {
-            for (let i = activated.targetIndex; i <= pointer; i++) {
-              reachable.delete(sortedNodeIds[i]);
-            }
-            reachable.add(sortedNodeIds[activated.targetIndex]);
-            pointer = activated.targetIndex;
-            continue;
-          }
-        }
-        pointer++;
       }
     } catch (err) {
       // exec-park D6 — 그래프 순회 중 중첩 sub-workflow blocking 노드가 durable
@@ -2470,9 +2499,7 @@ export class ExecutionEngineService
     // graphEdges / backEdgeMap / outgoingEdgeMap 는 detached drive
     // (`driveResumeAwaited`) 가 graphState 에서 직접 destructure — 여기(worker 가
     // await 하는 setup)에서는 reachability seed / pointer 산출만 필요하다.
-    const { sortedNodeIds, sortedIndexMap, nodeMap, forwardEdges } = graphState;
-
-    const waitingPointer = sortedIndexMap.get(opts.node.id);
+    const waitingPointer = graphState.sortedIndexMap.get(opts.node.id);
     if (waitingPointer === undefined) {
       throw new RehydrationError(
         'RESUME_CHECKPOINT_MISSING',
@@ -2480,15 +2507,11 @@ export class ExecutionEngineService
       );
     }
 
-    // reachability seed (트리거 + no-incoming) + 복원된 완료 노드 + waiting node.
-    const reachable = this.graphTraversal.seedInitialReachability(
-      sortedNodeIds,
-      nodeMap,
-      forwardEdges,
+    const { reachable, executedNodes } = this.restoreFrame(
+      context,
+      graphState,
+      { depth: 0, callCount: 1, workflowInput: {} },
     );
-    const executedNodes = context._executedNodes ?? new Set<string>();
-    context._executedNodes = executedNodes;
-    for (const nid of executedNodes) reachable.add(nid);
     reachable.add(opts.node.id);
 
     // nodeExecutionCount — 재시작 후 budget 은 fresh. waiting node 의 초기값은
@@ -2716,7 +2739,7 @@ export class ExecutionEngineService
       resumeCheckpoint,
       cachedOutput,
     } = opts;
-    const { sortedNodeIds, outgoingEdgeMap, backEdgeMap } = graphState;
+    const { sortedNodeIds, outgoingEdgeMap } = graphState;
     try {
       // 사전 상태 전이: Execution 은 DB 에서 WAITING_FOR_INPUT 으로 로드됨.
       // waitForX 가 (RUNNING → WAITING_FOR_INPUT) 전이를 시도하므로 먼저 RUNNING
@@ -2755,30 +2778,12 @@ export class ExecutionEngineService
 
       // waitForX 종결 → waiting node 완료. executedNodes 에 등록 + reachability 전파.
       executedNodes.add(node.id);
-      this.graphTraversal.propagateReachability(
-        node.id,
-        outgoingEdgeMap,
+      const pointer = this.graphTraversal.advanceFrom(
+        graphState,
+        opts.waitingPointer,
         context.nodeOutputCache,
         reachable,
       );
-
-      // back-edge 처리 (cyclic workflow 지원). runExecution 의 동일 부분과 일치.
-      let pointer = opts.waitingPointer + 1;
-      const backEdgesFromWaiting = backEdgeMap.get(node.id);
-      if (backEdgesFromWaiting?.length) {
-        const activated = this.findActivatedBackEdge(
-          node.id,
-          backEdgesFromWaiting,
-          context.nodeOutputCache,
-        );
-        if (activated) {
-          for (let i = activated.targetIndex; i <= opts.waitingPointer; i++) {
-            reachable.delete(sortedNodeIds[i]);
-          }
-          reachable.add(sortedNodeIds[activated.targetIndex]);
-          pointer = activated.targetIndex;
-        }
-      }
 
       // WARNING #16 — nodeExecutionCount 초기값 0 통일. waitingNode 는 위에서
       // executedNodes 에 추가되어 helper 는 그 다음 노드부터 dispatch.
@@ -2996,8 +3001,8 @@ export class ExecutionEngineService
   ): Promise<{ parked: boolean; output: unknown }> {
     const { frames, node, nodeExec, runTurn, workflowInput } = params;
     const executionId = savedExecution.id;
-    const executedNodes = context._executedNodes ?? new Set<string>();
-    context._executedNodes = executedNodes;
+    // 맨 바깥 그래프까지 센 호출 수. frames[i] 의 깊이는 i + 1 이다.
+    const callCount = frames.length + 1;
 
     // ── 가장 안쪽 frame: 턴 + 그 서브 워크플로우의 나머지 ──
     const innermost = frames[frames.length - 1];
@@ -3009,14 +3014,16 @@ export class ExecutionEngineService
 
     // 서브 워크플로우 frame 의 실패는 던지지 않고 결과로 받아 바깥 frame 의 호출 노드 에러 포트로 보낸다
     // (`resumeFrameFromInvoker`, REQ-SUBWF-018).
-    let frameResult = await this.captureCalledFrameFailure(() =>
+    let frameResult = await this.captureCalledFrameFailure(async () =>
       this.driveResumeFrame(savedExecution, context, {
-        workflowId: innermost.workflowId,
+        frame: this.restoreFrame(
+          context,
+          await this.loadAndBuildGraph(innermost.workflowId),
+          { depth: frames.length, callCount, workflowInput },
+        ),
         startNode: node,
         runTurn,
-        workflowInput,
         resultBasis: 'last-executed',
-        executedNodes,
       }),
     );
     if (frameResult.parked) return { parked: true, output: undefined };
@@ -3053,13 +3060,14 @@ export class ExecutionEngineService
       frameResult = await this.captureCalledFrameFailure(() =>
         this.resumeFrameFromInvoker(savedExecution, context, {
           workflowId: frames[i].workflowId,
+          depth: i + 1,
+          callCount,
           invokerNode,
           inner,
           waitingNodeExec: nodeExec,
           invokerRowHops: frames.length - 2 - i,
           workflowInput,
           resultBasis: 'last-executed',
-          executedNodes,
         }),
       );
       if (frameResult.parked) return { parked: true, output: undefined };
@@ -3080,13 +3088,14 @@ export class ExecutionEngineService
     // 맨 바깥 frame 의 실패는 바깥으로 넘길 호출 노드가 없어 그대로 던진다(호출부가 실행을 마감한다).
     return this.resumeFrameFromInvoker(savedExecution, context, {
       workflowId: savedExecution.workflowId,
+      depth: 0,
+      callCount,
       invokerNode: topInvokerNode,
       inner: frameResult,
       waitingNodeExec: nodeExec,
       invokerRowHops: frames.length - 1,
       workflowInput,
       resultBasis: 'sorted-last',
-      executedNodes,
     });
   }
 
@@ -3109,12 +3118,10 @@ export class ExecutionEngineService
     savedExecution: Execution,
     context: ExecutionContext,
     opts: {
-      workflowId: string;
+      frame: RestoredFrame;
       startNode: Node;
-      executedNodes: Set<string>;
       /** 가장 안쪽 frame 만 준다. `startNode` 의 턴을 돌린다. */
       runTurn?: CalledFramesDriveParams['runTurn'];
-      workflowInput: Record<string, unknown>;
       /**
        * 이 frame 의 결과를 어느 노드에서 읽는지(위 JSDoc). 빠뜨리면 컴파일이 막도록 필수로 둔다.
        * - `'last-executed'`: 서브 워크플로우 frame. 마지막으로 실행한 노드의 출력.
@@ -3124,28 +3131,15 @@ export class ExecutionEngineService
     },
   ): Promise<{ parked: boolean; output: unknown }> {
     const executionId = savedExecution.id;
-    const graphState = await this.loadAndBuildGraph(opts.workflowId);
-    const {
-      sortedNodeIds,
-      sortedIndexMap,
-      nodeMap,
-      forwardEdges,
-      outgoingEdgeMap,
-      backEdgeMap,
-    } = graphState;
+    const { graphState, reachable, executedNodes, input } = opts.frame;
+    const { sortedNodeIds, sortedIndexMap, outgoingEdgeMap } = graphState;
     const startPointer = sortedIndexMap.get(opts.startNode.id);
     if (startPointer === undefined) {
       throw new RehydrationError(
         'RESUME_CHECKPOINT_MISSING',
-        `중첩 재개 노드 ${opts.startNode.id} 가 workflow ${opts.workflowId} sorted graph 에 없음`,
+        `중첩 재개 노드 ${opts.startNode.id} 가 workflow ${opts.startNode.workflowId} sorted graph 에 없음`,
       );
     }
-    const reachable = this.graphTraversal.seedInitialReachability(
-      sortedNodeIds,
-      nodeMap,
-      forwardEdges,
-    );
-    for (const nid of opts.executedNodes) reachable.add(nid);
     reachable.add(opts.startNode.id);
     const nodeExecutionCount = new Map<string, number>();
 
@@ -3158,29 +3152,13 @@ export class ExecutionEngineService
     }
 
     // startNode 완료 → executedNodes 등록 + reachability 전파 + back-edge.
-    opts.executedNodes.add(opts.startNode.id);
-    this.graphTraversal.propagateReachability(
-      opts.startNode.id,
-      outgoingEdgeMap,
+    executedNodes.add(opts.startNode.id);
+    const pointer = this.graphTraversal.advanceFrom(
+      graphState,
+      startPointer,
       context.nodeOutputCache,
       reachable,
     );
-    let pointer = startPointer + 1;
-    const backEdgesFromStart = backEdgeMap.get(opts.startNode.id);
-    if (backEdgesFromStart?.length) {
-      const activated = this.findActivatedBackEdge(
-        opts.startNode.id,
-        backEdgesFromStart,
-        context.nodeOutputCache,
-      );
-      if (activated) {
-        for (let i = activated.targetIndex; i <= startPointer; i++) {
-          reachable.delete(sortedNodeIds[i]);
-        }
-        reachable.add(sortedNodeIds[activated.targetIndex]);
-        pointer = activated.targetIndex;
-      }
-    }
     nodeExecutionCount.set(opts.startNode.id, 0);
 
     const dispatchResult = await this.runNodeDispatchLoop({
@@ -3188,11 +3166,11 @@ export class ExecutionEngineService
       savedExecution,
       context,
       graphState,
-      executedNodes: opts.executedNodes,
+      executedNodes,
       reachable,
       nodeExecutionCount,
       pointer,
-      input: opts.workflowInput,
+      input,
       dispatchMeta: {
         startedAt: savedExecution.startedAt?.toISOString(),
         mode: 'manual',
@@ -3282,15 +3260,22 @@ export class ExecutionEngineService
     context: ExecutionContext,
     opts: {
       workflowId: string;
+      /** 이 frame 의 깊이와 전체 호출 수(`restoreFrame`). */
+      depth: number;
+      callCount: number;
       invokerNode: Node;
       inner: Exclude<ResumedFrameOutcome, { parked: true }>;
       waitingNodeExec: NodeExecution;
       invokerRowHops: number;
       workflowInput: Record<string, unknown>;
       resultBasis: 'last-executed' | 'sorted-last';
-      executedNodes: Set<string>;
     },
   ): Promise<{ parked: boolean; output: unknown }> {
+    const frame = this.restoreFrame(
+      context,
+      await this.loadAndBuildGraph(opts.workflowId),
+      opts,
+    );
     const invokerRow = await this.findResumedInvokerRow(
       savedExecution.id,
       opts.waitingNodeExec,
@@ -3307,7 +3292,7 @@ export class ExecutionEngineService
         invokerNode: opts.invokerNode,
         invokerRow,
         failure: opts.inner.failure,
-        executedNodes: opts.executedNodes,
+        executedNodes: frame.executedNodes,
       });
     } else {
       await this.completeCalledFrame({
@@ -3316,15 +3301,13 @@ export class ExecutionEngineService
         invokerNode: opts.invokerNode,
         invokerRow,
         subOutput: opts.inner.output,
-        executedNodes: opts.executedNodes,
+        executedNodes: frame.executedNodes,
       });
     }
     return this.driveResumeFrame(savedExecution, context, {
-      workflowId: opts.workflowId,
+      frame,
       startNode: opts.invokerNode,
-      workflowInput: opts.workflowInput,
       resultBasis: opts.resultBasis,
-      executedNodes: opts.executedNodes,
     });
   }
 
@@ -3423,7 +3406,7 @@ export class ExecutionEngineService
         `Execution ${executionId}: 재개한 서브 워크플로우 실패를 넘길 호출 노드 ${invokerNode.id} 의 RUNNING 행이 없다 — ` +
           `행 마감과 NODE_FAILED 이벤트를 건너뛰고 에러 포트로 진행한다`,
       );
-      fallbackMessage = this.hasConnectedErrorEdge(
+      fallbackMessage = this.graphTraversal.hasErrorEdge(
         invokerNode.id,
         outgoingEdgeMap,
       )
@@ -3831,29 +3814,93 @@ export class ExecutionEngineService
    * `nodeExecutionId` 를 주면 그 행 하나만 마감한다. 크래시한 AI 재개 턴을 다시 돌리는
    * 경로({@link replayCrashedAiTurn})가 쓴다. 중첩 실행에서는 호출 노드 행이 park 중에도
    * RUNNING 이고 재생 뒤 bubble-up 이 그 아래에서 이어 가므로 닫지 않는다.
+   *
+   * Background 본문의 행은 닫지 않는다({@link findRunningMainRows}). 본문을 돌리던 서버가 죽어 남은 행은
+   * 본문을 다시 돌릴 때 {@link failRowsOfInterruptedBody} 가 닫는다.
    */
   private async failOrphanRunningNodeExecutions(
     executionId: string,
     nodeExecutionId?: string,
   ): Promise<void> {
-    const qb = this.nodeExecutionRepository
+    const ids = nodeExecutionId
+      ? [nodeExecutionId]
+      : (await this.findRunningMainRows(executionId)).map(({ id }) => id);
+    await this.failSupersededRows(executionId, ids, {
+      message: 'Node run superseded by crash re-drive (§7.5 case B)',
+    });
+  }
+
+  /**
+   * 메인 실행의 `running` 행. Background 본문은 다른 워커에서 계속 돌 수 있으므로 본문의 행은 뺀다
+   * ([「Background 본문의 행」](CLE-EXEC-RECOVERY-RESTORE#background-본문의-행)).
+   */
+  private async findRunningMainRows(
+    executionId: string,
+    manager?: EntityManager,
+  ): Promise<NodeExecution[]> {
+    const nodeExecutions =
+      manager?.getRepository(NodeExecution) ?? this.nodeExecutionRepository;
+    const nodes = manager?.getRepository(Node) ?? this.nodeRepository;
+    const running = await nodeExecutions.find({
+      where: { executionId, status: NodeExecutionStatus.RUNNING },
+    });
+    return withoutBackgroundBodyRows(running, { nodeExecutions, nodes });
+  }
+
+  /**
+   * 서버가 죽어 끊긴 본문이 남긴 `running` 행을 닫는다. 큐가 같은 작업을 다시 배달하면 본문은 처음부터 새 행으로 돈다.
+   * 부르는 노드와 컨테이너의 행은 안쪽이 도는 동안 `running` 이므로 `running` 인 행만 따라 내려간다. 본문 안
+   * Background 의 행은 이미 끝나 있어서 그 본문의 행에는 닿지 않는다.
+   *
+   * 앞선 워커가 죽었는지는 확인하지 않는다. 작업 잠금만 놓치고 살아 있으면 그 워커가 실행 중인 행도 닫힌다. 메인
+   * 재구동이 받아들인 한계와 같다([남은 zombie race](CLE-EXEC-RECOVERY-REDRIVE#남은-zombie-race)).
+   */
+  private async failRowsOfInterruptedBody(
+    executionId: string,
+    backgroundRowId: string,
+  ): Promise<void> {
+    const ids = new Set<string>();
+    let parents = [backgroundRowId];
+    while (parents.length > 0) {
+      const rows = await this.nodeExecutionRepository.find({
+        where: {
+          executionId,
+          parentNodeExecutionId: In(parents),
+          status: NodeExecutionStatus.RUNNING,
+        },
+        select: { id: true },
+      });
+      parents = rows.map(({ id }) => id).filter((id) => !ids.has(id));
+      for (const id of parents) ids.add(id);
+    }
+    await this.failSupersededRows(executionId, [...ids], {
+      code: EngineErrorCode.SERVER_INTERRUPTED,
+      message:
+        'Node run interrupted: the server running the background body stopped',
+    });
+  }
+
+  /** 새 행으로 다시 실행할 노드의 `running` 행을 `failed` 로 닫는다. */
+  private async failSupersededRows(
+    executionId: string,
+    ids: string[],
+    error: { code?: string; message: string },
+  ): Promise<void> {
+    if (ids.length === 0) return;
+    await this.nodeExecutionRepository
       .createQueryBuilder()
       .update(NodeExecution)
       .set({
         status: NodeExecutionStatus.FAILED,
-        error: {
-          message: 'Node run superseded by crash re-drive (§7.5 case B)',
-        },
+        error,
         finishedAt: new Date(),
       })
       .where('execution_id = :executionId', { executionId })
       .andWhere('status = :running', {
         running: NodeExecutionStatus.RUNNING,
-      });
-    if (nodeExecutionId) {
-      qb.andWhere('id = :nodeExecutionId', { nodeExecutionId });
-    }
-    await qb.execute();
+      })
+      .andWhere('id IN (:...ids)', { ids })
+      .execute();
   }
 
   /**
@@ -3864,9 +3911,7 @@ export class ExecutionEngineService
   private async closeApprovalsOfRestartedSopNodes(
     executionId: string,
   ): Promise<void> {
-    const running = await this.nodeExecutionRepository.find({
-      where: { executionId, status: NodeExecutionStatus.RUNNING },
-    });
+    const running = await this.findRunningMainRows(executionId);
     if (running.length === 0) return;
     const sopNodes = await this.nodeRepository.findBy({
       id: In([...new Set(running.map((row) => row.nodeId))]),
@@ -3892,7 +3937,11 @@ export class ExecutionEngineService
     const crashedTurn = await this.findCrashedAiTurn(savedExecution);
     if (!crashedTurn) return false;
     const executionId = savedExecution.id;
-    const replayContext = await this.rehydrateContext(savedExecution, null);
+    const replayContext = await this.rehydrateContext(
+      savedExecution,
+      null,
+      crashedTurn.oldRow,
+    );
     try {
       this.buildRetryReentryState(
         savedExecution,
@@ -3941,9 +3990,7 @@ export class ExecutionEngineService
       );
       return null;
     };
-    const running = await this.nodeExecutionRepository.find({
-      where: { executionId, status: NodeExecutionStatus.RUNNING },
-    });
+    const running = await this.findRunningMainRows(executionId);
     const aiRows = running.filter((r) =>
       isAiResumedWaitingEnvelope(r.outputData),
     );
@@ -4078,7 +4125,7 @@ export class ExecutionEngineService
    * 같은 stale RUNNING 을 re-claim 해 재구동 중일 수 있다. 그 경우 본 조건부 UPDATE
    * (`WHERE status='running'`)가 정상 재구동 중인 세그먼트를 `WORKER_HEARTBEAT_TIMEOUT`
    * 로 잘못 마감할 수 있다. 발생 창은 "job stalled 소진 == 서버 부팅 스캔" 이 겹치는
-   * 극히 narrow 한 순간에 한정되고, per-node COMPLETED skip 으로 완료 노드는 보존되며,
+   * 극히 narrow 한 순간에 한정되고, 재구동이 시작할 때 읽은 끝난 노드는 다시 실행하지 않으며,
    * 완전 fencing 은 세그먼트-start/owner-token 영속(defer, §Rationale)에 의존한다.
    * 이는 이미 문서화된 zombie double-drive 노출과 동일 class 로, 신규 회귀가 아니다.
    */
@@ -4122,7 +4169,12 @@ export class ExecutionEngineService
 
       // 자식 RUNNING NodeExecution cascade 마감 (유령 running 제거 — 옛 recoverStuck
       // Executions cascade 와 동일). Execution UPDATE 가 affected:1 이었으므로 여기까지
-      // 온 경우만 실행된다(멱등 안전).
+      // 온 경우만 실행된다(멱등 안전). Background 본문은 메인이 끝나도 계속 돌므로 본문의 행은 닫지 않는다.
+      const rows = await this.findRunningMainRows(executionId, manager);
+      if (rows.length === 0) {
+        finalized = true;
+        return;
+      }
       await manager
         .createQueryBuilder()
         .update(NodeExecution)
@@ -4139,6 +4191,7 @@ export class ExecutionEngineService
         })
         .where('execution_id = :executionId', { executionId })
         .andWhere('status = :running', { running: NodeExecutionStatus.RUNNING })
+        .andWhere('id IN (:...ids)', { ids: rows.map(({ id }) => id) })
         .execute();
       finalized = true;
     });
@@ -4160,8 +4213,8 @@ export class ExecutionEngineService
   /**
    * §7.5 case B — 크래시/재시작 RUNNING 세그먼트 re-drive 드라이브. waiting 재개
    * (case A, `driveResumeAwaited`)와 달리 도착 payload·waiting 노드·turn 핸들러가
-   * 없다. rehydrateContext 로 완료 노드(execution_node_log)를 복원한 뒤 그래프를
-   * `runNodeDispatchLoop({pointer:0, skipExecutedNodes:true})` 로 frontier 부터
+   * 없다. rehydrateContext 로 끝난 노드를 복원한 뒤 그래프를
+   * `runNodeDispatchLoop({pointer:0})` 로 frontier 부터
    * forward 재구동한다(임의 노드 타입 — §7.2 일반화). 완료 노드는 미재실행(§7.3).
    *
    * 재구동 도중 새 blocking 노드 도달 시 정상 park → WAITING 유지 + 다음
@@ -4221,12 +4274,11 @@ export class ExecutionEngineService
       await this.closeApprovalsOfRestartedSopNodes(executionId);
       await this.failOrphanRunningNodeExecutions(executionId);
 
-      // 완료 노드 복원 — waiting 노드가 없으므로 null. execution_node_log +
-      // 완료 NodeExecution.outputData 로 _executedNodes/nodeOutputCache 재구성.
+      // 끝난 노드 복원 — waiting 노드가 없으므로 null. 끝난 노드의 행으로
+      // _restoredCalls/nodeOutputCache 재구성.
       // ⚠️ zombie 잔여 race(§Rationale): stale 판정은 heartbeat 없는 started_at 기준이라
-      // 원 워커가 아직 살아있는데(hang/네트워크 단절 후 부활) 재구동될 수 있다. 완료 노드
-      // COMPLETED skip 으로 완화하되 in-flight 노드 단위 fencing 은 PR4 BullMQ stalled 로
-      // 완결한다(현행 fail-path 도 동일 노출 — 신규 회귀 아님).
+      // 원 워커가 아직 살아있는데(hang/네트워크 단절 후 부활) 재구동될 수 있다. 여기서 읽은
+      // 끝난 노드는 다시 실행하지 않지만 그 뒤에 원 워커가 끝낸 노드는 다시 실행할 수 있다.
       const context = await this.rehydrateContext(savedExecution, null);
       const graphState = await this.loadAndBuildGraph(
         savedExecution.workflowId,
@@ -4263,32 +4315,21 @@ export class ExecutionEngineService
     graphState: ExecutionGraphState,
   ): Promise<void> {
     const executionId = savedExecution.id;
-    const { sortedNodeIds, nodeMap, forwardEdges, outgoingEdgeMap } =
-      graphState;
+    const { sortedNodeIds } = graphState;
     try {
-      // reachability seed: (트리거 + no-incoming) + 복원된 완료 노드 + 완료 노드의
-      // downstream(propagate). 완료 노드의 출력이 nodeOutputCache 에 복원돼 있으므로
-      // frontier(미완료 reachable 노드)가 reachable 로 열린다.
-      const reachable = this.graphTraversal.seedInitialReachability(
-        sortedNodeIds,
-        nodeMap,
-        forwardEdges,
+      // 끝난 노드는 `reachable` 에 없으므로 처음부터 훑어도 다시 실행하지 않는다. 순환이
+      // 되돌아가며 다시 연 노드만 한 번 더 실행한다. Execution 은 이미 RUNNING
+      // (re-claim)이라 상태 전이가 필요 없다. 입력 규칙은 `reentryWorkflowInput` 에 있다.
+      // 크래시 전에 끝나지 않은 진입 노드(Manual Trigger)가 저장된 입력을 받는다.
+      const { reachable, executedNodes, input } = this.restoreFrame(
+        context,
+        graphState,
+        {
+          depth: 0,
+          callCount: 1,
+          workflowInput: this.reentryWorkflowInput(savedExecution),
+        },
       );
-      const executedNodes = context._executedNodes ?? new Set<string>();
-      context._executedNodes = executedNodes;
-      for (const nid of executedNodes) {
-        reachable.add(nid);
-        this.graphTraversal.propagateReachability(
-          nid,
-          outgoingEdgeMap,
-          context.nodeOutputCache,
-          reachable,
-        );
-      }
-
-      // pointer=0 + skipExecutedNodes: 완료 prefix 를 §7.3 가드로 건너뛰고
-      // frontier(미완료 reachable 노드)부터 forward. Execution 은 이미 RUNNING
-      // (re-claim)이라 상태 전이 불필요.
       const dispatchResult = await this.runNodeDispatchLoop({
         executionId,
         savedExecution,
@@ -4298,10 +4339,7 @@ export class ExecutionEngineService
         reachable,
         nodeExecutionCount: new Map<string, number>(),
         pointer: 0,
-        // workflowInput 규칙은 `reentryWorkflowInput` 참조 — 크래시 전 미완료
-        // 진입 노드(Manual Trigger)가 재구동 시 durable 입력을 받는다.
-        input: this.reentryWorkflowInput(savedExecution),
-        skipExecutedNodes: true,
+        input,
         dispatchMeta: {
           startedAt: savedExecution.startedAt?.toISOString(),
           mode: 'manual',
@@ -4497,7 +4535,7 @@ export class ExecutionEngineService
     //  (b) RUNNING → BullMQ **stalled 재배달**(워커 크래시로 lock 소실 → 다른 워커에
     //      재배달)이다. 크래시한 active 세그먼트를 §7.5 case B 로 재구동한다(PR3
     //      `redriveStuckExecution` 재사용). BullMQ job lock 이 동시 처리를 막으므로
-    //      별도 DB claim 불요; 완료 노드 skip·orphan RUNNING 마감은 redrive 가 담당.
+    //      별도 DB claim 불요; 끝난 노드 복원과 남은 RUNNING 행 마감은 redrive 가 담당.
     //  (c) terminal(completed/failed/cancelled)·WAITING_FOR_INPUT → 이미 종결/park.
     //      재실행 금지 — ack-discard.
     if (execution.status === ExecutionStatus.RUNNING) {
@@ -4596,13 +4634,11 @@ export class ExecutionEngineService
     input: unknown,
     options: InlineExecutionOptions,
   ): Promise<unknown> {
-    const {
-      executionId,
-      context,
-      executedNodes,
-      recursionDepth,
-      parentNodeExecutionId,
-    } = options;
+    const { executionId, context, recursionDepth, parentNodeExecutionId } =
+      options;
+    // 호출마다 따로 둔다. 같은 서브 워크플로우를 다시 부르면 노드 ID 가 같아서, 함께 쓰면 앞선 호출에서 끝난 노드의
+    // 출력을 이번 호출의 노드가 입력으로 받는다.
+    const executedNodes = new Set<string>();
 
     // Strip _selectedPort from input — this is parent execution metadata
     // that must not leak into the sub-workflow (it would cause all downstream
@@ -4945,33 +4981,12 @@ export class ExecutionEngineService
 
         lastOutput = resolveNodeResultValue(context, node.id);
 
-        // Propagate reachability to downstream nodes through activated edges
-        this.graphTraversal.propagateReachability(
-          nodeId,
-          outgoingEdgeMap,
+        pointer = this.graphTraversal.advanceFrom(
+          { sortedNodeIds, outgoingEdgeMap, backEdgeMap },
+          pointer,
           context.nodeOutputCache,
           reachable,
         );
-
-        // Back-edge handling
-        const backEdgesFromNode = backEdgeMap.get(nodeId);
-        if (backEdgesFromNode?.length) {
-          const activated = this.findActivatedBackEdge(
-            nodeId,
-            backEdgesFromNode,
-            context.nodeOutputCache,
-          );
-          if (activated) {
-            for (let i = activated.targetIndex; i <= pointer; i++) {
-              reachable.delete(sortedNodeIds[i]);
-            }
-            reachable.add(sortedNodeIds[activated.targetIndex]);
-            pointer = activated.targetIndex;
-            continue;
-          }
-        }
-
-        pointer++;
       }
       // 마지막 노드가 신호를 보지 않고 한도를 넘겨 끝났어도 한도를 넘긴 호출이다.
       subWorkflowTimeout.throwIfExpired();
@@ -5414,7 +5429,6 @@ export class ExecutionEngineService
       // gatherNodeInput uses executedNodes to confirm predecessor completion.
       // Keeping them in the set ensures downstream nodes see predecessor output.
       const executedNodes = new Set<string>();
-      context._executedNodes = executedNodes;
       // 단일 노드 실행 (§1.3) — singleNodeId 가 세팅되면 대상 노드 1개만 reachable
       // seed 하고(explicitEntryIds) downstream 으로 전파하지 않는다(§1.2 구분).
       // previousExecutionId 의 predecessor 출력을 nodeOutputCache 에 pre-seed 해
@@ -5581,36 +5595,13 @@ export class ExecutionEngineService
           if (parkSignal === PARK_RELEASED) return;
         }
 
-        // Propagate reachability to downstream nodes through activated edges.
         // Must happen after blocking interactions which may set _selectedPort.
-        this.graphTraversal.propagateReachability(
-          nodeId,
-          outgoingEdgeMap,
+        pointer = this.graphTraversal.advanceFrom(
+          { sortedNodeIds, outgoingEdgeMap, backEdgeMap },
+          pointer,
           context.nodeOutputCache,
           reachable,
         );
-
-        // Check for activated back-edges (cyclic workflow support)
-        const backEdgesFromNode = backEdgeMap.get(nodeId);
-        if (backEdgesFromNode?.length) {
-          const activated = this.findActivatedBackEdge(
-            nodeId,
-            backEdgesFromNode,
-            context.nodeOutputCache,
-          );
-          if (activated) {
-            // Clear reachability for nodes in the re-execution range
-            for (let i = activated.targetIndex; i <= pointer; i++) {
-              reachable.delete(sortedNodeIds[i]);
-            }
-            // Re-add the back-edge target so it executes on the next pass
-            reachable.add(sortedNodeIds[activated.targetIndex]);
-            pointer = activated.targetIndex;
-            continue;
-          }
-        }
-
-        pointer++;
       }
 
       // 11. Mark execution as completed. outputData/finishedAt/durationMs 를 먼저
@@ -7692,7 +7683,7 @@ export class ExecutionEngineService
       },
     );
     // §3.2 — error 포트에 연결된 엣지가 없으면 Stop Workflow 폴백.
-    return this.hasConnectedErrorEdge(node.id, outgoingEdgeMap)
+    return this.graphTraversal.hasErrorEdge(node.id, outgoingEdgeMap)
       ? null
       : errorMessage;
   }
@@ -7711,19 +7702,6 @@ export class ExecutionEngineService
       (finalOutput as Record<string, unknown>)._selectedPort ===
         RESERVED_ERROR_PORT_ID
     );
-  }
-
-  /**
-   * 해당 노드의 outgoing edge 중 `sourcePort === 'error'` 인 것이 하나라도
-   * 있으면 true. spec/5-system/3-error-handling.md §3.2 의 "error 포트 엣지
-   * 연결 여부" 판정.
-   */
-  private hasConnectedErrorEdge(
-    nodeId: string,
-    outgoingEdgeMap: Map<string, GraphEdge[]>,
-  ): boolean {
-    const edges = outgoingEdgeMap.get(nodeId) ?? [];
-    return edges.some((e) => e.sourcePort === RESERVED_ERROR_PORT_ID);
   }
 
   /**
@@ -7924,36 +7902,10 @@ export class ExecutionEngineService
     );
     const ctxKey = this.contextKeyOf(context);
     for (const [predId, storedOutput] of outputs) {
-      this.restoreStoredNodeOutput(ctxKey, predId, storedOutput);
+      const { structured, flat } = readStoredOutput(storedOutput);
+      this.contextService.setNodeOutputs(ctxKey, predId, structured, flat);
       executedNodes.add(predId);
     }
-  }
-
-  /**
-   * DB 에 저장한 완료 노드 출력(`NodeExecution.outputData`)으로 두 캐시를 되살린다. 정상
-   * 실행의 노드 완료와 같은 값을 만든다. 구조화 캐시에는 핸들러 반환값을, 평면 캐시에는
-   * 그 값의 평면 모양에 고른 포트를 붙인 값을 쓴다. 그래서 다음 노드 `$input` · 포트
-   * 라우팅 · `$node[X].output` 이 재개 전과 같다(NERV Task CLE-T-JDYHCF).
-   *
-   * 저장 값은 다섯 필드 정본 `{ config, output, … }` 이라 `adaptHandlerReturn` 으로
-   * 정규화한다. 정본이 아닌 옛 행(배포 이전 · 원시값 · 배열)은 `wrapBareAsNodeHandlerOutput`
-   * 으로 감싼다. 이 함수는 어떤 모양도 예외 없이 받는다. 재개 복원(`rehydrateContext`)과
-   * 단일 노드 실행의 앞 노드 출력 채우기가 쓴다.
-   */
-  private restoreStoredNodeOutput(
-    ctxKey: string,
-    nodeId: string,
-    storedOutput: unknown,
-  ): void {
-    const adapted = isCanonicalHandlerOutput(storedOutput)
-      ? adaptHandlerReturn(storedOutput)
-      : wrapBareAsNodeHandlerOutput(storedOutput);
-    this.contextService.setNodeOutputs(
-      ctxKey,
-      nodeId,
-      adapted,
-      this.applyPortSelection(toEngineFlatShape(adapted)),
-    );
   }
 
   /**
@@ -8058,70 +8010,9 @@ export class ExecutionEngineService
     return hasAnyInput ? merged : workflowInput;
   }
 
-  /**
-   * If a handler returned { port, data, ... }, convert to { ...data, _selectedPort }
-   * so downstream routing can filter edges by port.
-   * Extra root-level fields (e.g. expression, value) are preserved for the execution record.
-   *
-   * **Array guard**: 5필드 모델(`{config, output, port, ...}`)에서 user 가
-   * `output: { data: [array] }` 처럼 `data` 키 (배열) 를 직접 사용하는 경우,
-   * `toEngineFlatShape` 가 envelope 의 `output` 키를 spread 해 `{ data: [array],
-   * port }` 형태로 만든다. 그러면 본 함수가 legacy `{port, data}` envelope 으로
-   * 오인하고 `{...data}` 로 array 를 인덱스 키로 spread (`{0: ..., 1: ...}`).
-   * 그 결과 다음 노드 input 이 깨진 객체로 도착해 `dataField='data'` 추출이 실패.
-   * 따라서 **`data` 가 plain object 일 때만 unwrap**, array/primitive 는 `data`
-   * 키 그대로 보존하고 `port → _selectedPort` 만 변환.
-   *
-   * 이 값은 연결선 라우팅과 대기 판정에만 쓴다. 다음 노드 `$input` 은 구조화 출력
-   * 캐시에서 읽는다({@link gatherNodeInput}, NERV Task CLE-T-ZJR3AF).
-   */
-  // C-1 step2 — EngineDriver member (port 라우팅, orchestrator 가 driver 경유).
+  /** {@link applyPortSelection} 을 driver 로 부르는 자리(`AiTurnOrchestrator`)에 내준다. */
   public applyPortSelection(output: unknown): unknown {
-    if (
-      output &&
-      typeof output === 'object' &&
-      !Array.isArray(output) &&
-      'port' in output &&
-      'data' in output
-    ) {
-      const { port, data, ...extra } = output as Record<string, unknown>;
-      // Legacy {port, data} envelope: data 가 plain object 일 때만 unwrap.
-      if (data && typeof data === 'object' && !Array.isArray(data)) {
-        const base = data as Record<string, unknown>;
-        return { ...base, ...extra, _selectedPort: port };
-      }
-      // data 가 array / primitive / null: unwrap 시 array spread 가 발생해
-      // next input 이 `{0:..., 1:...}` 로 깨지므로 키 보존.
-      return { ...extra, data, _selectedPort: port };
-    }
-    return output;
-  }
-
-  /**
-   * Check if any back-edge from the given source node should be activated.
-   * A back-edge is activated when its sourcePort matches the selected port
-   * (or the source has no port selection at all).
-   *
-   * @internal — EngineDriver 계약(ENGINE_DRIVER)을 통해서만 호출. 모듈 외부 직접 참조 금지.
-   */
-  // C-1 step4 — EngineDriver member (RetryTurnService.resumeGraphAfterRetry 가 driver 경유).
-  public findActivatedBackEdge(
-    sourceNodeId: string,
-    backEdges: Array<{ edge: GraphEdge; targetIndex: number }>,
-    nodeOutputCache: Record<string, unknown>,
-  ): { edge: GraphEdge; targetIndex: number } | null {
-    const sourceOutput = nodeOutputCache[sourceNodeId];
-    for (const backEdge of backEdges) {
-      if (
-        !this.graphTraversal.isPortFiltered(
-          sourceOutput,
-          backEdge.edge.sourcePort,
-        )
-      ) {
-        return backEdge;
-      }
-    }
-    return null;
+    return applyPortSelection(output);
   }
 
   /**
@@ -8859,6 +8750,12 @@ export class ExecutionEngineService
     const bgKeySuffix =
       job.backgroundRunId || job.parentNodeExecutionId || 'root';
     const bgKey = `bg:${job.executionId}:${bgKeySuffix}`;
+    if (job.parentNodeExecutionId) {
+      await this.failRowsOfInterruptedBody(
+        job.executionId,
+        job.parentNodeExecutionId,
+      );
+    }
     const context = this.contextService.createContext(
       job.executionId,
       job.workflowId,
@@ -8883,9 +8780,6 @@ export class ExecutionEngineService
     // 옛 작업에는 필드가 없어 본문의 반복 변수는 비어 있다.
     if (job.itemContext) context.itemContext = { ...job.itemContext };
     if (job.loopContext) context.loopContext = { ...job.loopContext };
-    // 본문의 Workflow 노드가 동기로 부른 서브 워크플로우는 이 집합을 이어 쓴다. 메인 실행처럼 맥락에도 넣는다.
-    const executedNodes = new Set<string>();
-    context._executedNodes = executedNodes;
 
     try {
       const run = this.executeInline(
@@ -8894,7 +8788,6 @@ export class ExecutionEngineService
         {
           executionId: job.executionId,
           context,
-          executedNodes,
           recursionDepth: job.recursionDepth ?? 0,
           parentNodeExecutionId: job.parentNodeExecutionId || undefined,
           entryNodeIds: job.bodyEntryNodeIds,
@@ -9138,8 +9031,8 @@ export class ExecutionEngineService
    * `$node[X].output` 과 다음 노드 `$input` 에 보인다(NERV Task CLE-T-CE5YR3).
    * `contextService.seedNodeOutput` · `setNodeOutputs` 를 직접 부르는 다른 지점은 병렬 분기
    * 본문에서 닿지 않는다. 재개 시 캐시 복원(`rehydrateContext`), 단일 노드 실행의 앞 노드
-   * 출력 채우기(`seedSingleNodePredecessorOutputs` → `restoreStoredNodeOutput`),
-   * 서브워크플로 트리거 출력(`executeInline`), 멈춘 AI 턴 재실행(`replayCrashedAiTurn`)은
+   * 출력 채우기(`seedSingleNodePredecessorOutputs`), 서브 워크플로우의 트리거 출력(`executeInline` 과 재개할 때의
+   * `restoreFrame`), 멈춘 AI 턴 재실행(`replayCrashedAiTurn`)은
    * 분기 사본이 만들어지기 전이거나 별도 그래프의 루프에서 실행된다. 폼 · 버튼 · AI 턴 상호작용과 재시도 턴은 분기에 둘 수 없는
    * 블로킹 노드가 쓴다. 이 목록은 `output-write-sites.spec.ts` 가 고정한다.
    */
@@ -9542,24 +9435,12 @@ export class ExecutionEngineService
       context.nodeOutputCache,
       reachable,
     );
-    // 출구 노드는 병렬 분기 밖으로 나가는 연결선과 함께 같은 병렬 분기 안으로
-    // 이어지는 연결선도 가질 수 있다. 병렬 분기 본문 노드는 이미 위에서 실행했으므로
-    // 본문 밖의 다음 노드(합류 노드 등)만 `reachable` 에 넣는다. 본문 노드를 넣으면
-    // 호출한 루프가 그 노드를 한 번 더 실행한다.
-    const exitTargets = new Set<string>();
-    for (const branch of plan.branches) {
-      for (const exitId of branch.exitNodeIds) {
-        this.graphTraversal.propagateReachability(
-          exitId,
-          outgoingEdgeMap,
-          context.nodeOutputCache,
-          exitTargets,
-        );
-      }
-    }
-    for (const targetId of exitTargets) {
-      if (!plan.allBodyNodeIds.has(targetId)) reachable.add(targetId);
-    }
+    this.graphTraversal.openParallelExits(
+      plan,
+      outgoingEdgeMap,
+      context.nodeOutputCache,
+      reachable,
+    );
     return branchWrittenNodeIds;
   }
 

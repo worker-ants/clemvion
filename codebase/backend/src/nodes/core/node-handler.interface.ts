@@ -1,5 +1,6 @@
 import type { TriggerIdentity, VerifiedPrincipal } from './trigger-identity';
 import type { ConversationThread } from '../../shared/conversation-thread/conversation-thread.types';
+import type { RestoredCall } from '../../shared/execution-resume/restored-call.types';
 import type { ResumeCallStackFrame } from '../../shared/execution-resume/resume-call-stack.types';
 import type { SopTurnInput } from '../../modules/sop/runner/sop-runner.types';
 
@@ -206,12 +207,10 @@ export interface ExecutionContext {
    */
   conversationThread: ConversationThread;
   /**
-   * 엔진 내부 상태 — sub-workflow inline execution 경로 (`runExecution` 의
-   * `executeInline` branch) 에서만 set. `_` prefix 가 internal 신호.
-   * `WorkflowHandler` 만 정당하게 읽으며 (sub-workflow bridge), 다른
-   * 핸들러는 접근하지 않아야 한다.
+   * 엔진 내부 상태. DB 에서 이어서 실행할 때만 들어가고 핸들러는 읽지 않는다. 바깥 그래프부터 이어서 실행할 노드가 든
+   * 그래프까지 호출마다 끝난 노드가 순서대로 들어 있다.
    */
-  _executedNodes?: Set<string>;
+  _restoredCalls?: RestoredCall[];
   /**
    * 엔진 내부 상태 — `ExecutionContextService` 의 in-memory
    * `Map<key, ExecutionContext>` 라우팅 키 (spec/conventions/execution-context.md

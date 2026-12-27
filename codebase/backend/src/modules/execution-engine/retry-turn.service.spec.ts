@@ -101,9 +101,11 @@ describe('RetryTurnService', () => {
       emitNode: jest.fn().mockResolvedValue(undefined),
     } as unknown as ExecutionEventEmitter;
     mockGraphTraversal = {
-      seedInitialReachability: jest.fn(() => new Set<string>()),
-      propagateReachability: jest.fn(),
-      isPortFiltered: jest.fn(() => false),
+      replaySteps: jest.fn(() => ({
+        reachable: new Set<string>(),
+        executedNodes: new Set<string>(),
+      })),
+      advanceFrom: jest.fn((_graph, pointer: number) => pointer + 1),
     } as unknown as GraphTraversalService;
     mockAiTurnOrchestrator = {
       processAiResumeTurn: jest.fn(),
@@ -122,7 +124,6 @@ describe('RetryTurnService', () => {
       driveCalledFrames: jest
         .fn()
         .mockResolvedValue({ parked: true, output: undefined }),
-      findActivatedBackEdge: jest.fn().mockReturnValue(null),
       clearLlmDefaultConfigCache: jest.fn(),
     } as unknown as jest.Mocked<RetryEngineDriver>;
     contextService = new ExecutionContextService();
@@ -2001,6 +2002,40 @@ describe('RetryTurnService', () => {
       );
       expect(emittedTypesOuter()).not.toContain(
         ExecutionEventType.EXECUTION_FAILED,
+      );
+    });
+
+    it('재시도한 노드에서 되돌아가면 되돌아간 자리부터 이어서 실행한다', async () => {
+      (
+        mockAiTurnOrchestrator.processAiResumeTurn as jest.Mock
+      ).mockImplementation((exec: { status: ExecutionStatus }) => {
+        exec.status = ExecutionStatus.RUNNING;
+        return Promise.resolve(undefined);
+      });
+      (mockDriver.loadAndBuildGraph as jest.Mock).mockResolvedValue({
+        nodes: [{ id: 'first' }, { id: NODE_ID }],
+        sortedNodeIds: ['first', NODE_ID],
+        sortedIndexMap: new Map([
+          ['first', 0],
+          [NODE_ID, 1],
+        ]),
+        backEdgeMap: new Map(),
+        outgoingEdgeMap: new Map(),
+        nodeMap: new Map([[NODE_ID, { id: NODE_ID }]]),
+        forwardEdges: [],
+      });
+      (mockGraphTraversal.advanceFrom as jest.Mock).mockReturnValue(0);
+
+      await service.applyRetryLastTurn(EXEC, SPAWNED_ID);
+
+      expect(mockGraphTraversal.advanceFrom).toHaveBeenCalledWith(
+        expect.anything(),
+        1,
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(mockDriver.runNodeDispatchLoop).toHaveBeenCalledWith(
+        expect.objectContaining({ pointer: 0 }),
       );
     });
 

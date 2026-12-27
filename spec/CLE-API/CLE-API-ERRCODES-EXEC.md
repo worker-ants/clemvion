@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-EXEC"
 title: "에러 코드 카탈로그 — 워크플로우 실행"
 type: "convention"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "805413355299bd7f43606c101785dace278428557c17dd9dad0d38ae7cb86dd2"
+content_hash: "c6f69d8f393ec67a3ccffbaa9b7dd5792be94aa50e86c0c7d0e7309c568840f4"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-KMNQWT"
 source_paths: []
-mirror_sha256: "ab0a58db77e2b73300692795a92016e0460f65c0484c51cd13b68bb80306fbc7"
-etag: "sha256-6c90eb5e0cbb64fcb55c7f0dd88c44007d7b14cda04c90b9526585d3ce02f91f"
+mirror_sha256: "e9f87ed84bd012a89558486774e378946b90cdca22c2cf97e72ebae726046a58"
+etag: "sha256-45cbb5228e378c4fa6de732f243979d1926bbdca087ace30150a5aa119dcafb3"
 ---
 ## 개요
 
@@ -33,7 +33,7 @@ etag: "sha256-6c90eb5e0cbb64fcb55c7f0dd88c44007d7b14cda04c90b9526585d3ce02f91f"
 | `WORKER_HEARTBEAT_TIMEOUT` | `EngineErrorCode` | 활성 세그먼트 job 이 BullMQ stalled 재배달(`maxStalledCount=1`) 시도를 다 씀(워커 최종 실패). 실행 `failed`. 부팅 시 `recoverStuckExecutions` 재구동은 이 코드를 쓰지 않는다(재구동 불가는 `RESUME_CHECKPOINT_MISSING`). 이름의 경위는 §3 | [장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md) |
 | `MAX_ITERATIONS_EXCEEDED` | 메시지 접두 | 코드가 아니다. Loop 노드가 최대 반복 횟수(`maxIterations`, 기본 1000)를 넘으면 메시지 앞에 붙는 접두다. 메시지는 `MAX_ITERATIONS_EXCEEDED: Loop count <count> exceeds maximum <maxIterations>` 나 `MAX_ITERATIONS_EXCEEDED: Loop iteration <i> exceeds maximum <maxIterations>` 다. 행을 남긴 이유는 Rationale 에 있다 | [Loop 노드 「에러」](../CLE-NODE-LOGIC/CLE-NODE-LOOP.md#에러) |
 | `ERROR_PORT_FALLBACK` | 클래스 `readonly code` | 에러 포트로 보내려 했으나 연결된 연결선이 없어 Stop Workflow 로 폴백 | [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md) |
-| `SERVER_INTERRUPTED` | `EngineErrorCode` | 서버가 안전 종료(SIGTERM)할 때 유예 시간(`SIGTERM_GRACE_MS`, 기본 30초)이 지나도 이 인스턴스가 맡은 노드 실행과 실행이 `running` 이면 `failed` 로 닫는다. 입력 대기 중인 실행은 건드리지 않는다 | [안전 종료와 영속 재개 큐 「안전 종료」](../CLE-EXEC/CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료) |
+| `SERVER_INTERRUPTED` | `EngineErrorCode` | 안전 종료 유예 시간(`SIGTERM_GRACE_MS`)이 지나도 `running` 인 이 인스턴스의 노드 실행과 실행을 닫는다. [다시 돈 Background 본문](../CLE-EXEC/CLE-EXEC-RECOVERY-RESTORE.md#background-본문의-행)이 닫은 행에도 쓴다 | [안전 종료와 영속 재개 큐 「안전 종료」](../CLE-EXEC/CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료) |
 | `CALLED_EXECUTION_INPUT_WAIT` | `EngineErrorCode` | 부른 쪽이 결과를 기다리는 자식 실행에서 노드가 입력 대기를 냄. 실행은 `failed`, 그 노드 실행은 `skipped` 이고 둘 다 이 코드를 남긴다 | [입력 대기를 허용하지 않는다](../CLE-EXEC/CLE-EXEC-AWAIT.md#입력-대기를-허용하지-않는다) |
 | `CALLER_LOST` | `EngineErrorCode` | 결과를 기다리던 서버가 없어진 `running` 자식 실행 | [버려진 자식 실행](../CLE-EXEC/CLE-EXEC-AWAIT.md#버려진-자식-실행) |
 
@@ -202,3 +202,4 @@ NERV Task `CLE-T-EGV30Q` 다. 발행과 함께 등재했다(규칙 9). 정의는
 결정일: 2026-12-26
 
 NERV Task `CLE-T-H04HYM` 이다. 사용자가 부모를 취소해 끊긴 자식에는 코드를 두지 않는다([근거](../CLE-EXEC/CLE-EXEC-AWAIT.md#끊긴-자식은-실패가-아니라-취소로-끝낸다)). `SUB_WORKFLOW_*` 는 노드의 에러 포트 코드라 실행 행에 다시 쓰지 않는다.
+

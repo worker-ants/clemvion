@@ -134,7 +134,8 @@ export class BackgroundRunResponseDto {
   parentNodeExecutionId: string;
 
   @ApiProperty({
-    description: 'Background 본문 집계 상태',
+    description:
+      'Background 본문 집계 상태. 서버가 멈춰 끊긴 노드 실행(`error.code: SERVER_INTERRUPTED`)은 본문이 다시 돌면 세지 않는다. 그래서 `failed` 였다가 다른 상태로 바뀔 수 있다.',
     enum: ['pending', 'running', 'completed', 'failed'],
   })
   status: BackgroundRunStatus;

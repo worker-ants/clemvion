@@ -430,7 +430,7 @@ Use this when a slow follow-up (sending emails, notifying external APIs, ...) sh
 ]} />
 
 <Callout type="tip">
-After a server restart, BullMQ's default retry policy re-attempts pending background jobs. Since the original context may already be gone, make the body idempotent or re-triggerable from outside.
+If the server running the body stops, the body runs once more from the beginning. Nodes that had already finished run again too, so an email could be sent twice, for example. Design the body so that running it twice is safe.
 </Callout>
 
 ### Monitoring the background body
@@ -440,6 +440,7 @@ Because the Background body runs detached from the main flow, downstream nodes c
 - **Run Results drawer / Execution detail page**: selecting the Background node card reveals a *Background body run* section beneath the detail view.
   - Shows aggregate status (`pending` / `running` / `completed` / `failed`), started/ended timestamps, and total duration.
   - Lists the body NodeExecutions in chronological order (first 50). Each row shows the node status and duration.
+  - If the server stopped and the body ran again, the interrupted nodes stay in the list as `failed`. When the second run succeeds, the aggregate status is `completed`.
   - If a node failed, or the body ended because a node had to wait for input, the reason appears under that node. The node that had to wait shows as `skipped`. If the body stopped inside a workflow it called, the Workflow node that made the call shows as `skipped`, and the reason names the node that had to wait.
   - When `notifyOnFailure` is enabled and the body failed, the dispatched notifications appear in the same section.
   - While the body is running, the section live-updates over WebSocket and auto-closes the channel on completion.

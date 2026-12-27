@@ -1,8 +1,41 @@
 import { Injectable } from '@nestjs/common';
+import { NODE_TYPES } from '../../../nodes/core/node-types.constants';
 import { RESERVED_ERROR_PORT_ID } from '../../../nodes/core/port-id.util';
+import type {
+  RestoredRouting,
+  RestoredStep,
+} from '../../../shared/execution-resume/restored-call.types';
 import { Node, NodeCategory } from '../../nodes/entities/node.entity';
+import type { ExecutionGraphState } from '../types/graph-dispatch.types';
 
 import { GraphEdge } from './graph-builder';
+import {
+  collectParallelBranchMembership,
+  type ParallelBranchMembership,
+} from './parallel-branch-membership';
+import { PARALLEL_BRANCH_COUNT_MAX } from './parallel-precheck';
+
+/** 병렬 분기를 모두 마친 Parallel 이 고르는 포트. */
+const PARALLEL_DONE_PORT_ID = 'done';
+
+/** {@link GraphTraversalService.replaySteps} 의 결과. */
+export interface ReplayedReachability {
+  /** 실행할 차례가 된 노드. 끝난 노드는 되돌아가는 연결선이 다시 연 것만 있다. */
+  reachable: Set<string>;
+  /** 끝난 노드. 뒤 노드가 입력을 모을 때 본다. */
+  executedNodes: Set<string>;
+}
+
+/** {@link GraphTraversalService.replaySteps} 가 읽는 그래프. */
+export type ReplayGraph = Pick<
+  ExecutionGraphState,
+  | 'sortedNodeIds'
+  | 'sortedIndexMap'
+  | 'nodeMap'
+  | 'forwardEdges'
+  | 'outgoingEdgeMap'
+  | 'backEdgeMap'
+>;
 
 /**
  * 실행 엔진의 그래프 순회·reachability 보조 연산을 모은 서비스.
@@ -147,4 +180,176 @@ export class GraphTraversalService {
       reachable.add(edge.targetNodeId);
     }
   }
+
+  /**
+   * 노드 하나를 마치고 다음에 볼 자리를 돌려준다. 고른 포트의 다음 노드를 열고, 되돌아가는 연결선을 골랐으면 그 대상으로
+   * 되감는다. 되감는 구간의 노드는 닫고 대상만 다시 연다. 되감지 않으면 바로 다음 자리다.
+   *
+   * 그래프를 도는 루프와 {@link replaySteps} 가 함께 쓴다. 두 쪽의 규칙이 다르면 이어서 돌린 실행이 다른 갈래로 간다.
+   *
+   * @param pointer 마친 노드의 `sortedNodeIds` 안 자리.
+   */
+  advanceFrom(
+    {
+      sortedNodeIds,
+      outgoingEdgeMap,
+      backEdgeMap,
+    }: Pick<
+      ExecutionGraphState,
+      'sortedNodeIds' | 'outgoingEdgeMap' | 'backEdgeMap'
+    >,
+    pointer: number,
+    nodeOutputCache: Record<string, unknown>,
+    reachable: Set<string>,
+  ): number {
+    const nodeId = sortedNodeIds[pointer];
+    this.propagateReachability(
+      nodeId,
+      outgoingEdgeMap,
+      nodeOutputCache,
+      reachable,
+    );
+    const backEdge = this.findActivatedBackEdge(
+      nodeId,
+      backEdgeMap.get(nodeId) ?? [],
+      nodeOutputCache,
+    );
+    if (!backEdge) return pointer + 1;
+    for (let i = backEdge.targetIndex; i <= pointer; i++) {
+      reachable.delete(sortedNodeIds[i]);
+    }
+    reachable.add(sortedNodeIds[backEdge.targetIndex]);
+    return backEdge.targetIndex;
+  }
+
+  /**
+   * 끝난 Parallel 의 본문에서 밖으로 나가는 연결선의 대상을 연다. 출구 노드는 같은 병렬 분기 안으로 이어지는 연결선도
+   * 가질 수 있다. 본문 노드는 이미 실행했으므로 열지 않는다. 열면 호출한 루프가 그 노드를 한 번 더 실행한다.
+   */
+  openParallelExits(
+    {
+      exitNodeIds,
+      allBodyNodeIds,
+    }: Pick<ParallelBranchMembership, 'exitNodeIds' | 'allBodyNodeIds'>,
+    outgoingEdgeMap: Map<string, GraphEdge[]>,
+    nodeOutputCache: Record<string, unknown>,
+    reachable: Set<string>,
+  ): void {
+    const targets = new Set<string>();
+    for (const nodeId of exitNodeIds) {
+      this.propagateReachability(
+        nodeId,
+        outgoingEdgeMap,
+        nodeOutputCache,
+        targets,
+      );
+    }
+    for (const nodeId of targets) {
+      if (!allBodyNodeIds.has(nodeId)) reachable.add(nodeId);
+    }
+  }
+
+  /**
+   * 되돌아가는 연결선 가운데 노드의 출력이 고른 첫 연결선. 포트를 고르지 않은 출력은 `error` 를 뺀 모든 연결선을 연다.
+   */
+  private findActivatedBackEdge(
+    sourceNodeId: string,
+    backEdges: Array<{ edge: GraphEdge; targetIndex: number }>,
+    nodeOutputCache: Record<string, unknown>,
+  ): { edge: GraphEdge; targetIndex: number } | null {
+    const sourceOutput = nodeOutputCache[sourceNodeId];
+    return (
+      backEdges.find(
+        ({ edge }) => !this.isPortFiltered(sourceOutput, edge.sourcePort),
+      ) ?? null
+    );
+  }
+
+  /**
+   * 끝난 노드를 시작한 순서대로 다시 따라가 다음에 실행할 노드를 구한다. 실행하던 루프가 남겼을 값과 같다
+   * ([「이어서 실행할 노드」](CLE-EXEC-RECOVERY-RESTORE#이어서-실행할-노드)).
+   *
+   * 끝난 노드의 ID 만 보면 세 가지를 잃는다. 대기 노드와 나란히 열린 분기, 순환을 한 바퀴 돈 노드가 이번 바퀴에 고른
+   * 포트, 이미 끝난 Parallel 의 본문이다.
+   *
+   * `error` 포트로 끝났는데 에러 연결선이 없는 노드는 그 자리에서 멈춘 것이라 끝난 노드로 치지 않는다. Parallel 본문의
+   * 노드는 그 Parallel 이 끝났을 때만 끝난 노드다. 도중에 멈춘 Parallel 은 처음부터 다시 실행한다.
+   */
+  replaySteps(
+    graph: ReplayGraph,
+    steps: readonly RestoredStep[],
+  ): ReplayedReachability {
+    const { sortedIndexMap, outgoingEdgeMap } = graph;
+    const reachable = this.seedInitialReachability(
+      graph.sortedNodeIds,
+      graph.nodeMap,
+      graph.forwardEdges,
+    );
+    const executedNodes = new Set<string>();
+    /** 노드마다 가장 늦은 바퀴의 값. 출력 캐시 자리에 넘긴다. */
+    const outputs: Record<string, RestoredRouting> = {};
+    const finishedRowIds = new Set(
+      steps.filter((step) => !step.withinRowId).map((step) => step.rowId),
+    );
+    let openParallel: RestoredStep | null = null;
+    const leaveParallel = () => {
+      if (!openParallel) return;
+      this.openParallelExits(
+        collectParallelBranchMembership(
+          openParallel.nodeId,
+          graph.forwardEdges,
+          openParallel.routing?.branchCount ?? PARALLEL_BRANCH_COUNT_MAX,
+        ),
+        outgoingEdgeMap,
+        outputs,
+        reachable,
+      );
+      openParallel = null;
+    };
+
+    for (const step of steps) {
+      const { nodeId, withinRowId } = step;
+      const index = sortedIndexMap.get(nodeId);
+      if (index === undefined) continue;
+      if (withinRowId) {
+        if (!finishedRowIds.has(withinRowId)) continue;
+        if (step.routing) outputs[nodeId] = step.routing;
+        executedNodes.add(nodeId);
+        continue;
+      }
+      leaveParallel();
+      if (step.failed && !this.hasErrorEdge(nodeId, outgoingEdgeMap)) continue;
+      if (step.routing) outputs[nodeId] = step.routing;
+      executedNodes.add(nodeId);
+      reachable.delete(nodeId);
+      if (!step.opensNext) continue;
+      this.advanceFrom(graph, index, outputs, reachable);
+      if (isFinishedParallel(graph.nodeMap.get(nodeId), step.routing)) {
+        openParallel = step;
+      }
+    }
+    leaveParallel();
+    return { reachable, executedNodes };
+  }
+
+  /** `error` 포트에서 나가는 연결선이 있는가. */
+  hasErrorEdge(
+    nodeId: string,
+    outgoingEdgeMap: Map<string, GraphEdge[]>,
+  ): boolean {
+    return (outgoingEdgeMap.get(nodeId) ?? []).some(
+      (edge) => edge.sourcePort === RESERVED_ERROR_PORT_ID,
+    );
+  }
+}
+
+/** 병렬 분기를 엔진이 직접 돌려서 끝낸 Parallel 인가. 분기 포트를 고른 출력이면 본문은 보통 노드로 실행됐다. */
+function isFinishedParallel(
+  node: Node | undefined,
+  routing: RestoredRouting | undefined,
+): boolean {
+  return (
+    node?.type === NODE_TYPES.PARALLEL &&
+    routing?._selectedPort === PARALLEL_DONE_PORT_ID
+  );
 }

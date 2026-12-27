@@ -74,7 +74,7 @@ export interface NodeDispatchLoopParams {
   graphState: ExecutionGraphState;
   /** Loop 가 mutate — 호출자가 helper 호출 전에 seed (예: completedNode / waitingNode 추가). */
   executedNodes: Set<string>;
-  /** Loop 가 mutate — 호출자가 helper 호출 전에 seed (트리거 + no-incoming + executedNodes + 시작 노드). */
+  /** Loop 가 mutate — 호출자가 helper 호출 전에 seed (처음 실행은 트리거 + no-incoming, 이어서 실행은 `replaySteps` 결과 + 시작 노드). */
   reachable: Set<string>;
   /** Loop 가 mutate (+1 per visit) — 호출자가 helper 호출 전에 초기 entry (시작 노드 = 0) 만 set, 본 helper 의 첫 +1 이 1 이 되도록. */
   nodeExecutionCount: Map<string, number>;
@@ -84,14 +84,6 @@ export interface NodeDispatchLoopParams {
   input: Record<string, unknown>;
   /** executeNode 의 meta — startedAt + mode. */
   dispatchMeta: { startedAt?: string; mode: 'manual' };
-  /**
-   * (case B 크래시 re-drive 전용, §7.3 멱등) `true` 면 이미 `executedNodes` 에 있는
-   * 노드를 dispatch 하지 않고 skip 한다 — 완료 노드 재실행 방지(exactly-once).
-   * 기본 경로(runExecution / case A waiting 재개)는 미전달(=false): cycle 재실행이
-   * pointer 되감기로 이뤄지므로 skip 하면 안 된다. case B 는 pointer=0 에서 시작해
-   * 완료 prefix 를 이 가드로 건너뛰고 frontier 부터 forward 한다.
-   */
-  skipExecutedNodes?: boolean;
 }
 
 /** `driveCalledFrames` 의 파라미터. 서브 워크플로우 안의 노드에서 턴을 이어 가는 두 경로(대기 뒤 재개 · 마지막 턴 재시도)가 쓴다. */

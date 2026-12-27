@@ -137,6 +137,12 @@ export const retryStateSchema = z
 export type RetryState = z.infer<typeof retryStateSchema>;
 
 /**
+ * 노드 실행 행에 재시도 상태를 두는 키. 재시도할 행에서는 `outputData`, 재시도로 만든 행에서는 `inputData` 에 있다.
+ * `RetryTurnService` 의 SQL 과 프로퍼티 접근, 재개할 때 입력을 되살리는 코드가 함께 쓴다.
+ */
+export const RETRY_STATE_KEY = '_retryState';
+
+/**
  * `_resumeState` — in-memory 전체 상태(superset). 부분집합 + credential /
  * context-binding 필드 + IE config 재유도분 + 진단 필드. 자유롭게 읽기·변형되는
  * 사이트가 많아 모든 필드 optional + `catchall` 로 최대한 permissive 하게 둔다

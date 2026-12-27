@@ -1,5 +1,6 @@
 import { ExecutionEngineService } from './execution-engine.service';
 import { CALL_STACK_SCHEMA_VERSION } from '../../shared/execution-resume/resume-call-stack.types';
+import type { RestoredCall } from '../../shared/execution-resume/restored-call.types';
 import { AiTurnOrchestrator } from './ai-turn-orchestrator.service';
 import { ButtonInteractionService } from './button-interaction.service';
 import {
@@ -645,7 +646,7 @@ describe('ExecutionEngineService', () => {
       ) => Promise<{
         nodeOutputCache: Record<string, unknown>;
         structuredOutputCache: Record<string, { output?: unknown }>;
-        _executedNodes?: Set<string>;
+        _restoredCalls?: RestoredCall[];
       }>;
       gatherNodeInput: (
         nodeId: string,
@@ -669,7 +670,6 @@ describe('ExecutionEngineService', () => {
         workspaceId: 'ws-1',
         workspace: { id: 'ws-1', name: 'WS', settings: {} },
       });
-      mockExecutionNodeLogRepo.find.mockResolvedValue([{ nodeId: 'src' }]);
       mockNodeExecutionRepo.find.mockResolvedValue([
         {
           id: 'ne-src',
@@ -701,7 +701,7 @@ describe('ExecutionEngineService', () => {
         return subject().gatherNodeInput(
           'next',
           [edge],
-          ctx._executedNodes ?? new Set(),
+          new Set(ctx._restoredCalls?.[0].steps.map(({ nodeId }) => nodeId)),
           ctx,
           WORKFLOW_INPUT,
           new Map([['next', [edge]]]),

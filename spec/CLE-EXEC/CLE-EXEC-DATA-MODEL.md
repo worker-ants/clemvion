@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "aaa5fe4c7110203d740a50a3a6a48db315bf4e4f857832afa13a78be1885d15e"
+content_hash: "d7287f09176e33fad1b293ff6f091613a8f42adb2dbb70b1a0936bfe7d17fffa"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-KMNQWT"
 source_paths: []
-mirror_sha256: "85b53e9ba6e874c7ee3df5dc0c6e74699ce44099ff6bd38d38810ebdf5be9520"
-etag: "sha256-eb09dca0ecb4dfe630b7bfed722be5b65d26f46fe67956dac31445d6c2b66124"
+mirror_sha256: "c09f4cce77f8e2b563f5c0388bd8ce0db0743c967a08b3034a1c74eefaac7381"
+etag: "sha256-753ed362445edfa01219689c24f0ef5a8745f72ed886a31a969c50d988460fe0"
 ---
 ## 개요
 
@@ -59,7 +59,7 @@ etag: "sha256-eb09dca0ecb4dfe630b7bfed722be5b65d26f46fe67956dac31445d6c2b66124"
 
 | 코드 | 등재처 | 뜻 | 기준 문서 |
 | --- | --- | --- | --- |
-| `SERVER_INTERRUPTED` | `EngineErrorCode` const | 안전 종료 때 끝나지 못한 노드 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
+| `SERVER_INTERRUPTED` | `EngineErrorCode` const | 안전 종료 때 끝나지 못한 노드, 다시 배달된 Background 본문이 닫은 앞선 노드 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md), [Background 본문의 행](CLE-EXEC-RECOVERY-RESTORE.md#background-본문의-행) |
 | `WORKER_HEARTBEAT_TIMEOUT` | `EngineErrorCode` const | 세그먼트 작업이 stalled 재배달(`maxStalledCount=1`) 시도를 모두 소진함. 워커 쪽 최종 실패다. 부팅 복구 스캔 재구동은 이 코드를 쓰지 않는다(재구동 불가는 `RESUME_CHECKPOINT_MISSING`). | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
 | `EXECUTION_TIME_LIMIT_EXCEEDED` | `ErrorCode` const | 엔진 수준 세그먼트 누적 시간 초과(입력 대기 시간 제외) | [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) |
 | `RESUME_FAILED` / `RESUME_CHECKPOINT_MISSING` / `RESUME_INCOMPATIBLE_STATE` | `RehydrationError.code` 리터럴 유니온 | 재개 rehydration 실패 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
@@ -119,7 +119,7 @@ etag: "sha256-eb09dca0ecb4dfe630b7bfed722be5b65d26f46fe67956dac31445d6c2b66124"
 **인덱스**: `(execution_id, id)`(V035). 한 실행의 노드 순서를 조회한다.
 
 - **다중 인스턴스 안전**: BIGSERIAL `id` 는 PostgreSQL sequence 가 매기므로 여러 백엔드 인스턴스가 동시에 INSERT 해도 순서가 결정적이다.
-- **처리 완료 로그다**: 진입 로그가 아니다. `appendExecutionPath` 호출 지점은 핸들러 실행이 끝난 뒤(`completed` 마감이나 블로킹 출력 저장 뒤) 한 곳뿐이다. 노드가 throw 해 catch 로 빠지면 기록하지 않는다. rehydration 이 이 로그를 "실행된 노드 집합" 으로 다시 읽는 의미와 맞는다.
+- **처리 완료 로그다**: 진입 로그가 아니다. `appendExecutionPath` 호출 지점은 핸들러 실행이 끝난 뒤(`completed` 마감이나 블로킹 출력 저장 뒤) 한 곳뿐이다. 노드가 throw 해 catch 로 빠지면 기록하지 않는다. 응답의 `executionPath` 를 채우는 데만 쓰고 재개와 재구동은 읽지 않는다([되살리는 자료](CLE-EXEC-RECOVERY-RESTORE.md#되살리는-자료)).
 - **응답의 `executionPath`**: 외부 API 응답의 `executionPath: string[]` 모양은 유지한다. `findById` 가 이 테이블의 정렬 쿼리(`(execution_id, id) ASC`)로 채운다. 목록 조회 응답은 N+1 을 피하려고 빈 배열을 돌려준다.
 - **옛 컬럼 없음**: `execution_path` 컬럼은 V036 에서 DROP 했다([Rationale](#execution_path-배열-대신-노드-실행-순서-로그-v035--v036)).
 
@@ -188,3 +188,4 @@ V001 은 `execution.execution_path UUID[]` 컬럼에 노드 실행 순서를 담
 ### 인증 설정 호출 집계는 실행 행을 다시 쓴다
 
 통합은 전용 `IntegrationUsageLog` 를 두지만 인증 설정의 "호출" 은 워크플로우 실행과 1:1 이다. 전용 로그를 두면 같은 사실을 두 번 기록하게 된다. 그래서 인증 설정 사용 내역은 실행 행을 트리거 조인으로 다시 쓴다.
+

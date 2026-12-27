@@ -17,6 +17,8 @@ export interface ParallelBranchMembership {
   joinNodeIds: Set<string>;
   /** 모든 병렬 분기 본문 노드의 합집합. */
   allBodyNodeIds: Set<string>;
+  /** 본문 밖(보통 합류 노드)으로 나가는 연결선이 있는 본문 노드. */
+  exitNodeIds: Set<string>;
 }
 
 /**
@@ -86,11 +88,21 @@ export function collectParallelBranchMembership(
     (reach) => new Set([...reach].filter((id) => allBodyNodeIds.has(id))),
   );
 
+  // 두 병렬 분기가 닿는 노드는 합류 노드라서 본문 노드의 연결선이 다른 병렬 분기의 본문으로 가는 일은 없다.
+  const exitNodeIds = new Set(
+    [...allBodyNodeIds].filter((id) =>
+      (forwardAdj.get(id) ?? []).some(
+        (edge) => !allBodyNodeIds.has(edge.targetNodeId),
+      ),
+    ),
+  );
+
   return {
     forwardAdj,
     branchEntries,
     bodyNodeIdsPerBranch,
     joinNodeIds,
     allBodyNodeIds,
+    exitNodeIds,
   };
 }

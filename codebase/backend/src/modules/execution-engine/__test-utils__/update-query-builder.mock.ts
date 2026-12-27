@@ -135,6 +135,8 @@ export interface TxUpdateBuildersOptions {
   nodeExecution?: UpdateQbOptions;
   /** 트랜잭션 manager 의 `query`(고객 요청 승인의 확인이 쓴다). 기본값은 빈 결과. */
   query?: jest.Mock;
+  /** 트랜잭션 manager 의 `getRepository`. 기본은 행이 없는 레포지토리다. */
+  getRepository?: (entity: unknown) => { find: jest.Mock };
 }
 
 export interface TxUpdateBuilders {
@@ -188,6 +190,9 @@ export function installTxUpdateBuilders(
     let i = 0;
     return cb({
       query: options.query ?? jest.fn().mockResolvedValue([]),
+      getRepository:
+        options.getRepository ??
+        (() => ({ find: jest.fn().mockResolvedValue([]) })),
       createQueryBuilder: (...args: unknown[]) => {
         managerCqb(...args);
         if (i >= qbs.length) {

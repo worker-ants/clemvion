@@ -299,7 +299,7 @@ describe('ParallelPrecheck (CLE-T-8PAPKV)', () => {
       ]);
       expect(plan.branches[0].sortedNodeIds).toEqual(['a', 'b']);
       expect(plan.branches[0].entryNodeIds).toEqual(new Set(['a']));
-      expect(plan.branches[0].exitNodeIds).toEqual(new Set(['b']));
+      expect(plan.exitNodeIds).toEqual(new Set(['b', 'c']));
       expect(plan.branches[0].outgoingEdgeMap.get('a')).toHaveLength(1);
       expect(plan.branches[1].bodyNodeIds).toEqual(new Set(['c']));
     });

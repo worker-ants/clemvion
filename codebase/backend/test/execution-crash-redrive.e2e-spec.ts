@@ -319,7 +319,7 @@ describe('Crash/restart RUNNING 세그먼트 제어된 re-drive (e2e, PR3 §7.5 
     expect(finalStatus).toBe('completed');
 
     // 7. §7.2c/§7.3 exactly-once — 완료 노드(trigger·codeA)는 재실행되지 않았다
-    //    (row 수 불변). skipExecutedNodes 가드 회귀 게이트.
+    //    (row 수 불변).
     expect(await nodeExecRowCount(executionId, trigger.id)).toBe(
       triggerCountBefore,
     );

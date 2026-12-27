@@ -644,6 +644,8 @@ export const ERROR_KO: Record<string, string> = {
   // 실패가 아니다. 본문 카드가 `skipped` 행 아래에 보인다. 노드 라벨은 백엔드 영문 `message` 에만 있다.
   BACKGROUND_BODY_INPUT_WAIT:
     "사용자 입력을 기다려야 하는 노드를 만나 본문을 여기서 끝냈어요. Background 본문에서는 입력을 기다릴 수 없어요.",
+  // 서버가 멈춰 끝나지 못한 노드 실행의 사유(CLE-EXEC-RECOVERY-RESTORE 「Background 본문의 행」, 안전 종료).
+  SERVER_INTERRUPTED: "실행하던 서버가 멈춰서 끝나지 못했어요.",
   // 결과를 기다리며 부른 자식 실행의 코드 넷(CLE-EXEC-AWAIT). 실행 상세와 노드 행에 보인다.
   CALLED_EXECUTION_INPUT_WAIT:
     "다른 실행이 결과를 기다리는 실행에서는 사용자 입력을 받을 수 없어요. 입력을 기다리는 노드를 만나 여기서 끝냈어요.",

@@ -24,7 +24,7 @@ import { ExecutionEngineService } from '../execution-engine.service';
  * 동시성: `EXECUTION_RUN_WORKER_CONCURRENCY` (기본 1, spec §11).
  * crash 재개 (PR4): 워커 크래시 = job stall → BullMQ 가 `maxStalledCount`(=1) 한도로
  * **같은 jobId 로 재배달** → `runExecutionFromQueue` 의 RUNNING 분기가 §7.5 case B
- * rehydration 으로 크래시 세그먼트를 재구동한다(멱등: 완료 노드 skip). 재배달이
+ * rehydration 으로 크래시 세그먼트를 재구동한다(시작할 때 읽은 끝난 노드는 건너뛴다). 재배달이
  * maxStalledCount 를 소진하면 job → failed(dead-letter) → `onFailed` 가
  * `WORKER_HEARTBEAT_TIMEOUT` 로 마킹. (부팅/Redis-비영속/job-유실 케이스는 stalled
  * job 이 없어 `recoverStuckExecutions` 부팅 backstop 이 담당 — §7.1/§7.4.)
