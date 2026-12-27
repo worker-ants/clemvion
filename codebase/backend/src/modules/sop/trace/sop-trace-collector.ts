@@ -117,5 +117,5 @@ function toRow(
 }
 
 /** 버퍼에 넣을 때 글자를 고친다. NUL 이 끼어 끊긴 자격 증명은 저장할 때의 가림 패턴에 걸리지 않는다. */
-const storableData = (data: object): Record<string, unknown> =>
+const storableData = (data: unknown): Record<string, unknown> =>
   toStorableJson(data) as Record<string, unknown>;
