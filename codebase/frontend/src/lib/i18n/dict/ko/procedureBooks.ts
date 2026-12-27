@@ -1161,6 +1161,7 @@ export const procedureBooks = {
       password: "암호가 걸린 PDF 예요. 암호를 푼 파일을 올려 주세요",
       encoding: "파일의 글자를 읽지 못했어요. UTF-8 로 저장해 다시 올려 주세요",
       timeout: "PDF 를 읽는 데 너무 오래 걸려요. 파일을 나누거나 글을 붙여 넣어 주세요",
+      memory: "PDF 를 읽는 데 메모리가 너무 많이 들어요. 파일을 나누거나 글을 붙여 넣어 주세요",
       fileType: "md · txt · pdf 파일만 올릴 수 있어요",
       fileTooLarge: "파일이 {{mb}}MB 를 넘어요",
       inProgress: "이 절차집에서 이미 제안을 만들고 있어요. 그 진행 상태를 보여 줘요",

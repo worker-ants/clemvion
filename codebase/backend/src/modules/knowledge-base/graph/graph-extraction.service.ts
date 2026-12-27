@@ -6,7 +6,6 @@ import { Document } from '../entities/document.entity';
 import { DocumentChunk } from '../entities/document-chunk.entity';
 import { KnowledgeBase } from '../entities/knowledge-base.entity';
 import { LlmService } from '../../llm/llm.service';
-import { sanitizeLlmErrorMessage } from '../../llm/utils/sanitize-error.util';
 import { WebsocketService } from '../../websocket/websocket.service';
 import type { KbEventType } from '../../websocket/websocket-events.types';
 import {
@@ -17,9 +16,11 @@ import {
 import { ENTITY_TYPES } from '../entities/entity.entity';
 import { KbStatsHelper } from './kb-stats.helper';
 import {
-  isRetryableLlmError,
-  retryWithBackoff,
-} from '../utils/retry-with-backoff.util';
+  documentErrorMessage,
+  isRetryableDocumentError,
+  modelCall,
+} from '../document-error';
+import { retryWithBackoff } from '../utils/retry-with-backoff.util';
 import { isValidDocumentId } from '../queues/job-payload.util';
 
 const MAX_CHUNK_CHARS = 8_000; // chunk 본문이 매우 길면 LLM 호출 토큰 폭발 방지 차원에서 잘라낸다.
@@ -34,14 +35,6 @@ const GRAPH_CHUNK_TIMEOUT_MS = 90_000;
 // 자동 재시도 설정 — 임베딩과 동일 (baseDelayMs * 4^i → 1s, 4s, 16s + ±30% jitter).
 const GRAPH_MAX_RETRIES = 3;
 const GRAPH_BASE_DELAY_MS = 1_000;
-// error_message 컬럼 길이 cap — provider 비정상 응답 시 스토리지 폭발 방지.
-const ERROR_MESSAGE_MAX_LEN = 2_000;
-
-function capErrorMessage(message: string): string {
-  return message.length > ERROR_MESSAGE_MAX_LEN
-    ? message.slice(0, ERROR_MESSAGE_MAX_LEN)
-    : message;
-}
 
 // LLM 출력 길이 제한 — 악의적/오작동 LLM 이 거대 문자열을 반환할 때 스토리지 DoS 방지.
 const MAX_NAME_LEN = 200;
@@ -72,7 +65,7 @@ function safeSlice(value: string | null | undefined, max: number): string {
  * vector 모드 KB 의 문서가 들어오면 즉시 skip (GraphExtractionProcessor 에서 큐잉되지
  * 않지만 방어적으로 한 번 더 검증).
  *
- * 재시도 정책 (spec/5-system/10-graph-rag.md "Retry & Failure"):
+ * 재시도 정책 (NERV CLE-KB-EMBED-REPROC 「자동 재시도」):
  * - 문서 단위로 retryWithBackoff 1s / 4s / 16s 백오프 3회 (timeout / 5xx / network 일시 오류)
  * - chunk_entity 재진입 안전성은 try 진입부의 DELETE 로 idempotent 보장
  * - 재시도 진행 중: graph_extraction_status='error' + graph_retry_count++ + WS document:graph_retry
@@ -132,13 +125,9 @@ export class GraphExtractionService {
       await retryWithBackoff(() => this.doExtract(documentId, kb), {
         maxRetries: GRAPH_MAX_RETRIES,
         baseDelayMs: GRAPH_BASE_DELAY_MS,
-        isRetryable: isRetryableLlmError,
+        isRetryable: isRetryableDocumentError,
         onAttempt: async (idx, err, willRetry) => {
-          const safe = capErrorMessage(
-            sanitizeLlmErrorMessage(
-              err instanceof Error ? err.message : String(err),
-            ),
-          );
+          const safe = documentErrorMessage(err);
           this.logger.warn(
             `Graph extraction attempt ${idx + 1} failed for document ${documentId}` +
               (willRetry ? ' — scheduling retry' : ' — final failure') +
@@ -166,7 +155,7 @@ export class GraphExtractionService {
       });
     } catch (err) {
       const rawMessage = err instanceof Error ? err.message : String(err);
-      const safeMessage = capErrorMessage(sanitizeLlmErrorMessage(rawMessage));
+      const safeMessage = documentErrorMessage(err);
       this.logger.error(
         `Graph extraction failed permanently for document ${documentId}: ${rawMessage}`,
       );
@@ -223,9 +212,11 @@ export class GraphExtractionService {
       return;
     }
 
-    const llmConfig = await this.llmService.resolveConfig(
-      kb.extractionLlmConfigId ?? undefined,
-      kb.workspaceId,
+    const llmConfig = await modelCall(() =>
+      this.llmService.resolveConfig(
+        kb.extractionLlmConfigId ?? undefined,
+        kb.workspaceId,
+      ),
     );
 
     let totalEntityDelta = 0;
@@ -274,22 +265,24 @@ export class GraphExtractionService {
         ? chunk.content.slice(0, MAX_CHUNK_CHARS)
         : chunk.content;
 
-    const result = await this.llmService.chat(
-      llmConfig,
-      {
-        model: llmConfig.defaultModel,
-        messages: [
-          { role: 'system', content: GRAPH_EXTRACTION_SYSTEM_PROMPT },
-          { role: 'user', content },
-        ],
-        responseFormat: 'json',
-        jsonSchema: GRAPH_EXTRACTION_JSON_SCHEMA,
-        temperature: 0,
-      },
-      undefined,
-      // disableInnerRetry: 외부 retryWithBackoff 가 재시도를 통제하므로 LlmService 내부의
-      // rate-limit-only withRetry 와 겹쳐 LLM 호출이 비선형 증폭되는 것을 막는다.
-      { timeoutMs: GRAPH_CHUNK_TIMEOUT_MS, disableInnerRetry: true },
+    const result = await modelCall(() =>
+      this.llmService.chat(
+        llmConfig,
+        {
+          model: llmConfig.defaultModel,
+          messages: [
+            { role: 'system', content: GRAPH_EXTRACTION_SYSTEM_PROMPT },
+            { role: 'user', content },
+          ],
+          responseFormat: 'json',
+          jsonSchema: GRAPH_EXTRACTION_JSON_SCHEMA,
+          temperature: 0,
+        },
+        undefined,
+        // disableInnerRetry: 외부 retryWithBackoff 가 재시도를 통제하므로 LlmService 내부의
+        // rate-limit-only withRetry 와 겹쳐 LLM 호출이 비선형 증폭되는 것을 막는다.
+        { timeoutMs: GRAPH_CHUNK_TIMEOUT_MS, disableInnerRetry: true },
+      ),
     );
 
     if (!result.content) {

@@ -1,7 +1,7 @@
 import { PDFParse } from 'pdf-parse';
 
 import { buildPdf } from './__test-utils__/build-pdf';
-import { parsePdf, parsePdfSegments } from './pdf.parser';
+import { parsePdfSegments } from './pdf.parser';
 
 /**
  * `pdf-parse` 를 mock 하지 않는다. 예전 스펙은 1.x 의 함수 모양을 흉내 낸 mock 을 써서, 설치된 2.x 를 부르지 못하는
@@ -138,18 +138,6 @@ describe('파서 정리', () => {
     await expect(parsePdfSegments(Buffer.from('not a pdf'))).rejects.toThrow();
 
     expect(destroy).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('parsePdf', () => {
-  it('쪽 표시 없이 쪽의 글을 빈 줄로 잇는다', async () => {
-    const pdf = buildPdf([
-      [{ text: 'page one' }],
-      [],
-      [{ text: 'page three' }],
-    ]);
-
-    await expect(parsePdf(pdf)).resolves.toBe('page one\n\npage three');
   });
 });
 

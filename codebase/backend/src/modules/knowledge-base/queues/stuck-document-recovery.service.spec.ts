@@ -52,6 +52,10 @@ describe('StuckDocumentRecoveryService', () => {
     await service.onApplicationBootstrap();
 
     expect(queryMock).toHaveBeenCalledTimes(2);
+    for (const [sql, params] of queryMock.mock.calls as [string, unknown[]][]) {
+      expect(sql).toContain('_error_message, $2::text)');
+      expect(params[1]).toBe('Recovered from stuck processing state at boot');
+    }
     expect(embeddingAddBulk).toHaveBeenCalledTimes(1);
     expect(embeddingAddBulk).toHaveBeenCalledWith([
       {

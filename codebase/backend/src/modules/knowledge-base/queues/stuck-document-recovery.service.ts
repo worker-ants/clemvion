@@ -10,6 +10,7 @@ import {
   GRAPH_EXTRACTION_QUEUE,
   GraphExtractionJob,
 } from './graph-extraction.queue';
+import { DOCUMENT_ERROR_MESSAGES } from '../document-error';
 
 /**
  * 백엔드 부팅 시점에 `processing` 상태로 멈춰버린 문서를 회수해 다시 큐에 넣는다.
@@ -86,14 +87,14 @@ export class StuckDocumentRecoveryService implements OnApplicationBootstrap {
     >(
       `UPDATE document d
           SET embedding_status = 'pending',
-              embedding_error_message = COALESCE(embedding_error_message, 'Recovered from stuck processing state at boot')
+              embedding_error_message = COALESCE(embedding_error_message, $2::text)
          FROM knowledge_base kb
         WHERE d.knowledge_base_id = kb.id
           AND d.embedding_status = 'processing'
           AND d.embedding_last_attempted_at IS NOT NULL
           AND d.embedding_last_attempted_at < NOW() - ($1::text || ' ms')::interval
         RETURNING d.id, d.knowledge_base_id, kb.rag_mode`,
-      [String(this.STUCK_THRESHOLD_MS)],
+      [String(this.STUCK_THRESHOLD_MS), DOCUMENT_ERROR_MESSAGES.recovered],
     );
 
     if (rows.length === 0) return;
@@ -123,12 +124,12 @@ export class StuckDocumentRecoveryService implements OnApplicationBootstrap {
     >(
       `UPDATE document
           SET graph_extraction_status = 'pending',
-              graph_error_message = COALESCE(graph_error_message, 'Recovered from stuck processing state at boot')
+              graph_error_message = COALESCE(graph_error_message, $2::text)
         WHERE graph_extraction_status = 'processing'
           AND graph_last_attempted_at IS NOT NULL
           AND graph_last_attempted_at < NOW() - ($1::text || ' ms')::interval
         RETURNING id, knowledge_base_id`,
-      [String(this.STUCK_THRESHOLD_MS)],
+      [String(this.STUCK_THRESHOLD_MS), DOCUMENT_ERROR_MESSAGES.recovered],
     );
 
     if (rows.length === 0) return;

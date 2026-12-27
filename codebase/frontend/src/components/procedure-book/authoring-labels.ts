@@ -31,7 +31,7 @@ export interface AuthoringStartFailure {
   activeRunId?: string;
 }
 
-const UNREADABLE_REASONS = ["corrupt", "password", "encoding", "timeout"] as const;
+const UNREADABLE_REASONS = ["corrupt", "password", "encoding", "timeout", "memory"] as const;
 
 /** 이 화면에서만 다르게 읽거나 이 화면만 받는 코드의 문구. 그 밖의 코드는 공용 표에서 고른다. */
 const START_ERRORS: ServerErrorKeyTable = {

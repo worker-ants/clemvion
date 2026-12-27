@@ -12,13 +12,6 @@ import {
   type RerankMode,
 } from "@/lib/api/knowledge-bases";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import {
   Dialog,
@@ -37,6 +30,7 @@ import {
   KbFormBody,
   type KbFormTab,
 } from "@/components/knowledge-base/kb-form-body";
+import { DocumentStatusBadge } from "@/components/knowledge-base/document-status-badge";
 import { UnsearchableBanner } from "@/components/knowledge-base/unsearchable-banner";
 import { EntityList } from "@/components/knowledge-base/entity-list";
 import { RelationList } from "@/components/knowledge-base/relation-list";
@@ -60,50 +54,11 @@ import {
   FileText,
   CheckCircle,
   XCircle,
-  Clock,
   Settings,
 } from "lucide-react";
-import { useT, type TranslationKey } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
 import { useWorkspaceSlug } from "@/lib/workspace/use-workspace-slug";
 import { buildWorkspaceHref } from "@/lib/workspace/href";
-
-// 'error' = in-flight 재시도 중 일시 오류 (자동으로 다시 시도됨)
-// 'failed' = 최대 재시도 소진 또는 비재시도성 오류로 인한 최종 실패 (사용자 액션 필요)
-const STATUS_CONFIG: Record<
-  string,
-  {
-    icon: React.ReactNode;
-    labelKey: TranslationKey;
-    variant: "success" | "warning" | "destructive" | "outline";
-  }
-> = {
-  completed: {
-    icon: <CheckCircle className="h-3 w-3" />,
-    labelKey: "knowledgeBases.statusReady",
-    variant: "success",
-  },
-  processing: {
-    icon: <Loader2 className="h-3 w-3 animate-spin" />,
-    labelKey: "knowledgeBases.statusProcessing",
-    variant: "warning",
-  },
-  pending: {
-    icon: <Clock className="h-3 w-3" />,
-    labelKey: "knowledgeBases.statusPending",
-    variant: "outline",
-  },
-  error: {
-    // 일시 오류 — 자동 재시도 중 (회전 아이콘으로 "다시 시도하고 있음" 의미 강조)
-    icon: <Loader2 className="h-3 w-3 animate-spin" />,
-    labelKey: "knowledgeBases.statusRetrying",
-    variant: "warning",
-  },
-  failed: {
-    icon: <XCircle className="h-3 w-3" />,
-    labelKey: "knowledgeBases.statusFailed",
-    variant: "destructive",
-  },
-};
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -891,7 +846,6 @@ export default function KnowledgeBaseDetailPage({
                   </thead>
                   <tbody className="divide-y divide-[hsl(var(--border))]">
                     {documents.map((doc) => {
-                      const status = STATUS_CONFIG[doc.embeddingStatus] ?? STATUS_CONFIG.pending;
                       return (
                         <tr key={doc.id}>
                           <td className="px-4 py-3 font-medium">
@@ -907,49 +861,11 @@ export default function KnowledgeBaseDetailPage({
                             {formatFileSize(doc.fileSize)}
                           </td>
                           <td className="px-4 py-3">
-                            {(doc.embeddingRetryCount ?? 0) > 0 ||
-                            doc.embeddingErrorMessage ? (
-                              <TooltipProvider delayDuration={200}>
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <span className="inline-block cursor-help">
-                                      <Badge variant={status.variant}>
-                                        <span className="mr-1">
-                                          {status.icon}
-                                        </span>
-                                        {t(status.labelKey)}
-                                      </Badge>
-                                    </span>
-                                  </TooltipTrigger>
-                                  <TooltipContent
-                                    side="top"
-                                    className="max-w-xs"
-                                  >
-                                    {(doc.embeddingRetryCount ?? 0) > 0 && (
-                                      <div className="text-xs font-medium">
-                                        {t("knowledgeBases.retryAttemptInfo", {
-                                          count:
-                                            doc.embeddingRetryCount ?? 0,
-                                        })}
-                                      </div>
-                                    )}
-                                    {doc.embeddingErrorMessage && (
-                                      <div className="mt-1 text-xs">
-                                        <span className="font-medium">
-                                          {t("knowledgeBases.lastError")}:
-                                        </span>{" "}
-                                        {doc.embeddingErrorMessage}
-                                      </div>
-                                    )}
-                                  </TooltipContent>
-                                </Tooltip>
-                              </TooltipProvider>
-                            ) : (
-                              <Badge variant={status.variant}>
-                                <span className="mr-1">{status.icon}</span>
-                                {t(status.labelKey)}
-                              </Badge>
-                            )}
+                            <DocumentStatusBadge
+                              status={doc.embeddingStatus}
+                              retryCount={doc.embeddingRetryCount}
+                              errorMessage={doc.embeddingErrorMessage}
+                            />
                           </td>
                           <td className="px-4 py-3">{doc.chunkCount}</td>
                           <td className="px-4 py-3">

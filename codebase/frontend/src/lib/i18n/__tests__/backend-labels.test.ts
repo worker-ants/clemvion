@@ -10,6 +10,8 @@ import {
   translateGraphWarning,
   translateBackendError,
   translateNodeError,
+  DOCUMENT_ERROR_KO,
+  translateDocumentError,
 } from "../backend-labels";
 import {
   GRAPH_WARNING_RULES_BY_TYPE,
@@ -355,6 +357,34 @@ describe("저장을 거부하는 고정 문구", () => {
       expect(missing, `${file} 에 없는 문구`).toEqual([]);
     },
   );
+});
+
+describe("지식 저장소 문서의 처리 에러 문구 (CLE-KB-EMBED-REPROC 「실패 문구」)", () => {
+  // 문구는 두 곳에서 온다. 문서 처리의 문구 표와 모델 호출 에러를 바꾸는 LLM 서비스 함수의 반환값이다.
+  function serverMessages(): string[] {
+    const read = (file: string) =>
+      fs.readFileSync(path.join(backendNodesRoot, "..", "modules", file), "utf8");
+    const table = /DOCUMENT_ERROR_MESSAGES = \{([\s\S]*?)\} as const;/.exec(
+      read("knowledge-base/document-error.ts"),
+    )?.[1];
+    return [
+      ...(table ?? "").matchAll(/^\s+(?:\w+:\s+)?'(.+)',$/gm),
+      ...read("llm/utils/sanitize-error.util.ts").matchAll(/return '(.+)';/g),
+    ].map((match) => match[1]);
+  }
+
+  it.runIf(hasBackend)("매핑 표의 키가 서버의 문구와 같다", () => {
+    expect(Object.keys(DOCUMENT_ERROR_KO).sort()).toEqual(serverMessages().sort());
+  });
+
+  it("ko 화면에는 한국어를, 매핑에 없는 값과 en 화면에는 저장된 값을 돌려준다", () => {
+    for (const [message, korean] of Object.entries(DOCUMENT_ERROR_KO)) {
+      expect(korean).toMatch(/[가-힣]/);
+      expect(translateDocumentError(message, "ko")).toBe(korean);
+      expect(translateDocumentError(message, "en")).toBe(message);
+    }
+    expect(translateDocumentError("constructor", "ko")).toBe("constructor");
+  });
 });
 
 // SOP 에이전트 노드가 `output.error.code` 로 내는 코드 다섯(CLE-NODE-SOP-EXEC 「에러 코드」).

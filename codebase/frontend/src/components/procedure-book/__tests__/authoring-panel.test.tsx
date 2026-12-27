@@ -226,6 +226,7 @@ describe("AuthoringPanel", () => {
       [422, "SOP_AUTHORING_FILE_UNREADABLE", { reason: "password" }, /password-protected/],
       [422, "SOP_AUTHORING_FILE_UNREADABLE", { reason: "encoding" }, /Save it as UTF-8/],
       [422, "SOP_AUTHORING_FILE_UNREADABLE", { reason: "timeout" }, /took too long/],
+      [422, "SOP_AUTHORING_FILE_UNREADABLE", { reason: "memory" }, /too much memory/],
       [400, "INVALID_FILE_TYPE", {}, /Only md, txt and pdf/],
       [413, "PAYLOAD_TOO_LARGE", {}, /larger than 5 MB/],
       [413, undefined, undefined, /larger than 5 MB/],

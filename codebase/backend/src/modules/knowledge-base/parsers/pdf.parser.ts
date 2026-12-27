@@ -57,12 +57,6 @@ async function readTextPages(buffer: Buffer): Promise<PageTextResult[]> {
   }
 }
 
-/** PDF 의 글을 쪽 사이에 빈 줄을 두고 잇는다. 글이 없는 쪽은 뺀다. */
-export async function parsePdf(buffer: Buffer): Promise<string> {
-  const pages = await readTextPages(buffer);
-  return pages.map((page) => page.text).join('\n\n');
-}
-
 /**
  * PDF 를 쪽마다 한 구간으로 나누고 1부터 센 쪽 번호(`page`)를 붙인다(NERV CLE-KB-EMBED 「지원 형식」). 글이 없는 쪽은
  * 빼지만 남은 쪽의 번호는 바꾸지 않는다. 스캔본처럼 글이 하나도 없으면 빈 배열이다.
