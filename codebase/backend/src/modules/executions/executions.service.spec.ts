@@ -8,10 +8,12 @@ import {
 import {
   ExecutionsService,
   MAX_EXECUTION_PATH_ROWS,
-  SNAPSHOT_CACHE_MAX_ENTRIES,
 } from './executions.service';
 import { ExecutionStatus } from './entities/execution.entity';
-import { NodeExecutionStatus } from '../node-executions/entities/node-execution.entity';
+import {
+  NodeExecution,
+  NodeExecutionStatus,
+} from '../node-executions/entities/node-execution.entity';
 import { PG_INT4_MAX } from '../../shared/utils/terminal-duration';
 
 /**
@@ -67,6 +69,8 @@ describe('ExecutionsService', () => {
     findOne: jest.Mock;
     manager: { transaction: jest.Mock };
   };
+  /** 트랜잭션의 manager 로 얻는 Execution repository. 트랜잭션 밖의 `executionRepo` 와 구분한다. */
+  let managerExecutionRepo: { createQueryBuilder: jest.Mock };
   let nodeExecutionRepo: {
     find: jest.Mock;
     findOne: jest.Mock;
@@ -158,6 +162,7 @@ describe('ExecutionsService', () => {
       const manager = {
         createQueryBuilder: (..._a: unknown[]) =>
           executionRepo.createQueryBuilder(),
+        getRepository: () => managerExecutionRepo,
         find: (entity: unknown, opts: unknown) => {
           // Route by entity name. `name` is the class name string.
           const ctor = entity as { name?: string } | undefined;
@@ -192,6 +197,7 @@ describe('ExecutionsService', () => {
       findOne: jest.fn(),
       manager: { transaction: jest.fn(transactionImpl) },
     } as unknown as typeof executionRepo;
+    managerExecutionRepo = { createQueryBuilder: jest.fn() };
     nodeExecutionRepo = {
       find: jest.fn(),
       findOne: jest.fn(),
@@ -538,117 +544,80 @@ describe('ExecutionsService', () => {
       expect(result.executionPathTruncated).toBe(true);
     });
 
-    it('종결 상태 (completed) 첫 findById 결과를 인스턴스 캐시에 보관, 2회차는 DB 미조회 (W-27)', async () => {
-      const row = baseFake({
-        id: 'eF-cached',
-        status: ExecutionStatus.COMPLETED,
-      });
+    // 트랜잭션 안에서 다른 repository 로 읽으면 요청 하나가 DB 연결을 두 개 쓴다. 동시 조회가 연결 수만큼 몰리면 서로를
+    // 기다린다.
+    it('부모 워크플로우 이름도 같은 트랜잭션의 manager 로 읽는다', async () => {
       executionRepo.createQueryBuilder.mockReturnValueOnce(
-        buildSingleQB(row) as unknown,
+        buildSingleQB(
+          baseFake({ id: 'eF-child', parentExecutionId: 'p1' }),
+        ) as unknown,
+      );
+      managerExecutionRepo.createQueryBuilder.mockReturnValueOnce(
+        buildParentNameQB([{ parent_id: 'p1', workflow_name: '부모' }]),
       );
       nodeExecutionRepo.find.mockResolvedValue([]);
-      executionNodeLogRepo.find.mockResolvedValue([{ nodeId: 'n1' }]);
 
-      const first = await service.findById('eF-cached');
-      expect(first.executionPath).toEqual(['n1']);
-      expect(executionRepo.createQueryBuilder).toHaveBeenCalledTimes(1);
+      const result = await service.findById('eF-child');
 
-      // 2회차 — createQueryBuilder 가 다시 호출되지 않아야 한다.
-      const second = await service.findById('eF-cached');
-      expect(second).toBe(first); // 동일 참조 반환 (캐시 hit)
+      expect(result.triggerLabel).toBe('부모');
       expect(executionRepo.createQueryBuilder).toHaveBeenCalledTimes(1);
     });
 
-    it('진행 중 상태 (running) 는 캐시하지 않음 — 매번 DB 재조회', async () => {
-      const row = baseFake({
-        id: 'eF-running',
-        status: ExecutionStatus.RUNNING,
-      });
-      executionRepo.createQueryBuilder.mockReturnValue(
-        buildSingleQB(row) as unknown,
-      );
-      nodeExecutionRepo.find.mockResolvedValue([]);
-      executionNodeLogRepo.find.mockResolvedValue([]);
-
-      await service.findById('eF-running');
-      await service.findById('eF-running');
-      expect(executionRepo.createQueryBuilder).toHaveBeenCalledTimes(2);
-    });
-
-    /**
-     * `snapshotCache` 는 256건 상한 LRU 다. 상한 자체를 검사하는 테스트가 **한 건도 없었다**
-     * (`grep -rn "snapshotCache" --include="*.spec.ts"` → 0건) — 캐시가 무한히 자라도,
-     * evict 가 최신 키를 지워도 아무도 몰랐다.
-     *
-     * **경계값으로 고정한다.** 257번째 삽입이 첫 키를 밀어내는지(= 상한이 실제로 작동),
-     * 그리고 밀려나는 것이 **가장 오래된 키**인지(= LRU 방향이 맞음)를 함께 본다.
-     * 방향을 안 보면 "무언가 하나 지운다" 만 고정돼 최신 키를 지우는 회귀가 통과한다.
-     *
-     * private 메서드를 직접 부르지 않고 `findById` 를 통해 넣는다 — 캐시 적재 배선 자체는
-     * 위 W-27 테스트가 이미 덮으므로, 여기서는 그 위에 상한/방향만 얹는다.
-     */
-    it('snapshotCache 상한 값 자체를 고정 — 심볼만 쓰면 변경이 조용히 통과한다', () => {
-      expect(SNAPSHOT_CACHE_MAX_ENTRIES).toBe(256);
-    });
-
-    it('snapshotCache 는 256건 상한 — 257번째가 가장 오래된 키를 evict', async () => {
-      executionRepo.createQueryBuilder.mockImplementation(
-        () =>
+    // CLE-T-3MPVKE — 끝난 실행도 바뀐다. 마지막 턴을 재시도하면 `failed` 가 다시 진행되고, 백그라운드 본문은 부모
+    // 실행이 끝난 뒤에도 노드 실행을 남긴다. 그래서 응답을 저장해 두지 않는다.
+    it('끝난 실행을 재시도하면 다음 조회에 바뀐 상태가 보인다', async () => {
+      executionRepo.createQueryBuilder
+        .mockReturnValueOnce(
           buildSingleQB(
-            baseFake({ status: ExecutionStatus.COMPLETED }),
+            baseFake({ id: 'eF-retry', status: ExecutionStatus.FAILED }),
           ) as unknown,
-      );
+        )
+        .mockReturnValueOnce(
+          buildSingleQB(
+            baseFake({
+              id: 'eF-retry',
+              status: ExecutionStatus.WAITING_FOR_INPUT,
+            }),
+          ) as unknown,
+        );
       nodeExecutionRepo.find.mockResolvedValue([]);
       executionNodeLogRepo.find.mockResolvedValue([]);
 
-      // 상한까지 채운다 (e-0 … e-255).
-      for (let i = 0; i < SNAPSHOT_CACHE_MAX_ENTRIES; i += 1) {
-        await service.findById(`e-${i}`);
-      }
-      const afterFill = executionRepo.createQueryBuilder.mock.calls.length;
-      expect(afterFill).toBe(SNAPSHOT_CACHE_MAX_ENTRIES);
+      const before = await service.findById('eF-retry');
+      const after = await service.findById('eF-retry');
 
-      // 상한 안에서는 전부 hit — DB 재조회 0건.
-      await service.findById('e-0');
-      await service.findById('e-255');
-      expect(executionRepo.createQueryBuilder.mock.calls.length).toBe(
-        afterFill,
-      );
-
-      // 257번째 삽입 → evict 1건.
-      await service.findById('e-256');
-      expect(executionRepo.createQueryBuilder.mock.calls.length).toBe(
-        afterFill + 1,
-      );
-
-      // 밀려난 것은 **가장 오래된** 키여야 한다. 위에서 e-0 을 읽어 LRU 를 갱신했으므로
-      // 이제 가장 오래된 것은 e-1 이다 — 이 단언이 LRU 방향을 가른다.
-      await service.findById('e-1');
-      expect(executionRepo.createQueryBuilder.mock.calls.length).toBe(
-        afterFill + 2, // miss → 재조회
-      );
-      await service.findById('e-0');
-      expect(executionRepo.createQueryBuilder.mock.calls.length).toBe(
-        afterFill + 2, // 여전히 hit — 최근 사용이라 살아남았다
-      );
+      expect(before.status).toBe(ExecutionStatus.FAILED);
+      expect(after.status).toBe(ExecutionStatus.WAITING_FOR_INPUT);
     });
 
-    it('invalidateSnapshotCache 호출 후엔 캐시 무효화 — DB 재조회', async () => {
-      const completedRow = baseFake({
-        id: 'eF-inv',
-        status: ExecutionStatus.COMPLETED,
-      });
+    it('부모 실행이 끝난 뒤에 생긴 노드 실행도 다음 조회에 보인다', async () => {
       executionRepo.createQueryBuilder.mockReturnValue(
-        buildSingleQB(completedRow) as unknown,
+        buildSingleQB(
+          baseFake({ id: 'eF-body', status: ExecutionStatus.COMPLETED }),
+        ) as unknown,
       );
-      nodeExecutionRepo.find.mockResolvedValue([]);
       executionNodeLogRepo.find.mockResolvedValue([]);
+      const nodeRow = (id: string): NodeExecution =>
+        ({
+          id,
+          executionId: 'eF-body',
+          nodeId: `node-${id}`,
+          status: NodeExecutionStatus.COMPLETED,
+          startedAt: new Date('2026-12-27T00:00:00Z'),
+          finishedAt: new Date('2026-12-27T00:00:01Z'),
+        }) as NodeExecution;
+      nodeExecutionRepo.find
+        .mockResolvedValueOnce([nodeRow('ne-1')])
+        .mockResolvedValueOnce([nodeRow('ne-1'), nodeRow('ne-body')]);
 
-      await service.findById('eF-inv');
-      expect(executionRepo.createQueryBuilder).toHaveBeenCalledTimes(1);
-      service.invalidateSnapshotCache('eF-inv');
-      await service.findById('eF-inv');
-      expect(executionRepo.createQueryBuilder).toHaveBeenCalledTimes(2);
+      const before = await service.findById('eF-body');
+      const after = await service.findById('eF-body');
+
+      expect(before.nodeExecutions.map((ne) => ne.id)).toEqual(['ne-1']);
+      expect(after.nodeExecutions.map((ne) => ne.id)).toEqual([
+        'ne-1',
+        'ne-body',
+      ]);
     });
 
     it('list 응답 (findByWorkflow) 의 executionPath 는 N+1 회피로 빈 배열', async () => {
@@ -1399,28 +1368,6 @@ describe('ExecutionsService', () => {
         error: Record<string, unknown>;
       };
       expect(result.error).toEqual(MASKED);
-    });
-
-    it('①-b findById 의 마스킹은 **캐시 안쪽**이다 — 두 번째 조회(캐시 히트)도 마스킹', async () => {
-      // 캐시 우회 경로가 원문을 돌려주는 것이 이 저장소의 반복 형태다("캐시 우회 4곳 중 1곳").
-      // COMPLETED 는 writeSnapshotCache 대상이므로 2회차는 DB 를 타지 않는다.
-      const row = baseFake({
-        id: 'eM1c',
-        status: ExecutionStatus.COMPLETED,
-        error: { ...LEAKY },
-      });
-      executionRepo.createQueryBuilder.mockReturnValueOnce(
-        buildSingleQB(row) as unknown,
-      );
-      nodeExecutionRepo.find.mockResolvedValue([]);
-
-      await service.findById('eM1c');
-      const cached = (await service.findById('eM1c')) as unknown as {
-        error: Record<string, unknown>;
-      };
-      // 2회차가 DB 를 타지 않았음을 확인 — 안 그러면 이 단언은 캐시를 검증하지 않는다.
-      expect(executionRepo.createQueryBuilder).toHaveBeenCalledTimes(1);
-      expect(cached.error).toEqual(MASKED);
     });
 
     it('② findByWorkflow — 목록', async () => {

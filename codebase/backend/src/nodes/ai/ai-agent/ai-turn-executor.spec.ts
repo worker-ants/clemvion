@@ -1557,6 +1557,31 @@ describe('AiTurnExecutor', () => {
       expect(retryState.lastUserMessage).toBe('failed message');
     });
 
+    // CLE-T-XVM2SP — 자른 글을 다시 보내면 재시도한 턴이 뒷부분을 읽지 못하고, 폼 제출은 JSON 으로 읽을 수도 없다.
+    it.each([
+      ['ai_message' as const, `${'가'.repeat(9_990)} 마지막 문장`],
+      [
+        'form_submitted' as const,
+        JSON.stringify({ memo: '나'.repeat(2_000), last: 'end' }),
+      ],
+    ])('긴 입력(%s)을 자르지 않고 싣는다', (source, message) => {
+      const result = buildExecutor().endMultiTurnConversation(
+        endState(),
+        'error',
+        {
+          code: 'LLM_CALL_FAILED',
+          message: 'timeout',
+          details: { retryable: true },
+        },
+        message,
+        source,
+      ) as Record<string, unknown>;
+      expect(result._retryState).toMatchObject({
+        lastUserMessage: message,
+        lastUserMessageSource: source,
+      });
+    });
+
     it('carries resume-state allow-list fields into _retryState (M-7 cast 제거 회귀 가드)', () => {
       // buildRetryState 가 mcpServers/knowledgeBases/pendingFormToolCall/
       // totalThinkingTokens 의 `as` 단언을 ResumeState 타입화로 제거한 뒤에도

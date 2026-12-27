@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-FLOW"
 title: "노드 출력 규약 — 포트 · 흐름 상태 · 에러"
 type: "convention"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "4297c1cb5a8f3f5777c5b375080d1de32109de455df0371d7837afd7241b50ee"
+content_hash: "5af056ae8373beb869970da41956c6bb8176ea4f9da341025a6c6812e0d291de"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-XVM2SP"
 source_paths: []
-mirror_sha256: "9a67525438888c49fb0fcd4e83c63ba0252b5eca8c7becded6370a1b68a7a770"
-etag: "sha256-ea64bc55a59529276df962b7b3b3dfbb9884166b8375a5f7ccb678c17da7a582"
+mirror_sha256: "7ace5745c8010a02e94cafa445b0fbec3431bb11cff22b5d19d9a13db768a02e"
+etag: "sha256-c505c50ace38a28a05339d1e9b1c41d92c5fb3e3b691ebcf34fa42c984738bf8"
 ---
 ## 개요
 
@@ -128,7 +128,7 @@ stateDiagram-v2
 
 1. AI 에이전트의 필드는 `_resumeState` 와 같은 형태(messages, turnCount, model, temperature, maxTokens, knowledgeBases, RAG, MCP, pendingFormToolCall? 등)에 세 필드를 더한다. SOP 에이전트는 [재개 체크포인트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-체크포인트) 필드와 messages · turnCount 에 같은 세 필드를 더한다.
    - `expiresAt`: ISO 8601. TTL 기본 60분.
-   - `lastUserMessage?`: 실패한 턴의 사용자 메시지 원문. `truncateForErrorDetails(500)` 로 자른다. 재진입할 때 다시 보내는 데 쓴다. `_resumeState.messages` 는 턴 직전 스냅샷이라 실패한 메시지를 담지 않으므로 따로 둔다.
+   - `lastUserMessage?`: 실패한 턴의 사용자 메시지 원문. 재진입할 때 그대로 다시 보내므로 자르지 않는다. `_resumeState.messages` 는 턴 직전 스냅샷이라 실패한 메시지를 담지 않으므로 따로 둔다.
    - `lastUserMessageSource?`: `'ai_message'` 또는 `'form_submitted'`. 다시 보낼 메시지의 출처다.
    - `approval?`: SOP 에이전트에만 있다. 승인 요청의 결정을 반영하던 턴이면 `lastUserMessage` 대신 `{ approvalRequestId }` 를 싣는다([SOP 승인 요청 「LLM 에러」](../CLE-SOP/CLE-SOP-APPROVAL.md#llm-에러)).
 2. 자격 증명은 `_resumeState` 와 같은 방식으로 뺀다. `buildRetryState`·`buildResumeState`·`buildSopRetryState` 가 옮길 키를 나열하는 allow-list 방식이다.
@@ -220,7 +220,7 @@ SOP 확인 카드 응답은 `presentation_user` 로 쌓이지 않는다. SOP 노
 
 결정일: 2026-05-17
 
-통합 노드의 사설망 차단과 자격 증명 해석 실패를 사전 검증 throw 가 아니라 런타임 에러 포트로 보낸다. 사용자가 `error` 포트로 분기해 복구할 수 있게 하려는 것이다. 설정 형식 에러만 throw 로 남긴다.
+통합 노드의 사설망 차단과 자격 증명 해석 실패를 사전 검증 throw 가 아니라 런타임 에러 포트로 보낸다. 사용자가 `error` 포트로 분기해 복구할 수 있게 하려는 것이다.
 
 ### `_resumeState` · `_retryState` 의 자격 증명 제외 방식
 
@@ -232,15 +232,15 @@ SOP 확인 카드 응답은 `presentation_user` 로 쌓이지 않는다. SOP 노
 
 결정일: 2026-11-13
 
-3.2.2 의 HTTP Request 예는 `http-request.handler.ts` 가 싣는 필드에 맞췄다. 응답 헤더와 본문은 `details` 가 아니라 `output.responseHeaders` · `output.response` 에 있다([HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md#rationale) Rationale 의 2026-11-13 항목). Database Query 예는 `mapDbError` 에 맞춰 `driverCode` 하나만 남겼다.
+3.2.2 의 HTTP Request · Database Query 예를 핸들러가 싣는 필드에 맞췄다([HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md#rationale) Rationale 의 2026-11-13 항목).
 
 ### `error` 포트 ID 를 한 노드에 하나만 둔다
 
 결정일: 2026-11-14
 
-**문제**: 엔진은 포트를 문자열로 고른다. 버튼을 누르면 `_selectedPort` 에 버튼 id 를 넣고, 에러 포트는 `_selectedPort === 'error'` 로, 연결선은 `sourcePort === 'error'` 로 판정한다. 그래서 같은 노드에 id 가 `error` 인 버튼과 에러 포트가 함께 있으면 두 연결선을 구분할 수 없다. Presentation 버튼은 어디서도 `error` 를 막지 않았고 AI 어시스턴트가 label 이 "Error" 인 버튼의 id 를 `error` 로 채웠다. 에러 처리 정책의 동적 에러 포트를 구현하면 고정 `error` 포트가 있는 노드에 같은 ID 의 포트가 둘 생길 수도 있었다.
+**문제**: 엔진은 포트를 문자열로 고른다. 버튼을 누르면 `_selectedPort` 에 버튼 id 를 넣고, 에러 포트는 `_selectedPort === 'error'` 로, 연결선은 `sourcePort === 'error'` 로 판정한다. 그래서 같은 노드에 id 가 `error` 인 버튼과 에러 포트가 함께 있으면 두 연결선을 구분할 수 없다. Presentation 버튼은 `error` 를 막지 않았고 동적 에러 포트를 구현하면 고정 `error` 포트와 같은 ID 의 포트가 둘 생길 수도 있었다.
 
-**결정**(사람 결정 2026-11-14):
+**결정**(사람 결정):
 
 - 사용자 정의 동적 포트 ID 에서 `error` 를 정확 일치로 예약한다(Principle 6 의 4번). 엔진 비교가 정확 일치라서 대소문자 변형까지 막지는 않는다. 거부 계층은 다른 노드와 같은 `validateConfig` 다.
 - 이미 저장된 버튼 id `error` 는 일회성 이전으로 바꾼다. 화면에서는 버튼 id 를 고칠 수 없어서 검증이 거부하기만 하면 그 워크플로우를 실행할 수 없게 된다.
@@ -269,7 +269,13 @@ AI 대화 경로도 재개 스냅샷을 내고 노드 실행 행에 저장한다
 
 결정일: 2026-12-25
 
-[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 [범위 밖 문의](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#범위-밖-문의-넘기기)를 `out_of_scope` 포트로 넘긴다. `handoff` 와 달리 예약어에 더하지 않는다.
+[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 [범위 밖 문의](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#범위-밖-문의-넘기기)를 `out_of_scope` 포트로 넘긴다. `handoff` 와 달리 더하지 않는다.
 
 - SOP 노드에는 작성자가 정하는 포트가 없어 한 노드에서 이름이 겹치지 않는다.
 - 텍스트 분류기는 이름이나 ID 가 예약어와 같은 카테고리를 거부한다. 범위 밖 문의를 모으는 카테고리를 `out_of_scope` 로 지은 워크플로우가 있으면 예약어에 넣는 순간 실행되지 않는다.
+
+### 다시 보낼 메시지는 자르지 않는다
+
+결정일: 2026-12-27
+
+`lastUserMessage` 를 500자에서 잘라 저장해서 재시도한 턴이 뒷부분 없는 글을 읽었다. 폼 제출은 JSON 이라 자르면 읽지 못했다. 원문을 덜 저장하려는 규칙이었지만 같은 `_retryState` 의 `messages` 에 앞 턴의 원문이 같은 기간 남는다. 채팅 입력은 받을 때 10,000자로, 폼 제출은 LLM 에 넣을 때 10KB 로 제한한다. 대화 스레드에서 읽는 방법은 `excludeFromConversationThread` 를 켠 노드에 쓸 수 없다.

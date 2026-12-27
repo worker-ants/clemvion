@@ -2,19 +2,19 @@
 id: "CLE-SOP-INBOX"
 title: "SOP 보강함"
 type: "feature"
-version: 2
+version: 3
 status: "approved"
 requirements: ["REQ-SOPINBOX-001", "REQ-SOPINBOX-002", "REQ-SOPINBOX-003", "REQ-SOPINBOX-004", "REQ-SOPINBOX-005", "REQ-SOPINBOX-006", "REQ-SOPINBOX-007", "REQ-SOPINBOX-008", "REQ-SOPINBOX-009", "REQ-SOPINBOX-010", "REQ-SOPINBOX-011", "REQ-SOPINBOX-012", "REQ-SOPINBOX-013", "REQ-SOPINBOX-014"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "09866d245350d0efbdb79819a4a411e4de6c71ec282f55008dc79a9fbea252b3"
+content_hash: "4f2f9fed2139a0076d038258fe0dcc97125e8cacfc4817e6580870b9fb15c197"
 read_as: "approved_fallback"
-task: "CLE-T-QD1FF9"
+task: "CLE-T-XVM2SP"
 source_paths: []
-mirror_sha256: "40ad2d006a8fef17df170b3312619a6e15f6f186d2499dd7d17d631f4ef9ea0a"
-etag: "sha256-ec8af2797e4b8a9a0015da9edd5e36964edb68247a27669c3d101685cdb874cb"
+mirror_sha256: "dc0392bd3a02869ddf11c09b23651fcc7c255ed1055b0de5e898754c63c4d734"
+etag: "sha256-26f0c8d61828819aa03892ce7b52630ef64fbab7a5b6e2f9c1ee14ac0f1ce26d"
 ---
 ## 개요
 
@@ -71,7 +71,7 @@ SOP 에이전트 노드는 턴이 끝날 때 메시지를 받은 개념이나 �
 | 실행 · 대화 · 턴 · 승인 버전 · 시각 | `unmatched` 행의 공통 컬럼 |
 
 - 한 턴에 항목이 둘 이상 나올 수 있다. 개념 공백과 절차 공백이 함께 나오거나 요청 건마다 절차 공백이 나온다.
-- 마지막 턴을 다시 실행해도 항목은 겹치지 않는다. `unmatched` 는 턴이 끝까지 간 뒤에 남고 그런 턴은 다시 실행할 수 없다. `turn_start` 는 시도마다 남는다. 다시 실행한 턴의 입력은 500자에서 잘려 있으므로 첫 행을 읽는다.
+- 마지막 턴을 다시 실행해도 항목은 겹치지 않는다. `unmatched` 는 턴이 끝까지 간 뒤에 남고 그런 턴은 다시 실행할 수 없다. `turn_start` 는 시도마다 남는다. 원문은 첫 행에서 읽는다. 재시도할 메시지를 500자에서 자르던 때의 턴은 두 번째 행부터 입력이 잘려 있다.
 - 원문과 기준 개념을 처리 기록에 옮겨 적지 않는다.
 - 응답에 싣는 글은 추적 조회 API 와 같은 자격 증명 마스킹을 거친다([조회 API](CLE-SOP-EVAL-TRACE.md#조회-api)).
 - 추적은 저장하기 전에 자격 증명을 가린다. 임베딩과 다시 분류는 이렇게 가린 글을 쓴다. 자격 증명이 아닌 글이 잘못 가려졌으면 원래 턴과 판정이 다를 수 있다([근거](../CLE-API/CLE-API-EGRESS-SURFACE.md#절차-추적은-저장-전에도-가린다)).
@@ -406,3 +406,4 @@ POST 둘은 절차집의 하위 채널 `inbox` 에 하는 동작이다([명명 �
 목록은 절차집 하나의 `unmatched` 만 최신순으로 읽는다. 부분 인덱스는 이 이벤트만 담아 크기가 작고 다른 이벤트를 저장할 때는 갱신되지 않는다.
 
 - 기각: 이미 있는 `(workspace_id, type, at)` 만 쓰는 안. 절차집이 여럿이면 같은 기간의 다른 절차집 이벤트까지 읽고 버린다.
+

@@ -14,7 +14,6 @@ import {
   SOP_RUNNER_STATE_VERSION,
   serializeSopRunnerState,
 } from '../../../modules/sop/runner';
-import { truncateForErrorDetails } from '../../core/error-codes';
 import type { ResumableMessageSource } from '../../core/node-handler.interface';
 import { retryStateExpiresAt } from '../shared/retry-state-ttl';
 import { CARRIED_OVER_FIELD } from '../../core/first-turn-input';
@@ -63,8 +62,8 @@ function failedInputFields(
     return { approval: { approvalRequestId: failed.approvalRequestId } };
   }
   return {
-    // 노드 출력 규약의 보존 예외 절 — 500자에서 자른다. 카드 응답은 그보다 짧다.
-    lastUserMessage: truncateForErrorDetails(failed.message) ?? failed.message,
+    // 그대로 다시 보내므로 자르지 않는다(노드 출력 규약의 보존 예외 절).
+    lastUserMessage: failed.message,
     lastUserMessageSource: failed.source,
   };
 }
