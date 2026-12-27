@@ -83,8 +83,8 @@ const RETRY_STATE_PARAMS = { [RETRY_STATE_PARAM]: RETRY_STATE_KEY } as const;
 export const RETRY_LAST_TURN_DELIVERY_CLAIM = 'retry-self-claim' as const;
 
 /**
- * 이 배달로는 재진입하지 않는다는 판정(`admitReentry`). `message` 는 새 행의 에러 메시지가 되어 REST · WS 로 나가므로
- * 고정 문자열만 쓴다.
+ * 이 배달로는 턴을 돌리지 않는다는 판정(`admitReentry`, 실행 단위 claim 뒤의 준비). `message` 는 새 행과 실행의 에러
+ * 메시지가 되어 REST · WS 로 나가므로 고정 문자열만 쓴다.
  */
 class ReentryRejectedError extends Error {
   constructor(message: string) {
@@ -412,7 +412,7 @@ export class RetryTurnService {
    *
    * 턴 끝 전이(`state/state-machine.ts` · EES)는 바꾸지 않는다. claim 표시가
    * finished_at 이라 이긴 쪽이 턴 도중 죽으면 실행이 `failed` · finished_at 없음으로
-   * 남고, 그동안 형제 재시도는 거절된다. 그 창은 `_retryState` 의 60분 TTL 안이다.
+   * 남고, 그동안 형제 재시도는 거절된다. 부팅 스캔(`closeInterruptedRetryExecutions`)이 그 실행을 마감하면 풀린다.
    * 거절된 배달이 소비한 `_retryState` 는 되살리지 않는다. 그래프를 읽지 못한 배달도 같다.
    */
   async applyRetryLastTurn(
@@ -460,24 +460,30 @@ export class RetryTurnService {
     const callRows: NodeRow[] = [];
 
     try {
-      const { context, resumeState, initialAction } =
-        await this.prepareRetryContext(
-          admitted,
-          spawnedRow,
-          retryState,
-          callRows,
-        );
-
-      // NODE_STARTED (spawn 된 row) emit. Execution status 전이는 finalizeAiNode 가
-      // 담당한다 — 성공 종결 시 COMPLETED 분기가 FAILED → RUNNING (state-machine.ts
-      // 의 retry 전용 전이) 을 수행하고, 재실패 시 catch 가 FAILED 로 직접 마감한다.
-      // 여기서 미리 RUNNING 으로 옮기면 finalizeAiNode 의 RUNNING → RUNNING 전이가
-      // invalid 가 되므로 전이를 finalize 단계로 미룬다.
-      // 새 행의 `_retryState` 는 위 claim 직후 지웠으므로 `input` 에 실리지 않는다
-      // (`review/code/2026/07/30/11_41_20` W6. 회귀 테스트로 잠금).
-      for (const started of [...callRows, { row: spawnedRow, node }]) {
-        await this.emitNodeStarted(executionId, started);
-      }
+      // 여기서 난 예외의 문구는 DB 에러나 복원 판정의 내부 문구라 행과 이벤트에 싣지 않는다.
+      const { context, resumeState, initialAction } = await this.admissionStep(
+        executionId,
+        'execution context could not be restored',
+        async () => {
+          const prepared = await this.prepareRetryContext(
+            admitted,
+            spawnedRow,
+            retryState,
+            callRows,
+          );
+          // NODE_STARTED (spawn 된 row) emit. Execution status 전이는 finalizeAiNode 가
+          // 담당한다 — 성공 종결 시 COMPLETED 분기가 FAILED → RUNNING (state-machine.ts
+          // 의 retry 전용 전이) 을 수행하고, 재실패 시 catch 가 FAILED 로 직접 마감한다.
+          // 여기서 미리 RUNNING 으로 옮기면 finalizeAiNode 의 RUNNING → RUNNING 전이가
+          // invalid 가 되므로 전이를 finalize 단계로 미룬다.
+          // 새 행의 `_retryState` 는 위 claim 직후 지웠으므로 `input` 에 실리지 않는다
+          // (회귀 테스트로 잠금).
+          for (const started of [...callRows, { row: spawnedRow, node }]) {
+            await this.emitNodeStarted(executionId, started);
+          }
+          return prepared;
+        },
+      );
 
       // exec-park D6 full B3 — 옛 runAiConversationLoop(initialAction) 장수 루프 replay
       // 를 turn-park 모델의 단발 처리기로 이관한다. processAiResumeTurn 이 마지막 turn
@@ -640,7 +646,7 @@ export class RetryTurnService {
     }
   }
 
-  /** 재진입 준비 한 단계. 예외가 나면 원인은 로그에만 남기고 어느 단계인지만 적은 거절로 바꾼다. */
+  /** 턴에 들어가기 전의 한 단계. 예외가 나면 원인은 로그에만 남기고 어느 단계인지만 적은 거절로 바꾼다. */
   private async admissionStep<T>(
     executionId: string,
     failure: string,
@@ -869,7 +875,7 @@ export class RetryTurnService {
    * 함께 쓰므로 `failed` 실행에는 늘 finished_at 이 있다. 그래서 비운 finished_at 을
    * 「재시도 턴이 도는 중」 표시로 쓴다. 턴 끝 전이가 finished_at 을 다시 쓰거나
    * 상태를 바꾸면 표시가 풀린다. 이긴 쪽이 턴 도중 죽으면 표시가 남아 형제 재시도가
-   * 거절된다. 그 창은 `_retryState` 의 60분 TTL 안이다.
+   * 거절되고, 부팅 스캔(`closeInterruptedRetryExecutions`)이 그 실행을 마감할 때 풀린다.
    *
    * 부른 실행을 지켜보는 `awaited-child.ts` 의 `watchCaller` 도 이 표시를 읽는다.
    */

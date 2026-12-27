@@ -868,12 +868,26 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
       await retry();
 
       expect(handler.processMultiTurnMessage).not.toHaveBeenCalled();
+      // 저장소가 낸 에러 문구는 행에도 이벤트에도 싣지 않는다.
+      const error = {
+        message:
+          'Retry re-entry failed: execution context could not be restored',
+      };
       expect(newRowsOf('wf-top')).toEqual([
-        expect.objectContaining({ status: NodeExecutionStatus.FAILED }),
+        expect.objectContaining({ status: NodeExecutionStatus.FAILED, error }),
       ]);
-      expect(spawned.status).toBe(NodeExecutionStatus.FAILED);
+      expect(spawned).toMatchObject({
+        status: NodeExecutionStatus.FAILED,
+        error,
+      });
       expect(h.dbExecutionStatus).toBe(ExecutionStatus.FAILED);
       expect(executionEvents()).toContain('execution.failed');
+      expect(
+        JSON.stringify([
+          h.mockWebsocketService.emitNodeEvent.mock.calls,
+          h.mockWebsocketService.emitExecutionEvent.mock.calls,
+        ]),
+      ).not.toContain('db down');
     });
   });
 

@@ -1112,7 +1112,11 @@ describe('RetryTurnService', () => {
             { finishedAt: null, error: null, durationMs: null },
             {
               finishedAt: expect.any(Date) as unknown,
-              error: { message: BOOM },
+              // DB 에러 문구나 복원 판정의 내부 문구는 로그에만 남긴다.
+              error: {
+                message:
+                  'Retry re-entry failed: execution context could not be restored',
+              },
               durationMs: expect.any(Number) as unknown,
             },
           ]);
