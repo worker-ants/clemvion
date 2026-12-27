@@ -42,11 +42,12 @@ export class SopTraceCollector implements SopTracePort {
   private buffer: SopTraceBufferedEvent[] = [];
 
   /**
-   * runner 가 단계마다 부른다. 이벤트를 깊이 복사해 버퍼 끝에 붙인다.
+   * runner 가 단계마다 부른다. 저장할 수 있게 고친 사본을 버퍼 끝에 붙인다.
    * `data` 가 runner 상태의 배열 · 객체를 가리켜도 턴 뒤쪽의 변경이 이미 남긴 이벤트에 번지지 않는다.
+   * 고객이 카드 응답에 아주 깊은 값을 보내면 `structuredClone` 은 던진다. {@link toStorableJson} 은 깊이 상한에서 멈춘다.
    */
   emit(event: SopTraceEvent): void {
-    this.buffer.push(structuredClone(event));
+    this.buffer.push({ ...event, data: storableData(event.data) });
   }
 
   /** 노드가 끝날 때 남긴다. 같은 턴의 runner 이벤트 뒤에 온다. */
@@ -61,7 +62,7 @@ export class SopTraceCollector implements SopTracePort {
       bookId: input.bookId,
       bookVersion: input.bookVersion,
       at: input.at.toISOString(),
-      data: omitUndefined(input.data) as Record<string, unknown>,
+      data: storableData(omitUndefined(input.data)),
     });
   }
 
@@ -110,16 +111,11 @@ function toRow(
     bookId: event.bookId,
     bookVersion: event.bookVersion,
     type: event.type,
-    data: toStoredData(event),
+    data: sanitizeSopTraceData(redactSopTraceNames(event.type, event.data)),
     at: new Date(event.at),
   };
 }
 
-/** 글자를 먼저 고친다. NUL 이 끼어 끊긴 자격 증명은 가림 패턴에 걸리지 않는다. */
-function toStoredData({
-  type,
-  data,
-}: SopTraceBufferedEvent): Record<string, unknown> {
-  const storable = toStorableJson(data) as Record<string, unknown>;
-  return sanitizeSopTraceData(redactSopTraceNames(type, storable));
-}
+/** 버퍼에 넣을 때 글자를 고친다. NUL 이 끼어 끊긴 자격 증명은 저장할 때의 가림 패턴에 걸리지 않는다. */
+const storableData = (data: object): Record<string, unknown> =>
+  toStorableJson(data) as Record<string, unknown>;
