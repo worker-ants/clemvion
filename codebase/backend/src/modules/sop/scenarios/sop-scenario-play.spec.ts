@@ -316,6 +316,40 @@ describe('playSopScenario — 판정', () => {
     expect(result).toEqual({ status: 'passed', stopReason: null });
   });
 
+  it('중간의 빈 요청 건은 견주지 않고 뒤 요청 건의 차례만 맞춘다', async () => {
+    const { result, turns } = await play({
+      turns: [
+        {
+          input: say('취소해 주세요'),
+          // 요청 건은 하나다. 둘째 자리가 비어 있어도 찾지 못했다고 하지 않는다.
+          expect: {
+            cases: [
+              {},
+              { collected: {} },
+              { concept: 'inq.cancel', status: 'asking' },
+            ],
+          },
+        },
+      ],
+    });
+    expect(turns[0].actual!.cases).toHaveLength(1);
+    expect(turns[0]).toMatchObject({ judged: true, failures: [] });
+    expect(result).toEqual({ status: 'passed', stopReason: null });
+  });
+
+  it('빈 요청 건이 끼어 있어도 적은 요청 건이 없으면 실패다', async () => {
+    const { result, turns } = await play({
+      turns: [
+        {
+          input: say('취소해 주세요'),
+          expect: { cases: [{}, {}, { status: 'asking' }] },
+        },
+      ],
+    });
+    expect(turns[0].failures.map(({ path }) => path)).toEqual(['cases[2]']);
+    expect(result).toEqual({ status: 'failed', stopReason: null });
+  });
+
   it('개념 없이 상담원을 찾은 요청 건은 concept 를 null 로 보인다', async () => {
     const { turns } = await play({
       turns: [{ input: say('상담원 연결해 주세요') }],
@@ -895,6 +929,85 @@ describe('toStoredSopScenarioTurn', () => {
     for (const value of Object.values(collected)) {
       assertMatchesContract(value, collectedContract);
     }
+  });
+
+  describe('기대와 다른 자격 증명 값', () => {
+    const at = 'cases[0].collected';
+    const failures: SopGoldenFailure[] = [
+      {
+        path: `${at}.password.value`,
+        expected: 'hunter2',
+        actual: 'swordfish',
+      },
+      {
+        path: `${at}.orderToken`,
+        expected: { value: 'hunter2', source: 'user' },
+        actual: undefined,
+      },
+      {
+        path: 'cases[1]',
+        expected: { collected: { password: { value: 'hunter2' } } },
+        actual: ['order-cancel'],
+      },
+      { path: `${at}.주문번호.value`, expected: 'A100', actual: 'A200' },
+      { path: 'turnEnd', expected: 'handoff', actual: 'asking' },
+    ];
+    const masked = [
+      { path: `${at}.password.value`, expected: '***', actual: '***' },
+      { path: `${at}.orderToken`, expected: '***', actual: null },
+      {
+        path: 'cases[1]',
+        expected: { collected: { password: '***' } },
+        actual: ['order-cancel'],
+      },
+      { path: `${at}.주문번호.value`, expected: 'A100', actual: 'A200' },
+      { path: 'turnEnd', expected: 'handoff', actual: 'asking' },
+    ];
+
+    it('기대와 실제 값을 저장하기 전에 가린다', () => {
+      const stored = JSON.stringify(
+        toStoredSopScenarioTurn({ ...turn, failures }),
+      );
+      expect(stored).not.toMatch(/hunter2|swordfish/);
+      expect(present({ ...turn, failures }).failures).toEqual(masked);
+    });
+
+    it('가리지 않고 저장한 옛 결과도 응답에서 가린다', () => {
+      const [value, whole, , ...plain] = failures;
+      const [maskedValue, maskedWhole, , ...same] = masked;
+      expect(
+        presentScenarioTurn({ ...turn, failures: [value, whole, ...plain] })
+          .failures,
+      ).toEqual([maskedValue, maskedWhole, ...same]);
+    });
+  });
+
+  it.each([
+    ['토큰 안', 'Bearer abcdef\0ghijkl', /abcdef|ghijkl/],
+    ['낱말 안', 'Bea\0rer abcdef', /abcdef/],
+    ['이름 안', 'pass\0word=hunter2', /hunter2/],
+  ])('NUL 이 끼어 있어도 자격 증명을 가린다: %s', (_name, text, secret) => {
+    const stored = toStoredSopScenarioTurn({
+      ...turn,
+      reply: { text, cards: [], choices: [] },
+    });
+    expect(stored.reply!.text).not.toMatch(secret);
+  });
+
+  it('자격 증명 이름에 NUL 이 끼어 있어도 값을 가린다', () => {
+    const stored = toStoredSopScenarioTurn({
+      ...turn,
+      toolCalls: [
+        {
+          contractId: 'orders.get',
+          effect: 'read',
+          args: { 'pass\0word': 'hunter2' },
+          valueIndex: 0,
+          result: 'succeeded',
+        },
+      ],
+    });
+    expect(stored.toolCalls![0].args).toEqual({ password: '***' });
   });
 
   it('긴 글을 자르고 자른 자리를 남긴다', () => {

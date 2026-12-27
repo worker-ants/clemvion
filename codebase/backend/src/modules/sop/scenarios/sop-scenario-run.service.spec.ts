@@ -365,6 +365,33 @@ describe('조회 (REQ-SOPSCENARIO-010 · 013)', () => {
               output: { password: 'plain' },
             },
           ],
+          actual: {
+            turnEnd: 'answered',
+            conceptNone: false,
+            stateChanges: [],
+            cases: [
+              {
+                concept: 'order-cancel',
+                procedure: 'cancel',
+                status: 'done',
+                asks: [],
+                options: [],
+                collected: {
+                  orderToken: { value: 'plain', source: 'user' },
+                  주문번호: { value: 'A100', source: 'user' },
+                },
+                handoff: null,
+                pendingAction: null,
+              },
+            ],
+          },
+          failures: [
+            {
+              path: 'cases[0].collected.orderToken.value',
+              expected: 'plain-expected',
+              actual: 'plain',
+            },
+          ],
         },
       ],
       draftRevision: null,
@@ -379,6 +406,18 @@ describe('조회 (REQ-SOPSCENARIO-010 · 013)', () => {
       definition: definition(),
     });
     expect(JSON.stringify(result.turns)).not.toContain('plain');
+    const [{ actual, failures }] = result.turns;
+    expect(actual!.cases[0].collected).toEqual({
+      orderToken: { value: '***', source: null },
+      주문번호: { value: 'A100', source: 'user' },
+    });
+    expect(failures).toEqual([
+      {
+        path: 'cases[0].collected.orderToken.value',
+        expected: '***',
+        actual: '***',
+      },
+    ]);
   });
 });
 

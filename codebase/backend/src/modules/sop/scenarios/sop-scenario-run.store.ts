@@ -290,10 +290,12 @@ UPDATE sop_scenario_run
    SET status = $3, failure_reason = $4, finished_at = now(),
        input_tokens = COALESCE($5, input_tokens), output_tokens = COALESCE($6, output_tokens)
  WHERE id = $1 AND status = $2
+   AND ($3 <> 'completed' OR cancel_requested_at IS NULL)
 RETURNING id`;
 
 /**
- * 시나리오 실행을 끝내고 남은 결과를 정리한다. `from` 상태가 아니면 아무것도 바꾸지 않고 false 를 돌려준다.
+ * 시나리오 실행을 끝내고 남은 결과를 정리한다. `from` 상태가 아니면 아무것도 바꾸지 않고 false 를 돌려준다. 취소를 요청받은
+ * 시나리오 실행은 `completed` 로 끝내지 않고 false 를 돌려준다.
  *
  * @param usage 주지 않으면 마지막 진행 신호의 토큰을 그대로 둔다.
  */

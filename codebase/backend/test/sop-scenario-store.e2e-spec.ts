@@ -334,6 +334,42 @@ describe('시나리오 실행 SQL (e2e)', () => {
     });
   });
 
+  it('취소를 요청받은 실행은 completed 로 끝내지 못한다. cancelled 로 끝내도 끝난 결과와 토큰은 남는다', async () => {
+    const { queue } = await setUp(1);
+    const runId = await queue();
+    await claimScenarioRun(ds.manager, runId);
+    const [{ resultId }] = await listScenarioRunWork(ds.manager, runId);
+    await startScenarioResult(ds.manager, resultId);
+    await finishScenarioResult(ds.manager, resultId, {
+      status: 'passed',
+      stopReason: null,
+    });
+    // 마지막 진행 신호 뒤에 온 취소라 워커는 모르고 completed 로 끝내려 한다
+    await requestScenarioRunCancel(ds.manager, runId);
+    const finish = (status: 'completed' | 'cancelled') =>
+      finishScenarioRun(
+        ds,
+        runId,
+        'running',
+        { status },
+        { input: 7, output: 3 },
+      );
+    expect(await finish('completed')).toBe(false);
+    expect(await runOf(runId)).toMatchObject({
+      status: 'running',
+      finished: false,
+    });
+    expect(await finish('cancelled')).toBe(true);
+    expect(await runOf(runId)).toEqual({
+      status: 'cancelled',
+      failure_reason: null,
+      input_tokens: 7,
+      output_tokens: 3,
+      finished: true,
+    });
+    expect(await statusesOf(runId)).toEqual(['passed']);
+  });
+
   it.each([
     ['running', 'heartbeat_at', 55, 61],
     ['queued', 'created_at', 30 * 60 - 5, 30 * 60 + 1],

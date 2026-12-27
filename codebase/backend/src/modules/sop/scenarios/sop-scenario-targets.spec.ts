@@ -218,6 +218,43 @@ describe('대상 읽기', () => {
   });
 });
 
+describe('임베딩을 계산하는 동안의 중단 (REQ-SOPSCENARIO-009)', () => {
+  const row = { draftRevision: 3, version: null };
+  let warnings: jest.SpyInstance;
+
+  beforeEach(() => {
+    warnings = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    limitCandidatesTo(1);
+  });
+
+  it('남은 배치와 재시도를 멈출 신호를 임베딩 호출에 넘긴다', async () => {
+    const { signal } = new AbortController();
+    await targets.load(scope, row, signal);
+    const [[, , , options]] = llm.embed.mock.calls as [
+      [unknown, unknown, unknown, { retrySignal?: AbortSignal }],
+    ];
+    expect(options.retrySignal).toBe(signal);
+  });
+
+  it('신호가 끊겨 멈춘 호출은 실패로 기록하지 않는다', async () => {
+    const controller = new AbortController();
+    llm.embed.mockImplementation(() => {
+      controller.abort();
+      return Promise.reject(controller.signal.reason as Error);
+    });
+    await expect(
+      targets.load(scope, row, controller.signal),
+    ).resolves.toMatchObject({ ok: false });
+    expect(warnings).not.toHaveBeenCalled();
+  });
+
+  it('신호가 끊기지 않은 실패는 경고로 남긴다', async () => {
+    llm.embed.mockRejectedValue(new Error('provider'));
+    await targets.load(scope, row, new AbortController().signal);
+    expect(warnings).toHaveBeenCalled();
+  });
+});
+
 describe('임베딩이 필요한 절차집', () => {
   const book = compileProcedureBook(
     normalizeTestDefinition(

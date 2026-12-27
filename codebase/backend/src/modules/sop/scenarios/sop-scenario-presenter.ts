@@ -24,6 +24,7 @@ import type {
   SopScenarioTurnResultDto,
 } from './dto/responses/sop-scenario-turn-response.dto';
 import type { SopScenarioStoredTurn } from './sop-scenario-play';
+import { redactSopScenarioFailures } from './sop-scenario-redact';
 import type { SopScenario } from './sop-scenario.entity';
 import type {
   SopScenarioListRow,
@@ -139,7 +140,7 @@ export function presentScenarioResult(
   };
 }
 
-/** 저장할 때 크기 상한으로 빠진 필드를 null 로 채운다. */
+/** 저장할 때 크기 상한으로 빠진 필드를 null 로 채운다. 기대와 다른 항목은 가리지 않고 저장한 옛 행이 있어 여기서도 가린다. */
 export function presentScenarioTurn(
   turn: SopScenarioStoredTurn,
 ): SopScenarioTurnResultDto {
@@ -148,12 +149,15 @@ export function presentScenarioTurn(
     reply: turn.reply ?? null,
     actual: turn.actual ? presentScenarioActual(turn.actual) : null,
     judged: turn.judged ?? null,
-    failures:
-      turn.failures?.map(({ path, expected, actual }) => ({
-        path,
-        expected: expected ?? null,
-        actual: actual ?? null,
-      })) ?? null,
+    failures: turn.failures
+      ? redactSopScenarioFailures(turn.failures).map(
+          ({ path, expected, actual }) => ({
+            path,
+            expected: expected ?? null,
+            actual: actual ?? null,
+          }),
+        )
+      : null,
     toolCalls: turn.toolCalls ?? null,
     usage: turn.usage ?? null,
     stop: turn.stop ?? null,

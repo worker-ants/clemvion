@@ -18,6 +18,8 @@ const EMBED_TIMEOUT_MS = 60_000;
  * 검증이 이미 막았다. 임베딩 호출은 사용량을 기록하지 않는다(`CLE-AI-USAGE`).
  *
  * 승인(`CLE-SOP-BOOK` 「임베딩 저장」)과 초안 시나리오 실행(`CLE-SOP-SCENARIO` 「모델과 임베딩」)이 함께 쓴다.
+ *
+ * @param retrySignal 끊기면 남은 배치와 재시도를 보내지 않고 그 중단 이유를 던진다. 이미 보낸 요청은 끊지 않는다.
  */
 export async function embedProcedureBookTargets(
   llm: Pick<LlmService, 'embed'>,
@@ -25,6 +27,7 @@ export async function embedProcedureBookTargets(
   config: ModelConfig,
   model: string,
   targets: readonly ProcedureBookEmbeddingTarget[],
+  retrySignal?: AbortSignal,
 ): Promise<ProcedureBookEmbeddingMaps> {
   if (targets.length === 0) return assembleEmbeddingMaps([], []);
   let vectors: unknown[];
@@ -33,10 +36,11 @@ export async function embedProcedureBookTargets(
       config,
       targets.map((target) => target.text),
       model,
-      { timeoutMs: EMBED_TIMEOUT_MS },
+      { timeoutMs: EMBED_TIMEOUT_MS, retrySignal },
       'document',
     );
   } catch (err) {
+    if (retrySignal?.aborted) throw err;
     logger.warn(
       `Procedure book embedding call failed (config ${config.id}, model ${model}, ${targets.length} targets): ${
         err instanceof Error ? err.message : String(err)

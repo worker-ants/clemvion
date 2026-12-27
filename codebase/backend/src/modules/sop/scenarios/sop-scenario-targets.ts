@@ -98,10 +98,13 @@ export class SopScenarioTargets {
    * 함께 쓴다.
    *
    * 절차집이나 버전이 지워졌으면 시나리오 실행도 함께 지워지므로 `draft_changed` 로 끝내도 남는 행이 없다.
+   *
+   * @param signal 끊기면 임베딩의 남은 배치와 재시도를 보내지 않는다. 기다리지 않고 끝내는 것은 부르는 쪽이 한다.
    */
   async load(
     scope: SopScenarioScope,
     target: SopScenarioTargetRow,
+    signal?: AbortSignal,
   ): Promise<SopScenarioLoadedTarget> {
     if (target.version !== null) {
       const version = await this.books
@@ -118,7 +121,7 @@ export class SopScenarioTargets {
     const compiled = compileProcedureBook(book.draft);
     let embeddings: SopBookEmbeddings | null = null;
     if (this.needsEmbedding(compiled)) {
-      embeddings = await this.embed(scope.workspaceId, compiled);
+      embeddings = await this.embed(scope.workspaceId, compiled, signal);
       if (!embeddings) return { ok: false, reason: 'embedding_failed' };
     }
     return {
@@ -145,6 +148,7 @@ export class SopScenarioTargets {
   private async embed(
     workspaceId: string,
     compiled: CompiledProcedureBook,
+    signal: AbortSignal | undefined,
   ): Promise<SopBookEmbeddings | null> {
     try {
       const { config, model } = await this.modelConfigs.resolveEmbedding({
@@ -158,6 +162,7 @@ export class SopScenarioTargets {
         collectEmbeddingTargets(compiled).filter(
           ({ kind }) => kind !== 'guide',
         ),
+        signal,
       );
       return {
         configId: config.id,
@@ -166,6 +171,8 @@ export class SopScenarioTargets {
         entryProcedures: procedures,
       };
     } catch (err) {
+      // 신호가 끊겨 멈춘 것은 임베딩의 실패가 아니다.
+      if (signal?.aborted) return null;
       this.logger.warn(
         `scenario draft embedding failed: ${err instanceof Error ? err.message : String(err)}`,
       );
