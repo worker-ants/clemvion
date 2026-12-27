@@ -56,8 +56,12 @@ const executionState = {
     | "waiting_for_input",
   startExecution: vi.fn(),
   executionId: null as string | null,
+  pendingLastTurnRetry: null,
 };
-vi.mock("@/lib/stores/execution-store", () => ({
+vi.mock("@/lib/stores/execution-store", async (importOriginal) => ({
+  selectAwaitingLastTurnRetry: (
+    await importOriginal<typeof import("@/lib/stores/execution-store")>()
+  ).selectAwaitingLastTurnRetry,
   useExecutionStore: <T,>(selector: (s: typeof executionState) => T) =>
     selector(executionState),
 }));

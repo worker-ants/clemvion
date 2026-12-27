@@ -1125,4 +1125,132 @@ describe('Crash/restart RUNNING 세그먼트 제어된 re-drive (e2e, PR3 §7.5 
       waitingExecId,
     ]);
   }, 120_000);
+
+  // 재시도 턴은 실행을 failed 로 둔 채 종료 시각 · 에러 · 걸린 시간을 비우고 시작한다. 서버가 멈추면 그 모양이 남는다.
+  it('재시도 턴이 도는 중에 서버가 멈춘 실행을 부팅 스캔이 닫고, 턴이 돌고 있을 수 있는 실행은 그대로 둔다', async () => {
+    const workflowId = await createWorkflow();
+    const trigger: CanvasNode = {
+      id: randomUUID(),
+      type: MANUAL_TRIGGER_TYPE,
+      category: 'trigger',
+      label: 'Start',
+      positionX: 0,
+      positionY: 0,
+    };
+    await saveCanvas(workflowId, [trigger], []);
+
+    async function insertExecution(row: {
+      status: string;
+      finishedAgo?: string;
+      error?: Record<string, unknown>;
+    }): Promise<string> {
+      const id = randomUUID();
+      await db.query(
+        `INSERT INTO execution (id, workflow_id, status, started_at, finished_at, error)
+         VALUES ($1, $2, $3, NOW() - INTERVAL '2 hours', NOW() - $4::interval, $5::jsonb)`,
+        [
+          id,
+          workflowId,
+          row.status,
+          row.finishedAgo ?? null,
+          row.error ? JSON.stringify(row.error) : null,
+        ],
+      );
+      return id;
+    }
+    const nodeOf = (executionId: string, status: string, startedAgo: string) =>
+      insertNodeRow({ executionId, nodeId: trigger.id, status, startedAgo });
+
+    // 닫혀야 하는 실행: 재시도가 만든 새 행이 31분째 running 이다.
+    const interrupted = await insertExecution({ status: 'failed' });
+    await nodeOf(interrupted, 'failed', '90 minutes');
+    const interruptedRow = await nodeOf(interrupted, 'running', '31 minutes');
+
+    // 다른 인스턴스에서 턴이 돌고 있을 수 있는 실행: 새 행이 5분 됐다.
+    const maybeLive = await insertExecution({ status: 'failed' });
+    await nodeOf(maybeLive, 'failed', '90 minutes');
+    const maybeLiveRow = await nodeOf(maybeLive, 'running', '5 minutes');
+    // 정상으로 끝난 실행.
+    const originalError = { code: 'LLM_CALL_FAILED', message: 'original' };
+    const ended = await insertExecution({
+      status: 'failed',
+      finishedAgo: '60 minutes',
+      error: originalError,
+    });
+    await nodeOf(ended, 'failed', '90 minutes');
+    // 입력을 기다리는 실행. 종료 시각이 없지만 failed 가 아니다.
+    const waiting = await insertExecution({ status: 'waiting_for_input' });
+    await nodeOf(waiting, 'waiting_for_input', '90 minutes');
+
+    const recoverRes = await request(BASE_URL)
+      .post(`/api/executions/_test/recover-stuck-executions`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .set('X-Workspace-Id', workspaceId)
+      .send({});
+    expect(recoverRes.status).toBe(202);
+
+    const res = await db.query(
+      `SELECT id, status, error, finished_at, duration_ms FROM execution WHERE id = ANY($1::uuid[])`,
+      [[interrupted, maybeLive, ended, waiting]],
+    );
+    const byId = new Map(
+      (
+        res.rows as Array<{
+          id: string;
+          status: string;
+          error: Record<string, unknown> | null;
+          finished_at: Date | null;
+          duration_ms: number | null;
+        }>
+      ).map((r) => [r.id, r]),
+    );
+
+    const closed = byId.get(interrupted);
+    expect(closed).toMatchObject({
+      status: 'failed',
+      error: {
+        code: 'SERVER_INTERRUPTED',
+        message: 'Server stopped while the last turn was being retried',
+      },
+    });
+    expect(closed?.finished_at).not.toBeNull();
+    // 시작이 2시간 전이다.
+    expect(closed?.duration_ms).toBeGreaterThanOrEqual(2 * 60 * 60 * 1000);
+
+    expect(byId.get(maybeLive)).toMatchObject({
+      status: 'failed',
+      error: null,
+      finished_at: null,
+      duration_ms: null,
+    });
+    expect(byId.get(ended)).toMatchObject({
+      status: 'failed',
+      error: originalError,
+    });
+    expect(byId.get(waiting)).toMatchObject({
+      status: 'waiting_for_input',
+      finished_at: null,
+      error: null,
+    });
+
+    // 앞 단계가 노드 행을 먼저 닫아 닫힌 실행 아래 running 행이 남지 않는다.
+    const nodes = await db.query(
+      `SELECT id, status FROM node_execution WHERE id = ANY($1::uuid[])`,
+      [[interruptedRow, maybeLiveRow]],
+    );
+    const nodeStatus = new Map(
+      (nodes.rows as Array<{ id: string; status: string }>).map((r) => [
+        r.id,
+        r.status,
+      ]),
+    );
+    expect(nodeStatus.get(interruptedRow)).toBe('failed');
+    expect(nodeStatus.get(maybeLiveRow)).toBe('running');
+
+    // 꾸민 실행을 끝내 둔다. 뒤 테스트의 부팅 스캔이 보지 않게 한다.
+    await db.query(
+      `UPDATE execution SET status = 'cancelled', finished_at = NOW() WHERE id = ANY($1::uuid[])`,
+      [[maybeLive, waiting]],
+    );
+  }, 60_000);
 });

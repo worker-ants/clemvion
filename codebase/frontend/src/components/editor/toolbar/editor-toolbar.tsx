@@ -6,7 +6,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useWorkspaceSlug } from "@/lib/workspace/use-workspace-slug";
 import { buildWorkspaceHref } from "@/lib/workspace/href";
 import { useEditorStore } from "@/lib/stores/editor-store";
-import { useExecutionStore } from "@/lib/stores/execution-store";
+import {
+  selectAwaitingLastTurnRetry,
+  useExecutionStore,
+} from "@/lib/stores/execution-store";
 import { useAssistantStore } from "@/lib/stores/assistant-store";
 import { workflowsApi } from "@/lib/api/workflows";
 import { Button } from "@/components/ui/button";
@@ -76,9 +79,12 @@ export function EditorToolbar() {
   const assistantOpen = useAssistantStore((s) => s.isOpen);
 
   const isRunning = executionStatus === "running";
-  // 실행 중단 가능 상태 — running / waiting_for_input (spec/conventions/node-cancellation.md)
+  const isRetryingLastTurn = useExecutionStore(selectAwaitingLastTurnRetry);
+  // 중지할 수 있는 상태(CLE-EXEC-CANCEL). 마지막 턴 재시도는 턴이 끝날 때까지 상태가 failed 다.
   const isCancellable =
-    executionStatus === "running" || executionStatus === "waiting_for_input";
+    executionStatus === "running" ||
+    executionStatus === "waiting_for_input" ||
+    isRetryingLastTurn;
   const [cancelling, setCancelling] = useState(false);
   const canEdit = useHasRole("editor");
 
@@ -503,7 +509,7 @@ export function EditorToolbar() {
             </Button>
           )}
 
-          {/* Stop button — 실행 중단 (running / waiting_for_input). backend
+          {/* Stop button — 실행 중단 (isCancellable). backend
               `POST /executions/:id/stop` 는 `@Roles('editor')` 를 요구한다
               (2026-08-08 auth-workspace-membership-guard — mutation 15건 §3.2
               대조). canEdit 가드 없이 노출하면 viewer 에게 항상 403 으로
@@ -621,7 +627,7 @@ export function EditorToolbar() {
                   <History size={14} />
                   {t("editor.versionHistoryTitle")}
                 </button>
-                {/* §7 인-에디터 실행 히스토리 진입점. 진행 중(running/waiting)
+                {/* §7 인-에디터 실행 히스토리 진입점. 진행 중(isCancellable)
                     에는 비활성 — 과거 실행 적재가 execution-store 를 리셋해 라이브
                     실행의 드로어/캔버스 상태를 덮어쓰는 것을 막는다 (Run 버튼이
                     실행 중 비활성인 것과 동일 취지). */}

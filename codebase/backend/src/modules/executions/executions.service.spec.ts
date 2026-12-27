@@ -1137,6 +1137,74 @@ describe('ExecutionsService', () => {
     });
   });
 
+  // 마지막 턴 재시도는 턴이 끝날 때까지 실행을 `failed` 로 두고 `finished_at` 만 비운다. 이 표지가 있는
+  // 실행은 턴이 돌고 있으므로 중지할 수 있다(CLE-EXEC-STATE-RETRY 「재시도 턴 중 취소」).
+  describe('stop — 마지막 턴을 재시도하는 실행', () => {
+    it('failed 이고 finishedAt 이 비어 있으면 cancelled 로 바꾼다', async () => {
+      const retrying = baseFake({
+        id: 'eR',
+        status: ExecutionStatus.FAILED,
+        finishedAt: null,
+      });
+      executionRepo.findOne.mockResolvedValueOnce(retrying as unknown);
+      const qb = buildStopQB(retrying);
+      executionRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.stop('eR');
+
+      expect(qb.set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: ExecutionStatus.CANCELLED,
+          finishedAt: expect.any(Date),
+        }),
+      );
+      expect(engine.cancelWaitingExecution).not.toHaveBeenCalled();
+    });
+
+    it('가드 UPDATE 는 finished_at 이 빈 failed 만 더 받는다', async () => {
+      const retrying = baseFake({
+        id: 'eR',
+        status: ExecutionStatus.FAILED,
+        finishedAt: null,
+      });
+      executionRepo.findOne.mockResolvedValueOnce(retrying as unknown);
+      const qb = buildStopQB(retrying);
+      executionRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.stop('eR');
+
+      const [sql, params] = qb.andWhere.mock.calls[0] as [
+        string,
+        Record<string, unknown>,
+      ];
+      expect(sql).toBe(
+        '(status IN (:...stoppable) OR (status = :retrying AND finished_at IS NULL))',
+      );
+      expect(params).toEqual({
+        stoppable: [ExecutionStatus.RUNNING, ExecutionStatus.PENDING],
+        retrying: ExecutionStatus.FAILED,
+      });
+    });
+
+    it('failed 이고 finishedAt 이 있으면 422 INVALID_STATE 다', async () => {
+      executionRepo.findOne.mockResolvedValueOnce(
+        baseFake({
+          id: 'eF',
+          status: ExecutionStatus.FAILED,
+          finishedAt: new Date(),
+        }) as unknown,
+      );
+
+      const err = await service.stop('eF').catch((err_: unknown) => err_);
+
+      expect(err).toBeInstanceOf(UnprocessableEntityException);
+      expect((err as UnprocessableEntityException).getResponse()).toMatchObject(
+        { code: 'INVALID_STATE' },
+      );
+      expect(executionRepo.createQueryBuilder).not.toHaveBeenCalled();
+    });
+  });
+
   // 응답용 재조회가 null 이면(동시 삭제) 중지 전에 읽은 행으로 응답을 조립한다. 중지가 끝나는 세 경로가
   // 모두 이 폴백을 지난다(CLE-T-1E8NP5).
   describe('stopWithResponse — 재조회 직전에 행이 지워진 경우', () => {

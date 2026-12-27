@@ -113,6 +113,15 @@ describe('StuckExecutionRecoveryService', () => {
   const runScan = () =>
     recovery.recoverStuckExecutions(port as StuckRecoveryEnginePort);
 
+  /** 멈춘 재시도 턴의 실행을 닫는 UPDATE 를 재점유 UPDATE 와 갈라 본다(실행 저장소의 두 번째 질의다). */
+  function separateRetryChain(raw: unknown[]) {
+    const retryChain = updateChain({ raw });
+    mockExecutionRepo.createQueryBuilder
+      .mockReturnValueOnce({ update: execChain.update })
+      .mockReturnValueOnce({ update: retryChain.update });
+    return retryChain;
+  }
+
   // PR3 (§7.1/§7.2 point3/§7.5 case B, 2026-07-04) — recoverStuckExecutions 가
   // stale RUNNING 을 "일괄 FAILED 마킹" 이 아니라 "started_at 원자 re-claim + case B
   // rehydration 재구동" 으로 전환됐다. 아래는 그 전환 + 회귀 가드.
@@ -231,8 +240,13 @@ describe('StuckExecutionRecoveryService', () => {
       expect(mockBus.releaseLock).toHaveBeenCalledWith('exec:recover:lock');
     });
 
-    it('단계 순서는 재점유 → orphan pending → 노드 실행 행 정리다', async () => {
+    it('단계 순서는 재점유 → orphan pending → 노드 실행 행 정리 → 멈춘 재시도 턴의 실행 정리다', async () => {
       const order: string[] = [];
+      const retryChain = separateRetryChain([]);
+      retryChain.execute.mockImplementationOnce(() => {
+        order.push('interrupted-retry');
+        return Promise.resolve({ raw: [] });
+      });
       execChain.execute.mockImplementationOnce(() => {
         order.push('reclaim');
         return Promise.resolve({ affected: 0, raw: [] });
@@ -250,7 +264,13 @@ describe('StuckExecutionRecoveryService', () => {
         return Promise.resolve(true);
       });
       await runScan();
-      expect(order).toEqual(['reclaim', 'pending', 'orphan-node', 'release']);
+      expect(order).toEqual([
+        'reclaim',
+        'pending',
+        'orphan-node',
+        'interrupted-retry',
+        'release',
+      ]);
     });
   });
 
@@ -358,6 +378,89 @@ describe('StuckExecutionRecoveryService', () => {
       mockBus.acquireLock.mockResolvedValueOnce(false);
       await runScan();
       expect(nodeChain.update).not.toHaveBeenCalled();
+    });
+  });
+
+  // 재시도 턴이 도는 중에 서버가 멈추면 실행이 `failed` 인데 종료 시각과 에러가 없는 채로 남는다.
+  // 어떤 행이 걸리는지는 실제 DB 로 도는 test/execution-crash-redrive.e2e-spec.ts 가 본다. 여기서는 쓰는 값,
+  // 조건, 실패가 부팅을 막지 않는 것을 본다.
+  describe('closeInterruptedRetryExecutions', () => {
+    const loggerOf = () =>
+      (
+        recovery as unknown as {
+          logger: { warn: (m: string) => void; error: (m: string) => void };
+        }
+      ).logger;
+
+    beforeEach(() => {
+      execChain.execute.mockResolvedValue({ affected: 0, raw: [] });
+    });
+
+    it('종료 시각이 없는 failed 실행에 종료 시각 · 에러 · 걸린 시간을 채운다', async () => {
+      const retryChain = separateRetryChain([{ id: 'e9' }]);
+      const warnSpy = jest
+        .spyOn(loggerOf(), 'warn')
+        .mockImplementation(() => {});
+      const before = Date.now();
+      try {
+        await runScan();
+        // 닫은 건수를 남긴다.
+        expect(
+          warnSpy.mock.calls.filter((c) => String(c[0]).includes('1건')),
+        ).toHaveLength(1);
+      } finally {
+        warnSpy.mockRestore();
+      }
+
+      expect(retryChain.update).toHaveBeenCalledWith(Execution);
+      const setArg = retryChain.set.mock.calls[0][0] as Record<string, unknown>;
+      expect(setArg.error).toEqual({
+        code: EngineErrorCode.SERVER_INTERRUPTED,
+        message: 'Server stopped while the last turn was being retried',
+      });
+      expect(setArg.finishedAt).toBeInstanceOf(Date);
+      expect(typeof setArg.durationMs).toBe('function');
+      // 이미 failed 다. 상태는 쓰지 않는다.
+      expect(setArg).not.toHaveProperty('status');
+      expect(retryChain.where).toHaveBeenCalledWith('status = :failed', {
+        failed: ExecutionStatus.FAILED,
+      });
+      expect(retryChain.andWhere).toHaveBeenCalledWith('finished_at IS NULL');
+      const [recent, params] = retryChain.andWhere.mock.calls.find((c) =>
+        String(c[0]).includes('NOT EXISTS'),
+      ) as [string, { recentThreshold: Date }];
+      // UpdateQueryBuilder 가 속성 이름과 같은 낱말을 컬럼 이름으로 바꾸므로 테이블 이름은 따옴표로 감싼다.
+      expect(recent).toContain('FROM "node_execution"');
+      expect(
+        Math.abs(
+          params.recentThreshold.getTime() - (before - STUCK_RECOVERY_STALE_MS),
+        ),
+      ).toBeLessThan(CLOCK_TOLERANCE_MS);
+    });
+
+    it('이벤트를 내지 않고 다시 돌리지도 않는다', async () => {
+      separateRetryChain([{ id: 'e9' }]);
+      await runScan();
+      expect(port.redriveStuckExecution).not.toHaveBeenCalled();
+      expect(port.announceAbandonedChild).not.toHaveBeenCalled();
+      expect(port.markQueueWaitTimeout).not.toHaveBeenCalled();
+    });
+
+    it('실패해도 부팅 스캔은 던지지 않고 lock 을 푼다', async () => {
+      const retryChain = separateRetryChain([]);
+      retryChain.execute.mockRejectedValueOnce(new Error('db hiccup'));
+      const errorSpy = jest
+        .spyOn(loggerOf(), 'error')
+        .mockImplementation(() => {});
+      try {
+        await expect(runScan()).resolves.toBeUndefined();
+        expect(
+          errorSpy.mock.calls.some((c) => String(c[0]).includes('db hiccup')),
+        ).toBe(true);
+        expect(mockBus.releaseLock).toHaveBeenCalledWith('exec:recover:lock');
+      } finally {
+        errorSpy.mockRestore();
+      }
     });
   });
 

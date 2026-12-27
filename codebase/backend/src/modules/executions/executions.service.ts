@@ -844,7 +844,7 @@ export class ExecutionsService {
    * 실패해도 호출자에게 닿지 않는다. 종전에는 REST 응답과 같은 경로를 써서, 커밋된 중지를 호출자가
    * 실패로 읽었다(`/start` 는 dedup 선점을 풀고 오류로 답했다. CLE-T-1E8NP5).
    *
-   * 커밋 전 실패는 그대로 던진다. 404 `RESOURCE_NOT_FOUND` · 400 `INVALID_STATE` ·
+   * 커밋 전 실패는 그대로 던진다. 404 `RESOURCE_NOT_FOUND` · 422 `INVALID_STATE` ·
    * 503 `EXECUTION_ENQUEUE_FAILED` 이고 호출자가 이 코드로 분기한다. 동시성 계약은
    * {@link ExecutionsService.stopInternal} 에 있다.
    */
@@ -887,6 +887,11 @@ export class ExecutionsService {
    * **동시성 계약**: 동시 stop 요청에 대한 TOCTOU 경쟁을 막기 위해, 최종 상태 전환은
    * 단일 원자 UPDATE(`status WHERE status IN [전이 가능 상태]`)로 수행한다. `affected=0`
    * 은 다른 요청이 먼저 전이시켰다는 뜻이라 따로 처리하지 않는다(응답 쪽이 최신 상태를 다시 읽는다).
+   *
+   * 마지막 턴을 재시도하는 실행(`failed` 이고 `finished_at` 이 비어 있음)도 받는다. 도는 턴은 다음 확인
+   * 지점에서 `cancelled` 를 보고 멈추고 취소 이벤트도 그 턴의 마감이 낸다. 여기서는 이벤트를 내지 않는다
+   * (CLE-EXEC-STATE-RETRY 「재시도 턴 중 취소」).
+   *
    * `WAITING_FOR_INPUT` 은 별도 경로로, 엔진의 `cancelWaitingExecution` 이 continuation
    * bus 로 fan-out 하며 enqueue 실패(`queued=false`)는 503 으로 surface 한다.
    */
@@ -899,10 +904,15 @@ export class ExecutionsService {
       });
     }
 
+    // 마지막 턴 재시도는 턴이 끝날 때까지 상태를 `failed` 로 두고 `finished_at` 만 비운다.
+    const isRetryingLastTurn =
+      execution.status === ExecutionStatus.FAILED && !execution.finishedAt;
+
     if (
       execution.status !== ExecutionStatus.RUNNING &&
       execution.status !== ExecutionStatus.PENDING &&
-      execution.status !== ExecutionStatus.WAITING_FOR_INPUT
+      execution.status !== ExecutionStatus.WAITING_FOR_INPUT &&
+      !isRetryingLastTurn
     ) {
       // 카탈로그(CLE-API-ERRCODES §6.4)대로 422 다(NERV Task `CLE-T-B9CRCF`).
       throw new UnprocessableEntityException({
@@ -953,9 +963,13 @@ export class ExecutionsService {
         durationMs,
       })
       .where('id = :id', { id })
-      .andWhere('status IN (:...stoppable)', {
-        stoppable: [ExecutionStatus.RUNNING, ExecutionStatus.PENDING],
-      })
+      .andWhere(
+        '(status IN (:...stoppable) OR (status = :retrying AND finished_at IS NULL))',
+        {
+          stoppable: [ExecutionStatus.RUNNING, ExecutionStatus.PENDING],
+          retrying: ExecutionStatus.FAILED,
+        },
+      )
       .execute();
 
     // `affected=0` 이면 다른 요청이 먼저 상태를 바꿨다. 최신 상태는 응답을 조립하는 쪽(`stopWithResponse`)이 다시 읽는다.
