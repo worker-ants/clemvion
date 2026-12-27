@@ -545,7 +545,6 @@
     "codebase/frontend/src/components/editor/settings-panel/node-configs/logic-configs.tsx": 1,
     "codebase/frontend/src/components/editor/settings-panel/node-configs/shared/button-list-editor.tsx": 1,
     "codebase/frontend/src/components/editor/toolbar/__tests__/editor-toolbar-run-input.test.tsx": 1,
-    "codebase/frontend/src/components/editor/toolbar/editor-toolbar.tsx": 1,
     "codebase/frontend/src/components/executions/rerun-modal.tsx": 1,
     "codebase/frontend/src/components/integrations/approval-required-badge.tsx": 1,
     "codebase/frontend/src/components/integrations/cafe24-allowlist-editor.tsx": 3,

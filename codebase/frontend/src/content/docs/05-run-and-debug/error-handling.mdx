@@ -94,6 +94,8 @@ interval = min(retryInterval * backoffMultiplier ^ attempt, maxInterval)
 
 모든 재시도가 실패하면 **Stop Workflow로 폴백**돼요.
 
+재시도하지 않고 바로 실패하는 경우가 하나 있어요. 컨테이너 body(Loop · ForEach · Map)나 Parallel 분기 안에서 부른 서브 워크플로우에서는 [사용자 입력을 기다릴 수 없어요](/docs/02-nodes/flow#sync-모드-동작). 그 안의 노드가 입력을 기다리려고 하면 Retry 를 골랐어도 다시 실행하지 않아요.
+
 **언제 쓰나요**: 네트워크 흔들림이나 LLM Rate Limit처럼 **일시적**으로 실패할 가능성이 있는 외부 호출에 적합해요.
 
 ## Route to Error Port

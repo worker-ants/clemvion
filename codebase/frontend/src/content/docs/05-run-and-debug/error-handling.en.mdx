@@ -83,6 +83,8 @@ interval = min(retryInterval * backoffMultiplier ^ attempt, maxInterval)
 
 If every retry fails, falls back to **Stop Workflow**.
 
+One case is not retried and fails right away. A sub-workflow called inside a container body (Loop, ForEach, Map) or a Parallel branch [cannot wait for user input](/docs/02-nodes/flow#sync-mode-behavior). If a node in it tries to wait, it is not run again even with Retry selected.
+
 **When to use it**: external calls that fail **transiently** — network blips, LLM rate limits, etc.
 
 ## Route to Error Port
