@@ -1651,7 +1651,7 @@ describe('SopAgentHandler 대화 종료', () => {
     ['ai_message' as const, `${'가'.repeat(9_990)} 마지막 문장`],
     [
       'form_submitted' as const,
-      JSON.stringify({ memo: '나'.repeat(2_000), last: 'end' }),
+      JSON.stringify({ memo: '나'.repeat(4_000), last: 'end' }),
     ],
   ])('재시도할 긴 입력(%s)을 자르지 않고 싣는다', async (source, message) => {
     const out = new SopAgentHandler(fakeRuntime()).endMultiTurnConversation(
