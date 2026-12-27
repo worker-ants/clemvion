@@ -2,19 +2,19 @@
 id: "CLE-KB-MANAGE-UI"
 title: "지식 저장소 관리 — 화면"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-MANAGE"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-MANAGE"]
 area: "CLE-KB"
-content_hash: "270e38e1caeafca76ae7213ea263e5e34e17c4d0e58d859d4690342115b8ae54"
+content_hash: "470163c46bf1de6565aa52409d967cacd6877740731451b1cc57767c1a35898c"
 read_as: "approved_fallback"
-task: "CLE-T-55J6ZX"
+task: "CLE-T-VF6WE6"
 source_paths: ["spec/2-navigation/5-knowledge-base.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md"]
-mirror_sha256: "342de8b7cd5554d7d2e7b85149c1311ec0b8c12c919a3832428be6102e5b36e2"
-etag: "sha256-4111e7974adc5fd45908cc57f3506d83d3f8f77230fe5d9d28b252cd2537525f"
+mirror_sha256: "6d68379f25eaf646ed92200fcc5c9a0a77f793972516204a1641bbb07741eb0f"
+etag: "sha256-08a11009409320ce2f7b9817ab3c5160302a7005a1db7440ae55ed253cc08f4b"
 ---
 > 구현 상태: 부분 구현 (화면은 구현됨, PRD 요구사항 일부 미구현) · 원문: `spec/2-navigation/5-knowledge-base.md`, `spec/2-navigation/_product-overview.md` (§3.5), `spec/4-nodes/4-integration/_product-overview.md` (§3), `spec/4-nodes/3-ai/_product-overview.md` (§3.5) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -99,7 +99,7 @@ etag: "sha256-4111e7974adc5fd45908cc57f3506d83d3f8f77230fe5d9d28b252cd2537525f"
 | 파일 이름 | 누르면 미리보기 패널이 열린다 |
 | 파일 형식 | MD, PDF, TXT, CSV |
 | 파일 크기 | 표시 |
-| 임베딩 상태 | 준비됨(Ready), 처리 중(Processing), 재시도 중(Retrying, 자동 재시도 중), 실패(Failed, 최종 실패). 재시도 횟수(`embedding_retry_count`)가 1 이상이면 마우스를 올렸을 때 에러 메시지(`embedding_error_message`)와 재시도 횟수를 툴팁으로 보여 준다 |
+| 임베딩 상태 | 준비됨(Ready), 처리 중(Processing), 재시도 중(Retrying, 자동 재시도 중), 실패(Failed, 최종 실패). 에러 메시지(`embedding_error_message`)나 재시도 횟수가 있으면 마우스를 올렸을 때 툴팁으로 보여 준다([실패 툴팁](#실패-툴팁)) |
 | 그래프 추출 상태 | Graph 지식 저장소일 때만 더 보인다. 뜻은 임베딩 상태와 같다 |
 | 더보기(⋮) | 미리보기, 재임베딩, 삭제 |
 
@@ -109,11 +109,18 @@ etag: "sha256-4111e7974adc5fd45908cc57f3506d83d3f8f77230fe5d9d28b252cd2537525f"
 
 | 값 | 화면 라벨 | 아이콘 |
 |---|---|---|
-| `pending` | 대기 중 | 없음 |
+| `pending` | 대기 중 | 시계 |
 | `processing` | 처리 중(Processing) | 🔄 |
 | `completed` | 준비됨(Ready) | ✅ |
 | `error` | 재시도 중(Retrying) | 회전 아이콘, 경고색 |
 | `failed` | 실패(Failed) | ❌ |
+
+#### 실패 툴팁
+
+임베딩 상태 배지에만 있다. 그래프 추출 상태에는 툴팁이 없다.
+
+- 재시도 횟수는 재시도 중(`error`)과 처리 중(`processing`)이면 `embedding_retry_count`, 실패(`failed`)면 거기서 1을 뺀 값이다. 다른 상태에서는 횟수를 보이지 않는다. 저장된 값은 실패한 시도의 수라서 마지막 실패는 재시도로 세지 않는다. 0 이하면 횟수를 보이지 않는다.
+- 에러 메시지는 서버가 정한 영문 문구다. 한국어 화면에서는 [정적 매핑](../CLE-UI/CLE-UI-I18N-BACKEND.md) 으로 바꾼 문구를 보이고 매핑에 없는 값은 그대로 보인다. 문구의 정본은 [실패 문구](CLE-KB-EMBED-REPROC.md#실패-문구) 다.
 
 ### 진행 박스
 
@@ -135,7 +142,7 @@ etag: "sha256-4111e7974adc5fd45908cc57f3506d83d3f8f77230fe5d9d28b252cd2537525f"
 ## 문서 업로드
 
 - 문서 올리기 버튼이나 드래그 앤 드롭으로 올린다.
-- 지원 형식은 `.txt`, `.md`, `.pdf`, `.csv` 다.
+- 지원 형식은 `.txt`, `.md`, `.pdf`, `.csv` 다. PDF 는 2,000쪽까지 처리한다([PDF 읽기 한도](CLE-KB-EMBED.md#pdf-읽기-한도)).
 - 여러 파일을 한 번에 올릴 수 있다.
 - 올리면 임베딩이 자동으로 시작된다([문서 임베딩](CLE-KB-EMBED.md)).
 - 업로드 진행률을 보여 준다.
@@ -207,3 +214,4 @@ Graph 지식 저장소의 상세 화면에만 그래프 통계와 탐색 영역�
 ### 그래프 시각화를 3D 로 바꾼 이유
 
 처음에는 단순한 원형 배치(2D React Flow)였다. 노드가 200개를 넘으면 라벨이 빽빽하게 겹쳐 읽기 어려웠다. 3D force layout 은 같은 정보량도 회전과 확대로 밀도를 나눈다. 비슷한 Entity 는 자연스럽게 군집을 이룬다. 현재 구현은 3D 렌더러만 쓴다.
+

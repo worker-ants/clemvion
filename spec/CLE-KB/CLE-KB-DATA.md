@@ -2,19 +2,19 @@
 id: "CLE-KB-DATA"
 title: "지식 저장소 데이터와 흐름"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "b37efefd81eb0f4b8869531bcf1e25346b0a1ffa0412127209140a177c985db8"
+content_hash: "848a22167d8b21003056db0d05a120081472578379550f985f8a6e1cfe62cc6a"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-VF6WE6"
 source_paths: ["spec/1-data-model.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "76dbf817cb621c812e4a8aeab15c062ee79454c0a3cdf4fb8f1909253ef8a242"
-etag: "sha256-38ff13464716f1fc5a02f4727cf198062c8e91a98b057995d494f7c34e841c6b"
+mirror_sha256: "fbe802f7e4ba33bb87c8eb5502935f06a1e14c19a4de19df21f3616bc91d7c47"
+etag: "sha256-8e0a6f0184e77c2f515d5620b4d5407740adc1d3363e4e32577c65b9d5d2bc99"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/6-knowledge-base.md`, `spec/1-data-model.md` (§2.11 KnowledgeBase, §2.12 Document, §2.12.1~§2.12.4, Rationale «그래프 RAG 삭제 연쇄의 FK 인덱스 넷») · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -126,7 +126,8 @@ sequenceDiagram
 ```
 
 - 첫 배치 직후 저장 청크 차원을 채운다. 조건은 [임베딩 차원](CLE-KB-DATA-SCHEMA.md#임베딩-차원) 에 있다.
-- 재시도가 예약되면 문서의 `*_retry_count` 를 늘리고 `*_status='error'`, `*_error_message` 를 쓴다. 최종 실패면 `*_status='failed'` 와 `*_error_message` 를 쓴다.
+- 임베딩을 새로 시작할 때 `embedding_retry_count` 를 0 으로, `embedding_error_message` 를 NULL 로 되돌린다. 자동 재시도에서는 되돌리지 않는다.
+- 시도가 실패할 때마다 문서의 `*_retry_count` 를 늘린다. 재시도가 예약되면 `*_status='error'` 와 `*_error_message` 를 쓴다. 최종 실패면 `*_status='failed'` 와 `*_error_message` 를 쓴다.
 - 단계마다 보내는 WebSocket 이벤트는 [문서 임베딩](CLE-KB-EMBED.md) 과 [Graph RAG](CLE-KB-GRAPH.md) 에 있다.
 
 ### 검색

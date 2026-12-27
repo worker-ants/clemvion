@@ -431,15 +431,29 @@ describe('Knowledge Base (e2e)', () => {
       expect(await chunksOf(id)).toEqual([]);
     });
 
-    // 저장하는 문구는 LLM 오류와 함께 쓰는 정리 함수가 정하므로 문구의 내용은 여기서 고정하지 않는다.
-    it('M. 손상된 PDF 는 실패로 끝나고 청크를 남기지 않는다', async () => {
-      const { id, document } = await embedPdf(Buffer.from('not a pdf'));
+    it.each([
+      [
+        'M. 손상된 PDF',
+        Buffer.from('not a pdf'),
+        'This PDF could not be read. The file may be damaged.',
+      ],
+      [
+        'N. 암호가 걸린 PDF',
+        buildPdf([[{ text: 'secret' }]], { passwordRequired: true }),
+        'This PDF is password-protected. Remove the password and upload it again.',
+      ],
+    ])(
+      '%s 는 다시 시도하지 않고 까닭을 남긴다',
+      async (_name, file, message) => {
+        const { id, document } = await embedPdf(file);
 
-      expect(document).toMatchObject({
-        embeddingStatus: 'failed',
-        embeddingErrorMessage: expect.stringMatching(/\S/),
-      });
-      expect(await chunksOf(id)).toEqual([]);
-    });
+        expect(document).toMatchObject({
+          embeddingStatus: 'failed',
+          embeddingRetryCount: 1,
+          embeddingErrorMessage: message,
+        });
+        expect(await chunksOf(id)).toEqual([]);
+      },
+    );
   });
 });

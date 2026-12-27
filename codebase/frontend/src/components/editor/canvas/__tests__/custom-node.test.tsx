@@ -4,6 +4,7 @@ import type { NodeProps, Node } from "@xyflow/react";
 
 // Mock @xyflow/react
 let mockZoom = 1;
+const updateNodeInternals = vi.hoisted(() => vi.fn());
 vi.mock("@xyflow/react", () => ({
   Handle: ({ id }: { id: string }) => <div data-testid={`handle-${id}`} />,
   Position: { Left: "left", Right: "right" },
@@ -15,7 +16,7 @@ vi.mock("@xyflow/react", () => ({
     selector({ transform: [0, 0, mockZoom] }),
   useNodesStore: (selector: (s: { nodes: Array<{ id: string; data: { label?: string } }> }) => unknown) =>
     selector({ nodes: [] }),
-  useUpdateNodeInternals: () => vi.fn(),
+  useUpdateNodeInternals: () => updateNodeInternals,
 }));
 
 // Mock execution store — supports per-test overrides via mockNodeStatus (per
@@ -248,7 +249,7 @@ type CustomNodeData = {
 
 type CustomNodeType = Node<CustomNodeData, "custom">;
 
-function renderNode(
+function nodeElement(
   overrides: Partial<CustomNodeData> = {},
   options?: { zoom?: number; selected?: boolean; hasDefaultLlmConfig?: boolean },
 ) {
@@ -281,11 +282,15 @@ function renderNode(
     height: 80,
   } as NodeProps<CustomNodeType>;
 
-  return render(
+  return (
     <HasDefaultLlmConfigProvider value={options?.hasDefaultLlmConfig ?? false}>
       <CustomNode {...props} />
-    </HasDefaultLlmConfigProvider>,
+    </HasDefaultLlmConfigProvider>
   );
+}
+
+function renderNode(...args: Parameters<typeof nodeElement>) {
+  return render(nodeElement(...args));
 }
 
 describe("CustomNode", () => {
@@ -293,6 +298,38 @@ describe("CustomNode", () => {
     mockZoom = 1;
     mockNodeStatus = null;
     mockExecStatus = "idle";
+    updateNodeInternals.mockClear();
+  });
+
+  // --- 크기를 스스로 다시 재는 때 ---
+
+  const classifier = (categories: string[], label = "분류") => ({
+    type: "text_classifier",
+    label,
+    config: { categories: categories.map((name) => ({ name })) },
+  });
+
+  it("화면에 처음 붙을 때는 크기를 따로 알리지 않는다", () => {
+    renderNode(classifier(["배송", "환불"]));
+    expect(screen.getByTestId("handle-fallback")).toBeInTheDocument();
+    expect(updateNodeInternals).not.toHaveBeenCalled();
+  });
+
+  it("출력 포트가 바뀌면 바뀔 때마다 한 번씩 크기를 다시 잰다", () => {
+    const { rerender } = renderNode(classifier(["배송"]));
+
+    rerender(nodeElement(classifier(["배송", "환불"])));
+    expect(updateNodeInternals.mock.calls).toEqual([["node-1"]]);
+
+    rerender(nodeElement(classifier(["배송"])));
+    expect(updateNodeInternals.mock.calls).toEqual([["node-1"], ["node-1"]]);
+  });
+
+  it("출력 포트가 그대로면 다른 값이 바뀌어도 다시 재지 않는다", () => {
+    const { rerender } = renderNode(classifier(["배송"]));
+    rerender(nodeElement(classifier(["배송"], "문의 분류")));
+    expect(screen.getByText("문의 분류")).toBeInTheDocument();
+    expect(updateNodeInternals).not.toHaveBeenCalled();
   });
 
   // --- Summary rendering ---

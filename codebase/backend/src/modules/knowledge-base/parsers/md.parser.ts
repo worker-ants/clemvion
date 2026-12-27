@@ -9,7 +9,7 @@ export function parseMd(buffer: Buffer): string {
  * its `section` (the nearest preceding `#`…`######` heading text). The heading
  * line itself is kept in its section body (it is useful for embedding recall).
  * Content before the first heading becomes a section-less segment
- * (spec/5-system/8-embedding-pipeline.md §6.1).
+ * (NERV `CLE-KB-EMBED` 「지원 형식」).
  */
 export function parseMdSegments(buffer: Buffer): ParsedSegment[] {
   const text = buffer.toString('utf-8');

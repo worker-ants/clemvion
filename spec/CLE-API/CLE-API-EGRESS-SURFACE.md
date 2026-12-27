@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS-SURFACE"
 title: "응답 자격 증명 마스킹 — 실행 표면"
 type: "convention"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-EGRESS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-EGRESS"]
 area: "CLE-API"
-content_hash: "c1dfd92d03c6a7178ba48d64bc596d1a6294503552f5f5899e6ad2248d88b2fa"
+content_hash: "29cb43e5726c00f35e7c1aa961f9158ac68484ff95310fdf0f6c3d911b5e918c"
 read_as: "approved_fallback"
-task: "CLE-T-GX65PJ"
+task: "CLE-T-VF6WE6"
 source_paths: []
-mirror_sha256: "b9bc088bf940a389996e3dce211e823cff1c07edd3eb582bbf6546347f876874"
-etag: "sha256-d2f0d8f82a86543a14fe07225f2ff88d1236632842be6c0e369003f7531541d0"
+mirror_sha256: "17080545ca90284f30f8fec40d7b079ad670c7d8f9811a279f6ee5fabd556dea"
+etag: "sha256-fb4789378721cf661645cfada622b51f3353019761d72e61eefb25cf880fe20c"
 ---
 ## 개요
 
@@ -183,7 +183,7 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 
 - **수신 인구**: 구독 인가가 역할을 보지 않아 뷰어도 받는다. `execution:<id>` 와 같다(§2.1).
 - **처방**: 그래서 `execution:` wire 와 같은 `maskWireEnvelope` 를 건다. 값 패턴과 키 이름을 함께 본다. 키 이름 마스킹(`sanitizePayloadForWs`) 뒤에 건다.
-- **지금 wire 값은 바뀌지 않는다.** 두 채널에 실리는 값은 발행처가 이미 정제한다. kb 의 `error` 는 `sanitizeLlmErrorMessage` 가 고정 문구로 바꾼 값이다. background 의 `errorMessage` 는 `sanitizeErrorMessage` 를 거친다. 나머지는 숫자 · UUID · 시각과 상태 값(`completed`·`failed`)이다. 바뀌는 것은 발행처가 정제를 잊었을 때 관문이 막는다는 점이다(규칙 4).
+- **지금 wire 값은 바뀌지 않는다.** 두 채널에 실리는 값은 발행처가 이미 정제한다. kb 의 `error` 는 [고정 문구](../CLE-KB/CLE-KB-EMBED-REPROC.md#실패-문구)다. background 의 `errorMessage` 는 `sanitizeErrorMessage` 를 거친다. 나머지는 숫자 · UUID · 시각과 상태 값(`completed`·`failed`)이다. 바뀌는 것은 발행처가 정제를 잊었을 때 관문이 막는다는 점이다(규칙 4).
 - **fanout 이 없다.** 두 채널은 외부 fanout 으로 가지 않아 `stripExternalOnlyFields` 와 허용 목록은 걸지 않는다.
 - **키 마커를 덮지 않는다.** 앞선 키 이름 마스킹이 남긴 `[REDACTED]` 는 그대로 남는다(규칙 5). 헤더 값 검증 에러의 예외도 §3.6 과 같다.
 - **깊이 상한을 넘는 payload 는 `[REDACTED_DEPTH]` 가 아니라 값 마커 `***` 로 끝난다.** 값 마스커(`deepRedactSecretsPreserving`, 상한 `MAX_REDACT_DEPTH`, `depth >= N`, 이벤트 봉투 최상위부터 센다)가 키 마스커(`sanitizePayloadForWs`, 상한 `MAX_SANITIZE_DEPTH`, `depth > N`, payload 최상위부터 센다)보다 얕은 곳에서 하위 트리를 자르기 때문이다(§7.1). 마커를 덮는 것(규칙 5)이 아니고 원문은 어느 쪽이든 나가지 않는다. §3.6 과 같은 동작이다. 지금 두 채널의 payload 는 한 겹이라 이 상한에 닿지 않는다.
@@ -268,5 +268,6 @@ NERV Task `CLE-T-684HF0` 의 작업 경계 「이벤트에 비밀 값 · 자격 
 - 대가: DB 의 추적만으로는 가리기 전 값을 알 수 없다. 같은 턴의 원문은 노드 출력 `meta.turnDebug[].llmCalls` 에 남는다(§3.12 「규칙 7 과의 관계」).
 - 대가: 키 이름으로 가린 값이 조회에는 `***`, WebSocket 에는 `[REDACTED]` 로 보인다(규칙 5 의 예외).
 - 기각: 원문으로 저장하고 발행 · 조회 때만 가리는 안(§1.1 그대로). 추적은 턴마다 쌓이는 기록이라 자격 증명이 DB 에 오래 남는다. 위 작업 경계와도 맞지 않는다.
+
 
 

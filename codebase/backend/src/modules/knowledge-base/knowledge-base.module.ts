@@ -17,6 +17,7 @@ import { GraphExtractionService } from './graph/graph-extraction.service';
 import { GraphQueryService } from './graph/graph-query.service';
 import { KbStatsHelper } from './graph/kb-stats.helper';
 import { S3Service } from '../../common/services/s3.service';
+import { KbPdfReader } from './parsers/kb-pdf-reader';
 import { LlmModule } from '../llm/llm.module';
 import { WebsocketModule } from '../websocket/websocket.module';
 import { KbChannelAuthorizer } from './kb-channel-authorizer';
@@ -61,6 +62,7 @@ import { StuckDocumentRecoveryService } from './queues/stuck-document-recovery.s
     GraphQueryService,
     KbStatsHelper,
     S3Service,
+    KbPdfReader,
     DocumentEmbeddingProcessor,
     GraphExtractionProcessor,
     StuckDocumentRecoveryService,

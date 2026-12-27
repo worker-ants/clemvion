@@ -23,7 +23,7 @@ export const SOP_AUTHORING_SOURCE_TOO_LONG = 'SOP_AUTHORING_SOURCE_TOO_LONG';
 export const SOP_AUTHORING_FILE_UNREADABLE = 'SOP_AUTHORING_FILE_UNREADABLE';
 
 export type SopAuthoringUnreadableReason =
-  'corrupt' | 'password' | 'encoding' | 'timeout';
+  'corrupt' | 'password' | 'encoding' | 'timeout' | 'memory';
 
 export const authoringRunNotFound = (): NotFoundException =>
   new NotFoundException({

@@ -7,7 +7,6 @@ import { KnowledgeBase } from '../entities/knowledge-base.entity';
 import { S3Service } from '../../../common/services/s3.service';
 import { LlmService } from '../../llm/llm.service';
 import { ModelConfigService } from '../../model-config/model-config.service';
-import { sanitizeLlmErrorMessage } from '../../llm/utils/sanitize-error.util';
 import { WebsocketService } from '../../websocket/websocket.service';
 import type { KbEventType } from '../../websocket/websocket-events.types';
 import {
@@ -16,10 +15,14 @@ import {
 } from '../parsers/parser.factory';
 import { chunkText, type Chunk } from '../chunking/text-chunker';
 import { chunkCsv } from '../chunking/csv-chunker';
+import { KbPdfReader } from '../parsers/kb-pdf-reader';
 import {
-  isRetryableLlmError,
-  retryWithBackoff,
-} from '../utils/retry-with-backoff.util';
+  DocumentError,
+  documentErrorMessage,
+  isRetryableDocumentError,
+  modelCall,
+} from '../document-error';
+import { retryWithBackoff } from '../utils/retry-with-backoff.util';
 import { isValidDocumentId } from '../queues/job-payload.util';
 
 // 한 batch (20 청크) 임베딩에 적용할 timeout. provider socket hang 방지.
@@ -27,14 +30,6 @@ const EMBED_TIMEOUT_MS = 60_000;
 // 자동 재시도 횟수 + 지수 백오프 base. baseDelayMs * 4^i → 1s, 4s, 16s (+ ±30% jitter).
 const EMBED_MAX_RETRIES = 3;
 const EMBED_BASE_DELAY_MS = 1_000;
-// error_message 컬럼에 저장할 최대 길이. provider 가 비정상 거대 응답을 반환해도 스토리지 폭발 방지.
-const ERROR_MESSAGE_MAX_LEN = 2_000;
-
-function capErrorMessage(message: string): string {
-  return message.length > ERROR_MESSAGE_MAX_LEN
-    ? message.slice(0, ERROR_MESSAGE_MAX_LEN)
-    : message;
-}
 
 @Injectable()
 export class EmbeddingService {
@@ -48,6 +43,7 @@ export class EmbeddingService {
     @InjectRepository(KnowledgeBase)
     private readonly kbRepository: Repository<KnowledgeBase>,
     private readonly s3Service: S3Service,
+    private readonly pdfReader: KbPdfReader,
     private readonly llmService: LlmService,
     private readonly modelConfigService: ModelConfigService,
     @Inject(forwardRef(() => WebsocketService))
@@ -59,11 +55,11 @@ export class EmbeddingService {
   // 담당 (다중 인스턴스 환경에서도 Redis 가 분산 동시성을 제공).
   // 본 메서드는 큐 워커 또는 테스트에서 직접 호출되는 단일 작업 처리 진입점.
   //
-  // 재시도 정책 (spec/5-system/8-embedding-pipeline.md "Retry & Failure"):
+  // 재시도 정책 (NERV CLE-KB-EMBED-REPROC 「자동 재시도」):
   // - 1차 시도에서 LLM timeout / 5xx / network 같은 일시 오류 발생 시 1s / 4s / 16s 백오프로 최대 3회 자동 재시도
   // - 재시도가 발생한 attempt 마다 `embedding_status='error'` + `embedding_retry_count++` + WS `document:embedding_retry`
   // - 모든 재시도 소진 또는 비재시도성 오류 (401/403/422/차원 mismatch 등) 발생 시 `embedding_status='failed'` 로 최종 전환 + WS `document:embedding_failed`
-  // - 성공 시 `embedding_status='completed'`, `embedding_retry_count=0`, `embedding_error_message=NULL` 로 리셋
+  // - 처리를 시작할 때와 성공했을 때 `embedding_retry_count=0`, `embedding_error_message=NULL` 로 비운다. 자동 재시도는 비우지 않는다
   // - 2차 시도 이상에서는 chunk 상태 idempotency 보장을 위해 `reEmbed=true` 강제 (chunk 삭제 후 다시 처리)
   async processDocument(documentId: string, reEmbed = false): Promise<void> {
     // 큐 워커 경로에서는 processor 가 검증. 본 가드는 직접 호출 경로(테스트/스크립트) 방어용.
@@ -80,24 +76,25 @@ export class EmbeddingService {
     let attemptIndex = 0;
     try {
       await retryWithBackoff(
-        () => this.doProcess(documentId, reEmbed || attemptIndex > 0),
+        () =>
+          this.doProcess(
+            documentId,
+            reEmbed || attemptIndex > 0,
+            attemptIndex === 0,
+          ),
         {
           maxRetries: EMBED_MAX_RETRIES,
           baseDelayMs: EMBED_BASE_DELAY_MS,
-          isRetryable: isRetryableLlmError,
+          isRetryable: isRetryableDocumentError,
           onAttempt: async (idx, err, willRetry) => {
             attemptIndex = idx + 1;
-            const safe = capErrorMessage(
-              sanitizeLlmErrorMessage(
-                err instanceof Error ? err.message : String(err),
-              ),
-            );
+            const safe = documentErrorMessage(err);
             this.logger.warn(
               `Embedding attempt ${idx + 1} failed for document ${documentId}` +
                 (willRetry ? ' — scheduling retry' : ' — final failure') +
                 `: ${safe}`,
             );
-            // retry_count 는 모든 attempt 실패마다 누적 (사용자 진단용).
+            // retry_count 는 이번 처리에서 실패한 시도의 수다 (사용자 진단용).
             await this.documentRepository.increment(
               { id: documentId },
               'embeddingRetryCount',
@@ -122,7 +119,7 @@ export class EmbeddingService {
       );
     } catch (err) {
       const raw = err instanceof Error ? err.message : String(err);
-      const safe = capErrorMessage(sanitizeLlmErrorMessage(raw));
+      const safe = documentErrorMessage(err);
       this.logger.error(
         `Embedding failed permanently for document ${documentId}: ${raw}`,
       );
@@ -137,7 +134,11 @@ export class EmbeddingService {
     }
   }
 
-  private async doProcess(documentId: string, reEmbed: boolean): Promise<void> {
+  private async doProcess(
+    documentId: string,
+    reEmbed: boolean,
+    firstAttempt: boolean,
+  ): Promise<void> {
     const doc = await this.documentRepository.findOne({
       where: { id: documentId },
     });
@@ -152,10 +153,14 @@ export class EmbeddingService {
       throw new Error(`Knowledge base ${doc.knowledgeBaseId} not found`);
     }
 
-    // Update status — 재시도 진입 시점에도 processing 으로 reset.
+    // Update status — 재시도 진입 시점에도 processing 으로 reset. 앞선 처리의 횟수와 문구는 새로 처리할 때만 비운다.
     await this.documentRepository.update(documentId, {
       embeddingStatus: 'processing',
       embeddingLastAttemptedAt: new Date(),
+      ...(firstAttempt && {
+        embeddingRetryCount: 0,
+        embeddingErrorMessage: null,
+      }),
     });
     this.emitEvent(documentId, 'document:embedding_started', {
       knowledgeBaseId: kb.id,
@@ -171,20 +176,23 @@ export class EmbeddingService {
 
     // 2-3. Parse + chunk.
     // CSV 는 행 중간 분할을 막기 위해 행 단위 전용 청커를 사용한다
-    // (spec/5-system/8-embedding-pipeline.md §4.3). 그 외 포맷은 metadata 를 담은
-    // segment (§6.1: md=section / pdf=page) 로 파싱해 각 segment 를 chunkText 로
-    // 분할하고 segment metadata 를 chunk 에 전파한다. chunk index 는 segment 경계를
-    // 넘어 연속(0..N-1)으로 재부여한다.
+    // (NERV CLE-KB-EMBED). 그 외 포맷은 metadata 를 담은 segment (md=section /
+    // pdf=page) 로 파싱해 각 segment 를 chunkText 로 분할하고 segment metadata 를
+    // chunk 에 전파한다. chunk index 는 segment 경계를 넘어 연속(0..N-1)으로
+    // 재부여한다.
     const chunkOptions = {
       chunkSize: kb.chunkSize,
       chunkOverlap: kb.chunkOverlap,
     };
     let chunks: Chunk[];
     if (doc.fileType === 'csv') {
-      const text = await parseDocument(fileBuffer, 'csv');
+      const text = parseDocument(fileBuffer, 'csv');
       chunks = chunkCsv(text, chunkOptions);
     } else {
-      const segments = await parseDocumentSegments(fileBuffer, doc.fileType);
+      const segments =
+        doc.fileType === 'pdf'
+          ? await this.pdfReader.read(fileBuffer)
+          : parseDocumentSegments(fileBuffer, doc.fileType);
       chunks = [];
       for (const segment of segments) {
         for (const chunk of chunkText(
@@ -212,14 +220,15 @@ export class EmbeddingService {
 
     // 4. Resolve embedding model config + model (1급화 폴백 체인):
     //    embedding_model_config_id → ws default kind=embedding. 모델 ID 는 config.defaultModel.
-    const { config: llmConfig, model: embeddingModel } =
-      await this.modelConfigService.resolveEmbedding({
+    const { config: llmConfig, model: embeddingModel } = await modelCall(() =>
+      this.modelConfigService.resolveEmbedding({
         embeddingModelConfigId: kb.embeddingModelConfigId,
         workspaceId: kb.workspaceId,
-      });
+      }),
+    );
 
     // 5. Batch embed + INSERT 인터리빙 (스트리밍 처리)
-    // 같은 KB 의 모든 청크는 동일 차원이어야 한다 (spec/5-system/8-embedding-pipeline.md §5.3).
+    // 같은 KB 의 모든 청크는 동일 차원이어야 한다 (NERV CLE-KB-EMBED).
     // 첫 임베딩이면 첫 vector 의 차원을 채택, 이후엔 일관성을 강제한다.
     //
     // 메모리 효율: 모든 임베딩을 누적 후 한 번에 INSERT 하던 방식을 batch 단위 즉시
@@ -233,25 +242,28 @@ export class EmbeddingService {
     for (let i = 0; i < chunks.length; i += batchSize) {
       const batch = chunks.slice(i, i + batchSize);
       const texts = batch.map((c) => c.content);
-      const embeddings = await this.llmService.embed(
-        llmConfig,
-        texts,
-        embeddingModel,
-        // disableInnerRetry: 외부 retryWithBackoff 가 재시도를 통제하므로 LlmService 내부의
-        // rate-limit-only withRetry 와 겹쳐 호출이 비선형 증폭되는 것을 막는다.
-        { timeoutMs: EMBED_TIMEOUT_MS, disableInnerRetry: true },
-        // 문서 청크 적재 = passage. 비대칭 모델(e5/Gemini)에서 query 와 구분된다.
-        'document',
+      const embeddings = await modelCall(() =>
+        this.llmService.embed(
+          llmConfig,
+          texts,
+          embeddingModel,
+          // disableInnerRetry: 외부 retryWithBackoff 가 재시도를 통제하므로 LlmService 내부의
+          // rate-limit-only withRetry 와 겹쳐 호출이 비선형 증폭되는 것을 막는다.
+          { timeoutMs: EMBED_TIMEOUT_MS, disableInnerRetry: true },
+          // 문서 청크 적재 = passage. 비대칭 모델(e5/Gemini)에서 query 와 구분된다.
+          'document',
+        ),
       );
 
       for (const v of embeddings) {
         if (!v || v.length === 0) {
-          throw new Error('Embedding vector is empty');
+          throw new DocumentError('empty_vector', 'Embedding vector is empty');
         }
         if (expectedDim == null) {
           expectedDim = v.length;
         } else if (v.length !== expectedDim) {
-          throw new Error(
+          throw new DocumentError(
+            'dimension_mismatch',
             `Embedding dimension mismatch for KB ${kb.id} (model=${embeddingModel}): expected ${expectedDim}, got ${v.length}. KB-wide re-embedding is required.`,
           );
         }
@@ -289,7 +301,7 @@ export class EmbeddingService {
           vectorStr,
           chunk.tokenCount,
           // 청크별 metadata { page?, section? } 를 그대로 INSERT. page/section 을
-          // 추출하지 않는 포맷은 빈 객체로 남는다 (spec/5-system/8-embedding-pipeline.md §6.1).
+          // 추출하지 않는 포맷은 빈 객체로 남는다 (NERV CLE-KB-EMBED).
           JSON.stringify(chunk.metadata ?? {}),
         );
         paramIdx += 7;

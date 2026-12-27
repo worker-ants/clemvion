@@ -1,29 +1,28 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { PDFParse } from 'pdf-parse';
-import { parsePdfSegments } from '../../../knowledge-base/parsers/pdf.parser';
-import type {
-  SopAuthoringPdfReply,
-  SopAuthoringPdfRequest,
-} from './sop-authoring-pdf.protocol';
+import type { PdfWorkerReply, PdfWorkerRequest } from './pdf-worker.protocol';
+import { parsePdfSegments } from './pdf.parser';
 
 /**
- * PDF 하나를 글로 바꾸고 끝나는 워커. `SopAuthoringPdfReader` 가 띄운다.
+ * PDF 하나를 글로 바꾸고 끝나는 워커. `PdfWorkerReader` 가 띄운다.
  *
- * 쪽수가 상한을 넘으면 글을 뽑지 않는다. 작은 파일에서도 아주 긴 글이 나올 수 있어 글이 상한을 훌쩍 넘으면 돌려주지
- * 않는다. 라이브러리가 받은 버퍼를 넘겨받아 비우므로 부를 때마다 복사본을 준다.
+ * 쪽수가 상한을 넘으면 글을 뽑지 않는다. 작은 파일에서도 아주 긴 글이 나올 수 있어 글의 길이에 상한이 있으면 넘은
+ * 글을 돌려주지 않는다. 라이브러리가 받은 버퍼를 넘겨받아 비우므로 부를 때마다 복사본을 준다.
  */
 async function read({
   data,
   maxPages,
   maxTextLength,
-}: SopAuthoringPdfRequest): Promise<SopAuthoringPdfReply> {
+}: PdfWorkerRequest): Promise<PdfWorkerReply> {
   try {
     if ((await countPages(Buffer.from(data))) > maxPages) {
       return { ok: false, reason: 'too_many_pages' };
     }
     const segments = await parsePdfSegments(Buffer.from(data));
     const length = segments.reduce((sum, { text }) => sum + text.length, 0);
-    if (length > maxTextLength) return { ok: false, reason: 'too_long' };
+    if (maxTextLength !== undefined && length > maxTextLength) {
+      return { ok: false, reason: 'too_long' };
+    }
     return {
       ok: true,
       pages: segments.map(({ text, metadata }) => ({
@@ -46,6 +45,6 @@ async function countPages(data: Buffer): Promise<number> {
   }
 }
 
-void read(workerData as SopAuthoringPdfRequest).then((reply) =>
+void read(workerData as PdfWorkerRequest).then((reply) =>
   parentPort?.postMessage(reply),
 );

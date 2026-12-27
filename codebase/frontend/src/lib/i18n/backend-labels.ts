@@ -772,6 +772,47 @@ export const ERROR_KO: Record<string, string> = {
 };
 
 /**
+ * 지식 저장소 문서의 처리 에러 문구 → 한국어(CLE-KB-EMBED-REPROC 「실패 문구」). 서버는 정해진 영문 문구만 저장한다.
+ * 모델 호출 에러의 문구는 LLM 서비스의 것이고 `Connection test failed…` 는 앞선 버전이 저장한 문서에 남아 있다.
+ */
+export const DOCUMENT_ERROR_KO: Record<string, string> = {
+  "This PDF is password-protected. Remove the password and upload it again.":
+    "암호가 걸린 PDF 예요. 암호를 풀어 다시 올려 주세요.",
+  "This PDF could not be read. The file may be damaged.":
+    "PDF 를 읽지 못했어요. 파일이 깨졌을 수 있어요.",
+  "This PDF has more than 2,000 pages. Split it into smaller files and upload them again.":
+    "PDF 가 2,000쪽을 넘어요. 파일을 나눠 다시 올려 주세요.",
+  "This PDF took too long to read. Split it into smaller files and upload them again.":
+    "PDF 를 읽는 데 너무 오래 걸려요. 파일을 나눠 다시 올려 주세요.",
+  "This PDF needs too much memory to read. Split it into smaller files and upload them again.":
+    "PDF 를 읽는 데 메모리가 너무 많이 들어요. 파일을 나눠 다시 올려 주세요.",
+  "The embedding size does not match this knowledge base. Re-embed the whole knowledge base.":
+    "임베딩 차원이 이 지식 저장소와 맞지 않아요. 지식 저장소 전체를 재임베딩해 주세요.",
+  "The embedding model returned an empty vector. Check the model settings.":
+    "임베딩 모델이 빈 벡터를 돌려줬어요. 모델 설정을 확인해 주세요.",
+  "Recovered from stuck processing state at boot":
+    "처리하다 멈춘 문서라서 서버가 다시 시작할 때 처음부터 처리해요.",
+  "Document processing failed. Try again later or check the model settings.":
+    "문서를 처리하지 못했어요. 잠시 뒤 다시 시도하거나 모델 설정을 확인해 주세요.",
+  "Authentication failed. Please check your API key.":
+    "모델 서비스가 API 키를 받아들이지 않았어요. API 키를 확인해 주세요.",
+  "Access denied. Please check your API key permissions.":
+    "모델 서비스가 접근을 거부했어요. API 키의 권한을 확인해 주세요.",
+  "Model or endpoint not found. Please check your configuration.":
+    "모델이나 접속 주소를 찾을 수 없어요. 모델 설정을 확인해 주세요.",
+  "Rate limit exceeded. Please try again later.":
+    "모델 서비스의 요청 한도를 넘었어요. 잠시 뒤 다시 시도해 주세요.",
+  "Connection timed out. Please check your network or endpoint URL.":
+    "모델 서비스가 제한 시간 안에 응답하지 않았어요. 네트워크나 접속 주소를 확인해 주세요.",
+  "Connection refused. Please check your endpoint URL.":
+    "모델 서비스에 연결하지 못했어요. 접속 주소를 확인해 주세요.",
+  "Could not resolve hostname. Please check your endpoint URL.":
+    "모델 서비스의 접속 주소를 찾을 수 없어요. 접속 주소를 확인해 주세요.",
+  "Connection test failed. Please check your configuration.":
+    "문서를 처리하지 못했어요. 잠시 뒤 다시 시도하거나 모델 설정을 확인해 주세요.",
+};
+
+/**
  * graphWarningRule ruleId → 한국어 메시지 템플릿 (i18n Principle 3-C). 동적 보간
  * 값은 `GraphWarningRuleResult.params` 로 전달되어 `{{name}}` 에 대응한다. 영문
  * `message` 는 SoT/fallback. P3-C-1 가드가 등재된 모든 ruleId 의 매핑을 강제한다.
@@ -874,6 +915,12 @@ export function translateBackendWarning(
 ): string | undefined {
   if (locale !== "ko") return value;
   return pickKo(WARNING_KO, value);
+}
+
+/** 문서 처리 에러를 화면 문구로 바꾼다. 매핑에 없는 값과 ko 가 아닌 로케일에는 저장된 문구를 그대로 돌려준다. */
+export function translateDocumentError(message: string, locale: Locale): string {
+  if (locale !== "ko" || !Object.hasOwn(DOCUMENT_ERROR_KO, message)) return message;
+  return DOCUMENT_ERROR_KO[message];
 }
 
 /**

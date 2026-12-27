@@ -2,19 +2,19 @@
 id: "CLE-KB-MANAGE"
 title: "지식 저장소 관리"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-KBUI-001", "REQ-KBUI-002", "REQ-KBUI-003", "REQ-KBUI-004", "REQ-KBUI-005", "REQ-KBUI-006", "REQ-KBUI-007", "REQ-KBUI-008", "REQ-KBUI-009", "REQ-KBUI-010", "REQ-KBUI-011", "REQ-KBUI-012", "REQ-KBUI-013", "REQ-KBUI-014", "REQ-KBUI-015", "REQ-KBUI-016", "REQ-KBUI-017", "REQ-KBUI-018", "REQ-KBUI-019", "REQ-KBUI-020", "REQ-KBUI-021", "REQ-KBUI-022", "REQ-KBUI-023", "REQ-KBUI-024", "REQ-KBUI-025", "REQ-KBUI-026", "REQ-KBUI-027", "REQ-KBUI-028", "REQ-KBUI-029", "REQ-KBUI-030", "REQ-KBUI-031", "REQ-KBUI-032", "REQ-KBUI-033", "REQ-KBUI-034", "REQ-KBUI-035", "REQ-KBUI-036", "REQ-KBUI-037", "REQ-KBUI-038", "REQ-KBUI-039", "REQ-KBUI-040", "REQ-KBUI-041", "REQ-KBUI-042", "REQ-KBUI-043", "REQ-KBUI-044", "REQ-KBUI-045", "REQ-KBUI-046", "REQ-KBUI-047", "REQ-KBUI-048", "REQ-KBUI-049", "REQ-KBUI-050", "REQ-KBUI-051", "REQ-KBUI-052", "REQ-KBUI-053", "REQ-KBUI-054", "REQ-KBUI-055", "REQ-KBUI-056", "REQ-KBUI-057", "REQ-KBUI-058"]
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "b84a765959e6002355a81b48959a2a5dff92f198803d2e39d1b1ab36e66cabef"
+content_hash: "c2736705e9cf423e09e4b20081725734d33add562ff635044a8ab3dfb96bc7a1"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-VF6WE6"
 source_paths: ["spec/2-navigation/5-knowledge-base.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "8c430b9c2bcd53bed63ee2c5a0527bfdbd8029de1be83bd43b1fce466c957e69"
-etag: "sha256-feda0f2a0a30f7e06ce4d978bac7aadc7af6c11f64cd08c1acf978ec599f609e"
+mirror_sha256: "9ccb030e3bd44217007bd383eb414deca3b0b650fd9d4bbc0b772b6fdf94082b"
+etag: "sha256-294ab4209291b84922a707ec4418c4568c2666d6c25e1ec16a7aacc515b1fd94"
 ---
 > 구현 상태: 부분 구현 (화면과 API 는 구현됨, PRD 요구사항 일부 미구현) · 원문: `spec/2-navigation/5-knowledge-base.md`, `spec/2-navigation/_product-overview.md` (§3.5), `spec/4-nodes/4-integration/_product-overview.md` (§3), `spec/4-nodes/3-ai/_product-overview.md` (§3.5, §5 NF-AI-05), `spec/data-flow/6-knowledge-base.md` (§1.6 임베딩 테스트) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -63,7 +63,7 @@ etag: "sha256-feda0f2a0a30f7e06ce4d978bac7aadc7af6c11f64cd08c1acf978ec599f609e"
 - REQ-KBUI-026 IF 저장 청크 차원이 NULL 이고 재처리 잠금이 `idle` 이면 THE SYSTEM SHALL 카드에 "재임베딩 필요 · 검색 불가" 를 경고색으로 보여 준다.
 - REQ-KBUI-027 WHEN 문서 목록을 보여 주면 THE SYSTEM SHALL 파일 아이콘, 파일 이름, 형식(MD, PDF, TXT, CSV), 크기, 임베딩 상태를 보여 준다.
 - REQ-KBUI-028 WHILE 지식 저장소가 Graph 모드인 동안 THE SYSTEM SHALL 문서마다 그래프 추출 상태를 더 보여 준다.
-- REQ-KBUI-029 WHEN 재시도 횟수가 1 이상인 문서의 상태에 마우스를 올리면 THE SYSTEM SHALL 에러 메시지와 재시도 횟수를 툴팁으로 보여 준다.
+- REQ-KBUI-029 WHEN 에러 메시지나 재시도 횟수가 있는 문서의 상태에 마우스를 올리면 THE SYSTEM SHALL 그 메시지와 횟수를 툴팁으로 보여 준다([실패 툴팁](CLE-KB-MANAGE-UI.md#실패-툴팁)).
 - REQ-KBUI-030 WHEN 문서의 임베딩 상태를 표시하면 THE SYSTEM SHALL 대기 중, 처리 중, 준비됨, 재시도 중, 실패 다섯 상태를 구분한다. (원본: 내비게이션 PRD NAV-KB-05, 통합 PRD KB-VE-04, AI PRD KB-VE-04)
 - REQ-KBUI-031 WHEN 상세 화면을 열면 THE SYSTEM SHALL 상단에 완료 수, 전체 수, 실패 수를 담은 임베딩 진행 박스를 보여 준다.
 - REQ-KBUI-032 WHILE 처리 중인 문서가 있는 동안 THE SYSTEM SHALL 진행 박스를 5초마다 갱신하고 모두 끝나면 1분마다 갱신한다.
@@ -199,3 +199,4 @@ sequenceDiagram
 ## Rationale
 
 화면 결정의 Rationale 은 [지식 저장소 관리 — 화면](CLE-KB-MANAGE-UI.md#rationale) 에 있다.
+

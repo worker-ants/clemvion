@@ -1171,6 +1171,7 @@ export const procedureBooks: Dict["procedureBooks"] = {
       password: "The PDF is password-protected. Upload a file without a password",
       encoding: "The characters in the file couldn't be read. Save it as UTF-8 and upload it again",
       timeout: "Reading the PDF took too long. Split the file or paste the text",
+      memory: "Reading the PDF needs too much memory. Split the file or paste the text",
       fileType: "Only md, txt and pdf files can be uploaded",
       fileTooLarge: "The file is larger than {{mb}} MB",
       inProgress: "Suggestions are already being created for this procedure book. Showing their progress",

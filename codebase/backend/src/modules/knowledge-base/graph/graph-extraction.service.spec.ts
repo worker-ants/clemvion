@@ -291,10 +291,42 @@ describe('GraphExtractionService', () => {
         (c) => c[1]?.graphExtractionStatus === 'failed',
       );
       expect(failedCalls.length).toBe(1);
+      expect(failedCalls[0][1]).toMatchObject({
+        graphErrorMessage:
+          'Connection timed out. Please check your network or endpoint URL.',
+      });
       const failedEvents = mockWs.emitKbEvent.mock.calls.filter(
         (c) => c[1] === 'document:graph_failed',
       );
       expect(failedEvents.length).toBe(1);
+    });
+
+    it.each([
+      [
+        '모델 호출의 알 수 없는 에러',
+        () => mockLlm.chat.mockRejectedValue(new Error('unexpected payload')),
+      ],
+      [
+        '모델 호출이 아닌 에러',
+        () =>
+          mockDataSource.query.mockRejectedValue(
+            new Error('permission denied (403)'),
+          ),
+      ],
+    ])('%s 에는 연결 테스트용 문구를 쓰지 않는다', async (_name, fail) => {
+      setupGraphKb();
+      fail();
+
+      await service.extractDocument('d1');
+
+      expect(mockDocRepo.update).toHaveBeenLastCalledWith(
+        'd1',
+        expect.objectContaining({
+          graphExtractionStatus: 'failed',
+          graphErrorMessage:
+            'Document processing failed. Try again later or check the model settings.',
+        }),
+      );
     });
 
     it('chunk_entity 정리 — 매 attempt 진입 시 idempotency 보장', async () => {

@@ -10,12 +10,14 @@ import { LlmService } from '../../llm/llm.service';
 import { ModelConfigService } from '../../model-config/model-config.service';
 import { WebsocketService } from '../../websocket/websocket.service';
 import { chunkText } from '../chunking/text-chunker';
+import { DocumentError } from '../document-error';
+import { KbPdfReader } from '../parsers/kb-pdf-reader';
 
 jest.mock('../parsers/parser.factory', () => ({
-  parseDocument: jest.fn().mockResolvedValue('parsed text body'),
+  parseDocument: jest.fn().mockReturnValue('parsed text body'),
   parseDocumentSegments: jest
     .fn()
-    .mockResolvedValue([{ text: 'parsed text body', metadata: {} }]),
+    .mockReturnValue([{ text: 'parsed text body', metadata: {} }]),
 }));
 
 jest.mock('../chunking/text-chunker', () => ({
@@ -41,6 +43,7 @@ describe('EmbeddingService - dimension consistency', () => {
   let mockKbRepo: Record<string, jest.Mock>;
   let mockChunkRepo: Record<string, jest.Mock>;
   let mockS3: Record<string, jest.Mock>;
+  let mockPdfReader: Record<string, jest.Mock>;
   let mockModelConfig: Record<string, jest.Mock>;
   let mockLlm: Record<string, jest.Mock>;
   let mockWs: Record<string, jest.Mock>;
@@ -71,6 +74,7 @@ describe('EmbeddingService - dimension consistency', () => {
     mockS3 = {
       download: jest.fn().mockResolvedValue(Buffer.from('hello')),
     };
+    mockPdfReader = { read: jest.fn() };
     mockLlm = {
       resolveConfig: jest.fn().mockResolvedValue({
         id: 'cfg',
@@ -117,6 +121,7 @@ describe('EmbeddingService - dimension consistency', () => {
         { provide: getRepositoryToken(DocumentChunk), useValue: mockChunkRepo },
         { provide: getRepositoryToken(KnowledgeBase), useValue: mockKbRepo },
         { provide: S3Service, useValue: mockS3 },
+        { provide: KbPdfReader, useValue: mockPdfReader },
         { provide: LlmService, useValue: mockLlm },
         { provide: ModelConfigService, useValue: mockModelConfig },
         { provide: WebsocketService, useValue: mockWs },
@@ -171,7 +176,7 @@ describe('EmbeddingService - dimension consistency', () => {
     const { parseDocumentSegments } = jest.requireMock(
       '../parsers/parser.factory',
     );
-    (parseDocumentSegments as jest.Mock).mockResolvedValueOnce([
+    (parseDocumentSegments as jest.Mock).mockReturnValueOnce([
       { text: 'seg-a', metadata: { section: 'A' } },
       { text: 'seg-b', metadata: { section: 'B' } },
     ]);
@@ -260,12 +265,12 @@ describe('EmbeddingService - dimension consistency', () => {
     await service.processDocument('d1');
 
     // dimension mismatch 는 비재시도성 오류 → retryWithBackoff 가 1회 시도 후 즉시 throw → 'failed'
-    // 메시지는 sanitizeLlmErrorMessage 가 일반 폴백으로 치환 (도메인 에러는 spec/RESOLUTION 참조)
     expect(mockDocRepo.update).toHaveBeenCalledWith(
       'd1',
       expect.objectContaining({
         embeddingStatus: 'failed',
-        embeddingErrorMessage: expect.any(String),
+        embeddingErrorMessage:
+          'The embedding size does not match this knowledge base. Re-embed the whole knowledge base.',
       }),
     );
   });
@@ -292,7 +297,8 @@ describe('EmbeddingService - dimension consistency', () => {
       'd1',
       expect.objectContaining({
         embeddingStatus: 'failed',
-        embeddingErrorMessage: expect.any(String),
+        embeddingErrorMessage:
+          'The embedding model returned an empty vector. Check the model settings.',
       }),
     );
   });
@@ -330,7 +336,148 @@ describe('EmbeddingService - dimension consistency', () => {
       'd1',
       expect.objectContaining({
         embeddingStatus: 'failed',
-        embeddingErrorMessage: expect.any(String),
+        embeddingErrorMessage:
+          'The embedding size does not match this knowledge base. Re-embed the whole knowledge base.',
+      }),
+    );
+  });
+
+  describe('PDF 문서', () => {
+    function setupPdf() {
+      mockDocRepo.findOne.mockResolvedValue({
+        id: 'd1',
+        knowledgeBaseId: 'kb-1',
+        fileUrl: 's3://x',
+        fileType: 'pdf',
+      });
+      mockKbRepo.findOne.mockResolvedValue({
+        id: 'kb-1',
+        workspaceId: 'ws-1',
+        embeddingDimension: 3,
+        chunkSize: 1000,
+        chunkOverlap: 200,
+      });
+    }
+
+    it('한도가 있는 워커로 읽고 쪽 번호를 청크에 넘긴다', async () => {
+      setupPdf();
+      const file = Buffer.from('pdf bytes');
+      mockS3.download.mockResolvedValue(file);
+      mockPdfReader.read.mockResolvedValue([
+        { text: 'one', metadata: { page: 1 } },
+        { text: 'three', metadata: { page: 3 } },
+      ]);
+      chunkTextMock.mockImplementation((text, _options, metadata) => [
+        { content: String(text), index: 0, tokenCount: 1, metadata },
+      ]);
+      mockLlm.embed.mockResolvedValue([
+        [0.1, 0.2, 0.3],
+        [0.4, 0.5, 0.6],
+      ]);
+
+      await service.processDocument('d1');
+
+      expect(mockPdfReader.read).toHaveBeenCalledWith(file);
+      const insert = mockDataSource.query.mock.calls.find((c) =>
+        String(c[0]).includes('INSERT INTO document_chunk'),
+      );
+      const params = insert?.[1] as unknown[];
+      expect([params[2], params[6]]).toEqual(['one', '{"page":1}']);
+      expect([params[9], params[13]]).toEqual(['three', '{"page":3}']);
+    });
+
+    it.each([
+      [
+        'password',
+        'This PDF is password-protected. Remove the password and upload it again.',
+      ],
+      ['corrupt', 'This PDF could not be read. The file may be damaged.'],
+      [
+        'too_many_pages',
+        'This PDF has more than 2,000 pages. Split it into smaller files and upload them again.',
+      ],
+      [
+        'timeout',
+        'This PDF took too long to read. Split it into smaller files and upload them again.',
+      ],
+      [
+        'memory',
+        'This PDF needs too much memory to read. Split it into smaller files and upload them again.',
+      ],
+    ] as const)(
+      '읽지 못하면(%s) 재시도하지 않고 까닭을 저장한다',
+      async (reason, message) => {
+        setupPdf();
+        mockPdfReader.read.mockRejectedValue(
+          new DocumentError(reason, `timed out: ${reason}`),
+        );
+
+        await service.processDocument('d1');
+
+        expect(mockPdfReader.read).toHaveBeenCalledTimes(1);
+        expect(mockDocRepo.increment).toHaveBeenCalledTimes(1);
+        expect(mockDocRepo.update).toHaveBeenLastCalledWith(
+          'd1',
+          expect.objectContaining({
+            embeddingStatus: 'failed',
+            embeddingErrorMessage: message,
+          }),
+        );
+        const events = mockWs.emitKbEvent.mock.calls;
+        expect(events.map((c) => c[1])).not.toContain(
+          'document:embedding_retry',
+        );
+        expect(events).toContainEqual([
+          'd1',
+          'document:embedding_failed',
+          { error: message },
+        ]);
+      },
+    );
+  });
+
+  it.each([
+    [
+      '파일 저장소의 403 은 모델 설정 문제로 알리지 않는다',
+      () => mockS3.download.mockRejectedValue(new Error('403 Forbidden')),
+      'Document processing failed. Try again later or check the model settings.',
+    ],
+    [
+      '연결 테스트용 문구는 저장하지 않는다',
+      () => mockLlm.embed.mockRejectedValue(new Error('unexpected payload')),
+      'Document processing failed. Try again later or check the model settings.',
+    ],
+    [
+      '모델 설정을 찾지 못한 에러는 LLM 서비스의 문구로 알린다',
+      () =>
+        mockModelConfig.resolveEmbedding.mockRejectedValue(
+          new Error('Model config not found'),
+        ),
+      'Model or endpoint not found. Please check your configuration.',
+    ],
+  ])('%s', async (_name, fail, message) => {
+    mockDocRepo.findOne.mockResolvedValue({
+      id: 'd1',
+      knowledgeBaseId: 'kb-1',
+      fileUrl: 's3://x',
+      fileType: 'txt',
+    });
+    mockKbRepo.findOne.mockResolvedValue({
+      id: 'kb-1',
+      workspaceId: 'ws-1',
+      embeddingDimension: null,
+      chunkSize: 1000,
+      chunkOverlap: 200,
+    });
+    fail();
+
+    await service.processDocument('d1');
+
+    expect(mockDocRepo.update).toHaveBeenLastCalledWith(
+      'd1',
+      expect.objectContaining({
+        embeddingStatus: 'failed',
+        embeddingErrorMessage: message,
       }),
     );
   });
@@ -401,6 +548,30 @@ describe('EmbeddingService - dimension consistency', () => {
       expect(retryEvents.length).toBe(1);
     });
 
+    it('앞선 처리의 횟수와 문구는 처음 시도할 때만 비운다', async () => {
+      setupHappyKb();
+      mockLlm.embed
+        .mockRejectedValueOnce(new Error('Request timed out after 60000ms'))
+        .mockResolvedValueOnce([
+          [0.1, 0.2, 0.3],
+          [0.4, 0.5, 0.6],
+        ]);
+
+      const promise = service.processDocument('d1');
+      await jest.advanceTimersByTimeAsync(1000);
+      await promise;
+
+      const [first, second] = mockDocRepo.update.mock.calls
+        .map((c) => c[1] as Record<string, unknown>)
+        .filter((values) => values.embeddingStatus === 'processing');
+      expect(first).toMatchObject({
+        embeddingRetryCount: 0,
+        embeddingErrorMessage: null,
+      });
+      expect(second).not.toHaveProperty('embeddingRetryCount');
+      expect(second).not.toHaveProperty('embeddingErrorMessage');
+    });
+
     it('timeout 3회 연속 → failed + document:embedding_failed 이벤트', async () => {
       setupHappyKb();
       const err = new Error('Request timed out after 60000ms');
@@ -420,8 +591,8 @@ describe('EmbeddingService - dimension consistency', () => {
       expect(failedCalls[0][1]).toEqual(
         expect.objectContaining({
           embeddingStatus: 'failed',
-          // sanitize 가 timed-out → "Connection timed out..." 로 치환
-          embeddingErrorMessage: expect.stringContaining('timed out'),
+          embeddingErrorMessage:
+            'Connection timed out. Please check your network or endpoint URL.',
         }),
       );
       const failedEvents = mockWs.emitKbEvent.mock.calls.filter(

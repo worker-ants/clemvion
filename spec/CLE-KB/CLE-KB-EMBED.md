@@ -2,19 +2,19 @@
 id: "CLE-KB-EMBED"
 title: "문서 임베딩"
 type: "feature"
-version: 2
+version: 3
 status: "approved"
 requirements: ["REQ-EMBED-001", "REQ-EMBED-002", "REQ-EMBED-003", "REQ-EMBED-004", "REQ-EMBED-005", "REQ-EMBED-006", "REQ-EMBED-007", "REQ-EMBED-008", "REQ-EMBED-009", "REQ-EMBED-010", "REQ-EMBED-011", "REQ-EMBED-012", "REQ-EMBED-013", "REQ-EMBED-014", "REQ-EMBED-015", "REQ-EMBED-016", "REQ-EMBED-017", "REQ-EMBED-018", "REQ-EMBED-019", "REQ-EMBED-020", "REQ-EMBED-021", "REQ-EMBED-022", "REQ-EMBED-023", "REQ-EMBED-024", "REQ-EMBED-025", "REQ-EMBED-026", "REQ-EMBED-027", "REQ-EMBED-028", "REQ-EMBED-029", "REQ-EMBED-030", "REQ-EMBED-031", "REQ-EMBED-032", "REQ-EMBED-033", "REQ-EMBED-034", "REQ-EMBED-035", "REQ-EMBED-036", "REQ-EMBED-037", "REQ-EMBED-038", "REQ-EMBED-039", "REQ-EMBED-040"]
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "d61a7d1e4cc3008aaf1e4abdb9853e6b68d46f373a562a7a10fb8713b0abcd41"
+content_hash: "097edc0f74bca543a42461091662260bb2c921a1cc12a6b0f9b79c93e4cec3cc"
 read_as: "approved_fallback"
-task: "CLE-T-55J6ZX"
+task: "CLE-T-VF6WE6"
 source_paths: ["spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md", "spec/5-system/8-embedding-pipeline.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "569f98188806cef0917da92c918b8526141cbb7ef781f2259abe7e6be29da624"
-etag: "sha256-ecfd682238371373ac10b22f1875fcf00fed28db6b9b67ec4bf85a3bf127d71b"
+mirror_sha256: "28e9fc04b8c75b7b257e0edfe58985440ad5372f2ba1cfd6317d4cc9d0d8b2d7"
+etag: "sha256-6d9274905d017bef746ad1d79aa69dc9d8628976cd213fe62b9b6136d35a7e88"
 ---
 > 구현 상태: 구현됨 (문서 수정 시 자동 재임베딩만 미구현) · 원문: `spec/5-system/8-embedding-pipeline.md`, `spec/data-flow/6-knowledge-base.md` (§1.2·§1.5·§3.1), `spec/4-nodes/3-ai/_product-overview.md` (§3.5 KB-VE, §4 기술 결정, §5 NF-AI-02·NF-AI-06), `spec/4-nodes/4-integration/_product-overview.md` (§3.3 KB-VE) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -62,7 +62,7 @@ etag: "sha256-ecfd682238371373ac10b22f1875fcf00fed28db6b9b67ec4bf85a3bf127d71b"
 - REQ-EMBED-025 IF 전체 재임베딩을 요청한 지식 저장소에 문서가 없으면 THE SYSTEM SHALL 잠금을 바로 `idle` 로 되돌린다.
 - REQ-EMBED-026 WHEN 배치 임베딩 호출이 60초 안에 응답하지 않으면 THE SYSTEM SHALL 그 호출을 실패로 처리한다.
 - REQ-EMBED-027 IF 타임아웃·5xx·네트워크·429 같은 일시 오류가 나면 THE SYSTEM SHALL 상태를 재시도 중(`error`)으로 두고 1초·4초·16초 간격으로 최대 3번 다시 시도한다.
-- REQ-EMBED-028 IF 401·403·422 같은 4xx, 차원 불일치, 빈 벡터가 나면 THE SYSTEM SHALL 재시도하지 않고 바로 실패로 끝낸다.
+- REQ-EMBED-028 IF 401·403·422 같은 4xx, 차원 불일치, 빈 벡터가 나거나 문서를 읽지 못하면 THE SYSTEM SHALL 재시도하지 않고 바로 실패로 끝낸다.
 - REQ-EMBED-029 WHEN 두 번째 이후 시도를 시작하면 THE SYSTEM SHALL 재임베딩 모드(`reEmbed=true`)를 강제해 앞 시도가 남긴 청크를 지우고 다시 처리한다.
 - REQ-EMBED-030 WHEN 임베딩이 성공하면 THE SYSTEM SHALL 재시도 횟수(`embedding_retry_count`)를 0 으로, 에러 메시지(`embedding_error_message`)를 NULL 로 되돌린다.
 - REQ-EMBED-031 IF 재시도를 모두 쓰면 THE SYSTEM SHALL 문서를 실패로 두고 사용자가 다시 시도할 때까지 그대로 유지한다.
@@ -110,10 +110,24 @@ flowchart TD
 |---|---|---|
 | `.txt` | 직접 읽기 | UTF-8 텍스트를 그대로 쓴다 |
 | `.md` | 직접 읽기 | 렌더링하지 않은 Markdown 원문을 쓴다 |
-| `.pdf` | `pdf-parse` | 텍스트를 뽑는다. 이미지 안의 텍스트는 지원하지 않는다 |
+| `.pdf` | `pdf-parse` | 별도 스레드에서 쪽마다 텍스트를 뽑는다([PDF 읽기 한도](#pdf-읽기-한도)). 이미지 안의 텍스트는 지원하지 않는다 |
 | `.csv` | 직접 파싱 | 행 단위 텍스트로 바꾼다. 헤더를 키로 쓴다 |
 
 Markdown·PDF·텍스트는 구간(segment) 단위로 파싱한다(`parseDocumentSegments`). Markdown 은 직전 제목을 `section` 으로, PDF 는 1부터 세는 쪽 번호를 `page` 로 청크 메타데이터에 채운다. 구간별로 청킹한 뒤 청크 번호는 구간 경계를 넘어 이어서 매긴다. 텍스트와 CSV 는 위치 정보가 없어 메타데이터가 `{}` 다.
+
+### PDF 읽기 한도
+
+파일이 작아도 읽는 데 오래 걸리거나 메모리를 많이 쓰는 PDF 가 있다. 읽는 동안에는 멈출 수 없으므로 파일마다 워커 스레드를 새로 띄우고 한도를 넘으면 워커를 끝낸다.
+
+| 항목 | 한도(상수) |
+|---|---|
+| 쪽수 | 2,000쪽. 넘으면 글을 뽑지 않는다 |
+| 시간 | 60초. 차례를 기다린 시간은 넣지 않는다 |
+| 메모리 | 워커 하나에 512MB. V8 힙과 그 밖의 버퍼를 더한 값이다 |
+
+- 지식 저장소 문서는 서버마다 한 번에 하나만 읽고 나머지는 차례를 기다린다. 메모리 한도가 동시에 읽는 수만큼 늘지 않게 하려는 것이다. 읽은 뒤의 임베딩은 그대로 [동시에](#큐와-동시-처리) 처리한다.
+- 한도를 넘은 문서는 올라가 있지만 처리에 실패한다. 저장하는 문구는 [실패 문구](CLE-KB-EMBED-REPROC.md#실패-문구)가 정한다.
+- SOP 작성 어시스턴트도 같은 워커로 PDF 를 읽는다. 한도는 그 문서의 [상한](../CLE-SOP/CLE-SOP-AUTHOR.md#상한)을 따르고 차례도 따로 둔다. 그래서 서버 하나가 동시에 읽는 PDF 는 많아야 두 개다.
 
 ### CSV 변환 규칙
 
@@ -319,6 +333,18 @@ AI 제품 요구사항의 기술 결정은 처음에 초기 구현을 단순하�
 
 가벼운 라이브러리이고 텍스트 추출에는 충분하다(AI 제품 요구사항 기술 결정). 이미지 안의 텍스트는 뽑지 않는다([지원 형식](#지원-형식)).
 
+글꼴에 유니코드 대응표를 넣지 않고 한글 CMap 의 이름만 적은 PDF 가 있다. 라이브러리에 CMap 폴더를 알려 주지 않으면 이런 파일은 에러 없이 빈 글이 된다. 그래서 `pdfjs-dist` 에 든 CMap 을 늘 넘긴다.
+
+### PDF 를 워커에서 한도를 두고 읽는 이유
+
+결정일: 2026-12-27
+
+- **서버가 멈추지 않는다.** 파싱은 한 번에 끝까지 도는 계산이라 메인 스레드에서 하면 그동안 다른 요청과 큐의 잠금 연장이 모두 멈춘다.
+- **메모리는 밖에서 잰다.** 워커의 `resourceLimits` 는 V8 힙만 막는다. PDF 의 압축을 푼 데이터는 힙 밖의 버퍼에 잡혀서, 1MB 가 안 되는 파일이 1GB 넘게 쓴 적이 있다. 그래서 워커의 힙과 외부 메모리를 짧은 주기로 재고 한도를 넘으면 끝낸다. 재는 사이에 잠깐 한도를 넘을 수 있다.
+- **한도는 평소 문서에 걸리지 않게 잡았다.** 글이 빽빽한 1,000쪽을 읽는 데 약 2초 · 100MB, 3,000쪽에 9초 · 300MB, 50MB 파일에 210MB 가 들었다(개발 장비).
+- **워커는 파일마다 새로 띄운다.** 한도를 넘겨 끝낸 워커는 다시 쓸 수 없고, 워커를 이어서 쓰면 앞 파일이 남긴 메모리가 다음 파일의 한도에 섞인다.
+- **업로드할 때 거절하지 않는다.** 쪽수를 알려면 파일을 읽어야 해서 업로드 응답이 그만큼 늦어진다.
+
 ### 입력 유형을 위치 인자로 배선한 이유
 
 e5 계열은 `query:`·`passage:` 접두사, Gemini 는 `taskType` 으로 질의와 문서를 다르게 인코딩해야 검색 품질이 나온다. 예전 파이프라인은 이 구분이 없어 색인은 되지만 회수 품질이 조용히 떨어졌다.
@@ -338,3 +364,4 @@ e5 계열은 `query:`·`passage:` 접두사, Gemini 는 `taskType` 으로 질의
 ### 임베딩 에러 메시지 전용 컬럼
 
 예전에는 에러를 `Document.metadata` 에 넣었다. V024 이후 전용 컬럼 `embedding_error_message` 를 두고 그 방식은 없앴다. 사용자에게 보여 주는 값이라 정리(sanitize)한 메시지만 저장한다.
+

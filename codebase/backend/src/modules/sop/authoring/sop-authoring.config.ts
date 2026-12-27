@@ -52,6 +52,8 @@ export const SOP_AUTHORING_PDF_LIMITS = {
   pages: 50,
   /** 글로 바꾸는 시한(ms) */
   timeoutMs: 10_000,
+  /** 워커 하나가 쓸 수 있는 메모리(MB) */
+  memoryMb: 512,
   /** 서버마다 차례를 기다릴 수 있는 PDF 의 수 */
   waiting: 4,
 } as const;

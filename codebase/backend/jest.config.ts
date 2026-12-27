@@ -67,11 +67,12 @@ const config: Config = {
   workerIdleMemoryLimit: '1.5GB',
   // No forceExit: the unit suite exits on its own. `pdf.parser.ts` still
   // `require`s pdf-parse on first parse, so only the parser specs load the native
-  // `@napi-rs/canvas` addon behind it (pdfjs-dist), which once kept a
-  // process-lifetime `CustomGC` handle open. Those specs read real PDFs, and
-  // `pnpm test -- --detectOpenHandles` reports zero handles for them. If a future
-  // change reintroduces a leak, that flag is the diagnostic; close the resource
-  // in afterAll rather than re-adding forceExit. The run-test.sh watchdog
+  // `@napi-rs/canvas` addon behind it (pdfjs-dist) in the jest process. The addon
+  // once kept a process-lifetime `CustomGC` handle open. The parser specs read real
+  // PDFs, and `pnpm test -- --detectOpenHandles` reports zero handles for them. If a
+  // future change reintroduces a leak, that flag is the diagnostic; close the
+  // resource in afterAll rather than re-adding forceExit. The PDF reader specs load
+  // the addon in worker threads that end with each file. The run-test.sh watchdog
   // remains the backstop for a hang *during* execution.
   //
   // test/jest-e2e.json drops forceExit for the same reason (JSON can't carry

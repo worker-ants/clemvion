@@ -2,19 +2,19 @@
 id: "CLE-KB-DATA-SCHEMA"
 title: "지식 저장소 데이터와 흐름 — 엔티티 스키마"
 type: "design"
-version: 2
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-DATA"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-DATA"]
 area: "CLE-KB"
-content_hash: "3036e9e7707d7ef7e358cfca9d89aaf614f996ff28420f419fd9b370c139b87a"
+content_hash: "5a02d6129820fb819f248e14f1ba70d4e8cfff03026d2ee19b2d08309c4df97e"
 read_as: "approved_fallback"
-task: "CLE-T-95K2Q9"
+task: "CLE-T-VF6WE6"
 source_paths: []
-mirror_sha256: "14d4eb49d9292be46a8703d5c2512c675b7d4b597eee5b5a6cbe0242e8a78e50"
-etag: "sha256-da18585bf7fdf8a974ef186b6641a66d5da8f60c1ae5ccccc2790248a374bf98"
+mirror_sha256: "e9af1058fd9a90f1c1e65277e53a296f8b14084d75b887c19504631873f50fbb"
+etag: "sha256-7946788c2acbb57c5e7d5eb680fa1bfe98197186bb0fd451d8d089a64f03f177"
 ---
 ## 개요
 
@@ -99,11 +99,11 @@ etag: "sha256-da18585bf7fdf8a974ef186b6641a66d5da8f60c1ae5ccccc2790248a374bf98"
 | file_url | String | 파일 저장소의 원본 키 |
 | file_size | Integer | 파일 크기 (bytes) |
 | embedding_status | Enum | `pending`, `processing`, `completed`, `error`, `failed`. `error` 는 재시도가 예약된 일시 오류, `failed` 는 재시도를 모두 썼거나 재시도하지 않는 에러로 인한 최종 실패다. 전이는 [문서 임베딩](CLE-KB-EMBED.md) |
-| embedding_retry_count | Integer | 임베딩 재시도 누적 횟수. 성공하면 0 |
+| embedding_retry_count | Integer | 이번 처리에서 실패한 시도 수. 새로 처리하기 시작하거나 성공하면 0. 화면의 재시도 횟수는 [실패 툴팁](CLE-KB-MANAGE-UI.md#실패-툴팁) |
 | embedding_last_attempted_at | Timestamp? | 마지막 임베딩 시도 시각. 처리 중 문서 회수의 임계 비교에 쓴다 |
-| embedding_error_message | Text? | 마지막 임베딩 에러 메시지(사용자에게 보여도 되게 정리한 값). 성공하면 NULL |
+| embedding_error_message | Text? | 마지막 임베딩 에러 메시지(사용자에게 보여도 되게 정리한 값). 새로 처리하기 시작하거나 성공하면 NULL |
 | graph_extraction_status | Enum? | `pending`, `processing`, `completed`, `error`, `failed`. Vector 모드 문서는 NULL. 뜻은 `embedding_status` 와 같다 |
-| graph_retry_count | Integer | 그래프 추출 재시도 누적 횟수. 성공하면 0 |
+| graph_retry_count | Integer | 그래프 추출이 실패한 누적 횟수. 성공하거나 재추출 · 실패 문서 재시도로 되돌리면 0 |
 | graph_last_attempted_at | Timestamp? | 마지막 그래프 추출 시도 시각 |
 | graph_error_message | Text? | 마지막 그래프 추출 에러 메시지 |
 | chunk_count | Integer | 만든 청크 수 |
