@@ -30,6 +30,10 @@ import {
 
 // 근거: NERV `CLE-SOP-SCENARIO` 「`sop_scenario_result`」. 저장한 턴의 형식은 `SopScenarioStoredTurn` 이다.
 
+/** 이름만으로 값을 가리는 필요 값의 예. 규칙의 정본은 `trace/sop-credential-name.ts` 다. */
+const CREDENTIAL_NAME_EXAMPLES =
+  '비밀번호나 orderToken 처럼 자격 증명을 뜻하는 이름';
+
 const TOOL_EFFECTS = [
   'read',
   'create',
@@ -195,8 +199,7 @@ export class SopScenarioReplyDto {
 export class SopScenarioCollectedValueDto {
   @ApiProperty({
     ...ANY_VALUE,
-    description:
-      '받은 값. 필요 값의 이름이 영문 자격 증명 이름이거나 값이 자격 증명 모양이면 가린다',
+    description: `받은 값. 필요 값의 이름이 ${CREDENTIAL_NAME_EXAMPLES}이거나 값이 자격 증명 모양이면 가린다`,
   })
   value: unknown;
 
@@ -204,7 +207,7 @@ export class SopScenarioCollectedValueDto {
     enum: SOP_VALUE_SOURCES,
     nullable: true,
     description:
-      '값을 어디에서 받았는가. 필요 값의 이름이 password 나 orderToken 같은 영문 자격 증명 이름이라 값을 가렸으면 null',
+      '값을 어디에서 받았는가. 필요 값의 이름이 password 나 orderToken 같은 영문 자격 증명 이름이면 출처도 함께 가려 null 이다',
   })
   source: SopValueSource | null;
 }
@@ -300,8 +303,7 @@ export class SopScenarioFailureDto {
 
   @ApiProperty({
     ...ANY_VALUE,
-    description:
-      '적어 둔 기대. 필요 값의 이름이 password 나 orderToken 같은 영문 자격 증명 이름이면 가린다',
+    description: `적어 둔 기대. 받은 값을 견준 항목은 필요 값의 이름이 ${CREDENTIAL_NAME_EXAMPLES}이면 가린다. 값이 자격 증명 모양이어도 가린다`,
   })
   expected: unknown;
 

@@ -24,7 +24,7 @@ import type {
   SopScenarioTurnResultDto,
 } from './dto/responses/sop-scenario-turn-response.dto';
 import type { SopScenarioStoredTurn } from './sop-scenario-play';
-import { redactSopScenarioFailures } from './sop-scenario-redact';
+import { redactSopScenarioTurn } from './sop-scenario-redact';
 import type { SopScenario } from './sop-scenario.entity';
 import type {
   SopScenarioListRow,
@@ -140,23 +140,22 @@ export function presentScenarioResult(
   };
 }
 
-/** 저장할 때 크기 상한으로 빠진 필드를 null 로 채운다. 기대와 다른 항목은 가리지 않고 저장한 옛 행이 있어 여기서도 가린다. */
+/** 저장할 때 크기 상한으로 빠진 필드를 null 로 채운다. 이름으로 가리지 않고 저장한 옛 행이 있어 여기서도 가린다. */
 export function presentScenarioTurn(
-  turn: SopScenarioStoredTurn,
+  stored: SopScenarioStoredTurn,
 ): SopScenarioTurnResultDto {
+  const turn = redactSopScenarioTurn(stored);
   return {
     input: turn.input ?? null,
     reply: turn.reply ?? null,
     actual: turn.actual ? presentScenarioActual(turn.actual) : null,
     judged: turn.judged ?? null,
     failures: turn.failures
-      ? redactSopScenarioFailures(turn.failures).map(
-          ({ path, expected, actual }) => ({
-            path,
-            expected: expected ?? null,
-            actual: actual ?? null,
-          }),
-        )
+      ? turn.failures.map(({ path, expected, actual }) => ({
+          path,
+          expected: expected ?? null,
+          actual: actual ?? null,
+        }))
       : null,
     toolCalls: turn.toolCalls ?? null,
     usage: turn.usage ?? null,
@@ -166,7 +165,7 @@ export function presentScenarioTurn(
 }
 
 /**
- * 필요 값의 이름이 자격 증명 이름이면 마스킹이 `{ value, source }` 를 통째로 마커 글로 바꾼다. 그런 값도 선언한 모양으로
+ * 필요 값의 이름이 공용 마스킹도 아는 자격 증명 이름이면 그 마스킹이 `{ value, source }` 를 통째로 마커 글로 바꾼다. 그런 값도 선언한 모양으로
  * 돌려준다. 출처는 함께 가려져 알 수 없다.
  */
 function presentScenarioActual(

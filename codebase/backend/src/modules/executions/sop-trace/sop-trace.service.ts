@@ -6,7 +6,11 @@ import {
   encodeIdCursor,
 } from '../../../common/utils/keyset-cursor';
 import { redactStoredDataForResponse } from '../../../shared/utils/redact-stored-error';
-import { SopTraceEventEntry, toSopTraceEventView } from '../../sop/trace';
+import {
+  redactSopTraceNames,
+  SopTraceEventEntry,
+  toSopTraceEventView,
+} from '../../sop/trace';
 import { ExecutionsService } from '../executions.service';
 import {
   QuerySopTraceDto,
@@ -74,10 +78,11 @@ export class SopTraceService {
 }
 
 /**
- * 저장 행을 응답 이벤트로 바꾸고 `data` 에 응답 마스킹을 건다(CLE-API-EGRESS-SURFACE §3.12). 저장 전에 가린 값은
- * 마스킹이 멱등이라 다시 바뀌지 않는다.
+ * 저장 행을 응답 이벤트로 바꾸고 `data` 를 저장할 때와 같은 규칙으로 가린다(CLE-API-EGRESS-SURFACE §3.12). 이름으로
+ * 가리는 규칙이 없을 때 저장한 행도 여기서 가려진다. 이미 가린 값은 다시 바뀌지 않는다.
  */
 function toResponseEvent(entry: SopTraceEventEntry): SopTraceEventDto {
   const view = toSopTraceEventView(entry);
-  return { ...view, data: redactStoredDataForResponse(view.data) ?? {} };
+  const data = redactStoredDataForResponse(view.data) ?? {};
+  return { ...view, data: redactSopTraceNames(view.type, data) };
 }

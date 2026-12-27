@@ -55,7 +55,7 @@ export class SopTraceEventDto {
   // 근거: [응답 자격 증명 마스킹 §3.12 SOP 절차 추적](CLE-API-EGRESS-SURFACE#312-sop-절차-추적)
   @ApiProperty({
     description:
-      '종류별 내용. 자격 증명으로 판별된 값은 가려서 반환한다(저장 원문과 다를 수 있다)',
+      '종류별 내용. 이름이나 모양이 자격 증명인 값은 가려서 반환한다',
     type: 'object',
     additionalProperties: true,
   })
