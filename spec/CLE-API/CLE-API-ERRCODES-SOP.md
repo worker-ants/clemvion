@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SOP"
 title: "에러 코드 카탈로그 — SOP 에이전트 · 절차집"
 type: "convention"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "542c676ebdb79e1cdd9d5ce729fad33e75149e223d2482e51c2285cbe5ed1b7b"
+content_hash: "9218a906657d68c144fd4ef249b7e9ed452bea2e63ce3d565284bb78335ae88e"
 read_as: "approved_fallback"
-task: "CLE-T-KTPH58"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "afde04bd144d01f793fea61fc28ac497cbd34ff9f44a660bf04214936762aaad"
-etag: "sha256-af64de02aa112ff1ce2fbdb4be631622aa835f66ac7ee59aebca39daed03a8e8"
+mirror_sha256: "912cdd8fa65d45544655a2fed846e297190c085afb8e35ecd3dab3437a10dfed"
+etag: "sha256-6dc8ac746f888b6bb0aa91c18661206ee60bd9ab007635140aba9075870204ac"
 ---
 ## 개요
 
@@ -26,7 +26,7 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 | --- | --- | --- |
 | `PROCEDURE_BOOK_*` | 절차집 HTTP API 에러 응답의 `error.code` | §6.26 |
 | `PROCEDURE_BOOK_SHARED_TEMPLATE_*` | [절차집 템플릿 공유](../CLE-SOP/CLE-SOP-TEMPLATE.md#api) HTTP API 에러 응답의 `error.code` | §6.26 |
-| `SOP_TOOL_*` | 처리 넘김 출력 `output.result.handoff.detail` 의 `code` 와 추적 이벤트 `tool_call` | §6.27 |
+| `SOP_TOOL_*` | 처리 넘김 출력 `output.result.handoff.detail` 의 `code` 와 추적 이벤트 `tool_call`. 안내 문서 검색의 실패는 추적 이벤트 `knowledge` | §6.27 |
 | `SOP_SCENARIO_*` | [시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md) HTTP API 에러 응답의 `error.code` | §6.26 |
 | `SOP_AUTHORING_*` | [작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md) HTTP API 에러 응답의 `error.code` 와 제안 항목의 `problems[].code` | §6.26 |
 | `SOP_APPROVAL_*` | [SOP 승인 요청 — 데이터 모델과 API](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#api) HTTP API 에러 응답의 `error.code` | §6.26 |
@@ -71,11 +71,11 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 
 승인 요청 결정 API 는 공용 코드도 낸다. 뷰어가 결정하면 403 `EDITOR_REQUIRED` 다. 관리자만 결정하는 요청을 편집자가 결정하면 403 `ADMIN_REQUIRED` 다. 두 코드의 뜻은 [§6.2](CLE-API-ERRCODES-AUTH.md)에 있다.
 
-절차집 템플릿 공유 API 도 공용 코드를 낸다. 공유 템플릿이 없거나 지금 워크스페이스와 공유되지 않았으면 404 `RESOURCE_NOT_FOUND` 다. 이름이나 설명이 길이를 넘거나 `sharedTemplateId` 를 `templateKey` · `files` 와 함께 주면 400 `VALIDATION_ERROR` 다.
+절차집 템플릿 공유 API 도 공용 코드를 낸다. 공유 템플릿이 없거나 지금 워크스페이스와 공유되지 않았으면 404 `RESOURCE_NOT_FOUND` 다. 이름이나 설명이 길이를 넘거나 `sharedTemplateId` 를 `templateKey` · `files` 와 함께 주거나 공유 대상 목록의 형식이 틀리면 400 `VALIDATION_ERROR` 다. 게시와 공유 관리는 관리자 이상만 할 수 있어 편집자가 요청하면 403 `ADMIN_REQUIRED` 다.
 
 ## 6.27 SOP 도구 실행기
 
-SOP 도구 실행기가 도구 호출 결과로 돌려주는 코드다. HTTP 응답과 `output.error.code` 로는 나가지 않는다. 도구 호출이 실패해도 노드는 error 포트로 가지 않기 때문이다. 코드는 처리 넘김 출력의 `detail` 과 추적 이벤트 `tool_call` 에 남는다([SOP 에이전트 노드 — 실행 「도구 실행기 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#도구-실행기-코드)).
+SOP 도구 실행기가 도구 호출 결과로 돌려주는 코드다. HTTP 응답과 `output.error.code` 로는 나가지 않는다. 도구 호출이 실패해도 노드는 error 포트로 가지 않기 때문이다. 코드는 처리 넘김 출력의 `detail` 과 추적 이벤트 `tool_call` 에 남는다([SOP 에이전트 노드 — 실행 「도구 실행기 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#도구-실행기-코드)). 다만 안내 문서 검색이 실패한 때의 코드는 추적 이벤트 [`knowledge`](../CLE-SOP/CLE-SOP-EVAL-TRACE-FIELDS.md#안내-문서-검색)에만 남는다.
 
 - 이 절의 표는 HTTP 열 대신 `분류` 열을 둔다. 분류는 실행기 결과의 `errorClass` 다. 턴 처리는 코드가 아니라 분류를 보고 반응을 고른다.
 - 코드 · 분류 · 나는 때의 정본은 [SOP 도구 실행기 — 역할 · 소유권 · 에러 분류 「실행기 코드」](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드) 다. 이 표는 그 표의 코드와 분류를 그대로 등재한다.
@@ -142,4 +142,5 @@ NERV Task `CLE-T-17CZN9` 다. 절차집 YAML 을 처리하는 시간에 상한�
 - 기각: 400 `PROCEDURE_BOOK_DEFINITION_INVALID`. 이 코드는 틀린 위치 목록을 함께 준다. 처리를 멈췄으면 위치를 모르고 정의가 틀렸는지도 확인하지 못했다.
 - 기각: 413 `PAYLOAD_TOO_LARGE`. 본문이 한도보다 작아도 시간을 넘긴다.
 - 기각: 503 · 504. 다시 보내면 된다는 뜻으로 읽혀서 같은 무거운 파일이 되풀이해 들어온다. 5xx 는 서버 장애 경보에도 잡힌다.
+
 

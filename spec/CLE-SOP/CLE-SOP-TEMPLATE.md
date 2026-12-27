@@ -2,19 +2,19 @@
 id: "CLE-SOP-TEMPLATE"
 title: "SOP 절차집 템플릿 공유"
 type: "feature"
-version: 2
+version: 3
 status: "approved"
 requirements: ["REQ-SOPTEMPLATE-001", "REQ-SOPTEMPLATE-002", "REQ-SOPTEMPLATE-003", "REQ-SOPTEMPLATE-004", "REQ-SOPTEMPLATE-005", "REQ-SOPTEMPLATE-006", "REQ-SOPTEMPLATE-007", "REQ-SOPTEMPLATE-008", "REQ-SOPTEMPLATE-009", "REQ-SOPTEMPLATE-010", "REQ-SOPTEMPLATE-011", "REQ-SOPTEMPLATE-012", "REQ-SOPTEMPLATE-013", "REQ-SOPTEMPLATE-014", "REQ-SOPTEMPLATE-015", "REQ-SOPTEMPLATE-016", "REQ-SOPTEMPLATE-017"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "c3ebbf74d45d8e9c2c1c2d9f7a26a80512ec1bbc562d1c8cdf5ee4e96825c046"
+content_hash: "d214affd5cc42082b5876ae3165c2bd7071e07891490ebe9ab47ff749e233e7e"
 read_as: "approved_fallback"
-task: "CLE-T-KTPH58"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "4b566d388d9fed0fe253afe1f0496d9f013f60efe5455d29acd2a9c5a15984e2"
-etag: "sha256-1b0eb16c459b653279a7e9cd7b6537eebfa6d773e15652662ef5ce54fd541749"
+mirror_sha256: "29dd97e191c08331b0e63a0ba86a99c6931624d26d55daa1266b507b1376e12c"
+etag: "sha256-139713ee4318c25a3111f37b377ad76aab40389a0b038646fe5743f774b1491c"
 ---
 > 구현 상태: 구현됨 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -270,7 +270,7 @@ PK 는 `(template_id, workspace_id)` 다. 공유받은 목록을 찾는 `(worksp
 - `codebase/backend/migrations/V175__procedure_book_shared_template.sql`: 두 테이블
 - `codebase/backend/migrations/V176__procedure_book_shared_template_source.sql` ~ `codebase/backend/migrations/V178__procedure_book_shared_template_source_index.sql`: `procedure_book` 의 새 컬럼 · FK · 인덱스
 - `codebase/frontend/src/lib/api/shared-procedure-book-templates.ts` · `codebase/frontend/src/components/procedure-book/use-shared-templates.ts`: 화면의 API 호출
-- `codebase/frontend/src/components/procedure-book/publish-template-button.tsx` · `codebase/frontend/src/components/procedure-book/publish-template-dialog.tsx`: 게시 버튼과 게시 창
+- `codebase/frontend/src/components/procedure-book/publish-template-button.tsx` · `codebase/frontend/src/components/procedure-book/publish-template-dialog.tsx` · `codebase/frontend/src/components/procedure-book/use-publish-template.ts`: 게시 버튼과 게시 창
 - `codebase/frontend/src/components/procedure-book/shared-template-review-items.tsx` · `codebase/frontend/src/components/procedure-book/shared-template-targets.tsx`: 확인할 자리와 공유 대상 고르기
 - `codebase/frontend/src/components/procedure-book/published-templates-dialog.tsx` · `codebase/frontend/src/components/procedure-book/shared-template-confirm-dialog.tsx`: 게시한 템플릿 창, 게시 거두기 · 공유 끊기 확인 창
 - `codebase/frontend/src/components/procedure-book/template-picker.tsx` · `codebase/frontend/src/components/procedure-book/shared-template-origin.tsx`: 만들기 창의 템플릿 목록, 절차집의 출처와 새 버전 표시

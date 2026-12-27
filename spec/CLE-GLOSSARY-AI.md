@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "31a9356375022068f6edd6800841991a02093e2cd21cb50510321c84321b8033"
+content_hash: "20680be0b4d2e42accc08c3cca36945e508df4dd3044fa0896ab596824ba612b"
 read_as: "approved_fallback"
-task: "CLE-T-KTPH58"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "a26faf3bd0576da1794bbd2145a6d2660a1636821322bb59e93520c3128cfc94"
-etag: "sha256-ff5ae254cfafe2476d8465dd80b01fa84c05ac6444f6613a3f6d47f6e29f731c"
+mirror_sha256: "f7d6fe997f6738aa508ee9e6d9bfc0e7c071fc595570fcceb2c92f4388b2f4d6"
+etag: "sha256-a4929f89c341ee40539f2773419b488fd2e1370f470ceddc146dae132b6ce24a"
 ---
 ## 개요
 
@@ -101,7 +101,7 @@ etag: "sha256-ff5ae254cfafe2476d8465dd80b01fa84c05ac6444f6613a3f6d47f6e29f731c"
 | 승인 요청 | approval request, `sop_approval_request` | 승인 대기인 action 하나를 담당자에게 보이는 결정 대상 한 건. 화면 이름은 「고객 요청 승인」 이다. 절차집 초안의 승인과 다르다. | 없음 | [SOP 승인 요청 「용어」](CLE-SOP/CLE-SOP-APPROVAL.md#용어) |
 | 결정 턴 | decision turn | 고객 메시지 없이 담당자의 결정이나 시한 만료를 대화에 반영하는 턴. | 없음 | [SOP 승인 요청 「결정 턴」](CLE-SOP/CLE-SOP-APPROVAL.md#결정-턴) |
 | 범위 밖 문의 | out-of-scope inquiry, `out_of_scope` | 진행 중인 요청 건이 없을 때 온, 절차집에 맞는 개념이 없는 고객 메시지. 이어지면 SOP 에이전트 노드가 `out_of_scope` 포트로 내보낸다. 절차로 끝낼 수 없는 일을 내보내는 처리 넘김과 다르다. | 없음 | [SOP 턴 처리 — 요청 건과 절차 진행 「범위 밖 문의」](CLE-SOP/CLE-SOP-TURN-CASE.md#범위-밖-문의) |
-| 이어받기 | carry over, `carryOverMessage` | 앞 노드가 처리하지 않고 넘긴 고객 메시지로 SOP 에이전트 노드나 멀티턴 AI 에이전트 노드가 첫 턴을 시작하는 것. | 없음 | [SOP 에이전트 노드 — 고객 메시지 넘기기와 이어받기 「고객 메시지 이어받기」](CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#고객-메시지-이어받기) |
+| 이어받기 | carry over, `carryOverMessage` | 앞 노드가 처리하지 않고 넘긴 고객 메시지로 SOP 에이전트 노드나 멀티턴 AI 에이전트 노드가 첫 턴을 시작하는 것. | 없음 | [SOP 에이전트 노드 — 고객 메시지 넘기기와 이어받기 「고객 메시지 이어받기」](CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#고객-메시지-이어받기), [AI 에이전트 노드 — 고객 메시지 이어받기](CLE-NODE-AI/CLE-NODE-AGENT-CARRY.md) |
 | SOP 골든셋 | SOP golden set | 여러 턴 대본과 기록한 LLM 응답을 CI 에서 재생하는 SOP 에이전트 인수 테스트 묶음. 골든셋과 다르다. | 골든셋(이 뜻으로 단독) | [SOP 추적과 평가 — SOP 골든셋](CLE-SOP/CLE-SOP-EVAL-GOLDEN.md) |
 | 절차 추적 | SOP trace, `sop_trace_event` | SOP 에이전트가 턴 처리 단계마다 남기는 구조화 기록. 처리한 이유를 이 기록으로 설명한다. | 없음 | [SOP 추적과 평가](CLE-SOP/CLE-SOP-EVAL.md) |
 | 보강함 | inbox, `sop_inbox_item` | 절차집이 받지 못한 고객 발화를 묶어 보고 처리 상태를 남기는 절차집 상세의 탭. 인앱 알림 목록과 다르다. | 인박스 | [SOP 보강함](CLE-SOP/CLE-SOP-INBOX.md) |

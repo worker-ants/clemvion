@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 27
+version: 28
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043", "REQ-SOPNODE-044", "REQ-SOPNODE-045", "REQ-SOPNODE-046", "REQ-SOPNODE-047", "REQ-SOPNODE-048", "REQ-SOPNODE-049", "REQ-SOPNODE-050", "REQ-SOPNODE-051", "REQ-SOPNODE-052", "REQ-SOPNODE-053", "REQ-SOPNODE-054"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "f8470cd9fab5a3f60d53be6f02e1788c0833f43138544f6a4edcfaae75d2b6e7"
+content_hash: "4fb49e91ae11a06c2624028d88e176402d5e1c945b55a9e921f0191d66edf1fa"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "aa747264478fdde0577a2878565251fce36a4b5718fe22d9cdec2b5a251d33d6"
-etag: "sha256-f9ba3f29b0c9cc4af67b2ae9b70f527788dc15211e9c02233ae947ed16ebdfca"
+mirror_sha256: "c0a36a3179e2e0675699581a9bace1230d69fc099245ff6d2feee4fc9a9fa243"
+etag: "sha256-a2708bf24edb6b482be482f0beb80bf8d9a0400e9d129fd347b9b7d3750e9a24"
 ---
 > 구현 상태: 구현됨
 
@@ -235,7 +235,7 @@ flowchart TD
 노드 핸들러는 상태 보관과 결과 옮기기만 한다. 다음 단계 · 다음 절차 · 도구 호출은 [SOP 턴 처리](../CLE-SOP/CLE-SOP-TURN.md)의 runner 가 정한다.
 
 - runner 는 NestJS 와 DB 없이 돌아야 SOP 골든셋을 CI 에서 기록 재생으로 돌릴 수 있다. 핸들러에 판단이 섞이면 재생 하네스가 엔진까지 띄워야 한다.
-- 대기 · 재개 · 채널 경로는 AI 에이전트 노드와 같다. 다른 것은 턴 하나를 처리하는 함수와 [고객 메시지를 이어받은 첫 턴](CLE-NODE-SOP-CARRY.md#첫-턴)이다. 이 첫 턴은 입력 대기 없이 재개 턴 경로로 들어간다.
+- 대기 · 재개 · 채널 경로는 AI 에이전트 노드와 같다. 다른 것은 턴 하나를 처리하는 함수다. [고객 메시지를 이어받은 첫 턴](CLE-NODE-SOP-CARRY.md#첫-턴)도 두 노드가 같은 재개 턴 경로로 돌린다.
 - 기각: 핸들러가 단계를 직접 도는 안. 노드 실행 맥락에 묶여 재생과 단위 테스트가 어렵다.
 
 ### 절차집 버전을 노드에 고정하지 않는다

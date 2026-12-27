@@ -2,19 +2,19 @@
 id: "CLE-AI-USAGE"
 title: "LLM 사용량 기록"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "848523b2ab4c60d197311d184001f71a64ded5099baa9d46393023d9766f3db1"
-read_as: "approved"
-task: null
+content_hash: "c4e6815a387bb89fdde43028a13663f53117bc4306c98a72ecae055e9ea26d72"
+read_as: "approved_fallback"
+task: "CLE-T-J6SZC1"
 source_paths: ["spec/1-data-model.md", "spec/data-flow/7-llm-usage.md"]
-mirror_sha256: "a408e7cb6ed9c4b5486c00d3ac973a399d4f489497ab5b239cf7da3969eb2fbb"
-etag: "sha256-a48f8fceb3398b6b0ecfbfb35ba55258036c8b22278e813fd84e0364fc8860b8"
+mirror_sha256: "b162818dc448b9b43f13b03f765b93968e26464ea7c33e8aa828143e3cd6a568"
+etag: "sha256-35ddd3202f55c315b920839d600ca6bf16c74bbf9fec99cdced3debff70e309d"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/7-llm-usage.md`, `spec/1-data-model.md` (§2.16 ModelConfig, §2.24 LlmUsageLog) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -114,7 +114,7 @@ sequenceDiagram
 
 ## LLM 사용량 엔티티
 
-Chat 계열 LLM 호출(`chat`/`chatStream`)이 끝나면 프로바이더 응답의 토큰 수를 append-only 로 한 행 쌓는다. 임베딩 호출은 프로바이더가 토큰 사용량을 돌려주지 않아 쌓지 않는다. 자매 로그인 통합 활동 로그(`IntegrationUsageLog`, [통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md))와 대칭이다.
+Chat 계열 LLM 호출(`chat`/`chatStream`)이 끝나면 프로바이더 응답의 토큰 수를 append-only 로 한 행 쌓는다. 임베딩 호출은 쌓지 않는다. 자매 로그인 통합 활동 로그(`IntegrationUsageLog`, [통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md))와 대칭이다.
 
 CASCADE 로 소유하는 부모는 워크스페이스(`workspace_id`)다. 나머지 FK(`workflow_id`, `execution_id`, `node_execution_id`, `llm_config_id`)는 모두 nullable 이고 `ON DELETE SET NULL` 이다.
 
@@ -122,7 +122,7 @@ CASCADE 로 소유하는 부모는 워크스페이스(`workspace_id`)다. 나머
 |------|------|------|
 | id | UUID | PK |
 | workspace_id | UUID | FK → Workspace (CASCADE). `config.workspaceId` 로 늘 채운다. 워크스페이스 단위 집계는 사용량 귀속이 빠져도 온전하다 |
-| workflow_id | UUID? | FK → Workflow (SET NULL). AI 노드 호출은 채운다(첫 턴·단일 턴은 `context.*`, 재개 턴은 `state.*`). 워크플로우 밖 호출과 아직 배선하지 않은 호출은 NULL |
+| workflow_id | UUID? | FK → Workflow (SET NULL). AI 노드 호출은 채운다([호출하는 쪽 목록](#호출하는-쪽-목록)). 워크플로우 밖 호출과 아직 배선하지 않은 호출은 NULL |
 | execution_id | UUID? | FK → Execution (SET NULL). `workflow_id` 와 같다 |
 | node_execution_id | UUID? | FK → NodeExecution (SET NULL). 현재 턴의 노드 실행(`NodeExecution`) 행 PK. `workflow_id` 와 같다 |
 | llm_config_id | UUID? | FK → 모델 설정(Chat 종류), `ON DELETE SET NULL`. 물리 테이블은 `model_config` 다(V014 가 `llm_config` 를 가리키게 만들었고 V088 이름 변경을 따라갔다). 호출에 쓴 설정이며 JSONB `config.llmConfigId` 에서 올 수도 있다 |
@@ -182,9 +182,9 @@ Chat 계열(사용량 적재):
 
 | 호출하는 쪽 | 호출 종류 | 사용량 귀속 필드 |
 | --- | --- | --- |
-| AI 에이전트 노드(`ai-turn-executor.ts`: 단일 턴 `executeSingleTurn`, 멀티턴 재개 `processMultiTurnMessage` 의 메인 chat 과 도구 호출 뒤 chat) | chat (도구 호출 포함) | `workflow_id`·`execution_id`·`node_execution_id` 를 채운다. 단일 턴과 첫 턴은 `context.*`, 재개 턴은 재구성 `state.*`(엔진 `buildRetryReentryState` 가 현재 턴의 노드 실행 행 PK 를 state 에 넣는다) |
+| AI 에이전트 노드(`ai-turn-executor.ts`: 단일 턴 `executeSingleTurn`, 멀티턴 재개 `processMultiTurnMessage` 의 메인 chat 과 도구 호출 뒤 chat) | chat (도구 호출 포함) | `workflow_id`·`execution_id`·`node_execution_id` 를 채운다. 단일 턴은 `context.*`, 멀티턴은 이어받은 첫 턴도 `state.*`(재개 턴은 엔진 `buildRetryReentryState` 가 현재 턴의 노드 실행 행 PK 를 state 에 넣는다) |
 | 텍스트 분류기 노드(`text-classifier.handler.ts`) / 정보 추출기 노드(`information-extractor.handler.ts` `traceChat`) | chat | 채운다. 텍스트 분류기는 단일 턴(`context.*`), 정보 추출기는 첫 턴(`context.*`)과 재개 턴(`state.*`) |
-| AI 에이전트 롤링 요약 압축(`nodes/ai/shared/agent-memory-injection.ts`) | chat | 채운다. 단일 턴과 첫 턴은 `context.*`, 재개 턴은 `state.*`. `AiMemoryManager.injectMemoryContext` 가 `buildSummaryBufferUpdate` 로 `llmContext` 를 넘긴다 |
+| AI 에이전트 롤링 요약 압축(`nodes/ai/shared/agent-memory-injection.ts`) | chat | 채운다. 단일 턴은 `context.*`, 멀티턴은 `state.*`. `AiMemoryManager.injectMemoryContext` 가 `buildSummaryBufferUpdate` 로 `llmContext` 를 넘긴다 |
 | SOP 에이전트 노드의 SOP LLM 어댑터 | chat. 연산마다 한 행이다. 분류 · 값 추출 · 판정은 판단용 설정(`llmConfigId`), 응답 작성은 응답 작성용 설정(`replyLlmConfigId`, 비면 판단용)으로 부른다. `timeoutMs` 와 `disableInnerRetry` 를 쓰고 어댑터의 재시도도 한 행씩 남는다([LLM 연산 「사용량 기록」](../CLE-SOP/CLE-SOP-TURN-LLM.md#사용량-기록)) | 채운다. 첫 턴과 재개 턴 모두 매 턴 받은 턴 맥락의 `workflowId` · `executionId` · `nodeExecutionId` 를 쓴다. 크래시 재구동으로 노드 실행 행이 바뀌면 그 뒤 호출은 새 행 ID 로 남는다([SOP 에이전트 노드 — 실행 「사용량 기록」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#사용량-기록)) |
 | `WorkflowAssistantStreamService`(`workflow-assistant-stream.service.ts`) | chatStream | `workflow_id` 만 채운다(`{ workflowId: session.workflowId }`). 사용량은 어시스턴트 메시지 행(`AssistantTurnPersistenceService.persistAssistantTurn` → `appendMessage.usage`)과 사용량 로그 양쪽에 쌓인다 |
 | `GraphExtractionService`(그래프 추출, `knowledge-base/graph/graph-extraction.service.ts`) | chat | 모두 NULL. `timeoutMs` 와 `disableInnerRetry` 를 쓴다(바깥 `retryWithBackoff` 가 재시도를 맡는다) |
@@ -200,11 +200,11 @@ Chat 계열(사용량 적재):
 | --- | --- | --- |
 | `EmbeddingService`(지식 저장소 청크 적재, `knowledge-base/embedding/embedding.service.ts`) | `document` | `resolveEmbedding(kb.embeddingModelConfigId)`. 1급 Embedding 설정이고, NULL 이면 워크스페이스 기본 Embedding 설정 |
 | 지식 저장소 차원 probe(`knowledge-base.service.ts` `probeEmbedding`) | `document` | 요청에서 지정한 설정 또는 워크스페이스 기본 설정 |
-| RAG 검색 query 임베딩(`knowledge-base/search/rag-search.service.ts`, 두 곳) | `query` | 그 지식 저장소(그룹)가 청크 임베딩에 쓴 설정. 차원 불일치를 막는다 |
+| RAG 검색 query 임베딩(`knowledge-base/search/rag-search.service.ts`, 두 곳) | `query` | 그 지식 저장소(그룹)가 청크 임베딩에 쓴 설정. 차원 불일치를 막는다. SOP 의 지식 저장소 검색도 같은 경로다 |
 | 에이전트 메모리 저장·회수(`agent-memory/agent-memory.service.ts`) | 저장 `document` / 회수 `query` | 정의가 갈린다. [에이전트 메모리 §미결 사항](CLE-AI-MEMORY.md#미결-사항) 참조 |
 | 절차집 승인의 개념 · 진입 절차 · 안내 문서 임베딩 | `document` | 워크스페이스 기본 Embedding 설정. 벡터를 그 설정 ID · 모델과 함께 승인 버전에 저장한다([절차집 「임베딩 저장」](../CLE-SOP/CLE-SOP-BOOK.md#임베딩-저장)) |
 | SOP 턴 처리의 고객 메시지 임베딩 | `query` | 승인 버전에 기록한 Embedding 설정. 개념이나 진입 절차 후보가 `SOP_CANDIDATE_CLASSIFY_LIMIT` 를 넘을 때만 부른다([후보 절차 검색](../CLE-SOP/CLE-SOP-TURN-CASE-SELECT.md#후보-절차-검색-2단계)) |
-| SOP 도구 실행기의 안내 문서 검색어 임베딩 | `query` | 승인 버전에 기록한 Embedding 설정. 검색어 앞 1,000자만 쓰고 벡터는 저장하지 않는다([안내 문서 임베딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#안내-문서-임베딩)) |
+| SOP 도구 실행기의 안내 문서 검색어 임베딩. 절차집 안에서 찾을 때만 | `query` | 승인 버전에 기록한 Embedding 설정. 검색어 앞 1,000자만 쓰고 벡터는 저장하지 않는다([안내 문서 임베딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE.md#안내-문서-임베딩)) |
 | 보강함의 항목 임베딩과 다시 분류의 메시지 임베딩 | `query` | 최신 승인 버전에 기록한 Embedding 설정([보강함 「임베딩」](../CLE-SOP/CLE-SOP-INBOX.md#임베딩)) |
 | [시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md#모델과-임베딩)의 초안 임베딩 · 메시지 | `document` / `query` | 초안은 워크스페이스 기본 설정, 승인 버전은 기록한 설정 |
 
@@ -274,7 +274,7 @@ Chat·Embedding·Rerank 는 모두 "프로바이더 자격 증명 + 모델" 이�
 
 ### 임베딩 사용량을 기록하지 않는 이유
 
-사용량 적재는 Chat 계열에만 배선했다. 프로바이더 임베딩 API 는 응답에 토큰 사용량을 싣지 않고 `client.embed` 도 `number[][]` 만 돌려준다. 그래서 임베딩 비용 추적은 지금 범위 밖이다. 이것은 의도한 누락이 아니라 잴 수 없어서 생긴 현행 한계다. 사용량을 함께 돌려주는 `EmbedResponse` 는 미구현이다([LLM 클라이언트](CLE-AI-LLM.md)).
+사용량 적재는 Chat 계열에만 배선했다. `client.embed` 는 `number[][]` 만 돌려주어 응답의 토큰 사용량을 받을 배선이 없다. 그래서 임베딩 비용 추적은 지금 범위 밖이다. 이것은 의도한 누락이 아니라 배선이 없어서 생긴 현행 한계다. 사용량을 함께 돌려주는 `EmbedResponse` 는 미구현이다([LLM 클라이언트](CLE-AI-LLM.md)).
 
 ### SOP 에이전트 호출을 기존 적재 규칙에 그대로 올렸다
 

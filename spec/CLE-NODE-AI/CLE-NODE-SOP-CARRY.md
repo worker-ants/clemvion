@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-CARRY"
 title: "SOP 에이전트 노드 — 고객 메시지 넘기기와 이어받기"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "1bc4d018c9440265257bf7197c80b5aa4ed819de3717f715a8c765f8d0a062ee"
+content_hash: "83218eb5cef35173bc6e333f4b01c050f281ba5a37c3e6f77a3a8bc55d818b0d"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "4c4c9e5560d40df6d94542f475d2be574e134c800a064df647545bbd831b3799"
-etag: "sha256-6bb32b8aee12c6522b8b61c49098094db998a2aa631a24d1b140d1819e695b28"
+mirror_sha256: "dcb786dc382f3c82f8ebea8801aa6c279285b21b1be33a523538c36830523799"
+etag: "sha256-1c1b8f0038c1678e89d671b120092f2a513f10141578ffae54aae2879da83e99"
 ---
 ## 개요
 
@@ -104,7 +104,7 @@ flowchart TD
 
 1. 엔진이 대화 스레드 · 사용자 변수 · 서브 워크플로우 호출 체인을 저장한다. [입력 대기에 들어갈 때 커밋하는 값](../CLE-EXEC/CLE-EXEC-CONTEXT-STORAGE.md#저장-전략)과 같다. 대화 스레드를 저장하지 않으면 서버가 죽었을 때 앞 노드가 남긴 고객 메시지가 사라진다. 호출 체인을 저장하지 않으면 서브 워크플로우 안의 노드를 크래시 재구동이 찾지 못한다.
 2. 턴 경계 취소 확인을 거쳐 재개 스냅샷을 남긴다.
-3. [턴 처리](CLE-NODE-SOP-EXEC.md#턴-처리)를 한 번 부른다. 입력은 `{ kind: 'message', text }` 다.
+3. 노드의 턴 처리를 이어받은 메시지로 한 번 부른다. SOP 에이전트는 [턴 처리](CLE-NODE-SOP-EXEC.md#턴-처리)에 `{ kind: 'message', text }` 를 넘긴다. AI 에이전트는 [멀티턴](CLE-NODE-AGENT-EXEC.md#멀티턴) 2단계를 돈다.
 4. 턴 결과를 보통 턴과 같이 저장하고 대기나 포트로 옮긴다.
 
 추적 · 체크포인트 · 토큰 · `turnCount` · 턴 에러 · 시간 한도는 보통 턴과 같다. 다른 것은 아래뿐이다.

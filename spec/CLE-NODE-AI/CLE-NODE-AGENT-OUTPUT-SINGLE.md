@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-SINGLE"
 title: "AI 에이전트 노드 출력 — 단일 턴"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "5405e98f948e8d7480048d35c6cb0d08deb252f4450c3ad7462fc04a2f13a70e"
+content_hash: "5c2496d336ebc4e0ede32f793c94634bb98527d84918e0e8df25e4b59daa6bf2"
 read_as: "approved_fallback"
-task: "CLE-T-ZEB8Y6"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "1ec5fb2c30b0a7b58d95f428170836495c013680087305506fdc25e32a1b0843"
-etag: "sha256-05c143e8f92e3926775524f00a7248c0bfbf46db80ff2b5c112320a890fb7f69"
+mirror_sha256: "2d60855c930ec525301f7f130739b5661465d34239f47d8de2d7ae2603298709"
+etag: "sha256-54888c622ef3f5a662c0c5426454a610880f91832baef81d2c7dbdd2d44b1bf7"
 ---
 ## 개요
 
@@ -163,7 +163,7 @@ etag: "sha256-05c143e8f92e3926775524f00a7248c0bfbf46db80ff2b5c112320a890fb7f69"
 | `output.result.response` | string | 핸들러 반환 | 조건 도구 호출 직전 마지막 assistant 메시지 |
 | `output.result.endReason` | `"condition"` | 핸들러 반환 | 조건 매칭으로 끝났음 |
 | `output.result.turnCount` | number | 핸들러 반환 | 단일 턴은 `1`. 멀티턴 조건 매칭은 누적 턴 수 |
-| `output.result.messages` | ChatMessage[] | 핸들러 반환 | system 을 뺀 user·assistant·tool 메시지 누적. 앞 노드에서 주입한 메시지에는 `source: 'injected'` 가 남는다([AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#46-messagessource-표시) §4.6). 지우면 화면을 복원할 때 앞 노드의 메시지가 중복된다 |
+| `output.result.messages` | ChatMessage[] | 핸들러 반환 | 메시지 누적(system·user·assistant·tool). 예시에서는 시스템 메시지를 생략했다. 시스템 메시지는 WS 이벤트에서만 뺀다. 앞 노드에서 주입한 메시지에는 `source: 'injected'` 가 남는다([AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#46-messagessource-표시) §4.6). 지우면 화면을 복원할 때 앞 노드의 메시지가 중복된다 |
 | `output.result.condition.id` | string | 핸들러 반환 | 매칭된 조건 ID(= `port`) |
 | `output.result.condition.label` | string | 핸들러 반환 | 매칭된 조건 라벨 |
 | `output.result.condition.reason` | string | 핸들러 반환(`extractConditionReason`) | LLM 이 조건 도구 `reason` 인자로 보낸 이유. 500자로 자른다 |

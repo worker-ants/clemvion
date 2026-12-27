@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-KB"
 title: "SOP 에이전트 노드 — 지식 저장소"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "3b47bcfd2bf6529ce9b0b604172c585ea53dc2a7f469f08ee350124e4c81d8b0"
+content_hash: "3680701f2cf1123c7ba902f530108912d3f61469559844d9380f140c807d9fc2"
 read_as: "approved_fallback"
-task: "CLE-T-DJKTQ3"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "0bdd3a0a8a5b0eea757f5a1f207675fe2301349208a84a37a4cf656f7ed063d3"
-etag: "sha256-4a25a8499a9b25d7b42d49ca6fee20e45a1a331c7bfc201157fd8b303f55f472"
+mirror_sha256: "82c72e0a7141f803f57d78340a3bc9d7d781259e0766761da6e48ee8aafe4ec6"
+etag: "sha256-f0b21c33e0389c3d6f42f5397501e8cc18f974a2d1d9e5a82e8e3a638d1141f8"
 ---
 ## 개요
 
@@ -51,6 +51,7 @@ etag: "sha256-4a25a8499a9b25d7b42d49ca6fee20e45a1a331c7bfc201157fd8b303f55f472"
 - 저장소는 최신 승인 버전에 이 계약이 있는 노드가 고른 ID 만 모아 한 번에 읽는다. UUID 모양이 아닌 값은 조회하지 않고 없는 것으로 본다.
 - 다른 워크스페이스의 저장소와 지워진 저장소는 같은 경고다. 둘을 가르는 값을 싣지 않는다.
 - 저장소를 다시 임베딩하는 중에는 경고를 내지 않는다. 임베딩이 끝나면 저절로 풀리는 상태이고 저장소 화면에 이미 보인다.
+- 다시 임베딩해야 하는 저장소에도 경고를 내지 않는다. 이 상태는 저장소를 다시 임베딩해야 풀린다. 노드에서는 실행할 때 검색 실패(`SOP_TOOL_SEARCH_NOT_CONFIGURED`)로만 드러난다.
 - 경고 원문(영문)은 「Choose a knowledge base for this node to search. If none is chosen or the chosen one was deleted, the agent replies without search results.」다. 한국어 문구는 「이 노드가 찾아볼 지식 저장소를 골라 주세요. 고르지 않았거나 지워졌으면 검색 결과 없이 답해요.」다.
 
 ## 설정 화면
@@ -71,7 +72,7 @@ etag: "sha256-4a25a8499a9b25d7b42d49ca6fee20e45a1a331c7bfc201157fd8b303f55f472"
 ## 구현 위치
 
 - `codebase/backend/src/nodes/ai/sop-agent/sop-agent.schema.ts` 설정 필드와 모양 검증
-- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-state.ts` · `codebase/backend/src/modules/sop/node/sop-node-runtime.ts` 두 값을 턴 맥락으로 옮기기
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-state.ts` · `codebase/backend/src/nodes/ai/sop-agent/sop-agent.handler.ts` 두 값을 턴 맥락으로 옮기기
 - `codebase/backend/src/nodes/ai/sop-agent/sop-agent-graph-warnings.ts` 그래프 경고 판정
 - `codebase/backend/src/modules/workflows/sop-agent-graph-warning-facts.ts` 저장소가 있는지 읽기
 - `codebase/frontend/src/components/editor/settings-panel/node-configs/sop-agent-config.tsx` 설정 화면

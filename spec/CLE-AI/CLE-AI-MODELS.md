@@ -2,19 +2,19 @@
 id: "CLE-AI-MODELS"
 title: "모델 설정"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-MODELS-001", "REQ-MODELS-002", "REQ-MODELS-003", "REQ-MODELS-004", "REQ-MODELS-005", "REQ-MODELS-006", "REQ-MODELS-007", "REQ-MODELS-008", "REQ-MODELS-009", "REQ-MODELS-010", "REQ-MODELS-011", "REQ-MODELS-012", "REQ-MODELS-013", "REQ-MODELS-014", "REQ-MODELS-015", "REQ-MODELS-016", "REQ-MODELS-017", "REQ-MODELS-018", "REQ-MODELS-019", "REQ-MODELS-020", "REQ-MODELS-021", "REQ-MODELS-022", "REQ-MODELS-023", "REQ-MODELS-024", "REQ-MODELS-025", "REQ-MODELS-026", "REQ-MODELS-027", "REQ-MODELS-028", "REQ-MODELS-029", "REQ-MODELS-030", "REQ-MODELS-031", "REQ-MODELS-032", "REQ-MODELS-033", "REQ-MODELS-034", "REQ-MODELS-035", "REQ-MODELS-036", "REQ-MODELS-037", "REQ-MODELS-038", "REQ-MODELS-039"]
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "9f1894de8150144558f07fe5105c7277968eda69ddb8a7c10b410558391010b6"
-read_as: "approved"
-task: null
+content_hash: "28d74118abb2b2b772438cfb8e2156353a921cc99137b5e403a2b9d61b7f15d7"
+read_as: "approved_fallback"
+task: "CLE-T-J6SZC1"
 source_paths: ["spec/2-navigation/6-config.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md"]
-mirror_sha256: "f58f618b597dcce6d42228e02ed9335b75660fe17db7673c3709f8e1c93830a0"
-etag: "sha256-a36d908114aea2fffa20f154086bf673b120862d378789ef9eddf80d3d6e411f"
+mirror_sha256: "397066dfda52d55dd804b6e78f1d0c2a8dbe4300560d98e33b49b3046d39d4bb"
+etag: "sha256-456d40ce9f61cbefbcaff536480cfd232a7e95efc4bdc02c938503481fc9685b"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/6-config.md` (Part B, §3 API 의 모델 설정 표), `spec/2-navigation/_product-overview.md` (§3.7), `spec/4-nodes/3-ai/_product-overview.md` (§3.1, §4 API 키 암호화, §5 비기능 요구) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -154,7 +154,7 @@ Embedding 연결 테스트가 차원을 감지하면 그 값을 `PATCH /api/mode
 
 ### SOP 절차집이 쓰는 설정
 
-SOP 절차집을 승인하면 그때의 기본 임베딩 설정으로 벡터를 계산하고 설정 ID 와 모델 ID 를 승인 버전에 함께 저장한다([임베딩 저장](../CLE-SOP/CLE-SOP-BOOK-DATA.md#임베딩-저장)). 대화 중에는 그 설정으로 고객 메시지와 안내 문서 검색어를 임베딩해 저장된 벡터와 견준다. 승인 버전은 설정을 FK 없이 가리킨다. 설정을 지우거나 바꿔도 DB 는 막지 않고 승인 버전에는 예전 ID 가 남는다.
+SOP 절차집을 승인하면 그때의 기본 임베딩 설정으로 벡터를 계산하고 설정 ID 와 모델 ID 를 승인 버전에 함께 저장한다([임베딩 저장](../CLE-SOP/CLE-SOP-BOOK-DATA.md#임베딩-저장)). 대화 중에는 그 설정으로 고객 메시지와 절차집 안의 안내 문서 검색어를 임베딩해 저장된 벡터와 견준다. 승인 버전은 설정을 FK 없이 가리킨다. 설정을 지우거나 바꿔도 DB 는 막지 않고 예전 ID 가 남는다.
 
 | 바꾼 것 | 승인 버전에 생기는 일 | 복구 방법 |
 | --- | --- | --- |

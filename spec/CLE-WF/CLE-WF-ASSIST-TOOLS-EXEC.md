@@ -2,19 +2,19 @@
 id: "CLE-WF-ASSIST-TOOLS-EXEC"
 title: "AI 어시스턴트 도구 — 실행 조회"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-ASSIST-TOOLS"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-ASSIST-TOOLS"]
 area: "CLE-WF"
-content_hash: "73fe5c8f9aa5b7eb7f42ca18445e768512a334be67543d717dbaa57ae6580d82"
+content_hash: "c3142b1174f70ed9baccc5b3573b4d06989b8704d62d9501ac8465aaed6044b8"
 read_as: "approved_fallback"
-task: "CLE-T-2Q4KRF"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "dd999e308e2ab05722e0f28bce82b803279c2fd5bb6db09c157031ddf0f514ca"
-etag: "sha256-1021cde7c94b73b020394e3eddfbd7d63adf67d27710a13406e61987247dc3f6"
+mirror_sha256: "c7238e4d623e03259faf64566c3509fc706acf564927587297b9d8d424cdb850"
+etag: "sha256-2d4373734cb337073c6c49cab067f4555a2cb86a3ad489f50207f826505cd3f9"
 ---
 ## 개요
 
@@ -27,7 +27,7 @@ etag: "sha256-1021cde7c94b73b020394e3eddfbd7d63adf67d27710a13406e61987247dc3f6"
 실행 조회는 세션의 `workflow_id` 에 묶인다. `get_workflow_executions` 는 `workflowId` 인자를 받지 않고 세션 워크플로우의 실행만 돌려준다. `get_execution_details` 는 실행 ID 를 받지만 그 실행이 다음 둘 중 하나여야 한다.
 
 - 현재 워크플로우의 실행
-- 그 실행 트리의 직계 자식 실행(부모 실행의 워크플로우 호출 노드가 부른 서브 워크플로우의 자식 `Execution`)
+- 그 실행 트리의 직계 자식 실행(워크플로우 호출 노드의 비동기 호출이나 SOP 에이전트의 [워크플로우 바인딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE-WF.md)이 만든 자식 `Execution`)
 
 판정 순서는 이렇다.
 
@@ -41,7 +41,7 @@ etag: "sha256-1021cde7c94b73b020394e3eddfbd7d63adf67d27710a13406e61987247dc3f6"
 
 ## 자식 실행 확장
 
-통과한 실행의 직계 자식(`parentExecutionId` 가 그 실행인 실행)을 모두 조회해 `subExecutions` 에 담는다. 손자 이상(2단계)은 채우지 않는다. 자식 가운데 하나라도 그 아래 서브 워크플로우 실행이 있으면 `subExecutionsTruncatedDepth` 를 싣는다. 더 깊은 실행은 자식 실행 ID 로 따로 조회한다.
+통과한 실행의 직계 자식(`parentExecutionId` 가 그 실행인 실행)을 모두 조회해 `subExecutions` 에 담는다. 손자 이상(2단계)은 채우지 않는다. 자식 가운데 하나라도 그 아래 자식 실행이 있으면 `subExecutionsTruncatedDepth` 를 싣는다. 더 깊은 실행은 자식 실행 ID 로 따로 조회한다.
 
 ## `get_execution_details` 응답 구조
 

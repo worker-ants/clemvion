@@ -2,19 +2,19 @@
 id: "CLE-KB-SEARCH-RANK"
 title: "RAG 검색 — 유사도 검색 · 리랭킹 · 점수 컷"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-SEARCH"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-SEARCH"]
 area: "CLE-KB"
-content_hash: "83903c9b802972344341849b8e72cd94c81ee5ed6dad4615baa9e9f509654bef"
+content_hash: "cf0c607df616d43439e5b947bce5ef7e3cdf67e6bff8a0b116e7dda3aad9096e"
 read_as: "approved_fallback"
-task: "CLE-T-676BSB"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "f3c3d29eff30289b8ba09f8005d998c8a4ba95a2aa1386d5e6be61c97fd6e588"
-etag: "sha256-ffa87da2f9544727d8df246490e6322cbaf5b22959fc99744e46b1de5bf53b5c"
+mirror_sha256: "61a92f17c1b6d601e61730d3591a94322e8b0e3f60c1239bfe1cad6dbd763949"
+etag: "sha256-110bc46a9f56f3b1474f78a2b4e666ed2d9cbfc7d4215ca8b84c3f0106484d29"
 ---
 ## 개요
 
@@ -141,7 +141,7 @@ flowchart TD
 
 ### 실패 처리
 
-리랭킹 경로는 어떤 실패에도 예외를 던지지 않는다. 설정 해석 실패, 엔드포인트 실패, 유효 결과 없음이면 원래 코사인 점수 순으로 강등한 뒤 같은 동적 점수 컷을 적용한다. 진단 `rerank.error` 에 코드를 남긴다. 그레이딩만 실패하면 cross-encoder 결과를 유지한다. 코드별 처리는 [에러 처리](CLE-KB-SEARCH-TOOL.md#에러-처리) 표에 있다. 강등한 결과에는 점수 임계를 적용하지 않는다. SOP 도구 실행기는 강등한 결과를 노드의 점수 하한으로 다시 거른다([점수 하한](../CLE-SOP/CLE-SOP-TOOL-SERVICE-KB.md#점수-하한)).
+리랭킹 경로는 어떤 실패에도 예외를 던지지 않는다. 호출자가 넘긴 중단 신호가 끊겼을 때만 강등하지 않고 중단 이유를 던진다. 신호는 SOP 도구 실행기만 넘긴다([시한과 취소](../CLE-SOP/CLE-SOP-TOOL-SERVICE-KB.md#시한과-취소)). 설정 해석 실패, 엔드포인트 실패, 유효 결과 없음이면 원래 코사인 점수 순으로 강등한 뒤 같은 동적 점수 컷을 적용한다. 진단 `rerank.error` 에 코드를 남긴다. 그레이딩만 실패하면 cross-encoder 결과를 유지한다. 코드별 처리는 [에러 처리](CLE-KB-SEARCH-TOOL.md#에러-처리) 표에 있다. 강등한 결과에는 점수 임계를 적용하지 않는다. SOP 도구 실행기는 강등한 결과를 노드의 점수 하한으로 다시 거른다([점수 하한](../CLE-SOP/CLE-SOP-TOOL-SERVICE-KB.md#점수-하한)).
 
 ## 동적 점수 컷
 

@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-EXEC"
 title: "AI 에이전트 노드 — 실행 로직"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "e98f9aa53fda744937e76cd8205ec316660d257137c67fdfbc52116758b91006"
+content_hash: "a7965ca5e81dc07159ef4844e7463f3f56aa65f89b2a5cbec87f7b9576cffe83"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "210629db6f85f9c1ee42f00d7f522fde371344eba79b309ebd00d8f372768bf5"
-etag: "sha256-a1ab2f3f1d05954b653be60da6ad80272e09d1c529385bc3bbce48b77619a94a"
+mirror_sha256: "4b535bad5f36230e42e770b6fa7d67ff57e19d1044292165c59a8c3511c17c33"
+etag: "sha256-427cab3a567aaf53ca26b49c70d8c42054bccbcc53a1eb606f40f820eed4f154"
 ---
 ## 개요
 
@@ -76,7 +76,7 @@ stateDiagram-v2
     에러종료 --> [*]
 ```
 
-1. **첫 턴**: 시스템 프롬프트와 도구를 준비하고 접두를 맨 앞에 붙인다(후속 턴에도 유지, `$now` 고정이라 값이 같다). 첫 LLM 호출은 미루고 바로 `waiting_for_input` 으로 들어간다. `output` 에는 빈 `messages` 와 `_resumeState` 를 싣는다. 클라이언트 채팅 화면이 입력 칸을 켠다. `carryOverMessage` 를 켰고 앞 노드가 넘긴 고객 메시지가 있으면 입력 대기에 들어가지 않고 그 메시지로 2단계의 b 부터 돌린다. 이때 `execution.user_message` 와 `ai_user` 턴은 남기지 않는다([고객 메시지 이어받기](CLE-NODE-AGENT-CARRY.md)).
+1. **첫 턴**: 시스템 프롬프트와 도구를 준비하고 접두를 맨 앞에 붙인다(후속 턴에도 유지, `$now` 고정이라 값이 같다). 첫 LLM 호출은 미루고 바로 `waiting_for_input` 으로 들어간다. `output.result.messages` 에는 시스템 메시지와 앞 노드에서 주입한 대화를 싣는다. `_resumeState` 는 `output` 밖 최상위에 싣는다. 클라이언트 채팅 화면이 입력 칸을 켠다. `carryOverMessage` 를 켰고 앞 노드가 넘긴 고객 메시지가 있으면 입력 대기에 들어가지 않고 그 메시지로 2단계의 b 부터 돌린다. 이때 `execution.user_message` 와 `ai_user` 턴은 남기지 않는다([고객 메시지 이어받기](CLE-NODE-AGENT-CARRY.md)).
 2. **사용자 메시지를 받으면**
     - a. 클라이언트가 `execution.submit_message`(채팅)나 `execution.submit_form`(`render_form` 응답)을 보낸다. `submit_form` 은 `pendingFormToolCall` 이 있을 때만 유효하고 맞는 `toolCallId` 가 없으면 거부한다(c.fallback 과의 관계는 [미결 사항](CLE-NODE-AGENT.md#미결-사항)).
     - b. 엔진이 `status: 'resumed'` 스냅샷을 한 번 낸다. 채팅은 `output.interaction.{type:'message_received', data:{content, role:'user'}, receivedAt}`, 폼은 `{type:'form_submitted', data:{<field>:value}, receivedAt}` 이다. 엔진이 LLM 을 부르기 전에 이 스냅샷을 노드 출력 캐시에 싣는다. 노드 실행 행의 `outputData` 에도 저장한다(형식은 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 의 재개 절). 채팅이면 엔진은 같은 시점에 WS `execution.user_message` 를 보내 사용자 발화를 AI 응답보다 먼저 보여 준다(구현됨).
@@ -84,7 +84,7 @@ stateDiagram-v2
     - c.bypass. **폼 우회**: `pendingFormToolCall` 이 있는데 `submit_message` 가 오면 폼 호출 tool_result 를 `{type:'cancelled', reason:'user_sent_message_instead'}` 로 채워 짝 요건을 맞추고, `pendingFormToolCall` 을 지우고, 텍스트를 일반 `ai_user` 턴으로 넣어 다음 LLM 을 부른다. LLM 은 취소를 알고 다음 행동을 스스로 정한다. 메시지 입력 칸은 늘 켜져 있어 폼 대신 텍스트를 보낼 수 있다.
     - c.fallback. **대기 중인 폼 호출이 없을 때(불변식 예외)**: 폼 제출 경로로 들어왔는데 `pendingFormToolCall` 이 없으면(직접 보낸 `submit_form`, 경합으로 늦게 온 제출 등) 버리지 않는다. 폼 JSON 을 일반 `ai_user` 메시지로 넣어 LLM 이 자연어로 답하게 하고 `logger.warn('[processMultiTurnMessage] form submission without pendingFormToolCall — fallback to plain user message', { executionId, nodeId, formData })` 를 남긴다. "`ai_form_render` 진입과 `pendingFormToolCall` 존재는 1:1" 불변식의 예외 경로다.
     - d. 지식 저장소가 있으면 LLM 이 부를 때 다시 검색한다.
-    - d.5. **매 턴 맥락 재주입**: `manual` 은 `contextScope ≠ 'none'` 이면 messages 를 `[system, ...injectedThread, ...selfHistory]` 로 다시 만든다(`injectedThread` 는 자기 턴과 [이어받은 메시지](CLE-NODE-AGENT-CARRY.md#대화-맥락) 제외). `summary_buffer` 는 단일 턴 4단계의 롤링 요약만 적용하고 회수·추출은 하지 않는다. `persistent` 는 회수(3단계)와 요약(4단계)을 매 턴 적용하고 턴 경계에서 추출(8단계)도 한다.
+    - d.5. **맥락 적용**: `manual` 은 턴마다 다시 주입하지 않는다. `contextScope ≠ 'none'` 이면 첫 진입에서 messages 를 `[system, ...injectedThread]` 로 한 번 만들고 이후 턴은 그 뒤에 이어 쌓는다(`injectedThread` 는 자기 턴과 [이어받은 메시지](CLE-NODE-AGENT-CARRY.md#대화-맥락) 제외). `summary_buffer` 는 단일 턴 4단계의 롤링 요약만 매 턴 적용하고 회수·추출은 하지 않는다. `persistent` 는 회수(3단계)와 요약(4단계)을 매 턴 적용하고 턴 경계에서 추출(8단계)도 한다.
     - d.6. **누적 messages 물리 압축**(`summary_buffer`·`persistent`): 요약이 오래된 턴을 새로 덮으면(`summarizedUpToSeq` 전진) 다음 턴 `messages` 에서 그 교환을 지운다. `user` 메시지 경계에서만 잘라 tool_use ↔ tool_result 짝을 지킨다. 남는 것은 `system`(요약 포함)과 휘발성 꼬리다. 지운 수는 `meta.memory.compactedMessages` 다. `manual` 은 누적 messages 를 바꾸지 않는다.
     - e. LLM 을 부르고 도구·조건을 단일 턴 9단계와 같이 처리한다.
     - f. 조건을 채우면 그 포트로 보내고 끝낸다. 채우지 못하면 AI 응답을 WebSocket 으로 보낸다.
@@ -95,6 +95,13 @@ stateDiagram-v2
 **활성 폼의 화면**: `render_form` 이 활성인 동안 폼 입력 화면은 별도 표면이 아니라 assistant 턴 `presentations[*]` 의 `type: 'form'` 자리에 인라인으로 그린다. `toolCallId` 로 활성 폼과 제출된 폼을 가르는 규칙은 [Presentation 노드 공통 §입력 대기 여부](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#입력-대기-여부), 화면은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 가 정한다.
 
 ## Rationale
+
+### `manual` 대화 맥락은 첫 진입에 한 번만 넣는다
+
+결정일: 2026-12-27
+
+- 이 문서는 턴마다 다시 주입한다고 적고 있었다. 구현은 첫 진입에 한 번만 넣으므로 문서를 구현에 맞췄다. 동작은 바꾸지 않았다.
+- 주입한 항목은 재개 상태의 `messages` 에 남아 이후 턴에도 쓰인다. 첫 진입 뒤에 다른 노드가 대화 스레드에 더한 항목은 들어가지 않는다.
 
 ### 활성 폼을 타임라인 안에 인라인으로 그리는 이유
 

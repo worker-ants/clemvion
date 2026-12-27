@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-WIDGET-STATE"
 title: "웹채팅 위젯 — 대화 상태"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WEBCHAT-WIDGET"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-WIDGET"]
 area: "CLE-WEBCHAT"
-content_hash: "a360dde92ab4ab0664d0e87b5545657c0acc624b319ac33ca2edf1afd208ed73"
+content_hash: "0186cc9369f0d102a48364df8138570fa00de7054d95db018dcaadd8c5cc2fdf"
 read_as: "approved_fallback"
-task: "CLE-T-7ZZ7KD"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "3e2cb6895b288737ed4ce9cd887539784c8bbf13dac05f5faecd99776cba1b58"
-etag: "sha256-cc98c8a92756e4f532037463ab0356940fde0e59dd0f8dfc33b032de8d32bc87"
+mirror_sha256: "03ad57f09365366683a243b496a475e6f60a759cb38921ba24d60642bbe8f041"
+etag: "sha256-ac9c734def8cb043c411f5b4fd398f8b2d65e040d8276bc7a51be5d4c4b8b97b"
 ---
 ## 개요
 
@@ -94,7 +94,7 @@ stateDiagram-v2
 - **순서를 알 수 없으면** 표시물을 그리지 않는다. 스레드 메시지 가운데 시각이 없는 것이 하나라도 있을 때다.
 - **AI 응답이 다시 오면** 붙이지 않는다. 같은 이벤트이거나, 스레드의 마지막 항목보다 앞선 시각이거나, 스레드의 마지막 메시지가 같은 노드의 같은 글이면 이미 그린 답이다.
 - **지난 입력 대기가 다시 오면** 무시한다. 함께 온 스레드의 마지막 순번이 이미 받은 것보다 작고 시각도 앞설 때만 지난 것으로 본다. 지난 입력 접수 이벤트도 시각이 앞서면 지금 입력 대기를 그대로 둔다.
-- **앞 노드가 넘긴 고객 메시지는** 한 번만 그린다. 단일 턴 AI 에이전트의 프롬프트에 고객 메시지를 넣으면 그 프롬프트가 고객 발화로 스레드에 한 번 더 쌓인다. SOP 에이전트의 [이어받은 첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)은 다시 쌓지 않는다. 바로 앞이 다른 노드가 받은 고객 메시지이고 글이 그 메시지(여럿이면 줄바꿈으로 이은 글)와 같으면 넘긴 것으로 본다. 그 사이에 AI 응답이 있으면 고객이 다시 쓴 것으로 보고 그린다.
+- **앞 노드가 넘긴 고객 메시지는** 한 번만 그린다. 단일 턴 AI 에이전트의 프롬프트에 고객 메시지를 넣으면 그 프롬프트가 고객 발화로 스레드에 한 번 더 쌓인다. [이어받은 첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)은 다시 쌓지 않는다. 바로 앞이 다른 노드가 받은 고객 메시지이고 글이 그 메시지(여럿이면 줄바꿈으로 이은 글)와 같으면 넘긴 것으로 본다. 그 사이에 AI 응답이 있으면 고객이 다시 쓴 것으로 보고 그린다.
 
 알려진 한계는 넷이다.
 
@@ -227,3 +227,4 @@ Form 검증 실패 문구(`details[].message`)는 서버 원문을 보이지 않
 원인마다 다른 것은 호스트가 할 일이다. 임베드 불허는 allowlist 를 고친 뒤 `wc:boot` 를 다시 보내면 위젯이 다시 판정한다. 운영 콘솔 미리보기가 이 경로를 쓴다. 고객 식별 차단은 같은 iframe 에서는 풀리지 않고 호스트가 `shutdown` 뒤 새로 `boot` 해야 풀린다([웹채팅 고객 식별 「부팅과 차단」](CLE-WEBCHAT-IDENTITY.md#부팅과-차단)). 막힌 iframe 에는 거부된 서명이나 로그아웃 전 회원의 서명이 남아 있을 수 있다. 그 설정으로 다시 시작하지 않으려고 이렇게 정했다.
 
 기각한 대안은 고객 식별 전용 상태를 따로 두는 것이다. 호스트가 할 일은 상태 이름이 아니라 차단 사유에 따라 달라진다. 그래서 상태를 늘려도 화면은 같고 리듀서 · 렌더 분기만 늘어난다.
+
