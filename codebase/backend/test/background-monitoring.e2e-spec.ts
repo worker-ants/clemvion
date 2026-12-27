@@ -495,8 +495,12 @@ describe('Background body monitoring (e2e)', () => {
     const failedRowId = run.nodeExecutions.data[0].id;
 
     // 끊긴 행만 있으면 본문이 다시 돌지 않은 것이므로 실패다.
+    // 시작 시각은 DB 시계, 끝난 시각은 서버 시계다. 서버 시계가 앞서면 끊긴 행이 다음 행의 시작보다 늦게 끝난 것으로 남는다.
     await db.query(
-      `UPDATE node_execution SET error = '{"code":"SERVER_INTERRUPTED","message":"x"}' WHERE id = $1`,
+      `UPDATE node_execution
+          SET error = '{"code":"SERVER_INTERRUPTED","message":"x"}',
+              finished_at = started_at + interval '1 minute'
+        WHERE id = $1`,
       [failedRowId],
     );
     expect((await getRun()).status).toBe('failed');
@@ -505,7 +509,7 @@ describe('Background body monitoring (e2e)', () => {
       `INSERT INTO node_execution
          (execution_id, node_id, parent_node_execution_id, status, started_at, finished_at)
        SELECT execution_id, node_id, parent_node_execution_id, 'completed',
-              finished_at + interval '1 second', finished_at + interval '2 seconds'
+              started_at + interval '1 second', started_at + interval '2 seconds'
          FROM node_execution WHERE id = $1`,
       [failedRowId],
     );
