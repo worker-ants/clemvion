@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-AITURN"
 title: "WebSocket 이벤트와 명령 — AI 대화 턴 이벤트"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "cad80596c700878a2d64a43a47bec5698eaba4738cbfa39510f8f416b0ecb053"
+content_hash: "a195d70244ff37c864fc8d2b89e0617d6d54a69f60e6dfbc0e2f94fa39c9057e"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "ade6949e52e87f03aecc40d1e43b4d13f897af1cec4c6e1576e61dd24df2bcfd"
-etag: "sha256-272778e90d98c5c83f77877e0b76466f278e4371f7abcfbc282d9a6c997492c9"
+mirror_sha256: "db44b5b893a47b4d7ec78d421f92441b181bb781b6c545682f55e2d2a2b57253"
+etag: "sha256-46a9f7fe7eb28d3a3b0f204673f769be34dbb8a5328298e8213d104dab166fe7"
 ---
 > 구현 상태: 구현됨 · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -215,7 +215,7 @@ SOP 에이전트 노드와 멀티턴 AI 에이전트 노드가 앞 노드의 고
 
 ### 메시지 출처 표시 `messages[].source` 도입
 
-`contextScope` 가 켜진 AI 에이전트는 턴마다 `[system, ...injectedThread, ...selfHistory]` 로 messages 를 다시 만들고 주입된 앞 노드의 항목도 payload 의 `messages` 스냅샷에 들어간다. 프론트엔드가 사용자 메시지 수로 턴 번호를 정하면 백엔드 권위 `turnCount` 와 어긋나 `llmCalls[]` 와 어시스턴트 메시지를 맞출 수 없고 응답·요청·LLM 사용량 탭이 비는 회귀가 났다. 그래서 `source: 'live' | 'injected'` 표시를 붙이고 소비 쪽이 `live` 만 센다. 출처가 늘어도 enum 값만 더하면 된다. 기각한 대안: `injectedContextLength` 만 싣는 안은 주입이 앞에 연속으로 붙는다는 가정이 필요해 중간 주입이나 여러 스레드 병합([대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 의 v2 로드맵)에서 깨진다. 어시스턴트 메시지에 `turnIndex` 를 싣는 안은 사용자 메시지의 턴 매핑을 풀지 못한다.
+`contextScope` 가 켜진 AI 에이전트의 messages 는 `[system, ...injectedThread, ...selfHistory]` 순서다. 주입한 앞 노드의 항목은 payload 의 `messages` 스냅샷에도 들어간다. `manual` 전략에서는 [첫 진입에 넣은 항목](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#manual-대화-맥락은-첫-진입에-한-번만-넣는다)이 이후 턴에도 남는다. 프론트엔드가 사용자 메시지 수로 턴 번호를 정하면 백엔드 권위 `turnCount` 와 어긋나 `llmCalls[]` 와 어시스턴트 메시지를 맞출 수 없고 응답·요청·LLM 사용량 탭이 비는 회귀가 났다. 그래서 `source: 'live' | 'injected'` 표시를 붙이고 소비 쪽이 `live` 만 센다. 출처가 늘어도 enum 값만 더하면 된다. 기각한 대안: `injectedContextLength` 만 싣는 안은 주입이 앞에 연속으로 붙는다는 가정이 필요해 중간 주입이나 여러 스레드 병합([대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 의 v2 로드맵)에서 깨진다. 어시스턴트 메시지에 `turnIndex` 를 싣는 안은 사용자 메시지의 턴 매핑을 풀지 못한다.
 
 **저장된 노드 출력에 `injected` 를 남긴다**: 처음에는 저장 여부를 정하지 않았다. 코드는 주입할 때 메시지에 단 표시를 그대로 저장하고 있었고 2026-12-24 에 이 형태를 규칙으로 정했다(NERV Task `CLE-T-RSXC52`). 표시를 지우면 소켓이 끊긴 사이 끝난 턴을 채울 때 앞 노드의 메시지가 화면에 한 번 더 붙는다. 대화 스레드는 이미 durable 컬럼(`Execution.conversation_thread`, V084)에 영속된다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). 그 컬럼에 이 표시를 담을지는 정하지 않았다.
 

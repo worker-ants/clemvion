@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON-CONTEXT"
 title: "AI 노드 공통 — 대화 맥락 · 메모리 · 시스템 컨텍스트"
 type: "convention"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AI-COMMON"]
 area: "CLE-NODE-AI"
-content_hash: "8589127b4f3669b0911acf129ce3fa58b7e7e9dfc1ab2f2cb78d80c59ea4d1ff"
+content_hash: "1459d171d17de0e4ad1e4b9937411dc24aebe6544d1881db8458e561d85e85a2"
 read_as: "approved_fallback"
 task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "0187d4719314f747e419f987e44d8d8c5604e7b5610560481f5fa90790b290a9"
-etag: "sha256-52b4b467963d07bfdffaa858a0bf86afb55350ea2ca7f69354e6bb731aae6eb3"
+mirror_sha256: "01784270a0cc435202a6da5438ed603866df7119af91cd364752a42d7c50cec7"
+etag: "sha256-bd599379ed27b8f9817a19f47db59b6ea695fbb193b10e3544914d0945c21f74"
 ---
 ## 개요
 
@@ -160,7 +160,7 @@ UTC 워크스페이스의 접두 예시:
 
 ### 설정 에코
 
-두 필드(`includeSystemContext`·`systemContextSections`)는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 7 의 설정 에코 대상이다. 단 기본값과 같으면 뺀다. 사용자가 명시적으로 바꾼 경우에만 `config` 에 나온다. 각 노드의 출력 구조 표가 이를 따른다.
+두 필드(`includeSystemContext`·`systemContextSections`)는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 7 의 설정 에코 대상이다. 단 기본값과 같으면 뺀다. 사용자가 명시적으로 바꾼 경우에만 `config` 에 나온다. AI 에이전트의 입력 대기 · 재개 출력에는 바꿔도 나오지 않는다([출력별 표](CLE-NODE-AGENT-OUTPUT.md#설정-에코-정책)). 각 노드의 출력 구조 표가 이를 따른다.
 
 ## 구현 위치
 

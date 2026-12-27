@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-CARRY"
 title: "AI 에이전트 노드 — 고객 메시지 이어받기"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "28e021421cccf33b8e1b0bad2bd26e99bb22a37027118956137413258a795cae"
+content_hash: "1af735d4858f7a559f98e603e1ee78d2c194ac1a5fb0f31e0e01f58b7d7fbd8e"
 read_as: "approved_fallback"
 task: "CLE-T-J6SZC1"
 source_paths: []
-mirror_sha256: "3afd517ac5b63a921ff46a806688460368140894fd26716c8dc724bcdbe37153"
-etag: "sha256-4e9d7c0d9139b3d80f4a5b96a92b86abd230f78cfa3e01019b2149380880031a"
+mirror_sha256: "1d032d3cd53c5dd7bb22b06753f274926a9690b5323341f3a24fd44ebeb385d8"
+etag: "sha256-6bae63c4bd87000e7bf78a517e09d903bb0530f805747c0d9c6f64f731d8fda7"
 ---
 ## 개요
 
@@ -150,6 +150,7 @@ SOP 에이전트만 이어받을 때는 「어느 SOP 노드도 이어받은 적
 
 - 노드 유형마다 따로 세면 SOP 에이전트와 AI 에이전트가 한 메시지를 번갈아 이어받을 수 있다.
 - 기각: 노드마다 한 번씩 이어받게 하는 안. 첫 턴에 조건 포트로 나간 AI 에이전트의 다음 노드도 바로 답할 수 있다. 그러려면 다른 노드가 답한 항목이 있으면 이어받지 않는다는 조건에 예외를 두어야 한다. AI 에이전트는 조건 포트로 나갈 때도 `ai_assistant` 항목을 남기기 때문이다. 서로 넘기는 순환이 멈춘다는 근거도 약해진다.
+- 예외는 [설정을 읽지 못한 노드](#설정을-읽지-못한-노드는-앞-방문의-값을-잃는다) 하나다. 기록은 이어받은 노드가 다시 실행되면서 설정을 읽지 못할 때만 없어진다. 실패한 방문은 메시지를 이어받지 않으므로 기록을 새로 남기지도 않는다. 같은 메시지를 또 이어받으려면 성공한 방문과 실패한 방문이 번갈아 나야 한다. 그래서 순환이 저절로 계속 돌지는 않는다.
 
 ### 설정을 읽지 못한 노드는 앞 방문의 값을 잃는다
 
