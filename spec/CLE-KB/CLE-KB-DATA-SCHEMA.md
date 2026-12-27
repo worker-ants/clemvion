@@ -2,19 +2,19 @@
 id: "CLE-KB-DATA-SCHEMA"
 title: "지식 저장소 데이터와 흐름 — 엔티티 스키마"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-DATA"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-DATA"]
 area: "CLE-KB"
-content_hash: "3036e9e7707d7ef7e358cfca9d89aaf614f996ff28420f419fd9b370c139b87a"
+content_hash: "a50910ff08b840fe54d692859a872bb4b8226ab32de6138765ccf429c8391e56"
 read_as: "approved_fallback"
-task: "CLE-T-95K2Q9"
+task: "CLE-T-VF6WE6"
 source_paths: []
-mirror_sha256: "14d4eb49d9292be46a8703d5c2512c675b7d4b597eee5b5a6cbe0242e8a78e50"
-etag: "sha256-da18585bf7fdf8a974ef186b6641a66d5da8f60c1ae5ccccc2790248a374bf98"
+mirror_sha256: "d10e7dee66b42d7e95a755ed93e88c9df2a5145f32b713b6bc9b69a38ce1369d"
+etag: "sha256-2245e01338c2d2a5f308e471619ea06f1ca1ff40923864fdc853d3e4cd8a6ec8"
 ---
 ## 개요
 
@@ -99,9 +99,9 @@ etag: "sha256-da18585bf7fdf8a974ef186b6641a66d5da8f60c1ae5ccccc2790248a374bf98"
 | file_url | String | 파일 저장소의 원본 키 |
 | file_size | Integer | 파일 크기 (bytes) |
 | embedding_status | Enum | `pending`, `processing`, `completed`, `error`, `failed`. `error` 는 재시도가 예약된 일시 오류, `failed` 는 재시도를 모두 썼거나 재시도하지 않는 에러로 인한 최종 실패다. 전이는 [문서 임베딩](CLE-KB-EMBED.md) |
-| embedding_retry_count | Integer | 임베딩 재시도 누적 횟수. 성공하면 0 |
+| embedding_retry_count | Integer | 이번 처리에서 실패한 시도 수. 새로 처리하기 시작하거나 성공하면 0. 화면의 재시도 횟수는 [실패 툴팁](CLE-KB-MANAGE-UI.md#실패-툴팁) |
 | embedding_last_attempted_at | Timestamp? | 마지막 임베딩 시도 시각. 처리 중 문서 회수의 임계 비교에 쓴다 |
-| embedding_error_message | Text? | 마지막 임베딩 에러 메시지(사용자에게 보여도 되게 정리한 값). 성공하면 NULL |
+| embedding_error_message | Text? | 마지막 임베딩 에러 메시지(사용자에게 보여도 되게 정리한 값). 새로 처리하기 시작하거나 성공하면 NULL |
 | graph_extraction_status | Enum? | `pending`, `processing`, `completed`, `error`, `failed`. Vector 모드 문서는 NULL. 뜻은 `embedding_status` 와 같다 |
 | graph_retry_count | Integer | 그래프 추출 재시도 누적 횟수. 성공하면 0 |
 | graph_last_attempted_at | Timestamp? | 마지막 그래프 추출 시도 시각 |
@@ -240,3 +240,4 @@ Graph 지식 저장소에서만 쓴다. 동작은 [Graph RAG](CLE-KB-GRAPH.md) �
 쓰기 비용(10만 행 INSERT 5회 중앙값, FK 컬럼을 모두 채운 최악): `entity` 부분 인덱스 `(last_seen_chunk_id)` 는 1,438.8 → 1,467.9 ms(+2.0%, 잡음 수준), `relation` 인덱스 셋은 1,879.3 → 2,084.0 ms(행당 +2.05 µs, +10.9%)다. 인덱스가 있는 쪽을 먼저 쟀으므로 오버헤드는 과대평가된 방향이다. 그래프 추출은 청크마다 LLM 호출(수백 ms~수 초) 뒤에 쓰므로 무시할 만하다. `last_seen_chunk_id` 와 `evidence_chunk_id` 는 NULL 을 허용해 부분 인덱스로 뒀다.
 
 `chunk_entity` 는 `(chunk_id, entity_id)` PK 와 `(entity_id)` 인덱스가 모두 앞 컬럼이라 이미 쓰인다(지식 저장소 삭제에서 호출당 0.1 ms 미만).
+

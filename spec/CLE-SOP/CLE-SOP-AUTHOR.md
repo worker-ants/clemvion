@@ -2,19 +2,19 @@
 id: "CLE-SOP-AUTHOR"
 title: "SOP 작성 어시스턴트"
 type: "feature"
-version: 3
+version: 4
 status: "approved"
 requirements: ["REQ-SOPAUTHOR-001", "REQ-SOPAUTHOR-002", "REQ-SOPAUTHOR-003", "REQ-SOPAUTHOR-004", "REQ-SOPAUTHOR-005", "REQ-SOPAUTHOR-006", "REQ-SOPAUTHOR-007", "REQ-SOPAUTHOR-008", "REQ-SOPAUTHOR-009", "REQ-SOPAUTHOR-010", "REQ-SOPAUTHOR-011", "REQ-SOPAUTHOR-012", "REQ-SOPAUTHOR-013", "REQ-SOPAUTHOR-014", "REQ-SOPAUTHOR-015", "REQ-SOPAUTHOR-016", "REQ-SOPAUTHOR-017"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "071261f08118e217d64b57087b3866d29466695475c9a2067f4a350c8a1f1dc5"
+content_hash: "10c9bf25413ebed496e5203eedb9acabb56efa29b0dab4d40003d5ce51b640d0"
 read_as: "approved_fallback"
-task: "CLE-T-061X9H"
+task: "CLE-T-VF6WE6"
 source_paths: []
-mirror_sha256: "ad9f36936ecdecd85965efb2ca9784fad28a1444fdf5214db9ff93b427e740a1"
-etag: "sha256-03d45aa80d1f012615fd1118a81c4ab0ecad6812cf6bd5acd2743812c7561d2b"
+mirror_sha256: "ab92aff22ae53753c2d30413009c167acd375ecd09881ca2a42a75ef957d37a4"
+etag: "sha256-0d09a100de10bec56ec50d6fc1528594d90a2f6e0f83cdf2c32606331fbcab00"
 ---
 ## 개요
 
@@ -77,7 +77,7 @@ etag: "sha256-03d45aa80d1f012615fd1118a81c4ab0ecad6812cf6bd5acd2743812c7561d2b"
 | --- | --- |
 | 붙여 넣은 글 | 그대로 쓴다 |
 | `.md` · `.txt` | UTF-8 로 읽는다. UTF-8 이 아니면 읽지 못한 파일이다 |
-| `.pdf` | [지식 저장소의 파서](../CLE-KB/CLE-KB-EMBED.md#지원-형식)로 쪽마다 글을 뽑는다. 별도 스레드에서 10초 안에 끝나지 않으면 멈춘다 |
+| `.pdf` | [지식 저장소의 파서](../CLE-KB/CLE-KB-EMBED.md#지원-형식)로 쪽마다 글을 뽑는다. 별도 스레드에서 읽고 시간이나 메모리가 [상한](#상한)을 넘으면 멈춘다 |
 
 글로 바꾸는 일은 요청을 처리하는 동안 끝낸다. 읽지 못하는 파일은 작성 실행을 만들기 전에 알려 준다. 스캔한 PDF 는 뽑을 글이 없어서 빈 문서로 거절한다.
 
@@ -100,7 +100,8 @@ etag: "sha256-03d45aa80d1f012615fd1118a81c4ab0ecad6812cf6bd5acd2743812c7561d2b"
 | 작성 실행의 모델 호출 | 60번. 다시 묻기, 나눠 묻기, 재시도도 센다 | `SOP_AUTHORING_MAX_LLM_CALLS` |
 | 작성 실행의 시간 | 10분 | `SOP_AUTHORING_TIMEOUT_MS` |
 | 파일 | 5MB, PDF 는 50쪽 | 상수 |
-| 글로 바꾸기를 기다리는 PDF | 서버마다 4건. 넘으면 503 `SERVICE_UNAVAILABLE` | 상수 |
+| PDF 하나를 글로 바꾸는 시간과 메모리 | 10초(차례를 기다린 시간은 넣지 않는다), 512MB | 상수 |
+| 글로 바꾸기를 기다리는 PDF | 서버마다 하나씩 바꾸고 4건까지 기다린다. 넘으면 503 `SERVICE_UNAVAILABLE` | 상수 |
 
 환경 변수의 값이 1 이상의 정수가 아니면 표의 기본값을 쓴다. 모델 호출이 상한에 닿으면 아직 묻지 못한 조각은 읽지 못한 부분으로, 칸을 채우지 못한 항목은 고를 수 없는 항목으로 남기고 끝낸다.
 
@@ -198,7 +199,7 @@ stateDiagram-v2
 | `PAYLOAD_TOO_LARGE` | 413 | 파일이 5MB 를 넘는다 |
 | `SOP_AUTHORING_SOURCE_EMPTY` | 422 | 읽은 글이 없다. 스캔한 PDF 도 여기에 든다 |
 | `SOP_AUTHORING_SOURCE_TOO_LONG` | 422 | 글자 수나 PDF 쪽수가 상한을 넘는다. `details.unit`(`chars` · `pages`) · `details.limit` |
-| `SOP_AUTHORING_FILE_UNREADABLE` | 422 | 파일을 읽지 못했다. `details.reason`(`corrupt` · `password` · `encoding` · `timeout`) |
+| `SOP_AUTHORING_FILE_UNREADABLE` | 422 | 파일을 읽지 못했다. `details.reason`(`corrupt` · `password` · `encoding` · `timeout` · `memory`) |
 | `SERVICE_UNAVAILABLE` | 503 | 큐나 Redis 에 넣지 못했다 · 기다리는 PDF 가 많다 · 서버가 내려가 PDF 를 읽다가 멈췄다 |
 
 글과 파일 가운데 하나를 고르는 요청이라 파일이 없어도 `FILE_REQUIRED` 를 쓰지 않는다. 빈 파일은 `SOP_AUTHORING_SOURCE_EMPTY` 다.

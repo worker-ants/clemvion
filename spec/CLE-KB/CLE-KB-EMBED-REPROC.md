@@ -2,19 +2,19 @@
 id: "CLE-KB-EMBED-REPROC"
 title: "문서 임베딩 — 재임베딩과 실패 처리"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-EMBED"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-EMBED"]
 area: "CLE-KB"
-content_hash: "a7407bc428284e8ffbbe9241dab8bb1a4d97696332f0a1f9b23f3282cf3c1da0"
+content_hash: "d638c6ef74c6e5d7faf90f63dbaacb24b65fe60b53ced5b0a919f66ab5bf49db"
 read_as: "approved_fallback"
-task: "CLE-T-95K2Q9"
+task: "CLE-T-VF6WE6"
 source_paths: []
-mirror_sha256: "e8aeb5678f577de84c0fe8af07238e1e320d48ee6ff624db04cdcbe9f78f5916"
-etag: "sha256-c1cf5238c85fc1f346823b1b0b39321575ddb8f3c0cc0d7742ec519a167e5c78"
+mirror_sha256: "d52ce996619617dd12c8b2523f69426b9358ce08282501b6df381c888b5b4930"
+etag: "sha256-bff11bc463df3c944cc7121c2e93340da8929cf5458b447fc3ad34457076a7fc"
 ---
 > 원문 · 구현 상태: [문서 임베딩](CLE-KB-EMBED.md) 머리 줄과 같다 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -70,9 +70,29 @@ Graph RAG 지식 저장소는 재임베딩한 문서의 그래프 추출도 이�
 
 - 배치 임베딩 호출마다 60초 타임아웃(`withTimeout(60_000)`)을 건다.
 - 문서 단위로 `retryWithBackoff(maxRetries=3, baseDelayMs=1_000)` 를 쓴다. 타임아웃, 5xx, 네트워크, 429 같은 일시 오류는 1초, 4초, 16초 간격(±30% 지터)으로 최대 3번 다시 시도한다(`EMBED_MAX_RETRIES`, `EMBED_BASE_DELAY_MS`). LlmService 안쪽의 속도 제한 재시도는 끄고 이 바깥 재시도만 쓴다.
-- 재시도하지 않는 에러: 4xx(401·403·422), 차원 불일치, 빈 벡터 같은 도메인 에러는 바로 실패로 끝난다.
+- 재시도하지 않는 에러: 4xx(401·403·422), 차원 불일치, 빈 벡터 같은 도메인 에러와 문서를 읽지 못한 에러는 바로 실패로 끝난다. 저장하는 문구는 [실패 문구](#실패-문구)가 정한다.
 - 두 번째 시도부터는 `reEmbed=true` 를 강제해 앞 시도가 일부 저장한 청크를 지우므로 몇 번을 돌려도 결과가 같다.
-- 재시도 횟수(`embedding_retry_count`)는 시도가 실패할 때마다 늘고 성공하면 0 이 된다.
+- 재시도 횟수(`embedding_retry_count`)는 시도가 실패할 때마다 늘고 성공하면 0 이 된다. 문서를 새로 처리하기 시작할 때도 횟수와 에러 메시지를 비운다. 앞서 처리하면서 센 횟수는 더하지 않는다. 자동 재시도는 새 처리로 보지 않고, [되돌린 문서](#처리-중-문서-회수)를 다시 처리하는 것은 새 처리로 본다.
+
+### 실패 문구
+
+`embedding_error_message` 에는 원인마다 정한 영문 문구를 저장한다. 파서나 모델 프로바이더가 던진 원문은 저장하지 않는다.
+
+| 원인 | 저장하는 문구 |
+|---|---|
+| 암호가 걸린 PDF | `This PDF is password-protected. Remove the password and upload it again.` |
+| 손상됐거나 PDF 가 아닌 파일 | `This PDF could not be read. The file may be damaged.` |
+| [쪽수 한도](CLE-KB-EMBED.md#pdf-읽기-한도)를 넘음 | `This PDF has more than 2,000 pages. Split it into smaller files and upload them again.` |
+| 시간 한도를 넘음 | `This PDF took too long to read. Split it into smaller files and upload them again.` |
+| 메모리 한도를 넘음 | `This PDF needs too much memory to read. Split it into smaller files and upload them again.` |
+| 차원 불일치 | `The embedding size does not match this knowledge base. Re-embed the whole knowledge base.` |
+| 빈 벡터 | `The embedding model returned an empty vector. Check the model settings.` |
+| 부팅할 때 [되돌린 문서](#처리-중-문서-회수)에 저장된 문구가 없음 | `Recovered from stuck processing state at boot` |
+| 모델 호출의 에러 | LLM 서비스의 [고정 문구](../CLE-AI/CLE-AI-LLM-SERVICE.md) |
+| 그 밖의 에러 | `Document processing failed. Try again later or check the model settings.` |
+
+- 표의 처음 다섯 줄(암호 · 손상 · 쪽수 · 시간 · 메모리)은 문서를 읽지 못한 에러다. 다시 읽어도 결과가 같아서 재시도하지 않는다.
+- LLM 서비스의 고정 문구 가운데 연결 테스트용 기본 문구는 쓰지 않고 「그 밖의 에러」의 문구로 바꾼다. 그래프 추출의 `graph_error_message` 도 같다.
 
 ### 처리 중 문서 회수
 
@@ -85,7 +105,7 @@ SELECT id FROM document
    AND embedding_last_attempted_at < NOW() - INTERVAL '10 minutes';
 ```
 
-- 찾은 문서는 한 번의 `UPDATE … RETURNING` 으로 대기 중으로 되돌리고 `reEmbed=true` 로 큐에 다시 넣는다.
+- 찾은 문서는 한 번의 `UPDATE … RETURNING` 으로 대기 중으로 되돌리고 `reEmbed=true` 로 큐에 다시 넣는다. 저장된 에러 메시지가 없으면 회수했다는 [문구](#실패-문구)를 저장한다.
 - 여러 인스턴스가 동시에 부팅해도 행 잠금과 `RETURNING` 으로 두 번 넣지 않는다.
 - 마지막 시도 시각이 NULL 인 옛 문서는 잘못 회수하지 않도록 뺀다.
 - 그래프 추출도 같은 방식으로 회수한다(`graph_last_attempted_at` 기준, [Graph RAG](CLE-KB-GRAPH.md)).
@@ -110,6 +130,18 @@ SELECT id FROM document
 
 ## Rationale
 
+### 실패한 원인을 문구로 구분하는 이유
+
+결정일: 2026-12-27
+
+전에는 손상된 PDF 나 차원 불일치도 「Connection test failed. Please check your configuration.」 으로 저장했다. 연결 설정을 고쳐도 낫지 않으므로 사용자가 무엇을 할지 알 수 없었다. 원인 코드 컬럼을 따로 두지 않은 것은 화면이 문구 말고는 원인을 쓰지 않아서다. 문구가 고정이라 한국어는 [정적 매핑](../CLE-UI/CLE-UI-I18N-BACKEND.md) 으로 충분하다.
+
+### 재시도 횟수를 처리마다 새로 센다
+
+결정일: 2026-12-27
+
+전에는 문서 하나를 다시 임베딩해도 앞서 센 횟수에 이어서 셌다. 여러 번 다시 처리한 문서에는 최대 횟수보다 큰 값이 보였다. 이번 처리에서 몇 번 실패했는지가 필요한 값이라 처리를 시작할 때 비운다. 그래프 추출의 `graph_retry_count` 는 이 결정에 넣지 않았고 성공할 때까지 이어서 센다.
+
 ### 부팅 회수 임계를 10분으로 둔 이유
 
 BullMQ 의 멈춘 작업 판정 주기(`stalledInterval` 30초)의 두 배에 부팅 지연과 여유를 더한 값이다. 이보다 짧으면 정상적으로 도는 작업을 잘못 되돌릴 수 있다.
@@ -119,3 +151,4 @@ BullMQ 의 멈춘 작업 판정 주기(`stalledInterval` 30초)의 두 배에 �
 결정일: 2026-08-14
 
 잠금은 처음부터 CAS 였지만 raw `UPDATE … RETURNING` 의 반환값이 행 배열이 아니라 `[rows, affectedCount]` 튜플이라 길이가 늘 2 였다. 그래서 "바뀐 행 0개" 판정이 성립하지 않아 동시 요청을 거절하지 못했고 409 도 나지 않았다. 그래프 재추출 잠금도 같은 결함이었다([Graph RAG](CLE-KB-GRAPH.md)). 결과를 읽는 규칙은 [raw SQL 결과 읽기 규약](../CLE-ENG/CLE-ENG-RAWQUERY.md) 에서 정한다.
+

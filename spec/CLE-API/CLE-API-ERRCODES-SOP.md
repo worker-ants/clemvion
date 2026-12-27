@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SOP"
 title: "에러 코드 카탈로그 — SOP 에이전트 · 절차집"
 type: "convention"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "9218a906657d68c144fd4ef249b7e9ed452bea2e63ce3d565284bb78335ae88e"
+content_hash: "ef5c2aa9dbd2b7a495ff3dcb77d59993caf07fdd509de16781ef66782c43d3b7"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-VF6WE6"
 source_paths: []
-mirror_sha256: "912cdd8fa65d45544655a2fed846e297190c085afb8e35ecd3dab3437a10dfed"
-etag: "sha256-6dc8ac746f888b6bb0aa91c18661206ee60bd9ab007635140aba9075870204ac"
+mirror_sha256: "2263f5d7f3ee2bcc504454dcdec0b7ca9a60150413b167bacd9a2304be41bb99"
+etag: "sha256-0f1dd900ef916b11b8e189750c6a520951d68b3fc6fa081d28cccb0aadc98df3"
 ---
 ## 개요
 
@@ -58,7 +58,7 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 | `SOP_AUTHORING_RUN_IN_PROGRESS` | 409 | 절차집에 끝나지 않은 작성 실행이 있음. `details.runId` | [SOP 작성 어시스턴트 「에러」](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) |
 | `SOP_AUTHORING_SOURCE_EMPTY` | 422 | 규정 문서에서 읽은 글이 없음. 스캔한 PDF 도 여기에 듦 | [SOP 작성 어시스턴트 「에러」](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) |
 | `SOP_AUTHORING_SOURCE_TOO_LONG` | 422 | 규정 문서의 글자 수나 PDF 쪽수가 [상한](../CLE-SOP/CLE-SOP-AUTHOR.md#상한)을 넘음. `details.unit` · `details.limit` | [SOP 작성 어시스턴트 「에러」](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) |
-| `SOP_AUTHORING_FILE_UNREADABLE` | 422 | 올린 파일을 글로 바꾸지 못함(손상 · 암호 · 인코딩 · 시한). `details.reason` | [SOP 작성 어시스턴트 「에러」](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) |
+| `SOP_AUTHORING_FILE_UNREADABLE` | 422 | 올린 파일을 글로 바꾸지 못함(손상 · 암호 · 인코딩 · 시한 · 메모리). `details.reason` | [SOP 작성 어시스턴트 「에러」](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) |
 
 작성 어시스턴트의 다음 코드는 에러 응답이 아니라 작성 실행 조회 응답(200)의 제안 항목 `problems[].code` 에 실린다. 정의 문서는 모두 [제안의 모양](../CLE-SOP/CLE-SOP-AUTHOR-PROPOSAL.md#제안의-모양)이다.
 
@@ -142,5 +142,6 @@ NERV Task `CLE-T-17CZN9` 다. 절차집 YAML 을 처리하는 시간에 상한�
 - 기각: 400 `PROCEDURE_BOOK_DEFINITION_INVALID`. 이 코드는 틀린 위치 목록을 함께 준다. 처리를 멈췄으면 위치를 모르고 정의가 틀렸는지도 확인하지 못했다.
 - 기각: 413 `PAYLOAD_TOO_LARGE`. 본문이 한도보다 작아도 시간을 넘긴다.
 - 기각: 503 · 504. 다시 보내면 된다는 뜻으로 읽혀서 같은 무거운 파일이 되풀이해 들어온다. 5xx 는 서버 장애 경보에도 잡힌다.
+
 
 
