@@ -132,6 +132,7 @@ function ScenarioEditor({
             draftRevision={draftRevision}
             scenarioRevision={scenario.revision}
             turns={edit.definition.turns}
+            isSaving={edit.isSaving}
             onFill={canEdit ? edit.fill : undefined}
           />
         )}
@@ -209,21 +210,11 @@ function SaveProblemNotice({ problem, onReload }: { problem: ScenarioSaveProblem
   const t = useT();
   return (
     <Notice tone="error">
-      {problem.kind === "conflict" && (
-        <>
-          <p>{t("procedureBooks.scenarios.conflict")}</p>
-          <button type="button" className="font-medium underline" onClick={onReload}>
-            {t("procedureBooks.scenarios.reload")}
-          </button>
-        </>
-      )}
-      {problem.kind === "limit" && (
-        <p>{t("procedureBooks.scenarios.limitReached", { max: SOP_SCENARIO_LIMIT })}</p>
-      )}
-      {problem.kind === "notFound" && <p>{t("procedureBooks.scenarios.notFound")}</p>}
-      {problem.kind === "failed" && <p>{t("procedureBooks.scenarios.saveFailed")}</p>}
-      {problem.kind === "invalid" && (
-        <p className="break-words">{t("procedureBooks.scenarios.saveInvalid", { fields: problem.fields })}</p>
+      <p className="break-words">{t(problem.messageKey, { max: SOP_SCENARIO_LIMIT, fields: problem.fields })}</p>
+      {problem.conflict && (
+        <button type="button" className="font-medium underline" onClick={onReload}>
+          {t("procedureBooks.scenarios.reload")}
+        </button>
       )}
     </Notice>
   );

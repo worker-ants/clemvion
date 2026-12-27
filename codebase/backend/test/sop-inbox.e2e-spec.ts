@@ -95,6 +95,7 @@ interface InboxItem {
   turnIndex: number;
   changedBy: { id: string } | null;
   result: Record<string, unknown> | null;
+  lastFailureReason: string | null;
   [key: string]: unknown;
 }
 interface Inbox {
@@ -273,6 +274,7 @@ describe('보강함 API (e2e)', () => {
       changedBy: null,
       changedAt: null,
       result: null,
+      lastFailureReason: null,
     });
     expect(await readInbox('', viewer)).toEqual(inbox);
   });
@@ -374,6 +376,13 @@ describe('보강함 API (e2e)', () => {
         },
       ],
     });
+    // 판정하지 못했으므로 목록에는 결과 없이 실패한 이유만 남는다
+    const items = itemsOf(await readInbox());
+    expect(items.find((i) => i.id === firstId)).toMatchObject({
+      status: 'reviewing',
+      result: null,
+      lastFailureReason: 'invalid_answer',
+    });
   });
 
   it('개념과 절차를 더해 승인하고 다시 분류하면 해결된다. 추적과 실행은 늘지 않는다', async () => {
@@ -427,7 +436,13 @@ describe('보강함 API (e2e)', () => {
       ],
     });
 
-    expect(itemsOf(await readInbox()).map((i) => i.id)).toEqual([secondId]);
+    const open = itemsOf(await readInbox());
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({
+      id: secondId,
+      result: null,
+      lastFailureReason: 'invalid_answer',
+    });
     const [resolved] = itemsOf(await readInbox('?status=resolved'));
     expect(resolved).toMatchObject({
       id: firstId,
@@ -435,11 +450,11 @@ describe('보강함 API (e2e)', () => {
       changedBy: { id: editorId },
       result: {
         outcome: 'procedure_found',
-        reason: null,
         version: 2,
         concept: refund,
         procedure,
       },
+      lastFailureReason: null,
     });
     expect(itemsOf(await readInbox('?status=all'))).toHaveLength(2);
 

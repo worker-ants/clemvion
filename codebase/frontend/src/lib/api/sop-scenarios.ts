@@ -150,8 +150,6 @@ export interface SopScenarioDefinition {
 
 // ── 실행 대상과 결과 ──
 
-export type SopScenarioTargetKind = "draft" | "version";
-
 /** 실행 요청의 대상 */
 export type SopScenarioTargetInput =
   | { kind: "draft"; expectedRevision: number }

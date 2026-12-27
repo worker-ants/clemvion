@@ -2,19 +2,19 @@
 id: "CLE-SOP-INBOX"
 title: "SOP 보강함"
 type: "feature"
-version: 3
+version: 4
 status: "approved"
 requirements: ["REQ-SOPINBOX-001", "REQ-SOPINBOX-002", "REQ-SOPINBOX-003", "REQ-SOPINBOX-004", "REQ-SOPINBOX-005", "REQ-SOPINBOX-006", "REQ-SOPINBOX-007", "REQ-SOPINBOX-008", "REQ-SOPINBOX-009", "REQ-SOPINBOX-010", "REQ-SOPINBOX-011", "REQ-SOPINBOX-012", "REQ-SOPINBOX-013", "REQ-SOPINBOX-014"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "4f2f9fed2139a0076d038258fe0dcc97125e8cacfc4817e6580870b9fb15c197"
+content_hash: "8da3e180883ec756b3d6fc41113967351a182e12f760f3da8f1059bd3250d5f4"
 read_as: "approved_fallback"
-task: "CLE-T-XVM2SP"
+task: "CLE-T-Y9P0GB"
 source_paths: []
-mirror_sha256: "dc0392bd3a02869ddf11c09b23651fcc7c255ed1055b0de5e898754c63c4d734"
-etag: "sha256-26f0c8d61828819aa03892ce7b52630ef64fbab7a5b6e2f9c1ee14ac0f1ce26d"
+mirror_sha256: "cd8f2497a43965fd9f463afcac3be6e9fec492e5b21b69aba356b8af8b940fea"
+etag: "sha256-998d360f24a7aa710baf77bb391bee6ffccea04a8a1783378e5f050483280998"
 ---
 ## 개요
 
@@ -50,7 +50,7 @@ SOP 에이전트 노드는 턴이 끝날 때 메시지를 받은 개념이나 �
 - REQ-SOPINBOX-007 WHEN 편집자 이상이 묶음에서 개념 추가나 절차 추가를 누르면 THE SYSTEM SHALL 그 묶음의 `new` 항목을 `reviewing` 으로 바꾸고 편집 중인 초안에 빈 개념이나 절차를 더한 뒤 묶음의 글과 함께 그 항목의 카드로 옮긴다. 초안은 저장 버튼을 누르기 전까지 저장하지 않는다.
 - REQ-SOPINBOX-008 WHEN 뷰어가 상태 변경 · 임베딩 계산 · 다시 분류를 요청하면 THE SYSTEM SHALL 403 `EDITOR_REQUIRED` 로 거절한다.
 - REQ-SOPINBOX-009 WHEN 편집자 이상이 항목을 다시 분류하면 THE SYSTEM SHALL 최신 승인 버전과 SOP runner 의 분류로 판정하고 절차집이 메시지를 받을 때만 상태를 `resolved` 로 바꾼다. 판정하는 동안 새 버전이 승인됐으면 결과만 저장한다.
-- REQ-SOPINBOX-010 WHEN 다시 분류가 에러나 시간 한도로 끝나면 THE SYSTEM SHALL 그 항목의 상태를 그대로 두고 실패 이유를 남기며 나머지 항목은 계속 처리한다.
+- REQ-SOPINBOX-010 WHEN 다시 분류가 에러나 시간 한도로 끝나면 THE SYSTEM SHALL 그 항목의 상태와 앞서 저장한 다시 분류 결과를 그대로 두고 실패 이유를 남기며 나머지 항목은 계속 처리한다.
 - REQ-SOPINBOX-011 WHEN 다른 요청이 다시 분류하고 있는 항목을 또 다시 분류하려 하면 THE SYSTEM SHALL 그 항목을 건너뛰고 모델을 부르지 않는다.
 - REQ-SOPINBOX-012 WHEN 항목을 다시 분류하면 THE SYSTEM SHALL 도구를 부르지 않고 추적 이벤트를 남기지 않으며 LLM 사용량을 원래 실행에 귀속하지 않는다.
 - REQ-SOPINBOX-013 WHEN 요청한 절차집이 현재 워크스페이스에 없으면 THE SYSTEM SHALL 404 `RESOURCE_NOT_FOUND` 로 답한다. 절차집은 있고 항목이 거기에 없으면 그 항목을 `not_found` 로 건너뛰고 다른 곳에 있는지를 알리지 않는다.
@@ -107,11 +107,11 @@ SOP 에이전트 노드는 턴이 끝날 때 메시지를 받은 개념이나 �
 | `status_changed_at` | TimestampTZ? | 상태를 바꾼 시각 |
 | `embedding` | vector? | 원문 임베딩. 차원을 정하지 않은 pgvector 컬럼 |
 | `embedding_config_id` · `embedding_model` | UUID? · Varchar? | 임베딩을 만든 설정과 모델. FK 없음 |
-| `result` | Varchar(32)? | 마지막 다시 분류의 결과 |
-| `result_reason` | Varchar(32)? | `result` 가 `failed` 일 때의 이유 |
-| `result_version` | Integer? | 다시 분류에 쓴 승인 버전 |
+| `result` | Varchar(32)? | 마지막으로 판정한 다시 분류의 결과. 실패는 적지 않는다 |
+| `result_reason` | Varchar(32)? | 마지막 다시 분류가 실패한 이유. 다음에 판정하면 비운다. 응답에는 `lastFailureReason` 으로 싣는다 |
+| `result_version` | Integer? | `result` 를 판정할 때 쓴 승인 버전 |
 | `result_concept_id` · `result_procedure_id` | Varchar? | 찾은 개념과 절차 |
-| `result_at` | TimestampTZ? | 마지막으로 다시 분류한 시각 |
+| `result_at` | TimestampTZ? | `result` 를 저장한 시각 |
 | `lease_token` · `lease_until` | UUID? · TimestampTZ? | 다시 분류가 진행 중이라는 표시와 만료 시각 |
 | `created_at` · `updated_at` | TimestampTZ | 공통 컬럼 |
 
@@ -181,7 +181,7 @@ SOP 에이전트 노드는 턴이 끝날 때 메시지를 받은 개념이나 �
 | `concept_only` | 개념만 찾음 | 개념은 찾았고 맞는 절차가 없다 | 그대로 |
 | `none` | 맞는 개념 없음 | 맞는 개념이 없다 | 그대로 |
 | `human` · `end` | 상담원 연결 · 대화 끝 | 상담원 연결이나 대화 끝을 골랐다 | 그대로 |
-| `failed` | 판정 실패 | 판정하지 못했다. 이유는 아래 표에 있다 | 그대로 |
+| `failed` | 판정 실패 | 판정하지 못했다. 이유는 아래 표에 있다 | 그대로. 이유만 저장하고 앞서 판정한 결과는 남긴다 |
 | `skipped` | 건너뜀 | 처리하지 않았다. 이유는 아래 표에 있다 | 그대로. 저장하지 않는다 |
 
 | 이유 | 언제 |
@@ -259,7 +259,8 @@ POST 둘은 절차집의 하위 채널 `inbox` 에 하는 동작이다([명명 �
       "text": "…", "textState": "full", "at": "…", "bookVersion": 3,
       "workflowId": "…", "executionId": "…", "sessionId": "…", "turnIndex": 2,
       "changedBy": { "id": "…", "name": "…" }, "changedAt": "…",
-      "result": { "outcome": "none", "reason": null, "version": 4, "concept": null, "procedure": null, "at": "…" }
+      "result": { "outcome": "none", "version": 4, "concept": null, "procedure": null, "at": "…" },
+      "lastFailureReason": null
     }]
   }]
 }
@@ -269,7 +270,8 @@ POST 둘은 절차집의 하위 채널 `inbox` 에 하는 동작이다([명명 �
 - `limited` 는 조건에 맞는 항목이 300건을 넘어 최신 것만 실었으면 `true` 다.
 - `similarity.state` 는 `ready` · `pending`(임베딩이 없는 항목이 있다) · `unavailable`(설정을 쓸 수 없다)이다.
 - `similarity.missing` 은 임베딩이 없는 항목 수다. `ready` 면 0 이고 `unavailable` 이면 `null` 이다.
-- 값이 없는 필드는 빼지 않고 `null` 로 싣는다. 개념 공백 묶음의 `concept`, `missing` 항목의 `text`, 제외하지 않은 항목의 `dismissReason`, 처리하지 않은 항목의 `changedBy` · `changedAt` · `result`, `failed` 가 아닌 결과의 `reason` 이 그렇다.
+- 값이 없는 필드는 빼지 않고 `null` 로 싣는다. 개념 공백 묶음의 `concept`, `missing` 항목의 `text`, 제외하지 않은 항목의 `dismissReason`, 처리하지 않은 항목의 `changedBy` · `changedAt` · `result` 가 그렇다.
+- `result` 는 마지막으로 판정한 결과다. `lastFailureReason` 은 마지막 다시 분류가 실패했을 때의 이유이고 실패하지 않았으면 `null` 이다. 둘 다 있으면 판정한 뒤에 다시 돌린 분류가 실패한 것이다. `result` 에 `failed` 가 적힌 옛 행은 `result` 를 `null` 로 싣고 이유만 보인다.
 - 상태 변경은 `{ changed: [id], skipped: [{ id, reason }] }` 를 돌려준다. 여기의 `reason` 은 `not_found`(이 절차집에 그 항목이 없다)와 `status_changed`(저장된 상태가 `from` 과 다르다) 둘이다. 다시 분류의 이유 표와는 별개의 목록이다.
 - 임베딩 계산은 `{ state, embedded }` 를 돌려준다. 조건에 맞지 않는 ID 는 세지 않는다. `state` 는 `done` · `unavailable` · `failed` 다. 실패해도 200 이고 화면은 글이 같은 항목끼리만 묶는다.
 - 다시 분류는 `{ version, items: [{ id, outcome, reason, status, concept, procedure }] }` 를 돌려준다.
@@ -289,9 +291,9 @@ POST 둘은 절차집의 하위 채널 `inbox` 에 하는 동작이다([명명 �
 
 절차집 [상세](CLE-SOP-BOOK-UI.md#상세)에 「보강함」 탭을 더한다.
 
-- **조건**: 기간과 상태를 고른다. 처음 열면 최근 30일의 열린 항목을 보인다. 개념 공백과 절차 공백은 화면에서 나눠 본다.
-- **묶음**: 대표 글, 기준 개념, 항목 수, 마지막 시각을 보인다. 펼치면 항목마다 원문 · 상태 · 승인 버전 · 다시 분류 결과와 실행 상세 링크를 보인다. `undecided` 로 풀린 항목에는 「후보 절차가 여럿」을 붙인다.
-- **개념 추가 · 절차 추가**: 개념 공백에는 「개념 추가」, 절차 공백에는 「절차 추가」를 둔다. 누르면 묶음의 `new` 항목을 `reviewing` 으로 바꾸고 편집 중인 초안에 빈 개념이나 절차를 더한다. 「개념 체계」나 「절차」 탭의 「추가」 버튼과 같은 동작이다. 이어서 그 탭의 새 카드로 옮기고 탭 위에 묶음의 글을 5건까지 참고로 보인다. 글을 정의에 자동으로 넣지 않는다. 저장 버튼을 눌러야 초안에 저장된다.
+- **조건**: 기간과 상태를 고른다. 처음 열면 최근 30일의 열린 항목을 보인다. 개념 공백과 절차 공백은 화면에서 나눠 본다. 필터 아래에 기준 시간대의 이름을 보인다([기간 해석](../CLE-OBS/CLE-OBS-STATS.md#기간-해석)).
+- **묶음**: 대표 글, 기준 개념, 항목 수, 마지막 시각을 보인다. 펼치면 항목마다 원문 · 상태 · 승인 버전 · 다시 분류 결과와 실행 상세 링크를 보인다. 마지막 다시 분류가 실패했으면 앞서 판정한 결과 옆에 실패한 이유를 따로 보인다. `undecided` 로 풀린 항목에는 「후보 절차가 여럿」을 붙인다.
+- **개념 추가 · 절차 추가**: 개념 공백에는 「개념 추가」, 절차 공백에는 「절차 추가」를 둔다. 누르면 묶음의 `new` 항목을 `reviewing` 으로 바꾸고 편집 중인 초안에 빈 개념이나 절차를 더한다. 「개념 체계」나 「절차」 탭의 「추가」 버튼과 같은 동작이다. 이어서 그 탭의 새 카드로 옮기고 탭 위에 묶음의 글을 5건까지 참고로 보인다. 상태가 바뀐 묶음이 고른 조건에서 빠져 목록에서 사라져도 같다. 글을 정의에 자동으로 넣지 않는다. 저장 버튼을 눌러야 초안에 저장된다.
 - **제외**: 사유를 받는 대화상자를 연다.
 - **다시 분류**: 버튼에 쓸 승인 버전과 건수를 적는다. 열린 항목이 20건을 넘으면 오래된 20건을 처리하고 남은 수를 보인다. 초안에 승인 안 된 변경이 있으면 그 변경은 쓰이지 않는다고 알린다.
 - **알림**: 비슷한 글을 묶지 못했거나 최신 300건만 보일 때 목록 위에 알린다.
@@ -319,7 +321,7 @@ POST 둘은 절차집의 하위 채널 `inbox` 에 하는 동작이다([명명 �
 
 ## 구현 위치
 
-- `codebase/backend/migrations/V164__sop_inbox_item.sql`, `V165__sop_trace_event_unmatched_index.sql`, `V165__sop_trace_event_unmatched_index.conf`
+- `codebase/backend/migrations/V164__sop_inbox_item.sql`, `codebase/backend/migrations/V165__sop_trace_event_unmatched_index.sql`, `codebase/backend/migrations/V165__sop_trace_event_unmatched_index.conf`
 - `codebase/backend/src/modules/sop/inbox/`: 컨트롤러, 조회, 묶기, 상태 변경, 다시 분류
 - `codebase/backend/src/modules/sop/runner/`: 개념 분류부터 절차 선택의 분류까지만 부르는 진입 함수. `routeMessage` 와 `selectProcedure` 의 판정을 함께 쓴다
 - `codebase/frontend/src/components/procedure-book/`: 「보강함」 탭
@@ -407,3 +409,10 @@ POST 둘은 절차집의 하위 채널 `inbox` 에 하는 동작이다([명명 �
 
 - 기각: 이미 있는 `(workspace_id, type, at)` 만 쓰는 안. 절차집이 여럿이면 같은 기간의 다른 절차집 이벤트까지 읽고 버린다.
 
+### 실패한 다시 분류는 앞서 판정한 결과를 지우지 않는다
+
+결정일: 2026-12-27
+
+모델 호출이 잠깐 실패하거나 시간 한도에 닿아도 앞서 판정한 결과는 여전히 맞다. 실패로 덮으면 `concept_only` 로 절차 공백에 묶인 항목이 개념 공백으로 돌아가고 편집자는 앞서 본 판정을 다시 볼 수 없다. 그래서 실패하면 `result_reason` 만 적는다. 이미 덮인 옛 행의 결과는 남아 있지 않아 되살릴 수 없다.
+
+- 기각: 실패한 시각과 버전을 담을 컬럼을 더하는 안. 편집자에게 필요한 것은 다시 눌러야 하는지와 그 이유다.

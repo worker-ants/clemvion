@@ -4,6 +4,7 @@ import type {
   SopScenarioActualCase,
   SopScenarioDefinition,
   SopScenarioExpect,
+  SopScenarioExpectedCase,
   SopScenarioListItem,
   SopScenarioResultSummary,
   SopScenarioRun,
@@ -166,6 +167,16 @@ describe("저장 전 검사와 정리", () => {
     ]);
   });
 
+  it.each([
+    ["200자", { verified: true, userId: "a".repeat(200) }, []],
+    ["201자", { verified: true, userId: "a".repeat(201) }, ["userIdTooLong"]],
+    // 확인된 고객을 끈 뒤에도 적어 둔 값은 함께 저장된다.
+    ["확인되지 않은 고객의 201자", { verified: false, userId: "a".repeat(201) }, ["userIdTooLong"]],
+  ])("회원 ID 길이를 서버와 같은 상한으로 본다: %s", (_name, customer, codes) => {
+    const problems = scenarioProblems("이름", definition({ customer }));
+    expect(problems).toEqual(codes.map((code) => ({ path: "customer.userId", code })));
+  });
+
   it("지식 저장소 문서의 빈 제목과 빈 본문을 짚고 빈 목록은 둔다", () => {
     const documents = [
       { title: "배송 안내", body: "" },
@@ -217,6 +228,21 @@ describe("저장 전 검사와 정리", () => {
     expect(cleanedExpect({ cases: [{}, { status: "done" }, {}, {}] })).toEqual({ cases: [{}, { status: "done" }] });
     expect(cleanedExpect({ cases: [{ concept: null }] })).toEqual({ cases: [{ concept: null }] });
     expect(cleanedExpect({ cases: [{ asks: [] }] })).toEqual({ cases: [{ asks: [] }] });
+  });
+
+  // 서버의 `sop-scenario-definition.spec.ts` 「기대가 있는 턴」과 같은 입력이다.
+  it.each<[string, SopScenarioExpectedCase, boolean]>([
+    ["아무것도 적지 않음", {}, false],
+    ["값이 undefined 뿐", { status: undefined }, false],
+    ["받은 값이 비어 있음", { collected: {} }, false],
+    ["개념만", { concept: "c" }, true],
+    ["개념 없음", { concept: null }, true],
+    ["되묻는 값이 없음", { asks: [] }, true],
+    ["선택지가 없음", { options: [] }, true],
+    ["받았는지만 봄", { collected: { 주문번호: {} } }, true],
+  ])("빈 요청 건을 서버와 같게 가린다: %s", (_name, item, kept) => {
+    const turns = [{ input: { kind: "confirm" as const }, expect: { cases: [{}, item, {}] } }];
+    expect(cleanDefinition(definition({ turns })).turns[0].expect).toEqual(kept ? { cases: [{}, item] } : undefined);
   });
 });
 

@@ -43,6 +43,8 @@ interface ScenarioResultsProps {
   scenarioRevision: number;
   /** 편집 중인 턴. 입력이 결과와 같은 턴만 기대를 채울 수 있다. */
   turns: readonly SopScenarioTurn[];
+  /** 시나리오를 저장하는 중이다. 그동안 채운 기대는 저장 응답으로 덮이므로 채우지 못하게 한다. */
+  isSaving: boolean;
   /** 뷰어에게는 주지 않는다. */
   onFill?: FillExpectationHandler;
 }
@@ -54,6 +56,7 @@ export function ScenarioResults({
   draftRevision,
   scenarioRevision,
   turns,
+  isSaving,
   onFill,
 }: ScenarioResultsProps) {
   const t = useT();
@@ -87,7 +90,7 @@ export function ScenarioResults({
           </NativeSelect>
           <StaleNotice summary={summary} draftRevision={draftRevision} scenarioRevision={scenarioRevision} />
           {query.data ? (
-            <ResultTurns result={query.data} turns={turns} onFill={onFill} />
+            <ResultTurns result={query.data} turns={turns} isSaving={isSaving} onFill={onFill} />
           ) : query.isError ? (
             <p role="alert" className="text-sm text-[hsl(var(--destructive))]">
               {t("procedureBooks.scenarios.result.loadFailed")}
@@ -127,13 +130,17 @@ function StaleNotice({
 function ResultTurns({
   result,
   turns,
+  isSaving,
   onFill,
-}: {
-  result: SopScenarioResult;
-  turns: readonly SopScenarioTurn[];
-  onFill?: FillExpectationHandler;
-}) {
+}: Pick<ScenarioResultsProps, "turns" | "isSaving" | "onFill"> & { result: SopScenarioResult }) {
   const t = useT();
+  /** 결과로 기대를 채울 수 없는 이유. 채울 수 있으면 null 이다. */
+  const fillBlocked = (index: number) => {
+    if (isSaving) return t("procedureBooks.scenarios.result.fillSaving");
+    return sameTurnInput(result.definition.turns[index]?.input, turns[index]?.input)
+      ? null
+      : t("procedureBooks.scenarios.result.fillChanged");
+  };
   const notRun = result.definition.turns.length - result.turns.length;
   return (
     <div className="space-y-3">
@@ -151,7 +158,7 @@ function ResultTurns({
                 n={index + 1}
                 turn={turn}
                 customer={input ? turnInputText(t, input) : ""}
-                canFill={sameTurnInput(input, turns[index]?.input)}
+                fillBlocked={fillBlocked(index)}
                 onFill={onFill && (() => onFill(index, turn))}
               />
             );
@@ -171,13 +178,13 @@ function TurnResult({
   n,
   turn,
   customer,
-  canFill,
+  fillBlocked,
   onFill,
 }: {
   n: number;
   turn: SopScenarioTurnResult;
   customer: string;
-  canFill: boolean;
+  fillBlocked: string | null;
   onFill?: () => void;
 }) {
   const t = useT();
@@ -196,8 +203,8 @@ function TurnResult({
             type="button"
             variant="outline"
             size="sm"
-            disabled={!canFill}
-            title={canFill ? undefined : t("procedureBooks.scenarios.result.fillChanged")}
+            disabled={fillBlocked !== null}
+            title={fillBlocked ?? undefined}
             onClick={onFill}
           >
             {t("procedureBooks.scenarios.result.fill")}

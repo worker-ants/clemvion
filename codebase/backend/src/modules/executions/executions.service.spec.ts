@@ -150,8 +150,8 @@ describe('ExecutionsService', () => {
   };
 
   beforeEach(() => {
-    // findById 가 `executionRepository.manager.transaction(...)` 안에서 SELECT
-    // 두 개를 묶어 atomic snapshot 을 보장한다 (Carousel disabled stuck Phase
+    // findById 가 `executionRepository.manager.transaction(...)` 안에서 응답에
+    // 쓰는 SELECT 를 모두 묶어 atomic snapshot 을 보장한다 (Carousel disabled stuck Phase
     // 3 fix). transaction mock 은 callback 을 즉시 실행하면서 manager 로
     // queryBuilder / find 호출을 기존 repo mock 으로 라우팅 — 호출 추적과
     // 응답 shape 이 그대로 유지된다.

@@ -107,13 +107,13 @@ function inbox(state: State, status: string) {
         item.status === "resolved"
           ? {
               outcome: "procedure_found",
-              reason: null,
               version: state.latestVersion,
               at: NOW,
               concept: null,
               procedure: { id: "refund", label: "환불" },
             }
           : null,
+      lastFailureReason: null,
     }))
     .reverse();
   // 임베딩이 없으면 글이 같은 항목만 묶이므로 따로 온다.
@@ -127,6 +127,10 @@ function inbox(state: State, status: string) {
 }
 
 async function mockBackend(page: Page, state: State) {
+  // 필터 아래의 기준 시간대가 읽는다.
+  await page.route(`**/api/workspaces/${WORKSPACE.id}/settings`, (route) =>
+    json(route, 200, { data: { interactionAllowedOrigins: [], timezone: "Asia/Seoul" } }),
+  );
   await page.route(new RegExp(`/api/procedure-books/${BOOK_ID}(/[^?]*)?(\\?.*)?$`), async (route) => {
     const request = route.request();
     const url = new URL(request.url());

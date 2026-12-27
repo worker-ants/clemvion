@@ -27,8 +27,7 @@ export type SopInboxResultOutcome =
   | "concept_only"
   | "none"
   | "human"
-  | "end"
-  | "failed";
+  | "end";
 export type SopInboxFailureReason =
   | "provider_error"
   | "invalid_answer"
@@ -42,9 +41,9 @@ export interface SopInboxNamedRef {
   label: string;
 }
 
+/** 마지막으로 판정한 결과. 그 뒤에 다시 돌린 분류가 실패해도 남는다. */
 export interface SopInboxResult {
   outcome: SopInboxResultOutcome;
-  reason: SopInboxFailureReason | null;
   /** 판정에 쓴 승인 버전 */
   version: number;
   concept: SopInboxNamedRef | null;
@@ -69,6 +68,8 @@ export interface SopInboxItem {
   changedBy: ProcedureBookUserRef | null;
   changedAt: string | null;
   result: SopInboxResult | null;
+  /** 마지막 다시 분류가 실패한 이유. 실패하지 않았으면 null 이다. */
+  lastFailureReason: SopInboxFailureReason | null;
 }
 
 export interface SopInboxGroup {
@@ -116,7 +117,7 @@ export interface SopInboxEmbedResult {
 
 export interface SopInboxReclassifyItem {
   id: number;
-  outcome: SopInboxResultOutcome | "skipped";
+  outcome: SopInboxResultOutcome | "failed" | "skipped";
   reason: SopInboxFailureReason | SopInboxSkipReason | null;
   status: SopInboxStatus | null;
   concept: SopInboxNamedRef | null;

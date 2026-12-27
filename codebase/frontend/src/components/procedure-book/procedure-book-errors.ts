@@ -11,11 +11,12 @@ import {
   type ProcedureBookDefinitionErrors,
   type ProcedureBookUsage,
 } from "@/lib/api/procedure-books";
-import { serverErrorMessage, type ServerErrorKeyTable } from "@/lib/api/server-error-messages";
+import { resolveServerError, serverErrorMessage, type ServerErrorKeyTable } from "@/lib/api/server-error-messages";
 import {
   SHARED_TEMPLATE_ERROR_CODES,
   SHARED_TEMPLATE_TARGET_LIMIT,
 } from "@/lib/api/shared-procedure-book-templates";
+import { SOP_SCENARIO_ERROR_CODES } from "@/lib/api/sop-scenarios";
 import type { TFunction, TranslationKey } from "@/lib/i18n";
 import { YamlFileReadError } from "./read-yaml-files";
 
@@ -30,6 +31,10 @@ export interface ProcedureBookApiError {
   openApprovalRequests?: number;
   /** 결정하려던 승인 요청의 지금 상태 */
   approvalStatus?: string;
+  /** 형식 검사(`VALIDATION_ERROR`)에 걸린 칸. 같은 칸은 한 번만 적는다. */
+  invalidFields?: string[];
+  /** 워크스페이스에서 먼저 돌고 있는 시나리오 실행. 다른 절차집의 것일 수 있다. */
+  activeRun?: { runId: string; procedureBookId: string };
 }
 
 function field<T>(details: unknown, key: string): T | undefined {
@@ -48,6 +53,18 @@ function readDefinitionErrors(details: unknown): ProcedureBookDefinitionErrors |
   };
 }
 
+function readInvalidFields(details: unknown): string[] | undefined {
+  if (!Array.isArray(details)) return undefined;
+  const names = details.map((item) => field<unknown>(item, "field"));
+  return [...new Set(names.filter((name) => typeof name === "string"))];
+}
+
+function readActiveRun(details: unknown): ProcedureBookApiError["activeRun"] {
+  const runId = field<unknown>(details, "runId");
+  const procedureBookId = field<unknown>(details, "procedureBookId");
+  return typeof runId === "string" && typeof procedureBookId === "string" ? { runId, procedureBookId } : undefined;
+}
+
 export function readProcedureBookError(error: unknown): ProcedureBookApiError {
   if (!axios.isAxiosError<ApiErrorBody>(error)) return {};
   const details = extractApiDetails(error);
@@ -60,6 +77,8 @@ export function readProcedureBookError(error: unknown): ProcedureBookApiError {
     usages: Array.isArray(usages) ? usages : undefined,
     openApprovalRequests: field<number>(details, "openApprovalRequests"),
     approvalStatus: field<string>(details, "status"),
+    invalidFields: readInvalidFields(details),
+    activeRun: readActiveRun(details),
   };
 }
 
@@ -121,4 +140,32 @@ export function sharedTemplateErrorMessage(
     }
   }
   return serverErrorMessage(error, t, fallback, SHARED_TEMPLATE_ERRORS);
+}
+
+/** 시나리오를 저장할 때 받는 코드의 문구 */
+export const SCENARIO_SAVE_ERRORS: ServerErrorKeyTable = {
+  [SOP_SCENARIO_ERROR_CODES.revisionConflict]: "procedureBooks.scenarios.conflict",
+  [SOP_SCENARIO_ERROR_CODES.limitExceeded]: "procedureBooks.scenarios.limitReached",
+  [SOP_SCENARIO_ERROR_CODES.notFound]: "procedureBooks.scenarios.notFound",
+  [SOP_SCENARIO_ERROR_CODES.validation]: "procedureBooks.scenarios.saveInvalid",
+};
+
+/** 시나리오를 돌리라고 요청할 때 받는 코드의 문구 */
+export const SCENARIO_RUN_ERRORS: ServerErrorKeyTable = {
+  [PROCEDURE_BOOK_ERROR_CODES.revisionConflict]: "procedureBooks.scenarios.dialog.draftConflict",
+  [PROCEDURE_BOOK_ERROR_CODES.modelConfigNotFound]: "procedureBooks.scenarios.dialog.modelMissing",
+  [SOP_SCENARIO_ERROR_CODES.runInProgress]: "procedureBooks.scenarios.dialog.inProgressElsewhere",
+  [SOP_SCENARIO_ERROR_CODES.defaultModelMissing]: "procedureBooks.scenarios.dialog.defaultModelMissing",
+  [SOP_SCENARIO_ERROR_CODES.notFound]: "procedureBooks.scenarios.dialog.targetGone",
+  [SOP_SCENARIO_ERROR_CODES.validation]: "procedureBooks.scenarios.dialog.invalid",
+};
+
+/** 시나리오 요청의 실패 문구 키. `table` 에 없는 코드는 공용 표에 있어도 `fallback` 하나로 알린다. */
+export function scenarioErrorKey(
+  error: unknown,
+  table: ServerErrorKeyTable,
+  fallback: TranslationKey,
+): TranslationKey {
+  const { key, source } = resolveServerError(error, table);
+  return key && source === "override" ? key : fallback;
 }

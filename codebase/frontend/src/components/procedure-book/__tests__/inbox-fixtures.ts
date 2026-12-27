@@ -18,6 +18,7 @@ export function makeInboxItem(id: number, overrides: Partial<SopInboxItem> = {})
     changedBy: null,
     changedAt: null,
     result: null,
+    lastFailureReason: null,
     ...overrides,
   };
 }

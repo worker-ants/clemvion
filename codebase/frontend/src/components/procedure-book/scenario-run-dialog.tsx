@@ -2,7 +2,6 @@
 
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import axios from "axios";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { LlmConfigSelector } from "@/components/llm-config/llm-config-selector";
@@ -17,7 +16,6 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { extractApiDetails, type ApiErrorBody } from "@/lib/api/errors";
 import {
   PROCEDURE_BOOK_ERROR_CODES,
   procedureBooksApi,
@@ -30,9 +28,8 @@ import {
   SOP_SCENARIO_RUN_TURN_LIMIT,
 } from "@/lib/api/sop-scenarios";
 import { useT, type TranslationKey } from "@/lib/i18n";
-import { isRecord } from "./definition-model";
 import { Notice } from "./notice";
-import { readProcedureBookError } from "./procedure-book-errors";
+import { readProcedureBookError, SCENARIO_RUN_ERRORS, scenarioErrorKey } from "./procedure-book-errors";
 import { countSelection } from "./scenario-model";
 import { useStartScenarioRun } from "./use-sop-scenarios";
 
@@ -100,22 +97,19 @@ function ScenarioRunDialogBody({
   const tooMany = selection.tooManyScenarios || selection.tooManyTurns;
 
   const handleError = (error: unknown) => {
-    const { code, check } = readProcedureBookError(error);
+    const { code, check, activeRun } = readProcedureBookError(error);
     if (code === PROCEDURE_BOOK_ERROR_CODES.checkFailed) {
       toast.error(t("procedureBooks.scenarios.dialog.checkFailed"));
       onCheckFailed(check);
       return onClose();
     }
-    if (code === SOP_SCENARIO_ERROR_CODES.runInProgress) {
-      const details = axios.isAxiosError<ApiErrorBody>(error) ? extractApiDetails(error) : undefined;
-      if (isRecord(details) && details.procedureBookId === bookId && typeof details.runId === "string") {
-        toast.error(t("procedureBooks.scenarios.dialog.inProgress"));
-        onRunning(details.runId);
-        return onClose();
-      }
+    if (code === SOP_SCENARIO_ERROR_CODES.runInProgress && activeRun?.procedureBookId === bookId) {
+      toast.error(t("procedureBooks.scenarios.dialog.inProgress"));
+      onRunning(activeRun.runId);
+      return onClose();
     }
     setConflict(code === PROCEDURE_BOOK_ERROR_CODES.revisionConflict);
-    setErrorKey(errorMessageKey(code));
+    setErrorKey(scenarioErrorKey(error, SCENARIO_RUN_ERRORS, "procedureBooks.scenarios.dialog.failed"));
   };
   const submit = () => {
     setErrorKey(null);
@@ -214,23 +208,4 @@ function ScenarioRunDialogBody({
       </DialogFooter>
     </div>
   );
-}
-
-function errorMessageKey(code: string | undefined): TranslationKey {
-  switch (code) {
-    case PROCEDURE_BOOK_ERROR_CODES.revisionConflict:
-      return "procedureBooks.scenarios.dialog.draftConflict";
-    case PROCEDURE_BOOK_ERROR_CODES.modelConfigNotFound:
-      return "procedureBooks.scenarios.dialog.modelMissing";
-    case SOP_SCENARIO_ERROR_CODES.runInProgress:
-      return "procedureBooks.scenarios.dialog.inProgressElsewhere";
-    case SOP_SCENARIO_ERROR_CODES.defaultModelMissing:
-      return "procedureBooks.scenarios.dialog.defaultModelMissing";
-    case SOP_SCENARIO_ERROR_CODES.notFound:
-      return "procedureBooks.scenarios.dialog.targetGone";
-    case SOP_SCENARIO_ERROR_CODES.validation:
-      return "procedureBooks.scenarios.dialog.invalid";
-    default:
-      return "procedureBooks.scenarios.dialog.failed";
-  }
 }

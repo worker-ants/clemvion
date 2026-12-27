@@ -31,13 +31,20 @@ export interface SopInboxItemRef {
   executionId: string;
 }
 
-/** 저장할 다시 분류 결과 */
-export interface SopInboxClassification {
-  outcome: SopInboxResult;
-  reason: SopInboxFailureReason | null;
-  conceptId: string | null;
-  procedureId: string | null;
-}
+/** 저장할 다시 분류 결과. 실패하면 이유만 저장한다. */
+export type SopInboxClassification =
+  | {
+      outcome: SopInboxResult;
+      reason: null;
+      conceptId: string | null;
+      procedureId: string | null;
+    }
+  | {
+      outcome: 'failed';
+      reason: SopInboxFailureReason;
+      conceptId: null;
+      procedureId: null;
+    };
 
 export type SopInboxLeaseState =
   | 'leased'
@@ -259,8 +266,9 @@ export async function leaseInboxItems(
 }
 
 /**
- * 결과를 적고 점유를 푼다. `resolved` 는 절차집이 메시지를 받은 결과이고 상태가 아직 열려 있고 쓴 버전이 아직 최신일 때만
- * 적는다. 행을 먼저 잠그고 잠근 뒤의 상태로 판정한다. 잠그지 않고 조인한 행으로 판정하면 기다리는 동안 저장된 제외를 보지 못한다.
+ * 판정한 결과를 적고 앞선 실패 이유를 비운 뒤 점유를 푼다. `resolved` 는 절차집이 메시지를 받은 결과이고 상태가 아직 열려
+ * 있고 쓴 버전이 아직 최신일 때만 적는다. 행을 먼저 잠그고 잠근 뒤의 상태로 판정한다. 잠그지 않고 조인한 행으로 판정하면
+ * 기다리는 동안 저장된 제외를 보지 못한다.
  */
 const SAVE_RESULT_SQL = `
 WITH target AS (
@@ -273,21 +281,21 @@ WITH target AS (
   FOR UPDATE
 ), judged AS (
   SELECT t.trace_event_id,
-         ($11::boolean
-          AND t.status = ANY($12::text[])
-          AND $7::int = (SELECT max(v.version) FROM procedure_book_version v
+         ($10::boolean
+          AND t.status = ANY($11::text[])
+          AND $6::int = (SELECT max(v.version) FROM procedure_book_version v
                          WHERE v.procedure_book_id = t.procedure_book_id)) AS resolves
   FROM target t
 )
 UPDATE sop_inbox_item i
 SET result = $5,
-    result_reason = $6,
-    result_version = $7,
-    result_concept_id = $8,
-    result_procedure_id = $9,
+    result_reason = NULL,
+    result_version = $6,
+    result_concept_id = $7,
+    result_procedure_id = $8,
     result_at = now(),
     status = CASE WHEN j.resolves THEN 'resolved' ELSE i.status END,
-    status_changed_by = CASE WHEN j.resolves THEN $10::uuid ELSE i.status_changed_by END,
+    status_changed_by = CASE WHEN j.resolves THEN $9::uuid ELSE i.status_changed_by END,
     status_changed_at = CASE WHEN j.resolves THEN now() ELSE i.status_changed_at END,
     lease_token = NULL,
     lease_until = NULL,
@@ -296,7 +304,23 @@ FROM judged j
 WHERE i.trace_event_id = j.trace_event_id
 RETURNING i.status`;
 
-/** 다시 분류 결과를 저장하고 저장한 뒤의 상태를 돌려준다. 점유를 잃었거나 항목이 지워졌으면 저장하지 않고 null 이다. */
+/** 실패한 이유를 적고 점유를 푼다. 앞서 판정한 결과와 상태는 그대로 둔다. */
+const SAVE_FAILURE_SQL = `
+UPDATE sop_inbox_item
+SET result_reason = $5,
+    lease_token = NULL,
+    lease_until = NULL,
+    updated_at = now()
+WHERE trace_event_id = $1
+  AND procedure_book_id = $2
+  AND workspace_id = $3
+  AND lease_token = $4
+RETURNING status`;
+
+/**
+ * 다시 분류 결과를 저장하고 저장한 뒤의 상태를 돌려준다. 실패했으면 이유만 적는다. 점유를 잃었거나 항목이 지워졌으면
+ * 저장하지 않고 null 이다.
+ */
 export async function saveInboxResult(
   db: SopInboxDb,
   scope: SopInboxScope,
@@ -311,21 +335,22 @@ export async function saveInboxResult(
   },
 ): Promise<SopInboxStatus | null> {
   const { classification } = input;
+  const target = [input.id, scope.bookId, scope.workspaceId, input.leaseToken];
+  const saved: unknown =
+    classification.outcome === 'failed'
+      ? await db.query(SAVE_FAILURE_SQL, [...target, classification.reason])
+      : await db.query(SAVE_RESULT_SQL, [
+          ...target,
+          classification.outcome,
+          input.version,
+          classification.conceptId,
+          classification.procedureId,
+          input.userId,
+          SOP_INBOX_RESOLVING_RESULTS.includes(classification.outcome),
+          [...SOP_INBOX_OPEN_STATUSES],
+        ]);
   const rows = updateReturningRows<{ status: SopInboxStatus }>(
-    await db.query(SAVE_RESULT_SQL, [
-      input.id,
-      scope.bookId,
-      scope.workspaceId,
-      input.leaseToken,
-      classification.outcome,
-      classification.reason,
-      input.version,
-      classification.conceptId,
-      classification.procedureId,
-      input.userId,
-      SOP_INBOX_RESOLVING_RESULTS.includes(classification.outcome),
-      [...SOP_INBOX_OPEN_STATUSES],
-    ]),
+    saved,
     'saveInboxResult',
   );
   return rows[0]?.status ?? null;

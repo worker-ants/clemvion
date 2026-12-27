@@ -631,8 +631,8 @@ export class ExecutionsService {
     // `applyExecutionSnapshot` 가 그 불일치를 resume 으로 오인해 waiting UI
     // 를 wipe — Carousel 버튼이 콜백 없이 disabled 로 stuck.
     //
-    // `REPEATABLE READ` 트랜잭션 안에서 두 SELECT 를 묶어, 동일 snapshot 시점
-    // 의 일관된 데이터만 응답한다. 단순 read 라 deadlock 위험 없음.
+    // `REPEATABLE READ` 트랜잭션 안에서 이 응답의 SELECT 를 모두 묶어, 동일 snapshot
+    // 시점의 일관된 데이터만 응답한다. 단순 read 라 deadlock 위험 없음.
     return this.executionRepository.manager.transaction(
       'REPEATABLE READ',
       async (manager): Promise<ExecutionDetailDto> => {
@@ -648,8 +648,8 @@ export class ExecutionsService {
           });
         }
 
-        // nodeExecutions 와 executionPath 조회는 서로 독립적이므로 RTT 단축을
-        // 위해 병렬로 실행한다.
+        // nodeExecutions 와 executionPath 조회는 서로 기다릴 필요가 없어 함께 보낸다.
+        // 트랜잭션의 연결 하나를 쓰므로 DB 에서는 차례로 실행된다.
         const [nodeExecutions, pathRows] = await Promise.all([
           manager.find(NodeExecution, {
             where: { executionId: id },

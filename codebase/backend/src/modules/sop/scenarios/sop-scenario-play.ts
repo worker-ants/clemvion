@@ -44,11 +44,14 @@ import { sanitizeSopTraceData } from '../trace/sop-trace-sanitize';
 import {
   comparableSopScenarioExpect,
   hasSopScenarioExpectation,
+  isBlankCase,
   type SopScenarioDefinition,
+  type SopScenarioExpect,
   type SopScenarioTurn,
   type SopScenarioTurnInput,
 } from './sop-scenario-definition';
 import { toStorableJson } from './sop-scenario-json';
+import { redactSopScenarioFailures } from './sop-scenario-redact';
 import {
   SopScenarioStopError,
   SopScenarioTools,
@@ -205,13 +208,17 @@ export async function playSopScenario(
 /**
  * 저장할 모양으로 바꾼다. 추적 이벤트와 같은 함수로 자격 증명을 가리고 길이를 줄인다. 줄인 자리는 `truncated` 에 남는다.
  * 견주는 일은 이 앞에서 끝난다.
+ *
+ * 저장하지 못하는 글자는 가리기 전에 고친다. NUL 이 끼어 끊긴 자격 증명은 가림 패턴에 걸리지 않는다.
  */
 export function toStoredSopScenarioTurn(
   turn: SopScenarioTurnResult,
 ): SopScenarioStoredTurn {
-  return toStorableJson(
-    sanitizeSopTraceData({ ...turn }),
-  ) as SopScenarioStoredTurn;
+  const storable = toStorableJson(turn) as SopScenarioTurnResult;
+  return sanitizeSopTraceData({
+    ...storable,
+    failures: redactSopScenarioFailures(storable.failures),
+  });
 }
 
 interface PlayedTurn {
@@ -268,21 +275,36 @@ async function playTurn(
   }
 
   // 기대를 적지 않은 턴도 확인 없이 상태를 바꿨는지는 본다.
-  const { failures } = checkSopGoldenTurn(
-    comparableSopScenarioExpect(turn.expect),
-    { state: result.state, trace: result.trace, book: version.book },
-  );
+  const expect = comparableSopScenarioExpect(turn.expect);
+  const { failures } = checkSopGoldenTurn(expect, {
+    state: result.state,
+    trace: result.trace,
+    book: version.book,
+  });
   return {
     result: {
       input: turn.input,
       reply: replyView(result.reply),
       actual: actualOf(result),
       judged: hasSopScenarioExpectation(turn.expect),
-      failures,
+      failures: withoutBlankCases(failures, expect),
       stop: null,
     },
     next: result.state,
   };
+}
+
+/** 중간의 빈 요청 건은 뒤 요청 건의 차례만 맞춘다. 그 자리에 요청 건이 없다는 실패는 뺀다. */
+function withoutBlankCases(
+  failures: SopGoldenFailure[],
+  { cases = [] }: SopScenarioExpect,
+): SopGoldenFailure[] {
+  const blank = new Set(
+    cases.flatMap((item, index) =>
+      isBlankCase(item) ? [`cases[${index}]`] : [],
+    ),
+  );
+  return failures.filter(({ path }) => !blank.has(path));
 }
 
 function stopOf(err: SopScenarioStopError): SopScenarioStop {

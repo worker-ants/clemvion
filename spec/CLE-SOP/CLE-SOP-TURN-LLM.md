@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "3306f2042e116d1548bcb78fccb91aee83012e50874ddbd0be15999113a0f600"
+content_hash: "7d8ea16a892840e7887f3b09f5e43d85a02547e9a3b429025ef9d6cb00517ac2"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-WP1S2A"
 source_paths: []
-mirror_sha256: "86cc1eaf88c2fc0cadf5a604780eacd94d998d5b5d98dff541b7bf0d05dabf0b"
-etag: "sha256-c6a759566c47dd22876eecdd93edb5ecafa0b12989099d8654156dcfa0ca02c8"
+mirror_sha256: "5ffcace8f80c4d9b65f6d18e5f97903f4cc7e2a3bff84bd156c4c7ee74a2b9fe"
+etag: "sha256-faf5e752088df16558ab567dcdcde0420b455b956abac66ee3ff22d38f855217"
 ---
 ## 개요
 
@@ -168,13 +168,13 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 
 ## 사용량 기록
 
-- 연산마다 [LLM 사용량](../CLE-AI/CLE-AI-USAGE.md)의 `llm_usage_log` 에 한 줄을 남긴다. 실행 · 노드 귀속은 턴 맥락의 workflowId · executionId · nodeExecutionId 로 한다.
+- 연산마다 [LLM 사용량](../CLE-AI/CLE-AI-USAGE.md)의 `llm_usage_log` 에 한 줄을 남긴다. 실행 · 노드 귀속은 턴 맥락의 workflowId · executionId · nodeExecutionId 로 한다. 턴 밖에서 같은 연산을 부르는 [보강함의 다시 분류](CLE-SOP-INBOX.md#분류에-쓰는-값)와 [시나리오 실행](CLE-SOP-SCENARIO.md#모델과-임베딩)은 이 셋을 비운다([사용량 귀속 현황](../CLE-AI/CLE-AI-USAGE.md#사용량-귀속-현황)).
 - 어댑터의 재시도도 제공자를 부른 것이라 줄을 남긴다. 턴 한도의 LLM 호출 수에는 포트 호출 하나로 센다.
 - `llm_usage_log` 줄은 `chat` 호출이 끝날 때마다 쌓인다. 턴 끝 저장과 묶이지 않아서 턴이 크래시로 끊기거나 턴 끝 저장이 적용되지 않아도 남는다([진행 중인 턴과 실행 종결](CLE-SOP-TURN-RESIL.md#진행-중인-턴과-실행-종결)).
 - 임베딩 호출은 기록하지 않는다. 지금 임베딩 사용량 기록이 없는 것과 같다.
 - 지식 저장소의 LLM 그레이딩은 이 문서의 연산이 아니다. 노드에 귀속되지 않고 워크스페이스 사용량으로만 남는다([기록과 사용량](CLE-SOP-TOOL-SERVICE-KB.md#기록과-사용량)).
 - 턴마다 `turnDebug` 항목 하나에 그 턴의 LLM 요청 · 응답 본문을 부른 순서대로 남긴다. 호출 기록의 형식은 [AI 에이전트 디버그 출력](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md)을 따르고 항목 모양과 저장 시점은 [출력과 절차 추적 「LLM 호출 기록」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#llm-호출-기록)이 정한다.
-- 연산 이름 · 프롬프트 버전과 해시 · 모델 · 사용량 · 걸린 시간은 추적의 `llm` 이벤트에 남는다. `llm` 이벤트는 `turnIndex` 와 `callIndex` 로 `turnDebug` 항목을 가리킨다([추적 이벤트 「LLM 호출」](CLE-SOP-EVAL-TRACE.md#llm-호출)).
+- 연산 이름 · 프롬프트 버전과 해시 · 모델 · 사용량 · 걸린 시간은 추적의 `llm` 이벤트에 남는다. 턴 밖의 호출은 추적을 남기지 않는다. `llm` 이벤트는 `turnIndex` 와 `callIndex` 로 `turnDebug` 항목을 가리킨다([추적 이벤트 「LLM 호출」](CLE-SOP-EVAL-TRACE.md#llm-호출)).
 
 ## 하위 문서
 
@@ -316,3 +316,4 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 - 본문이 19,966자로 한도(20,000자)에 닿아 「응답 작성」 절을 [응답 작성과 안내 문서 검색](CLE-SOP-TURN-LLM-REPLY.md)으로 옮겼다(NERV Task `CLE-T-S56K6B`). 옮긴 절의 결정 근거도 함께 옮기고 결정일은 그대로 두었다.
 - 다른 문서나 코드 주석이 가리키는 제목은 요약과 링크로 남겼다.
 - 기각: 중복 서술만 걷어내는 안. 걷어낼 중복이 적어 다음 개정에서 다시 한도에 닿는다.
+

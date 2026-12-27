@@ -2,19 +2,19 @@
 id: "CLE-API-CONV-URL"
 title: "HTTP API 규약 — URL 과 요청"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-CONV"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-CONV"]
 area: "CLE-API"
-content_hash: "5b4259a9a82dd14eb3022b36fb757ed5c7e43db786c8c60a981461f240de1e5c"
+content_hash: "3a1474d190bef756ea6e043d79beb4dd9c2e43ce7e70805a9a6383564c5a9231"
 read_as: "approved_fallback"
-task: "CLE-T-17CZN9"
+task: "CLE-T-Y9P0GB"
 source_paths: []
-mirror_sha256: "44b4fabb7c4a9a986734ad1e8f1cb19f423ea9596bb70c94646a7304a4686010"
-etag: "sha256-7197425a23b21f2a6936ccf815e55db7ec3cd549a84c7b4c727505abc1363ae6"
+mirror_sha256: "dfb9f54bc892f206455209fc5b5e082d46f0a4a8d335a752d7410a8549120a37"
+etag: "sha256-a951227acc113ee8416cd9ac12f4adcde4a2d1a2fd3b544923ac38f69f42c793"
 ---
 ## 개요
 
@@ -48,6 +48,7 @@ etag: "sha256-7197425a23b21f2a6936ccf815e55db7ec3cd549a84c7b4c727505abc1363ae6"
 | **예외: 인앱 알림의 일괄 동작** `/api/notifications/{action}`. 모두 읽음(`POST /api/notifications/mark-all-read`)과 모두 닫기(`POST /api/notifications/dismiss-all`)는 자원 하나가 아니라 본인 알림 여러 건에 한꺼번에 하는 동작이다. 「자원 액션」 행(`/{id}/{action}`)에서 벗어난 기존 이름이고 선례로 삼지 않는다. 근거는 Rationale 「인앱 알림의 읽음 경로와 일괄 동작을 §12.1 · §2.2 의 예외로 적었다」에 있고 동작은 [알림](../CLE-OBS/CLE-OBS-NOTIFY.md) 이 정한다 | `/api/notifications/mark-all-read`, `/api/notifications/dismiss-all` |
 | **예외: 외부 벤더에 등록하는 경로** `/api/3rd-party/{provider}/...`. 쇼핑몰 앱 설치 진입점(App URL)과 통합 OAuth 콜백이다. 두 URL 은 Cafe24 · MakeShop 개발자 센터와 OAuth 제공자 콘솔에 등록하고, 벤더는 등록값과 같은 URL 로만 브라우저를 보낸다. 그래서 리소스 이름 규칙보다 등록한 URL 을 바꾸지 않는 쪽을 앞세운다. 모두 `@Public()` 라우트다. 이 prefix 아래에는 벤더에 등록하는 경로만 둔다. 사용자 소셜 로그인 콜백(`/api/auth/oauth/:provider/callback`)과 따로 등록하는 것은 [OAuth 연결 시작](../CLE-INT/CLE-INT-OAUTH-BEGIN.md#제공자별-설정) 이, 요청 빈도 제한은 [§7](CLE-API-CONV-RATE.md#7-요청-빈도-제한) 이 정한다 | `GET /api/3rd-party/cafe24/install/:installToken`, `GET /api/3rd-party/makeshop/install/:installToken`, `GET /api/3rd-party/:provider/callback` |
 | **예외: 관측용 단일 뷰** `/api/{view}[/{section}]`. 대시보드 · 시스템 상태 · 헬스 체크는 늘어나는 자원 목록이 아니라 집계를 한 번 보여 주는 뷰라 단수 이름을 쓴다. 하위 세그먼트는 뷰 안의 구역 이름이다(`summary`, `recent-executions`, `overview`, `live`). 범위는 서로 다르다. `/api/dashboard/*` 는 현재 워크스페이스 범위(§2.3)이고 `/api/system-status/overview` 는 아래 「시스템 전역 API 예외」, `/api/health` 는 `@Public()` 이다. 관측 뷰에만 이 형태를 쓰고 그 밖의 자원은 복수형 명사를 쓴다 | `GET /api/dashboard/summary`, `GET /api/dashboard/recent-executions`, `GET /api/system-status/overview`, `GET /api/health`, `GET /api/health/live` |
+| **예외: 부모마다 하나뿐인 하위 자원** `/api/{resource}/{id}/{name}`. 부모 자원 하나에 하나만 있어서 id 로 고를 것이 없으면 단수 이름을 쓴다. 조회뿐 아니라 `PATCH` 로 고치는 것도 이 형태다. 여기에 하는 부수 동작은 위의 「RPC 형태 하위 채널 액션」을 따른다 | `GET /api/executions/:executionId/sop-trace`, `GET /api/procedure-books/:id/inbox`, `PATCH /api/procedure-books/:id/inbox` |
 | **예외: 통합 관리의 기존 이름**. 추가 권한 요청 `POST /api/integrations/:id/request-scopes` 는 목적어(`scopes`)를 액션 이름에 넣었다. 공개 범위 전환 `PATCH /api/integrations/:id/scope` 는 `PATCH /:id { scope }` 대신 하위 경로를 쓴다. API 카탈로그 `GET /api/integrations/services/:type/catalog` 는 통합 id 가 아닌 서비스 유형 아래에 단수 `catalog` 를 둔다. 목록 검색 파라미터는 §4.1 의 `search` 가 아니라 `q` 다. 모두 규칙에서 벗어난 기존 이름이고 선례로 삼지 않는다. 동작은 [통합 관리 API](../CLE-INT/CLE-INT-MANAGE-API.md) 가 정한다 | `/api/integrations/:id/request-scopes`, `/api/integrations/:id/scope`, `/api/integrations/services/:type/catalog`, `GET /api/integrations?q=` |
 | **예외: 초대 수락** `POST /api/workspaces/invitations/accept`. 수락하는 사람은 아직 그 워크스페이스의 멤버가 아니고 워크스페이스 id 대신 초대 토큰으로 대상을 찾는다. 그래서 §2.3 의 `/api/workspaces/:id/...` 형태를 쓰지 않는다. 규칙에서 벗어난 기존 이름이고 선례로 삼지 않는다. 동작은 [워크스페이스와 멤버 — 초대](../CLE-ACCT/CLE-ACCT-WS-INVITE.md) 가 정한다 | `POST /api/workspaces/invitations/accept` |
 
@@ -225,6 +226,7 @@ NERV Task `CLE-T-SRXR5W` · `CLE-T-62B0J9` 와 `CLE-T-B9CRCF` 6번 항목을 한
 - **컬렉션 수준 액션은 예외가 아니라 규칙 행으로 두었다.** 저장 전 입력 검사(`precheck`) · 연결 시험(`preview-test`) · 모델 목록 미리 보기(`preview-models`) · 임베딩 시험(`embedding-probe`) · 외부 흐름 시작(`oauth/begin`)이 세 모듈에 걸쳐 같은 형태로 있다. 대상이 아직 저장되지 않아 붙일 id 가 없으니 자원 액션 형태를 쓸 수 없다. 같은 형태가 되풀이되므로 예외를 하나씩 늘리기보다 규칙으로 적었다. 인앱 알림의 `mark-all-read` · `dismiss-all` 은 이미 있는 자원 여러 건을 바꾸는 동작이라 이 규칙에 넣지 않고 예외로 남겼다. 일괄 변경까지 이 규칙으로 받으면 `/{id}/{action}` 대신 컬렉션 경로에 동사를 붙이는 길이 열린다.
 - **`/api/3rd-party` 는 벤더 등록값이라 예외로 두었다.** 이 경로를 규칙에 맞게 옮기면 벤더 개발자 센터와 제공자 콘솔의 등록값을 모두 바꿔야 하고, 바꾸기 전에 이미 설치한 앱의 App URL 은 옛 경로를 계속 부른다.
 - **관측 뷰는 단수 이름을 예외로 적었다(`CLE-T-B9CRCF` 6번).** `/api/dashboards` 같은 복수형은 대시보드가 여러 개인 것처럼 읽힌다. 경로를 바꾸면 프런트엔드 호출을 함께 바꿔야 하는데 얻는 것이 없다. `/api/system-status` · `/api/health` 도 같은 부류라 한 행에 묶었다.
+- **부모마다 하나뿐인 하위 자원은 행을 따로 두었다(2026-12-27).** 실행의 절차 추적(`sop-trace`)과 절차집의 보강함(`inbox`)은 하나뿐이라 단수라는 점만 관측 뷰와 같다. 경로가 부모 id 아래에 있고 보강함은 상태를 바꾸는 요청도 받으므로 관측 뷰 행에 넣지 않았다.
 - **통합 관리의 기존 이름 네 개는 notifications 행처럼 «선례로 삼지 않는다» 로 적었다.** 동작에는 문제가 없고 프런트엔드와 문서가 이미 쓰는 이름이다.
 - **시스템 전역 API 예외에 전제를 적었다(`CLE-T-62B0J9`).** 가드가 멤버십을 보지 않는 것은 라우트가 워크스페이스 데코레이터를 하나도 쓰지 않기 때문이다. 이 전제가 없으면 «전역 API 는 `X-Workspace-Id` 를 무시한다» 가 데코레이터를 붙인 라우트에도 맞는 말로 읽힌다. §2.3 의 경로 파라미터 예외에 `@WorkspaceId()` 를 함께 쓸 때의 단서를 더한 것도 같은 이유다.
 
@@ -253,3 +255,4 @@ NERV Task `CLE-T-B52SF3` 다. 절차집의 `POST /api/procedure-books/:id/versio
 
 - 기각: 경로를 `/api/procedure-book-versions/:id/restore` 처럼 최상위로 옮기는 안. 이미 쓰는 경로가 바뀌고 워크플로우 버전 복원과 모양이 갈린다.
 - 기각: `restore` 를 절차집의 액션으로 두고 버전 번호를 본문으로 받는 안. 어느 버전에 하는 동작인지 URL 에 드러나지 않는다.
+

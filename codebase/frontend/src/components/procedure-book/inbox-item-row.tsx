@@ -24,7 +24,7 @@ const STATUS_BADGES: Record<SopInboxStatus, "default" | "success" | "warning" | 
   dismissed: "outline",
 };
 
-/** 묶음을 펼치면 보이는 항목 하나. 원문 · 상태 · 승인 버전 · 다시 분류 결과와 실행 상세 링크를 보인다. */
+/** 묶음을 펼치면 보이는 항목 하나. 원문 · 상태 · 승인 버전 · 다시 분류 결과 · 실패 이유와 실행 상세 링크를 보인다. */
 export function InboxItemRow({
   item,
   canEdit,
@@ -74,7 +74,7 @@ export function InboxItemRow({
           </Badge>
         )}
       </div>
-      {(item.textState === "cut" || item.result) && (
+      {(item.textState === "cut" || item.result || item.lastFailureReason) && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {item.textState === "cut" && (
             <Badge variant="outline">{t("procedureBooks.inbox.textCut")}</Badge>
@@ -83,6 +83,13 @@ export function InboxItemRow({
           {item.result && item.textState === "cut" && (
             <span className="text-[hsl(var(--muted-foreground))]">
               {t("procedureBooks.inbox.classifiedWithCut")}
+            </span>
+          )}
+          {item.lastFailureReason && (
+            <span className="text-[hsl(var(--destructive))]">
+              {t("procedureBooks.inbox.lastFailure", {
+                reason: t(`procedureBooks.inbox.reason.${item.lastFailureReason}`),
+              })}
             </span>
           )}
         </div>
@@ -120,7 +127,6 @@ function ResultLine({ result }: { result: SopInboxResult }) {
   const parts = [
     t(`procedureBooks.inbox.outcome.${result.outcome}`),
     found && (found.label || found.id),
-    result.reason && t(`procedureBooks.inbox.reason.${result.reason}`),
     `v${result.version}`,
   ];
   return <span>{parts.filter(Boolean).join(" · ")}</span>;
