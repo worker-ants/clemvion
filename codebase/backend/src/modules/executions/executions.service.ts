@@ -64,20 +64,6 @@ export const RERUN_CHAIN_DEPTH_LIMIT = 32;
 // 무한 루프 방어로 한도의 2배에서 중단.
 const RERUN_CHAIN_WALK_MAX = RERUN_CHAIN_DEPTH_LIMIT * 2;
 
-/**
- * 종결 상태 (`completed` / `failed` / `cancelled`) 실행의 findById 응답은 불변이다.
- * WS 구독자 다수가 동시에 동일 execution 채널에 구독해 반복 fetch 가 발생하면
- * REPEATABLE READ 트랜잭션 + 3개 SELECT 가 매번 실행돼 DB 부하가 누적된다.
- * 본 인스턴스 메모리 LRU 로 1차 캐시 — 종결 상태 진입 후의 모든 fetch 는 O(1).
- *
- * 캐시 제외: PENDING / RUNNING / WAITING_FOR_INPUT — 진행 중에는 nodeExecutions 가
- * 증가하므로 stale 우려.
- *
- * 인스턴스 수직 캐시이므로 멀티 인스턴스 hit ratio 는 sticky session WS 배포에서
- * 자연스럽게 보장된다. 멀티 인스턴스 cross-hit 이 필요하면 Redis 로 승격 가능.
- */
-export const SNAPSHOT_CACHE_MAX_ENTRIES = 256;
-
 /** 실행 한 건의 노드 실행 집계 (목록 Nodes 열 · 응답의 `*NodeCount` 세 값). */
 type NodeExecutionCounts = { total: number; completed: number; failed: number };
 
@@ -140,7 +126,6 @@ export type ReRunResponse = ExecutionDetailDto & {
  *
  * **Pure function**: 원본 TypeORM 엔티티를 변이하지 않고 정규화가 필요한 row 만
  * `{ ...ne, status: WAITING_FOR_INPUT }` 으로 교체한 새 배열을 반환한다.
- * `snapshotCache` 에 저장될 때 변이된 참조가 공유되는 캐시 오염을 방지한다.
  *
  * **동기화 의무 (의도적 중복 방어 레이어)**: 이 함수의 판정 조건
  * (`running`/`pending` + `outputData.status==='waiting_for_input'` 또는 AI 대화 재개
@@ -214,11 +199,6 @@ function reRunOriginalInput(
 
 @Injectable()
 export class ExecutionsService {
-  // 종결 상태 execution detail 의 인스턴스 LRU 캐시 (W-27).
-  // 삽입 순서 = LRU — Map iteration 이 삽입 순서를 보장하므로 별도 자료구조 없이
-  // size 초과 시 첫 키 (가장 오래된 진입) 를 evict.
-  private readonly snapshotCache = new Map<string, ExecutionDetailDto>();
-
   private readonly logger = new Logger(ExecutionsService.name);
 
   constructor(
@@ -235,47 +215,6 @@ export class ExecutionsService {
     private readonly auditLogsService: AuditLogsService,
     private readonly workspacesService: WorkspacesService,
   ) {}
-
-  private readSnapshotCache(id: string): ExecutionDetailDto | undefined {
-    const cached = this.snapshotCache.get(id);
-    if (cached !== undefined) {
-      // LRU: 최근 사용으로 갱신.
-      this.snapshotCache.delete(id);
-      this.snapshotCache.set(id, cached);
-    }
-    return cached;
-  }
-
-  private writeSnapshotCache(id: string, snapshot: ExecutionDetailDto): void {
-    // 진행 중 상태는 절대 캐시 금지 (stale 위험).
-    if (
-      snapshot.status !== ExecutionStatus.COMPLETED &&
-      snapshot.status !== ExecutionStatus.FAILED &&
-      snapshot.status !== ExecutionStatus.CANCELLED
-    ) {
-      return;
-    }
-    if (this.snapshotCache.has(id)) {
-      this.snapshotCache.delete(id);
-    } else if (this.snapshotCache.size >= SNAPSHOT_CACHE_MAX_ENTRIES) {
-      // 가장 오래된 키 evict.
-      // `.next().value` 는 `BuiltinIteratorReturn`(= `any`; `strictBuiltinIteratorReturn`
-      // 미설정) 탓에 `any` 다. 이 Map 의 키는 `string` 이라 단언으로 되돌린다 —
-      // 단언은 소거되므로 emit 은 종전 그대로다.
-      const oldest = this.snapshotCache.keys().next().value as
-        string | undefined;
-      if (oldest !== undefined) this.snapshotCache.delete(oldest);
-    }
-    this.snapshotCache.set(id, snapshot);
-  }
-
-  /**
-   * 외부에서 execution 상태가 변경됐을 가능성을 알리는 hook (예: cancel · 재실행).
-   * 캐시 stale 방지용 — 호출자는 mutation 후 호출.
-   */
-  invalidateSnapshotCache(id: string): void {
-    this.snapshotCache.delete(id);
-  }
 
   /**
    * IDOR 차단용 helper — execution 이 사용자의 workspace 에 속하는지 검증.
@@ -677,11 +616,13 @@ export class ExecutionsService {
     return this.toExecutionDtos(rows);
   }
 
+  /**
+   * 실행 상세. REST 조회와 WS `execution.snapshot` 이 함께 쓴다.
+   *
+   * 끝난 실행도 응답을 저장해 두지 않고 DB 에서 읽는다. 마지막 턴을 재시도하면 `failed` 가 다시 진행되고 백그라운드
+   * 본문은 부모 실행이 끝난 뒤에도 노드 실행을 남긴다. 근거와 잰 비용은 `CLE-API-WS-CONN` 의 Rationale 에 있다.
+   */
   async findById(id: string): Promise<ExecutionDetailDto> {
-    // W-27 — 종결 상태 execution snapshot 은 불변. 인스턴스 LRU 캐시에서 즉시 회신.
-    const cached = this.readSnapshotCache(id);
-    if (cached) return cached;
-
     // Carousel disabled stuck (Phase 3 fix) — Execution + NodeExecution 두 개의
     // SELECT 가 trxn 외부에서 별도로 실행되면, 그 사이에 엔진의
     // `waitForButtonInteraction` 트랜잭션이 commit 할 때 snapshot 이
@@ -692,7 +633,7 @@ export class ExecutionsService {
     //
     // `REPEATABLE READ` 트랜잭션 안에서 두 SELECT 를 묶어, 동일 snapshot 시점
     // 의 일관된 데이터만 응답한다. 단순 read 라 deadlock 위험 없음.
-    const snapshot = await this.executionRepository.manager.transaction(
+    return this.executionRepository.manager.transaction(
       'REPEATABLE READ',
       async (manager): Promise<ExecutionDetailDto> => {
         const execution = await this.withTriggerSourceRelations(
@@ -762,8 +703,6 @@ export class ExecutionsService {
         };
       },
     );
-    this.writeSnapshotCache(id, snapshot);
-    return snapshot;
   }
 
   /**
@@ -1018,9 +957,7 @@ export class ExecutionsService {
       })
       .execute();
 
-    // `affected=0` 이면 다른 요청이 먼저 상태를 바꿨다. 어느 쪽이든 상태가 바뀌었으므로 캐시된
-    // snapshot 은 stale 이다. 최신 상태는 응답을 조립하는 쪽(`stopWithResponse`)이 다시 읽는다.
-    this.invalidateSnapshotCache(id);
+    // `affected=0` 이면 다른 요청이 먼저 상태를 바꿨다. 최신 상태는 응답을 조립하는 쪽(`stopWithResponse`)이 다시 읽는다.
     return execution;
   }
 

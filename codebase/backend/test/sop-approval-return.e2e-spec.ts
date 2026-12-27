@@ -515,6 +515,8 @@ describe('고객 요청 승인이 대화로 돌아온다 (e2e)', () => {
         `UPDATE execution SET status = 'failed', conversation_thread = $2::jsonb WHERE id = $1`,
         [executionId, JSON.stringify(waiting.thread)],
       );
+      // 재시도하기 전에 한 번 읽는다. 아래 조회에는 재시도한 뒤의 상태가 나와야 한다.
+      expect(await executionStatus(executionId)).toBe('failed');
 
       const socket = await connectWs(BASE_URL, wsToken);
       try {
@@ -530,7 +532,6 @@ describe('고객 요청 승인이 대화로 돌아온다 (e2e)', () => {
       } finally {
         socket.close();
       }
-      // 재시도 전에 읽은 실행 상태가 조회 캐시에 남으므로 DB 에서 읽는다.
       await pollUntil(
         async () =>
           (await executionStatus(executionId)) === 'completed'
@@ -591,11 +592,9 @@ describe('고객 요청 승인이 대화로 돌아온다 (e2e)', () => {
   );
 
   async function executionStatus(executionId: string): Promise<string> {
-    const r = await db.query<{ status: string }>(
-      'SELECT status FROM execution WHERE id = $1',
-      [executionId],
-    );
-    return r.rows[0].status;
+    const res = await api.get(`/api/executions/${executionId}`);
+    expect(res.status).toBe(200);
+    return (res.body as { data: { status: string } }).data.status;
   }
 
   /** 수동으로 시작한 실행을 익명 웹채팅에서 시작한 것으로 바꾸고 두 시간 전에 만료된 토큰을 붙인다. */
