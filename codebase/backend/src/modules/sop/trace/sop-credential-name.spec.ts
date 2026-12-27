@@ -45,10 +45,51 @@ describe('isSopCredentialName', () => {
     expect(isSopCredentialName(name)).toBe(false);
   });
 
-  it('괄호가 길게 이어진 이름도 바로 판단한다', () => {
+  it.each([
+    'password',
+    'passwd',
+    'pwd',
+    'passcode',
+    'passphrase',
+    'secret',
+    'token',
+    'otp',
+    'apikey',
+    'privatekey',
+    'secretkey',
+    'accesskey',
+    '비밀번호',
+    '비밀번호확인',
+    '비번',
+    '암호',
+    '패스워드',
+    '토큰',
+    '시크릿',
+    '인증번호',
+    '인증코드',
+    '핀번호',
+    'pin번호',
+    'otp번호',
+    '비밀키',
+    '개인키',
+    '인증키',
+    '액세스키',
+    'api키',
+  ])('이 말로 끝나면 자격 증명이다: %s', (ending) => {
+    expect(isSopCredentialName(`회원 ${ending}`)).toBe(true);
+  });
+
+  // 고객이 보낸 카드 응답의 키가 그대로 이름이 된다. 길이 제한이 없어서 판단이 길이에 비례해야 한다.
+  it.each([
+    ['여는 괄호', '('.repeat(100_000)],
+    ['닫힌 괄호', `${'(a)'.repeat(100_000)}b`],
+    ['괄호 뒤 빈칸', `(a)${' '.repeat(100_000)}b`],
+    ['숫자', `${'1'.repeat(100_000)}a`],
+    ['숫자와 글자', '1a'.repeat(100_000)],
+    ['기호', '-'.repeat(100_000)],
+  ])('아주 긴 이름도 바로 판단한다: %s', (_kind, name) => {
     const started = performance.now();
-    expect(isSopCredentialName('('.repeat(20_000))).toBe(false);
-    expect(isSopCredentialName(`${'(a)'.repeat(20_000)}b`)).toBe(false);
+    expect(isSopCredentialName(name)).toBe(false);
     expect(performance.now() - started).toBeLessThan(1_000);
   });
 });

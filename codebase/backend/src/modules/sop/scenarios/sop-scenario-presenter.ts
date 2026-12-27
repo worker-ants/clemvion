@@ -165,8 +165,8 @@ export function presentScenarioTurn(
 }
 
 /**
- * 필요 값의 이름이 공용 마스킹도 아는 자격 증명 이름이면 그 마스킹이 `{ value, source }` 를 통째로 마커 글로 바꾼다. 그런 값도 선언한 모양으로
- * 돌려준다. 출처는 함께 가려져 알 수 없다.
+ * 필요 값의 이름이 공용 마스킹도 아는 자격 증명 이름이면 그 마스킹이 `{ value, source }` 를 통째로 마커 글로 바꾼다.
+ * 그런 값도 선언한 모양으로 돌려준다. 출처는 함께 가려져 알 수 없다.
  */
 function presentScenarioActual(
   actual: NonNullable<SopScenarioStoredTurn['actual']>,

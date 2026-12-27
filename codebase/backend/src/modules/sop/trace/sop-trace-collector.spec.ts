@@ -166,6 +166,17 @@ describe('SopTraceCollector', () => {
     expect(acquire.data).toEqual({ field: '비밀번호', value: '***' });
   });
 
+  it('고객이 아주 깊은 값을 보내도 저장 행을 만든다', () => {
+    const deep = JSON.parse(
+      `${'['.repeat(50_000)}${']'.repeat(50_000)}`,
+    ) as unknown;
+    const collector = new SopTraceCollector();
+    collector.emit(event('turn_start', { input: { changes: { 메모: deep } } }));
+
+    const [row] = collector.takeRows(CTX);
+    expect(JSON.stringify(row.data)).toContain('***');
+  });
+
   it('저장 행의 data 에는 배열 50개 상한과 16 KiB 상한도 걸린다', () => {
     const collector = new SopTraceCollector();
     const rows = Array.from(

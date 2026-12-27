@@ -2,6 +2,7 @@ import type { SopGoldenFailure } from '../eval/sop-golden-check';
 import {
   redactSopNamedValue,
   redactSopNamedValues,
+  redactSopSourcedValue,
   redactSopSourcedValues,
 } from '../trace/sop-credential-name';
 import type { SopScenarioStoredTurn } from './sop-scenario-play';
@@ -42,7 +43,10 @@ const redactActual = (actual: StoredActual): StoredActual => ({
   })),
 });
 
-/** 이름은 `path` 에 있다. 요청 건이 통째로 없으면 기대한 요청 건 전체가 `expected` 에 실린다. */
+/**
+ * 이름은 `path` 에 있다. 요청 건이 통째로 없으면 기대한 요청 건 전체가, 값이 통째로 없으면 기대한 값과 출처가 `expected` 에
+ * 실린다.
+ */
 function redactFailure(failure: SopGoldenFailure): SopGoldenFailure {
   const [, name, part] = COLLECTED_PATH.exec(failure.path) ?? [];
   if (name === undefined) {
@@ -52,7 +56,10 @@ function redactFailure(failure: SopGoldenFailure): SopGoldenFailure {
   if (part === 'source') return failure;
   return {
     ...failure,
-    expected: redactSopNamedValue(name, failure.expected),
+    expected:
+      part === 'value'
+        ? redactSopNamedValue(name, failure.expected)
+        : redactSopSourcedValue(name, failure.expected),
     actual: redactSopNamedValue(name, failure.actual),
   };
 }

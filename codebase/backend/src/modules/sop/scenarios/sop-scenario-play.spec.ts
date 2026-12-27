@@ -977,7 +977,11 @@ describe('toStoredSopScenarioTurn', () => {
     ];
     const masked = [
       { path: `${at}.password.value`, expected: '***', actual: '***' },
-      { path: `${at}.orderToken`, expected: '***', actual: null },
+      {
+        path: `${at}.orderToken`,
+        expected: { value: '***', source: 'user' },
+        actual: null,
+      },
       {
         path: 'cases[1]',
         expected: {
@@ -1002,12 +1006,22 @@ describe('toStoredSopScenarioTurn', () => {
     });
 
     it('가리지 않고 저장한 옛 결과도 응답에서 가린다', () => {
-      const [value, whole, , ...rest] = failures;
-      const [maskedValue, maskedWhole, , ...maskedRest] = masked;
-      expect(
-        presentScenarioTurn({ ...turn, failures: [value, whole, ...rest] })
-          .failures,
-      ).toEqual([maskedValue, maskedWhole, ...maskedRest]);
+      const presented = presentScenarioTurn({ ...turn, failures }).failures!;
+      const missing = masked.findIndex(({ path }) => path === 'cases[1]');
+      expect(presented.filter((_, i) => i !== missing)).toEqual(
+        masked.filter((_, i) => i !== missing),
+      );
+      // 저장한 행은 공용 마스킹을 거치기 전이라 `password` 의 출처가 아직 없던 그대로다.
+      expect(presented[missing]).toEqual({
+        path: 'cases[1]',
+        expected: {
+          collected: {
+            password: { value: '***' },
+            비밀번호: { value: '***', source: 'user' },
+          },
+        },
+        actual: ['order-cancel'],
+      });
     });
 
     it.each(['주문 비밀번호', 'user_password'])(

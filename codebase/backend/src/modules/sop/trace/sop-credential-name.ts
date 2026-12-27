@@ -46,7 +46,8 @@ const CREDENTIAL_ENDINGS = [
 
 const TRAILING_NOTE = /[([{][^()[\]{}]*[)\]}]\s*$/u;
 const SYMBOLS = /[^\p{L}\p{N}]/gu;
-const TRAILING_DIGITS = /\p{N}+$/u;
+/** 앞이 숫자가 아닌 자리에서만 읽기 시작한다. 이 조건이 없으면 숫자가 긴 이름에서 시간이 길이의 제곱으로 는다. */
+const TRAILING_DIGITS = /(?<!\p{N})\p{N}+$/u;
 
 const toWord = (text: string): string =>
   text.replace(SYMBOLS, '').replace(TRAILING_DIGITS, '').toLowerCase();
@@ -79,16 +80,21 @@ export function redactSopNamedValues(
   );
 }
 
-/** `{ 이름: { value, source } }` 의 `value` 를 가린다. 출처는 남긴다. */
+/** `{ value, source }` 의 `value` 를 가린다. 출처는 남긴다. 그 모양이 아니면 통째로 가린다. */
+export function redactSopSourcedValue(name: string, entry: unknown): unknown {
+  return isRecord(entry) && 'value' in entry
+    ? { ...entry, value: redactSopNamedValue(name, entry.value) }
+    : redactSopNamedValue(name, entry);
+}
+
+/** `{ 이름: { value, source } }` 의 값마다 {@link redactSopSourcedValue} 를 건다. */
 export function redactSopSourcedValues(
   values: Record<string, unknown>,
 ): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(values).map(([name, entry]) => [
       name,
-      isRecord(entry) && 'value' in entry
-        ? { ...entry, value: redactSopNamedValue(name, entry.value) }
-        : redactSopNamedValue(name, entry),
+      redactSopSourcedValue(name, entry),
     ]),
   );
 }

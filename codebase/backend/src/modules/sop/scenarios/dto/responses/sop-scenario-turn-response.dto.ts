@@ -30,7 +30,7 @@ import {
 
 // 근거: NERV `CLE-SOP-SCENARIO` 「`sop_scenario_result`」. 저장한 턴의 형식은 `SopScenarioStoredTurn` 이다.
 
-/** 이름만으로 값을 가리는 필요 값의 예. 규칙의 정본은 `trace/sop-credential-name.ts` 다. */
+// 이름만으로 값을 가리는 예. 근거: NERV `CLE-SOP-EVAL-TRACE-STORE` 「이름으로 가리는 값」.
 const CREDENTIAL_NAME_EXAMPLES =
   '비밀번호나 orderToken 처럼 자격 증명을 뜻하는 이름';
 
@@ -207,7 +207,7 @@ export class SopScenarioCollectedValueDto {
     enum: SOP_VALUE_SOURCES,
     nullable: true,
     description:
-      '값을 어디에서 받았는가. 필요 값의 이름이 password 나 orderToken 같은 영문 자격 증명 이름이면 출처도 함께 가려 null 이다',
+      '값을 어디에서 받았는가. 값만 가리고 출처는 남긴다. 필요 값의 이름이 password 이거나 orderToken 처럼 token 으로 끝나는 영문이면 출처도 함께 가려 null 이다',
   })
   source: SopValueSource | null;
 }
@@ -337,7 +337,7 @@ export class SopScenarioToolCallDto {
   @ApiProperty({
     type: 'object',
     additionalProperties: true,
-    description: '넘긴 입력. 키는 계약의 입력 이름이다',
+    description: `넘긴 입력. 키는 계약의 입력 이름이다. ${CREDENTIAL_NAME_EXAMPLES}의 값은 가린다`,
     example: { orderNo: 'A100' },
   })
   args: Record<string, unknown>;
