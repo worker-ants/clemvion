@@ -135,8 +135,11 @@ export class PdfWorkerReader {
         };
         const lost = (what: string) => {
           if (settled) return;
-          this.logger.warn(`PDF worker stopped: ${what}`);
+          if (!this.closed) this.logger.warn(`PDF worker stopped: ${what}`);
           settle({ ok: false, reason: 'corrupt' });
+        };
+        const checkMemoryLater = () => {
+          if (!settled) memoryCheck = setTimeout(checkMemory, MEMORY_CHECK_MS);
         };
         // `resourceLimits` 는 V8 힙만 막는다. 압축을 푼 버퍼는 힙 밖에 있어 따로 잰다.
         const checkMemory = () => {
@@ -146,18 +149,18 @@ export class PdfWorkerReader {
               if (heap + external > this.limits.memoryMb * 1024 * 1024) {
                 settle({ ok: false, reason: 'memory' });
               } else {
-                memoryCheck = setTimeout(checkMemory, MEMORY_CHECK_MS);
+                checkMemoryLater();
               }
             },
-            // 워커가 끝난 뒤에 물으면 거절한다. 결과는 위의 이벤트가 정한다.
-            () => undefined,
+            // 워커가 아직 뜨지 않았거나 이미 끝났으면 거절한다. 끝났으면 `exit` 이 결과를 정하므로 다시 물어도 된다.
+            checkMemoryLater,
           );
         };
         deadline = setTimeout(
           () => settle({ ok: false, reason: 'timeout' }),
           this.limits.timeoutMs,
         );
-        memoryCheck = setTimeout(checkMemory, MEMORY_CHECK_MS);
+        checkMemoryLater();
         worker.on('message', (reply: PdfWorkerReply) => settle(reply));
         worker.on('messageerror', () => lost('unreadable reply'));
         worker.on('error', (err: unknown) => {

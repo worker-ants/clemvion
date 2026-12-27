@@ -163,7 +163,8 @@ export class DocumentDto {
 
   @ApiProperty({
     example: 0,
-    description: '임베딩 재시도 누적 횟수 (성공 시 0 으로 리셋)',
+    description:
+      '이번 처리에서 실패한 임베딩 시도 수. 새로 처리하기 시작하거나 성공하면 0',
   })
   embeddingRetryCount: number;
 
@@ -178,7 +179,8 @@ export class DocumentDto {
   @ApiProperty({
     nullable: true,
     type: String,
-    description: '마지막 임베딩 오류 메시지 (성공 시 NULL)',
+    description:
+      '마지막 임베딩 실패를 알리는 정해진 영문 문구. 새로 처리하기 시작하거나 성공하면 NULL',
   })
   embeddingErrorMessage: string | null;
 
@@ -191,7 +193,11 @@ export class DocumentDto {
   graphExtractionStatus:
     'pending' | 'processing' | 'completed' | 'error' | 'failed' | null;
 
-  @ApiProperty({ example: 0, description: '그래프 추출 재시도 누적 횟수' })
+  @ApiProperty({
+    example: 0,
+    description:
+      '그래프 추출이 실패한 누적 횟수. 성공하거나 재추출 · 실패 문서 재시도로 되돌리면 0',
+  })
   graphRetryCount: number;
 
   @ApiProperty({
@@ -205,7 +211,8 @@ export class DocumentDto {
   @ApiProperty({
     nullable: true,
     type: String,
-    description: '마지막 그래프 추출 오류 메시지 (없으면 NULL)',
+    description:
+      '마지막 그래프 추출 실패를 알리는 정해진 영문 문구 (없으면 NULL)',
   })
   graphErrorMessage: string | null;
 

@@ -41,7 +41,10 @@ export class KbPdfReader implements OnApplicationShutdown {
       case 'timeout':
       case 'memory':
         throw new DocumentError(reason, `PDF could not be read: ${reason}`);
-      default:
+      // 지식 저장소는 글자 수와 기다리는 수에 한도를 두지 않아 서버가 내려갈 때(`closed`)만 온다.
+      case 'too_long':
+      case 'busy':
+      case 'closed':
         throw new Error(`PDF reading was cancelled: ${reason}`);
     }
   }

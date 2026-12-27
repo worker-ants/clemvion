@@ -100,7 +100,7 @@ describe('PdfWorkerReader', () => {
   });
 
   it('시한 안에 끝나지 않으면 워커를 끝내고 다음 파일을 읽는다', async () => {
-    use({ timeoutMs: 1_000 }).script = FOREVER;
+    use({ timeoutMs: 3_000 }).script = FOREVER;
     await expect(reader.read(bytes(1))).resolves.toEqual({
       ok: false,
       reason: 'timeout',
@@ -137,6 +137,27 @@ describe('PdfWorkerReader', () => {
     },
     30_000,
   );
+
+  it('워커가 아직 뜨지 않아 메모리를 재지 못하면 다시 잰다', async () => {
+    const heap = jest
+      .fn()
+      .mockRejectedValueOnce(
+        Object.assign(new Error('not running'), {
+          code: 'ERR_WORKER_NOT_RUNNING',
+        }),
+      )
+      .mockResolvedValue({ used_heap_size: 0, external_memory: 600 << 20 });
+    reader.fake = Object.assign(new EventEmitter(), {
+      getHeapStatistics: heap,
+      terminate: () => Promise.resolve(0),
+    }) as unknown as Worker;
+
+    await expect(reader.read(bytes(1))).resolves.toEqual({
+      ok: false,
+      reason: 'memory',
+    });
+    expect(heap).toHaveBeenCalledTimes(2);
+  });
 
   it('V8 이 힙 한도로 워커를 끝내도 메모리로 본다', async () => {
     reader.fake = endingWith(
@@ -227,6 +248,7 @@ describe('PdfWorkerReader', () => {
 
     const closed = { ok: false, reason: 'closed' };
     expect(await results).toEqual([closed, closed]);
+    expect(warn).not.toHaveBeenCalled();
     await expect(reader.read(bytes(3))).resolves.toEqual(closed);
     expect(reader.started).toBe(started ? 1 : 0);
   });

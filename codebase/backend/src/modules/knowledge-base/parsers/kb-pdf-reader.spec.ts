@@ -95,6 +95,20 @@ describe('KbPdfReader', () => {
     expect(read).toHaveBeenCalledWith(Buffer.from('x'));
   });
 
+  it('서버가 내려가면 읽던 것을 멈추고 파일 탓으로 알리지 않는다', async () => {
+    const running = reader.read(buildPdf([[]])).catch((err: unknown) => err);
+
+    await reader.onApplicationShutdown();
+
+    for (const err of [
+      await running,
+      await reader.read(buildPdf([[]])).catch((err: unknown) => err),
+    ]) {
+      expect(err).toBeInstanceOf(Error);
+      expect(err).not.toBeInstanceOf(DocumentError);
+    }
+  });
+
   it('큐 워커가 닫히는 단계(onModuleDestroy)에서는 닫지 않는다', () => {
     // 그 단계에서는 처리 중이던 문서가 끝나기를 기다린다. 여기서 닫으면 읽던 문서가 실패로 남는다.
     expect('onModuleDestroy' in reader).toBe(false);

@@ -4,6 +4,7 @@ import {
   PdfWorkerReader,
   type PdfReadFailure,
 } from '../../../knowledge-base/parsers/pdf-worker-reader';
+import { SOP_AUTHORING_PDF_LIMITS } from '../sop-authoring.config';
 import { SopAuthoringPdfReader } from './sop-authoring-pdf-reader';
 
 const MAX_CHARS = 30_000;
@@ -24,6 +25,15 @@ describe('SopAuthoringPdfReader', () => {
   afterEach(async () => {
     jest.restoreAllMocks();
     await reader.onModuleDestroy();
+  });
+
+  it('스펙의 한도로 읽는다', () => {
+    expect(SOP_AUTHORING_PDF_LIMITS).toEqual({
+      pages: 50,
+      timeoutMs: 10_000,
+      memoryMb: 512,
+      waiting: 4,
+    });
   });
 
   it('실제 워커로 읽은 쪽을 돌려준다', async () => {

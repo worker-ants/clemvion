@@ -67,7 +67,8 @@ const config: Config = {
   workerIdleMemoryLimit: '1.5GB',
   // No forceExit: the unit suite exits on its own. `pdf.parser.ts` still
   // `require`s pdf-parse on first parse, so only the parser specs load the native
-  // `@napi-rs/canvas` addon behind it (pdfjs-dist), which once kept a
+  // `@napi-rs/canvas` addon behind it (pdfjs-dist) in the jest process. The PDF
+  // reader specs load it in worker threads that end with each file. The addon once kept a
   // process-lifetime `CustomGC` handle open. Those specs read real PDFs, and
   // `pnpm test -- --detectOpenHandles` reports zero handles for them. If a future
   // change reintroduces a leak, that flag is the diagnostic; close the resource
