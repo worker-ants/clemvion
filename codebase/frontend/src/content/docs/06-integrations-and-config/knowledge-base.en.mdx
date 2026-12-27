@@ -29,12 +29,19 @@ A Knowledge Base is organized by **collection**. Each collection pins an embeddi
 <Step>Click the new collection to open its detail view. Drag and drop files, or click `Browse Files`.</Step>
 <Step>Supported formats: `.txt`, `.md`, `.pdf`, `.csv`. Multiple files at once are fine — embedding starts immediately.</Step>
 <Step>When each document's status flips from `Processing` to `Ready`, it's searchable. Status streams in real time via WebSocket.</Step>
-<Step>Failures show `Failed`. Click the `Re-embed` icon button on the right of the row to re-run the pipeline.</Step>
+<Step>Failures show `Failed`. Hover over the badge to check the reason first, then click the `Re-embed` icon button on the right of the row to re-run the pipeline. If the file itself is the cause, fix it and upload it again.</Step>
 </Steps>
 
 <Callout type="warn">CSV rows become independent chunks. Without a header, each cell loses context, so putting column names in the first row improves retrieval quality.</Callout>
 
-<Callout type="note">Only text stored in a PDF is read. A PDF that contains nothing but scanned images shows `Ready` but has no chunks, so search won't find it. A password-protected PDF shows `Failed`. Remove the password and upload it again.</Callout>
+<Callout type="note">
+
+- Only text stored in a PDF is read. A PDF that contains nothing but scanned images shows `Ready` but has no chunks, so search won't find it.
+- A PDF can be up to 2,000 pages. A longer one isn't read and ends as `Failed`.
+- If reading a file takes more than 60 seconds or needs too much memory, it ends as `Failed`. Split the file and upload the parts.
+- A damaged PDF, a password-protected PDF, or a PDF over the page, time, or memory limit isn't retried automatically and shows `Failed` right away. Fix the file (remove the password, split it, and so on) and upload it again.
+
+</Callout>
 
 ## Understanding embedding states
 
@@ -44,8 +51,8 @@ Status badges appear on the document list.
   { name: "pending", type: "Status", required: "-", description: "Right after upload. The pipeline starts shortly. Shown as `Pending`." },
   { name: "processing", type: "Status", required: "-", description: "Parsing → chunking → embedding in progress. Progress advances per chunk batch. Shown as `Processing`." },
   { name: "completed", type: "Status", required: "-", description: "Included in search. Shown as `Ready`." },
-  { name: "error", type: "Status", required: "-", description: "An attempt failed and is being retried automatically. Shown as `Retrying`." },
-  { name: "failed", type: "Status", required: "-", description: "Processing failed and stopped. Shown as `Failed`. Hover over the badge to see the error message." }
+  { name: "error", type: "Status", required: "-", description: "An attempt failed and is being retried automatically. Shown as `Retrying`. Hover over a `Retrying` or `Processing` badge to see the retry count (for example, Retry 1/3)." },
+  { name: "failed", type: "Status", required: "-", description: "Processing failed and stopped. Shown as `Failed`. Hover over the badge to see the reason. If the document failed even after retries, you also see how many times it was retried." }
 ]} />
 
 Concurrent document processing is capped at 3 by default. Bulk uploads queue some items as `pending` until earlier ones finish.
