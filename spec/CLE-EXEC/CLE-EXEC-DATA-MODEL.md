@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "3ff0f75cc66935b32e51d0cf1910998a847f8bc446f460d3c260856e0c86c391"
+content_hash: "ec20f87882b76d9d867117d4aaf8d680bed9e849bc4ea697e7e0c06c0e99334c"
 read_as: "approved_fallback"
 task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "d08427ea9413425abbdcbc622932610c27b2c2640aba3cada65e44fe803085a4"
-etag: "sha256-0821e5dd88cbb702843139403dbdae23349dd7cbbec13d01d2cdd6fcfc885f5a"
+mirror_sha256: "897c11d05cef1e6862338e608fff25f3bf2c6fc0744f2aeb9a2512bcd103a6a9"
+etag: "sha256-236b20ae05dd8d8579f9854b234b2bf914d083423fe0115598a9937fbc324767"
 ---
 ## 개요
 
@@ -119,7 +119,7 @@ etag: "sha256-0821e5dd88cbb702843139403dbdae23349dd7cbbec13d01d2cdd6fcfc885f5a"
 **인덱스**: `(execution_id, id)`(V035). 한 실행의 노드 순서를 조회한다.
 
 - **다중 인스턴스 안전**: BIGSERIAL `id` 는 PostgreSQL sequence 가 매기므로 여러 백엔드 인스턴스가 동시에 INSERT 해도 순서가 결정적이다.
-- **처리 완료 로그다**: 진입 로그가 아니다. `appendExecutionPath` 호출 지점은 핸들러 실행이 끝난 뒤(`completed` 마감이나 블로킹 출력 저장 뒤) 한 곳뿐이다. 노드가 throw 해 catch 로 빠지면 기록하지 않는다. 응답의 `executionPath` 를 채우는 데만 쓰고 재개와 재구동은 읽지 않는다([되살리는 자료](CLE-EXEC-RECOVERY-RESTORE.md#되살리는-자료)).
+- **처리 완료 로그다**: 진입 로그가 아니다. 핸들러가 돌려준 결과를 저장한 뒤(`completed` 마감, 에러 포트로 보낸 `failed` 마감, 블로킹 출력 저장)에 기록한다. 컨테이너와 Parallel 은 본문이 끝나야 행을 마감하므로 본문을 돌리기 전에 기록한다. 본문이 실패해도 기록은 남는다. 서브 워크플로우가 재개된 뒤 끝난 호출 노드는 완료하거나 실패를 에러 출력으로 바꿔 그 행을 닫을 때 기록한다. `error` 포트에 연결선이 없어도 같다. 핸들러가 throw 해 `executeNode` 의 catch 로 빠지면 기록하지 않는다. 응답의 `executionPath` 를 채우는 데만 쓰고 재개와 재구동은 읽지 않는다([되살리는 자료](CLE-EXEC-RECOVERY-RESTORE.md#되살리는-자료)).
 - **응답의 `executionPath`**: 외부 API 응답의 `executionPath: string[]` 모양은 유지한다. `findById` 가 이 테이블의 정렬 쿼리(`(execution_id, id) ASC`)로 채운다. 목록 조회 응답은 N+1 을 피하려고 빈 배열을 돌려준다.
 - **옛 컬럼 없음**: `execution_path` 컬럼은 V036 에서 DROP 했다([Rationale](#execution_path-배열-대신-노드-실행-순서-로그-v035--v036)).
 
@@ -188,3 +188,4 @@ V001 은 `execution.execution_path UUID[]` 컬럼에 노드 실행 순서를 담
 ### 인증 설정 호출 집계는 실행 행을 다시 쓴다
 
 통합은 전용 `IntegrationUsageLog` 를 두지만 인증 설정의 "호출" 은 워크플로우 실행과 1:1 이다. 전용 로그를 두면 같은 사실을 두 번 기록하게 된다. 그래서 인증 설정 사용 내역은 실행 행을 트리거 조인으로 다시 쓴다.
+
