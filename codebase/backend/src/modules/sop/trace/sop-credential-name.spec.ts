@@ -1,6 +1,7 @@
 import {
   isSopCredentialName,
   redactSopNamedValue,
+  redactSopSourcedValue,
   redactSopTraceNames,
 } from './sop-credential-name';
 
@@ -112,6 +113,22 @@ describe('redactSopNamedValue', () => {
   it('자격 증명이 아닌 이름의 값은 그대로 둔다', () => {
     const value = { v: 'A100' };
     expect(redactSopNamedValue('주문번호', value)).toBe(value);
+  });
+});
+
+describe('redactSopSourcedValue', () => {
+  it.each([
+    [
+      '값만 가리고 출처는 남긴다',
+      { value: 'x', source: 'user' },
+      { value: '***', source: 'user' },
+    ],
+    ['출처만 있으면 그대로 둔다', { source: 'user' }, { source: 'user' }],
+    ['모르는 필드가 섞이면 통째로 가린다', { source: 'user', raw: 'x' }, '***'],
+    ['그 모양이 아니면 통째로 가린다', 'x', '***'],
+  ])('%s', (_label, entry, masked) => {
+    expect(redactSopSourcedValue('비밀번호', entry)).toEqual(masked);
+    expect(redactSopSourcedValue('비밀번호 안내', entry)).toEqual(entry);
   });
 });
 

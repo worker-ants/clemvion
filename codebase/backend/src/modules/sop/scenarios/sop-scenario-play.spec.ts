@@ -1024,6 +1024,23 @@ describe('toStoredSopScenarioTurn', () => {
       });
     });
 
+    it('출처만 적은 기대는 값이 없으므로 출처를 남긴다', () => {
+      const expected = { source: 'user' };
+      const sourceOnly = [
+        { path: `${at}.비밀번호`, expected, actual: undefined },
+        {
+          path: 'cases[1]',
+          expected: { collected: { 비밀번호: expected } },
+          actual: ['order-cancel'],
+        },
+      ];
+      expect(
+        present({ ...turn, failures: sourceOnly }).failures!.map(
+          (failure) => failure.expected,
+        ),
+      ).toEqual([expected, { collected: { 비밀번호: expected } }]);
+    });
+
     it.each(['주문 비밀번호', 'user_password'])(
       '공용 마스킹이 모르는 이름도 가린다: %s',
       (name) => {

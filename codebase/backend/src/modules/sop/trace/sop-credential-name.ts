@@ -80,11 +80,18 @@ export function redactSopNamedValues(
   );
 }
 
-/** `{ value, source }` 의 `value` 를 가린다. 출처는 남긴다. 그 모양이 아니면 통째로 가린다. */
+/**
+ * 이름이 자격 증명을 뜻하면 `{ value, source }` 의 `value` 를 가린다. 출처는 남긴다. 시나리오의 기대에는 출처만 적을 수
+ * 있어 `{ source }` 는 그대로 둔다. 그 밖의 모양은 통째로 가린다.
+ */
 export function redactSopSourcedValue(name: string, entry: unknown): unknown {
-  return isRecord(entry) && 'value' in entry
-    ? { ...entry, value: redactSopNamedValue(name, entry.value) }
-    : redactSopNamedValue(name, entry);
+  if (isRecord(entry)) {
+    if ('value' in entry) {
+      return { ...entry, value: redactSopNamedValue(name, entry.value) };
+    }
+    if (Object.keys(entry).every((key) => key === 'source')) return entry;
+  }
+  return redactSopNamedValue(name, entry);
 }
 
 /** `{ 이름: { value, source } }` 의 값마다 {@link redactSopSourcedValue} 를 건다. */

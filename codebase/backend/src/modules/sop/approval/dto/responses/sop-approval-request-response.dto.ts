@@ -56,7 +56,11 @@ export class SopApprovalRequestParamDto implements SopApprovalActionParam {
   @ApiProperty({ description: '표시 이름', example: '취소 사유' })
   label: string;
 
-  @ApiProperty({ ...ANY_VALUE, description: '고객이 확정한 값' })
+  @ApiProperty({
+    ...ANY_VALUE,
+    description:
+      '고객이 확정한 값. 입력값 이름이나 표시 이름이 비밀번호 · user_password 처럼 자격 증명을 뜻하거나 값이 자격 증명 모양이면 *** 로 가린다',
+  })
   value: unknown;
 
   @ApiProperty({

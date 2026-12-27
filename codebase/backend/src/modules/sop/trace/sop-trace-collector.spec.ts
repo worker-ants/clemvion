@@ -1,3 +1,4 @@
+import { MAX_REDACT_DEPTH } from '../../../shared/utils/sanitize-error-message';
 import type { SopTraceEvent } from '../runner/sop-runner.ports';
 import { SopTraceCollector } from './sop-trace-collector';
 import {
@@ -174,7 +175,14 @@ describe('SopTraceCollector', () => {
     collector.emit(event('turn_start', { input: { changes: { 메모: deep } } }));
 
     const [row] = collector.takeRows(CTX);
-    expect(JSON.stringify(row.data)).toContain('***');
+    // `data` 아래로 공용 마스킹이 살피는 깊이까지만 남는다.
+    let value = (row.data.input as { changes: { 메모: unknown } }).changes.메모;
+    let depth = 3;
+    while (Array.isArray(value)) {
+      value = (value as unknown[])[0];
+      depth += 1;
+    }
+    expect({ value, depth }).toEqual({ value: '***', depth: MAX_REDACT_DEPTH });
   });
 
   it('저장 행의 data 에는 배열 50개 상한과 16 KiB 상한도 걸린다', () => {

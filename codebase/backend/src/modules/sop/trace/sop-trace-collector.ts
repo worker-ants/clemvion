@@ -116,6 +116,9 @@ function toRow(
   };
 }
 
-/** 버퍼에 넣을 때 글자를 고친다. NUL 이 끼어 끊긴 자격 증명은 저장할 때의 가림 패턴에 걸리지 않는다. */
+/**
+ * 버퍼에 넣을 때 글자를 고치고 너무 깊은 값을 가린다. NUL 이 끼어 끊긴 자격 증명은 저장할 때의 가림 패턴에 걸리지 않고,
+ * 아주 깊은 값은 뒤의 재귀 처리에서 던진다.
+ */
 const storableData = (data: unknown): Record<string, unknown> =>
   toStorableJson(data) as Record<string, unknown>;

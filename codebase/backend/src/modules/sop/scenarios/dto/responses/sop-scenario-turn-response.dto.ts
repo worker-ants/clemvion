@@ -207,7 +207,7 @@ export class SopScenarioCollectedValueDto {
     enum: SOP_VALUE_SOURCES,
     nullable: true,
     description:
-      '값을 어디에서 받았는가. 값만 가리고 출처는 남긴다. 필요 값의 이름이 password 이거나 orderToken 처럼 token 으로 끝나는 영문이면 출처도 함께 가려 null 이다',
+      '값을 어디에서 받았는가. 값만 가리고 출처는 남긴다. 다만 password · secret · apiKey · orderToken 처럼 모든 응답에서 가리는 영문 이름이면 출처도 함께 가려 null 이다',
   })
   source: SopValueSource | null;
 }
