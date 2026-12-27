@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-RESTORE"
 title: "끝난 노드의 복원과 이어 갈 지점"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "1f057c6a1ea4e1f9f44c36f9944429816d9b2ba0e8b1cc7f81d0fe8f67abdf52"
+content_hash: "a12bb22eee727b63d77c915ce463382aecd40c86ce064ee3f33ce324cce7660d"
 read_as: "approved_fallback"
 task: "CLE-T-KMNQWT"
 source_paths: []
-mirror_sha256: "88fcc8e8ae751c54f0e5f5533e37bef38a7a77a0d714c23cc8e3583a4644a78d"
-etag: "sha256-334b800932f9a1b6f4e34bd4effd845fc61020a9b56ccec4a011fec982015666"
+mirror_sha256: "bcc47ecce48d1ad878568a5be7529a7f863f7d1f21c41e19c34c1c5d52cf9c59"
+etag: "sha256-3dca2a7331e8f4ac2ee17f451103fb9dc0056b4e201e9ac6b0d29c41214698a0"
 ---
 ## 개요
 
@@ -61,7 +61,7 @@ etag: "sha256-334b800932f9a1b6f4e34bd4effd845fc61020a9b56ccec4a011fec982015666"
 - 마지막 턴 재시도에서는 실패한 노드를 품은 호출의 행도 이어받는다. 재시도하면 Workflow 노드 행이 새로 생기고 앞서 끝난 노드의 행은 옛 Workflow 노드 행 아래에 남기 때문이다. 새 행을 만드는 규칙은 [서브 워크플로우 안의 노드](CLE-EXEC-STATE-RETRY.md#서브-워크플로우-안의-노드)에 있다.
 - 부모가 저장되지 않은 옛 행 때문에 호출 수가 저장된 호출 체인과 맞지 않으면 나누지 않고 모든 호출의 노드를 함께 쓴다.
 
-서브 워크플로우의 트리거 노드는 행을 남기지 않는다. 그래서 호출이 받은 입력은 그 호출에서 가장 먼저 시작한 노드의 입력으로 되살리고 트리거의 출력으로 넣는다. 이 값이 없으면 트리거에서 곧바로 이어지는 나란한 갈래가 빈 입력을 받는다.
+서브 워크플로우의 트리거 노드는 행을 남기지 않는다. 그래서 호출이 받은 입력은 그 호출에서 비활성 노드를 뺀 가장 먼저 시작한 노드의 입력으로 되살리고 트리거의 출력으로 넣는다. 비활성 노드의 행에는 입력이 없다. 이 값이 없으면 트리거에서 곧바로 이어지는 나란한 갈래가 빈 입력을 받는다.
 
 ## 이어서 실행할 노드
 
@@ -75,8 +75,7 @@ etag: "sha256-334b800932f9a1b6f4e34bd4effd845fc61020a9b56ccec4a011fec982015666"
 
 이렇게 고른 집합에서 이어 간다.
 
-- 대기 노드보다 순서가 앞인 노드라도 아직 실행하지 않은 나란한 갈래면 실행한다.
-- 대기 노드 뒤에서는 그 노드의 출력이 고른 포트로 이어 간다.
+- 대기 노드 뒤에서는 그 노드의 출력이 고른 포트로 이어 간다. 아직 실행하지 않은 나란한 갈래도 실행한다.
 - 갈 수 있는 노드 집합은 저장하지 않는다. 이어서 돌릴 때마다 행으로 다시 만든다.
 
 ## Background 본문의 행
@@ -138,7 +137,9 @@ Background 본문은 메인과 같은 `executionId` 로 행을 남기지만 별�
 
 - `codebase/backend/src/modules/execution-engine/utils/node-execution-rows.ts`: 행을 호출별로 나누기, Background 본문 행 빼기
 - `codebase/backend/src/modules/execution-engine/utils/restored-step.ts`: 행을 끝난 노드로 바꾸기, 호출 입력 되살리기
-- `codebase/backend/src/modules/execution-engine/graph/graph-traversal.service.ts`: 끝난 노드를 되짚어 갈 수 있는 노드 집합 만들기(`replaySteps`)
+- `codebase/backend/src/modules/execution-engine/utils/finished-nodes.ts`: 끝난 행을 읽어 호출별 노드와 노드 출력으로 바꾸기
+- `codebase/backend/src/modules/execution-engine/graph/graph-traversal.service.ts`: 끝난 노드를 되짚어 갈 수 있는 노드 집합 만들기(`replaySteps`). 되돌아가기(`advanceFrom`)와 Parallel 출구 열기(`openParallelExits`)는 실행 루프도 같은 함수를 쓴다
 - `codebase/backend/src/modules/execution-engine/execution-engine.service.ts`: 재개와 크래시 재구동에서 되살리기, 남은 행 닫기
 - `codebase/backend/src/modules/execution-engine/retry-turn.service.ts`: 마지막 턴 재시도에서 되살리기
 - `codebase/backend/src/shared/execution-resume/restored-call.types.ts`: 끝난 노드와 호출의 타입
+

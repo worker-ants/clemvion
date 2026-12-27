@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-REDRIVE"
 title: "장애 복구와 안전 종료 — 크래시 재구동과 부팅 복구 스캔"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "4ecd253ca977dba5ec899bfee2152beff70b4ad7dc146204f5a157dda1ce72f9"
+content_hash: "4a6f7c84129bc4a926ec17834be5ea3c24d5d76f6842fd7e069b5ae16ebb9aa8"
 read_as: "approved_fallback"
 task: "CLE-T-KMNQWT"
 source_paths: []
-mirror_sha256: "35cd0622539763c53ba91f716ad0bfd4eda2efbdb85ecc91ebc2a513baef845c"
-etag: "sha256-ddad633bfd3c6e4794aa6d66a80b28cac781d2b114997afe6b798f418064b353"
+mirror_sha256: "0f82b7bf57c77a049378d7269bdb8430c43a36a70c1ef5755dac9233ae9ea268"
+etag: "sha256-49f5ecb6b884e2ed9b631082c21943afc308b6df068a6e677f9aa17286dce437"
 ---
 ## 개요
 
@@ -154,7 +154,7 @@ lock 을 잡은 인스턴스는 네 단계를 차례로 돈다.
 - **`updateExecutionStatus` else 분기 원자화(2026-08-30)는 위 DLQ 건과 목적이 다르다**: DLQ 마감 원자화는 두 테이블의 부분 커밋을 막는다. else 분기 원자화는 결과 확인 코드의 throw 가 자기 UPDATE 를 되돌리게 한다. 결정은 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) Rationale 의 "짝 없는 직접 마감도 트랜잭션 안에서 한다" 에 있다.
 - **at-least-once 경계는 제어된 재구동 모델을 이어받는다**: 이 결정은 완료 노드 exactly-once · 미완료 노드 at-least-once 경계를 바꾸지 않는다.
 - **시작 시각 영속을 미뤄 시간 과소 계산은 남는다**: 세그먼트 시작 시각 영속(`active_running_ms` 정밀 flush)은 마이그레이션이 필요해 이 결정 범위에서 뺐다. [안전 종료와 영속 재개 큐](CLE-EXEC-RECOVERY-SHUTDOWN.md#rationale) 의 시간 과소 계산 항목 참조.
-- **남은 zombie race**: 본문 [남은 zombie race](#남은-zombie-race) 참조. 같은 종류의 좁은 race 가 하나 더 있다. `finalizeStalledExhausted` 가 발동하는 순간 부팅 복구 스캔이 같은 stale `running` 을 re-claim 해 재구동 중이면 조건부 UPDATE(`WHERE status='running'`)가 정상 재구동을 `WORKER_HEARTBEAT_TIMEOUT` 으로 잘못 마감할 수 있다. "작업 stalled 소진" 과 "부팅 스캔" 이 겹치는 아주 좁은 창에 한정되며 노드 실행별 건너뛰기로 완료 노드는 보존된다. 완전한 차단은 세그먼트 시작 시각·owner 토큰 영속(미룸)에 달려 있다.
+- **남은 zombie race**: [본문](#남은-zombie-race) 밖에 좁은 race 가 하나 더 있다. `finalizeStalledExhausted` 가 발동하는 순간 부팅 복구 스캔이 같은 stale `running` 을 re-claim 해 재구동 중이면 조건부 UPDATE(`WHERE status='running'`)가 정상 재구동을 `WORKER_HEARTBEAT_TIMEOUT` 으로 잘못 마감할 수 있다. "작업 stalled 소진" 과 "부팅 스캔" 이 겹치는 아주 좁은 창에 한정되며 시작할 때 읽은 끝난 노드만 보존된다. 노드마다 DB 를 다시 확인하지 않으므로 세그먼트가 겹치면 끝난 노드도 다시 돌 수 있다. 완전한 차단은 세그먼트 시작 시각·owner 토큰 영속(미룸)에 달려 있다.
 
 ### 작업을 잃은 대기 중 실행은 부팅 스캔이 취소한다
 
@@ -214,4 +214,5 @@ lock 을 잡은 인스턴스는 네 단계를 차례로 돈다.
 - `codebase/backend/src/modules/execution-engine/recovery/stuck-execution-recovery.service.ts` (`StuckExecutionRecoveryService` — 부팅 복구 스캔 `recoverStuckExecutions` 와 단계 `recoverOrphanPendingExecutions` · `closeOrphanRunningNodeExecutions`)
 - `codebase/backend/src/modules/execution-engine/recovery/orphan-running-node-executions.sql.ts` (종결된 실행 아래 남은 노드 실행 행을 고르는 SQL)
 - `codebase/backend/src/modules/execution-engine/queues/execution-run.processor.ts` (stalled 재배달 설정과 소진 처리)
+
 
