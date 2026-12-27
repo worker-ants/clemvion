@@ -289,8 +289,9 @@ export class BackgroundRunsService {
       })
       // 서버가 멈춰 끊긴 노드 실행은 본문이 다시 배달돼 그 뒤에 새 행이 생겼으면 세지 않는다. 그대로 세면
       // 다시 돈 본문이 성공해도 `failed` 다. `code` 가 없는 행이 NULL 비교로 빠지지 않도록 COALESCE 를 쓴다. 본문은
-      // 노드를 하나씩 실행하므로 늦게 시작한 행이 있으면 다시 돈 것이다. `started_at` 은 DB 가, `finished_at` 은 서버가
-      // 적으므로 두 값을 비교하지 않고 `started_at` 끼리 비교한다.
+      // 노드를 하나씩 실행하므로 늦게 시작한 행이 있으면 다시 돈 것이다(컨테이너 행의 예외와 받아들인 까닭은
+      // CLE-NODE-BACKGROUND-RUNS 의 「끊긴 행을 집계에서 뺀다」). `started_at` 은 DB 가, `finished_at` 은 서버가 적으므로
+      // 두 값을 비교하지 않고 `started_at` 끼리 비교한다.
       .andWhere(
         (qb) =>
           `NOT (ne.status = :failedStatus AND COALESCE(ne.error ->> 'code', '') = :interruptedCode AND EXISTS ${qb
