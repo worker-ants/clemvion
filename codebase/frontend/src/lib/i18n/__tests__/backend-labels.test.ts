@@ -470,6 +470,8 @@ describe("i18n Principle 3-C — 코드/동적 메시지 매핑 parity", () => {
       "GRAPH_VALIDATION_FAILED",
       // Background 본문을 끝낸 입력 대기(CLE-EXEC-CONTAINER-BG 「본문의 입력 대기」).
       "BACKGROUND_BODY_INPUT_WAIT",
+      // 서버가 멈춰 끝나지 못한 노드 실행.
+      "SERVER_INTERRUPTED",
       // 결과를 기다리며 부른 자식 실행의 코드 넷(CLE-EXEC-AWAIT).
       "CALLED_EXECUTION_INPUT_WAIT",
       "CALLER_WAIT_TIMEOUT",

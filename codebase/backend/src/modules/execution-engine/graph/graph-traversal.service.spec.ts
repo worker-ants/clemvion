@@ -1,5 +1,11 @@
-import { GraphTraversalService } from './graph-traversal.service';
-import { GraphEdge } from './graph-builder';
+import type { RestoredStep } from '../../../shared/execution-resume/restored-call.types';
+import type { Node } from '../../nodes/entities/node.entity';
+import {
+  GraphTraversalService,
+  type ReplayGraph,
+} from './graph-traversal.service';
+import type { GraphEdge } from './graph-builder';
+import { topologicalSort } from './topological-sort';
 
 describe('GraphTraversalService.isPortFiltered', () => {
   const svc = new GraphTraversalService();
@@ -75,5 +81,194 @@ describe('GraphTraversalService.propagateReachability', () => {
       reachable,
     );
     expect([...reachable]).toEqual(['handler']);
+  });
+});
+
+describe('GraphTraversalService.findActivatedBackEdge', () => {
+  const svc = new GraphTraversalService();
+  const back = (sourcePort: string, targetIndex: number) => ({
+    edge: { sourceNodeId: 'n', sourcePort, targetNodeId: 'top' } as GraphEdge,
+    targetIndex,
+  });
+
+  it('고른 포트의 연결선을 돌려주고 없으면 null 을 돌려준다', () => {
+    const edges = [back('a', 0), back('b', 1)];
+    expect(
+      svc.findActivatedBackEdge('n', edges, { n: { _selectedPort: 'b' } }),
+    ).toBe(edges[1]);
+    expect(
+      svc.findActivatedBackEdge('n', edges, { n: { _selectedPort: 'c' } }),
+    ).toBeNull();
+  });
+
+  it('포트를 고르지 않은 출력은 error 연결선으로 되돌아가지 않는다', () => {
+    const edges = [back('error', 0), back('out', 1)];
+    expect(svc.findActivatedBackEdge('n', edges, { n: { ok: true } })).toBe(
+      edges[1],
+    );
+  });
+});
+
+describe('GraphTraversalService.replaySteps', () => {
+  const svc = new GraphTraversalService();
+  type EdgeSpec = [source: string, port: string, target: string];
+
+  /** `back` 은 되돌아가는 연결선이다. */
+  const graphOf = (
+    nodeIds: string[],
+    forward: EdgeSpec[],
+    back: EdgeSpec[] = [],
+    types: Record<string, string> = {},
+  ): ReplayGraph => {
+    const toEdge = ([sourceNodeId, sourcePort, targetNodeId]: EdgeSpec) =>
+      ({
+        id: `${sourceNodeId}.${sourcePort}`,
+        sourceNodeId,
+        sourcePort,
+        targetNodeId,
+      }) as unknown as GraphEdge;
+    const forwardEdges = forward.map(toEdge);
+    const backEdges = back.map(toEdge);
+    const sortedNodeIds = topologicalSort(
+      nodeIds.map((id) => ({ id })) as Parameters<typeof topologicalSort>[0],
+      forwardEdges,
+    );
+    const sortedIndexMap = new Map(sortedNodeIds.map((id, i) => [id, i]));
+    return {
+      sortedNodeIds,
+      sortedIndexMap,
+      forwardEdges,
+      nodeMap: new Map(
+        nodeIds.map((id) => [
+          id,
+          { id, type: types[id] ?? 'step', category: 'logic' } as Node,
+        ]),
+      ),
+      ...svc.buildEdgeIndexes(
+        [...forwardEdges, ...backEdges],
+        backEdges,
+        sortedIndexMap,
+      ),
+    };
+  };
+  const done = (nodeId: string, over: Partial<RestoredStep> = {}) => ({
+    rowId: `row-${nodeId}`,
+    nodeId,
+    output: {},
+    opensNext: true,
+    ...over,
+  });
+  const port = (name: string) => ({ output: { _selectedPort: name } });
+  const replay = (graph: ReplayGraph, steps: RestoredStep[]) => {
+    const { reachable, executedNodes } = svc.replaySteps(graph, steps);
+    return {
+      reachable: [...reachable].sort(),
+      executed: [...executedNodes].sort(),
+    };
+  };
+
+  it('끝난 노드가 없으면 시작 노드만 연다', () => {
+    const graph = graphOf(['a', 'b'], [['a', 'out', 'b']]);
+    expect(replay(graph, [])).toEqual({ reachable: ['a'], executed: [] });
+  });
+
+  it('갈라진 갈래 가운데 끝나지 않은 노드를 연다', () => {
+    const graph = graphOf(
+      ['a', 'b', 'c', 'd'],
+      [
+        ['a', 'out', 'b'],
+        ['a', 'out', 'c'],
+        ['b', 'out', 'd'],
+      ],
+    );
+    expect(replay(graph, [done('a'), done('b')])).toEqual({
+      reachable: ['c', 'd'],
+      executed: ['a', 'b'],
+    });
+  });
+
+  it('이어 가지 않는 단계는 끝난 노드로만 치고 다음 노드를 열지 않는다', () => {
+    const graph = graphOf(['a', 'b'], [['a', 'out', 'b']]);
+    expect(replay(graph, [done('a', { opensNext: false })])).toEqual({
+      reachable: [],
+      executed: ['a'],
+    });
+  });
+
+  it('에러 연결선이 없는 노드의 실패는 끝난 것으로 치지 않는다', () => {
+    const failed = done('a', { ...port('error'), failed: true });
+    expect(replay(graphOf(['a', 'b'], [['a', 'out', 'b']]), [failed])).toEqual({
+      reachable: ['a'],
+      executed: [],
+    });
+    expect(
+      replay(graphOf(['a', 'b'], [['a', 'error', 'b']]), [failed]),
+    ).toEqual({ reachable: ['b'], executed: ['a'] });
+  });
+
+  it('되돌아가면 그 구간에서 열어 둔 노드를 닫고 돌아간 노드를 연다', () => {
+    const graph = graphOf(
+      ['top', 'left', 'last', 'side'],
+      [
+        ['top', 'left', 'left'],
+        ['top', 'left', 'side'],
+        ['left', 'out', 'last'],
+      ],
+      [['last', 'again', 'top']],
+    );
+    expect(graph.sortedNodeIds).toEqual(['top', 'left', 'side', 'last']);
+    const round = [
+      done('top', port('left')),
+      done('left'),
+      done('last', port('again')),
+    ];
+    expect(replay(graph, round)).toEqual({
+      reachable: ['top'],
+      executed: ['last', 'left', 'top'],
+    });
+    // 둘째 바퀴는 이번에 고른 포트만 따른다.
+    expect(
+      replay(graph, [...round, done('top', port('none'))]).reachable,
+    ).toEqual([]);
+  });
+
+  it('지금 그래프에 없는 노드의 단계는 건너뛴다', () => {
+    const graph = graphOf(['a', 'b'], [['a', 'out', 'b']]);
+    expect(replay(graph, [done('gone'), done('a')])).toEqual({
+      reachable: ['b'],
+      executed: ['a'],
+    });
+  });
+
+  describe('Parallel', () => {
+    const graph = graphOf(
+      ['p', 'x', 'y', 'join'],
+      [
+        ['p', 'branch_0', 'x'],
+        ['p', 'branch_1', 'y'],
+        ['x', 'out', 'join'],
+        ['y', 'out', 'join'],
+      ],
+      [],
+      { p: 'parallel' },
+    );
+    const body = [
+      done('x', { withinRowId: 'row-p' }),
+      done('y', { withinRowId: 'row-p' }),
+    ];
+
+    it('마친 Parallel 은 본문을 끝난 노드로 치고 본문 뒤의 노드를 연다', () => {
+      const finished = done('p', {
+        output: { _selectedPort: 'done', count: 2 },
+      });
+      expect(replay(graph, [finished, ...body])).toEqual({
+        reachable: ['join'],
+        executed: ['p', 'x', 'y'],
+      });
+    });
+
+    it('도중에 멈춘 Parallel 은 본문이 끝났어도 처음부터 다시 연다', () => {
+      expect(replay(graph, body)).toEqual({ reachable: ['p'], executed: [] });
+    });
   });
 });

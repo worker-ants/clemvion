@@ -36,7 +36,6 @@ describe('WorkflowHandler', () => {
       engineResolvedConfigCache: {},
       conversationThread: createEmptyConversationThread(),
       recursionDepth: 0,
-      _executedNodes: new Set<string>(),
     };
   });
 
@@ -161,7 +160,6 @@ describe('WorkflowHandler', () => {
         {
           executionId: 'parent-exec-1',
           context,
-          executedNodes: context._executedNodes,
           recursionDepth: 1,
           parentNodeExecutionId: context.nodeExecutionId,
           // 설정에 timeout 이 없으면 기본 300초(REQ-SUBWF-012)를 ms 로 넘긴다.
@@ -242,14 +240,6 @@ describe('WorkflowHandler', () => {
         'sub-wf-1',
         {},
         expect.objectContaining({ recursionDepth: 6 }),
-      );
-    });
-
-    it('should throw if _executedNodes is missing from context', async () => {
-      context._executedNodes = undefined;
-
-      await expect(handler.execute({}, syncConfig, context)).rejects.toThrow(
-        '_executedNodes in context',
       );
     });
   });

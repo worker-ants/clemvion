@@ -466,6 +466,63 @@ describe('Background body monitoring (e2e)', () => {
     expect(bgFailed.resourceId).toBe(workflowId);
   }, 45_000);
 
+  // 상태 집계의 조건은 SQL 이라 실 DB 에서만 확인된다. 서버를 죽이지 않고 본문이 다시 배달된 뒤의 행을 직접 만든다.
+  it('서버가 멈춰 끊긴 행은 본문이 다시 돈 뒤 집계에서 빠지고 다른 실패는 그대로 센다', async () => {
+    const { executionId, backgroundRunId } = await executeAndGetBackgroundRunId(
+      await createBackgroundFailingWorkflow(),
+    );
+    const getRun = async () => {
+      const res = await request(BASE_URL)
+        .get(
+          `/api/executions/${executionId}/background-runs/${backgroundRunId}`,
+        )
+        .set('Authorization', `Bearer ${owner.accessToken}`)
+        .set('X-Workspace-Id', workspaceId);
+      expect(res.status).toBe(200);
+      return res.body.data as {
+        status: string;
+        nodeExecutions: { data: Array<{ id: string }> };
+      };
+    };
+    const deadline = Date.now() + 15_000;
+    let run = await getRun();
+    while (run.status !== 'failed' && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 250));
+      run = await getRun();
+    }
+    expect(run.status).toBe('failed');
+    expect(run.nodeExecutions.data).toHaveLength(1);
+    const failedRowId = run.nodeExecutions.data[0].id;
+
+    // 끊긴 행만 있으면 본문이 다시 돌지 않은 것이므로 실패다.
+    await db.query(
+      `UPDATE node_execution SET error = '{"code":"SERVER_INTERRUPTED","message":"x"}' WHERE id = $1`,
+      [failedRowId],
+    );
+    expect((await getRun()).status).toBe('failed');
+
+    await db.query(
+      `INSERT INTO node_execution
+         (execution_id, node_id, parent_node_execution_id, status, started_at, finished_at)
+       SELECT execution_id, node_id, parent_node_execution_id, 'completed',
+              finished_at + interval '1 second', finished_at + interval '2 seconds'
+         FROM node_execution WHERE id = $1`,
+      [failedRowId],
+    );
+    run = await getRun();
+    expect(run.status).toBe('completed');
+    expect(run.nodeExecutions.data).toHaveLength(2);
+
+    // 코드가 다르거나 없는 실패는 뒤에 새 행이 있어도 실패로 센다.
+    for (const error of ['{"code":"INVALID_NODE_CONFIG"}', '{"message":"x"}']) {
+      await db.query(`UPDATE node_execution SET error = $2 WHERE id = $1`, [
+        failedRowId,
+        error,
+      ]);
+      expect((await getRun()).status).toBe('failed');
+    }
+  }, 45_000);
+
   // -------------------------------------------------------------------------
   // 5) 본문의 입력 대기와 서브 워크플로우 호출
   // -------------------------------------------------------------------------

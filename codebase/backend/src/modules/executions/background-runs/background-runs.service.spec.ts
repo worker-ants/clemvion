@@ -98,6 +98,7 @@ describe('BackgroundRunsService', () => {
     const qb: Record<string, jest.Mock> = {};
     qb.select = jest.fn().mockReturnValue(qb);
     qb.where = jest.fn().mockReturnValue(qb);
+    qb.andWhere = jest.fn().mockReturnValue(qb);
     qb.setParameters = jest.fn().mockReturnValue(qb);
     qb.getRawOne = jest.fn().mockResolvedValue(raw);
     return qb;

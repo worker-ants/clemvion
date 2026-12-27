@@ -22,6 +22,7 @@ import { ExecutionContextService } from './context/execution-context.service';
 import { reopenSopApprovalsForRetry } from '../sop/approval/sop-approval-request.store';
 import {
   RETRIED_NODE_EXECUTION_KEY,
+  RETRY_STATE_KEY,
   type RetryState,
 } from './utils/resume-state.schema';
 import {
@@ -56,13 +57,7 @@ import {
   type RetryEngineDriver,
 } from './engine-driver.interface';
 import { resolveExecutionOutputValue } from './handler-output.adapter';
-
-/**
- * `_retryState` JSONB 키 리터럴의 단일 진실 지점 (ai-review WARNING #3,
- * `review/code/2026/07/28/20_32_57`). `retryLastTurn` 의 atomic-consume 과
- * `claimSpawnedRetryRow` 의 2차 claim 양쪽 SQL 과 TS 프로퍼티 접근이 이 값을 쓴다.
- */
-const RETRY_STATE_KEY = '_retryState';
+import { restoredCallOf } from './utils/restored-step';
 
 /**
  * SQL 에서 `RETRY_STATE_KEY` 를 받는 바인드 파라미터 이름이다. 키를 SQL 문자열에
@@ -1392,8 +1387,8 @@ export class RetryTurnService {
    *      / buildEdgeIndexes — `runExecution` graph rebuild 섹션과 동일 패턴).
    *   2. completedNode 가 그래프에 없거나 nodes 가 비어 있으면 defensive
    *      fallback — `completeRetryExecution` 으로 Execution.COMPLETED 마감.
-   *   3. reachable seed (트리거 + no-incoming + context._executedNodes +
-   *      completedNode) + propagateReachability + back-edge 처리.
+   *   3. 앞서 끝난 노드를 다시 따라가(`replaySteps`) reachable 을 구한 뒤
+   *      completedNode 의 propagateReachability + back-edge 처리.
    *   4. 그래프 traversal loop — downstream 노드 dispatch / blocking 노드
    *      (form/button/AI multi-turn) waitForX 진입 등 일반 dispatch 와 동일
    *      (`resumeFromCheckpoint` traversal loop 패턴과 동일).
@@ -1431,8 +1426,6 @@ export class RetryTurnService {
       sortedIndexMap,
       backEdgeMap,
       outgoingEdgeMap,
-      nodeMap,
-      forwardEdges,
     } = graphState;
 
     // 2. defensive fallback — graph 없으면 즉시 COMPLETED 마감.
@@ -1453,15 +1446,11 @@ export class RetryTurnService {
       return;
     }
 
-    // 3. reachable seed (트리거 + no-incoming + 복원된 완료 노드 + completedNode).
-    const reachable = this.graphTraversal.seedInitialReachability(
-      sortedNodeIds,
-      nodeMap,
-      forwardEdges,
+    // 3. 앞서 끝난 노드를 다시 따라가 실행할 차례가 된 노드를 구한다.
+    const { reachable, executedNodes } = this.graphTraversal.replaySteps(
+      graphState,
+      restoredCallOf(context._restoredCalls, 0, 1).steps,
     );
-    const executedNodes = context._executedNodes ?? new Set<string>();
-    context._executedNodes = executedNodes;
-    for (const nid of executedNodes) reachable.add(nid);
     reachable.add(completedNode.id);
 
     // 4. completedNode 를 executedNodes 에 등록 + outgoing reachability 전파 +

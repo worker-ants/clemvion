@@ -17,6 +17,7 @@ import { Node, NodeCategory } from '../nodes/entities/node.entity';
 import { Edge, EdgeType } from '../edges/entities/edge.entity';
 import { ConversationThreadService } from './conversation-thread/conversation-thread.service';
 import { NodeHandler } from '../../nodes/core/node-handler.interface';
+import type { RestoredCall } from '../../shared/execution-resume/restored-call.types';
 import { mockOutput } from './__test__/mock-output';
 import {
   type EngineServiceHarness,
@@ -1042,19 +1043,15 @@ describe('ExecutionEngineService', () => {
       },
     );
 
-    // perf #1 — rehydration 의 per-node findOne N+1 을 단일 In() 배치 조회로
-    // 교체한 회귀 가드. 의미론 고정: (a) findOne 미사용 + find 1회, (b) 같은
-    // nodeId 다중 row(loop iteration)에서 startedAt 최신 COMPLETED 1건 채택
-    // (DESC 첫 등장 — _resumeCheckpoint 등 보존 필드를 가진 최신 row 와 선택
-    // row 가 일치해야 한다는 conventions 불변식 포함), (c) COMPLETED 부재
-    // 노드는 executedNodes 에 미포함.
-    it('perf #1 — rehydration 은 nodeExecution 을 단일 배치 조회하고 nodeId 당 최신 COMPLETED 를 채택한다', async () => {
+    // 끝난 행은 노드마다 따로 읽지 않고 한 번에 읽는다. 순환으로 여러 번 실행한 노드는 가장 늦게 시작한 행의 출력을
+    // 쓴다. 같은 노드가 `_resumeCheckpoint` 처럼 남겨 둔 값도 최신 행에 있기 때문이다.
+    it('재개는 끝난 행을 한 번에 읽고 노드마다 가장 늦게 시작한 행의 출력을 쓴다', async () => {
       const rehydrateExecId = 'exec-perf1-batch';
       type RehydrateSubject = {
         rehydrateContext: (
           execution: unknown,
           waitingNodeExec: unknown,
-        ) => Promise<{ _executedNodes: Set<string> }>;
+        ) => Promise<{ _restoredCalls: RestoredCall[] }>;
         contextService: {
           deleteContext: (id: string) => void;
           setNodeOutputs: (
@@ -1077,28 +1074,26 @@ describe('ExecutionEngineService', () => {
         workspaceId: 'ws-perf1',
         workspace: { id: 'ws-perf1', name: 'P1', settings: {} },
       });
-      // 로그 타임라인: n1 이 loop iteration 으로 2회 등장 + n2 + COMPLETED
-      // row 가 없는 n3.
-      mockExecutionNodeLogRepo.find.mockResolvedValueOnce([
-        { id: 1, nodeId: 'n1' },
-        { id: 2, nodeId: 'n2' },
-        { id: 3, nodeId: 'n1' },
-        { id: 4, nodeId: 'n3' },
-      ]);
-      // 배치 조회 응답 (startedAt DESC): n1 의 최신은 iter-2 출력.
+      // 시작이 늦은 순서. n1 은 순환으로 두 번 실행됐다.
       mockNodeExecutionRepo.find = jest.fn().mockResolvedValueOnce([
         {
+          id: 'ne-n1-3',
           nodeId: 'n1',
+          status: NodeExecutionStatus.COMPLETED,
           startedAt: new Date('2026-06-10T00:00:03Z'),
           outputData: { output: { iter: 2 } },
         },
         {
+          id: 'ne-n2-2',
           nodeId: 'n2',
+          status: NodeExecutionStatus.COMPLETED,
           startedAt: new Date('2026-06-10T00:00:02Z'),
           outputData: { output: { n2: true } },
         },
         {
+          id: 'ne-n1-1',
           nodeId: 'n1',
+          status: NodeExecutionStatus.COMPLETED,
           startedAt: new Date('2026-06-10T00:00:01Z'),
           outputData: { output: { iter: 1 } },
         },
@@ -1119,15 +1114,18 @@ describe('ExecutionEngineService', () => {
         { id: 'ne-wait', nodeId: 'n-wait', outputData: null },
       );
 
-      // (a) 배치 1회 — findOne 미사용.
       expect(mockNodeExecutionRepo.find).toHaveBeenCalledTimes(1);
-      expect(mockNodeExecutionRepo.find.mock.calls[0][0].where.nodeId).toEqual(
-        In(['n1', 'n2', 'n3']),
-      );
+      expect(mockNodeExecutionRepo.find.mock.calls[0][0].where).toEqual({
+        executionId: rehydrateExecId,
+        status: In([
+          NodeExecutionStatus.COMPLETED,
+          NodeExecutionStatus.FAILED,
+          NodeExecutionStatus.SKIPPED,
+        ]),
+      });
       expect(mockNodeExecutionRepo.findOne.mock.calls.length).toBe(
         findOneCallsBefore,
       );
-      // (b) nodeId 당 최신 1건 — n1 은 iter-2 가 복원돼야 한다 (옛 값 회귀 차단).
       // 정본이 아닌 옛 행이라 구조화 출력은 저장 값을 `output` 으로 감싼다.
       const n1Call = setNodeOutputsSpy.mock.calls.find((c) => c[1] === 'n1');
       expect(n1Call?.[2]).toEqual({
@@ -1139,10 +1137,13 @@ describe('ExecutionEngineService', () => {
         config: {},
         output: { output: { n2: true } },
       });
-      // (c) COMPLETED 부재 노드(n3)는 복원/완료 처리되지 않는다.
-      expect(ctx._executedNodes.has('n1')).toBe(true);
-      expect(ctx._executedNodes.has('n2')).toBe(true);
-      expect(ctx._executedNodes.has('n3')).toBe(false);
+      // 끝난 순서는 실행한 만큼 모두 남는다.
+      expect(ctx._restoredCalls).toHaveLength(1);
+      expect(ctx._restoredCalls[0].steps.map(({ nodeId }) => nodeId)).toEqual([
+        'n1',
+        'n2',
+        'n1',
+      ]);
 
       setNodeOutputsSpy.mockRestore();
     });

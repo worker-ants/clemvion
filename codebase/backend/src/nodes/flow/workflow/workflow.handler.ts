@@ -125,10 +125,6 @@ export class WorkflowHandler implements NodeHandler {
     // Sub-workflow nodes share the parent's executionId so they appear
     // in the same history timeline. $node references resolve against
     // the target workflow's own nodes only.
-    if (!context._executedNodes) {
-      throw new Error('Inline execution requires _executedNodes in context');
-    }
-
     // CONVENTIONS Principle 2 — `meta` carries execution metrics. We
     // measure inline run duration here (handler-side) since the engine
     // does not see the sub-workflow boundary. Wall-clock ms via Date.now
@@ -142,7 +138,6 @@ export class WorkflowHandler implements NodeHandler {
         {
           executionId: context.executionId,
           context,
-          executedNodes: context._executedNodes,
           recursionDepth: currentDepth + 1,
           // Tag every NodeExecution produced by this inline run with the
           // workflow node's own row id, so the frontend timeline can render

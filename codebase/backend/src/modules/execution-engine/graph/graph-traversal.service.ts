@@ -1,8 +1,35 @@
 import { Injectable } from '@nestjs/common';
+import { NODE_TYPES } from '../../../nodes/core/node-types.constants';
 import { RESERVED_ERROR_PORT_ID } from '../../../nodes/core/port-id.util';
+import type { RestoredStep } from '../../../shared/execution-resume/restored-call.types';
 import { Node, NodeCategory } from '../../nodes/entities/node.entity';
+import type { ExecutionGraphState } from '../types/graph-dispatch.types';
 
 import { GraphEdge } from './graph-builder';
+import { collectParallelBranchMembership } from './parallel-branch-membership';
+import { PARALLEL_BRANCH_COUNT_MAX } from './parallel-precheck';
+
+/** 병렬 분기를 모두 마친 Parallel 이 고르는 포트. */
+const PARALLEL_DONE_PORT_ID = 'done';
+
+/** {@link GraphTraversalService.replaySteps} 의 결과. */
+export interface ReplayedReachability {
+  /** 실행할 차례가 된 노드. 끝난 노드는 되돌아가는 연결선이 다시 연 것만 있다. */
+  reachable: Set<string>;
+  /** 끝난 노드. 뒤 노드가 입력을 모을 때 본다. */
+  executedNodes: Set<string>;
+}
+
+/** {@link GraphTraversalService.replaySteps} 가 읽는 그래프. */
+export type ReplayGraph = Pick<
+  ExecutionGraphState,
+  | 'sortedNodeIds'
+  | 'sortedIndexMap'
+  | 'nodeMap'
+  | 'forwardEdges'
+  | 'outgoingEdgeMap'
+  | 'backEdgeMap'
+>;
 
 /**
  * 실행 엔진의 그래프 순회·reachability 보조 연산을 모은 서비스.
@@ -147,4 +174,149 @@ export class GraphTraversalService {
       reachable.add(edge.targetNodeId);
     }
   }
+
+  /**
+   * 되돌아가는 연결선 가운데 노드의 출력이 고른 첫 연결선. 포트를 고르지 않은 출력은 `error` 를 뺀 모든 연결선을 연다.
+   */
+  findActivatedBackEdge(
+    sourceNodeId: string,
+    backEdges: Array<{ edge: GraphEdge; targetIndex: number }>,
+    nodeOutputCache: Record<string, unknown>,
+  ): { edge: GraphEdge; targetIndex: number } | null {
+    const sourceOutput = nodeOutputCache[sourceNodeId];
+    return (
+      backEdges.find(
+        ({ edge }) => !this.isPortFiltered(sourceOutput, edge.sourcePort),
+      ) ?? null
+    );
+  }
+
+  /**
+   * 끝난 노드를 시작한 순서대로 다시 따라가 다음에 실행할 노드를 구한다. 실행하던 루프가 남겼을 값과 같다
+   * ([「이어서 실행할 노드」](CLE-EXEC-RECOVERY-RESTORE#이어서-실행할-노드)).
+   *
+   * 끝난 노드의 ID 만 보면 세 가지를 잃는다. 대기 노드와 나란히 열린 분기, 순환을 한 바퀴 돈 노드가 이번 바퀴에 고른
+   * 포트, 이미 끝난 Parallel 의 본문이다.
+   *
+   * `error` 포트로 끝났는데 에러 연결선이 없는 노드는 그 자리에서 멈춘 것이라 끝난 노드로 치지 않는다. Parallel 본문의
+   * 노드는 그 Parallel 이 끝났을 때만 끝난 노드다. 도중에 멈춘 Parallel 은 처음부터 다시 실행한다.
+   */
+  replaySteps(
+    graph: ReplayGraph,
+    steps: readonly RestoredStep[],
+  ): ReplayedReachability {
+    const { sortedNodeIds, sortedIndexMap, outgoingEdgeMap } = graph;
+    const reachable = this.seedInitialReachability(
+      sortedNodeIds,
+      graph.nodeMap,
+      graph.forwardEdges,
+    );
+    const executedNodes = new Set<string>();
+    const outputs: Record<string, unknown> = {};
+    const finishedRowIds = new Set(
+      steps.filter((step) => !step.withinRowId).map((step) => step.rowId),
+    );
+    let openParallel: RestoredStep | null = null;
+    const leaveParallel = () => {
+      if (!openParallel) return;
+      this.openParallelExits(graph, openParallel, outputs, reachable);
+      openParallel = null;
+    };
+
+    for (const step of steps) {
+      const { nodeId, withinRowId } = step;
+      const index = sortedIndexMap.get(nodeId);
+      if (index === undefined) continue;
+      if (withinRowId) {
+        if (!finishedRowIds.has(withinRowId)) continue;
+        if ('output' in step) outputs[nodeId] = step.output;
+        executedNodes.add(nodeId);
+        continue;
+      }
+      leaveParallel();
+      if (step.failed && !this.hasErrorEdge(nodeId, outgoingEdgeMap)) continue;
+      if ('output' in step) outputs[nodeId] = step.output;
+      executedNodes.add(nodeId);
+      reachable.delete(nodeId);
+      if (!step.opensNext) continue;
+      this.propagateReachability(nodeId, outgoingEdgeMap, outputs, reachable);
+      if (isFinishedParallel(graph.nodeMap.get(nodeId), step.output)) {
+        openParallel = step;
+      }
+      const backEdge = this.findActivatedBackEdge(
+        nodeId,
+        graph.backEdgeMap.get(nodeId) ?? [],
+        outputs,
+      );
+      if (!backEdge) continue;
+      for (let i = backEdge.targetIndex; i <= index; i++) {
+        reachable.delete(sortedNodeIds[i]);
+      }
+      reachable.add(backEdge.edge.targetNodeId);
+    }
+    leaveParallel();
+    return { reachable, executedNodes };
+  }
+
+  /** `error` 포트에서 나가는 연결선이 있는가. */
+  hasErrorEdge(
+    nodeId: string,
+    outgoingEdgeMap: Map<string, GraphEdge[]>,
+  ): boolean {
+    return (outgoingEdgeMap.get(nodeId) ?? []).some(
+      (edge) => edge.sourcePort === RESERVED_ERROR_PORT_ID,
+    );
+  }
+
+  /** 끝난 Parallel 의 본문에서 나가는 연결선을 연다. 엔진이 Parallel 을 마칠 때 하는 일과 같다. */
+  private openParallelExits(
+    graph: ReplayGraph,
+    parallel: RestoredStep,
+    outputs: Record<string, unknown>,
+    reachable: Set<string>,
+  ): void {
+    const { allBodyNodeIds, bodyNodeIdsPerBranch, forwardAdj } =
+      collectParallelBranchMembership(
+        parallel.nodeId,
+        graph.forwardEdges,
+        parallelBranchCount(parallel.output),
+      );
+    const targets = new Set<string>();
+    for (const bodyNodeIds of bodyNodeIdsPerBranch) {
+      for (const nodeId of bodyNodeIds) {
+        const leaves = (forwardAdj.get(nodeId) ?? []).some(
+          (edge) => !bodyNodeIds.has(edge.targetNodeId),
+        );
+        if (!leaves) continue;
+        this.propagateReachability(
+          nodeId,
+          graph.outgoingEdgeMap,
+          outputs,
+          targets,
+        );
+      }
+    }
+    for (const nodeId of targets) {
+      if (!allBodyNodeIds.has(nodeId)) reachable.add(nodeId);
+    }
+  }
+}
+
+/** 병렬 분기를 엔진이 직접 돌려서 끝낸 Parallel 인가. 분기 포트를 고른 출력이면 본문은 보통 노드로 실행됐다. */
+function isFinishedParallel(node: Node | undefined, output: unknown): boolean {
+  return (
+    node?.type === NODE_TYPES.PARALLEL &&
+    (output as { _selectedPort?: unknown } | undefined)?._selectedPort ===
+      PARALLEL_DONE_PORT_ID
+  );
+}
+
+/** 끝난 Parallel 의 출력에서 읽은 병렬 분기 수. */
+function parallelBranchCount(output: unknown): number {
+  const { count, branches } = (output ?? {}) as {
+    count?: unknown;
+    branches?: unknown;
+  };
+  if (typeof count === 'number') return count;
+  return Array.isArray(branches) ? branches.length : PARALLEL_BRANCH_COUNT_MAX;
 }

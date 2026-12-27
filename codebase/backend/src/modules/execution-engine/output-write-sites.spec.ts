@@ -24,8 +24,10 @@ const EXPECTED_WRITE_SITES = [
   'execution-engine.service.ts commitNodeOutput setNodeOutputs',
   'execution-engine.service.ts executeInline setNodeOutputs',
   'execution-engine.service.ts rehydrateContext setNodeOutputs',
+  'execution-engine.service.ts rehydrateContext setNodeOutputs',
   'execution-engine.service.ts replayCrashedAiTurn setNodeOutputs',
-  'execution-engine.service.ts restoreStoredNodeOutput setNodeOutputs',
+  'execution-engine.service.ts restoreFrame setNodeOutputs',
+  'execution-engine.service.ts seedSingleNodePredecessorOutputs setNodeOutputs',
   'form-interaction.service.ts processFormResumeTurn setNodeOutputs',
   'retry-turn.service.ts prepareRetryContext seedNodeOutput',
 ];

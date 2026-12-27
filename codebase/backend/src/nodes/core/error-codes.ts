@@ -192,6 +192,8 @@ export const EngineErrorCode = {
   /**
    * SIGTERM grace 가 끝났는데 in-flight 노드가 남아 강제 마감된 경우
    * (`shutdown-state.service.ts`). Execution·NodeExecution 양쪽 봉투에 실린다.
+   * 서버가 멈춘 뒤 다시 배달된 Background 본문이 닫는 앞선 노드 실행에도 쓴다. 이때는 NodeExecution 에만 실린다
+   * ([끝난 노드의 복원과 이어 갈 지점 「Background 본문의 행」](CLE-EXEC-RECOVERY-RESTORE#background-본문의-행)).
    */
   SERVER_INTERRUPTED: 'SERVER_INTERRUPTED',
   /**

@@ -14,6 +14,7 @@ import {
   BackgroundRunStatus,
 } from './dto/background-run-response.dto';
 import { QueryBackgroundRunDto } from './dto/query-background-run.dto';
+import { EngineErrorCode } from '../../../nodes/core/error-codes';
 import { redactStoredFieldsForResponse } from '../../../shared/utils/redact-stored-error';
 import {
   decodeKeysetCursor,
@@ -286,7 +287,20 @@ export class BackgroundRunsService {
       .where('ne.parentNodeExecutionId = :parentNodeExecutionId', {
         parentNodeExecutionId,
       })
+      // 서버가 멈춰 끊긴 노드 실행은 본문이 다시 배달돼 그 뒤에 새 행이 생겼으면 세지 않는다. 그대로 세면
+      // 다시 돈 본문이 성공해도 `failed` 다. `code` 가 없는 행이 NULL 비교로 빠지지 않도록 COALESCE 를 쓴다.
+      .andWhere(
+        (qb) =>
+          `NOT (ne.status = :failedStatus AND COALESCE(ne.error ->> 'code', '') = :interruptedCode AND EXISTS ${qb
+            .subQuery()
+            .select('1')
+            .from(NodeExecution, 'later')
+            .where('later.parentNodeExecutionId = ne.parentNodeExecutionId')
+            .andWhere('later.startedAt > ne.finishedAt')
+            .getQuery()})`,
+      )
       .setParameters({
+        interruptedCode: EngineErrorCode.SERVER_INTERRUPTED,
         pendingStatus: NodeExecutionStatus.PENDING,
         runningStatus: NodeExecutionStatus.RUNNING,
         completedStatus: NodeExecutionStatus.COMPLETED,

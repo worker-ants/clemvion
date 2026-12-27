@@ -101,7 +101,10 @@ describe('RetryTurnService', () => {
       emitNode: jest.fn().mockResolvedValue(undefined),
     } as unknown as ExecutionEventEmitter;
     mockGraphTraversal = {
-      seedInitialReachability: jest.fn(() => new Set<string>()),
+      replaySteps: jest.fn(() => ({
+        reachable: new Set<string>(),
+        executedNodes: new Set<string>(),
+      })),
       propagateReachability: jest.fn(),
       isPortFiltered: jest.fn(() => false),
     } as unknown as GraphTraversalService;
