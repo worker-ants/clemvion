@@ -167,6 +167,7 @@ import {
   coerceErrorPolicy,
 } from './utils/coerce-container-param';
 import { extractBackgroundRunId } from './utils/extract-background-run-id';
+import { closeRowIfRunning } from './utils/close-running-row';
 import {
   latestRowInCall,
   withoutBackgroundBodyRows,
@@ -2634,7 +2635,44 @@ export class ExecutionEngineService
         } (node type=${ctx.node.type})`,
       );
     }
-    return handler.handle(ctx);
+    try {
+      return await handler.handle(ctx);
+    } catch (err: unknown) {
+      await this.closeResumedRowOnError(ctx, err);
+      throw err;
+    }
+  }
+
+  /**
+   * 재개한 턴이 던졌을 때 대기 노드 행이 아직 `running` 이면 닫는다. 재개 진입 claim(`claimResumeEntry`)이 이미 행을
+   * `running` 으로 바꿨고 호출부는 실행이나 호출 노드만 마감한다. 턴이 다시 기다리러 멈췄거나(`ParkReleaseSignal`),
+   * 재개할 수 없다고 판정했으면(`RehydrationError`, 호출부가 코드와 함께 닫는다) 건드리지 않는다.
+   */
+  private async closeResumedRowOnError(
+    { nodeExec, node, executionId }: ResumeTurnContext,
+    err: unknown,
+  ): Promise<void> {
+    if (
+      !nodeExec ||
+      err instanceof ParkReleaseSignal ||
+      err instanceof RehydrationError
+    ) {
+      return;
+    }
+    await closeRowIfRunning(
+      {
+        nodeExecutions: this.nodeExecutionRepository,
+        eventEmitter: this.eventEmitter,
+        logger: this.logger,
+      },
+      {
+        row: nodeExec,
+        node,
+        executionId,
+        error: err,
+        source: 'dispatchResumeTurn',
+      },
+    );
   }
 
   /**
@@ -3413,6 +3451,8 @@ export class ExecutionEngineService
         ? null
         : readRoutedError(finalOutput).message;
     }
+    // `executeNode` 처럼 에러 포트로 보낸 노드도 순서 로그에 남긴다. 연결선이 없어 아래에서 던질 때도 같다.
+    await this.appendExecutionPath(executionId, invokerNode.id);
     if (fallbackMessage !== null) {
       this.logger.warn(
         `Execution ${executionId} node ${invokerNode.id} (${invokerNode.type}) routed a resumed ` +

@@ -57,6 +57,7 @@ import {
   type RetryEngineDriver,
 } from './engine-driver.interface';
 import { resolveExecutionOutputValue } from './handler-output.adapter';
+import { closeRowIfRunning } from './utils/close-running-row';
 import { restoredCallOf } from './utils/restored-step';
 
 /**
@@ -922,92 +923,28 @@ export class RetryTurnService {
 
   /**
    * 이 재시도가 만든 행이 아직 `running` 이면 마감한다. 재시도할 노드의 새 행과 호출 노드의 새 행(`openCallRows`)에
-   * 쓴다. 부르는 때는 두 가지다.
+   * 쓴다. 규칙은 공용 함수(`utils/close-running-row.ts`)가 정한다. 부르는 때는 두 가지다.
    *
    * - 재진입하지 않을 때(`admitReentry` 의 거절). 워커 진입에서 거절했거나(CLE-T-T9HZX7),
    *   그래프를 읽지 못했거나(CLE-T-HBTKJ5), 그 밖의 준비가 예외로 끝난 경우다
    *   (CLE-T-AMTCYH). 명령 ack 는 이미 성공으로 나갔으므로 클라이언트는 이
    *   `node.failed` 로 거절을 안다.
    * - 재진입이 예외로 끝났을 때(CLE-T-DJ3VC8).
-   *
-   * 보통은 `finalizeAiNode` 가 새 행을 `failed`(재실패)나 `cancelled`(취소 가드)로
-   * 마감한 뒤 던진다. 그 전에 던지는 경로(예: COMPLETED 분기의 `assertTransition`
-   * 동기 throw)는 새 행을 `running` 으로 남긴다. 실행은 `failRetryExecution` 이
-   * 종결하므로 그 행은 stale RUNNING 실행 재구동에 걸리지 않는다. 부팅 스캔의 「종결된 실행 아래
-   * 남은 노드 실행 행」 정리 단계(`closeOrphanRunningNodeExecutions`, CLE-T-CCEQEC)가 30분 뒤에야 닫으므로
-   * 그동안 `running` 으로 보이지 않게 여기서 바로 닫는다.
-   *
-   * in-memory `row.status` 로는 판정하지 않는다. 턴이 DB 행을 다른 엔티티로
-   * 저장할 수 있어서다. 조건부 UPDATE(`status = 'running'`)로 이미 마감된 행은
-   * 건드리지 않고, 1행을 바꿨을 때만 NODE_FAILED · NODE_CANCELLED 를 낸다. 취소면
-   * error 를 싣지 않는다(`failRetryExecution` 의 취소 처리와 같다). 이 정리가
-   * 실패해도 실행 종결은 막지 않는다. 로그만 남긴다.
    */
   private async closeRowIfRunning(
     row: NodeExecution,
-    // 노드 조회부터 실패하면 없다. 그때는 이벤트에 노드 종류와 이름을 싣지 못한다.
     node: Node | null,
     executionId: string,
     error: unknown,
   ): Promise<void> {
-    const isCancelled = error instanceof ExecutionCancelledError;
-    const status = isCancelled
-      ? NodeExecutionStatus.CANCELLED
-      : NodeExecutionStatus.FAILED;
-    const errMessage = error instanceof Error ? error.message : String(error);
-    const finishedAt = new Date();
-    const durationMs = resolveTerminalDurationMs({
-      startedAt: row.startedAt,
-      finishedAt,
-      durationMs: null,
-    });
-    try {
-      const result = await this.nodeExecutionRepository
-        .createQueryBuilder()
-        .update(NodeExecution)
-        .set({
-          status,
-          finishedAt,
-          durationMs,
-          ...(isCancelled ? {} : { error: { message: errMessage } }),
-        })
-        .where('id = :id', { id: row.id })
-        .andWhere('status = :running', {
-          running: NodeExecutionStatus.RUNNING,
-        })
-        .execute();
-      if ((result.affected ?? 0) !== 1) return;
-      row.status = status;
-      row.finishedAt = finishedAt;
-      row.durationMs = durationMs;
-      if (!isCancelled) row.error = { message: errMessage };
-      this.logger.warn(
-        `applyRetryLastTurn: row ${row.id} closed as ${status}: ${errMessage}`,
-      );
-      await this.eventEmitter.emitNode(
-        executionId,
-        row.nodeId,
-        isCancelled ? NodeEventType.NODE_CANCELLED : NodeEventType.NODE_FAILED,
-        {
-          nodeExecutionId: row.id,
-          parentNodeExecutionId: row.parentNodeExecutionId ?? undefined,
-          status,
-          ...(isCancelled ? {} : { error: errMessage, duration: durationMs }),
-          ...(node
-            ? { nodeType: node.type, nodeLabel: node.label ?? node.type }
-            : {}),
-          input: row.inputData,
-          startedAt: row.startedAt?.toISOString?.(),
-          finishedAt: finishedAt.toISOString(),
-        },
-      );
-    } catch (closeErr: unknown) {
-      this.logger.error(
-        `applyRetryLastTurn: failed to close row ${row.id} after re-entry threw: ${
-          closeErr instanceof Error ? closeErr.message : String(closeErr)
-        }`,
-      );
-    }
+    await closeRowIfRunning(
+      {
+        nodeExecutions: this.nodeExecutionRepository,
+        eventEmitter: this.eventEmitter,
+        logger: this.logger,
+      },
+      { row, node, executionId, error, source: 'applyRetryLastTurn' },
+    );
   }
 
   /**
