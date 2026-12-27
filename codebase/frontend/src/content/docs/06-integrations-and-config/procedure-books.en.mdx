@@ -792,7 +792,7 @@ If writing expectations by hand is hard, run the scenario first. On a turn with 
 <Step>Select scenarios in the list and select **Run N** (the number selected), or open a scenario and select **Run this scenario**.</Step>
 <Step>In **Target**, pick the **Saved draft** or an **Approved version**, then pick the **Model**. If you don't pick a model, the workspace's default chat model is used.</Step>
 <Step>Check the number of scenarios and turns and the cost notice, then select **Run**.</Step>
-<Step>Watch the progress, or select **Cancel** to stop. A cancelled run ends as **Cancelled** and keeps the results it already has. This also applies when you cancel after the last scenario has run but before the run ends.</Step>
+<Step>Watch the progress, or select **Cancel** to stop. A cancelled run ends as **Cancelled** and keeps the results it already has. This also applies when you cancel after the last scenario has run but before the run ends. If an error occurs after you cancel but before the run stops, it ends as **Failed**.</Step>
 </Steps>
 
 - Unsaved draft and scenario changes aren't included. The saved content is used.
@@ -814,7 +814,7 @@ Open a scenario and check each turn under **Results**.
 - **Actual result**: the turn result and the state of each request.
 - Tool calls: which tools were called with what input, and which value each returned.
 
-A needed value with a credential name in English, such as `password` or `orderToken`, is masked as `***`, including under **Differs from expected**. Korean names and names such as `user_password` aren't masked by name. Values you write in a scenario stay as they are in the saved scenario, so don't put real passwords in it, whatever the name. If a result is too large, the largest items are shortened or removed first, and "Some content was too long and was shortened when saved" appears. If **Differs from expected** was removed, "Some items differ from expected, but they were too long to save" appears in its place.
+A needed value whose name ends with a credential word, such as `password`, `user_password`, `orderToken`, or 「비밀번호」, is masked as `***`, including under **Differs from expected**. If the name doesn't show it, as with `login info`, the value is masked only when it looks like a credential. Values you write in a scenario stay as they are in the saved scenario, so don't put real passwords in it, whatever the name. If a result is too large, the largest items are shortened or removed first, and "Some content was too long and was shortened when saved" appears. If **Differs from expected** was removed, "Some items differ from expected, but they were too long to save" appears in its place.
 
 Only the latest 5 results of each scenario are kept. Pick one in **Result to view**. Results that weren't run don't count toward the 5. If you edit the draft or the scenario after a result, "The draft changed after this result" or "The scenario changed after this result" appears.
 

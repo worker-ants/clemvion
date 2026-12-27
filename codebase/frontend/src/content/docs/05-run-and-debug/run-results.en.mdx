@@ -148,6 +148,8 @@ Each turn shows the customer input and the response. Select **Show steps** to se
 
 The source chip in **Values and sources** is one of customer input, customer input classified, API, previous output, AI-written, or default. Values made by the AI (AI-written, customer input classified) carry an **AI-made value** label.
 
+A value whose name ends with a credential word, such as `password` or 「비밀번호」, is masked as `***`. A password that the customer typed in the conversation can still appear in the conversation text.
+
 **Tool calls** show the contract, the operation, success or failure, the elapsed time, and the ownership check result. Mock responses from a dry-run carry a **Mocked** label.
 
 When guides are searched in a knowledge base, a **Knowledge base search** line shows the tool ID, the knowledge base name, the number of results, and the document names. Chunk text is not kept in this record.
