@@ -60,6 +60,11 @@ vi.mock("@/lib/api/executions", () => ({
   executionsApi: { stop: (...a: unknown[]) => stopMock(...a) },
 }));
 
+// 응답을 화면에 반영하는 동작은 `editor-toolbar-stop-response.test.tsx` 가 실제 스토어로 본다.
+vi.mock("@/lib/websocket/apply-execution-snapshot", () => ({
+  applyExecutionSnapshot: vi.fn(),
+}));
+
 const toastSuccess = vi.fn();
 const toastError = vi.fn();
 vi.mock("sonner", () => ({

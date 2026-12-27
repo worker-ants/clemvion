@@ -41,6 +41,7 @@ import { hasMaskedMarkerLeaf } from "@/lib/utils/masked-markers";
 import { translateGraphWarning } from "@/lib/i18n/backend-labels";
 import { useHasRole } from "@/components/auth/role-gate";
 import { executionsApi } from "@/lib/api/executions";
+import { applyExecutionSnapshot } from "@/lib/websocket/apply-execution-snapshot";
 import {
   workflowTestDatasetsApi,
   type WorkflowTestDatasetData,
@@ -345,13 +346,20 @@ export function EditorToolbar() {
     }
   }, [workflowId, selectedNodeId, saveBeforeRun, startExecution, t]);
 
-  // 실행 중단 — POST /executions/:id/stop. 최종 cancelled 전이는 WS
-  // `execution.cancelled` 이벤트가 store status 를 갱신한다.
+  // 실행 중단 — POST /executions/:id/stop. 응답이 이미 `cancelled` 면 바로 화면에 반영한다. 실행이
+  // 중지를 알아채기 전에 스스로 끝나면 서버는 WS `execution.cancelled` 를 보내지 않기 때문이다
+  // (CLE-EXEC-CANCEL-DBGUARD). 입력 대기 중의 중지는 응답에 옛 상태가 올 수 있어 이벤트로 닫는다.
   const handleStop = useCallback(async () => {
     if (!executionId || cancelling) return;
     setCancelling(true);
     try {
-      await executionsApi.stop(executionId);
+      const stopped = await executionsApi.stop(executionId);
+      if (stopped.status === "cancelled") {
+        applyExecutionSnapshot(
+          stopped,
+          () => useExecutionStore.getState().executionId !== executionId,
+        );
+      }
       toast.success(t("executions.stopped"));
     } catch (error) {
       console.error("Stop failed:", error);

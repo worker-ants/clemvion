@@ -230,9 +230,9 @@ export const executionsApi = {
 
   /**
    * 실행 중단 (사용자 cancel 버튼 — spec/conventions/node-cancellation.md).
-   * `POST /executions/:id/stop`. running / waiting_for_input / pending 상태에서
-   * 호출 가능하며, 최종 `cancelled` 전이는 WS `execution.cancelled` 이벤트로
-   * 확정된다 (REST 는 즉시 갱신된 entity 를 반환).
+   * `POST /executions/:id/stop`. running / waiting_for_input / pending 상태와 마지막 턴을
+   * 재시도하는 동안 호출할 수 있다. 갱신된 실행을 돌려준다. 입력 대기 중이었으면 큐를 거쳐
+   * 취소하므로 응답이 아직 `waiting_for_input` 일 수 있고 그때는 WS `execution.cancelled` 로 안다.
    */
   stop: async (id: string): Promise<ExecutionData> => {
     const { data } = await apiClient.post(`/executions/${id}/stop`);
