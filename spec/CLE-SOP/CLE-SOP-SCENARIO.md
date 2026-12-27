@@ -2,19 +2,19 @@
 id: "CLE-SOP-SCENARIO"
 title: "SOP 시나리오 테스트"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
 requirements: ["REQ-SOPSCENARIO-001", "REQ-SOPSCENARIO-002", "REQ-SOPSCENARIO-003", "REQ-SOPSCENARIO-004", "REQ-SOPSCENARIO-005", "REQ-SOPSCENARIO-006", "REQ-SOPSCENARIO-007", "REQ-SOPSCENARIO-008", "REQ-SOPSCENARIO-009", "REQ-SOPSCENARIO-010", "REQ-SOPSCENARIO-011", "REQ-SOPSCENARIO-012", "REQ-SOPSCENARIO-013", "REQ-SOPSCENARIO-014", "REQ-SOPSCENARIO-015"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "ae1e93b96307618b1952126882dc2dd8fabfeb5a198dd74e322c7e4800ad39f7"
+content_hash: "3ac7671ebebd3cff7f91b5fba1bc365f9f4d6bed037b0e4550fd6e58c01ddd2d"
 read_as: "approved_fallback"
 task: "CLE-T-WP1S2A"
 source_paths: []
-mirror_sha256: "52ccffe731ae98ee9dfc45779657619d0a5d8ba760a8a2180dce1ef2fc236141"
-etag: "sha256-2a0ab81a1c4d5feef55bff870969659166852142125ec930e5a6f71c9d62725d"
+mirror_sha256: "e577fcf24a45295d4ba6eb1620bb13b9fe803a37f1222c0390216e8e69c85c7c"
+etag: "sha256-f7c60d694043839dc5a6fd92ed5bc1cad38ca5acd9d321570d1c730958f262bd"
 ---
 ## 개요
 
@@ -172,7 +172,7 @@ etag: "sha256-2a0ab81a1c4d5feef55bff870969659166852142125ec930e5a6f71c9d62725d"
 
 - 턴은 배열 순서로 읽는다. 추적 이벤트의 `at` 은 기준 시각에 고정되어 순서를 가르지 못한다.
 - 턴 하나를 저장하기 전에 [추적 이벤트의 저장 규칙](CLE-SOP-EVAL-TRACE-STORE.md)과 같은 함수로 자격 증명을 가리고 길이를 줄인다. 견주는 일은 가리기 전 값으로 한다. 저장 전에 가리는 근거는 [절차 추적](../CLE-API/CLE-API-EGRESS-SURFACE.md#절차-추적은-저장-전에도-가린다)과 같다.
-- 필요 값의 이름이 비밀번호나 토큰 같은 자격 증명 이름이면 값을 가리고 출처는 `null` 로 돌려준다. 그 값이 기대와 달라 `failures` 에 실릴 때도 기대와 실제 값을 가린다.
+- 필요 값의 이름이 `password` 나 `orderToken` 처럼 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 자격 증명으로 보는 영문 이름이면 값을 가리고 출처는 `null` 로 돌려준다. 그 값이 기대와 달라 `failures` 에 실릴 때도 기대와 실제 값을 가린다. 한글 이름이나 `user_password` 같은 이름은 값이 자격 증명 모양일 때만 가린다.
 - 크기 상한을 넘으면 큰 필드부터 뺀다. 줄이거나 뺀 자리는 `truncated` 에 남고 뺀 필드는 `null` 로 돌려준다. `failures` 가 `null` 이면 다른 항목이 있었지만 뺀 것이다. 도중에 멈춘 턴의 `reply` · `actual` 과 끝까지 돈 턴의 `stop` 도 `null` 이다.
 
 ### 인덱스와 마이그레이션
