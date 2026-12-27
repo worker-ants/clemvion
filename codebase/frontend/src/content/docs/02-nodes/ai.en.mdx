@@ -200,7 +200,7 @@ In Multi Turn mode, user responses are **awaited indefinitely**. No timeout fire
 </Callout>
 
 <Callout type="note">
-**Single Turn vs. Multi Turn — `config` echo differences.** Single Turn output echoes the full raw config (systemPrompt, userPrompt, maxTurns, conditions, knowledgeBases, …) verbatim. Multi Turn terminal outputs (`user_ended`, `max_turns`, condition ports) currently echo only `config: { mode, model }` and omit the rest. If you mix both modes in one workflow, expressions like `$node["AI Agent"].config.systemPrompt` may behave differently per mode.
+**Single Turn vs. Multi Turn — `config` echo differences.** Both modes put the raw settings, before expressions are evaluated, in `config`. You can read `mode`, `model`, `systemPrompt`, `userPrompt`, `responseFormat`, and `conditions` in either mode. `maxTurns`, `maxToolCalls`, and `knowledgeBases` are in Multi Turn terminal outputs (`user_ended`, `max_turns`, `error`, condition ports) but not in the Single Turn `out` output. Values that are unset or empty may be left out.
 </Callout>
 
 ## Text Classifier
