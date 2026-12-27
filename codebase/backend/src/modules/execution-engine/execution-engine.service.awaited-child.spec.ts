@@ -419,6 +419,7 @@ describe('executeSync — 결과를 기다리는 자식 실행', () => {
         endParent({
           status: ExecutionStatus.FAILED,
           error: { message: 'time limit' },
+          finishedAt: new Date(),
         }),
         { code: EngineErrorCode.CALLER_ENDED, cancelledBy: 'system' },
       ],
