@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS-SURFACE"
 title: "응답 자격 증명 마스킹 — 실행 표면"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-EGRESS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-EGRESS"]
 area: "CLE-API"
-content_hash: "625c35b0e6659d693787616acfd82541359e586c89074870f803bac273a9f270"
-read_as: "approved"
-task: null
+content_hash: "4cc98b2a428f37c3c5e4606c4618eb0bc5be4c2fa9f97dd46d279d37c4dc624b"
+read_as: "approved_fallback"
+task: "CLE-T-GX65PJ"
 source_paths: []
-mirror_sha256: "5f5b9fdba587c04a391b0333e8ab7637fc2af9ee906b1a6a2ee52de3cc15ca69"
-etag: "sha256-fa487522211c2baf335dc0047b3cc1d0efe53eee655ecb74c358020bc0cea9bc"
+mirror_sha256: "ce87d9171c37d2353b06586effdf495aa3aa42a0eb7e42fa46835cb98d86d495"
+etag: "sha256-9de25bee9866ce241b0b6d00c3ea7ddacf1c0a8da8379a0959981bfca36456f8"
 ---
 ## 개요
 
@@ -197,7 +197,7 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 
 | 표면 | 관문 | 마스킹 |
 |---|---|---|
-| `GET /api/executions/:executionId/sop-trace` 응답 | `SopTraceService.list` | `items[].data` 에 `deepRedactSecrets`. 노드 실행 출력(§3.5)과 같은 기준이다 |
+| `GET /api/executions/:executionId/sop-trace` 응답 | `SopTraceService.list` | `items[].data` 에 [이름으로 가리는 값](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#이름으로-가리는-값)의 규칙과 `deepRedactSecrets` |
 | WebSocket `execution.sop_trace` | `WebsocketService.emitSopTraceEvent` | `sanitizePayloadForWs` 뒤 `maskWireEnvelope`. `execution:` wire(§3.6)와 같다 |
 | `GET /api/procedure-books/:id/inbox` 응답 | `presentInboxGroup` | 고객 발화에 추적 조회와 같은 마스킹 |
 | `GET /api/procedure-books/:id/scenario-results/:resultId` 응답 | `presentScenarioResult` | `turns` 에 추적 조회와 같은 마스킹 |
@@ -205,9 +205,9 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 - **수신 인구**: 추적 조회 권한은 실행 상세 조회와 같고 발행 채널은 `execution:<id>` 다. 보강함과 시나리오 결과도 뷰어까지 읽는다. 넷 다 `GET /api/executions/:id` 와 같다(§2.1).
 - **fanout 이 없다.** `execution.sop_trace` 는 SSE · EIA 알림 웹훅으로 나가지 않는다([WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md#7-외부-표면-매핑-external-interaction-api)). 그래서 `stripExternalOnlyFields` 와 §3.8 허용 목록은 걸지 않는다(§3.11 과 같다).
 - **규칙 7 과의 관계**: 추적 이벤트에는 LLM 요청 · 응답 본문이 없다. 본문은 노드 출력 `meta.turnDebug[].llmCalls` 에 남고 규칙 7 과 §5 를 그대로 따른다. 추적의 값 마스킹은 `llmCalls` 를 건드리지 않는다. 그래서 같은 턴의 고객 메시지가 추적에서는 가려지고 에디터의 `llmCalls` 프롬프트에서는 원문으로 보일 수 있다.
-- **DB `sop_trace_event` 에는 가린 값이 남는다.** 추적 이벤트 `data` 는 저장 전에 `sanitizeSopTraceData` 가 `deepRedactSecrets` 로 가린다. 그래서 이 표면은 §1.1 egress-only 의 예외다([Rationale](#절차-추적은-저장-전에도-가린다)). `sop_scenario_result.turns` 도 같은 함수로 가린 뒤 저장한다.
+- **DB `sop_trace_event` 에는 가린 값이 남는다.** 추적 이벤트 `data` 는 저장 전에 같은 규칙으로 가린다. 그래서 이 표면은 §1.1 egress-only 의 예외다([Rationale](#절차-추적은-저장-전에도-가린다)). `sop_scenario_result.turns` 도 같다.
 - **시나리오 정의와 작성 실행의 제안은 가리지 않는다.** 시나리오 정의는 편집자가 적은 설정이고 [제안](../CLE-SOP/CLE-SOP-AUTHOR.md#제안의-글은-가리지-않는다)은 편집자 이상만 읽는 절차집 초안의 재료다.
-- **네 관문은 이미 가린 값을 다시 가린다.** 값 패턴 마커는 그대로다. 키 이름으로 가린 값(`***`)은 세 조회 응답에서는 그대로이고 WebSocket 발행에서는 `sanitizePayloadForWs` 가 `[REDACTED]` 로 바꾼다.
+- **네 관문은 이미 가린 값을 다시 가린다.** 값 패턴 마커는 그대로다. 필드의 키 이름이 자격 증명이라 가린 값(`***`)은 세 조회 응답에서는 그대로이고 WebSocket 발행에서는 `sanitizePayloadForWs` 가 `[REDACTED]` 로 바꾼다.
 
 ## Rationale
 
@@ -251,7 +251,7 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 
 결정일: 2026-12-04
 
-추적 이벤트는 디버깅을 위해 고객 메시지와 도구 인자를 원문으로 싣는다. 받는 사람은 실행 상세와 같아 뷰어도 포함된다. 그래서 규칙 2 에 따라 노드 실행 출력과 같은 값 마스킹을 건다(§3.12).
+추적 이벤트는 디버깅을 위해 고객 메시지와 도구 인자를 원문으로 싣는다. 받는 사람은 실행 상세와 같아 뷰어도 포함된다. 그래서 규칙 2 에 따라 노드 실행 출력과 같은 값 마스킹을 건다(§3.12). 추적과 시나리오 결과에만 거는 이름 규칙은 규칙 2 의 예외다(2026-12-27, §3.12).
 
 - 기각: 추적에 값을 싣지 않고 id 만 남기는 안. 그때 무엇을 받고 보냈는지 볼 수 없어 [추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md)가 값을 싣기로 한 이유가 사라진다.
 - 기각: 절차 추적 탭을 편집 권한자에게만 보이는 안. 규칙 2 가 피하려는 역할 게이트이고 WebSocket 채널은 역할을 보지 않는다.
@@ -260,10 +260,11 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 
 결정일: 2026-12-11
 
-NERV Task `CLE-T-684HF0` 이 작업 경계 「이벤트에 비밀 값 · 자격 증명을 싣지 않는다」를 따라 저장 전 가림을 구현했다. 이 문서는 `CLE-T-746E1B` 에서 §1.1 의 예외로 맞췄다(§3.12).
+NERV Task `CLE-T-684HF0` 의 작업 경계 「이벤트에 비밀 값 · 자격 증명을 싣지 않는다」를 따른다. §1.1 의 예외다(§3.12).
 
 - §1.1 이 저장 시점 마스킹을 기각한 근거는 LLM 에 다시 넣는 대화 스레드가 오탐으로 망가진다는 것이다. 추적은 대화를 이어 가는 컨텍스트에 넣지 않는다. 저장한 추적의 글은 조회 API 와 보강함이 쓴다. 제품 지표도 추적을 읽지만 집계만 낸다. 시나리오 결과는 대화에 다시 넣지 않고 기대와 견주는 일은 가리기 전 값으로 한다(2026-12-25).
 - 대가: 보강함의 임베딩과 다시 분류는 가린 글을 모델에 넘긴다(2026-12-25). 오탐으로 가린 글은 원래 턴과 판정이 다를 수 있다. 고객 응답에 쓰지 않는 판정이라 받아들인다.
 - 대가: DB 의 추적만으로는 가리기 전 값을 알 수 없다. 같은 턴의 원문은 노드 출력 `meta.turnDebug[].llmCalls` 에 남는다(§3.12 「규칙 7 과의 관계」).
 - 대가: 키 이름으로 가린 값이 조회에는 `***`, WebSocket 에는 `[REDACTED]` 로 보인다(규칙 5 의 예외).
 - 기각: 원문으로 저장하고 발행 · 조회 때만 가리는 안(§1.1 그대로). 추적은 턴마다 쌓이는 기록이라 자격 증명이 DB 에 오래 남는다. 위 작업 경계와도 맞지 않는다.
+

@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS"
 title: "응답 자격 증명 마스킹"
 type: "convention"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "2d3285a849e5237cc7a0981d52eda9157cafe6be6441c6157c9313f88bcb4abb"
+content_hash: "94731377747f1a39de83a7fe53febf79a3b0b9cb8d36a1e36b8ae8793a7f27fd"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-GX65PJ"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/5-system/14-external-interaction-api.md", "spec/5-system/6-websocket-protocol.md", "spec/conventions/egress-masking.md"]
-mirror_sha256: "1fb58e5e254362256069055dee6c6627397dfa683562c918c36ac61862b679ac"
-etag: "sha256-4a89f0c1358de9dfa7d7da0c6fb03ec78d245ed8711ccd91aeb3419826627de2"
+mirror_sha256: "f15a9482c29e9dc455d9d3a508163b2ce994e2443c346566c3df479b49b2f60b"
+etag: "sha256-4ababc3252510a7dea03ecb9fceb78f496f890932fc0e34247a7b87f99c4c82b"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/egress-masking.md`, `spec/5-system/14-external-interaction-api.md` (R17 의 마스킹 정책 부분), `spec/5-system/6-websocket-protocol.md` (§4.1 값-패턴 마스킹 캐비엇, `llmCalls` strip Rationale), `spec/2-navigation/14-execution-history.md` (R-5 의 설정 에코 보안 trade-off) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -42,10 +42,10 @@ etag: "sha256-4a89f0c1358de9dfa7d7da0c6fb03ec78d245ed8711ccd91aeb3419826627de2"
 ## 규칙
 
 1. **DB 는 원문을 보존한다.** 마스킹은 나가는 시점(egress)에만 한다. 자유 텍스트와 진단용 필드는 저장할 때 지우지 않는다. 시크릿 저장소에서 푼 평문은 이 규칙이 보존하는 원문에 들지 않는다. 그 값은 원문을 만든 자리에서 지운다(§1.1). 통합 `last_error` 의 암호화, MCP 에러 메시지를 저장 전에 `sanitizeMcpErrorMessage` 로 가리는 일, SOP 절차 추적 이벤트와 시나리오 결과를 저장 전에 가리는 일은 각 문서의 결정이다(§1.1).
-2. **마스킹 범위는 수신 인구가 정한다(boundary parity).** 같은 사람들이 받는 표면은 같은 마스킹을 받는다. 역할 게이트가 아니라 서버의 마스킹 일치에 안전성을 건다.
+2. **마스킹 범위는 수신 인구가 정한다(boundary parity).** 같은 사람들이 받는 표면은 같은 마스킹을 받는다. 역할 게이트가 아니라 서버의 마스킹 일치에 안전성을 건다. 예외는 SOP 전용 이름 규칙이다(§1.3).
 3. **적용 범위는 총칭이 아니라 열거다.** "모든 읽기 경로" 로 적지 않고 표면을 이름으로 적는다(§3).
 4. **마스킹은 공유 관문에서 건다.** 새 읽기·발행 경로가 그 관문을 지나면 마스킹을 구조적으로 이어받게 한다. 호출부마다 따로 걸지 않는다.
-5. **마스킹은 한 번이다.** 뒤 단계는 앞 단계가 남긴 마스킹 마커를 다른 마스킹 마커로 덮지 않는다. 예외는 둘이다. fetch 헤더 값 검증 에러의 따옴표 안은 그 안에 든 마스킹 마커까지 값 마커 하나로 바꾼다(§3.10, Rationale 「트리거 응답의 마지막 오류를 표면에 올린 이유」). SOP 절차 추적의 WebSocket 발행은 저장 전에 키 이름으로 가린 `***` 를 `[REDACTED]` 로 바꾼다([실행 표면 §3.12](CLE-API-EGRESS-SURFACE.md#312-sop-절차-추적)).
+5. **마스킹은 한 번이다.** 뒤 단계는 앞 단계가 남긴 마스킹 마커를 다른 마스킹 마커로 덮지 않는다. 예외는 둘이다. fetch 헤더 값 검증 에러의 따옴표 안은 그 안에 든 마스킹 마커까지 값 마커 하나로 바꾼다(§3.10, Rationale 「트리거 응답의 마지막 오류를 표면에 올린 이유」). SOP 절차 추적의 WebSocket 발행은 필드의 키 이름이 자격 증명이라 저장 전에 가린 `***` 를 `[REDACTED]` 로 바꾼다([실행 표면 §3.12](CLE-API-EGRESS-SURFACE.md#312-sop-절차-추적)).
 6. **`toFanoutEnvelope` 는 정한 네 단계 순서를 지키고 뒤에서 다시 마스킹하지 않는다.** fanout subject 는 `toFanoutEnvelope` 가 만든 이벤트 봉투(`FanoutEnvelope` 타입)만 받는다(§6).
 7. **`llmCalls` 는 strip-only 다.** 외부 수신자에게는 필드째 빼고 내부 WebSocket wire 에서는 값 마스킹도 하지 않고 원문을 유지한다.
 8. **외부로 나가는 `nodeOutput` 은 fail-closed 허용 목록(allowlist)을 지난다.** 작성자가 정의한 워크플로우 출력(`result`)과 자유 형식 에러는 대상에서 뺀다.
@@ -64,7 +64,7 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 - 저장 시점(append) 마스킹은 채택하지 않는다. 이유는 Rationale "egress-only 를 택한 이유" 에 있다. DB 에 쌓인 원문을 줄이는 것(append 시점 마스킹)은 데이터 최소화가 요구될 때 다룰 후속 항목이다.
 - **시크릿 저장소 평문은 보존하는 원문에 들지 않는다.** 시크릿 저장소에서 푼 평문(봇 토큰 등)은 DB 와 로그에 닿으면 안 된다([시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 14). 그래서 채팅 채널의 프로바이더 API 클라이언트(Slack · Discord · Telegram)는 실패 원문을 돌려주거나 로그에 남기기 전에 그 호출에 쓴 평문을 지운다. 이 일을 알려진 비밀 치환이라 부르고 동작은 [채팅 채널 어댑터 규약 「규칙」](../CLE-CHAT/CLE-CHAT-ADAPTER.md#규칙) 10 이 정한다. 값 패턴을 추측하지 않아 Rationale 「egress-only 를 택한 이유」 가 걱정한 오탐이 없다. 값 패턴 마스킹은 지금처럼 저장할 때 하지 않는다(2026-10-05, NERV Task `CLE-T-H0GF4K`).
 - **통합의 마지막 에러는 다른 결정이다.** 통합 행의 `last_error` 는 암호화해 저장한다([통합 데이터 모델](../CLE-INT/CLE-INT-DATA.md)). MCP `tools/call` 실패로 남는 `last_error` 는 저장 전에 `sanitizeMcpErrorMessage` 로 자격 증명 모양을 가린 뒤 암호화한다. MCP 진단(`mcpDiagnostics.errors`)의 에러 메시지도 같은 함수로 저장 전에 가린다([MCP 클라이언트 — 에러 처리](../CLE-INT/CLE-INT-MCP-ERROR.md)). `last_error` 는 통합 행의 열이고 진단은 노드 출력 `meta` 에 남는 별개 기록이다. 모두 그 문서들의 결정이고 이 문서의 egress-only 와 별개다.
-- **SOP 절차 추적도 다른 결정이다.** 추적 이벤트 `data` 는 저장 전에 `deepRedactSecrets` 로 가린다. 발행과 조회 응답에서는 그 값을 한 번 더 가린다(마커는 규칙 5 를 따른다). [시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md) 결과의 `turns` 도 같은 함수로 저장 전에 가린다. 범위와 근거는 [실행 표면 §3.12](CLE-API-EGRESS-SURFACE.md#312-sop-절차-추적)에 있다.
+- **SOP 절차 추적도 다른 결정이다.** 추적 이벤트 `data` 는 저장 전에 [이름으로 가리는 값](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#이름으로-가리는-값)의 규칙과 `deepRedactSecrets` 로 가린다. 발행과 조회 응답에서는 그 값을 한 번 더 가린다(마커는 규칙 5 를 따른다). 이름으로 가리는 규칙은 조회 응답에서만 다시 건다. [시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md) 결과의 `turns` 도 저장 전에 같은 규칙으로 가린다. 범위와 근거는 [실행 표면 §3.12](CLE-API-EGRESS-SURFACE.md#312-sop-절차-추적)에 있다.
 
 ### 1.2 받는 시점(ingestion)과 나가는 시점(egress)이 함께 있다
 
@@ -86,6 +86,7 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 | 허용 목록 | 목록 밖의 키 | `allowlistNodeOutputKeys`, `allowlistFanoutNodeOutput` |
 
 - 값 패턴과 키 이름 판정은 `sanitize-error-message.ts` 의 `SECRET_LEAK_PATTERNS`·`CREDENTIAL_KEY_PATTERN` 을 함께 쓴다. 에러 메시지 sanitizer 와 같은 기준이다.
+- SOP 절차 추적과 시나리오 결과에는 SOP 전용 이름 규칙([이름으로 가리는 값](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#이름으로-가리는-값))을 더 건다. 한글 이름과 값에서 떨어져 있는 이름은 위 마스커가 알아보지 못한다. 노드 실행 출력에는 걸지 않으므로 규칙 2 의 예외다(2026-12-27). 근거는 [이름이 떨어져 있는 값은 SOP 안의 규칙으로 가린다](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#이름이-떨어져-있는-값은-sop-안의-규칙으로-가린다)에 있다.
 - **에러 표면은 자격 증명 없는 DB 연결 문자열도 가린다**(2026-11-28, NERV Task `CLE-T-MEA38B`). 스킴이 `postgres` · `postgresql` · `redis` · `mongodb` · `mysql` 인 연결 문자열 전체를 값 마커 `***` 로 바꾼다. 패턴(`CONNECTION_STRING_PATTERN`)은 공용 `SECRET_LEAK_PATTERNS` 에 넣지 않고 에러 표면 전용 마스커 `redactErrorText`(문자열) · `deepRedactErrorSecrets`(구조화 값)만 공용 기준에 더해 건다. 걸리는 표면은 넷이다.
   1. 종결 이벤트의 `error`(`toTerminalErrorPayload`, [실행 표면 §3.4](CLE-API-EGRESS-SURFACE.md#34-종결-이벤트-executionfailed-의-error))
   2. 실행 REST 응답의 `error` · `nodeExecutions[].error`(`redactStoredErrorForResponse`, [실행 표면 §3.5](CLE-API-EGRESS-SURFACE.md#35-내부-읽기-경로))
@@ -119,8 +120,8 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 | `WebsocketService.emitExecutionEvent`·`emitNodeEvent` | 모든 실행·노드 이벤트 발행(내부 WebSocket wire 와 외부 fanout) |
 | `WebsocketService.emitKbEvent`·`emitBackgroundRunEvent` | 지식 저장소 문서 처리 · Background 본문 실행 이벤트 발행(내부 WebSocket wire 만, fanout 없음, §3.11) |
 | `WebsocketService.emitSopTraceEvent` | SOP 절차 추적 이벤트 발행(내부 WebSocket wire 만, fanout 없음, [실행 표면 §3.12](CLE-API-EGRESS-SURFACE.md#312-sop-절차-추적)) |
-| `SopTraceService.list` 의 `redactStoredDataForResponse` | `GET /api/executions/:executionId/sop-trace`(§3.12) |
-| `presentScenarioResult` | 시나리오 실행의 턴별 결과 조회(§3.12) |
+| `SopTraceService.list` 의 `redactStoredDataForResponse` 와 `redactSopTraceNames` | `GET /api/executions/:executionId/sop-trace`(§3.12) |
+| `presentScenarioResult` 와 `redactSopScenarioTurn` | 시나리오 실행의 턴별 결과 조회(§3.12) |
 | `presentInboxGroup` 의 `redactStoredDataForResponse` | `GET /api/procedure-books/:id/inbox`(§3.12) |
 | `toTerminalErrorPayload` | 종결 이벤트의 `error` |
 | `redactThreadForPublic` | 대화 스레드의 공개 표면 |
@@ -171,8 +172,10 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 - `codebase/backend/src/shared/utils/redact-stored-error.ts` (`redactStoredErrorForResponse`, `redactStoredDataForResponse`)
 - `codebase/backend/src/modules/executions/sop-trace/sop-trace.service.ts` (`SopTraceService.list`: SOP 절차 추적 조회 응답의 `data` 마스킹)
 - `codebase/backend/src/modules/sop/trace/sop-trace-sanitize.ts` (`sanitizeSopTraceData`: SOP 절차 추적 이벤트의 저장 전 가림)
+- `codebase/backend/src/modules/sop/trace/sop-credential-name.ts` (`isSopCredentialName`, `redactSopTraceNames`: SOP 전용 이름 규칙)
 - `codebase/backend/src/modules/sop/inbox/sop-inbox-presenter.ts` (`presentInboxGroup`: 보강함 조회 응답의 고객 발화 마스킹)
 - `codebase/backend/src/modules/sop/scenarios/sop-scenario-presenter.ts` (`presentScenarioResult`: 시나리오 결과 조회 응답의 마스킹)
+- `codebase/backend/src/modules/sop/scenarios/sop-scenario-redact.ts` (`redactSopScenarioTurn`: 시나리오 결과에서 이름으로 가리는 자리)
 - `codebase/backend/src/shared/utils/terminal-error-payload.ts` (`toTerminalErrorPayload`)
 - `codebase/backend/src/modules/websocket/websocket.service.ts` (`sanitizePayloadForWs`, `CREDENTIAL_KEY_PATTERN`, `MAX_SANITIZE_DEPTH`, `toFanoutEnvelope`, `maskWireEnvelope`, `emitKbEvent`, `emitBackgroundRunEvent`, `emitSopTraceEvent`)
 - `codebase/backend/src/modules/websocket/websocket-events.types.ts` (`FanoutEnvelope`, `FanoutExecutionChannelEvent`)
@@ -231,3 +234,4 @@ DB 연결 실패 에러(드라이버 에러, `connect ECONNREFUSED` 등)는 자�
 결정일: 2026-10-05
 
 → [응답 자격 증명 마스킹 — 트리거 응답의 마지막 오류](CLE-API-EGRESS-TRIGGER.md#트리거-응답의-마지막-오류를-표면에-올린-이유)
+

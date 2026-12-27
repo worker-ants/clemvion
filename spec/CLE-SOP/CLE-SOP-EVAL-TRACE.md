@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-TRACE"
 title: "SOP 추적과 평가 — 추적 이벤트"
 type: "design"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "774c956d18e0f4b9b1ac62a6645ef7f15f7638564f3ac1aa4942c15c095b8d60"
+content_hash: "46ef20496b7af6be2901889411315cfba63859efee3ea17c1bc9f4d323a94665"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-GX65PJ"
 source_paths: []
-mirror_sha256: "08698e525da643e888bafbaf92e3367b2cbdcf682cfe56b5ca7d481dc4c7eba8"
-etag: "sha256-74d0ebddf4185ab9bca567327ddfebc52ec4f64bdac7cb7202270a2abc571a09"
+mirror_sha256: "2a009818cc9a5cfcc172786b5e0adb8ea62f6aaa3d0c724b25cacc5295752581"
+etag: "sha256-a70dc3006c48ee9db92fc860e385205e852e489e8d4b63b1ab4ee2bb846ff827"
 ---
 ## 개요
 
@@ -126,7 +126,7 @@ etag: "sha256-74d0ebddf4185ab9bca567327ddfebc52ec4f64bdac7cb7202270a2abc571a09"
 
 고객 식별을 싣는 근거는 [고객 식별은 턴 시작에 그 시점 값으로 싣는다](CLE-SOP-EVAL-TRACE-FIELDS.md#고객-식별은-턴-시작에-그-시점-값으로-싣는다)에 있다.
 
-- 자격 증명은 저장 전에 가린다. 문자열 길이 · 배열 항목 수 · 이벤트 크기의 상한과 줄인 경로를 적는 `data.truncated[]` 는 [행 크기 상한](CLE-SOP-EVAL-TRACE-STORE.md#행-크기-상한)이 정한다.
+- 자격 증명은 저장 전에 가린다. 필요 값과 도구 입력은 이름으로도 가린다([이름으로 가리는 값](CLE-SOP-EVAL-TRACE-STORE.md#이름으로-가리는-값)). 문자열 길이 · 배열 항목 수 · 이벤트 크기의 상한과 줄인 경로를 적는 `data.truncated[]` 는 [행 크기 상한](CLE-SOP-EVAL-TRACE-STORE.md#행-크기-상한)이 정한다.
 - `tool_call` 의 출력 값은 싣지 않는다. 판단에 쓴 출력 값은 `acquire` 가 출처 `api` 로 싣는다.
 
 ## 저장 시점
@@ -210,7 +210,7 @@ sequenceDiagram
 - 페이지는 [HTTP API 규약 §8.2](../CLE-API/CLE-API-CONV-RESP.md#82-cursor-방식-대량-노드-실행-목록-등)의 커서 목록이다. §8.2 에서 따르는 것은 `nextCursor` · `hasMore` 키와 400 `INVALID_CURSOR` 이고 목록 키는 `items` 다. 응답은 `{ data: { items: 이벤트[], nextCursor: 문자열 | null, hasMore: boolean } }` 이고 이벤트는 id 순서다. `nextCursor` 는 불투명한 문자열이고 더 읽을 이벤트가 없으면 null 이다.
 - 권한은 실행 상세 조회(`GET /api/executions/:id`)와 같다. 실행이 없거나 다른 워크스페이스의 실행이면 404 `RESOURCE_NOT_FOUND` 다.
 - 쿼리 값이 형식에 맞지 않으면 400 `VALIDATION_ERROR` 다. 서버가 해석할 수 없는 `cursor` 는 400 `INVALID_CURSOR` 다([에러 코드 카탈로그 §6.24 `INVALID_CURSOR`](../CLE-API/CLE-API-ERRCODES-WSEIA.md#624-background-runs-rest-도메인-문서-참조)).
-- 응답에도 자격 증명을 다시 가린다.
+- 응답에도 같은 규칙으로 자격 증명을 다시 가린다.
 
 ## LLM 호출 기록과의 연결
 
@@ -310,3 +310,4 @@ agent-demo 의 `hitl` 하나가 수준과 카드 상태를 함께 실었다. cle
 - 본문이 19,690자로 한도(20,000자)에 닿아 「도구 호출」과 「LLM 호출」의 필드 표는 [추적 이벤트 세부 필드](CLE-SOP-EVAL-TRACE-FIELDS.md)로, 「저장 테이블」의 컬럼과 인덱스는 [추적 저장 규칙](CLE-SOP-EVAL-TRACE-STORE.md)으로 옮겼다(NERV Task `CLE-T-S56K6B`). 두 하위 문서가 이미 같은 주제를 맡고 있다.
 - 다른 문서와 코드 주석이 가리키는 제목은 요약과 링크로 남겼다.
 - 기각: 하위 문서를 하나 더 만드는 안. 옮길 절 셋이 모두 기존 하위 문서의 범위에 든다.
+
