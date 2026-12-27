@@ -36,6 +36,12 @@ describe('끝난 행에서 이어서 실행할 노드를 되살린다', () => {
     status: 'waiting_for_input',
     meta: { interactionType: 'buttons' },
   });
+  /** 실행되면 `port` 를 고르는 `pick` 노드를 등록한다. */
+  const pickPort = (port: string) =>
+    registerHandler(s.h.handlerRegistry, 'pick', (_i, _c, context) => {
+      s.ran.push(context.nodeId as string);
+      return Promise.resolve({ ...mockOutput({}), port });
+    });
   const { FAILED, RUNNING, SKIPPED } = NodeExecutionStatus;
 
   beforeEach(async () => {
@@ -175,6 +181,32 @@ describe('끝난 행에서 이어서 실행할 노드를 되살린다', () => {
       expect(s.ran).toEqual(['onB']);
     });
 
+    it('고른 버튼이 앞 노드로 되돌아가면 그 노드부터 다시 실행한다', async () => {
+      pickPort('end');
+      s.armNodes({
+        [workflowId]: {
+          ...loop(
+            graphNode('pick', 'pick'),
+            graphNode('menu', 'buttons'),
+            graphNode('end', 'step'),
+          ),
+          edges: [
+            graphEdge('t', 'out', 'pick'),
+            graphEdge('pick', 'menu', 'menu'),
+            graphEdge('pick', 'end', 'end'),
+            graphEdge('menu', 'back', 'pick'),
+          ],
+        },
+      });
+      s.row('row-t', 't');
+      s.row('pick-1', 'pick', { port: 'menu' });
+      s.waitingRow('menu-1', 'menu', { outputData: askButtons('back') });
+
+      await s.resume('menu-1', { type: 'button_click', buttonId: 'back' });
+
+      expect(s.ran).toEqual(['pick', 'end']);
+    });
+
     describe('서버가 멈춘 뒤 다시 돌린다', () => {
       beforeEach(() => {
         registerHandler(s.h.handlerRegistry, 'check', (_i, _c, context) => {
@@ -308,10 +340,91 @@ describe('끝난 행에서 이어서 실행할 노드를 되살린다', () => {
       // 호출한 노드의 행이 지워지면 부모 링크도 비워진다.
       s.rowOf('row-ask').parentNodeExecutionId = null;
       s.rowOf('row-ask').status = NodeExecutionStatus.WAITING_FOR_INPUT;
-      await s.resume('row-ask', undefined, stack).catch(() => undefined);
+      await s.resume('row-ask', undefined, stack);
       expect(mismatches()).toEqual([
         [expect.stringContaining('Restored call count 1 differs')],
       ]);
+    });
+
+    it('고른 버튼이 앞 노드로 되돌아가면 그 노드부터 다시 실행한다', async () => {
+      pickPort('end');
+      s.armNodes({
+        [workflowId]: {
+          nodes: [
+            trigger('t', workflowId),
+            callOf('call', SUB_WF),
+            graphNode('after', 'step'),
+          ],
+          edges: [
+            graphEdge('t', 'out', 'call'),
+            graphEdge('call', 'out', 'after'),
+          ],
+        },
+        [SUB_WF]: {
+          nodes: [
+            trigger('st', SUB_WF),
+            inSub('pick', 'pick'),
+            inSub('menu', 'buttons'),
+            inSub('end', 'step'),
+          ],
+          edges: [
+            graphEdge('st', 'out', 'pick'),
+            graphEdge('pick', 'menu', 'menu'),
+            graphEdge('pick', 'end', 'end'),
+            graphEdge('menu', 'back', 'pick'),
+          ],
+        },
+      });
+      s.row('row-t', 't');
+      s.row('row-call', 'call', { status: RUNNING });
+      s.row('pick-1', 'pick', { ...inCall('row-call'), port: 'menu' });
+      s.waitingRow('menu-1', 'menu', {
+        ...inCall('row-call'),
+        outputData: askButtons('back'),
+      });
+
+      await s.resume(
+        'menu-1',
+        { type: 'button_click', buttonId: 'back' },
+        callStackOf([SUB_WF, 'call']),
+      );
+
+      expect(s.ran).toEqual(['pick', 'end', 'after']);
+    });
+
+    it('비활성 트리거 뒤의 노드는 실행하지 않는다', async () => {
+      s.armNodes({
+        [workflowId]: {
+          nodes: [trigger('t', workflowId), callOf('call', SUB_WF)],
+          edges: [graphEdge('t', 'out', 'call')],
+        },
+        [SUB_WF]: {
+          nodes: [
+            trigger('st', SUB_WF),
+            { ...trigger('st-off', SUB_WF), isDisabled: true },
+            inSub('ask', 'form'),
+            inSub('side', 'step'),
+            inSub('z-off', 'step'),
+          ],
+          edges: [
+            graphEdge('st', 'out', 'ask'),
+            graphEdge('st', 'out', 'side'),
+            graphEdge('st-off', 'out', 'z-off'),
+          ],
+        },
+      });
+      s.row('row-t', 't');
+      s.row('row-call', 'call', { status: RUNNING });
+      s.row('row-st-off', 'st-off', {
+        ...inCall('row-call'),
+        status: SKIPPED,
+        outputData: null,
+      });
+      s.waitingRow('row-ask', 'ask', inCall('row-call'));
+
+      await s.resume('row-ask', undefined, callStackOf([SUB_WF, 'call']));
+
+      expect(s.ran).toEqual(['side']);
     });
 
     it('첫 노드가 비활성이어도 나란한 갈래에 호출 입력을 넘긴다', async () => {

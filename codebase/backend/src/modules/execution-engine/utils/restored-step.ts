@@ -95,7 +95,7 @@ export function restoreRow({
   };
 }
 
-/** 평면 출력에서 다음 노드를 정할 때 읽는 값만 꺼낸다. */
+/** 평면 출력에서 다음 노드를 정할 때 읽는 값만 꺼낸다. 노드 종류를 가리지 않으며 `branchCount` 는 Parallel 에서만 쓰인다. */
 export function routingOf(flat: unknown): RestoredRouting {
   if (!flat || typeof flat !== 'object' || Array.isArray(flat)) return {};
   const { _selectedPort, count, branches } = flat as Record<string, unknown>;
@@ -138,7 +138,7 @@ export function restoredCallOf(
     : { steps: calls.flatMap(({ steps }) => steps) };
 }
 
-/** 호출에서 처음 시작한 노드의 입력. 재시도가 입력에 넣어 둔 상태는 뺀다. */
+/** 호출에서 처음 시작한 노드(비활성 노드 제외)의 입력. 재시도가 입력에 넣어 둔 상태는 뺀다. */
 export function firstInputOf(
   row: Pick<NodeExecution, 'nodeId' | 'inputData'>,
 ): NonNullable<RestoredCall['firstInput']> {
@@ -147,8 +147,8 @@ export function firstInputOf(
 }
 
 /**
- * 서브 워크플로우 호출의 입력. 트리거는 행을 남기지 않으므로 그 호출에서 처음 시작한 노드의 입력에서 읽는다. 들어오는 연결선이
- * 여럿인 노드의 입력은 앞 노드 ID 로 나뉘어 있어서 트리거의 몫만 꺼낸다. 알 수 없으면 `undefined` 를 돌려준다.
+ * 서브 워크플로우 호출의 입력. 트리거는 행을 남기지 않으므로 그 호출에서 처음 시작한 노드(비활성 노드 제외)의
+ * 입력에서 읽는다. 들어오는 연결선이 여럿인 노드의 입력은 앞 노드 ID 로 나뉘어 있어서 트리거의 몫만 꺼낸다. 알 수 없으면 `undefined` 를 돌려준다.
  */
 export function callInputOf(
   firstInput: RestoredCall['firstInput'],

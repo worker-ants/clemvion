@@ -13,7 +13,7 @@
 export interface RestoredRouting {
   /** 고른 포트. 고르지 않았으면 없다. */
   _selectedPort?: unknown;
-  /** Parallel 이 실행한 병렬 분기 수. */
+  /** Parallel 이 실행한 병렬 분기 수. 다른 노드에도 값이 있을 수 있지만 쓰지 않는다. */
   branchCount?: number;
 }
 
@@ -41,6 +41,9 @@ export interface RestoredStep {
 export interface RestoredCall {
   /** 시작한 순서. */
   steps: RestoredStep[];
-  /** 호출에서 처음 시작한 노드가 받은 입력. 서브 워크플로우의 트리거는 행을 남기지 않아 호출 입력을 여기서 되살린다. */
+  /**
+   * 호출에서 처음 시작한 노드(비활성 노드 제외)가 받은 입력. 서브 워크플로우의 트리거는 행을 남기지 않아 호출 입력을 여기서
+   * 되살린다.
+   */
   firstInput?: { nodeId: string; input: Record<string, unknown> };
 }

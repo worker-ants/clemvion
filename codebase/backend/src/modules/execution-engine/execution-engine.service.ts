@@ -2069,7 +2069,7 @@ export class ExecutionEngineService
    * 수다.
    *
    * 서브 워크플로우의 트리거는 행을 남기지 않는다. 호출할 때(`executeInline`)처럼 호출 입력을 트리거의 출력으로 넣는다. 호출
-   * 입력은 그 호출에서 처음 시작한 노드의 입력에서 읽고, 알 수 없으면 `workflowInput` 을 쓴다.
+   * 입력은 그 호출에서 처음 시작한 노드(비활성 노드 제외)의 입력에서 읽고, 알 수 없으면 `workflowInput` 을 쓴다.
    */
   private restoreFrame(
     context: ExecutionContext,

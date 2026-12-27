@@ -82,8 +82,8 @@ export const EXECUTION_RUN_QUEUE_DEFAULT_OPTS = {
  *
  * 워커 크래시(OOM/SIGKILL/lock 소실) 시 BullMQ 가 job 을 stalled 로 감지해 **같은
  * jobId 로 다른 워커에 재배달**한다 → `runExecutionFromQueue` 의 RUNNING 분기가
- * §7.5 case B rehydration 으로 크래시 세그먼트를 재구동한다(멱등: 완료 노드 skip +
- * orphan RUNNING 마감). **`1` 로 둔다** — poison 세그먼트(재배달마다 반복 크래시)의
+ * §7.5 case B rehydration 으로 크래시 세그먼트를 재구동한다(시작할 때 읽은 끝난
+ * 노드는 건너뛰고 orphan RUNNING 은 마감한다). **`1` 로 둔다** — poison 세그먼트(재배달마다 반복 크래시)의
  * blast radius(= RUNNING-at-crash 비멱등 노드 재실행 횟수)를 `maxStalledCount+1` 로
  * bound 하고, 소진 시 job → failed(dead-letter) → `WORKER_HEARTBEAT_TIMEOUT` 마킹.
  * (PR3 의 boot-only re-drive 는 자연 rate-limit 였으나 자동 재배달은 이 한도가 bound.)

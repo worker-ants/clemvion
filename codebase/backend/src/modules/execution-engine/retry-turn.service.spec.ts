@@ -2005,6 +2005,40 @@ describe('RetryTurnService', () => {
       );
     });
 
+    it('재시도한 노드에서 되돌아가면 되돌아간 자리부터 이어서 실행한다', async () => {
+      (
+        mockAiTurnOrchestrator.processAiResumeTurn as jest.Mock
+      ).mockImplementation((exec: { status: ExecutionStatus }) => {
+        exec.status = ExecutionStatus.RUNNING;
+        return Promise.resolve(undefined);
+      });
+      (mockDriver.loadAndBuildGraph as jest.Mock).mockResolvedValue({
+        nodes: [{ id: 'first' }, { id: NODE_ID }],
+        sortedNodeIds: ['first', NODE_ID],
+        sortedIndexMap: new Map([
+          ['first', 0],
+          [NODE_ID, 1],
+        ]),
+        backEdgeMap: new Map(),
+        outgoingEdgeMap: new Map(),
+        nodeMap: new Map([[NODE_ID, { id: NODE_ID }]]),
+        forwardEdges: [],
+      });
+      (mockGraphTraversal.advanceFrom as jest.Mock).mockReturnValue(0);
+
+      await service.applyRetryLastTurn(EXEC, SPAWNED_ID);
+
+      expect(mockGraphTraversal.advanceFrom).toHaveBeenCalledWith(
+        expect.anything(),
+        1,
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(mockDriver.runNodeDispatchLoop).toHaveBeenCalledWith(
+        expect.objectContaining({ pointer: 0 }),
+      );
+    });
+
     // CLE-T-JDYHCF 결정 1 — 실행 결과는 결과 노드의 핸들러 output 그대로다. 구조화 캐시에서
     // 읽으므로 flat 캐시의 봉투(`{ data, _selectedPort }`)가 새지 않고, 출력이 없으면 `{}` 다.
     describe.each([
