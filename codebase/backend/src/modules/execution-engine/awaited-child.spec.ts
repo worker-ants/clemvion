@@ -98,8 +98,23 @@ describe('callerStopOfSignal', () => {
 });
 
 describe('watchCaller', () => {
-  type Row = { status: ExecutionStatus; error?: { code?: string } | null };
+  type Row = {
+    status: ExecutionStatus;
+    error?: { code?: string } | null;
+    finishedAt?: Date | null;
+  };
   const running: Row = { status: ExecutionStatus.RUNNING };
+  const failed: Row = {
+    status: ExecutionStatus.FAILED,
+    error: { code: 'X' },
+    finishedAt: new Date('2026-12-27T00:00:00Z'),
+  };
+  /** 마지막 턴 재시도가 도는 실행. 재시도는 `failed` 인 채로 끝난 시각을 비우고 턴을 돌린다 */
+  const retrying: Row = {
+    status: ExecutionStatus.FAILED,
+    error: null,
+    finishedAt: null,
+  };
 
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
@@ -137,7 +152,7 @@ describe('watchCaller', () => {
     ],
     [
       'failed 면 CALLER_ENDED',
-      { status: ExecutionStatus.FAILED, error: { code: 'X' } },
+      failed,
       cancelledWith(EngineErrorCode.CALLER_ENDED),
     ],
     [
@@ -157,41 +172,56 @@ describe('watchCaller', () => {
     w.watcher.dispose();
   });
 
-  it('처음 읽었을 때 이미 취소돼 있으면 바로 알린다', async () => {
-    const w = watch([{ status: ExecutionStatus.CANCELLED, error: null }]);
+  it.each([
+    [
+      '취소돼',
+      { status: ExecutionStatus.CANCELLED, error: null } satisfies Row,
+      BY_USER,
+    ],
+    ['실패로 끝나', failed, cancelledWith(EngineErrorCode.CALLER_ENDED)],
+  ])(
+    '처음 읽었을 때 이미 %s 있으면 바로 알린다',
+    async (_label, row, expected) => {
+      const w = watch([row]);
 
-    await tick(0);
+      await tick(0);
 
-    expect(w.stopped()).toEqual(BY_USER);
-    w.watcher.dispose();
-  });
+      expect(w.stopped()).toEqual(expected);
+      w.watcher.dispose();
+    },
+  );
 
-  it('마지막 턴 재시도처럼 처음부터 failed 면 failed 를 끝으로 보지 않는다', async () => {
-    const failed: Row = {
-      status: ExecutionStatus.FAILED,
-      error: { code: 'X' },
-    };
-    const w = watch([
+  it.each([
+    [
+      '취소되면 사용자 취소',
+      { status: ExecutionStatus.CANCELLED, error: null } satisfies Row,
+      BY_USER,
+    ],
+    [
+      '다시 실패하면 CALLER_ENDED',
       failed,
-      failed,
-      failed,
-      { status: ExecutionStatus.CANCELLED, error: null },
-    ]);
+      cancelledWith(EngineErrorCode.CALLER_ENDED),
+    ],
+  ])(
+    '마지막 턴 재시도가 도는 동안은 failed 를 끝으로 보지 않고 %s 다',
+    async (_label, ended, expected) => {
+      const w = watch([retrying, retrying, retrying, ended]);
 
-    await tick(2);
-    expect(w.stopped()).toBeUndefined();
+      await tick(2);
+      expect(w.stopped()).toBeUndefined();
 
-    await tick();
-    expect(w.stopped()).toEqual(BY_USER);
-    w.watcher.dispose();
-  });
+      await tick();
+      expect(w.stopped()).toEqual(expected);
+      w.watcher.dispose();
+    },
+  );
 
   it('조회가 실패하면 끝난 것으로 보지 않고 다음 차례에 다시 읽는다', async () => {
     const w = watch([
       new Error('connection reset'),
       new Error('connection reset'),
       running,
-      { status: ExecutionStatus.FAILED },
+      failed,
     ]);
 
     await tick(2);
@@ -199,6 +229,16 @@ describe('watchCaller', () => {
     expect(w.stopped()).toBeUndefined();
 
     await tick();
+    expect(w.stopped()).toEqual(cancelledWith(EngineErrorCode.CALLER_ENDED));
+    w.watcher.dispose();
+  });
+
+  it('첫 조회가 실패한 사이 부른 실행이 실패로 끝나도 알린다', async () => {
+    const w = watch([new Error('connection reset'), failed]);
+
+    await tick();
+
+    expect(w.onReadError).toHaveBeenCalledTimes(1);
     expect(w.stopped()).toEqual(cancelledWith(EngineErrorCode.CALLER_ENDED));
     w.watcher.dispose();
   });
