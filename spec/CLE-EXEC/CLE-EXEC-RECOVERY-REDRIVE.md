@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-REDRIVE"
 title: "장애 복구와 안전 종료 — 크래시 재구동과 부팅 복구 스캔"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "37386a2934f68d01a9885a3b8e8ad876906beddb4bd9ec08cb51e57bbcc97baa"
+content_hash: "4ecd253ca977dba5ec899bfee2152beff70b4ad7dc146204f5a157dda1ce72f9"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-KMNQWT"
 source_paths: []
-mirror_sha256: "edfc095758a4eb4af0cdd90648175c7d57d33327c2bdc2b46b9d444a0bda5afd"
-etag: "sha256-fd43114a6b3a0cb0f904c47fbd3026603028bc75f7653f2f2d3dde8b298d8cb0"
+mirror_sha256: "35cd0622539763c53ba91f716ad0bfd4eda2efbdb85ecc91ebc2a513baef845c"
+etag: "sha256-ddad633bfd3c6e4794aa6d66a80b28cac781d2b114997afe6b798f418064b353"
 ---
 ## 개요
 
@@ -28,17 +28,17 @@ etag: "sha256-fd43114a6b3a0cb0f904c47fbd3026603028bc75f7653f2f2d3dde8b298d8cb0"
 
 - 시작 큐(`execution-run`) 설정은 `maxStalledCount: 1`, `stalledInterval: 30초` 다.
 - 워커가 크래시하면 작업이 stall 된다. BullMQ 가 **같은 jobId 로 1회** 다른 워커에 자동 재배달한다.
-- 작업을 받은 워커의 `runExecutionFromQueue` 는 실행이 이미 `running` 인 것을 보고 `running` 분기로 들어간다. `recordRunningSegmentStart` 와 `redriveStuckExecution` 으로 [case B](CLE-EXEC-RECOVERY-REHYDRATE.md#두-진입-경우) 재구동을 한다. 완료 노드는 건너뛰므로 멱등이다.
+- 작업을 받은 워커의 `runExecutionFromQueue` 는 실행이 이미 `running` 인 것을 보고 `running` 분기로 들어간다. `recordRunningSegmentStart` 와 `redriveStuckExecution` 으로 [case B](CLE-EXEC-RECOVERY-REHYDRATE.md#두-진입-경우) 재구동을 한다. 끝난 노드는 건너뛰므로 멱등이다.
 - 검출 대상은 세그먼트 작업(`execution-run` / `execution-continuation`)뿐이다.
 - 재배달을 소진하면 `onFailed → finalizeStalledExhausted` 가 `status='running'` 조건으로 실행을 `failed` + `error.code='WORKER_HEARTBEAT_TIMEOUT'` 으로 마감한다.
-- **이 마감은 단일 트랜잭션이다(2026-08-15).** 실행을 `failed` 로 쓰는 UPDATE 와 자식 `running` 노드 실행을 함께 마감하는 cascade UPDATE 를 `dataSource.transaction` 하나로 묶는다. 이벤트는 커밋 뒤에 발행한다. 같은 두 테이블 쓰기를 하는 `cancelParkedExecution` 과 `markWebChatIdleTimeout` 도 같은 방식이다.
+- **이 마감은 단일 트랜잭션이다(2026-08-15).** 실행을 `failed` 로 쓰는 UPDATE 와 자식 `running` 노드 실행을 함께 마감하는 cascade UPDATE 를 `dataSource.transaction` 하나로 묶는다. 이벤트는 커밋 뒤에 발행한다. [Background 본문의 행](CLE-EXEC-RECOVERY-RESTORE.md#background-본문의-행)은 이 마감에서 뺀다.
 - 관측은 시작 큐 DLQ 모니터(`ExecutionRunDlqMonitorService`)가 한다. 설정은 [비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md) 에 있다.
 
 ### 부팅 복구 스캔으로 재구동
 
 - 서버가 뜰 때 `recoverStuckExecutions()` 가 `status='running' AND started_at < now() - STUCK_RECOVERY_STALE_MS(30분)` 인 실행을 찾는다.
 - 일괄 `failed` 로 표시하지 않는다. 행마다 **원자 re-claim** 을 한다. `UPDATE … SET started_at=now() WHERE status='running' AND started_at < :threshold AND caller_node_execution_id IS NULL RETURNING` 에서 affected=1 인 인스턴스만 그 실행을 맡는다. 마지막 조건은 부른 쪽이 기다리던 자식 실행을 뺀다. 이런 실행은 [따로 닫는다](CLE-EXEC-AWAIT.md#버려진-자식-실행).
-- 가진 실행을 case B 로 재구동한다. rehydrate 한 뒤 마지막 완료 노드 다음부터 `runNodeDispatchLoop` 로 진행한다.
+- 가진 실행을 case B 로 재구동한다. rehydrate 한 뒤 [다음에 실행할 노드](CLE-EXEC-RECOVERY-RESTORE.md#이어서-실행할-노드)부터 진행한다.
 - **[stalled 재배달](#운영-중-stalled-자동-재배달은-한-번만)을 켠 뒤에도 은퇴하지 않고 함께 둔다.** stalled 재배달은 stall 된 작업이 있을 때만 동작한다. 전체 재시작(모든 워커가 동시에 내려감), Redis 비영속(작업 자체 소실), 작업 유실은 stall 된 작업이 없어 이 스캔이 맡는다.
 
 ### heartbeat 채널을 두지 않는다
@@ -61,7 +61,7 @@ etag: "sha256-fd43114a6b3a0cb0f904c47fbd3026603028bc75f7653f2f2d3dde8b298d8cb0"
 
 - 부팅 트리거는 부팅마다 1회, 운영 중 stalled 는 `maxStalledCount:1` 이라 어느 쪽도 빠르게 반복 재구동하지 않는다.
 - stale 임계가 30분이라 짧은 hang 은 부팅 스캔 대상이 아니다.
-- 노드 실행마다 `completed` 여부를 다시 보고 건너뛰므로 두 번 돌아도 완료 노드는 다시 실행되지 않는다.
+- 재구동은 시작할 때 노드 실행 행을 읽어 그때까지 끝난 노드를 다시 실행하지 않는다.
 
 이 노출은 예전의 실패 처리 방식에도 똑같이 있었으므로 새 회귀가 아니다. 완전한 차단은 세그먼트 시작 시각이나 소유자 토큰을 영속하는 후속 작업에 달려 있다.
 
@@ -98,7 +98,7 @@ lock 을 잡은 인스턴스는 네 단계를 차례로 돈다.
 2026-11-12 에 구현됐다. 스캔의 (d) 단계(`closeOrphanRunningNodeExecutions`)는 실행이 이미 끝났는데 노드 실행 행만 `running` 으로 남은 경우를 닫는다. case B 의 옛 행 마감(`failOrphanRunningNodeExecutions`)은 실행이 `running` 일 때만 돌아서 이 행에 닿지 않는다([멱등성 계약](CLE-EXEC-RECOVERY-REHYDRATE.md#멱등성-계약)).
 
 - **대상**: 부모 실행이 종결 상태(`completed` · `failed` · `cancelled`)이고 노드 실행 행이 `running` 인 행이다. 그 행의 `started_at` 이 `STUCK_RECOVERY_STALE_MS`(30분)보다 오래돼야 한다.
-- **제외**: 부모 체인에 Background 노드(타입 `background`) 행이 있는 행은 닫지 않는다. 부모 체인은 `parent_node_execution_id` 를 위로 따라가고 깊이 한도는 64 다. 한도 안에서 최상위 행(부모가 없는 행)에 닿지 못한 행도 닫지 않는다. 그런 행은 Background 조상이 없다고 확인할 수 없다. Background 본문은 부모 실행이 끝난 뒤에도 같은 executionId 로 돈다. `maxDurationMs` 가 0 이면 시간 한도도 없다. 그래서 본문 안 컨테이너 행이 30분 넘게 살아 있을 수 있다. 크래시로 남은 본문 행도 이 단계는 닫지 않는다.
+- **제외**: 부모 체인에 Background 노드(타입 `background`) 행이 있는 행은 닫지 않는다. 부모 체인은 `parent_node_execution_id` 를 위로 따라가고 깊이 한도는 64 다. 한도 안에서 최상위 행(부모가 없는 행)에 닿지 못한 행도 닫지 않는다. 그런 행은 Background 조상이 없다고 확인할 수 없다. Background 본문은 부모 실행이 끝난 뒤에도 같은 executionId 로 돈다. `maxDurationMs` 가 0 이면 시간 한도도 없다. 그래서 본문 안 컨테이너 행이 30분 넘게 살아 있을 수 있다. 크래시로 남은 본문 행은 [본문 작업이 다시 배달될 때](CLE-EXEC-RECOVERY-RESTORE.md#background-본문의-행) 닫힌다.
 - **건드리지 않는 행**:
   - `started_at` 이 30분 안쪽인 행. 마지막 턴 재시도 재진입 턴의 살아 있는 새 행이 여기 든다. 그 턴 동안 실행은 `failed` 이고 새 행은 `running` 이다. 취소 커밋 뒤 노드 마감 전의 짧은 창에 있는 행도 여기 든다.
   - `waiting_for_input` 노드 실행 행.
@@ -133,11 +133,11 @@ lock 을 잡은 인스턴스는 네 단계를 차례로 돈다.
 
 - **재구동인 이유**: 체크포인트 기반 재개는 "재시작 때 `running` 을 체크포인트에서 이어 간다" 고 이미 약속했는데 부팅 복구 스캔이 **일괄 실패** 처리해 약속을 어기고 있었다. 입력 대기 재개(`dispatchResumeTurn`)는 이미 모든 노드 타입으로 일반화돼 있었다. 크래시 세그먼트는 dispatch 도중의 `running` 이라 turn 핸들러가 아닌 그래프 진행으로 재구동해야 했다. `rehydrateContext` 와 `runNodeDispatchLoop` 가 노드 타입을 가리지 않아 다룰 만했다. 노드 단위 큐를 다시 들이는 것이 아니며 "한 세그먼트 = 한 프로세스" 전제는 유지한다.
 - **이 결정에서 stalled 자동 재배달을 켜지 않은 이유(다음 결정으로 분리)**: `maxStalledCount>0` 자동 재배달은 **poison 이나 비멱등 세그먼트를 운영 중 사람 없이 다시 실행**시켜 크래시 시점의 통합 노드 부수효과를 자동으로 불릴 위험이 있다. 이 결정은 제어된 트리거(부팅 스캔)로 먼저 들어가 멱등 재구동 메커니즘과 경계를 검증했다.
-- **세그먼트 직렬화 불변식 재검증(필수)**: 크래시 재구동은 원래 작업이 끝나지 않은 채 같은 실행에 새 세그먼트를 시작하는 재진입 경로다. 정상 경우(원래 워커가 정말 죽음)에는 `jobId=executionId` 중복 제거, `started_at` re-claim, 노드 실행별 `completed` 건너뛰기로 같은 턴 이중 실행 0 이 유지된다. 남은 한계는 [남은 zombie race](#남은-zombie-race) 에 있다.
+- **세그먼트 직렬화 불변식 재검증(필수)**: 크래시 재구동은 원래 작업이 끝나지 않은 채 같은 실행에 새 세그먼트를 시작하는 재진입 경로다. 정상 경우(원래 워커가 정말 죽음)에는 `jobId=executionId` 중복 제거, `started_at` re-claim, 끝난 노드 건너뛰기로 같은 턴 이중 실행 0 이 유지된다. 남은 한계는 [남은 zombie race](#남은-zombie-race) 에 있다.
 - **종결 경계(무한 재구동 방지)**: 1차 경계는 실행 시간 한도가 아니라 **트리거 자체**다. 부팅 때 한 번 도는 스캔이므로 poison 세그먼트는 부팅마다 최대 1회만 재구동된다. 빠른 반복이 아니며 배포가 버그를 고칠 수도 있다. 실행 시간 한도(`active_running_ms` 누적)는 크래시 때 시간이 덜 세어지므로 **best-effort 2차** 경계로만 작동한다. rehydration 자체가 불가하면 `RESUME_CHECKPOINT_MISSING` 으로 끝낸다.
 - **예외(2026-12-26)**: 부른 쪽이 결과를 기다리던 자식 실행은 재구동하지 않고 닫는다([근거](CLE-EXEC-AWAIT.md#버려진-자식은-다시-돌리지-않는다)).
-- **새 마이그레이션 없음**: re-claim 은 기존 `started_at`(부팅 복구 스캔 stale 판정과 같은 컬럼) 조건부 UPDATE 다. 완료 노드 건너뛰기는 기존 노드 실행 순서 로그(V035/V036), 2차 경계는 기존 `active_running_ms`(V083)를 쓴다.
-- **at-least-once 경계**: 엔진은 완료 노드 미재실행(exactly-once)만 보장하고 크래시 시점 미완료 노드는 at-least-once 로 다시 실행한다. 통합 노드의 멱등을 노드 설정에 맡기는 기존 모델과 맞는다.
+- **새 마이그레이션 없음**: re-claim 은 기존 `started_at`(부팅 복구 스캔 stale 판정과 같은 컬럼) 조건부 UPDATE 다. 끝난 노드 건너뛰기는 기존 노드 실행 행, 2차 경계는 기존 `active_running_ms`(V083)를 쓴다.
+- **at-least-once 경계**: 엔진은 끝난 노드 미재실행(exactly-once)만 보장하고 크래시 시점 미완료 노드는 at-least-once 로 다시 실행한다. 통합 노드의 멱등을 노드 설정에 맡기는 기존 모델과 맞는다.
 - **에러 처리 정책 `continue` 세그먼트 재개는 하지 않는다**: 이 결정 당시 안전 종료 절차의 `continue` 분기에는 장애물이 셋 있었다(에러 처리 정책 스키마 노출 선행 미충족, `continue` 가 실제 enum 에 없음, 인스턴스 사이 재개 인프라 부재). 셋 다 크래시 재구동과 관계가 없어 이 결정은 이 분기를 따로 미뤘다. 2026-11-14 결정(CLE-T-GQ7WHS)으로 그 약속 자체를 거뒀다([안전 종료와 영속 재개 큐](CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료)).
 - **기각한 대안**: (a) 새 owner·heartbeat 컬럼으로 정확히 크래시를 검출: 마이그레이션과 heartbeat 인프라 비용이 크고 BullMQ stalled 가 같은 역할을 표준으로 주므로 stalled 재배달 결정으로 흡수했다. (b) 복구 반복문에 주기 스캔 추가: 부팅 트리거로 재시작 재개는 성립하고 운영 중 크래시는 stalled 재배달이 본래 담당이라 범위 밖이다.
 
@@ -181,7 +181,7 @@ lock 을 잡은 인스턴스는 네 단계를 차례로 돈다.
 - **마지막 턴 재시도의 버림 결정은 그대로 둔다**: claim 에 실패한 배달은 계속 버린다. 이전 방식은 claim 앞에서 `_retryState` 가 없으면 손상으로 보고 행을 `failed` 로 표시했다. 그 방식은 다른 배달이 처리 중인 살아 있는 행까지 `failed` 로 만들었다. 남은 행은 버림을 되돌리지 않고 이 단계가 나중에 닫는다.
 - **기각: 주기 스윕**: 재부팅 없이도 행이 닫힌다는 이점이 있다. 대신 새 BullMQ 반복 작업과 Redis 키 등재가 필요해 [비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md) 까지 바뀐다. 이점에 비해 바뀌는 표면이 커서 택하지 않았다.
 - **기각: 30분보다 짧은 임계**: 마지막 턴 재시도의 재진입 턴은 실행이 `failed` 인 채 새 행이 `running` 으로 돈다. 남은 행과 모양이 같다. 임계를 줄이면 살아 있는 재진입 턴의 행을 닫을 위험이 커진다.
-- **대가**: 부팅 때만 돌므로 다음 부팅 스캔 전까지 그 행은 `running` 으로 보이고 재부팅이 없으면 계속 남는다. 2차 claim 뒤의 예외는 `closeRowIfRunning` 이 바로 닫는다(턴 진입 전 예외는 2026-12-26 부터, NERV Task `CLE-T-AMTCYH`). 그래서 이 대가는 크래시에만 남는다.
+- **대가**: 부팅 때만 돌므로 그 전까지 행이 `running` 으로 보인다. 2차 claim 뒤의 예외는 `closeRowIfRunning` 이 바로 닫는다(턴 진입 전 예외는 2026-12-26 부터, NERV Task `CLE-T-AMTCYH`). 그래서 이 대가는 크래시에만 남는다.
 
 ### 최상위 행에 닿은 체인의 행만 닫는다
 
@@ -214,3 +214,4 @@ lock 을 잡은 인스턴스는 네 단계를 차례로 돈다.
 - `codebase/backend/src/modules/execution-engine/recovery/stuck-execution-recovery.service.ts` (`StuckExecutionRecoveryService` — 부팅 복구 스캔 `recoverStuckExecutions` 와 단계 `recoverOrphanPendingExecutions` · `closeOrphanRunningNodeExecutions`)
 - `codebase/backend/src/modules/execution-engine/recovery/orphan-running-node-executions.sql.ts` (종결된 실행 아래 남은 노드 실행 행을 고르는 SQL)
 - `codebase/backend/src/modules/execution-engine/queues/execution-run.processor.ts` (stalled 재배달 설정과 소진 처리)
+

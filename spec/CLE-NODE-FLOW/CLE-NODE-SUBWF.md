@@ -2,19 +2,19 @@
 id: "CLE-NODE-SUBWF"
 title: "워크플로우 호출 노드"
 type: "feature"
-version: 17
+version: 18
 status: "approved"
 requirements: ["REQ-SUBWF-001", "REQ-SUBWF-002", "REQ-SUBWF-003", "REQ-SUBWF-004", "REQ-SUBWF-005", "REQ-SUBWF-006", "REQ-SUBWF-007", "REQ-SUBWF-008", "REQ-SUBWF-009", "REQ-SUBWF-010", "REQ-SUBWF-011", "REQ-SUBWF-012", "REQ-SUBWF-013", "REQ-SUBWF-014", "REQ-SUBWF-015", "REQ-SUBWF-016", "REQ-SUBWF-017", "REQ-SUBWF-018", "REQ-SUBWF-019", "REQ-SUBWF-020", "REQ-SUBWF-021", "REQ-SUBWF-022", "REQ-SUBWF-023", "REQ-SUBWF-024", "REQ-SUBWF-025", "REQ-SUBWF-026", "REQ-SUBWF-027", "REQ-SUBWF-028", "REQ-SUBWF-029", "REQ-SUBWF-030", "REQ-SUBWF-031", "REQ-SUBWF-032", "REQ-SUBWF-033"]
 basis_superseded: false
 parent: "CLE-NODE-FLOW"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-FLOW"]
 area: "CLE-NODE-FLOW"
-content_hash: "5d448ba0b2ba20899a2865416bbc2d525a694de4dbf09c1a71eb6479f19aa37f"
-read_as: "approved"
-task: null
+content_hash: "8758b15c190d60f5cda10c4fe894bc5ca55e3b67e41b6bfe8690b95e80618ab7"
+read_as: "approved_fallback"
+task: "CLE-T-KMNQWT"
 source_paths: ["spec/4-nodes/2-flow/1-workflow.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "083db02ac9854c73e348fa944939fa2fd39ef91779c72986410ea38806a5054d"
-etag: "sha256-6af40172b8c9485d6227c6f7150e424b9252ab0e79e8f76272dc84c2a0ef6de6"
+mirror_sha256: "b518ef1a459d445b147f895c844916dea70fb9eec9348dbb04cc1bdf7f24dddd"
+etag: "sha256-b5de6fafa0054fab5d6dd00237a05cebbf63e2c06aaecc9dd651a737e8d83d50"
 ---
 > 구현 상태: 부분 구현(메타 노출 일부 미구현) · 원문: `spec/4-nodes/2-flow/1-workflow.md`, `spec/4-nodes/_product-overview.md` (§5.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -146,7 +146,7 @@ flowchart TD
 1. 사전 검증(throw, [노드 출력 규약 Principle 3](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-3-에러-계약)의 3.1). 조건과 메시지는 [사전 검증 throw](CLE-NODE-SUBWF-OUTPUT.md#사전-검증-throw-포트-라우팅-없음) 표가 정한다.
 2. 서브 워크플로우 입력을 만든다. `inputMapping` 이 있으면 `{ [paramName]: 평가한 expression }`, 비어 있으면 부모 `input` 이다. 어느 쪽이든 최상위 `identity` 키는 엔진이 뺀다([고객 식별](#고객-식별)).
 3. 호출 방식에 따라 나뉜다.
-   - 동기: `executionEngine.executeInline(workflowId, effectiveInput, { executionId, context, executedNodes, recursionDepth: depth+1, parentNodeExecutionId, invokerNodeId, timeoutMs })` 를 부른다. 반환값([최종 노드 출력](CLE-NODE-SUBWF-OUTPUT.md#최종-노드-출력))을 `output: { result: <inlineResult> }` 로 한 겹 감싼다([동기 호출 성공](CLE-NODE-SUBWF-OUTPUT.md#동기-호출-성공-port-out)). `invokerNodeId` 는 이 노드의 `Node.id` 이고 park 때 호출 스택 프레임 키가 된다([중첩 서브 워크플로우 재개](../CLE-EXEC/CLE-EXEC-RECOVERY-REHYDRATE.md#중첩-서브-워크플로우-재개)). `timeoutMs` 는 `timeout`(초)을 ms 로 바꾼 값이다(`syncTimeoutMs`). 없거나 숫자가 아니면 300초, `0` 이하는 무제한이다. 동기 호출은 부모 실행 컨텍스트를 같이 쓰므로 부모가 dry-run 이면 서브 워크플로우도 dry-run 이다.
+   - 동기: `executionEngine.executeInline(workflowId, effectiveInput, { executionId, context, recursionDepth: depth+1, parentNodeExecutionId, invokerNodeId, timeoutMs })` 를 부른다. 반환값([최종 노드 출력](CLE-NODE-SUBWF-OUTPUT.md#최종-노드-출력))을 `output: { result: <inlineResult> }` 로 한 겹 감싼다([동기 호출 성공](CLE-NODE-SUBWF-OUTPUT.md#동기-호출-성공-port-out)). `invokerNodeId` 는 이 노드의 `Node.id` 이고 park 때 호출 스택 프레임 키가 된다([중첩 서브 워크플로우 재개](../CLE-EXEC/CLE-EXEC-RECOVERY-REHYDRATE.md#중첩-서브-워크플로우-재개)). `timeoutMs` 는 `timeout`(초)을 ms 로 바꾼 값이다(`syncTimeoutMs`). 없거나 숫자가 아니면 300초, `0` 이하는 무제한이다. 동기 호출은 부모 실행 컨텍스트를 같이 쓰므로 부모가 dry-run 이면 서브 워크플로우도 dry-run 이다.
    - 비동기: `executionEngine.executeAsync(workflowId, effectiveInput, { parentExecutionId, recursionDepth: depth+1, dryRun })` 를 부른다. 추적 정보와 최상위 `status: 'started'` 를 바로 돌려준다([비동기 호출 성공](CLE-NODE-SUBWF-OUTPUT.md#비동기-호출-성공-port-out)). `dryRun` 은 `isDryRun(context)` 이고, 엔진은 이를 서브 실행 행의 `dry_run` 에 남겨 서브 실행도 dry-run 으로 돌린다. 기준 규칙은 [재실행](../CLE-EXEC/CLE-EXEC-RERUN.md#서브-워크플로우와-background-본문)에 있다.
 4. 런타임 에러를 처리한다.
    - `executeInline`·`executeAsync` 가 throw 하면 [런타임 에러](CLE-NODE-SUBWF-OUTPUT.md#런타임-에러-port-error) 출력으로 에러 포트에 보낸다. `code` 는 실행기 에러(typed error 또는 메시지)로 정한다([에러 코드](CLE-NODE-SUBWF-OUTPUT.md#에러-코드)).
@@ -312,3 +312,4 @@ NERV Task `CLE-T-WZ77R2` 에서 정했다. 한도를 노드 취소 신호로 거
 
 - 매핑이 바뀐 노드만 거부한다: 저장할 때마다 저장된 노드와 비교해야 하고, 손대지 않은 매핑은 계속 말없이 빠진다.
 - 데이터 이전으로 지운다: 작성자 모르게 설정이 바뀌고, 버전 스냅샷과 내보낸 파일에는 그대로 남는다.
+

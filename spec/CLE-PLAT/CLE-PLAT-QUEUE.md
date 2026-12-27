@@ -2,19 +2,19 @@
 id: "CLE-PLAT-QUEUE"
 title: "비동기 큐와 Redis 키 목록"
 type: "design"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT"
 ancestors: ["CLE-VISION", "CLE-PLAT"]
 area: "CLE-PLAT"
-content_hash: "14b4d2599098b03b965b54890c90d872e95d095224ee1fdca2f75f0f97cda3c3"
+content_hash: "962850d2ad5f86ceb2cdbb3df93b78dc89b65df6d0c3d619a7dfccd5ee83286a"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-KMNQWT"
 source_paths: []
-mirror_sha256: "55169c08024cff37874791cd2f5480580d0a1acb4566fa2f63f4eae0f414551d"
-etag: "sha256-fea44fccaba73f59b15133dcba9cedfad3bc47c7949e730dd62e24892abeb7bf"
+mirror_sha256: "fc60d1450d92d02731704c5adde6d605578cd9095a7b5c45e17bab5062d4f9a8"
+etag: "sha256-f0ad0bcdd7906d3884893e30d3e8317f4a17502ad65c35eb24cf87f2f7902f65"
 ---
 > 구현 상태: 구현됨 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -130,7 +130,7 @@ BullMQ 내부 키(`bull:<queue>:*`)는 Redis 키지만 라이브러리가 이름
 | --- | --- |
 | 실행 컨텍스트 | 세그먼트 안의 메모리 `ExecutionContext`([실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md)) |
 | 실행 상태 | PostgreSQL `Execution.status` |
-| 노드 출력 | PostgreSQL `NodeExecution.outputData` 와 `execution_node_log` |
+| 노드 출력 | PostgreSQL `NodeExecution.outputData` |
 | 워커 건강 확인 | BullMQ stalled 작업 검출(별도 heartbeat 채널 없음) |
 | 실행 잠금 | DB 원자 claim(별도 잠금 없음, [장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md)) |
 | 우선순위 | BullMQ 기본 작업 우선순위([큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md)) |
@@ -203,4 +203,5 @@ BullMQ 내부 키(`bull:<queue>:*`)는 Redis 키지만 라이브러리가 이름
 - 기각: 외부 패키지(`@nest-lab/throttler-storage-redis` 등)를 쓴다. 새 의존성을 심사하는 부담이 커서 사람이 뺐다(2026-11-20).
 
 250ms 상한과 실패 뒤 5초 대기의 근거는 [HTTP API 규약 — 요청 빈도 제한](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한) 의 「저장소」 에 있다.
+
 

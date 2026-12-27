@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-FLOW"
 title: "실행 데이터와 흐름 — 흐름과 저장소 매핑"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "aa8d8e2c975e251a904c92ec4ecd50a94c135afc4191ce6ca84e5e1e701373a5"
+content_hash: "60f1b6eb5c1ad16248620bdb8510a1abbea9ad036e223c142523b6051cbc7268"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-KMNQWT"
 source_paths: []
-mirror_sha256: "b694c70c027478d671d594e8a5dbf928c0572b2eb7c56ad9292966ce31d7f8f5"
-etag: "sha256-bd0fdf6fc045bee1e5ce3e72cfd8d39789345b3e7a2de6c49ed9bc3f3af171ae"
+mirror_sha256: "54c048faff3a8e0c3a9de6d00865655045c1fba4773124ecdaebcb2e4271f055"
+etag: "sha256-8a1d821b4dcb398c4dc512f23e427a86e1ca8946098b0481ca69dd7697f349e9"
 ---
 ## 개요
 
@@ -150,7 +150,7 @@ sequenceDiagram
     Bus-->>Proc: 배달 (at-least-once)
     Proc->>Eng: applyContinuation(executionId, nodeExecutionId, payload)
     Eng->>PG: 재개 진입 원자 claim (waiting_for_input에서 running으로, 실행도 함께)
-    Eng->>PG: execution_node_log, node_execution.output_data, conversation_thread, user_variables, resume_call_stack 읽기
+    Eng->>PG: node_execution, conversation_thread, user_variables, resume_call_stack 읽기
     Eng->>Eng: rehydrateAndResume 후 turn 처리기 dispatch
     Eng->>PG: UPDATE node_execution SET status='completed'
     Eng->>Eng: 토폴로지 다음 단계 진행
@@ -233,3 +233,4 @@ Workflow 노드(`flow.workflow`)가 서브 워크플로우를 부를 때의 진�
 Background 본문이 도는 동안 메인 흐름이 변수를 바꿔도 본문에 영향이 없어야 한다. 그래서 발송 시점에 메인의 `variables / nodeOutputCache / structuredOutputCache / expressionContext` 를 얕은 복사로 떠서 payload 에 담는다(`background-execution.queue.ts` 주석). `nodeOutputCache` 는 구조화 항목이 있는 노드의 값을 표지로 줄인 새 객체로 싣는다([Background 노드 Rationale](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md#작업-데이터의-flat-노드-출력은-표지로-줄인다)). 소비자는 이 스냅샷으로 다시 만든 컨텍스트 위에서 `executeBackgroundSubgraph` 를 부른다.
 
 payload 에는 Background 노드가 받은 입력의 스냅샷(`input`)도 싣는다. 본문 진입 노드가 이 값을 입력으로 받는다([Background 노드 Rationale](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md#본문-진입-노드는-background-노드가-받은-입력을-받는다)). 컨테이너 본문 안 Background 면 그 컨테이너 ID(`containerScopeId`)와 큐에 넣은 회차의 반복 변수(`itemContext` · `loopContext`)도 싣는다. 워커는 그 컨테이너 단계 그래프로 본문을 실행하고 본문 노드 식은 그 회차의 반복 변수를 읽는다([Background 노드 Rationale](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md#컨테이너-본문-안-background-는-컨테이너-단계-그래프로-실행한다)).
+

@@ -2,19 +2,19 @@
 id: "CLE-NODE-BACKGROUND"
 title: "Background 노드"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-BGRUN-001", "REQ-BGRUN-002", "REQ-BGRUN-003", "REQ-BGRUN-004", "REQ-BGRUN-005", "REQ-BGRUN-006", "REQ-BGRUN-007", "REQ-BGRUN-008", "REQ-BGRUN-009", "REQ-BGRUN-010", "REQ-BGRUN-011", "REQ-BGRUN-012", "REQ-BGRUN-013", "REQ-BGRUN-014", "REQ-BGRUN-015", "REQ-BGRUN-016", "REQ-BGRUN-017", "REQ-BGRUN-018", "REQ-BGRUN-019", "REQ-BGRUN-020", "REQ-BGRUN-021", "REQ-BGRUN-022", "REQ-BGRUN-023", "REQ-BGRUN-024", "REQ-BGRUN-025", "REQ-BGRUN-026", "REQ-BGRUN-027", "REQ-BGRUN-028"]
 basis_superseded: false
 parent: "CLE-NODE-LOGIC"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC"]
 area: "CLE-NODE-LOGIC"
-content_hash: "d6971a269ba877962a439e835e4bedc178222b2648664182f66551ed300d1357"
+content_hash: "cc3237fc9a80d57cedb5d3488103a5d88288393c9c90e8e0828197eb6c520aa6"
 read_as: "approved_fallback"
-task: "CLE-T-SPW8MA"
+task: "CLE-T-KMNQWT"
 source_paths: ["spec/4-nodes/1-logic/12-background.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "47582db4e78f1b8037e31895dc922f63c1a9a7db57a38f869eb5901817488d24"
-etag: "sha256-0dee7c1e336195fdf7fd5af15ce7ac94f0589cdba2de994292a8321d70eb68c9"
+mirror_sha256: "15621eaa3c63e22f4ddf082d7f553a9f79a77f40853d9df0c51a26499db11a76"
+etag: "sha256-34e4ab1a9f94c98b9a47f390257f6ec08e324ef3f712dbc4b5e1123e72f1e069"
 ---
 > 구현 상태: 부분 구현 (REQ-BGRUN-026 AI 어시스턴트 조회 도구는 미구현) · 원문: `spec/4-nodes/1-logic/12-background.md`, `spec/4-nodes/_product-overview.md` (§4.12) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -116,7 +116,7 @@ Background 노드는 컨테이너가 아니다. `containerId` 멤버십을 쓰�
    - 본문이 부른 동기 서브 워크플로우까지 포함해 입력을 기다려야 하는 노드(form / buttons / ai_conversation)를 만나면 본문을 그 지점에서 끝낸다. 실행 기록을 닫는 방법과 놓인 위치별 처리는 [본문의 입력 대기](../CLE-EXEC/CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기) 가 정한다.
 4. 본문 노드의 노드 실행 기록은 정상으로 만들고 `parentNodeExecutionId` 에 Background 노드 자신의 노드 실행 ID 를 넣는다. 타임라인에서 Background 묶음 아래에 모여 보인다.
 5. 본문 실패는 메인 실행 상태에 영향이 없다. `notifyOnFailure: true` 면 관리자에게 인앱 알림을 보낸다.
-6. 서버가 다시 시작되면 큐에 남은 작업은 BullMQ 기본 정책으로 재시도한다. 컨텍스트가 사라져 본문이 실패할 수 있으므로 본문을 멱등하게 만들기를 권한다.
+6. 본문을 돌리던 서버가 멈추면 BullMQ 가 작업을 한 번 다시 배달하고 본문은 처음부터 다시 돈다([Background 본문의 행](../CLE-EXEC/CLE-EXEC-RECOVERY-RESTORE.md#background-본문의-행)). 외부 쓰기가 두 번 일어날 수 있으므로 본문을 멱등하게 만들기를 권한다.
 
 ```mermaid
 sequenceDiagram
@@ -234,7 +234,7 @@ Background 본문 실패는 메인의 에러 코드가 되지 않는다. 본문 
 | 본문 노드가 에러를 던짐 | 해당 노드 실행 실패. `notifyOnFailure: true` 면 관리자 알림 |
 | `maxDurationMs` 초과 | `Promise.race` 시간 제한으로 본문 실행 강제 종료. `notifyOnFailure: true` 면 알림 |
 | 본문이나 본문이 동기로 부른 서브 워크플로우에서 입력을 기다려야 함 | 본문을 그 지점에서 끝낸다. 실패가 아니라 `notifyOnFailure` 알림을 보내지 않는다. 멈춘 사유는 `skipped` 로 닫은 실행 기록의 `error.message` 에 있다. 바깥에서 `continueExecution` 으로 재개할 수 없다 |
-| 서버 재시작 | BullMQ 기본 큐 재시도 적용. 컨텍스트가 사라지면 본문이 실패할 수 있어 본문 멱등성을 권한다 |
+| 서버 재시작 | BullMQ 가 멈춘 본문 작업을 한 번 다시 배달한다. 본문은 처음부터 다시 돌고 [옛 행은 닫힌다](../CLE-EXEC/CLE-EXEC-RECOVERY-RESTORE.md#background-본문의-행). 본문 멱등성을 권한다 |
 
 ## 설정 요약
 
@@ -319,3 +319,4 @@ Background 는 fire-and-forget 이라 바깥에서 `continueExecution` 으로 �
 작업 데이터에 노드 출력이 flat 캐시와 구조화 캐시에 두 번 실렸다. 구조화 항목이 있는 노드의 flat 값을 표지로 바꾸자 합성 측정에서 작업 크기가 p50 1.88MB → 0.97MB, p99 7.71MB → 3.89MB 로 줄었다(NERV Task `CLE-T-XTTSXB`). 본문 `$node` 는 flat 키로 노드를 고르고 `#N` 을 매기며 값은 구조화 항목에서 읽으므로 키를 남기면 동작이 같다. `CLE-T-JDYHCF` 보다 옛 워커는 표지를 읽으므로 그 앞 버전에서 바로 롤링 배포하지 않는다.
 
 기각한 대안: flat 캐시를 작업에서 빼거나 키를 지우는 안은 `$node` 의 노드 목록과 `#N` 이 메인과 달라진다.
+

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-RESUME"
 title: "실행 상태 머신과 대기·재개 — 입력 대기와 재개 상태"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "224d60a46a7a2cb9b9eb9f128048d999653273c36a0bbf783a50bcee29e88aee"
+content_hash: "f0886d4e23f508a36a745a364ae2385a3bb38dd28867eaf0b4df45c9562ce185"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-KMNQWT"
 source_paths: []
-mirror_sha256: "df42e0938eff889d616be7b2e2640000211ae20f5ac3cf5fb51763d793186657"
-etag: "sha256-443fe24520f1f1698c49dfb40bbd8296b1c9f8c97af6a8cff6031fbc6ebc22c8"
+mirror_sha256: "bbba7354f9cdbc9e1bcc860d5cebebc9e147a62012ddeae356690ad627a65c55"
+etag: "sha256-31af2db51d13651394759e6ab4cf3c76b7e63320b53f7021ba76baad88730949"
 ---
 ## 개요
 
@@ -121,9 +121,9 @@ sequenceDiagram
 재개 턴의 LLM 호출 중 서버가 죽어 [크래시 재구동](CLE-EXEC-RECOVERY-REDRIVE.md#경계와-마감)(case B)이 멀티턴 AI 노드를 새 행으로 다시 실행할 때의 규칙이다.
 
 - **대상**: 옛 행 출력이 AI 대화 재개 스냅샷(출력 상태 `resumed`, `meta.interactionType` 이 `ai_conversation`)인 경우다. 스냅샷은 LLM 을 부르기 전에 저장되므로 체크포인트와 재개 입력(`output.interaction`)이 함께 남는다.
-- **대상 고르기**: 실행 아래 `running` 행 가운데 AI 대화 재개 스냅샷이 정확히 하나일 때만 다시 돌린다. 여럿이거나 그 밖의 `running` 행이 호출 체인(`resume_call_stack` 의 호출 노드)과 맞지 않으면 처음부터 다시 실행한다.
+- **대상 고르기**: 실행 아래 `running` 행([Background 본문의 행](CLE-EXEC-RECOVERY-RESTORE.md#background-본문의-행) 제외) 가운데 AI 대화 재개 스냅샷이 하나일 때만 다시 돌린다. 여럿이거나 그 밖의 `running` 행이 호출 체인(`resume_call_stack` 의 호출 노드)과 맞지 않으면 처음부터 다시 실행한다.
 - **재구성**: 옛 행의 `_resumeCheckpoint` 를 case A 와 같은 방법(위 스키마 버전 · 소비 항목)으로 버전 검사한 뒤 `buildRetryReentryState` 로 새 행의 `_resumeState` 를 만든다. 식별 필드 `nodeExecutionId` 는 새 행의 PK 다. case B 진입 때의 옛 행 마감(`failOrphanRunningNodeExecutions`)은 상태 · 에러 · 종료 시각만 쓰고 출력을 지우지 않으므로 마감 뒤에도 스냅샷을 읽을 수 있다.
-- **턴 다시 돌리기**: 스냅샷의 재개 입력을 그 턴의 입력으로 `processAiResumeTurn` 에 넘긴다. 새 사용자 메시지를 기다리지 않는다. 새 행의 출력은 턴 이전 대기 출력으로 되돌려 둔다(그 턴의 재개가 더한 사용자 메시지와 `output.interaction` 을 뺀다). 그래서 그 메시지가 대화에 두 번 들어가지 않는다.
+- **턴 다시 돌리기**: 스냅샷의 재개 입력을 `processAiResumeTurn` 에 넘긴다. 새 사용자 메시지를 기다리지 않는다. 새 행의 출력은 턴 이전 대기 출력으로 되돌려 둔다(그 턴의 재개가 더한 사용자 메시지와 `output.interaction` 을 뺀다). 그래서 그 메시지가 대화에 두 번 들어가지 않는다.
 - **SOP 에이전트 노드**: 다시 돌린 턴의 입력은 `output.interaction` 의 메시지 · 선택 응답 · 카드 응답 `formData` 를 보통 턴과 같은 규칙으로 runner 입력으로 바꿔 만든다([SOP 턴 처리 — 크래시 재구동](../CLE-SOP/CLE-SOP-TURN-RESIL.md#크래시-재구동)). `approval_decided` 면 `approvalRequestId` 로 승인 요청을 다시 읽어 만든다. 생성 · 수정 호출은 크래시 전과 같은 실행 키를 쓴다. 이미 나간 호출을 도구 실행기가 다시 보내지 않는다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#실행-키)).
 - **서브 워크플로 안의 노드**: 호출 체인이 있으면 옛 행만 마감하고 호출 노드(Workflow 노드) 행은 park 중처럼 `running` 으로 둔다. 새 행은 옛 행과 같은 부모 아래에 만들고 case A 의 프레임 재진입으로 합류한다.
 - **되돌아가기**: 스냅샷이나 체크포인트가 없거나 손상됐거나 미래 버전이면 case A 와 달리 `RESUME_INCOMPATIBLE_STATE` 로 끝내지 않고 그 노드를 처음부터 다시 실행한다. 재구동의 기존 동작이다.
@@ -209,7 +209,8 @@ AI 대화 경로가 재개 스냅샷을 노드 실행 행에 저장하게 됐다
 
 [크래시 재구동에서 처리 중이던 턴을 다시 돌린다](#크래시-재구동에서-처리-중이던-턴을-다시-돌린다) 의 세 규칙(대상 고르기, 새 행 출력 되돌림, 서브 워크플로 안의 노드)의 근거다. 턴을 다시 돌린다는 결정 자체의 근거는 [크래시 재구동](CLE-EXEC-RECOVERY-REDRIVE.md#재개-턴-중-크래시한-멀티턴-ai-노드는-그-턴을-다시-돌린다) 에 있다.
 
-- **대상을 하나로 좁힌다**: 컨테이너 본문에서는 입력 대기를 금지하므로 한 실행에서 park 하는 노드는 하나다. 그래서 재개 턴 중 크래시하면 `running` 행은 재개 스냅샷 행 하나와 호출 체인의 Workflow 노드 행만 남는다. 이와 다른 모양이면 크래시 때 무엇이 진행 중이었는지 하나로 정할 수 없다. 기각한 대안은 가장 최근 스냅샷 행 하나를 골라 재생하는 안이다. 다른 `running` 행이 왜 남았는지 모른 채 그 행들의 진행을 버리게 된다.
+- **대상을 하나로 좁힌다**: 컨테이너 본문에서는 입력 대기를 금지하므로 한 실행에서 park 하는 노드는 하나다. 그래서 재개 턴 중 크래시하면 `running` 행은 재개 스냅샷 행 하나와 호출 체인의 Workflow 노드 행만 남는다. 이와 다르면 크래시 때 무엇이 진행 중이었는지 정할 수 없다. 기각한 대안은 가장 최근 스냅샷 행을 재생하는 안이다. 다른 `running` 행의 진행을 버리게 된다.
 - **턴 이전 대기 출력에서 다시 시작한다**: 재개 스냅샷은 그 턴의 사용자 메시지를 `output.result.messages` 끝에 이미 더해 두었다. 재생 턴은 일반 재개 턴처럼 직전 대기 출력에 그 메시지를 더해 새 스냅샷을 만든다. 옛 스냅샷을 새 행 출력으로 그대로 쓰면 같은 메시지가 두 번 들어간다. 기각한 대안은 한 턴 처리기에 재생 플래그를 두어 메시지 추가를 건너뛰는 안이다. case A 와 함께 쓰는 처리기에 재생 전용 분기가 생긴다.
 - **서브 워크플로 안의 노드도 다시 돌린다(사람 결정)**: 최상위 노드만 다시 돌리고 중첩 노드는 처음부터 다시 실행하는 안을 권했지만 사람이 중첩까지 이번에 구현하기로 정했다(2026-11-19). 호출 노드 행까지 마감하면 프레임 재진입이 호출 노드부터 다시 실행해 서브 워크플로 앞쪽 노드가 다시 돈다. 그래서 호출 노드 행은 park 중처럼 `running` 으로 두고 새 행만 같은 부모 아래에 만든다.
 - **마감과 새 행 생성을 한 트랜잭션으로 묶지 않는다**: 묶어도 새 행에 재개 스냅샷이 저장되기까지 LLM 호출 앞뒤로 창이 남는다. 그 창에서 다시 크래시하면 처음부터 다시 실행하는 기존 동작으로 돌아갈 뿐 데이터는 깨지지 않는다. 그래서 줄어드는 창에 비해 트랜잭션을 넓히는 비용이 크다고 보고 묶지 않았다.
+

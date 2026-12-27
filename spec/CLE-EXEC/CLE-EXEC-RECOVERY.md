@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY"
 title: "장애 복구와 안전 종료"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "f74d04a8ac7217dc36680a9829ca8279226aeb95bee41eb23110f1ed217cc5f6"
+content_hash: "1aeaec61677d86b91025076f40ec7460af22d77b807bafdafe51c84c5308c5cc"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-KMNQWT"
 source_paths: ["spec/5-system/4-execution-engine.md", "spec/data-flow/3-execution.md"]
-mirror_sha256: "07f67903d7fe39c8b86819aadd29dcb67aa982234ce17fcac5bd420e2bae3451"
-etag: "sha256-dac59bffc70b6aec3c3c48181a2d3a3c6558679c9c5c01397de2c1ac0b88599e"
+mirror_sha256: "8f9f840719da451d86ca7e5cd1a9f159590112a7fc6a7e9cef917f99c3b40708"
+etag: "sha256-3fb4e870d3af0f3fcd436e781381ad9fdb64c90a1293ed583cae1eaeb2b21840"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§7.1–§7.5, §11, Rationale), `spec/data-flow/3-execution.md` (§3.3, Rationale) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -31,7 +31,7 @@ etag: "sha256-dac59bffc70b6aec3c3c48181a2d3a3c6558679c9c5c01397de2c1ac0b88599e"
 
 - 시작 큐·재개 큐의 계약, 재개 명령 발행과 사전 검증, ack 에러 표면은 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) 이 정한다.
 - 실행과 노드 실행의 상태 전이, 블로킹·재개 계약, AI 재개 체크포인트(`_resumeCheckpoint`)는 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 가 정한다.
-- park 때 무엇을 커밋하는지(저장 전략)는 [실행 컨텍스트](CLE-EXEC-CONTEXT.md), 노드 실행 순서 로그(`ExecutionNodeLog`) 스키마는 [실행 데이터와 흐름](CLE-EXEC-DATA.md) 에 있다.
+- park 때 무엇을 커밋하는지(저장 전략)는 [실행 컨텍스트](CLE-EXEC-CONTEXT.md), 노드 실행 행(`NodeExecution`)의 스키마는 [실행 데이터와 흐름](CLE-EXEC-DATA.md) 에 있다.
 - 노드 취소(`abortSignal`)와 사용자 중지의 관측은 [노드 취소](CLE-EXEC-CANCEL.md) 가 정한다.
 - Redis 키(`exec:recover:lock` 등)와 DLQ 모니터 설정은 [비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md) 에 있다.
 
@@ -41,6 +41,7 @@ etag: "sha256-dac59bffc70b6aec3c3c48181a2d3a3c6558679c9c5c01397de2c1ac0b88599e"
 | --- | --- | --- |
 | [크래시 재구동과 부팅 복구 스캔](CLE-EXEC-RECOVERY-REDRIVE.md) | 운영 중 stalled 재배달, 부팅 복구 스캔의 lock과 네 단계, 작업을 잃은 대기 중 실행 취소, 종결된 실행 아래 남은 노드 실행 행 마감, zombie race, 그 결정 근거 | 없음 |
 | [체크포인트와 rehydration](CLE-EXEC-RECOVERY-REHYDRATE.md) | 체크포인트, 재구동 절차, 멱등성 계약, rehydration 두 진입 경우와 재개 절차, 중첩 서브 워크플로우 재개, 재개 진입 원자 claim, rehydration 실패, 재시도 층의 합산, park 즉시 해제 결정 | 없음 |
+| [끝난 노드의 복원과 이어 갈 지점](CLE-EXEC-RECOVERY-RESTORE.md) | 끝난 노드를 노드 실행 행에서 되살리는 규칙, 호출별로 나누기, 이어서 실행할 노드 고르기, Background 본문 행 빼기, 그 결정 근거 | 없음 |
 | [안전 종료와 영속 재개 큐](CLE-EXEC-RECOVERY-SHUTDOWN.md) | SIGTERM 안전 종료 절차와 `SIGTERM_GRACE_MS`, 끊긴 노드를 정책과 상관없이 `failed` 로 끝내는 결정, 영속 재개 큐 채택 · 시간 과소 계산 허용 · DLQ 경고 결정 | 없음 |
 
 이 문서에는 요구사항 줄이 없다.
@@ -71,7 +72,7 @@ flowchart TD
   U["입력 대기 실행에 사용자 입력 도착"] --> CA["case A 재개"]
   CB --> H["rehydration"]
   CA --> H
-  H --> F["마지막 완료 노드 뒤부터 그래프 진행"]
+  H --> F["아직 끝나지 않은 노드부터 그래프 진행"]
 ```
 
 그림은 복구 트리거가 rehydration 한 경로로 모이는 모습이다. case A 와 case B 는 도착 입력의 유무만 다르다. 부팅 복구 스캔의 두 정리 단계(방치된 대기 중 실행 취소, 남은 노드 실행 행 닫기)와 부른 쪽을 잃은 자식 실행을 닫는 일은 rehydration 을 거치지 않는다.
@@ -138,10 +139,11 @@ flowchart TD
 
 ## Rationale
 
-이 문서는 복구 하위 문서 세 편의 색인이고 결정은 하위 문서에서 내린다. 결정 근거는 각 문서의 Rationale 에 있다.
+이 문서는 복구 하위 문서 네 편의 색인이고 결정은 하위 문서에서 내린다. 결정 근거는 각 문서의 Rationale 에 있다.
 
 - [크래시 재구동과 부팅 복구 스캔](CLE-EXEC-RECOVERY-REDRIVE.md#rationale)
 - [체크포인트와 rehydration](CLE-EXEC-RECOVERY-REHYDRATE.md#rationale)
+- [끝난 노드의 복원과 이어 갈 지점](CLE-EXEC-RECOVERY-RESTORE.md#rationale)
 - [안전 종료와 영속 재개 큐](CLE-EXEC-RECOVERY-SHUTDOWN.md#rationale)
 
 ## 구현 위치
@@ -151,4 +153,6 @@ flowchart TD
 - `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`onApplicationBootstrap` 의 부팅 스캔 호출, `rehydrateContext`, `redriveStuckExecution`, `driveCallStackResume`, `finalizeStalledExhausted`)
 - 부팅 복구 스캔 · stalled 재배달: [크래시 재구동과 부팅 복구 스캔](CLE-EXEC-RECOVERY-REDRIVE.md#구현-위치)
 - 재개 큐 소비자 · 재개 turn 분기 · park 진입 분기 · 호출 스택 frame 확인 · 재개 공용 타입: [체크포인트와 rehydration](CLE-EXEC-RECOVERY-REHYDRATE.md#구현-위치)
+- 끝난 노드의 복원 · 이어 갈 지점: [끝난 노드의 복원과 이어 갈 지점](CLE-EXEC-RECOVERY-RESTORE.md#구현-위치)
 - 안전 종료: [안전 종료와 영속 재개 큐](CLE-EXEC-RECOVERY-SHUTDOWN.md#구현-위치)
+

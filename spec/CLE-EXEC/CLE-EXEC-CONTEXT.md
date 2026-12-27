@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTEXT"
 title: "실행 컨텍스트"
 type: "convention"
-version: 21
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "b8c2ab590aa1a0b37ce41ba0ff9ada0718d78e036d6b3bdea9e6e0cf6cc5971b"
+content_hash: "b3867b10cca072de2d0a497fc0552c3148d8fd5d6e982a2f5c4dba5055047d4f"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-KMNQWT"
 source_paths: ["spec/5-system/4-execution-engine.md", "spec/conventions/execution-context.md"]
-mirror_sha256: "a68f189c5de6587dbc576e35f30145d0ebcfe70623e85702f439a7fc2e02c8f3"
-etag: "sha256-32f0399a9b328d7ba1720f23d62657943c4cc42c627ffe4208b2b3017e7d4621"
+mirror_sha256: "90ad74e374f6c950b3d5d5ad55494cf16562b94898dcb65d4beca9c422c26297"
+etag: "sha256-673b16e28dbbae84f2dc939870242af15fe205199529a03b752ff9d9c4b5fed6"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/execution-context.md` (전체), `spec/5-system/4-execution-engine.md` (§6.1~§6.3, Rationale "실행 컨텍스트 in-memory + DB durable") · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -60,11 +60,11 @@ etag: "sha256-32f0399a9b328d7ba1720f23d62657943c4cc42c627ffe4208b2b3017e7d4621"
    - 한 노드 종류만 읽고 엔진이 서버의 검증 결과나 실행 그래프에서 읽은 값으로 채우는 필드는 그 노드 전용 확장 인터페이스(`extends ExecutionContext`)에 둔다. 엔진은 그 노드를 실행하거나 재개할 때만 채우고 요청 원문은 넣지 않는다. 이 갈래의 필드는 SOP 에이전트 노드의 `principal` · `identity` · `outOfScopePortConnected` 셋이다. 분류 근거는 [Rationale](#sop-에이전트-노드의-principal-을-노드-전용-확장-필드로-둔다)에 있다.
    - 기존 필드(`abortSignal`, `rawConfig`, `recursionDepth` 등)는 도입 때의 근거를 각자 갖고 있다. 이 규칙은 그 필드들을 옮기라는 뜻이 아니고 **앞으로 더하는 필드**에 적용한다.
 4. **엔진 내부 필드(`_` 접두)**: 노드 핸들러가 **읽지 않고** 엔진의 그래프 순회와 컨텍스트 라우팅에만 쓰는 상태는 `_` 접두로 표시한다. `node-handler.interface.ts` 에 `_` 접두 선택 필드로 두되 핸들러 계약 표면에는 넣지 않는다. 안정 핵심도 컨테이너 전용도 아닌 엔진 전용 범주다.
-   - `_executedNodes`: 인라인 순회에서 이미 실행한 노드 집합.
+   - `_restoredCalls`: 재개 때 되살린 [호출별 끝난 노드](CLE-EXEC-RECOVERY-RESTORE.md#끝난-노드를-호출별로-나눈다).
    - `_contextKey?: string`: `ExecutionContextService` 의 메모리 `Map<key, ExecutionContext>` 라우팅 키. 기본값은 `executionId` 다. Background 본문만 `bg:<executionId>:<backgroundRunId>` 형태의 별도 키를 쓴다. 메모리 Map 라우팅 전용이고 Redis 키 패턴과 무관하다([비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md)).
    - `_callStack?: ResumeCallStackFrame[]`: 중첩 `executeInline` 호출 체인을 park·재개하기 위한 프레임 스택. 새로 park 할 때 `Execution.resume_call_stack` 에 저장되고 rehydration 이 이 스택으로 서브 워크플로우 프레임을 하나씩 다시 들어간다. 엔진(`driveCallStackResume`·`driveResumeFrame`)만 참조한다([장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md)).
    - `_inputWaitForbiddenBy` · `_calledForResult`: 입력 대기 금지 표시([본문 제약](CLE-EXEC-CONTAINER.md#본문-제약), [결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md#입력-대기를-허용하지-않는다)).
-   - `_executedNodes` 와 `_contextKey` 는 이 분류가 생기기 전에 더해졌고 규칙 4 를 만들며 소급해 분류했다.
+   - `_contextKey` 는 이 분류가 생기기 전에 더해져 소급해 분류했다.
    - `_resumeState`·`_retryState` 는 `ExecutionContext` 필드가 아니고 핸들러 반환값(`NodeHandlerOutput`)의 최상위 내부 필드다. 정본은 [노드 출력 규약 Principle 0](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-0-노드-출력의-다섯-필드) 이다.
 5. **`variables.__*` 시스템 예약 이름**: `ExecutionContext.variables` 는 사용자 정의 워크플로우 변수 맵이다. 엔진은 실행을 시작할 때 시스템 값을 `__`(밑줄 두 개) 접두 키로 이 맵에 넣는다. `__*` 는 예약 접두어이고 사용자 변수 이름에 `__` 를 쓸 수 없다.
    - 지금 넣는 값(기준: `node-handler.interface.ts` JSDoc): `__workspaceId`(실행 시작 때 `workflow.workspaceId`, 통합 조회·모델 설정 등 워크스페이스 단위 리소스 해석), `__workspaceName`(`Workspace.name` 복제, AI 시스템 맥락 접두), `__workspaceTimezone`(`Workspace.settings.timezone`, IANA, 시스템 맥락 접두와 스케줄 기본 시간대 해석. 폴백 전 원본 값이고 값이 없으면 소비 지점이 제품 기본 시간대 `Asia/Seoul` 을 쓴다), `__dryRun`(재실행 dry-run 모드, [재실행](CLE-EXEC-RERUN.md)). 새 시스템 값은 반드시 `__` 접두를 쓴다.
@@ -102,7 +102,7 @@ setter 가 대상 컨텍스트를 찾지 못했을 때(키 라우팅 오류)의 
 
 ## 컨텍스트 구조
 
-아래 예시는 핸들러가 읽는 필드만 보인다. 엔진 내부 `_` 접두 필드(`_contextKey`, `_executedNodes`, `_callStack`)는 핸들러가 쓰지 않으므로 뺐다. 노드 전용 확장 필드(`principal` · `identity` · `outOfScopePortConnected`)도 뺐다.
+아래 예시는 핸들러가 읽는 필드만 보인다. 엔진 내부 `_` 접두 필드(`_contextKey`, `_callStack` 등)는 핸들러가 쓰지 않으므로 뺐다. 노드 전용 확장 필드(`principal` · `identity` · `outOfScopePortConnected`)도 뺐다.
 
 ```json
 {
@@ -204,7 +204,7 @@ setter 가 대상 컨텍스트를 찾지 못했을 때(키 라우팅 오류)의 
 
 ### `_contextKey` 를 엔진 내부 필드로 둔다
 
-컨텍스트의 메모리 Map 키는 어떤 노드 핸들러도 읽지 않는 라우팅 식별자다. 안정 핵심에 넣으면 모든 핸들러에 상관없는 필드가 보인다. `_executedNodes` 처럼 `_` 접두 엔진 내부 필드로 두면 핸들러 표면을 더럽히지 않고 엔진만 참조한다. God Object 우려의 본질은 핸들러가 보는 필드가 커지는 것이므로 핸들러에 보이지 않는 내부 필드에는 해당하지 않는다. 이 결정의 기준은 이 문서이고 [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) 가 이를 참조한다.
+컨텍스트의 메모리 Map 키는 어떤 노드 핸들러도 읽지 않는 라우팅 식별자다. 안정 핵심에 넣으면 모든 핸들러에 상관없는 필드가 보인다. `_` 접두 엔진 내부 필드로 두면 핸들러 표면을 더럽히지 않고 엔진만 참조한다. God Object 우려의 본질은 핸들러가 보는 필드가 커지는 것이므로 핸들러에 보이지 않는 내부 필드에는 해당하지 않는다. 이 결정의 기준은 이 문서이고 [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) 가 이를 참조한다.
 
 도입 계기는 Background 본문이 부모와 **같은 `executionId` 를 Map 키로 쓰던 것**이다. 먼저 끝난 부모의 `deleteContext(executionId)` 가 fire-and-forget 본문이 쓰던 컨텍스트를 같은 키로 지워 "Execution context not found" 경쟁이 생겼다. `executionId` 는 노드 실행 묶음·WebSocket 채널·권한의 1차 키라 그대로 두고 **메모리 Map 키만** Background 에서 `bg:*` 로 나눴다. 규칙 4 는 핸들러가 읽지 않는 엔진 필드를 위한 **새 갈래를 더한** 것이다. 기존 결정 표의 "다시 검토" 칸은 그대로 남는다.
 
@@ -248,3 +248,4 @@ setter 가 대상 컨텍스트를 찾지 못했을 때(키 라우팅 오류)의 
 - 기각: `ExecutionContext` 의 선택 필드 `principal?`. 모든 노드 핸들러에 상관없는 고객 식별 값이 보이고 규칙 3 이 막는 선택 필드 늘리기가 된다.
 - 2026-12-17: SOP 추적의 `turn_start` 에 실을 `identity` 를 같은 인터페이스의 두 번째 필드로 더했다. 분류는 `principal` 과 같다. 더한 이유는 [표현식 변수](../CLE-WF/CLE-WF-EXPR-VARS.md#sop-노드의-identity-도-엔진이-넘긴다)에 있다. 검증에 실패한 결과도 담아서 규칙 3 과 결정 표의 「서버가 검증한 값」을 「서버의 검증 결과」로 고쳤다. 요청 원문을 넣지 않는 조건은 그대로다.
 - 2026-12-26: 한 노드 종류만 읽는 `outOfScopePortConnected` 를 세 번째 필드로 더했다. 값의 출처가 실행 그래프라서 규칙 3 과 결정 표의 조건을 넓혔다. 요청 원문을 넣지 않는 조건은 그대로다. 기각: 노드가 그래프를 직접 읽는 안. 핸들러가 읽는 표면이 그래프 전체로 넓어진다.
+

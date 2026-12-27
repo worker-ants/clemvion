@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTEXT-STORAGE"
 title: "실행 컨텍스트 — 저장 전략과 재개"
 type: "convention"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CONTEXT"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CONTEXT"]
 area: "CLE-EXEC"
-content_hash: "7146a05e694d66b156364ef14b64e9e4bb1a08cb999ebe4044cce43ba5262f0b"
+content_hash: "a0387f29f7f6900d8ab040dabf696c84e97ebfce2c163cf40700fec3efb28ea3"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-KMNQWT"
 source_paths: []
-mirror_sha256: "527518116d6969d6efaa44b0704a42b56918b3057f6d70010766e2351971d169"
-etag: "sha256-9085566eeb3c443e37d4c0c4922385e13b1a5b412b7e9cd1908d1e4bc7dbdc25"
+mirror_sha256: "801e497e1c328a43bcd95653f408bdf8057317ac64b3ac8e45842d769e8ecae2"
+etag: "sha256-93b663fcbc6ab10ebbb1a56677b2c92e87c2f9fbfca5932914f3885e572af6fe"
 ---
 ## 개요
 
@@ -87,12 +87,12 @@ etag: "sha256-9085566eeb3c443e37d4c0c4922385e13b1a5b412b7e9cd1908d1e4bc7dbdc25"
 
 초기 설계는 실행 컨텍스트(변수·노드 출력 캐시), 실행 상태, 노드 출력, 워커 heartbeat, 실행 잠금, 우선순위 큐를 각각 Redis 키(`exec:{ws}:…:context`·`:status`·`:output`·`:heartbeat`·`:lock`·`queue:priority`)로 두는 안이었다. **이 설계는 구현되지 않았고** 실제 구조는 다음으로 모였다.
 
-- **실행 컨텍스트는 메모리의 세그먼트 로컬 Map 이다**. park·완료 때 사라지고 재개는 rehydration 이 durable 컬럼(`Execution.conversation_thread`·`user_variables`·`resume_call_stack`), `NodeExecution.outputData`, `execution_node_log` 에서 **DB 로부터 다시 만든다**. Redis 컨텍스트 저장소를 두지 않는 이유는 셋이다.
+- **실행 컨텍스트는 메모리의 세그먼트 로컬 Map 이다**. park·완료 때 사라지고 재개는 rehydration 이 durable 컬럼(`Execution.conversation_thread`·`user_variables`·`resume_call_stack`), [노드 실행 행](CLE-EXEC-RECOVERY-RESTORE.md#되살리는-자료)에서 **DB 로부터 다시 만든다**. Redis 컨텍스트 저장소를 두지 않는 이유는 셋이다.
   - park 해제 모델과 겹친다. park 때 durable 기준은 이미 PostgreSQL 이므로 Redis 사본은 rehydration 원천을 둘로 나눠 기준이 갈리게 한다.
   - 인스턴스 사이 문제는 구조로 이미 풀었다. 시작 큐 작업 ID 중복 제거로 한 실행의 세그먼트는 늘 하나이고 아무 인스턴스나 DB rehydration 으로 재개하며 크래시 재구동도 DB 에서 다시 만든다. 세그먼트 로컬 메모리는 의도한 설계다.
   - 노드 출력마다 Redis 를 왕복하는 비용 없이 세그먼트 안에서는 메모리로 처리하고 경계(park·완료)에서만 DB 에 커밋한다.
     2026-12-25 에 예외를 하나 뒀다. 이어받은 메시지로 시작하는 첫 턴은 입력 대기를 거치지 않으므로 그 턴 직전에 한 번 더 커밋한다([첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)). 노드가 끝날 때마다 저장하는 것은 아니다.
-- 실행 상태는 PostgreSQL `Execution.status` 이고 Redis 사본이 없다. 노드 출력은 `NodeExecution.outputData` 와 순서 기록 `execution_node_log` 다. 워커 heartbeat 는 만들지 않고 BullMQ stalled 검출이 대신한다. 실행 잠금은 재개 진입의 DB 원자 claim 과 부팅 복구의 전역 `exec:recover:lock` 으로 충분하다. 우선순위는 BullMQ 기본 작업 우선순위다.
+- 실행 상태는 PostgreSQL `Execution.status` 이고 Redis 사본이 없다. 노드 출력은 `NodeExecution.outputData` 다. 워커 heartbeat 는 만들지 않고 BullMQ stalled 검출이 대신한다. 실행 잠금은 재개 진입의 DB 원자 claim 과 부팅 복구의 전역 `exec:recover:lock` 으로 충분하다. 우선순위는 BullMQ 기본 작업 우선순위다.
 
 남는 손실은 세그먼트 누적 시간 추적(`segmentStartMs`)이 메모리에 있다는 점이다. 이는 안전 종료 때 누적 시간을 덜 세는 것을 받아들인 결정이고 세그먼트 시작 시각 저장은 확정되지 않은 후속 후보로 남긴다([큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md), [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md)). 전면적인 Redis 컨텍스트 저장소는 기준이 둘로 갈릴 위험 때문에 채택하지 않는다.
 
@@ -109,3 +109,4 @@ etag: "sha256-9085566eeb3c443e37d4c0c4922385e13b1a5b412b7e9cd1908d1e4bc7dbdc25"
 - **조건부 갱신으로 출력 컬럼만 쓴다**: 행 상태가 `running` 이나 `waiting_for_input` 일 때만 쓴다. 엔티티를 통째로 저장하면 메모리에 있던 낡은 상태가 그사이 들어온 취소를 덮는다.
 - **재개 체크포인트를 지우지 않는다**: 저장본에 직전 대기와 같은 `_resumeCheckpoint` 를 싣는다. 이 저장이 체크포인트 없는 출력으로 행을 덮으면 LLM 호출 중 서버가 재시작했을 때 재개 체크포인트가 사라진다.
 - **`execution.user_message` 이벤트는 여전히 저장하지 않는다**: 저장하는 것은 노드 출력이다. 이벤트는 실시간 진행 신호로 남는다.
+
