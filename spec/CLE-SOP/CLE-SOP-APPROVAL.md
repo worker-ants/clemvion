@@ -2,19 +2,19 @@
 id: "CLE-SOP-APPROVAL"
 title: "SOP 승인 요청"
 type: "feature"
-version: 3
+version: 4
 status: "approved"
 requirements: ["REQ-SOPAPPROVAL-001", "REQ-SOPAPPROVAL-002", "REQ-SOPAPPROVAL-003", "REQ-SOPAPPROVAL-004", "REQ-SOPAPPROVAL-005", "REQ-SOPAPPROVAL-006", "REQ-SOPAPPROVAL-007", "REQ-SOPAPPROVAL-008", "REQ-SOPAPPROVAL-009", "REQ-SOPAPPROVAL-010", "REQ-SOPAPPROVAL-011", "REQ-SOPAPPROVAL-012", "REQ-SOPAPPROVAL-013", "REQ-SOPAPPROVAL-014", "REQ-SOPAPPROVAL-015", "REQ-SOPAPPROVAL-016", "REQ-SOPAPPROVAL-017", "REQ-SOPAPPROVAL-018", "REQ-SOPAPPROVAL-019", "REQ-SOPAPPROVAL-020", "REQ-SOPAPPROVAL-021", "REQ-SOPAPPROVAL-022", "REQ-SOPAPPROVAL-023", "REQ-SOPAPPROVAL-024"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "d132e979deadb06748f794fc9d2571c6c473cbb362b2d9fe8993255baf4c7256"
+content_hash: "318958d20aaa092f5b9de5d4bd0f92e83945f144e4ff02be5d1942cdbbc9bcd1"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-GX65PJ"
 source_paths: []
-mirror_sha256: "19872769a6e6975eb72c805ac6d2dae7b6a02744354e3b3bd2e322902e55b06d"
-etag: "sha256-203f8e14332f194b46c760f02b7fdf68306692d1692171085a389ad036503b0a"
+mirror_sha256: "e3e91f9134f8de7213e239676b0b7281e8b63ed5aaa169bbd9241d0ff680eaca"
+etag: "sha256-d939fbfe3d906ac7a7500d79e0643390ac3f60a3de8837639c98f2b44338759e"
 ---
 > 구현 상태: 구현됨 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -216,7 +216,7 @@ action 을 실행한 뒤 응답 작성에서 LLM 에러가 나면 `applied_at` �
 ## 화면
 
 - 절차집 [상세](CLE-SOP-BOOK-UI.md#상세)에 「고객 요청 승인」 탭을 더한다. 처음 열면 승인 대기만 보인다. 상세는 주소의 `tab` 쿼리로 탭을 연다. `?tab=approvals&request=<승인 요청 ID>` 면 그 요청을 보인다.
-- 항목에는 절차와 action 의 이름, 입력값, 요청한 시각과 남은 시간, 실행 상세 링크를 보인다. 내부용 값도 보인다. dry-run 실행에는 「테스트」 표시를 붙인다.
+- 항목에는 절차와 action 의 이름, 입력값, 요청한 시각과 남은 시간, 실행 상세 링크를 보인다. 내부용 값도 보이고 [자격 증명은 가린다](CLE-SOP-APPROVAL-DATA.md#자격-증명은-가려서-보인다). dry-run 실행에는 「테스트」 표시를 붙인다.
 - 의도 부합 검증 결과(`checks`)도 보인다. 맞지 않으면 카드 위에 경고와 이유를 보이고 결정은 막지 않는다.
 - 승인과 거절은 확인 대화상자를 거친다. 승인 대화상자에는 외부 서비스에 실제로 반영된다고 적는다. 거절 대화상자에서는 메모와 고객 안내를 따로 받고 고객 안내는 그대로 전달된다고 적는다.
 - 결정한 항목에는 결정한 사람 · 시각 · 메모와 처리 결과를 보인다. `applied_at` 과 `result` 가 모두 비었으면 「처리 중」으로 보인다.
@@ -340,9 +340,9 @@ action 을 실행한 뒤 응답 작성에서 LLM 에러가 나면 `applied_at` �
 
 승인까지 몇 시간이 걸리면 조회로 얻은 값이 달라질 수 있다. 그래도 다시 얻지 않는다. 고객이 목록에서 고른 값은 다시 조회하면 어느 행이었는지 알 수 없다. 값이 달라지면 고객의 확정부터 다시 받아야 한다. 대신 실행기가 호출 직전에 소유권과 사전 조회를 다시 확인하고 시한을 제한한다.
 
-기본 24시간은 다음 근무일 안에 답하는 운영을, 상한 72시간은 주말을 낀 경우를 생각한 값이다. 채널 대화의 상태가 남는 7일보다 충분히 짧다. 실제 운영에서 재서 정한 값은 아니다.
+기본 24시간은 다음 근무일 안에 답하는 운영을, 상한 72시간은 주말을 낀 경우를 생각한 값이다. 채널 대화의 상태가 남는 7일보다 짧다. 운영에서 잰 값은 아니다.
 
-입력 대기에 기한을 두지 않는 [규칙](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#규칙) 10 은 그대로다. 승인 시한은 요청 하나의 기한이다. 시한이 지나면 그 요청을 담당자에게 넘기고 실행을 취소하거나 실패시키지 않는다.
+입력 대기에 기한을 두지 않는 [규칙](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#규칙) 10 은 그대로다. 시한이 지나면 그 요청만 담당자에게 넘기고 실행은 취소하거나 실패시키지 않는다.
 
 ### 기다리는 동안의 취소는 카드로만 받는다
 
@@ -362,11 +362,12 @@ action 을 실행한 뒤 응답 작성에서 LLM 에러가 나면 `applied_at` �
 
 결정일: 2026-12-26
 
-[보강함](CLE-SOP-INBOX.md)과 같은 자리다. 알림을 누르면 해당 탭이 열려서 워크스페이스 전체 목록이 없어도 결정할 수 있다. 불편이 확인되면 전체 목록을 더한다.
+[보강함](CLE-SOP-INBOX.md)과 같은 자리다. 알림을 누르면 해당 탭이 열려서 워크스페이스 전체 목록이 없어도 결정할 수 있다.
 
 ### 상태 버전은 올리지 않는다
 
 결정일: 2026-12-27
 
 `sopStateVersion` 을 올리면 배포할 때 입력을 기다리던 대화가 모두 끝난다([SOP 상태 버전](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md)). 새 상태는 승인 대기를 켠 노드에만 생기므로 켜는 순서로 막을 수 있다. 되돌리면 승인을 기다리던 대화를 재개할 수 없는 위험은 받아들인다.
+
 

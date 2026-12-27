@@ -2,19 +2,19 @@
 id: "CLE-SOP-APPROVAL-DATA"
 title: "SOP 승인 요청 — 데이터 모델과 API"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-APPROVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-APPROVAL"]
 area: "CLE-SOP"
-content_hash: "84d3fd814323ecc4e129f3ba87e5e64a5a6d6bf4dba00f97fca23f93cf40dd6e"
+content_hash: "abbe278e27cf8149607e5f336d95b0d514b7dd93393788fe1b1c34c7d6bf6b0b"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-GX65PJ"
 source_paths: []
-mirror_sha256: "da96efe20378ac575908375fffb456ffff66ea3c963cff66712ba52d768d75a8"
-etag: "sha256-7bb88297cf9a9d5927aada369150c2b873cf3088f1e073e4b88e767a8f197099"
+mirror_sha256: "428d99a5ad0612872f3987085b30b6108246872c58ad59c2ddf4b3213d49495b"
+etag: "sha256-616e60571fc010ae525955cae4846579eb62ce3ec90508ec80050a65f9aedd27"
 ---
 > 구현 상태: 구현됨 · 상위: [SOP 승인 요청](CLE-SOP-APPROVAL.md) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -39,7 +39,7 @@ etag: "sha256-7bb88297cf9a9d5927aada369150c2b873cf3088f1e073e4b88e767a8f197099"
 | `node_id` | Varchar | 노드 ID |
 | `case_id` | Varchar | 요청 건 ID |
 | `action_id` | Varchar | 보류 action 의 ID |
-| `action` | JSONB | 담당자에게 보일 사본. 절차와 action 의 ID · 이름, 입력마다 이름 · 값 · 출처, 의도 부합 검증 결과(`checks`) |
+| `action` | JSONB | 담당자에게 보일 사본. 절차와 action 의 ID · 이름, 입력마다 이름 · 값 · 출처, 의도 부합 검증 결과(`checks`). [자격 증명은 가린다](#자격-증명은-가려서-보인다) |
 | `approver_role` | Varchar(16) | 결정할 수 있는 역할. `editor` · `admin` |
 | `dry_run` | Boolean | dry-run 실행인지 |
 | `status` | Varchar(16) | [상태](#상태) |
@@ -59,7 +59,7 @@ etag: "sha256-7bb88297cf9a9d5927aada369150c2b873cf3088f1e073e4b88e767a8f197099"
 - 행은 재개 체크포인트와 같은 트랜잭션에서 만든다. 체크포인트에 없는 승인 요청을 결정하는 일은 없다.
 - 닫힌 행을 새 요청으로 [다시 쓸](CLE-SOP-APPROVAL.md#시작) 때는 `id` 를 뺀 모든 컬럼을 새로 만든 행과 같은 값으로 채운다. 앞 요청의 결정 · 메모 · 시각은 남지 않는다.
 - 편집기에서 노드를 지우면 노드 실행과 함께 그 노드의 승인 요청도 지워진다.
-- `action` 의 값은 노드 출력과 절차 추적에 이미 남는 값이다. 보존 기간은 실행과 같다.
+- `action` 의 보존 기간은 실행과 같다. 담긴 값은 노드 출력에 이미 남는 값이다.
 - 크래시 재구동과 재시도는 새 노드 실행 행을 만든다. 그래서 턴이 끝나는 저장에서 남은 요청의 `node_execution_id` 를 지금 노드 실행으로 맞춘다.
 
 CHECK 로 아래를 지킨다.
@@ -78,6 +78,13 @@ CHECK 로 아래를 지킨다.
 | `(node_execution_id)` | 삭제 연쇄 |
 
 실행으로 찾는 조회는 UNIQUE 의 첫 열을 쓴다. [유휴 회수](CLE-SOP-APPROVAL.md#실행-유지)가 남은 요청과 가장 늦은 `applied_at` 을 볼 때도 같다.
+
+### 자격 증명은 가려서 보인다
+
+`action` 사본에서 이름이 자격 증명을 뜻하는 입력은 `value` 를 `***` 로 바꾼다. 이름과 자리는 [이름으로 가리는 값](CLE-SOP-EVAL-TRACE-STORE.md#이름으로-가리는-값)이 정한다. 그 밖의 값은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)의 값 패턴과 키 이름으로 가린다.
+
+- 저장하기 전에 가리고 목록과 결정의 응답에서 한 번 더 가린다. 규칙이 없을 때 저장한 사본도 응답에서는 가려진다.
+- 승인한 action 은 재개 체크포인트의 원래 값으로 실행한다. 사본은 실행에 쓰지 않는다.
 
 ### 상태
 
@@ -151,7 +158,7 @@ CHECK 로 아래를 지킨다.
 
 - 목록은 `status` 로 거른다. 값은 상태나 `all` 이고 기본은 `pending` 이다. `approvalRequestId` 를 주면 상태와 관계없이 그 요청 하나만 돌려준다.
 - 목록 응답은 `{ data, pagination }` 이다. `page` 와 `limit` 을 받는다. `pending` 은 시한이 가까운 순서이고 나머지는 최신 순서다. 순서는 바꿀 수 없어서 `sort` 와 `order` 는 받지 않는다.
-- 항목에는 요청 ID, 상태, 닫은 까닭, 결정할 수 있는 역할, 만든 시각과 시한, 결정한 사람의 이름과 시각, 메모와 고객 안내, 처리 결과와 반영한 시각, dry-run 여부, `action` 사본, 워크플로우 ID, 실행 ID 를 싣는다. 값이 없는 필드는 `null` 이다.
+- 항목에는 요청 ID, 상태, 닫은 까닭, 결정할 수 있는 역할, 만든 시각과 시한, 결정한 사람의 이름과 시각, 메모와 고객 안내, 처리 결과와 반영한 시각, dry-run 여부, [자격 증명을 가린](#자격-증명은-가려서-보인다) `action` 사본, 워크플로우 ID, 실행 ID 를 싣는다. 값이 없는 필드는 `null` 이다.
 - 결정 요청은 `{ decision, memo?, customerMessage? }` 다. `decision` 은 `approve` 나 `reject` 다. `customerMessage` 는 `reject` 일 때만 받는다.
 - 결정은 저장한 항목을 200 으로 돌려주고 실행 결과를 기다리지 않는다. 재개 신호를 넣지 못해도 저장한 결정은 그대로이고 [정리 작업](#정리-작업)이 신호를 다시 넣는다.
 - 공백뿐인 `memo` 와 `customerMessage` 는 없는 것으로 저장한다. 나머지는 적은 그대로 둔다.
@@ -197,6 +204,16 @@ runner 는 DB 없이 돌아야 평가에서도 같은 코드를 쓴다. 그래�
 
 - 기각한 대안: `approvalRequestId` 를 난수로 만든다. 요청 건 ID 처럼 재처리해도 같은 값이 나와야 한다.
 
+### 사본은 저장 전에 가린다
+
+결정일: 2026-12-27
+
+DB 에 원문을 두고 나갈 때만 가리는 [기본 원칙](../CLE-API/CLE-API-EGRESS.md#규칙)의 예외다. 원칙의 근거는 저장한 글을 대화에 다시 넣는다는 것인데 사본은 담당자에게 보이는 데만 쓴다. 실행에 쓰는 값은 체크포인트에 따로 있다.
+
+- 대가: 자격 증명이 아닌 값이 가려지면 담당자가 목록에서 그 값을 볼 수 없다. 고객이 말한 값은 실행 상세의 노드 출력에서 볼 수 있다. 공용 규칙도 자격 증명으로 보는 이름이면 그쪽에서도 가려진다. 가려진 채 승인해도 고객이 확정한 값으로 실행하므로 받아들인다.
+- 기각한 대안: 원문으로 저장하고 조회할 때만 가린다. 요청은 실행과 같은 기간 남으므로 쓸 일이 없는 자격 증명이 DB 에 오래 남는다.
+- 기각한 대안: 담당자에게는 가리지 않고 보인다. 목록은 뷰어도 읽는다. 역할에 따라 가리는 정도를 나누면 [규칙 2](../CLE-API/CLE-API-EGRESS.md#규칙)가 피하려는 역할 게이트가 생긴다.
+
 ### 알림은 빠지는 것보다 두 번 가는 편이 낫다
 
 결정일: 2026-12-26
@@ -237,4 +254,5 @@ runner 는 DB 없이 돌아야 평가에서도 같은 코드를 쓴다. 그래�
 - 닫혔다가 다시 열린 요청도 같다. 닫을 때 정한 결과가 `failed` 나 `not_applied` 이면 실행 시작 표시를 지워 다시 판정하게 한다. 표시만 남으면 결과를 모르는 실행과 구분되지 않는다.
 - 기각: 다시 열 때 `result` 를 남겨 구분하는 안. 반영하지 않은 결정을 `result` 가 빈 행으로 찾으므로 결정 턴이 그 요청을 받지 못한다.
 - 기각: 모든 재처리에서 판정을 건너뛰는 안. 실패한 쓰기를 다시 부르는 재시도가 바뀐 역할과 조건을 보지 않게 된다.
+
 
