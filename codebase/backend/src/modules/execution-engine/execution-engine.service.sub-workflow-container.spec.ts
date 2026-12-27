@@ -322,6 +322,92 @@ describe('컨테이너 본문 · 병렬 분기에서 부른 서브 워크플로�
       expect(nodeEvents(NodeEventType.NODE_FAILED, 'call')).toHaveLength(0);
     });
 
+    it('막힌 노드에 에러 포트로 라우팅하라고 했어도 이어진 연결선이 없으면 호출 노드까지 실패한다', async () => {
+      const sub = waitingGraph();
+      sub.nodes[1] = {
+        ...sub.nodes[1],
+        config: { errorHandling: { policy: 'route_to_error_port' } },
+      };
+
+      await run({ [workflowId]: graphOf('stop'), [SUB_WF]: sub });
+
+      expectNoWaitLeft();
+      expect(nodeEvents(NodeEventType.NODE_FAILED, 'w')).toHaveLength(1);
+      const [failedCall] = nodeEvents(NodeEventType.NODE_FAILED, 'call');
+      expect(failedCall.error).toEqual(expect.stringContaining(prefix));
+      expect(executionEvents()).toContain(ExecutionEventType.EXECUTION_FAILED);
+    });
+
+    it('핸들러를 부르기 전에 막은 노드에도 skip_node 를 적용한다', async () => {
+      const form = register(
+        'form_like',
+        () => Promise.resolve(mockOutput({}, { status: 'waiting_for_input' })),
+        { kind: 'blocking', interaction: 'form' },
+      );
+      const sub = waitingGraph();
+      sub.nodes[1] = {
+        ...sub.nodes[1],
+        type: 'form_like',
+        config: { errorHandling: { policy: 'skip_node' } },
+      };
+
+      await run({ [workflowId]: graphOf('stop'), [SUB_WF]: sub });
+
+      expect(form).not.toHaveBeenCalled();
+      expectNoWaitLeft();
+      const rowsOfW = (
+        h.mockNodeExecutionRepo.save.mock.calls as [Partial<NodeExecution>][]
+      ).filter(([row]) => row.nodeId === 'w');
+      expect(rowsOfW.at(-1)?.[0].status).toBe(NodeExecutionStatus.SKIPPED);
+      expect(nodeEvents(NodeEventType.NODE_COMPLETED, 'call')).toHaveLength(
+        attempts,
+      );
+    });
+
+    it('use_default_output 의 기본 출력이 다음 노드의 입력이 된다', async () => {
+      const next = register('next', (input) =>
+        Promise.resolve(mockOutput(input)),
+      );
+      const sub = waitingGraph();
+      sub.nodes[1] = {
+        ...sub.nodes[1],
+        config: {
+          errorHandling: {
+            policy: 'use_default_output',
+            defaultOutput: { answer: '나중에' },
+          },
+        },
+      };
+      sub.nodes.push(graphNode('next', 'next'));
+      sub.edges.push(graphEdge('w', 'out', 'next'));
+
+      await run({ [workflowId]: graphOf('stop'), [SUB_WF]: sub });
+
+      expectNoWaitLeft();
+      expect(next).toHaveBeenCalledTimes(attempts);
+      expect(JSON.stringify(next.mock.calls[0][0])).toContain('나중에');
+    });
+
+    it('본문이나 분기에 바로 놓인 노드에는 에러 처리 정책을 적용하지 않는다', async () => {
+      const graph = graphOf('stop');
+      graph.nodes = graph.nodes.map((n) =>
+        n.id === 'call'
+          ? {
+              ...n,
+              type: 'wait',
+              config: { errorHandling: { policy: 'skip_node' } },
+            }
+          : n,
+      );
+
+      await run({ [workflowId]: graph });
+
+      expectNoWaitLeft();
+      expect(nodeEvents(NodeEventType.NODE_FAILED, 'box')).toHaveLength(1);
+      expect(sink).not.toHaveBeenCalled();
+      expect(executionEvents()).toContain(ExecutionEventType.EXECUTION_FAILED);
+    });
+
     it('서브 워크플로우가 부른 서브 워크플로우 안에서도 막는다', async () => {
       await run({
         [workflowId]: graphOf('stop', MID_WF),
