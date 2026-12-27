@@ -62,6 +62,49 @@ const EXPECT_FIELDS = [
   "collected",
 ] as const;
 
+/** 맞는 개념이 없는 요청 건의 개념 ID. 서버의 `NONE_CONCEPT_ID` 와 같다. */
+const NONE_CONCEPT = "NONE";
+
+/**
+ * 카드나 선택지에 응답하지 못한 턴의 문구. 경로는 서버의 `sopDecisionInput` 과 시나리오 테스트의 `turnInput` 이 낸다.
+ * 이 턴은 돌지 않아서 기대에 적은 항목과 견준 것이 아니다.
+ */
+function decisionFailureText(
+  t: TFunction,
+  { path, expected, actual }: { path: string; expected?: unknown; actual?: unknown },
+): FailureText | null {
+  const show = (value: unknown) => valueText(t, path, null, value);
+  if (path === "decision.option") {
+    return {
+      label: t("procedureBooks.scenarios.result.decision.option"),
+      values: { expected: show(expected), actual: show(actual) },
+    };
+  }
+  if (path === "decision.case") {
+    const concept = (value: unknown) =>
+      value === null || value === NONE_CONCEPT ? t("procedureBooks.scenarios.expect.noConcept") : value;
+    return {
+      label: t("procedureBooks.scenarios.result.decision.case"),
+      values: {
+        // 개념을 고르지 않은 응답은 첫 요청 건에 답한다.
+        expected: expected === null ? t("procedureBooks.scenarios.turns.firstCase") : show(expected),
+        actual: show(Array.isArray(actual) ? actual.map(concept) : actual),
+      },
+    };
+  }
+  if (path === "decision.pendingAction") {
+    return {
+      label: t("procedureBooks.scenarios.result.decision.pendingAction"),
+      values: {
+        // 서버는 기대를 한국어 문장 하나로 보낸다. 화면 언어에 맞춰 바꾼다.
+        expected: t("procedureBooks.scenarios.result.decision.card"),
+        actual: typeof actual === "string" ? caseStatusLabel(t, actual) : show(actual),
+      },
+    };
+  }
+  return null;
+}
+
 /**
  * 판정이 돌려준 `cases[0].asks` 같은 경로를 화면 문구로 바꾼다. 모르는 항목은 경로를 그대로 보인다.
  * 확인 카드 없이 상태를 바꾼 것(`confirm`)은 기대에 적는 항목이 아니라 문장으로만 알린다.
@@ -70,6 +113,8 @@ export function failureText(
   t: TFunction,
   failure: { path: string; expected?: unknown; actual?: unknown },
 ): FailureText {
+  const decision = decisionFailureText(t, failure);
+  if (decision) return decision;
   const { caseIndex, field, name, part } = readFailurePath(failure.path);
   if (field === "confirm") return { label: t("procedureBooks.scenarios.result.confirmSkipped"), values: null };
   if (field === "case") {

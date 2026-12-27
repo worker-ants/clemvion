@@ -1,5 +1,4 @@
 import { useCallback, useEffect } from "react";
-import axios from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useT } from "@/lib/i18n";
@@ -11,6 +10,7 @@ import {
   type SopScenarioRun,
   type SopScenarioRunInput,
 } from "@/lib/api/sop-scenarios";
+import { readProcedureBookError } from "./procedure-book-errors";
 import { isRunActive } from "./scenario-model";
 
 /** 도는 중인 실행을 다시 읽는 간격(CLE-SOP-SCENARIO 「화면」 진행과 결과) */
@@ -32,7 +32,7 @@ function useInvalidateScenarios(bookId: string) {
   }, [queryClient, bookId]);
 }
 
-const isNotFound = (error: unknown) => axios.isAxiosError(error) && error.response?.status === 404;
+const isNotFound = (error: unknown) => readProcedureBookError(error).status === 404;
 
 export function useSopScenarios(bookId: string) {
   return useQuery({ queryKey: keys.list(bookId), queryFn: () => sopScenariosApi.list(bookId) });

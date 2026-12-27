@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,11 +12,15 @@ import {
   type SopInboxGroup,
   type SopInboxItem,
   type SopInboxKind,
-  type SopInboxStatusChange,
 } from "@/lib/api/sop-inbox";
-import { InboxDismissDialog } from "./inbox-dismiss-dialog";
 import { InboxItemRow } from "./inbox-item-row";
-import { openItems, reclassifyTargets, referenceTexts, representativeItem } from "./inbox-model";
+import {
+  changeItems,
+  openItems,
+  reclassifyTargets,
+  referenceTexts,
+  representativeItem,
+} from "./inbox-model";
 import { useChangeInboxStatus, useReclassifyInbox } from "./use-sop-inbox";
 
 /** 편집 중인 초안에 빈 개념이나 절차를 더하고 그 탭으로 옮긴다. `texts` 는 참고로 보일 고객 글이다. */
@@ -28,11 +32,11 @@ interface InboxGroupCardProps {
   latestVersion: number | null;
   canEdit: boolean;
   canAddConcept: boolean;
+  /** 이 카드가 사라진 뒤에도 부를 수 있다. */
   onAdd: InboxAddHandler;
+  /** 제외 사유를 받는 대화상자를 연다. */
+  onDismiss: (items: SopInboxItem[]) => void;
 }
-
-const changeOf = (items: SopInboxItem[]): SopInboxStatusChange["items"] =>
-  items.map(({ id, status }) => ({ id, from: status }));
 
 /** 비슷한 메시지 묶음 하나. 버튼은 묶음의 열린 항목에 하는 동작이라 열린 항목이 없으면 보이지 않는다. */
 export function InboxGroupCard({
@@ -42,20 +46,14 @@ export function InboxGroupCard({
   canEdit,
   canAddConcept,
   onAdd,
+  onDismiss,
 }: InboxGroupCardProps) {
   const t = useT();
   const locale = useLocaleStore((s) => s.locale);
   const [expanded, setExpanded] = useState(false);
-  const [dismissing, setDismissing] = useState<SopInboxItem[]>([]);
   const change = useChangeInboxStatus(bookId);
   const reclassify = useReclassifyInbox(bookId);
   const busy = change.isPending || reclassify.isPending;
-
-  // 상태를 바꾸는 동안 초안이 고쳐질 수 있다. 응답이 온 뒤에는 그때의 초안에 더하는 함수를 부른다.
-  const onAddRef = useRef(onAdd);
-  useLayoutEffect(() => {
-    onAddRef.current = onAdd;
-  }, [onAdd]);
 
   const open = openItems(group);
   const { ids, remaining } = reclassifyTargets(group);
@@ -70,9 +68,11 @@ export function InboxGroupCard({
       onAdd(group.kind, texts);
       return;
     }
-    change.mutate(
-      { items: changeOf(fresh), status: "reviewing" },
-      { onSuccess: () => onAddRef.current(group.kind, texts) },
+    // 응답을 기다리는 동안 목록이 바뀌면 이 카드가 사라진다. `mutate` 에 넘긴 onSuccess 는 그때 불리지 않는다.
+    // 실패는 `useChangeInboxStatus` 가 알린다.
+    change.mutateAsync({ items: changeItems(fresh), status: "reviewing" }).then(
+      () => onAdd(group.kind, texts),
+      () => undefined,
     );
   };
 
@@ -141,7 +141,7 @@ export function InboxGroupCard({
                       })}
                 </Button>
               )}
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => setDismissing(open)}>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => onDismiss(open)}>
                 {t("procedureBooks.inbox.dismiss")}
               </Button>
             </div>
@@ -170,24 +170,13 @@ export function InboxGroupCard({
               canEdit={canEdit}
               disabled={busy}
               onChangeStatus={(status) => {
-                if (status === "dismissed") setDismissing([item]);
-                else change.mutate({ items: changeOf([item]), status });
+                if (status === "dismissed") onDismiss([item]);
+                else change.mutate({ items: changeItems([item]), status });
               }}
             />
           ))}
         </ul>
       )}
-      <InboxDismissDialog
-        count={dismissing.length}
-        pending={change.isPending}
-        onClose={() => setDismissing([])}
-        onSubmit={(dismissReason) =>
-          change.mutate(
-            { items: changeOf(dismissing), status: "dismissed", dismissReason },
-            { onSuccess: () => setDismissing([]) },
-          )
-        }
-      />
     </li>
   );
 }

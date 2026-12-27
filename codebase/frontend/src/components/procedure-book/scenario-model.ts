@@ -5,6 +5,7 @@ import {
   SOP_SCENARIO_NAME_MAX,
   SOP_SCENARIO_RUN_SCENARIO_LIMIT,
   SOP_SCENARIO_RUN_TURN_LIMIT,
+  SOP_SCENARIO_USER_ID_MAX,
   type SopScenarioDefinition,
   type SopScenarioExpect,
   type SopScenarioExpectedCase,
@@ -175,6 +176,7 @@ export type ScenarioProblemCode =
   | "nameTooLong"
   | "nowInvalid"
   | "userIdRequired"
+  | "userIdTooLong"
   | "messageRequired"
   | "messageTooLong"
   | "procedureRequired"
@@ -199,6 +201,7 @@ export function scenarioProblems(name: string, definition: SopScenarioDefinition
   if (toLocalInput(definition.now) === "") add("now", "nowInvalid");
   const { verified, userId } = definition.customer;
   if (verified && (userId ?? "").trim() === "") add("customer.userId", "userIdRequired");
+  else if ((userId ?? "").length > SOP_SCENARIO_USER_ID_MAX) add("customer.userId", "userIdTooLong");
   definition.turns.forEach(({ input }, index) => {
     if (input.kind === "message") {
       const path = `turns[${index}].input.text`;
@@ -245,17 +248,23 @@ function cleanInput(input: SopScenarioTurnInput): SopScenarioTurnInput {
   return rest;
 }
 
+/**
+ * 저장할 기대. 요청 건을 빼는 규칙은 서버의 `comparableSopScenarioExpect` 와 같다. 끝의 빈 요청 건만 뺀다. 중간의 빈 요청
+ * 건은 견주지 않지만 뒤에 적은 요청 건의 차례를 맞추므로 남긴다.
+ */
 function cleanExpect(expect: SopScenarioExpect | undefined): SopScenarioExpect | undefined {
   if (!expect) return undefined;
   const cases = expect.cases ?? [];
-  // 끝의 빈 요청 건만 뺀다. 중간의 빈 요청 건을 빼면 뒤에 적은 요청 건의 자리가 밀린다.
   const last = cases.findLastIndex((item) => !isBlankCase(item));
   const cleaned = { ...expect, cases: last < 0 ? undefined : cases.slice(0, last + 1) };
   const kept = Object.entries(cleaned).filter(([, value]) => value !== undefined);
   return kept.length > 0 ? Object.fromEntries(kept) : undefined;
 }
 
-/** 적은 항목이 없는 요청 건인가. 서버의 판정과 같다. 빈 목록은 없다는 기대라서 적은 항목으로 본다. */
+/**
+ * 적은 항목이 없는 요청 건인가. 서버의 `isBlankCase`(`sop-scenario-definition.ts`)와 같다. `asks: []` 같은 빈 목록은
+ * 없다는 기대라서 적은 항목으로 본다.
+ */
 const isBlankCase = ({ collected, ...rest }: SopScenarioExpectedCase) =>
   Object.keys(collected ?? {}).length === 0 && Object.values(rest).every((value) => value === undefined);
 

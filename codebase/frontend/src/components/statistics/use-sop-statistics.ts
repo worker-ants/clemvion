@@ -4,10 +4,7 @@ import { downloadBlob } from "@/components/procedure-book/download-blob";
 import { procedureBookOptionsQuery } from "@/lib/api/procedure-books";
 import { statisticsApi, type SopMetricsReport } from "@/lib/api/statistics";
 import { useT } from "@/lib/i18n";
-
-/** SOP 통계가 받는 사용자 지정 범위의 상한. 백엔드 `SopStatisticsService` 도 같은 값으로 거른다. */
-const SOP_MAX_RANGE_DAYS = 90;
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { isSopRangeTooLong } from "./sop-range";
 
 interface SopStatisticsParams {
   /** SOP 탭을 보고 있는지. 아니면 아무것도 조회하지 않는다. */
@@ -29,12 +26,7 @@ export function useSopStatistics({
   const t = useT();
   const [bookId, setBookId] = useState("");
 
-  // 종료일 당일도 집계하므로 두 날을 넣어 센다.
-  const rangeTooLong =
-    !!range.startDate &&
-    !!range.endDate &&
-    (Date.parse(range.endDate) - Date.parse(range.startDate)) / DAY_MS + 1 >
-      SOP_MAX_RANGE_DAYS;
+  const rangeTooLong = isSopRangeTooLong(range);
 
   const { data: books } = useQuery({
     ...procedureBookOptionsQuery,

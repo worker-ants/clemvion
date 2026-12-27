@@ -3,6 +3,7 @@ import {
   type SopInboxGroup,
   type SopInboxItem,
   type SopInboxKind,
+  type SopInboxStatusChange,
 } from "@/lib/api/sop-inbox";
 
 /** 정의를 고칠 때 참고로 보이는 고객 글의 수(CLE-SOP-INBOX 「화면」). */
@@ -18,6 +19,11 @@ export function representativeItem(group: SopInboxGroup): SopInboxItem {
 
 export function openItems(group: SopInboxGroup): SopInboxItem[] {
   return group.items.filter((item) => item.status === "new" || item.status === "reviewing");
+}
+
+/** 상태 변경 요청에 실을 항목. 화면에서 본 상태를 함께 보낸다. */
+export function changeItems(items: readonly SopInboxItem[]): SopInboxStatusChange["items"] {
+  return items.map(({ id, status }) => ({ id, from: status }));
 }
 
 /** 다시 분류할 항목. 원문이 없는 항목은 서버가 건너뛰므로 뺀다. 한도를 넘으면 오래된 것부터 고른다. */
