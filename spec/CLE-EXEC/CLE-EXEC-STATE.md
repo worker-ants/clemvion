@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE"
 title: "실행 상태 머신과 대기·재개"
 type: "design"
-version: 30
+version: 31
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "d70738a8d5d0a1783f804f199ffde6c3e6b9fddcd6a3357d771392c2c1c9d5e7"
+content_hash: "4d2632c07b3cac9eb53354d4d601d763b98faa9a9f7b176f46195fa11b27a6ff"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-ZD6VKJ"
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "c10b451f4e7b69f055d4d5c28253a95fe897bad6b9ed64eb62f9bb80b245c029"
-etag: "sha256-e759879871d0b69c1f338dc51a39db72459c06be1f4f43a336453c25891afaef"
+mirror_sha256: "761a4e701103254beb687b93adc5933acdba1905ea150377919bf6598ed907c9"
+etag: "sha256-9870d7d314a971d8fcfc0297a654d5ae15b33d24750af48cd6acf0c0925c1502"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§1.1~§1.3, Rationale 중 상태 전이·대기·재개·마지막 턴 재시도 항목) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -59,6 +59,7 @@ stateDiagram-v2
   waiting_for_input --> cancelled: 취소·rehydration 실패
   failed --> running: 마지막 턴 재시도 재진입
   failed --> waiting_for_input: 재시도 턴이 이어짐
+  failed --> cancelled: 재시도 턴 중 중지
   completed --> [*]
   failed --> [*]
   cancelled --> [*]
@@ -90,11 +91,12 @@ stateDiagram-v2
 | `running` | `cancelled` | 사용자 취소, 부른 쪽이 끊은 [자식 실행](CLE-EXEC-AWAIT.md#기다림과-중단), 재개 진입 claim 뒤 rehydration 실패(`RESUME_CHECKPOINT_MISSING`·`RESUME_FAILED`·`RESUME_INCOMPATIBLE_STATE`). claim 이 실행을 이미 `running` 으로 바꾼 뒤라 이 전이로 마감한다. 실패 경우별 코드와 원자 마감은 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md#rehydration-실패) 에 있다 |
 | `running` | `waiting_for_input` | Form 노드 도달, 버튼이 설정된 Presentation 노드 도달, SOP 에이전트 노드 도달, 멀티턴 대화 턴 대기 |
 | `waiting_for_input` | `running` | 폼 제출, 버튼 클릭, AI 대화 메시지 수신, 대화 종료, SOP 승인 요청의 결정이나 시한 만료로 재개. 재개 진입은 DB 원자 claim(`… WHERE status='waiting_for_input' RETURNING`)으로 조건부로 일어나고 affected=1 인 워커 하나만 진행한다. 동시 재개 경쟁을 이 조건이 막는다 |
-| `waiting_for_input` | `failed` | 멀티턴 턴 처리 중 LLM 에러(429·타임아웃·연결 실패). `handleAiTurnError` 가 `port='error', status='ended'` 모양으로 마감한다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)). 재개 턴의 LLM 에러는 claim 으로 이미 `running` 이므로 `running → failed` 로 마감한다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md)). 이어받은 메시지로 돌리는 [첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)도 대기를 거치지 않아 `running → failed` 다. 이 행은 claim 을 거치지 않는 경로에만 해당한다. 정보 추출기가 턴 처리 중 만난 LLM 호출 실패는 어느 쪽도 아니다. 노드 실행을 `completed` 로 마감한다([재개 턴 에러 마감 「적용 범위」](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)) |
+| `waiting_for_input` | `failed` | 멀티턴 턴 처리 중 LLM 에러(429·타임아웃·연결 실패). `handleAiTurnError` 가 `port='error', status='ended'` 모양으로 마감한다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)). 재개 턴의 LLM 에러는 claim 으로 이미 `running` 이므로 `running → failed` 로 마감한다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md)). 동기로 부른 서브 워크플로우 안의 노드는 예외다([「적용 범위」](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)). 이어받은 메시지로 돌리는 [첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)도 대기를 거치지 않아 `running → failed` 다. 이 행은 claim 을 거치지 않는 경로에만 해당한다. 정보 추출기가 턴 처리 중 만난 LLM 호출 실패는 어느 쪽도 아니다. 노드 실행을 `completed` 로 마감한다([재개 턴 에러 마감 「적용 범위」](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)) |
 | `waiting_for_input` | `waiting_for_input` | rehydration 재개. 상태 값은 그대로이고 사용자 입력이 오면 아무 워커나 컨텍스트를 되살려 다음 세그먼트를 시작한다. park 하면 코루틴을 해제하므로 같은 인스턴스가 우연히 받아도 같은 경로를 탄다 |
 | `waiting_for_input` | `cancelled` | 사용자 취소, 공개 웹채팅 유휴 실행 회수(`cancelledBy='timeout'`, `error.code='WEBCHAT_IDLE_TIMEOUT'`, [External Interaction API](../CLE-IX/CLE-EIA.md)), rehydration 실패(`RESUME_CHECKPOINT_MISSING`·`RESUME_FAILED`·`RESUME_INCOMPATIBLE_STATE`). 노드별 입력 대기 타임아웃은 없다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#규칙) 규칙 10) |
 | `failed` | `running` | 마지막 턴 재시도 재진입 전용(`allowRetryReentry` opt-in). [마지막 턴 재시도 재진입](CLE-EXEC-STATE-RETRY.md#마지막-턴-재시도-재진입) 참고 |
 | `failed` | `waiting_for_input` | 마지막 턴 재시도 재진입 전용(`allowRetryReentry` opt-in). 재시도 턴이 끝나지 않고 다음 사용자 입력을 기다리면 `reparkAiResumeTurn` 이 세그먼트를 끝내며 park 한다 |
+| `failed` | `cancelled` | 재시도 턴이 도는 중(`finished_at` 이 빔)에 사용자가 중지할 때만. [재시도 턴 중 취소](CLE-EXEC-STATE-RETRY.md#재시도-턴-중-취소) 참고 |
 
 `failed → running` 과 `failed → waiting_for_input` 은 일반 노드 실패 경로에는 없다. 코드는 상태 머신의 `allowRetryReentry` opt-in 으로만 이 두 전이를 허용한다. 실패로 끝난 실행이 일반 `updateExecutionStatus` 경로로 우연히 되살아나는 것을 막기 위해서다.
 
@@ -105,7 +107,7 @@ stateDiagram-v2
 1. `running ↔ waiting_for_input` 전이는 짝이 되는 노드 실행 상태 변경(`waiting_for_input` 또는 `completed`)과 **한 DB 트랜잭션**으로 묶어 함께 커밋하거나 함께 되돌린다. 두 저장 사이에 서버가 죽어도 실행과 노드 실행의 상태가 어긋나지 않는다(구현: `ExecutionEngineService.updateExecutionStatus` 의 `linkedNodeExec` 인자). WebSocket 이벤트는 커밋 뒤에 발행한다.
 2. `waiting_for_input → failed` 도 같은 원자성을 따른다. 노드 실행 `FAILED` 저장과 실행 `FAILED` 저장을 한 트랜잭션으로 묶고 이벤트는 `NODE_FAILED` → `EXECUTION_FAILED` 순서로 낸다. 재개 턴의 에러는 claim 으로 이미 `running` 이 된 뒤라 `running → failed` 로 마감한다. 이 마감은 노드 실행 저장과 실행 마감을 두 트랜잭션으로 커밋하므로 이 규칙의 원자성 밖이다. 절차는 [재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md), 두 저장 사이에 프로세스가 죽을 때 남는 상태는 그 문서의 [미결 사항](CLE-EXEC-STATE-TURNFAIL.md#미결-사항)에 있다.
 3. 재개 진입의 `waiting_for_input → running` claim 도 이 원자성에 들어간다. 조건부 UPDATE 가 실행과 노드 실행의 짝 상태를 한 트랜잭션으로 바꾼다. affected=0 이면 어느 쪽도 바꾸지 않고 작업을 받은 뒤 버린다. 예외는 [결정 턴과 겹친 고객 입력](CLE-EXEC-WORKER-RESUME.md#결정-턴과-겹친-고객-입력) 하나다. claim 뒤 rehydration 이 실패하면 `RESUME_*` 종결로 원자 마감해 `running` 이 남지 않게 한다. 절차는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 에 있다.
-4. 짝 없이 `running`·`completed`·`failed`·`cancelled` 로 바로 마감하는 경로(else 분기)의 조건부 UPDATE 도 `dataSource.transaction` 안에서 돈다. 짝 전이와 목적이 다르다. 결과 모양 가드가 예외를 던질 때 그 UPDATE 도 함께 되돌리려는 것이다. 되돌리지 않으면 실행 행은 종결 상태로 커밋된 채 종결 이벤트만 사라진다. 부팅 복구 스캔에서 실행 행을 고르는 단계는 비종결 실행만 보므로 이 행을 고르지 않는다. 같은 스캔의 [종결된 실행 아래 남은 노드 실행 행 정리](CLE-EXEC-RECOVERY.md#종결된-실행-아래-남은-노드-실행-행) 는 노드 실행 행만 닫고 이벤트를 내지 않아 사라진 종결 이벤트를 되살리지 못한다.
+4. 짝 없이 `running`·`completed`·`failed`·`cancelled` 로 바로 마감하는 경로(else 분기)의 조건부 UPDATE 도 `dataSource.transaction` 안에서 돈다. 짝 전이와 목적이 다르다. 결과 모양 가드가 예외를 던질 때 그 UPDATE 도 함께 되돌리려는 것이다. 되돌리지 않으면 실행 행은 종결 상태로 커밋된 채 종결 이벤트만 사라진다. 부팅 복구 스캔이 실행 행을 고르는 조건은 비종결 상태이거나 `finished_at` 이 빈 `failed` 라 이 행은 들지 않는다. 같은 스캔의 [종결된 실행 아래 남은 노드 실행 행 정리](CLE-EXEC-RECOVERY.md#종결된-실행-아래-남은-노드-실행-행) 는 노드 실행 행만 닫고 이벤트를 내지 않아 사라진 종결 이벤트를 되살리지 못한다.
 5. 짝 전이는 방향과 상관없이 아무것도 하지 않고 끝날 수 있다. 재개 방향 claim 뿐 아니라 park 방향(`running → waiting_for_input`)도 대상 행이 이미 종결 상태면 적용하지 않는다. 짝 전이는 같은 트랜잭션 안에서 실행 행을 `SELECT … FOR UPDATE` 로 잠그고 비종결 상태를 확인한 뒤에만 두 행을 저장한다. 선점이 보이면 아무것도 쓰지 않고 `false` 를 돌려준다. 호출자는 이때 park·종결 이벤트 발행을 건너뛰고 짝 노드 실행을 `cancelled` 로 표시한 뒤 취소 전파 경로로 넘긴다.
 6. 마지막 턴 재시도 재진입은 예외다. 위 "비종결 확인" 의 종결 정의가 `allowRetryReentry` opt-in 에 따라 바뀐다. 마지막 턴 재시도에 한해 DB 가드(짝 전이의 `FOR UPDATE` 잠금과 else 분기 조건부 UPDATE)가 `failed` 행도 대상에 넣는다(`NON_TERMINAL_OR_FAILED_STATUSES_SQL`). DB 가드의 비종결 목록은 손으로 적지 않고 상태 머신의 `canTransition` 에서 계산한다(`nonTerminalStatuses(opts)`, `guardStatusesSql(opts)`). 나가는 전이가 하나라도 허용되는 상태가 비종결이다. opt-in 을 상태 머신(`canTransition`)에만 반영하고 DB 가드에 전달하지 않으면 마지막 턴 재시도의 짝 전이가 늘 0행이 돼 기능이 동작하지 않는다. opt-in 이어도 `completed`·`cancelled` 는 대상에서 빠지므로 실제 동시 취소는 계속 막힌다. 턴에 들어가기 전의 실행 단위 claim 도 `failed` 행에 쓴다. 상태는 바꾸지 않고 종결 컬럼 셋을 비우는 조건부 UPDATE 다([재시도 전제와 재시도 턴 시작](CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작)).
 7. 이 가드가 없으면 park·재개 경로가 실행을 다시 읽지 않아 메모리의 엔티티가 낡은 상태에서 전체 엔티티 저장이 동시에 도착한 취소를 덮어쓴다. 그러면 사용자의 실행 중지가 그대로 사라진다. 같은 이유로 `finalizeFailedExecution` 등 종결 마감 경로도 조건부 UPDATE(`status IN (비종결)`)를 거친다. 가드의 근거는 [노드 취소](CLE-EXEC-CANCEL.md) 에 있다.
@@ -152,7 +154,7 @@ stateDiagram-v2
 | `cancelled` | 노드가 실패한 것이 아니라 중단된 상태. 신호 경로(핸들러가 던진 `AbortError`, dispatch 직전 이미 취소된 신호 포함)와 DB 관측 경로(엔진이 노드 경계·턴 경계·짝 전이에서 실행 행을 다시 읽고 `ExecutionCancelledError` 를 던짐)가 같은 상태로 끝난다. 사용자 실행 중지는 신호를 만들지 않으므로 선형 경로와 재개 경로에서는 DB 관측이 유일한 수단이다. 끝날 때 `execution.node.cancelled` 이벤트를 낸다. 규칙은 [노드 취소](CLE-EXEC-CANCEL.md) 가 정한다 |
 | `skipped` | 건너뜀(노드 비활성, 노드 건너뛰기 정책, 조건 분기 미선택). Background 본문에서 입력을 기다려야 하는 노드와 그 노드까지 이어진 호출 Workflow 노드도 이 상태로 끝난다([본문의 입력 대기](CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기)). 부른 쪽이 결과를 기다리는 [자식 실행](CLE-EXEC-AWAIT.md#입력-대기를-허용하지-않는다)에서도 같다 |
 
-마지막 턴 재시도는 새 노드 실행 행을 만든다. 재시도 가능한 에러로 `failed` 가 된 멀티턴 노드 실행 행은 전이시키지 않고 그대로 둔다. `execution.retry_last_turn` 은 같은 노드의 **새 노드 실행 행을 `running` 으로 만들어** 마지막 턴을 다시 돌린다. 그래서 한 노드에 행이 여러 개일 수 있고 재시도 명령은 `nodeExecutionId` 로 행을 가리킨다(`nodeId` 로는 행 하나를 고를 수 없다). 실행 층의 `failed → running` 은 이 새 행을 구동하려는 실행 엔티티의 전이이고 기존 `failed` 행의 전이가 아니다.
+마지막 턴 재시도는 새 노드 실행 행을 만든다. 재시도 가능한 에러로 `failed` 가 된 멀티턴 노드 실행 행은 전이시키지 않고 그대로 둔다. `execution.retry_last_turn` 은 같은 노드의 **새 노드 실행 행을 `running` 으로 만들어** 마지막 턴을 다시 돌린다. 서브 워크플로우 안의 노드면 바깥 호출 노드의 새 행도 만든다. 그래서 한 노드에 행이 여러 개일 수 있고 재시도 명령은 `nodeExecutionId` 로 행을 가리킨다(`nodeId` 로는 행 하나를 고를 수 없다). 실행 층의 `failed → running` 은 이 새 행을 구동하려는 실행 엔티티의 전이이고 기존 `failed` 행의 전이가 아니다.
 
 ## 흐름 지시 상태
 

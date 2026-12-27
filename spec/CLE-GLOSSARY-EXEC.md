@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-EXEC"
 title: "용어 사전 — 실행"
 type: "convention"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "6f548ee619bd30f8b93c19ca6772bf03d5254d9197fddcfa17e02755412f718a"
+content_hash: "0d6f7b4e963189c92e8c27cf1cb50461cbdadd4eb11abab60231b02049770216"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "e59fe64311a2c0fb4a1b1af97f2e0a0c0bd3d929c18cf0692c6311bab1a67c88"
-etag: "sha256-1c32fc4df07352f756a57cc672821af2c77212325d256a1be205e071b4d8528a"
+mirror_sha256: "707f6405b64a3a39183b0a6dcbef63277ae44064480c54825decbc7944a93e21"
+etag: "sha256-dd3dae80826ec9f39e48bef007d0923cfd69b1136042e448e308b75851144d7a"
 ---
 ## 개요
 
@@ -42,7 +42,7 @@ etag: "sha256-1c32fc4df07352f756a57cc672821af2c77212325d256a1be205e071b4d8528a"
 | 큐 대기 한도 | `EXECUTION_QUEUE_WAIT_TIMEOUT` | 동시 실행 제한에 걸린 실행이 정한 시간보다 오래 기다리면 취소하는 한도. | 없음 | [큐 워커와 동시 실행 제한](CLE-EXEC/CLE-EXEC-WORKER.md) |
 | 실행 시간 한도 | `EXECUTION_MAX_ACTIVE_RUNNING_MS` | 입력 대기 시간을 뺀 세그먼트 누적 시간의 상한. 넘으면 `EXECUTION_TIME_LIMIT_EXCEEDED` 로 실패한다. | Workflow timeout, Workflow 단위 timeout | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
 | stalled 재배달 | stalled redelivery | 워커가 죽어 잠금이 풀린 시작 큐 작업을 BullMQ 가 한 번 더 배달하는 동작. | 없음 | [장애 복구와 안전 종료](CLE-EXEC/CLE-EXEC-RECOVERY.md) |
-| 부팅 복구 스캔 | `recoverStuckExecutions` | 서버가 뜰 때 오래 멈춘 실행 중 실행을 재구동하고 방치된 대기 중 실행을 취소하는 스캔. | 부팅 backstop, stuck recovery | [장애 복구와 안전 종료](CLE-EXEC/CLE-EXEC-RECOVERY.md) |
+| 부팅 복구 스캔 | `recoverStuckExecutions` | 서버가 뜰 때 오래 멈춘 실행 중 실행을 재구동하고 방치된 대기 중 실행을 취소하는 스캔. 끝난 실행에 남은 상태도 닫는다. | 부팅 backstop, stuck recovery | [장애 복구와 안전 종료](CLE-EXEC/CLE-EXEC-RECOVERY.md) |
 | 안전 종료 | graceful shutdown | SIGTERM 을 받으면 수동 실행 진입점의 새 실행을 거부하고 진행 중 세그먼트를 기다렸다가 끝내는 절차. 웹훅 · 스케줄처럼 실행을 영속 큐에 넣는 시작 경로는 거부하지 않는다. | Graceful Shutdown(본문) | [안전 종료와 영속 재개 큐 「안전 종료」](CLE-EXEC/CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료) |
 | DLQ | dead-letter queue | 재시도를 다 쓴 큐 작업이 쌓이는 곳. 쌓인 양이 임계를 넘으면 경고 로그를 남긴다. | 없음 | [비동기 큐와 Redis 키 목록](CLE-PLAT/CLE-PLAT-QUEUE.md) |
 | 실행 중지 | stop execution, `POST /api/executions/:id/stop` | 사용자가 진행 중인 실행을 멈추는 동작. 결과 상태는 취소됨이다. | 실행 중단(버튼 이름으로), 실행 취소(버튼 이름으로) | [에디터 실행과 디버깅](CLE-EXEC/CLE-EXEC-RUN.md) |

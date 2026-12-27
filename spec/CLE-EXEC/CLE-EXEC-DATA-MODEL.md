@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "d7287f09176e33fad1b293ff6f091613a8f42adb2dbb70b1a0936bfe7d17fffa"
+content_hash: "3ff0f75cc66935b32e51d0cf1910998a847f8bc446f460d3c260856e0c86c391"
 read_as: "approved_fallback"
-task: "CLE-T-KMNQWT"
+task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "c09f4cce77f8e2b563f5c0388bd8ce0db0743c967a08b3034a1c74eefaac7381"
-etag: "sha256-753ed362445edfa01219689c24f0ef5a8745f72ed886a31a969c50d988460fe0"
+mirror_sha256: "d08427ea9413425abbdcbc622932610c27b2c2640aba3cada65e44fe803085a4"
+etag: "sha256-0821e5dd88cbb702843139403dbdae23349dd7cbbec13d01d2cdd6fcfc885f5a"
 ---
 ## 개요
 
@@ -59,7 +59,7 @@ etag: "sha256-753ed362445edfa01219689c24f0ef5a8745f72ed886a31a969c50d988460fe0"
 
 | 코드 | 등재처 | 뜻 | 기준 문서 |
 | --- | --- | --- | --- |
-| `SERVER_INTERRUPTED` | `EngineErrorCode` const | 안전 종료 때 끝나지 못한 노드, 다시 배달된 Background 본문이 닫은 앞선 노드 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md), [Background 본문의 행](CLE-EXEC-RECOVERY-RESTORE.md#background-본문의-행) |
+| `SERVER_INTERRUPTED` | `EngineErrorCode` const | 안전 종료 때 끝나지 못한 노드와 실행, 다시 배달된 Background 본문이 닫은 앞선 노드, 재시도 턴이 도는 중에 멈춘 실행 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md), [Background 본문의 행](CLE-EXEC-RECOVERY-RESTORE.md#background-본문의-행), [멈춘 재시도 턴의 실행](CLE-EXEC-RECOVERY-LEFTOVER.md#멈춘-재시도-턴의-실행) |
 | `WORKER_HEARTBEAT_TIMEOUT` | `EngineErrorCode` const | 세그먼트 작업이 stalled 재배달(`maxStalledCount=1`) 시도를 모두 소진함. 워커 쪽 최종 실패다. 부팅 복구 스캔 재구동은 이 코드를 쓰지 않는다(재구동 불가는 `RESUME_CHECKPOINT_MISSING`). | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
 | `EXECUTION_TIME_LIMIT_EXCEEDED` | `ErrorCode` const | 엔진 수준 세그먼트 누적 시간 초과(입력 대기 시간 제외) | [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) |
 | `RESUME_FAILED` / `RESUME_CHECKPOINT_MISSING` / `RESUME_INCOMPATIBLE_STATE` | `RehydrationError.code` 리터럴 유니온 | 재개 rehydration 실패 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
@@ -188,4 +188,3 @@ V001 은 `execution.execution_path UUID[]` 컬럼에 노드 실행 순서를 담
 ### 인증 설정 호출 집계는 실행 행을 다시 쓴다
 
 통합은 전용 `IntegrationUsageLog` 를 두지만 인증 설정의 "호출" 은 워크플로우 실행과 1:1 이다. 전용 로그를 두면 같은 사실을 두 번 기록하게 된다. 그래서 인증 설정 사용 내역은 실행 행을 트리거 조인으로 다시 쓴다.
-

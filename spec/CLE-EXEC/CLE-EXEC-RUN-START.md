@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-START"
 title: "에디터 실행과 디버깅 — 실행 시작·중지와 캔버스 표시"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "8893e25cd8e2fa9173f9f5ba6401bdbd6e632c044957c5f60e61817841bbff5a"
+content_hash: "e117e7316bb5b6dcad8296a186749021bf5f99095dc8a39c9d23e85f6ded428b"
 read_as: "approved_fallback"
-task: "CLE-T-ZEB8Y6"
+task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "86820044765e7e1d18dd6be4d3be061c44471033d4923c0fb9eb2ee2a59d76e8"
-etag: "sha256-611810fbc0eda52bea4b04224b5ece730f34f20e960970a245462462271286ee"
+mirror_sha256: "351836c6cc89fcb7fc99496fe9b67654f07446ed3579a7de8612dac3f877f9ce"
+etag: "sha256-92d6d8ab15daab812eaa1b1cb30e70dfc937b482c05cfbc663e63481d570a678"
 ---
 ## 개요
 
@@ -150,7 +150,7 @@ AI 에이전트 노드가 멀티턴으로 입력을 기다리면 다음처럼 �
 
 | 항목 | 설명 |
 | --- | --- |
-| 버튼 | 실행 상태 바의 중지 버튼 |
+| 버튼 | 실행 상태 바의 중지 버튼. 마지막 턴을 재시도하는 동안에도 보인다 |
 | 동작 | 현재 실행 중인 노드가 끝난 뒤 멈춘다 (graceful) |
 | 강제 중단 | 중지 버튼을 3초 이상 누르면 즉시 중단한다(Force). 정의가 갈린다. [미결 사항](CLE-EXEC-RUN.md#미결-사항) 참조 |
 | 결과 상태 | 실행 상태 `cancelled` |

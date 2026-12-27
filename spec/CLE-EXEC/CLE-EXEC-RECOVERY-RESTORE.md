@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-RESTORE"
 title: "끝난 노드의 복원과 이어 갈 지점"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "a12bb22eee727b63d77c915ce463382aecd40c86ce064ee3f33ce324cce7660d"
+content_hash: "d9d458c71d608d172cb060a0c0f16f8cec84103b31f6c8e15d574ee2e418c16e"
 read_as: "approved_fallback"
-task: "CLE-T-KMNQWT"
+task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "bcc47ecce48d1ad878568a5be7529a7f863f7d1f21c41e19c34c1c5d52cf9c59"
-etag: "sha256-3dca2a7331e8f4ac2ee17f451103fb9dc0056b4e201e9ac6b0d29c41214698a0"
+mirror_sha256: "7b86841db6c63654dff27c67ab044433f078dc76def3ebbf9653f1d1cb2a48f1"
+etag: "sha256-cb20417c2c5e24729d966ab970a92752866959bf07a5a4ffdeeb00c847a3f38e"
 ---
 ## 개요
 
@@ -90,7 +90,7 @@ Background 본문은 메인과 같은 `executionId` 로 행을 남기지만 별�
 | 처음부터 다시 실행할 SOP 에이전트의 승인 요청 닫기 | 본문 노드는 메인을 재구동해도 다시 실행하지 않는다 |
 | 재배달을 다 쓴 실행을 실패로 마감하기 | 본문은 메인이 끝난 뒤에도 돌 수 있다 |
 
-부팅 복구 스캔도 같은 행을 뺀다([종결된 실행 아래 남은 노드 실행 행](CLE-EXEC-RECOVERY-REDRIVE.md#종결된-실행-아래-남은-노드-실행-행)).
+부팅 복구 스캔도 같은 행을 뺀다([종결된 실행 아래 남은 노드 실행 행](CLE-EXEC-RECOVERY-LEFTOVER.md#종결된-실행-아래-남은-노드-실행-행)).
 
 본문을 돌리던 서버가 멈추면 BullMQ 가 본문 작업을 한 번 다시 배달한다. 본문은 처음부터 새 행으로 다시 돈다. 시작하기 전에 같은 Background 행 아래에 남은 `running` 행을 `failed` + `SERVER_INTERRUPTED` 로 닫는다. 닫은 행은 본문이 다시 돌면 [본문 집계 상태](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND-RUNS.md#다시-돈-본문의-집계)에서 빠진다. 본문 작업이 다시 배달되지 않으면 남은 행은 `running` 인 채로 있다.
 
@@ -142,4 +142,3 @@ Background 본문은 메인과 같은 `executionId` 로 행을 남기지만 별�
 - `codebase/backend/src/modules/execution-engine/execution-engine.service.ts`: 재개와 크래시 재구동에서 되살리기, 남은 행 닫기
 - `codebase/backend/src/modules/execution-engine/retry-turn.service.ts`: 마지막 턴 재시도에서 되살리기
 - `codebase/backend/src/shared/execution-resume/restored-call.types.ts`: 끝난 노드와 호출의 타입
-

@@ -2,19 +2,19 @@
 id: "CLE-NODE-PARALLEL"
 title: "Parallel 노드"
 type: "feature"
-version: 18
+version: 19
 status: "approved"
 requirements: ["REQ-PARALLEL-001", "REQ-PARALLEL-002", "REQ-PARALLEL-003", "REQ-PARALLEL-004", "REQ-PARALLEL-005", "REQ-PARALLEL-006", "REQ-PARALLEL-007", "REQ-PARALLEL-008", "REQ-PARALLEL-009", "REQ-PARALLEL-010", "REQ-PARALLEL-011", "REQ-PARALLEL-012", "REQ-PARALLEL-013", "REQ-PARALLEL-014", "REQ-PARALLEL-015", "REQ-PARALLEL-016", "REQ-PARALLEL-017", "REQ-PARALLEL-018", "REQ-PARALLEL-019", "REQ-PARALLEL-020", "REQ-PARALLEL-021", "REQ-PARALLEL-022", "REQ-PARALLEL-023", "REQ-PARALLEL-024", "REQ-PARALLEL-025", "REQ-PARALLEL-026", "REQ-PARALLEL-027", "REQ-PARALLEL-028", "REQ-PARALLEL-029", "REQ-PARALLEL-030", "REQ-PARALLEL-031", "REQ-PARALLEL-032", "REQ-PARALLEL-033", "REQ-PARALLEL-034", "REQ-PARALLEL-035", "REQ-PARALLEL-036", "REQ-PARALLEL-037"]
 basis_superseded: false
 parent: "CLE-NODE-LOGIC"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC"]
 area: "CLE-NODE-LOGIC"
-content_hash: "ef6fd5bf0800f9ec978bc6774d663c2bb17f5ab7f3275506bbf38ac26e96cde9"
+content_hash: "ca5f95ce1a9c05a2e294caadfbd81e2d6e506607b436bfa65cac32adc86c061c"
 read_as: "approved_fallback"
-task: "CLE-T-7JJHF2"
+task: "CLE-T-ZD6VKJ"
 source_paths: ["spec/4-nodes/1-logic/10-parallel.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "4ad1b1c14583a5b4318c005b97bda8eb4c1f2ce2731712216283b67a8a0c34d3"
-etag: "sha256-196399ae144f470cfa98cfcdfc303ac99d7509fa8b4e381fca3249fffa2b448b"
+mirror_sha256: "75b5216f79a878dba8c9d7b37bc34de4f68b9515f542cd6efc629cba8f8d7f20"
+etag: "sha256-9cd0a132c30c189f00c3d1a0c69a4ed4288302d2741249f6110190d3502c7266"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/1-logic/10-parallel.md`, `spec/4-nodes/_product-overview.md` (§4.10) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -59,7 +59,7 @@ Parallel 노드(Parallel, `parallel`)는 같은 입력을 받는 병렬 분기(b
 - REQ-PARALLEL-029 IF 실패한 병렬 분기가 없으면 THE SYSTEM SHALL 완료 출력에 `output.skipped` 를 싣지 않는다.
 - REQ-PARALLEL-030 WHEN 병렬 분기의 결과를 정하면 THE SYSTEM SHALL 이번 Parallel 실행에서 그 병렬 분기가 출력을 쓴 노드 가운데 [위상 순서](#병렬-분기의-노드-집합과-위상-순서)가 가장 늦은 노드가 낸 `output`([다음 노드가 받는 값](../CLE-NODE/CLE-NODE-OUTPUT-VALUE.md))을 `output.branches[i]` 에 담고 그런 노드가 없거나 그 값이 `undefined` 면 `null` 을 담는다.
 - REQ-PARALLEL-031 WHEN 병렬 분기 안의 노드가 출력을 쓰면 THE SYSTEM SHALL 그 출력을 병렬 분기의 캐시 사본에도 옮겨 같은 병렬 분기의 다음 노드 입력과 포트 라우팅이 그 출력을 쓰게 한다.
-- REQ-PARALLEL-032 IF 병렬 분기 안의 노드가 실행 중에 `waiting_for_input` 상태를 내면 THE SYSTEM SHALL 메시지가 `PARALLEL_INVALID_CHILD:` 로 시작하는 에러로 그 병렬 분기를 실패시키고 항목 에러 정책대로 처리한다.
+- REQ-PARALLEL-032 IF 병렬 분기에 바로 놓인 노드가 실행 중에 `waiting_for_input` 상태를 내면 THE SYSTEM SHALL 메시지가 `PARALLEL_INVALID_CHILD:` 로 시작하는 에러로 그 병렬 분기를 실패시키고 항목 에러 정책대로 처리한다.
 - REQ-PARALLEL-033 WHEN 실패한 병렬 분기를 `output.skipped` 에 더하면 THE SYSTEM SHALL `error.code` 를 ForEach · Map 과 같은 규칙으로 고른다. 백엔드가 직접 싣는 카탈로그 코드는 그대로 두고 `name` 이 `AbortError` 인 에러는 `AbortError` 로, 그 밖은 `UNKNOWN_ERROR` 로 둔다.
 - REQ-PARALLEL-034 WHEN `PARALLEL_ENGINE` 이 `off` 가 아닐 때 컨테이너(Loop · ForEach · Map) 본문이나 동기 서브 워크플로우나 Background 본문의 Parallel 노드가 실행되면 THE SYSTEM SHALL 맨 바깥 Parallel 과 같은 Parallel 실행 경로로 병렬 분기를 실행하고 완료 출력을 `done` 포트로 보낸다.
 - REQ-PARALLEL-035 WHEN 컨테이너 본문에 둔 Parallel 의 중첩 깊이를 세면 THE SYSTEM SHALL 컨테이너를 둘러싼 병렬 분기의 깊이를 이어받아 병렬 분기 안 컨테이너 본문의 Parallel 을 안쪽 Parallel 로 보고 REQ-PARALLEL-024 · 025 를 적용한다.

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTAINER"
 title: "컨테이너 실행"
 type: "design"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "634b02ab6a0986f1fe58eaad1b0d97869e99f9867be44ec5af88104755641cc1"
+content_hash: "4357ec49e387f3ad81fc5719144624373026863184f3237a61e5e06e31fbf93e"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-ZD6VKJ"
 source_paths: ["spec/4-nodes/1-logic/0-common.md", "spec/5-system/4-execution-engine.md", "spec/conventions/node-output.md"]
-mirror_sha256: "0b63548a252bda5d88addfa9471e2f6e77e4097edbf89c62423662b68d0fe585"
-etag: "sha256-0bee6dd1f0902c4049c7f140a9542a086a2a3c10b3d683ba917f6084f457a7e2"
+mirror_sha256: "b8e8207595f9cb5dab7b9474c7d79d65a69990f4e07f4ab9113bc7d8eb43bb78"
+etag: "sha256-1498e7e764dbee7926a4a7d202845fe0ad0a2498992aa803614de8cf1fd46f0d"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§3.0~§3.4), 엔진 덮어쓰기 대조: `spec/conventions/node-output.md` (Principle 9), `spec/4-nodes/1-logic/0-common.md` (§4, §9.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -72,9 +72,9 @@ flowchart TD
 ### 본문 제약
 
 - **트리거 노드 금지**: 트리거 카테고리 노드는 컨테이너 자식이 될 수 없다. 자식에 있으면 실행 전에 `CONTAINER_INVALID_CHILD: Trigger node "<node>" cannot be placed inside container "<label>".` 에러로 실패한다.
-- **`containerId` 순환 금지**: 자식의 `containerId` 를 따라 올라가다 같은 노드를 다시 만나면 실행 전에 `CONTAINER_CYCLE: Container "<label>" is part of a containerId cycle involving node "<node>".` 에러로 실패한다. 이 두 접두사도 `emit` 검사의 접두사처럼 코드가 아니다.
+- **`containerId` 순환 금지**: 자식의 `containerId` 를 따라 올라가다 같은 노드를 다시 만나면 실행 전에 `CONTAINER_CYCLE: Container "<label>" is part of a containerId cycle involving node "<node>".` 에러로 실패한다. 본문 제약의 접두사는 `emit` 검사의 접두사처럼 코드가 아니다.
 - **되돌아가는 연결선(순환) 금지**: 본문에 순환이 있으면 `Container body contains back-edges` 에러로 실패한다.
-- **입력 대기 노드 금지**: 본문에 Form·버튼·멀티턴 AI(`form`·`buttons`·`ai_conversation`) 노드를 둘 수 없다. 입력 대기 여부의 판정 기준은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) 를 따른다.
+- **입력 대기 노드 금지**: 본문에 Form·버튼·멀티턴 AI(`form`·`buttons`·`ai_conversation`) 노드를 둘 수 없다. 입력을 기다리려 하면 `CONTAINER_INVALID_CHILD: Blocking node "<node>" inside container "<label>" is not supported.` 에러로 실패한다. 판정 기준은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) 를 따른다.
 - **본문에서 부른 서브 워크플로우 안의 입력 대기 금지**: 본문이나 Parallel 의 병렬 분기에서 동기로 부른 서브 워크플로우 안의 노드도 입력을 기다릴 수 없다. 서브 워크플로우가 다시 부른 서브 워크플로우에도 이어진다.
   - 엔진은 대기에 들어가기 전에 그 노드를 실패시킨다. 대기 이벤트 · 대화 스레드 · 호출 스택 · `_retryState` 를 남기지 않는다. 늘 입력을 기다리는 노드(`blocking`)는 핸들러를 부르기 전에 막고 나머지는 핸들러가 대기를 돌려줄 때 막는다.
   - 메시지는 `CONTAINER_INVALID_CHILD: Blocking node "<node>" in a sub-workflow called inside container "<label>" is not supported.` 다. 병렬 분기면 `PARALLEL_INVALID_CHILD:` 와 `Parallel node "<label>"` 을 쓴다. 겹쳐 있으면 가장 가까운 바깥 노드를 적는다. 호출 노드의 `code` 는 `SUB_WORKFLOW_FAILED` 다.
@@ -268,7 +268,7 @@ Background 본문은 메인 흐름과 따로 끝나고 결과가 메인으로 �
 
 결정일: 2026-11-12
 
-접두사 이름만 적으면 `error.code` 값으로 읽히는데 엔진은 이 이름을 코드 필드에 싣지 않는다. 그래서 [Loop 노드](../CLE-NODE-LOGIC/CLE-NODE-LOOP.md) 의 에러 표처럼 엔진이 던지는 메시지 전체를 적고 트리거 자식 · `containerId` 순환 메시지도 본문 제약에 적었다. 카탈로그는 이 접두사들에 행을 두지 않고 `INVALID_NODE_CONFIG: ` 처럼 메시지 접두로 적는다. 옛 문장은 `CONTAINER_*` 접두사를 안정된 코드로 올릴지를 후속 검토에 넘겼다. 그 검토는 실패한 회차의 `error.code` 값만 정하고 끝났고 접두사는 코드로 올리지 않았다([Logic 노드 공통 「실패한 회차와 병렬 분기의 `error.code`」](../CLE-NODE-LOGIC/CLE-NODE-LOGIC-COMMON.md#실패한-회차와-병렬-분기의-errorcode)). 그래서 그 문장을 지웠다.
+접두사 이름만 적으면 `error.code` 값으로 읽히는데 엔진은 이 이름을 코드 필드에 싣지 않는다. 그래서 엔진이 던지는 메시지 전체를 적고 트리거 자식 · `containerId` 순환 메시지도 본문 제약에 적었다. 카탈로그는 이 접두사들에 행을 두지 않고 `INVALID_NODE_CONFIG: ` 처럼 메시지 접두로 적는다. `CONTAINER_*` 접두사를 안정된 코드로 올리는 안은 택하지 않았다([Logic 노드 공통 「실패한 회차와 병렬 분기의 `error.code`」](../CLE-NODE-LOGIC/CLE-NODE-LOGIC-COMMON.md#실패한-회차와-병렬-분기의-errorcode)).
 
 ### 노드 실행 행은 본문이 끝난 뒤 한 번 마감한다
 

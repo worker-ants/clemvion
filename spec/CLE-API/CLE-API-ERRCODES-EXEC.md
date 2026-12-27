@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-EXEC"
 title: "에러 코드 카탈로그 — 워크플로우 실행"
 type: "convention"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "c6f69d8f393ec67a3ccffbaa9b7dd5792be94aa50e86c0c7d0e7309c568840f4"
+content_hash: "3b96e7eee6002ee3c8deb4419175938ccad1b8f3d11181bd08ab2bdb46efdcf4"
 read_as: "approved_fallback"
-task: "CLE-T-KMNQWT"
+task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "e9f87ed84bd012a89558486774e378946b90cdca22c2cf97e72ebae726046a58"
-etag: "sha256-45cbb5228e378c4fa6de732f243979d1926bbdca087ace30150a5aa119dcafb3"
+mirror_sha256: "87c99bdffda64d2051a604980f9599245ac6c1dc97cf69db2ce458c8f10f435d"
+etag: "sha256-a005f6556f53133beb6a4451df996ea58970bfccb3ab52c2c764595f81614098"
 ---
 ## 개요
 
@@ -31,22 +31,22 @@ etag: "sha256-45cbb5228e378c4fa6de732f243979d1926bbdca087ace30150a5aa119dcafb3"
 | `EXECUTION_TIMEOUT` | 없음 | Code 노드 스크립트 실행 타임아웃(엔진 수준. 실행 `failed`, EIA `execution.failed.error.code`). 노드 출력 층의 `CODE_TIMEOUT`, 누적 실행 시간 초과와의 구분은 §4.1 | [Code 노드](../CLE-NODE-DATA/CLE-NODE-CODE.md) |
 | `EXECUTION_TIME_LIMIT_EXCEEDED` | `ErrorCode` | 실행 하나의 **누적 active-running 시간** 초과(wall-clock 아님, 입력 대기 시간 제외). 실행 `failed` | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) |
 | `WORKER_HEARTBEAT_TIMEOUT` | `EngineErrorCode` | 활성 세그먼트 job 이 BullMQ stalled 재배달(`maxStalledCount=1`) 시도를 다 씀(워커 최종 실패). 실행 `failed`. 부팅 시 `recoverStuckExecutions` 재구동은 이 코드를 쓰지 않는다(재구동 불가는 `RESUME_CHECKPOINT_MISSING`). 이름의 경위는 §3 | [장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md) |
-| `MAX_ITERATIONS_EXCEEDED` | 메시지 접두 | 코드가 아니다. Loop 노드가 최대 반복 횟수(`maxIterations`, 기본 1000)를 넘으면 메시지 앞에 붙는 접두다. 메시지는 `MAX_ITERATIONS_EXCEEDED: Loop count <count> exceeds maximum <maxIterations>` 나 `MAX_ITERATIONS_EXCEEDED: Loop iteration <i> exceeds maximum <maxIterations>` 다. 행을 남긴 이유는 Rationale 에 있다 | [Loop 노드 「에러」](../CLE-NODE-LOGIC/CLE-NODE-LOOP.md#에러) |
+| `MAX_ITERATIONS_EXCEEDED` | 메시지 접두 | Loop 노드가 최대 반복 횟수(`maxIterations`, 기본 1000)를 넘으면 메시지 앞에 붙는 접두다. 메시지는 `MAX_ITERATIONS_EXCEEDED: Loop count <count> exceeds maximum <maxIterations>` 나 `MAX_ITERATIONS_EXCEEDED: Loop iteration <i> exceeds maximum <maxIterations>` 다. 행을 남긴 이유는 Rationale 에 있다 | [Loop 노드 「에러」](../CLE-NODE-LOGIC/CLE-NODE-LOOP.md#에러) |
 | `ERROR_PORT_FALLBACK` | 클래스 `readonly code` | 에러 포트로 보내려 했으나 연결된 연결선이 없어 Stop Workflow 로 폴백 | [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md) |
-| `SERVER_INTERRUPTED` | `EngineErrorCode` | 안전 종료 유예 시간(`SIGTERM_GRACE_MS`)이 지나도 `running` 인 이 인스턴스의 노드 실행과 실행을 닫는다. [다시 돈 Background 본문](../CLE-EXEC/CLE-EXEC-RECOVERY-RESTORE.md#background-본문의-행)이 닫은 행에도 쓴다 | [안전 종료와 영속 재개 큐 「안전 종료」](../CLE-EXEC/CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료) |
+| `SERVER_INTERRUPTED` | `EngineErrorCode` | 안전 종료 유예 시간(`SIGTERM_GRACE_MS`)이 지나도 `running` 인 이 인스턴스의 노드 실행과 실행을 닫는다. [다시 돈 Background 본문](../CLE-EXEC/CLE-EXEC-RECOVERY-RESTORE.md#background-본문의-행)이 닫은 행과 [멈춘 재시도 턴의 실행](../CLE-EXEC/CLE-EXEC-RECOVERY-LEFTOVER.md#멈춘-재시도-턴의-실행)에도 쓴다 | [안전 종료와 영속 재개 큐 「안전 종료」](../CLE-EXEC/CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료) |
 | `CALLED_EXECUTION_INPUT_WAIT` | `EngineErrorCode` | 부른 쪽이 결과를 기다리는 자식 실행에서 노드가 입력 대기를 냄. 실행은 `failed`, 그 노드 실행은 `skipped` 이고 둘 다 이 코드를 남긴다 | [입력 대기를 허용하지 않는다](../CLE-EXEC/CLE-EXEC-AWAIT.md#입력-대기를-허용하지-않는다) |
 | `CALLER_LOST` | `EngineErrorCode` | 결과를 기다리던 서버가 없어진 `running` 자식 실행 | [버려진 자식 실행](../CLE-EXEC/CLE-EXEC-AWAIT.md#버려진-자식-실행) |
 
 **`INVALID_NODE_CONFIG` 는 행이 없다.** 엔진은 노드를 실행하기 전에 노드 설정을 검사한다(`handler.validate`). 검사에 실패하면 메시지가 `INVALID_NODE_CONFIG: ` 로 시작하는 에러를 던진다. 구조화된 `error.code` 는 없고 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md) 을 따른다. 코드가 아니라 메시지 접두라서 행을 두지 않는다(규칙 4).
 
-**컨테이너 구조 검사의 접두도 행이 없다.** 엔진은 Loop · ForEach · Map 본문을 실행하기 전에 구조를 검사한다. 어기면 메시지가 `CONTAINER_CYCLE: ` · `CONTAINER_INVALID_CHILD: ` · `CONTAINER_MISSING_EMIT: ` · `CONTAINER_MULTIPLE_EMIT: ` 로 시작하는 에러를 던진다. 메시지 전체는 [컨테이너 실행 「공통 실행 모델」](../CLE-EXEC/CLE-EXEC-CONTAINER.md#공통-실행-모델) 에 있다. 컨테이너 본문에서 부른 서브 워크플로우 안의 [입력 대기를 막을 때](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약)도 `CONTAINER_INVALID_CHILD: ` 를 붙인다. AI 어시스턴트 도구가 트리거 노드를 컨테이너 안에 넣으려 할 때 돌려주는 `error: 'CONTAINER_INVALID_CHILD'` 는 이 접두와 다른 도구 결과 값이다([워크플로우 어시스턴트 도구](../CLE-WF/CLE-WF-ASSIST-TOOLS.md)).
+**컨테이너 구조 검사의 접두도 행이 없다.** 엔진은 Loop · ForEach · Map 본문의 구조를 먼저 검사한다. 어기면 메시지가 `CONTAINER_CYCLE: ` · `CONTAINER_INVALID_CHILD: ` · `CONTAINER_MISSING_EMIT: ` · `CONTAINER_MULTIPLE_EMIT: ` 로 시작하는 에러를 던진다. 메시지는 [컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md#공통-실행-모델) 에 있다. 컨테이너 본문의 [입력 대기를 막을 때](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약)도 `CONTAINER_INVALID_CHILD: ` 를, 병렬 분기에서는 `PARALLEL_INVALID_CHILD: ` 를 붙인다. AI 어시스턴트 도구가 트리거 노드를 컨테이너 안에 넣으려 할 때 돌려주는 `error: 'CONTAINER_INVALID_CHILD'` 는 이 접두와 다른 도구 결과 값이다([워크플로우 어시스턴트 도구](../CLE-WF/CLE-WF-ASSIST-TOOLS.md)).
 
 **취소로 끝나는 시스템 코드**(위 `failed` 표와 구분한다). 실행이 `cancelled` 로 끝나고 `error.code` 로 원인을 가른다. §6.7 의 `RESUME_*` 와 같은 취소 귀결 부류다. 앵커는 모두 `EngineErrorCode` const 다.
 
 | 코드 | `cancelledBy` | 설명 | 정의 문서 |
 |------|------|------|-----------|
 | `EXECUTION_QUEUE_WAIT_TIMEOUT` | `timeout` | 동시 실행 제한 때문에 intake 큐에서 기다리던 실행이 5분(환경 변수 `EXECUTION_QUEUE_WAIT_TIMEOUT_MS`, 기본 `300000`ms)을 넘김. 노드가 한 번도 시작되지 않은 시스템 취소라 `failed` 가 아니라 `cancelled` 다. | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md), [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md) |
-| `WEBCHAT_IDLE_TIMEOUT` | `timeout` | 인증 설정이 없는 웹채팅 위젯(`auth_config_id IS NULL`, 실행 단위 토큰)의 입력 대기 실행이 발급된 모든 인터랙션 토큰의 영구 만료와 유예 시간을 넘김. 사용자가 떠나 이어갈 수 없는 세션을 회수하는 backstop 이다 | [처리 흐름과 한도 「웹채팅 위젯의 방치된 입력 대기 회수」](../CLE-IX/CLE-EIA-FLOW.md#웹채팅-위젯의-방치된-입력-대기-회수), 같은 문서의 「웹채팅 위젯 회수 신호는 토큰 만료다」 Rationale |
+| `WEBCHAT_IDLE_TIMEOUT` | `timeout` | 인증 설정이 없는 웹채팅 위젯(`auth_config_id IS NULL`, 실행 단위 토큰)의 입력 대기 실행이 발급된 모든 인터랙션 토큰의 영구 만료와 유예 시간을 넘김. 사용자가 떠나 이어갈 수 없는 세션을 회수하는 backstop 이다 | [처리 흐름과 한도 「웹채팅 위젯의 방치된 입력 대기 회수」](../CLE-IX/CLE-EIA-FLOW.md#웹채팅-위젯의-방치된-입력-대기-회수) |
 | `CALLER_WAIT_TIMEOUT` | `timeout` | 결과를 기다리던 쪽의 시한이 지나 끊은 자식 실행 | [기다림과 중단](../CLE-EXEC/CLE-EXEC-AWAIT.md#기다림과-중단) |
 | `CALLER_ENDED` | `system` | 부른 실행이 사용자 취소가 아닌 이유로 끝나 끊은 자식 실행 | 같음 |
 | `CALLER_LOST` | `system` | 시작하기 전에 부른 서버가 없어진 자식 실행(위 `failed` 표에도 있다) | [버려진 자식 실행](../CLE-EXEC/CLE-EXEC-AWAIT.md#버려진-자식-실행) |
@@ -71,7 +71,7 @@ etag: "sha256-45cbb5228e378c4fa6de732f243979d1926bbdca087ace30150a5aa119dcafb3"
 
 - **HTTP 타임아웃 전용 코드는 없다.** HTTP Request 노드의 타임아웃은 다른 전송 에러와 함께 `HTTP_TRANSPORT_FAILED` 로 나간다. `ErrorCode` enum 에 있던 `HTTP_TIMEOUT` 은 2026-11-26 에 지웠다(아래 Rationale).
 - **`HTTP_4XX` 에는 따라가지 않은 3xx 도 든다.** HTTP Request 핸들러는 상태가 500 이상이면 `HTTP_5XX`, 그 밖의 2xx 아닌 응답은 `HTTP_4XX` 를 낸다. 3xx 와 4xx 는 `output.error.details.statusCode` 로 가른다. 이름이 이 범위를 다 담지 못해 [예외 등록 코드](CLE-API-ERRCODES-EXCEPT.md#3-예외-등록-코드) 에 올렸다(아래 Rationale).
-- **`HTTP_BLOCKED` 는 리다이렉트 한도 초과에도 나간다.** `integration` 인증의 HTTP Request 노드는 리다이렉트를 직접 따라간다. 5홉을 따라간 뒤에도 `Location` 이 있는 3xx 가 오면 사설망 차단 판정 없이 `HTTP_BLOCKED` 를 낸다. `output.error.message` 도 사설망 차단과 같은 `Request blocked by SSRF policy.` 다. 차단 코드를 판정에만 쓴다는 [통합 노드 공통](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md) 규칙 9 의 예외이고, 새 조건에 기존 코드를 쓰므로 카탈로그 규칙 6 의 예외다. 2026-11-14 에 사람이 전용 코드를 만들지 않고 이 예외를 받아들였다(아래 Rationale).
+- **`HTTP_BLOCKED` 는 리다이렉트 한도 초과에도 나간다.** `integration` 인증의 HTTP Request 노드는 리다이렉트를 직접 따라간다. 5홉을 따라간 뒤에도 `Location` 이 있는 3xx 가 오면 사설망 차단 판정 없이 `HTTP_BLOCKED` 를 낸다. `output.error.message` 도 사설망 차단과 같은 `Request blocked by SSRF policy.` 다. 차단 코드를 판정에만 쓴다는 [통합 노드 공통](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md) 규칙 9 의 예외이고, 새 조건에 기존 코드를 쓰므로 카탈로그 규칙 6 의 예외다. 전용 코드를 두지 않은 근거는 아래 Rationale 에 있다.
 - **HTTP Request 노드의 활동 로그 `error.code` 는 상태 코드별 `HTTP_{status}` 다.** `integration` 인증일 때 노드는 호출마다 통합 활동 로그를 남긴다. 응답이 2xx 가 아니면(3xx · 4xx · 5xx) `HTTP_404` · `HTTP_502` 처럼 상태 번호를 붙인 값을 싣고 통합의 `last_error.code` 에도 같은 값이 남는다. 노드 출력의 `output.error.code` 는 위 표의 `HTTP_4XX` · `HTTP_5XX` 다. 이름이 규칙 1 을 따르지 않아 [예외 등록 코드](CLE-API-ERRCODES-EXCEPT.md#3-예외-등록-코드) 에 올렸다. 정의는 [HTTP Request 노드 — 실행 로직 「활동 로그」](../CLE-NODE-INT/CLE-NODE-HTTP-EXEC.md#활동-로그) 다.
 - **LLM 타임아웃 전용 코드도 없다.** 어느 LLM 호출 경로도 타임아웃에 따로 코드를 내지 않는다(2026-10-10 결정). LLM 타임아웃은 `LLM_CALL_FAILED` 나 스트림 에러 코드로 온다. 호출 경로별 결과는 [AI 노드 공통 「LLM 호출 경로별 타임아웃」](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md#llm-호출-경로별-타임아웃) 이 모아 적는다. `ErrorCode` enum 에 있던 `LLM_TIMEOUT` 은 2026-11-26 에 지웠다(아래 Rationale).
 - 옛 코드 `NODE_EXECUTION_FAILED`·`INTEGRATION_ERROR`·`LLM_ERROR` 는 노드 출력에 더 이상 쓰지 않는다. 노드 실패가 Stop Workflow 로 격상된 엔진 수준에서만 `NodeExecution.error.message` 맥락으로 남는다.
@@ -202,4 +202,3 @@ NERV Task `CLE-T-EGV30Q` 다. 발행과 함께 등재했다(규칙 9). 정의는
 결정일: 2026-12-26
 
 NERV Task `CLE-T-H04HYM` 이다. 사용자가 부모를 취소해 끊긴 자식에는 코드를 두지 않는다([근거](../CLE-EXEC/CLE-EXEC-AWAIT.md#끊긴-자식은-실패가-아니라-취소로-끝낸다)). `SUB_WORKFLOW_*` 는 노드의 에러 포트 코드라 실행 행에 다시 쓰지 않는다.
-

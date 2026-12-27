@@ -2,19 +2,19 @@
 id: "CLE-NODE-PARALLEL-CONFIG"
 title: "Parallel 노드 — 설정과 에러"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PARALLEL"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC", "CLE-NODE-PARALLEL"]
 area: "CLE-NODE-LOGIC"
-content_hash: "c1940d3b2dd6d5fa3c11ec4e02ebbde4539a2968c94397298d2c0ccd904a4c1f"
+content_hash: "f01f70f3fa2d183d57681bd023b1283921be72efad3ad1c31e370b6796430ec2"
 read_as: "approved_fallback"
-task: "CLE-T-7JJHF2"
+task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "f79847c51dbfde86b4a87a89e068875746a4f519bf4f29261bc97d5ce56ace19"
-etag: "sha256-e9765a2460eddb0c88de16da2c5f2f460d4f93c6dbfeb1ec50a0dc9c63074905"
+mirror_sha256: "fcc9ed44901c4083fcb6ee3adf4a253621ec481d090b8b06a909946d9949441c"
+etag: "sha256-048802c281e3a01e0f916dccbd9f8175e8581a8731e37910a0d08868dd00c5e3"
 ---
 ## 개요
 
@@ -85,7 +85,8 @@ Parallel 은 런타임 에러 포트가 없다(에러 처리 정책으로 생기
 | 병렬 분기 에러(`errorPolicy=cancel-others-on-fail`) | 자기 그룹 `AbortController.abort()` → 다른 병렬 분기 외부 I/O 중단 + 원인 에러를 던짐 → Parallel 실패. 규칙: [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) | 런타임(`ParallelExecutor`) |
 | 사용자가 실행을 취소함 | 항목 에러 정책과 상관없이 `ExecutionCancelledError` 를 다시 던짐. `output.skipped` 에 넣지 않음 | 런타임(`ParallelExecutor`) |
 | 병렬 분기 안에 블로킹 노드(form / buttons / ai_conversation) | `PARALLEL_INVALID_CHILD: …` | 엔진 그래프 검증(`planParallelBody`, 병렬 분기 실행 전) |
-| 병렬 분기 안 노드가 실행 중에 `waiting_for_input` 을 냄 | `PARALLEL_INVALID_CHILD: …` 로 그 병렬 분기 실패. 처리는 항목 에러 정책을 따름([입력 대기](CLE-NODE-PARALLEL-EXEC.md#병렬-분기-안-입력-대기는-실행-중에도-병렬-분기-실패로-다룬다)) | 엔진 런타임(병렬 분기 루프) |
+| 병렬 분기에 바로 놓인 노드가 실행 중에 `waiting_for_input` 을 냄 | `PARALLEL_INVALID_CHILD: …` 로 그 병렬 분기 실패. 처리는 항목 에러 정책을 따름([입력 대기](CLE-NODE-PARALLEL-EXEC.md#병렬-분기-안-입력-대기는-실행-중에도-병렬-분기-실패로-다룬다)) | 엔진 런타임(병렬 분기 루프) |
+| 병렬 분기에서 동기로 부른 서브 워크플로우 안의 노드가 입력을 기다리려 함 | 메시지는 같은 접두로 시작한다. 그 노드의 에러 처리 정책을 먼저 적용한다([본문 제약](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약)) | 엔진 런타임(대기 진입 전) |
 | 병렬 분기 안에 되돌아가는 연결선 | `PARALLEL_BACK_EDGE: …` | 엔진 그래프 검증(`planParallelBody`) |
 | 중첩 Parallel 깊이 > 2 (깊이 2 의 병렬 분기나 그 안 컨테이너 본문에 또 Parallel) | `PARALLEL_NESTED_DEPTH_EXCEEDED: …` | 엔진 그래프 검증. 바깥 Parallel 의 `planParallelBody` 가 병렬 분기 실행 전에, 컨테이너가 첫 반복 전에(`runContainerInner`) 검사한다([놓인 위치별 실행과 중첩 깊이](CLE-NODE-PARALLEL-NEST.md#놓인-위치별-실행과-중첩-깊이)) |
 | 중첩 Parallel 동시 실행 수 곱이 32 초과 | 조용히 줄임 + 안쪽 Parallel 의 `meta.clampedConcurrency` 기록 + debug 로그 | 런타임(`ParallelExecutor`) |

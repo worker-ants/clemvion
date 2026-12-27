@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA"
 title: "실행 데이터와 흐름"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "9a903fca118019c878fc1e5c0d287f9afb66683f44718e659f3db8a5f1320238"
+content_hash: "2a04e26d894b483ab8756e664cf9a068e7a379291fdfce6bf192257bec53cbf8"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-ZD6VKJ"
 source_paths: ["spec/1-data-model.md", "spec/5-system/4-execution-engine.md", "spec/data-flow/3-execution.md"]
-mirror_sha256: "b9bb867afae48c8a24d9a866a2f802baf08a06bdbd6c0d39cab329b5b6fd5438"
-etag: "sha256-e47b50818627ebf1c9a8878a30c4d4f8734f576a9580109836754c64c335f385"
+mirror_sha256: "d273ebdb2d208cff4b81e5e991d4d78f819ea575935158ed8f97a1b05eabebfb"
+etag: "sha256-1d386eab0d3021aef7d9ca53bc25c1a0c002e1f228fc379703ab760aa5901de2"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/3-execution.md`, `spec/1-data-model.md` (§2.13 Execution, §2.13.1 ExecutionNodeLog, §2.13.3 WorkflowTestDataset, §2.14 NodeExecution, Rationale "삭제 연쇄의 FK 인덱스 다섯", "Execution.execution_path → ExecutionNodeLog"), `spec/5-system/4-execution-engine.md` (§7.4 `execution_node_log` 모델) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -79,7 +79,7 @@ erDiagram
 | `failed` | 노드 에러 복사 | 어떤 노드든 재시도를 소진하고 실패. 최초 `failed` 노드 실행의 에러 + nodeId 복사 | [실행 데이터와 흐름 — 데이터 모델](CLE-EXEC-DATA-MODEL.md#실행-에러와-노드-실행-에러) |
 | `failed` | `EXECUTION_TIME_LIMIT_EXCEEDED` | 노드 사이 `assertActiveTimeWithinLimit` 검사에서 세그먼트 누적 시간 한도 초과 | [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) |
 | `failed` | `WORKER_HEARTBEAT_TIMEOUT` | stalled 재배달(`maxStalledCount=1`) 소진 때 `finalizeStalledExhausted` 가 표시. 부팅 복구 스캔 재구동은 이 코드를 쓰지 않는다. | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
-| `failed` | `SERVER_INTERRUPTED` | SIGTERM 안전 종료 유예 시간 초과 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
+| `failed` | `SERVER_INTERRUPTED` | SIGTERM 안전 종료 유예 시간 초과. 마지막 턴 재시도가 도는 중에 멈춘 실행을 부팅 복구 스캔이 닫을 때도 쓴다 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md), [멈춘 재시도 턴의 실행](CLE-EXEC-RECOVERY-LEFTOVER.md#멈춘-재시도-턴의-실행) |
 | `failed` | `CALLED_EXECUTION_INPUT_WAIT` | 부른 쪽이 결과를 기다리는 자식 실행에서 노드가 입력 대기를 냄. 그 노드 실행은 `skipped` | [결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md) |
 | `failed` / `cancelled` | `CALLER_LOST` | 결과를 기다리던 서버가 없어진 자식 실행. `running` 이었으면 `failed`, `pending` 이었으면 `cancelled` | [버려진 자식 실행](CLE-EXEC-AWAIT.md#버려진-자식-실행) |
 | `cancelled` | `CALLER_WAIT_TIMEOUT` / `CALLER_ENDED` | 결과를 기다리던 쪽의 시한이 지났거나 부른 실행이 사용자 취소가 아닌 이유로 끝나 끊은 자식 실행 | [기다림과 중단](CLE-EXEC-AWAIT.md#기다림과-중단) |
@@ -156,4 +156,3 @@ erDiagram
 **`llm_usage_log` 두 인덱스만 부분 인덱스인 이유**: 두 컬럼은 NULL 을 허용한다(노드 밖·실행 밖 LLM 호출). FK 트리거의 쿼리는 등치라 `IS NOT NULL` 을 함의해 부분 인덱스를 쓸 수 있다. `(workflow_id, created_at DESC) WHERE workflow_id IS NOT NULL` 과 같은 이유다. 나머지 셋의 컬럼은 NOT NULL 이다.
 
 **Trigger `(workflow_id)` 인덱스 검토와의 관계**: 그 검토는 부모를 `workflow`·`workspace` 둘로 한정했고 `integration_usage_log` 는 쓰기 비용과 맞바꾸는 판단이라 따로 재기로 했다. 이 절이 그 검토다. 그 대상이던 `integration_usage_log.workflow_id` 는 삭제 한 번에 0.55 ms(200k)였고 비용은 한정 밖의 FK(`node_execution` 을 가리키는 것)에 있었다. 나머지 32개 FK 는 트래커에 전수로 남겼다. 같은 날 그래프 RAG 삭제 연쇄의 FK 인덱스 넷이 닫혀 28개가 남았다. 그 28개와 셈법이 놓친 셋은 이후 모두 처분됐다(인덱스 열, 비대상 스물하나). 처분 내역은 [데이터 모델 개요](../CLE-PLAT/CLE-PLAT-DATA.md) 에 있다.
-

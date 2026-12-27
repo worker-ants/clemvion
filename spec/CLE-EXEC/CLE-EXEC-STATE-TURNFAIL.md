@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-TURNFAIL"
 title: "실행 상태 머신과 대기·재개 — 재개 턴 에러 마감"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "7fb29374a4ffdaf6508bc0b91a13fc577453a16449c2b68d6cecdd276a403468"
+content_hash: "c2e74bd1648b71a84aa3d62ccd40129579fe9b46d03c34dc41aab4164cefdf85"
 read_as: "approved_fallback"
-task: "CLE-T-7ZZ7KD"
+task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "49a31520465be8c008f6adfdd5ed226535244844e5acd8791410a0e68441a0a3"
-etag: "sha256-0c0a75dac6475f6fdce0eb138ef6e5740bc0d460bf25b0274540d6638331c8aa"
+mirror_sha256: "c76894fabff4ce7e88c93479cbe49053387247e599186b0bfde2ebe88c06ae4f"
+etag: "sha256-79cdd75ab34449a84083c392d1d820ac7a811644df51533f140e09faddf77130"
 ---
 ## 개요
 
@@ -63,7 +63,7 @@ sequenceDiagram
 2. 실패 마감 트랜잭션을 연다. 실행 행을 `SELECT … FOR UPDATE` 로 잠그고 비종결인지 확인한 뒤 노드 실행을 `failed` 로 저장한다. 저장에는 에러 출력, 에러 메시지, 끝난 시각이 들어간다. 그 턴의 LLM 호출 기록(`meta.turnDebug`)은 에러 출력 안에 있어 함께 저장된다.
 3. 핸들러가 턴 에러에 턴 끝 기록을 실었으면 같은 트랜잭션에서 저장한다. 지금 턴 끝 기록을 싣는 노드는 SOP 에이전트 노드뿐이고 그 기록은 추적 이벤트(`sop_trace_event` 행)다. 그 턴의 `error` 이벤트와 `node_end` 가 여기에 들어간다. 이벤트 필드와 저장 테이블은 [SOP 추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-시점)가 정한다.
 4. 커밋한 뒤 이벤트를 보낸다. 무엇을 어떤 순서로 보내는지는 아래 「보내는 이벤트」에 있다.
-5. 실행을 `failed` 로 마감한다. 종결 마감 경로의 조건부 UPDATE(`status IN (비종결)`)를 거치고 `execution.failed` 를 보낸다([원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 7). 그 사이 다른 종결이 먼저 커밋돼 0행이면 덮어쓰지 않고 건너뛴다([DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 13 · 15).
+5. 노드가 맨 바깥 그래프에 있거나 호출 노드까지 `error` 연결선이 하나도 없으면 실행을 `failed` 로 마감한다. 동기로 부른 서브 워크플로우 안의 노드이고 어느 호출 노드에 `error` 연결선이 있으면 실행을 마감하지 않고 그 연결선으로 이어 간다. 종결 마감 경로의 조건부 UPDATE(`status IN (비종결)`)를 거치고 `execution.failed` 를 보낸다([원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 7). 그 사이 다른 종결이 먼저 커밋돼 0행이면 덮어쓰지 않고 건너뛴다([DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 13 · 15).
 
 ## 보내는 이벤트
 
@@ -74,7 +74,7 @@ sequenceDiagram
 | 1 | `execution.ai_message` | 턴 에러에 응답이 있을 때 | 정상 턴 끝과 같은 모양이다. `message` 는 그 응답이고 `messages` 는 응답을 마지막 항목으로 담은 대화 스냅샷이다. `llmCalls` 는 그 턴의 LLM 호출 기록이다 |
 | 2 | `execution.sop_trace` | 추적 이벤트를 저장했을 때 | 이 트랜잭션에서 커밋한 추적 이벤트 묶음 |
 | 3 | `execution.node.failed` | 늘 | `error` 는 메시지 문자열이고 `output` 은 에러 출력 래퍼다 |
-| 4 | `execution.failed` | 실행 마감이 적용됐을 때 | 실행의 에러 |
+| 4 | `execution.failed` | 5번의 실행 마감이 적용됐을 때 | 실행의 에러 |
 
 - 응답이 있는 턴 에러는 핸들러가 턴 에러에 고객에게 보일 응답을 실어 넘긴 경우다. 지금은 SOP 에이전트 노드만 싣는다. 응답은 턴 처리가 만든 고정 안내이고 에러 출력의 `output.result.message` 와 같다. 값은 [SOP 에이전트 노드 — 실시간 이벤트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)를 따른다.
 - AI 에이전트와 정보 추출기는 응답을 싣지 않는다. 그 마감은 `execution.ai_message` 없이 `execution.node.failed` 부터 보낸다.
