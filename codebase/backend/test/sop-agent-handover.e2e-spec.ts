@@ -987,6 +987,10 @@ describe('SOP 에이전트 대화 넘기기 (e2e)', () => {
           [executionId, JSON.stringify(running.thread)],
         );
 
+        // 재시도하기 전에 `failed` 를 한 번 읽는다. 재시도한 뒤의 조회가 이 값을 다시 돌려주면 안 된다.
+        const before = await api.get(`/api/executions/${executionId}`);
+        expect(before.body.data.status).toBe('failed');
+
         const { value: ack, events } = await withEvents(
           executionId,
           async (socket) => {
@@ -1005,7 +1009,6 @@ describe('SOP 에이전트 대화 넘기기 (e2e)', () => {
         );
         expect(ack).toMatchObject({ success: true });
         const row = await answeredRow(executionId, agent, 1);
-        // 위에서 `failed` 일 때 채널을 구독해 스냅샷을 한 번 읽었다. 재시도한 뒤의 조회에는 바뀐 상태가 나와야 한다.
         const detail = await api.get(`/api/executions/${executionId}`);
         expect(detail.status).toBe(200);
         expect(detail.body.data.status).toBe('waiting_for_input');

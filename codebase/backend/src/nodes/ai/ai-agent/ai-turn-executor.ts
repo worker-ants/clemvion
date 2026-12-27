@@ -3766,8 +3766,8 @@ export class AiTurnExecutor {
       // spec §7.9 — 실패한 turn 의 사용자 메시지. retry 재진입(`applyRetryLastTurn`)
       // 이 이 메시지를 `ai_message` action 으로 replay 해 마지막 LLM 호출을
       // 재실행한다. messages snapshot 에는 포함되지 않는다 (pre-turn history).
-      // 그대로 다시 보내므로 자르지 않는다(CLE-NODE-OUTPUT-FLOW 4.2.1 규칙 1). 채팅 입력은 받을 때 10,000자로,
-      // 폼 제출은 LLM 에 넣을 때 `FORM_SUBMITTED_MAX_BYTES` 로 제한한다.
+      // 그대로 다시 보내므로 자르지 않는다(CLE-NODE-OUTPUT-FLOW 4.2.1 규칙 1). 폼 제출의 `FORM_SUBMITTED_MAX_BYTES` 는
+      // LLM 에 넣을 때만 적용하고 여기 저장하는 값에는 적용하지 않는다.
       ...(typeof failedUserMessage === 'string'
         ? {
             lastUserMessage: failedUserMessage,
