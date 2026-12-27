@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { isSopRangeTooLong } from "@/components/statistics/sop-range";
 import { useT } from "@/lib/i18n";
 import {
   SOP_INBOX_EMBED_MAX,
@@ -22,13 +23,16 @@ function useInvalidateInbox(bookId: string) {
 /** 비슷한 글을 묶는 데 쓸 임베딩의 상태. `partial` 은 아직 계산하지 않은 항목이 남은 상태다. */
 export type InboxSimilarityState = "ready" | "computing" | "partial" | "failed" | "unavailable";
 
+/** 직접 고른 기간이 상한보다 길면 서버가 거절하므로 조회하지 않는다. */
 export function useSopInbox(bookId: string, params: SopInboxListParams, canEdit: boolean) {
+  const rangeTooLong = params.period === "custom" && isSopRangeTooLong(params);
   const query = useQuery({
     queryKey: sopInboxQueryKey(bookId, params),
     queryFn: () => sopInboxApi.list(bookId, params),
+    enabled: !rangeTooLong,
   });
   const similarity = useInboxEmbedding(bookId, query.data, canEdit);
-  return { query, similarity };
+  return { query, rangeTooLong, similarity };
 }
 
 interface EmbedRequest {

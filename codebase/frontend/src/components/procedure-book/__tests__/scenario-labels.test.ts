@@ -69,8 +69,28 @@ describe("failureText", () => {
       { label: "맞는 개념", values: { expected: "없음", actual: "있음" } },
     ],
     [
-      { path: "decision.option", expected: "a", actual: "b" },
-      { label: "decision.option", values: { expected: "a", actual: "b" } },
+      { path: "decision.option", expected: "cancel", actual: ["return", "exchange"] },
+      { label: "선택지에서 고를 절차", values: { expected: "cancel", actual: "return, exchange" } },
+    ],
+    [
+      { path: "decision.option", expected: "cancel", actual: [] },
+      { label: "선택지에서 고를 절차", values: { expected: "cancel", actual: "없음" } },
+    ],
+    [
+      { path: "decision.case", expected: "order-cancel", actual: ["order-return", "NONE"] },
+      { label: "응답할 요청 건", values: { expected: "order-cancel", actual: "order-return, (맞는 개념 없음)" } },
+    ],
+    [
+      { path: "decision.case", expected: null, actual: [] },
+      { label: "응답할 요청 건", values: { expected: "(첫 요청 건)", actual: "없음" } },
+    ],
+    [
+      { path: "decision.pendingAction", expected: "확인 카드", actual: "asking" },
+      { label: "응답할 확인 카드", values: { expected: "확인 카드", actual: "되묻는 중" } },
+    ],
+    [
+      { path: "newItem.part", expected: "a", actual: "b" },
+      { label: "newItem.part", values: { expected: "a", actual: "b" } },
     ],
   ])("%j 를 화면 말로 바꾼다", (failure, text) => {
     expect(failureText(t, failure)).toEqual(text);
@@ -83,5 +103,15 @@ describe("failureText", () => {
       values: null,
     });
     expect(failureText(t, { path: "cases[1]", expected: "order-cancel", actual: [] }).values).toBeNull();
+  });
+
+  it("영어 화면에는 서버가 한국어로 준 확인 카드 기대를 그대로 보이지 않는다", () => {
+    const en: TFunction = (key, params) => translate("en", key, params);
+    const { label, values } = failureText(en, {
+      path: "decision.pendingAction",
+      expected: "확인 카드",
+      actual: "asking",
+    });
+    expect([label, values!.expected, values!.actual].join(" ")).not.toMatch(/[가-힣]|decision/);
   });
 });

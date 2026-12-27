@@ -1,13 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import axios from "axios";
 import { toast } from "sonner";
-import { extractApiDetails, type ApiErrorBody } from "@/lib/api/errors";
 import { SOP_SCENARIO_ERROR_CODES, type SopScenario, type SopScenarioDefinition } from "@/lib/api/sop-scenarios";
-import { useT } from "@/lib/i18n";
-import { isRecord } from "./definition-model";
-import { readProcedureBookError } from "./procedure-book-errors";
+import { useT, type TranslationKey } from "@/lib/i18n";
+import { readProcedureBookError, SCENARIO_SAVE_ERRORS, scenarioErrorKey } from "./procedure-book-errors";
 import {
   cleanDefinition,
   fillExpectation,
@@ -37,21 +34,21 @@ function startEdit(scenario: SopScenario | null): EditState {
   return { name, definition, revision: scenario?.revision ?? 0, base: editKey(name, definition) };
 }
 
-export type ScenarioSaveProblem =
-  | { kind: "conflict" | "limit" | "notFound" | "failed" }
-  | { kind: "invalid"; fields: string };
+export interface ScenarioSaveProblem {
+  messageKey: TranslationKey;
+  /** 서버가 거절한 칸. 형식이 틀렸을 때만 있다. */
+  fields: string;
+  /** 다른 사람이 먼저 고쳤다. 다시 불러와야 저장할 수 있다. */
+  conflict: boolean;
+}
 
 function readSaveProblem(error: unknown): ScenarioSaveProblem {
-  const { code } = readProcedureBookError(error);
-  if (code === SOP_SCENARIO_ERROR_CODES.revisionConflict) return { kind: "conflict" };
-  if (code === SOP_SCENARIO_ERROR_CODES.limitExceeded) return { kind: "limit" };
-  if (code === SOP_SCENARIO_ERROR_CODES.notFound) return { kind: "notFound" };
-  if (code !== SOP_SCENARIO_ERROR_CODES.validation) return { kind: "failed" };
-  const details = axios.isAxiosError<ApiErrorBody>(error) ? extractApiDetails(error) : undefined;
-  const fields = Array.isArray(details)
-    ? details.flatMap((item) => (isRecord(item) && typeof item.field === "string" ? [item.field] : []))
-    : [];
-  return { kind: "invalid", fields: [...new Set(fields)].join(", ") };
+  const { code, invalidFields = [] } = readProcedureBookError(error);
+  return {
+    messageKey: scenarioErrorKey(error, SCENARIO_SAVE_ERRORS, "procedureBooks.scenarios.saveFailed"),
+    fields: invalidFields.join(", "),
+    conflict: code === SOP_SCENARIO_ERROR_CODES.revisionConflict,
+  };
 }
 
 interface ScenarioEditOptions {
@@ -86,7 +83,10 @@ export interface ScenarioEdit {
   saveProblem: ScenarioSaveProblem | null;
   /** 적던 것을 버리고 저장된 시나리오를 다시 읽는다. */
   reload: () => Promise<void>;
-  /** 「이 결과를 기대로」. 편집 중인 기대만 채우고 저장은 편집자가 한다(REQ-SOPSCENARIO-007). */
+  /**
+   * 「이 결과를 기대로」. 편집 중인 기대만 채우고 저장은 편집자가 한다(REQ-SOPSCENARIO-007). 저장하는 동안에는 아무것도
+   * 하지 않는다. 채워도 저장 응답이 편집 상태를 덮는다.
+   */
   fill: FillExpectationHandler;
 }
 
@@ -144,6 +144,7 @@ export function useScenarioEdit({
     }
   };
   const fill: FillExpectationHandler = (index, result) => {
+    if (request.isPending) return;
     const { turns } = edit.definition;
     const filled = fillExpectation(result, turns[index]?.expect);
     if (!filled) return;

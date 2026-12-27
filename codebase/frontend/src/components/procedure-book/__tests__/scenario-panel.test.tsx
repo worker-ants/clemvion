@@ -346,6 +346,40 @@ describe("SopScenarioPanel", () => {
       expect(await screen.findByText(/its format is invalid\. definition\.tools/)).toBeInTheDocument();
     });
 
+    it.each([
+      [422, "SOP_SCENARIO_LIMIT_EXCEEDED", "A procedure book can have up to 50 scenarios"],
+      [404, "RESOURCE_NOT_FOUND", "This scenario doesn't exist or was deleted"],
+      [400, "VALIDATION_ERROR", "The scenario wasn't saved because its format is invalid."],
+      [403, "EDITOR_REQUIRED", "Couldn't save the scenario"],
+      [503, "SERVICE_UNAVAILABLE", "Couldn't save the scenario"],
+      [418, "SOMETHING_NEW", "Couldn't save the scenario"],
+    ])("저장이 %i %s 로 실패하면 이 화면의 문구로 알린다", async (status, code, message) => {
+      api.update.mockRejectedValue(apiError(status, { error: { code, message: "server text" } }));
+      await renderPanel();
+      await openScenario();
+      type("Name", "Mine");
+      await click("Save");
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(screen.queryByText(/server text/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Reload" })).not.toBeInTheDocument();
+    });
+
+    it("회원 ID 가 200자를 넘으면 저장하지 않고 그 칸에 알린다", async () => {
+      await renderPanel();
+      await openScenario();
+      fireEvent.click(screen.getByLabelText("Verified customer"));
+      type("Member ID", "a".repeat(201));
+      await click("Save");
+      expect(screen.getByText("Member IDs can be up to 200 characters")).toBeInTheDocument();
+      // 확인된 고객을 꺼도 값은 함께 저장되므로 고칠 칸을 계속 보인다.
+      fireEvent.click(screen.getByLabelText("Verified customer"));
+      expect(screen.getByLabelText("Member ID")).toHaveAttribute("aria-invalid", "true");
+      await click("Save");
+      expect(api.update).not.toHaveBeenCalled();
+      type("Member ID", "a".repeat(200));
+      expect(screen.queryByLabelText("Member ID")).not.toBeInTheDocument();
+    });
+
     it("저장하지 않은 변경이 있으면 목록으로 가기 전에 묻는다", async () => {
       await renderPanel();
       await openScenario();
@@ -458,6 +492,38 @@ describe("SopScenarioPanel", () => {
       expect(api.create).not.toHaveBeenCalled();
     });
 
+    it("저장하는 동안에는 결과를 채울 수 없고 저장이 끝나면 다시 채울 수 있다", async () => {
+      withResult();
+      let finish!: (saved: unknown) => void;
+      api.update.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+      await renderPanel();
+      await openScenario();
+      const fill = await screen.findByRole("button", { name: "Use this result as expected" });
+      type("Name", "Mine");
+      await click("Save");
+      expect(fill).toBeDisabled();
+      expect(fill).toHaveAttribute("title", "You can use it once saving finishes");
+
+      const saved = makeScenario({ revision: 2, name: "Mine", results: [makeSummary({ status: "failed" })] });
+      api.get.mockResolvedValue(saved);
+      await act(async () => finish(saved));
+      await waitFor(() => expect(fill).toBeEnabled());
+      fireEvent.click(fill);
+      expect(screen.getByLabelText("Turn result")).toHaveValue("asking");
+    });
+
+    it("도구 호출이 너무 커서 빠진 턴은 나머지 결과와 줄였다는 안내를 보인다", async () => {
+      withResult();
+      const [turn] = makeResult().turns;
+      api.getResult.mockResolvedValue(makeResult({ turns: [{ ...turn, toolCalls: null, truncated: ["toolCalls"] }] }));
+      await renderPanel();
+      await openScenario();
+      const item = (await screen.findByText("Which order?")).closest("li")!;
+      expect(item).toHaveTextContent("Some content was too long and was shortened when saved");
+      expect(item).not.toHaveTextContent("tool calls");
+      expect(within(item).getByRole("list", { name: "Differs from expected" })).toBeInTheDocument();
+    });
+
     it("그 뒤 고친 턴에는 결과를 채울 수 없다", async () => {
       withResult();
       await renderPanel();
@@ -539,6 +605,8 @@ describe("SopScenarioPanel", () => {
       [404, "RESOURCE_NOT_FOUND", "A scenario or approved version was deleted"],
       [400, "VALIDATION_ERROR", "One of the scenarios can't be run"],
       [503, "SERVICE_UNAVAILABLE", "Couldn't run the scenarios. Try again in a moment"],
+      [403, "EDITOR_REQUIRED", "Couldn't run the scenarios. Try again in a moment"],
+      [418, "SOMETHING_NEW", "Couldn't run the scenarios. Try again in a moment"],
     ])("%i %s 면 이유를 알리고 다시 요청할 수 있게 둔다", async (status, code, message) => {
       api.startRun.mockRejectedValue(apiError(status, { error: { code, message: "x" } }));
       await renderPanel();

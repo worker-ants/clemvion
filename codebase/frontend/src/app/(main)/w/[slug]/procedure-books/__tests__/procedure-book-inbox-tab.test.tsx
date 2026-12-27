@@ -54,6 +54,17 @@ vi.mock("@/lib/api/sop-inbox", async (importActual) => ({
   },
 }));
 
+vi.mock("@/lib/api/workspaces", async (importActual) => {
+  const actual = await importActual<typeof import("@/lib/api/workspaces")>();
+  return {
+    ...actual,
+    workspacesApi: {
+      ...actual.workspacesApi,
+      getSettings: () => Promise.resolve({ interactionAllowedOrigins: [], timezone: "Asia/Seoul" }),
+    },
+  };
+});
+
 import ProcedureBookDetailPage from "../[id]/page";
 
 async function renderPage() {
@@ -164,6 +175,35 @@ describe("절차집 상세 「보강함」 탭", () => {
 
     await waitFor(() => expect(instanceCard("new-instance-2")).not.toBeNull());
     expect(document.querySelectorAll("#procedure-book-instance-new-instance")).toHaveLength(1);
+  });
+
+  it("상태를 바꾸는 동안 묶음이 목록에서 빠져도 더한 개념의 카드로 옮겨요", async () => {
+    const resolvers: ((result: SopInboxStatusChangeResult) => void)[] = [];
+    changeStatusMock.mockImplementation(
+      () => new Promise<SopInboxStatusChangeResult>((resolve) => resolvers.push(resolve)),
+    );
+    listMock.mockResolvedValue(
+      makeInbox([
+        makeInboxGroup([makeInboxItem(1, { text: "invoice please" })]),
+        makeInboxGroup([makeInboxItem(2, { text: "gift wrapping" })]),
+      ]),
+    );
+    await renderPage();
+    openTab("Inbox");
+    for (const button of await screen.findAllByRole("button", { name: "Add concept" })) {
+      fireEvent.click(button);
+    }
+    await waitFor(() => expect(resolvers).toHaveLength(2));
+
+    // 첫 요청이 끝나 다시 불러온 목록에는 두 묶음이 모두 없다
+    listMock.mockResolvedValue(makeInbox([]));
+    await act(async () => resolvers[0]({ changed: [1], skipped: [] }));
+    await waitFor(() => expect(screen.queryByTestId("inbox-group-2")).not.toBeInTheDocument());
+    await act(async () => resolvers[1]({ changed: [2], skipped: [] }));
+
+    expect(instanceCard("new-instance-2")).not.toBeNull();
+    expect(screen.getByRole("tab", { name: "Ontology" })).toHaveAttribute("aria-selected", "true");
+    expect(within(reference()!).getByText("gift wrapping")).toBeInTheDocument();
   });
 
   it("다른 탭에 다녀와도 고른 조건이 그대로예요", async () => {

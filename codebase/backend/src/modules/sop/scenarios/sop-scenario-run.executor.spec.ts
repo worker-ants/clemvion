@@ -142,7 +142,11 @@ describe('끝까지 도는 시나리오 실행', () => {
     works(HANDOFF, talk('안녕하세요'));
     await executor.execute('run-1');
 
-    expect(targets.load).toHaveBeenCalledWith(RUN, RUN);
+    expect(targets.load).toHaveBeenCalledWith(
+      RUN,
+      RUN,
+      expect.any(AbortSignal),
+    );
     expect(llm.create.mock.calls).toEqual([
       [{ judgment: { llmConfigId: 'config-1', model: 'chat-model' } }],
       [{ judgment: { llmConfigId: 'config-1', model: 'chat-model' } }],
@@ -242,6 +246,15 @@ describe('시작하지 않거나 실패로 끝나는 시나리오 실행', () =>
     },
   );
 
+  it('결과를 쓰지 못하면 남은 시나리오를 돌리지 않고 internal_error 로 끝낸다', async () => {
+    works(HANDOFF, HANDOFF);
+    db.appendScenarioTurn.mockRejectedValue(new Error('db down'));
+    await executor.execute('run-1');
+    expect(llm.create).toHaveBeenCalledTimes(1);
+    expect(db.finishScenarioResult).not.toHaveBeenCalled();
+    expect(ended()).toEqual(FAILED('internal_error'));
+  });
+
   it('예상하지 못한 에러는 internal_error 로 끝내고 로그에 남긴다', async () => {
     targets.load.mockRejectedValue(new Error('db down'));
     await executor.execute('run-1');
@@ -303,7 +316,34 @@ describe('도중에 멈추는 시나리오 실행', () => {
     expect(ended()).toEqual(FAILED('interrupted'));
   });
 
-  it('대상을 준비하는 동안에도 취소된다', async () => {
+  it('마지막 진행 신호 뒤에 취소를 요청받았으면 cancelled 로 끝내고 쓴 토큰을 남긴다 (REQ-SOPSCENARIO-009)', async () => {
+    jest
+      .spyOn(playModule, 'playSopScenario')
+      .mockImplementation(async (_input, _ports, hooks) => {
+        hooks.onUsage({ input: 10, output: 2 });
+        return Promise.resolve({ status: 'passed', stopReason: null });
+      });
+    // 취소를 요청받은 행은 completed 로 바꾸지 못한다.
+    db.finishScenarioRun.mockResolvedValueOnce(false);
+    await executor.execute('run-1');
+    expect(ended().map(({ end }) => end)).toEqual([
+      { status: 'completed' },
+      { status: 'cancelled' },
+    ]);
+    expect(db.finishScenarioRun.mock.calls.map((call) => call[4])).toEqual([
+      { input: 10, output: 2 },
+      { input: 10, output: 2 },
+    ]);
+  });
+
+  it('실패로 끝내지 못했으면 이미 끝났거나 지워진 것이라 다시 끝내지 않는다', async () => {
+    targets.load.mockResolvedValue({ ok: false, reason: 'draft_changed' });
+    db.finishScenarioRun.mockResolvedValueOnce(false);
+    await executor.execute('run-1');
+    expect(ended()).toEqual(FAILED('draft_changed'));
+  });
+
+  it('대상을 준비하는 동안에도 취소되고 준비하는 쪽도 신호를 받는다', async () => {
     targets.load.mockReturnValue(new Promise(() => undefined));
     const done = executor.execute('run-1');
     db.beatScenarioRun.mockResolvedValue({
@@ -313,6 +353,10 @@ describe('도중에 멈추는 시나리오 실행', () => {
     await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS);
     await done;
     expect(ended()[0].end).toEqual({ status: 'cancelled' });
+    const [[, , signal]] = targets.load.mock.calls as [
+      [unknown, unknown, AbortSignal],
+    ];
+    expect(signal.aborted).toBe(true);
   });
 
   it('이미 끝났거나 지워진 실행이면 모델 호출을 끊고 아무것도 남기지 않는다', async () => {

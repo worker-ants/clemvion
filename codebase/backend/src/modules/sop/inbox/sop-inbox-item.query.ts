@@ -16,6 +16,7 @@ import type {
   SopInboxFailureReason,
   SopInboxKind,
   SopInboxResult,
+  SopInboxResultColumn,
   SopInboxStatus,
   SopInboxTextState,
 } from './sop-inbox.types';
@@ -33,9 +34,9 @@ export interface SopInboxScope {
   bookId: string;
 }
 
+/** 마지막으로 판정한 다시 분류 결과 */
 export interface SopInboxStoredResult {
   outcome: SopInboxResult;
-  reason: SopInboxFailureReason | null;
   version: number;
   conceptId: string | null;
   procedureId: string | null;
@@ -44,9 +45,9 @@ export interface SopInboxStoredResult {
 
 export interface SopInboxEntry {
   id: number;
-  /** 화면과 묶기에 쓰는 종류. 다시 분류가 `concept_only` 로 끝났으면 `procedure` 다. */
+  /** 화면과 묶기에 쓰는 종류. 마지막 판정이 `concept_only` 이면 `procedure` 다. */
   kind: SopInboxKind;
-  /** 기준 개념. 다시 분류가 `concept_only` 로 끝났으면 그때 찾은 개념이다. */
+  /** 기준 개념. 마지막 판정이 `concept_only` 이면 그때 찾은 개념이다. */
   conceptId: string | null;
   /** 고객이 보낸 글. 가리지 않은 저장 값이라 응답에 싣기 전에 마스킹한다. */
   text: string | null;
@@ -68,6 +69,8 @@ export interface SopInboxEntry {
   /** 요청한 설정과 모델로 만든 임베딩이 있는가 */
   embedded: boolean;
   result: SopInboxStoredResult | null;
+  /** 마지막 다시 분류가 실패한 이유. 실패하지 않았으면 null 이다. */
+  lastFailureReason: SopInboxFailureReason | null;
 }
 
 interface EntryRow {
@@ -86,7 +89,7 @@ interface EntryRow {
   changedByName: string | null;
   changedAt: Date | null;
   embedded: boolean | null;
-  result: SopInboxResult | null;
+  result: SopInboxResultColumn | null;
   resultReason: SopInboxFailureReason | null;
   resultVersion: number | null;
   resultConceptId: string | null;
@@ -280,18 +283,21 @@ function toEntry(row: EntryRow): SopInboxEntry {
     changedAt: row.changedAt,
     embedded: row.embedded === true,
     result: readResult(row),
+    lastFailureReason: row.resultReason,
   };
 }
 
+/** 판정한 결과를 읽는다. `failed` 가 적힌 옛 행에는 판정이 남아 있지 않다. */
 function readResult(row: EntryRow): SopInboxStoredResult | null {
-  if (!row.result || row.resultVersion === null || !row.resultAt) return null;
+  const { result, resultVersion, resultAt } = row;
+  if (!result || result === 'failed') return null;
+  if (resultVersion === null || !resultAt) return null;
   return {
-    outcome: row.result,
-    reason: row.resultReason,
-    version: row.resultVersion,
+    outcome: result,
+    version: resultVersion,
     conceptId: row.resultConceptId,
     procedureId: row.resultProcedureId,
-    at: row.resultAt,
+    at: resultAt,
   };
 }
 

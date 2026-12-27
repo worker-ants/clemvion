@@ -77,9 +77,19 @@ export class SopScenarioRunExecutor {
     } finally {
       watch.close();
     }
-    if (end !== null) {
-      await finishScenarioRun(this.dataSource, runId, 'running', end, usage);
-    }
+    if (end !== null) await this.finish(runId, end, usage);
+  }
+
+  private async finish(
+    runId: string,
+    end: SopScenarioRunEnd,
+    usage: SopScenarioUsage,
+  ): Promise<void> {
+    const finishAs = (as: SopScenarioRunEnd) =>
+      finishScenarioRun(this.dataSource, runId, 'running', as, usage);
+    if ((await finishAs(end)) || end.status !== 'completed') return;
+    // 마지막 진행 신호 뒤에 취소를 요청받았다. 이미 끝났거나 지워졌으면 아무것도 바꾸지 않는다.
+    await finishAs({ status: 'cancelled' });
   }
 
   private async run(
@@ -88,7 +98,7 @@ export class SopScenarioRunExecutor {
     usage: SopScenarioUsage,
   ): Promise<SopScenarioRunEnd | null> {
     const target = await untilAborted(
-      this.targets.load(run, run),
+      this.targets.load(run, run, watch.signal),
       watch.signal,
     );
     if (target === 'aborted') return endOf(watch.stopped!);
@@ -103,7 +113,10 @@ export class SopScenarioRunExecutor {
       : endOf(watch.stopped);
   }
 
-  /** 시나리오 하나를 돌리고 결과를 남긴다. 실패해도 던지지 않으므로 다음 시나리오가 이어서 돈다. */
+  /**
+   * 시나리오 하나를 돌리고 결과를 남긴다. 시나리오의 실패는 던지지 않아 다음 시나리오가 이어서 돈다. DB 에 쓰지 못했거나
+   * 신호가 끊겼으면 던져 시나리오 실행을 끝낸다.
+   */
   private async play(
     run: SopScenarioClaimedRun,
     { resultId, definition }: SopScenarioRunWork,

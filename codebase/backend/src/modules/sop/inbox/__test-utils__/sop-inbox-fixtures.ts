@@ -55,6 +55,7 @@ export function inboxEntry(
     changedAt: null,
     embedded: false,
     result: null,
+    lastFailureReason: null,
     ...overrides,
   };
 }

@@ -42,7 +42,7 @@ export type SopInboxKind = (typeof SOP_INBOX_KINDS)[number];
 export const SOP_INBOX_TEXT_STATES = ['full', 'cut', 'missing'] as const;
 export type SopInboxTextState = (typeof SOP_INBOX_TEXT_STATES)[number];
 
-/** 저장하는 다시 분류 결과 */
+/** 판정한 다시 분류 결과. 실패는 판정이 아니라서 넣지 않는다. */
 export const SOP_INBOX_RESULTS = [
   'procedure_found',
   'undecided',
@@ -50,12 +50,18 @@ export const SOP_INBOX_RESULTS = [
   'none',
   'human',
   'end',
-  'failed',
 ] as const;
 export type SopInboxResult = (typeof SOP_INBOX_RESULTS)[number];
 
-/** 응답에 싣는 다시 분류 결과. `skipped` 는 저장하지 않는다. */
-export const SOP_INBOX_OUTCOMES = [...SOP_INBOX_RESULTS, 'skipped'] as const;
+/** `sop_inbox_item.result` 에 있을 수 있는 값. `failed` 는 실패도 결과로 적던 때의 행에만 있다. */
+export type SopInboxResultColumn = SopInboxResult | 'failed';
+
+/** 다시 분류 요청의 응답에 싣는 결과. `failed` 는 이유만 저장하고 `skipped` 는 저장하지 않는다. */
+export const SOP_INBOX_OUTCOMES = [
+  ...SOP_INBOX_RESULTS,
+  'failed',
+  'skipped',
+] as const;
 export type SopInboxOutcome = (typeof SOP_INBOX_OUTCOMES)[number];
 
 /** 절차집이 메시지를 받았다고 보는 결과. 이 결과만 상태를 `resolved` 로 바꾼다. */

@@ -177,7 +177,7 @@ export type SopScenarioExpectedCase = NonNullable<
 >[number];
 
 /** 적은 항목이 없는 요청 건인가. `asks: []` 같은 빈 목록은 없다는 기대라서 적은 항목이다. */
-const isBlankCase = ({ collected, ...rest }: SopScenarioExpectedCase) =>
+export const isBlankCase = ({ collected, ...rest }: SopScenarioExpectedCase) =>
   Object.keys(collected ?? {}).length === 0 &&
   Object.values(rest).every((value) => value === undefined);
 

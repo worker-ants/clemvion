@@ -62,6 +62,27 @@ describe("readProcedureBookError", () => {
     expect(result.status).toBe(400);
   });
 
+  it("형식 검사에 걸린 칸 이름을 겹치지 않게 모은다", () => {
+    const details = [
+      { field: "definition.tools", message: "a" },
+      { field: "definition.tools", message: "b" },
+      { field: "name", message: "c" },
+      { message: "칸 이름 없음" },
+      null,
+    ];
+    const result = readProcedureBookError(apiError(400, { error: { code: "VALIDATION_ERROR", details } }));
+    expect(result.invalidFields).toEqual(["definition.tools", "name"]);
+    expect(readProcedureBookError(apiError(400, { code: "VALIDATION_ERROR" })).invalidFields).toBeUndefined();
+  });
+
+  it("먼저 돌고 있는 시나리오 실행은 절차집과 실행을 모두 알 때만 읽는다", () => {
+    const read = (details: unknown) => readProcedureBookError(apiError(409, { code: "X", details })).activeRun;
+    expect(read({ runId: "run-9", procedureBookId: "book-1" })).toEqual({ runId: "run-9", procedureBookId: "book-1" });
+    expect(read({ runId: "run-9" })).toBeUndefined();
+    expect(read({ runId: 9, procedureBookId: "book-1" })).toBeUndefined();
+    expect(read(undefined)).toBeUndefined();
+  });
+
   it("응답이 없는 axios 에러는 status 가 undefined", () => {
     const error = apiError(500, {});
     error.response = undefined;

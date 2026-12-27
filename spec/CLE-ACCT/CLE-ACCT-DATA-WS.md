@@ -2,19 +2,19 @@
 id: "CLE-ACCT-DATA-WS"
 title: "계정과 워크스페이스 데이터 흐름 — 워크스페이스 데이터와 흐름"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ACCT-DATA"
 ancestors: ["CLE-VISION", "CLE-ACCT", "CLE-ACCT-DATA"]
 area: "CLE-ACCT"
-content_hash: "73c68be845ed355474ac5eaac7ed701f501e80394c87a19ceaff008ebaaf8466"
+content_hash: "80b1960e43261f26d029a76e1a4bb7aafaca3f364f60eabcada739d769434540"
 read_as: "approved_fallback"
-task: "CLE-T-746E1B"
+task: "CLE-T-Y9P0GB"
 source_paths: []
-mirror_sha256: "8746f36aeab7e71c665e434c673ae18fde94ffb2090b88e8a5d2ed5666e93092"
-etag: "sha256-447f35b6398697d1590b8a6ffbfef10b3520becffb7d106113f9d01efe845d91"
+mirror_sha256: "b452e7e6593a1e9a234c053addd6e6a2f8af954409f59e778259bf7743bf07b9"
+etag: "sha256-dcddb7bf7b90ed2d32a1e23188ad4aae4520d8551fb1b8c9012c6663ced045dd"
 ---
 ## 개요
 
@@ -220,7 +220,7 @@ sequenceDiagram
 1. 권한 검사(소유자, 팀 워크스페이스)를 트랜잭션 밖에서 먼저 한다. 거부될 요청이 트리거 외부 자원부터 뜯지 않게 하기 위해서다.
 2. 워크스페이스 트리거의 외부 자원(스케줄 job, 채팅 채널 해제, 리스너 레지스트리)을 해제한다([트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md)).
 3. 한 트랜잭션에서 잠금 대기 상한(5초)을 건다. 워크스페이스 행을 비관적 잠금(`pessimistic_write`)으로 잡고 트리거를 열거한다. 워크스페이스, 멤버십 순으로 잠근 채 권한을 다시 검사한다.
-4. 코드 엔티티에 관계가 선언되지 않은 `workspace_invitation` 을 명시적으로 DELETE 하고, `workspace_member` 를 DELETE 한 뒤, `workspace` 를 지운다. 트리거는 FK CASCADE 로 지워진다. SOP 절차집(`procedure_book` · `procedure_book_version`)은 명시적 DELETE 없이 DB FK CASCADE 로 워크스페이스, 절차집, 버전 순으로 지워진다([절차집 저장 구조](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조)). SOP 실행 기록(`sop_tool_call` · `sop_trace_event`)은 워크플로우와 실행을 거쳐 CASCADE 로 지워진다([FK 삭제 동작](../CLE-PLAT/CLE-PLAT-DATA-FK.md#fk-삭제-동작)).
+4. 코드 엔티티에 관계가 선언되지 않은 `workspace_invitation` 을 명시적으로 DELETE 하고, `workspace_member` 를 DELETE 한 뒤, `workspace` 를 지운다. 트리거는 FK CASCADE 로 지워진다. SOP 절차집(`procedure_book` · `procedure_book_version`)은 명시적 DELETE 없이 DB FK CASCADE 로 워크스페이스, 절차집, 버전 순으로 지워진다([절차집 저장 구조](../CLE-SOP/CLE-SOP-BOOK.md#저장-구조)). 절차집에 딸린 시나리오(`sop_scenario` · `sop_scenario_run` · `sop_scenario_result`), 보강함 처리 기록(`sop_inbox_item`), 작성 실행(`sop_authoring_run`), 승인 요청(`sop_approval_request`)도 절차집을 따라 지워진다. 게시한 공유 템플릿(`procedure_book_shared_template`)과 공유 대상(`procedure_book_shared_template_target`)은 워크스페이스 FK 의 CASCADE 로 지워진다. SOP 실행 기록(`sop_tool_call` · `sop_trace_event`)은 워크플로우와 실행을 거쳐 CASCADE 로 지워진다([FK 삭제 동작](../CLE-PLAT/CLE-PLAT-DATA-FK.md#fk-삭제-동작)).
 5. 커밋 뒤, 트랜잭션 안에서 열거한 트리거마다 `secret_store` 비밀을 지운다(`ref LIKE 'secret://triggers/<id>/%'`, `deleteByPrefix`). `secret_store` 는 FK 가 없어(V063) `workspace_id` 로 지우지 않으므로, 참조가 다른 워크스페이스 트리거의 prefix 아래에 있는데 `workspace_id` 가 삭제한 워크스페이스인 행(교차 행)은 이 단계에서 지워지지 않고 참조의 트리거가 삭제될 때 지워진다. 그 전에 지우는 일회성 운영 SQL(시크릿 저장소 「규칙」 13 의 대상이 아니다)과 점검 순서는 [시크릿 저장소 「교차 행 점검과 정리」](../CLE-INT/CLE-INT-SECRET.md#교차-행-점검과-정리) 에 있다. 이어서 그 트리거들의 트리거 단위 토큰(`itk_*`)으로 연 SSE 스트림을 모든 서버 인스턴스에서 닫는다(best-effort). 순서와 이유는 [트리거 데이터와 흐름 「트리거 삭제와 자원 해제」](../CLE-TRIG/CLE-TRIG-DATA.md#트리거-삭제와-자원-해제) 가 정한다.
 6. 트랜잭션이 실패하면(재검사 거부 포함) 외부 해제가 이미 끝났다는 사실을 서버 로그에 남긴다.
 
@@ -302,3 +302,4 @@ NERV Task `CLE-T-PS7JQY` 의 코드 리뷰가 나가기와 멤버 제거의 잠�
 결정일: 2026-11-27
 
 NERV Task `CLE-T-4WK6MT` 에서 사용자가 본문을 구현에 맞추기로 정했다. 이전 본문은 `settings || :patch` 로 원자 병합한다고 적었지만 구현은 행을 잠그지 않고 읽어 합친 뒤 저장한다. 그래서 두 관리자가 서로 다른 키를 동시에 바꾸면 늦게 저장한 쪽이 먼저 저장한 쪽의 변경을 덮을 수 있다. 설정 변경은 관리자만 드물게 하고 키가 셋뿐이라 이 위험을 받아들였다. 원자 병합(`settings || :patch`)으로 바꾸는 안은 지금 보고된 사고가 없어 미뤘다. 코드는 바꾸지 않았다.
+

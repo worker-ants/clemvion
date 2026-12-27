@@ -56,6 +56,7 @@ export function ScenarioForm({
     const found = problems.find((item) => item.path === path);
     return found ? t(`procedureBooks.scenarios.problem.${found.code}`) : null;
   };
+  const userIdError = problemAt("customer.userId");
   const setTurns = (next: SopScenarioTurn[]) => onChange({ ...definition, turns: next });
   const move = (from: number, to: number) => {
     const next = [...turns];
@@ -98,13 +99,14 @@ export function ScenarioForm({
             checked={customer.verified}
             onChange={(verified) => onChange({ ...definition, customer: { ...customer, verified } })}
           />
-          {customer.verified && (
+          {/* 확인된 고객이 아니어도 적어 둔 값은 함께 저장된다. 그 값 때문에 저장이 막히면 고칠 칸을 보인다. */}
+          {(customer.verified || userIdError) && (
             <TextField
               label={t("procedureBooks.scenarios.basics.userId")}
               path="customer.userId"
               value={customer.userId}
               hint={t("procedureBooks.scenarios.basics.userIdHint")}
-              error={problemAt("customer.userId")}
+              error={userIdError}
               onChange={(userId) => onChange({ ...definition, customer: { ...customer, userId } })}
             />
           )}

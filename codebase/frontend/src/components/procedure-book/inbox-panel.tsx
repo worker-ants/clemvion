@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Inbox, Loader2 } from "lucide-react";
 import { useHasRole } from "@/components/auth/role-gate";
+import { StatisticsTimezoneNote } from "@/components/statistics/statistics-timezone-note";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
@@ -12,15 +13,17 @@ import { useT, type TranslationKey } from "@/lib/i18n";
 import {
   SOP_INBOX_LIST_MAX,
   type SopInbox,
+  type SopInboxItem,
   type SopInboxKind,
   type SopInboxListParams,
   type SopInboxPeriod,
   type SopInboxStatusFilter,
 } from "@/lib/api/sop-inbox";
+import { InboxDismissDialog } from "./inbox-dismiss-dialog";
 import { InboxGroupCard, type InboxAddHandler } from "./inbox-group-card";
-import { countItems, reclassifyTargets, representativeItem } from "./inbox-model";
+import { changeItems, countItems, reclassifyTargets, representativeItem } from "./inbox-model";
 import { readProcedureBookError } from "./procedure-book-errors";
-import { useSopInbox, type InboxSimilarityState } from "./use-sop-inbox";
+import { useChangeInboxStatus, useSopInbox, type InboxSimilarityState } from "./use-sop-inbox";
 
 const KINDS: readonly SopInboxKind[] = ["concept", "procedure"];
 const STATUS_FILTERS: readonly SopInboxStatusFilter[] = ["open", "resolved", "dismissed", "all"];
@@ -53,15 +56,35 @@ export function SopInboxPanel({
   const t = useT();
   const canEdit = useHasRole("editor");
   const [params, setParams] = useState<SopInboxListParams>({ period: "30d", status: "open" });
-  const { query, similarity } = useSopInbox(bookId, params, canEdit);
+  // 묶음 카드에 두면 사유를 적는 동안 목록이 바뀔 때 대화상자가 닫힌다.
+  const [dismissing, setDismissing] = useState<SopInboxItem[]>([]);
+  const dismiss = useChangeInboxStatus(bookId);
+  const { query, rangeTooLong, similarity } = useSopInbox(bookId, params, canEdit);
   const inbox = query.data;
+
+  // 상태를 바꾸는 동안 초안이 고쳐질 수 있어 응답이 온 때의 함수를 부른다. 묶음 카드는 목록이 바뀌면 사라지므로
+  // 여기에 둔다. 이 화면을 떠났으면 부르지 않는다.
+  const onAddRef = useRef<InboxAddHandler | null>(null);
+  useLayoutEffect(() => {
+    onAddRef.current = onAdd;
+    return () => {
+      onAddRef.current = null;
+    };
+  }, [onAdd]);
+  const addToDraft = useCallback<InboxAddHandler>(
+    (kind, texts) => onAddRef.current?.(kind, texts),
+    [],
+  );
 
   return (
     <div className="space-y-4">
       <p className="text-sm text-[hsl(var(--muted-foreground))]">
         {t("procedureBooks.inbox.description")}
       </p>
-      <InboxFilters params={params} onChange={setParams} />
+      <div className="space-y-2">
+        <InboxFilters params={params} onChange={setParams} />
+        <StatisticsTimezoneNote />
+      </div>
       {inbox ? (
         <>
           <InboxNotices
@@ -103,7 +126,8 @@ export function SopInboxPanel({
                           latestVersion={inbox.latestVersion}
                           canEdit={canEdit}
                           canAddConcept={canAddConcept}
-                          onAdd={onAdd}
+                          onAdd={addToDraft}
+                          onDismiss={setDismissing}
                         />
                       ))}
                     </ul>
@@ -113,9 +137,9 @@ export function SopInboxPanel({
             </Tabs>
           )}
         </>
-      ) : query.isError ? (
+      ) : rangeTooLong || query.isError ? (
         <p role="alert" className="text-sm text-[hsl(var(--destructive))]">
-          {readProcedureBookError(query.error).status === 400
+          {rangeTooLong || readProcedureBookError(query.error).status === 400
             ? t("procedureBooks.inbox.rangeInvalid")
             : t("procedureBooks.inbox.loadFailed")}
         </p>
@@ -128,6 +152,17 @@ export function SopInboxPanel({
           <span className="sr-only">{t("procedureBooks.inbox.loading")}</span>
         </div>
       )}
+      <InboxDismissDialog
+        count={dismissing.length}
+        pending={dismiss.isPending}
+        onClose={() => setDismissing([])}
+        onSubmit={(dismissReason) =>
+          dismiss.mutate(
+            { items: changeItems(dismissing), status: "dismissed", dismissReason },
+            { onSuccess: () => setDismissing([]) },
+          )
+        }
+      />
     </div>
   );
 }

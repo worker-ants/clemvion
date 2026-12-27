@@ -30,6 +30,18 @@ vi.mock("@/lib/api/sop-inbox", async (importActual) => ({
   },
 }));
 
+const getSettingsMock = vi.fn();
+vi.mock("@/lib/api/workspaces", async (importActual) => {
+  const actual = await importActual<typeof import("@/lib/api/workspaces")>();
+  return {
+    ...actual,
+    workspacesApi: {
+      ...actual.workspacesApi,
+      getSettings: (...args: unknown[]) => getSettingsMock(...args),
+    },
+  };
+});
+
 import { SopInboxPanel } from "../inbox-panel";
 
 async function renderPanel(
@@ -38,8 +50,9 @@ async function renderPanel(
 ) {
   listMock.mockResolvedValue(inbox);
   const onAdd = vi.fn();
+  let unmount = () => {};
   await act(async () => {
-    render(
+    ({ unmount } = render(
       <SopInboxPanel
         bookId={BOOK_ID}
         hasUnapprovedChanges={false}
@@ -48,10 +61,42 @@ async function renderPanel(
         {...props}
       />,
       { wrapper: createWrapper() },
-    );
+    ));
   });
   await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
-  return { onAdd };
+  return { onAdd, unmount };
+}
+
+/** 끝나는 때를 시험이 정하는 요청 */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
+}
+
+/**
+ * 임베딩을 계산하는 동안 연 화면. `regroup` 을 부르면 계산이 끝나고 다시 불러온 목록에서 묶음 2 가 묶음 1 에 합쳐진다.
+ */
+async function renderRegroupable() {
+  const embedding = deferred<{ state: "done"; embedded: number }>();
+  embedMock.mockReturnValue(embedding.promise);
+  const first = makeInboxItem(1, { text: "first" });
+  const second = makeInboxItem(2, { text: "second" });
+  const panel = await renderPanel(
+    makeInbox([makeInboxGroup([second]), makeInboxGroup([first])], {
+      similarity: { state: "pending", missing: 2 },
+    }),
+  );
+  const regroup = async () => {
+    listMock.mockResolvedValue(makeInbox([makeInboxGroup([first, second])]));
+    await act(async () => embedding.resolve({ state: "done", embedded: 2 }));
+    await waitFor(() => expect(screen.queryByTestId("inbox-group-2")).not.toBeInTheDocument());
+  };
+  return { ...panel, regroup };
 }
 
 const groupCard = (id: number) => screen.getByTestId(`inbox-group-${id}`);
@@ -63,6 +108,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   useLocaleStore.setState({ locale: "en" });
   setRole("editor");
+  getSettingsMock.mockResolvedValue({ interactionAllowedOrigins: [], timezone: "America/New_York" });
 });
 afterEach(cleanup);
 
@@ -121,7 +167,7 @@ describe("SopInboxPanel 목록", () => {
           makeInboxItem(1, {
             text: "long text",
             textState: "cut",
-            result: { outcome: "none", reason: null, version: 2, concept: null, procedure: null, at: "2026-12-02T00:00:00.000Z" },
+            result: { outcome: "none", version: 2, concept: null, procedure: null, at: "2026-12-02T00:00:00.000Z" },
           }),
         ]),
         makeInboxGroup([makeInboxItem(5, { text: null, textState: "missing" })]),
@@ -135,7 +181,7 @@ describe("SopInboxPanel 목록", () => {
   });
 
   it("후보 절차가 여럿이라 풀린 항목을 절차 하나를 찾은 항목과 구분해요", async () => {
-    const result = { reason: null, version: 2, concept: { id: "refund", label: "Refund" }, at: "2026-12-02T00:00:00.000Z" };
+    const result = { version: 2, concept: { id: "refund", label: "Refund" }, at: "2026-12-02T00:00:00.000Z" };
     await renderPanel(
       makeInbox([
         makeInboxGroup([
@@ -151,6 +197,49 @@ describe("SopInboxPanel 목록", () => {
     expect(within(row(1)).getByText(/Several candidate procedures/)).toBeInTheDocument();
     expect(within(row(2)).getByText(/Procedure found/)).toBeInTheDocument();
     expect(within(row(2)).getByText(/Full refund/)).toBeInTheDocument();
+  });
+
+  it("마지막 다시 분류가 실패하면 앞서 판정한 결과와 실패한 이유를 따로 보여 줘요", async () => {
+    const result = {
+      outcome: "concept_only" as const,
+      version: 2,
+      concept: { id: "refund", label: "Refund" },
+      procedure: null,
+      at: "2026-12-02T00:00:00.000Z",
+    };
+    await renderPanel(
+      makeInbox([
+        makeInboxGroup([
+          makeInboxItem(1, { result, lastFailureReason: "time_limit" }),
+          makeInboxItem(2, { result }),
+          makeInboxItem(3, { text: "long text", textState: "cut", lastFailureReason: "provider_error" }),
+        ]),
+      ]),
+    );
+    expand(1);
+    const judged = "Concept only · Refund · v2";
+    expect(within(row(1)).getByText(judged)).toBeInTheDocument();
+    expect(
+      within(row(1)).getByText("Last reclassification failed: time limit reached"),
+    ).toBeInTheDocument();
+
+    expect(within(row(2)).getByText(judged)).toBeInTheDocument();
+    expect(within(row(2)).queryByText(/Last reclassification failed/)).not.toBeInTheDocument();
+
+    // 판정한 적이 없으면 이유만 보인다
+    expect(
+      within(row(3)).getByText("Last reclassification failed: model call failed"),
+    ).toBeInTheDocument();
+    expect(within(row(3)).queryByText(/Classified with the cut text/)).not.toBeInTheDocument();
+  });
+
+  it("필터 아래에 기준 시간대를 보여 줘요", async () => {
+    await renderPanel(makeInbox([]));
+    const note = await screen.findByText(/America\/New_York/);
+    expect(getSettingsMock).toHaveBeenCalledWith("ws-1");
+    expect(
+      screen.getByLabelText("Status").compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("최신 300건만 실었으면 알려 줘요", async () => {
@@ -198,6 +287,29 @@ describe("SopInboxPanel 목록", () => {
         status: "all",
       }),
     );
+  });
+
+  // 시작일과 종료일을 모두 넣어 센다.
+  it.each([
+    ["90일", "2026-01-01", "2026-03-31", true],
+    ["91일", "2026-01-01", "2026-04-01", false],
+  ])("직접 고른 기간이 %s 이면 상한에 맞춰 묻거나 묻지 않고 안내해요", async (_, startDate, endDate, queried) => {
+    await renderPanel(makeInbox([]));
+    fireEvent.change(screen.getByLabelText("Period"), { target: { value: "custom" } });
+    fireEvent.change(screen.getByLabelText("Start date"), { target: { value: startDate } });
+    fireEvent.change(screen.getByLabelText("End date"), { target: { value: endDate } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    });
+
+    const custom = listMock.mock.calls.filter(([, params]) => params.period === "custom");
+    if (queried) {
+      expect(custom).toEqual([[BOOK_ID, { period: "custom", startDate, endDate, status: "open" }]]);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    } else {
+      expect(custom).toHaveLength(0);
+      expect(screen.getByRole("alert")).toHaveTextContent(/up to 90 days/);
+    }
   });
 
   it("기간이 틀려 거절되면 기간을 고치라고 안내해요", async () => {
@@ -326,6 +438,45 @@ describe("SopInboxPanel 개념 · 절차 추가", () => {
     expect(onAdd).not.toHaveBeenCalled();
   });
 
+  it("상태를 바꾸는 동안 묶음이 다시 짜여 카드가 사라져도 더해요", async () => {
+    const change = deferred<{ changed: number[]; skipped: [] }>();
+    changeStatusMock.mockReturnValue(change.promise);
+    const { onAdd, regroup } = await renderRegroupable();
+    fireEvent.click(within(groupCard(2)).getByRole("button", { name: "Add concept" }));
+    await waitFor(() => expect(changeStatusMock).toHaveBeenCalledTimes(1));
+    await regroup();
+    expect(onAdd).not.toHaveBeenCalled();
+
+    await act(async () => change.resolve({ changed: [2], skipped: [] }));
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(onAdd).toHaveBeenCalledWith("concept", ["second"]);
+  });
+
+  it("카드가 사라진 뒤 상태를 바꾸지 못했으면 더하지 않아요", async () => {
+    const change = deferred<never>();
+    changeStatusMock.mockReturnValue(change.promise);
+    const { onAdd, regroup } = await renderRegroupable();
+    fireEvent.click(within(groupCard(2)).getByRole("button", { name: "Add concept" }));
+    await waitFor(() => expect(changeStatusMock).toHaveBeenCalledTimes(1));
+    await regroup();
+
+    await act(async () => change.reject(apiError(500, {})));
+    expect(toastError).toHaveBeenCalledWith("Failed to change the status");
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it("상태를 바꾸는 동안 보강함을 떠났으면 더하지 않아요", async () => {
+    const change = deferred<{ changed: number[]; skipped: [] }>();
+    changeStatusMock.mockReturnValue(change.promise);
+    const { onAdd, unmount } = await renderPanel(makeInbox([makeInboxGroup([makeInboxItem(1)])]));
+    fireEvent.click(screen.getByRole("button", { name: "Add concept" }));
+    await waitFor(() => expect(changeStatusMock).toHaveBeenCalledTimes(1));
+    unmount();
+
+    await act(async () => change.resolve({ changed: [1], skipped: [] }));
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
   it("클래스가 없어 개념을 만들 수 없으면 버튼을 끄고 이유를 알려 줘요", async () => {
     await renderPanel(makeInbox([makeInboxGroup([makeInboxItem(1)])]), { canAddConcept: false });
     expect(screen.getByRole("button", { name: "Add concept" })).toBeDisabled();
@@ -366,6 +517,38 @@ describe("SopInboxPanel 상태 변경", () => {
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(listMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("사유를 적는 동안 묶음이 다시 짜여도 대화상자와 적은 사유가 그대로예요", async () => {
+    changeStatusMock.mockResolvedValue({ changed: [2], skipped: [] });
+    const { regroup } = await renderRegroupable();
+    fireEvent.click(within(groupCard(2)).getByRole("button", { name: "Exclude" }));
+    const reason = () => within(screen.getByRole("dialog")).getByRole("textbox");
+    fireEvent.change(reason(), { target: { value: "spam" } });
+    await regroup();
+
+    expect(reason()).toHaveValue("spam");
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Exclude" }));
+    // 합쳐진 묶음이 아니라 대화상자를 열 때 고른 항목만 제외한다
+    await waitFor(() =>
+      expect(changeStatusMock).toHaveBeenCalledWith(BOOK_ID, {
+        items: [{ id: 2, from: "new" }],
+        status: "dismissed",
+        dismissReason: "spam",
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("제외하지 못하면 대화상자를 닫지 않아요", async () => {
+    changeStatusMock.mockRejectedValue(apiError(500, {}));
+    await renderPanel(makeInbox([makeInboxGroup([makeInboxItem(1)])]));
+    fireEvent.click(screen.getByRole("button", { name: "Exclude" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "spam" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Exclude" }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Failed to change the status"));
+    expect(within(screen.getByRole("dialog")).getByRole("textbox")).toHaveValue("spam");
   });
 
   it("항목마다 상태를 바꾸고 다른 사람이 먼저 바꾼 항목은 알려 줘요", async () => {
