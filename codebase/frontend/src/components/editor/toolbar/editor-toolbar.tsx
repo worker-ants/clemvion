@@ -364,8 +364,7 @@ export function EditorToolbar({ receivingRealtime }: EditorToolbarProps) {
         const store = useExecutionStore.getState();
         // 응답을 기다리는 동안 다른 실행을 열었으면 그 화면을 건드리지 않는다.
         if (store.executionId === executionId) {
-          store.flushPendingToolItemsAsError("Execution cancelled");
-          store.failExecution("Execution cancelled");
+          store.cancelExecution();
         }
       }
       toast.success(t("executions.stopped"));

@@ -2926,6 +2926,7 @@ describe("useExecutionEvents", () => {
         vi.advanceTimersByTime(1);
       });
       expect(result.current.needsRestPolling).toBe(true);
+      expect(result.current.receivingRealtime).toBe(false);
     });
 
     it("스냅샷이 오면 꺼진다", () => {
@@ -3004,6 +3005,7 @@ describe("useExecutionEvents", () => {
         });
       });
       expect(result.current.needsRestPolling).toBe(true);
+      expect(result.current.receivingRealtime).toBe(false);
       expect(mockToast.warning).not.toHaveBeenCalled();
     });
 
@@ -3164,10 +3166,12 @@ describe("useExecutionEvents", () => {
         });
       });
       expect(result.current.needsRestPolling).toBe(false);
+      expect(result.current.receivingRealtime).toBe(true);
 
       act(() => {
         fireAll("disconnect", "transport close");
       });
+      expect(result.current.receivingRealtime).toBe(false);
       act(() => {
         vi.advanceTimersByTime(9_000);
       });

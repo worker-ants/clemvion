@@ -210,6 +210,7 @@ export function useExecutionEvents({
     addNodeResult,
     completeExecution,
     failExecution,
+    cancelExecution,
     pauseForForm,
     resumeFromForm,
     pauseForButtons,
@@ -312,11 +313,6 @@ export function useExecutionEvents({
     },
     [failExecution, flushPendingToolItemsAsError],
   );
-
-  const handleExecutionCancelled = useCallback(() => {
-    flushPendingToolItemsAsError("Execution cancelled");
-    failExecution("Execution cancelled");
-  }, [failExecution, flushPendingToolItemsAsError]);
 
   const handleWaitingForInput = useCallback(
     (data: unknown) => {
@@ -1126,7 +1122,7 @@ export function useExecutionEvents({
       ["execution.resumed", handleExecutionResumed],
       ["execution.completed", handleExecutionCompleted],
       ["execution.failed", handleExecutionFailed],
-      ["execution.cancelled", handleExecutionCancelled],
+      ["execution.cancelled", cancelExecution],
       ["execution.waiting_for_input", handleWaitingForInput],
       ["execution.user_message", handleUserMessage],
       ["execution.ai_message", handleAiMessage],
@@ -1248,7 +1244,7 @@ export function useExecutionEvents({
     handleExecutionResumed,
     handleExecutionCompleted,
     handleExecutionFailed,
-    handleExecutionCancelled,
+    cancelExecution,
     handleWaitingForInput,
     handleUserMessage,
     handleAiMessage,

@@ -452,6 +452,11 @@ interface ExecutionState {
    * 실패한 노드에도 채운다({@link fillInterruptedNodeErrorCode}).
    */
   failExecution: (error?: string, errorCode?: string) => void;
+  /**
+   * 취소된 실행을 닫는다. 응답을 기다리던 도구 항목도 에러로 바꾼다. 취소 이벤트 · 스냅샷과 REST 응답 · 중지 버튼의
+   * 응답이 함께 쓴다.
+   */
+  cancelExecution: () => void;
   pauseForForm: (nodeId: string, formConfig: unknown) => void;
   resumeFromForm: () => void;
   pauseForButtons: (nodeId: string, buttonConfig: unknown) => void;
@@ -882,6 +887,9 @@ function fillInterruptedNodeErrorCode(
   };
 }
 
+/** 취소된 실행과 그때 끝나지 않은 도구 항목에 남기는 문구 */
+const EXECUTION_CANCELLED_MESSAGE = "Execution cancelled";
+
 export const useExecutionStore = create<ExecutionState>((set, get) => ({
   executionId: null,
   status: "idle",
@@ -1146,6 +1154,11 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
         ...CLEAR_INPUT_AFFORDANCE,
       };
     }),
+
+  cancelExecution: () => {
+    get().flushPendingToolItemsAsError(EXECUTION_CANCELLED_MESSAGE);
+    get().failExecution(EXECUTION_CANCELLED_MESSAGE);
+  },
 
   pauseForForm: (nodeId: string, formConfig: unknown) =>
     set((state) => ({

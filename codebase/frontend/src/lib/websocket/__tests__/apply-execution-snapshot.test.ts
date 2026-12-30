@@ -2251,6 +2251,29 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
   });
 });
 
+describe("applyExecutionSnapshot — 취소된 실행", () => {
+  it("응답을 기다리던 도구 항목까지 에러로 닫는다", () => {
+    useExecutionStore.getState().reset();
+    useExecutionStore.getState().startExecution("exec-1");
+    useExecutionStore.getState().addConversationMessage({
+      type: "tool",
+      toolCallId: "t1",
+      content: "",
+      toolStatus: "pending",
+      turnIndex: 0,
+    });
+
+    applyExecutionSnapshot(createExec({ status: "cancelled" }) as unknown as ExecutionData);
+
+    const state = useExecutionStore.getState();
+    expect(state.status).toBe("failed");
+    expect(state.nodeStatuses.get("__execution__")?.error).toBe("Execution cancelled");
+    expect(state.conversationMessages).toMatchObject([
+      { toolCallId: "t1", toolStatus: "error", error: "Execution cancelled" },
+    ]);
+  });
+});
+
 // CLE-EXEC-RUN-DRAWER 「결과 상세 탭」 · 「라이프사이클 · 노드 취소」 — REST 로 받은 cancelled 노드는
 // WS `execution.node.cancelled` 로 받은 노드와 같은 종료 상태여야 한다(NERV Task CLE-T-99QHNG).
 describe("cancelled 노드 — REST 스냅샷 매핑", () => {

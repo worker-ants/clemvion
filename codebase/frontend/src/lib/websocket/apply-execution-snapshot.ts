@@ -63,11 +63,10 @@ export function isTerminalServerExecutionStatus(
  *
  * Hook 외부에서 호출 가능 (Zustand 의 `useExecutionStore.getState()` 패턴).
  *
- * @param execution — REST `/executions/:id` 응답, 중지 응답(`/executions/:id/stop`) 또는
- *   WS `execution.snapshot` event 의 `execution` 필드.
+ * @param execution — REST `/executions/:id` 응답 또는 WS `execution.snapshot`
+ *   event 의 `execution` 필드.
  * @param isCancelled — 호출자가 unmount 된 경우 작업 skip. WS handler 와 에디터의
- *   REST 폴링 대체 경로는 각자 effect 실행의 해제 표시(`disposed`)를 넘긴다. 에디터의 중지
- *   버튼은 응답을 기다리는 동안 다른 실행을 열었는지를 넘긴다.
+ *   REST 폴링 대체 경로는 각자 effect 실행의 해제 표시(`disposed`)를 넘긴다.
  */
 export function applyExecutionSnapshot(
   execution: ExecutionData | null | undefined,
@@ -82,6 +81,7 @@ export function applyExecutionSnapshot(
     addNodeResult,
     completeExecution,
     failExecution,
+    cancelExecution,
     pauseForForm,
     pauseForButtons,
     pauseForConversation,
@@ -177,7 +177,7 @@ export function applyExecutionSnapshot(
     return;
   }
   if (execution.status === "cancelled") {
-    failExecution("Execution cancelled");
+    cancelExecution();
     return;
   }
   if (execution.status === "running" && prevStatus === "waiting_for_input") {
