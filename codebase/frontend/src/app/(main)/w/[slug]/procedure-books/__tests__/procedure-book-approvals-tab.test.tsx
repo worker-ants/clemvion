@@ -82,7 +82,12 @@ describe("절차집 상세 「고객 요청 승인」 탭", () => {
     getBookMock.mockResolvedValue(makeBook());
     checkMock.mockResolvedValue(CHECK_WARNINGS_ONLY);
     usagesMock.mockResolvedValue([]);
-    listMock.mockResolvedValue(makeApprovalPage([makeApprovalRequest()]));
+    // 남은 시간은 실제 시계로 계산한다. 만료 시각을 날짜로 박으면 그날이 지난 뒤로 시험이 실패한다.
+    listMock.mockResolvedValue(
+      makeApprovalPage([
+        makeApprovalRequest({ expiresAt: new Date(Date.now() + 60 * 60_000).toISOString() }),
+      ]),
+    );
     getMock.mockResolvedValue(
       makeApprovalRequest({ status: "closed", closeReason: "customer_cancelled" }),
     );
