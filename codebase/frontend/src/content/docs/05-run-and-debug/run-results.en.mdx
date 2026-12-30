@@ -213,7 +213,7 @@ A successful retry ends in one of two ways.
 
 Retry is available **once within 60 minutes**. After the window expires or a retry has already been used, you need to run the workflow again from the start. If a retry can't be made, a notification shows the reason.
 
-While the retried turn is running, you can still cancel the run with the **Stop** button in the toolbar.
+While the retried turn is running, you can still cancel the run with the **Stop** button in the toolbar. The button appears only in the editor where you clicked [Retry]. It isn't shown after you reload the page or if you open the same run elsewhere.
 
 **Once the conversation is finished**, any downstream nodes connected to the AI node (e.g. HTTP Request, Send Email) continue executing just as in a normal run.
 </Callout>
