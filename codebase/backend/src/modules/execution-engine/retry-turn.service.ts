@@ -889,7 +889,8 @@ export class RetryTurnService {
    * 상태를 바꾸면 표시가 풀린다. 이긴 쪽이 턴 도중 죽으면 표시가 남아 형제 재시도가
    * 거절되고, 부팅 스캔(`closeInterruptedRetryExecutions`)이 그 실행을 마감할 때 풀린다.
    *
-   * 표시를 읽는 곳은 모두 `executions/utils/last-turn-retry.ts` 의 판정을 쓴다. 이 claim 의 조건은 그 반대다.
+   * 표시가 있는지는 `executions/utils/last-turn-retry.ts` 의 판정으로 읽는다. 이 claim 은 표시가 없는
+   * `failed` 실행(finished_at 이 있는 실행)만 고르므로 그 판정을 쓰지 않고 조건을 직접 쓴다.
    */
   private async claimFailedExecution(
     executionId: string,

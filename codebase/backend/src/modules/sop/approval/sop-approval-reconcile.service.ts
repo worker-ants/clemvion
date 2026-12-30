@@ -53,11 +53,14 @@ SELECT DISTINCT ar.execution_id AS "executionId"
  WHERE ${sopApprovalOpenSql('ar')} AND ${sopApprovalEndedExecutionSql('e')}
  LIMIT $1`;
 
+/** 재시도 턴이 도는 중이거나 그 도중에 서버가 멈춘 실행. 고를 때와 잠근 뒤 다시 확인할 때 같은 식을 쓴다. */
+const RETRYING_SQL = retryingLastTurnSql('e');
+
 const STALE_SQL = `
 SELECT DISTINCT ar.execution_id AS "executionId"
   FROM sop_approval_request ar
   JOIN execution e ON e.id = ar.execution_id
- WHERE ${sopApprovalOpenSql('ar')} AND ${retryingLastTurnSql('e')}
+ WHERE ${sopApprovalOpenSql('ar')} AND ${RETRYING_SQL}
    AND ar.updated_at < now() - make_interval(secs => $2::int)
  LIMIT $1`;
 
@@ -174,11 +177,8 @@ export class SopApprovalReconcileService
       STALE_SQL,
       [SOP_APPROVAL_RECONCILE_BATCH_LIMIT, staleSeconds],
     );
-    return this.closeEach(
-      rows,
-      retryingLastTurnSql('e'),
-      (manager, executionId) =>
-        closeStaleSopApprovals(manager, { executionId, staleSeconds }),
+    return this.closeEach(rows, RETRYING_SQL, (manager, executionId) =>
+      closeStaleSopApprovals(manager, { executionId, staleSeconds }),
     );
   }
 
