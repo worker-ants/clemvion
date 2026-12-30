@@ -2915,6 +2915,7 @@ describe("useExecutionEvents", () => {
         useExecutionEvents({ executionId: "exec-1" }),
       );
       expect(result.current.needsRestPolling).toBe(false);
+      expect(result.current.receivingRealtime).toBe(false);
 
       act(() => {
         vi.advanceTimersByTime(9_999);
@@ -2943,6 +2944,7 @@ describe("useExecutionEvents", () => {
         });
       });
       expect(result.current.needsRestPolling).toBe(false);
+      expect(result.current.receivingRealtime).toBe(true);
     });
 
     it("이 실행의 노드 이벤트가 오면 스냅샷 없이도 꺼지고 토스트를 닫는다", () => {

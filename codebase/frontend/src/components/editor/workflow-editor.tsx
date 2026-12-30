@@ -97,7 +97,7 @@ export function WorkflowEditor() {
 
   // Subscribe to WebSocket execution events. 구독이 막히면 REST 폴링이 같은
   // store 자리를 채워 실행 패널이 비지 않는다(CLE-EXEC-RUN).
-  const { needsRestPolling } = useExecutionEvents({ executionId });
+  const { needsRestPolling, receivingRealtime } = useExecutionEvents({ executionId });
   useExecutionPollingFallback({ executionId, enabled: needsRestPolling });
 
   const handleKeyDown = useCallback(
@@ -186,7 +186,7 @@ export function WorkflowEditor() {
     <ReactFlowProvider>
       <div className="flex h-full flex-col bg-[hsl(var(--background))]">
         {/* Toolbar */}
-        <EditorToolbar />
+        <EditorToolbar receivingRealtime={receivingRealtime} />
 
         {/* Main content area */}
         <div className="flex flex-1 flex-col overflow-hidden">

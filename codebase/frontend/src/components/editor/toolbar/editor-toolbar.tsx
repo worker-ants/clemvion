@@ -41,7 +41,6 @@ import { hasMaskedMarkerLeaf } from "@/lib/utils/masked-markers";
 import { translateGraphWarning } from "@/lib/i18n/backend-labels";
 import { useHasRole } from "@/components/auth/role-gate";
 import { executionsApi } from "@/lib/api/executions";
-import { applyExecutionSnapshot } from "@/lib/websocket/apply-execution-snapshot";
 import {
   workflowTestDatasetsApi,
   type WorkflowTestDatasetData,
@@ -49,7 +48,12 @@ import {
 import { timeAgo } from "@/lib/utils/date";
 import { ExecutionHistoryPanel } from "@/components/editor/run-results/execution-history-panel";
 
-export function EditorToolbar() {
+interface EditorToolbarProps {
+  /** 이 실행의 WS 스냅샷이나 이벤트를 받고 있는지(`useExecutionEvents`). 중지 응답을 바로 반영할지 가른다. */
+  receivingRealtime: boolean;
+}
+
+export function EditorToolbar({ receivingRealtime }: EditorToolbarProps) {
   const t = useT();
   const locale = useLocale();
   const router = useRouter();
@@ -346,19 +350,23 @@ export function EditorToolbar() {
     }
   }, [workflowId, selectedNodeId, saveBeforeRun, startExecution, t]);
 
-  // 실행 중단 — POST /executions/:id/stop. 응답이 이미 `cancelled` 면 바로 화면에 반영한다. 실행이
-  // 중지를 알아채기 전에 스스로 끝나면 서버는 WS `execution.cancelled` 를 보내지 않기 때문이다
+  // 실행 중지 — POST /executions/:id/stop. 응답이 이미 `cancelled` 면 `execution.cancelled` 를 받았을 때처럼
+  // 바로 닫는다. 실행이 중지를 알아채기 전에 스스로 끝나면 서버는 그 이벤트를 보내지 않는다
   // (CLE-EXEC-CANCEL-DBGUARD). 입력 대기 중의 중지는 응답에 옛 상태가 올 수 있어 이벤트로 닫는다.
+  // 응답에는 노드 실행 행이 없어 노드 상태는 이어지는 노드 이벤트로만 바뀐다. 실시간 이벤트를 받지 못하는
+  // 동안에는 여기서 닫지 않는다. 닫으면 폴링이 멈추므로 노드 행까지 담은 폴링 · 스냅샷에 맡긴다.
   const handleStop = useCallback(async () => {
     if (!executionId || cancelling) return;
     setCancelling(true);
     try {
       const stopped = await executionsApi.stop(executionId);
-      if (stopped.status === "cancelled") {
-        applyExecutionSnapshot(
-          stopped,
-          () => useExecutionStore.getState().executionId !== executionId,
-        );
+      if (receivingRealtime && stopped.status === "cancelled") {
+        const store = useExecutionStore.getState();
+        // 응답을 기다리는 동안 다른 실행을 열었으면 그 화면을 건드리지 않는다.
+        if (store.executionId === executionId) {
+          store.flushPendingToolItemsAsError("Execution cancelled");
+          store.failExecution("Execution cancelled");
+        }
       }
       toast.success(t("executions.stopped"));
     } catch (error) {
@@ -367,7 +375,7 @@ export function EditorToolbar() {
     } finally {
       setCancelling(false);
     }
-  }, [executionId, cancelling, t]);
+  }, [executionId, cancelling, receivingRealtime, t]);
 
   const handleExport = useCallback(async () => {
     if (!workflowId) return;

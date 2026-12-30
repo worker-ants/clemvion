@@ -66,6 +66,11 @@ interface UseExecutionEventsReturn {
    * 바로 켜지고 토스트는 10초를 기다린다.
    */
   needsRestPolling: boolean;
+  /**
+   * 이 실행의 스냅샷이나 이벤트를 받고 있는지(`RealtimePhase` 가 `receiving`). 거짓이면 스냅샷이 오거나
+   * REST 폴링이 켜져 store 를 채우기를 기다리는 중이다.
+   */
+  receivingRealtime: boolean;
 }
 
 /**
@@ -1322,5 +1327,6 @@ export function useExecutionEvents({
   return {
     isConnected,
     needsRestPolling: !!executionId && realtimePhase === "fallback",
+    receivingRealtime: !!executionId && receivingRealtime,
   };
 }

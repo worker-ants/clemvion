@@ -229,14 +229,14 @@ export const executionsApi = {
   },
 
   /**
-   * 실행 중단 (사용자 cancel 버튼 — spec/conventions/node-cancellation.md).
-   * `POST /executions/:id/stop`. running / waiting_for_input / pending 상태와 마지막 턴을
-   * 재시도하는 동안 호출할 수 있다. 갱신된 실행을 돌려준다. 입력 대기 중이었으면 큐를 거쳐
-   * 취소하므로 응답이 아직 `waiting_for_input` 일 수 있고 그때는 WS `execution.cancelled` 로 안다.
+   * 실행 중지(CLE-EXEC-CANCEL). `POST /executions/:id/stop`. running / waiting_for_input /
+   * pending 상태와 마지막 턴을 재시도하는 동안 호출할 수 있다. 갱신된 실행을 요약으로 돌려주므로
+   * 노드 실행 행(`nodeExecutions`)이 없다. 입력 대기 중이었으면 큐를 거쳐 취소하므로 응답이 아직
+   * `waiting_for_input` 일 수 있고 그때는 WS `execution.cancelled` 로 안다.
    */
-  stop: async (id: string): Promise<ExecutionData> => {
+  stop: async (id: string): Promise<Omit<ExecutionData, "nodeExecutions">> => {
     const { data } = await apiClient.post(`/executions/${id}/stop`);
-    return unwrap<ExecutionData>(data);
+    return unwrap<Omit<ExecutionData, "nodeExecutions">>(data);
   },
 
   /**

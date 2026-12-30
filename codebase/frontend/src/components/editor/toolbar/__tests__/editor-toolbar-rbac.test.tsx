@@ -73,7 +73,7 @@ function renderToolbar() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <EditorToolbar />
+      <EditorToolbar receivingRealtime={false} />
     </QueryClientProvider>,
   );
 }
