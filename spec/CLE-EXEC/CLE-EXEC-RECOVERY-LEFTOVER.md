@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-LEFTOVER"
 title: "장애 복구와 안전 종료 — 끝난 실행에 남은 상태 정리"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "07c70982619b218ab340c42096c363a0275d93868d1c29c6a259b8f4104b8594"
+content_hash: "7666ccf998d32e2598c5e036020bf23eac26cc975db2dd88fc6ae757ed9ec904"
 read_as: "approved_fallback"
 task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "bd7446e37ef77e250603c6c12796cbb0de12c0f7a067a7fca736dfcf4fc6bca0"
-etag: "sha256-6d072acccab502da0469ed5dd8f5ad69075a6793bafe75829040b4b588c95bd9"
+mirror_sha256: "5f3f6060d93e0d464c489e67cb60aba1b715ac3a604c824a9fc3db9f4e71eec4"
+etag: "sha256-c4fb6810f0da5717fcf7d87370e99cc695b2ece84d3231e11f1b98d41601ef77"
 ---
 ## 개요
 
@@ -92,6 +92,7 @@ etag: "sha256-6d072acccab502da0469ed5dd8f5ad69075a6793bafe75829040b4b588c95bd9"
 
 - **판정은 최근 30분 안에 시작한 노드가 있는지로 한다**: 턴이 살아 있는지 DB 에는 표시가 없다. (d) 와 같은 `STUCK_RECOVERY_STALE_MS` 를 쓰면 (d) 가 남긴 `running` 행이 있는 실행을 (e) 가 먼저 닫는 일이 없다. 2026-07-04 에 폐기한 실행 단위 30분 일괄 실패와는 대상이 다르다. 그 방식은 도는 `running` 실행을 실패로 바꿨다. 이 단계는 이미 `failed` 인 실행의 빈 필드만 채운다.
 - **대가**: 노드 하나가 30분 넘게 도는 재시도 턴이 다른 인스턴스에 살아 있으면 그 실행도 닫힌다. 그 뒤 같은 실행의 다른 노드를 재시도하면 두 턴이 함께 돌 수 있다. 부팅이 겹치고 한 노드가 30분을 넘겨야 생기는 일이라 받아들인다. 살아 있던 턴이 끝나면 그 결과가 `finished_at` 과 `error` 를 다시 쓴다.
+- **중지가 이벤트를 내지 않는 것은 받아들인다**: 실행을 중지하는 요청은 재시도 턴이 아직 도는지 알 수 없다. 여기서 `execution.cancelled` 를 내면 살아 있는 턴이 취소를 알아채고 마감할 때 같은 이벤트가 한 번 더 나간다. 실행 상태는 DB 에 바로 `cancelled` 로 남는다. 중지를 누른 편집기는 중지 응답을 받아 실행을 끝난 상태로 바꾼다. 같은 실행을 열어 둔 다른 화면은 새로고침하거나 [REST 폴링 대체 경로](CLE-EXEC-RUN-SYNC.md#노드-결과-수집) 로 응답을 받아야 취소를 안다.
 - **재구동하지 않는다**: 재시도 턴은 사용자가 고른 행동이고 배달 claim 이 이미 `_retryState` 를 지웠다. 다시 돌리면 도구 호출이 사용자 모르게 되풀이될 수 있다.
 - **에러 코드는 새로 만들지 않는다**: 서버가 멈춰 끝난 실행을 뜻하는 `SERVER_INTERRUPTED` 가 이미 있다. 노드 경계 확인도 이 코드를 읽어 dispatch 를 멈춘다([노드 취소 규칙 10](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드)). 그래서 같은 실행의 Background 본문이 다른 인스턴스에서 30분 넘는 노드를 돌리고 있었으면 그 노드가 끝난 뒤 본문도 멈춘다. 안전 종료가 실행을 닫을 때와 같은 결과라 따로 가르지 않는다. 처음 실패한 이유는 claim 이 비워 되살릴 수 없다. 그 이유는 실패한 노드 실행 행의 `error` 에 남아 있다.
 - **기각: 옛 에러를 따로 보관하기**: 새 컬럼이나 `_retryState` 확장이 필요하다. 노드 실행 행에 같은 내용이 있어 얻는 것이 적다.
@@ -101,3 +102,5 @@ etag: "sha256-6d072acccab502da0469ed5dd8f5ad69075a6793bafe75829040b4b588c95bd9"
 
 - `codebase/backend/src/modules/execution-engine/recovery/stuck-execution-recovery.service.ts` (`closeOrphanRunningNodeExecutions` · `closeInterruptedRetryExecutions`)
 - `codebase/backend/src/modules/execution-engine/recovery/orphan-running-node-executions.sql.ts` (종결된 실행 아래 남은 노드 실행 행을 고르는 SQL)
+- `codebase/backend/src/modules/executions/utils/last-turn-retry.ts` (마지막 턴을 재시도하는 실행인지 가리는 조건)
+

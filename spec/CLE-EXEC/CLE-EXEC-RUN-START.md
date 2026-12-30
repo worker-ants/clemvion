@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-START"
 title: "에디터 실행과 디버깅 — 실행 시작·중지와 캔버스 표시"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "e117e7316bb5b6dcad8296a186749021bf5f99095dc8a39c9d23e85f6ded428b"
+content_hash: "a322567b5f24cf38a54edf1599bc71561eaaedae674d73a556fc915e81baa0a5"
 read_as: "approved_fallback"
 task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "351836c6cc89fcb7fc99496fe9b67654f07446ed3579a7de8612dac3f877f9ce"
-etag: "sha256-92d6d8ab15daab812eaa1b1cb30e70dfc937b482c05cfbc663e63481d570a678"
+mirror_sha256: "e24403e693cbc777c374258d5a277476e839d87fead7d9c1cca949fd21a69a9c"
+etag: "sha256-e7be09a5df0483e7acdea5e278e9bb0803089626c81daf4ed61d0d3d7c953924"
 ---
 ## 개요
 
@@ -154,6 +154,7 @@ AI 에이전트 노드가 멀티턴으로 입력을 기다리면 다음처럼 �
 | 동작 | 현재 실행 중인 노드가 끝난 뒤 멈춘다 (graceful) |
 | 강제 중단 | 중지 버튼을 3초 이상 누르면 즉시 중단한다(Force). 정의가 갈린다. [미결 사항](CLE-EXEC-RUN.md#미결-사항) 참조 |
 | 결과 상태 | 실행 상태 `cancelled` |
+| 화면 반영 | 중지 응답이 `cancelled` 면 편집기가 실행을 바로 끝난 상태로 바꾼다. 실행이 중지를 알아채기 전에 스스로 끝나면 `execution.cancelled` 이벤트가 나가지 않기 때문이다([DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드)). 입력 대기 중의 중지는 큐를 거쳐 처리되므로 응답이 아직 `waiting_for_input` 일 수 있고 그때는 이벤트를 받고 바꾼다. 같은 실행을 열어 둔 다른 화면은 이벤트가 없으면 새로고침하거나 [REST 폴링 대체 경로](CLE-EXEC-RUN-SYNC.md#노드-결과-수집) 로 응답을 받아야 취소를 안다 |
 | 권한 | 편집자 이상. 뷰어에게는 중지 버튼이 보이지 않고(프런트 `canEdit` 가드), 서버도 `@Roles('editor')` 로 403 을 낸다. 근거는 [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md) 권한 매트릭스의 "Workflow 실행" 행(소유자·관리자·편집자 허용, 뷰어 불가)이다 |
 
 중지는 REST `POST /api/executions/:id/stop` 으로 보낸다. 진행 중인 노드가 중지를 언제 알아채는지는 [노드 취소](CLE-EXEC-CANCEL.md) 가 정한다.
@@ -250,3 +251,4 @@ Presentation 노드 결과는 실행 결과 드로어와 설정 패널 Info 탭 
 - **근거**: 약속한 표면이 하나도 없는데 구현됨으로 두면 거짓 약속이 되고 맡은 계획도 없어 영원히 부분 구현 부채로 남는다. 설계는 이 문서에 남기되 미구현임을 밝혀 문서 전체의 구현 상태와 맞춘다. 나머지 기능은 모두 구현됐다.
 - **함께 정리한 곳**: WebSocket 이벤트·명령의 브레이크포인트 행, 옛 에디터 PRD 의 ED-DB-05, 사용자 가이드의 브레이크포인트 안내를 모두 미구현 표기로 맞췄다(가이드 안내는 삭제).
 - **다시 도입하는 길**: 우선순위가 올라가면 별도 계획과 스펙 개정으로 정식 기능으로 올리고 위 표기를 되돌린다.
+

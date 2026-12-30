@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL"
 title: "노드 취소"
 type: "convention"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "34ca04a99938615077114d17601b4d8182c0f1bd8ebba068485fe6b03cca1f56"
+content_hash: "4dd825a3be2b6d54a5ece134473997e929c0f943bb190d4bae6426d9868a1ed0"
 read_as: "approved_fallback"
 task: "CLE-T-ZD6VKJ"
 source_paths: ["spec/conventions/node-cancellation.md"]
-mirror_sha256: "63f1e2a9d0c234bd18d9a57544578524475143516540c8bcee79728fb7173c79"
-etag: "sha256-bec4bd466e999900bae176d9ae29889ac78dea73e674873733cde79cc5f7798c"
+mirror_sha256: "7c0eaab474b91696c495616e355c9b3507ea02b74056fda2665a3e50d224ac31"
+etag: "sha256-6c73e7963043271fa6e6a619dc49d088a8bc87e6bf0c6566a70a0e3db5d218c7"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/node-cancellation.md` (전체) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -24,7 +24,7 @@ etag: "sha256-bec4bd466e999900bae176d9ae29889ac78dea73e674873733cde79cc5f7798c"
 
 - **Parallel `cancel-others-on-fail`**: 첫 분기가 실패하면 다른 분기의 외부 I/O 를 바로 멈춘다. Parallel 노드를 설계할 때 이 정책에 노드 취소가 필요하다고 정했다.
 - **워크플로우 시간 한도**: 실행 시간 한도를 넘으면 진행 중인 노드의 외부 I/O 를 멈춘다(규칙 6).
-- **사용자 실행 중지**: UI 에서 실행 중인 워크플로우를 멈춘다(규칙 7). 최종 `cancelled` 는 WebSocket `execution.cancelled` 이벤트로 확정된다.
+- **사용자 실행 중지**: UI 에서 실행 중인 워크플로우를 멈춘다(규칙 7). 편집기는 중지 응답이 `cancelled` 면 바로, 아니면 WebSocket `execution.cancelled` 이벤트를 받아 실행을 끝난 상태로 바꾼다([화면 반영](CLE-EXEC-RUN-START.md#실행-중지)).
 - **안전 종료**: 서버가 끝날 때 진행 중인 노드의 외부 I/O 를 멈춘다(규칙 8).
 - **동기 서브 워크플로우 시간 한도**: 워크플로우 호출 노드의 동기 호출이 설정한 한도를 넘기면 진행 중인 안쪽 노드의 외부 I/O 를 멈춘다(규칙 9).
 - **결과를 기다리는 자식 실행**: 부른 쪽이 더 기다리지 않으면 자식의 진행 중인 노드를 멈춘다(규칙 9).
@@ -199,3 +199,4 @@ NERV Task `CLE-T-WZ77R2` 에서 정했다. 그 전에는 [워크플로우 호출
 
 - **`Promise.race` 로 먼저 돌아오지 않는다**: 동기 호출은 부모 실행 컨텍스트와 노드 출력 캐시를 같이 쓴다. race 로 호출만 먼저 돌아오면 안쪽 노드는 계속 돌면서 같은 컨텍스트에 쓴다. 그래서 컨텍스트 신호로 안쪽 노드를 끊고 노드 경계에서 호출을 멈춘다. race 는 이 이유로 기각했다.
 - **끊긴 안쪽 노드는 `cancelled` 로 남긴다**: 이 한도는 서버가 끊은 중단이 아니고 호출 하나에 사용자가 설정한 한도다. 그래서 서버 쪽 중단 태그(규칙 23)를 싣지 않는다. 한도 이유의 이름을 `AbortError` 로 둔 것은 핸들러가 이미 쓰는 취소 판정(규칙 3)을 그대로 쓰려는 것이다.
+

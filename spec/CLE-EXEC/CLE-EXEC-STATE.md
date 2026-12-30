@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE"
 title: "실행 상태 머신과 대기·재개"
 type: "design"
-version: 31
+version: 32
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "4d2632c07b3cac9eb53354d4d601d763b98faa9a9f7b176f46195fa11b27a6ff"
+content_hash: "c8f3be99a7584f58998ca5264c094432955965f240ac3708d94f910ff60a7c9d"
 read_as: "approved_fallback"
 task: "CLE-T-ZD6VKJ"
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "761a4e701103254beb687b93adc5933acdba1905ea150377919bf6598ed907c9"
-etag: "sha256-9870d7d314a971d8fcfc0297a654d5ae15b33d24750af48cd6acf0c0925c1502"
+mirror_sha256: "7cf488de62cd809a37233363d44855f932557cdbe0682ec4fdab742142b56275"
+etag: "sha256-8016e5c4aac47c46085b76dfe45a4b8bd0e97fb895fc8452639fc9216656a1f8"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§1.1~§1.3, Rationale 중 상태 전이·대기·재개·마지막 턴 재시도 항목) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -115,7 +115,7 @@ stateDiagram-v2
 종결된 실행 행에 대한 쓰기의 예외는 둘이다.
 
 - 엔진은 REST 중지로 `cancelled` 가 된 행에 마지막 실행 구간을 `active_running_ms` 에만 더한다. 이 쓰기는 상태와 종결 컬럼(`finished_at` · `duration_ms`)을 바꾸지 않아 종결 가드 대상이 아니다. 근거는 [REST 중지 실행의 마지막 구간은 중지 시각까지 센다](CLE-EXEC-DATA-MODEL.md#rest-중지-실행의-마지막-구간은-중지-시각까지-센다) 에 있다.
-- 마지막 턴 재시도의 실행 단위 claim 은 `failed` 행의 종결 컬럼 셋(`finished_at` · `error` · `duration_ms`)을 비운다. 조건은 `status = 'failed' AND finished_at IS NOT NULL` 이고 상태는 `failed` 그대로다. 같은 실행의 재시도 턴을 하나만 들이려는 쓰기다. 규칙은 [재시도 전제와 재시도 턴 시작](CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작), 근거는 [같은 실행의 재시도는 실행 단위 claim 으로 하나만 들인다](CLE-EXEC-STATE-RETRY.md#같은-실행의-재시도는-실행-단위-claim-으로-하나만-들인다) 에 있다.
+- 마지막 턴 재시도의 실행 단위 claim 은 `failed` 행의 종결 컬럼 셋(`finished_at` · `error` · `duration_ms`)을 비운다. 조건은 `status = 'failed' AND finished_at IS NOT NULL` 이고 상태는 `failed` 그대로다. 비운 컬럼은 재시도 턴의 마감, 중지, [부팅 복구 스캔](CLE-EXEC-RECOVERY-LEFTOVER.md#멈춘-재시도-턴의-실행)이 다시 쓴다. 규칙은 [재시도 전제와 재시도 턴 시작](CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작), 근거는 [같은 실행의 재시도는 실행 단위 claim 으로 하나만 들인다](CLE-EXEC-STATE-RETRY.md#같은-실행의-재시도는-실행-단위-claim-으로-하나만-들인다) 에 있다.
 
 조건부 UPDATE 결과를 읽을 때는 `RETURNING` 결과가 `[rows, affectedCount]` 튜플이라는 점을 지켜야 한다. 이 규칙은 [raw SQL 결과 읽기 규약](../CLE-ENG/CLE-ENG-RAWQUERY.md) 에 있다.
 
@@ -255,3 +255,4 @@ rehydration 실패 세 경우(`RESUME_CHECKPOINT_MISSING`·`RESUME_FAILED`·`RES
 결정일: 2026-11-12
 
 → [입력 대기와 재개 상태](CLE-EXEC-STATE-RESUME.md#ai-대화-재개-스냅샷도-대기로-정규화한다)
+
