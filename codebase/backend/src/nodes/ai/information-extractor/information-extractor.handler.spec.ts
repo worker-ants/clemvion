@@ -785,9 +785,12 @@ describe('InformationExtractorHandler', () => {
 
       const output = result as unknown as Record<string, unknown>;
       expect(output.status).toBe('waiting_for_input');
-      expect(output.config).toMatchObject({
+      expect(output.config).toEqual({
         schema: rawSchema,
         mode: 'multi_turn',
+        model: 'gpt-4o',
+        inputField: '{{ $node["Chat"].output.message }}',
+        maxTurns: 5,
         maxCollectionRetries: '{{ vars.retries }}',
       });
       // 다음 턴의 LLM 호출은 평가된 스키마를 쓴다(원본 에코와 무관).
@@ -1078,9 +1081,13 @@ describe('InformationExtractorHandler', () => {
       expect(conv.message).toBe('다시 주문번호를 알려주세요');
       expect(conv.turnCount).toBe(2);
       // rawConfig 가 없는 옛 상태 행은 평가된 상태 값으로 에코한다.
-      expect(output.config).toMatchObject({
+      expect(output.config).toEqual({
         schema: multiTurnSchema,
         mode: 'multi_turn',
+        model: 'gpt-4o',
+        instructions: '',
+        examples: [],
+        maxTurns: 5,
         maxCollectionRetries: 3,
       });
     });
@@ -1110,9 +1117,11 @@ describe('InformationExtractorHandler', () => {
 
       const output = result as Record<string, unknown>;
       expect(output.status).toBe('waiting_for_input');
-      expect(output.config).toMatchObject({
+      expect(output.config).toEqual({
         schema: rawSchema,
         mode: 'multi_turn',
+        model: 'gpt-4o',
+        maxTurns: 10,
         maxCollectionRetries: '{{ vars.retries }}',
       });
     });

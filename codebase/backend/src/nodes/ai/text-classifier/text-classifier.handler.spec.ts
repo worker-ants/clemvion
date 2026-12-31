@@ -1,4 +1,7 @@
-import { TextClassifierHandler } from './text-classifier.handler';
+import {
+  buildTextClassifierConfigEcho,
+  TextClassifierHandler,
+} from './text-classifier.handler';
 import { textClassifierNodeConfigSchema } from './text-classifier.schema';
 import { ExecutionContext } from '../../core/node-handler.interface';
 import { createEmptyConversationThread } from '../../../shared/conversation-thread/conversation-thread.types';
@@ -604,6 +607,17 @@ describe('TextClassifierHandler', () => {
         ...declared,
         multiLabel: false,
       });
+    });
+
+    it('필드마다 자기 원본 값을 싣는다', () => {
+      const raw = Object.fromEntries(
+        Object.keys(textClassifierNodeConfigSchema.shape).map((key) => [
+          key,
+          `raw ${key}`,
+        ]),
+      );
+
+      expect(buildTextClassifierConfigEcho(raw)).toStrictEqual(raw);
     });
 
     it('should include multiLabel: false in config output', async () => {
