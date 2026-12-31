@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD"
 title: "대화 스레드"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "6514ce6dd08fdbabf8f4438026b77d570d5126cbf54726bf43736b6cbb1fb979"
+content_hash: "4a1a825b668c53956dbf45e83049275d616d5a601b7ba534ce761660d7a80671"
 read_as: "approved_fallback"
-task: "CLE-T-TNNA2J"
+task: "CLE-T-MJ1G0V"
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "a20cf21023f67c0cc4a48547f97b7ecee39b14c52c039fa06dc6937bbbd856ea"
-etag: "sha256-c17bc6d63de6c432899d4a8b7bb265583712f6ead828e42233a6bc15fedda423"
+mirror_sha256: "71277fef444cc3cbf8e1209452dcd9aa85790d9c91a1e97d162ed47f9297a68f"
+etag: "sha256-1e3593d725b330e58476a6d4b0653177dc6f5b69f6ba5d0c6c4fa2db954eb197"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§1~§8, 1–467행. §9 미리보기 렌더 규칙과 §8.1·§8.2·§8.5 근거는 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 에 있다) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -116,6 +116,7 @@ etag: "sha256-c17bc6d63de6c432899d4a8b7bb265583712f6ead828e42233a6bc15fedda423"
 | `nodeId` | UUID | `system_error` 를 낸 노드 식별자 스냅샷 |
 | `nodeLabel` | string | 그 노드 라벨 스냅샷 |
 | `nodeExecutionId?` | UUID | 노드 실행 행 PK. 마지막 턴 재시도(`execution.retry_last_turn`) 명령의 payload 키다. 실시간 화면에서는 마지막 턴 재시도를 받는 노드(AI Agent · SOP 에이전트)의 항목에만 있다. 정보 추출기 항목과 내역 화면의 합성(`parseHistoryMessages`)에는 없다(UI 가 재시도 버튼을 자동으로 숨긴다) |
+| `rowId?` | UUID | 에러가 난 노드 실행 행의 ID. 화면에서 고른 행의 에러인지 가릴 때 쓰고 재시도 명령에는 쓰지 않는다. 실시간 화면에서 노드 완료 · 실패 이벤트로 만든 항목에 노드와 상관없이 있다. 내역 화면의 합성에는 없다 |
 
 #### `rag` 데이터
 
@@ -179,7 +180,12 @@ etag: "sha256-c17bc6d63de6c432899d4a8b7bb265583712f6ead828e42233a6bc15fedda423"
 
 값을 더할 때 모든 처리 분기 위치를 등록하는 것은 [인터랙션 타입 레지스트리](CLE-IX-TYPES.md) 가 강제한다. 변환 함수는 AST 가드가, 렌더 분기는 TS exhaustive switch 가 막는다. 실패해도 대화를 지우지 않는 store 정책(Inv-6)과 `system` 행과의 시각 구분 근거는 [대화 미리보기 §새 실행만 대화를 지운다](../CLE-EXEC/CLE-EXEC-PREVIEW.md#새-실행만-대화를-지운다-inv-6) 에 있다.
 
+### `system_error` 의 행 ID 를 재시도 키와 따로 둔다
+
+결정일: 2026-12-31
+
+`nodeExecutionId` 와 `rowId` 에는 같은 행의 ID 가 들어가지만 뜻이 다르다. `nodeExecutionId` 는 재시도 명령의 키이고 화면에서는 이 값이 있을 때만 재시도 버튼을 켠다. 모든 노드의 항목에 이 값을 실으면 마지막 턴 재시도를 받지 않는 정보 추출기도 재시도할 수 있는 에러에서 버튼이 켜진다. 반대로 이 값으로 고른 행의 에러인지 가리면 정보 추출기의 끝난 앞 행을 골랐을 때 다른 행의 대화가 보인다. 그래서 행을 가리는 데 쓰는 값을 따로 둔다.
+
 ### `rag` 를 프런트엔드 합성 출처로 둔다
 
 지식 저장소 검색을 대화 타임라인의 일급 이벤트로 보이기 위해 `rag` 출처를 프런트엔드 합성 값으로 뒀다. 백엔드 다섯 값은 그대로이고 1차 소스는 `meta.turnDebug[].ragSources` 다. 이 소스를 고른 이유, `ai_tool` 을 다시 쓰지 않는 이유, "대화 턴 1차 소스는 스레드" 원칙과의 관계, 옛 데이터 한계는 [대화 미리보기 §`rag` 줄을 보조 관찰성 레인으로 둔다](../CLE-EXEC/CLE-EXEC-PREVIEW.md#rag-줄을-보조-관찰성-레인으로-둔다) 에 있다. 2026-10-10 에 `rag` 를 «`kb_*` 도구 호출이 가져온 청크의 타임라인 표시» 로 정했다. LLM 호출 전 자동 검색을 새로 만드는 안을 기각한 근거는 [RAG 검색](../CLE-KB/CLE-KB-SEARCH.md) 의 Rationale 에 있다.
-
