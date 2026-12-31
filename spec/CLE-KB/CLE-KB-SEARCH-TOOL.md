@@ -2,19 +2,19 @@
 id: "CLE-KB-SEARCH-TOOL"
 title: "RAG 검색 — 도구 결과 · 출력 메타 · 에러"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-SEARCH"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-SEARCH"]
 area: "CLE-KB"
-content_hash: "b8dffbd84c4ea016faac869e3db4720a68ec0a54bbb9a2964068c170ef9e5832"
+content_hash: "d4cc2e072e56acd54c5a7877ebca2e9bc04db92abb5b2a43aa6b1c77c01c7ca8"
 read_as: "approved_fallback"
 task: "CLE-T-SEFFPS"
 source_paths: []
-mirror_sha256: "bec6530e2cbcad8d4e6359d3d11de25a551056aa313488aa18917501791a5b3f"
-etag: "sha256-48790d6086d68c3d2c9d6f059104f4a551ef26740260701052f3d79b70fe1bbe"
+mirror_sha256: "74289f01a939eb1345ac22d6e5018c0ffc89f52b87a5aa719baf05fae7da9a53"
+etag: "sha256-deb04fc256c142558d8b5b5839edec0062acce37906e4175df5c299804bc681b"
 ---
 ## 개요
 
@@ -257,6 +257,8 @@ AI 노드가 지식 저장소를 부르려 했으면(`ragDiagnostics.attempted=t
 - 기각: `search_failed` 로 돌려주는 안. 다시 시도하면 회복될 수 있는 실패로 읽힌다.
 - 기각: `reembedding_required` 를 같이 쓰는 안. 지원 차원 밖의 모델은 재임베딩해도 그대로라 틀린 안내가 된다.
 - 기각: `skipReason` 값을 새로 두는 안. 노드 요약에는 검색 불가라는 사실이면 충분하고 사유는 그 호출의 도구 결과에 있다.
+
+지식 저장소 목록과 상세 화면에는 이 두 사유의 경고를 두지 않는다. 화면이 받는 저장소 정보에는 저장 청크 차원만 있고 지원 차원 목록이 없으며, 질의 벡터의 차원은 검색할 때만 알 수 있다.
 
 ### 이번 범위를 경고 노출로 한정한 이유
 

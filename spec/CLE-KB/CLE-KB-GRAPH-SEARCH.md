@@ -2,19 +2,19 @@
 id: "CLE-KB-GRAPH-SEARCH"
 title: "Graph RAG — 검색 흐름"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-GRAPH"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-GRAPH"]
 area: "CLE-KB"
-content_hash: "7ffb2f4ee4d676e8ae54727fb591130cd06ddeac06a1573e894c24a6e015d5c3"
+content_hash: "fee30528f5f9828759344d057c375232a7ecf19f82d0bd14a1f46ca4cd9a7654"
 read_as: "approved_fallback"
-task: "CLE-T-676BSB"
+task: "CLE-T-SEFFPS"
 source_paths: []
-mirror_sha256: "550b2d4185726663095fbb95e3297bd90afac1d423046e8b2ae2151529244225"
-etag: "sha256-56cf8b1b4937a58dffdc95c0dbbf2ab8d3b7ce33e1daf21bd3693a44de891d90"
+mirror_sha256: "d9d69797bc5dc86d34dc658bf3b7727be61d19e4bd17484db447180b7d1b3914"
+etag: "sha256-ba72eca7ec7d9b00499dce736c8f084fbbf51b87cc4289cff42300add67253b2"
 ---
 ## 개요
 
@@ -45,7 +45,7 @@ flowchart TD
    - 중심성 가중치 = `log(entity.mention_count + 1) / log(MAX_MENTION + 1)`
 7. 합친 결과를 동적 점수 컷(주입 토큰 예산, 주입 상한, 명시한 `top_k` 가 있으면 그 값)으로 LLM 컨텍스트에 넣는다([RAG 검색](CLE-KB-SEARCH.md)).
 
-확장 청크 상한(`expandedChunkLimit`)은 확장으로 더 가져오는 청크 수의 상한이다. 가져오는 폭 전체는 `vectorSeedTopK + expandedChunkLimit` 이다. 최종으로 넣는 수는 동적 점수 컷이 정한다. seed 개수(기본 5)가 HNSW 기본 `ef_search` 40 보다 작아 seed 쿼리는 `ef_search` 를 올리지 않는다. 저장 청크 차원이 NULL 인 지식 저장소는 seed 쿼리를 실행하지 않고 검색 불가로 처리한다([RAG 검색](CLE-KB-SEARCH.md)).
+확장 청크 상한(`expandedChunkLimit`)은 확장으로 더 가져오는 청크 수의 상한이다. 가져오는 폭 전체는 `vectorSeedTopK + expandedChunkLimit` 이다. 최종으로 넣는 수는 동적 점수 컷이 정한다. seed 개수(기본 5)가 HNSW 기본 `ef_search` 40 보다 작아 seed 쿼리는 `ef_search` 를 올리지 않는다. 저장 청크 차원이 NULL 이거나 지원 차원 밖인 지식 저장소와 질의 벡터의 차원이 다른 지식 저장소는 seed 쿼리를 실행하지 않고 검색 불가로 처리한다([RAG 검색](CLE-KB-SEARCH.md)).
 
 리랭킹이 켜진 Graph 지식 저장소는 seed 와 확장 뒤 상위 후보 풀만큼 잘라 리랭킹으로 넘긴다. 리랭킹은 [RAG 검색](CLE-KB-SEARCH.md) 에서 정한다.
 

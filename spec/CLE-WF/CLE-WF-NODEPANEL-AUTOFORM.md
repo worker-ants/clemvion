@@ -2,19 +2,19 @@
 id: "CLE-WF-NODEPANEL-AUTOFORM"
 title: "노드 포트와 설정 패널 — auto-form"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-NODEPANEL"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-NODEPANEL"]
 area: "CLE-WF"
-content_hash: "43cfdc39c07a9695d7a5de096c85ce48550e56404a3ae8c10607970ad3074cd6"
+content_hash: "f0e5b2db6dd0144f6bd80a3a21a1c880b265df82a31bb9509e5aaeec7d50395f"
 read_as: "approved_fallback"
-task: "CLE-T-TMWBYF"
+task: "CLE-T-SEFFPS"
 source_paths: []
-mirror_sha256: "5aa68830c4983ad627769994069f97f644d9476cabf88ef6b0c1b62a722b5d0d"
-etag: "sha256-2da2633fcee834a772a5cc03df2b253ad50d4270b0ae0f0ce9558e833f790267"
+mirror_sha256: "8af06064e7fd94a03003dd9181a426d077cd09ea42c4695c100297f76ee98a7f"
+etag: "sha256-6dcde9134e3b39648645d76fc64ba2092264c9110a13091f005f78b7ac66d2fa"
 ---
 ## 개요
 
@@ -73,7 +73,7 @@ Settings 탭의 노드별 설정 폼은 두 트랙으로 그린다(`node-configs
 - 화면을 열기만 해서는 저장된 값을 바꾸지 않는다.
 - 숫자가 아닌 글자는 저장하지 않는다.
 - SOP 에이전트 노드의 유사도 임계값은 비우면 값을 지운다. 값이 없을 때 실행이 쓰는 값과 화면에 보이는 기본값이 0.7 로 같아서 결과는 다른 칸과 같다.
-- AI 에이전트 노드는 유사도 임계값 0 을 실행할 때 0.7 로 읽는다. 저장과 표시는 이 규칙을 따르고 실행의 차이는 NERV Task `CLE-T-SEFFPS` 가 맡는다.
+- AI 에이전트 노드는 유사도 임계값 0 을 실행할 때 기본값 0.7 로 읽는다. 저장과 표시는 위 표를 따른다. 이유는 [RAG 검색 — 유사도 검색 · 리랭킹 · 점수 컷](../CLE-KB/CLE-KB-SEARCH-RANK.md) 의 Rationale 「노드 설정의 유사도 임계값 `0` 을 기본값으로 읽는 이유」에 있다.
 
 ## 트랙 배정 현황
 
