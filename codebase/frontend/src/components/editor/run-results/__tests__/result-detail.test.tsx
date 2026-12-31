@@ -1265,10 +1265,13 @@ describe("ResultDetail", () => {
     });
 
     it.each([
-      ["실패한 그 행이면 store 의 대화가", "row-2", "failed" as const, "이번 회차 질문"],
-      ["그 행을 이어 가는 재시도면 store 의 대화가", "row-3", "running" as const, "이번 회차 질문"],
-      ["같은 노드의 끝난 앞 행이면 저장된 대화가", "row-1", "failed" as const, "앞 회차 질문"],
-    ])("에러로 끝난 대화가 떠 있을 때 고른 행이 %s 보인다", (_label, nodeExecutionId, status, shown) => {
+      ["실패한 그 행이면 store 의 대화가", "row-2", "failed" as const, "row-2", "이번 회차 질문"],
+      ["그 행을 이어 가는 재시도면 store 의 대화가", "row-3", "running" as const, "row-2", "이번 회차 질문"],
+      ["같은 노드의 끝난 앞 행이면 저장된 대화가", "row-1", "failed" as const, "row-2", "앞 회차 질문"],
+      // 정보 추출기는 마지막 턴 재시도를 받지 않아 에러 줄에 재시도 키가 없다.
+      ["재시도 키가 없는 노드의 실패한 그 행이면 store 의 대화가", "row-2", "failed" as const, undefined, "이번 회차 질문"],
+      ["재시도 키가 없는 노드의 끝난 앞 행이면 저장된 대화가", "row-1", "completed" as const, undefined, "앞 회차 질문"],
+    ])("에러로 끝난 대화가 떠 있을 때 고른 행이 %s 보인다", (_label, nodeExecutionId, status, retryKey, shown) => {
       render(
         <ResultDetail
           result={makeResult({
@@ -1305,7 +1308,8 @@ describe("ResultDetail", () => {
                 retryable: true,
                 nodeId: "agent",
                 nodeLabel: "AI",
-                nodeExecutionId: "row-2",
+                nodeExecutionId: retryKey,
+                rowId: "row-2",
               },
             },
           ]}

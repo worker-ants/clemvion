@@ -1198,8 +1198,8 @@ export function ResultDetail({
       !(
         isFinishedResult(result) &&
         result.nodeExecutionId &&
-        systemError.nodeExecutionId &&
-        systemError.nodeExecutionId !== result.nodeExecutionId
+        systemError.rowId &&
+        systemError.rowId !== result.nodeExecutionId
       ),
   );
   const historyMessages = isConversationHistory

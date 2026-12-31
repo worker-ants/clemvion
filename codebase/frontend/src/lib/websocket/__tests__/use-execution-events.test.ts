@@ -2540,6 +2540,7 @@ describe("useExecutionEvents", () => {
             expect(last.systemError?.nodeExecutionId).toBe(
               acceptsRetry ? nodeExecutionId : undefined,
             );
+            expect(last.systemError?.rowId).toBe(nodeExecutionId);
           },
         );
 

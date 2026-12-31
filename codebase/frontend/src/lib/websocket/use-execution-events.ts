@@ -154,6 +154,7 @@ function showConversationError(payload: {
     nodeId: payload.nodeId,
     nodeLabel: payload.nodeLabel ?? payload.nodeId,
     nodeExecutionId: lastTurnRetryKey(payload.nodeType, payload.nodeExecutionId),
+    rowId: payload.nodeExecutionId,
     timestamp: payload.finishedAt ?? payload.timestamp,
   });
 

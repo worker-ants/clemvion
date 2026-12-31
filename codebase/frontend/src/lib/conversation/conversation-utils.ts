@@ -55,6 +55,11 @@ export interface SystemErrorTurnData {
    * spec/5-system/6-websocket-protocol.md §4.2 retry_last_turn payload.
    */
   nodeExecutionId?: string;
+  /**
+   * 에러가 난 노드 실행 행의 ID. 재시도를 받지 않는 노드에도 있다. 같은 노드의 다른 행을 골랐는지 가릴 때 쓰고 재시도
+   * 명령에는 쓰지 않는다. 노드의 완료 · 실패 이벤트로 만든 에러 줄에만 있다.
+   */
+  rowId?: string;
 }
 
 export interface ConversationTurn {
