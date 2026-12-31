@@ -110,6 +110,10 @@ jobs:
         # 돈다) — 파일 단위로만.
         docker-compose.yml
         docker-compose.e2e.yml
+        # e2e image 태그 — test_e2e_image_tags.py 가 compose 의 `image:` 태그, `make e2e-down` 이
+        # 지우는 image, e2e.yml 의 project name 이 서로 맞는지, `make e2e-prune` 이 무엇을
+        # 지우는지 본다(CLE-T-R38T88).
+        Makefile
         k8s/overlays/local/infra-minio.yaml
         scripts/minio/avatars-public-read.json
         # backend 안전 종료 유예 시간 — test_k8s_termination_grace_parity.py 가 base 의

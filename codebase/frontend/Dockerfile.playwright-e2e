@@ -5,10 +5,11 @@
 # chromium`(apt) 를 command 로 돌려 e2e-test-full 이 반복적으로 느렸다. 본 이미지가 그
 # 둘을 **build time 에 baking** 해, 런타임 command 는 `pnpm --filter frontend e2e`(next
 # build + playwright 실행)만 남긴다. backend-e2e-runner 의 `target: deps` prebuild 패턴과
-# 동형이며, docker-compose.e2e.yml 이 `image:` 로 캐시를 worktree 간 공유한다.
+# 동형이며, docker-compose.e2e.yml 이 worktree 마다 다른 태그를 붙인다(빌드 cache 는 공유한다).
 #
 # 빌드 컨텍스트는 repo 루트 (pnpm workspace 앵커·lockfile·codebase/* 접근).
 #   docker build -f codebase/frontend/Dockerfile.playwright-e2e -t clemvion-e2e/playwright-deps .
+# 위 명령은 이 파일만 따로 빌드해 볼 때 쓴다. `make e2e-*` 는 이 태그(`latest`)를 쓰지 않는다.
 #
 # @playwright/test 버전은 frontend package.json 이 SoT(`^1.66.1` → lockfile resolve = 1.66.1)
 # — base 이미지 태그를 그 major.minor 에 맞춘다(browser binary + OS 공유 라이브러리 호환).

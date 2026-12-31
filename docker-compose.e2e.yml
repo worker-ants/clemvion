@@ -4,8 +4,9 @@
 #   make e2e-up       # 인프라 + backend-e2e 까지 백그라운드 기동
 #   make e2e-test     # backend e2e (supertest) 1-shot
 #   make e2e-test-full# backend + playwright 까지
-#   make e2e-down     # 정리 (volume·orphan 모두)
-#   make e2e-prune    # 모든 clemvion-e2e* worktree 의 stale project 일괄 정리
+#   make e2e-down     # 정리 (volume·orphan·빌드한 image)
+#   make e2e-prune    # 모든 clemvion-e2e* worktree 의 stale project 와 image 일괄 정리
+#                     # (다른 worktree 의 e2e 도 내려가므로 도는 e2e 가 없을 때)
 #
 # Project name 격리:
 #   - `name:` 키는 의도적으로 두지 않는다. project namespace 는 `Makefile` 이 현재
@@ -17,17 +18,15 @@
 #     별로 격리. dev compose (project=clemvion) 와도 자동 분리.
 #   - 호스트 포트를 노출하지 않으므로 (의도된 설계) 포트 충돌 없음.
 #
-# Image 캐시 공유:
-#   - 빌드 서비스마다 `image:` 를 명시해 image namespace 는 project 와 분리한다.
-#     project name 이 바뀌어도 모든 worktree 가 같은 image (예: `clemvion-e2e/backend:latest`)
-#     를 공유하므로, 두 번째 worktree 의 첫 e2e 가 image rebuild 비용을 다시 치르지 않는다.
-#     container/volume 만 project 별 격리, image 는 공유.
-#   - 트레이드오프: 두 worktree 가 동일 image tag 를 거의 동시에 `--build` 하면 마지막
-#     build 가 tag 를 차지한다. BuildKit 은 layer 단위 cache 공유로 보통 안전하지만,
-#     소스가 다른 두 worktree 가 정말 동시에 빌드를 시작하면 한쪽이 직전 build 결과의
-#     image 로 실행될 수 있다. 이슈 의심 시 `make e2e-prune` + `docker image prune` 후
-#     순차로 재실행하면 해소된다. 완전 격리가 필요해지면 image 이름에도 project name
-#     을 섞을 수 있으나, 그 순간 본 파일의 캐시 공유 이점이 사라진다.
+# Image 태그:
+#   - 빌드하는 서비스의 `image:` 태그에 compose project name 을 넣어 worktree 마다 자기 image 를 쓴다.
+#     태그를 같이 쓰면 두 worktree 가 겹쳐 빌드할 때 나중에 끝난 쪽이 태그를 가져가서
+#     먼저 띄운 e2e 가 다른 worktree 의 코드로 돈다.
+#   - `backend-deps` 와 `playwright-deps` 도 나눈다. 의존성만 담는 stage 처럼 보여도
+#     `codebase/packages/*` 소스를 복사하므로 worktree 마다 내용이 다를 수 있다.
+#   - 빌드 cache 는 layer 단위로 계속 공유한다. 바뀌지 않은 layer 는 다시 만들지 않는다.
+#   - `make e2e-down` 이 자기 태그의 image 를 지운다. 빌드 cache 는 남아서 다음 빌드에 쓰인다.
+#     cache 가 디스크를 많이 차지하면 `docker builder prune` 으로 비운다.
 #
 # 영속화 없음(ephemeral) — 매 실행마다 깨끗한 schema 가 보장된다.
 # runner 서비스는 `profiles: ["test"]` 로 분리되어 `make e2e-up` 만으로는 안 뜬다.
@@ -100,8 +99,8 @@ services:
       "
 
   migrate:
-    # image 공유 — 헤더의 "Image 캐시 공유" 절 참고.
-    image: clemvion-e2e/migrate:latest
+    # image 태그 — 헤더의 "Image 태그" 절 참고.
+    image: clemvion-e2e/migrate:${COMPOSE_PROJECT_NAME:-latest}
     build:
       context: .
       dockerfile: codebase/backend/migrations/Dockerfile
@@ -122,8 +121,8 @@ services:
   # ---------------- Backend under test ----------------
   # production-like image (target=runner). NODE_ENV 만 test 로 override.
   backend-e2e:
-    # image 공유 — 헤더의 "Image 캐시 공유" 절 참고.
-    image: clemvion-e2e/backend:latest
+    # image 태그 — 헤더의 "Image 태그" 절 참고.
+    image: clemvion-e2e/backend:${COMPOSE_PROJECT_NAME:-latest}
     build:
       context: .
       dockerfile: codebase/backend/Dockerfile
@@ -215,8 +214,8 @@ services:
 
   # backend e2e (supertest / HTTP). dev dep + src 가 필요해 deps stage + 호스트 mount.
   backend-e2e-runner:
-    # image 공유 — 헤더의 "Image 캐시 공유" 절 참고.
-    image: clemvion-e2e/backend-deps:latest
+    # image 태그 — 헤더의 "Image 태그" 절 참고.
+    image: clemvion-e2e/backend-deps:${COMPOSE_PROJECT_NAME:-latest}
     build:
       context: .
       dockerfile: codebase/backend/Dockerfile
@@ -269,7 +268,7 @@ services:
     # 태그(Dockerfile.playwright-e2e 의 v1.66.1-jammy)와 major.minor 정렬 — 상향 시 함께 갱신.
     # 이 정렬 + 아래 마운트 입도(패키지를 덮지 않을 것)는
     # scripts/check-e2e-playwright-config.py (e2e.yml config-guard job) 가 강제한다.
-    image: clemvion-e2e/playwright-deps:latest
+    image: clemvion-e2e/playwright-deps:${COMPOSE_PROJECT_NAME:-latest}
     build:
       context: .
       dockerfile: codebase/frontend/Dockerfile.playwright-e2e
