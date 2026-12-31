@@ -2,19 +2,19 @@
 id: "CLE-WF-ASSIST-PROTO-STORE"
 title: "AI 어시스턴트 스트리밍과 세션 API — 저장 엔티티와 턴 저장 규칙"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-ASSIST-PROTO"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-ASSIST-PROTO"]
 area: "CLE-WF"
-content_hash: "6e345d685f5b1ae094cfa151650bf68cf61e01a77ed3bad3fabf47b6bd7120ba"
+content_hash: "fbb64414275fb0b9e4f186212793ed1e03c3c440db818c52c5d03f9cdd574f45"
 read_as: "approved_fallback"
-task: "CLE-T-55J6ZX"
+task: "CLE-T-DG8B4R"
 source_paths: []
-mirror_sha256: "7a688bab8b1fc608abf3f81795c81cfdb9481cf2f111c105ca7e35689871328b"
-etag: "sha256-df36e69246d422d0738b0363f71aa3665073a82bd708537e95da93e4a4072f3c"
+mirror_sha256: "2647ccd342e31889778a8f33e092f9e5c71e56374268f9ac57accd02999ac805"
+etag: "sha256-c7e8a2077c910a1e353bd4067c1807ed9a7539c8915314f7ec4ee468c848a4c2"
 ---
 ## 개요
 
@@ -61,7 +61,7 @@ etag: "sha256-df36e69246d422d0738b0363f71aa3665073a82bd708537e95da93e4a4072f3c"
 | `tool_call_id` | String? | `role=tool` 행이 어느 tool_call 의 결과인지 가리키는 자리. 지금은 `tool` 행을 쓰지 않아 비어 있다 |
 | `plan` | JSONB? | `propose_plan` 발행 시점 스냅샷. `{title, summary, steps[], openQuestions[], approvedAt?}` |
 | `usage` | JSONB? | `{inputTokens, outputTokens, totalTokens, thinkingTokens?, model}`. `role=assistant` 의 턴 종료 시점에만 채운다 |
-| `finish_reason` | String? | `role=assistant` 에만 있다. 모델 프로바이더 값 `stop` / `tool_calls` / `length` / `content_filter` / `aborted` 와 서버 합성 표시 `error`(턴이 에러로 끝남, 예: 라운드 한도 초과) / `auto_resume_pending`(이어서 진행으로 나뉜 턴의 중간 행) |
+| `finish_reason` | String? | `role=assistant` 에만 있다. 모델 프로바이더 값 `stop` / `tool_calls` / `length` / `content_filter` / `other` / `aborted` 와 서버 합성 표시 `error`(턴이 에러로 끝남, 예: 라운드 한도 초과) / `auto_resume_pending`(이어서 진행으로 나뉜 턴의 중간 행) |
 | `auto_resumed` | Boolean | 자동 이어서 진행으로 새로 시작된 어시스턴트 행이면 true(기본 false). 이어서 진행 직전까지의 행은 false. 응답 필드 `autoResumed`. V020 |
 | `auto_resume_reason` | String? | `auto_resumed=true` 행에만. 현재 `stall_pending_steps` 한 가지 (V020) |
 | `auto_resume_attempt` | Integer? | `auto_resumed=true` 행에만. 턴 안의 이어서 진행 순번(1부터) (V020) |
@@ -69,7 +69,7 @@ etag: "sha256-df36e69246d422d0738b0363f71aa3665073a82bd708537e95da93e4a4072f3c"
 
 - `tool_calls[].result` 는 사용자가 기록에서 맥락을 다시 볼 수 있게 Shadow 검증 결과나 탐색 결과의 축약본을 담는다. 큰 원본(예: 50MB 워크플로우)은 요약으로만 남긴다.
 - 저장되는 한 턴의 정상 순서는 `user` → `assistant`(`tool_calls` 포함)다. 도구 호출 왕복(`tool` × N → 최종 `assistant`)은 LLM 컨텍스트 안에서만 일어난다.
-- 턴 끝에 저장하는 최종 행의 `finish_reason` 은 보통 `stop`·`tool_calls`·`error`·`aborted` 다. `aborted` 는 응답 중단 버튼 경로다. LLM 클라이언트가 돌려준 `length`·`content_filter` 도 손대지 않고 그대로 저장될 수 있다.
+- 턴 끝에 저장하는 최종 행의 `finish_reason` 은 보통 `stop`·`tool_calls`·`error`·`aborted` 다. `aborted` 는 응답 중단 버튼 경로다. LLM 클라이언트가 돌려준 `length`·`content_filter`·`other` 도 손대지 않고 그대로 저장될 수 있다.
 - 사고 토큰은 별도 컬럼 없이 `usage` JSONB 의 선택 키 `thinkingTokens` 로 둔다(이유는 [사용량을 JSONB 한 칸에 둔다](#사용량을-jsonb-한-칸에-둔다)). `usage` 키는 모두 camelCase 다. 정규화된 `thinking_tokens` 컬럼은 V018 이 사용량 로그에만 더했다([LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md)).
 - 인덱스: `(session_id, created_at)` 가 세션 메시지를 시간순으로 읽는 조회용이다(V019).
 - 현재 구현의 `appendMessage` 는 엔티티를 만들 때 `role`·`content`·`tool_calls`·`tool_call_id`·`plan`·`usage`·`finish_reason` 만 옮겨 담는다. 그래서 `auto_resumed`·`auto_resume_reason`·`auto_resume_attempt` 는 호출부가 값을 넘겨도 늘 기본값(false·null)으로 저장되고, 세션을 다시 불러올 때 이어서 진행 구분선이 나오지 않는다.

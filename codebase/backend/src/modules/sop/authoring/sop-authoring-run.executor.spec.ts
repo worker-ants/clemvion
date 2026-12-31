@@ -11,9 +11,9 @@ import {
 } from '../llm/__tests__/fake-llm-service';
 import type { ProcedureBook } from '../procedure-books/entities/procedure-book.entity';
 import {
-  SOP_SCENARIO_BEAT_INTERVAL_MS,
-  SOP_SCENARIO_SHUTDOWN_CHECK_MS,
-} from '../scenarios/sop-scenario-run.watch';
+  SOP_RUN_BEAT_INTERVAL_MS,
+  SOP_RUN_SHUTDOWN_CHECK_MS,
+} from '../run/sop-run.watch';
 import { SopAuthoringRunExecutor } from './sop-authoring-run.executor';
 import * as store from './sop-authoring-run.store';
 import type { SopAuthoringSourceStore } from './source/sop-authoring-source-store';
@@ -227,7 +227,7 @@ describe('서버 설정으로 바꾼 상한', () => {
     const done = run();
     await called;
     db.beatAuthoringRun.mockResolvedValue(null);
-    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS);
+    await jest.advanceTimersByTimeAsync(SOP_RUN_BEAT_INTERVAL_MS);
     await done;
 
     expect(db.beatAuthoringRun.mock.calls[0][3]).toBe(7_000);
@@ -321,7 +321,7 @@ describe('도중에 멈추는 작성 실행', () => {
       const done = run();
       const { opts } = await called;
       db.beatAuthoringRun.mockResolvedValue(beat);
-      await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS);
+      await jest.advanceTimersByTimeAsync(SOP_RUN_BEAT_INTERVAL_MS);
       await done;
 
       expect(opts?.signal?.aborted).toBe(true);
@@ -346,7 +346,7 @@ describe('도중에 멈추는 작성 실행', () => {
     const done = run();
     await called;
     shutdown.isShuttingDown = true;
-    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_SHUTDOWN_CHECK_MS);
+    await jest.advanceTimersByTimeAsync(SOP_RUN_SHUTDOWN_CHECK_MS);
     await done;
     expect(ended()).toEqual(failed('interrupted'));
   });
@@ -364,7 +364,7 @@ describe('도중에 멈추는 작성 실행', () => {
     const done = run();
     const { opts } = await called;
     db.beatAuthoringRun.mockResolvedValue(null);
-    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS);
+    await jest.advanceTimersByTimeAsync(SOP_RUN_BEAT_INTERVAL_MS);
     await done;
     expect(opts?.signal?.aborted).toBe(true);
     expect(db.finishAuthoringRun).not.toHaveBeenCalled();
@@ -374,7 +374,7 @@ describe('도중에 멈추는 작성 실행', () => {
     const called = hangingModel();
     const done = run();
     await called;
-    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS);
+    await jest.advanceTimersByTimeAsync(SOP_RUN_BEAT_INTERVAL_MS);
     expect(db.beatAuthoringRun.mock.calls).toEqual([
       [
         manager,
@@ -388,7 +388,7 @@ describe('도중에 멈추는 작성 실행', () => {
       ],
     ]);
     db.beatAuthoringRun.mockResolvedValue(null);
-    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS);
+    await jest.advanceTimersByTimeAsync(SOP_RUN_BEAT_INTERVAL_MS);
     await done;
     expect(jest.getTimerCount()).toBe(0);
   });
@@ -398,13 +398,13 @@ describe('도중에 멈추는 작성 실행', () => {
     const done = run();
     await called;
     db.beatAuthoringRun.mockRejectedValueOnce(new Error('db blip'));
-    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS);
+    await jest.advanceTimersByTimeAsync(SOP_RUN_BEAT_INTERVAL_MS);
     expect(db.finishAuthoringRun).not.toHaveBeenCalled();
     db.beatAuthoringRun.mockResolvedValue({
       cancelRequested: true,
       timedOut: false,
     });
-    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS);
+    await jest.advanceTimersByTimeAsync(SOP_RUN_BEAT_INTERVAL_MS);
     await done;
     expect(ended()).toEqual([{ status: 'cancelled' }]);
   });

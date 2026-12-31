@@ -3,7 +3,6 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { workspaceRoleRejection } from '../../../common/constants/workspace-roles';
 import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
-import { updateReturningRows } from '../../../common/utils/update-returning-rows';
 import { ProcedureBook } from '../procedure-books/entities/procedure-book.entity';
 import { assertProcedureBookExists } from '../procedure-books/procedure-book-lookup';
 import type {
@@ -14,13 +13,13 @@ import type { DecideSopApprovalRequestDto } from './dto/decide-sop-approval-requ
 import type { QuerySopApprovalRequestDto } from './dto/query-sop-approval-request.dto';
 import type { SopApprovalRequestDto } from './dto/responses/sop-approval-request-response.dto';
 import { redactSopApprovalAction } from './sop-approval-redact';
-import { sopApprovalEndedExecutionSql } from './sop-approval-request.conditions';
 import {
   customerMessageWithApprove,
   sopApprovalForbidden,
   sopApprovalNotPending,
   sopApprovalRequestNotFound,
 } from './sop-approval-request.exceptions';
+import { decideSopApproval } from './sop-approval-request.store';
 import {
   SOP_APPROVAL_SIGNAL,
   type SopApprovalSignal,
@@ -56,21 +55,6 @@ const TARGET_SQL = `
 SELECT approver_role AS "approverRole", status
   FROM sop_approval_request
  WHERE id = $1 AND procedure_book_id = $2 AND workspace_id = $3`;
-
-/**
- * 결정의 조건을 UPDATE 하나로 판정한다. 두 사람이 함께 결정하거나 정리 작업이 만료로 바꾸는 순간과 겹쳐도 먼저 저장된
- * 쪽만 남는다. `approver_role` 은 역할을 확인한 값과 같아야 한다. 그 사이 닫힌 행이 새 요청으로 바뀌었을 수 있다.
- */
-const DECIDE_SQL = `
-UPDATE sop_approval_request ar
-   SET status = $5, decided_by = $6, decided_at = now(), memo = $7, customer_message = $8,
-       updated_at = now()
- WHERE ar.id = $1 AND ar.procedure_book_id = $2 AND ar.workspace_id = $3
-   AND ar.approver_role = $4 AND ar.status = 'pending' AND ar.expires_at > now()
-   AND NOT EXISTS (
-     SELECT 1 FROM execution e
-      WHERE e.id = ar.execution_id AND ${sopApprovalEndedExecutionSql('e')})
-RETURNING ar.execution_id AS "executionId", ar.node_execution_id AS "nodeExecutionId"`;
 
 const toItem = ({
   decidedById,
@@ -165,21 +149,16 @@ export class SopApprovalRequestService {
     const rejection = workspaceRoleRejection(decider.role, [approverRole]);
     if (rejection) throw sopApprovalForbidden(rejection);
 
-    const [saved] = updateReturningRows<
-      Omit<SopApprovalSignal, 'approvalRequestId'>
-    >(
-      await this.dataSource.manager.query(DECIDE_SQL, [
-        target.approvalRequestId,
-        target.bookId,
-        target.workspaceId,
-        approverRole,
-        dto.decision === 'approve' ? 'approved' : 'rejected',
-        decider.userId,
-        textOrNull(dto.memo),
-        textOrNull(dto.customerMessage),
-      ]),
-      `SopApprovalRequestService.decide ${target.approvalRequestId}`,
-    );
+    const saved = await decideSopApproval(this.dataSource.manager, {
+      id: target.approvalRequestId,
+      bookId: target.bookId,
+      workspaceId: target.workspaceId,
+      approverRole,
+      status: dto.decision === 'approve' ? 'approved' : 'rejected',
+      decidedBy: decider.userId,
+      memo: textOrNull(dto.memo),
+      customerMessage: textOrNull(dto.customerMessage),
+    });
     if (!saved) throw sopApprovalNotPending((await this.load(target)).status);
 
     void this.sendSignal({

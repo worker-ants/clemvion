@@ -20,7 +20,7 @@ import {
   type ProcedureBookYamlFile,
 } from '../book';
 import { PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN } from '../book/procedure-book-errors';
-import { countOpenSopApprovalRequests } from '../approval/sop-approval-request.store';
+import { countOpenSopApprovalRequests } from '../approval';
 import {
   findCurrentPublishVersions,
   lockUsableSharedTemplate,

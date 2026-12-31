@@ -6,7 +6,7 @@
  */
 import type { EntityManager } from 'typeorm';
 import { updateReturningRows } from '../../../common/utils/update-returning-rows';
-import type { SopScenarioBeat } from '../scenarios/sop-scenario-run.store';
+import type { SopRunBeat } from '../run/sop-run.watch';
 import {
   SOP_AUTHORING_KEEP_COMPLETED,
   SOP_AUTHORING_QUEUED_SECONDS,
@@ -158,8 +158,8 @@ export async function beatAuthoringRun(
   runId: string,
   state: SopAuthoringRunState,
   timeoutMs: number,
-): Promise<SopScenarioBeat | null> {
-  const rows = updateReturningRows<SopScenarioBeat>(
+): Promise<SopRunBeat | null> {
+  const rows = updateReturningRows<SopRunBeat>(
     await db.query(BEAT_SQL, [runId, ...stateParams(state), timeoutMs / 1000]),
     `beatAuthoringRun ${runId}`,
   );

@@ -11,6 +11,7 @@ import { AssistantToolRouter } from './tools/assistant-tool-router.service';
 import { AssistantFinishGuard } from './tools/assistant-finish-guard.service';
 import { AssistantTurnPersistenceService } from './tools/assistant-turn-persistence.service';
 import type {
+  ChatParams,
   ChatStreamEvent,
   LlmStreamErrorCode,
 } from '../llm/interfaces/llm-client.interface';
@@ -3645,6 +3646,53 @@ describe('WorkflowAssistantStreamService', () => {
         data: { finishReason: 'stop' },
       });
     });
+
+    // 편집이 없는 라운드라 `stop` 이면 이어 가지 않는다. 아래 표가 `finishReason` 만으로 갈린다
+    it.each([
+      ['other', 2],
+      ['length', 1],
+      ['content_filter', 1],
+      ['stop', 1],
+    ] as const)(
+      '조회 도구만 부르고 %s 로 끝난 라운드 뒤의 LLM 호출은 모두 %i번이다',
+      async (finishReason, calls) => {
+        const { service, mocks } = makeService();
+        const usage = { inputTokens: 1, outputTokens: 1, totalTokens: 2 };
+        const model = 'gemini-2.5-flash';
+        mocks.llmService.chatStream
+          .mockImplementationOnce(() =>
+            asyncIter<ChatStreamEvent>([
+              {
+                type: 'tool_call_end',
+                id: 'call_look',
+                name: 'get_current_workflow',
+                arguments: '{}',
+              },
+              { type: 'done', usage, model, finishReason },
+            ]),
+          )
+          .mockImplementation(() =>
+            asyncIter<ChatStreamEvent>([
+              { type: 'text_delta', delta: '확인했어요.' },
+              { type: 'done', usage, model, finishReason: 'stop' },
+            ]),
+          );
+
+        await collect(
+          service.streamMessage('sess-1', 'ws-1', 'u-1', baseDto as never),
+        );
+
+        expect(mocks.llmService.chatStream).toHaveBeenCalledTimes(calls);
+        if (calls === 1) return;
+        const [, params] = mocks.llmService.chatStream.mock.calls[1] as [
+          unknown,
+          ChatParams,
+        ];
+        expect(params.messages).toContainEqual(
+          expect.objectContaining({ role: 'tool', toolCallId: 'call_look' }),
+        );
+      },
+    );
 
     it('does NOT round-trip when the round ended with stop but NO tool calls were made (pure chat)', async () => {
       const { service, mocks } = makeService();

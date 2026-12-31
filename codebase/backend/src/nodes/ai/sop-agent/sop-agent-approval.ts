@@ -5,7 +5,7 @@
  * 엔진이 재개 체크포인트나 마지막 노드 출력을 저장하는 트랜잭션에서 저장한다
  * (`modules/execution-engine/utils/sop-agent-engine.ts`).
  */
-import type { SopApprovalTurnWrite } from '../../../modules/sop/approval/sop-approval-request.store';
+import type { SopApprovalTurnWrite } from '../../../modules/sop/approval';
 import type {
   SopRunnerState,
   SopTurnApprovals,

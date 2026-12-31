@@ -5,7 +5,7 @@
  * 형식에 없고 모델이 적어 보내도 읽지 않는다.
  */
 import { z } from 'zod';
-import { parseJsonObject } from '../../llm/sop-llm.output';
+import { parseJsonObject } from '../../llm';
 import { removeUnstorable, toNfc } from '../sop-authoring-text';
 import {
   SOP_AUTHORING_ITEM_KINDS,

@@ -20,7 +20,6 @@ import { isRetryingLastTurn } from '../executions/utils';
 import { Node } from '../nodes/entities/node.entity';
 import { ExecutionContext } from '../../nodes/core/node-handler.interface';
 import { ExecutionContextService } from './context/execution-context.service';
-import { reopenSopApprovalsForRetry } from '../sop/approval/sop-approval-request.store';
 import {
   RETRIED_NODE_EXECUTION_KEY,
   RETRY_CALL_DEPTH_KEY,
@@ -28,8 +27,8 @@ import {
   type RetryState,
 } from './utils/resume-state.schema';
 import {
-  SOP_AGENT_NODE_TYPE,
-  outOfScopePortFields,
+  loadOutOfScopePortFields,
+  sopRetryClaimWriteOf,
   type OutOfScopePortFields,
 } from './utils/sop-agent-engine';
 import { ExecutionEventEmitter } from './events/execution-event-emitter.service';
@@ -60,6 +59,7 @@ import {
 import { AiTurnOrchestrator } from './ai-turn-orchestrator.service';
 import {
   ENGINE_DRIVER,
+  type LinkedTransactionWrite,
   type RetryEngineDriver,
 } from './engine-driver.interface';
 import { resolveExecutionOutputValue } from './handler-output.adapter';
@@ -628,6 +628,10 @@ export class RetryTurnService {
           'Retry re-entry rejected: the sub-workflow call path of this node cannot be resumed',
         );
       }
+      const claimWrite = sopRetryClaimWriteOf(foundNode.type, {
+        fromNodeExecutionId: retriedNodeExecutionId,
+        toNodeExecutionId: spawnedRow.id,
+      });
       // CLE-T-T9HZX7 — 배달 claim 은 행마다 따로라 같은 실행의 형제 재시도(서로 다른
       // 노드 실행 행)는 둘 다 여기까지 온다. 실행 행의 조건부 UPDATE 로 하나만
       // 들여보낸다. 진 쪽은 context 를 만들기 전에 끝내야 한다. 만들면 `finally` 의
@@ -636,11 +640,8 @@ export class RetryTurnService {
         executionId,
         'execution could not be claimed',
         () =>
-          foundNode.type === SOP_AGENT_NODE_TYPE && retriedNodeExecutionId
-            ? this.claimAndReopenApprovals(executionId, {
-                fromNodeExecutionId: retriedNodeExecutionId,
-                toNodeExecutionId: spawnedRow.id,
-              })
+          claimWrite
+            ? this.claimFailedExecutionWith(executionId, claimWrite)
             : this.claimFailedExecution(executionId),
       );
       if (!claimed) {
@@ -922,21 +923,17 @@ export class RetryTurnService {
     return (result.affected ?? 0) === 1;
   }
 
-  /**
-   * SOP 에이전트 노드의 실행 단위 claim. 실패한 행이 끝나면서 닫은 승인 요청을 같은 트랜잭션에서 새 행으로 다시 연다
-   * (CLE-SOP-APPROVAL 「저장과 반영」). claim 을 얻지 못한 재시도는 열지 않는다. 열어 두면 이어 갈 대화가 없는 요청에
-   * 담당자가 결정하게 된다.
-   */
-  private async claimAndReopenApprovals(
+  /** 실행 단위 claim 과 `write` 를 한 트랜잭션에서 한다. claim 을 얻지 못하면 `write` 를 부르지 않는다. */
+  private async claimFailedExecutionWith(
     executionId: string,
-    rows: { fromNodeExecutionId: string; toNodeExecutionId: string },
+    write: LinkedTransactionWrite,
   ): Promise<boolean> {
     return this.dataSource.transaction(async (manager) => {
       const executions = manager.getRepository(Execution);
       if (!(await this.claimFailedExecution(executionId, executions))) {
         return false;
       }
-      await reopenSopApprovalsForRetry(manager, rows);
+      await write(manager);
       return true;
     });
   }
@@ -948,11 +945,12 @@ export class RetryTurnService {
    * 진행은 그 그래프를 다시 읽으므로 턴이 도는 동안 연결선을 바꾸면 두 값이 다를 수 있다.
    */
   private async loadOutOfScopePort(node: Node): Promise<OutOfScopePortFields> {
-    if (node.type !== SOP_AGENT_NODE_TYPE) return {};
-    const { outgoingEdgeMap } = await this.driver.loadAndBuildGraph(
-      node.workflowId,
-    );
-    return outOfScopePortFields(node, outgoingEdgeMap);
+    return loadOutOfScopePortFields(node, async () => {
+      const { outgoingEdgeMap } = await this.driver.loadAndBuildGraph(
+        node.workflowId,
+      );
+      return outgoingEdgeMap;
+    });
   }
 
   /**

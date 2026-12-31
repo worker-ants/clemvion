@@ -5,6 +5,7 @@ import { sanitizeLlmErrorMessage } from '../../llm/utils/sanitize-error.util';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
 import { ModelConfigService } from '../../model-config/model-config.service';
 import { isUsableEmbeddingBatch } from '../book/procedure-book-approval-inputs';
+import { untilAborted } from '../run/until-aborted';
 import type {
   SopEmbeddingPort,
   SopEmbedRequest,
@@ -87,28 +88,5 @@ export class SopQueryEmbedder implements SopEmbeddingPort {
       return FAILED;
     }
     return { ok: true, vector: vectors[0] };
-  }
-}
-
-/**
- * `work` 와 신호 중단 가운데 먼저 끝나는 쪽. 신호가 먼저면 `'aborted'` 다. 모델 호출은 상태를 바꾸지 않아 끝까지
- * 기다리지 않는다. 버려진 `work` 의 거절은 `Promise.race` 가 받아 처리되지 않은 거절로 남지 않는다.
- */
-export async function untilAborted<T>(
-  work: Promise<T>,
-  signal: AbortSignal | undefined,
-): Promise<T | 'aborted'> {
-  if (!signal) return work;
-  let onAbort = (): void => undefined;
-  const aborted = new Promise<'aborted'>((resolve) => {
-    onAbort = () => resolve('aborted');
-  });
-  signal.addEventListener('abort', onAbort, { once: true });
-  // `work` 를 만드는 동안 끊긴 신호는 이벤트를 다시 내지 않는다.
-  if (signal.aborted) onAbort();
-  try {
-    return await Promise.race([work, aborted]);
-  } finally {
-    signal.removeEventListener('abort', onAbort);
   }
 }

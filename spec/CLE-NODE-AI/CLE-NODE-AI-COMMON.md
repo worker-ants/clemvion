@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON"
 title: "AI 노드 공통"
 type: "convention"
-version: 29
+version: 30
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "13539e929178917869d379b6e222a9fa7bf314d33144df65765ab828ed4f8872"
+content_hash: "568cfff4ff9f2572d8bd453586aaf696a8bd514e724c5c62013fa35b8eaa8dfb"
 read_as: "approved_fallback"
-task: "CLE-T-SEFFPS"
+task: "CLE-T-ZKPAC4"
 source_paths: ["spec/4-nodes/3-ai/0-common.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "bdc68c561f47a4f3c1bbb530414e2d0fbe192bac1fba3608421ddfe3d80ee0f5"
-etag: "sha256-d3992d62b1a3331fd84be7c0a526e74723736434130711c0e84c01b4d28982e6"
+mirror_sha256: "c4935d25a313f1311719348505baef75b113c7201f3cc2f0931f8ace0227afba"
+etag: "sha256-05cc6ea25529cc5a0118ff819ee942fc3562cd2de05b1c10220a83ada30f792b"
 ---
 > 구현 상태: 구현됨 (캔버스 요약 일부 미구현) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -172,10 +172,11 @@ LLM 프로바이더 관리 요구사항(LLM-01~07)은 [모델 설정](../CLE-AI/
 
 | 호출 경로 | 앱 타임아웃 | 한도를 넘거나 호출이 실패하면 | 소유 문서 |
 |-----------|-------------|-------------------------------|-----------|
-| AI 에이전트 턴의 LLM 호출(단일 턴과 멀티턴 재개의 첫 호출과 도구 루프 호출. 마지막 턴 다시 시도도 재개 경로다) | 호출마다 10분. `AI_AGENT_LLM_CALL_TIMEOUT_MS` 로 바꾸고 `0` 이면 끈다 | 타임아웃이 나면 단일 턴과 멀티턴 재개 모두 재시도할 수 있는 `LLM_CALL_FAILED` 로 끝난다. 그 밖의 실패 분류는 [AI 에이전트 노드의 에러 분류](CLE-NODE-AGENT.md#에러-코드)를 따른다. 단일 턴에서는 노드가 두 경우의 에러를 모두 `error` 포트로 낸다 | [AI 에이전트 노드](CLE-NODE-AGENT.md) |
+| AI 에이전트 턴의 LLM 호출(단일 턴과 멀티턴 재개의 첫 호출과 도구 루프 호출. 마지막 턴 다시 시도도 재개 경로다) | 호출마다 10분. `AI_AGENT_LLM_CALL_TIMEOUT_MS` 로 바꾸고 `0` 이면 끈다 | 타임아웃이 나면 단일 턴과 멀티턴 재개 모두 재시도할 수 있는 `LLM_CALL_FAILED` 로 끝난다. 그 밖의 분류는 [에러 코드](CLE-NODE-AGENT.md#에러-코드)를 따른다. 단일 턴에서는 두 경우 모두 `error` 포트로 낸다 | [AI 에이전트 노드](CLE-NODE-AGENT.md) |
 | AI 에이전트 롤링 요약(`summary_buffer`·`persistent` 메모리 전략의 요약 호출) | 턴의 LLM 호출과 같은 값(`AI_AGENT_LLM_CALL_TIMEOUT_MS`). 단일 턴은 노드 취소 신호(`context.abortSignal`)도 넘긴다. 멀티턴 재개에는 신호 소스가 없어 그 턴의 다른 `chat` 호출과 같다 | 그 턴이 실패하고 단일 턴과 멀티턴 재개 모두 `error` 포트로 낸다. 타임아웃은 재시도할 수 있는 `LLM_CALL_FAILED` 다. 요약 모델 설정(`summaryModelConfigId`)을 조회하지 못할 때도 `error` 포트로 낸다. 분류는 [AI 에이전트 노드 §출력 포트](CLE-NODE-AGENT.md#출력-포트), 근거는 [AI 에이전트 노드 Rationale](CLE-NODE-AGENT.md#단일-턴-롤링-요약-실패도-error-포트로-보낸-이유) 에 있다 | [AI 에이전트 노드](CLE-NODE-AGENT.md) |
-| 텍스트 분류기·정보 추출기 | `LlmService.chat` 기본값 10분 | `LLM_CALL_FAILED`. 노드 취소 신호로 끊긴 호출은 여기서 빠진다. `AbortError` 로 던져 노드가 `cancelled` 로 끝난다(규칙 17) | [텍스트 분류기 노드](CLE-NODE-CLASSIFIER.md), [정보 추출기 노드](CLE-NODE-EXTRACTOR.md) |
+| 텍스트 분류기·정보 추출기 | `LlmService.chat` 기본값 10분 | `LLM_CALL_FAILED` | [텍스트 분류기 노드](CLE-NODE-CLASSIFIER.md), [정보 추출기 노드](CLE-NODE-EXTRACTOR.md) |
 | SOP 에이전트 턴의 LLM 호출(분류 · 추출 · 판정 · 작성). [보강함의 다시 분류](../CLE-SOP/CLE-SOP-INBOX.md#다시-분류)와 [시나리오 실행](../CLE-SOP/CLE-SOP-SCENARIO.md#시나리오-실행)의 호출도 한도가 같다 | 호출마다 60초. 서버 설정 `SOP_LLM_CALL_TIMEOUT_MS` 로 바꾼다 | LLM 에러 분류 `timeout` 이다. 그 에러로 노드의 턴이 끝나면 재시도할 수 있는 `LLM_CALL_FAILED` 를 `error` 포트 모양의 출력에 싣고 노드 실행을 `failed` 로 끝낸다. 실행은 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#적용-범위)을 따른다. 턴 밖의 두 호출은 각 문서를 따른다. 노드 취소 신호는 엔진이 넘기는 경우(지금은 넘기는 쪽이 없다)에만 규칙 17 을 따른다 | [SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#한도), [SOP 에이전트 노드 — 실행](CLE-NODE-SOP-EXEC.md#에러-코드) |
+| SOP 작성 어시스턴트의 후보 뽑기 · 칸 채우기 | 위와 같다 | 실패한 자리는 읽지 못한 부분이나 채우지 못한 항목으로 남긴다. 후보 뽑기가 모두 실패하거나 제공자가 인증 · 사용 한도 · 잘못된 요청으로 거절하면 작성 실행이 실패한다 | [SOP 작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md#모델) |
 | 워크플로우 AI 어시스턴트 턴 | 없음. 스트리밍 호출(`chatStream`)만 쓴다 | 스트림 에러 코드로 턴이 끝난다 | [워크플로우 AI 어시스턴트](../CLE-WF/CLE-WF-ASSIST.md) |
 | 문서 임베딩 배치 | 60초 | 일시 에러로 보아 다시 시도한다 | [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) |
 | Graph RAG 추출(청크 하나의 `chat`) | 90초 | 일시 에러로 보아 문서 단위로 다시 시도한다 | [Graph RAG](../CLE-KB/CLE-KB-GRAPH.md) |
@@ -185,7 +186,6 @@ LLM 프로바이더 관리 요구사항(LLM-01~07)은 [모델 설정](../CLE-AI/
 
 - `timeoutMs` 를 주지 않은 `chat` 호출에는 `LlmService.chat` 이 기본값 10분(`LLM_CHAT_DEFAULT_TIMEOUT_MS`)을 건다. `timeoutMs` 를 `0` 으로 주면 끈다. `chatStream` · `embed` 에는 기본값이 없다.
 - 프로바이더에 따라 SDK 요청 타임아웃도 걸린다. 먼저 걸리는 쪽이 실제 상한이다. 그 값과 재전송, SDK 타임아웃이 없는 프로바이더는 [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md#호출-신뢰성-계약) 가 정한다.
-- Google 은 SDK 요청 타임아웃이 없어서 비스트리밍 호출의 상한은 앱 타임아웃이다.
 - 어느 경로도 LLM 타임아웃을 `LLM_TIMEOUT` 코드로 내보내지 않는다([에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md)).
 - AI 노드의 LLM 호출이 노드 취소 신호로 끝나면 경로와 상관없이 이 표의 결과를 따르지 않는다. 규칙 17 대로 노드 실행이 `cancelled` 로 끝난다.
 

@@ -3,16 +3,17 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { DataSource, Repository } from 'typeorm';
-import {
-  isPostgresUniqueViolation,
-  pgErrorConstraint,
-} from '../../../common/db/pg-error';
 import { withTimeout } from '../../../common/utils/with-timeout';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
 import { ModelConfigService } from '../../model-config/model-config.service';
 import { ProcedureBook } from '../procedure-books/entities/procedure-book.entity';
 import { procedureBookNotFound } from '../procedure-books/procedure-book-exceptions';
 import { assertProcedureBookExists } from '../procedure-books/procedure-book-lookup';
+import {
+  createSopRun,
+  SOP_RUN_ENQUEUE_TIMEOUT_MS,
+  sopRunJobOptions,
+} from '../run/sop-run.start';
 import {
   SopAuthoringRunDto,
   SopAuthoringRunListDto,
@@ -54,10 +55,6 @@ import {
 } from './source/sop-authoring-source-reader';
 import { SopAuthoringSourceStore } from './source/sop-authoring-source-store';
 
-/** 원문과 작업을 Redis 에 넣기를 기다리는 시간. Redis 에 닿지 않으면 `add` 가 끝나지 않는다. */
-const ENQUEUE_TIMEOUT_MS = 5_000;
-/** 막고 있던 작성 실행이 바로 끝났을 때 다시 만들어 보는 횟수 */
-const CREATE_ATTEMPTS = 3;
 const ACTIVE_INDEX = 'uq_sop_authoring_run_procedure_book_active';
 
 export interface StartSopAuthoringRun extends SopAuthoringSourceInput {
@@ -154,14 +151,15 @@ export class SopAuthoringRunService {
   }
 
   /** 행을 만든다. 절차집에 끝나지 않은 작성 실행이 있으면 부분 유니크 인덱스가 막고 409 로 답한다. */
-  private async create(
+  private create(
     scope: SopAuthoringScope,
     userId: string,
     source: SopAuthoringSource,
     config: ModelConfig,
   ): Promise<string> {
-    for (let attempt = 1; ; attempt += 1) {
-      try {
+    return createSopRun({
+      activeIndex: ACTIVE_INDEX,
+      insert: async () => {
         const runId = await this.dataSource.transaction((manager) =>
           insertAuthoringRun(manager, {
             scope,
@@ -173,26 +171,23 @@ export class SopAuthoringRunService {
         );
         if (runId === null) throw procedureBookNotFound();
         return runId;
-      } catch (err) {
-        if (
-          !isPostgresUniqueViolation(err) ||
-          pgErrorConstraint(err) !== ACTIVE_INDEX
-        ) {
-          throw err;
-        }
+      },
+      conflict: async () => {
         const active = await findActiveAuthoringRunId(
           this.dataSource.manager,
           scope,
         );
-        if (active) throw authoringRunInProgress(active);
-        if (attempt >= CREATE_ATTEMPTS) throw err;
-      }
-    }
+        return active ? authoringRunInProgress(active) : null;
+      },
+    });
   }
 
   /**
    * 원문을 Redis 에 두고 작업을 큐에 넣는다. 넣지 못하면 만든 행을 지우고 503 으로 답한다. 시한이 지난 뒤에 들어간 작업은
    * 행이 없어 아무것도 하지 않는다.
+   *
+   * 시나리오 실행의 `enqueue` 와 흐름이 비슷하지만 합치지 않았다. 넣을 것 · 시한 이름 · 로그 · 행 지우기 · 원문 지우기 ·
+   * 503 이 모두 달라 넘길 인자가 흐름보다 많아진다.
    */
   private async enqueue(
     runId: string,
@@ -200,20 +195,14 @@ export class SopAuthoringRunService {
   ): Promise<void> {
     const put = async (): Promise<void> => {
       await this.sources.put(runId, source);
-      await this.queue.add(
-        'run',
-        { runId },
-        {
-          jobId: runId,
-          attempts: 1,
-          removeOnComplete: true,
-          // 워커는 실패를 행에 남기고 작업은 늘 성공으로 끝낸다. DB 에러로 작업이 실패했을 때만 남는다.
-          removeOnFail: 100,
-        },
-      );
+      await this.queue.add('run', { runId }, sopRunJobOptions(runId));
     };
     try {
-      await withTimeout(put(), ENQUEUE_TIMEOUT_MS, 'authoring run enqueue');
+      await withTimeout(
+        put(),
+        SOP_RUN_ENQUEUE_TIMEOUT_MS,
+        'authoring run enqueue',
+      );
     } catch (err) {
       this.logger.error(
         `authoring run ${runId} could not be queued: ${authoringErrorKind(err)}`,
@@ -232,7 +221,7 @@ export class SopAuthoringRunService {
     try {
       await withTimeout(
         this.sources.drop(runId),
-        ENQUEUE_TIMEOUT_MS,
+        SOP_RUN_ENQUEUE_TIMEOUT_MS,
         'authoring source drop',
       );
     } catch (err) {

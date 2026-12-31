@@ -17,7 +17,7 @@ import { WEBCHAT_IDLE_REAP_BATCH_LIMIT } from './webchat-idle-reaper.types';
 import { processInBatches } from '../../common/utils/process-in-batches';
 import { BusinessMetricsService } from '../metrics/business-metrics.service';
 import { ITK_PREFIX, newPerTriggerToken } from './per-trigger-token';
-import { sopApprovalHoldSql } from '../sop/approval/sop-approval-request.conditions';
+import { sopApprovalHoldSql } from '../sop/approval';
 
 /**
  * [Spec EIA §3.3 / §R4] — 인터랙션 토큰 두 family.

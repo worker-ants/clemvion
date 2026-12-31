@@ -298,6 +298,7 @@ describe('ContinuationExecutionProcessor', () => {
     const NOW = new Date('2026-12-27T00:00:00.000Z').getTime();
     const TOKEN = 'worker-token';
     let moveToDelayed: jest.Mock;
+    let warn: jest.SpyInstance;
 
     const waitingJob = (over: Partial<Job<ContinuationJob>> = {}) =>
       Object.assign(makeJob({ type: 'ai_message' }), {
@@ -311,11 +312,13 @@ describe('ContinuationExecutionProcessor', () => {
     beforeEach(() => {
       jest.useFakeTimers().setSystemTime(NOW);
       moveToDelayed = jest.fn().mockResolvedValue(undefined);
+      warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
       engine.claimResumeEntry.mockResolvedValue(false);
       engine.sopApprovalTookWait.mockResolvedValue(true);
     });
 
     afterEach(() => {
+      warn.mockRestore();
       jest.useRealTimers();
     });
 
@@ -411,8 +414,6 @@ describe('ContinuationExecutionProcessor', () => {
     });
 
     it('기다리는 한도가 지나 버리는 입력은 경고로 남긴다', async () => {
-      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-
       await processor.process(
         waitingJob({ timestamp: NOW - SOP_APPROVAL_TURN_MAX_WAIT_MS }),
         TOKEN,
@@ -426,10 +427,46 @@ describe('ContinuationExecutionProcessor', () => {
         ),
       ).rejects.toBeInstanceOf(DelayedError);
       expect(warn).toHaveBeenCalledTimes(1);
-      warn.mockRestore();
     });
 
-    it('결정 턴 때문이 아니면 지금처럼 버린다', async () => {
+    it('결정 턴 때문이 아니면 한도가 지난 입력도 경고 없이 버린다', async () => {
+      engine.sopApprovalTookWait.mockResolvedValue(false);
+
+      await processor.process(
+        waitingJob({ timestamp: NOW - SOP_APPROVAL_TURN_MAX_WAIT_MS }),
+        TOKEN,
+      );
+
+      expect(warn).not.toHaveBeenCalled();
+      expect(engine.applyContinuation).not.toHaveBeenCalled();
+    });
+
+    it('한도가 지난 입력은 결정 턴과 겹쳤는지 읽지 못해도 버린다', async () => {
+      engine.sopApprovalTookWait.mockRejectedValue(new Error('db down'));
+
+      await expect(
+        processor.process(
+          waitingJob({ timestamp: NOW - SOP_APPROVAL_TURN_MAX_WAIT_MS }),
+          TOKEN,
+        ),
+      ).resolves.toBeUndefined();
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(moveToDelayed).not.toHaveBeenCalled();
+      expect(engine.applyContinuation).not.toHaveBeenCalled();
+    });
+
+    it('한도 전에 결정 턴과 겹쳤는지 읽지 못하면 job 을 실패시킨다', async () => {
+      engine.sopApprovalTookWait.mockRejectedValue(new Error('db down'));
+
+      await expect(processor.process(waitingJob(), TOKEN)).rejects.toThrow(
+        'db down',
+      );
+
+      expect(moveToDelayed).not.toHaveBeenCalled();
+    });
+
+    it('한도 전의 입력도 결정 턴 때문이 아니면 버린다', async () => {
       engine.sopApprovalTookWait.mockResolvedValue(false);
 
       await expect(

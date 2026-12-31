@@ -3,10 +3,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import {
-  isPostgresUniqueViolation,
-  pgErrorConstraint,
-} from '../../../common/db/pg-error';
 import { errorMessage } from '../../../common/utils/error-message';
 import { withTimeout } from '../../../common/utils/with-timeout';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
@@ -14,6 +10,11 @@ import { ModelConfigService } from '../../model-config/model-config.service';
 import { ProcedureBook } from '../procedure-books/entities/procedure-book.entity';
 import { procedureBookNotFound } from '../procedure-books/procedure-book-exceptions';
 import { assertProcedureBookExists } from '../procedure-books/procedure-book-lookup';
+import {
+  createSopRun,
+  SOP_RUN_ENQUEUE_TIMEOUT_MS,
+  sopRunJobOptions,
+} from '../run/sop-run.start';
 import {
   SopScenarioResultDto,
   SopScenarioRunDto,
@@ -58,10 +59,6 @@ import type {
 } from './sop-scenario.query';
 import { SOP_SCENARIO_RUN_LIMITS } from './sop-scenario.types';
 
-/** 큐에 넣기를 기다리는 시간. Redis 에 닿지 않으면 `add` 가 끝나지 않는다. */
-const ENQUEUE_TIMEOUT_MS = 5_000;
-/** 막고 있던 시나리오 실행이 바로 끝났을 때 다시 만들어 보는 횟수 */
-const CREATE_ATTEMPTS = 3;
 const ACTIVE_INDEX = 'uq_sop_scenario_run_workspace_active';
 
 /**
@@ -145,16 +142,17 @@ export class SopScenarioRunService {
   }
 
   /** 행을 만든다. 워크스페이스에 끝나지 않은 시나리오 실행이 있으면 부분 유니크 인덱스가 막고 409 로 답한다. */
-  private async create(
+  private create(
     scope: SopScenarioScope,
     userId: string,
     dto: StartSopScenarioRunDto,
     target: SopScenarioTargetRow,
     config: ModelConfig,
   ): Promise<SopScenarioRunDto> {
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        return await this.dataSource.transaction(async (manager) => {
+    return createSopRun({
+      activeIndex: ACTIVE_INDEX,
+      insert: () =>
+        this.dataSource.transaction(async (manager) => {
           const scenarioIds = await this.lockScenarios(
             manager,
             scope,
@@ -169,22 +167,15 @@ export class SopScenarioRunService {
             scenarioIds,
           });
           return this.requireRun(scope, runId, manager);
-        });
-      } catch (err) {
-        if (
-          !isPostgresUniqueViolation(err) ||
-          pgErrorConstraint(err) !== ACTIVE_INDEX
-        ) {
-          throw err;
-        }
+        }),
+      conflict: async () => {
         const active = await findActiveScenarioRun(
           this.dataSource.manager,
           scope.workspaceId,
         );
-        if (active) throw scenarioRunInProgress(active);
-        if (attempt >= CREATE_ATTEMPTS) throw err;
-      }
-    }
+        return active ? scenarioRunInProgress(active) : null;
+      },
+    });
   }
 
   /** 시나리오를 잠그고 지금 정의가 돌릴 수 있는 값인지 본다. 하나라도 없으면 404 다. */
@@ -213,22 +204,15 @@ export class SopScenarioRunService {
 
   /**
    * 큐에 넣는다. 넣지 못하면 만든 행을 지우고 503 으로 답한다. 시한이 지난 뒤에 들어간 작업은 행이 없어 아무것도 하지 않는다.
+   *
+   * 작성 실행의 `enqueue` 와 흐름이 비슷하지만 합치지 않았다. 넣을 것 · 시한 이름 · 로그 · 행 지우기 · 503 이 모두 다르고
+   * 작성 실행은 원문도 지워야 해서 넘길 인자가 흐름보다 많아진다.
    */
   private async enqueue(runId: string): Promise<void> {
     try {
       await withTimeout(
-        this.queue.add(
-          'run',
-          { runId },
-          {
-            jobId: runId,
-            attempts: 1,
-            removeOnComplete: true,
-            // 워커는 실패를 행에 남기고 작업은 늘 성공으로 끝낸다. DB 오류로 작업이 실패했을 때만 남는다.
-            removeOnFail: 100,
-          },
-        ),
-        ENQUEUE_TIMEOUT_MS,
+        this.queue.add('run', { runId }, sopRunJobOptions(runId)),
+        SOP_RUN_ENQUEUE_TIMEOUT_MS,
         'scenario run enqueue',
       );
     } catch (err) {

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
 import {
   LLMClient,
@@ -10,6 +11,21 @@ import {
 } from '../interfaces/llm-client.interface';
 import { LLM_SDK_MAX_RETRIES } from './sdk-options';
 import { abortedBeforeOpen } from './stream-open';
+
+/** SDK 가 종료 사유를 더하면 여기서 컴파일이 깨진다. 그때 뜻을 보고 옮길 값을 정한다 */
+const ANTHROPIC_STOP_REASONS: Record<
+  Anthropic.StopReason,
+  ChatResult['finishReason']
+> = {
+  end_turn: 'stop',
+  stop_sequence: 'stop',
+  tool_use: 'tool_calls',
+  max_tokens: 'length',
+  model_context_window_exceeded: 'length',
+  refusal: 'content_filter',
+  pause_turn: 'other',
+  schema_enforcement_failed: 'other',
+};
 
 /** 보낼 글이 있는지. 공백만 있으면 없는 것으로 본다. */
 function hasText(content: string): boolean {
@@ -78,6 +94,7 @@ function toMessageParams(messages: ChatMessage[]): Anthropic.MessageParam[] {
  * 근거: https://platform.claude.com/docs/en/api/migration-2026-10-21
  */
 export class AnthropicClient implements LLMClient {
+  private readonly logger = new Logger(AnthropicClient.name);
   private readonly client: Anthropic;
 
   constructor(
@@ -89,6 +106,21 @@ export class AnthropicClient implements LLMClient {
       timeout: 120_000,
       maxRetries: LLM_SDK_MAX_RETRIES,
     });
+  }
+
+  /**
+   * 응답의 종료 사유를 옮긴다. 사유가 없으면 `stop` 이고 SDK 타입에 없는 값은 `other` 다. `other` 로 옮기면
+   * 원래 사유를 알 수 없어서 이름을 로그에 남긴다.
+   */
+  private readStopReason(reason: string | null): ChatResult['finishReason'] {
+    if (!reason) return 'stop';
+    const mapped = Object.hasOwn(ANTHROPIC_STOP_REASONS, reason)
+      ? ANTHROPIC_STOP_REASONS[reason as Anthropic.StopReason]
+      : 'other';
+    if (mapped === 'other') {
+      this.logger.warn(`Anthropic reply ended with stop_reason=${reason}`);
+    }
+    return mapped;
   }
 
   /**
@@ -160,10 +192,6 @@ export class AnthropicClient implements LLMClient {
       }
     }
 
-    let finishReason: ChatResult['finishReason'] = 'stop';
-    if (response.stop_reason === 'tool_use') finishReason = 'tool_calls';
-    else if (response.stop_reason === 'max_tokens') finishReason = 'length';
-
     // Anthropic does not expose a standalone thinking/reasoning token count:
     // extended-thinking output is lumped into `output_tokens`, and the
     // thinking text itself is delivered as `thinking` content blocks rather
@@ -177,7 +205,7 @@ export class AnthropicClient implements LLMClient {
         totalTokens: response.usage.input_tokens + response.usage.output_tokens,
       },
       model: response.model,
-      finishReason,
+      finishReason: this.readStopReason(response.stop_reason),
     };
   }
 
@@ -328,12 +356,8 @@ export class AnthropicClient implements LLMClient {
             };
           }
         } else if (event.type === 'message_delta') {
-          if (event.delta.stop_reason === 'tool_use') {
-            finishReason = 'tool_calls';
-          } else if (event.delta.stop_reason === 'max_tokens') {
-            finishReason = 'length';
-          } else if (event.delta.stop_reason === 'end_turn') {
-            finishReason = 'stop';
+          if (event.delta.stop_reason) {
+            finishReason = this.readStopReason(event.delta.stop_reason);
           }
           if (event.usage?.output_tokens != null) {
             outputTokens = event.usage.output_tokens;

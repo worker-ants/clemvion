@@ -4,7 +4,6 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { DataSource, type EntityManager } from 'typeorm';
 import { processInBatches } from '../../../common/utils/process-in-batches';
-import { updateReturningRows } from '../../../common/utils/update-returning-rows';
 import { resolveRetryStateTtlMinutes } from '../../../nodes/ai/shared/retry-state-ttl';
 import { retryingLastTurnSql } from '../../executions/utils';
 import { SopApprovalNotifier } from './sop-approval-notifier';
@@ -22,6 +21,7 @@ import {
 import {
   closeSopApprovalsForExecutionEnd,
   closeStaleSopApprovals,
+  expireDueSopApprovals,
 } from './sop-approval-request.store';
 import {
   SOP_APPROVAL_SIGNAL,
@@ -33,18 +33,6 @@ const RECONCILE_JOB = 'reconcile-sop-approval-requests';
 const REMOVE_ON_COMPLETE_AGE_SEC = 24 * 60 * 60;
 const REMOVE_ON_FAIL_AGE_SEC = 7 * 24 * 60 * 60;
 const RECONCILE_CONCURRENCY = 10;
-
-/** 같은 행을 다른 트랜잭션이 고치고 있으면 다음 분에 다시 본다. */
-const EXPIRE_SQL = `
-UPDATE sop_approval_request ar
-   SET status = 'expired', updated_at = now()
- WHERE ar.status = 'pending' AND ar.id IN (
-   SELECT due.id FROM sop_approval_request due
-    WHERE due.status = 'pending' AND due.expires_at <= now()
-    ORDER BY due.expires_at
-    LIMIT $1
-    FOR UPDATE SKIP LOCKED)
-RETURNING ar.id`;
 
 const ENDED_SQL = `
 SELECT DISTINCT ar.execution_id AS "executionId"
@@ -124,7 +112,12 @@ export class SopApprovalReconcileService
 
   async reconcile(): Promise<void> {
     const counts = {
-      expired: await this.step('expire', () => this.expireDue()),
+      expired: await this.step('expire', () =>
+        expireDueSopApprovals(
+          this.dataSource.manager,
+          SOP_APPROVAL_RECONCILE_BATCH_LIMIT,
+        ),
+      ),
       closed: await this.step('close', () => this.closeEnded()),
       staleClosed: await this.step('close-stale', () => this.closeStale()),
       resent: await this.step('resend', () => this.resendSignals()),
@@ -145,15 +138,6 @@ export class SopApprovalReconcileService
       this.warn(name, err);
       return 0;
     }
-  }
-
-  private async expireDue(): Promise<number> {
-    return updateReturningRows<{ id: string }>(
-      await this.dataSource.manager.query(EXPIRE_SQL, [
-        SOP_APPROVAL_RECONCILE_BATCH_LIMIT,
-      ]),
-      'SopApprovalReconcileService.expireDue',
-    ).length;
   }
 
   private async closeEnded(): Promise<number> {

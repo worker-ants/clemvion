@@ -2,19 +2,19 @@
 id: "CLE-SOP-AUTHOR"
 title: "SOP 작성 어시스턴트"
 type: "feature"
-version: 5
+version: 6
 status: "approved"
 requirements: ["REQ-SOPAUTHOR-001", "REQ-SOPAUTHOR-002", "REQ-SOPAUTHOR-003", "REQ-SOPAUTHOR-004", "REQ-SOPAUTHOR-005", "REQ-SOPAUTHOR-006", "REQ-SOPAUTHOR-007", "REQ-SOPAUTHOR-008", "REQ-SOPAUTHOR-009", "REQ-SOPAUTHOR-010", "REQ-SOPAUTHOR-011", "REQ-SOPAUTHOR-012", "REQ-SOPAUTHOR-013", "REQ-SOPAUTHOR-014", "REQ-SOPAUTHOR-015", "REQ-SOPAUTHOR-016", "REQ-SOPAUTHOR-017"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "51192203578b483848a6bacb725ae90259c188a5e6f1eb7e73bb86fd0359c589"
+content_hash: "59036d207e275dfd2bc22e02fca548cb4b3f4de110399abe17f6d0d5ad5139d7"
 read_as: "approved_fallback"
-task: "CLE-T-VF6WE6"
+task: "CLE-T-ZKPAC4"
 source_paths: []
-mirror_sha256: "a73588243afee978b468785c4fbd35cf9ebc103df523d41cda1867b21b274ee1"
-etag: "sha256-ac5e2f62e6d069d8567d2b4700a04fb4fa54974d82feafda8a138eb5b224e1c6"
+mirror_sha256: "e1593f4af8f899a58cb89ba4c205b3ee459840227d7858f4693a9a1e0858b23f"
+etag: "sha256-678bdc44395357a1e867582881a28e6cda477360918c04f755ae6cf69345a20a"
 ---
 ## 개요
 
@@ -230,6 +230,7 @@ stateDiagram-v2
 
 - `codebase/backend/migrations/V*__sop_authoring_run.sql`: 테이블과 인덱스
 - `codebase/backend/src/modules/sop/authoring/`: 컨트롤러, 서비스, 큐 워커, 문서 읽기, 제안 만들기
+- `codebase/backend/src/modules/sop/run/`: 시나리오 실행과 함께 쓰는 실행 감시와 실행 행 만들기
 - `codebase/backend/src/modules/knowledge-base/parsers/pdf-worker-reader.ts` · `pdf.worker.ts`: 지식 저장소와 함께 쓰는 PDF 읽기 워커
 - `codebase/frontend/src/components/procedure-book/authoring-*`: 패널과 더하기 함수
 - `codebase/frontend/src/lib/api/sop-authoring.ts`: API 호출과 응답 타입

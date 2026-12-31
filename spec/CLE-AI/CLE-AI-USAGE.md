@@ -2,19 +2,19 @@
 id: "CLE-AI-USAGE"
 title: "LLM 사용량 기록"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "c4e6815a387bb89fdde43028a13663f53117bc4306c98a72ecae055e9ea26d72"
+content_hash: "e8fdc1662f6a46156c8ca115fd7712ce05b82e1e4e9d9de53eb9d56805f26568"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-ZKPAC4"
 source_paths: ["spec/1-data-model.md", "spec/data-flow/7-llm-usage.md"]
-mirror_sha256: "b162818dc448b9b43f13b03f765b93968e26464ea7c33e8aa828143e3cd6a568"
-etag: "sha256-35ddd3202f55c315b920839d600ca6bf16c74bbf9fec99cdced3debff70e309d"
+mirror_sha256: "20e980b9250237d70ad551895dabe79f626b383feea8a3c372436447ce8df3a7"
+etag: "sha256-939a519745f27ebd13cad92ad9458b29fdc7fda40e624ef8cc1ca0363ebfa7bb"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/7-llm-usage.md`, `spec/1-data-model.md` (§2.16 ModelConfig, §2.24 LlmUsageLog) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -49,7 +49,7 @@ etag: "sha256-35ddd3202f55c315b920839d600ca6bf16c74bbf9fec99cdced3debff70e309d"
 | api_key | String? (encrypted) | API 키(암호화 저장). 자가호스팅(chat·embedding 은 `local`, rerank 는 `tei`)은 키가 필요 없어 선택이다. 외부 API(`openai`·`cohere` 등)는 필수. rerank 에는 `local` 프로바이더가 없으므로 rerank 행이 NULL 일 수 있는 이유는 `tei` 뿐이다 |
 | base_url | String? | 커스텀 엔드포인트. `local`·`tei`·`azure` 는 필수. SSRF 가드를 거치고 `local`·`tei` 만 사설망을 허용한다 |
 | default_model | String | 기본 모델 ID. rerank 예: `dragonkue/bge-reranker-v2-m3-ko`, `rerank-3.5` |
-| default_params | JSONB | 기본 파라미터(temperature, max_tokens). chat 전용이고 embedding·rerank 는 쓰지 않는다. AI 노드 셋(AI 에이전트 · 정보 추출기 · 텍스트 분류기)과 워크플로우 AI 어시스턴트의 LLM 호출은 호출 쪽 temperature · max_tokens 가 비어 있으면 이 값을 채운다. 지식 저장소 · 에이전트 메모리의 내부 호출은 채우지 않는다. 기본값은 [모델 설정 「기본 파라미터 기본값」](CLE-AI-MODELS.md#기본-파라미터-기본값), 채우는 규칙은 [LLM 서비스 「모델 설정 기본 파라미터 채우기」](CLE-AI-LLM-SERVICE.md#모델-설정-기본-파라미터-채우기) 가 정한다 |
+| default_params | JSONB | 기본 파라미터(temperature, max_tokens). chat 전용이고 embedding·rerank 는 쓰지 않는다. AI 에이전트 · 정보 추출기 · 텍스트 분류기 노드와 워크플로우 AI 어시스턴트의 LLM 호출은 호출 쪽 temperature · max_tokens 가 비어 있으면 이 값을 채운다. SOP 에이전트(작성 어시스턴트 포함)와 지식 저장소 · 에이전트 메모리의 내부 호출은 채우지 않는다. 기본값은 [모델 설정 「기본 파라미터 기본값」](CLE-AI-MODELS.md#기본-파라미터-기본값), 채우는 규칙은 [LLM 서비스 「모델 설정 기본 파라미터 채우기」](CLE-AI-LLM-SERVICE.md#모델-설정-기본-파라미터-채우기) 가 정한다 |
 | dimension | Integer? | embedding 전용 벡터 차원(예: 384/512/768/1024/1536/3072). 모델 출력 차원이다. chat·rerank 는 NULL. Embedding 연결 테스트가 성공하면 probe 임베딩으로 감지해 자동 저장한다([모델 설정](CLE-AI-MODELS.md)). 지식 저장소의 `embedding_dimension` 과의 관계는 [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) 에서 정한다 |
 | is_default | Boolean | `(workspace_id, kind)` 마다 최대 1개(partial unique). 종류별 워크스페이스 기본 설정 |
 | created_at | Timestamp | 생성 시각 |

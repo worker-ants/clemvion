@@ -16,7 +16,6 @@ import {
   NodeHandlerOutput,
   ResumableMessageSource,
   ResumableNodeHandler,
-  SopApprovalTurnInput,
   isResumableNodeHandler,
 } from '../../nodes/core/node-handler.interface';
 import { NodeHandlerRegistry } from '../../nodes/core/node-handler.registry';
@@ -51,7 +50,10 @@ import {
   PARK_RELEASED,
   type ProcessTurnResult,
 } from '../../shared/execution-resume/process-turn-result';
-import type { ResumeTurnContext } from './resume-turn-dispatch';
+import type {
+  ResumeTurnContext,
+  ResumeTurnInput,
+} from './resume-turn-dispatch';
 import type { ContinuationPayload } from './queues/continuation-execution.queue';
 import { parallelDepthOf } from './graph/parallel-precheck';
 import { ExecutionCancelledError } from './workflow-errors';
@@ -81,20 +83,21 @@ import {
   type LinkedTransactionWrite,
 } from './engine-driver.interface';
 import {
-  SOP_AGENT_NODE_TYPE,
   restoreSopPendingPrompts,
-  sopApprovalTurnInputOf,
   sopConversationPromptsOf,
   sopNodeEndWriteOf,
   sopResumedFormData,
+  sopResumeInputOf,
   sopTurnEndedWithoutReply,
   sopTurnRecordOf,
   sopTurnWithoutReply,
   withSopConversationPrompts,
   type SopTurnRecord,
 } from './utils/sop-agent-engine';
-import { SopApprovalNotifier } from '../sop/approval/sop-approval-notifier';
-import { readSopApprovalSignal } from '../sop/approval/sop-approval-request.store';
+import {
+  SOP_APPROVAL_NOTIFIER,
+  type SopApprovalNotifierPort,
+} from '../sop/approval/sop-approval-notifier.port';
 import { logSopTraceViolations } from '../sop/metrics/sop-violation-log';
 
 /**
@@ -108,22 +111,6 @@ import { logSopTraceViolations } from '../sop/metrics/sop-violation-log';
 interface AiTurnSaveHooks {
   writeInTransaction?: LinkedTransactionWrite;
   afterCommit?: () => Promise<void>;
-}
-
-/** 재개 턴 하나의 입력 */
-interface ResumeTurnInput {
-  /**
-   * 입력 origin 신호. spec/4-nodes/3-ai/1-ai-agent.md §6.2 step 2.c.bypass —
-   * `pendingFormToolCall` set + `source: 'ai_message'` 면 handler 가 cancelled
-   * tool_result fallback 으로 분기한다.
-   */
-  source: ResumableMessageSource;
-  /** 고객 메시지. 폼 제출이면 폼 값을 JSON 으로 바꾼 것이고 담당자의 결정이면 승인 요청 ID 다. */
-  message: string;
-  /** 폼 제출 값. 재개 스냅샷의 `output.interaction.data` 에 싣는다. */
-  formData?: Record<string, unknown>;
-  /** 저장된 담당자의 결정. 이미 반영했거나 닫힌 요청이면 없다. */
-  approval?: SopApprovalTurnInput;
 }
 
 /**
@@ -163,7 +150,8 @@ export class AiTurnOrchestrator {
     private readonly nodeExecutionRepository: Repository<NodeExecution>,
     @Inject(ENGINE_DRIVER)
     private readonly driver: AiTurnEngineDriver,
-    private readonly approvalNotifier: SopApprovalNotifier,
+    @Inject(SOP_APPROVAL_NOTIFIER)
+    private readonly approvalNotifier: SopApprovalNotifierPort,
   ) {}
 
   /**
@@ -493,24 +481,12 @@ export class AiTurnOrchestrator {
         formData: toFormDataRecord(action.formData),
       };
     }
-    if (action.type === 'sop_approval' && node.type === SOP_AGENT_NODE_TYPE) {
-      // 신호에는 ID 만 있다. 결정은 저장된 행이 정본이다. 반영할 수 없으면 `approval` 이 없고 핸들러가 턴을 돌리지 않는다.
-      const row = await readSopApprovalSignal(
-        this.nodeExecutionRepository.manager,
-        action.approvalRequestId,
-      );
-      const approval = sopApprovalTurnInputOf(row, {
-        executionId,
-        nodeId: node.id,
-        isRetry: opts?.allowRetryReentry === true,
-      });
-      return {
-        source: 'sop_approval',
-        message: action.approvalRequestId,
-        ...(approval ? { approval } : {}),
-      };
-    }
-    return null;
+    return sopResumeInputOf(
+      this.nodeExecutionRepository.manager,
+      node,
+      action,
+      { executionId, isRetry: opts?.allowRetryReentry === true },
+    );
   }
 
   /**
