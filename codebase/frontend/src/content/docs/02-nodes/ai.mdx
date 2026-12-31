@@ -222,7 +222,7 @@ Multi Turn 모드에서 사용자 응답은 **무제한 대기**해요. 외부 c
 </Callout>
 
 <Callout type="note">
-**`config` 에는 저장한 설정이 모두 실려요.** 표현식은 계산하기 전의 원본 그대로예요. Single Turn 과 Multi Turn 의 모든 포트와 입력 대기 출력에 같은 필드가 있어요. 설정하지 않은 필드의 값은 `undefined` 예요. `mode` · `model` · `responseFormat` · `maxTurns` · `maxToolCalls` 는 설정하지 않아도 실제로 쓴 값이 들어가요. Text Classifier 와 Information Extractor 도 모든 출력에 설정한 필드를 실어요.
+**`config` 에는 저장한 설정이 모두 실려요.** 표현식은 계산하기 전의 원본 그대로예요. Single Turn 과 Multi Turn 의 모든 포트와 입력 대기 출력에 같은 필드가 있어요. 설정하지 않은 필드의 값은 `undefined` 예요. `mode` · `model` · `responseFormat` · `maxTurns` · `maxToolCalls` 는 설정하지 않아도 실제로 쓴 값이 들어가요. `maxTurns` 는 Multi Turn 에서만 쓰여요. Text Classifier 와 Information Extractor 도 모든 출력에 설정한 필드를 실어요. Information Extractor 의 `outputSchema` 는 `config.schema` 라는 이름으로 실려요.
 </Callout>
 
 ## Text Classifier
