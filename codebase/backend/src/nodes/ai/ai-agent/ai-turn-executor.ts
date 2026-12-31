@@ -2755,7 +2755,8 @@ export class AiTurnExecutor {
    * 순서 불변식: ai_user thread push 는 본 메서드 안에서 수행되며 caller 의 LLM
    * 호출보다 **앞서** 일어난다 (spec §6.2.c, conversation-thread §1.4).
    * 이어받은 메시지로 도는 첫 턴에는 앞 노드가 이미 쌓은 항목이 있어 push 하지 않는다.
-   * `messages`(배열) 와 `state`(pendingFormToolCall delete) 를 in-place 변이한다.
+   * `messages`(배열) 와 `state`(pendingFormToolCall delete) 를 in-place 변이한다. 둘 다 이 턴에서 만든
+   * 복사본이고 엔진이 넘긴 상태 객체는 그대로다.
    *
    * SoT: spec/4-nodes/3-ai/1-ai-agent.md §6.2 step 2.c / step 2.c.bypass.
    */
@@ -3448,6 +3449,7 @@ export class AiTurnExecutor {
       return;
     }
     const before = this.narrowResumeState(turn.state);
+    const totals = this.finalMetadataOf(before);
     const usage = sumLlmCallUsage(turn.llmCalls);
     const output = this.buildMultiTurnFinalOutput(
       turn.messages,
@@ -3455,16 +3457,13 @@ export class AiTurnExecutor {
       before.turnCount ?? 0,
       'error',
       {
-        model: before.model as string,
-        totalInputTokens: (before.totalInputTokens ?? 0) + usage.inputTokens,
-        totalOutputTokens: (before.totalOutputTokens ?? 0) + usage.outputTokens,
-        totalThinkingTokens:
-          (before.totalThinkingTokens ?? 0) + usage.thinkingTokens,
+        ...totals,
+        totalInputTokens: totals.totalInputTokens + usage.inputTokens,
+        totalOutputTokens: totals.totalOutputTokens + usage.outputTokens,
+        totalThinkingTokens: totals.totalThinkingTokens + usage.thinkingTokens,
         toolCalls: turn.toolCallCount,
         ragSources: turn.ragAcc.getSources(),
         ragDiagnostics: turn.ragAcc.getDiagnostics(),
-        allPresentations: before.allPresentations ?? [],
-        carriedMessage: readCarriedMessage(before.carriedMessage),
       },
       { totalDurationMs: turn.turnDurationMs },
       appendTurnDebug(
@@ -3513,18 +3512,7 @@ export class AiTurnExecutor {
       lastMessageContentOf(messages),
       resumeState.turnCount ?? 0,
       endReason,
-      {
-        model: resumeState.model as string,
-        totalInputTokens: resumeState.totalInputTokens ?? 0,
-        totalOutputTokens: resumeState.totalOutputTokens ?? 0,
-        totalThinkingTokens: resumeState.totalThinkingTokens ?? 0,
-        toolCalls: resumeState.toolCalls ?? 0,
-        ragSources: resumeState.ragSources ?? [],
-        ragDiagnostics: resumeState.ragLastDiagnostics as
-          RagDiagnostics | undefined,
-        allPresentations: resumeState.allPresentations ?? [],
-        carriedMessage: readCarriedMessage(resumeState.carriedMessage),
-      },
+      this.finalMetadataOf(resumeState),
       undefined,
       resumeState.turnDebugHistory ?? [],
       echoSourceOf(resumeState),
@@ -3538,6 +3526,21 @@ export class AiTurnExecutor {
       failedUserMessage,
       failedUserMessageSource,
     );
+  }
+
+  /** 상태에 쌓인 누계로 {@link buildMultiTurnFinalOutput} 의 `metadata` 를 만든다. */
+  private finalMetadataOf(state: ResumeState) {
+    return {
+      model: state.model as string,
+      totalInputTokens: state.totalInputTokens ?? 0,
+      totalOutputTokens: state.totalOutputTokens ?? 0,
+      totalThinkingTokens: state.totalThinkingTokens ?? 0,
+      toolCalls: state.toolCalls ?? 0,
+      ragSources: state.ragSources ?? [],
+      ragDiagnostics: state.ragLastDiagnostics as RagDiagnostics | undefined,
+      allPresentations: state.allPresentations ?? [],
+      carriedMessage: readCarriedMessage(state.carriedMessage),
+    };
   }
 
   buildMultiTurnFinalOutput(

@@ -84,13 +84,13 @@ function defined<T extends Record<string, unknown>>(obj: T): T {
   return out as T;
 }
 
-type TurnTokens = Pick<
+type TokenTotals = Pick<
   MultiTurnState,
   'totalInputTokens' | 'totalOutputTokens' | 'totalThinkingTokens'
 >;
 
-/** 이번 턴의 토큰을 앞 턴까지의 누계(`before`)에 더한다. */
-function turnTokensOf(turn: TurnTokens, before?: TurnTokens): TurnTokens {
+/** 앞 턴까지의 누계(`before`)에 이번 턴의 토큰을 더한 누계. */
+function tokenTotalsOf(turn: TokenTotals, before?: TokenTotals): TokenTotals {
   return {
     totalInputTokens: (before?.totalInputTokens ?? 0) + turn.totalInputTokens,
     totalOutputTokens:
@@ -101,7 +101,7 @@ function turnTokensOf(turn: TurnTokens, before?: TurnTokens): TurnTokens {
 }
 
 /** 토큰 누계를 노드 출력의 `meta` 필드로 옮긴다. */
-function tokenMetaOf(tokens: TurnTokens) {
+function tokenMetaOf(tokens: TokenTotals) {
   return {
     inputTokens: tokens.totalInputTokens,
     outputTokens: tokens.totalOutputTokens,
@@ -810,7 +810,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
         durationMs: Date.now() - multiTurnStartedAt,
         model: resolvedModel,
         turnDebug: turnDebugHistory,
-        tokens: turnTokensOf(runResult),
+        tokens: tokenTotalsOf(runResult),
       });
     }
 
@@ -820,7 +820,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       partialResult: runResult.partialResult,
       turnCount: turnIndex,
       collectionRetryCount: runResult.collectionRetryCount,
-      ...turnTokensOf(runResult),
+      ...tokenTotalsOf(runResult),
       turnDebugHistory,
       // Carry the injection echo through resume so the final output can surface
       // it (conversation-thread.md §5.3). Omit on noop to keep the state lean.
@@ -897,7 +897,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
     );
     const turnDurationMs = Date.now() - turnStartedAt;
     // 턴이 실패해도 끝난 호출까지는 기록과 토큰에 넣는다(CLE-NODE-AGENT-OUTPUT-DEBUG 「실패한 턴의 기록」).
-    const tokens = turnTokensOf(runResult, state);
+    const tokens = tokenTotalsOf(runResult, state);
     const turnDebugHistory =
       llmCalls.length > 0
         ? appendTurnDebug(state.turnDebugHistory, {
@@ -1008,13 +1008,13 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
         followUp: string;
         collectionRetryCount: number;
         forcedEnd?: 'max_retries';
-      } & TurnTokens)
+      } & TokenTotals)
     | ({
         kind: 'error';
         error: string;
         rawError: unknown;
         messages: ChatMessage[];
-      } & TurnTokens)
+      } & TokenTotals)
   > {
     const finalizeTool = this.buildFinalizationTool(outputSchema);
     let messages = [...params.initialMessages];
@@ -1470,7 +1470,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       model?: string;
       turnDebug?: unknown[];
       /** 멀티턴 대화의 토큰 누계. 단일 턴 에러에는 없다. */
-      tokens?: TurnTokens;
+      tokens?: TokenTotals;
       collectionRetryCount?: number;
       result?: {
         extracted: Record<string, unknown>;

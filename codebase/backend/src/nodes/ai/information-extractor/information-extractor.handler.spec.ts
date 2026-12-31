@@ -1273,7 +1273,12 @@ describe('InformationExtractorHandler', () => {
       const rateLimited = Object.assign(new Error('429 rate limit'), {
         status: 429,
       });
-      const spent = { inputTokens: 7, outputTokens: 3, totalTokens: 10 };
+      const spent = {
+        inputTokens: 7,
+        outputTokens: 3,
+        totalTokens: 10,
+        thinkingTokens: 2,
+      };
       const incomplete = finalizeCall(
         { senderName: 'Jane', orderNumber: null },
         { callId: 'c1', usage: spent },
@@ -1282,18 +1287,25 @@ describe('InformationExtractorHandler', () => {
         (
           meta as { turnDebug: { turnIndex: number; llmCalls: unknown[] }[] }
         ).turnDebug.map((t) => [t.turnIndex, t.llmCalls.length]);
-      const tokensOf = (inputTokens: number, outputTokens: number) => ({
+      const tokensOf = (
+        inputTokens: number,
+        outputTokens: number,
+        thinkingTokens: number,
+      ) => ({
         inputTokens,
         outputTokens,
         totalTokens: inputTokens + outputTokens,
-        thinkingTokens: 0,
+        thinkingTokens,
       });
       const earlier = { turnIndex: 1, llmCalls: [], totalDurationMs: 5 };
       const resume = async () => {
         const { output, meta, port } = asNodeHandlerOutput(
           await handler.processMultiTurnMessage(
             'ORD-?',
-            retryState({ turnDebugHistory: [earlier] }),
+            retryState({
+              turnDebugHistory: [earlier],
+              totalThinkingTokens: 4,
+            }),
           ),
         );
         expect(port).toBe('error');
@@ -1327,7 +1339,11 @@ describe('InformationExtractorHandler', () => {
           [2, 1],
         ]);
         expect(meta).toMatchObject(
-          tokensOf(50 + spent.inputTokens, 20 + spent.outputTokens),
+          tokensOf(
+            50 + spent.inputTokens,
+            20 + spent.outputTokens,
+            4 + spent.thinkingTokens,
+          ),
         );
         expect(
           (result.messages as { role: string }[]).map((m) => m.role),
@@ -1343,7 +1359,7 @@ describe('InformationExtractorHandler', () => {
         const { result, meta } = await resume();
 
         expect(turnsOf(meta)).toEqual([[1, 0]]);
-        expect(meta).toMatchObject(tokensOf(50, 20));
+        expect(meta).toMatchObject(tokensOf(50, 20, 4));
         expect(
           (result.messages as { role: string }[]).map((m) => m.role),
         ).toEqual(['system', 'user']);
@@ -1357,7 +1373,7 @@ describe('InformationExtractorHandler', () => {
 
         expect(turnsOf(meta)).toEqual([[1, 1]]);
         expect(meta).toMatchObject(
-          tokensOf(spent.inputTokens, spent.outputTokens),
+          tokensOf(spent.inputTokens, spent.outputTokens, spent.thinkingTokens),
         );
       });
 
@@ -1366,7 +1382,7 @@ describe('InformationExtractorHandler', () => {
         const meta = await firstTurn();
 
         expect(turnsOf(meta)).toEqual([]);
-        expect(meta).toMatchObject(tokensOf(0, 0));
+        expect(meta).toMatchObject(tokensOf(0, 0, 0));
       });
     });
 

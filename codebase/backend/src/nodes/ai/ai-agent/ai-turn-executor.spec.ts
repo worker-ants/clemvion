@@ -1537,13 +1537,23 @@ describe('AiTurnExecutor', () => {
       });
       const failWith = async (
         error: unknown,
-        state = beforeTurn(),
-        options?: ResumableMessageOptions,
+        {
+          state = beforeTurn(),
+          options,
+          toolProvider = okToolProvider(),
+        }: {
+          state?: Record<string, unknown>;
+          options?: ResumableMessageOptions;
+          toolProvider?: ReturnType<typeof okToolProvider>;
+        } = {},
       ): Promise<unknown> => {
         mockLlmService.chat
-          .mockResolvedValueOnce(toolCallTurn)
+          .mockResolvedValueOnce({
+            ...toolCallTurn,
+            usage: { ...toolCallTurn.usage, thinkingTokens: 6 },
+          })
           .mockImplementationOnce(() => Promise.reject(error as Error));
-        const executor = buildExecutor({ toolProviders: [okToolProvider()] });
+        const executor = buildExecutor({ toolProviders: [toolProvider] });
         try {
           await executor.processMultiTurnMessage(MESSAGE, state, options);
         } catch (err) {
@@ -1591,7 +1601,7 @@ describe('AiTurnExecutor', () => {
         expect(meta).toMatchObject({
           inputTokens: 110,
           outputTokens: 35,
-          thinkingTokens: 4,
+          thinkingTokens: 10,
           toolCalls: 3,
         });
         expect(
@@ -1606,7 +1616,7 @@ describe('AiTurnExecutor', () => {
       it('턴 수 · 응답과 다시 시도할 상태는 실패하기 전 값이다', async () => {
         const state = beforeTurn();
         const { output, _retryState } = attachedTo(
-          await failWith(rateLimited(), state),
+          await failWith(rateLimited(), { state }),
         );
 
         expect(output.result).toMatchObject({
@@ -1624,6 +1634,64 @@ describe('AiTurnExecutor', () => {
           lastUserMessageSource: 'ai_message',
         });
         expect(state).toEqual(beforeTurn());
+      });
+
+      it('검색한 청크는 앞 턴까지의 목록에 더하고 턴 기록에는 이 턴 것만 싣는다', async () => {
+        const [earlier, found] = ['c-1', 'c-2'].map((chunkId) => ({ chunkId }));
+        const toolProvider = okToolProvider();
+        const search = {
+          ragSourcesDelta: [found],
+          ragDiagnosticsDelta: { kbId: 'kb-1', query: '재고', resultCount: 1 },
+        };
+        const { meta, _retryState } = attachedTo(
+          await failWith(rateLimited(), {
+            state: {
+              ...beforeTurn(),
+              knowledgeBases: ['kb-1'],
+              ragSources: [earlier],
+            },
+            toolProvider: {
+              ...toolProvider,
+              execute: async (call) => ({
+                ...(await toolProvider.execute(call)),
+                ...search,
+              }),
+            },
+          }),
+        );
+
+        expect(meta).toMatchObject({
+          ragSources: [earlier, found],
+          ragDiagnostics: { queriesUsed: ['재고'], resultCount: 1 },
+        });
+        expect(meta.turnDebug[1]).toMatchObject({ ragSources: [found] });
+        expect(_retryState).toMatchObject({ ragSources: [earlier] });
+      });
+
+      it('이어받은 고객 메시지와 앞 턴의 표시물을 그대로 싣는다', async () => {
+        const kept = {
+          carriedMessage: { seq: 3, text: '앞 노드에 보낸 말' },
+          allPresentations: [{ type: 'table', payload: {} }],
+        };
+        const { output } = attachedTo(
+          await failWith(rateLimited(), {
+            state: { ...beforeTurn(), ...kept },
+          }),
+        );
+        expect(output.result).toMatchObject({
+          carriedMessage: kept.carriedMessage,
+          presentations: kept.allPresentations,
+        });
+      });
+
+      it('이미 출력이 붙은 에러에는 다시 붙이지 않는다', async () => {
+        const error = rateLimited();
+        const first = attachedTo(await failWith(error));
+        const thrown = await failWith(error, {
+          state: { ...beforeTurn(), turnCount: 5 },
+        });
+        expect(thrown).toBe(error);
+        expect(attachedTo(thrown)).toBe(first);
       });
 
       it('다시 시도할 수 없는 에러에는 `_retryState` 없이 붙인다', async () => {
@@ -1647,9 +1715,8 @@ describe('AiTurnExecutor', () => {
         const controller = new AbortController();
         controller.abort();
         const error = rateLimited();
-        const thrown = await failWith(error, beforeTurn(), {
-          source: 'ai_message',
-          signal: controller.signal,
+        const thrown = await failWith(error, {
+          options: { source: 'ai_message', signal: controller.signal },
         });
         expect(thrown).toBe(error);
         expect(turnErrorOutputOf(error)).toBeNull();

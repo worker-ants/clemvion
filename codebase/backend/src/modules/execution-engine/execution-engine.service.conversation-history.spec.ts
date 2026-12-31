@@ -307,9 +307,10 @@ describe('ExecutionEngineService — 이어받은 턴의 LLM 호출 기록과 �
           inputData: stored(spawned.inputData),
           startedAt: new Date(),
         } as NodeExecution);
-        await s.h.retryTurnService
-          .applyRetryLastTurn(executionId, spawnedNodeExecutionId)
-          .catch(() => undefined);
+        await s.h.retryTurnService.applyRetryLastTurn(
+          executionId,
+          spawnedNodeExecutionId,
+        );
         return spawnedNodeExecutionId;
       };
       /** 실패한 행을 DB 에 저장된 값으로 바꾸고 이 턴에서 끝난 호출까지 실렸는지 본다. */
