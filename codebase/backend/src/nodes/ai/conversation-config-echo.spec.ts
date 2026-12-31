@@ -1,6 +1,9 @@
-import { aiAgentNodeConfigSchema } from '../ai-agent/ai-agent.schema';
-import { informationExtractorNodeConfigSchema } from '../information-extractor/information-extractor.schema';
-import { sopAgentNodeConfigSchema } from '../sop-agent/sop-agent.schema';
+import { aiAgentNodeConfigSchema } from './ai-agent/ai-agent.schema';
+import { informationExtractorNodeConfigSchema } from './information-extractor/information-extractor.schema';
+import { sopAgentNodeConfigSchema } from './sop-agent/sop-agent.schema';
+import { ALL_NODE_COMPONENTS } from '../index';
+import type { HandlerDependencies } from '../core/node-component.interface';
+import { isResumableNodeHandler } from '../core/node-handler.interface';
 import { conversationConfigEchoOf } from './conversation-config-echo';
 
 describe('conversationConfigEchoOf', () => {
@@ -34,6 +37,28 @@ describe('conversationConfigEchoOf', () => {
       expect(modelOf({ model: '{{ vars.model }}' })).toBe('{{ vars.model }}');
     },
   );
+
+  it('재개할 수 있는 노드에는 모두 에코를 만드는 함수가 있다', () => {
+    // 핸들러를 만들기만 하므로 무엇을 꺼내도 함수가 나오는 의존성이면 된다
+    const service = new Proxy({}, { get: () => jest.fn() });
+    const deps = new Proxy({}, { get: () => service }) as HandlerDependencies;
+    const resumable = ALL_NODE_COMPONENTS.filter((component) =>
+      isResumableNodeHandler(component.createHandler(deps)),
+    ).map((component) => component.metadata.type);
+
+    expect(resumable).toEqual(
+      expect.arrayContaining([
+        'ai_agent',
+        'information_extractor',
+        'sop_agent',
+      ]),
+    );
+    for (const nodeType of resumable) {
+      expect(
+        Object.keys(conversationConfigEchoOf(nodeType, {}, 'gpt-4o')),
+      ).not.toHaveLength(0);
+    }
+  });
 
   it('대화를 이어 가지 않는 노드는 비워 둔다', () => {
     expect(conversationConfigEchoOf('http_request', { url: 'x' }, 'm')).toEqual(

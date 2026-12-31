@@ -341,7 +341,7 @@ const flag = (value: unknown): boolean | undefined =>
  * 한도 셋과 점수 하한은 기본값을 채운다. 대화 넘기기 둘은 참 · 거짓이 아니면 설정하지 않은 것으로 싣는다. 승인 처리 셋은 적혀 있는데
  * 정한 값이 아니면 실제로 쓰는 기본값을 싣는다. `workflows` 는 저장한 값 그대로 싣는다. 스키마에 필드를 더하면 여기에도 더한다.
  */
-export function buildConfigEcho(
+export function buildSopAgentConfigEcho(
   raw: Record<string, unknown>,
 ): Record<string, unknown> {
   const { approvalAction, approvalWait } = approvalSettingsOf(raw);

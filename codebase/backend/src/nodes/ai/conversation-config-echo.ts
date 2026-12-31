@@ -1,9 +1,10 @@
-import { buildAiAgentConfigEcho } from '../ai-agent/ai-agent-config-echo';
-import { buildInformationExtractorConfigEcho } from '../information-extractor/information-extractor-config-echo';
-import { buildConfigEcho as buildSopAgentConfigEcho } from '../sop-agent/sop-agent-output';
+import { buildAiAgentConfigEcho } from './ai-agent/ai-agent-config-echo';
+import { buildInformationExtractorConfigEcho } from './information-extractor/information-extractor-config-echo';
+import { buildSopAgentConfigEcho } from './sop-agent/sop-agent-output';
 
 type Fields = Record<string, unknown>;
 
+/** 재개하는 노드를 더하면 여기에도 더한다. 빠뜨리면 `conversation-config-echo.spec.ts` 가 실패한다. */
 const BUILDERS: Record<string, (raw: Fields, model: unknown) => Fields> = {
   ai_agent: (raw, model) =>
     buildAiAgentConfigEcho(raw, { mode: 'multi_turn', model }),
