@@ -1,7 +1,21 @@
 import { describe, it, expect } from "vitest";
-import { canStopExecution } from "../can-stop";
+import { canStopExecution, isStoppableStatus } from "../can-stop";
 
 const ENDED_AT = "2026-04-01T00:01:00Z";
+
+describe("isStoppableStatus", () => {
+  it.each([
+    ["pending", true],
+    ["running", true],
+    ["waiting_for_input", true],
+    ["idle", false],
+    ["failed", false],
+    ["completed", false],
+    ["cancelled", false],
+  ])("%s → %s", (status, expected) => {
+    expect(isStoppableStatus(status)).toBe(expected);
+  });
+});
 
 describe("canStopExecution", () => {
   it.each([

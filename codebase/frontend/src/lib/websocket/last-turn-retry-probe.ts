@@ -34,7 +34,7 @@ export function createLastTurnRetryProbe({
   isDisposed,
 }: LastTurnRetryProbeOptions): LastTurnRetryProbe {
   let inFlight = false;
-  let startedAgain = false;
+  let startedWhileInFlight = false;
   let endedCount = 0;
 
   const isThisExecution = (data: unknown) =>
@@ -47,7 +47,7 @@ export function createLastTurnRetryProbe({
 
   const ask = async (): Promise<void> => {
     inFlight = true;
-    startedAgain = false;
+    startedWhileInFlight = false;
     const endedCountAtSend = endedCount;
     let execution: ExecutionData | undefined;
     try {
@@ -71,14 +71,14 @@ export function createLastTurnRetryProbe({
         return;
       }
     }
-    if (startedAgain) void ask();
+    if (startedWhileInFlight) void ask();
   };
 
   return {
     onNodeStarted: (data) => {
       if (isDisposed() || !isThisExecution(data) || !showsFailed()) return;
       if (inFlight) {
-        startedAgain = true;
+        startedWhileInFlight = true;
         return;
       }
       void ask();
@@ -86,7 +86,7 @@ export function createLastTurnRetryProbe({
     onExecutionEnded: (data) => {
       if (!isThisExecution(data)) return;
       endedCount += 1;
-      startedAgain = false;
+      startedWhileInFlight = false;
     },
   };
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   CheckCircle,
   XCircle,
   MinusCircle,
@@ -49,6 +50,7 @@ import { parseButtonConfig, openExternalLink } from "./button-config";
 import { useHasRole } from "@/components/auth/role-gate";
 import { useLocale, useT, type TFunction } from "@/lib/i18n";
 import { translateNodeError } from "@/lib/i18n/backend-labels";
+import { usedDefaultOutput } from "@/lib/executions/used-default-output";
 
 /**
  * `outputData.meta.backgroundRunId` 추출 — Background 핸들러가 발급한 UUID v4.
@@ -1375,6 +1377,17 @@ export function ResultDetail({
           className="mx-3 mb-2 shrink-0 rounded border border-[hsl(var(--border))] bg-[hsl(var(--muted))] px-2 py-1.5 text-xs text-[hsl(var(--muted-foreground))]"
         >
           {t("editor.runResults.readOnlyInputNotice")}
+        </p>
+      )}
+
+      {/* 원래 에러는 오류 탭에 있다. 어느 탭을 봐도 실패로 읽히지 않게 탭 위에 둔다. */}
+      {usedDefaultOutput(result) && (
+        <p
+          role="note"
+          className="mx-3 mb-2 flex shrink-0 items-start gap-2 rounded border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300"
+        >
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+          {t("editor.usedDefaultOutput")}
         </p>
       )}
 

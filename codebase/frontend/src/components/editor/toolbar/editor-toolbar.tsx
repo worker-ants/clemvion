@@ -40,6 +40,7 @@ import { hasMaskedMarkerLeaf } from "@/lib/utils/masked-markers";
 import { translateGraphWarning } from "@/lib/i18n/backend-labels";
 import { useHasRole } from "@/components/auth/role-gate";
 import { executionsApi } from "@/lib/api/executions";
+import { isStoppableStatus } from "@/lib/executions/can-stop";
 import {
   workflowTestDatasetsApi,
   type WorkflowTestDatasetData,
@@ -90,9 +91,7 @@ export function EditorToolbar({ receivingRealtime }: EditorToolbarProps) {
   const awaitingLastTurnRetry = useExecutionStore(selectAwaitingLastTurnRetry);
   // 중지할 수 있는 상태(CLE-EXEC-CANCEL). 마지막 턴 재시도는 턴이 끝날 때까지 상태가 failed 다.
   const isCancellable =
-    executionStatus === "running" ||
-    executionStatus === "waiting_for_input" ||
-    awaitingLastTurnRetry;
+    isStoppableStatus(executionStatus) || awaitingLastTurnRetry;
   const canEdit = useHasRole("editor");
 
   // Dropdown states

@@ -20,6 +20,7 @@ import {
   messagesToConversationItems,
   type RawMessage,
 } from "@/lib/conversation/conversation-utils";
+import { usedDefaultOutput } from "@/lib/executions/used-default-output";
 import type { ExecutionData } from "../../api/executions";
 
 vi.mock("../../node-definitions", () => ({
@@ -1454,6 +1455,54 @@ describe("loadHistoricalExecution (§7 / §10.10)", () => {
       outputData: { out: 2 },
     });
     expect(state.nodeStatuses.get("node-a")?.status).toBe("completed");
+  });
+});
+
+// 실시간 이벤트를 놓친 화면(재연결 · 폴링)과 지난 실행을 여는 화면은 노드 행의 `error` 로 기본 출력을 가린다.
+describe("기본 출력으로 끝난 노드의 에러", () => {
+  const defaultOutputExec = () =>
+    createExec({
+      status: "completed",
+      nodeExecutions: [
+        {
+          id: "ne-1",
+          executionId: "exec-1",
+          nodeId: "node-a",
+          status: "completed",
+          startedAt: "2026-04-01T00:00:00.500Z",
+          finishedAt: "2026-04-01T00:00:01.000Z",
+          durationMs: 500,
+          inputData: null,
+          outputData: { fallback: true },
+          error: { message: "upstream timed out" },
+          retryCount: 0,
+          parentNodeExecutionId: null,
+          node: { id: "node-a", type: "http_request", label: "주문 조회" },
+        },
+      ],
+    }) as unknown as ExecutionData;
+
+  beforeEach(() => {
+    useExecutionStore.getState().reset();
+  });
+
+  it.each([
+    [
+      "스냅샷 · 폴링",
+      () => {
+        useExecutionStore.getState().startExecution("exec-1");
+        applyExecutionSnapshot(defaultOutputExec());
+      },
+    ],
+    ["실행 이력", () => loadHistoricalExecution(defaultOutputExec())],
+  ])("%s 경로가 노드 상태와 결과에 함께 싣는다", (_name, load) => {
+    load();
+
+    const { nodeStatuses, nodeResults } = useExecutionStore.getState();
+    const expected = { status: "completed", error: "upstream timed out" };
+    expect(nodeStatuses.get("node-a")).toMatchObject(expected);
+    expect(nodeResults).toMatchObject([{ nodeId: "node-a", ...expected }]);
+    expect(usedDefaultOutput(nodeResults[0])).toBe(true);
   });
 });
 

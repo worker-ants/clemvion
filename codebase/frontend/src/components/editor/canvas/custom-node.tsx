@@ -11,6 +11,7 @@ import {
 import type { NodeProps, Node } from "@xyflow/react";
 import { AlertTriangle, Unplug, X } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
+import { usedDefaultOutput } from "@/lib/executions/used-default-output";
 import { getNodeDefinition, getCategoryColor } from "@/lib/node-definitions";
 import { isNodeDeletable } from "@/lib/node-definitions/is-trigger";
 import {
@@ -577,15 +578,15 @@ function CustomNodeComponent({ id, data, selected }: NodeProps<CustomNodeType>) 
         )}
 
         {/* Execution status indicator */}
-        {nodeStatus?.status === "completed" && !nodeStatus.error && (
+        {nodeStatus?.status === "completed" && !usedDefaultOutput(nodeStatus) && (
           <div className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-green-500 text-white">
             <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
               <path d="M2 5L4 7L8 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </div>
         )}
-        {/* 완료했는데 에러가 있으면 기본 출력으로 대신 끝난 노드다(REQ-NODEUI-031). */}
-        {nodeStatus?.status === "completed" && nodeStatus.error && (
+        {/* 기본 출력으로 대신 끝난 노드(REQ-NODEUI-031). */}
+        {nodeStatus && usedDefaultOutput(nodeStatus) && (
           <Tooltip>
             <TooltipTrigger asChild>
               <span
