@@ -70,6 +70,16 @@ export {
 // 노드 유형별 분류표. 백엔드 테스트가 등록된 노드 유형 · 스키마 포트와 대조한다.
 export { NODE_ROUTING, type NodeRouting } from './node-routing';
 
+// 노드 설정에서 출력 포트 ID 를 정하는 규칙. 백엔드와 프런트엔드가 사본을 두지 않고 여기서 가져온다.
+export {
+  ERROR_PORT_ID,
+  PORT_ID_SLUG_REGEX,
+  isValidStablePortId,
+  resolveButtonPortId,
+  resolveStablePortId,
+  routesToErrorPort,
+} from './port-id';
+
 // 실행 도중 사용자 입력을 기다리는 노드인지. 백엔드가 자식으로 부를 수 있는 워크플로우인지 볼 때 쓴다.
 export { INPUT_WAIT_NODE_TYPES, nodeWaitsForInput } from './input-wait';
 

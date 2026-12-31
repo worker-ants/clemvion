@@ -2,19 +2,19 @@
 id: "CLE-WF-ASSIST-TOOLS-EDITRESULT"
 title: "AI 어시스턴트 도구 — 편집 응답의 포트와 선택 후보"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-ASSIST-TOOLS"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-ASSIST-TOOLS"]
 area: "CLE-WF"
-content_hash: "e07afefb5ffb5cf19d41fcfe97225bf2b82844f36941587ee9a00f48dcd9ef1d"
+content_hash: "60e2a8362c92d15ec4b98b7ba476cabc3448f7eddc49cd4a60e258bdcff44e95"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-9RAN3Y"
 source_paths: []
-mirror_sha256: "7473b818bf98c81ec32df0b874ef209b35831867bde16f6c9fbb01b7e885298f"
-etag: "sha256-242a18bf37920532d7b65aa13f111c0c6b97147ae64fc46d276a98a831f348e5"
+mirror_sha256: "b1ab814bab7b1a6f9ed3febda768ca95b54a5211b2d337701192d47a95808db6"
+etag: "sha256-5d1c0ccbd7cf9501a72e5b1c97fa5c08f51de8bc8a27f1f735a804b11e7e0004"
 ---
 ## 개요
 
@@ -130,7 +130,7 @@ interface RuntimePortDescriptor {
 
 ### 동적 포트 해석의 단일 기준
 
-backend `tools/resolve-dynamic-ports.ts` 가 동적 포트 해석의 단일 기준이다. frontend `codebase/frontend/src/lib/node-definitions/resolve-dynamic-ports.ts` 의 로직을 옮겨 왔고 `DynamicPortsSpec` 일곱 종(switch-cases, classifier-categories, ai-agent-conditional, info-extractor-mode, presentation-buttons, parallel-branches, config-gated)을 모두 지원한다. 반환에는 `isUserConfigured: boolean` 이 더 있다. 사용자가 만든 포트(strong)와 프레임워크가 합성한 포트(weak)를 가르며 품질 점검의 `DANGLING_OUTPUT_PORTS` 가 이 값으로 걸러 낸다. `config-gated` 는 정적 포트 가운데 설정으로 켜는 포트를 설정이 꺼져 있으면 빼는 종류이고 켠 포트는 사용자가 만든 포트로 친다. frontend 사본과 어긋나지 않도록 `resolve-dynamic-ports.spec.ts` 가 kind 별 시나리오를 맞춰 둔다.
+어시스턴트가 쓰는 포트 목록은 backend `tools/resolve-dynamic-ports.ts` 의 `resolveEffectiveOutputPorts` 하나로 계산한다. 결과는 캔버스에 보이는 포트(frontend `codebase/frontend/src/lib/node-definitions/resolve-dynamic-ports.ts`)와 같아야 한다. 포트 ID 규칙의 기준은 [포트 정의](../CLE-NODE/CLE-NODE-ARCH.md#포트-정의-portdef) 5번이다. `DynamicPortsSpec` 일곱 종(switch-cases, classifier-categories, ai-agent-conditional, info-extractor-mode, presentation-buttons, parallel-branches, config-gated)을 모두 지원한다. 반환에는 `isUserConfigured: boolean` 이 더 있다. 사용자가 만든 포트(strong)와 프레임워크가 합성한 포트(weak)를 가르며 품질 점검의 `DANGLING_OUTPUT_PORTS` 가 이 값으로 걸러 낸다. `config-gated` 는 정적 포트 가운데 설정으로 켜는 포트를 설정이 꺼져 있으면 빼는 종류이고 켠 포트는 사용자가 만든 포트로 친다. 노드의 에러 처리 정책이 「에러 포트로 라우팅」이고 고정 에러 포트가 없으면 [동적 에러 포트](CLE-WF-NODEPANEL.md#에러-처리-정책-설정)를 마지막에 더한다. 이 포트는 비워 두어도 되는 포트라서 weak 다. 두 계산이 어긋나지 않도록 `resolve-dynamic-ports.spec.ts` 와 frontend `resolve-dynamic-ports.test.ts` 가 공용 사례 `codebase/shared-fixtures/ports/dynamic-ports.json` 을 함께 읽는다.
 
 ## 구현 위치
 

@@ -2,19 +2,19 @@
 id: "CLE-NODE-PRES-COMMON"
 title: "Presentation 노드 공통"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PRES"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES"]
 area: "CLE-NODE-PRES"
-content_hash: "0912d46113a257c4a4ee1d9db1793f83114369c76d7010c42afe1d1adeeabcf6"
+content_hash: "6f212311afc8295cb05b96a34ed83052a16e1a2b3e88593edf5cf68f3f79cc68"
 read_as: "approved_fallback"
-task: "CLE-T-ETS2WE"
+task: "CLE-T-D39A94"
 source_paths: ["spec/4-nodes/6-presentation/0-common.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "6988d310bb4da38ccd131c21b69a93f4af720f2b8a31af83fc5f248840f3b5a1"
-etag: "sha256-8a10f9088fe9ec91f3ea1c14b836a297b3374f359af6e0718f66832f387219f2"
+mirror_sha256: "1bac1923a499e15b8c325aba303b94af24a9a989908066af95150c6fd0f619cc"
+etag: "sha256-f3030a374c4c20a1c5df7d77dfc42eead770d63998757b4887d07a7b2fd5964b"
 ---
 > 구현 상태: 부분 구현 (미구현: 대화 스레드 opt-out 필드의 스키마 선언·설정 UI 노출) · 원문: `spec/4-nodes/6-presentation/0-common.md`, `spec/4-nodes/_product-overview.md` (§9 머리글) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -54,7 +54,7 @@ Presentation 노드는 두 가지 목적으로 쓴다. 하나는 다운스트림
 7. 재개 출력(resumed output)은 입력 대기 시점의 출력 값을 그대로 두고 사용자 입력 기록을 더한다.
 8. 사용자 입력은 대화 스레드에 자동으로 쌓는다. `excludeFromConversationThread: true` 인 노드의 입력은 쌓지 않는다.
 9. 표시 도구 모드는 다섯 노드의 설정 스키마(zod)를 LLM 도구 파라미터의 단일 기준으로 다시 쓴다. 표시 도구의 버튼은 그래프 포트로 라우팅하지 않고 다음 LLM 대화 턴의 사용자 메시지가 된다.
-10. 입력 대기에는 기한이 없다. 노드는 사용자가 입력하거나 사용자 취소 · 인증 설정이 없는 웹채팅 위젯의 유휴 실행 회수처럼 외부에서 실행을 끝낼 때까지 `waiting_for_input` 으로 기다린다([실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md)). 다섯 노드 설정에 타임아웃 필드는 없고 옛 `buttonTimeout` 입력은 무시한다. 실행 시간 한도는 입력 대기 시간을 세지 않는다([큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md)). 이 규칙은 메인 흐름 기준이다. Background 본문은 예외다. 본문의 블로킹 노드가 입력 대기에 들어가면 기다리지 않고 본문이 그 지점에서 조용히 끝난다([Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md#본문의-블로킹-노드가-입력-대기로-멈추면-곧바로-조용히-끝낸다)). 컨테이너 본문의 제약은 [컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md) 을 따른다.
+10. 입력 대기에는 기한이 없다. 노드는 사용자가 입력하거나 사용자 취소 · 인증 설정이 없는 웹채팅 위젯의 유휴 실행 회수처럼 외부에서 실행을 끝낼 때까지 `waiting_for_input` 으로 기다린다([실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md)). 다섯 노드 설정에 타임아웃 필드는 없고 옛 `buttonTimeout` 입력은 무시한다. 실행 시간 한도는 입력 대기 시간을 세지 않는다([큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md)). 이 규칙은 메인 흐름 기준이다. Background 본문은 예외다. 본문이나 본문이 동기로 부른 서브 워크플로우의 노드가 입력을 기다려야 하면 그 노드를 `skipped` 로 닫고 본문을 에러 없이 끝낸다([본문의 입력 대기](../CLE-EXEC/CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기)). 컨테이너 본문의 제약은 [컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md) 을 따른다.
 11. Template 본문(`output.rendered`, 표시 도구 `render_template` 의 `content`)은 정화하지 않은 데이터다. 본문을 HTML 로 해석해 그리는 표면은 그리기 전에 허용 목록으로 정화한다([Template 본문 정화 책임](#template-본문-정화-책임)).
 
 ## 하위 문서
@@ -73,7 +73,7 @@ Carousel·Table·Chart·Template 노드가 함께 쓰는 버튼 정의(`ButtonDe
 
 | 필드 | 타입 | 필수 | 설명 |
 |------|------|------|------|
-| `id` | String | 자동 생성 | 바뀌지 않는 버튼 식별자. 포트 버튼이면 동적 출력 포트 ID 로 쓴다. 에디터는 버튼을 추가할 때 UUID v4 를 발급한다. 포트 ID 는 slug 정규식(`^[a-zA-Z0-9_-]{1,64}$`)만 만족하면 되므로 `approve` 같은 slug 도 유효하다. 단 `error` 는 에러 포트 ID 라서 쓸 수 없다. 형식 검증은 [노드 시스템 구조와 카탈로그](../CLE-NODE/CLE-NODE-ARCH.md) 가 정한다. `error` 외 예약어(`out` · `continue` 등)의 거부는 [노드 출력 규약 Principle 6 미결 사항](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#미결-사항)을 따른다 |
+| `id` | String | 자동 생성 | 바뀌지 않는 버튼 식별자. 포트 버튼이면 동적 출력 포트 ID 로 쓴다. 에디터는 버튼을 추가할 때 UUID v4 를 발급한다. `approve` 같은 slug 도 쓸 수 있고 글자 형식은 검사하지 않는다([포트 정의](../CLE-NODE/CLE-NODE-ARCH.md#포트-정의-portdef)). 단 `error` 는 에러 포트 ID 라서 쓸 수 없다. `error` 외 예약어(`out` · `continue` 등)의 거부는 [노드 출력 규약 Principle 6 미결 사항](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#미결-사항)을 따른다 |
 | `label` | String | ✓ | 버튼 텍스트. 표현식(`{{ }}`)을 쓸 수 있다 |
 | `type` | Enum | ✓ | `link`(외부 URL) / `port`(노드 포트 연결) |
 | `url` | String | `type=link` 일 때 ✓ | 외부 URL. 표현식을 쓸 수 있다 |

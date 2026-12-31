@@ -1,0 +1,473 @@
+{
+  "$comment": "노드 설정에서 출력 포트 목록을 정하는 규칙(CLE-NODE-ARCH 「포트 정의 (PortDef)」)의 공유 사례다. AI 어시스턴트가 보는 포트와 에디터 캔버스에 보이는 포트가 같아야 한다. nodes 는 사례가 쓰는 노드의 포트 선언이고 백엔드 노드 정의와 같은지 백엔드 테스트가 본다. cases 의 ports 는 [포트 ID, 라벨, 종류] 를 화면에 보이는 순서로 적은 것이다.",
+  "nodes": {
+    "switch": {
+      "dynamicPorts": { "kind": "switch-cases" },
+      "outputs": [{ "id": "default", "label": "Default", "type": "data" }]
+    },
+    "parallel": {
+      "dynamicPorts": { "kind": "parallel-branches" },
+      "outputs": [{ "id": "done", "label": "Done", "type": "data" }]
+    },
+    "ai_agent": {
+      "dynamicPorts": {
+        "kind": "ai-agent-conditional",
+        "modeField": "mode",
+        "conditionsField": "conditions",
+        "multiTurnValue": "multi_turn"
+      },
+      "outputs": [{ "id": "out", "label": "Output", "type": "data" }]
+    },
+    "text_classifier": {
+      "dynamicPorts": {
+        "kind": "classifier-categories",
+        "fallbackId": "fallback",
+        "errorId": "error"
+      },
+      "outputs": []
+    },
+    "information_extractor": {
+      "dynamicPorts": {
+        "kind": "info-extractor-mode",
+        "modeField": "mode",
+        "multiTurnValue": "multi_turn"
+      },
+      "outputs": [
+        { "id": "out", "label": "Output", "type": "data" },
+        { "id": "error", "label": "Error", "type": "error" }
+      ]
+    },
+    "sop_agent": {
+      "dynamicPorts": {
+        "kind": "config-gated",
+        "gates": [{ "portId": "out_of_scope", "field": "outOfScopePort" }]
+      },
+      "outputs": [
+        { "id": "completed", "label": "Completed", "type": "system" },
+        { "id": "handoff", "label": "Handoff", "type": "system" },
+        { "id": "user_ended", "label": "User Ended", "type": "system" },
+        { "id": "max_turns", "label": "Max Turns", "type": "system" },
+        { "id": "out_of_scope", "label": "Out of Scope", "type": "system" },
+        { "id": "error", "label": "Error", "type": "error" }
+      ]
+    },
+    "transform": {
+      "outputs": [{ "id": "out", "label": "Output", "type": "data" }]
+    },
+    "code": {
+      "outputs": [
+        { "id": "success", "label": "Success", "type": "data" },
+        { "id": "error", "label": "Error", "type": "data" }
+      ]
+    },
+    "carousel": {
+      "dynamicPorts": {
+        "kind": "presentation-buttons",
+        "supportsItems": true,
+        "supportsItemButtons": true,
+        "continueId": "continue"
+      },
+      "outputs": [{ "id": "out", "label": "Output", "type": "data" }]
+    },
+    "table": {
+      "dynamicPorts": {
+        "kind": "presentation-buttons",
+        "continueId": "continue"
+      },
+      "outputs": [{ "id": "out", "label": "Output", "type": "data" }]
+    },
+    "chart": {
+      "dynamicPorts": {
+        "kind": "presentation-buttons",
+        "continueId": "continue"
+      },
+      "outputs": [{ "id": "out", "label": "Output", "type": "data" }]
+    },
+    "template": {
+      "dynamicPorts": {
+        "kind": "presentation-buttons",
+        "continueId": "continue"
+      },
+      "outputs": [{ "id": "out", "label": "Output", "type": "data" }]
+    }
+  },
+  "cases": [
+    {
+      "name": "케이스 ID 의 앞뒤 공백을 없애고 형식에 맞지 않으면 순번 ID 를 쓴다",
+      "node": "switch",
+      "config": {
+        "cases": [
+          { "id": "vip", "label": "VIP" },
+          { "id": " trimmed " },
+          { "id": "한글" },
+          {
+            "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          { "id": "  " },
+          { "id": 7 },
+          {}
+        ]
+      },
+      "ports": [
+        ["vip", "VIP", "data"],
+        ["trimmed", "Case", "data"],
+        ["case_2", "Case", "data"],
+        ["case_3", "Case", "data"],
+        ["case_4", "Case", "data"],
+        ["case_5", "Case", "data"],
+        ["case_6", "Case", "data"],
+        ["default", "Default", "data"]
+      ]
+    },
+    {
+      "name": "같은 케이스 ID 는 먼저 나온 것만 남긴다",
+      "node": "switch",
+      "config": {
+        "cases": [
+          { "id": "vip", "label": "첫째" },
+          { "id": " vip ", "label": "둘째" }
+        ]
+      },
+      "ports": [
+        ["vip", "첫째", "data"],
+        ["default", "Default", "data"]
+      ]
+    },
+    {
+      "name": "순번으로 만든 ID 가 앞에 적은 ID 와 같으면 먼저 나온 것만 남긴다",
+      "node": "switch",
+      "config": {
+        "cases": [
+          { "id": "case_1", "label": "적은 ID" },
+          { "label": "순번 ID" }
+        ]
+      },
+      "ports": [
+        ["case_1", "적은 ID", "data"],
+        ["default", "Default", "data"]
+      ]
+    },
+    {
+      "name": "케이스가 없으면 기본 포트만 있다",
+      "node": "switch",
+      "config": {},
+      "ports": [["default", "Default", "data"]]
+    },
+    {
+      "name": "고정 에러 포트가 없는 노드에 에러 포트를 더한다",
+      "node": "switch",
+      "config": {
+        "cases": [{ "id": "vip", "label": "VIP" }],
+        "errorHandling": { "policy": "route_to_error_port" }
+      },
+      "ports": [
+        ["vip", "VIP", "data"],
+        ["default", "Default", "data"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "형식에 맞지 않는 카테고리 ID 는 순번 ID 로 바꾼다",
+      "node": "text_classifier",
+      "config": {
+        "categories": [
+          { "id": "refund", "name": "환불" },
+          { "id": "two words", "name": "공백" },
+          {}
+        ]
+      },
+      "ports": [
+        ["refund", "환불", "data"],
+        ["class_1", "공백", "data"],
+        ["class_2", "Category 3", "data"],
+        ["fallback", "Fallback", "data"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "이미 있는 에러 포트는 그대로 쓴다",
+      "node": "text_classifier",
+      "config": {
+        "categories": [],
+        "errorHandling": { "policy": "route_to_error_port" }
+      },
+      "ports": [
+        ["fallback", "Fallback", "data"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "조건이 없는 한 번짜리 대화",
+      "node": "ai_agent",
+      "config": {},
+      "ports": [
+        ["out", "Output", "system"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "조건이 있는 한 번짜리 대화",
+      "node": "ai_agent",
+      "config": {
+        "conditions": [{ "id": "urgent", "label": "긴급" }, { "id": "!" }]
+      },
+      "ports": [
+        ["urgent", "긴급", "data"],
+        ["cond_1", "Condition", "data"],
+        ["out", "Output", "system"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "조건이 없는 여러 번 주고받는 대화",
+      "node": "ai_agent",
+      "config": { "mode": "multi_turn" },
+      "ports": [
+        ["user_ended", "User Ended", "system"],
+        ["max_turns", "Max Turns", "system"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "조건이 있는 여러 번 주고받는 대화",
+      "node": "ai_agent",
+      "config": {
+        "mode": "multi_turn",
+        "conditions": [{ "id": "urgent", "label": "긴급" }]
+      },
+      "ports": [
+        ["urgent", "긴급", "data"],
+        ["user_ended", "User Ended", "system"],
+        ["max_turns", "Max Turns", "system"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "조건 ID 가 고정 포트 ID 와 같으면 조건만 남긴다",
+      "node": "ai_agent",
+      "config": { "conditions": [{ "id": "out", "label": "조건" }] },
+      "ports": [
+        ["out", "조건", "data"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "검증 전에 저장된 케이스 ID error 가 있으면 에러 포트를 더하지 않는다",
+      "node": "switch",
+      "config": {
+        "cases": [{ "id": "error", "label": "케이스" }],
+        "errorHandling": { "policy": "route_to_error_port" }
+      },
+      "ports": [
+        ["error", "케이스", "data"],
+        ["default", "Default", "data"]
+      ]
+    },
+    {
+      "name": "한 번에 추출",
+      "node": "information_extractor",
+      "config": {},
+      "ports": [
+        ["out", "Output", "system"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "여러 번 물어서 추출",
+      "node": "information_extractor",
+      "config": { "mode": "multi_turn" },
+      "ports": [
+        ["completed", "Completed", "system"],
+        ["user_ended", "User Ended", "system"],
+        ["max_turns", "Max Turns", "system"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "버튼 ID 는 형식을 검사하지 않고 그대로 쓴다",
+      "node": "table",
+      "config": {
+        "buttons": [
+          { "type": "port", "id": "yes", "label": "예" },
+          { "type": "port", "id": " 한글 버튼 ", "label": "한글" },
+          { "type": "link", "id": "site", "label": "사이트" },
+          { "type": "port", "id": "" },
+          { "type": "port", "id": 7 }
+        ]
+      },
+      "ports": [
+        ["yes", "예", "data"],
+        [" 한글 버튼 ", "한글", "data"],
+        ["btn_3", "Button", "data"],
+        ["btn_4", "Button", "data"]
+      ]
+    },
+    {
+      "name": "같은 버튼 ID 는 먼저 나온 것만 남긴다",
+      "node": "table",
+      "config": {
+        "buttons": [
+          { "type": "port", "id": "yes", "label": "첫째" },
+          { "type": "port", "id": "yes", "label": "둘째" }
+        ]
+      },
+      "ports": [["yes", "첫째", "data"]]
+    },
+    {
+      "name": "링크 버튼만 있으면 이어 가기 포트가 있다",
+      "node": "template",
+      "config": {
+        "buttons": [{ "type": "link", "id": "site", "label": "사이트" }]
+      },
+      "ports": [["continue", "Continue", "data"]]
+    },
+    {
+      "name": "버튼이 없으면 고정 포트를 쓴다",
+      "node": "chart",
+      "config": {},
+      "ports": [["out", "Output", "data"]]
+    },
+    {
+      "name": "버튼이 있는 노드에 에러 포트를 더한다",
+      "node": "table",
+      "config": {
+        "buttons": [{ "type": "port", "id": "yes", "label": "예" }],
+        "errorHandling": { "policy": "route_to_error_port" }
+      },
+      "ports": [
+        ["yes", "예", "data"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "정적 항목의 버튼, 항목 공통 버튼, 전체 버튼 순서로 늘어놓는다",
+      "node": "carousel",
+      "config": {
+        "mode": "static",
+        "items": [
+          {
+            "title": "첫 항목",
+            "buttons": [
+              { "type": "port", "id": "buy", "label": "구매" },
+              { "type": "port" },
+              { "type": "link", "id": "site", "label": "사이트" }
+            ]
+          },
+          {}
+        ],
+        "itemButtons": [
+          { "type": "port", "id": "shared", "label": "공통" },
+          { "type": "port" }
+        ],
+        "buttons": [
+          { "type": "port", "id": "buy", "label": "같은 ID" },
+          { "type": "port" }
+        ]
+      },
+      "ports": [
+        ["buy", "구매", "data"],
+        ["items_0_btn_1", "Button", "data"],
+        ["shared", "공통", "data"],
+        ["itemBtn_1", "Button", "data"],
+        ["btn_1", "Button", "data"]
+      ]
+    },
+    {
+      "name": "동적 항목에서는 항목에 적은 버튼을 보지 않는다",
+      "node": "carousel",
+      "config": {
+        "mode": "dynamic",
+        "items": [{ "buttons": [{ "type": "port", "id": "buy" }] }],
+        "itemButtons": [{ "type": "port", "id": "shared", "label": "공통" }]
+      },
+      "ports": [["shared", "공통", "data"]]
+    },
+    {
+      "name": "정적 항목에 링크 버튼만 있으면 이어 가기 포트가 있다",
+      "node": "carousel",
+      "config": {
+        "mode": "static",
+        "items": [
+          { "buttons": [{ "type": "link", "id": "site", "label": "사이트" }] }
+        ]
+      },
+      "ports": [["continue", "Continue", "data"]]
+    },
+    {
+      "name": "분기 수만큼 포트가 있다",
+      "node": "parallel",
+      "config": { "branchCount": 3.9 },
+      "ports": [
+        ["branch_0", "Branch 0", "data"],
+        ["branch_1", "Branch 1", "data"],
+        ["branch_2", "Branch 2", "data"],
+        ["done", "Done", "data"]
+      ]
+    },
+    {
+      "name": "분기 수를 읽을 수 없으면 두 개로 본다",
+      "node": "parallel",
+      "config": { "branchCount": "3" },
+      "ports": [
+        ["branch_0", "Branch 0", "data"],
+        ["branch_1", "Branch 1", "data"],
+        ["done", "Done", "data"]
+      ]
+    },
+    {
+      "name": "설정에서 끈 포트는 빠진다",
+      "node": "sop_agent",
+      "config": { "outOfScopePort": "true" },
+      "ports": [
+        ["completed", "Completed", "system"],
+        ["handoff", "Handoff", "system"],
+        ["user_ended", "User Ended", "system"],
+        ["max_turns", "Max Turns", "system"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "설정에서 켠 포트가 들어간다",
+      "node": "sop_agent",
+      "config": { "outOfScopePort": true },
+      "ports": [
+        ["completed", "Completed", "system"],
+        ["handoff", "Handoff", "system"],
+        ["user_ended", "User Ended", "system"],
+        ["max_turns", "Max Turns", "system"],
+        ["out_of_scope", "Out of Scope", "system"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "고정 포트만 있는 노드에도 에러 포트를 더한다",
+      "node": "transform",
+      "config": { "errorHandling": { "policy": "route_to_error_port" } },
+      "ports": [
+        ["out", "Output", "data"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "종류가 다른 고정 error 포트도 그대로 쓴다",
+      "node": "code",
+      "config": { "errorHandling": { "policy": "route_to_error_port" } },
+      "ports": [
+        ["success", "Success", "data"],
+        ["error", "Error", "data"]
+      ]
+    },
+    {
+      "name": "다른 에러 정책이면 에러 포트를 더하지 않는다",
+      "node": "transform",
+      "config": { "errorHandling": { "policy": "stop_workflow" } },
+      "ports": [["out", "Output", "data"]]
+    },
+    {
+      "name": "엔진이 읽지 않는 옛 에러 정책 키는 보지 않는다",
+      "node": "transform",
+      "config": { "errorPolicy": "route_to_error_port" },
+      "ports": [["out", "Output", "data"]]
+    }
+  ]
+}

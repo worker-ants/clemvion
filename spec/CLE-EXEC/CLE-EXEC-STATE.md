@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE"
 title: "실행 상태 머신과 대기·재개"
 type: "design"
-version: 32
+version: 33
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "c8f3be99a7584f58998ca5264c094432955965f240ac3708d94f910ff60a7c9d"
+content_hash: "2a8de4dc45460620f87f9f83b2c4e92a6a5f40e64818c0f54f3063ce8f0154c3"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-D39A94"
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "7cf488de62cd809a37233363d44855f932557cdbe0682ec4fdab742142b56275"
-etag: "sha256-8016e5c4aac47c46085b76dfe45a4b8bd0e97fb895fc8452639fc9216656a1f8"
+mirror_sha256: "262ded13926a929f208a139c5a395dd1ae04cc137197d964ec278e6051a6e7f3"
+etag: "sha256-178ab56ea06eb07852f534c6b4be9be591dfcace0f3f41021a630971c05fdcfd"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§1.1~§1.3, Rationale 중 상태 전이·대기·재개·마지막 턴 재시도 항목) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -89,7 +89,7 @@ stateDiagram-v2
 | `running` | `completed` | 정상 종료 |
 | `running` | `failed` | 에러 발생 |
 | `running` | `cancelled` | 사용자 취소, 부른 쪽이 끊은 [자식 실행](CLE-EXEC-AWAIT.md#기다림과-중단), 재개 진입 claim 뒤 rehydration 실패(`RESUME_CHECKPOINT_MISSING`·`RESUME_FAILED`·`RESUME_INCOMPATIBLE_STATE`). claim 이 실행을 이미 `running` 으로 바꾼 뒤라 이 전이로 마감한다. 실패 경우별 코드와 원자 마감은 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md#rehydration-실패) 에 있다 |
-| `running` | `waiting_for_input` | Form 노드 도달, 버튼이 설정된 Presentation 노드 도달, SOP 에이전트 노드 도달, 멀티턴 대화 턴 대기 |
+| `running` | `waiting_for_input` | 입력 대기 노드 도달, 멀티턴 대화 턴 대기(`skipped` 로 끝나는 본문과 자식 실행은 제외) |
 | `waiting_for_input` | `running` | 폼 제출, 버튼 클릭, AI 대화 메시지 수신, 대화 종료, SOP 승인 요청의 결정이나 시한 만료로 재개. 재개 진입은 DB 원자 claim(`… WHERE status='waiting_for_input' RETURNING`)으로 조건부로 일어나고 affected=1 인 워커 하나만 진행한다. 동시 재개 경쟁을 이 조건이 막는다 |
 | `waiting_for_input` | `failed` | 멀티턴 턴 처리 중 LLM 에러(429·타임아웃·연결 실패). `handleAiTurnError` 가 `port='error', status='ended'` 모양으로 마감한다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md)). 재개 턴의 LLM 에러는 claim 으로 이미 `running` 이므로 `running → failed` 로 마감한다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md)). 동기로 부른 서브 워크플로우 안의 노드는 예외다([「적용 범위」](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)). 이어받은 메시지로 돌리는 [첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)도 대기를 거치지 않아 `running → failed` 다. 이 행은 claim 을 거치지 않는 경로에만 해당한다. 정보 추출기가 턴 처리 중 만난 LLM 호출 실패는 어느 쪽도 아니다. 노드 실행을 `completed` 로 마감한다([재개 턴 에러 마감 「적용 범위」](CLE-EXEC-STATE-TURNFAIL.md#적용-범위)) |
 | `waiting_for_input` | `waiting_for_input` | rehydration 재개. 상태 값은 그대로이고 사용자 입력이 오면 아무 워커나 컨텍스트를 되살려 다음 세그먼트를 시작한다. park 하면 코루틴을 해제하므로 같은 인스턴스가 우연히 받아도 같은 경로를 탄다 |
@@ -255,4 +255,3 @@ rehydration 실패 세 경우(`RESUME_CHECKPOINT_MISSING`·`RESUME_FAILED`·`RES
 결정일: 2026-11-12
 
 → [입력 대기와 재개 상태](CLE-EXEC-STATE-RESUME.md#ai-대화-재개-스냅샷도-대기로-정규화한다)
-

@@ -2,19 +2,19 @@
 id: "CLE-WF-NODEPANEL"
 title: "노드 포트와 설정 패널"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-NODEUI-001", "REQ-NODEUI-002", "REQ-NODEUI-003", "REQ-NODEUI-004", "REQ-NODEUI-005", "REQ-NODEUI-006", "REQ-NODEUI-007", "REQ-NODEUI-008", "REQ-NODEUI-009", "REQ-NODEUI-010", "REQ-NODEUI-011", "REQ-NODEUI-012", "REQ-NODEUI-013", "REQ-NODEUI-014", "REQ-NODEUI-015", "REQ-NODEUI-016", "REQ-NODEUI-017", "REQ-NODEUI-018", "REQ-NODEUI-019", "REQ-NODEUI-020", "REQ-NODEUI-021", "REQ-NODEUI-022", "REQ-NODEUI-023", "REQ-NODEUI-024", "REQ-NODEUI-025", "REQ-NODEUI-026", "REQ-NODEUI-027", "REQ-NODEUI-028", "REQ-NODEUI-029", "REQ-NODEUI-030", "REQ-NODEUI-031", "REQ-NODEUI-032", "REQ-NODEUI-033", "REQ-NODEUI-034", "REQ-NODEUI-035", "REQ-NODEUI-036", "REQ-NODEUI-037", "REQ-NODEUI-038", "REQ-NODEUI-039", "REQ-NODEUI-040", "REQ-NODEUI-041", "REQ-NODEUI-042", "REQ-NODEUI-043", "REQ-NODEUI-044"]
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "3c5019772aac65ccfa8796537d43879428147d7337fbd4365cd58e2324678dc4"
+content_hash: "2ca3770ec366bb04bf94d358f35d5a94e4ba1f67f25f136e50f99546261407a4"
 read_as: "approved_fallback"
-task: "CLE-T-TNNA2J"
+task: "CLE-T-9RAN3Y"
 source_paths: ["spec/3-workflow-editor/1-node-common.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "98c844c73591c685fc41d677ecddc5d6d771462aaa936891fa6e3af8aee4b007"
-etag: "sha256-a1c943f9ad874492aec1cf91b694c26c5c5a70667312633b2028d3bfa98baeb2"
+mirror_sha256: "f095b681254eb627d8daea4b9c6136d9d9b3fc6bc900ee05674d3913ccec62b4"
+etag: "sha256-53dad7a60da0f06683df3169909dd48812ba93234861b1ff68214964935ad478"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/3-workflow-editor/1-node-common.md`, `spec/3-workflow-editor/_product-overview.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -168,13 +168,13 @@ etag: "sha256-a1c943f9ad874492aec1cf91b694c26c5c5a70667312633b2028d3bfa98baeb2"
 
 동적 포트(dynamic ports)는 Switch 케이스, Parallel 병렬 분기, 텍스트 분류기 카테고리, AI 에이전트 조건, Presentation 버튼처럼 설정 항목마다 생기는 포트다. 포트 ID(stable port id)는 추가할 때 `^[a-zA-Z0-9_-]{1,64}$` 형식의 바뀌지 않는 값으로 붙이고, 만드는 방식은 노드마다 다르다(각 노드 문서). 포트 이름 · 순서를 바꾸거나 다른 포트를 지워도 ID 가 바뀌지 않으므로 붙은 연결선은 그대로 남는다. 동적 포트를 지우면 그 포트의 연결선도 함께 지운다.
 
-ID 형식이 맞지 않을 때 `case_0` 같은 순번 ID 로 대신하는 규칙과 노드별 생성 방식은 [노드 시스템 구조와 카탈로그](../CLE-NODE/CLE-NODE-ARCH.md) 가 정한다. `case_0`·`cond_0` 같은 순번 ID 는 대체값이라 포트 ID 의 예로 쓰지 않는다. 정상 경로의 포트 ID 는 아래와 같다.
+ID 형식이 맞지 않을 때 `case_0` 같은 순번 ID 로 대신하는 규칙과 노드별 생성 방식은 [노드 시스템 구조와 카탈로그](../CLE-NODE/CLE-NODE-ARCH.md) 가 정한다. Presentation 버튼은 ID 가 없을 때만 순번 ID 를 쓴다. `case_0`·`cond_0` 같은 순번 ID 는 대체값이라 포트 ID 의 예로 쓰지 않는다. 정상 경로의 포트 ID 는 아래와 같다.
 
 | 동적 포트 | 포트 ID |
 | --- | --- |
 | Switch 케이스 | 사용자가 정한 slug(`<case.id>`, 예: `approve`) |
 | AI 에이전트 조건 | 조건 id(`<condition.id>`). 프론트엔드가 발급한 UUID v4 다. `cond_` 는 LLM 조건 도구 이름의 접두사이고 포트 ID 가 아니다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)). |
-| Presentation 버튼 | 버튼 id(`<button.id>`). 에디터가 버튼을 추가할 때 UUID v4 를 발급한다. 형식만 맞으면 slug 도 유효하다([Presentation 노드 공통 §동적 포트 ID 규칙](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#동적-포트-id-규칙)). |
+| Presentation 버튼 | 버튼 id(`<button.id>`). 에디터가 버튼을 추가할 때 UUID v4 를 발급한다. slug 도 쓸 수 있고 글자 형식은 검사하지 않는다([Presentation 노드 공통 §동적 포트 ID 규칙](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#동적-포트-id-규칙)). |
 | Parallel 병렬 분기 | 인덱스 ID(`branch_<index>`) |
 
 사용자 정의 동적 포트 ID 로 `error` 는 쓸 수 없다. 에러 포트 ID 와 겹치면 엔진이 두 연결선을 구분하지 못한다. 규칙과 거부 계층은 [노드 출력 규약 Principle 6](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#principle-6-동적-포트-id-이름) 이 정한다. Switch 케이스 · 텍스트 분류기 카테고리 · AI 에이전트 조건 · Presentation 버튼 모두 노드 설정 검증에서 거부한다.
@@ -362,4 +362,3 @@ R-2 · R-3 은 auto-form 결정이라 하위 문서 [노드 포트와 설정 패
 - (c) `error` 연결선이 있으면 정책 저장을 거부한다: 사용자가 연결선을 먼저 지워야 해서 번거롭다.
 
 불러올 때 끊어진 연결선을 정리하는 [연결선](CLE-WF-EDGE.md) 문서의 `dropStaleEdges`(그 문서 Rationale R-1)는 그대로 두고 정책 변경으로 사라진 동적 에러 포트의 연결선만 저장할 때 먼저 지운다.
-

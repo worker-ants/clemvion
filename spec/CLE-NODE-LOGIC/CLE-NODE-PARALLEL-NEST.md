@@ -2,19 +2,19 @@
 id: "CLE-NODE-PARALLEL-NEST"
 title: "Parallel 노드 — 놓인 위치와 중첩"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PARALLEL"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC", "CLE-NODE-PARALLEL"]
 area: "CLE-NODE-LOGIC"
-content_hash: "e65a46f97da93c40c4c7c6b93fa1020fc66e8fc35cf86f345657077e85ec835d"
+content_hash: "85598c5892e2ad2e2e54157a9c7fff8c0391152afe6092084f2db7ca729d237e"
 read_as: "approved_fallback"
-task: "CLE-T-ECETZR"
+task: "CLE-T-D39A94"
 source_paths: []
-mirror_sha256: "13beeb9651fa63ae6a634b5f25a5cd96fe475fb747f52829b3082b7dd61f99de"
-etag: "sha256-949584f61a2fdff4587e85d51efd0cfd907afe1c38b476718173328636f037f4"
+mirror_sha256: "be683ba1249bc569a35ef355ce2da0c5e26707453712fc7a67cd711f3145477d"
+etag: "sha256-ccd668e1bc6b9bee40765e740300c637899ecec0e16f41e984663ea6d9cbf04f"
 ---
 ## 개요
 
@@ -69,7 +69,7 @@ Parallel 은 워크플로우 맨 바깥, 다른 Parallel 의 병렬 분기 안, 
 
 - **저장 규칙**: 병렬 분기 본문을 모을 때(`collectParallelBranchBodyNodeIds`) Background 노드의 `background` 연결선을 따라가지 않는다. 컨테이너 `body` 연결선을 따라 들어간 뒤 만난 Background 도 같다. 규칙은 Parallel 마다 따로 평가하므로 Background 본문의 Parallel 은 맨 바깥 Parallel 처럼 깊이 1 부터 검사된다. 동시 실행 수 곱 경고 `parallel:nested-concurrency-cap` 도 같은 범위를 쓴다. 실행할 때 Background 본문의 Parallel 에는 바깥 곱 상한이 걸리지 않기 때문이다.
 - **실행 검사**: 순방향 연결선 분류(`back-edge-identifier.ts`)와 병렬 분기 소속 판정(`collectParallelBranchMembership`)은 포트를 보지 않으므로 Background 본문 노드도 병렬 분기 본문으로 잡는다. 바깥 Parallel 의 사전 검사(`assertParallelBranchChildrenAllowed`)가 그 가운데 Background 본문으로만 닿는 노드를 가려 낸다(`collectBackgroundOnlyNodeIds`). 그 노드가 Parallel 이면 깊이 1 로 그 본문을 검사하고, 컨테이너면 그 본문의 Parallel 을 깊이 1 부터 검사한다. 위반은 `PARALLEL_NESTED_DEPTH_EXCEEDED:` 로 실행을 실패시킨다.
-- **블로킹 노드**: 실행 검사는 Background 본문의 블로킹 노드(Form · 버튼 대기 등)를 `PARALLEL_INVALID_CHILD` 로 막지 않는다. 그 본문은 블로킹 노드에서 에러 없이 끝난다([Background 노드](CLE-NODE-BACKGROUND.md#본문의-블로킹-노드가-입력-대기로-멈추면-곧바로-조용히-끝낸다)).
+- **블로킹 노드**: 실행 검사는 Background 본문의 블로킹 노드(Form · 버튼 대기 등)를 `PARALLEL_INVALID_CHILD` 로 막지 않는다. 그 본문은 블로킹 노드에서 에러 없이 끝난다([본문의 입력 대기](../CLE-EXEC/CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기)).
 
 그래서 Background 본문에서는 두 검사의 범위가 같다. 결정 근거는 [병렬 분기 안 Background 본문을 병렬 분기 본문에서 뺀다](#병렬-분기-안-background-본문을-병렬-분기-본문에서-뺀다) 에 있다.
 
@@ -144,7 +144,7 @@ Parallel 은 워크플로우 맨 바깥, 다른 Parallel 의 병렬 분기 안, 
 
 - 컨테이너 본문 Parallel 의 병렬 분기가 동시에 실행된다. `done` 뒤 노드는 시작 시점 출력 대신 `{ branches, count, skipped? }` 를 받는다.
 - 컨테이너 본문 Parallel 에는 블로킹 노드와 되돌아가는 연결선 금지와 깊이 검사가 적용된다. 컨테이너 본문은 이미 입력 대기 노드를 금지하므로 블로킹 노드 때문에 새로 실패하는 경우는 없다. 깊이 3 은 저장 단계 규칙이 이미 거부하므로 그 규칙이 생기기 전에 저장된 워크플로우만 새로 실패할 수 있다.
-- 동기 서브 워크플로우와 Background 본문의 Parallel 에도 맨 바깥 Parallel 이 이미 따르던 블로킹 노드와 되돌아가는 연결선 금지가 새로 적용된다. 전에는 블로킹 노드에서 동기 서브 워크플로우는 입력을 기다렸고 Background 본문은 에러 없이 끝났다([Background 노드](CLE-NODE-BACKGROUND.md#본문의-블로킹-노드가-입력-대기로-멈추면-곧바로-조용히-끝낸다)). 이제는 병렬 분기가 시작되기 전에 메시지가 `PARALLEL_INVALID_CHILD:` 로 시작하는 에러로 실패한다. 실행 중에 입력 대기를 내는 노드는 그 병렬 분기를 실패시킨다.
+- 동기 서브 워크플로우와 Background 본문의 Parallel 에도 맨 바깥 Parallel 이 이미 따르던 블로킹 노드와 되돌아가는 연결선 금지가 새로 적용된다. 전에는 블로킹 노드에서 동기 서브 워크플로우는 입력을 기다렸고 Background 본문은 에러 없이 끝났다([본문의 입력 대기](../CLE-EXEC/CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기)). 이제는 병렬 분기가 시작되기 전에 메시지가 `PARALLEL_INVALID_CHILD:` 로 시작하는 에러로 실패한다. 실행 중에 입력 대기를 내는 노드는 그 병렬 분기를 실패시킨다.
 - 병렬 분기 안 컨테이너 본문의 Parallel 은 곱 상한 32 를 넘으면 동시 실행 수가 줄어든다.
 - 동기 서브 워크플로우 안 Parallel 의 병렬 분기가 동시에 실행된다. `done` 뒤 노드는 완료 출력을 받는다. 서브 워크플로우는 깊이를 1 부터 다시 세므로 병렬 분기 안에서 불러도 그 때문에 깊이 검사에 새로 걸리지는 않는다.
 - 동기 서브 워크플로우가 Parallel 로 끝나면(`done` 뒤에 노드가 없으면) 서브 워크플로우의 최종 출력이 마지막 병렬 분기 노드의 출력에서 Parallel 완료 출력으로 바뀐다.
@@ -175,7 +175,7 @@ Parallel 은 워크플로우 맨 바깥, 다른 Parallel 의 병렬 분기 안, 
 
 이 개정 전에는 저장 규칙 `parallel:nested-depth-exceeded` 와 바깥 Parallel 의 사전 검사(`planParallelBody`)가 병렬 분기에 둔 Background 의 본문을 바깥 병렬 분기 본문으로 봤다. 그 본문의 Parallel 은 바깥 깊이를 이어서 셌고 사전 검사는 그 본문의 블로킹 노드도 `PARALLEL_INVALID_CHILD` 로 막았다. 워커는 그 본문을 새 컨텍스트에서 깊이 1 부터 실행한다. 그래서 깊이 2 병렬 분기 안 Background 본문에 Parallel 을 둔 그래프는 실행할 수 있는데도 저장할 때와 실행 전에 거부됐다. 맨 바깥 Background 본문의 블로킹 노드는 본문을 에러 없이 끝내는데 병렬 분기 안에서는 실행 전체를 실패시켰다. 병렬 분기 안 컨테이너에 둔 Background 의 본문은 실행 검사만 깊이 1 부터 세고(2026-11-12) 저장 규칙은 바깥 깊이로 세어 두 검사가 어긋났다.
 
-**(A) 두 검사 모두 Background 본문을 병렬 분기 본문에서 빼는 안** (채택, NERV 질문 `01a1f1cc-0de3-747a-901b-84d85ecddcbc`): `background` 연결선 뒤에서만 닿는 노드를 병렬 분기 본문으로 세지 않는다. 그 본문의 Parallel 은 깊이 1 부터 다시 센다. 그 본문의 블로킹 노드는 막지 않고 본문이 그 지점에서 에러 없이 끝난다([Background 노드](CLE-NODE-BACKGROUND.md#본문의-블로킹-노드가-입력-대기로-멈추면-곧바로-조용히-끝낸다)). 동시 실행 수 곱 경고도 같은 범위를 쓴다. 다른 경로로도 닿는 노드는 병렬 분기 루프가 실행하므로 병렬 분기 본문으로 남긴다. 범위의 세부는 [저장 규칙과 실행 검사의 범위](#저장-규칙과-실행-검사의-범위) 가 정한다.
+**(A) 두 검사 모두 Background 본문을 병렬 분기 본문에서 빼는 안** (채택, NERV 질문 `01a1f1cc-0de3-747a-901b-84d85ecddcbc`): `background` 연결선 뒤에서만 닿는 노드를 병렬 분기 본문으로 세지 않는다. 그 본문의 Parallel 은 깊이 1 부터 다시 센다. 그 본문의 블로킹 노드는 막지 않고 본문이 그 지점에서 에러 없이 끝난다([본문의 입력 대기](../CLE-EXEC/CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기)). 동시 실행 수 곱 경고도 같은 범위를 쓴다. 다른 경로로도 닿는 노드는 병렬 분기 루프가 실행하므로 병렬 분기 본문으로 남긴다. 범위의 세부는 [저장 규칙과 실행 검사의 범위](#저장-규칙과-실행-검사의-범위) 가 정한다.
 
 - **(B) 깊이는 1 부터 세되 블로킹 노드는 계속 막는 안** (기각): 같은 Background 본문의 블로킹 노드를 놓인 곳에 따라 다르게 다룬다. 병렬 분기 루프는 그 본문을 실행하지 않으므로 병렬 분기 쪽에서 막을 이유가 없다.
 - **(C) 지금 동작을 확정 규칙으로 적는 안** (기각): 두 검사가 실제 실행 깊이와 어긋난 채로 남고 실행할 수 있는 그래프를 계속 거부한다.

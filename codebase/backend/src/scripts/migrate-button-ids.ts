@@ -78,8 +78,7 @@ interface NodeConfigLike {
   [key: string]: unknown;
 }
 
-// 단일 출처: port-id.util.isValidStablePortId — runtime helper 와 마이그레이션
-// 스크립트가 동일 검사를 공유해 drift 방지 (review W-10).
+// 형식 검사는 `isValidStablePortId` 하나다. 실행할 때 쓰는 `button-slug.util.ts` 도 이 함수를 쓴다.
 const isValidExistingId = isValidStablePortId;
 
 export interface BackfillHit {

@@ -2,19 +2,19 @@
 id: "CLE-NODE-PARALLEL"
 title: "Parallel 노드"
 type: "feature"
-version: 19
+version: 20
 status: "approved"
 requirements: ["REQ-PARALLEL-001", "REQ-PARALLEL-002", "REQ-PARALLEL-003", "REQ-PARALLEL-004", "REQ-PARALLEL-005", "REQ-PARALLEL-006", "REQ-PARALLEL-007", "REQ-PARALLEL-008", "REQ-PARALLEL-009", "REQ-PARALLEL-010", "REQ-PARALLEL-011", "REQ-PARALLEL-012", "REQ-PARALLEL-013", "REQ-PARALLEL-014", "REQ-PARALLEL-015", "REQ-PARALLEL-016", "REQ-PARALLEL-017", "REQ-PARALLEL-018", "REQ-PARALLEL-019", "REQ-PARALLEL-020", "REQ-PARALLEL-021", "REQ-PARALLEL-022", "REQ-PARALLEL-023", "REQ-PARALLEL-024", "REQ-PARALLEL-025", "REQ-PARALLEL-026", "REQ-PARALLEL-027", "REQ-PARALLEL-028", "REQ-PARALLEL-029", "REQ-PARALLEL-030", "REQ-PARALLEL-031", "REQ-PARALLEL-032", "REQ-PARALLEL-033", "REQ-PARALLEL-034", "REQ-PARALLEL-035", "REQ-PARALLEL-036", "REQ-PARALLEL-037"]
 basis_superseded: false
 parent: "CLE-NODE-LOGIC"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC"]
 area: "CLE-NODE-LOGIC"
-content_hash: "ca5f95ce1a9c05a2e294caadfbd81e2d6e506607b436bfa65cac32adc86c061c"
+content_hash: "46f6404cdbc11ee31a2fe2eec6490b59f869edc933f6c21307d12069f4bd7e5a"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-D39A94"
 source_paths: ["spec/4-nodes/1-logic/10-parallel.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "75b5216f79a878dba8c9d7b37bc34de4f68b9515f542cd6efc629cba8f8d7f20"
-etag: "sha256-9cd0a132c30c189f00c3d1a0c69a4ed4288302d2741249f6110190d3502c7266"
+mirror_sha256: "3e26e30064e3a41da5e90c524a8f92eb386588ca34dd55896a582f549cf81b9d"
+etag: "sha256-bca5b406873e5d90875f4aeff48667cd5c7e09b76366ed7445ae1417bb8ff7f5"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/1-logic/10-parallel.md`, `spec/4-nodes/_product-overview.md` (§4.10) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -260,7 +260,7 @@ Parallel 노드(Parallel, `parallel`)는 같은 입력을 받는 병렬 분기(b
 
 결정일: 2026-11-19
 
-미결 사항 「병렬 분기 안 Background 본문의 검사 범위」를 닫았다(NERV 질문 `01a1f1cc-0de3-747a-901b-84d85ecddcbc`, 답 A, NERV Task `CLE-T-B7A8B2`). 저장 규칙 `parallel:nested-depth-exceeded` · `parallel:nested-concurrency-cap` 과 실행 사전 검사 모두 병렬 분기 안 Background 의 `background` 연결선 뒤에서만 닿는 노드를 병렬 분기 본문에서 뺀다. 그 본문의 Parallel 은 깊이 1 부터 다시 센다(REQ-PARALLEL-036). 그 본문의 블로킹 노드는 `PARALLEL_INVALID_CHILD` 로 막지 않고 본문이 그 지점에서 에러 없이 끝난다([Background 노드](CLE-NODE-BACKGROUND.md#본문의-블로킹-노드가-입력-대기로-멈추면-곧바로-조용히-끝낸다)). 병렬 분기 안 컨테이너에 둔 Background 의 본문도 저장 규칙이 깊이 1 부터 센다. REQ-PARALLEL-022 에는 Background 본문을 병렬 분기 안으로 세지 않는다는 단서를 더했다. 규칙과 기각한 대안은 [Parallel 노드 — 놓인 위치와 중첩](CLE-NODE-PARALLEL-NEST.md#병렬-분기-안-background-본문을-병렬-분기-본문에서-뺀다) 에 있다.
+미결 사항 「병렬 분기 안 Background 본문의 검사 범위」를 닫았다(NERV 질문 `01a1f1cc-0de3-747a-901b-84d85ecddcbc`, 답 A, NERV Task `CLE-T-B7A8B2`). 저장 규칙 `parallel:nested-depth-exceeded` · `parallel:nested-concurrency-cap` 과 실행 사전 검사 모두 병렬 분기 안 Background 의 `background` 연결선 뒤에서만 닿는 노드를 병렬 분기 본문에서 뺀다. 그 본문의 Parallel 은 깊이 1 부터 다시 센다(REQ-PARALLEL-036). 그 본문의 블로킹 노드는 `PARALLEL_INVALID_CHILD` 로 막지 않고 본문이 그 지점에서 에러 없이 끝난다([본문의 입력 대기](../CLE-EXEC/CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기)). 병렬 분기 안 컨테이너에 둔 Background 의 본문도 저장 규칙이 깊이 1 부터 센다. REQ-PARALLEL-022 에는 Background 본문을 병렬 분기 안으로 세지 않는다는 단서를 더했다. 규칙과 기각한 대안은 [Parallel 노드 — 놓인 위치와 중첩](CLE-NODE-PARALLEL-NEST.md#병렬-분기-안-background-본문을-병렬-분기-본문에서-뺀다) 에 있다.
 
 **기존 워크플로우 영향**: 거부되던 그래프가 통과하는 쪽으로만 바뀐다.
 

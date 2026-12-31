@@ -429,7 +429,7 @@ function* occurrencesOf(text: string, quote: string): Generator<number> {
 
 /**
  * 천 단위 자리에 맞는 쉼표만 지운다. 하나라도 맞지 않는 묶음은 쉼표를 모두 남겨 구분자가 되게 한다. 자리는
- * {@link parseNumberText} 와 같은 식으로 가린다. 쉼표 없는 수도 소수부까지 한 묶음으로 찾아야 「1.5,200」 의 소수부가
+ * `parseNumberText` 와 같은 식으로 가린다. 쉼표 없는 수도 소수부까지 한 묶음으로 찾아야 「1.5,200」 의 소수부가
  * 뒤 숫자와 붙지 않는다.
  */
 function joinThousands(span: string): string {

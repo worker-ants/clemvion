@@ -2,19 +2,19 @@
 id: "CLE-OBS-NOTIFY-RULES"
 title: "알림 — 알림 규칙"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-NOTIFY"]
 area: "CLE-OBS"
-content_hash: "bfd058959d926acb7816d4aa8ae7a7b7002972e093478562eb5cb6a1ef7cd50f"
+content_hash: "43f795d84516b53fea400d5305a4105da1d69f41d7589fdeeba5532046a434b5"
 read_as: "approved_fallback"
-task: "CLE-T-C2K9RD"
+task: "CLE-T-D39A94"
 source_paths: []
-mirror_sha256: "71176cec0eda4c39eb5e07f64757f98fb0670996c2bff640305b23434ecd9492"
-etag: "sha256-a3c832dc78c2d6bc10f6704ed66c5fa35f0db16030732fcb440c3003518f0062"
+mirror_sha256: "36059aead65d322419dede52fdbaacbdbc84fb8dc3b981b133b35dd7be17835b"
+etag: "sha256-b2ba5838342caf8f262b3e91e7c80f877f743618a4414e8ca2aa2cc27ca50762"
 ---
 ## 개요
 
@@ -212,6 +212,15 @@ V016 이 만든 `alert_rule` 의 컬럼 정의가 데이터 모델 문서에 없
 
 - **저장된 값은 고치지 않는다**: 사용자가 정한 값을 일괄로 바꾸지 않는다. 대신 해석할 수 없는 문자열과 같이 1시간으로 읽는다. 그래서 울리지 않던 규칙이 이때부터 울릴 수 있다.
 - **해석할 수 없는 문자열은 막지 않는다**: 지금까지 저장되던 값이라 막으면 외부에서 API 를 부르는 쪽이 깨질 수 있다. 길이가 0 인 값은 쓸모 있게 동작한 적이 없어서 먼저 막는다.
+
+### 대상을 지울 때 규칙 삭제 권한을 보지 않는다
+
+결정일: 2027-01-01
+
+감시할 대상이 없는 규칙은 평가할 것이 없어서 남겨 둘 이유가 없다. 규칙은 언제든 다시 만들 수 있다.
+
+- **기각: 규칙이 있으면 편집자의 삭제를 막는다.** 편집자가 자기 절차집이나 워크플로우를 지우려고 관리자에게 규칙 삭제를 부탁해야 한다.
+- **기각: 대상만 비우고 규칙을 남긴다.** 대상이 `NULL` 인 규칙은 워크스페이스 전체를 감시하므로 뜻이 바뀐다.
 
 ### 유형 이름에 기간을 넣지 않는다
 

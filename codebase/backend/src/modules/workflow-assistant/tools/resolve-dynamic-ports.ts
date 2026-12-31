@@ -1,20 +1,25 @@
+import {
+  ERROR_PORT_ID,
+  resolveButtonPortId,
+  resolveStablePortId,
+  routesToErrorPort,
+} from '@workflow/graph-warning-rules';
 import type {
   DynamicPortsSpec,
   NodePort,
 } from '../../../nodes/core/node-component.interface';
 import type { NodeDefinitionView } from '../../../nodes/core/node-component.registry';
-import { resolveStablePortId } from '../../../nodes/core/port-id.util';
 
 /**
  * Backend mirror of `codebase/frontend/src/lib/node-definitions/resolve-dynamic-ports.ts`.
  *
  * Purpose: the assistant's self-review needs to know which output ports are
  * *actually* exposed on the canvas by each node's current config — this is what
- * the user sees and what `add_edge` can legitimately attach to. The frontend
- * resolver owns the canonical rules; we replicate them here so review can flag
- * dangling ports without the backend importing UI code. The two copies must
- * stay in lockstep — regression is covered by `resolve-dynamic-ports.spec.ts`
- * mirroring the frontend fixtures.
+ * the user sees and what `add_edge` can legitimately attach to. The port ID and
+ * error-policy rules come from `@workflow/graph-warning-rules`, which the
+ * frontend uses too. Port order, labels and fixed ports are written on both
+ * sides, so the two resolvers must stay in lockstep. Both test suites read the
+ * same cases in `codebase/shared-fixtures/ports/dynamic-ports.json`.
  *
  * Difference vs frontend: every returned port carries `isUserConfigured`. Ports
  * derived from user-written arrays (switch.cases, carousel.buttons,
@@ -215,9 +220,6 @@ function presentationButtonPorts(
   const globalButtons = (config.buttons as ButtonEntry[] | undefined) ?? [];
   const portDefs: ResolvedPort[] = [];
 
-  const resolveButtonId = (b: ButtonEntry, fallback: string): string =>
-    typeof b.id === 'string' && b.id.length > 0 ? b.id : fallback;
-
   if (spec.supportsItems) {
     if (config.mode === 'static' && Array.isArray(config.items)) {
       const items = config.items as CarouselItem[];
@@ -228,7 +230,7 @@ function presentationButtonPorts(
           const b = item.buttons[j];
           if (b.type !== 'port') continue;
           portDefs.push({
-            id: resolveButtonId(b, `items_${i}_btn_${j}`),
+            id: resolveButtonPortId(b.id, `items_${i}_btn_${j}`),
             label: b.label || 'Button',
             type: 'data',
             isUserConfigured: true,
@@ -243,7 +245,7 @@ function presentationButtonPorts(
       const b = itemButtons[i];
       if (b.type !== 'port') continue;
       portDefs.push({
-        id: resolveButtonId(b, `itemBtn_${i}`),
+        id: resolveButtonPortId(b.id, `itemBtn_${i}`),
         label: b.label || 'Button',
         type: 'data',
         isUserConfigured: true,
@@ -255,7 +257,7 @@ function presentationButtonPorts(
     const b = globalButtons[i];
     if (b.type !== 'port') continue;
     portDefs.push({
-      id: resolveButtonId(b, `btn_${i}`),
+      id: resolveButtonPortId(b.id, `btn_${i}`),
       label: b.label || 'Button',
       type: 'data',
       isUserConfigured: true,
@@ -355,6 +357,21 @@ export function resolveEffectiveOutputPorts(
       isUserConfigured: false,
     }));
   })();
+
+  // 에러 처리 정책이 「에러 포트로 라우팅」이면 캔버스에 에러 포트가 생긴다. 여기서 빠지면 어시스턴트가 그 포트에
+  // 연결선을 잇지 못한다. 근거:
+  // [노드 포트와 설정 패널 「에러 처리 정책 설정」](CLE-WF-NODEPANEL#에러-처리-정책-설정).
+  if (
+    routesToErrorPort(config) &&
+    !resolved.some((p) => p.id === ERROR_PORT_ID)
+  ) {
+    resolved.push({
+      id: ERROR_PORT_ID,
+      label: 'Error',
+      type: 'error',
+      isUserConfigured: false,
+    });
+  }
 
   return dedupeById(resolved);
 }

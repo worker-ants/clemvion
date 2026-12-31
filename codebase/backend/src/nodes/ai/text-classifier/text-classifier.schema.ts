@@ -13,7 +13,7 @@ import { buildConversationContextSchemaFields } from '../shared/conversation-con
  * `id` 는 출력 포트 핸들로 그대로 사용된다 — `spec/3-workflow-editor/4-ai-assistant.md §8`
  * stable-port-id 정책 + `switch.caseDefSchema.id` 와 동일 패턴. UI 는 hidden 이며
  * AI Assistant 만 채워 넣는다. 누락·공백·invalid slug 일 경우 resolver/handler
- * 모두 `class_${i}` index fallback (`port-id.util.ts` 참조).
+ * 모두 `class_${i}` index fallback (`@workflow/graph-warning-rules` 의 `port-id.ts` 참조).
  */
 export const categoryDefSchema = z.object({
   id: z

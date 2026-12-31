@@ -7,6 +7,13 @@
  * 화면에는 있지만 실행이 고르지 않는 포트는 그 테스트의 `NOT_SELECTED` 에 적는다.
  */
 
+import {
+  ERROR_PORT_ID,
+  resolveButtonPortId,
+  resolveStablePortId,
+  routesToErrorPort,
+} from './port-id';
+
 type NodeConfig = Record<string, unknown>;
 
 export interface NodeRouting {
@@ -24,10 +31,8 @@ export interface NodeRouting {
   hasErrorPort?: boolean;
 }
 
-const ERROR_PORT = 'error';
 /** 출력 포트가 적히지 않은 연결선은 저장할 때 이 포트로 채워진다. */
 const DEFAULT_PORT = 'out';
-const PORT_ID_SLUG = /^[a-zA-Z0-9_-]{1,64}$/;
 
 /** 배열 필드를 객체 목록으로 읽는다. 비어 있으면 `[]`, 모양이 다르면 `null` 이다. */
 function readEntries(value: unknown): NodeConfig[] | null {
@@ -38,12 +43,6 @@ function readEntries(value: unknown): NodeConfig[] | null {
     : null;
 }
 
-/** 백엔드 `resolveStablePortId` 와 같은 규칙. */
-function stablePortId(id: unknown, fallback: string): string {
-  const trimmed = typeof id === 'string' ? id.trim() : '';
-  return PORT_ID_SLUG.test(trimmed) ? trimmed : fallback;
-}
-
 function entryPorts(
   value: unknown,
   prefix: string,
@@ -52,22 +51,20 @@ function entryPorts(
   const entries = readEntries(value);
   if (!entries) return null;
   return [
-    ...entries.map((entry, i) => stablePortId(entry.id, `${prefix}_${i}`)),
+    ...entries.map((entry, i) =>
+      resolveStablePortId(entry.id, `${prefix}_${i}`),
+    ),
     ...rest,
   ];
 }
 
-/**
- * `type: 'port'` 인 버튼의 포트. 링크 버튼은 포트를 만들지 않는다. 백엔드 `presentationButtonPorts` 와 같게
- * ID 의 글자를 검사하지 않고 그대로 쓴다.
- */
+/** `type: 'port'` 인 버튼의 포트. 링크 버튼은 포트를 만들지 않는다. */
 function buttonPorts(value: unknown, prefix: string): string[] | null {
   const buttons = readEntries(value);
   if (!buttons) return null;
-  return buttons.flatMap(({ type, id }, i) => {
-    if (type !== 'port') return [];
-    return typeof id === 'string' && id.length > 0 ? id : `${prefix}_${i}`;
-  });
+  return buttons.flatMap(({ type, id }, i) =>
+    type === 'port' ? resolveButtonPortId(id, `${prefix}_${i}`) : [],
+  );
 }
 
 /** 버튼 묶음의 포트를 모은다. 포트 버튼이 하나도 없으면 정상 연결선이 함께 열리므로 `undefined` 다. */
@@ -189,11 +186,7 @@ export const NODE_ROUTING: ReadonlyMap<string, NodeRouting> = new Map(
 
 /** 엔진이 `error` 포트를 고를 수 있는지. 에러 처리 정책이 「에러 포트로 라우팅」이면 어느 노드든 고른다. */
 function canSelectErrorPort(routing: NodeRouting, config: NodeConfig): boolean {
-  const handling = config.errorHandling as
-    { policy?: unknown } | null | undefined;
-  return (
-    routing.hasErrorPort === true || handling?.policy === 'route_to_error_port'
-  );
+  return routing.hasErrorPort === true || routesToErrorPort(config);
 }
 
 /**
@@ -213,8 +206,8 @@ export function hasExit(
   const config = node.config ?? {};
   const staysInside = (group: typeof edges): boolean =>
     group.some((e) => inside.has(e.target));
-  const errorEdges = edges.filter((e) => e.sourceHandle === ERROR_PORT);
-  const normalEdges = edges.filter((e) => e.sourceHandle !== ERROR_PORT);
+  const errorEdges = edges.filter((e) => e.sourceHandle === ERROR_PORT_ID);
+  const normalEdges = edges.filter((e) => e.sourceHandle !== ERROR_PORT_ID);
 
   // 비어 있는 `error` 포트는 출구로 치지 않는다. 실패해야만 끝나는 순환은 경고할 대상이다.
   if (

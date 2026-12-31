@@ -2,19 +2,19 @@
 id: "CLE-NODE-PARALLEL-EXEC"
 title: "Parallel 노드 — 실행 로직"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PARALLEL"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC", "CLE-NODE-PARALLEL"]
 area: "CLE-NODE-LOGIC"
-content_hash: "3a7198c30957c6dffbd014a73b202eaf35e6acb152003ef755bb032f6fda9cb4"
-read_as: "approved"
-task: null
+content_hash: "5a41dcb3110c530b64ff7d301c00d742703dc152101494b5bc968af4a5b15d31"
+read_as: "approved_fallback"
+task: "CLE-T-D39A94"
 source_paths: []
-mirror_sha256: "dec55859047592fed5dd75588ae11777a8fedbebef988bb7ba3db8333129dee4"
-etag: "sha256-2944b12822b56cb1da99bc92f235dc3061873b71ad6acaa1e7b358a2ddbcd2c1"
+mirror_sha256: "68035785bc26775a205a0f0466e14da731b3d9566394d5930c72afe60832c2c3"
+etag: "sha256-e5866b09edfd05dbfde76b3e138adcf4b098a80eb5498cbc079bff43d2900171"
 ---
 ## 개요
 
@@ -150,7 +150,7 @@ flowchart LR
 
 병렬 분기는 따로 멈췄다가 이어 갈 수 없다. 메인 흐름은 모든 병렬 분기가 끝나야 다음 노드로 나아가고 중첩 park 의 호출 스택은 서브 워크플로우 호출 체인만 담는다([컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문에-입력-대기-노드를-두지-않는다)). 그래서 입력을 기다리지 않고 그 병렬 분기를 실패로 다루며 처리는 항목 에러 정책에 맡긴다.
 
-[Background 노드](CLE-NODE-BACKGROUND.md#본문의-블로킹-노드가-입력-대기로-멈추면-곧바로-조용히-끝낸다) 는 같은 상황에서 본문을 에러 없이 끝낸다. Background 본문의 결과는 메인 흐름으로 돌아오지 않으므로 조용히 끝내도 메인 흐름이 잃는 값이 없다. Parallel 에서는 메인 흐름이 모든 병렬 분기의 결과를 `done` 으로 합친다. 병렬 분기를 조용히 끝내면 끝나지 않은 병렬 분기가 성공처럼 보이므로 실패로 드러낸다.
+[Background 본문](../CLE-EXEC/CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기)은 같은 상황에서 본문을 에러 없이 끝낸다. Background 본문의 결과는 메인 흐름으로 돌아오지 않으므로 그렇게 끝내도 메인 흐름이 잃는 값이 없다. Parallel 에서는 메인 흐름이 모든 병렬 분기의 결과를 `done` 으로 합친다. 병렬 분기를 조용히 끝내면 끝나지 않은 병렬 분기가 성공처럼 보이므로 실패로 드러낸다.
 
 기존 가드를 문서로 옮겼으므로 기각한 대안은 없다. 입력 대기를 낸 자식 노드의 실행 기록이 어느 상태로 끝나는지는 [미결 사항](CLE-NODE-PARALLEL.md#미결-사항) 에 남겼다.
 

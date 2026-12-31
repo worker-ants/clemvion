@@ -2,19 +2,19 @@
 id: "CLE-NODE-BACKGROUND-RUNS"
 title: "Background 노드 — 본문 실행 모니터링"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-BACKGROUND"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC", "CLE-NODE-BACKGROUND"]
 area: "CLE-NODE-LOGIC"
-content_hash: "6ed647ab642e7bb1e381a1b2f466e8ab676f5c89eb649763c1eff9d06a98cc50"
+content_hash: "b740aa55c4c50a4153af076bd936499b01528bad93b41acc83e4a06024037d17"
 read_as: "approved_fallback"
-task: "CLE-T-MJ1G0V"
+task: "CLE-T-D39A94"
 source_paths: []
-mirror_sha256: "e5e2c62816e8fa0053d2929404d5eb170d937c374bfb01cc40cb1fd42b452ccd"
-etag: "sha256-44ee5fabff08893c62b0facc84f76ef2cf13e6713794b5c6f6de580d52cd5545"
+mirror_sha256: "470c317c4730c3a783aee8fa868290a96795e53be42d0cbd241c9414fa5abfd3"
+etag: "sha256-c832e0557676ee0bcf7bc8c9bb6534b37c4909e05e71fbc4207461626456dab5"
 ---
 > 구현 상태: 부분 구현 (AI 어시스턴트 조회 도구는 미구현) · 상위 문서: [Background 노드](CLE-NODE-BACKGROUND.md)
 
@@ -108,7 +108,7 @@ URL 은 중첩 구조(`executions/:id/background-runs/:id`)를 쓴다. 이유는
 3. 이 채널은 기존 `execution:<id>` 와 격리된다. 메인 흐름 구독자에게 본문 실행 수준 이벤트가 가지 않고 반대도 같다(격리 계약의 사용자 가시 표현).
 4. 구독 권한은 [권한](#권한) 과 같다. `backgroundRunId` 로 `executionId` 를 역조회해 워크스페이스를 확인한다.
 5. 본문이 끝나면 채널은 더 이벤트를 보내지 않는다. 다시 구독해도 서버가 마지막 상태 스냅샷을 보내지 않으므로 REST GET 으로 조회한다.
-6. `execution.background_run.completed` 의 `status` 는 `completed` 와 `failed` 두 값이다. `cancelled` 값은 보내지 않는다. 현재 구현(`background-execution.processor.ts`)은 본문 실행 함수가 정상 반환하면 `completed`, 예외로 끝나면 `failed` 를 보낸다. 입력 대기로 조용히 끝난 본문과 메인 실행 중지를 알아채고 멈춘 본문은 모두 `completed` 로 보낸다. 본문 취소를 어떻게 표시할지는 정의가 갈린다. [미결 사항](#미결-사항) 참조.
+6. `execution.background_run.completed` 의 `status` 는 `completed` 와 `failed` 두 값이다. `cancelled` 값은 보내지 않는다. 현재 구현(`background-execution.processor.ts`)은 본문 실행 함수가 정상 반환하면 `completed`, 예외로 끝나면 `failed` 를 보낸다. 입력 대기로 끝난 본문과 메인 실행 중지를 알아채고 멈춘 본문은 모두 `completed` 로 보낸다. 본문 취소를 어떻게 표시할지는 정의가 갈린다. [미결 사항](#미결-사항) 참조.
 7. 이 채널의 발행에는 `execution:` wire 와 같은 값 마스킹을 건다. 구독 인가가 역할을 보지 않아 뷰어도 받으므로 수신 인구가 `execution:` 과 같기 때문이다. 규칙은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) §3.11 에 있다.
 
 ## AI 어시스턴트 도구 노출 (계획)
