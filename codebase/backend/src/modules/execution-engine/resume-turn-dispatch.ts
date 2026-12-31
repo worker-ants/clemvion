@@ -90,9 +90,8 @@ export interface ResumeTurnContext extends OutOfScopePortFields {
 /** 재개 턴 하나의 입력 */
 export interface ResumeTurnInput {
   /**
-   * 입력 origin 신호. spec/4-nodes/3-ai/1-ai-agent.md §6.2 step 2.c.bypass —
-   * `pendingFormToolCall` set + `source: 'ai_message'` 면 handler 가 cancelled
-   * tool_result fallback 으로 분기한다.
+   * 입력이 온 길. `pendingFormToolCall` 이 있는데 `source: 'ai_message'` 면 핸들러가 폼 호출의 tool_result 를
+   * 취소로 채운다(`CLE-NODE-AGENT-EXEC` 의 「폼 우회」).
    */
   source: ResumableMessageSource;
   /** 고객 메시지. 폼 제출이면 폼 값을 JSON 으로 바꾼 것이고 담당자의 결정이면 승인 요청 ID 다. */
