@@ -192,7 +192,8 @@ overrides:
   # GHSA-ph72-6qx5-m2gq(CVE-2026-162270, >=10.4.0 <=15.0.4, moderate)와 GHSA-w4g8-mp59-hhc3(CVE-2026-162268,
   # >=9.2.0 <15.0.14, low)는 14 계열에 패치 판이 없다. 그래서 하한을 15.0.14 로 둔다. 나머지 둘
   # (GHSA-c2rc-mfgr-7g6v · GHSA-hp5p-9wvv-f553, 14 계열만 해당)도 함께 풀린다.
-  # glob 은 jest 개발 도구 경로에만 있다(2026-12-31 `pnpm why glob -r --prod` 0줄):
+  # glob 은 jest 개발 도구 경로에만 있다(2026-12-31 `pnpm why glob -r --prod` 0줄).
+  # override 가 없으면 아래 두 판이 설치된다.
   #   glob@10.5.0 < test-exclude@7.0.2 < babel-plugin-istanbul@8.0.0 < @jest/transform · babel-jest (30.5.2)
   #   glob@13.0.6 < @jest/reporters · jest-config · jest-runtime (30.5.2)
   # 이 키는 부모 선언(test-exclude 7.0.2 `^10.4.1`, jest 30.5.2 패키지 `^13.0.6`)을 벗어나는 메이저 override 다.
@@ -209,20 +210,27 @@ overrides:
   #     `find / -xdev -type d -path "*node_modules*" -name glob` 로 찾으면 앱 트리에는 없고, Node 베이스 이미지가 싣는
   #     npm CLI(node 26.12.0 · npm 11.20.0) 안의 glob 13.0.6 하나뿐이다. 그것도 범위 안이지만 pnpm 트리 밖이라 이
   #     override 가 닿지 않고, 두 이미지는 `node` 로 바로 시작해 실행 중에 npm 을 부르지 않는다.
-  # 키를 `>=10.0.0` 으로 좁혀 지금 트리에 있던 두 계열(10 · 13)과 그 사이에만 건다. 콜백 API 를 쓰는 옛 계열(8 이하)이
-  # 들어오면 15 로 억지로 올리지 않고 audit 이 잡게 둔다.
+  # 키를 `>=10.0.0` 으로 좁혀 지금 트리에 있던 두 계열(10 · 13)과 그 사이에만 건다. 9 이하(8 이하는 콜백
+  # API 를 쓴다)가 들어오면 15 로 억지로 올리지 않는다. CVE-2026-162268 은 9.2.0 부터 걸리지만 low 라서 CI 의
+  # `pnpm audit --audit-level=moderate` 가 막지 않는다.
   # 이 override 로 앞서 수용한 glob 권고 둘(CVE-2026-118773 · CVE-2026-137196)도 해소돼 `ignoreCves` 에서 뺐다.
   # 걷는 조건: jest · test-exclude 가 glob 15.0.14 이상을 선언하면, 이 키를 빼고도 `pnpm why glob -r` 가 15.0.14 이상만
   # 내는지 확인한 뒤 이 키와 `check-pnpm-security-config.py` 의 `EXPECTED_OVERRIDES` 항목을 함께 지운다. 상류 최신판은
   # 아직 옛 계열을 선언한다(2026-12-31 `npm view`: @jest/reporters · jest-config · jest-runtime 30.5.2 `glob ^13.0.6`,
   # test-exclude 8.0.0 `glob ^13.0.6`). jest 를 올릴 때는 그 판에서 glob 을 부르는 곳이 위 셋보다 늘었는지 다시 본다.
   "glob@>=10.0.0 <15.0.14": ^15.0.14
-  # 2026-12-31(NERV Task `CLE-T-GC6WC5`). minimatch 11 계열의 moderate 권고 셋을 함께 푼다:
-  # GHSA-p9q2-3w37-w9wr(CVE-2026-162207, <11.0.25) · GHSA-69rp-mmxg-f33g(CVE-2026-162208, <=11.0.22) ·
-  # GHSA-x3pc-7mcg-p4r2(CVE-2026-162209, >=11.0.8 <11.0.14). GHSA-69rp-mmxg-f33g 가 함께 지목하는
-  # `@isaacs/nonrecursive-glob-match`(<=1.1.10)는 minimatch 11.0.33 이 `^1.1.15` 를 선언해 따라 올라간다.
-  # 경로는 eslint 와 @nestjs/cli · glob 의 개발 도구다(`pnpm why minimatch -r --prod` 0줄). 부모 선언이 모두 11 계열이라
-  # 메이저를 벗어나지 않는다. jest 경로의 10.2.6 은 이 키가 건드리지 않는다(아래 `ignoreCves` 의 minimatch 두 항목).
+  # 2026-12-31(NERV Task `CLE-T-GC6WC5`). minimatch 11 계열의 moderate 권고 셋을 함께 푼다.
+  #   GHSA-p9q2-3w37-w9wr(CVE-2026-162207, >=11.0.0 <11.0.25)
+  #   GHSA-69rp-mmxg-f33g(CVE-2026-162208, >=11.0.0 <=11.0.22). 이 권고는 `@isaacs/nonrecursive-glob-match`(<=1.1.10)도
+  #   지목하는데 minimatch 11.0.33 이 `^1.1.15` 를 선언해 따라 올라간다.
+  #   GHSA-x3pc-7mcg-p4r2(CVE-2026-162209, >=11.0.8 <11.0.14)
+  # 경로는 eslint 와 @nestjs/cli · glob 의 개발 도구다(`pnpm why minimatch -r --prod` 0줄). 부모 선언은 모두 11 계열이다.
+  # @nestjs/cli 12.0.15 만 `11.0.9` 로 고정해 선언하므로 이 키가 그 선언을 벗어난다. 그래도 되는 근거는 이렇다.
+  # @nestjs/cli 는 에셋 복사(`assets`)와 swc 빌더에서만 minimatch 를 부르고 `codebase/backend/nest-cli.json` 에는 둘 다 없다.
+  # 이 override 로 `nest build` 와 e2e 이미지 빌드가 통과하는 것도 확인했다.
+  # jest 경로의 10.2.6 은 이 키가 건드리지 않는다(아래 `ignoreCves` 의 minimatch 두 항목).
+  # 걷는 조건: @nestjs/cli 가 minimatch 11.0.25 이상을 선언하면, 이 키를 빼고도 `pnpm why minimatch -r` 의 11 계열이
+  # 11.0.25 이상만 나오는지 확인한 뒤 이 키와 `EXPECTED_OVERRIDES` 항목을 함께 지운다.
   "minimatch@>=11.0.0 <11.0.25": ^11.0.25
   # 2026-12-25(NERV Task `CLE-T-9SJ1AE`). GHSA-wp8c-jm64-5g84(parse5 >=7.0.0 <8.1.1, high). 패치 판은 8.1.1 이상이고
   # 7.x 에는 없다. override 를 넣기 전 트리의 7.3.0 은 web-chat-sdk 의 시험 도구 경로 둘뿐이라 프로덕션에는 닿지 않는다:
@@ -308,8 +316,8 @@ auditConfig:
     - CVE-2026-93687
     # CVE-2026-118764 (GHSA-g3hv-75wg-m249, minimatch >=7.0.0 <11.0.1, moderate) — 2026-11-07 수용, NERV Task `CLE-T-T0R0Z8`.
     # `optimizationLevel >= 2` 에서 호출자가 준 패턴이 globParts 를 불려 CPU · 메모리를 쓰는 DoS 다.
-    # 같은 날 함께 수용한 glob 권고 CVE-2026-118773(GHSA-3g3m-2fjr-6pw4, glob >=9.0.0 <=14.0.1)은 2026-12-05 위 override
-    # `glob@>=10.0.0 <15.0.14` 로 해소해 이 목록에서 뺐다(NERV Task `CLE-T-W5YZVD`).
+    # 같은 날 함께 수용한 glob 권고 CVE-2026-118773(GHSA-3g3m-2fjr-6pw4, glob >=9.0.0 <=14.0.1)은 2026-12-05 위 glob
+    # override 로 해소해 이 목록에서 뺐다(NERV Task `CLE-T-W5YZVD`).
     # 프로덕션 경로는 수용하지 않고 해소했다. backend > … > gcp-metadata@8.1.4 > gaxios@7.1.3 > rimraf 경로는 위
     # override `gcp-metadata@8>gaxios` 로 끊었고, backend `@nestjs/cli` 를 12.0.12 로 올려 그 경로의 minimatch 를
     # 11.0.5 로 바꿨다. 남은 것은 jest 도구 경로다(eslint 경로는 2026-12-25 eslint 10.17.0 으로 올리면서 빠졌다.
@@ -340,8 +348,8 @@ auditConfig:
     - CVE-2026-118764
     # CVE-2026-140006 (GHSA-c859-jr93-m5j4, minimatch >=7.4.0 <=11.0.7, moderate) — 2026-12-04 수용, NERV Task `CLE-T-N08NBB`.
     # `minimatch.escape()` 결과가 원래 문자열보다 넓거나 좁게 맞는 결함이다.
-    # 같은 날 함께 수용한 glob 권고 CVE-2026-137196(GHSA-qxr8-q827-836c, glob >=13.0.5 <=14.0.5)은 2026-12-05 위 override
-    # `glob@>=10.0.0 <15.0.14` 로 해소해 이 목록에서 뺐다(NERV Task `CLE-T-W5YZVD`).
+    # 같은 날 함께 수용한 glob 권고 CVE-2026-137196(GHSA-qxr8-q827-836c, glob >=13.0.5 <=14.0.5)은 2026-12-05 위 glob
+    # override 로 해소해 이 목록에서 뺐다(NERV Task `CLE-T-W5YZVD`).
     # 취약 판은 위 항목과 같은 minimatch 10.2.6 이고 jest 도구 경로다. 패치 판(minimatch 11.0.8)은 메이저가 바뀌어
     # 부모 선언을 벗어나고, 옛 계열에는 패치 판이 없다(2026-12-04 `npm view minimatch dist-tags`: legacy-v9 9.0.9 는 취약
     # 범위 안이고 minimatch 10 계열 태그는 없다). 상류 최신판도 옛 계열을 선언한다(2026-12-04 `npm view`):
