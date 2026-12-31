@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-CONFIG"
 title: "AI 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "a4ad5ff6d51394defcb5023200b0e4248500b6ffb36165fd421179b5b81b3576"
+content_hash: "3b6fb850f67bc751cf7434a3307a688e0597f80b5079d775cc714cd7ff689341"
 read_as: "approved_fallback"
-task: "CLE-T-G26ZXA"
+task: "CLE-T-SEFFPS"
 source_paths: []
-mirror_sha256: "05399428940d34a137f73a87724c9b8c4bdc5cfb5636b8f512f9ed465b3ff209"
-etag: "sha256-f6333f7d22dc74186addbb2e8ffb02790f09430411047fc8d81e845d35c24eb3"
+mirror_sha256: "82633fa08e2c343b9329a9b4a50d6701a4c2f32e2a8fdbb08b12f12a8b7bce67"
+etag: "sha256-a49aabadbfc98afebda7527b053fc84523882726308b60048ddbb7525f8a6071"
 ---
 ## 개요
 
@@ -35,7 +35,7 @@ etag: "sha256-f6333f7d22dc74186addbb2e8ffb02790f09430411047fc8d81e845d35c24eb3"
 | `jsonSchema` | JSONSchema | | 없음 | `responseFormat=json` 일 때 출력 스키마 |
 | `knowledgeBases` | UUID[] | | `[]` | 지식 저장소 목록 |
 | `ragTopK` | Integer | | 없음 | 주입 상한(선택). 비우면 동적 점수 컷(토큰 예산 + 내부 주입 상한 12)이 정한다([RAG 검색 §동적 점수 컷](../CLE-KB/CLE-KB-SEARCH.md#동적-점수-컷)). LLM 이 인자로 덮어쓸 수 있다. 리랭킹이 켜진 지식 저장소는 리랭크 뒤 적용 |
-| `ragThreshold` | Float | | `0.7` | 최소 유사도(0~1) 기본값. LLM 이 인자로 덮어쓸 수 있다. 리랭킹이 켜지면 리랭크 점수 임계 |
+| `ragThreshold` | Float | | `0.7` | 최소 유사도(0~1) 기본값. `0` 은 `0.7` 로 읽는다. LLM 이 인자로 덮어쓸 수 있다. 리랭킹이 켜지면 리랭크 점수 임계 |
 | `mcpServers` | McpServerRef[] | | `[]` | MCP 지원 통합 목록(`mcp`·`cafe24`·`makeshop`). `cafe24`·`makeshop` 은 `Cafe24McpToolProvider`·`MakeshopMcpToolProvider` 가 in-process 도구 프로바이더로 동작. 대형 카탈로그는 노출 도구 목록 없이 쓰면 실패한다([도구 정의 크기 예산](CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산)) |
 | `maxToolCalls` | Integer | ✓ | `10` | 노드를 한 번 실행하는 동안의 도구 호출 한도(지식 저장소·MCP·표시·일반 합산). 멀티턴은 대화 전체에서 이어 센다. `0` 이거나 비어 있으면 `10` 을 쓴다. `maxTurns` 의 `0`(무제한)과 뜻이 다르다 |
 | `includeSystemContext` | Boolean | | `true` | 시스템 컨텍스트 접두 |

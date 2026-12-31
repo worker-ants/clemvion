@@ -2,19 +2,19 @@
 id: "CLE-KB-SEARCH-TOOL"
 title: "RAG 검색 — 도구 결과 · 출력 메타 · 에러"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-SEARCH"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-SEARCH"]
 area: "CLE-KB"
-content_hash: "2924a7ea9d74e9b12269a51c35c20ec5c773b9fc4d9a45b7cbf83747781a4a89"
+content_hash: "b8dffbd84c4ea016faac869e3db4720a68ec0a54bbb9a2964068c170ef9e5832"
 read_as: "approved_fallback"
-task: "CLE-T-676BSB"
+task: "CLE-T-SEFFPS"
 source_paths: []
-mirror_sha256: "0749183a8606fa571188e2b2f1a423586ab3a580875a957a17c8a982cecd9a2a"
-etag: "sha256-b5bdd32027b4ee03399b9168336cb603ba37d2729b0ab874dc04ba429e5a48dc"
+mirror_sha256: "bec6530e2cbcad8d4e6359d3d11de25a551056aa313488aa18917501791a5b3f"
+etag: "sha256-48790d6086d68c3d2c9d6f059104f4a551ef26740260701052f3d79b70fe1bbe"
 ---
 ## 개요
 
@@ -88,7 +88,7 @@ LLM 은 `source` 와 `score` 로 인용과 신뢰도를 판단한다.
 
 이 신호를 받은 에이전트는 그 지식 저장소를 근거로 답하지 않고 관련 근거가 없다고 밝힌다. 환각을 줄이고 인용 정밀도를 높이려는 장치다.
 
-검색 불가(`not_searchable`, 저장 청크 차원이 NULL):
+검색 불가(`not_searchable`, 저장 청크의 차원을 모르거나 그 차원으로 찾을 수 없음):
 
 ```json
 {
@@ -101,9 +101,16 @@ LLM 은 `source` 와 `score` 로 인용과 신뢰도를 판단한다.
 }
 ```
 
-- `reason` 은 재임베딩 진행 중(`reembed_status='in_progress'`)이면 `reembedding_in_progress`, 모델 변경 뒤 재임베딩 전(`reembed_status='idle'`)이면 `reembedding_required` 다. 뒤쪽은 사용자가 재임베딩할 때까지 계속 검색되지 않는다.
-- 이 신호를 받은 에이전트는 그 지식 저장소로 답을 만들지 않고 재임베딩이 필요하거나 진행 중이라고 사용자에게 알린다. 빈 지식 저장소나 무관한 결과로 오인하지 않게 한다. 진단의 `skipReason="kb_unsearchable"` 과 대응한다.
-- `search_failed` 는 다시 시도하면 회복될 수 있는 인프라 에러다. `not_searchable` 은 데이터 적재 상태 문제라 재임베딩 전까지는 다시 시도해도 같다.
+| `reason` | 뜻 | 다시 찾을 수 있는 때 |
+|---|---|---|
+| `reembedding_in_progress` | 저장 청크 차원이 NULL 이고 재임베딩하는 중이다(`reembed_status='in_progress'`) | 재임베딩이 끝난 뒤 |
+| `reembedding_required` | 저장 청크 차원이 NULL 이고 재임베딩하고 있지 않다(`reembed_status='idle'`). 모델을 바꾼 뒤가 그렇다 | 사용자가 재임베딩한 뒤 |
+| `dimension_unsupported` | 저장 청크 차원이 [지원 차원](CLE-KB-SEARCH-RANK.md#검색-불가-지식-저장소의-사전-차단) 밖이다 | 지원 차원의 임베딩 모델로 바꿔 재임베딩한 뒤 |
+| `dimension_mismatch` | 질의 벡터의 차원이 저장 청크 차원과 다르다 | 임베딩 모델 설정을 되돌리거나 재임베딩한 뒤 |
+
+- `note` 는 재임베딩 사유 둘이 같고 차원 사유 둘이 같다. 차원 사유의 `note` 는 임베딩 모델 설정을 확인해야 한다고 사용자에게 알리라고 적는다. 두 문구 모두 저장소가 비었다고 하거나 답을 지어내지 말라고 적는다.
+- 이 신호를 받은 에이전트는 그 지식 저장소로 답을 만들지 않고 `note` 대로 사용자에게 알린다. 빈 지식 저장소나 무관한 결과로 오인하지 않게 한다. 진단의 `skipReason="kb_unsearchable"` 과 대응한다.
+- `search_failed` 는 다시 시도하면 회복될 수 있는 인프라 에러다. `not_searchable` 은 저장된 데이터나 임베딩 모델 설정의 문제라 그것이 바뀌기 전까지는 다시 시도해도 같다.
 
 판별 순서와 표기:
 
@@ -146,7 +153,7 @@ AI 노드가 지식 저장소를 부르려 했으면(`ragDiagnostics.attempted=t
 - 📚 문서명 칩: 어시스턴트 메시지 아래 한 줄. 누르면 References 탭의 해당 턴으로 간다.
 - 🔎 `rag` 행: 대화 타임라인 위의 독립 행이다. 그 턴에 `kb_*` 도구 호출이 가져온 청크를 턴 단위로 모아 보여 준다. 같은 호출은 🔧 도구 행으로도 보인다. 도구 행은 호출 하나와 그 결과를 보여 주고 `rag` 행은 그 턴에 모인 청크를 보여 준다.
 
-세 표면(References 탭, 칩, 행)은 모두 `meta.turnDebug[].ragSources` 를 읽고 같은 턴이면 같은 `sources[]` 를 보여야 한다. 시각 매핑과 불변식은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md), 소스 정의는 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 에서 정한다. 이 절과 그 문서들은 같은 표면을 다루므로 한쪽을 고치면 다른 쪽도 확인한다.
+세 표면(References 탭, 칩, 행)은 모두 `meta.turnDebug[].ragSources` 를 읽고 선택한 노드 실행의 같은 턴이면 같은 `sources[]` 를 보여야 한다. 시각 매핑과 불변식은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md), 소스 정의는 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 에서 정한다. 이 절과 그 문서들은 같은 표면을 다루므로 한쪽을 고치면 다른 쪽도 확인한다.
 
 ### 검색 진단 (`ragDiagnostics`)
 
@@ -170,7 +177,7 @@ AI 노드가 지식 저장소를 부르려 했으면(`ragDiagnostics.attempted=t
 | `skipReason` | `empty_kb_list`(지식 저장소 미설정), `kb_unsearchable`(불린 지식 저장소가 모두 검색 불가), `search_failed`(결과가 0건이고 실패한 호출이 있음), `no_results`(검색은 했지만 모든 호출이 0건). 정상이면 생략 |
 | `rerank?` | 리랭킹 진단. 리랭킹이 켜진 호출에만 있다 |
 
-`skipReason` 은 노드 단위 값 하나이고 `resultCount === 0` 일 때만 채운다. 결과가 하나라도 있으면 생략한다. 0건 원인이 둘 이상이면 `empty_kb_list`, `kb_unsearchable`, `search_failed`, `no_results` 순서로 가장 구체적인 사유를 고른다. 호출 하나의 검색 불가 사실은 그 호출의 도구 결과로 이미 LLM 에 전달되므로 `skipReason` 은 실행 결과 화면의 요약 진단용이다.
+`skipReason` 은 노드 단위 값 하나이고 `resultCount === 0` 일 때만 채운다. 결과가 하나라도 있으면 생략한다. 0건 원인이 둘 이상이면 `empty_kb_list`, `kb_unsearchable`, `search_failed`, `no_results` 순서로 가장 구체적인 사유를 고른다. 호출 하나의 검색 불가 사실은 그 호출의 도구 결과로 이미 LLM 에 전달되므로 `skipReason` 은 실행 결과 화면의 요약 진단용이다. `kb_unsearchable` 의 화면 문구에는 재임베딩과 임베딩 모델 설정을 함께 적는다.
 
 리랭킹 진단(`rerank`):
 
@@ -200,16 +207,16 @@ AI 노드가 지식 저장소를 부르려 했으면(`ragDiagnostics.attempted=t
 | 지식 저장소 메타 조회 실패(찾을 수 없음 등) | 그 지식 저장소만 도구 노출에서 빼고 나머지는 노출한다. 경고 로그 |
 | LLM 이 도구를 부르지 않음 | 정상이다. `ragDiagnostics.attempted=false` |
 | 검색은 했지만 0건 | 도구 결과 `results: []`. LLM 이 다시 검색할지 일반 답변할지 정한다. 모든 호출이 0건이면 `skipReason="no_results"` |
-| 검색 불가(저장 청크 차원 NULL, `reembedding_required`·`reembedding_in_progress`) | 메타 단계에서 미리 막는다(벡터·seed 쿼리 실행 안 함). `status:"not_searchable"` 와 `note` 로 LLM 에 알린다. `skipReason="kb_unsearchable"`. 노드 실패가 아니다. 옛 벡터로 검색하지 않는다. 화면 경고는 [지식 저장소 관리](CLE-KB-MANAGE.md) |
+| 검색 불가(저장 청크 차원이 NULL 이거나 지원 차원 밖) | 메타 단계에서 미리 막는다(벡터·seed 쿼리 실행 안 함). 지원 차원 밖이면 서버 로그에도 남긴다. `status:"not_searchable"` 와 `note` 로 LLM 에 알린다. `skipReason="kb_unsearchable"`. 노드 실패가 아니다. 옛 벡터로 검색하지 않는다. 지식 저장소 화면의 경고([지식 저장소 관리](CLE-KB-MANAGE.md))는 차원이 NULL 일 때만 있다 |
 | 임베딩 설정을 찾을 수 없거나 임베딩 API·DB 조회가 실패함 | 도구 결과 `error: "search_failed"` 와 고정 안내 문구. 제공자나 DB 의 에러 원문은 싣지 않는다. LLM 이 알맞게 답한다. 노드 실패가 아니다. 일시 인프라 에러라 검색 불가와 다르다. 결과가 0건이면 `skipReason="search_failed"` |
-| 저장소의 벡터 길이를 지원하지 않거나 검색어 벡터의 길이가 저장소와 다름 | 그 저장소를 건너뛰고 서버 로그에 남긴다. 도구 결과는 `results: []` 이고 0건이면 `skipReason="no_results"` 다. 검색 불가로 알리는 것은 NERV Task `CLE-T-SEFFPS` 가 맡는다 |
+| 검색 불가(질의 벡터의 차원이 저장 청크 차원과 다름) | 질의를 임베딩한 뒤에 막는다(벡터·seed 쿼리 실행 안 함). 서버 로그에 남긴다. 도구 결과와 `skipReason` 은 위 행과 같다 |
 | 리랭커 엔드포인트 실패·타임아웃 | 코사인 점수 순으로 정렬한 뒤 동적 점수 컷으로 강등. `rerank.error = "RERANK_ENDPOINT_FAILED"` |
 | 리랭커가 유효 결과 0건 반환(모든 index 가 후보 범위 밖) | 코사인 점수 순으로 강등. `rerank.error = "RERANK_NO_VALID_RESULTS"`. 경고 로그 |
 | 리랭커 모델 설정 없음·지원하지 않는 프로바이더 | 그 지식 저장소를 리랭킹 끔(코사인 경로)으로 강등. `RERANK_CONFIG_INVALID`. 경고 로그 |
 | `cross_encoder_llm` 그레이딩 LLM 실패 | cross-encoder 결과로 돌아간다(LLM 단계만 건너뜀). `RERANK_LLM_GRADING_FAILED` |
 | 그레이딩이 모든 후보를 무관으로 판정(정상) | 결과를 비우고 `gradingNoGrounding=true`. 도구 결과 `grounding:"none"`. `error=null` |
 | 동적 점수 컷 | 순수 후처리라 따로 실패하지 않는다 |
-| 도구 호출 한도 도달 | [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 의 도구 호출 한도 처리를 따른다 |
+| 도구 호출 한도 도달 | [AI 에이전트 노드 — 실행 로직](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#단일-턴)의 도구 호출 한도 처리를 따른다 |
 
 - `RERANK_CONFIG_INVALID` 는 검색 실행(리랭커 호출) 층에서만 쓰는 코드다. 검색 중 설정이 없거나 프로바이더를 쓸 수 없어도 에러를 던지지 않고 강등한다. `MODEL_CONFIG_INVALID`·`MODEL_CONFIG_NOT_FOUND` 는 모델 설정 CRUD(`/api/model-configs`) 층에서만 쓴다. 미지원 프로바이더 구성은 이 층에서 `MODEL_CONFIG_INVALID` 로 거부된다. 층별 대응은 [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md#rerankclientfactory), 코드 목록은 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 에 있다.
 - 원칙: 지식 저장소 검색이 실패해도 LLM 대화는 이어간다. LLM 이 실패를 알고 사용자에게 알맞게 안내하도록 도구 결과에 명시한다.
@@ -240,6 +247,16 @@ AI 노드가 지식 저장소를 부르려 했으면(`ragDiagnostics.attempted=t
 ### 검색 불가를 조용한 제외에서 명시 신호로 바꾼 이유
 
 저장 청크 차원이 NULL 이면 검색에서 빼는 것(옛 벡터 비교 방지)은 올바른 안전장치라 유지한다. 하지만 예전에는 빈 `results:[]` 를 돌려줘 "지식 저장소가 비었다" 와 구분되지 않았다. 에이전트가 "관련 자료 없음" 으로 오답하거나 환각하기 쉬웠다. 특히 모델을 바꾸고 재임베딩을 잊은 저장소(`idle` 이면서 NULL)는 영구히 조용한 0건이 된다. `status:"not_searchable"` 과 `note` 로 바꿔 에이전트가 재임베딩 필요나 진행 중을 안내하게 했다. `grounding:"none"` 과 같은 방식이다. 문서 임베딩이 적던 "재임베딩 중인 저장소는 자연스럽게 검색에서 빠진다" 를 `idle` 이면서 NULL 인 경우까지 넓히고 조용한 제외를 없앤 결정이다.
+
+### 차원이 맞지 않는 저장소도 검색 불가로 알린다
+
+결정일: 2026-12-31
+
+지원 차원 밖이거나 질의 벡터의 차원이 다른 저장소는 전에 서버 로그만 남기고 빈 `results:[]` 를 돌려줬다. 자료가 없는 것과 구분되지 않아 앞 절의 문제가 그대로 남았다. 다시 시도해도 같고 에이전트가 답을 지어내지 않아야 한다는 점이 재임베딩 사유와 같아 `not_searchable` 의 사유로 더했다.
+
+- 기각: `search_failed` 로 돌려주는 안. 다시 시도하면 회복될 수 있는 실패로 읽힌다.
+- 기각: `reembedding_required` 를 같이 쓰는 안. 지원 차원 밖의 모델은 재임베딩해도 그대로라 틀린 안내가 된다.
+- 기각: `skipReason` 값을 새로 두는 안. 노드 요약에는 검색 불가라는 사실이면 충분하고 사유는 그 호출의 도구 결과에 있다.
 
 ### 이번 범위를 경고 노출로 한정한 이유
 

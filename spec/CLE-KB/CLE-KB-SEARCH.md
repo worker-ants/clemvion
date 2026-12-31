@@ -2,19 +2,19 @@
 id: "CLE-KB-SEARCH"
 title: "RAG 검색"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-RAG-001", "REQ-RAG-002", "REQ-RAG-003", "REQ-RAG-004", "REQ-RAG-005", "REQ-RAG-006", "REQ-RAG-007", "REQ-RAG-008", "REQ-RAG-009", "REQ-RAG-010", "REQ-RAG-011", "REQ-RAG-012", "REQ-RAG-013", "REQ-RAG-014", "REQ-RAG-015", "REQ-RAG-016", "REQ-RAG-017", "REQ-RAG-018", "REQ-RAG-019", "REQ-RAG-020", "REQ-RAG-021", "REQ-RAG-022", "REQ-RAG-023", "REQ-RAG-024", "REQ-RAG-025", "REQ-RAG-026", "REQ-RAG-027", "REQ-RAG-028", "REQ-RAG-029", "REQ-RAG-030", "REQ-RAG-031", "REQ-RAG-032", "REQ-RAG-033", "REQ-RAG-034", "REQ-RAG-035", "REQ-RAG-036", "REQ-RAG-037", "REQ-RAG-038", "REQ-RAG-039", "REQ-RAG-040", "REQ-RAG-041", "REQ-RAG-042", "REQ-RAG-043"]
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "52e54ab99caceb1bd996dc672e2024addbf4121947dfbc34d63a159ae81db382"
+content_hash: "1c8e9bed4848eaea64a1ab43abee9892d781f9e3d3cdcfffc03ef2867e449f24"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-SEFFPS"
 source_paths: ["spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md", "spec/5-system/9-rag-search.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "66f8cd4187be88e0432f1e99f0402b537f49cd2d8c0d33d46dc1f75d1e1db6b2"
-etag: "sha256-91d0957363577a6cb62c7547f26bbd5e0f07f994fd3c65b421faef3a5a1a2dc4"
+mirror_sha256: "e0cf3fc74a7ae2f834d3422f169962a9a8bcaf6b5ac1aefbaca8eb3ed506d996"
+etag: "sha256-2e1b3ad54fdb82946d73101f305d8ccb74864bd015804404623e19f5cd345073"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/9-rag-search.md`, `spec/data-flow/6-knowledge-base.md` (§1.3·§1.4), `spec/4-nodes/3-ai/_product-overview.md` (§3.5 KB-AG, §5 NF-AI-03), `spec/4-nodes/4-integration/_product-overview.md` (§3.4 KB-AG), `spec/2-navigation/_product-overview.md` (§3.5 NAV-KB-06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -39,7 +39,7 @@ SOP 에이전트 노드도 같은 검색 엔진을 쓴다. 이때는 LLM 이 부
 
 범위 밖:
 
-- 노드 설정 필드(`knowledgeBases`, `ragTopK`, `ragThreshold`)의 정의는 [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md), 도구 호출 한도와 도구 분류는 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 에서 정한다.
+- 노드 설정 필드(`knowledgeBases`, `ragTopK`, `ragThreshold`)의 정의는 [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md), 도구 호출 한도 처리는 [AI 에이전트 노드 — 실행 로직](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#단일-턴), 도구 분류는 [AI 에이전트 노드 — 도구와 조건](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-호출-분류)에서 정한다.
 - 문서 적재와 질의 임베딩 모델 해석은 [문서 임베딩](CLE-KB-EMBED.md), 저장 청크 차원의 정의는 [지식 저장소 데이터와 흐름](CLE-KB-DATA.md) 에서 정한다.
 - 리랭커 설정 화면은 [모델 설정](../CLE-AI/CLE-AI-MODELS.md), 리랭커 호출 계약(`RerankClient`)은 [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md) 에서 정한다.
 - 검색 결과를 대화 미리보기에 그리는 규칙은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 와 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 에서 정한다.
@@ -58,8 +58,8 @@ SOP 에이전트 노드도 같은 검색 엔진을 쓴다. 이때는 LLM 이 부
 - REQ-RAG-009 WHEN 노드 `ragTopK` 나 도구 인자 `top_k` 가 주어지면 THE SYSTEM SHALL 그 값을 LLM 에 넣을 청크 수의 상한으로 쓴다. (원본: 통합 PRD KB-AG-03·KB-AG-04, AI PRD KB-AG-03)
 - REQ-RAG-010 IF 주입 상한이 주어지지 않으면 THE SYSTEM SHALL 동적 점수 컷으로 넣을 청크 수를 정한다. (원본: 통합 PRD KB-AG-04)
 - REQ-RAG-011 IF 임베딩 API 나 pgvector 쿼리가 실패하면 THE SYSTEM SHALL `error: "search_failed"` 결과를 LLM 에 돌려주고 노드를 실패시키지 않는다.
-- REQ-RAG-012 IF 지식 저장소의 저장 청크 차원이 NULL 이면 THE SYSTEM SHALL 벡터 쿼리를 실행하지 않고 `status: "not_searchable"` 결과를 돌려준다.
-- REQ-RAG-013 WHEN 검색 불가 결과를 돌려주면 THE SYSTEM SHALL 사유를 재임베딩 진행 중이면 `reembedding_in_progress`, 재임베딩 전이면 `reembedding_required` 로 싣는다.
+- REQ-RAG-012 IF 지식 저장소의 저장 청크 차원이 NULL 이거나 지원 차원 밖이거나 질의 벡터의 차원과 다르면 THE SYSTEM SHALL 벡터 쿼리를 실행하지 않고 `status: "not_searchable"` 결과를 돌려준다.
+- REQ-RAG-013 WHEN 검색 불가 결과를 돌려주면 THE SYSTEM SHALL 사유를 재임베딩 진행 중이면 `reembedding_in_progress`, 재임베딩 전이면 `reembedding_required`, 저장 청크 차원이 지원 차원 밖이면 `dimension_unsupported`, 질의 벡터의 차원과 다르면 `dimension_mismatch` 로 싣는다.
 - REQ-RAG-014 IF LLM 그레이딩이 모든 후보를 근거 없음으로 판정하면 THE SYSTEM SHALL 결과를 비우고 `grounding: "none"` 결과를 돌려준다.
 - REQ-RAG-015 WHEN 도구 결과를 만들면 THE SYSTEM SHALL `error`, `status`, `grounding` 판별 키 가운데 하나만 싣는다.
 - REQ-RAG-016 WHEN 지식 저장소 도구가 불리면 THE SYSTEM SHALL 호출 한 번을 도구 호출 한도(`maxToolCalls`)의 1회로 센다.
@@ -129,7 +129,7 @@ sequenceDiagram
 
 ### 호출 한도
 
-지식 저장소 도구 호출은 한 번이 1회로 도구 호출 한도(`maxToolCalls`)에 합산된다. 한도의 기본값, 한도에 닿았을 때의 처리, 한 응답의 도구 호출 수가 남은 한도를 넘을 때의 처리는 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 에서 정한다.
+지식 저장소 도구 호출은 한 번이 1회로 도구 호출 한도(`maxToolCalls`)에 합산된다. 한도의 기본값은 [AI 에이전트 노드 — 설정과 포트](../CLE-NODE-AI/CLE-NODE-AGENT-CONFIG.md)에서, 한도에 닿았을 때와 한 응답의 도구 호출 수가 남은 한도를 넘을 때의 처리는 [AI 에이전트 노드 — 실행 로직](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#단일-턴)에서 정한다.
 
 ## 동적 점수 컷
 

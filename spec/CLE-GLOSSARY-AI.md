@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "07bd1ef677f4d5c2a85c62056aa281c7bfdd5e5bfc6d909f8b1e37bd5840fab3"
+content_hash: "fe6903d8a795f5559bb5f36ddd89d736b1416d862928a12debcba645bd5f5f51"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-SEFFPS"
 source_paths: []
-mirror_sha256: "4bdb119623744637b80a158d902bd5286cb6277e9fc369f210f1ece0319bdaa0"
-etag: "sha256-ca342475a15f985787ba13a150d587b42ab4bb7265b5874c291fa7c9590a4929"
+mirror_sha256: "bca15444e2550a475e60bdb54d610f00fd5f72dd5cc8ce322301e24fcf4f3e9e"
+etag: "sha256-50f68d8786e5899364efcc7121f0ebdc02fa1532eabf3960ec771e6374263872"
 ---
 ## 개요
 
@@ -49,7 +49,7 @@ etag: "sha256-ca342475a15f985787ba13a150d587b42ab4bb7265b5874c291fa7c9590a4929"
 | 재처리 잠금 | `reembed_status`, `reextract_status` | 지식 저장소 전체 재임베딩과 그래프 재추출을 한 번에 하나만 돌게 하는 잠금. 값은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. | KB 잠금 | [지식 저장소 데이터와 흐름](CLE-KB/CLE-KB-DATA.md) |
 | 실패 문서 재시도 | `retry-failed` | 최종 실패한 문서를 다시 큐에 넣는 동작. 재시도 횟수가 0으로 돌아간다. | 없음 | [문서 임베딩](CLE-KB/CLE-KB-EMBED.md) |
 | 처리 중 문서 회수 | stuck document recovery | 서버가 뜰 때 오래 처리 중으로 남은 문서를 대기 중으로 되돌리는 동작. 실행 엔진 복구와 다르다. | Stuck 회수(단독) | [문서 임베딩](CLE-KB/CLE-KB-EMBED.md) |
-| 검색 불가 | `not_searchable`, `kb_unsearchable` | 임베딩 차원을 몰라 지식 저장소가 검색에서 빠진 상태. 모델을 바꾼 뒤 재임베딩하지 않았거나 재임베딩 중일 때다. | 검색불가 | [RAG 검색](CLE-KB/CLE-KB-SEARCH.md) |
+| 검색 불가 | `not_searchable`, `kb_unsearchable` | 저장 청크 차원을 모르거나 그 차원으로 찾을 수 없어 지식 저장소가 검색에서 빠진 상태. 재임베딩 전이거나 재임베딩 중일 때, 지원 차원 밖이거나 질의 벡터의 차원과 다를 때다. | 검색불가 | [RAG 검색](CLE-KB/CLE-KB-SEARCH.md) |
 | RAG | Retrieval-Augmented Generation | 검색 결과를 LLM 입력에 넣어 답을 만드는 방식. 번역하지 않는다. 풀어 쓸 때는 "RAG(검색 보강)" 로 쓴다. | 없음 | [RAG 검색](CLE-KB/CLE-KB-SEARCH.md) |
 | 검색 모드 | `rag_mode` | 지식 저장소의 검색 방식. 만든 뒤 바꿀 수 없다. 값과 화면 라벨은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. | KB 모드, 모드 배지(개념 이름으로) | [지식 저장소 관리](CLE-KB/CLE-KB-MANAGE.md) |
 | Vector RAG | `rag_mode=vector` | 유사도로만 청크를 찾는 기본 검색 모드. "Vector 모드" 로 줄여 쓸 수 있다. | 없음 | [RAG 검색](CLE-KB/CLE-KB-SEARCH.md) |

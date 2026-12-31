@@ -2,19 +2,19 @@
 id: "CLE-KB-SEARCH-RANK"
 title: "RAG 검색 — 유사도 검색 · 리랭킹 · 점수 컷"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-SEARCH"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-SEARCH"]
 area: "CLE-KB"
-content_hash: "cf0c607df616d43439e5b947bce5ef7e3cdf67e6bff8a0b116e7dda3aad9096e"
+content_hash: "f2c0edc7f514a21f1d2a53369ee9775e51eab6d9e54921f1c11cbebbca9cea4c"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-SEFFPS"
 source_paths: []
-mirror_sha256: "61a92f17c1b6d601e61730d3591a94322e8b0e3f60c1239bfe1cad6dbd763949"
-etag: "sha256-110bc46a9f56f3b1474f78a2b4e666ed2d9cbfc7d4215ca8b84c3f0106484d29"
+mirror_sha256: "98f8ef44240cc8efd59aa71c620b49455a99384d3603be7aa88aa17c92892b49"
+etag: "sha256-81dfbab575c702ab8c025c842460aa4a3a2190e89ced55d04267eadc53b08fcd"
 ---
 ## 개요
 
@@ -69,7 +69,7 @@ LIMIT $4;
 
 ### 검색 불가 지식 저장소의 사전 차단
 
-위 SQL 은 `<dim>` 을 알아야 실행된다. 그래서 저장 청크 차원이 NULL 인 지식 저장소(모델 변경 뒤 재임베딩 전, 재임베딩 진행 중)는 지식 저장소 메타를 읽는 단계에서 막고 벡터 쿼리를 실행하지 않는다. 저장된 청크가 옛 차원·벡터 공간이라 새 질의와 비교하면 오답이 나오기 때문이다. 쿼리가 우연히 0행을 돌려주는 것이 아니라 명시적인 차단이다. 차단 사실은 도구 결과 `status:"not_searchable"` 와 진단 `skipReason="kb_unsearchable"` 로 알린다. 지원 차원(부분 HNSW 인덱스가 있는 차원) 밖의 지식 저장소도 검색에서 빠지고 에러 로그를 남긴다. Graph RAG 의 seed 쿼리도 차원이 NULL 이면 똑같이 막는다.
+위 SQL 은 `<dim>` 을 알아야 실행된다. 그래서 저장 청크 차원이 NULL 인 지식 저장소(모델 변경 뒤 재임베딩 전, 재임베딩 진행 중)는 지식 저장소 메타를 읽는 단계에서 막고 벡터 쿼리를 실행하지 않는다. 저장된 청크가 옛 차원·벡터 공간이라 새 질의와 비교하면 오답이 나오기 때문이다. 쿼리가 우연히 0행을 돌려주는 것이 아니라 명시적인 차단이다. 차단 사실은 도구 결과 `status:"not_searchable"` 와 진단 `skipReason="kb_unsearchable"` 로 알린다. 지원 차원(부분 HNSW 인덱스가 있는 차원) 밖의 지식 저장소도 같은 단계에서 막고 서버 로그에 남긴다. 질의 벡터의 차원이 저장 청크 차원과 다르면 질의를 임베딩한 뒤에 막고 서버 로그에 남긴다. 알리는 신호는 셋이 같고 사유(`reason`)만 다르다([도구 결과 형식](CLE-KB-SEARCH-TOOL.md#도구-결과-형식)). Graph RAG 의 seed 쿼리도 똑같이 막는다.
 
 ### 거리 함수
 
@@ -81,7 +81,7 @@ LIMIT $4;
 
 `searchWithMeta(query, knowledgeBaseIds[], workspaceId, { topK?, threshold? })` 는 여러 지식 저장소를 받는 시그니처다. 지식 저장소 메타를 한 번에 읽은 뒤 다음과 같이 나눈다.
 
-- 저장 청크 차원이 NULL 이거나 지원 차원 밖인 지식 저장소는 뺀다(`groupVectorKbs` 의 skip, `isGraphKbSearchable` false).
+- 저장 청크 차원이 NULL 이거나 지원 차원 밖인 지식 저장소는 뺀다(`isSearchable`). 뺀 저장소와 질의 벡터의 차원이 맞지 않은 저장소는 결과의 `unsearchable` 에 사유와 함께 싣는다.
 - Vector 지식 저장소는 `(embedding_model_config_id, embedding_dimension)` 묶음으로 나눠 묶음마다 질의를 한 번 임베딩하고 병렬로 검색한다. 모델 설정이 같으면 모델, 모델 프로바이더, 차원이 같아 질의 임베딩을 함께 쓸 수 있다. 다르면 엔드포인트 호환을 보장할 수 없어 묶음을 나눈다.
 - Graph 지식 저장소는 `max_hops`, `vector_seed_top_k` 가 저장소마다 달라 저장소 단위로 병렬 처리한다.
 - 합친 결과 전체를 점수 내림차순으로 정렬한 뒤 동적 점수 컷을 적용한다.
@@ -214,6 +214,12 @@ flowchart TD
 ### 유사도 임계값의 뜻을 다시 해석한 이유
 
 새 필드를 더하지 않고 기존 `ragThreshold` 를 리랭킹 모드에 따라 나눠 해석한다. 끔이면 코사인 임계값, 켬이면 리랭킹 점수 임계의 기본값이다. 노드 설정 필드가 늘어나는 것을 피하려는 선택이다. 또 "최소 관련도 컷" 이라는 사용자 의도가 두 경로에서 같기 때문이다.
+
+### 노드 설정의 유사도 임계값 `0` 을 기본값으로 읽는 이유
+
+결정일: 2026-12-31
+
+AI 에이전트 노드의 `ragThreshold` 가 `0` 이면 `0.7` 로 읽는다([지식 저장소 연결](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md#지식-저장소-연결-ai-에이전트-전용)). `0` 을 "컷 없음" 으로 바꾸면 이미 `0` 으로 저장한 워크플로우가 관련 없는 청크까지 모델에 넣게 된다. 컷을 낮추려면 `0` 보다 큰 작은 값을 쓴다. LLM 이 도구 인자로 준 `0` 과 SOP 에이전트 노드 설정의 `0` 은 `0` 그대로다.
 
 ### cross-encoder 를 기본으로, LLM 그레이딩은 조건부로 둔 이유
 
