@@ -40,6 +40,7 @@ import {
   AiConditionEvaluator,
   type ConditionDef,
 } from './ai-condition-evaluator';
+import { ToolLimitFollowUp } from './tool-limit-follow-up';
 import { AiMemoryManager } from './ai-memory-manager';
 import { type MemoryStrategy } from './ai-agent.schema';
 import {
@@ -2027,7 +2028,8 @@ export class AiTurnExecutor {
     });
 
     let toolCallCount = 0;
-    while (result.toolCalls?.length && toolCallCount < maxToolCalls) {
+    const followUp = new ToolLimitFollowUp(maxToolCalls);
+    while (result.toolCalls?.length) {
       const classification = this.conditionEvaluator.classifyToolCalls(
         result.toolCalls,
         conditions,
@@ -2038,9 +2040,10 @@ export class AiTurnExecutor {
       // (spec §6.1 — condition 판정). early return 은 caller 에 유지하고 출력
       // 조립 + 턴 경계 추출(2.7)만 helper 로 분리.
       if (
-        classification.providerToolCalls.length === 0 &&
-        classification.normalToolCalls.length === 0 &&
-        classification.matchedCondition
+        classification.matchedCondition &&
+        (followUp.started ||
+          (classification.providerToolCalls.length === 0 &&
+            classification.normalToolCalls.length === 0))
       ) {
         return this.handleSingleTurnConditionRoute({
           result,
@@ -2058,6 +2061,9 @@ export class AiTurnExecutor {
           rawConfig,
         });
       }
+
+      if (followUp.exhausted) break;
+      const nextChoice = followUp.next(toolCallCount);
 
       // Case 2/3: provider / normal / mixed-with-condition — execute and continue.
       messages.push({
@@ -2125,6 +2131,7 @@ export class AiTurnExecutor {
         responseFormat,
         jsonSchema,
         tools,
+        ...nextChoice,
       };
       callStartedAt = Date.now();
       try {
@@ -2138,6 +2145,7 @@ export class AiTurnExecutor {
             responseFormat,
             jsonSchema,
             tools,
+            ...nextChoice,
           },
           undefined,
           // §12.16 defense-in-depth — chat 호출당 app-level 타임아웃.
@@ -3115,11 +3123,8 @@ export class AiTurnExecutor {
       finishedAt: toIso(Date.now()),
     });
 
-    while (
-      result.toolCalls?.length &&
-      toolCallCount < maxToolCalls &&
-      !pendingFormBlock
-    ) {
+    const followUp = new ToolLimitFollowUp(maxToolCalls);
+    while (result.toolCalls?.length && !pendingFormBlock) {
       const classification = this.conditionEvaluator.classifyToolCalls(
         result.toolCalls,
         conditions,
@@ -3129,9 +3134,10 @@ export class AiTurnExecutor {
       // Condition-only: route immediately (spec §6.2 — condition 판정). early
       // return 은 caller 에 유지하고 출력 조립만 helper 로 분리.
       if (
-        classification.providerToolCalls.length === 0 &&
-        classification.normalToolCalls.length === 0 &&
-        classification.matchedCondition
+        classification.matchedCondition &&
+        (followUp.started ||
+          (classification.providerToolCalls.length === 0 &&
+            classification.normalToolCalls.length === 0))
       ) {
         return this.handleMultiTurnConditionRoute({
           result,
@@ -3158,6 +3164,9 @@ export class AiTurnExecutor {
           memoryMeta,
         });
       }
+
+      if (followUp.exhausted) break;
+      const nextChoice = followUp.next(toolCallCount);
 
       messages.push({
         role: 'assistant',
@@ -3239,6 +3248,7 @@ export class AiTurnExecutor {
         temperature,
         maxTokens,
         tools: toolsDef,
+        ...nextChoice,
       };
       callStart = Date.now();
       result = await this.llmService.chat(
@@ -3249,6 +3259,7 @@ export class AiTurnExecutor {
           temperature,
           maxTokens,
           tools,
+          ...nextChoice,
         },
         // [Spec 7-llm-usage §1.3] tool-call 루프 내 후속 chat 도 동일 attribution 전달.
         llmContext,

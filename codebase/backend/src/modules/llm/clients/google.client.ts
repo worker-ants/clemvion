@@ -1,4 +1,5 @@
 import {
+  FunctionCallingConfigMode,
   GoogleGenAI,
   type Content,
   type FunctionCall,
@@ -90,6 +91,15 @@ function classifyStreamError(message: string): LlmStreamErrorCode {
 // 모델이 채우지 않으므로 id 가 없으면 클라이언트 측에서 uuid 로 생성한다.
 function generateToolCallId(): string {
   return `call_${randomUUID()}`;
+}
+
+/** `auto` 는 Gemini 의 기본값이라 보내지 않는다 */
+function toFunctionCallingMode(
+  toolChoice: ChatParams['toolChoice'],
+): FunctionCallingConfigMode | undefined {
+  if (toolChoice === 'none') return FunctionCallingConfigMode.NONE;
+  if (toolChoice === 'required') return FunctionCallingConfigMode.ANY;
+  return undefined;
 }
 
 function parseJsonObject(raw: string | undefined): Record<string, unknown> {
@@ -260,7 +270,11 @@ export class GoogleClient implements LLMClient {
       ...(signal ? { abortSignal: signal } : {}),
     };
     const tools = this.buildToolConfig(params);
-    if (tools) cfg.tools = tools;
+    if (tools) {
+      cfg.tools = tools;
+      const mode = toFunctionCallingMode(params.toolChoice);
+      if (mode) cfg.toolConfig = { functionCallingConfig: { mode } };
+    }
     return cfg;
   }
 

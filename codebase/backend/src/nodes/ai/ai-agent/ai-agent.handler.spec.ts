@@ -623,7 +623,7 @@ describe('AiAgentHandler', () => {
       expect(diag.queriesUsed as string[]).toEqual(['first', 'refined']);
     });
 
-    it('stops the tool loop once maxToolCalls is reached', async () => {
+    it('stops running tools once maxToolCalls is reached', async () => {
       mockRagService.searchWithMeta.mockResolvedValue({ results: [] });
       mockLlmService.chat.mockResolvedValue({
         content: null,
@@ -650,8 +650,9 @@ describe('AiAgentHandler', () => {
         baseContext,
       )) as unknown as Record<string, unknown>;
 
-      // chat invoked: initial + 2 loop iterations (until count == max), then exits.
-      expect(mockLlmService.chat).toHaveBeenCalledTimes(3);
+      // 도구 두 번으로 한도를 채우기까지 세 번, 한도를 넘었다고 알리고 두 번 더 부른다.
+      expect(mockLlmService.chat).toHaveBeenCalledTimes(5);
+      expect(mockRagService.searchWithMeta).toHaveBeenCalledTimes(2);
       const meta = (result.meta ?? {}) as unknown as Record<string, unknown>;
       expect(meta.toolCalls).toBe(2);
     });

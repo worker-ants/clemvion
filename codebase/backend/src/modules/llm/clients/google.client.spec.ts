@@ -1,5 +1,8 @@
 import { GoogleClient } from './google.client';
-import type { ChatStreamEvent } from '../interfaces/llm-client.interface';
+import type {
+  ChatParams,
+  ChatStreamEvent,
+} from '../interfaces/llm-client.interface';
 
 function asyncIter<T>(items: T[]): AsyncIterable<T> {
   return {
@@ -1173,6 +1176,55 @@ describe('GoogleClient.stream', () => {
       );
       const config = generateContentStream.mock.calls[0][0].config;
       expect(config.responseMimeType).toBe('application/json');
+    });
+  });
+
+  describe('toolChoice', () => {
+    const TOOLS = [
+      {
+        name: 'any_tool',
+        description: 'd',
+        parameters: { type: 'object', properties: {} },
+      },
+    ];
+    const configOf = async (
+      params: Partial<ChatParams>,
+    ): Promise<Record<string, unknown>> => {
+      const { client, generateContent } = makeStubs({
+        generateContentResult: {
+          candidates: [
+            { content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' },
+          ],
+        },
+      });
+      await client.chat({
+        model: 'gemini-2.5-flash',
+        messages: [{ role: 'user', content: 'x' }],
+        ...params,
+      });
+      return generateContent.mock.calls[0][0].config;
+    };
+
+    it.each([
+      ['none', 'NONE'],
+      ['required', 'ANY'],
+    ] as const)('sends %s as mode %s', async (toolChoice, mode) => {
+      const config = await configOf({ tools: TOOLS, toolChoice });
+      expect(config.toolConfig).toEqual({ functionCallingConfig: { mode } });
+      expect(config.tools).toHaveLength(1);
+    });
+
+    it.each(['auto', undefined] as const)(
+      'leaves the mode to the API default when toolChoice is %s',
+      async (toolChoice) => {
+        const config = await configOf({ tools: TOOLS, toolChoice });
+        expect(config).not.toHaveProperty('toolConfig');
+      },
+    );
+
+    it('sends no toolConfig when no tools are attached', async () => {
+      const config = await configOf({ toolChoice: 'none' });
+      expect(config).not.toHaveProperty('toolConfig');
     });
   });
 
