@@ -89,7 +89,7 @@ describe('SopAuthoringLlm', () => {
     expect(llm.usage).toEqual({ input: 40, output: 20 });
   });
 
-  it('끊긴 답은 읽을 수 있어 보여도 쓰지 않고 다시 묻지 않는다', async () => {
+  it('길이 한도에 걸린 답은 읽을 수 있어 보여도 쓰지 않고 다시 묻지 않는다', async () => {
     const { service, ask } = setup();
     service.replies = [chatResult('답', { finishReason: 'length' })];
 
