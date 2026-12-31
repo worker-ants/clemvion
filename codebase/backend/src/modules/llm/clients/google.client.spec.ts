@@ -1,3 +1,5 @@
+import { Logger } from '@nestjs/common';
+import { FinishReason } from '@google/genai';
 import { GoogleClient } from './google.client';
 import type {
   ChatParams,
@@ -23,6 +25,7 @@ interface FakeChunk {
     content?: { parts: Array<Record<string, unknown>> };
     finishReason?: string;
   }>;
+  promptFeedback?: { blockReason?: string };
   usageMetadata?: {
     promptTokenCount?: number;
     candidatesTokenCount?: number;
@@ -1642,7 +1645,7 @@ describe('GoogleClient.chat', () => {
     // INVALID_ARGUMENT "Function call is missing a thought_signature" when
     // the assistant turn is echoed back without the original signature.
     // The streaming path already lifts part.thoughtSignature into ToolCall.signature
-    // (L455-469); this test pins the same behavior on the non-streaming chat path.
+    // too; this test pins the same behavior on the non-streaming chat path.
     const { client } = makeStubs({
       generateContentResult: {
         candidates: [
@@ -1685,6 +1688,170 @@ describe('GoogleClient.chat', () => {
 // 보지 못한다. 여기서는 실제 SDK 를 쓰고 `fetch` 만 가로채 요청 URL 의 버전을
 // 확인한다. SDK 2.x 는 기본값이 v1beta 라서 `apiVersion` 을 빼도 URL 테스트가
 // 통과한다. 그래서 생성자 인자도 따로 확인한다.
+describe('GoogleClient 응답 종료 사유', () => {
+  const PARAMS: ChatParams = {
+    model: 'gemini-2.5-flash',
+    messages: [{ role: 'user', content: 'run' }],
+  };
+  const TOOL = { functionCall: { name: 'do_it', args: {} } };
+
+  /** 같은 답을 `chat()` 과 `stream()` 으로 받아 두 종료 사유를 함께 돌려준다 */
+  async function reasonsOf(answer: FakeChunk) {
+    const response = { usageMetadata: { promptTokenCount: 1 }, ...answer };
+    const { client } = makeStubs({
+      generateContentResult: response,
+      streamChunks: [response],
+    });
+    const { finishReason } = await client.chat(PARAMS);
+    const done = (await collect(client.stream(PARAMS))).at(-1);
+    return [finishReason, done?.type === 'done' && done.finishReason];
+  }
+
+  let warn: jest.SpyInstance;
+  beforeEach(() => {
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+  });
+  afterEach(() => warn.mockRestore());
+
+  const EXPECTED = {
+    stop: ['FINISH_REASON_UNSPECIFIED', 'STOP'],
+    length: ['MAX_TOKENS', 'CONTINUATION'],
+    content_filter: [
+      'SAFETY',
+      'RECITATION',
+      'LANGUAGE',
+      'BLOCKLIST',
+      'PROHIBITED_CONTENT',
+      'SPII',
+      'IMAGE_SAFETY',
+      'IMAGE_PROHIBITED_CONTENT',
+      'IMAGE_RECITATION',
+      'MODEL_ARMOR',
+      'ESCALATION',
+      'PUP_LIMITED_DISABLED',
+    ],
+    other: [
+      'OTHER',
+      'MALFORMED_FUNCTION_CALL',
+      'UNEXPECTED_TOOL_CALL',
+      'TOO_MANY_TOOL_CALLS',
+      'MISSING_THOUGHT_SIGNATURE',
+      'MALFORMED_RESPONSE',
+      'IMAGE_OTHER',
+      'NO_IMAGE',
+    ],
+  };
+  const rows = Object.entries(EXPECTED).flatMap(([expected, reasons]) =>
+    reasons.map((reason) => [reason, expected]),
+  );
+
+  it('SDK 의 종료 사유를 빠짐없이 다룬다', () => {
+    expect(rows.map(([reason]) => reason).sort()).toEqual(
+      Object.values(FinishReason).sort(),
+    );
+  });
+
+  it.each([
+    ...rows,
+    ['SOMETHING_NEW', 'other'],
+    // 객체의 기본 속성 이름이 와도 표에서 찾은 값으로 보지 않는다
+    ['constructor', 'other'],
+  ])('%s 는 %s 로 옮긴다', async (finishReason, expected) => {
+    const text = { parts: [{ text: '답' }] };
+    expect(
+      await reasonsOf({ candidates: [{ content: text, finishReason }] }),
+    ).toEqual([expected, expected]);
+
+    const withTool = expected === 'stop' ? 'tool_calls' : expected;
+    expect(
+      await reasonsOf({
+        candidates: [{ content: { parts: [TOOL] }, finishReason }],
+      }),
+    ).toEqual([withTool, withTool]);
+  });
+
+  it('other 로 옮긴 사유는 이름만 경고 로그로 남긴다', async () => {
+    await reasonsOf({ candidates: [{ finishReason: 'SAFETY' }] });
+    expect(warn).not.toHaveBeenCalled();
+
+    await reasonsOf({
+      candidates: [
+        {
+          finishReason: 'MALFORMED_FUNCTION_CALL',
+          finishMessage: '모델이 쓴 문장',
+        } as never,
+      ],
+    });
+    // chat 과 stream 이 한 번씩 남긴다
+    expect(warn).toHaveBeenCalledTimes(2);
+    for (const [message] of warn.mock.calls) {
+      expect(message).toContain('MALFORMED_FUNCTION_CALL');
+      expect(message).not.toContain('모델이 쓴 문장');
+    }
+  });
+
+  it('입력이 막혀 후보가 없으면 content_filter 다', async () => {
+    expect(
+      await reasonsOf({ promptFeedback: { blockReason: 'SAFETY' } }),
+    ).toEqual(['content_filter', 'content_filter']);
+  });
+
+  it.each([
+    ['막힌 이유가 없는 promptFeedback 은 정상 종료다', {}, undefined, 'stop'],
+    [
+      '후보의 사유가 있으면 그 사유를 쓴다',
+      { blockReason: 'SAFETY' },
+      'MAX_TOKENS',
+      'length',
+    ],
+  ])('%s', async (_name, promptFeedback, finishReason, expected) => {
+    expect(
+      await reasonsOf({
+        promptFeedback,
+        candidates: [{ content: { parts: [{ text: '답' }] }, finishReason }],
+      }),
+    ).toEqual([expected, expected]);
+  });
+
+  it('막힌 이유와 종료 사유가 다른 조각에 와도 답 하나로 본다', async () => {
+    const doneOf = async (streamChunks: FakeChunk[]) =>
+      (await collect(makeStubs({ streamChunks }).client.stream(PARAMS))).at(-1);
+    const usage = { usageMetadata: { promptTokenCount: 1 } };
+
+    expect(
+      await doneOf([{ promptFeedback: { blockReason: 'OTHER' } }, usage]),
+    ).toMatchObject({ finishReason: 'content_filter' });
+    expect(
+      await doneOf([
+        { candidates: [{ content: { parts: [TOOL] } }] },
+        { candidates: [{ finishReason: 'MAX_TOKENS' }] },
+        usage,
+      ]),
+    ).toMatchObject({ finishReason: 'length' });
+  });
+
+  it('도구를 부른 뒤 취소된 답은 aborted 다', async () => {
+    const abort = new AbortController();
+    const { client, generateContentStream } = makeStubs();
+    generateContentStream.mockResolvedValue(
+      (async function* () {
+        yield {
+          candidates: [{ content: { parts: [TOOL] }, finishReason: 'STOP' }],
+        };
+        abort.abort();
+        yield await Promise.resolve({ candidates: [] });
+      })(),
+    );
+
+    const events = await collect(client.stream(PARAMS, abort.signal));
+
+    expect(events.at(-1)).toMatchObject({
+      type: 'done',
+      finishReason: 'aborted',
+    });
+  });
+});
+
 describe('GoogleClient Gemini API version', () => {
   const genai =
     jest.requireActual<typeof import('@google/genai')>('@google/genai');

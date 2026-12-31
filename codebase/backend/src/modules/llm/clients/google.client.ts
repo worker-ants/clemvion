@@ -2,6 +2,7 @@ import {
   FunctionCallingConfigMode,
   GoogleGenAI,
   type Content,
+  type FinishReason,
   type FunctionCall,
   type GenerateContentConfig,
   type GenerateContentResponse,
@@ -20,6 +21,7 @@ interface GeminiStreamChunk {
     content?: { parts?: Part[] };
     finishReason?: string;
   }>;
+  promptFeedback?: { blockReason?: string };
   usageMetadata?: {
     promptTokenCount?: number;
     candidatesTokenCount?: number;
@@ -30,12 +32,14 @@ interface GeminiStreamChunk {
 
 function isGeminiChunk(raw: unknown): raw is GeminiStreamChunk {
   if (!raw || typeof raw !== 'object') return false;
-  // candidates / usageMetadata 모두 옵션 — 구조적으로 기대 타입만 확인한다.
+  // 세 필드 모두 옵션 — 구조적으로 기대 타입만 확인한다.
   const rec = raw as Record<string, unknown>;
   const c = rec.candidates;
   if (c !== undefined && !Array.isArray(c)) return false;
   const u = rec.usageMetadata;
   if (u !== undefined && (typeof u !== 'object' || u === null)) return false;
+  const f = rec.promptFeedback;
+  if (f !== undefined && (typeof f !== 'object' || f === null)) return false;
   return true;
 }
 import { randomUUID } from 'node:crypto';
@@ -54,32 +58,60 @@ import {
 } from '../embedding-input-type';
 import { abortedBeforeOpen } from './stream-open';
 
-function mapGoogleFinishReason(
-  reason: string | undefined,
-): ChatResult['finishReason'] {
-  switch (reason) {
-    case 'MAX_TOKENS':
-      return 'length';
-    case 'SAFETY':
-    case 'RECITATION':
-    case 'BLOCKLIST':
-    case 'PROHIBITED_CONTENT':
-    case 'SPII':
-      return 'content_filter';
-    default:
-      return 'stop';
-  }
+/** SDK 가 종료 사유를 더하면 여기서 컴파일이 깨진다. 그때 뜻을 보고 옮길 값을 정한다 */
+const GOOGLE_FINISH_REASONS: Record<
+  `${FinishReason}`,
+  ChatResult['finishReason']
+> = {
+  FINISH_REASON_UNSPECIFIED: 'stop',
+  STOP: 'stop',
+  MAX_TOKENS: 'length',
+  CONTINUATION: 'length',
+  SAFETY: 'content_filter',
+  RECITATION: 'content_filter',
+  LANGUAGE: 'content_filter',
+  BLOCKLIST: 'content_filter',
+  PROHIBITED_CONTENT: 'content_filter',
+  SPII: 'content_filter',
+  IMAGE_SAFETY: 'content_filter',
+  IMAGE_PROHIBITED_CONTENT: 'content_filter',
+  IMAGE_RECITATION: 'content_filter',
+  MODEL_ARMOR: 'content_filter',
+  ESCALATION: 'content_filter',
+  PUP_LIMITED_DISABLED: 'content_filter',
+  OTHER: 'other',
+  MALFORMED_FUNCTION_CALL: 'other',
+  UNEXPECTED_TOOL_CALL: 'other',
+  TOO_MANY_TOOL_CALLS: 'other',
+  MISSING_THOUGHT_SIGNATURE: 'other',
+  MALFORMED_RESPONSE: 'other',
+  IMAGE_OTHER: 'other',
+  NO_IMAGE: 'other',
+};
+
+/** SDK 타입에 없는 값도 온다. 뜻을 모르므로 `other` 로 옮긴다 */
+function mapGoogleFinishReason(reason: string): ChatResult['finishReason'] {
+  return Object.hasOwn(GOOGLE_FINISH_REASONS, reason)
+    ? GOOGLE_FINISH_REASONS[reason as `${FinishReason}`]
+    : 'other';
 }
 
 /**
- * 도구 호출이 담긴 답의 종료 사유. Gemini 는 도구를 부를 때도 `STOP` 으로 끝내므로 `tool_calls` 로 바꾼다.
- * 끊긴 답(`length` · `content_filter`)은 도구 인자가 잘렸을 수 있어서 그대로 알린다.
+ * 답 하나의 종료 사유를 정한다. `chat()` 과 `stream()` 이 함께 쓴다.
+ *
+ * - 후보의 사유가 없고 입력이 막혔으면(`promptFeedback.blockReason`) `content_filter` 다.
+ * - Gemini 는 도구를 부를 때도 `STOP` 으로 끝내므로 도구 호출이 있으면 `tool_calls` 로 바꾼다. 불완전한
+ *   답(`length` · `content_filter` · `other`)은 도구 인자가 모자랄 수 있어서 그대로 알린다.
  */
-function withToolCalls<T extends ChatResult['finishReason'] | 'aborted'>(
-  reason: T,
-  toolCallCount: number,
-): T | 'tool_calls' {
-  return toolCallCount > 0 && reason === 'stop' ? 'tool_calls' : reason;
+function resolveFinishReason(answer: {
+  candidateReason: ChatResult['finishReason'] | undefined;
+  promptBlocked: boolean;
+  toolCallCount: number;
+}): ChatResult['finishReason'] {
+  const reason =
+    answer.candidateReason ??
+    (answer.promptBlocked ? 'content_filter' : 'stop');
+  return answer.toolCallCount > 0 && reason === 'stop' ? 'tool_calls' : reason;
 }
 
 function classifyStreamError(message: string): LlmStreamErrorCode {
@@ -385,11 +417,11 @@ export class GoogleClient implements LLMClient {
 
     const toolCalls: ToolCall[] = [];
     let textContent = '';
-    let finishReason: ChatResult['finishReason'] = 'stop';
+    let candidateReason: ChatResult['finishReason'] | undefined;
 
     for (const candidate of response.candidates || []) {
       if (candidate.finishReason) {
-        finishReason = mapGoogleFinishReason(candidate.finishReason);
+        candidateReason = this.readFinishReason(candidate.finishReason);
       }
       for (const part of candidate.content?.parts ?? []) {
         if (part.text) {
@@ -401,7 +433,7 @@ export class GoogleClient implements LLMClient {
           // echo 할 때 이 signature 를 포함하지 않으면 INVALID_ARGUMENT(400)
           // "Function call is missing a thought_signature" 가 떨어지므로,
           // 여기서 ToolCall.signature 로 끌어올려 multi-turn tool loop 에서
-          // 손실되지 않게 한다 (스트리밍 경로는 L455 에서 동일 처리).
+          // 손실되지 않게 한다. `stream()` 도 같다.
           toolCalls.push(
             fnCallToToolCall(part.functionCall, part.thoughtSignature),
           );
@@ -409,7 +441,11 @@ export class GoogleClient implements LLMClient {
       }
     }
 
-    finishReason = withToolCalls(finishReason, toolCalls.length);
+    const finishReason = resolveFinishReason({
+      candidateReason,
+      promptBlocked: Boolean(response.promptFeedback?.blockReason),
+      toolCallCount: toolCalls.length,
+    });
 
     const usageMeta = response.usageMetadata;
     const thoughtsTokens = usageMeta?.thoughtsTokenCount;
@@ -426,6 +462,18 @@ export class GoogleClient implements LLMClient {
       model: modelId,
       finishReason,
     };
+  }
+
+  /**
+   * `other` 로 옮기면 원래 사유를 알 수 없어서 이름을 로그에 남긴다. `finishMessage` 에는 모델 출력이 섞일
+   * 수 있어 남기지 않는다.
+   */
+  private readFinishReason(reason: string): ChatResult['finishReason'] {
+    const mapped = mapGoogleFinishReason(reason);
+    if (mapped === 'other') {
+      this.logger.warn(`Gemini reply ended with finishReason=${reason}`);
+    }
+    return mapped;
   }
 
   async *stream(
@@ -476,13 +524,15 @@ export class GoogleClient implements LLMClient {
     let outputTokens = 0;
     let totalTokens = 0;
     let thinkingTokens: number | undefined;
-    let finishReason: ChatResult['finishReason'] | 'aborted' = 'stop';
+    let candidateReason: ChatResult['finishReason'] | undefined;
+    let promptBlocked = false;
+    let aborted = false;
     let toolCallCount = 0;
 
     try {
       for await (const raw of stream) {
         if (signal?.aborted) {
-          finishReason = 'aborted';
+          aborted = true;
           break;
         }
 
@@ -496,6 +546,7 @@ export class GoogleClient implements LLMClient {
           continue;
         }
         const chunk: GeminiStreamChunk = raw;
+        if (chunk.promptFeedback?.blockReason) promptBlocked = true;
 
         for (const candidate of chunk.candidates ?? []) {
           for (const part of candidate.content?.parts ?? []) {
@@ -531,7 +582,7 @@ export class GoogleClient implements LLMClient {
           }
 
           if (candidate.finishReason) {
-            finishReason = mapGoogleFinishReason(candidate.finishReason);
+            candidateReason = this.readFinishReason(candidate.finishReason);
           }
         }
 
@@ -553,7 +604,7 @@ export class GoogleClient implements LLMClient {
       }
     } catch (err) {
       if (signal?.aborted) {
-        finishReason = 'aborted';
+        aborted = true;
       } else {
         const message =
           err instanceof Error ? err.message : 'Unknown stream error';
@@ -562,7 +613,9 @@ export class GoogleClient implements LLMClient {
       }
     }
 
-    finishReason = withToolCalls(finishReason, toolCallCount);
+    const finishReason = aborted
+      ? 'aborted'
+      : resolveFinishReason({ candidateReason, promptBlocked, toolCallCount });
 
     const finalTotal = totalTokens || inputTokens + outputTokens;
     // 신 SDK 는 스트림 마지막 청크에 usage 를 싣는 것이 공식 계약이지만 일부
