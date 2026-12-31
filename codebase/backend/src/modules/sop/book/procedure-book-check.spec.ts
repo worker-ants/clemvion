@@ -1237,6 +1237,28 @@ describe('checkProcedureBookDefinition — 조건식', () => {
     },
   );
 
+  it('terminal-unfillable-field: 부모 절차에만 적은 필요한 값도 채우는 길로 센다', () => {
+    const inherited = (acquire: ProcedureBookNeed['acquire']) =>
+      unfillableTerminals((d) => {
+        withNeed(needOf(acquire), 'followup')(d);
+        procedure(d, 'cancel').extends = 'followup';
+      });
+    expect(inherited(['extract'])).toEqual([]);
+    expect(inherited(['ask'])).toHaveLength(1);
+  });
+
+  it('terminal-unfillable-field: 이름마다 한 번씩 적힌 순서대로 알린다', () => {
+    const result = unfillableTerminals((d) => {
+      procedure(d, 'cancel').terminal = {
+        and: [{ has: '없는값' }, { has: '결과' }, { '!!': { var: '없는값' } }],
+      };
+    });
+    expect(result.map((issue) => issue.params)).toEqual([
+      { field: '없는값' },
+      { field: '결과' },
+    ]);
+  });
+
   it('앞 절차 출력은 action 이 있는 절차의 것만 센다', () => {
     const readsOutput = (d: ProcedureBookDefinition): void => {
       const followup = procedure(d, 'followup');
