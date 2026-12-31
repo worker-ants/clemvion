@@ -2,19 +2,19 @@
 id: "CLE-NODE-ARCH"
 title: "노드 시스템 구조와 카탈로그"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "43ed44add5d2a9e06cf03d794732bd956af172f6d364c4e017434462670a1a01"
+content_hash: "3f4b20978c382bfc0f8cdb4e21b26b3f47b88eaa31471e378da772eb47c2aaf3"
 read_as: "approved_fallback"
 task: "CLE-T-9RAN3Y"
 source_paths: ["spec/4-nodes/0-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "ff9899f2b80a244ee2ca59e5dd72076222945f9ad18396877d4a147ed8b9c93e"
-etag: "sha256-80707f61b7ed102ce038d37bfa1781526e8c149c4c4d39f17fdd3c503ac6a95f"
+mirror_sha256: "d6122fa742ca6859eb01b7feb9225a11e6e00f808833ba45de0b8f203a0229bd"
+etag: "sha256-1d71b023582c9bc7fb1e02c18772030ea425374273fa682f283bc5e551b2f4e3"
 ---
 > 구현 상태: 부분 구현(플러그인·마켓플레이스와 파일 시스템 샌드박스 정책은 미구현) · 원문: `spec/4-nodes/0-overview.md`, `spec/4-nodes/_product-overview.md` (§1, §2, §10) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -67,7 +67,7 @@ etag: "sha256-80707f61b7ed102ce038d37bfa1781526e8c149c4c4d39f17fdd3c503ac6a95f"
 | `zod-validator.ts` | Zod 스키마를 `ValidationResult` 로 바꾸는 어댑터 |
 | `index.ts` | core 공개 API 재수출 |
 
-`core/` 에는 이 밖에도 `categories.ts`(카테고리 메타데이터 단일 기준, [카테고리](#카테고리)), `port-id.util.ts`(동적 포트 slug 검증·해석, [포트 정의 (PortDef)](#포트-정의-portdef)), `button-slug.util.ts`, `node-type-metadata.ts`, `node-types.constants.ts`, `metadata-validation.ts`, `truncate-output.util.ts`, `condition-evaluator.util.ts`, `dry-run.util.ts`, `error-codes.ts`, `graph-warning-rule.ts`, `abort-error.util.ts` 가 있다. `abort-error.util.ts` 는 이름으로 `AbortError` 를 가리는 노드 공용 판정 `isAbortErrorLike` 를 둔다. 통합 노드와 AI 노드가 함께 쓰는 판정이라 아래 규칙 4 에 따라 카테고리 폴더가 아니라 `core/` 에 둔다([노드 취소 — 노드별 적용과 구현 현황](../CLE-EXEC/CLE-EXEC-CANCEL-NODES.md#구현-위치)).
+`core/` 에는 이 밖에도 `categories.ts`(카테고리 메타데이터 단일 기준, [카테고리](#카테고리)), `port-id.util.ts`(규칙 패키지의 포트 ID 규칙, [포트 정의 (PortDef)](#포트-정의-portdef)), `button-slug.util.ts`, `node-type-metadata.ts`, `node-types.constants.ts`, `metadata-validation.ts`, `truncate-output.util.ts`, `condition-evaluator.util.ts`, `dry-run.util.ts`, `error-codes.ts`, `graph-warning-rule.ts`, `abort-error.util.ts` 가 있다. `abort-error.util.ts` 는 이름으로 `AbortError` 를 가리는 노드 공용 판정 `isAbortErrorLike` 를 둔다. 통합 노드와 AI 노드가 함께 쓰는 판정이라 아래 규칙 4 에 따라 카테고리 폴더가 아니라 `core/` 에 둔다([노드 취소 — 노드별 적용과 구현 현황](../CLE-EXEC/CLE-EXEC-CANCEL-NODES.md#구현-위치)).
 
 노드 한 개의 폴더(`nodes/<category>/<type>/`)는 다음 파일로 이뤄진다.
 
@@ -169,7 +169,7 @@ sequenceDiagram
 3. 형식을 벗어나면 인덱스 기반 fallback(`case_0`, `branch_1` 등)으로 떨어진다.
 4. 포트 이름을 바꾸거나, 순서를 바꾸거나, 다른 포트를 지워도 기존 ID 는 바뀌지 않는다. 그래서 포트에 이어진 연결선이 편집 뒤에도 남는다.
 5. 검증과 해석의 단일 기준은 규칙 패키지 `codebase/packages/graph-warning-rules/src/port-id.ts` 다. 백엔드 `nodes/core/port-id.util.ts`, 순환 경고 `node-routing.ts`, 에디터와 AI 어시스턴트의 `resolve-dynamic-ports.ts` 가 함께 쓴다. 포트의 순서 · 라벨 · 고정 포트는 에디터와 AI 어시스턴트에 따로 있어 함께 바꾼다. 어긋나면 공용 사례 `codebase/shared-fixtures/ports/dynamic-ports.json` 을 읽는 두 테스트 가운데 하나가 실패한다([근거](#rationale)).
-6. Presentation 버튼만 3번의 예외다. 버튼 ID 는 형식을 검사하지 않고 적힌 그대로 쓴다. ID 가 없을 때만 fallback 을 쓴다.
+6. Presentation 버튼만 2·3번의 예외다. 포트를 정할 때 버튼 ID 는 형식 검사 없이 그대로 쓴다. 없을 때만 fallback 을 쓴다.
 7. ID 를 만드는 곳은 노드마다 다르다. Switch 케이스는 사용자가 입력한 의미 있는 slug(`approve`)를 쓴다. AI 에이전트 조건(`ConditionDef`)과 Presentation 버튼(`ButtonDef`)은 프론트엔드 `crypto.randomUUID()` 가 발급한 UUID v4 를 쓴다. Parallel 노드의 병렬 분기 포트는 설정 항목의 ID 대신 인덱스 ID(`branch_<index>`)를 쓴다. `branchCount` 를 바꿔도 기존 인덱스의 포트 ID 는 그대로다([Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md)).
 
 노드별 포트 구성의 기준은 각 노드 문서의 포트 절이다. 포트 색과 연결 규칙은 [노드 포트와 설정 패널](../CLE-WF/CLE-WF-NODEPANEL.md)과 [연결선](../CLE-WF/CLE-WF-EDGE.md)이 정한다.
@@ -376,9 +376,9 @@ execute(input, config, context) → NodeHandlerOutput
 
 ### 동적 포트 ID 모델: 형식 검증 하나, 생성 방식 여럿
 
-동적 포트 ID 는 `^[a-zA-Z0-9_-]{1,64}$` 형식을 만족하는 고정 문자열이다. 생성 방식은 노드마다 다르다. Switch 케이스는 사용자가 고칠 수 있는 의미 있는 ID(`approve`)이고 스키마가 `^[a-zA-Z0-9_-]+$` 를 강제한다. AI 에이전트 조건과 Presentation 버튼은 프론트엔드 `crypto.randomUUID()` 로 자동 발급한다. UUID v4 문자열도 형식을 통과하므로 같은 ID 공간을 쓴다.
+동적 포트 ID 는 고정 문자열이고 버튼이 아니면 `^[a-zA-Z0-9_-]{1,64}$` 형식을 따른다. 생성 방식은 노드마다 다르다. Switch 케이스는 사용자가 고칠 수 있는 의미 있는 ID(`approve`)이고 스키마가 `^[a-zA-Z0-9_-]+$` 를 강제한다. AI 에이전트 조건과 Presentation 버튼은 프론트엔드 `crypto.randomUUID()` 로 자동 발급한다. UUID v4 문자열도 형식을 통과하므로 같은 ID 공간을 쓴다.
 
-이렇게 한 이유는 세 가지다.
+이유는 세 가지다.
 
 1. 연결선 보존. ID 가 설정 항목과 1:1 로 묶이고 바뀌지 않아서 포트 이름 변경·순서 변경·삭제 뒤에도 연결선이 남는다.
 2. 검증 통일. 버튼을 뺀 포트는 생성 방식과 관계없이 형식 검증 하나로 라우팅 키 주입을 막는다.

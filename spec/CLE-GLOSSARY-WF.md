@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-WF"
 title: "용어 사전 — 워크플로우 작성"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "94eb5192a358208f41537f82aa20d41ae1e048d62b575ca105fdcb81fec2b253"
+content_hash: "fff9f5811016a4633ffda0415ab52f79fda6670c1dac9b77d71b18bb5ed70309"
 read_as: "approved_fallback"
-task: "CLE-T-DG8B4R"
+task: "CLE-T-9RAN3Y"
 source_paths: []
-mirror_sha256: "96068f9ba75d11be2bc314789cc91fc141f1afbc8035f17a94868f310ea9d2e7"
-etag: "sha256-164226728355db8f876020884387242354094ec5a4e3d8fb044f90009aab64d5"
+mirror_sha256: "4cde920442dbfdab92b38e5b4adc26c7d803022151492b57fccc57b2d32ec44e"
+etag: "sha256-13ba1a8679f71a65c5516a30d1f99ba196742893591161123fa6c028e022cb63"
 ---
 ## 개요
 
@@ -59,7 +59,7 @@ etag: "sha256-164226728355db8f876020884387242354094ec5a4e3d8fb044f90009aab64d5"
 | 에러 포트 | error port, `error` | 런타임 에러 정보를 내보내는 출력 포트. 노드에 원래 있는 고정 에러 포트와, 에러 처리 정책이 "에러 포트로 라우팅" 일 때 생기는 동적 에러 포트가 있다. | error 포트, runtime 에러 포트 | [노드 포트와 설정 패널](CLE-WF/CLE-WF-NODEPANEL.md) |
 | 시스템 포트 | system port | 노드가 미리 정한 고정 제어 출력 포트(`out`, `done`, `user_ended` 등). | control 포트, 제어 포트 | [노드 포트와 설정 패널](CLE-WF/CLE-WF-NODEPANEL.md) |
 | 동적 포트 | dynamic ports | 설정 항목(Switch 케이스, 분류 카테고리, AI 조건, 버튼)마다 생기는 포트. | dynamic-ports(본문) | [노드 포트와 설정 패널](CLE-WF/CLE-WF-NODEPANEL.md) |
-| 포트 ID | stable port id | 동적 포트를 가리키는 바뀌지 않는 문자열. 형식이 맞지 않을 때만 `case_0` 같은 순번 ID 로 대신한다. | stable slug id | [노드 포트와 설정 패널](CLE-WF/CLE-WF-NODEPANEL.md) |
+| 포트 ID | stable port id | 동적 포트를 가리키는 바뀌지 않는 문자열. 형식이 맞지 않을 때만 `case_0` 같은 순번 ID 로 대신한다. Presentation 버튼은 형식을 검사하지 않고 ID 가 없을 때만 대신한다. | stable slug id | [노드 포트와 설정 패널](CLE-WF/CLE-WF-NODEPANEL.md) |
 | 컨테이너 | container, `containerId` | 자식 노드를 반복 실행하는 Loop·ForEach·Map 세 노드. 자식은 `containerId` 로 소속을 나타낸다. Parallel 과 Background 는 컨테이너가 아니다(결정 항목 D17). | 그룹 박스, 컨테이너(Parallel·Background 뜻으로) | [워크플로우 에디터와 캔버스](CLE-WF/CLE-WF-EDITOR.md) |
 | 컨테이너 본문 | container body | 컨테이너가 반복할 때마다 실행하는 자식 노드 묶음. | body 서브그래프, 내부 노드 그룹, 하위 노드 그룹, 하위 워크플로우(노드 그룹) | [컨테이너 실행](CLE-EXEC/CLE-EXEC-CONTAINER.md) |
 | body·emit·done 포트 | `body`, `emit`, `done` | 컨테이너 반복 구조의 세 포트. body 는 본문 진입, emit 은 반복 결과를 모으는 입력, done 은 모은 배열 출력이다. | loopback, 출력 수집(포트 이름으로) | [워크플로우 에디터와 캔버스](CLE-WF/CLE-WF-EDITOR.md) |
