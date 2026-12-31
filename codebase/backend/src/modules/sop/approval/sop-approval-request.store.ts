@@ -6,7 +6,7 @@
  * UPDATE 로만 바꾼다. 먼저 저장된 쪽이 이긴다. 시각은 DB 시각을 쓴다.
  *
  * 함수는 트랜잭션을 열지 않는다. 호출자의 트랜잭션에서 부를 함수와 트랜잭션 밖에서 바로 커밋해야 하는 함수가 섞여 있으므로
- * 어느 쪽인지 함수마다 적는다.
+ * 어느 쪽인지 바꾸는 함수마다 적는다.
  */
 import type { EntityManager } from 'typeorm';
 import { updateReturningRows } from '../../../common/utils/update-returning-rows';
@@ -27,6 +27,7 @@ import {
   sopApprovalOpenSql,
   sopApprovalUnappliedSql,
 } from './sop-approval-request.conditions';
+import type { SopApprovalSignal } from './sop-approval-signal.port';
 
 /** 원시 SQL 만 쓴다. 서비스는 `DataSource.manager` 나 트랜잭션의 manager 를 넘긴다. */
 export type SopApprovalDb = Pick<EntityManager, 'query'>;
@@ -387,23 +388,6 @@ const RECORD_COLUMNS = `id AS "approvalRequestId", status, close_reason AS "clos
           result, decided_at AS "decidedAt",
           action_started_at IS NOT NULL AS "actionStarted"`;
 
-const READ_SQL = `
-SELECT ${RECORD_COLUMNS}
-  FROM sop_approval_request
- WHERE id = $1 AND execution_id = $2`;
-
-/** 요청 행을 읽는다. 없으면 null 이다. */
-export async function readSopApprovalRecord(
-  db: SopApprovalDb,
-  { id, executionId }: RequestKey,
-): Promise<SopApprovalRecordRow | null> {
-  const rows: SopApprovalRecordRow[] = await db.query(READ_SQL, [
-    id,
-    executionId,
-  ]);
-  return rows[0] ?? null;
-}
-
 const CLOSE_SQL = `
 UPDATE sop_approval_request
    SET status = 'closed', close_reason = $3, updated_at = now()
@@ -508,6 +492,9 @@ UPDATE sop_approval_request ar
       WHERE e.id = ar.execution_id AND ${sopApprovalEndedExecutionSql('e')})
 RETURNING ar.execution_id AS "executionId", ar.node_execution_id AS "nodeExecutionId"`;
 
+/** 재개 신호를 보낼 곳 */
+type SopApprovalSignalTarget = Omit<SopApprovalSignal, 'approvalRequestId'>;
+
 /**
  * 담당자의 결정을 저장하고 재개 신호를 보낼 곳을 돌려준다. 결정할 수 없는 요청이면 null 이다. 신호를 보내기 전에 결정이
  * 커밋돼 있어야 하므로 트랜잭션 밖에서 부른다.
@@ -515,11 +502,8 @@ RETURNING ar.execution_id AS "executionId", ar.node_execution_id AS "nodeExecuti
 export async function decideSopApproval(
   db: SopApprovalDb,
   decision: SopApprovalDecisionWrite,
-): Promise<{ executionId: string; nodeExecutionId: string } | null> {
-  const [saved] = updateReturningRows<{
-    executionId: string;
-    nodeExecutionId: string;
-  }>(
+): Promise<SopApprovalSignalTarget | null> {
+  const [saved] = updateReturningRows<SopApprovalSignalTarget>(
     await db.query(DECIDE_SQL, [
       decision.id,
       decision.bookId,
@@ -549,6 +533,23 @@ export async function markSopApprovalNotified(
 }
 
 /* ─────────── 읽기 ─────────── */
+
+const READ_SQL = `
+SELECT ${RECORD_COLUMNS}
+  FROM sop_approval_request
+ WHERE id = $1 AND execution_id = $2`;
+
+/** 요청 행을 읽는다. 없으면 null 이다. */
+export async function readSopApprovalRecord(
+  db: SopApprovalDb,
+  { id, executionId }: RequestKey,
+): Promise<SopApprovalRecordRow | null> {
+  const rows: SopApprovalRecordRow[] = await db.query(READ_SQL, [
+    id,
+    executionId,
+  ]);
+  return rows[0] ?? null;
+}
 
 /** 재개 신호를 처리할 때 쓰는 결정의 정본 */
 export interface SopApprovalSignalRow {

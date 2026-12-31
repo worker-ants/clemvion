@@ -1,7 +1,9 @@
+import { In } from 'typeorm';
 import {
   approvedSignal,
   makeSopApprovalManager,
 } from '../__test-utils__/sop-approval-manager';
+import type { GraphEdge } from '../graph/graph-builder';
 import {
   closeRestartedSopApprovals,
   loadOutOfScopePortFields,
@@ -170,10 +172,14 @@ describe('closeRestartedSopApprovals — 처음부터 다시 돌릴 때 닫기',
   }
 
   it('SOP 노드마다 한 트랜잭션에서 닫는다', async () => {
-    const { db, manager, transaction } = restartDb(['n-1', 'n-2']);
+    const { db, manager, findBy, transaction } = restartDb(['n-1', 'n-2']);
 
     await closeRestartedSopApprovals(db, 'exec-1', ['n-1', 'n-2', 'n-3']);
 
+    expect(findBy).toHaveBeenCalledWith({
+      id: In(['n-1', 'n-2', 'n-3']),
+      type: 'sop_agent',
+    });
     expect(transaction).toHaveBeenCalledTimes(1);
     expect(manager.closed()).toEqual([
       ['exec-1', 'n-1', 'execution_ended'],
@@ -222,7 +228,7 @@ describe('sopRetryClaimWriteOf — 재시도가 다시 열 요청', () => {
 });
 
 describe('loadOutOfScopePortFields', () => {
-  const loadEdges = jest.fn(async () => new Map());
+  const loadEdges = jest.fn(async () => new Map<string, GraphEdge[]>());
   beforeEach(() => loadEdges.mockClear());
 
   it('SOP 에이전트 노드만 연결선을 읽는다', async () => {
@@ -235,5 +241,19 @@ describe('loadOutOfScopePortFields', () => {
       loadOutOfScopePortFields({ id: 'n', type: 'sop_agent' }, loadEdges),
     ).resolves.toEqual({ outOfScopePortConnected: false });
     expect(loadEdges).toHaveBeenCalledTimes(1);
+  });
+
+  it('`out_of_scope` 포트에서 나가는 연결선이 있으면 이어졌다고 돌려준다', async () => {
+    const edge = {
+      sourceNodeId: 'n',
+      sourcePort: 'out_of_scope',
+      targetNodeId: 'm',
+      targetPort: 'input',
+    };
+    loadEdges.mockResolvedValueOnce(new Map([['n', [edge]]]));
+
+    await expect(
+      loadOutOfScopePortFields({ id: 'n', type: 'sop_agent' }, loadEdges),
+    ).resolves.toEqual({ outOfScopePortConnected: true });
   });
 });
