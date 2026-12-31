@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/dialog";
 import { useT } from "@/lib/i18n";
 import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
+import { downloadBlob } from "@/lib/utils/download-blob";
 import { definitionToYaml } from "./definition-yaml";
-import { downloadBlob } from "./download-blob";
 import type { PendingRename, RenameChoice } from "./use-rename-item";
 
 /** 「내 변경 내려받기」 파일 이름. 서버 내보내기 이름 규칙과 같은 글자를 `_` 로 바꾼다. */

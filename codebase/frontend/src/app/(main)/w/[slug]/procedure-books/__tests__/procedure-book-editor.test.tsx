@@ -30,7 +30,7 @@ vi.mock("sonner", async () =>
 );
 
 const downloadBlobMock = vi.fn();
-vi.mock("@/components/procedure-book/download-blob", () => ({
+vi.mock("@/lib/utils/download-blob", () => ({
   downloadBlob: (...args: unknown[]) => downloadBlobMock(...args),
 }));
 

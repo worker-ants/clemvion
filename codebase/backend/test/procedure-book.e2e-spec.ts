@@ -19,8 +19,8 @@ import {
   ProcedureBookSaveResultDto,
   ProcedureBookSummaryDto,
 } from '../src/modules/sop/procedure-books/dto/responses/procedure-book-response.dto';
-import { ProcedureBookTemplateListDto } from '../src/modules/sop/procedure-books/dto/responses/procedure-book-template.dto';
-import { ProcedureBookUsageListDto } from '../src/modules/sop/procedure-books/dto/responses/procedure-book-usage.dto';
+import { ProcedureBookTemplateListDto } from '../src/modules/sop/procedure-books/dto/responses/procedure-book-template-response.dto';
+import { ProcedureBookUsageListDto } from '../src/modules/sop/procedure-books/dto/responses/procedure-book-usage-response.dto';
 import {
   ProcedureBookVersionDetailDto,
   ProcedureBookVersionSummaryDto,

@@ -13,7 +13,7 @@ import { deriveDeviceLabel } from './utils/device-label';
 import {
   LoginHistoryItemDto,
   LoginHistoryPageDto,
-} from './dto/responses/login-history.dto';
+} from './dto/responses/login-history-response.dto';
 
 export interface LoginEventInput {
   userId?: string | null;

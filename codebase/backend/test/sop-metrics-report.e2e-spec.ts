@@ -7,7 +7,7 @@ import { DataSource } from 'typeorm';
 import { buildSopMetricsReport } from '../src/modules/sop/metrics/sop-metrics-report';
 import { SOP_PRODUCT_METRICS_VERSION } from '../src/modules/sop/metrics/sop-product-metrics';
 import { sanitizeSopTraceData } from '../src/modules/sop/trace/sop-trace-sanitize';
-import { SopMetricsReportDto } from '../src/modules/statistics/dto/responses/sop-metrics-report.dto';
+import { SopMetricsReportDto } from '../src/modules/statistics/dto/responses/sop-metrics-report-response.dto';
 import {
   assertMatchesContract,
   contractForDto,

@@ -14,7 +14,7 @@ import {
   ApiOkWrappedResponse,
   FORBIDDEN_NOT_A_MEMBER,
 } from '../../../common/swagger';
-import { ModelConfigUsageListDto } from './dto/responses/model-config-usage.dto';
+import { ModelConfigUsageListDto } from './dto/responses/model-config-usage-response.dto';
 import { ModelConfigUsagesService } from './model-config-usages.service';
 
 // 경로는 `model-configs` 아래지만 핸들러는 절차집 모듈에 둔다. 승인 버전을 읽어야 하는데 절차집 모듈이 이미
