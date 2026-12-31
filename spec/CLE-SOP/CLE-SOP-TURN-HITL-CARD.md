@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-HITL-CARD"
 title: "SOP 턴 처리 — 확인 카드"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN-HITL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN", "CLE-SOP-TURN-HITL"]
 area: "CLE-SOP"
-content_hash: "18cee775661fa7fea716304d7849bda24adfe4c862811c269bb4b0a1f635192e"
+content_hash: "07e36aecb5c3d3fe8c56a6ad647d839bdb404758191c3479fdbaf52b6bea414a"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-46Z95R"
 source_paths: []
-mirror_sha256: "60edc459545487b11bc9368023e4fa36da85333706b1e7a8cbbff76ba656e3b1"
-etag: "sha256-0d157cfecd6165ea1804b8a8efc7c0d579dc5402f30ea8c9f13ed6128d9bbd62"
+mirror_sha256: "245d1ee98d3aa44b3d088ebf1627675981e1cb1575aebd54a13b65b51329ce74"
+etag: "sha256-a715aa4051dab028463e036458dacea957b660658c8cc1166313e54f77a37b9f"
 ---
 ## 개요
 
@@ -79,12 +79,12 @@ etag: "sha256-0d157cfecd6165ea1804b8a8efc7c0d579dc5402f30ea8c9f13ed6128d9bbd62"
 - 카드 응답의 `formData` 는 `{ decision, caseId, actionId, version, changes? }` 다. `decision` 은 위 표의 `confirm` · `cancel` · `modify` 가운데 하나이고 `changes` 는 수정일 때 고친 값이다. 노드가 이 값을 턴 입력으로 넘기는 모양은 [턴 함수](CLE-SOP-TURN-RESIL.md#턴-함수)에 있다.
 - `actionId` 는 카드에 실은 `actionId` 이고 보류 action 의 `id` 다. 실행 키의 `pendingActionId` 와 같은 값이다. 이름만 다르고 카드와 카드 응답에서는 늘 `actionId` 로 나간다.
 - `changes` 의 키는 카드 값의 `name` 이다. `name` 은 action 입력 이름이라서 runner 는 절차의 `action.params` 에서 그 입력에 넣는 필요 값을 찾아 고친다.
-- 고친 값은 모두 필요 값 규격으로 확인한다. [스키마 계층](CLE-SOP-TURN-VALID.md#3계층-검증)과 같은 검사다([근거](#카드에서-고친-값도-필요-값-규격으로-확인한다)).
-  - 규격에 맞으면 그 종류의 값으로 바꿔 넣는다. 수에 `1,000` 이라는 글이 오면 1000 을, 불리언에 `false` 라는 글이 오면 거짓을 넣는다. 수로 읽는 글은 [수 표기](CLE-SOP-TURN-VALID.md#수-표기)가 정한다. 선택형(`enum`)은 값 이름과 값을 모두 받고 이름은 값으로 바꾼다.
+- 고친 값은 모두 필요 값 규격으로 확인한다. [스키마 계층](CLE-SOP-TURN-VALID-CHECK.md#3계층-검증)과 같은 검사다([근거](#카드에서-고친-값도-필요-값-규격으로-확인한다)).
+  - 규격에 맞으면 그 종류의 값으로 바꿔 넣는다. 수에 `1,000` 이라는 글이 오면 1000 을, 불리언에 `false` 라는 글이 오면 거짓을 넣는다. 수로 읽는 글은 [수 표기](CLE-SOP-TURN-VALID-CHECK.md#수-표기)가 정한다. 선택형(`enum`)은 값 이름과 값을 모두 받고 이름은 값으로 바꾼다.
   - 빈 값(null · 빈 글 · 공백뿐인 글)이나 규격에 맞지 않는 값이면 그 값을 넣지 않고 카드에 있던 값도 버린다. 버린 값은 4단계에서 절차집의 획득 순서대로 다시 얻는다. 얻지 못한 필수 값은 다시 묻고, 물을 수 없으면 처리를 넘긴다([함께 묻기](CLE-SOP-TURN-VALID.md#함께-묻기)).
   - 필수가 아닌 값(`required: false`)은 버린 뒤 얻지 못해도 묻지 않는다. 그 입력 없이 새 카드를 만든다.
   - 확인한 값마다 추적에 `validation` 이벤트(`layer` 는 `schema`)를 하나 남긴다. `target` 은 필요 값의 이름이다. 맞지 않으면 `reason` 에 빈 값은 `empty`, 종류가 다르면 `type`, 선택지에 없으면 `enum` 을 적는다. 고객이 보낸 값은 싣지 않는다. 카드에 없는 이름과 고칠 수 없는 값은 확인하지 않으므로 이벤트도 없다.
-  - 웹채팅과 편집기의 카드는 [수 표기](CLE-SOP-TURN-VALID.md#수-표기)에 맞는 글만 수로 바꿔 보낸다. 웹채팅은 맞지 않는 글을 그대로 보내 서버가 다시 얻게 하고 편집기는 보내기 버튼을 끈다. 외부 연동이 수로 바꿔 보낸 값은 원래 글을 알 수 없어 유한한 수이면 그대로 넣는다.
+  - 웹채팅과 편집기의 카드는 [수 표기](CLE-SOP-TURN-VALID-CHECK.md#수-표기)에 맞는 글만 수로 바꿔 보낸다. 웹채팅은 맞지 않는 글을 그대로 보내 서버가 다시 얻게 하고 편집기는 보내기 버튼을 끈다. 외부 연동이 수로 바꿔 보낸 값은 원래 글을 알 수 없어 유한한 수이면 그대로 넣는다.
   - 선택형이 아닌 값은 종류만 본다. 날짜 종류가 없어 날짜 값은 글로 받는다. 날짜로 읽을 수 없는 글도 값으로 넣는다.
 - 응답은 이 구조화된 응답으로만 받는다. 「네, 진행해 주세요」 같은 텍스트는 확정이 아니다. 텍스트가 오면 보통 턴으로 처리하고 카드는 그대로 둔다. 그 턴의 응답에서 카드를 다시 보여 준다.
 - 응답의 `caseId` · `actionId` · `version` 가운데 하나라도 지금 보류 중인 요청 건 ID · 보류 action 의 `id` · 보류 action 의 `version` 과 다르면 그 응답으로 실행하지 않는다. 지금 카드를 다시 보여 준다. 버전 이행으로 카드를 다시 만든 뒤 옛 카드의 응답이 온 경우가 여기다.
@@ -127,7 +127,7 @@ etag: "sha256-0d157cfecd6165ea1804b8a8efc7c0d579dc5402f30ea8c9f13ed6128d9bbd62"
 - 도구 계약이 내부용으로 표시한 값은 고객 화면과 LLM 입력에 내지 않는다는 규칙이 이미 있다([권한 경계와 LLM 에 넘기는 데이터 「LLM 에 넘기는 데이터」](CLE-SOP-TURN-VALID-ACCESS.md#llm-에-넘기는-데이터)). SOP 턴 처리의 요구사항([「값 출처와 검증」](CLE-SOP-TURN.md#값-출처와-검증))도 LLM 에 넘기는 데이터에서 내부용 출력 필드를 뺀다. 이 규칙을 확인 카드와 카드 요약에도 그대로 적용한다.
 - 카드 요약과 의도 부합 검증도 LLM 호출이다. 그래서 그 재료에서도 내부용 값을 뺀다.
 - 「고객이 본 값과 실행한 값이 같아야 한다」는 원칙([보류 action](#보류-action))은 고객이 고른 행 단위로 읽는다. 고객이 목록에서 본 것은 행의 보이는 필드다. 내부용 값은 그 행에 딸린 값이라 보이는 필드와 한 묶음으로 실행에 들어간다. 이 결정은 그 원칙을 이렇게 좁혀 읽는다.
-- 내부용 값은 조회 응답이나 앞 절차의 action 출력에서 읽은 값이다(`api` · `previous-output` 출처). 그래서 의미 검증 대상이 아니다([값 출처와 검증 「의미 검증」](CLE-SOP-TURN-VALID.md#의미-검증)). 카드에서 빼도 검증이 빠지는 값은 없다.
+- 내부용 값은 조회 응답이나 앞 절차의 action 출력에서 읽은 값이다(`api` · `previous-output` 출처). 그래서 의미 검증 대상이 아니다([3계층 검증과 되묻기 한도 「의미 검증」](CLE-SOP-TURN-VALID-CHECK.md#의미-검증)). 카드에서 빼도 검증이 빠지는 값은 없다.
   - 2026-12-24: 내부용 필드를 읽는 필요 값의 기본값도 내부용 값이다(NERV Task `CLE-T-P0SDY6`). 출처가 `default` 라서 이 값도 의미 검증 대상이 아니다. 고른 행이 없고 고객이 고르거나 말한 값도 아니다. 절차집이 정한 시스템 식별자라 위 원칙의 대상으로 보지 않는다. 근거는 [정의 검사 「Rationale」](CLE-SOP-BOOK-CHECK-DEFINITION.md#내부용-필드를-읽는-값의-기본값은-막지-않고-표시를-붙인다)에 있다.
 - 넘김 결과의 `values` · `pendingAction` 은 바꾸지 않았다. 담당자에게 가는 출력이고 이전에도 내부용 값을 실었다.
 - 기각: 카드에는 보이고 요약 재료에서만 빼는 안. 고객 화면에 내부 식별자가 나간다.

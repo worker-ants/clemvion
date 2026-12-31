@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI-API"
 title: "절차집 — API 요청 · 응답 · 에러"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-UI"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-UI"]
 area: "CLE-SOP"
-content_hash: "6bc31f1febec1aa7446420cf6c5375c615a175e9021259407d047f988813c6c7"
+content_hash: "d6d926863bf9eb921ff2088c6857ec11b36922a97b9b5402b04ef47c12df13a4"
 read_as: "approved_fallback"
-task: "CLE-T-KTPH58"
+task: "CLE-T-46Z95R"
 source_paths: []
-mirror_sha256: "fe4c3eacdb00747d963e1d034fa5b118ed43025dcb3a6b42f64b8433fe3a6f2e"
-etag: "sha256-5add20849f2de1880ca36c94745316d740408391d0e879e55997de053c33ec55"
+mirror_sha256: "3aad2dfc5faa70007f5b144a62aa51764f33900f9a9feb5b3a79ad6491e4727e"
+etag: "sha256-8e9dc37a9f70e1607bd799e26c64ca2501f0cfac274b0855c008fb8fe5d84a91"
 ---
 ## 개요
 
@@ -151,7 +151,7 @@ etag: "sha256-5add20849f2de1880ca36c94745316d740408391d0e879e55997de053c33ec55"
 | `errors` 전체 | JSON 으로 900,000바이트 | 넘기 전 항목까지만 싣는다 |
 
 - `details.totalErrors` 는 찾은 에러의 수이고 `details.totalErrorsExact` 는 그 수가 전부인지다. 둘은 늘 싣는다. `errors` 의 길이가 `totalErrors` 보다 작으면 뒤쪽 에러를 뺀 것이다.
-- YAML 문법 · 노드 검사와 구조 검사 앞에 값의 모양(순환 참조 · 중첩 깊이 · 금지 키)을 보는 검사는 200건을 넘으면 그 자리에서 멈춘다. 끝까지 세지 않았으므로 `totalErrorsExact` 는 `false` 이고 `totalErrors` 는 「그 수 이상」이라는 뜻이다. YAML 검사가 멈추면 뒤 파일도 읽지 않는다.
+- YAML 문법 · 노드 검사와 구조 검사 앞에 값의 모양(순환 참조 · 중첩 깊이 · 금지 키)을 보는 검사는 200건을 넘으면 그 자리에서 멈춘다. 끝까지 세지 않았으므로 `totalErrorsExact` 는 `false` 이고 `totalErrors` 는 「그 수 이상」이라는 뜻이다. YAML 검사가 멈추면 뒤 파일도 읽지 않는다. 값의 모양을 보는 검사는 정의의 값이 1,000,000개를 넘어도 멈춘다(코드 `too-many-values`). 이때도 `totalErrorsExact` 는 `false` 다.
 - `path` 는 틀린 자리를 가리키는 값이라 자른 것을 온전한 경로처럼 쓰지 않게 표시를 붙인다. 받는 쪽은 `pathTruncated` 가 있는 경로로 정의 안의 자리를 찾지 않는다. 자리를 찾는 데는 `file` · `line` · `column` 을 쓴다.
 - 한도 안의 에러는 위치 · 순서 · 문장이 한도가 없을 때와 같다.
 
@@ -271,5 +271,17 @@ NERV Task `CLE-T-17CZN9` 다. 2026-12-19 에 Apple M3 Pro(부하 평균 4)에서
 - **워커가 죽거나 서버가 꺼질 때는 500 이다.** 예상하지 못한 서버 오류라서 기본 코드 `INTERNAL_ERROR` 를 쓴다. 503 `SERVER_SHUTTING_DOWN` 은 종료 신호를 받은 뒤 수동 실행을 새로 받지 않을 때의 코드라서 이미 받은 가져오기에는 쓰지 않는다.
 - 기각: 대기 한도를 두지 않는 안. 무거운 파일이 몇 건만 쌓여도 뒤 요청이 몇 분씩 기다린다.
 - 기각: 워크스페이스마다 대기열을 나누는 안. 편집자 한 명이 무거운 파일을 잇달아 보내면 그동안 다른 사람의 가져오기가 503 을 받을 수 있다. 편집자 이상만 부를 수 있고 한 건이 10초를 넘지 않아서 지금은 받아들인다.
+
+### YAML 을 읽기 전에는 본문 크기만 본다
+
+결정일: 2027-01-01
+
+에러 수 한도를 둔 뒤에도 YAML 라이브러리(`yaml` 2.9.1)가 파일을 읽는 시간과 메모리는 줄지 않았다. 읽기 전에 줄일 방법이 있는지 확인했다(NERV Task `CLE-T-46Z95R`).
+
+- 라이브러리는 글 전체를 받아 문서를 끝까지 만든 뒤 결과를 준다. 크기나 값의 수로 도중에 멈추는 옵션이 없다. 별칭 수의 한도는 문서를 다 읽은 뒤 값으로 바꿀 때 쓰인다.
+- 에러가 없는 1MB 안팎의 파일은 읽고 바꾸는 데 38ms ~ 1.1초가 걸리고 읽은 문서가 차지하는 메모리는 30 ~ 72MB 다(2027-01-01, Apple M3 Pro, 부하 평균 3, 5번씩 잰 중앙값). 처리 시간 한도 안에서 끝난다.
+- 그래서 읽기 전에는 [본문 한도 1MB](#본문-한도는-1mb-다)만 보고 오래 걸리는 파일은 처리 시간 한도로 끊는다.
+- 기각: 낱말(token) 수를 먼저 세어 막는 안. 세는 데만 읽는 시간의 3분의 1 가까이가 더 든다. 형식에 맞는 큰 정의도 낱말이 많아서 수로 가를 수 없다. 저장한 초안을 내보낸 파일을 다시 가져오지 못할 수 있다.
+- 기각: 본문 한도를 줄이는 안. 큰 정상 정의가 들어가지 않는다.
 
 응답 코드를 고른 근거는 [시간 초과의 새 코드](../CLE-API/CLE-API-ERRCODES-SOP.md#가져오기-시간-초과에-새-코드를-만들었다)와 [대기 한도의 `SERVICE_UNAVAILABLE`](../CLE-API/CLE-API-ERRCODES-SYSVAL.md#가져오기-대기-한도-초과에도-service_unavailable-을-쓴다)에 있다.

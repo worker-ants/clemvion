@@ -2,19 +2,19 @@
 id: "CLE-AI-MODELS"
 title: "모델 설정"
 type: "feature"
-version: 12
+version: 13
 status: "approved"
 requirements: ["REQ-MODELS-001", "REQ-MODELS-002", "REQ-MODELS-003", "REQ-MODELS-004", "REQ-MODELS-005", "REQ-MODELS-006", "REQ-MODELS-007", "REQ-MODELS-008", "REQ-MODELS-009", "REQ-MODELS-010", "REQ-MODELS-011", "REQ-MODELS-012", "REQ-MODELS-013", "REQ-MODELS-014", "REQ-MODELS-015", "REQ-MODELS-016", "REQ-MODELS-017", "REQ-MODELS-018", "REQ-MODELS-019", "REQ-MODELS-020", "REQ-MODELS-021", "REQ-MODELS-022", "REQ-MODELS-023", "REQ-MODELS-024", "REQ-MODELS-025", "REQ-MODELS-026", "REQ-MODELS-027", "REQ-MODELS-028", "REQ-MODELS-029", "REQ-MODELS-030", "REQ-MODELS-031", "REQ-MODELS-032", "REQ-MODELS-033", "REQ-MODELS-034", "REQ-MODELS-035", "REQ-MODELS-036", "REQ-MODELS-037", "REQ-MODELS-038", "REQ-MODELS-039"]
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "0e4dd2f0968139b5e33de511ab8345500b7ed1d359e9b6fc68b01dc4a35e6c92"
+content_hash: "6b8e43be02916ad2645718a8f5ef8c07dc20e76b8d83aa03d39cfd24a4d089a8"
 read_as: "approved_fallback"
-task: "CLE-T-ZKPAC4"
+task: "CLE-T-46Z95R"
 source_paths: ["spec/2-navigation/6-config.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md"]
-mirror_sha256: "f39fe657292cff2a9e8e2ad1cfad002b1442ad12f25da79d770552b4e1a91d02"
-etag: "sha256-2818bd59557320935d2296a54e4e011c92e03168bf998856b633a37a2e0dabd7"
+mirror_sha256: "4b3a59537d4e01eabf0e5070c6051527ede1a0e6f4c49a0ef0692e580fbb1a58"
+etag: "sha256-133a24537f036d84435687affb27fb499991c9b3aef0ef89cfe4307265c66649"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/6-config.md` (Part B, §3 API 의 모델 설정 표), `spec/2-navigation/_product-overview.md` (§3.7), `spec/4-nodes/3-ai/_product-overview.md` (§3.1, §4 API 키 암호화, §5 비기능 요구) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -102,8 +102,8 @@ etag: "sha256-2818bd59557320935d2296a54e4e011c92e03168bf998856b633a37a2e0dabd7"
 
 ### 기본 모델 선택
 
-- **추가할 때**: 프로바이더·API 키(Local 은 선택)·Base URL(Azure·Local 필수)을 입력하고 "모델 불러오기" 를 누르면 프로바이더 API(`listModels`)로 실시간 조회해 선택 목록에 넣는다. 이때 API 키는 저장하지 않고 요청 범위에서만 쓴다. 모델을 한 번도 불러오지 않았으면 선택 목록이 비활성이고, 옵션을 골라야 저장 버튼이 활성화된다.
-- **수정할 때**: API 키를 비워 두면 DB 에 저장된 암호화 키로 `GET /api/model-configs/:id/models` 를 부른다. API 키를 다시 입력하면 미리보기 엔드포인트를 쓴다. 저장된 모델 ID 가 새 목록에 없으면 "현재 저장값: <id>" 옵션을 함께 보여 준다. 사용자는 모델을 바꾸지 않고 다른 필드만 고칠 수 있다.
+- **추가할 때**: 프로바이더·API 키(Local 은 선택)·Base URL(Azure·Local 필수)을 입력하고 "모델 불러오기" 를 누르면 프로바이더 API(`listModels`)로 실시간 조회해 선택 목록에 넣는다. 이때 API 키는 저장하지 않고 요청 범위에서만 쓴다.
+- **수정할 때**: API 키를 비워 두면 DB 에 저장된 암호화 키로 `GET /api/model-configs/:id/models` 를 부른다. API 키를 다시 입력하면 미리보기 엔드포인트를 쓴다. 저장된 모델 ID 가 새 목록에 없으면 "현재 저장값: <id>" 옵션을 함께 보여 준다.
 - **목록 필터**: 응답 가운데 `type === 'chat'` 모델만 보여 주고 임베딩 모델은 뺀다.
 - **프로바이더별 구현**: OpenAI·Anthropic·Google·Azure·Local 모두 프로바이더 공식 모델 조회 API 를 실시간으로 부른다.
 - **조회 실패**: 선택 목록은 비활성으로 두고 에러 메시지(프로바이더 에러를 sanitize 한 결과)만 표시한다. 자유 입력 대체 경로는 없다. 결과가 비어도 다른 값으로 대신 채우지 않는다. 잘못된 모델 ID 가 저장돼 런타임 호출 실패로 이어지는 일을 막기 위해서다. 사용자는 자격 증명과 Base URL 을 다시 확인하고 "모델 불러오기" 를 다시 누른다.
@@ -132,7 +132,7 @@ AI 에이전트 · 정보 추출기 · 텍스트 분류기 노드와 워크플�
 
 Embedding 연결 테스트가 차원을 감지하면 그 값을 `PATCH /api/model-configs/:id { dimension }` 로 바로 저장한다. 기존 `ModelConfig.dimension` 과 다를 때만 저장한다. 자동 저장이 권한 등으로 실패해도 연결 성공 표시는 유지한다(best-effort).
 
-저장 대상은 모델 설정의 모델 출력 차원(`dimension`)이다. 지식 저장소의 저장 청크 차원(`embedding_dimension`)에는 쓰지 않는다. 저장 청크 차원은 실제 적재 경로가 채운다. 지식 저장소 폼의 "임베딩 테스트" 는 읽기 전용이다. 두 probe 는 대상 필드가 달라 서로 보완한다. 저장 청크 차원의 정의는 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md), 채우는 경로는 [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md), 폼은 [지식 저장소 관리](../CLE-KB/CLE-KB-MANAGE.md) 에서 정한다. 두 값이 어긋날 때 무엇을 기준으로 할지는 [지식 저장소 데이터와 흐름의 미결 사항](../CLE-KB/CLE-KB-DATA.md#미결-사항) 참조. 서버는 `ModelConfigService.findEntity`(종류 무관)로 설정을 찾는다.
+저장 대상은 모델 설정의 모델 출력 차원(`dimension`)이다. 지식 저장소의 저장 청크 차원(`embedding_dimension`)에는 쓰지 않는다. 지식 저장소 폼의 "임베딩 테스트" 는 읽기 전용이다. 저장 청크 차원의 정의는 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md), 채우는 경로는 [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md), 폼은 [지식 저장소 관리](../CLE-KB/CLE-KB-MANAGE.md) 에서 정한다. 두 값이 어긋날 때 무엇을 기준으로 할지는 [지식 저장소 데이터와 흐름의 미결 사항](../CLE-KB/CLE-KB-DATA.md#미결-사항) 참조. 서버는 `ModelConfigService.findEntity`(종류 무관)로 설정을 찾는다.
 
 ## Embedding 탭
 
@@ -150,7 +150,7 @@ Embedding 연결 테스트가 차원을 감지하면 그 값을 `PATCH /api/mode
 
 - **차원 변경 가드**: 이미 벡터를 적재한 지식 저장소가 참조하는 Embedding 모델의 차원은 나중에 바꿀 수 없다(pgvector 컬럼 차원과 묶여 있다). 이 가드의 강제 지점은 정의가 갈린다. [미결 사항](#미결-사항) 참조.
 - **지식 저장소의 임베딩 설정 변경**: 지식 저장소가 임베딩 설정을 바꾸면 저장 청크 차원(`embedding_dimension`)이 NULL 로 초기화되고, 상세 화면의 검색 불가 배너와 "지금 재임베딩" 버튼으로 재임베딩을 안내한다. 자세한 규칙은 [지식 저장소 관리](../CLE-KB/CLE-KB-MANAGE.md) 에서 정한다.
-- **모델 선택**: Chat 탭과 같은 선택 전용 정책이다. 자유 입력 대체 경로가 없다([Rationale](#기본-모델을-목록에서만-고르게-한-이유)).
+- **모델 선택**: Chat 탭처럼 목록에서만 고른다([Rationale](#기본-모델을-목록에서만-고르게-한-이유)).
 
 ### SOP 절차집이 쓰는 설정
 
@@ -163,6 +163,7 @@ SOP 절차집을 승인하면 그때의 기본 임베딩 설정으로 벡터를 
 | 차원 값 · 이름 · API 키 변경, 다른 설정을 기본으로 지정 | 영향이 없다. 저장된 차원 값은 모델 호출에 보내지 않는다 | 필요 없다 |
 
 - 저장된 벡터를 쓰지 못하면 후보 절차를 추리지 못하고 안내 문서도 찾지 못한다([임베딩을 쓸 수 없을 때](../CLE-SOP/CLE-SOP-TURN-LLM.md#임베딩을-쓸-수-없을-때)). 벡터 길이는 설정의 차원 값이 아니라 모델이 실제로 돌려준 벡터로 잰다.
+- [SOP 보강함](../CLE-SOP/CLE-SOP-INBOX.md)도 글마다 설정 ID(`sop_inbox_item.embedding_config_id`)와 모델을 저장한다. 설정을 지우거나 기본 모델을 바꾸면 글이 같은 항목끼리만 묶는다([임베딩](../CLE-SOP/CLE-SOP-INBOX.md#임베딩)).
 - 프로바이더나 Base URL 을 바꾼 설정이 지금도 기본이면 같은 초안을 다시 승인해도 벡터를 다시 계산하지 않는다. 설정 ID 와 모델 ID 가 같으면 기존 승인 버전을 돌려주기 때문이다([승인](../CLE-SOP/CLE-SOP-BOOK.md#승인)).
 - **확인 창**: 최신 승인 버전이 이 설정을 가리키는 절차집이 있으면 삭제하기 전과 프로바이더 · Base URL · 기본 모델을 바꿔 저장하기 전에 확인 창을 띄운다. 절차집 이름과 위 표의 복구 방법을 보이고 확인하면 진행한다. 절차집 목록을 받지 못하면 그 사실을 알리고 확인하면 진행한다.
 - 서버는 쓰는 절차집이 있다는 이유로 `PATCH` · `DELETE` 를 거절하지 않는다([Rationale](#sop-절차집이-쓰는-설정의-삭제와-변경은-알리고-허용한다)).
@@ -182,7 +183,7 @@ SOP 절차집을 승인하면 그때의 기본 임베딩 설정으로 벡터를 
 | 기본 모델 | 기본 리랭커 모델 ID 를 자유 입력한다(예: `dragonkue/bge-reranker-v2-m3-ko`, `bge-reranker-v2-m3`, `rerank-3.5`). 리랭커 프로바이더에는 표준 모델 목록 API 가 없어 Chat·Embedding 탭과 달리 자유 입력이다 |
 | 기본 리랭커 설정 | ⭐ 로 표시한다. 지식 저장소가 `rerank_config_id` 를 지정하지 않으면 이것을 쓴다 |
 
-- **프로바이더별 필수 필드**: 위 표를 따른다. Base URL 을 폼과 API 에서 다르게 다루는 이유는 [Rationale](#cohere-base-url-을-폼에서-감추고-api-에서는-받는-이유)에 있다.
+- Base URL 을 폼과 API 에서 다르게 다루는 이유는 [Rationale](#cohere-base-url-을-폼에서-감추고-api-에서는-받는-이유)에 있다.
 
 ### 기본 리랭커
 
@@ -217,11 +218,11 @@ Chat·Embedding·Rerank 를 한 엔드포인트에서 `kind` 로 구분해 관�
 
 - 미리보기·연결 테스트·`:id/models` 세 probe 는 공통 컨트롤러 상수 `PROVIDER_PROBE_THROTTLE` 로 rate limit 을 건다. 수치와 정책은 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 에서 정한다.
 - 미리보기의 동작(임시 클라이언트, 캐시 없음, 30초 타임아웃, 결과 수 상한 500 의 절단 규칙, API 키 로깅 금지)과 에러 코드(`LLM_CREDENTIALS_REQUIRED`, `LLM_MODEL_LIST_FAILED`, `MODEL_CONFIG_INVALID`)는 [LLM 클라이언트](CLE-AI-LLM.md) 에서 정한다.
-- 모든 Chat·Embedding·Rerank 설정은 `/api/model-configs` 한 표면으로만 다룬다. 옛 `/api/llm-configs` 경로는 없다.
+- 옛 `/api/llm-configs` 경로는 없다.
 
 ## 미결 사항
 
-- **Embedding 차원 변경 가드의 강제 지점**: Embedding 탭 규칙은 벡터를 적재한 지식 저장소가 참조하는 모델의 차원을 나중에 바꿀 수 없다고 적는다. 같은 문서의 연결 테스트 규칙은 감지한 차원이 저장값과 다르면 `PATCH` 로 자동 저장한다. 현재 구현은 모델 설정 수정(`ModelConfigService.update`)에 차원 변경을 막는 검사가 없고 Embedding 종류이면 `dimension` 을 그대로 바꾼다. 실제 보호가 지식 저장소 쪽 저장 청크 차원(`embedding_dimension`) 초기화와 검색 불가 처리([문서 임베딩](../CLE-KB/CLE-KB-EMBED.md))로 대신되는지, 모델 설정 층에 가드를 둘지 결정 필요. 저장 청크 차원의 정의([지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md#미결-사항))와 함께 정해야 한다([문서 임베딩](../CLE-KB/CLE-KB-EMBED.md#미결-사항)).
+- **Embedding 차원 변경 가드의 강제 지점**: Embedding 탭 규칙은 벡터를 적재한 지식 저장소가 참조하는 모델의 차원을 나중에 바꿀 수 없다고 적는다. 연결 테스트 규칙은 감지한 차원이 저장값과 다르면 `PATCH` 로 자동 저장한다. 현재 구현은 모델 설정 수정(`ModelConfigService.update`)에 차원 변경을 막는 검사가 없고 Embedding 종류이면 `dimension` 을 그대로 바꾼다. 실제 보호가 지식 저장소 쪽 저장 청크 차원(`embedding_dimension`) 초기화와 검색 불가 처리([문서 임베딩](../CLE-KB/CLE-KB-EMBED.md))로 대신되는지, 모델 설정 층에 가드를 둘지 결정 필요. 저장 청크 차원의 정의([지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md#미결-사항))와 함께 정해야 한다([문서 임베딩](../CLE-KB/CLE-KB-EMBED.md#미결-사항)).
 
 ## 구현 위치
 
@@ -237,7 +238,7 @@ Chat·Embedding·Rerank 를 한 엔드포인트에서 `kind` 로 구분해 관�
 
 ### 기본 모델을 목록에서만 고르게 한 이유
 
-잘못된 모델 ID(오타, 프로바이더가 deprecate 해서 사라진 ID)가 저장되면 실제 호출 시점에 런타임 LLM 호출 에러로 실패한다. 클라이언트 계층의 에러 코드 매핑과 모델 없음 세분화(미구현)는 [LLM 클라이언트](CLE-AI-LLM.md) 에서 정한다. 저장 시점에 자격 증명과 Base URL 로 실제 호출할 수 있는 모델만 고르게 하면 이 회귀를 구조적으로 막는다.
+잘못된 모델 ID(오타, 프로바이더가 deprecate 해서 사라진 ID)가 저장되면 실제 호출 시점에 런타임 LLM 호출 에러로 실패한다. 클라이언트 계층의 에러 코드 매핑과 모델 없음 세분화(미구현)는 [LLM 클라이언트](CLE-AI-LLM.md) 에서 정한다. 저장 시점에 자격 증명과 Base URL 로 실제 호출할 수 있는 모델만 고르게 하면 이 회귀를 막는다.
 
 - **동작**: 조회에 실패하거나 결과가 비어도 자유 입력이나 다른 값으로 대신하지 않는다.
 - **수정 흐름 호환**: 저장된 모델 ID 가 새 목록에 없으면 "현재 저장값: <id>" 옵션을 보여 준다. 사용자가 모델을 다시 고르지 않아도 temperature 같은 다른 필드만 고칠 수 있다. 다른 옵션을 명시적으로 골라야 모델이 바뀐다.
@@ -256,7 +257,7 @@ Chat·Embedding·Rerank 를 한 엔드포인트에서 `kind` 로 구분해 관�
 
 - Base URL 은 같은 모델 서버를 옮길 때도 바뀐다. 시스템은 주소 뒤의 모델이 같은지 알 수 없다.
 - 프로바이더 · Base URL 을 바꾼 영향은 에러로 드러나지 않을 수 있다. 그래서 저장하기 전에 알린다.
-- 설정을 지워도 대화가 실패로 끝나지 않는다. 후보가 한도를 넘는 절차집은 고객에게 되묻고 다시 승인하면 풀린다.
+- 설정을 지워도 대화가 실패로 끝나지 않는다. 후보가 한도를 넘는 절차집에서 개념 후보를 추리지 못하면 요청 건을 열지 않고 응답하고 진입 절차 후보를 추리지 못하면 지금 절차가 없을 때만 되묻는다([임베딩을 쓸 수 없을 때](../CLE-SOP/CLE-SOP-TURN-LLM.md#임베딩을-쓸-수-없을-때)). 다시 승인하면 풀린다.
 - 기각: 쓰는 절차집이 있으면 막는 안. 서버 주소만 옮겨도 새 설정을 만들고 절차집마다 다시 승인해야 한다.
 - 기각: 알리지 않고 허용하는 안. 운영자는 대화 결과가 나빠진 뒤에야 안다.
 

@@ -2,19 +2,19 @@
 id: "CLE-OBS-NOTIFY-RULES"
 title: "알림 — 알림 규칙"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-NOTIFY"]
 area: "CLE-OBS"
-content_hash: "6f27aa5c58b62607e2737f7506b8975f48c68e857dede349f637012635763701"
+content_hash: "bfd058959d926acb7816d4aa8ae7a7b7002972e093478562eb5cb6a1ef7cd50f"
 read_as: "approved_fallback"
-task: "CLE-T-H5GAS8"
+task: "CLE-T-C2K9RD"
 source_paths: []
-mirror_sha256: "ba7fab7980cd010a0e28aa48d559210c2ea56def5b072e26c26172497ae31704"
-etag: "sha256-87f028e9c984fef8bb0f93aeebbb2e6d533c6929e0cfba9aec07ca4e2212f1e5"
+mirror_sha256: "71176cec0eda4c39eb5e07f64757f98fb0670996c2bff640305b23434ecd9492"
+etag: "sha256-a3c832dc78c2d6bc10f6704ed66c5fa35f0db16030732fcb440c3003518f0062"
 ---
 ## 개요
 
@@ -39,11 +39,12 @@ etag: "sha256-87f028e9c984fef8bb0f93aeebbb2e6d533c6929e0cfba9aec07ca4e2212f1e5"
 | 메서드 | 경로 | 권한 | 설명 |
 | --- | --- | --- | --- |
 | GET | `/api/alerts` | 멤버 | 현재 워크스페이스의 알림 규칙 목록 |
-| POST | `/api/alerts` | 관리자 이상 | 규칙 생성. 본문: `type`(`failure_rate` 실패율 %, `duration` 평균 전체 경과 ms(완료 실행의 `duration_ms` 평균. 입력 대기 시간이 들어간다), `llm_cost` 누적 LLM 비용 USD, `sop_violation` SOP 1단계 위반 건수, `sop_tool_failure_rate` SOP 도구 호출 실패율 %), `threshold`(number, 0 이상, 단위는 유형별), `window?`(ISO 8601 기간, 예 `PT1H`. 없으면 모듈 기본값. 길이가 0 이면 400), `channel?`(`in_app` 또는 `email`, 기본 `in_app`), `workflowId?`(UUID. 없으면 워크스페이스 전체 감시), `procedureBookId?`(UUID. SOP 유형만. 없으면 워크스페이스의 모든 절차집), `enabled?`(기본 `true`). `workflowId` 가 같은 워크스페이스의 워크플로우가 아니면 400 `VALIDATION_ERROR`(`details[].field='workflowId'`, `details[].code='INVALID_FIELD'`)다([참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속)) |
+| POST | `/api/alerts` | 관리자 이상 | 규칙 생성. 본문: `type`(`failure_rate` 실패율 %, `duration` 평균 전체 경과 ms(완료 실행의 `duration_ms` 평균. 입력 대기 시간이 들어간다), `llm_cost` 누적 LLM 비용 USD, `sop_violation` SOP 1단계 위반 건수, `sop_tool_failure_rate` SOP 도구 호출 실패율 %), `threshold`(number, 0 이상, 단위는 유형별), `window?`(ISO 8601 기간, 예 `PT1H`. 없으면 모듈 기본값. 길이가 0 이면 400), `channel?`(`in_app` 또는 `email`, 기본 `in_app`), `workflowId?`(UUID. SOP 유형에는 쓰지 않는다. 없으면 워크스페이스 전체 감시), `procedureBookId?`(UUID. SOP 유형만. 없으면 워크스페이스의 모든 절차집), `enabled?`(기본 `true`). `workflowId` 가 같은 워크스페이스의 워크플로우가 아니면 400 `VALIDATION_ERROR`(`details[].field='workflowId'`, `details[].code='INVALID_FIELD'`)다([참조의 소속](../CLE-PLAT/CLE-PLAT-DATA-REFSCOPE.md#참조의-소속)) |
 | PATCH | `/api/alerts/:id` | 관리자 이상 | 부분 수정(`threshold`·`window`·`channel`·`enabled`). 요청에 있는 필드의 컬럼만 쓴다. 그래서 그 사이 평가가 쓴 `last_triggered_at` 이 되돌아가지 않는다. 현재 워크스페이스에 없으면 404 `ALERT_RULE_NOT_FOUND` |
 | DELETE | `/api/alerts/:id` | 관리자 이상 | 영구 삭제(204 No Content). 현재 워크스페이스에 없으면 404 `ALERT_RULE_NOT_FOUND` |
 
 - **대상과 유형**: `workflowId` 는 `failure_rate`·`duration`·`llm_cost` 에만, `procedureBookId` 는 SOP 유형 둘에만 쓴다. 어긋나면 400 `VALIDATION_ERROR` 이고 `details[]` 에 그 필드와 `INVALID_FIELD` 를 싣는다. `procedureBookId` 가 같은 워크스페이스의 절차집이 아니어도 같은 응답이다([참조의 소속](../CLE-PLAT/CLE-PLAT-DATA-REFSCOPE.md#참조의-소속)).
+- **대상과 함께 지워지는 규칙**: 규칙을 지우는 API 는 관리자 이상만 쓴다([알림](CLE-OBS-NOTIFY.md)의 REQ-NOTIFY-041). 절차집이나 워크플로우는 편집자부터 지울 수 있고 그것만 감시하던 규칙은 FK CASCADE 로 함께 지워진다(절차집은 REQ-NOTIFY-061). 이때는 규칙을 지울 권한을 따로 보지 않는다.
 - **평가 기간 0**: 길이가 0 인 값(`PT0S`, `P0D`)은 생성과 수정에서 400 `VALIDATION_ERROR`(`details[].field='window'`, `code='INVALID_FIELD'`)다. 모든 유형에 적용한다. 이미 저장된 값은 고치지 않고 평가할 때 1시간으로 읽는다.
 - **SOP 유형의 평가 기간**: 최대 7일이다. 생성과 수정에서 더 긴 값을 주면 400 `VALIDATION_ERROR`(`details[].field='window'`, `code='INVALID_FIELD'`)다. 해석할 수 없는 문자열은 다른 유형과 같이 저장되고 1시간으로 평가한다.
 - `ALERT_RULE_NOT_FOUND` 는 `where: { id, workspaceId }` 로 찾으므로 다른 워크스페이스의 규칙에 접근해도 같은 404 다([에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md)).
@@ -99,7 +100,7 @@ sequenceDiagram
 | 유형 | 관측값 | 평가하지 않는 때 |
 | --- | --- | --- |
 | `sop_violation` | 평가 기간의 [1단계 위반](../CLE-SOP/CLE-SOP-EVAL-METRIC.md#1단계-위반) 세 종류의 건수 합. 임계치 0 이면 하나라도 있을 때 알린다 | — |
-| `sop_tool_failure_rate` | 평가 기간의 모든 도구 계약 · operation 의 실패 호출 수 합 ÷ 호출 수 합 × 100 | 호출이 5건 미만 |
+| `sop_tool_failure_rate` | 평가 기간의 도구 호출 합산 실패율(%). 정의는 [제품 지표](../CLE-SOP/CLE-SOP-EVAL-METRIC.md#제품-지표)에 있다 | 호출이 5건 미만 |
 
 - 통계 화면의 SOP 탭 · 리포트 명령과 같은 계산(`buildSopMetricsReport`)을 쓴다. 그래서 dry-run 실행이 빠지고 기간은 턴 시각으로 고른다.
 - 미판정은 위반 건수에 넣지 않는다. [SOP 탭](CLE-OBS-STATS.md#sop-탭)에서 본다.
@@ -115,7 +116,7 @@ sequenceDiagram
 | --- | --- | --- |
 | id | UUID | PK |
 | workspace_id | UUID | FK → Workspace (CASCADE) |
-| workflow_id | UUID? | FK → Workflow (CASCADE, 같은 워크스페이스). **NULL 이면 워크스페이스 전체 규칙**. 값이 있으면 같은 워크스페이스의 워크플로우만 가리킨다([데이터 모델 개요 §참조의 소속](../CLE-PLAT/CLE-PLAT-DATA.md#참조의-소속)) |
+| workflow_id | UUID? | FK → Workflow (CASCADE, 같은 워크스페이스). **NULL 이면 워크스페이스 전체 규칙**. SOP 유형은 늘 NULL 이고 대상은 `procedure_book_id` 가 정한다. 값이 있으면 같은 워크스페이스의 워크플로우만 가리킨다([참조의 소속](../CLE-PLAT/CLE-PLAT-DATA-REFSCOPE.md#참조의-소속)) |
 | procedure_book_id | UUID? | FK → ProcedureBook (CASCADE, 같은 워크스페이스). SOP 유형의 대상 절차집이다. NULL 이면 워크스페이스의 모든 절차집이다. 절차집을 지우면 규칙도 지워진다 |
 | type | Enum | `failure_rate` / `duration` / `llm_cost` / `sop_violation` / `sop_tool_failure_rate` |
 | threshold | Numeric(12,4) | 임계치. **응답에는 문자열로 실린다.** 엔티티를 그대로 내보내는 경로라 TypeORM 의 numeric 표현이 그대로 나간다([OpenAPI 문서화](../CLE-API/CLE-API-SWAGGER.md)). 쓰기는 `number` 를 받는다 |

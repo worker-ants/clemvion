@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-SCHEMA"
 title: "절차집 — 정의 형식"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "100edfd03c141c70108c82d49c252e3fdba4881a0c627a61a767ae4cad40e660"
+content_hash: "9e081b0a2f02f3c3ecf0704c0912f72f8d7a64f70554c90fd852f3db17de8e5b"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-FDNPX0"
 source_paths: []
-mirror_sha256: "1c7432d8c5024f7fd46e6fb052892830b555a4082199216047c50edc5587da8c"
-etag: "sha256-bb76c70dd4b0131c880b59fff13b8d4ca85b75b94297dba0495fa63a9a5c1f27"
+mirror_sha256: "6e5782bc0e5bc735d5ec8bfe919323a33e5db303e759a0685a98de4d3bc21b37"
+etag: "sha256-c58eeb843fce652182d139f01c2d055128820953ca9d5db38a0cf077448de7b7"
 ---
 ## 개요
 
@@ -156,7 +156,7 @@ guides: []
 | `required` | 불리언 | `true` | 없으면 실행하지 않는가 |
 | `grounding` | `strict` · `loose` | `loose` | `strict` 면 엄격한 참조값이다. 받는 출처는 턴 처리가 정한다 |
 | `description` | 문자열 | 없음 | 추출 · 질문 프롬프트에 보일 설명 |
-| `default` | 아무 값 | 없음 | `default` 단계가 쓰는 값 |
+| `default` | 아무 값 | 없음 | `default` 단계가 쓰는 값. `type` 으로 읽을 수 없으면 승인 검증 오류다([읽을 수 없는 기본값](CLE-SOP-BOOK-CHECK-DEFINITION.md#읽을-수-없는-기본값)) |
 | `acquire` | 단계 배열 | `[ask]` | 값을 얻는 단계. 왼쪽부터 시도해 처음 값을 낸 단계를 쓴다 |
 | `compose` | `{ from, maxLength }` | 없음 | `compose` 단계의 재료와 최대 길이(기본 200) |
 
@@ -295,10 +295,10 @@ HTTP 바인딩의 필드는 [바인딩 「HTTP」](CLE-SOP-BOOK-SCHEMA-BINDING.m
 - 합친 결과에 `formatVersion` 이 있으면 clemvion 형식이고 없으면 agent-demo 형식이다. 두 형식의 최상위 키가 섞이면 구조 에러다.
 - agent-demo 형식은 아래 대응표대로 바꾼다. agent-demo 에는 바인딩이 없으므로 가져온 계약은 바인딩 없이 저장되고 승인 검증이 오류로 알린다.
 - agent-demo 절차의 action 이 `returns: knowledge` 계약을 부르면 그 action 을 빼고 계약 ID 를 `guides.search.toolId` 로 옮긴다. 그런 action 이 없는데 `knowledge.search` 가 있으면 `toolId` 를 비워 두고 승인 검증이 오류로 알린다.
-- 뺀 action 의 결과를 읽던 `outputs` 와 `terminal` 은 그대로 가져온다. 안내 문서 검색 결과는 [요청 건의 값으로 남지 않으므로](CLE-SOP-TURN-LLM-REPLY.md#안내-문서-검색) 그 값은 채워지지 않고 그 값이 있는지 보는 `terminal` 은 참이 되지 않는다. 승인 검증은 이것을 알리지 않는다. 가져온 뒤 작성자가 지운다([근거](#검색-action-의-결과를-읽던-필드는-가져오기가-지우지-않는다)).
+- 뺀 action 의 결과를 읽던 `outputs` 와 `terminal` 은 그대로 가져온다. 안내 문서 검색 결과는 [요청 건의 값으로 남지 않으므로](CLE-SOP-TURN-LLM-REPLY.md#안내-문서-검색) 그 값은 채워지지 않고 그 값이 있는지 보는 `terminal` 은 참이 되지 않는다. 그 값을 채울 다른 곳도 절차집에 없으면 승인 검증이 `terminal-unfillable-field` 경고로 알린다([종료 조건이 읽는 값](CLE-SOP-BOOK-CHECK-DEFINITION.md#종료-조건이-읽는-값)). 가져온 뒤 작성자가 지운다([근거](#검색-action-의-결과를-읽던-필드는-가져오기가-지우지-않는다)).
 - 구조 검사를 통과하면 정규형으로 만들어 초안 전체를 바꾼다.
 - YAML 의 사용자 정의 태그는 받지 않는다. 별칭(alias) 수가 100을 넘으면 구조 에러다.
-- 구조 에러 위치는 파일 이름 · 줄 · 열 · 정의 안 경로로 알린다(`details.errors`).
+- 구조 에러 위치는 파일 이름 · 줄 · 열 · 정의 안 경로로 알린다(`details.errors`). 싣는 수와 길이에는 한도가 있다([정의 형식 에러의 한도](CLE-SOP-BOOK-UI-API.md#정의-형식-에러의-한도)).
 
 ### 가져오기 한도
 
@@ -388,7 +388,7 @@ ID 값은 바꾸지 않는다. agent-demo 의 `knowledge.search` 계약도 ID �
 - 조건식 변수가 `collected.<이름>` 꼴이다. 접두 없는 이름은 실행기가 지금까지 찾던 꼴이라 함께 받는다.
 - agent-demo 정의와 템플릿이 `conversation` · `collected.<이름>` 을 쓴다. 승인 버전은 컴파일 결과를 저장하므로 실행기가 접두를 떼야 이미 승인한 절차집도 고쳐진다.
 - 기각: 접두 없는 이름만 받고 템플릿을 고치는 안. 이미 저장한 절차집과 가져온 agent-demo 정의는 계속 재료를 잃는다.
-- 기각: 없는 이름을 승인 검증 오류로 막는 안. 재료만 빠질 뿐 실행은 되는데 지금 승인되는 절차집이 다음 승인에서 막힌다. 조건식의 없는 항목처럼 경고(`compose-unknown-source`)로 둔다.
+- 기각: 없는 이름을 승인 검증 오류로 막는 안. 재료만 빠질 뿐 실행은 되는데 지금 승인되는 절차집이 새 버전을 만드는 승인에서 막힌다. 조건식의 없는 항목처럼 경고(`compose-unknown-source`)로 둔다.
 
 ### 코드값의 이름은 `values` 옆에 따로 적는다
 
@@ -427,3 +427,4 @@ ID 값은 바꾸지 않는다. agent-demo 의 `knowledge.search` 계약도 ID �
 - 비용: 다음 절차가 있으면 끝나야 할 요청 건이 끝나지 않고 다음 절차로 가거나 후속 요청을 기다린다. 가져온 사람이 알아채야 한다.
 - 기각: 가져오기가 지우는 안. `terminal` 은 다른 값도 함께 읽을 수 있어 코드가 어디까지 지울지 정할 수 없다.
 - 승인 검증 경고를 더하는 안은 이 결정에 넣지 않았다. 검사 규칙과 구현을 함께 바꿔야 한다.
+- 2027-01-01: 승인 검증이 경고로 알리게 했다(NERV Task `CLE-T-FDNPX0`). 근거는 [채워지지 않는 값을 읽는 종료 조건은 경고한다](CLE-SOP-BOOK-CHECK-DEFINITION.md#채워지지-않는-값을-읽는-종료-조건은-경고한다)에 있다. 가져오기의 동작은 그대로다.
