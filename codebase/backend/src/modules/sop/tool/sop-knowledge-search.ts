@@ -6,12 +6,12 @@ import {
   type SearchOneResult,
 } from '../../knowledge-base/search/rag-search.service';
 import { isRerankFallback } from '../../knowledge-base/search/rerank.service';
+import { untilAborted } from '../run/until-aborted';
 import {
   readGuideSearchInput,
   type SopGuideRow,
   truncateQuery,
 } from './sop-guide-search';
-import { untilAborted } from './sop-query-embedder';
 import { type SopToolCode, sopToolFailure } from './sop-tool-codes';
 import type { SopToolCall, SopToolFailure } from './sop-tool.types';
 

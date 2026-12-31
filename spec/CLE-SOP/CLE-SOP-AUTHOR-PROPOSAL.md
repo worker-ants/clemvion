@@ -2,19 +2,19 @@
 id: "CLE-SOP-AUTHOR-PROPOSAL"
 title: "SOP 작성 어시스턴트 — 제안 만들기"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-AUTHOR"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-AUTHOR"]
 area: "CLE-SOP"
-content_hash: "6d4748943aed3317f6e0340e304796cc1a1ffd6502e9dcb033ac1a8547790c9b"
+content_hash: "45441cfb5b200437fc0231a6e21e4bc574c9f81688daeedbb74d7d7ffe0306e8"
 read_as: "approved_fallback"
-task: "CLE-T-061X9H"
+task: "CLE-T-ZKPAC4"
 source_paths: []
-mirror_sha256: "3c0c1f84c7f1be6575f4f3c667e3fd7ff71463f1fd4e173e8110ec4760ef7be8"
-etag: "sha256-64751819814f0ba17a85d2e8166bb2c411b0d7d92eb2df2acfd0db191bf65065"
+mirror_sha256: "0899a8a3c5e70125e154a47b4bc326edb7df2249e0c6f2295cae01c32ee846d5"
+etag: "sha256-3ed3513be5d3e6c7f1e5b026ec11c86dc9e2b555d54feadffc0522692f58de97"
 ---
 ## 개요
 
@@ -70,7 +70,7 @@ etag: "sha256-64751819814f0ba17a85d2e8166bb2c411b0d7d92eb2df2acfd0db191bf65065"
 - 시스템 메시지는 영어로 쓴 고정된 글이다. 영어로 쓰는 이유는 [SOP LLM 연산](CLE-SOP-TURN-LLM.md#프롬프트-언어)과 같다. 문서의 글을 넣지 않는다.
 - 모델이 쓰는 이름 · 의미 조건 · 설명은 문서의 언어로 쓰게 한다. ID 로 쓸 이름만 영어로 받는다.
 - 문서의 글은 사용자 메시지의 `<document>` 안에만 넣는다. 원문에 `<document>` 나 `</document>` 가 있으면 꺾쇠를 다른 글자로 바꿔 문서가 스스로 경계를 닫지 못하게 한다. 인용문은 바꾸기 전의 글에서 찾는다.
-- 도구를 주지 않고 JSON 형식을 정해 답을 받는다. 받은 글은 코드가 다시 검사한다. 형식에 맞지 않으면 한 번만 다시 묻는다. 길이 한도에서 끊긴 답은 [답의 길이](#답의-길이)를 따른다.
+- 도구를 주지 않고 JSON 형식을 정해 답을 받는다. 받은 글은 코드가 다시 검사한다. 형식에 맞지 않으면 한 번만 다시 묻는다. 길이 한도에 걸린 답은 [답의 길이](#답의-길이)를 따른다.
 - 칸 채우기 호출이 끝내 실패하면 그 항목만 고를 수 없게 한다. 후보 뽑기 호출이 끝내 실패하면 그 조각의 자리를 `unreadParts[]` 에 적고 나머지로 제안을 만든다.
 - 후보 뽑기가 모두 실패하거나 제공자가 인증 · 사용 한도 · 잘못된 요청으로 거절하면 작성 실행을 `model_error` 로 끝낸다. 출력 한도 때문일 수 있는 거절은 아래 규칙대로 한 번 더 부른 뒤에 판단한다.
 
@@ -138,7 +138,7 @@ etag: "sha256-64751819814f0ba17a85d2e8166bb2c411b0d7d92eb2df2acfd0db191bf65065"
 | --- | --- |
 | `items[]` | 제안 항목. 절차 · 개념 · 안내 문서 순서로 놓고 종류 안에서는 문서 순서다 |
 | `neededTools[]` | `name`, `purpose`, `itemKeys[]` |
-| `droppedItemCount` | 상한을 넘어 뺀 후보의 수 |
+| `droppedItemCount` | 상한을 넘어 뺀 항목의 수 |
 | `unreadParts[]` | 후보를 뽑지 못한 조각의 자리. `section`(조각의 첫 절 제목, 없으면 null), `page`(PDF 의 쪽, 아니면 null) |
 
 제안 항목은 다음 키를 쓴다.
@@ -153,12 +153,12 @@ etag: "sha256-64751819814f0ba17a85d2e8166bb2c411b0d7d92eb2df2acfd0db191bf65065"
 | `evidence[]` | `text`, `section`(절 제목, 없으면 null), `page`(PDF 의 쪽, 아니면 null) |
 | `droppedQuoteCount` | 원문에서 찾지 못해 버린 인용문의 수 |
 | `truncated` | 안내 문서에서 길이 때문에 뺀 문장이 있는지 |
-| `problems[]` | 고를 수 없는 이유 `code` 와 `params`. `params` 는 늘 객체이고 넣을 값이 없으면 빈 객체다. 목록이 비어 있어야 고를 수 있다. 화면은 `code` 로 문장을 고른다 |
+| `problems[]` | 고를 수 없는 이유 `code` 와 `params`. `params` 는 늘 객체이고 넣을 값이 없으면 빈 객체다. 지금은 `SOP_AUTHORING_NUMBER_NOT_IN_EVIDENCE` 에만 값이 있다. 목록이 비어 있어야 고를 수 있다. 화면은 `code` 로 문장을 고른다 |
 
 | `problems` 의 코드 | 뜻 |
 | --- | --- |
 | `SOP_AUTHORING_EVIDENCE_NOT_FOUND` | 근거 문장을 원문에서 찾지 못했다 |
-| `SOP_AUTHORING_NUMBER_NOT_IN_EVIDENCE` | 근거 문장에 없는 수를 썼다. `params.numbers` |
+| `SOP_AUTHORING_NUMBER_NOT_IN_EVIDENCE` | 근거 문장에 없는 수를 썼다. `params.numbers` 에 그 수를 문자열 배열로 싣는다 |
 | `SOP_AUTHORING_ITEM_NOT_FILLED` | 모델 호출이 끝내 실패했거나, 모델이 형식에 맞는 답을 주지 못했거나, 답이 끊겼거나, 호출 상한에 닿아 칸을 채우지 못했다 |
 | `SOP_AUTHORING_ITEM_INVALID` | 만든 항목이 정의 스키마에 맞지 않는다 |
 
@@ -246,6 +246,16 @@ ID 는 칸 채우기에서 받은 영문 이름으로 만들고 없으면 후보
 조건식은 값 이름과 도구의 응답 모양을 정확히 써야 하고 틀리면 절차가 열리지 않거나 잘못 열린다. 조건은 의미 조건의 글과 근거 문장으로 보이고 식은 사람이 쓴다.
 
 - 기각: 모델이 조건식을 쓰고 승인 검증으로 거르는 안. 검증은 없는 값을 찾지만 반대로 쓴 부등호는 찾지 못한다.
+
+### 응답 문서에서 `definition` 의 형태를 다시 적지 않는다
+
+결정일: 2026-12-27
+
+`definition` 의 형태는 [정의 형식](CLE-SOP-BOOK-SCHEMA.md)이 정한다. 응답 DTO 는 이 칸을 `additionalProperties: true` 인 객체로 두고 설명에 무엇이 들어가는지만 적는다. 절차집 API 의 정의 칸도 같다. DTO 에 형태를 한 번 더 적으면 정의 형식을 바꿀 때 두 곳을 함께 고쳐야 하고 하나를 빠뜨리면 응답 문서가 실제와 달라진다.
+
+절차 · 인스턴스 · 안내 문서라는 종류는 코드로 정해져 있으므로 [DTO 규약](../CLE-API/CLE-API-SWAGGER-DTO.md#1-4-nested-enum-union)의 닫힌 union 에 해당하지만 기준이 둘이 되지 않게 예외로 연다.
+
+- 기각: 종류마다 DTO 클래스를 만들어 `oneOf` 로 묶는 안. 정의 스키마와 같은 형태를 손으로 한 벌 더 관리하게 된다.
 
 ### 실패한 항목과 읽지 못한 부분도 보여 준다
 

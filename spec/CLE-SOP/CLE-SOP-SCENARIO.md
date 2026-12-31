@@ -2,19 +2,19 @@
 id: "CLE-SOP-SCENARIO"
 title: "SOP 시나리오 테스트"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-SOPSCENARIO-001", "REQ-SOPSCENARIO-002", "REQ-SOPSCENARIO-003", "REQ-SOPSCENARIO-004", "REQ-SOPSCENARIO-005", "REQ-SOPSCENARIO-006", "REQ-SOPSCENARIO-007", "REQ-SOPSCENARIO-008", "REQ-SOPSCENARIO-009", "REQ-SOPSCENARIO-010", "REQ-SOPSCENARIO-011", "REQ-SOPSCENARIO-012", "REQ-SOPSCENARIO-013", "REQ-SOPSCENARIO-014", "REQ-SOPSCENARIO-015"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "8c58cbee6f12d6863c3310e2835f3543545226bd55ff18bf7f518cf5b27a3327"
+content_hash: "0fbb63529a2cb02a0ef36b72fca5df105e0ef9601f74079234400ffaad311e9d"
 read_as: "approved_fallback"
-task: "CLE-T-GX65PJ"
+task: "CLE-T-ZKPAC4"
 source_paths: []
-mirror_sha256: "2dcab77565844fb026a80d04bc7013e0c90b3993e97eb7c8c3ba8127cd325e04"
-etag: "sha256-9c1fdd3ef3a84788173f017fc90062e54c312ac107d52abc357ebccd9214d15e"
+mirror_sha256: "63216cea919ef0ecb49ae1bc1629395a784649c80a14b41b5fce0037009474ef"
+etag: "sha256-c91049e468fef542fb39e2c0b3eeeb43d79f1bd3f63943312e0ce42efb19816f"
 ---
 ## 개요
 
@@ -279,6 +279,7 @@ stateDiagram-v2
 
 - `codebase/backend/migrations/V166__sop_scenario.sql`
 - `codebase/backend/src/modules/sop/scenarios/`: 컨트롤러, 서비스, 큐 워커, 도구 값 포트
+- `codebase/backend/src/modules/sop/run/`: 작성 실행과 함께 쓰는 실행 감시와 실행 행 만들기
 - `codebase/backend/src/modules/sop/eval/`: 골든셋과 함께 쓰는 판정, 기대 형식, 턴 입력 변환
 - `codebase/frontend/src/components/procedure-book/`: 「시나리오」 탭
 - `codebase/backend/test/sop-scenario.e2e-spec.ts`
@@ -401,5 +402,3 @@ stateDiagram-v2
 추적 이벤트는 워크플로우 실행을 지울 때 함께 지워진다. 시나리오 결과는 워크플로우 실행에 딸리지 않아 따로 상한이 없으면 계속 쌓인다. 고치기 전과 뒤를 견주는 데는 최근 몇 개면 충분하다. 취소나 실패로 먼저 끝난 시나리오 실행의 `skipped` 까지 세면 몇 번 취소한 것만으로 실제로 돌린 결과가 지워지므로 세지 않는다. 시나리오가 `stop_reason` 으로 스스로 멈춘 결과는 고칠 거리를 보여 주므로 `failed` 로 센다.
 
 - 기각: 기간으로 지우는 배치. 가끔 돌리는 시나리오는 마지막 결과까지 지워져 승인 화면에 보일 것이 없다.
-
-

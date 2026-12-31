@@ -602,6 +602,37 @@ describe('SopLlmAdapter — 제공자 에러와 재시도', () => {
     expect(thrown).toBeInstanceOf(SopTurnAbortedError);
     expect(llm.calls).toHaveLength(1);
   });
+
+  it.each([
+    [
+      '다 쉰 뒤에 신호가 끊겼으면 SopTurnAbortedError',
+      (controller: AbortController) => {
+        controller.abort();
+        return Promise.resolve();
+      },
+      SopTurnAbortedError,
+    ],
+    [
+      '신호가 끊기지 않았는데 쉬지 못했으면 그 에러',
+      () => Promise.reject(new RangeError('시계 고장')),
+      RangeError,
+    ],
+  ])('%s 를 던지고 다시 부르지 않는다', async (_label, sleep, expected) => {
+    const llm = new FakeLlmService();
+    llm.addConfig('judge-cfg');
+    const controller = new AbortController();
+    const adapter = new SopLlmAdapter(
+      llm,
+      { judgment: { llmConfigId: 'judge-cfg' }, timeoutMs: 1000 },
+      { now: () => 0, sleep: () => sleep(controller) },
+    );
+    llm.replies = [providerError(503), chatResult(NONE_JSON)];
+    const thrown = await adapter
+      .classify(classifyRequest, scope({ signal: controller.signal }))
+      .catch((err: unknown) => err);
+    expect(thrown).toBeInstanceOf(expected);
+    expect(llm.calls).toHaveLength(1);
+  });
 });
 
 describe('SopLlmAdapter — 호출 기록', () => {

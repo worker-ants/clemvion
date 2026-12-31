@@ -2,19 +2,19 @@
 id: "CLE-AI-MODELS"
 title: "모델 설정"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-MODELS-001", "REQ-MODELS-002", "REQ-MODELS-003", "REQ-MODELS-004", "REQ-MODELS-005", "REQ-MODELS-006", "REQ-MODELS-007", "REQ-MODELS-008", "REQ-MODELS-009", "REQ-MODELS-010", "REQ-MODELS-011", "REQ-MODELS-012", "REQ-MODELS-013", "REQ-MODELS-014", "REQ-MODELS-015", "REQ-MODELS-016", "REQ-MODELS-017", "REQ-MODELS-018", "REQ-MODELS-019", "REQ-MODELS-020", "REQ-MODELS-021", "REQ-MODELS-022", "REQ-MODELS-023", "REQ-MODELS-024", "REQ-MODELS-025", "REQ-MODELS-026", "REQ-MODELS-027", "REQ-MODELS-028", "REQ-MODELS-029", "REQ-MODELS-030", "REQ-MODELS-031", "REQ-MODELS-032", "REQ-MODELS-033", "REQ-MODELS-034", "REQ-MODELS-035", "REQ-MODELS-036", "REQ-MODELS-037", "REQ-MODELS-038", "REQ-MODELS-039"]
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "28d74118abb2b2b772438cfb8e2156353a921cc99137b5e403a2b9d61b7f15d7"
+content_hash: "0e4dd2f0968139b5e33de511ab8345500b7ed1d359e9b6fc68b01dc4a35e6c92"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-ZKPAC4"
 source_paths: ["spec/2-navigation/6-config.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md"]
-mirror_sha256: "397066dfda52d55dd804b6e78f1d0c2a8dbe4300560d98e33b49b3046d39d4bb"
-etag: "sha256-456d40ce9f61cbefbcaff536480cfd232a7e95efc4bdc02c938503481fc9685b"
+mirror_sha256: "f39fe657292cff2a9e8e2ad1cfad002b1442ad12f25da79d770552b4e1a91d02"
+etag: "sha256-2818bd59557320935d2296a54e4e011c92e03168bf998856b633a37a2e0dabd7"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/6-config.md` (Part B, §3 API 의 모델 설정 표), `spec/2-navigation/_product-overview.md` (§3.7), `spec/4-nodes/3-ai/_product-overview.md` (§3.1, §4 API 키 암호화, §5 비기능 요구) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -117,7 +117,7 @@ etag: "sha256-456d40ce9f61cbefbcaff536480cfd232a7e95efc4bdc02c938503481fc9685b"
 
 폼에는 이 두 값만 있다. top_p · frequency_penalty · presence_penalty 입력은 없다. 폼은 temperature 가 0~2 의 숫자면 0 도 그대로 저장하고 아니면 0.7 을 저장한다. max_tokens 가 양의 정수가 아니면 4096 을 저장한다.
 
-AI 노드 셋(AI 에이전트 · 정보 추출기 · 텍스트 분류기)과 워크플로우 AI 어시스턴트는 호출 쪽에서 temperature · max_tokens 를 정하지 않으면 이 값을 쓴다. 둘 다 없으면 보내지 않는다. [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) 와 지식 저장소 · 에이전트 메모리의 내부 호출은 이 값을 쓰지 않는다. SOP 에이전트 노드는 사용자가 고른 모델 설정으로 부르지만 생성 파라미터를 보내지 않는다([SOP 턴 처리 — LLM 연산 「모델 설정 기본 파라미터를 채우지 않는다」](../CLE-SOP/CLE-SOP-TURN-LLM.md#모델-설정-기본-파라미터를-채우지-않는다)). 규칙은 [LLM 클라이언트 「모델 설정 기본 파라미터 채우기」](CLE-AI-LLM-SERVICE.md#모델-설정-기본-파라미터-채우기) 가 정한다.
+AI 에이전트 · 정보 추출기 · 텍스트 분류기 노드와 워크플로우 AI 어시스턴트는 호출 쪽에서 temperature · max_tokens 를 정하지 않으면 이 값을 쓴다. 둘 다 없으면 보내지 않는다. [SOP 에이전트](../CLE-SOP/CLE-SOP.md)의 호출과 지식 저장소 · 에이전트 메모리의 내부 호출은 이 값을 쓰지 않는다. [SOP 에이전트 노드](../CLE-SOP/CLE-SOP-TURN-LLM.md#모델-설정-기본-파라미터를-채우지-않는다)와 [작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md#모델-설정의-기본-파라미터를-채우지-않는다)는 사용자가 고른 모델 설정으로 부르지만 채우지 않는다. 규칙은 [LLM 클라이언트 「모델 설정 기본 파라미터 채우기」](CLE-AI-LLM-SERVICE.md#모델-설정-기본-파라미터-채우기) 가 정한다.
 
 ## 연결 테스트
 
