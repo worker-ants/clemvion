@@ -25,6 +25,8 @@ COMPOSE_PROJECT ?= $(if $(filter clemvion,$(_WT_BASENAME)),clemvion-e2e,clemvion
 # 단일 진실 — 다른 타겟들이 이 변수만 참조하도록 한다.
 E2E_COMPOSE_FILE := $(CURDIR)/docker-compose.e2e.yml
 COMPOSE_E2E := docker compose -f $(E2E_COMPOSE_FILE) -p $(COMPOSE_PROJECT)
+# 이 project 가 빌드하는 image. 태그는 docker-compose.e2e.yml 의 `image:` 와 같아야 한다.
+E2E_IMAGES := $(foreach n,migrate backend backend-deps playwright-deps,clemvion-e2e/$(n):$(COMPOSE_PROJECT))
 
 .PHONY: help setup-githooks e2e-up e2e-down e2e-test e2e-test-full e2e-prune
 
@@ -32,10 +34,10 @@ help:
 	@echo "Targets:"
 	@echo "  setup-githooks 체크인된 .githooks/ 를 git core.hooksPath 로 등록 (clone 후 1회)"
 	@echo "  e2e-up         e2e 인프라 + backend-e2e 까지 백그라운드 기동 (runner 제외, 자동 image rebuild)"
-	@echo "  e2e-down       현 worktree 의 e2e 리소스 정리 (volume·orphan 모두)"
+	@echo "  e2e-down       현 worktree 의 e2e 리소스 정리 (volume·orphan·빌드한 image)"
 	@echo "  e2e-test       backend e2e (supertest) 1-shot — 자동 image rebuild, 끝나면 자동 down"
 	@echo "  e2e-test-full  backend + playwright — 자동 image rebuild, 끝나면 자동 down"
-	@echo "  e2e-prune      모든 worktree 의 clemvion-e2e* stale compose project 일괄 정리 (jq 필요)"
+	@echo "  e2e-prune      모든 worktree 의 clemvion-e2e* stale compose project 와 image 일괄 정리 (jq 필요)"
 	@echo ""
 	@echo "현재 COMPOSE_PROJECT=$(COMPOSE_PROJECT)"
 
@@ -49,8 +51,11 @@ setup-githooks:
 e2e-up:
 	$(COMPOSE_E2E) up -d --wait --build backend-e2e
 
+# `down --rmi all` 은 postgres · redis 처럼 다른 project 도 쓰는 image 까지 지우므로 쓰지 않는다.
+# 빌드하지 않은 image 가 있어도(예: playwright 를 돌리지 않은 실행) 실패로 보지 않는다.
 e2e-down:
 	$(COMPOSE_E2E) down -v --remove-orphans
+	@docker image rm $(E2E_IMAGES) >/dev/null 2>&1 || true
 
 # 인프라+backend 를 `up --wait` 로 띄운 뒤 runner 만 `run --rm` 으로 1-shot 실행.
 # `--abort-on-container-exit` 패턴은 Docker Desktop 의 network race 와 충돌하는
@@ -77,7 +82,8 @@ e2e-test-full:
 
 # worktree 가 `git worktree remove` 로 사라져도 docker 쪽의 stale compose project
 # 가 남는다. 본 타겟은 `clemvion-e2e` / `clemvion-e2e-*` 로 시작하는 모든 compose
-# project 를 일괄 `down -v --remove-orphans` 한다.
+# project 를 일괄 `down -v --remove-orphans` 하고 `clemvion-e2e/*` image 를 지운다.
+# image 는 저장소 이름으로 찾는다. down 까지 끝난 project 는 `compose ls` 에 나오지 않는다.
 #
 # 필터링은 jq 의 `startswith` 로 한다 — `docker compose ls --filter "name=..."` 의
 # 매칭 semantics 는 compose 버전에 따라 substring/prefix 가 달라 신뢰하기 어렵다.
@@ -88,8 +94,11 @@ e2e-prune:
 	  echo "e2e-prune: jq 가 필요합니다. macOS: brew install jq" >&2; exit 1; }
 	@projects=$$(docker compose ls -a --format json \
 	  | jq -r '.[] | select(.Name == "clemvion-e2e" or (.Name | startswith("clemvion-e2e-"))) | .Name'); \
-	if [ -z "$$projects" ]; then echo "정리할 clemvion-e2e* compose project 없음"; exit 0; fi; \
+	if [ -z "$$projects" ]; then echo "정리할 clemvion-e2e* compose project 없음"; fi; \
 	for proj in $$projects; do \
 	  echo "→ pruning $$proj"; \
 	  docker compose -p "$$proj" -f "$(E2E_COMPOSE_FILE)" down -v --remove-orphans; \
 	done
+	@images=$$(docker image ls --filter "reference=clemvion-e2e/*" --format '{{.Repository}}:{{.Tag}}'); \
+	if [ -z "$$images" ]; then echo "정리할 clemvion-e2e/* image 없음"; exit 0; fi; \
+	docker image rm $$images
