@@ -17,6 +17,8 @@ import { ALL_NODE_COMPONENTS } from '../..';
  * 거절된다(CLE-EXEC-STATE-RETRY). 프런트 소스를 글자로 읽는 방식은 `modules/integrations/node-integration-refs.spec.ts`
  * 와 같다.
  *
+ * 백엔드 안의 두 목록도 여기서 대조한다. 대화의 누적치를 엔진이 저장하는 노드와 재개 체크포인트를 허용하는 노드다.
+ *
  * `_retryState` 는 `_retryState: …` 로 쓴 자리만 찾는다. 계산된 키나 스프레드로 실으면 찾지 못한다.
  */
 const SRC_ROOT = join(__dirname, '../../..');

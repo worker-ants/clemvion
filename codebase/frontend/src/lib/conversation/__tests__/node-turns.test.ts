@@ -100,6 +100,13 @@ describe("turnsOfMessages — 저장된 메시지에서 노드의 턴을 센다"
     ]);
   });
 
+  it("폼 제출이 아닌 도구 결과는 본문에 form_submitted 가 있어도 새 턴이 아니다", () => {
+    const found = JSON.stringify({ type: "text", text: "form_submitted" });
+    expect(turnsOfMessages([u(), a("s1"), r("s1", found), a()])).toEqual(
+      turnsOfMessages([u(), a("s1"), r("s1"), a()]),
+    );
+  });
+
   it("폼 대신 메시지를 보내면 그 메시지로 한 턴만 는다", () => {
     expect(
       turnsOfMessages([u(), a("f1"), r("f1", FORM_CANCELLED), u(), a()]),
