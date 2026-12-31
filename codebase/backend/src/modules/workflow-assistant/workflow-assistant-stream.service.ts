@@ -860,6 +860,8 @@ export class WorkflowAssistantStreamService {
       // 계속 tool loop를 돌려야 하는가?
       //  - `finishReason === 'tool_calls'` : 프로바이더가 명시적으로 추가 tool
       //    호출을 기대 (OpenAI/Anthropic 정규 경로).
+      //  - `finishReason === 'other'` : 답이 정상으로 끝나지 않았다. 도구는 이미 실행됐으므로
+      //    결과를 돌려주고 다시 부른다.
       //  - `!finishResolved && hadSuccessfulEditThisRound` : 일부 프로바이더
       //    (특히 gpt-oss-120b) 가 edit tool 을 emit 하고도 `stop` 으로 round 를
       //    종료하는 프로토콜 이상 케이스. 이 상태에서 loop 를 그대로 종료하면
@@ -894,6 +896,7 @@ export class WorkflowAssistantStreamService {
         !planPending &&
         pendingResultsForLlm.length > 0 &&
         (finishReason === 'tool_calls' ||
+          finishReason === 'other' ||
           (!finishResolved && hadSuccessfulEditThisRound));
       if (shouldContinueLoop) {
         // assistant 메시지 + tool result들을 messages에 추가하고 다시 호출

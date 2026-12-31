@@ -1,13 +1,19 @@
 /**
- * 도구 호출 한도에 닿은 뒤의 AI 에이전트. 근거: NERV `CLE-NODE-AGENT-EXEC` 「단일 턴」 9단계 h.
+ * 도구를 실행하지 않고 LLM 을 다시 부르는 경우. 도구 호출 한도에 닿았거나 답이 불완전할 때다.
+ * 근거: NERV `CLE-NODE-AGENT-EXEC` 「단일 턴」 9단계 h · i.
  *
  * LLM 과 지식 저장소 검색은 가짜다.
  */
 import { makeExecutionContext } from '../../../modules/execution-engine/__test__/make-execution-context';
+import { ConversationThreadService } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
 import type {
   ChatMessage,
   ChatParams,
 } from '../../../modules/llm/interfaces/llm-client.interface';
+import {
+  createEmptyConversationThread,
+  type ConversationThread,
+} from '../../../shared/conversation-thread/conversation-thread.types';
 import { AiAgentHandler } from './ai-agent.handler';
 import { KbToolProvider, kbToolName } from './tool-providers/kb-tool-provider';
 import { RenderToolProvider } from './tool-providers/render-tool-provider';
@@ -47,6 +53,8 @@ let sent: Array<{
   tools: number;
 }>;
 let ids = 0;
+/** 핸들러가 턴을 적는 워크플로우 대화 */
+let thread: ConversationThread;
 
 const reply = (content: string, ...tools: string[]) => ({
   content,
@@ -58,6 +66,12 @@ const reply = (content: string, ...tools: string[]) => ({
   usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
   model: 'gpt-4o',
   finishReason: tools.length > 0 ? 'tool_calls' : 'stop',
+});
+
+/** 끝까지 나오지 않은 답. 도구 호출이 있어도 `tool_calls` 로 끝나지 않는다 */
+const cutReply = (...args: Parameters<typeof reply>) => ({
+  ...reply(...args),
+  finishReason: 'length',
 });
 
 /** 응답을 차례로 돌려주고 다 쓰면 마지막 응답을 되풀이한다 */
@@ -97,6 +111,7 @@ const handlerOf = () =>
       new RenderToolProvider(),
     ],
     { emitExecution: jest.fn() } as never,
+    new ConversationThreadService(),
   );
 
 async function singleTurn(config: Json = {}): Promise<Result> {
@@ -107,12 +122,17 @@ async function singleTurn(config: Json = {}): Promise<Result> {
       executionId: 'exec-1',
       workflowId: 'wf-1',
       variables: { __workspaceId: 'ws-1' },
+      conversationThread: thread,
     }),
   )) as unknown as Result;
 }
 
 /** 대화 전체에서 도구를 `used` 번 쓴 뒤 고객 메시지가 하나 더 온다 */
-async function nextTurn(used: number, state: Json = {}): Promise<Result> {
+async function nextTurn(
+  used: number,
+  state: Json = {},
+  config: Json = {},
+): Promise<Result> {
   return (await handlerOf().processMultiTurnMessage('이제 됐어요', {
     ...CONFIG,
     turnCount: 1,
@@ -129,6 +149,8 @@ async function nextTurn(used: number, state: Json = {}): Promise<Result> {
     totalThinkingTokens: 0,
     ragSources: [],
     turnDebugHistory: [],
+    conversationThreadRef: thread,
+    rawConfig: { ...CONFIG, ...config },
     messages: [
       { role: 'system', content: '도와준다' },
       { role: 'user', content: '배송은요?' },
@@ -174,6 +196,7 @@ const fill = (calls: number) => (calls > 0 ? [reply('', SEARCH, SEARCH)] : []);
 beforeEach(() => {
   sent = [];
   ids = 0;
+  thread = createEmptyConversationThread();
   chat.mockReset();
   search.mockReset().mockResolvedValue({ results: [] });
 });
@@ -333,4 +356,246 @@ it('한도가 남아 있으면 도구 선택을 막지 않는다', async () => {
     undefined,
     undefined,
   ]);
+});
+
+/** 한도가 남은 상태에서 시작한다 */
+const freshPaths = [
+  {
+    name: '단일 턴',
+    run: (config?: Json) => singleTurn(config),
+    unrouted: paths[0].unrouted,
+  },
+  {
+    name: '멀티턴',
+    run: (config?: Json) => nextTurn(0, {}, config),
+    unrouted: paths[1].unrouted,
+  },
+];
+const errorOf = (message: ChatMessage) =>
+  (JSON.parse(message.content as string) as { error?: string }).error;
+
+describe.each(freshPaths)(
+  '불완전한 답의 도구 호출 — $name',
+  ({ run, unrouted }) => {
+    it.each(['length', 'content_filter', 'other'])(
+      '%s 로 끝난 답의 도구는 실행하지 않고 다시 묻는다',
+      async (finishReason) => {
+        llmReplies(
+          { ...reply('', SEARCH, SEARCH), finishReason },
+          reply('내일 도착해요'),
+        );
+
+        const result = await run();
+
+        expect(search).not.toHaveBeenCalled();
+        expect(chat).toHaveBeenCalledTimes(2);
+        const { messages, toolChoice } = sent[1];
+        expect(toolChoice).toBeUndefined();
+        const answered = messages.filter((m) => m.role === 'tool');
+        expect(answered.map(errorOf)).toEqual([
+          'TOOL_CALL_INCOMPLETE',
+          'TOOL_CALL_INCOMPLETE',
+        ]);
+        expect(answered.map((m) => m.toolCallId)).toEqual(['call-1', 'call-2']);
+        expect(answerOf(result)).toBe('내일 도착해요');
+        expect(toolCallsOf(result)).toBe(0);
+      },
+    );
+
+    it('다시 물어 온전한 답이 오면 도구를 실행한다', async () => {
+      llmReplies(
+        cutReply('', SEARCH),
+        reply('', SEARCH),
+        reply('내일 도착해요'),
+      );
+
+      const result = await run();
+
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(toolCallsOf(result)).toBe(1);
+      expect(sent.map((s) => s.toolChoice)).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ]);
+    });
+
+    it('불완전한 답이 또 오면 도구를 끄고 부른 텍스트로 끝낸다', async () => {
+      llmReplies(
+        cutReply('', SEARCH),
+        cutReply('', SEARCH),
+        reply('찾아볼게요', SEARCH),
+      );
+
+      const result = await run();
+
+      expect(search).not.toHaveBeenCalled();
+      expect(sent.map((s) => s.toolChoice)).toEqual([
+        undefined,
+        undefined,
+        'none',
+      ]);
+      expect({ port: result.port, status: result.status }).toEqual(unrouted);
+      expect(answerOf(result)).toBe('찾아볼게요');
+    });
+
+    it('조건 도구만 있으면 불완전해도 그 포트로 끝낸다', async () => {
+      llmReplies(cutReply('', 'cond_done'));
+
+      expect((await run()).port).toBe('done');
+      expect(chat).toHaveBeenCalledTimes(1);
+    });
+
+    it('조건과 도구가 섞인 불완전한 답은 처음에는 보류하고 또 오면 조건으로 끝낸다', async () => {
+      llmReplies(cutReply('', SEARCH, 'cond_done'));
+
+      expect((await run()).port).toBe('done');
+      expect(chat).toHaveBeenCalledTimes(2);
+      expect(search).not.toHaveBeenCalled();
+    });
+
+    it('도구를 끄고 부른 답에 조건과 도구가 섞여 있으면 조건으로 끝낸다', async () => {
+      llmReplies(
+        cutReply('', SEARCH),
+        cutReply('', SEARCH),
+        reply('', SEARCH, 'cond_done'),
+      );
+
+      expect((await run()).port).toBe('done');
+      expect(sent.at(-1)!.toolChoice).toBe('none');
+      expect(chat).toHaveBeenCalledTimes(3);
+      expect(search).not.toHaveBeenCalled();
+    });
+
+    it('한도에 닿은 뒤에 또 온 불완전한 답도 조건이 섞여 있으면 바로 조건으로 끝낸다', async () => {
+      llmReplies(
+        cutReply('', SEARCH),
+        reply('', SEARCH, SEARCH),
+        cutReply('', SEARCH, 'cond_done'),
+      );
+
+      expect((await run()).port).toBe('done');
+      expect(chat).toHaveBeenCalledTimes(3);
+      expect(search).toHaveBeenCalledTimes(LIMIT);
+    });
+
+    it('불완전한 답 뒤에 온 온전한 답이 섞여 있으면 도구를 먼저 실행한다', async () => {
+      llmReplies(
+        cutReply('', SEARCH),
+        reply('', SEARCH, 'cond_done'),
+        reply('', 'cond_done'),
+      );
+
+      expect((await run()).port).toBe('done');
+      expect(chat).toHaveBeenCalledTimes(3);
+      expect(search).toHaveBeenCalledTimes(1);
+    });
+
+    it('읽히지 않는 인자는 빈 객체로 바꿔 대화에 남긴다', async () => {
+      const cut = cutReply('', SEARCH, SEARCH, SEARCH);
+      cut.toolCalls[0].arguments = '{"query":"배';
+      cut.toolCalls[1].arguments = '["배송"]';
+      llmReplies(cut, reply('내일 도착해요'));
+
+      await run();
+
+      const asked = sent[1].messages.find((m) => m.toolCalls)!;
+      expect(asked.toolCalls!.map((c) => c.arguments)).toEqual([
+        '{}',
+        '{}',
+        '{"query":"배송"}',
+      ]);
+    });
+
+    it('도구 턴을 대화에 적을 때도 바꾼 인자와 실행하지 않은 결과를 남긴다', async () => {
+      const cut = cutReply('', 'no_such_tool', 'no_such_tool');
+      cut.toolCalls[0].arguments = '{"query":"배';
+      cut.toolCalls[1].arguments = 'null';
+      llmReplies(cut, reply('내일 도착해요'));
+
+      await run({ includeToolTurns: true });
+
+      const asked = thread.turns.find((turn) => turn.toolCalls)!;
+      expect(asked.toolCalls!.map((c) => c.arguments)).toEqual(['{}', '{}']);
+      const answered = thread.turns.filter((turn) => turn.source === 'ai_tool');
+      expect(
+        answered.map(
+          (turn) => (JSON.parse(turn.text) as { error?: string }).error,
+        ),
+      ).toEqual(['TOOL_CALL_INCOMPLETE', 'TOOL_CALL_INCOMPLETE']);
+    });
+
+    it('온전한 답의 인자는 읽히지 않아도 그대로 남긴다', async () => {
+      const whole = reply('', SEARCH);
+      whole.toolCalls[0].arguments = '{"query":"배';
+      llmReplies(whole, reply('내일 도착해요'));
+
+      await run();
+
+      const asked = sent[1].messages.find((m) => m.toolCalls)!;
+      expect(asked.toolCalls![0].arguments).toBe('{"query":"배');
+    });
+
+    it('등록되지 않은 도구도 불완전한 답이면 실행한 것으로 치지 않는다', async () => {
+      llmReplies(cutReply('', 'no_such_tool'), reply('내일 도착해요'));
+
+      const result = await run();
+
+      expect(errorOf(sent[1].messages.at(-1)!)).toBe('TOOL_CALL_INCOMPLETE');
+      expect(toolCallsOf(result)).toBe(0);
+    });
+
+    it('한도와 불완전한 답은 따로 센다', async () => {
+      llmReplies(
+        cutReply('', SEARCH),
+        reply('', SEARCH, SEARCH),
+        reply('', SEARCH),
+        reply('', SEARCH),
+        reply('내일 도착해요'),
+      );
+
+      const result = await run();
+
+      expect(search).toHaveBeenCalledTimes(LIMIT);
+      expect(sent.map((s) => s.toolChoice)).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'none',
+      ]);
+      expect(answerOf(result)).toBe('내일 도착해요');
+    });
+
+    it('한도에 닿은 뒤의 불완전한 답은 한도를 넘은 것으로 다룬다', async () => {
+      llmReplies(
+        reply('', SEARCH, SEARCH),
+        cutReply('', SEARCH),
+        reply('내일 도착해요'),
+      );
+
+      await run();
+
+      expect(errorOf(sent[2].messages.at(-1)!)).toBe(
+        'tool_call_budget_exceeded',
+      );
+      expect(sent[2].toolChoice).toBeUndefined();
+    });
+  },
+);
+
+it('불완전한 답이 부른 입력 폼은 띄우지 않는다', async () => {
+  const form = cutReply('', 'render_form');
+  form.toolCalls[0].arguments = JSON.stringify({
+    fields: [{ name: 'email', type: 'email', label: '이메일' }],
+  });
+  llmReplies(form, reply('이메일을 적어 주세요'));
+
+  const result = await nextTurn(0, {
+    mode: 'multi_turn',
+    presentationTools: [{ type: 'form' }],
+  });
+
+  expect(result._resumeState!.pendingFormToolCall).toBeUndefined();
+  expect(errorOf(sent[1].messages.at(-1)!)).toBe('TOOL_CALL_INCOMPLETE');
 });
