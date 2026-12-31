@@ -1934,7 +1934,9 @@ describe('AiTurnOrchestrator', () => {
           { id: executionId, status: ExecutionStatus.RUNNING } as never,
           executionId,
           sopNode as Node,
-          contextService.createContext(executionId, workflowId),
+          contextService.createContext(executionId, workflowId, {
+            recursionDepth: 2,
+          }),
           nodeExec as never,
           { messages: [], turnCount: 1 },
           payload,
@@ -1977,10 +1979,11 @@ describe('AiTurnOrchestrator', () => {
         const stored = nodeExec.outputData as Record<string, unknown>;
         expect(stored.port).toBe('error');
         expect(stored._resumeState).toBeUndefined();
-        // 다시 돌릴 상태는 노드 실행 출력에 남는다(보존 예외).
+        // 다시 돌릴 상태는 노드 실행 출력에 남는다(보존 예외). 몇 단계 안쪽에서 돌았는지도 함께 적는다.
         expect(stored._retryState).toEqual({
           lastUserMessage: '환불도 해 주세요',
           lastUserMessageSource: 'ai_message',
+          callDepth: 2,
         });
         // 저장 행은 출력에 남기지 않는다.
         expect(stored._sopTraceRows).toBeUndefined();

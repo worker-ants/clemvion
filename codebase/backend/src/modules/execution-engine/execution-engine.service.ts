@@ -174,6 +174,7 @@ import {
 } from './utils/node-execution-rows';
 import {
   RETRIED_NODE_EXECUTION_KEY,
+  RETRY_CALL_DEPTH_KEY,
   type ResumeCheckpoint,
 } from './utils/resume-state.schema';
 import {
@@ -304,6 +305,7 @@ import type {
   ParkEntryDispatch,
 } from './park-entry-dispatch';
 import { buildParkEntryRegistry } from './park-entry-dispatch';
+import { withCallDepth } from './retry-call-path';
 import {
   CALL_STACK_SCHEMA_VERSION,
   ResumeCallStack,
@@ -6470,6 +6472,7 @@ export class ExecutionEngineService
       lastUserMessageSource,
       approval,
       [RETRIED_NODE_EXECUTION_KEY]: _retriedNodeExecutionId,
+      [RETRY_CALL_DEPTH_KEY]: _callDepth,
       ...resumeFields
     } = retryState as Record<string, unknown> & {
       expiresAt?: unknown;
@@ -6481,6 +6484,7 @@ export class ExecutionEngineService
     void _expiresAt;
     void _schemaVersion;
     void _retriedNodeExecutionId;
+    void _callDepth;
 
     const rawNodeConfig = node.config ?? {};
     const resolvedConfig = this.resolveRetryNodeConfig(
@@ -7206,7 +7210,7 @@ export class ExecutionEngineService
           node,
           nodeExecution,
           context.parentNodeExecutionId,
-          output,
+          withCallDepth(output, context),
           finalOutput,
           outgoingEdgeMap,
         );

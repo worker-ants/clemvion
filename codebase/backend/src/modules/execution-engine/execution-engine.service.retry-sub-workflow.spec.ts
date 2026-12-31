@@ -1047,12 +1047,36 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
       await expectRejected(/call path/);
     });
 
+    it('자기 자신을 부른 워크플로우에서 호출 노드가 지워졌으면 거절한다', async () => {
+      // 호출 노드를 지우면 새 행의 부모가 NULL 이 된다. 노드가 실행의 워크플로우에 있어 깊이로만 가려낼 수 있다.
+      armGraphs(topGraph(TOP_WF, { extra: [agent()] }));
+      addSpawnedRow(null, { callDepth: 1 });
+
+      await expectRejected(/call path/);
+    });
+
     it('다른 워크플로우의 노드인데 부모 행이 없으면 거절한다', async () => {
       // 부모 행을 남기기 전에 만든 옛 행이다. 어느 호출에서 돌았는지 알 수 없다.
       armGraphs(subGraph(), topGraph(SUB_WF));
       addSpawnedRow(null);
 
       await expectRejected(/call path/);
+    });
+  });
+
+  it.each([
+    ['맨 바깥에서 돌던 노드', { callDepth: 0 }],
+    ['호출 깊이를 적기 전에 실패한 노드', {}],
+  ])('%s는 부모 행이 없어도 이어 간다', async (_name, retryState) => {
+    armGraphs(topGraph(SUB_WF, { extra: [agent()] }), subGraph());
+    addSpawnedRow(null, retryState);
+    const handler = registerAgent(endedTurn);
+
+    await retry();
+
+    expect(handler.processMultiTurnMessage).toHaveBeenCalledTimes(1);
+    expect(rows.get(SPAWNED)).toMatchObject({
+      status: NodeExecutionStatus.COMPLETED,
     });
   });
 

@@ -3,6 +3,7 @@ import { Node } from '../nodes/entities/node.entity';
 import {
   callPathFrames,
   resolveCallPath,
+  withCallDepth,
   type NodeRow,
 } from './retry-call-path';
 
@@ -25,7 +26,7 @@ const parent = (
 });
 const target = (workflowId: string, containerId: string | null = null) =>
   ({ workflowId, containerId }) as Node;
-const execution = { workflowId: TOP };
+const execution = { workflowId: TOP, recursionDepth: 0 };
 
 describe('resolveCallPath', () => {
   const call = parent('call', TOP);
@@ -79,6 +80,64 @@ describe('resolveCallPath', () => {
     ['노드가 컨테이너 본문에 있으면', [call], true, target(SUB, 'loop')],
   ])('%s 이어 갈 수 없다', (_when, parents, complete, node) => {
     expect(resolveCallPath(execution, node, { parents, complete })).toBeNull();
+  });
+
+  describe('턴이 끝날 때 적은 호출 깊이가 있으면', () => {
+    // 워크플로우가 자기 자신을 부르면 안쪽 노드도 실행의 워크플로우에 있다. 호출 노드를 지우면 부모가 NULL 이 된다.
+    const inner = target(TOP);
+    const noParent = { parents: [], complete: true };
+
+    it('호출 노드가 지워져 사슬이 깊이보다 짧으면 이어 갈 수 없다', () => {
+      expect(resolveCallPath(execution, inner, noParent, 1)).toBeNull();
+      expect(
+        resolveCallPath(
+          execution,
+          inner,
+          { parents: [call], complete: true },
+          2,
+        ),
+      ).toBeNull();
+    });
+
+    it('사슬의 길이와 같으면 그대로 이어 간다', () => {
+      expect(resolveCallPath(execution, inner, noParent, 0)).toEqual([]);
+      expect(
+        resolveCallPath(
+          execution,
+          inner,
+          { parents: [call], complete: true },
+          1,
+        ),
+      ).toEqual([call]);
+    });
+
+    it('비동기로 불린 실행은 그 실행의 깊이부터 센다', () => {
+      const child = { workflowId: TOP, recursionDepth: 2 };
+      expect(resolveCallPath(child, inner, noParent, 2)).toEqual([]);
+      expect(resolveCallPath(child, inner, noParent, 3)).toBeNull();
+    });
+  });
+});
+
+describe('withCallDepth', () => {
+  it('다시 시도할 상태에 노드가 돈 호출 깊이를 적고 받은 값은 바꾸지 않는다', () => {
+    const output = {
+      port: 'error',
+      _retryState: { lastUserMessage: 'hi' },
+    };
+
+    expect(withCallDepth(output, { recursionDepth: 2 })).toEqual({
+      port: 'error',
+      _retryState: { lastUserMessage: 'hi', callDepth: 2 },
+    });
+    expect(output._retryState).toEqual({ lastUserMessage: 'hi' });
+  });
+
+  it.each([
+    ['다시 시도할 상태가 없는 출력', { port: 'error' }],
+    ['객체가 아닌 출력', null],
+  ])('%s은 그대로 돌려준다', (_name, output) => {
+    expect(withCallDepth(output, { recursionDepth: 1 })).toBe(output);
   });
 });
 

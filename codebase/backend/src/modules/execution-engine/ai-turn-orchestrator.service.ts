@@ -54,6 +54,7 @@ import type { ContinuationPayload } from './queues/continuation-execution.queue'
 import { parallelDepthOf } from './graph/parallel-precheck';
 import { ExecutionCancelledError } from './workflow-errors';
 import { assertLinkedTransitionApplied } from './linked-transition-guard';
+import { withCallDepth } from './retry-call-path';
 import {
   RehydrationError,
   aiPersistedInteractionTypeOf,
@@ -1653,7 +1654,11 @@ export class AiTurnOrchestrator {
               record,
             )
         : undefined;
-    const adapted = adaptHandlerReturn(errorResult);
+    // context 가 없으면 아래 `setNodeOutputs` 가 던진다.
+    const context = this.contextService.getContext(contextKey);
+    const adapted = adaptHandlerReturn(
+      context ? withCallDepth(errorResult, context) : errorResult,
+    );
     const portRouted = this.driver.applyPortSelection(
       toEngineFlatShape(adapted),
     );
