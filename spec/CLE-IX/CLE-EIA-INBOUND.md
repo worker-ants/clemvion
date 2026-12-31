@@ -2,19 +2,19 @@
 id: "CLE-EIA-INBOUND"
 title: "EIA 수신 API와 SSE"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-EIAIN-001", "REQ-EIAIN-002", "REQ-EIAIN-003", "REQ-EIAIN-004", "REQ-EIAIN-005", "REQ-EIAIN-006", "REQ-EIAIN-007", "REQ-EIAIN-008", "REQ-EIAIN-009", "REQ-EIAIN-010", "REQ-EIAIN-011", "REQ-EIAIN-012", "REQ-EIAIN-013", "REQ-EIAIN-014", "REQ-EIAIN-015", "REQ-EIAIN-016", "REQ-EIAIN-017", "REQ-EIAIN-018", "REQ-EIAIN-019", "REQ-EIAIN-020", "REQ-EIAIN-021", "REQ-EIAIN-022", "REQ-EIAIN-023", "REQ-EIAIN-024", "REQ-EIAIN-025", "REQ-EIAIN-026", "REQ-EIAIN-027", "REQ-EIAIN-028", "REQ-EIAIN-029", "REQ-EIAIN-030", "REQ-EIAIN-031", "REQ-EIAIN-032", "REQ-EIAIN-033", "REQ-EIAIN-034", "REQ-EIAIN-035", "REQ-EIAIN-036", "REQ-EIAIN-037", "REQ-EIAIN-038", "REQ-EIAIN-039", "REQ-EIAIN-040", "REQ-EIAIN-041", "REQ-EIAIN-042", "REQ-EIAIN-043", "REQ-EIAIN-044", "REQ-EIAIN-045", "REQ-EIAIN-046", "REQ-EIAIN-047", "REQ-EIAIN-048", "REQ-EIAIN-049"]
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "689038343786d0f5f26756eb2011dd018194ef2cb9789f638a897c14ca595f27"
+content_hash: "a529692697d7f38b531199f3e4c7f6d5c9a2063eb1e7b4ef74dbef583f8f1090"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-TNNA2J"
 source_paths: ["spec/5-system/14-external-interaction-api.md"]
-mirror_sha256: "a8727dc7ef8d85e214f3914a5910b1379aa822b66c3b94c179bb83f8547c87c2"
-etag: "sha256-4987a61b1ded94571170d7674f12fb7b0787b96aca31aea85665b5e0cda9d390"
+mirror_sha256: "7b1316199b807b776465b1dca8d38b30d2f575e81ecccf8c97b1a75ec5e08e7f"
+etag: "sha256-9a3fe976426852d731bc4ef17a8b14d642d031ab6247a47984c9f29972aca324"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/14-external-interaction-api.md` (§3.2, §5, §11, Rationale R3·R5·R8·R11·R13·R14·R16·R17 앞부분·R18·R-replay-unavailable) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -52,7 +52,7 @@ etag: "sha256-4987a61b1ded94571170d7674f12fb7b0787b96aca31aea85665b5e0cda9d390"
 - REQ-EIAIN-012 WHILE SSE 연결이 열려 있는 동안 THE SYSTEM SHALL 15초마다 `: heartbeat` 주석 줄을 보낸다. (원본: EIA-IN-08)
 - REQ-EIAIN-013 IF 한 실행의 SSE 동시 연결이 모든 서버 인스턴스를 합해 3개를 넘으면 THE SYSTEM SHALL `429 TOO_MANY_CONNECTIONS` 로 거부한다. (원본: EIA-IN-09)
 - REQ-EIAIN-014 WHEN 백엔드가 이벤트를 내면 THE SYSTEM SHALL 같은 리전의 SSE 클라이언트가 평균 100ms 안에 받게 한다. (원본: EIA-NF-02)
-- REQ-EIAIN-015 WHEN 버튼 없이 자동으로 진행하는 Presentation 노드(`carousel`·`table`·`chart`·`template`)가 완료되면 THE SYSTEM SHALL SSE 로 `execution.message` 를 보낸다. (원본: §5.2, R18)
+- REQ-EIAIN-015 WHEN 버튼 없이 자동으로 진행하는 Presentation 노드(`carousel`·`table`·`chart`·`template`)가 에러 없이 완료되면 THE SYSTEM SHALL SSE 로 `execution.message` 를 보낸다. (원본: §5.2, R18)
 - REQ-EIAIN-016 WHEN 클라이언트가 `GET /api/external/executions/:executionId` 를 부르면 THE SYSTEM SHALL `status`·`currentNode`·`context`·`result`·`error`·`durationMs`·`seq`·`updatedAt` 를 담은 현재 상태를 돌려준다. (원본: EIA-IN-04)
 - REQ-EIAIN-017 WHILE 실행이 입력 대기인 동안 THE SYSTEM SHALL 상태 조회의 `currentNode` 와 `context` 를 대기 중인 노드 실행 출력에서 복원해 SSE `waiting_for_input` 과 같은 형식으로 채운다. (원본: §5.3)
 - REQ-EIAIN-018 WHILE 실행이 입력 대기인 동안 THE SYSTEM SHALL 상태 조회 `context.conversationThread` 에 영속 대화 스레드 스냅샷을 싣고, 스냅샷이 없으면 키를 생략한다. (원본: §5.3)
@@ -192,4 +192,5 @@ etag: "sha256-4987a61b1ded94571170d7674f12fb7b0787b96aca31aea85665b5e0cda9d390"
 ### 버퍼 만료를 명시 신호로 알린다
 
 → [EIA 수신 API — SSE 이벤트 스트림](CLE-EIA-INBOUND-STREAM.md#버퍼-만료를-명시-신호로-알린다)
+
 

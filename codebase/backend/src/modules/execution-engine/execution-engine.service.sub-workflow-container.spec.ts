@@ -364,28 +364,65 @@ describe('컨테이너 본문 · 병렬 분기에서 부른 서브 워크플로�
       );
     });
 
-    it('use_default_output 의 기본 출력이 다음 노드의 입력이 된다', async () => {
-      const next = register('next', (input) =>
-        Promise.resolve(mockOutput(input)),
-      );
-      const sub = waitingGraph();
-      sub.nodes[1] = {
-        ...sub.nodes[1],
-        config: {
-          errorHandling: {
-            policy: 'use_default_output',
-            defaultOutput: { answer: '나중에' },
+    it.each([
+      ['평범한 객체', { answer: '나중에' }],
+      ['입력 대기 모양', { status: 'waiting_for_input', answer: '나중에' }],
+      ['고른 포트가 든 모양', { _selectedPort: 'x', answer: '나중에' }],
+    ])(
+      'use_default_output 의 기본 출력이 %s 이어도 다음 노드의 입력이 된다',
+      async (_n, defaultOutput) => {
+        const next = register('next', (input) =>
+          Promise.resolve(mockOutput(input)),
+        );
+        const sub = waitingGraph();
+        sub.nodes[1] = {
+          ...sub.nodes[1],
+          config: {
+            errorHandling: {
+              policy: 'use_default_output',
+              defaultOutput,
+            },
           },
-        },
-      };
-      sub.nodes.push(graphNode('next', 'next'));
-      sub.edges.push(graphEdge('w', 'out', 'next'));
+        };
+        sub.nodes.push(graphNode('next', 'next'));
+        sub.edges.push(graphEdge('w', 'out', 'next'));
 
-      await run({ [workflowId]: graphOf('stop'), [SUB_WF]: sub });
+        await run({ [workflowId]: graphOf('stop'), [SUB_WF]: sub });
+
+        expectNoWaitLeft();
+        expect(next).toHaveBeenCalledTimes(attempts);
+        expect(JSON.stringify(next.mock.calls[0][0])).toContain('나중에');
+      },
+    );
+
+    it('본문이나 분기에 바로 놓인 노드의 기본 출력이 입력 대기 모양이어도 막지 않는다', async () => {
+      register('boom', () => Promise.reject(new Error('실패')));
+      const graph = graphOf('stop');
+      graph.nodes = graph.nodes.map((n) =>
+        n.id === 'call'
+          ? {
+              ...n,
+              type: 'boom',
+              config: {
+                errorHandling: {
+                  policy: 'use_default_output',
+                  defaultOutput: { status: 'waiting_for_input' },
+                },
+              },
+            }
+          : n,
+      );
+
+      await run({ [workflowId]: graph });
 
       expectNoWaitLeft();
-      expect(next).toHaveBeenCalledTimes(attempts);
-      expect(JSON.stringify(next.mock.calls[0][0])).toContain('나중에');
+      expect(nodeEvents(NodeEventType.NODE_COMPLETED, 'call')).toHaveLength(
+        attempts,
+      );
+      expect(sink).toHaveBeenCalledTimes(1);
+      expect(executionEvents()).toContain(
+        ExecutionEventType.EXECUTION_COMPLETED,
+      );
     });
 
     it('본문이나 분기에 바로 놓인 노드에는 에러 처리 정책을 적용하지 않는다', async () => {

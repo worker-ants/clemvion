@@ -294,6 +294,7 @@ export const editor: Dict["editor"] = {
     systemErrorRetryFailedInternal:
       "The retry couldn't be started. Please run the workflow again.",
   },
+  usedDefaultOutput: "An error occurred, so the default output was used.",
   expression: {
     insertVariable: "Insert variable",
     sourceItemDetail: "Current row item",

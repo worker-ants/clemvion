@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-MULTI"
 title: "AI 에이전트 노드 출력 — 멀티턴"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "61970787c24096632d0fd27e653cfb568553e62a8f8c16042f094178ac379bc5"
+content_hash: "8411035d563a2767d12cd7c18b5304987f7740d7b0d81b908416f98567510387"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-0PKK78"
 source_paths: []
-mirror_sha256: "09b29fa58e168fbf59a366016c483085f0e255ce69c7ad42027f2f709f3ef131"
-etag: "sha256-6adee8e2b68b8b873770323e603a31d3cfc5827e320f5114133da16ba4eb9b8d"
+mirror_sha256: "14236a808cb860c5c7906c1e3668e723956d35c97d50912fb9dea229d078b17a"
+etag: "sha256-46202b2fc502893a7350d90361812a606a47353908f41101a2d518e0067dd41c"
 ---
 ## 개요
 
@@ -341,7 +341,7 @@ LLM 이 조건 도구를 불렀을 때다. 형태는 단일 턴 조건 매칭과
 
 멀티턴 에러의 `details` 도 단일 턴 에러와 같은 분류 함수(`extractAiTurnErrorPayload`)로 만든다. 에러 객체가 실은 `details`(민감값 제거) 위에 `retryable` 과 `retryAfterSec` 를 얹은 것이라 provider·statusCode 같은 키는 에러 객체에 있을 때만 들어간다.
 
-**`_retryState`**: `retryable === true` 일 때만 싣는다. 형태는 입력 대기의 `_resumeState` 부분집합에 `expiresAt`(ISO 8601, TTL 기본 60분)을 더한 것이다. 자격 증명은 허용 목록 방식으로 애초에 뺀다. 표현식 resolver·자동완성에 노출하지 않는다(Principle 4.2, 4.2.1). `retryable === false` 면 `_retryState` 를 내지 않아 재시도에 들어갈 수 없다.
+**`_retryState`**: `retryable === true` 일 때만 싣는다. 형태는 입력 대기의 `_resumeState` 부분집합에 `expiresAt`(ISO 8601, TTL 기본 60분) 같은 [재시도 필드](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#421-보존-예외--_resumecheckpoint--_retrystate)를 더한 것이다. 자격 증명은 허용 목록 방식으로 애초에 뺀다. 표현식 resolver·자동완성에 노출하지 않는다(Principle 4.2, 4.2.1). `retryable === false` 면 `_retryState` 를 내지 않아 재시도에 들어갈 수 없다.
 
 멀티턴 에러 종결에서도 부분 결과(`output.result` 의 `messages`·`turnCount` 등)와 `output.error` 가 함께 있을 수 있다. 에러인지는 `output.error` 가 있는지로 판단한다.
 
@@ -394,3 +394,4 @@ form · buttons 경로만 `resumed` 스냅샷을 내던 계약을 사람 결정�
 결정일: 2026-12-20
 
 핸들러는 전부터 폼 정보를 `output.interaction` 에 실었지만 이 문서의 입력 대기 표에는 없었다. 실행 화면을 새로 열면 대기 이벤트를 받지 못하므로 화면은 저장된 이 필드로 폼을 복원한다. 화면이 읽는 값이 되었으므로 계약으로 적었다. 이 값은 사용자 입력 기록이 아니라서 노드 출력 규약 Principle 4 의 예외다. 구현이 먼저 있어 이름과 자리를 그대로 두었다. `output.interaction` 이 있는지만 보고 재개된 출력이라고 판단하면 안 되고 `status` 나 `type` 을 봐야 한다. 저장 형태와 조회 응답의 마스킹은 바꾸지 않았다. 이 결정은 NERV Task `CLE-T-G4RZ2Y` 에서 내렸다.
+

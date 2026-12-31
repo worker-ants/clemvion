@@ -47,18 +47,10 @@ Changing `Error Handling` to `Use Default Output` exposes a JSON editor.
 ```
 </Example>
 
-- If you don't provide a default, a type-aware auto default is used.
-
-<FieldTable rows={[
-  { name: "Object", type: "Default", description: "`{}`" },
-  { name: "Array", type: "Default", description: "`[]`" },
-  { name: "String", type: "Default", description: "`\"\"`" },
-  { name: "Number", type: "Default", description: "`0`" },
-  { name: "Boolean", type: "Default", description: "`false`" },
-  { name: "Null/Unknown", type: "Default", description: "`null`" }
-]} />
-
-- `NodeExecution.status` is `completed`, but a warning is recorded alongside.
+- If you leave the editor empty, `null` is used as the output value.
+- Keys named `status` or `port` inside the default value are passed to the next node as plain data. They never make the node wait for input or switch to another port.
+- The node's status is `completed`. On the canvas the node shows a yellow warning icon instead of the green check, and the run results say that the default output was used. The original error is in the **Error** tab.
+- When a display node such as a carousel or a form ends with its default output, nothing is sent to chat channels.
 
 **When to use it**: when an external API occasionally fails and a **safe fallback** keeps the flow healthy — e.g. returning an empty object when a cache lookup fails.
 

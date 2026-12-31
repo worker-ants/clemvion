@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "4537c5073fb119468459bd86d91437b349161e35cf5404c2a8951fab3c578a10"
+content_hash: "1664dfd62525c10047090075f41d7668766e3fd1b49462e9d257266f5bea9c4b"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-TNNA2J"
 source_paths: []
-mirror_sha256: "11dcde25b8d143f4001ccbdd818ce511e253952538204517d68e3d4bf494d4ab"
-etag: "sha256-39604d4adde0c74c311b1b08677ab1c32f1b9a598e6340c59f3e78df8d46b051"
+mirror_sha256: "cb9c9e6b8bc79e910e4c552b4db946c002a8f0ede7b6c46fcd95f74afc8cf32f"
+etag: "sha256-f6576d6e1679e246f7ef70e13f11f3c8efc1a6de98c7b6ae77590fa0083da92c"
 ---
 ## 개요
 
@@ -98,7 +98,7 @@ etag: "sha256-39604d4adde0c74c311b1b08677ab1c32f1b9a598e6340c59f3e78df8d46b051"
 
 | 항목 | 설명 |
 | --- | --- |
-| 원본 | `NodeExecution.error`. 개별 노드 실행이 실패할 때 기록한다. |
+| 원본 | `NodeExecution.error`. 개별 노드 실행이 실패할 때 기록한다. 에러 처리 정책으로 건너뛴 노드(`skipped`)와 기본 출력으로 끝난 노드(`completed`)에도 원래 에러를 남긴다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md)). |
 | 복사 | `Execution.error`. 실행이 `failed` 로 바뀔 때 **최초 `failed` 노드 실행**의 에러 정보에 `nodeId` 를 붙여 복사한다. |
 | 직접 기록 | **복사가 유일한 채움 경로는 아니다.** 엔진 인프라 사유로 끝날 때는 복사할 노드 에러가 없어 엔진이 `Execution.error` 를 직접 쓴다. 큐 대기 한도 초과는 노드가 시작된 적이 없어 `Execution.error = { code: EXECUTION_QUEUE_WAIT_TIMEOUT, message }` 를 직접 UPDATE 한다. 이 경로의 종결 상태는 `failed` 가 아니라 **`cancelled`** 라 에러 코드 문서의 "엔진 수준 에러"(실패) 목록에는 나오지 않는다. rehydration 실패, stalled 재배달 소진, 실행 시간 한도 초과, 안전 종료도 노드 에러 복사가 아니다. `RESUME_*` 는 `cancelled`, `WORKER_HEARTBEAT_TIMEOUT` 은 `failed` 로 끝난다. [재시도 턴이 돌다 서버가 멈춘 실행](CLE-EXEC-RECOVERY-LEFTOVER.md#멈춘-재시도-턴의-실행)은 `failed` 그대로이고 부팅 복구 스캔이 `SERVER_INTERRUPTED` 를 쓴다. 코드와 종결 상태 전체는 [상태별 종결 코드](CLE-EXEC-DATA.md#상태별-종결-코드) 에 있다. |
 | 구조 | `{ nodeId: "uuid" \| null, code: "ERROR_CODE" \| null, message: "에러 설명", details?: {...} }`. `nodeId` 는 노드 없는 엔진 인프라 실패(워커 크래시 등)에서 `null` 이다. `code` 는 분류할 코드가 없는 일반 `catch` 경로에서 `null` 이다. `details` 는 노드 핸들러 결과의 `output_data.error.details`([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md))에서 오며 `NodeExecution.error` 표에는 없다. 억지 대체 코드를 넣지 않는 이유는 [External Interaction API](../CLE-IX/CLE-EIA.md) §6.4 에 있다. |
@@ -188,5 +188,6 @@ V001 은 `execution.execution_path UUID[]` 컬럼에 노드 실행 순서를 담
 ### 인증 설정 호출 집계는 실행 행을 다시 쓴다
 
 통합은 전용 `IntegrationUsageLog` 를 두지만 인증 설정의 "호출" 은 워크플로우 실행과 1:1 이다. 전용 로그를 두면 같은 사실을 두 번 기록하게 된다. 그래서 인증 설정 사용 내역은 실행 행을 트리거 조인으로 다시 쓴다.
+
 
 

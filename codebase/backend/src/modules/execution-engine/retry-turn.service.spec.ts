@@ -117,7 +117,6 @@ describe('RetryTurnService', () => {
       buildResumeCheckpoint: jest.fn(),
       isCheckpointEligibleNodeType: jest.fn().mockReturnValue(false),
       contextKeyOf: jest.fn((ctx: { executionId: string }) => ctx.executionId),
-      applyPortSelection: jest.fn((o: unknown) => o),
       rehydrateContext: jest.fn(),
       loadAndBuildGraph: jest.fn(),
       runNodeDispatchLoop: jest.fn().mockResolvedValue({ parked: false }),

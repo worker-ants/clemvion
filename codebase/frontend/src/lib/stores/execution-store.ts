@@ -250,8 +250,11 @@ export interface ConversationItem {
 
 /** 마지막 턴 재시도를 기다리는 중일 때의 표시(`ExecutionState.pendingLastTurnRetry`). */
 export interface PendingLastTurnRetry {
-  /** 재시도한(실패한) 노드 실행 행 ID. 응답에서 같은 노드의 새 행을 찾는 기준이다. */
-  nodeExecutionId: string;
+  /**
+   * 재시도한(실패한) 노드 실행 행 ID. 응답에서 같은 노드의 새 행을 찾는 기준이다. 이 화면에서 재시도를
+   * 보내지 않고 서버 응답으로 재시도 중임을 알았으면(`enterLastTurnRetry`) `null` 이다.
+   */
+  nodeExecutionId: string | null;
 }
 
 /**
@@ -387,12 +390,13 @@ interface ExecutionState {
   isWaitingAiResponse: boolean;
   promptRender: PromptRender;
   /**
-   * 마지막 턴 재시도(`execution.retry_last_turn`) ack 가 성공한 뒤 재시도 턴이 끝나기를
-   * 기다리는 중이면 재시도한 노드 실행 ID. 실행은 재시도 턴이 끝날 때까지 `failed` 라서
+   * 마지막 턴 재시도 턴이 끝나기를 기다리는 중이라는 표시. 이 화면에서 보낸
+   * `execution.retry_last_turn` 의 ack 가 성공하거나(`markLastTurnRetryPending`) 서버 응답에서
+   * 재시도 중임을 알면(`enterLastTurnRetry`) 남긴다. 실행은 재시도 턴이 끝날 때까지 `failed` 라서
    * (CLE-EXEC-STATE-RETRY 재진입 흐름) REST 폴링 대체 경로는 이 값을 보고 멈춘 폴링을 다시
    * 켜고 `applyExecutionSnapshot` 은 그동안의 `failed` 응답을 다시 적용하지 않는다.
    *
-   * 실패한 실행에서만 남는다(`markLastTurnRetryPending`). `CLEAR_INPUT_AFFORDANCE` 를 쓰는
+   * 실패한 실행에서만 남는다. `CLEAR_INPUT_AFFORDANCE` 를 쓰는
    * 액션(실패 · 완료 · 재개 · 새 실행 · reset)과 입력 대기로 넘어가는 `pauseFor*` 가 지운다.
    * 재시도 턴이 입력 대기로 park 했으면 재시도는 끝난 것이다.
    */
@@ -553,13 +557,6 @@ interface ExecutionState {
    * matching item is found (the snapshot path will recreate it later).
    */
   updateToolItem: (toolCallId: string, patch: Partial<ConversationItem>) => void;
-  /**
-   * Flip every pending tool item to `error`. Called when the execution or
-   * the AI Agent node terminates without sending matching
-   * `tool_call_completed` events (e.g. backend crash mid-call) so the
-   * timeline doesn't keep an infinite spinner.
-   */
-  flushPendingToolItemsAsError: (reason: string) => void;
   updateConversationConfig: (config: unknown) => void;
   setWaitingAiResponse: (value: boolean) => void;
   /**
@@ -567,6 +564,13 @@ interface ExecutionState {
    * 가 아니면 아무것도 하지 않는다. 재시도 턴이 이미 상태를 바꾼 뒤 늦게 온 ack 다.
    */
   markLastTurnRetryPending: (nodeExecutionId: string) => void;
+  /**
+   * 서버 응답이 마지막 턴 재시도 중이라고 알릴 때 부른다(`isRetryingLastTurn`). 재시도를 보내지 않은
+   * 화면(새로고침 · 다른 사용자 · 실행 이력)이 재시도 중임을 아는 길이다. 이미 기다리는 중이면 재시도한
+   * 행 ID 와 응답 대기 표시를 그대로 둔다. 실행이 끝난 것이 아니라서 `failExecution` 과 달리 에러를
+   * 적지 않고 기다리던 도구 항목도 닫지 않는다.
+   */
+  enterLastTurnRetry: () => void;
   /** 마지막 턴 재시도 대기 표시만 지운다(`pendingLastTurnRetry`). 재시도 턴이 입력 대기로 park 했을 때 쓴다. */
   clearLastTurnRetryPending: () => void;
   /**
@@ -809,6 +813,19 @@ function freshPromptRender(
   return { epoch: state.promptRender.epoch + 1, restoredInputs: null };
 }
 
+/** 결과를 기다리던 도구 항목을 에러로 닫는다. 닫을 항목이 없으면 받은 배열을 그대로 돌려준다. */
+function closePendingToolItems(
+  items: ConversationItem[],
+  reason: string,
+): ConversationItem[] {
+  const isPending = (i: ConversationItem) =>
+    i.type === "tool" && i.toolStatus === "pending";
+  if (!items.some(isPending)) return items;
+  return items.map((i) =>
+    isPending(i) ? { ...i, toolStatus: "error" as const, error: reason } : i,
+  );
+}
+
 /**
  * 들어온 노드 결과가 마지막 턴 재시도의 새 행이 끝났다는 뜻인지. 새 행은 재시도한 행과 같은
  * 노드의 다른 노드 실행 행이다. 그 행이 `failed` · `cancelled` 로 들어오면 재시도는 끝났다.
@@ -817,6 +834,9 @@ function freshPromptRender(
  * 실행은 처음부터 `failed` 라 `failExecution` 이 다시 불리지 않으므로 여기서 재시도 대기와
  * 응답 대기 표시를 끝낸다. 재진입한 턴이 다시 실패할 때도 같은 이벤트가 먼저 오는데, 뒤따르는
  * `execution.failed` 가 같은 값을 다시 쓸 뿐이다.
+ *
+ * 재시도한 행을 모르면(`enterLastTurnRetry`) 가리지 않는다. 서버가 재시도 중이라고 답한 뒤라 워커는 이미
+ * 재진입했고, 그 턴이 끝나면 실행 이벤트가 오거나 응답에 종료 시각이 찬다.
  */
 function isLastTurnRetryClosedBy(
   state: Pick<
@@ -825,14 +845,14 @@ function isLastTurnRetryClosedBy(
   >,
   result: NodeResult,
 ): boolean {
-  const pending = state.pendingLastTurnRetry;
-  if (!pending || !result.nodeExecutionId) return false;
+  const retriedId = state.pendingLastTurnRetry?.nodeExecutionId;
+  if (!retriedId || !result.nodeExecutionId) return false;
   if (result.status !== "failed" && result.status !== "cancelled") return false;
-  if (result.nodeExecutionId === pending.nodeExecutionId) return false;
-  const idx = state.nodeResultIndexByExecId.get(pending.nodeExecutionId);
+  if (result.nodeExecutionId === retriedId) return false;
+  const idx = state.nodeResultIndexByExecId.get(retriedId);
   const retried = idx === undefined ? undefined : state.nodeResults[idx];
   return (
-    retried?.nodeExecutionId === pending.nodeExecutionId &&
+    retried?.nodeExecutionId === retriedId &&
     retried.nodeId === result.nodeId
   );
 }
@@ -1125,9 +1145,14 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
     set({ status: "completed", ...CLEAR_INPUT_AFFORDANCE }),
 
   // §9.7.1 + §9.9 Inv-6 — failExecution 은 입력 affordance 만 클리어, conversation 은 보존
-  // (2026-05-23 사용자 보고 — Gemini 429 quota 시 대화 전체 소실 회귀 차단)
+  // (2026-05-23 사용자 보고 — Gemini 429 quota 시 대화 전체 소실 회귀 차단). 끝난 실행에서는 도구 결과가
+  // 더 오지 않으므로 기다리던 도구 항목은 에러로 닫는다. 실패를 이벤트 · 스냅샷 · 폴링 중 어디로 알아도 같다.
   failExecution: (error?: string, errorCode?: string) =>
     set((state) => {
+      const conversationMessages = closePendingToolItems(
+        state.conversationMessages,
+        error ?? "Execution failed before the tool completed",
+      );
       if (error && state.executionId) {
         const filled = fillInterruptedNodeErrorCode(
           state.nodeResults,
@@ -1146,19 +1171,18 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
           status: "failed" as ExecutionStatus,
           nodeStatuses: updated,
           nodeResults,
+          conversationMessages,
           ...CLEAR_INPUT_AFFORDANCE,
         };
       }
       return {
         status: "failed" as ExecutionStatus,
+        conversationMessages,
         ...CLEAR_INPUT_AFFORDANCE,
       };
     }),
 
-  cancelExecution: () => {
-    get().flushPendingToolItemsAsError(EXECUTION_CANCELLED_MESSAGE);
-    get().failExecution(EXECUTION_CANCELLED_MESSAGE);
-  },
+  cancelExecution: () => get().failExecution(EXECUTION_CANCELLED_MESSAGE),
 
   pauseForForm: (nodeId: string, formConfig: unknown) =>
     set((state) => ({
@@ -1445,20 +1469,6 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       return { conversationMessages: next };
     }),
 
-  flushPendingToolItemsAsError: (reason: string) =>
-    set((state) => {
-      let touched = false;
-      const next = state.conversationMessages.map((i) => {
-        if (i.type === "tool" && i.toolStatus === "pending") {
-          touched = true;
-          return { ...i, toolStatus: "error" as const, error: reason };
-        }
-        return i;
-      });
-      if (!touched) return {};
-      return { conversationMessages: next };
-    }),
-
   updateConversationConfig: (config: unknown) =>
     set((state) => {
       // Merge with existing config to preserve maxTurns etc.
@@ -1481,6 +1491,15 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
         ? { pendingLastTurnRetry: { nodeExecutionId } }
         : state,
     ),
+
+  enterLastTurnRetry: () =>
+    set((state) => ({
+      ...(state.status === "failed" ? {} : CLEAR_INPUT_AFFORDANCE),
+      status: "failed" as ExecutionStatus,
+      pendingLastTurnRetry: state.pendingLastTurnRetry ?? {
+        nodeExecutionId: null,
+      },
+    })),
 
   clearLastTurnRetryPending: () => set({ pendingLastTurnRetry: null }),
 

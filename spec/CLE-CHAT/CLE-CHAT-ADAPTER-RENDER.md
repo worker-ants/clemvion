@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER-RENDER"
 title: "채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-ADAPTER"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-ADAPTER"]
 area: "CLE-CHAT"
-content_hash: "d5459adbeab08c0df3a8a243e9d6e80b0cf42967d1c8873abc1c67d87c588f2a"
+content_hash: "d82c1550920acc55a6104226ed133240d088c756a46f0ee20a8f490396ba74c1"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-TNNA2J"
 source_paths: []
-mirror_sha256: "a8ca17b214349c61c52bef7c23e377bf3e452f5630a25cbc15fb445985fbbead"
-etag: "sha256-2a41dc53d2c2732a78b62f05d1a3d9209402ae7ea1645bb503fe4564b69c9a70"
+mirror_sha256: "012667927242b457637b15d13441c45ca5e06dd6f5a741a445c39d2d9ed8ce44"
+etag: "sha256-ec144696a0c67358e13cfb0b603d278d417995369177dace1f98c8a151a44398"
 ---
 ## 개요
 
@@ -35,7 +35,7 @@ etag: "sha256-2a41dc53d2c2732a78b62f05d1a3d9209402ae7ea1645bb503fe4564b69c9a70"
 | `execution.completed` | 없음(`status` 만) | `text` 1건. `languageHints.executionCompleted` |
 | `execution.failed` | `error.code`, `error.details.statusCode`(다른 필드 금지) | `text` 1건. [실행 실패 안내 분류](#실행-실패-안내-분류) 결과로 문구를 채운다. 시스템 의무는 [채팅 채널](CLE-CHAT-CORE.md) 이 정한다 |
 | `execution.cancelled` | `cancelledBy`, `error?.code` | `text` 1건. `error.code` 가 `RESUME_*` 접두 코드면 무엇이든(재개 실패 시스템 취소, [장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md)) 대화 세션 만료 안내 `languageHints.sessionExpired` 를 보내고, 그 밖은 일반 취소 안내를 보낸다. 이 안내 범위(`RESUME_*` 전부)의 기준은 이 규약이다 |
-| `execution.node.completed`(내부, 표시 전용 Presentation 만) | `node.type ∈ {template, carousel, table, chart}`, `output` | `template` 은 `output.output.rendered` 를 `text` 1건으로 보낸다([멘션 무력화](#멘션-무력화)). 실제 `extractRendered` 는 `rendered` → `payload.rendered` → `output.rendered` 를 훑어 옛 평평한 모양도 받는다. `carousel`·`table`·`chart` 는 시각형 텍스트 fallback(`renderCarouselFallback`·`renderTableFallback`·`renderChartFallback`)을 그대로 쓴다. 버튼 있는(블로킹) 경우와 Form 노드는 대상이 아니다(R-CCA-7 (d) · (e)) |
+| `execution.node.completed`(내부, 표시 전용 Presentation 만) | `node.type ∈ {template, carousel, table, chart}`, `output` | `template` 은 `output.output.rendered` 를 `text` 1건으로 보낸다([멘션 무력화](#멘션-무력화)). 실제 `extractRendered` 는 `rendered` → `payload.rendered` → `output.rendered` 를 훑어 옛 평평한 모양도 받는다. `carousel`·`table`·`chart` 는 시각형 텍스트 fallback(`renderCarouselFallback`·`renderTableFallback`·`renderChartFallback`)을 그대로 쓴다. 버튼 있는(블로킹) 경우와 Form 노드는 대상이 아니다(R-CCA-7 (d) · (e)). 에러 처리 정책 「기본 출력 사용」으로 끝난 노드(`error` 가 있는 이벤트)도 보내지 않는다. 그 출력은 표시할 내용이 아니라 다음 노드에 넘길 값이다 |
 
 ### 시각형 렌더 입력
 
@@ -156,6 +156,7 @@ SOP 에이전트 노드의 확인 카드(`sop_confirmation` 대기)와 선택지
 - (d) 버튼 때문에 블로킹으로 들어간 경우는 버튼 입력 대기 이벤트가 처리하므로 미리 걸러 중복을 막는다.
 - (e) Form 노드는 늘 블로킹이라 대상이 아니고 `node.type` 은 네 가지로 한정한다.
 - (f) Telegram 은 시각형 MarkdownV2 fallback, Slack·Discord 도 같은 fallback 정책이다. SSR PNG 는 후속 범위다.
+- (g) 기본 출력으로 끝난 노드는 보내지 않는다. 작성자가 적은 기본값은 표시용 모양이 아닐 수 있고 웹채팅의 `execution.message` 도 이때 나가지 않는다(2026-12-31, NERV Task `CLE-T-TNNA2J`).
 
 ### R-CCA-12 uiMapping.visualNode 를 세 값으로 바꾼다
 
@@ -215,3 +216,4 @@ Telegram 은 2026-11-15 사람 결정으로 현행 방식을 유지한다(NERV �
 결정일: 2026-11-26
 
 NERV Task `CLE-T-P0W82J` 에서 사람이 정했다. 발행처가 없는 이름이 표에 있으면 실제로 나가는 코드처럼 읽히고 enum 과 다른 문서로 다시 번진다. 그런 이름은 모르는 코드와 같이 안내한다. 실제로 나가는 코드의 안내는 바뀌지 않는다.
+

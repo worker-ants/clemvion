@@ -1547,6 +1547,34 @@ describe("마지막 턴 재시도 대기 표시", () => {
     expect(state.pendingLastTurnRetry).toBeNull();
   });
 
+  // CLE-T-2AZ9KB — 재시도를 보내지 않은 화면은 서버 응답으로 재시도 중임을 안다. 재시도한 행은 모른다.
+  it("서버에서 재시도 중임을 알면 재시도한 행 없이 재시도 대기로 본다", () => {
+    useExecutionStore.getState().enterLastTurnRetry();
+    const state = useExecutionStore.getState();
+    expect(state.status).toBe("failed");
+    expect(state.pendingLastTurnRetry).toEqual({ nodeExecutionId: null });
+    expect(selectAwaitingLastTurnRetry(state)).toBe(true);
+  });
+
+  it("이 화면에서 보낸 재시도의 행 ID 와 응답 대기 표시는 덮지 않는다", () => {
+    useExecutionStore.getState().failExecution("LLM 429");
+    useExecutionStore.getState().setWaitingAiResponse(true);
+    useExecutionStore.getState().markLastTurnRetryPending("ne-r");
+    useExecutionStore.getState().enterLastTurnRetry();
+    const state = useExecutionStore.getState();
+    expect(state.pendingLastTurnRetry).toEqual({ nodeExecutionId: "ne-r" });
+    expect(state.isWaitingAiResponse).toBe(true);
+  });
+
+  it("서버에서 먼저 알았어도 이 화면의 재시도 ack 가 오면 행 ID 를 채운다", () => {
+    useExecutionStore.getState().failExecution("LLM 429");
+    useExecutionStore.getState().enterLastTurnRetry();
+    useExecutionStore.getState().markLastTurnRetryPending("ne-r");
+    expect(useExecutionStore.getState().pendingLastTurnRetry).toEqual({
+      nodeExecutionId: "ne-r",
+    });
+  });
+
   it("실행이 failed 가 아니면 표시가 남아 있어도 재시도 대기로 보지 않는다", () => {
     expect(
       selectAwaitingLastTurnRetry({
@@ -1653,6 +1681,23 @@ describe("마지막 턴 재시도의 새 행이 실패로 끝나면", () => {
     const state = useExecutionStore.getState();
     expect(state.pendingLastTurnRetry).toEqual({ nodeExecutionId: "ne-r" });
     expect(state.isWaitingAiResponse).toBe(true);
+  });
+});
+
+// 재시도한 행을 모르는 화면은 어느 실패가 재시도 턴의 실패인지 가릴 수 없다. 재시도 턴이 끝나면 서버가
+// 실행 이벤트를 보내거나 종료 시각을 채우므로 그때 끝낸다.
+it("재시도한 행을 모르면 노드 행의 실패로 재시도 대기를 끝내지 않는다", () => {
+  useExecutionStore.getState().reset();
+  useExecutionStore.getState().startExecution("exec-1");
+  useExecutionStore.getState().failExecution("LLM 429");
+  useExecutionStore.getState().enterLastTurnRetry();
+  useExecutionStore
+    .getState()
+    .addNodeResult(
+      makeResult({ nodeId: "ai", nodeExecutionId: "ne-new", status: "failed" }),
+    );
+  expect(useExecutionStore.getState().pendingLastTurnRetry).toEqual({
+    nodeExecutionId: null,
   });
 });
 

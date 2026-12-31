@@ -144,14 +144,18 @@ describe('ExecutionEngineService', () => {
     const formHandler: NodeHandler = {
       validate: () => ({ valid: true, errors: [] }),
       execute: jest.fn(async () =>
-        mockOutput({
-          type: 'form',
-          status: 'waiting_for_input',
-          formConfig: {
-            fields: [{ name: 'approved', type: 'checkbox', label: 'Approved' }],
-            title: 'Approval',
+        mockOutput(
+          {
+            type: 'form',
+            formConfig: {
+              fields: [
+                { name: 'approved', type: 'checkbox', label: 'Approved' },
+              ],
+              title: 'Approval',
+            },
           },
-        }),
+          { status: 'waiting_for_input' },
+        ),
       ),
     };
 

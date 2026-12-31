@@ -5,6 +5,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { useWorkspaceStore } from "@/lib/stores/workspace-store";
+import {
+  selectAwaitingLastTurnRetry,
+  useExecutionStore,
+} from "@/lib/stores/execution-store";
 import { ERROR_KO } from "@/lib/i18n/backend-labels";
 
 const mockPush = vi.fn();
@@ -24,12 +28,14 @@ vi.mock("@/lib/api/workflows", () => ({
 const mockGetById = vi.fn();
 const mockGetByWorkflow = vi.fn();
 const mockGetChain = vi.fn();
+const mockStop = vi.fn();
 
 vi.mock("@/lib/api/executions", () => ({
   executionsApi: {
     getById: (...args: unknown[]) => mockGetById(...args),
     getByWorkflow: (...args: unknown[]) => mockGetByWorkflow(...args),
     getChain: (...args: unknown[]) => mockGetChain(...args),
+    stop: (...args: unknown[]) => mockStop(...args),
   },
 }));
 
@@ -183,6 +189,91 @@ describe("ExecutionDetailPage", () => {
     await renderPage();
     expect(await summaryValue("Duration")).toBe("\u2014");
     expect(await summaryValue("Total elapsed")).toBe("5s");
+  });
+
+  // CLE-T-2AZ9KB — 실행 중지(CLE-EXEC-RUN-START 「실행 중지」).
+  describe("중지 버튼", () => {
+    const RETRYING = { status: "failed", finishedAt: null };
+    const stopButton = () => screen.queryByRole("button", { name: "Stop" });
+
+    it.each([
+      { status: "pending", finishedAt: null },
+      { status: "running", finishedAt: null },
+      { status: "waiting_for_input", finishedAt: null },
+      RETRYING,
+    ])("편집자에게 $status(종료 시각 없음) 실행의 중지 버튼을 보인다", async (state) => {
+      mockGetById.mockResolvedValue(makeExecution(state));
+      await renderPage();
+      await screen.findByText("Data Transform");
+      expect(stopButton()).toBeInTheDocument();
+    });
+
+    it.each(["completed", "failed", "cancelled"])(
+      "끝난 실행(%s)에는 보이지 않는다",
+      async (status) => {
+        mockGetById.mockResolvedValue(makeExecution({ status }));
+        await renderPage();
+        await screen.findByText("Data Transform");
+        expect(stopButton()).not.toBeInTheDocument();
+      },
+    );
+
+    it("뷰어에게는 보이지 않는다", async () => {
+      setupAuth("viewer");
+      mockGetById.mockResolvedValue(makeExecution(RETRYING));
+      await renderPage();
+      await screen.findByText("Data Transform");
+      expect(stopButton()).not.toBeInTheDocument();
+    });
+
+    it("누르면 실행을 중지하고 상태를 바로 다시 받는다", async () => {
+      mockGetById.mockResolvedValue(makeExecution(RETRYING));
+      mockStop.mockResolvedValue({ id: "exec-1", status: "cancelled" });
+      await renderPage();
+      await screen.findByText("Data Transform");
+      mockGetById.mockClear();
+      mockGetById.mockResolvedValue(makeExecution({ status: "cancelled" }));
+
+      fireEvent.click(stopButton()!);
+      await waitFor(() => expect(stopButton()).not.toBeInTheDocument());
+      expect(mockStop).toHaveBeenCalledWith("exec-1");
+      expect(mockGetById).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("Cancelled")).toBeInTheDocument();
+    });
+
+    // 받아 둔 응답은 재시도 전의 끝난 실행이라 폴링이 멈춰 있다. 재시도를 알면 다시 받는다.
+    it("끝난 실행의 재시도를 알면 버튼을 보이고 폴링을 다시 켠다", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        mockGetById.mockResolvedValue(makeExecution({ status: "failed" }));
+        await renderPage();
+        await screen.findByText("Data Transform");
+        mockGetById.mockClear();
+        await act(() => vi.advanceTimersByTimeAsync(6000));
+        expect(mockGetById).not.toHaveBeenCalled();
+
+        mockGetById.mockResolvedValue(makeExecution(RETRYING));
+        act(() => useExecutionStore.getState().enterLastTurnRetry());
+        expect(stopButton()).toBeInTheDocument();
+        await act(() => vi.advanceTimersByTimeAsync(2100));
+        expect(mockGetById).toHaveBeenCalledTimes(1);
+
+        // 재시도한 턴이 다시 실패하면 종료 시각이 찬다. 버튼이 사라지고 폴링이 멈춘다.
+        mockGetById.mockResolvedValue(
+          makeExecution({ status: "failed", finishedAt: "2024-01-15T14:05:00Z" }),
+        );
+        await act(() => vi.advanceTimersByTimeAsync(2100));
+        expect(stopButton()).not.toBeInTheDocument();
+        expect(selectAwaitingLastTurnRetry(useExecutionStore.getState())).toBe(
+          false,
+        );
+        mockGetById.mockClear();
+        await act(() => vi.advanceTimersByTimeAsync(6000));
+        expect(mockGetById).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it("renders node count summary", async () => {

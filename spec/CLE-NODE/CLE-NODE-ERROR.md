@@ -2,19 +2,19 @@
 id: "CLE-NODE-ERROR"
 title: "노드 에러 처리 정책"
 type: "convention"
-version: 23
+version: 24
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "498745b07c60a177f1577bac477b4648e62b9b66299f9133393151dd4d0fefd7"
+content_hash: "84b691844fc31b33160eee2e62d5ab20cd662e7a7c566d63254aaa21ce51ecef"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-TNNA2J"
 source_paths: ["spec/5-system/3-error-handling.md"]
-mirror_sha256: "f5f1d939ea703002a4cd94be6865835d0740ea93285671923192ecaefb871e2f"
-etag: "sha256-473316878b6beb5ba29c929cbb67f68bfbef4603e1e365c0f949b6941282f5d6"
+mirror_sha256: "8f979e8309544f103037b58323a2e8f2f8234b9d30704feb6a2e7a8215f8f64d"
+etag: "sha256-a96ff80a23d337717e68f12f8441f5d0d5cd72b9681dc012f956a3ecfdaa6121"
 ---
 > 구현 상태: 부분 구현(재시도 간격 상한·워크플로우 수준 자동 재시도는 미구현) · 원문: `spec/5-system/3-error-handling.md` (§3, §4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -81,13 +81,13 @@ flowchart TD
    - 노드 실행 상태(`NodeExecution.status`)를 `skipped` 로 둔다.
    - 에러 정보는 `NodeExecution.error = { message: "..." }` 에 남긴다.
    - 엔진은 이 노드의 출력을 실행 캐시에 쓰지 않는다. 다음 노드는 이 노드에서 오는 입력이 빈 값(`undefined`)인 채로 실행한다.
-   - 고른 포트가 없으므로 이 노드의 출력 연결선 가운데 `error` 를 뺀 연결선이 모두 활성화된다.
+   - 고른 포트가 없으므로 `error` 를 뺀 출력 연결선이 모두 활성화된다.
    - [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#병렬-분기의-노드-집합과-위상-순서) 의 병렬 분기 안에서 건너뛴 노드는 출력을 쓰지 않으므로 그 병렬 분기의 결과 노드 후보가 아니다(REQ-PARALLEL-030).
 3. 기본 출력 사용(`use_default_output`)
    - 노드 실행 상태를 `completed` 로 둔다. 경고를 함께 남긴다.
    - 출력은 미리 설정한 기본 출력(`config.errorHandling.defaultOutput`)이다. 다음 노드는 이 값으로 실행한다.
    - 기본 출력을 비워 두면 `null` 을 낸다(`defaultOutput ?? null`). 기본 출력 입력 UI, 원래 에러 기록, 캔버스 경고 표시는 [노드 포트와 설정 패널](../CLE-WF/CLE-WF-NODEPANEL.md)이 정한다.
-   - 고른 포트가 없으므로 `error` 를 뺀 출력 연결선이 모두 활성화된다.
+   - 기본 출력이 어떤 모양이어도 노드는 입력을 기다리지 않고 포트를 고르지 않는다([노드 핸들러 계약](../CLE-EXEC/CLE-EXEC-HANDLER.md#포트-선택)). 그래서 `error` 를 뺀 출력 연결선이 모두 활성화된다.
 4. 노드 재시도(`retry`)
    - `maxRetries`, `retryInterval` 에 따라 다시 실행한다. 설정 값은 [3. 노드 재시도 설정](#3-노드-재시도-설정)에 있다.
    - 모든 재시도가 실패하면 워크플로우 중단으로 끝난다.
@@ -242,7 +242,7 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 
 결정일: 2026-11-06
 
-이 문서는 노드 건너뛰기(`skip_node`)의 출력을 `null` 로 적었지만 엔진은 건너뛴 노드의 출력을 실행 캐시에 쓰지 않는다. 그래서 문서를 엔진 동작에 맞췄다(NERV Task `CLE-T-HW2GKD`). 다음 노드가 받는 값은 `null` 이 아니라 빈 값(`undefined`)이다. 고른 포트도 없으므로 출력 연결선 가운데 `error` 를 뺀 연결선이 활성화된다([고른 포트가 없는 출력은 `error` 연결선을 열지 않는다](#고른-포트가-없는-출력은-error-연결선을-열지-않는다)).
+이 문서는 노드 건너뛰기(`skip_node`)의 출력을 `null` 로 적었지만 엔진은 건너뛴 노드의 출력을 실행 캐시에 쓰지 않는다. 그래서 문서를 엔진 동작에 맞췄다(NERV Task `CLE-T-HW2GKD`). 다음 노드가 받는 값은 `null` 이 아니라 빈 값(`undefined`)이다. 활성화되는 연결선은 [아래 결정](#고른-포트가-없는-출력은-error-연결선을-열지-않는다)을 따른다.
 
 기각한 대안은 엔진이 `null` 을 쓰게 바꾸는 안이다. 출력을 쓰면 Parallel 결과 노드 판정(REQ-PARALLEL-030)이 건너뛴 노드를 후보로 보게 되고 실행 캐시를 읽는 다른 규칙도 함께 바뀐다.
 
@@ -306,3 +306,4 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 - 기각: 재개 턴도 첫 진입 턴처럼 규칙 2 ~ 4 로 라우팅하는 안. 위 두 결정과 어긋난다.
 - 기각: 첫 진입 턴까지 예외를 넓히는 안. 첫 진입 턴은 입력 대기 전이라 `waiting_for_input → failed` 결정이 걸리지 않는다. 다른 노드처럼 에러 포트로 흐름을 잇고, 그때는 실행이 `failed` 가 아니라 재시도하지 않는다.
 - 2026-12-25 에 SOP 에이전트가 이어받은 메시지로 돌리는 첫 턴을 재개 턴과 같이 다루기로 했다(NERV Task `CLE-T-HBTKJ5`). 엔진이 재개 턴 경로로 돌리고 실패하면 마지막 턴 재시도를 받아야 해서다. 메시지를 이어받지 않은 첫 진입에는 지금처럼 규칙 2 ~ 4 를 적용한다.
+

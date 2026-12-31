@@ -210,9 +210,6 @@ export interface AiTurnEngineDriver
   /** `_resumeCheckpoint` 저장·재개 허용 노드 타입 가드(§1.3 allow-list). */
   isCheckpointEligibleNodeType(t: string): boolean;
 
-  /** legacy `{port, data}` envelope → `_selectedPort` 라우팅 flat shape 으로 변환. */
-  applyPortSelection(output: unknown): unknown;
-
   /**
    * ai-review WARNING #1 (2026-07-26, 3차 라운드) — `finalizeAiNode` 의 "이미
    * RUNNING 유지" 분기용으로 도입. Execution.status 가 RUNNING→RUNNING 이라

@@ -32,8 +32,9 @@ interface UseExecutionPollingFallbackOptions {
  * `enabled` 가 꺼지거나, 응답 · store 가 끝난 실행(completed · failed · cancelled)이면
  * 멈춘다. 실행 상세 페이지는 상시 폴링을 따로 하므로 이 훅을 쓰지 않는다.
  *
- * 마지막 턴 재시도 ack 가 성공하면 실행은 재시도 턴이 끝날 때까지 `failed` 다. store 가
- * 재시도를 기다리는 동안(`selectAwaitingLastTurnRetry`)은 끝난 실행이어도 폴링을 다시 켜고
+ * 마지막 턴을 재시도하는 실행은 재시도 턴이 끝날 때까지 `failed` 다. 이 화면이 시작했으면 ack 로, 다른
+ * 화면이 시작했으면 스냅샷의 빈 종료 시각이나 새 노드 이벤트 뒤의 조회로 안다. store 가 재시도를
+ * 기다리는 동안(`selectAwaitingLastTurnRetry`)은 끝난 실행이어도 폴링을 다시 켜고
  * `failed` 응답에서도 멈추지 않는다. 재시도 턴이 park 하거나 그래프를 이어 가면
  * `applyExecutionSnapshot` 이 대기 · 실행 중으로 돌리고, 다시 실패하면 실패로 마감해
  * 멈춘다(CLE-T-GKVH1B).

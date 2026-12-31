@@ -45,6 +45,7 @@ import {
   makeSystemErrorItem,
   sanitizeUuid,
 } from "./execution-event-payload";
+import { createLastTurnRetryProbe } from "./last-turn-retry-probe";
 import { assertNever } from "@/lib/utils/exhaustive";
 import { sopTraceEventsFromPayload } from "@/lib/sop-trace/sop-trace-events";
 import { useSopTraceStore } from "../stores/sop-trace-store";
@@ -221,7 +222,6 @@ export function useExecutionEvents({
     appendOptimisticUserMessage,
     upsertToolItem,
     updateToolItem,
-    flushPendingToolItemsAsError,
     updateConversationConfig,
   } = useExecutionStore();
 
@@ -304,14 +304,9 @@ export function useExecutionEvents({
         typeof payload.error === "string"
           ? payload.error
           : payload.error?.message;
-      // Flip dangling pending tool items so a backend crash mid-call doesn't
-      // leave the timeline with a forever-spinner.
-      flushPendingToolItemsAsError(
-        errorMessage ?? "Execution failed before the tool completed",
-      );
       failExecution(errorMessage, extractNodeErrorCode(payload.error, undefined));
     },
-    [failExecution, flushPendingToolItemsAsError],
+    [failExecution],
   );
 
   const handleWaitingForInput = useCallback(
@@ -829,6 +824,8 @@ export function useExecutionEvents({
         nodeType?: string;
         nodeLabel?: string;
         output?: Record<string, unknown>;
+        /** 기본 출력으로 끝난 노드의 원래 에러 메시지. 그 밖의 완료 이벤트에는 없다. */
+        error?: string;
         input?: unknown;
         interactionData?: unknown;
         startedAt?: string;
@@ -839,6 +836,7 @@ export function useExecutionEvents({
         updateNodeStatus(payload.nodeId, {
           status: "completed",
           duration: payload.duration,
+          error: payload.error,
         });
 
         // Preserve startedAt/inputData from the matching prior entry if
@@ -859,6 +857,7 @@ export function useExecutionEvents({
           nodeCategory: getCategoryForType(payload.nodeType ?? "unknown"),
           status: "completed",
           duration: payload.duration,
+          error: payload.error,
           outputData: payload.output ?? null,
           inputData: payload.input ?? existing?.inputData,
           // backend 가 payload.startedAt 을 동봉. NODE_STARTED race miss 시
@@ -1185,6 +1184,20 @@ export function useExecutionEvents({
       bind(name, markOnExecutionEvent);
     }
 
+    // 실패로 끝난 화면이 다른 화면에서 시작한 마지막 턴 재시도를 알아채게 한다.
+    const retryProbe = createLastTurnRetryProbe({ executionId, isDisposed });
+    const retryProbeHandlers: ReadonlyArray<
+      readonly [string, (data: unknown) => void]
+    > = [
+      ["execution.node.started", retryProbe.onNodeStarted],
+      ["execution.completed", retryProbe.onExecutionEnded],
+      ["execution.failed", retryProbe.onExecutionEnded],
+      ["execution.cancelled", retryProbe.onExecutionEnded],
+    ];
+    for (const [name, handler] of retryProbeHandlers) {
+      bind(name, handler);
+    }
+
     // 구독 실패 ack(`{ success:false, error, code, channel }`)를 받으면 10초를 기다리지 않고
     // 폴링으로 넘긴다. 싱글턴 소켓이라 다른 채널의 실패 ack 도 오므로 channel 로 거른다
     // ([WebSocket 메시지 「구독 인가」](CLE-API-WS-MSG#44-구독-인가)). channel 이 없는 실패 ack 는
@@ -1230,6 +1243,9 @@ export function useExecutionEvents({
       for (const [name, handler] of executionEventHandlers) {
         client.off(name, handler);
         client.off(name, markOnExecutionEvent);
+      }
+      for (const [name, handler] of retryProbeHandlers) {
+        client.off(name, handler);
       }
       client.off("connect", onConnect);
       client.off("disconnect", onDisconnect);

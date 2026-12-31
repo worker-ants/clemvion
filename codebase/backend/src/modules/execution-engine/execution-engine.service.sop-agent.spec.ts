@@ -256,6 +256,7 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
           ...sopCheckpointFields(),
           approval: { approvalRequestId: 'apr-1' },
           retriedNodeExecutionId: 'ne-failed',
+          callDepth: 1,
         },
       );
 
@@ -266,6 +267,7 @@ describe('ExecutionEngineService — SOP 에이전트 노드', () => {
       // 재시도에만 쓰는 값은 이어 갈 상태에 남기지 않는다.
       expect(resumeState).not.toHaveProperty('approval');
       expect(resumeState).not.toHaveProperty('retriedNodeExecutionId');
+      expect(resumeState).not.toHaveProperty('callDepth');
       expect(warnSpy).not.toHaveBeenCalledWith(
         expect.stringContaining('no lastUserMessage'),
       );

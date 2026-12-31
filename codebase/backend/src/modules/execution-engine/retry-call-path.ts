@@ -1,8 +1,13 @@
 import type { ResumeCallStackFrame } from '../../shared/execution-resume/resume-call-stack.types';
+import type { ExecutionContext } from '../../nodes/core/node-handler.interface';
 import { NODE_TYPES } from '../../nodes/core/node-types.constants';
 import type { Execution } from '../executions/entities/execution.entity';
 import type { NodeExecution } from '../node-executions/entities/node-execution.entity';
 import type { Node } from '../nodes/entities/node.entity';
+import {
+  RETRY_CALL_DEPTH_KEY,
+  RETRY_STATE_KEY,
+} from './utils/resume-state.schema';
 
 /** 노드 실행 행과 그 노드 정의 */
 export interface NodeRow {
@@ -33,20 +38,28 @@ const isWorkflowCall = ({ node }: NodeRow) => node.type === NODE_TYPES.WORKFLOW;
  * 워크플로우만으로 판정하지 않는다. 같은 이유로 사슬이 끊긴 것을 알 수 있으면(`complete` 가 `false`) 거절한다. 끊긴 위에
  * 호출 노드가 있었을 수 있고, 맨 바깥 노드로 보면 바깥 실행의 고객 식별이 보인다(REQ-SUBWF-032).
  *
- * 한계: 호출 노드가 지워져 부모가 NULL 이 된 행은 끊긴 것을 알 수 없다. 남은 사슬이 실행의 워크플로우에서 시작하지 않으면
- * 거절되지만, 워크플로우가 직접(A → A)이나 다른 워크플로우를 거쳐(A → B → A) 자기 자신을 부르면 가려내지 못한다. 이때는
- * 노드를 맨 바깥 노드로 보거나 앞부분이 빠진 경로를 돌려준다(CLE-T-0PKK78).
+ * 호출 노드가 지워져 부모가 NULL 이 된 행은 `complete` 로 끊긴 것을 알 수 없다. 남은 사슬이 실행의 워크플로우에서 시작하지
+ * 않으면 거절되지만 워크플로우가 자기 자신을 부르면 온전한 경로와 똑같아 보인다. 그래서 턴이 끝날 때 적어 둔 호출
+ * 깊이(`callDepth`, {@link withCallDepth})와 사슬의 길이가 다르면 거절한다. 이 값을 적기 전에 실패한 행은 값이 없어 사슬만으로
+ * 판정한다.
  *
  * 그 밖에는 사슬이 모두 컨테이너 밖의 Workflow 노드여야 이어 갈 수 있다. 컨테이너 회차나 병렬 분기 한가운데로는 다시
  * 들어갈 수 없다. 그 자리의 노드는 입력을 기다리지 못해 `_retryState` 가 남지 않으므로
  * (`ExecutionContext._inputWaitForbiddenBy`) 이 규칙이 생기기 전에 시작한 실행만 여기서 거절된다.
  */
 export function resolveCallPath(
-  execution: Pick<Execution, 'workflowId'>,
+  execution: Pick<Execution, 'workflowId' | 'recursionDepth'>,
   node: Pick<Node, 'workflowId' | 'containerId'>,
   { parents, complete }: ParentChain,
+  callDepth?: number,
 ): NodeRow[] | null {
   const callPath = parents.filter(isWorkflowCall);
+  if (
+    callDepth !== undefined &&
+    callDepth !== execution.recursionDepth + callPath.length
+  ) {
+    return null;
+  }
   if (callPath.length === 0) {
     return complete && node.workflowId === execution.workflowId ? [] : null;
   }
@@ -56,6 +69,24 @@ export function resolveCallPath(
     !node.containerId &&
     parents.every((p) => isWorkflowCall(p) && !p.node.containerId);
   return startsInTopGraph && onlyPlainCalls ? callPath : null;
+}
+
+/**
+ * 에러로 끝난 노드의 출력에 다시 시도할 상태(`_retryState`)가 있으면 그 노드가 돈 호출 깊이를 적는다. 없으면 받은 값을 그대로
+ * 돌려준다. {@link resolveCallPath} 가 재시도 때 이 값과 호출 경로의 길이를 맞춰 본다.
+ */
+export function withCallDepth<T>(
+  output: T,
+  { recursionDepth }: Pick<ExecutionContext, 'recursionDepth'>,
+): T {
+  const state = (output as Record<string, unknown> | null | undefined)?.[
+    RETRY_STATE_KEY
+  ];
+  if (!state) return output;
+  return {
+    ...output,
+    [RETRY_STATE_KEY]: { ...state, [RETRY_CALL_DEPTH_KEY]: recursionDepth },
+  };
 }
 
 /**

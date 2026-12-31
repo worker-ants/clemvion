@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS-SURFACE"
 title: "응답 자격 증명 마스킹 — 실행 표면"
 type: "convention"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-EGRESS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-EGRESS"]
 area: "CLE-API"
-content_hash: "29cb43e5726c00f35e7c1aa961f9158ac68484ff95310fdf0f6c3d911b5e918c"
+content_hash: "07e15d182b2c151b250c7ebfd31f0bd4ef8b9071d90264ca06a07afd487da686"
 read_as: "approved_fallback"
-task: "CLE-T-VF6WE6"
+task: "CLE-T-TNNA2J"
 source_paths: []
-mirror_sha256: "17080545ca90284f30f8fec40d7b079ad670c7d8f9811a279f6ee5fabd556dea"
-etag: "sha256-fb4789378721cf661645cfada622b51f3353019761d72e61eefb25cf880fe20c"
+mirror_sha256: "0e9d6356f3454eb9173080f2449e072a2ca90350eeda54c95d2aa1ab5c05e39a"
+etag: "sha256-195bfc04511ba34d3ff2a4eb4f12d1266bd7170bece73280d708804993604974"
 ---
 ## 개요
 
@@ -84,7 +84,7 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 §3.4 와 **또 다른 층**이다. 노드 수준 이벤트(`execution.node.*`) payload 와 `ai_message` 같은 비종결 실행 이벤트의 자유 텍스트다.
 
 - **왜 샜나**: `sanitizePayloadForWs` 는 키 이름 기반이라 문자열 값을 그대로 넘기고 `stripExternalOnlyFields` 는 `llmCalls` 필드 제거 전용이다. 종결 이벤트만 `toTerminalErrorPayload` 가 막고 있었다. 수정하지 않은 상태의 프로브로 `error: 'Authorization: Bearer eyJ…'` 가 fanout 이벤트 봉투까지 원문으로 가는 것을 실증했다.
-- **처방**: `WebsocketService` 의 두 발행(`emitExecutionEvent`, `emitNodeEvent`)이 함께 쓰는 관문에서 가린다. `executionEventSubject.next` 호출부가 정확히 둘이라 한 곳만 고치면 자매가 갈린다. 두 경로가 같은 문을 지나게 했다. 대상은 필드 이름과 무관하게 **payload 전체**다. 대표 예시는 `error`(node.failed), `output`·`input`(node.completed), `message`(ai_message)다.
+- **처방**: `WebsocketService` 의 두 발행(`emitExecutionEvent`, `emitNodeEvent`)이 함께 쓰는 관문에서 가린다. `executionEventSubject.next` 호출부가 정확히 둘이라 한 곳만 고치면 자매가 갈린다. 두 경로가 같은 문을 지나게 했다. 대상은 필드 이름과 무관하게 **payload 전체**다. 대표 예시는 `error`(node.failed·completed), `output`·`input`(node.completed), `message`(ai_message)다.
 - **내부 WebSocket wire 와 외부 fanout 양쪽**에 건다(§2.1).
 - **예외는 `llmCalls` 하나다.** 에디터 전용 원문 디버그 탈출구라 wire 에서는 원문을 유지한다(`WIRE_PRESERVED_FIELDS`). fanout 에서는 필드째 빠지므로 외부 노출은 늘지 않는다(§5).
 - 앞선 키 이름 마스킹의 키 마커 `[REDACTED]` 는 덮이지 않는다. 값 마스커가 마스킹 마커에 대해 멱등하다(헤더 값 검증 에러의 예외는 규칙 5).
@@ -117,11 +117,11 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 | EIA 단발 상태 조회 종결 `result` | deny-list 유지 (**의도적 제외**) | `Execution.outputData` 는 작성자가 정의한 워크플로우 출력이다. 허용 목록을 걸면 정상 데이터가 잘린다 |
 | EIA 단발 상태 조회 종결 `error` | deny-list 유지 (**의도적 제외**) | 위와 같다(자유 형식 에러 payload) |
 | SSE·fanout `waiting_for_input` 의 `nodeOutput`, `buttonConfig.nodeOutput` | **fail-closed 허용 목록** (2026-08-23) | 같은 `nodeOutput` 이니 같은 강도여야 한다. `emitExecutionEvent`·`emitNodeEvent` 가 `toFanoutEnvelope` 한 함수를 함께 쓰는 단일 관문이라 호출부 변경 없이 닫혔다 |
-| SSE·fanout `execution.node.completed`·`.failed` 의 **`envelope.output`** | **fail-closed 허용 목록** (2026-08-24) | 같은 `NodeExecution.outputData` 를 **다른 키**로 싣는 표면이다. 같은 관문에서 같은 목록으로 닫았다 |
+| SSE·fanout `execution.node.completed`·`.failed` 의 **`envelope.output`** | **fail-closed 허용 목록** (2026-08-24) | 같은 `NodeExecution.outputData` 를 **다른 키**로 싣는다. 같은 관문에서 같은 목록으로 닫았고 기본 출력에도 건다 |
 
 - **내부 WebSocket(에디터)은 대상이 아니다.** `toFanoutEnvelope` 를 부를 때 wire 이벤트 봉투는 이미 `broadcastToChannel` 로 나갔고 fanout 은 새 복제본을 좁힌다. 에디터 디버깅 가치를 지키는 strip-only 결정(§5)이 그대로다.
 - **외부 수신자에게는 동작 변경이다.** SSE·채팅 채널로 나가는 `execution.node.completed`·`.failed` payload 의 `output` 최상위에서 목록 밖 키가 사라진다. EIA 알림 웹훅은 영향 밖이다(`FANOUT_EVENTS` 허용 목록 5종 `waiting_for_input`, `completed`, `failed`, `cancelled`, `ai_message` 에 `node.*` 가 없다). 과거 응답에는 `_retryState` 같은 엔진 내부 필드가 이미 나갔을 수 있고 그것을 닫는 것이 이 변경의 목적이다. 알려진 소비처(웹채팅 위젯, 채팅 채널 렌더러)는 실측상 영향이 없지만 **제3자 웹훅 구독자는 확인 범위 밖**이다.
-- **남은 위험은 하나다.** `ai-turn-orchestrator.service.ts` 의 `finalAdapted ?? context.nodeOutputCache[node.id]` 폴백은 평탄한 view 를 `outputData` 로 쓸 수 있다(e2e 285건에서는 나타나지 않았다). 그 형태가 오면 목록 밖 키가 떨어지는 것이 fail-closed 의 정의이고 그 동작을 캐너리가 명시적으로 고정한다. "평탄한 view 를 `outputData` 로 영속하는 것이 옳은가" 는 영속 계약 문제라 별건으로 추적한다.
+- **남은 위험은 하나다.** `ai-turn-orchestrator.service.ts` 의 `finalAdapted ?? context.nodeOutputCache[node.id]` 폴백은 평탄한 view 를 `outputData` 로 쓸 수 있다(e2e 285건에서는 나타나지 않았다). 그 형태가 오면 목록 밖 키가 떨어지는 것이 fail-closed 의 정의이고 그 동작을 캐너리가 고정한다. "평탄한 view 를 `outputData` 로 영속하는 것이 옳은가" 는 영속 계약 문제라 별건으로 추적한다.
 - 노드 출력과 도메인 값(`output` 필드)의 구분은 [노드 출력 규약 「Principle 0. 노드 출력의 다섯 필드」](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-0-노드-출력의-다섯-필드) 가 정본이다.
 
 허용 목록은 세 갈래다.
@@ -268,6 +268,7 @@ NERV Task `CLE-T-684HF0` 의 작업 경계 「이벤트에 비밀 값 · 자격 
 - 대가: DB 의 추적만으로는 가리기 전 값을 알 수 없다. 같은 턴의 원문은 노드 출력 `meta.turnDebug[].llmCalls` 에 남는다(§3.12 「규칙 7 과의 관계」).
 - 대가: 키 이름으로 가린 값이 조회에는 `***`, WebSocket 에는 `[REDACTED]` 로 보인다(규칙 5 의 예외).
 - 기각: 원문으로 저장하고 발행 · 조회 때만 가리는 안(§1.1 그대로). 추적은 턴마다 쌓이는 기록이라 자격 증명이 DB 에 오래 남는다. 위 작업 경계와도 맞지 않는다.
+
 
 
 

@@ -29,7 +29,6 @@ import {
   History,
   Trash2,
   PlayCircle,
-  Square,
   Database,
   Copy,
   Activity,
@@ -41,12 +40,17 @@ import { hasMaskedMarkerLeaf } from "@/lib/utils/masked-markers";
 import { translateGraphWarning } from "@/lib/i18n/backend-labels";
 import { useHasRole } from "@/components/auth/role-gate";
 import { executionsApi } from "@/lib/api/executions";
+import { isStoppableStatus } from "@/lib/executions/can-stop";
 import {
   workflowTestDatasetsApi,
   type WorkflowTestDatasetData,
 } from "@/lib/api/workflow-test-datasets";
 import { timeAgo } from "@/lib/utils/date";
 import { ExecutionHistoryPanel } from "@/components/editor/run-results/execution-history-panel";
+import {
+  StopExecutionButton,
+  type StoppedExecution,
+} from "@/components/executions/stop-execution-button";
 
 interface EditorToolbarProps {
   /** 이 실행의 WS 스냅샷이나 이벤트를 받고 있는지(`useExecutionEvents`). 중지 응답을 바로 반영할지 가른다. */
@@ -84,13 +88,10 @@ export function EditorToolbar({ receivingRealtime }: EditorToolbarProps) {
   const assistantOpen = useAssistantStore((s) => s.isOpen);
 
   const isRunning = executionStatus === "running";
-  const isRetryingLastTurn = useExecutionStore(selectAwaitingLastTurnRetry);
+  const awaitingLastTurnRetry = useExecutionStore(selectAwaitingLastTurnRetry);
   // 중지할 수 있는 상태(CLE-EXEC-CANCEL). 마지막 턴 재시도는 턴이 끝날 때까지 상태가 failed 다.
   const isCancellable =
-    executionStatus === "running" ||
-    executionStatus === "waiting_for_input" ||
-    isRetryingLastTurn;
-  const [cancelling, setCancelling] = useState(false);
+    isStoppableStatus(executionStatus) || awaitingLastTurnRetry;
   const canEdit = useHasRole("editor");
 
   // Dropdown states
@@ -350,31 +351,22 @@ export function EditorToolbar({ receivingRealtime }: EditorToolbarProps) {
     }
   }, [workflowId, selectedNodeId, saveBeforeRun, startExecution, t]);
 
-  // 실행 중지 — POST /executions/:id/stop. 응답이 이미 `cancelled` 면 `execution.cancelled` 를 받았을 때처럼
+  // 실행 중지 응답(`StopExecutionButton`)을 화면에 반영한다. 응답이 이미 `cancelled` 면 `execution.cancelled` 를 받았을 때처럼
   // 바로 닫는다. 실행이 중지를 알아채기 전에 스스로 끝나면 서버는 그 이벤트를 보내지 않는다
   // (CLE-EXEC-CANCEL-DBGUARD). 입력 대기 중의 중지는 응답에 옛 상태가 올 수 있어 이벤트로 닫는다.
   // 응답에는 노드 실행 행이 없어 노드 상태는 이어지는 노드 이벤트로만 바뀐다. 실시간 이벤트를 받지 못하는
   // 동안에는 여기서 닫지 않는다. 닫으면 폴링이 멈추므로 노드 행까지 담은 폴링 · 스냅샷에 맡긴다.
-  const handleStop = useCallback(async () => {
-    if (!executionId || cancelling) return;
-    setCancelling(true);
-    try {
-      const stopped = await executionsApi.stop(executionId);
-      if (receivingRealtime && stopped.status === "cancelled") {
-        const store = useExecutionStore.getState();
-        // 응답을 기다리는 동안 다른 실행을 열었으면 그 화면을 건드리지 않는다.
-        if (store.executionId === executionId) {
-          store.cancelExecution();
-        }
+  const handleStopped = useCallback(
+    (stopped: StoppedExecution) => {
+      if (!receivingRealtime || stopped.status !== "cancelled") return;
+      const store = useExecutionStore.getState();
+      // 응답을 기다리는 동안 다른 실행을 열었으면 그 화면을 건드리지 않는다.
+      if (store.executionId === stopped.id) {
+        store.cancelExecution();
       }
-      toast.success(t("executions.stopped"));
-    } catch (error) {
-      console.error("Stop failed:", error);
-      toast.error(t("executions.stopFailed"));
-    } finally {
-      setCancelling(false);
-    }
-  }, [executionId, cancelling, receivingRealtime, t]);
+    },
+    [receivingRealtime],
+  );
 
   const handleExport = useCallback(async () => {
     if (!workflowId) return;
@@ -524,27 +516,12 @@ export function EditorToolbar({ receivingRealtime }: EditorToolbarProps) {
             </Button>
           )}
 
-          {/* Stop button — 실행 중단 (isCancellable). backend
-              `POST /executions/:id/stop` 는 `@Roles('editor')` 를 요구한다
-              (2026-08-08 auth-workspace-membership-guard — mutation 15건 §3.2
-              대조). canEdit 가드 없이 노출하면 viewer 에게 항상 403 으로
-              실패하는 버튼을 보여주게 된다(ai-review WARNING #2). */}
-          {canEdit && isCancellable && executionId && (
-            <Button
-              size="sm"
-              variant="destructive"
-              className="h-8 gap-1.5 text-xs"
-              disabled={cancelling}
-              onClick={() => void handleStop()}
-              title={t("executions.stop")}
-            >
-              {cancelling ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : (
-                <Square size={14} />
-              )}
-              {t("executions.stop")}
-            </Button>
+          {isCancellable && executionId && (
+            <StopExecutionButton
+              executionId={executionId}
+              onStopped={handleStopped}
+              className="h-8 text-xs"
+            />
           )}
 
           {/* 실행 버튼과 옵션 메뉴. 서버가 실행에 editor 역할을 요구하므로 저장 · 중지처럼 뷰어에게 감춘다. */}

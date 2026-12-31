@@ -140,6 +140,7 @@ code: ["codebase/backend/src/modules/executions"]
 
 - 현재 실행 중인 노드: 파란 펄스 테두리
 - 완료된 노드: 초록 체크 + 소요 시간
+- 에러가 나서 기본 출력으로 대신 끝난 노드: 노란 경고 아이콘
 - 연결선: 데이터가 지나는 선(앞 노드는 끝나고 뒤 노드가 실행 중)은 점선이 데이터 방향으로 움직이고, 양쪽 노드가 모두 끝난 선은 잠깐 초록색으로 반짝인 뒤 복귀해요. 비활성(꺼진) 노드에 연결된 선은 항상 반투명 점선이에요. 자세한 내용은 [연결선 읽기](/docs/03-workflow-editor/connecting-nodes)에서 다뤄요.
 - 분기 노드: 실제 실행된 경로만 진하게, 미실행 경로는 흐릿하게
 
@@ -149,10 +150,12 @@ code: ["codebase/backend/src/modules/executions"]
 
 ## 실행 중단
 
-<FieldTable rows={[
-  { name: "Stop (일반)", type: "Graceful", description: "상태 바의 `■ Stop` 버튼을 클릭해요. 현재 실행 중인 노드가 완료된 뒤 중단돼요." },
-  { name: "Stop (강제)", type: "Force", description: "Stop 버튼을 3초 이상 눌러요. 즉시 중단되고 실행 상태는 `cancelled`로 기록돼요." }
-]} />
+에디터 툴바의 **중지** 버튼을 누르면 실행을 멈춰요. 실행 상세 페이지에도 같은 버튼이 있어서 스케줄이나 Webhook으로 시작한 실행도 멈출 수 있어요.
+
+- 실행 상태는 `cancelled`로 기록돼요.
+- 이미 실행 중인 노드는 끝까지 실행되고 그다음 노드부터 실행하지 않아요.
+- 입력을 기다리는 실행과 [마지막 턴을 재시도하는 실행](/docs/05-run-and-debug/run-results)도 멈출 수 있어요.
+- 편집자(Editor) 이상만 누를 수 있어요. Viewer에게는 버튼이 보이지 않아요.
 
 ## 팁 & 참고
 

@@ -138,6 +138,9 @@ export function storedOutputAsStructured(raw: unknown): NodeHandlerOutput {
     : wrapBareAsNodeHandlerOutput(value);
 }
 
+/** 입력 대기를 선언하는 `status` 값. */
+const WAITING_STATUS = 'waiting_for_input';
+
 /** flat 값에서 떼는 엔진 제어 필드. 이유는 {@link toDownstreamValue} 참조. */
 const ENGINE_CONTROL_FIELDS = [
   '_selectedPort',
@@ -315,6 +318,42 @@ export function toEngineFlatShape(adapted: NodeHandlerOutput): unknown {
     base._retryState = adapted._retryState;
   }
   return base;
+}
+
+/**
+ * 평면 캐시에 넣을 노드 출력. 고른 포트가 있으면 `_selectedPort` 를 붙인다.
+ *
+ * 엔진은 평면 출력의 `_selectedPort` 로 연결선을 고르고 `status` 로 입력 대기를 판정한다. 둘 다 핸들러가
+ * 선언한 값(`port` · `status`)만 따른다. `output` 은 사용자 데이터라 같은 이름의 키가 들어 있을 수 있는데
+ * 그대로 두면 끝난 노드가 입력 대기로 들어가거나 고르지 않은 포트로 이어진다(NERV Task CLE-T-TNNA2J).
+ * 다음 노드 `$input` 과 `$node[X].output` 은 구조화 캐시에서 읽으므로 여기서 떼어도 값이 남는다.
+ *
+ * 핸들러가 돌려준 값과 저장된 완료 출력을 평면 캐시에 넣는 경로는 모두 이 함수를 쓴다. 엔진이 고정된 키로 만드는 폼
+ * 제출 값과 AI 재개 스냅샷만 {@link toEngineFlatShape} 를 바로 쓴다.
+ */
+export function toRoutedFlatOutput(adapted: NodeHandlerOutput): unknown {
+  const flat = applyPortSelection(toEngineFlatShape(adapted));
+  if (!isRecord(flat)) return flat;
+  const routed = { ...flat };
+  if (adapted.port === undefined) delete routed._selectedPort;
+  if (adapted.status === undefined && routed.status === WAITING_STATUS) {
+    delete routed.status;
+  }
+  return routed;
+}
+
+/**
+ * 에러 처리 정책 「기본 출력 사용」의 출력을 두 캐시의 값으로 바꾼다. 기본 출력은 사용자가 적은 데이터라 핸들러 출력과
+ * 모양이 같아도 포트를 고르거나 입력을 기다리지 않는다(NERV Task CLE-T-TNNA2J).
+ */
+export function defaultOutputCaches(defaultOutput: unknown): {
+  structured: NodeHandlerOutput;
+  flat: unknown;
+} {
+  return {
+    structured: storedOutputAsStructured(defaultOutput),
+    flat: toRoutedFlatOutput({ config: {}, output: defaultOutput }),
+  };
 }
 
 /**

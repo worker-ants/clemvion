@@ -66,7 +66,6 @@ function makeMockDriver(): jest.Mocked<AiTurnEngineDriver> {
       (ctx: { _contextKey?: string; executionId: string }) =>
         ctx._contextKey ?? ctx.executionId,
     ),
-    applyPortSelection: jest.fn((o: unknown) => o),
     // ai-review WARNING #1 (2026-07-26) — 짝 전이 가드 no-op 시
     // `assertLinkedTransitionApplied` 가 호출하는 노드 단위 취소 종결.
     markNodeCancelled: jest.fn().mockResolvedValue(undefined),
@@ -1934,7 +1933,9 @@ describe('AiTurnOrchestrator', () => {
           { id: executionId, status: ExecutionStatus.RUNNING } as never,
           executionId,
           sopNode as Node,
-          contextService.createContext(executionId, workflowId),
+          contextService.createContext(executionId, workflowId, {
+            recursionDepth: 2,
+          }),
           nodeExec as never,
           { messages: [], turnCount: 1 },
           payload,
@@ -1977,10 +1978,11 @@ describe('AiTurnOrchestrator', () => {
         const stored = nodeExec.outputData as Record<string, unknown>;
         expect(stored.port).toBe('error');
         expect(stored._resumeState).toBeUndefined();
-        // 다시 돌릴 상태는 노드 실행 출력에 남는다(보존 예외).
+        // 다시 돌릴 상태는 노드 실행 출력에 남는다(보존 예외). 몇 단계 안쪽에서 돌았는지도 함께 적는다.
         expect(stored._retryState).toEqual({
           lastUserMessage: '환불도 해 주세요',
           lastUserMessageSource: 'ai_message',
+          callDepth: 2,
         });
         // 저장 행은 출력에 남기지 않는다.
         expect(stored._sopTraceRows).toBeUndefined();
@@ -4451,7 +4453,8 @@ describe('AiTurnOrchestrator', () => {
   // CLE-T-ZJR3AF — AI 턴의 캐시 쓰기는 `setNodeOutputs(key, id, structured, flat)` 로 두 캐시를
   // 한 번에 쓴다. 라우팅 표지(`_selectedPort`)는 flat 에만 있고 구조화 `output`(= 다음 노드
   // `$input`)에는 섞이지 않아야 한다. 두 인자가 모두 unknown 계열이라 순서가 뒤바뀌어도 컴파일이
-  // 통과하므로 경로마다 단언으로 고정한다.
+  // 통과하므로 경로마다 단언으로 고정한다. 표지는 핸들러가 선언한 `port` 만 따른다. 출력에 같은 이름의 키가
+  // 있어도 쓰지 않는다(NERV Task CLE-T-TNNA2J).
   describe('캐시 쓰기 — _selectedPort 는 flat 에만 있고 구조화 output 에는 섞이지 않는다', () => {
     const portNode: Partial<Node> = {
       id: 'node-port',
@@ -4461,16 +4464,8 @@ describe('AiTurnOrchestrator', () => {
       label: 'Agent',
       config: { mode: 'multi_turn' },
     };
-    const SELECTED = 'selected-port';
-
-    beforeEach(() => {
-      // 엔진의 포트 라우팅처럼 flat 값에만 표지를 붙인다.
-      driver.applyPortSelection.mockImplementation((o: unknown) =>
-        o !== null && typeof o === 'object' && !Array.isArray(o)
-          ? { ...(o as Record<string, unknown>), _selectedPort: SELECTED }
-          : o,
-      );
-    });
+    /** 핸들러 출력에 들어 있는, 엔진 표지와 이름이 같은 데이터. */
+    const LOOKALIKE = { _selectedPort: 'from-output' };
 
     const registerHandler = (
       overrides: Record<string, unknown>,
@@ -4479,13 +4474,7 @@ describe('AiTurnOrchestrator', () => {
         validate: () => ({ valid: true, errors: [] }),
         execute: jest.fn(),
         processMultiTurnMessage: jest.fn(),
-        endMultiTurnConversation: jest.fn(() => ({
-          config: { mode: 'multi_turn' },
-          output: { result: { message: 'bye' } },
-          meta: {},
-          port: 'ended',
-          status: 'ended',
-        })),
+        endMultiTurnConversation: jest.fn(),
         ...overrides,
       } as unknown as NodeHandler;
       // 오케스트레이터는 등록 metadata 를 읽지 않는다. `ai_conversation` 은
@@ -4494,16 +4483,16 @@ describe('AiTurnOrchestrator', () => {
       return handler;
     };
 
-    const expectPortOnlyInFlat = () => {
+    /** `port` 는 핸들러가 선언한 포트. 선언하지 않았으면 `undefined`. */
+    const expectPortOnlyInFlat = (port: string | undefined) => {
       const ctx = contextService.getContext(executionId);
       const structured = ctx?.structuredOutputCache['node-port'];
-      expect(structured).toBeDefined();
-      expect(structured?.output).not.toHaveProperty('_selectedPort');
+      expect(structured?.port).toBe(port);
       expect(structured).not.toHaveProperty('_selectedPort');
-      expect(
-        (ctx?.nodeOutputCache['node-port'] as { _selectedPort?: string })
-          ._selectedPort,
-      ).toBe(SELECTED);
+      expect(structured?.output).toMatchObject(LOOKALIKE);
+      const flat = ctx?.nodeOutputCache['node-port'];
+      expect(flat).toHaveProperty('result');
+      expect((flat as { _selectedPort?: string })._selectedPort).toBe(port);
     };
 
     const callHandleAiMessageTurn = () =>
@@ -4526,7 +4515,10 @@ describe('AiTurnOrchestrator', () => {
       registerHandler({
         processMultiTurnMessage: jest.fn().mockResolvedValue({
           config: { mode: 'multi_turn' },
-          output: { result: { message: 'hi', messages: [], turnCount: 1 } },
+          output: {
+            result: { message: 'hi', messages: [], turnCount: 1 },
+            ...LOOKALIKE,
+          },
           meta: {},
           status: 'waiting_for_input',
           _resumeState: { messages: [], turnCount: 1, model: 'gpt' },
@@ -4536,66 +4528,89 @@ describe('AiTurnOrchestrator', () => {
 
       await callHandleAiMessageTurn();
 
-      expectPortOnlyInFlat();
+      expectPortOnlyInFlat(undefined);
     });
 
-    it('핸들러가 대화를 끝낸(status ended) 턴에서 두 캐시의 표지 분리가 유지된다', async () => {
-      registerHandler({
-        processMultiTurnMessage: jest.fn().mockResolvedValue({
-          config: { mode: 'multi_turn' },
-          output: {
-            result: { response: 'done', messages: [], turnCount: 2 },
-          },
-          meta: {},
-          port: 'ended',
-          status: 'ended',
-        }),
-      });
-      contextService.createContext(executionId, workflowId);
+    // 포트를 선언하지 않은 출력에서도 이름이 같은 데이터를 포트로 읽지 않는다.
+    it.each(['ended', undefined])(
+      '핸들러가 대화를 끝낸(status ended) 턴에서 두 캐시의 표지 분리가 유지된다 (port %s)',
+      async (port) => {
+        registerHandler({
+          processMultiTurnMessage: jest.fn().mockResolvedValue({
+            config: { mode: 'multi_turn' },
+            output: {
+              result: { response: 'done', messages: [], turnCount: 2 },
+              ...LOOKALIKE,
+            },
+            meta: {},
+            port,
+            status: 'ended',
+          }),
+        });
+        contextService.createContext(executionId, workflowId);
 
-      const result = await callHandleAiMessageTurn();
+        const result = await callHandleAiMessageTurn();
 
-      expect(result.ended).toBe(true);
-      expectPortOnlyInFlat();
-    });
+        expect(result.ended).toBe(true);
+        expectPortOnlyInFlat(port);
+      },
+    );
 
-    it('대화 종료(ai_end_conversation)에서 두 캐시의 표지 분리가 유지된다', async () => {
-      registerHandler({});
-      const context = contextService.createContext(executionId, workflowId);
+    it.each(['ended', undefined])(
+      '대화 종료(ai_end_conversation)에서 두 캐시의 표지 분리가 유지된다 (port %s)',
+      async (port) => {
+        registerHandler({
+          endMultiTurnConversation: jest.fn(() => ({
+            config: { mode: 'multi_turn' },
+            output: { result: { message: 'bye' }, ...LOOKALIKE },
+            meta: {},
+            port,
+            status: 'ended',
+          })),
+        });
+        const context = contextService.createContext(executionId, workflowId);
 
-      await orchestrator.processAiResumeTurn(
-        { id: executionId, status: ExecutionStatus.RUNNING } as never,
-        executionId,
-        portNode as Node,
-        context,
-        { id: 'ne-port', nodeId: 'node-port', startedAt: new Date() } as never,
-        { messages: [], turnCount: 1 },
-        { type: 'ai_end_conversation' },
-      );
+        await orchestrator.processAiResumeTurn(
+          { id: executionId, status: ExecutionStatus.RUNNING } as never,
+          executionId,
+          portNode as Node,
+          context,
+          {
+            id: 'ne-port',
+            nodeId: 'node-port',
+            startedAt: new Date(),
+          } as never,
+          { messages: [], turnCount: 1 },
+          { type: 'ai_end_conversation' },
+        );
 
-      expectPortOnlyInFlat();
-    });
+        expectPortOnlyInFlat(port);
+      },
+    );
 
-    it('턴 에러 종결에서 두 캐시의 표지 분리가 유지된다', async () => {
-      registerHandler({
-        processMultiTurnMessage: jest
-          .fn()
-          .mockRejectedValue(new Error('llm down')),
-        endMultiTurnConversation: jest.fn(() => ({
-          config: { mode: 'multi_turn' },
-          output: { result: { message: '' } },
-          meta: {},
-          port: 'error',
-          status: 'error',
-        })),
-      });
-      contextService.createContext(executionId, workflowId);
+    it.each(['error', undefined])(
+      '턴 에러 종결에서 두 캐시의 표지 분리가 유지된다 (port %s)',
+      async (port) => {
+        registerHandler({
+          processMultiTurnMessage: jest
+            .fn()
+            .mockRejectedValue(new Error('llm down')),
+          endMultiTurnConversation: jest.fn(() => ({
+            config: { mode: 'multi_turn' },
+            output: { result: { message: '' }, ...LOOKALIKE },
+            meta: {},
+            port,
+            status: 'error',
+          })),
+        });
+        contextService.createContext(executionId, workflowId);
 
-      const result = await callHandleAiMessageTurn();
+        const result = await callHandleAiMessageTurn();
 
-      expect(result.ended).toBe(true);
-      expectPortOnlyInFlat();
-    });
+        expect(result.ended).toBe(true);
+        expectPortOnlyInFlat(port);
+      },
+    );
   });
 });
 

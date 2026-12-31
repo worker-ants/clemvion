@@ -15,6 +15,7 @@ import {
   type AppliedConversation,
 } from "../conversation/append-stored-messages";
 import { readStoredOutput } from "../conversation/conversation-utils";
+import { isRetryingLastTurn } from "../executions/last-turn-retry";
 import { extractNodeErrorCode } from "./execution-event-payload";
 
 /**
@@ -44,6 +45,8 @@ export function isTerminalServerExecutionStatus(
  *  - `execution.nodeExecutions` 를 startedAt 으로 정렬 후 store 의
  *    `nodeStatuses` / `nodeResults` 갱신 (status downgrade 차단).
  *  - `execution.status` 분기:
+ *    - 마지막 턴 재시도 중인 응답(`isRetryingLastTurn`)이면 어느 화면이든 재시도 대기로 두고
+ *      끝낸다(`enterLastTurnRetry`). 실행이 끝난 것이 아니라서 실패로 마감하지 않는다.
  *    - 마지막 턴 재시도를 기다리는 store(`selectAwaitingLastTurnRetry`)면 먼저
  *      `followLastTurnRetry` 가 재시도 턴의 진행을 가른다(CLE-T-GKVH1B).
  *    - completed / failed / cancelled → 종료 setter 호출
@@ -158,6 +161,10 @@ export function applyExecutionSnapshot(
     ? ("waiting_for_input" as const)
     : execution.status;
 
+  if (isRetryingLastTurn(execution)) {
+    useExecutionStore.getState().enterLastTurnRetry();
+    return;
+  }
   if (
     selectAwaitingLastTurnRetry(useExecutionStore.getState()) &&
     followLastTurnRetry(execution, effectiveExecutionStatus) === "handled"
@@ -336,9 +343,11 @@ export function applyExecutionSnapshot(
  * 실행은 재시도 턴이 끝날 때까지 `failed` 이고 턴 끝에서 `running`(그래프를 이어 감) ·
  * `waiting_for_input`(park) 으로 간다(CLE-EXEC-STATE-RETRY 재진입 흐름).
  *
- * - `failed` 응답: 재시도 턴이 아직 끝나지 않았으면(`isLastTurnRetryRunning`) 실행 상태를
- *   그대로 두고 기다린다(`"handled"`). 다시 실패했거나 판단할 행이 없으면 일반 분기의
- *   `failExecution` 이 실패로 마감하고 표시를 지운다(`"fallthrough"`).
+ * - `failed` 응답(종료 시각이 있는 것만 온다. 비어 있으면 앞에서 `enterLastTurnRetry` 로 끝난다): 이
+ *   화면에서 보낸 재시도의 새 행이 아직 끝나지 않았으면(`isLastTurnRetryRunning`) 실행 상태를 그대로
+ *   두고 기다린다(`"handled"`). ack 는 왔는데 워커가 아직 재진입하지 않아 종료 시각이 남아 있는 때다.
+ *   다시 실패했거나 판단할 행이 없으면 일반 분기의 `failExecution` 이 실패로 마감하고 표시를 지운다
+ *   (`"fallthrough"`).
  * - 입력 대기(`waiting_for_input`, 또는 `running` 인데 대기 행이 있는 응답): 재시도 턴이
  *   park 했다. 표시를 지우고 대기 노드의 상태를 대기로 바꾼 뒤 일반 대기 분기로 넘긴다
  *   (`"fallthrough"`). 노드 상태는 `failed` 에서 대기로 내려가므로 노드 행 루프의 낮추지 않는 규칙
@@ -355,10 +364,11 @@ function followLastTurnRetry(
   const pending = store.pendingLastTurnRetry;
   if (!pending) return "fallthrough";
   if (execution.status === "failed") {
-    return isLastTurnRetryRunning(
-      execution.nodeExecutions ?? [],
-      pending.nodeExecutionId,
-    )
+    return pending.nodeExecutionId !== null &&
+      isLastTurnRetryRunning(
+        execution.nodeExecutions ?? [],
+        pending.nodeExecutionId,
+      )
       ? "handled"
       : "fallthrough";
   }

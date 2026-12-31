@@ -3,6 +3,7 @@ import {
   selectShouldPoll,
   type useExecutionStore,
 } from "../stores/execution-store";
+import { isRetryingLastTurn } from "../executions/last-turn-retry";
 import { isTerminalServerExecutionStatus } from "./apply-execution-snapshot";
 
 /**
@@ -22,8 +23,9 @@ import { isTerminalServerExecutionStatus } from "./apply-execution-snapshot";
  *     종결 상태로 연 실행에서는 계속 null 이다. 실행 ID 를 비교하면 그런 실행의 응답을 첫
  *     번째부터 버린다. 응답은 query key 의 실행 ID 로 묶여 있고, 실행이 바뀌면 페이지가
  *     store 를 비운다.
- *   - 종결: 종결 응답을 받으면 폴링이 멈춘다. store 가 이미 끝난 뒤에 온 `running` 응답은
- *     `applyExecutionSnapshot` 이 반영하지 않는다.
+ *   - 종결: 종결 응답을 받으면 폴링이 멈춘다. 마지막 턴을 재시도하는 실행의 `failed` 는 종결이 아니다
+ *     (`isRetryingLastTurn`). store 가 이미 끝난 뒤에 온 `running` 응답은 `applyExecutionSnapshot` 이
+ *     반영하지 않는다.
  *   - 요청 뒤 store 변경: 옛 응답이 WS 가 채운 노드 결과를 덮어도 종결까지 다시 받으므로
  *     다음 응답이 바로잡는다.
  */
@@ -173,13 +175,14 @@ export function decidePollResponse(
 }
 
 /**
- * 실행 상세 화면 REST 폴링의 다음 간격. 종결 상태면 `false`(폴링 중단), 상태가 없거나
- * 진행 중이면 `intervalMs`. `waiting_for_input` 도 계속 폴링한다.
+ * 실행 상세 화면 REST 폴링의 다음 간격. 끝난 실행이면 `false`(폴링 중단), 응답이 없거나
+ * 진행 중이면 `intervalMs`. `waiting_for_input` 도 계속 폴링하고, `failed` 여도 마지막 턴 재시도가
+ * 도는 중이면(`isRetryingLastTurn`) 계속 폴링한다.
  */
 export function nextExecutionRefetchInterval(
-  status: ExecutionData["status"] | undefined,
+  execution: Pick<ExecutionData, "status" | "finishedAt"> | undefined,
   intervalMs: number,
 ): number | false {
-  if (!status) return intervalMs;
-  return isTerminalServerExecutionStatus(status) ? false : intervalMs;
+  if (!execution || isRetryingLastTurn(execution)) return intervalMs;
+  return isTerminalServerExecutionStatus(execution.status) ? false : intervalMs;
 }

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL"
 title: "노드 취소"
 type: "convention"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "6d9b883a8a74fe6106add73d1fae26ba0ffbadaa8ddd9382e17dcd4ceff8c3f7"
+content_hash: "52b19cc1c310b703ef528f172bd1eec14f8f1265dc7115ecb7f2ba9993f08950"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-2AZ9KB"
 source_paths: ["spec/conventions/node-cancellation.md"]
-mirror_sha256: "b71a82da029180202da979388a25ac1f45cccf0e863ce198bdc83ac53183f948"
-etag: "sha256-9f3ae4b74edda7cf030f47c4d320ccdda0f9b0c332ab0632e3415a70483f4f88"
+mirror_sha256: "5e25b707779da0fb2bd9f4328fa38e5876a5fc77b1ee9ce5dd330345c7023b34"
+etag: "sha256-af5657ede096c747481315167c2a1f9c3787b928a1ce99df0931bfa0d91f3188"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/node-cancellation.md` (전체) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -24,7 +24,7 @@ etag: "sha256-9f3ae4b74edda7cf030f47c4d320ccdda0f9b0c332ab0632e3415a70483f4f88"
 
 - **Parallel `cancel-others-on-fail`**: 첫 분기가 실패하면 다른 분기의 외부 I/O 를 바로 멈춘다. Parallel 노드를 설계할 때 이 정책에 노드 취소가 필요하다고 정했다.
 - **워크플로우 시간 한도**: 실행 시간 한도를 넘으면 진행 중인 노드의 외부 I/O 를 멈춘다(규칙 6).
-- **사용자 실행 중지**: UI 에서 실행 중인 워크플로우를 멈춘다(규칙 7). 편집기가 언제 실행을 끝난 상태로 바꾸는지는 [화면 반영](CLE-EXEC-RUN-START.md#실행-중지) 이 정한다.
+- **사용자 실행 중지**: UI 에서 실행 중인 워크플로우를 멈춘다(규칙 7). 화면이 언제 실행을 끝난 상태로 바꾸는지는 [화면 반영](CLE-EXEC-RUN-START.md#실행-중지) 이 정한다.
 - **안전 종료**: 서버가 끝날 때 진행 중인 노드의 외부 I/O 를 멈춘다(규칙 8).
 - **동기 서브 워크플로우 시간 한도**: 워크플로우 호출 노드의 동기 호출이 설정한 한도를 넘기면 진행 중인 안쪽 노드의 외부 I/O 를 멈춘다(규칙 9).
 - **결과를 기다리는 자식 실행**: 부른 쪽이 더 기다리지 않으면 자식의 진행 중인 노드를 멈춘다(규칙 9).
@@ -35,7 +35,7 @@ etag: "sha256-9f3ae4b74edda7cf030f47c4d320ccdda0f9b0c332ab0632e3415a70483f4f88"
 
 - `abortSignal` 이 실행 컨텍스트의 어느 분류(안정 핵심)에 속하는지는 [실행 컨텍스트](CLE-EXEC-CONTEXT.md) 가 정한다. 이 문서는 동작 계약(전파 의무, best-effort, 에러 분류)을 정한다.
 - 실행·노드 실행의 상태 전이는 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 가 정한다.
-- Stop 버튼의 위치와 표시 조건은 [에디터 실행과 디버깅](CLE-EXEC-RUN.md) 에, 역할별 권한은 [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md) 에 있다.
+- 중지 버튼의 위치와 표시 조건은 [실행 중지](CLE-EXEC-RUN-START.md#실행-중지) 에, 역할별 권한은 [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md) 에 있다.
 - 워크플로우 시간 한도의 판정은 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md), 안전 종료 절차는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 에 있다.
 
 ## 하위 문서
@@ -71,7 +71,7 @@ etag: "sha256-9f3ae4b74edda7cf030f47c4d320ccdda0f9b0c332ab0632e3415a70483f4f88"
 
 5. **`ParallelExecutor`**(구현됨): `errorPolicy === 'cancel-others-on-fail'` 이면 내부 `AbortController` 를 만들고 첫 분기가 실패하면 `controller.abort()` 를 부르며 각 `branchContext.abortSignal` 에 넣는다. 위쪽 `context.abortSignal` 이 있으면 그 취소도 그룹 controller 로 이어 준다(`parallel-executor.ts`).
 6. **워크플로우 시간 한도**(신호 연결 구현됨 2026-11-29): **입력 대기 시간을 뺀 누적 실행 시간 한도**다. 판정 규칙은 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) 에 있다. 선형 dispatch 루프(`runExecution`·`runNodeDispatchLoop`)는 세그먼트마다 `AbortController` 하나를 만들어 `context.abortSignal` 에 넣고 남은 한도만큼 타이머를 건다. 세그먼트 안에서는 누적 실행 시간이 벽시계와 같이 늘기 때문이다. 타이머가 울리면 시간 한도 태그로 abort 해 진행 중 노드의 외부 I/O 를 끊는다. 노드 사이에서도 `assertActiveTimeWithinLimit` 로 다시 판정한다. 어느 쪽이든 `EXECUTION_TIME_LIMIT_EXCEEDED` 로 끝나고 상태는 규칙 23 을 따른다. 재개 턴 경로로 도는 턴은 이 신호를 받지 않아 끊기지 않는다(규칙 9).
-7. **사용자 실행 중지**(구현됨 2026-05-31): REST `POST /api/executions/:id/stop` 이 실행을 멈춘다. `running`·`pending` 과 [재시도 턴이 도는 `failed`](CLE-EXEC-STATE-RETRY.md#재시도-턴-중-취소)는 `cancelled` 로, `waiting_for_input` 은 재개 취소로 처리한다. 에디터 툴바 Stop 버튼이 진입점이고 **편집자 이상**만 쓸 수 있다. 뷰어에게는 버튼이 보이지 않고(프론트엔드 `canEdit` 가드) 서버도 `@Roles('editor')` 로 403 을 낸다. **이 경로는 `AbortController` 를 만들지 않고 실행 행만 UPDATE 한다**. 진행 중 dispatch 를 실제로 멈추는 일은 [DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 가 맡는다.
+7. **사용자 실행 중지**(구현됨 2026-05-31): REST `POST /api/executions/:id/stop` 이 실행을 멈춘다. `running`·`pending` 과 [재시도 턴이 도는 `failed`](CLE-EXEC-STATE-RETRY.md#재시도-턴-중-취소)는 `cancelled` 로, `waiting_for_input` 은 재개 취소로 처리한다. 에디터와 실행 상세 화면의 [중지 버튼](CLE-EXEC-RUN-START.md#실행-중지)이 진입점이고 **편집자 이상**만 쓸 수 있다. 뷰어에게는 버튼이 보이지 않고 서버도 `@Roles('editor')` 로 403 을 낸다. **이 경로는 `AbortController` 를 만들지 않고 실행 행만 UPDATE 한다**. 진행 중 dispatch 를 실제로 멈추는 일은 [DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 가 맡는다.
 8. **안전 종료**: grace 시간을 넘긴 노드 실행과 실행을 `failed` 와 `SERVER_INTERRUPTED` 로 마감한다. 노드 에러 처리 정책은 보지 않는다([안전 종료와 영속 재개 큐](CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료)). 표시한 실행은 그 세그먼트의 신호(규칙 6)를 안전 종료 태그로 abort 해 진행 중 노드의 외부 I/O 를 끊는다(구현됨 2026-11-29, `ShutdownStateService.onInterrupted`). 마감 상태는 규칙 23 의 생산자 태그로 사용자 취소와 가른다. 재개 턴 경로로 도는 턴은 이 신호를 받지 않아 끊기지 않는다(규칙 9).
 9. `context.abortSignal` 을 채우는 생산자는 넷이다. 선형 dispatch 루프의 세그먼트 신호(규칙 6 · 8), `ParallelExecutor`(규칙 5), 동기 서브 워크플로우 호출의 시간 한도(아래), [결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md)의 중단 신호다. 넷째는 자식 실행의 세그먼트 신호로 이어지고 이름이 `AbortError` 인 이유를 싣는다. 규칙 23 의 태그가 아니라서 자식의 노드는 `cancelled` 로 끝난다. 세그먼트 신호는 서버 쪽 중단만 abort 하고 사용자 실행 중지는 신호를 만들지 않는다(규칙 7). HTTP 노드의 자체 타임아웃이나 AI 에이전트의 `withTimeout` 도 `AbortController` 를 만들지만 이들은 자기 호출 안에서만 쓰고 `context.abortSignal` 을 채우지 않는다. 멀티턴 AI 의 재개 턴처럼 dispatch 루프 밖에서 노드를 다시 돌리는 경로에서는 `context.abortSignal` 이 여전히 `undefined` 다. 대기에 들어가지 않고 바로 도는 SOP 에이전트 · AI 에이전트의 [첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)도 재개 턴 경로로 돈다. 루프 안이라 신호가 있지만 엔진이 턴에 넘기지 않는다. HTTP 노드는 자체 타임아웃이 낸 `AbortError` 를 노드 취소로 보지 않고 `HTTP_TRANSPORT_FAILED` 로 에러 포트에 보낸다([HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md)).
 
@@ -117,7 +117,7 @@ flowchart LR
 
 ## 미결 사항
 
-- **에디터의 강제 중단(Force)**: [에디터 실행과 디버깅](CLE-EXEC-RUN.md) 은 Stop 버튼을 3초 이상 누르면 진행 중인 노드를 바로 멈추는 Force 모드를 약속한다. 이 규약에서 사용자 실행 중지는 신호를 만들지 않고 실행 행만 UPDATE 하며 다음 노드·턴 경계에서만 관측된다. Force 에 대응하는 생산자가 없고 현재 코드(`editor-toolbar.tsx`·`executions.controller.ts`)에도 Force 경로가 없다. External Interaction API 도 force 옵션을 지원하지 않는다고 적는다. Force 를 만들지(그러면 이 규약에 생산자를 더해야 한다), 에디터 문서에서 지우거나 미구현으로 둘지 결정해야 한다.
+- **에디터의 강제 중단(Force)**: [에디터 실행과 디버깅](CLE-EXEC-RUN.md) 은 중지 버튼을 3초 이상 누르면 진행 중인 노드를 바로 멈추는 Force 모드를 약속한다. 이 규약에서 사용자 실행 중지는 신호를 만들지 않고 실행 행만 UPDATE 하며 다음 노드·턴 경계에서만 관측된다. Force 에 대응하는 생산자가 없고 현재 코드(`editor-toolbar.tsx`·`executions.controller.ts`)에도 Force 경로가 없다. External Interaction API 도 force 옵션을 지원하지 않는다고 적는다. Force 를 만들지(그러면 이 규약에 생산자를 더해야 한다), 에디터 문서에서 지우거나 미구현으로 둘지 결정해야 한다.
 
 ## 구현 위치
 
@@ -132,7 +132,7 @@ flowchart LR
 - `codebase/backend/src/modules/execution-engine/awaited-child.ts` (자식 실행의 중단 신호, 규칙 9)
 - `codebase/backend/src/modules/execution-engine/shutdown/shutdown-state.service.ts` (`onInterrupted`, 규칙 8)
 - `codebase/backend/src/modules/executions/executions.controller.ts`, `executions.service.ts` (`stop()`, 규칙 7)
-- `codebase/frontend/src/components/editor/toolbar/editor-toolbar.tsx`, `codebase/frontend/src/lib/api/executions.ts` (Stop 버튼, 규칙 7)
+- `codebase/frontend/src/components/executions/stop-execution-button.tsx`, `codebase/frontend/src/lib/api/executions.ts` (중지 버튼, 규칙 7)
 
 ## Rationale
 

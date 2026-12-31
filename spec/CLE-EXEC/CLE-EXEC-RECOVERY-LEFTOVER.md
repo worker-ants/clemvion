@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-LEFTOVER"
 title: "장애 복구와 안전 종료 — 끝난 실행에 남은 상태 정리"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "994b9ba354979ce0ffa1c46fb6db896b24b0561f263ac449b698502ca01ec4fe"
+content_hash: "5be9b26baa46a5d0050ea1b8ace19f61e54fdf9837ec9335055871ce8f74ca8a"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-2AZ9KB"
 source_paths: []
-mirror_sha256: "c5131e3fceb2ee05529a585b672a04a0a210eaa4558fed497e499ff5e86efae0"
-etag: "sha256-b1e5edef37414c3d2415b9762766e0e334b335379335c32b16529f52dabb57ae"
+mirror_sha256: "dfd1ab2df22397d8b373714967453a6a55a1b11dfce5e6d325cc20798194bab5"
+etag: "sha256-aa6bfcbe14015a1da09dbf8f9cb4f768fe3395c03043833a8bd4066647f9c0a1"
 ---
 ## 개요
 
@@ -52,7 +52,7 @@ etag: "sha256-b1e5edef37414c3d2415b9762766e0e334b335379335c32b16529f52dabb57ae"
 - **그 뒤**: `finished_at` 이 채워졌으므로 `_retryState` 가 남은 다른 노드는 TTL 안에서 다시 재시도할 수 있다. 멈춘 턴의 `_retryState` 는 이미 소비돼 그 턴은 다시 재시도할 수 없다.
 - **best-effort**: 실패해도 부팅을 막지 않는다. 예외는 error 로그로만 남기고 다음 부팅 스캔이 다시 본다.
 - **순서**: (d) 다음에 돈다. (d) 가 먼저 닫아야 실행이 닫힌 뒤에 `running` 행이 남지 않는다. (d) 가 빼는 행(Background 본문 행)은 남을 수 있다.
-- **대가**: 부팅 때만 돈다. 그 전에는 중지 API 로 닫을 수 있다([재시도 턴 중 취소](CLE-EXEC-STATE-RETRY.md#재시도-턴-중-취소)). 중지 버튼은 재시도를 보낸 편집기에만 보인다([실행 중지](CLE-EXEC-RUN-START.md#실행-중지)). 턴을 돌리던 서버가 없으므로 이때는 `execution.cancelled` 이벤트가 나가지 않는다.
+- **대가**: 부팅 때만 돈다. 그 전에는 편집자 이상이 에디터나 실행 상세 화면의 [중지 버튼](CLE-EXEC-RUN-START.md#실행-중지)으로 닫을 수 있다([재시도 턴 중 취소](CLE-EXEC-STATE-RETRY.md#재시도-턴-중-취소)). 턴을 돌리던 서버가 없으므로 이때는 `execution.cancelled` 이벤트가 나가지 않는다.
 
 ## Rationale
 
@@ -92,7 +92,7 @@ etag: "sha256-b1e5edef37414c3d2415b9762766e0e334b335379335c32b16529f52dabb57ae"
 
 - **판정은 최근 30분 안에 시작한 노드가 있는지로 한다**: 턴이 살아 있는지 DB 에는 표시가 없다. (d) 와 같은 `STUCK_RECOVERY_STALE_MS` 를 쓰면 (d) 가 남긴 `running` 행이 있는 실행을 (e) 가 먼저 닫는 일이 없다. 2026-07-04 에 폐기한 실행 단위 30분 일괄 실패와는 대상이 다르다. 그 방식은 도는 `running` 실행을 실패로 바꿨다. 이 단계는 이미 `failed` 인 실행의 빈 필드만 채운다.
 - **대가**: 노드 하나가 30분 넘게 도는 재시도 턴이 다른 인스턴스에 살아 있으면 그 실행도 닫힌다. 그 뒤 같은 실행의 다른 노드를 재시도하면 두 턴이 함께 돌 수 있다. 부팅이 겹치고 한 노드가 30분을 넘겨야 생기는 일이라 받아들인다. 살아 있던 턴이 끝나면 그 결과가 `finished_at` 과 `error` 를 다시 쓴다.
-- **중지가 이벤트를 내지 않는 것은 받아들인다**: 실행을 중지하는 요청은 재시도 턴이 아직 도는지 알 수 없다. 여기서 `execution.cancelled` 를 내면 살아 있는 턴이 취소를 알아채고 마감할 때 같은 이벤트가 한 번 더 나간다. 실행 상태는 DB 에 바로 `cancelled` 로 남는다. 중지를 누른 편집기는 중지 응답이나 이어지는 폴링 응답으로 실행을 끝난 상태로 바꾼다([화면 반영](CLE-EXEC-RUN-START.md#실행-중지)). 같은 실행을 열어 둔 다른 화면은 새로고침하거나 [REST 폴링 대체 경로](CLE-EXEC-RUN-SYNC.md#노드-결과-수집) 로 응답을 받아야 취소를 안다.
+- **중지가 이벤트를 내지 않는 것은 받아들인다**: 실행을 중지하는 요청은 재시도 턴이 아직 도는지 알 수 없다. 여기서 `execution.cancelled` 를 내면 살아 있는 턴이 취소를 알아채고 마감할 때 같은 이벤트가 한 번 더 나간다. 실행 상태는 DB 에 바로 `cancelled` 로 남는다. 중지를 누른 화면은 중지 응답이나 이어지는 조회 응답으로 실행을 끝난 상태로 바꾼다([화면 반영](CLE-EXEC-RUN-START.md#실행-중지)). 같은 실행을 열어 둔 다른 화면은 새로고침하거나 [REST 폴링 대체 경로](CLE-EXEC-RUN-SYNC.md#노드-결과-수집) 로 응답을 받아야 취소를 안다.
 - **재구동하지 않는다**: 재시도 턴은 사용자가 고른 행동이고 배달 claim 이 이미 `_retryState` 를 지웠다. 다시 돌리면 도구 호출이 사용자 모르게 되풀이될 수 있다.
 - **에러 코드는 새로 만들지 않는다**: 서버가 멈춰 끝난 실행을 뜻하는 `SERVER_INTERRUPTED` 가 이미 있다. 노드 경계 확인도 이 코드를 읽어 dispatch 를 멈춘다([노드 취소 규칙 10](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드)). 그래서 같은 실행의 Background 본문이 다른 인스턴스에서 30분 넘는 노드를 돌리고 있었으면 그 노드가 끝난 뒤 본문도 멈춘다. 안전 종료가 실행을 닫을 때와 같은 결과라 따로 가르지 않는다. 처음 실패한 이유는 claim 이 비워 되살릴 수 없다. 그 이유는 실패한 노드 실행 행의 `error` 에 남아 있다.
 - **기각: 옛 에러를 따로 보관하기**: 새 컬럼이나 `_retryState` 확장이 필요하다. 노드 실행 행에 같은 내용이 있어 얻는 것이 적다.
@@ -103,3 +103,4 @@ etag: "sha256-b1e5edef37414c3d2415b9762766e0e334b335379335c32b16529f52dabb57ae"
 - `codebase/backend/src/modules/execution-engine/recovery/stuck-execution-recovery.service.ts` (`closeOrphanRunningNodeExecutions` · `closeInterruptedRetryExecutions`)
 - `codebase/backend/src/modules/execution-engine/recovery/orphan-running-node-executions.sql.ts` (종결된 실행 아래 남은 노드 실행 행을 고르는 SQL)
 - `codebase/backend/src/modules/executions/utils/last-turn-retry.ts` (마지막 턴을 재시도하는 실행인지 가리는 조건)
+

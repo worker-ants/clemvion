@@ -23,6 +23,7 @@ import { ExecutionContextService } from './context/execution-context.service';
 import { reopenSopApprovalsForRetry } from '../sop/approval/sop-approval-request.store';
 import {
   RETRIED_NODE_EXECUTION_KEY,
+  RETRY_CALL_DEPTH_KEY,
   RETRY_STATE_KEY,
   type RetryState,
 } from './utils/resume-state.schema';
@@ -454,7 +455,7 @@ export class RetryTurnService {
     const admitted = await this.admitReentry(
       executionId,
       spawnedRow,
-      retryState[RETRIED_NODE_EXECUTION_KEY],
+      retryState,
     );
     if (!admitted) return;
     const { execution, node, callPath } = admitted;
@@ -557,7 +558,10 @@ export class RetryTurnService {
   private async admitReentry(
     executionId: string,
     spawnedRow: NodeExecution,
-    retriedNodeExecutionId: string | undefined,
+    {
+      [RETRIED_NODE_EXECUTION_KEY]: retriedNodeExecutionId,
+      [RETRY_CALL_DEPTH_KEY]: callDepth,
+    }: RetryState,
   ): Promise<AdmittedReentry | null> {
     let node: Node | null = null;
     try {
@@ -612,7 +616,7 @@ export class RetryTurnService {
       const callPath = await this.admissionStep(
         executionId,
         'call path could not be loaded',
-        () => this.loadCallPath(execution, foundNode, spawnedRow),
+        () => this.loadCallPath(execution, foundNode, spawnedRow, callDepth),
       );
       if (!callPath) {
         throw new ReentryRejectedError(
@@ -741,11 +745,13 @@ export class RetryTurnService {
     execution: Execution,
     node: Node,
     spawnedRow: NodeExecution,
+    callDepth: number | undefined,
   ): Promise<NodeRow[] | null> {
     return resolveCallPath(
       execution,
       node,
       await this.loadParentChain(spawnedRow),
+      callDepth,
     );
   }
 

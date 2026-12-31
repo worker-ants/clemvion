@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "460b588fe9c442b859aa34d3b0e079b6d95b224bfa6b4c2267c78d4e43623ae1"
+content_hash: "111f1cbe49ec282049ed7258b1916e5ef0154a97641bd2a93bad6f296d75407b"
 read_as: "approved_fallback"
-task: "CLE-T-7ZZ7KD"
+task: "CLE-T-2AZ9KB"
 source_paths: []
-mirror_sha256: "67a52b637aa13b9eb5f2d5b23fb4e59aa507656496671a7f564d45b3d0e69f39"
-etag: "sha256-0946f033c2491b113d3c17ab4f1ac0dd46c5106afa0033e18e13946e2bfe2a5f"
+mirror_sha256: "256c75c7033a7c5629aa4eee000a456cc5ca43213a11c8c6195b85122b4ddbee"
+etag: "sha256-e56a3d6feda7ebdbd9c9edb95e95ea49e5398604b31530ebdecb6ec210a954c8"
 ---
 ## 개요
 
@@ -107,10 +107,12 @@ REPLACE 는 배열을 무조건 바꾸는 것이 아니라 **이어받을 값이
 | `startExecution`(새 실행 시작) | 적용 | 적용(이전 실행의 대화는 의미가 없다) |
 | `startHistoryView`(지난 실행 열기), `reset`(store 초기화) | 적용 | 적용(다른 실행의 대화가 남지 않게 한다) |
 | `completeExecution`(정상 종료) | 적용 | **적용 안 함, 대화 보존** |
-| `failExecution`(실행 실패) | 적용 | **적용 안 함, 대화 보존**(Inv-6) |
+| `failExecution`(실행 실패), `cancelExecution`(실행 취소) | 적용 | **적용 안 함, 대화 보존**(Inv-6) |
 | `resumeFromForm`, `resumeFromButtons`, `resumeFromConversation`(입력 대기 해제) | 적용 | 적용 안 함, 대화 진행 중 |
 | `resumeFromAiRenderForm`(`render_form` 제출 뒤) | **적용 안 함, 대화·AI 응답 대기 상태 보존** | 적용 안 함, 대화 진행 중 |
 | `resumeFromSopConfirmation`(확인 카드 응답 뒤) | **적용 안 함, 대화·AI 응답 대기 상태 보존** | 적용 안 함, 대화 진행 중 |
+
+`failExecution` 과 `cancelExecution` 은 아직 결과를 받지 못한 도구 항목도 같은 액션에서 에러로 닫는다. 실행이 끝난 것을 이벤트 · 폴링 응답 · 스냅샷 · 중지 응답 가운데 무엇으로 알았든 같다.
 
 `resumeFromAiRenderForm` 을 따로 두는 것은 의도한 비대칭이다. `render_form` 제출은 멀티턴 AI 대화 도중의 폼 입력 한 건이 끝난 것이지 입력 대기 자체가 풀린 것이 아니다. `waitingNodeId`, `waitingInteractionType: 'ai_form_render'`, `waitingConversationConfig`, `isWaitingAiResponse: true` 는 보존하고 `waitingConversationConfig.pendingFormToolCall` 만 null 로 비운다(중첩 patch). 그러면 UI 가 폼 페이로드를 `FormSubmittedContent` 로 자연스럽게 바꾸면서 AI 응답 대기 스피너가 유지된다. `resumeFromForm` 처럼 입력 대기 UI 전체를 비우면 서버에서는 대기 중(`result.status !== 'completed'`)인데 대화 미리보기가 라이브에서 완료 분기로 떨어져 타임라인이 null 로 깜빡인다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 의 `render_form` 타임라인 인라인 표현).
 
@@ -190,6 +192,7 @@ threadTurnsToConversationItems(turns) ⊆ messagesToConversationItems(messages)
 - `codebase/frontend/src/lib/conversation/continues-failed-row.ts` (마지막 턴 재시도의 새 행이 앞 행의 대화를 이어 가는지 판정)
 - `codebase/frontend/src/lib/stores/execution-store.ts` (`conversationMessages`, `conversationCoverage`, 노드 결과의 `errorCode`, 단계 액션과 초기화)
 - `codebase/frontend/src/lib/websocket/use-execution-events.ts` (이벤트별 store 변환)
+- `codebase/frontend/src/lib/websocket/apply-execution-snapshot.ts` (스냅샷 · REST 응답의 store 변환)
 - `codebase/frontend/src/lib/websocket/use-execution-interaction-commands.ts` (카드 응답 · 폼 제출과 실패 처리)
 - `codebase/frontend/src/lib/websocket/execution-event-payload.ts` (`extractNodeErrorCode`, `system_error` 항목)
 - `codebase/frontend/src/lib/node-definitions/node-types.ts` (대화 노드 · 마지막 턴 재시도를 받는 노드 판정)
@@ -222,3 +225,4 @@ threadTurnsToConversationItems(turns) ⊆ messagesToConversationItems(messages)
 - **`render_form` 폼도 같은 규칙을 쓴다**: 카드와 같은 명령(`execution.submit_form`)을 쓰고 보낸 직후 폼을 내리는 구조도 같다. 잃는 값은 폼이 더 많다.
 - **웹채팅 위젯과 다른 점**: 위젯은 카드를 둔 채 버튼만 끈다. 에디터는 카드를 내리는 지금 동작을 유지하고 실패했을 때만 되돌린다. 성공했을 때의 화면은 바뀌지 않는다. 입력 대기가 아니라는 거절(`409 STATE_MISMATCH`)에서 위젯은 상태를 다시 조회해 화면을 맞춘다. 에디터는 카드를 다시 띄우지 않고 다음 실행 이벤트나 폴링 응답을 따른다.
 - **그래프 Form 폼에도 같은 규칙을 쓴다**(2026-12-24, NERV Task `CLE-T-RVMRYB`): 전에는 실패하면 토스트만 뜨고 폼이 내려간 채로 남았다. 폴링이 도는 화면에서는 다음 응답에 빈 폼이 다시 떠서 적은 값을 잃었고, 소켓이 이어진 에디터에서는 폼이 돌아오지 않았다. 네트워크 에러 뒤 다시 제출했는데 서버가 첫 제출을 이미 처리했으면 대개 입력 대기가 아니라는 거절이 온다. 그 사이 다음 노드도 폼을 기다리면 다시 낸 값이 그 폼의 제출이 될 수 있다. 제출 명령에 노드 ID 가 없어 서버가 가리지 못한다. 같은 대화 안에 머무는 `render_form` 폼보다 영향이 크지만 자동으로 다시 보내지 않고 사용자가 실패 토스트를 보고 직접 다시 낼 때만 생기므로 알려진 한계로 받아들인다. **기각: 다음 폴링 응답까지 기다렸다가 값만 채우는 안.** 폴링이 없는 화면에서는 폼이 돌아오지 않는다.
+

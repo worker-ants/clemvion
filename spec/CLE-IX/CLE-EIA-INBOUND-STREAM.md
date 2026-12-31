@@ -2,19 +2,19 @@
 id: "CLE-EIA-INBOUND-STREAM"
 title: "EIA 수신 API — SSE 이벤트 스트림"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-INBOUND"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-INBOUND"]
 area: "CLE-IX"
-content_hash: "1c6fa06c8077c58a5feb55236f53ffb4dea2077b5a732a48165a7b81fcd3042b"
-read_as: "approved"
-task: null
+content_hash: "81a911c0c5b413a2cf4cfc51a7fd24d379a9cfe6e4285a4762246220a102cd21"
+read_as: "approved_fallback"
+task: "CLE-T-TNNA2J"
 source_paths: []
-mirror_sha256: "90dc4f0b6a3b70905cb50a207945aa5529517f299cffb7d1529bf99e899b0b43"
-etag: "sha256-261816218bd733cc6728e644035db1749645070a52cd16b93996e041c8359a39"
+mirror_sha256: "fd972dcba04c6622bed1fa8840b7a376fba030d281e856c956959b23e0f92115"
+etag: "sha256-51ee635f0c370a03e1b7def326b5870dc4b6ee4ac17a905b84e3022681da7a9a"
 ---
 ## 개요
 
@@ -71,7 +71,7 @@ SSE 는 알림 웹훅 이벤트(`execution.waiting_for_input`·`completed`·`fai
 
 ### 표시 메시지 이벤트
 
-표시 메시지 이벤트(`execution.message`)는 버튼 없이 자동으로 진행하는(non-blocking) Presentation 노드(`carousel`·`table`·`chart`·`template`)가 완료될 때 보내는 실행 수준 이벤트다. AI 가 만든 `execution.ai_message` 와 뜻이 다른 정적 표시 메시지다.
+표시 메시지 이벤트(`execution.message`)는 버튼 없이 자동으로 진행하는(non-blocking) Presentation 노드(`carousel`·`table`·`chart`·`template`)가 에러 없이 완료될 때 보내는 실행 수준 이벤트다. AI 가 만든 `execution.ai_message` 와 뜻이 다른 정적 표시 메시지다. 에러 처리 정책 「기본 출력 사용」으로 끝난 노드는 보내지 않는다. 그 출력은 표시할 내용이 아니라 다음 노드에 넘길 값이다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#1-에러-처리-정책-다섯-가지)).
 
 ```json
 {
@@ -235,3 +235,4 @@ SSE 재연결 재전송(`Last-Event-Id`) 때 5분 버퍼가 요청 범위를 다
 - 실시간 전달에서 `seq` 공백을 보고 신호를 보내는 안: 서버 인스턴스 사이에서 도착 순서가 뒤집히면 잠깐 공백이 생겨 거짓 신호가 난다. 공백을 얼마나 기다릴지 정할 근거도 없다. EIA 데이터와 흐름이 같은 이유로 기각했다.
 
 같은 작업에서 트리거 단위 토큰으로 연 스트림은 열려 있는 동안 60초마다 토큰을 다시 확인하게 했다. 이 주기 재확인은 닫기 신호가 유실됐을 때의 보완이다. 닫기 신호는 그대로 스트림을 바로 닫는다. 2026-10-17 에 «다시 확인하지 않고 닫기 신호만 기다리는 안» 을 기각하고 둔 연결할 때의 재확인도 그대로다([트리거 단위 토큰이 무효가 되면 알리지 않고 닫는다](#트리거-단위-토큰이-무효가-되면-알리지-않고-닫는다)). 주기 재확인은 그 재확인을 대신하지 않는다. 재확인 조회가 실패할 때 스트림을 유지하는 위험은 [EIA 데이터와 흐름 「인프라 장애에는 fail-open 한다」](CLE-EIA-DATA.md#인프라-장애에는-fail-open-한다) 에 있다.
+

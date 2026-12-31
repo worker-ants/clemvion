@@ -146,14 +146,27 @@ describe("nextExecutionRefetchInterval", () => {
   it.each(["completed", "failed", "cancelled"] as const)(
     "%s 이면 폴링을 멈춘다",
     (status) => {
-      expect(nextExecutionRefetchInterval(status, 2000)).toBe(false);
+      const execution = { status, finishedAt: "2026-04-01T00:01:00Z" };
+      expect(nextExecutionRefetchInterval(execution, 2000)).toBe(false);
     },
   );
 
-  it.each([undefined, "pending", "running", "waiting_for_input"] as const)(
+  it.each(["pending", "running", "waiting_for_input"] as const)(
     "%s 이면 간격을 돌려준다",
     (status) => {
-      expect(nextExecutionRefetchInterval(status, 2000)).toBe(2000);
+      expect(
+        nextExecutionRefetchInterval({ status, finishedAt: null }, 2000),
+      ).toBe(2000);
     },
   );
+
+  it("아직 응답이 없으면 간격을 돌려준다", () => {
+    expect(nextExecutionRefetchInterval(undefined, 2000)).toBe(2000);
+  });
+
+  it("failed 여도 마지막 턴 재시도가 도는 중이면(종료 시각이 비어 있으면) 간격을 돌려준다", () => {
+    expect(
+      nextExecutionRefetchInterval({ status: "failed", finishedAt: null }, 2000),
+    ).toBe(2000);
+  });
 });

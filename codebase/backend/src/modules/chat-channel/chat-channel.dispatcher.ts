@@ -10,6 +10,7 @@ import { Trigger } from '../triggers/entities/trigger.entity';
 import { WebsocketService } from '../websocket/websocket.service';
 import type { ExecutionChannelEvent } from '../websocket/websocket-events.types';
 import { toTerminalErrorPayload } from '../../shared/utils/terminal-error-payload';
+import { usedDefaultOutput } from '../../shared/utils/used-default-output';
 import { ChannelAdapterRegistry } from './channel-adapter.registry';
 import { ChannelListenerRegistry } from './channel-listener.registry';
 import { ChannelConversationService } from './channel-conversation.service';
@@ -640,11 +641,14 @@ export function toChatChannelEvent(
         nodeType?: unknown;
         nodeLabel?: unknown;
         output?: unknown;
+        error?: unknown;
         meta?: unknown;
       };
       const nodeId = typeof p.nodeId === 'string' ? p.nodeId : undefined;
       const nodeType = typeof p.nodeType === 'string' ? p.nodeType : undefined;
       if (!nodeId || !nodeType) return null;
+      // 기본 출력으로 끝난 노드. 출력이 표시 내용이 아니라 다음 노드에 넘길 값이라 보내지 않는다.
+      if (usedDefaultOutput(p)) return null;
       // presentation 노드 4종 외 — sub-filter 제외 (AI Agent / LLM / code 등).
       if (!PRESENTATION_NODE_TYPES.has(nodeType)) return null;
       // blocking 케이스 사전 제외 — `execution.waiting_for_input` (interactionType=buttons)

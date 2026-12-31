@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN"
 title: "에디터 실행과 디버깅"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-EXECRUN-001", "REQ-EXECRUN-002", "REQ-EXECRUN-003", "REQ-EXECRUN-004", "REQ-EXECRUN-005", "REQ-EXECRUN-006", "REQ-EXECRUN-007", "REQ-EXECRUN-008", "REQ-EXECRUN-009", "REQ-EXECRUN-010", "REQ-EXECRUN-011", "REQ-EXECRUN-012", "REQ-EXECRUN-013", "REQ-EXECRUN-014", "REQ-EXECRUN-015", "REQ-EXECRUN-016", "REQ-EXECRUN-017", "REQ-EXECRUN-018", "REQ-EXECRUN-019", "REQ-EXECRUN-020", "REQ-EXECRUN-021", "REQ-EXECRUN-022", "REQ-EXECRUN-023", "REQ-EXECRUN-024", "REQ-EXECRUN-025", "REQ-EXECRUN-026", "REQ-EXECRUN-027", "REQ-EXECRUN-028", "REQ-EXECRUN-029", "REQ-EXECRUN-030", "REQ-EXECRUN-031", "REQ-EXECRUN-032", "REQ-EXECRUN-033", "REQ-EXECRUN-034", "REQ-EXECRUN-035", "REQ-EXECRUN-036", "REQ-EXECRUN-037", "REQ-EXECRUN-038", "REQ-EXECRUN-039", "REQ-EXECRUN-040", "REQ-EXECRUN-041", "REQ-EXECRUN-042", "REQ-EXECRUN-043", "REQ-EXECRUN-044", "REQ-EXECRUN-045", "REQ-EXECRUN-046", "REQ-EXECRUN-047", "REQ-EXECRUN-048", "REQ-EXECRUN-049", "REQ-EXECRUN-050", "REQ-EXECRUN-051", "REQ-EXECRUN-052", "REQ-EXECRUN-053", "REQ-EXECRUN-054", "REQ-EXECRUN-055", "REQ-EXECRUN-056", "REQ-EXECRUN-057", "REQ-EXECRUN-058", "REQ-EXECRUN-059"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "4613f84600b2a067c06f7c5043df0d4c11ff23860fe7f39bb8a903934b3e7130"
+content_hash: "b1e5cd272923df37d2d16ce97f146cf300b8fc585bc011a12037681e9a3c6648"
 read_as: "approved_fallback"
-task: "CLE-T-E0Y1PT"
+task: "CLE-T-2AZ9KB"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/3-workflow-editor/3-execution.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "31903951d9349edd33017ac34d925f46d5f39f68ebc4bfebca93003e25caa50e"
-etag: "sha256-550c97943bcc2ea167603ba8942239f98b52acccd5bf71f0c383d21df1856493"
+mirror_sha256: "81972791f62206a3b70f25226a5646c6a8cd014e7200f296979dc9ba3556df43"
+etag: "sha256-bfd6948b737ed10712d581cc9e0ff6ce3e0d82069417f2ae05546354a7bcf2ea"
 ---
 > 구현 상태: 구현됨 (브레이크포인트만 미구현 로드맵) · 원문: `spec/3-workflow-editor/3-execution.md`, `spec/3-workflow-editor/_product-overview.md` (§7 워크플로우 실행, §8 실행 디버깅), `spec/2-navigation/14-execution-history.md` (§3.4.1·§3.4.2 AI 탭 설명과 R-3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -41,7 +41,7 @@ etag: "sha256-550c97943bcc2ea167603ba8942239f98b52acccd5bf71f0c383d21df1856493"
 - REQ-EXECRUN-007 IF 단일 노드 실행의 대상 노드가 워크플로우에 없거나 `previousExecutionId` 가 다른 워크플로우의 실행이면 THE SYSTEM SHALL 400 으로 거부한다.
 - REQ-EXECRUN-008 IF 단일 노드 실행의 대상이 비활성 노드면 THE SYSTEM SHALL 일반 실행과 같이 건너뛰고 빈 결과로 완료한다.
 - REQ-EXECRUN-009 WHILE 실행이 진행되는 동안 THE SYSTEM SHALL 캔버스와 실행 결과 드로어에 노드별 상태를 실시간으로 표시한다. (원본: ED-EX-04)
-- REQ-EXECRUN-010 WHEN 편집자 이상 사용자가 실행 상태 바의 중지 버튼을 누르면 THE SYSTEM SHALL 현재 노드가 끝난 뒤 실행을 멈추고 실행 상태를 `cancelled` 로 바꾼다. (원본: ED-EX-05)
+- REQ-EXECRUN-010 WHEN 편집자 이상 사용자가 실행 상태 바나 실행 상세 화면의 중지 버튼을 누르면 THE SYSTEM SHALL 현재 노드가 끝난 뒤 실행을 멈추고 실행 상태를 `cancelled` 로 바꾼다. (원본: ED-EX-05)
 - REQ-EXECRUN-011 IF 사용자가 뷰어면 THE SYSTEM SHALL 실행을 시작하는 버튼(툴바의 실행 버튼과 드롭다운, 노드 우클릭 메뉴의 "이 노드 실행")과 중지 버튼을 표시하지 않고 서버에서도 403 으로 거부한다.
 - REQ-EXECRUN-012 WHEN 실행이 끝나면 THE SYSTEM SHALL 노드를 눌러 그 노드의 최근 입력·출력 데이터를 확인할 수 있게 한다. (원본: ED-EX-06, ED-DB-01)
 - REQ-EXECRUN-013 WHEN 사용자가 에디터 더보기(⋮) 메뉴의 "실행 히스토리" 를 누르면 THE SYSTEM SHALL 최근 실행 20건을 시작 시각 내림차순으로 나열한 실행 내역 패널을 연다. (원본: ED-EX-07)
@@ -88,7 +88,7 @@ etag: "sha256-550c97943bcc2ea167603ba8942239f98b52acccd5bf71f0c383d21df1856493"
 - REQ-EXECRUN-054 IF Escape 를 누를 때 드로어 안 편집 가능한 필드에 포커스가 있으면 THE SYSTEM SHALL 그 필드가 Escape 를 처리하게 둔다.
 - REQ-EXECRUN-055 WHEN 에디터에서 실행 구독 채널(`execution:{executionId}`) 구독이 실패하거나 구독 뒤 10초 동안 그 실행의 `execution.snapshot` 이나 실행 이벤트가 하나도 오지 않으면 THE SYSTEM SHALL 그 시점부터 `GET /api/executions/:id` 를 2초 간격으로 받아 캔버스 노드 상태와 실행 결과 드로어를 채운다.
 - REQ-EXECRUN-056 WHEN REST 폴링 대체 경로가 켜진 뒤 그 실행의 `execution.snapshot` 이나 실행 이벤트가 다시 오거나 실행이 종결 상태가 되면 THE SYSTEM SHALL 폴링을 멈추고 멈춘 뒤 도착한 응답을 반영하지 않는다. 마지막 턴 재시도를 기다리는 동안은 REQ-EXECRUN-057 을 따른다.
-- REQ-EXECRUN-057 WHEN REST 폴링 대체 경로 중에 마지막 턴 재시도(`execution.retry_last_turn`)의 ack 가 성공하면 THE SYSTEM SHALL 실행이 `failed` 여도 폴링을 이어 가고, 재시도 턴이 도는 동안 받은 `failed` 응답으로 실패를 확정하지 않으며, 재시도 결과(입력 대기 · 실행 중 · 다시 실패 · 종결)를 화면에 반영한다.
+- REQ-EXECRUN-057 WHEN REST 폴링 대체 경로 중에 마지막 턴 재시도(`execution.retry_last_turn`)의 ack 가 성공하거나 받은 실행이 `failed` 인데 종료 시각이 비어 있으면 THE SYSTEM SHALL 실행이 `failed` 여도 폴링을 이어 가고, 재시도 턴이 도는 동안 받은 `failed` 응답으로 실패를 확정하지 않으며, 재시도 결과(입력 대기 · 실행 중 · 다시 실패 · 종결)를 화면에 반영한다.
 - REQ-EXECRUN-058 IF 사용자가 입력 대기에 응답할 때 소켓 연결이 끊겨 있으면 THE SYSTEM SHALL Form 제출은 REST `POST /api/executions/:id/continue` 로 보내고, 버튼 클릭 · 멀티턴 메시지 · 대화 종료 · [다시 시도] 는 보내지 않은 채 입력 대기를 유지하고 연결이 돌아온 뒤 다시 하라는 안내를 표시한다.
 - REQ-EXECRUN-059 WHEN 에디터가 REST 폴링 대체 경로의 응답이나 `execution.snapshot` 으로 AI 대화 입력 대기를 받으면 THE SYSTEM SHALL 대기 노드 실행 출력(`outputData`)에 저장된 대화에서 아직 화면에 없는 메시지만 대화 타임라인 뒤에 붙이고 이미 보이는 항목과 사용자가 방금 보낸 메시지를 지우지 않는다.
 
@@ -119,10 +119,14 @@ etag: "sha256-550c97943bcc2ea167603ba8942239f98b52acccd5bf71f0c383d21df1856493"
 
 - `codebase/frontend/src/components/editor/run-results/*.tsx` (실행 결과 드로어, 실행 트리, 결과 상세 탭, 실행 내역 패널)
 - `codebase/frontend/src/components/editor/toolbar/editor-toolbar.tsx` (실행 버튼, 테스트 입력 대화상자, 중지)
+- `codebase/frontend/src/components/executions/stop-execution-button.tsx` (에디터와 실행 상세 화면이 함께 쓰는 중지 버튼)
+- `codebase/frontend/src/lib/executions/can-stop.ts`, `last-turn-retry.ts` (멈출 수 있는 실행 · 재시도 중인 실행 판정)
 - `codebase/frontend/src/components/editor/workflow-editor.tsx` (드로어 단축키, 실행 이벤트 구독과 폴링 대체 경로 연결)
 - `codebase/frontend/src/components/editor/canvas/workflow-canvas.tsx` (노드 컨텍스트 메뉴 "이 노드 실행")
 - `codebase/frontend/src/lib/websocket/use-execution-events.ts` (실행 이벤트 구독, 실시간 경로가 막혀 REST 폴링이 필요하다는 신호 `needsRestPolling`)
 - `codebase/frontend/src/lib/websocket/use-execution-polling-fallback.ts` (REST 폴링 대체 경로)
+- `codebase/frontend/src/lib/websocket/execution-polling-policy.ts` (폴링을 이어 갈지, 응답을 넣을지 판정)
+- `codebase/frontend/src/lib/websocket/last-turn-retry-probe.ts` (끝난 화면에서 다른 화면의 재시도 확인)
 - `codebase/frontend/src/lib/websocket/apply-execution-snapshot.ts` (실행 스냅샷 이벤트 · REST 응답 공용 store 채우기)
 - `codebase/backend/src/modules/websocket/websocket.gateway.ts`
 - `codebase/backend/src/modules/websocket/websocket.service.ts`

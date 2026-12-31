@@ -2,19 +2,19 @@
 id: "CLE-CHAT-CORE"
 title: "채팅 채널"
 type: "feature"
-version: 23
+version: 24
 status: "approved"
 requirements: ["REQ-CHAT-001", "REQ-CHAT-002", "REQ-CHAT-003", "REQ-CHAT-004", "REQ-CHAT-005", "REQ-CHAT-006", "REQ-CHAT-007", "REQ-CHAT-008", "REQ-CHAT-009", "REQ-CHAT-010", "REQ-CHAT-011", "REQ-CHAT-012", "REQ-CHAT-013", "REQ-CHAT-014", "REQ-CHAT-015", "REQ-CHAT-016", "REQ-CHAT-017", "REQ-CHAT-018", "REQ-CHAT-019", "REQ-CHAT-020", "REQ-CHAT-021", "REQ-CHAT-022", "REQ-CHAT-023", "REQ-CHAT-024", "REQ-CHAT-025", "REQ-CHAT-026", "REQ-CHAT-027", "REQ-CHAT-028", "REQ-CHAT-029", "REQ-CHAT-030", "REQ-CHAT-031", "REQ-CHAT-032", "REQ-CHAT-033", "REQ-CHAT-034", "REQ-CHAT-035", "REQ-CHAT-036", "REQ-CHAT-037", "REQ-CHAT-038", "REQ-CHAT-039", "REQ-CHAT-040", "REQ-CHAT-041", "REQ-CHAT-042", "REQ-CHAT-043", "REQ-CHAT-044", "REQ-CHAT-045", "REQ-CHAT-046", "REQ-CHAT-047", "REQ-CHAT-048", "REQ-CHAT-049", "REQ-CHAT-050", "REQ-CHAT-051", "REQ-CHAT-052", "REQ-CHAT-053", "REQ-CHAT-054", "REQ-CHAT-055", "REQ-CHAT-056", "REQ-CHAT-057", "REQ-CHAT-058", "REQ-CHAT-059", "REQ-CHAT-060", "REQ-CHAT-061", "REQ-CHAT-062", "REQ-CHAT-063", "REQ-CHAT-064", "REQ-CHAT-065", "REQ-CHAT-066", "REQ-CHAT-067", "REQ-CHAT-068", "REQ-CHAT-069", "REQ-CHAT-070", "REQ-CHAT-071", "REQ-CHAT-072", "REQ-CHAT-073", "REQ-CHAT-074", "REQ-CHAT-075", "REQ-CHAT-076", "REQ-CHAT-077", "REQ-CHAT-078", "REQ-CHAT-079", "REQ-CHAT-080", "REQ-CHAT-081", "REQ-CHAT-082", "REQ-CHAT-083", "REQ-CHAT-084"]
 basis_superseded: false
 parent: "CLE-CHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT"]
 area: "CLE-CHAT"
-content_hash: "089cab92a22214e070ff0f094fed8564783cdf1d542762f1649829372e09cceb"
+content_hash: "a9f75e0811ca6e00a23827574f5eb400bdf9a245d56952267ddb37bdafe6cab6"
 read_as: "approved_fallback"
-task: "CLE-T-8A055H"
+task: "CLE-T-TNNA2J"
 source_paths: []
-mirror_sha256: "4114a8cc54543f54297e0d231b823257fd490e273c1d938f6d17ff4804213de5"
-etag: "sha256-d43d66754016c8a362bc1c7d3e76e1b7b6206fd5d2081dae0f986fba71004efa"
+mirror_sha256: "8aaa614aaffd29fcad0b5ccb66aa71e55edde91d41a93492cbd60fb197e5c920"
+etag: "sha256-c45336211d3ee2f9bc24c943203273456e61beba54466a81bb9ebf4a8326663a"
 ---
 > 구현 상태: 부분 구현 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -49,7 +49,7 @@ etag: "sha256-d43d66754016c8a362bc1c7d3e76e1b7b6206fd5d2081dae0f986fba71004efa"
 - REQ-CHAT-006 WHEN `config.chatChannel` 이 있는 트리거로 `POST /api/hooks/:endpointPath` 요청이 오면 THE SYSTEM SHALL raw body 를 `parseUpdate(raw)` 로 워크플로우 입력으로 바꾸고 `parseUpdate`, 트리거 조회, `202 Accepted` 반환 순서로 처리해 웹훅 200ms 응답 시한을 지킨다. (원본: CCH-AD-04)
 - REQ-CHAT-007 WHILE 서버가 동작하는 동안 THE SYSTEM SHALL `ChatChannelDispatcher` 가 단일 sink `WebsocketService.executionEvents$` 를 `onModuleInit` 에서 직접 구독해 `execution.waiting_for_input`·`execution.ai_message`·`execution.completed`·`execution.failed`·`execution.cancelled` 를 `renderNode()` 와 `sendMessage()` 로 넘기게 한다. (원본: CCH-AD-05)
 - REQ-CHAT-008 WHEN 메신저에서 인터랙션 응답(답장, 버튼 탭, 다단계 Form 답변)이 오면 THE SYSTEM SHALL EIA HTTP API 를 거치지 않고 `InteractionService.interact(ctx, dto)` 를 서버 안에서 직접 부른다. (원본: CCH-AD-06)
-- REQ-CHAT-009 WHEN 표시 전용 Presentation 노드(`carousel`·`table`·`chart`·`template`)가 끝나 `execution.node.completed` 가 발행되면 THE SYSTEM SHALL 채팅 채널 내부 listener 로 그 결과를 받아 채팅 채널로 보낸다. (원본: CCH-AD-07)
+- REQ-CHAT-009 WHEN 표시 전용 Presentation 노드(`carousel`·`table`·`chart`·`template`)가 에러 없이 끝나 `execution.node.completed` 가 발행되면 THE SYSTEM SHALL 내부 listener 로 그 결과를 받아 채팅 채널로 보낸다. (원본: CCH-AD-07)
 - REQ-CHAT-010 IF Presentation 노드가 버튼 때문에 입력 대기(`outputData.status === 'waiting_for_input'`)로 들어갔으면 THE SYSTEM SHALL 그 노드의 `execution.node.completed` 를 걸러 입력 대기 이벤트 흐름으로만 보낸다. (원본: CCH-AD-07)
 
 ### 대화 매핑
@@ -81,7 +81,7 @@ etag: "sha256-d43d66754016c8a362bc1c7d3e76e1b7b6206fd5d2081dae0f986fba71004efa"
 - REQ-CHAT-026 WHEN `visualNode` 가 `auto` 이고 Carousel 카드에 이미지 URL 이 있으면 THE SYSTEM SHALL 그 카드를 이미지 메시지로 보낸다. (원본: CCH-MP-04) (미구현)
 - REQ-CHAT-027 WHEN `visualNode` 가 `photo` 나 `auto` 이면 THE SYSTEM SHALL 후속 범위에서 채널 어댑터가 원본 데이터로 만든 SSR PNG 이미지를 보낸다. (원본: CCH-MP-04) (미구현)
 - REQ-CHAT-028 WHEN 채팅 채널에서 Form 필드를 물으면 THE SYSTEM SHALL 필드 `type` 에 맞는 키보드 힌트(숫자 키패드, 연락처 공유, 파일 업로드 안내)를 붙이고 해당 키보드가 없으면 일반 텍스트 입력을 쓴다. (원본: CCH-MP-05) (부분 구현)
-- REQ-CHAT-029 WHEN 표시 전용 Presentation 노드의 `execution.node.completed` 가 오면 THE SYSTEM SHALL 시각형은 `visualNode` 분기로, Template 은 `output.output.rendered` 텍스트로 채팅 채널 메시지를 보낸다. (원본: CCH-MP-06)
+- REQ-CHAT-029 WHEN REQ-CHAT-009 의 `execution.node.completed` 가 오면 THE SYSTEM SHALL 시각형은 `visualNode` 분기로, Template 은 `output.output.rendered` 텍스트로 채팅 채널 메시지를 보낸다. (원본: CCH-MP-06)
 - REQ-CHAT-030 WHEN 노드 결과 텍스트를 채팅 채널로 보내면 THE SYSTEM SHALL 이벤트 발행 단계에서 자격 증명 패턴을 `***` 로 가린 값을 채널 어댑터에서 따로 가공하지 않고 보낸다. (원본: CCH-MP-06)
 
 ### 신뢰성과 보안
@@ -260,3 +260,4 @@ etag: "sha256-d43d66754016c8a362bc1c7d3e76e1b7b6206fd5d2081dae0f986fba71004efa"
 
 ### R-CC-38 동시 /start 는 대화 단위 시작 잠금으로 직렬화한다
 → [본문](CLE-CHAT-CORE-FLOW.md#r-cc-38-동시-start-는-대화-단위-시작-잠금으로-직렬화한다)
+

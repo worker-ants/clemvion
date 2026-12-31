@@ -21,7 +21,7 @@ vi.mock("@xyflow/react", () => ({
 
 // Mock execution store — supports per-test overrides via mockNodeStatus (per
 // node) and mockExecStatus (workflow-level, gates the §5.4 delete button).
-let mockNodeStatus: { status: string } | null = null;
+let mockNodeStatus: { status: string; error?: string } | null = null;
 let mockExecStatus = "idle";
 vi.mock("@/lib/stores/execution-store", () => ({
   useExecutionStore: (
@@ -576,6 +576,22 @@ describe("CustomNode", () => {
     const { container } = renderNode();
     const checkmark = container.querySelector(".bg-green-500");
     expect(checkmark).toBeInTheDocument();
+  });
+
+  it("shows a warning instead of the checkmark when a node finished with its default output", () => {
+    mockNodeStatus = { status: "completed", error: "upstream timed out" };
+    const { container } = renderNode();
+    expect(screen.getByTestId("default-output-badge")).toHaveAccessibleName(
+      "에러가 나서 기본 출력을 대신 썼어요.",
+    );
+    expect(container.querySelector(".bg-green-500")).not.toBeInTheDocument();
+    expect(container.querySelector(".bg-red-500")).not.toBeInTheDocument();
+  });
+
+  it("shows no default-output warning for a failed node", () => {
+    mockNodeStatus = { status: "failed", error: "upstream timed out" };
+    renderNode();
+    expect(screen.queryByTestId("default-output-badge")).not.toBeInTheDocument();
   });
 
   it("shows red indicator for failed status", () => {

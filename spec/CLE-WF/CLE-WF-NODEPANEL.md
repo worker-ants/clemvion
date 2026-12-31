@@ -2,19 +2,19 @@
 id: "CLE-WF-NODEPANEL"
 title: "노드 포트와 설정 패널"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-NODEUI-001", "REQ-NODEUI-002", "REQ-NODEUI-003", "REQ-NODEUI-004", "REQ-NODEUI-005", "REQ-NODEUI-006", "REQ-NODEUI-007", "REQ-NODEUI-008", "REQ-NODEUI-009", "REQ-NODEUI-010", "REQ-NODEUI-011", "REQ-NODEUI-012", "REQ-NODEUI-013", "REQ-NODEUI-014", "REQ-NODEUI-015", "REQ-NODEUI-016", "REQ-NODEUI-017", "REQ-NODEUI-018", "REQ-NODEUI-019", "REQ-NODEUI-020", "REQ-NODEUI-021", "REQ-NODEUI-022", "REQ-NODEUI-023", "REQ-NODEUI-024", "REQ-NODEUI-025", "REQ-NODEUI-026", "REQ-NODEUI-027", "REQ-NODEUI-028", "REQ-NODEUI-029", "REQ-NODEUI-030", "REQ-NODEUI-031", "REQ-NODEUI-032", "REQ-NODEUI-033", "REQ-NODEUI-034", "REQ-NODEUI-035", "REQ-NODEUI-036", "REQ-NODEUI-037", "REQ-NODEUI-038", "REQ-NODEUI-039", "REQ-NODEUI-040", "REQ-NODEUI-041", "REQ-NODEUI-042", "REQ-NODEUI-043", "REQ-NODEUI-044"]
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "abd89a4ecda2ebdc60b7e511a8edda678270a09218ce9f1db855fa716709c541"
+content_hash: "3c5019772aac65ccfa8796537d43879428147d7337fbd4365cd58e2324678dc4"
 read_as: "approved_fallback"
-task: "CLE-T-3WDHJT"
+task: "CLE-T-TNNA2J"
 source_paths: ["spec/3-workflow-editor/1-node-common.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "c8d373b3265c641d5fd4bfa545a5cebe2279261330c7826d1255f05cdd4b12e9"
-etag: "sha256-09247b26f917b1e00a6205fc60de01836d1517526e12b0a0d747b057907b498b"
+mirror_sha256: "98c844c73591c685fc41d677ecddc5d6d771462aaa936891fa6e3af8aee4b007"
+etag: "sha256-a1c943f9ad874492aec1cf91b694c26c5c5a70667312633b2028d3bfa98baeb2"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/3-workflow-editor/1-node-common.md`, `spec/3-workflow-editor/_product-overview.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -267,7 +267,7 @@ config.errorHandling = {
 - "Reset to Default" 버튼은 에디터를 빈 객체 `{}` 로 초기화한다.
 - 에디터를 비우고 저장하면 `defaultOutput` 은 `null` 로 저장된다.
 
-**실행할 때**: 사용자가 정한 기본값이 있으면 그 값을, 없거나 비워 두면 `null` 을 출력 포트로 보내고(`errorHandling.defaultOutput ?? null`, `error-policy.handler.ts`) 다음 노드가 정상 실행된다. 노드 실행(`node_execution`) 상태는 `completed` 다. 원래 에러는 디버깅용으로 `node_execution.error` 에 남긴다. 캔버스에서는 그 노드에 ⚠️ 아이콘을 붙여 기본값을 썼다는 것을 보여 준다.
+**실행할 때**: 사용자가 정한 기본값이 있으면 그 값을, 없거나 비워 두면 `null` 을 출력 포트로 보내고(`errorHandling.defaultOutput ?? null`, `error-policy.handler.ts`) 다음 노드가 정상 실행된다. 노드 실행(`node_execution`) 상태는 `completed` 다. 원래 에러는 디버깅용으로 `node_execution.error` 에 남긴다. 캔버스에서는 그 노드에 ⚠️ 아이콘과 툴팁을 붙여 기본값을 썼다는 것을 보여 준다. 결과 상세에도 같은 안내와 원래 에러를 함께 표시한다. 기본값의 모양이 라우팅에 영향을 주지 않는 규칙은 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#1-에러-처리-정책-다섯-가지)에 있다.
 
 출력 타입별 기본값 추론은 미구현(계획)이다. 마지막 정상 실행의 출력 타입을 보고 아래 값을 쓰는 방식을 계획했지만 지금은 엔진과 UI 모두 `null` 만 쓴다.
 
@@ -305,7 +305,8 @@ config.errorHandling = {
 
 ## 구현 위치
 
-- `codebase/frontend/src/components/editor/canvas/custom-node.tsx` (포트 그리기)
+- `codebase/frontend/src/components/editor/canvas/custom-node.tsx` (포트 그리기, 기본값을 쓴 노드의 ⚠️ 아이콘)
+- `codebase/frontend/src/components/editor/run-results/renderers/generic-renderer.tsx` (기본값을 쓴 노드의 원래 에러)
 - `codebase/frontend/src/components/editor/settings-panel/node-settings-panel.tsx`
 - `codebase/frontend/src/components/editor/expression/*.ts`, `*.tsx`
 - `codebase/frontend/src/lib/node-definitions/resolve-dynamic-ports.ts`
@@ -361,3 +362,4 @@ R-2 · R-3 은 auto-form 결정이라 하위 문서 [노드 포트와 설정 패
 - (c) `error` 연결선이 있으면 정책 저장을 거부한다: 사용자가 연결선을 먼저 지워야 해서 번거롭다.
 
 불러올 때 끊어진 연결선을 정리하는 [연결선](CLE-WF-EDGE.md) 문서의 `dropStaleEdges`(그 문서 Rationale R-1)는 그대로 두고 정책 변경으로 사라진 동적 에러 포트의 연결선만 저장할 때 먼저 지운다.
+

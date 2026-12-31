@@ -2,19 +2,19 @@
 id: "CLE-EXEC-ENGINE"
 title: "실행 엔진 개요와 그래프 순회"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "5efd3780768f81a33e29893309f544bc85662926cb16ca359123cece39d4ecde"
+content_hash: "513f3ce3239595067563df4ab4f8f2a4eef862da67a1fc691c2e864d527068c4"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-TNNA2J"
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "5fea7a69cab0cd2164aa7aba5ebf48e303d520ccd388dedad12ca12efc59abc9"
-etag: "sha256-a649bee5172319e35bb26beba49d999e55de492a5e28deee8b249f8f90a6bed5"
+mirror_sha256: "10132ce9364c9301036b1c4753fa3573b3f1fe0a8e3644759d06840d766ff1ad"
+etag: "sha256-35bee97bc934135a99fbe4151e845637ff52ccf805f633ca5765e25bdba89f50"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (Overview, §2, Rationale "C-1 god-class strangler-fig 분할"·"park 즉시 해제 + slow-path 일원화" 중 registry 항목과 `runNodeDispatchLoop` 반환 계약) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -174,9 +174,9 @@ dispatch 루프 `runNodeDispatchLoop` 는 `Promise<{ parked: boolean }>` 를 돌
 
 ### `_selectedPort` 처리
 
-`_selectedPort` 는 그 노드의 연결선 라우팅에만 쓰는 내부 메타데이터다. 포트 하나를 고르면 문자열이고 여러 포트를 동시에 열면 `string[]` 다. 모양은 노드 출력의 `port` 필드와 같다. 연결선 활성화는 `sourcePort` 가 문자열과 같은지(하나) 또는 배열에 들어 있는지(여럿)로 판정한다.
+`_selectedPort` 는 그 노드의 연결선 라우팅에만 쓰는 내부 메타데이터다. 포트 하나를 고르면 문자열이고 여러 포트를 동시에 열면 `string[]` 다. 모양은 노드 출력의 `port` 필드와 같다. 핸들러가 선언한 포트에서만 만들고 출력 값 안에 있는 같은 이름의 키는 읽지 않는다. 연결선 활성화는 `sourcePort` 가 문자열과 같은지(하나) 또는 배열에 들어 있는지(여럿)로 판정한다.
 
-다음 노드의 입력으로 넘길 때 `_selectedPort` 는 자동으로 지운다. 그래서 값을 그대로 넘기는 노드(변수 선언 노드, 변수 수정 노드 등)를 거쳐도 뒤 노드가 잘못 건너뛰어지지 않는다. `_selectedPort` 를 기록하는 단계는 [노드 핸들러 계약](CLE-EXEC-HANDLER.md) 의 포트 선택에 있다.
+엔진이 만든 `_selectedPort` 는 다음 노드의 입력으로 넘길 때 자동으로 지운다. 그래서 값을 그대로 넘기는 노드(변수 선언 노드, 변수 수정 노드 등)를 거쳐도 뒤 노드가 잘못 건너뛰어지지 않는다. `_selectedPort` 를 기록하는 단계는 [노드 핸들러 계약](CLE-EXEC-HANDLER.md) 의 포트 선택에 있다.
 
 ### 다중 입력 조립
 
@@ -315,3 +315,4 @@ import 를 옮기자 `ws.service` ↔ `gateway` ↔ `retry` ↔ `event-emitter` 
 결정일: 2026-11-15
 
 선행이 여럿인 노드의 실행 시점과 입력 모양을 정한 문서가 없었다. 그래서 [Merge 노드](../CLE-NODE-LOGIC/CLE-NODE-MERGE.md) 문서의 해석이 갈렸다(CLE-T-CE31NB). [노드 핸들러 계약](CLE-EXEC-HANDLER.md) 은 본문 한도(20,000자)에 가까워 이 문서에 둔다. 엔진 동작은 바꾸지 않고 현재 동작을 적었다. 그래서 기존 워크플로우에는 영향이 없다.
+

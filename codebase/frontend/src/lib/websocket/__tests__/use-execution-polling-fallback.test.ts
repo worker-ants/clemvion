@@ -23,7 +23,11 @@ vi.mock("../../node-definitions", () => ({
 
 const getById = vi.mocked(executionsApi.getById);
 
+/** 실행 응답. 끝난 상태에는 서버처럼 종료 시각을 채운다(재시도 중인 `failed` 만 비어 있다). */
 function makeExecution(overrides: Record<string, unknown> = {}) {
+  const ended = ["completed", "failed", "cancelled"].includes(
+    String(overrides.status),
+  );
   return {
     id: "exec-1",
     workflowId: "wf-1",
@@ -32,7 +36,7 @@ function makeExecution(overrides: Record<string, unknown> = {}) {
     inputData: {},
     outputData: null,
     startedAt: "2026-10-22T00:00:00.000Z",
-    finishedAt: null,
+    finishedAt: ended ? "2026-10-22T00:01:00.000Z" : null,
     durationMs: null,
     triggerSource: "manual",
     triggerLabel: null,
@@ -890,6 +894,46 @@ describe("useExecutionPollingFallback — 마지막 턴 재시도 뒤", () => {
     expect(state.status).toBe("failed");
     expect(state.pendingLastTurnRetry).toBeNull();
     expect(state.isWaitingAiResponse).toBe(false);
+
+    act(() => {
+      vi.advanceTimersByTime(EXECUTION_POLL_INTERVAL_MS * 5);
+    });
+    await flush();
+    expect(getById).toHaveBeenCalledTimes(2);
+  });
+
+  // CLE-T-2AZ9KB — 새로고침했거나 다른 사용자가 연 화면. 이 화면에서는 [다시 시도] 를 누르지 않았다.
+  it("처음 받은 응답이 재시도 중이면 턴이 끝날 때까지 폴링한다", async () => {
+    getById
+      .mockResolvedValueOnce(
+        makeExecution({
+          status: "failed",
+          finishedAt: null,
+          nodeExecutions: [retriedRow, spawnedRow("running")],
+        }),
+      )
+      .mockResolvedValue(
+        makeExecution({
+          status: "failed",
+          error: { message: "LLM 500" },
+          nodeExecutions: [retriedRow, spawnedRow("failed")],
+        }),
+      );
+    renderHook(() =>
+      useExecutionPollingFallback({ executionId: "exec-1", enabled: true }),
+    );
+    await flush();
+    expect(getById).toHaveBeenCalledTimes(1);
+    expect(useExecutionStore.getState().pendingLastTurnRetry).toEqual({
+      nodeExecutionId: null,
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(EXECUTION_POLL_INTERVAL_MS);
+    });
+    await flush();
+    expect(getById).toHaveBeenCalledTimes(2);
+    expect(useExecutionStore.getState().pendingLastTurnRetry).toBeNull();
 
     act(() => {
       vi.advanceTimersByTime(EXECUTION_POLL_INTERVAL_MS * 5);

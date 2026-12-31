@@ -44,6 +44,7 @@ import {
   adaptHandlerReturn,
   storedOutputAsStructured,
   toEngineFlatShape,
+  toRoutedFlatOutput,
 } from './handler-output.adapter';
 import {
   PARK_RELEASED,
@@ -54,6 +55,7 @@ import type { ContinuationPayload } from './queues/continuation-execution.queue'
 import { parallelDepthOf } from './graph/parallel-precheck';
 import { ExecutionCancelledError } from './workflow-errors';
 import { assertLinkedTransitionApplied } from './linked-transition-guard';
+import { withCallDepth } from './retry-call-path';
 import {
   RehydrationError,
   aiPersistedInteractionTypeOf,
@@ -1184,16 +1186,13 @@ export class AiTurnOrchestrator {
       // is enforced and the structured cache stays consistent for the
       // next emit cycle / REST polling reconciliation.
       const adaptedNext = adaptHandlerReturn(result);
-      const flatNext = this.driver.applyPortSelection(
-        toEngineFlatShape(adaptedNext),
-      );
       // 두 캐시를 한 번에 쓴다. 시드 전용 `seedNodeOutput` 은 flat 값으로 구조화 출력을
       // 다시 만들어 핸들러 원형이 남지 않는다(NERV Task CLE-T-ZJR3AF · CLE-T-CE5YR3).
       this.contextService.setNodeOutputs(
         contextKey,
         node.id,
         adaptedNext,
-        flatNext,
+        toRoutedFlatOutput(adaptedNext),
       );
 
       // Persist the accumulated turn snapshot to `NodeExecution.outputData`
@@ -1424,14 +1423,11 @@ export class AiTurnOrchestrator {
       : this.finalAiMessageEmitter(executionId, node, nodeExec, resultObj);
 
     const adaptedConv = adaptHandlerReturn(resultObj);
-    const portRouted = this.driver.applyPortSelection(
-      toEngineFlatShape(adaptedConv),
-    );
     this.contextService.setNodeOutputs(
       contextKey,
       node.id,
       adaptedConv,
-      portRouted,
+      toRoutedFlatOutput(adaptedConv),
     );
     return {
       resumeState,
@@ -1486,13 +1482,11 @@ export class AiTurnOrchestrator {
     // legacy bare return (ai_agent) persist uniformly through the
     // structured cache + port selector path.
     const adaptedEnd = adaptHandlerReturn(finalOutput);
-    const flatEnd = toEngineFlatShape(adaptedEnd);
-    const routedEnd = this.driver.applyPortSelection(flatEnd);
     this.contextService.setNodeOutputs(
       contextKey,
       node.id,
       adaptedEnd,
-      routedEnd,
+      toRoutedFlatOutput(adaptedEnd),
     );
     return sopTurnRecordOf(finalOutput, nodeExec);
   }
@@ -1653,15 +1647,16 @@ export class AiTurnOrchestrator {
               record,
             )
         : undefined;
-    const adapted = adaptHandlerReturn(errorResult);
-    const portRouted = this.driver.applyPortSelection(
-      toEngineFlatShape(adapted),
+    // context 가 없으면 아래 `setNodeOutputs` 가 던진다.
+    const context = this.contextService.getContext(contextKey);
+    const adapted = adaptHandlerReturn(
+      context ? withCallDepth(errorResult, context) : errorResult,
     );
     this.contextService.setNodeOutputs(
       contextKey,
       node.id,
       adapted,
-      portRouted,
+      toRoutedFlatOutput(adapted),
     );
 
     if (nodeExec) {

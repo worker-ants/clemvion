@@ -750,10 +750,21 @@ describe('마지막 턴 재시도 · 종결 가드의 조건부 UPDATE (실제 P
       return saved.id;
     }
 
-    /** 맨 바깥 → 중간 → 안쪽으로 두 번 부른 뒤 안쪽 AI 노드가 실패한 실행과, 그 노드의 재시도가 만든 새 행. */
-    async function seedNestedRetry() {
-      const midWorkflowId = await insertWorkflow('retry-nested-mid');
-      const subWorkflowId = await insertWorkflow('retry-nested-sub');
+    /**
+     * 맨 바깥 → 중간 → 안쪽으로 두 번 부른 뒤 안쪽 AI 노드가 실패한 실행과, 그 노드의 재시도가 만든 새 행.
+     * `callsItself` 면 세 단계가 모두 실행의 워크플로우다. `callDepth` 는 실패할 때 적어 둔 호출 깊이이고, 이 값을 적기
+     * 전에 실패한 행이면 비운다.
+     */
+    async function seedNestedRetry({
+      callsItself = false,
+      callDepth,
+    }: { callsItself?: boolean; callDepth?: number } = {}) {
+      const midWorkflowId = callsItself
+        ? workflowId
+        : await insertWorkflow('retry-nested-mid');
+      const subWorkflowId = callsItself
+        ? workflowId
+        : await insertWorkflow('retry-nested-sub');
       const outerCall = await insertNode(
         workflowId,
         'workflow',
@@ -791,7 +802,12 @@ describe('마지막 턴 재시도 · 종결 가드의 조건부 UPDATE (실제 P
         {
           nodeId: agent,
           parentNodeExecutionId: innerRow,
-          inputData: { _retryState: retryStateFixture() },
+          inputData: {
+            _retryState: {
+              ...retryStateFixture(),
+              ...(callDepth === undefined ? {} : { callDepth }),
+            },
+          },
         },
       );
       return {
@@ -888,6 +904,51 @@ describe('마지막 턴 재시도 · 종결 가드의 조건부 UPDATE (실제 P
         expect(await readExecution(executionId)).toEqual(before);
       },
     );
+
+    // 자기 자신을 부르면 남은 행이 모두 실행의 워크플로우에 있어 부모 사슬만으로는 끊긴 것을 알 수 없다.
+    it.each(['outer', 'inner'] as const)(
+      '자기 자신을 부르는 워크플로우에서도 재시도 전에 %s 호출 노드를 지웠으면 거절한다',
+      async (deleted) => {
+        const seeded = await seedNestedRetry({
+          callsItself: true,
+          callDepth: 2,
+        });
+        const { executionId, spawnedId } = seeded;
+        const before = await readExecution(executionId);
+        await db.query('DELETE FROM node WHERE id = $1', [
+          seeded[deleted].nodeId,
+        ]);
+
+        await retry.applyRetryLastTurn(executionId, spawnedId);
+
+        expect(orchestrator.processAiResumeTurn).not.toHaveBeenCalled();
+        expect(driveCalledFrames).not.toHaveBeenCalled();
+        expect((await readNodeExecution(spawnedId)).status).toBe(
+          NodeExecutionStatus.FAILED,
+        );
+        expect(await rowsOf(executionId)).toHaveLength(2);
+        expect(await readExecution(executionId)).toEqual(before);
+      },
+    );
+
+    it('[대조] 자기 자신을 부르는 워크플로우라도 호출 노드가 그대로면 재시도한다', async () => {
+      const { executionId, spawnedId, outer, inner } = await seedNestedRetry({
+        callsItself: true,
+        callDepth: 2,
+      });
+      orchestrator.processAiResumeTurn.mockResolvedValue(PARK_RELEASED);
+
+      await retry.applyRetryLastTurn(executionId, spawnedId);
+
+      expect(orchestrator.processAiResumeTurn).toHaveBeenCalledTimes(1);
+      expect(driveCalledFrames.mock.calls.map((c) => c[2].frames)).toEqual([
+        [
+          { workflowId, invokerNodeId: outer.nodeId, recursionDepth: 1 },
+          { workflowId, invokerNodeId: inner.nodeId, recursionDepth: 2 },
+        ],
+      ]);
+      expect(await rowsOf(executionId)).toHaveLength(5);
+    });
   });
 
   describe('G3 · finalizeGuarded 의 취소 멱등 분기 (`COALESCE` + `setParameter` + `.returning`)', () => {

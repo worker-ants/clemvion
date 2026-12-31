@@ -293,6 +293,7 @@ export const editor = {
     systemErrorRetryFailedInternal:
       "재시도를 시작하지 못했어요. 워크플로우를 다시 실행해 주세요.",
   },
+  usedDefaultOutput: "에러가 나서 기본 출력을 대신 썼어요.",
   expression: {
     insertVariable: "변수 삽입",
     sourceItemDetail: "현재 행 항목",

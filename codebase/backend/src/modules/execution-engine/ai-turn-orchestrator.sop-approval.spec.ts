@@ -152,7 +152,6 @@ describe('AiTurnOrchestrator — 고객 요청 승인 (CLE-SOP-APPROVAL 「저�
         (c: { _contextKey?: string; executionId: string }) =>
           c._contextKey ?? c.executionId,
       ),
-      applyPortSelection: jest.fn((o: unknown) => o),
       markNodeCancelled: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<AiTurnEngineDriver>;
     notifyCreated = jest.fn().mockResolvedValue(undefined);

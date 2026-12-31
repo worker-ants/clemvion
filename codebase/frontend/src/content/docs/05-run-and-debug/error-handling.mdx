@@ -58,18 +58,10 @@ code: ["codebase/backend/src/modules/executions"]
 ```
 </Example>
 
-- 기본값을 직접 설정하지 않으면 노드 출력 타입에 맞는 자동 기본값이 쓰여요.
-
-<FieldTable rows={[
-  { name: "Object", type: "기본값", description: "`{}`" },
-  { name: "Array", type: "기본값", description: "`[]`" },
-  { name: "String", type: "기본값", description: "`\"\"`" },
-  { name: "Number", type: "기본값", description: "`0`" },
-  { name: "Boolean", type: "기본값", description: "`false`" },
-  { name: "Null/Unknown", type: "기본값", description: "`null`" }
-]} />
-
-- `NodeExecution.status`는 `completed`로 기록되지만 경고가 함께 남아요.
+- 에디터를 비워 두면 `null`이 출력값으로 쓰여요.
+- 기본값에 `status`나 `port` 같은 이름의 키가 있어도 다음 노드에 넘길 값으로만 쓰여요. 노드가 입력을 기다리거나 다른 포트로 이어지지 않아요.
+- 노드 상태는 `completed`로 기록돼요. 캔버스의 노드에는 초록 체크 대신 노란 경고 아이콘이 붙고, 실행 결과에는 기본 출력을 썼다는 안내가 보여요. 원래 에러는 실행 결과의 **오류** 탭에서 볼 수 있어요.
+- 캐러셀이나 폼처럼 화면에 보여 주는 노드가 기본 출력으로 끝나면 채팅 채널로는 아무것도 보내지 않아요.
 
 **언제 쓰나요**: 외부 API가 간헐적으로 실패할 수 있지만 **안전한 기본값**으로 흐름을 이어가도 문제없는 경우에요. 예: 캐시 조회 실패 시 빈 객체를 다음 단계에 전달.
 
