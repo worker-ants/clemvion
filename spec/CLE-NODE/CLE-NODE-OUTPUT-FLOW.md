@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-FLOW"
 title: "노드 출력 규약 — 포트 · 흐름 상태 · 에러"
 type: "convention"
-version: 21
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "4673c314ca2aa7c4d270184545659990383f053a1bcc9ac6f8d425f5bb112e7f"
+content_hash: "5f6bd255aece7c3340ba099797a26b43eb75bfea56d3ef0367c5f8ac9ba99029"
 read_as: "approved_fallback"
-task: "CLE-T-A4AF6S"
+task: "CLE-T-9RAN3Y"
 source_paths: []
-mirror_sha256: "47a1ba11be6eb368609574329834a111fb28a7d6da5e5215111cf213761c096b"
-etag: "sha256-f21190eeb1f32865991948bcaf7de7c17e30f7e6530e2cc08dc8a94c69d44ab3"
+mirror_sha256: "e0df8039f53de9a9ce10242e3aae5feef172bbc87062ca9f5580e87256d532e4"
+etag: "sha256-7c98e29d65c8f85509121e1fed801f49fe2e79ac26df06350c0d9dc75e15cfef"
 ---
 ## 개요
 
@@ -207,7 +207,7 @@ SOP 확인 카드 응답은 `presentation_user` 로 쌓지 않고 고른 버튼 
 3. 시스템 포트 예약어는 `out`, `error`, `default`, `done`, `user_ended`, `max_turns`, `completed`, `fallback`, `continue`, `handoff` 10개다. 노드마다 이 가운데 어디까지 거부하는지는 4번과 [미결 사항](#미결-사항)을 따른다. SOP 에이전트의 `out_of_scope` 는 예약어가 아니다([근거](#out_of_scope-는-예약어에-넣지-않는다)).
 4. `error` 는 모든 노드에서 예약한다. Switch 케이스, 텍스트 분류기 카테고리, AI 에이전트 조건의 ID 가 `error` 와 정확히 같으면 노드 설정 검증(`validateConfig`)이 거부한다. Presentation 노드는 `validateConfig` 가 부르는 `validateButtons`(Carousel 항목 버튼은 `validateCarouselItemButtons`)가 버튼 id `error` 를 거부한다. 이 검증은 실행 직전 검사(`INVALID_NODE_CONFIG`)와 AI 어시스턴트 검증에서 돈다. 워크플로우 저장 API 와 가져오기는 검사하지 않는다. AI 어시스턴트가 빈 버튼 id 를 label 로 채울 때(`normalizeNodeButtonIds`)도 `error` 를 만들지 않는다. 텍스트 분류기는 지금처럼 대소문자를 가리지 않고 거부한다.
    - 이미 저장된 버튼 id `error` 는 일회성 이전 스크립트(`codebase/backend/src/scripts/migrate-reserved-error-button-ids.ts`)로 바꾼다. 새 id 는 `error_1` 부터 시작하고 같은 노드에 이미 있으면 번호를 올린다. 그 버튼에 붙은 연결선의 `sourcePort` 도 함께 바꾼다. 스크립트의 기본 동작은 dry-run 이고 운영에서 언제 돌릴지는 사람이 정한다.
-5. 설정 항목이 있는 동적 포트(Switch 케이스, 분류 카테고리, 조건, 버튼)는 항목이 가진 고정 ID(slug)를 포트 ID 로 쓴다. 형식이 맞지 않을 때만 `<prefix>_<index>` 형태의 인덱스 fallback(`case_0`, `class_0` 등)으로 떨어진다. Parallel 분기 포트는 `branch_0`, `branch_1` 처럼 `<prefix>_<index>` 형식이다. 생성과 검증 규칙은 [노드 시스템 구조와 카탈로그](CLE-NODE-ARCH.md#포트-정의-portdef)가 정한다.
+5. 설정 항목이 있는 동적 포트(Switch 케이스, 분류 카테고리, 조건, 버튼)는 항목이 가진 고정 ID(slug)를 포트 ID 로 쓴다. 형식이 맞지 않을 때만 `<prefix>_<index>` 형태의 인덱스 fallback(`case_0`, `class_0` 등)으로 떨어진다. 버튼 ID 는 형식을 검사하지 않는다. Parallel 분기 포트는 `branch_0`, `branch_1` 이다. 생성과 검증 규칙은 [포트 정의](CLE-NODE-ARCH.md#포트-정의-portdef)가 정한다.
 
 ## 미결 사항
 

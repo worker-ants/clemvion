@@ -2,19 +2,19 @@
 id: "CLE-NODE-LOGIC-COMMON"
 title: "Logic 노드 공통"
 type: "convention"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-LOGIC"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC"]
 area: "CLE-NODE-LOGIC"
-content_hash: "d4733afa38455b76742b33eab2393d13f717d13c87302a2ef3ca05ab1029aac1"
+content_hash: "63887b5139676c517a16b01b65cb6e8cacad78a95bd3fb33fec33fcd15c9d3cc"
 read_as: "approved_fallback"
-task: "CLE-T-T87TKE"
+task: "CLE-T-9RAN3Y"
 source_paths: ["spec/4-nodes/1-logic/0-common.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "cea7eff3b307e62e3eb3636803abf5e8d8049868bb0a259929819e1e145626e8"
-etag: "sha256-a0b7e3070ceee9182c1e08aba26e870cc7aced588af86fe3466e19fcb2f7e248"
+mirror_sha256: "450a33b94b41bcc638462ef8b0fd3ecb272dab6d47bba54cc7f008c39fd39e9b"
+etag: "sha256-fcec213595861b93137f90f78c243072a4f6abd226fe7c065c0e66dc6d9ac777"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/1-logic/0-common.md`, `spec/4-nodes/_product-overview.md` (§4 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -126,7 +126,7 @@ Logic 노드는 경로 선택·반복·변수 관리 같은 프로그래밍식 �
 2. 동적 포트(dynamic ports)는 설정 항목이 보유한 stable id 를 포트 ID 로 쓴다. id 는 slug 정규식 `^[a-zA-Z0-9_-]{1,64}$` 에 맞아야 한다. Switch 케이스처럼 Logic 노드는 사용자가 입력한 의미 있는 slug 를 쓴다.
 3. 포트 이름 변경, 재정렬, 다른 포트 삭제 같은 편집을 해도 기존 포트 ID 는 바뀌지 않는다. 그래서 편집 뒤에도 포트에 연결된 연결선이 유지된다.
 4. Logic 카테고리에서 동적 포트가 있는 노드는 Switch(케이스 ID)와 Parallel(`branch_<index>`)이다. If/Else 와 Filter 는 동적 포트가 없다.
-5. 노드별 생성 방식(예: UUID v4 자동 발급)과 검증 기준은 [노드 시스템 구조와 카탈로그](../CLE-NODE/CLE-NODE-ARCH.md) 와 `port-id.util.ts` 가 정한다.
+5. 노드별 생성 방식(예: UUID v4 자동 발급)과 검증 기준은 [포트 정의](../CLE-NODE/CLE-NODE-ARCH.md#포트-정의-portdef)가 정한다.
 
 ### 설정 요약
 

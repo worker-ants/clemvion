@@ -2,19 +2,19 @@
 id: "CLE-EXEC-ENGINE"
 title: "실행 엔진 개요와 그래프 순회"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "513f3ce3239595067563df4ab4f8f2a4eef862da67a1fc691c2e864d527068c4"
+content_hash: "fb474af987f11b64327fa88ed5b718432c86aa2baf89bef46b3a08bac1d72a4d"
 read_as: "approved_fallback"
-task: "CLE-T-TNNA2J"
+task: "CLE-T-D39A94"
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "10132ce9364c9301036b1c4753fa3573b3f1fe0a8e3644759d06840d766ff1ad"
-etag: "sha256-35bee97bc934135a99fbe4151e845637ff52ccf805f633ca5765e25bdba89f50"
+mirror_sha256: "b59aae5e7b6eefa567f0c70656b2a1c0dc2eb983d2cbbcbc1342d7cd0ac0ab81"
+etag: "sha256-7afb1700ecd9b7fe9b84da5c671ef603162dbd52cf63187dc14afbe23caa8a09"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (Overview, §2, Rationale "C-1 god-class strangler-fig 분할"·"park 즉시 해제 + slow-path 일원화" 중 registry 항목과 `runNodeDispatchLoop` 반환 계약) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -98,7 +98,7 @@ flowchart LR
 | `resumeTurnRegistry` (`resume-turn-dispatch.ts`) | `dispatchResumeTurn` | 재개 턴 처리. 최상위 재개(`driveResumeAwaited`)와 중첩 재개(`driveResumeFrame`) |
 | `parkEntryRegistry` (`park-entry-dispatch.ts`) | `dispatchParkEntry` | 처음 입력 대기에 들어갈 때의 `waitForX` 선택. 메인 루프(`runExecution`)·중첩 실행(`executeInline`)·재개 구동(`runNodeDispatchLoop`) |
 
-park 진입 registry 는 `ProcessTurnResult` 만 돌려준다. park 뒤의 흐름 처리는 호출 지점마다 다르다. 메인 루프는 바로 반환하고 중첩 실행은 `ParkReleaseSignal` 을 던지고 재개 구동은 `{ parked: true }` 를 돌려준다. 새 입력 대기 노드 유형은 두 registry 에 항목을 하나씩 더해 붙인다. `PARK_RELEASED`·`ParkSignal`·`ProcessTurnResult` 타입은 `shared/execution-resume/process-turn-result.ts` 에 있다.
+park 진입 registry 는 `ProcessTurnResult` 만 돌려준다. park 뒤의 흐름 처리는 호출 지점마다 다르다. 메인 루프는 바로 반환하고 중첩 실행은 `ParkReleaseSignal` 을 던지고 재개 구동은 `{ parked: true }` 를 돌려준다. Background 본문은 park 하지 않는다. 본문이나 본문이 동기로 부른 서브 워크플로우의 노드가 입력을 기다려야 하면 park 전에 본문을 끝낸다([본문의 입력 대기](CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기)). 새 입력 대기 노드 유형은 두 registry 에 항목을 하나씩 더해 붙인다. `PARK_RELEASED`·`ParkSignal`·`ProcessTurnResult` 타입은 `shared/execution-resume/process-turn-result.ts` 에 있다.
 
 재개 경로 전체는 [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) 가 정한다.
 
@@ -315,4 +315,3 @@ import 를 옮기자 `ws.service` ↔ `gateway` ↔ `retry` ↔ `event-emitter` 
 결정일: 2026-11-15
 
 선행이 여럿인 노드의 실행 시점과 입력 모양을 정한 문서가 없었다. 그래서 [Merge 노드](../CLE-NODE-LOGIC/CLE-NODE-MERGE.md) 문서의 해석이 갈렸다(CLE-T-CE31NB). [노드 핸들러 계약](CLE-EXEC-HANDLER.md) 은 본문 한도(20,000자)에 가까워 이 문서에 둔다. 엔진 동작은 바꾸지 않고 현재 동작을 적었다. 그래서 기존 워크플로우에는 영향이 없다.
-

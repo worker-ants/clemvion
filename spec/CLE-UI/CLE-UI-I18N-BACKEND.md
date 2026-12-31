@@ -2,19 +2,19 @@
 id: "CLE-UI-I18N-BACKEND"
 title: "다국어와 화면 문구 — 백엔드 문구 매핑"
 type: "convention"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-UI-I18N"
 ancestors: ["CLE-VISION", "CLE-UI", "CLE-UI-I18N"]
 area: "CLE-UI"
-content_hash: "a54d2db5a7bf2626ff57c244e0bd55510c1711a310b17b7af904c49c7b2ec4ad"
+content_hash: "fbf52ad0ac6acad2a2a4cc14319821b96bf0fefdf9fffaf130450995cbdbfbcd"
 read_as: "approved_fallback"
-task: "CLE-T-VF6WE6"
+task: "CLE-T-D39A94"
 source_paths: []
-mirror_sha256: "821bc513c1e19efb113f173d1b379c73d4ecc1485e997d5152d4d0278175823a"
-etag: "sha256-e0370bb0e9bf6c2ecbfad058581d9c6204fd7dc7f621ca2c8940ce8f6553b849"
+mirror_sha256: "a6930a5f60dc0be4802b1b236f84380c4720ead987f1918d667436ae8e0dee83"
+etag: "sha256-50ef443e3cbb879a92029406b568fd6d62dfa675f97aacb8226e1574a463f5bc"
 ---
 ## 개요
 
@@ -61,7 +61,7 @@ etag: "sha256-e0370bb0e9bf6c2ecbfad058581d9c6204fd7dc7f621ca2c8940ce8f6553b849"
 - **끼워 넣기 계약**: 1 · 2 · 6 · 7행의 백엔드는 영문 `message`(원문이자 폴백)와 함께 동적 값을 `params: Record<string, string | number>` 로 보낸다. 그래프 경고는 `GraphWarningRule.evaluate` 의 반환 타입 `{ message, params? }` 가 그 계약이다([그래프 경고 규칙](../CLE-WF/CLE-WF-WARN.md)). 프론트엔드 템플릿은 기존 `core.ts` 의 `interpolate()` 와 `{{name}}` 이중 중괄호를 그대로 쓴다. 새 끼워 넣기 문법을 만들지 않는다. 이 네 행의 표에 매핑이 없거나 한국어가 아닌 로케일이면 영문 `message` 로 폴백한다. 6 · 7행은 문장에 끼울 값이 `params` 에 없을 때도 `message` 로 폴백한다. 3행(어시스턴트)은 `params` 를 쓰지 않는다. 3행에서는 표에 없는 코드만 서버가 보낸 영문 `message` 로 폴백한다. 그 `message` 는 백엔드 문구 표에 있는 코드면 코드별 고정 영문이고 없는 코드면 공통 폴백 문구다([워크플로우 AI 어시스턴트 §에러 처리](../CLE-WF/CLE-WF-ASSIST.md#에러-처리)). 4행(통합 화면)도 `params` 를 쓰지 않는다. 4행이 끼워 넣는 값은 설치 대기 409 의 `details.pendingInstallExpiresAt` 하나다. 그 값이 있으면 화면 시각으로 바꿔 `integrations.retryAfterPendingInstallExpiry` 문구의 `{{expiresAt}}` 에 넣고 사전 문구 뒤에 붙인다. 5행도 `params` 를 쓰지 않는다. 코드로 문구를 고르는 일은 `resolveServerError` 하나가 맡는다. 화면은 자기 표(`overrides`, 코드 → 사전 키)와 실패 문구(`fallback`)를 넘긴다. 순서는 화면 표, 5행 표, 서버 `message`, 실패 문구다. 응답 본문이 없으면(네트워크 에러 포함) 실패 문구다. 표는 자기 키만 본다. `constructor` 같은 객체 기본 속성 이름은 코드로 보지 않는다(1행의 `ERROR_KO` 도 같다). 코드는 대소문자를 그대로 맞춘다. 4행도 같은 해석을 쓴다. `INTEGRATION_ERROR_CODE_TO_I18N` 이 화면 표다. 두 표에 다 있는 코드(`EDITOR_REQUIRED` · `ADMIN_REQUIRED`)는 통합 화면에서 4행 문구를, 그 밖의 화면에서 5행 문구를 쓴다. 화면 표에서 고른 코드면 사전 문구 뒤 괄호에 서버 `message` 를 붙이고 5행 표에서 고른 코드면 사전 문구만 보인다.
 - **세션 REST 코드**: 어시스턴트 세션 REST API 의 코드(`ASSISTANT_SESSION_*`)는 1행을 따른다.
 - **SOP 도구 실행기 코드**: 1행을 따른다. `ERROR_KO` 의 문장은 `params` 가 없는 고정 문장이다. 추적 이벤트에 영문 메시지가 실리지 않아 「절차 추적」 탭의 영어 화면에는 설명 문장 없이 분류와 짧은 표기만 보인다. 분류 7개와 짧은 표기는 탭에 보이는 값의 표기라 `editor.sopTrace.*` 사전 키(ko/en 짝)로 둔다([근거](#sop-도구-실행기-코드의-설명-문장은-error_ko-에-두고-영어-문장을-따로-두지-않는다)).
-- **노드 에러 문구**: 노드 실행의 에러와 실행 상세의 실행 에러는 1행을 따른다. 화면은 `translateNodeError(code, message, locale)` 로 문구를 고르고 코드는 `extractNodeErrorCode` 한 곳에서 꺼낸다. 그래서 실시간 이벤트 · REST 스냅샷 · 실행 상세에 같은 문구가 보인다. 서버가 끊은 실행(시간 한도 · 안전 종료)은 노드 이벤트에 코드가 없어 뒤이어 온 `execution.failed` 의 코드를 메시지가 같은 실패 노드에 채운다(`ERROR_PORT_FALLBACK` 제외). 노드 에러에는 `params` 가 없으므로 그 코드의 `ERROR_KO` 문장에 `{{name}}` 자리를 두지 않는다. 문구를 한국어로 바꿨으면 오류 탭에 영문 원문도 보인다([근거](#오류-탭에-노드-에러의-영문-원문을-함께-보인다)).
+- **노드 에러 문구**: 노드 실행의 에러와 실행 상세의 실행 에러는 1행을 따른다. 화면은 `translateNodeError(code, message, locale)` 로 문구를 고르고 코드는 `extractNodeErrorCode` 한 곳에서 꺼낸다. 그래서 실시간 이벤트 · REST 스냅샷 · 실행 상세에 같은 문구가 보인다. 서버가 끊은 실행(시간 한도 · 안전 종료)은 노드 이벤트에 코드가 없어 뒤이어 온 `execution.failed` 의 코드를 메시지가 같은 실패 노드에 채운다(`ERROR_PORT_FALLBACK` 제외). 노드 에러에는 `params` 가 없으므로 그 코드의 `ERROR_KO` 문장에 `{{name}}` 자리를 두지 않는다. 문구를 한국어로 바꿨으면 오류 탭에 영문 원문도 보인다([근거](#오류-탭에-노드-에러의-영문-원문을-함께-보인다)). Background 본문 결과의 `skipped` 행에도 원문을 함께 보인다. 이 행은 타임라인에 나오지 않아 오류 탭에서 볼 수 없다.
 - **도메인별로 표를 나눈다**: 에러 코드(UPPER_SNAKE), 규칙 ID(`domain:kebab`), 절차집의 승인 검증 코드와 형식 에러 코드(둘 다 kebab)는 네임스페이스가 다르다. 한 표에 섞으면 출처 구분과 동등성 가드가 흐려진다. 표시 면이 다른 어시스턴트 SSE 코드도 같은 이유로 따로 둔다.
 - **3 · 4 · 5행은 ko/en 짝이 있는 사전 키를 쓴다**: 영어 화면의 안내도 사전 문구로 보이고 규칙 1 · 2 의 가드를 함께 받는다.
 - **어시스턴트 에러 코드는 `ERROR_KO` 밖에 둔다(2026-10-24)**: 문구는 표시 면마다 하나라서 코드 문자열이 같아도 면이 다르면 표도 다르다. 노드 `output.error.code` 와 문자열이 같은 `LLM_RATE_LIMIT` 을 노드 화면용으로 `ERROR_KO` 에 등록해도 어시스턴트 에러 버블의 문구는 바뀌지 않는다([근거](#어시스턴트-에러-코드를-컴포넌트-지역-표로-매핑하는-이유)).
@@ -78,8 +78,7 @@ etag: "sha256-e0370bb0e9bf6c2ecbfad058581d9c6204fd7dc7f621ca2c8940ce8f6553b849"
 
 ## 구현 위치
 
-- `codebase/frontend/src/components/editor/assistant-panel/assistant-message.tsx` (어시스턴트 에러 버블, `ERROR_MESSAGE_KEYS`)
-- `codebase/frontend/src/components/editor/assistant-panel/assistant-message-error.test.tsx`
+- `codebase/frontend/src/components/editor/assistant-panel/{assistant-message,assistant-message-error.test}.tsx` (어시스턴트 에러 버블, `ERROR_MESSAGE_KEYS`)
 - `codebase/frontend/src/lib/api/integration-error-codes.ts` (통합 화면 에러 코드 매핑, `INTEGRATION_ERROR_CODE_TO_I18N` · `formatIntegrationErrorToast`)
 - `codebase/frontend/src/lib/api/server-error-messages.ts` (공용 코드 해석, `SERVER_ERROR_CODE_TO_I18N` · `resolveServerError` · `serverErrorMessage`)
 - `codebase/frontend/src/lib/api/__tests__/{integration-error-codes,server-error-messages}.test.ts`
@@ -87,8 +86,7 @@ etag: "sha256-e0370bb0e9bf6c2ecbfad058581d9c6204fd7dc7f621ca2c8940ce8f6553b849"
 - `codebase/backend/src/repo-guards/__tests__/server-message-language-guard.ts` (가드 판정과 대조 범위 `SCANNED_PATHS`)
 - `codebase/backend/src/modules/auth/auth-error-bodies.ts` (인증 모듈 에러 본문의 코드별 고정 영문 `AUTH_ERROR_BODIES`)
 - `codebase/backend/src/modules/workflow-assistant/workflow-assistant-stream-errors.{ts,spec.ts}` (어시스턴트 SSE `error` 이벤트의 코드별 고정 영문)
-- `codebase/frontend/src/lib/i18n/__tests__/backend-labels.test.ts` (SOP 도구 실행기 코드 대조 · 문장 검사)
-- `codebase/frontend/src/lib/i18n/__tests__/sop-tool-codes-source.ts` (백엔드 코드 표와 분류 유니온을 원문에서 읽는 테스트 도우미)
+- `codebase/frontend/src/lib/i18n/__tests__/{backend-labels.test,sop-tool-codes-source}.ts` (SOP 도구 실행기 코드 대조 · 문장 검사와 백엔드 코드 표를 원문에서 읽는 테스트 도우미)
 - `codebase/frontend/src/components/editor/run-results/sop-trace/sop-trace-labels.ts` (분류 · 짧은 표기 표 `ERROR_CLASS` · `TOOL_CODE`)
 - `codebase/frontend/src/lib/i18n/backend-labels.ts` (`translateNodeError`)
 - `codebase/frontend/src/lib/i18n/procedure-book-check-labels.ts` (승인 검증 문구, `PROCEDURE_BOOK_CHECK_KO` · `translateProcedureBookCheckIssue`)
@@ -97,7 +95,7 @@ etag: "sha256-e0370bb0e9bf6c2ecbfad058581d9c6204fd7dc7f621ca2c8940ce8f6553b849"
 - `codebase/frontend/src/lib/i18n/__tests__/{procedure-book-check-labels,procedure-book-definition-labels}.test.ts`
 - `codebase/frontend/src/lib/websocket/execution-event-payload.ts` (`extractNodeErrorCode`)
 - `codebase/frontend/src/lib/stores/execution-store.ts` (노드 결과의 `errorCode`)
-- `codebase/frontend/src/components/editor/run-results/__tests__/node-error-localization.test.tsx`
+- `codebase/frontend/src/components/editor/run-results/{background-run-section,__tests__/node-error-localization.test}.tsx`
 
 ## Rationale
 

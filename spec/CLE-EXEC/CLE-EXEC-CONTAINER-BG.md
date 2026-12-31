@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTAINER-BG"
 title: "컨테이너 실행 — Background 본문"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CONTAINER"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CONTAINER"]
 area: "CLE-EXEC"
-content_hash: "40a5ebdbda3fb9214ef6015cb9342dae3d88a42e0e89a80e30d57d411742df15"
+content_hash: "0d7c49409cfe784a8a881aee4a5c2c6b96af57c960c949aadb851d42a20cc584"
 read_as: "approved_fallback"
-task: "CLE-T-SPW8MA"
+task: "CLE-T-D39A94"
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "268fc3f1f13e2230f6fecdf4618e17f024ae6bab724e95b6a2623605e3882f5a"
-etag: "sha256-8ebde07e8a6bef7badc5bf0d05c018140ac14021d77275c4e6e70564bfde2822"
+mirror_sha256: "42978445a054c3b83172dfe2ada62f10547ffb0e7711da976e119ba8a07f767d"
+etag: "sha256-2c731ec857f123152d70a0247508866342f775b91f7bf59f73eff0c0f404c85a"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§3.0~§3.4 중 Background 본문) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -51,6 +51,7 @@ sequenceDiagram
 - 본문의 Parallel 도 엔진의 Parallel 실행 경로를 탄다(`PARALLEL_ENGINE=v1`). 본문은 격리된 새 컨텍스트에서 실행되므로 Parallel 중첩 깊이를 1부터 센다. 병렬 분기 본문이나 컨테이너 본문에 둔 Background 의 본문도 저장 규칙 `parallel:nested-depth-exceeded` 와 실행 사전 검사 모두 깊이 1 부터 센다. 병렬 분기 안 Background 본문의 블로킹 노드는 사전 검사가 `PARALLEL_INVALID_CHILD` 로 막지 않고 본문이 그 지점에서 에러 없이 끝난다([Parallel 노드 — 놓인 위치와 중첩 §저장 규칙과 실행 검사의 범위](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL-NEST.md#저장-규칙과-실행-검사의-범위), [본문 안 Parallel](CLE-EXEC-CONTAINER.md#본문-안-parallel)).
 - 본문 실패는 메인 실행 상태에 영향을 주지 않는다.
 - 본문의 Workflow 노드도 메인 흐름에서처럼 서브 워크플로우를 동기 · 비동기로 부른다. 동기로 부른 서브 워크플로우는 본문의 격리된 컨텍스트에서 돈다.
+- 본문의 시간 한도(`maxDurationMs`)와 본문이 동기로 부른 [서브 워크플로우의 시간 한도](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#동기-호출-시간-한도)는 따로 잰다. 먼저 지난 쪽이 결과를 정한다. `maxDurationMs` 가 먼저 지나면 본문이 실패로 끝난다. 서브 워크플로우 한도가 먼저 지나면 호출 노드가 `SUB_WORKFLOW_TIMEOUT` 으로 에러 포트를 타고 본문은 에러 연결선을 따라 이어진다.
 - 재귀 깊이는 Background 노드가 놓인 깊이에서 이어 센다. 서브 워크플로우 안의 Background 는 작업에 그 깊이(`recursionDepth`)를 싣고 워커가 본문 컨텍스트에 되살린다. 맨 바깥 Background 의 작업과 필드를 넣기 전에 큐에 들어간 작업은 0 부터 센다.
 - 동기로 부른 서브 워크플로우 안의 Background 는 작업에 자기 노드가 있는 워크플로우 ID(`bodyWorkflowId`)를 싣고 워커는 그 워크플로우의 그래프에서 본문을 찾는다. 작업의 `workflowId` 는 맨 바깥 워크플로우이고 실패 알림이 이 값을 쓴다. `bodyWorkflowId` 가 없는 작업은 `workflowId` 의 그래프에서 본문을 찾는다.
 - 본문 진입 노드가 그래프에 없으면 워커는 경고 로그를 남기고 그 진입점에서는 아무 노드도 실행하지 않는다. 에러로 다루지 않는다.
@@ -99,6 +100,8 @@ Loop · ForEach · Map 본문 안의 Background 도 메인 흐름의 Background 
 
 - `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`scheduleBackgroundBody`, `executeBackgroundSubgraph`, 본문 루프의 Background 넘기기(`executeContainerBody`))
 - `codebase/backend/src/modules/execution-engine/queues/background-execution.queue.ts`, `background-execution.processor.ts`
+- `codebase/backend/src/modules/execution-engine/workflow-errors.ts` (입력 대기로 본문을 끝내는 신호 `BackgroundBodyInputWaitSignal`)
+- `codebase/backend/src/modules/execution-engine/utils/node-execution-rows.ts` (자기 호출의 노드 실행 행을 고르는 `latestRowInCall`, 메인 흐름을 복원할 때 본문 행을 빼는 `withoutBackgroundBodyRows`)
 
 ## Rationale
 

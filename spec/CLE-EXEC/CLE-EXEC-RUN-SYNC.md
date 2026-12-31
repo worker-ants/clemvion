@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-SYNC"
 title: "에디터 실행과 디버깅 — 실시간 수신·내역·Background"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "da8e5248a7c5c61261bb70129422dc7758e53e7f756c95e9949ae63b35a99b76"
+content_hash: "76c0ca99145fd87b7dda51069bd3e0839f32b7b2452dbe92df56eeb1bd965327"
 read_as: "approved_fallback"
-task: "CLE-T-2AZ9KB"
+task: "CLE-T-D39A94"
 source_paths: []
-mirror_sha256: "2efd73ce417971f7535c41e0e33e8b6b7c6c92e0816f9fcbf9166ca91a08e8d4"
-etag: "sha256-c013328180dc7fe8a1a88fe7a0b604643f51c00a0c506fa6b5bb51bcc3877f2d"
+mirror_sha256: "5afb3a4725d4e51ef5b5ee7db9d930f4c42d8da6016275ff358a79ad79ffc58b"
+etag: "sha256-448457bb283ef66aeae44bd8043bed2adb4421766d0ec40ef318eb65809a3db1"
 ---
 ## 개요
 
@@ -119,7 +119,7 @@ etag: "sha256-c013328180dc7fe8a1a88fe7a0b604643f51c00a0c506fa6b5bb51bcc3877f2d"
 
 - Background 노드 카드가 처음 표시되면 `background:run:<backgroundRunId>` 채널을 자동으로 구독한다.
 - 카드의 run 상태는 REST(`backgroundRunsApi.getById`, React Query)로 받고 받은 상태가 `running` · `pending` 이면 5초마다 다시 받는다. 채널 이벤트는 이 조회를 앞당기는 캐시 무효화일 뿐이다(`use-background-run.ts`). 그래서 구독이 거부되면([WebSocket 연결과 채널 구독 — 메시지 · 구독 · 에러 「4.5 최대 구독 수」](../CLE-API/CLE-API-WS-MSG.md#45-최대-구독-수) 의 연결당 구독 상한 20개를 넘은 `SUBSCRIPTION_LIMIT_EXCEEDED`, 인가 실패 등) 콘솔 경고만 남기고 5초 조회가 최종 상태를 맞춘다. 콘솔 경고는 실패 응답의 `channel` 이 이 카드의 채널(`background:run:<id>`)이거나 `channel` 이 없을 때만 남긴다. 실행 구독 쪽은 실패 응답의 `channel` 을 보고 이 거부를 무시한다([Rationale](#에디터의-rest-폴링은-실시간-경로가-막혔을-때만-켠다) 의 「실패 응답의 `channel` 로 구독 채널을 가린다」).
-- 본문 안 개별 노드 이벤트(`execution.node.started`·`completed`·`failed`)는 기존 `execution:<id>` 채널로 받는다. 에디터는 `parentNodeExecutionId === <Background 노드의 NodeExecution.id>` 로 걸러 본문 타임라인을 갱신한다.
+- 본문 안 개별 노드 이벤트(`execution.node.*`)는 기존 `execution:<id>` 채널로 받는다. 에디터는 `parentNodeExecutionId === <Background 노드의 NodeExecution.id>` 로 걸러 본문 타임라인을 갱신한다.
 - `execution.background_run.completed` 를 받으면 카드 배지를 최종 상태로 바꾸고 `background:run:<id>` 채널 구독을 해제한다. 최종 상태 값은 [WebSocket 이벤트와 명령 — 채널별 부가 이벤트 「8. Background 본문 실행 이벤트」](../CLE-API/CLE-API-WS-EVENTS-CHANNELS.md#8-background-본문-실행-이벤트-server--client) 를 따른다.
 - 드로어를 닫거나 다른 실행으로 옮기면 활성 Background 채널을 모두 구독 해제한다.
 

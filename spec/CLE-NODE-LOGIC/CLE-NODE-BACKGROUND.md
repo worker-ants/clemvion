@@ -2,19 +2,19 @@
 id: "CLE-NODE-BACKGROUND"
 title: "Background 노드"
 type: "feature"
-version: 12
+version: 13
 status: "approved"
 requirements: ["REQ-BGRUN-001", "REQ-BGRUN-002", "REQ-BGRUN-003", "REQ-BGRUN-004", "REQ-BGRUN-005", "REQ-BGRUN-006", "REQ-BGRUN-007", "REQ-BGRUN-008", "REQ-BGRUN-009", "REQ-BGRUN-010", "REQ-BGRUN-011", "REQ-BGRUN-012", "REQ-BGRUN-013", "REQ-BGRUN-014", "REQ-BGRUN-015", "REQ-BGRUN-016", "REQ-BGRUN-017", "REQ-BGRUN-018", "REQ-BGRUN-019", "REQ-BGRUN-020", "REQ-BGRUN-021", "REQ-BGRUN-022", "REQ-BGRUN-023", "REQ-BGRUN-024", "REQ-BGRUN-025", "REQ-BGRUN-026", "REQ-BGRUN-027", "REQ-BGRUN-028"]
 basis_superseded: false
 parent: "CLE-NODE-LOGIC"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC"]
 area: "CLE-NODE-LOGIC"
-content_hash: "cc3237fc9a80d57cedb5d3488103a5d88288393c9c90e8e0828197eb6c520aa6"
+content_hash: "b90b8c5c5201ea0f2ca290efb6195cfc617f99df3b41b78d608f45051ad4d04f"
 read_as: "approved_fallback"
-task: "CLE-T-KMNQWT"
+task: "CLE-T-D39A94"
 source_paths: ["spec/4-nodes/1-logic/12-background.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "15621eaa3c63e22f4ddf082d7f553a9f79a77f40853d9df0c51a26499db11a76"
-etag: "sha256-34e4ab1a9f94c98b9a47f390257f6ec08e324ef3f712dbc4b5e1123e72f1e069"
+mirror_sha256: "750cb555e820e8b7f7c5b8e9527520297fc7c4f8efe490b3e0e20d232402f9c4"
+etag: "sha256-83e4f8aad971eef6988b24f0ad7da461e87774deba6e9df3af6c842c4b7ef3c2"
 ---
 > 구현 상태: 부분 구현 (REQ-BGRUN-026 AI 어시스턴트 조회 도구는 미구현) · 원문: `spec/4-nodes/1-logic/12-background.md`, `spec/4-nodes/_product-overview.md` (§4.12) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -273,7 +273,7 @@ Background 본문은 BullMQ 워커에서 fire-and-forget 으로 비동기 실행
 
 그래서 본문은 별도 Map 키 `bg:<executionId>:<backgroundRunId>` 를 쓰고 `executeBackgroundSubgraph` 의 자체 finally 로 정리한다. `executionId` 는 노드 실행 묶음·WebSocket 구독 채널(`execution:<id>`)·권한의 1차 키라서 그대로 두고 메모리 안 Map 키만 나눴다. 기존 격리 계약(변수·캐시 스냅샷 격리)을 키 수준으로 넓힌 것이다. 필드 분류와 `_contextKey` 결정의 기준은 [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md) 에 있다.
 
-### 본문의 블로킹 노드가 입력 대기로 멈추면 곧바로 조용히 끝낸다
+### 본문에서 입력을 기다려야 하면 본문을 에러 없이 끝낸다
 
 Background 는 fire-and-forget 이라 바깥에서 `continueExecution` 으로 재개할 경로가 없다. 입력 대기를 보존해도 쓸 곳이 없으므로 본문을 곧바로 끝낸다. 예전에는 `maxDurationMs` 까지 매달려 있다가 시간 초과 실패로 끝났다.
 
@@ -319,4 +319,3 @@ Background 는 fire-and-forget 이라 바깥에서 `continueExecution` 으로 �
 작업 데이터에 노드 출력이 flat 캐시와 구조화 캐시에 두 번 실렸다. 구조화 항목이 있는 노드의 flat 값을 표지로 바꾸자 합성 측정에서 작업 크기가 p50 1.88MB → 0.97MB, p99 7.71MB → 3.89MB 로 줄었다(NERV Task `CLE-T-XTTSXB`). 본문 `$node` 는 flat 키로 노드를 고르고 `#N` 을 매기며 값은 구조화 항목에서 읽으므로 키를 남기면 동작이 같다. `CLE-T-JDYHCF` 보다 옛 워커는 표지를 읽으므로 그 앞 버전에서 바로 롤링 배포하지 않는다.
 
 기각한 대안: flat 캐시를 작업에서 빼거나 키를 지우는 안은 `$node` 의 노드 목록과 `#N` 이 메인과 달라진다.
-

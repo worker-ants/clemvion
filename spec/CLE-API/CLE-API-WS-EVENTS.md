@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS"
 title: "WebSocket 이벤트와 명령"
 type: "design"
-version: 24
+version: 25
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "1bd302544e1bdaa418b5839b41386f3fd9cab629e05ec78ac53402f4c6275119"
+content_hash: "5b13fab196721dbeb8207cc9e62d31be1374f08cb00985966b2513162eaa0f05"
 read_as: "approved_fallback"
-task: "CLE-T-S31RCQ"
+task: "CLE-T-D39A94"
 source_paths: ["spec/5-system/6-websocket-protocol.md"]
-mirror_sha256: "fc6a63f002039a74a9ce2068154c7383da5356024287d17eff075233e00e4d2c"
-etag: "sha256-e34cf8b134af386cfba2578c0649a55e1b6fbdc1037b8e9113eb4f4e0717e951"
+mirror_sha256: "f7f89d21a10efaf6cf08b43f9962d36e6eab8279b45a4a2e47ec858460eb87f0"
+etag: "sha256-9ae8e720aec96021dc90f3aedb962a1a03266af7b793d5a14adc665c719ac43b"
 ---
 > 구현 상태: 구현됨 (브레이크포인트 관련 이벤트·명령은 미구현, 실행 시작·중단 명령은 비채택) · 원문: `spec/5-system/6-websocket-protocol.md` (§4, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -63,7 +63,7 @@ JSON 예시의 `{ "type", "id", "payload" }` 는 논리 구조 표기다. 실제
 | `execution.node.started` | `{ executionId, nodeId, nodeExecutionId, nodeLabel, nodeType }` | 노드 실행 시작. `nodeExecutionId` 는 노드 실행(`NodeExecution`) 행의 PK 로, 컨테이너 본문 노드의 회차별 타임라인 행을 가르는 식별자다 |
 | `execution.node.completed` | `{ executionId, nodeId, nodeExecutionId, nodeLabel, output, duration, error? }` | 노드 실행 완료. `error`(문자열)는 [기본 출력](../CLE-NODE/CLE-NODE-ERROR.md)으로 끝난 노드에만 있고 이때 `output` 은 기본값 그대로다(`null` 은 `{}`). 그 밖의 `output` 은 노드 출력(`NodeHandlerOutput`) 래퍼인 `NodeExecution.outputData` 전체다. 도메인 값은 `output.output`, 노드 출력 규약의 `output.error` 는 **`output.output.error`** 에 있다. `details.retryable`·`retryAfterSec` 필드는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md)이 정한다. fanout(외부)에서는 `output` 최상위 키에 fail-closed 허용 목록이 걸린다 |
 | `execution.node.failed` | `{ executionId, nodeId, nodeExecutionId, nodeLabel, error, output? }` | 노드 실행 실패. `error` 는 **문자열**(메시지만)이다. `output` 은 발행 경로에 따라 실린다(§1.2) |
-| `execution.node.skipped` | `{ executionId, nodeId, nodeExecutionId, nodeLabel, reason }` | 노드 건너뜀 |
+| `execution.node.skipped` | `{ executionId, nodeId, nodeExecutionId, nodeLabel, error? }` | 노드 건너뜀 |
 | `execution.node.cancelled` | `{ executionId, nodeId, nodeExecutionId, nodeLabel, error? }` | 노드 실행 중단. `NodeExecution.status = cancelled`([실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md), [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)). `error` 는 **선택**이다. 신호 경로(핸들러 `AbortError`)는 `{ code: 'AbortError', message }` 를 싣지만 DB 관측 가드 경로는 싣지 않는다(내부 메시지에 executionId 등이 있을 수 있어 클라이언트 노출을 막는다). 소비자는 `error` 부재를 방어적으로 다룬다. `failed` 와 별도 이벤트라 타임라인이 취소를 실패와 구분하고 `running` 에 남지 않는다. 생산자: Parallel `cancel-others-on-fail`, 사용자 취소, 엔진 DB 관측 가드(노드 경계, AI 턴 경계, park 짝 전이) |
 | `execution.waiting_for_input` | `{ executionId, nodeId, nodeExecutionId, nodeType, interactionType, formConfig?, buttonConfig?, conversationConfig?, conversationThread?, seq, timestamp }` | Form 노드, 버튼이 설정된 Presentation 노드, AI 에이전트 멀티턴 노드, SOP 에이전트 노드의 입력 대기. 재개 뒤 `execution.node.completed` 도 같은 `nodeExecutionId` 로 나가 타임라인의 같은 행이 갱신된다. SOP 에이전트 노드는 `ai_conversation` 으로 기다리고 확인 카드 대기만 `sop_confirmation` 이다. 카드는 `conversationConfig.pendingConfirmations`, 선택지는 `conversationConfig.pendingChoices` 에 실린다([SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드)). 상세는 [입력 대기 이벤트](CLE-API-WS-EVENTS-WAITING.md) |
 | `execution.ai_message` | `{ executionId, nodeId, nodeExecutionId?, message, turnCount, messages, metadata, llmCalls?, durationMs?, presentations?, seq, timestamp }` | AI 에이전트 멀티턴의 AI 응답. `messages` 는 system 을 뺀 user·assistant·tool 메시지의 권위 스냅샷이고 항목마다 `source` 표시가 있다. SOP 에이전트 노드도 응답이 있는 턴마다 한 번 보낸다. 이때 `presentations` 는 없고 `source` 는 모두 `live` 이며 `metadata.model` 은 판단용 모델이다([SOP 에이전트 노드 — 실행 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)). 상세는 [AI 대화 턴 이벤트](CLE-API-WS-EVENTS-AITURN.md) |
@@ -74,7 +74,7 @@ JSON 예시의 `{ "type", "id", "payload" }` 는 논리 구조 표기다. 실제
 | `execution.sop_trace` | `{ executionId, nodeId, nodeExecutionId, sessionId, events, timestamp }` | SOP 에이전트 노드의 절차 추적 묶음. 턴 끝 추적 저장이 커밋된 뒤 턴마다 한 번 보낸다. 내부 WebSocket 전용이고 `seq` 가 없다(Rationale). 필드는 [추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#실시간-전달) |
 
 - **노드 이벤트의 이름 필드는 `nodeLabel` 이다.** 엔진 발행은 모두 `nodeLabel: node.label ?? node.type` 이고 `nodeName` 발행은 0건이다. 미구현 `execution.paused` 행만 옛 표기다.
-- **현재 구현은 노드 이벤트 다섯 가지 모두에 `nodeType` 과 `parentNodeExecutionId` 를 싣는다.** 원문 표는 `nodeType` 을 `started` 에만 적고 `parentNodeExecutionId` 는 적지 않는다. `parentNodeExecutionId` 는 노드가 인라인 [서브 워크플로우](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md)나 [Background](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) 본문 안에서 돌 때 호출 노드의 노드 실행 ID 이고 최상위 노드에서는 빠진다. 에디터는 이 값으로 타임라인 행을 호출 노드 아래에 묶는다. `status`·`input`·`startedAt`(종결 이벤트는 `finishedAt` 도)도 함께 실린다. `skipped` 의 `reason` 은 싣지 않는다. 에러 정책 `skip` 경로와 [Background 본문의 입력 대기](../CLE-EXEC/CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기) 경로는 `error`(메시지 문자열)를 싣고 비활성 노드 경로는 둘 다 없다.
+- **현재 구현은 노드 이벤트 다섯 가지 모두에 `nodeType` 과 `parentNodeExecutionId` 를 싣는다.** 원문 표는 `nodeType` 을 `started` 에만 적고 `parentNodeExecutionId` 는 적지 않는다. `parentNodeExecutionId` 는 노드가 인라인 [서브 워크플로우](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md)나 [Background](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) 본문 안에서 돌 때 호출 노드의 노드 실행 ID 이고 최상위 노드에서는 빠진다. 에디터는 이 값으로 타임라인 행을 호출 노드 아래에 묶는다. `status`·`input`·`startedAt`(종결 이벤트는 `finishedAt` 도)도 함께 실린다. `skipped` 의 `error`(메시지 문자열)는 에러 정책 `skip` 과 입력 대기로 끝난 노드([Background 본문](../CLE-EXEC/CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기) · [결과를 기다리는 자식 실행](../CLE-EXEC/CLE-EXEC-AWAIT.md#입력-대기를-허용하지-않는다))에서만 싣는다. 비활성 노드의 `skipped` 에는 `error`·`input`·`finishedAt` 이 없다.
 - **SOP 에이전트 노드는 `execution.tool_call_*` 를 보내지 않는다.** 도구 호출은 턴이 끝난 뒤 `execution.sop_trace` 의 `tool_call` 이벤트로만 보인다.
 - **발행 시점에 자격 증명 값 패턴을 가린다.** 대상은 특정 필드가 아니라 payload 전체이고 내부 WebSocket wire 와 외부 fanout 양쪽이다. 예외는 `llmCalls` 하나다. `input`(노드 이벤트)과 REST `inputData` 는 같은 store 슬롯에 들어가므로 함께 가린다. 설정 에코에 자격 증명 패턴이 박혀 있으면 원본 echo 계약보다 마스킹이 우선한다. 범위·근거·잔여 갭은 [응답 자격 증명 마스킹](CLE-API-EGRESS.md) 이 정한다.
 - **`execution.snapshot` 과 `execution.node.*` 의 마스킹 경로가 다르다.** 스냅샷은 `findById` 의 읽기 관문을 거치고 같은 소켓의 `execution.node.*` 발행은 그 관문을 거치지 않는 대신 발행 시점 값 마스킹을 받는다.
