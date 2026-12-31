@@ -341,6 +341,7 @@ export class RetryTurnService {
         executionId,
         nodeId: nodeExec.nodeId,
         status: NodeExecutionStatus.RUNNING,
+        // 스레드와 같은 앱 시계로 적는다(CLE-EXEC-DATA-MODEL).
         startedAt: new Date(),
         inputData: seededInput,
         parentNodeExecutionId: nodeExec.parentNodeExecutionId ?? null,
@@ -804,6 +805,7 @@ export class RetryTurnService {
           executionId: spawnedRow.executionId,
           nodeId: node.id,
           status: NodeExecutionStatus.RUNNING,
+          // 스레드와 같은 앱 시계로 적는다(CLE-EXEC-DATA-MODEL).
           startedAt: new Date(),
           inputData: oldRow.inputData ?? {},
           parentNodeExecutionId: parentId,
