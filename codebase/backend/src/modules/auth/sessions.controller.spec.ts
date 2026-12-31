@@ -4,8 +4,8 @@ import { PATH_METADATA } from '@nestjs/common/constants';
 import { SessionsController } from './sessions.controller';
 import { SessionsService } from './sessions.service';
 import { LoginHistoryService } from './login-history.service';
-import type { SessionDto } from './dto/responses/session.dto';
-import type { LoginHistoryPageDto } from './dto/responses/login-history.dto';
+import type { SessionDto } from './dto/responses/session-response.dto';
+import type { LoginHistoryPageDto } from './dto/responses/login-history-response.dto';
 import { REFRESH_COOKIE_PATH } from './utils/refresh-cookie';
 
 const sample: SessionDto = {

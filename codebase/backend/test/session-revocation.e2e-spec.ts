@@ -16,8 +16,8 @@ import {
   contractForDto,
   type DtoContract,
 } from '../src/shared/testing/response-contract';
-import { SessionDto } from '../src/modules/auth/dto/responses/session.dto';
-import { LoginHistoryPageDto } from '../src/modules/auth/dto/responses/login-history.dto';
+import { SessionDto } from '../src/modules/auth/dto/responses/session-response.dto';
+import { LoginHistoryPageDto } from '../src/modules/auth/dto/responses/login-history-response.dto';
 import { encodeKeysetCursor } from '../src/common/utils/keyset-cursor';
 
 /**

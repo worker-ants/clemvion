@@ -7,7 +7,7 @@ import type {
   ProcedureBookSummaryDto,
   ProcedureBookUserRefDto,
 } from './dto/responses/procedure-book-response.dto';
-import type { ProcedureBookUsageDto } from './dto/responses/procedure-book-usage.dto';
+import type { ProcedureBookUsageDto } from './dto/responses/procedure-book-usage-response.dto';
 import type {
   ProcedureBookVersionDetailDto,
   ProcedureBookVersionSummaryDto,

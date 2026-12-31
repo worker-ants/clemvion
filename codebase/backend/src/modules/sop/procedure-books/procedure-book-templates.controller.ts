@@ -12,7 +12,7 @@ import {
   FORBIDDEN_NOT_A_MEMBER,
 } from '../../../common/swagger';
 import { listProcedureBookTemplates } from '../templates/procedure-book-templates';
-import { ProcedureBookTemplateListDto } from './dto/responses/procedure-book-template.dto';
+import { ProcedureBookTemplateListDto } from './dto/responses/procedure-book-template-response.dto';
 
 // 근거: NERV `CLE-SOP-BOOK-UI` 「템플릿」 · 「API」, `CLE-SOP-BOOK` 「템플릿」.
 /**

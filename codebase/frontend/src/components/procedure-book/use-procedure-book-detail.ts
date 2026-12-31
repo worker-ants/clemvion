@@ -20,8 +20,8 @@ import {
 } from "@/lib/api/procedure-books";
 import { sopApprovalRequestsQueryPrefix } from "@/lib/api/sop-approval-requests";
 import { sopInboxQueryPrefix } from "@/lib/api/sop-inbox";
+import { downloadBlob } from "@/lib/utils/download-blob";
 import { indexIssues, readDefinition } from "./definition-model";
-import { downloadBlob } from "./download-blob";
 import { readProcedureBookError } from "./procedure-book-errors";
 
 interface Options {

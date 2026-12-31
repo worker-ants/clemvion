@@ -877,6 +877,9 @@ describe('agent-demo 데이터 왕복', () => {
       inject: [],
       search: { topK: 3, toolId: 'knowledge.search' },
     });
+    // 뺀 action 의 결과를 읽던 필드는 지우지 않는다. 승인 검증이 `terminal-unfillable-field` 로 알린다.
+    expect(ask?.outputs).toEqual({ 검색결과: '' });
+    expect(ask?.terminal).toEqual({ '!!': { var: 'collected.검색결과' } });
     expect(
       imported.tools.find((tool) => tool.id === 'knowledge.search')?.returns,
     ).toBe('guides');

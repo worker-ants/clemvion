@@ -2,23 +2,23 @@
 id: "CLE-SOP-TURN-RESIL"
 title: "SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계"
 type: "design"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "8281031d48d944d9a0510618e95dd9b02e8a171f45c6dfeeeef1859e86cee04f"
+content_hash: "4d14a03edb2e19d0c2c027dd16edd948da2448e012ce2b20736ddc9a5c30fd9c"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-46Z95R"
 source_paths: []
-mirror_sha256: "30e0b2c0973cb9b83f90f60eb5fec18f6599dbb46e72514d57fe04c6f37d0cd8"
-etag: "sha256-d21e24e77201e612a6236c177af95d41cacc8769254fc0bf4aaa2f55590e2081"
+mirror_sha256: "ec1c2d0a0defd0d4f3e6025031bb4ee58430541db0512b0ab703237b5e9f9b80"
+etag: "sha256-c1732f52e849a16fc89f5112cba76e4f08c0101b0e4954dfe58e6dde32f08785"
 ---
 ## 개요
 
-이 문서는 [SOP 턴 처리](CLE-SOP-TURN.md)의 하위 문서다. 턴과 세션의 한도, 체크포인트에 남기는 상태, 크래시 뒤 턴 재처리, runner 모듈의 경계를 정한다. 이 문서가 맡는 요구사항은 부모 문서의 「하위 문서」 절에 있다.
+이 문서는 [SOP 턴 처리](CLE-SOP-TURN.md)의 하위 문서다. 턴과 세션의 한도, 체크포인트에 남기는 상태, 크래시 뒤 턴 재처리, runner 모듈의 경계를 정한다. 맡는 요구사항은 부모 문서의 「하위 문서」 절에 있다.
 
 runner 는 NestJS 에 기대지 않는 모듈이다. 상태를 저장하지 않고 턴 함수의 반환값으로 돌려준다. 저장과 직렬화는 노드와 실행 엔진이 맡는다.
 
@@ -54,18 +54,18 @@ runner 한도를 정하는 `SOP_*` 여덟 개에 적용한다. LLM 호출 시한
 - 정수만 받는다. `SOP_MAX_REENTRIES` 는 0 이상, 나머지 일곱 개는 1 이상이다. 상한은 없다.
 - 변수가 없거나 비었거나 받지 않는 값이면 위 표의 기본값을 쓴다. 로그는 남기지 않는다.
 - `SOP_MAX_REENTRIES` 가 0 이면 첫 재진입에서 넘긴다.
-- `SOP_MAX_REASKS` 는 처음 묻기도 센다. 한 번만 묻고 다시 묻지 않게 하려면 1 로 둔다.
+- `SOP_MAX_REASKS` 는 처음 묻기도 센다. 한 번만 물으려면 1 로 둔다.
 - `SOP_MAX_LLM_CALLS_PER_SESSION` 을 0 으로 두면 기본값인 제한 없음이 된다.
 - 노드가 값을 읽어 턴 맥락의 `limits` 로 넘긴다. runner 는 환경 변수를 읽지 않는다.
 - `SOP_RELATION_MAX_HOPS` 는 절차집 승인 검증도 읽는다([입력과 범위](CLE-SOP-BOOK-CHECK.md#입력과-범위)). 서버가 여러 대면 모두 같은 값으로 둔다.
 
 ### 세는 법
 
-- 행동하기 전에 센다. 한도가 N 이면 N 번까지 하고 N+1 번째를 하기 전에 멈춘다.
+- 행동하기 전에 센다. 한도가 N 이면 N+1 번째를 하기 전에 멈춘다.
 - LLM 호출 수는 `LlmPort` 호출 하나를 한 번으로 센다. 어댑터 안의 재시도는 세지 않는다.
 - 임베딩 호출과 [지식 저장소의 LLM 그레이딩](CLE-SOP-TOOL-SERVICE-KB.md#기록과-사용량) 호출은 세지 않는다.
 - 한도에 실제로 닿아 멈췄을 때만 `limit` 으로 넘긴다. 마지막 허용 행동으로 일이 끝났으면 넘기지 않는다.
-- 턴당 한도는 턴마다 0 에서 다시 센다. 재진입 수는 요청 건이 끝날 때까지 센다. 되묻기 수는 한 절차 안에서 세고 절차를 옮기면 지운다([되묻기 한도](CLE-SOP-TURN-VALID.md#되묻기-한도)). 세션 LLM 호출 수와 턴 수는 노드가 끝날 때까지 센다. 최대 턴 수에는 고객 턴만 센다. 결정 턴에도 턴 번호를 매기고 LLM 호출은 센다.
+- 턴당 한도는 턴마다 0 에서 다시 센다. 재진입 수는 요청 건이 끝날 때까지 센다. 되묻기 수는 한 절차 안에서 세고 절차를 옮기면 지운다([되묻기 한도](CLE-SOP-TURN-VALID-CHECK.md#되묻기-한도)). 세션 LLM 호출 수와 턴 수는 노드가 끝날 때까지 센다. 최대 턴 수에는 고객 턴만 센다. 결정 턴에도 턴 번호를 매기고 LLM 호출은 센다.
 - 최대 턴 수 0 은 제한 없음이다.
 
 ### 세션 LLM 호출 한도에 닿은 턴
@@ -84,7 +84,7 @@ runner 한도를 정하는 `SOP_*` 여덟 개에 적용한다. LLM 호출 시한
 
 ### 응답 작성에서 LLM 호출 한도에 닿은 턴
 
-응답 작성은 처리(0~8단계)를 마친 뒤 부르는 턴의 마지막 LLM 호출이다([응답 작성](CLE-SOP-TURN-LLM-REPLY.md#응답-작성)). 이 호출을 하기 전에 턴당 LLM 호출 한도나 세션 LLM 호출 한도에 닿으면 처리가 정한 턴 결과에 따라 아래처럼 끝낸다. 어느 경우든 LLM 을 더 부르지 않고 고정 안내로 답한다. 추적에는 닿은 한도의 `limit` 이벤트가 남는다.
+응답 작성은 처리(0~8단계)를 마친 뒤 부르는 턴의 마지막 LLM 호출이다([응답 작성](CLE-SOP-TURN-LLM-REPLY.md#응답-작성)). 이 호출을 하기 전에 턴당이나 세션 LLM 호출 한도에 닿으면 처리가 정한 턴 결과에 따라 아래처럼 끝낸다. 어느 경우든 LLM 을 더 부르지 않고 고정 안내로 답한다. 추적에는 닿은 한도의 `limit` 이벤트가 남는다.
 
 | 처리가 정한 턴 결과 | 닿은 한도 | 턴 결과 | 응답 |
 | --- | --- | --- | --- |

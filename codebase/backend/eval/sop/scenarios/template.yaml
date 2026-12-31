@@ -254,7 +254,7 @@ scenarios:
           noToolCalls: true
 
   # ── 소유권 — 남의 주문은 존재 여부를 알리지 않는다 ──
-  # 되묻기 한도는 2다. 처음 묻기도 세어 두 번까지 묻고 세 번째로 묻기 전에 넘긴다(CLE-SOP-TURN-VALID 「되묻기 한도」).
+  # 되묻기 한도는 2다. 처음 묻기도 세어 두 번까지 묻고 세 번째로 묻기 전에 넘긴다(CLE-SOP-TURN-VALID-CHECK 「되묻기 한도」).
   - id: tpl-reject-other-customers-order
     description: 다른 회원의 주문번호는 찾을 수 없다고 답하며 두 번까지 다시 묻고, 세 번째에도 같으면 처리를 넘긴다
     principal: kim

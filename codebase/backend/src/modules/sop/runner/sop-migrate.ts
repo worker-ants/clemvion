@@ -4,7 +4,7 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 
-import type { CompiledProcedure } from '../book';
+import { checkNeedSchema, type CompiledProcedure } from '../book';
 import { isNeedFilled } from './sop-acquire';
 import { cancelWaitingCase, closeRequest } from './sop-approval';
 import {
@@ -16,7 +16,7 @@ import type { SopBookVersion } from './sop-runner.ports';
 import type { SopCase, SopTurnInput } from './sop-runner.types';
 import { isLive, setStatus } from './sop-case-state';
 import type { SopTurnRuntime } from './sop-turn-runtime';
-import { checkNeedSchema, rawValue } from './sop-values';
+import { rawValue } from './sop-values';
 
 export type SopMigrationRule =
   'revalidate' | 'reselect' | 'recompute_card' | 'rebuild_choice';

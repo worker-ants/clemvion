@@ -25,7 +25,7 @@ const { toastError, downloadBlobMock } = vi.hoisted(() => ({
   downloadBlobMock: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
-vi.mock("@/components/procedure-book/download-blob", () => ({
+vi.mock("@/lib/utils/download-blob", () => ({
   downloadBlob: (...args: unknown[]) => downloadBlobMock(...args),
 }));
 

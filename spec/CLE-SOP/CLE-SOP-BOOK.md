@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK"
 title: "절차집"
 type: "feature"
-version: 23
+version: 24
 status: "approved"
 requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040", "REQ-SOPBOOK-041", "REQ-SOPBOOK-042", "REQ-SOPBOOK-043", "REQ-SOPBOOK-044", "REQ-SOPBOOK-045", "REQ-SOPBOOK-046", "REQ-SOPBOOK-047", "REQ-SOPBOOK-048", "REQ-SOPBOOK-049", "REQ-SOPBOOK-050", "REQ-SOPBOOK-051", "REQ-SOPBOOK-052", "REQ-SOPBOOK-053", "REQ-SOPBOOK-054", "REQ-SOPBOOK-055"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "6bc39f08d051d5bca2f609b9fcae480c5a123ef25c8e704d801129a3454ef03f"
+content_hash: "95beb57c2b62cb33fe7fe33284a632fbc97ebe9ff237bd15fae1d7be1c131afd"
 read_as: "approved_fallback"
-task: "CLE-T-KTPH58"
+task: "CLE-T-46Z95R"
 source_paths: []
-mirror_sha256: "17369a6e8742a4dc739595d3e9c2b9943b894e407a8c903417211d4d79239fc9"
-etag: "sha256-da63972315d0ad2b67894f77a0bf3bef163e69ecfea619c5666eb3f491ddeedf"
+mirror_sha256: "a178119dec98970e5ddb5c866ad80993806e4baeb86f5d1593d9e4b51f0dd6da"
+etag: "sha256-ce9116c4656826506c8b0ee9e4044b9ee9874d40855f6c55ba686e3f975d926a"
 ---
 ## 개요
 
@@ -98,10 +98,9 @@ flowchart LR
 
 ### 초안
 
-- 초안은 절차집마다 한 벌이다. 저장 · 가져오기 · 옛 버전 불러오기는 초안 전체를 바꾸고 `draft_revision` 을 1 올린다.
+- 저장 · 가져오기 · 옛 버전 불러오기는 초안 전체를 바꾸고 `draft_revision` 을 1 올린다.
 - 이 세 요청과 초안을 승인하는 요청은 화면이 읽은 `expectedRevision` 을 싣는다. 지금 값과 다르면 409 로 거절한다.
-- 저장은 정의의 구조만 막는다. 구조가 틀리면 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 다. 구조가 맞으면 승인 검증 오류가 있어도 저장하고 검증 결과를 응답에 싣는다.
-- 노드는 초안을 읽지 않는다.
+- 저장은 정의의 구조만 막는다. 구조가 틀리면 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 다. 응답에 싣는 틀린 위치 목록에는 한도가 있다([정의 형식 에러의 한도](CLE-SOP-BOOK-UI-API.md#정의-형식-에러의-한도)). 구조가 맞으면 승인 검증 오류가 있어도 저장하고 검증 결과를 응답에 싣는다.
 
 ### 승인
 
@@ -214,12 +213,12 @@ flowchart LR
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/sop/procedure-books/**`: 엔티티와 저장 API(만들기 · 템플릿으로 만들기 · 조회 · 초안 저장 · 가져오기 · 내보내기 · 버전 조회 · 버전 불러오기 · 사용처 · 삭제 · 승인 검증 요청 · 승인)
+- `codebase/backend/src/modules/sop/procedure-books/**`: 엔티티, 저장 API, 승인 검증 요청과 승인
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-approval.service.ts`: 승인 검증 요청과 승인(「승인」 1~6단계)
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-checker.ts`: 저장 응답 · 검증 요청 · 승인이 함께 쓰는 승인 검증(정의 검사 + 바인딩 검사)
 - `codebase/backend/src/modules/sop/procedure-books/{procedure-book-yaml-importer,procedure-book-yaml-import.worker,procedure-book-yaml-import.protocol}.ts`: YAML 가져오기를 돌리는 워커 스레드, 처리 시간과 대기 한도, 스레드 사이의 메시지 형식([가져오기 한도](CLE-SOP-BOOK-UI-API.md#가져오기-한도))
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-port.ts`: SOP 에이전트 노드가 쓰는 절차집 포트. 최신 승인 버전의 컴파일 결과와 벡터를 버전 ID 로 캐시한다(REQ-SOPBOOK-025)
-- `codebase/backend/src/modules/sop/templates/**`: 템플릿 정의(`cafe24-cs-standard.ts`) · 목록과 찾기(`procedure-book-templates.ts`, 복사본을 준다)
+- `codebase/backend/src/modules/sop/templates/{cafe24-cs-standard,procedure-book-templates}.ts`: 템플릿 정의, 목록과 찾기(복사본을 준다)
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-templates.controller.ts`: 템플릿 목록 API
 - `codebase/backend/src/bootstrap/procedure-book-body-parser.ts`: 만들기 · 초안 저장 · 가져오기 · 검증 본문의 1MB 한도
 - `codebase/backend/src/modules/sop/book/procedure-book-errors.ts`: 절차집 에러 코드 상수, 정의 형식 에러 항목의 모양

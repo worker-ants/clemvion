@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SOP"
 title: "에러 코드 카탈로그 — SOP 에이전트 · 절차집"
 type: "convention"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "ef5c2aa9dbd2b7a495ff3dcb77d59993caf07fdd509de16781ef66782c43d3b7"
+content_hash: "86d3fd067df61d9e1174924bf98a718eacaec9e2a422aedd39074ff6c0b910ae"
 read_as: "approved_fallback"
-task: "CLE-T-VF6WE6"
+task: "CLE-T-46Z95R"
 source_paths: []
-mirror_sha256: "2263f5d7f3ee2bcc504454dcdec0b7ca9a60150413b167bacd9a2304be41bb99"
-etag: "sha256-0f1dd900ef916b11b8e189750c6a520951d68b3fc6fa081d28cccb0aadc98df3"
+mirror_sha256: "565df6681e77feb9311fba090449c21b4666f9288c54171a96c76ed03985ad2c"
+etag: "sha256-2694519957a23d49c9e997c7976a83c6f52d9921692f7b0fb175e36e17348259"
 ---
 ## 개요
 
@@ -38,7 +38,7 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 
 | 코드 | HTTP | 설명 | 정의 문서 |
 | --- | --- | --- | --- |
-| `PROCEDURE_BOOK_DEFINITION_INVALID` | 400 | 절차집 정의가 YAML 로 읽히지 않거나 정의 형식의 구조에 맞지 않음. `details.errors` 에 틀린 위치 목록 | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
+| `PROCEDURE_BOOK_DEFINITION_INVALID` | 400 | 절차집 정의가 YAML 로 읽히지 않거나 정의 형식의 구조에 맞지 않음. `details.errors` 에 틀린 위치 목록. 싣는 양에는 한도가 있다([정의 형식 에러의 한도](../CLE-SOP/CLE-SOP-BOOK-UI-API.md#정의-형식-에러의-한도)) | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 | `PROCEDURE_BOOK_REVISION_CONFLICT` | 409 | 요청의 `expectedRevision` 이 지금 초안 revision 과 다름. `details.currentRevision` | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 | `PROCEDURE_BOOK_IN_USE` | 409 | 워크플로우의 SOP 에이전트 노드가 참조하는 절차집이라 지우지 못함. `details.usages`. | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
 | `PROCEDURE_BOOK_CHECK_FAILED` | 422 | 승인이나 시나리오 실행을 요청한 초안의 승인 검증에 오류가 있음. `details.check` 에 검증 결과 | [절차집 — 화면과 API 「에러」](../CLE-SOP/CLE-SOP-BOOK-UI.md#에러) |
@@ -59,6 +59,8 @@ SOP 에이전트 영역의 코드는 접두로 나가는 곳을 가른다.
 | `SOP_AUTHORING_SOURCE_EMPTY` | 422 | 규정 문서에서 읽은 글이 없음. 스캔한 PDF 도 여기에 듦 | [SOP 작성 어시스턴트 「에러」](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) |
 | `SOP_AUTHORING_SOURCE_TOO_LONG` | 422 | 규정 문서의 글자 수나 PDF 쪽수가 [상한](../CLE-SOP/CLE-SOP-AUTHOR.md#상한)을 넘음. `details.unit` · `details.limit` | [SOP 작성 어시스턴트 「에러」](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) |
 | `SOP_AUTHORING_FILE_UNREADABLE` | 422 | 올린 파일을 글로 바꾸지 못함(손상 · 암호 · 인코딩 · 시한 · 메모리). `details.reason` | [SOP 작성 어시스턴트 「에러」](../CLE-SOP/CLE-SOP-AUTHOR.md#에러) |
+
+`PROCEDURE_BOOK_DEFINITION_INVALID` 의 `details.errors[].code` 와 `PROCEDURE_BOOK_CHECK_FAILED` 의 `details.check.issues[].code` 는 이 카탈로그에 올리지 않는다. 표기 규칙도 다르다([절차집 항목 코드](CLE-API-ERRCODES.md#절차집-항목-코드)).
 
 작성 어시스턴트의 다음 코드는 에러 응답이 아니라 작성 실행 조회 응답(200)의 제안 항목 `problems[].code` 에 실린다. 정의 문서는 모두 [제안의 모양](../CLE-SOP/CLE-SOP-AUTHOR-PROPOSAL.md#제안의-모양)이다.
 
@@ -142,6 +144,3 @@ NERV Task `CLE-T-17CZN9` 다. 절차집 YAML 을 처리하는 시간에 상한�
 - 기각: 400 `PROCEDURE_BOOK_DEFINITION_INVALID`. 이 코드는 틀린 위치 목록을 함께 준다. 처리를 멈췄으면 위치를 모르고 정의가 틀렸는지도 확인하지 못했다.
 - 기각: 413 `PAYLOAD_TOO_LARGE`. 본문이 한도보다 작아도 시간을 넘긴다.
 - 기각: 503 · 504. 다시 보내면 된다는 뜻으로 읽혀서 같은 무거운 파일이 되풀이해 들어온다. 5xx 는 서버 장애 경보에도 잡힌다.
-
-
-

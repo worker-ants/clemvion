@@ -102,6 +102,8 @@ export const PROCEDURE_BOOK_CHECK_MESSAGES = {
     "This is not an entry procedure and no procedure lists it in next or failure.onBusiness, so it can't be reached.",
   'terminal-before-next':
     'The procedure has next procedures (next), but the terminal condition is always true after a successful action, so it never moves on to them. Remove the terminal condition or the next procedures.',
+  'terminal-unfillable-field':
+    "The terminal condition reads '{{field}}', but nothing in the procedure book fills that value, so the condition always treats it as missing. Fix the name or remove it from the condition.",
   'missing-unavailable':
     "The procedure has a condition but no message for when it is unavailable (unavailable). Customers can't be told why it can't be chosen.",
 
@@ -162,9 +164,9 @@ export const PROCEDURE_BOOK_CHECK_MESSAGES = {
   'ask-internal-identifier:identifier':
     "The customer is asked for a system identifier they can't know. Fill it with a lookup step (needs.{{need}}).",
   'unfillable-need:own':
-    'The value is required, but no step can get it. Add an extract, lookup, compose, classify (with values) or default (with a value) step, or an output of an earlier procedure (needs.{{need}}).',
+    'The value is required, but no step can get it. Add an extract, lookup, compose, classify (with values) or default (with a value) step before ask, or an output of an earlier procedure (needs.{{need}}).',
   'unfillable-need:inherited':
-    "The value is required, but no step can get it. Add an extract, lookup, compose, classify (with values) or default (with a value) step, or an output of an earlier procedure (needs.{{need}}, inherited from '{{origin}}').",
+    "The value is required, but no step can get it. Add an extract, lookup, compose, classify (with values) or default (with a value) step before ask, or an output of an earlier procedure (needs.{{need}}, inherited from '{{origin}}').",
   'compose-unknown-source:own':
     "The compose source is neither the conversation (conversation) nor a need or an output of an earlier procedure, so it is left out ('{{source}}', {{path}}).",
   'compose-unknown-source:inherited':

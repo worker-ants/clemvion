@@ -13,7 +13,7 @@ import {
   assertMatchesContract,
   contractForDto,
 } from '../src/shared/testing/response-contract';
-import { ModelConfigUsageListDto } from '../src/modules/sop/procedure-books/dto/responses/model-config-usage.dto';
+import { ModelConfigUsageListDto } from '../src/modules/sop/procedure-books/dto/responses/model-config-usage-response.dto';
 
 /**
  * e2e: 모델 설정을 쓰는 SOP 절차집 조회(`GET /api/model-configs/:id/usages`).

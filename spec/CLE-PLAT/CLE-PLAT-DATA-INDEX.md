@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-INDEX"
 title: "데이터 모델 개요 — 인덱스 전략"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "cf8a5e750cae011de24521279a7c85285db6a3acf48ead511fd40255375e34a5"
+content_hash: "d021645d8b2f23659d31dbb4cbe08de896f4c7106994d82ad5f44297d1a7c338"
 read_as: "approved_fallback"
-task: "CLE-T-KTPH58"
+task: "CLE-T-C2K9RD"
 source_paths: []
-mirror_sha256: "52c3062c6d705e3016f2a938830fd34e90b511da5924459a4def6f3de9f13afb"
-etag: "sha256-a2240dd9351ef47175e3f14ae3d2530580cd631ff9824d16a84c8869f3467ae8"
+mirror_sha256: "06821ebae2e35624bffbe73df68ebee0312958f6b647df5b5fc137d9d9219969"
+etag: "sha256-2d226cad3f3e9cfbfee0826d345ec49cf0381e94a3bbce09e0cabe37ec25f52f"
 ---
 ## 개요
 
@@ -38,7 +38,7 @@ pgvector 인덱스는 차원별로 나눈 부분 인덱스다. 임베딩 차원�
 | DocumentChunk (지식 저장소 검색) | 차원별 부분 HNSW — 768(V022)·3072 halfvec(V023)·384(V030)·1536(V031)·512(V032)·1024(V033) |
 | AgentMemory (에이전트 메모리 회수) | 차원별 부분 HNSW — 384(V074)·512(V075)·768(V076)·1024(V077)·1536(V078)·3072 halfvec(V079) |
 
-IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 차원은 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) · [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) · [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) 가 정한다. SOP 절차집 승인 버전의 임베딩은 jsonb 컬럼이라 벡터 인덱스를 두지 않는다. 실행은 한 버전의 벡터만 서버에서 비교한다([임베딩 저장](../CLE-SOP/CLE-SOP-BOOK.md#임베딩-저장)). 보강함의 임베딩도 벡터 인덱스를 두지 않는다. 최신 항목 300건 안에서만 견준다([묶음](../CLE-SOP/CLE-SOP-INBOX.md#묶음)).
+IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 차원은 [지식 저장소 데이터와 흐름](../CLE-KB/CLE-KB-DATA.md) · [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) · [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) 가 정한다. SOP 절차집 승인 버전의 임베딩은 jsonb 컬럼이라 벡터 인덱스를 두지 않는다. 실행은 한 버전의 벡터만 서버에서 비교한다([임베딩 저장](../CLE-SOP/CLE-SOP-BOOK.md#임베딩-저장)). 보강함의 임베딩도 같다. 최신 항목 300건 안에서만 견준다([묶음](../CLE-SOP/CLE-SOP-INBOX.md#묶음)).
 
 ## 인덱스 목록
 
@@ -87,7 +87,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | Execution | `(chain_id, started_at)` | 재실행 체인 전체 조회(`GET /api/executions/:id/chain`, [재실행](../CLE-EXEC/CLE-EXEC-RERUN.md)) |
 | Execution | `(trigger_id, started_at DESC)` WHERE `trigger_id IS NOT NULL` | 인증 설정 사용 내역(`GET /api/auth-configs/:id/usage`, [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md))의 `trigger_id IN (...)` + `started_at` 집계(totalCalls·periodCounts·recentCalls) 가속. 인덱스 이름 `idx_execution_trigger_started`. V096 |
 | NodeExecution | `(execution_id)` | 실행별 노드 실행 조회 |
-| NodeExecution | `(execution_id, status)` WHERE `status IN ('waiting_for_input','running')` | 끝나지 않은 노드 실행의 조회와 전이. rehydration `resolveWaitingNodeExecutionId` 와 running 조회·UPDATE 가 핫 경로다. 끝난 행은 아래 `(execution_id, node_id, started_at DESC)` 가 덮으므로 활성 행만 인덱싱해 크기와 쓰기 증폭을 줄인다. CONCURRENTLY, V095 |
+| NodeExecution | `(execution_id, status)` WHERE `status IN ('waiting_for_input','running')` | 끝나지 않은 노드 실행의 조회와 전이(핫 경로는 rehydration `resolveWaitingNodeExecutionId` 와 running 조회·UPDATE). 끝난 행은 아래 `(execution_id, node_id, started_at DESC)` 가 덮는다. 활성 행만 넣어 크기와 쓰기 증폭을 줄인다. CONCURRENTLY, V095 |
 | NodeExecution | `(execution_id, node_id, started_at DESC)` | 실행·노드별 최신 노드 실행 조회(rehydration `DISTINCT ON`, `findOne ... ORDER BY started_at DESC`). CONCURRENTLY, V034 |
 | NodeExecution | `(parent_node_execution_id)` WHERE `parent_node_execution_id IS NOT NULL` | 부모 노드 실행별 자식 조회(서브 워크플로우·Background·Parallel 노드의 자식). V012 |
 | NodeExecution | `(parent_node_execution_id, started_at, id)` WHERE `parent_node_execution_id IS NOT NULL` | 부모별 자식 시간순 조회(`ORDER BY started_at ASC, id ASC`). CONCURRENTLY, V048 |
@@ -101,15 +101,15 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | --- | --- | --- |
 | Trigger | `(workspace_id, type)` | 유형별 트리거 조회 |
 | Trigger | `(endpoint_path)` UNIQUE WHERE `endpoint_path IS NOT NULL` | 웹훅 URL 라우팅. 라우팅 키(`/api/hooks/:endpointPath`)가 워크스페이스와 무관한 전역 키라 유일성도 전역이다. 수신·공개 가드·웹채팅 embed-config 가 이 컬럼 하나로 찾는다. CONCURRENTLY, V132. 근거는 [트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md) |
-| Trigger | `(workflow_id)` | 워크플로우 삭제 경로. 트리거 자원 정리의 열거 두 번(`WHERE workflow_id = ?`, 하나는 `workflow` 행 잠금 안)과 FK `ON DELETE CASCADE` 가 쓴다. 이 셋 말고 `workflow_id` 로 트리거를 찾는 곳은 없다. CONCURRENTLY, V111 |
-| Trigger | `(notification_health)` WHERE `notification_health = 'degraded'` | 발송 건강도가 `degraded` 인 트리거를 전체 스캔 없이 찾으려고 만들었다. 지금 코드에는 이 조건으로 트리거를 찾는 조회가 없다. V061 |
+| Trigger | `(workflow_id)` | 워크플로우 삭제 경로. 트리거 자원 정리의 열거 두 번(하나는 `workflow` 행 잠금 안)과 FK `ON DELETE CASCADE` 만 쓴다. CONCURRENTLY, V111 |
+| Trigger | `(notification_health)` WHERE `notification_health = 'degraded'` | 발송 건강도가 `degraded` 인 트리거를 찾으려고 만들었다. 지금 코드에는 이 조회가 없다. V061 |
 | Trigger | `(auth_config_id)` WHERE `auth_config_id IS NOT NULL` | 인증 설정 사용처(`GET /api/auth-configs/:id/usage`)가 이 컬럼 하나로 트리거를 찾는다. 이어서 위 Execution `(trigger_id, started_at DESC)` 를 쓴다. FK `ON DELETE SET NULL`(인증 설정 삭제)도 이 인덱스를 쓴다. CONCURRENTLY, V126 |
 | Trigger | `(id, workspace_id)` UNIQUE | 복합 FK 의 참조 대상(스케줄 `trigger_id`). `uq_trigger_id_workspace_id`, CONCURRENTLY, V139 |
 | AuthConfig | `(id, workspace_id)` UNIQUE | 복합 FK 의 참조 대상(트리거 `auth_config_id`). `uq_auth_config_id_workspace_id`, CONCURRENTLY, V136 |
 | WebhookEndpointReservation | `(endpoint_path)` PK | 웹훅 경로 예약. 같은 새 경로를 동시에 잡는 두 요청을 가르고, 예약 트리거가 주인을 찾는다. V133 |
 | WebhookEndpointReservation | `(workspace_id)` WHERE `workspace_id IS NOT NULL` | FK `ON DELETE SET NULL`. 워크스페이스 삭제가 예약을 훑지 않게 한다. 주인 없는 예약은 다시 찾을 일이 없어 부분 인덱스다. V133 |
 | AuthConfig | `(workspace_id)` | 워크스페이스별 인증 설정 목록과 트리거 편집의 선택 상자. FK `ON DELETE CASCADE` 도 쓴다. CONCURRENTLY, V127 |
-| Schedule | `(workspace_id, next_run_at)` | 스케줄 목록 조회. `WHERE workspace_id = ?` 진입과 `ORDER BY next_run_at` 정렬을 한 인덱스가 함께 준다. 선두가 `workspace_id` 라 다른 정렬 컬럼에서도 진입을 준다. 발사 경로가 아니다. 발사는 BullMQ 반복 작업이 한다([트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md)). CONCURRENTLY, V110 |
+| Schedule | `(workspace_id, next_run_at)` | 스케줄 목록 조회. `workspace_id` 조건과 `next_run_at` 정렬을 함께 받는다. 다른 컬럼으로 정렬해도 조건에는 쓰인다. 발사에는 쓰지 않는다. 발사는 BullMQ 반복 작업이 한다([트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md)). CONCURRENTLY, V110 |
 | Schedule | `(trigger_id)` | 트리거 목록의 Cron 표현식 · 다음 실행 배치 조회(`WHERE trigger_id IN (...)`). CONCURRENTLY, V106 |
 
 **통합**
@@ -120,7 +120,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | Integration | `(workspace_id, name)` UNIQUE | 워크스페이스 안 별칭 유일성 |
 | Integration | `(workspace_id, status)` | 만료·에러 상태 배지 수 세기, `pending_install` TTL 스캐너 조회, 중복 방지 조회 겸용([통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md)) |
 | Integration | `(install_token)` UNIQUE WHERE `install_token IS NOT NULL` | Cafe24 Private App URL(`/3rd-party/cafe24/install/:installToken`)과 MakeShop ShopStore 설치 우선 App URL 의 단일 행 식별. `pending_install` 상태에서 쓴다. V043 |
-| Integration | `(workspace_id, service_type, mall_id)` UNIQUE WHERE `mall_id IS NOT NULL` | 상점 식별자 중복 방지(`idx_integration_workspace_service_mall`). 서비스 종류와 무관해 새 통합은 인덱스를 더할 필요가 없다. 한 워크스페이스 안에서 같은 `(service_type, mall_id)` 통합은 최대 1행이다(Cafe24 는 `mall_id`, MakeShop 은 `shop_uid` 투영, Public 과 Private 동시 보유 불가). V072 |
+| Integration | `(workspace_id, service_type, mall_id)` UNIQUE WHERE `mall_id IS NOT NULL` | 상점 식별자 중복 방지(`idx_integration_workspace_service_mall`). 서비스가 늘어도 이 인덱스를 함께 쓴다. 한 워크스페이스에서 같은 `(service_type, mall_id)` 통합은 최대 1행이다(Cafe24 는 `mall_id`, MakeShop 은 `shop_uid` 투영, Public 과 Private 동시 보유 불가). V072 |
 | Integration | `(service_type, mall_id)` WHERE `mall_id IS NOT NULL` | `mall_id` 조회(`idx_integration_service_mall`). Cafe24 `tryRecoverByMallId` 같은 회복 검색을 모든 서비스로 넓혔다. V072 |
 | Integration | `(token_expires_at)` | 만료 스캐너 배치 조회 |
 | IntegrationUsageLog | `(integration_id, at DESC)` | 통합별 최근 호출 내역 |
@@ -195,7 +195,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | --- | --- | --- |
 | AuditLog | `(workspace_id, created_at DESC)` | 감사 로그 조회 |
 | AuditLog | `(created_at)` | 보존 배치의 `created_at < cutoff` 삭제 전용. V157 |
-| Notification | `(user_id, is_read, created_at DESC)` WHERE `dismissed_at IS NULL` | 사용자별 보이는 안 읽은 알림 조회(벨 배지와 팝오버). 닫은 알림을 인덱스에서 빼서 크기를 작게 유지한다. 수명주기는 [알림](../CLE-OBS/CLE-OBS-NOTIFY.md) |
+| Notification | `(user_id, is_read, created_at DESC)` WHERE `dismissed_at IS NULL` | 사용자별 보이는 안 읽은 알림 조회(벨 배지와 팝오버). 닫은 알림을 빼서 크기를 줄인다. 수명주기는 [알림](../CLE-OBS/CLE-OBS-NOTIFY.md) |
 | Notification | `(workspace_id, created_at DESC)` | 워크스페이스별 알림 조회. 부분 인덱스로 두지 않았다. 나중에 관리·감사 조회가 닫은 알림까지 볼 여지가 있다 |
 
 ## 구현 위치
@@ -245,6 +245,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
   - **라.** 부모를 지우는 앱 경로가 없다: `user` 를 가리키는 FK(당시 13개). 그중 NO ACTION 여섯은 참조 행이 있는 사용자의 삭제를 거부한다. 사용자 삭제를 더하는 변경은 이 FK 들의 처분부터 다시 정해야 한다.
   - **마.** 10분 만료 일시 행: `integration_oauth_state`·`integration_oauth_preview` 의 FK 셋(호출당 0.1 ms 미만).
   - **바.** 설정 테이블을 한 동작에서 한 번 훑고 조회 경로가 없다: `knowledge_base` 의 모델 설정 FK 넷(각 2.2~3.5 ms), `alert_rule.workflow_id`(1.2~1.3 ms).
+- **지금의 수**: 위 셈은 2026-09-18(V120) 기준이다. V178 까지 같은 방법으로 세면 서른둘이고 모두 두지 않는 쪽이다(«라» 23, «마» 3, «바» 6). «바» 에 `alert_rule.procedure_book_id`(V162), «라» 에 SOP 에이전트 테이블의 사용자 참조 열하나가 들었다. `notification.user_id` 는 V158 인덱스가 생겨 빠졌다.
 - 워크스페이스 삭제는 «가» 의 곱에서 뺀다. 모든 행을 지우는 한 번뿐인 동작이라 연쇄가 전부 곱해지는 것이 정상이다. 남은 시간의 대부분은 «바» 다.
 
 쓰기 비용(10만 행 INSERT 5회 median, FK 컬럼을 모두 채운 최악, «있음 → 없음 → 있음» 세 묶음, 묶음마다 VACUUM)은 행당 +0.8~2.6 µs 였다(`workflow` 는 잡음 수준). 가장 자주 쓰는 둘인 `edge`(+1.7~2.2 µs, 캔버스 저장이 연결선을 한꺼번에 넣는다)와 `llm_usage_log`(+1.8~2.1 µs, LLM 호출 한 번에 1행)도 무시할 만하고, 나머지 여덟은 사람이 설정을 만들 때만 쓰인다. `model_config` 만 `(workspace_id, kind)` 두 컬럼인 것은 목록 조회가 늘 `kind` 를 함께 걸기 때문이다.
@@ -253,11 +254,10 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 
 결정일: 2026-12-25
 
-알림 규칙이 절차집을 가리키는 복합 FK 를 만들려면 `procedure_book` 에 `(id, workspace_id)` UNIQUE 가 있어야 한다. V162 는 이 제약을 `ALTER TABLE … ADD CONSTRAINT … UNIQUE` 로 만들고 알림 규칙의 컬럼 · FK · 유형 CHECK, `notification` 의 유형 CHECK 와 한 파일에 둔다. FK 와 CHECK 는 `NOT VALID` 로 더하고 기존 행 검증(`VALIDATE`)은 V163 으로 나눈다([DB 마이그레이션 규약](../CLE-ENG/CLE-ENG-MIGRATION.md)).
+알림 규칙이 절차집을 가리키는 복합 FK 를 만들려면 `procedure_book` 에 `(id, workspace_id)` UNIQUE 가 있어야 한다. V162 는 이 제약을 `ALTER TABLE … ADD CONSTRAINT … UNIQUE` 로 만들고 알림 규칙의 컬럼 · FK · 유형 CHECK, `notification` 의 유형 CHECK 와 한 파일에 둔다. FK 와 CHECK 는 `NOT VALID` 로 더하고 기존 행 검증(`VALIDATE`)은 V163 으로 나눈다([DB 마이그레이션 규약](../CLE-ENG/CLE-ENG-MIGRATION.md)). `VALIDATE` 까지 V162 에 두면 ACCESS EXCLUSIVE 잠금을 쥔 채 `notification` 전체를 읽는다.
 
 - `CONCURRENTLY` 는 만드는 동안 쓰기를 막지 않으려고 쓴다. 절차집은 사람이 만드는 설정 테이블이라 행이 적다. 1만 행을 넣고 재니 이 문장이 14 ms 걸렸다(PostgreSQL 18).
 - 한 파일이면 한 트랜잭션으로 모두 적용되거나 모두 되돌아간다. 잠금을 오래 기다리지 않도록 `lock_timeout` 을 둔다.
 - 기각한 대안은 `CONCURRENTLY` 로 UNIQUE 인덱스를 먼저 만드는 파일과 나머지 파일로 나누는 안이다. 얻는 것은 14 ms 동안의 쓰기뿐이고 중간에 실패하면 invalid 인덱스를 치워야 한다.
 
-`alert_rule.procedure_book_id` 에는 인덱스를 두지 않는다. 위 [처분](#쓸-인덱스가-없는-fk-서른하나의-처분)의 «바» 에 있는 `alert_rule.workflow_id` 와 같은 경우다. 절차집을 지울 때 한 번 훑고 조회 경로가 없다.
-
+`alert_rule.procedure_book_id` 에는 인덱스를 두지 않는다. 위 [처분](#쓸-인덱스가-없는-fk-서른하나의-처분)의 «바» 다. 절차집을 지울 때 한 번 훑고 조회 경로가 없다.

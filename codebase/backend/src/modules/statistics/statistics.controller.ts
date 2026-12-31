@@ -20,7 +20,7 @@ import { SopStatisticsService } from './sop-statistics.service';
 import { ExportStatisticsQueryDto } from './dto/export-statistics-query.dto';
 import { QueryStatisticsDto } from './dto/query-statistics.dto';
 import { QuerySopStatisticsDto } from './dto/query-sop-statistics.dto';
-import { SopMetricsReportDto } from './dto/responses/sop-metrics-report.dto';
+import { SopMetricsReportDto } from './dto/responses/sop-metrics-report-response.dto';
 import {
   ErrorAggregationDto,
   ExecutionPeriodItemDto,

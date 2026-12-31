@@ -13,7 +13,7 @@ import {
 } from "@/lib/conversation/sop-prompts";
 
 /**
- * 수로 읽는 글의 공유 사례. 서버 · 웹채팅 테스트도 같은 파일을 읽는다(CLE-SOP-TURN-VALID 「수 표기」).
+ * 수로 읽는 글의 공유 사례. 서버 · 웹채팅 테스트도 같은 파일을 읽는다(CLE-SOP-TURN-VALID-CHECK 「수 표기」).
  * 이 파일(codebase/frontend/src/lib/conversation/__tests__/)에서 다섯 단계 위가 codebase/ 다.
  */
 const NUMBER_TEXT = JSON.parse(

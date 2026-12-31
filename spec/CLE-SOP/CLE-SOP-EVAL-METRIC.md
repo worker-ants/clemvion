@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-METRIC"
 title: "SOP 추적과 평가 — 제품 지표와 턴 지연 측정"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "b9a6837f689cfe62e006fa87591b3585dce62df0ebf6c45f8a37416b5d28861e"
+content_hash: "28ab1f4cbc0d8d577972bb79e5463b956dee9bfb7c73b26028a228c7cdd30603"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-C2K9RD"
 source_paths: []
-mirror_sha256: "5240997e23823592770e496ab6998238baa5f35fa3c311364f907710b6f7b713"
-etag: "sha256-316ddb27a1608b99a2edb03897da97f4ea220438e30fd2cd259ef9f66383f2d2"
+mirror_sha256: "c271effdb34f27ad3b162d243cdef40981704c19d80c8f38bf9d13d52b28bcef"
+etag: "sha256-fd94de559cd141dcf0732e3940b21dbebc817ec5b8d554e2b66efe0e46364114"
 ---
 ## 개요
 
@@ -41,11 +41,11 @@ etag: "sha256-316ddb27a1608b99a2edb03897da97f4ea220438e30fd2cd259ef9f66383f2d2"
 
 | 지표 | 계산 |
 | --- | --- |
-| 절차 준수율 | 위반 쪽으로 센다. 같은 턴 · 같은 요청 건에 `confirm`(`confirmed`)이 없는 상태 변경 호출 수 ÷ 상태 변경 호출 수다. 결정 턴에서는 `approval`(`approved`)을 확정으로 본다([1단계 위반](#1단계-위반)). 목표는 0 이고 0 이 아니면 경보 조건이다 |
+| 절차 준수율 | 위반 쪽으로 센다. 같은 턴 · 같은 요청 건에 `confirm`(`confirmed`)이 없는 상태 변경 호출 수 ÷ 상태 변경 호출 수다. 결정 턴에서는 `approval`(`approved`)을 확정으로 본다([1단계 위반](#1단계-위반)). 목표는 0 이고 0 이 아니면 경보 조건이다. [통계](../CLE-OBS/CLE-OBS-STATS.md#sop-탭) 화면에는 「확인 없는 상태 변경 비율」로 보인다 |
 | 자동 완결률 | `completed` 포트로 끝난 대화 수 ÷ 끝난 대화 수 |
 | 사유별 처리 넘김 비율 | 처리 넘김 사유마다 `handoff` 포트로 끝난 대화 수 ÷ 끝난 대화 수 |
 | 범위 밖 비율 | `unmatched`(`concept`)가 남은 턴 수 ÷ 고객 메시지로 시작한 턴 수 |
-| 도구 호출 실패율 | 도구 계약 · operation 마다 `ok` 가 거짓인 호출 수 ÷ 호출 수. `errorClass` 별로 나눠 싣고 `errorClass` 가 없는 실패는 `unknown` 으로 묶는다 |
+| 도구 호출 실패율 | 도구 계약 · operation 마다 `ok` 가 거짓인 호출 수 ÷ 호출 수. `errorClass` 별로 나눠 싣고 `errorClass` 가 없는 실패는 `unknown` 으로 묶는다. **합산 실패율**은 모든 도구 계약 · operation 의 실패 호출 수 합 ÷ 호출 수 합이다. 리포트에는 싣지 않고 [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md#sop-유형의-평가)이 쓴다 |
 | 도구 호출 지연 | 도구 계약 · operation 마다 `durationMs` 의 p95. p95 는 값을 오름차순으로 놓았을 때 ⌈0.95 × 개수⌉ 번째 값이다. dry-run 에서 모의 응답으로 대신한 호출과 기록을 되돌려 받은 호출(`replayed`)은 뺀다 |
 | AI 작성 값 비율 | `tool_call` 인자 가운데 출처가 `llm-composed` 인 인자 수 ÷ 인자 수 |
 | 대화당 비용 | 기간의 대화마다 그 대화의 이벤트에 나온 노드 실행 id 로 `llm_usage_log.cost_usd` 를 더한 값의 평균. 기간 밖 턴과 끊긴 턴의 LLM 호출도 같은 노드 실행 id 면 들어간다. 비용이 비어 있는 행 수와 LLM 호출 수(사용량 행 수)를 함께 싣는다 |
@@ -104,6 +104,8 @@ etag: "sha256-316ddb27a1608b99a2edb03897da97f4ea220438e30fd2cd259ef9f66383f2d2"
 [통계](../CLE-OBS/CLE-OBS-STATS.md)는 자기 테이블 없이 기존 테이블을 집계하는 구조다. SOP 지표를 화면에 올리려면 화면 · API · 알림 규칙 종류가 함께 늘어난다. 1단계 기준 세 가지는 0건이어야 하므로 화면보다 즉시 남는 로그가 먼저다. 지표 정의를 이 문서에 고정해 두면 2단계 화면도 같은 정의로 계산한다.
 
 기각한 대안은 1단계에 통계 화면 카드와 알림 규칙 종류를 함께 넣는 방식이다. 베타 범위가 커지고 지표 정의가 굳기 전에 화면이 먼저 생긴다.
+
+2단계(2026-12-25)에서 [통계](../CLE-OBS/CLE-OBS-STATS.md#sop-탭) 화면의 SOP 탭과 [알림 규칙](../CLE-OBS/CLE-OBS-NOTIFY-RULES.md#sop-유형의-평가)의 SOP 유형 둘을 만들었다. 지표 정의는 그대로 쓰고 계산 방법은 [아래 결정](#지표는-요청할-때-계산하고-기간에-상한을-둔다)이 정한다.
 
 ### 지표 기간은 턴 시각으로 고른다
 
