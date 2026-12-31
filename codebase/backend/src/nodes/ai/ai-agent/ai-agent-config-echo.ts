@@ -7,7 +7,9 @@ import { agentMaxTurnsOf, maxToolCallsOf } from '../shared/multi-turn-settings';
  * 필드는 하나씩 적고 자격 증명은 적지 않는다. 스키마에 필드를 더하면 여기에도 더한다. 빠뜨리면 `ai-agent-config-echo.spec.ts` 가
  * 실패한다.
  *
- * @param raw 저장된 노드 설정. 원본이 없는 옛 대화 상태면 호출자가 평가된 값을 넘긴다
+ * 한도를 0 으로 저장했으면 에코도 0 이다. 도구 호출 한도 0 은 비운 값과 같아서 실행에는 기본값을 쓴다.
+ *
+ * @param raw 저장된 노드 설정. 재개한 턴은 {@link echoSourceOf} 로 얻는다
  * @param used `raw` 에 없을 때 채울 값. 이 실행이 쓴 모드와 모델이다
  */
 export function buildAiAgentConfigEcho(
@@ -50,4 +52,21 @@ export function buildAiAgentConfigEcho(
     extractionModelConfigId: raw.extractionModelConfigId,
     carryOverMessage: raw.carryOverMessage,
   };
+}
+
+/**
+ * 재개한 턴이 에코할 설정. 엔진은 턴마다 원본 설정을 상태에 싣는다. 원본이 없는 상태면 상태에 남은 평가된 값을 쓴다. 대기 · 조건 · 종료
+ * 출력이 모두 이 함수를 써야 같은 대화에서 `config` 가 갈리지 않는다.
+ */
+export function echoSourceOf(
+  state: Record<string, unknown>,
+): Record<string, unknown> {
+  return (
+    (state.rawConfig as Record<string, unknown> | undefined) ?? {
+      maxTurns: state.maxTurns,
+      maxToolCalls: state.maxToolCalls,
+      knowledgeBases: state.knowledgeBases,
+      conditions: state.conditions,
+    }
+  );
 }

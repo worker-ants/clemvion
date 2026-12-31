@@ -7,7 +7,7 @@ import {
   ResumableMessageOptions,
 } from '../../core/node-handler.interface';
 import { buildSystemContextPrefixFromContext } from '../shared/system-context-prefix';
-import { buildAiAgentConfigEcho } from './ai-agent-config-echo';
+import { buildAiAgentConfigEcho, echoSourceOf } from './ai-agent-config-echo';
 import { LlmService, LlmCallContext } from '../../../modules/llm/llm.service';
 import { APPLY_MODEL_DEFAULTS } from '../../../modules/llm/model-default-params';
 import {
@@ -2154,7 +2154,7 @@ export class AiTurnExecutor {
     });
     return {
       // spec §7.1 — payload-budget error 종결과 공유하는 config echo (위에서
-      // buildTools 전에 조립). §11.7 optional 필드 생략 규약 포함.
+      // buildTools 전에 조립).
       config: singleTurnConfigEcho,
       output: {
         result: {
@@ -2613,7 +2613,7 @@ export class AiTurnExecutor {
       },
       { llmCalls, totalDurationMs: condRouteDurationMs },
       condTurnDebugHistory,
-      state.rawConfig as Record<string, unknown> | undefined,
+      echoSourceOf(state),
     );
   }
 
@@ -3278,21 +3278,12 @@ export class AiTurnExecutor {
         },
         { llmCalls, totalDurationMs: turnDurationMs },
         turnDebugHistory,
-        state.rawConfig as Record<string, unknown> | undefined,
+        echoSourceOf(state),
       );
     }
 
-    // 재개 턴의 `config` 는 평가된 값이라 엔진이 상태에 실어 준 원본 설정을 에코한다. 원본이 없는 옛 상태면 평가된 값을 쓴다.
-    const turnRawConfig = (state.rawConfig as
-      Record<string, unknown> | undefined) ?? {
-      systemPrompt: state.systemPrompt ?? '',
-      maxTurns,
-      maxToolCalls,
-      knowledgeBases,
-      conditions,
-    };
     const waitingResult: ResumableNodeHandlerOutput = {
-      config: buildAiAgentConfigEcho(turnRawConfig, {
+      config: buildAiAgentConfigEcho(echoSourceOf(state), {
         mode: 'multi_turn',
         model,
       }),
@@ -3426,7 +3417,7 @@ export class AiTurnExecutor {
       },
       undefined,
       resumeState.turnDebugHistory ?? [],
-      resumeState.rawConfig as Record<string, unknown> | undefined,
+      echoSourceOf(resumeState),
       errorPayload,
       // spec §7.9 — retryable error 종결 시 본 state 의 부분집합이 top-level
       // `_retryState` 로 운반된다. buildMultiTurnFinalOutput 가 retryable

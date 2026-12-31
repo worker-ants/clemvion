@@ -1,6 +1,6 @@
 import { buildSystemContextSchemaFields } from './system-context-schema';
 
-// spec: spec/4-nodes/3-ai/0-common.md §11.1 / §11.7
+// spec: spec/4-nodes/3-ai/0-common.md §11.1
 
 describe('system-context-schema', () => {
   describe('buildSystemContextSchemaFields', () => {

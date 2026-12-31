@@ -172,4 +172,49 @@ describe('AI 에이전트의 모든 출력이 같은 설정을 에코한다', ()
       expect(output.config).toStrictEqual(expected('multi_turn'));
     }
   });
+
+  it('상태에 원본이 없는 옛 대화는 모든 출력이 상태에 남은 값을 싣는다', async () => {
+    const first = await visit('multi_turn');
+    const bare = first._resumeState as Json;
+    expect(bare).not.toHaveProperty('rawConfig');
+    const turn = async (state: Json) =>
+      (await handler.processMultiTurnMessage(
+        '환불해 주세요',
+        state,
+      )) as unknown as Json;
+
+    answer();
+    const next = await turn(bare);
+    leaveByCondition();
+    const left = await turn(bare);
+    answer();
+    const last = await turn({ ...bare, maxTurns: 1 });
+    const ended = handler.endMultiTurnConversation(
+      bare,
+      'user_ended',
+    ) as unknown as Json;
+
+    expect([next.status, left.port, last.port, ended.port]).toEqual([
+      'waiting_for_input',
+      'refund',
+      'max_turns',
+      'user_ended',
+    ]);
+    const kept = {
+      mode: 'multi_turn',
+      model: 'gpt-4o',
+      responseFormat: 'text',
+      knowledgeBases: [],
+      conditions: [REFUND],
+      maxTurns: 20,
+      maxToolCalls: 10,
+    };
+    for (const output of [next, left, ended]) {
+      expect(JSON.parse(JSON.stringify(output.config))).toStrictEqual(kept);
+    }
+    expect(JSON.parse(JSON.stringify(last.config))).toStrictEqual({
+      ...kept,
+      maxTurns: 1,
+    });
+  });
 });
