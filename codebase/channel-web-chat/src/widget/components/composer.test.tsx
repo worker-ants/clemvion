@@ -77,6 +77,16 @@ describe("Composer — draft (명령 실패 뒤 되돌린 글, REQ-WCWIDGET-054)
     expect(input).toHaveValue("고친 글");
   });
 
+  it.each([
+    ["되돌린 글 그대로면 비운다", "되돌린 글", ""],
+    ["사용자가 고쳐 썼으면 둔다", "고친 글", "고친 글"],
+  ])("replaces 가 있는 draft 가 오면: %s", (_, typed, expected) => {
+    const { rerender } = render(<Composer draft={{ text: "되돌린 글" }} onSend={vi.fn()} />);
+    const input = screen.getByLabelText("메시지 입력");
+    fireEvent.change(input, { target: { value: typed } });
+    rerender(<Composer draft={{ text: "", replaces: "되돌린 글" }} onSend={vi.fn()} />);
+    expect(input).toHaveValue(expected);
+  });
   it("draft 가 사라져도(undefined) 입력창 글은 그대로 둔다", () => {
     const { rerender } = render(<Composer draft={{ text: "되돌린 글" }} onSend={vi.fn()} />);
     rerender(<Composer onSend={vi.fn()} />);

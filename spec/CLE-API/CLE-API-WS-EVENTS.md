@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS"
 title: "WebSocket 이벤트와 명령"
 type: "design"
-version: 23
+version: 24
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "90a2656687582bd29101a11c96e73338fdc3d6b96115531dc7274054721ce270"
+content_hash: "1bd302544e1bdaa418b5839b41386f3fd9cab629e05ec78ac53402f4c6275119"
 read_as: "approved_fallback"
-task: "CLE-T-TNNA2J"
+task: "CLE-T-S31RCQ"
 source_paths: ["spec/5-system/6-websocket-protocol.md"]
-mirror_sha256: "0fdf3b968fae32c1bc8638d0d60348ff82dc17372ba61e8d15e2aa756b761c47"
-etag: "sha256-1c70181bbd1b7f6245daae01088059b91e01fd34e5e19dd84c8113e737b729c2"
+mirror_sha256: "fc6a63f002039a74a9ce2068154c7383da5356024287d17eff075233e00e4d2c"
+etag: "sha256-e34cf8b134af386cfba2578c0649a55e1b6fbdc1037b8e9113eb4f4e0717e951"
 ---
 > 구현 상태: 구현됨 (브레이크포인트 관련 이벤트·명령은 미구현, 실행 시작·중단 명령은 비채택) · 원문: `spec/5-system/6-websocket-protocol.md` (§4, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -40,7 +40,7 @@ JSON 예시의 `{ "type", "id", "payload" }` 는 논리 구조 표기다. 실제
 
 ## 하위 문서
 
-이 문서는 실행 이벤트 목록(§1)과 외부 표면 매핑(§7)을 직접 정하고 나머지는 아래 하위 문서가 정한다. 이 문서에는 요구사항 줄이 없어 하위 문서가 맡는 요구사항 번호도 없다. 하위 문서로 옮긴 절 가운데 다른 문서가 앵커로 링크하는 절(§2.3, §2.4, Rationale 의 `buttonConfig` 예시 정정 절과 `submit_form`·`click_button` 절)과 그 상위 §2 만 같은 제목에 링크 한 줄을 남겨 들어오는 링크가 끊기지 않게 했다.
+이 문서는 실행 이벤트 목록(§1)과 외부 표면 매핑(§7)을 직접 정하고 나머지는 아래 하위 문서가 정한다. 이 문서에는 요구사항 줄이 없다. 다른 문서가 앵커로 링크하는 절은 하위 문서로 옮긴 뒤에도 같은 제목에 링크 한 줄을 남겼다.
 
 - [WebSocket 이벤트와 명령 — 실행 제어 명령과 ack](CLE-API-WS-EVENTS-COMMANDS.md): 클라이언트 명령 목록, ack 이벤트 형태, 재개 명령 ack 공통 필드와 에러, 마지막 턴 재시도(`execution.retry_last_turn`).
 - [WebSocket 이벤트와 명령 — 입력 대기 이벤트](CLE-API-WS-EVENTS-WAITING.md): `execution.waiting_for_input` 의 대기 표면별 payload, wire 필드 주의, `nodeOutput.nodeType` 층별 사실, 대화 스레드 스냅샷.
@@ -57,7 +57,7 @@ JSON 예시의 `{ "type", "id", "payload" }` 는 논리 구조 표기다. 실제
 | `execution.completed` | `{ executionId, …필드 집합, seq, timestamp }` | 실행 완료. 필드 집합은 아래 |
 | `execution.failed` | `{ executionId, …필드 집합, seq, timestamp }` | 실행 실패 |
 | `execution.cancelled` | `{ executionId, …필드 집합, seq, timestamp }` | 실행 취소 |
-| `execution.resumed` | `{ executionId, status, seq, timestamp }` | 입력 대기에서 재개됨. 재개 명령 ack 이후 실제 재개를 알리는 후행 이벤트다([재개 명령 ack 의 공통 필드](CLE-API-WS-EVENTS-COMMANDS.md#22-재개-명령-ack-의-공통-필드)). 현재 구현은 폼·버튼·AI 재개 경로가 `{ status: 'running' }` 을 싣는다 |
+| `execution.resumed` | `{ executionId, status, seq, timestamp }` | 입력 대기에서 재개됨. 재개 명령 ack 이후 실제 재개를 알리는 후행 이벤트다([재개 명령 ack 의 공통 필드](CLE-API-WS-EVENTS-COMMANDS.md#22-재개-명령-ack-의-공통-필드)). 입력을 기다리던 노드가 `completed` 로 끝나 실행이 이어질 때 그 노드의 `execution.node.completed` 뒤에 보낸다. AI 대화는 대화가 끝날 때만 보낸다. 턴이 이어져 다시 기다리거나 노드가 `failed` 로 끝나면 보내지 않는다. `status` 는 `running` 이다 |
 | `execution.snapshot` | `{ executionId, execution, timestamp }` | 다시 구독할 때 보내는 1회성 현재 상태(실행 스냅샷 이벤트). `execution` 은 실행 상세 응답(`GET /api/executions/:id`)과 같은 객체이고(필드는 [실행 내역](../CLE-EXEC/CLE-EXEC-HISTORY.md) 의 API 절) 그 안에 `status`·`nodeExecutions[]` 등이 중첩된다. 최상위에 `status`·`nodeExecutions` 가 평면으로 있는 것이 아니라 `payload.execution.*` 다. 발행 시점은 [WebSocket 연결과 채널 구독 — 연결 · 인증 · 재연결 「6.2 놓친 이벤트 복구」](CLE-API-WS-CONN.md#62-놓친-이벤트-복구) 가 정한다. 중첩된 `execution.error` 와 `execution.nodeExecutions[].error` 는 `findById` 의 마스킹 관문을 이어받는다 |
 | `execution.paused` _(계획, 미구현)_ | `{ executionId, nodeId, nodeName, reason }` | 브레이크포인트에서 일시 정지. 기능은 [에디터 실행과 디버깅](../CLE-EXEC/CLE-EXEC-RUN.md) 의 브레이크포인트 로드맵 소관이다. 구현할 때 `nodeLabel` 로 맞춘다 |
 | `execution.node.started` | `{ executionId, nodeId, nodeExecutionId, nodeLabel, nodeType }` | 노드 실행 시작. `nodeExecutionId` 는 노드 실행(`NodeExecution`) 행의 PK 로, 컨테이너 본문 노드의 회차별 타임라인 행을 가르는 식별자다 |
@@ -65,12 +65,12 @@ JSON 예시의 `{ "type", "id", "payload" }` 는 논리 구조 표기다. 실제
 | `execution.node.failed` | `{ executionId, nodeId, nodeExecutionId, nodeLabel, error, output? }` | 노드 실행 실패. `error` 는 **문자열**(메시지만)이다. `output` 은 발행 경로에 따라 실린다(§1.2) |
 | `execution.node.skipped` | `{ executionId, nodeId, nodeExecutionId, nodeLabel, reason }` | 노드 건너뜀 |
 | `execution.node.cancelled` | `{ executionId, nodeId, nodeExecutionId, nodeLabel, error? }` | 노드 실행 중단. `NodeExecution.status = cancelled`([실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md), [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)). `error` 는 **선택**이다. 신호 경로(핸들러 `AbortError`)는 `{ code: 'AbortError', message }` 를 싣지만 DB 관측 가드 경로는 싣지 않는다(내부 메시지에 executionId 등이 있을 수 있어 클라이언트 노출을 막는다). 소비자는 `error` 부재를 방어적으로 다룬다. `failed` 와 별도 이벤트라 타임라인이 취소를 실패와 구분하고 `running` 에 남지 않는다. 생산자: Parallel `cancel-others-on-fail`, 사용자 취소, 엔진 DB 관측 가드(노드 경계, AI 턴 경계, park 짝 전이) |
-| `execution.waiting_for_input` | `{ executionId, nodeId, nodeExecutionId, nodeType, interactionType, formConfig?, buttonConfig?, conversationConfig?, conversationThread? }` | Form 노드, 버튼이 설정된 Presentation 노드, AI 에이전트 멀티턴 노드, SOP 에이전트 노드의 입력 대기. 재개 뒤 `execution.node.completed` 도 같은 `nodeExecutionId` 로 나가 타임라인의 같은 행이 갱신된다. SOP 에이전트 노드는 `ai_conversation` 으로 기다리고 확인 카드 대기만 `sop_confirmation` 이다. 카드는 `conversationConfig.pendingConfirmations`, 선택지는 `conversationConfig.pendingChoices` 에 실린다([SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드)). 상세는 [입력 대기 이벤트](CLE-API-WS-EVENTS-WAITING.md) |
-| `execution.ai_message` | `{ executionId, nodeId, message, turnCount, messages, metadata?, llmCalls?, durationMs?, presentations? }` | AI 에이전트 멀티턴의 AI 응답. `messages` 는 system 을 뺀 user·assistant·tool 메시지의 권위 스냅샷이고 항목마다 `source` 표시가 있다. SOP 에이전트 노드도 응답이 있는 턴마다 한 번 보낸다. 이때 `presentations` 는 없고 `source` 는 모두 `live` 이며 `metadata.model` 은 판단용 모델이다([SOP 에이전트 노드 — 실행 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)). 상세는 [AI 대화 턴 이벤트](CLE-API-WS-EVENTS-AITURN.md) |
+| `execution.waiting_for_input` | `{ executionId, nodeId, nodeExecutionId, nodeType, interactionType, formConfig?, buttonConfig?, conversationConfig?, conversationThread?, seq, timestamp }` | Form 노드, 버튼이 설정된 Presentation 노드, AI 에이전트 멀티턴 노드, SOP 에이전트 노드의 입력 대기. 재개 뒤 `execution.node.completed` 도 같은 `nodeExecutionId` 로 나가 타임라인의 같은 행이 갱신된다. SOP 에이전트 노드는 `ai_conversation` 으로 기다리고 확인 카드 대기만 `sop_confirmation` 이다. 카드는 `conversationConfig.pendingConfirmations`, 선택지는 `conversationConfig.pendingChoices` 에 실린다([SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드)). 상세는 [입력 대기 이벤트](CLE-API-WS-EVENTS-WAITING.md) |
+| `execution.ai_message` | `{ executionId, nodeId, nodeExecutionId?, message, turnCount, messages, metadata, llmCalls?, durationMs?, presentations?, seq, timestamp }` | AI 에이전트 멀티턴의 AI 응답. `messages` 는 system 을 뺀 user·assistant·tool 메시지의 권위 스냅샷이고 항목마다 `source` 표시가 있다. SOP 에이전트 노드도 응답이 있는 턴마다 한 번 보낸다. 이때 `presentations` 는 없고 `source` 는 모두 `live` 이며 `metadata.model` 은 판단용 모델이다([SOP 에이전트 노드 — 실행 「실시간 이벤트」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)). 상세는 [AI 대화 턴 이벤트](CLE-API-WS-EVENTS-AITURN.md) |
 | `execution.tool_call_started` | `{ executionId, nodeId, turnIndex, toolCallId, name, arguments }` | AI 에이전트가 도구 프로바이더의 도구(지식 저장소, MCP 등)를 실행하기 시작함. 디버깅 타임라인이 턴이 끝나기 전에 대기 중인 도구 항목을 바로 보일 수 있게 보낸다 |
 | `execution.tool_call_completed` | `{ executionId, nodeId, turnIndex, toolCallId, content, status, error?, durationMs }` | 도구 실행이 끝남. `status` 는 `'success' \| 'error'`. 프로바이더가 throw 하면 핸들러가 잡아 `status: 'error'` 와 `error` 를 채우고 LLM 에는 에러 content 를 그대로 넘겨 다음 턴에 회복할 기회를 준다 |
 | `execution.message` | `{ executionId, nodeId, nodeType, presentations: [{ config, output }], seq?, timestamp? }` | 표시 전용 Presentation 노드(`carousel`·`table`·`chart`·`template`)가 **버튼 없이 자동 진행**해 에러 없이 끝날 때 보낸다. `presentations[i]` 는 위젯 `classifyPresentation` 입력인 `{config, output}` 이다. EIA SSE 표면(웹채팅 위젯)은 비차단 Presentation 렌더를 이 이벤트에서만 받는다. EIA 알림 웹훅 허용 목록에는 없다. 정의 기준은 [EIA 수신 API — SSE 이벤트 스트림 「표시 메시지 이벤트」](../CLE-IX/CLE-EIA-INBOUND-STREAM.md#표시-메시지-이벤트) 다 |
-| `execution.user_message` | `{ executionId, nodeId, nodeExecutionId, message, receivedAt }` | AI 에이전트 멀티턴에서 사용자 발화를 받는 즉시(다음 턴 LLM 호출 전) 라이브로 보이는 비권위 진행 신호. 권위는 턴 종료 `execution.ai_message.messages` 스냅샷이다. `submit_message` 와 채널 텍스트 인바운드가 `message_received` 로 재개할 때만 보내고 폼 제출에는 보내지 않는다. SOP 에이전트 노드는 메시지로 재개할 때와 선택지 버튼 문구에 보내고 확인 카드 응답(`submit_form`)과 대화 종료에는 보내지 않는다([실시간 이벤트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)). 상세는 [AI 대화 턴 이벤트](CLE-API-WS-EVENTS-AITURN.md) |
+| `execution.user_message` | `{ executionId, nodeId, nodeExecutionId, message, receivedAt, seq, timestamp }` | AI 에이전트 멀티턴에서 사용자 발화를 받는 즉시(다음 턴 LLM 호출 전) 라이브로 보이는 비권위 진행 신호. 권위는 턴 종료 `execution.ai_message.messages` 스냅샷이다. `submit_message` 와 채널 텍스트 인바운드가 `message_received` 로 재개할 때만 보내고 폼 제출에는 보내지 않는다. SOP 에이전트 노드는 메시지로 재개할 때와 선택지 버튼 문구에 보내고 확인 카드 응답(`submit_form`)과 대화 종료에는 보내지 않는다([실시간 이벤트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#실시간-이벤트)). 상세는 [AI 대화 턴 이벤트](CLE-API-WS-EVENTS-AITURN.md) |
 | `execution.sop_trace` | `{ executionId, nodeId, nodeExecutionId, sessionId, events, timestamp }` | SOP 에이전트 노드의 절차 추적 묶음. 턴 끝 추적 저장이 커밋된 뒤 턴마다 한 번 보낸다. 내부 WebSocket 전용이고 `seq` 가 없다(Rationale). 필드는 [추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#실시간-전달) |
 
 - **노드 이벤트의 이름 필드는 `nodeLabel` 이다.** 엔진 발행은 모두 `nodeLabel: node.label ?? node.type` 이고 `nodeName` 발행은 0건이다. 미구현 `execution.paused` 행만 옛 표기다.
@@ -185,11 +185,11 @@ JSON 예시의 `{ "type", "id", "payload" }` 는 논리 구조 표기다. 실제
 
 `websocket-events.types.ts` 의 이벤트 enum 은 **도메인을 접두로** 붙인다. `ExecutionEventType`, `NodeEventType`, `BackgroundRunEventType`, `KbEventType`, `InAppNotificationEventType` 이다. 도메인 없는 일반 이름(`NotificationEventType` 등)은 **다른 영역의 같은 이름 타입과 부딪히므로** 쓰지 않는다.
 
-실제로 부딪혔다. `notification-config.dto.ts` 의 `NotificationEventType`(EIA 알림 웹훅 구독 허용 목록, `execution.*` 다섯 값)과 WebSocket 인앱 알림 벨 enum 이 같은 이름이었고 뒤의 것을 `InAppNotificationEventType` 으로 바꿔 풀었다. 그때까지는 구분용 JSDoc 으로만 막았는데 주석은 잘못된 import 를 막지 못한다. 자동 완성이 두 심볼을 같은 이름으로 보이면 잘못 고른 쪽도 컴파일된다.
+실제로 부딪혔다. `notification-config.dto.ts` 의 `NotificationEventType`(EIA 알림 웹훅 구독 허용 목록, `execution.*` 다섯 값)과 WebSocket 인앱 알림 벨 enum 이 같은 이름이었고 뒤의 것을 `InAppNotificationEventType` 으로 바꿔 풀었다. 이름이 같으면 자동 완성에서 잘못 고른 쪽도 컴파일되고 JSDoc 으로는 막지 못한다.
 
 WebSocket 쪽 이름을 바꾼 근거: 반대쪽은 EIA 알림 웹훅의 외부 계약인 구독 허용 목록([EIA 알림 웹훅 — 이벤트와 payload 「구독 이벤트」](../CLE-IX/CLE-EIA-NOTIFY-EVENTS.md#구독-이벤트))에 붙어 있고 이 모듈의 자매 enum 이 이미 위 규칙을 따르므로 도메인 접두는 그 규칙 안이다.
 
-규약 문서로 따로 올리지 않은 이유: 이 규칙의 적용 범위가 **WebSocket 이벤트 enum 한 모듈**이다. 규약 문서는 여러 영역이 참조하는 규약의 자리이고 한 파일에만 걸리는 규칙을 올리면 저장소가 네 PR 을 들여 걷어낸 미러를 문서 층에 되살린다([응답 자격 증명 마스킹](CLE-API-EGRESS.md) 의 좌표계 문서를 둘 때 "새로 두는 것이 자동으로 옳지 않다" 는 같은 판단을 적었다). 적용 범위가 넓어지면 그때 올린다. 코드 쪽 근거는 `InAppNotificationEventType` JSDoc 이다. 같은 규칙이 두 곳에 있으므로 서로 가리켜 어긋남을 잡는다.
+규약 문서로 따로 올리지 않은 이유: 이 규칙의 적용 범위가 **WebSocket 이벤트 enum 한 모듈**이다. 규약 문서는 여러 영역이 참조하는 규약의 자리다. 적용 범위가 넓어지면 그때 올린다. 코드 쪽 근거는 `InAppNotificationEventType` JSDoc 이다. 같은 규칙이 두 곳에 있으므로 서로 가리켜 어긋남을 잡는다.
 
 ### `buttonConfig` 예시 정정: 타임아웃 제거와 `nodeOutput` 판별자 폐지 (C2·C3)
 
@@ -214,4 +214,3 @@ WebSocket 쪽 이름을 바꾼 근거: 반대쪽은 EIA 알림 웹훅의 외부 
 - 탭은 순번이 없어도 된다. 추적 이벤트마다 저장 순번 `id` 가 있고 조회 API 가 `afterId` 로 이어 읽게 한다. 재구독과 스냅샷 뒤의 복구도 이 길로 한다([추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#실시간-전달)).
 - SOP 에이전트 노드의 도구 호출도 `execution.tool_call_*` 대신 이 이벤트로만 보인다. 인자 출처와 소유권 판정이 `tool_call_*` 필드에 없고 그 이벤트는 SSE 로 나가기 때문이다. 그래서 에디터 타임라인에는 턴이 끝난 뒤 나타난다([SOP 에이전트 노드 「응답은 AI 에이전트와 같은 메시지 이벤트로 보낸다」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#응답은-ai-에이전트와-같은-메시지-이벤트로-보낸다)).
 - 기각: 순번을 배정하고 외부 쪽에서 빈자리를 정상으로 보는 안. SSE 재전송의 구간 연속성 검사가 진짜 유실과 내부 전용 이벤트를 가르지 못한다.
-

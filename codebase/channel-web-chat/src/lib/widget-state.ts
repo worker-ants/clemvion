@@ -71,14 +71,29 @@ export interface WidgetState {
   /**
    * 입력창에 되돌릴 글(REQ-WCWIDGET-054). Composer 는 이 **객체가 바뀔 때** 한 번 반영한다.
    * 같은 글을 두 번 되돌려도 다시 반영되도록 문자열이 아니라 객체로 둔다.
+   * `replaces` 가 있으면 입력창의 글이 그 글 그대로일 때만 바꾼다. 되돌린 글이 뒤늦게 접수되어 입력창을 비울 때
+   * 쓴다. 사용자가 고쳐 쓴 글은 남긴다.
    */
-  composerDraft?: { text: string };
+  composerDraft?: { text: string; replaces?: string };
   /**
    * 응답을 확인하지 못한 채 낙관적으로 그린 사용자 메시지와 그 직전 표면. 메시지 전송이 실패하면 이 값으로
    * 되돌린다. 서버가 받았다는 신호(이 글이 실린 `execution.user_message` · 새 응답 · 새 대기 표면)나 종료가 오면
    * 지운다. 그래서 이 값이 남아 있으면 마지막 메시지가 아직 그 말풍선이다.
+   * `overlaps` 는 보낼 때 앞 전송(`openSends`)이 남아 있었다는 표시다. 이때 온 응답은 앞 전송의 것일 수 있다.
    */
-  unconfirmedSend?: { text: string; pending: PendingInteraction | null; localId?: string };
+  unconfirmedSend?: { text: string; pending: PendingInteraction | null; localId?: string; overlaps?: true };
+  /**
+   * 접수 이벤트나 응답이 아직 더 올 수 있는 전송. 보낸 차례로 둔다. 새 대기 표면이 오거나 전송이 실패로 끝나도
+   * 남긴다. 지우면 늦게 온 신호를 뒤에 보낸 전송의 것으로 읽는다.
+   */
+  openSends?: readonly OpenSend[];
+  /**
+   * 서버가 받은 것을 확인한 전송의 `localId`. 그 전송이 뒤늦게 실패로 끝나도 안내를 보이지 않는다
+   * (REQ-WCWIDGET-053). 새 대기 표면만으로는 적지 않는다. 상태 조회로도 와서 이 전송을 받았다는 뜻이 아니다.
+   */
+  acceptedSends?: readonly string[];
+  /** 실패해서 입력창에 되돌린 글. 실패 안내와 함께 지운다. 남아 있는 동안 그 글의 접수 이벤트가 오면 되돌리기를 취소한다. */
+  restoredSend?: string;
   /**
    * 응답을 보낸 SOP 확인 카드의 키(`sopCardKey`). 그 카드의 버튼을 다음 대기 표면이 올 때까지 끈다
    * (CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」). 같은 카드를 서버가 다시 보이면 새 대기 표면이 지운다.
@@ -96,6 +111,16 @@ export interface WidgetState {
    * (`isPastWaiting`).
    */
   threadPosition?: number;
+}
+
+/**
+ * 신호가 더 올 수 있는 전송. `status` 가 없으면 서버가 받았는지 모른다. `withdrawn` 은 실패해서 말풍선을 거둔 것이고
+ * `taken` 은 접수를 확인했지만 응답이 아직 오지 않은 것이다.
+ */
+interface OpenSend {
+  text: string;
+  localId?: string;
+  status?: "withdrawn" | "taken";
 }
 
 export const initialState: WidgetState = {
@@ -152,7 +177,7 @@ export type WidgetAction =
   | ({ type: "DISPLAY_MESSAGE"; presentations: Array<Record<string, unknown>> } & EventOrigin)
   /**
    * 앞의 입력 대기가 끝났다(`execution.user_message` · `execution.resumed`). 다음 대기가 올 때까지 입력을 닫는다.
-   * `text` 는 서버가 받은 고객 메시지다. `resumed` 에는 없다.
+   * `text` 는 서버가 받은 고객 메시지다. 시크릿처럼 보이는 부분은 가려져 보낸 글과 다를 수 있다. `resumed` 에는 없다.
    */
   | { type: "INPUT_TAKEN"; text?: string; at?: number }
   | { type: "USER_MESSAGE"; text: string; localId?: string }
@@ -273,12 +298,10 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
     case "INPUT_TAKEN":
       // 이미 받은 스레드보다 앞선 시각이면 지난 대기가 끝난 것이다. 지금 대기는 그대로 둔다.
       if (isBeforeThread(state.messages, action.at)) return state;
-      if (state.phase === "awaiting_user_message") return { ...state, phase: "streaming", pending: null };
-      // 방금 보낸 글이 실려 왔으면 서버가 그 메시지를 받았다. 뒤늦게 전송이 실패로 끝나도 되돌리지 않는다. 글이 다르면
-      // 접수된 것으로 보지 않는다. 겹쳐 보낸 앞 메시지, 다른 탭의 메시지, 서버가 시크릿처럼 보이는 부분을 가린 메시지가
-      // 그렇다. 글이 똑같은 다른 메시지는 구분하지 못한다.
-      if (action.text === undefined || state.unconfirmedSend?.text !== action.text) return state;
-      return { ...state, unconfirmedSend: undefined };
+      if (state.phase === "awaiting_user_message") {
+        return { ...sendTaken(state, action.text), phase: "streaming", pending: null };
+      }
+      return sendTaken(state, action.text);
     case "DISPLAY_MESSAGE":
       return applyDisplayMessage(state, action);
     case "AI_MESSAGE":
@@ -286,7 +309,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
       return {
         ...state,
         // 응답이 왔으면 서버가 앞선 메시지를 처리했다 — 나중에 그 명령이 실패로 끝나도 되돌리지 않는다.
-        unconfirmedSend: undefined,
+        ...sendAnswered(state),
         messages: [...state.messages, assistantMsg(action.text, action.presentations, action)],
         // 패널 닫힌 채 도착한 in-flight 메시지 → unread(N4).
         unread: state.open ? state.unread : state.unread + 1,
@@ -297,7 +320,14 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
         commandFailed: undefined,
         fieldErrors: undefined,
         composerDraft: undefined,
-        unconfirmedSend: { text: action.text, pending: state.pending, localId: action.localId },
+        restoredSend: undefined,
+        unconfirmedSend: {
+          text: action.text,
+          pending: state.pending,
+          localId: action.localId,
+          ...(state.openSends?.length ? { overlaps: true as const } : {}),
+        },
+        openSends: [...(state.openSends ?? []), { text: action.text, localId: action.localId }],
         phase: "streaming",
         pending: null,
         messages: [...state.messages, userMsg(action.text)],
@@ -305,7 +335,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
     case "COMMAND_SENT":
       // 지울 것이 없으면 같은 객체를 돌려줘 다시 그리지 않는다(명령마다 발행된다).
       if (!state.commandFailed && !state.fieldErrors) return state;
-      return { ...state, commandFailed: undefined, fieldErrors: undefined };
+      return { ...state, commandFailed: undefined, fieldErrors: undefined, restoredSend: undefined };
     case "SOP_CARD_SENT":
       if (state.phase === "ended" || state.phase === "blocked") return state;
       if (state.sopCardsSent?.includes(action.cardKey)) return state;
@@ -361,6 +391,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
 const CLEARED_COMMAND_FEEDBACK = {
   commandFailed: undefined,
   fieldErrors: undefined,
+  restoredSend: undefined,
   unconfirmedSend: undefined,
 } as const satisfies Partial<WidgetState>;
 
@@ -376,9 +407,13 @@ const CLEARED_COMMAND_FEEDBACK = {
  * | 종료 · 에러(`ENDED` · `ERROR`)    | 지운다            | 그대로     |
  */
 
-/** 종료 · 에러에서 지우는 것. 명령 실패 표시와 응답한 카드 기록이다. 종료 화면에는 카드가 없어 세대는 그대로 둔다. */
+/**
+ * 종료 · 에러에서 지우는 것. 명령 실패 표시, 확인하지 못한 전송, 응답한 카드 기록이다. 끝난 실행의 전송은 다음 실행의
+ * 신호와 섞이지 않게 지운다. 종료 화면에는 카드가 없어 세대는 그대로 둔다.
+ */
 const CLEARED_ON_CONVERSATION_END = {
   ...CLEARED_COMMAND_FEEDBACK,
+  openSends: undefined,
   sopCardsSent: undefined,
 } as const satisfies Partial<WidgetState>;
 
@@ -397,35 +432,104 @@ function sopCardsWithout(state: WidgetState, cardKey: string | undefined): Parti
 }
 
 /**
+ * 새 응답(AI 메시지 · 표시물)이 왔을 때 마지막 전송을 서버가 받은 것으로 바꾼다. 앞 전송이 남은 채 보냈으면 어느
+ * 전송의 응답인지 알 수 없어 `acceptedSends` 에 적지 않는다. 적으면 받지 않은 메시지의 실패를 알리지 못한다.
+ *
+ * 접수 이벤트를 먼저 받은 전송(`taken`)은 응답까지 왔으므로 더 확인할 것이 없어 `openSends` 에서 뺀다.
+ */
+function sendAnswered({ unconfirmedSend: sent, openSends, acceptedSends }: WidgetState): Partial<WidgetState> {
+  if (sent && !sent.overlaps) {
+    return { unconfirmedSend: undefined, openSends: undefined, acceptedSends: withSend(acceptedSends, sent) };
+  }
+  return { unconfirmedSend: undefined, openSends: openSends?.filter((s) => s.status !== "taken") };
+}
+
+/**
+ * 접수 이벤트에 실린 글로 어느 전송을 받았는지 찾는다. 서버는 입력을 받은 차례대로 알리므로 찾은 전송보다 앞서 보낸
+ * 것은 목록에서 뺀다.
+ *
+ * 글이 다르면 바꾸지 않는다. 다른 탭의 메시지와 서버가 시크릿처럼 보이는 부분을 가린 메시지가 그렇다. 화면에 같은 글의
+ * 전송이 둘 이상이면 어느 쪽인지 알 수 없어 말풍선만 확정한다. 다른 탭에서 보낸 똑같은 글은 구분하지 못한다.
+ *
+ * 이미 접수됐거나(`taken`) 실패해서 말풍선을 거둔(`withdrawn`) 전송은 후보가 아니다. 후보가 없으면 되돌린 글의 접수
+ * 이벤트인지 본다. 후보가 하나면 응답이 아직 오지 않았으므로 그 전송을 `taken` 으로 남긴다.
+ */
+function sendTaken(state: WidgetState, text: string | undefined): WidgetState {
+  if (text === undefined) return state;
+  const { openSends = [], unconfirmedSend, acceptedSends } = state;
+  const [sent, ...others] = openSends.filter((s) => s.text === text && s.status === undefined);
+  if (!sent) return restoredSendTaken(state, text);
+  const confirmed = { ...state, unconfirmedSend: unconfirmedSend?.text === text ? undefined : unconfirmedSend };
+  if (others.length > 0) return confirmed;
+  return {
+    ...confirmed,
+    openSends: [{ ...sent, status: "taken" }, ...openSends.slice(openSends.indexOf(sent) + 1)],
+    acceptedSends: withSend(acceptedSends, sent),
+  };
+}
+
+/**
+ * 전송이 실패해 글을 입력창에 되돌린 뒤 그 글의 접수 이벤트가 왔으면 되돌리기를 취소한다. 말풍선을 다시 붙이고
+ * 안내를 지운다. 입력창은 되돌린 글이 그대로일 때만 비운다. 안내가 이미 지워졌거나(다음 명령을 보냈거나 새 대기
+ * 표면을 받았다) 다른 명령의 실패로 바뀌었으면 그대로 둔다.
+ *
+ * 되돌린 전송은 마지막 전송이고 서버는 받은 차례대로 알리므로 앞선 전송의 접수 이벤트는 더 오지 않는다. 그래서 응답을
+ * 기다릴 전송으로 이것 하나만 남긴다. 그 명령은 이미 실패로 끝나 다시 실패하지 않으므로 `localId` 는 적지 않는다.
+ */
+function restoredSendTaken(state: WidgetState, text: string): WidgetState {
+  if (state.restoredSend !== text) return state;
+  return {
+    ...state,
+    commandFailed: undefined,
+    restoredSend: undefined,
+    openSends: [{ text, status: "taken" }],
+    composerDraft: { text: "", replaces: text },
+    messages: [...state.messages, userMsg(text)],
+  };
+}
+
+function withSend(accepted: readonly string[] = [], { localId }: Pick<OpenSend, "localId">): readonly string[] {
+  return localId === undefined ? accepted : [...accepted, localId];
+}
+
+/**
  * 종료로 확정되지 않은 명령 실패를 화면에 반영한다(CLE-WEBCHAT-WIDGET 「명령 실패」).
  *
- * `[ended]` 로 가지 않는다. 메시지 전송이 실패했고 그 사이 SSE 로 접수 이벤트 · 응답 · 대기 표면이 오지
- * 않았으면 낙관적으로 그린 말풍선을 거두고 보낸 글을 입력창에 되돌린다(REQ-WCWIDGET-054). 하나라도 왔으면
- * 서버가 받은 것이라 안내만 보인다. 그 판정은 `unconfirmedSend` 가 남아 있는지 하나로 한다(지우는 조건은 그
- * 필드의 주석에 있다). SOP 카드 응답이 실패했으면 그 카드의 버튼을 다시 켠다. 이미 끝났거나 차단된 화면은
- * 바꾸지 않는다.
+ * `[ended]` 로 가지 않는다. 메시지 전송이 실패했을 때는 셋으로 나뉜다.
+ *
+ * - 서버가 받은 것을 확인한 전송이면(`acceptedSends`) 아무것도 바꾸지 않는다. 다시 보내면 같은 글이 두 번 들어간다.
+ * - 그 전송이 `unconfirmedSend` 에 남아 있으면 낙관적으로 그린 말풍선을 거두고 보낸 글을 입력창에 되돌린다
+ *   (REQ-WCWIDGET-054). 접수 이벤트 · 응답 · 대기 표면이 오지 않았고 뒤에 보낸 메시지도 없는 경우다.
+ * - 남아 있지 않으면 말풍선을 두고 안내만 보인다.
+ *
+ * SOP 카드 응답이 실패했으면 그 카드의 버튼을 다시 켠다. 이미 끝났거나 차단된 화면은 바꾸지 않는다.
  */
 function applyCommandFailure(
   state: WidgetState,
   { command, fieldErrors, origin }: Extract<WidgetAction, { type: "COMMAND_FAILED" }>,
 ): WidgetState {
   if (state.phase === "ended" || state.phase === "blocked") return state;
+  const localId = origin?.localId;
+  if (localId !== undefined && state.acceptedSends?.includes(localId)) return state;
   const next: WidgetState = {
     ...state,
     commandFailed: fieldErrors ? undefined : true,
     fieldErrors,
+    restoredSend: undefined,
     ...sopCardsWithout(state, origin?.cardKey),
   };
   const sent = state.unconfirmedSend;
   // 슬롯은 마지막 전송 하나만 담는다. 실패한 전송이 그 전송이 아니면(겹친 전송) 말풍선을 거두지 않는다.
-  if (command !== "submit_message" || !sent || sent.localId !== origin?.localId) return next;
+  if (command !== "submit_message" || !sent || sent.localId !== localId) return next;
   return {
     ...next,
     phase: "awaiting_user_message",
     pending: sent.pending,
     messages: state.messages.slice(0, -1),
     composerDraft: { text: sent.text },
+    restoredSend: sent.text,
     unconfirmedSend: undefined,
+    openSends: state.openSends?.map((s) => (s.localId === localId ? { ...s, status: "withdrawn" } : s)),
   };
 }
 
@@ -461,7 +565,7 @@ function applyDisplayMessage(
   return {
     ...state,
     messages,
-    unconfirmedSend: undefined,
+    ...sendAnswered(state),
     unread: state.open ? state.unread : state.unread + 1,
   };
 }

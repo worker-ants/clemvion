@@ -189,6 +189,13 @@ async function flushAsync() {
   });
 }
 
+/** 붙잡아 둔 명령의 응답을 풀고 그 결과가 반영될 때까지 기다린다. 화면이 바뀌지 않는 것을 확인할 때 쓴다. */
+async function releaseHeldInteract(server: ReturnType<typeof installServer>) {
+  for (const held of server.heldInteract.splice(0)) held.release();
+  await flushAsync();
+  await flushAsync();
+}
+
 /** host 로 나간 `conversationEnded` 통지의 `reason` 을 모은다. */
 function recordEndedReasons(): unknown[] {
   const reasons: unknown[] = [];
@@ -296,15 +303,15 @@ describe("useWidget — 종료로 확정되지 않는 명령 실패는 대화를
     expect(server.commands).toHaveLength(2);
   });
 
-  it("실패 전에 SSE 로 응답이 왔으면 서버가 처리한 것이라 말풍선을 거두지 않는다", async () => {
+  it("실패 전에 SSE 로 응답이 왔으면 서버가 처리한 것이라 말풍선을 거두지 않고 안내도 보이지 않는다", async () => {
     const { server, getEs, result } = await startAt(TEXT_SURFACE);
     server.holdInteract = true;
     server.interactReply = "network";
 
     act(() => result.current.actions.submitMessage("안녕하세요"));
     act(() => getEs()?.emit("execution.ai_message", { message: "반가워요" }));
-    for (const held of server.heldInteract.splice(0)) held.release();
-    await waitFor(() => expect(result.current.state.commandFailed).toBe(true));
+    await releaseHeldInteract(server);
+    expect(result.current.state.commandFailed).toBeUndefined();
 
     expect(result.current.state.messages.map((m) => m.text)).toEqual(["안녕하세요", "반가워요"]);
     expect(result.current.state.composerDraft).toBeUndefined();
@@ -312,7 +319,7 @@ describe("useWidget — 종료로 확정되지 않는 명령 실패는 대화를
   });
 
   it.each([
-    ["보낸 글의 접수 이벤트가 왔으면 말풍선을 거두지 않고 입력창도 다시 열지 않는다", "안녕하세요", true],
+    ["보낸 글의 접수 이벤트가 왔으면 화면을 바꾸지 않고 안내도 보이지 않는다", "안녕하세요", true],
     ["다른 글의 접수 이벤트면 말풍선을 거두고 글을 되돌린다", "다른 탭에서 보낸 글", false],
   ])("실패 전에 %s(CLE-T-7ZZ7KD)", async (_, acceptedText, kept) => {
     const { server, getEs, result } = await startAt(TEXT_SURFACE);
@@ -327,13 +334,33 @@ describe("useWidget — 종료로 확정되지 않는 명령 실패는 대화를
         timestamp: new Date().toISOString(),
       }),
     );
-    for (const held of server.heldInteract.splice(0)) held.release();
-    await waitFor(() => expect(result.current.state.commandFailed).toBe(true));
+    await releaseHeldInteract(server);
 
     const s = result.current.state;
+    expect(s.commandFailed).toBe(kept ? undefined : true);
     expect(s.messages.map((m) => m.text)).toEqual(kept ? ["안녕하세요"] : []);
     expect(s.composerDraft).toEqual(kept ? undefined : { text: "안녕하세요" });
     expect(s.phase).toBe(kept ? "streaming" : "awaiting_user_message");
+  });
+
+  it("실패로 되돌린 뒤 접수 이벤트가 오면 말풍선을 다시 붙이고 안내를 지운다(CLE-T-S31RCQ)", async () => {
+    const { server, getEs, result } = await startAt(TEXT_SURFACE);
+    server.interactReply = "network";
+    act(() => result.current.actions.submitMessage("안녕하세요"));
+    await waitFor(() => expect(result.current.state.composerDraft).toEqual({ text: "안녕하세요" }));
+
+    act(() =>
+      getEs()?.emit("execution.user_message", {
+        nodeId: "n1",
+        message: "안녕하세요",
+        timestamp: new Date().toISOString(),
+      }),
+    );
+    const s = result.current.state;
+    expect(s.messages.map((m) => m.text)).toEqual(["안녕하세요"]);
+    expect(s.commandFailed).toBeUndefined();
+    expect(s.composerDraft).toEqual({ text: "", replaces: "안녕하세요" });
+    expect(s.phase).toBe("streaming");
   });
 
   it("명령이 뜬 사이 새 대화로 바뀌면 옛 실패를 새 대화에 그리지 않는다(staleness)", async () => {
