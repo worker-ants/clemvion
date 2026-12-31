@@ -2,6 +2,10 @@ import { Logger } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import type { ShutdownStateService } from '../../execution-engine/shutdown/shutdown-state.service';
 import type { SopLlmAdapterFactory } from '../llm/sop-llm.adapter.factory';
+import {
+  SOP_RUN_BEAT_INTERVAL_MS,
+  SOP_RUN_SHUTDOWN_CHECK_MS,
+} from '../run/sop-run.watch';
 import { FakeEmbedding, FakeLlm } from '../runner/__tests__/sop-fakes';
 import { runnerBook } from '../runner/__tests__/sop-runner-book';
 import type { SopQueryEmbedder } from '../tool/sop-query-embedder';
@@ -12,10 +16,6 @@ import {
 import * as playModule from './sop-scenario-play';
 import { SopScenarioRunExecutor } from './sop-scenario-run.executor';
 import * as store from './sop-scenario-run.store';
-import {
-  SOP_SCENARIO_BEAT_INTERVAL_MS,
-  SOP_SCENARIO_SHUTDOWN_CHECK_MS,
-} from './sop-scenario-run.watch';
 import type { SopScenarioTargets } from './sop-scenario-targets';
 
 jest.mock('./sop-scenario-run.store');
@@ -279,7 +279,7 @@ describe('도중에 멈추는 시나리오 실행', () => {
       const done = executor.execute('run-1');
       await started;
       db.beatScenarioRun.mockResolvedValue(beat);
-      await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS);
+      await jest.advanceTimersByTimeAsync(SOP_RUN_BEAT_INTERVAL_MS);
       await done;
 
       expect(llm.create).toHaveBeenCalledTimes(1);
@@ -304,7 +304,7 @@ describe('도중에 멈추는 시나리오 실행', () => {
     const done = executor.execute('run-1');
     await started;
     shutdown.isShuttingDown = true;
-    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_SHUTDOWN_CHECK_MS);
+    await jest.advanceTimersByTimeAsync(SOP_RUN_SHUTDOWN_CHECK_MS);
     await done;
     expect(ended()).toEqual(FAILED('interrupted'));
   });
@@ -350,7 +350,7 @@ describe('도중에 멈추는 시나리오 실행', () => {
       cancelRequested: true,
       timedOut: false,
     });
-    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS);
+    await jest.advanceTimersByTimeAsync(SOP_RUN_BEAT_INTERVAL_MS);
     await done;
     expect(ended()[0].end).toEqual({ status: 'cancelled' });
     const [[, , signal]] = targets.load.mock.calls as [
@@ -364,7 +364,7 @@ describe('도중에 멈추는 시나리오 실행', () => {
     const done = executor.execute('run-1');
     await started;
     db.beatScenarioRun.mockResolvedValue(null);
-    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS);
+    await jest.advanceTimersByTimeAsync(SOP_RUN_BEAT_INTERVAL_MS);
     await done;
     expect(db.finishScenarioRun).not.toHaveBeenCalled();
   });
@@ -375,13 +375,13 @@ describe('진행 신호', () => {
     const started = hangingLlm();
     const done = executor.execute('run-1');
     await started;
-    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS * 2);
+    await jest.advanceTimersByTimeAsync(SOP_RUN_BEAT_INTERVAL_MS * 2);
     expect(db.beatScenarioRun.mock.calls).toEqual([
       [manager, 'run-1', { input: 0, output: 0 }],
       [manager, 'run-1', { input: 0, output: 0 }],
     ]);
     db.beatScenarioRun.mockResolvedValue(null);
-    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS);
+    await jest.advanceTimersByTimeAsync(SOP_RUN_BEAT_INTERVAL_MS);
     await done;
     expect(jest.getTimerCount()).toBe(0);
   });
@@ -391,13 +391,13 @@ describe('진행 신호', () => {
     const done = executor.execute('run-1');
     await started;
     db.beatScenarioRun.mockRejectedValueOnce(new Error('db blip'));
-    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS);
+    await jest.advanceTimersByTimeAsync(SOP_RUN_BEAT_INTERVAL_MS);
     expect(db.finishScenarioRun).not.toHaveBeenCalled();
     db.beatScenarioRun.mockResolvedValue({
       cancelRequested: true,
       timedOut: false,
     });
-    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS);
+    await jest.advanceTimersByTimeAsync(SOP_RUN_BEAT_INTERVAL_MS);
     await done;
     expect(ended()[0].end).toEqual({ status: 'cancelled' });
   });
@@ -412,7 +412,7 @@ describe('진행 신호', () => {
         answer = resolve;
       }),
     );
-    await jest.advanceTimersByTimeAsync(SOP_SCENARIO_BEAT_INTERVAL_MS * 3);
+    await jest.advanceTimersByTimeAsync(SOP_RUN_BEAT_INTERVAL_MS * 3);
     expect(db.beatScenarioRun).toHaveBeenCalledTimes(1);
     answer(null);
     await done;

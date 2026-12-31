@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { errorMessage } from '../../../common/utils/error-message';
 import { ShutdownStateService } from '../../execution-engine/shutdown/shutdown-state.service';
 import { SopLlmAdapterFactory } from '../llm/sop-llm.adapter.factory';
+import { SopRunWatch, type SopRunStopReason } from '../run/sop-run.watch';
 import type { SopBookVersion } from '../runner/sop-runner.ports';
 import { sopServerLimits } from '../sop-limits.config';
 import { SopQueryEmbedder, untilAborted } from '../tool/sop-query-embedder';
@@ -24,10 +25,6 @@ import {
   type SopScenarioRunWork,
   startScenarioResult,
 } from './sop-scenario-run.store';
-import {
-  SopScenarioRunWatch,
-  type SopScenarioRunStopReason,
-} from './sop-scenario-run.watch';
 import { SopScenarioTargets } from './sop-scenario-targets';
 
 /** 결과 행이 없어져 그 시나리오를 그만 돌린다. 다음 시나리오는 이어서 돌린다. */
@@ -56,7 +53,7 @@ export class SopScenarioRunExecutor {
     const run = await claimScenarioRun(this.dataSource.manager, runId);
     if (!run) return;
     const usage: SopScenarioUsage = { input: 0, output: 0 };
-    const watch = new SopScenarioRunWatch({
+    const watch = new SopRunWatch({
       beat: () => beatScenarioRun(this.dataSource.manager, runId, usage),
       isShuttingDown: () => this.shutdown.isShuttingDown,
       onBeatError: (err) =>
@@ -94,7 +91,7 @@ export class SopScenarioRunExecutor {
 
   private async run(
     run: SopScenarioClaimedRun,
-    watch: SopScenarioRunWatch,
+    watch: SopRunWatch,
     usage: SopScenarioUsage,
   ): Promise<SopScenarioRunEnd | null> {
     const target = await untilAborted(
@@ -173,7 +170,7 @@ export class SopScenarioRunExecutor {
 }
 
 /** 멈춘 이유를 끝난 상태로 바꾼다. 이미 끝났거나 지워졌으면 null 이다. */
-function endOf(reason: SopScenarioRunStopReason): SopScenarioRunEnd | null {
+function endOf(reason: SopRunStopReason): SopScenarioRunEnd | null {
   if (reason === 'gone') return null;
   if (reason === 'cancelled') return { status: 'cancelled' };
   return { status: 'failed', reason };

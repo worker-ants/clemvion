@@ -5,10 +5,7 @@ import { ShutdownStateService } from '../../execution-engine/shutdown/shutdown-s
 import { LlmService } from '../../llm/llm.service';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
 import { ProcedureBook } from '../procedure-books/entities/procedure-book.entity';
-import {
-  SopScenarioRunWatch,
-  type SopScenarioRunStopReason,
-} from '../scenarios/sop-scenario-run.watch';
+import { SopRunWatch, type SopRunStopReason } from '../run/sop-run.watch';
 import { untilAborted } from '../tool/sop-query-embedder';
 import { proposeSopAuthoring } from './proposal/sop-authoring-proposer';
 import { authoringErrorKind } from './sop-authoring-error-kind';
@@ -54,7 +51,7 @@ export class SopAuthoringRunExecutor {
       progress: { phase: null, done: 0, total: 0 },
       usage: { input: 0, output: 0 },
     };
-    const watch = new SopScenarioRunWatch({
+    const watch = new SopRunWatch({
       beat: () =>
         beatAuthoringRun(this.dataSource.manager, runId, state, timeoutMs),
       isShuttingDown: () => this.shutdown.isShuttingDown,
@@ -173,7 +170,7 @@ function failureOf(err: unknown): SopAuthoringRunEnd {
 }
 
 /** 멈춘 이유를 끝난 상태로 바꾼다. 이미 끝났거나 지워졌으면 null 이다. */
-function endOf(reason: SopScenarioRunStopReason): SopAuthoringRunEnd | null {
+function endOf(reason: SopRunStopReason): SopAuthoringRunEnd | null {
   if (reason === 'gone') return null;
   if (reason === 'cancelled') return { status: 'cancelled' };
   return { status: 'failed', reason };

@@ -8,6 +8,7 @@
  */
 import type { DataSource, EntityManager } from 'typeorm';
 import { updateReturningRows } from '../../../common/utils/update-returning-rows';
+import type { SopRunBeat } from '../run/sop-run.watch';
 import type { SopScenarioDefinition } from './sop-scenario-definition';
 import type {
   SopScenarioStoredTurn,
@@ -135,11 +136,6 @@ export async function claimScenarioRun(
   return rows[0] ?? null;
 }
 
-export interface SopScenarioBeat {
-  cancelRequested: boolean;
-  timedOut: boolean;
-}
-
 const BEAT_SQL = `
 UPDATE sop_scenario_run
    SET heartbeat_at = now(), input_tokens = $2, output_tokens = $3
@@ -152,8 +148,8 @@ export async function beatScenarioRun(
   db: SopScenarioDb,
   runId: string,
   usage: SopScenarioUsage,
-): Promise<SopScenarioBeat | null> {
-  const rows = updateReturningRows<SopScenarioBeat>(
+): Promise<SopRunBeat | null> {
+  const rows = updateReturningRows<SopRunBeat>(
     await db.query(BEAT_SQL, [
       runId,
       usage.input,

@@ -1,35 +1,38 @@
-import type { SopScenarioBeat } from './sop-scenario-run.store';
+/** 실행을 도중에 멈춘 이유. `gone` 은 이미 끝났거나 지워져 남길 것이 없다는 뜻이다. */
+export type SopRunStopReason = 'cancelled' | 'timeout' | 'interrupted' | 'gone';
 
-/** 시나리오 실행을 도중에 멈춘 이유. `gone` 은 이미 끝났거나 지워져 남길 것이 없다는 뜻이다. */
-export type SopScenarioRunStopReason =
-  'cancelled' | 'timeout' | 'interrupted' | 'gone';
+export const SOP_RUN_BEAT_INTERVAL_MS = 5_000;
+export const SOP_RUN_SHUTDOWN_CHECK_MS = 1_000;
 
-export const SOP_SCENARIO_BEAT_INTERVAL_MS = 5_000;
-export const SOP_SCENARIO_SHUTDOWN_CHECK_MS = 1_000;
+/** 진행 신호를 남기면서 읽은 값 */
+export interface SopRunBeat {
+  cancelRequested: boolean;
+  timedOut: boolean;
+}
 
-export interface SopScenarioRunWatchHooks {
-  /** 진행 신호를 남기고 취소 요청과 시한을 읽는다. 시나리오 실행이 `running` 이 아니면 null 이다. */
-  beat(): Promise<SopScenarioBeat | null>;
+export interface SopRunWatchHooks {
+  /** 진행 신호를 남기고 취소 요청과 시한을 읽는다. 실행이 `running` 이 아니면 null 이다. */
+  beat(): Promise<SopRunBeat | null>;
   isShuttingDown(): boolean;
   /** 진행 신호를 남기지 못했을 때. 멈추지 않고 다음 신호를 기다린다. */
   onBeatError(err: unknown): void;
 }
 
 /**
- * 도는 시나리오 실행을 지켜본다. 근거: NERV `CLE-SOP-SCENARIO` 「시나리오 실행」.
+ * 큐 워커에서 도는 시나리오 실행과 작성 실행을 지켜본다. 근거: NERV `CLE-SOP-SCENARIO` 「시나리오 실행」, `CLE-SOP-AUTHOR` 「작성 실행」.
  *
  * 5초마다 진행 신호를 남기고 1초마다 서버가 종료 중인지 본다. 멈출 이유가 생기면 `signal` 을 끊는다. 처음 생긴 이유만 남긴다.
  */
-export class SopScenarioRunWatch {
+export class SopRunWatch {
   private readonly controller = new AbortController();
   private readonly timers: NodeJS.Timeout[];
   private beating = false;
-  private stopReason: SopScenarioRunStopReason | null = null;
+  private stopReason: SopRunStopReason | null = null;
 
-  constructor(private readonly hooks: SopScenarioRunWatchHooks) {
+  constructor(private readonly hooks: SopRunWatchHooks) {
     this.timers = [
-      setInterval(() => void this.beat(), SOP_SCENARIO_BEAT_INTERVAL_MS),
-      setInterval(() => this.checkShutdown(), SOP_SCENARIO_SHUTDOWN_CHECK_MS),
+      setInterval(() => void this.beat(), SOP_RUN_BEAT_INTERVAL_MS),
+      setInterval(() => this.checkShutdown(), SOP_RUN_SHUTDOWN_CHECK_MS),
     ];
     this.checkShutdown();
   }
@@ -39,7 +42,7 @@ export class SopScenarioRunWatch {
   }
 
   /** 멈춘 이유. 멈추지 않았으면 null */
-  get stopped(): SopScenarioRunStopReason | null {
+  get stopped(): SopRunStopReason | null {
     return this.stopReason;
   }
 
@@ -67,7 +70,7 @@ export class SopScenarioRunWatch {
     if (this.hooks.isShuttingDown()) this.stop('interrupted');
   }
 
-  private stop(reason: SopScenarioRunStopReason): void {
+  private stop(reason: SopRunStopReason): void {
     if (this.stopReason !== null) return;
     this.stopReason = reason;
     this.controller.abort();
