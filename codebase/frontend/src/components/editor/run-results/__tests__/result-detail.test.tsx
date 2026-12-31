@@ -1265,13 +1265,17 @@ describe("ResultDetail", () => {
     });
 
     it.each([
-      ["실패한 그 행이면 store 의 대화가", "row-2", "failed" as const, "row-2", "이번 회차 질문"],
-      ["그 행을 이어 가는 재시도면 store 의 대화가", "row-3", "running" as const, "row-2", "이번 회차 질문"],
-      ["같은 노드의 끝난 앞 행이면 저장된 대화가", "row-1", "failed" as const, "row-2", "앞 회차 질문"],
+      ["실패한 그 행이면 store 의 대화가", "row-2", "failed" as const, "row-2", "이번 회차 질문", {}],
+      ["그 행을 이어 가는 재시도면 store 의 대화가", "row-3", "running" as const, "row-2", "이번 회차 질문", {}],
+      ["같은 노드의 끝난 앞 행이면 저장된 대화가", "row-1", "failed" as const, "row-2", "앞 회차 질문", {}],
+      // 재시도한 행의 턴을 폴링으로 받으면 앞 행의 에러 줄이 표시를 달고 남는다.
+      ["대화가 다음 행으로 넘어간 뒤의 실패한 행이면 저장된 대화가", "row-2", "failed" as const, "row-2", "앞 회차 질문", { isFromOtherRow: true as const }],
+      ["대화가 넘어간 뒤 그 대화를 이어 가는 행이면 store 의 대화가", "row-3", "running" as const, "row-2", "이번 회차 질문", { isFromOtherRow: true as const }],
+      ["행 ID 를 모르는 행이면 store 의 대화가", undefined, "failed" as const, "row-2", "이번 회차 질문", {}],
       // 정보 추출기는 마지막 턴 재시도를 받지 않아 에러 줄에 재시도 키가 없다.
-      ["재시도 키가 없는 노드의 실패한 그 행이면 store 의 대화가", "row-2", "failed" as const, undefined, "이번 회차 질문"],
-      ["재시도 키가 없는 노드의 끝난 앞 행이면 저장된 대화가", "row-1", "completed" as const, undefined, "앞 회차 질문"],
-    ])("에러로 끝난 대화가 떠 있을 때 고른 행이 %s 보인다", (_label, nodeExecutionId, status, retryKey, shown) => {
+      ["재시도 키가 없는 노드의 실패한 그 행이면 store 의 대화가", "row-2", "failed" as const, undefined, "이번 회차 질문", {}],
+      ["재시도 키가 없는 노드의 끝난 앞 행이면 저장된 대화가", "row-1", "completed" as const, undefined, "앞 회차 질문", {}],
+    ])("에러로 끝난 대화가 떠 있을 때 고른 행이 %s 보인다", (_label, nodeExecutionId, status, retryKey, shown, errorLine) => {
       render(
         <ResultDetail
           result={makeResult({
@@ -1311,6 +1315,7 @@ describe("ResultDetail", () => {
                 nodeExecutionId: retryKey,
                 rowId: "row-2",
               },
+              ...errorLine,
             },
           ]}
         />,

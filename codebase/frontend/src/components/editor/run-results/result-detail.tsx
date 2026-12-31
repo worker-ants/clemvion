@@ -193,6 +193,23 @@ const AI_NODE_TYPES: ReadonlySet<string> = new Set([
   TEXT_CLASSIFIER_NODE_TYPE,
 ]);
 
+/**
+ * 에러 줄이 고른 끝난 행의 것이 아닌지. 그러면 화면에 떠 있는 대화도 그 행의 것이 아니라서 저장된 대화를 그린다.
+ *
+ * - 에러 줄의 행 ID 가 다르면 같은 노드의 다른 행(반복의 앞 회차)이다.
+ * - `isFromOtherRow` 가 달렸으면 대화가 다음 행으로 넘어갔다. 재시도한 행의 턴을 폴링으로 받으면 앞 행의 에러 줄이 남는다.
+ *
+ * 끝나지 않은 행은 앞 행의 대화를 이어 가므로 여기에 들지 않는다.
+ */
+function isErrorOfOtherRow(
+  { systemError, isFromOtherRow }: ConversationItem,
+  row: { status: string; nodeExecutionId?: string },
+): boolean {
+  if (!isFinishedResult(row) || !row.nodeExecutionId) return false;
+  if (isFromOtherRow) return true;
+  return !!systemError?.rowId && systemError.rowId !== row.nodeExecutionId;
+}
+
 function isAiNode(nodeType: string): boolean {
   return AI_NODE_TYPES.has(nodeType);
 }
@@ -1190,17 +1207,11 @@ export function ResultDetail({
   // [다시 시도] 를 활성화할 수 있다 (§1.2.1). 해당 노드의 system_error 를 store
   // 가 들고 있으면 (= live 세션) store 를 우선하고, 없으면 (새로고침·이력 화면)
   // outputData 재구성으로 폴백한다 — 그 경로는 retry 를 자동 suppress 한다.
-  // 같은 노드의 끝난 다른 행(반복의 앞 회차)이면 store 의 대화가 그 행의 것이 아니다.
   const hasLiveSystemError = conversationMessages.some(
-    ({ type, systemError }) =>
-      type === "system_error" &&
-      systemError?.nodeId === result.nodeId &&
-      !(
-        isFinishedResult(result) &&
-        result.nodeExecutionId &&
-        systemError.rowId &&
-        systemError.rowId !== result.nodeExecutionId
-      ),
+    (item) =>
+      item.type === "system_error" &&
+      item.systemError?.nodeId === result.nodeId &&
+      !isErrorOfOtherRow(item, result),
   );
   const historyMessages = isConversationHistory
     ? parseHistoryMessages(result.outputData)

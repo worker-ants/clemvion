@@ -1717,6 +1717,36 @@ describe("selectShouldPoll", () => {
   });
 });
 
+describe("같은 노드의 끝난 앞 행이 있을 때의 대기", () => {
+  it("대기가 시작되면 새 행을 고르고 그 행을 대기하는 행으로 본다", () => {
+    const store = useExecutionStore.getState();
+    store.reset();
+    store.addNodeResult(
+      makeResult({
+        nodeId: "n1",
+        nodeExecutionId: "row-1",
+        status: "completed",
+        startedAt: "2026-12-31T00:00:00.000Z",
+      }),
+    );
+    store.addNodeResult(
+      makeResult({
+        nodeId: "n1",
+        nodeExecutionId: "row-2",
+        status: "running",
+        startedAt: "2026-12-31T00:00:05.000Z",
+      }),
+    );
+    store.pauseForConversation("n1", {});
+
+    const { selectedResultNodeId, nodeResults, waitingNodeId } =
+      useExecutionStore.getState();
+    expect(selectedResultNodeId).toBe("row-2");
+    const selected = nodeResults.find((r) => r.nodeExecutionId === "row-2")!;
+    expect(isWaitingRowSelected(selectedResultNodeId, selected, waitingNodeId)).toBe(true);
+  });
+});
+
 describe("isWaitingRowSelected", () => {
   const row = (status: string, nodeId = "n1") => ({ nodeId, status });
 

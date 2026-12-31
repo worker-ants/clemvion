@@ -66,6 +66,7 @@ import { ResultDetail } from "@/components/editor/run-results/result-detail";
 import { useResultDetailWaiting } from "@/components/editor/run-results/use-result-detail-waiting";
 import type { NodeResult } from "@/lib/stores/execution-store";
 import {
+  isFinishedResult,
   isWaitingRowSelected,
   selectAwaitingLastTurnRetry,
   useExecutionStore,
@@ -595,16 +596,16 @@ function NodeResultsTab({
   // Derived-state pattern (not an effect): when a newly-surfaced waiting row
   // differs from the one we previously auto-selected, move the selection once.
   // The user can still click away freely afterwards.
-  const waitingRowId = waitingNodeId
-    ? nodeExecutions.findLast((ne) => ne.nodeId === waitingNodeId)?.id
-    : undefined;
+  const lastRow = nodeExecutions.findLast((ne) => ne.nodeId === waitingNodeId);
+  // 끝난 행은 대기하는 행이 아니다. 대기 이벤트가 행보다 먼저 오면 같은 노드의 앞 행만 있을 수 있다.
+  const waitingRowId = isFinishedResult(lastRow) ? undefined : lastRow?.id;
   if (
     waitingNodeId &&
     (lastAutoSelected?.nodeId !== waitingNodeId ||
-      lastAutoSelected.rowId !== waitingRowId)
+      (waitingRowId && lastAutoSelected.rowId !== waitingRowId))
   ) {
     setLastAutoSelected({ nodeId: waitingNodeId, rowId: waitingRowId });
-    // 대기 이벤트가 행보다 먼저 오면 뒤늦게 온 행은 이미 고른 그 행이다. 그사이 사용자가 고른 것을 바꾸지 않는다.
+    // 뒤늦게 온 행은 이미 고른 그 행이다. 그사이 사용자가 고른 것을 바꾸지 않는다.
     const isLateRow =
       lastAutoSelected?.nodeId === waitingNodeId && !lastAutoSelected.rowId;
     if (!isLateRow) {

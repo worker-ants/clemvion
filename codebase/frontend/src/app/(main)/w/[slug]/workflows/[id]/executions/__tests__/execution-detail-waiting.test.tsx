@@ -423,15 +423,18 @@ describe("ExecutionDetailPage - waiting interaction", () => {
         },
       };
     };
-    const open = async (...rows: ReturnType<typeof row>[]) => {
+    const openAs = async (status: string, ...rows: ReturnType<typeof row>[]) => {
       mockGetById.mockResolvedValue({
         ...makeWaitingExecution("ai_conversation"),
+        status,
         nodeExecutions: rows,
       });
       const page = await renderPage();
       const buttons = await screen.findAllByRole("button", { name: /Assistant/ });
       return { buttons, refetch: page.refetch };
     };
+    const open = (...rows: ReturnType<typeof row>[]) =>
+      openAs("waiting_for_input", ...rows);
     const pause = () =>
       act(() => {
         useExecutionStore.getState().pauseForConversation("n1", {
@@ -484,8 +487,76 @@ describe("ExecutionDetailPage - waiting interaction", () => {
       expect(screen.getByText("다른 노드 답")).toBeInTheDocument();
     });
 
+    it("대기 이벤트보다 늦게 온 행은 고른 것이 없으면 그 행의 입력창을 띄운다", async () => {
+      const { refetch } = await open(row("ne-1", "completed", "앞 회차"));
+      pause();
+      mockGetById.mockResolvedValue({
+        ...makeWaitingExecution("ai_conversation"),
+        nodeExecutions: [
+          row("ne-1", "completed", "앞 회차"),
+          row("ne-2", "waiting_for_input", null),
+        ],
+      });
+      await refetch();
+      await waitFor(() =>
+        expect(
+          screen
+            .getAllByRole("button", { name: /Assistant/ })
+            .map((b) => b.classList.contains("bg-[hsl(var(--accent))]")),
+        ).toEqual([false, true]),
+      );
+      expect(screen.getByRole("textbox")).toBeInTheDocument();
+    });
+
+    it("끝난 앞 행만 있을 때 고른 것도 늦게 온 행이 바꾸지 않는다", async () => {
+      const { buttons, refetch } = await open(
+        row("ne-1", "completed", "앞 회차"),
+      );
+      pause();
+      fireEvent.click(buttons[0]);
+      mockGetById.mockResolvedValue({
+        ...makeWaitingExecution("ai_conversation"),
+        nodeExecutions: [
+          row("ne-1", "completed", "앞 회차"),
+          row("ne-2", "waiting_for_input", null),
+        ],
+      });
+      await refetch();
+      await waitFor(() =>
+        expect(
+          screen
+            .getAllByRole("button", { name: /Assistant/ })
+            .map((b) => b.classList.contains("bg-[hsl(var(--accent))]")),
+        ).toEqual([true, false]),
+      );
+      expect(screen.getByText("앞 회차 답")).toBeInTheDocument();
+    });
+
+    it("대기하던 행이 끝나도 그사이 고른 것을 바꾸지 않는다", async () => {
+      const other = { ...row("ne-0", "completed", "다른 노드"), nodeId: "n0" };
+      const { buttons, refetch } = await open(
+        other,
+        row("ne-1", "waiting_for_input", null),
+      );
+      pause();
+      fireEvent.click(buttons[0]);
+
+      const ended = row("ne-1", "completed", "이번 회차");
+      mockGetById.mockResolvedValue({
+        ...makeWaitingExecution("ai_conversation"),
+        nodeExecutions: [
+          other,
+          { ...ended, node: { ...ended.node, label: "Assistant 끝남" } },
+        ],
+      });
+      await refetch();
+      await screen.findByRole("button", { name: /Assistant 끝남/ });
+      expect(screen.getByText("다른 노드 답")).toBeInTheDocument();
+    });
+
     it("끝난 실행에서도 고른 행의 결과를 보여 준다", async () => {
-      const { buttons } = await open(
+      const { buttons } = await openAs(
+        "completed",
         row("ne-1", "completed", "1회"),
         row("ne-2", "completed", "2회"),
       );
