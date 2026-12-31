@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-TURNFAIL"
 title: "실행 상태 머신과 대기·재개 — 재개 턴 에러 마감"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "c2e74bd1648b71a84aa3d62ccd40129579fe9b46d03c34dc41aab4164cefdf85"
+content_hash: "5226132933cd3cc1bdf0460b9f05f8c2c343289f0b51b16034bcb1e05a6a24b5"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-8MR72P"
 source_paths: []
-mirror_sha256: "c76894fabff4ce7e88c93479cbe49053387247e599186b0bfde2ebe88c06ae4f"
-etag: "sha256-79cdd75ab34449a84083c392d1d820ac7a811644df51533f140e09faddf77130"
+mirror_sha256: "46be2fa137f1dee853a5f0198471555bbbdd9ff0a29e317a480d35627ccf8a39"
+etag: "sha256-8df4ae24546e65545b91226efd61684fe0e0febe10efdf23d761060d06df1b51"
 ---
 ## 개요
 
@@ -60,7 +60,7 @@ sequenceDiagram
 ```
 
 1. 핸들러가 넘긴 턴 에러로 노드 실행의 출력을 만든다. `_resumeState` 는 지우고 `_retryState` 는 남긴다([마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md)).
-2. 실패 마감 트랜잭션을 연다. 실행 행을 `SELECT … FOR UPDATE` 로 잠그고 비종결인지 확인한 뒤 노드 실행을 `failed` 로 저장한다. 저장에는 에러 출력, 에러 메시지, 끝난 시각이 들어간다. 그 턴의 LLM 호출 기록(`meta.turnDebug`)은 에러 출력 안에 있어 함께 저장된다.
+2. 실패 마감 트랜잭션을 연다. 실행 행을 `SELECT … FOR UPDATE` 로 잠그고 비종결인지 확인한 뒤 노드 실행을 `failed` 로 저장한다. 저장에는 에러 출력, 에러 메시지, 끝난 시각이 들어간다. LLM 호출 기록(`meta.turnDebug`)도 에러 출력 안에 있어 함께 저장된다. SOP 에이전트는 실패한 턴의 기록까지 싣고 AI 에이전트와 정보 추출기는 앞 턴까지의 기록을 싣는다.
 3. 핸들러가 턴 에러에 턴 끝 기록을 실었으면 같은 트랜잭션에서 저장한다. 지금 턴 끝 기록을 싣는 노드는 SOP 에이전트 노드뿐이고 그 기록은 추적 이벤트(`sop_trace_event` 행)다. 그 턴의 `error` 이벤트와 `node_end` 가 여기에 들어간다. 이벤트 필드와 저장 테이블은 [SOP 추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-시점)가 정한다.
 4. 커밋한 뒤 이벤트를 보낸다. 무엇을 어떤 순서로 보내는지는 아래 「보내는 이벤트」에 있다.
 5. 노드가 맨 바깥 그래프에 있거나 호출 노드까지 `error` 연결선이 하나도 없으면 실행을 `failed` 로 마감한다. 동기로 부른 서브 워크플로우 안의 노드이고 어느 호출 노드에 `error` 연결선이 있으면 실행을 마감하지 않고 그 연결선으로 이어 간다. 종결 마감 경로의 조건부 UPDATE(`status IN (비종결)`)를 거치고 `execution.failed` 를 보낸다([원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 7). 그 사이 다른 종결이 먼저 커밋돼 0행이면 덮어쓰지 않고 건너뛴다([DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 13 · 15).

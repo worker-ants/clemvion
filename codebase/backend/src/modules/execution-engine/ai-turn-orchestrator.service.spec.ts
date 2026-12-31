@@ -3863,6 +3863,11 @@ describe('AiTurnOrchestrator', () => {
         {
           outputData: {
             ...expectedPersisted,
+            // 대화의 누적치를 더한다. 직전 대기 출력의 값이 있으면 그 값을 둔다.
+            meta: {
+              ...buildConversationMetaFromResumeState(turnResumeState),
+              ...(expectedPersisted.meta as Record<string, unknown>),
+            },
             _resumeCheckpoint: { schemaVersion: 1, turnCount: 1 },
           },
         },
@@ -3980,6 +3985,7 @@ describe('AiTurnOrchestrator', () => {
       expect(persisted).not.toHaveProperty('_resumeState');
       expect(persisted).not.toHaveProperty('_resumeCheckpoint');
       expect(persisted.meta).toEqual({
+        ...buildConversationMetaFromResumeState(turnResumeState),
         interactionType: 'ai_conversation',
         durationMs: 0,
       });

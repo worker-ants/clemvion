@@ -292,6 +292,7 @@ import {
   isAiResumedWaitingEnvelope,
   readCrashedAiTurn,
   RehydrationError,
+  withStoredTurnDebug,
 } from './ai-conversation-helpers';
 import { findBrokenCallStackFrame } from './call-stack-frame';
 import { ParkReleaseSignal } from '../../shared/execution-resume/park-release-signal';
@@ -645,6 +646,10 @@ function readValidCheckpoint(
 /**
  * `_resumeCheckpoint` 저장·재개 허용 노드 타입 allow-list (spec §1.3 합집합).
  * 새 멀티턴 타입 추가 시 이 한 곳만 갱신하면 3개 가드 모두 반영된다.
+ *
+ * 대화의 누적치와 턴별 기록을 엔진이 저장하는 타입이면 `ai-conversation-helpers.ts` 의
+ * `CONVERSATION_META_NODE_TYPES` 에도 더한다. 두 목록이 어긋나면
+ * `node-capability-frontend-copy.spec.ts` 가 실패한다.
  */
 const CHECKPOINT_ELIGIBLE_NODE_TYPES = new Set([
   'ai_agent',
@@ -2439,8 +2444,10 @@ export class ExecutionEngineService
     const isAiConversation = isAiConversationInteraction(
       persistedInteractionType,
     );
-    const resumeCheckpoint = cachedOutput?._resumeCheckpoint as
+    const storedCheckpoint = cachedOutput?._resumeCheckpoint as
       ResumeCheckpoint | undefined;
+    const resumeCheckpoint =
+      storedCheckpoint && withStoredTurnDebug(storedCheckpoint, cachedOutput);
     if (isAiConversation && !resumeCheckpoint) {
       throw new RehydrationError(
         'RESUME_INCOMPATIBLE_STATE',
@@ -6695,6 +6702,10 @@ export class ExecutionEngineService
       // 으로 inert. allow-list 합집합 정책 (spec §1.3).
       partialResult: s.partialResult ?? {},
       collectionRetryCount: s.collectionRetryCount ?? 0,
+      // AI 에이전트가 앞 턴까지 모은 표시물. 다른 노드의 상태에는 없다.
+      ...(Array.isArray(s.allPresentations)
+        ? { allPresentations: s.allPresentations }
+        : {}),
       ...(pendingFormToolCall ? { pendingFormToolCall } : {}),
       // SOP 에이전트 노드 고유 필드(체크포인트 형식은 `sopCheckpointFieldsOf`).
       ...sopCheckpointFieldsOf(s),

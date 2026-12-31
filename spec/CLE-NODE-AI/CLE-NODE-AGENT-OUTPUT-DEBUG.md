@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-DEBUG"
 title: "AI 에이전트 노드 출력 — 표시물과 LLM 호출 기록"
 type: "design"
-version: 2
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "8d2305271c93ed18b47952d334d805ce0600d7fbe1972cadcf53181830ab7e62"
+content_hash: "fe07df28ee1799de4d627eea6671badb6c7cbaf2d1fb7d5d6d5be2803d79027a"
 read_as: "approved_fallback"
-task: "CLE-T-KD2AZ2"
+task: "CLE-T-8MR72P"
 source_paths: []
-mirror_sha256: "006b5a3a5a1afe882f1e6d4036684a747522a1c01725e0b01deabdcb318ba013"
-etag: "sha256-73944d63e337a64d2f8972157327cb4ba5282e6f9197604a5a16bed27c292ade"
+mirror_sha256: "b4311848956775c282025602725ee542c44e12cb860e8ef6a1404a5922a10141"
+etag: "sha256-768de2aa460b6c1781516fb1ad9f22d434a253e54a323dad73248c95c4c8b5b3"
 ---
 ## 개요
 
@@ -72,12 +72,12 @@ type PresentationPayload = {
 | 필드 | 타입 | 위치 | 설명 |
 |---|---|---|---|
 | `output.result.response` | string | 핸들러 반환 | LLM 텍스트 응답. 표시 도구 호출이 있어도 비어 있을 수 있다(예: 차트만 냄). 비면 `response: ""` |
-| `output.result.presentations[]` | `PresentationPayload[]?` | 핸들러 반환 | 실행 내역 화면 복원용 에코. 종결 출력에 `metadata.allPresentations` 가 있을 때만 싣고, 없으면 키 자체를 뺀다. 단일 턴 정상 완료(위 예시), 멀티턴 종결(`buildMultiTurnFinalOutput`), 조건 출력(`buildConditionOutput`)이 모두 싣는다. |
+| `output.result.presentations[]` | `PresentationPayload[]?` | 핸들러 반환 | 실행 내역 화면 복원용 에코. 종결 출력에 표시물이 있을 때만 싣고, 없으면 키 자체를 뺀다. 멀티턴은 대화 전체의 표시물을 만든 순서대로 싣는다([멀티턴 표시물 모으기](#멀티턴-표시물-모으기)). 단일 턴 정상 완료(위 예시), 멀티턴 종결(`buildMultiTurnFinalOutput`), 조건 출력(`buildConditionOutput`)이 모두 싣는다. |
 | `meta.presentationCalls[]` | Array | 핸들러 누적 | 표시 도구 호출 기록. `[{ toolName, toolCallId, status: 'rendered' \| 'schema_violation' \| 'dropped' \| 'form_pending' \| 'form_submitted', bytes? }]` (Principle 2 메트릭) |
 | `meta.presentationSchemaViolations[]` | Array? | 핸들러 누적 | 스키마 위반으로 조용히 버린 경우만 싣는다. `[{ toolName, toolCallId, issues, attempts }]` |
 | 대화 기록 항목 `presentations[]` | `PresentationPayload[]` | 스레드 누적(1차 단일 기준) | 최상위 독립 필드이며 `data?` 가 아니다. 실제 페이로드 |
 
-**복원용 에코**: 페이로드 본문의 1차 단일 기준은 대화 기록 항목의 최상위 `presentations[]` 다. 그래도 `output.result.presentations[]` 에 같은 데이터를 에코한다. 라이브 스레드 스냅샷을 싣지 않는 REST 경로(`/executions/:id` → NodeExecution.outputData)에서 실행 내역 화면이 페이로드를 복원하려면 NodeExecution 행 안에 데이터가 있어야 하기 때문이다. 스레드는 영속 때 NodeExecution 에 나눠 저장돼 복원할 수는 있지만 노드 간 조회가 N+1 이라 비용이 크다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). 두 위치는 의도한 에코이며 Principle 1.1 직교성의 예외다. 백엔드는 한 누적기(`metadata.allPresentations`)에서 두 표면으로 함께 넣어 어긋남을 막는다. `meta.presentationCalls[]` 는 기록·메트릭만이며 이 에코와 무관하다.
+**복원용 에코**: 페이로드 본문의 1차 단일 기준은 대화 기록 항목의 최상위 `presentations[]` 다. 그래도 `output.result.presentations[]` 에 같은 데이터를 에코한다. 라이브 스레드 스냅샷을 싣지 않는 REST 경로(`/executions/:id` → NodeExecution.outputData)에서 실행 내역 화면이 페이로드를 복원하려면 NodeExecution 행 안에 데이터가 있어야 하기 때문이다. 스레드는 영속 때 NodeExecution 에 나눠 저장돼 복원할 수는 있지만 노드 간 조회가 N+1 이라 비용이 크다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). 두 위치는 의도한 에코이며 Principle 1.1 직교성의 예외다. 백엔드는 도구 결과 하나를 그 턴의 대화 기록 항목과 이 에코에 함께 넣어 어긋남을 막는다. [대화 기록에서 제외한 노드](../CLE-IX/CLE-IX-THREAD-STORE.md#제외-설정)의 표시물은 이 에코에만 남는다. `meta.presentationCalls[]` 는 기록·메트릭만이며 이 에코와 무관하다.
 
 **다운스트림 접근**
 
@@ -135,8 +135,71 @@ type PresentationPayload = {
 - 프런트엔드는 각 assistant 메시지를 그 턴의 N번째 LLM 호출과 짝지어 디버그 정보를 보여 준다.
 - 실행 결과에 늘 들어간다. 실행 상세는 같은 워크스페이스 멤버면 Viewer 도 조회할 수 있고 이 값에 따로 접근 제어를 두지 않는다.
 - `requestPayload` 에 시스템 프롬프트와 전체 대화 이력이 들어갈 수 있다. 자격 증명은 나가는 응답(REST·WS)에서 자동으로 마스킹한다([응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)). DB 와 표현식에는 원문이 남는다.
-- 각 턴 항목의 `ragSources` 는 그 턴에 부른 지식 저장소 도구의 청크 delta, `ragDiagnostics` 는 그 턴 한정 진단이다. 노드 전체 누적은 `meta.ragSources`·`meta.ragDiagnostics` 이며 턴 delta 의 합이 전체 누적과 같다.
+- 각 턴 항목의 `ragSources` 는 그 턴에 부른 지식 저장소 도구의 청크 delta, `ragDiagnostics` 는 그 턴 한정 진단이다. 노드 전체 누적은 `meta.ragSources`·`meta.ragDiagnostics` 이다. [보관 범위](#멀티턴-기록의-보관-범위) 를 넘어 지운 턴이 없으면 턴 delta 의 합이 전체 누적과 같다.
 - MCP 도구를 부른 턴에는 같은 delta·누적 관계로 `mcpDiagnostics` 도 턴 단위로 싣는다. 노드 전체 누적은 `meta.mcpDiagnostics` 다.
 - `toolCalls`(선택)는 그 턴에 실행한 provider 도구(지식 저장소·MCP)별 기록 `{ toolCallId, name, providerKey, status: 'success' | 'error', durationMs, startedAt?, finishedAt?, error? }` 다. `startedAt?`·`finishedAt?` 는 도구 실행 시작·종료 절대 시각(ISO8601, 둘 다 선택)이다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 과 맞춤). 타입 단일 기준은 `ai-agent/ai-turn-executor.ts` 의 `interface ToolCallTrace` 다. 조건 도구와 일반 도구 stub 은 바로 결과를 만들어 넣지 않는다. provider 가 예외를 던져도 핸들러가 받아 `'error'` 로 표시하고, LLM 에는 정리한 에러 내용을 그대로 넘기며 턴은 계속한다. 대화 인스펙터 도구 항목의 성공·에러 배지의 권위 출처이며, WS `execution.tool_call_started`·`execution.tool_call_completed` 가 유실돼도 클라이언트는 이 데이터로 복구한다.
-- 멀티턴의 `turnDebugHistory` 는 최근 `MAX_TURN_DEBUG_HISTORY = 50` 턴만 둔다(DB JSONB 비대화 방지).
+- 멀티턴의 기록은 턴이 바뀌어도 이어진다. 보관 범위는 [멀티턴 기록의 보관 범위](#멀티턴-기록의-보관-범위) 가 정한다.
 - 공통 타입: 각 `llmCalls[]` 항목은 공통 `LlmCallRecord`(`codebase/backend/src/shared/llm-tracing/llm-call-record.ts`, AI 에이전트와 정보 추출기 공유)다. `requestPayload`·`responsePayload`·`durationMs` 외에 `startedAt?`·`finishedAt?`(ISO 8601 wall-clock)도 가질 수 있고 모든 필드가 선택이다. 턴 항목은 기본 `TurnDebugEntry`(`{ turnIndex, llmCalls?, totalDurationMs? }`)에 진단 delta(`toolCalls?`·`ragSources?`·`ragDiagnostics?`·`mcpDiagnostics?`)를 더한 상위 집합이다([AI 노드 공통](CLE-NODE-AI-COMMON.md)).
+
+### 멀티턴 기록의 보관 범위
+
+입력 대기 출력의 `meta.turnDebug` 에 지금까지의 기록을 저장하고 다음 턴이 그 배열을 읽어 잇는다. 서버가 다시 시작한 뒤의 재개와 마지막 턴 재시도에서도 같다. 읽어 오는 위치는 [입력 대기와 재개 상태](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md#보존-예외-_resumecheckpoint) 가 정한다. AI 에이전트와 정보 추출기에 같은 규칙을 쓴다.
+
+1. 최근 50턴만 남긴다.
+2. 방금 끝난 턴을 뺀 나머지 기록을 JSON 으로 바꾼 길이가 256,000자를 넘으면 오래된 호출부터 `requestPayload` 를 뺀다. 응답 · 토큰 · 소요 시간 · 도구 · 참조 기록은 남는다. 화면의 Request 탭에는 「요청 페이로드 없음」이 표시된다.
+3. 요청을 모두 빼도 넘으면 오래된 턴부터 지운다.
+4. 방금 끝난 턴은 크기와 상관없이 그대로 둔다. `execution.ai_message` 이벤트가 이 턴의 기록을 쓴다.
+
+노드 전체의 토큰 합계와 참조 누적은 따로 저장하므로 턴을 지워도 줄지 않는다. SOP 에이전트는 이 규칙을 쓰지 않는다. 보관 턴 수는 [출력과 절차 추적 — LLM 호출 기록](CLE-NODE-SOP-OUTPUT.md#llm-호출-기록) 이 정한다.
+
+AI 에이전트와 정보 추출기에서 LLM 호출 실패 같은 턴 에러로 끝난 턴의 호출은 턴별 기록과 토큰 합계에 넣지 않는다.
+
+### 멀티턴 표시물 모으기
+
+재개 상태의 `allPresentations` 에 앞 턴까지의 표시물을 본문째 싣는다. 입력 대기의 `_resumeCheckpoint` 와 마지막 턴 재시도의 `_retryState` 에도 같은 배열을 저장한다. 대화가 끝나면 여기에 마지막 턴의 표시물을 더해 `output.result.presentations[]` 를 만든다.
+
+- 앞 턴의 표시물을 JSON 으로 바꾼 길이의 합이 1,000,000자를 넘으면 오래된 것부터 뺀다. 방금 끝난 턴의 표시물은 크기와 상관없이 남긴다.
+- 입력 대기 출력의 `output.result.presentations[]` 에는 그 턴의 표시물만 싣는다.
+- 실행 내역 화면은 표시물마다 `toolCallId` 로 턴을 찾아 그 턴의 AI 메시지에 붙인다([표시물과 턴 기록을 붙일 메시지](../CLE-EXEC/CLE-EXEC-HYDRATION.md#표시물과-턴-기록을-붙일-메시지)).
+
+## Rationale
+
+### LLM 호출 기록은 저장 출력의 `meta.turnDebug` 한 곳에만 둔다
+
+결정일: 2026-12-31
+
+멀티턴 노드는 턴마다 상태를 저장하고 메모리를 비운다. 다음 턴은 `_resumeCheckpoint` 로 상태를 다시 만드는데 여기에 턴별 기록과 표시물이 없었다. 그래서 대화가 끝나면 마지막 턴의 LLM 호출 기록과 표시물만 남았다.
+
+- 기록은 입력 대기 출력의 `meta.turnDebug` 에 이미 싣기로 한 값이다. 체크포인트에도 실으면 같은 행에 같은 배열이 두 번 저장된다. 그래서 다음 턴이 출력의 배열을 읽는다.
+- SOP 에이전트는 체크포인트에 기록을 싣는다. 이 노드의 체크포인트는 따로 정한 형식이고 저장 방식을 바꿀 이유가 없어 그대로 둔다.
+
+### 실패한 턴의 호출은 기록과 합계에서 뺀다
+
+결정일: 2026-12-31
+
+멀티턴에서 턴이 실패하면 에러 출력을 그 턴이 시작되기 전의 상태로 만든다. 그 턴에서 먼저 성공한 호출의 기록과 토큰은 이 상태에 없다.
+
+- 턴별 기록과 토큰 합계 가운데 한쪽에만 실패한 턴을 넣으면 두 값이 어긋난다. 그래서 둘 다 넣지 않는다.
+- 호출마다의 토큰은 [LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md)에 남는다. 사용량 통계는 그 기록을 쓰므로 빠지지 않는다. 요청과 응답 원문은 노드 출력에 남지 않는다.
+- 단일 턴은 실패 전에 성공한 호출의 토큰과 기록을 버리지 않기로 했다([AI 에이전트 노드 — 에러와 타임아웃](CLE-NODE-AGENT-ERROR.md#단일-턴-llm-호출-실패를-error-포트로-보낸-이유)). SOP 에이전트도 실패한 턴의 기록을 싣는다. 멀티턴도 이 원칙을 따르려면 턴 에러에 호출 기록을 실어 엔진까지 넘겨야 한다. 지금 구현에는 그 길이 없다. NERV Task `CLE-T-A4AF6S` 에서 다룬다.
+
+### 표시물은 본문째 재개 상태에 싣는다
+
+결정일: 2026-12-31
+
+- 입력 대기 출력에는 그 턴의 표시물만 싣는다. 그래서 다음 턴이 출력에서 앞 턴의 표시물을 읽을 수 없다.
+- 같은 표시물을 두 번 저장하는 행이 있다. 입력 대기 행에는 방금 끝난 턴의 표시물이, 재시도할 수 있는 에러로 끝난 행에는 대화 전체의 표시물이 출력과 재개 상태에 함께 들어간다. 표시물 하나는 1MB 까지 커질 수 있고 턴마다 행을 다시 쓰므로 앞 턴의 합계를 1,000,000자로 제한했다.
+- 재개 상태에 대화 기록의 순번만 싣고 끝날 때 대화 기록에서 본문을 모으는 방법은 쓰지 않았다. 대화 기록에서 제외한 노드는 항목을 쌓지 않아 표시물을 찾을 곳이 없다.
+- 노드 ID 로 대화 기록을 걸러 모으는 방법도 쓰지 않았다. 반복 안에서 같은 노드가 여러 번 돌면 앞 실행의 표시물이 섞인다.
+
+### 오래된 요청부터 빼서 크기를 제한한다
+
+결정일: 2026-12-31
+
+요청에는 그때까지의 대화 전체와 도구 정의가 들어간다. 턴이 늘수록 앞 대화를 되풀이해 담으므로 50턴 제한만으로는 행 하나가 수백만 자까지 커진다. 시스템 프롬프트 2,000자, 도구 다섯, 턴마다 호출 두 번인 대화를 흉내 내 재면 50턴에 약 520만 자였다. 위 규칙을 적용하면 50턴을 모두 남기면서 약 44만 자가 된다.
+
+- 턴을 통째로 지우는 대신 요청부터 뺀다. 오래된 요청의 내용은 최근 턴의 요청에 대부분 다시 들어 있고 응답 · 토큰 · 참조 기록은 다른 곳에 없다.
+- 턴을 통째로 지운 대화에서는 남은 턴의 합이 노드 전체의 누적값보다 작다. 합계는 `meta` 의 누적값으로 본다.
+- 요청을 아예 저장하지 않는 방법은 쓰지 않았다. Request 탭은 최근 턴의 문제를 볼 때 필요하다.
+- 한도를 128,000자로 두면 검색 결과가 많은 대화에서 50턴 가운데 23턴만 남아 두 배로 정했다.
+

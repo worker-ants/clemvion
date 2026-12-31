@@ -44,6 +44,10 @@ import { BackgroundRunSection } from "./background-run-section";
 import { SopTraceTab } from "./sop-trace/sop-trace-tab";
 import { parseHistoryMessages } from "./conversation-utils";
 import { mergeRagRetrievalItems } from "@/lib/conversation/conversation-utils";
+import {
+  isLastTurnOpen,
+  ragDeltasByShownTurn,
+} from "@/lib/conversation/node-turns";
 import { formatDate } from "@/lib/utils/date";
 import { formatDuration } from "./utils";
 import { parseButtonConfig, openExternalLink } from "./button-config";
@@ -1140,18 +1144,9 @@ export function ResultDetail({
     setScrollKey((k) => k + 1);
   }, []);
 
-  const aiMetadata = useMemo(
+  const storedAiMetadata = useMemo(
     () => (result ? extractAiMetadata(result.outputData) : null),
     [result],
-  );
-  // turnIndex → 그 턴에서 사용된 KB 청크. ConversationInspector 의 chip 이
-  // assistant 메시지마다 자기 turnIndex 로 lookup 한다.
-  const turnRefIndex = useMemo<Map<number, RagSource[]>>(
-    () =>
-      new Map(
-        aiMetadata?.turnDebug.map((t) => [t.turnIndex, t.ragSources]) ?? [],
-      ),
-    [aiMetadata],
   );
 
   if (!result) {
@@ -1202,17 +1197,29 @@ export function ResultDetail({
     isWaitingConversation || hasLiveSystemError
       ? conversationMessages
       : historyMessages;
-  // spec/conventions/conversation-thread.md §9.3 보조 관찰성 레인 + Inv-9 —
-  // 🔎 `rag` 행은 `turnRefIndex` 와 **동일 소스**(`aiMetadata.turnDebug`)에서
-  // 만들어야 References 탭·📚 chip 과 같은 sources[] 를 보인다. 별도 매칭
-  // 로직을 만들지 않는 이유가 그것이다.
+  // CLE-IX-THREAD 의 Inv-9 — 🔎 `rag` 행 · 📚 chip(`turnRefIndex`) · References 탭은
+  // **동일 소스**(`aiMetadata.turnDebug`)에서 만들어야 같은 sources[] 를 보인다. 저장된
+  // 턴 번호는 노드가 센 것이라 셋에 나눠 주기 전에 화면의 턴 번호로 바꾼다.
   // useMemo 를 쓰지 않는다 — 이 계산부는 `if (!result) return` **이후**라 훅을
   // 호출하면 조건부 훅이 되어 "Rendered more hooks than during the previous
   // render" 로 깨진다. 기존 `effectiveConversationMessages` 도 같은 이유로 순수
   // 계산이었다.
+  const aiMetadata = storedAiMetadata && {
+    ...storedAiMetadata,
+    turnDebug: ragDeltasByShownTurn(
+      baseConversationMessages,
+      storedAiMetadata.turnDebug,
+      isLastTurnOpen(result.outputData),
+    ),
+  };
   const effectiveConversationMessages = mergeRagRetrievalItems(
     baseConversationMessages,
     aiMetadata?.turnDebug ?? [],
+  );
+  // turnIndex → 그 턴에서 사용된 KB 청크. ConversationInspector 의 chip 이
+  // assistant 메시지마다 자기 turnIndex 로 lookup 한다.
+  const turnRefIndex = new Map<number, RagSource[]>(
+    aiMetadata?.turnDebug.map((t) => [t.turnIndex, t.ragSources]),
   );
 
   const conversationPreview = isWaitingConversation ? (

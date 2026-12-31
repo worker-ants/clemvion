@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON-OUTPUT"
 title: "AI 노드 공통 — 출력 · 에러 · 토큰 회계"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AI-COMMON"]
 area: "CLE-NODE-AI"
-content_hash: "6776a4b85bc75161e296da1fdcc0aa497743a8debafab1c699d5244256a7a91d"
+content_hash: "f6c92cc13a69e873e8b73cf5d23a9cee4332a81e4d40356b4c28416265eae490"
 read_as: "approved_fallback"
-task: "CLE-T-HBTKJ5"
+task: "CLE-T-8MR72P"
 source_paths: []
-mirror_sha256: "06df0101f59cb63b792c1e0770bbe1b8d126ddc4c1c09931bee5e6c76a88504b"
-etag: "sha256-3d411b45731f6ead7bf73a5c097b1c29bfbc5cbacbd58a3123999caaa97cd9f4"
+mirror_sha256: "d74d97c089b06fde4d675a3b57a2f1a4b65b8c54cc1c520138b1c6c9b8fdce27"
+etag: "sha256-53037072c0d042dc7ce66430e663b8a81ab5f33f2e31f6c456c9973e47724ab1"
 ---
 ## 개요
 
@@ -79,7 +79,7 @@ AI 에이전트 단일 턴이 LLM 호출 단계까지 간 출력(정상 완료 `
 
 ## 진단 누적
 
-지식 저장소·MCP·일반 provider 도구 호출이 일어난 노드는 `meta.ragSources`·`meta.ragDiagnostics`·`meta.mcpDiagnostics` 누적치를 싣는다. 멀티턴에서는 턴 단위 delta 도 `meta.turnDebug[i].{ragSources, ragDiagnostics, mcpDiagnostics}` 에 따로 싣고, delta 의 합은 전체 누적과 같다. `mcpDiagnostics.serverSummaries[]` 는 도구 목록을 만든 결과의 정적 스냅샷이다. 노드 실행마다 한 번 정해지고 턴 delta 와 무관하다.
+지식 저장소·MCP·일반 provider 도구 호출이 일어난 노드는 `meta.ragSources`·`meta.ragDiagnostics`·`meta.mcpDiagnostics` 누적치를 싣는다. 멀티턴에서는 턴 단위 delta 도 `meta.turnDebug[i].{ragSources, ragDiagnostics, mcpDiagnostics}` 에 따로 싣는다. 오래된 턴은 [보관 범위](CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-기록의-보관-범위)를 넘으면 지우고 지운 턴이 없으면 delta 의 합은 전체 누적과 같다. `mcpDiagnostics.serverSummaries[]` 는 도구 목록을 만든 결과의 정적 스냅샷이다. 노드 실행마다 한 번 정해지고 턴 delta 와 무관하다.
 
 SOP 에이전트는 provider 도구를 부르지 않으므로 진단 누적이 없다. 외부 서비스 호출은 추적 이벤트 `tool_call` 에 남는다([SOP 추적과 평가 — 추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md)).
 

@@ -40,6 +40,7 @@ import {
   AiConditionEvaluator,
   type ConditionDef,
 } from './ai-condition-evaluator';
+import { appendPresentations } from './presentation-history';
 import { ToolLimitFollowUp } from './tool-limit-follow-up';
 import { AiMemoryManager } from './ai-memory-manager';
 import { type MemoryStrategy } from './ai-agent.schema';
@@ -86,7 +87,11 @@ import type {
   NodeRef,
   ThreadHolder,
 } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
-import { LlmCallRecord } from '../../../shared/llm-tracing/llm-call-record';
+import type {
+  LlmCallRecord,
+  TurnDebugEntry,
+} from '../../../shared/llm-tracing/llm-call-record';
+import { appendTurnDebug } from '../../../shared/llm-tracing/turn-debug-history';
 import { isDryRun } from '../../core/dry-run.util';
 import {
   agentMaxTurnsOf,
@@ -187,6 +192,15 @@ interface RagDiagnostics {
   rerank?: import('../../../modules/knowledge-base/search/rerank.service').RerankDiagnostics;
 }
 
+/** 턴별 LLM 호출 기록에 이 노드가 더하는 진단. 공용 기록의 모양은 CLE-NODE-AI-COMMON-OUTPUT 이 정한다. */
+interface AgentTurnDebugEntry extends TurnDebugEntry {
+  /** 이 턴의 도구 호출 기록. 도구를 부른 턴에만 있다. */
+  toolCalls?: ToolCallTrace[];
+  /** 이 턴에서 더한 참조와 그 진단 */
+  ragSources: ReturnType<RagAccumulator['getSources']>;
+  ragDiagnostics: ReturnType<RagAccumulator['getDiagnostics']>;
+}
+
 // Shape of the user-authored multi-turn config as it appears on
 // `context.rawConfig` / `state.rawConfig` after the engine freezes
 // `node.config`. All fields optional — partial configs may exist (e.g.
@@ -218,7 +232,7 @@ const carryOverEcho = (
  * multi-turn `_resumeState.ragSources` 의 최대 보존 개수. 노드 출력 메타용
  * `meta.ragSources` 와 별개로 resume state 에는 직전 N 건만 유지해, 장기 대화
  * 에서 outputData JSONB 가 무제한으로 비대해지는 것을 막는다. 같은 의도로
- * `MAX_TURN_DEBUG_HISTORY` 가 turnDebug 누적에 적용되어 있다.
+ * `TURN_DEBUG_HISTORY_LIMIT` 가 turnDebug 누적에 적용되어 있다.
  *
  * resume 직후 RagAccumulator.fromState 가 이 배열을 hydrate 해 chunkId dedup
  * 셋을 재구성하므로, 잘려 나간 더 오래된 청크는 향후 turn 의 dedup 에서 제외된다
@@ -1433,12 +1447,10 @@ export class AiTurnExecutor {
   }
 
   /**
-   * spec §6.1 — single-turn 도구 루프 condition 판정 라우팅. LLM 이 condition tool
-   * 만 호출했을 때(provider/normal 도구 없음 + matchedCondition) 즉시 분기 출력을
-   * 조립한다. `executeSingleTurn` 에서 추출. caller 가 early return 으로
-   * 호출한다. ai_assistant thread push (§2.2 / §7.10) + 턴 경계 비동기 추출
-   * (§6.1 단계 2.7, condition-route 도 응답 종결점) 을 수행한 뒤
-   * {@link buildConditionOutput} 으로 분기 출력을 반환한다.
+   * 단일 턴 도구 루프에서 LLM 이 고른 조건으로 노드를 끝내고 그 분기 출력을 조립한다. LLM 이
+   * 조건 도구만 골랐을 때 부른다. 도구 호출 한도를 다 써서 다시 물은 응답에서는 다른 도구가 섞여
+   * 있어도 부른다(`CLE-NODE-AGENT-EXEC` 「단일 턴」 9단계). 답변을 대화 기록에 남기고 메모리
+   * 추출을 예약한 뒤 {@link buildConditionOutput} 의 결과를 돌려준다.
    */
   private async handleSingleTurnConditionRoute(args: {
     result: Awaited<ReturnType<LlmService['chat']>>;
@@ -2575,12 +2587,10 @@ export class AiTurnExecutor {
   }
 
   /**
-   * spec §6.2 — multi-turn 도구 루프 condition 판정 라우팅. LLM 이 condition tool
-   * 만 호출했을 때(provider/normal 도구 없음 + matchedCondition) 즉시 분기 출력을
-   * 조립한다. `processMultiTurnMessage` 에서 추출. caller 가 early return
-   * 으로 호출하므로 토큰 누적은 본 메서드 내부에서 지역 계산한다 (이후 caller 가
-   * 재참조하지 않음). ai_assistant thread push (§2.2 / §7.10 presentations) 를
-   * 수행한 뒤 {@link buildConditionOutput} 으로 분기 출력을 반환한다.
+   * 멀티턴 도구 루프에서 LLM 이 고른 조건으로 대화를 끝내고 그 분기 출력을 조립한다. 부르는
+   * 조건은 {@link handleSingleTurnConditionRoute} 와 같다(`CLE-NODE-AGENT-EXEC` 「단일 턴」
+   * 9단계). 대화 전체의 토큰 합계 · 턴별 기록 · 표시물에 이 턴을 더하고 답변을 대화 기록에 남긴 뒤
+   * {@link buildConditionOutput} 의 결과를 돌려준다.
    */
   private handleMultiTurnConditionRoute(args: {
     result: Awaited<ReturnType<LlmService['chat']>>;
@@ -2644,30 +2654,26 @@ export class AiTurnExecutor {
       presentationPayloads.length > 0 ? presentationPayloads : undefined,
     );
 
-    const finalInputTokens =
-      totalInputTokens + (result.usage?.inputTokens ?? 0);
-    const finalOutputTokens =
-      totalOutputTokens + (result.usage?.outputTokens ?? 0);
-    const finalThinkingTokens =
-      totalThinkingTokens + (result.usage?.thinkingTokens ?? 0);
+    const turnUsage = sumLlmCallUsage(llmCalls);
+    const finalInputTokens = totalInputTokens + turnUsage.inputTokens;
+    const finalOutputTokens = totalOutputTokens + turnUsage.outputTokens;
+    const finalThinkingTokens = totalThinkingTokens + turnUsage.thinkingTokens;
 
     // condition-route turn duration 단일 캡처 — trace
     // durationMs 와 turnDebug 가 동일 시각을 참조하도록.
     const condRouteDurationMs = Date.now() - turnStartedAt;
-    const prevHistory = resumeState.turnDebugHistory || [];
-    const condTurnDebugHistory = [
-      ...prevHistory,
-      {
-        turnIndex: turnCount,
-        llmCalls,
-        totalDurationMs: condRouteDurationMs,
-        ...(toolCallTraces.length > 0
-          ? { toolCalls: [...toolCallTraces] }
-          : {}),
-        ragSources: turnRagAcc.getSources(),
-        ragDiagnostics: turnRagAcc.getDiagnostics(),
-      },
-    ];
+    const condTurnDebugEntry: AgentTurnDebugEntry = {
+      turnIndex: turnCount,
+      llmCalls,
+      totalDurationMs: condRouteDurationMs,
+      ...(toolCallTraces.length > 0 ? { toolCalls: [...toolCallTraces] } : {}),
+      ragSources: turnRagAcc.getSources(),
+      ragDiagnostics: turnRagAcc.getDiagnostics(),
+    };
+    const condTurnDebugHistory = appendTurnDebug(
+      resumeState.turnDebugHistory ?? [],
+      condTurnDebugEntry,
+    );
 
     return this.buildConditionOutput(
       matchedCondition,
@@ -2689,10 +2695,10 @@ export class AiTurnExecutor {
           presentationSchemaViolations.length > 0
             ? presentationSchemaViolations
             : undefined,
-        allPresentations: [
-          ...(resumeState.allPresentations ?? []),
-          ...presentationPayloads,
-        ],
+        allPresentations: appendPresentations(
+          resumeState.allPresentations,
+          presentationPayloads,
+        ),
         ...(memoryMeta ? { memory: memoryMeta } : {}),
         carriedMessage: readCarriedMessage(state.carriedMessage),
       },
@@ -3318,12 +3324,12 @@ export class AiTurnExecutor {
       },
     );
 
-    totalInputTokens += result.usage?.inputTokens ?? 0;
-    totalOutputTokens += result.usage?.outputTokens ?? 0;
-    totalThinkingTokens += result.usage?.thinkingTokens ?? 0;
+    const turnUsage = sumLlmCallUsage(llmCalls);
+    totalInputTokens += turnUsage.inputTokens;
+    totalOutputTokens += turnUsage.outputTokens;
+    totalThinkingTokens += turnUsage.thinkingTokens;
 
-    const prevHistory = resumeState.turnDebugHistory || [];
-    const currentTurnDebug = {
+    const turnDebugEntry: AgentTurnDebugEntry = {
       turnIndex: turnCount,
       llmCalls,
       totalDurationMs: turnDurationMs,
@@ -3331,11 +3337,13 @@ export class AiTurnExecutor {
       ragSources: turnRagAcc.getSources(),
       ragDiagnostics: turnRagAcc.getDiagnostics(),
     };
-    // WARN #5 (DB) — turnDebugHistory 가 무제한 누적되어 outputData JSONB 가
-    // 수십 MB 까지 증가하던 문제. 직전 N 턴만 유지 (보통 디버깅·재실행 UI 용도).
-    const MAX_TURN_DEBUG_HISTORY = 50;
-    const turnDebugHistory = [...prevHistory, currentTurnDebug].slice(
-      -MAX_TURN_DEBUG_HISTORY,
+    const turnDebugHistory = appendTurnDebug(
+      resumeState.turnDebugHistory ?? [],
+      turnDebugEntry,
+    );
+    const allPresentations = appendPresentations(
+      resumeState.allPresentations,
+      presentationPayloads,
     );
 
     const isLastTurn = maxTurns > 0 && turnCount >= maxTurns;
@@ -3355,10 +3363,7 @@ export class AiTurnExecutor {
           ragSources: ragAcc.getSources(),
           ragDiagnostics: ragAcc.getDiagnostics(),
           mcpDiagnostics: mcpDiagnosticsAcc,
-          allPresentations: [
-            ...(resumeState.allPresentations ?? []),
-            ...presentationPayloads,
-          ],
+          allPresentations,
           ...(memoryMeta ? { memory: memoryMeta } : {}),
           carriedMessage: readCarriedMessage(state.carriedMessage),
         },
@@ -3456,13 +3461,8 @@ export class AiTurnExecutor {
         // spec §7.4 — pendingFormToolCall set when render_form triggered
         // blocking. Resumed turn re-attaches submission to this toolCallId.
         ...(pendingFormBlock ? { pendingFormToolCall: pendingFormBlock } : {}),
-        // Accumulate render_* payloads across turns so execution-history
-        // (NodeExecution.outputData) can echo them even after multi-turn
-        // resumes that overwrite the assistant turn buffer.
-        allPresentations: [
-          ...(resumeState.allPresentations ?? []),
-          ...presentationPayloads,
-        ],
+        // 앞 턴까지 모은 표시물. 대화가 끝난 출력에 모두 싣는다.
+        allPresentations,
       },
     };
     // 이어받은 첫 턴이 끝났다. 다음 턴의 고객 메시지는 대화 스레드에 쌓는다.
@@ -3757,6 +3757,8 @@ export class AiTurnExecutor {
       mcpServers: source.mcpServers ?? [],
       // 서버 목록과 짝인 표현식 여부. 없으면 빈 배열이라 길이가 어긋나 모든 서버가 표현식으로 판정된다.
       mcpServerFromExpression: source.mcpServerFromExpression ?? [],
+      // 앞 턴까지 모은 표시물. 턴별 기록은 같은 출력의 `meta.turnDebug` 에 있어 싣지 않는다.
+      allPresentations: source.allPresentations ?? [],
       // NOTE — credential / context-binding 필드 (`llmConfigId`, `workspaceId`,
       // `executionId`, `presentationTools`, `conditions`, `maxTurns` 등) 는
       // **의도적으로 미동봉**. `_retryState` 는 DB 영속이므로 credential 참조를

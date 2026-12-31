@@ -7,6 +7,7 @@ import {
   type PresentationPayload,
   type RawMessage,
 } from "./conversation-utils";
+import { attachPresentations } from "./node-turns";
 
 /**
  * 저장된 대화(노드 출력의 메시지 목록)를 화면에 어디까지 반영했는지(CLE-EXEC-HYDRATION 「저장된 대화의
@@ -226,8 +227,8 @@ function continueTurnIndexes(
 }
 
 /**
- * 저장된 `presentations` 중 화면에 없는 것만 마지막 AI 메시지에 붙인다. 붙일 것이 없으면 받은 목록을 그대로
- * 돌려준다. `execution.ai_message` 를 받은 직후 소켓이 끊기면 글은 있고 폼은 없다.
+ * 저장된 `presentations` 중 화면에 없는 것만 그것을 띄운 턴의 AI 메시지에 붙인다. 붙일 것이 없으면 받은 목록을
+ * 그대로 돌려준다. `execution.ai_message` 를 받은 직후 소켓이 끊기면 글은 있고 폼은 없다.
  */
 function attachMissingPresentations(
   items: ConversationItem[],
@@ -239,17 +240,7 @@ function attachMissingPresentations(
     ),
   );
   const missing = presentations.filter((p) => !shown.has(p.toolCallId));
-  if (missing.length === 0) return items;
-  const target = lastIndexOf(
-    items,
-    (item) => item.type === "assistant" && !item.isInjected,
-  );
-  if (target === -1) return items;
-  return items.map((item, i) =>
-    i === target
-      ? { ...item, presentations: [...(item.presentations ?? []), ...missing] }
-      : item,
-  );
+  return attachPresentations(items, missing, "last");
 }
 
 const isInjectedMessage = (message: RawMessage) => message.source === "injected";

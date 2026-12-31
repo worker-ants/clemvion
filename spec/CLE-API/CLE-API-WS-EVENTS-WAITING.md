@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-WAITING"
 title: "WebSocket 이벤트와 명령 — 입력 대기 이벤트"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "422833bc8507b453a66523bc91164c46f6402f5a479bce379dcf85dde590cb68"
+content_hash: "e24119282693f4e46f7162cf2af8fd62d01c5b3ea79f8a2a03bd97973b722925"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-8MR72P"
 source_paths: []
-mirror_sha256: "7bc3b486124cdb7385d294c5198220113dee8c3ffd15b5b49ccee54e14eb46b8"
-etag: "sha256-3f6eb30c0eca5e9ee8a1f434e69c7a6adb90beb6b5411de58872eb3615072aee"
+mirror_sha256: "30f38442eb9958f5679aa674ac4976cb0bf07db60fb36dbb7acf6ce9f20fa961"
+etag: "sha256-78912dbf299beda3389e75ef8d619560c2ada7b3849c907a49b67e295cac3f41"
 ---
 > 구현 상태: 구현됨 · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -88,7 +88,7 @@ etag: "sha256-3f6eb30c0eca5e9ee8a1f434e69c7a6adb90beb6b5411de58872eb3615072aee"
 | `buttonConfig` | `interactionType = buttons` 일 때 있다. 버튼 정의와 노드 렌더링 출력(`{ buttons, nodeOutput }`). 버튼을 누를 때까지 제한 없이 기다리며 타임아웃 필드가 없다([Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md)) |
 | `buttonConfig.nodeOutput` | 노드의 구조화 출력(노드 출력 `{ config, output, meta?, port?, status }`). 클라이언트가 콘텐츠와 버튼을 함께 보인다. 노드 종류는 상위 `payload.nodeType` 으로 식별하고 `nodeOutput` 에 `type` 판별자 래퍼를 두지 않는다([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md)). `nodeOutput.nodeType` 도 이 금지 대상이다(아래) |
 | `conversationConfig` | `interactionType ∈ {ai_conversation, ai_form_render, sop_confirmation}` 일 때 있다. AI 에이전트 멀티턴 대화 설정. SOP 에이전트 노드도 같은 자리에 대화 필드와 카드 · 선택지를 싣는다(아래 「SOP 에이전트 노드」) |
-| `nodeOutput.meta.turnDebug` | `interactionType ∈ {ai_conversation, ai_form_render, sop_confirmation}` 일 때 있다. **진행 중 누적 관측 델타**다. `_resumeState` 의 누적치를 `meta.*` 로 펼쳐 실행 결과 화면의 참조·LLM 사용량 탭이 **대기 중에도** 동작하게 한다(`_resumeState` 자체는 시스템 프롬프트·`llmConfigId` 같은 내부 필드를 담아 클라이언트로 보내지 않는다). 항목 형태: `{ turnIndex, ragSources[], ragDiagnostics?, llmCalls?, toolCalls?, totalDurationMs? }`. **소비 경계**: `ragSources` 는 대화 미리보기의 보조 관측 레인(🔎 `rag` 행, 📚 칩)도 쓸 수 있고([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)), **`llmCalls` 는 디버그 탭 전용**(원본 요청·응답)이다. AI 에이전트의 발행 기준은 `ai-turn-orchestrator.service.ts` 의 `buildConversationMetaFromResumeState` 이고 내역 대응물은 영속된 `outputData.meta` 다. 두 표면이 같은 형태라 화면이 분기하지 않는다. SOP 에이전트 노드의 항목은 `{ turnIndex, llmCalls, totalDurationMs }` 이고 `toolCalls` · `ragSources` · MCP 진단이 없다([SOP 에이전트 노드 — 출력과 절차 추적](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md)) |
+| `nodeOutput.meta.turnDebug` | `interactionType ∈ {ai_conversation, ai_form_render, sop_confirmation}` 일 때 있다. **진행 중 누적 관측 델타**다. `_resumeState` 의 누적치를 `meta.*` 로 펼쳐 실행 결과 화면의 참조·LLM 사용량 탭이 **대기 중에도** 동작하게 한다(`_resumeState` 자체는 시스템 프롬프트·`llmConfigId` 같은 내부 필드를 담아 클라이언트로 보내지 않는다). 항목 형태: `{ turnIndex, ragSources[], ragDiagnostics?, llmCalls?, toolCalls?, totalDurationMs? }`. 남기는 턴과 크기는 [멀티턴 기록의 보관 범위](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-기록의-보관-범위) 를 따른다. **소비 경계**: `ragSources` 는 대화 미리보기의 보조 관측 레인(🔎 `rag` 행, 📚 칩)도 쓸 수 있고([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)), **`llmCalls` 는 디버그 탭 전용**(원본 요청·응답)이다. AI 에이전트의 발행 기준은 `ai-turn-orchestrator.service.ts` 의 `buildConversationMetaFromResumeState` 이고 내역 대응물은 영속된 `outputData.meta` 다. 두 표면이 같은 형태라 화면이 분기하지 않는다. SOP 에이전트 노드의 항목은 `{ turnIndex, llmCalls, totalDurationMs }` 이고 `toolCalls` · `ragSources` · MCP 진단이 없다([SOP 에이전트 노드 — 출력과 절차 추적](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md)) |
 | `conversationConfig.pendingFormToolCall` | **`interactionType = ai_form_render` 한정**. 형태 `{ toolCallId: string, formConfig: object }`. `toolCallId` 는 화면이 렌더할 폼 페이로드를 찾는 매칭 키다(제출 때 클라이언트가 되돌려 보내는 필드가 아니다. `submit_form` payload 는 `{ executionId, formData }` 뿐이고 서버가 보관한 값으로 맞춘다). `formConfig` 는 LLM 페이로드에 `presentationTools[*].defaults` 를 덮어쓴 결과(Form 노드 입력 스키마 형태)다. 화면의 `AssistantPresentationsBlock` 이 assistant 턴의 `presentations[*]` 중 `payload.toolCallId === pendingFormToolCall.toolCallId` 인 폼 페이로드를 입력 가능한 `DynamicFormUI` 로 렌더한다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)) |
 | `conversationConfig.pendingConfirmations` | **`interactionType = sop_confirmation` 한정**. 확인 카드 목록 `SopPendingConfirmation[]`. 카드를 보여 준 요청 건이 여럿이면 요청 건을 만든 순서로 모두 싣는다. 형태의 정본은 [SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드) |
 | `conversationConfig.pendingChoices` | SOP 에이전트 노드의 대기에서 선택지가 있을 때만 있다. 카드가 없으면 `ai_conversation`, 카드와 함께 있으면 `sop_confirmation` 대기에 실린다. 선택지 목록 `SopPendingChoice[]`. 형태의 정본은 [SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#선택지) |

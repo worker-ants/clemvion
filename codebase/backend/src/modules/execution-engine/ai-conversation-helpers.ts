@@ -8,6 +8,7 @@ import type {
   LlmCallRecord,
   TurnDebugEntry,
 } from '../../shared/llm-tracing/llm-call-record';
+import { readTurnDebugHistory } from '../../shared/llm-tracing/turn-debug-history';
 
 /**
  * C-1 step3 (W3) — AI 멀티턴 대화 lifecycle 이 공유하는 순수 helper / sentinel.
@@ -127,6 +128,46 @@ export function buildConversationMetaFromResumeState(
     ragDiagnostics: state.ragLastDiagnostics,
     turnDebug: state.turnDebugHistory ?? [],
   };
+}
+
+/**
+ * 대화의 누적치와 턴별 LLM 호출 기록을 엔진이 저장하는 노드. 핸들러가 직접 싣는 SOP 에이전트를 뺀 나머지는
+ * 엔진의 `CHECKPOINT_ELIGIBLE_NODE_TYPES` 와 같다.
+ */
+const CONVERSATION_META_NODE_TYPES: ReadonlySet<string> = new Set([
+  'ai_agent',
+  'information_extractor',
+]);
+
+/**
+ * 저장할 출력의 `meta` 에 대화의 누적치와 턴별 LLM 호출 기록을 싣는다. 핸들러가 넣은 값이 있으면 그 값을 둔다.
+ * 화면이 새로 고친 뒤에도 읽고, 다음 턴이 {@link withStoredTurnDebug} 로 기록을 잇는다.
+ */
+export function withConversationMeta(
+  nodeType: string,
+  persisted: Record<string, unknown>,
+  resumeState: Record<string, unknown> | undefined,
+): void {
+  if (!resumeState || !CONVERSATION_META_NODE_TYPES.has(nodeType)) return;
+  persisted.meta = {
+    ...buildConversationMetaFromResumeState(resumeState),
+    ...asPlainRecord(persisted.meta),
+  };
+}
+
+/**
+ * 출력에 저장된 재개 상태(`_resumeCheckpoint` · `_retryState`)에 같은 출력의 턴별 LLM 호출 기록을 붙인다. 출력의 두
+ * 상태에는 기록이 없다. 마지막 턴 재시도는 붙인 결과를 새 행의 입력에 넣고 그 행을 실행할 때 지운다.
+ *
+ * 붙일 기록이 없거나 상태에 기록이 이미 있으면(SOP 에이전트) 받은 상태를 그대로 돌려준다. 정본은
+ * CLE-EXEC-STATE-RESUME 「보존 예외 `_resumeCheckpoint`」의 턴별 LLM 호출 기록이다.
+ */
+export function withStoredTurnDebug<
+  T extends { turnCount?: number; turnDebugHistory?: unknown },
+>(state: T, outputData: unknown): T {
+  if (state.turnDebugHistory !== undefined) return state;
+  const history = readTurnDebugHistory(outputData, state.turnCount ?? 0);
+  return history.length > 0 ? { ...state, turnDebugHistory: history } : state;
 }
 
 // LLM 호출 trace 도메인 타입(LlmCallRecord / TurnDebugEntry)은

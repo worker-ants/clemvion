@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT"
 title: "AI 에이전트 노드 출력과 디버그"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "b833b7fc6b5787fb6f4800f429d37799fe7290f273e5648f09f339cc67fb3b70"
+content_hash: "14fcda0c53865b723b152c4e24696828683d5312ec6573b9ab75ee881df6401c"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-8MR72P"
 source_paths: ["spec/4-nodes/3-ai/1-ai-agent.md"]
-mirror_sha256: "437e0df8a310c554c724533d56f89d68010429862df7242c4e96c45bb2792f84"
-etag: "sha256-dc9ad169bff4e7f35caacd78c6fdba2b328de60ff3459f9dadb0f7e6a7bb5be0"
+mirror_sha256: "740c669789e3ef088bc4c1eb20857a03ecee03dc287437287838fb4811bb65ab"
+etag: "sha256-80088da015b4ca41eae3361c80bbd89d68b907d95a719b60214cfc98e20af4ee"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/3-ai/1-ai-agent.md` (§7 출력 구조, §8 디버그 데이터) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -98,6 +98,8 @@ etag: "sha256-dc9ad169bff4e7f35caacd78c6fdba2b328de60ff3459f9dadb0f7e6a7bb5be0"
 - `codebase/backend/src/modules/execution-engine/utils/resume-state.schema.ts` (재개 체크포인트와 재시도 상태 필드)
 - `codebase/backend/src/shared/conversation-thread/conversation-thread.types.ts` (표시물 페이로드 타입)
 - `codebase/backend/src/shared/llm-tracing/llm-call-record.ts` (LLM 호출 기록 타입)
+- `codebase/backend/src/shared/llm-tracing/turn-debug-history.ts` (멀티턴 호출 기록의 보관 범위. 정보 추출기와 공유)
+- `codebase/backend/src/nodes/ai/ai-agent/presentation-history.ts` (멀티턴 표시물의 보관 범위)
 - `codebase/frontend/src/components/editor/run-results/llm-call-trace.ts` (실행 결과 화면의 LLM 호출 기록 표시)
 - `codebase/frontend/src/components/editor/run-results/output-shape.ts` (턴별 디버그 데이터 정규화)
 

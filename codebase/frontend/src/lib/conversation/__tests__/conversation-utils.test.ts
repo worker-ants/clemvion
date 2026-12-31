@@ -165,7 +165,7 @@ describe("messagesToConversationItems", () => {
     });
   });
 
-  it("matches assistant LLM call debug payloads via debugByTurn", () => {
+  it("matches assistant LLM call debug payloads via turnRecords", () => {
     const items = messagesToConversationItems(
       [
         { role: "user", content: "x" },
@@ -178,32 +178,29 @@ describe("messagesToConversationItems", () => {
         { role: "assistant", content: "final" },
       ],
       {
-        debugByTurn: new Map([
-          [
-            1,
-            {
-              turnIndex: 1,
-              llmCalls: [
-                {
-                  requestPayload: { m: 1 },
-                  responsePayload: {
-                    model: "gpt-5",
-                    usage: { inputTokens: 100, outputTokens: 50 },
-                  },
-                  durationMs: 100,
+        turnRecords: [
+          {
+            turnIndex: 1,
+            llmCalls: [
+              {
+                requestPayload: { m: 1 },
+                responsePayload: {
+                  model: "gpt-5",
+                  usage: { inputTokens: 100, outputTokens: 50 },
                 },
-                {
-                  requestPayload: { m: 2 },
-                  responsePayload: {
-                    model: "gpt-5",
-                    usage: { inputTokens: 120, outputTokens: 30 },
-                  },
-                  durationMs: 80,
+                durationMs: 100,
+              },
+              {
+                requestPayload: { m: 2 },
+                responsePayload: {
+                  model: "gpt-5",
+                  usage: { inputTokens: 120, outputTokens: 30 },
                 },
-              ],
-            },
-          ],
-        ]),
+                durationMs: 80,
+              },
+            ],
+          },
+        ],
       },
     );
 
@@ -229,30 +226,27 @@ describe("messagesToConversationItems", () => {
         { role: "assistant", content: "final" },
       ],
       {
-        debugByTurn: new Map([
-          [
-            1,
-            {
-              turnIndex: 1,
-              llmCalls: [
-                {
-                  requestPayload: {},
-                  responsePayload: {},
-                  durationMs: 100,
-                  startedAt: "2026-05-10T06:42:01.500Z",
-                  finishedAt: "2026-05-10T06:42:01.600Z",
-                },
-                {
-                  requestPayload: {},
-                  responsePayload: {},
-                  durationMs: 80,
-                  startedAt: "2026-05-10T06:42:02.000Z",
-                  finishedAt: "2026-05-10T06:42:02.080Z",
-                },
-              ],
-            },
-          ],
-        ]),
+        turnRecords: [
+          {
+            turnIndex: 1,
+            llmCalls: [
+              {
+                requestPayload: {},
+                responsePayload: {},
+                durationMs: 100,
+                startedAt: "2026-05-10T06:42:01.500Z",
+                finishedAt: "2026-05-10T06:42:01.600Z",
+              },
+              {
+                requestPayload: {},
+                responsePayload: {},
+                durationMs: 80,
+                startedAt: "2026-05-10T06:42:02.000Z",
+                finishedAt: "2026-05-10T06:42:02.080Z",
+              },
+            ],
+          },
+        ],
       },
     );
 
@@ -477,6 +471,147 @@ describe("parseHistoryMessages — tool message integration", () => {
   });
 });
 
+// CLE-EXEC-HYDRATION 「표시물과 턴 기록을 붙일 메시지」. 턴을 세는 규칙은 `node-turns.test.ts` 가 확인한다.
+describe("parseHistoryMessages — 턴 기록과 표시물의 자리", () => {
+  const ask = (content: string) => ({ role: "user", content });
+  const answer = (content: string) => ({ role: "assistant", content });
+  const callTool = (id: string, name: string) => ({
+    role: "assistant",
+    content: "",
+    toolCalls: [{ id, name, arguments: "{}" }],
+  });
+  const toolResult = (toolCallId: string, content = '{"ok":true}') => ({
+    role: "tool",
+    toolCallId,
+    content,
+  });
+  const submitted = (toolCallId: string) =>
+    toolResult(toolCallId, '{"ok":true,"type":"form_submitted","data":{}}');
+  /** `durationMs` 로 어느 호출의 기록이 붙었는지 본다. */
+  const record = (turnIndex: number, ...durations: number[]) => ({
+    turnIndex,
+    llmCalls: durations.map((durationMs) => ({
+      requestPayload: {},
+      responsePayload: {},
+      durationMs,
+    })),
+  });
+  const card = (toolCallId: string) => ({
+    type: "table",
+    toolCallId,
+    renderedAt: "2026-12-31T00:00:00.000Z",
+    payload: {},
+  });
+  const ended = (
+    messages: unknown[],
+    extra: { turnDebug?: unknown[]; presentations?: unknown[] },
+  ) => ({
+    config: {},
+    output: {
+      result: {
+        messages,
+        endReason: "user_ended",
+        ...(extra.presentations ? { presentations: extra.presentations } : {}),
+      },
+    },
+    meta: { turnDebug: extra.turnDebug ?? [] },
+    status: "ended",
+  });
+  const answers = (output: unknown) =>
+    parseHistoryMessages(output).filter((item) => item.type === "assistant");
+
+  it("호출 목록이 없는 옛 기록은 기록 자체를 그 턴의 첫 호출로 본다", () => {
+    const items = answers(
+      ended([ask("안녕하세요"), answer("반갑습니다")], {
+        turnDebug: [
+          {
+            turnIndex: 1,
+            requestPayload: {},
+            responsePayload: {},
+            durationMs: 70,
+          },
+        ],
+      }),
+    );
+    expect(items.map((item) => item.durationMs)).toEqual([70]);
+  });
+
+  it("폼 제출로 시작한 턴의 기록은 그 턴의 답에 붙고 화면의 턴 번호는 그대로다", () => {
+    const items = answers(
+      ended(
+        [
+          ask("신청할게요"),
+          callTool("f1", "render_form"),
+          submitted("f1"),
+          answer("접수했어요"),
+          ask("고마워요"),
+          answer("네"),
+        ],
+        { turnDebug: [record(1, 10), record(2, 20), record(3, 30)] },
+      ),
+    );
+
+    expect(items.map((item) => [item.turnIndex, item.durationMs])).toEqual([
+      [1, 10],
+      [1, 20],
+      [2, 30],
+    ]);
+  });
+
+  it("앞 메시지가 지워진 대화에서는 남은 메시지에 뒤의 기록을 붙인다", () => {
+    const items = answers(
+      ended([ask("일곱"), answer("7"), ask("여덟"), answer("8")], {
+        turnDebug: [record(6, 60), record(7, 70), record(8, 80)],
+      }),
+    );
+
+    expect(items.map((item) => item.durationMs)).toEqual([70, 80]);
+  });
+
+  it("답 없이 끝난 턴의 기록을 앞 답에 붙이지 않는다", () => {
+    const items = answers(
+      ended([ask("일곱"), answer("7"), ask("상담원 연결")], {
+        turnDebug: [record(7, 70), record(8, 80)],
+      }),
+    );
+
+    expect(items.map((item) => item.durationMs)).toEqual([70]);
+  });
+
+  it("아직 답을 기다리는 턴은 세지 않고 앞 답에 자기 기록을 붙인다", () => {
+    const items = answers({
+      ...ended([ask("일곱"), answer("7"), ask("여덟")], {
+        turnDebug: [record(6, 60), record(7, 70)],
+      }),
+      status: "resumed",
+    });
+
+    expect(items.map((item) => item.durationMs)).toEqual([70]);
+  });
+
+  it("표시물을 띄운 턴의 마지막 답에 붙이고 메시지가 지워진 것은 첫 답에 붙인다", () => {
+    const items = answers(
+      ended(
+        [
+          ask("상품"),
+          callTool("t1", "render_table"),
+          toolResult("t1"),
+          answer("상품이에요"),
+          ask("차트"),
+          callTool("t2", "render_chart"),
+          toolResult("t2"),
+          answer("차트예요"),
+        ],
+        { presentations: [card("t0"), card("t1"), card("t2")] },
+      ),
+    );
+
+    expect(
+      items.map((item) => item.presentations?.map((p) => p.toolCallId)),
+    ).toEqual([["t0"], ["t1"], undefined, ["t2"]]);
+  });
+});
+
 describe("messagesToConversationItems — source marker (spec/5-system/6-websocket-protocol.md §4.4.6)", () => {
   it("does not increment currentTurn for injected user messages so assistant turnIndex matches backend turnCount", () => {
     // Scenario from the regression that motivated source markers: a
@@ -485,21 +620,18 @@ describe("messagesToConversationItems — source marker (spec/5-system/6-websock
     // converter would assign turnIndex=2 to the assistant message even
     // though backend's turnCount=1 — breaking llmCalls lookup in the
     // debugging timeline.
-    const debugByTurn = new Map([
-      [
-        1,
-        {
-          turnIndex: 1,
-          llmCalls: [
-            {
-              requestPayload: { messages: ["..."] },
-              responsePayload: { content: "응답", usage: {} },
-              durationMs: 100,
-            },
-          ],
-        },
-      ],
-    ]);
+    const turnRecords = [
+      {
+        turnIndex: 1,
+        llmCalls: [
+          {
+            requestPayload: { messages: ["..."] },
+            responsePayload: { content: "응답", usage: {} },
+            durationMs: 100,
+          },
+        ],
+      },
+    ];
     const items = messagesToConversationItems(
       [
         {
@@ -510,7 +642,7 @@ describe("messagesToConversationItems — source marker (spec/5-system/6-websock
         { role: "user", content: "어떤 상품이 있는지 알려줘", source: "live" },
         { role: "assistant", content: "죄송합니다...", source: "live" },
       ],
-      { debugByTurn },
+      { turnRecords },
     );
 
     expect(items).toHaveLength(3);
@@ -532,7 +664,7 @@ describe("messagesToConversationItems — source marker (spec/5-system/6-websock
       turnIndex: 1,
       isInjected: false,
     });
-    // Debug payload now attaches because debugByTurn.get(1) matches.
+    // Debug payload now attaches because the record of turn 1 matches.
     expect(items[2].requestPayload).toEqual({ messages: ["..."] });
     expect(items[2].responsePayload).toMatchObject({ content: "응답" });
   });
@@ -749,23 +881,20 @@ describe("messagesToConversationItems — source marker (spec/5-system/6-websock
   it("matches live assistant to debug payload when an injected assistant precedes it in the same turn", () => {
     // Regression coverage for W13: injected assistant → live tool call →
     // live assistant. assistantIdxInTurn must only advance on live entries,
-    // so the live assistant maps to debugByTurn.get(1).llmCalls[0]
+    // so the live assistant maps to 턴 1 기록의 llmCalls[0]
     // (not [1]) — the injected assistant has no corresponding llmCall.
-    const debugByTurn = new Map([
-      [
-        1,
-        {
-          turnIndex: 1,
-          llmCalls: [
-            {
-              requestPayload: { messages: ["live-only"] },
-              responsePayload: { content: "기온 12.3도입니다.", usage: {} },
-              durationMs: 200,
-            },
-          ],
-        },
-      ],
-    ]);
+    const turnRecords = [
+      {
+        turnIndex: 1,
+        llmCalls: [
+          {
+            requestPayload: { messages: ["live-only"] },
+            responsePayload: { content: "기온 12.3도입니다.", usage: {} },
+            durationMs: 200,
+          },
+        ],
+      },
+    ];
     const items = messagesToConversationItems(
       [
         {
@@ -793,7 +922,7 @@ describe("messagesToConversationItems — source marker (spec/5-system/6-websock
         },
         { role: "assistant", content: "기온 12.3도입니다.", source: "live" },
       ],
-      { debugByTurn },
+      { turnRecords },
     );
 
     const injectedAssistant = items.find(

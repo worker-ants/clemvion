@@ -1,0 +1,257 @@
+import type { ConversationItem } from "@/lib/stores/execution-store";
+import { tryParseJson } from "@/lib/utils/parse-json";
+import type { PresentationPayload } from "./conversation-utils";
+import type { RagDiagnostics, TurnRagDelta } from "./rag-types";
+
+/**
+ * 멀티턴 AI 노드의 「턴」을 저장된 메시지나 화면 항목에서 세고, 턴마다 저장된 기록과 표시물을 맞는 AI 메시지에
+ * 붙인다(CLE-EXEC-HYDRATION 「표시물과 턴 기록을 붙일 메시지」).
+ *
+ * 노드의 턴과 화면의 턴 번호는 다르다. 노드의 턴은 사용자 메시지 · 폼 제출 · 승인 결정마다 하나씩 늘고, 화면의 턴
+ * 번호는 사용자 메시지로만 는다(CLE-IX-THREAD).
+ */
+export interface NodeTurn {
+  /** 화면의 턴 번호. 기록의 `turnIndex` 는 노드가 센 번호라 이 값과 다를 수 있다. */
+  shownTurnIndex: number;
+  /** 이 턴의 AI 메시지가 받은 목록에서 있는 자리. 아직 답이 없으면 비어 있다. */
+  assistantAt: number[];
+}
+
+/** 턴을 세는 데 쓰는 사건. 메시지와 화면 항목을 이것으로 바꿔 한 규칙으로 센다. */
+type TurnEvent =
+  | { kind: "user" }
+  | { kind: "assistant"; callsTools: boolean }
+  | { kind: "formSubmitted" }
+  | null;
+
+/** 턴을 셀 때 읽는 저장된 메시지의 필드. */
+interface TurnMessage {
+  role: string;
+  content?: unknown;
+  toolCalls?: readonly unknown[];
+  source?: "live" | "injected";
+}
+
+function countTurns(events: readonly TurnEvent[]): NodeTurn[] {
+  const turns: NodeTurn[] = [];
+  let shownTurn = 0;
+  // 앞 AI 메시지가 도구를 불렀으면 턴이 이어지는 중이다.
+  let continues = false;
+
+  const start = (): NodeTurn => {
+    const turn: NodeTurn = { shownTurnIndex: shownTurn || 1, assistantAt: [] };
+    turns.push(turn);
+    return turn;
+  };
+
+  events.forEach((event, at) => {
+    if (event === null) return;
+    if (event.kind === "user") {
+      shownTurn++;
+      start();
+      continues = true;
+      return;
+    }
+    if (event.kind === "formSubmitted") {
+      // 폼은 앞 AI 메시지가 도구로 띄운다. 답이 없는 턴에서는 이미 센 제출이거나 앞 노드의 폼이다.
+      if (continues && (turns.at(-1)?.assistantAt.length ?? 0) > 0) start();
+      return;
+    }
+    // 답이 끝난 뒤 이어진 AI 메시지는 사용자 메시지 없이 시작한 새 턴이다(SOP 에이전트의 승인 결정 턴).
+    const current = continues ? turns.at(-1) : undefined;
+    (current ?? start()).assistantAt.push(at);
+    continues = event.callsTools;
+  });
+  return turns;
+}
+
+function isFormSubmitted(result: unknown): boolean {
+  return (
+    typeof result === "object" &&
+    result !== null &&
+    (result as { type?: unknown }).type === "form_submitted"
+  );
+}
+
+function eventOfMessage(message: TurnMessage): TurnEvent {
+  if (message.source === "injected") return null;
+  switch (message.role) {
+    case "user":
+      return { kind: "user" };
+    case "assistant":
+      return {
+        kind: "assistant",
+        callsTools: (message.toolCalls?.length ?? 0) > 0,
+      };
+    case "tool":
+      // 도구 결과는 클 수 있어 문자열을 먼저 보고 JSON 으로 바꾼다.
+      return typeof message.content === "string" &&
+        message.content.includes("form_submitted") &&
+        isFormSubmitted(tryParseJson(message.content))
+        ? { kind: "formSubmitted" }
+        : null;
+    default:
+      return null;
+  }
+}
+
+function eventOfItem(item: ConversationItem): TurnEvent {
+  if (item.isInjected) return null;
+  switch (item.type) {
+    case "user":
+      return { kind: "user" };
+    case "assistant":
+      return {
+        kind: "assistant",
+        callsTools: (item.assistantToolCalls?.length ?? 0) > 0,
+      };
+    case "tool":
+      return isFormSubmitted(item.toolResult)
+        ? { kind: "formSubmitted" }
+        : null;
+    case "presentation":
+      return item.presentation?.interactionType === "form_submitted"
+        ? { kind: "formSubmitted" }
+        : null;
+    default:
+      return null;
+  }
+}
+
+/** 저장된 메시지에서 노드의 턴을 센다. 주입된 메시지는 세지 않는다. */
+export function turnsOfMessages(messages: readonly TurnMessage[]): NodeTurn[] {
+  return countTurns(messages.map(eventOfMessage));
+}
+
+/** 화면 항목에서 노드의 턴을 센다. 주입된 항목은 세지 않는다. */
+export function turnsOfItems(items: readonly ConversationItem[]): NodeTurn[] {
+  return countTurns(items.map(eventOfItem));
+}
+
+/**
+ * 저장된 출력의 마지막 사용자 메시지를 아직 처리하는 중일 수 있는지. 처리하는 중이면 마지막 턴 기록은 그 앞 답의
+ * 것이다. 끝난 출력에서는 답이 없어도 처리한 턴이다(조건으로 끝난 턴).
+ */
+export function isLastTurnOpen(outputData: unknown): boolean {
+  const status = (outputData as { status?: unknown } | null | undefined)
+    ?.status;
+  return status === "resumed" || status === "waiting_for_input";
+}
+
+/**
+ * 턴 기록을 노드의 턴에 맞춘다. 기록의 `turnIndex` 는 노드가 센 턴 번호다.
+ *
+ * 메시지가 모두 남아 있으면 번호가 곧 노드의 턴 순서다. 기록 번호가 남은 턴 수보다 크면 앞 메시지가 지워진 대화이므로
+ * 마지막 기록을 마지막 턴에 맞추고 거꾸로 센다. 짝이 없는 기록은 버린다.
+ */
+export function matchTurnRecords<T extends { turnIndex: number }>(
+  turns: readonly NodeTurn[],
+  records: readonly T[],
+  lastTurnOpen: boolean,
+): { turn: NodeTurn; record: T }[] {
+  const unanswered = turns.at(-1)?.assistantAt.length === 0;
+  const recorded = lastTurnOpen && unanswered ? turns.slice(0, -1) : turns;
+  const lastRecord = records.reduce((max, r) => Math.max(max, r.turnIndex), 0);
+  const removed = Math.max(0, lastRecord - recorded.length);
+  return records.flatMap((record) => {
+    const turn = recorded[record.turnIndex - 1 - removed];
+    return turn ? [{ turn, record }] : [];
+  });
+}
+
+/**
+ * 표시물을 그것을 띄운 턴의 마지막 AI 메시지에 붙인다. 띄운 턴은 `toolCallId` 가 같은 도구 항목으로 찾는다.
+ *
+ * 도구 항목이 없는 표시물은 `fallback` 쪽의 AI 메시지에 붙인다. 저장된 대화를 처음부터 그릴 때는 지워진 앞 턴의
+ * 것이므로 첫 메시지, 이미 그린 화면에 더할 때는 방금 끝난 턴의 것이므로 마지막 메시지다. 붙일 것이 없으면 받은
+ * 목록을 그대로 돌려준다.
+ */
+export function attachPresentations(
+  items: ConversationItem[],
+  presentations: readonly PresentationPayload[],
+  fallback: "first" | "last",
+): ConversationItem[] {
+  if (presentations.length === 0) return items;
+  const turns = turnsOfItems(items);
+  // AI 메시지마다 그 턴의 마지막 AI 메시지가 있는 자리
+  const lastAnswerOf = new Map<number, number>();
+  for (const { assistantAt } of turns) {
+    for (const at of assistantAt) lastAnswerOf.set(at, assistantAt.at(-1)!);
+  }
+  const answers = [...lastAnswerOf.keys()];
+  const fallbackAt = fallback === "first" ? answers[0] : answers.at(-1);
+  if (fallbackAt === undefined) return items;
+
+  // 도구 항목은 바로 앞 AI 메시지가 부른 것이다.
+  const shownAt = new Map<string, number>();
+  let caller: number | undefined;
+  items.forEach((item, at) => {
+    if (lastAnswerOf.has(at)) caller = at;
+    if (item.type !== "tool" || !item.toolCallId || caller === undefined) return;
+    shownAt.set(item.toolCallId, lastAnswerOf.get(caller)!);
+  });
+
+  const added = new Map<number, PresentationPayload[]>();
+  for (const presentation of presentations) {
+    const at = shownAt.get(presentation.toolCallId) ?? fallbackAt;
+    added.set(at, [...(added.get(at) ?? []), presentation]);
+  }
+  return items.map((item, at) => {
+    const more = added.get(at);
+    return more
+      ? { ...item, presentations: [...(item.presentations ?? []), ...more] }
+      : item;
+  });
+}
+
+function mergeDiagnostics(
+  a: RagDiagnostics | null,
+  b: RagDiagnostics | null,
+): RagDiagnostics | null {
+  if (!a || !b) return a ?? b;
+  const attempted = a.attempted || b.attempted;
+  const skipReason = attempted ? undefined : (a.skipReason ?? b.skipReason);
+  return {
+    attempted,
+    searchedKbCount: Math.max(a.searchedKbCount, b.searchedKbCount),
+    queriesUsed: [...a.queriesUsed, ...b.queriesUsed],
+    resultCount: a.resultCount + b.resultCount,
+    ...(skipReason ? { skipReason } : {}),
+  };
+}
+
+/**
+ * 턴별 검색 기록의 `turnIndex` 를 화면의 턴 번호로 바꾼다. 화면에서 한 턴으로 보이는 노드의 턴들은 청크를 중복 없이
+ * 합친다. 화면에 AI 메시지가 없으면 맞출 자리가 없으므로 받은 기록을 그대로 돌려준다.
+ */
+export function ragDeltasByShownTurn(
+  items: readonly ConversationItem[],
+  deltas: TurnRagDelta[],
+  lastTurnOpen: boolean,
+): TurnRagDelta[] {
+  const turns = turnsOfItems(items);
+  if (!turns.some((turn) => turn.assistantAt.length > 0)) return deltas;
+
+  const shown = new Map<number, TurnRagDelta>();
+  for (const { turn, record } of matchTurnRecords(turns, deltas, lastTurnOpen)) {
+    const turnIndex = turn.shownTurnIndex;
+    const prev = shown.get(turnIndex);
+    if (!prev) {
+      shown.set(turnIndex, { ...record, turnIndex });
+      continue;
+    }
+    const known = new Set(prev.ragSources.map((source) => source.chunkId));
+    shown.set(turnIndex, {
+      turnIndex,
+      ragSources: [
+        ...prev.ragSources,
+        ...record.ragSources.filter((source) => !known.has(source.chunkId)),
+      ],
+      ragDiagnostics: mergeDiagnostics(
+        prev.ragDiagnostics,
+        record.ragDiagnostics,
+      ),
+    });
+  }
+  return [...shown.values()];
+}

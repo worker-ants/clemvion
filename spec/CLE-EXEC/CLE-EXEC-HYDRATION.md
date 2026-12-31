@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HYDRATION"
 title: "실행 화면 복원 규약"
 type: "convention"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "8e2853a679ea3257cae71ac0366c60b685b78fd375c22c5ac7f19f3cf29a9486"
+content_hash: "f6d084446bc3a7f172643e25bacf98fc5baca95359d22327d285bab2875658e1"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-8MR72P"
 source_paths: ["spec/conventions/data-hydration-surfaces.md"]
-mirror_sha256: "9c7966da173b5c7b88b41658dabd9cc30ac3bbe8e97492c4be55fe70cf501889"
-etag: "sha256-52a1a55da1d853ca74193ab391150b0db59a0df9f5e46d6198a6e252125e356e"
+mirror_sha256: "8c4f3e092fad7410f1ab39ac7e140f7e313a9d36f4a9c6ca58844ed9faaea3b9"
+etag: "sha256-a78f7c51d63fa2910e18153b2f8bb292af0228072f6165de40e640a06cce16f8"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/data-hydration-surfaces.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -57,7 +57,7 @@ etag: "sha256-52a1a55da1d853ca74193ab391150b0db59a0df9f5e46d6198a6e252125e356e"
 | `output.result.response` | single-turn `out`, 멀티턴 `user_ended`·`max_turns`·`condition`·`error` | (a) `messagesToConversationItems` (b) `parseHistoryMessages` (c) `applyExecutionSnapshot` 대기 분기 |
 | `output.result.messages` | 모든 멀티턴 종료와 대기 틱 | (a)~(c), (d) `threadTurnsToConversationItems`(라이브 스레드 스냅샷의 대체 경로), (e) `appendStoredMessages`([저장된 대화의 새 턴](#저장된-대화의-새-턴)) |
 | `output.result.turnCount`(와 `config.maxTurns`) | 위와 같다 | (a) `applyExecutionSnapshot`(`buildConvConfigFromStructured`, [새 입력 대기](#같은-노드의-다음-입력-대기) 판정, [저장된 대화의 새 턴](#저장된-대화의-새-턴)) (b) 종료 노드의 턴 수를 그리는 `ConversationInspector` (c) `ResultTimeline`. `messagesToConversationItems` 와 `parseHistoryMessages` 는 이 값을 읽지 않고 메시지를 세어 턴 번호를 매긴다. (b) 가운데 `SummaryView` 의 라이브 턴 카운터는 분모 `M` 을 별도 prop `conversationConfig.maxTurns`(종료 노드 출력의 최상위 `config.maxTurns`)에서 읽는다. `ResultTimeline` 의 "Turn N/M" 은 구조화 출력(`{config, output}`)이면 `buildConvConfigFromStructured`(`apply-execution-snapshot.ts` 와 공유하는 헬퍼)로 최상위 `config.maxTurns` 와 `output.result.turnCount` 를 합쳐 분모 `M` 을 표시한다. 옛 형태만 `output.conversationConfig` 를 직접 읽는다. `maxTurns` 는 정적 설정 값이라 `output.result.*` 에 싣지 않는다([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 원칙 1.1) |
-| `output.result.presentations` | AI 에이전트 출력 규약의 presentations 싣기. single-turn `out`, 멀티턴 최종, 조건 경로(`buildMultiTurnFinalOutput`·`buildConditionOutput` 의 `metadata.allPresentations`) | (a) `parseHistoryMessages` 의 마지막 assistant 부착 (b) `threadTurnsToConversationItems` 의 턴 단위 presentations 부착 (c) `AssistantPresentationsBlock` 렌더 (d) `applyExecutionSnapshot` 의 대화 채우기 경로와 `appendStoredMessages` |
+| `output.result.presentations` | AI 에이전트 출력 규약의 presentations 싣기. single-turn `out`, 멀티턴 최종, 조건 경로(`buildMultiTurnFinalOutput`·`buildConditionOutput` 의 `metadata.allPresentations`) | (a) `parseHistoryMessages` 의 턴별 부착([표시물과 턴 기록을 붙일 메시지](#표시물과-턴-기록을-붙일-메시지)) (b) `threadTurnsToConversationItems` 의 턴 단위 presentations 부착 (c) `AssistantPresentationsBlock` 렌더 (d) `applyExecutionSnapshot` 의 대화 채우기 경로와 `appendStoredMessages` |
 | `output.interaction`(resumed · `render_form` 대기) | 멀티턴 `resumed` 일시 스냅샷(AI 메시지 턴 `message_received`, AI 폼 제출 턴 `form_submitted`, form·buttons 재개 틱), `ai_form_render` 대기. AI 경로의 형식과 저장 범위는 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 재개 절이 정한다. `render_form` 대기는 `{ type: 'ai_form_render', data: { toolCallId, formConfig }, receivedAt }` 을 싣고 형식은 [AI 에이전트 노드 출력 — 멀티턴](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-MULTI.md) 의 입력 대기 절이 정한다 | (a) `pauseForConversation` 의 대화 설정 부착 (b) WebSocket `handleAiMessage` (c) `buildConvConfigFromStructured`. `type` 이 `ai_form_render` 이면 `data` 의 `toolCallId` 와 `formConfig` 를 `waitingConversationConfig.pendingFormToolCall` 로 옮기고 대기 유형을 `ai_form_render` 로 둔다 |
 | 최상위 `conversationConfig` 의 `pendingConfirmations`, `pendingChoices` | SOP 에이전트 노드의 대기 출력([SOP 에이전트 노드 — 확인 카드와 선택지 「확인 카드」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드)) | (a) `buildConvConfigFromStructured` → `pauseForConversation` (b) `applyExecutionSnapshot` 대기 분기. 화면에 띄운 대기와 같은 노드이면 [새 입력 대기](#같은-노드의-다음-입력-대기)일 때만 (a) 를 부른다 |
 | `output.error`(멀티턴 에러 종료) | 멀티턴 `port: 'error'`. `buildMultiTurnFinalOutput` 의 `errorPayload` 경로(단일 출처 `codebase/backend/src/nodes/ai/ai-agent/ai-agent.handler.ts`). `details.retryable`·`retryAfterSec` 표준 필드는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 LLM 계열 `details` 공통 필드가 정한다 | (a) `parseHistoryMessages` 가 `output.error` 가 있는 멀티턴 종료 노드의 스레드 끝에 `system_error` 항목 합성. 소켓이 끊긴 사이 끝난 턴이면 `appendStoredMessages` 가 이 결과에서 새 항목을 골라 화면의 대화에 붙인다 (b) `threadTurnsToConversationItems` 의 `system_error` 출처 매핑 (c) `applyExecutionSnapshot` 의 종료 분기 (d) WebSocket `execution.node.failed`·에러가 있는 `node.completed` → `useExecutionStore` APPEND([대화 미리보기](CLE-EXEC-PREVIEW.md) 의 이벤트별 store 변환) |
@@ -146,7 +146,7 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 
 붙인 항목의 턴 번호는 화면의 번호에 이어서 매긴다. 메모리 압축 뒤에는 저장된 메시지를 처음부터 센 번호가 화면보다 작다.
 
-이미 반영한 항목은 바꾸지 않는다. 예외는 하나다. 저장된 대기 출력의 `output.result.presentations` 가운데 화면에 없는 것(`toolCallId` 로 견준다)은 그 턴의 마지막 AI 메시지에 붙인다. `execution.ai_message` 를 받은 직후 소켓이 끊기면 글은 있고 폼은 없기 때문이다.
+이미 반영한 항목은 바꾸지 않는다. 예외는 하나다. 저장된 대기 출력의 `output.result.presentations` 가운데 화면에 없는 것(`toolCallId` 로 견준다)은 [표시물과 턴 기록을 붙일 메시지](#표시물과-턴-기록을-붙일-메시지) 규칙대로 붙인다. `execution.ai_message` 를 받은 직후 소켓이 끊기면 글은 있고 폼은 없기 때문이다.
 
 새 메시지를 붙였고 노드가 다시 입력을 기다리는 출력이면 AI 응답 대기 표시를 끈다. 재개 스냅샷이면 응답이 아직 오는 중이라 표시를 둔다. 재개 스냅샷에서 붙인 사용자 메시지에 `execution.user_message` 이벤트가 뒤늦게 오면 같은 항목으로 맞추고 새로 붙이지 않는다.
 
@@ -154,7 +154,17 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 
 | 트리거 | 함수 |
 | --- | --- |
-| 노드 실행 `outputData`(REST 조회, 라이브 스레드 없음) | `parseHistoryMessages` → `messagesToConversationItems` 와 마지막 assistant presentations 부착. **`output.error` 가 있는 멀티턴**이면 끝에 `system_error` 항목을 합성한다([대화 미리보기](CLE-EXEC-PREVIEW.md) 의 CT-S9) |
+| 노드 실행 `outputData`(REST 조회, 라이브 스레드 없음) | `parseHistoryMessages` → `messagesToConversationItems` 와 presentations 턴별 부착([표시물과 턴 기록을 붙일 메시지](#표시물과-턴-기록을-붙일-메시지)). **`output.error` 가 있는 멀티턴**이면 끝에 `system_error` 항목을 합성한다([대화 미리보기](CLE-EXEC-PREVIEW.md) 의 CT-S9) |
+
+### 표시물과 턴 기록을 붙일 메시지
+
+종결 출력의 `output.result.presentations` 와 `meta.turnDebug` 에는 대화 전체의 표시물과 턴별 기록이 들어 있다. 화면은 저장된 메시지에서 붙일 자리를 찾는다.
+
+- **표시물**: `toolCallId` 가 같은 도구 항목을 찾아 그 턴의 마지막 AI 메시지에 붙인다. 턴은 다음 사용자 메시지 전까지다. `render_form` 으로 폼을 띄운 턴은 폼을 부른 AI 메시지에서 끝난다. 화면에 이미 있는 표시물은 다시 붙이지 않는다.
+- **짝이 없는 표시물**: 메모리 압축으로 도구 항목이 지워지면 짝이 없다. 압축은 앞 메시지부터 지우므로 저장된 대화의 첫 AI 메시지에 붙인다. 이미 그린 화면에 더할 때는 마지막 AI 메시지에 붙인다.
+- **턴별 기록**: 노드의 턴은 사용자 메시지와 폼 제출마다 하나씩 는다. SOP 에이전트에서는 승인 결정도 턴을 시작한다. 저장된 메시지에서 이렇게 센 순서가 기록의 `turnIndex` 다. 마지막 기록의 번호가 남은 턴 수보다 크면 앞 메시지가 지워진 대화이므로 마지막 기록을 마지막 턴에 맞추고 거꾸로 센다. 짝이 없는 기록은 메시지에 붙이지 않는다.
+- **답이 없는 마지막 턴**: 입력 대기 중이거나 재개된 출력에서는 아직 처리하는 중인 턴이므로 세지 않는다. 끝난 출력에서는 조건으로 끝난 턴일 수 있으므로 센다. 그 기록을 앞 답에 붙이지 않는다.
+- **화면의 턴 번호**: 사용자 메시지로만 센다. 폼 제출이나 승인 결정으로 시작한 턴의 기록은 앞 사용자 메시지의 턴에 이어 붙이고 검색 기록은 청크를 중복 없이 합친다.
 
 ### Replay (예정, v2)
 
@@ -166,10 +176,12 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 
 - `codebase/frontend/src/lib/conversation/__tests__/hydration-coverage.test.ts` (매트릭스와 코드 비교 가드)
 - `codebase/frontend/src/lib/conversation/conversation-utils.ts` (변환 함수)
+- `codebase/frontend/src/lib/conversation/node-turns.ts` (노드의 턴 세기, 표시물과 턴 기록을 붙일 메시지 찾기)
 - `codebase/frontend/src/lib/conversation/append-stored-messages.ts` (저장된 메시지 붙이기: `appendStoredMessages`, `ConversationCoverage`)
 - `codebase/frontend/src/lib/websocket/apply-execution-snapshot.ts` (대기 맞추기, 새 입력 대기 판정, `syncStoredConversation`)
 - `codebase/frontend/src/lib/stores/execution-store.ts` (`conversationWait`: 화면에 띄운 대기의 노드 실행 행과 턴 수, `conversationCoverage`: 저장된 대화를 어디까지 반영했는지)
-- `codebase/frontend/src/components/editor/run-results/result-timeline.tsx` ("Turn N/M" 표기)
+- `codebase/frontend/src/components/editor/run-results/result-timeline.tsx` ("Turn N/M" 표기, 검색 기록을 화면의 턴에 맞추기)
+- `codebase/frontend/src/components/editor/run-results/result-detail.tsx` (검색 기록을 화면의 턴에 맞추기)
 - `codebase/frontend/src/lib/websocket/use-execution-events.ts` (이벤트로 대화를 바꿀 때 `conversationCoverage` 갱신)
 
 ## Rationale
@@ -194,9 +206,17 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 - **대화 턴의 1차 출처는 스레드 스냅샷이라는 결정은 그대로다**: 대화 화면은 입력 대기 이벤트의 스레드 스냅샷을 먼저 쓴다([대화 미리보기 「렌더 규칙을 데이터 모델과 분리한다」](CLE-EXEC-PREVIEW.md#렌더-규칙을-데이터-모델과-분리한다)). 저장된 메시지는 아직 반영하지 않은 턴을 채우고 스냅샷이 오면 스냅샷으로 바꾼다. 사용자 입력 마커와 출처 접두는 `messagesToConversationItems` 가 지운다. 주입된 메시지는 화면의 대화가 비었거나 겹치는 메시지가 없을 때만 함께 붙는다. 앞 노드의 폼 제출 · 버튼 클릭은 카드로, 그 밖의 메시지는 사용자 · AI 말풍선으로 보인다. 내역 화면과 빈 화면 채우기도 같은 방식이다.
 - **확인 카드에 답한 항목은 순서로 짝을 찾는다**: 화면에는 화면 언어의 버튼 이름이 보이고 서버는 고정된 한국어 이름을 저장한다. 글로 견주면 영어 화면에서 같은 답이 두 번 보인다. 카드로 답할 때 화면 항목에 카드 응답 표시를 달아 직접 쓴 메시지와 가린다.
 - **저장 형태와 이벤트는 바꾸지 않았다**: 필요한 값이 이미 대기 출력과 이벤트에 있다.
-- **알려진 한계 (a)**: 다른 화면이나 채널에서 답해 소켓이 끊긴 사이 두 턴 이상 지나면 글은 모두 붙지만 `presentations` 는 마지막 턴 것만 그려진다. 대기 출력에는 그 턴 것만 저장된다.
+- **알려진 한계 (a)**: 다른 화면이나 채널에서 답해 소켓이 끊긴 사이 두 턴 이상 지나면 글은 모두 붙지만 `presentations` 는 마지막 턴 것만 그려진다. 대기 출력에는 그 턴 것만 저장된다. 빠진 표시물은 대화가 끝난 출력이 오면 채운다.
 - **알려진 한계 (b)**: 보낸 메시지에 자격 증명이 있으면 저장된 글은 마스킹돼 화면의 글과 다르다. 이때는 같은 메시지가 두 번 보일 수 있고 다음 실시간 이벤트에서 맞는다.
 - **알려진 한계 (c)**: 저장된 메시지나 `execution.ai_message` 의 메시지 목록으로 채운 대화에서는 앞 노드의 폼 제출 카드에 필드 표 대신 한 줄 글이 보인다. 저장된 메시지에는 폼의 `data` 가 없기 때문이다([주입된 메시지의 표시](CLE-EXEC-PREVIEW-RENDER.md#주입된-메시지의-표시)). 이 카드는 2026-12-24 NERV Task `CLE-T-8GAWWA` 에서 들였다. 그 전에는 출처 접두가 붙은 사용자 말풍선이었다.
+
+### 표시물과 턴 기록은 만든 턴의 메시지에 붙인다
+
+결정일: 2026-12-31 (NERV Task `CLE-T-G26ZXA`)
+
+종결 출력에는 마지막 턴의 표시물만 남아서 마지막 AI 메시지에 붙여도 됐다. 이제 [대화 전체의 표시물](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-표시물-모으기)을 싣는다. 한 메시지에 모두 붙이면 앞 턴에 보여 준 표와 차트가 마지막 답변에 몰린다. 표시물과 도구 호출에는 같은 `toolCallId` 가 있어 저장 형태를 바꾸지 않고 턴을 찾을 수 있다.
+
+턴별 기록의 `turnIndex` 를 화면의 턴 번호로 바로 쓰지 않는다. 폼 제출은 사용자 메시지를 남기지 않고 메모리 압축은 앞 메시지를 지워서 두 번호가 어긋난다. 마지막 턴의 기록만 있을 때는 짝을 찾지 못하고 끝났지만 앞 턴의 기록까지 있으면 다른 메시지에 붙는다. 마지막 기록을 늘 마지막 턴에 맞추지도 않는다. 정보 추출기의 턴이 실패하면 사용자 메시지는 남고 그 턴의 기록은 없어서 앞 턴의 기록이 한 칸씩 밀린다.
 
 ### 이어받은 첫 턴의 재개 스냅샷은 대기 표시를 옮긴다
 
@@ -224,4 +244,3 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 - **저장 형태는 바꾸지 않았다**: 폼 정보는 이미 대기 출력에 저장돼 있었고 프런트가 읽지 않았을 뿐이다. 조회 응답의 `outputData` 는 대기 이벤트와 같은 마스킹을 거친다([응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)).
 - **`running` 응답의 새 대기도 띄운다** (2026-12-24, NERV Task `CLE-T-RSXC52`): 턴 출력 저장과 실행 상태 전이는 따로 커밋될 수 있다. 전에는 그 사이에 조회한 응답의 새 대기를 넘겨서 카드가 다음 응답에서야 떴다.
 - **알려진 한계**: 노드가 턴을 돌리지 않고 같은 대기를 다시 보내면 턴 수가 그대로다. 보류 중인 카드가 없는데 온 카드 응답이 그렇다([SOP 에이전트 노드 — 확인 카드와 선택지 「응답」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#응답)). 소켓이 끊긴 화면은 이 대기를 알아채지 못해 AI 응답 대기 표시가 남는다. 화면을 새로 열면 맞는다.
-

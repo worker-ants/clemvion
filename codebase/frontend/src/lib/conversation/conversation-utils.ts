@@ -1,6 +1,12 @@
 import type { ConversationItem } from "@/lib/stores/execution-store";
 import type { RagSource, TurnRagDelta } from "./rag-types";
 import { tryParseJson } from "@/lib/utils/parse-json";
+import {
+  attachPresentations,
+  isLastTurnOpen,
+  matchTurnRecords,
+  turnsOfMessages,
+} from "./node-turns";
 
 /**
  * `ConversationTurn` wire shape carried inside `EXECUTION_WAITING_FOR_INPUT`
@@ -269,7 +275,7 @@ export function isAssistantContentBlank(content: unknown): boolean {
  *   - `system` → `{ type: "system" }` centered note row
  *
  * `turnIndex` is allocated only to `ai_user` / `ai_assistant` / `ai_tool`
- * items so debug lookups (`debugByTurn`) keep working; `presentation` and
+ * items so both sources show the same turn number; `presentation` and
  * `system` items carry `turnIndex: 0` because they don't participate in
  * AI-Agent turn counting (spec §1.1 — turn counter advances on ai_user only).
  */
@@ -487,9 +493,36 @@ interface ToolStatusInfo {
 }
 
 interface ConvertOptions {
-  debugByTurn?: Map<number, TurnDebugEntry>;
+  /** 노드가 센 턴 번호별 기록. 어느 AI 메시지의 것인지는 {@link matchTurnRecords} 가 정한다. */
+  turnRecords?: readonly TurnDebugEntry[];
+  /** 마지막 사용자 메시지를 아직 처리하는 중인지({@link isLastTurnOpen}). */
+  lastTurnOpen?: boolean;
   toolStatusByCallId?: Map<string, ToolStatusInfo>;
   metaModel?: string;
+}
+
+/** 턴 기록의 LLM 호출을 그 호출이 낸 AI 메시지의 자리에 하나씩 놓는다. */
+function llmCallsByMessage(
+  messages: readonly RawMessage[],
+  turnRecords: readonly TurnDebugEntry[],
+  lastTurnOpen: boolean,
+): Map<number, LlmCallEntry> {
+  const callAt = new Map<number, LlmCallEntry>();
+  if (turnRecords.length === 0) return callAt;
+  const matched = matchTurnRecords(
+    turnsOfMessages(messages),
+    turnRecords,
+    lastTurnOpen,
+  );
+  for (const { turn, record } of matched) {
+    // 옛 기록은 턴마다 호출 하나를 기록에 바로 싣는다.
+    const calls = record.llmCalls?.length ? record.llmCalls : [record];
+    turn.assistantAt.forEach((at, i) => {
+      const call = calls[i];
+      if (call) callAt.set(at, call);
+    });
+  }
+  return callAt;
 }
 
 /**
@@ -515,10 +548,14 @@ export function messagesToConversationItems(
 ): ConversationItem[] {
   if (!Array.isArray(messages) || messages.length === 0) return [];
 
-  const { debugByTurn, toolStatusByCallId, metaModel } = options;
+  const { turnRecords, lastTurnOpen, toolStatusByCallId, metaModel } = options;
+  const callAt = llmCallsByMessage(
+    messages,
+    turnRecords ?? [],
+    lastTurnOpen ?? false,
+  );
   const items: ConversationItem[] = [];
   let currentTurn = 0;
-  let assistantIdxInTurn = 0;
   // Track the most recent assistant tool calls so subsequent tool messages
   // can resolve their name / arguments by toolCallId.
   const callInfoByCallId = new Map<
@@ -526,7 +563,7 @@ export function messagesToConversationItems(
     { name: string; arguments?: string; turnIndex: number }
   >();
 
-  for (const msg of messages) {
+  for (const [at, msg] of messages.entries()) {
     // spec/5-system/6-websocket-protocol.md §4.4.6 — `source` defaults to
     // `'live'` when absent (older backends / persisted outputData).
     const isInjected = msg.source === "injected";
@@ -534,13 +571,8 @@ export function messagesToConversationItems(
     if (msg.role === "user") {
       // Only `live` user messages advance the turn counter. Injected user
       // messages (ConversationThread prepended an upstream node's turn) are
-      // displayed in the timeline but must NOT shift `currentTurn`, or the
-      // assistant's `turnIndex` would diverge from backend `turnCount` and
-      // the debug payload lookup in `debugByTurn` would miss.
-      if (!isInjected) {
-        currentTurn++;
-        assistantIdxInTurn = 0;
-      }
+      // displayed in the timeline but must NOT shift `currentTurn`.
+      if (!isInjected) currentTurn++;
       const presentation = isInjected
         ? parseInjectedPresentation(msg.content)
         : null;
@@ -568,22 +600,10 @@ export function messagesToConversationItems(
     if (msg.role === "assistant") {
       // For injected assistant messages (other AI Agent's turn prepended via
       // thread injection), keep the current turn so they group with whatever
-      // injected user messages preceded them. `assistantIdxInTurn` increment
-      // is also skipped — the current node's `llmCalls[]` only covers live
-      // assistant calls.
+      // injected user messages preceded them. They have no call record: the
+      // current node's `llmCalls[]` only covers live assistant calls.
       const turn = currentTurn || 1;
-      const debug = isInjected ? undefined : debugByTurn?.get(turn);
-
-      let callDebug: LlmCallEntry | undefined;
-      if (debug?.llmCalls && debug.llmCalls.length > 0) {
-        callDebug = debug.llmCalls[assistantIdxInTurn];
-      } else if (debug && assistantIdxInTurn === 0) {
-        callDebug = {
-          requestPayload: debug.requestPayload,
-          responsePayload: debug.responsePayload,
-          durationMs: debug.durationMs,
-        };
-      }
+      const callDebug = callAt.get(at);
 
       const resp = callDebug?.responsePayload as
         | Record<string, unknown>
@@ -629,13 +649,6 @@ export function messagesToConversationItems(
           outputTokens: (usage?.outputTokens as number) ?? undefined,
         },
       });
-
-      // Only advance the per-turn assistant index for live calls — injected
-      // assistant messages aren't backed by an entry in this node's
-      // `debugByTurn` so they shouldn't claim a `llmCalls[]` slot.
-      if (!isInjected) {
-        assistantIdxInTurn++;
-      }
       continue;
     }
 
@@ -768,8 +781,8 @@ export function parseHistoryMessages(
   const { raw, wrapper, resultNode, messages } = readStoredOutput(outputData);
   if (!messages) return [];
 
-  // Build turnIndex → debug lookup from persisted history. New shape lives
-  // under `meta.turnDebug`; legacy under `output._turnDebugHistory`.
+  // Turn records from persisted history. New shape lives under
+  // `meta.turnDebug`; legacy under `output._turnDebugHistory`.
   const topMeta =
     raw &&
     typeof raw === "object" &&
@@ -780,10 +793,6 @@ export function parseHistoryMessages(
   const debugHistory = ((topMeta?.turnDebug as TurnDebugEntry[] | undefined) ??
     (wrapper?._turnDebugHistory as TurnDebugEntry[] | undefined) ??
     []) as TurnDebugEntry[];
-  const debugByTurn = new Map<number, TurnDebugEntry>();
-  for (const entry of debugHistory) {
-    debugByTurn.set(entry.turnIndex, entry);
-  }
   const toolStatusByCallId = toolStatusMapFromDebug(debugHistory);
 
   const meta =
@@ -791,30 +800,21 @@ export function parseHistoryMessages(
     (wrapper?.metadata as Record<string, unknown> | undefined);
   const metaModel = (meta?.model as string | undefined) ?? undefined;
 
-  const items = messagesToConversationItems(messages, {
-    debugByTurn,
-    toolStatusByCallId,
-    metaModel,
-  });
-
-  // spec §7.10 — backend echoes accumulated render_* payloads on the final
-  // multi-turn output (also single-turn `out`) under `output.result.presentations`.
   // The execution-history page only reads NodeExecution.outputData (no live
-  // thread snapshot), so we re-attach the payloads to the **last assistant**
-  // ConversationItem here. That makes AssistantPresentationsBlock render the
-  // same inline preview the chat surface shows. When backend emits 0 payloads
-  // the array is omitted from output → no-op.
-  const presentations = resultNode?.presentations as
-    | PresentationPayload[]
-    | undefined;
-  if (presentations && presentations.length > 0) {
-    for (let i = items.length - 1; i >= 0; i--) {
-      if (items[i].type === "assistant") {
-        items[i] = { ...items[i], presentations };
-        break;
-      }
-    }
-  }
+  // thread snapshot), so the render_* payloads the backend echoes under
+  // `output.result.presentations` are attached to the messages here. That makes
+  // AssistantPresentationsBlock render the same inline preview the chat
+  // surface shows.
+  const items = attachPresentations(
+    messagesToConversationItems(messages, {
+      turnRecords: debugHistory,
+      lastTurnOpen: isLastTurnOpen(raw),
+      toolStatusByCallId,
+      metaModel,
+    }),
+    (resultNode?.presentations as PresentationPayload[] | undefined) ?? [],
+    "first",
+  );
 
   // spec/conventions/conversation-thread.md §9.10 CT-S9 + data-hydration-
   // surfaces §1 — `output.error` 가 set 된 multi-turn 종결 노드의 history
@@ -1044,7 +1044,7 @@ export function groupToolCallItems(items: ConversationItem[]): {
  * 않고 보조 관찰성 레인(「데이터 소스」)의 행만 추가하므로 「변환 함수 계약」 의
  * 1차 변환 등가성 정의 양변에 들어가지 않는다. 대신 **Inv-9** 가 References 탭·📚
  * chip 과의 `sources[]` 동일성을 규정하며, 그래서 호출자는 `turnRefIndex` 와
- * **동일 소스**(`aiMetadata.turnDebug`) 를 넘겨야 한다.
+ * **동일 소스**(`ragDeltasByShownTurn` 으로 화면의 턴 번호에 맞춘 기록) 를 넘겨야 한다.
  *
  * 삽입 위치는 같은 `turnIndex` 의 **첫 assistant 앞**이다. 행은 그 턴 전체의 청크
  * 모음이라 턴 머리에 두고, 시각도 그 assistant 항목의 시각(턴 기준 시각)을 그대로

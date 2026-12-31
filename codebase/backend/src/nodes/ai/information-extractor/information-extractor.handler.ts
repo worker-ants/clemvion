@@ -44,6 +44,7 @@ import type {
   LlmCallRecord,
   TurnDebugEntry,
 } from '../../../shared/llm-tracing/llm-call-record';
+import { appendTurnDebug } from '../../../shared/llm-tracing/turn-debug-history';
 
 import type { InformationExtractorEndReason } from '@workflow/ai-end-reason';
 /** ConversationThread injection debug echo snapshot (conversation-thread.md §5.3). */
@@ -934,10 +935,11 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       totalOutputTokens: state.totalOutputTokens + runResult.totalOutputTokens,
       totalThinkingTokens:
         state.totalThinkingTokens + runResult.totalThinkingTokens,
-      turnDebugHistory: [
-        ...state.turnDebugHistory,
-        { turnIndex, llmCalls, totalDurationMs: turnDurationMs },
-      ],
+      turnDebugHistory: appendTurnDebug(state.turnDebugHistory, {
+        turnIndex,
+        llmCalls,
+        totalDurationMs: turnDurationMs,
+      }),
     };
 
     const durationMs = Date.now() - processStartedAt;

@@ -535,7 +535,7 @@
     "codebase/frontend/src/components/editor/run-results/execution-history-panel.tsx": 1,
     "codebase/frontend/src/components/editor/run-results/renderers/assistant-presentations-block.tsx": 6,
     "codebase/frontend/src/components/editor/run-results/renderers/presentation-renderers.tsx": 1,
-    "codebase/frontend/src/components/editor/run-results/result-detail.tsx": 11,
+    "codebase/frontend/src/components/editor/run-results/result-detail.tsx": 10,
     "codebase/frontend/src/components/editor/run-results/result-timeline.tsx": 3,
     "codebase/frontend/src/components/editor/run-results/run-results-drawer.tsx": 1,
     "codebase/frontend/src/components/editor/run-results/use-result-detail-waiting.ts": 1,

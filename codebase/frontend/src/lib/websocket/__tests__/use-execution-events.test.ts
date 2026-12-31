@@ -1952,6 +1952,38 @@ describe("useExecutionEvents", () => {
       });
     });
 
+    it("폼 제출로 시작한 턴의 ai_message 는 호출 기록을 그 턴의 답에 붙인다", () => {
+      useExecutionStore.getState().startExecution("exec-1");
+      const { aiMessage } = bind();
+
+      aiMessage!({
+        nodeId: "agent-1",
+        message: "접수했어요",
+        // 노드는 폼 제출도 턴으로 센다. 화면의 사용자 메시지는 하나다.
+        turnCount: 2,
+        messages: [
+          { role: "user", content: "신청할게요" },
+          {
+            role: "assistant",
+            content: "",
+            toolCalls: [{ id: "f1", name: "render_form", arguments: "{}" }],
+          },
+          {
+            role: "tool",
+            toolCallId: "f1",
+            content: '{"ok":true,"type":"form_submitted","data":{}}',
+          },
+          { role: "assistant", content: "접수했어요" },
+        ],
+        llmCalls: [{ requestPayload: {}, responsePayload: {}, durationMs: 120 }],
+      });
+
+      const answers = useExecutionStore
+        .getState()
+        .conversationMessages.filter((item) => item.type === "assistant");
+      expect(answers.map((item) => item.durationMs)).toEqual([undefined, 120]);
+    });
+
     it("ai_message snapshot supersedes prior pending tool items (dedup by toolCallId)", () => {
       useExecutionStore.getState().startExecution("exec-1");
       const { toolStarted, aiMessage } = bind();

@@ -9,6 +9,8 @@ import {
   isAiResumedWaitingEnvelope,
   readCrashedAiTurn,
   userMessageSignalApplies,
+  withConversationMeta,
+  withStoredTurnDebug,
 } from './ai-conversation-helpers';
 
 describe('aiWaitingInteractionTypeOf', () => {
@@ -367,5 +369,68 @@ describe('crashedTurnPayloadOf — 재생할 턴을 재개 job 의 모양으로'
     ],
   ] as const)('%j', (interaction, payload) => {
     expect(crashedTurnPayloadOf(interaction)).toEqual(payload);
+  });
+});
+
+describe('withConversationMeta', () => {
+  const state = {
+    model: 'gpt-4o',
+    totalInputTokens: 30,
+    totalOutputTokens: 3,
+    turnDebugHistory: [{ turnIndex: 1 }],
+  };
+
+  it.each(['ai_agent', 'information_extractor'])(
+    '%s: 누적치와 턴별 기록을 싣고 핸들러가 넣은 값은 그대로 둔다',
+    (nodeType) => {
+      const persisted: Record<string, unknown> = {
+        meta: { interactionType: 'ai_form_render', memory: { recalled: 1 } },
+      };
+      withConversationMeta(nodeType, persisted, state);
+      expect(persisted.meta).toMatchObject({
+        interactionType: 'ai_form_render',
+        memory: { recalled: 1 },
+        model: 'gpt-4o',
+        totalTokens: 33,
+        turnDebug: [{ turnIndex: 1 }],
+      });
+    },
+  );
+
+  it.each([
+    ['기록을 직접 싣는 SOP 에이전트', 'sop_agent', state],
+    ['대화가 아닌 노드', 'form', state],
+    ['재개 상태가 없는 출력', 'ai_agent', undefined],
+  ])('%s: 바꾸지 않는다', (_name, nodeType, resumeState) => {
+    const persisted: Record<string, unknown> = { meta: { a: 1 } };
+    withConversationMeta(nodeType, persisted, resumeState);
+    expect(persisted).toEqual({ meta: { a: 1 } });
+  });
+});
+
+describe('withStoredTurnDebug', () => {
+  const outputData = {
+    meta: { turnDebug: [{ turnIndex: 1 }, { turnIndex: 2 }, { turnIndex: 3 }] },
+  };
+
+  it('같은 출력의 기록을 끝난 턴까지만 붙인다', () => {
+    const state = { turnCount: 2 };
+    expect(withStoredTurnDebug(state, outputData)).toEqual({
+      turnCount: 2,
+      turnDebugHistory: [{ turnIndex: 1 }, { turnIndex: 2 }],
+    });
+    expect(state).toEqual({ turnCount: 2 });
+  });
+
+  it('상태에 기록이 이미 있으면 그대로 둔다', () => {
+    const state = { turnCount: 2, turnDebugHistory: [] };
+    expect(withStoredTurnDebug(state, outputData)).toBe(state);
+  });
+
+  it.each([
+    ['끝난 턴이 없는 상태', {}, outputData],
+    ['기록이 없는 출력', { turnCount: 1 }, { meta: {} }],
+  ])('붙일 기록이 없으면 상태를 그대로 둔다: %s', (_label, state, output) => {
+    expect(withStoredTurnDebug(state, output)).toBe(state);
   });
 });

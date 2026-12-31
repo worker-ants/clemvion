@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-MULTI"
 title: "AI 에이전트 노드 출력 — 멀티턴"
 type: "design"
-version: 12
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "bd45c1fbd99c530441f1ef5f953a36b601c0f66c1db121197a8573ac55e02031"
+content_hash: "acb818e04fa0ce80cbee193a86015a90abe59d86c4c1fa8060b476cd132a5a8e"
 read_as: "approved_fallback"
-task: "CLE-T-G26ZXA"
+task: "CLE-T-8MR72P"
 source_paths: []
-mirror_sha256: "366d4c90c76bddf2f362a387c3cea20a917c43a66b5df7fdbb0172aee62e9c63"
-etag: "sha256-cf9b641c42e038e9115a98b740e0e04410f1a34c60ba62d3ae3f9d7b8499a155"
+mirror_sha256: "d07e7c73e9fdee1e6f93457508f5148dfbd22d8ef72844e351daa3233e5bc6c5"
+etag: "sha256-c6d48392afa772a9227475827d6c2ea8da16878771afce0bfff473910a7fe38d"
 ---
 ## 개요
 
@@ -96,7 +96,7 @@ etag: "sha256-cf9b641c42e038e9115a98b740e0e04410f1a34c60ba62d3ae3f9d7b8499a155"
 | `status` | `"waiting_for_input"` | 핸들러 반환 | 엔진이 실행을 멈춘다 |
 | `_resumeState` | object(최상위) | 핸들러 반환 | 다음 턴 처리용 내부 상태. 표현식 resolver 에 노출하지 않는다(Principle 4.2). 저장과 재개는 아래 수명 주기 표를 따른다 |
 | `_resumeState.ragSources` | Array | `RagAccumulator`(상한) | 최근 `MAX_RESUME_RAG_SOURCES = 200` 건만 둔다. 긴 대화에서 `outputData` JSONB 비대화를 막는다. 잘린 청크는 이후 중복 제거에서 빠진다(의도한 절충) |
-| `_resumeState.turnDebugHistory` | Array | 핸들러 반환 | 최근 `MAX_TURN_DEBUG_HISTORY = 50` 턴만 둔다 |
+| `_resumeState.turnDebugHistory` | Array | 핸들러 반환 | 지금까지의 턴별 기록. 저장할 때 `meta.turnDebug` 로 옮긴다. 표시물은 `allPresentations` 에 쌓는다([보관 범위](CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-기록의-보관-범위)) |
 | `_resumeState.pendingFormToolCall` | object? | 핸들러 반환 | `render_form` 이 불려 폼 제출을 기다릴 때만 있다. 형태는 `{ toolCallId: string, formConfig: object }`. 다음 `execution.submit_form` 을 `toolCallId` 로 대조해 맞으면 tool_result 를 채워 LLM 을 다시 부르고 이 필드를 지운다. `interactionType: 'ai_form_render'` 진입과 이 필드 존재는 1:1 불변식이다. 엔진의 입력 대기 이벤트는 이 객체를 그대로 `conversationConfig.pendingFormToolCall` 로 싣는다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)) |
 
 `_resumeState` 는 `output` 밖 최상위 필드라 자격 증명 누락과 누적 비대화 우려로 표현식 자동완성에도 노출하지 않는다.
@@ -106,7 +106,7 @@ etag: "sha256-cf9b641c42e038e9115a98b740e0e04410f1a34c60ba62d3ae3f9d7b8499a155"
 | 필드 | 수명 주기 | 영속 | 소비 |
 | --- | --- | --- | --- |
 | `_resumeState` | 한 턴 처리 구간 안에서만 있다. park 는 늘 코루틴·컨텍스트를 풀므로 턴 사이에 메모리에 남지 않는다. DB 영속 때 AI 턴 처리(`AiTurnOrchestratorService`)가 전체 상태를 무조건 지운다(자격 증명·rawConfig·턴 디버그를 담을 수 있음) | 비영속 | 다음 턴 재개 때 rehydration 이 `_resumeCheckpoint` 에서 다시 만든다. 턴 처리 뒤 새 `_resumeCheckpoint` 로 갱신한다 |
-| `_resumeCheckpoint` (AI 에이전트·정보 추출기, 정보 추출기는 `partialResult`·`collectionRetryCount` 추가) | 입력 대기 진입과 매 턴 영속 시점에 엔진이 `_resumeState` 의 자격 증명을 뺀 부분집합을 싣는다. 저장 때 지우지 않고 남긴다. `_retryState` 와 같은 배제 정책이지만 TTL(`expiresAt`)이 없고(대화는 오래 뒤에도 재개 가능) `lastUserMessage` 가 없다(재개 때 도착한 메시지를 그대로 처리) | `NodeExecution.outputData._resumeCheckpoint` | 매 턴 재개 때 엔진이 읽는다. 같은 인스턴스·재시작·다른 인스턴스 모두 rehydration 한 경로다. `schemaVersion` 검사 → 맥락 결합 필드 재유도(조작 필드는 `node.config` 재평가, 식별 필드 `workflowId`·`nodeExecutionId`·`workspaceId` 는 호출 측 컨텍스트, `dryRun` 은 `variables.__dryRun`) → `_resumeState` 재구성(핵심 필드가 없으면 기본값 보강) → 멀티턴 반복 재진입. 없거나 손상되거나 미래 버전이면 우아하게 초기화한다(`RESUME_INCOMPATIBLE_STATE`) |
+| `_resumeCheckpoint` (AI 에이전트·정보 추출기, 정보 추출기는 `partialResult`·`collectionRetryCount` 추가) | 입력 대기 진입과 매 턴 영속 시점에 엔진이 `_resumeState` 의 자격 증명을 뺀 부분집합을 싣는다. 저장 때 지우지 않고 남긴다. `_retryState` 와 같은 배제 정책이지만 TTL(`expiresAt`)이 없고(대화는 오래 뒤에도 재개 가능) `lastUserMessage` 가 없다(재개 때 도착한 메시지를 그대로 처리) | `NodeExecution.outputData._resumeCheckpoint` | 매 턴 재개 때 엔진이 읽는다. 같은 인스턴스·재시작·다른 인스턴스 모두 rehydration 한 경로다. `schemaVersion` 검사 → 맥락 결합 필드 재유도(조작 필드는 `node.config` 재평가, 식별 필드 `workflowId`·`nodeExecutionId`·`workspaceId` 는 호출 측 컨텍스트, `dryRun` 은 `variables.__dryRun`) → `_resumeState` 재구성(핵심 필드가 없으면 기본값 보강, 턴별 기록은 같은 출력의 `meta.turnDebug` 에서 읽음) → 멀티턴 반복 재진입. 없거나 손상되거나 미래 버전이면 우아하게 초기화한다(`RESUME_INCOMPATIBLE_STATE`) |
 | `_retryState` | 재시도 가능 에러로 끝날 때 `buildMultiTurnFinalOutput` 이 싣는다. 저장 때 지우지 않고 남긴다 | `NodeExecution.outputData._retryState` | WS `execution.retry_last_turn` 이 `nodeExecutionId` 로 찾아 `expiresAt` 을 확인하고 새 NodeExecution 행을 만들어 멀티턴 반복에 다시 들어간다. TTL 이 지나거나 한 번 쓰면 `RETRY_STATE_NOT_FOUND` 로 응답한다 |
 
 메모리 범위 키와 추출 기준점은 저장해 이어받는다([멀티턴 대화의 메모리 설정](../CLE-AI/CLE-AI-MEMORY.md#멀티턴-대화의-메모리-설정)).
@@ -217,7 +217,7 @@ LLM 이 조건 도구를 불렀을 때다. 형태는 단일 턴 조건 매칭과
 }
 ```
 
-`meta.inputTokens`·`outputTokens`·`totalTokens` 는 멀티턴 누적 합이다. 턴별 토큰은 `meta.turnDebug[i].llmCalls[j].responsePayload.usage` 에서 본다.
+`meta.inputTokens`·`outputTokens`·`totalTokens` 는 대화의 끝난 턴에서 성공한 LLM 호출을 모두 더한 값이다. 실패한 턴의 호출, 롤링 요약, 메모리 추출 호출은 넣지 않는다. 턴별 토큰은 `meta.turnDebug[i].llmCalls[j].responsePayload.usage` 에서 본다.
 
 ## 멀티턴 사용자 종료 (`user_ended`)
 
@@ -358,9 +358,9 @@ LLM 이 조건 도구를 불렀을 때다. 형태는 단일 턴 조건 매칭과
 
 ### 마지막 턴 재시도 성공 뒤 다운스트림으로 진행하는 이유
 
-**문제**: 처음 구현은 `retry_last_turn` 으로 재진입한 턴이 성공해도 실행을 바로 `COMPLETED` 로 마감해, 그 AI 노드의 다운스트림 노드(예: HTTP Request, Send Email)가 실행되지 않았다. "노드 단위 재시도" 라는 표현은 워크플로우 [재실행](../CLE-EXEC/CLE-EXEC-RERUN.md) 과 구분(실행 단위 대 노드 단위)하려는 뜻이었지만, 일부 독자는 "다운스트림도 일부러 막는다" 로 읽을 수 있었다.
+**문제**: 처음 구현은 `retry_last_turn` 으로 재진입한 턴이 성공해도 실행을 바로 `COMPLETED` 로 마감해 그 AI 노드의 다운스트림 노드(예: HTTP Request, Send Email)가 실행되지 않았다.
 
-**결정**: 재시도가 성공하면 새로 만든 NodeExecution 은 일반 노드 `COMPLETED` 와 같이 다운스트림으로 진행한다. 재시도 단위는 "마지막 LLM 호출 재진입" 까지이고 그 결과의 순회·종결 정책은 일반 노드와 같다. 이는 "성공한 노드는 출력 포트 다운스트림으로 진행한다" 는 엔진 기본 불변식을 그대로 적용한 것이지 새 정책이 아니다.
+**결정**: 재시도가 성공하면 새로 만든 NodeExecution 은 일반 노드 `COMPLETED` 와 같이 다운스트림으로 진행한다. "성공한 노드는 출력 포트 다운스트림으로 진행한다" 는 엔진 기본 불변식을 그대로 적용한 것이다.
 
 **기각한 대안**
 
@@ -396,5 +396,4 @@ form · buttons 경로만 `resumed` 스냅샷을 내던 계약을 사람 결정�
 결정일: 2026-12-20
 
 핸들러는 전부터 폼 정보를 `output.interaction` 에 실었지만 이 문서의 입력 대기 표에는 없었다. 실행 화면을 새로 열면 대기 이벤트를 받지 못하므로 화면은 저장된 이 필드로 폼을 복원한다. 화면이 읽는 값이 되었으므로 계약으로 적었다. 이 값은 사용자 입력 기록이 아니라서 노드 출력 규약 Principle 4 의 예외다. 구현이 먼저 있어 이름과 자리를 그대로 두었다. `output.interaction` 이 있는지만 보고 재개된 출력이라고 판단하면 안 되고 `status` 나 `type` 을 봐야 한다. 저장 형태와 조회 응답의 마스킹은 바꾸지 않았다. 이 결정은 NERV Task `CLE-T-G4RZ2Y` 에서 내렸다.
-
 

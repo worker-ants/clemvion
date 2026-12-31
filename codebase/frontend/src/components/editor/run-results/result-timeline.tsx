@@ -23,6 +23,10 @@ import { ConversationTimelineItem } from "./conversation-timeline-item";
 import { parseHistoryMessages } from "./conversation-utils";
 import { mergeRagRetrievalItems } from "@/lib/conversation/conversation-utils";
 import { groupToolCallItems } from "@/lib/conversation/conversation-utils";
+import {
+  isLastTurnOpen,
+  ragDeltasByShownTurn,
+} from "@/lib/conversation/node-turns";
 import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/date";
 import { formatDuration } from "./utils";
@@ -163,7 +167,11 @@ function TimelineRow({
   // 로 **같은 함수**를 태워 동일 배열을 만든다.
   const items = mergeRagRetrievalItems(
     baseItems,
-    extractAiMetadata(result.outputData)?.turnDebug ?? [],
+    ragDeltasByShownTurn(
+      baseItems,
+      extractAiMetadata(result.outputData)?.turnDebug ?? [],
+      isLastTurnOpen(result.outputData),
+    ),
   );
 
   // Turn counter derivation for AI multi-turn rows.

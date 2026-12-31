@@ -687,6 +687,32 @@ describe("appendStoredMessages — 그 턴의 presentations", () => {
     expect(next.appended).toBe(false);
   });
 
+  it("두 턴을 한꺼번에 붙이면 폼은 폼을 띄운 턴의 AI 메시지에 붙인다", () => {
+    const next = appendStoredMessages(
+      TURN1_ITEMS,
+      TURN1_APPLIED,
+      stored(
+        [
+          ...TURN1,
+          u("신청"),
+          call("f1", "render_form"),
+          result("f1", '{"ok":true,"type":"form_submitted"}'),
+          a("접수했어요"),
+        ],
+        { presentations: [form("f1")] },
+      ),
+    );
+
+    expect(outline(next.items).slice(2)).toEqual([
+      "user:신청:2",
+      "assistant::2",
+      "tool:render_form:2",
+      "assistant:접수했어요:2",
+    ]);
+    expect(next.items[3].presentations).toEqual([form("f1")]);
+    expect(next.items[5].presentations).toBeUndefined();
+  });
+
   it("새 행에 아직 AI 메시지가 없으면 저장된 폼을 앞 노드의 메시지에 붙이지 않는다", () => {
     const next = appendStoredMessages(
       TURN1_ITEMS,

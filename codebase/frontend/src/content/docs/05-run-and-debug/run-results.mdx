@@ -199,6 +199,8 @@ AI Agent / Information Extractor의 Multi Turn 실행은 타임라인에서 접�
   { name: "노드 자체(메시지 미선택)", type: "노드 레벨 탭", description: "LLM Usage 탭에서 노드 전체 토큰·호출 수 집계를 확인할 수 있어요." }
 ]} />
 
+Multi Turn AI 에이전트와 정보 추출기의 턴별 호출 기록은 최근 50턴까지 보관해요. 기록이 크면 오래된 턴의 요청 내용부터 지워서 Request 탭에 **요청 페이로드 없음**으로 표시돼요. 그래도 크면 오래된 턴의 기록을 통째로 지워요. 노드 전체의 토큰 집계는 지워진 턴까지 더한 값이고 LLM 호출 횟수는 남아 있는 기록만 센 값이에요. 대화에 보여 준 표나 차트 같은 카드도 많이 쌓이면 오래된 것부터 지워요.
+
 <Callout type="tip">
 Text Classifier는 단일 호출 노드라 타임라인에 assistant 메시지가 없어요. 대신 노드 레벨의 `LLM Usage` 탭에서 호출 결과의 토큰·모델 정보를 확인할 수 있어요.
 </Callout>
