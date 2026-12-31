@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SopTraceEvent } from "@/lib/sop-trace/sop-trace-events";
+import type { ConversationItem } from "@/lib/stores/execution-store";
 import {
   extractSopAgentResult,
   findSopLlmCallRecord,
@@ -375,5 +376,22 @@ describe("findSopLlmCallRecord", () => {
       responsePayload: { r: 1 },
       durationMs: undefined,
     });
+  });
+
+  it("앞 노드의 대화가 있으면 노드의 턴 순서로 기록을 찾는다", () => {
+    const outputData = { config: {}, output: { result: {} } };
+    const record = (name: string) => ({
+      requestPayload: { q: name },
+      responsePayload: { r: name },
+    });
+    const items: ConversationItem[] = [
+      { type: "user", content: "질문 가", turnIndex: 1, isFromOtherRow: true },
+      { type: "assistant", content: "답 가", turnIndex: 1, isFromOtherRow: true, ...record("가") },
+      { type: "user", content: "질문 나", turnIndex: 2 },
+      { type: "assistant", content: "답 나", turnIndex: 2, ...record("나") },
+    ];
+    expect(findSopLlmCallRecord(outputData, items, 1, 0)).toMatchObject(record("나"));
+    // 노드의 두 번째 턴은 아직 없다. 화면 번호가 2 인 답은 첫 턴의 것이다.
+    expect(findSopLlmCallRecord(outputData, items, 2, 0)).toBeNull();
   });
 });

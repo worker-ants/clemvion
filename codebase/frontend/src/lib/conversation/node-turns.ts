@@ -140,7 +140,7 @@ export function turnsOfItems(items: readonly ConversationItem[]): NodeTurn[] {
   return countTurns(items.map(eventOfItem));
 }
 
-/** 이 노드 실행이 만든 답인지. 검색 기록은 이런 답에만 붙인다(CLE-EXEC-PREVIEW 「UI 불변량」). */
+/** 이 노드 실행이 만든 답인지. 검색 기록과 LLM 호출 기록은 이런 답에만 붙인다(CLE-EXEC-PREVIEW 「UI 불변량」). */
 export function isOwnAnswer(item: ConversationItem): boolean {
   return item.type === "assistant" && !item.isInjected && !item.isFromOtherRow;
 }

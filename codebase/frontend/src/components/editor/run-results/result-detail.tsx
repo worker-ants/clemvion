@@ -223,7 +223,7 @@ interface NodeDetailTabsProps {
   /**
    * Currently-selected conversation message (from store) — drives the
    * "message-level" view where only a reduced set of tabs applies:
-   *   - user / tool → Preview only
+   *   - user / tool / 다른 노드 실행의 답 → Preview only
    *   - assistant → Preview + Response + Request + LLM Usage
    * When `null` we render the node-level view (all tabs, incl. LLM Usage).
    */
@@ -264,8 +264,9 @@ function NodeDetailTabs({
   const showPreview = hasPreview ?? (isPresentation && !!result.outputData);
   const aiNode = isAiNode(result.nodeType);
   const messageLevel = selectedMessage != null;
-  const isAssistantSelected =
-    messageLevel && selectedMessage?.type === "assistant";
+  // 턴 번호는 실행 전체에서 세므로 다른 노드 실행의 답과 같을 수 있다. 그 답의 호출과 검색 기록은 그 노드의 행에 있다.
+  const isOwnAnswerSelected =
+    selectedMessage != null && isOwnAnswer(selectedMessage);
 
   const unwrapped = unwrapNodeOutput(result.outputData);
 
@@ -275,6 +276,7 @@ function NodeDetailTabs({
   //     message-level selections.
   //   - Response / Request: flattened single-call panes; only when an
   //     assistant message is selected (user / tool messages have no LLM call).
+  //     다른 노드 실행의 답이나 주입된 답을 골라도 숨긴다. LLM Usage · References 도 같다.
   //   - LLM Usage: node-level aggregate for AI nodes, plus per-call usage
   //     when an assistant message is selected.
   //   - References: AI 노드에서 KB 가 시도된 경우 노출. node-level (메시지
@@ -284,19 +286,16 @@ function NodeDetailTabs({
   const hasMeta = !messageLevel && !!unwrapped.meta && Object.keys(unwrapped.meta).length > 0;
   const hasPort = !messageLevel && unwrapped.port != null;
   const hasStatus = !messageLevel && unwrapped.status != null;
-  // 턴 번호는 실행 전체에서 세므로 다른 노드 실행의 답과 같을 수 있다.
-  const selectedTurnRefs =
-    isAssistantSelected && isOwnAnswer(selectedMessage!)
-      ? aiMetadata?.turnDebug.find(
-          (t) => t.turnIndex === selectedMessage!.turnIndex,
-        ) ?? null
-      : null;
+  const selectedTurnRefs = isOwnAnswerSelected
+    ? aiMetadata?.turnDebug.find(
+        (t) => t.turnIndex === selectedMessage!.turnIndex,
+      ) ?? null
+    : null;
   const hasReferences =
     aiNode &&
     !!aiMetadata &&
     (messageLevel
-      ? isAssistantSelected &&
-        !!selectedTurnRefs &&
+      ? !!selectedTurnRefs &&
         (selectedTurnRefs.ragSources.length > 0 ||
           !!selectedTurnRefs.ragDiagnostics?.attempted)
       : aiMetadata.ragSources.length > 0 ||
@@ -309,12 +308,12 @@ function NodeDetailTabs({
     { id: "preview", label: t("editor.runResults.tabPreview"), show: showPreview },
     { id: "input", label: t("editor.runResults.tabInput"), show: !messageLevel },
     { id: "output", label: t("editor.runResults.tabOutput"), show: !messageLevel },
-    { id: "response", label: t("editor.runResults.tabResponse"), show: aiNode && isAssistantSelected },
-    { id: "request", label: t("editor.runResults.tabRequest"), show: aiNode && isAssistantSelected },
+    { id: "response", label: t("editor.runResults.tabResponse"), show: aiNode && isOwnAnswerSelected },
+    { id: "request", label: t("editor.runResults.tabRequest"), show: aiNode && isOwnAnswerSelected },
     {
       id: "llm_usage",
       label: t("editor.runResults.tabLlmUsage"),
-      show: aiNode && (!messageLevel || isAssistantSelected),
+      show: aiNode && (!messageLevel || isOwnAnswerSelected),
     },
     { id: "references", label: t("editor.runResults.tabReferences"), show: hasReferences },
     { id: "config", label: t("editor.runResults.tabConfig"), show: !messageLevel },
@@ -351,7 +350,7 @@ function NodeDetailTabs({
   // LlmInformationTab, so internal state would otherwise reset). Resets to
   // 0 when the selected assistant message changes via the "adjusting state
   // while rendering" pattern (avoids a setState-in-effect cascade).
-  const selectedTurnIndex = isAssistantSelected
+  const selectedTurnIndex = isOwnAnswerSelected
     ? selectedMessage!.turnIndex
     : null;
   const [callTurnKey, setCallTurnKey] = useState<number | null>(
@@ -402,7 +401,7 @@ function NodeDetailTabs({
             ieSnapshot={extractIeSnapshot(result.outputData)}
           />
         )}
-        {effectiveActiveTab === "response" && isAssistantSelected && (
+        {effectiveActiveTab === "response" && isOwnAnswerSelected && (
           <LlmInformationTab
             key={`msg-${selectedMessage!.turnIndex}`}
             result={result}
@@ -414,7 +413,7 @@ function NodeDetailTabs({
             onSelectCallIndex={setSelectedCallIndex}
           />
         )}
-        {effectiveActiveTab === "request" && isAssistantSelected && (
+        {effectiveActiveTab === "request" && isOwnAnswerSelected && (
           <LlmInformationTab
             key={`msg-${selectedMessage!.turnIndex}`}
             result={result}
@@ -427,7 +426,7 @@ function NodeDetailTabs({
           />
         )}
         {effectiveActiveTab === "llm_usage" && (
-          isAssistantSelected ? (
+          isOwnAnswerSelected ? (
             <LlmInformationTab
               key={`msg-${selectedMessage!.turnIndex}`}
               result={result}
