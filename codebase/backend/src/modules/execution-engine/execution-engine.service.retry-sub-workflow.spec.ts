@@ -164,6 +164,21 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
     return row;
   };
 
+  /** 실패한 턴이 저장하는 다시 시도할 상태. */
+  const savedRetryState = () => ({
+    messages: [
+      { role: 'system', content: 'sys' },
+      { role: 'user', content: 'first' },
+      { role: 'assistant', content: 'ack' },
+    ],
+    turnCount: 1,
+    totalInputTokens: 10,
+    totalOutputTokens: 5,
+    toolCalls: 0,
+    model: 'test-model',
+    expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+  });
+
   /** 재시도 명령이 만든 새 행. 부모는 옛 행에서 옮긴 값이다. */
   const addSpawnedRow = (
     parentNodeExecutionId: string | null,
@@ -171,19 +186,9 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
   ) =>
     addRow(SPAWNED, 'ai', NodeExecutionStatus.RUNNING, parentNodeExecutionId, {
       _retryState: {
-        messages: [
-          { role: 'system', content: 'sys' },
-          { role: 'user', content: 'first' },
-          { role: 'assistant', content: 'ack' },
-        ],
-        turnCount: 1,
-        totalInputTokens: 10,
-        totalOutputTokens: 5,
-        toolCalls: 0,
-        model: 'test-model',
+        ...savedRetryState(),
         lastUserMessage: 'please retry me',
         lastUserMessageSource: 'ai_message',
-        expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
         ...retryState,
       },
     });
@@ -236,20 +241,33 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
       validate: () => ({ valid: true, errors: [] }),
       execute: jest.fn(),
       processMultiTurnMessage: jest.fn(async () => turn()),
-      // 턴이 던지면 엔진이 이 출력으로 노드를 `failed` 로 마감한다.
-      endMultiTurnConversation: jest.fn(() => ({
-        config: { mode: 'multi_turn' },
-        output: {
-          error: {
-            code: 'LLM_RATE_LIMIT',
-            message: '429',
-            details: { retryable: true },
+      // 턴이 던지면 엔진이 이 출력으로 노드를 `failed` 로 마감한다. AI 에이전트처럼 다시 시도할 상태를 싣는다.
+      endMultiTurnConversation: jest.fn(
+        (
+          _state: unknown,
+          _endReason: string,
+          _error: unknown,
+          lastUserMessage: string,
+          lastUserMessageSource: string,
+        ) => ({
+          config: { mode: 'multi_turn' },
+          output: {
+            error: {
+              code: 'LLM_RATE_LIMIT',
+              message: '429',
+              details: { retryable: true },
+            },
           },
-        },
-        meta: { interactionType: 'ai_conversation', model: 'test-model' },
-        port: 'error',
-        status: 'ended',
-      })),
+          meta: { interactionType: 'ai_conversation', model: 'test-model' },
+          port: 'error',
+          status: 'ended',
+          _retryState: {
+            ...savedRetryState(),
+            lastUserMessage,
+            lastUserMessageSource,
+          },
+        }),
+      ),
     } as unknown as NodeHandler & {
       execute: jest.Mock;
       processMultiTurnMessage: jest.Mock;
@@ -741,6 +759,36 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
           }) as unknown,
         }),
       ]);
+    });
+
+    // 호출 깊이가 새 호출 경로와 어긋나면 이 뒤로는 그 노드를 다시 시도할 수 없다.
+    it('새 실패 기록에도 호출 깊이를 적어 한 번 더 다시 시도할 수 있다', async () => {
+      armGraphs(subGraph(), midGraph(), topGraph(MID_WF));
+      const { spawned } = seedTwoLevels();
+      registerAgent(failedTurn);
+      await retry();
+      const { _retryState: retryState } = spawned.outputData as {
+        _retryState?: Record<string, unknown>;
+      };
+      expect(retryState).toMatchObject({
+        callDepth: 2,
+        lastUserMessage: 'please retry me',
+      });
+
+      const second = addRow(
+        'ne-second',
+        'ai',
+        NodeExecutionStatus.RUNNING,
+        spawned.parentNodeExecutionId as string,
+        { _retryState: retryState },
+      );
+      const handler = registerAgent(endedTurn);
+      await retryTurnService.applyRetryLastTurn(executionId, 'ne-second');
+      await flushPromises();
+
+      expect(handler.processMultiTurnMessage).toHaveBeenCalledTimes(1);
+      expect(second.status).toBe(NodeExecutionStatus.COMPLETED);
+      expect(h.dbExecutionStatus).toBe(ExecutionStatus.COMPLETED);
     });
 
     it('턴이 실패한 뒤 실행이 중지됐으면 호출 노드의 에러 포트로 이어 가지 않는다', async () => {
