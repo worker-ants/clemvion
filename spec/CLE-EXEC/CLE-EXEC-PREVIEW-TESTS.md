@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-TESTS"
 title: "대화 미리보기 — 회귀 차단 시나리오"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "611414193096a1cff45ed30db536915b252369564e22b05cafba0e626fc5f376"
+content_hash: "f3528dc11501f05cf988e402bd4ca9e85849fe05935eaf3fd21766741be157f9"
 read_as: "approved_fallback"
-task: "CLE-T-MJ1G0V"
+task: "CLE-T-S31RCQ"
 source_paths: []
-mirror_sha256: "a481a339eeff3088266eb5f6ead7e17e192a1e04ab9a2c332631fddb04a50865"
-etag: "sha256-aa335c802251a143b2b464da02d1c220b73ac5ddad9cb6bdc8e7d6f8c6ae3e5b"
+mirror_sha256: "c1013ce1b7d11b3e912de6fb302bf3ddfa3cc007a81f4bb2d9e29c2c02f5ee1e"
+etag: "sha256-455d9c762032357fb85068ec4b01d5dbbdcc2ac05490ad65e555c0ea6622433a"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-aa335c802251a143b2b464da02d1c220b73ac5ddad9cb6bdc8e7d6f8c6ae3e5b"
 
 ## 회귀 차단 시나리오
 
-[대화 미리보기](CLE-EXEC-PREVIEW.md) 와 하위 문서의 규칙이나 대화 타임라인 관련 코드(`conversation-inspector.tsx`, `conversation-utils.ts`, `append-stored-messages.ts`, `use-execution-events.ts`, `execution-event-payload.ts`, `result-timeline.tsx`, `conversation-timeline-item.tsx`, 그리고 탭 가시성·데이터 소스 선택의 렌더 게이트가 있는 **`result-detail.tsx`**)를 고치는 PR 은 아래 시나리오의 **단위 테스트 통과가 의무**다. 사용자가 눈으로 확인하는 것에 기대지 않는다. `CT-S*` ID 는 이 절 안에서만 쓴다. 두 화면의 시각 일관성 시나리오(CT-S8)도 의무다.
+[대화 미리보기](CLE-EXEC-PREVIEW.md) 와 하위 문서의 규칙이나 대화 타임라인 관련 코드(`conversation-inspector.tsx`, `conversation-utils.ts`, `append-stored-messages.ts`, `use-execution-events.ts`, `execution-event-payload.ts`, `apply-execution-snapshot.ts`, `continues-failed-row.ts`, `result-timeline.tsx`, `conversation-timeline-item.tsx`, 그리고 탭 가시성·데이터 소스 선택의 렌더 게이트가 있는 **`result-detail.tsx`**)를 고치는 PR 은 아래 시나리오의 **단위 테스트 통과가 의무**다. 사용자가 눈으로 확인하는 것에 기대지 않는다. `CT-S*` ID 는 이 절 안에서만 쓴다. 두 화면의 시각 일관성 시나리오(CT-S8)도 의무다.
 
 | ID | 시나리오 | 검증 | 1차 테스트 파일 |
 | --- | --- | --- | --- |

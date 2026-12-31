@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-DRAWER"
 title: "에디터 실행과 디버깅 — 실행 결과 드로어"
 type: "design"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "fa52e3839d30742028e890dd0e8c8c06e233c62d6b666f11de7e5cbd821afa74"
+content_hash: "af85f9f4fa6e13074fd023d1a2a24f3a124b7a2831cd24bb270d750e6c88d8ed"
 read_as: "approved_fallback"
-task: "CLE-T-MJ1G0V"
+task: "CLE-T-S31RCQ"
 source_paths: []
-mirror_sha256: "2586b8e143619246f5eebcbacafe55baa8dd5a80b5c9a6bd8dae825bd4a0f35b"
-etag: "sha256-a4f56afa53ca07db638e1a169174cc048663ac136a9ada030024e998b8a30c28"
+mirror_sha256: "9f0e2ac921beecb565c9014cb30430f9e72d5b2db712d621aad7e6c3a22f9fa7"
+etag: "sha256-3f2ae7a30158885cdf245bcff095478c4dc62bc2d1bef2f8ef0d8b88bd664acf"
 ---
 ## 개요
 
@@ -246,7 +246,7 @@ Presentation 이 아닌 노드는 일반 렌더러로 표시한다.
 | --- | --- |
 | 실행 시작 | 드로어를 표시하고 실행 트리를 비운다. "Waiting for nodes..." 를 표시한다 |
 | 노드 실행 시작 | 실행 트리에 running 항목을 추가하고 자동으로 스크롤한다 |
-| 노드 실행 완료 | 항목 상태를 completed·failed·skipped 로 바꾼다. `output.error` 가 채워진 대화 노드(멀티턴 AI 에이전트 · 멀티턴 정보 추출기) 종료면 아래 「멀티턴 에러 종료」 행대로 `system_error` 항목을 붙인다. 정보 추출기 재개 턴의 LLM 호출 실패가 이 경로로 온다 |
+| 노드 실행 완료 | 항목 상태를 completed·failed·skipped 로 바꾼다. `output.error` 가 채워진 대화 노드(멀티턴 AI 에이전트 · 멀티턴 정보 추출기 · SOP 에이전트) 종료면 아래 「멀티턴 에러 종료」 행대로 `system_error` 항목을 붙인다. 정보 추출기 재개 턴의 LLM 호출 실패가 이 경로로 온다 |
 | 노드 취소(`execution.node.cancelled`) | 멈춘 노드를 종료 상태(`cancelled`)로 처리한다. 항목이 running 에 남지 않는다. 취소 경로는 둘이다. 외부 `abortSignal`(AbortError)로 멈춘 노드는 행의 `error` 가 `{ code: 'AbortError', message }` 이고 이벤트에도 같은 `error` 가 실린다. 엔진이 DB 에서 실행 취소를 관측해 `ExecutionCancelledError` 로 멈춘 노드(Sub-Workflow 노드, 동시 중지와 겹친 Form·버튼·AI 대화 노드)는 행의 `outputData` 와 `error` 가 모두 비고 이벤트에도 `error` 가 없다. 이 에러의 메시지에는 실행 ID 가 들어 있어 클라이언트에 보내지 않는다([실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md), [노드 취소 — DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드)) |
 | Form 노드 입력 대기 진입 | 그 노드를 자동으로 고르고 결과 상세에 폼 UI 를 표시한다 |
 | Form 제출 | 실행이 재개되고 상태 바가 "🔄 Running..." 으로 바뀐다 |
@@ -263,7 +263,7 @@ Presentation 이 아닌 노드는 일반 렌더러로 표시한다.
 | SOP 확인 카드 응답 | 확정 · 취소 · 수정 버튼은 `execution.submit_form` 을 보낸다. `formData` 에 `decision` · `caseId` · `actionId` · `version` 을 싣고 수정이면 고친 값 `changes` 도 싣는다. 서버가 응답을 처리하는 규칙은 [카드 응답](../CLE-SOP/CLE-SOP-TURN-HITL-CARD.md#카드-응답)에 있다. 보낸 뒤에는 카드를 내리고 누른 버튼 이름을 사용자 메시지로 optimistic 으로 추가하며 입력을 비활성화한다. store 변화는 [store 초기화 정책](CLE-EXEC-PREVIEW-STORE.md#store-초기화-정책) 의 `resumeFromSopConfirmation` 행이 정한다. 선택지 버튼은 그 문구를 멀티턴 메시지로 보낸다 |
 | SOP 추적 수신(`execution.sop_trace`) | 「절차 추적」 탭에 이벤트를 덧붙인다. 이벤트 ID 가 이미 있으면 버린다 |
 | 멀티턴 대화 종료(종료 버튼·maxTurns) | 실행이 재개되고 상태 바가 "🔄 Running..." 으로 바뀐다 |
-| 멀티턴 에러 종료(`output.error` 채워짐) | 노드 상태를 받은 이벤트대로 바꾼다. 대부분 `node.failed` 로 와서 `failed` 가 되고, 정보 추출기 재개 턴의 LLM 호출 실패는 `node.completed` 로 와서 `completed` 가 된다([결과 상세 탭](#결과-상세-탭) 「기본 탭 고르기」의 예외 판정 참조). 대화 스레드 마지막에 `system_error` 항목을 자동으로 붙인다. 화면에 다른 노드 실행의 대화가 있으면 이 노드의 대화로 바꾼 뒤 붙이고 에러 출력에 대화가 없으면 붙이지 않는다([이벤트별 store 변환](CLE-EXEC-PREVIEW-STORE.md#이벤트별-store-변환)). **미리보기 탭을 유지하고 기본으로 고른다**(retryable 무관, Inv-8). `output.error.details.retryable === true` 면 입력 영역이 `[다시 시도]` 와 `output.error.details.retryAfterSec` 카운트다운으로 바뀌고 `false` 면 액션 영역이 비어 있다. 정보 추출기는 마지막 턴 재시도를 받지 않으므로 `retryable` 이어도 `[다시 시도]` 를 띄우지 않는다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다)). 대화 스레드의 `system_error` 항목에서는 이 두 값을 `data.retryable` · `data.retryAfterSec` 로 읽는다. 노드 `outputData` 는 실패해도 저장·전송되므로 새로고침 뒤 내역 화면에서도 대화가 복원된다. 이때는 재시도 버튼만 숨는다 |
+| 멀티턴 에러 종료(`output.error` 채워짐) | 노드 상태를 받은 이벤트대로 바꾼다. 대부분 `node.failed` 로 와서 `failed` 가 되고, 정보 추출기 재개 턴의 LLM 호출 실패는 `node.completed` 로 와서 `completed` 가 된다([결과 상세 탭](#결과-상세-탭) 「기본 탭 고르기」의 예외 판정 참조). 대화 스레드 마지막에 `system_error` 항목을 자동으로 붙인다. 화면에 다른 노드 실행의 대화가 있으면(같은 노드의 `failed` 행을 재시도한 행은 제외) 이 노드의 대화로 바꾼 뒤 붙이고 에러 출력에 대화가 없으면 붙이지 않는다([이벤트별 store 변환](CLE-EXEC-PREVIEW-STORE.md#이벤트별-store-변환)). **미리보기 탭을 유지하고 기본으로 고른다**(retryable 무관, Inv-8). `output.error.details.retryable === true` 면 입력 영역이 `[다시 시도]` 와 `output.error.details.retryAfterSec` 카운트다운으로 바뀌고 `false` 면 액션 영역이 비어 있다. 정보 추출기는 마지막 턴 재시도를 받지 않으므로 `retryable` 이어도 `[다시 시도]` 를 띄우지 않는다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다)). 대화 스레드의 `system_error` 항목에서는 이 두 값을 `data.retryable` · `data.retryAfterSec` 로 읽는다. 노드 `outputData` 는 실패해도 저장·전송되므로 새로고침 뒤 내역 화면에서도 대화가 복원된다. 이때는 재시도 버튼만 숨는다 |
 | 멀티턴 재시도 클릭(`execution.retry_last_turn`) | 노드 상태를 `running` 으로 바꾼다. 화면 변화는 [AI 멀티턴 콘텐츠](#ai-멀티턴-콘텐츠) 의 재시도 순서를 따른다 |
 | 끝난 멀티턴 노드 클릭(내역) | 접힘·펼침을 바꾸고 대화 기록 미리보기를 표시한다. 입력 영역은 없다 |
 | 실행 완료 | 드로어를 유지한다. 실행 트리에서 노드를 눌러 결과를 살펴본다. **대화 스냅샷을 보존한다** |

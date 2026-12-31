@@ -2,19 +2,19 @@
 id: "CLE-WF-EDGE-UI"
 title: "연결선 — 편집 조작과 시각 표현"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-EDGE"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-EDGE"]
 area: "CLE-WF"
-content_hash: "dd2997a9ee5fdc094e2e27eee6e5c18cdd20820d0e7e04d5c2f36013dae04469"
+content_hash: "aa0b2e587f196bb27f3001fc758d5b051e14eeec10ebe2e45e683382b25d9469"
 read_as: "approved_fallback"
-task: "CLE-T-CNGC0P"
+task: "CLE-T-S31RCQ"
 source_paths: ["spec/3-workflow-editor/2-edge.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "97c64613a8456688303236c7fd0a0d8423f6bc95a4f278b077e466e0974b8ac6"
-etag: "sha256-1301fc95b8ce3ad5ae1b0d20b6b6bea81f20ad7af58f0407e77e222cb3b4c328"
+mirror_sha256: "43ea063f1bfc61b5eda4507c0fce708f32c9d4f707d0818b88d45bf186bc01a0"
+etag: "sha256-13aa5d1ab86ef6bef6450b46b85ab348d6514e6060e36a55626864ff29b10867"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/3-workflow-editor/2-edge.md`, `spec/3-workflow-editor/_product-overview.md` (§3.3 ED-EG-01~06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -65,7 +65,7 @@ etag: "sha256-1301fc95b8ce3ad5ae1b0d20b6b6bea81f20ad7af58f0407e77e222cb3b4c328"
 | --- | --- | --- | --- |
 | 데이터 포트 | 초록(#22c55e) | 일반 데이터 흐름 | 수동 트리거 노드의 출력, Transform 의 출력 |
 | 에러 포트 | 빨강(#ef4444) | 에러 처리 경로 | HTTP Request 의 `error`, AI 에이전트 노드의 `error` |
-| 시스템 포트 | 파랑(#3b82f6) | 제어 흐름 | AI 에이전트 노드의 `out`·`user_ended`·`max_turns`, Loop 의 `done` |
+| 시스템 포트 | 파랑(#3b82f6) | 제어 흐름 | AI 에이전트 노드의 `out`·`user_ended`·`max_turns`, 정보 추출기의 `out`·`completed`·`user_ended`·`max_turns`, Loop 의 `done` |
 | 컨테이너 포트 | 보라(#a855f7) | 컨테이너 본문 진입 | Loop·ForEach·Map 의 `body` |
 
 에러 연결선도 기본 스타일은 실선이다. 점선은 실행 중 흐름 애니메이션과 비활성 노드 연결선에만 쓴다.

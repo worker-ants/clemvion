@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-COMMANDS"
 title: "WebSocket 이벤트와 명령 — 실행 제어 명령과 ack"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "49e28b3d7e8a3f9aec5a0bd07533e8429f302e746373a8e8ede188e8f83a08ff"
+content_hash: "00f8f487aa36831d7a88217380ad2a4cfe36273b4c9f78f111e2857b525571e5"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-S31RCQ"
 source_paths: []
-mirror_sha256: "fb5c6c3075dadaba2d5313104411b4f8f6bf82d15c617a9d708b1aa16eef4ce2"
-etag: "sha256-00ffc7dbf1821002458e15492adabaffd0d64ff8e70bc13fdf27232fb38a6c4a"
+mirror_sha256: "d074084d0d74fbf0bf3615d39b09db4e1be290c71c2a9ce3945c44eb2f0a319e"
+etag: "sha256-c727b8bc387241adc87474eedb58e33eca890c1e408d0513cef679e3929de22f"
 ---
 > 구현 상태: 구현됨 (브레이크포인트 명령 `execution.continue`·`execution.step` 은 미구현, 실행 시작·중단 명령은 비채택) · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -91,7 +91,7 @@ etag: "sha256-00ffc7dbf1821002458e15492adabaffd0d64ff8e70bc13fdf27232fb38a6c4a"
 |------|------|------|
 | `success` | boolean | 성공 ack 에서는 늘 `true` 다. 실패 ack 의 형태는 §2.3 에 있다 |
 | `executionId` | uuid | 실행 ID (공통) |
-| `resumed` | boolean | **재개 수락 여부(enqueue).** 성공 ack 에서는 늘 `true` 다. 큐에 넣지 못하면 성공 ack 가 아니라 실패 ack 가 온다(§2.3). 모든 진입점이 늘 큐에 넣는 모델에서는 동기 ack 시점에 재개 성공을 알 수 없으므로 "재개 성공" 이 아니다. 최종 재개는 뒤따르는 `execution.resumed`·`execution.node.*` 이벤트로, rehydration 실패(`RESUME_*`)는 뒤따르는 `execution.cancelled` 이벤트로 확인한다. 이 ack 불리언 `resumed` 는 이름이 같은 재개 이벤트 `execution.resumed`, 노드 출력의 흐름 지시 상태 `resumed` 와 **별개**다 |
+| `resumed` | boolean | **재개 수락 여부(enqueue).** 성공 ack 에서는 늘 `true` 다. 큐에 넣지 못하면 성공 ack 가 아니라 실패 ack 가 온다(§2.3). 모든 진입점이 늘 큐에 넣는 모델에서는 동기 ack 시점에 재개 성공을 알 수 없으므로 "재개 성공" 이 아니다. 최종 재개는 뒤따르는 이벤트로 확인한다. 노드가 끝나면 `execution.node.*` 가 오고(`completed` 면 `execution.resumed` 도 온다) AI 대화가 이어지면 `execution.waiting_for_input` 이 다시 온다. rehydration 실패(`RESUME_*`)면 `execution.cancelled` 가 온다. 이 ack 불리언 `resumed` 는 이름이 같은 재개 이벤트 `execution.resumed`, 노드 출력의 흐름 지시 상태 `resumed` 와 **별개**다 |
 | `queued` | boolean | 재개 큐에 들어갔는지. 성공 ack 에서는 늘 `true` 다. 발행 실패(Redis 장애 등)는 이 필드가 아니라 §2.3 의 실패 ack 로 온다. 관측·디버깅용이고 클라이언트 분기에 쓰지 않는다 |
 | 명령별 식별자 | 없음 | `buttonId`(`click_button`) / 없음(`submit_form`, `formData` 를 싣지 않음) / 없음(`submit_message`, `message` 를 싣지 않음) / 없음(`end_conversation`) |
 
@@ -216,4 +216,3 @@ ack 는 `execution.click_button.ack` 의 `resumed` 패턴에 실패 시 `error` 
 뷰어의 입력 대기 응답을 막기로 했다([근거](../CLE-ACCT/CLE-ACCT-WS-MEMBER.md#입력-대기-응답은-편집자-이상만-한다)). 소켓은 연결할 때의 토큰 클레임만 들고 있고 클레임에 역할이 없다. 연결할 때 읽어 둔 역할을 쓰는 안은 기각했다. 그 뒤 뷰어로 내려간 멤버가 토큰 만료까지 응답할 수 있어서 요청마다 역할을 읽는 HTTP 와 달라진다. 실행 엔진의 재개 메서드에서 검사하는 안도 기각했다. EIA 와 채팅 채널이 같은 메서드를 써서 외부 사용자의 응답까지 막힌다.
 
 게이트웨이는 `@Roles()` 를 쓸 수 없어([전송 계층](CLE-API-WS.md#1-전송-계층)) 핸들러가 검사를 직접 부른다. 새 명령이 검사를 빠뜨리지 않도록 판정은 함수 하나에 두고, `execution.*` 명령 전부가 뷰어를 거부하는지 `websocket.gateway.spec.ts` 가 핸들러 목록을 읽어 확인한다.
-

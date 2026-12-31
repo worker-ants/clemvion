@@ -11,9 +11,9 @@ interface ComposerProps {
   placeholder?: string;
   /**
    * 입력창에 되돌릴 글. 메시지 전송이 실패하면 보낸 글을 다시 채운다(REQ-WCWIDGET-054). 객체가 바뀔 때만
-   * 반영하므로 사용자가 고쳐 쓰던 글을 재렌더로 덮지 않는다.
+   * 반영하므로 사용자가 고쳐 쓰던 글을 재렌더로 덮지 않는다. `replaces` 가 있으면 입력창의 글이 그 글일 때만 바꾼다.
    */
-  draft?: { text: string };
+  draft?: { text: string; replaces?: string };
   onSend: (text: string) => void;
 }
 
@@ -26,7 +26,7 @@ export function Composer({ disabled, loading, placeholder, draft, onSend }: Comp
   const [appliedDraft, setAppliedDraft] = useState(draft);
   if (draft !== appliedDraft) {
     setAppliedDraft(draft);
-    if (draft) setText(draft.text);
+    if (draft && (draft.replaces === undefined || draft.replaces === text)) setText(draft.text);
   }
 
   const submit = (e: FormEvent) => {
