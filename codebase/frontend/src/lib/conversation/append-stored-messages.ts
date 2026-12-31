@@ -100,7 +100,8 @@ function firstUnappliedIndex(
       matched++;
     }
     if (matched === overlap) return overlap;
-    if (cut <= lastUser && cut + matched > lastUser) return matched;
+    const coversLastUser = cut <= lastUser && lastUser < cut + matched;
+    if (coversLastUser) return matched;
   }
   return 0;
 }

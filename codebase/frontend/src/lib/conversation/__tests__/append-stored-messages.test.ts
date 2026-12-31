@@ -264,6 +264,20 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
     expect(outline(next.items).slice(3)).toEqual(["assistant:접수했어요:1"]);
   });
 
+  it("글이 비어 있어도 부른 도구가 다르면 다른 메시지로 보고 붙인다", () => {
+    const messages = [u("주문 조회"), call("t1"), result("t1")];
+    const prev = messagesToConversationItems(messages);
+    const next = appendStoredMessages(
+      prev,
+      { kind: "after", messages, itemCount: prev.length },
+      stored([call("t2"), result("t2"), a("배송 중입니다")]),
+    );
+
+    expect(
+      next.items.slice(prev.length).map((item) => item.toolCallId ?? item.content),
+    ).toEqual(["", "t2", "배송 중입니다"]);
+  });
+
   describe("실패한 턴을 재시도한 행", () => {
     const afterFailedTurn = (messages: RawMessage[]) => {
       const prev = messagesToConversationItems(messages);
