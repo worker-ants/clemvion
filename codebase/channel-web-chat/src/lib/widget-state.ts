@@ -434,6 +434,8 @@ function sopCardsWithout(state: WidgetState, cardKey: string | undefined): Parti
 /**
  * 새 응답(AI 메시지 · 표시물)이 왔을 때 마지막 전송을 서버가 받은 것으로 바꾼다. 앞 전송이 남은 채 보냈으면 어느
  * 전송의 응답인지 알 수 없어 `acceptedSends` 에 적지 않는다. 적으면 받지 않은 메시지의 실패를 알리지 못한다.
+ *
+ * 접수 이벤트까지 받은 전송(`taken`)은 응답을 끝으로 신호가 더 오지 않으므로 `openSends` 에서 뺀다.
  */
 function sendAnswered({ unconfirmedSend: sent, openSends, acceptedSends }: WidgetState): Partial<WidgetState> {
   if (sent && !sent.overlaps) {
@@ -448,6 +450,9 @@ function sendAnswered({ unconfirmedSend: sent, openSends, acceptedSends }: Widge
  *
  * 글이 다르면 바꾸지 않는다. 다른 탭의 메시지와 서버가 시크릿처럼 보이는 부분을 가린 메시지가 그렇다. 화면에 같은 글의
  * 전송이 둘 이상이면 어느 쪽인지 알 수 없어 말풍선만 확정한다. 다른 탭에서 보낸 똑같은 글은 구분하지 못한다.
+ *
+ * 이미 접수됐거나 실패로 끝난 전송은 후보가 아니다. 남은 후보가 없으면 되돌린 글의 접수 이벤트인지 본다. 찾은 전송은
+ * 응답이 아직 오지 않았으므로 `taken` 으로 남긴다.
  */
 function sendTaken(state: WidgetState, text: string | undefined): WidgetState {
   if (text === undefined) return state;
@@ -467,6 +472,9 @@ function sendTaken(state: WidgetState, text: string | undefined): WidgetState {
  * 전송이 실패해 글을 입력창에 되돌린 뒤 그 글의 접수 이벤트가 왔으면 되돌리기를 취소한다. 말풍선을 다시 붙이고
  * 안내를 지운다. 입력창은 되돌린 글이 그대로일 때만 비운다. 안내가 이미 지워졌거나(다음 명령을 보냈거나 새 대기
  * 표면을 받았다) 다른 명령의 실패로 바뀌었으면 그대로 둔다.
+ *
+ * 되돌린 전송은 마지막 전송이고 서버는 받은 차례대로 알리므로 앞선 전송의 접수 이벤트는 더 오지 않는다. 그래서 응답을
+ * 기다릴 전송으로 이것 하나만 남긴다. 그 명령은 이미 실패로 끝나 다시 실패하지 않으므로 `localId` 는 적지 않는다.
  */
 function restoredSendTaken(state: WidgetState, text: string): WidgetState {
   if (state.restoredSend !== text) return state;
