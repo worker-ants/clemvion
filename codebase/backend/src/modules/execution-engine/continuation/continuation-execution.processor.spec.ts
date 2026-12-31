@@ -429,6 +429,20 @@ describe('ContinuationExecutionProcessor', () => {
       warn.mockRestore();
     });
 
+    it('결정 턴 때문이 아니면 한도가 지난 입력도 경고 없이 버린다', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      engine.sopApprovalTookWait.mockResolvedValue(false);
+
+      await processor.process(
+        waitingJob({ timestamp: NOW - SOP_APPROVAL_TURN_MAX_WAIT_MS }),
+        TOKEN,
+      );
+
+      expect(warn).not.toHaveBeenCalled();
+      expect(engine.applyContinuation).not.toHaveBeenCalled();
+      warn.mockRestore();
+    });
+
     it('결정 턴 때문이 아니면 지금처럼 버린다', async () => {
       engine.sopApprovalTookWait.mockResolvedValue(false);
 

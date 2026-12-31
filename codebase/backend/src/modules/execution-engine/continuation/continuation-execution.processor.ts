@@ -48,7 +48,10 @@ export const CONTINUATION_DELIVERY_CLAIM: Readonly<
 
 /** 결정 턴 때문에 미룬 고객 입력을 다시 확인하는 간격 */
 export const SOP_APPROVAL_TURN_RECHECK_MS = 2_000;
-/** 고객 입력을 큐에 넣은 뒤 결정 턴이 끝나기를 기다리는 한도. 지나면 다른 claim 실패처럼 버린다. */
+/**
+ * 고객 입력을 큐에 넣은 뒤 결정 턴이 끝나기를 기다리는 한도. 지나면 경고를 남기고 버린다. 결정 턴과 겹치지 않은 입력은
+ * claim 을 얻지 못한 까닭이 달라서 한도가 지났어도 경고하지 않는다.
+ */
 export const SOP_APPROVAL_TURN_MAX_WAIT_MS = 180_000;
 
 /** `sop_approval` job 이 가리키는 요청. 모양이 다르면 빈 문자열이고 재개 진입에서 버려진다. */
@@ -241,18 +244,18 @@ export class ContinuationExecutionProcessor extends WorkerHost {
     if (!token || job.attemptsMade > 0 || job.stalledCounter > 0) return;
     const now = Date.now();
     const { type, nodeExecutionId } = job.data;
-    if (now - job.timestamp >= SOP_APPROVAL_TURN_MAX_WAIT_MS) {
-      this.logger.warn(
-        `[${type}] 받은 지 ${SOP_APPROVAL_TURN_MAX_WAIT_MS}ms 가 지나도록 재개하지 못한 입력을 버린다 — nodeExec=${nodeExecutionId} jobId=${job.id}`,
-      );
-      return;
-    }
     if (
       !(await this.engine.sopApprovalTookWait(
         nodeExecutionId,
         new Date(job.timestamp),
       ))
     ) {
+      return;
+    }
+    if (now - job.timestamp >= SOP_APPROVAL_TURN_MAX_WAIT_MS) {
+      this.logger.warn(
+        `[${type}] 받은 지 ${SOP_APPROVAL_TURN_MAX_WAIT_MS}ms 가 지나도록 재개하지 못한 입력을 버린다 — nodeExec=${nodeExecutionId} jobId=${job.id}`,
+      );
       return;
     }
     this.logger.debug(
