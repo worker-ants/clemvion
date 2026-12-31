@@ -29,9 +29,12 @@ import {
   verifiedPrincipalOf,
 } from '../../../nodes/core/trigger-identity';
 import { NodeExecution } from '../../node-executions/entities/node-execution.entity';
+import type { Node } from '../../nodes/entities/node.entity';
 import {
+  closeSopApprovalsForExecutionEnd,
   closeSopApprovalsForNodeEnd,
   readSopApprovalSignal,
+  reopenSopApprovalsForRetry,
   saveSopApprovalTurn,
   type SopApprovalDb,
   type SopApprovalSignalRow,
@@ -43,13 +46,20 @@ import {
   toSopTracePayload,
 } from '../../sop/trace';
 import type { SopTracePayload } from '../../websocket/websocket-events.types';
-import type { EntityManager } from 'typeorm';
+import {
+  In,
+  type DataSource,
+  type EntityManager,
+  type Repository,
+} from 'typeorm';
 import type { LinkedTransactionWrite } from '../engine-driver.interface';
 import type { GraphEdge } from '../graph/graph-builder';
+import type { ContinuationPayload } from '../queues/continuation-execution.queue';
+import type { ResumeTurnInput } from '../resume-turn-dispatch';
 
 /**
  * 엔진이 SOP 에이전트 노드를 위해 하는 일을 한 곳에 모은다. 엔진 본문은 이 파일의 함수를 한 줄씩 부른다.
- * 노드 타입을 아는 곳도 여기뿐이다.
+ * 노드 타입을 비교하는 곳도 여기뿐이다. 신호 · 대기 유형 · 체크포인트 허용 목록을 보는 분기는 엔진에 있다.
  */
 
 /** SOP 에이전트 노드 타입. 노드 메타데이터가 정본이다. */
@@ -108,6 +118,15 @@ export function outOfScopePortFields(
       (edge) => edge.sourcePort === OUT_OF_SCOPE_PORT,
     ),
   };
+}
+
+/** 연결선을 아직 읽지 않은 곳에서 쓰는 {@link outOfScopePortFields}. SOP 에이전트 노드가 아니면 읽지 않고 빈 객체다. */
+export async function loadOutOfScopePortFields(
+  node: { id: string; type: string },
+  loadEdges: () => Promise<ReadonlyMap<string, readonly GraphEdge[]>>,
+): Promise<OutOfScopePortFields> {
+  if (node.type !== SOP_AGENT_NODE_TYPE) return {};
+  return outOfScopePortFields(node, await loadEdges());
 }
 
 /**
@@ -402,6 +421,55 @@ export function sopNodeEndWriteOf(
 }
 
 /**
+ * 처음부터 다시 돌릴 SOP 에이전트 노드의 남은 승인 요청을 닫는다. 새 노드 실행은 대화를 처음부터 시작해 앞선 요청의
+ * 결정을 반영할 대기가 없다(CLE-SOP-APPROVAL 「저장과 반영」). 처리 중이던 턴을 다시 돌리는 재생은 그 대기를 되살리므로
+ * 닫지 않는다. `nodeIds` 가운데 SOP 노드가 없으면 트랜잭션을 열지 않는다.
+ */
+export async function closeRestartedSopApprovals(
+  db: {
+    nodes: Pick<Repository<Node>, 'findBy'>;
+    dataSource: Pick<DataSource, 'transaction'>;
+  },
+  executionId: string,
+  nodeIds: readonly string[],
+): Promise<void> {
+  if (nodeIds.length === 0) return;
+  const sopNodes = await db.nodes.findBy({
+    id: In([...new Set(nodeIds)]),
+    type: SOP_AGENT_NODE_TYPE,
+  });
+  if (sopNodes.length === 0) return;
+  await db.dataSource.transaction(async (manager) => {
+    for (const { id } of sopNodes) {
+      await closeSopApprovalsForExecutionEnd(manager, executionId, id);
+    }
+  });
+}
+
+/**
+ * 재시도가 실행을 얻는 트랜잭션에 끼울 다시 열기. 실패한 행이 끝나면서 닫은 승인 요청을 새 행으로 다시 연다
+ * (CLE-SOP-APPROVAL 「저장과 반영」). 실행을 얻지 못한 재시도는 부르지 않는다. 열어 두면 이어 갈 대화가 없는 요청에
+ * 담당자가 결정하게 된다.
+ *
+ * SOP 노드가 아니거나 실패한 행의 ID 가 없는 옛 재시도면 `undefined` 다.
+ */
+export function sopRetryClaimWriteOf(
+  nodeType: string,
+  rows: { fromNodeExecutionId: string | undefined; toNodeExecutionId: string },
+): LinkedTransactionWrite | undefined {
+  const { fromNodeExecutionId, toNodeExecutionId } = rows;
+  if (nodeType !== SOP_AGENT_NODE_TYPE || !fromNodeExecutionId) {
+    return undefined;
+  }
+  return async (manager) => {
+    await reopenSopApprovalsForRetry(manager, {
+      fromNodeExecutionId,
+      toNodeExecutionId,
+    });
+  };
+}
+
+/**
  * 마지막 출력의 `cases[].approval` 가운데 아직 기다리는 것으로 적힌 값을 지금 행의 값으로 바꿔 저장한다. 출력은 핸들러가 닫기
  * 전에 만들었다. 노드 실행의 출력과 노드 출력 캐시가 같은 객체를 가리키므로 제자리에서 고쳐 이벤트와 다음 노드도 같은 값을
  * 본다.
@@ -500,5 +568,31 @@ export function sopApprovalTurnInputOf(
     approvalRequestId: row.approvalRequestId,
     decision: row.status,
     ...(row.customerMessage ? { customerMessage: row.customerMessage } : {}),
+  };
+}
+
+/**
+ * 결정 신호로 돌릴 턴의 입력. SOP 에이전트 노드에 온 결정 신호가 아니면 null 이다.
+ *
+ * 신호에는 ID 만 있다. 결정은 저장된 행이 정본이다. 반영할 수 없으면 `approval` 이 없고 핸들러가 턴을 돌리지 않는다.
+ */
+export async function sopResumeInputOf(
+  manager: SopApprovalDb,
+  node: { id: string; type: string },
+  action: ContinuationPayload,
+  target: { executionId: string; isRetry: boolean },
+): Promise<ResumeTurnInput | null> {
+  if (action.type !== 'sop_approval' || node.type !== SOP_AGENT_NODE_TYPE) {
+    return null;
+  }
+  const { approvalRequestId } = action;
+  const approval = sopApprovalTurnInputOf(
+    await readSopApprovalSignal(manager, approvalRequestId),
+    { ...target, nodeId: node.id },
+  );
+  return {
+    source: 'sop_approval',
+    message: approvalRequestId,
+    ...(approval ? { approval } : {}),
   };
 }

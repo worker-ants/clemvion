@@ -78,6 +78,7 @@ import {
 import { ContinuationBusService } from './continuation/continuation-bus.service';
 import {
   SOP_AGENT_NODE_TYPE,
+  closeRestartedSopApprovals,
   outOfScopePortFields,
   prepareSopResumeState,
   sopApprovalReadyToApply,
@@ -86,7 +87,6 @@ import {
   sopEntryContextFields,
 } from './utils/sop-agent-engine';
 import {
-  closeSopApprovalsForExecutionEnd,
   sopApprovalHoldsExecution,
   sopApprovalTookWait,
 } from '../sop/approval';
@@ -3950,28 +3950,6 @@ export class ExecutionEngineService
   }
 
   /**
-   * 처음부터 다시 돌릴 SOP 에이전트 노드의 남은 승인 요청을 닫는다. 새 노드 실행은 대화를 처음부터 시작해 앞선 요청의
-   * 결정을 반영할 대기가 없다(CLE-SOP-APPROVAL 「저장과 반영」). 처리 중이던 턴을 다시 돌리는 재생은 그 대기를 되살리므로
-   * 닫지 않는다. 멈춘 행이 아직 `running` 이어야 대상을 찾으므로 행을 마감하기 전에 부른다.
-   */
-  private async closeApprovalsOfRestartedSopNodes(
-    executionId: string,
-  ): Promise<void> {
-    const running = await this.findRunningMainRows(executionId);
-    if (running.length === 0) return;
-    const sopNodes = await this.nodeRepository.findBy({
-      id: In([...new Set(running.map((row) => row.nodeId))]),
-      type: SOP_AGENT_NODE_TYPE,
-    });
-    if (sopNodes.length === 0) return;
-    await this.dataSource.transaction(async (manager) => {
-      for (const { id } of sopNodes) {
-        await closeSopApprovalsForExecutionEnd(manager, executionId, id);
-      }
-    });
-  }
-
-  /**
    * §7.5 case B — 크래시한 AI 재개 턴이 있으면 그 턴을 다시 돌린다. 돌렸으면 `true`,
    * 대상이 아니거나 재구성이 안 되면 `false` 이고 호출 측이 기존 재구동(처음부터)으로 간다.
    * 재구성 가능 여부는 재생 전에 같은 재구성기로 확인한다. 재생 중에 실패하면 case A 처럼
@@ -4317,7 +4295,12 @@ export class ExecutionEngineService
       // (CLE-T-K9RZQV). 재료가 온전하지 않으면 아래 기존 재구동(처음부터)으로 간다.
       if (await this.tryReplayCrashedAiTurn(savedExecution)) return;
 
-      await this.closeApprovalsOfRestartedSopNodes(executionId);
+      // 멈춘 행이 아직 `running` 이어야 대상을 찾으므로 행을 마감하기 전에 부른다.
+      await closeRestartedSopApprovals(
+        { nodes: this.nodeRepository, dataSource: this.dataSource },
+        executionId,
+        (await this.findRunningMainRows(executionId)).map((row) => row.nodeId),
+      );
       await this.failOrphanRunningNodeExecutions(executionId);
 
       // 끝난 노드 복원 — waiting 노드가 없으므로 null. 끝난 노드의 행으로
