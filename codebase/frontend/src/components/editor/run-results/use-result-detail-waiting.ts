@@ -11,10 +11,9 @@ import {
  *
  * **Rules of Hooks**: 반환된 selector 는 store 구독이므로, 소비처는 이 hook 을
  * (드로어의 `status === "idle"` 같은) early return **이전**에 호출해야 한다. 반면
- * 타입별 대기 플래그는 소비처마다 다른 `isSelectedWaiting` 에 의존하므로(드로어:
- * iteration-aware `nodeExecutionId` dual match; 실행 상세: `selectedNodeId ===
- * waitingNodeId`) hook 안에서 계산하지 않고 순수 함수 `deriveFlags(isSelectedWaiting)`
- * 로 노출한다 — 이 함수 호출은 hook 이 아니라 early return 이후에 써도 안전하다.
+ * 타입별 대기 플래그는 소비처마다 고른 행이 달라(`isWaitingRowSelected` 의 결과) hook
+ * 안에서 계산하지 않고 순수 함수 `deriveFlags(isSelectedWaiting)` 로 노출한다. 이 함수
+ * 호출은 hook 이 아니라 early return 이후에 써도 안전하다.
  *
  * `waitingNodeId`·conversation item 선택(store action vs 로컬 state)은 소비처마다
  * 소스가 달라 본 hook 범위 밖 — 소비처가 직접 유지·전달한다.
