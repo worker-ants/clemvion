@@ -284,6 +284,60 @@ describe('LlmService', () => {
       });
     });
 
+    // 실행을 중지해도 429 재시도 대기가 끝날 때까지 노드가 멈추지 않으면 안 된다.
+    describe('429 재시도와 signal', () => {
+      const config = { provider: 'openai', defaultModel: 'gpt-4o' } as never;
+      const params = { model: 'gpt-4o', messages: [] as never[] };
+      const rateLimited = () => new Error('429 Too Many Requests');
+      const chat = (signal?: AbortSignal) =>
+        service.chat(config, params as never, undefined, { signal });
+
+      beforeEach(() => {
+        jest.useFakeTimers();
+      });
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      it('재시도를 기다리는 동안 끊기면 다시 부르지 않고 바로 중단 이유로 끝낸다', async () => {
+        mockClient.chat.mockRejectedValue(rateLimited());
+        const controller = new AbortController();
+        const settled = jest.fn();
+        void chat(controller.signal).catch(settled);
+        await jest.advanceTimersByTimeAsync(500);
+        expect(mockClient.chat).toHaveBeenCalledTimes(1);
+        expect(settled).not.toHaveBeenCalled();
+
+        const reason = new DOMException('stopped', 'AbortError');
+        controller.abort(reason);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(settled).toHaveBeenCalledTimes(1);
+        expect((settled.mock.calls as unknown[][])[0][0]).toBe(reason);
+        expect(jest.getTimerCount()).toBe(0);
+
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(mockClient.chat).toHaveBeenCalledTimes(1);
+      });
+
+      it.each([
+        ['신호를 넘기지 않으면', undefined],
+        ['신호가 끊기지 않으면', new AbortController().signal],
+      ])(
+        '%s 1초 · 2초 · 4초를 기다려 세 번 더 부른다',
+        async (_name, signal) => {
+          mockClient.chat.mockRejectedValue(rateLimited());
+          const failed = expect(chat(signal)).rejects.toThrow('429');
+          const calls: number[] = [];
+          for (const ms of [999, 1, 1_999, 1, 3_999, 1, 60_000]) {
+            await jest.advanceTimersByTimeAsync(ms);
+            calls.push(mockClient.chat.mock.calls.length);
+          }
+          await failed;
+          expect(calls).toEqual([1, 2, 2, 3, 3, 4, 4]);
+        },
+      );
+    });
+
     // 회귀: withAbortTimeout 콜백이 넘기는 timeout signal 이 실제로 client.chat 에
     // 전달돼, 타임아웃 발화 시 그 signal 이 abort 상태가 되는지 고정. (과거 0-arity
     // 콜백은 이 signal 을 버려 타임아웃이 provider 요청을 취소하지 못하고 leak.)

@@ -62,7 +62,7 @@ export const LLM_CHAT_DEFAULT_TIMEOUT_MS = 600_000;
  * 인라인 리터럴 타입으로 산재하던 opts 를 단일 named type 으로 관리해
  * 호출부의 `undefined` 자리채우기 패턴(context, opts 순서 혼란) 을 방지.
  *
- * SoT: spec/conventions/node-cancellation.md (signal), spec/5-system/3-llm.md.
+ * SoT: [LLM 서비스](CLE-AI-LLM-SERVICE), `signal` 은 [노드 취소](CLE-EXEC-CANCEL).
  */
 export interface LlmCallOptions {
   /**
@@ -73,10 +73,9 @@ export interface LlmCallOptions {
   /** 호출자 측에서 자체 retry layer 를 보유한 경우 내부 rate-limit 재시도 비활성화. */
   disableInnerRetry?: boolean;
   /**
-   * node-cancellation 컨벤션 (2026-05-30) — `ExecutionContext.abortSignal`
-   * 을 그대로 SDK 로 전파. Provider HTTP 호출이 abort 시 즉시 throw 되어
-   * cancel-others-on-fail / Workflow timeout / 사용자 cancel 의 cleanup
-   * 효과가 노드 단계까지 도달. SoT: spec/conventions/node-cancellation.md.
+   * 노드 실행의 취소 신호(`ExecutionContext.abortSignal`). 끊기면 보내 둔 프로바이더 요청을 끊고 429 재시도도 하지
+   * 않는다. 재시도를 기다리는 중이면 바로 끝낸다. 내부 재시도가 켜진 호출은 신호의 중단 이유를 던진다.
+   * 규칙은 [노드 취소](CLE-EXEC-CANCEL)에 있다.
    */
   signal?: AbortSignal;
   /**
@@ -239,7 +238,7 @@ export class LlmService implements OnModuleInit {
         : client.chat(sanitized, opts?.signal);
     const result = await (opts?.disableInnerRetry
       ? run()
-      : this.withRetry(run));
+      : this.withRetry(run, { signal: opts?.signal }));
     // 사용량 기록은 fire-and-forget — 실패해도 호출 결과에 영향 없음.
     // workspaceId는 LlmConfig에서 자동 채워지므로 컨텍스트 누락에 무관하게 집계됨.
     void this.usageLogService.record({
@@ -518,7 +517,7 @@ export class LlmService implements OnModuleInit {
     return config !== null;
   }
 
-  /** 429 를 다시 부른다. `signal` 이 끊기면 더 부르지 않고 그 중단 이유를 던진다. 이미 부른 `fn` 은 끊지 않는다. */
+  /** 429 를 다시 부른다. `signal` 이 끊기면 더 부르지 않고 그 중단 이유를 던진다. 이미 부른 `fn` 을 끊는 일은 `fn` 이 맡는다. */
   private async withRetry<T>(
     fn: () => Promise<T>,
     {
