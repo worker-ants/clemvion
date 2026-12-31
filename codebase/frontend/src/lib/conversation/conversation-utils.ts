@@ -272,7 +272,7 @@ export interface OwnRow {
  * 스레드의 턴이나 행이 `ownRow` 가 아닌 다른 노드 실행의 것인지. 같은 노드면 시작한 뒤의 것만 자기 것이다. 노드나 시각을
  * 모르면 자기 것으로 본다(CLE-EXEC-PREVIEW-STORE 「다른 노드 실행의 항목」).
  */
-export function isFromOtherRow(
+export function belongsToOtherRow(
   { nodeId, timestamp }: { nodeId?: string; timestamp?: string },
   ownRow: OwnRow,
 ): boolean {
@@ -451,7 +451,7 @@ export function threadTurnsToConversationItems(
       }
     }
     // 턴 하나는 항목을 하나까지만 만든다.
-    if (ownRow && items.length > at && isFromOtherRow(turn, ownRow)) {
+    if (ownRow && items.length > at && belongsToOtherRow(turn, ownRow)) {
       items[at].isFromOtherRow = true;
     }
   }
@@ -898,7 +898,7 @@ export function parseHistoryMessages(
  * 사라져 사용자가 도구 호출 사실을 잃는다 (PR #206 이후 발견된 회귀).
  *
  * 본 헬퍼는 thread 기반 신규 items 에서 누락된 다음 두 종류의 prev 항목을
- * 같은 turnIndex 의 **다음** thread item 직전 자리에 끼워넣는다:
+ * 같은 턴에 끼워넣는다:
  *
  *   1. `type: "tool"` 이고 `toolCallId` 가 thread items 의 동일 id 와
  *      겹치지 않는 항목 (실행 시간 동안 `tool_call_started`/`_completed` 가
@@ -907,9 +907,8 @@ export function parseHistoryMessages(
  *      어느 toolCall id 도 thread items 의 tool/assistant 에 등장하지 않는
  *      항목 (intermediate "🤖 + ToolCallBadge" row).
  *
- * 삽입 위치는 같은 턴에서 그 도구를 부른 최종 답 직전이다. 최종 답이 없으면 그
- * 턴의 끝이고 턴의 어떤 항목도 없다면 배열 끝이다. orphan 들 간 상대 순서는 prev
- * 의 순서를 유지한다.
+ * 삽입 위치는 그 도구를 부른 최종 답 직전이다(`insertionIndex`). orphan 들 간
+ * 상대 순서는 prev 의 순서를 유지한다.
  *
  * `prev` 는 노드 실행 하나의 메시지에서 만든 목록이라 턴 번호가 1 부터 시작하고
  * thread 의 번호는 실행 전체에서 센다. 그래서 두 목록에서 같은 답을 찾아 그 차이만큼
@@ -922,11 +921,38 @@ export function parseHistoryMessages(
 export function mergeOrphanToolItems(
   threadItems: ConversationItem[],
   prev: ConversationItem[],
-  prevIsOtherRow = false,
+  { prevIsOtherRow = false }: { prevIsOtherRow?: boolean } = {},
 ): ConversationItem[] {
   if (prev.length === 0) return threadItems;
   const shift = turnShift(threadItems, prev, prevIsOtherRow);
+  const orphans = collectOrphans(threadItems, prev, (item) => ({
+    ...item,
+    turnIndex: item.turnIndex + shift,
+    ...(prevIsOtherRow ? { isFromOtherRow: true } : {}),
+  }));
+  if (orphans.length === 0) return threadItems;
 
+  const result = [...threadItems];
+  for (const orphan of orphans) {
+    result.splice(insertionIndex(result, orphan), 0, orphan.item);
+  }
+  return result;
+}
+
+/** thread 에 없어서 옮겨 넣을 `prev` 의 항목 */
+interface Orphan {
+  /** thread 의 턴 번호와 행 표시를 단 항목 */
+  item: ConversationItem;
+  /** `prev` 에서 이 항목 뒤에 처음 나오는 최종 답의 글 */
+  answer: string | undefined;
+}
+
+/** `prev` 에서 thread 에 없는 도구 행과 도구만 부른 AI 메시지를 순서대로 모은다. */
+function collectOrphans(
+  threadItems: readonly ConversationItem[],
+  prev: readonly ConversationItem[],
+  moveToThread: (item: ConversationItem) => ConversationItem,
+): Orphan[] {
   // Collect dedup keys from `threadItems`:
   //   - `knownToolCallIds`: toolCallIds appearing on thread tool items or on
   //     thread assistantToolCalls[].id (id is dropped by the converter for
@@ -952,30 +978,24 @@ export function mergeOrphanToolItems(
     }
   }
 
-  // Find orphans in `prev` (relative order preserved). `answer` 는 orphan 뒤에 처음 나오는
-  // 최종 답의 글이다.
-  const orphans: { orphan: ConversationItem; answer: string | undefined }[] = [];
+  const orphans: Orphan[] = [];
   let answer: string | undefined;
-  for (let at = prev.length - 1; at >= 0; at--) {
-    if (isFinalAnswer(prev[at])) {
-      answer = prev[at].content;
+  for (const before of [...prev].reverse()) {
+    if (isFinalAnswer(before)) {
+      answer = before.content;
       continue;
     }
-    const it: ConversationItem = {
-      ...prev[at],
-      turnIndex: prev[at].turnIndex + shift,
-      ...(prevIsOtherRow ? { isFromOtherRow: true } : {}),
-    };
-    if (it.type === "tool") {
-      if (it.toolCallId && !knownToolCallIds.has(it.toolCallId)) {
-        orphans.unshift({ orphan: it, answer });
+    const item = moveToThread(before);
+    if (item.type === "tool") {
+      if (item.toolCallId && !knownToolCallIds.has(item.toolCallId)) {
+        orphans.push({ item, answer });
       }
       continue;
     }
-    if (it.type === "assistant" && it.assistantToolCalls?.length) {
+    if (item.type === "assistant" && item.assistantToolCalls?.length) {
       // intermediate assistant: skip when the thread itself already enumerates
-      // intermediate assistants at this turnIndex (includeToolTurns: true).
-      if (turnsWithIntermediateAssistant.has(turnKey(it))) continue;
+      // intermediate assistants in this turn (includeToolTurns: true).
+      if (turnsWithIntermediateAssistant.has(turnKey(item))) continue;
       // Heuristic: treat blank/whitespace content as the canonical
       // "tool-call only" shape. The converter drops `id` from
       // `assistantToolCalls`, so a precise toolCallId match isn't possible —
@@ -983,33 +1003,32 @@ export function mergeOrphanToolItems(
       // tool_use) is acceptable; explicit thinking text alongside tools is
       // rare and stays on the messages-snapshot view in the debug tabs.
       const blank =
-        typeof it.content !== "string" || it.content.trim() === "";
-      if (blank) orphans.unshift({ orphan: it, answer });
+        typeof item.content !== "string" || item.content.trim() === "";
+      if (blank) orphans.push({ item, answer });
     }
   }
-  if (orphans.length === 0) return threadItems;
+  return orphans.reverse();
+}
 
-  // Insertion policy: place each orphan **right before** the final answer
-  // that called it. 앞선 노드 둘이 턴 번호를 나눠 쓸 수 있어 글이 같은 답을 먼저 찾고
-  // 없으면 그 턴의 첫 최종 답을 쓴다. If the turn has no final assistant yet
-  // (still mid-execution), append after the last item of the same turn so
-  // multi-turn ordering stays stable.
-  const result: ConversationItem[] = [...threadItems];
-  for (const { orphan, answer } of orphans) {
-    const isSameTurn = (it: ConversationItem) => turnKey(it) === turnKey(orphan);
-    const isItsAnswer = (it: ConversationItem) =>
-      isSameTurn(it) && isFinalAnswer(it);
-    let insertAt = result.findIndex(
-      (it) => isItsAnswer(it) && it.content === answer,
-    );
-    if (insertAt === -1) insertAt = result.findIndex(isItsAnswer);
-    if (insertAt === -1) {
-      const last = result.findLastIndex(isSameTurn);
-      insertAt = last === -1 ? result.length : last + 1;
-    }
-    result.splice(insertAt, 0, orphan);
-  }
-  return result;
+/**
+ * 도구 행을 넣을 자리. 같은 턴에서 그 도구를 부른 최종 답 앞이다. 노드 실행 둘이 턴 번호를 나눠 쓸 수 있어 글이 같은 답을
+ * 먼저 찾고 없으면 그 턴의 첫 최종 답을 쓴다. 아직 최종 답이 없으면 그 턴의 끝이고 턴의 항목도 없으면 목록의 끝이다.
+ */
+function insertionIndex(
+  items: readonly ConversationItem[],
+  { item, answer }: Orphan,
+): number {
+  const turn = turnKey(item);
+  const isItsAnswer = (it: ConversationItem) =>
+    turnKey(it) === turn && isFinalAnswer(it);
+  const sameAnswer = items.findIndex(
+    (it) => isItsAnswer(it) && it.content === answer,
+  );
+  if (sameAnswer !== -1) return sameAnswer;
+  const firstAnswer = items.findIndex(isItsAnswer);
+  if (firstAnswer !== -1) return firstAnswer;
+  const last = items.findLastIndex((it) => turnKey(it) === turn);
+  return last === -1 ? items.length : last + 1;
 }
 
 /** 턴의 최종 답인지. 글이 있고 도구를 부르지 않은 AI 메시지다. */
@@ -1121,7 +1140,7 @@ export function groupToolCallItems(items: ConversationItem[]): {
  * chip 과의 `sources[]` 동일성을 규정하며, 그래서 호출자는 `turnRefIndex` 와
  * **동일 소스**(`ragDeltasByShownTurn` 으로 화면의 턴 번호에 맞춘 기록) 를 넘겨야 한다.
  *
- * 삽입 위치는 같은 `turnIndex` 의 **첫 assistant 앞**이다. 행은 그 턴 전체의 청크
+ * 삽입 위치는 같은 `turnIndex` 에서 이 노드 실행이 만든 **첫 답 앞**이다. 행은 그 턴 전체의 청크
  * 모음이라 턴 머리에 두고, 시각도 그 assistant 항목의 시각(턴 기준 시각)을 그대로
  * 쓴다. 실제 검색은 그 뒤 도구 호출에서 일어나고 호출마다의 시각은 🔧 도구 행에
  * 있다(「요소별 시각과 소요 시간」). 이 노드 실행이 만든 답이 없는 턴에는 붙이지
@@ -1131,7 +1150,7 @@ export function groupToolCallItems(items: ConversationItem[]): {
  * `ragSources` 가 비어있으면(검색했으나 결과 0건) 행을 만들지 않는다 — 표시할
  * 청크가 없어 chip·행 모두 무의미하고, 결측 허용 규칙과도 정합 (CT-S19).
  *
- * 같은 턴의 assistant 항목에는 `metadata.ragChunks` 에 그 턴의 청크 수를 채운다.
+ * 그 턴에서 이 노드 실행이 만든 답에는 `metadata.ragChunks` 에 그 턴의 청크 수를 채운다.
  * 실행 결과 드로어의 AI 응답 행이 이 값으로 `📚 N` 을 그린다
  * ([실행 결과 드로어](CLE-EXEC-RUN-DRAWER) 「AI 응답」). 🔎 행 · 📚 칩과 같은
  * `ragSources` 를 세므로 Inv-9 가 그대로 지켜진다. 입력 항목은 바꾸지 않고 새 객체를 만든다.

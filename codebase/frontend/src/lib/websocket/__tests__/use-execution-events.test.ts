@@ -5319,6 +5319,52 @@ describe("useExecutionEvents — execution.sop_trace", () => {
       ]);
     });
 
+    it("재시도한 행이 기다리면 실패한 행에서 옮긴 도구 행도 자기 대화로 본다", () => {
+      start(AGENT, 1, 0);
+      start(NEXT, 2, 3);
+      const messages = [
+        { role: "user", content: "질문 나1" },
+        {
+          role: "assistant",
+          content: "",
+          toolCalls: [{ id: "call-1", name: "lookup", arguments: "{}" }],
+        },
+        { role: "tool", content: "{}", toolCallId: "call-1" },
+        { role: "assistant", content: "답 나1" },
+      ];
+      fire("execution.ai_message", {
+        nodeId: NEXT,
+        nodeExecutionId: ROW(2),
+        message: "답 나1",
+        messages,
+        turnCount: 1,
+      });
+      fail(NEXT, 2);
+      start(NEXT, 3, 6);
+      wait(
+        NEXT,
+        3,
+        6,
+        [...agentTurns, ...exchange(NEXT, 4, "나1"), ...exchange(NEXT, 7, "나2")],
+        [...messages, ...messagesOf("나2")],
+      );
+
+      const items = shown();
+      expect(items.slice(0, 5)).toEqual([...agentShown, "내:3:user:질문 나1"]);
+      expect(items.slice(5, 7).map((line) => line.split(":")[2])).toEqual([
+        "assistant",
+        "tool",
+      ]);
+      expect(items.slice(5, 7).every((line) => line.startsWith("내:3:"))).toBe(
+        true,
+      );
+      expect(items.slice(7)).toEqual([
+        "내:3:assistant:답 나1",
+        "내:4:user:질문 나2",
+        "내:4:assistant:답 나2",
+      ]);
+    });
+
     it("뒤 노드가 기다리기 시작하면 앞 노드의 도구 행을 다른 노드 실행의 것으로 남긴다", () => {
       start(AGENT, 1, 0);
       fire("execution.ai_message", {

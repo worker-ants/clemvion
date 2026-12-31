@@ -1412,6 +1412,35 @@ describe("mergeOrphanToolItems — 여러 노드 실행의 대화", () => {
     expect(outline(merged)).toEqual([...outline(before), "c1:2", "B1:2"]);
   });
 
+  it("답이 없는 턴의 도구 행은 그 턴의 끝에 넣는다", () => {
+    const answer = assistant({ content: "A2", turnIndex: 2 });
+    const merged = mergeOrphanToolItems(
+      [user("A1?", 1), user("A2?", 2), answer],
+      [user("A1?", 1), callsTool(1), user("A2?", 2), answer],
+    );
+    expect(outline(merged)).toEqual(["A1?:1", "calls:1", "A2?:2", "A2:2"]);
+  });
+
+  it("앞 노드의 도구 호출이 같은 번호로 있어도 자기 도구 호출을 옮긴다", () => {
+    // 앞 노드만 `includeToolTurns` 를 켰다.
+    const merged = mergeOrphanToolItems(
+      [
+        ...before.slice(0, 3),
+        other(callsTool(2)),
+        before[3],
+        assistant({ content: "B1", turnIndex: 2 }),
+      ],
+      [callsTool(1), assistant({ content: "B1", turnIndex: 1 })],
+    );
+    expect(outline(merged).slice(2)).toEqual([
+      "other A2?:2",
+      "other calls:2",
+      "other A2:2",
+      "calls:2",
+      "B1:2",
+    ]);
+  });
+
   it("번호를 나눠 쓴 턴에 글이 같은 답이 없어도 앞 노드의 답 앞에는 넣지 않는다", () => {
     const merged = mergeOrphanToolItems(
       [...before, assistant({ content: "B1", turnIndex: 2 })],
@@ -1467,7 +1496,7 @@ describe("mergeOrphanToolItems — 여러 노드 실행의 대화", () => {
         tool("c1", { turnIndex: 1 }),
         assistant({ content: "네", turnIndex: 1 }),
       ],
-      true,
+      { prevIsOtherRow: true },
     );
     expect(outline(merged)).toEqual([
       "other A1?:1",
@@ -1483,7 +1512,7 @@ describe("mergeOrphanToolItems — 여러 노드 실행의 대화", () => {
     const merged = mergeOrphanToolItems(
       [...before, second, user("C1?", 3)],
       [...before, other(tool("c1", { turnIndex: 2 })), second],
-      true,
+      { prevIsOtherRow: true },
     );
     expect(outline(merged)).toEqual([
       ...outline(before),

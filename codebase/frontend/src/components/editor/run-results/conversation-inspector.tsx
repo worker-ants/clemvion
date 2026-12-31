@@ -198,8 +198,8 @@ interface ConversationInspectorProps {
    */
   onBackToConversation?: () => void;
   /**
-   * turnIndex → 그 턴에서 호출된 KB 청크. assistant 메시지마다 자기 turnIndex
-   * 로 lookup 해 ReferencesChip 을 렌더한다. 비어있으면 chip 미노출.
+   * turnIndex → 그 턴에서 호출된 KB 청크. 이 노드 실행이 만든 답(`isOwnAnswer`)만
+   * 자기 turnIndex 로 lookup 해 ReferencesChip 을 렌더한다. 비어있으면 chip 미노출.
    */
   turnRefIndex?: Map<number, RagSource[]>;
   /**

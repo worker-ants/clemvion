@@ -18,21 +18,16 @@ import {
   shouldUpdateStatus,
 } from "./apply-execution-snapshot";
 import {
-  isFromOtherRow,
   messagesToConversationItems,
-  mergeOrphanToolItems,
   parseHistoryMessages,
   readStoredOutput,
   toolStatusMapFromItems,
-  threadTurnsToConversationItems,
   type RawMessage,
   type ConversationTurn,
 } from "@/lib/conversation/conversation-utils";
 import { timelineMessages } from "@/lib/conversation/append-stored-messages";
-import {
-  continuesFailedRow,
-  ownRowOf,
-} from "@/lib/conversation/continues-failed-row";
+import { continuesFailedRow } from "@/lib/conversation/continues-failed-row";
+import { itemsOfWaitingThread } from "@/lib/conversation/waiting-thread-items";
 import { tryParseJson } from "@/lib/utils/parse-json";
 import {
   REALTIME_TIMEOUT_MS,
@@ -479,44 +474,19 @@ export function useExecutionEvents({
         if (threadTurns?.length) {
           const nextSeq = payload.conversationThread?.nextSeq ?? threadTurns.length;
           if (lastAppliedThreadSeqRef.current !== nextSeq) {
-            // 스레드는 실행 전체의 대화다. 이 대기의 행이 만들지 않은 항목에 표시해 두어야 검색 기록이 다른
-            // 노드의 답에 붙지 않는다(CLE-EXEC-PREVIEW-STORE 「다른 노드 실행의 항목」).
-            const ownRow = ownRowOf(
-              {
+            const items = itemsOfWaitingThread({
+              waiting: {
                 nodeId: payload.waitingNodeId,
                 startedAt: conversationWait?.startedAt,
               },
-              convConfig?.messages,
-              threadTurns,
+              messages: convConfig?.messages,
+              turns: threadTurns,
               nodeResults,
-            );
-            const threadItems = threadTurnsToConversationItems(
-              threadTurns,
-              ownRow,
-            );
-            if (threadItems.length > 0) {
-              // spec/conventions/conversation-thread.md §1.1 — `includeToolTurns:
-              // false` (default) 인 워크플로의 thread snapshot 은 `ai_tool` 과
-              // tool 호출만 있는 intermediate `ai_assistant` 를 누락한다. 직전
-              // `ai_message` 가 messages-base snapshot 으로 채워둔 🔧 tool row
-              // 와 🤖+ToolCallBadge intermediate assistant row 가 그대로 사라지지
-              // 않도록 prev store 의 orphan 항목들을 같은 turn 안에서 보존한다
-              // (PR #206 이후 발견된 회귀).
-              const shownRow = nodeResults.find(
-                (row) =>
-                  row.nodeExecutionId !== undefined &&
-                  row.nodeExecutionId === conversationCoverage?.nodeExecutionId,
-              );
-              const merged = mergeOrphanToolItems(
-                threadItems,
-                prev,
-                shownRow !== undefined &&
-                  isFromOtherRow(
-                    { nodeId: shownRow.nodeId, timestamp: shownRow.startedAt },
-                    ownRow,
-                  ),
-              );
-              setConversationMessages(merged, coverage);
+              prev,
+              prevRowId: conversationCoverage?.nodeExecutionId,
+            });
+            if (items.length > 0) {
+              setConversationMessages(items, coverage);
               lastAppliedThreadSeqRef.current = nextSeq;
             }
           }
