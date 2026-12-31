@@ -104,7 +104,7 @@ export class AssistantTurnPersistenceService {
    * (`appendMessage` 가 `Partial<WorkflowAssistantMessage>` 를 수용).
    *
    * `finishReason` 은 의도적으로 `string` — provider 가 돌려주는 원본
-   * finishReason(`'stop'`/`'tool_calls'`/`'length'`/`'content_filter'`/
+   * finishReason(`'stop'`/`'tool_calls'`/`'length'`/`'content_filter'`/`'other'`/
    * `'aborted'`)과 서버 합성 마커(`'error'`/`'auto_resume_pending'`)가 모두
    * 흘러들고, entity 컬럼도 `string | null` 이라 strict union 으로 좁히면
    * 누락 케이스가 생긴다.

@@ -136,7 +136,8 @@ export class WorkflowAssistantMessage {
 
   /**
    * 가능한 값:
-   *  - `'stop'` / `'tool_calls'` : provider 원본 finishReason (턴 종료).
+   *  - `'stop'` / `'tool_calls'` / `'length'` / `'content_filter'` / `'other'` :
+   *    마지막 LLM 답의 finishReason (턴 종료).
    *  - `'error'` : 턴 중 예외 또는 budget 초과로 종료.
    *  - `FINISH_REASON_AUTO_RESUME_PENDING` : stall 복구 경계의 중간 row.
    *  - `null` : legacy row.

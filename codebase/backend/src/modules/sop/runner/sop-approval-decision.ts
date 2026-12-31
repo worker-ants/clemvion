@@ -41,7 +41,8 @@ function resultOfEarlierCall(
 
 /**
  * 앞선 결정 턴의 쓰기가 끝났거나 끝났을 수 있는가. 그러면 다시 판정하지 않는다. 거절로 바꾸면 끝난 쓰기를 하지 않은
- * 것으로 답하게 된다. 실패한 쓰기는 반영된 것이 없으므로 처음 실행할 때처럼 다시 판정한다.
+ * 것으로 답하게 된다. 실패한 쓰기는 반영된 것이 없으므로 처음 실행할 때처럼 다시 판정한다. 다시 연 요청에서 실행 시작
+ * 표시를 지우는 `reopenSopApprovalsForRetry` 의 조건과 짝이다.
  */
 export function mayHaveBeenDone(row: SopApprovalRecord | null): boolean {
   const earlier = resultOfEarlierCall(row);

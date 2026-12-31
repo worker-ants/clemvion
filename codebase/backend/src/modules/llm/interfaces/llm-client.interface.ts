@@ -72,7 +72,11 @@ export interface ChatResult {
   toolCalls?: ToolCall[];
   usage: TokenUsage;
   model: string;
-  finishReason: 'stop' | 'tool_calls' | 'length' | 'content_filter';
+  /**
+   * 답이 끝난 이유. `length` · `content_filter` · `other` 로 끝난 답에도 `toolCalls` 가 실릴 수 있고 그
+   * 인자는 모자랄 수 있다. 값의 뜻: NERV `CLE-AI-LLM-IFACE` 「응답 종료 사유」
+   */
+  finishReason: 'stop' | 'tool_calls' | 'length' | 'content_filter' | 'other';
 }
 
 export interface ModelInfo {

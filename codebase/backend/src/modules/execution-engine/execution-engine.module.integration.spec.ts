@@ -30,6 +30,7 @@ import { MakeshopApiClient } from '../../nodes/integration/makeshop/makeshop-api
 import { IntegrationOps } from '../../nodes/integration/_ops/integration-ops';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SopApprovalNotifier } from '../sop/approval/sop-approval-notifier';
+import { SOP_APPROVAL_NOTIFIER } from '../sop/approval/sop-approval-notifier.port';
 import { SopApprovalPortFactory } from '../sop/approval/sop-approval-port';
 import { SopApprovalReconcileService } from '../sop/approval/sop-approval-reconcile.service';
 import { SopApprovalRequestService } from '../sop/approval/sop-approval-request.service';
@@ -103,6 +104,7 @@ describe('ExecutionEngineModule 배선 — AI 에이전트 통합 도구 브리�
 
     const notifier = get(SopApprovalNotifier) as SopApprovalNotifier;
     expect(notifier).toBeInstanceOf(SopApprovalNotifier);
+    expect(get(SOP_APPROVAL_NOTIFIER)).toBe(notifier);
     expect(notifier['notifications']).toBeInstanceOf(NotificationsService);
     const orchestrator = get(AiTurnOrchestrator) as AiTurnOrchestrator;
     expect(orchestrator['approvalNotifier']).toBe(notifier);

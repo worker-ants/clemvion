@@ -41,7 +41,7 @@ import {
   type ConditionDef,
 } from './ai-condition-evaluator';
 import { appendPresentations } from './presentation-history';
-import { ToolLimitFollowUp } from './tool-limit-follow-up';
+import { ToolLoopFollowUp, toolCallsForHistory } from './tool-loop-follow-up';
 import { AiMemoryManager } from './ai-memory-manager';
 import { type MemoryStrategy } from './ai-agent.schema';
 import {
@@ -677,16 +677,11 @@ function sumLlmCallUsage(llmCalls: readonly LlmCallRecord[]): TokenTotals {
 
 /**
  * 비-provider 도구 결과 stub 문자열 (single/multi-turn 도구 루프 공유)
- * condition deferral 은 "최종 판단 유도" 신호, budget 초과는
- * tool_use↔tool_result 매칭 유지를 위한 회신.
- *
- * `TOOL_BUDGET_EXCEEDED_ERROR` 는 LLM 에 돌려보내는 tool_result payload 내부의
- * `error` 값(LLM-internal 신호)으로, 공개 에러코드 enum (`MAX_TOOL_CALLS_EXCEEDED`
- * 등)과 다른 레이어다 — 외부 API 계약에 노출되지 않으므로 lower_snake_case 유지.
+ * condition deferral 은 "최종 판단 유도" 신호다. 실행하지 않은 도구 호출에 돌려주는 값은
+ * `ToolLoopFollowUp` 이 정한다.
  */
 const CONDITION_DEFERRAL_RESULT_MSG =
   '확인되었습니다. 도구 실행 결과를 참고하여 최종 판단해주세요.';
-const TOOL_BUDGET_EXCEEDED_ERROR = 'tool_call_budget_exceeded';
 
 /**
  * AI Agent 노드의 single-turn / multi-turn 실행을 담당.
@@ -1022,8 +1017,9 @@ export class AiTurnExecutor {
   /**
    * 한 turn 의 provider tool 호출 묶음을 Promise.all 로 병렬 실행하고 결과를
    * 입력 순서대로 messages·trace·ragGroup 에 결정적으로 누적한다. 잔여 한도를
-   * 초과하는 호출은 'tool_call_budget_exceeded' tool_result 로 회신해 모든
-   * tool_use ↔ tool_result 매칭 요건(Anthropic) 을 만족시킨다.
+   * 초과하는 호출은 실행하지 않고 `skippedResult` 를 tool_result 로 회신해 모든
+   * tool_use ↔ tool_result 매칭 요건(Anthropic) 을 만족시킨다. 불완전한 답의 호출은
+   * 잔여 한도가 0 으로 와서 하나도 실행하지 않는다.
    *
    * single-turn / multi-turn resume 양쪽에서 동일 정책을 보장하기 위한 단일
    * 진입점 — 이 메서드를 거치지 않고 provider 를 직접 실행하는 신규 경로는
@@ -1032,6 +1028,8 @@ export class AiTurnExecutor {
   private async executeProviderToolBatch(args: {
     calls: Array<{ provider: AgentToolProvider; call: ToolCall }>;
     remainingBudget: number;
+    /** 실행하지 않은 호출에 돌려줄 도구 결과 */
+    skippedResult: string;
     executionId: string;
     nodeId: string;
     nodeExecutionId?: string;
@@ -1182,7 +1180,7 @@ export class AiTurnExecutor {
     for (const { call } of truncated) {
       args.messages.push({
         role: 'tool',
-        content: JSON.stringify({ error: TOOL_BUDGET_EXCEEDED_ERROR }),
+        content: args.skippedResult,
         toolCallId: call.id,
       });
     }
@@ -1360,7 +1358,7 @@ export class AiTurnExecutor {
    * 변이하고 갱신된 toolCallCount 를 반환한다.
    * - condition: deferral content. condition 도구는 toolCallCount 미합산 (spec §7.1
    *   `meta.toolCalls` 는 조건 도구 제외; multi-turn 동명 helper 와 동일 정책 — §6.1.f-g).
-   * - normal: budget 초과 시 budget_exceeded content (count 미증가), 아니면 normal
+   * - normal: `callLimit` 을 넘으면 `skippedResult` (count 미증가), 아니면 normal
    *   content + toolCallCount++.
    */
   private recordSingleTurnNonProviderToolResults(args: {
@@ -1370,7 +1368,10 @@ export class AiTurnExecutor {
     config: Record<string, unknown>;
     context: ExecutionContext;
     toolCallCount: number;
-    maxToolCalls: number;
+    /** 이 턴의 도구 호출 수가 이 값에 닿으면 나머지 호출은 실행하지 않는다 */
+    callLimit: number;
+    /** 실행하지 않은 호출에 돌려줄 도구 결과 */
+    skippedResult: string;
   }): number {
     const {
       conditionToolCalls,
@@ -1378,7 +1379,8 @@ export class AiTurnExecutor {
       messages,
       config,
       context,
-      maxToolCalls,
+      callLimit,
+      skippedResult,
     } = args;
     let toolCallCount = args.toolCallCount;
     for (const tc of conditionToolCalls) {
@@ -1401,19 +1403,16 @@ export class AiTurnExecutor {
       }
     }
 
-    // 일반 도구도 maxToolCalls 합산 대상이므로 잔여 한도를 초과한 항목은
-    // budget_exceeded 로 회신해 LLM 의 다음 turn 에서 모든 tool_use 가
+    // 일반 도구도 maxToolCalls 합산 대상이므로 잔여 한도를 초과한 항목은(불완전한 답이면
+    // 모두) `skippedResult` 로 회신해 LLM 의 다음 turn 에서 모든 tool_use 가
     // tool_result 와 매칭되도록 한다. 현재 일반 도구는 stub 결과만 만들므로
     // 실제 외부 호출 비용은 없으나, maxToolCalls 합산 시맨틱은
     // spec/4-nodes/3-ai/1-ai-agent.md §6.1.f-g 와 일치시킨다.
     for (const tc of normalToolCalls) {
-      if (toolCallCount >= maxToolCalls) {
-        const budgetContent = JSON.stringify({
-          error: TOOL_BUDGET_EXCEEDED_ERROR,
-        });
+      if (toolCallCount >= callLimit) {
         messages.push({
           role: 'tool',
-          content: budgetContent,
+          content: skippedResult,
           toolCallId: tc.id,
         });
         if (this.isToolTurnsEnabled(config)) {
@@ -1421,7 +1420,7 @@ export class AiTurnExecutor {
             context,
             this.buildAiNodeRefFromContext(context, config),
             tc.id,
-            budgetContent,
+            skippedResult,
           );
         }
         continue;
@@ -1450,8 +1449,8 @@ export class AiTurnExecutor {
 
   /**
    * 단일 턴 도구 루프에서 LLM 이 고른 조건으로 노드를 끝내고 그 분기 출력을 조립한다. LLM 이
-   * 조건 도구만 골랐을 때 부른다. 도구 호출 한도를 다 써서 다시 물은 응답에서는 다른 도구가 섞여
-   * 있어도 부른다(`CLE-NODE-AGENT-EXEC` 「단일 턴」 9단계). 답변을 대화 기록에 남기고 메모리
+   * 조건 도구만 골랐을 때 부른다. {@link ToolLoopFollowUp.routesMixedCondition} 이 참이면 다른 도구가
+   * 섞여 있어도 부른다(`CLE-NODE-AGENT-EXEC` 「단일 턴」 9단계). 답변을 대화 기록에 남기고 메모리
    * 추출을 예약한 뒤 {@link buildConditionOutput} 의 결과를 돌려준다.
    */
   private async handleSingleTurnConditionRoute(args: {
@@ -1994,7 +1993,7 @@ export class AiTurnExecutor {
     });
 
     let toolCallCount = 0;
-    const followUp = new ToolLimitFollowUp(maxToolCalls);
+    const followUp = new ToolLoopFollowUp(maxToolCalls);
     while (result.toolCalls?.length) {
       const classification = this.conditionEvaluator.classifyToolCalls(
         result.toolCalls,
@@ -2002,12 +2001,12 @@ export class AiTurnExecutor {
         this.toolProviders,
       );
 
-      // Case 1: 조건 도구만 골랐거나, 한도를 다 쓴 뒤 다시 물었는데 조건 도구를 골랐다(다른 도구가
-      // 섞여 있어도 된다). 그 조건으로 바로 보낸다(CLE-NODE-AGENT-EXEC 「단일 턴」 9단계 h).
+      // Case 1: 조건 도구만 골랐거나, 섞인 조건 도구를 더 보류하지 않을 때다. 그 조건으로 바로
+      // 보낸다(CLE-NODE-AGENT-EXEC 「단일 턴」 9단계 b · h · i).
       // early return 은 caller 에 유지하고 출력 조립 + 턴 경계 추출(2.7)만 helper 로 분리.
       if (
         classification.matchedCondition &&
-        (followUp.started ||
+        (followUp.routesMixedCondition(result.finishReason) ||
           (classification.providerToolCalls.length === 0 &&
             classification.normalToolCalls.length === 0))
       ) {
@@ -2029,14 +2028,15 @@ export class AiTurnExecutor {
       }
 
       if (followUp.exhausted) break;
-      const nextChoice = followUp.next(toolCallCount);
+      const step = followUp.next(toolCallCount, result.finishReason);
+      const historyToolCalls = toolCallsForHistory(result);
 
       // Case 2/3: provider / normal / mixed-with-condition — execute and continue.
-      // 한도를 다 썼으면 실행하지 않고 한도를 넘었다는 결과만 남긴다.
+      // 한도를 다 썼거나 답이 불완전하면 실행하지 않고 그 사실만 도구 결과로 남긴다.
       messages.push({
         role: 'assistant',
         content: result.content || '',
-        toolCalls: result.toolCalls,
+        toolCalls: historyToolCalls,
       });
       // Tool-loop assistant push (opt-in via `includeToolTurns`).
       if (this.isToolTurnsEnabled(config)) {
@@ -2045,7 +2045,7 @@ export class AiTurnExecutor {
           this.buildAiNodeRefFromContext(context, config),
           'ai_assistant',
           result.content || '',
-          result.toolCalls,
+          historyToolCalls,
         );
       }
 
@@ -2056,7 +2056,8 @@ export class AiTurnExecutor {
       const { executedCount: providerExecuted } =
         await this.executeProviderToolBatch({
           calls: classification.providerToolCalls,
-          remainingBudget: maxToolCalls - toolCallCount,
+          remainingBudget: step.callLimit - toolCallCount,
+          skippedResult: step.skippedResult,
           executionId: context.executionId,
           nodeId: context.nodeId ?? '',
           nodeExecutionId: context.nodeExecutionId,
@@ -2087,7 +2088,8 @@ export class AiTurnExecutor {
         config,
         context,
         toolCallCount,
-        maxToolCalls,
+        callLimit: step.callLimit,
+        skippedResult: step.skippedResult,
       });
 
       const loopRequest = {
@@ -2098,7 +2100,7 @@ export class AiTurnExecutor {
         responseFormat,
         jsonSchema,
         tools,
-        ...nextChoice,
+        ...step.nextChoice,
       };
       callStartedAt = Date.now();
       try {
@@ -2112,7 +2114,7 @@ export class AiTurnExecutor {
             responseFormat,
             jsonSchema,
             tools,
-            ...nextChoice,
+            ...step.nextChoice,
           },
           undefined,
           // §12.16 defense-in-depth — chat 호출당 app-level 타임아웃.
@@ -2424,7 +2426,7 @@ export class AiTurnExecutor {
    * in-place 변이하고 갱신된 toolCallCount 를 반환한다.
    * - condition: deferral content (최종 판단 유도). toolCallCount 미합산
    *   (spec §7.1 `meta.toolCalls` 는 조건 도구 제외).
-   * - normal: budget 초과 시 budget_exceeded content (count 미증가), 아니면 normal
+   * - normal: `callLimit` 을 넘으면 `skippedResult` (count 미증가), 아니면 normal
    *   content + toolCallCount++.
    *
    * single-turn {@link recordSingleTurnNonProviderToolResults} 와 **동일 정책** —
@@ -2437,14 +2439,18 @@ export class AiTurnExecutor {
     messages: ChatMessage[];
     state: Record<string, unknown>;
     toolCallCount: number;
-    maxToolCalls: number;
+    /** 이 턴의 도구 호출 수가 이 값에 닿으면 나머지 호출은 실행하지 않는다 */
+    callLimit: number;
+    /** 실행하지 않은 호출에 돌려줄 도구 결과 */
+    skippedResult: string;
   }): number {
     const {
       conditionToolCalls,
       normalToolCalls,
       messages,
       state,
-      maxToolCalls,
+      callLimit,
+      skippedResult,
     } = args;
     let toolCallCount = args.toolCallCount;
     for (const tc of conditionToolCalls) {
@@ -2475,13 +2481,10 @@ export class AiTurnExecutor {
     }
 
     for (const tc of normalToolCalls) {
-      if (toolCallCount >= maxToolCalls) {
-        const budgetContent = JSON.stringify({
-          error: TOOL_BUDGET_EXCEEDED_ERROR,
-        });
+      if (toolCallCount >= callLimit) {
         messages.push({
           role: 'tool',
-          content: budgetContent,
+          content: skippedResult,
           toolCallId: tc.id,
         });
         if (
@@ -2493,7 +2496,7 @@ export class AiTurnExecutor {
             this.threadHolderFromState(state),
             this.buildAiNodeRefFromState(state),
             tc.id,
-            budgetContent,
+            skippedResult,
           );
         }
         continue;
@@ -3062,7 +3065,7 @@ export class AiTurnExecutor {
       finishedAt: toIso(Date.now()),
     });
 
-    const followUp = new ToolLimitFollowUp(maxToolCalls);
+    const followUp = new ToolLoopFollowUp(maxToolCalls);
     while (result.toolCalls?.length && !pendingFormBlock) {
       const classification = this.conditionEvaluator.classifyToolCalls(
         result.toolCalls,
@@ -3070,11 +3073,11 @@ export class AiTurnExecutor {
         this.toolProviders,
       );
 
-      // 조건 도구만 골랐거나, 한도를 다 쓴 뒤 다시 물었는데 조건 도구를 골랐다. 단일 턴의 Case 1 과
-      // 같다. early return 은 caller 에 유지하고 출력 조립만 helper 로 분리.
+      // 조건 도구만 골랐거나, 섞인 조건 도구를 더 보류하지 않을 때다. 단일 턴의 Case 1 과 같다.
+      // early return 은 caller 에 유지하고 출력 조립만 helper 로 분리.
       if (
         classification.matchedCondition &&
-        (followUp.started ||
+        (followUp.routesMixedCondition(result.finishReason) ||
           (classification.providerToolCalls.length === 0 &&
             classification.normalToolCalls.length === 0))
       ) {
@@ -3105,12 +3108,13 @@ export class AiTurnExecutor {
       }
 
       if (followUp.exhausted) break;
-      const nextChoice = followUp.next(toolCallCount);
+      const step = followUp.next(toolCallCount, result.finishReason);
+      const historyToolCalls = toolCallsForHistory(result);
 
       messages.push({
         role: 'assistant',
         content: result.content || '',
-        toolCalls: result.toolCalls,
+        toolCalls: historyToolCalls,
       });
       // Tool-loop assistant push (multi-turn opt-in via state.rawConfig
       // .includeToolTurns).
@@ -3124,7 +3128,7 @@ export class AiTurnExecutor {
           this.buildAiNodeRefFromState(state),
           'ai_assistant',
           result.content || '',
-          result.toolCalls,
+          historyToolCalls,
         );
       }
 
@@ -3136,7 +3140,8 @@ export class AiTurnExecutor {
       const { executedCount: providerExecuted, blockingFormRender } =
         await this.executeProviderToolBatch({
           calls: classification.providerToolCalls,
-          remainingBudget: maxToolCalls - toolCallCount,
+          remainingBudget: step.callLimit - toolCallCount,
+          skippedResult: step.skippedResult,
           executionId: executionId ?? '',
           nodeId: resumeState.nodeId ?? '',
           nodeExecutionId: resumeState.nodeExecutionId,
@@ -3174,7 +3179,8 @@ export class AiTurnExecutor {
         messages,
         state,
         toolCallCount,
-        maxToolCalls,
+        callLimit: step.callLimit,
+        skippedResult: step.skippedResult,
       });
 
       // Skip the next LLM call when render_form blocking was triggered —
@@ -3187,7 +3193,7 @@ export class AiTurnExecutor {
         temperature,
         maxTokens,
         tools: toolsDef,
-        ...nextChoice,
+        ...step.nextChoice,
       };
       callStart = Date.now();
       try {
@@ -3199,7 +3205,7 @@ export class AiTurnExecutor {
             temperature,
             maxTokens,
             tools,
-            ...nextChoice,
+            ...step.nextChoice,
           },
           // [Spec 7-llm-usage §1.3] tool-call 루프 내 후속 chat 도 동일 attribution 전달.
           llmContext,

@@ -48,7 +48,10 @@ export const CONTINUATION_DELIVERY_CLAIM: Readonly<
 
 /** 결정 턴 때문에 미룬 고객 입력을 다시 확인하는 간격 */
 export const SOP_APPROVAL_TURN_RECHECK_MS = 2_000;
-/** 고객 입력을 큐에 넣은 뒤 결정 턴이 끝나기를 기다리는 한도. 지나면 다른 claim 실패처럼 버린다. */
+/**
+ * 고객 입력을 큐에 넣은 뒤 결정 턴이 끝나기를 기다리는 한도. 지나면 경고를 남기고 버린다. 결정 턴과 겹치지 않은 입력은
+ * claim 을 얻지 못한 까닭이 달라서 한도가 지났어도 경고하지 않는다.
+ */
 export const SOP_APPROVAL_TURN_MAX_WAIT_MS = 180_000;
 
 /** `sop_approval` job 이 가리키는 요청. 모양이 다르면 빈 문자열이고 재개 진입에서 버려진다. */
@@ -232,6 +235,9 @@ export class ContinuationExecutionProcessor extends WorkerHost {
    * 실패해서 다시 도는 job(`attemptsMade` > 0)과 멈춘 worker 의 job 을 다시 받은 배달(`stalledCounter` > 0)은 미루지 않는다.
    * 앞선 배달이 같은 입력을 이미 처리했거나 처리하고 있을 수 있어 나중에 claim 하면 한 입력을 두 번 처리한다.
    *
+   * 한도가 지난 입력은 조회가 실패해도 버린다. 이때 조회 결과로는 경고를 남길지만 정한다. 실패를 그대로 던지면 다시 도는
+   * job 이 버릴 입력을 처리할 수 있다.
+   *
    * 따로 온 두 입력은 내용이 같아도 가리지 않는다. 둘 다 결정 턴과 겹쳤으면 둘 다 미루고 claim 을 얻는 대로 차례로 처리한다.
    */
   private async waitForSopApprovalTurn(
@@ -241,18 +247,16 @@ export class ContinuationExecutionProcessor extends WorkerHost {
     if (!token || job.attemptsMade > 0 || job.stalledCounter > 0) return;
     const now = Date.now();
     const { type, nodeExecutionId } = job.data;
-    if (now - job.timestamp >= SOP_APPROVAL_TURN_MAX_WAIT_MS) {
+    const expired = now - job.timestamp >= SOP_APPROVAL_TURN_MAX_WAIT_MS;
+    const tookWait = this.engine.sopApprovalTookWait(
+      nodeExecutionId,
+      new Date(job.timestamp),
+    );
+    if (!(await (expired ? tookWait.catch(() => true) : tookWait))) return;
+    if (expired) {
       this.logger.warn(
         `[${type}] 받은 지 ${SOP_APPROVAL_TURN_MAX_WAIT_MS}ms 가 지나도록 재개하지 못한 입력을 버린다 — nodeExec=${nodeExecutionId} jobId=${job.id}`,
       );
-      return;
-    }
-    if (
-      !(await this.engine.sopApprovalTookWait(
-        nodeExecutionId,
-        new Date(job.timestamp),
-      ))
-    ) {
       return;
     }
     this.logger.debug(
