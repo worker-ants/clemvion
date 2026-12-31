@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW"
 title: "대화 미리보기"
 type: "feature"
-version: 13
+version: 14
 status: "approved"
 requirements: ["REQ-CONVPV-001", "REQ-CONVPV-002", "REQ-CONVPV-003", "REQ-CONVPV-004", "REQ-CONVPV-005", "REQ-CONVPV-006", "REQ-CONVPV-007", "REQ-CONVPV-008", "REQ-CONVPV-009", "REQ-CONVPV-010", "REQ-CONVPV-011", "REQ-CONVPV-012", "REQ-CONVPV-013", "REQ-CONVPV-014", "REQ-CONVPV-015", "REQ-CONVPV-016", "REQ-CONVPV-017", "REQ-CONVPV-018", "REQ-CONVPV-019", "REQ-CONVPV-020", "REQ-CONVPV-021", "REQ-CONVPV-022", "REQ-CONVPV-023", "REQ-CONVPV-024", "REQ-CONVPV-025", "REQ-CONVPV-026", "REQ-CONVPV-027", "REQ-CONVPV-028", "REQ-CONVPV-029", "REQ-CONVPV-030", "REQ-CONVPV-031", "REQ-CONVPV-032", "REQ-CONVPV-033", "REQ-CONVPV-034", "REQ-CONVPV-035", "REQ-CONVPV-036", "REQ-CONVPV-037", "REQ-CONVPV-038", "REQ-CONVPV-039", "REQ-CONVPV-040", "REQ-CONVPV-041", "REQ-CONVPV-042", "REQ-CONVPV-043", "REQ-CONVPV-044", "REQ-CONVPV-045", "REQ-CONVPV-046", "REQ-CONVPV-047"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "2041035bcede6d1b2020ba1f12ad6729c875e117c3abbb7eb50aa4adccee4af3"
+content_hash: "5886f72637dae7ed4edc4e5a8432d14ae6d6350612bbed83d959390e5b3fa8ae"
 read_as: "approved_fallback"
-task: "CLE-T-MJ1G0V"
+task: "CLE-T-FJ0T8K"
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "cca14e4333943c2fd4ba5d1992fdf3845d0e8c809cfb44b94d99b38dee8832ad"
-etag: "sha256-3636c55e9b2248d90e553890a94eeb1d879858b82156054bcef6cdba407039a5"
+mirror_sha256: "01c8702ad8e2bc0832cd57640422ad5bbd946b2e8f05b9ff8a5f2a423d24fda2"
+etag: "sha256-7d3001fc238b28cb07647eb16b30e3d2bc34a15580d191aaf7e0528b4d58663b"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§9 미리보기 UI 렌더 규칙, 줄 433–756. 근거는 §8.1·§8.2·§8.3·§8.5·§8.6) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -48,10 +48,10 @@ etag: "sha256-3636c55e9b2248d90e553890a94eeb1d879858b82156054bcef6cdba407039a5"
 - REQ-CONVPV-010 WHEN 사용자가 `rag` 줄을 누르면 THE SYSTEM SHALL 참조 탭의 해당 턴 그룹으로 이동한다. (원본: CT §9.1)
 - REQ-CONVPV-011 WHEN 대화 미리보기가 항목을 그리면 THE SYSTEM SHALL 아이콘·컨테이너 형식·출처 칩 세 신호를 동시에 적용해 출처를 구분한다. (원본: CT §9.2)
 - REQ-CONVPV-012 WHEN 대화 미리보기 탭이 대화 턴을 그리면 THE SYSTEM SHALL `conversationThread.turns` 스냅샷을 1차 소스로 쓴다. (원본: CT §9.3)
-- REQ-CONVPV-013 WHEN LLM 사용량·요청·응답 탭이 데이터를 그리면 THE SYSTEM SHALL `ai_message.messages[]` 를 소스로 쓴다. (원본: CT §9.3)
+- REQ-CONVPV-013 WHEN LLM 사용량·요청·응답 탭이 데이터를 그리면 THE SYSTEM SHALL `ai_message.messages[]` 를 소스로 쓰고 선택한 노드 실행의 호출만 보인다. (원본: CT §9.3)
 - REQ-CONVPV-014 WHEN `rag` 줄과 📚 참조 칩을 그리면 THE SYSTEM SHALL `meta.turnDebug[].ragSources` 만 읽고 형제 필드 `llmCalls` 는 대화 미리보기에 쓰지 않는다. (원본: CT §9.3)
 - REQ-CONVPV-015 WHEN 실행 상세 화면이 끝난 대화를 복원하면 THE SYSTEM SHALL `output.result.messages` 와 `output.interaction` 을 합쳐 스레드 스냅샷과 같은 모양을 다시 만든다. (원본: CT §9.3)
-- REQ-CONVPV-016 IF store 에 에러로 끝난 노드의 `system_error` 가 있으면 THE SYSTEM SHALL store 를 우선하고 없으면 영속된 노드 출력으로 복원한다. (원본: CT §9.3)
+- REQ-CONVPV-016 IF store 에 고른 노드 실행 행의 `system_error` 가 있으면 THE SYSTEM SHALL store 를 우선하고 없으면 영속된 노드 출력으로 복원한다. 에러 줄이 고른 행의 것인지는 [다른 노드 실행의 항목](CLE-EXEC-PREVIEW-STORE.md#다른-노드-실행의-항목) 의 「끝난 앞 행」이 정한다. (원본: CT §9.3)
 - REQ-CONVPV-017 WHEN 대화 미리보기나 대화 타임라인이 메시지를 표시하면 THE SYSTEM SHALL `ai_message.messages[]` 와 저장된 `output.result.messages[]` 의 `content` 원문을 그대로 노출하지 않는다. 주입된 사용자 메시지의 출처 접두(`[from <nodeLabel>]`)도 떼고 보여 준다. (원본: CT §9.4)
 - REQ-CONVPV-018 IF 디버그 패널이 원문을 보여 줘야 하면 THE SYSTEM SHALL "Raw payload" 토글을 켰을 때만 원문을 노출한다. (원본: CT §9.4)
 - REQ-CONVPV-019 WHEN 미리보기 렌더러가 텍스트를 표시하면 THE SYSTEM SHALL `[user-input]`·`[/user-input]` 마커를 지우고 안쪽 내용은 남긴다. (원본: CT §9.5)
@@ -138,7 +138,7 @@ etag: "sha256-3636c55e9b2248d90e553890a94eeb1d879858b82156054bcef6cdba407039a5"
 
 **여러 노드가 섞인 스레드는 의도한 동작이다.** 대화 미리보기는 노드별로 거르지 않고 스레드 전체를 그린다. 스레드가 실행 범위로 노드 사이에 이어지고 1차 소스가 스레드 스냅샷 전체이며 single-turn AI 에이전트도 스레드에 항목을 쌓기 때문이다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). Presentation 노드의 `presentation_user` 항목이 AI 노드 미리보기에 함께 보이는 것도 같은 설계다. 노드 필터가 없는 것은 누락이 아니라 의도다.
 
-**검색 기록은 선택한 노드 실행의 답에만 붙는다.** 스레드는 실행 범위로 공유되지만 `meta` 는 **노드 실행 범위**다. 화면에는 선택한 노드 실행의 `meta` 만 있다. 그래서 🔎 `rag` 줄 · 📚 칩 · 실행 결과 드로어의 `📚 N` · 참조 탭의 턴별 청크는 그 실행이 만든 답에만 보인다. 다른 노드의 답, 반복 안의 앞 회차에서 같은 노드가 만든 답, 앞 노드에서 주입한 답에는 보이지 않는다. 가리는 방법은 [다른 노드 실행의 항목](CLE-EXEC-PREVIEW-STORE.md#다른-노드-실행의-항목) 절이 정한다. 위 "노드 필터 없음" 원칙의 예외가 아니라 두 데이터의 범위가 원래 다르기 때문이다(CT-S20).
+**검색 기록과 LLM 호출 기록은 선택한 노드 실행의 답에만 붙는다.** 스레드는 실행 범위로 공유되지만 `meta` 는 **노드 실행 범위**다. 화면에는 선택한 노드 실행의 `meta` 만 있다. 그래서 🔎 `rag` 줄 · 📚 칩 · 실행 결과 드로어의 `📚 N` · 참조 탭의 턴별 청크는 그 실행이 만든 답에만 보인다. 다른 노드의 답, 반복 안의 앞 회차에서 같은 노드가 만든 답, 앞 노드에서 주입한 답에는 보이지 않는다. LLM 호출 기록(응답 · 요청 · LLM 사용량 탭)도 같은 규칙을 쓴다. 가리는 방법은 [다른 노드 실행의 항목](CLE-EXEC-PREVIEW-STORE.md#다른-노드-실행의-항목) 절이 정한다. 위 "노드 필터 없음" 원칙의 예외가 아니라 두 데이터의 범위가 원래 다르기 때문이다(CT-S20).
 
 ## Rationale
 
@@ -203,6 +203,14 @@ store 보존(Inv-6)과 별도로 렌더 층 도달성을 Inv-8 로 두고 [데�
 - **기각: 턴 수로 뒤에서부터 센다**: 답 없이 실패한 턴, 스레드에 쌓지 않는 노드(`excludeFromConversationThread`)에서 어긋난다.
 - **기각: 재시도한 행을 `turnCount` 로 가린다**: `turnCount` 에는 답 없이 실패한 턴과 이어받은 고객 메시지의 턴도 들어 있어서 스레드의 답과 수가 맞지 않는다. 그래서 대기의 메시지에 담긴 답의 수를 센다. 반복의 앞 회차가 실패로 끝났어도 새 회차의 메시지에는 앞 회차의 답이 없다.
 - **기각: 스레드의 턴에 노드 실행 ID 를 싣는다**: 가장 정확하지만 외부로 나가는 스레드 형태가 바뀌고 이미 저장된 스레드에는 값이 없다.
+
+### 다른 노드 실행의 답에는 LLM 호출 기록 탭을 숨긴다
+
+결정일: 2027-01-01 (NERV Task `CLE-T-FJ0T8K`)
+
+응답 · 요청 · LLM 사용량 탭은 고른 답을 만든 호출을 보여 준다. 선택한 노드 실행의 `meta` 에는 다른 노드 실행의 호출이 없다. 마지막 턴 재시도가 이어받은 앞 행의 호출은 선택한 행의 것으로 본다. 턴 번호로만 찾으면 번호가 같은 다른 호출이 그 답의 기록으로 보인다. 다른 노드 실행의 호출은 실행 트리에서 그 노드 실행을 골라 본다.
+
+- **기각: 탭을 남기고 안내 문구를 보인다.** 참조 탭이 이미 숨기는 방식이라 탭마다 다르게 동작한다.
 
 ### `rag` 줄을 보조 관찰성 레인으로 둔다
 

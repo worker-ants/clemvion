@@ -2386,6 +2386,46 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
       ).toEqual(expected);
     });
 
+    // 두 번째 행의 턴이 끝나기 전에 뜬 응답이 그 행의 에러보다 늦게 왔다.
+    it.each([
+      { applied: "같은 노드의 실패한 앞 행이면", arrange: failTurn2 },
+      {
+        applied: "모르는 행이면",
+        arrange: () =>
+          useExecutionStore.getState().setConversationMessages(settledTurn1, null),
+      },
+    ])(
+      "반영한 것이 $applied 에러로 끝난 행의 늦은 재개 응답을 붙이지 않고 에러 줄에 표시하지 않는다",
+      ({ arrange }) => {
+        arrange();
+        useExecutionStore.getState().addConversationMessage(
+          makeSystemErrorItem({
+            code: "LLM_CALL_FAILED",
+            message: "다시 시간 초과",
+            retryable: true,
+            nodeId: AI_NODE_ID,
+            nodeLabel: "AI Agent",
+            nodeExecutionId: "ne-ai-2",
+            rowId: "ne-ai-2",
+          }),
+        );
+        const before = useExecutionStore.getState().conversationMessages;
+
+        const resumed = aiRow(persistedMessages(2).slice(0, 3), "resumed");
+        applyExecutionSnapshot(
+          createExec({
+            status: "running",
+            nodeExecutions: [{ ...resumed, id: "ne-ai-2", startedAt: LATER }],
+          }) as unknown as ExecutionData,
+        );
+
+        const after = useExecutionStore.getState().conversationMessages;
+        expect(after).toEqual(before);
+        expect(after.at(-1)).toMatchObject({ content: "다시 시간 초과" });
+        expect(after.at(-1)?.isFromOtherRow).toBeUndefined();
+      },
+    );
+
     it("붙일 턴이 없으면 실패한 행의 에러 줄에 표시하지 않는다", () => {
       failTurn2();
       const before = useExecutionStore.getState().conversationMessages;

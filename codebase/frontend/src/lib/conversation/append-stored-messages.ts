@@ -7,7 +7,11 @@ import {
   type PresentationPayload,
   type RawMessage,
 } from "./conversation-utils";
-import { attachPresentations } from "./node-turns";
+import {
+  attachPresentations,
+  hasShownTurn,
+  isCustomerMessage,
+} from "./node-turns";
 
 /**
  * 저장된 대화(노드 출력의 메시지 목록)를 화면에 어디까지 반영했는지(CLE-EXEC-HYDRATION 「저장된 대화의
@@ -232,19 +236,22 @@ function lastIndexOf<T>(
   return -1;
 }
 
-/** 앞선 항목의 마지막 턴 번호에 이어서 번호를 다시 매긴다. 번호가 그대로인 항목은 같은 객체로 둔다. */
+/**
+ * 앞선 항목의 마지막 턴 번호에 이어서 번호를 다시 매긴다. 번호가 그대로인 항목은 같은 객체로 둔다.
+ *
+ * 고객의 첫 메시지는 앞에 인사말이나 주입된 메시지가 있어도 1번이다(`nextCustomerTurn` 과 같다).
+ */
 function continueTurnIndexes(
   preceding: readonly ConversationItem[],
   items: readonly ConversationItem[],
 ): ConversationItem[] {
-  const countsTurn = ({ type }: ConversationItem) =>
-    type === "user" || type === "assistant" || type === "tool";
   let turn = preceding
-    .filter(countsTurn)
+    .filter(hasShownTurn)
     .reduce((last, item) => Math.max(last, item.turnIndex), 0);
+  if (turn === 1 && !preceding.some(isCustomerMessage)) turn = 0;
   return items.map((item) => {
-    if (!countsTurn(item)) return item;
-    if (item.type === "user" && !item.isInjected) turn++;
+    if (!hasShownTurn(item)) return item;
+    if (isCustomerMessage(item)) turn++;
     const turnIndex = turn || 1;
     return item.turnIndex === turnIndex ? item : { ...item, turnIndex };
   });
@@ -286,16 +293,14 @@ function carriedMessageEnd(
 ): number {
   if (first?.role !== "user") return -1;
   const carried = stripInlineMarkers(first.content);
-  const isCustomer = (item: ConversationItem) =>
-    item.type === "user" && !item.isInjected;
-  const last = lastIndexOf(prev, isCustomer);
+  const last = lastIndexOf(prev, isCustomerMessage);
   const isAnswered = prev
     .slice(last + 1)
     .some((item) => item.type === "assistant");
   if (isAnswered && !leftByCondition) return -1;
   let joined = "";
   for (let i = last; i >= 0; i--) {
-    if (!isCustomer(prev[i])) continue;
+    if (!isCustomerMessage(prev[i])) continue;
     const text = stripInlineMarkers(prev[i].content);
     joined = i === last ? text : `${text}\n${joined}`;
     if (joined === carried) return last + 1;
@@ -412,13 +417,13 @@ export function appendStoredMessages(
     item.presentations ? { ...item, presentations: undefined } : item,
   );
   const fresh = freshAt.map((i) => parsed[i]);
-  // 새 행의 턴을 붙이면 화면에 있던 에러 줄은 앞 행의 것이다. 마지막 턴 재시도도 앞 행의 대화는 이어 가지만
-  // 에러 줄은 실패한 행의 것이다.
-  const startsNewRow =
+  // 화면의 대화를 남긴 행과 붙이는 행이 다르면 화면에 있던 에러 줄은 앞 행의 것이다. 마지막 턴 재시도도 앞 행의
+  // 대화는 이어 가지만 에러 줄은 실패한 행의 것이다.
+  const rowChanged =
     applied.kind === "newRow" ||
     (applied.kind === "after" && applied.retriesFailedTurn === true);
   const markEarlierError = (item: ConversationItem): ConversationItem =>
-    startsNewRow && item.type === "system_error"
+    rowChanged && item.type === "system_error"
       ? { ...item, isFromOtherRow: true }
       : item;
   const { merged, pending } = mergeScreenOnlyItems(screenOnly.map(markEarlierError), [

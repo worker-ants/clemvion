@@ -210,6 +210,19 @@ function isErrorOfOtherRow(
   return !!systemError?.rowId && systemError.rowId !== row.nodeExecutionId;
 }
 
+/** 탭을 고른 행과 다른 노드 실행 행인지. 행 ID 를 한쪽이라도 모르면 노드만 견준다. */
+function isOtherRow(
+  shown: Pick<NodeResult, "nodeId" | "nodeExecutionId"> | null,
+  row: NodeResult,
+): boolean {
+  if (shown?.nodeId !== row.nodeId) return true;
+  return (
+    !!shown.nodeExecutionId &&
+    !!row.nodeExecutionId &&
+    shown.nodeExecutionId !== row.nodeExecutionId
+  );
+}
+
 function isAiNode(nodeType: string): boolean {
   return AI_NODE_TYPES.has(nodeType);
 }
@@ -223,7 +236,7 @@ interface NodeDetailTabsProps {
   /**
    * Currently-selected conversation message (from store) — drives the
    * "message-level" view where only a reduced set of tabs applies:
-   *   - user / tool → Preview only
+   *   - user / tool / 다른 노드 실행의 답 → Preview only
    *   - assistant → Preview + Response + Request + LLM Usage
    * When `null` we render the node-level view (all tabs, incl. LLM Usage).
    */
@@ -264,8 +277,9 @@ function NodeDetailTabs({
   const showPreview = hasPreview ?? (isPresentation && !!result.outputData);
   const aiNode = isAiNode(result.nodeType);
   const messageLevel = selectedMessage != null;
-  const isAssistantSelected =
-    messageLevel && selectedMessage?.type === "assistant";
+  // 턴 번호는 실행 전체에서 세므로 다른 노드 실행의 답과 같을 수 있다. 그 답의 호출과 검색 기록은 그 노드의 행에 있다.
+  const isOwnAnswerSelected =
+    selectedMessage != null && isOwnAnswer(selectedMessage);
 
   const unwrapped = unwrapNodeOutput(result.outputData);
 
@@ -275,6 +289,7 @@ function NodeDetailTabs({
   //     message-level selections.
   //   - Response / Request: flattened single-call panes; only when an
   //     assistant message is selected (user / tool messages have no LLM call).
+  //     다른 노드 실행의 답이나 주입된 답을 골라도 숨긴다. LLM Usage · References 도 같다.
   //   - LLM Usage: node-level aggregate for AI nodes, plus per-call usage
   //     when an assistant message is selected.
   //   - References: AI 노드에서 KB 가 시도된 경우 노출. node-level (메시지
@@ -284,19 +299,16 @@ function NodeDetailTabs({
   const hasMeta = !messageLevel && !!unwrapped.meta && Object.keys(unwrapped.meta).length > 0;
   const hasPort = !messageLevel && unwrapped.port != null;
   const hasStatus = !messageLevel && unwrapped.status != null;
-  // 턴 번호는 실행 전체에서 세므로 다른 노드 실행의 답과 같을 수 있다.
-  const selectedTurnRefs =
-    isAssistantSelected && isOwnAnswer(selectedMessage!)
-      ? aiMetadata?.turnDebug.find(
-          (t) => t.turnIndex === selectedMessage!.turnIndex,
-        ) ?? null
-      : null;
+  const selectedTurnRefs = isOwnAnswerSelected
+    ? aiMetadata?.turnDebug.find(
+        (t) => t.turnIndex === selectedMessage!.turnIndex,
+      ) ?? null
+    : null;
   const hasReferences =
     aiNode &&
     !!aiMetadata &&
     (messageLevel
-      ? isAssistantSelected &&
-        !!selectedTurnRefs &&
+      ? !!selectedTurnRefs &&
         (selectedTurnRefs.ragSources.length > 0 ||
           !!selectedTurnRefs.ragDiagnostics?.attempted)
       : aiMetadata.ragSources.length > 0 ||
@@ -309,12 +321,12 @@ function NodeDetailTabs({
     { id: "preview", label: t("editor.runResults.tabPreview"), show: showPreview },
     { id: "input", label: t("editor.runResults.tabInput"), show: !messageLevel },
     { id: "output", label: t("editor.runResults.tabOutput"), show: !messageLevel },
-    { id: "response", label: t("editor.runResults.tabResponse"), show: aiNode && isAssistantSelected },
-    { id: "request", label: t("editor.runResults.tabRequest"), show: aiNode && isAssistantSelected },
+    { id: "response", label: t("editor.runResults.tabResponse"), show: aiNode && isOwnAnswerSelected },
+    { id: "request", label: t("editor.runResults.tabRequest"), show: aiNode && isOwnAnswerSelected },
     {
       id: "llm_usage",
       label: t("editor.runResults.tabLlmUsage"),
-      show: aiNode && (!messageLevel || isAssistantSelected),
+      show: aiNode && (!messageLevel || isOwnAnswerSelected),
     },
     { id: "references", label: t("editor.runResults.tabReferences"), show: hasReferences },
     { id: "config", label: t("editor.runResults.tabConfig"), show: !messageLevel },
@@ -351,7 +363,7 @@ function NodeDetailTabs({
   // LlmInformationTab, so internal state would otherwise reset). Resets to
   // 0 when the selected assistant message changes via the "adjusting state
   // while rendering" pattern (avoids a setState-in-effect cascade).
-  const selectedTurnIndex = isAssistantSelected
+  const selectedTurnIndex = isOwnAnswerSelected
     ? selectedMessage!.turnIndex
     : null;
   const [callTurnKey, setCallTurnKey] = useState<number | null>(
@@ -402,7 +414,7 @@ function NodeDetailTabs({
             ieSnapshot={extractIeSnapshot(result.outputData)}
           />
         )}
-        {effectiveActiveTab === "response" && isAssistantSelected && (
+        {effectiveActiveTab === "response" && isOwnAnswerSelected && (
           <LlmInformationTab
             key={`msg-${selectedMessage!.turnIndex}`}
             result={result}
@@ -414,7 +426,7 @@ function NodeDetailTabs({
             onSelectCallIndex={setSelectedCallIndex}
           />
         )}
-        {effectiveActiveTab === "request" && isAssistantSelected && (
+        {effectiveActiveTab === "request" && isOwnAnswerSelected && (
           <LlmInformationTab
             key={`msg-${selectedMessage!.turnIndex}`}
             result={result}
@@ -427,7 +439,7 @@ function NodeDetailTabs({
           />
         )}
         {effectiveActiveTab === "llm_usage" && (
-          isAssistantSelected ? (
+          isOwnAnswerSelected ? (
             <LlmInformationTab
               key={`msg-${selectedMessage!.turnIndex}`}
               result={result}
@@ -1132,7 +1144,13 @@ export function ResultDetail({
   // `scrollKey` 는 같은 turnIndex 로 재진입할 때도 effect 를 재트리거해
   // References 탭이 스크롤 복원되도록 하는 카운터.
   const [activeTab, setActiveTab] = useState<DetailTab>("preview");
-  const [activeTabNodeId, setActiveTabNodeId] = useState<string | null>(null);
+  // 탭을 고른 노드 실행 행. 같은 노드라도 반복의 다른 회차나 재시도한 행이면 다른 행이다.
+  const [activeTabRow, setActiveTabRow] = useState<Pick<
+    NodeResult,
+    "nodeId" | "nodeExecutionId"
+  > | null>(null);
+  // 행이 바뀔 때마다 올려 `NodeDetailTabs` 를 새로 띄운다. 고른 호출도 함께 처음으로 돌아간다.
+  const [tabsResetCount, setTabsResetCount] = useState(0);
   const [highlightTurnIndex, setHighlightTurnIndex] = useState<number | null>(
     null,
   );
@@ -1141,8 +1159,12 @@ export function ResultDetail({
   // state 리셋은 useEffect 가 아니라 render 중 setState 로 즉시 적용해 한 사이클
   // 깜빡임을 방지한다.
   // https://react.dev/reference/react/useState#storing-information-from-previous-renders
-  if (result && activeTabNodeId !== result.nodeId) {
-    setActiveTabNodeId(result.nodeId);
+  if (result && isOtherRow(activeTabRow, result)) {
+    setActiveTabRow({
+      nodeId: result.nodeId,
+      nodeExecutionId: result.nodeExecutionId,
+    });
+    setTabsResetCount((count) => count + 1);
     // spec/3-workflow-editor/3-execution.md §10.6.1 디폴트 탭 우선순위 —
     // "1. Error 최우선" 의 예외: AI 대화형 노드가 오류로 종결되면 Preview 우선.
     // system_error 가 thread 안에 인라인 표시되므로 오류 정보는 미리보기에서
@@ -1152,6 +1174,12 @@ export function ResultDetail({
       isWaitingConversation || isConversationOutput(result.outputData);
     setActiveTab(result.error && !isConversationResult ? "error" : "preview");
     setHighlightTurnIndex(null);
+  } else if (result?.nodeExecutionId && !activeTabRow?.nodeExecutionId) {
+    // 행 ID 가 나중에 붙었다. 같은 행이므로 보던 탭을 두고 ID 만 적는다.
+    setActiveTabRow({
+      nodeId: result.nodeId,
+      nodeExecutionId: result.nodeExecutionId,
+    });
   }
 
   const handleActiveTabChange = useCallback((tab: DetailTab) => {
@@ -1425,7 +1453,7 @@ export function ResultDetail({
       <div className="flex-1 overflow-hidden flex flex-col">
         {showTabs ? (
           <NodeDetailTabs
-            key={result.nodeId}
+            key={tabsResetCount}
             result={result}
             hasPreview={hasPreview}
             previewContent={previewContent}

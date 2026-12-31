@@ -27,6 +27,7 @@ import {
 } from "@/lib/conversation/conversation-utils";
 import { timelineMessages } from "@/lib/conversation/append-stored-messages";
 import { continuesFailedRow } from "@/lib/conversation/continues-failed-row";
+import { currentShownTurn } from "@/lib/conversation/node-turns";
 import { itemsOfWaitingThread } from "@/lib/conversation/waiting-thread-items";
 import { tryParseJson } from "@/lib/utils/parse-json";
 import {
@@ -690,7 +691,6 @@ export function useExecutionEvents({
     (data: unknown) => {
       const payload = data as {
         nodeId?: string;
-        turnIndex?: number;
         toolCallId?: string;
         name?: string;
         arguments?: string;
@@ -700,7 +700,10 @@ export function useExecutionEvents({
       upsertToolItem({
         type: "tool",
         content: payload.name,
-        turnIndex: payload.turnIndex ?? 1,
+        // 이벤트의 `turnIndex` 는 노드가 센 번호라 쓰지 않는다.
+        turnIndex: currentShownTurn(
+          useExecutionStore.getState().conversationMessages,
+        ),
         toolCallId: payload.toolCallId,
         toolArgs: tryParseJson(payload.arguments),
         toolStatus: "pending",
@@ -717,7 +720,6 @@ export function useExecutionEvents({
     (data: unknown) => {
       const payload = data as {
         toolCallId?: string;
-        turnIndex?: number;
         content?: string;
         status?: "success" | "error";
         error?: string;
@@ -746,16 +748,15 @@ export function useExecutionEvents({
       // `tool_call_started` (re-ordered delivery, slow first emit), upsert
       // a fresh item so we never leave a dangling pending elsewhere — but
       // only when the store has no item with that toolCallId yet.
-      const existing = useExecutionStore
-        .getState()
-        .conversationMessages.find(
-          (i) => i.toolCallId === payload.toolCallId,
-        );
+      const { conversationMessages } = useExecutionStore.getState();
+      const existing = conversationMessages.find(
+        (i) => i.toolCallId === payload.toolCallId,
+      );
       if (!existing) {
         upsertToolItem({
           type: "tool",
           content: "(unknown tool)",
-          turnIndex: payload.turnIndex ?? 1,
+          turnIndex: currentShownTurn(conversationMessages),
           toolCallId: payload.toolCallId,
           toolStatus: payload.status ?? "success",
           toolResult: tryParseJson(payload.content),

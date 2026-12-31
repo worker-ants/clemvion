@@ -1,6 +1,7 @@
 import type { ConversationItem } from "@/lib/stores/execution-store";
 import type { SopTraceEvent } from "@/lib/sop-trace/sop-trace-events";
-import { extractLlmCalls } from "../llm-call-trace";
+import { turnsOfItems } from "@/lib/conversation/node-turns";
+import { extractLlmCalls, type LlmCallTrace } from "../llm-call-trace";
 import { unwrapNodeOutput } from "../output-shape";
 
 /**
@@ -424,7 +425,11 @@ export interface SopLlmCallRecord {
 
 /**
  * `llm` 이벤트가 가리키는 LLM 호출 기록. 노드 출력 `meta.turnDebug` 의 같은 턴 항목에서
- * `llmCalls[callIndex]` 를 찾고, 없으면 대화 메시지에 붙은 호출 기록(실시간 대기 중)으로 찾는다.
+ * `llmCalls[callIndex]` 를 찾고, 그 턴 항목이 없으면 노드 출력에 저장된 다른 모양의 기록에서 찾는다. 대화 메시지에 붙은
+ * 호출 기록(실시간 대기 중)은 노드 출력에 저장된 기록이 하나도 없을 때만 본다.
+ *
+ * `turnIndex` 는 노드가 센 번호다. 노드 출력의 기록도 같은 번호를 쓰므로 그대로 견준다. 화면 항목의 턴 번호는 다른
+ * 번호라 견주지 않고 노드의 턴 순서로 찾는다. 메모리 압축으로 앞 메시지가 지워진 대화에서는 그 순서가 밀릴 수 있다.
  */
 export function findSopLlmCallRecord(
   outputData: unknown,
@@ -446,9 +451,13 @@ export function findSopLlmCallRecord(
       ...(num(call.durationMs) !== null ? { durationMs: num(call.durationMs)! } : {}),
     };
   }
-  const fallback = extractLlmCalls(outputData, conversationMessages).find(
-    (c) => c.turnIndex === turnIndex && c.callIndexInTurn === callIndex,
-  );
+  const stored = extractLlmCalls(outputData);
+  const fallback =
+    stored.length > 0
+      ? stored.find(
+          (c) => c.turnIndex === turnIndex && c.callIndexInTurn === callIndex,
+        )
+      : callsOfTurn(conversationMessages ?? [], turnIndex)[callIndex];
   return fallback
     ? {
         requestPayload: fallback.requestPayload,
@@ -456,4 +465,16 @@ export function findSopLlmCallRecord(
         durationMs: fallback.durationMs,
       }
     : null;
+}
+
+/** 노드의 `turnIndex` 번째 턴의 답에 붙은 호출 기록. */
+function callsOfTurn(
+  items: ConversationItem[],
+  turnIndex: number,
+): LlmCallTrace[] {
+  const answers = turnsOfItems(items)[turnIndex - 1]?.assistantAt ?? [];
+  return extractLlmCalls(
+    null,
+    answers.map((at) => items[at]),
+  );
 }

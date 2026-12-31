@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ResultDetail } from "../result-detail";
-import { useExecutionStore, type NodeResult } from "@/lib/stores/execution-store";
+import {
+  useExecutionStore,
+  type ConversationItem,
+  type NodeResult,
+} from "@/lib/stores/execution-store";
 import { applyExecutionSnapshot } from "@/lib/websocket/apply-execution-snapshot";
 import { makeSystemErrorItem } from "@/lib/websocket/execution-event-payload";
 import type { ExecutionData } from "@/lib/api/executions";
@@ -897,7 +901,10 @@ describe("ResultDetail", () => {
         { ...user, content: "고마워", turnIndex: 3 },
         { ...assistant, content: "천만에요.", turnIndex: 3 },
       ];
-      const renderWaiting = (selectedConversationItemIndex: number | null) => {
+      const renderWaiting = (
+        selectedConversationItemIndex: number | null,
+        items: ConversationItem[] = conversationMessages,
+      ) => {
         Element.prototype.scrollIntoView = vi.fn() as never;
         return render(
           <ResultDetail
@@ -905,7 +912,7 @@ describe("ResultDetail", () => {
             {...defaultProps}
             isWaitingConversation
             conversationConfig={{ message: "", messages: [], turnCount: 2, maxTurns: 5 }}
-            conversationMessages={conversationMessages}
+            conversationMessages={items}
             selectedConversationItemIndex={selectedConversationItemIndex}
           />,
         );
@@ -935,6 +942,128 @@ describe("ResultDetail", () => {
         expect(screen.getByText("7일 이내 환불 가능합니다.")).toBeDefined();
         expect(screen.getByText("참조")).toBeDefined();
         expect(screen.getByTitle("참조 탭에서 보기")).toBeDefined();
+      });
+
+      it("다른 노드 실행의 답을 고르면 응답 · 요청 · LLM 사용량 탭이 없다", () => {
+        renderWaiting(3);
+        expect(screen.getByText("담당자에게 연결할게요")).toBeDefined();
+        for (const name of ["응답", "요청", "LLM 사용량"]) {
+          expect(screen.queryByRole("button", { name })).toBeNull();
+        }
+      });
+
+      it("노드 수준의 LLM 호출 수에 다른 노드 실행의 호출을 세지 않는다", () => {
+        const record = { requestPayload: {}, responsePayload: {} };
+        // 앞 노드의 답 둘과 이 노드의 첫 답에 기록이 있다.
+        renderWaiting(
+          null,
+          conversationMessages.map((item, at) =>
+            [1, 3, 4].includes(at) ? { ...item, ...record } : item,
+          ),
+        );
+        fireEvent.click(screen.getByRole("button", { name: "LLM 사용량" }));
+        expect(
+          screen.getByText("LLM 호출 수").nextElementSibling?.textContent,
+        ).toBe("1");
+      });
+    });
+
+    describe("폴링으로 다음 노드의 대기를 받은 화면", () => {
+      afterEach(() => useExecutionStore.getState().reset());
+
+      it("그 노드의 답에 그 노드의 호출만 보인다", () => {
+        const question = { role: "user", content: "환불 정책 알려줘" };
+        const answered = [question, { role: "assistant", content: "담당자에게 연결할게요" }];
+        const startedAt = "2026-04-01T00:00:00Z";
+        const store = useExecutionStore.getState();
+        store.startExecution("exec-1");
+        store.addNodeResult(
+          makeResult({
+            nodeId: "agent-a",
+            nodeExecutionId: "row-a",
+            nodeType: "ai_agent",
+            nodeCategory: "ai",
+            startedAt,
+            // 조건 포트로 나가며 고객 메시지를 다음 노드로 넘긴 행이다.
+            outputData: {
+              config: {},
+              output: { result: { messages: answered, turnCount: 1, endReason: "condition" } },
+              status: "ended",
+            },
+          }),
+        );
+        store.setConversationMessages(
+          [
+            { type: "user", content: question.content, turnIndex: 1 },
+            {
+              type: "assistant",
+              content: "담당자에게 연결할게요",
+              turnIndex: 1,
+              requestPayload: { from: "앞 노드" },
+              responsePayload: { from: "앞 노드" },
+            },
+          ],
+          { nodeExecutionId: "row-a", startedAt, turnCount: 1, messages: answered },
+        );
+
+        applyExecutionSnapshot({
+          id: "exec-1",
+          status: "waiting_for_input",
+          startedAt,
+          nodeExecutions: [
+            {
+              id: "row-b",
+              nodeId: "agent-b",
+              node: { type: "ai_agent", label: "B" },
+              status: "waiting_for_input",
+              startedAt: "2026-04-01T00:01:00Z",
+              outputData: {
+                config: { mode: "multi_turn" },
+                output: {
+                  result: {
+                    messages: [question, { role: "assistant", content: "7일 이내 환불 가능합니다." }],
+                    turnCount: 1,
+                  },
+                },
+                status: "waiting_for_input",
+                meta: {
+                  interactionType: "ai_conversation",
+                  turnDebug: [
+                    {
+                      turnIndex: 1,
+                      llmCalls: [
+                        { requestPayload: { from: "이 노드" }, responsePayload: { from: "이 노드" } },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        } as unknown as ExecutionData);
+
+        const { conversationMessages, findNodeResult } = useExecutionStore.getState();
+        // 두 노드의 답이 화면의 턴 번호를 나눠 쓴다.
+        expect(
+          conversationMessages.map((m) => [m.content, m.turnIndex, m.isFromOtherRow]),
+        ).toEqual([
+          ["환불 정책 알려줘", 1, true],
+          ["담당자에게 연결할게요", 1, true],
+          ["7일 이내 환불 가능합니다.", 1, undefined],
+        ]);
+
+        render(
+          <ResultDetail
+            result={findNodeResult("row-b", "agent-b")!}
+            {...defaultProps}
+            isWaitingConversation
+            conversationMessages={conversationMessages}
+            selectedConversationItemIndex={2}
+          />,
+        );
+        fireEvent.click(screen.getByRole("button", { name: "응답" }));
+        expect(screen.getByText(/"from": "이 노드"/)).toBeDefined();
+        expect(screen.queryByRole("combobox")).toBeNull();
       });
     });
 
@@ -1136,6 +1265,116 @@ describe("ResultDetail", () => {
       // 그리고 scrollIntoView 가 호출돼 자동 스크롤이 일어났어야 한다.
       expect(scrollSpy).toHaveBeenCalled();
     });
+
+    it("앞 행에서 강조한 턴이 다른 행에 남지 않는다", () => {
+      Element.prototype.scrollIntoView = vi.fn() as never;
+      const row = (nodeExecutionId: string) => (
+        <ResultDetail
+          result={{ ...makeAiResult(), nodeExecutionId }}
+          {...defaultProps}
+        />
+      );
+      const turnOne = () => screen.getByText("턴 1").closest("li")!.className;
+
+      const { rerender } = render(row("row-1"));
+      fireEvent.click(screen.getAllByTitle("참조 탭에서 보기")[0]);
+      expect(turnOne()).toContain("shadow-[");
+
+      rerender(row("row-2"));
+      fireEvent.click(screen.getByRole("button", { name: "참조" }));
+      expect(turnOne()).not.toContain("shadow-[");
+    });
+  });
+
+  // 반복의 다른 회차나 재시도한 행은 노드가 같고 행만 다르다.
+  describe("같은 노드의 다른 행을 고를 때", () => {
+    it("같은 노드의 실패한 다른 행으로 옮기면 오류 탭이 열린다", () => {
+      const { rerender } = render(
+        <ResultDetail
+          result={makeResult({ nodeExecutionId: "row-1" })}
+          {...defaultProps}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "출력" }));
+
+      rerender(
+        <ResultDetail
+          result={makeResult({
+            nodeExecutionId: "row-2",
+            status: "failed",
+            error: "Connection timeout",
+          })}
+          {...defaultProps}
+        />,
+      );
+      expect(screen.getByText(/Connection timeout/)).toBeDefined();
+      expect(screen.queryByText(/statusCode/)).toBeNull();
+    });
+
+    const rowWithInput = (nodeExecutionId?: string) => (
+      <ResultDetail
+        result={makeResult({
+          nodeExecutionId,
+          inputData: { url: "https://example.com" },
+        })}
+        {...defaultProps}
+      />
+    );
+
+    it("행 ID 가 나중에 붙어도 고른 탭을 유지한다", () => {
+      const { rerender } = render(rowWithInput());
+      fireEvent.click(screen.getByRole("button", { name: "입력" }));
+
+      rerender(rowWithInput("row-1"));
+      expect(screen.getByText(/example\.com/)).toBeDefined();
+    });
+
+    it("행 ID 가 나중에 붙은 행에서 다른 행으로 옮기면 기본 탭이 열린다", () => {
+      const { rerender } = render(rowWithInput());
+      rerender(rowWithInput("row-1"));
+      fireEvent.click(screen.getByRole("button", { name: "입력" }));
+
+      rerender(rowWithInput("row-2"));
+      expect(screen.queryByText(/example\.com/)).toBeNull();
+      expect(screen.getByText(/statusCode/)).toBeDefined();
+    });
+
+    it("앞 행에서 고른 호출이 다른 행에 남지 않는다", () => {
+      const answer = (name: string): ConversationItem => ({
+        type: "assistant",
+        content: name,
+        turnIndex: 1,
+        requestPayload: { call: name },
+        responsePayload: { call: name },
+      });
+      const row = (nodeExecutionId: string) => (
+        <ResultDetail
+          result={makeResult({
+            nodeExecutionId,
+            nodeType: "ai_agent",
+            nodeCategory: "ai",
+            status: "waiting_for_input",
+            outputData: null,
+          })}
+          {...defaultProps}
+          isWaitingConversation
+          conversationMessages={[
+            { type: "user", content: "질문", turnIndex: 1 },
+            answer("첫 호출"),
+            answer("둘째 호출"),
+          ]}
+          selectedConversationItemIndex={2}
+        />
+      );
+      const { rerender } = render(row("row-1"));
+      fireEvent.click(screen.getByRole("button", { name: "응답" }));
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: "1" } });
+      expect(screen.getByText(/"call": "둘째 호출"/)).toBeDefined();
+
+      rerender(row("row-2"));
+      fireEvent.click(screen.getByRole("button", { name: "응답" }));
+      expect(screen.getByText(/"call": "첫 호출"/)).toBeDefined();
+    });
   });
 
   // spec/conventions/conversation-thread.md §9.10 CT-S15 / CT-S16 / CT-S17
@@ -1145,6 +1384,9 @@ describe("ResultDetail", () => {
   // 에 대화를 그대로 실어 보냈는데도 오류 종결 노드의 미리보기 탭이 통째로
   // 사라졌다. store 보존(Inv-6)만으로는 이 증상을 막지 못한다.
   describe("오류 종결 대화 노드의 미리보기 도달성 (CT-S15/S16/S17, Inv-8)", () => {
+    // 실제 store 를 채우는 시험이 있어 다음 시험에 남지 않게 비운다.
+    afterEach(() => useExecutionStore.getState().reset());
+
     function makeFailedAgent(outputData: unknown): NodeResult {
       return makeResult({
         nodeType: "ai_agent",
@@ -1353,7 +1595,6 @@ describe("ResultDetail", () => {
         outputData: failedOutput,
       });
       const store = useExecutionStore.getState();
-      store.reset();
       store.startExecution("exec-1");
       store.addNodeResult(failedRow);
       store.setConversationMessages(

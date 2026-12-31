@@ -5473,6 +5473,72 @@ describe("useExecutionEvents — execution.sop_trace", () => {
       },
     );
 
+    describe("뒤 노드의 두 번째 턴에 부른 도구", () => {
+      const TOOL = { nodeId: NEXT, toolCallId: "call-1", turnIndex: 2 };
+      const started = () =>
+        fire("execution.tool_call_started", {
+          ...TOOL,
+          name: "lookup",
+          arguments: "{}",
+        });
+      const firstTurns = [...agentTurns, ...exchange(NEXT, 4, "나1")];
+
+      // 노드가 센 턴은 2 이고 화면의 턴은 4 다.
+      beforeEach(() => {
+        start(AGENT, 1, 0);
+        start(NEXT, 2, 3);
+        wait(NEXT, 2, 3, firstTurns, messagesOf("나1"));
+        fire("execution.user_message", {
+          nodeId: NEXT,
+          nodeExecutionId: ROW(2),
+          message: "질문 나2",
+          receivedAt: at(5),
+        });
+      });
+
+      it.each([
+        { event: "tool_call_started", receive: started },
+        {
+          event: "짝 없는 tool_call_completed",
+          receive: () =>
+            fire("execution.tool_call_completed", {
+              ...TOOL,
+              content: "{}",
+              status: "success",
+            }),
+        },
+      ])(
+        "앞 노드의 대화가 있으면 $event 의 도구 행에 화면의 턴 번호를 매긴다",
+        ({ receive }) => {
+          receive();
+          expect(state().conversationMessages.at(-1)).toMatchObject({
+            type: "tool",
+            toolCallId: "call-1",
+            turnIndex: 4,
+          });
+        },
+      );
+
+      it("ai_message 없이 대기가 와도 도구 행을 자기 턴의 답 앞에 둔다", () => {
+        started();
+        wait(
+          NEXT,
+          2,
+          3,
+          [...firstTurns, ...exchange(NEXT, 5, "나2")],
+          messagesOf("나1", "나2"),
+        );
+        expect(shown()).toEqual([
+          ...agentShown,
+          "내:3:user:질문 나1",
+          "내:3:assistant:답 나1",
+          "내:4:user:질문 나2",
+          "내:4:tool:lookup",
+          "내:4:assistant:답 나2",
+        ]);
+      });
+    });
+
     // `excludeFromConversationThread` 를 켠 노드의 대화는 스레드에 없다.
     it("대기하는 노드의 대화가 스레드에 없으면 자기 답도 없다", () => {
       start(AGENT, 1, 0);

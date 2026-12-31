@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SopTraceEvent } from "@/lib/sop-trace/sop-trace-events";
+import type { ConversationItem } from "@/lib/stores/execution-store";
 import {
   extractSopAgentResult,
   findSopLlmCallRecord,
@@ -375,5 +376,62 @@ describe("findSopLlmCallRecord", () => {
       responsePayload: { r: 1 },
       durationMs: undefined,
     });
+  });
+
+  it("앞 노드의 대화가 있으면 노드의 턴 순서로 기록을 찾는다", () => {
+    const outputData = { config: {}, output: { result: {} } };
+    const record = (name: string) => ({
+      requestPayload: { q: name },
+      responsePayload: { r: name },
+    });
+    const items: ConversationItem[] = [
+      { type: "user", content: "질문 가", turnIndex: 1, isFromOtherRow: true },
+      { type: "assistant", content: "답 가", turnIndex: 1, isFromOtherRow: true, ...record("가") },
+      { type: "user", content: "질문 나", turnIndex: 2 },
+      { type: "assistant", content: "답 나", turnIndex: 2, ...record("나") },
+    ];
+    expect(findSopLlmCallRecord(outputData, items, 1, 0)).toMatchObject(record("나"));
+    // 노드의 두 번째 턴은 아직 없다. 화면 번호가 2 인 답은 첫 턴의 것이다.
+    expect(findSopLlmCallRecord(outputData, items, 2, 0)).toBeNull();
+  });
+
+  it("노드 출력에 저장된 기록이 있으면 대화 메시지의 기록보다 먼저 쓴다", () => {
+    const stored = { requestPayload: { q: "저장" }, responsePayload: { r: "저장" } };
+    const outputData = {
+      config: {},
+      output: { _turnDebugHistory: [{ turnIndex: 2, llmCalls: [stored] }] },
+    };
+    const shown = { requestPayload: { q: "화면" }, responsePayload: { r: "화면" } };
+    const items: ConversationItem[] = [
+      { type: "user", content: "질문 1", turnIndex: 1 },
+      { type: "assistant", content: "답 1", turnIndex: 1, ...shown },
+      { type: "user", content: "질문 2", turnIndex: 2 },
+      { type: "assistant", content: "답 2", turnIndex: 2, ...shown },
+    ];
+    expect(findSopLlmCallRecord(outputData, items, 2, 0)).toMatchObject(stored);
+    // 저장된 기록에 없는 턴은 화면의 기록으로 채우지 않는다.
+    expect(findSopLlmCallRecord(outputData, items, 1, 0)).toBeNull();
+  });
+
+  it("한 턴의 답이 여럿이면 호출 순서로 기록을 찾는다", () => {
+    const record = (name: string) => ({
+      requestPayload: { q: name },
+      responsePayload: { r: name },
+    });
+    const items: ConversationItem[] = [
+      { type: "user", content: "질문", turnIndex: 1 },
+      {
+        type: "assistant",
+        content: "",
+        turnIndex: 1,
+        assistantToolCalls: [{ name: "조회", arguments: "{}" }],
+        ...record("첫 호출"),
+      },
+      { type: "tool", content: "", turnIndex: 1, toolCallId: "t1" },
+      { type: "assistant", content: "답", turnIndex: 1, ...record("둘째 호출") },
+    ];
+    const outputData = { config: {}, output: { result: {} } };
+    expect(findSopLlmCallRecord(outputData, items, 1, 0)).toMatchObject(record("첫 호출"));
+    expect(findSopLlmCallRecord(outputData, items, 1, 1)).toMatchObject(record("둘째 호출"));
   });
 });

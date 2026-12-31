@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HYDRATION"
 title: "실행 화면 복원 규약"
 type: "convention"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "35640c9da8dbab64ef81ac12492cb89948336bbd5b71cb413eee54f0e6b6a1da"
+content_hash: "fe0ba93cbb20f8739f1c55a963bbccd1716678d1fa51393e152e7763781cd69b"
 read_as: "approved_fallback"
-task: "CLE-T-MJ1G0V"
+task: "CLE-T-FJ0T8K"
 source_paths: ["spec/conventions/data-hydration-surfaces.md"]
-mirror_sha256: "2107087c084bdfe7416dea1ae6c828d20c0963e1fba64d8db8393c0218ec4702"
-etag: "sha256-f366eebf52b9026d1371fcd626eb2aef21ffa11549c3a467d96cf1b23a493321"
+mirror_sha256: "bbbc46ac5d75527154d850a2c9a9e21ab45661da4fbb7c9aeb025f798ec78290"
+etag: "sha256-b7743132e5807ba95bb008cfec03927f8e5eea621882f059d83ac8dc37379ef9"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/data-hydration-surfaces.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -117,11 +117,12 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 
 소켓이 끊긴 동안에는 `execution.ai_message` 와 `execution.waiting_for_input` 이벤트가 오지 않는다. 그 사이 끝난 턴의 메시지는 응답에 실린 노드 출력(`output.result.messages`)에만 있다. `syncStoredConversation` 은 화면의 대화를 그대로 두고 저장된 대화에서 아직 반영하지 않은 메시지만 뒤에 붙인다. 실행 상세 화면, `execution.snapshot` 이벤트, 에디터 REST 폴링 대체 경로가 같은 규칙을 쓴다. 붙일 메시지를 고르고 합치는 일은 `appendStoredMessages`([이벤트별 store 변환](CLE-EXEC-PREVIEW-STORE.md#이벤트별-store-변환))가 맡고 `syncStoredConversation` 은 그 결과를 store 에 넣는다.
 
-어디까지 반영했는지는 store 의 `conversationCoverage` 에 적는다. 마지막으로 반영한 노드 실행 행(ID · `startedAt`), 그 행의 턴 수와 메시지 목록, 그때의 화면 항목 수를 담는다. 이벤트로 대화를 바꿀 때와 저장된 대화를 반영할 때 함께 갱신한다. 시스템 메시지는 화면에 그리지 않으므로 목록에서 뺀다.
+어디까지 반영했는지는 store 의 `conversationCoverage` 에 적는다. 마지막으로 반영한 노드 실행 행(ID · `startedAt`), 그 행의 턴 수와 메시지 목록, 그때의 화면 항목 수를 담는다. 이벤트로 대화를 바꿀 때와 저장된 대화를 반영할 때 함께 갱신한다. 시스템 메시지는 화면에 그리지 않으므로 목록에서 뺀다. 아래 표는 위에서부터 처음 맞는 행을 따른다.
 
 | 응답의 대기 행 | 붙이는 메시지 |
 | --- | --- |
 | 화면의 대화가 비어 있다 | 저장된 메시지 전부 |
+| 화면에 이 행의 에러 줄이 이미 있다 | 없음. 행이 끝나기 전에 뜬 늦은 응답이다 |
 | 마지막으로 반영한 행이고 저장된 턴 수가 더 작다 | 없음. 늦게 온 옛 응답이다 |
 | 마지막으로 반영한 행이고 저장된 턴 수가 더 작지 않다 | 적어 둔 메시지 목록의 끝이 저장된 메시지의 어디까지인지 찾아 그 뒤의 메시지. 같은 대기를 다시 받은 응답이면 붙일 것이 없다. 메모리 압축으로 앞쪽 메시지가 지워졌어도 찾을 수 있다. 겹치는 메시지가 하나도 없으면 전부 |
 | 같은 노드에서 더 늦게 시작한 다른 행이고 마지막으로 반영한 행이 `failed` 다(마지막 턴 재시도) | 바로 위 행처럼 이어지는 자리를 찾되 적어 둔 메시지의 마지막 고객 메시지까지만 겹쳐도 된다. 실패한 턴이 부른 도구는 재시도한 행의 메시지에 없다. 이때는 처음 달라지는 메시지부터 붙이고 화면에 있던 실패한 턴의 항목은 그대로 둔다 |
