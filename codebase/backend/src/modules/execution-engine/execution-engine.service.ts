@@ -292,6 +292,7 @@ import {
   isAiResumedWaitingEnvelope,
   readCrashedAiTurn,
   RehydrationError,
+  withStoredTurnDebug,
 } from './ai-conversation-helpers';
 import { findBrokenCallStackFrame } from './call-stack-frame';
 import { ParkReleaseSignal } from '../../shared/execution-resume/park-release-signal';
@@ -2439,8 +2440,10 @@ export class ExecutionEngineService
     const isAiConversation = isAiConversationInteraction(
       persistedInteractionType,
     );
-    const resumeCheckpoint = cachedOutput?._resumeCheckpoint as
+    const storedCheckpoint = cachedOutput?._resumeCheckpoint as
       ResumeCheckpoint | undefined;
+    const resumeCheckpoint =
+      storedCheckpoint && withStoredTurnDebug(storedCheckpoint, cachedOutput);
     if (isAiConversation && !resumeCheckpoint) {
       throw new RehydrationError(
         'RESUME_INCOMPATIBLE_STATE',
@@ -6695,6 +6698,10 @@ export class ExecutionEngineService
       // 으로 inert. allow-list 합집합 정책 (spec §1.3).
       partialResult: s.partialResult ?? {},
       collectionRetryCount: s.collectionRetryCount ?? 0,
+      // AI 에이전트가 앞 턴까지 모은 표시물. 다른 노드의 상태에는 없다.
+      ...(Array.isArray(s.allPresentations)
+        ? { allPresentations: s.allPresentations }
+        : {}),
       ...(pendingFormToolCall ? { pendingFormToolCall } : {}),
       // SOP 에이전트 노드 고유 필드(체크포인트 형식은 `sopCheckpointFieldsOf`).
       ...sopCheckpointFieldsOf(s),

@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR-OUTPUT"
 title: "정보 추출기 노드 — 출력 구조와 에러"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-EXTRACTOR"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-EXTRACTOR"]
 area: "CLE-NODE-AI"
-content_hash: "278b5d119f21fa97ba218a82419d32992514f42531ed32618c445f027ca877a6"
+content_hash: "f0394497ba22bfdb65f2902d95aaf6c8175ae8572e4ad7a2a8ff5752158ff188"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-8MR72P"
 source_paths: []
-mirror_sha256: "0d16b05d6cc99d0d1360e4873901f8d3a82ace384beb348f8b0d2de916ad273f"
-etag: "sha256-d953abe7418162f27823b17475c03c4a8546294d52906269c2d521acb4521a1d"
+mirror_sha256: "9767ceef9e9cd80de6558c224a596a25a152b2fb02686e3efd14b5a86b4e60a3"
+etag: "sha256-b82e1768c96f6717e2ce695ebfd053bee34b08554bdd51ee9030b165754d4fb5"
 ---
 ## 개요
 
@@ -185,7 +185,12 @@ etag: "sha256-d953abe7418162f27823b17475c03c4a8546294d52906269c2d521acb4521a1d"
     }
   },
   "meta": {
-    "interactionType": "ai_conversation"
+    "interactionType": "ai_conversation",
+    "model": "gpt-4o",
+    "inputTokens": 412,
+    "outputTokens": 38,
+    "totalTokens": 450,
+    "turnDebug": [/* … */]
   },
   "status": "waiting_for_input"
 }
@@ -201,10 +206,11 @@ etag: "sha256-d953abe7418162f27823b17475c03c4a8546294d52906269c2d521acb4521a1d"
 | `output.partial.missingFields` | `string[]` | 핸들러 | 아직 채우지 않은 필수 필드 이름 |
 | `output.partial.collectionRetryCount` | number | 핸들러 | 누적 재질의 횟수 |
 | `meta.interactionType` | `'ai_conversation'` | 핸들러 | 엔진 WS 페이로드 분류용. 종결 때는 쓰지 않는다 |
+| `meta.{model, inputTokens, outputTokens, totalTokens, turnDebug}` | | 엔진 | 진행 중 누적치. 저장할 때 `_resumeState` 에서 옮긴다. `turnDebug` 는 [멀티턴 기록의 보관 범위](CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-기록의-보관-범위) 를 따른다 |
 | `status` | `'waiting_for_input'` | 핸들러 | 엔진 일시 정지 계기 |
 | `_resumeState` | object | 핸들러 내부 | 다음 턴 처리용 내부 상태. 표현식 계층에 노출하지 않고 DB 저장 때 지운다. `_resumeCheckpoint` 기반 턴 재개를 쓴다(턴 단위 park, 재시작·다른 인스턴스 포함, [장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md)). 자격 증명을 뺀 부분집합(고유 상태 `partialResult`·`collectionRetryCount` 포함)을 `NodeExecution.outputData._resumeCheckpoint` 에 영속한다. 재개 때 조작 필드(`outputSchema`·`examples`·`instructions`·`maxCollectionRetries`)는 `node.config` 에서, 식별 필드(`workflowId`·`nodeExecutionId`)는 호출 측 컨텍스트에서 다시 유도한다. 식별 필드는 재개 턴 `llmContext` 로 쓰여 `llm_usage_log` 귀속을 성립시킨다. provider 도구가 없는 정보 추출기의 유일한 귀속 경로다([LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md)). checkpoint 가 없거나 손상되거나 미래 버전일 때만 초기화한다(`RESUME_INCOMPATIBLE_STATE`) |
 
-`meta.contextInjection` 은 대기 · 재개 스냅샷에 일부러 싣지 않는다. 첫 진입 때 주입한 결과는 `state.contextInjection` 으로 운반해 종결 출력에서만 에코한다(`buildWaitingOutput` 은 `meta.interactionType` 만 낸다).
+`meta.contextInjection` 은 대기 · 재개 스냅샷에 일부러 싣지 않는다. 첫 진입 때 주입한 결과는 `state.contextInjection` 으로 운반해 종결 출력에서만 에코한다(`buildWaitingOutput` 은 `meta.interactionType` 만 내고 누적치는 엔진이 채운다).
 
 표현식 접근 예: `$node["X"].output.result.messages[-1].content`, `$node["X"].output.partial.missingFields`, `$node["X"].config.maxTurns`, `$node["X"].status` → `"waiting_for_input"`.
 
@@ -240,7 +246,12 @@ etag: "sha256-d953abe7418162f27823b17475c03c4a8546294d52906269c2d521acb4521a1d"
   },
   "meta": {
     "durationMs": 0,
-    "interactionType": "ai_conversation"
+    "interactionType": "ai_conversation",
+    "model": "gpt-4o",
+    "inputTokens": 412,
+    "outputTokens": 38,
+    "totalTokens": 450,
+    "turnDebug": [/* … */]
   },
   "status": "resumed"
 }
@@ -257,6 +268,7 @@ etag: "sha256-d953abe7418162f27823b17475c03c4a8546294d52906269c2d521acb4521a1d"
 | `output.interaction.receivedAt` | ISO8601 string | 엔진 | 수신 시각. 같은 턴 `execution.user_message` 의 `receivedAt` 과 같다 |
 | `meta.durationMs` | number | 엔진 | 늘 `0`. LLM 호출 전에 내기 때문이다 |
 | `meta.interactionType` | `'ai_conversation'` | 엔진 | 늘 `'ai_conversation'` 이다. 대기·재개 공통 분류 |
+| `meta.{model, inputTokens, outputTokens, totalTokens, turnDebug}` | | 엔진 | 직전 대기 출력의 값을 그대로 잇는다. 크래시 재구동이 이 `turnDebug` 를 읽는다 |
 | `status` | `'resumed'` | 엔진 | 관찰용 일시 표지 |
 | `_resumeState` | object | 엔진 | 다음 턴 처리용 내부 상태. 저장본에는 싣지 않는다 |
 

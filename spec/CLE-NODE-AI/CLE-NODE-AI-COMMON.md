@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON"
 title: "AI 노드 공통"
 type: "convention"
-version: 24
+version: 25
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "3bdda3fbe10886cd29780408157d45a27500909c5b8ef4df04319715685ea5f8"
+content_hash: "e20433dfd7cfb6cab1c68403a8719df49391831923a19c3736b92274bfb27e1a"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-8MR72P"
 source_paths: ["spec/4-nodes/3-ai/0-common.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "1ec4e437efc5acb2f47d4ee92375e155321588000612a5193fe756cdc4d79c6f"
-etag: "sha256-dc5a6645a77515a8e247f4bc1135732b2480d212dee18a108cd1d2cb9a1b8d93"
+mirror_sha256: "f26002b943536efd6858b1e5c98926f2ebf7b1a2d550aab082226d21a81c9afd"
+etag: "sha256-19f21dfbc06c41a24eb7a4e66818c2d6e68f29e12d0f5a7eb252437f36716699"
 ---
 > 구현 상태: 구현됨 (캔버스 요약 일부 미구현) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -45,7 +45,7 @@ AI 노드(AI nodes)는 LLM 을 부르는 네 노드다. [AI 에이전트 노드]
 7. AI 노드의 에러는 `details.retryable: boolean` 을 반드시 싣는다. `details.retryAfterSec` 은 `retryable === true` 일 때만 싣는다. 노드 취소에는 적용하지 않는다(규칙 17).
 8. 멀티턴이 에러로 끝나도 부분 결과(`output.result`)를 `output.error` 와 함께 남긴다. 에러인지는 `output.error` 가 있는지로 판단한다. 노드 취소에는 적용하지 않는다(규칙 17).
 9. LLM 호출 결과의 `meta` 에는 `model`·`inputTokens`·`outputTokens`·`totalTokens`·`durationMs` 를 싣는다. `thinkingTokens` 와 `turnDebug` 는 있을 때만 싣는다. 단 AI 에이전트 단일 턴이 LLM 호출 단계까지 간 출력은 `meta.thinkingTokens` 를 늘 싣고 보고가 없으면 `0` 으로 채운다([토큰 회계](CLE-NODE-AI-COMMON-OUTPUT.md#토큰-회계)).
-10. provider 도구를 부른 노드는 `meta.ragSources`·`meta.ragDiagnostics`·`meta.mcpDiagnostics` 누적치를 싣는다. 멀티턴에서는 턴별 delta 의 합이 누적치와 같아야 한다.
+10. provider 도구를 부른 노드는 `meta.ragSources`·`meta.ragDiagnostics`·`meta.mcpDiagnostics` 누적치를 싣는다. 멀티턴에서 지운 턴이 없으면 턴별 delta 의 합은 누적치와 같다.
 11. 대화 맥락 설정의 기본값은 `contextScope: 'none'` 이다. 사용자가 명시적으로 켤 때만 주입한다.
 12. 메모리 전략이 자동(`summary_buffer`·`persistent`)이면 범위 필드 4개(`contextScope`·`contextScopeN`·`contextInjectionMode`·`includeToolTurns`)는 무효다.
 13. 시스템 컨텍스트 접두는 기본으로 켜져 있고(`includeSystemContext: true`), 항상 시스템 프롬프트 맨 앞에 붙는다.

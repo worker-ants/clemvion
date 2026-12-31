@@ -862,13 +862,15 @@ describe("ResultDetail", () => {
           content: "7일 이내 환불 가능합니다.",
           turnIndex: 1,
         },
+        { type: "user" as const, content: "고마워", turnIndex: 2 },
+        { type: "assistant" as const, content: "천만에요.", turnIndex: 2 },
       ];
       render(
         <ResultDetail
           result={waitingResult}
           {...defaultProps}
           isWaitingConversation
-          conversationConfig={{ message: "", messages: [], turnCount: 1, maxTurns: 5 }}
+          conversationConfig={{ message: "", messages: [], turnCount: 2, maxTurns: 5 }}
           conversationMessages={conversationMessages}
         />,
       );
@@ -967,6 +969,49 @@ describe("ResultDetail", () => {
       expect(screen.queryByText(/노드 전체/)).toBeNull();
       expect(screen.getByText("턴 2")).toBeDefined();
       expect(screen.queryByText("턴 1")).toBeNull();
+      expect(screen.getByText("요금.md")).toBeDefined();
+      expect(screen.queryByText("환불.md")).toBeNull();
+    });
+
+    it("폼 제출로 노드의 턴이 화면의 턴보다 많아도 고른 답의 참조를 보인다", () => {
+      const base = makeAiResultBothTurnsWithRag();
+      const output = base.outputData as {
+        output: { result: { messages: unknown[] } };
+        meta: { turnDebug: Record<string, unknown>[] };
+      };
+      const [first, second] = output.meta.turnDebug;
+      output.output.result.messages = [
+        { role: "user", content: "환불할래요" },
+        {
+          role: "assistant",
+          content: "",
+          toolCalls: [{ id: "f1", name: "render_form", arguments: "{}" }],
+        },
+        {
+          role: "tool",
+          toolCallId: "f1",
+          content: '{"ok":true,"type":"form_submitted"}',
+        },
+        { role: "assistant", content: "접수했어요." },
+        { role: "user", content: "비용은?" },
+        { role: "assistant", content: "월 3만원입니다." },
+      ];
+      output.meta.turnDebug = [
+        { turnIndex: 1, llmCalls: [], ragSources: [] },
+        { ...first, turnIndex: 2 },
+        { ...second, turnIndex: 3 },
+      ];
+      render(
+        <ResultDetail
+          result={base}
+          {...defaultProps}
+          // user · rag · assistant · tool · assistant · user · rag · assistant
+          selectedConversationItemIndex={7}
+        />,
+      );
+      fireEvent.click(screen.getByText("참조"));
+
+      expect(screen.getByText("턴 2")).toBeDefined();
       expect(screen.getByText("요금.md")).toBeDefined();
       expect(screen.queryByText("환불.md")).toBeNull();
     });

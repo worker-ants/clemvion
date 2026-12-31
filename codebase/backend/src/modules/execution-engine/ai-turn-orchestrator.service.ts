@@ -60,6 +60,7 @@ import {
   RehydrationError,
   aiPersistedInteractionTypeOf,
   aiWaitingInteractionTypeOf,
+  withConversationMeta,
   withInteractionMeta,
   withSourceMarker,
   buildConversationConfigFromOutput,
@@ -855,6 +856,8 @@ export class AiTurnOrchestrator {
    * - 체크포인트 대상 노드(`ai_agent` · `information_extractor`)면 자격 증명을 뺀 부분집합
    *   `_resumeCheckpoint` 를 싣는다. 비대상 타입은 재시작 뒤 재개(rehydrate)하지 않으므로
    *   체크포인트가 필요 없다.
+   * - AI 에이전트 · 정보 추출기면 대화의 누적치와 턴별 LLM 호출 기록을 `meta` 에 싣는다. 다음 턴이 기록을 읽어
+   *   잇는다({@link withStoredTurnDebug}).
    * - SOP 에이전트 노드면 재개 상태의 확인 카드 · 선택지를 `conversationConfig` 에 싣는다. EIA 상태 조회가
    *   읽고 다음 재개 턴이 이어 받는다.
    */
@@ -871,6 +874,7 @@ export class AiTurnOrchestrator {
         persisted._resumeCheckpoint = checkpoint;
       }
     }
+    withConversationMeta(node.type, persisted, resumeState);
     withSopConversationPrompts(node.type, persisted, resumeState);
     return persisted;
   }

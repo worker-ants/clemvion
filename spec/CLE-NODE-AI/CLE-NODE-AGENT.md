@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT"
 title: "AI 에이전트 노드"
 type: "feature"
-version: 22
+version: 23
 status: "approved"
 requirements: ["REQ-AGENT-001", "REQ-AGENT-002", "REQ-AGENT-003", "REQ-AGENT-004", "REQ-AGENT-005", "REQ-AGENT-006", "REQ-AGENT-007", "REQ-AGENT-008", "REQ-AGENT-009", "REQ-AGENT-010", "REQ-AGENT-011", "REQ-AGENT-012", "REQ-AGENT-013", "REQ-AGENT-014", "REQ-AGENT-015", "REQ-AGENT-016", "REQ-AGENT-017", "REQ-AGENT-018", "REQ-AGENT-019", "REQ-AGENT-020", "REQ-AGENT-021", "REQ-AGENT-022", "REQ-AGENT-023", "REQ-AGENT-024", "REQ-AGENT-025", "REQ-AGENT-026", "REQ-AGENT-027", "REQ-AGENT-028", "REQ-AGENT-029", "REQ-AGENT-030", "REQ-AGENT-031", "REQ-AGENT-032", "REQ-AGENT-033", "REQ-AGENT-034", "REQ-AGENT-035", "REQ-AGENT-036", "REQ-AGENT-037", "REQ-AGENT-038", "REQ-AGENT-039", "REQ-AGENT-040", "REQ-AGENT-041", "REQ-AGENT-042", "REQ-AGENT-043", "REQ-AGENT-044", "REQ-AGENT-045", "REQ-AGENT-046", "REQ-AGENT-047", "REQ-AGENT-048", "REQ-AGENT-049", "REQ-AGENT-050", "REQ-AGENT-051", "REQ-AGENT-052", "REQ-AGENT-053", "REQ-AGENT-054", "REQ-AGENT-055", "REQ-AGENT-056", "REQ-AGENT-057", "REQ-AGENT-058", "REQ-AGENT-059"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "2bd2d7f221d6f771ccfd6dabb2df77ccd45bad6a433247ad21bf2f0d59109b6d"
+content_hash: "0b453e9754c212320409393a1358166e1090be105f69706614410e53cb1d1378"
 read_as: "approved_fallback"
-task: "CLE-T-G26ZXA"
+task: "CLE-T-8MR72P"
 source_paths: ["spec/4-nodes/3-ai/1-ai-agent.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "643d5ccfb8451f57510c94801f63df17e0d005e26b3707d3c56bf41e0382fe35"
-etag: "sha256-7fecb833d8cb8ca65086aa31281ce2a0d01ed3bb8144f06606bad25d019f6d56"
+mirror_sha256: "17aad4a4f24ab052f19ec07d685db8bbe8312125f7382781dfaf94903ba04972"
+etag: "sha256-6d11107b3a16338f3f1a7cd742c4caa248947790be47346a6f3142fbeaca37ed"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/3-ai/1-ai-agent.md` (§1~§6, §9~§12), `spec/4-nodes/3-ai/_product-overview.md` (§3.2), `spec/4-nodes/_product-overview.md` (§6.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -158,6 +158,7 @@ AI 에이전트 노드(AI Agent, `ai_agent`)는 LLM 으로 응답을 만든다. 
 - `codebase/backend/src/nodes/ai/ai-agent/ai-agent.handler.ts` (facade)
 - `codebase/backend/src/nodes/ai/ai-agent/ai-turn-executor.ts` (턴 실행)
 - `codebase/backend/src/nodes/ai/ai-agent/ai-condition-evaluator.ts` (도구 호출 분류)
+- `codebase/backend/src/nodes/ai/ai-agent/tool-limit-follow-up.ts` (도구 호출 한도에 닿은 뒤의 추가 호출)
 - `codebase/backend/src/nodes/ai/ai-agent/ai-memory-manager.ts` (자동 메모리 전략)
 - `codebase/backend/src/nodes/ai/ai-agent/tool-payload-budget.ts`, `tool-payload-save-warning.ts` (도구 정의 크기 예산)
 - `codebase/backend/src/nodes/ai/ai-agent/llm-call-timeout.ts`

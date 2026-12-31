@@ -53,7 +53,10 @@ import {
   type NodeRow,
   type ParentChain,
 } from './retry-call-path';
-import { RehydrationError } from './ai-conversation-helpers';
+import {
+  RehydrationError,
+  withStoredTurnDebug,
+} from './ai-conversation-helpers';
 import { AiTurnOrchestrator } from './ai-turn-orchestrator.service';
 import {
   ENGINE_DRIVER,
@@ -304,7 +307,7 @@ export class RetryTurnService {
     //    동시 retry 의 두 번째 호출은 affected=0 → RETRY_STATE_NOT_FOUND.
     const seededInput = {
       [RETRY_STATE_KEY]: {
-        ...retryState,
+        ...withStoredTurnDebug(retryState, outputData),
         [RETRIED_NODE_EXECUTION_KEY]: nodeExecutionId,
       },
     };

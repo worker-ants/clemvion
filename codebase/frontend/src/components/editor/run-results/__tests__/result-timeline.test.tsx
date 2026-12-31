@@ -284,6 +284,62 @@ describe("ResultTimeline", () => {
     expect(within(row as HTMLElement).queryByText(/KB · 2개 청크/)).toBeNull();
   });
 
+  it("앞 메시지가 지워진 대화에서도 🔎 rag 행을 맞는 답 앞에 보인다", () => {
+    const chunk = (id: string, name: string) => ({
+      chunkId: id,
+      documentId: `d-${id}`,
+      documentName: name,
+      content: "",
+      score: 0.9,
+    });
+    render(
+      <ResultTimeline
+        results={[
+          makeResult({
+            nodeId: "ai-3",
+            nodeLabel: "AI Agent",
+            nodeType: "ai_agent",
+            nodeCategory: "ai",
+            status: "completed",
+            outputData: {
+              config: { mode: "multi_turn" },
+              output: {
+                result: {
+                  endReason: "user_ended",
+                  turnCount: 9,
+                  messages: [
+                    { role: "user", content: "요금은?" },
+                    { role: "assistant", content: "월 3만원입니다" },
+                  ],
+                },
+              },
+              meta: {
+                interactionType: "ai_conversation",
+                inputTokens: 1,
+                outputTokens: 1,
+                turnDebug: [
+                  { turnIndex: 8, llmCalls: [], ragSources: [chunk("c1", "환불.md")] },
+                  { turnIndex: 9, llmCalls: [], ragSources: [chunk("c2", "요금.md")] },
+                ],
+              },
+              status: "ended",
+            } as never,
+          }),
+        ]}
+        selectedId="ai-3"
+        onSelect={vi.fn()}
+        conversationMessages={[]}
+        selectedConversationItemIndex={null}
+        onSelectConversationItem={vi.fn()}
+        isLiveConversation={false}
+      />,
+    );
+    fireEvent.click(screen.getByText("AI Agent"));
+
+    expect(screen.getByText(/요금\.md/)).toBeDefined();
+    expect(screen.queryByText(/환불\.md/)).toBeNull();
+  });
+
   it("CT-S19: turnDebug 가 없으면 실행 트리 timeline 에 🔎 행이 없다", () => {
     const aiAgentResult = makeResult({
       nodeId: "ai-2",

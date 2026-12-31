@@ -126,6 +126,13 @@ export async function createStoredRowsHarness() {
       (where: Record<string, unknown>) =>
         Promise.resolve(select(where)[0] ?? null),
     );
+    h.mockNodeExecutionRepo.update = jest.fn(
+      (where: Record<string, unknown>, patch: Partial<NodeExecution>) => {
+        const found = select(where);
+        for (const r of found) Object.assign(r, patch);
+        return Promise.resolve({ affected: found.length });
+      },
+    );
   };
 
   const armNodes = (graphs: Record<string, Graph>): void => {
@@ -156,6 +163,9 @@ export async function createStoredRowsHarness() {
         workflowId,
         status: h.dbExecutionStatus,
         startedAt: new Date(),
+        // 실패했는데 끝난 시각이 없으면 재시도 턴이 도는 중으로 읽힌다.
+        finishedAt:
+          h.dbExecutionStatus === ExecutionStatus.FAILED ? new Date() : null,
         recursionDepth: 0,
         inputData: {},
         resumeCallStack,
@@ -169,14 +179,23 @@ export async function createStoredRowsHarness() {
       ),
     ).toContain(ExecutionEventType.EXECUTION_COMPLETED);
 
+  /** `waitingId` 행에서 기다리는 실행에 입력을 보낸다. 다시 입력을 기다리게 되는 대화에 쓴다. */
+  const send = async (
+    waitingId: string,
+    payload: unknown,
+    resumeCallStack: unknown = null,
+  ): Promise<void> => {
+    armExecution(ExecutionStatus.WAITING_FOR_INPUT, resumeCallStack);
+    await h.service.applyContinuation(executionId, waitingId, payload);
+  };
+
   /** 메인이 `waitingId` 행에서 기다리는 실행을 재개한다. */
   const resume = async (
     waitingId: string,
     payload: unknown = { type: 'form_submitted', formData: { ok: true } },
     resumeCallStack: unknown = null,
   ): Promise<void> => {
-    armExecution(ExecutionStatus.WAITING_FOR_INPUT, resumeCallStack);
-    await h.service.applyContinuation(executionId, waitingId, payload);
+    await send(waitingId, payload, resumeCallStack);
     expectCompleted();
   };
 
@@ -227,6 +246,8 @@ export async function createStoredRowsHarness() {
     waitingRow,
     rowOf,
     armNodes,
+    armExecution,
+    send,
     resume,
     redrive,
   };

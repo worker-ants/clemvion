@@ -508,20 +508,17 @@ export function useExecutionEvents({
                 }
               | undefined;
             // Legacy quirk: backend nests llmCalls under another `llmCalls`
-            // key here. Flatten to a Map<turn, entry> the converter expects.
-            const debugByTurn = turnDebug?.llmCalls?.llmCalls
-              ? new Map([
-                  [
-                    convConfig.turnCount ?? 1,
-                    {
-                      turnIndex: convConfig.turnCount ?? 1,
-                      llmCalls: turnDebug.llmCalls.llmCalls,
-                    },
-                  ],
-                ])
+            // key here. Flatten to the turn records the converter expects.
+            const turnRecords = turnDebug?.llmCalls?.llmCalls
+              ? [
+                  {
+                    turnIndex: convConfig.turnCount ?? 1,
+                    llmCalls: turnDebug.llmCalls.llmCalls,
+                  },
+                ]
               : undefined;
             const items = messagesToConversationItems(convConfig.messages, {
-              debugByTurn,
+              turnRecords,
               metaModel: turnDebug?.metadata?.model,
             });
             if (items.length > 0) {
@@ -637,11 +634,8 @@ export function useExecutionEvents({
         return;
       }
 
-      const turn = payload.turnCount ?? 1;
-      const debugByTurn = payload.llmCalls?.length
-        ? new Map([
-            [turn, { turnIndex: turn, llmCalls: payload.llmCalls }],
-          ])
+      const turnRecords = payload.llmCalls?.length
+        ? [{ turnIndex: payload.turnCount ?? 1, llmCalls: payload.llmCalls }]
         : undefined;
       // Preserve in-flight tool status from `tool_call_completed` events —
       // without this, the snapshot replacement would briefly drop the
@@ -657,7 +651,7 @@ export function useExecutionEvents({
       } = useExecutionStore.getState();
       const toolStatusByCallId = toolStatusMapFromItems(previousItems);
       const items = messagesToConversationItems(payload.messages, {
-        debugByTurn,
+        turnRecords,
         toolStatusByCallId,
         metaModel: payload.metadata?.model,
       });

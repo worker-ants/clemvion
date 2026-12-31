@@ -519,6 +519,11 @@ export async function createEngineServiceHarness(): Promise<EngineServiceHarness
           transaction: jest.fn(
             async (cb: (manager: unknown) => Promise<unknown>) => {
               const manager = {
+                // DB 가 정하는 ID 를 붙인다.
+                create: jest.fn((_target: unknown, entity: object) => ({
+                  id: 'created-row',
+                  ...entity,
+                })),
                 // eslint-disable-next-line @typescript-eslint/require-await -- 원래 spec 의 async mock 을 그대로 옮겼다
                 save: jest.fn(async (target: unknown, entity?: unknown) => {
                   // `manager.save(EntityClass, entity)` 형태만 사용.

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ChatMessage } from '../../llm/interfaces/llm-client.interface';
 import { CARRIED_OVER_FIELD } from '../../../nodes/core/first-turn-input';
 import type { PresentationPayload } from '../../../shared/conversation-thread/conversation-thread.types';
+import type { TurnDebugEntry } from '../../../shared/llm-tracing/llm-call-record';
 
 /**
  * Multi-turn AI 노드(`ai_agent` / `information_extractor`)의 재개 상태 3종에 대한
@@ -67,6 +68,8 @@ const credentialStripSubsetShape = {
   // information_extractor 고유 runtime state (credential-free, spec §1.3 합집합).
   partialResult: z.record(z.string(), z.unknown()),
   collectionRetryCount: z.number(),
+  // 앞 턴까지 모은 표시물(CLE-NODE-AGENT-OUTPUT-DEBUG 「멀티턴 표시물 모으기」). AI 에이전트만 싣는다.
+  allPresentations: z.array(z.custom<PresentationPayload>()).optional(),
   // form 제출 대기 중이면 존재 (그 외 부재).
   pendingFormToolCall: z.record(z.string(), z.unknown()).optional(),
   // 이어받은 첫 턴을 돌리는 동안에만 있다(CLE-NODE-SOP-CARRY 「첫 턴」). SOP 에이전트와 AI 에이전트가 함께 쓴다.
@@ -187,8 +190,7 @@ export const resumeStateSchema = z
     // 진짜 dynamic/서비스 상태라 unknown 유지.)
     conversationThreadRef: z.unknown(),
     rawConfig: z.unknown(),
-    turnDebugHistory: z.custom<unknown[]>(),
-    allPresentations: z.custom<PresentationPayload[]>(),
+    turnDebugHistory: z.custom<TurnDebugEntry[]>(),
     memoryState: z.unknown(),
     // 정보 추출기가 대화 끝의 추출에 쓰는 설정. 모델 설정 ID 가 있어 저장하지 않고 다시 만든다.
     memoryConfig: z.unknown(),
