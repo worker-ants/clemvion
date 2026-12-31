@@ -37,6 +37,8 @@ interface GraphRuleEdge { source: string; sourceHandle?: string | null; target: 
 | `evaluateGraphCycleWarnings(graph)` | **graph-level 규칙** (per-node-type 아님) — 출구가 있는 노드가 하나도 없는 순환을 `warning` 으로. 출구가 있는 노드를 빼고 남은 순환도 다시 본다. 판정 기준은 `CLE-WF-EDGE` 「순환은 경고만 하고 막지 않는다」. caller 가 per-type 결과와 spread 병합 |
 | `UNESCAPABLE_CYCLE_RULE_ID` | `'graph:unescapable-cycle'` ruleId 상수 |
 | `NODE_ROUTING` | 노드 유형마다 출력 포트가 어떻게 열리는지 적은 표. 새 노드 유형을 등록하면 여기에도 넣는다. 빠지면 백엔드 `node-routing-parity.spec.ts` 가 실패한다 |
+| `resolveStablePortId` · `resolveButtonPortId` | 노드 설정의 케이스 · 카테고리 · 조건 · 버튼에서 출력 포트 ID 를 정하는 규칙. 백엔드 핸들러, AI 어시스턴트, 에디터 캔버스, 순환 경고가 함께 쓴다 |
+| `ERROR_PORT_ID` · `routesToErrorPort` | 에러 포트 ID 와 에러 처리 정책이 「에러 포트로 라우팅」인지 보는 함수 |
 | `parallelGraphWarningRules` | Parallel 노드의 2개 rule (`nested-depth-exceeded` error, `nested-concurrency-cap` warning) |
 | `sopAgentGraphWarningRules` | SOP 에이전트 노드의 rule 1개 (`sop_agent:out-of-scope-not-connected` warning). 범위 밖 문의를 넘기도록 켰는데 `out_of_scope` 포트에 연결선이 없을 때 |
 | `collectParallelBranchBodyNodeIds` | Parallel 분기 body BFS 헬퍼 |

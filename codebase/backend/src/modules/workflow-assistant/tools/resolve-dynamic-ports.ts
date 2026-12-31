@@ -1,20 +1,23 @@
+import {
+  resolveButtonPortId,
+  resolveStablePortId,
+} from '@workflow/graph-warning-rules';
 import type {
   DynamicPortsSpec,
   NodePort,
 } from '../../../nodes/core/node-component.interface';
 import type { NodeDefinitionView } from '../../../nodes/core/node-component.registry';
-import { resolveStablePortId } from '../../../nodes/core/port-id.util';
 
 /**
  * Backend mirror of `codebase/frontend/src/lib/node-definitions/resolve-dynamic-ports.ts`.
  *
  * Purpose: the assistant's self-review needs to know which output ports are
  * *actually* exposed on the canvas by each node's current config — this is what
- * the user sees and what `add_edge` can legitimately attach to. The frontend
- * resolver owns the canonical rules; we replicate them here so review can flag
- * dangling ports without the backend importing UI code. The two copies must
- * stay in lockstep — regression is covered by `resolve-dynamic-ports.spec.ts`
- * mirroring the frontend fixtures.
+ * the user sees and what `add_edge` can legitimately attach to. The port ID and
+ * error-policy rules come from `@workflow/graph-warning-rules`, which the
+ * frontend uses too. Port order, labels and fixed ports are written on both
+ * sides, so the two resolvers must stay in lockstep. Both test suites read the
+ * same cases in `codebase/shared-fixtures/ports/dynamic-ports.json`.
  *
  * Difference vs frontend: every returned port carries `isUserConfigured`. Ports
  * derived from user-written arrays (switch.cases, carousel.buttons,
@@ -215,9 +218,6 @@ function presentationButtonPorts(
   const globalButtons = (config.buttons as ButtonEntry[] | undefined) ?? [];
   const portDefs: ResolvedPort[] = [];
 
-  const resolveButtonId = (b: ButtonEntry, fallback: string): string =>
-    typeof b.id === 'string' && b.id.length > 0 ? b.id : fallback;
-
   if (spec.supportsItems) {
     if (config.mode === 'static' && Array.isArray(config.items)) {
       const items = config.items as CarouselItem[];
@@ -228,7 +228,7 @@ function presentationButtonPorts(
           const b = item.buttons[j];
           if (b.type !== 'port') continue;
           portDefs.push({
-            id: resolveButtonId(b, `items_${i}_btn_${j}`),
+            id: resolveButtonPortId(b.id, `items_${i}_btn_${j}`),
             label: b.label || 'Button',
             type: 'data',
             isUserConfigured: true,
@@ -243,7 +243,7 @@ function presentationButtonPorts(
       const b = itemButtons[i];
       if (b.type !== 'port') continue;
       portDefs.push({
-        id: resolveButtonId(b, `itemBtn_${i}`),
+        id: resolveButtonPortId(b.id, `itemBtn_${i}`),
         label: b.label || 'Button',
         type: 'data',
         isUserConfigured: true,
@@ -255,7 +255,7 @@ function presentationButtonPorts(
     const b = globalButtons[i];
     if (b.type !== 'port') continue;
     portDefs.push({
-      id: resolveButtonId(b, `btn_${i}`),
+      id: resolveButtonPortId(b.id, `btn_${i}`),
       label: b.label || 'Button',
       type: 'data',
       isUserConfigured: true,

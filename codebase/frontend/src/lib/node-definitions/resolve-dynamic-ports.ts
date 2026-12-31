@@ -1,3 +1,9 @@
+import {
+  ERROR_PORT_ID,
+  resolveButtonPortId,
+  resolveStablePortId,
+  routesToErrorPort,
+} from "@workflow/graph-warning-rules";
 import type {
   DynamicPortsSpec,
   NodeDefinition,
@@ -13,20 +19,6 @@ export type DynamicPortDefinition = {
   /** Group tag used by the renderer to visually cluster related ports (e.g. per-item buttons in Carousel static mode). */
   group?: string;
 };
-
-/**
- * Slug 형식의 stable port id 만 통과시키고, 그 외는 fallback 으로 떨어뜨린다.
- * Backend `nodes/core/port-id.util.ts` 와 lockstep — schema 를 우회한 데이터
- * (legacy import, 직접 DB 주입 등) 에서도 라우팅 키가 오염되지 않도록 한다.
- */
-const PORT_ID_SLUG_REGEX = /^[a-zA-Z0-9_-]{1,64}$/;
-function resolveStableSlugId(id: unknown, fallback: string): string {
-  if (typeof id !== "string") return fallback;
-  const trimmed = id.trim();
-  if (trimmed.length === 0) return fallback;
-  if (!PORT_ID_SLUG_REGEX.test(trimmed)) return fallback;
-  return trimmed;
-}
 
 type CaseEntry = { id: string; label: string };
 type CategoryEntry = { id?: string; name: string };
@@ -53,7 +45,7 @@ function switchPorts(config: Record<string, unknown>): DynamicPortDefinition[] {
   // fallback id 가 이후 유저 편집으로 커스텀 id 로 교체될 때까지 안정적인
   // 포트 식별자를 제공한다.
   const casePorts = cases.map<DynamicPortDefinition>((c, i) => ({
-    id: resolveStableSlugId(c.id, `case_${i}`),
+    id: resolveStablePortId(c.id, `case_${i}`),
     label: c.label || "Case",
     type: "data",
   }));
@@ -66,9 +58,7 @@ function classifierCategoriesPorts(
 ): DynamicPortDefinition[] {
   const categories = (config.categories as CategoryEntry[] | undefined) ?? [];
   const catPorts = categories.map<DynamicPortDefinition>((c, i) => ({
-    // backend `resolve-dynamic-ports.ts` 와 lockstep — trim 기반 stable id +
-    // slug regex 검증으로 schema 우회 입력에서도 안전한 fallback.
-    id: resolveStableSlugId(c.id, `class_${i}`),
+    id: resolveStablePortId(c.id, `class_${i}`),
     label: c.name || `Category ${i + 1}`,
     type: "data",
   }));
@@ -111,7 +101,7 @@ function aiAgentConditionalPorts(
   // 길이 기준 — id 누락으로 fallback 처리된 경우도 실제 의도된 분기로
   // 간주해 포트를 발행한다.
   const condPorts = conditions.map<DynamicPortDefinition>((c, i) => ({
-    id: resolveStableSlugId(c.id, `cond_${i}`),
+    id: resolveStablePortId(c.id, `cond_${i}`),
     label: c.label || "Condition",
     type: "data",
   }));
@@ -159,9 +149,6 @@ function presentationButtonPorts(
   // 빈 id 인 채로 두면 dedupeById 가 모두 필터해 캔버스에서 outport 가
   // 사라진다. 경로 기반의 deterministic fallback id 를 부여한다. 사용자가
   // 이후 설정 UI 에서 id 를 수정하면 explicit 값이 우선된다.
-  const resolveButtonId = (b: ButtonEntry, fallback: string): string =>
-    typeof b.id === "string" && b.id.length > 0 ? b.id : fallback;
-
   if (spec.supportsItems) {
     if (config.mode === "static" && Array.isArray(config.items)) {
       const items = config.items as CarouselItem[];
@@ -172,7 +159,7 @@ function presentationButtonPorts(
           const b = item.buttons[j];
           if (b.type !== "port") continue;
           portDefs.push({
-            id: resolveButtonId(b, `items_${i}_btn_${j}`),
+            id: resolveButtonPortId(b.id, `items_${i}_btn_${j}`),
             label: b.label || "Button",
             type: "data",
             group: item.title || "Item",
@@ -187,7 +174,7 @@ function presentationButtonPorts(
       const b = itemButtons[i];
       if (b.type !== "port") continue;
       portDefs.push({
-        id: resolveButtonId(b, `itemBtn_${i}`),
+        id: resolveButtonPortId(b.id, `itemBtn_${i}`),
         label: b.label || "Button",
         type: "data",
         group: "Item",
@@ -199,7 +186,7 @@ function presentationButtonPorts(
     const b = globalButtons[i];
     if (b.type !== "port") continue;
     portDefs.push({
-      id: resolveButtonId(b, `btn_${i}`),
+      id: resolveButtonPortId(b.id, `btn_${i}`),
       label: b.label || "Button",
       type: "data",
     });
@@ -292,6 +279,9 @@ export function resolveDynamicPorts(
     }));
   })();
 
+  // 이 정책을 고른 노드에 고정 `error` 포트가 없으면 마지막에 동적 에러 포트를
+  // 더하고, 있으면 그 포트를 그대로 쓴다(REQ-NODEUI-012 · 043). 근거:
+  // [노드 포트와 설정 패널 「에러 처리 정책 설정」](CLE-WF-NODEPANEL#에러-처리-정책-설정).
   if (
     definition &&
     routesToErrorPort(config) &&
@@ -307,26 +297,6 @@ export function resolveDynamicPorts(
   // 합쳐질 때 실수로 충돌하는 케이스를 막기 위해 **첫 등장만 유지** 하는
   // dedupe 를 resolver 단에서 수행한다.
   return dedupeById(resolved);
-}
-
-/** 에러 포트 id. 엔진이 연결선 `sourcePort === "error"` 로 비교한다. */
-export const ERROR_PORT_ID = "error";
-
-/**
- * 에러 처리 정책이 "에러 포트로 라우팅" 인지. 엔진이 읽는 `errorHandling.policy`
- * 만 본다. 레거시 평면 키 `errorPolicy` 는 엔진이 읽지 않고 설정 패널이 저장할 때
- * 옮기므로 여기서도 보지 않는다.
- *
- * 이 정책을 고른 노드에 고정 `error` 포트가 없으면 마지막에 동적 에러 포트를
- * 더하고, 있으면 그 포트를 그대로 쓴다(REQ-NODEUI-012 · 043). 근거:
- * [노드 포트와 설정 패널 「에러 처리 정책 설정」](CLE-WF-NODEPANEL#에러-처리-정책-설정).
- */
-function routesToErrorPort(config: Record<string, unknown>): boolean {
-  const handling = config.errorHandling as
-    | { policy?: unknown }
-    | null
-    | undefined;
-  return handling?.policy === "route_to_error_port";
 }
 
 function dedupeById(
