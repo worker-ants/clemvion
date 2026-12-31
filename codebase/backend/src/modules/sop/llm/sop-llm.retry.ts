@@ -1,6 +1,7 @@
 /**
  * 제공자 에러 분류별 재시도 정책. 근거: NERV `CLE-SOP-TURN-LLM` 「제공자 에러」 표.
- * 재시도는 어댑터에서만 한다. `LlmService.chat` 에는 `disableInnerRetry` 를 준다.
+ * 어댑터(`SopLlmAdapter`)와 작성 실행이 함께 쓴다. `LlmService.chat` 에는 `disableInnerRetry` 를 주고 재시도는
+ * `retrySopLlmCall` 에서만 한다.
  */
 import type { SopLlmErrorKind } from '../runner/sop-runner.types';
 
@@ -51,5 +52,59 @@ export function sopLlmRetryDelayMs(
       return retriesSoFar < 1 ? 0 : null;
     case 'empty_reply':
       return failure.finishReason !== 'length' && retriesSoFar < 1 ? 0 : null;
+  }
+}
+
+/** 시도 하나의 결과. `result` 면 끝내고 `failure` 면 다시 할지 정한다. */
+export type SopLlmAttempt<T, F extends SopLlmFailure = SopLlmFailure> =
+  { result: T } | { failure: F };
+
+export interface SopLlmRetryOptions<T, F extends SopLlmFailure> {
+  /** 모델을 부른다. 취소로 끊겼거나 다시 해도 소용없으면 던져도 된다. 던진 에러는 그대로 나간다. */
+  attempt: () => Promise<SopLlmAttempt<T, F>>;
+  /** 취소 신호가 끊겼으면 던진다. 던질 에러는 부르는 쪽이 정한다. */
+  throwIfAborted: () => void;
+  /** 다시 하기 전 대기. 취소 신호가 끊기면 reject 한다. */
+  sleep: (ms: number) => Promise<void>;
+  /** 더 부를 수 없으면 돌려줄 결과, 부를 수 있으면 null. 부르는 쪽에 호출 상한이 있을 때 준다. */
+  stop?: () => T | null;
+}
+
+/**
+ * 결과를 받거나 다시 하지 않을 실패가 나올 때까지 시도한다. 시도마다 `stop`, 취소 신호, 호출 순서로 본다.
+ * 다시 하지 않을 실패는 던지지 않고 돌려준다. 에러로 바꿀지는 부르는 쪽이 정한다.
+ */
+export async function retrySopLlmCall<
+  T,
+  F extends SopLlmFailure = SopLlmFailure,
+>({
+  attempt,
+  throwIfAborted,
+  sleep,
+  stop,
+}: SopLlmRetryOptions<T, F>): Promise<SopLlmAttempt<T, F>> {
+  const retries = new Map<SopLlmErrorKind, number>();
+  for (let attempts = 1; ; attempts += 1) {
+    const stopped = stop?.() ?? null;
+    if (stopped !== null) return { result: stopped };
+    throwIfAborted();
+    const outcome = await attempt();
+    if ('result' in outcome) return outcome;
+    const { failure } = outcome;
+    const used = retries.get(failure.kind) ?? 0;
+    const wait =
+      attempts < SOP_LLM_MAX_ATTEMPTS
+        ? sopLlmRetryDelayMs(failure, used)
+        : null;
+    if (wait === null) return outcome;
+    retries.set(failure.kind, used + 1);
+    if (wait > 0) {
+      try {
+        await sleep(wait);
+      } catch (err) {
+        throwIfAborted();
+        throw err;
+      }
+    }
   }
 }

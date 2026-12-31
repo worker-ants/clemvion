@@ -9,14 +9,14 @@
 import type { ChatResult } from '../../llm/interfaces/llm-client.interface';
 import type { LlmService } from '../../llm/llm.service';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
-import { REAL_CLOCK, type SopLlmAdapterClock } from '../llm/sop-llm.adapter';
-import { sopLlmCallTimeoutMs } from '../llm/sop-llm.config';
-import { classifySopLlmError } from '../llm/sop-llm.errors';
 import {
-  SOP_LLM_MAX_ATTEMPTS,
-  sopLlmRetryDelayMs,
-  type SopLlmFailure,
-} from '../llm/sop-llm.retry';
+  classifySopLlmError,
+  REAL_CLOCK,
+  retrySopLlmCall,
+  type SopLlmAdapterClock,
+  type SopLlmAttempt,
+  sopLlmCallTimeoutMs,
+} from '../llm';
 import type { SopLlmErrorKind } from '../runner/sop-runner.types';
 import type { SopAuthoringQuestion } from './proposal/sop-authoring-prompts';
 import { SOP_AUTHORING_MAX_OUTPUT_TOKENS } from './sop-authoring.config';
@@ -68,11 +68,10 @@ const RUN_WITHOUT_EXECUTION = {
   nodeExecutionId: null,
 };
 
-type Attempt =
-  | { ok: true; result: ChatResult }
-  /** 출력 한도 때문일 수 있는 거절. 한도를 빼고 바로 다시 부른다. */
-  | { ok: false; rejectedLimit: true }
-  | { ok: false; rejectedLimit: false; failure: SopLlmFailure };
+type Reply = SopAuthoringAnswer<string>;
+
+/** 출력 한도 때문일 수 있는 거절. 한도를 빼고 바로 다시 부른다. */
+const REJECTED_LIMIT = 'rejected_limit';
 
 export class SopAuthoringLlm {
   /** 답을 받은 호출의 토큰 합계 */
@@ -107,51 +106,53 @@ export class SopAuthoringLlm {
     return { ok: false, reason: 'format' };
   };
 
-  /** 끊기지 않은 글 하나를 받는다. 재시도는 여기서만 한다. */
+  /** 끊기지 않은 글 하나를 받는다. 재시도의 규칙은 `retrySopLlmCall` 이 정하고 여기서는 호출 상한과 출력 한도를 더한다. */
   private async reply(
     question: SopAuthoringQuestion<unknown>,
     signal: AbortSignal,
-  ): Promise<SopAuthoringAnswer<string>> {
-    const retries = new Map<SopLlmErrorKind, number>();
+  ): Promise<Reply> {
     let withLimit = this.sendsLimit;
-    let attempts = 0;
-    while (this.calls < this.options.maxCalls) {
-      const attempt = await this.call(question, withLimit, signal);
-      if (!attempt.ok && attempt.rejectedLimit) {
+    const stop = (): Reply | null =>
+      this.calls < this.options.maxCalls
+        ? null
+        : { ok: false, reason: 'call_limit' };
+    const attempt = async (): Promise<SopLlmAttempt<Reply>> => {
+      const called = await this.call(question, withLimit, signal);
+      if (called === REJECTED_LIMIT) {
+        // 재시도로 세지 않는다. 한도를 뺀 호출은 이 거절로 끝나지 않아 한 번만 되부른다.
         withLimit = false;
-        continue;
+        const stopped = stop();
+        if (stopped) return { result: stopped };
+        signal.throwIfAborted();
+        return attempt();
       }
-      attempts += 1;
-      if (attempt.ok) {
-        if (!withLimit) this.sendsLimit = false;
-        const { content, finishReason } = attempt.result;
-        if (finishReason === 'length') return { ok: false, reason: 'length' };
-        if (content?.trim()) return { ok: true, value: content };
+      if ('failure' in called) return called;
+      if (!withLimit) this.sendsLimit = false;
+      const { content, finishReason } = called.result;
+      if (finishReason === 'length') {
+        return { result: { ok: false, reason: 'length' } };
       }
-      const failure: SopLlmFailure = attempt.ok
-        ? {
-            kind: 'empty_reply',
-            retryAfterMs: null,
-            finishReason: attempt.result.finishReason,
-          }
-        : attempt.failure;
-      const retried = retries.get(failure.kind) ?? 0;
-      const delay = sopLlmRetryDelayMs(failure, retried);
-      if (delay === null || attempts >= SOP_LLM_MAX_ATTEMPTS) {
-        return { ok: false, reason: 'provider' };
-      }
-      retries.set(failure.kind, retried + 1);
-      if (delay > 0) await this.sleep(delay, signal);
-    }
-    return { ok: false, reason: 'call_limit' };
+      if (content?.trim()) return { result: { ok: true, value: content } };
+      return {
+        failure: { kind: 'empty_reply', retryAfterMs: null, finishReason },
+      };
+    };
+    const outcome = await retrySopLlmCall({
+      attempt,
+      throwIfAborted: () => signal.throwIfAborted(),
+      sleep: (ms) => (this.options.clock ?? REAL_CLOCK).sleep(ms, signal),
+      stop,
+    });
+    return 'result' in outcome
+      ? outcome.result
+      : { ok: false, reason: 'provider' };
   }
 
   private async call(
     question: SopAuthoringQuestion<unknown>,
     withLimit: boolean,
     signal: AbortSignal,
-  ): Promise<Attempt> {
-    signal.throwIfAborted();
+  ): Promise<SopLlmAttempt<ChatResult> | typeof REJECTED_LIMIT> {
     this.calls += 1;
     try {
       const result = await this.llm.chat(
@@ -175,30 +176,17 @@ export class SopAuthoringLlm {
       );
       this.usage.input += result.usage.inputTokens;
       this.usage.output += result.usage.outputTokens;
-      return { ok: true, result };
+      return { result };
     } catch (err) {
       signal.throwIfAborted();
       const { kind, status, retryAfterMs } = classifySopLlmError(err);
       if (withLimit && (status === 400 || status === 422)) {
-        return { ok: false, rejectedLimit: true };
+        return REJECTED_LIMIT;
       }
       if (kind === 'auth' || kind === 'quota' || kind === 'invalid_request') {
         throw new SopAuthoringModelError(kind, status);
       }
-      return {
-        ok: false,
-        rejectedLimit: false,
-        failure: { kind, retryAfterMs },
-      };
-    }
-  }
-
-  private async sleep(ms: number, signal: AbortSignal): Promise<void> {
-    try {
-      await (this.options.clock ?? REAL_CLOCK).sleep(ms, signal);
-    } catch (err) {
-      signal.throwIfAborted();
-      throw err;
+      return { failure: { kind, retryAfterMs } };
     }
   }
 }

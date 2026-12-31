@@ -14,7 +14,10 @@ const QUESTION: SopAuthoringQuestion<string> = {
   read: (content) => (content.startsWith('답') ? content : null),
 };
 
-function setup({ maxCalls = 60 }: { maxCalls?: number } = {}) {
+function setup({
+  maxCalls = 60,
+  onSleep,
+}: { maxCalls?: number; onSleep?: () => Promise<void> } = {}) {
   const service = new FakeLlmService();
   const config: ModelConfig = service.addConfig('cfg');
   const sleeps: number[] = [];
@@ -26,7 +29,7 @@ function setup({ maxCalls = 60 }: { maxCalls?: number } = {}) {
     clock: {
       sleep: (ms) => {
         sleeps.push(ms);
-        return Promise.resolve();
+        return onSleep?.() ?? Promise.resolve();
       },
     },
   });
@@ -35,6 +38,10 @@ function setup({ maxCalls = 60 }: { maxCalls?: number } = {}) {
   const limits = () => service.calls.map(({ params }) => params.maxTokens);
   return { service, llm, ask, sleeps, limits };
 }
+
+const timedOut = () => new Error('Request timed out after 60000ms');
+const rateLimited = (headers: Record<string, string> = {}) =>
+  providerError(429, 'rate limit', { headers });
 
 describe('SopAuthoringLlm', () => {
   it('고른 모델에 출력 한도와 시한만 붙여 묻는다', async () => {
@@ -113,6 +120,53 @@ describe('SopAuthoringLlm', () => {
     expect(service.calls).toHaveLength(6);
   });
 
+  it('호출 빈도 제한은 알린 대기 시간이 10초 이하면 그만큼 기다려 한 번 다시 부른다', async () => {
+    const { service, ask, sleeps } = setup();
+    service.replies = [rateLimited({ 'retry-after': '2' }), chatResult('답')];
+    await expect(ask()).resolves.toEqual({ ok: true, value: '답' });
+
+    service.replies = [1, 2, 3].map(() => rateLimited({ 'retry-after': '3' }));
+    await expect(ask()).resolves.toEqual({ ok: false, reason: 'provider' });
+
+    expect(sleeps).toEqual([2_000, 3_000]);
+    expect(service.calls).toHaveLength(4);
+  });
+
+  it.each([
+    ['10초를 넘는 대기를 알리면', { 'retry-after': '11' }],
+    ['대기 시간을 알리지 않으면', undefined],
+  ])('호출 빈도 제한에 %s 다시 부르지 않는다', async (_label, headers) => {
+    const { service, ask, sleeps } = setup();
+    service.replies = [rateLimited(headers), chatResult('답')];
+
+    await expect(ask()).resolves.toEqual({ ok: false, reason: 'provider' });
+    expect(service.calls).toHaveLength(1);
+    expect(sleeps).toEqual([]);
+  });
+
+  it('시한을 넘기면 쉬지 않고 한 번 다시 부른다', async () => {
+    const { service, ask, sleeps } = setup();
+    service.replies = [timedOut(), timedOut(), chatResult('답')];
+
+    await expect(ask()).resolves.toEqual({ ok: false, reason: 'provider' });
+    expect(service.calls).toHaveLength(2);
+    expect(sleeps).toEqual([]);
+  });
+
+  it('실패의 종류가 섞여도 한 물음에 세 번까지만 부른다', async () => {
+    const { service, ask, sleeps } = setup();
+    service.replies = [
+      timedOut(),
+      providerError(503),
+      chatResult(null),
+      chatResult('답'),
+    ];
+
+    await expect(ask()).resolves.toEqual({ ok: false, reason: 'provider' });
+    expect(service.calls).toHaveLength(3);
+    expect(sleeps).toEqual([1_000]);
+  });
+
   describe('출력 한도', () => {
     it.each([400, 422])(
       '%i 로 거절하면 한도 없이 바로 다시 부르고 남은 호출에도 보내지 않는다',
@@ -156,6 +210,22 @@ describe('SopAuthoringLlm', () => {
       await ask();
 
       expect(limits()).toEqual([8_192, undefined, undefined, undefined, 8_192]);
+    });
+
+    it('한도 때문에 다시 부른 것은 재시도로 세지 않고 앞서 한 재시도는 이어서 센다', async () => {
+      const { service, ask, limits, sleeps } = setup();
+      service.replies = [
+        providerError(503),
+        providerError(400),
+        providerError(503),
+        providerError(503),
+        chatResult('답'),
+      ];
+
+      await expect(ask()).resolves.toEqual({ ok: false, reason: 'provider' });
+
+      expect(limits()).toEqual([8_192, 8_192, undefined, undefined]);
+      expect(sleeps).toEqual([1_000, 2_000]);
     });
   });
 
@@ -212,7 +282,73 @@ describe('SopAuthoringLlm', () => {
     });
   });
 
+  it('상한에 닿은 뒤의 재시도는 쉰 다음에 멈춘다', async () => {
+    const { service, ask, sleeps } = setup({ maxCalls: 1 });
+    service.replies = [providerError(503), chatResult('답')];
+
+    await expect(ask()).resolves.toEqual({ ok: false, reason: 'call_limit' });
+    expect(sleeps).toEqual([1_000]);
+    expect(service.calls).toHaveLength(1);
+  });
+
+  it('상한에 닿으면 한도를 빼고 다시 부르지도 않는다', async () => {
+    const { service, ask } = setup({ maxCalls: 1 });
+    service.replies = [providerError(400), chatResult('답')];
+
+    await expect(ask()).resolves.toEqual({ ok: false, reason: 'call_limit' });
+    expect(service.calls).toHaveLength(1);
+  });
+
   describe('중단', () => {
+    it.each([
+      [
+        '쉬는 동안',
+        (stop: () => void) => {
+          stop();
+          return Promise.reject(new Error('aborted'));
+        },
+      ],
+      [
+        '다 쉰 뒤에',
+        (stop: () => void) => {
+          stop();
+          return Promise.resolve();
+        },
+      ],
+    ])('재시도 전에 %s 끊기면 이유를 던진다', async (_label, wake) => {
+      const stop = new AbortController();
+      const reason = new Error('취소');
+      const { service, ask } = setup({
+        onSleep: () => wake(() => stop.abort(reason)),
+      });
+      service.replies = [providerError(503), chatResult('답')];
+
+      await expect(ask(stop.signal)).rejects.toBe(reason);
+      expect(service.calls).toHaveLength(1);
+    });
+
+    it('취소보다 모델 호출 상한을 먼저 본다', async () => {
+      const { service, ask } = setup({ maxCalls: 1 });
+      const stop = new AbortController();
+      service.onChat = () => stop.abort(new Error('취소'));
+      service.replies = [chatResult(null)];
+
+      await expect(ask(stop.signal)).resolves.toEqual({
+        ok: false,
+        reason: 'call_limit',
+      });
+    });
+
+    it('끊기지 않았는데 쉬지 못하면 그 에러를 던진다', async () => {
+      const broken = new Error('시계 고장');
+      const { service, ask } = setup({
+        onSleep: () => Promise.reject(broken),
+      });
+      service.replies = [providerError(503)];
+
+      await expect(ask()).rejects.toBe(broken);
+    });
+
     it('끊긴 뒤에는 부르지 않고 끊은 이유를 던진다', async () => {
       const { service, ask } = setup();
       const stop = new AbortController();

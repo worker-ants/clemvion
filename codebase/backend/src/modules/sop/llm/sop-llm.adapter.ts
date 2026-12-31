@@ -4,7 +4,7 @@
  *
  * - 분류 · 추출 · 판정은 판단용 모델 설정, 작성은 응답 작성용 모델 설정으로 부른다. 응답 작성용이 비면 판단용 설정과 모델을 쓴다.
  * - `chat` 에 `disableInnerRetry` 와 시도마다의 시한(`SOP_LLM_CALL_TIMEOUT_MS`)을 준다. 턴 맥락에 취소 신호가 있으면 그것도 넘긴다.
- *   재시도는 분류별로 여기서만 한다(`sop-llm.retry.ts`). `applyModelDefaults` 는 켜지 않고 생성 파라미터도 보내지 않는다.
+ *   재시도는 분류별로 `retrySopLlmCall` 이 한다(`sop-llm.retry.ts`). `applyModelDefaults` 는 켜지 않고 생성 파라미터도 보내지 않는다.
  * - 판단 연산의 출력은 제공자와 상관없이 다시 검증한다. 어긋나면 같은 입력으로 한 번 다시 묻고, 또 어긋나면 해당 없음 · 판정 불가로 돌려준다.
  * - 턴당 LLM 호출 수는 runner 가 포트 호출 하나를 한 번으로 센다. 여기서 하는 재시도 · 재질문은 그 수에 들어가지 않는다.
  * - `chat` 은 시도마다 `llm_usage_log` 줄을 남긴다. 실행 귀속은 포트의 `SopLlmScope` 로 한다.
@@ -37,7 +37,6 @@ import {
   type SopLlmScope,
 } from '../runner/sop-runner.ports';
 import { SopTurnAbortedError } from '../runner/sop-turn-runtime';
-import type { SopLlmErrorKind } from '../runner/sop-runner.types';
 import { sopLlmCallTimeoutMs } from './sop-llm.config';
 import { classifySopLlmError } from './sop-llm.errors';
 import {
@@ -64,8 +63,8 @@ import {
   type SopPrompt,
 } from './sop-llm.prompts';
 import {
-  SOP_LLM_MAX_ATTEMPTS,
-  sopLlmRetryDelayMs,
+  retrySopLlmCall,
+  type SopLlmAttempt,
   type SopLlmFailure,
 } from './sop-llm.retry';
 
@@ -106,7 +105,7 @@ export interface SopLlmAdapterClock {
   sleep(ms: number, signal?: AbortSignal): Promise<void>;
 }
 
-/** 운영 시계. 테스트가 직접 쓰도록 export 하지만 `index.ts` 공개 export 에는 넣지 않는다. */
+/** 운영 시계 */
 export const REAL_CLOCK: SopLlmAdapterClock = {
   now: () => performance.now(),
   sleep: (ms, signal) =>
@@ -135,6 +134,9 @@ interface AttemptTrace {
   startedAt: Date;
   started: number;
 }
+
+/** chat 시도의 실패. 상태 코드는 기록과 에러 메시지에 쓴다. */
+type ChatFailure = SopLlmFailure & { status?: number };
 
 type Role = 'judgment' | 'compose';
 
@@ -321,50 +323,29 @@ export class SopLlmAdapter implements SopLlmPort {
       timeoutMs: this.options.timeoutMs ?? sopLlmCallTimeoutMs(),
       ...(scope.signal ? { signal: scope.signal } : {}),
     };
-    const retries = new Map<SopLlmErrorKind, number>();
-    for (let attempt = 1; ; attempt += 1) {
-      throwIfAborted(scope.signal);
-      const callIndex = this.nextCallIndex(scope.turnIndex);
-      meta.callIndex = callIndex;
-      const trace: AttemptTrace = {
-        scope,
-        callIndex,
-        params,
-        startedAt: new Date(),
-        started: this.clock.now(),
-      };
-      const outcome = await this.attemptOnce(
-        config,
-        context,
-        opts,
-        meta,
-        trace,
-      );
-      if ('result' in outcome) return outcome.result;
-      const { failure } = outcome;
-      const used = retries.get(failure.kind) ?? 0;
-      const wait =
-        attempt < SOP_LLM_MAX_ATTEMPTS
-          ? sopLlmRetryDelayMs(failure, used)
-          : null;
-      if (wait === null) {
-        throw new SopLlmProviderError(
-          failure.kind,
-          providerErrorMessage(failure),
-          meta.build(),
-          failure.kind === 'rate_limit' ? failure.retryAfterMs : null,
-        );
-      }
-      retries.set(failure.kind, used + 1);
-      if (wait > 0) {
-        try {
-          await this.clock.sleep(wait, scope.signal);
-        } catch (err) {
-          if (scope.signal?.aborted) throw new SopTurnAbortedError();
-          throw err;
-        }
-      }
-    }
+    const outcome = await retrySopLlmCall({
+      attempt: () => {
+        const callIndex = this.nextCallIndex(scope.turnIndex);
+        meta.callIndex = callIndex;
+        return this.attemptOnce(config, context, opts, meta, {
+          scope,
+          callIndex,
+          params,
+          startedAt: new Date(),
+          started: this.clock.now(),
+        });
+      },
+      throwIfAborted: () => throwIfAborted(scope.signal),
+      sleep: (ms) => this.clock.sleep(ms, scope.signal),
+    });
+    if ('result' in outcome) return outcome.result;
+    const { failure } = outcome;
+    throw new SopLlmProviderError(
+      failure.kind,
+      providerErrorMessage(failure),
+      meta.build(),
+      failure.kind === 'rate_limit' ? failure.retryAfterMs : null,
+    );
   }
 
   /**
@@ -377,10 +358,8 @@ export class SopLlmAdapter implements SopLlmPort {
     opts: LlmCallOptions,
     meta: CallMeta,
     trace: AttemptTrace,
-  ): Promise<
-    { result: ChatResult } | { failure: SopLlmFailure & { status?: number } }
-  > {
-    let failure: SopLlmFailure & { status?: number };
+  ): Promise<SopLlmAttempt<ChatResult, ChatFailure>> {
+    let failure: ChatFailure;
     let responsePayload: unknown;
     try {
       const result = await this.llm.chat(config, trace.params, context, opts);
@@ -507,9 +486,7 @@ function abortedPayload(): unknown {
   return { error: { kind: 'aborted' } };
 }
 
-function providerErrorMessage(
-  failure: SopLlmFailure & { status?: number },
-): string {
+function providerErrorMessage(failure: ChatFailure): string {
   const status = failure.status !== undefined ? `, HTTP ${failure.status}` : '';
   return `SOP LLM 호출 실패(${failure.kind}${status})`;
 }
