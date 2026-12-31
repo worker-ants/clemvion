@@ -441,7 +441,32 @@ describe('ContinuationExecutionProcessor', () => {
       expect(engine.applyContinuation).not.toHaveBeenCalled();
     });
 
-    it('결정 턴 때문이 아니면 지금처럼 버린다', async () => {
+    it('한도가 지난 입력은 결정 턴과 겹쳤는지 읽지 못해도 버린다', async () => {
+      engine.sopApprovalTookWait.mockRejectedValue(new Error('db down'));
+
+      await expect(
+        processor.process(
+          waitingJob({ timestamp: NOW - SOP_APPROVAL_TURN_MAX_WAIT_MS }),
+          TOKEN,
+        ),
+      ).resolves.toBeUndefined();
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(moveToDelayed).not.toHaveBeenCalled();
+      expect(engine.applyContinuation).not.toHaveBeenCalled();
+    });
+
+    it('한도 전에 결정 턴과 겹쳤는지 읽지 못하면 job 을 실패시킨다', async () => {
+      engine.sopApprovalTookWait.mockRejectedValue(new Error('db down'));
+
+      await expect(processor.process(waitingJob(), TOKEN)).rejects.toThrow(
+        'db down',
+      );
+
+      expect(moveToDelayed).not.toHaveBeenCalled();
+    });
+
+    it('한도 전의 입력도 결정 턴 때문이 아니면 버린다', async () => {
       engine.sopApprovalTookWait.mockResolvedValue(false);
 
       await expect(

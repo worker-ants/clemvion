@@ -235,6 +235,9 @@ export class ContinuationExecutionProcessor extends WorkerHost {
    * 실패해서 다시 도는 job(`attemptsMade` > 0)과 멈춘 worker 의 job 을 다시 받은 배달(`stalledCounter` > 0)은 미루지 않는다.
    * 앞선 배달이 같은 입력을 이미 처리했거나 처리하고 있을 수 있어 나중에 claim 하면 한 입력을 두 번 처리한다.
    *
+   * 한도가 지난 입력은 조회가 실패해도 버린다. 이때 조회 결과로는 경고를 남길지만 정한다. 실패를 그대로 던지면 다시 도는
+   * job 이 버릴 입력을 처리할 수 있다.
+   *
    * 따로 온 두 입력은 내용이 같아도 가리지 않는다. 둘 다 결정 턴과 겹쳤으면 둘 다 미루고 claim 을 얻는 대로 차례로 처리한다.
    */
   private async waitForSopApprovalTurn(
@@ -244,15 +247,13 @@ export class ContinuationExecutionProcessor extends WorkerHost {
     if (!token || job.attemptsMade > 0 || job.stalledCounter > 0) return;
     const now = Date.now();
     const { type, nodeExecutionId } = job.data;
-    if (
-      !(await this.engine.sopApprovalTookWait(
-        nodeExecutionId,
-        new Date(job.timestamp),
-      ))
-    ) {
-      return;
-    }
-    if (now - job.timestamp >= SOP_APPROVAL_TURN_MAX_WAIT_MS) {
+    const expired = now - job.timestamp >= SOP_APPROVAL_TURN_MAX_WAIT_MS;
+    const tookWait = this.engine.sopApprovalTookWait(
+      nodeExecutionId,
+      new Date(job.timestamp),
+    );
+    if (!(await (expired ? tookWait.catch(() => true) : tookWait))) return;
+    if (expired) {
       this.logger.warn(
         `[${type}] 받은 지 ${SOP_APPROVAL_TURN_MAX_WAIT_MS}ms 가 지나도록 재개하지 못한 입력을 버린다 — nodeExec=${nodeExecutionId} jobId=${job.id}`,
       );
