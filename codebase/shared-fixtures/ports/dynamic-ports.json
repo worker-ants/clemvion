@@ -252,6 +252,18 @@
       ]
     },
     {
+      "name": "검증 전에 저장된 케이스 ID error 가 있으면 에러 포트를 더하지 않는다",
+      "node": "switch",
+      "config": {
+        "cases": [{ "id": "error", "label": "케이스" }],
+        "errorHandling": { "policy": "route_to_error_port" }
+      },
+      "ports": [
+        ["error", "케이스", "data"],
+        ["default", "Default", "data"]
+      ]
+    },
+    {
       "name": "한 번에 추출",
       "node": "information_extractor",
       "config": {},

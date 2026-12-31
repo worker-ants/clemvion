@@ -1,7 +1,7 @@
 {
   "name": "@workflow/graph-warning-rules",
   "version": "0.1.0",
-  "description": "Single source of truth for cross-node graphWarningRules (graph-wide warning/error rules), shared between the frontend canvas badges and the backend workflow save validation.",
+  "description": "Single source of truth for cross-node graphWarningRules (graph-wide warning/error rules) and output port ID rules, shared between the frontend canvas badges and the backend workflow save validation.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {

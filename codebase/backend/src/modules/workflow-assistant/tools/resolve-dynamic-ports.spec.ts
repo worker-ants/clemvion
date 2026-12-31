@@ -519,15 +519,14 @@ describe('resolveEffectiveOutputPorts — 에디터와 공유하는 사례', () 
   );
 
   it('동적 포트 종류마다 사례가 있다', () => {
-    const kinds = (types: Iterable<string>) =>
-      new Set(
-        ALL_NODE_COMPONENTS.filter((c) =>
-          new Set(types).has(c.metadata.type),
-        ).flatMap((c) => c.metadata.dynamicPorts?.kind ?? []),
-      );
-    expect(kinds(fixture.cases.map((c) => c.node))).toEqual(
-      kinds(ALL_NODE_COMPONENTS.map((c) => c.metadata.type)),
-    );
+    const covered = new Set(fixture.cases.map((c) => c.node));
+    const portKindsOf = (components: typeof ALL_NODE_COMPONENTS) =>
+      new Set(components.flatMap((c) => c.metadata.dynamicPorts?.kind ?? []));
+    expect(
+      portKindsOf(
+        ALL_NODE_COMPONENTS.filter((c) => covered.has(c.metadata.type)),
+      ),
+    ).toEqual(portKindsOf(ALL_NODE_COMPONENTS));
   });
 
   it.each(fixture.cases)('$node — $name', ({ node, config, ports }) => {
