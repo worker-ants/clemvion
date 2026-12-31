@@ -330,7 +330,7 @@ export const editor = {
     metaToolCalls: "도구 호출 수",
     ragNoKbConfigured: "이 노드에 지식 저장소가 설정되어 있지 않아요.",
     ragEmptyUserPrompt: "사용자 메시지가 비어 있어 RAG 검색을 건너뛰었어요.",
-    ragKbUnsearchable: "지식 저장소가 재임베딩 중이거나 재임베딩이 필요해서 검색하지 못했어요.",
+    ragKbUnsearchable: "지식 저장소를 검색하지 못했어요. 재임베딩이 끝났는지와 임베딩 모델 설정을 확인해 주세요.",
     ragSearchFailed:
       "지식 저장소 검색에 실패했어요. 잠시 후 다시 실행해 주세요.",
     ragNoResults: "임계값을 넘는 일치 청크가 없어요.",

@@ -47,13 +47,23 @@ const QUERY_EMBED_RETRY_BASE_DELAY_MS = 1000;
 const QUERY_EMBED_RETRY_MAX_DELAY_MS = 60_000;
 
 /**
- * KB 검색 불가 사유 (embedding_dimension NULL). tool_result `reason` 으로 그대로
- * 노출된다 (spec/5-system/9-rag-search.md §2.2).
- * - `reembedding_in_progress`: `reembed_status='in_progress'` (재임베딩 진행 중)
- * - `reembedding_required`: `reembed_status='idle'` 인데 dimension NULL (모델 변경 후 미재임베딩)
+ * 지식 저장소를 검색하지 못하는 사유. 도구 결과의 `reason` 에 그대로 실린다(CLE-KB-SEARCH-TOOL 「도구 결과 형식」).
+ * - `reembedding_in_progress`: `embedding_dimension` 이 NULL 이고 재임베딩하는 중이다
+ * - `reembedding_required`: `embedding_dimension` 이 NULL 이고 재임베딩하고 있지 않다
+ * - `dimension_unsupported`: 저장소의 벡터 길이를 지원하지 않는다
+ * - `dimension_mismatch`: 검색어 벡터의 길이가 저장소와 다르다
  */
 export type KbUnsearchableReason =
-  'reembedding_in_progress' | 'reembedding_required';
+  | 'reembedding_in_progress'
+  | 'reembedding_required'
+  | 'dimension_unsupported'
+  | 'dimension_mismatch';
+
+/** 검색에서 빠진 지식 저장소와 그 사유. */
+export interface UnsearchableKb {
+  kbId: string;
+  reason: KbUnsearchableReason;
+}
 
 /**
  * `searchWithMeta` 반환 타입.
@@ -67,11 +77,10 @@ export type SearchWithMetaResult = {
   graphTraversal?: GraphTraversalSummary;
   rerank?: RerankDiagnostics;
   /**
-   * 검색 불가(embedding_dimension NULL)로 사전 차단된 KB 들. stale 벡터 비교를
-   * 막기 위해 검색에서 제외하되, silent 빈 결과가 아니라 호출부(KbToolProvider)가
-   * `status:"not_searchable"` 신호로 변환할 수 있도록 노출한다 (§2.2/§3.1/§6).
+   * 검색에서 빠진 저장소들. 없으면 필드도 없다. 자료가 없는 것과 구분할 수 있게 알린다. `KbToolProvider` 는 이것을
+   * `status:"not_searchable"` 로 바꾼다.
    */
-  unsearchable?: { kbId: string; reason: KbUnsearchableReason }[];
+  unsearchable?: UnsearchableKb[];
 };
 
 /** `searchOne` 의 입력. */
@@ -89,19 +98,13 @@ export interface SearchOneRequest {
 
 /**
  * `searchOne` 이 찾지 못한 이유.
+ * - `KbUnsearchableReason`: 그 타입의 설명과 같다
  * - `not_found`: 이 워크스페이스에 그 저장소가 없다. 다른 워크스페이스의 저장소도 같다
- * - `dimension_unsupported`: 저장소의 벡터 길이를 지원하지 않는다
- * - `dimension_mismatch`: 검색어 벡터의 길이가 저장소와 다르다
  * - `embedding_unusable`: 저장소의 임베딩 설정을 찾을 수 없다
  * - `failed`: 임베딩 호출이나 DB 조회가 실패했다
  */
 export type SearchOneFailureReason =
-  | KbUnsearchableReason
-  | 'not_found'
-  | 'dimension_unsupported'
-  | 'dimension_mismatch'
-  | 'embedding_unusable'
-  | 'failed';
+  KbUnsearchableReason | 'not_found' | 'embedding_unusable' | 'failed';
 
 export type SearchOneResult =
   | {
@@ -113,7 +116,7 @@ export type SearchOneResult =
     }
   | { ok: false; reason: SearchOneFailureReason };
 
-/** 저장소를 건너뛰어야 할 문제. `searchOne` 의 흐름에서만 던진다. */
+/** 저장소를 찾지 못할 문제. `searchOne` 의 흐름에서만 던진다. */
 class SearchSkippedError extends Error {
   constructor(
     readonly reason: Extract<
@@ -132,10 +135,10 @@ interface SearchRun {
   threshold: number;
   injectCap: number;
   /**
-   * 저장소를 건너뛸 문제를 만났을 때의 처리. `'throw'` 면 `SearchSkippedError` 를 던지고(`searchOne`),
-   * `'empty'` 면 빈 결과로 둔다(AI 에이전트 노드의 검색).
+   * 찾다가 건너뛴 저장소를 담는 목록. 있으면 여기에 담고 나머지 저장소를 계속 찾는다(`searchWithMeta`).
+   * 없으면 `SearchSkippedError` 를 던진다(`searchOne`).
    */
-  onSkip: 'throw' | 'empty';
+  skipped?: UnsearchableKb[];
   /** 호출자의 중단 신호. 있으면 단계 사이에서 확인한다. */
   signal?: AbortSignal;
 }
@@ -158,6 +161,9 @@ interface KbRow {
   rerankScoreThreshold: number | null;
   rerankLlmConfigId: string | null;
 }
+
+/** 임베딩이 끝났고 벡터 길이를 지원하는 저장소. */
+type SearchableKbRow = KbRow & { embeddingDimension: number };
 
 type RawSearchRow = {
   chunkId: string;
@@ -247,37 +253,23 @@ export class RagSearchService {
     const kbs = await this.loadKbs(knowledgeBaseIds, workspaceId);
     if (kbs.length === 0) return { results: [] };
 
-    // 검색 불가(embedding_dimension NULL) 사전 차단 (§3.1/§6): 저장 청크가 현재
-    // 모델과 차원/공간이 일치한다는 보장이 없어 stale 비교가 되므로 vector/seed
-    // 쿼리를 아예 실행하지 않는다. silent 빈 결과 대신 unsearchable 로 노출해
-    // 호출부가 `status:"not_searchable"` 신호로 변환하게 한다 (§2.2).
-    const unsearchable = kbs
-      .filter((kb) => kb.embeddingDimension == null)
-      // 반환 타입을 명시해 삼항의 문자열 리터럴이 `string` 으로 넓어지지 않게 한다.
-      // 종전엔 `as KbUnsearchableReason` 로 같은 효과를 냈으나, 그 assertion 은
-      // no-unnecessary-type-assertion 이 오탐으로 지목한다(제거하면 widening 으로 컴파일 실패).
-      .map((kb): { kbId: string; reason: KbUnsearchableReason } => ({
-        kbId: kb.id,
-        reason: this.unsearchableReason(kb),
-      }));
-    const mergeUnsearchable = (
-      r: SearchWithMetaResult,
-    ): SearchWithMetaResult =>
-      unsearchable.length ? { ...r, unsearchable } : r;
-    const searchableKbs = kbs.filter((kb) => kb.embeddingDimension != null);
-    if (searchableKbs.length === 0) {
-      return mergeUnsearchable({ results: [] });
+    // 찾을 수 없는 저장소는 쿼리를 보내지 않고 사유만 모은다.
+    const unsearchable: UnsearchableKb[] = [];
+    const searchableKbs: SearchableKbRow[] = [];
+    for (const kb of kbs) {
+      if (this.isSearchable(kb)) searchableKbs.push(kb);
+      else unsearchable.push({ kbId: kb.id, reason: this.blockedReason(kb) });
     }
-
-    return mergeUnsearchable(
-      await this.searchKbs(searchableKbs, {
-        query,
-        workspaceId,
-        threshold,
-        injectCap,
-        onSkip: 'empty',
-      }),
-    );
+    const found = searchableKbs.length
+      ? await this.searchKbs(searchableKbs, {
+          query,
+          workspaceId,
+          threshold,
+          injectCap,
+          skipped: unsearchable,
+        })
+      : { results: [] };
+    return unsearchable.length ? { ...found, unsearchable } : found;
   }
 
   /**
@@ -299,11 +291,8 @@ export class RagSearchService {
       const [kb] = await this.loadKbs([knowledgeBaseId], workspaceId);
       signal.throwIfAborted();
       if (!kb) return { ok: false, reason: 'not_found' };
-      if (kb.embeddingDimension == null) {
-        return { ok: false, reason: this.unsearchableReason(kb) };
-      }
-      if (!SUPPORTED_EMBEDDING_DIMS.has(kb.embeddingDimension)) {
-        return { ok: false, reason: 'dimension_unsupported' };
+      if (!this.isSearchable(kb)) {
+        return { ok: false, reason: this.blockedReason(kb) };
       }
       const knowledgeBase = { id: kb.id, name: kb.name };
       if (!request.query.trim()) {
@@ -314,7 +303,6 @@ export class RagSearchService {
         workspaceId,
         threshold: request.threshold,
         injectCap: request.topK,
-        onSkip: 'throw',
         signal,
       });
       return { ok: true, knowledgeBase, results, rerank };
@@ -353,16 +341,29 @@ export class RagSearchService {
     );
   }
 
-  /** `embedding_dimension` 이 빈 저장소를 찾을 수 없는 이유. */
-  private unsearchableReason(kb: KbRow): KbUnsearchableReason {
-    return kb.reembedStatus === 'in_progress'
-      ? 'reembedding_in_progress'
-      : 'reembedding_required';
+  private isSearchable(kb: KbRow): kb is SearchableKbRow {
+    return (
+      kb.embeddingDimension != null &&
+      SUPPORTED_EMBEDDING_DIMS.has(kb.embeddingDimension)
+    );
+  }
+
+  /** `isSearchable` 이 아닌 저장소를 찾을 수 없는 이유. 지원하지 않는 벡터 길이는 서버 로그에도 남긴다. */
+  private blockedReason(kb: KbRow): KbUnsearchableReason {
+    if (kb.embeddingDimension == null) {
+      return kb.reembedStatus === 'in_progress'
+        ? 'reembedding_in_progress'
+        : 'reembedding_required';
+    }
+    this.logger.error(
+      `Skipping KB ${kb.id}: dimension ${kb.embeddingDimension} has no partial HNSW index. Add the dimension to SUPPORTED_EMBEDDING_DIMS and create a partial HNSW migration.`,
+    );
+    return 'dimension_unsupported';
   }
 
   /** 찾을 수 있는 저장소들을 찾아 동적 컷까지 건다. `searchWithMeta` 와 `searchOne` 이 함께 쓴다. */
   private async searchKbs(
-    kbs: KbRow[],
+    kbs: SearchableKbRow[],
     run: SearchRun,
   ): Promise<SearchWithMetaResult> {
     // 검색 후처리(리랭킹) — 단일 KB + rerank_mode ≠ off 일 때 wide 회수 → 리랭크 → 동적 컷.
@@ -395,9 +396,9 @@ export class RagSearchService {
     );
 
     // graph KB 는 maxHops/seedTopK 가 KB 마다 다를 수 있어 KB 단위 분리 처리.
-    const graphTasks = graphKbs
-      .filter((kb) => this.isGraphKbSearchable(kb))
-      .map((kb) => this.searchGraphKb(kb, run, run.threshold));
+    const graphTasks = graphKbs.map((kb) =>
+      this.searchGraphKb(kb, run, run.threshold),
+    );
 
     const [vectorResults, graphResultsRaw] = await Promise.all([
       Promise.all(vectorTasks),
@@ -443,14 +444,12 @@ export class RagSearchService {
   }
 
   /**
-   * 청크 임베딩에 쓴 것과 같은 (config, model) 로 검색어를 임베딩한다. 벡터 길이가 `dim` 과 다르면 null 이다.
-   * `run.onSkip` 이 `'throw'` 면 null 대신 사유를 던진다.
+   * 청크 임베딩에 쓴 것과 같은 (config, model) 로 검색어를 임베딩한다. 벡터 길이가 `dim` 과 다르면 `kbIds` 를
+   * `run.skipped` 에 담고 null 을 돌려준다. `run.skipped` 가 없으면 사유를 던진다.
    */
   private async embedQuery(
     run: SearchRun,
-    embeddingModelConfigId: string | null,
-    dim: number,
-    target: string,
+    { embeddingModelConfigId, dim, kbIds }: VectorGroup,
   ): Promise<number[] | null> {
     let resolved: { config: ModelConfig; model: string };
     try {
@@ -459,7 +458,7 @@ export class RagSearchService {
         workspaceId: run.workspaceId,
       });
     } catch (err) {
-      if (run.onSkip === 'throw' && err instanceof NotFoundException) {
+      if (!run.skipped && err instanceof NotFoundException) {
         throw new SearchSkippedError('embedding_unusable');
       }
       throw err;
@@ -470,10 +469,11 @@ export class RagSearchService {
     const queryEmbedding = embeddings[0];
     if (!queryEmbedding || queryEmbedding.length !== dim) {
       this.logger.warn(
-        `Skipping ${target} model=${resolved.model} dim=${dim}: returned embedding has unexpected dimension ${queryEmbedding?.length}`,
+        `Skipping KBs ${kbIds.join(', ')} model=${resolved.model} dim=${dim}: returned embedding has unexpected dimension ${queryEmbedding?.length}`,
       );
-      if (run.onSkip === 'throw') {
-        throw new SearchSkippedError('dimension_mismatch');
+      if (!run.skipped) throw new SearchSkippedError('dimension_mismatch');
+      for (const kbId of kbIds) {
+        run.skipped.push({ kbId, reason: 'dimension_mismatch' });
       }
       return null;
     }
@@ -510,7 +510,7 @@ export class RagSearchService {
   // 우선이고, 미설정(NULL)이면 런타임 threshold 로 fallback 한다 (§3.3 / Rationale I4:
   // 신규 config 필드 증식 회피, ragThreshold 를 rerank 점수 임계로 재해석).
   private async searchWithRerank(
-    kb: KbRow,
+    kb: SearchableKbRow,
     run: SearchRun,
   ): Promise<{
     results: SearchResult[];
@@ -520,25 +520,20 @@ export class RagSearchService {
     const { query, workspaceId } = run;
     const candidateK = kb.rerankCandidateK ?? 50;
 
-    let candidates: SearchResult[] = [];
+    let candidates: SearchResult[];
     let graphTraversal: GraphTraversalSummary | undefined;
 
     if (kb.ragMode === 'graph') {
-      if (this.isGraphKbSearchable(kb)) {
-        const g = await this.searchGraphKb(kb, run, 0);
-        candidates = g.rows.slice(0, candidateK);
-        graphTraversal = {
-          mode: 'graph',
-          seedChunkCount: g.seedChunkCount,
-          traversedEntityCount: g.traversedEntityCount,
-          maxDepth: g.maxDepthUsed,
-          expandedChunkCount: g.expandedChunkCount,
-        };
-      }
-    } else if (
-      kb.embeddingDimension != null &&
-      SUPPORTED_EMBEDDING_DIMS.has(kb.embeddingDimension)
-    ) {
+      const g = await this.searchGraphKb(kb, run, 0);
+      candidates = g.rows.slice(0, candidateK);
+      graphTraversal = {
+        mode: 'graph',
+        seedChunkCount: g.seedChunkCount,
+        traversedEntityCount: g.traversedEntityCount,
+        maxDepth: g.maxDepthUsed,
+        expandedChunkCount: g.expandedChunkCount,
+      };
+    } else {
       const group: VectorGroup = {
         dim: kb.embeddingDimension,
         embeddingModelConfigId: kb.embeddingModelConfigId,
@@ -609,16 +604,9 @@ export class RagSearchService {
     return { results: mapped, graphTraversal, rerank: diagnostics };
   }
 
-  private groupVectorKbs(kbs: KbRow[]): Map<string, VectorGroup> {
+  private groupVectorKbs(kbs: SearchableKbRow[]): Map<string, VectorGroup> {
     const groups = new Map<string, VectorGroup>();
     for (const kb of kbs) {
-      if (kb.embeddingDimension == null) continue;
-      if (!SUPPORTED_EMBEDDING_DIMS.has(kb.embeddingDimension)) {
-        this.logger.error(
-          `Skipping KB ${kb.id}: dimension ${kb.embeddingDimension} has no partial HNSW index. Add the dimension to SUPPORTED_EMBEDDING_DIMS and create a partial HNSW migration.`,
-        );
-        continue;
-      }
       // (embeddingModelConfigId, dim) 조합으로 그룹 결정. 1급 config id 가 같으면 같은 모델·차원이라
       // query 임베딩을 공유할 수 있다. embeddingModelConfigId == null 인 KB 는 워크스페이스 default
       // kind=embedding 으로 동일하게 resolve 되므로 dim 만으로 묶는다.
@@ -638,30 +626,14 @@ export class RagSearchService {
     return groups;
   }
 
-  private isGraphKbSearchable(kb: KbRow): boolean {
-    if (kb.embeddingDimension == null) return false;
-    if (!SUPPORTED_EMBEDDING_DIMS.has(kb.embeddingDimension)) {
-      this.logger.error(
-        `Skipping graph KB ${kb.id}: dimension ${kb.embeddingDimension} has no partial HNSW index.`,
-      );
-      return false;
-    }
-    return true;
-  }
-
   private async searchVectorGroup(
     group: VectorGroup,
     run: SearchRun,
     threshold: number,
     topK: number,
   ): Promise<SearchResult[]> {
-    const { dim, kbIds, embeddingModelConfigId } = group;
-    const queryEmbedding = await this.embedQuery(
-      run,
-      embeddingModelConfigId,
-      dim,
-      'group',
-    );
+    const { dim, kbIds } = group;
+    const queryEmbedding = await this.embedQuery(run, group);
     if (!queryEmbedding) return [];
     const vectorStr = `[${queryEmbedding.join(',')}]`;
     const cast = getEmbeddingCastType(dim);
@@ -715,26 +687,16 @@ export class RagSearchService {
   // 4) seed + expanded 통합. expanded 는 centrality 가중치를 적용.
   // entity_count = 0 (추출 미완료) 이면 자동으로 vector seed 만 회수되어 graceful fallback.
   private async searchGraphKb(
-    kb: KbRow,
+    kb: SearchableKbRow,
     run: SearchRun,
     threshold: number,
   ): Promise<GraphGroupResult> {
-    if (kb.embeddingDimension == null) {
-      return {
-        rows: [],
-        seedChunkCount: 0,
-        traversedEntityCount: 0,
-        expandedChunkCount: 0,
-        maxDepthUsed: 0,
-      };
-    }
     const dim = kb.embeddingDimension;
-    const queryEmbedding = await this.embedQuery(
-      run,
-      kb.embeddingModelConfigId,
+    const queryEmbedding = await this.embedQuery(run, {
       dim,
-      `graph KB ${kb.id}`,
-    );
+      embeddingModelConfigId: kb.embeddingModelConfigId,
+      kbIds: [kb.id],
+    });
     if (!queryEmbedding) {
       return {
         rows: [],

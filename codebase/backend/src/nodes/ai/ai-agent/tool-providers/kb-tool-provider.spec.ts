@@ -187,6 +187,44 @@ describe('KbToolProvider', () => {
       expect(result.ragSourcesDelta).toBeUndefined();
     });
 
+    it.each(['dimension_unsupported', 'dimension_mismatch'] as const)(
+      '벡터 길이 때문에 찾지 못하면 재임베딩을 기다리라고 하지 않는다 (%s)',
+      async (reason) => {
+        mockKbService.findById.mockResolvedValue({ id: 'kb-1', name: 'KB' });
+        mockRagService.searchWithMeta.mockResolvedValue({
+          results: [],
+          unsearchable: [{ kbId: 'kb-1', reason }],
+        });
+
+        const result = await provider.execute(
+          {
+            id: 'tc-dim',
+            name: kbToolName('kb-1'),
+            arguments: '{"query":"q"}',
+          },
+          baseCtx,
+        );
+
+        const content = JSON.parse(result.content) as {
+          status?: string;
+          reason?: string;
+          note: string;
+        };
+        expect(content.status).toBe('not_searchable');
+        expect(content.reason).toBe(reason);
+        expect(content.note).not.toMatch(/embedded|re-embed|temporarily/i);
+        expect(content.note).toMatch(/embedding model settings/);
+        expect(content.note).toMatch(/do not claim the KB is empty/);
+        expect(result.status).toBeUndefined();
+        expect(result.ragDiagnosticsDelta).toEqual({
+          kbId: 'kb-1',
+          query: 'q',
+          resultCount: 0,
+          unsearchable: true,
+        });
+      },
+    );
+
     it('maps reembed in_progress to reembedding_in_progress reason', async () => {
       mockKbService.findById.mockResolvedValue({ id: 'kb-1', name: 'KB' });
       mockRagService.searchWithMeta.mockResolvedValue({
@@ -199,8 +237,12 @@ describe('KbToolProvider', () => {
         arguments: '{"query":"q"}',
       };
       const result = await provider.execute(call, baseCtx);
-      const content = JSON.parse(result.content) as { reason?: string };
+      const content = JSON.parse(result.content) as {
+        reason?: string;
+        note?: string;
+      };
       expect(content.reason).toBe('reembedding_in_progress');
+      expect(content.note).toMatch(/being \(re\)embedded/);
     });
 
     it('includes rerank diagnostics in ragDiagnosticsDelta when rerank_mode is active', async () => {

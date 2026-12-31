@@ -236,9 +236,9 @@ export interface KbSearchDiagnostic {
   query: string;
   resultCount: number;
   /**
-   * KB 가 검색 불가 상태(embedding_dimension NULL — 모델 변경 후 미재임베딩 /
-   * 재임베딩 진행 중)라 사전 차단된 호출이면 true. 노드 진단의 `skipReason`
-   * (`kb_unsearchable`) 산정에 쓰인다 (spec/5-system/9-rag-search.md §4.2).
+   * KB 가 검색 불가(재임베딩 전이거나 진행 중, 지원 차원 밖, 질의 벡터와 차원이
+   * 다름)라 벡터 쿼리를 실행하지 않은 호출이면 true. 노드 진단의 `skipReason`
+   * (`kb_unsearchable`) 산정에 쓰인다 (CLE-KB-SEARCH-TOOL 「검색 진단」).
    */
   unsearchable?: boolean;
   /** 임베딩이나 조회가 실패한 호출이면 true. 노드 진단의 `skipReason`(`search_failed`) 산정에 쓰인다. */

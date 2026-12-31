@@ -182,7 +182,7 @@ interface RagDiagnostics {
    * 사유 — KB 미설정 / 검색 불가 / 빈 결과 등 사용자 디버깅용
    * (CLE-KB-SEARCH-TOOL 「검색 진단」). `resultCount === 0` 일 때만 세팅되며,
    * 우선순위 `empty_kb_list` → `kb_unsearchable` → `search_failed` → `no_results`.
-   * `kb_unsearchable`: 호출된 KB 가 전부 검색 불가(embedding_dimension NULL).
+   * `kb_unsearchable`: 호출된 KB 를 하나도 검색하지 못함(재임베딩 전이거나 벡터 길이가 맞지 않음).
    * `search_failed`: 임베딩이나 조회가 실패한 호출이 있음.
    */
   skipReason?:
@@ -462,9 +462,9 @@ class RagAccumulator {
       resultCount: this.resultCount,
     };
     if (this.resultCount === 0) {
-      // 우선순위: 호출된 KB 가 전부 검색 불가(embedding_dimension NULL)면
-      // kb_unsearchable, 실패한 호출이 있으면 search_failed, 그 외(검색은 됐으나
-      // 임계 미달 등)면 no_results (CLE-KB-SEARCH-TOOL 「검색 진단」).
+      // 우선순위: 호출된 KB 가 전부 검색 불가(재임베딩 전이거나 벡터 차원이 맞지
+      // 않음)면 kb_unsearchable, 실패한 호출이 있으면 search_failed, 그 외(검색은
+      // 됐으나 임계 미달 등)면 no_results (CLE-KB-SEARCH-TOOL 「검색 진단」).
       if (
         this.kbCallCount > 0 &&
         this.unsearchableKbCallCount === this.kbCallCount
