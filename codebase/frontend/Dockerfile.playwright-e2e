@@ -9,6 +9,7 @@
 #
 # 빌드 컨텍스트는 repo 루트 (pnpm workspace 앵커·lockfile·codebase/* 접근).
 #   docker build -f codebase/frontend/Dockerfile.playwright-e2e -t clemvion-e2e/playwright-deps .
+# 위 명령은 이 파일만 따로 빌드해 볼 때 쓴다. `make e2e-*` 는 이 태그(`latest`)를 쓰지 않는다.
 #
 # @playwright/test 버전은 frontend package.json 이 SoT(`^1.66.1` → lockfile resolve = 1.66.1)
 # — base 이미지 태그를 그 major.minor 에 맞춘다(browser binary + OS 공유 라이브러리 호환).

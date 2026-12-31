@@ -30,7 +30,7 @@
 | e2e (backend supertest + frontend playwright, ~4–5분) | `.claude/tools/run-test.sh e2e` | `make e2e-test-full` |
 | e2e (backend supertest 만, ~30–60s) | — | `make e2e-test` |
 | e2e 인프라 정리 (중간 종료 시) | — | `make e2e-down` |
-| e2e stale project 일괄 정리 (worktree 삭제 후) | — | `make e2e-prune` |
+| e2e stale project · image 일괄 정리 (worktree 삭제 후, 도는 e2e 가 없을 때) | — | `make e2e-prune` |
 | git hook 등록 (clone 후 1회) | — | `make setup-githooks` |
 
 **네 단계를 한 번에**: `.claude/tools/run-test-all.sh` (인자 없으면 `lint unit build e2e`,

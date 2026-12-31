@@ -37,7 +37,7 @@ help:
 	@echo "  e2e-down       현 worktree 의 e2e 리소스 정리 (volume·orphan·빌드한 image)"
 	@echo "  e2e-test       backend e2e (supertest) 1-shot — 자동 image rebuild, 끝나면 자동 down"
 	@echo "  e2e-test-full  backend + playwright — 자동 image rebuild, 끝나면 자동 down"
-	@echo "  e2e-prune      모든 worktree 의 clemvion-e2e* stale compose project 와 image 일괄 정리 (jq 필요)"
+	@echo "  e2e-prune      모든 worktree 의 clemvion-e2e* stale compose project 와 image 일괄 정리 (jq 필요, 도는 e2e 가 없을 때)"
 	@echo ""
 	@echo "현재 COMPOSE_PROJECT=$(COMPOSE_PROJECT)"
 
@@ -52,7 +52,8 @@ e2e-up:
 	$(COMPOSE_E2E) up -d --wait --build backend-e2e
 
 # `down --rmi all` 은 postgres · redis 처럼 다른 project 도 쓰는 image 까지 지우므로 쓰지 않는다.
-# 빌드하지 않은 image 가 있어도(예: playwright 를 돌리지 않은 실행) 실패로 보지 않는다.
+# image 삭제는 실패해도 넘어간다. playwright 를 돌리지 않은 실행처럼 없는 image 가 섞이는 것이 정상이다.
+# 지우지 못하고 남은 image 는 `make e2e-prune` 이 지운다.
 e2e-down:
 	$(COMPOSE_E2E) down -v --remove-orphans
 	@docker image rm $(E2E_IMAGES) >/dev/null 2>&1 || true
@@ -99,6 +100,6 @@ e2e-prune:
 	  echo "→ pruning $$proj"; \
 	  docker compose -p "$$proj" -f "$(E2E_COMPOSE_FILE)" down -v --remove-orphans; \
 	done
-	@images=$$(docker image ls --filter "reference=clemvion-e2e/*" --format '{{.Repository}}:{{.Tag}}'); \
+	@images=$$(docker image ls --filter "reference=clemvion-e2e/*" --format '{{.Repository}}:{{.Tag}}') || exit 1; \
 	if [ -z "$$images" ]; then echo "정리할 clemvion-e2e/* image 없음"; exit 0; fi; \
 	docker image rm $$images
