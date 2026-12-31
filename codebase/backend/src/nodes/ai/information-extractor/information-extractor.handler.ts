@@ -84,6 +84,32 @@ function defined<T extends Record<string, unknown>>(obj: T): T {
   return out as T;
 }
 
+type TurnTokens = Pick<
+  MultiTurnState,
+  'totalInputTokens' | 'totalOutputTokens' | 'totalThinkingTokens'
+>;
+
+/** 이번 턴의 토큰을 앞 턴까지의 누계(`before`)에 더한다. */
+function turnTokensOf(turn: TurnTokens, before?: TurnTokens): TurnTokens {
+  return {
+    totalInputTokens: (before?.totalInputTokens ?? 0) + turn.totalInputTokens,
+    totalOutputTokens:
+      (before?.totalOutputTokens ?? 0) + turn.totalOutputTokens,
+    totalThinkingTokens:
+      (before?.totalThinkingTokens ?? 0) + turn.totalThinkingTokens,
+  };
+}
+
+/** 토큰 누계를 노드 출력의 `meta` 필드로 옮긴다. */
+function tokenMetaOf(tokens: TurnTokens) {
+  return {
+    inputTokens: tokens.totalInputTokens,
+    outputTokens: tokens.totalOutputTokens,
+    totalTokens: tokens.totalInputTokens + tokens.totalOutputTokens,
+    thinkingTokens: tokens.totalThinkingTokens,
+  };
+}
+
 // LLM 호출 trace 도메인 타입(LlmCallRecord / TurnDebugEntry)은
 // shared/llm-tracing/llm-call-record 의 canonical 정의를 공유한다 (AI Agent·
 // execution-engine helper 와 단일 진실). 위 import 참조.
@@ -765,6 +791,12 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       },
       outputSchema,
     );
+    const turnDurationMs = Date.now() - turnStartedAt;
+    // 실패한 턴도 끝난 호출이 있으면 기록을 남긴다(CLE-NODE-AGENT-OUTPUT-DEBUG 「실패한 턴의 기록」).
+    const turnDebugHistory: TurnDebugEntry[] =
+      llmCalls.length > 0
+        ? [{ turnIndex, llmCalls, totalDurationMs: turnDurationMs }]
+        : [];
 
     if (runResult.kind === 'error') {
       return this.buildErrorOutput(this.multiTurnConfigEcho(stateBase), {
@@ -777,14 +809,10 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
         },
         durationMs: Date.now() - multiTurnStartedAt,
         model: resolvedModel,
-        turnDebug: [],
+        turnDebug: turnDebugHistory,
+        tokens: turnTokensOf(runResult),
       });
     }
-
-    const turnDurationMs = Date.now() - turnStartedAt;
-    const turnDebugHistory: TurnDebugEntry[] = [
-      { turnIndex, llmCalls, totalDurationMs: turnDurationMs },
-    ];
 
     const state: MultiTurnState = {
       ...stateBase,
@@ -792,9 +820,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       partialResult: runResult.partialResult,
       turnCount: turnIndex,
       collectionRetryCount: runResult.collectionRetryCount,
-      totalInputTokens: runResult.totalInputTokens,
-      totalOutputTokens: runResult.totalOutputTokens,
-      totalThinkingTokens: runResult.totalThinkingTokens,
+      ...turnTokensOf(runResult),
       turnDebugHistory,
       // Carry the injection echo through resume so the final output can surface
       // it (conversation-thread.md §5.3). Omit on noop to keep the state lean.
@@ -869,6 +895,17 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       },
       state.outputSchema,
     );
+    const turnDurationMs = Date.now() - turnStartedAt;
+    // 턴이 실패해도 끝난 호출까지는 기록과 토큰에 넣는다(CLE-NODE-AGENT-OUTPUT-DEBUG 「실패한 턴의 기록」).
+    const tokens = turnTokensOf(runResult, state);
+    const turnDebugHistory =
+      llmCalls.length > 0
+        ? appendTurnDebug(state.turnDebugHistory, {
+            turnIndex,
+            llmCalls,
+            totalDurationMs: turnDurationMs,
+          })
+        : state.turnDebugHistory;
 
     if (runResult.kind === 'error') {
       return this.buildErrorOutput(this.multiTurnConfigEcho(state), {
@@ -881,7 +918,8 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
         },
         durationMs: Date.now() - processStartedAt,
         model: state.model,
-        turnDebug: state.turnDebugHistory,
+        turnDebug: turnDebugHistory,
+        tokens,
         result: {
           extracted: this.buildExtractedSnapshot(
             state.partialResult,
@@ -889,27 +927,19 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
           ),
           endReason: 'error',
           turnCount: state.turnCount,
-          messages,
+          messages: runResult.messages,
         },
       });
     }
 
-    const turnDurationMs = Date.now() - turnStartedAt;
     const nextState: MultiTurnState = {
       ...state,
       messages: runResult.messages,
       partialResult: runResult.partialResult,
       turnCount: turnIndex,
       collectionRetryCount: runResult.collectionRetryCount,
-      totalInputTokens: state.totalInputTokens + runResult.totalInputTokens,
-      totalOutputTokens: state.totalOutputTokens + runResult.totalOutputTokens,
-      totalThinkingTokens:
-        state.totalThinkingTokens + runResult.totalThinkingTokens,
-      turnDebugHistory: appendTurnDebug(state.turnDebugHistory, {
-        turnIndex,
-        llmCalls,
-        totalDurationMs: turnDurationMs,
-      }),
+      ...tokens,
+      turnDebugHistory,
     };
 
     const durationMs = Date.now() - processStartedAt;
@@ -950,7 +980,8 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
    *      is spent, return with `forcedEnd='max_retries'` so the caller
    *      routes to the `error` port.
    *
-   * A failed LLM call comes back as `{ kind: 'error' }`. Throws an `AbortError`
+   * A failed LLM call comes back as `{ kind: 'error' }` with the messages and
+   * token totals of the calls that finished before it. Throws an `AbortError`
    * instead when the call failed after `params.abortSignal` aborted (node
    * cancellation, REQ-EXTRACT-030).
    */
@@ -970,18 +1001,20 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
     },
     outputSchema: OutputField[],
   ): Promise<
-    | {
+    | ({
         kind: 'ok';
         messages: ChatMessage[];
         partialResult: Record<string, unknown>;
         followUp: string;
         collectionRetryCount: number;
-        totalInputTokens: number;
-        totalOutputTokens: number;
-        totalThinkingTokens: number;
         forcedEnd?: 'max_retries';
-      }
-    | { kind: 'error'; error: string; rawError: unknown }
+      } & TurnTokens)
+    | ({
+        kind: 'error';
+        error: string;
+        rawError: unknown;
+        messages: ChatMessage[];
+      } & TurnTokens)
   > {
     const finalizeTool = this.buildFinalizationTool(outputSchema);
     let messages = [...params.initialMessages];
@@ -1019,6 +1052,10 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
           kind: 'error',
           error: err instanceof Error ? err.message : String(err),
           rawError: err,
+          messages,
+          totalInputTokens,
+          totalOutputTokens,
+          totalThinkingTokens,
         };
       }
       params.llmCalls.push(trace);
@@ -1205,7 +1242,6 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
     endReason: EndReason,
     opts: { durationMs?: number } = {},
   ): NodeHandlerOutput {
-    const totalTokens = state.totalInputTokens + state.totalOutputTokens;
     const extracted = this.buildExtractedSnapshot(
       state.partialResult,
       state.outputSchema,
@@ -1252,10 +1288,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
     const meta = defined({
       durationMs: opts.durationMs ?? 0,
       model: state.model,
-      inputTokens: state.totalInputTokens,
-      outputTokens: state.totalOutputTokens,
-      totalTokens,
-      thinkingTokens: state.totalThinkingTokens,
+      ...tokenMetaOf(state),
       collectionRetryCount: state.collectionRetryCount,
       turnDebug: state.turnDebugHistory,
       // ConversationThread injection debug echo (conversation-thread.md §5.3 —
@@ -1436,6 +1469,8 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       durationMs: number;
       model?: string;
       turnDebug?: unknown[];
+      /** 멀티턴 대화의 토큰 누계. 단일 턴 에러에는 없다. */
+      tokens?: TurnTokens;
       collectionRetryCount?: number;
       result?: {
         extracted: Record<string, unknown>;
@@ -1461,6 +1496,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       meta: defined({
         durationMs: params.durationMs,
         model: params.model,
+        ...(params.tokens ? tokenMetaOf(params.tokens) : {}),
         collectionRetryCount: params.collectionRetryCount,
         turnDebug: params.turnDebug,
       }),

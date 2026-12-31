@@ -67,6 +67,10 @@ import {
   isCarriedOverTurn,
 } from '../../core/first-turn-input';
 import { isAbortErrorLike } from '../../core/abort-error.util';
+import {
+  attachTurnErrorOutput,
+  turnErrorOutputOf,
+} from '../../core/turn-error-output';
 import { extractAiTurnErrorPayload } from '../shared/llm-error-payload';
 import {
   compactMessagesToTail,
@@ -593,6 +597,11 @@ function agentTurnDebugEntryOf(
     ragSources: turnRagAcc.getSources(),
     ragDiagnostics: turnRagAcc.getDiagnostics(),
   };
+}
+
+/** 마지막 메시지의 글. 메시지가 없으면 빈 문자열이다. */
+function lastMessageContentOf(messages: ChatMessage[] | undefined): string {
+  return messages?.at(-1)?.content ?? '';
 }
 
 /**
@@ -2884,9 +2893,12 @@ export class AiTurnExecutor {
 
   async processMultiTurnMessage(
     userMessage: string,
-    state: Record<string, unknown>,
+    engineState: Record<string, unknown>,
     options?: ResumableMessageOptions,
   ): Promise<unknown> {
+    // 엔진이 넘긴 상태 객체는 바꾸지 않는다. 턴이 실패하면 엔진이 그 객체로 `_retryState` 를 만든다. 폼 제출을
+    // 처리하며 지우는 `pendingFormToolCall` 이 그 객체에서도 지워지면 다시 시도한 턴이 폼 제출로 처리되지 않는다.
+    const state = { ...engineState };
     const messages = [...(state.messages as ChatMessage[])];
     const turnCount = (state.turnCount as number) + 1;
     const maxTurns = state.maxTurns as number;
@@ -3177,26 +3189,46 @@ export class AiTurnExecutor {
         ...nextChoice,
       };
       callStart = Date.now();
-      result = await this.llmService.chat(
-        llmConfig,
-        {
-          model,
-          messages,
-          temperature,
-          maxTokens,
-          tools,
-          ...nextChoice,
-        },
-        // [Spec 7-llm-usage §1.3] tool-call 루프 내 후속 chat 도 동일 attribution 전달.
-        llmContext,
-        // §12.16 defense-in-depth — 후속 chat 도 app-level 타임아웃 대칭 적용.
-        // 취소 catch 가 없는 이유는 첫 resume chat 호출의 주석과 같다.
-        {
-          signal: options?.signal,
-          timeoutMs: aiAgentLlmCallTimeoutMs(),
-          ...APPLY_MODEL_DEFAULTS,
-        },
-      );
+      try {
+        result = await this.llmService.chat(
+          llmConfig,
+          {
+            model,
+            messages,
+            temperature,
+            maxTokens,
+            tools,
+            ...nextChoice,
+          },
+          // [Spec 7-llm-usage §1.3] tool-call 루프 내 후속 chat 도 동일 attribution 전달.
+          llmContext,
+          // §12.16 defense-in-depth — 후속 chat 도 app-level 타임아웃 대칭 적용.
+          {
+            signal: options?.signal,
+            timeoutMs: aiAgentLlmCallTimeoutMs(),
+            ...APPLY_MODEL_DEFAULTS,
+          },
+        );
+      } catch (err) {
+        // 앞 호출은 성공했다. 그 기록과 토큰을 담은 에러 출력을 에러에 붙여 엔진에 넘긴다. 첫 호출의 실패는
+        // 더할 기록이 없어 붙이지 않는다. 신호가 꺼진 뒤의 실패는 취소라 에러 출력을 만들지 않는다.
+        if (!options?.signal?.aborted) {
+          this.attachFailedTurnOutput(err, {
+            state: engineState,
+            messages,
+            turnCount,
+            toolCallCount,
+            turnDurationMs: Date.now() - turnStartedAt,
+            ragAcc,
+            llmCalls,
+            toolCallTraces,
+            turnRagAcc,
+            userMessage,
+            source: options?.source,
+          });
+        }
+        throw err;
+      }
       llmCalls.push({
         requestPayload: loopReq,
         responsePayload: result,
@@ -3378,6 +3410,80 @@ export class AiTurnExecutor {
   }
 
   /**
+   * 도구를 쓴 뒤의 LLM 호출이 실패한 턴의 에러 출력을 만들어 에러에 붙인다. 엔진은 이 출력으로 노드 실행을
+   * 마감한다({@link attachTurnErrorOutput}).
+   *
+   * 출력의 메시지 · 턴별 기록 · 토큰 · 도구 호출 수에는 실패한 턴에서 끝난 호출까지 싣는다. `turnCount` ·
+   * `response` · `presentations` 와 `_retryState` 는 실패하기 전 값이다. 규칙은 CLE-NODE-AGENT-OUTPUT-DEBUG
+   * 「실패한 턴의 기록」이 정한다.
+   *
+   * 에러 객체는 그대로 두고 출력만 붙인다. 붙일 수 없는 값이면 아무것도 하지 않는다. 그때는 엔진이
+   * {@link endMultiTurnConversation} 으로 앞 턴까지의 출력을 만든다.
+   */
+  private attachFailedTurnOutput(
+    err: unknown,
+    turn: {
+      /** 턴을 시작할 때의 상태. `_retryState` 도 이 값으로 만든다. */
+      state: Record<string, unknown>;
+      /** 실패한 턴의 메시지까지 든 목록. */
+      messages: ChatMessage[];
+      /** 실패한 턴의 번호. */
+      turnCount: number;
+      /** 실패한 턴까지의 도구 호출 누계. */
+      toolCallCount: number;
+      turnDurationMs: number;
+      ragAcc: RagAccumulator;
+      userMessage: string;
+      source: ResumableMessageSource | undefined;
+    } & Pick<
+      TurnOutputAccumulators,
+      'llmCalls' | 'toolCallTraces' | 'turnRagAcc'
+    >,
+  ): void {
+    if (
+      !(err instanceof Error) ||
+      !Object.isExtensible(err) ||
+      turnErrorOutputOf(err)
+    ) {
+      return;
+    }
+    const before = this.narrowResumeState(turn.state);
+    const usage = sumLlmCallUsage(turn.llmCalls);
+    const output = this.buildMultiTurnFinalOutput(
+      turn.messages,
+      lastMessageContentOf(before.messages),
+      before.turnCount ?? 0,
+      'error',
+      {
+        model: before.model as string,
+        totalInputTokens: (before.totalInputTokens ?? 0) + usage.inputTokens,
+        totalOutputTokens: (before.totalOutputTokens ?? 0) + usage.outputTokens,
+        totalThinkingTokens:
+          (before.totalThinkingTokens ?? 0) + usage.thinkingTokens,
+        toolCalls: turn.toolCallCount,
+        ragSources: turn.ragAcc.getSources(),
+        ragDiagnostics: turn.ragAcc.getDiagnostics(),
+        allPresentations: before.allPresentations ?? [],
+        carriedMessage: readCarriedMessage(before.carriedMessage),
+      },
+      { totalDurationMs: turn.turnDurationMs },
+      appendTurnDebug(
+        before.turnDebugHistory ?? [],
+        agentTurnDebugEntryOf(turn.turnCount, turn.turnDurationMs, turn),
+      ),
+      echoSourceOf(turn.state),
+      extractAiTurnErrorPayload(err, { savesRetryState: true }),
+      before,
+      turn.userMessage,
+      turn.source,
+    );
+    attachTurnErrorOutput(err, {
+      output: output as unknown as Record<string, unknown>,
+      hasReply: false,
+    });
+  }
+
+  /**
    * Engine-facing entry point used when the user ends a conversation or the
    * per-turn timer fires. Unpacks the accumulated multi-turn state and
    * delegates to the executor-local {@link buildMultiTurnFinalOutput}.
@@ -3402,11 +3508,9 @@ export class AiTurnExecutor {
     // `unknown` 유지라 domain 캐스트 잔존(근거: 진짜 dynamic/local 타입).
     const resumeState = this.narrowResumeState(state);
     const messages = resumeState.messages ?? [];
-    const lastMsg = messages.length > 0 ? messages[messages.length - 1] : null;
-    const lastResponse = (lastMsg?.content as string) ?? '';
     return this.buildMultiTurnFinalOutput(
       messages,
-      lastResponse,
+      lastMessageContentOf(messages),
       resumeState.turnCount ?? 0,
       endReason,
       {
@@ -3552,14 +3656,6 @@ export class AiTurnExecutor {
       isRetryable && retryStateSource
         ? AiTurnExecutor.buildRetryState(
             retryStateSource,
-            messages,
-            turnCount,
-            {
-              totalInputTokens: metadata.totalInputTokens,
-              totalOutputTokens: metadata.totalOutputTokens,
-              toolCalls: metadata.toolCalls,
-              model: metadata.model,
-            },
             failedUserMessage,
             failedUserMessageSource,
           )
@@ -3617,17 +3713,12 @@ export class AiTurnExecutor {
    *  was removed on 2026-08-24 — this exclusion never depended on it.)
    * We deliberately allow-list the carried keys rather than
    * spread the whole state so no secret / oversized bookkeeping leaks in.
+   *
+   * `source` 는 실패하기 전 상태다. 메시지와 누계도 여기서만 읽는다. 출력에 실은 값에는 실패한 턴이 들어 있어
+   * 그 값으로 만들면 다시 시도한 턴에서 두 번 더해진다.
    */
   private static buildRetryState(
     source: ResumeState,
-    messages: ChatMessage[],
-    turnCount: number,
-    accounting: {
-      totalInputTokens: number;
-      totalOutputTokens: number;
-      toolCalls: number;
-      model: string;
-    },
     failedUserMessage?: string,
     failedUserMessageSource?: ResumableMessageSource,
   ): RetryState {
@@ -3637,13 +3728,13 @@ export class AiTurnExecutor {
     // 에서 `unknown` 이라 domain 타입으로 좁힌다 (M-7).
     const pendingFormToolCall = source.pendingFormToolCall;
     return {
-      messages,
-      turnCount,
-      totalInputTokens: accounting.totalInputTokens,
-      totalOutputTokens: accounting.totalOutputTokens,
+      messages: source.messages ?? [],
+      turnCount: source.turnCount ?? 0,
+      totalInputTokens: source.totalInputTokens ?? 0,
+      totalOutputTokens: source.totalOutputTokens ?? 0,
       totalThinkingTokens: source.totalThinkingTokens ?? 0,
-      toolCalls: accounting.toolCalls,
-      model: source.model ?? accounting.model,
+      toolCalls: source.toolCalls ?? 0,
+      model: source.model,
       temperature: source.temperature,
       maxTokens: source.maxTokens,
       knowledgeBases: source.knowledgeBases ?? [],

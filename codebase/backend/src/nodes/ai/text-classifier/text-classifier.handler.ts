@@ -248,7 +248,7 @@ export class TextClassifierHandler implements NodeHandler {
       // spec §5.3/§6 + CONVENTIONS Principle 3.2.1 — classify the throw and
       // expose `details.retryable` (and `retryAfterSec` when the provider
       // signalled a `Retry-After`). Rate-limit detection mirrors
-      // `LlmService.chatWithRetry` (429 / "rate limit" substring). Both
+      // the retry in `LlmService` (429 / "rate limit" substring). Both
       // LLM_RATE_LIMIT and LLM_CALL_FAILED are transient → retryable.
       const isRateLimit = isLlmRateLimit(message);
       const code = isRateLimit ? 'LLM_RATE_LIMIT' : 'LLM_CALL_FAILED';

@@ -2,9 +2,9 @@
  * 재개 턴 에러에 핸들러가 미리 만든 노드 출력을 싣는 계약. 정본은 NERV `CLE-EXEC-STATE-TURNFAIL` 「마감 순서」와
  * 「보내는 이벤트」다.
  *
- * 핸들러가 턴 처리 안에서 에러 출력 · 턴 끝 기록 · 고객 응답을 다 만든 경우에 던지는 에러에 붙인다. 지금은 SOP 에이전트
- * 노드만 붙인다. 엔진의 턴 에러 처리는 붙은 값이 있으면 `endMultiTurnConversation` 을 부르지 않고 이 출력으로 노드
- * 실행을 마감한다. 붙은 값이 없는 에러(AI 에이전트 · 정보 추출기)는 지금처럼 `endMultiTurnConversation` 이 출력을 만든다.
+ * 핸들러가 에러 출력 · 턴 끝 기록 · 고객 응답을 다 만든 경우에 던지는 에러에 붙인다. SOP 에이전트와, 앞 LLM 호출이 끝난
+ * 뒤에 실패한 AI 에이전트의 턴이 쓴다. 엔진의 턴 에러 처리는 붙은 값이 있으면 `endMultiTurnConversation` 을 부르지 않고 이 출력으로 노드
+ * 실행을 마감한다. 붙은 값이 없는 에러는 `endMultiTurnConversation` 이 앞 턴까지의 값으로 출력을 만든다.
  */
 const TURN_ERROR_OUTPUT = Symbol('turnErrorOutput');
 

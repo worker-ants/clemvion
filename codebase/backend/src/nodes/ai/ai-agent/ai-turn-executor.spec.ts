@@ -6,7 +6,12 @@ import {
 import { mcpServerUseAt, restoreMcpServerOrigins } from './mcp-server-ref-use';
 import { AiConditionEvaluator } from './ai-condition-evaluator';
 import { AiMemoryManager } from './ai-memory-manager';
-import { ExecutionContext } from '../../core/node-handler.interface';
+import {
+  ExecutionContext,
+  type ResumableMessageOptions,
+} from '../../core/node-handler.interface';
+import { turnErrorOutputOf } from '../../core/turn-error-output';
+import { extractAiTurnErrorPayload } from '../shared/llm-error-payload';
 import type { ProviderBuildCtx } from './tool-providers/agent-tool-provider.interface';
 import { ExecutionLookupScope } from '../../../modules/integrations/execution-lookup-scope';
 import { makeExecutionContext } from '../../../modules/execution-engine/__test__/make-execution-context';
@@ -70,6 +75,31 @@ describe('AiTurnExecutor', () => {
     workflowId: 'wf-1',
     variables: { __workspaceId: 'ws-1' },
   });
+
+  // 도구 반복까지 가려면 첫 호출의 도구 호출이 실제로 실행돼야 한다. 성공만 돌려주는 MCP provider.
+  const okToolProvider = () => ({
+    key: 'mcp',
+    matches: (n: string) => n.startsWith('mcp_'),
+    buildTools: async () => [
+      {
+        name: 'mcp_abcd1234__do',
+        description: 'd',
+        parameters: { type: 'object', properties: {} },
+      },
+    ],
+    execute: async (call: { id: string }) => ({
+      toolCallId: call.id,
+      content: '{}',
+      status: 'success' as const,
+    }),
+  });
+  const toolCallTurn = {
+    content: '',
+    toolCalls: [{ id: 'tc-1', name: 'mcp_abcd1234__do', arguments: {} }],
+    usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+    model: 'gpt-4o',
+    finishReason: 'tool_calls',
+  };
 
   describe('executeSingleTurn', () => {
     it('produces an `out` port ended result for a plain text response', async () => {
@@ -143,30 +173,6 @@ describe('AiTurnExecutor', () => {
       ).rejects.toMatchObject({ name: 'AbortError', cause: sdkAbort });
     });
 
-    // 도구 반복까지 가려면 첫 호출의 도구 호출이 실제로 실행돼야 한다. 성공만 돌려주는 MCP provider.
-    const okToolProvider = () => ({
-      key: 'mcp',
-      matches: (n: string) => n.startsWith('mcp_'),
-      buildTools: async () => [
-        {
-          name: 'mcp_abcd1234__do',
-          description: 'd',
-          parameters: { type: 'object', properties: {} },
-        },
-      ],
-      execute: async (call: { id: string }) => ({
-        toolCallId: call.id,
-        content: '{}',
-        status: 'success' as const,
-      }),
-    });
-    const toolCallTurn = {
-      content: '',
-      toolCalls: [{ id: 'tc-1', name: 'mcp_abcd1234__do', arguments: {} }],
-      usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
-      model: 'gpt-4o',
-      finishReason: 'tool_calls',
-    };
     const toolLoopConfig = {
       mode: 'single_turn',
       systemPrompt: 'S',
@@ -1508,6 +1514,156 @@ describe('AiTurnExecutor', () => {
       // 이전 presentation 보존(이번 turn 신규 없음).
       expect(next.allPresentations).toContainEqual(prevPresentation);
     });
+
+    // CLE-NODE-AGENT-OUTPUT-DEBUG 「실패한 턴의 기록」
+    describe('도구를 쓴 뒤의 LLM 호출이 실패한 턴', () => {
+      const MESSAGE = '재고 확인해 줘';
+      const rateLimited = () =>
+        Object.assign(new Error('429 rate limit'), { status: 429 });
+      const beforeTurn = (): Record<string, unknown> => ({
+        ...resumeState(),
+        mcpServers: [{ integrationId: 'i-a' }],
+        messages: [
+          { role: 'system', content: 'You are a support agent.' },
+          { role: 'user', content: '안녕' },
+          { role: 'assistant', content: '네, 안녕하세요.' },
+        ],
+        turnCount: 1,
+        totalInputTokens: 100,
+        totalOutputTokens: 30,
+        totalThinkingTokens: 4,
+        toolCalls: 2,
+        turnDebugHistory: [{ turnIndex: 1, llmCalls: [], totalDurationMs: 5 }],
+      });
+      const failWith = async (
+        error: unknown,
+        state = beforeTurn(),
+        options?: ResumableMessageOptions,
+      ): Promise<unknown> => {
+        mockLlmService.chat
+          .mockResolvedValueOnce(toolCallTurn)
+          .mockImplementationOnce(() => Promise.reject(error as Error));
+        const executor = buildExecutor({ toolProviders: [okToolProvider()] });
+        try {
+          await executor.processMultiTurnMessage(MESSAGE, state, options);
+        } catch (err) {
+          return err;
+        }
+        throw new Error('턴이 실패해야 한다');
+      };
+      type Attached = {
+        port: string;
+        status: string;
+        output: {
+          error: unknown;
+          result: {
+            messages: { role: string; content: string }[];
+          } & Record<string, unknown>;
+        };
+        meta: {
+          turnDebug: { turnIndex: number; llmCalls: unknown[] }[];
+        } & Record<string, unknown>;
+        _retryState?: Record<string, unknown>;
+      };
+      const attachedTo = (err: unknown) =>
+        turnErrorOutputOf(err)?.output as unknown as Attached;
+
+      it('던진 에러를 그대로 두고 끝난 호출까지 담은 출력을 붙인다', async () => {
+        const error = rateLimited();
+        const thrown = await failWith(error);
+
+        expect(thrown).toBe(error);
+        expect(turnErrorOutputOf(thrown)?.hasReply).toBe(false);
+        const { port, status, output, meta } = attachedTo(thrown);
+        expect([port, status]).toEqual(['error', 'ended']);
+        expect(output.error).toEqual(
+          extractAiTurnErrorPayload(error, { savesRetryState: true }),
+        );
+        expect(output.result.messages.map((m) => m.role)).toEqual([
+          'system',
+          'user',
+          'assistant',
+          'user',
+          'assistant',
+          'tool',
+        ]);
+        expect(output.result.messages[3].content).toBe(MESSAGE);
+        expect(meta).toMatchObject({
+          inputTokens: 110,
+          outputTokens: 35,
+          thinkingTokens: 4,
+          toolCalls: 3,
+        });
+        expect(
+          meta.turnDebug.map((t) => [t.turnIndex, t.llmCalls.length]),
+        ).toEqual([
+          [1, 0],
+          [2, 1],
+        ]);
+        expect(meta.turnDebug[1]).toHaveProperty('toolCalls.length', 1);
+      });
+
+      it('턴 수 · 응답과 다시 시도할 상태는 실패하기 전 값이다', async () => {
+        const state = beforeTurn();
+        const { output, _retryState } = attachedTo(
+          await failWith(rateLimited(), state),
+        );
+
+        expect(output.result).toMatchObject({
+          turnCount: 1,
+          response: '네, 안녕하세요.',
+        });
+        expect(_retryState).toMatchObject({
+          messages: beforeTurn().messages,
+          turnCount: 1,
+          totalInputTokens: 100,
+          totalOutputTokens: 30,
+          totalThinkingTokens: 4,
+          toolCalls: 2,
+          lastUserMessage: MESSAGE,
+          lastUserMessageSource: 'ai_message',
+        });
+        expect(state).toEqual(beforeTurn());
+      });
+
+      it('다시 시도할 수 없는 에러에는 `_retryState` 없이 붙인다', async () => {
+        const attached = attachedTo(
+          await failWith(Object.assign(new Error('401'), { status: 401 })),
+        );
+        expect(attached.meta.turnDebug).toHaveLength(2);
+        expect(attached).not.toHaveProperty('_retryState');
+      });
+
+      it('턴의 첫 호출이 실패하면 붙이지 않는다', async () => {
+        const error = rateLimited();
+        mockLlmService.chat.mockRejectedValueOnce(error);
+        await expect(
+          buildExecutor().processMultiTurnMessage(MESSAGE, beforeTurn()),
+        ).rejects.toBe(error);
+        expect(turnErrorOutputOf(error)).toBeNull();
+      });
+
+      it('취소 신호가 꺼진 뒤의 실패에는 붙이지 않는다', async () => {
+        const controller = new AbortController();
+        controller.abort();
+        const error = rateLimited();
+        const thrown = await failWith(error, beforeTurn(), {
+          source: 'ai_message',
+          signal: controller.signal,
+        });
+        expect(thrown).toBe(error);
+        expect(turnErrorOutputOf(error)).toBeNull();
+      });
+
+      it.each([
+        ['Error 가 아닌 값', 'boom'],
+        ['얼린 에러', Object.freeze(new Error('frozen'))],
+      ])('%s 은 그대로 던진다', async (_label, value) => {
+        const thrown = await failWith(value);
+        expect(thrown).toBe(value);
+        expect(turnErrorOutputOf(thrown)).toBeNull();
+      });
+    });
   });
 
   describe('endMultiTurnConversation', () => {
@@ -1839,11 +1995,46 @@ describe('AiTurnExecutor', () => {
       // form 제출 후 LLM 재호출 → waiting 재진입.
       expect(result.status).toBe('waiting_for_input');
       expect(mockLlmService.chat).toHaveBeenCalledTimes(1);
-      // pendingFormToolCall 클리어 부작용 (호출자 state 변이).
-      expect(state.pendingFormToolCall).toBeUndefined();
-      // 다음 turn resume state 에도 pendingFormToolCall 이 남지 않는다.
+      // 호출자의 state 는 그대로 둔다. 다음 turn resume state 에는 pendingFormToolCall 이 남지 않는다.
       const next = result._resumeState as Record<string, unknown>;
       expect(next.pendingFormToolCall).toBeUndefined();
+    });
+
+    // 다시 시도한 턴도 폼 제출로 처리하려면 `_retryState` 에 pendingFormToolCall 이 남아야 한다.
+    it.each([
+      ['첫 호출이 실패하면 엔진이 만드는 출력에', false],
+      ['도구를 쓴 뒤에 실패하면 에러에 붙인 출력에', true],
+    ])('%s 폼 정보가 남는다', async (_label, afterTool) => {
+      const executor = buildExecutor({ toolProviders: [okToolProvider()] });
+      const state = formResumeState();
+      const submitted = JSON.stringify({ email: 'a@b.com' });
+      const error = Object.assign(new Error('429 rate limit'), { status: 429 });
+      if (afterTool) mockLlmService.chat.mockResolvedValueOnce(toolCallTurn);
+      mockLlmService.chat.mockRejectedValueOnce(error);
+
+      await expect(
+        executor.processMultiTurnMessage(submitted, state, {
+          source: 'form_submitted',
+        }),
+      ).rejects.toBe(error);
+
+      expect(state).toEqual(formResumeState());
+      const attached = turnErrorOutputOf(error)?.output;
+      expect(attached !== undefined).toBe(afterTool);
+      const output =
+        attached ??
+        (executor.endMultiTurnConversation(
+          state,
+          'error',
+          extractAiTurnErrorPayload(error, { savesRetryState: true }),
+          submitted,
+          'form_submitted',
+        ) as Record<string, unknown>);
+      expect(output._retryState).toMatchObject({
+        pendingFormToolCall: formResumeState().pendingFormToolCall,
+        lastUserMessage: submitted,
+        lastUserMessageSource: 'form_submitted',
+      });
     });
 
     // C-2 2차 (review W3) — form bypass(handleMultiTurnUserMessageEntry §6.2
@@ -1861,8 +2052,8 @@ describe('AiTurnExecutor', () => {
 
       expect(result.status).toBe('waiting_for_input');
       expect(mockLlmService.chat).toHaveBeenCalledTimes(1);
-      // bypass: pendingFormToolCall 클리어 (caller state + resume state).
-      expect(state.pendingFormToolCall).toBeUndefined();
+      // bypass: 다음 턴의 상태에서만 pendingFormToolCall 을 지우고 호출자의 state 는 그대로 둔다.
+      expect(state).toEqual(formResumeState());
       const next = result._resumeState as Record<string, unknown>;
       expect(next.pendingFormToolCall).toBeUndefined();
       // cancelled tool_result 가 render_form tool_use(form-tc-1)와 매칭되어 삽입됨.

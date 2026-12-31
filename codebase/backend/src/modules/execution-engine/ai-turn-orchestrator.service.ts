@@ -1623,7 +1623,7 @@ export class AiTurnOrchestrator {
     );
 
     // 턴 에러 계약(CLE-EXEC-STATE-TURNFAIL) — 핸들러가 에러 출력을 미리 만들어 에러에 실었으면 그 출력으로
-    // 마감한다. 없으면 지금처럼 `endMultiTurnConversation` 이 만든다(AI 에이전트 노드).
+    // 마감한다. 없으면 `endMultiTurnConversation` 이 앞 턴까지의 값으로 만든다.
     const prepared = turnErrorOutputOf(err);
     const errorResult =
       prepared?.output ??
