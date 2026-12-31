@@ -21,7 +21,7 @@
 ## 형식
 
 세 스택은 런타임이 달라 로더와 타입을 따로 둔다. 아래 형식을 바꾸면 그 타입 선언(에디터 `chart-series.test.ts`,
-위젯 `chart-fixtures.ts`, 백엔드 `chart.handler.spec.ts` 의 `SharedSeriesCase` · `SharedAggregationCase`, 에디터 `chart-preview-data.test.ts`, `sop/number-text.json` 은 위 표의 테스트와 백엔드 `number-text-cases.ts`)을 함께 고친다.
+위젯 `chart-fixtures.ts`, 백엔드 `chart.handler.spec.ts` 의 `SharedSeriesCase` · `SharedAggregationCase`, 에디터 `chart-preview-data.test.ts`, `sop/number-text.json` 은 위 표의 테스트와 백엔드 `number-text-cases.ts`, `ports/dynamic-ports.json` 은 위 표의 두 테스트)을 함께 고친다.
 
 `chart/colors.json`
 

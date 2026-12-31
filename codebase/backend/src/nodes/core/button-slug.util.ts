@@ -50,7 +50,7 @@ export function uniqueSlug(base: string, taken: Set<string>): string {
   }
 }
 
-// 에러 포트 ID 의 정의는 포트 규약 모듈(`port-id.util.ts`)에 있다. 버튼 정규화와
+// 에러 포트 ID 의 정의는 규칙 패키지의 `port-id.ts` 에 있고 `port-id.util.ts` 로 가져온다. 버튼 정규화와
 // 기존 import 경로를 위해 여기서도 다시 내보낸다.
 export { RESERVED_ERROR_PORT_ID };
 
@@ -71,8 +71,7 @@ interface ButtonLike {
   [key: string]: unknown;
 }
 
-// 단일 출처: port-id.util.isValidStablePortId. button-slug 와 마이그레이션
-// 스크립트가 모두 동일 정의를 사용 (review W-10).
+// 형식 검사는 `isValidStablePortId` 하나다. 마이그레이션 스크립트도 이 함수를 쓴다.
 const isValidExistingId = isValidStablePortId;
 
 /**
