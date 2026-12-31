@@ -578,6 +578,32 @@ describe("parseHistoryMessages — 턴 기록과 표시물의 자리", () => {
     expect(items.map((item) => item.durationMs)).toEqual([70]);
   });
 
+  it("도구를 쓴 뒤 실패한 턴의 기록은 그 턴의 AI 메시지에 붙고 앞 답의 기록은 그대로다", () => {
+    const failed = ended(
+      [
+        ask("안녕하세요"),
+        answer("반갑습니다"),
+        ask("주문을 조회해 주세요"),
+        callTool("t1", "order_lookup"),
+        toolResult("t1"),
+      ],
+      { turnDebug: [record(1, 10), record(2, 20)] },
+    );
+    const items = answers({
+      ...failed,
+      output: {
+        ...failed.output,
+        error: { code: "LLM_CALL_FAILED", message: "호출하지 못했습니다" },
+      },
+      port: "error",
+    });
+
+    expect(items.map((item) => [item.turnIndex, item.durationMs])).toEqual([
+      [1, 10],
+      [2, 20],
+    ]);
+  });
+
   it("아직 답을 기다리는 턴은 세지 않고 앞 답에 자기 기록을 붙인다", () => {
     const items = answers({
       ...ended([ask("일곱"), answer("7"), ask("여덟")], {

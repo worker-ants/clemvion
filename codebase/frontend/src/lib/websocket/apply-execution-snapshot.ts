@@ -503,7 +503,8 @@ function syncStoredConversation(
  * - 마지막으로 반영한 행이면 적어 둔 메시지 뒤부터다(`after`). 저장된 턴 수가 더 작으면 늦게 온 옛 응답이라
  *   붙이지 않는다.
  * - 더 늦게 시작한 다른 행이면 새로 시작한 행(`newRow`)이다. 마지막 턴 재시도만 앞 행의 대화로 시작하므로 적어 둔
- *   메시지 뒤부터다(`after`). 재시도인지는 `continuesFailedRow` 가 가른다.
+ *   메시지 뒤부터다(`after`). 재시도인지는 `continuesFailedRow` 가 가른다. 실패한 턴의 도구 호출은 새 행에 없으므로
+ *   `retriesFailedTurn` 을 달아 마지막 고객 메시지까지만 겹쳐도 되게 한다.
  * - 더 늦게 시작하지 않았거나 견줄 시각이 없으면 붙이지 않는다. 옛 대화를 다시 붙이게 될 수 있다.
  */
 function appliedConversationFor(
@@ -539,7 +540,7 @@ function appliedConversationFor(
   const isLastTurnRetry =
     coverage.nodeExecutionId !== undefined &&
     continuesFailedRow(coverage.nodeExecutionId, row.nodeId, nodeResults);
-  if (isLastTurnRetry) return after;
+  if (isLastTurnRetry) return { ...after, retriesFailedTurn: true };
   const appliedRow = nodeResults.find(
     (result) => result.nodeExecutionId === coverage.nodeExecutionId,
   );

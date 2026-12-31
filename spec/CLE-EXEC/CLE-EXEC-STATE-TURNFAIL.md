@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-TURNFAIL"
 title: "실행 상태 머신과 대기·재개 — 재개 턴 에러 마감"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "5226132933cd3cc1bdf0460b9f05f8c2c343289f0b51b16034bcb1e05a6a24b5"
+content_hash: "bc6aba06203b04bdabc0c5832d82383b29b252927546ccdf3fdaf17503b93176"
 read_as: "approved_fallback"
-task: "CLE-T-8MR72P"
+task: "CLE-T-A4AF6S"
 source_paths: []
-mirror_sha256: "46be2fa137f1dee853a5f0198471555bbbdd9ff0a29e317a480d35627ccf8a39"
-etag: "sha256-8df4ae24546e65545b91226efd61684fe0e0febe10efdf23d761060d06df1b51"
+mirror_sha256: "cebaf0d4c0b1a3c8076a626653c99f51223b52fdfd59c6ee2d6dd1e55028b5f1"
+etag: "sha256-a747fc9b935e7222e7d2d3ae7cbb6fe47cec3a60d6172e7e69bf92f52998e643"
 ---
 ## 개요
 
@@ -59,8 +59,8 @@ sequenceDiagram
   E->>WS: execution.failed
 ```
 
-1. 핸들러가 넘긴 턴 에러로 노드 실행의 출력을 만든다. `_resumeState` 는 지우고 `_retryState` 는 남긴다([마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md)).
-2. 실패 마감 트랜잭션을 연다. 실행 행을 `SELECT … FOR UPDATE` 로 잠그고 비종결인지 확인한 뒤 노드 실행을 `failed` 로 저장한다. 저장에는 에러 출력, 에러 메시지, 끝난 시각이 들어간다. LLM 호출 기록(`meta.turnDebug`)도 에러 출력 안에 있어 함께 저장된다. SOP 에이전트는 실패한 턴의 기록까지 싣고 AI 에이전트와 정보 추출기는 앞 턴까지의 기록을 싣는다.
+1. 핸들러가 넘긴 턴 에러로 노드 실행의 출력을 정한다. 핸들러가 완성한 에러 출력을 턴 에러에 실었으면 그것을 쓴다. 없으면 턴이 시작되기 전의 상태로 만든다. `_resumeState` 는 지우고 `_retryState` 는 남긴다([마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md)).
+2. 실패 마감 트랜잭션을 연다. 실행 행을 `SELECT … FOR UPDATE` 로 잠그고 비종결인지 확인한 뒤 노드 실행을 `failed` 로 저장한다. 저장에는 에러 출력, 에러 메시지, 끝난 시각이 들어간다. LLM 호출 기록(`meta.turnDebug`)도 에러 출력 안에 있어 함께 저장된다. SOP 에이전트와 AI 에이전트는 실패한 턴에서 끝난 LLM 호출의 기록까지 싣는다([실패한 턴의 기록](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#실패한-턴의-기록)). 정보 추출기가 이 마감에 넘기는 턴 에러는 LLM 을 부르기 전의 예외라 앞 턴까지의 기록만 있다.
 3. 핸들러가 턴 에러에 턴 끝 기록을 실었으면 같은 트랜잭션에서 저장한다. 지금 턴 끝 기록을 싣는 노드는 SOP 에이전트 노드뿐이고 그 기록은 추적 이벤트(`sop_trace_event` 행)다. 그 턴의 `error` 이벤트와 `node_end` 가 여기에 들어간다. 이벤트 필드와 저장 테이블은 [SOP 추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md#저장-시점)가 정한다.
 4. 커밋한 뒤 이벤트를 보낸다. 무엇을 어떤 순서로 보내는지는 아래 「보내는 이벤트」에 있다.
 5. 노드가 맨 바깥 그래프에 있거나 호출 노드까지 `error` 연결선이 하나도 없으면 실행을 `failed` 로 마감한다. 동기로 부른 서브 워크플로우 안의 노드이고 어느 호출 노드에 `error` 연결선이 있으면 실행을 마감하지 않고 그 연결선으로 이어 간다. 종결 마감 경로의 조건부 UPDATE(`status IN (비종결)`)를 거치고 `execution.failed` 를 보낸다([원자성 보장](CLE-EXEC-STATE.md#원자성-보장) 규칙 7). 그 사이 다른 종결이 먼저 커밋돼 0행이면 덮어쓰지 않고 건너뛴다([DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 규칙 13 · 15).
@@ -100,7 +100,7 @@ sequenceDiagram
 - 턴 에러 처리와 노드 마감: `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts` 의 `handleAiTurnError`(핸들러가 준비한 에러 출력이 있으면 그것을 쓰고 없으면 `endMultiTurnConversation` 으로 만든다. 턴 끝 기록은 `sopTraceRecordOf` 로 꺼낸다), `finalizeAiNode`(턴 끝 기록을 실패 마감 트랜잭션에 쓰고 커밋 뒤 `emitReplyThenTrace` 로 `execution.ai_message` → `execution.sop_trace` 를 보낸 다음 `execution.node.failed` 를 보낸다), 응답 이벤트를 만드는 `finalAiMessageEmitter`, 추적 묶음을 보내는 `emitSopTrace`
 - 실패 마감 트랜잭션: 같은 폴더 `execution-engine.service.ts` 의 `tryLockActiveExecutionAndSaveNodeExec`
 - 실행 마감: 같은 파일의 `finalizeFailedExecution`
-- 핸들러가 준비한 턴 에러 출력: `codebase/backend/src/nodes/core/turn-error-output.ts` 의 `attachTurnErrorOutput` · `turnErrorOutputOf`
+- 핸들러가 준비한 턴 에러 출력: `codebase/backend/src/nodes/core/turn-error-output.ts` 의 `attachTurnErrorOutput` · `turnErrorOutputOf`. 싣는 쪽은 `codebase/backend/src/nodes/ai/ai-agent/ai-turn-executor.ts` 와 `codebase/backend/src/nodes/ai/sop-agent/sop-agent.handler.ts` 다
 - 턴 끝 기록(SOP 추적 저장 행)을 쓰기와 발행 페이로드로 바꾸는 것: `codebase/backend/src/modules/execution-engine/utils/sop-agent-engine.ts` 의 `sopTraceRecordOf`
 
 ## Rationale

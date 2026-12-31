@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON-OUTPUT"
 title: "AI 노드 공통 — 출력 · 에러 · 토큰 회계"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AI-COMMON"]
 area: "CLE-NODE-AI"
-content_hash: "aab0dbbfb3e84e08e2e477a09d13fd01474fa9bb446e095d8b7fc95f5c57a53a"
+content_hash: "abc86dc817663f87c052c76221fe04b554e12ae62a06eacafbe54959af0fac2d"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-A4AF6S"
 source_paths: []
-mirror_sha256: "8d3df7a3587f0db29e08e6c5fbb01867db3130b059f7c330e84c6076d53594b6"
-etag: "sha256-88fe1cc3771f522d73e4a7ed7203c43e1bb9c43daaff3173c7ee7abc550590a6"
+mirror_sha256: "b9805ccb0d91d7e45c2f665d0a70a83c09b5b4103fffdaff025af8651eee07a9"
+etag: "sha256-53d4cef5cbafe57614af2bcd36b135771d55ba0f84d136d34525029861a5b499"
 ---
 ## 개요
 
@@ -69,6 +69,8 @@ SOP 에이전트는 모델을 둘(판단용 · 응답 작성용) 쓰지만 `meta
 AI 에이전트 단일 턴이 LLM 호출 단계까지 간 출력(정상 완료 `out`, 조건 분기 `<조건 id>`, LLM 호출 실패 `error`)은 `meta.inputTokens` · `meta.outputTokens` · `meta.totalTokens` · `meta.thinkingTokens` 네 값을 늘 싣는다. 보고가 없는 값은 구현이 `0` 으로 채워 출력 경로와 상관없이 같은 키를 싣는다. 그래서 단일 턴의 `thinkingTokens` 가 `0` 이면 모델이 0 을 보고했는지 보고하지 않았는지 가르지 않는다. 네 값은 그 턴에서 성공한 LLM 호출 usage 의 합이다. 도구 루프로 LLM 을 여러 번 부르면 앞선 호출도 모두 더한다. 정상 완료와 조건 분기는 마지막 호출까지 더한다. LLM 호출 실패는 실패 전에 성공한 호출만 더한다. 성공한 호출이 없으면 네 값은 모두 `0` 이다. 롤링 요약 호출의 사용량은 `meta` 토큰에 넣지 않는다. 그래서 롤링 요약 호출이 실패하거나 요약 모델 설정(`summaryModelConfigId`)을 조회하지 못해 나온 `error` 출력은 네 값을 싣되 모두 `0` 이다([AI 에이전트 노드 §출력 포트](CLE-NODE-AGENT.md#출력-포트)). 도구 정의 크기 예산 초과 에러(`TOOL_DEFINITION_PAYLOAD_EXCEEDED`)는 LLM 을 부르기 전에 끝나므로 토큰 필드 없이 `model` · `durationMs` 만 싣는다([미결 사항](CLE-NODE-AI-COMMON.md#미결-사항)).
 
 이 절이 AI 에이전트 단일 턴 `meta` 토큰 기준의 정본이다. [AI 에이전트 노드](CLE-NODE-AGENT.md) 와 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 는 링크와 한 줄 요약만 둔다.
+
+AI 에이전트와 정보 추출기의 멀티턴 토큰은 대화에서 성공한 턴 응답 LLM 호출의 합이다. LLM 호출 실패로 끝난 에러 출력은 실패한 턴에서 먼저 성공한 호출까지 더한다. 호출 기록과 메시지를 함께 싣는 규칙은 [실패한 턴의 기록](CLE-NODE-AGENT-OUTPUT-DEBUG.md#실패한-턴의-기록)이 정한다. 정보 추출기 단일 턴의 에러 출력은 호출 기록만 싣고 토큰은 싣지 않는다([미결 사항](CLE-NODE-AI-COMMON.md#미결-사항)).
 
 **공통 타입의 단일 기준**: `LlmCallRecord` 와 `TurnDebugEntry` 의 타입 정의는 `codebase/backend/src/shared/llm-tracing/llm-call-record.ts` 하나다. AI 에이전트와 정보 추출기가 함께 쓰고 SOP 에이전트도 쓴다.
 

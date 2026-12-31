@@ -4808,16 +4808,17 @@ describe("useExecutionEvents — execution.sop_trace", () => {
           ),
         );
 
-      beforeEach(() => {
+      /** 앞 노드의 대화가 떠 있는 화면에서 첫 턴이 실패해 이 노드의 대화로 바뀐다. */
+      const failFirstTurn = (messages: Parameters<typeof turnError>[0]) =>
         fire("execution.node.failed", {
           ...second,
           error: "절차를 진행하지 못했습니다",
-          output: turnError([carried]),
+          output: turnError(messages),
         });
-        expect(texts()).toEqual([`user:${CARRIED}`, errorLine]);
-      });
 
       it("실패하기 전의 응답이 늦게 와도 고객 메시지를 되풀이하지 않는다", () => {
+        failFirstTurn([carried]);
+        expect(texts()).toEqual([`user:${CARRIED}`, errorLine]);
         snapshot([
           row(SECOND_ROW, {
             status: "running",
@@ -4828,6 +4829,7 @@ describe("useExecutionEvents — execution.sop_trace", () => {
       });
 
       it("재시도한 행의 응답은 새 메시지만 붙인다", () => {
+        failFirstTurn([carried]);
         snapshot([
           row(SECOND_ROW, {
             status: "failed",
@@ -4847,6 +4849,45 @@ describe("useExecutionEvents — execution.sop_trace", () => {
           errorLine,
           "assistant:환불을 도와드릴게요",
         ]);
+      });
+
+      it("도구를 쓴 뒤 실패했고 재시도한 행이 도구를 다시 불렀으면 그 호출부터 붙인다", () => {
+        const useTool = (id: string) => [
+          {
+            role: "assistant",
+            content: "",
+            toolCalls: [{ id, name: "order_lookup", arguments: "{}" }],
+          },
+          { role: "tool", toolCallId: id, content: "{}" },
+        ];
+        // 첫 호출은 성공하고 도구 결과를 받은 뒤의 호출이 실패했다.
+        failFirstTurn([carried, ...useTool("call-1")]);
+        const before = state().conversationMessages.length;
+
+        snapshot([
+          row(SECOND_ROW, {
+            status: "failed",
+            outputData: turnError([carried, ...useTool("call-1")]),
+          }),
+          row(RETRY_ROW, {
+            status: "waiting_for_input",
+            startedAt: "2026-04-01T00:02:00Z",
+            outputData: turnOutput("waiting_for_input", [
+              carried,
+              ...useTool("call-2"),
+              { role: "assistant", content: "환불을 도와드릴게요" },
+            ]),
+          }),
+        ]);
+
+        const added = state().conversationMessages.slice(before);
+        expect(added.map((item) => item.type)).toEqual([
+          "assistant",
+          "tool",
+          "assistant",
+        ]);
+        expect(added[1].toolCallId).toBe("call-2");
+        expect(added[2].content).toBe("환불을 도와드릴게요");
       });
     });
 

@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-MULTI"
 title: "AI 에이전트 노드 출력 — 멀티턴"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "51fe5d6ee5149477a544a0de9e6845e6bd800ecb3d55dbb8f5cc65c8a13e0b79"
+content_hash: "8400337836e5c37eee821639ff7419e0ae81eef9b022f964ca5947e58e18c715"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-A4AF6S"
 source_paths: []
-mirror_sha256: "c94a6088ce91a06507bf4c7e476560bbc96b448ac69681ffc757e7b943a1ea85"
-etag: "sha256-5ba8214e88ad6b569f616a17d69bbf859130303ddcd65313b2bd7b01283cce7b"
+mirror_sha256: "33a5a57498fb10057313d391ebbae1e356f3a93d8d48784c1b7062abcce7e566"
+etag: "sha256-6d06609ceaccc7ff4e2d37a54c4b6342c268ee2676006ac46351cd7df4ffde38"
 ---
 ## 개요
 
@@ -216,7 +216,7 @@ LLM 이 조건 도구를 불렀을 때다. 형태는 단일 턴 조건 매칭과
 }
 ```
 
-`meta.inputTokens`·`outputTokens`·`totalTokens` 는 대화의 끝난 턴에서 성공한 LLM 호출을 모두 더한 값이다. 실패한 턴의 호출, 롤링 요약, 메모리 추출 호출은 넣지 않는다. 턴별 토큰은 `meta.turnDebug[i].llmCalls[j].responsePayload.usage` 에서 본다.
+`meta.inputTokens`·`outputTokens`·`totalTokens` 는 대화에서 성공한 LLM 호출을 모두 더한 값이다. 에러 출력에는 실패한 턴에서 먼저 성공한 호출도 들어간다([실패한 턴의 기록](CLE-NODE-AGENT-OUTPUT-DEBUG.md#실패한-턴의-기록)). 재시도로 이어 간 대화에는 앞서 실패한 턴의 호출이 없다. 롤링 요약과 메모리 추출 호출은 넣지 않는다. 턴별 토큰은 `meta.turnDebug[i].llmCalls[j].responsePayload.usage` 에서 본다.
 
 ## 멀티턴 사용자 종료 (`user_ended`)
 
@@ -293,14 +293,14 @@ LLM 이 조건 도구를 불렀을 때다. 형태는 단일 턴 조건 매칭과
 
 ## 멀티턴 에러 (`error`)
 
-타임아웃, rate limit, LLM API 에러 등 모든 에러에 쓴다. 형태는 단일 턴 에러와 같고 `meta` 가 멀티턴 누적치를 싣는다.
+타임아웃, rate limit, LLM API 에러 등 모든 에러에 쓴다. 형태는 단일 턴 에러와 같고 부분 결과(`output.result`)가 `output.error` 와 함께 있다. 에러인지는 `output.error` 가 있는지로 판단한다. 앞선 호출이 끝난 뒤 LLM 호출이 실패했으면 `meta` 의 누적치와 `messages` 에 실패한 턴까지 들어간다. `turnCount` 는 실패하기 전 값이다([실패한 턴의 기록](CLE-NODE-AGENT-OUTPUT-DEBUG.md#실패한-턴의-기록)).
 
 ```json
 {
   "config": { "mode": "multi_turn", "model": "claude-sonnet-4", "maxTurns": 20 },
   "output": {
     "result": {
-      "messages": [ "...(부분 누적 messages 배열)" ],
+      "messages": [ "...(실패한 턴까지의 messages 배열)" ],
       "turnCount": 3
     },
     "error": {
@@ -318,16 +318,16 @@ LLM 이 조건 도구를 불렀을 때다. 형태는 단일 턴 조건 매칭과
     "totalTokens": 7500,
     "toolCalls": 2,
     "ragSources": [],
-    "turnDebug": [ "..." ]
+    "turnDebug": [ "...(실패한 턴까지)" ]
   },
   "port": "error",
   "status": "ended",
   "_retryState": {
     "...": "(retryable === true 일 때만 싣는다. _resumeState 부분집합 + expiresAt)",
-    "messages": [ "...(핸들러가 보관한 LLM 이력)" ],
+    "messages": [ "...(실패하기 전까지의 LLM 이력)" ],
     "turnCount": 3,
-    "totalInputTokens": 6000,
-    "totalOutputTokens": 1500,
+    "totalInputTokens": 4800,
+    "totalOutputTokens": 1300,
     "expiresAt": "2026-05-23T08:42:31.123Z"
   }
 }
@@ -342,9 +342,7 @@ LLM 이 조건 도구를 불렀을 때다. 형태는 단일 턴 조건 매칭과
 
 멀티턴 에러의 `details` 도 단일 턴 에러와 같은 분류 함수(`extractAiTurnErrorPayload`)로 만든다. 에러 객체가 실은 `details`(민감값 제거) 위에 `retryable` 과 `retryAfterSec` 를 얹은 것이라 provider·statusCode 같은 키는 에러 객체에 있을 때만 들어간다.
 
-**`_retryState`**: `retryable === true` 일 때만 싣는다. 형태는 입력 대기의 `_resumeState` 부분집합에 `expiresAt`(ISO 8601, TTL 기본 60분) 같은 [재시도 필드](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#421-보존-예외--_resumecheckpoint--_retrystate)를 더한 것이다. 자격 증명은 허용 목록 방식으로 애초에 뺀다. 표현식 resolver·자동완성에 노출하지 않는다(Principle 4.2, 4.2.1). `retryable === false` 면 `_retryState` 를 내지 않아 재시도에 들어갈 수 없다.
-
-멀티턴 에러 종결에서도 부분 결과(`output.result` 의 `messages`·`turnCount` 등)와 `output.error` 가 함께 있을 수 있다. 에러인지는 `output.error` 가 있는지로 판단한다.
+**`_retryState`**: `retryable === true` 일 때만 싣는다. 이 값이 없으면 재시도할 수 없다. 형태는 입력 대기의 `_resumeState` 부분집합에 `expiresAt`(ISO 8601, TTL 기본 60분) 같은 [재시도 필드](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#421-보존-예외--_resumecheckpoint--_retrystate)를 더한 것이다. `_resumeState` 에서 온 값은 실패하기 전의 것이라 토큰이 `meta` 보다 작을 수 있다. 자격 증명은 허용 목록 방식으로 애초에 뺀다. 표현식 resolver·자동완성에 노출하지 않는다(Principle 4.2, 4.2.1).
 
 **마지막 턴 재시도 진입**: 사용자가 대화 스레드의 `system_error` 항목 오른쪽 [다시 시도] 버튼을 누르면 WS 명령 `execution.retry_last_turn` 이 나간다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 백엔드는 `_retryState` 를 찾아 `expiresAt` 을 확인하고 새 NodeExecution 행을 만든 뒤, 마지막 턴에 한 번 다시 들어가(`processAiResumeTurn`, 턴 단위 park 모델) 마지막 사용자 메시지부터 LLM 을 다시 부른다. 워크플로우 [재실행](../CLE-EXEC/CLE-EXEC-RERUN.md) 과 다르며, 같은 실행 안의 노드 단위 재시도다.
 
@@ -353,6 +351,7 @@ LLM 이 조건 도구를 불렀을 때다. 형태는 단일 턴 조건 매칭과
 **재진입 턴이 계속될 때**: 아래는 재진입 턴이 대화를 끝낼 때의 이야기다. 턴이 대화를 끝내지 않으면(멀티턴에서 가장 흔함) 다운스트림으로 가지 않고 `waiting_for_input` 으로 다시 park 하고 구간을 끝낸다. 다음 사용자 입력이 오면 일반 재개 경로로 합류한다. 상태 전이는 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) 의 `failed → waiting_for_input`(`allowRetryReentry` opt-in) 행을 따른다.
 
 **재진입 종결 뒤 그래프 진행**: 재진입 턴이 성공으로 끝나면 새로 만든 NodeExecution 은 일반 노드 `COMPLETED` 와 같이 출력 포트의 다운스트림으로 그래프 진행을 잇는다. 종결 규칙과 순회는 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md), [실행 엔진 개요와 그래프 순회](../CLE-EXEC/CLE-EXEC-ENGINE.md) 를 따른다. 재진입 턴이 다시 실패하면 일반 노드 `FAILED` 와 같이 처리한다. 실행은 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#적용-범위)을 따른다. 재시도 단위는 "마지막 LLM 호출 재진입" 까지이고, 그 결과의 다운스트림 처리와 종결 정책은 일반 노드와 같다. 워크플로우 재실행과의 차이는 "같은 실행 안 노드 단위 재진입" 이지 "다운스트림 차단" 이 아니다.
+
 ## Rationale
 
 ### 마지막 턴 재시도 성공 뒤 다운스트림으로 진행하는 이유
@@ -370,7 +369,7 @@ LLM 이 조건 도구를 불렀을 때다. 형태는 단일 턴 조건 매칭과
 
 결정일: 2026-11-05
 
-멀티턴 에러 예시도 단일 턴 에러와 같은 기준으로 구현 값에 맞췄다. 멀티턴도 같은 분류 함수(`extractAiTurnErrorPayload`)를 거치며, 이 함수는 `details` 위에 `retryable` · `retryAfterSec` 만 얹고 `provider` · `statusCode` 를 만들어 넣지 않는다. 2026-11-01 정리([단일 턴 §Rationale](CLE-NODE-AGENT-OUTPUT-SINGLE.md#rationale))가 단일 턴 절만 고쳐 멀티턴 예시에 두 키가 남아 있었다.
+멀티턴 에러 예시도 단일 턴 에러와 같은 기준으로 구현 값에 맞췄다. 멀티턴도 같은 분류 함수를 거치고 이 함수는 `provider` · `statusCode` 를 만들어 넣지 않는다. 2026-11-01 정리([단일 턴 §Rationale](CLE-NODE-AGENT-OUTPUT-SINGLE.md#rationale))가 단일 턴 절만 고쳐 멀티턴 예시에 두 키가 남아 있었다.
 
 ### AI 대화 경로도 재개 스냅샷을 낸다
 
@@ -380,7 +379,7 @@ form · buttons 경로만 `resumed` 스냅샷을 내던 계약을 사람 결정�
 
 - 스냅샷은 엔진이 만든다. 직전 대기 스냅샷을 잇고 사용자 메시지와 `output.interaction` 만 바꾼다. 핸들러는 다음 턴을 처리하기 전이라 새 값이 없다. 그래서 핸들러를 고치지 않고 두 노드가 같은 코드를 쓴다.
 - 시점은 LLM 호출 전이다. [정보 추출기 노드](CLE-NODE-EXTRACTOR.md) 는 「다음 `waiting_for_input` 직전」이라고 적었지만 그때는 LLM 응답이 이미 와 있어 대기 출력이 바로 덮는다. 사용자 입력을 받은 순간을 남기려면 LLM 호출 전이어야 한다.
-- `receivedAt` 은 엔진이 한 번 만들어 이 스냅샷과 `execution.user_message` 에 함께 쓴다. 예전 문서는 둘을 따로 만든다고 보고 ms 차이를 허용했다.
+- `receivedAt` 은 엔진이 한 번 만들어 이 스냅샷과 `execution.user_message` 에 함께 쓴다.
 - `meta` 는 직전 대기 값을 잇는다. LLM 호출 동안에도 누적 토큰과 `turnDebug` 가 남아 LLM 사용량 탭이 비지 않는다. `contextInjection` 은 대기 스냅샷처럼 싣지 않는다.
 - `meta.interactionType` 만은 직전 값과 상관없이 `ai_conversation` 으로 둔다. `render_form` 대기(`ai_form_render`)에서 폼을 제출하면 그 턴은 폼 입력을 더는 기다리지 않는다.
 - `render_form` 폼 제출 턴도 같은 재개 경로를 지나므로 `form_submitted` 스냅샷을 낸다. [AI 에이전트 노드](CLE-NODE-AGENT.md) 의 재개 단계가 채팅과 폼을 함께 적고 있어서다.

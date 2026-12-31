@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-FLOW"
 title: "노드 출력 규약 — 포트 · 흐름 상태 · 에러"
 type: "convention"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "166e5ca43f40a6628e2b8bfb0f682ae5269307332a05f063ff9c2ba612489423"
+content_hash: "4673c314ca2aa7c4d270184545659990383f053a1bcc9ac6f8d425f5bb112e7f"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-A4AF6S"
 source_paths: []
-mirror_sha256: "f13240a95a434aeb845e4f7a5f495f0f5bd965f9b4a683cffdd1589e48a1dbf4"
-etag: "sha256-924a9d24a359a708ddeb2c0cb650b853e8224279bdf28dfc8a3111ca7411844d"
+mirror_sha256: "47a1ba11be6eb368609574329834a111fb28a7d6da5e5215111cf213761c096b"
+etag: "sha256-f21190eeb1f32865991948bcaf7de7c17e30f7e6530e2cc08dc8a94c69d44ab3"
 ---
 ## 개요
 
@@ -126,9 +126,9 @@ stateDiagram-v2
 
 `_retryState` 의 규칙은 다음과 같다.
 
-1. AI 에이전트의 필드는 `_resumeState` 와 같은 형태(messages, turnCount, model, temperature, maxTokens, knowledgeBases, RAG, MCP, allPresentations, pendingFormToolCall?, 메모리 등)에 네 필드를 더한다. SOP 에이전트는 [재개 체크포인트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-체크포인트) 필드와 messages · turnCount 에 같은 네 필드를 더한다.
+1. AI 에이전트의 필드는 `_resumeState` 와 같은 형태(messages, turnCount, model, temperature, maxTokens, knowledgeBases, RAG, MCP, allPresentations, pendingFormToolCall?, 메모리 등)에 네 필드를 더한다. SOP 에이전트는 [재개 체크포인트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-체크포인트) 필드와 messages · turnCount 에 같은 네 필드를 더한다. 네 필드와 `approval` 을 뺀 값은 실패하기 전의 것이다.
    - `expiresAt`: ISO 8601. TTL 기본 60분.
-   - `lastUserMessage?`: 실패한 턴의 사용자 메시지 원문. 자르지 않고 그대로 다시 보낸다. `_resumeState.messages` 는 턴 직전 스냅샷이라 실패한 메시지를 담지 않으므로 따로 둔다.
+   - `lastUserMessage?`: 실패한 턴의 사용자 메시지 원문. 자르지 않고 그대로 다시 보낸다. `messages` 에는 실패한 메시지가 없어 따로 둔다.
    - `lastUserMessageSource?`: `'ai_message'` 또는 `'form_submitted'`. 다시 보낼 메시지의 출처다.
    - `callDepth?`: 실패한 턴의 `recursionDepth`. 엔진이 저장할 때 싣고 재진입 상태에서는 뺀다. [호출 경로 확인](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#서브-워크플로우-안의-노드)에만 쓴다.
    - `approval?`: SOP 에이전트에만 있다. 승인 요청의 결정을 반영하던 턴이면 `lastUserMessage` 대신 `{ approvalRequestId }` 를 싣는다([SOP 승인 요청 「LLM 에러」](../CLE-SOP/CLE-SOP-APPROVAL.md#llm-에러)).

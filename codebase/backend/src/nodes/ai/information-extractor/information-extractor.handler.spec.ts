@@ -1268,6 +1268,125 @@ describe('InformationExtractorHandler', () => {
       };
     }
 
+    // CLE-NODE-AGENT-OUTPUT-DEBUG 「실패한 턴의 기록」
+    describe('LLM 호출이 실패한 턴', () => {
+      const rateLimited = Object.assign(new Error('429 rate limit'), {
+        status: 429,
+      });
+      const spent = {
+        inputTokens: 7,
+        outputTokens: 3,
+        totalTokens: 10,
+        thinkingTokens: 2,
+      };
+      const incomplete = finalizeCall(
+        { senderName: 'Jane', orderNumber: null },
+        { callId: 'c1', usage: spent },
+      );
+      const turnsOf = (meta: unknown) =>
+        (
+          meta as { turnDebug: { turnIndex: number; llmCalls: unknown[] }[] }
+        ).turnDebug.map((t) => [t.turnIndex, t.llmCalls.length]);
+      const tokensOf = (
+        inputTokens: number,
+        outputTokens: number,
+        thinkingTokens: number,
+      ) => ({
+        inputTokens,
+        outputTokens,
+        totalTokens: inputTokens + outputTokens,
+        thinkingTokens,
+      });
+      const earlier = { turnIndex: 1, llmCalls: [], totalDurationMs: 5 };
+      const earlierThinkingTokens = 4;
+      const resume = async () => {
+        const { output, meta, port } = asNodeHandlerOutput(
+          await handler.processMultiTurnMessage(
+            'ORD-?',
+            retryState({
+              turnDebugHistory: [earlier],
+              totalThinkingTokens: earlierThinkingTokens,
+            }),
+          ),
+        );
+        expect(port).toBe('error');
+        return { result: getResult(output), meta };
+      };
+      const firstTurn = async () => {
+        const { output, meta, port } = asNodeHandlerOutput(
+          await handler.execute(
+            {},
+            {
+              mode: 'multi_turn',
+              inputField: 'John ORD-1',
+              outputSchema: schema,
+            },
+            context,
+          ),
+        );
+        expect(port).toBe('error');
+        expect(output).not.toHaveProperty('result');
+        return meta;
+      };
+
+      it('재개한 턴은 끝난 호출의 기록 · 토큰 · 메시지를 싣고 추출값은 앞 턴 값이다', async () => {
+        mockLlmService.chat
+          .mockResolvedValueOnce(incomplete)
+          .mockRejectedValueOnce(rateLimited);
+        const { result, meta } = await resume();
+
+        expect(turnsOf(meta)).toEqual([
+          [1, 0],
+          [2, 1],
+        ]);
+        expect(meta).toMatchObject(
+          tokensOf(
+            50 + spent.inputTokens,
+            20 + spent.outputTokens,
+            earlierThinkingTokens + spent.thinkingTokens,
+          ),
+        );
+        expect(
+          (result.messages as { role: string }[]).map((m) => m.role),
+        ).toEqual(['system', 'user', 'assistant', 'tool']);
+        expect(result).toMatchObject({
+          turnCount: 1,
+          extracted: { senderName: 'John', orderNumber: null },
+        });
+      });
+
+      it('재개한 턴의 첫 호출이 실패하면 앞 턴까지의 기록과 토큰만 싣는다', async () => {
+        mockLlmService.chat.mockRejectedValueOnce(rateLimited);
+        const { result, meta } = await resume();
+
+        expect(turnsOf(meta)).toEqual([[1, 0]]);
+        expect(meta).toMatchObject(tokensOf(50, 20, earlierThinkingTokens));
+        expect(
+          (result.messages as { role: string }[]).map((m) => m.role),
+        ).toEqual(['system', 'user']);
+      });
+
+      it('첫 턴은 끝난 호출의 기록과 토큰만 싣는다', async () => {
+        mockLlmService.chat
+          .mockResolvedValueOnce(incomplete)
+          .mockRejectedValueOnce(rateLimited);
+        const meta = await firstTurn();
+
+        expect(turnsOf(meta)).toEqual([[1, 1]]);
+        expect(meta).toMatchObject(
+          tokensOf(spent.inputTokens, spent.outputTokens, spent.thinkingTokens),
+        );
+      });
+
+      it('성공한 호출이 없으면 토큰은 0 이고 기록은 비어 있다', async () => {
+        mockLlmService.chat.mockRejectedValueOnce(rateLimited);
+        const meta = await firstTurn();
+
+        expect(turnsOf(meta)).toEqual([]);
+        expect(meta).toMatchObject(tokensOf(0, 0, 0));
+      });
+    });
+
     it('feeds tool_result back and loops when finalize is called with missing required', async () => {
       mockLlmService.chat
         .mockResolvedValueOnce(

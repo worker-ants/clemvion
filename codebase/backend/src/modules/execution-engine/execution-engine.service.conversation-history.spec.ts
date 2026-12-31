@@ -283,48 +283,77 @@ describe('ExecutionEngineService — 이어받은 턴의 LLM 호출 기록과 �
       expect(cardsOf(last.output)).toEqual(['t-1', 't-2']);
     });
 
-    it('마지막 턴을 다시 시도해도 앞 턴의 기록과 표시물을 잇고 실패한 턴은 넣지 않는다', async () => {
+    it('실패한 턴에서 끝난 호출까지 싣고 다시 시도한 턴에는 넘기지 않는다', async () => {
       await start('ai_agent', { ...config, maxTurns: 2 });
       await say('표 보여줘', tableThenAnswer('t-1', '표예요.'));
-      const [table] = tableThenAnswer('t-lost', '');
-      llm.chat
-        .mockResolvedValueOnce(table)
-        .mockRejectedValueOnce(
-          Object.assign(new Error('rate limited'), { status: 429 }),
+      const failAfterTable = (toolCallId: string) => {
+        llm.chat
+          .mockResolvedValueOnce(tableThenAnswer(toolCallId, '')[0])
+          .mockRejectedValueOnce(
+            Object.assign(new Error('rate limited'), { status: 429 }),
+          );
+      };
+      /** 실패한 행의 마지막 턴을 새 행에서 다시 돌리고 그 행의 ID 를 돌려준다. */
+      const retry = async (rowId: string) => {
+        s.armExecution(ExecutionStatus.FAILED);
+        const { spawnedNodeExecutionId } =
+          await s.h.retryTurnService.retryLastTurn(executionId, rowId);
+        const [spawned] = (
+          s.h.mockNodeExecutionRepo.save.mock.calls as [NodeExecution][]
+        ).at(-1)!;
+        expect(spawned.id).toBe(spawnedNodeExecutionId);
+        s.rows.push({
+          ...spawned,
+          inputData: stored(spawned.inputData),
+          startedAt: new Date(),
+        } as NodeExecution);
+        await s.h.retryTurnService.applyRetryLastTurn(
+          executionId,
+          spawnedNodeExecutionId,
         );
-      await s.send(ROW, { type: 'ai_message', message: '하나 더' });
-      const failed = s.rowOf(ROW);
-      expect(failed.status).toBe(NodeExecutionStatus.FAILED);
-      failed.outputData = stored(failed.outputData);
-      expect(failed.outputData).toHaveProperty('_retryState');
+        return spawnedNodeExecutionId;
+      };
+      /** 실패한 행을 DB 에 저장된 값으로 바꾸고 이 턴에서 끝난 호출까지 실렸는지 본다. */
+      const expectFailed = (rowId: string) => {
+        const row = s.rowOf(rowId);
+        expect(row.status).toBe(NodeExecutionStatus.FAILED);
+        row.outputData = stored(row.outputData);
+        const output = outputOf(rowId);
+        expect(turnsOf(output)).toEqual([
+          [1, 2],
+          [2, 1],
+        ]);
+        expect(output.meta).toMatchObject({ inputTokens: 30, outputTokens: 3 });
+        expect(cardsOf(output)).toEqual(['t-1']);
+        expect(row.outputData).toMatchObject({
+          _retryState: { totalInputTokens: 20, totalOutputTokens: 2 },
+        });
+      };
 
-      s.armExecution(ExecutionStatus.FAILED);
-      const { spawnedNodeExecutionId } =
-        await s.h.retryTurnService.retryLastTurn(executionId, ROW);
-      const [spawned] = (
-        s.h.mockNodeExecutionRepo.save.mock.calls as [NodeExecution][]
-      ).at(-1)!;
-      expect(spawned.id).toBe(spawnedNodeExecutionId);
-      s.rows.push({
-        ...spawned,
-        inputData: stored(spawned.inputData),
-        startedAt: new Date(),
-      } as NodeExecution);
+      failAfterTable('t-lost');
+      await s.send(ROW, { type: 'ai_message', message: '하나 더' });
+      expectFailed(ROW);
+
+      failAfterTable('t-lost-again');
+      const failedAgain = await retry(ROW);
+      expectFailed(failedAgain);
+
       for (const reply of tableThenAnswer('t-2', '더 있어요.')) {
         llm.chat.mockResolvedValueOnce(reply);
       }
-      await s.h.retryTurnService.applyRetryLastTurn(
-        executionId,
-        spawnedNodeExecutionId,
-      );
+      const succeeded = await retry(failedAgain);
 
       const last = lastSaved();
-      expect(last.id).toBe(spawnedNodeExecutionId);
+      expect(last.id).toBe(succeeded);
       expect(turnsOf(last.output)).toEqual([
         [1, 2],
         [2, 2],
       ]);
       expect(cardsOf(last.output)).toEqual(['t-1', 't-2']);
+      expect(last.output.meta).toMatchObject({
+        inputTokens: 40,
+        outputTokens: 4,
+      });
     });
 
     it('기록이 없는 옛 행을 이어받으면 이 턴부터 쌓는다', async () => {

@@ -34,11 +34,18 @@ export interface ConversationCoverage {
  *   넘겨받은 고객 메시지이고 화면에 이미 있으면 그것도 뺀다({@link carriedMessageEnd}). `leftByCondition` 은 마지막으로
  *   반영한 행이 조건 포트로 나갔다는 뜻이다. 그 행의 응답은 고객 메시지에 답한 것으로 보지 않는다.
  * - `after`: 적어 둔 메시지 목록(`messages`)이 저장된 메시지의 어디까지인지 찾아 그 뒤만 붙인다.
+ *   `retriesFailedTurn` 은 실패한 행의 마지막 턴을 다시 시도한 새 행이라는 뜻이다. 두 행은 그 턴의 고객 메시지까지만
+ *   같고 그 뒤에 부른 도구와 응답은 다를 수 있다.
  */
 export type AppliedConversation =
   | { kind: "all" }
   | { kind: "newRow"; itemCount: number; leftByCondition?: boolean }
-  | { kind: "after"; messages: readonly RawMessage[]; itemCount: number };
+  | {
+      kind: "after";
+      messages: readonly RawMessage[];
+      itemCount: number;
+      retriesFailedTurn?: boolean;
+    };
 
 /** 화면에 항목으로 그리는 메시지만 남긴다. 결과의 순서와 수는 `messagesToConversationItems` 의 항목과 같다. */
 export function timelineMessages(
@@ -52,22 +59,37 @@ export function timelineMessages(
 /**
  * 같은 메시지인지. 도구 결과는 `toolCallId` 만 본다. `render_form` 폼을 제출하면 같은 `toolCallId` 의
  * 결과가 그 자리에서 바뀐다.
+ * AI 메시지는 글이 같아도 부른 도구가 다르면 다른 메시지다. 도구만 부른 메시지는 글이 비어 있다.
  */
 function isSameMessage(a: RawMessage, b: RawMessage): boolean {
   if (a.role !== b.role) return false;
   if (a.role === "tool") return a.toolCallId === b.toolCallId;
+  if (a.toolCalls && b.toolCalls && toolCallIds(a) !== toolCallIds(b)) {
+    return false;
+  }
   return stripInlineMarkers(a.content) === stripInlineMarkers(b.content);
+}
+
+function toolCallIds(message: RawMessage): string {
+  return (message.toolCalls ?? []).map(({ id }) => id).join();
 }
 
 /**
  * 저장된 메시지 중 아직 반영하지 않은 첫 자리. 메모리 압축은 앞쪽만 지우므로 저장된 목록은 반영한 목록의
  * 뒷부분에 새 메시지를 이은 모양이다. 가장 길게 겹치는 자리를 찾고 겹침이 없으면 0 이다. 저장된 목록이
  * 반영한 목록 안에 다 들어가면(늦게 온 옛 응답) 붙일 것이 없으므로 끝을 돌려준다.
+ *
+ * `retriesFailedTurn` 이면 마지막 고객 메시지까지만 겹쳐도 된다. 실패한 턴이 부른 도구는 재시도한 턴의 목록에
+ * 없으므로 처음 달라지는 자리를 돌려준다.
  */
 function firstUnappliedIndex(
   applied: readonly RawMessage[],
   stored: readonly RawMessage[],
+  retriesFailedTurn = false,
 ): number {
+  const lastUser = retriesFailedTurn
+    ? lastIndexOf(applied, ({ role }) => role === "user")
+    : -1;
   for (let cut = 0; cut < applied.length; cut++) {
     const overlap = Math.min(applied.length - cut, stored.length);
     let matched = 0;
@@ -78,6 +100,8 @@ function firstUnappliedIndex(
       matched++;
     }
     if (matched === overlap) return overlap;
+    const coversLastUser = cut <= lastUser && lastUser < cut + matched;
+    if (coversLastUser) return matched;
   }
   return 0;
 }
@@ -198,9 +222,9 @@ function mergeScreenOnlyItems(
   };
 }
 
-function lastIndexOf(
-  items: readonly ConversationItem[],
-  accepts: (item: ConversationItem) => boolean,
+function lastIndexOf<T>(
+  items: readonly T[],
+  accepts: (item: T) => boolean,
 ): number {
   for (let i = items.length - 1; i >= 0; i--) {
     if (accepts(items[i])) return i;
@@ -292,7 +316,13 @@ function freshIndexes(
     case "newRow":
       return all.filter((i) => !isInjectedMessage(stored[i]));
     case "after":
-      return all.slice(firstUnappliedIndex(applied.messages, stored));
+      return all.slice(
+        firstUnappliedIndex(
+          applied.messages,
+          stored,
+          applied.retriesFailedTurn,
+        ),
+      );
   }
 }
 
