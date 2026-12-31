@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import type { ConversationItem } from "@/lib/stores/execution-store";
+import { messagesToConversationItems } from "@/lib/conversation/conversation-utils";
+import { itemsOfWaitingThread } from "@/lib/conversation/waiting-thread-items";
 import {
   countCallsPerTurn,
   extractLlmCalls,
@@ -256,6 +259,72 @@ describe("extractLlmCalls", () => {
         { t: 2, i: 0 },
       ],
     );
+  });
+
+  it("다른 노드 실행의 답과 주입된 답에 붙은 호출은 모으지 않는다", () => {
+    const answer = (name: string): ConversationItem => ({
+      type: "assistant",
+      content: name,
+      turnIndex: 1,
+      requestPayload: { m: name },
+      responsePayload: { m: name },
+    });
+    const calls = extractLlmCalls(null, [
+      { ...answer("앞 노드"), isFromOtherRow: true },
+      { ...answer("주입"), isInjected: true },
+      answer("내 노드"),
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      callIndexInTurn: 0,
+      responsePayload: { m: "내 노드" },
+    });
+  });
+
+  it("뒤 노드의 대기가 오면 앞 노드의 도구 호출 기록을 뒤 노드의 것으로 모으지 않는다", () => {
+    const at = (minute: number) => `2026-04-01T00:0${minute}:00.000Z`;
+    const first = { nodeId: "agent-a", nodeLabel: "A", nodeType: "ai_agent" };
+    const prev = messagesToConversationItems(
+      [
+        { role: "user", content: "질문" },
+        {
+          role: "assistant",
+          content: "",
+          toolCalls: [{ id: "call-1", name: "lookup", arguments: "{}" }],
+        },
+        { role: "tool", content: "{}", toolCallId: "call-1" },
+        { role: "assistant", content: "답" },
+      ],
+      {
+        turnRecords: [
+          {
+            turnIndex: 1,
+            llmCalls: [
+              { requestPayload: { m: 1 }, responsePayload: { r: 1 }, durationMs: 1 },
+              { requestPayload: { m: 2 }, responsePayload: { r: 2 }, durationMs: 2 },
+            ],
+          },
+        ],
+      },
+    );
+    const items = itemsOfWaitingThread({
+      waiting: { nodeId: "agent-b", startedAt: at(3) },
+      messages: [],
+      turns: [
+        { ...first, seq: 0, source: "ai_user", text: "질문", timestamp: at(1) },
+        { ...first, seq: 1, source: "ai_assistant", text: "답", timestamp: at(2) },
+      ],
+      nodeResults: [
+        { nodeExecutionId: "row-a", nodeId: "agent-a", status: "completed", startedAt: at(0) },
+        { nodeExecutionId: "row-b", nodeId: "agent-b", status: "waiting_for_input", startedAt: at(3) },
+      ],
+      prev,
+      prevRowId: "row-a",
+    });
+
+    // 앞 노드가 도구를 부른 답은 기록을 단 채 화면에 남는다.
+    expect(items.filter((item) => item.responsePayload != null)).toHaveLength(1);
+    expect(extractLlmCalls(null, items)).toEqual([]);
   });
 
   it("prefers outputData trace over fallbackMessages when both are present", () => {

@@ -1168,6 +1168,37 @@ describe("useExecutionStore", () => {
       expect(useExecutionStore.getState().isWaitingAiResponse).toBe(true);
     });
 
+    it("앞 메시지가 지워진 대화에서는 남은 턴 번호에 이어서 매긴다", () => {
+      const store = useExecutionStore.getState();
+      store.setConversationMessages([
+        { type: "user", content: "넷째 질문", turnIndex: 4 },
+        { type: "assistant", content: "넷째 답", turnIndex: 4 },
+      ], null);
+      store.appendOptimisticUserMessage({
+        content: "다섯째 질문",
+        receivedAt: "2026-06-01T00:00:00.000Z",
+      });
+      expect(
+        useExecutionStore.getState().conversationMessages.at(-1)?.turnIndex,
+      ).toBe(5);
+    });
+
+    it("지워진 메시지가 없으면 턴 번호는 새 메시지까지 센 고객 메시지 수다", () => {
+      const store = useExecutionStore.getState();
+      store.setConversationMessages([
+        { type: "user", content: "주입", turnIndex: 1, isInjected: true },
+        { type: "user", content: "안녕하세요", turnIndex: 1 },
+        { type: "assistant", content: "무엇을 도와드릴까요?", turnIndex: 1 },
+      ], null);
+      store.appendOptimisticUserMessage({
+        content: "주문 확인해줘",
+        receivedAt: "2026-06-01T00:00:00.000Z",
+      });
+      expect(
+        useExecutionStore.getState().conversationMessages.at(-1)?.turnIndex,
+      ).toBe(2);
+    });
+
     it("dedups by receivedAt (re-emit / re-subscribe does not double-append)", () => {
       const args = {
         content: "주문 확인해줘",

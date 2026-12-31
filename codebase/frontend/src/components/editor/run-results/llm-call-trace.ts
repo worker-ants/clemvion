@@ -1,4 +1,5 @@
 import type { ConversationItem } from "@/lib/stores/execution-store";
+import { isOwnAnswer } from "@/lib/conversation/node-turns";
 import { unwrapNodeOutput } from "./output-shape";
 
 /**
@@ -53,6 +54,7 @@ function toRecord(value: unknown): Record<string, unknown> | null {
  * WS event handler. Each matching assistant item becomes one LlmCallTrace
  * so the Response/Request/LLM Usage tabs still render. Tool loops (multiple
  * assistant items in one turn) get sequential `callIndexInTurn` per turn.
+ * 대기 화면에는 다른 노드 실행의 답도 섞여 있어 이 노드 실행의 답에 붙은 기록만 모은다.
  *
  * Returns [] when nothing is available so the tab can render a placeholder.
  */
@@ -107,7 +109,7 @@ function fromConversationMessages(
   // store guarantees).
   const callIndexByTurn = new Map<number, number>();
   for (const m of messages) {
-    if (m.type !== "assistant") continue;
+    if (!isOwnAnswer(m)) continue;
     if (m.requestPayload == null && m.responsePayload == null) continue;
     const idx = callIndexByTurn.get(m.turnIndex) ?? 0;
     callIndexByTurn.set(m.turnIndex, idx + 1);

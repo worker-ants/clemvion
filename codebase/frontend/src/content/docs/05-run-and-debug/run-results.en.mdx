@@ -184,8 +184,8 @@ AI Agent / Information Extractor runs in Multi Turn mode appear on the timeline 
 
 <FieldTable rows={[
   { name: "Click user / tool entry", type: "Preview only", description: "Highlights that entry in ConversationInspector." },
-  { name: "Click AI (assistant) response", type: "Preview / Response / Request / LLM Usage", description: "Shows that turn's LLM payload and token usage across tabs. When a turn has multiple calls (tool loops, retries), switch between them with the Call selector at the top; selection persists across Response ↔ Request ↔ LLM Usage." },
-  { name: "Click the node itself (no message selected)", type: "Node-level tabs", description: "Node-wide token/call aggregates show up in the LLM Usage tab." }
+  { name: "Click AI (assistant) response", type: "Preview / Response / Request / LLM Usage", description: "Shows that turn's LLM payload and token usage across tabs. When a turn has multiple calls (tool loops, retries), switch between them with the Call selector at the top; selection persists across Response ↔ Request ↔ LLM Usage. A response made by another node run, such as one carried over from the previous node, shows Preview only. Check its call records in the result of the node that made it." },
+  { name: "Click the node itself (no message selected)", type: "Node-level tabs", description: "Node-wide token/call aggregates show up in the LLM Usage tab. Calls made by a previous node aren't counted, even when the conversation continues from it." }
 ]} />
 
 Per-turn call records of Multi Turn AI Agents and Information Extractors are kept for the latest 50 turns. When the records grow large, the request content of older turns is removed first, and the Request tab shows **No request payload**. If they are still too large, whole records of older turns are removed. The node-wide token totals still include the removed turns, while the LLM call count covers only the remaining records. Cards shown in the conversation, such as tables and charts, are also removed oldest first when they pile up.

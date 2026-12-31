@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-TESTS"
 title: "대화 미리보기 — 회귀 차단 시나리오"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "f3528dc11501f05cf988e402bd4ca9e85849fe05935eaf3fd21766741be157f9"
+content_hash: "9b986e422b111b024160c3536f9801158c60200bf95f157e1d39fd3d922bdf21"
 read_as: "approved_fallback"
-task: "CLE-T-S31RCQ"
+task: "CLE-T-FJ0T8K"
 source_paths: []
-mirror_sha256: "c1013ce1b7d11b3e912de6fb302bf3ddfa3cc007a81f4bb2d9e29c2c02f5ee1e"
-etag: "sha256-455d9c762032357fb85068ec4b01d5dbbdcc2ac05490ad65e555c0ea6622433a"
+mirror_sha256: "5e99d7f32af0545bf9a474acae99e7301559ffcd725793faf26868f8129d94bb"
+etag: "sha256-a7b3094cdc9da8778ffd3cfa1287a5f9175da02fa084ad69a47a891f61386262"
 ---
 ## 개요
 
@@ -45,7 +45,7 @@ etag: "sha256-455d9c762032357fb85068ec4b01d5dbbdcc2ac05490ad65e555c0ea6622433a"
 | CT-S17 | 에러로 끝난 대화 노드를 **새로고침 뒤 내역 화면**(`/executions/:id`, store 비어 있음)에서 조회 | (a) `outputData`(REST 스냅샷)로 미리보기 재구성, `status: 'failed'` 는 게이트가 아님(Inv-8) (b) `parseHistoryMessages` 가 `output.error` 로 `system_error` 합성 (c) `nodeExecutionId` 가 없어 `[다시 시도]` 자동 숨김 | `result-detail.test.tsx`, `conversation-utils.test.ts` |
 | CT-S18 | 한 턴에 **지식 저장소 도구(`kb_*`) 호출**이 청크를 가져옴(`turnDebug[].ragSources` 가 비어 있지 않음). 같은 호출이 🔧 `ai_tool` 줄로도 보임 | (a) 🔎 `rag` 줄과 🔧 `ai_tool` 줄이 **각각 독립 행** (b) 세 가지 구분 신호가 모두 다름 (c) `groupToolCallItems` 가 `rag` 를 묶지 않아 도구 자식이 밀려나지 않음 (d) 📚 칩 병존 (e) **대화 미리보기와 실행 트리 두 화면에 동시에 표시** (f) **Inv-9**, 선택한 노드 실행의 같은 턴에서 🔎 줄·📚 칩·참조 탭의 `sources[]` 가 같음 | `conversation-utils.test.ts`, `result-detail.test.tsx`, `result-timeline.test.tsx` |
 | CT-S19 | `meta.turnDebug` 없음(옛 실행, legacy payload) | 🔎 줄 **생략**, 배치 손상 없음([요소별 시각과 소요 시간](CLE-EXEC-PREVIEW-RENDER.md#요소별-시각과-소요-시간) 의 결측 허용). 나머지 턴 렌더는 영향 없음 | `conversation-utils.test.ts`, `result-detail.test.tsx` |
-| CT-S20 | **여러 노드가 공유하는 스레드**: 다른 노드의 턴이 섞인 스레드에서 선택한 노드 실행의 `meta.turnDebug` 만 있음. (a) Presentation 노드의 턴 (b) 앞 AI 노드의 턴이 있고 두 노드의 답이 화면의 턴 번호를 나눠 씀 (c) 반복 안에서 같은 노드의 앞 회차(성공한 회차와 `failed` 로 끝난 회차) (d) 마지막 턴을 재시도한 행(한 번, 두 번 되풀이) | (a)~(c) 선택한 노드 실행이 만들지 않은 답에는 🔎 줄 · 📚 칩 · 참조 탭의 턴별 청크가 **보이지 않고** 자기 답에는 보인다. (d) 재시도 전 턴의 답에도 그대로 보인다. "노드 필터 없음" 원칙의 **예외가 아니다** | `node-turns.test.ts`, `conversation-utils.test.ts`, `use-execution-events.test.ts`, `result-detail.test.tsx` |
+| CT-S20 | **여러 노드가 공유하는 스레드**: 다른 노드의 턴이 섞인 스레드에서 선택한 노드 실행의 `meta.turnDebug` 만 있음. (a) Presentation 노드의 턴 (b) 앞 AI 노드의 턴이 있고 두 노드의 답이 화면의 턴 번호를 나눠 씀 (c) 반복 안에서 같은 노드의 앞 회차(성공한 회차와 `failed` 로 끝난 회차) (d) 마지막 턴을 재시도한 행(한 번, 두 번 되풀이) | (a)~(c) 선택한 노드 실행이 만들지 않은 답에는 🔎 줄 · 📚 칩 · 참조 탭의 턴별 청크 · 응답 · 요청 · LLM 사용량 탭이 **보이지 않고** 자기 답에는 보인다. (d) 재시도 전 턴의 답에도 그대로 보인다. "노드 필터 없음" 원칙의 **예외가 아니다** | `node-turns.test.ts`, `conversation-utils.test.ts`, `use-execution-events.test.ts`, `result-detail.test.tsx`, `llm-call-trace.test.ts` |
 | CT-S21 | AI 에이전트 · 정보 추출기 단일 턴(설정 에코 `config.mode: 'single_turn'`)의 LLM 호출이 실패해 `port: 'error'` 와 `output.error` 를 실은 `node.failed` 나 `node.completed` 가 옴. store 에는 앞선 노드의 대화가 있음 | (a) 대화 미리보기 목록에 `system_error` 줄이 붙지 않음. `details.retryable === true` 여도 같음 (b) `[다시 시도]` **없음** (c) 실패는 오류 탭과 노드 결과 `output.error` 로 보임 | `use-execution-events.test.ts` |
 | CT-S22 | 앞 노드의 대화가 화면에 있는데 그 대화를 이어받은 다른 대화 노드가 `ai_message` 없이 에러로 끝남 | (a) 에러 출력에 `output.result.messages` 가 있으면 이 노드의 대화로 바꾸고 끝에 `system_error` 를 붙임. 결과 상세도 이 노드를 고름 (b) 에러 출력에 대화가 없으면 앞 노드의 대화를 그대로 두고 `system_error` 를 붙이지 않음 (c) 같은 노드에서 `failed` 로 끝난 행을 재시도한 행이면 보이던 대화 끝에 붙임 | `use-execution-events.test.ts` |
 
