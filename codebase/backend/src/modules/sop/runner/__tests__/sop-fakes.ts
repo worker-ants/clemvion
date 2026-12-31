@@ -356,7 +356,9 @@ export class FakeApprovals implements SopApprovalPort {
     }
   }
 
+  /** 새 요청으로 쓴다. 저장소처럼 앞선 결정의 반영 표시도 지운다. */
   put(id: string, patch: Partial<SopApprovalRecord> = {}): void {
+    this.applied.delete(id);
     this.rows.set(id, {
       approvalRequestId: id,
       status: 'pending',
