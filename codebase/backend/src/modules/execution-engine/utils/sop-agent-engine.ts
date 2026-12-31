@@ -36,7 +36,7 @@ import {
   type SopApprovalDb,
   type SopApprovalSignalRow,
   type SopApprovalTurnWrite,
-} from '../../sop/approval/sop-approval-request.store';
+} from '../../sop/approval';
 import {
   insertSopTraceEvents,
   type SopTraceEventInsert,

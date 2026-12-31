@@ -20,7 +20,7 @@ import { isRetryingLastTurn } from '../executions/utils';
 import { Node } from '../nodes/entities/node.entity';
 import { ExecutionContext } from '../../nodes/core/node-handler.interface';
 import { ExecutionContextService } from './context/execution-context.service';
-import { reopenSopApprovalsForRetry } from '../sop/approval/sop-approval-request.store';
+import { reopenSopApprovalsForRetry } from '../sop/approval';
 import {
   RETRIED_NODE_EXECUTION_KEY,
   RETRY_CALL_DEPTH_KEY,

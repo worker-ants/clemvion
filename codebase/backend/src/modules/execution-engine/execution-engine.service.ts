@@ -89,7 +89,7 @@ import {
   closeSopApprovalsForExecutionEnd,
   sopApprovalHoldsExecution,
   sopApprovalTookWait,
-} from '../sop/approval/sop-approval-request.store';
+} from '../sop/approval';
 import {
   type AbandonedChild,
   StuckExecutionRecoveryService,

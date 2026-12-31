@@ -94,7 +94,7 @@ import {
   type SopTurnRecord,
 } from './utils/sop-agent-engine';
 import { SopApprovalNotifier } from '../sop/approval/sop-approval-notifier';
-import { readSopApprovalSignal } from '../sop/approval/sop-approval-request.store';
+import { readSopApprovalSignal } from '../sop/approval';
 import { logSopTraceViolations } from '../sop/metrics/sop-violation-log';
 
 /**
