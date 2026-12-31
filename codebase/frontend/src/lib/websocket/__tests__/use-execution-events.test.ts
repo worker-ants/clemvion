@@ -2480,7 +2480,7 @@ describe("useExecutionEvents", () => {
       },
       {
         nodeType: "sop_agent",
-        // SOP 에이전트의 설정 에코에는 `mode` 가 없다(`buildConfigEcho`).
+        // SOP 에이전트의 설정 에코에는 `mode` 가 없다(`buildSopAgentConfigEcho`).
         config: { procedureBookId: "book-1", model: "gpt-4o" },
         acceptsRetry: true,
       },

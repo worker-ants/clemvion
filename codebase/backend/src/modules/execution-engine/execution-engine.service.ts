@@ -150,6 +150,7 @@ import {
 import { NodeHandlerRegistry } from '../../nodes/core/node-handler.registry';
 import { carryStateFields } from '../../nodes/ai/shared/customer-message-carry';
 import {
+  maxCollectionRetriesOf,
   memoryCheckpointFields,
   restoreMemorySettings,
   restoreTurnLimits,
@@ -657,14 +658,6 @@ const CHECKPOINT_ELIGIBLE_NODE_TYPES = new Set([
   // SOP 에이전트 노드 — 체크포인트 필드는 `SOP_CHECKPOINT_KEYS` (CLE-NODE-SOP-EXEC 「재개 체크포인트」).
   SOP_AGENT_NODE_TYPE,
 ]);
-
-/**
- * `information_extractor` 핸들러의 `maxCollectionRetries` 기본값.
- * `CHECKPOINT_SCHEMA_VERSION` 옆에 선언해 checkpoint 스키마 관련 상수를 한곳에
- * 모은다. `buildRetryReentryState` 의 `?? 3` 을 이 상수로 교체해 IE 핸들러
- * 기본값과의 동기화를 문서화한다.
- */
-const DEFAULT_IE_MAX_COLLECTION_RETRIES = 3;
 
 function clampNodeErrorMessage(raw: string): string {
   return raw.length > NODE_ERROR_MESSAGE_MAX_LEN
@@ -6573,9 +6566,7 @@ export class ExecutionEngineService
       outputSchema: resolvedConfig.outputSchema ?? [],
       examples: resolvedConfig.examples ?? [],
       instructions: resolvedConfig.instructions ?? '',
-      maxCollectionRetries:
-        resolvedConfig.maxCollectionRetries ??
-        DEFAULT_IE_MAX_COLLECTION_RETRIES,
+      maxCollectionRetries: maxCollectionRetriesOf(resolvedConfig),
       partialResult: resumeFields.partialResult ?? {},
       collectionRetryCount:
         typeof resumeFields.collectionRetryCount === 'number'

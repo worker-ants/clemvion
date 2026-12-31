@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR-OUTPUT"
 title: "정보 추출기 노드 — 출력 구조와 에러"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-EXTRACTOR"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-EXTRACTOR"]
 area: "CLE-NODE-AI"
-content_hash: "f0394497ba22bfdb65f2902d95aaf6c8175ae8572e4ad7a2a8ff5752158ff188"
+content_hash: "10ab6290ca3a6ec84f43fd503eaed8b52db7c1c27f84dd2148dcfaa2446d29dd"
 read_as: "approved_fallback"
-task: "CLE-T-8MR72P"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "9767ceef9e9cd80de6558c224a596a25a152b2fb02686e3efd14b5a86b4e60a3"
-etag: "sha256-b82e1768c96f6717e2ce695ebfd053bee34b08554bdd51ee9030b165754d4fb5"
+mirror_sha256: "2ce59552c41328c0dc54a626fd9d30bcbec239063dd0ff71aaf8108aa5e7458c"
+etag: "sha256-12e221a894307df03646ebe85b8b6d0521cea3169b651e2b67e2ef091ea3dc43"
 ---
 ## 개요
 
@@ -24,7 +24,19 @@ etag: "sha256-b82e1768c96f6717e2ce695ebfd053bee34b08554bdd51ee9030b165754d4fb5"
 
 출력은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 11 형식을 따른다. JSON 예시는 `undefined` 필드를 빼고 최상위 키는 5필드만 쓴다. 멀티턴 입력 대기·재개는 Principle 4 에 따라 내부 `_resumeState` 를 함께 싣고 표현식 계층에는 노출하지 않는다. 옛 `output.output.extracted.*` 이중 중첩 형식은 폐기했다(Principle 8).
 
-**설정 에코 정책** (Principle 7): 모든 종결·입력 대기·재개 시점에서 `config` 는 사용자가 입력한 원본 값(`{{ ... }}` 보존)을 에코한다. 멀티턴 재개 턴에서는 엔진이 `state.rawConfig` 로 같은 원본을 운반한다. 고정 범위는 한 턴이고, 매 턴 재개 때 현재 `node.config` 에서 새로 유도해 다시 고정한다(D3 fresh-per-turn, [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md)). 후속 노드는 `$node["X"].config.{mode, model, schema, instructions, examples, inputField, maxTurns, maxCollectionRetries}` 로 원본을 읽고, 평가된 모델 ID 는 `meta.model` 에서 읽는다. 출력 스키마는 원본 필드명 `outputSchema` 가 아니라 `schema` 키로 에코된다. 정의가 갈린다. [미결 사항](CLE-NODE-EXTRACTOR.md#미결-사항) 참조. `includeSystemContext`·`systemContextSections` 는 기본값과 같으면 뺀다.
+**설정 에코 정책** (Principle 7): 모든 종결·입력 대기·재개 시점에서 `config` 는 사용자가 입력한 원본 값(`{{ ... }}` 보존)을 에코한다. 멀티턴 재개 턴에서는 엔진이 `state.rawConfig` 로 같은 원본을 운반한다. 고정 범위는 한 턴이고, 매 턴 재개 때 현재 `node.config` 에서 새로 유도해 다시 고정한다(D3 fresh-per-turn, [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md)). 후속 노드는 `$node["X"].config.<필드>` 로 원본을 읽고, 평가된 모델 ID 는 `meta.model` 에서 읽는다. 출력 스키마는 원본 필드명 `outputSchema` 가 아니라 `schema` 키로 에코된다. 정의가 갈린다. [미결 사항](CLE-NODE-EXTRACTOR.md#미결-사항) 참조.
+
+모든 출력이 아래 필드를 같은 키로 싣는다([명시 나열](../CLE-NODE/CLE-NODE-OUTPUT-ECHO.md#명시-나열) 규칙 4). 표기는 [설정 에코 표의 범례](../CLE-NODE/CLE-NODE-OUTPUT-ECHO.md#설정-에코-표의-범례)를 따른다. 아래 케이스별 예시와 표에는 그 케이스에 필요한 필드만 적는다.
+
+| 필드 | 설정하지 않았을 때 |
+|------|------|
+| `mode` | 핸들러가 `single_turn` 을 채운다 |
+| `model` | 핸들러가 LLM 설정의 기본 모델을 채운다 |
+| `maxTurns` | 핸들러가 10 을 채운다. 0 은 제한 없음 |
+| `maxCollectionRetries` | 핸들러가 3 을 채운다 |
+| `llmConfigId?` · `inputField?` · `schema?` · `examples?` · `instructions?` | [설정](CLE-NODE-EXTRACTOR.md#설정)의 기본값과 같다 |
+| `contextScope?` · `contextScopeN?` · `contextInjectionMode?` · `includeToolTurns?` · `excludeFromConversationThread?` · `includeSystemContext?` · `systemContextSections?` | 위와 같다 |
+| `memoryStrategy?` · `memoryKey?` · `memoryTopK?` · `memoryThreshold?` · `memoryTtlDays?` · `embeddingModelConfigId?` · `extractionModelConfigId?` | 위와 같다 |
 
 | 케이스 | 포트 | status |
 |------|------|------|
@@ -198,7 +210,7 @@ etag: "sha256-b82e1768c96f6717e2ce695ebfd053bee34b08554bdd51ee9030b165754d4fb5"
 
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
-| `config.schema`·`config.mode`·`config.maxCollectionRetries` | | 설정 에코 | `maxCollectionRetries` 는 대기 화면 진행률 표시용(`output.partial.collectionRetryCount` 와 비교) |
+| `config.*` | | 설정 에코 | 위 설정 에코 정책의 필드. `maxCollectionRetries` 는 대기 화면 진행률 표시에 쓴다(`output.partial.collectionRetryCount` 와 비교) |
 | `output.result.messages` | `ChatMessage[]` | 핸들러 | 누적 대화(system·user·assistant·tool). AI 에이전트와 같은 구조다. 예시에서는 시스템 메시지를 생략했다. 시스템 메시지는 WS 이벤트에서만 뺀다 |
 | `output.result.message` | string | 핸들러 | 가장 최근 assistant 후속 질문 |
 | `output.result.turnCount` | number | 핸들러 | 지금까지 진행한 턴 수. 분모 `maxTurns` 는 `config.maxTurns` 에서 읽는다 |
@@ -284,7 +296,7 @@ etag: "sha256-b82e1768c96f6717e2ce695ebfd053bee34b08554bdd51ee9030b165754d4fb5"
 
 ```jsonc
 {
-  "config": { /* multiTurnConfigEcho — 원본 mode/model/schema/instructions/examples/inputField/maxTurns/maxCollectionRetries */ },
+  "config": { /* 설정 에코. 입력 대기와 같은 필드 */ },
   "output": {
     "result": {
       "extracted": { /* 출력 스키마 전 필드, 미수집은 null */ },
@@ -359,7 +371,7 @@ etag: "sha256-b82e1768c96f6717e2ce695ebfd053bee34b08554bdd51ee9030b165754d4fb5"
 
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
-| `config.*` | 원본 `multiTurnConfigEcho` | 설정 에코 | 엔진이 운반한 `state.rawConfig` 에서 에코 |
+| `config.*` | | 설정 에코 | 엔진이 운반한 `state.rawConfig` 에서 에코 |
 | `output.result.extracted` | `Record<string, unknown>` | 핸들러 | 스키마 전 필드, 미수집은 `null` |
 | `output.result.endReason` | `'completed'` / `'user_ended'` / `'max_turns'` / `'max_retries'` | 핸들러 | 종료 사유 |
 | `output.result.turnCount` | number | 핸들러 | 실제 진행 턴 수 |
@@ -391,9 +403,11 @@ etag: "sha256-b82e1768c96f6717e2ce695ebfd053bee34b08554bdd51ee9030b165754d4fb5"
 
 ## Rationale
 
-### 설정 에코 기본값 생략
+### 모든 출력에 같은 설정 필드를 싣는다
 
-`includeSystemContext`·`systemContextSections` 는 기본값과 같으면 설정 에코에서 뺀다([AI 노드 공통](CLE-NODE-AI-COMMON.md)).
+결정일: 2026-12-31
+
+예전에는 시스템 컨텍스트 두 필드가 기본값과 같으면 뺐고 입력 대기 출력에는 세 필드(`schema` · `mode` · `maxCollectionRetries`)만 실었다. 그래서 대기 화면과 다음 노드가 `config.maxTurns` 를 읽지 못했다. 근거와 기각한 대안은 [설정 에코](../CLE-NODE/CLE-NODE-OUTPUT-ECHO.md#ai-노드도-모든-출력에-모든-필드를-싣는다)에 있다.
 
 ### 재개 스냅샷을 구현하고 시점을 LLM 호출 전으로 고친다
 

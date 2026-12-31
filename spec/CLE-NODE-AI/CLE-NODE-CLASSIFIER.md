@@ -2,19 +2,19 @@
 id: "CLE-NODE-CLASSIFIER"
 title: "텍스트 분류기 노드"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
 requirements: ["REQ-CLASSIFY-001", "REQ-CLASSIFY-002", "REQ-CLASSIFY-003", "REQ-CLASSIFY-004", "REQ-CLASSIFY-005", "REQ-CLASSIFY-006", "REQ-CLASSIFY-007", "REQ-CLASSIFY-008", "REQ-CLASSIFY-009", "REQ-CLASSIFY-010", "REQ-CLASSIFY-011", "REQ-CLASSIFY-012", "REQ-CLASSIFY-013", "REQ-CLASSIFY-014", "REQ-CLASSIFY-015", "REQ-CLASSIFY-016", "REQ-CLASSIFY-017", "REQ-CLASSIFY-018", "REQ-CLASSIFY-019", "REQ-CLASSIFY-020"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "442be644dc57ae2a992a06069a5cbdf8f65e104f2059a4d9165e6d1af16b5dc1"
+content_hash: "8a0e885faca70c9614475f23bdd04f8f5e5f033bb9b9bd993462e074e5962418"
 read_as: "approved_fallback"
-task: "CLE-T-EYVHR7"
+task: "CLE-T-2Y7K56"
 source_paths: ["spec/4-nodes/3-ai/2-text-classifier.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "9f04d2037ca91c585c2acca78925e97573d14ca3dcbd00cbac1aec4baafb3060"
-etag: "sha256-e15e9cda77d58fda5d625d595d30bbcf7a08f620f9a5374fdc9919e7f00434d5"
+mirror_sha256: "7e8d3882038fd08445ae0e655853208d6087c9a99de7374f30e333cf5a11a387"
+etag: "sha256-d7318a238f73e37764dc9de6affa663e1d2833dac034a0e0e4019d41fa5383f0"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/3-ai/2-text-classifier.md`, `spec/4-nodes/3-ai/_product-overview.md` (§3.3), `spec/4-nodes/_product-overview.md` (§6.2) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -174,22 +174,23 @@ etag: "sha256-e15e9cda77d58fda5d625d595d30bbcf7a08f620f9a5374fdc9919e7f00434d5"
 
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
-| `config.categories` | CategoryDef[] | 설정 에코(Principle 7) | 사용자가 입력한 원본 카테고리(id 포함, 없을 수 있음) |
+| `config.categories` | CategoryDef[] | 설정 에코 | 사용자가 입력한 원본 카테고리(id 포함, 없을 수 있음) |
 | `config.inputField` | String | 설정 에코 | 원본 표현식(`{{ }}` 보존) |
-| `config.multiLabel` | Boolean | 설정 에코 | `false` |
-| `config.model`·`config.llmConfigId`·`config.instructions` | String? | 설정 에코 | 설정한 경우만 |
+| `config.multiLabel` | Boolean | 설정 에코 | 핸들러가 기본값 `false` 를 채운다 |
+| `config.llmConfigId?`·`model?`·`instructions?`·`includeConfidence?`·`includeEvidence?` | | 설정 에코 | 설정하지 않으면 [설정](#설정)의 기본값과 같다 |
+| `config.contextScope?`·`contextScopeN?`·`contextInjectionMode?`·`includeToolTurns?`·`excludeFromConversationThread?`·`includeSystemContext?`·`systemContextSections?` | | 설정 에코 | 위와 같다 |
 | `output.result.category` | String \| null | 핸들러 반환 | 매칭된 카테고리 `name`. 실패 시 `null`(`port: 'fallback'`) |
 | `output.result.confidence` | number? | 핸들러 반환 | `includeConfidence: true` 일 때만. `0` 도 정상 값이라 falsy 처리하지 않는다 |
 | `output.result.evidence` | string[]? | 핸들러 반환 | `includeEvidence: true` 일 때만. 매칭 실패나 LLM 미반환이면 `[]`. 최대 20개, 항목당 200자 이하 |
-| `output.result.originalInput` | String | 핸들러 반환 | LLM 에 넣은 풀린 입력(디버깅용, `config.inputField` 원본과 직교) |
-| `meta.durationMs` | number | 핸들러 반환 | `execute()` 진입부터 LLM 호출 완료 직후까지(ms). 모든 케이스가 같은 기준 |
+| `output.result.originalInput` | String | 핸들러 반환 | LLM 에 넣은 풀린 입력(디버깅용) |
+| `meta.durationMs` | number | 핸들러 반환 | `execute()` 진입부터 LLM 호출 완료 직후까지(ms) |
 | `meta.model` | String | 핸들러 반환 | 실제로 부른 모델 ID |
 | `meta.{inputTokens, outputTokens, totalTokens}` | number | 핸들러 반환 | 토큰 사용량 |
 | `meta.thinkingTokens` | number? | 핸들러 반환 | 모델이 보고할 때만 |
 | `meta.llmCalls` | Array | 핸들러 반환 | LLM 호출 기록(`requestPayload`·`responsePayload`·`durationMs`). AI 에이전트·정보 추출기의 `turnDebug` 대신 쓰는 평면 구조다 |
 | `meta.contextInjection` | object? | 핸들러 반환 | `contextScope ≠ 'none'` 이고 스레드가 비지 않았을 때만. `{ appliedScope, appliedMode, injectedTurns, droppedTurns, totalInjectedChars }`. 적용 결과이지 설정 에코가 아니다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)) |
 | `port` | String | 핸들러 반환 | 성공이면 `<category.id>` 또는 `class_${i}`, 실패면 `'fallback'` |
-| `status` | `'ended'` | 핸들러 반환 | 종결 상태(Principle 0) |
+| `status` | `'ended'` | 핸들러 반환 | 종결 상태 |
 
 `fallback` 변형은 `output.result` 가 `{ "category": null, "confidence": 0.1, "evidence": [], "originalInput": "Random off-topic text" }` 이고 `port` 가 `"fallback"` 이다. 나머지 구조는 같다.
 
@@ -233,13 +234,11 @@ etag: "sha256-e15e9cda77d58fda5d625d595d30bbcf7a08f620f9a5374fdc9919e7f00434d5"
 
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
-| `config.multiLabel` | Boolean | 설정 에코 | `true` |
 | `output.result.categories` | Array<{name, confidence?, evidence?}> | 핸들러 반환 | 매칭된 카테고리 배열. 등록되지 않은 이름은 거른다. 매칭이 없으면 `[]` |
 | `output.result.categories[i].name` | String | 핸들러 반환 | 카테고리 이름 |
 | `output.result.categories[i].confidence` | number? | 핸들러 반환 | `includeConfidence: true` 일 때만 |
 | `output.result.categories[i].evidence` | string[]? | 핸들러 반환 | `includeEvidence: true` 일 때만. 부분 문자열 대체 매칭이면 `[]` |
-| `output.result.originalInput` | String | 핸들러 반환 | LLM 에 넣은 풀린 입력 |
-| `meta.contextInjection` | object? | 핸들러 반환 | 단일 레이블과 같음 |
+| `config.*`, `output.result.originalInput`, `meta.contextInjection` | | | 단일 레이블과 같음 |
 | `port` | string[] \| `'fallback'` | 핸들러 반환 | 매칭된 포트 id 배열(Principle 5 fan-out). 매칭이 없으면 `'fallback'` |
 | `status` | `'ended'` | 핸들러 반환 | 종결 상태 |
 
@@ -344,7 +343,7 @@ JSON 파싱에 실패하면 부분 문자열 대체 매칭으로 회복하므로
 
 ### 노드 단독 결정이 없는 이유
 
-이 노드는 공통 규약을 그대로 따른다. 출력 묶음·토큰 회계·대화 맥락 설정·시스템 컨텍스트 접두의 결정 근거는 [AI 노드 공통](CLE-NODE-AI-COMMON.md) 에 있다. `includeSystemContext`·`systemContextSections` 는 기본값과 같으면 설정 에코에서 뺀다.
+이 노드는 공통 규약을 그대로 따른다. 출력 묶음·토큰 회계·대화 맥락 설정·시스템 컨텍스트 접두의 결정 근거는 [AI 노드 공통](CLE-NODE-AI-COMMON.md) 에 있다.
 
 ### 메모리 전략이 없는 이유
 

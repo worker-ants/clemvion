@@ -2471,7 +2471,7 @@ describe('AiAgentHandler', () => {
       expect(config.conditions).toHaveLength(1);
     });
 
-    it('omits empty knowledgeBases / conditions arrays (symmetric with waiting echo)', () => {
+    it('빈 knowledgeBases · conditions 도 저장한 값 그대로 싣는다', () => {
       const result = handler.buildMultiTurnFinalOutput(
         [],
         '',
@@ -2486,8 +2486,6 @@ describe('AiAgentHandler', () => {
         },
         undefined,
         [],
-        // Empty arrays must not surface — same guard as the initial /
-        // resumed waiting tick echoes (`Array.isArray(...) && length > 0`).
         {
           mode: 'multi_turn',
           model: 'gpt-4o',
@@ -2497,8 +2495,8 @@ describe('AiAgentHandler', () => {
       );
       const config = (result as unknown as Record<string, unknown>)
         .config as Record<string, unknown>;
-      expect(config.knowledgeBases).toBeUndefined();
-      expect(config.conditions).toBeUndefined();
+      expect(config.knowledgeBases).toEqual([]);
+      expect(config.conditions).toEqual([]);
     });
 
     it('falls back to fallbackModel when rawConfig is omitted', () => {
@@ -2519,9 +2517,9 @@ describe('AiAgentHandler', () => {
       const config = r.config as Record<string, unknown>;
       expect(config.mode).toBe('multi_turn');
       expect(config.model).toBe('gpt-4o');
-      // Optional raw-only fields are absent when rawConfig is missing.
-      expect(config.systemPrompt).toBeUndefined();
-      expect(config.maxTurns).toBeUndefined();
+      // 원본 설정이 없으면 값은 비고 턴 한도만 기본값으로 채운다.
+      expect(config).toHaveProperty('systemPrompt', undefined);
+      expect(config.maxTurns).toBe(20);
     });
   });
 

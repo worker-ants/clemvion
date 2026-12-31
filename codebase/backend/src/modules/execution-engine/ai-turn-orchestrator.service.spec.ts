@@ -3693,7 +3693,7 @@ describe('AiTurnOrchestrator', () => {
         type,
         category: NodeCategory.AI,
         label: type,
-        config: { mode: 'multi_turn', fromNodeConfig: true },
+        config: { mode: 'multi_turn', systemPrompt: '친절하게', apiKey: 'x' },
       }) as unknown as Node;
 
     type CapturedAtHandler = {
@@ -4018,7 +4018,7 @@ describe('AiTurnOrchestrator', () => {
       },
     );
 
-    it('직전 대기 스냅샷이 없으면 node.config 를 설정 에코로 쓰고 사용자 메시지 하나로 시작한다', async () => {
+    it('직전 대기 스냅샷이 없으면 노드 설정에서 선언된 필드만 에코하고 사용자 메시지 하나로 시작한다', async () => {
       const node = makeNode('node-resumed-empty', 'ai_agent');
       const { seen } = registerCapturingHandler('ai_agent', node.id);
       contextService.createContext(executionId, workflowId);
@@ -4029,7 +4029,11 @@ describe('AiTurnOrchestrator', () => {
       expect(mockNodeExecutionRepo.update).not.toHaveBeenCalled();
 
       expect(seen.structured).toEqual({
-        config: { mode: 'multi_turn', fromNodeConfig: true },
+        config: expect.objectContaining({
+          mode: 'multi_turn',
+          model: 'gpt',
+          systemPrompt: '친절하게',
+        }) as unknown,
         output: {
           result: { messages: [{ role: 'user', content: '안녕하세요' }] },
           interaction: {
@@ -4042,6 +4046,8 @@ describe('AiTurnOrchestrator', () => {
         status: 'resumed',
         _resumeState: turnResumeState,
       });
+      // 스키마에 없는 값은 싣지 않는다.
+      expect(seen.structured?.config).not.toHaveProperty('apiKey');
     });
 
     it('turn 경계에서 취소를 관측하면 재개 스냅샷을 싣지 않는다', async () => {

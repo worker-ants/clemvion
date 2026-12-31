@@ -1,9 +1,6 @@
-import {
-  buildSystemContextSchemaFields,
-  pickNonDefaultSystemContext,
-} from './system-context-schema';
+import { buildSystemContextSchemaFields } from './system-context-schema';
 
-// spec: spec/4-nodes/3-ai/0-common.md §11.1 / §11.7
+// spec: spec/4-nodes/3-ai/0-common.md §11.1
 
 describe('system-context-schema', () => {
   describe('buildSystemContextSchemaFields', () => {
@@ -40,79 +37,6 @@ describe('system-context-schema', () => {
       const sectionsDefault = fields.systemContextSections.parse(undefined);
       expect(includeDefault).toBe(true);
       expect(sectionsDefault).toEqual(['time', 'timezone']);
-    });
-  });
-
-  describe('pickNonDefaultSystemContext (spec §11.7)', () => {
-    it('returns {} when both fields are absent (legacy row)', () => {
-      expect(pickNonDefaultSystemContext({})).toEqual({});
-    });
-
-    it('returns {} when both fields equal defaults', () => {
-      expect(
-        pickNonDefaultSystemContext({
-          includeSystemContext: true,
-          systemContextSections: ['time', 'timezone'],
-        }),
-      ).toEqual({});
-    });
-
-    it('treats sections order/dup as equivalent to default', () => {
-      expect(
-        pickNonDefaultSystemContext({
-          systemContextSections: ['timezone', 'time', 'time'],
-        }),
-      ).toEqual({});
-    });
-
-    it('echoes includeSystemContext when user opts out', () => {
-      expect(
-        pickNonDefaultSystemContext({
-          includeSystemContext: false,
-          systemContextSections: ['time', 'timezone'],
-        }),
-      ).toEqual({ includeSystemContext: false });
-    });
-
-    it('skips sections entirely when includeSystemContext is explicit false (noise trim)', () => {
-      expect(
-        pickNonDefaultSystemContext({
-          includeSystemContext: false,
-          systemContextSections: ['workspace', 'node'],
-        }),
-      ).toEqual({ includeSystemContext: false });
-    });
-
-    it('echoes only sections when user changes sections but keeps include=true (default)', () => {
-      expect(
-        pickNonDefaultSystemContext({
-          includeSystemContext: true,
-          systemContextSections: ['time', 'timezone', 'workspace'],
-        }),
-      ).toEqual({
-        systemContextSections: ['time', 'timezone', 'workspace'],
-      });
-    });
-
-    it('echoes empty sections array (treated as explicit opt-out variant)', () => {
-      expect(
-        pickNonDefaultSystemContext({
-          systemContextSections: [],
-        }),
-      ).toEqual({ systemContextSections: [] });
-    });
-
-    it('ignores unrelated config fields', () => {
-      expect(
-        pickNonDefaultSystemContext({
-          model: 'gpt-4o',
-          systemPrompt: 'You are…',
-        }),
-      ).toEqual({});
-    });
-
-    it('returns {} when rawConfig is undefined', () => {
-      expect(pickNonDefaultSystemContext(undefined)).toEqual({});
     });
   });
 });

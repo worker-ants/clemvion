@@ -788,6 +788,9 @@ describe('InformationExtractorHandler', () => {
       expect(output.config).toEqual({
         schema: rawSchema,
         mode: 'multi_turn',
+        model: 'gpt-4o',
+        inputField: '{{ $node["Chat"].output.message }}',
+        maxTurns: 5,
         maxCollectionRetries: '{{ vars.retries }}',
       });
       // 다음 턴의 LLM 호출은 평가된 스키마를 쓴다(원본 에코와 무관).
@@ -1081,6 +1084,10 @@ describe('InformationExtractorHandler', () => {
       expect(output.config).toEqual({
         schema: multiTurnSchema,
         mode: 'multi_turn',
+        model: 'gpt-4o',
+        instructions: '',
+        examples: [],
+        maxTurns: 5,
         maxCollectionRetries: 3,
       });
     });
@@ -1113,6 +1120,8 @@ describe('InformationExtractorHandler', () => {
       expect(output.config).toEqual({
         schema: rawSchema,
         mode: 'multi_turn',
+        model: 'gpt-4o',
+        maxTurns: 10,
         maxCollectionRetries: '{{ vars.retries }}',
       });
     });

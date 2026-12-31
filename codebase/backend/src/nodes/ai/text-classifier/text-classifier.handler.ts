@@ -14,7 +14,6 @@ import { ChatResult } from '../../../modules/llm/interfaces/llm-client.interface
 import { truncateForErrorDetails } from '../../core/error-codes';
 import { textClassifierNodeMetadata } from './text-classifier.schema';
 import { buildSystemContextPrefixFromContext } from '../shared/system-context-prefix';
-import { pickNonDefaultSystemContext } from '../shared/system-context-schema';
 import { injectConversationContext } from '../shared/conversation-context-injection';
 import { rethrowIfNodeCancelled } from '../shared/llm-cancellation';
 import type { ChatMessage } from '../../../modules/llm/interfaces/llm-client.interface';
@@ -35,6 +34,34 @@ interface Category {
  */
 function buildCategoryPortIds(categories: Category[]): string[] {
   return categories.map((c, i) => resolveStablePortId(c.id, `class_${i}`));
+}
+
+/**
+ * 텍스트 분류기의 설정 에코. 모든 출력이 이 함수를 쓴다(CLE-NODE-OUTPUT-ECHO 「명시 나열」 규칙 4). 작성자가 저장한 원본 값을 싣고
+ * 설정하지 않은 필드도 키를 둔다. `multiLabel` 은 기본값을 채운다. 스키마에 필드를 더하면 여기에도 더한다.
+ *
+ * @param raw 저장된 노드 설정
+ */
+export function buildTextClassifierConfigEcho(
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  return {
+    llmConfigId: raw.llmConfigId,
+    model: raw.model,
+    inputField: raw.inputField,
+    categories: raw.categories,
+    instructions: raw.instructions,
+    includeConfidence: raw.includeConfidence,
+    includeEvidence: raw.includeEvidence,
+    multiLabel: raw.multiLabel ?? false,
+    contextScope: raw.contextScope,
+    contextScopeN: raw.contextScopeN,
+    contextInjectionMode: raw.contextInjectionMode,
+    includeToolTurns: raw.includeToolTurns,
+    excludeFromConversationThread: raw.excludeFromConversationThread,
+    includeSystemContext: raw.includeSystemContext,
+    systemContextSections: raw.systemContextSections,
+  };
 }
 
 export class TextClassifierHandler implements NodeHandler {
@@ -106,25 +133,10 @@ export class TextClassifierHandler implements NodeHandler {
     const includeEvidence = (config.includeEvidence as boolean) ?? false;
     const multiLabel = (config.multiLabel as boolean) ?? false;
 
-    // CONVENTIONS Principle 7 — config echoes raw inputField (`{{ ... }}`
-    // template preserved) and raw categories. Engine resolves expressions
-    // before dispatch so the local variables above hold evaluated values
-    // for runtime use.
-    const rawConfig = context.rawConfig ?? config;
-    const configEcho = {
-      categories: (rawConfig.categories as Category[]) ?? categories,
-      inputField: rawConfig.inputField ?? inputField,
-      multiLabel: rawConfig.multiLabel ?? multiLabel,
-      ...(rawConfig.llmConfigId !== undefined
-        ? { llmConfigId: rawConfig.llmConfigId }
-        : {}),
-      ...(rawConfig.model !== undefined ? { model: rawConfig.model } : {}),
-      ...(rawConfig.instructions !== undefined
-        ? { instructions: rawConfig.instructions }
-        : {}),
-      // spec §11.7 — default 일치 시 생략, 명시 변경 시 echo.
-      ...pickNonDefaultSystemContext(rawConfig),
-    };
+    // 앞에서 읽은 값은 평가된 값이라 원본 설정(`{{ … }}` 보존)을 따로 에코한다.
+    const configEcho = buildTextClassifierConfigEcho(
+      context.rawConfig ?? config,
+    );
 
     const workspaceId = (context.variables?.__workspaceId as string) || '';
     const llmConfig = await this.llmService.resolveConfig(

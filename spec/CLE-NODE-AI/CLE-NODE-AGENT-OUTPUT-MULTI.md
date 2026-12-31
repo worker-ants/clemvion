@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-MULTI"
 title: "AI 에이전트 노드 출력 — 멀티턴"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "acb818e04fa0ce80cbee193a86015a90abe59d86c4c1fa8060b476cd132a5a8e"
+content_hash: "51fe5d6ee5149477a544a0de9e6845e6bd800ecb3d55dbb8f5cc65c8a13e0b79"
 read_as: "approved_fallback"
-task: "CLE-T-8MR72P"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "d07e7c73e9fdee1e6f93457508f5148dfbd22d8ef72844e351daa3233e5bc6c5"
-etag: "sha256-c6d48392afa772a9227475827d6c2ea8da16878771afce0bfff473910a7fe38d"
+mirror_sha256: "c94a6088ce91a06507bf4c7e476560bbc96b448ac69681ffc757e7b943a1ea85"
+etag: "sha256-5ba8214e88ad6b569f616a17d69bbf859130303ddcd65313b2bd7b01283cce7b"
 ---
 ## 개요
 
@@ -86,7 +86,6 @@ etag: "sha256-c6d48392afa772a9227475827d6c2ea8da16878771afce0bfff473910a7fe38d"
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
 | `config.*` | 원본 에코 | Principle 7 | 첫 턴은 `context.rawConfig`, 후속 턴은 `state.rawConfig`. 고정 범위는 한 턴 |
-| `config.carryOverMessage?` | boolean | Principle 7 | [고객 메시지 이어받기](CLE-NODE-AGENT-CARRY.md#켜고-끄기). 설정하지 않으면 꺼진 것과 같다 |
 | `output.result.messages` | ChatMessage[] | 런타임 누적 | 첫 진입에는 시스템 메시지와 앞 노드에서 주입한 메시지만 있다. 턴마다 user·assistant·tool 이 쌓인다. 시스템 메시지는 재개 · 종결 출력에도 남고(예시에서는 생략) WS 이벤트에서만 뺀다. 앞 노드에서 주입한 메시지에는 `source: 'injected'` 가 남는다([AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#46-messagessource-표시) §4.6). 지우면 화면을 복원할 때 앞 노드의 메시지가 중복된다 |
 | `output.result.message` | string | 핸들러 반환 | 현재 턴 assistant 응답. 첫 진입 때는 `""` |
 | `output.result.turnCount` | number | 핸들러 반환 | 누적 턴 수(첫 진입 때 `0`). 진행률 분모는 `config.maxTurns` 다 |
@@ -155,7 +154,7 @@ etag: "sha256-c6d48392afa772a9227475827d6c2ea8da16878771afce0bfff473910a7fe38d"
 
 | 필드 | 타입 | 설명 |
 |------|------|------|
-| `config.*` | | 직전 대기 스냅샷의 설정 에코를 잇는다. 직전 스냅샷이 없으면(재시도로 다시 들어온 턴 등) 노드 설정을 쓴다 |
+| `config.*` | | 직전 대기 스냅샷의 설정 에코를 잇는다. 직전 스냅샷이 없으면(재시도로 다시 들어온 턴 등) 노드 설정에서 같은 필드를 고른다 |
 | `output.result.messages` | ChatMessage[] | 직전 대기의 누적 대화 끝에 사용자 메시지를 더한 값(모델 응답은 아직 없음). 폼 제출 턴은 더하지 않는다 |
 | `output.result` 의 다른 키 | | 직전 대기 값을 그대로 잇는다 |
 | `output.interaction.type` | `"message_received"` \| `"form_submitted"` | 사용자 입력 기록 종류(Principle 4.5). `render_form` 폼을 제출한 턴은 `form_submitted` 다 |
@@ -396,4 +395,3 @@ form · buttons 경로만 `resumed` 스냅샷을 내던 계약을 사람 결정�
 결정일: 2026-12-20
 
 핸들러는 전부터 폼 정보를 `output.interaction` 에 실었지만 이 문서의 입력 대기 표에는 없었다. 실행 화면을 새로 열면 대기 이벤트를 받지 못하므로 화면은 저장된 이 필드로 폼을 복원한다. 화면이 읽는 값이 되었으므로 계약으로 적었다. 이 값은 사용자 입력 기록이 아니라서 노드 출력 규약 Principle 4 의 예외다. 구현이 먼저 있어 이름과 자리를 그대로 두었다. `output.interaction` 이 있는지만 보고 재개된 출력이라고 판단하면 안 되고 `status` 나 `type` 을 봐야 한다. 저장 형태와 조회 응답의 마스킹은 바꾸지 않았다. 이 결정은 NERV Task `CLE-T-G4RZ2Y` 에서 내렸다.
-

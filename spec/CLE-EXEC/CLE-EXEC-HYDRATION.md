@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HYDRATION"
 title: "실행 화면 복원 규약"
 type: "convention"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "f6d084446bc3a7f172643e25bacf98fc5baca95359d22327d285bab2875658e1"
+content_hash: "65f32ac30137abb9565f1076e87f4612578b0e88cce604de26cee74ae143bc99"
 read_as: "approved_fallback"
-task: "CLE-T-8MR72P"
+task: "CLE-T-2Y7K56"
 source_paths: ["spec/conventions/data-hydration-surfaces.md"]
-mirror_sha256: "8c4f3e092fad7410f1ab39ac7e140f7e313a9d36f4a9c6ca58844ed9faaea3b9"
-etag: "sha256-a78f7c51d63fa2910e18153b2f8bb292af0228072f6165de40e640a06cce16f8"
+mirror_sha256: "364bf70be5aecf87c31e2e1c1d5c5ff7954eca3a80b792d215f4574aa6f084b7"
+etag: "sha256-cdd08dfff077f733ada3ecb4c24e96e127cbe09f5879b429af72ed5642cc6b74"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/data-hydration-surfaces.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -61,7 +61,7 @@ etag: "sha256-a78f7c51d63fa2910e18153b2f8bb292af0228072f6165de40e640a06cce16f8"
 | `output.interaction`(resumed · `render_form` 대기) | 멀티턴 `resumed` 일시 스냅샷(AI 메시지 턴 `message_received`, AI 폼 제출 턴 `form_submitted`, form·buttons 재개 틱), `ai_form_render` 대기. AI 경로의 형식과 저장 범위는 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 재개 절이 정한다. `render_form` 대기는 `{ type: 'ai_form_render', data: { toolCallId, formConfig }, receivedAt }` 을 싣고 형식은 [AI 에이전트 노드 출력 — 멀티턴](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-MULTI.md) 의 입력 대기 절이 정한다 | (a) `pauseForConversation` 의 대화 설정 부착 (b) WebSocket `handleAiMessage` (c) `buildConvConfigFromStructured`. `type` 이 `ai_form_render` 이면 `data` 의 `toolCallId` 와 `formConfig` 를 `waitingConversationConfig.pendingFormToolCall` 로 옮기고 대기 유형을 `ai_form_render` 로 둔다 |
 | 최상위 `conversationConfig` 의 `pendingConfirmations`, `pendingChoices` | SOP 에이전트 노드의 대기 출력([SOP 에이전트 노드 — 확인 카드와 선택지 「확인 카드」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드)) | (a) `buildConvConfigFromStructured` → `pauseForConversation` (b) `applyExecutionSnapshot` 대기 분기. 화면에 띄운 대기와 같은 노드이면 [새 입력 대기](#같은-노드의-다음-입력-대기)일 때만 (a) 를 부른다 |
 | `output.error`(멀티턴 에러 종료) | 멀티턴 `port: 'error'`. `buildMultiTurnFinalOutput` 의 `errorPayload` 경로(단일 출처 `codebase/backend/src/nodes/ai/ai-agent/ai-agent.handler.ts`). `details.retryable`·`retryAfterSec` 표준 필드는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 LLM 계열 `details` 공통 필드가 정한다 | (a) `parseHistoryMessages` 가 `output.error` 가 있는 멀티턴 종료 노드의 스레드 끝에 `system_error` 항목 합성. 소켓이 끊긴 사이 끝난 턴이면 `appendStoredMessages` 가 이 결과에서 새 항목을 골라 화면의 대화에 붙인다 (b) `threadTurnsToConversationItems` 의 `system_error` 출처 매핑 (c) `applyExecutionSnapshot` 의 종료 분기 (d) WebSocket `execution.node.failed`·에러가 있는 `node.completed` → `useExecutionStore` APPEND([대화 미리보기](CLE-EXEC-PREVIEW.md) 의 이벤트별 store 변환) |
-| `output.result.carriedMessage`, `config.carryOverMessage` | 앞의 값은 이어받은 적이 있는 노드의 종결 출력, 뒤의 값은 멀티턴 출력([고객 메시지 이어받기](../CLE-NODE-AI/CLE-NODE-AGENT-CARRY.md#출력과-상태)) | 없음. 백엔드가 이어받을지 정할 때만 쓴다. 화면은 [넘겨받은 고객 메시지](#넘겨받은-고객-메시지)를 글로 가린다 |
+| `output.result.carriedMessage`, `config.carryOverMessage` | 앞의 값은 이어받은 적이 있는 노드의 종결 출력, 뒤의 값은 모든 출력([고객 메시지 이어받기](../CLE-NODE-AI/CLE-NODE-AGENT-CARRY.md#출력과-상태)) | 없음. 백엔드가 이어받을지 정할 때만 쓴다. 화면은 [넘겨받은 고객 메시지](#넘겨받은-고객-메시지)를 글로 가린다 |
 | `meta.interactionType` | 모든 멀티턴 대기 | (a) `isConversationOutput` (b) `inferInteractionTypeFromNodeType` 대체 경로 (c) `applyExecutionSnapshot` 의 interactionType 분기 |
 | `meta.presentationCalls`, `meta.presentationSchemaViolations` | AI 에이전트의 `render_*` 호출 기록 | 디버그 패널만(대화 미리보기의 도구 항목) |
 

@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-SINGLE"
 title: "AI 에이전트 노드 출력 — 단일 턴"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "d7564012bf76cb6bf97b7f299762bfe48c5565f94e725a6c680c8f95a37e1a1c"
+content_hash: "2f7bf0826de871438e5ea4d1f54e288eb02381e081c2eed9ce4a0ad17642fa15"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "e4e5f2b38a873a3bf58a9f0109efe2d3e623931d81b36fcd72229f620aeda637"
-etag: "sha256-4a07c379e188f4e88917e0f181d84f3673eead627cd2d18e6a1f38e6eca47d88"
+mirror_sha256: "0ca8918e85bb1a88c0fb8878d2a65307840232ce0a8f5b4a7eeb8e02c314dd52"
+etag: "sha256-02f411e70f2ed9ae7f6429abc97c0c17b80ed7d64b130b7307e87ac74908d606"
 ---
 ## 개요
 
@@ -88,7 +88,7 @@ etag: "sha256-4a07c379e188f4e88917e0f181d84f3673eead627cd2d18e6a1f38e6eca47d88"
 
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
-| `config.*` | 사용자 입력 원본 | 설정 에코(Principle 7) | `mode`·`model`·`systemPrompt`·`userPrompt`·`responseFormat`·`conditions?`. 표현식 `{{ }}` 보존. `knowledgeBases` 등 이 출력에 없는 필드는 [설정 에코 정책](CLE-NODE-AGENT-OUTPUT.md#설정-에코-정책)의 표에 있다 |
+| `config.*` | 사용자 입력 원본 | 설정 에코(Principle 7) | 표현식 `{{ }}` 보존. 싣는 필드는 [설정 에코 정책](CLE-NODE-AGENT-OUTPUT.md#설정-에코-정책)의 표에 있다. 예시에는 일부만 적었다 |
 | `output.result.response` | string \| object | 핸들러 반환 | LLM 최종 응답. `responseFormat=json` 이면 파싱한 객체(파싱 실패 시 원문 문자열) |
 | `output.result.endReason` | `"out"` | 핸들러 반환 | 단일 턴 정상 종료 사유 |
 | `output.result.turnCount` | number | 핸들러 반환 | 단일 턴은 늘 `1` |

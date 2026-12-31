@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR"
 title: "정보 추출기 노드"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
 requirements: ["REQ-EXTRACT-001", "REQ-EXTRACT-002", "REQ-EXTRACT-003", "REQ-EXTRACT-004", "REQ-EXTRACT-005", "REQ-EXTRACT-006", "REQ-EXTRACT-007", "REQ-EXTRACT-008", "REQ-EXTRACT-009", "REQ-EXTRACT-010", "REQ-EXTRACT-011", "REQ-EXTRACT-012", "REQ-EXTRACT-013", "REQ-EXTRACT-014", "REQ-EXTRACT-015", "REQ-EXTRACT-016", "REQ-EXTRACT-017", "REQ-EXTRACT-018", "REQ-EXTRACT-019", "REQ-EXTRACT-020", "REQ-EXTRACT-021", "REQ-EXTRACT-022", "REQ-EXTRACT-023", "REQ-EXTRACT-024", "REQ-EXTRACT-025", "REQ-EXTRACT-026", "REQ-EXTRACT-027", "REQ-EXTRACT-028", "REQ-EXTRACT-029", "REQ-EXTRACT-030"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "07d93b5ec35a99d4ff6be46b6a554f531710f226c9c1d7aac4951a79850816e1"
+content_hash: "306cb7ad268db9afd127127d9da78d5d2c05c833a39a147ea06fa75ad86d454e"
 read_as: "approved_fallback"
-task: "CLE-T-G26ZXA"
+task: "CLE-T-2Y7K56"
 source_paths: ["spec/4-nodes/3-ai/3-information-extractor.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "6c77bf2c36b23829076020af822cbcdb7448376c6895d1ca8e37276be0d1f51a"
-etag: "sha256-dbce4ad26a127e7bad1f8d73d65467e7a7becd3f61108f169fb76cf2fa27e2ad"
+mirror_sha256: "cbff80b3d618f972d4614dcc7b3489b45ac99c0e2c386e22837e0b2091f9aa24"
+etag: "sha256-ee7a1261427b13e6f44dc87807a1aafc2f921353e41f1ac5a5a9330d3b19fcf2"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/3-ai/3-information-extractor.md`, `spec/4-nodes/3-ai/_product-overview.md` (§3.4), `spec/4-nodes/_product-overview.md` (§6.3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -181,6 +181,7 @@ etag: "sha256-dbce4ad26a127e7bad1f8d73d65467e7a7becd3f61108f169fb76cf2fa27e2ad"
 ## 구현 위치
 
 - `codebase/backend/src/nodes/ai/information-extractor/information-extractor.handler.ts` (`buildMultiTurnSystemPrompt`, `buildFinalizationTool`, `buildErrorOutput`)
+- `codebase/backend/src/nodes/ai/information-extractor/information-extractor-config-echo.ts` (모든 출력이 함께 쓰는 설정 에코)
 - `codebase/backend/src/nodes/ai/information-extractor/information-extractor.schema.ts` (`informationExtractorNodeConfigSchema`)
 - `codebase/backend/src/nodes/ai/shared/agent-memory-injection.ts`
 - `codebase/backend/src/nodes/ai/shared/agent-memory-schema.ts`
@@ -198,4 +199,3 @@ etag: "sha256-dbce4ad26a127e7bad1f8d73d65467e7a7becd3f61108f169fb76cf2fa27e2ad"
 결정일: 2026-10-31
 
 이 결정의 본문은 [실행 로직과 메모리 §노드 취소는 error 포트로 보내지 않는다](CLE-NODE-EXTRACTOR-EXEC.md#노드-취소는-error-포트로-보내지-않는다) 로 옮겼다.
-

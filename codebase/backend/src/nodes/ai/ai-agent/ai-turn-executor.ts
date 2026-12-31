@@ -7,7 +7,7 @@ import {
   ResumableMessageOptions,
 } from '../../core/node-handler.interface';
 import { buildSystemContextPrefixFromContext } from '../shared/system-context-prefix';
-import { pickNonDefaultSystemContext } from '../shared/system-context-schema';
+import { buildAiAgentConfigEcho, echoSourceOf } from './ai-agent-config-echo';
 import { LlmService, LlmCallContext } from '../../../modules/llm/llm.service';
 import { APPLY_MODEL_DEFAULTS } from '../../../modules/llm/model-default-params';
 import {
@@ -200,33 +200,6 @@ interface AgentTurnDebugEntry extends TurnDebugEntry {
   ragSources: ReturnType<RagAccumulator['getSources']>;
   ragDiagnostics: ReturnType<RagAccumulator['getDiagnostics']>;
 }
-
-// Shape of the user-authored multi-turn config as it appears on
-// `context.rawConfig` / `state.rawConfig` after the engine freezes
-// `node.config`. All fields optional — partial configs may exist (e.g.
-// no conditions / no KB) and pre-Phase-1 state rows omit rawConfig
-// entirely. Used by buildMultiTurnConfigEcho to narrow `unknown` casts.
-interface RawAiAgentMultiTurnConfig {
-  mode?: string;
-  model?: string;
-  systemPrompt?: string;
-  userPrompt?: string;
-  responseFormat?: string;
-  maxTurns?: number;
-  maxToolCalls?: number;
-  knowledgeBases?: string[];
-  conditions?: ConditionDef[];
-}
-
-/**
- * 멀티턴 출력의 설정 에코에 싣는 이어받기 설정. 작성자가 저장한 원본 값을 늘 싣는다. 설정하지 않았으면 키는 있고 값은
- * `undefined` 다(CLE-NODE-AGENT-CARRY 「출력과 상태」 · CLE-NODE-OUTPUT-ECHO 「명시 나열」 규칙 4).
- */
-const carryOverEcho = (
-  rawConfig: Record<string, unknown> | undefined,
-): { carryOverMessage: unknown } => ({
-  carryOverMessage: rawConfig?.carryOverMessage,
-});
 
 /**
  * multi-turn `_resumeState.ragSources` 의 최대 보존 개수. 노드 출력 메타용
@@ -1567,49 +1540,6 @@ export class AiTurnExecutor {
   }
 
   /**
-   * spec §7.1 config echo 조립 (CONVENTIONS Principle 7 — raw user input, `{{ }}`
-   * 보존). `executeSingleTurn` 이 `buildTools` 직전에 호출해, 정상 `out` 종결과
-   * §4.2 payload-budget error 종결이 **동일 shape** 를 공유하도록 한다.
-   * `executeSingleTurn` 에서 추출 (03 W1 — God Method 인라인 블록 억제).
-   */
-  private assembleSingleTurnConfigEcho(args: {
-    rawConfig: Record<string, unknown>;
-    model: string | undefined;
-    systemPrompt: string;
-    userPrompt: string;
-    responseFormat: 'text' | 'json';
-    conditions: ConditionDef[];
-    defaultModel: string;
-  }): Record<string, unknown> {
-    const {
-      rawConfig,
-      model,
-      systemPrompt,
-      userPrompt,
-      responseFormat,
-      conditions,
-      defaultModel,
-    } = args;
-    return {
-      mode: 'single_turn' as const,
-      model: rawConfig.model ?? model ?? defaultModel,
-      systemPrompt: rawConfig.systemPrompt ?? systemPrompt,
-      userPrompt: rawConfig.userPrompt ?? userPrompt,
-      responseFormat: rawConfig.responseFormat ?? responseFormat,
-      ...(rawConfig.conditions !== undefined
-        ? Array.isArray(rawConfig.conditions) &&
-          (rawConfig.conditions as unknown[]).length > 0
-          ? { conditions: rawConfig.conditions }
-          : {}
-        : conditions.length > 0
-          ? { conditions }
-          : {}),
-      // spec §11.7 — default 일치 시 생략, 명시 변경 시 echo.
-      ...pickNonDefaultSystemContext(rawConfig),
-    };
-  }
-
-  /**
    * spec §4.2 / §7.3 — `buildTools` 를 pre-flight 실행하고, payload 예산 초과
    * (`ToolDefinitionPayloadExceededError`)를 여기서 흡수해 §7.3 error 포트
    * output 을 조립해 반환한다 (throw 전파 아님 — single-turn 계약, 클래스 JSDoc
@@ -1893,14 +1823,9 @@ export class AiTurnExecutor {
     // 보존). 메모리 주입 전에 조립해 정상 `out` 종결, §4.2 payload-budget error
     // 종결, 메모리 주입 · LLM 호출 실패의 error 종결이 **동일 shape** 를 공유하도록 한다.
     // (03 W1 — private 헬퍼 추출)
-    const singleTurnConfigEcho = this.assembleSingleTurnConfigEcho({
-      rawConfig,
-      model,
-      systemPrompt,
-      userPrompt,
-      responseFormat,
-      conditions,
-      defaultModel: llmConfig.defaultModel,
+    const singleTurnConfigEcho = buildAiAgentConfigEcho(rawConfig, {
+      mode: 'single_turn',
+      model: model ?? llmConfig.defaultModel,
     });
 
     // Per-call trace so the frontend LlmInformationTab can inspect each
@@ -2229,7 +2154,7 @@ export class AiTurnExecutor {
     });
     return {
       // spec §7.1 — payload-budget error 종결과 공유하는 config echo (위에서
-      // buildTools 전에 조립). §11.7 optional 필드 생략 규약 포함.
+      // buildTools 전에 조립).
       config: singleTurnConfigEcho,
       output: {
         result: {
@@ -2415,26 +2340,10 @@ export class AiTurnExecutor {
     };
 
     const waitingResult: ResumableNodeHandlerOutput = {
-      config: {
-        mode: 'multi_turn' as const,
-        model: rawConfig.model ?? model ?? llmConfig.defaultModel,
-        systemPrompt: rawConfig.systemPrompt ?? systemPrompt,
-        maxTurns: rawConfig.maxTurns ?? maxTurns,
-        maxToolCalls: rawConfig.maxToolCalls ?? maxToolCalls,
-        ...(rawConfig.knowledgeBases !== undefined
-          ? { knowledgeBases: rawConfig.knowledgeBases }
-          : knowledgeBases.length > 0
-            ? { knowledgeBases }
-            : {}),
-        ...(rawConfig.conditions !== undefined &&
-        Array.isArray(rawConfig.conditions) &&
-        (rawConfig.conditions as unknown[]).length > 0
-          ? { conditions: rawConfig.conditions }
-          : conditions.length > 0
-            ? { conditions }
-            : {}),
-        ...carryOverEcho(rawConfig),
-      },
+      config: buildAiAgentConfigEcho(rawConfig, {
+        mode: 'multi_turn',
+        model: model ?? llmConfig.defaultModel,
+      }),
       // CONVENTIONS §4.3 — waiting `output.result.*` carries the live
       // conversation snapshot. D6 (2026-05-17) — `messages` / `message` /
       // `turnCount` 가 종결 시점 (`output.result.*`) 과 단일 경로로 통일되어
@@ -2704,7 +2613,7 @@ export class AiTurnExecutor {
       },
       { llmCalls, totalDurationMs: condRouteDurationMs },
       condTurnDebugHistory,
-      state.rawConfig as Record<string, unknown> | undefined,
+      echoSourceOf(state),
     );
   }
 
@@ -3369,40 +3278,15 @@ export class AiTurnExecutor {
         },
         { llmCalls, totalDurationMs: turnDurationMs },
         turnDebugHistory,
-        state.rawConfig as Record<string, unknown> | undefined,
+        echoSourceOf(state),
       );
     }
 
-    // CONVENTIONS Principle 7 — multi-turn resume echo. Engine snapshots
-    // `state.rawConfig` (frozen) at the first turn (Phase 1), so the
-    // post-resume waiting tick echoes from that snapshot rather than the
-    // resolved per-turn `config`. State persisted from before Phase 1 may
-    // not have rawConfig — fall back to evaluated state values for both
-    // model and systemPrompt to avoid `undefined` echo (review CRIT #1).
-    const turnRawConfig =
-      (state.rawConfig as Record<string, unknown> | undefined) ?? {};
-    const stateSystemPrompt = (state.systemPrompt as string | undefined) ?? '';
     const waitingResult: ResumableNodeHandlerOutput = {
-      config: {
-        mode: 'multi_turn' as const,
-        model: turnRawConfig.model ?? model,
-        systemPrompt: turnRawConfig.systemPrompt ?? stateSystemPrompt,
-        maxTurns: turnRawConfig.maxTurns ?? maxTurns,
-        maxToolCalls: turnRawConfig.maxToolCalls ?? maxToolCalls,
-        ...(turnRawConfig.knowledgeBases !== undefined
-          ? { knowledgeBases: turnRawConfig.knowledgeBases }
-          : knowledgeBases.length > 0
-            ? { knowledgeBases }
-            : {}),
-        ...(turnRawConfig.conditions !== undefined &&
-        Array.isArray(turnRawConfig.conditions) &&
-        (turnRawConfig.conditions as unknown[]).length > 0
-          ? { conditions: turnRawConfig.conditions }
-          : conditions.length > 0
-            ? { conditions }
-            : {}),
-        ...carryOverEcho(turnRawConfig),
-      },
+      config: buildAiAgentConfigEcho(echoSourceOf(state), {
+        mode: 'multi_turn',
+        model,
+      }),
       // D6 (2026-05-17) — resumed waiting tick 도 단일 경로로 통일.
       // `maxTurns` 는 config 전용 — output.result 에 echo 안 함 (Principle 1.1).
       output: {
@@ -3533,7 +3417,7 @@ export class AiTurnExecutor {
       },
       undefined,
       resumeState.turnDebugHistory ?? [],
-      resumeState.rawConfig as Record<string, unknown> | undefined,
+      echoSourceOf(resumeState),
       errorPayload,
       // spec §7.9 — retryable error 종결 시 본 state 의 부분집합이 top-level
       // `_retryState` 로 운반된다. buildMultiTurnFinalOutput 가 retryable
@@ -3672,7 +3556,10 @@ export class AiTurnExecutor {
           )
         : undefined;
     return {
-      config: this.buildMultiTurnConfigEcho(rawConfig, metadata.model),
+      config: buildAiAgentConfigEcho(rawConfig ?? {}, {
+        mode: 'multi_turn',
+        model: metadata.model,
+      }),
       output,
       ...(retryState ? { _retryState: retryState } : {}),
       meta: {
@@ -3850,11 +3737,10 @@ export class AiTurnExecutor {
     const lastResponse = lastMsg?.content ?? '';
 
     return {
-      config: this.buildMultiTurnConfigEcho(
-        rawConfig,
-        metadata.model,
-        defaultMode,
-      ),
+      config: buildAiAgentConfigEcho(rawConfig ?? {}, {
+        mode: defaultMode,
+        model: metadata.model,
+      }),
       output: {
         result: {
           response: lastResponse,
@@ -3902,43 +3788,6 @@ export class AiTurnExecutor {
       port: condition.id,
       status: 'ended',
     };
-  }
-
-  // CONVENTIONS Principle 7 — multi-turn ended/condition echo. Surfaces the
-  // frozen rawConfig (engine merges it into both `context.rawConfig` and
-  // `state.rawConfig`) symmetric with the inline echoes at the initial /
-  // resumed waiting ticks. Empty arrays are excluded uniformly across
-  // `knowledgeBases` and `conditions` to match the waiting-tick echo
-  // (line ~870 / ~1213) — surfacing `[]` would mislead downstream nodes
-  // into treating "no entries configured" as "configured but empty".
-  private buildMultiTurnConfigEcho(
-    rawConfig: Record<string, unknown> | undefined,
-    fallbackModel: string,
-    defaultMode: 'single_turn' | 'multi_turn' = 'multi_turn',
-  ): Record<string, unknown> {
-    const raw = (rawConfig ?? {}) as RawAiAgentMultiTurnConfig;
-    const echo: Record<string, unknown> = {
-      mode: raw.mode ?? defaultMode,
-      model: raw.model ?? fallbackModel,
-    };
-    if (raw.systemPrompt !== undefined) echo.systemPrompt = raw.systemPrompt;
-    if (raw.userPrompt !== undefined) echo.userPrompt = raw.userPrompt;
-    if (raw.maxTurns !== undefined) echo.maxTurns = raw.maxTurns;
-    if (raw.maxToolCalls !== undefined) echo.maxToolCalls = raw.maxToolCalls;
-    if (raw.responseFormat !== undefined)
-      echo.responseFormat = raw.responseFormat;
-    if (Array.isArray(raw.knowledgeBases) && raw.knowledgeBases.length > 0) {
-      echo.knowledgeBases = raw.knowledgeBases;
-    }
-    if (Array.isArray(raw.conditions) && raw.conditions.length > 0) {
-      echo.conditions = raw.conditions;
-    }
-    if (echo.mode === 'multi_turn') {
-      Object.assign(echo, carryOverEcho(rawConfig));
-    }
-    // spec §11.7 — default 일치 시 생략, 명시 변경 시 echo.
-    Object.assign(echo, pickNonDefaultSystemContext(rawConfig));
-    return echo;
   }
 
   /**

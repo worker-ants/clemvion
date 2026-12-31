@@ -68,7 +68,7 @@ import {
 } from './sop-agent-errors';
 import {
   advanceSession,
-  buildConfigEcho,
+  buildSopAgentConfigEcho,
   buildMeta,
   buildResult,
   type SopSession,
@@ -196,7 +196,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
     if (!check.ok) {
       const error = checkFailureError(check.failure);
       return {
-        config: buildConfigEcho(rawConfig),
+        config: buildSopAgentConfigEcho(rawConfig),
         output: {
           error: {
             code: error.code,
@@ -759,7 +759,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
       portExit: false,
     });
     return {
-      config: buildConfigEcho(args.rawConfig),
+      config: buildSopAgentConfigEcho(args.rawConfig),
       output: { result },
       meta: {
         ...buildMeta(
@@ -804,7 +804,7 @@ export class SopAgentHandler implements ResumableNodeHandler<SopAgentEndReason> 
   ): NodeHandlerOutput & { output: Record<string, unknown> } {
     const { checkpoint } = session;
     return {
-      config: buildConfigEcho(args.rawConfig),
+      config: buildSopAgentConfigEcho(args.rawConfig),
       output: {
         result: buildResult(session, {
           endReason: args.endReason,

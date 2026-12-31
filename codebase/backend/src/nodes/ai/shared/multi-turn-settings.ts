@@ -16,6 +16,7 @@ const INFORMATION_EXTRACTOR = 'information_extractor';
 const DEFAULT_AGENT_MAX_TURNS = 20;
 const DEFAULT_EXTRACTOR_MAX_TURNS = 10;
 const DEFAULT_MAX_TOOL_CALLS = 10;
+const DEFAULT_MAX_COLLECTION_RETRIES = 3;
 
 /**
  * 노드를 한 번 실행하는 동안 허용하는 도구 호출 수. 멀티턴은 대화 전체에서 이어 센다. 0 과 비운 값은 기본값이다. `maxTurns` 의
@@ -33,6 +34,13 @@ export function agentMaxTurnsOf(config: Fields): number {
 /** 정보 추출기의 대화 턴 한도. 0 은 제한 없음이다. */
 export function extractorMaxTurnsOf(config: Fields): number {
   return (config.maxTurns as number) ?? DEFAULT_EXTRACTOR_MAX_TURNS;
+}
+
+/** 정보 추출기가 누락 필드를 다시 묻는 횟수. 0 은 제한 없음이다. */
+export function maxCollectionRetriesOf(config: Fields): number {
+  return (
+    (config.maxCollectionRetries as number) ?? DEFAULT_MAX_COLLECTION_RETRIES
+  );
 }
 
 /** AI 에이전트가 상태에 싣는 메모리 설정. */

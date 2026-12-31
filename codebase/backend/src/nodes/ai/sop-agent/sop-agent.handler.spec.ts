@@ -1236,10 +1236,10 @@ describe('SopAgentHandler 범위 밖 문의 포트 (CLE-NODE-SOP-EXEC 「턴 맥
       });
     });
 
-    it('설정하지 않은 노드에는 싣지 않는다', async () => {
+    it('설정하지 않은 노드에는 값을 비운다', async () => {
       const echo = await configEchoOf(CONFIG);
-      expect(echo).not.toHaveProperty('outOfScopePort');
-      expect(echo).not.toHaveProperty('carryOverMessage');
+      expect(echo).toHaveProperty('outOfScopePort', undefined);
+      expect(echo).toHaveProperty('carryOverMessage', undefined);
     });
   });
 });

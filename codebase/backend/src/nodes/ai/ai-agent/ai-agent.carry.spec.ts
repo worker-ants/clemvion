@@ -300,11 +300,12 @@ describe('AiAgentHandler 첫 진입에서 이어받기', () => {
     });
     expect(output).toMatchObject({ port: 'out', status: 'ended' });
     expect(output).not.toHaveProperty('_resumeState');
-    expect(output.config).not.toHaveProperty('carryOverMessage');
+    // 저장된 설정은 그대로 에코하고 동작에는 쓰지 않는다.
+    expect(output.config).toHaveProperty('carryOverMessage', true);
     expect(resultOf(output)).not.toHaveProperty('carriedMessage');
   });
 
-  it('단일 턴이 조건 포트로 나가도 설정과 이어받은 메시지를 싣지 않는다', async () => {
+  it('단일 턴이 조건 포트로 나가도 이어받은 메시지를 싣지 않는다', async () => {
     leaveByCondition();
     const output = await visit(agentLeft(empty(), [INQUIRY]), {
       ...CARRY,
@@ -313,7 +314,12 @@ describe('AiAgentHandler 첫 진입에서 이어받기', () => {
       conditions: [REFUND],
     });
     expect(output.port).toBe('refund');
-    expect(output.config).not.toHaveProperty('carryOverMessage');
+    expect(output.config).toMatchObject({
+      mode: 'single_turn',
+      userPrompt: '요약해 주세요',
+      conditions: [REFUND],
+      carryOverMessage: true,
+    });
     expect(resultOf(output)).not.toHaveProperty('carriedMessage');
   });
 });

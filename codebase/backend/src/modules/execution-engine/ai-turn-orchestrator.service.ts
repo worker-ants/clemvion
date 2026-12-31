@@ -25,6 +25,7 @@ import {
   takeFirstTurnInput,
 } from '../../nodes/core/first-turn-input';
 import { turnErrorOutputOf } from '../../nodes/core/turn-error-output';
+import { conversationConfigEchoOf } from '../../nodes/ai/conversation-config-echo';
 import { extractAiTurnErrorPayload } from '../../nodes/ai/shared/llm-error-payload';
 import { ExecutionContextService } from './context/execution-context.service';
 import { latestRowInCall } from './utils/node-execution-rows';
@@ -909,7 +910,11 @@ export class AiTurnOrchestrator {
       undefined;
     const snapshot = buildAiResumedSnapshot({
       previous,
-      fallbackConfig: node.config ?? {},
+      fallbackConfig: conversationConfigEchoOf(
+        node.type,
+        node.config ?? {},
+        resumeState.model,
+      ),
       interaction,
       receivedAt,
       resumeState,

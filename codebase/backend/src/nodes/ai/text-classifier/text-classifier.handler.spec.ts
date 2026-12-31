@@ -1,4 +1,8 @@
-import { TextClassifierHandler } from './text-classifier.handler';
+import {
+  buildTextClassifierConfigEcho,
+  TextClassifierHandler,
+} from './text-classifier.handler';
+import { textClassifierNodeConfigSchema } from './text-classifier.schema';
 import { ExecutionContext } from '../../core/node-handler.interface';
 import { createEmptyConversationThread } from '../../../shared/conversation-thread/conversation-thread.types';
 
@@ -580,6 +584,40 @@ describe('TextClassifierHandler', () => {
       expect(systemMessage).toContain(
         'does not clearly fit any of the above categories',
       );
+    });
+
+    it('스키마의 모든 필드를 원본 값으로 에코하고 다른 키는 싣지 않는다', async () => {
+      const rawConfig = {
+        categories: [],
+        inputField: '{{ $input.text }}',
+        includeSystemContext: true,
+        includeConfidence: false,
+        apiKey: 'sk-secret',
+      };
+      const { config } = (await handler.execute(null, baseConfig, {
+        ...createContext(),
+        rawConfig,
+      })) as unknown as { config: Record<string, unknown> };
+
+      expect(Object.keys(config).sort()).toEqual(
+        Object.keys(textClassifierNodeConfigSchema.shape).sort(),
+      );
+      const { apiKey: _, ...declared } = rawConfig;
+      expect(JSON.parse(JSON.stringify(config))).toStrictEqual({
+        ...declared,
+        multiLabel: false,
+      });
+    });
+
+    it('필드마다 자기 원본 값을 싣는다', () => {
+      const raw = Object.fromEntries(
+        Object.keys(textClassifierNodeConfigSchema.shape).map((key) => [
+          key,
+          `raw ${key}`,
+        ]),
+      );
+
+      expect(buildTextClassifierConfigEcho(raw)).toStrictEqual(raw);
     });
 
     it('should include multiLabel: false in config output', async () => {
