@@ -4,6 +4,7 @@ import {
   type SopPendingAction,
 } from '../../../modules/sop/runner';
 import { buildConfigEcho, buildResult } from './sop-agent-output';
+import { sopAgentNodeConfigSchema } from './sop-agent.schema';
 import { readSettings } from './sop-agent-state';
 
 describe('buildConfigEcho', () => {
@@ -37,18 +38,34 @@ describe('buildConfigEcho', () => {
     expect(readSettings(raw).ragThreshold).toBe(expected);
   });
 
-  it('지식 저장소는 골랐을 때만 에코한다', () => {
+  it('고르지 않은 지식 저장소는 키만 두고 값을 비운다', () => {
     expect(buildConfigEcho({ knowledgeBaseId: 'kb-1' })).toMatchObject({
       knowledgeBaseId: 'kb-1',
     });
-    expect(buildConfigEcho({ knowledgeBaseId: '' })).not.toHaveProperty(
+    expect(buildConfigEcho({ knowledgeBaseId: '' })).toHaveProperty(
       'knowledgeBaseId',
+      undefined,
+    );
+  });
+
+  it.each([
+    ['설정이 비어 있어도', {}],
+    ['일부만 적혀 있어도', { procedureBookId: 'book-1', maxTurns: 5 }],
+  ])('%s 스키마 필드를 모두 싣는다', (_, raw) => {
+    expect(Object.keys(buildConfigEcho(raw)).sort()).toEqual(
+      Object.keys(sopAgentNodeConfigSchema.shape).sort(),
+    );
+  });
+
+  it('스키마에 없는 값은 싣지 않는다', () => {
+    expect(buildConfigEcho({ apiKey: 'sk-secret' })).not.toHaveProperty(
+      'apiKey',
     );
   });
 });
 
 describe('승인 처리 설정 (CLE-SOP-APPROVAL 「노드 설정」)', () => {
-  it('저장된 값이 없으면 넘기기 · 24시간 · 편집자 이상으로 읽고 에코하지 않는다', () => {
+  it('저장된 값이 없으면 넘기기 · 24시간 · 편집자 이상으로 읽고 에코는 값을 비운다', () => {
     expect(readSettings({})).toMatchObject({
       approvalAction: 'handoff',
       approvalWait: { timeoutHours: 24, approverRole: 'editor' },
@@ -59,7 +76,7 @@ describe('승인 처리 설정 (CLE-SOP-APPROVAL 「노드 설정」)', () => {
       'approvalTimeoutHours',
       'approverRole',
     ]) {
-      expect(echo).not.toHaveProperty(key);
+      expect(echo).toHaveProperty(key, undefined);
     }
   });
 

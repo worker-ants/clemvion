@@ -329,48 +329,48 @@ export function buildMeta(
   };
 }
 
+/** 고르지 않은 값(빈 문자열 · `null`)은 설정하지 않은 것으로 싣는다. */
+const chosen = (value: unknown): unknown =>
+  value === null || value === '' ? undefined : value;
+
+const flag = (value: unknown): boolean | undefined =>
+  typeof value === 'boolean' ? value : undefined;
+
 /**
- * 설정 에코. `context.rawConfig` 에서 정한 키만 나열하고 한도 셋과 점수 하한은 기본값을 채운다. 대화 넘기기 둘은 참 · 거짓으로 적혀
- * 있을 때만 싣는다. 승인 처리 셋은 적혀 있을 때만 싣고 정한 값이 아니면 실제로 쓰는 기본값을 싣는다. `workflows` 는 설정하지
- * 않았어도 저장한 값 그대로 싣는다.
+ * 설정 에코. `context.rawConfig` 에서 정한 키만 나열하고 설정하지 않은 필드도 키를 둔다(CLE-NODE-OUTPUT-ECHO 「명시 나열」 규칙 4).
+ * 한도 셋과 점수 하한은 기본값을 채운다. 대화 넘기기 둘은 참 · 거짓이 아니면 설정하지 않은 것으로 싣는다. 승인 처리 셋은 적혀 있는데
+ * 정한 값이 아니면 실제로 쓰는 기본값을 싣는다. `workflows` 는 저장한 값 그대로 싣는다. 스키마에 필드를 더하면 여기에도 더한다.
  */
 export function buildConfigEcho(
   raw: Record<string, unknown>,
 ): Record<string, unknown> {
-  const echo: Record<string, unknown> = {};
-  for (const key of [
-    'procedureBookId',
-    'procedureBookName',
-    'connections',
-    'knowledgeBaseId',
-    'llmConfigId',
-    'model',
-    'replyLlmConfigId',
-    'replyModel',
-  ]) {
-    const value = raw[key];
-    if (value !== undefined && value !== null && value !== '') {
-      echo[key] = value;
-    }
-  }
-  echo.workflows = raw.workflows;
-  echo.maxTransitionsPerTurn = countOf(
-    raw.maxTransitionsPerTurn,
-    DEFAULT_MAX_TRANSITIONS_PER_TURN,
-  );
-  echo.maxTurns = countOf(raw.maxTurns, DEFAULT_MAX_TURNS);
-  echo.toolTimeoutSec = countOf(raw.toolTimeoutSec, DEFAULT_TOOL_TIMEOUT_SEC);
-  echo.ragThreshold = ratioOf(raw.ragThreshold, DEFAULT_RAG_THRESHOLD);
-  for (const key of ['outOfScopePort', 'carryOverMessage']) {
-    if (typeof raw[key] === 'boolean') echo[key] = raw[key];
-  }
   const { approvalAction, approvalWait } = approvalSettingsOf(raw);
-  for (const [key, value] of [
-    ['approvalAction', approvalAction],
-    ['approvalTimeoutHours', approvalWait.timeoutHours],
-    ['approverRole', approvalWait.approverRole],
-  ] as const) {
-    if (raw[key] !== undefined && raw[key] !== null) echo[key] = value;
-  }
-  return echo;
+  const ifSet = (key: string, value: unknown) =>
+    raw[key] === undefined || raw[key] === null ? undefined : value;
+  return {
+    procedureBookId: chosen(raw.procedureBookId),
+    procedureBookName: chosen(raw.procedureBookName),
+    connections: chosen(raw.connections),
+    workflows: raw.workflows,
+    knowledgeBaseId: chosen(raw.knowledgeBaseId),
+    ragThreshold: ratioOf(raw.ragThreshold, DEFAULT_RAG_THRESHOLD),
+    llmConfigId: chosen(raw.llmConfigId),
+    model: chosen(raw.model),
+    replyLlmConfigId: chosen(raw.replyLlmConfigId),
+    replyModel: chosen(raw.replyModel),
+    maxTransitionsPerTurn: countOf(
+      raw.maxTransitionsPerTurn,
+      DEFAULT_MAX_TRANSITIONS_PER_TURN,
+    ),
+    maxTurns: countOf(raw.maxTurns, DEFAULT_MAX_TURNS),
+    toolTimeoutSec: countOf(raw.toolTimeoutSec, DEFAULT_TOOL_TIMEOUT_SEC),
+    outOfScopePort: flag(raw.outOfScopePort),
+    carryOverMessage: flag(raw.carryOverMessage),
+    approvalAction: ifSet('approvalAction', approvalAction),
+    approvalTimeoutHours: ifSet(
+      'approvalTimeoutHours',
+      approvalWait.timeoutHours,
+    ),
+    approverRole: ifSet('approverRole', approvalWait.approverRole),
+  };
 }

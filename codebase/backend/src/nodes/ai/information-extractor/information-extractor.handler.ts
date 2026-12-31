@@ -21,13 +21,14 @@ import {
 import { Logger } from '@nestjs/common';
 import { informationExtractorNodeMetadata } from './information-extractor.schema';
 import { buildSystemContextPrefixFromContext } from '../shared/system-context-prefix';
-import { pickNonDefaultSystemContext } from '../shared/system-context-schema';
+import { buildInformationExtractorConfigEcho } from './information-extractor-config-echo';
 import { injectConversationContext } from '../shared/conversation-context-injection';
 import type { ConversationContextInjectionResult } from '../shared/conversation-context-injection';
 import { rethrowIfNodeCancelled } from '../shared/llm-cancellation';
 import {
   extractorMaxTurnsOf,
   extractorMemorySettingsOf,
+  maxCollectionRetriesOf,
 } from '../shared/multi-turn-settings';
 import type { ThreadHolder } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
 import {
@@ -85,21 +86,6 @@ function defined<T extends Record<string, unknown>>(obj: T): T {
 // LLM 호출 trace 도메인 타입(LlmCallRecord / TurnDebugEntry)은
 // shared/llm-tracing/llm-call-record 의 canonical 정의를 공유한다 (AI Agent·
 // execution-engine helper 와 단일 진실). 위 import 참조.
-
-// Shape of the user-authored multi-turn config as it appears on
-// `context.rawConfig` / `state.rawConfig` after the engine freezes
-// `node.config`. All fields optional — pre-Phase-1 state rows omit
-// rawConfig entirely. Used by multiTurnConfigEcho to narrow `unknown`.
-interface RawInformationExtractorMultiTurnConfig {
-  mode?: string;
-  model?: string;
-  outputSchema?: OutputField[];
-  instructions?: string;
-  examples?: Example[];
-  inputField?: string;
-  maxTurns?: number;
-  maxCollectionRetries?: number;
-}
 
 interface MultiTurnState {
   llmConfigId?: string;
@@ -505,21 +491,11 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
     let lastModel: string | undefined;
     const llmCalls: LlmCallRecord[] = [];
     const totalAttempts = maxRetries + 1;
-    // CONVENTIONS Principle 7 — config echoes raw inputField / model /
-    // schema / instructions / examples (`{{ ... }}` templates preserved on
-    // user-authored fields). Engine resolves expressions before dispatch
-    // so the local variables hold evaluated values for runtime LLM calls.
-    const rawConfig = context.rawConfig ?? config;
-    const configEcho = {
-      mode: 'single_turn' as const,
-      model: rawConfig.model ?? model ?? llmConfig.defaultModel,
-      schema: rawConfig.outputSchema ?? outputSchema,
-      instructions: rawConfig.instructions ?? instructions,
-      examples: rawConfig.examples ?? examples,
-      inputField: rawConfig.inputField ?? inputField,
-      // spec §11.7 — default 일치 시 생략, 명시 변경 시 echo.
-      ...pickNonDefaultSystemContext(rawConfig),
-    };
+    // 앞에서 읽은 값은 평가된 값이라 원본 설정(`{{ … }}` 보존)을 따로 에코한다.
+    const configEcho = buildInformationExtractorConfigEcho(
+      context.rawConfig ?? config,
+      { mode: 'single_turn', model: model ?? llmConfig.defaultModel },
+    );
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       let call: { result: ChatResult; trace: LlmCallRecord };
@@ -656,7 +632,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
     const examples = (config.examples as Example[]) || [];
     const instructions = (config.instructions as string) || '';
     const maxTurns = extractorMaxTurnsOf(config);
-    const maxCollectionRetries = (config.maxCollectionRetries as number) ?? 3;
+    const maxCollectionRetries = maxCollectionRetriesOf(config);
 
     const workspaceId = (context.variables?.__workspaceId as string) || '';
     const llmConfig = await this.llmService.resolveConfig(
@@ -1393,6 +1369,10 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
     return extracted;
   }
 
+  /**
+   * 멀티턴 출력의 설정 에코. 재개 턴의 `config` 는 평가된 값이라 엔진이 상태에 실어 준 원본 설정을 쓴다. 원본이 없는 옛 상태면 평가된
+   * 값을 쓴다.
+   */
   private multiTurnConfigEcho(state: {
     model: string;
     outputSchema: OutputField[];
@@ -1402,26 +1382,18 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
     maxCollectionRetries: number;
     rawConfig?: Record<string, unknown>;
   }): Record<string, unknown> {
-    // CONVENTIONS Principle 7 — multi-turn ended echo surfaces the frozen
-    // rawConfig (engine merges it into both `context.rawConfig` and
-    // `state.rawConfig`) so downstream nodes see user-authored templates,
-    // not engine-resolved values. Falls back to evaluated state values when
-    // a legacy state row was persisted before rawConfig plumbing existed.
-    const raw = (state.rawConfig ??
-      {}) as RawInformationExtractorMultiTurnConfig;
-    return defined({
-      mode: raw.mode ?? 'multi_turn',
-      model: raw.model ?? state.model,
-      schema: raw.outputSchema ?? state.outputSchema,
-      instructions: raw.instructions ?? state.instructions,
-      examples: raw.examples ?? state.examples,
-      inputField: raw.inputField,
-      maxTurns: raw.maxTurns ?? state.maxTurns,
-      maxCollectionRetries:
-        raw.maxCollectionRetries ?? state.maxCollectionRetries,
-      // spec §11.7 — default 일치 시 생략, 명시 변경 시 echo.
-      ...pickNonDefaultSystemContext(state.rawConfig),
-    });
+    const { outputSchema, instructions, examples } = state;
+    const { maxTurns, maxCollectionRetries } = state;
+    return buildInformationExtractorConfigEcho(
+      state.rawConfig ?? {
+        outputSchema,
+        instructions,
+        examples,
+        maxTurns,
+        maxCollectionRetries,
+      },
+      { mode: 'multi_turn', model: state.model },
+    );
   }
 
   private buildSingleTurnDebug(
@@ -1524,24 +1496,8 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       state.partialResult,
       state.outputSchema,
     );
-    // CONVENTIONS Principle 7 — 대기 출력도 종결 출력(multiTurnConfigEcho)처럼
-    // 엔진이 운반한 원본 설정(`{{ … }}` 보존)을 에코한다. `state.outputSchema` 는
-    // 평가된 값이라 LLM 호출 · 누락 판정에만 쓴다. rawConfig 가 없는 옛 상태 행은
-    // 평가된 상태 값으로 대신한다(NERV Task CLE-T-3G40VQ).
-    const raw = (state.rawConfig ??
-      {}) as RawInformationExtractorMultiTurnConfig;
-
     return {
-      // Echo node config so the UI's Config tab renders during waiting state
-      // (same shape as the completed `data.config`). Without this, the
-      // frontend's `unwrapNodeOutput` treats a waiting payload as legacy and
-      // shows "no config recorded".
-      config: {
-        schema: raw.outputSchema ?? state.outputSchema,
-        mode: 'multi_turn',
-        maxCollectionRetries:
-          raw.maxCollectionRetries ?? state.maxCollectionRetries,
-      },
+      config: this.multiTurnConfigEcho(state),
       // CONVENTIONS §4.3 — waiting payload. D6 (2026-05-17) — multi-turn
       // 대화 상태(`messages` / `message` / `turnCount`) 를 종결 시점
       // (`output.result.*`) 과 단일 경로로 통일. `maxTurns` 는 static config
@@ -1886,7 +1842,7 @@ You: (call ${FINALIZE_TOOL_NAME} with order_id="312321-1331231", product_id="XYZ
       turnCount: (raw.turnCount as number) || 0,
       maxTurns: extractorMaxTurnsOf(raw),
       collectionRetryCount: (raw.collectionRetryCount as number) || 0,
-      maxCollectionRetries: (raw.maxCollectionRetries as number) ?? 3,
+      maxCollectionRetries: maxCollectionRetriesOf(raw),
       totalInputTokens: (raw.totalInputTokens as number) || 0,
       totalOutputTokens: (raw.totalOutputTokens as number) || 0,
       totalThinkingTokens: (raw.totalThinkingTokens as number) || 0,

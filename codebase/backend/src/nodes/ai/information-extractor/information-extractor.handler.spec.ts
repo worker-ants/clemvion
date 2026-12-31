@@ -785,7 +785,7 @@ describe('InformationExtractorHandler', () => {
 
       const output = result as unknown as Record<string, unknown>;
       expect(output.status).toBe('waiting_for_input');
-      expect(output.config).toEqual({
+      expect(output.config).toMatchObject({
         schema: rawSchema,
         mode: 'multi_turn',
         maxCollectionRetries: '{{ vars.retries }}',
@@ -1078,7 +1078,7 @@ describe('InformationExtractorHandler', () => {
       expect(conv.message).toBe('다시 주문번호를 알려주세요');
       expect(conv.turnCount).toBe(2);
       // rawConfig 가 없는 옛 상태 행은 평가된 상태 값으로 에코한다.
-      expect(output.config).toEqual({
+      expect(output.config).toMatchObject({
         schema: multiTurnSchema,
         mode: 'multi_turn',
         maxCollectionRetries: 3,
@@ -1110,7 +1110,7 @@ describe('InformationExtractorHandler', () => {
 
       const output = result as Record<string, unknown>;
       expect(output.status).toBe('waiting_for_input');
-      expect(output.config).toEqual({
+      expect(output.config).toMatchObject({
         schema: rawSchema,
         mode: 'multi_turn',
         maxCollectionRetries: '{{ vars.retries }}',
