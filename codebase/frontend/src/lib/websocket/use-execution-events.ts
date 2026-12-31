@@ -829,6 +829,8 @@ export function useExecutionEvents({
         nodeType?: string;
         nodeLabel?: string;
         output?: Record<string, unknown>;
+        /** 기본 출력으로 끝난 노드의 원래 에러 메시지. 그 밖의 완료 이벤트에는 없다. */
+        error?: string;
         input?: unknown;
         interactionData?: unknown;
         startedAt?: string;
@@ -839,6 +841,7 @@ export function useExecutionEvents({
         updateNodeStatus(payload.nodeId, {
           status: "completed",
           duration: payload.duration,
+          error: payload.error,
         });
 
         // Preserve startedAt/inputData from the matching prior entry if
@@ -859,6 +862,7 @@ export function useExecutionEvents({
           nodeCategory: getCategoryForType(payload.nodeType ?? "unknown"),
           status: "completed",
           duration: payload.duration,
+          error: payload.error,
           outputData: payload.output ?? null,
           inputData: payload.input ?? existing?.inputData,
           // backend 가 payload.startedAt 을 동봉. NODE_STARTED race miss 시

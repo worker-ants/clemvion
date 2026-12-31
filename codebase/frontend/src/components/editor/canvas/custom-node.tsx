@@ -577,12 +577,30 @@ function CustomNodeComponent({ id, data, selected }: NodeProps<CustomNodeType>) 
         )}
 
         {/* Execution status indicator */}
-        {nodeStatus?.status === "completed" && (
+        {nodeStatus?.status === "completed" && !nodeStatus.error && (
           <div className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-green-500 text-white">
             <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
               <path d="M2 5L4 7L8 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </div>
+        )}
+        {/* 완료했는데 에러가 있으면 기본 출력으로 대신 끝난 노드다(REQ-NODEUI-031). */}
+        {nodeStatus?.status === "completed" && nodeStatus.error && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-400 text-amber-950"
+                role="img"
+                aria-label={t("editor.usedDefaultOutput")}
+                data-testid="default-output-badge"
+              >
+                <AlertTriangle className="h-2.5 w-2.5" />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              {t("editor.usedDefaultOutput")}
+            </TooltipContent>
+          </Tooltip>
         )}
         {nodeStatus?.status === "failed" && (
           <div className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-white text-[8px] font-bold">

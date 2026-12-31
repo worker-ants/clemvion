@@ -390,6 +390,46 @@ describe("useExecutionEvents", () => {
     expect(results[2].nodeCategory).toBe("integration");
   });
 
+  it("keeps the original error of a node that completed with its default output", () => {
+    useExecutionStore.getState().startExecution("exec-1");
+
+    renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+
+    const nodeCompletedHandler = (mockClient.on as Mock).mock.calls.find(
+      (c: unknown[]) => c[0] === "execution.node.completed",
+    )?.[1] as (data: unknown) => void;
+
+    nodeCompletedHandler({
+      nodeId: "http-1",
+      nodeExecutionId: "11111111-1111-4111-8111-111111111111",
+      nodeType: "http_request",
+      output: { fallback: true },
+      error: "upstream timed out",
+    });
+
+    const state = useExecutionStore.getState();
+    expect(state.nodeStatuses.get("http-1")).toMatchObject({
+      status: "completed",
+      error: "upstream timed out",
+    });
+    expect(state.nodeResults[0]).toMatchObject({
+      status: "completed",
+      error: "upstream timed out",
+      outputData: { fallback: true },
+    });
+
+    // 반복 본문에서 다음 회차가 성공하면 경고를 남기지 않는다.
+    nodeCompletedHandler({
+      nodeId: "http-1",
+      nodeExecutionId: "22222222-2222-4222-8222-222222222222",
+      nodeType: "http_request",
+      output: { ok: true },
+    });
+    expect(
+      useExecutionStore.getState().nodeStatuses.get("http-1")?.error,
+    ).toBeUndefined();
+  });
+
   it("adds node results from node.started WS event", async () => {
     useExecutionStore.getState().startExecution("exec-1");
 
