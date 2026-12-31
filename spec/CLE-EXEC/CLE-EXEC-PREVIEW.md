@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW"
 title: "대화 미리보기"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-CONVPV-001", "REQ-CONVPV-002", "REQ-CONVPV-003", "REQ-CONVPV-004", "REQ-CONVPV-005", "REQ-CONVPV-006", "REQ-CONVPV-007", "REQ-CONVPV-008", "REQ-CONVPV-009", "REQ-CONVPV-010", "REQ-CONVPV-011", "REQ-CONVPV-012", "REQ-CONVPV-013", "REQ-CONVPV-014", "REQ-CONVPV-015", "REQ-CONVPV-016", "REQ-CONVPV-017", "REQ-CONVPV-018", "REQ-CONVPV-019", "REQ-CONVPV-020", "REQ-CONVPV-021", "REQ-CONVPV-022", "REQ-CONVPV-023", "REQ-CONVPV-024", "REQ-CONVPV-025", "REQ-CONVPV-026", "REQ-CONVPV-027", "REQ-CONVPV-028", "REQ-CONVPV-029", "REQ-CONVPV-030", "REQ-CONVPV-031", "REQ-CONVPV-032", "REQ-CONVPV-033", "REQ-CONVPV-034", "REQ-CONVPV-035", "REQ-CONVPV-036", "REQ-CONVPV-037", "REQ-CONVPV-038", "REQ-CONVPV-039", "REQ-CONVPV-040", "REQ-CONVPV-041", "REQ-CONVPV-042", "REQ-CONVPV-043", "REQ-CONVPV-044", "REQ-CONVPV-045", "REQ-CONVPV-046", "REQ-CONVPV-047"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "0c6806157df776a289e42a27778c0eb03a72d61c674849385f6024933d8e6b20"
+content_hash: "138d4bd9c5d3e0d3427d1c9f3a85bec7452944867fae0ec3e42ac40465907396"
 read_as: "approved_fallback"
-task: "CLE-T-7ZZ7KD"
+task: "CLE-T-A4AF6S"
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "27c111e8d9bc71b564131b5ad0d0c5eba006ac72ccaa8f4def7640f3730408e4"
-etag: "sha256-b50c2c157efc5d89012a98a9e31e9cbbfaec36c764ab2fb4d58fb28d37f548d9"
+mirror_sha256: "a2f0d20469212a4d825e06f77b169662566b64853508fc24bc1fbe78b9ea98bc"
+etag: "sha256-7bca5d6d58bcae83edbfb24b6baba25214339f8335f8236b2d09520cbb774e16"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§9 미리보기 UI 렌더 규칙, 줄 433–756. 근거는 §8.1·§8.2·§8.3·§8.5·§8.6) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -71,7 +71,7 @@ etag: "sha256-b50c2c157efc5d89012a98a9e31e9cbbfaec36c764ab2fb4d58fb28d37f548d9"
 - REQ-CONVPV-033 WHEN `render_form` 활성 폼이 제출되면 THE SYSTEM SHALL `pendingFormToolCall` 만 비우고 나머지 멀티턴 대기 상태를 보존한다. (원본: Inv-7)
 - REQ-CONVPV-034 WHEN 대화 UI 가 assistant content 가 비었는지 판정하면 THE SYSTEM SHALL `null`·`undefined`·빈 문자열·공백만 있는 문자열을 모두 빈 값으로 본다. (원본: CT §9.8)
 - REQ-CONVPV-035 WHEN 도구 행 상태가 pending·success·error 로 바뀌면 THE SYSTEM SHALL 행 배치를 유지하고 상태 배지만 바꾼다. (원본: Inv-1)
-- REQ-CONVPV-036 IF 도구 행이 부모 묶음에 합쳐지는 경우가 아니면 THE SYSTEM SHALL 한 번 표시한 도구 행을 없애지 않는다. (원본: Inv-2)
+- REQ-CONVPV-036 IF 도구 행이 부모 묶음에 합쳐지거나 Inv-2 의 예외에 해당하는 경우가 아니면 THE SYSTEM SHALL 한 번 표시한 도구 행을 없애지 않는다. (원본: Inv-2)
 - REQ-CONVPV-037 WHILE 스레드 스냅샷이 도구 항목을 뺀 lean 형태인 동안 THE SYSTEM SHALL store 의 라이브 도구 행을 보존한다. (원본: Inv-4)
 - REQ-CONVPV-038 IF 대화형 노드가 에러로 끝났으면 THE SYSTEM SHALL `result.status` 와 상관없이 그 대화를 대화 미리보기에서 볼 수 있게 한다. (원본: Inv-8)
 - REQ-CONVPV-039 WHEN `rag` 줄·📚 칩·참조 탭이 같은 `turnIndex` 를 표시하면 THE SYSTEM SHALL 같은 `sources[]` 를 보여 준다. (원본: Inv-9)
@@ -123,7 +123,7 @@ etag: "sha256-b50c2c157efc5d89012a98a9e31e9cbbfaec36c764ab2fb4d58fb28d37f548d9"
 | ID | 불변량 |
 | --- | --- |
 | Inv-1 | 도구 행 모양(🔧, 이름, 상태 배지, 결과 미리보기)은 단계(pending, success, error)와 상관없이 같은 배치를 유지한다. 상태만 바뀐다 |
-| Inv-2 | 타임라인 항목 수는 *묶음 단위*로만 줄어든다. 부모-자식 묶기는 허용한다. 한 번 표시한 도구 행은 부모 묶음에 합쳐지는 경우 말고는 사라지지 않는다 |
+| Inv-2 | 타임라인 항목 수는 *묶음 단위*로만 줄어든다. 부모-자식 묶기는 허용한다. 한 번 표시한 도구 행은 부모 묶음에 합쳐지는 경우 말고는 사라지지 않는다. 예외는 `execution.ai_message` 로 목록을 바꿀 때다. 받은 메시지에 없는 도구 행은 목록에서 빠진다. 실패한 턴을 재시도한 행에서는 실패한 턴의 도구 행이 빠지고([저장된 대화는 새 턴만 뒤에 붙인다](CLE-EXEC-HYDRATION.md#저장된-대화는-새-턴만-뒤에-붙인다)) 메모리 압축으로 앞쪽 메시지를 지운 턴에서는 그 메시지의 도구 행이 빠진다. 다른 노드 실행의 대화로 바뀔 때는 Inv-6 을 따른다 |
 | Inv-3 | `SummaryView` 와 `SelectedItemDetail` 의 "Tool Call"·"AI Response" 라벨 판정은 같은 `isAssistantContentBlank` 에서 나온다 |
 | Inv-4 | 스레드 스냅샷이 lean(`includeToolTurns: false`)이어도 라이브 도구 행은 store 에 보존한다. [이벤트별 store 변환](CLE-EXEC-PREVIEW-STORE.md#이벤트별-store-변환) 의 MERGE 가 맡는다 |
 | Inv-5 | 도구 호출 묶음 분류와 순서 매칭 결과는 단일 결정 함수 `groupToolCallItems` 에서 나온다. 대화 미리보기(`SummaryView`)와 실행 트리(`ResultTimeline`)가 같은 결과를 쓴다. 행 모양 차이(칩과 한 줄)는 허용하지만 묶음 구성·자식 수·매칭 결과는 같다 |
