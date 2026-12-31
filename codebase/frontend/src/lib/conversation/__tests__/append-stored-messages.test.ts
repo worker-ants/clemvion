@@ -265,7 +265,8 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
   });
 
   it("글이 비어 있어도 부른 도구가 다르면 다른 메시지로 보고 붙인다", () => {
-    const messages = [u("주문 조회"), call("t1"), result("t1")];
+    // 도구 결과가 오기 전에 끊긴 화면이다. 호출 ID 를 견주지 않으면 t1 과 t2 를 부른 메시지가 겹친 것으로 보인다.
+    const messages = [u("주문 조회"), call("t1")];
     const prev = messagesToConversationItems(messages);
     const next = appendStoredMessages(
       prev,
