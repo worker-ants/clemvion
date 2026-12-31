@@ -417,7 +417,7 @@ A knowledge base with reranking mode **Cross-encoder + LLM** has an LLM pick amo
 If no document passes the floor, the agent replies without search results. A failed search does not stop the conversation either, and the agent replies without search results. The failure code is recorded on the [Procedure trace tab](/docs/05-run-and-debug/run-results#sop-agent-procedure-trace-tab).
 
 <FieldTable rows={[
-  { name: "SOP_TOOL_SEARCH_NOT_CONFIGURED", type: "Search failure", description: "No knowledge base is chosen or it was deleted. You also get this code while it is being re-embedded, when it needs re-embedding, or when its embedding config can't be used." },
+  { name: "SOP_TOOL_SEARCH_NOT_CONFIGURED", type: "Search failure", description: "No knowledge base is chosen or it was deleted. You also get this code while it is being re-embedded, when it needs re-embedding, when its embedding config can't be used, or when the embedding model's dimension doesn't fit." },
   { name: "SOP_TOOL_SEARCH_UNAVAILABLE", type: "Search failure", description: "The embedding call for the query or the search itself failed." }
 ]} />
 
