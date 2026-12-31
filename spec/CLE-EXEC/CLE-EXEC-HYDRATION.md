@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HYDRATION"
 title: "실행 화면 복원 규약"
 type: "convention"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "65f32ac30137abb9565f1076e87f4612578b0e88cce604de26cee74ae143bc99"
+content_hash: "7f1ed157c7e2db846c23977d225ea9ff82c41a89e2dc15b60c1238efa375fadf"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-A4AF6S"
 source_paths: ["spec/conventions/data-hydration-surfaces.md"]
-mirror_sha256: "364bf70be5aecf87c31e2e1c1d5c5ff7954eca3a80b792d215f4574aa6f084b7"
-etag: "sha256-cdd08dfff077f733ada3ecb4c24e96e127cbe09f5879b429af72ed5642cc6b74"
+mirror_sha256: "023bf39b73c83252155af052159548da88fd3c026dc6d515ffa0f8686a4433a9"
+etag: "sha256-ea6845376e5c0f31a7018b6a78d19762c7e2c5fdcbf6c41651abe3ee2540ec4b"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/data-hydration-surfaces.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -123,7 +123,7 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 | 화면의 대화가 비어 있다 | 저장된 메시지 전부 |
 | 마지막으로 반영한 행이고 저장된 턴 수가 더 작다 | 없음. 늦게 온 옛 응답이다 |
 | 마지막으로 반영한 행이고 저장된 턴 수가 더 작지 않다 | 적어 둔 메시지 목록의 끝이 저장된 메시지의 어디까지인지 찾아 그 뒤의 메시지. 같은 대기를 다시 받은 응답이면 붙일 것이 없다. 메모리 압축으로 앞쪽 메시지가 지워졌어도 찾을 수 있다. 겹치는 메시지가 하나도 없으면 전부 |
-| 같은 노드에서 더 늦게 시작한 다른 행이고 마지막으로 반영한 행이 `failed` 다(마지막 턴 재시도) | 바로 위 행과 같다. 재시도한 행의 메시지는 앞 행의 대화로 시작한다 |
+| 같은 노드에서 더 늦게 시작한 다른 행이고 마지막으로 반영한 행이 `failed` 다(마지막 턴 재시도) | 바로 위 행처럼 이어지는 자리를 찾되 실패한 턴의 고객 메시지까지만 겹쳐도 된다. 실패한 턴이 부른 도구는 재시도한 행의 메시지에 없다. 이때는 처음 달라지는 메시지부터 붙이고 화면에 있던 실패한 턴의 항목은 그대로 둔다 |
 | 그 밖에 더 늦게 시작한 다른 행이거나 반영한 행이 아직 없다(반복 안의 다음 회차, 다음 AI 노드, 첫 턴) | 앞 노드에서 주입한 메시지(`source: 'injected'`)를 뺀 전부. 화면에 이미 있는 [넘겨받은 고객 메시지](#넘겨받은-고객-메시지)도 뺀다 |
 | 다른 행인데 더 늦게 시작하지 않았거나 견줄 `startedAt` 이 없다 | 없음 |
 
@@ -216,7 +216,7 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 
 종결 출력에는 마지막 턴의 표시물만 남아서 마지막 AI 메시지에 붙여도 됐다. 이제 [대화 전체의 표시물](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-표시물-모으기)을 싣는다. 한 메시지에 모두 붙이면 앞 턴에 보여 준 표와 차트가 마지막 답변에 몰린다. 표시물과 도구 호출에는 같은 `toolCallId` 가 있어 저장 형태를 바꾸지 않고 턴을 찾을 수 있다.
 
-턴별 기록의 `turnIndex` 를 화면의 턴 번호로 바로 쓰지 않는다. 폼 제출은 사용자 메시지를 남기지 않고 메모리 압축은 앞 메시지를 지워서 두 번호가 어긋난다. 마지막 턴의 기록만 있을 때는 짝을 찾지 못하고 끝났지만 앞 턴의 기록까지 있으면 다른 메시지에 붙는다. 마지막 기록을 늘 마지막 턴에 맞추지도 않는다. 정보 추출기의 턴이 실패하면 사용자 메시지는 남고 그 턴의 기록은 없어서 앞 턴의 기록이 한 칸씩 밀린다.
+턴별 기록의 `turnIndex` 를 화면의 턴 번호로 바로 쓰지 않는다. 폼 제출은 사용자 메시지를 남기지 않고 메모리 압축은 앞 메시지를 지워서 두 번호가 어긋난다. 마지막 턴의 기록만 있을 때는 짝을 찾지 못하고 끝났지만 앞 턴의 기록까지 있으면 다른 메시지에 붙는다. 마지막 기록을 늘 마지막 턴에 맞추지도 않는다. 정보 추출기의 턴이 [끝난 호출 없이 실패하면](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#실패한-턴의-기록) 사용자 메시지는 남고 그 턴의 기록은 없어서 앞 턴의 기록이 한 칸씩 밀린다.
 
 ### 이어받은 첫 턴의 재개 스냅샷은 대기 표시를 옮긴다
 

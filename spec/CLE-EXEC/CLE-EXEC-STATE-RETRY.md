@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-RETRY"
 title: "실행 상태 머신과 대기·재개 — 마지막 턴 재시도"
 type: "design"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "9f29dd12cee0bcee197f02828103bd1ce20676c412adc8d54a4b1f6f3d5ea630"
+content_hash: "b95a90fcb0e43c24b6f8b8c3c038b84927bf67ede436852a5cd39cb0fd186816"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-A4AF6S"
 source_paths: []
-mirror_sha256: "73d6fbf881577542a92f73296fbd061a74c1170b1ab09f25c1fc99e8fb56cf08"
-etag: "sha256-d76d35316376997ca7da8ea68d64e15bdf4733b2456aa7db8c00878f3307f866"
+mirror_sha256: "1afeeaba92bf15e097177962d1b6e02097d059c41bdd17c788e75d26738e8aef"
+etag: "sha256-68dea55aa78d52c90ccb567c245c5abb3036717144e7b2d1752cb80f361f6864"
 ---
 ## 개요
 
@@ -33,6 +33,7 @@ etag: "sha256-d76d35316376997ca7da8ea68d64e15bdf4733b2456aa7db8c00878f3307f866"
 - 재시도 대상인지는 명령 처리와 재시도 턴 시작(`RetryTurnService`) 모두 노드 종류를 가리지 않고 `_retryState` 가 있는지만 보고 판단한다. 그래서 대상 노드는 이 필드를 만드는 쪽이 정한다.
 - 최종 출력을 저장할 때 AI 턴 처리(`AiTurnOrchestratorService`)는 `_resumeState` 만 지우고 `_retryState` 를 남긴다. 그래서 `NodeExecution.outputData._retryState` 로 DB 에 저장된다. 다음 노드에는 구조화 출력의 `output` 만 넘어가므로 이 필드는 다음 노드 입력에 들어가지 않는다.
 - 모양은 위 표의 턴 전 상태에 실패한 사용자 메시지(`lastUserMessage`·`lastUserMessageSource`)와 `expiresAt: ISO 8601` 을 더한 것이다. SOP 에이전트의 결정 턴이 실패했으면 사용자 메시지 대신 `approval: { approvalRequestId }` 를 싣고 재시도는 결정 턴을 다시 돈다([SOP 승인 요청 「LLM 에러」](../CLE-SOP/CLE-SOP-APPROVAL.md#llm-에러)). AI 에이전트는 메모리 전략이 `persistent` 이면 메모리 범위 키(`memoryScopeKey`)도 싣고 추출 기준점(`memoryState`)과 대화 맥락 주입 기록(`contextInjection`)은 값이 있을 때 싣는다([멀티턴 대화의 메모리 설정](../CLE-AI/CLE-AI-MEMORY.md#멀티턴-대화의-메모리-설정)). TTL 기본값은 60분이고 환경 변수 `AI_RETRY_STATE_TTL_MINUTES` 로 바꾼다. 자격 증명 제외 방식은 `_resumeState` 와 같다(허용 목록). 표현식 resolver 와 자동완성에 노출하지 않는다. 필드 목록은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#421-보존-예외--_resumecheckpoint--_retrystate) 의 보존 예외 절에 있다.
+- 턴 전 상태에는 실패한 턴의 토큰 · 메시지 · LLM 호출 기록을 넣지 않는다. 그래서 재시도해도 두 번 세지 않는다([실패한 턴의 기록](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#실패한-턴의-기록)). AI 에이전트의 폼 제출 턴이 실패했으면 기다리던 폼 정보(`pendingFormToolCall`)도 담아 재시도한 제출을 폼 답으로 처리한다.
 - **소비(원자적)**: WebSocket 명령 `execution.retry_last_turn` 이 `nodeExecutionId` 로 `_retryState` 를 찾는다. `expiresAt` 을 확인한 뒤 **같은 트랜잭션에서 `_retryState` 키를 지우고(소비) 새 노드 실행 행을 만든다**. 이어 재개 큐(`execution-continuation`)에 `retry_last_turn` 작업을 발행하고 워커가 새 행을 `_retryState` 로 채워 멀티턴 루프에 다시 들어간다. 키 삭제가 affected=1 인 쪽만 진행하므로 동시에 온 재시도가 행을 두 번 만들지 않는다. TTL 이 지났거나 이미 소비된 `_retryState` 는 `RETRY_STATE_NOT_FOUND` 다. 재시도 턴을 돌리려면 워커 컨텍스트가 필요해 WebSocket gateway 가 동기로 처리할 수 없으므로 재개 큐로 넘긴다.
 - 사용자 쪽 흐름은 AI 에이전트는 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 멀티턴 에러 포트 절, SOP 에이전트는 [SOP 에이전트 노드 — 실행 「재시도」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재시도) 에 있다.
 
@@ -174,13 +175,13 @@ sequenceDiagram
 
 그 검사는 원자적이지 않았다. `findOneBy` 다음 `if` 로 가르는 방식은 확인과 실행 사이에 창을 남겨 BullMQ stalled 재배달, `CONTINUATION_WORKER_CONCURRENCY` 상향, 여러 인스턴스 환경에서 두 배달이 모두 통과할 수 있었다. 그러면 잠금 없는 인스턴스 로컬 실행 컨텍스트를 함께 써 대화 상태가 망가지고 LLM 호출과 뒤의 도구(Cafe24·MakeShop·MCP 등 실제 부수 효과)가 두 번 실행된다.
 
-행을 만드는 단계의 원자성만으로는 모자란다. `retryLastTurn` 은 원본 행의 `outputData._retryState` 를 JSONB `-` 로 원자 소비하며 행을 만들므로 행은 한 번만 생긴다. 하지만 재개 큐로 넘기는 순간부터 작업 배달 횟수는 별개 축이다. 작업 ID 가 `${executionId}:${nodeExecutionId}:${seq}` 로 발행마다 달라 BullMQ 중복 제거도 걸리지 않는다. "한 번만 만들었다" 와 "그 행을 한 번만 구동한다" 는 서로 다른 보장이고 뒤쪽에는 별도 claim 이 필요하다.
+행을 만드는 단계의 원자성만으로는 모자란다. `retryLastTurn` 은 원본 행의 `outputData._retryState` 를 JSONB `-` 로 원자 소비하며 행을 만들므로 행은 한 번만 생긴다. 하지만 재개 큐의 작업 배달 횟수는 이것과 별개다. 작업 ID 가 `${executionId}:${nodeExecutionId}:${seq}` 로 발행마다 달라 BullMQ 중복 제거도 걸리지 않는다. 그래서 만든 행을 한 번만 구동하게 하는 claim 이 따로 필요하다.
 
 **대가(의도한 교환)**: 크래시로 멈춘 턴의 BullMQ 재배달까지 막힌다. 형제 재개 명령도 재개 진입 claim(`claimResumeEntry`)으로 같은 성질을 받아들이고 그 복구는 부팅 복구 스캔이 맡는다. 그러나 이 2차 claim(`claimSpawnedRetryRow`) 경로에서는 실행이 이미 `failed` 라 스캔의 재구동이 닿지 않고 버린 새 행이 `running` 으로 남을 수 있다([재진입](#마지막-턴-재시도-재진입) 5항).
 
-그래도 버리는 편이 옳다. 살아 있는 작업을 두 번 돌리는 것(claim 도입 전 결함)이 이론상의 남은 행보다 늘 더 나쁘다. 마지막 턴 재시도만 claim 을 만들지 않으면 "중복 실행 0" 보장이 그 유형에서만 거짓이 된다.
+그래도 버리는 편이 옳다. 살아 있는 작업을 두 번 돌리는 것이 이론상의 남은 행보다 늘 더 나쁘다. 마지막 턴 재시도만 claim 을 만들지 않으면 "중복 실행 0" 보장이 그 유형에서만 거짓이 된다.
 
-2026-11-12 갱신: 버린 새 행과 claim 뒤 턴 진입 전 예외 · 크래시로 남은 행은 [부팅 복구 스캔의 종결된 실행 아래 남은 노드 실행 행 정리](CLE-EXEC-RECOVERY.md#종결된-실행-아래-남은-노드-실행-행) 가 30분 뒤 `failed` 로 닫는다. 30분은 노드 실행 행의 `started_at` 으로 잰다. 실행이 이미 종결된 행에만 적용하므로 크래시로 멈춘 `running` 세그먼트를 재구동하게 하면서(2026-07-04) 폐기한 실행 단위 30분 일괄 실패와 대상이 다르다. claim 과 턴 진입 사이의 일반 예외로 남은 행도 같은 정리가 닫는다. 결정 경위는 [끝난 실행에 남은 상태 정리](CLE-EXEC-RECOVERY-LEFTOVER.md) 의 Rationale 에 있다. 2026-12-26 부터 일반 예외는 [그 자리에서 마감한다](#배달-claim-뒤의-예외는-그-자리에서-마감한다).
+2026-11-12 갱신: 버린 새 행과 claim 뒤 턴 진입 전 크래시로 남은 행은 [부팅 복구 스캔의 종결된 실행 아래 남은 노드 실행 행 정리](CLE-EXEC-RECOVERY.md#종결된-실행-아래-남은-노드-실행-행) 가 30분 뒤 `failed` 로 닫는다. 30분은 노드 실행 행의 `started_at` 으로 잰다. 실행이 이미 종결된 행에만 적용하므로 크래시로 멈춘 `running` 세그먼트를 재구동하게 하면서(2026-07-04) 폐기한 실행 단위 30분 일괄 실패와 대상이 다르다. 결정 경위는 [끝난 실행에 남은 상태 정리](CLE-EXEC-RECOVERY-LEFTOVER.md)에 있다. 턴 진입 전의 일반 예외는 2026-12-26 부터 [그 자리에서 마감한다](#배달-claim-뒤의-예외는-그-자리에서-마감한다).
 
 ### 재시도 전에 실행 `failed` 를 두 번 확인한다
 
@@ -192,12 +193,10 @@ sequenceDiagram
 
 - 명령 시점 확인은 사용자에게 바로 `INVALID_EXECUTION_STATE` 를 돌려주고 `_retryState` 를 남긴다. 이것만 두면 명령과 워커 사이에 실행이 바뀌는 창이 남는다.
 - 워커 진입 확인은 그 창을 닫는다. 이것만 두면 명령은 성공 ack 를 받고 `_retryState` 도 소비된 뒤에 재시도 턴이 버려져 사용자가 다시 시도할 수 없다.
-- 두 확인을 함께 둬도 명령과 워커 사이에 실행이 바뀌면 같은 일이 생긴다. 워커 진입 거절은 성공 ack 뒤라 명령 응답으로는 알려지지 않는다. 이 창은 대부분 같은 실행의 재시도끼리 겹칠 때 생긴다. 2026-11-19 에 실행 단위 claim 을 더하면서 거절된 새 행의 `node.failed` 로 알리게 했다([같은 실행의 재시도는 실행 단위 claim 으로 하나만 들인다](#같은-실행의-재시도는-실행-단위-claim-으로-하나만-들인다)).
+- 두 확인을 함께 둬도 명령과 워커 사이에 실행이 바뀌면 같은 일이 생긴다. 이 창은 대부분 같은 실행의 재시도끼리 겹칠 때 생긴다. 2026-11-19 에 실행 단위 claim 을 더하면서 거절된 새 행의 `node.failed` 로 알리게 했다([같은 실행의 재시도는 실행 단위 claim 으로 하나만 들인다](#같은-실행의-재시도는-실행-단위-claim-으로-하나만-들인다)).
 - 거절 코드는 새로 만들지 않는다. [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 과 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) 가 이미 `execution.retry_last_turn` 의 기대 상태를 `failed` 로 두고 이 코드를 쓴다.
 - 이 결정으로 [재시도 가능한 에러로 끝나면 `_retryState` 를 남긴다](#재시도-가능한-에러로-끝나면-_retrystate-를-남긴다) 에서 정한 별도 사용자 행동(`execution.retry_last_turn`)은 실행이 `failed` 인 경우로 한정된다.
 - 옛 필드는 재시도 턴 시작 때 실행 엔티티에서 비우고 턴 끝 전이가 함께 저장하게 한다. 모든 전이가 함께 쓰는 `updateExecutionStatus` 의 SET 절을 재시도 전용으로 바꾸는 방법은 다른 전이까지 영향이 넓어 택하지 않았다.
-
-같은 실행의 재시도 둘이 서로 다른 워커에서 함께 들어오는 경우는 이 결정으로 막히지 않았다. 다음 결정이 막는다.
 
 ### 같은 실행의 재시도는 실행 단위 claim 으로 하나만 들인다
 

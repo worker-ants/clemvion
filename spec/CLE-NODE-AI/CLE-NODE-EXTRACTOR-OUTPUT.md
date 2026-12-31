@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR-OUTPUT"
 title: "정보 추출기 노드 — 출력 구조와 에러"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-EXTRACTOR"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-EXTRACTOR"]
 area: "CLE-NODE-AI"
-content_hash: "10ab6290ca3a6ec84f43fd503eaed8b52db7c1c27f84dd2148dcfaa2446d29dd"
+content_hash: "604f9eb87c36bca17b4ca9fa68ff1c290fd221ff90f8cb54c0781e9aacd3175e"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-A4AF6S"
 source_paths: []
-mirror_sha256: "2ce59552c41328c0dc54a626fd9d30bcbec239063dd0ff71aaf8108aa5e7458c"
-etag: "sha256-12e221a894307df03646ebe85b8b6d0521cea3169b651e2b67e2ef091ea3dc43"
+mirror_sha256: "d0e56345486375a9848dd0c323661ddd15d249528634e27d66a20bf4661d12ff"
+etag: "sha256-b6899ffd71996418b9a43bd7d74beac738b9d36fee55acf78e3fccaf74203ce4"
 ---
 ## 개요
 
@@ -117,7 +117,7 @@ etag: "sha256-12e221a894307df03646ebe85b8b6d0521cea3169b651e2b67e2ef091ea3dc43"
 
 ### 에러 (`error`)
 
-단일 턴 LLM 호출 실패·JSON 파싱 재시도 소진, 멀티턴 LLM 호출 실패가 모두 이 포트로 간다(`max_retries` 는 종결 절). 멀티턴 대화 중 실패하면 `output.error` 와 함께 `output.result` 가 부분 수집 결과로 남는다. 노드 취소 신호가 켜진 뒤 실패한 LLM 호출은 이 포트로 오지 않는다.
+단일 턴 LLM 호출 실패·JSON 파싱 재시도 소진, 멀티턴 LLM 호출 실패가 모두 이 포트로 간다(`max_retries` 는 종결 절). 멀티턴 대화 중 실패하면 `output.error` 와 함께 `output.result` 가 부분 수집 결과로 남고 실패한 턴에서 이미 끝난 LLM 호출의 기록과 토큰도 남는다. 노드 취소 신호가 켜진 뒤 실패한 LLM 호출은 이 포트로 오지 않는다.
 
 ```json
 {
@@ -158,11 +158,12 @@ etag: "sha256-12e221a894307df03646ebe85b8b6d0521cea3169b651e2b67e2ef091ea3dc43"
 | `output.error.details.retryable` | boolean | 핸들러 | 모든 에러 경로가 `retryabilityDetails` 헬퍼(`buildErrorOutput`)로 채운다. 원문 불변식은 `LLM_CALL_FAILED`·`LLM_RATE_LIMIT` 은 `true`, `LLM_RESPONSE_INVALID`·`MAX_COLLECTION_RETRIES_EXCEEDED` 는 `false` 다. 인증 실패(401·403)도 `true` 가 되어 다른 노드와 정의가 갈린다. [미결 사항](CLE-NODE-EXTRACTOR.md#미결-사항) 참조 |
 | `output.error.details.retryAfterSec` | number? | 핸들러 | provider 가 `Retry-After` 로 알린 권장 대기(초, 올림). `retryable === true` 이고 0 보다 클 때만 싣는다. 이 노드에는 [다시 시도]가 없어 상한을 두지 않는다([AI 에이전트 노드 에러 처리 Rationale](CLE-NODE-AGENT-ERROR.md#대기-시간-상한은-다시-시도할-수-있는-경로에만-둔다)) |
 | `output.error.details`(기타) | object? | 핸들러 | `attempts`·`originalInput`·`lastResponse`·`turnCount`·`collectionRetryCount` 등 |
-| `output.result` | object? | 핸들러 | 멀티턴 `LLM_CALL_FAILED` 한정. `extracted`·`endReason: 'error'`·`turnCount`·`messages` 부분 결과. 노드 취소로 끝난 멀티턴에는 출력 자체가 없다 |
+| `output.result` | object? | 핸들러 | 멀티턴 재개 턴의 `LLM_CALL_FAILED` 한정. `extracted`·`endReason: 'error'`·`turnCount`·`messages` 부분 결과. `extracted`·`turnCount` 는 실패하기 전 값이고 `messages` 에는 실패한 턴의 메시지까지 들어간다. 첫 턴이 실패한 출력에는 이 필드가 없다. 노드 취소로 끝난 멀티턴에는 출력 자체가 없다 |
 | `meta.durationMs` | number | 핸들러 | 실행 시간 |
-| `meta.model` | string? | LLM 응답 | 호출이 일부라도 성공했을 때만. 공통 규약과 다르다([AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항) |
+| `meta.model` | string? | LLM 응답 | 단일 턴은 성공한 호출이 있을 때만 싣는다. 멀티턴은 설정을 평가한 모델을 늘 싣는다. 단일 턴은 공통 규약과 다르다([AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항) |
+| `meta.{inputTokens, outputTokens, totalTokens, thinkingTokens}` | number? | LLM 사용량 누적 | 멀티턴 `LLM_CALL_FAILED` 에만 싣는다. 실패한 턴에서 성공한 호출까지 더한 대화 누적이다. 대화에서 성공한 호출이 없으면 `0` 이다. 단일 턴 에러에는 없다 |
 | `meta.collectionRetryCount` | number? | 핸들러 | 멀티턴 에러 때 누적값 |
-| `meta.turnDebug` | Array | 핸들러 | 턴별 기록 |
+| `meta.turnDebug` | Array | 핸들러 | 턴별 기록. 멀티턴은 실패한 턴에서 끝난 호출까지 싣는다([실패한 턴의 기록](CLE-NODE-AGENT-OUTPUT-DEBUG.md#실패한-턴의-기록)) |
 | `port` | `'error'` | 핸들러 | |
 | `status` | `'ended'` | 핸들러 | |
 

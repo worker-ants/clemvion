@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-DEBUG"
 title: "AI 에이전트 노드 출력 — 표시물과 LLM 호출 기록"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "665a700f4e3ecc717bb784857baed3bb508fb2848a01b53a9b91fadb095506fe"
+content_hash: "3141d6588277ef2c183de5d861b37338426acfae46edc341d873a8a05a45f4bc"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-A4AF6S"
 source_paths: []
-mirror_sha256: "43694b2247c56f3c584987079afdfa6c7491e0492780400c520ec3c895442ab7"
-etag: "sha256-58d86c8f3841d5f22a9a5758ec9dae026742fc52a9e49d4188bfed9ae0c10b8f"
+mirror_sha256: "c7b183e52369b94c1d160b4df60b10b0cd37434622df49efcbbe1e943d037806"
+etag: "sha256-2be60c2728ce1957866fbc0c09ba77f96d2b939bf6e93c91a0081bab882d09c5"
 ---
 ## 개요
 
@@ -138,7 +138,7 @@ type PresentationPayload = {
 - 각 턴 항목의 `ragSources` 는 그 턴에 부른 지식 저장소 도구의 청크 delta, `ragDiagnostics` 는 그 턴 한정 진단이다. 노드 전체 누적은 `meta.ragSources`·`meta.ragDiagnostics` 이다. [보관 범위](#멀티턴-기록의-보관-범위) 를 넘어 지운 턴이 없으면 턴 delta 의 합이 전체 누적과 같다.
 - 턴 항목에는 `mcpDiagnostics` 가 없다. MCP 진단은 노드의 `meta.mcpDiagnostics` 에만 싣는다. 멀티턴에서는 턴마다 새로 모으고 조건이나 최대 턴으로 끝난 출력에 마지막 턴의 값만 싣는다. 입력 대기 · 사용자 종료 · 에러 출력에는 없다.
 - `toolCalls`(선택)는 그 턴에 실행한 provider 도구(지식 저장소·MCP)별 기록 `{ toolCallId, name, providerKey, status: 'success' | 'error', durationMs, startedAt?, finishedAt?, error? }` 다. `startedAt?`·`finishedAt?` 는 도구 실행 시작·종료 절대 시각(ISO8601, 둘 다 선택)이다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 과 맞춤). 타입 단일 기준은 `ai-agent/ai-turn-executor.ts` 의 `interface ToolCallTrace` 다. 조건 도구와 일반 도구 stub 은 바로 결과를 만들어 넣지 않는다. provider 가 예외를 던져도 핸들러가 받아 `'error'` 로 표시하고, LLM 에는 정리한 에러 내용을 그대로 넘기며 턴은 계속한다. 대화 인스펙터 도구 항목의 성공·에러 배지의 권위 출처이며, WS `execution.tool_call_started`·`execution.tool_call_completed` 가 유실돼도 클라이언트는 이 데이터로 복구한다.
-- 멀티턴의 기록은 턴이 바뀌어도 이어진다. 보관 범위는 [멀티턴 기록의 보관 범위](#멀티턴-기록의-보관-범위) 가 정한다.
+- 멀티턴의 기록은 턴이 바뀌어도 이어진다. 보관 범위는 [멀티턴 기록의 보관 범위](#멀티턴-기록의-보관-범위) 가 정한다. LLM 호출 실패로 끝난 턴은 [실패한 턴의 기록](#실패한-턴의-기록)을 따른다.
 - 공통 타입: 각 `llmCalls[]` 항목은 공통 `LlmCallRecord`(`codebase/backend/src/shared/llm-tracing/llm-call-record.ts`, AI 에이전트와 정보 추출기 공유)다. `requestPayload`·`responsePayload`·`durationMs` 외에 `startedAt?`·`finishedAt?`(ISO 8601 wall-clock)도 가질 수 있고 모든 필드가 선택이다. 턴 항목은 기본 `TurnDebugEntry`(`{ turnIndex, llmCalls?, totalDurationMs? }`)에 진단 delta(`toolCalls?`·`ragSources?`·`ragDiagnostics?`)를 더한 상위 집합이다([AI 노드 공통](CLE-NODE-AI-COMMON.md)).
 
 ### 멀티턴 기록의 보관 범위
@@ -152,7 +152,26 @@ type PresentationPayload = {
 
 노드 전체의 토큰 합계와 참조 누적은 따로 저장하므로 턴을 지워도 줄지 않는다. SOP 에이전트는 이 규칙을 쓰지 않는다. 보관 턴 수는 [출력과 절차 추적 — LLM 호출 기록](CLE-NODE-SOP-OUTPUT.md#llm-호출-기록) 이 정한다.
 
-AI 에이전트와 정보 추출기에서 LLM 호출 실패 같은 턴 에러로 끝난 턴의 호출은 턴별 기록과 토큰 합계에 넣지 않는다.
+### 실패한 턴의 기록
+
+멀티턴의 한 턴이 LLM 호출 실패로 끝나면 그 턴에서 이미 끝난 호출의 기록과 토큰을 에러 출력에 싣는다. AI 에이전트와 정보 추출기에 같은 규칙을 쓴다. 다른 문서는 이 절을 링크한다.
+
+| 값 | 에러 출력에 싣는 내용 |
+| --- | --- |
+| `meta.turnDebug` | 실패한 턴에서 끝난 LLM 호출과 provider 도구 호출의 기록을 마지막 항목으로 더한다. `turnIndex` 는 실패하기 전 `turnCount` 에 1을 더한 값이다. 실패한 호출은 응답이 없어 넣지 않는다 |
+| `meta` 의 토큰 합계 | 실패한 턴에서 성공한 LLM 호출까지 더한다 |
+| `meta.toolCalls`·`ragSources`·`ragDiagnostics`(AI 에이전트) | 실패한 턴까지의 누계 |
+| `output.result.messages` | 실패한 턴의 메시지까지 싣는다. 고객 입력, 도구를 부른 AI 메시지, 도구 결과다 |
+| `output.result.turnCount`·`response`·`presentations`(AI 에이전트), `turnCount`·`extracted`(정보 추출기) | 실패하기 전 턴의 값 그대로다. 실패한 턴에서 만든 표시물은 싣지 않는다 |
+| `_retryState`(AI 에이전트) | 실패하기 전의 값만 싣는다. 다시 보낼 고객 입력은 `lastUserMessage` 에 따로 둔다 |
+
+- **메시지를 함께 싣는 이유**: 실행 내역 화면은 저장된 메시지에서 턴을 세어 기록을 붙인다([표시물과 턴 기록을 붙일 메시지](../CLE-EXEC/CLE-EXEC-HYDRATION.md#표시물과-턴-기록을-붙일-메시지)). 실패한 턴의 메시지가 없으면 그 턴의 기록을 붙일 자리가 없다.
+- **재시도**: 재시도하는 턴은 실패한 행의 `meta.turnDebug` 에서 `turnIndex` 가 `turnCount` 이하인 기록만 이어받는다. 토큰도 `_retryState` 의 값에서 이어 센다. 그래서 실패한 턴의 기록과 토큰을 두 번 세지 않는다. 실패한 행의 출력은 바꾸지 않는다.
+- **끝난 호출이 없을 때**: 턴의 첫 LLM 호출이나 그 앞의 롤링 요약 호출이 실패하면 더할 기록과 토큰이 없다. AI 에이전트의 에러 출력은 앞 턴까지의 값 그대로다. 그래서 `output.result.messages` 에 그 턴의 고객 입력이 없다. 정보 추출기는 이때도 재개 턴의 고객 입력을 `output.result.messages` 에 싣는다.
+- **정보 추출기의 첫 턴**: 기록과 토큰만 싣는다. 이 출력에는 `output.result` 가 없다([정보 추출기 노드 출력 「에러」](CLE-NODE-EXTRACTOR-OUTPUT.md#에러-error)).
+- **대상이 아닌 경우**: 노드가 취소로 끝나면 에러 출력을 만들지 않는다. AI 에이전트의 턴이 LLM 호출이 아닌 예외로 끝나면 앞 턴까지의 값만 싣는다.
+
+SOP 에이전트도 실패한 턴의 기록을 싣는다. 이 노드의 규칙은 [출력과 절차 추적 — LLM 호출 기록](CLE-NODE-SOP-OUTPUT.md#llm-호출-기록) 이 정한다.
 
 ### 멀티턴 표시물 모으기
 
@@ -173,15 +192,25 @@ AI 에이전트와 정보 추출기에서 LLM 호출 실패 같은 턴 에러로
 - 기록은 입력 대기 출력의 `meta.turnDebug` 에 이미 싣기로 한 값이다. 체크포인트에도 실으면 같은 행에 같은 배열이 두 번 저장된다. 그래서 다음 턴이 출력의 배열을 읽는다.
 - SOP 에이전트는 체크포인트에 기록을 싣는다. 이 노드의 체크포인트는 따로 정한 형식이고 저장 방식을 바꿀 이유가 없어 그대로 둔다.
 
-### 실패한 턴의 호출은 기록과 합계에서 뺀다
+### 실패한 턴의 호출도 기록과 합계에 넣는다
 
 결정일: 2026-12-31
 
-멀티턴에서 턴이 실패하면 에러 출력을 그 턴이 시작되기 전의 상태로 만든다. 그 턴에서 먼저 성공한 호출의 기록과 토큰은 이 상태에 없다.
+멀티턴에서 LLM 호출 실패로 끝난 턴의 앞선 호출을 턴별 기록과 토큰 합계에 모두 넣는다(NERV Task `CLE-T-A4AF6S`).
 
-- 턴별 기록과 토큰 합계 가운데 한쪽에만 실패한 턴을 넣으면 두 값이 어긋난다. 그래서 둘 다 넣지 않는다.
-- 호출마다의 토큰은 [LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md)에 남는다. 사용량 통계는 그 기록을 쓰므로 빠지지 않는다. 요청과 응답 원문은 노드 출력에 남지 않는다.
-- 단일 턴은 실패 전에 성공한 호출의 토큰과 기록을 버리지 않기로 했다([AI 에이전트 노드 — 에러와 타임아웃](CLE-NODE-AGENT-ERROR.md#단일-턴-llm-호출-실패를-error-포트로-보낸-이유)). SOP 에이전트도 실패한 턴의 기록을 싣는다. 멀티턴도 이 원칙을 따르려면 턴 에러에 호출 기록을 실어 엔진까지 넘겨야 한다. 지금 구현에는 그 길이 없다. NERV Task `CLE-T-A4AF6S` 에서 다룬다.
+같은 날 먼저 내린 결정은 둘 다 빼는 것이었다. 에러 출력을 그 턴이 시작되기 전의 상태로 만들어서 실패한 턴의 값이 없었고 한쪽에만 넣으면 두 값이 어긋나기 때문이었다. 다음 이유로 바꿨다.
+
+- 호출마다의 토큰은 [LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md)에 남아 사용량 통계에서 빠지지 않는다. 하지만 요청과 응답 원문은 노드 출력에만 남는다. 기록을 빼면 실행 내역에서 실패하기 직전의 호출을 볼 수 없다.
+- 단일 턴은 실패 전에 성공한 호출의 토큰과 기록을 버리지 않기로 했다([AI 에이전트 노드 — 에러와 타임아웃](CLE-NODE-AGENT-ERROR.md#단일-턴-llm-호출-실패를-error-포트로-보낸-이유)). SOP 에이전트도 실패한 턴의 기록을 싣는다. 같은 원칙을 멀티턴에도 쓴다.
+- 기록과 합계에 모두 넣으면 두 값이 어긋나지 않는다.
+- 끝난 호출이 없는 턴에서는 AI 에이전트의 에러 출력을 바꾸지 않는다. 붙일 기록이 없어 고객 입력을 더할 이유가 없다. 재시도할 수 있는 에러면 고객 입력은 `_retryState.lastUserMessage` 에 있다. 정보 추출기는 이 결정 전부터 고객 입력을 실어서 그대로 둔다.
+- 앞 결정에는 실패한 턴의 기록을 엔진까지 넘길 길이 없다고 적었다. AI 에이전트도 SOP 에이전트처럼 완성한 에러 출력을 턴 에러에 실으면 된다([재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#마감-순서)). 정보 추출기는 에러 출력을 턴 결과로 돌려주므로 넘길 필요가 없다.
+
+기각한 대안은 다음과 같다.
+
+- 둘 다 빼는 앞 결정을 유지하는 방법. 위의 이유로 쓰지 않았다.
+- 핸들러가 기록과 토큰만 넘기고 엔진이 출력에 합치는 방법. 엔진이 노드마다 다른 상태 필드를 알아야 한다. 턴 전 상태에 합치면 `_retryState` 에도 섞여 재시도할 때 두 번 더해진다.
+- 기록만 더하고 메시지는 그대로 두는 방법. 화면은 마지막 기록의 번호가 메시지에서 센 턴 수보다 크면 앞 메시지가 지워진 대화로 보고 뒤에서부터 맞춘다. 그러면 모든 기록이 한 턴씩 앞 메시지에 붙는다.
 
 ### 표시물은 본문째 재개 상태에 싣는다
 
