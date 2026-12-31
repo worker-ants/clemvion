@@ -802,12 +802,32 @@ function isFormShownFor(
 }
 
 /** 노드 실행 행이 끝났는지. 끝난 Form 노드의 폼은 다시 띄우지 않는다. */
-function isFinishedResult(row: NodeResult | undefined): boolean {
+export function isFinishedResult(
+  row: { status: string } | null | undefined,
+): boolean {
   return (
     row?.status === "completed" ||
     row?.status === "failed" ||
     row?.status === "cancelled" ||
     row?.status === "skipped"
+  );
+}
+
+/**
+ * 화면에서 고른 행이 지금 대기하는 행인지. 대기는 노드 ID 로 오므로 같은 노드의 끝난 앞 행(반복의 앞 회차 · 재시도하기 전의
+ * 행)은 뺀다. 그런 행에는 실시간 대화가 아니라 저장된 결과를 그린다.
+ *
+ * `selectedId` 는 행 ID 이거나 노드 ID 다. 대기하는 노드를 노드 ID 로 골랐으면 행이 아직 화면에 없어도 대기로 본다.
+ */
+export function isWaitingRowSelected(
+  selectedId: string | null,
+  selectedRow: { nodeId: string; status: string } | null,
+  waitingNodeId: string | null,
+): boolean {
+  if (!waitingNodeId) return false;
+  if (selectedId === waitingNodeId) return true;
+  return (
+    selectedRow?.nodeId === waitingNodeId && !isFinishedResult(selectedRow)
   );
 }
 

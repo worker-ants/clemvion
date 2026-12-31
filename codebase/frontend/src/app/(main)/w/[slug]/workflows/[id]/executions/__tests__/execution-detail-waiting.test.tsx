@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  act,
+  waitFor,
+} from "@testing-library/react";
 import { Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AxiosError, AxiosHeaders } from "axios";
@@ -175,6 +181,8 @@ async function renderPage() {
         rerender(page(executionId));
       });
     },
+    /** 실행을 다시 읽는다(폴링 · 대기 이벤트 뒤 재조회). */
+    refetch: () => act(() => queryClient.invalidateQueries()),
   };
 }
 
@@ -390,6 +398,126 @@ describe("ExecutionDetailPage - waiting interaction", () => {
         message: "Hello AI",
       }),
     );
+  });
+
+  describe("한 노드의 실행 행이 여럿일 때", () => {
+    const row = (id: string, status: string, text: string | null) => {
+      const [node] = makeWaitingExecution("ai_conversation").nodeExecutions;
+      return {
+        ...node,
+        id,
+        status,
+        outputData: text && {
+          config: { mode: "multi_turn", maxTurns: 5 },
+          output: {
+            result: {
+              messages: [
+                { role: "user", content: `${text} 질문` },
+                { role: "assistant", content: `${text} 답` },
+              ],
+              endReason: "user_ended",
+              turnCount: 1,
+            },
+          },
+          status: "ended",
+        },
+      };
+    };
+    const open = async (...rows: ReturnType<typeof row>[]) => {
+      mockGetById.mockResolvedValue({
+        ...makeWaitingExecution("ai_conversation"),
+        nodeExecutions: rows,
+      });
+      const page = await renderPage();
+      const buttons = await screen.findAllByRole("button", { name: /Assistant/ });
+      return { buttons, refetch: page.refetch };
+    };
+    const pause = () =>
+      act(() => {
+        useExecutionStore.getState().pauseForConversation("n1", {
+          message: "이번 답",
+          messages: [{ role: "assistant", content: "이번 답" }],
+          turnCount: 1,
+          maxTurns: 5,
+        });
+      });
+
+    it("대기가 시작되면 그 노드의 마지막 행을 고르고 입력창을 띄운다", async () => {
+      const { buttons } = await open(
+        row("ne-1", "completed", "앞 회차"),
+        row("ne-2", "waiting_for_input", null),
+      );
+      pause();
+      expect(await screen.findByRole("textbox")).toBeInTheDocument();
+      expect(
+        buttons.map((b) => b.classList.contains("bg-[hsl(var(--accent))]")),
+      ).toEqual([false, true]);
+    });
+
+    it("끝난 앞 행을 고르면 그 행의 저장된 대화만 보이고 입력창은 없다", async () => {
+      const { buttons } = await open(
+        row("ne-1", "completed", "앞 회차"),
+        row("ne-2", "waiting_for_input", null),
+      );
+      pause();
+      fireEvent.click(buttons[0]);
+      expect(await screen.findByText("앞 회차 답")).toBeInTheDocument();
+      expect(screen.queryByRole("textbox")).toBeNull();
+    });
+
+    it("대기 이벤트보다 늦게 온 행은 그사이 고른 것을 바꾸지 않는다", async () => {
+      const other = { ...row("ne-0", "completed", "다른 노드"), nodeId: "n0" };
+      const { buttons, refetch } = await open(other);
+      pause();
+      fireEvent.click(buttons[0]);
+
+      mockGetById.mockResolvedValue({
+        ...makeWaitingExecution("ai_conversation"),
+        nodeExecutions: [other, row("ne-1", "waiting_for_input", null)],
+      });
+      await refetch();
+      await waitFor(() =>
+        expect(
+          screen.getAllByRole("button", { name: /Assistant/ }),
+        ).toHaveLength(2),
+      );
+      expect(screen.getByText("다른 노드 답")).toBeInTheDocument();
+    });
+
+    it("끝난 실행에서도 고른 행의 결과를 보여 준다", async () => {
+      const { buttons } = await open(
+        row("ne-1", "completed", "1회"),
+        row("ne-2", "completed", "2회"),
+      );
+      fireEvent.click(buttons[1]);
+      expect(await screen.findByText("2회 답")).toBeInTheDocument();
+      fireEvent.click(buttons[0]);
+      expect(await screen.findByText("1회 답")).toBeInTheDocument();
+      expect(screen.queryByText("2회 답")).toBeNull();
+    });
+
+    it("새 행이 기다리기 시작하면 앞 행을 고른 화면에서 새 행으로 옮긴다", async () => {
+      const { buttons, refetch } = await open(
+        row("ne-1", "waiting_for_input", null),
+      );
+      pause();
+      fireEvent.click(buttons[0]);
+
+      // 마지막 턴을 재시도하면 같은 노드에 새 행이 생긴다.
+      act(() => useExecutionStore.setState({ waitingNodeId: null }));
+      mockGetById.mockResolvedValue({
+        ...makeWaitingExecution("ai_conversation"),
+        nodeExecutions: [
+          row("ne-1", "failed", "앞 회차"),
+          row("ne-2", "waiting_for_input", null),
+        ],
+      });
+      await refetch();
+      expect(await screen.findByText("앞 회차 답")).toBeInTheDocument();
+      pause();
+      expect(await screen.findByRole("textbox")).toBeInTheDocument();
+      expect(screen.queryByText("앞 회차 답")).toBeNull();
+    });
   });
 
   // CLE-EXEC-PREVIEW-STORE 「보낸 카드 응답과 폼이 실패했을 때」

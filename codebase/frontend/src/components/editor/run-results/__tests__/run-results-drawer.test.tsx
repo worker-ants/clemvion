@@ -154,6 +154,49 @@ describe("RunResultsDrawer — SOP 확인 카드 대기", () => {
     expect(runTree().getByText(ASSISTANT_TEXT)).toBeInTheDocument();
   });
 
+  // CLE-EXEC-RUN-DRAWER: 반복의 회차는 저마다 실행 트리의 항목이다.
+  it("같은 노드의 끝난 앞 회차를 고르면 그 회차의 저장된 대화를 그리고 카드는 없다", () => {
+    const waiting = useExecutionStore.getState().nodeResults[0];
+    useExecutionStore.setState({
+      nodeResults: [
+        {
+          ...waiting,
+          nodeExecutionId: "row-1",
+          nodeLabel: "앞 회차",
+          startedAt: "2026-12-19T02:00:00.000Z",
+          status: "completed",
+          outputData: {
+            config: { maxTurns: 20 },
+            output: {
+              result: {
+                messages: [
+                  { role: "user", content: "앞 회차 질문" },
+                  { role: "assistant", content: "앞 회차 답" },
+                ],
+                turnCount: 1,
+                endReason: "out_of_scope",
+              },
+            },
+            status: "ended",
+          },
+        },
+        {
+          ...waiting,
+          nodeExecutionId: "row-2",
+          startedAt: "2026-12-19T03:00:00.000Z",
+        },
+      ],
+    });
+    pauseForSopConfirmation();
+    renderDrawer();
+    expect(screen.getByTestId("sop-confirmation-card")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /앞 회차/ }));
+
+    expect(screen.queryByTestId("sop-confirmation-card")).toBeNull();
+    expect(screen.getAllByText("앞 회차 답").length).toBeGreaterThan(0);
+  });
+
   it("확정을 누르면 submit_form 을 보내고 카드만 내린 채 대화 대기를 이어 간다", () => {
     pauseForSopConfirmation();
     renderDrawer();

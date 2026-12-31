@@ -17,10 +17,11 @@ import {
   SOP_AGENT_NODE_TYPE,
   TEXT_CLASSIFIER_NODE_TYPE,
 } from "@/lib/node-definitions/node-types";
-import type {
-  NodeResult,
-  ConversationItem,
-  PromptRender,
+import {
+  isFinishedResult,
+  type NodeResult,
+  type ConversationItem,
+  type PromptRender,
 } from "@/lib/stores/execution-store";
 import type { SopCardDrafts } from "@/lib/conversation/sop-prompts";
 import { useExecutionInteractionCommands } from "@/lib/websocket/use-execution-interaction-commands";
@@ -1189,8 +1190,17 @@ export function ResultDetail({
   // [다시 시도] 를 활성화할 수 있다 (§1.2.1). 해당 노드의 system_error 를 store
   // 가 들고 있으면 (= live 세션) store 를 우선하고, 없으면 (새로고침·이력 화면)
   // outputData 재구성으로 폴백한다 — 그 경로는 retry 를 자동 suppress 한다.
+  // 같은 노드의 끝난 다른 행(반복의 앞 회차)이면 store 의 대화가 그 행의 것이 아니다.
   const hasLiveSystemError = conversationMessages.some(
-    (m) => m.type === "system_error" && m.systemError?.nodeId === result.nodeId,
+    ({ type, systemError }) =>
+      type === "system_error" &&
+      systemError?.nodeId === result.nodeId &&
+      !(
+        isFinishedResult(result) &&
+        result.nodeExecutionId &&
+        systemError.nodeExecutionId &&
+        systemError.nodeExecutionId !== result.nodeExecutionId
+      ),
   );
   const historyMessages = isConversationHistory
     ? parseHistoryMessages(result.outputData)
@@ -1199,7 +1209,7 @@ export function ResultDetail({
     isWaitingConversation || hasLiveSystemError
       ? conversationMessages
       : historyMessages;
-  // CLE-IX-THREAD 의 Inv-9 — 🔎 `rag` 행 · 📚 chip(`turnRefIndex`) · References 탭은
+  // CLE-EXEC-PREVIEW 의 Inv-9 — 🔎 `rag` 행 · 📚 chip(`turnRefIndex`) · References 탭은
   // **동일 소스**(`aiMetadata.turnDebug`)에서 만들어야 같은 sources[] 를 보인다. 저장된
   // 턴 번호는 노드가 센 것이라 셋에 나눠 주기 전에 화면의 턴 번호로 바꾼다.
   // useMemo 를 쓰지 않는다 — 이 계산부는 `if (!result) return` **이후**라 훅을

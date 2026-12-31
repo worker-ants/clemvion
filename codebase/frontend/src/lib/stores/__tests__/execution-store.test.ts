@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import {
   useExecutionStore,
   findReconcilableOptimisticIdx,
+  isWaitingRowSelected,
   selectAwaitingLastTurnRetry,
   selectShouldPoll,
   selectSortedNodeResults,
@@ -1713,5 +1714,25 @@ describe("selectShouldPoll", () => {
     expect(
       selectShouldPoll({ status, pendingLastTurnRetry: pending }),
     ).toBe(expected);
+  });
+});
+
+describe("isWaitingRowSelected", () => {
+  const row = (status: string, nodeId = "n1") => ({ nodeId, status });
+
+  it.each([
+    ["대기하는 행을 골랐다", "row-2", row("waiting_for_input"), "n1", true],
+    ["대기 상태가 아직 반영되지 않은 행을 골랐다", "row-2", row("running"), "n1", true],
+    ["같은 노드의 성공한 앞 행을 골랐다", "row-1", row("completed"), "n1", false],
+    ["같은 노드의 실패한 앞 행을 골랐다", "row-1", row("failed"), "n1", false],
+    ["다른 노드의 행을 골랐다", "row-0", row("running", "n0"), "n1", false],
+    // 대기 이벤트가 새 행보다 먼저 오면 노드 ID 로 고른 상태에서 앞 행만 보인다.
+    ["노드로 골랐는데 행이 아직 없다", "n1", null, "n1", true],
+    ["노드로 골랐는데 끝난 앞 행만 있다", "n1", row("failed"), "n1", true],
+    ["대기하는 노드가 없다", "row-2", row("running"), null, false],
+  ])("%s", (_label, selectedId, selectedRow, waitingNodeId, expected) => {
+    expect(isWaitingRowSelected(selectedId, selectedRow, waitingNodeId)).toBe(
+      expected,
+    );
   });
 });

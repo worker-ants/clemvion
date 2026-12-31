@@ -1264,6 +1264,57 @@ describe("ResultDetail", () => {
       expect(screen.queryByText(/Request timed out/)).toBeNull();
     });
 
+    it.each([
+      ["실패한 그 행이면 store 의 대화가", "row-2", "failed" as const, "이번 회차 질문"],
+      ["그 행을 이어 가는 재시도면 store 의 대화가", "row-3", "running" as const, "이번 회차 질문"],
+      ["같은 노드의 끝난 앞 행이면 저장된 대화가", "row-1", "failed" as const, "앞 회차 질문"],
+    ])("에러로 끝난 대화가 떠 있을 때 고른 행이 %s 보인다", (_label, nodeExecutionId, status, shown) => {
+      render(
+        <ResultDetail
+          result={makeResult({
+            nodeId: "agent",
+            nodeExecutionId,
+            nodeType: "ai_agent",
+            nodeCategory: "ai",
+            status,
+            outputData: {
+              config: { mode: "multi_turn", maxTurns: 20 },
+              output: {
+                result: {
+                  messages: [
+                    { role: "user", content: "앞 회차 질문" },
+                    { role: "assistant", content: "앞 회차 답" },
+                  ],
+                  endReason: "error",
+                  turnCount: 1,
+                },
+              },
+              status: "ended",
+            },
+          })}
+          {...defaultProps}
+          conversationMessages={[
+            { type: "user", content: "이번 회차 질문", turnIndex: 1 },
+            {
+              type: "system_error",
+              content: "Request timed out.",
+              turnIndex: 1,
+              systemError: {
+                code: "LLM_CALL_FAILED",
+                message: "Request timed out.",
+                retryable: true,
+                nodeId: "agent",
+                nodeLabel: "AI",
+                nodeExecutionId: "row-2",
+              },
+            },
+          ]}
+        />,
+      );
+      expect(screen.getByText(shown)).toBeDefined();
+      expect(screen.queryAllByText(/회차 질문/)).toHaveLength(1);
+    });
+
     it("비대화형 노드는 기존대로 오류 탭 기본 — ED-EX-13 일반 원칙 보존", () => {
       render(
         <ResultDetail
