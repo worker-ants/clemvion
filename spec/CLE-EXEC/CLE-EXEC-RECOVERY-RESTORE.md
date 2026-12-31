@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-RESTORE"
 title: "끝난 노드의 복원과 이어 갈 지점"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "d9d458c71d608d172cb060a0c0f16f8cec84103b31f6c8e15d574ee2e418c16e"
+content_hash: "c2d6dee066098ac3fc793d83a245d6f1ab3c34def79337a1eccda76850a68b4a"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-TNNA2J"
 source_paths: []
-mirror_sha256: "7b86841db6c63654dff27c67ab044433f078dc76def3ebbf9653f1d1cb2a48f1"
-etag: "sha256-cb20417c2c5e24729d966ab970a92752866959bf07a5a4ffdeeb00c847a3f38e"
+mirror_sha256: "c1b08c5795d724109864004261d4998f2f077d081eac463aa42568afb5f224a0"
+etag: "sha256-7cbf56dad86c31800ca8d20137ad85c0b118c859d4aeaee8e52895df1946e7b4"
 ---
 ## 개요
 
@@ -40,13 +40,15 @@ etag: "sha256-cb20417c2c5e24729d966ab970a92752866959bf07a5a4ffdeeb00c847a3f38e"
 
 | 행 | 끝난 노드로 보는가 | 다음 노드로 이어 가는가 |
 | --- | --- | --- |
-| `completed` | 본다 | 출력이 고른 포트로 이어 간다 |
+| `completed` 이고 `error` 가 없다 | 본다 | 출력이 고른 포트로 이어 간다 |
+| `completed` 이고 `error` 가 있다(에러 처리 정책 「기본 출력 사용」) | 본다 | `error` 를 뺀 연결선으로 이어 간다 |
 | `failed` 이고 `error` 포트 출력이 있다 | 그 노드에 `error` 연결선이 있을 때만 본다 | `error` 연결선으로 이어 간다 |
 | `failed` 이고 `error` 포트 출력이 없다 | 보지 않는다. 다시 실행한다 | 해당 없음 |
 | `skipped` 이고 `error` 가 있다(에러 처리 정책 「노드 건너뛰기」) | 본다 | 이어 간다. 출력은 없다 |
 | `skipped` 이고 `error` 가 없다(비활성 노드) | 본다 | 이어 가지 않는다 |
 
 - `error` 포트 출력은 핸들러가 `error` 포트로 돌려준 출력과 정책 「에러 포트로 라우팅」이 남긴 `{ error: { code, message } }` 다. 정책은 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#1-에러-처리-정책-다섯-가지)에 있다.
+- 정책 「기본 출력 사용」으로 끝난 행의 출력은 사용자가 정한 값이다. 어떤 모양이어도 포트를 고르거나 입력을 기다리는 출력으로 읽지 않는다([노드 핸들러 계약](CLE-EXEC-HANDLER.md#포트-선택)).
 - 서버가 멈춰 `failed` 로 닫은 행에는 `error` 포트 출력이 없다. 그래서 그 노드는 다시 실행한다.
 
 노드 출력 캐시에는 실행 전체에서 노드마다 출력이 남은 행 가운데 가장 늦게 시작한 행의 출력을 넣는다. `$node["…"]` 가 다른 호출의 노드도 읽기 때문이다. 크래시 재구동이 맨 바깥 호출에서 이어 갈 때는 맨 바깥 호출의 출력을 먼저 쓴다.
@@ -142,3 +144,4 @@ Background 본문은 메인과 같은 `executionId` 로 행을 남기지만 별�
 - `codebase/backend/src/modules/execution-engine/execution-engine.service.ts`: 재개와 크래시 재구동에서 되살리기, 남은 행 닫기
 - `codebase/backend/src/modules/execution-engine/retry-turn.service.ts`: 마지막 턴 재시도에서 되살리기
 - `codebase/backend/src/shared/execution-resume/restored-call.types.ts`: 끝난 노드와 호출의 타입
+

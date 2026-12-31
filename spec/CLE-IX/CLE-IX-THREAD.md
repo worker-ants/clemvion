@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD"
 title: "대화 스레드"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "fa1d7ba769571754a9ff798494efdaf38d5e3828e6d55c606280bd2c48f618ac"
+content_hash: "6514ce6dd08fdbabf8f4438026b77d570d5126cbf54726bf43736b6cbb1fb979"
 read_as: "approved_fallback"
-task: "CLE-T-7ZZ7KD"
+task: "CLE-T-TNNA2J"
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "d5352653d2fe133ac1f79ba93bb35cd5096e3552b16d15fc96e266d64a20f653"
-etag: "sha256-3334013772dde22d828d4ff94ebd4f94afb8c71c258ff9011a41271a94c1705a"
+mirror_sha256: "a20cf21023f67c0cc4a48547f97b7ecee39b14c52c039fa06dc6937bbbd856ea"
+etag: "sha256-c17bc6d63de6c432899d4a8b7bb265583712f6ead828e42233a6bc15fedda423"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§1~§8, 1–467행. §9 미리보기 렌더 규칙과 §8.1·§8.2·§8.5 근거는 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 에 있다) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -77,7 +77,7 @@ etag: "sha256-3334013772dde22d828d4ff94ebd4f94afb8c71c258ff9011a41271a94c1705a"
 
 #### `system_error`
 
-`system_error` 는 프런트엔드 store 와 내역 화면 전용 출처다. 대화 노드(멀티턴 AI Agent · 멀티턴 정보 추출기 · SOP 에이전트)가 `output.error` 와 함께 끝나면 store 가 그 노드의 대화 끝에 인라인 `system_error` 항목을 붙인다. 화면에 다른 노드의 대화가 있을 때는 [대화 미리보기 — 다른 노드의 대화가 떠 있을 때의 에러](../CLE-EXEC/CLE-EXEC-PREVIEW-STORE.md#다른-노드의-대화가-떠-있을-때의-에러)를 따른다. 실시간 경로는 WS `execution.node.failed` 나 `output.error` 가 설정된 `execution.node.completed` 를 받을 때 붙인다(`use-execution-events.ts`). 내역 화면은 영속된 대화 메시지(`output.result.messages`) 끝에 `output.error` 로 같은 항목을 합성한다(`parseHistoryMessages`).
+`system_error` 는 프런트엔드 store 와 내역 화면 전용 출처다. 대화 노드(멀티턴 AI Agent · 멀티턴 정보 추출기 · SOP 에이전트)가 `output.error` 와 함께 끝나면 store 가 그 노드의 대화 끝에 인라인 `system_error` 항목을 붙인다. 화면에 다른 노드의 대화가 있을 때는 [대화 미리보기 — 다른 노드의 대화가 떠 있을 때의 에러](../CLE-EXEC/CLE-EXEC-PREVIEW-STORE.md#다른-노드의-대화가-떠-있을-때의-에러)를 따른다. 실시간 경로는 WS `execution.node.failed` 나 `output.error`(wire 에서는 `output.output.error`)가 있는 `execution.node.completed` 를 받을 때 붙인다(`use-execution-events.ts`). 내역 화면은 영속된 대화 메시지(`output.result.messages`) 끝에 `output.error` 로 같은 항목을 합성한다(`parseHistoryMessages`).
 
 단일 턴 AI Agent · 단일 턴 정보 추출기(설정 에코 `config.mode: 'single_turn'`)의 실패 출력에도 `output.error` 가 있지만 실시간 `system_error` 는 붙이지 않는다. 조건은 [대화 미리보기 §다시 시도 버튼 조건](../CLE-EXEC/CLE-EXEC-PREVIEW.md#다시-시도-버튼-조건), 이유는 [대화 미리보기 §단일 턴 실패에는 `system_error` 를 붙이지 않는다](../CLE-EXEC/CLE-EXEC-PREVIEW.md#단일-턴-실패에는-system_error-를-붙이지-않는다) 에 있다. 단일 턴 실패 출력에는 `output.result.messages` 가 없어서 대화형 출력(`isConversationOutput`)으로 보지 않고 내역 화면도 이 항목을 합성하지 않는다(`parseHistoryMessages` 가 빈 목록을 돌려준다). 데이터 형태는 아래 [`system_error` 데이터](#system_error-데이터), 시각 규칙은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 가 정한다.
 
@@ -172,7 +172,7 @@ etag: "sha256-3334013772dde22d828d4ff94ebd4f94afb8c71c258ff9011a41271a94c1705a"
 
 ### `system_error` 를 별도 출처 값으로 둔다
 
-멀티턴 AI Agent(나중에는 다른 LLM 노드도)가 `output.error` 와 함께 끝날 때 대화 스레드 안에 인라인으로 표시할 `system_error` 출처를 새로 뒀다. 이 값은 프런트엔드 store·내역 화면의 출처 값으로만 더한다(백엔드 다섯 값은 그대로). 백엔드가 별도 항목으로 쌓지 않고 프런트엔드가 WS 에러 이벤트(`node.failed`, 에러가 설정된 `node.completed`)로 그 자리에 합성한다. 기준은 `output.error` 하나다. 프런트엔드 렌더 층에서 출처 단독 분기를 유지하면서 스레드의 자연 순서를 지키고, `system` 행과 모양·뜻·조작이 모두 달라 별도 출처가 맞다.
+멀티턴 AI Agent(나중에는 다른 LLM 노드도)가 `output.error` 와 함께 끝날 때 대화 스레드 안에 인라인으로 표시할 `system_error` 출처를 새로 뒀다. 이 값은 프런트엔드 store·내역 화면의 출처 값으로만 더한다(백엔드 다섯 값은 그대로). 백엔드가 별도 항목으로 쌓지 않고 프런트엔드가 WS 에러 이벤트(`node.failed`, `output.error` 가 있는 `node.completed`)로 그 자리에 합성한다. 기준은 `output.error` 하나다. 이벤트 최상위의 `error` 문자열은 보지 않는다. 프런트엔드 렌더 층에서 출처 단독 분기를 유지하면서 스레드의 자연 순서를 지키고, `system` 행과 모양·뜻·조작이 모두 달라 별도 출처가 맞다.
 
 - 기존 `system` 출처를 `data.kind` 판별자로 다시 쓰는 안: 출처의 1:1 시각 매핑을 1:N 으로 나눠 매핑표의 단순함을 잃는다. `system_error` 에는 재시도 버튼이 있어 읽기 전용 `system` 메모와 의미 부담도 다르다.
 - 별도 store 필드로 나누는 안: 실시간 대화 스레드의 자연 순서를 잃고, 도구 호출 묶음 정책과의 상호작용을 다시 설계해야 한다.
@@ -182,3 +182,4 @@ etag: "sha256-3334013772dde22d828d4ff94ebd4f94afb8c71c258ff9011a41271a94c1705a"
 ### `rag` 를 프런트엔드 합성 출처로 둔다
 
 지식 저장소 검색을 대화 타임라인의 일급 이벤트로 보이기 위해 `rag` 출처를 프런트엔드 합성 값으로 뒀다. 백엔드 다섯 값은 그대로이고 1차 소스는 `meta.turnDebug[].ragSources` 다. 이 소스를 고른 이유, `ai_tool` 을 다시 쓰지 않는 이유, "대화 턴 1차 소스는 스레드" 원칙과의 관계, 옛 데이터 한계는 [대화 미리보기 §`rag` 줄을 보조 관찰성 레인으로 둔다](../CLE-EXEC/CLE-EXEC-PREVIEW.md#rag-줄을-보조-관찰성-레인으로-둔다) 에 있다. 2026-10-10 에 `rag` 를 «`kb_*` 도구 호출이 가져온 청크의 타임라인 표시» 로 정했다. LLM 호출 전 자동 검색을 새로 만드는 안을 기각한 근거는 [RAG 검색](../CLE-KB/CLE-KB-SEARCH.md) 의 Rationale 에 있다.
+

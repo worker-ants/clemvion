@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER-TYPES"
 title: "채팅 채널 어댑터 규약 — 이벤트와 데이터 타입"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-ADAPTER"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-ADAPTER"]
 area: "CLE-CHAT"
-content_hash: "d562262e57ec4f2f8517b218e3570f1befdd982836b7b9dc6d8b8c0c54993bf8"
+content_hash: "19d94844095947725f1bfc72324ac7967453d7d0644e666b3359336f966cf46c"
 read_as: "approved_fallback"
-task: "CLE-T-CZBP9M"
+task: "CLE-T-TNNA2J"
 source_paths: []
-mirror_sha256: "46e6cc830b1c41f79b8a8c3fc99629af670a00f95055ddce0aa789460ba921f2"
-etag: "sha256-6eb8c0d028d6ce12f2b1c653e4a34e8b97aeb9d9bda78fc95bc3e0ba63e83c45"
+mirror_sha256: "a0d0d1f17e62fa78598623e8ce088645eb2bd42d3913d53cb08926b066152ac7"
+etag: "sha256-354b5a08478833e28b63f5da38cd93b0338a176daf68d29a632669fd95b01e46"
 ---
 ## 개요
 
@@ -88,7 +88,7 @@ type ChatChannelInternalEvent =
 - 필드 대응: `nodeId` → `node.id`, `nodeType` → `node.type`, `nodeLabel` → `node.label`(있을 때만)이고 `output`·`meta` 는 그대로 옮긴다. `triggerId`·`workflowId` 는 fan-out 이벤트 payload 의 같은 이름 필드에서 읽고, 없으면 이벤트를 버린다. `seq` 는 fan-out 이벤트의 순번이다. `timestamp` 는 payload 값이고 없으면 변환 시각이다.
 - `output` 은 노드 출력 전체라 `output.rendered` 를 바로 읽으면 `undefined` 다. 도메인 값은 `output.output` 에 있다. 노드 출력과 wire 의 구분 기준은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 이다.
 - `node.type` 은 표시 전용 Presentation 네 가지뿐이다. Form, AI 에이전트, LLM, Code 같은 다른 노드는 받지 않는다.
-- 버튼 때문에 입력 대기로 들어간 경우(`nodeExec.outputData.status === 'waiting_for_input'`)는 미리 걸러 낸다. 그 경우는 `execution.waiting_for_input`(buttons)이 따로 나간다. 현재 구현은 dispatcher 가 이벤트를 바꿀 때(`toChatChannelEvent`) 이 거름을 한다.
+- 버튼 때문에 입력 대기로 들어간 경우(`nodeExec.outputData.status === 'waiting_for_input'`)는 미리 걸러 낸다. 그 경우는 `execution.waiting_for_input`(buttons)이 따로 나간다. 기본 출력으로 끝난 노드의 이벤트(`error` 가 있다)도 거른다([이벤트별 렌더 매핑](CLE-CHAT-ADAPTER-RENDER.md#이벤트별-렌더-매핑)). 현재 구현은 dispatcher 가 이벤트를 바꿀 때(`toChatChannelEvent`) 이 거름을 한다.
 
 ## 데이터 타입
 
@@ -286,3 +286,4 @@ interface SendResult {
 EIA 페이로드가 기준이다. 이 규약의 `EiaEvent` 는 union 모양을 정하고 필드는 EIA 를 TypeScript 로 옮겨 적은 사본이다. 어긋나면 EIA 가 맞다. 새 타입을 따로 정의하지 않는 것은 두 문서 사이의 타입 어긋남을 피하려는 것이다. 필드를 바꿀 때는 늘 EIA 가 먼저다. `interactionType` 의 값 집합만 예외이고 이유는 다음 문단에 있다.
 
 채팅 채널이 받는 `interactionType` 은 EIA 외부 계약의 세 값보다 많다. 채널 어댑터는 서버 안 소비자라 엔진 값을 합치기 전에 받는다([인터랙션 타입 레지스트리 「엔진 다섯 값과 외부 세 값」](../CLE-IX/CLE-IX-TYPES.md#엔진-다섯-값과-외부-세-값)). 이 차이는 EIA 와 어긋난 것이 아니라 받는 지점이 다른 것이다.
+

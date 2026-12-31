@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-FLOW"
 title: "노드 출력 규약 — 포트 · 흐름 상태 · 에러"
 type: "convention"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "5af056ae8373beb869970da41956c6bb8176ea4f9da341025a6c6812e0d291de"
+content_hash: "cae0f6ebda18bda1d316375c6d365f77afe37492f778662f23bf11fe079d6960"
 read_as: "approved_fallback"
-task: "CLE-T-XVM2SP"
+task: "CLE-T-0PKK78"
 source_paths: []
-mirror_sha256: "7ace5745c8010a02e94cafa445b0fbec3431bb11cff22b5d19d9a13db768a02e"
-etag: "sha256-c505c50ace38a28a05339d1e9b1c41d92c5fb3e3b691ebcf34fa42c984738bf8"
+mirror_sha256: "3ff4339445ea9c2c59d72d331981fa050ef9143bc2aa60339683d2485b7867e9"
+etag: "sha256-6990b5ab1f7621e8b2bd7d735bb389786b294dd249d4f2536be1bacbf1e6eceb"
 ---
 ## 개요
 
@@ -112,13 +112,13 @@ stateDiagram-v2
 
 ### 4.2.1 보존 예외 — `_resumeCheckpoint` / `_retryState`
 
-`_resumeState` 전체는 DB 에 저장할 때 AI 턴 처리(`AiTurnOrchestratorService`)가 반드시 지운다. 그 자격 증명 제외 부분집합인 `_resumeCheckpoint` 와 `_retryState` 는 지우지 않고 `NodeExecution.outputData` 안에 남긴다. 다음 노드에는 구조화 출력의 `output` 만 넘어가므로 세 필드 모두 다음 노드 입력에 들어가지 않는다.
+`_resumeState` 전체는 DB 에 저장할 때 AI 턴 처리(`AiTurnOrchestratorService`)가 반드시 지운다. 그 자격 증명 제외 부분집합인 `_resumeCheckpoint` 와 `_retryState` 는 지우지 않는다. 다음 노드에는 구조화 출력의 `output` 만 넘어가므로 세 필드 모두 다음 노드 입력에 들어가지 않는다.
 
 | 필드 | 제거 정책 | 저장 위치 |
 | --- | --- | --- |
-| `_resumeState` | DB 저장 때 반드시 지운다. 자격 증명·원본 설정·턴 디버그를 담을 수 있다. | 한 턴을 처리하는 세그먼트 안에서만 메모리에 있다. 입력 대기에 들어가면 세그먼트가 끝나므로 턴 사이에는 남지 않는다. 다음 턴은 `_resumeCheckpoint` 에서 다시 만든다. |
-| `_resumeCheckpoint` | 입력 대기에 들어갈 때와 매 턴 저장할 때 남긴다. `_resumeState` 의 자격 증명 제외 부분집합이다. | `NodeExecution.outputData._resumeCheckpoint`(DB JSONB) |
-| `_retryState` | 재시도 가능 에러로 끝날 때 남긴다. `output.error.details.retryable === true` 일 때만 AI 에이전트(멀티턴)는 `buildMultiTurnFinalOutput`, SOP 에이전트는 `buildSopRetryState` 가 싣는다. 정보 추출기는 싣지 않는다. | `NodeExecution.outputData._retryState`(DB JSONB). 아래 주석 참고. |
+| `_resumeState` | DB 저장 때 지운다. 자격 증명·원본 설정·턴 디버그를 담을 수 있다. | 한 턴을 처리하는 동안 메모리에만 있다. 다음 턴은 `_resumeCheckpoint` 에서 다시 만든다. |
+| `_resumeCheckpoint` | 입력 대기에 들어갈 때와 매 턴 저장할 때 남긴다. | `NodeExecution.outputData._resumeCheckpoint`(DB JSONB) |
+| `_retryState` | 재시도 가능 에러로 끝날 때 남긴다. `output.error.details.retryable === true` 일 때만 AI 에이전트(멀티턴)는 `buildMultiTurnFinalOutput`, SOP 에이전트는 `buildSopRetryState` 가 싣는다. 정보 추출기는 싣지 않는다. | `NodeExecution.outputData._retryState`(DB JSONB) |
 
 `_retryState` 의 저장 위치는 원본 행 기준이다. 마지막 턴 재시도가 만드는 재진입 행의 `inputData._retryState` 는 보존 대상이 아니라 중복 배달을 막는 표시이고 `applyRetryLastTurn` 이 조건부 UPDATE 로 원자적으로 소비한다([실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md)).
 
@@ -126,10 +126,11 @@ stateDiagram-v2
 
 `_retryState` 의 규칙은 다음과 같다.
 
-1. AI 에이전트의 필드는 `_resumeState` 와 같은 형태(messages, turnCount, model, temperature, maxTokens, knowledgeBases, RAG, MCP, pendingFormToolCall? 등)에 세 필드를 더한다. SOP 에이전트는 [재개 체크포인트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-체크포인트) 필드와 messages · turnCount 에 같은 세 필드를 더한다.
+1. AI 에이전트의 필드는 `_resumeState` 와 같은 형태(messages, turnCount, model, temperature, maxTokens, knowledgeBases, RAG, MCP, pendingFormToolCall? 등)에 네 필드를 더한다. SOP 에이전트는 [재개 체크포인트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-체크포인트) 필드와 messages · turnCount 에 같은 네 필드를 더한다.
    - `expiresAt`: ISO 8601. TTL 기본 60분.
    - `lastUserMessage?`: 실패한 턴의 사용자 메시지 원문. 재진입할 때 그대로 다시 보내므로 자르지 않는다. `_resumeState.messages` 는 턴 직전 스냅샷이라 실패한 메시지를 담지 않으므로 따로 둔다.
    - `lastUserMessageSource?`: `'ai_message'` 또는 `'form_submitted'`. 다시 보낼 메시지의 출처다.
+   - `callDepth?`: 실패한 턴의 `recursionDepth`. 엔진이 저장할 때 싣고 재진입 상태에서는 뺀다. [호출 경로 확인](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#서브-워크플로우-안의-노드)에만 쓴다.
    - `approval?`: SOP 에이전트에만 있다. 승인 요청의 결정을 반영하던 턴이면 `lastUserMessage` 대신 `{ approvalRequestId }` 를 싣는다([SOP 승인 요청 「LLM 에러」](../CLE-SOP/CLE-SOP-APPROVAL.md#llm-에러)).
 2. 자격 증명은 `_resumeState` 와 같은 방식으로 뺀다. `buildRetryState`·`buildResumeState`·`buildSopRetryState` 가 옮길 키를 나열하는 allow-list 방식이다.
 3. 표현식 해석기와 자동완성에 노출하지 않는다.
@@ -232,7 +233,7 @@ SOP 확인 카드 응답은 `presentation_user` 로 쌓이지 않는다. SOP 노
 
 결정일: 2026-11-13
 
-3.2.2 의 HTTP Request · Database Query 예를 핸들러가 싣는 필드에 맞췄다([HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md#rationale) Rationale 의 2026-11-13 항목).
+3.2.2 의 HTTP Request · Database Query 예를 핸들러가 싣는 필드에 맞췄다([HTTP Request 노드 — 출력과 에러](../CLE-NODE-INT/CLE-NODE-HTTP-OUTPUT.md)).
 
 ### `error` 포트 ID 를 한 노드에 하나만 둔다
 
@@ -269,7 +270,7 @@ AI 대화 경로도 재개 스냅샷을 내고 노드 실행 행에 저장한다
 
 결정일: 2026-12-25
 
-[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 [범위 밖 문의](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#범위-밖-문의-넘기기)를 `out_of_scope` 포트로 넘긴다. `handoff` 와 달리 더하지 않는다.
+[SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)는 [범위 밖 문의](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#범위-밖-문의-넘기기)를 `out_of_scope` 포트로 넘긴다. `handoff` 와 달리 예약어에 더하지 않는다.
 
 - SOP 노드에는 작성자가 정하는 포트가 없어 한 노드에서 이름이 겹치지 않는다.
 - 텍스트 분류기는 이름이나 ID 가 예약어와 같은 카테고리를 거부한다. 범위 밖 문의를 모으는 카테고리를 `out_of_scope` 로 지은 워크플로우가 있으면 예약어에 넣는 순간 실행되지 않는다.
@@ -278,4 +279,5 @@ AI 대화 경로도 재개 스냅샷을 내고 노드 실행 행에 저장한다
 
 결정일: 2026-12-27
 
-`lastUserMessage` 를 500자에서 잘라 저장해서 재시도한 턴이 뒷부분 없는 글을 읽었다. 폼 제출은 JSON 이라 자르면 읽지 못했다. 원문을 덜 저장하려는 규칙이었지만 같은 `_retryState` 의 `messages` 에 앞 턴의 원문이 같은 기간 남는다. 채팅 입력은 받을 때 10,000자로, 폼 제출은 LLM 에 넣을 때 10KB 로 제한한다. 대화 스레드에서 읽는 방법은 `excludeFromConversationThread` 를 켠 노드에 쓸 수 없다.
+`lastUserMessage` 를 500자에서 잘라 저장해서 재시도한 턴이 뒷부분 없는 글을 읽었다. 폼 제출은 JSON 이라 자르면 읽지 못했다. 원문을 덜 저장하려는 규칙이었지만 같은 `_retryState` 의 `messages` 에 앞 턴의 원문이 같은 기간 남는다. 10,000자 제한은 대기 중에 받는 채팅 입력에만, 폼 제출의 10KB 제한은 LLM 에 넣을 때만 적용한다. 대화 스레드에서 읽는 방법은 `excludeFromConversationThread` 를 켠 노드에 쓸 수 없다.
+

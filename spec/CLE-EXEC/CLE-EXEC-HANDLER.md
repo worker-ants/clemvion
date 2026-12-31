@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HANDLER"
 title: "노드 핸들러 계약"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: ["REQ-HANDLER-001", "REQ-HANDLER-002", "REQ-HANDLER-003", "REQ-HANDLER-004"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "166ff1a8f53e7f44583d49a3950e8a920144e34e39a82789d8439c0ff32d39ea"
+content_hash: "07ae5246a6f0bbdd3d18d15aa0c9c093641c5d4f5be9ac8f6f238f7f17aeb4ed"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-TNNA2J"
 source_paths: ["spec/4-nodes/_product-overview.md", "spec/5-system/4-execution-engine.md"]
-mirror_sha256: "2159ff4286a52bbed92e0f32f0c89fab5313274c2509f688ceec5fe8abd4a7c0"
-etag: "sha256-fea68e6a647084b82c461ce0b6b64282396e84fa184c930ef4596e0da0fb497c"
+mirror_sha256: "c29e022d88964de72a189b440008b6a73351d6b73b492f2b73e962cf457165c2"
+etag: "sha256-3fa449d1ddde26223502c6576da3ab239be9af708b1abffc810cfc50cb56ee54"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§5.1~§5.7, Rationale "Engine Raw Config Exposure"), `spec/4-nodes/_product-overview.md` (§11 ENG-RC-01~04) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -142,7 +142,9 @@ return {
 
 출력 값이 배열이나 원시값이면 엔진은 `port` · `status` 를 함께 들고 다니려고 flat 캐시(`nodeOutputCache`)에 `{ data: <출력 값>, _selectedPort, … }` 객체를 둔다. 이 객체는 포트 라우팅과 대기 판정에만 쓴다. `meta` 만 있을 때는 이 객체를 만들지 않는다. 출력 값이 `null` 이거나 없으면 핸들러가 포트 하나(문자열)를 고르고 `status` 와 재개 상태(`_resumeState`)를 싣지 않았을 때만 이 객체를 만든다. 그 밖의 경우는 설정 에코와 제어 필드를 펼친 모양 그대로 둔다. 입력 대기 선언, `status: 'ended'` 같은 다른 `status`, 재개 상태, Parallel 의 분기 선언(포트 배열)이 그렇다. 출력 쪽 규칙은 [노드 출력 규약 Principle 0](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-0-노드-출력의-다섯-필드) 7번이다.
 
-라우팅과 값은 읽는 캐시가 다르다. 연결선 라우팅은 flat 캐시를 읽는다. 다음 노드의 `$input`(`gatherNodeInput`), `$node["X"]`, 실행 결과(`Execution.outputData`), 동기 서브워크플로 결과, Background 본문 스냅샷, 컨테이너 본문이 `emit` 으로 넘기는 값, Parallel 분기 결과는 구조화 출력 캐시(`structuredOutputCache[X].output`)를 읽어 핸들러가 `output` 에 둔 값을 받는다. 구조화 항목이 없는 옛 컨텍스트 · 옛 큐 작업만 flat 값에서 제어 필드(`_selectedPort` · `port` · `status` · `_resumeState` · `_resumeCheckpoint`)를 뺀 값을 대신 쓰고(`toDownstreamValue`), 이 경로는 `{ data }` 객체를 풀지 않는다.
+라우팅과 값은 읽는 캐시가 다르다. 연결선 라우팅은 flat 캐시를 읽는다. 다음 노드의 `$input`(`gatherNodeInput`), `$node["X"]`, 실행 결과(`Execution.outputData`), 동기 서브 워크플로우 결과, Background 본문 스냅샷, 컨테이너 본문이 `emit` 으로 넘기는 값, Parallel 분기 결과는 구조화 출력 캐시(`structuredOutputCache[X].output`)를 읽어 핸들러가 `output` 에 둔 값을 받는다. 구조화 항목이 없는 옛 컨텍스트 · 옛 큐 작업만 flat 값에서 제어 필드(`_selectedPort` · `port` · `status` · `_resumeState` · `_resumeCheckpoint`)를 뺀 값을 대신 쓰고(`toDownstreamValue`), 이 경로는 `{ data }` 객체를 풀지 않는다.
+
+라우팅과 대기 판정에는 핸들러가 선언한 `port` 와 `status` 만 쓴다. 출력 값 안에 `_selectedPort` 키나 `status: 'waiting_for_input'` 이 있어도 제어 필드로 읽지 않고 값 그대로 다음 노드에 넘긴다. 에러 처리 정책 「기본 출력 사용」으로 끝난 노드에는 핸들러가 선언한 제어 필드가 없어서 입력을 기다리지 않고 포트도 고르지 않는다([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#1-에러-처리-정책-다섯-가지)).
 
 옛 `{ port, data }` 반환 방식은 없앴다. 핸들러 반환값에 `config` 와 `output` 이 없으면 엔진 경계(`adaptHandlerReturn`)가 에러를 낸다. 엔진은 사용자 출력 값 안의 `data` 키를 보정하지도 풀지도 않는다.
 
@@ -301,11 +303,12 @@ flowchart TD
 
 [포트 선택](#포트-선택)의 엔진 내부 `{ data }` 객체를 다음 노드에 넘기지 않으려고 고른 방식이다(NERV Task `CLE-T-ZJR3AF`).
 
-- 엔진은 라우팅(`_selectedPort`)과 대기 판정(`status`)을 값의 최상위 키로 읽는다. 배열 · 원시값에는 키를 달 수 없어 flat 캐시에는 `{ data }` 객체가 필요하다.
+- 엔진은 라우팅(`_selectedPort`)과 대기 판정(`status`)을 flat 캐시 객체의 최상위 키로 읽는다. 배열 · 원시값에는 키를 달 수 없어 flat 캐시에는 `{ data }` 객체가 필요하다.
 - 2026-11-05 에는 이 객체에 `WeakSet` 표지를 붙이고 값을 넘길 때 풀었다(NERV Task `CLE-T-T30D5S`). 모양(`data` 키와 제어 필드)으로 알아보는 안은 사용자가 돌려준 `{ data: [...] }` 객체를 잘못 풀어서 기각했다. 표지는 객체를 새로 만들 때마다 옮겨야 했다.
-- 2026-11-19 에 실행 결과 · 서브워크플로 결과 · Background 본문(NERV Task `CLE-T-JDYHCF`)에 이어 다음 노드 `$input` 도 구조화 캐시의 `output` 을 읽게 하고 표지를 지웠다. 값을 읽는 곳이 모두 핸들러가 둔 `output` 을 받으므로 표지가 필요 없다.
-- 구조화 항목이 없는 옛 컨텍스트 · 옛 큐 작업만 flat 값에서 제어 필드를 뺀 값을 쓴다. 표지가 없어 사용자 객체와 가를 수 없으므로 이 경로는 `{ data }` 객체를 풀지 않는다. 배포 전환 동안만 생기는 경로라 받아들였다.
-- 엔진 캐시에 제어 필드를 따로 두어 flat 캐시의 `{ data }` 객체를 없애는 안은 2026-11-05 에 미룬 채로 둔다. 값은 이제 구조화 캐시에서 읽으므로 flat 의 `{ data }` 객체는 라우팅 · 대기 판정에만 쓰인다. 이 객체를 없애려면 라우팅 · 대기 판정 · 재개 · 서브워크플로 경로를 모두 바꿔야 한다.
+- 2026-11-19 에 실행 결과 · 서브 워크플로우 결과 · Background 본문(NERV Task `CLE-T-JDYHCF`)에 이어 다음 노드 `$input` 도 구조화 캐시의 `output` 을 읽게 하고 표지를 지웠다.
+- 구조화 항목이 없는 옛 컨텍스트 · 옛 큐 작업에서는 표지가 없어 사용자 객체와 가를 수 없으므로 `{ data }` 객체를 풀지 않는다. 배포 전환 동안만 생기는 경로라 받아들였다.
+- 엔진 캐시에 제어 필드를 따로 두어 flat 캐시의 `{ data }` 객체를 없애는 안은 2026-11-05 에 미룬 채로 둔다. 이 객체를 없애려면 라우팅 · 대기 판정 · 재개 · 서브 워크플로우 경로를 모두 바꿔야 한다.
+- 제어 필드는 핸들러가 선언한 값에서만 읽는다(2026-12-31, NERV Task `CLE-T-TNNA2J`). 전에는 출력 값에 같은 이름의 키가 있으면 끝난 노드가 입력 대기로 들어가거나 포트를 고른 것으로 처리됐다. 기본 출력에서만 막으면 일반 출력에 같은 문제가 남아서 모든 출력에 같은 규칙을 쓴다.
 - `meta` 만 있을 때는 감싸지 않는다. 라우팅은 `meta` 를 읽지 않는다. 컨테이너 입력에 한한 앞선 수정(NERV Task `CLE-T-3HJ8MM`)을 모든 노드로 넓혔다.
 - `null` 출력도 포트 하나를 고르면 같은 객체에 싣는다(NERV Task `CLE-T-X3AH4F`). 펼치면 `_selectedPort` 가 없어 출력 포트가 모두 열렸고 다음 노드가 설정 에코를 받았다. 입력 대기 선언 · 다른 `status` · 재개 상태 · Parallel 분기 선언은 엔진이 최상위에서 읽으므로 펼친 모양을 둔다. 핸들러마다 고치는 안은 `output: input` 으로 넘기는 분기 노드(If/Else · Switch · Background)를 빠뜨려서 기각했다.
 - 고른 포트가 없는 출력(`_selectedPort` 가 없거나 빈 배열)은 `error` 연결선만 열지 않고 나머지를 연다(`GraphTraversalService.isPortFiltered`, NERV 질문 `01a1da28` 의 답 (a), NERV Task `CLE-T-K0Y546`).
@@ -327,3 +330,4 @@ NERV Task `CLE-T-VQX844` 에서 [원본 설정 노출 요구](#원본-설정-노
 
 - 구조화 코드로 등록하는 안은 이 문서에서 다루지 않았다. 동작을 바꾸는 일이고 카탈로그 소유 문서가 정한다.
 - AI 어시스턴트 도구 결과의 `error: 'UNKNOWN_NODE_TYPE'` 은 도구 응답 값이라 이 접두와 따로 둔다. 카탈로그가 `CONTAINER_INVALID_CHILD` 에 대해 같은 구분을 적는다.
+

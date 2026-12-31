@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS"
 title: "응답 자격 증명 마스킹"
 type: "convention"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "2d2afd03ad09db6a3925e41a30d9ba816d40c763a41d7ef53393ceb0bd69303a"
+content_hash: "a8d3d418fa191023352128b5a9da76753864de34a8ae36093537326cc7dbf68f"
 read_as: "approved_fallback"
-task: "CLE-T-GX65PJ"
+task: "CLE-T-TNNA2J"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/5-system/14-external-interaction-api.md", "spec/5-system/6-websocket-protocol.md", "spec/conventions/egress-masking.md"]
-mirror_sha256: "cb132476b99091e757b1c154f626b997d7f860a175056296a9c40be01c605195"
-etag: "sha256-9da7043e93aa0e3cbb8ffeb6ee2229125c812d7e6dffd6c2a19039104aba3f80"
+mirror_sha256: "87e3be4385af1756cc049d35afa914ae4ff6ffd16fec5d1d3c0ecc75c27c31aa"
+etag: "sha256-6d77c72f341b68c855bd88da6b64e72321b05fbbaaa8e6e0173962de90630108"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/egress-masking.md`, `spec/5-system/14-external-interaction-api.md` (R17 의 마스킹 정책 부분), `spec/5-system/6-websocket-protocol.md` (§4.1 값-패턴 마스킹 캐비엇, `llmCalls` strip Rationale), `spec/2-navigation/14-execution-history.md` (R-5 의 설정 에코 보안 trade-off) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -228,7 +228,7 @@ DB 연결 실패 에러(드라이버 에러, `connect ECONNREFUSED` 등)는 자�
 남은 한계:
 
 - `mongodb+srv://` · `rediss://` 처럼 스킴이 다르면 가리지 않는다. 스킴 없는 `host:port` 도 그대로다.
-- 노드 이벤트의 `error`(WebSocket `execution.node.failed`)는 공용 기준만 지나 연결 문자열이 남는다. 실행 REST 의 `nodeExecutions[].error` 와 수신 인구가 같아 규칙 2 의 예외다. 이번 변경은 사람이 고른 네 표면으로 범위를 정했고 노드 이벤트는 NERV Task `CLE-T-8EVR3H` 에서 맞춘다.
+- 노드 이벤트의 `error`(WebSocket `execution.node.failed`, 기본 출력으로 끝난 노드의 `execution.node.completed`)는 공용 기준만 지나 연결 문자열이 남는다. 실행 REST 의 `nodeExecutions[].error` 와 수신 인구가 같아 규칙 2 의 예외다. 이번 변경은 사람이 고른 네 표면으로 범위를 정했고 노드 이벤트는 NERV Task `CLE-T-8EVR3H` 에서 맞춘다.
 - 노드 출력의 설정 에코도 연결 문자열이 남는다. 사용자가 넣은 설정값이라 에러 표면으로 보지 않았다.
 
 ### 트리거 응답의 마지막 오류를 표면에 올린 이유
@@ -236,5 +236,6 @@ DB 연결 실패 에러(드라이버 에러, `connect ECONNREFUSED` 등)는 자�
 결정일: 2026-10-05
 
 → [응답 자격 증명 마스킹 — 트리거 응답의 마지막 오류](CLE-API-EGRESS-TRIGGER.md#트리거-응답의-마지막-오류를-표면에-올린-이유)
+
 
 

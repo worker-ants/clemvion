@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HISTORY-UI"
 title: "실행 내역 — 화면 구성"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-HISTORY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-HISTORY"]
 area: "CLE-EXEC"
-content_hash: "62a6b85204f97e1da7db42cc10dd4924b75bc7e5a559df4842c2ea35d56d2531"
+content_hash: "a370f1cfcff79dfc8e6bf788905f74f3aaef44f5d71a0d07f51e2da18ec2308e"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-2AZ9KB"
 source_paths: []
-mirror_sha256: "29adf62b776af18b58c0e683b6efc9867b1e7c8d91470b2c63764b18fc7ec5f3"
-etag: "sha256-43ee1977248d536a6332619a8339455d344190ab7d7b7159ec6a41c8d1a39979"
+mirror_sha256: "37538351826fa2a9f36532a372c88126ef0f41c6e5d748a193bbfb9810f209bc"
+etag: "sha256-17d535b85013d4c75de2491c4ef0828ce9c120a9bd4234ac967e8614a9efe573"
 ---
 ## 개요
 
@@ -103,7 +103,7 @@ codebase/frontend/src/app/(main)/w/[slug]/workflows/[id]/executions/
 
 | 영역 | 위치 | 들어가는 요소 | 동작 |
 | --- | --- | --- | --- |
-| 머리 | 위 | "← Executions", 재실행 버튼, `[← Prev] [Next →]` | 목록으로 돌아가기, 재실행 모달, 이전·다음 실행 이동 |
+| 머리 | 위 | "← Executions", 중지 버튼, 재실행 버튼, `[← Prev] [Next →]` | 목록으로 돌아가기, [실행 중지](CLE-EXEC-RUN-START.md#실행-중지), 재실행 모달, 이전·다음 실행 이동 |
 | 요약 카드 | 머리 아래 | 상태, 시작·종료 시각, 실행 시간, 전체 경과, 노드 현황, 실패 시 에러, 재실행 체인 배지 | [요약 카드](#요약-카드), [재실행과 체인 표시](#재실행과-체인-표시) |
 | 노드 목록 | 왼쪽 | 실행된 노드와 상태 아이콘(skipped 제외) | 고른 노드를 강조하고 오른쪽에 상세를 표시 |
 | 노드 상세 | 오른쪽 | 노드 이름, 유형 배지, 상태, 소요 시간, 결과 상세 탭 | [노드 결과 패널](#노드-결과-패널) |
@@ -160,7 +160,7 @@ codebase/frontend/src/app/(main)/w/[slug]/workflows/[id]/executions/
 
 | 영역 | 위치 | 들어가는 요소 |
 | --- | --- | --- |
-| 머리 | 위 | "← Executions", `[⟳ 재실행]`, `[← Prev] [Next →]` |
+| 머리 | 위 | "← Executions", `[중지]`(멈출 수 있는 실행일 때), `[⟳ 재실행]`, `[← Prev] [Next →]` |
 | 요약 | 가운데 | 상태, 시작 시각과 실행 시간, 노드 현황 |
 | 체인 줄 | 요약 아래 | `📎 3번째 재실행 · dry-run · 원본: #1234` 와 체인 보기 드롭다운(`history.rerun.viewChain`, 체인 실행 수를 함께 보인다) |
 
@@ -178,11 +178,13 @@ codebase/frontend/src/app/(main)/w/[slug]/workflows/[id]/executions/
 
 체인 배지와 체인 보기 드롭다운은 실행 상세를 볼 수 있는 워크스페이스 멤버 모두에게(재실행 권한과 무관하게) 같은 조건으로 보인다. 재실행은 편집자 이상만 할 수 있고 버튼은 역할과 원본 실행의 시작자를 함께 보고 켠다(`canReRun`). 자세한 기준은 [재실행](CLE-EXEC-RERUN.md) 이 정한다.
 
-| 역할 | 체인 배지 · 드롭다운 | `[⟳ 재실행]` 버튼 |
-| --- | --- | --- |
-| 뷰어 | 보인다 | 늘 비활성. 툴팁 `history.rerun.permissionDenied` 를 단다 |
-| 편집자 | 보인다 | 자기가 시작한 실행과 시작자가 없는 자동 실행에서 활성. 남이 시작한 실행에서는 비활성이고 툴팁을 단다 |
-| 소유자 · 관리자 | 보인다 | 활성 |
+| 역할 | 체인 배지 · 드롭다운 | `[중지]` 버튼 | `[⟳ 재실행]` 버튼 |
+| --- | --- | --- | --- |
+| 뷰어 | 보인다 | 보이지 않는다 | 늘 비활성. 툴팁 `history.rerun.permissionDenied` 를 단다 |
+| 편집자 | 보인다 | 멈출 수 있는 실행에서 보인다. 남이 시작한 실행도 멈출 수 있다 | 자기가 시작한 실행과 시작자가 없는 자동 실행에서 활성. 남이 시작한 실행에서는 비활성이고 툴팁을 단다 |
+| 소유자 · 관리자 | 보인다 | 멈출 수 있는 실행에서 보인다 | 활성 |
+
+멈출 수 있는 실행의 기준과 멈춘 뒤의 화면 반영은 [실행 중지](CLE-EXEC-RUN-START.md#실행-중지) 가 정한다.
 
 ## 진입점
 
@@ -205,6 +207,8 @@ codebase/frontend/src/app/(main)/w/[slug]/workflows/[id]/executions/
 
 - `codebase/frontend/src/app/(main)/w/[slug]/workflows/[id]/executions/**` (실행 목록·상세 화면)
 - `codebase/frontend/src/lib/executions/can-rerun.ts` (재실행 버튼 활성 판정 `canReRun`)
+- `codebase/frontend/src/components/executions/stop-execution-button.tsx` (중지 버튼)
+- `codebase/frontend/src/lib/executions/can-stop.ts` (중지 버튼을 보일지 판정 `canStopExecution`)
 
 ## Rationale
 
@@ -219,3 +223,4 @@ codebase/frontend/src/app/(main)/w/[slug]/workflows/[id]/executions/
 ### 재실행 버튼과 체인 표시의 설계 결정은 재실행 문서에 둔다
 
 재실행 버튼과 체인 추적의 설계 결정은 [재실행](CLE-EXEC-RERUN.md) 의 Rationale 이 기준이다. 뷰어에게도 체인을 보이고 재실행 버튼만 막은 결정(2026-10-10)의 근거도 [재실행](CLE-EXEC-RERUN.md#체인-조회-권한은-실행-상세-조회와-같다) 에 있다.
+
