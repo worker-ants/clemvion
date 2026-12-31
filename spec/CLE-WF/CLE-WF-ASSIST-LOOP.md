@@ -2,19 +2,19 @@
 id: "CLE-WF-ASSIST-LOOP"
 title: "워크플로우 AI 어시스턴트 — 대화 루프와 턴 가드"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-ASSIST"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-ASSIST"]
 area: "CLE-WF"
-content_hash: "a5309419dea48513d44ca75aab3bc112d582b93ed662cdf06bfa80ecbd0115be"
+content_hash: "8186880ecb7a4c8ad9c30913989458379fa15a903c87560127f19b51d867b653"
 read_as: "approved_fallback"
 task: "CLE-T-DG8B4R"
 source_paths: []
-mirror_sha256: "d6494d5e739a4542ca13eed36cfe17bf5efa33891f02b10b675b1b64846b4695"
-etag: "sha256-afe8d3819ca8474d18869c0bf58b67b1a584ffe2361eefceff146191c89cc110"
+mirror_sha256: "501a400c6c921e869addfc60c5b3901fd681f41b2ff7a5db5025d510cebbf19d"
+etag: "sha256-4546294591a0dd9eafe9b2b1be6004ae8d5285d6056fcc2fec0a93b830982f09"
 ---
 ## 개요
 
@@ -102,7 +102,7 @@ AI 어시스턴트는 세 단계를 자유롭게 오간다. 단계는 상태 기
 
 LLM 스트림이 한 라운드를 끝내면 서버가 다음 라운드를 열지 정한다.
 
-- 도구 결과가 있고 프로바이더가 `finishReason: 'tool_calls'` 나 `'other'` 로 끝냈으면 이어 간다. `other` 는 Google 이 답을 정상으로 끝내지 못한 [응답 종료 사유](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)다. 도구가 이미 실행됐으므로 결과를 돌려주고 다시 부른다.
+- 도구 결과가 있고 프로바이더가 `finishReason: 'tool_calls'` 나 `'other'` 로 끝냈으면 이어 간다. `other` 는 프로바이더가 답을 정상으로 끝내지 못한 [응답 종료 사유](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)다. 도구가 이미 실행됐으므로 결과를 돌려주고 다시 부른다.
 - 도구 결과가 있고 `finish` 가 아직 해결되지 않았고 이번 라운드에 편집이 실제로 성공했으면 `finishReason: 'stop'` 이어도 이어 간다. `propose_plan` 이나 탐색만 있던 라운드는 그대로 끝낸다.
 - 이번 턴에 제안한 계획이 아직 승인되지 않았으면 라운드를 이어 가지 않고 `finishReason` 을 `'stop'` 으로 덮어써 한 라운드로 끝낸다. 클라이언트는 승인 대기 화면으로 바뀐다. LLM 이 규칙을 어겨도 서버가 계획 전용 턴을 강제한다.
 
@@ -248,7 +248,7 @@ flowchart TD
 
 **도구 호출 뒤 `finishReason=stop` (gpt-oss-120b).** 오픈소스 서빙 모델이 편집 도구를 부른 뒤에도 `finish` 를 부르지 않고 `finishReason: 'stop'` 으로 라운드를 끝냈다. 텍스트에는 "다음 단계 진행 중" 같은 서술을 남겨 사용자는 멈춘 것으로 느꼈다. 그래서 편집이 실제로 성공한 라운드에서만 라운드를 이어 가게 했다. 계획이나 탐색만 있는 라운드는 이어 가도 얻을 것이 없어 그대로 끝낸다. 프롬프트의 턴 마무리 절에는 과거형 서술만 허용하고(실제로 새어 나온 패턴을 금지 목록에 넣었다) `finish` 를 반드시 부르게 했다.
 
-**도구 호출 뒤 `finishReason=other`.** Google 클라이언트가 `other` 를 나누기 전에는 이런 라운드가 `tool_calls` 로 와서 이어졌다. 같은 동작을 지키려고 `other` 도 이어 가는 조건에 넣었다. 함께 `length` · `content_filter` 로 나뉜 사유(`CONTINUATION` · `LANGUAGE` 등)는 전부터 이 값으로 끝나던 라운드처럼 이 조건으로 이어 가지 않는다. 불완전한 답의 도구 호출을 실행하지 않는 규칙은 AI 에이전트에만 있다. 어시스턴트에 넣을지는 `CLE-T-X9Q4JW` 에서 정한다.
+**도구 호출 뒤 `finishReason=other`.** Google 클라이언트가 `other` 를 나누기 전에는 이런 라운드가 `tool_calls` 로 와서 이어졌다. 같은 동작을 지키려고 `other` 도 이어 가는 조건에 넣었다. 함께 `length` · `content_filter` 로 나뉜 Google 의 사유(`CONTINUATION` · `LANGUAGE` 등)도 전에는 `tool_calls` 로 와서 이어졌다. 지금은 전부터 이 값으로 끝나던 라운드처럼 이 조건으로 이어 가지 않는다. Anthropic 의 `pause_turn` · `schema_enforcement_failed` 는 전에 `stop` 으로 왔고 지금은 `other` 라서 이어 간다. 도구가 이미 실행됐으므로 그 결과를 LLM 에 돌려주는 편이 맞다. 불완전한 답의 도구 호출을 실행하지 않는 규칙은 AI 에이전트에만 있다. 어시스턴트에 넣을지는 `CLE-T-X9Q4JW` 에서 정한다.
 
 **harmony 제어 토큰 누출 (gpt-oss).** gpt-oss-120b 가 `<|channel|>final<|message|>...` 같은 내부 제어 토큰을 응답에 드러냈다. OpenAI SDK 의 SSE 파서가 이를 파싱하다 "Failed to parse input at pos 0: ..." 로 예외를 던져 사용자에게 원시 `LLM_CONNECTION_ERROR` 가 보였다. `openai.client.ts` 에서 두 층으로 막았다([LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md)).
 

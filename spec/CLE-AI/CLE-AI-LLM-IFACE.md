@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM-IFACE"
 title: "LLM 클라이언트 — 인터페이스와 프로바이더 매핑"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-LLM"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-LLM"]
 area: "CLE-AI"
-content_hash: "73f657abe939b4550b7514643849ccc4741dcf48a11353544feee78a89b10659"
+content_hash: "b3f8eadaef0af4dcc2ce1367d839e726a32611c0733f8329c9d03c08c3fe5c36"
 read_as: "approved_fallback"
 task: "CLE-T-DG8B4R"
 source_paths: []
-mirror_sha256: "a52c97637a40f9324c2b0c4bfed17d61bfbfa1b9d25bd758ccf2330d67b4905c"
-etag: "sha256-e1ab04dcbc1bcee3440928178332a2c3cdd7326f9f5e51ef550d59a40d591ed3"
+mirror_sha256: "9edaa86bfdde5f797770a3d2330aca4e942b6de8b1762509e61dce26162f7e9e"
+etag: "sha256-e9f698c1007aca62dd3f61439eb399d35b8bbd607c12b2589a20782537eab320"
 ---
 ## 개요
 
@@ -105,11 +105,11 @@ interface TokenUsage {
 
 | 값 | 뜻 |
 |---|---|
-| `stop` | 모델이 답을 끝냈다. 프로바이더가 사유를 주지 않았을 때도 이 값이다. Google 이 아닌 클라이언트는 옮기지 않는 사유에도 이 값을 쓴다 |
+| `stop` | 모델이 답을 끝냈다. 프로바이더가 사유를 주지 않았을 때도 이 값이다. OpenAI 호환 클라이언트(OpenAI · Azure OpenAI · Local)는 옮기지 않는 사유에도 이 값을 쓴다 |
 | `tool_calls` | 도구를 부르려고 답을 끝냈다 |
-| `length` | 토큰 한도에 닿아 답이 끊겼다 |
+| `length` | 출력 토큰 한도나 모델의 컨텍스트 한도에 닿아 답이 끊겼다 |
 | `content_filter` | 안전 · 저작권 같은 프로바이더 정책으로 입력이나 답이 막혔다 |
-| `other` | 위에 들지 않는 사유로 답이 정상으로 끝나지 않았다. Google 클라이언트만 낸다 |
+| `other` | 위에 들지 않는 사유로 답이 정상으로 끝나지 않았다. Google 과 Anthropic 클라이언트만 낸다 |
 
 SOP 평가 추적의 `finish` 에 적는 `other` 는 이 표의 `other` 보다 넓다. `stop` · `length` 가 아닌 값을 모두 묶는다([SOP 추적과 평가 — 추적 이벤트 세부 필드](../CLE-SOP/CLE-SOP-EVAL-TRACE-FIELDS.md)).
 
@@ -268,6 +268,7 @@ class RerankClientFactory {
 | `tools` | Anthropic tool_use 형식으로 바꾼다 |
 | `toolChoice` | `tool_choice.type` 으로 바꾼다. `required` 는 `any` 다. `tools` 가 있을 때만 보내고 값이 없으면 `auto` 다 |
 | `maxTokens` | `max_tokens` (필수 파라미터) |
+| `finishReason` | 응답의 `stop_reason` 을 옮긴다. `end_turn` · `stop_sequence` 와 값이 없는 응답은 `stop`, `tool_use` 는 `tool_calls`, `max_tokens` · `model_context_window_exceeded` 는 `length`, `refusal` 은 `content_filter` 다. `pause_turn` · `schema_enforcement_failed` 와 SDK 에 없는 값은 `other` 다([Rationale](#나머지-응답-종료-사유를-other-로-나눈다)) |
 | `temperature`·`topP` | 보내지 않는다. 값을 받아도 버리고 API 기본값(temperature 1.0)으로 샘플링한다. `top_k` 도 보내지 않는다([Rationale](#anthropic-에-샘플링-파라미터를-보내지-않는다)) |
 
 ### Google AI
@@ -351,15 +352,17 @@ Claude 는 도구 결과를 받은 뒤 내용 없이 턴을 끝낼 수 있다(An
 - 기각: 빈 자리에 대체 문구를 넣는 안. 모델이 하지 않은 말을 했다고 읽게 된다.
 - 다른 프로바이더는 그대로 둔다. Google 은 `user` 와 `model` 이 번갈아 나오도록 빈 턴을 `{ text: '' }` 로 보낸다. OpenAI(Azure OpenAI · Local 포함)는 `content` 에 빈 문자열을 싣는다.
 
-### Google 의 나머지 응답 종료 사유를 `other` 로 나눈다
+### 나머지 응답 종료 사유를 `other` 로 나눈다
 
 결정일: 2027-01-01
 
-전에는 옮기지 않는 사유가 모두 `stop` 이었다. 문법이 깨진 함수 호출(`MALFORMED_FUNCTION_CALL`)이나 막힌 입력도 정상 종료로 기록됐고, 도구 호출이 함께 오면 온전한 도구 호출로 보였다.
+전에는 Google 과 Anthropic 클라이언트도 옮기지 않는 사유를 모두 `stop` 으로 냈다. Google 에서는 문법이 깨진 함수 호출(`MALFORMED_FUNCTION_CALL`)이나 막힌 입력도 정상 종료로 기록됐고, 도구 호출이 함께 오면 온전한 도구 호출로 보였다. Anthropic 에서는 거절(`refusal`)과 컨텍스트 한도(`model_context_window_exceeded`)로 끝난 답이 그랬다.
 
 - **`content_filter` 로 합치지 않는다.** 깨진 함수 호출은 정책 차단이 아니라서 원인을 찾을 때 잘못 이끈다.
 - **`length` 로 합치지 않는다.** SOP 에이전트는 빈 답이 `length` 로 끝나면 다시 묻지 않는다([SOP 턴 처리 — LLM 연산](../CLE-SOP/CLE-SOP-TURN-LLM.md)). 다시 물으면 풀릴 수 있는 사유까지 재시도가 멈춘다.
 - **예외로 던지지 않는다.** 지금 빈 답으로 끝나는 턴이 `error` 포트로 나가게 되어 이미 쓰는 워크플로우의 분기가 바뀐다.
+- **Anthropic 의 값은 공식 안내를 따른다.** 안내는 거절된 답과 스키마를 어긴 답(`schema_enforcement_failed`)의 도구 호출을 실행하지 말고 컨텍스트 한도에 닿은 답은 잘린 것으로 다루라고 한다([Stop reasons and fallback](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons)). `pause_turn` 은 답을 멈춘 것이라 끝난 답으로 보지 않는다. 클라이언트는 사유만 옮긴다. 도구를 실행하지 않는 규칙은 이 값을 읽는 쪽이 정한다([AI 에이전트](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#불완전한-답의-도구-호출을-실행하지-않는-이유)).
+- **OpenAI 호환 클라이언트는 그대로 둔다.** 자가호스팅 서버가 표준에 없는 값을 낼 수 있다. 그런 값을 `other` 로 옮기면 지금 되는 도구 호출이 실행되지 않는다.
 - **원래 사유는 서버 로그에 남긴다.** `other` 로 옮길 때 사유 이름만 경고 로그로 적는다. `finishMessage` 에는 모델 출력이 섞일 수 있어 적지 않는다.
 
 ### Gemini API 버전을 v1beta 로 고정한다

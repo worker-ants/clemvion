@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-WF"
 title: "용어 사전 — 워크플로우 작성"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "b3a6959903292ce65f38b8297cb3c681a91dac2c1e64f30eec97a7ad21da535c"
-read_as: "approved"
-task: null
+content_hash: "94eb5192a358208f41537f82aa20d41ae1e048d62b575ca105fdcb81fec2b253"
+read_as: "approved_fallback"
+task: "CLE-T-DG8B4R"
 source_paths: []
-mirror_sha256: "d8064a68fef567ab0473c469e84d0fdd899a0b5f62fef6d3f13db65ac9e97287"
-etag: "sha256-b08712db496f724302ab805fae210b772d5af554971875f8aca16ad24f82c850"
+mirror_sha256: "96068f9ba75d11be2bc314789cc91fc141f1afbc8035f17a94868f310ea9d2e7"
+etag: "sha256-164226728355db8f876020884387242354094ec5a4e3d8fb044f90009aab64d5"
 ---
 ## 개요
 
@@ -98,7 +98,7 @@ etag: "sha256-b08712db496f724302ab805fae210b772d5af554971875f8aca16ad24f82c850"
 | 자동 이어서 진행 | `auto_resume` | 계획 단계가 남았는데 텍스트만 내고 멈춘 턴을 서버가 정한 횟수만큼 더 이어 가게 하는 장치. 실행 재개와 다르다. | 자동 재개, stall 자동 복구 | [워크플로우 AI 어시스턴트](CLE-WF/CLE-WF-ASSIST.md) |
 | 어시스턴트 도구 호출 한도 | tool-call budget, `toolCallsBudget` | 어시스턴트 한 턴에서 부를 수 있는 도구 호출 수의 상한. AI 노드의 도구 호출 한도와 다르다. | tool-call budget(본문), 동적 budget | [워크플로우 AI 어시스턴트](CLE-WF/CLE-WF-ASSIST.md) |
 | 종료 가드 | finish guard | 계획 완결성·품질 점검·요청 대조가 끝나기 전에 어시스턴트 턴이 끝나지 않게 막는 서버 검사. | 없음 | [워크플로우 AI 어시스턴트](CLE-WF/CLE-WF-ASSIST.md) |
-| 턴 종료 사유 | `finish_reason` | 어시스턴트 턴이 끝난 이유(`stop`, `tool_calls`, `error`, `aborted`, `auto_resume_pending`). | 없음 | [AI 어시스턴트 스트리밍과 세션 API](CLE-WF/CLE-WF-ASSIST-PROTO.md) |
+| 턴 종료 사유 | `finish_reason` | 어시스턴트 턴이 끝난 이유(`stop`, `tool_calls`, `length`, `content_filter`, `other`, `error`, `aborted`, `auto_resume_pending`). | 없음 | [AI 어시스턴트 스트리밍과 세션 API](CLE-WF/CLE-WF-ASSIST-PROTO.md) |
 | 응답 중단 | stop streaming | 어시스턴트 응답 스트림을 끊는 버튼 동작. 실행 중지와 다르다. | 없음 | [워크플로우 AI 어시스턴트](CLE-WF/CLE-WF-ASSIST.md) |
 
 ## Rationale
