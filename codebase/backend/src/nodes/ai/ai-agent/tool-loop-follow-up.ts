@@ -87,12 +87,13 @@ export class ToolLoopFollowUp {
 
   /**
    * 다른 도구와 섞인 조건 도구를 더 보류하지 않고 보낼 때인가. 보류는 다른 도구의 결과를 보고 다시 판단하게
-   * 하려는 것이다. 한도를 다 쓴 뒤이거나 불완전한 답이 또 왔으면 새 결과가 나오지 않는다.
+   * 하려는 것이다. 한도를 다 쓴 뒤이거나 불완전한 답이 또 왔거나 도구를 끄고 부른 답이면 새 결과가 나오지 않는다.
    */
   routesMixedCondition(
     finishReason: ChatResult['finishReason'] | undefined,
   ): boolean {
     return (
+      this.toolsOff ||
       this.limitCalls > 0 ||
       (this.incompleteReplies > 0 && isIncompleteReply(finishReason))
     );

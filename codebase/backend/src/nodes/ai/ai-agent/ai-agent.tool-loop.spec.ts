@@ -430,6 +430,31 @@ describe.each(freshPaths)(
       expect(search).not.toHaveBeenCalled();
     });
 
+    it('도구를 끄고 부른 답에 조건과 도구가 섞여 있으면 조건으로 끝낸다', async () => {
+      llmReplies(
+        cutReply('', SEARCH),
+        cutReply('', SEARCH),
+        reply('', SEARCH, 'cond_done'),
+      );
+
+      expect((await run()).port).toBe('done');
+      expect(sent.at(-1)!.toolChoice).toBe('none');
+      expect(chat).toHaveBeenCalledTimes(3);
+      expect(search).not.toHaveBeenCalled();
+    });
+
+    it('한도에 닿은 뒤에 또 온 불완전한 답도 조건이 섞여 있으면 바로 조건으로 끝낸다', async () => {
+      llmReplies(
+        cutReply('', SEARCH),
+        reply('', SEARCH, SEARCH),
+        cutReply('', SEARCH, 'cond_done'),
+      );
+
+      expect((await run()).port).toBe('done');
+      expect(chat).toHaveBeenCalledTimes(3);
+      expect(search).toHaveBeenCalledTimes(LIMIT);
+    });
+
     it('불완전한 답 뒤에 온 온전한 답이 섞여 있으면 도구를 먼저 실행한다', async () => {
       llmReplies(
         cutReply('', SEARCH),
