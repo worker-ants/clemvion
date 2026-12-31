@@ -264,6 +264,132 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
     expect(outline(next.items).slice(3)).toEqual(["assistant:접수했어요:1"]);
   });
 
+  describe("실패한 턴을 재시도한 행", () => {
+    const afterFailedTurn = (messages: RawMessage[]) => {
+      const prev = messagesToConversationItems(messages);
+      return {
+        prev,
+        applied: {
+          kind: "after",
+          messages,
+          itemCount: prev.length,
+          retriesFailedTurn: true,
+        } satisfies AppliedConversation,
+      };
+    };
+    const addedTo = (
+      prev: ConversationItem[],
+      { items }: { items: ConversationItem[] },
+    ) =>
+      items
+        .slice(prev.length)
+        .map((item) => item.toolCallId ?? `${item.type}:${item.content}`);
+
+    it("실패한 턴과 다른 도구를 불렀으면 고객 메시지 뒤부터 붙인다", () => {
+      const { prev, applied } = afterFailedTurn([
+        u("안녕"),
+        a("안녕하세요"),
+        u("주문 조회"),
+        call("t1"),
+        result("t1"),
+      ]);
+      const appended = appendStoredMessages(
+        prev,
+        applied,
+        stored([
+          u("안녕"),
+          a("안녕하세요"),
+          u("주문 조회"),
+          call("t2"),
+          result("t2"),
+          a("배송 중입니다"),
+        ]),
+      );
+
+      expect(addedTo(prev, appended)).toEqual([
+        "assistant:",
+        "t2",
+        "assistant:배송 중입니다",
+      ]);
+      expect(appended.items.slice(0, prev.length)).toEqual(prev);
+    });
+
+    it("도구 없이 바로 답했어도 고객 메시지를 되풀이하지 않는다", () => {
+      const { prev, applied } = afterFailedTurn([
+        u("주문 조회"),
+        call("t1"),
+        result("t1"),
+      ]);
+
+      expect(
+        addedTo(
+          prev,
+          appendStoredMessages(
+            prev,
+            applied,
+            stored([u("주문 조회"), a("배송 중입니다")]),
+          ),
+        ),
+      ).toEqual(["assistant:배송 중입니다"]);
+    });
+
+    it("폼을 제출한 턴이면 제출 결과까지 맞추고 그 뒤부터 붙인다", () => {
+      const submitted = [u("환불"), call("form", "render_form"), result("form")];
+      const { prev, applied } = afterFailedTurn([
+        ...submitted,
+        call("t1"),
+        result("t1"),
+      ]);
+
+      expect(
+        addedTo(
+          prev,
+          appendStoredMessages(
+            prev,
+            applied,
+            stored([...submitted, call("t2"), result("t2"), a("접수했습니다")]),
+          ),
+        ),
+      ).toEqual(["assistant:", "t2", "assistant:접수했습니다"]);
+    });
+
+    it("앞쪽 메시지가 압축으로 지워졌고 같은 글이 되풀이돼도 마지막 고객 메시지에 맞춘다", () => {
+      const { prev, applied } = afterFailedTurn([
+        u("네"),
+        a("더 필요한 것이 있나요?"),
+        u("네"),
+        call("t1"),
+        result("t1"),
+      ]);
+
+      expect(
+        addedTo(
+          prev,
+          appendStoredMessages(
+            prev,
+            applied,
+            stored([u("네"), call("t2"), result("t2"), a("도와드릴게요")]),
+          ),
+        ),
+      ).toEqual(["assistant:", "t2", "assistant:도와드릴게요"]);
+    });
+
+    it("마지막 고객 메시지까지 겹치지 않으면 전부 붙인다", () => {
+      const { prev, applied } = afterFailedTurn([u("안녕"), a("안녕하세요")]);
+
+      expect(
+        addedTo(
+          prev,
+          appendStoredMessages(
+            prev,
+            applied,
+            stored([u("다른 대화"), a("새 답")]),
+          ),
+        ),
+      ).toEqual(["user:다른 대화", "assistant:새 답"]);
+    });
+  });
+
   it("시스템 메시지는 항목으로도 목록으로도 옮기지 않는다", () => {
     const next = appendStoredMessages(
       TURN1_ITEMS,

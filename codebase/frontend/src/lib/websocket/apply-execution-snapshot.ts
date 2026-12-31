@@ -539,7 +539,7 @@ function appliedConversationFor(
   const isLastTurnRetry =
     coverage.nodeExecutionId !== undefined &&
     continuesFailedRow(coverage.nodeExecutionId, row.nodeId, nodeResults);
-  if (isLastTurnRetry) return after;
+  if (isLastTurnRetry) return { ...after, retriesFailedTurn: true };
   const appliedRow = nodeResults.find(
     (result) => result.nodeExecutionId === coverage.nodeExecutionId,
   );
