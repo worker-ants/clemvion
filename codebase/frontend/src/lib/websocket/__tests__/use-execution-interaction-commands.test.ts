@@ -194,6 +194,36 @@ describe("useExecutionInteractionCommands", () => {
 
   // 폼 제출 항목은 user · presentation 을 함께 세고, 사용자 메시지로 넣는 카드 응답은 sendMessage 처럼
   // user 만 센다. 앞선 폼 제출 항목이 하나 있으면 두 기준의 값이 갈린다.
+  it.each([
+    {
+      name: "주입된 메시지는 세지 않는다",
+      items: [
+        { type: "user" as const, content: "주입", turnIndex: 1, isInjected: true },
+        { type: "user" as const, content: "첫 질문", turnIndex: 1 },
+      ],
+      turn: 2,
+    },
+    {
+      name: "앞 메시지가 지워진 대화는 남은 번호에 이어서 센다",
+      items: [
+        { type: "user" as const, content: "넷째 질문", turnIndex: 4 },
+        { type: "assistant" as const, content: "넷째 답", turnIndex: 4 },
+      ],
+      turn: 5,
+    },
+  ])("sendMessage 의 turnIndex — $name", ({ items, turn }) => {
+    useExecutionStore.getState().setConversationMessages(items, null);
+    const { result } = renderHook(() =>
+      useExecutionInteractionCommands("exec-1"),
+    );
+    act(() => {
+      result.current.sendMessage("node-1", "다음 질문");
+    });
+    expect(
+      useExecutionStore.getState().conversationMessages.at(-1),
+    ).toMatchObject({ content: "다음 질문", turnIndex: turn });
+  });
+
   it("submitForm — optimisticUserText 항목의 turnIndex 는 사용자 메시지만 센다", () => {
     const { result } = renderHook(() =>
       useExecutionInteractionCommands("exec-1"),

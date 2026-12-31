@@ -140,22 +140,36 @@ export function turnsOfItems(items: readonly ConversationItem[]): NodeTurn[] {
   return countTurns(items.map(eventOfItem));
 }
 
+/** 고객이 보낸 메시지인지. 주입된 메시지는 고객이 보낸 것이 아니다. */
+export function isCustomerMessage(item: ConversationItem): boolean {
+  return item.type === "user" && !item.isInjected;
+}
+
+/** 화면의 턴 번호가 붙는 항목인지. 시스템 안내와 표시물의 번호는 턴을 세는 데 쓰지 않는다. */
+export function hasShownTurn({ type }: ConversationItem): boolean {
+  return type === "user" || type === "assistant" || type === "tool";
+}
+
 /**
- * 화면의 지금 턴 번호. 대화 목록이 새로 오기 전에 화면에 더하는 항목에 매긴다. 이벤트의 `turnIndex` 는 노드가 센
+ * 화면의 지금 턴 번호. 대화 목록이 새로 오기 전에 화면에 더하는 도구 항목에 매긴다. 이벤트의 `turnIndex` 는 노드가 센
  * 번호라 앞 노드의 대화가 있으면 화면의 번호와 다르다.
  *
- * 고객 메시지 수와 항목의 가장 큰 번호 가운데 큰 쪽이다. 마지막 고객 메시지에 작은 번호가 붙었거나 앞 메시지가
- * 지워져 수가 모자라도 맞는 번호가 나온다.
+ * 고객 메시지(주입된 것은 뺀다)의 수와 사용자 · AI · 도구 항목의 가장 큰 번호 가운데 큰 쪽이고 1보다 작지 않다. 마지막
+ * 고객 메시지에 작은 번호가 붙었거나 앞 메시지가 지워져 수가 모자라도 맞는 번호가 나온다.
  */
 export function currentShownTurn(items: readonly ConversationItem[]): number {
-  let users = 0;
-  let last = 1;
-  for (const { type, turnIndex, isInjected } of items) {
-    if (type !== "user" && type !== "assistant" && type !== "tool") continue;
-    if (type === "user" && !isInjected) users++;
-    last = Math.max(last, turnIndex);
-  }
-  return Math.max(users, last);
+  const numbers = items.filter(hasShownTurn).map((item) => item.turnIndex);
+  return Math.max(1, items.filter(isCustomerMessage).length, ...numbers);
+}
+
+/**
+ * 고객이 다음에 보낼 메시지의 턴 번호. 보낸 직후 넣는 항목과 서버가 알려 준 새 메시지가 함께 쓴다. 고객의 첫 메시지는
+ * 앞에 인사말이나 주입된 메시지가 있어도 1이다.
+ */
+export function nextCustomerTurn(items: readonly ConversationItem[]): number {
+  const current = currentShownTurn(items);
+  const isFirst = current === 1 && !items.some(isCustomerMessage);
+  return isFirst ? 1 : current + 1;
 }
 
 /** 이 노드 실행이 만든 답인지. 검색 기록과 LLM 호출 기록은 이런 답에만 붙인다(CLE-EXEC-PREVIEW 「UI 불변량」). */

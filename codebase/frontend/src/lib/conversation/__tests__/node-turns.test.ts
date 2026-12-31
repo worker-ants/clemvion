@@ -4,6 +4,7 @@ import type { PresentationPayload } from "../conversation-utils";
 import {
   attachPresentations,
   currentShownTurn,
+  nextCustomerTurn,
   isLastTurnOpen,
   isOwnAnswer,
   matchTurnRecords,
@@ -260,6 +261,33 @@ describe("currentShownTurn — 화면의 지금 턴 번호를 센다", () => {
     },
   ])("$name", ({ items, turn }) => {
     expect(currentShownTurn(items)).toBe(turn);
+  });
+});
+
+describe("nextCustomerTurn — 고객이 다음에 보낼 메시지의 턴 번호를 센다", () => {
+  const injected = (item: ConversationItem) => ({ ...item, isInjected: true });
+
+  it.each<{ name: string; items: ConversationItem[]; turn: number }>([
+    { name: "빈 목록이면 첫 턴이다", items: [], turn: 1 },
+    { name: "인사말만 있으면 첫 턴이다", items: [ai(1)], turn: 1 },
+    {
+      name: "주입된 고객 메시지만 있으면 첫 턴이다",
+      items: [injected(user(1)), injected(user(1))],
+      turn: 1,
+    },
+    { name: "지금 턴 다음 번호다", items: [user(1), ai(1)], turn: 2 },
+    {
+      name: "앞 메시지가 지워진 대화는 남은 번호에 이어서 센다",
+      items: [user(4), ai(4), tool(4, "t1")],
+      turn: 5,
+    },
+    {
+      name: "고객 메시지가 모두 지워지고 답만 남아도 남은 번호에 이어서 센다",
+      items: [ai(4)],
+      turn: 5,
+    },
+  ])("$name", ({ items, turn }) => {
+    expect(nextCustomerTurn(items)).toBe(turn);
   });
 });
 

@@ -15,6 +15,7 @@ import {
   type SentGraphForm,
   type SentPromptReply,
 } from "../stores/execution-store";
+import { nextCustomerTurn } from "@/lib/conversation/node-turns";
 import { executionsApi } from "../api/executions";
 import {
   extractApiCode,
@@ -35,26 +36,12 @@ import {
 export const CONTINUE_BUTTON_ID = "__continue__";
 
 /**
- * 보낸 직후 넣는 항목의 turnIndex. `countedTypes` 에 든 항목 수 + 1 이다.
- *
- * 세는 대상은 항목 종류마다 다르고 의도한 차이다.
- * - 사용자 메시지(`buildOptimisticUserItem`): 대화의 사용자 메시지 순번이라 `user` 만 센다.
- * - 폼 제출(`buildOptimisticFormItem`): `presentation` 턴을 더하므로 `user` 와 `presentation` 을 함께 센다.
- *
- * 호출 시점의 store 스냅샷으로 세므로 연속으로 보내면 어긋날 수 있다. WS 응답은
- * `setConversationMessages` 로 서버 스냅샷을 덮어쓰고 저장된 대화를 붙일 때는
- * `appendStoredMessages` 가 번호를 다시 매기므로 그대로 둔다.
- */
-function nextTurnIndex(
-  messages: readonly ConversationItem[],
-  countedTypes: readonly ConversationItem["type"][],
-): number {
-  return messages.filter((m) => countedTypes.includes(m.type)).length + 1;
-}
-
-/**
  * 보낸 직후 넣는 사용자 메시지 항목. `sendMessage` 와 SOP 확인 카드 응답(`submitForm` 의
  * `optimisticUserText`)이 쓴다.
+ *
+ * 번호는 호출 시점의 store 스냅샷으로 세므로 연속으로 보내면 어긋날 수 있다. WS 응답은
+ * `setConversationMessages` 로 서버 스냅샷을 덮어쓰고 저장된 대화를 붙일 때는
+ * `appendStoredMessages` 가 번호를 다시 매기므로 그대로 둔다. 폼 제출 항목도 같다.
  *
  * 이 로컬 항목은 backend 의 `execution.user_message` echo(서버 receivedAt)와 dedup 키가 다르다.
  * `optimisticPending` 으로 표시해 echo 핸들러(`appendOptimisticUserMessage`)가 또 넣지 않고 이
@@ -67,13 +54,16 @@ function buildOptimisticUserItem(
   return {
     type: "user",
     content,
-    turnIndex: nextTurnIndex(messages, ["user"]),
+    turnIndex: nextCustomerTurn(messages),
     timestamp: new Date().toISOString(),
     optimisticPending: true,
   };
 }
 
-/** 보낸 직후 넣는 폼 제출 항목(presentation_user 턴). 노드 이름과 종류는 기다리던 노드의 것이다. */
+/**
+ * 보낸 직후 넣는 폼 제출 항목(presentation_user 턴). 노드 이름과 종류는 기다리던 노드의 것이다. 폼 제출은
+ * `presentation` 턴을 더하므로 번호는 `user` 와 `presentation` 항목을 함께 세어 매긴다.
+ */
 function buildOptimisticFormItem(
   formData: Record<string, unknown>,
   messages: readonly ConversationItem[],
@@ -88,7 +78,9 @@ function buildOptimisticFormItem(
       interactionType: "form_submitted",
       data: formData,
     },
-    turnIndex: nextTurnIndex(messages, ["user", "presentation"]),
+    turnIndex:
+      messages.filter((m) => m.type === "user" || m.type === "presentation")
+        .length + 1,
     timestamp: new Date().toISOString(),
   };
 }

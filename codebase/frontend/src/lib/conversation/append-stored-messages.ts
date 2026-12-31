@@ -7,7 +7,11 @@ import {
   type PresentationPayload,
   type RawMessage,
 } from "./conversation-utils";
-import { attachPresentations } from "./node-turns";
+import {
+  attachPresentations,
+  hasShownTurn,
+  isCustomerMessage,
+} from "./node-turns";
 
 /**
  * 저장된 대화(노드 출력의 메시지 목록)를 화면에 어디까지 반영했는지(CLE-EXEC-HYDRATION 「저장된 대화의
@@ -237,14 +241,12 @@ function continueTurnIndexes(
   preceding: readonly ConversationItem[],
   items: readonly ConversationItem[],
 ): ConversationItem[] {
-  const countsTurn = ({ type }: ConversationItem) =>
-    type === "user" || type === "assistant" || type === "tool";
   let turn = preceding
-    .filter(countsTurn)
+    .filter(hasShownTurn)
     .reduce((last, item) => Math.max(last, item.turnIndex), 0);
   return items.map((item) => {
-    if (!countsTurn(item)) return item;
-    if (item.type === "user" && !item.isInjected) turn++;
+    if (!hasShownTurn(item)) return item;
+    if (isCustomerMessage(item)) turn++;
     const turnIndex = turn || 1;
     return item.turnIndex === turnIndex ? item : { ...item, turnIndex };
   });
@@ -286,16 +288,14 @@ function carriedMessageEnd(
 ): number {
   if (first?.role !== "user") return -1;
   const carried = stripInlineMarkers(first.content);
-  const isCustomer = (item: ConversationItem) =>
-    item.type === "user" && !item.isInjected;
-  const last = lastIndexOf(prev, isCustomer);
+  const last = lastIndexOf(prev, isCustomerMessage);
   const isAnswered = prev
     .slice(last + 1)
     .some((item) => item.type === "assistant");
   if (isAnswered && !leftByCondition) return -1;
   let joined = "";
   for (let i = last; i >= 0; i--) {
-    if (!isCustomer(prev[i])) continue;
+    if (!isCustomerMessage(prev[i])) continue;
     const text = stripInlineMarkers(prev[i].content);
     joined = i === last ? text : `${text}\n${joined}`;
     if (joined === carried) return last + 1;
