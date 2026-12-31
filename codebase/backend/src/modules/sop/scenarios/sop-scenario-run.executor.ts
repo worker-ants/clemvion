@@ -5,9 +5,10 @@ import { errorMessage } from '../../../common/utils/error-message';
 import { ShutdownStateService } from '../../execution-engine/shutdown/shutdown-state.service';
 import { SopLlmAdapterFactory } from '../llm/sop-llm.adapter.factory';
 import { SopRunWatch, type SopRunStopReason } from '../run/sop-run.watch';
+import { untilAborted } from '../run/until-aborted';
 import type { SopBookVersion } from '../runner/sop-runner.ports';
 import { sopServerLimits } from '../sop-limits.config';
-import { SopQueryEmbedder, untilAborted } from '../tool/sop-query-embedder';
+import { SopQueryEmbedder } from '../tool/sop-query-embedder';
 import {
   playSopScenario,
   type SopScenarioUsage,

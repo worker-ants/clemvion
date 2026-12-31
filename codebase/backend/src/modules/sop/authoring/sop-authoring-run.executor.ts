@@ -6,7 +6,7 @@ import { LlmService } from '../../llm/llm.service';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
 import { ProcedureBook } from '../procedure-books/entities/procedure-book.entity';
 import { SopRunWatch, type SopRunStopReason } from '../run/sop-run.watch';
-import { untilAborted } from '../tool/sop-query-embedder';
+import { untilAborted } from '../run/until-aborted';
 import { proposeSopAuthoring } from './proposal/sop-authoring-proposer';
 import { authoringErrorKind } from './sop-authoring-error-kind';
 import { SopAuthoringLlm, SopAuthoringModelError } from './sop-authoring-llm';
