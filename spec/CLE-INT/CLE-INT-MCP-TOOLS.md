@@ -2,19 +2,19 @@
 id: "CLE-INT-MCP-TOOLS"
 title: "MCP 클라이언트 — 도구 노출과 진단"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MCP"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MCP"]
 area: "CLE-INT"
-content_hash: "db1a2bf3592f01fe70c4d31c64dc60710144720bba7e212065a40455a5a771af"
+content_hash: "815d7bed48ecbc488fc4183745322cf26d36e66f970fd5a48e4ad43f0cbf5e3a"
 read_as: "approved_fallback"
-task: "CLE-T-24PRNR"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "e9128292d19efc727d483eb68c45f1d1052c90aeeebd40f2aa5bcc0b5f1e17e5"
-etag: "sha256-28a1f8d7264b114f8c54c9872e5d9f0f039aa25ab1e1066e6ce4099665628dd2"
+mirror_sha256: "a015d45215a4b6b4885b585ce29ae4f926f67009b6fafd33b4f6ea069e714144"
+etag: "sha256-11cbd5d5a5b636ea00854c69d6a295d037ebe8b629b64c84d9f15dacc164a193"
 ---
 ## 개요
 
@@ -44,7 +44,7 @@ systemPrompt 에 prompt 를 고정하거나 Resource 를 지식 저장소처럼 
 
 ### 도구 이름 규칙
 
-MCP 도구는 모두 `mcp_` 접두어로 시작한다. AI 에이전트 노드의 다른 도구 접두어(`kb_`, `cond_`, `render_`)와 겹치지 않는다. 접두어 분류 전체는 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md#도구-이름-규칙) 가 정한다.
+MCP 도구는 모두 `mcp_` 접두어로 시작한다. AI 에이전트 노드의 다른 도구 접두어(`kb_`, `cond_`, `render_`)와 겹치지 않는다. 접두어 분류 전체는 [AI 에이전트 노드 — 도구와 조건](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-이름-규칙) 가 정한다.
 
 ```text
 mcp_<sid>__<toolName>
@@ -66,7 +66,7 @@ mcp_<sid>__get_prompt
 
 ### 일반 도구 (Tools)
 
-MCP `tools/list` 응답의 tool 을 하나씩 `ToolDef`([LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md#tooldef--toolcall))로 바꾼다.
+MCP `tools/list` 응답의 tool 을 하나씩 `ToolDef`([LLM 클라이언트 — 인터페이스와 프로바이더 매핑](../CLE-AI/CLE-AI-LLM-IFACE.md#tooldef--toolcall))로 바꾼다.
 
 ```json
 {
@@ -163,13 +163,13 @@ AI 에이전트 설정의 노출 도구 목록(`mcpServers[].enabledTools`)으�
 
 ### 도구 호출 한도
 
-MCP 도구 호출은 AI 에이전트의 도구 호출 한도(`maxToolCalls`)에 들어간다. 지식 저장소 도구와 같은 정책이다. 한도 값과 한도에 닿았을 때의 처리는 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md#단일-턴)가 정한다. dry-run 재실행에서 모의 응답으로 대신한 호출도 한도에 들어간다([dry-run 재실행](CLE-INT-MCP-DRYRUN.md)).
+MCP 도구 호출은 AI 에이전트의 도구 호출 한도(`maxToolCalls`)에 들어간다. 지식 저장소 도구와 같은 정책이다. 한도 값과 한도에 닿았을 때의 처리는 [AI 에이전트 노드 — 실행 로직](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#단일-턴)이 정한다. dry-run 재실행에서 모의 응답으로 대신한 호출도 한도에 들어간다([dry-run 재실행](CLE-INT-MCP-DRYRUN.md)).
 
 ### 도구 정의 크기 예산
 
-MCP 서버가 노출하는 도구 정의(스키마)는 AI 에이전트의 도구 정의 크기 예산(직렬화 bytes 기준)에 더해진다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md#도구-정의-크기-예산)). [도구 호출 한도](#도구-호출-한도)(`maxToolCalls`)와는 다른 축이다. 하나는 호출 횟수, 하나는 정의 크기다.
+MCP 서버가 노출하는 도구 정의(스키마)는 AI 에이전트의 도구 정의 크기 예산(직렬화 bytes 기준)에 더해진다([AI 에이전트 노드 — 도구와 조건](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산)). [도구 호출 한도](#도구-호출-한도)(`maxToolCalls`)와는 다른 축이다. 하나는 호출 횟수, 하나는 정의 크기다.
 
-대형 카탈로그는 노출 도구 목록 없이 전부 노출하면 도구 정의가 프롬프트를 provider transport 타임아웃 너머로 밀어 provider 와 무관하게 응답 실패(hang, 끝없는 재시도)를 일으킬 수 있다. Cafe24 Admin API 는 operation 485개, MakeShop 은 REST operation 161개다(2026-07-17 실측. 단일 기준은 저장소 `codebase/api-catalogs/<vendor>/_overview.md` §5, 사본은 [Cafe24 API 카탈로그](CLE-C24-CATALOG#5-coverage-matrix) · [MakeShop API 카탈로그](CLE-MKS-CATALOG#5-coverage-matrix)). 실제 노출 수는 허가된 권한 범위로 걸러진다. 이 카탈로그들은 bytes 예산 이전에 도구 개수만으로 `AI_AGENT_TOOL_COUNT_MAX` 기본값(128)을 늘 넘는다. 그래서 대형 서버는 `mcpServers[].enabledTools` 로 노출 도구를 좁히는 것이 사실상 필수다. 목록이 없으면 정상 설정처럼 보여도 실행 전 점검이 실패한다. 예산 초과 판정(실행 전 에러 코드 `TOOL_DEFINITION_PAYLOAD_EXCEEDED`)과 저장 시점 경고(그래프 경고 `ai_agent:tool-payload-budget`)의 단일 기준은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md#도구-정의-크기-예산)와 [에러 코드 절](../CLE-NODE-AI/CLE-NODE-AGENT.md#에러-코드)이다.
+대형 카탈로그는 노출 도구 목록 없이 전부 노출하면 도구 정의로 프롬프트가 너무 커져 모델 프로바이더와 관계없이 요청 타임아웃을 넘기고 응답 실패(hang, 끝없는 재시도)가 날 수 있다. Cafe24 Admin API 는 operation 485개, MakeShop 은 REST operation 161개다(2026-07-17 실측. 단일 기준은 저장소 `codebase/api-catalogs/<vendor>/_overview.md` §5, 사본은 [Cafe24 API 카탈로그](CLE-C24-CATALOG#5-coverage-matrix) · [MakeShop API 카탈로그](CLE-MKS-CATALOG#5-coverage-matrix)). 실제 노출 수는 허가된 권한 범위로 걸러진다. 이 카탈로그들은 bytes 예산 이전에 도구 개수만으로 `AI_AGENT_TOOL_COUNT_MAX` 기본값(128)을 늘 넘는다. 그래서 대형 서버는 `mcpServers[].enabledTools` 로 노출 도구를 좁히는 것이 사실상 필수다. 목록이 없으면 정상 설정처럼 보여도 실행 전 점검이 실패한다. 예산 초과 판정(실행 전 에러 코드 `TOOL_DEFINITION_PAYLOAD_EXCEEDED`)과 저장 시점 경고(그래프 경고 `ai_agent:tool-payload-budget`)의 단일 기준은 [AI 에이전트 노드 — 도구와 조건](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산)과 [AI 에이전트 노드 — 에러와 타임아웃](../CLE-NODE-AI/CLE-NODE-AGENT-ERROR.md#에러-코드)이다.
 
 ## 도구 프로바이더 구현 (`McpToolProvider`)
 
@@ -227,16 +227,16 @@ MCP 서버가 노출하는 도구 정의(스키마)는 AI 에이전트의 도구
 
 **`skipReason` 어휘**: 이 어휘는 주로 내부 MCP 브리지(Cafe24 · MakeShop) 경로의 도구 목록 구성 단계 skip 을 정한다. 외부 MCP 의 실패는 위와 같이 요약(`skipReason='error'`)과 `errors[]` 의 세분 코드에 함께 남는다.
 
-`skipReason` 값은 모두 `lower_snake_case` 다. 이 필드는 에러 코드가 아니라 운영 진단용 enum 이다. 그래서 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-3-에러-계약)의 `code` UPPER_SNAKE_CASE 규칙(예: `MCP_AUTH_FAILED`, `MCP_TIMEOUT`)과 다르다. 통합 상태 사유(`Integration.status_reason`, 예: `auth_failed`, `install_timeout`)와는 일부러 표기를 맞췄다. `skipReason` 의 일부 값(`expired_install_timeout`, `expired_refresh_failed`)이 상태 사유의 뜻을 그대로 옮기기 때문이다.
+`skipReason` 값은 모두 `lower_snake_case` 다. 이 필드는 에러 코드가 아니라 운영 진단용 enum 이다. 그래서 [노드 출력 규약 — 포트 · 흐름 상태 · 에러](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#principle-3-에러-계약)의 `code` UPPER_SNAKE_CASE 규칙(예: `MCP_AUTH_FAILED`, `MCP_TIMEOUT`)과 다르다. 통합 상태 사유(`Integration.status_reason`, 예: `auth_failed`, `install_timeout`)와는 일부러 표기를 맞췄다. `skipReason` 의 일부 값(`expired_install_timeout`, `expired_refresh_failed`)이 상태 사유의 뜻을 그대로 옮기기 때문이다.
 
 | 값 | 뜻 | 적용 프로바이더 |
 |----|------|---------------|
 | `expired_install_timeout` | Cafe24 Private · MakeShop 의 `pending_install → expired` 24시간 TTL 만료. `install_token` 이 NULL 이라 갱신할 수 없다. 사용자는 이 행을 지우지 않고 같은 상점을 새로 등록하고 이름이 겹치면 다른 이름을 쓴다. 이 통합을 쓰던 AI 에이전트는 새 통합을 다시 고른다([설치 대기 행 재사용](CLE-INT-OAUTH-PENDING.md#만료된-설치-대기-행은-상점-자리를-놓는다)) | cafe24 / makeshop |
-| `expired_refresh_failed` | `expired` 상태에서 `buildTools` 의 1회 갱신 시도가 `invalid_grant` 로 실패. worker 가 `error(auth_failed)` 로 전이한다([Cafe24 노드 §만료된 통합의 도구 목록 처리](../CLE-NODE-INT/CLE-NODE-CAFE24.md#만료된-통합의-도구-목록-처리). MakeShop 도 같은 정책이다: [MakeShop 노드 §그 밖의 정책](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#그-밖의-정책)) | cafe24 / makeshop |
+| `expired_refresh_failed` | `expired` 상태에서 `buildTools` 의 1회 갱신 시도가 `invalid_grant` 로 실패. worker 가 `error(auth_failed)` 로 전이한다([Cafe24 노드 — AI 에이전트 노출](../CLE-NODE-INT/CLE-NODE-CAFE24-AGENT.md#만료된-통합의-도구-목록-처리). MakeShop 도 같은 정책이다: [MakeShop 노드 §그 밖의 정책](../CLE-NODE-INT/CLE-NODE-MAKESHOP.md#그-밖의-정책)) | cafe24 / makeshop |
 | `expired_no_refresh_token` | `expired` 상태인데 `credentials.refresh_token` 이 없어 갱신할 수 없다. 사용자가 아래 「복구 경로」로 되살린다 | cafe24 / makeshop |
 | `error` | `status='error'`(auth_failed·insufficient_scope·network 등). 자동으로 회복하지 않고 사용자가 아래 「복구 경로」로 되살린다. 외부 MCP 가 `error` 로 바뀌는 조건은 [인증 실패 상태 전환](CLE-INT-MCP-ERROR.md#인증-실패-상태-전환) 이 정한다 | cafe24 / makeshop / mcp |
 | `pending_install` | Cafe24 Private · MakeShop 첫 설치가 끝나지 않았다 | cafe24 / makeshop |
-| `lookup_failed` | 통합 행 조회 실패. 통합이 없을 때, 다른 워크스페이스에 있을 때, 개인 통합인데 [개인 통합 사용 판정](CLE-INT-MANAGE.md#개인-통합-사용-판정)을 통과하지 못할 때다. 셋을 구분하지 않는다. 서버 종류별 차이는 아래 「통합 조회 기준」에 있다 | 공용 |
+| `lookup_failed` | 통합 행 조회 실패. 통합이 없을 때, 다른 워크스페이스에 있을 때, 개인 통합인데 [개인 통합 사용 판정](CLE-INT-MANAGE-USE.md#개인-통합-사용-판정)을 통과하지 못할 때다. 셋을 구분하지 않는다. 서버 종류별 차이는 아래 「통합 조회 기준」에 있다 | 공용 |
 | `not_capable` | `mcpServers` 에 등록된 통합의 `service_type` 이 이 프로바이더가 처리할 대상이 아니다(프로바이더 라우팅이 정상인지 확인하는 용도) | 공용 |
 
 **복구 경로**: `expired_no_refresh_token` · `expired_refresh_failed` · `error` 로 빠진 통합을 되살리는 방법은 프로바이더마다 다르다.
@@ -252,15 +252,15 @@ MCP 서버가 노출하는 도구 정의(스키마)는 AI 에이전트의 도구
 
 `expired` 통합을 `buildTools` 가 스스로 되살리는지는 [Cafe24 노드](../CLE-NODE-INT/CLE-NODE-CAFE24.md#미결-사항)와 [통합 상태와 만료 알림](CLE-INT-STATUS.md#미결-사항)의 미결 사항이다.
 
-멀티턴에서는 지식 저장소와 같이 턴 단위 delta 를 `meta.turnDebug[].mcpDiagnostics` 에도 따로 싣는다. `serverSummaries[]` 는 도구 목록 구성 결과의 정적 스냅샷이다. 턴마다 다시 계산하지 않고 노드 실행 단위로 한 번 정한다. 멀티턴 재개 때 도구 목록을 다시 만들면 스냅샷도 바뀐다.
+`mcpDiagnostics` 는 노드의 `meta` 에만 있다. 지식 저장소의 `ragDiagnostics` 와 달리 턴별 LLM 호출 기록(`meta.turnDebug[]`)에는 싣지 않는다. 멀티턴에서는 턴마다 새로 모으고 조건이나 최대 턴으로 끝난 출력에 마지막 턴의 값만 싣는다. `serverSummaries[]` 는 도구 목록 구성 결과의 정적 스냅샷이다. 턴마다 다시 계산하지 않고 노드 실행 단위로 한 번 정한다. 멀티턴 재개 때 도구 목록을 다시 만들면 스냅샷도 바뀐다.
 
 ### 통합 조회 기준
 
 `mcpServers` 의 통합 조회는 통합 노드 핸들러와 같은 기준을 따른다.
 
-- 개인 통합이면 [개인 통합 사용 판정](CLE-INT-MANAGE.md#개인-통합-사용-판정)의 실행 시점 조건을 모두 통과해야 한다. AI 에이전트 노드가 속한 워크플로우의 작성자가 통합 소유자이고 통합 소유자가 지금 그 워크스페이스의 멤버여야 한다. 서브 워크플로우 안의 AI 에이전트 노드는 그 서브 워크플로우의 작성자로 판정한다.
-- 통과하지 못하거나 노드 ID 로 워크플로우 작성자를 구하지 못하면 그 서버를 `lookup_failed` 로 건너뛰고 나머지 서버는 그대로 쓴다. 건너뛴 서버에는 활동 로그를 남기지 않는다. 거절 이유는 서버 로그에만 남긴다([개인 통합 사용 판정](CLE-INT-MANAGE.md#개인-통합-사용-판정)).
-- 도구 프로바이더는 도구 목록 구성 문맥(`ProviderBuildCtx`)의 노드 ID 와 서버마다의 표현식 여부를 조회에 넘긴다([통합 노드 공통](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#integrationsservice-api-실행-엔진용)). 외부 MCP 서버와 Cafe24 · MakeShop 내부 MCP 브리지가 같다. 브리지가 토큰 갱신 뒤 통합을 다시 읽는 조회도 같다. 표현식 여부는 서버 항목 안이 아니라 그 문맥의 평행 배열 `mcpServerFromExpression` 에서 같은 위치의 값을 읽는다. 배열이 없거나 길이가 서버 목록과 다르면 모든 서버를 표현식으로 본다([실행 상태 머신과 대기·재개 「보존 예외 `_resumeCheckpoint`」](../CLE-EXEC/CLE-EXEC-STATE.md#보존-예외-_resumecheckpoint)).
+- 개인 통합이면 [개인 통합 사용 판정](CLE-INT-MANAGE-USE.md#개인-통합-사용-판정)의 실행 시점 조건을 모두 통과해야 한다. AI 에이전트 노드가 속한 워크플로우의 작성자가 통합 소유자이고 통합 소유자가 지금 그 워크스페이스의 멤버여야 한다. 서브 워크플로우 안의 AI 에이전트 노드는 그 서브 워크플로우의 작성자로 판정한다.
+- 통과하지 못하거나 노드 ID 로 워크플로우 작성자를 구하지 못하면 그 서버를 `lookup_failed` 로 건너뛰고 나머지 서버는 그대로 쓴다. 건너뛴 서버에는 활동 로그를 남기지 않는다. 거절 이유는 서버 로그에만 남긴다([개인 통합 사용 판정](CLE-INT-MANAGE-USE.md#개인-통합-사용-판정)).
+- 도구 프로바이더는 도구 목록 구성 문맥(`ProviderBuildCtx`)의 노드 ID 와 서버마다의 표현식 여부를 조회에 넘긴다([통합 노드 공통 — 핸들러 실행 계약](../CLE-NODE-INT/CLE-NODE-INT-COMMON-HANDLER.md#integrationsservice-api-실행-엔진용)). 외부 MCP 서버와 Cafe24 · MakeShop 내부 MCP 브리지가 같다. 브리지가 토큰 갱신 뒤 통합을 다시 읽는 조회도 같다. 표현식 여부는 서버 항목 안이 아니라 그 문맥의 평행 배열 `mcpServerFromExpression` 에서 같은 위치의 값을 읽는다. 배열이 없거나 길이가 서버 목록과 다르면 모든 서버를 표현식으로 본다([실행 상태 머신과 대기·재개 — 입력 대기와 재개 상태 「보존 예외 `_resumeCheckpoint`」](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md#보존-예외-_resumecheckpoint)).
 - 통합 조회는 도구 목록을 만들 때만 하고 토큰 갱신 뒤 재조회도 이 단계 안에서 일어난다. 도구 실행은 그때 얻은 통합을 쓴다(외부 MCP 서버는 그때 연 MCP 세션).
 - 그래서 판정한 뒤 도구를 실행하기 전에 통합이 지워지거나 통합 소유자가 워크스페이스를 떠나도 그 노드 실행 안에서는 반영되지 않는다. 멀티턴이면 입력 대기 뒤 재개 턴에서 도구 목록을 다시 만들 때 반영된다. 받아들인 잔여다.
 
@@ -287,9 +287,15 @@ flowchart TD
   L --> M[모든 세션 닫기, mcpDiagnostics 확정]
 ```
 
-AI 에이전트가 시작되면 `mcpServers` 설정을 읽고, 서버마다 필요할 때 연결해 도구 목록을 만든다. 실패한 서버는 건너뛰고 진단에 남긴다. LLM 에는 지식 저장소 도구·MCP 도구·조건 도구와 등록된 표시 도구를 함께 노출한다. LLM 이 `mcp_*` 도구를 부르면 `McpToolProvider` 가 실행해 결과를 다음 LLM 호출에 넣는다. 텍스트로 끝나면 모든 세션을 닫고 `meta.mcpDiagnostics` 를 확정한다. 도구 호출 분류 순서는 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md#도구-호출-분류)가 정한다.
+AI 에이전트가 시작되면 `mcpServers` 설정을 읽고, 서버마다 필요할 때 연결해 도구 목록을 만든다. 실패한 서버는 건너뛰고 진단에 남긴다. LLM 에는 지식 저장소 도구·MCP 도구·조건 도구와 등록된 표시 도구를 함께 노출한다. LLM 이 `mcp_*` 도구를 부르면 `McpToolProvider` 가 실행해 결과를 다음 LLM 호출에 넣는다. 텍스트로 끝나면 모든 세션을 닫고 `meta.mcpDiagnostics` 를 확정한다. 도구 호출 분류 순서는 [AI 에이전트 노드 — 도구와 조건](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-호출-분류)이 정한다.
 
 ## Rationale
+
+### 턴별 MCP 진단이 있다는 설명을 지웠다
+
+결정일: 2026-12-31
+
+이전 판은 멀티턴의 턴 항목에도 `mcpDiagnostics` 가 실린다고 적었지만 구현된 적이 없었다. 문서를 구현에 맞췄다. 턴마다 진단을 남길지는 정하지 않았다. 앞 턴에서 서버 연결에 실패한 일은 서버 로그에만 남는다.
 
 ### 진단 어휘를 `skipReason` 과 `errors[].code` 로 나눈다
 
@@ -301,4 +307,4 @@ AI 에이전트가 시작되면 `mcpServers` 설정을 읽고, 서버마다 필�
 
 결정일: 2026-10-24
 
-NERV Task `CLE-T-MG0EQZ` 에서 개인 통합은 노드가 속한 워크플로우의 작성자가 통합 소유자일 때만 쓰도록 사용자가 정했다(2026-10-24, 근거는 [통합 관리](CLE-INT-MANAGE.md) Rationale). AI 에이전트의 `mcpServers` 는 Cafe24 · MakeShop 통합을 노드 없이 쓰는 또 하나의 경로다. 이 경로를 빼면 Cafe24 노드에서는 막힌 남의 개인 통합을 AI 에이전트 도구로는 쓸 수 있다. 그래서 같은 기준을 둔다. 걸린 서버만 건너뛰고 노드는 실패시키지 않는 것은 지금 `lookup_failed` 의 격리 원칙 그대로다. [통합 관리](CLE-INT-MANAGE.md) 의 요구사항도 MCP 서버 항목은 이 격리를 따른다고 적는다. 워크플로우 작성자 기준만이 아니라 판정 전체(통합 소유자의 현재 멤버십, 표현식 참조)를 [통합 관리 「개인 통합 사용 판정」](CLE-INT-MANAGE.md#개인-통합-사용-판정) 에 따른다.
+NERV Task `CLE-T-MG0EQZ` 에서 개인 통합은 노드가 속한 워크플로우의 작성자가 통합 소유자일 때만 쓰도록 사용자가 정했다(2026-10-24, 근거는 [통합 관리](CLE-INT-MANAGE.md) Rationale). AI 에이전트의 `mcpServers` 는 Cafe24 · MakeShop 통합을 노드 없이 쓰는 또 하나의 경로다. 이 경로를 빼면 Cafe24 노드에서는 막힌 남의 개인 통합을 AI 에이전트 도구로는 쓸 수 있다. 그래서 같은 기준을 둔다. 걸린 서버만 건너뛰고 노드는 실패시키지 않는 것은 지금 `lookup_failed` 의 격리 원칙 그대로다. [통합 관리](CLE-INT-MANAGE.md) 의 요구사항도 MCP 서버 항목은 이 격리를 따른다고 적는다. 워크플로우 작성자 기준만이 아니라 판정 전체(통합 소유자의 현재 멤버십, 표현식 참조)를 [개인 통합 사용 판정](CLE-INT-MANAGE-USE.md#개인-통합-사용-판정) 에 따른다.

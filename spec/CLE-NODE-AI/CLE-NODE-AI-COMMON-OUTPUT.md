@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON-OUTPUT"
 title: "AI 노드 공통 — 출력 · 에러 · 토큰 회계"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AI-COMMON"]
 area: "CLE-NODE-AI"
-content_hash: "f6c92cc13a69e873e8b73cf5d23a9cee4332a81e4d40356b4c28416265eae490"
+content_hash: "aab0dbbfb3e84e08e2e477a09d13fd01474fa9bb446e095d8b7fc95f5c57a53a"
 read_as: "approved_fallback"
-task: "CLE-T-8MR72P"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "d74d97c089b06fde4d675a3b57a2f1a4b65b8c54cc1c520138b1c6c9b8fdce27"
-etag: "sha256-53037072c0d042dc7ce66430e663b8a81ab5f33f2e31f6c456c9973e47724ab1"
+mirror_sha256: "8d3df7a3587f0db29e08e6c5fbb01867db3130b059f7c330e84c6076d53594b6"
+etag: "sha256-88fe1cc3771f522d73e4a7ed7203c43e1bb9c43daaff3173c7ee7abc550590a6"
 ---
 ## 개요
 
@@ -60,7 +60,7 @@ SOP 에이전트의 재개 턴 에러도 그때까지의 `output.result` 를 `ou
 | `meta.totalTokens` | 필수 | 입력과 출력의 합 |
 | `meta.thinkingTokens` | 선택 | 모델이 thinking 토큰을 보고할 때. AI 에이전트 단일 턴 예외는 아래 문단 |
 | `meta.durationMs` | 필수 | 실행 소요 시간 |
-| `meta.turnDebug` | 선택 | 턴별 LLM 호출 기록. `[{ turnIndex, llmCalls, totalDurationMs, toolCalls?, ragSources?, ragDiagnostics?, mcpDiagnostics? }, ...]` |
+| `meta.turnDebug` | 선택 | 턴별 LLM 호출 기록. `[{ turnIndex, llmCalls, totalDurationMs, toolCalls?, ragSources?, ragDiagnostics? }, ...]` |
 
 텍스트 분류기는 `turnDebug` 대신 평면 배열 `meta.llmCalls` 에 호출 기록을 싣는다. 에러 출력의 `meta` 규칙은 노드마다 다르다. [미결 사항](CLE-NODE-AI-COMMON.md#미결-사항) 참조.
 
@@ -73,13 +73,13 @@ AI 에이전트 단일 턴이 LLM 호출 단계까지 간 출력(정상 완료 `
 **공통 타입의 단일 기준**: `LlmCallRecord` 와 `TurnDebugEntry` 의 타입 정의는 `codebase/backend/src/shared/llm-tracing/llm-call-record.ts` 하나다. AI 에이전트와 정보 추출기가 함께 쓰고 SOP 에이전트도 쓴다.
 
 - `LlmCallRecord` 는 필드가 모두 선택인 상위 집합이다. `requestPayload?`·`responsePayload?`·`durationMs?`·`startedAt?`·`finishedAt?` 를 갖고, `startedAt`·`finishedAt` 은 ISO 8601 wall-clock 시각이다.
-- `TurnDebugEntry` 의 기본형은 `{ turnIndex, llmCalls?, totalDurationMs? }` 다. AI 에이전트는 실행 중 여기에 턴별 진단 delta(`toolCalls?`·`ragSources?`·`ragDiagnostics?`·`mcpDiagnostics?`)를 더해 싣는다. 공유 타입은 기본형이고, 진단 필드는 AI 노드 런타임의 확장이다.
+- `TurnDebugEntry` 의 기본형은 `{ turnIndex, llmCalls?, totalDurationMs? }` 다. AI 에이전트는 실행 중 여기에 턴별 진단 delta(`toolCalls?`·`ragSources?`·`ragDiagnostics?`)를 더해 싣는다. 공유 타입은 기본형이고, 진단 필드는 AI 노드 런타임의 확장이다.
 
 필드 의미는 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 에서 정한다.
 
 ## 진단 누적
 
-지식 저장소·MCP·일반 provider 도구 호출이 일어난 노드는 `meta.ragSources`·`meta.ragDiagnostics`·`meta.mcpDiagnostics` 누적치를 싣는다. 멀티턴에서는 턴 단위 delta 도 `meta.turnDebug[i].{ragSources, ragDiagnostics, mcpDiagnostics}` 에 따로 싣는다. 오래된 턴은 [보관 범위](CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-기록의-보관-범위)를 넘으면 지우고 지운 턴이 없으면 delta 의 합은 전체 누적과 같다. `mcpDiagnostics.serverSummaries[]` 는 도구 목록을 만든 결과의 정적 스냅샷이다. 노드 실행마다 한 번 정해지고 턴 delta 와 무관하다.
+지식 저장소·MCP·일반 provider 도구 호출이 일어난 노드는 `meta.ragSources`·`meta.ragDiagnostics` 누적치와 `meta.mcpDiagnostics` 를 싣는다. 멀티턴에서는 `ragSources`·`ragDiagnostics` 의 턴 단위 delta 도 `meta.turnDebug[i]` 에 따로 싣는다. `mcpDiagnostics` 는 노드의 `meta` 에만 있고 멀티턴에서는 마지막 턴의 값이다([LLM 호출 기록 (meta.turnDebug)](CLE-NODE-AGENT-OUTPUT-DEBUG.md#llm-호출-기록-metaturndebug)). 오래된 턴은 [보관 범위](CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-기록의-보관-범위)를 넘으면 지우고 지운 턴이 없으면 delta 의 합은 전체 누적과 같다. `mcpDiagnostics.serverSummaries[]` 는 도구 목록을 만든 결과의 정적 스냅샷이다. 도구 목록을 만들 때 정해진다.
 
 SOP 에이전트는 provider 도구를 부르지 않으므로 진단 누적이 없다. 외부 서비스 호출은 추적 이벤트 `tool_call` 에 남는다([SOP 추적과 평가 — 추적 이벤트](../CLE-SOP/CLE-SOP-EVAL-TRACE.md)).
 

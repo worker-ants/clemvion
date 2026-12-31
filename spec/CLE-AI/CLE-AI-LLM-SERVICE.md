@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM-SERVICE"
 title: "LLM 클라이언트 — 서비스 계층과 모델 목록"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-LLM"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-LLM"]
 area: "CLE-AI"
-content_hash: "fd3ee32c88154e2f544c9fe1426c363935c9a2096065576349cd0eaaf4480548"
+content_hash: "038f1e376d6b096c8e46ed1aece3629e7e3e49a54b60e65d62085d8c83709542"
 read_as: "approved_fallback"
-task: "CLE-T-061X9H"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "8ba3ec1320110fb831b75dca62257f4f59e5b5b2ac56832469bd5e6a5aadf80a"
-etag: "sha256-bb6fffe9a40194765ab920bb2246e3cce49b37ab4fcd7243264723cbe92259d6"
+mirror_sha256: "5dfc5aeb3fe9073cac9c79df45d76a2051edb6749767824df635fadc8154a1aa"
+etag: "sha256-6f565f67e08317ffa809789c6ddd88a638032a30e57bb639b5aba3ff8cf15b75"
 ---
 ## 개요
 
@@ -61,7 +61,7 @@ class LlmService {
 - `timeoutMs`: 주지 않으면 공통 기본값 10분(`LLM_CHAT_DEFAULT_TIMEOUT_MS = 600_000`)을 건다. `0` 이나 음수를 주면 타임아웃을 걸지 않는다. 0 보다 크면 `withTimeout` race 로 건다. 타임아웃은 `withRetry` 의 시도마다 따로 걸린다. 타임아웃이 난 시도는 다시 하지 않는다. `embed` 는 `timeoutMs` 를 받았을 때만 건다. 근거는 [LLM 클라이언트 Rationale](CLE-AI-LLM.md#llm-호출의-공통-상한을-정한다) 에 있다.
 - 프로바이더 SDK 에도 요청 타임아웃이 따로 있다. OpenAI·Anthropic·Azure OpenAI·Local(OpenAI 계열) 클라이언트는 SDK 를 만들 때 120초 요청 타임아웃이 들어간다. `timeoutMs` 는 이 SDK 타임아웃과 나란히 걸리고 먼저 발화하는 쪽이 실제 상한이다. 앱 레벨 값을 1차 상한으로 쓰려면 SDK 타임아웃보다 낮게 준다. Google 클라이언트는 SDK 를 만들 때 요청 타임아웃을 주지 않아(`new GoogleGenAI({ apiKey, apiVersion })`) SDK 타임아웃이 없다. SDK 요청 타이머는 응답 헤더가 오면 멈춘다. OpenAI·Anthropic SDK 는 429 · 5xx · 연결 실패 · 요청 타임아웃을 두 번 더 보낸다. 이 횟수는 네 클라이언트(OpenAI · Azure OpenAI · Local · Anthropic)의 SDK 생성자에 `maxRetries: 2`(`LLM_SDK_MAX_RETRIES`, `clients/sdk-options.ts`)로 고정한다. 그래서 한 호출이 SDK 타임아웃만으로 끝나기까지는 재전송을 포함해 최대 약 6분 걸린다. 노드별 앱 레벨 기본값(예: `AI_AGENT_LLM_CALL_TIMEOUT_MS`)은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 에서 정한다. 호출 경로별 값은 [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md) 의 NF-AI-01 이 모아 적는다.
 - `withTimeout` 은 콜백에 넘기는 내부 타임아웃 signal 을 호출자 `opts.signal` 과 `AbortSignal.any` 로 합쳐 SDK 요청에 넘긴다. 타임아웃이 나면 실제 프로바이더 HTTP 요청도 취소되므로 소켓이 남지 않는다(`listModels` 와 같은 방식). 타임아웃을 끄면(`0`) 호출자 `opts.signal` 만 넘긴다. Google 클라이언트는 `chat(params, signal)` 로 받은 signal 을 `generateContent` 의 `abortSignal` 로 넘긴다. `embed` 경로는 `client.embed` 가 signal 을 받지 않아 이 배선 밖이다.
-- `signal`: [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) 규약을 따른다. 취소되면 SDK 가 바로 throw 하고 재시도 대상이 아니다.
+- `signal`: [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) 규약을 따른다. 취소되면 SDK 가 바로 throw 하고 재시도 대상이 아니다. 재시도를 기다리는 중에 취소되면 기다리지 않고 그 중단 이유로 끝낸다.
 - `disableInnerRetry`: 호출하는 쪽에 자체 재시도 층(예: 지식 저장소의 `retryWithBackoff`)이 있으면 내부 재시도를 꺼서 호출이 불어나지 않게 한다.
 - `retrySignal`: `embed` 만 받는다. 다음 배치나 재시도를 보내기 전에 끊긴 것을 보면 더 보내지 않고 그 중단 이유를 던진다. 재시도를 기다리는 중이면 바로 끝낸다. 이미 보낸 요청은 끊지 않는다(`LLMClient.embed` 가 신호를 받지 않는다). 요청까지 끊는 `chat` 의 `signal` 과 뜻이 달라서 이름을 나눴다. 넘기지 않는 호출은 재시도 횟수와 대기 시간이 그대로다. 지금은 SOP 의 질의 임베딩(`SopQueryEmbedder`)과 고객 메시지 임베딩(`SopEmbeddingAdapter`)이 넘긴다. 지식 저장소 검색은 넘기지 않는다. 중단 신호가 있는 검색(SOP 의 지식 저장소 도구)은 `disableInnerRetry` 를 켜고 자체 재시도에서 신호를 본다. 신호가 없는 검색(AI 에이전트의 검색 도구, 검색 API)은 내부 재시도를 그대로 쓴다.
 - 내부 `withRetry` 는 rate limit(HTTP 429 또는 "rate limit") 에만 최대 3회 재시도한다. 기본 대기는 지수 백오프(1초 · 2초 · 4초)다. RFC 7231 `Retry-After` 헤더(delta-seconds 또는 HTTP-date)가 더 긴 시간을 알리면 그 시간을 기다린다. 대기 상한은 60초다. 헤더 값이 0 이거나 지난 날짜여도 지수 백오프만큼은 기다린다([근거](#재시도-대기를-지수-백오프보다-짧게-잡지-않는다)). `withRetry` 의 시도마다 SDK 재전송이 따로 일어나므로 두 재시도는 곱해진다. 429 가 이어지면 한 `chat` 호출이 프로바이더에 최대 12번 요청을 보낸다(앱 시도 4번 × SDK 3번).
@@ -193,14 +193,14 @@ AI 제품 요구사항 NF-AI-01 은 LLM 호출 타임아웃을 120초(스트리�
 
 - 우선순위는 호출 쪽 값, 모델 설정 값, 보내지 않음 순서다.
 - 병합은 `LlmService` 한 곳에서 한다. 적용 여부는 호출하는 쪽이 옵션으로 고른다.
-- 적용 대상은 AI 노드 셋과 워크플로우 AI 어시스턴트다. 사용자가 모델 설정을 골라 쓰는 곳이다.
+- 적용 대상은 AI 에이전트 · 정보 추출기 · 텍스트 분류기 노드와 워크플로우 AI 어시스턴트다. 사용자가 모델 설정을 골라 쓰는 곳이다.
 - 지식 저장소와 메모리의 내부 호출은 뺀다. 이 호출들은 필요한 값을 직접 정한다. LLM 채점 리랭킹이 폼 기본값 0.7 을 받으면 점수가 흔들린다.
 - 모델 설정 폼이 temperature 0 을 0.7 로 바꿔 저장하던 버그(`parseFloat(temp) || 0.7`)도 함께 고쳤다. 고치지 않으면 0 을 고른 설정이 호출에 0.7 로 들어간다.
 
 기각한 대안은 둘이다.
 
 - **모든 호출에 적용**: 폼이 늘 값을 저장하므로 값을 보내지 않던 모든 호출이 바뀐다. 내부 호출까지 0.7 과 4096 을 받는다.
-- **노드 핸들러마다 병합**: AI 노드 셋과 어시스턴트가 같은 규칙을 따로 가진다. 한 곳만 고치면 규칙이 갈라진다.
+- **노드 핸들러마다 병합**: 세 노드와 어시스턴트에 같은 규칙이 따로 생긴다. 한 곳만 고치면 규칙이 갈라진다.
 
 알고 받아들인 영향도 있다. OpenAI · Google 은 max_tokens 를 보내지 않으면 모델 상한까지 출력한다. 이제 설정의 max_tokens(폼 기본값 4096)가 들어가므로 그보다 긴 출력은 잘릴 수 있다. 사람이 이 점을 알고 이 안을 골랐다. 긴 출력이 필요하면 노드의 Max Tokens 나 모델 설정의 값을 올린다.
 

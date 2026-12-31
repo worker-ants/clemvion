@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN"
 title: "재실행"
 type: "feature"
-version: 12
+version: 13
 status: "approved"
 requirements: ["REQ-RERUN-001", "REQ-RERUN-002", "REQ-RERUN-003", "REQ-RERUN-004", "REQ-RERUN-005", "REQ-RERUN-006", "REQ-RERUN-007", "REQ-RERUN-008", "REQ-RERUN-009", "REQ-RERUN-010", "REQ-RERUN-011", "REQ-RERUN-012", "REQ-RERUN-013", "REQ-RERUN-014", "REQ-RERUN-015", "REQ-RERUN-016", "REQ-RERUN-017", "REQ-RERUN-018", "REQ-RERUN-019", "REQ-RERUN-020", "REQ-RERUN-021", "REQ-RERUN-022", "REQ-RERUN-023", "REQ-RERUN-024", "REQ-RERUN-025", "REQ-RERUN-026", "REQ-RERUN-027", "REQ-RERUN-028", "REQ-RERUN-029", "REQ-RERUN-030", "REQ-RERUN-031", "REQ-RERUN-032", "REQ-RERUN-033", "REQ-RERUN-034", "REQ-RERUN-035", "REQ-RERUN-036", "REQ-RERUN-037", "REQ-RERUN-038", "REQ-RERUN-039", "REQ-RERUN-040", "REQ-RERUN-041", "REQ-RERUN-042", "REQ-RERUN-047", "REQ-RERUN-048", "REQ-RERUN-049", "REQ-RERUN-050", "REQ-RERUN-051", "REQ-RERUN-052", "REQ-RERUN-053", "REQ-RERUN-054", "REQ-RERUN-055", "REQ-RERUN-056"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "0fd46c370869587af92e5928595a0dcdf9c22aecae97001aa3ee0d610390e13a"
+content_hash: "9dcb733c74e0e779e01fbaecfdd1c0c2d8948c2bb3f026e50f000d26298fddbd"
 read_as: "approved_fallback"
-task: "CLE-T-XN1APK"
+task: "CLE-T-2Y7K56"
 source_paths: ["spec/5-system/13-replay-rerun.md"]
-mirror_sha256: "44dac1c4ca86220c7dfbbc5fbf851d30988b43fe7a4319ee7bd5849030aa62b3"
-etag: "sha256-53286fc34a587e6228d7e6fff7b7af23044b3f38926fa92017fa05808f4f58ae"
+mirror_sha256: "b735cf5f782e8beb9b176b14be5392104c310d83736471e77b68ddaebec32eef"
+etag: "sha256-84fb6dce005130ad4d4dec8d6c3a2c2afdebd2e0f0694ae4ee3f49ac5d827088"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/5-system/13-replay-rerun.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -52,7 +52,7 @@ etag: "sha256-53286fc34a587e6228d7e6fff7b7af23044b3f38926fa92017fa05808f4f58ae"
 - REQ-RERUN-008 IF 구조(object·array) 필드의 값이 JSON 으로 파싱되지 않으면 THE SYSTEM SHALL 재실행 제출을 막는다.
 - REQ-RERUN-009 IF `inputOverride` 의 값 가운데 마스킹 마커와 정확히 같은 값이 있으면 THE SYSTEM SHALL `400 INVALID_TRIGGER_PARAMETERS` 와 `details[].code = MASKED_VALUE_RESUBMITTED` 로 거부한다.
 - REQ-RERUN-010 WHEN 재실행을 요청하면 THE SYSTEM SHALL 워크플로우 전체를 실행한다. (원본: RR-PL-03)
-- REQ-RERUN-011 WHEN 원본 실행이 멀티턴 AI·Form·버튼 노드를 거쳤으면 THE SYSTEM SHALL 재실행을 새 입력 대기 세션으로 시작하고 원본의 사용자 응답을 다시 쓰지 않는다. (원본: RR-PL-04)
+- REQ-RERUN-011 WHEN 원본 실행이 멀티턴 AI·SOP 에이전트·Form·버튼 노드를 거쳤으면 THE SYSTEM SHALL 재실행을 새 입력 대기 세션으로 시작하고 원본의 사용자 응답을 다시 쓰지 않는다. (원본: RR-PL-04)
 - REQ-RERUN-012 WHEN 재실행 실행을 만들면 THE SYSTEM SHALL `re_run_of` 에 원본 실행 ID 를, `chain_id` 에 체인 루트 실행 ID 를 채운다. (원본: RR-PL-05)
 - REQ-RERUN-013 IF `re_run_of` 를 거슬러 올라간 깊이가 32 를 넘으면 THE SYSTEM SHALL `409 RERUN_CHAIN_DEPTH_EXCEEDED` 로 거부한다. (원본: RR-PL-05)
 - REQ-RERUN-014 IF 호출자가 워크스페이스 멤버가 아니면 THE SYSTEM SHALL `403 NOT_A_MEMBER` 로 거부한다. (원본: RR-PL-06)
@@ -153,7 +153,7 @@ etag: "sha256-53286fc34a587e6228d7e6fff7b7af23044b3f38926fa92017fa05808f4f58ae"
 
 ## 미결 사항
 
-- **dry-run 재실행의 메모리 추출**: 메모리 전략이 `persistent` 인 AI 에이전트 · 정보 추출기는 추출한 메모리를 `agent_memory` 에 쓴다([에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md)). dry-run 재실행에서도 `agent_memory` 에 저장한다. 메모리 관리 코드(`ai-memory-manager.ts`, `agent-memory-extraction` 큐)에 dry-run 분기가 없다. dry-run 에서 이 저장을 막을지 결정이 필요하다. 담당 Task 는 CLE-T-C9GF9F 다.
+- **dry-run 재실행의 메모리 추출**: 메모리 전략이 `persistent` 인 AI 에이전트 · 정보 추출기는 추출한 메모리를 `agent_memory` 에 쓴다([에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md)). dry-run 재실행에서도 `agent_memory` 에 저장한다. 멀티턴 대화를 재개하거나 재시도한 턴도 첫 턴과 같은 메모리 설정으로 돌아서([멀티턴 대화의 메모리 설정](../CLE-AI/CLE-AI-MEMORY.md#멀티턴-대화의-메모리-설정)) 첫 턴 뒤의 대화 내용도 저장한다. 메모리 관리 코드(`ai-memory-manager.ts`, `agent-memory-extraction` 큐)에 dry-run 분기가 없다. dry-run 에서 이 저장을 막을지 결정이 필요하다. 담당 Task 는 CLE-T-C9GF9F 다.
 
 ## 구현 위치
 

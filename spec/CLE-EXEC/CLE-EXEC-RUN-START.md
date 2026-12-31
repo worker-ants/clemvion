@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-START"
 title: "에디터 실행과 디버깅 — 실행 시작·중지와 캔버스 표시"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "d92b3b8e7ec2709fa226b2f7e1cd7e52252b679a5a3d7f6c487684872309301f"
+content_hash: "3c3d6dcb6939b4a303ac6832fcef3839c4f715da8206de5879d6ecca3dfaff8c"
 read_as: "approved_fallback"
-task: "CLE-T-2AZ9KB"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "d133de2448c9e94e4285b776b46a5100e9e576254e752da1839b7c49f58293e5"
-etag: "sha256-1d67d2ce11547708c454e0c5bdea03b65af48acb373eab6ba06f87f3395e6748"
+mirror_sha256: "c05d7c7997255234429d9b9dc8e3b5147c65e7e09c7beee014620636cf54d733"
+etag: "sha256-5836b86a2440713bf1618d7d08851a30de891c9f24cb95fe5876c5b5c5cfa73b"
 ---
 ## 개요
 
@@ -57,6 +57,8 @@ etag: "sha256-1d67d2ce11547708c454e0c5bdea03b65af48acb373eab6ba06f87f3395e6748"
 | 출력 | 새 실행으로 기록한다. 설정 패널 Info 탭에 결과(출력·에러·소요 시간)가 표시되고 드로어 실행 트리에는 대상 노드만 나온다. `GET /api/executions/:id` 로도 조회할 수 있다 |
 
 **동작 방식**: 엔진(`runExecution`)은 `single_node_id` 가 채워진 실행에서 대상 노드만 도달 가능 노드로 등록하고 하류 전파(`propagateReachability`)·컨테이너 본문·Parallel 분기·되돌아가는 연결선 재진입을 하지 않는다. `previous_execution_id` 의 직속 상류 출력은 `nodeOutputCache`·`structuredOutputCache` 에 복원되므로 `$node['predecessor']` 표현식과 입력 게이트가 정상 실행과 똑같이 동작한다.
+
+웹채팅으로 시작한 실행을 고르면 되살린 상류 출력에 그 실행의 `identity` 가 있을 수 있다. 엔진은 이 값을 지우지 않는다. `$trigger.identity` 는 없고 SOP 에이전트 노드의 principal 도 만들지 않는다([웹채팅 고객 식별 — 트리거 출력과 위젯 처리](../CLE-WEBCHAT/CLE-WEBCHAT-IDENTITY-USE.md#단일-노드-실행은-되살린-고객-식별을-지우지-않는다)).
 
 **범위 한계 (v1)**: 대상은 최상위(top-level) 비블로킹 노드다(표준·AI·코드·HTTP 등). 다음은 채워 주는 범위 밖이다.
 

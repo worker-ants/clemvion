@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-DEBUG"
 title: "AI 에이전트 노드 출력 — 표시물과 LLM 호출 기록"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "fe07df28ee1799de4d627eea6671badb6c7cbaf2d1fb7d5d6d5be2803d79027a"
+content_hash: "665a700f4e3ecc717bb784857baed3bb508fb2848a01b53a9b91fadb095506fe"
 read_as: "approved_fallback"
-task: "CLE-T-8MR72P"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "b4311848956775c282025602725ee542c44e12cb860e8ef6a1404a5922a10141"
-etag: "sha256-768de2aa460b6c1781516fb1ad9f22d434a253e54a323dad73248c95c4c8b5b3"
+mirror_sha256: "43694b2247c56f3c584987079afdfa6c7491e0492780400c520ec3c895442ab7"
+etag: "sha256-58d86c8f3841d5f22a9a5758ec9dae026742fc52a9e49d4188bfed9ae0c10b8f"
 ---
 ## 개요
 
@@ -136,10 +136,10 @@ type PresentationPayload = {
 - 실행 결과에 늘 들어간다. 실행 상세는 같은 워크스페이스 멤버면 Viewer 도 조회할 수 있고 이 값에 따로 접근 제어를 두지 않는다.
 - `requestPayload` 에 시스템 프롬프트와 전체 대화 이력이 들어갈 수 있다. 자격 증명은 나가는 응답(REST·WS)에서 자동으로 마스킹한다([응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)). DB 와 표현식에는 원문이 남는다.
 - 각 턴 항목의 `ragSources` 는 그 턴에 부른 지식 저장소 도구의 청크 delta, `ragDiagnostics` 는 그 턴 한정 진단이다. 노드 전체 누적은 `meta.ragSources`·`meta.ragDiagnostics` 이다. [보관 범위](#멀티턴-기록의-보관-범위) 를 넘어 지운 턴이 없으면 턴 delta 의 합이 전체 누적과 같다.
-- MCP 도구를 부른 턴에는 같은 delta·누적 관계로 `mcpDiagnostics` 도 턴 단위로 싣는다. 노드 전체 누적은 `meta.mcpDiagnostics` 다.
+- 턴 항목에는 `mcpDiagnostics` 가 없다. MCP 진단은 노드의 `meta.mcpDiagnostics` 에만 싣는다. 멀티턴에서는 턴마다 새로 모으고 조건이나 최대 턴으로 끝난 출력에 마지막 턴의 값만 싣는다. 입력 대기 · 사용자 종료 · 에러 출력에는 없다.
 - `toolCalls`(선택)는 그 턴에 실행한 provider 도구(지식 저장소·MCP)별 기록 `{ toolCallId, name, providerKey, status: 'success' | 'error', durationMs, startedAt?, finishedAt?, error? }` 다. `startedAt?`·`finishedAt?` 는 도구 실행 시작·종료 절대 시각(ISO8601, 둘 다 선택)이다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 과 맞춤). 타입 단일 기준은 `ai-agent/ai-turn-executor.ts` 의 `interface ToolCallTrace` 다. 조건 도구와 일반 도구 stub 은 바로 결과를 만들어 넣지 않는다. provider 가 예외를 던져도 핸들러가 받아 `'error'` 로 표시하고, LLM 에는 정리한 에러 내용을 그대로 넘기며 턴은 계속한다. 대화 인스펙터 도구 항목의 성공·에러 배지의 권위 출처이며, WS `execution.tool_call_started`·`execution.tool_call_completed` 가 유실돼도 클라이언트는 이 데이터로 복구한다.
 - 멀티턴의 기록은 턴이 바뀌어도 이어진다. 보관 범위는 [멀티턴 기록의 보관 범위](#멀티턴-기록의-보관-범위) 가 정한다.
-- 공통 타입: 각 `llmCalls[]` 항목은 공통 `LlmCallRecord`(`codebase/backend/src/shared/llm-tracing/llm-call-record.ts`, AI 에이전트와 정보 추출기 공유)다. `requestPayload`·`responsePayload`·`durationMs` 외에 `startedAt?`·`finishedAt?`(ISO 8601 wall-clock)도 가질 수 있고 모든 필드가 선택이다. 턴 항목은 기본 `TurnDebugEntry`(`{ turnIndex, llmCalls?, totalDurationMs? }`)에 진단 delta(`toolCalls?`·`ragSources?`·`ragDiagnostics?`·`mcpDiagnostics?`)를 더한 상위 집합이다([AI 노드 공통](CLE-NODE-AI-COMMON.md)).
+- 공통 타입: 각 `llmCalls[]` 항목은 공통 `LlmCallRecord`(`codebase/backend/src/shared/llm-tracing/llm-call-record.ts`, AI 에이전트와 정보 추출기 공유)다. `requestPayload`·`responsePayload`·`durationMs` 외에 `startedAt?`·`finishedAt?`(ISO 8601 wall-clock)도 가질 수 있고 모든 필드가 선택이다. 턴 항목은 기본 `TurnDebugEntry`(`{ turnIndex, llmCalls?, totalDurationMs? }`)에 진단 delta(`toolCalls?`·`ragSources?`·`ragDiagnostics?`)를 더한 상위 집합이다([AI 노드 공통](CLE-NODE-AI-COMMON.md)).
 
 ### 멀티턴 기록의 보관 범위
 
@@ -202,4 +202,3 @@ AI 에이전트와 정보 추출기에서 LLM 호출 실패 같은 턴 에러로
 - 턴을 통째로 지운 대화에서는 남은 턴의 합이 노드 전체의 누적값보다 작다. 합계는 `meta` 의 누적값으로 본다.
 - 요청을 아예 저장하지 않는 방법은 쓰지 않았다. Request 탭은 최근 턴의 문제를 볼 때 필요하다.
 - 한도를 128,000자로 두면 검색 결과가 많은 대화에서 50턴 가운데 23턴만 남아 두 배로 정했다.
-

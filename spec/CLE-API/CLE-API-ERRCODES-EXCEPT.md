@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-EXCEPT"
 title: "에러 코드 — 예외 · 내부 분류 · 은퇴 코드"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "2d9f659e82e98d7a64b2ce77e6d8a1eb61a15ad52051ce1a71c63a26df89849a"
+content_hash: "08d161e3d0a6294e1cd492f03eacc20d6789e1b0e7499f528c7191688764b8d2"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "6c1d59993759e9a42561e7477b36c41ec3cb8158ba357f2589b234cc4f430f44"
-etag: "sha256-dc99ecd157a2e41a61f4d547d7aea54a1082c6a4bb467480949d71318f2aab71"
+mirror_sha256: "ef058fdf023cad4385f7eb5d8e3dc0bf6c99dbecafc97f0c2e72be36070a3fee"
+etag: "sha256-b6afedc0ef3110455fd76e310859093edc570123f427679411a6c9b163afa6ae"
 ---
 ## 개요
 
@@ -41,6 +41,7 @@ etag: "sha256-dc99ecd157a2e41a61f4d547d7aea54a1082c6a4bb467480949d71318f2aab71"
 | `WORKER_HEARTBEAT_TIMEOUT` | 없음 (HTTP 무관. 엔진 수준 `error.code`, 실행 `failed`) | "HEARTBEAT" 는 워커가 주기적으로 보내는 별도 heartbeat 채널을 암시하지만 그런 채널은 만들지 않는다. 처음에는 부팅 때 30분 넘게 멈춘 `running` 실행을 실패 처리했다. 2026-07-04 에 부팅 경로는 rehydration 재구동(`recoverStuckExecutions`, 이 코드를 쓰지 않음)으로 바꾸고 이 코드는 BullMQ stalled 재배달(`maxStalledCount=1`)을 다 쓸 때 `finalizeStalledExhausted` 가 내도록 뜻을 다시 정의했다. 코드와 여러 문서가 값으로 참조하므로 바꾸면 호환이 깨진다(§2) | 활성 세그먼트 워커의 최종 실패로 실행이 `failed` 가 된다 | [장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md) |
 | `AbortError` | 없음 (HTTP 무관. 노드 실행의 `error.code`, 노드 실행 `cancelled`) | PascalCase 다. 우리가 정한 코드가 아니라 웹 표준 `AbortSignal` 의 `DOMException.name` 을 그대로 옮긴 값이다. fetch 는 이 이름으로 던진다. DB 드라이버는 쿼리 취소 코드(PostgreSQL `57014` · MySQL `ER_QUERY_INTERRUPTED`)로 끝나고 Database Query 노드가 이 이름의 에러로 바꾼다. Anthropic · OpenAI SDK 는 `name` 이 `'Error'` 인 `APIUserAbortError` 를 던지고 AI 노드가 이를 메시지 `LLM call was aborted` 로 고정한 이 이름의 에러로 감싼다. 정규화하면 엔진 분류 키(`error.name === 'AbortError'`)와 `code` 가 갈라진다. 여러 핸들러와 테스트가 값으로 참조한다(§2) | 노드의 외부 I/O 가 노드 취소 신호(`context.abortSignal`)로 중단돼 노드 실행이 `cancelled` 가 된다. 엔진은 이 값을 노드 실행의 `error.code` 에 남기고 `output.error` 는 쓰지 않는다. 엔진의 `ExecutionCancelledError`(DB 관측 취소 가드)는 같은 상태로 끝나지만 `code` 를 싣지 않는 별개 신호다. ForEach · Map · Parallel 이 실패한 회차 · 병렬 분기를 결과에 담을 때도 `name` 이 `AbortError` 인 에러는 이 값이다([Logic 노드 공통](../CLE-NODE-LOGIC/CLE-NODE-LOGIC-COMMON.md#반복-결과-출력-구조)) | [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md), [노드 취소 「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) |
 | `SOP_TOOL_AUTH_FAILED` · `SOP_TOOL_BINDING_INVALID` · `SOP_TOOL_CALL_INVALID` | 없음 (처리 넘김 출력 `detail.code` · 추적 이벤트 `tool_call`) | 이름과 맡는 범위가 다르다(규칙 1). `AUTH_FAILED` 는 401 · 403 밖의 `auth` 분류도 받는다. `BINDING_INVALID` 는 쓸 수 없는 조합, 없는 operation, 부르는 상대와 맞지 않는 인자(MCP 도구 · 워크플로우 파라미터)에도 난다. `CALL_INVALID` 는 쓰기 계약에 실행 키가 없을 때만 난다. 받는 쪽은 분류로 반응을 고르므로 이름만 고치려고 바꾸지 않는다(규칙 5) | 실행기의 `auth` 분류 코드다. 뜻은 §6.27 표에 있고 `AUTH_FAILED` 의 원인은 `sourceCode` 로 가른다 | [SOP 도구 실행기 「실행기 코드」](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#실행기-코드), [SOP 에이전트 노드 — 실행 「도구 실행기 코드 이름은 분류 이름을 따르고 바꾸지 않는다」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#도구-실행기-코드-이름은-분류-이름을-따르고-바꾸지-않는다) |
+| `tool_call_budget_exceeded` | 없음 (AI 에이전트의 LLM 도구 결과 `error`) | `lower_snake_case` 로 표기 규칙을 어긴다. 이 값으로 분기하는 클라이언트가 없어 바꿔서 얻는 것이 없다(규칙 5) | 남은 도구 호출 한도를 넘어 그 도구 호출을 실행하지 않았다 | [AI 에이전트 노드 — 실행 로직](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#단일-턴) |
 
 ## 4. 내부 분류 코드의 정규화
 

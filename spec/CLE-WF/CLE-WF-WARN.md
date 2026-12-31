@@ -2,19 +2,19 @@
 id: "CLE-WF-WARN"
 title: "그래프 경고 규칙"
 type: "convention"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "d3ad927f131f1ec44c24941628c9cb9704fa93455eabe6d56921b0f89e5559aa"
+content_hash: "71b57dbb97848886d704df2a981abc9c80828d31595d5a8740ef62e740526bc4"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-2Y7K56"
 source_paths: ["spec/conventions/cross-node-warning-rules.md"]
-mirror_sha256: "510564242d7b233deb9274611e6f8b752f7feb66c2cf0526d32f54511697b001"
-etag: "sha256-ed628c420286e23e48250d487b196e1f8d02c297d31eaf4a88f61e06bc9837e5"
+mirror_sha256: "79d6f0202eb05f8cb0691dbb3843b89fbfe93ff9c349acb5fec2a7f2eba10534"
+etag: "sha256-0d909574817d8776f398a8a2bf0f935330c6cccaa9b6e163f0d8c556c764aa18"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/cross-node-warning-rules.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -211,7 +211,7 @@ evaluateGraphWarningRulesForGraph(graph, resolver) → GraphWarningRuleResult[]
 | Parallel | `parallel:nested-depth-exceeded` | `error` | 바깥 Parallel 의 병렬 분기 본문에 안쪽 Parallel 이 있고 그 분기 본문에 또 Parallel 이 있으면 깊이 3이라 거부한다. Background 의 `background` 연결선 뒤 본문은 병렬 분기 본문으로 세지 않는다. 그 본문의 Parallel 은 깊이 1 부터 검사한다([Parallel 노드 — 놓인 위치와 중첩 §저장 규칙과 실행 검사의 범위](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL-NEST.md#저장-규칙과-실행-검사의-범위)). |
 | Parallel | `parallel:nested-concurrency-cap` | `warning` | 바깥 유효 동시성 × 안쪽 유효 동시성이 32를 넘으면 경고한다. 실행 시 말없이 상한을 낮추는 조정이 안전망이다. 병렬 분기 본문의 범위는 위 규칙과 같아서 Background 본문의 Parallel 은 곱하지 않는다. |
 | 그래프 수준 | `graph:unescapable-cycle` | `warning` | 빠져나갈 출구가 있는 노드가 하나도 없는 순환에 경고한다. 에디터는 경고만 하고 막지 않는다. 출구 판정, 경고를 붙이는 노드, 컨테이너 연결선 예외는 [연결선](CLE-WF-EDGE.md#순환은-경고만-하고-막지-않는다) 이 정한다. |
-| AI 에이전트 노드(**백엔드 전용**, 예외 규칙) | `ai_agent:tool-payload-budget` | `warning`. `AI_AGENT_TOOL_BUDGET_STRICT_SAVE=true` 면 hard 초과분을 `error` 로 올린다. | 노드의 도구 정의(스키마) payload 가 예산(`AI_AGENT_TOOL_PAYLOAD_SOFT_BYTES`, `_HARD_BYTES`)을 넘는다. 통합 권한 범위를 비동기로 조회해야 해서 백엔드 전용으로 평가한다(가드 ② 생략, 실행 시 `TOOL_DEFINITION_PAYLOAD_EXCEEDED` 가 안전망). 저장 트랜잭션에서 심각도가 `error` 면 막는다. 기준은 [AI 에이전트 노드 — 도구와 조건](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산) 이다. |
+| AI 에이전트 노드(**백엔드 전용**, 예외 규칙) | `ai_agent:tool-payload-budget` | `warning`. `AI_AGENT_TOOL_BUDGET_STRICT_SAVE=true` 면 hard 예산이나 도구 개수 상한을 넘은 것을 `error` 로 올린다. | 노드의 도구 정의(스키마) payload 가 예산(`AI_AGENT_TOOL_PAYLOAD_SOFT_BYTES`, `_HARD_BYTES`)을 넘거나 도구 개수가 상한(`AI_AGENT_TOOL_COUNT_MAX`)을 넘는다. 통합 권한 범위를 비동기로 조회해야 해서 백엔드 전용으로 평가한다(가드 ② 생략, 실행 시 `TOOL_DEFINITION_PAYLOAD_EXCEEDED` 가 안전망). 저장 트랜잭션에서 심각도가 `error` 면 막는다. 기준은 [AI 에이전트 노드 — 도구와 조건](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산) 이다. |
 | SOP 에이전트 노드 | `sop_agent:out-of-scope-not-connected` | `warning` | 범위 밖 문의 넘기기(`outOfScopePort`)를 켰는데 `out_of_scope` 포트에 연결선이 없다. 실행하면 설정을 끈 노드와 같다([근거](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#연결하지-않은-out_of_scope-포트는-끈-것으로-본다)). |
 | SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:book-not-approved` | `warning` | 고른 절차집이 지워졌거나 승인 버전이 하나도 없다. 실행 시 노드가 첫 진입과 턴마다 같은 조건을 다시 보고 `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` 로 `error` 포트에 간다. 기준은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고) 다. |
 | SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:connection-missing` | `warning` | 최신 승인 버전이 쓰는 서비스 유형에 연결이 없거나 그 통합이 지워졌다. 실행 시 `SOP_CONNECTION_MISSING` 이 안전망이다. |
@@ -268,13 +268,13 @@ evaluateGraphWarningRulesForGraph(graph, resolver) → GraphWarningRuleResult[]
 
 ### 함수형 규칙을 새로 만든 이유
 
-Parallel 노드의 동시성 상한 경고와 중첩 깊이 검사에 노드 사이 평가가 필요했다. mini-DSL 을 넓히는 대신 함수형 규칙을 고른 근거다.
+Parallel 노드의 동시성 상한 경고와 중첩 깊이 검사에 노드 사이 평가가 필요했다. mini-DSL 을 넓히지 않은 근거다.
 
 - **표현력**: mini-DSL 로는 순환, 형제, 깊이처럼 그래프 구조에 기대는 불변식을 표현하기 어렵다.
 - **확장성**: 노드 사이 정책이 더해질 때마다 mini-DSL 을 다시 넓히지 않아도 된다.
 - **단일 기준 비용**: mini-DSL 을 넓혀도 양쪽에 같은 평가 엔진이 필요하다. 함수형 규칙은 함수 정의를 공유 패키지로 빼면 된다.
 
-노드 하나를 평가하는 mini-DSL 은 표현이 간결하므로 그대로 둔다. 그래프 경고 규칙은 노드 사이 평가가 필요한 경우에만 쓴다.
+노드 하나를 평가하는 mini-DSL 은 간결하므로 그대로 둔다. 그래프 경고 규칙은 노드 사이 평가에만 쓴다.
 
 ### 평가 결과에 `params` 를 더한 이유
 
@@ -286,7 +286,7 @@ Parallel 노드의 동시성 상한 경고와 중첩 깊이 검사에 노드 사
 
 결정일: 2026-12-10
 
-SOP 에이전트 노드의 백엔드 전용 경고는 절차집의 최신 승인 버전, 연결의 자격 증명, 웹채팅 트리거, 지식 저장소, 워크플로우를 읽어야 판정할 수 있다. 공유 동기 패키지로는 계산할 수 없어 백엔드가 판정한다. [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) 요구사항은 저장은 받고 노드별 경고를 응답에 싣도록 정한다.
+SOP 에이전트 노드의 백엔드 전용 경고는 절차집의 최신 승인 버전, 연결의 자격 증명, 웹채팅 트리거, 지식 저장소, 워크플로우를 읽어야 판정할 수 있다. 공유 동기 패키지로는 계산할 수 없다. [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md) 요구사항은 저장은 받고 노드별 경고를 응답에 싣도록 정한다.
 
 - 저장 트랜잭션이 커밋된 뒤에 평가한다. 워크플로우 행을 잠근 채 여러 테이블을 읽으면 같은 워크플로우의 다른 저장이 그만큼 기다린다.
 - 조회가 실패하면 그 평가기의 경고만 빼고 저장은 성공으로 돌려준다. 이 경고는 저장을 막지 않는 `warning` 이고, 실행할 때 노드와 도구 실행기가 같은 조건을 다시 확인한다.
@@ -318,8 +318,8 @@ SOP 에이전트 노드의 백엔드 전용 경고는 절차집의 최신 승인
 
 - 로컬 평가는 그래프가 바뀔 때마다 결과를 통째로 다시 쓰므로 목록을 나눈다.
 - 새 설정의 판정은 저장해야 알 수 있다. 옛 설정의 경고를 계속 보이면 사용자를 잘못 안내하므로 설정을 바꾼 노드의 경고는 숨긴다.
-- 어느 노드가 판정 입력인지는 규칙마다 다르고 편집기는 모른다. 그래서 다른 노드를 고쳐 풀리는 경고는 다음 저장까지 남긴다.
-- 저장된 설정의 문제는 편집기를 열자마자 보여야 한다. 그래서 열 때와 버전 복원 뒤에 그래프 경고 조회를 한 번 부른다.
+- 어느 노드가 판정 입력인지는 규칙마다 다르고 편집기는 모른다. 다른 노드를 고쳐 풀리는 경고는 다음 저장까지 남긴다.
+- 저장된 설정의 문제는 편집기를 열자마자 보여야 하므로 열 때와 버전 복원 뒤에 그래프 경고 조회를 한 번 부른다.
 - 기각: 다음 저장까지 모든 경고를 그대로 두는 안. 연결을 고친 뒤에도 옛 경고가 남는다.
 - 기각: 편집할 때마다 조회를 다시 부르는 안. 서버는 저장하지 않은 설정을 판정할 수 없다.
 - 기각: 복원 응답의 경고를 `sessionStorage` 로 넘기는 안. 다시 연 편집기의 조회가 같은 판정을 준다.
@@ -329,10 +329,10 @@ SOP 에이전트 노드의 백엔드 전용 경고는 절차집의 최신 승인
 
 결정일: 2026-12-24
 
-`ai_agent:tool-payload-budget` 은 그래프 경고 조회에만 실렸다. 편집기가 열 때 받아도 첫 저장 뒤에 사라져서 배지로 보일 수 없었고 사용자는 실행이 실패한 뒤에야 알았다. 그 계약을 바꿔 저장 · 복원 응답에도 싣는다.
+`ai_agent:tool-payload-budget` 은 그래프 경고 조회에만 실렸다. 편집기가 열 때 받아도 첫 저장 뒤에 사라져서 사용자는 실행이 실패한 뒤에야 알았다. 그래서 저장 · 복원 응답에도 싣는다.
 
 - 받는 때와 숨기는 때가 SOP 에이전트 노드 경고와 같아진다.
 - 판정은 저장된 통합과 정적 카탈로그만 읽고 외부 MCP 를 부르지 않는다.
 - 2026-12-24 측정: Cafe24 operation 485개를 모두 여는 AI 에이전트 노드 1 · 5 · 10개에서 평가 시간 p95 는 6.7 · 32.6 · 49.9ms 다(Apple M3 Pro, Node 26, 노드마다 다른 통합, 50회, 통합 조회 시간 제외). AI 에이전트 노드가 없으면 통합을 조회하지 않는다.
-- 이 평가가 실패하면 조회도 저장 응답처럼 경고만 빼고 성공한다. 실행할 때 다시 판정한다.
+- 이 평가가 실패하면 조회도 저장 응답처럼 경고만 빼고 성공한다. 실행할 때 다시 본다.
 - 기각: 저장 뒤 편집기가 조회를 다시 부르는 안. 저장마다 요청이 는다.

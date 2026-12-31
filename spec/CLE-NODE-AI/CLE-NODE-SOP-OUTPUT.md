@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT"
 title: "SOP 에이전트 노드 — 출력과 절차 추적"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP"]
 area: "CLE-NODE-AI"
-content_hash: "a25457ebd43f1ba4ecd859d33aab8fb6c93d871ff4c324569855716f3dde2a04"
+content_hash: "d07b9fbd59f02ca6fbdc572ef232017640f21706a742ad1ec4ea58ef08992590"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "86dcf1462ef2037f318dd9fd56d61ee9f8bfcd6f7171f700d949ff2e6bf4b70d"
-etag: "sha256-7d2290a900edf9993bf537938dcd4f1a468f70c5af51da0267639e8dbc9e2e56"
+mirror_sha256: "b9e307e3d45bb77f009b9bc744b03ba0bb5469b9412be19b986003f2854351db"
+etag: "sha256-23ae01a104b66f047d2222fc6e105974bb8248f4a5f8425bf89d4edc24ad7ed7"
 ---
 ## 개요
 
@@ -52,13 +52,13 @@ etag: "sha256-7d2290a900edf9993bf537938dcd4f1a468f70c5af51da0267639e8dbc9e2e56"
 
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
-| `config.procedureBookId` | string | 절차집 ID |
+| `config.procedureBookId?` | string | 절차집 ID. 설정하지 않으면 [노드 경고](CLE-NODE-SOP-CONFIG.md#노드-경고)로 실행이 막힌다 |
 | `config.procedureBookName?` | string | 설정하지 않으면 캔버스 요약이 절차집 ID 를 보인다 |
 | `config.connections?` | object | 서비스 유형마다 고른 통합 ID(`http` · `cafe24` · `makeshop` · `email` · `webhook` · `mcp`). 설정하지 않으면 연결이 없는 것과 같다 |
 | `config.workflows?` | object | 이름표마다 고른 [워크플로우](CLE-NODE-SOP-WF.md) ID. 설정하지 않으면 하나도 고르지 않은 것과 같다 |
-| `config.knowledgeBaseId?` | string | [지식 저장소](CLE-NODE-SOP-KB.md) ID. 고르지 않았으면 없다 |
+| `config.knowledgeBaseId?` | string | [지식 저장소](CLE-NODE-SOP-KB.md) ID. 설정하지 않으면 지식 저장소를 쓰지 않는 것과 같다 |
 | `config.ragThreshold` | number | 핸들러가 기본값 0.7 을 채운다 |
-| `config.llmConfigId` | string | 판단용 모델 설정 |
+| `config.llmConfigId?` | string | 판단용 모델 설정 ID. 설정하지 않으면 워크스페이스 기본 모델 설정과 같다 |
 | `config.model?` | string | 설정하지 않으면 모델 설정의 기본 모델과 같다 |
 | `config.replyLlmConfigId?` | string | 설정하지 않으면 판단용 설정과 같다 |
 | `config.replyModel?` | string | 설정하지 않으면 응답 작성용 설정의 기본 모델과 같다. 응답 작성용 설정이 비면 쓰지 않는다 |

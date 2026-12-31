@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-LLM"
 title: "에러 코드 카탈로그 — LLM 클라이언트 · AI 어시스턴트"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "319d6045b571d772a9ded955a18b58a099ebe810d69cc937e6fc81f280d95338"
+content_hash: "808cbdb6e6e8f672730018142a42b807ccaf27f893550919242e598ee5fe1ed5"
 read_as: "approved_fallback"
-task: "CLE-T-3WDHJT"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "6587305fac8a4ee6ba164d09176908e466c910f8fb5dffb824b4eecff3ed6174"
-etag: "sha256-27e7284223a08d2b7b47cbb9d07980132230d1e334e5fa163d4922de4e83ebfc"
+mirror_sha256: "808c50035a5ff70f618637b42df0fe236849322661b8d4a2ac00468305b60f02"
+etag: "sha256-6c7e3ef103d36c948365fad52efc07c500faa3ff59eb18396077f952f9f9d2d2"
 ---
 ## 개요
 
@@ -26,7 +26,7 @@ LLM 클라이언트 층(`*.client.ts`)이 프로바이더 원본 에러를 좁�
 
 | 코드 | HTTP | 설명 | 정의 문서 |
 |------|--------|------|-----------|
-| `LLM_RATE_LIMIT` | 429 (프로바이더 응답) | 프로바이더 속도 제한. `chat` 은 지수 백오프로 최대 3회 다시 시도한다(`withRetry`). `chatStream` 은 앱 수준 재시도를 거치지 않는다. 스트림을 열 때의 429 도 프로바이더와 상관없이 스트림 `error` 이벤트의 이 코드로 온다([LLM 클라이언트 — 에러 처리와 스트리밍](../CLE-AI/CLE-AI-LLM-STREAM.md#스트리밍-에러-매핑)) | [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md) |
+| `LLM_RATE_LIMIT` | 429 (프로바이더 응답) | 프로바이더 속도 제한. `chat` 은 최대 3회 다시 시도한다(`withRetry`). 지수 백오프(1초 · 2초 · 4초)와 `Retry-After` 가운데 긴 쪽을 기다리고 상한은 60초다([LLM 클라이언트 — 서비스 계층과 모델 목록](../CLE-AI/CLE-AI-LLM-SERVICE.md#호출-신뢰성-계약)). `chatStream` 은 앱 수준 재시도를 거치지 않는다. 스트림을 열 때의 429 도 프로바이더와 상관없이 스트림 `error` 이벤트의 이 코드로 온다([LLM 클라이언트 — 에러 처리와 스트리밍](../CLE-AI/CLE-AI-LLM-STREAM.md#스트리밍-에러-매핑)) | [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md) |
 | `LLM_CONNECTION_ERROR` | 없음 | 위에 해당하지 않는 모든 클라이언트 호출 실패의 기본값(인증 실패, 모델 없음, 컨텍스트 초과 포함). 스트림을 열 때의 실패(SDK 요청 타임아웃 포함)도 프로바이더와 상관없이 스트림 `error` 이벤트의 이 코드로 온다([LLM 클라이언트 — 에러 처리와 스트리밍](../CLE-AI/CLE-AI-LLM-STREAM.md#스트리밍-에러-매핑)) | [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md) |
 | `LLM_OUTPUT_MALFORMED` | 없음 | gpt-oss 계열 harmony 제어 토큰 노출(OpenAI 스트리밍 경로). `message` 는 고정 영문 진단 문장이다. 사용자에게 보일 문구는 호출하는 쪽이 코드로 고른다 | [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md) |
 | `LLM_CREDENTIALS_REQUIRED` | 400 | 미리보기 요청에서 local 이 아닌 프로바이더의 apiKey 누락 | [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md) |

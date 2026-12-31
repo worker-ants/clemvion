@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-ECHO"
 title: "노드 출력 규약 — 설정 에코"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "1f580e31d9db1b6cd23a6ff28de917c516afec8067d0345329e08301ab975f3e"
+content_hash: "2afb8d1ccb3114bdee9585837e9b664e8cd5bcf996d891eab929b231d175c693"
 read_as: "approved_fallback"
 task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "63cf9ad6838bdc73c19e014c8ab52f33f74df83c69756bfd5a36230e671e769b"
-etag: "sha256-49583a7a6682db4782983d384c52b9bd5e5a38643660e5b7a7c7f6a8679dc7db"
+mirror_sha256: "3602090ce19737b5e19f40aae8d25a3d3244e050607e2ceb9facc4ab9f5f8945"
+etag: "sha256-ffd92e9d61d7f32483ec092a252383712374fb257259e93f3a222185fbb7ff63"
 ---
 ## 개요
 
@@ -126,6 +126,16 @@ async execute(input, config /* 평가된 설정 */, context /* { rawConfig, ... 
 ## 미결 사항
 
 - **정보 추출기의 설정 에코 키 이름(Principle 7)**: 이 규약은 비민감 스키마 필드를 모두 항상 싣는다고 정한다. [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md)는 `outputSchema` 를 `schema` 키로 싣고 이를 미뤄 둔 알려진 결함으로 적는다. 결정 필요: 이 이름을 예외로 인정할지, 노드를 규약에 맞출지. Loop `breakCondition` 은 2026-11-12 에 싣기로 정했고 구현됐다(결정 NERV Task `CLE-T-QV1NFT`, 구현 `CLE-T-CYCGST`, `loop.handler.ts`). ForEach `errorPolicy` 는 핸들러가 이미 싣고 [ForEach 노드](../CLE-NODE-LOGIC/CLE-NODE-FOREACH.md) 출력 표 정리는 NERV Task `CLE-T-W0377J` 가 맡는다.
+- **설정 에코를 만드는 함수(규칙 4)**: 함수를 따로 둔 노드는 AI 에이전트 · 정보 추출기 · 텍스트 분류기 · SOP 에이전트 · 워크플로우 호출이다. Switch · Database Query 를 비롯한 나머지 노드는 아직 핸들러 안에서 에코 객체를 바로 만든다. 결정 필요: 나머지 노드를 한 번에 옮길지, 노드를 고칠 때마다 옮길지.
+
+## 구현 위치
+
+- `codebase/backend/src/nodes/ai/conversation-config-echo.ts` (재개 출력이 이어받을 대기 출력이 없을 때 엔진이 쓰는 `conversationConfigEchoOf`. 노드 종류에 맞는 에코 함수를 고른다)
+- `codebase/backend/src/nodes/ai/ai-agent/ai-agent-config-echo.ts` (`buildAiAgentConfigEcho`)
+- `codebase/backend/src/nodes/ai/information-extractor/information-extractor-config-echo.ts` (`buildInformationExtractorConfigEcho`)
+- `codebase/backend/src/nodes/ai/text-classifier/text-classifier.handler.ts` (`buildTextClassifierConfigEcho`)
+- `codebase/backend/src/nodes/ai/sop-agent/sop-agent-output.ts` (`buildSopAgentConfigEcho`)
+- `codebase/backend/src/nodes/flow/workflow/sub-workflow-error-output.ts` (`buildWorkflowConfigEcho`)
 
 ## Rationale
 
@@ -167,7 +177,7 @@ AI 에이전트 · 정보 추출기 · 텍스트 분류기는 규칙 4 와 다�
 
 모델 설정 ID 와 통합 ID 도 싣는다. 설정을 가리키는 ID 이고 자격 증명이 아니라서 [비민감 필드](#명시-나열)다.
 
-`config` 는 외부 수신자에게도 나가는 공개 키다([노출 표면](../CLE-API/CLE-API-EGRESS-SURFACE.md)). 입력 대기 출력의 `config` 에 실리는 필드가 늘어나므로 외부 이벤트와 상태 조회에서도 같은 필드가 늘어난다. 지금도 `systemPrompt` 와 `conditions` 가 같은 경로로 나가고 종결 이벤트에는 `instructions` · `examples` 도 실려서 새로운 종류의 값이 나가는 것은 아니다. 외부로 나가는 AI 노드 설정을 줄일지는 에코 규칙과 나눠서 외부 표면에서 정한다.
+`config` 는 외부 수신자에게도 나가는 공개 키다([노출 표면](../CLE-API/CLE-API-EGRESS-SURFACE.md)). 입력 대기 출력의 `config` 에 실리는 필드가 늘어나므로 외부 이벤트와 상태 조회에서도 같은 필드가 늘어난다. `systemPrompt` 와 `conditions` 는 전부터 같은 경로로 나갔고 종결 이벤트에는 `instructions` · `examples` 도 실렸다. 모델 설정 ID 와 메모리 범위 키의 원본(`memoryKey`)처럼 이번에 처음 나가는 항목도 있다. 설정을 가리키는 ID 와 저장한 표현식이고 자격 증명은 아니다. 외부로 나가는 AI 노드 설정의 범위는 에코 규칙과 나눠서 외부 표면에서 정한다(NERV Task `CLE-T-1E6YFR`).
 
 빈 배열을 빼던 이유는 "설정하지 않음" 을 "비어 있음" 으로 오해하지 않게 하려는 것이었다. 지금은 저장한 값이 `[]` 이면 `[]` 를 싣고 설정하지 않았으면 `undefined` 라서 두 경우가 구분된다.
 

@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-FLOW"
 title: "노드 출력 규약 — 포트 · 흐름 상태 · 에러"
 type: "convention"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "cae0f6ebda18bda1d316375c6d365f77afe37492f778662f23bf11fe079d6960"
+content_hash: "166e5ca43f40a6628e2b8bfb0f682ae5269307332a05f063ff9c2ba612489423"
 read_as: "approved_fallback"
-task: "CLE-T-0PKK78"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "3ff4339445ea9c2c59d72d331981fa050ef9143bc2aa60339683d2485b7867e9"
-etag: "sha256-6990b5ab1f7621e8b2bd7d735bb389786b294dd249d4f2536be1bacbf1e6eceb"
+mirror_sha256: "f13240a95a434aeb845e4f7a5f495f0f5bd965f9b4a683cffdd1589e48a1dbf4"
+etag: "sha256-924a9d24a359a708ddeb2c0cb650b853e8224279bdf28dfc8a3111ca7411844d"
 ---
 ## 개요
 
@@ -122,20 +122,20 @@ stateDiagram-v2
 
 `_retryState` 의 저장 위치는 원본 행 기준이다. 마지막 턴 재시도가 만드는 재진입 행의 `inputData._retryState` 는 보존 대상이 아니라 중복 배달을 막는 표시이고 `applyRetryLastTurn` 이 조건부 UPDATE 로 원자적으로 소비한다([실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md)).
 
-`_resumeCheckpoint` 는 서버 재시작 · 다른 인스턴스 재개(rehydration)에 쓰도록 늘 저장한다. `_retryState` 와 같은 부분집합 · 같은 제외 정책이지만 아래 1번에서 더하는 필드가 없다. 적용 노드 · 필드 합집합 · 스키마 버전 · 초기화(`RESUME_INCOMPATIBLE_STATE`) · 재구성(`buildRetryReentryState`) 규칙은 [입력 대기와 재개 상태](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md)가 정한다.
+`_resumeCheckpoint` 는 서버 재시작 · 다른 인스턴스 재개에 쓴다. `_retryState` 와 부분집합 · 제외 정책이 같지만 아래 1번에서 더하는 필드가 없다. AI 에이전트의 앞 턴 표시물은 `allPresentations` 에 싣는다([멀티턴 표시물 모으기](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-표시물-모으기)). AI 에이전트와 정보 추출기의 턴별 LLM 호출 기록은 같은 출력의 `meta.turnDebug` 에서 읽는다([멀티턴 기록의 보관 범위](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-기록의-보관-범위)). 적용 노드 · 필드 합집합 · 스키마 버전 · 초기화(`RESUME_INCOMPATIBLE_STATE`) · 재구성(`buildRetryReentryState`) 규칙은 [입력 대기와 재개 상태](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md)가 정한다.
 
 `_retryState` 의 규칙은 다음과 같다.
 
-1. AI 에이전트의 필드는 `_resumeState` 와 같은 형태(messages, turnCount, model, temperature, maxTokens, knowledgeBases, RAG, MCP, pendingFormToolCall? 등)에 네 필드를 더한다. SOP 에이전트는 [재개 체크포인트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-체크포인트) 필드와 messages · turnCount 에 같은 네 필드를 더한다.
+1. AI 에이전트의 필드는 `_resumeState` 와 같은 형태(messages, turnCount, model, temperature, maxTokens, knowledgeBases, RAG, MCP, allPresentations, pendingFormToolCall?, 메모리 등)에 네 필드를 더한다. SOP 에이전트는 [재개 체크포인트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-체크포인트) 필드와 messages · turnCount 에 같은 네 필드를 더한다.
    - `expiresAt`: ISO 8601. TTL 기본 60분.
-   - `lastUserMessage?`: 실패한 턴의 사용자 메시지 원문. 재진입할 때 그대로 다시 보내므로 자르지 않는다. `_resumeState.messages` 는 턴 직전 스냅샷이라 실패한 메시지를 담지 않으므로 따로 둔다.
+   - `lastUserMessage?`: 실패한 턴의 사용자 메시지 원문. 자르지 않고 그대로 다시 보낸다. `_resumeState.messages` 는 턴 직전 스냅샷이라 실패한 메시지를 담지 않으므로 따로 둔다.
    - `lastUserMessageSource?`: `'ai_message'` 또는 `'form_submitted'`. 다시 보낼 메시지의 출처다.
    - `callDepth?`: 실패한 턴의 `recursionDepth`. 엔진이 저장할 때 싣고 재진입 상태에서는 뺀다. [호출 경로 확인](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#서브-워크플로우-안의-노드)에만 쓴다.
    - `approval?`: SOP 에이전트에만 있다. 승인 요청의 결정을 반영하던 턴이면 `lastUserMessage` 대신 `{ approvalRequestId }` 를 싣는다([SOP 승인 요청 「LLM 에러」](../CLE-SOP/CLE-SOP-APPROVAL.md#llm-에러)).
 2. 자격 증명은 `_resumeState` 와 같은 방식으로 뺀다. `buildRetryState`·`buildResumeState`·`buildSopRetryState` 가 옮길 키를 나열하는 allow-list 방식이다.
 3. 표현식 해석기와 자동완성에 노출하지 않는다.
 4. `lastUserMessage` 와 `approval` 이 모두 없으면(옛 페이로드) 다시 보내지 않고 대기 루프에 들어간다.
-5. 소비: WebSocket 명령 `execution.retry_last_turn`([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md))이 `nodeExecutionId` 로 `_retryState` 를 찾는다. `expiresAt` 을 확인하고 새 노드 실행 행을 만들어 멀티턴 루프에 다시 들어간다. TTL 이 지났거나 이미 소비한 `_retryState` 는 `RETRY_STATE_NOT_FOUND` 로 응답한다.
+5. 소비: WebSocket 명령 `execution.retry_last_turn`([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md))이 한 번만 소비한다. 순서와 거절 조건은 [보존 예외 `_retryState`](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#보존-예외-_retrystate)가 정한다.
 
 ### 4.3 입력 대기 상태의 출력 값 (노드별)
 
@@ -150,7 +150,7 @@ stateDiagram-v2
 | `chart` | `{ data }` | 입력을 xAxis 기준으로 실행 중에 집계한 `{ x, y?, series? }[]`. `groupBy` 를 쓰는 bar·line·area 는 X 값과 시리즈를 함께 기준으로 집계한다. `series` 는 포인트마다 붙는 시리즈 이름 문자열이고 `groupBy` 를 쓸 때만 있다. chartType, title, colors 는 `config` 에 있다. 기준은 [Chart 노드](../CLE-NODE-PRES/CLE-NODE-CHART.md#출력-구조)다. |
 | `template` | `{ rendered }` | 템플릿 문자열을 엔진의 표현식 해석기로 평가한 결과. `content`, `format` 은 `config` 에 있다. |
 | `ai_agent`(멀티턴) | `{ result: { messages, message, turnCount }, interaction? }` | 도메인 결과는 `output.result.*` 아래에 모은다. `messages` 는 대화 누적, `turnCount` 는 지금까지 진행한 턴 수다. `maxTurns` 는 설정 전용이라 싣지 않는다. 진행률은 화면이 `config.maxTurns` 를 직접 읽는다. `interaction` 은 `render_form` 대기에만 있다([4.4](#44-재개-출력의-출력-값)). |
-| `information_extractor`(멀티턴) | `{ result: { messages, message, turnCount }, partial? }` | 위와 같고, 부분 수집한 추출 필드가 있으면 `output.partial.*` 에 둔다. `maxTurns` 는 싣지 않는다. |
+| `information_extractor`(멀티턴) | `{ result: { messages, message, turnCount }, partial? }` | 위와 같고 부분 수집한 추출 필드가 있으면 `output.partial.*` 에 둔다. |
 | `sop_agent` | `{ result: { sessionId, messages, message, turnCount, cases, principal, … } }` | 위와 같고, 요청 건 목록 `cases` 와 검증된 고객 `principal` 을 더한다. 기준은 [SOP 에이전트 노드 — 출력](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md)이다. 확인 카드가 있으면 `meta.interactionType` 은 `sop_confirmation`(`ai_conversation` 의 하위 표면)이다. 핸들러는 카드 · 선택지를 `_resumeState` 에 싣는다. 엔진이 대기를 저장 · 발행할 때 `nodeOutput.conversationConfig` 의 `pendingConfirmations` · `pendingChoices` 로 얹는다. `conversationConfig` 는 다섯 필드(`config` · `output` · `meta` · `port` · `status`) 밖의 wire 전용 키다. |
 
 ### 4.4 재개 출력의 출력 값
@@ -186,7 +186,7 @@ stateDiagram-v2
 
 이 `interaction` 은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md)에 자동으로 쌓인다. 뒤에 오는 AI 에이전트 노드는 대화 맥락 설정(`contextScope`)으로 이것을 자동으로 받아 쓸 수 있다. `approval_decided` 는 고객 입력이 아니라서 쌓지 않는다.
 
-SOP 확인 카드 응답은 `presentation_user` 로 쌓이지 않는다. SOP 노드가 고른 버튼 문구(확정 · 취소 · 수정)를 `ai_user` 항목으로 스레드에 남긴다.
+SOP 확인 카드 응답은 `presentation_user` 로 쌓지 않고 고른 버튼 문구(확정 · 취소 · 수정)를 `ai_user` 항목으로 남긴다.
 
 ## Principle 5. 출력 포트 선택 모델
 
@@ -198,7 +198,7 @@ SOP 확인 카드 응답은 `presentation_user` 로 쌓이지 않는다. SOP 노
 
 엔진 덮어쓰기 대상 노드 가운데 노드 출력에 `port` 를 직접 싣는 것은 Parallel 뿐이다. 시작 시점은 `string[]`(fan-out)이고 완료 시점은 `'done'` 문자열이다([Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#완료-출력-port-는-done-문자열이다)). Loop · ForEach · Map 의 완료 시점 `port` 는 [컨테이너 출력과 빈 입력의 미결 사항](CLE-NODE-OUTPUT-CONTAINER.md#미결-사항)에서 다룬다.
 
-`port` 에는 출력 포트 ID 만 쓴다. 예를 들어 `ai_agent` 가 `output.port` 로 조건 ID 를 고르던 방식은 [Principle 8](CLE-NODE-OUTPUT.md#principle-8-불필요한-중첩을-없앤다)과 함께 없앤다.
+`port` 에는 출력 포트 ID 만 쓴다.
 
 ## Principle 6. 동적 포트 ID 이름
 
@@ -280,4 +280,3 @@ AI 대화 경로도 재개 스냅샷을 내고 노드 실행 행에 저장한다
 결정일: 2026-12-27
 
 `lastUserMessage` 를 500자에서 잘라 저장해서 재시도한 턴이 뒷부분 없는 글을 읽었다. 폼 제출은 JSON 이라 자르면 읽지 못했다. 원문을 덜 저장하려는 규칙이었지만 같은 `_retryState` 의 `messages` 에 앞 턴의 원문이 같은 기간 남는다. 10,000자 제한은 대기 중에 받는 채팅 입력에만, 폼 제출의 10KB 제한은 LLM 에 넣을 때만 적용한다. 대화 스레드에서 읽는 방법은 `excludeFromConversationThread` 를 켠 노드에 쓸 수 없다.
-

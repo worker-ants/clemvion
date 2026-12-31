@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON"
 title: "AI 노드 공통"
 type: "convention"
-version: 26
+version: 27
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "f8458e80783dd0242016b831f0b135c1f224b1a17bfa90a5217b0af77961be15"
+content_hash: "f757c3e97f4e8df485bb426decc319df8525bded0db6e3529117678ab499bd20"
 read_as: "approved_fallback"
 task: "CLE-T-2Y7K56"
 source_paths: ["spec/4-nodes/3-ai/0-common.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "7abbfd1efb01174df44b66b069560c00ca7f1d9e298982c50563209028221232"
-etag: "sha256-a8ef191dbcf418cd160a954af2ac595aec9307b3f72783cb59551986bfe66f3c"
+mirror_sha256: "66b0b06ae0106eb10311de4b1b8e7035659211164eeca2c03ef82d4a560fea2a"
+etag: "sha256-daef7a393dadc0359e0b674a2d7f9563c72a76616b68bf934c3de0c7f2a2a0a4"
 ---
 > 구현 상태: 구현됨 (캔버스 요약 일부 미구현) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -45,7 +45,7 @@ AI 노드(AI nodes)는 LLM 을 부르는 네 노드다. [AI 에이전트 노드]
 7. AI 노드의 에러는 `details.retryable: boolean` 을 반드시 싣는다. `details.retryAfterSec` 은 `retryable === true` 일 때만 싣는다. 노드 취소에는 적용하지 않는다(규칙 17).
 8. 멀티턴이 에러로 끝나도 부분 결과(`output.result`)를 `output.error` 와 함께 남긴다. 에러인지는 `output.error` 가 있는지로 판단한다. 노드 취소에는 적용하지 않는다(규칙 17).
 9. LLM 호출 결과의 `meta` 에는 `model`·`inputTokens`·`outputTokens`·`totalTokens`·`durationMs` 를 싣는다. `thinkingTokens` 와 `turnDebug` 는 있을 때만 싣는다. 단 AI 에이전트 단일 턴이 LLM 호출 단계까지 간 출력은 `meta.thinkingTokens` 를 늘 싣고 보고가 없으면 `0` 으로 채운다([토큰 회계](CLE-NODE-AI-COMMON-OUTPUT.md#토큰-회계)).
-10. provider 도구를 부른 노드는 `meta.ragSources`·`meta.ragDiagnostics`·`meta.mcpDiagnostics` 누적치를 싣는다. 멀티턴에서 지운 턴이 없으면 턴별 delta 의 합은 누적치와 같다.
+10. provider 도구를 부른 노드는 `meta.ragSources`·`meta.ragDiagnostics` 누적치와 `meta.mcpDiagnostics` 를 싣는다. 멀티턴에서 지운 턴이 없으면 `ragSources`·`ragDiagnostics` 의 턴별 delta 합은 누적치와 같다. 멀티턴의 `mcpDiagnostics` 는 마지막 턴의 값이다.
 11. 대화 맥락 설정의 기본값은 `contextScope: 'none'` 이다. 사용자가 명시적으로 켤 때만 주입한다.
 12. 메모리 전략이 자동(`summary_buffer`·`persistent`)이면 범위 필드 4개(`contextScope`·`contextScopeN`·`contextInjectionMode`·`includeToolTurns`)는 무효다.
 13. 시스템 컨텍스트 접두는 기본으로 켜져 있고(`includeSystemContext: true`), 항상 시스템 프롬프트 맨 앞에 붙는다.
@@ -192,10 +192,10 @@ LLM 프로바이더 관리 요구사항(LLM-01~07)은 [모델 설정](../CLE-AI/
 ## 미결 사항
 
 - **인증 실패(401·403)의 재시도 가능 분류**: [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 과 [AI 에이전트 노드](CLE-NODE-AGENT.md)·[텍스트 분류기 노드](CLE-NODE-CLASSIFIER.md) 문서는 인증 실패를 `retryable: false` 로 정한다. [정보 추출기 노드](CLE-NODE-EXTRACTOR.md) 문서는 `LLM_CALL_FAILED` 면 무조건 `true` 로 고정한다. 코드도 갈린다. 정보 추출기 핸들러(`retryabilityDetails`)는 코드 기준이라 늘 `true` 이고, 텍스트 분류기 핸들러(`text-classifier.handler.ts` 의 `execute` 가 LLM 호출 실패를 받는 catch 의 `retryDetails`)는 자기 문서와 달리 `LLM_CALL_FAILED` 를 늘 `true` 로 채운다. 같은 인증 실패에서 노드마다 [다시 시도] 버튼 노출이 달라진다. HTTP status 기준 분류로 통일할지, 정보 추출기의 코드 기준 예외를 규약에 적을지 결정 필요.
-- **자동 메모리 전략에서 opt-out 필드 노출**: 이 문서는 자동 전략에서 `excludeFromConversationThread` 가 유효하다고 정한다. 설정 화면은 자동 전략일 때 대화 맥락 필드 5개를 모두 숨긴다(`gateOnManualMemoryStrategy`). 원문 AI 에이전트 문서의 `memoryStrategy` 행과 원본 ND-AG-27 은 "`manual` 외 선택 시 5필드 무효" 라고 적었다. 자동 전략에서 opt-out 필드를 화면에 보일지 결정 필요.
+- **자동 메모리 전략에서 opt-out 필드 노출**: 이 문서는 자동 전략에서 `excludeFromConversationThread` 가 유효하다고 정한다. 설정 화면은 자동 전략일 때 대화 맥락 필드 5개를 모두 숨긴다(`gateOnManualMemoryStrategy`). 원본 ND-AG-27 은 "`manual` 외 선택 시 5필드 무효" 라고 적었다. 자동 전략에서 opt-out 필드를 화면에 보일지 결정 필요.
 - **에러 출력의 `meta` 필수 여부**: [토큰 회계](CLE-NODE-AI-COMMON-OUTPUT.md#토큰-회계) 표는 `model`·토큰 필드를 필수로 둔다. 정보 추출기 에러는 `meta.model` 을 선택(호출이 일부라도 성공했을 때만)으로 두고 토큰을 생략한다. 텍스트 분류기 에러는 토큰을 `0` 으로 채운다. 텍스트 분류기는 `turnDebug` 대신 `meta.llmCalls` 평면 구조를 쓰는데 공통 규약에 없는 형태다. AI 에이전트 단일 턴의 LLM 호출 실패 에러는 실패 전에 성공한 호출의 usage 를 더해 토큰으로 싣는다. 첫 호출이 실패하면 토큰은 `0` 이다. 이 에러는 `turnDebug` 를 늘 싣는다. 같은 노드의 도구 정의 예산 초과 에러(`TOOL_DEFINITION_PAYLOAD_EXCEEDED`)는 LLM 호출 전에 나므로 `meta` 에 `model` · `durationMs` 만 싣는다. 에러 케이스 규칙(0 채움 여부)과 `llmCalls` 형태를 공통 규약에 적을지 결정 필요.
 - **포트 type 표기**: [노드 시스템 구조와 카탈로그](../CLE-NODE/CLE-NODE-ARCH.md) 의 포트 정의 `type` enum 은 `data`·`control`·`error` 세 값이다. [정보 추출기 노드](CLE-NODE-EXTRACTOR.md) 는 시스템 포트에 `system` 을 쓴다. [AI 에이전트 노드](CLE-NODE-AGENT.md) 는 시스템 포트와 에러 포트를 `data` 로 적는다. [텍스트 분류기 노드](CLE-NODE-CLASSIFIER.md) 는 에러 포트를 `error` 로 적는다. 프런트엔드 `resolve-dynamic-ports.ts` 는 `DynamicPortType` 에 `system` 을 두고 AI 에이전트 시스템 포트에도 `system` 을 쓴다. 백엔드 `NodePortKind` 에도 `system` 이 있고 [SOP 에이전트 노드](CLE-NODE-SOP.md)의 시스템 포트 넷이 그 값을 쓴다. enum 에 `system` 을 더할지, 노드 포트 표를 어느 값으로 맞출지 결정 필요.
-- **AI 에이전트 캔버스 요약의 표시 도구 세그먼트**: 원문 AI 에이전트 문서는 목표 형식에 표시 도구 수(`· {N} render`, 예: `Multi Turn · gpt-4o · 1 KB · 2 MCP · 2 cond · 3 render`)를 넣었다. [캔버스 요약](CLE-NODE-AI-COMMON-OUTPUT.md#캔버스-요약) 의 목표 형식에는 없다. 아직 구현 전이라 영향은 작다. 어느 쪽으로 맞출지 결정 필요.
+- **AI 에이전트 캔버스 요약의 표시 도구 세그먼트**: 원문 AI 에이전트 문서는 목표 형식에 표시 도구 수(`· {N} render`, 예: `Multi Turn · gpt-4o · 1 KB · 2 MCP · 2 cond · 3 render`)를 넣었다. [캔버스 요약](CLE-NODE-AI-COMMON-OUTPUT.md#캔버스-요약) 의 목표 형식에는 없다. 어느 쪽으로 맞출지 결정 필요.
 
 ## 구현 위치
 
@@ -248,9 +248,9 @@ LLM 프로바이더 관리 요구사항(LLM-01~07)은 [모델 설정](../CLE-AI/
 
 SOP 에이전트 노드를 AI 노드에 넣고 따르지 않는 규칙을 「SOP 에이전트 노드」 절 하나에 모았다.
 
-- 이 노드도 LLM 을 부르는 멀티턴 노드라 출력 묶음 · 에러 계약 · 토큰 회계 · 노드 취소 규칙을 그대로 따른다. 같은 계약을 다른 곳에 다시 적지 않는다.
+- 이 노드도 LLM 을 부르는 멀티턴 노드라 출력 묶음 · 에러 계약 · 토큰 회계 · 노드 취소 규칙을 그대로 따른다.
 - 대화 맥락 · 메모리 · MCP 설정은 없고 지식 저장소는 하나만 고른다. 무엇을 묻고 어떤 도구를 부를지는 절차집과 턴 처리가 정하기 때문이다.
-- 기각: 규칙마다 SOP 예외를 덧붙이는 안. 예외가 열일곱 규칙에 흩어져 이 노드가 무엇을 따르는지 한눈에 보이지 않는다.
+- 기각: 규칙마다 SOP 예외를 덧붙이는 안. 예외가 여러 규칙에 흩어져 한눈에 보이지 않는다.
 - 기각: SOP 에이전트를 AI 노드 공통 밖에 두는 안. 같은 출력 · 에러 계약을 두 문서에 적게 된다.
 
 ### 임베딩 처리를 in-process 에서 큐로 바꾼 이력

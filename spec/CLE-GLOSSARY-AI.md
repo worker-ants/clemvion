@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 21
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "20680be0b4d2e42accc08c3cca36945e508df4dd3044fa0896ab596824ba612b"
+content_hash: "07bd1ef677f4d5c2a85c62056aa281c7bfdd5e5bfc6d909f8b1e37bd5840fab3"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "f7d6fe997f6738aa508ee9e6d9bfc0e7c071fc595570fcceb2c92f4388b2f4d6"
-etag: "sha256-a4929f89c341ee40539f2773419b488fd2e1370f470ceddc146dae132b6ce24a"
+mirror_sha256: "4bdb119623744637b80a158d902bd5286cb6277e9fc369f210f1ece0319bdaa0"
+etag: "sha256-ca342475a15f985787ba13a150d587b42ab4bb7265b5874c291fa7c9590a4929"
 ---
 ## 개요
 
@@ -75,7 +75,7 @@ etag: "sha256-a4929f89c341ee40539f2773419b488fd2e1370f470ceddc146dae132b6ce24a"
 | 골든셋 | golden set, `GoldenSet` | 질의와 정답 청크를 묶은 평가 데이터. 검수 전은 silver, 검수 후는 gold 다. SOP 골든셋과 다르다. | 없음 | [RAG 품질 평가](CLE-KB/CLE-KB-EVAL.md) |
 | 평가 하네스 | evaluation harness | 골든셋 생성과 지표 계산을 하는 CLI 묶음. | 하베스 | [RAG 품질 평가](CLE-KB/CLE-KB-EVAL.md) |
 | 에이전트 메모리 | Agent Memory, `AgentMemory` | AI 노드가 실행을 넘어 사실·선호를 기억하는 영속 메모리. 메모리 전략이 `persistent` 일 때만 쓴다. AI 에이전트와 정보 추출기가 함께 쓴다. | Agent Memory(본문), 장기 메모리, 영속 메모리, persistent 메모리, 세션 간 메모리 | [에이전트 메모리](CLE-AI/CLE-AI-MEMORY.md) |
-| 메모리 범위 키 | `scope_key`, `memoryKey` | 메모리가 쌓이는 네임스페이스. 노드 설정 `memoryKey` 의 평가값을 정리한 값이고 없으면 실행 ID 를 쓴다. 화면 라벨은 "scope" 다. | 스코프 키, scope(단독) | [에이전트 메모리](CLE-AI/CLE-AI-MEMORY.md) |
+| 메모리 범위 키 | `scope_key`, `memoryKey`, `memoryScopeKey` | 메모리가 쌓이는 네임스페이스. 노드 설정 `memoryKey` 의 평가값이 비어 있지 않은 문자열이거나 0 이 아닌 안전한 정수이면 그 값을 정리해서 쓴다. 비었거나 다른 타입(불리언 · 객체 · 배열 등)이면 실행 ID 를 쓴다. 화면 라벨은 "scope" 다. | 스코프 키, scope(단독) | [에이전트 메모리](CLE-AI/CLE-AI-MEMORY.md) |
 | 메모리 종류 | `metadata.kind` | 추출한 메모리의 분류. 값과 화면 라벨은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. Graph RAG 의 Entity 와 다르다. | 개체 | [에이전트 메모리](CLE-AI/CLE-AI-MEMORY.md) |
 | 메모리 추출 | memory extraction | 턴 경계에서 대화로부터 기억할 사실을 뽑아 저장하는 비동기 작업. | 추출(단독) | [에이전트 메모리](CLE-AI/CLE-AI-MEMORY.md) |
 | 메모리 회수 | memory recall | LLM 을 부르기 직전 관련 메모리를 의미 검색으로 가져오는 동작. | 회수(단독) | [에이전트 메모리](CLE-AI/CLE-AI-MEMORY.md) |
@@ -199,4 +199,3 @@ NERV Task `CLE-T-HBTKJ5` 가 SOP 에이전트 노드에 더한 두 기능의 말
 
 - 「기본 템플릿」: 지금까지 «템플릿» 으로만 부르던 서버 코드의 템플릿이다. 공유 템플릿과 한 목록에 나와서 이름을 나눴다. 동작은 바뀌지 않는다.
 - 「게시 버전」: 같은 승인 버전을 다시 게시해도 오르므로 승인 버전 번호와 맞지 않는다.
-

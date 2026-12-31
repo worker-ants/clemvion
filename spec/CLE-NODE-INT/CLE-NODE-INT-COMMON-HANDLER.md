@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON-HANDLER"
 title: "통합 노드 공통 — 핸들러 실행 계약"
 type: "convention"
-version: 6
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
-content_hash: "67dbb18c9705744ea86eedfbcff571fa11872e1f52cf244bf503d57a820ce56d"
+content_hash: "a706af7956067abfeb3cc04caef30904a6ed63af9e76972482cd34367367ebed"
 read_as: "approved_fallback"
-task: "CLE-T-W50N35"
+task: "CLE-T-48MDW2"
 source_paths: []
-mirror_sha256: "0cdf55b8f0be42862b3afe6d8d7392cbf81386f5dc68a8dfb796519fc549354f"
-etag: "sha256-e1a9bb47c4a217a8823cc86fbf6cdbfc8ac0099eabfc9f1cd67d32d932f83a30"
+mirror_sha256: "ca550d34ede9f7696c8350005d694d2b5b5c699916c6a6f5304fb1d51e1bf9ea"
+etag: "sha256-251aaacd7dfcbe4f8902c5d0fe73920f5fd63714312228115468f8b14230dd58"
 ---
 ## 개요
 
@@ -112,7 +112,7 @@ interface IntegrationUsageParams {
 }
 ```
 
-공통 베이스는 통합을 얻는 `acquireIntegration` 과 검증하는 `assertUsable` 을 따로 둔다. 다섯 통합 노드는 두 메서드를 따로 부른다.
+공통 베이스는 통합을 얻는 `acquireIntegration` 과 검증하는 `assertUsable` 을 따로 둔다. 다섯 통합 노드가 모두 `acquireIntegration` 을 부른다. `assertUsable` 은 Database Query 노드만 부르고 나머지 넷은 실행 층이 같은 검증을 한다.
 
 - `acquireIntegration` 은 1·2단계를 맡는다. `context.nodeId` 와 `context.rawConfig` 로 `use` 인자를 만들어 `getForExecution` 을 부르고 얻은 통합을 돌려준다. 실패하면 예외를 던진다. 서비스 미주입과 워크스페이스 누락은 `IntegrationError('INTEGRATION_SERVICE_UNAVAILABLE')` 로 던진다(아래 "서비스 미주입과 워크스페이스 누락").
 - `assertUsable` 은 3단계를 맡는다. 실패하면 `IntegrationError(code, message)` 를 던진다. `code` 는 [공통 에러 코드](CLE-NODE-INT-COMMON-ERROR.md#공통-에러-코드) 의 값이다. 핸들러는 이 예외를 잡아 에러 포트로 내보낸다.
@@ -143,9 +143,10 @@ sequenceDiagram
   E->>E: 노드 실행 상태 COMPLETED 또는 FAILED
 ```
 
-- 노드 취소로 외부 호출이 끊기면 위 그림의 뒷부분이 달라진다. 핸들러는 `logUsage` 를 부르지 않고 노드 출력도 돌려주지 않는다. `AbortError` 를 다시 던지고 엔진이 노드 실행을 `cancelled` 로 기록한다([통합 노드 공통](CLE-NODE-INT-COMMON.md) 규칙 6 · 7).
+- 노드 취소로 외부 호출이 끊기면 위 그림의 뒷부분이 달라진다. 핸들러는 `logUsage` 를 부르지 않고 노드 출력도 돌려주지 않는다. `AbortError` 를 다시 던지면 엔진이 중단 이유에 따라 노드 실행을 `cancelled` 나 `failed` 로 기록한다. 시간 한도 · 안전 종료 같은 서버 쪽 중단은 `failed` 다([노드 취소 「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19 · 23, [통합 노드 공통](CLE-NODE-INT-COMMON.md) 규칙 6 · 7).
 - `context.nodeExecutionId` 는 엔진이 노드 실행마다 한 번 만드는 실행 컨텍스트 복사본에 담기므로 다른 노드 실행이나 병렬 분기의 값과 섞이지 않는다. 노드 재시도 정책이면 재시도도 같은 복사본으로 핸들러를 부른다([노드 핸들러 계약 「핸들러용 실행 컨텍스트는 노드 실행마다 하나다」](../CLE-EXEC/CLE-EXEC-HANDLER.md#핸들러용-실행-컨텍스트는-노드-실행마다-하나다)). 개인 통합 판정에 쓰는 `context.nodeId` 도 같은 곳에 담긴다.
 - 멀티턴 AI 노드의 재개·재시도 턴은 노드를 새로 dispatch 하지 않고 `resumeState` 로 다시 들어온다. 이때 `context.nodeExecutionId`·`workflowId`·`nodeId` 는 새로 배정되지 않는다. `buildRetryReentryState` 가 입력 대기·재시도 중인 노드 실행 행과 그 노드 행에서 다시 유도한다. 이 유도가 빠지면 활동 로그의 귀속이 누락된다. 불변식은 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) 의 «사용량 귀속 불변식» 이 정하고, 귀속이 빠졌던 회귀의 경위는 같은 문서 Rationale 「재개·재시도 턴의 식별 필드를 다시 넣는다」 에 있다.
+- Cafe24 · MakeShop · HTTP Request · Send Email 노드는 [통합 노드 공통 — 통합 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md)을 쓴다. 이 노드들은 위 그림의 `assertUsable` 부터 `logUsage` 까지가 실행 층 안에서 일어나고 순서와 기록 규칙은 이 절과 같다. 핸들러에는 통합 얻기(1 · 2단계)와 노드 출력만 남는다. AI 에이전트 브리지와 SOP 도구 실행기도 같은 실행 층을 쓴다. 단계마다 맡는 곳은 [6단계 계약과 맞물리는 방식](CLE-NODE-INT-COMMON-OPS.md#6단계-계약과-맞물리는-방식)이 정한다. 공통 베이스의 `assertUsable` · `logUsage` 를 부르는 통합 노드는 실행 층을 쓰지 않는 Database Query 뿐이다.
 
 ### 서비스 미주입과 워크스페이스 누락
 
