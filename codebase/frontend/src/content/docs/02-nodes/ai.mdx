@@ -197,13 +197,19 @@ Presentation 노드 5종 (Carousel / Table / Chart / Form / Template) 의 input 
 
 // 출력(조건 포트)
 {
-  // 조건 포트의 config 에는 knowledgeBases 도 실려요. llmConfigId 와 mcpServers 는 실리지 않아요
-  config: { mode: "single_turn", model: "gpt-4o", systemPrompt: "…", userPrompt: "{{ $input.message }}", knowledgeBases: ["faq-kb-id"], conditions: [...] },
+  // config 에는 저장한 설정이 모두 실려요. 설정하지 않은 model · maxTurns 같은 값은 실제로 쓴 값이에요
+  config: {
+    mode: "single_turn", llmConfigId: "…", model: "gpt-4o",
+    systemPrompt: "…", userPrompt: "{{ $input.message }}", responseFormat: "text",
+    knowledgeBases: ["faq-kb-id"], mcpServers: [...], conditions: [...],
+    maxTurns: 20, maxToolCalls: 10
+  },
   output: {
     result: {
       response: "…",
       endReason: "condition",
       condition: { id: "uuid-1", label: "환불 요청 감지", reason: "…" }
+      // messages 와 turnCount 도 있어요. 여기서는 줄였어요
     }
   },
   meta: { model: "gpt-4o", totalTokens: 1600, toolCalls: 2, ragSources: [...] }
@@ -216,7 +222,7 @@ Multi Turn 모드에서 사용자 응답은 **무제한 대기**해요. 외부 c
 </Callout>
 
 <Callout type="note">
-**Single Turn vs Multi Turn — `config` echo 차이.** 두 모드 모두 표현식을 계산하기 전의 원본 설정을 `config` 에 실어요. `mode` · `model` · `systemPrompt` · `userPrompt` · `responseFormat` · `conditions` 는 두 모드에서 모두 읽을 수 있어요. `maxTurns` · `maxToolCalls` · `knowledgeBases` 는 Multi Turn 의 종료 출력(`user_ended` / `max_turns` / `error` / 조건 포트)과 Single Turn 의 조건 포트 출력에 있어요. Single Turn 의 `out` · `error` 출력에는 없어요. 설정하지 않았거나 비어 있는 값은 빠질 수 있어요.
+**`config` 에는 저장한 설정이 모두 실려요.** 표현식은 계산하기 전의 원본 그대로예요. Single Turn 과 Multi Turn 의 모든 포트와 입력 대기 출력에 같은 필드가 있어요. 설정하지 않은 필드의 값은 `undefined` 예요. `mode` · `model` · `responseFormat` · `maxTurns` · `maxToolCalls` 는 설정하지 않아도 실제로 쓴 값이 들어가요. Text Classifier 와 Information Extractor 도 모든 출력에 설정한 필드를 실어요.
 </Callout>
 
 ## Text Classifier
