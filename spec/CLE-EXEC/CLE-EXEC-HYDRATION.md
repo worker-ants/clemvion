@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HYDRATION"
 title: "실행 화면 복원 규약"
 type: "convention"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "22ea5edc3f257f560544d4b5574f2ecf7311d547470775f840895cad92d4f6a5"
+content_hash: "35640c9da8dbab64ef81ac12492cb89948336bbd5b71cb413eee54f0e6b6a1da"
 read_as: "approved_fallback"
-task: "CLE-T-A4AF6S"
+task: "CLE-T-MJ1G0V"
 source_paths: ["spec/conventions/data-hydration-surfaces.md"]
-mirror_sha256: "4cb2b38d0d6584bcb4805ed73ba4a44f9b79d1612f6c09c1ada75a7249bfbcd9"
-etag: "sha256-70aa08e92ce03382be151feb5dff423a44a864450605baf8fec3452011df2aaf"
+mirror_sha256: "2107087c084bdfe7416dea1ae6c828d20c0963e1fba64d8db8393c0218ec4702"
+etag: "sha256-f366eebf52b9026d1371fcd626eb2aef21ffa11549c3a467d96cf1b23a493321"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/data-hydration-surfaces.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -62,6 +62,7 @@ etag: "sha256-70aa08e92ce03382be151feb5dff423a44a864450605baf8fec3452011df2aaf"
 | 최상위 `conversationConfig` 의 `pendingConfirmations`, `pendingChoices` | SOP 에이전트 노드의 대기 출력([SOP 에이전트 노드 — 확인 카드와 선택지 「확인 카드」](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드)) | (a) `buildConvConfigFromStructured` → `pauseForConversation` (b) `applyExecutionSnapshot` 대기 분기. 화면에 띄운 대기와 같은 노드이면 [새 입력 대기](#같은-노드의-다음-입력-대기)일 때만 (a) 를 부른다 |
 | `output.error`(멀티턴 에러 종료) | 멀티턴 `port: 'error'`. `buildMultiTurnFinalOutput` 의 `errorPayload` 경로(단일 출처 `codebase/backend/src/nodes/ai/ai-agent/ai-agent.handler.ts`). `details.retryable`·`retryAfterSec` 표준 필드는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 LLM 계열 `details` 공통 필드가 정한다 | (a) `parseHistoryMessages` 가 `output.error` 가 있는 멀티턴 종료 노드의 스레드 끝에 `system_error` 항목 합성. 소켓이 끊긴 사이 끝난 턴이면 `appendStoredMessages` 가 이 결과에서 새 항목을 골라 화면의 대화에 붙인다 (b) `threadTurnsToConversationItems` 의 `system_error` 출처 매핑 (c) `applyExecutionSnapshot` 의 종료 분기 (d) WebSocket `execution.node.failed`·에러가 있는 `node.completed` → `useExecutionStore` APPEND([대화 미리보기](CLE-EXEC-PREVIEW.md) 의 이벤트별 store 변환) |
 | `output.result.carriedMessage`, `config.carryOverMessage` | 앞의 값은 이어받은 적이 있는 노드의 종결 출력, 뒤의 값은 모든 출력([고객 메시지 이어받기](../CLE-NODE-AI/CLE-NODE-AGENT-CARRY.md#출력과-상태)) | 없음. 백엔드가 이어받을지 정할 때만 쓴다. 화면은 [넘겨받은 고객 메시지](#넘겨받은-고객-메시지)를 글로 가린다 |
+| `meta.turnDebug` | 멀티턴 대기와 종료([멀티턴 기록의 보관 범위](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-기록의-보관-범위)) | (a) `parseHistoryMessages` 의 LLM 호출 기록과 도구 상태 (b) `ragDeltasByShownTurn` 의 검색 기록([표시물과 턴 기록을 붙일 메시지](#표시물과-턴-기록을-붙일-메시지)) |
 | `meta.interactionType` | 모든 멀티턴 대기 | (a) `isConversationOutput` (b) `inferInteractionTypeFromNodeType` 대체 경로 (c) `applyExecutionSnapshot` 의 interactionType 분기 |
 | `meta.presentationCalls`, `meta.presentationSchemaViolations` | AI 에이전트의 `render_*` 호출 기록 | 디버그 패널만(대화 미리보기의 도구 항목) |
 
@@ -124,7 +125,7 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 | 마지막으로 반영한 행이고 저장된 턴 수가 더 작다 | 없음. 늦게 온 옛 응답이다 |
 | 마지막으로 반영한 행이고 저장된 턴 수가 더 작지 않다 | 적어 둔 메시지 목록의 끝이 저장된 메시지의 어디까지인지 찾아 그 뒤의 메시지. 같은 대기를 다시 받은 응답이면 붙일 것이 없다. 메모리 압축으로 앞쪽 메시지가 지워졌어도 찾을 수 있다. 겹치는 메시지가 하나도 없으면 전부 |
 | 같은 노드에서 더 늦게 시작한 다른 행이고 마지막으로 반영한 행이 `failed` 다(마지막 턴 재시도) | 바로 위 행처럼 이어지는 자리를 찾되 적어 둔 메시지의 마지막 고객 메시지까지만 겹쳐도 된다. 실패한 턴이 부른 도구는 재시도한 행의 메시지에 없다. 이때는 처음 달라지는 메시지부터 붙이고 화면에 있던 실패한 턴의 항목은 그대로 둔다 |
-| 그 밖에 더 늦게 시작한 다른 행이거나 반영한 행이 아직 없다(반복 안의 다음 회차, 다음 AI 노드, 첫 턴) | 앞 노드에서 주입한 메시지(`source: 'injected'`)를 뺀 전부. 화면에 이미 있는 [넘겨받은 고객 메시지](#넘겨받은-고객-메시지)도 뺀다 |
+| 그 밖에 더 늦게 시작한 다른 행이거나 반영한 행이 아직 없다(반복 안의 다음 회차, 다음 AI 노드, 첫 턴) | 앞 노드에서 주입한 메시지(`source: 'injected'`)를 뺀 전부. 화면에 이미 있는 [넘겨받은 고객 메시지](#넘겨받은-고객-메시지)도 뺀다. 화면에 남는 앞 항목에는 [다른 노드 실행의 항목](CLE-EXEC-PREVIEW-STORE.md#다른-노드-실행의-항목) 표시를 단다 |
 | 다른 행인데 더 늦게 시작하지 않았거나 견줄 `startedAt` 이 없다 | 없음 |
 
 앞 노드에서 주입한 메시지의 `source: 'injected'` 표시는 저장된 노드 출력에도 남는다([AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md) §4.6).
@@ -164,6 +165,7 @@ AI 대화 대기(`ai_conversation` · `ai_form_render` · `sop_confirmation`)는
 - **짝이 없는 표시물**: 메모리 압축으로 도구 항목이 지워지면 짝이 없다. 압축은 앞 메시지부터 지우므로 저장된 대화의 첫 AI 메시지에 붙인다. 이미 그린 화면에 더할 때는 마지막 AI 메시지에 붙인다.
 - **턴별 기록**: 노드의 턴은 사용자 메시지와 폼 제출마다 하나씩 는다. SOP 에이전트에서는 승인 결정도 턴을 시작한다. 저장된 메시지에서 이렇게 센 순서가 기록의 `turnIndex` 다. 마지막 기록의 번호가 남은 턴 수보다 크면 앞 메시지가 지워진 대화이므로 마지막 기록을 마지막 턴에 맞추고 거꾸로 센다. 짝이 없는 기록은 메시지에 붙이지 않는다.
 - **답이 없는 마지막 턴**: 입력 대기 중이거나 재개된 출력에서는 아직 처리하는 중인 턴이므로 세지 않는다. 끝난 출력에서는 조건으로 끝난 턴일 수 있으므로 센다. 그 기록을 앞 답에 붙이지 않는다.
+- **다른 노드 실행의 메시지**: 노드의 턴으로 세지 않는다([다른 노드 실행의 항목](CLE-EXEC-PREVIEW-STORE.md#다른-노드-실행의-항목)). 사용자 메시지는 화면의 턴 번호만 올린다.
 - **화면의 턴 번호**: 사용자 메시지로만 센다. 폼 제출이나 승인 결정으로 시작한 턴의 기록은 앞 사용자 메시지의 턴에 이어 붙이고 검색 기록은 청크를 중복 없이 합친다.
 
 ### Replay (예정, v2)

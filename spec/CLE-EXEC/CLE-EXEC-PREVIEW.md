@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW"
 title: "대화 미리보기"
 type: "feature"
-version: 12
+version: 13
 status: "approved"
 requirements: ["REQ-CONVPV-001", "REQ-CONVPV-002", "REQ-CONVPV-003", "REQ-CONVPV-004", "REQ-CONVPV-005", "REQ-CONVPV-006", "REQ-CONVPV-007", "REQ-CONVPV-008", "REQ-CONVPV-009", "REQ-CONVPV-010", "REQ-CONVPV-011", "REQ-CONVPV-012", "REQ-CONVPV-013", "REQ-CONVPV-014", "REQ-CONVPV-015", "REQ-CONVPV-016", "REQ-CONVPV-017", "REQ-CONVPV-018", "REQ-CONVPV-019", "REQ-CONVPV-020", "REQ-CONVPV-021", "REQ-CONVPV-022", "REQ-CONVPV-023", "REQ-CONVPV-024", "REQ-CONVPV-025", "REQ-CONVPV-026", "REQ-CONVPV-027", "REQ-CONVPV-028", "REQ-CONVPV-029", "REQ-CONVPV-030", "REQ-CONVPV-031", "REQ-CONVPV-032", "REQ-CONVPV-033", "REQ-CONVPV-034", "REQ-CONVPV-035", "REQ-CONVPV-036", "REQ-CONVPV-037", "REQ-CONVPV-038", "REQ-CONVPV-039", "REQ-CONVPV-040", "REQ-CONVPV-041", "REQ-CONVPV-042", "REQ-CONVPV-043", "REQ-CONVPV-044", "REQ-CONVPV-045", "REQ-CONVPV-046", "REQ-CONVPV-047"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "138d4bd9c5d3e0d3427d1c9f3a85bec7452944867fae0ec3e42ac40465907396"
+content_hash: "2041035bcede6d1b2020ba1f12ad6729c875e117c3abbb7eb50aa4adccee4af3"
 read_as: "approved_fallback"
-task: "CLE-T-A4AF6S"
+task: "CLE-T-MJ1G0V"
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "a2f0d20469212a4d825e06f77b169662566b64853508fc24bc1fbe78b9ea98bc"
-etag: "sha256-7bca5d6d58bcae83edbfb24b6baba25214339f8335f8236b2d09520cbb774e16"
+mirror_sha256: "cca14e4333943c2fd4ba5d1992fdf3845d0e8c809cfb44b94d99b38dee8832ad"
+etag: "sha256-3636c55e9b2248d90e553890a94eeb1d879858b82156054bcef6cdba407039a5"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§9 미리보기 UI 렌더 규칙, 줄 433–756. 근거는 §8.1·§8.2·§8.3·§8.5·§8.6) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -74,7 +74,7 @@ etag: "sha256-7bca5d6d58bcae83edbfb24b6baba25214339f8335f8236b2d09520cbb774e16"
 - REQ-CONVPV-036 IF 도구 행이 부모 묶음에 합쳐지거나 Inv-2 의 예외에 해당하는 경우가 아니면 THE SYSTEM SHALL 한 번 표시한 도구 행을 없애지 않는다. (원본: Inv-2)
 - REQ-CONVPV-037 WHILE 스레드 스냅샷이 도구 항목을 뺀 lean 형태인 동안 THE SYSTEM SHALL store 의 라이브 도구 행을 보존한다. (원본: Inv-4)
 - REQ-CONVPV-038 IF 대화형 노드가 에러로 끝났으면 THE SYSTEM SHALL `result.status` 와 상관없이 그 대화를 대화 미리보기에서 볼 수 있게 한다. (원본: Inv-8)
-- REQ-CONVPV-039 WHEN `rag` 줄·📚 칩·참조 탭이 같은 `turnIndex` 를 표시하면 THE SYSTEM SHALL 같은 `sources[]` 를 보여 준다. (원본: Inv-9)
+- REQ-CONVPV-039 WHEN `rag` 줄·📚 칩·참조 탭이 선택한 노드 실행의 같은 턴을 표시하면 THE SYSTEM SHALL 같은 `sources[]` 를 보여 준다. (원본: Inv-9)
 - REQ-CONVPV-040 WHEN 대화 타임라인 관련 코드를 고치는 PR 이 올라오면 THE SYSTEM SHALL 회귀 차단 시나리오 CT-S1~CT-S22 의 단위 테스트 통과를 요구한다. (원본: CT §9.10)
 - REQ-CONVPV-041 WHEN 새 변환 경로를 도입하면 THE SYSTEM SHALL 변환 함수 계약 표를 갱신하고 등가성 정의를 만족하는지 검토한다. (원본: CT §9.11)
 - REQ-CONVPV-042 WHEN 디버깅 화면이 멀티턴 대화 항목을 표시하면 THE SYSTEM SHALL 항목마다 절대 발생 시각을 표시하고 assistant·tool 항목에는 소요 시간도 표시한다. (원본: CT §9.12)
@@ -123,20 +123,22 @@ etag: "sha256-7bca5d6d58bcae83edbfb24b6baba25214339f8335f8236b2d09520cbb774e16"
 | ID | 불변량 |
 | --- | --- |
 | Inv-1 | 도구 행 모양(🔧, 이름, 상태 배지, 결과 미리보기)은 단계(pending, success, error)와 상관없이 같은 배치를 유지한다. 상태만 바뀐다 |
-| Inv-2 | 타임라인 항목 수는 *묶음 단위*로만 줄어든다. 부모-자식 묶기는 허용한다. 한 번 표시한 도구 행은 부모 묶음에 합쳐지는 경우 말고는 사라지지 않는다. 예외는 `execution.ai_message` 로 목록을 바꿀 때다. 받은 메시지에 없는 도구 행은 목록에서 빠진다. 실패한 턴을 재시도한 행에서는 실패한 턴의 도구 행이 빠지고([저장된 대화는 새 턴만 뒤에 붙인다](CLE-EXEC-HYDRATION.md#저장된-대화는-새-턴만-뒤에-붙인다)) 메모리 압축으로 앞쪽 메시지를 지운 턴에서는 그 메시지의 도구 행이 빠진다. 다른 노드 실행의 대화로 바뀔 때는 Inv-6 을 따른다 |
+| Inv-2 | 타임라인 항목 수는 *묶음 단위*로만 줄어든다. 부모-자식 묶기는 허용한다. 한 번 표시한 도구 행은 부모 묶음에 합쳐지는 경우 말고는 사라지지 않는다. 예외는 `execution.ai_message` 로 목록을 바꿀 때이고 표 아래에 적는다. 다른 노드 실행의 대화로 바뀔 때는 Inv-6 을 따른다 |
 | Inv-3 | `SummaryView` 와 `SelectedItemDetail` 의 "Tool Call"·"AI Response" 라벨 판정은 같은 `isAssistantContentBlank` 에서 나온다 |
 | Inv-4 | 스레드 스냅샷이 lean(`includeToolTurns: false`)이어도 라이브 도구 행은 store 에 보존한다. [이벤트별 store 변환](CLE-EXEC-PREVIEW-STORE.md#이벤트별-store-변환) 의 MERGE 가 맡는다 |
 | Inv-5 | 도구 호출 묶음 분류와 순서 매칭 결과는 단일 결정 함수 `groupToolCallItems` 에서 나온다. 대화 미리보기(`SummaryView`)와 실행 트리(`ResultTimeline`)가 같은 결과를 쓴다. 행 모양 차이(칩과 한 줄)는 허용하지만 묶음 구성·자식 수·매칭 결과는 같다 |
 | Inv-6 | 노드 실패나 실행 실패 때 store `conversationMessages` 를 비우지 않는다. 대화 스냅샷은 다른 실행으로 바꾸거나 store 를 초기화할 때만 비운다([store 초기화 정책](CLE-EXEC-PREVIEW-STORE.md#store-초기화-정책)). `system_error` 항목은 스레드 끝에 APPEND 하고 기존 user·assistant·tool 항목은 바꾸지 않는다(불변). 화면의 대화가 다른 노드 실행의 것이면 `ai_message` 를 받았을 때처럼 에러가 난 노드의 메시지로 바꾼 뒤 APPEND 하고 에러 출력에 대화가 없으면 붙이지 않는다([다른 노드의 대화가 떠 있을 때의 에러](CLE-EXEC-PREVIEW-STORE.md#다른-노드의-대화가-떠-있을-때의-에러)). 앞 노드의 대화는 지워지지 않고 그 노드의 결과 행에서 계속 볼 수 있다 |
 | Inv-7 | AI 에이전트 `render_form` 활성 폼을 제출한 직후 store 의 멀티턴 맥락(`waitingNodeId`, `waitingInteractionType: 'ai_form_render'`, `pendingFormToolCall` 을 뺀 `waitingConversationConfig`, `isWaitingAiResponse: true`)을 보존한다. `pendingFormToolCall` 만 null 로 비운다. `resumeFromAiRenderForm` 의 중첩 patch 가 맡는다. 기준은 [store 초기화 정책](CLE-EXEC-PREVIEW-STORE.md#store-초기화-정책) 표의 `resumeFromAiRenderForm` 행이다 |
 | Inv-8 | **렌더 층 도달성**: 에러로 끝난(`output.error` 가 있어 `system_error` 가 붙은) 대화형 노드의 대화는 **`result.status` 로 막지 않고** 대화 미리보기로 볼 수 있어야 한다. Inv-6 은 store 의 **보존**을 보장하고 이 불변량은 그 보존분과 `outputData` 로 영속된 같은 대화의 **도달성**을 보장한다. 둘은 별개다. 보존만으로는 "왜 대화가 사라졌지?" 증상을 막지 못한다. 데이터 소스는 [데이터 소스](CLE-EXEC-PREVIEW-RENDER.md#데이터-소스), 탭 가시성·기본 탭 규칙은 [에디터 실행과 디버깅](CLE-EXEC-RUN.md) 이 정한다. 회귀 차단: CT-S15~CT-S17 |
-| Inv-9 | **RAG 표시 정합성**: 같은 `meta.turnDebug[].ragSources` 를 쓰는 표면(🔎 `rag` 줄, 📚 참조 칩, 참조 탭)은 **같은 `turnIndex` 에 같은 `sources[]`** 를 보여야 한다. 어긋나면 사용자가 "참조 탭에는 청크가 있는데 미리보기 줄에는 없다" 같은 모순을 본다. 같은 소스 함수를 다시 써서(`turnRefIndex` 파생) 보장하고 별도 매칭 로직을 만들지 않는다. 회귀 차단: CT-S18 |
+| Inv-9 | **RAG 표시 정합성**: 같은 `meta.turnDebug[].ragSources` 를 쓰는 표면(🔎 `rag` 줄, 📚 참조 칩, 참조 탭)은 **선택한 노드 실행의 같은 턴에 같은 `sources[]`** 를 보여야 한다. 다른 노드 실행의 답에는 셋 다 보이지 않는다. 어긋나면 사용자가 "참조 탭에는 청크가 있는데 미리보기 줄에는 없다" 같은 모순을 본다. 세 표면은 `ragDeltasByShownTurn` 이 화면의 턴 번호에 맞춘 같은 기록과 같은 판정 함수를 쓰고 별도 매칭 로직을 만들지 않는다. 회귀 차단: CT-S18 · CT-S20 |
 
 **취소된 대화 노드는 Inv-8 대상이 아니다.** `handleNodeCancelled` 는 `conversationMessages` 를 건드리지 않고 `execution.node.cancelled` 는 `node.failed` 와 다른 이벤트다. 취소는 에러가 아니므로 `system_error` 가 없는 것이 정상이다. 그 결과 취소된 대화 노드에는 귀속 신호가 없어 Inv-8 판정에 들지 않는다. "진행 중 대화를 중지하면 대화가 안 보인다" 는 증상은 별도 귀속 방식이 필요하고 아직 다루지 않았다.
 
+**목록을 바꿀 때 빠지는 도구 행 (Inv-2 의 예외).** `execution.ai_message` 로 목록을 바꾸면 받은 메시지에 없는 도구 행은 빠진다. 두 경우가 있다. 실패한 턴을 재시도한 행에서는 실패한 턴의 도구 행이 빠진다([저장된 대화는 새 턴만 뒤에 붙인다](CLE-EXEC-HYDRATION.md#저장된-대화는-새-턴만-뒤에-붙인다)). 메모리 압축으로 앞쪽 메시지를 지운 턴에서는 그 메시지의 도구 행이 빠진다.
+
 **여러 노드가 섞인 스레드는 의도한 동작이다.** 대화 미리보기는 노드별로 거르지 않고 스레드 전체를 그린다. 스레드가 실행 범위로 노드 사이에 이어지고 1차 소스가 스레드 스냅샷 전체이며 single-turn AI 에이전트도 스레드에 항목을 쌓기 때문이다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). Presentation 노드의 `presentation_user` 항목이 AI 노드 미리보기에 함께 보이는 것도 같은 설계다. 노드 필터가 없는 것은 누락이 아니라 의도다.
 
-**🔎 `rag` 줄은 선택한 노드의 턴에만 붙는다.** 스레드는 실행 범위로 공유되지만 `meta` 는 **노드 범위**다. 화면에는 선택한 노드의 `meta` 만 있으므로 그 노드가 만든 턴에만 줄이 붙는다. 위 "노드 필터 없음" 원칙의 예외가 아니라 두 데이터의 범위가 원래 다르기 때문이다(CT-S20).
+**검색 기록은 선택한 노드 실행의 답에만 붙는다.** 스레드는 실행 범위로 공유되지만 `meta` 는 **노드 실행 범위**다. 화면에는 선택한 노드 실행의 `meta` 만 있다. 그래서 🔎 `rag` 줄 · 📚 칩 · 실행 결과 드로어의 `📚 N` · 참조 탭의 턴별 청크는 그 실행이 만든 답에만 보인다. 다른 노드의 답, 반복 안의 앞 회차에서 같은 노드가 만든 답, 앞 노드에서 주입한 답에는 보이지 않는다. 가리는 방법은 [다른 노드 실행의 항목](CLE-EXEC-PREVIEW-STORE.md#다른-노드-실행의-항목) 절이 정한다. 위 "노드 필터 없음" 원칙의 예외가 아니라 두 데이터의 범위가 원래 다르기 때문이다(CT-S20).
 
 ## Rationale
 
@@ -184,6 +186,23 @@ store 보존(Inv-6)과 별도로 렌더 층 도달성을 Inv-8 로 두고 [데�
 결정일: 2026-11-01
 
 → [대화 미리보기 — 시각 매핑과 데이터 소스](CLE-EXEC-PREVIEW-RENDER.md#단일-턴-실패에는-system_error-를-붙이지-않는다)
+
+### 받은 메시지에 없는 도구 행은 남기지 않는다 (Inv-2)
+
+결정일: 2026-12-31 (NERV Task `CLE-T-A4AF6S`)
+
+처음 Inv-2 에는 예외가 없었다. 실제로는 재시도한 행과 메모리 압축 뒤의 턴에서 도구 행이 빠진다. `execution.ai_message` 는 그 노드 실행의 대화 전체를 싣는 이벤트라서 화면을 그 목록으로 바꾼다. 목록에 없는 행을 남기면 그 노드가 이어 가는 대화에 없는 호출이 섞여 보인다. 동작은 두고 불변량에 예외를 적었다.
+
+### 다른 노드 실행의 항목에만 표시를 단다
+
+결정일: 2026-12-31 (NERV Task `CLE-T-MJ1G0V`)
+
+턴 기록의 번호는 노드 실행이 센 번호다. 화면의 스레드에는 앞 노드의 턴도 있다. 모든 항목을 턴으로 세면 뒤 노드의 첫 기록이 앞 노드의 첫 답에 붙는다. 화면의 턴 번호만 고쳐서도 가릴 수 없다. 뒤 노드가 앞 노드의 고객 메시지를 이어받으면 두 노드의 답이 같은 번호를 쓰기 때문이다. 스레드의 턴에는 `nodeId` 와 `timestamp` 가 있고 대기 이벤트에는 노드와 `startedAt` 이 있어서 전송 형태를 바꾸지 않고 가릴 수 있다. 행의 시작 시각은 앱 시각으로 적는다. DB 시각으로 적으면 두 시계가 어긋난 만큼 그 행의 첫 메시지가 앞 행의 것으로 보일 수 있다. 이 시각을 함께 쓰는 정리 작업은 분 단위로 판정해서 영향이 없다.
+
+- **기각: 모든 항목에 노드 ID 를 단다**: 메시지에서 만든 항목에도 값을 넘겨야 두 변환의 결과가 같다. 반복 안의 두 회차는 노드 ID 가 같아 가릴 수 없다.
+- **기각: 턴 수로 뒤에서부터 센다**: 답 없이 실패한 턴, 스레드에 쌓지 않는 노드(`excludeFromConversationThread`)에서 어긋난다.
+- **기각: 재시도한 행을 `turnCount` 로 가린다**: `turnCount` 에는 답 없이 실패한 턴과 이어받은 고객 메시지의 턴도 들어 있어서 스레드의 답과 수가 맞지 않는다. 그래서 대기의 메시지에 담긴 답의 수를 센다. 반복의 앞 회차가 실패로 끝났어도 새 회차의 메시지에는 앞 회차의 답이 없다.
+- **기각: 스레드의 턴에 노드 실행 ID 를 싣는다**: 가장 정확하지만 외부로 나가는 스레드 형태가 바뀌고 이미 저장된 스레드에는 값이 없다.
 
 ### `rag` 줄을 보조 관찰성 레인으로 둔다
 

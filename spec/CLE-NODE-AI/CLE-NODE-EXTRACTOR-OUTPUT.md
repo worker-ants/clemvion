@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR-OUTPUT"
 title: "정보 추출기 노드 — 출력 구조와 에러"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-EXTRACTOR"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-EXTRACTOR"]
 area: "CLE-NODE-AI"
-content_hash: "604f9eb87c36bca17b4ca9fa68ff1c290fd221ff90f8cb54c0781e9aacd3175e"
+content_hash: "daab2e3f0b409686b56a81c1acbbf34d5c834dd1dc9ad0ac2b430734164b5b36"
 read_as: "approved_fallback"
-task: "CLE-T-A4AF6S"
+task: "CLE-T-MJ1G0V"
 source_paths: []
-mirror_sha256: "d0e56345486375a9848dd0c323661ddd15d249528634e27d66a20bf4661d12ff"
-etag: "sha256-b6899ffd71996418b9a43bd7d74beac738b9d36fee55acf78e3fccaf74203ce4"
+mirror_sha256: "b327e62cce133c5f3dcd97237f39983a7dcbea8a44d26475eec6697d2725dd8e"
+etag: "sha256-2e3b8fb6cdad32051fae18688ec54c9fa0c8185646dc2f3fa6a917a2c419db0c"
 ---
 ## 개요
 
@@ -161,7 +161,7 @@ etag: "sha256-b6899ffd71996418b9a43bd7d74beac738b9d36fee55acf78e3fccaf74203ce4"
 | `output.result` | object? | 핸들러 | 멀티턴 재개 턴의 `LLM_CALL_FAILED` 한정. `extracted`·`endReason: 'error'`·`turnCount`·`messages` 부분 결과. `extracted`·`turnCount` 는 실패하기 전 값이고 `messages` 에는 실패한 턴의 메시지까지 들어간다. 첫 턴이 실패한 출력에는 이 필드가 없다. 노드 취소로 끝난 멀티턴에는 출력 자체가 없다 |
 | `meta.durationMs` | number | 핸들러 | 실행 시간 |
 | `meta.model` | string? | LLM 응답 | 단일 턴은 성공한 호출이 있을 때만 싣는다. 멀티턴은 설정을 평가한 모델을 늘 싣는다. 단일 턴은 공통 규약과 다르다([AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항) |
-| `meta.{inputTokens, outputTokens, totalTokens, thinkingTokens}` | number? | LLM 사용량 누적 | 멀티턴 `LLM_CALL_FAILED` 에만 싣는다. 실패한 턴에서 성공한 호출까지 더한 대화 누적이다. 대화에서 성공한 호출이 없으면 `0` 이다. 단일 턴 에러에는 없다 |
+| `meta.{inputTokens, outputTokens, totalTokens, thinkingTokens}` | number? | LLM 사용량 누적 | 이 절의 출력에서는 멀티턴 `LLM_CALL_FAILED` 에만 싣는다. 실패한 턴에서 성공한 호출까지 더한 대화 누적이다. 대화에서 성공한 호출이 없으면 `0` 이다. 단일 턴 에러에는 없다 |
 | `meta.collectionRetryCount` | number? | 핸들러 | 멀티턴 에러 때 누적값 |
 | `meta.turnDebug` | Array | 핸들러 | 턴별 기록. 멀티턴은 실패한 턴에서 끝난 호출까지 싣는다([실패한 턴의 기록](CLE-NODE-AGENT-OUTPUT-DEBUG.md#실패한-턴의-기록)) |
 | `port` | `'error'` | 핸들러 | |
@@ -219,7 +219,7 @@ etag: "sha256-b6899ffd71996418b9a43bd7d74beac738b9d36fee55acf78e3fccaf74203ce4"
 | `output.partial.missingFields` | `string[]` | 핸들러 | 아직 채우지 않은 필수 필드 이름 |
 | `output.partial.collectionRetryCount` | number | 핸들러 | 누적 재질의 횟수 |
 | `meta.interactionType` | `'ai_conversation'` | 핸들러 | 엔진 WS 페이로드 분류용. 종결 때는 쓰지 않는다 |
-| `meta.{model, inputTokens, outputTokens, totalTokens, turnDebug}` | | 엔진 | 진행 중 누적치. 저장할 때 `_resumeState` 에서 옮긴다. `turnDebug` 는 [멀티턴 기록의 보관 범위](CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-기록의-보관-범위) 를 따른다 |
+| `meta.{model, inputTokens, outputTokens, totalTokens, thinkingTokens, turnDebug}` | | 엔진 | 진행 중 누적치. 저장할 때 `_resumeState` 에서 옮긴다. `toolCalls`(0) · `ragSources`(빈 배열) · `ragDiagnostics` 도 함께 실린다. `turnDebug` 는 [멀티턴 기록의 보관 범위](CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-기록의-보관-범위) 를 따른다 |
 | `status` | `'waiting_for_input'` | 핸들러 | 엔진 일시 정지 계기 |
 | `_resumeState` | object | 핸들러 내부 | 다음 턴 처리용 내부 상태. 표현식 계층에 노출하지 않고 DB 저장 때 지운다. `_resumeCheckpoint` 기반 턴 재개를 쓴다(턴 단위 park, 재시작·다른 인스턴스 포함, [장애 복구와 안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY.md)). 자격 증명을 뺀 부분집합(고유 상태 `partialResult`·`collectionRetryCount` 포함)을 `NodeExecution.outputData._resumeCheckpoint` 에 영속한다. 재개 때 조작 필드(`outputSchema`·`examples`·`instructions`·`maxCollectionRetries`)는 `node.config` 에서, 식별 필드(`workflowId`·`nodeExecutionId`)는 호출 측 컨텍스트에서 다시 유도한다. 식별 필드는 재개 턴 `llmContext` 로 쓰여 `llm_usage_log` 귀속을 성립시킨다. provider 도구가 없는 정보 추출기의 유일한 귀속 경로다([LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md)). checkpoint 가 없거나 손상되거나 미래 버전일 때만 초기화한다(`RESUME_INCOMPATIBLE_STATE`) |
 
@@ -281,7 +281,7 @@ etag: "sha256-b6899ffd71996418b9a43bd7d74beac738b9d36fee55acf78e3fccaf74203ce4"
 | `output.interaction.receivedAt` | ISO8601 string | 엔진 | 수신 시각. 같은 턴 `execution.user_message` 의 `receivedAt` 과 같다 |
 | `meta.durationMs` | number | 엔진 | 늘 `0`. LLM 호출 전에 내기 때문이다 |
 | `meta.interactionType` | `'ai_conversation'` | 엔진 | 늘 `'ai_conversation'` 이다. 대기·재개 공통 분류 |
-| `meta.{model, inputTokens, outputTokens, totalTokens, turnDebug}` | | 엔진 | 직전 대기 출력의 값을 그대로 잇는다. 크래시 재구동이 이 `turnDebug` 를 읽는다 |
+| `meta.{model, inputTokens, outputTokens, totalTokens, thinkingTokens, turnDebug}` | | 엔진 | 직전 대기 출력의 값을 그대로 잇는다. 크래시 재구동이 이 `turnDebug` 를 읽는다 |
 | `status` | `'resumed'` | 엔진 | 관찰용 일시 표지 |
 | `_resumeState` | object | 엔진 | 다음 턴 처리용 내부 상태. 저장본에는 싣지 않는다 |
 

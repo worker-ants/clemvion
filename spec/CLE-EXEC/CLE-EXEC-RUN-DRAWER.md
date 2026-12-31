@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-DRAWER"
 title: "에디터 실행과 디버깅 — 실행 결과 드로어"
 type: "design"
-version: 21
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "f0917facb57ec17698c5caf4419afa9fe667bf9b1f5fe62d39cb9c483a0ac6f7"
+content_hash: "fa52e3839d30742028e890dd0e8c8c06e233c62d6b666f11de7e5cbd821afa74"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-MJ1G0V"
 source_paths: []
-mirror_sha256: "d7bc3b1bf72c08a971f5c249c435d47ada1af624f3df6e59d912a1cf42dcd528"
-etag: "sha256-6e7c728ae83521277b18e2932f9d05eaf14c9715853931488dd887fe4f9a592e"
+mirror_sha256: "2586b8e143619246f5eebcbacafe55baa8dd5a80b5c9a6bd8dae825bd4a0f35b"
+etag: "sha256-a4f56afa53ca07db638e1a169174cc048663ac136a9ada030024e998b8a30c28"
 ---
 ## 개요
 
@@ -99,7 +99,7 @@ etag: "sha256-6e7c728ae83521277b18e2932f9d05eaf14c9715853931488dd887fe4f9a592e"
 | AI 에이전트 부모(접힘) | ► 🤖 | 노드 라벨 | `Turn N/M` 과 상태 |
 | AI 에이전트 부모(펼침) | ▼ 🤖 | 노드 라벨 | `Turn N/M` 과 상태 |
 | 사용자 메시지 | 👤 | 메시지 앞 두 줄 | 없음 |
-| AI 응답 | 🤖 | 응답 앞 두 줄 | `📚 N`, `🔧 N` (있을 때만) |
+| AI 응답 | 🤖 | 응답 앞 두 줄 | `📚 N`, `🔧 N` (있을 때만). `📚 N` 은 선택한 노드 실행의 답에만 보인다([UI 불변량](CLE-EXEC-PREVIEW.md#ui-불변량)) |
 | 도구 호출 | 🔧 | 도구 이름 | 🔄 pending, ✓ success, ✗ error |
 | 시스템 에러(`system_error`) | ❌ | `<code>`(예: `LLM_RATE_LIMIT`)와 메시지 첫 줄 | retryable 이면 `[다시 시도]`(정보 추출기 항목은 제외), 아니면 없음 |
 
@@ -131,7 +131,7 @@ completed·failed·cancelled·waiting_for_input 상태 노드는 머리 아래�
 | 요청(Request) | AI 노드에서 assistant 메시지를 골랐을 때 | 그 턴 LLM 호출의 `requestPayload` JSON. 응답 탭과 호출 선택기를 같이 쓴다. 기록에 요청 본문이 없으면 「요청 페이로드 없음」이 나온다([멀티턴 기록의 보관 범위](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-기록의-보관-범위)) |
 | LLM 사용량(LLM Usage) | AI 노드 | 노드 수준은 노드 전체 합계(Model, Total·Request·Response·Thinking Tokens, Turn Count, Tool Calls, LLM Calls). 메시지 수준은 고른 호출의 토큰·지연 시간 |
 | 설정(Config) | 노드 수준에서 항상 | 핸들러가 싣는 설정 에코(`config`). 새 출력 형태를 쓰는 노드만 있다. 지원하지 않는 노드는 안내 문구 |
-| 참조(References) | AI 노드에서 지식 저장소 검색을 시도했을 때(노드 수준, 또는 assistant 메시지를 고르면 그 턴) | 턴별로 쓰인 지식 저장소 청크 |
+| 참조(References) | AI 노드에서 지식 저장소 검색을 시도했을 때(노드 수준, 또는 assistant 메시지를 고르면 그 턴). 다른 노드 실행의 답을 고르면 보이지 않는다 | 턴별로 쓰인 지식 저장소 청크 |
 | 메타(Meta) | 노드 출력에 실행 메트릭 `meta`(durationMs·statusCode·토큰 등)가 있을 때(노드 수준) | 실행 메트릭 표 |
 | 포트(Port) | 노드 출력에 `port` 값이 있을 때(노드 수준) | 엔진이 고른 출력 포트 |
 | 상태(Status) | 노드 출력에 흐름 지시 상태 `status` 가 있을 때(노드 수준) | 흐름 지시 상태 값 |
