@@ -192,8 +192,6 @@ describe("useExecutionInteractionCommands", () => {
     });
   });
 
-  // 폼 제출 항목은 user · presentation 을 함께 세고, 사용자 메시지로 넣는 카드 응답은 sendMessage 처럼
-  // user 만 센다. 앞선 폼 제출 항목이 하나 있으면 두 기준의 값이 갈린다.
   it.each([
     {
       name: "주입된 메시지는 세지 않는다",
@@ -224,7 +222,9 @@ describe("useExecutionInteractionCommands", () => {
     ).toMatchObject({ content: "다음 질문", turnIndex: turn });
   });
 
-  it("submitForm — optimisticUserText 항목의 turnIndex 는 사용자 메시지만 센다", () => {
+  // 폼 제출 항목은 user · presentation 을 함께 세고, 사용자 메시지로 넣는 카드 응답은 sendMessage 와 같은
+  // `nextCustomerTurn` 을 쓴다. 앞선 폼 제출 항목이 하나 있으면 두 기준의 값이 갈린다.
+  it("submitForm — optimisticUserText 항목의 turnIndex 에 폼 제출 항목은 세지 않는다", () => {
     const { result } = renderHook(() =>
       useExecutionInteractionCommands("exec-1"),
     );

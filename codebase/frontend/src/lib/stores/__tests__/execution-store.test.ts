@@ -1183,7 +1183,7 @@ describe("useExecutionStore", () => {
       ).toBe(5);
     });
 
-    it("턴 번호는 새 메시지까지 센 고객 메시지 수다", () => {
+    it("지워진 메시지가 없으면 턴 번호는 새 메시지까지 센 고객 메시지 수다", () => {
       const store = useExecutionStore.getState();
       store.setConversationMessages([
         { type: "user", content: "주입", turnIndex: 1, isInjected: true },
