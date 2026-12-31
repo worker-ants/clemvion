@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "a3774d1858b66d6823db737711192a09053e48de9ee2ca86640097cd535b5301"
+content_hash: "961f9892d1d015ace1fd150ccace36b90049c505f01da5c9308fd1fb62ce4967"
 read_as: "approved_fallback"
 task: "CLE-T-MJ1G0V"
 source_paths: []
-mirror_sha256: "068073a5e22bc733834d4a50a67195f7457d83579ca0796de3283b3735ffcdd5"
-etag: "sha256-3bef328177cd2d0b8945d10d17ca2d3be387aca2ecc622f08893c8549ea79cda"
+mirror_sha256: "1b20dceb6c3e4b1ed4de3076847de3780000c52c2906f8ed82c4f5739e06718c"
+etag: "sha256-c73eedcce5cc3f61342209d25bd9ca3598a37eaeaad1fdc7fa7a59174ddb2ca8"
 ---
 ## 개요
 
@@ -199,8 +199,9 @@ threadTurnsToConversationItems(turns, ownRow) ⊆ messagesToConversationItems(me
 | `nodeId` 가 없거나, 같은 노드인데 대기 행의 `startedAt` 이 없다 | 달지 않는다 |
 
 - **이어 가는 행**: 대기의 메시지(`conversationConfig.messages`, 주입된 메시지 제외)에서 도구를 부르지 않은 AI 답을 센다. 이 수가 대기 행이 시작한 뒤에 같은 노드가 스레드에 쌓은 같은 종류의 답보다 많으면 앞 행의 대화를 이어 간 행이다. 도구를 부른 AI 메시지는 `includeToolTurns` 를 켠 노드만 스레드에 쌓으므로 양쪽에서 모두 뺀다. 두 수가 같아질 때까지 같은 노드에서 `failed` 로 끝난 앞 행을 가까운 것부터 거슬러 간다. 마지막으로 본 앞 행의 `startedAt` 부터 자기 항목으로 본다. 그래서 재시도를 되풀이한 행에서도 첫 행의 답까지 자기 항목이고 반복의 앞 회차는 아니다.
-- **합칠 때**: `mergeOrphanToolItems` 는 `prev` 가 다른 행의 대화면 거기서 가져온 항목에 표시를 단다. `appendStoredMessages` 는 새 행의 메시지를 붙일 때 화면에 남긴 앞 행의 항목에 표시를 단다([저장된 대화의 새 턴](CLE-EXEC-HYDRATION.md#저장된-대화의-새-턴)).
-- **쓰는 곳**: 검색 기록을 붙일 답을 고를 때만 쓴다. 턴을 셀 때 다른 행의 사용자 메시지는 화면의 턴 번호만 올리고 다른 행의 답은 세지 않는다. 주입된 메시지(`isInjected`)의 답도 다른 행의 답으로 본다. 말풍선의 모양은 같다. 대기하는 노드의 끝난 앞 행(반복의 앞 회차 · 재시도하기 전의 행)을 고르면 실시간 대화가 아니라 그 행에 저장된 결과를 그리므로 이 표시를 쓰지 않는다. 대화가 에러로 끝나 실시간 대화가 화면에 남아 있을 때도 같다.
+- **합칠 때**: `mergeOrphanToolItems` 는 `prev` 가 다른 행의 대화면 거기서 가져온 항목에 표시를 단다. `appendStoredMessages` 는 새 행의 메시지를 붙일 때 화면에 남긴 앞 행의 항목에 표시를 단다([저장된 대화의 새 턴](CLE-EXEC-HYDRATION.md#저장된-대화의-새-턴)). 마지막 턴을 재시도한 행은 앞 행의 대화를 이어 가므로 앞 행의 에러 줄에만 단다.
+- **쓰는 곳**: 검색 기록을 붙일 답을 고를 때 다른 행의 사용자 메시지는 화면의 턴 번호만 올리고 다른 행의 답은 세지 않는다. 주입된 메시지(`isInjected`)의 답도 다른 행의 답으로 본다. 스레드 항목과 `prev` 를 합칠 때는 자기 행의 턴과 다른 행의 턴을 따로 맞춘다. 에러 줄이 고른 행의 것인지도 이 표시로 가린다(아래 「끝난 앞 행」). 말풍선의 모양은 같다.
+- **끝난 앞 행**: 대기하는 노드의 끝난 앞 행(반복의 앞 회차 · 재시도하기 전의 행)을 고르면 실시간 대화가 아니라 그 행에 저장된 결과를 그린다. 대화가 에러로 끝나 실시간 대화가 화면에 남아 있을 때도 에러 줄이 고른 행의 것이 아니면 저장된 결과를 그린다. 에러 줄의 `rowId` 가 고른 행과 다르거나 에러 줄에 `isFromOtherRow` 가 있으면 고른 행의 것이 아니다. 다음 행의 턴을 폴링으로 받으면 앞 행의 에러 줄이 표시를 달고 남는다.
 - **시각**: 견주는 두 값은 모두 서버가 앱 시각으로 적는다([노드 실행](CLE-EXEC-DATA-MODEL.md#노드-실행)).
 
 ## 구현 위치
@@ -209,6 +210,7 @@ threadTurnsToConversationItems(turns, ownRow) ⊆ messagesToConversationItems(me
 - `codebase/frontend/src/lib/conversation/append-stored-messages.ts` (`appendStoredMessages`)
 - `codebase/frontend/src/lib/conversation/node-turns.ts` (노드의 턴을 세고 턴 기록을 맞춘다)
 - `codebase/frontend/src/lib/conversation/continues-failed-row.ts` (마지막 턴 재시도의 새 행이 앞 행의 대화를 이어 가는지 판정)
+- `codebase/frontend/src/lib/conversation/waiting-thread-items.ts` (대기에 실린 스레드를 화면 항목으로 바꾸기)
 - `codebase/frontend/src/lib/stores/execution-store.ts` (`conversationMessages`, `conversationCoverage`, 노드 결과의 `errorCode`, 단계 액션과 초기화)
 - `codebase/frontend/src/lib/websocket/use-execution-events.ts` (이벤트별 store 변환)
 - `codebase/frontend/src/lib/websocket/apply-execution-snapshot.ts` (스냅샷 · REST 응답의 store 변환)
