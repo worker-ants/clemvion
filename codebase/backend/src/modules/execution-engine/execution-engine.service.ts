@@ -167,6 +167,7 @@ import {
   coerceErrorPolicy,
 } from './utils/coerce-container-param';
 import { extractBackgroundRunId } from './utils/extract-background-run-id';
+import { closeRowIfRunning } from './utils/close-running-row';
 import {
   latestRowInCall,
   withoutBackgroundBodyRows,
@@ -542,8 +543,7 @@ type ResumedFrameOutcome =
 
 /**
  * 컨테이너 본문이나 병렬 분기에서 부른 서브 워크플로우 안의 노드가 입력을 기다리려 할 때의 에러. 본문 · 분기에 바로 놓인
- * 노드를 막는 에러(`executeContainerBody` · `executeParallelBranchBody`)와 문장 모양을 맞춘다. 접두사는 병렬 분기 쪽만
- * 같다. 컨테이너 본문에 바로 놓인 노드의 에러에는 접두사가 없다.
+ * 노드를 막는 에러(`executeContainerBody` · `executeParallelBranchBody`)와 접두사와 문장 모양을 맞춘다.
  */
 function forbiddenInputWaitError(
   node: Pick<Node, 'label' | 'type'>,
@@ -2634,7 +2634,44 @@ export class ExecutionEngineService
         } (node type=${ctx.node.type})`,
       );
     }
-    return handler.handle(ctx);
+    try {
+      return await handler.handle(ctx);
+    } catch (err: unknown) {
+      await this.closeResumedRowOnError(ctx, err);
+      throw err;
+    }
+  }
+
+  /**
+   * 재개한 턴이 던졌을 때 대기 노드 행이 아직 `running` 이면 닫는다. 재개 진입 claim(`claimResumeEntry`)이 이미 행을
+   * `running` 으로 바꿨고 호출부는 실행이나 호출 노드만 마감한다. 턴이 다시 기다리러 멈췄거나(`ParkReleaseSignal`),
+   * 재개할 수 없다고 판정했으면(`RehydrationError`, 호출부가 코드와 함께 닫는다) 건드리지 않는다.
+   */
+  private async closeResumedRowOnError(
+    { nodeExec, node, executionId }: ResumeTurnContext,
+    err: unknown,
+  ): Promise<void> {
+    if (
+      !nodeExec ||
+      err instanceof ParkReleaseSignal ||
+      err instanceof RehydrationError
+    ) {
+      return;
+    }
+    await closeRowIfRunning(
+      {
+        nodeExecutions: this.nodeExecutionRepository,
+        eventEmitter: this.eventEmitter,
+        logger: this.logger,
+      },
+      {
+        row: nodeExec,
+        node,
+        executionId,
+        error: err,
+        source: 'dispatchResumeTurn',
+      },
+    );
   }
 
   /**
@@ -3314,7 +3351,7 @@ export class ExecutionEngineService
   /**
    * 대기 뒤 재개한 서브 워크플로우가 끝난 호출을 마감한다. 대기 없이 끝난 호출(`executeNode`)과 같이 출력을 넣고,
    * 호출 노드 행을 `completed` 로 닫고, `execution.node.completed` 를 보내고, 실행 순서 로그에 남긴다. 다음
-   * rehydration 은 이 행과 로그로 호출 노드의 출력을 되살린다(`rehydrateContext`).
+   * rehydration 은 이 행으로 호출 노드의 출력을 되살린다(`rehydrateContext`). 순서 로그는 읽지 않는다.
    *
    * 호출 시간은 호출 노드 행이 시작된 때부터 잰다. 그래서 입력을 기다린 시간이 들어간다.
    *
@@ -3413,6 +3450,8 @@ export class ExecutionEngineService
         ? null
         : readRoutedError(finalOutput).message;
     }
+    // `executeNode` 처럼 에러 포트로 보낸 노드도 순서 로그에 남긴다. 연결선이 없어 아래에서 던질 때도 같다.
+    await this.appendExecutionPath(executionId, invokerNode.id);
     if (fallbackMessage !== null) {
       this.logger.warn(
         `Execution ${executionId} node ${invokerNode.id} (${invokerNode.type}) routed a resumed ` +
@@ -8202,7 +8241,7 @@ export class ExecutionEngineService
         Record<string, unknown> | undefined;
       if (nodeOutput?.status === 'waiting_for_input') {
         throw new Error(
-          `Blocking node "${node.label ?? node.type}" inside container "${containerNode.label ?? containerNode.type}" is not supported.`,
+          `CONTAINER_INVALID_CHILD: Blocking node "${node.label ?? node.type}" inside container "${containerNode.label ?? containerNode.type}" is not supported.`,
         );
       }
 

@@ -2,19 +2,19 @@
 id: "CLE-EIA-INBOUND"
 title: "EIA 수신 API와 SSE"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-EIAIN-001", "REQ-EIAIN-002", "REQ-EIAIN-003", "REQ-EIAIN-004", "REQ-EIAIN-005", "REQ-EIAIN-006", "REQ-EIAIN-007", "REQ-EIAIN-008", "REQ-EIAIN-009", "REQ-EIAIN-010", "REQ-EIAIN-011", "REQ-EIAIN-012", "REQ-EIAIN-013", "REQ-EIAIN-014", "REQ-EIAIN-015", "REQ-EIAIN-016", "REQ-EIAIN-017", "REQ-EIAIN-018", "REQ-EIAIN-019", "REQ-EIAIN-020", "REQ-EIAIN-021", "REQ-EIAIN-022", "REQ-EIAIN-023", "REQ-EIAIN-024", "REQ-EIAIN-025", "REQ-EIAIN-026", "REQ-EIAIN-027", "REQ-EIAIN-028", "REQ-EIAIN-029", "REQ-EIAIN-030", "REQ-EIAIN-031", "REQ-EIAIN-032", "REQ-EIAIN-033", "REQ-EIAIN-034", "REQ-EIAIN-035", "REQ-EIAIN-036", "REQ-EIAIN-037", "REQ-EIAIN-038", "REQ-EIAIN-039", "REQ-EIAIN-040", "REQ-EIAIN-041", "REQ-EIAIN-042", "REQ-EIAIN-043", "REQ-EIAIN-044", "REQ-EIAIN-045", "REQ-EIAIN-046", "REQ-EIAIN-047", "REQ-EIAIN-048", "REQ-EIAIN-049"]
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "7a01c159874367ee124eb59b9c546c084f2eaa89d48d6b1d82e717c3932b81e0"
+content_hash: "689038343786d0f5f26756eb2011dd018194ef2cb9789f638a897c14ca595f27"
 read_as: "approved_fallback"
-task: "CLE-T-FHG7MT"
+task: "CLE-T-ZD6VKJ"
 source_paths: ["spec/5-system/14-external-interaction-api.md"]
-mirror_sha256: "e2d87fef7887a64cd53c9c8cba4a6249f394de04adae562ca67a6b574030a827"
-etag: "sha256-98d77ea87ab5a86940eb27bcf60664999ce838d6a4c0b36271542f77d8c9d58d"
+mirror_sha256: "a8727dc7ef8d85e214f3914a5910b1379aa822b66c3b94c179bb83f8547c87c2"
+etag: "sha256-4987a61b1ded94571170d7674f12fb7b0787b96aca31aea85665b5e0cda9d390"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/14-external-interaction-api.md` (§3.2, §5, §11, Rationale R3·R5·R8·R11·R13·R14·R16·R17 앞부분·R18·R-replay-unavailable) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -137,7 +137,7 @@ etag: "sha256-98d77ea87ab5a86940eb27bcf60664999ce838d6a4c0b36271542f77d8c9d58d"
 내부 WebSocket 명령·이벤트와 EIA 사이의 대응표는 [WebSocket 이벤트와 명령 §7](../CLE-API/CLE-API-WS-EVENTS.md#7-외부-표면-매핑-external-interaction-api) 이 권위이고 이 문서는 표를 따로 두지 않는다. 외부 클라이언트가 알아야 할 점만 정리하면 다음과 같다.
 
 - 외부 REST 명령(`/interact` 의 `command`) 네 가지(`submit_form`·`click_button`·`submit_message`·`end_conversation`)는 같은 이름의 내부 `execution.*` 명령과 대응한다. 필드 이름만 `submit_form` 의 WS `formData` 가 REST 에서 `data` 로 다르다.
-- `cancel`(와 별칭 `/cancel`)은 실행 중단이라는 개념만 대응한다. WS 명령은 채택하지 않았고 내부·외부 모두 REST 로 처리한다. 외부는 `force` 를 지원하지 않는다.
+- `cancel`(와 별칭 `/cancel`)은 실행 중단이라는 개념만 대응한다. WS 명령은 채택하지 않았고 내부·외부 모두 REST 로 처리한다. 외부는 `force` 를 지원하지 않는다. 마지막 턴을 재시도하는 실행도 상태가 `failed` 라서 종료된 실행으로 다룬다. 외부 `cancel` 로는 멈추지 않고 응답 코드는 종료된 실행에 보낸 명령과 같다(`401 TOKEN_REVOKED` 또는 `410 EXECUTION_TERMINATED`, [미결 사항](#미결-사항)). 이 실행은 내부 중지 API 로만 멈춘다([재시도 턴 중 취소](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#재시도-턴-중-취소)).
 - 실행 시작은 외부에서 웹훅 트리거로만 한다. 디버깅 명령(`execution.continue`·`execution.step`)과 `execution.retry_last_turn` 은 외부에 노출하지 않는다.
 - SSE 이벤트 이름은 내부 이벤트 이름과 같다(노드 취소 `execution.node.cancelled` 도 포함, [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)). 알림 웹훅으로는 `waiting_for_input`·`ai_message`(선택 구독)·`completed`·`failed`·`cancelled` 다섯 종만 보낸다.
 - 표시 메시지 이벤트 `execution.message` 는 SSE 로만 나가고 알림 웹훅으로는 보내지 않는다([표시 메시지 이벤트](CLE-EIA-INBOUND-STREAM.md#표시-메시지-이벤트)).
@@ -177,6 +177,14 @@ etag: "sha256-98d77ea87ab5a86940eb27bcf60664999ce838d6a4c0b36271542f77d8c9d58d"
 
 같은 경로 `/api/executions/:id/*` 에서 가드를 나눠 두 토큰 계열을 받는 안은 채택하지 않았다. (a) 계열마다 응답 형태가 다르면 명세가 모호해지고, (b) 한 가드가 매번 두 계열을 가르면 코드가 복잡해지며, (c) 외부용 가벼운 응답이 기존 UI 응답 형태를 바꿀 위험이 있다. 같은 경로에 컨트롤러를 따로 등록하는 안은 NestJS 라우터가 모호해져 런타임 에러가 날 수 있어 뺐다.
 
+### 재시도 중인 실행은 외부 `cancel` 로 멈추지 않는다
+
+결정일: 2026-12-28
+
+처음 실패했을 때 외부에는 `execution.failed` 로 종료를 알렸고 실행 단위 토큰도 폐기했다. 마지막 턴 재시도는 외부에 열지 않은 명령이라 재시도 턴이 도는 동안 외부 시스템에게 이 실행은 끝난 실행이다. 그래서 외부 API 는 그동안 이 실행을 종료된 실행으로 다룬다. 내부 중지와 승인 요청 정리는 실행이 실제로 도는지를 봐야 하므로 끝나지 않은 실행으로 센다.
+
+- **기각: 외부 `cancel` 도 받기**: 실행 단위 토큰은 이미 폐기돼 쓸 수 없다. 트리거 단위 토큰으로 보낸 요청만 받으면 같은 명령의 결과가 토큰 종류에 따라 갈린다.
+
 ### 외부 WebSocket 채널은 보류한다
 
 → [EIA 수신 API — SSE 이벤트 스트림](CLE-EIA-INBOUND-STREAM.md#외부-websocket-채널은-보류한다)
@@ -184,3 +192,4 @@ etag: "sha256-98d77ea87ab5a86940eb27bcf60664999ce838d6a4c0b36271542f77d8c9d58d"
 ### 버퍼 만료를 명시 신호로 알린다
 
 → [EIA 수신 API — SSE 이벤트 스트림](CLE-EIA-INBOUND-STREAM.md#버퍼-만료를-명시-신호로-알린다)
+

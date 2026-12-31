@@ -8,6 +8,7 @@ import {
   Execution,
   ExecutionStatus,
 } from '../../executions/entities/execution.entity';
+import { retryingLastTurnSql } from '../../executions/utils';
 import {
   NodeExecution,
   NodeExecutionStatus,
@@ -46,6 +47,10 @@ export const STUCK_RECOVERY_STALE_MS = 30 * 60 * 1000;
  * 후 lock 이 expire 되어 다음 부팅에서 다시 시도 가능.
  */
 export const RECOVERY_LOCK_TTL_SECONDS = 60;
+
+/** 재시도 턴이 도는 중에 서버가 멈춘 실행에 남기는 메시지. */
+const RETRY_INTERRUPTED_MESSAGE =
+  'Server stopped while the last turn was being retried';
 
 /** 버려진 자식 실행을 닫을 때의 상태 전이(지금 상태, 닫은 상태). */
 const ABANDONED_CHILD_TRANSITIONS = [
@@ -136,8 +141,10 @@ export class StuckExecutionRecoveryService implements OnModuleDestroy {
    *   2. orphan pending 회수(`recoverOrphanPendingExecutions`).
    *   3. 종결된 실행 아래 남은 노드 실행 행 정리(`closeOrphanRunningNodeExecutions`, CLE-T-CCEQEC).
    *      실행이 먼저 끝나고 노드 행만 `running` 으로 남은 경우를 `failed` 로 닫는다.
+   *   4. 멈춘 재시도 턴의 실행 정리(`closeInterruptedRetryExecutions`). `failed` 인데 종료 시각과 에러가 없는
+   *      실행을 채운다. 3 이 노드 행을 먼저 닫아야 실행이 닫힌 뒤에 `running` 행이 남지 않는다.
    *
-   * SoT: `CLE-EXEC-RECOVERY` 「부팅 복구 스캔」 · 「종결된 실행 아래 남은 노드 실행 행」, CLE-T-CCEQEC.
+   * SoT: `CLE-EXEC-RECOVERY-REDRIVE` 「부팅 복구 스캔」(1 · 2), `CLE-EXEC-RECOVERY-LEFTOVER`(3 · 4).
    *
    * @param engine 재구동 · 세그먼트 기록 · 대기 초과 취소를 맡을 엔진 동작
    */
@@ -189,6 +196,8 @@ export class StuckExecutionRecoveryService implements OnModuleDestroy {
       //     running 으로 남은 행을 닫는다. 단계 1 의 재구동은 실행이 running 일 때만 옛 행을 닫으므로
       //     (엔진의 failOrphanRunningNodeExecutions) 이 행들은 여기서만 닫힌다. 실패해도 부팅을 막지 않는다.
       await this.closeOrphanRunningNodeExecutions(staleThreshold);
+      // 단계 4: 재시도 턴이 도는 중에 서버가 멈춘 실행 정리. 실패해도 부팅을 막지 않는다.
+      await this.closeInterruptedRetryExecutions(staleThreshold);
     } finally {
       // 작업 완료 후 lock 을 명시 해제 — TTL 60초 만료 대기 없이 다음
       // 인스턴스가 즉시 처리할 수 있다. owner 검증이 들어가 있어 이미
@@ -351,6 +360,59 @@ export class StuckExecutionRecoveryService implements OnModuleDestroy {
         `[recovery] 종결된 실행 아래 running 노드 실행 정리 실패: ${
           err instanceof Error ? err.message : String(err)
         }`,
+      );
+    }
+  }
+
+  /**
+   * 마지막 턴 재시도가 도는 중에 서버가 멈춘 실행을 닫는다(CLE-EXEC-RECOVERY-LEFTOVER 「멈춘 재시도 턴의 실행」).
+   *
+   * 재시도 턴은 실행을 `failed` 로 둔 채 `finished_at` · `error` · `duration_ms` 를 비우고 시작한다. 턴이 끝나지 못하면 그
+   * 모양이 남아 같은 실행의 재시도가 모두 거절되고 실행 상세에 에러가 보이지 않는다. 상태는 그대로 두고 세 필드를 다시 쓴다.
+   *
+   * 최근 {@link STUCK_RECOVERY_STALE_MS} 안에 시작한 노드가 있으면 다른 인스턴스에서 턴이 돌고 있을 수 있어 건드리지
+   * 않는다. 실행이 처음 실패할 때 `execution.failed` 가 이미 나갔으므로 이벤트는 내지 않는다. 실패해도 부팅을 막지 않고 error
+   * 로그만 남긴다. 다음 부팅 스캔이 다시 본다.
+   */
+  private async closeInterruptedRetryExecutions(
+    recentThreshold: Date,
+  ): Promise<void> {
+    const finishedAt = new Date();
+    try {
+      const result = await this.executionRepository
+        .createQueryBuilder()
+        .update(Execution)
+        .set({
+          error: {
+            code: EngineErrorCode.SERVER_INTERRUPTED,
+            message: RETRY_INTERRUPTED_MESSAGE,
+          },
+          finishedAt,
+          durationMs: () => TERMINAL_DURATION_MS_SQL,
+        })
+        .setParameter(TERMINAL_FINISHED_AT_PARAM, finishedAt)
+        .where(retryingLastTurnSql())
+        // 테이블 이름은 따옴표로 감싼다. 감싸지 않으면 UpdateQueryBuilder 가 엔티티 속성 이름과 같은 낱말을 컬럼 이름으로 바꾼다.
+        .andWhere(
+          `NOT EXISTS (
+            SELECT 1
+              FROM "node_execution" ne
+             WHERE ne.execution_id = "execution"."id"
+               AND ne.started_at >= :recentThreshold
+          )`,
+          { recentThreshold },
+        )
+        .returning('id')
+        .execute();
+      const closed = (result.raw as unknown[] | undefined)?.length ?? 0;
+      if (closed > 0) {
+        this.logger.warn(
+          `[recovery] 재시도 턴이 멈춘 실행 ${closed}건을 닫음 (${EngineErrorCode.SERVER_INTERRUPTED})`,
+        );
+      }
+    } catch (err) {
+      this.logger.error(
+        `[recovery] 재시도 턴이 멈춘 실행 정리 실패: ${errorMessage(err)}`,
       );
     }
   }

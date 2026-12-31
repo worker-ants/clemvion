@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-COMMANDS"
 title: "WebSocket 이벤트와 명령 — 실행 제어 명령과 ack"
 type: "design"
-version: 10
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "d7c2f18b376c61aaece1488f9cfe039c7e0ca02c80b95a42d35c947973875d47"
-read_as: "approved"
-task: null
+content_hash: "49e28b3d7e8a3f9aec5a0bd07533e8429f302e746373a8e8ede188e8f83a08ff"
+read_as: "approved_fallback"
+task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "9a86c7c6aa6d1c6ddb670a7c82adec7380696f4bd0f99db7d5ca76cefbd614e3"
-etag: "sha256-a4126773920e05c887043f15da40b8abb12363d1b7eb25a30b865bba3b44e09c"
+mirror_sha256: "fb5c6c3075dadaba2d5313104411b4f8f6bf82d15c617a9d708b1aa16eef4ce2"
+etag: "sha256-00ffc7dbf1821002458e15492adabaffd0d64ff8e70bc13fdf27232fb38a6c4a"
 ---
 > 구현 상태: 구현됨 (브레이크포인트 명령 `execution.continue`·`execution.step` 은 미구현, 실행 시작·중단 명령은 비채택) · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -166,8 +166,8 @@ ack 는 `execution.click_button.ack` 의 `resumed` 패턴에 실패 시 `error` 
 - **TTL**: `_retryState.expiresAt`(ISO 8601). 기본 60분이고 환경 변수 `AI_RETRY_STATE_TTL_MINUTES` 로 바꾼다. `now > expiresAt` 이면 `RETRY_STATE_NOT_FOUND` 다. 만료된 미소비 `_retryState` 는 행의 `outputData` 에 남아 있다가(별도 정리 작업 없음, 행 수명을 따른다) 다음 시도 때 만료로 거부된다.
 - **재개 버스를 거쳐 워커로 넘긴다.** WebSocket 게이트웨이(다른 인스턴스일 수 있음)는 턴을 동기로 재개할 수 없다. 다시 들어가려면 살아 있는 실행 컨텍스트를 rehydrate 하고 `processAiResumeTurn`(단발 턴 처리기)을 돌려야 하는데 이는 **실행 워커 컨텍스트**에서만 된다. 그래서 검증, 원자 소비, 새 행 생성 뒤 재개 큐(`execution-continuation`)에 **새 job 종류 `retry_last_turn`** 을 넣어 워커로 넘긴다. 워커는 그 job 으로 새 행을 `_retryState`(`_resumeState` 형태)로 채운 채 `processAiResumeTurn` 에 `allowRetryReentry` opt-in 을 넘겨 다시 들어간다. 이 경로는 AI 에이전트와 SOP 에이전트가 함께 쓴다. `submit_message` 등과 같은 WebSocket → 워커 다리를 쓰되 대기 행 재개가 아니라 **새 행 재개**라는 점만 다르다.
 - **같은 실행의 재시도 턴은 하나만 돈다.** 워커는 턴에 들어가기 전에 실행 단위 claim 을 한다. 지는 재시도의 새 노드 실행 행은 `failed` 로 마감되고 `node.failed` 가 나간다. 워커 진입 때 실행이 이미 `failed` 가 아닐 때, SOP 에이전트 노드의 그래프를 읽지 못했을 때, 노드를 부른 서브 워크플로우 호출 경로를 읽지 못했거나 이어 갈 수 없을 때도 같다. 이 거절은 성공 ack 뒤에 일어나므로 클라이언트는 ack 가 아니라 새 행의 `node.failed` 로 재시도가 끝났음을 안다. claim 규칙은 [마지막 턴 재시도](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작) 에 있다.
-- **재시도 중 취소**: 다시 들어간 턴이 `running` 으로 도는 동안 사용자 중단(REST `POST /api/executions/:id/stop`)이 오면 진행 중인 턴을 즉시 끊지 않는다. 취소 기록은 바로 커밋되고 재시도는 다음 턴 경계에서 이를 관측해 끝낸다. park 에 닿으면 park 쪽 취소가 짝 행을 마감한다. 이때 `execution.cancelled` 가 나가고 `execution.completed`·`execution.failed` 는 나가지 않는다. 상세 규칙은 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) 가 정한다.
-- **다시 들어간 턴이 끝난 뒤 그래프 진행**: 성공하면 새 노드 실행은 일반 노드 `COMPLETED` 와 같이 출력 포트의 다음 노드로 그래프 진행이 이어진다([실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md), [실행 엔진 개요와 그래프 순회](../CLE-EXEC/CLE-EXEC-ENGINE.md)). 동기로 부른 서브 워크플로우 안의 노드면 호출 노드마다 새 노드 실행을 만들어 바깥 그래프까지 이어 간다. 이때 호출 노드의 `node.started` 도 나간다([서브 워크플로우 안의 노드](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#서브-워크플로우-안의-노드)). 실패하면 일반 노드 `FAILED` 와 같이 끝난다(실행도 `FAILED`). **다시 들어간 턴이 대화를 끝내지 않으면**(가장 흔한 경우) 종결이 아니라 입력 대기로 **다시 park** 하고 세그먼트를 끝낸다. 다음 사용자 입력이 오면 일반 rehydration 재개 경로로 합류한다. 워크플로우 재실행과 갈리는 점은 "같은 실행 안 노드 단위 재시도" 이지 "다음 노드 진행 차단" 이 아니다. AI 에이전트 쪽 서술은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md), SOP 에이전트 쪽 서술은 [SOP 에이전트 노드 — 실행 「재시도」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재시도) 에 있다.
+- **재시도 중 취소**: 다시 들어간 턴이 도는 동안(실행은 `failed` 이고 `finishedAt` 이 비어 있다) 사용자 중단(REST `POST /api/executions/:id/stop`)이 오면 진행 중인 턴을 즉시 끊지 않는다. 취소 기록은 바로 커밋되고 재시도는 다음 턴 경계에서 이를 관측해 끝낸다. park 에 닿으면 park 쪽 취소가 짝 행을 마감한다. 이렇게 끝나면 `execution.cancelled` 가 나간다. 취소를 관측하기 전에 턴이 완료나 실패로 끝나면 종결 이벤트가 나가지 않는다. 어느 쪽이든 `execution.completed`·`execution.failed` 는 나가지 않는다. 상세 규칙은 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md) 가 정한다.
+- **다시 들어간 턴이 끝난 뒤 그래프 진행**: 성공하면 새 노드 실행은 일반 노드 `COMPLETED` 와 같이 출력 포트의 다음 노드로 그래프 진행이 이어진다([실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md), [실행 엔진 개요와 그래프 순회](../CLE-EXEC/CLE-EXEC-ENGINE.md)). 동기로 부른 서브 워크플로우 안의 노드면 호출 노드마다 새 노드 실행을 만들어 바깥 그래프까지 이어 간다. 이때 호출 노드의 `node.started` 도 나간다([서브 워크플로우 안의 노드](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#서브-워크플로우-안의-노드)). 실패하면 일반 노드 `FAILED` 와 같이 끝난다. 실행은 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#적용-범위)을 따른다. **다시 들어간 턴이 대화를 끝내지 않으면**(가장 흔한 경우) 종결이 아니라 입력 대기로 **다시 park** 하고 세그먼트를 끝낸다. 다음 사용자 입력이 오면 일반 rehydration 재개 경로로 합류한다. 워크플로우 재실행과 갈리는 점은 "같은 실행 안 노드 단위 재시도" 이지 "다음 노드 진행 차단" 이 아니다. AI 에이전트 쪽 서술은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md), SOP 에이전트 쪽 서술은 [SOP 에이전트 노드 — 실행 「재시도」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재시도) 에 있다.
 
 ## 구현 위치
 
@@ -216,3 +216,4 @@ ack 는 `execution.click_button.ack` 의 `resumed` 패턴에 실패 시 `error` 
 뷰어의 입력 대기 응답을 막기로 했다([근거](../CLE-ACCT/CLE-ACCT-WS-MEMBER.md#입력-대기-응답은-편집자-이상만-한다)). 소켓은 연결할 때의 토큰 클레임만 들고 있고 클레임에 역할이 없다. 연결할 때 읽어 둔 역할을 쓰는 안은 기각했다. 그 뒤 뷰어로 내려간 멤버가 토큰 만료까지 응답할 수 있어서 요청마다 역할을 읽는 HTTP 와 달라진다. 실행 엔진의 재개 메서드에서 검사하는 안도 기각했다. EIA 와 채팅 채널이 같은 메서드를 써서 외부 사용자의 응답까지 막힌다.
 
 게이트웨이는 `@Roles()` 를 쓸 수 없어([전송 계층](CLE-API-WS.md#1-전송-계층)) 핸들러가 검사를 직접 부른다. 새 명령이 검사를 빠뜨리지 않도록 판정은 함수 하나에 두고, `execution.*` 명령 전부가 뷰어를 거부하는지 `websocket.gateway.spec.ts` 가 핸들러 목록을 읽어 확인한다.
+

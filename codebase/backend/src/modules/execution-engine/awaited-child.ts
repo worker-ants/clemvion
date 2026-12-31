@@ -3,6 +3,7 @@ import {
   type Execution,
   ExecutionStatus,
 } from '../executions/entities/execution.entity';
+import { isRetryingLastTurn } from '../executions/utils';
 import { ServerAbortReason } from './server-abort';
 
 /**
@@ -122,8 +123,7 @@ function callerStopOfRow(row: CallerRow | null): CallerStop | undefined {
     case ExecutionStatus.COMPLETED:
       return CALLER_ENDED;
     case ExecutionStatus.FAILED:
-      // 끝난 시각이 비어 있으면 마지막 턴 재시도가 도는 중이다.
-      return row.finishedAt ? CALLER_ENDED : undefined;
+      return isRetryingLastTurn(row) ? undefined : CALLER_ENDED;
     default:
       return undefined;
   }

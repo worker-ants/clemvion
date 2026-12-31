@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON"
 title: "AI 노드 공통"
 type: "convention"
-version: 23
+version: 24
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "d68f9ae01533db8793c7389f95062d4b3dacfa17103eee300f8a56a40eba286f"
+content_hash: "3bdda3fbe10886cd29780408157d45a27500909c5b8ef4df04319715685ea5f8"
 read_as: "approved_fallback"
-task: "CLE-T-WP1S2A"
+task: "CLE-T-ZD6VKJ"
 source_paths: ["spec/4-nodes/3-ai/0-common.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "db715647756efd009b34dbaa50a3bd34801da26e240ac38aec00e0213655df2b"
-etag: "sha256-beded0d7d24d1bd861dab45f31bf215c738ec492d26ec33acd8ea199cb301363"
+mirror_sha256: "1ec4e437efc5acb2f47d4ee92375e155321588000612a5193fe756cdc4d79c6f"
+etag: "sha256-dc5a6645a77515a8e247f4bc1135732b2480d212dee18a108cd1d2cb9a1b8d93"
 ---
 > 구현 상태: 구현됨 (캔버스 요약 일부 미구현) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -168,17 +168,17 @@ LLM 프로바이더 관리 요구사항(LLM-01~07)은 [모델 설정](../CLE-AI/
 
 ### LLM 호출 경로별 타임아웃
 
-아래 표가 NF-AI-01 의 기준이다. 앱이 호출에 거는 타임아웃(`LlmService.chat` 의 `timeoutMs` 등)을 호출 경로별로 적는다. 값과 동작은 각 소유 문서가 정한다.
+아래 표가 NF-AI-01 의 기준이다. 앱이 호출에 거는 타임아웃(`LlmService.chat` 의 `timeoutMs` 등)을 적는다. 값과 동작은 소유 문서가 정한다.
 
 | 호출 경로 | 앱 타임아웃 | 한도를 넘거나 호출이 실패하면 | 소유 문서 |
 |-----------|-------------|-------------------------------|-----------|
 | AI 에이전트 턴의 LLM 호출(단일 턴과 멀티턴 재개의 첫 호출과 도구 루프 호출. 마지막 턴 다시 시도도 재개 경로다) | 호출마다 10분. `AI_AGENT_LLM_CALL_TIMEOUT_MS` 로 바꾸고 `0` 이면 끈다 | 타임아웃이 나면 단일 턴과 멀티턴 재개 모두 재시도할 수 있는 `LLM_CALL_FAILED` 로 끝난다. 그 밖의 실패 분류는 [AI 에이전트 노드의 에러 분류](CLE-NODE-AGENT.md#에러-코드)를 따른다. 단일 턴에서는 노드가 두 경우의 에러를 모두 `error` 포트로 낸다 | [AI 에이전트 노드](CLE-NODE-AGENT.md) |
 | AI 에이전트 롤링 요약(`summary_buffer`·`persistent` 메모리 전략의 요약 호출) | 턴의 LLM 호출과 같은 값(`AI_AGENT_LLM_CALL_TIMEOUT_MS`). 단일 턴은 노드 취소 신호(`context.abortSignal`)도 넘긴다. 멀티턴 재개에는 신호 소스가 없어 그 턴의 다른 `chat` 호출과 같다 | 그 턴이 실패하고 단일 턴과 멀티턴 재개 모두 `error` 포트로 낸다. 타임아웃은 재시도할 수 있는 `LLM_CALL_FAILED` 다. 요약 모델 설정(`summaryModelConfigId`)을 조회하지 못할 때도 `error` 포트로 낸다. 분류는 [AI 에이전트 노드 §출력 포트](CLE-NODE-AGENT.md#출력-포트), 근거는 [AI 에이전트 노드 Rationale](CLE-NODE-AGENT.md#단일-턴-롤링-요약-실패도-error-포트로-보낸-이유) 에 있다 | [AI 에이전트 노드](CLE-NODE-AGENT.md) |
 | 텍스트 분류기·정보 추출기 | `LlmService.chat` 기본값 10분 | `LLM_CALL_FAILED`. 노드 취소 신호로 끊긴 호출은 여기서 빠진다. `AbortError` 로 던져 노드가 `cancelled` 로 끝난다(규칙 17) | [텍스트 분류기 노드](CLE-NODE-CLASSIFIER.md), [정보 추출기 노드](CLE-NODE-EXTRACTOR.md) |
-| SOP 에이전트 턴의 LLM 호출(분류 · 추출 · 판정 · 작성). [보강함의 다시 분류](../CLE-SOP/CLE-SOP-INBOX.md#다시-분류)와 [시나리오 실행](../CLE-SOP/CLE-SOP-SCENARIO.md#시나리오-실행)의 호출도 한도가 같다 | 호출마다 60초. 서버 설정 `SOP_LLM_CALL_TIMEOUT_MS` 로 바꾼다 | LLM 에러 분류 `timeout` 이다. 그 에러로 노드의 턴이 끝나면 재시도할 수 있는 `LLM_CALL_FAILED` 를 `error` 포트 모양의 출력에 싣고 노드 실행과 실행을 `failed` 로 끝낸다. 다음 노드는 실행하지 않는다. 턴 밖의 두 호출은 각 문서를 따른다. 노드 취소 신호는 엔진이 넘기는 경우(지금은 넘기는 쪽이 없다)에만 규칙 17 을 따른다 | [SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#한도), [SOP 에이전트 노드 — 실행](CLE-NODE-SOP-EXEC.md#에러-코드) |
+| SOP 에이전트 턴의 LLM 호출(분류 · 추출 · 판정 · 작성). [보강함의 다시 분류](../CLE-SOP/CLE-SOP-INBOX.md#다시-분류)와 [시나리오 실행](../CLE-SOP/CLE-SOP-SCENARIO.md#시나리오-실행)의 호출도 한도가 같다 | 호출마다 60초. 서버 설정 `SOP_LLM_CALL_TIMEOUT_MS` 로 바꾼다 | LLM 에러 분류 `timeout` 이다. 그 에러로 노드의 턴이 끝나면 재시도할 수 있는 `LLM_CALL_FAILED` 를 `error` 포트 모양의 출력에 싣고 노드 실행을 `failed` 로 끝낸다. 실행은 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#적용-범위)을 따른다. 턴 밖의 두 호출은 각 문서를 따른다. 노드 취소 신호는 엔진이 넘기는 경우(지금은 넘기는 쪽이 없다)에만 규칙 17 을 따른다 | [SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#한도), [SOP 에이전트 노드 — 실행](CLE-NODE-SOP-EXEC.md#에러-코드) |
 | 워크플로우 AI 어시스턴트 턴 | 없음. 스트리밍 호출(`chatStream`)만 쓴다 | 스트림 에러 코드로 턴이 끝난다 | [워크플로우 AI 어시스턴트](../CLE-WF/CLE-WF-ASSIST.md) |
-| 문서 임베딩 배치 | 60초 | 그 호출이 실패하고, 일시 에러로 보아 다시 시도한다 | [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) |
-| Graph RAG 추출(청크 하나의 `chat`) | 90초 | 그 호출이 실패하고, 일시 에러로 보아 문서 단위로 다시 시도한다 | [Graph RAG](../CLE-KB/CLE-KB-GRAPH.md) |
+| 문서 임베딩 배치 | 60초 | 일시 에러로 보아 다시 시도한다 | [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) |
+| Graph RAG 추출(청크 하나의 `chat`) | 90초 | 일시 에러로 보아 문서 단위로 다시 시도한다 | [Graph RAG](../CLE-KB/CLE-KB-GRAPH.md) |
 | 모델 목록 조회 | 30초 | `LLM_MODEL_LIST_FAILED` | [LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md) |
 | 그 밖의 `chat` 호출(지식 저장소 검색의 LLM 채점 리랭킹, 에이전트 메모리 추출 등) | `LlmService.chat` 기본값 10분 | 호출한 쪽의 실패 처리를 따른다 | 각 기능 문서 |
 | `chat` 이 아닌 호출(연결 테스트, RAG 검색어 임베딩, 에이전트 메모리 임베딩 등) | 없음. SOP 메시지와 보강함의 임베딩은 10초, SOP 절차집의 임베딩(승인, 시나리오의 초안)은 60초 | 호출한 쪽의 실패 처리를 따른다 | 각 기능 문서 |
@@ -256,4 +256,3 @@ SOP 에이전트 노드를 AI 노드에 넣고 따르지 않는 규칙을 「SOP
 ### 임베딩 처리를 in-process 에서 큐로 바꾼 이력
 
 처음에는 in-process 비동기였고 지금은 BullMQ `document-embedding` 큐로 처리한다. 자세한 결정은 [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) 에 있다.
-

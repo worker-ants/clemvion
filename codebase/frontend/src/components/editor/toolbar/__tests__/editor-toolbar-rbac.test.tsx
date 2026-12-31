@@ -32,8 +32,15 @@ vi.mock("@/lib/stores/editor-store", () => ({
   useEditorStore: <T,>(selector: (s: typeof editorState) => T) => selector(editorState),
 }));
 
-const executionState = { status: "idle" as const, startExecution: vi.fn() };
-vi.mock("@/lib/stores/execution-store", () => ({
+const executionState = {
+  status: "idle" as const,
+  startExecution: vi.fn(),
+  pendingLastTurnRetry: null,
+};
+vi.mock("@/lib/stores/execution-store", async (importOriginal) => ({
+  selectAwaitingLastTurnRetry: (
+    await importOriginal<typeof import("@/lib/stores/execution-store")>()
+  ).selectAwaitingLastTurnRetry,
   useExecutionStore: <T,>(selector: (s: typeof executionState) => T) => selector(executionState),
 }));
 
@@ -66,7 +73,7 @@ function renderToolbar() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <EditorToolbar />
+      <EditorToolbar receivingRealtime={false} />
     </QueryClientProvider>,
   );
 }

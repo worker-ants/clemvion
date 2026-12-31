@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-REHYDRATE"
 title: "장애 복구와 안전 종료 — 체크포인트와 rehydration"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "7aabb566a9eee6e01c46293dd778dc6d64142a0af63ecbc508611c17f7730af8"
+content_hash: "755c1ca014f2a1657420b91bf51d4599a2ea20ff135ee5cd40119c4fa60c7cfa"
 read_as: "approved_fallback"
-task: "CLE-T-KMNQWT"
+task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "acd447f5494657a2910612f9f05ad029e18ddca4644ee27d298824c4d47ac83e"
-etag: "sha256-d0f60792d5979af8e071c31ad6b02a7b20faaff6c184dcb04e9d9882bd6d9151"
+mirror_sha256: "9244980e29f1b6509e8a88a131a03419f0e1cee86ed6d16884068bc9e337efe6"
+etag: "sha256-9723052c275535353cd8d84996fb3269f192eb3437d9eb4773a9d7cf3859db74"
 ---
 ## 개요
 
@@ -196,6 +196,8 @@ rehydration 실패 3종(`RESUME_CHECKPOINT_MISSING` / `RESUME_FAILED` / `RESUME_
 - `codebase/backend/src/modules/execution-engine/continuation/continuation-execution.processor.ts` (재개 큐 소비자, 취소 경로)
 - `codebase/backend/src/modules/execution-engine/resume-turn-dispatch.ts` (재개 turn 분기)
 - `codebase/backend/src/modules/execution-engine/park-entry-dispatch.ts` (park 진입 분기)
+- `codebase/backend/src/modules/execution-engine/utils/close-running-row.ts` (예외로 끝난 턴의 노드 실행 행 마감)
 - `codebase/backend/src/modules/execution-engine/call-stack-frame.ts` (`findBrokenCallStackFrame`, 중첩 재개 frame 확인)
 - `codebase/backend/src/shared/execution-resume/**` (`ProcessTurnResult` 등 재개 공용 타입)
+
 

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-ENGINE"
 title: "실행 엔진 개요와 그래프 순회"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "6332d5ebcdff206e26865d6ef019d2c04492a3f1cdb3a3dcc6ec0ff260d81fff"
+content_hash: "5efd3780768f81a33e29893309f544bc85662926cb16ca359123cece39d4ecde"
 read_as: "approved_fallback"
-task: "CLE-T-KMNQWT"
+task: "CLE-T-ZD6VKJ"
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "78d293e37d95ba3bbef8698a436d066d73b78ad0d846881c82cdd3ccea7026ea"
-etag: "sha256-5a5aad5ddb8defe9a4459eca201713adc05798cd2294ac883303a04946ebeb95"
+mirror_sha256: "5fea7a69cab0cd2164aa7aba5ebf48e303d520ccd388dedad12ca12efc59abc9"
+etag: "sha256-a649bee5172319e35bb26beba49d999e55de492a5e28deee8b249f8f90a6bed5"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (Overview, §2, Rationale "C-1 god-class strangler-fig 분할"·"park 즉시 해제 + slow-path 일원화" 중 registry 항목과 `runNodeDispatchLoop` 반환 계약) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -62,12 +62,12 @@ flowchart LR
 
 | 구성 요소 | 맡는 일 |
 | --- | --- |
-| `ExecutionEngineService` | dispatch 루프(`runExecution`·`runNodeDispatchLoop`·`executeInline`), 상태 전이 지점(`updateExecutionStatus`), 재개 분기 registry, park 진입 분기 registry, 체크포인트 빌더(`buildRetryReentryState`·`buildResumeCheckpoint`·`isCheckpointEligibleNodeType`) |
+| `ExecutionEngineService` | dispatch 루프(`runExecution`·`runNodeDispatchLoop`·`executeInline`), 대기나 재시도 뒤 호출한 쪽 그래프로 돌아가기(`driveCalledFrames`), 상태 전이 지점(`updateExecutionStatus`), 재개 분기 registry, park 진입 분기 registry, 체크포인트 빌더(`buildRetryReentryState`·`buildResumeCheckpoint`·`isCheckpointEligibleNodeType`) |
 | `NodeBootstrapService` | 노드 컴포넌트 부팅. `onModuleInit` 에서 `NodeComponentRegistry.bootstrap(ALL_NODE_COMPONENTS, …)` 을 부른다. 노드 폴더 구조는 [노드 시스템 구조와 카탈로그](../CLE-NODE/CLE-NODE-ARCH.md) 에 있다 |
 | `AiTurnOrchestrator` | 멀티턴 AI 노드의 턴 수명주기. `waitForAiConversation`·`processAiResumeTurn`·`handleAiResumeTurn`·`handleAiMessageTurn`·`finalizeAiNode`·`emitAiWaitingForInput` |
 | `FormInteractionService` | Form 노드의 park 진입(`waitForFormSubmission`)과 재개 턴(`processFormResumeTurn`) |
 | `ButtonInteractionService` | 버튼 대기의 park 진입(`waitForButtonInteraction`)과 재개 턴(`processButtonResumeTurn`). 재개 요청에서 포트와 사용자 행동 기록을 정하는 순수 함수 `resolveButtonInteraction`(네 가지 경우)·`buildResumedStructuredOutput`, 판별 유니온 `ButtonClickPayload` 와 가드 `isButtonClickPayload` 도 여기 있다 |
-| `RetryTurnService` | 마지막 턴 재시도 실행. `retryLastTurn`·`applyRetryLastTurn`·`resumeGraphAfterRetry`·`completeRetryExecution`·`failRetryExecution`. 진입점(`websocket.gateway`·`continuation-execution.processor`)이 엔진을 거치지 않고 직접 부른다 |
+| `RetryTurnService` | 마지막 턴 재시도 실행. `retryLastTurn`·`applyRetryLastTurn`·`resumeGraphAfterRetry`·`resumeCallersAfterRetry`·`completeRetryExecution`·`failRetryExecution`. 진입점(`websocket.gateway`·`continuation-execution.processor`)이 엔진을 거치지 않고 직접 부른다 |
 | `ExecutionEventEmitter` | 이벤트 발행 호출 지점을 한곳으로 모은 얇은 래퍼. 실제 sink 는 `WebsocketService` 하나다. 발행 정책은 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) 에서 정한다 |
 
 ### 엔진 내부 계약 `EngineDriver`
@@ -315,4 +315,3 @@ import 를 옮기자 `ws.service` ↔ `gateway` ↔ `retry` ↔ `event-emitter` 
 결정일: 2026-11-15
 
 선행이 여럿인 노드의 실행 시점과 입력 모양을 정한 문서가 없었다. 그래서 [Merge 노드](../CLE-NODE-LOGIC/CLE-NODE-MERGE.md) 문서의 해석이 갈렸다(CLE-T-CE31NB). [노드 핸들러 계약](CLE-EXEC-HANDLER.md) 은 본문 한도(20,000자)에 가까워 이 문서에 둔다. 엔진 동작은 바꾸지 않고 현재 동작을 적었다. 그래서 기존 워크플로우에는 영향이 없다.
-

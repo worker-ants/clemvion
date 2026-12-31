@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 17
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "d7287f09176e33fad1b293ff6f091613a8f42adb2dbb70b1a0936bfe7d17fffa"
+content_hash: "4537c5073fb119468459bd86d91437b349161e35cf5404c2a8951fab3c578a10"
 read_as: "approved_fallback"
-task: "CLE-T-KMNQWT"
+task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "c09f4cce77f8e2b563f5c0388bd8ce0db0743c967a08b3034a1c74eefaac7381"
-etag: "sha256-753ed362445edfa01219689c24f0ef5a8745f72ed886a31a969c50d988460fe0"
+mirror_sha256: "11dcde25b8d143f4001ccbdd818ce511e253952538204517d68e3d4bf494d4ab"
+etag: "sha256-39604d4adde0c74c311b1b08677ab1c32f1b9a598e6340c59f3e78df8d46b051"
 ---
 ## 개요
 
@@ -59,7 +59,7 @@ etag: "sha256-753ed362445edfa01219689c24f0ef5a8745f72ed886a31a969c50d988460fe0"
 
 | 코드 | 등재처 | 뜻 | 기준 문서 |
 | --- | --- | --- | --- |
-| `SERVER_INTERRUPTED` | `EngineErrorCode` const | 안전 종료 때 끝나지 못한 노드, 다시 배달된 Background 본문이 닫은 앞선 노드 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md), [Background 본문의 행](CLE-EXEC-RECOVERY-RESTORE.md#background-본문의-행) |
+| `SERVER_INTERRUPTED` | `EngineErrorCode` const | 안전 종료 때 끝나지 못한 노드와 실행, 다시 배달된 Background 본문이 닫은 앞선 노드, 재시도 턴이 도는 중에 멈춘 실행 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md), [Background 본문의 행](CLE-EXEC-RECOVERY-RESTORE.md#background-본문의-행), [멈춘 재시도 턴의 실행](CLE-EXEC-RECOVERY-LEFTOVER.md#멈춘-재시도-턴의-실행) |
 | `WORKER_HEARTBEAT_TIMEOUT` | `EngineErrorCode` const | 세그먼트 작업이 stalled 재배달(`maxStalledCount=1`) 시도를 모두 소진함. 워커 쪽 최종 실패다. 부팅 복구 스캔 재구동은 이 코드를 쓰지 않는다(재구동 불가는 `RESUME_CHECKPOINT_MISSING`). | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
 | `EXECUTION_TIME_LIMIT_EXCEEDED` | `ErrorCode` const | 엔진 수준 세그먼트 누적 시간 초과(입력 대기 시간 제외) | [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) |
 | `RESUME_FAILED` / `RESUME_CHECKPOINT_MISSING` / `RESUME_INCOMPATIBLE_STATE` | `RehydrationError.code` 리터럴 유니온 | 재개 rehydration 실패 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
@@ -100,7 +100,7 @@ etag: "sha256-753ed362445edfa01219689c24f0ef5a8745f72ed886a31a969c50d988460fe0"
 | --- | --- |
 | 원본 | `NodeExecution.error`. 개별 노드 실행이 실패할 때 기록한다. |
 | 복사 | `Execution.error`. 실행이 `failed` 로 바뀔 때 **최초 `failed` 노드 실행**의 에러 정보에 `nodeId` 를 붙여 복사한다. |
-| 직접 기록 | **복사가 유일한 채움 경로는 아니다.** 엔진 인프라 사유로 끝날 때는 복사할 노드 에러가 없어 엔진이 `Execution.error` 를 직접 쓴다. 큐 대기 한도 초과는 노드가 시작된 적이 없어 `Execution.error = { code: EXECUTION_QUEUE_WAIT_TIMEOUT, message }` 를 직접 UPDATE 한다. 이 경로의 종결 상태는 `failed` 가 아니라 **`cancelled`** 라 에러 코드 문서의 "엔진 수준 에러"(실패) 목록에는 나오지 않는다. rehydration 실패, stalled 재배달 소진, 실행 시간 한도 초과, 안전 종료도 노드 에러 복사가 아니다. `RESUME_*` 는 `cancelled`, `WORKER_HEARTBEAT_TIMEOUT` 은 `failed` 로 끝난다. 코드와 종결 상태 전체는 [상태별 종결 코드](CLE-EXEC-DATA.md#상태별-종결-코드) 에 있다. |
+| 직접 기록 | **복사가 유일한 채움 경로는 아니다.** 엔진 인프라 사유로 끝날 때는 복사할 노드 에러가 없어 엔진이 `Execution.error` 를 직접 쓴다. 큐 대기 한도 초과는 노드가 시작된 적이 없어 `Execution.error = { code: EXECUTION_QUEUE_WAIT_TIMEOUT, message }` 를 직접 UPDATE 한다. 이 경로의 종결 상태는 `failed` 가 아니라 **`cancelled`** 라 에러 코드 문서의 "엔진 수준 에러"(실패) 목록에는 나오지 않는다. rehydration 실패, stalled 재배달 소진, 실행 시간 한도 초과, 안전 종료도 노드 에러 복사가 아니다. `RESUME_*` 는 `cancelled`, `WORKER_HEARTBEAT_TIMEOUT` 은 `failed` 로 끝난다. [재시도 턴이 돌다 서버가 멈춘 실행](CLE-EXEC-RECOVERY-LEFTOVER.md#멈춘-재시도-턴의-실행)은 `failed` 그대로이고 부팅 복구 스캔이 `SERVER_INTERRUPTED` 를 쓴다. 코드와 종결 상태 전체는 [상태별 종결 코드](CLE-EXEC-DATA.md#상태별-종결-코드) 에 있다. |
 | 구조 | `{ nodeId: "uuid" \| null, code: "ERROR_CODE" \| null, message: "에러 설명", details?: {...} }`. `nodeId` 는 노드 없는 엔진 인프라 실패(워커 크래시 등)에서 `null` 이다. `code` 는 분류할 코드가 없는 일반 `catch` 경로에서 `null` 이다. `details` 는 노드 핸들러 결과의 `output_data.error.details`([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md))에서 오며 `NodeExecution.error` 표에는 없다. 억지 대체 코드를 넣지 않는 이유는 [External Interaction API](../CLE-IX/CLE-EIA.md) §6.4 에 있다. |
 | 용도 | 실행 목록에서 노드 실행을 조회하지 않고도 실행 단위로 에러 원인을 바로 볼 수 있다. |
 | 응답 마스킹 | **열거된 경로에서만** 자격 증명 값 패턴을 가린다. DB 는 원문을 보존한다. 위 "복사" 관계 때문에 **한쪽만 가리면 같은 문자열이 같은 응답에 함께 실려 방어가 뚫린다.** 그래서 가리는 경로에서는 `Execution.error` 와 `NodeExecution.error` 를 반드시 함께 가린다. "어디로 나가든 가려진다" 로 읽으면 안 된다. 적용 표면과 남은 틈은 열거로만 정의하며 목록과 개수를 여기 다시 적지 않는다. 기준은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 의 "적용 범위는 총칭이 아니라 열거다" 항목이다. 2026-08-16 부터 WebSocket `execution.node.*` 와 종결이 아닌 `execution.*` **발행** 경로도 가림 대상이다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). |
@@ -119,7 +119,7 @@ etag: "sha256-753ed362445edfa01219689c24f0ef5a8745f72ed886a31a969c50d988460fe0"
 **인덱스**: `(execution_id, id)`(V035). 한 실행의 노드 순서를 조회한다.
 
 - **다중 인스턴스 안전**: BIGSERIAL `id` 는 PostgreSQL sequence 가 매기므로 여러 백엔드 인스턴스가 동시에 INSERT 해도 순서가 결정적이다.
-- **처리 완료 로그다**: 진입 로그가 아니다. `appendExecutionPath` 호출 지점은 핸들러 실행이 끝난 뒤(`completed` 마감이나 블로킹 출력 저장 뒤) 한 곳뿐이다. 노드가 throw 해 catch 로 빠지면 기록하지 않는다. 응답의 `executionPath` 를 채우는 데만 쓰고 재개와 재구동은 읽지 않는다([되살리는 자료](CLE-EXEC-RECOVERY-RESTORE.md#되살리는-자료)).
+- **처리 완료 로그다**: 진입 로그가 아니다. 핸들러가 돌려준 결과를 저장한 뒤(`completed` 마감, 에러 포트로 보낸 `failed` 마감, 블로킹 출력 저장)에 기록한다. 컨테이너와 Parallel 은 본문이 끝나야 행을 마감하므로 본문을 돌리기 전에 기록한다. 본문이 실패해도 기록은 남는다. 서브 워크플로우가 재개된 뒤 끝난 호출 노드는 완료하거나 실패를 에러 출력으로 바꿔 그 행을 닫을 때 기록한다. `error` 포트에 연결선이 없어도 같다. 핸들러가 throw 해 `executeNode` 의 catch 로 빠지면 기록하지 않는다. 응답의 `executionPath` 를 채우는 데만 쓰고 재개와 재구동은 읽지 않는다([되살리는 자료](CLE-EXEC-RECOVERY-RESTORE.md#되살리는-자료)).
 - **응답의 `executionPath`**: 외부 API 응답의 `executionPath: string[]` 모양은 유지한다. `findById` 가 이 테이블의 정렬 쿼리(`(execution_id, id) ASC`)로 채운다. 목록 조회 응답은 N+1 을 피하려고 빈 배열을 돌려준다.
 - **옛 컬럼 없음**: `execution_path` 컬럼은 V036 에서 DROP 했다([Rationale](#execution_path-배열-대신-노드-실행-순서-로그-v035--v036)).
 
@@ -188,4 +188,5 @@ V001 은 `execution.execution_path UUID[]` 컬럼에 노드 실행 순서를 담
 ### 인증 설정 호출 집계는 실행 행을 다시 쓴다
 
 통합은 전용 `IntegrationUsageLog` 를 두지만 인증 설정의 "호출" 은 워크플로우 실행과 1:1 이다. 전용 로그를 두면 같은 사실을 두 번 기록하게 된다. 그래서 인증 설정 사용 내역은 실행 행을 트리거 조인으로 다시 쓴다.
+
 

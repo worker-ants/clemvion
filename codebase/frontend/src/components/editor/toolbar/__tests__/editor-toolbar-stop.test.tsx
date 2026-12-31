@@ -36,8 +36,13 @@ const executionState = {
   status: "running" as "idle" | "running" | "completed" | "failed" | "waiting_for_input",
   startExecution: vi.fn(),
   executionId: "e1",
+  pendingLastTurnRetry: null as { nodeExecutionId: string } | null,
 };
-vi.mock("@/lib/stores/execution-store", () => ({
+vi.mock("@/lib/stores/execution-store", async (importOriginal) => ({
+  // 재시도 대기 판정은 실제 selector 를 쓴다.
+  selectAwaitingLastTurnRetry: (
+    await importOriginal<typeof import("@/lib/stores/execution-store")>()
+  ).selectAwaitingLastTurnRetry,
   useExecutionStore: <T,>(selector: (s: typeof executionState) => T) => selector(executionState),
 }));
 
@@ -67,7 +72,7 @@ function renderToolbar() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <EditorToolbar />
+      <EditorToolbar receivingRealtime={false} />
     </QueryClientProvider>,
   );
 }
@@ -83,6 +88,7 @@ describe("EditorToolbar — Stop button", () => {
       loaded: true,
     });
     executionState.status = "running";
+    executionState.pendingLastTurnRetry = null;
   });
 
   it("shows the Stop button while running and calls executionsApi.stop on click", async () => {
@@ -97,6 +103,40 @@ describe("EditorToolbar — Stop button", () => {
 
   it("hides the Stop button when idle", () => {
     executionState.status = "idle";
+    renderToolbar();
+    expect(screen.queryByRole("button", { name: /stop/i })).not.toBeInTheDocument();
+  });
+
+  // 마지막 턴 재시도는 턴이 끝날 때까지 실행 상태가 failed 다. 서버는 그 동안의 중지를 받는다.
+  it("shows the Stop button on a failed execution while its last turn is being retried", async () => {
+    executionState.status = "failed";
+    executionState.pendingLastTurnRetry = { nodeExecutionId: "ne-1" };
+    renderToolbar();
+
+    fireEvent.click(screen.getByRole("button", { name: /stop/i }));
+    await waitFor(() => expect(stopMock).toHaveBeenCalledWith("e1"));
+  });
+
+  // 히스토리에서 다른 실행을 불러오면 도는 턴의 화면을 덮는다.
+  it("disables Execution History while the last turn is being retried", () => {
+    executionState.status = "failed";
+    executionState.pendingLastTurnRetry = { nodeExecutionId: "ne-1" };
+    renderToolbar();
+
+    fireEvent.click(screen.getByTestId("editor-toolbar-more-menu"));
+    expect(screen.getByTestId("editor-execution-history-menu")).toBeDisabled();
+  });
+
+  it("keeps Execution History available on a failed execution that is not being retried", () => {
+    executionState.status = "failed";
+    renderToolbar();
+
+    fireEvent.click(screen.getByTestId("editor-toolbar-more-menu"));
+    expect(screen.getByTestId("editor-execution-history-menu")).toBeEnabled();
+  });
+
+  it("hides the Stop button on a failed execution that is not being retried", () => {
+    executionState.status = "failed";
     renderToolbar();
     expect(screen.queryByRole("button", { name: /stop/i })).not.toBeInTheDocument();
   });

@@ -3,6 +3,11 @@ import { CALL_STACK_SCHEMA_VERSION } from '../../shared/execution-resume/resume-
 import { ParkReleaseSignal } from '../../shared/execution-resume/park-release-signal';
 import { PARK_RELEASED } from '../../shared/execution-resume/process-turn-result';
 import { NodeHandlerRegistry } from '../../nodes/core/node-handler.registry';
+import { RehydrationError } from './ai-conversation-helpers';
+import {
+  ExecutionCancelledError,
+  ExecutionTimeLimitError,
+} from './workflow-errors';
 import { AiTurnOrchestrator } from './ai-turn-orchestrator.service';
 import { FormInteractionService } from './form-interaction.service';
 import { ButtonInteractionService } from './button-interaction.service';
@@ -23,6 +28,10 @@ import {
   mockWorkflow,
   workflowId,
 } from './__test-utils__/engine-service-harness';
+import {
+  makeUpdateQb,
+  type MockUpdateQb,
+} from './__test-utils__/update-query-builder.mock';
 
 /**
  * ExecutionEngineService 단위 테스트: 재개 dispatch registry · callStack 재개 · resumeFromCheckpoint.
@@ -264,6 +273,133 @@ describe('ExecutionEngineService', () => {
           }),
         ),
       ).rejects.toMatchObject({ code: 'RESUME_CHECKPOINT_MISSING' });
+    });
+
+    // 재개 진입 claim 이 대기 행을 `running` 으로 바꾼 뒤라, 처리기가 행을 마감하지 못하고 던지면 여기서 닫는다.
+    describe('처리기가 던지면 아직 running 인 대기 행을 닫는다', () => {
+      const throwFromForm = async (err: Error, affected = 1) => {
+        const updates: MockUpdateQb[] = [];
+        mockNodeExecutionRepo.createQueryBuilder.mockImplementation(() => {
+          const qb = makeUpdateQb({ affected });
+          updates.push(qb);
+          return qb;
+        });
+        jest
+          .spyOn(handlerRegistry, 'getMetadata')
+          .mockReturnValue({ kind: 'blocking', interaction: 'form' } as never);
+        jest
+          .spyOn(formInteraction, 'processFormResumeTurn')
+          .mockRejectedValue(err);
+        const nodeExec = {
+          id: 'ne-wait',
+          nodeId: 'f1',
+          parentNodeExecutionId: 'ne-caller',
+          status: NodeExecutionStatus.RUNNING,
+          inputData: { from: 'before' },
+          startedAt: new Date(Date.now() - 5_000),
+        };
+
+        await expect(
+          (service as unknown as DispatchSubject).dispatchResumeTurn(
+            makeCtx({
+              node: { id: 'f1', type: 'form', label: '주문 폼' },
+              nodeExec,
+            }),
+          ),
+        ).rejects.toBe(err);
+        return {
+          updates,
+          nodeExec,
+          events: mockWebsocketService.emitNodeEvent.mock.calls,
+        };
+      };
+
+      it('행을 failed 로 닫고 노드 실패 이벤트를 한 번 낸다', async () => {
+        const { updates, nodeExec, events } = await throwFromForm(
+          new Error('MISSING_BUTTON_CONFIG'),
+        );
+
+        expect(updates).toHaveLength(1);
+        expect(updates[0].target).toBe('NodeExecution');
+        expect(updates[0].set).toHaveBeenCalledWith({
+          status: NodeExecutionStatus.FAILED,
+          finishedAt: expect.any(Date),
+          durationMs: expect.any(Number),
+          error: { message: 'MISSING_BUTTON_CONFIG' },
+        });
+        expect(updates[0].where).toHaveBeenCalledWith('id = :id', {
+          id: 'ne-wait',
+        });
+        expect(updates[0].andWhere).toHaveBeenCalledWith('status = :running', {
+          running: NodeExecutionStatus.RUNNING,
+        });
+        expect(nodeExec.status).toBe(NodeExecutionStatus.FAILED);
+        expect(events).toEqual([
+          [
+            'exec-1',
+            'f1',
+            'execution.node.failed',
+            expect.objectContaining({
+              nodeExecutionId: 'ne-wait',
+              parentNodeExecutionId: 'ne-caller',
+              status: NodeExecutionStatus.FAILED,
+              error: 'MISSING_BUTTON_CONFIG',
+              nodeType: 'form',
+              nodeLabel: '주문 폼',
+              input: { from: 'before' },
+            }),
+          ],
+        ]);
+      });
+
+      it('취소로 끝났으면 에러 없이 cancelled 로 닫는다', async () => {
+        const { updates, events } = await throwFromForm(
+          new ExecutionCancelledError(),
+        );
+
+        expect(updates[0].set).toHaveBeenCalledWith({
+          status: NodeExecutionStatus.CANCELLED,
+          finishedAt: expect.any(Date),
+          durationMs: expect.any(Number),
+        });
+        expect(events.map((call) => call[2])).toEqual([
+          'execution.node.cancelled',
+        ]);
+      });
+
+      it('서버가 끊은 에러는 코드를 함께 남긴다', async () => {
+        const err = new ExecutionTimeLimitError(2_000, 1_000);
+        const { updates } = await throwFromForm(err);
+
+        expect(updates[0].set).toHaveBeenCalledWith(
+          expect.objectContaining({
+            error: { code: err.code, message: err.message },
+          }),
+        );
+      });
+
+      it('처리기가 이미 닫은 행이면 이벤트를 다시 내지 않는다', async () => {
+        const { nodeExec, events } = await throwFromForm(
+          new Error('already closed'),
+          0,
+        );
+
+        expect(nodeExec.status).toBe(NodeExecutionStatus.RUNNING);
+        expect(events).toEqual([]);
+      });
+
+      it.each([
+        ['다시 기다리러 멈춘 신호', () => new ParkReleaseSignal()],
+        [
+          '재개할 수 없다는 판정(호출부가 코드와 함께 닫는다)',
+          () => new RehydrationError('RESUME_INCOMPATIBLE_STATE', '손상'),
+        ],
+      ])('%s은 행을 건드리지 않는다', async (_name, makeError) => {
+        const { updates, events } = await throwFromForm(makeError());
+
+        expect(updates).toEqual([]);
+        expect(events).toEqual([]);
+      });
     });
 
     // handleAiResumeTurn 내부 로직(ai-review W3) — dispatch 라우팅 테스트는 이 메서드를

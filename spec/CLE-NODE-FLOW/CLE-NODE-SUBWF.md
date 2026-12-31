@@ -2,19 +2,19 @@
 id: "CLE-NODE-SUBWF"
 title: "워크플로우 호출 노드"
 type: "feature"
-version: 18
+version: 19
 status: "approved"
 requirements: ["REQ-SUBWF-001", "REQ-SUBWF-002", "REQ-SUBWF-003", "REQ-SUBWF-004", "REQ-SUBWF-005", "REQ-SUBWF-006", "REQ-SUBWF-007", "REQ-SUBWF-008", "REQ-SUBWF-009", "REQ-SUBWF-010", "REQ-SUBWF-011", "REQ-SUBWF-012", "REQ-SUBWF-013", "REQ-SUBWF-014", "REQ-SUBWF-015", "REQ-SUBWF-016", "REQ-SUBWF-017", "REQ-SUBWF-018", "REQ-SUBWF-019", "REQ-SUBWF-020", "REQ-SUBWF-021", "REQ-SUBWF-022", "REQ-SUBWF-023", "REQ-SUBWF-024", "REQ-SUBWF-025", "REQ-SUBWF-026", "REQ-SUBWF-027", "REQ-SUBWF-028", "REQ-SUBWF-029", "REQ-SUBWF-030", "REQ-SUBWF-031", "REQ-SUBWF-032", "REQ-SUBWF-033"]
 basis_superseded: false
 parent: "CLE-NODE-FLOW"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-FLOW"]
 area: "CLE-NODE-FLOW"
-content_hash: "8758b15c190d60f5cda10c4fe894bc5ca55e3b67e41b6bfe8690b95e80618ab7"
+content_hash: "21c05f5d15f1b547cb846134dfef041e5e3378652297420fcb1006a300042cea"
 read_as: "approved_fallback"
-task: "CLE-T-KMNQWT"
+task: "CLE-T-ZD6VKJ"
 source_paths: ["spec/4-nodes/2-flow/1-workflow.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "b518ef1a459d445b147f895c844916dea70fb9eec9348dbb04cc1bdf7f24dddd"
-etag: "sha256-b5de6fafa0054fab5d6dd00237a05cebbf63e2c06aaecc9dd651a737e8d83d50"
+mirror_sha256: "499a0b7d2dd7287f4505ca86242bd63b13b42ba501fd6e41ef26337a1dac072c"
+etag: "sha256-1815a146de02ebed1fe7b5e71e32c5dbc230cde889abfcabb912e98bca73754f"
 ---
 > 구현 상태: 부분 구현(메타 노출 일부 미구현) · 원문: `spec/4-nodes/2-flow/1-workflow.md`, `spec/4-nodes/_product-overview.md` (§5.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -53,7 +53,7 @@ Flow 공통 규약은 [Flow 노드 공통](CLE-NODE-FLOW-COMMON.md), 노드 출�
 - REQ-SUBWF-023 IF `workflowId` 가 비어 있으면 THE SYSTEM SHALL 캔버스에 경고 `Target workflow must be selected.` 를 보이고 실행 때 사전 검증 에러로 throw 한다.
 - REQ-SUBWF-024 IF `workflowId`·`mode`·`timeout`·`inputMapping` 값이 형식에 맞지 않으면 THE SYSTEM SHALL 사전 검증 에러로 throw 한다.
 - REQ-SUBWF-025 WHEN 노드가 출력을 돌려주면 THE SYSTEM SHALL 설정 에코에 `workflowId`, `workflowName`, `mode`, `inputMapping`, `timeout` 원본을 싣는다.
-- REQ-SUBWF-026 WHEN 동기 호출이 끝나면 THE SYSTEM SHALL `meta.durationMs` 에 인라인 실행 소요 시간을 싣는다.
+- REQ-SUBWF-026 WHEN 동기 호출이 끝나면 THE SYSTEM SHALL `meta.durationMs` 에 인라인 실행 소요 시간을 싣는다(입력 대기 시간 포함).
 - REQ-SUBWF-027 WHEN 서브 워크플로우를 호출하면 THE SYSTEM SHALL `meta` 에 `recursionDepth`, `subExecutionId`, `mode` 를 싣는다. (미구현)
 - REQ-SUBWF-028 WHEN 캔버스에 노드를 그리면 THE SYSTEM SHALL `{{workflowName|fallback:workflowId}} · {{mode|default:sync}}` 형식의 설정 요약을 보인다.
 - REQ-SUBWF-029 IF `workflowId` 는 있는데 `workflowName` 이 비었으면 THE SYSTEM SHALL 캔버스에 `⚠ Missing workflow` 배지를 보인다.
@@ -151,7 +151,7 @@ flowchart TD
 4. 런타임 에러를 처리한다.
    - `executeInline`·`executeAsync` 가 throw 하면 [런타임 에러](CLE-NODE-SUBWF-OUTPUT.md#런타임-에러-port-error) 출력으로 에러 포트에 보낸다. `code` 는 실행기 에러(typed error 또는 메시지)로 정한다([에러 코드](CLE-NODE-SUBWF-OUTPUT.md#에러-코드)).
    - 예외: 아래 에러는 이 노드의 런타임 실패가 아니라서 에러 포트로 보내지 않고 그대로 다시 던진다.
-     - `ParkReleaseSignal`: 엔진이 세그먼트를 끝내고 rehydration 으로 재개한다.
+     - `ParkReleaseSignal`: 엔진이 세그먼트를 끝내고 rehydration 으로 재개한다. [대기를 막은 곳](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약)에서는 보내지 않는다.
      - 노드 취소(`AbortError`): 엔진이 이 노드 실행을 `cancelled` 로 마감한다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) 규칙 19 · 20).
      - 서버 쪽 중단(`ExecutionInterruptedError`): 엔진이 이 노드 실행을 `failed` 로 마감한다(같은 문서 규칙 23).
      - 사용자 실행 중지(`ExecutionCancelledError`): 엔진이 실행을 `cancelled` 로 마감한다(같은 문서 규칙 21).
@@ -256,7 +256,7 @@ flowchart TD
 
 대가로 호출한 쪽의 동시 실행 수 곱 상한 32 가 걸리지 않아, 바깥 Parallel 과 서브 워크플로우 맨 바깥 Parallel 의 곱은 최대 16×16 이다.
 
-기각한 대안은 서브 워크플로우도 호출한 쪽 깊이를 이어받는 안이다. 곱 상한은 지키지만 위 두 문제가 생긴다.
+기각: 호출한 쪽 깊이를 이어받는 안. 곱 상한은 지키지만 위 두 문제가 생긴다.
 
 **기존 워크플로우 영향**: 서브 워크플로우 안 병렬 분기가 동시에 실행되고, Parallel 로 끝나는 서브 워크플로우의 `output.result` 가 `{ branches, count, skipped? }` 가 됐다. 깊이 3 이 되는 옛 그래프는 이 노드의 `error` 포트로 간다.
 
@@ -276,7 +276,7 @@ NERV Task `CLE-T-WZ77R2` 에서 정했다. 한도를 노드 취소 신호로 거
 
 실패 출력을 정한 REQ-SUBWF-018 은 대기 여부를 조건으로 두지 않는다. 같은 서브 워크플로우가 중간에 입력을 기다렸는지에 따라 호출 노드 출력이 달라지면 사용자가 에러 연결선으로 짠 처리가 돌기도 하고 안 돌기도 한다. 출력은 핸들러와 같은 함수로 만들어 두 경로가 갈라지지 않게 했다.
 
-기각한 대안은 재개 뒤 실패를 실행 전체 실패로 마감하던 종전 동작이다. 같은 이유로 버렸다.
+같은 이유로 재개 뒤 실패를 실행 전체 실패로 마감하던 종전 동작은 버렸다.
 
 **기존 워크플로우 영향**: 호출 노드에 에러 연결선이 있으면 재개 뒤 실패가 이제 그 연결선으로 간다.
 
@@ -306,10 +306,9 @@ NERV Task `CLE-T-WZ77R2` 에서 정했다. 한도를 노드 취소 신호로 거
 
 - 막지 않는다: 값이 조용히 빠져 원인을 찾기 어렵다.
 - 그래프 경고만 띄운다: 저장은 되므로 경고를 지나치면 같은 문제가 남는다.
-- 편집기에서만 막는다: API 로 저장하거나 가져오면 그대로 들어온다.
+- 편집기에서만 막는다: API 저장과 가져오기로 들어온다.
 
-이미 저장된 매핑은 따로 옮기지 않고 다음 저장에서 거부한다. 실행은 지금도 그 항목을 빼므로 동작이 바뀌지 않는다. 기각한 대안:
+이미 저장된 매핑은 다음 저장에서 거부한다. 실행은 그 항목을 빼므로 동작이 바뀌지 않는다. 기각한 대안:
 
 - 매핑이 바뀐 노드만 거부한다: 저장할 때마다 저장된 노드와 비교해야 하고, 손대지 않은 매핑은 계속 말없이 빠진다.
 - 데이터 이전으로 지운다: 작성자 모르게 설정이 바뀌고, 버전 스냅샷과 내보낸 파일에는 그대로 남는다.
-

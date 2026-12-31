@@ -81,6 +81,7 @@ export function applyExecutionSnapshot(
     addNodeResult,
     completeExecution,
     failExecution,
+    cancelExecution,
     pauseForForm,
     pauseForButtons,
     pauseForConversation,
@@ -176,7 +177,7 @@ export function applyExecutionSnapshot(
     return;
   }
   if (execution.status === "cancelled") {
-    failExecution("Execution cancelled");
+    cancelExecution();
     return;
   }
   if (execution.status === "running" && prevStatus === "waiting_for_input") {

@@ -535,6 +535,12 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
         .filter((c: unknown[]) => c[2] === 'execution.node.failed')
         .map((c: unknown[]) => c[3] as Record<string, unknown>);
 
+    /** 노드 실행 순서 로그에 남은 노드 ID. 남긴 순서대로다. */
+    const loggedNodes = () =>
+      h.mockExecutionNodeLogRepo.insert.mock.calls.map(
+        (c: unknown[]) => (c[0] as { nodeId: string }).nodeId,
+      );
+
     /**
      * gate 에서 대기했다가 재개해 호출 스택을 끝까지 구동한다. 재개 턴은 gate 출력을 쓰고 이어 가며,
      * `turnError` 를 주면 그 에러로 실패한다. `gateParent` 는 대기 노드 행의 부모 행(가장 안쪽 호출 노드 행)이다.
@@ -647,6 +653,8 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
       expect(nodeFailedEvents()).toContainEqual(
         expect.objectContaining({ nodeExecutionId: 'ne-wf-top' }),
       );
+      // 대기 없이 실패한 호출 노드처럼 실행 순서 로그에 남고, 에러 분기 노드가 그 뒤에 온다.
+      expect(loggedNodes()).toEqual(['wf-top', 'top-err']);
     });
 
     it('에러 연결선이 없으면 ERROR_PORT_FALLBACK 으로 실행을 실패로 마감한다', async () => {
@@ -665,6 +673,7 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
       });
       expect(ran).toEqual([]);
       expect(row.status).toBe(NodeExecutionStatus.FAILED);
+      expect(loggedNodes()).toEqual(['wf-top']);
     });
 
     it('호출 노드 행을 찾지 못해도 같은 에러 출력을 넣고 연결선이 없으면 ERROR_PORT_FALLBACK 으로 마감한다', async () => {
@@ -713,6 +722,7 @@ describe('ExecutionEngineService — 동기 서브 워크플로우', () => {
       });
       expect(finalize).not.toHaveBeenCalled();
       expect(ran).toEqual(['top-err']);
+      expect(loggedNodes()).toEqual(['wf-top', 'top-err']);
       expect(savedExecution.resumeCallStack).toBeNull();
       // 닫을 행이 없으니 행 마감과 노드 실패 이벤트는 생략한다.
       const wfTopFailed =

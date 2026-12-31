@@ -16,6 +16,7 @@ import {
   NodeExecution,
   NodeExecutionStatus,
 } from '../node-executions/entities/node-execution.entity';
+import { isRetryingLastTurn } from '../executions/utils';
 import { Node } from '../nodes/entities/node.entity';
 import { ExecutionContext } from '../../nodes/core/node-handler.interface';
 import { ExecutionContextService } from './context/execution-context.service';
@@ -51,12 +52,14 @@ import {
   type NodeRow,
   type ParentChain,
 } from './retry-call-path';
+import { RehydrationError } from './ai-conversation-helpers';
 import { AiTurnOrchestrator } from './ai-turn-orchestrator.service';
 import {
   ENGINE_DRIVER,
   type RetryEngineDriver,
 } from './engine-driver.interface';
 import { resolveExecutionOutputValue } from './handler-output.adapter';
+import { closeRowIfRunning } from './utils/close-running-row';
 import { restoredCallOf } from './utils/restored-step';
 
 /**
@@ -82,8 +85,8 @@ const RETRY_STATE_PARAMS = { [RETRY_STATE_PARAM]: RETRY_STATE_KEY } as const;
 export const RETRY_LAST_TURN_DELIVERY_CLAIM = 'retry-self-claim' as const;
 
 /**
- * 이 배달로는 재진입하지 않는다는 판정(`admitReentry`). `message` 는 새 행의 에러 메시지가 되어 REST · WS 로 나가므로
- * 고정 문자열만 쓴다.
+ * 이 배달로는 턴을 돌리지 않는다는 판정(`admitReentry`, 실행 단위 claim 뒤의 준비). `message` 는 새 행과 실행의 에러
+ * 메시지가 되어 REST · WS 로 나가므로 고정 문자열만 쓴다.
  */
 class ReentryRejectedError extends Error {
   constructor(message: string) {
@@ -232,7 +235,7 @@ export class RetryTurnService {
     //      바꾸므로 지금은 아직 `failed` 로 읽힌다. 소비하기 전에 거절해야 그 턴이
     //      끝난 뒤 다시 시도할 수 있다. 판정은 워커의 조건부 UPDATE 가 하고 이
     //      확인은 앞단 거름망이다.
-    if (execution.finishedAt == null) {
+    if (isRetryingLastTurn(execution)) {
       throw InvalidExecutionStateError.retryInProgress(
         `retry_last_turn: another retry of execution ${executionId} is running`,
       );
@@ -411,7 +414,7 @@ export class RetryTurnService {
    *
    * 턴 끝 전이(`state/state-machine.ts` · EES)는 바꾸지 않는다. claim 표시가
    * finished_at 이라 이긴 쪽이 턴 도중 죽으면 실행이 `failed` · finished_at 없음으로
-   * 남고, 그동안 형제 재시도는 거절된다. 그 창은 `_retryState` 의 60분 TTL 안이다.
+   * 남고, 그동안 형제 재시도는 거절된다. 부팅 스캔(`closeInterruptedRetryExecutions`)이 그 실행을 마감하면 풀린다.
    * 거절된 배달이 소비한 `_retryState` 는 되살리지 않는다. 그래프를 읽지 못한 배달도 같다.
    */
   async applyRetryLastTurn(
@@ -459,24 +462,30 @@ export class RetryTurnService {
     const callRows: NodeRow[] = [];
 
     try {
-      const { context, resumeState, initialAction } =
-        await this.prepareRetryContext(
-          admitted,
-          spawnedRow,
-          retryState,
-          callRows,
-        );
-
-      // NODE_STARTED (spawn 된 row) emit. Execution status 전이는 finalizeAiNode 가
-      // 담당한다 — 성공 종결 시 COMPLETED 분기가 FAILED → RUNNING (state-machine.ts
-      // 의 retry 전용 전이) 을 수행하고, 재실패 시 catch 가 FAILED 로 직접 마감한다.
-      // 여기서 미리 RUNNING 으로 옮기면 finalizeAiNode 의 RUNNING → RUNNING 전이가
-      // invalid 가 되므로 전이를 finalize 단계로 미룬다.
-      // 새 행의 `_retryState` 는 위 claim 직후 지웠으므로 `input` 에 실리지 않는다
-      // (`review/code/2026/07/30/11_41_20` W6. 회귀 테스트로 잠금).
-      for (const started of [...callRows, { row: spawnedRow, node }]) {
-        await this.emitNodeStarted(executionId, started);
-      }
+      // 여기서 난 예외의 문구는 DB 에러나 복원 판정의 내부 문구라 행과 이벤트에 싣지 않는다.
+      const { context, resumeState, initialAction } = await this.admissionStep(
+        executionId,
+        'execution context could not be restored',
+        async () => {
+          const prepared = await this.prepareRetryContext(
+            admitted,
+            spawnedRow,
+            retryState,
+            callRows,
+          );
+          // NODE_STARTED (spawn 된 row) emit. Execution status 전이는 finalizeAiNode 가
+          // 담당한다 — 성공 종결 시 COMPLETED 분기가 FAILED → RUNNING (state-machine.ts
+          // 의 retry 전용 전이) 을 수행하고, 재실패 시 catch 가 FAILED 로 직접 마감한다.
+          // 여기서 미리 RUNNING 으로 옮기면 finalizeAiNode 의 RUNNING → RUNNING 전이가
+          // invalid 가 되므로 전이를 finalize 단계로 미룬다.
+          // 새 행의 `_retryState` 는 위 claim 직후 지웠으므로 `input` 에 실리지 않는다
+          // (회귀 테스트로 잠금).
+          for (const started of [...callRows, { row: spawnedRow, node }]) {
+            await this.emitNodeStarted(executionId, started);
+          }
+          return prepared;
+        },
+      );
 
       // exec-park D6 full B3 — 옛 runAiConversationLoop(initialAction) 장수 루프 replay
       // 를 turn-park 모델의 단발 처리기로 이관한다. processAiResumeTurn 이 마지막 turn
@@ -514,13 +523,23 @@ export class RetryTurnService {
       // (FAILED 면 processAiResumeTurn 내 finalizeAiNode 가 sentinel throw → 아래 catch.)
       await this.resumeGraphAfterRetry(execution, executionId, context, node);
     } catch (err: unknown) {
+      // 턴이 도는 사이 호출 노드가 지워졌으면 그래프를 이어 가다 복원 에러가 난다. 그 문구에는 노드 ID 와 내부 사정이
+      // 들어 있어 로그에만 남긴다. 거절은 턴 전에 판정한다(`loadCallPath`).
+      const cause =
+        err instanceof RehydrationError
+          ? this.reentryFailure(
+              executionId,
+              'caller nodes could not be resumed',
+              err,
+            )
+          : err;
       // 노드가 먼저 끝나고 실행이 끝난다. 새 행이 아직 `running` 이면 여기서
       // 마감한다(CLE-T-DJ3VC8). 호출 노드 행은 안쪽부터 닫는다.
-      await this.closeRowIfRunning(spawnedRow, node, executionId, err);
+      await this.closeRowIfRunning(spawnedRow, node, executionId, cause);
       for (const { row, node: caller } of callRows.reverse()) {
-        await this.closeRowIfRunning(row, caller, executionId, err);
+        await this.closeRowIfRunning(row, caller, executionId, cause);
       }
-      await this.failRetryExecution(execution, executionId, err);
+      await this.failRetryExecution(execution, executionId, cause);
     } finally {
       // 실행 단위 claim 을 이긴 뒤라 이 실행의 context 를 쓰는 재시도는 이 배달뿐이다.
       this.contextService.deleteContext(executionId);
@@ -639,7 +658,7 @@ export class RetryTurnService {
     }
   }
 
-  /** 재진입 준비 한 단계. 예외가 나면 원인은 로그에만 남기고 어느 단계인지만 적은 거절로 바꾼다. */
+  /** 턴에 들어가기 전의 한 단계. 예외가 나면 원인은 로그에만 남기고 어느 단계인지만 적은 거절로 바꾼다. */
   private async admissionStep<T>(
     executionId: string,
     failure: string,
@@ -868,9 +887,10 @@ export class RetryTurnService {
    * 함께 쓰므로 `failed` 실행에는 늘 finished_at 이 있다. 그래서 비운 finished_at 을
    * 「재시도 턴이 도는 중」 표시로 쓴다. 턴 끝 전이가 finished_at 을 다시 쓰거나
    * 상태를 바꾸면 표시가 풀린다. 이긴 쪽이 턴 도중 죽으면 표시가 남아 형제 재시도가
-   * 거절된다. 그 창은 `_retryState` 의 60분 TTL 안이다.
+   * 거절되고, 부팅 스캔(`closeInterruptedRetryExecutions`)이 그 실행을 마감할 때 풀린다.
    *
-   * 부른 실행을 지켜보는 `awaited-child.ts` 의 `watchCaller` 도 이 표시를 읽는다.
+   * 표시가 있는지는 `executions/utils/last-turn-retry.ts` 의 판정으로 읽는다. 이 claim 은 표시가 없는
+   * `failed` 실행(finished_at 이 있는 실행)만 고르므로 그 판정을 쓰지 않고 조건을 직접 쓴다.
    */
   private async claimFailedExecution(
     executionId: string,
@@ -922,92 +942,28 @@ export class RetryTurnService {
 
   /**
    * 이 재시도가 만든 행이 아직 `running` 이면 마감한다. 재시도할 노드의 새 행과 호출 노드의 새 행(`openCallRows`)에
-   * 쓴다. 부르는 때는 두 가지다.
+   * 쓴다. 규칙은 공용 함수(`utils/close-running-row.ts`)가 정한다. 부르는 때는 두 가지다.
    *
    * - 재진입하지 않을 때(`admitReentry` 의 거절). 워커 진입에서 거절했거나(CLE-T-T9HZX7),
    *   그래프를 읽지 못했거나(CLE-T-HBTKJ5), 그 밖의 준비가 예외로 끝난 경우다
    *   (CLE-T-AMTCYH). 명령 ack 는 이미 성공으로 나갔으므로 클라이언트는 이
    *   `node.failed` 로 거절을 안다.
    * - 재진입이 예외로 끝났을 때(CLE-T-DJ3VC8).
-   *
-   * 보통은 `finalizeAiNode` 가 새 행을 `failed`(재실패)나 `cancelled`(취소 가드)로
-   * 마감한 뒤 던진다. 그 전에 던지는 경로(예: COMPLETED 분기의 `assertTransition`
-   * 동기 throw)는 새 행을 `running` 으로 남긴다. 실행은 `failRetryExecution` 이
-   * 종결하므로 그 행은 stale RUNNING 실행 재구동에 걸리지 않는다. 부팅 스캔의 「종결된 실행 아래
-   * 남은 노드 실행 행」 정리 단계(`closeOrphanRunningNodeExecutions`, CLE-T-CCEQEC)가 30분 뒤에야 닫으므로
-   * 그동안 `running` 으로 보이지 않게 여기서 바로 닫는다.
-   *
-   * in-memory `row.status` 로는 판정하지 않는다. 턴이 DB 행을 다른 엔티티로
-   * 저장할 수 있어서다. 조건부 UPDATE(`status = 'running'`)로 이미 마감된 행은
-   * 건드리지 않고, 1행을 바꿨을 때만 NODE_FAILED · NODE_CANCELLED 를 낸다. 취소면
-   * error 를 싣지 않는다(`failRetryExecution` 의 취소 처리와 같다). 이 정리가
-   * 실패해도 실행 종결은 막지 않는다. 로그만 남긴다.
    */
   private async closeRowIfRunning(
     row: NodeExecution,
-    // 노드 조회부터 실패하면 없다. 그때는 이벤트에 노드 종류와 이름을 싣지 못한다.
     node: Node | null,
     executionId: string,
     error: unknown,
   ): Promise<void> {
-    const isCancelled = error instanceof ExecutionCancelledError;
-    const status = isCancelled
-      ? NodeExecutionStatus.CANCELLED
-      : NodeExecutionStatus.FAILED;
-    const errMessage = error instanceof Error ? error.message : String(error);
-    const finishedAt = new Date();
-    const durationMs = resolveTerminalDurationMs({
-      startedAt: row.startedAt,
-      finishedAt,
-      durationMs: null,
-    });
-    try {
-      const result = await this.nodeExecutionRepository
-        .createQueryBuilder()
-        .update(NodeExecution)
-        .set({
-          status,
-          finishedAt,
-          durationMs,
-          ...(isCancelled ? {} : { error: { message: errMessage } }),
-        })
-        .where('id = :id', { id: row.id })
-        .andWhere('status = :running', {
-          running: NodeExecutionStatus.RUNNING,
-        })
-        .execute();
-      if ((result.affected ?? 0) !== 1) return;
-      row.status = status;
-      row.finishedAt = finishedAt;
-      row.durationMs = durationMs;
-      if (!isCancelled) row.error = { message: errMessage };
-      this.logger.warn(
-        `applyRetryLastTurn: row ${row.id} closed as ${status}: ${errMessage}`,
-      );
-      await this.eventEmitter.emitNode(
-        executionId,
-        row.nodeId,
-        isCancelled ? NodeEventType.NODE_CANCELLED : NodeEventType.NODE_FAILED,
-        {
-          nodeExecutionId: row.id,
-          parentNodeExecutionId: row.parentNodeExecutionId ?? undefined,
-          status,
-          ...(isCancelled ? {} : { error: errMessage, duration: durationMs }),
-          ...(node
-            ? { nodeType: node.type, nodeLabel: node.label ?? node.type }
-            : {}),
-          input: row.inputData,
-          startedAt: row.startedAt?.toISOString?.(),
-          finishedAt: finishedAt.toISOString(),
-        },
-      );
-    } catch (closeErr: unknown) {
-      this.logger.error(
-        `applyRetryLastTurn: failed to close row ${row.id} after re-entry threw: ${
-          closeErr instanceof Error ? closeErr.message : String(closeErr)
-        }`,
-      );
-    }
+    await closeRowIfRunning(
+      {
+        nodeExecutions: this.nodeExecutionRepository,
+        eventEmitter: this.eventEmitter,
+        logger: this.logger,
+      },
+      { row, node, executionId, error, source: 'applyRetryLastTurn' },
+    );
   }
 
   /**

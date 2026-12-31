@@ -754,6 +754,9 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
 
       expect(runtime.runTurn).not.toHaveBeenCalled();
       expect(JSON.stringify(rows)).toContain(
+        'CONTAINER_INVALID_CHILD: Blocking node',
+      );
+      expect(JSON.stringify(rows)).toContain(
         'inside container \\"each\\" is not supported',
       );
     });

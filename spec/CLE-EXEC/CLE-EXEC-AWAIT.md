@@ -2,19 +2,19 @@
 id: "CLE-EXEC-AWAIT"
 title: "결과를 기다리는 자식 실행"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "6f1b858253f5d5395f1dd7ddb26e109feb3facea359a9137eb21d2865385afe3"
+content_hash: "2a595b58200d4bb29eee722a4eff07c67de001adc5d2d6acaf70439a711391cb"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "38ffefb9e6d66a7235908b970f3d9f1db2e3b5e587d8626ab4e5cf34a723081f"
-etag: "sha256-1e1319d570b4bd9c31cd44f6c4ee6a5dd335b2b9274fb8ca82b05509c931e3ce"
+mirror_sha256: "d9483f85b0f80dcbe27ff5a7f4730e2139163a65eab429b2a8cb8eb9458abe34"
+etag: "sha256-3b133474f62cc663afb5d7c78a99a0fdabaadedf7ef9f16e299cfa0f8dd9f8ac"
 ---
 > 구현 상태: 구현됨 · 원문: 없음(2026-12-26 에 새로 정한 규칙) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -175,7 +175,7 @@ sequenceDiagram
 - 사용자 중지는 신호를 만들지 않고 행만 바꾼다([노드 취소](CLE-EXEC-CANCEL.md) 규칙 7). 재개 턴에는 엔진 신호가 없다. 그래서 신호만으로는 부모의 끝을 알 수 없다.
 - 다른 도구 호출은 부모가 끝나도 시한까지 그대로 둔다. 자식 실행은 여러 노드가 이어서 돌아 그 사이에 쓰기가 더 나갈 수 있으므로 1초마다 본다.
 - 마지막 턴 재시도에서는 실행이 처음부터 `failed` 라 상태만으로 끝을 알 수 없다. 그래서 재시도 턴이 도는 동안 비어 있는 `finished_at` 을 함께 본다. 재시도끼리 겹치지 않게 막는 [실행 단위 claim](CLE-EXEC-STATE-RETRY.md) 이 쓰는 표지와 같다(2026-12-27 고침).
-- 재시도 턴이 도는 중에 서버가 죽으면 `finished_at` 이 빈 채로 남는다. 자식도 같은 인스턴스에서 돌아 함께 멈추므로 이 표지를 보고 계속 도는 자식은 없다.
+- 재시도 턴이 도는 중에 서버가 죽으면 `finished_at` 이 빈 채로 남는다. 자식도 같은 인스턴스에서 돌아 함께 멈추므로 이 표지를 보고 계속 도는 자식은 없다. 남은 표지는 부팅 복구 스캔이 푼다([멈춘 재시도 턴의 실행](CLE-EXEC-RECOVERY-LEFTOVER.md#멈춘-재시도-턴의-실행)).
 - 기각: 처음 읽은 상태가 `failed` 면 재시도로 보는 안. 처음에는 이렇게 했다. 첫 조회가 실패하거나 늦은 사이 부른 실행이 정말 실패하면 재시도로 잘못 보아 자식이 시한까지 돌았다. 재시도 턴이 다시 실패해도 알 수 없었다.
 - 기각: 재개 턴에 엔진 신호를 넘기는 안. AI 노드를 포함한 모든 재개 턴의 규칙이 바뀐다.
 
@@ -202,4 +202,3 @@ sequenceDiagram
 
 - 부른 노드 실행이 지워질 때 `ON DELETE SET NULL` 이면 표시가 사라져 버려진 자식이 재구동 대상이 된다. CASCADE 면 자식의 기록이 함께 사라진다.
 - 값은 표시와 추적에만 쓰고 조인하지 않는다. `execution.single_node_id` 도 FK 가 없다.
-

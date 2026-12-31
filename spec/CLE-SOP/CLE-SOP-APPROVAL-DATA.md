@@ -2,19 +2,19 @@
 id: "CLE-SOP-APPROVAL-DATA"
 title: "SOP 승인 요청 — 데이터 모델과 API"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-APPROVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-APPROVAL"]
 area: "CLE-SOP"
-content_hash: "abbe278e27cf8149607e5f336d95b0d514b7dd93393788fe1b1c34c7d6bf6b0b"
+content_hash: "3160d158d80fb8bc8fd676a39cbb942cdd02324ae1b89cacc6f2948f62b9c5d6"
 read_as: "approved_fallback"
-task: "CLE-T-GX65PJ"
+task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "428d99a5ad0612872f3987085b30b6108246872c58ad59c2ddf4b3213d49495b"
-etag: "sha256-616e60571fc010ae525955cae4846579eb62ce3ec90508ec80050a65f9aedd27"
+mirror_sha256: "1b18819797c908b28811d016b0e1d513a2afa64aa2eebbd171453c62da6c400c"
+etag: "sha256-854995b406d1fdf447d01013e713e44e221e99fa01f10733e7f2840b02640237"
 ---
 > 구현 상태: 구현됨 · 상위: [SOP 승인 요청](CLE-SOP-APPROVAL.md) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -143,7 +143,7 @@ CHECK 로 아래를 지킨다.
 
 끝난 실행은 상태가 `completed` · `failed` · `cancelled` 이고 `finished_at` 이 채워진 실행이다. 정리 작업과 결정 API 가 이 뜻으로 판정한다. 목록 API 는 저장된 상태를 그대로 돌려준다. 그래서 정리 작업이 닫을 때까지는 끝난 실행의 요청도 `pending` 으로 보이고 결정하면 409 다. [재시도 턴](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작)이 도는 동안의 실행은 `failed` 이지만 `finished_at` 이 비어 있어서 끝난 실행이 아니다.
 
-재시도 턴이 도는 중에 서버가 죽으면 실행은 `finished_at` 이 빈 `failed` 로 남는다. 정리 작업은 그런 실행의 요청이 `updated_at` 에서 1시간과 재시도할 수 있는 시간([`_retryState` 의 유효 시간](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작), 기본 60분) 가운데 긴 쪽을 넘기면 끝난 실행의 요청처럼 닫는다. 1시간은 턴 하나가 도는 시간보다 길다.
+재시도 턴이 도는 중에 서버가 죽으면 실행은 [부팅 복구 스캔이 닫을 때까지](../CLE-EXEC/CLE-EXEC-RECOVERY-LEFTOVER.md#멈춘-재시도-턴의-실행) `finished_at` 이 빈 `failed` 로 남는다. 정리 작업은 그런 실행의 요청이 `updated_at` 에서 1시간과 재시도할 수 있는 시간([`_retryState` 의 유효 시간](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작), 기본 60분) 가운데 긴 쪽을 넘기면 끝난 실행의 요청처럼 닫는다. 1시간은 턴 하나가 도는 시간보다 길다.
 
 반영하지 않은 결정이나 만료는 `applied_at` 과 `result` 가 모두 빈 행이다. 닫으면서 `result` 를 채운 행은 들지 않는다. [유휴 회수](CLE-SOP-APPROVAL.md#실행-유지)와 절차집 삭제도 이 뜻으로 판정한다.
 
@@ -254,5 +254,6 @@ DB 에 원문을 두고 나갈 때만 가리는 [기본 원칙](../CLE-API/CLE-A
 - 닫혔다가 다시 열린 요청도 같다. 닫을 때 정한 결과가 `failed` 나 `not_applied` 이면 실행 시작 표시를 지워 다시 판정하게 한다. 표시만 남으면 결과를 모르는 실행과 구분되지 않는다.
 - 기각: 다시 열 때 `result` 를 남겨 구분하는 안. 반영하지 않은 결정을 `result` 가 빈 행으로 찾으므로 결정 턴이 그 요청을 받지 못한다.
 - 기각: 모든 재처리에서 판정을 건너뛰는 안. 실패한 쓰기를 다시 부르는 재시도가 바뀐 역할과 조건을 보지 않게 된다.
+
 
 

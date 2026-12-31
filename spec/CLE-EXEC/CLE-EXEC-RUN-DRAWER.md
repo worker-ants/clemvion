@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-DRAWER"
 title: "에디터 실행과 디버깅 — 실행 결과 드로어"
 type: "design"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "4fa2acd1d2d44c9374d53be847a887e5efbcf0e8fbf452abf97be7f677c18803"
+content_hash: "f2d7ed79ead2db570146c0ea4b0f21ede30fd0f3ad735fba9e0d40c45b8b5af4"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "7499d755257ec01e5dcfd20e2c38fe569591e0bfddbe4e8a2d464dc4fe2d1f85"
-etag: "sha256-2cf59723b366d23b714243bd68cf3cec2ee7a30d16a9c703131281bc882ff053"
+mirror_sha256: "466b8120bb56eb769ed49d62198a1efe23e348d5f7923ba20b827fda4149c5eb"
+etag: "sha256-596c4c221d59119761776f8b3b6d68f80738f58b21eb2b529cd011d05e919c08"
 ---
 ## 개요
 
@@ -221,7 +221,7 @@ flowchart TD
 
 1. 누르면 `execution.retry_last_turn` 명령을 보낸다. 노드 상태가 `running` 으로 바뀌고 버튼 자리가 스피너로 바뀐다.
 2. 새 `ai_assistant` 턴이 오면 스레드에 자연 순서로 추가되고 입력 영역이 일반 textarea 로 돌아온다.
-3. 서버가 재시도 턴을 들이지 않으면(같은 실행의 다른 재시도 턴이 먼저 들어갔거나 실행이 더는 `failed` 가 아님) ack 는 성공이어도 그 노드의 새 노드 실행 행에 `node.failed` 만 온다. 이때 스피너와 응답 대기 표시를 끝낸다. 새 행은 실행 트리에 `failed` 로 남는다. 서버 규칙은 [마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작) 에 있다.
+3. 서버가 재시도 턴을 들이지 않으면 ack 는 성공이어도 그 노드의 새 노드 실행 행에 `node.failed` 만 온다. 이때 스피너와 응답 대기 표시를 끝낸다. 새 행은 실행 트리에 `failed` 로 남는다. 들이지 않는 조건은 [마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작) 에 있다.
 4. `retryable === false` 이거나 `system_error` 가 스레드 마지막이 아니면 일반 입력 영역을 표시한다. 정보 추출기 항목은 `retryable` 이어도 일반 입력 영역을 표시한다(마지막 턴 재시도를 받지 않는다).
 
 이 매핑의 시각 규칙과 회귀 시나리오(CT-S9~S11)는 [대화 미리보기](CLE-EXEC-PREVIEW.md) 가 정한다.

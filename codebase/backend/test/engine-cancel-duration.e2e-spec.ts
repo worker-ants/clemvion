@@ -438,6 +438,28 @@ describe('엔진 마감 경로의 RETURNING 이 duration_ms 를 종결 이벤트
       expect(detail.body.data.activeRunningMs).toBe(after.active_running_ms);
     });
 
+    // 마지막 턴 재시도는 실행을 failed 로 둔 채 종료 시각만 비우고 돈다.
+    it('마지막 턴을 재시도하는 실행은 중지할 수 있고, 이미 끝난 failed 실행은 중지할 수 없다', async () => {
+      const retrying = await insertExecution(ExecutionStatus.FAILED);
+      await db.query('UPDATE execution SET finished_at = NULL WHERE id = $1', [
+        retrying,
+      ]);
+      const ended = await insertExecution(ExecutionStatus.FAILED);
+      await db.query('UPDATE execution SET finished_at = NOW() WHERE id = $1', [
+        ended,
+      ]);
+      const endedBefore = await readTiming(ended);
+
+      expect((await restStop(retrying)).status).toBe(200);
+      const stopped = await readTiming(retrying);
+      expect(stopped.status).toBe(ExecutionStatus.CANCELLED);
+      expect(stopped.finished_ms).not.toBeNull();
+      expect(stopped.duration_ms).not.toBeNull();
+
+      expect((await restStop(ended)).status).toBe(422);
+      expect(await readTiming(ended)).toEqual(endedBefore);
+    });
+
     it('구간 시작이 중지 시각보다 미래면(시계 어긋남) 더하는 값은 0 이다', async () => {
       const executionId = await insertExecution(ExecutionStatus.RUNNING);
       await db.query(

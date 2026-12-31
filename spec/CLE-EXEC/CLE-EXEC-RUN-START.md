@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-START"
 title: "에디터 실행과 디버깅 — 실행 시작·중지와 캔버스 표시"
 type: "design"
-version: 8
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "8893e25cd8e2fa9173f9f5ba6401bdbd6e632c044957c5f60e61817841bbff5a"
+content_hash: "a3b5ba969d0255f0eddd01d30be4b3d2dd455020cfd8e57bf7046ec035b27267"
 read_as: "approved_fallback"
-task: "CLE-T-ZEB8Y6"
+task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "86820044765e7e1d18dd6be4d3be061c44471033d4923c0fb9eb2ee2a59d76e8"
-etag: "sha256-611810fbc0eda52bea4b04224b5ece730f34f20e960970a245462462271286ee"
+mirror_sha256: "d88cf214e7e0e41364fcbbd013e7160164384980027c1e5b11af63ce253d0523"
+etag: "sha256-6da593b20b1667e3585d70e4f97577ade277273ccad4eb8bf8a077f9c90e767c"
 ---
 ## 개요
 
@@ -150,10 +150,11 @@ AI 에이전트 노드가 멀티턴으로 입력을 기다리면 다음처럼 �
 
 | 항목 | 설명 |
 | --- | --- |
-| 버튼 | 실행 상태 바의 중지 버튼 |
+| 버튼 | 실행 상태 바의 중지 버튼. [다시 시도]를 보낸 편집기에서는 마지막 턴을 재시도하는 동안에도 보인다. 재시도하는 동안의 실행 상태는 `failed` 라서 새로고침한 화면과 같은 실행을 연 다른 화면에는 보이지 않는다. 그때는 중지 API 로만 멈출 수 있다 |
 | 동작 | 현재 실행 중인 노드가 끝난 뒤 멈춘다 (graceful) |
 | 강제 중단 | 중지 버튼을 3초 이상 누르면 즉시 중단한다(Force). 정의가 갈린다. [미결 사항](CLE-EXEC-RUN.md#미결-사항) 참조 |
 | 결과 상태 | 실행 상태 `cancelled` |
+| 화면 반영 | 실행의 실시간 이벤트를 받는 편집기는 중지 응답이 `cancelled` 면 실행을 바로 끝난 상태로 바꾼다. 실행이 중지를 알아채기 전에 스스로 끝나면 `execution.cancelled` 이벤트가 나가지 않기 때문이다([DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드)). 실시간 이벤트를 받지 못하는 동안에는 중지 응답으로 바꾸지 않고 스냅샷이나 [REST 폴링 대체 경로](CLE-EXEC-RUN-SYNC.md#노드-결과-수집) 의 응답을 기다린다. 중지 응답에는 노드 실행 행이 없어서 이 응답으로 실행을 끝내면 폴링도 멈추고 돌던 노드가 「실행 중」으로 남는다. 입력 대기 중의 중지는 큐를 거쳐 처리되므로 응답이 아직 `waiting_for_input` 일 수 있고 그때는 이벤트를 받고 바꾼다. 같은 실행을 열어 둔 다른 화면은 이벤트가 없으면 새로고침하거나 [REST 폴링 대체 경로](CLE-EXEC-RUN-SYNC.md#노드-결과-수집) 로 응답을 받아야 취소를 안다 |
 | 권한 | 편집자 이상. 뷰어에게는 중지 버튼이 보이지 않고(프런트 `canEdit` 가드), 서버도 `@Roles('editor')` 로 403 을 낸다. 근거는 [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md) 권한 매트릭스의 "Workflow 실행" 행(소유자·관리자·편집자 허용, 뷰어 불가)이다 |
 
 중지는 REST `POST /api/executions/:id/stop` 으로 보낸다. 진행 중인 노드가 중지를 언제 알아채는지는 [노드 취소](CLE-EXEC-CANCEL.md) 가 정한다.

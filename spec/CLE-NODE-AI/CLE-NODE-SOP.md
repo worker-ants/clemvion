@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP"
 title: "SOP 에이전트 노드"
 type: "feature"
-version: 28
+version: 29
 status: "approved"
 requirements: ["REQ-SOPNODE-001", "REQ-SOPNODE-002", "REQ-SOPNODE-003", "REQ-SOPNODE-004", "REQ-SOPNODE-005", "REQ-SOPNODE-006", "REQ-SOPNODE-007", "REQ-SOPNODE-008", "REQ-SOPNODE-009", "REQ-SOPNODE-010", "REQ-SOPNODE-011", "REQ-SOPNODE-012", "REQ-SOPNODE-013", "REQ-SOPNODE-014", "REQ-SOPNODE-015", "REQ-SOPNODE-016", "REQ-SOPNODE-017", "REQ-SOPNODE-018", "REQ-SOPNODE-019", "REQ-SOPNODE-020", "REQ-SOPNODE-021", "REQ-SOPNODE-022", "REQ-SOPNODE-023", "REQ-SOPNODE-024", "REQ-SOPNODE-025", "REQ-SOPNODE-026", "REQ-SOPNODE-027", "REQ-SOPNODE-028", "REQ-SOPNODE-029", "REQ-SOPNODE-030", "REQ-SOPNODE-031", "REQ-SOPNODE-032", "REQ-SOPNODE-033", "REQ-SOPNODE-034", "REQ-SOPNODE-035", "REQ-SOPNODE-036", "REQ-SOPNODE-037", "REQ-SOPNODE-038", "REQ-SOPNODE-039", "REQ-SOPNODE-040", "REQ-SOPNODE-041", "REQ-SOPNODE-042", "REQ-SOPNODE-043", "REQ-SOPNODE-044", "REQ-SOPNODE-045", "REQ-SOPNODE-046", "REQ-SOPNODE-047", "REQ-SOPNODE-048", "REQ-SOPNODE-049", "REQ-SOPNODE-050", "REQ-SOPNODE-051", "REQ-SOPNODE-052", "REQ-SOPNODE-053", "REQ-SOPNODE-054"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "4fb49e91ae11a06c2624028d88e176402d5e1c945b55a9e921f0191d66edf1fa"
+content_hash: "ef32d11758d0a5fb1369497bb08d95cc7ed9f3e03ecddcc4e3649e9554de7a37"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-ZD6VKJ"
 source_paths: []
-mirror_sha256: "c0a36a3179e2e0675699581a9bace1230d69fc099245ff6d2feee4fc9a9fa243"
-etag: "sha256-a2708bf24edb6b482be482f0beb80bf8d9a0400e9d129fd347b9b7d3750e9a24"
+mirror_sha256: "18683df643b036f1e1f43bf34f2fc8b241c90bb0109ce09bd69a81ac0411e018"
+etag: "sha256-40a8f9a09843a4e6b5bce673a67abdc451557657e2ba6afa34d1db549a8a97f1"
 ---
 > 구현 상태: 구현됨
 
@@ -103,8 +103,8 @@ flowchart TD
 
 - 대화 종료 명령(`execution.end_conversation`)은 턴 처리를 부르지 않고 `user_ended` 포트로 끝낸다. AI 에이전트 노드와 같다.
 - `out_of_scope` 턴 결과는 `outOfScopePort` 를 켰고 그 포트에 연결선이 있을 때만 나온다. 하나라도 아니면 턴 처리가 계속 되묻는다([턴 맥락](CLE-NODE-SOP-EXEC.md#턴-맥락)). 나가는 조건은 [범위 밖 문의](../CLE-SOP/CLE-SOP-TURN-CASE.md#범위-밖-문의)에, 다음 노드를 잇는 방법은 [범위 밖 문의 넘기기](CLE-NODE-SOP-CARRY.md#범위-밖-문의-넘기기)에 있다.
-- 노드가 끝나도 대화 스레드는 이어진다. 다음 노드는 SOP 노드가 남긴 고객 발화와 응답을 같은 대화로 읽는다.
-- 처음 들어올 때의 설정 확인 실패는 `error` 포트로 간다. LLM 장애 같은 재개 턴의 에러도 출력은 `error` 포트 모양이다. 다만 노드 실행과 실행을 `failed` 로 마감하고 다음 노드로 가지 않는다([출력 케이스](CLE-NODE-SOP-OUTPUT.md#출력-케이스)). 도구 호출 실패는 `error` 포트로 가지 않는다. 턴 처리가 다시 묻거나 처리를 넘긴다. 도구 실행기 코드(`SOP_TOOL_*`)는 처리 넘김 출력의 `detail` 과 추적 이벤트에 남는다([실행 — 에러 코드](CLE-NODE-SOP-EXEC.md#에러-코드)).
+- 노드가 끝나도 대화 스레드는 이어져서 다음 노드가 고객 발화와 응답을 같은 대화로 읽는다.
+- 처음 들어올 때의 설정 확인 실패는 `error` 포트로 간다. LLM 장애 같은 재개 턴의 에러는 출력만 `error` 포트 모양이다. 그 포트로 잇지 않고 노드 실행을 `failed` 로 마감한다. 실행의 마감은 [출력 케이스](CLE-NODE-SOP-OUTPUT.md#출력-케이스)에 있다. 도구 호출이 실패하면 턴 처리가 다시 묻거나 처리를 넘긴다. 도구 실행기 코드(`SOP_TOOL_*`)는 처리 넘김 출력의 `detail` 과 추적 이벤트에 남는다([실행 — 에러 코드](CLE-NODE-SOP-EXEC.md#에러-코드)).
 
 ## 처리 넘김 출력
 
@@ -159,7 +159,7 @@ flowchart TD
 - REQ-SOPNODE-017 WHEN 턴 처리를 부르면 THE SYSTEM SHALL 연결 맵 · 이름표별 워크플로우 · 재귀 깊이 · 지식 저장소와 점수 하한 · 한도 · 두 모델 설정 · dry-run 여부 · 노드 취소 신호(엔진이 넘길 때만)와 nodeId · nodeExecutionId · workflowId · executionId · workspaceId 를 턴 맥락으로 넘긴다
 - REQ-SOPNODE-018 WHEN 턴을 마치면 THE SYSTEM SHALL 턴 처리 상태와 `sessionId` · 토큰 누적 · 최근 50턴의 LLM 호출 기록을 재개 체크포인트에 남기고 실행 식별 필드 · principal · 연결 맵 · 워크플로우 · 지식 저장소 · 모델 설정은 넣지 않는다
 - REQ-SOPNODE-019 WHEN `execution.end_conversation` 명령이 오면 THE SYSTEM SHALL 턴 처리를 부르지 않고 `user_ended` 포트로 끝낸다
-- REQ-SOPNODE-020 WHEN 턴 결과가 `error` 이면 THE SYSTEM SHALL 턴 처리가 만든 고정 안내를 대화에 남기고 LLM 에러 분류에 맞는 에러 코드와 `details.retryable` 을 실은 `error` 포트 모양의 출력으로 노드 실행과 실행을 `failed` 로 마감하며 다음 노드로 보내지 않는다
+- REQ-SOPNODE-020 WHEN 턴 결과가 `error` 이면 THE SYSTEM SHALL 턴 처리가 만든 고정 안내를 대화에 남기고 LLM 에러 분류에 맞는 에러 코드와 `details.retryable` 을 실은 `error` 포트 모양의 출력으로 노드 실행을 `failed` 로 마감하고 이 노드의 `error` 포트로 잇지 않으며 실행은 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#적용-범위)에 따라 마감한다
 - REQ-SOPNODE-021 WHEN 재개 턴이 재시도할 수 있는 에러로 끝나면 THE SYSTEM SHALL 마지막 고객 입력이나 승인 요청의 결정으로 그 턴을 다시 돌릴 수 있는 `_retryState` 를 남긴다
 - REQ-SOPNODE-022 WHEN 도구 호출이 실패하면 THE SYSTEM SHALL `error` 포트로 보내지 않고 턴 처리가 정한 반응을 따른다
 - REQ-SOPNODE-023 WHEN 턴 처리 중에 실행이 중지되거나 실행 시간 한도 · 안전 종료로 끝나면 THE SYSTEM SHALL 진행 중인 턴을 끊지 않고 LLM 호출 시한과 도구 호출 시한 안에서 끝까지 돌리되 워크플로우 바인딩이 기다리는 자식 실행은 끝내고 실행이 이미 종결됐으면 그 턴의 저장을 반영하지 않는다
