@@ -5,10 +5,15 @@
  * LLM 과 지식 저장소 검색은 가짜다.
  */
 import { makeExecutionContext } from '../../../modules/execution-engine/__test__/make-execution-context';
+import { ConversationThreadService } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
 import type {
   ChatMessage,
   ChatParams,
 } from '../../../modules/llm/interfaces/llm-client.interface';
+import {
+  createEmptyConversationThread,
+  type ConversationThread,
+} from '../../../shared/conversation-thread/conversation-thread.types';
 import { AiAgentHandler } from './ai-agent.handler';
 import { KbToolProvider, kbToolName } from './tool-providers/kb-tool-provider';
 import { RenderToolProvider } from './tool-providers/render-tool-provider';
@@ -48,6 +53,8 @@ let sent: Array<{
   tools: number;
 }>;
 let ids = 0;
+/** 핸들러가 턴을 적는 워크플로우 대화 */
+let thread: ConversationThread;
 
 const reply = (content: string, ...tools: string[]) => ({
   content,
@@ -104,6 +111,7 @@ const handlerOf = () =>
       new RenderToolProvider(),
     ],
     { emitExecution: jest.fn() } as never,
+    new ConversationThreadService(),
   );
 
 async function singleTurn(config: Json = {}): Promise<Result> {
@@ -114,12 +122,17 @@ async function singleTurn(config: Json = {}): Promise<Result> {
       executionId: 'exec-1',
       workflowId: 'wf-1',
       variables: { __workspaceId: 'ws-1' },
+      conversationThread: thread,
     }),
   )) as unknown as Result;
 }
 
 /** 대화 전체에서 도구를 `used` 번 쓴 뒤 고객 메시지가 하나 더 온다 */
-async function nextTurn(used: number, state: Json = {}): Promise<Result> {
+async function nextTurn(
+  used: number,
+  state: Json = {},
+  config: Json = {},
+): Promise<Result> {
   return (await handlerOf().processMultiTurnMessage('이제 됐어요', {
     ...CONFIG,
     turnCount: 1,
@@ -136,6 +149,8 @@ async function nextTurn(used: number, state: Json = {}): Promise<Result> {
     totalThinkingTokens: 0,
     ragSources: [],
     turnDebugHistory: [],
+    conversationThreadRef: thread,
+    rawConfig: { ...CONFIG, ...config },
     messages: [
       { role: 'system', content: '도와준다' },
       { role: 'user', content: '배송은요?' },
@@ -181,6 +196,7 @@ const fill = (calls: number) => (calls > 0 ? [reply('', SEARCH, SEARCH)] : []);
 beforeEach(() => {
   sent = [];
   ids = 0;
+  thread = createEmptyConversationThread();
   chat.mockReset();
   search.mockReset().mockResolvedValue({ results: [] });
 });
@@ -344,8 +360,16 @@ it('한도가 남아 있으면 도구 선택을 막지 않는다', async () => {
 
 /** 한도가 남은 상태에서 시작한다 */
 const freshPaths = [
-  { name: '단일 턴', run: () => singleTurn(), unrouted: paths[0].unrouted },
-  { name: '멀티턴', run: () => nextTurn(0), unrouted: paths[1].unrouted },
+  {
+    name: '단일 턴',
+    run: (config?: Json) => singleTurn(config),
+    unrouted: paths[0].unrouted,
+  },
+  {
+    name: '멀티턴',
+    run: (config?: Json) => nextTurn(0, {}, config),
+    unrouted: paths[1].unrouted,
+  },
 ];
 const errorOf = (message: ChatMessage) =>
   (JSON.parse(message.content as string) as { error?: string }).error;
@@ -481,6 +505,24 @@ describe.each(freshPaths)(
         '{}',
         '{"query":"배송"}',
       ]);
+    });
+
+    it('도구 턴을 대화에 적을 때도 바꾼 인자와 실행하지 않은 결과를 남긴다', async () => {
+      const cut = cutReply('', 'no_such_tool', 'no_such_tool');
+      cut.toolCalls[0].arguments = '{"query":"배';
+      cut.toolCalls[1].arguments = 'null';
+      llmReplies(cut, reply('내일 도착해요'));
+
+      await run({ includeToolTurns: true });
+
+      const asked = thread.turns.find((turn) => turn.toolCalls)!;
+      expect(asked.toolCalls!.map((c) => c.arguments)).toEqual(['{}', '{}']);
+      const answered = thread.turns.filter((turn) => turn.source === 'ai_tool');
+      expect(
+        answered.map(
+          (turn) => (JSON.parse(turn.text) as { error?: string }).error,
+        ),
+      ).toEqual(['TOOL_CALL_INCOMPLETE', 'TOOL_CALL_INCOMPLETE']);
     });
 
     it('온전한 답의 인자는 읽히지 않아도 그대로 남긴다', async () => {

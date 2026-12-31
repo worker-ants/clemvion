@@ -1683,11 +1683,6 @@ describe('GoogleClient.chat', () => {
   });
 });
 
-// `@google/genai` 3.0 에서 Gemini Developer API 기본 버전이 `v1beta` 에서 `v1`
-// 으로 바뀌었다. 위 테스트들은 `client.ai` 를 stub 으로 바꿔서 엔드포인트를
-// 보지 못한다. 여기서는 실제 SDK 를 쓰고 `fetch` 만 가로채 요청 URL 의 버전을
-// 확인한다. SDK 2.x 는 기본값이 v1beta 라서 `apiVersion` 을 빼도 URL 테스트가
-// 통과한다. 그래서 생성자 인자도 따로 확인한다.
 describe('GoogleClient 응답 종료 사유', () => {
   const PARAMS: ChatParams = {
     model: 'gemini-2.5-flash',
@@ -1852,6 +1847,11 @@ describe('GoogleClient 응답 종료 사유', () => {
   });
 });
 
+// `@google/genai` 3.0 에서 Gemini Developer API 기본 버전이 `v1beta` 에서 `v1`
+// 으로 바뀌었다. 위 테스트들은 `client.ai` 를 stub 으로 바꿔서 엔드포인트를
+// 보지 못한다. 여기서는 실제 SDK 를 쓰고 `fetch` 만 가로채 요청 URL 의 버전을
+// 확인한다. SDK 2.x 는 기본값이 v1beta 라서 `apiVersion` 을 빼도 URL 테스트가
+// 통과한다. 그래서 생성자 인자도 따로 확인한다.
 describe('GoogleClient Gemini API version', () => {
   const genai =
     jest.requireActual<typeof import('@google/genai')>('@google/genai');
