@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-TOOLS"
 title: "AI 에이전트 노드 — 도구와 조건"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "07d3450f06f2549c3c5f5ad7a304293c87fb121e1bb7e527ed63c7b340d81bf6"
+content_hash: "c25f8d9517978ab470da281b5e3dc5f4b5e217138c4ddfb3b61a2e7e440ead95"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-DG8B4R"
 source_paths: []
-mirror_sha256: "cfb94d9330cd531bcdff47c6c0f932744f29a6acdd672f93f2dc84f5835dc095"
-etag: "sha256-d057b28b1855716a8324927eba9146c3c8b5dc6f18ab31408b88ef91cfd116a4"
+mirror_sha256: "88b7eff7236bf2196fe840578278af82caeed4dc947d3ed7a3ddc98ca9afeb80"
+etag: "sha256-2cb8c42143e759f9df74c36e597fac2107b9eaf65433b30f2f2bd5c931791121"
 ---
 ## 개요
 
@@ -111,17 +111,17 @@ LLM 요청에 싣는 도구 정의(스키마) 전체의 직렬화 크기를 예�
 ```mermaid
 flowchart TD
     A[LLM 응답의 도구 호출] --> B{조건 도구가 있는가}
-    B -- 없음 --> K{한도에 닿은 뒤 두 번 더 불렀는가}
+    B -- 없음 --> K{도구를 끄고 부른 마지막 응답인가}
     K -- 예 --> M[도구를 실행하지 않고 텍스트로 턴 종료]
-    K -- 아니요 --> C[비조건 도구를 남은 한도 안에서 실행]
+    K -- 아니요 --> C[비조건 도구를 남은 한도 안에서 실행. 불완전한 답이면 실행하지 않음]
     C --> H
     B -- 있음 --> D{비조건 도구도 있는가}
     D -- 없음 --> E[목록에서 먼저 정의된 조건 선택]
     E --> F[노드 종료 후 그 조건 포트로 라우팅]
-    D -- 있음 --> J{한도에 닿은 뒤 더 부른 응답인가}
+    D -- 있음 --> J{한도에 닿은 뒤 더 부른 응답이거나 두 번째 불완전한 답인가}
     J -- 예 --> E
-    J -- 아니요 --> G[조건 도구는 보류하고 비조건 도구를 남은 한도 안에서 먼저 실행]
-    G --> H[도구 결과를 LLM 에 전달. 한도를 넘은 호출에는 tool_call_budget_exceeded]
+    J -- 아니요 --> G[조건 도구는 보류하고 비조건 도구를 남은 한도 안에서 먼저 실행. 불완전한 답이면 실행하지 않음]
+    G --> H[도구 결과를 LLM 에 전달. 한도를 넘은 호출에는 tool_call_budget_exceeded, 불완전한 답의 호출에는 TOOL_CALL_INCOMPLETE]
     H --> I[LLM 이 다시 판단한 다음 응답]
     I --> A
 ```
@@ -130,6 +130,7 @@ flowchart TD
 2. 비조건 도구와 섞였으면 조건 도구는 보류하고 비조건 도구를 먼저 실행한다. 결과를 LLM 에 넘기고, 조건 도구 호출에는 "확인되었습니다. 도구 실행 결과를 참고하여 최종 판단해주세요." 를 tool result 로 돌려준다. 다음 응답에서 조건을 다시 확인하며, 이 과정은 도구 호출 반복 안에서 이어진다.
 3. 조건 도구가 없으면 도구를 실행하고 대화를 계속한다.
 4. 조건 도구는 도구 호출 한도(`maxToolCalls`)에 세지 않는다. 한도에 닿은 뒤에는 비조건 도구를 실행하지 않고 조건 도구의 보류도 한 번만 한다. 순서는 [실행 로직 §단일 턴](CLE-NODE-AGENT-EXEC.md#단일-턴) 9단계 h 가 정한다.
+5. [불완전한 답](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)이 부른 비조건 도구는 실행하지 않는다. 같은 단계 i 가 정한다.
 
 ## Rationale
 

@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM-IFACE"
 title: "LLM 클라이언트 — 인터페이스와 프로바이더 매핑"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-LLM"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-LLM"]
 area: "CLE-AI"
-content_hash: "31c36b2696d38ccdcda8c7a1fd7d4dac1f12d586e380623bc6c8f9e4bcf3ad07"
+content_hash: "73f657abe939b4550b7514643849ccc4741dcf48a11353544feee78a89b10659"
 read_as: "approved_fallback"
-task: "CLE-T-8MR72P"
+task: "CLE-T-DG8B4R"
 source_paths: []
-mirror_sha256: "014098166a89bf225490c4c55ffaf09e8a42b467ccea2b66490897146fbbb712"
-etag: "sha256-3e0ef469a009c2a33a777b5e6f63c66c1ab90285d7c0604e3f248c69fda9cfb4"
+mirror_sha256: "a52c97637a40f9324c2b0c4bfed17d61bfbfa1b9d25bd758ccf2330d67b4905c"
+etag: "sha256-e1ab04dcbc1bcee3440928178332a2c3cdd7326f9f5e51ef550d59a40d591ed3"
 ---
 ## 개요
 
@@ -86,7 +86,7 @@ interface ChatResponse {
   toolCalls?: ToolCall[];
   usage: TokenUsage;
   model: string;
-  finishReason: 'stop' | 'tool_calls' | 'length' | 'content_filter';
+  finishReason: 'stop' | 'tool_calls' | 'length' | 'content_filter' | 'other';
 }
 
 interface TokenUsage {
@@ -98,6 +98,22 @@ interface TokenUsage {
 ```
 
 `temperature`·`topP` 를 프로바이더 요청에 어떻게 옮기는지는 [프로바이더별 매핑](#프로바이더별-매핑) 에서 정하고 Anthropic 에는 보내지 않는다.
+
+### 응답 종료 사유
+
+`finishReason` 은 LLM 응답 하나가 끝난 이유다. AI 노드 대화가 끝난 이유인 `endReason` 과 다르다.
+
+| 값 | 뜻 |
+|---|---|
+| `stop` | 모델이 답을 끝냈다. 프로바이더가 사유를 주지 않았을 때도 이 값이다. Google 이 아닌 클라이언트는 옮기지 않는 사유에도 이 값을 쓴다 |
+| `tool_calls` | 도구를 부르려고 답을 끝냈다 |
+| `length` | 토큰 한도에 닿아 답이 끊겼다 |
+| `content_filter` | 안전 · 저작권 같은 프로바이더 정책으로 입력이나 답이 막혔다 |
+| `other` | 위에 들지 않는 사유로 답이 정상으로 끝나지 않았다. Google 클라이언트만 낸다 |
+
+SOP 평가 추적의 `finish` 에 적는 `other` 는 이 표의 `other` 보다 넓다. `stop` · `length` 가 아닌 값을 모두 묶는다([SOP 추적과 평가 — 추적 이벤트 세부 필드](../CLE-SOP/CLE-SOP-EVAL-TRACE-FIELDS.md)).
+
+`length` · `content_filter` · `other` 로 끝난 답을 **불완전한 답**이라고 부른다. 불완전한 답에도 `toolCalls` 가 실릴 수 있고 그 인자는 모자랄 수 있다. JSON 으로 읽히는지만 보고는 인자가 온전한지 알 수 없다. AI 에이전트가 이런 도구 호출을 다루는 규칙은 [AI 에이전트 노드 — 실행 로직](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#단일-턴) 9단계 i 가 정한다.
 
 ### embed 시그니처
 
@@ -264,6 +280,7 @@ class RerankClientFactory {
 | `stream()` | `ai.models.generateContentStream()` (새 SDK 는 평탄한 AsyncGenerator 를 돌려준다) |
 | `tools` | `functionDeclarations` 로 옮기고, 스키마는 OpenAPI 3.0 서브셋으로 정리한다 |
 | `toolChoice` | `toolConfig.functionCallingConfig.mode` 로 바꾼다. `none` 은 `NONE`, `required` 는 `ANY` 다. `auto` 는 기본값이라 보내지 않는다. `tools` 가 있을 때만 보낸다 |
+| `finishReason` | 후보의 `finishReason` 을 옮긴다. `STOP` 과 값이 없는 응답은 `stop`(도구 호출이 있으면 `tool_calls`), `MAX_TOKENS` · `CONTINUATION` 은 `length`, 안전 · 인용 · 금지어 · 개인정보 · 언어 같은 정책 사유는 `content_filter` 다. `OTHER` · `MALFORMED_FUNCTION_CALL` 처럼 나머지 사유와 SDK 에 없는 값은 `other` 다. 후보의 사유가 없고 `promptFeedback.blockReason` 이 있으면 입력이 막힌 것이므로 `content_filter` 다 |
 
 Gemini Developer API 버전은 SDK 기본값을 따르지 않고 `v1beta` 로 고정한다. `GoogleGenAI` 를 만들 때 `apiVersion` 인자로 넘긴다([Rationale](#gemini-api-버전을-v1beta-로-고정한다)).
 
@@ -333,6 +350,17 @@ Claude 는 도구 결과를 받은 뒤 내용 없이 턴을 끝낼 수 있다(An
 - 기각: 대화에 남길 때 빼는 안. 이미 저장된 대화에는 적용되지 않는다. 화면과 체크포인트가 읽는 기록도 바뀐다.
 - 기각: 빈 자리에 대체 문구를 넣는 안. 모델이 하지 않은 말을 했다고 읽게 된다.
 - 다른 프로바이더는 그대로 둔다. Google 은 `user` 와 `model` 이 번갈아 나오도록 빈 턴을 `{ text: '' }` 로 보낸다. OpenAI(Azure OpenAI · Local 포함)는 `content` 에 빈 문자열을 싣는다.
+
+### Google 의 나머지 응답 종료 사유를 `other` 로 나눈다
+
+결정일: 2027-01-01
+
+전에는 옮기지 않는 사유가 모두 `stop` 이었다. 문법이 깨진 함수 호출(`MALFORMED_FUNCTION_CALL`)이나 막힌 입력도 정상 종료로 기록됐고, 도구 호출이 함께 오면 온전한 도구 호출로 보였다.
+
+- **`content_filter` 로 합치지 않는다.** 깨진 함수 호출은 정책 차단이 아니라서 원인을 찾을 때 잘못 이끈다.
+- **`length` 로 합치지 않는다.** SOP 에이전트는 빈 답이 `length` 로 끝나면 다시 묻지 않는다([SOP 턴 처리 — LLM 연산](../CLE-SOP/CLE-SOP-TURN-LLM.md)). 다시 물으면 풀릴 수 있는 사유까지 재시도가 멈춘다.
+- **예외로 던지지 않는다.** 지금 빈 답으로 끝나는 턴이 `error` 포트로 나가게 되어 이미 쓰는 워크플로우의 분기가 바뀐다.
+- **원래 사유는 서버 로그에 남긴다.** `other` 로 옮길 때 사유 이름만 경고 로그로 적는다. `finishMessage` 에는 모델 출력이 섞일 수 있어 적지 않는다.
 
 ### Gemini API 버전을 v1beta 로 고정한다
 
