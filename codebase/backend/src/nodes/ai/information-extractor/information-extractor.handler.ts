@@ -25,6 +25,10 @@ import { pickNonDefaultSystemContext } from '../shared/system-context-schema';
 import { injectConversationContext } from '../shared/conversation-context-injection';
 import type { ConversationContextInjectionResult } from '../shared/conversation-context-injection';
 import { rethrowIfNodeCancelled } from '../shared/llm-cancellation';
+import {
+  extractorMaxTurnsOf,
+  extractorMemorySettingsOf,
+} from '../shared/multi-turn-settings';
 import type { ThreadHolder } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
 import {
   buildRecallBlock,
@@ -132,7 +136,8 @@ interface MultiTurnState {
   /**
    * persistent 메모리 전략 (memory-strategy-extend-ie). 멀티턴 resume turn
    * (`processMultiTurnMessage`) / 종결(`buildMultiTurnFinalOutput`) 은 state 만
-   * 받으므로, 첫 진입에서 resolve 한 전략을 state 에 실어 운반한다. 미설정 = manual.
+   * 받으므로 첫 진입에서 정한 전략을 state 에 싣는다. 저장하지는 않고 다음 턴에 노드 설정에서 다시 만든다
+   * (`multi-turn-settings.ts`). 미설정 = manual.
    */
   memoryStrategy?: 'manual' | 'persistent';
   /**
@@ -164,7 +169,9 @@ interface MultiTurnState {
    * 첫 멀티턴 진입의 **평가된** 메모리 config 스냅샷 (memory-strategy-extend-ie).
    * rawConfig 는 `{{...}}` 템플릿이 보존된 미평가 값이라 scope key resolve 에
    * 부적합하므로, 종결 추출에 필요한 평가값(memoryKey/llmConfigId/model/모델 폴백/
-   * TTL)만 별도로 운반한다. recall(첫 진입)은 evaluated `config` 를 직접 쓰므로 무관.
+   * TTL)만 별도로 싣는다. recall(첫 진입)은 evaluated `config` 를 직접 쓰므로 무관.
+   * 저장하지는 않고 다음 턴에 노드 설정에서 다시 만든다. `memoryKey` 만은 첫 턴에 정해 저장한 메모리 범위 키로 채운다
+   * (`multi-turn-settings.ts`).
    */
   memoryConfig?: Record<string, unknown>;
   /**
@@ -310,10 +317,8 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
     if (args.strategy !== 'persistent' || !this.agentMemoryService) {
       return { systemPrompt: args.systemPrompt, recalledCount: 0 };
     }
-    const evaluatedMemoryKey = args.config.memoryKey as
-      string | undefined | null;
     const scopeKey = this.agentMemoryService.resolveScopeKey(
-      evaluatedMemoryKey,
+      args.config.memoryKey,
       args.executionId,
     );
     const topK = (args.config.memoryTopK as number) || DEFAULT_MEMORY_TOP_K;
@@ -649,7 +654,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
     const outputSchema = config.outputSchema as OutputField[];
     const examples = (config.examples as Example[]) || [];
     const instructions = (config.instructions as string) || '';
-    const maxTurns = (config.maxTurns as number) ?? 10;
+    const maxTurns = extractorMaxTurnsOf(config);
     const maxCollectionRetries = (config.maxCollectionRetries as number) ?? 3;
 
     const workspaceId = (context.variables?.__workspaceId as string) || '';
@@ -682,9 +687,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
     // initial-turn ended path (forcedEnd / completed / max_turns within
     // executeMultiTurn) consistent before any waiting tick has happened.
     const rawConfig: Record<string, unknown> = context.rawConfig ?? config;
-    // persistent 메모리 전략 — resume turn / 종결이 state 만 받으므로 stateBase 에
-    // 실어 운반한다 (A3 교훈: 신규 memory state 필드 유실 방지). manual=기존 동작.
-    const memoryStrategy = this.resolveMemoryStrategy(config);
+    const memorySettings = extractorMemorySettingsOf(config);
     const stateBase = {
       llmConfigId,
       model: resolvedModel,
@@ -695,7 +698,8 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       maxTurns,
       maxCollectionRetries,
       rawConfig,
-      memoryStrategy,
+      // 다음 턴에는 엔진이 같은 함수로 다시 만든다.
+      ...memorySettings,
       // 종결(buildMultiTurnFinalOutput) thread push 는 **전략 무관** (spec §4.2 +
       // conversation-thread.md §2.3 — multi-turn 종결 결과를 thread 에 1회 등록,
       // v2 limitation 해소; 등록=가시성 ↔ 추출=persistent 전용은 별개). 따라서
@@ -704,21 +708,6 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       conversationThreadRef: context.conversationThread,
       executionId: context.executionId,
       nodeId: context.nodeId ?? '',
-      // memoryConfig 는 추출(persistent 전용) scope/모델 폴백에만 쓰이므로 persistent
-      // 일 때만 운반한다 (manual 종결은 push 만 하고 추출하지 않음).
-      ...(memoryStrategy === 'persistent'
-        ? {
-            // 평가된 메모리 config 스냅샷 — 종결 추출 scope/모델 폴백에 사용.
-            memoryConfig: {
-              memoryKey: config.memoryKey,
-              llmConfigId: config.llmConfigId,
-              model: config.model,
-              extractionModelConfigId: config.extractionModelConfigId,
-              embeddingModelConfigId: config.embeddingModelConfigId,
-              memoryTtlDays: config.memoryTtlDays,
-            },
-          }
-        : {}),
     };
 
     // No inputField: skip initial LLM call and wait for the user's first
@@ -768,7 +757,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
     const recalledSystemContent =
       messages.find((m) => m.role === 'system')?.content ?? systemPrompt;
     const recall = await this.injectRecallPrefix({
-      strategy: memoryStrategy,
+      strategy: memorySettings.memoryStrategy,
       config,
       systemPrompt: recalledSystemContent,
       workspaceId,
@@ -1893,7 +1882,7 @@ You: (call ${FINALIZE_TOOL_NAME} with order_id="312321-1331231", product_id="XYZ
       messages: (raw.messages as ChatMessage[]) || [],
       partialResult: (raw.partialResult as Record<string, unknown>) || {},
       turnCount: (raw.turnCount as number) || 0,
-      maxTurns: (raw.maxTurns as number) ?? 10,
+      maxTurns: extractorMaxTurnsOf(raw),
       collectionRetryCount: (raw.collectionRetryCount as number) || 0,
       maxCollectionRetries: (raw.maxCollectionRetries as number) ?? 3,
       totalInputTokens: (raw.totalInputTokens as number) || 0,

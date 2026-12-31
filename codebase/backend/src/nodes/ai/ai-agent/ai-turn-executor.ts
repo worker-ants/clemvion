@@ -87,6 +87,12 @@ import type {
 } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
 import { LlmCallRecord } from '../../../shared/llm-tracing/llm-call-record';
 import { isDryRun } from '../../core/dry-run.util';
+import {
+  agentMaxTurnsOf,
+  agentMemorySettingsOf,
+  maxToolCallsOf,
+  memoryCheckpointFields,
+} from '../shared/multi-turn-settings';
 import { retryStateExpiresAt } from '../shared/retry-state-ttl';
 import { markMcpServerRefOrigins } from './mcp-server-ref-use';
 import { ExecutionLookupScope } from '../../../modules/integrations/execution-lookup-scope';
@@ -1806,7 +1812,7 @@ export class AiTurnExecutor {
     const responseFormat = (config.responseFormat as 'text' | 'json') || 'text';
     const jsonSchema = config.jsonSchema as Record<string, unknown> | undefined;
     const knowledgeBases = (config.knowledgeBases as string[]) || [];
-    const maxToolCalls = (config.maxToolCalls as number) || 10;
+    const maxToolCalls = maxToolCallsOf(config);
     const conditions = (config.conditions as ConditionDef[]) || [];
 
     // CONVENTIONS Principle 7 — config echoes raw user input
@@ -2250,8 +2256,8 @@ export class AiTurnExecutor {
     // 을 적용하도록; ||5 로 굳히면 resume 가 5로 고정돼 동적 컷이 무력화됨). §3.4.
     const ragTopK = config.ragTopK as number | undefined;
     const ragThreshold = (config.ragThreshold as number) || 0.7;
-    const maxToolCalls = (config.maxToolCalls as number) || 10;
-    const maxTurns = (config.maxTurns as number) ?? 20;
+    const maxToolCalls = maxToolCallsOf(config);
+    const maxTurns = agentMaxTurnsOf(config);
     const conditions = (config.conditions as ConditionDef[]) || [];
 
     // CONVENTIONS Principle 7 — config echoes raw user input on the
@@ -2369,25 +2375,8 @@ export class AiTurnExecutor {
       // `render_*` ToolDefs (spec §4.1 — RenderToolProvider reads
       // ctx.config.presentationTools).
       presentationTools: (config.presentationTools as unknown[]) || [],
-      // Auto-memory config — persisted so each resume turn re-applies the same
-      // strategy / budget / recall params (spec §6.2 d.5 — 매 turn 재적용).
-      memoryStrategy: config.memoryStrategy ?? 'manual',
-      memoryTokenBudget: config.memoryTokenBudget,
-      memoryKey: config.memoryKey,
-      memoryTopK: config.memoryTopK,
-      memoryThreshold: config.memoryThreshold,
-      // persistent TTL (일) — saveMemories expires_at 산정용 (AGM-10). 매 turn 재적용.
-      memoryTtlDays: config.memoryTtlDays,
-      // 임베딩/요약/추출 전용 config id (A3, AI Agent §12.12 재번복) — resume state 에
-      // 영속해야 멀티턴 turn2+ 에서도 전용 config 가 적용된다. 특히 embeddingModelConfigId
-      // 미저장 시 turn2+ recall 이 워크스페이스 기본 embedding config 로 silent 폴백해
-      // 저장·회수 차원 불일치(spec §3 불변식 위반)를 유발한다. 매 turn 재적용.
-      embeddingModelConfigId: config.embeddingModelConfigId as
-        string | undefined,
-      summaryModelConfigId: config.summaryModelConfigId as string | undefined,
-      extractionModelConfigId: config.extractionModelConfigId as
-        string | undefined,
-      contextInjectionMode: config.contextInjectionMode,
+      // 매 턴 같은 전략 · 예산 · 회수 설정을 다시 적용한다(spec §6.2 d.5). 다음 턴에는 엔진이 같은 함수로 다시 만든다.
+      ...agentMemorySettingsOf(config),
       workspaceId,
       executionId: context.executionId,
       nodeId: context.nodeId,
@@ -3763,6 +3752,8 @@ export class AiTurnExecutor {
       ...(pendingFormToolCall ? { pendingFormToolCall } : {}),
       // 이어받은 첫 턴을 다시 돌릴 때도 고객 메시지를 대화 스레드에 다시 쌓지 않는다.
       ...carryStateFields(source),
+      // 다시 시도할 때도 첫 턴에 정한 메모리 범위 키와 추출 기준점을 쓴다.
+      ...memoryCheckpointFields(source),
       // spec §7.9 — 실패한 turn 의 사용자 메시지. retry 재진입(`applyRetryLastTurn`)
       // 이 이 메시지를 `ai_message` action 으로 replay 해 마지막 LLM 호출을
       // 재실행한다. messages snapshot 에는 포함되지 않는다 (pre-turn history).

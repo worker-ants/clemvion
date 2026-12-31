@@ -2,19 +2,19 @@
 id: "CLE-AI-MEMORY"
 title: "에이전트 메모리"
 type: "feature"
-version: 6
+version: 8
 status: "approved"
 requirements: ["REQ-MEMORY-001", "REQ-MEMORY-002", "REQ-MEMORY-003", "REQ-MEMORY-004", "REQ-MEMORY-005", "REQ-MEMORY-006", "REQ-MEMORY-007", "REQ-MEMORY-008", "REQ-MEMORY-009", "REQ-MEMORY-010", "REQ-MEMORY-011", "REQ-MEMORY-012", "REQ-MEMORY-013", "REQ-MEMORY-014", "REQ-MEMORY-015", "REQ-MEMORY-016", "REQ-MEMORY-017", "REQ-MEMORY-018", "REQ-MEMORY-019", "REQ-MEMORY-020", "REQ-MEMORY-021", "REQ-MEMORY-022", "REQ-MEMORY-023", "REQ-MEMORY-024", "REQ-MEMORY-025", "REQ-MEMORY-026", "REQ-MEMORY-027", "REQ-MEMORY-028", "REQ-MEMORY-029", "REQ-MEMORY-030", "REQ-MEMORY-031", "REQ-MEMORY-032", "REQ-MEMORY-033", "REQ-MEMORY-034", "REQ-MEMORY-035", "REQ-MEMORY-036", "REQ-MEMORY-037", "REQ-MEMORY-038", "REQ-MEMORY-039", "REQ-MEMORY-040", "REQ-MEMORY-041", "REQ-MEMORY-042", "REQ-MEMORY-043", "REQ-MEMORY-044", "REQ-MEMORY-045", "REQ-MEMORY-046", "REQ-MEMORY-047", "REQ-MEMORY-048", "REQ-MEMORY-049", "REQ-MEMORY-050", "REQ-MEMORY-051", "REQ-MEMORY-052", "REQ-MEMORY-053"]
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "c4e86b412b92d442eeeabcab423569c9fcd623ae6e1f9cb42e192d472358e059"
+content_hash: "ba947ed6e38eabd6520697ce4ad4bb758d147d06e7958c5f1359a8dec319c281"
 read_as: "approved_fallback"
-task: "CLE-T-N0K4SE"
+task: "CLE-T-G26ZXA"
 source_paths: ["spec/1-data-model.md", "spec/2-navigation/16-agent-memory.md", "spec/2-navigation/_product-overview.md", "spec/5-system/17-agent-memory.md", "spec/5-system/_product-overview.md", "spec/data-flow/13-agent-memory.md"]
-mirror_sha256: "4408bafc62036728631d45a52611455329cf7245355b935a99664546b37f66a8"
-etag: "sha256-21a880144e9f084490c3ce5175806183325fc3a10e5da374a39a4b9e4153a7a5"
+mirror_sha256: "fae7389cd4bf0de725572a35f1d054ff98d32bf920220bbcc397d9808e116baa"
+etag: "sha256-6528f6382daecfd971e1111bf5d6955c3462d2a57b678ef8b3d30436ad7339e3"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/5-system/17-agent-memory.md`, `spec/2-navigation/16-agent-memory.md`, `spec/data-flow/13-agent-memory.md`, `spec/1-data-model.md` (§2.23), `spec/5-system/_product-overview.md` (§8), `spec/2-navigation/_product-overview.md` (§3.13) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -48,9 +48,9 @@ etag: "sha256-21a880144e9f084490c3ce5175806183325fc3a10e5da374a39a4b9e4153a7a5"
 
 - REQ-MEMORY-001 WHEN 메모리 전략이 `persistent` 인 AI 노드가 메모리를 저장하면 THE SYSTEM SHALL 지식 저장소와 분리된 `agent_memory` 테이블에 pgvector 인프라를 재사용해 저장한다. (원본: AGM-01)
 - REQ-MEMORY-002 WHEN `agent_memory` 테이블을 만들면 THE SYSTEM SHALL `(workspace_id, scope_key, created_at)` 인덱스, `(workspace_id, scope_key, updated_at)` 인덱스, 차원별 pgvector partial 인덱스를 둔다. (원본: AGM-02)
-- REQ-MEMORY-003 WHEN 노드 `memoryKey` 평가값이 truthy 이면 THE SYSTEM SHALL 정규화한 그 값을 메모리 범위 키로 쓴다. (원본: AGM-03)
-- REQ-MEMORY-004 IF `memoryKey` 가 없거나 빈 값이면 THE SYSTEM SHALL 실행 ID(`execution_id`)를 메모리 범위 키로 쓴다. (원본: AGM-03)
-- REQ-MEMORY-005 WHEN `memoryKey` 평가값으로 메모리 범위 키를 만들면 THE SYSTEM SHALL null byte 와 C0/C1 제어 문자를 지우고 앞뒤 공백을 자른다. (원본: AGM-03)
+- REQ-MEMORY-003 WHEN 노드 `memoryKey` 평가값이 비어 있지 않은 문자열이거나 0 이 아닌 안전한 정수이면 THE SYSTEM SHALL 정규화한 그 값을 메모리 범위 키로 쓴다. (원본: AGM-03)
+- REQ-MEMORY-004 IF `memoryKey` 가 없거나 빈 값(`0` · 안전한 정수가 아닌 숫자 · 불리언 · 객체 · 배열 포함)이면 THE SYSTEM SHALL 실행 ID(`execution_id`)를 메모리 범위 키로 쓴다. (원본: AGM-03)
+- REQ-MEMORY-005 WHEN `memoryKey` 평가값으로 메모리 범위 키를 만들면 THE SYSTEM SHALL null byte 와 C0/C1 제어 문자, 짝이 없는 서로게이트를 지우고 앞뒤 공백을 자른다. (원본: AGM-03)
 - REQ-MEMORY-006 IF 정규화 결과가 빈 문자열이면 THE SYSTEM SHALL 실행 ID 를 메모리 범위 키로 쓴다. (원본: AGM-03)
 - REQ-MEMORY-007 IF 정규화 결과가 512자를 넘으면 THE SYSTEM SHALL `<원문 prefix>:<sha256hex>` 형태로 결정적으로 줄인다. (원본: AGM-03)
 - REQ-MEMORY-008 WHEN 메모리를 회수·추출·정리·조회·삭제하면 THE SYSTEM SHALL 실행 컨텍스트나 인증 컨텍스트의 `workspace_id` 로 늘 거른다. (원본: AGM-07)
@@ -140,19 +140,32 @@ etag: "sha256-21a880144e9f084490c3ce5175806183325fc3a10e5da374a39a4b9e4153a7a5"
 
 메모리 네임스페이스는 `(workspace_id, scope_key)` 두 값이다. 메모리 범위 키(`scope_key`)는 이렇게 정한다.
 
-- 노드 `memoryKey`(표현식)의 평가값이 truthy 이면 그 값을 쓴다. 실행을 넘어 기억이 이어진다(개인화). 같은 키를 쓰는 다음 실행이 같은 메모리를 회수한다.
+- 노드 `memoryKey`(표현식)의 평가값이 비어 있지 않은 문자열이거나 0 이 아닌 안전한 정수이면 그 값을 쓴다. 실행을 넘어 기억이 이어진다(개인화). 같은 키를 쓰는 다음 실행이 같은 메모리를 회수한다.
 - `memoryKey` 가 없거나 빈 값이면 `execution_id` 를 쓴다. 기억이 한 실행 안에 머문다. 실행 사이에 쌓이지 않으므로 안전한 기본값이다.
+- 평가값이 안전한 정수(절댓값 9,007,199,254,740,991 이하)면 같은 값의 문자열을 쓴다. `0` 과 그 밖의 숫자, 불리언 · 객체 · 배열은 빈 값으로 보고 `execution_id` 를 쓴다. 이보다 큰 번호는 문자열로 넣어야 한다.
 - `workspace_id` 는 늘 필수 필터다. 사용자가 `memoryKey` 를 어떻게 주든 워크스페이스 경계를 넘지 못한다.
 
 ### 정규화
 
 `memoryKey` 평가값은 표현식 결과라 제어 문자나 아주 긴 값이 들어올 수 있으므로 결정적으로 정규화한 값을 메모리 범위 키로 쓴다.
 
-1. null byte 와 C0/C1 제어 문자를 지우고 앞뒤 공백을 자른다. 메모리 범위 키는 토큰 하나이므로 탭과 줄바꿈도 지운다.
-2. 정규화 결과가 빈 문자열이면(제어 문자와 공백뿐이던 경우, 평가값이 truthy 였어도) `execution_id` 를 쓴다.
-3. 512자(`SCOPE_KEY_MAX_LENGTH`)를 넘으면 `<원문 prefix>:<sha256hex>` 형태로 SHA-256 결정적 축약을 한다. 합친 길이는 상한 이하다. 같은 입력은 늘 같은 범위로 간다.
+1. null byte 와 C0/C1 제어 문자, 짝이 없는 서로게이트를 지우고 앞뒤 공백을 자른다. 메모리 범위 키는 토큰 하나이므로 탭과 줄바꿈도 지운다.
+2. 정규화 결과가 빈 문자열이면(지우는 문자와 공백뿐이던 경우) `execution_id` 를 쓴다.
+3. 512자(`MEMORY_SCOPE_KEY_MAX_LENGTH`)를 넘으면 `<원문 prefix>:<sha256hex>` 형태로 SHA-256 결정적 축약을 한다. 자른 자리에 남은 서로게이트 반쪽은 지운다. 합친 길이는 상한 이하다. 같은 입력은 늘 같은 범위로 간다.
 
-정규화는 사용자에게 보이는 동작이다. 관리 API 는 정규화한 `scope_key` 를 보여 준다. 512자를 넘는 키를 쓰는 사용자는 해시로 줄인 키로 범위를 찾고 지운다. 제어 문자만 다른 두 `memoryKey` 는 같은 범위로 합쳐진다.
+정규화는 사용자에게 보이는 동작이다. 관리 API 는 정규화한 `scope_key` 를 보여 준다. 512자를 넘는 키를 쓰는 사용자는 해시로 줄인 키로 범위를 찾고 지운다. 지우는 문자만 다른 두 `memoryKey` 는 같은 범위로 합쳐진다.
+
+## 멀티턴 대화의 메모리 설정
+
+멀티턴 노드는 턴이 끝날 때마다 재개 상태를 저장하고 다음 턴에 되살린다. 되살린 턴과 재시도한 턴도 첫 턴과 같은 메모리 설정으로 돈다. 턴마다 무엇을 회수하고 추출하는지는 [AI 에이전트 — 실행 로직](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md) 과 [정보 추출기 — 실행 로직과 메모리](../CLE-NODE-AI/CLE-NODE-EXTRACTOR-EXEC.md#에이전트-메모리-사용) 가 정한다.
+
+| 값 | 다음 턴에 쓰는 값 |
+| --- | --- |
+| 메모리 범위 키 | 첫 턴에 `memoryKey` 를 평가하고 정규화한 값. `_resumeCheckpoint` 와 `_retryState` 의 `memoryScopeKey` 에 저장한다. `execution_id` 를 쓰는 대화는 `null` 을 저장한다. 전략이 `persistent` 일 때만 싣는다 |
+| 추출 기준점 | `memoryState.lastExtractionTurnSeq` 에 저장한 값. 옛 평면 키 `lastExtractionTurnSeq` 는 읽기만 한다 |
+| 전략 · 토큰 예산 · 회수 수 · 최소 유사도 · TTL · 모델 설정 | 저장하지 않고 노드 설정에서 다시 읽는다. 입력을 기다리는 동안 노드 설정을 고치면 다음 턴부터 고친 값을 쓴다 |
+
+저장한 메모리 범위 키가 없는 대화도 있다. 키를 저장하기 전 버전에서 대기에 들어갔거나 대기 중에 전략을 `persistent` 로 바꾼 대화다. 이때 노드 설정의 `memoryKey` 가 고정된 값이거나 비어 있으면 설정대로 쓴다. 표현식이면 첫 턴의 키를 알 수 없으므로 회수와 추출을 하지 않고 메모리 범위 키가 필요 없는 롤링 요약만 한다(`summary_buffer` 와 같다. 롤링 요약이 없는 정보 추출기는 `manual` 과 같다).
 
 ## 격리
 
@@ -169,12 +182,13 @@ etag: "sha256-21a880144e9f084490c3ce5175806183325fc3a10e5da374a39a4b9e4153a7a5"
 ## 미결 사항
 
 - **메모리 임베딩 설정 출처**: 에이전트 메모리 명세 본문과 에이전트 메모리 data-flow, [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) 는 노드 설정 `embeddingModelConfigId` 를 쓴다고 적는다. 이 필드는 모델 설정의 Embedding 목록에서 고르는 선택 위젯(`embedding-config-selector`)이고 노드 `llmConfigId` 와 독립이다. 지정하지 않으면 워크스페이스 기본 Embedding 설정(`ModelConfigService.resolveEmbedding`)을 쓰고, 둘 다 없으면 `NotFoundException` 이며 하드코딩 폴백은 없다. 이 값은 노드 설정 → 회수 호출과 큐 payload → processor → `saveMemories` 로 똑같이 전달된다. 반면 LLM 사용량 data-flow 의 임베딩 호출자 표는 메모리 저장·회수가 노드 `llmConfigId`(Chat 설정) 또는 워크스페이스 기본을 쓴다고 적고([LLM 사용량 기록](CLE-AI-USAGE.md)), 에이전트 메모리 data-flow 의 외부 의존 표도 LLM 도메인을 "`llm_config_id` 해석(`LlmService.resolveConfig`)" 으로 적는다. Chat 설정으로 임베딩하면 차원 불일치가 날 수 있다. 현재 구현은 `agent-memory.service.ts` 가 `embeddingModelConfigId` 로 `resolveEmbedding` 을 부른다. 결정 필요.
-- **추출 기준점 저장 키 경로**: 에이전트 메모리 명세와 [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) 는 `_resumeState.memoryState.lastExtractionTurnSeq` 를 적는다. 메모리 관련 재개 상태를 `memoryState` 아래로 묶어 평면 키가 늘어나는 것을 막고 나중에 메모리 상태 키를 더할 자리를 두려는 것이다. 읽을 때는 옛 평면 키 `_resumeState.lastExtractionTurnSeq` 로 폴백해 배포 시점에 park 중이던 실행과 호환한다. 기준점을 잃어도 중복 갱신이 흡수하지만 폴백으로 재추출 1회도 피한다는 설명이다. 반면 에이전트 메모리 data-flow 와 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md), 비기능 요구사항 AGM-08 원문은 재개 상태의 평면 키 `lastExtractionTurnSeq` 로 적고, data-flow 는 `_resumeState` 에 영속한다고만(Redis 직렬화, 새 DB 컬럼 없음) 적는다. 현재 구현은 AI 에이전트가 `memoryState` 아래에 쓰고, 읽을 때 `memoryState` 를 먼저 보고 평면 키로 폴백한다(`agent-memory-injection.ts`, `ai-turn-executor.ts`). 정본 경로와 평면 키 폴백을 언제까지 둘지 결정 필요.
 - **`metadata` 구조**: 에이전트 메모리 명세와 데이터 모델은 `{ source_node_id?, source_execution_id?, kind?, … }` 로 적는다. 에이전트 메모리 data-flow 는 `{ kind, source: 'turn_boundary_extraction' }` 로 적는다. 현재 구현은 `agent-memory-extraction.processor.ts` 가 `{ kind, source: 'turn_boundary_extraction' }` 을 저장하고 `source_node_id`·`source_execution_id` 는 쓰지 않는다. 출처 ID 키를 계획으로 둘지, 실제 저장 형태로 정의를 좁힐지 결정 필요.
 
 ## 구현 위치
 
 - `codebase/backend/src/modules/agent-memory/entities/agent-memory.entity.ts`
+- `codebase/backend/src/modules/agent-memory/memory-scope-key.ts` (`memoryScopeKeyOf`. 평가값을 메모리 범위 키로 정규화)
+- `codebase/backend/src/nodes/ai/shared/multi-turn-settings.ts` (멀티턴 대화의 메모리 설정 저장 · 복원)
 - 추출 · 회수 · 정리: [에이전트 메모리 — 추출 · 회수 · 정리](CLE-AI-MEMORY-PIPELINE.md#구현-위치)
 - 관리 API · 화면: [에이전트 메모리 — 관리 API · 화면](CLE-AI-MEMORY-ADMIN.md#구현-위치)
 
@@ -184,7 +198,7 @@ etag: "sha256-21a880144e9f084490c3ce5175806183325fc3a10e5da374a39a4b9e4153a7a5"
 
 실행을 넘는 메모리에는 "누구의 메모리인가" 를 가리키는 키가 필요하다. Mem0·Zep 은 호출하는 쪽이 넘기는 `user_id` 를 받지만 지금 제품에는 최종 사용자 식별자가 없다. 웹채팅 첫 버전은 익명이고, `Execution.executed_by` 는 워크플로우를 만든 로그인 사용자이지 대화 상대가 아니다.
 
-그래서 호출하는 쪽이 키를 넘기는 방식을 따르되 표현식 필드 `memoryKey` 로 열었다. 사용자가 자기 데이터(외부 시스템 고객 ID, 세션 토큰 등)를 표현식으로 넣으면 실행을 넘어 개인화가 되고, 넣지 않으면 `execution_id` 로 한 실행 안에 머무는 것이 안전한 기본값이 된다. 실행 사이에 쌓이지 않으므로 사용자 사이 메모리 유출이 구조적으로 불가능하다. 익명 기본값이 "기억 없음" 이 아니라 "이 실행 안에서만 기억" 이라서 롤링 요약의 작업 메모리와 자연스럽게 이어진다. 식별자 인프라가 생기면 기본값을 사용자 ID 로 올리면 되고, 그때까지 안전한 격리를 보장한다.
+그래서 호출하는 쪽이 키를 넘기는 방식을 따르되 표현식 필드 `memoryKey` 로 열었다. 사용자가 자기 데이터(외부 시스템 고객 ID, 세션 ID 등)를 표현식으로 넣으면 실행을 넘어 개인화가 되고, 넣지 않으면 `execution_id` 로 한 실행 안에 머무는 것이 안전한 기본값이 된다. 실행 사이에 쌓이지 않으므로 사용자 사이 메모리 유출이 구조적으로 불가능하다. 익명 기본값이 "기억 없음" 이 아니라 "이 실행 안에서만 기억" 이라서 롤링 요약의 작업 메모리와 자연스럽게 이어진다. 식별자 인프라가 생기면 기본값을 사용자 ID 로 올리면 되고, 그때까지 안전한 격리를 보장한다.
 
 ### pgvector 를 재사용하고 별도 벡터 DB 를 두지 않은 이유
 
@@ -207,3 +221,29 @@ Pinecone·Weaviate·Qdrant 같은 별도 벡터 DB 대신 기존 pgvector 인프
 ### REQ-MEMORY-031 을 AI 에이전트로 좁혔다 (CLE-T-A4RCZ3)
 
 옛 REQ-MEMORY-031 은 노드를 가리지 않고 회수 건수를 `meta.memory.recalledCount` 에 싣는다고 적었다. 그래서 정보 추출기도 이 값을 실어야 하는 것처럼 읽혔다. 구현은 AI 에이전트만 `meta.memory` 를 싣고 정보 추출기는 회수 건수를 시스템 프롬프트를 바꿀지 정하는 데만 쓴다(`information-extractor.handler.ts`). 회수 시점을 정한 REQ-MEMORY-024 가 이미 AI 에이전트만 가리키므로 같은 주어로 맞췄다. 정보 추출기에 `meta.memory` 를 새로 싣는 안은 출력 계약을 바꾸는 일이라 이번에 하지 않았다.
+
+### 멀티턴 대화는 첫 턴에 정한 메모리 범위 키를 저장해 쓴다
+
+결정일: 2026-12-31
+
+재개 상태에 메모리 설정이 빠져 있어서 되살린 턴은 전략을 `manual` 로 보고 돌았다. AI 에이전트의 멀티턴 대화는 고객 메시지를 받는 턴이 모두 되살린 턴이라 회수 · 롤링 요약 · 추출이 적용되지 않았다. 정보 추출기는 첫 턴의 회수만 하고 대화가 끝날 때의 추출을 하지 않았다.
+
+설정 대부분은 노드 설정에서 다시 읽는다. 자격 증명을 가리키는 모델 설정 ID 를 행에 남기지 않고 다른 조작 필드와 규칙이 같다. 메모리 범위 키만 저장한다. 다음 턴에는 노드 입력이 없어서 `memoryKey` 의 `{{ $input.customerId }}` 를 다시 평가하면 빈 값이 된다. `customer-{{ $input.customerId }}` 라면 모든 고객이 `customer-` 라는 키 하나를 함께 써서 다른 고객의 메모리가 회수된다. 평가한 키가 실행 기록에 평문으로 남지만 같은 값이 이미 `agent_memory.scope_key` 에 평문으로 저장되고 실행 기록과 같은 워크스페이스 권한으로 읽는다. 메모리 범위를 삭제하거나 메모리가 만료되어도 실행 기록에는 키가 남는다. 그래서 자격 증명이나 토큰은 키로 쓰지 않는다.
+
+저장한 키가 없고 설정이 표현식인 대화에서 회수와 추출을 하지 않는 것도 같은 이유다. 이 대화들은 전에도 회수와 추출을 하지 않았으므로 동작이 나빠지지 않는다. `execution_id` 로 바꿔 이어 가는 안은 고객 단위로 쌓기로 한 사실을 그 고객이 다시 찾지 못하는 범위에 저장하게 되어 쓰지 않는다. `memoryKey` 를 비워 둔 노드의 기본값은 그대로 `execution_id` 다.
+
+### 추출 기준점은 memoryState 아래에 저장한다
+
+결정일: 2026-12-31
+
+문서마다 저장 위치를 `memoryState.lastExtractionTurnSeq` 와 평면 키 `lastExtractionTurnSeq` 로 다르게 적고 있었다. 구현이 쓰는 `memoryState` 아래를 기준으로 정한다. 메모리 상태를 한곳에 묶어 재개 상태의 최상위 키가 늘지 않는다. 평면 키는 옛 상태를 읽을 때만 본다.
+
+### 문자열과 안전한 정수만 메모리 범위 키로 쓴다
+
+결정일: 2026-12-31
+
+`memoryKey` 표현식은 문자열이 아닌 값이 될 수 있다. 고객 번호 같은 안전한 정수는 같은 값의 문자열로 쓴다. 불리언 · 객체 · 배열을 문자열로 바꾸면 `true` 나 `[object Object]` 처럼 여러 고객이 함께 쓰는 키가 되므로 빈 값과 같이 다룬다.
+
+안전한 정수 범위를 벗어난 숫자도 빈 값으로 본다. 2^53 을 넘는 고객 번호는 JSON 숫자로 읽는 순간 반올림되어 서로 다른 고객의 번호가 같은 값이 될 수 있다. 어느 고객의 번호였는지 되돌릴 수 없으므로 기억을 한 실행 안에 둔다. 반올림된 값을 그대로 쓰는 안은 다른 고객의 기억을 불러올 수 있어서 쓰지 않는다. 소수는 고객이나 세션을 가리키는 번호로 쓰이지 않고 계산하다 생긴 오차가 섞일 수 있어서 함께 뺀다.
+
+이 값들은 첫 턴에 평가할 때부터 빈 값이다. 그래서 `memoryKey` 를 비운 노드와 똑같이 `execution_id` 를 쓴다. 첫 턴의 키를 모르는 대화에서 `execution_id` 로 바꾸지 않는 것과는 다른 경우다.

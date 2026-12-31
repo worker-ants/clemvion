@@ -557,10 +557,7 @@ export function mapTailToChatMessages(
  * 시그니처 — 회수/추출 enqueue 경로만).
  */
 export interface AgentMemoryScheduler {
-  resolveScopeKey(
-    memoryKey: string | undefined | null,
-    executionId: string,
-  ): string;
+  resolveScopeKey(memoryKey: unknown, executionId: string): string;
   scheduleExtraction(args: {
     workspaceId: string;
     scopeKey: string;
@@ -660,9 +657,8 @@ export async function scheduleMemoryExtraction(
   }
   if (!conversationThreadService || !args.target) return prevWatermark;
 
-  const evaluatedMemoryKey = args.config.memoryKey as string | undefined | null;
   const scopeKey = agentMemoryService.resolveScopeKey(
-    evaluatedMemoryKey,
+    args.config.memoryKey,
     args.executionId,
   );
 

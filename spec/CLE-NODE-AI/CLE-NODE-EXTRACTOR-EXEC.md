@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR-EXEC"
 title: "정보 추출기 노드 — 실행 로직과 메모리"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-EXTRACTOR"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-EXTRACTOR"]
 area: "CLE-NODE-AI"
-content_hash: "1e4d765c6b8ae5977ca3d68cd2b212f17de0b7bd1bc96de70149aaa25d467b7b"
+content_hash: "d2d961174b500ac62339dd67d36d0bade256d1d6a2d51bdf99e24c8d6b2e4843"
 read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+task: "CLE-T-G26ZXA"
 source_paths: []
-mirror_sha256: "fbb4362253dba1793e7f3c434f18c671d88b430e8ebffb9b7a5eb77fa20bb69d"
-etag: "sha256-ce2b4dcf30fa4bbc38027dc874adf1a37ac35293622c63dfbded7628d9f8a6ae"
+mirror_sha256: "50943af03e8d5239deccdf8d47fa7077f27168a4af550ed5af8fd04b90c1fdc1"
+etag: "sha256-7f38d723ca11c63ffd73006eafc57193ea0e19d8a988ffd824f53674841ce8ac"
 ---
 ## 개요
 
@@ -62,7 +62,7 @@ stateDiagram-v2
 1. **첫 턴**
     - `inputField` 가 비면 LLM 호출을 건너뛰고 `turnCount: 0` 으로 바로 `waiting_for_input` 을 돌려준다. 사용자가 첫 메시지를 보낼 때까지 기다린다.
     - `inputField` 에 값이 있으면 그 값을 첫 사용자 메시지로 LLM 을 부른다. 그 직전에 대화 맥락을 한 번 주입한다(`contextScope ≠ none` 일 때). 주입한 턴은 `_resumeState.messages` 로 운반해 후속 턴은 다시 주입하지 않는다.
-    - `persistent` 면 위 주입 직후, 첫 LLM 호출 직전에 한 번 회수해 시스템 메시지에 회수 블록을 붙인다. 시스템 메시지가 `_resumeState.messages` 로 운반되므로 후속 턴은 다시 회수하지 않는다. 스레드 참조·`executionId`·평가된 메모리 설정·추출 기준점(`memoryState.lastExtractionTurnSeq`, 옛 평면 키 `lastExtractionTurnSeq` 도 읽어 진행 중 실행과 호환)·`memoryStrategy` 를 멀티턴 상태에 실어 턴 사이 유실을 막는다.
+    - `persistent` 면 위 주입 직후, 첫 LLM 호출 직전에 한 번 회수해 시스템 메시지에 회수 블록을 붙인다. 시스템 메시지가 `_resumeState.messages` 로 운반되므로 후속 턴은 다시 회수하지 않는다. 메모리 범위 키와 추출 기준점은 재개 상태에 싣고 나머지 메모리 설정은 되살릴 때 노드 설정에서 다시 읽는다([멀티턴 대화의 메모리 설정](../CLE-AI/CLE-AI-MEMORY.md#멀티턴-대화의-메모리-설정)).
 2. **턴 처리** (`runTurnWithCollectionRetries`)
     - LLM 응답에 `finalize_extraction` 호출이 있으면 인자를 파싱해 `partialResult` 에 병합한다(`null`·`undefined` 는 기존 값 유지). 필수 필드가 모두 채워지면 `completed` 다. 부족하면 `tool` 역할 메시지로 누락 필드를 알리고 `collectionRetryCount += 1` 한 뒤 같은 턴에서 다시 부른다.
     - `collectionRetryCount > maxCollectionRetries`(0 제외)면 `forcedEnd: 'max_retries'` 로 끝낸다(`error` 포트, `MAX_COLLECTION_RETRIES_EXCEEDED`).
@@ -114,7 +114,7 @@ stateDiagram-v2
 
 - 턴 경계(스레드 누적 직후)에 `AgentMemoryService.scheduleExtraction({ workspaceId, scopeKey, llmConfigId, model, extractionModelConfigId, embeddingModelConfigId, turns, ttlDays })` 로 비동기 enqueue 한다. 큐 추가까지만 기다리고 추출 LLM 호출은 워커가 한다.
 - 단일 턴은 최종 응답 누적 뒤 한 번, 멀티턴은 종결 누적 뒤 한 번이다. 누적이 종결 때 한 번뿐이라 매 턴 추출하지 않는다.
-- `turns` 는 스레드 스냅샷의 얕은 복사다(격리 불변식). 추출 기준점(`memoryState.lastExtractionTurnSeq`, 옛 평면 키 폴백)은 멀티턴 상태로 운반하지만, 멀티턴 추출이 종결 1회라 실제로는 스레드 전체를 스냅샷한다. 기준점의 저장 키 경로는 문서마다 정의가 갈린다. [에이전트 메모리 미결 사항](../CLE-AI/CLE-AI-MEMORY.md#미결-사항) 참조.
+- `turns` 는 스레드 스냅샷의 얕은 복사다(격리 불변식). 추출 기준점은 멀티턴 상태로 운반하지만 멀티턴 추출이 종결 1회라 실제로는 스레드 전체를 스냅샷한다.
 - enqueue 실패는 서비스 안에서 삼켜 대화를 계속한다.
 
 ### `manual` 회귀 불변식
@@ -153,3 +153,4 @@ stateDiagram-v2
 멀티턴도 같다. 취소된 멀티턴은 부분 결과(`output.result`)를 내지 않고 대화 스레드와 메모리에 누적하지 않는다. 입력 대기 중에는 누적하지 않아 미완성 결과가 스레드와 메모리에 쌓이지 않게 한 결정([멀티턴 종결 누적을 함께 들인 이유](#멀티턴-종결-누적을-함께-들인-이유))과 같은 이유다. 취소된 대화는 끝나지 않았으므로 그때까지의 추출 결과도 미완성이다. 취소에도 부분 결과를 남기는 대안은 기각했다. [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19 에 따라 엔진은 취소된 노드 실행의 `output_data` 를 쓰지 않는다. 쓰게 하더라도 하류 노드가 미완성 결과를 읽게 된다.
 
 취소 판정은 에러 이름이 아니라 노드 취소 신호로 한다. provider SDK 마다 끊긴 요청에 던지는 에러의 이름이 다르기 때문이다. 판정 기준의 근거는 [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#rationale) Rationale 의 2026-10-31 항목에 있다. 프로바이더 SDK 요청 타임아웃은 노드 취소 신호를 켜지 않으므로 지금처럼 노드 자신의 실패(`LLM_CALL_FAILED`, `retryable: true`)다. 멀티턴 재개 경로에는 전파할 신호가 없어 이 판정이 걸리지 않는다. 그 경로의 사용자 실행 중지는 턴 경계 DB 관측이 맡는다([노드 취소 신호 처리](#노드-취소-신호-처리)).
+

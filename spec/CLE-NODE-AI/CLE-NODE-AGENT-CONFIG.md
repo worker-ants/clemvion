@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-CONFIG"
 title: "AI 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 4
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "59f267f5e90c79c92cb3f716a57b7a3b06bf41ae7ebb1f750bbf874f1dfbd67b"
+content_hash: "7319e14841936ba36bbf3ecbc6f88ae58e3a19a6cb228d5c9de0e6d36da9edfc"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-G26ZXA"
 source_paths: []
-mirror_sha256: "9d42aa654ad442efaa94b63e15919212c19aea19a89a054c4a105841bb084943"
-etag: "sha256-3c7a514e9ea14792881405dc50c2ef1c99275f4fd8b22edd84f6647e37c0aa0b"
+mirror_sha256: "823a87d04554881b5b4a5eae83f30837707a95a51466bb0549a340d2f5e4aa96"
+etag: "sha256-ecab69c794af04dd86eba91a367fd29d038318fa88077539294e853504e68706"
 ---
 ## 개요
 
@@ -37,7 +37,7 @@ etag: "sha256-3c7a514e9ea14792881405dc50c2ef1c99275f4fd8b22edd84f6647e37c0aa0b"
 | `ragTopK` | Integer | | 없음 | 주입 상한(선택). 비우면 동적 점수 컷(토큰 예산 + 내부 주입 상한 12)이 정한다([RAG 검색 §동적 점수 컷](../CLE-KB/CLE-KB-SEARCH.md#동적-점수-컷)). LLM 이 인자로 덮어쓸 수 있다. 리랭킹이 켜진 지식 저장소는 리랭크 뒤 적용 |
 | `ragThreshold` | Float | | `0.7` | 최소 유사도(0~1) 기본값. LLM 이 인자로 덮어쓸 수 있다. 리랭킹이 켜지면 리랭크 점수 임계 |
 | `mcpServers` | McpServerRef[] | | `[]` | MCP 지원 통합 목록(`mcp`·`cafe24`·`makeshop`). `cafe24`·`makeshop` 은 `Cafe24McpToolProvider`·`MakeshopMcpToolProvider` 가 in-process 도구 프로바이더로 동작. 대형 카탈로그는 노출 도구 목록 없이 쓰면 실패한다([도구 정의 크기 예산](CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산)) |
-| `maxToolCalls` | Integer | ✓ | `10` | 도구 호출 한도(지식 저장소·MCP·표시·일반 합산) |
+| `maxToolCalls` | Integer | ✓ | `10` | 노드를 한 번 실행하는 동안의 도구 호출 한도(지식 저장소·MCP·표시·일반 합산). 멀티턴은 대화 전체에서 이어 센다. `0` 이거나 비어 있으면 `10` 을 쓴다. `maxTurns` 의 `0`(무제한)과 뜻이 다르다 |
 | `includeSystemContext` | Boolean | | `true` | 시스템 컨텍스트 접두 |
 | `systemContextSections` | String[] | | `['time', 'timezone']` | 접두 섹션(`time`·`timezone`·`workspace`·`node`) |
 | `contextScope` | `none` / `thread` / `lastN` | ✓ | `none` | 대화 맥락 범위. 메모리 전략이 `manual` 이 아니면 무효 |
@@ -126,7 +126,7 @@ etag: "sha256-3c7a514e9ea14792881405dc50c2ef1c99275f4fd8b22edd84f6647e37c0aa0b"
 |------|-------|------|---------|-----------|
 | `out` | Output | data | false | 정상 완료(조건 미매칭 또는 조건 0개) |
 | `{condition.id}` | `{condition.label}` | data | true | 해당 조건 매칭. 조건마다 1개 |
-| `error` | Error | data | false | LLM 오류·타임아웃·rate limit 등 모든 오류(단일 턴의 노드 LLM 설정 조회 실패는 예외. 범위는 표 아래 문단의 링크 문서가 정한다) |
+| `error` | Error | data | false | LLM 에러·타임아웃·rate limit 등 모든 에러(단일 턴의 노드 LLM 설정 조회 실패는 예외. 범위는 표 아래 문단의 링크 문서가 정한다) |
 
 **멀티턴**
 
@@ -135,7 +135,7 @@ etag: "sha256-3c7a514e9ea14792881405dc50c2ef1c99275f4fd8b22edd84f6647e37c0aa0b"
 | `{condition.id}` | `{condition.label}` | data | true | 해당 조건 매칭. 조건마다 1개 |
 | `user_ended` | User Ended | data | false | 사용자가 `execution.end_conversation` 으로 종료 |
 | `max_turns` | Max Turns | data | false | 턴 수가 `maxTurns` 에 닿음(`0` 이면 발생 안 함) |
-| `error` | Error | data | false | LLM 오류·타임아웃·rate limit 등 모든 오류 |
+| `error` | Error | data | false | LLM 에러·타임아웃·rate limit 등 모든 에러 |
 
 멀티턴에는 `out` 포트가 없다. 종료 사유가 늘 분명해 사유별 포트로 나눈다. 조건이 0개여도 같다. 포트 `type` 표기는 AI 노드와 코드 사이에 정의가 갈린다([AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항).
 
@@ -158,8 +158,17 @@ etag: "sha256-3c7a514e9ea14792881405dc50c2ef1c99275f4fd8b22edd84f6647e37c0aa0b"
 
 ## Rationale
 
+### 도구 호출 한도를 대화 전체에서 이어 세는 이유
+
+결정일: 2026-12-31
+
+`maxToolCalls` 는 노드를 한 번 실행하는 동안 쓰는 도구 호출의 상한이다. 멀티턴 대화도 노드 실행 하나이므로 턴이 바뀌어도 이어 센다. 이 표에 「한 턴의 도구 호출 한도」라고 적었던 문구는 구현과 [용어집](../CLE-GLOSSARY-NODE.md)의 정의에 맞춰 고쳤다.
+
+턴마다 새로 세면 대화가 길어질수록 호출이 끝없이 늘 수 있어 비용의 상한이 되지 못한다. 대신 도구를 자주 부르는 긴 대화에서는 한도에 먼저 닿는다. 한도에 닿은 뒤에는 LLM 이 도구를 골라도 실행하지 않는다. 이런 노드는 `maxToolCalls` 를 대화 길이에 맞춰 올린다.
+
 ### 멀티턴에 `out` 포트가 없는 이유
 
 결정일: 2026-07-18
 
 원본 ND-AG-24 는 "멀티턴 조건 0개면 하위 호환으로 `out` + `error`" 라고 적어 포트 절과 코드와 맞지 않았다. 코드는 프런트엔드 `resolve-dynamic-ports.ts` 의 `aiAgentConditionalPorts` 가 멀티턴·조건 없음에서 `user_ended`·`max_turns`·`error` 만 내고, 백엔드 `multiTurnPortForEndReason` 도 어떤 종료 사유도 `out` 으로 보내지 않는다(`condition`·기본값은 방어적으로 `error`). 포트 절의 마이그레이션 규칙이 이미 옛 `out` 연결선을 다시 연결하라고 정해 하위 호환 `out` 은 구현된 적이 없다. 설계 번복이 아니라 어긋난 요구사항 문구를 지운 것이다.
+

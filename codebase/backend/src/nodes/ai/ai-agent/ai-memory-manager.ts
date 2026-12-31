@@ -194,10 +194,8 @@ export class AiMemoryManager {
     let recalled: import('../../../modules/agent-memory/agent-memory.service').RecalledMemory[] =
       [];
     if (args.strategy === 'persistent' && this.agentMemoryService) {
-      const evaluatedMemoryKey = args.config.memoryKey as
-        string | undefined | null;
       const scopeKey = this.agentMemoryService.resolveScopeKey(
-        evaluatedMemoryKey,
+        args.config.memoryKey,
         args.executionId,
       );
       const topK = (args.config.memoryTopK as number) || DEFAULT_MEMORY_TOP_K;

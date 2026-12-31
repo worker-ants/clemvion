@@ -149,6 +149,11 @@ import {
 } from './state/state-machine';
 import { NodeHandlerRegistry } from '../../nodes/core/node-handler.registry';
 import { carryStateFields } from '../../nodes/ai/shared/customer-message-carry';
+import {
+  memoryCheckpointFields,
+  restoreMemorySettings,
+  restoreTurnLimits,
+} from '../../nodes/ai/shared/multi-turn-settings';
 import { ExecutionContextService } from './context/execution-context.service';
 // C-1 step2 — sanitizeLastErrorMessage / extractRetryAfterMs 는 AI turn 오류
 // 분류(extractAiTurnErrorPayload)에서만 쓰였고 그 cluster 는 지금
@@ -6536,8 +6541,7 @@ export class ExecutionEngineService
       // ([재실행](CLE-EXEC-RERUN) 의 dry-run 절).
       dryRun: isDryRun(context),
       llmConfigId: resolvedConfig.llmConfigId,
-      maxTurns: resolvedConfig.maxTurns ?? 20,
-      maxToolCalls: resolvedConfig.maxToolCalls ?? 10,
+      ...restoreTurnLimits(node.type, resolvedConfig),
       conditions: resolvedConfig.conditions ?? [],
       presentationTools: resolvedConfig.presentationTools ?? [],
       // 서버 목록과 표현식 여부 배열을 함께 다시 만든다. 목록이 없으면 노드 설정에서 첫 턴처럼 둘 다 다시 정하고
@@ -6548,6 +6552,13 @@ export class ExecutionEngineService
         resumeFields.mcpServerFromExpression,
         rawNodeConfig.mcpServers,
         resolvedConfig.mcpServers,
+      ),
+      // 메모리 설정을 첫 턴과 같은 함수로 다시 만든다. 메모리 범위 키는 저장한 `memoryScopeKey` 를 쓴다.
+      ...restoreMemorySettings(
+        node.type,
+        resumeFields,
+        rawNodeConfig,
+        resolvedConfig,
       ),
       // information_extractor config 필드 재유도 (node.config) + 고유 runtime
       // state 기본값 보강 (spec §1.3 합집합). ai_agent 재구성에는 inert —
@@ -6689,6 +6700,8 @@ export class ExecutionEngineService
       ...sopCheckpointFieldsOf(s),
       // 이어받은 고객 메시지. SOP 에이전트와 AI 에이전트가 이어받았을 때만 있다(CLE-NODE-AGENT-CARRY 「출력과 상태」).
       ...carryStateFields(s),
+      // 노드 설정에서 다시 만들 수 없는 메모리 상태(CLE-AI-MEMORY).
+      ...memoryCheckpointFields(s),
     };
   }
 

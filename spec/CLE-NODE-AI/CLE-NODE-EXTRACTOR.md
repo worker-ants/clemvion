@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR"
 title: "정보 추출기 노드"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-EXTRACT-001", "REQ-EXTRACT-002", "REQ-EXTRACT-003", "REQ-EXTRACT-004", "REQ-EXTRACT-005", "REQ-EXTRACT-006", "REQ-EXTRACT-007", "REQ-EXTRACT-008", "REQ-EXTRACT-009", "REQ-EXTRACT-010", "REQ-EXTRACT-011", "REQ-EXTRACT-012", "REQ-EXTRACT-013", "REQ-EXTRACT-014", "REQ-EXTRACT-015", "REQ-EXTRACT-016", "REQ-EXTRACT-017", "REQ-EXTRACT-018", "REQ-EXTRACT-019", "REQ-EXTRACT-020", "REQ-EXTRACT-021", "REQ-EXTRACT-022", "REQ-EXTRACT-023", "REQ-EXTRACT-024", "REQ-EXTRACT-025", "REQ-EXTRACT-026", "REQ-EXTRACT-027", "REQ-EXTRACT-028", "REQ-EXTRACT-029", "REQ-EXTRACT-030"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "0515abab27b2d21b01c530f05596c03d3ef6af186d5cdec925d84b2d1edbc5d0"
-read_as: "approved"
-task: null
+content_hash: "07d93b5ec35a99d4ff6be46b6a554f531710f226c9c1d7aac4951a79850816e1"
+read_as: "approved_fallback"
+task: "CLE-T-G26ZXA"
 source_paths: ["spec/4-nodes/3-ai/3-information-extractor.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "ea46327c7bf9db8120186030916ea7cec55fc2144301018b8ff13234b2efac75"
-etag: "sha256-e7bf29037ec892ccecf176424f9cd88165713eb4b68d0fe1c07c04bcb86b0cba"
+mirror_sha256: "6c77bf2c36b23829076020af822cbcdb7448376c6895d1ca8e37276be0d1f51a"
+etag: "sha256-dbce4ad26a127e7bad1f8d73d65467e7a7becd3f61108f169fb76cf2fa27e2ad"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/3-ai/3-information-extractor.md`, `spec/4-nodes/3-ai/_product-overview.md` (§3.4), `spec/4-nodes/_product-overview.md` (§6.3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -184,6 +184,7 @@ etag: "sha256-e7bf29037ec892ccecf176424f9cd88165713eb4b68d0fe1c07c04bcb86b0cba"
 - `codebase/backend/src/nodes/ai/information-extractor/information-extractor.schema.ts` (`informationExtractorNodeConfigSchema`)
 - `codebase/backend/src/nodes/ai/shared/agent-memory-injection.ts`
 - `codebase/backend/src/nodes/ai/shared/agent-memory-schema.ts`
+- `codebase/backend/src/nodes/ai/shared/multi-turn-settings.ts` (멀티턴 메모리 설정 · 턴 한도의 저장과 복원)
 - `codebase/backend/src/nodes/ai/shared/llm-cancellation.ts` (`rethrowIfNodeCancelled`, 노드 취소 판정)
 - `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts` (멀티턴 재개 스냅샷 싣기 · 저장)
 - `codebase/backend/src/modules/execution-engine/ai-conversation-helpers.ts` (`buildAiResumedSnapshot`)
@@ -197,3 +198,4 @@ etag: "sha256-e7bf29037ec892ccecf176424f9cd88165713eb4b68d0fe1c07c04bcb86b0cba"
 결정일: 2026-10-31
 
 이 결정의 본문은 [실행 로직과 메모리 §노드 취소는 error 포트로 보내지 않는다](CLE-NODE-EXTRACTOR-EXEC.md#노드-취소는-error-포트로-보내지-않는다) 로 옮겼다.
+

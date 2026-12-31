@@ -36,7 +36,7 @@ code: ["codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts", "codebase/ba
   {name: "conditions", required: false, type: "ConditionDef[]", description: "조건 목록이에요. 각 조건은 `id`, `label`, `prompt`를 가지며, 각 조건마다 동적 출력 포트가 생겨요.", default: "[]"},
   {name: "temperature", required: false, type: "float", description: "응답 창의성이에요(0~2). 비우면 모델 설정에 저장한 Temperature 를 써요. Anthropic 모델에는 보내지 않아서 적용되지 않아요.", default: "-"},
   {name: "maxTokens", required: false, type: "integer", description: "최대 출력 토큰 수예요. 비우면 모델 설정에 저장한 Max Tokens 를 써요.", default: "-"},
-  {name: "maxToolCalls", required: false, type: "integer", description: "최대 도구 호출 횟수예요.", default: "10"},
+  {name: "maxToolCalls", required: false, type: "integer", description: "최대 도구 호출 횟수예요. Multi Turn 에서는 대화 전체의 합계에 적용돼요. `0`을 넣거나 비우면 기본값 `10`을 써요.", default: "10"},
   {name: "contextScope", required: false, type: "`none` / `thread` / `lastN`", description: "Conversation Thread 자동 주입 범위예요. `none`은 system+user 만 보내고, `thread`는 워크플로우 thread 전체를, `lastN`은 가장 최근 N turn 만 LLM에 함께 보내요.", default: "none"},
   {name: "contextScopeN", required: false, type: "integer", description: "`contextScope=lastN`일 때 주입할 최근 turn 수예요.", default: "20"},
   {name: "contextInjectionMode", required: false, type: "`messages` / `system_text`", description: "Thread 주입 방식이에요. `messages`는 LLM messages 배열 앞에 turn 별로 prepend하고, `system_text`는 system 프롬프트 뒤에 한 덩어리로 append해요.", default: "messages"},
@@ -126,7 +126,7 @@ Multi Turn 모드의 **멀티턴 설정** 그룹에서 **앞 노드가 넘긴 �
 
 `persistent` 를 고르면 메모리를 묶는 키를 정할 수 있어요.
 
-- `memoryKey` — 지속 메모리의 범위 키예요. 같은 키는 실행을 넘어 같은 기억을 불러와요. 예를 들어 `{{ $input.userId }}` 처럼 사용자 식별자를 넣으면 같은 사용자의 기억이 이어져요. **비워 두면 실행 단위로 격리**돼서 이전 실행의 기억을 불러오지 않아요.
+- `memoryKey` — 지속 메모리의 범위 키예요. 같은 키는 실행을 넘어 같은 기억을 불러와요. 예를 들어 `{{ $input.userId }}` 처럼 사용자 식별자를 넣으면 같은 사용자의 기억이 이어져요. **비워 두면 실행 단위로 격리**돼서 이전 실행의 기억을 불러오지 않아요. 문자열이나 정수가 아닌 값은 비운 것으로 봐요. 16자리 이상인 번호는 숫자 대신 문자열로 넘겨 주세요. 키는 실행 기록에도 남으니 비밀번호나 인증 토큰은 넣지 마세요. Multi Turn 대화에서는 첫 턴에 정한 키를 대화가 끝날 때까지 써요.
 - `memoryTopK` (기본 5) — 한 턴에 회수할 메모리 조각 수예요. RAG 검색의 `ragTopK` 와는 독립이에요.
 - `memoryThreshold` (기본 0.7) — 메모리를 회수할 때 요구하는 최소 유사도(0~1)예요. RAG 검색의 `ragThreshold` 와는 독립이에요.
 - `memoryTtlDays` — 지속 메모리의 보관 기간(일)이에요. 설정하면 그 일수가 지난 메모리는 만료돼 회수되지 않고 정리돼요. **비워 두면 만료 없이 계속 보관**돼요.
@@ -312,7 +312,7 @@ Multi Turn 모드에서 사용자 응답은 **무제한 대기**해요. 외부 c
 
 - **회수(recall)** — 추출 LLM을 호출하기 직전에 같은 메모리 키로 저장된 사실을 의미 검색으로 회수해 시스템 프롬프트 앞에 붙여요. Single Turn과 Multi Turn 첫 진입 모두에서 1회 일어나요.
 - **추출(extraction)** — 추출 결과가 확정된 뒤(turn을 thread에 push한 직후) 그 내용을 비동기로 메모리에 누적해요. 응답 경로를 막지 않아요(hot-path 비차단). Multi Turn은 대화가 종결될 때 한 번 push·추출해요.
-- 메모리 범위는 `memoryKey`로 묶고, 비우면 실행 단위로 격리돼요. AI Agent의 메모리와 **같은 scope key 규칙**을 써서, 같은 키면 AI Agent와 추출기가 서로의 기억을 공유할 수 있어요.
+- 메모리 범위는 `memoryKey`로 묶고, 비우면 실행 단위로 격리돼요. AI Agent의 메모리와 **같은 scope key 규칙**을 써서, 같은 키면 AI Agent와 추출기가 서로의 기억을 공유할 수 있어요. Multi Turn 대화에서는 첫 턴에 정한 키를 대화가 끝날 때까지 써요.
 - AI Agent와 달리 `summary_buffer`는 제공하지 않아요 — 단일 추출 작업에는 working-memory 토큰 압축이 의미가 없기 때문이에요.
 - `persistent`를 고르면 위 대화 컨텍스트(`contextScope`) 필드는 설정 UI에서 숨겨지고, 메모리 키·임계값 같은 필드가 대신 나타나요.
 

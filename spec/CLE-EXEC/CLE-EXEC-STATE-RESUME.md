@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-RESUME"
 title: "실행 상태 머신과 대기·재개 — 입력 대기와 재개 상태"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "f0886d4e23f508a36a745a364ae2385a3bb38dd28867eaf0b4df45c9562ce185"
+content_hash: "261b1fdd44c5ae5258af0c32060bf910e9e4dee9740c6f9e3a27a07c7a7edf13"
 read_as: "approved_fallback"
-task: "CLE-T-KMNQWT"
+task: "CLE-T-G26ZXA"
 source_paths: []
-mirror_sha256: "bbba7354f9cdbc9e1bcc860d5cebebc9e147a62012ddeae356690ad627a65c55"
-etag: "sha256-31af2db51d13651394759e6ab4cf3c76b7e63320b53f7021ba76baad88730949"
+mirror_sha256: "dbcb6782e52691f190cd1d2417d4fde8d8e9d5fa1951627bd0cb9a9532d5b5b3"
+etag: "sha256-e3b2a93303a7c485b6c7aa2ccc2fc2947bb7f23e9b50eff7f91f7741e50bdd76"
 ---
 ## 개요
 
@@ -79,14 +79,15 @@ Presentation 노드의 `interaction` 과 멀티턴 AI 노드의 `message_receive
 
 `_resumeCheckpoint` 는 서버가 다시 시작된 뒤나 다른 인스턴스에서 멀티턴 대화를 이어 가려고 DB 에 남기는 재개 상태의 일부다.
 
-- **적용 범위**: `ai_agent` · `information_extractor` · `sop_agent` 의 멀티턴(`ai_conversation`). 저장 허용 목록은 세 핸들러 런타임 상태의 합집합이다. `ai_agent` 는 messages·turnCount·토큰·RAG·MCP·`pendingFormToolCall` 을, `information_extractor` 는 여기에 `partialResult`·`collectionRetryCount`(둘 다 자격 증명 없는 런타임 값)를 더한다. `sop_agent` 는 `sopStateVersion`·`state`(runner 상태)·`sessionId`·`tokens`·`turnDebugHistory` 를 싣는다([SOP 에이전트 노드 — 재개 체크포인트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-체크포인트)). 고객 메시지를 이어받은 노드는 `carriedOver`·`carriedMessage` 도 싣는다. 설정 필드는 노드마다 다르지만(`ai_agent`: `llmConfigId`·`maxTurns`·`conditions`·`presentationTools`, `information_extractor`: `outputSchema`·`examples`·`instructions`·`maxCollectionRetries`, `sop_agent`: 절차집 · 연결 · 모델 · 한도) 재구성 때 공통 함수 `resolveRetryNodeConfig` 가 `node.config` 에서 다시 만든다. `buildRetryReentryState` 는 세 모양의 합집합을 채우고 각 핸들러의 `processMultiTurnMessage` 가 자기 필드만 읽는다. 그 밖의 `ai_conversation` 핸들러는 고유 런타임 상태가 허용 목록에 없어 체크포인트를 남기지 않는다. 이런 노드는 재시작 뒤 재개하면 `RESUME_INCOMPATIBLE_STATE` 로 정리된다.
+- **적용 범위**: `ai_agent` · `information_extractor` · `sop_agent` 의 멀티턴(`ai_conversation`). 저장 허용 목록은 세 핸들러 런타임 상태의 합집합이다. `ai_agent` 는 messages·turnCount·토큰·RAG·MCP·`pendingFormToolCall` 을, `information_extractor` 는 여기에 `partialResult`·`collectionRetryCount`를 더한다. `sop_agent` 는 `sopStateVersion`·`state`(runner 상태)·`sessionId`·`tokens`·`turnDebugHistory` 를 싣는다([SOP 에이전트 노드 — 재개 체크포인트](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-체크포인트)). 고객 메시지를 이어받은 노드는 `carriedOver`·`carriedMessage` 도 싣는다. 설정 필드는 노드마다 다르지만(`ai_agent`: `llmConfigId`·`maxTurns`·`conditions`·`presentationTools`, `information_extractor`: `outputSchema`·`examples`·`instructions`·`maxCollectionRetries`, `sop_agent`: 절차집 · 연결 · 모델 · 한도) 재구성 때 공통 함수 `resolveRetryNodeConfig` 가 `node.config` 에서 다시 만든다. `buildRetryReentryState` 는 세 모양의 합집합을 채우고 각 핸들러의 `processMultiTurnMessage` 가 자기 필드만 읽는다. 그 밖의 `ai_conversation` 핸들러는 고유 런타임 상태가 허용 목록에 없어 체크포인트를 남기지 않는다. 이런 노드는 재시작 뒤 재개하면 `RESUME_INCOMPATIBLE_STATE` 로 정리된다.
 - **SOP 상태 버전**: `sopStateVersion` 은 runner 상태 형식의 버전이고 아래 `CHECKPOINT_SCHEMA_VERSION` 과 따로 센다. 모르는 값이면 체크포인트를 읽을 수 없는 재개로 보고 다른 노드와 같이 엔진의 재개 정리를 따른다(`RESUME_INCOMPATIBLE_STATE`, 실행 `cancelled` · 노드 실행 `failed`. [실행 상태 머신 Rationale](CLE-EXEC-STATE.md#rehydration-실패의-종결-상태를-실행-cancelled-노드-실행-failed-로-나눈다)). 노드 `error` 포트로는 가지 않는다. 절차집 본문 · 연결 맵 · principal 은 싣지 않고 재개할 때 승인 버전 · `node.config` · 실행 입력에서 다시 구한다.
 - **저장 시점**: 입력 대기에 들어갈 때(`emitAiWaitingForInput`)와 턴마다(`handleAiMessageTurn`) 엔진이 `_resumeState` 의 자격 증명을 뺀 부분집합을 `_resumeCheckpoint` 로 옮겨 `NodeExecution.outputData._resumeCheckpoint` 에 저장한다. 재개 턴에는 LLM 을 부르기 전에 저장하는 재개 스냅샷에도 직전 대기와 같은 재개 상태로 만든 체크포인트를 싣는다. LLM 호출 중 서버가 재시작해도 체크포인트가 남는다.
-- **저장 예외**: 저장할 때 `_resumeState` 만 지우고 `_resumeCheckpoint` 는 남긴다. 다음 노드 입력에는 구조화 출력의 `output` 만 넘어가므로 두 필드 모두 들어가지 않는다.
-- **모양**: `_retryState` 와 같은 부분집합(messages·turnCount·model·temperature·maxTokens·knowledgeBases·RAG·MCP·`pendingFormToolCall?` 등)이다. 다만 `expiresAt`(TTL)이 없다. 입력 대기 실행은 기한 없이 보존되므로 대화는 오래 쉰 뒤에도 이어져야 한다. `lastUserMessage` 도 없다. 재개할 때 도착한 사용자 메시지를 그대로 첫 턴으로 처리한다.
+- **저장 예외**: 저장할 때 `_resumeState` 만 지우고 `_resumeCheckpoint` 는 남긴다. 다음 노드 입력에는 둘 다 들어가지 않는다.
+- **모양**: `_retryState` 와 같은 부분집합이다. 다만 `expiresAt`(TTL)이 없다. 입력 대기 실행은 기한 없이 보존되므로 대화는 오래 쉰 뒤에도 이어져야 한다. `lastUserMessage` 도 없다. 재개할 때 도착한 사용자 메시지를 그대로 첫 턴으로 처리한다.
 - **자격 증명 제외**: 자격 증명과 컨텍스트 결속 필드는 싣지 않는다. `buildRetryState`·`buildResumeState` 가 옮길 키를 하나씩 열거하는 허용 목록 방식이다.
-- **두 재유도 경로**: 재개할 때 **조작 필드**(`llmConfigId`·`maxTurns`·`conditions`·`presentationTools` 등)는 `node.config` 를 다시 평가해 만든다. **식별 필드**는 호출하는 쪽 컨텍스트에서 다시 만든다. `workflowId` 는 `execution.workflowId`, `nodeId` 는 재개할 노드 행의 `node.id`, 재개 대상 `nodeExecutionId` 는 대기·재시도 노드 실행 행의 PK(`buildRetryReentryState` 옵션), `workspaceId` 는 실행 컨텍스트에서 가져온다. dry-run 여부 `dryRun` 은 실행 컨텍스트의 `variables.__dryRun` 에서 가져온다. `workflowId` 는 실행의 루트 워크플로우라서 서브 워크플로우 안의 노드에서는 그 노드가 속한 워크플로우와 다르다. 노드가 속한 워크플로우가 필요하면 `nodeId` 로 찾는다.
+- **두 재유도 경로**: 재개할 때 **조작 필드**(`llmConfigId`·`maxTurns`·`conditions`·메모리 설정 등)는 `node.config` 를 다시 평가해 만들고 기본값은 노드의 첫 턴과 같다. **식별 필드**는 호출하는 쪽 컨텍스트에서 다시 만든다. `workflowId` 는 `execution.workflowId`, `nodeId` 는 재개할 노드 행의 `node.id`, 재개 대상 `nodeExecutionId` 는 대기·재시도 노드 실행 행의 PK(`buildRetryReentryState` 옵션), `workspaceId` 는 실행 컨텍스트에서 가져온다. dry-run 여부 `dryRun` 은 실행 컨텍스트의 `variables.__dryRun` 에서 가져온다. `workflowId` 는 실행의 루트 워크플로우라서 서브 워크플로우 안의 노드에서는 그 노드가 속한 워크플로우와 다르다. 노드가 속한 워크플로우가 필요하면 `nodeId` 로 찾는다.
 - **MCP 서버의 표현식 여부**: `_resumeState` · `_resumeCheckpoint` · `_retryState` 는 서버 목록(`mcpServers`)과 표현식 여부 배열 `mcpServerFromExpression` 을 함께 싣는다. 저장 · 판정 규칙, 배열이 없는 옛 체크포인트와 서버 목록이 통째로 없는 체크포인트의 처리는 [MCP 서버 표현식 여부 보존](CLE-EXEC-STATE-MCPEXPR.md) 이 정한다.
+- **메모리 상태**: 메모리 범위 키(`memoryScopeKey`) · 추출 기준점(`memoryState`) · 대화 맥락 주입 기록(`contextInjection`)은 다시 만들 수 없어 함께 싣는다([멀티턴 대화의 메모리 설정](../CLE-AI/CLE-AI-MEMORY.md#멀티턴-대화의-메모리-설정)).
 - **스키마 버전**: 체크포인트는 정수 `CHECKPOINT_SCHEMA_VERSION` 을 함께 싣는다. 재개할 때 버전이 없거나(기능 배포 전 행) 현재 코드 버전 이하이면 빠진 필드를 기본값으로 채워 다시 만든다. 현재 코드 버전보다 크면(롤링 배포 중 옛 인스턴스가 새 형식을 받음) 안전하게 만들 수 없으므로 `RESUME_INCOMPATIBLE_STATE` 로 정리한다. MCP 서버의 `mcpServerFromExpression` 처럼 값이 없을 때의 뜻이 정해진 필드는 버전을 올리지 않고 더한다([Rationale](CLE-EXEC-STATE-MCPEXPR.md#mcp-서버-항목에-표현식-여부를-저장하고-스키마-버전을-올리지-않는다), [Rationale](CLE-EXEC-STATE-MCPEXPR.md#표현식-여부를-서버-항목-밖-배열로-옮긴다)).
 - **소비**: rehydration 이 `outputData._resumeCheckpoint` 를 읽고 버전을 검사한 뒤 `buildRetryReentryState`(`_retryState` 와 공유)로 `_resumeState` 를 다시 만든다. 핵심 필드가 빠졌으면 기본값으로 채운다. `driveResumeAwaited`·`driveResumeFrame` 이 도착한 재개 페이로드를 `dispatchResumeTurn` 을 거쳐 `handleAiResumeTurn` → `processAiResumeTurn`(한 턴 처리기)에 넘긴다. 체크포인트가 없거나(기능 배포 전 행) 손상됐거나 미래 버전이면 `RESUME_INCOMPATIBLE_STATE` 로 정리한다. 이 정리는 사용자 입력이 도착한 재개(case A)에 적용한다. 크래시 재구동(case B)의 결손 처리는 [크래시 재구동에서 처리 중이던 턴을 다시 돌린다](#크래시-재구동에서-처리-중이던-턴을-다시-돌린다) 를 따른다.
 - **재개 payload 기준**: 재개 큐 `'continue'` 메시지 payload 의 표시 값(폼 제출이면 `{ type: 'form_submitted', formData }`)과 `processAiResumeTurn` 이 이 값으로 나누는 분기는 [Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#폼-제출-wire-format) 이 기준이다.
@@ -125,14 +126,14 @@ sequenceDiagram
 - **재구성**: 옛 행의 `_resumeCheckpoint` 를 case A 와 같은 방법(위 스키마 버전 · 소비 항목)으로 버전 검사한 뒤 `buildRetryReentryState` 로 새 행의 `_resumeState` 를 만든다. 식별 필드 `nodeExecutionId` 는 새 행의 PK 다. case B 진입 때의 옛 행 마감(`failOrphanRunningNodeExecutions`)은 상태 · 에러 · 종료 시각만 쓰고 출력을 지우지 않으므로 마감 뒤에도 스냅샷을 읽을 수 있다.
 - **턴 다시 돌리기**: 스냅샷의 재개 입력을 `processAiResumeTurn` 에 넘긴다. 새 사용자 메시지를 기다리지 않는다. 새 행의 출력은 턴 이전 대기 출력으로 되돌려 둔다(그 턴의 재개가 더한 사용자 메시지와 `output.interaction` 을 뺀다). 그래서 그 메시지가 대화에 두 번 들어가지 않는다.
 - **SOP 에이전트 노드**: 다시 돌린 턴의 입력은 `output.interaction` 의 메시지 · 선택 응답 · 카드 응답 `formData` 를 보통 턴과 같은 규칙으로 runner 입력으로 바꿔 만든다([SOP 턴 처리 — 크래시 재구동](../CLE-SOP/CLE-SOP-TURN-RESIL.md#크래시-재구동)). `approval_decided` 면 `approvalRequestId` 로 승인 요청을 다시 읽어 만든다. 생성 · 수정 호출은 크래시 전과 같은 실행 키를 쓴다. 이미 나간 호출을 도구 실행기가 다시 보내지 않는다([한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#실행-키)).
-- **서브 워크플로 안의 노드**: 호출 체인이 있으면 옛 행만 마감하고 호출 노드(Workflow 노드) 행은 park 중처럼 `running` 으로 둔다. 새 행은 옛 행과 같은 부모 아래에 만들고 case A 의 프레임 재진입으로 합류한다.
+- **서브 워크플로우 안의 노드**: 호출 체인이 있으면 옛 행만 마감하고 호출 노드(Workflow 노드) 행은 park 중처럼 `running` 으로 둔다. 새 행은 옛 행과 같은 부모 아래에 만들고 case A 의 프레임 재진입으로 합류한다.
 - **되돌아가기**: 스냅샷이나 체크포인트가 없거나 손상됐거나 미래 버전이면 case A 와 달리 `RESUME_INCOMPATIBLE_STATE` 로 끝내지 않고 그 노드를 처음부터 다시 실행한다. 재구동의 기존 동작이다.
 - **다시 크래시할 때**: 옛 행 마감과 새 행 생성은 한 트랜잭션이 아니다. 옛 행을 마감한 뒤 새 행에 재개 스냅샷이 다시 저장되기 전에 서버가 다시 죽으면 다음 재구동은 다시 돌릴 스냅샷을 찾지 못한다. 새 행이 `running` 이고 출력이 없거나 턴 이전 대기 출력뿐인 경우다. 그때는 위 되돌아가기처럼 그 노드를 처음부터 다시 실행한다. 데이터는 깨지지 않고 그 턴의 재료만 잃는다.
-- 근거와 기각안은 [재개 턴 중 크래시한 멀티턴 AI 노드는 그 턴을 다시 돌린다](CLE-EXEC-RECOVERY-REDRIVE.md#재개-턴-중-크래시한-멀티턴-ai-노드는-그-턴을-다시-돌린다) 에 있다. 대상 고르기 · 출력 되돌림 · 서브 워크플로 규칙의 근거는 [Rationale](#크래시-재구동-재생은-대상을-하나로-좁히고-턴-이전-출력에서-다시-시작한다) 에 있다.
+- 근거와 기각안은 [재개 턴 중 크래시한 멀티턴 AI 노드는 그 턴을 다시 돌린다](CLE-EXEC-RECOVERY-REDRIVE.md#재개-턴-중-크래시한-멀티턴-ai-노드는-그-턴을-다시-돌린다) 에 있다. 대상 고르기 · 출력 되돌림 · 서브 워크플로우 규칙의 근거는 [Rationale](#크래시-재구동-재생은-대상을-하나로-좁히고-턴-이전-출력에서-다시-시작한다) 에 있다.
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/execution-engine/utils/resume-state.schema.ts` (`resumeStateSchema` · `resumeCheckpointSchema`. 서버 목록과 `mcpServerFromExpression` 을 함께 싣는다)
+- `codebase/backend/src/modules/execution-engine/utils/resume-state.schema.ts` (`resumeStateSchema` · `resumeCheckpointSchema`)
 - `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts`
 - `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`findCrashedAiTurn` · `replayCrashedAiTurn`, case B 진입 `redriveStuckExecution`)
 - `codebase/backend/src/modules/execution-engine/ai-conversation-helpers.ts` (`readCrashedAiTurn`)
@@ -207,10 +208,11 @@ AI 대화 경로가 재개 스냅샷을 노드 실행 행에 저장하게 됐다
 
 결정일: 2026-11-19
 
-[크래시 재구동에서 처리 중이던 턴을 다시 돌린다](#크래시-재구동에서-처리-중이던-턴을-다시-돌린다) 의 세 규칙(대상 고르기, 새 행 출력 되돌림, 서브 워크플로 안의 노드)의 근거다. 턴을 다시 돌린다는 결정 자체의 근거는 [크래시 재구동](CLE-EXEC-RECOVERY-REDRIVE.md#재개-턴-중-크래시한-멀티턴-ai-노드는-그-턴을-다시-돌린다) 에 있다.
+[크래시 재구동에서 처리 중이던 턴을 다시 돌린다](#크래시-재구동에서-처리-중이던-턴을-다시-돌린다) 의 세 규칙(대상 고르기, 새 행 출력 되돌림, 서브 워크플로우 안의 노드)의 근거다. 턴을 다시 돌린다는 결정 자체의 근거는 [크래시 재구동](CLE-EXEC-RECOVERY-REDRIVE.md#재개-턴-중-크래시한-멀티턴-ai-노드는-그-턴을-다시-돌린다) 에 있다.
 
 - **대상을 하나로 좁힌다**: 컨테이너 본문에서는 입력 대기를 금지하므로 한 실행에서 park 하는 노드는 하나다. 그래서 재개 턴 중 크래시하면 `running` 행은 재개 스냅샷 행 하나와 호출 체인의 Workflow 노드 행만 남는다. 이와 다르면 크래시 때 무엇이 진행 중이었는지 정할 수 없다. 기각한 대안은 가장 최근 스냅샷 행을 재생하는 안이다. 다른 `running` 행의 진행을 버리게 된다.
 - **턴 이전 대기 출력에서 다시 시작한다**: 재개 스냅샷은 그 턴의 사용자 메시지를 `output.result.messages` 끝에 이미 더해 두었다. 재생 턴은 일반 재개 턴처럼 직전 대기 출력에 그 메시지를 더해 새 스냅샷을 만든다. 옛 스냅샷을 새 행 출력으로 그대로 쓰면 같은 메시지가 두 번 들어간다. 기각한 대안은 한 턴 처리기에 재생 플래그를 두어 메시지 추가를 건너뛰는 안이다. case A 와 함께 쓰는 처리기에 재생 전용 분기가 생긴다.
-- **서브 워크플로 안의 노드도 다시 돌린다(사람 결정)**: 최상위 노드만 다시 돌리고 중첩 노드는 처음부터 다시 실행하는 안을 권했지만 사람이 중첩까지 이번에 구현하기로 정했다(2026-11-19). 호출 노드 행까지 마감하면 프레임 재진입이 호출 노드부터 다시 실행해 서브 워크플로 앞쪽 노드가 다시 돈다. 그래서 호출 노드 행은 park 중처럼 `running` 으로 두고 새 행만 같은 부모 아래에 만든다.
+- **서브 워크플로우 안의 노드도 다시 돌린다(사람 결정)**: 최상위 노드만 다시 돌리고 중첩 노드는 처음부터 다시 실행하는 안을 권했지만 사람이 중첩까지 이번에 구현하기로 정했다(2026-11-19). 호출 노드 행까지 마감하면 프레임 재진입이 호출 노드부터 다시 실행해 서브 워크플로우 앞쪽 노드가 다시 돈다. 그래서 호출 노드 행은 park 중처럼 `running` 으로 두고 새 행만 같은 부모 아래에 만든다.
 - **마감과 새 행 생성을 한 트랜잭션으로 묶지 않는다**: 묶어도 새 행에 재개 스냅샷이 저장되기까지 LLM 호출 앞뒤로 창이 남는다. 그 창에서 다시 크래시하면 처음부터 다시 실행하는 기존 동작으로 돌아갈 뿐 데이터는 깨지지 않는다. 그래서 줄어드는 창에 비해 트랜잭션을 넓히는 비용이 크다고 보고 묶지 않았다.
+
 
