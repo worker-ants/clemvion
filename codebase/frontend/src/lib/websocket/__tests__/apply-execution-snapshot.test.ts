@@ -21,6 +21,7 @@ import {
   type RawMessage,
 } from "@/lib/conversation/conversation-utils";
 import { usedDefaultOutput } from "@/lib/executions/used-default-output";
+import { makeSystemErrorItem } from "../execution-event-payload";
 import type { ExecutionData } from "../../api/executions";
 
 vi.mock("../../node-definitions", () => ({
@@ -2149,6 +2150,31 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
         ],
       }) as unknown as ExecutionData;
     }
+    /** 두 번째 메시지(`optimisticTurn2`)를 보낸 턴이 실패해 화면에 에러 줄이 붙은 상태로 만든다. */
+    function failTurn2(): void {
+      const store = useExecutionStore.getState();
+      store.addNodeResult({
+        nodeExecutionId: "ne-ai-1",
+        nodeId: AI_NODE_ID,
+        nodeLabel: "AI Agent",
+        nodeType: "ai_agent",
+        nodeCategory: "ai",
+        status: "failed",
+        outputData: null,
+        startedAt: "2026-04-01T00:00:00Z",
+      });
+      store.addConversationMessage(
+        makeSystemErrorItem({
+          code: "LLM_CALL_FAILED",
+          message: "시간 초과",
+          retryable: true,
+          nodeId: AI_NODE_ID,
+          nodeLabel: "AI Agent",
+          nodeExecutionId: "ne-ai-1",
+          rowId: "ne-ai-1",
+        }),
+      );
+    }
     const nextNodeMessages: RawMessage[] = [
       { role: "user", content: "안녕", source: "injected" },
       { role: "assistant", content: "안녕하세요", source: "injected" },
@@ -2319,6 +2345,54 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
       );
 
       expect(contents()).toEqual(["안녕", "안녕하세요", "안녕", "안녕하세요"]);
+    });
+
+    it.each([
+      {
+        next: "마지막 턴을 재시도한 행",
+        nodeId: AI_NODE_ID,
+        messages: persistedMessages(2),
+        // 재시도한 행은 실패한 행의 대화를 이어 가므로 에러 줄만 앞 행의 것이다.
+        expected: [
+          ["안녕", false],
+          ["안녕하세요", false],
+          ["날씨 알려줘", false],
+          ["시간 초과", true],
+          ["맑아요", false],
+        ],
+      },
+      {
+        next: "다음 노드의 행",
+        nodeId: "ai-2",
+        messages: nextNodeMessages,
+        expected: [
+          ["안녕", true],
+          ["안녕하세요", true],
+          ["주문 조회", false],
+          ["조회했습니다", false],
+          ["날씨 알려줘", false],
+          ["시간 초과", true],
+        ],
+      },
+    ])("실패한 행 다음에 받은 턴이 $next의 것이면 에러 줄에 앞 행의 것이라고 표시한다", ({ nodeId, messages, expected }) => {
+      failTurn2();
+
+      applyExecutionSnapshot(otherRow({ nodeId, startedAt: LATER }, messages));
+
+      expect(
+        useExecutionStore
+          .getState()
+          .conversationMessages.map((m) => [m.content, m.isFromOtherRow === true]),
+      ).toEqual(expected);
+    });
+
+    it("붙일 턴이 없으면 실패한 행의 에러 줄에 표시하지 않는다", () => {
+      failTurn2();
+      const before = useExecutionStore.getState().conversationMessages;
+
+      applyExecutionSnapshot(otherRow({ startedAt: LATER }, persistedMessages(1)));
+
+      expect(useExecutionStore.getState().conversationMessages).toEqual(before);
     });
   });
 });

@@ -19,16 +19,15 @@ import {
 } from "./apply-execution-snapshot";
 import {
   messagesToConversationItems,
-  mergeOrphanToolItems,
   parseHistoryMessages,
   readStoredOutput,
   toolStatusMapFromItems,
-  threadTurnsToConversationItems,
   type RawMessage,
   type ConversationTurn,
 } from "@/lib/conversation/conversation-utils";
 import { timelineMessages } from "@/lib/conversation/append-stored-messages";
 import { continuesFailedRow } from "@/lib/conversation/continues-failed-row";
+import { itemsOfWaitingThread } from "@/lib/conversation/waiting-thread-items";
 import { tryParseJson } from "@/lib/utils/parse-json";
 import {
   REALTIME_TIMEOUT_MS,
@@ -155,6 +154,7 @@ function showConversationError(payload: {
     nodeId: payload.nodeId,
     nodeLabel: payload.nodeLabel ?? payload.nodeId,
     nodeExecutionId: lastTurnRetryKey(payload.nodeType, payload.nodeExecutionId),
+    rowId: payload.nodeExecutionId,
     timestamp: payload.finishedAt ?? payload.timestamp,
   });
 
@@ -462,7 +462,12 @@ export function useExecutionEvents({
         // 대화를 바꿀 때마다 어느 행의 메시지를 어디까지 반영했는지 함께 적는다. 소켓이 끊긴 사이 끝난 턴은
         // REST 응답이나 재연결 스냅샷에서 그 뒤만 붙인다(CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」).
         // `conversationWait` 는 바로 위 `pauseForConversation` 이 이 대기로 새로 썼다.
-        const { conversationWait } = useExecutionStore.getState();
+        const {
+          conversationWait,
+          conversationCoverage,
+          conversationMessages: prev,
+          nodeResults,
+        } = useExecutionStore.getState();
         const coverage = Array.isArray(convConfig?.messages)
           ? { ...conversationWait, messages: timelineMessages(convConfig.messages) }
           : null;
@@ -470,18 +475,19 @@ export function useExecutionEvents({
         if (threadTurns?.length) {
           const nextSeq = payload.conversationThread?.nextSeq ?? threadTurns.length;
           if (lastAppliedThreadSeqRef.current !== nextSeq) {
-            const threadItems = threadTurnsToConversationItems(threadTurns);
-            if (threadItems.length > 0) {
-              // spec/conventions/conversation-thread.md §1.1 — `includeToolTurns:
-              // false` (default) 인 워크플로의 thread snapshot 은 `ai_tool` 과
-              // tool 호출만 있는 intermediate `ai_assistant` 를 누락한다. 직전
-              // `ai_message` 가 messages-base snapshot 으로 채워둔 🔧 tool row
-              // 와 🤖+ToolCallBadge intermediate assistant row 가 그대로 사라지지
-              // 않도록 prev store 의 orphan 항목들을 같은 turn 안에서 보존한다
-              // (PR #206 이후 발견된 회귀).
-              const prev = useExecutionStore.getState().conversationMessages;
-              const merged = mergeOrphanToolItems(threadItems, prev);
-              setConversationMessages(merged, coverage);
+            const items = itemsOfWaitingThread({
+              waiting: {
+                nodeId: payload.waitingNodeId,
+                startedAt: conversationWait?.startedAt,
+              },
+              messages: convConfig?.messages,
+              turns: threadTurns,
+              nodeResults,
+              prev,
+              prevRowId: conversationCoverage?.nodeExecutionId,
+            });
+            if (items.length > 0) {
+              setConversationMessages(items, coverage);
               lastAppliedThreadSeqRef.current = nextSeq;
             }
           }

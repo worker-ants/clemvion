@@ -34,6 +34,7 @@ import {
   groupToolCallItems,
   isAssistantContentBlank,
 } from "@/lib/conversation/conversation-utils";
+import { isOwnAnswer } from "@/lib/conversation/node-turns";
 import { uniqueDocumentNames } from "@/lib/conversation/rag-types";
 import type { TranslationKey } from "@/lib/i18n/core";
 
@@ -73,6 +74,14 @@ const MAX_VISIBLE_DOC_NAMES = 2;
 /** Tool 결과 요약: 문자열·객체값 truncate 임계값 (테스트와 공유) */
 export const SUMMARY_STRING_MAX = 80;
 export const SUMMARY_VALUE_MAX = 40;
+
+/** 이 답이 쓴 청크. 턴 번호가 같아도 다른 노드 실행의 답에는 없다(Inv-9). */
+function sourcesOf(
+  item: ConversationItem,
+  turnRefIndex: Map<number, RagSource[]> | undefined,
+): RagSource[] {
+  return (isOwnAnswer(item) && turnRefIndex?.get(item.turnIndex)) || [];
+}
 
 /**
  * 한 assistant 응답에서 사용된 KB 청크 요약 chip — 클릭 시 References 탭의
@@ -189,8 +198,8 @@ interface ConversationInspectorProps {
    */
   onBackToConversation?: () => void;
   /**
-   * turnIndex → 그 턴에서 호출된 KB 청크. assistant 메시지마다 자기 turnIndex
-   * 로 lookup 해 ReferencesChip 을 렌더한다. 비어있으면 chip 미노출.
+   * turnIndex → 그 턴에서 호출된 KB 청크. 이 노드 실행이 만든 답(`isOwnAnswer`)만
+   * 자기 turnIndex 로 lookup 해 ReferencesChip 을 렌더한다. 비어있으면 chip 미노출.
    */
   turnRefIndex?: Map<number, RagSource[]>;
   /**
@@ -448,7 +457,7 @@ function SelectedItemDetail({
 
   const hasToolCalls = !!item.assistantToolCalls?.length;
   const isContentBlank = isAssistantContentBlank(item.content);
-  const turnSources = turnRefIndex?.get(item.turnIndex) ?? [];
+  const turnSources = sourcesOf(item, turnRefIndex);
   const presentations = item.presentations ?? [];
   return (
     <div className="flex flex-col gap-3 p-3">
@@ -1397,8 +1406,7 @@ function SummaryView({
                 )}
                 {(() => {
                   if (!isAssistant || !onJumpToReferences) return null;
-                  const turnSources =
-                    turnRefIndex?.get(item.turnIndex) ?? [];
+                  const turnSources = sourcesOf(item, turnRefIndex);
                   if (turnSources.length === 0) return null;
                   return (
                     <div className="mt-1.5">

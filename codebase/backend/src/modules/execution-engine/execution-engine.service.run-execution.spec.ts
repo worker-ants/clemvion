@@ -268,6 +268,13 @@ describe('ExecutionEngineService', () => {
 
       // 오직 node-2 만 실행 — node-1(상류) 및 node-3(하류) 미실행.
       expect(mockHandler.execute).toHaveBeenCalledTimes(1);
+      // 시작 시각은 DB 기본값에 맡기지 않는다. 화면이 대화 스레드의 시각과 견준다.
+      expect(mockNodeExecutionRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          nodeId: 'node-2',
+          startedAt: expect.any(Date),
+        }),
+      );
       // node-2 입력 = node-1 의 seed 출력(구조화 캐시의 핸들러 output).
       expect(seenInputs[0]).toEqual({ seeded: 42 });
       // predecessor 조회가 previousExecutionId 로 수행됐는지.

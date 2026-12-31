@@ -130,7 +130,8 @@ export function extractNodeErrorCode(
  * multi-turn conversation node (AI Agent, Information Extractor, SOP Agent)
  * that already accumulated turns (live conversation context —
  * CLE-EXEC-RUN-DRAWER 「멀티턴 에러 종료」). `nodeExecutionId` is set only for
- * nodes that accept `execution.retry_last_turn` ({@link lastTurnRetryKey}).
+ * nodes that accept `execution.retry_last_turn` ({@link lastTurnRetryKey});
+ * `rowId` names the failed row for every node.
  *
  * `retryable` defaults to `false` when the LLM provider adapter hasn't
  * classified the error yet — the UI then suppresses the `[다시 시도]`
@@ -144,6 +145,7 @@ export function makeSystemErrorItem(args: {
   nodeId: string;
   nodeLabel: string;
   nodeExecutionId?: string;
+  rowId?: string;
   timestamp?: string;
 }): ConversationItem {
   return {
@@ -158,6 +160,7 @@ export function makeSystemErrorItem(args: {
       nodeId: args.nodeId,
       nodeLabel: args.nodeLabel,
       nodeExecutionId: args.nodeExecutionId,
+      rowId: args.rowId,
     },
     timestamp: args.timestamp,
   };

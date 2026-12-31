@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   useExecutionStore,
+  isWaitingRowSelected,
   selectSortedNodeResults,
   selectStoreExecutionFinished,
 } from "@/lib/stores/execution-store";
@@ -301,19 +302,12 @@ export function RunResultsDrawer() {
         : r.nodeId === selectedResultNodeId,
     ) ?? null;
 
-  // `waitingNodeId` tracks the logical node id (stable per node) while
-  // `selectedResultNodeId` may hold a per-iteration nodeExecutionId. Resolve
-  // the selected result back to its nodeId before comparing so the preview
-  // tab's "waiting for input" branches (form/buttons/conversation) still
-  // activate after the recent iteration-aware selection changes.
   const isSelectedWaiting =
     status === "waiting_for_input" &&
-    waitingNodeId != null &&
-    (selectedResult?.nodeId === waitingNodeId ||
-      selectedResultNodeId === waitingNodeId);
+    isWaitingRowSelected(selectedResultNodeId, selectedResult, waitingNodeId);
 
   // 타입별 대기 플래그(ai_form_render 뉘앙스 포함)는 공용 hook 의 deriveFlags 가
-  // 단일 정의. isSelectedWaiting 은 드로어 고유(iteration-aware dual match)라 인자 전달.
+  // 단일 정의. 고른 행은 드로어가 알고 있어 isSelectedWaiting 을 인자로 넘긴다.
   const { isWaitingForm, isWaitingButtons, isWaitingConversation } =
     deriveFlags(isSelectedWaiting);
   // "실시간 AI 턴" 값만 가르는 이진 판정(CLE-IX-TYPES 「가드가 덮는 범위」). SOP 확인 카드 대기도

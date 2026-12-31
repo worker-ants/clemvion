@@ -17,10 +17,11 @@ import {
   SOP_AGENT_NODE_TYPE,
   TEXT_CLASSIFIER_NODE_TYPE,
 } from "@/lib/node-definitions/node-types";
-import type {
-  NodeResult,
-  ConversationItem,
-  PromptRender,
+import {
+  isFinishedResult,
+  type NodeResult,
+  type ConversationItem,
+  type PromptRender,
 } from "@/lib/stores/execution-store";
 import type { SopCardDrafts } from "@/lib/conversation/sop-prompts";
 import { useExecutionInteractionCommands } from "@/lib/websocket/use-execution-interaction-commands";
@@ -46,6 +47,7 @@ import { parseHistoryMessages } from "./conversation-utils";
 import { mergeRagRetrievalItems } from "@/lib/conversation/conversation-utils";
 import {
   isLastTurnOpen,
+  isOwnAnswer,
   ragDeltasByShownTurn,
 } from "@/lib/conversation/node-turns";
 import { formatDate } from "@/lib/utils/date";
@@ -191,6 +193,23 @@ const AI_NODE_TYPES: ReadonlySet<string> = new Set([
   TEXT_CLASSIFIER_NODE_TYPE,
 ]);
 
+/**
+ * 에러 줄이 고른 끝난 행의 것이 아닌지. 그러면 화면에 떠 있는 대화도 그 행의 것이 아니라서 저장된 대화를 그린다.
+ *
+ * - 에러 줄의 행 ID 가 다르면 같은 노드의 다른 행(반복의 앞 회차)이다.
+ * - `isFromOtherRow` 가 달렸으면 대화가 다음 행으로 넘어갔다. 다음 행의 턴을 폴링으로 받으면 앞 행의 에러 줄이 남는다.
+ *
+ * 끝나지 않은 행은 앞 행의 대화를 이어 가므로 여기에 들지 않는다.
+ */
+function isErrorOfOtherRow(
+  { systemError, isFromOtherRow }: ConversationItem,
+  row: { status: string; nodeExecutionId?: string },
+): boolean {
+  if (!isFinishedResult(row) || !row.nodeExecutionId) return false;
+  if (isFromOtherRow) return true;
+  return !!systemError?.rowId && systemError.rowId !== row.nodeExecutionId;
+}
+
 function isAiNode(nodeType: string): boolean {
   return AI_NODE_TYPES.has(nodeType);
 }
@@ -265,8 +284,9 @@ function NodeDetailTabs({
   const hasMeta = !messageLevel && !!unwrapped.meta && Object.keys(unwrapped.meta).length > 0;
   const hasPort = !messageLevel && unwrapped.port != null;
   const hasStatus = !messageLevel && unwrapped.status != null;
+  // 턴 번호는 실행 전체에서 세므로 다른 노드 실행의 답과 같을 수 있다.
   const selectedTurnRefs =
-    isAssistantSelected
+    isAssistantSelected && isOwnAnswer(selectedMessage!)
       ? aiMetadata?.turnDebug.find(
           (t) => t.turnIndex === selectedMessage!.turnIndex,
         ) ?? null
@@ -1188,7 +1208,10 @@ export function ResultDetail({
   // 가 들고 있으면 (= live 세션) store 를 우선하고, 없으면 (새로고침·이력 화면)
   // outputData 재구성으로 폴백한다 — 그 경로는 retry 를 자동 suppress 한다.
   const hasLiveSystemError = conversationMessages.some(
-    (m) => m.type === "system_error" && m.systemError?.nodeId === result.nodeId,
+    (item) =>
+      item.type === "system_error" &&
+      item.systemError?.nodeId === result.nodeId &&
+      !isErrorOfOtherRow(item, result),
   );
   const historyMessages = isConversationHistory
     ? parseHistoryMessages(result.outputData)
@@ -1197,7 +1220,7 @@ export function ResultDetail({
     isWaitingConversation || hasLiveSystemError
       ? conversationMessages
       : historyMessages;
-  // CLE-IX-THREAD 의 Inv-9 — 🔎 `rag` 행 · 📚 chip(`turnRefIndex`) · References 탭은
+  // CLE-EXEC-PREVIEW 의 Inv-9 — 🔎 `rag` 행 · 📚 chip(`turnRefIndex`) · References 탭은
   // **동일 소스**(`aiMetadata.turnDebug`)에서 만들어야 같은 sources[] 를 보인다. 저장된
   // 턴 번호는 노드가 센 것이라 셋에 나눠 주기 전에 화면의 턴 번호로 바꾼다.
   // useMemo 를 쓰지 않는다 — 이 계산부는 `if (!result) return` **이후**라 훅을

@@ -66,6 +66,8 @@ import { ResultDetail } from "@/components/editor/run-results/result-detail";
 import { useResultDetailWaiting } from "@/components/editor/run-results/use-result-detail-waiting";
 import type { NodeResult } from "@/lib/stores/execution-store";
 import {
+  isFinishedResult,
+  isWaitingRowSelected,
   selectAwaitingLastTurnRetry,
   useExecutionStore,
 } from "@/lib/stores/execution-store";
@@ -525,6 +527,7 @@ function toNodeResult(ne: NodeExecutionData): NodeResult {
   const def = getNodeDefinition(ne.node?.type ?? "");
   return {
     nodeId: ne.nodeId,
+    nodeExecutionId: ne.id,
     nodeLabel: ne.node?.label ?? ne.nodeId,
     nodeType: ne.node?.type ?? "",
     nodeCategory: def?.category ?? "unknown",
@@ -552,23 +555,27 @@ function NodeResultsTab({
   executionDryRun: boolean;
   onCommandFailed: () => void;
 }) {
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  // 고른 노드 실행 행의 ID. 대기하는 노드를 자동으로 고를 때는 노드 ID 이고 그 노드의 마지막 행을 뜻한다. 반복과 재시도는
+  // 한 노드에 행을 여럿 만든다.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   // Tracks which conversation message (if any) the user drilled into via
   // Preview. `null` = node-level view (whole conversation). ResultDetail 이
   // 이 인덱스를 받아 메시지 레벨(Response/Request/LLM Usage) 탭으로 전환한다.
   const [selectedMsgIndex, setSelectedMsgIndex] = useState<number | null>(null);
-  // Tracks which waitingNodeId we've already auto-selected, so changes to the
-  // waiting node (e.g. after resumption into a new waiting node) move the
-  // selection once without fighting manual clicks.
-  const [lastAutoSelectedWaiting, setLastAutoSelectedWaiting] =
-    useState<string | null>(null);
+  // Tracks which waiting row we've already auto-selected, so a new waiting row
+  // (e.g. after resumption into a new waiting node) moves the selection once
+  // without fighting manual clicks.
+  const [lastAutoSelected, setLastAutoSelected] = useState<{
+    nodeId: string;
+    rowId: string | undefined;
+  } | null>(null);
 
   // Waiting-state selectors — populated by useExecutionEvents when the
   // execution (live or already persisted) is in `waiting_for_input`.
   const waitingNodeId = useExecutionStore((s) => s.waitingNodeId);
   // ResultDetail 의 store 파생 입력(waiting selector·resume 콜백·pendingFormToolCallId)
   // 을 에디터 Run Results 드로어와 공용 hook 으로 단일화(V-05 후속). 타입별 대기
-  // 플래그는 isSelectedWaiting(실행 상세 고유: selectedNodeId === waitingNodeId)에
+  // 플래그는 isSelectedWaiting(고른 행이 대기하는 행인지, `isWaitingRowSelected`)에
   // 의존하므로 deriveFlags 로 계산한다.
   const {
     waitingFormConfig,
@@ -586,27 +593,49 @@ function NodeResultsTab({
     deriveFlags,
   } = useResultDetailWaiting();
 
-  // Derived-state pattern (not an effect): when a newly-surfaced waiting node
+  // Derived-state pattern (not an effect): when a newly-surfaced waiting row
   // differs from the one we previously auto-selected, move the selection once.
   // The user can still click away freely afterwards.
-  if (waitingNodeId && waitingNodeId !== lastAutoSelectedWaiting) {
-    setLastAutoSelectedWaiting(waitingNodeId);
-    setSelectedNodeId(waitingNodeId);
-    setSelectedMsgIndex(null);
+  const waitingNodeLastRow = nodeExecutions.findLast(
+    (ne) => ne.nodeId === waitingNodeId,
+  );
+  // 끝난 행은 대기하는 행이 아니다. 대기 이벤트가 행보다 먼저 오면 같은 노드의 앞 행만 있을 수 있다.
+  const waitingRowId = isFinishedResult(waitingNodeLastRow)
+    ? undefined
+    : waitingNodeLastRow?.id;
+  if (
+    waitingNodeId &&
+    (lastAutoSelected?.nodeId !== waitingNodeId ||
+      (waitingRowId && lastAutoSelected.rowId !== waitingRowId))
+  ) {
+    setLastAutoSelected({ nodeId: waitingNodeId, rowId: waitingRowId });
+    // 뒤늦게 온 행은 이미 고른 그 행이다. 그사이 사용자가 고른 것을 바꾸지 않는다.
+    const isLateRow =
+      lastAutoSelected?.nodeId === waitingNodeId && !lastAutoSelected.rowId;
+    if (!isLateRow) {
+      setSelectedId(waitingNodeId);
+      setSelectedMsgIndex(null);
+    }
   }
 
-  const selectedNode = useMemo(() => {
-    if (!selectedNodeId) return null;
-    return nodeExecutions.find((ne) => ne.nodeId === selectedNodeId) ?? null;
-  }, [selectedNodeId, nodeExecutions]);
+  const selectedNode = useMemo(
+    () =>
+      nodeExecutions.find((ne) => ne.id === selectedId) ??
+      nodeExecutions.findLast((ne) => ne.nodeId === selectedId) ??
+      null,
+    [selectedId, nodeExecutions],
+  );
 
   const selectedNodeResult = useMemo(() => {
     if (!selectedNode) return null;
     return toNodeResult(selectedNode);
   }, [selectedNode]);
 
-  const isSelectedWaiting =
-    !!waitingNodeId && selectedNodeId === waitingNodeId;
+  const isSelectedWaiting = isWaitingRowSelected(
+    selectedId,
+    selectedNode,
+    waitingNodeId,
+  );
   // 타입별 대기 플래그(ai_form_render 뉘앙스 포함)는 공용 hook 의 deriveFlags 단일 정의.
   const { isWaitingForm, isWaitingButtons, isWaitingConversation } =
     deriveFlags(isSelectedWaiting);
@@ -634,12 +663,12 @@ function NodeResultsTab({
             type="button"
             className={cn(
               "flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors",
-              selectedNodeId === ne.nodeId
+              selectedNode?.id === ne.id
                 ? "bg-[hsl(var(--accent))]"
                 : "hover:bg-[hsl(var(--accent))/0.5]",
             )}
             onClick={() => {
-              setSelectedNodeId(ne.nodeId);
+              setSelectedId(ne.id);
               // 노드 전환 시 메시지 레벨 선택만 초기화 — ResultDetail 이 activeTab 은
               // 노드 변경마다 자체 리셋한다(에러면 Error, 아니면 Preview).
               setSelectedMsgIndex(null);

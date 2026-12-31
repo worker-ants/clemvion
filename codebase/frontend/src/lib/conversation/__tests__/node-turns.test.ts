@@ -4,6 +4,7 @@ import type { PresentationPayload } from "../conversation-utils";
 import {
   attachPresentations,
   isLastTurnOpen,
+  isOwnAnswer,
   matchTurnRecords,
   ragDeltasByShownTurn,
   turnsOfItems,
@@ -49,6 +50,12 @@ const tool = (
   turnIndex,
   toolCallId,
   toolResult,
+});
+
+/** 다른 노드 실행이 만든 항목 */
+const other = (item: ConversationItem): ConversationItem => ({
+  ...item,
+  isFromOtherRow: true,
 });
 
 const card = (toolCallId: string): PresentationPayload => ({
@@ -177,6 +184,63 @@ describe("turnsOfItems — 화면 항목에서 노드의 턴을 센다", () => {
       { shownTurnIndex: 1, assistantAt: [1] },
       { shownTurnIndex: 1, assistantAt: [3] },
     ]);
+  });
+});
+
+describe("turnsOfItems — 다른 노드 실행의 항목", () => {
+  it("사용자 메시지는 화면의 턴 번호만 올리고 답은 세지 않는다", () => {
+    const items = [
+      other(user(1)),
+      other(ai(1)),
+      other(user(2)),
+      other(ai(2)),
+      user(3),
+      ai(3),
+    ];
+    expect(turnsOfItems(items)).toEqual([
+      { shownTurnIndex: 3, assistantAt: [5] },
+    ]);
+  });
+
+  it("앞 노드가 넘긴 메시지에 답하면 그 메시지의 턴 번호를 함께 쓴다", () => {
+    const items = [
+      other(user(1)),
+      other(ai(1)),
+      other(user(2)),
+      other(ai(2)),
+      ai(2),
+      user(3),
+      ai(3),
+    ];
+    expect(turnsOfItems(items)).toEqual([
+      { shownTurnIndex: 2, assistantAt: [4] },
+      { shownTurnIndex: 3, assistantAt: [6] },
+    ]);
+  });
+
+  it("다른 노드 실행의 폼 제출은 턴을 늘리지 않는다", () => {
+    const submitted: ConversationItem = {
+      type: "presentation",
+      content: "",
+      turnIndex: 0,
+      presentation: { nodeLabel: "폼", interactionType: "form_submitted" },
+    };
+    // 도구를 부른 답 뒤라 자기 항목이면 새 턴이 시작한다.
+    const items = [user(1), ai(1, true), submitted, ai(1)];
+    expect(turnsOfItems(items)).toHaveLength(2);
+    expect(turnsOfItems(items.with(2, other(submitted)))).toHaveLength(1);
+  });
+});
+
+describe("isOwnAnswer", () => {
+  it.each([
+    ["이 노드 실행의 답", ai(1), true],
+    ["다른 노드 실행의 답", other(ai(1)), false],
+    ["앞 노드에서 주입한 답", { ...ai(1), isInjected: true }, false],
+    ["사용자 메시지", user(1), false],
+    ["도구 항목", tool(1, "c1"), false],
+  ])("%s", (_label, item, expected) => {
+    expect(isOwnAnswer(item)).toBe(expected);
   });
 });
 
@@ -324,6 +388,13 @@ describe("attachPresentations — 카드를 띄운 턴의 마지막 AI 메시지
     expect(attachPresentations(onlyUser, [card("t1")], "last")).toBe(onlyUser);
   });
 
+  it("다른 노드 실행의 AI 메시지에는 붙이지 않는다", () => {
+    const items = [other(user(1)), other(ai(1)), user(2), ai(2)];
+    expect(cardsAt(attachPresentations(items, [card("t1")], "first"))).toEqual({
+      3: ["t1"],
+    });
+  });
+
   it("주입된 AI 메시지에는 붙이지 않는다", () => {
     const next = attachPresentations(
       [{ ...ai(1), isInjected: true }, user(1), ai(1)],
@@ -385,5 +456,20 @@ describe("ragDeltasByShownTurn — 검색 기록의 번호를 화면의 턴 번�
   it("화면에 AI 메시지가 없으면 받은 기록을 그대로 돌려준다", () => {
     const deltas = [delta(1, "k1")];
     expect(ragDeltasByShownTurn([], deltas, false)).toBe(deltas);
+  });
+
+  it("다른 노드 실행의 답은 건너뛰고 자기 턴 번호로 바꾼다", () => {
+    const before = [other(user(1)), other(ai(1)), other(user(2)), other(ai(2))];
+    const deltas = [delta(1, "k1")];
+    const shownTurns = (items: ConversationItem[]) =>
+      ragDeltasByShownTurn(items, deltas, false).map((d) => d.turnIndex);
+    expect(shownTurns([...before, user(3), ai(3)])).toEqual([3]);
+    expect(shownTurns([...before, ai(2)])).toEqual([2]);
+  });
+
+  it("다른 노드 실행의 답만 있으면 받은 기록을 그대로 돌려준다", () => {
+    const deltas = [delta(1, "k1")];
+    const items = [other(user(1)), other(ai(1)), user(2)];
+    expect(ragDeltasByShownTurn(items, deltas, true)).toBe(deltas);
   });
 });

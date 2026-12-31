@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 21
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "1664dfd62525c10047090075f41d7668766e3fd1b49462e9d257266f5bea9c4b"
+content_hash: "1b2048fdd682b0f5f6cc53185922d33e9a680571f8e21a878ec73593cff45d1a"
 read_as: "approved_fallback"
-task: "CLE-T-TNNA2J"
+task: "CLE-T-MJ1G0V"
 source_paths: []
-mirror_sha256: "cb9c9e6b8bc79e910e4c552b4db946c002a8f0ede7b6c46fcd95f74afc8cf32f"
-etag: "sha256-f6576d6e1679e246f7ef70e13f11f3c8efc1a6de98c7b6ae77590fa0083da92c"
+mirror_sha256: "ab3d162aec6fd1cfc0e85ae609c06f0c7647d284116fa9763356c5b6e8673dca"
+etag: "sha256-252a7015380497ca8dbb49ba280e1c66c19f2be9a856fe28f371cda4300a8a2c"
 ---
 ## 개요
 
@@ -78,7 +78,7 @@ etag: "sha256-f6576d6e1679e246f7ef70e13f11f3c8efc1a6de98c7b6ae77590fa0083da92c"
 | node_id | UUID | FK → Node (CASCADE) |
 | parent_node_execution_id | UUID? | FK → NodeExecution (SET NULL). 이 행을 묶는 그룹 노드의 노드 실행이다. 서브 워크플로우(인라인 실행), Background(본문), Parallel(분기) 노드가 자기 행 id 를 자식 행에 찍는다. 실행 결과 타임라인은 이 값으로 자식을 부모 아래에 묶는다. 부모 행이 지워져도 자식 이력은 남고 묶음만 잃는다(V012). |
 | status | Enum | pending / running / completed / failed / cancelled / skipped / waiting_for_input. `cancelled` 는 노드가 실패한 것이 아니라 **중단된** 상태다. 두 경로가 여기로 온다. (1) 외부 `abortSignal` 로 외부 I/O 가 끊겨 핸들러가 던진 `AbortError`. (2) 엔진이 노드 경계, AI 턴 경계, park 짝 전이에서 실행 행을 다시 읽어 외부 취소를 알아채고 던진 `ExecutionCancelledError`. 사용자 실행 중지는 신호를 만들지 않으므로 선형 경로와 재개 경로에서는 (2)가 유일한 관측 수단이다. 규칙은 [노드 취소](CLE-EXEC-CANCEL.md) 와 [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) |
-| started_at | Timestamp | 실행 시작 시각 |
+| started_at | Timestamp | 실행 시작 시각. 행을 만들 때 DB 기본값 대신 앱 시각으로 적는다. 화면이 스레드 턴의 `timestamp` 와 견주어 [다른 노드 실행의 항목](CLE-EXEC-PREVIEW-STORE.md#다른-노드-실행의-항목)을 가린다 |
 | finished_at | Timestamp? | 실행 종료 시각 |
 | duration_ms | Integer? | 소요 시간 |
 | input_data | JSONB | 노드 입력. **응답·발행 때 자격 증명 값 패턴을 가린다**(DB 는 원문 보존). 상위 `Execution.input_data` 와 **같은 규칙**이다. 한쪽만 가리면 REST 폴링이 WS 의 가린 값을 덮어 값이 번갈아 바뀐다. 범위는 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) |
@@ -188,6 +188,3 @@ V001 은 `execution.execution_path UUID[]` 컬럼에 노드 실행 순서를 담
 ### 인증 설정 호출 집계는 실행 행을 다시 쓴다
 
 통합은 전용 `IntegrationUsageLog` 를 두지만 인증 설정의 "호출" 은 워크플로우 실행과 1:1 이다. 전용 로그를 두면 같은 사실을 두 번 기록하게 된다. 그래서 인증 설정 사용 내역은 실행 행을 트리거 조인으로 다시 쓴다.
-
-
-

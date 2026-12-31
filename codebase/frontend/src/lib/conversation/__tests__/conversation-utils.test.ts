@@ -1286,6 +1286,243 @@ describe("threadTurnsToConversationItems", () => {
   });
 });
 
+// CLE-EXEC-PREVIEW-STORE 「다른 노드 실행의 항목」
+describe("threadTurnsToConversationItems — 다른 노드 실행의 항목", () => {
+  const turn = (
+    nodeId: string,
+    source: ConversationTurn["source"],
+    at: string,
+  ): ConversationTurn => ({
+    seq: 0,
+    nodeId,
+    nodeLabel: nodeId,
+    nodeType: "ai_agent",
+    source,
+    text: source,
+    timestamp: `2026-12-31T00:00:${at}Z`,
+  });
+  const turns = [
+    turn("ai-1", "ai_user", "01.000"),
+    turn("ai-1", "ai_assistant", "02.000"),
+    turn("form-1", "presentation_user", "03.000"),
+    turn("ai-2", "ai_user", "04.000"),
+    turn("ai-2", "ai_tool", "04.500"),
+    turn("ai-2", "ai_assistant", "05.000"),
+  ];
+  const marks = (...args: Parameters<typeof threadTurnsToConversationItems>) =>
+    threadTurnsToConversationItems(...args).map((item) => item.isFromOtherRow);
+
+  it("대기 노드가 만들지 않은 항목에만 표시한다", () => {
+    const items = threadTurnsToConversationItems(turns, {
+      nodeId: "ai-2",
+      startedAt: "2026-12-31T00:00:03.500Z",
+    });
+    expect(items.map((item) => item.isFromOtherRow)).toEqual([
+      true,
+      true,
+      true,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    for (const item of items.slice(3)) {
+      expect(item).not.toHaveProperty("isFromOtherRow");
+    }
+  });
+
+  it("같은 노드의 항목은 대기 행이 시작하기 전의 것에만 표시한다", () => {
+    const startedAt = "2026-12-31T00:00:04.000Z";
+    const again = turns.map((t) => ({ ...t, nodeId: "ai-1" }));
+    expect(marks(again, { nodeId: "ai-1", startedAt })).toEqual([
+      true,
+      true,
+      true,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it.each([
+    ["대기 행의 시작 시각이 없으면", { startedAt: undefined }, {}],
+    ["턴의 시각이 없으면", {}, { timestamp: undefined }],
+    ["시각을 읽을 수 없으면", {}, { timestamp: "-" }],
+    ["턴의 노드를 모르면", {}, { nodeId: "" }],
+  ])("%s 같은 노드의 항목으로 본다", (_label, row, patch) => {
+    const ownRow = {
+      nodeId: "ai-1",
+      startedAt: "2026-12-31T00:00:09.000Z",
+      ...row,
+    };
+    expect(marks([{ ...turns[1], ...patch }], ownRow)).toEqual([undefined]);
+  });
+
+  it("대기 행을 넘기지 않으면 표시하지 않는다", () => {
+    expect(marks(turns).every((mark) => mark === undefined)).toBe(true);
+  });
+});
+
+describe("mergeOrphanToolItems — 여러 노드 실행의 대화", () => {
+  const other = (item: ConversationItem): ConversationItem => ({
+    ...item,
+    isFromOtherRow: true,
+  });
+  const callsTool = (turnIndex: number) =>
+    assistant({ content: "", turnIndex, assistantToolCalls: [{ name: "t" }] });
+  const outline = (items: ConversationItem[]) =>
+    items.map(
+      (i) =>
+        `${i.isFromOtherRow ? "other " : ""}${i.toolCallId ?? (i.content || "calls")}:${i.turnIndex}`,
+    );
+  const before = [
+    other(user("A1?", 1)),
+    other(assistant({ content: "A1", turnIndex: 1 })),
+    other(user("A2?", 2)),
+    other(assistant({ content: "A2", turnIndex: 2 })),
+  ];
+
+  it("노드 실행의 번호를 실행 전체의 번호로 옮겨 자기 턴에 넣는다", () => {
+    const merged = mergeOrphanToolItems(
+      [...before, user("B1?", 3), assistant({ content: "B1", turnIndex: 3 })],
+      [
+        user("B1?", 1),
+        callsTool(1),
+        tool("c1", { turnIndex: 1 }),
+        assistant({ content: "B1", turnIndex: 1 }),
+      ],
+    );
+    expect(outline(merged)).toEqual([
+      ...outline(before),
+      "B1?:3",
+      "calls:3",
+      "c1:3",
+      "B1:3",
+    ]);
+  });
+
+  it("앞 노드의 답과 턴 번호를 나눠 쓰면 자기 답 앞에 넣는다", () => {
+    const merged = mergeOrphanToolItems(
+      [...before, assistant({ content: "B1", turnIndex: 2 })],
+      [
+        user("A2?", 1),
+        tool("c1", { turnIndex: 1 }),
+        assistant({ content: "B1", turnIndex: 1 }),
+      ],
+    );
+    expect(outline(merged)).toEqual([...outline(before), "c1:2", "B1:2"]);
+  });
+
+  it("답이 없는 턴의 도구 행은 그 턴의 끝에 넣는다", () => {
+    const answer = assistant({ content: "A2", turnIndex: 2 });
+    const merged = mergeOrphanToolItems(
+      [user("A1?", 1), user("A2?", 2), answer],
+      [user("A1?", 1), callsTool(1), user("A2?", 2), answer],
+    );
+    expect(outline(merged)).toEqual(["A1?:1", "calls:1", "A2?:2", "A2:2"]);
+  });
+
+  it("앞 노드의 도구 호출이 같은 번호로 있어도 자기 도구 호출을 옮긴다", () => {
+    // 앞 노드만 `includeToolTurns` 를 켰다.
+    const merged = mergeOrphanToolItems(
+      [
+        ...before.slice(0, 3),
+        other(callsTool(2)),
+        before[3],
+        assistant({ content: "B1", turnIndex: 2 }),
+      ],
+      [callsTool(1), assistant({ content: "B1", turnIndex: 1 })],
+    );
+    expect(outline(merged).slice(2)).toEqual([
+      "other A2?:2",
+      "other calls:2",
+      "other A2:2",
+      "calls:2",
+      "B1:2",
+    ]);
+  });
+
+  it("번호를 나눠 쓴 턴에 글이 같은 답이 없어도 앞 노드의 답 앞에는 넣지 않는다", () => {
+    const merged = mergeOrphanToolItems(
+      [...before, assistant({ content: "B1", turnIndex: 2 })],
+      [tool("c1", { turnIndex: 1 }), assistant({ content: "가린 글", turnIndex: 1 })],
+    );
+    expect(outline(merged)).toEqual([...outline(before), "c1:2", "B1:2"]);
+  });
+
+  it("스레드에 답이 하나 더 있어도 `prev` 의 마지막 답을 찾아 번호를 맞춘다", () => {
+    const merged = mergeOrphanToolItems(
+      [
+        ...before,
+        user("B1?", 3),
+        assistant({ content: "B1", turnIndex: 3 }),
+        user("B2?", 4),
+        assistant({ content: "B2", turnIndex: 4 }),
+      ],
+      [
+        user("B1?", 1),
+        tool("c1", { turnIndex: 1 }),
+        assistant({ content: "B1", turnIndex: 1 }),
+      ],
+    );
+    expect(outline(merged).slice(4)).toEqual([
+      "B1?:3",
+      "c1:3",
+      "B1:3",
+      "B2?:4",
+      "B2:4",
+    ]);
+  });
+
+  it("글이 같은 답이 없으면 마지막 답끼리 맞춘다", () => {
+    const merged = mergeOrphanToolItems(
+      [...before, user("B1?", 3), assistant({ content: "B1", turnIndex: 3 })],
+      [tool("c1", { turnIndex: 1 }), assistant({ content: "가린 글", turnIndex: 1 })],
+    );
+    expect(outline(merged).slice(4)).toEqual(["B1?:3", "c1:3", "B1:3"]);
+  });
+
+  it("다른 노드 실행의 대화에서 가져온 항목에 표시한다", () => {
+    // 두 노드의 답이 같은 글이어도 앞 노드의 답끼리 맞춘다.
+    const same = [
+      other(user("A1?", 1)),
+      other(assistant({ content: "네", turnIndex: 1 })),
+      user("B1?", 2),
+      assistant({ content: "네", turnIndex: 2 }),
+    ];
+    const merged = mergeOrphanToolItems(
+      same,
+      [
+        user("A1?", 1),
+        tool("c1", { turnIndex: 1 }),
+        assistant({ content: "네", turnIndex: 1 }),
+      ],
+      { prevIsOtherRow: true },
+    );
+    expect(outline(merged)).toEqual([
+      "other A1?:1",
+      "other c1:1",
+      "other 네:1",
+      "B1?:2",
+      "네:2",
+    ]);
+  });
+
+  it("앞선 두 노드가 번호를 나눠 썼으면 그 도구를 부른 답 앞에 넣는다", () => {
+    const second = other(assistant({ content: "B1", turnIndex: 2 }));
+    const merged = mergeOrphanToolItems(
+      [...before, second, user("C1?", 3)],
+      [...before, other(tool("c1", { turnIndex: 2 })), second],
+      { prevIsOtherRow: true },
+    );
+    expect(outline(merged)).toEqual([
+      ...outline(before),
+      "other c1:2",
+      "other B1:2",
+      "C1?:3",
+    ]);
+  });
+});
+
 // PR follow-up: includeToolTurns:false thread snapshot 적용 시 live tool 아이템이
 // 사라지는 회귀 (PR #206 후속) 차단. merge 헬퍼는 spec §1.1 의 의도된 lean
 // thread 와 UI transparency 요구 사이의 다리 역할을 한다.
@@ -1788,6 +2025,28 @@ describe("mergeRagRetrievalItems (CT-S18/S19/S20)", () => {
       "assistant",
     ]);
     expect(out.find((i) => i.type === "rag")!.turnIndex).toBe(2);
+  });
+
+  it.each([
+    ["다른 노드 실행의 답", { isFromOtherRow: true as const }],
+    ["앞 노드에서 주입한 답", { isInjected: true }],
+  ])("CT-S20: 턴 번호가 같아도 %s에는 붙이지 않는다", (_label, mark) => {
+    const items: ConversationItem[] = [
+      { type: "user", content: "질문", turnIndex: 1 },
+      { type: "assistant", content: "앞 노드의 답", turnIndex: 1, ...mark },
+      { type: "assistant", content: "이 노드의 답", turnIndex: 1 },
+    ];
+    const out = mergeRagRetrievalItems(items, [
+      { turnIndex: 1, ragSources: [src("a.md")], ragDiagnostics: null },
+    ]);
+    expect(out.map((i) => i.type)).toEqual([
+      "user",
+      "assistant",
+      "rag",
+      "assistant",
+    ]);
+    expect(out[1].metadata?.ragChunks).toBeUndefined();
+    expect(out[3].metadata?.ragChunks).toBe(1);
   });
 
   it("같은 턴에 assistant 가 여러 개여도 행은 첫 assistant 앞 1개만", () => {

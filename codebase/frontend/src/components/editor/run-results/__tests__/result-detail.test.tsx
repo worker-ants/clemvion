@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ResultDetail } from "../result-detail";
-import type { NodeResult } from "@/lib/stores/execution-store";
+import { useExecutionStore, type NodeResult } from "@/lib/stores/execution-store";
+import { applyExecutionSnapshot } from "@/lib/websocket/apply-execution-snapshot";
+import { makeSystemErrorItem } from "@/lib/websocket/execution-event-payload";
+import type { ExecutionData } from "@/lib/api/executions";
 import {
   resetWorkspaceViewer,
   seedWorkspaceViewer,
@@ -880,6 +883,61 @@ describe("ResultDetail", () => {
       expect(screen.getByText("참조")).toBeDefined();
     });
 
+    // 앞 노드가 범위 밖 메시지를 넘기면 뒤 노드는 그 메시지에 바로 답해서 두 노드의 답이 화면의 턴 번호를 나눠 쓴다.
+    describe("다른 노드 실행의 답이 섞인 대기 화면", () => {
+      const other = { isFromOtherRow: true as const };
+      const user = { type: "user" as const };
+      const assistant = { type: "assistant" as const };
+      const conversationMessages = [
+        { ...user, ...other, content: "안녕하세요", turnIndex: 1 },
+        { ...assistant, ...other, content: "무엇을 도와드릴까요?", turnIndex: 1 },
+        { ...user, ...other, content: "환불 정책 알려줘", turnIndex: 2 },
+        { ...assistant, ...other, content: "담당자에게 연결할게요", turnIndex: 2 },
+        { ...assistant, content: "7일 이내 환불 가능합니다.", turnIndex: 2 },
+        { ...user, content: "고마워", turnIndex: 3 },
+        { ...assistant, content: "천만에요.", turnIndex: 3 },
+      ];
+      const renderWaiting = (selectedConversationItemIndex: number | null) => {
+        Element.prototype.scrollIntoView = vi.fn() as never;
+        return render(
+          <ResultDetail
+            result={{ ...makeAiResult(), status: "waiting_for_input" }}
+            {...defaultProps}
+            isWaitingConversation
+            conversationConfig={{ message: "", messages: [], turnCount: 2, maxTurns: 5 }}
+            conversationMessages={conversationMessages}
+            selectedConversationItemIndex={selectedConversationItemIndex}
+          />,
+        );
+      };
+
+      it("검색 행과 청크 칩을 이 노드의 답에만 붙인다", () => {
+        const { container } = renderWaiting(null);
+        const text = container.textContent ?? "";
+        expect(text.match(/KB · /g)).toHaveLength(1);
+        expect(text.indexOf("KB · ")).toBeGreaterThan(
+          text.indexOf("담당자에게 연결할게요"),
+        );
+        // 칩은 검색 행과 답에 하나씩 있다.
+        expect(screen.getAllByTitle("참조 탭에서 보기")).toHaveLength(2);
+      });
+
+      it("다른 노드 실행의 답을 고르면 참조 탭과 청크 칩이 없다", () => {
+        renderWaiting(3);
+        expect(screen.getByText("담당자에게 연결할게요")).toBeDefined();
+        expect(screen.queryByText("참조")).toBeNull();
+        expect(screen.queryByTitle("참조 탭에서 보기")).toBeNull();
+      });
+
+      it("이 노드의 답을 고르면 참조 탭과 청크 칩이 있다", () => {
+        // 검색 행이 답 앞에 들어가 한 칸 밀린다.
+        renderWaiting(5);
+        expect(screen.getByText("7일 이내 환불 가능합니다.")).toBeDefined();
+        expect(screen.getByText("참조")).toBeDefined();
+        expect(screen.getByTitle("참조 탭에서 보기")).toBeDefined();
+      });
+    });
+
     // 멀티턴 + 모든 turn 에 RAG 가 있는 fixture — message-level 필터가
     // 실제로 turn 을 골라내는지 검증할 때 사용한다.
     function makeAiResultBothTurnsWithRag(): NodeResult {
@@ -1207,6 +1265,160 @@ describe("ResultDetail", () => {
       expect(screen.getByText("주문번호를 알려주세요")).toBeDefined();
       expect(screen.queryByText("환불해 주세요")).toBeNull();
       expect(screen.queryByText(/Request timed out/)).toBeNull();
+    });
+
+    it.each([
+      ["실패한 그 행이면 store 의 대화가", "row-2", "failed" as const, "row-2", "이번 회차 질문", {}],
+      ["그 행을 이어 가는 재시도면 store 의 대화가", "row-3", "running" as const, "row-2", "이번 회차 질문", {}],
+      ["같은 노드의 끝난 앞 행이면 저장된 대화가", "row-1", "failed" as const, "row-2", "앞 회차 질문", {}],
+      // 다음 행의 턴을 폴링으로 받으면 앞 행의 에러 줄이 표시를 달고 남는다. 표시를 다는 경로는 바로 아래 시험이 본다.
+      ["대화가 다음 행으로 넘어간 뒤의 실패한 행이면 저장된 대화가", "row-2", "failed" as const, "row-2", "앞 회차 질문", { isFromOtherRow: true as const }],
+      ["대화가 넘어간 뒤 그 대화를 이어 가는 행이면 store 의 대화가", "row-3", "running" as const, "row-2", "이번 회차 질문", { isFromOtherRow: true as const }],
+      ["행 ID 를 모르는 행이면 store 의 대화가", undefined, "failed" as const, "row-2", "이번 회차 질문", {}],
+      // 정보 추출기는 마지막 턴 재시도를 받지 않아 에러 줄에 재시도 키가 없다.
+      ["재시도 키가 없는 노드의 실패한 그 행이면 store 의 대화가", "row-2", "failed" as const, undefined, "이번 회차 질문", {}],
+      ["재시도 키가 없는 노드의 끝난 앞 행이면 저장된 대화가", "row-1", "completed" as const, undefined, "앞 회차 질문", {}],
+    ])("에러로 끝난 대화가 떠 있을 때 고른 행이 %s 보인다", (_label, nodeExecutionId, status, retryKey, shown, errorLine) => {
+      render(
+        <ResultDetail
+          result={makeResult({
+            nodeId: "agent",
+            nodeExecutionId,
+            nodeType: "ai_agent",
+            nodeCategory: "ai",
+            status,
+            outputData: {
+              config: { mode: "multi_turn", maxTurns: 20 },
+              output: {
+                result: {
+                  messages: [
+                    { role: "user", content: "앞 회차 질문" },
+                    { role: "assistant", content: "앞 회차 답" },
+                  ],
+                  endReason: "error",
+                  turnCount: 1,
+                },
+              },
+              status: "ended",
+            },
+          })}
+          {...defaultProps}
+          conversationMessages={[
+            { type: "user", content: "이번 회차 질문", turnIndex: 1 },
+            {
+              type: "system_error",
+              content: "Request timed out.",
+              turnIndex: 1,
+              systemError: {
+                code: "LLM_CALL_FAILED",
+                message: "Request timed out.",
+                retryable: true,
+                nodeId: "agent",
+                nodeLabel: "AI",
+                nodeExecutionId: retryKey,
+                rowId: "row-2",
+              },
+              ...errorLine,
+            },
+          ]}
+        />,
+      );
+      expect(screen.getByText(shown)).toBeDefined();
+      expect(screen.queryAllByText(/회차 질문/)).toHaveLength(1);
+    });
+
+    it.each([
+      { next: "재시도한 행", nextNodeId: "agent" },
+      { next: "다음 노드의 행", nextNodeId: "agent-2" },
+    ])("$next의 턴을 폴링으로 받은 뒤 실패한 행을 고르면 그 행의 저장된 대화가 보인다", ({ nextNodeId }) => {
+      const firstTurn = [
+        { role: "user", content: "주문 조회" },
+        { role: "assistant", content: "조회했습니다" },
+      ];
+      const failedOutput = {
+        config: { mode: "multi_turn", maxTurns: 20 },
+        output: {
+          error: { code: "LLM_CALL_FAILED", message: "Request timed out." },
+          result: { messages: firstTurn, endReason: "error", turnCount: 1 },
+        },
+        status: "ended",
+      };
+      const failedRow = makeResult({
+        nodeId: "agent",
+        nodeExecutionId: "row-1",
+        nodeType: "ai_agent",
+        nodeCategory: "ai",
+        status: "failed",
+        startedAt: "2026-04-01T00:00:00Z",
+        outputData: failedOutput,
+      });
+      const store = useExecutionStore.getState();
+      store.reset();
+      store.startExecution("exec-1");
+      store.addNodeResult(failedRow);
+      store.setConversationMessages(
+        [
+          { type: "user", content: "주문 조회", turnIndex: 1 },
+          { type: "assistant", content: "조회했습니다", turnIndex: 1 },
+        ],
+        {
+          nodeExecutionId: "row-1",
+          startedAt: failedRow.startedAt,
+          turnCount: 1,
+          messages: firstTurn,
+        },
+      );
+      store.addConversationMessage(
+        makeSystemErrorItem({
+          code: "LLM_CALL_FAILED",
+          message: "Request timed out.",
+          retryable: true,
+          nodeId: "agent",
+          nodeLabel: "AI",
+          nodeExecutionId: "row-1",
+          rowId: "row-1",
+        }),
+      );
+
+      applyExecutionSnapshot({
+        id: "exec-1",
+        status: "waiting_for_input",
+        startedAt: failedRow.startedAt,
+        nodeExecutions: [
+          {
+            id: "row-2",
+            nodeId: nextNodeId,
+            nodeType: "ai_agent",
+            status: "waiting_for_input",
+            startedAt: "2026-04-01T00:01:00Z",
+            outputData: {
+              config: { mode: "multi_turn" },
+              output: {
+                result: {
+                  messages: [...firstTurn, { role: "assistant", content: "다음 행의 답" }],
+                  turnCount: 2,
+                },
+              },
+              status: "waiting_for_input",
+              meta: { interactionType: "ai_conversation" },
+            },
+          },
+        ],
+      } as unknown as ExecutionData);
+      const { conversationMessages } = useExecutionStore.getState();
+      // 화면의 대화에는 다음 행의 답이 붙었다.
+      expect(conversationMessages.map((m) => m.content)).toContain("다음 행의 답");
+
+      render(
+        <ResultDetail
+          result={failedRow}
+          {...defaultProps}
+          conversationMessages={conversationMessages}
+        />,
+      );
+
+      expect(screen.getByText("조회했습니다")).toBeDefined();
+      expect(screen.queryByText("다음 행의 답")).toBeNull();
     });
 
     it("비대화형 노드는 기존대로 오류 탭 기본 — ED-EX-13 일반 원칙 보존", () => {

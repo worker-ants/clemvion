@@ -2,19 +2,19 @@
 id: "CLE-NODE-BACKGROUND-RUNS"
 title: "Background 노드 — 본문 실행 모니터링"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-BACKGROUND"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC", "CLE-NODE-BACKGROUND"]
 area: "CLE-NODE-LOGIC"
-content_hash: "13f76c1456489c9af81f6a6349beb8ac819489d5a92d24c4eb55c73d8ab25f0c"
+content_hash: "6ed647ab642e7bb1e381a1b2f466e8ab676f5c89eb649763c1eff9d06a98cc50"
 read_as: "approved_fallback"
-task: "CLE-T-KMNQWT"
+task: "CLE-T-MJ1G0V"
 source_paths: []
-mirror_sha256: "dec6fc1020be91af53e427cb69d3ef8596d0d70692e5c232ea91de13ed9d8da5"
-etag: "sha256-14b4067895260f064d4e7ef766e864e44a2567e5af69ddcb2efe670fda497b54"
+mirror_sha256: "e5e2c62816e8fa0053d2929404d5eb170d937c374bfb01cc40cb1fd42b452ccd"
+etag: "sha256-44ee5fabff08893c62b0facc84f76ef2cf13e6713794b5c6f6de580d52cd5545"
 ---
 > 구현 상태: 부분 구현 (AI 어시스턴트 조회 도구는 미구현) · 상위 문서: [Background 노드](CLE-NODE-BACKGROUND.md)
 
@@ -164,7 +164,9 @@ AI 어시스턴트의 읽기 전용 실행 조회 도구(`ED-AI-35~38`)가 이 A
 
 다시 배달된 본문은 끊긴 행을 `failed` 로 닫고 새 행으로 돈다. 닫은 행까지 세면 다시 돈 본문이 성공해도 상태가 `failed` 로 남는다.
 
-본문은 바로 아래 노드를 하나씩 실행한다. 그래서 끊긴 행보다 늦게 시작한 행이 있으면 본문이 다시 돈 것이다. 끝난 시각과는 비교하지 않는다. 시작 시각은 DB 시계로 적고 끝난 시각은 서버 시계로 적어서 두 시계가 어긋나면 판정이 틀린다.
+본문은 바로 아래 노드를 하나씩 실행한다. 그래서 끊긴 행보다 늦게 시작한 행이 있으면 본문이 다시 돈 것이다. 끝난 시각과는 비교하지 않는다. 서버가 갑자기 멈췄거나 끊긴 행이 컨테이너 행이면 다시 배달된 본문이 새 행을 만들기 직전에 끊긴 행을 닫는다. 이때는 끊긴 행의 끝난 시각과 새 행의 시작 시각이 거의 같아서 앞뒤를 가리기 어렵다.
+
+시작 시각은 행을 만든 서버의 시계로 적으므로 끊긴 행과 새 행의 시각을 서로 다른 서버가 적을 수 있다. 큐는 멈춘 서버가 쥔 작업 잠금이 풀린 뒤에 본문을 다시 배달한다. 그래서 두 행의 시작은 적어도 십여 초 떨어지고 서버 시계가 조금 어긋나도 순서는 바뀌지 않는다.
 
 Loop · ForEach · Map 의 행은 예외다. 이 노드의 본문 행도 Background 행을 부모로 두고 컨테이너 행이 열린 동안 시작한다. 안전 종료는 본문을 도는 컨테이너 행을 닫지 않는다. 본문이 다시 배달될 때만 닫고 곧바로 새 행이 생긴다. 닫은 직후 새 행이 생기기 전에 서버가 또 멈추면 `completed` 로 보일 수 있다. 큐는 본문을 한 번만 다시 배달하고 그 사이가 아주 짧아 받아들인다. Parallel 분기의 행은 Parallel 행을 부모로 두어 집계에 들지 않는다.
 
@@ -195,5 +197,3 @@ Loop · ForEach · Map 의 행은 예외다. 이 노드의 본문 행도 Backgro
 - Background 는 fire-and-forget 이지만 사용자에게는 "메인 실행의 비동기 자식" 이다. 어시스턴트가 "왜 background 가 실패했나" 에 답하려면 본문 노드 실행 기록을 읽어야 한다.
 - 읽기 전용 도구로만 노출한다. 어시스턴트가 Background 재실행이나 취소 같은 부수 효과를 일으킬 수 없다.
 - 깊이 1로 제한한다. Background 본문 안의 서브 워크플로우까지는 노출하지 않는다(토큰·권한 폭증 차단).
-
-
