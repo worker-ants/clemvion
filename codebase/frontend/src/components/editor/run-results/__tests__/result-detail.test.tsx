@@ -880,6 +880,61 @@ describe("ResultDetail", () => {
       expect(screen.getByText("참조")).toBeDefined();
     });
 
+    // 앞 노드가 범위 밖 메시지를 넘기면 뒤 노드는 그 메시지에 바로 답해서 두 노드의 답이 화면의 턴 번호를 나눠 쓴다.
+    describe("다른 노드 실행의 답이 섞인 대기 화면", () => {
+      const other = { isFromOtherRow: true as const };
+      const user = { type: "user" as const };
+      const assistant = { type: "assistant" as const };
+      const conversationMessages = [
+        { ...user, ...other, content: "안녕하세요", turnIndex: 1 },
+        { ...assistant, ...other, content: "무엇을 도와드릴까요?", turnIndex: 1 },
+        { ...user, ...other, content: "환불 정책 알려줘", turnIndex: 2 },
+        { ...assistant, ...other, content: "담당자에게 연결할게요", turnIndex: 2 },
+        { ...assistant, content: "7일 이내 환불 가능합니다.", turnIndex: 2 },
+        { ...user, content: "고마워", turnIndex: 3 },
+        { ...assistant, content: "천만에요.", turnIndex: 3 },
+      ];
+      const renderWaiting = (selectedConversationItemIndex: number | null) => {
+        Element.prototype.scrollIntoView = vi.fn() as never;
+        return render(
+          <ResultDetail
+            result={{ ...makeAiResult(), status: "waiting_for_input" }}
+            {...defaultProps}
+            isWaitingConversation
+            conversationConfig={{ message: "", messages: [], turnCount: 2, maxTurns: 5 }}
+            conversationMessages={conversationMessages}
+            selectedConversationItemIndex={selectedConversationItemIndex}
+          />,
+        );
+      };
+
+      it("검색 행과 청크 칩을 이 노드의 답에만 붙인다", () => {
+        const { container } = renderWaiting(null);
+        const text = container.textContent ?? "";
+        expect(text.match(/KB · /g)).toHaveLength(1);
+        expect(text.indexOf("KB · ")).toBeGreaterThan(
+          text.indexOf("담당자에게 연결할게요"),
+        );
+        // 칩은 검색 행과 답에 하나씩 있다.
+        expect(screen.getAllByTitle("참조 탭에서 보기")).toHaveLength(2);
+      });
+
+      it("다른 노드 실행의 답을 고르면 참조 탭과 청크 칩이 없다", () => {
+        renderWaiting(3);
+        expect(screen.getByText("담당자에게 연결할게요")).toBeDefined();
+        expect(screen.queryByText("참조")).toBeNull();
+        expect(screen.queryByTitle("참조 탭에서 보기")).toBeNull();
+      });
+
+      it("이 노드의 답을 고르면 참조 탭과 청크 칩이 있다", () => {
+        // 검색 행이 답 앞에 들어가 한 칸 밀린다.
+        renderWaiting(5);
+        expect(screen.getByText("7일 이내 환불 가능합니다.")).toBeDefined();
+        expect(screen.getByText("참조")).toBeDefined();
+        expect(screen.getByTitle("참조 탭에서 보기")).toBeDefined();
+      });
+    });
+
     // 멀티턴 + 모든 turn 에 RAG 가 있는 fixture — message-level 필터가
     // 실제로 turn 을 골라내는지 검증할 때 사용한다.
     function makeAiResultBothTurnsWithRag(): NodeResult {

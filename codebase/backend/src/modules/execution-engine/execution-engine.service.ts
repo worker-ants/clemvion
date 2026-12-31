@@ -10713,6 +10713,8 @@ export class ExecutionEngineService
       executionId,
       nodeId,
       status,
+      // 화면이 대화 스레드의 시각과 견주므로 스레드와 같은 앱 시계로 적는다(CLE-EXEC-DATA-MODEL).
+      startedAt: new Date(),
       inputData: (inputData ?? {}) as Record<string, unknown>,
       parentNodeExecutionId: parentNodeExecutionId ?? null,
     });

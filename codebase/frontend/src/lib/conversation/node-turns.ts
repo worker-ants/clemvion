@@ -20,6 +20,8 @@ export interface NodeTurn {
 /** 턴을 세는 데 쓰는 사건. 메시지와 화면 항목을 이것으로 바꿔 한 규칙으로 센다. */
 type TurnEvent =
   | { kind: "user" }
+  /** 다른 노드 실행의 사용자 메시지. 노드의 턴은 아니고 화면의 턴 번호만 올린다. */
+  | { kind: "otherRowUser" }
   | { kind: "assistant"; callsTools: boolean }
   | { kind: "formSubmitted" }
   | null;
@@ -46,6 +48,10 @@ function countTurns(events: readonly TurnEvent[]): NodeTurn[] {
 
   events.forEach((event, at) => {
     if (event === null) return;
+    if (event.kind === "otherRowUser") {
+      shownTurn++;
+      return;
+    }
     if (event.kind === "user") {
       shownTurn++;
       start();
@@ -100,6 +106,9 @@ function eventOfMessage(message: TurnMessage): TurnEvent {
 
 function eventOfItem(item: ConversationItem): TurnEvent {
   if (item.isInjected) return null;
+  if (item.isFromOtherRow) {
+    return item.type === "user" ? { kind: "otherRowUser" } : null;
+  }
   switch (item.type) {
     case "user":
       return { kind: "user" };
@@ -126,9 +135,14 @@ export function turnsOfMessages(messages: readonly TurnMessage[]): NodeTurn[] {
   return countTurns(messages.map(eventOfMessage));
 }
 
-/** 화면 항목에서 노드의 턴을 센다. 주입된 항목은 세지 않는다. */
+/** 화면 항목에서 노드의 턴을 센다. 주입된 항목과 다른 노드 실행의 항목은 세지 않는다. */
 export function turnsOfItems(items: readonly ConversationItem[]): NodeTurn[] {
   return countTurns(items.map(eventOfItem));
+}
+
+/** 이 노드 실행이 만든 답인지. 검색 기록은 이런 답에만 붙인다(CLE-EXEC-PREVIEW 「UI 불변량」). */
+export function isOwnAnswer(item: ConversationItem): boolean {
+  return item.type === "assistant" && !item.isInjected && !item.isFromOtherRow;
 }
 
 /**

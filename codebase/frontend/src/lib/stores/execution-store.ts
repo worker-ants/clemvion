@@ -204,6 +204,11 @@ export interface ConversationItem {
    */
   isInjected?: boolean;
   /**
+   * 지금 대기하는 노드 실행(`NodeExecution`) 행이 만들지 않은 항목이다. 자기 행의 항목에는 필드를 두지 않는다. 검색
+   * 기록을 붙일 답을 고를 때만 쓰고 말풍선의 모양은 같다(CLE-EXEC-PREVIEW-STORE 「다른 노드 실행의 항목」).
+   */
+  isFromOtherRow?: true;
+  /**
    * `true` for a client-side optimistic `user` bubble that `sendMessage`
    * (use-execution-interaction-commands) appends the instant the user hits
    * send — before the authoritative `execution.user_message` echo arrives.

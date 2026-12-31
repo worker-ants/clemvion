@@ -360,6 +360,8 @@ describe('RetryTurnService', () => {
         executionId: EXEC,
         nodeId: NODE_ID,
         status: NodeExecutionStatus.RUNNING,
+        // DB 기본값에 맡기지 않는다. 화면이 대화 스레드의 시각과 견준다.
+        startedAt: expect.any(Date),
       });
       // seeded with _retryState in inputData.
       const input = createdEntities[0].inputData as Record<string, unknown>;
@@ -1538,6 +1540,12 @@ describe('RetryTurnService', () => {
           id: CALL_ROW,
           executionId: EXEC,
         });
+        expect(mockNodeExecutionRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            nodeId: 'n-call',
+            startedAt: expect.any(Date),
+          }),
+        );
       });
 
       it('자기 자신을 부른 재귀 호출이면 실행의 워크플로우에 있는 노드라도 호출 노드를 거쳐 이어 간다', async () => {

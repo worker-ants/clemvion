@@ -46,6 +46,7 @@ import { parseHistoryMessages } from "./conversation-utils";
 import { mergeRagRetrievalItems } from "@/lib/conversation/conversation-utils";
 import {
   isLastTurnOpen,
+  isOwnAnswer,
   ragDeltasByShownTurn,
 } from "@/lib/conversation/node-turns";
 import { formatDate } from "@/lib/utils/date";
@@ -265,8 +266,9 @@ function NodeDetailTabs({
   const hasMeta = !messageLevel && !!unwrapped.meta && Object.keys(unwrapped.meta).length > 0;
   const hasPort = !messageLevel && unwrapped.port != null;
   const hasStatus = !messageLevel && unwrapped.status != null;
+  // 턴 번호는 실행 전체에서 세므로 다른 노드 실행의 답과 같을 수 있다.
   const selectedTurnRefs =
-    isAssistantSelected
+    isAssistantSelected && isOwnAnswer(selectedMessage!)
       ? aiMetadata?.turnDebug.find(
           (t) => t.turnIndex === selectedMessage!.turnIndex,
         ) ?? null

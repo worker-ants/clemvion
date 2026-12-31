@@ -340,6 +340,60 @@ describe("ResultTimeline", () => {
     expect(screen.queryByText(/환불\.md/)).toBeNull();
   });
 
+  it("대기하는 노드의 🔎 행을 다른 노드 실행의 답에 붙이지 않는다", () => {
+    const { container } = render(
+      <ResultTimeline
+        results={[
+          makeResult({
+            nodeId: "ai-4",
+            nodeLabel: "AI Agent",
+            nodeType: "ai_agent",
+            nodeCategory: "ai",
+            status: "waiting_for_input",
+            outputData: {
+              config: { mode: "multi_turn", maxTurns: 5 },
+              output: { result: { turnCount: 1, messages: [] } },
+              status: "waiting_for_input",
+              meta: {
+                interactionType: "ai_conversation",
+                model: "gpt-4o",
+                turnDebug: [
+                  {
+                    turnIndex: 1,
+                    llmCalls: [],
+                    ragSources: [
+                      {
+                        chunkId: "c1",
+                        documentId: "d-c1",
+                        documentName: "환불.md",
+                        content: "",
+                        score: 0.9,
+                      },
+                    ],
+                  },
+                ],
+              },
+            } as never,
+          }),
+        ]}
+        selectedId="ai-4"
+        onSelect={vi.fn()}
+        conversationMessages={[
+          { type: "user", content: "안녕하세요", turnIndex: 1, isFromOtherRow: true },
+          { type: "assistant", content: "연결할게요", turnIndex: 1, isFromOtherRow: true },
+          { type: "assistant", content: "환불을 도와드릴게요", turnIndex: 1 },
+        ]}
+        selectedConversationItemIndex={null}
+        onSelectConversationItem={vi.fn()}
+        isLiveConversation
+      />,
+    );
+
+    const text = container.textContent ?? "";
+    expect(text.match(/KB · /g)).toHaveLength(1);
+    expect(text.indexOf("KB · ")).toBeGreaterThan(text.indexOf("연결할게요"));
+  });
+
   it("CT-S19: turnDebug 가 없으면 실행 트리 timeline 에 🔎 행이 없다", () => {
     const aiAgentResult = makeResult({
       nodeId: "ai-2",

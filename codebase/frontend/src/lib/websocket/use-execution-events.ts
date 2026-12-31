@@ -18,6 +18,7 @@ import {
   shouldUpdateStatus,
 } from "./apply-execution-snapshot";
 import {
+  isFromOtherRow,
   messagesToConversationItems,
   mergeOrphanToolItems,
   parseHistoryMessages,
@@ -28,7 +29,10 @@ import {
   type ConversationTurn,
 } from "@/lib/conversation/conversation-utils";
 import { timelineMessages } from "@/lib/conversation/append-stored-messages";
-import { continuesFailedRow } from "@/lib/conversation/continues-failed-row";
+import {
+  continuesFailedRow,
+  ownRowOf,
+} from "@/lib/conversation/continues-failed-row";
 import { tryParseJson } from "@/lib/utils/parse-json";
 import {
   REALTIME_TIMEOUT_MS,
@@ -462,7 +466,12 @@ export function useExecutionEvents({
         // 대화를 바꿀 때마다 어느 행의 메시지를 어디까지 반영했는지 함께 적는다. 소켓이 끊긴 사이 끝난 턴은
         // REST 응답이나 재연결 스냅샷에서 그 뒤만 붙인다(CLE-EXEC-HYDRATION 「저장된 대화의 새 턴」).
         // `conversationWait` 는 바로 위 `pauseForConversation` 이 이 대기로 새로 썼다.
-        const { conversationWait } = useExecutionStore.getState();
+        const {
+          conversationWait,
+          conversationCoverage,
+          conversationMessages: prev,
+          nodeResults,
+        } = useExecutionStore.getState();
         const coverage = Array.isArray(convConfig?.messages)
           ? { ...conversationWait, messages: timelineMessages(convConfig.messages) }
           : null;
@@ -470,7 +479,21 @@ export function useExecutionEvents({
         if (threadTurns?.length) {
           const nextSeq = payload.conversationThread?.nextSeq ?? threadTurns.length;
           if (lastAppliedThreadSeqRef.current !== nextSeq) {
-            const threadItems = threadTurnsToConversationItems(threadTurns);
+            // 스레드는 실행 전체의 대화다. 이 대기의 행이 만들지 않은 항목에 표시해 두어야 검색 기록이 다른
+            // 노드의 답에 붙지 않는다(CLE-EXEC-PREVIEW-STORE 「다른 노드 실행의 항목」).
+            const ownRow = ownRowOf(
+              {
+                nodeId: payload.waitingNodeId,
+                startedAt: conversationWait?.startedAt,
+              },
+              convConfig?.messages,
+              threadTurns,
+              nodeResults,
+            );
+            const threadItems = threadTurnsToConversationItems(
+              threadTurns,
+              ownRow,
+            );
             if (threadItems.length > 0) {
               // spec/conventions/conversation-thread.md §1.1 — `includeToolTurns:
               // false` (default) 인 워크플로의 thread snapshot 은 `ai_tool` 과
@@ -479,8 +502,20 @@ export function useExecutionEvents({
               // 와 🤖+ToolCallBadge intermediate assistant row 가 그대로 사라지지
               // 않도록 prev store 의 orphan 항목들을 같은 turn 안에서 보존한다
               // (PR #206 이후 발견된 회귀).
-              const prev = useExecutionStore.getState().conversationMessages;
-              const merged = mergeOrphanToolItems(threadItems, prev);
+              const shownRow = nodeResults.find(
+                (row) =>
+                  row.nodeExecutionId !== undefined &&
+                  row.nodeExecutionId === conversationCoverage?.nodeExecutionId,
+              );
+              const merged = mergeOrphanToolItems(
+                threadItems,
+                prev,
+                shownRow !== undefined &&
+                  isFromOtherRow(
+                    { nodeId: shownRow.nodeId, timestamp: shownRow.startedAt },
+                    ownRow,
+                  ),
+              );
               setConversationMessages(merged, coverage);
               lastAppliedThreadSeqRef.current = nextSeq;
             }

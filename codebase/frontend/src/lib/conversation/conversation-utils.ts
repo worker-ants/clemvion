@@ -4,6 +4,7 @@ import { tryParseJson } from "@/lib/utils/parse-json";
 import {
   attachPresentations,
   isLastTurnOpen,
+  isOwnAnswer,
   matchTurnRecords,
   turnsOfMessages,
 } from "./node-turns";
@@ -261,6 +262,26 @@ export function isAssistantContentBlank(content: unknown): boolean {
   return typeof content !== "string" || content.trim() === "";
 }
 
+/** 화면의 대화를 가진 노드 실행 행. `startedAt` 은 그 대화를 시작한 시각이다(`ownRowOf`). */
+export interface OwnRow {
+  nodeId: string;
+  startedAt?: string;
+}
+
+/**
+ * 스레드의 턴이나 행이 `ownRow` 가 아닌 다른 노드 실행의 것인지. 같은 노드면 시작한 뒤의 것만 자기 것이다. 노드나 시각을
+ * 모르면 자기 것으로 본다(CLE-EXEC-PREVIEW-STORE 「다른 노드 실행의 항목」).
+ */
+export function isFromOtherRow(
+  { nodeId, timestamp }: { nodeId?: string; timestamp?: string },
+  ownRow: OwnRow,
+): boolean {
+  if (!nodeId) return false;
+  if (nodeId !== ownRow.nodeId) return true;
+  // 읽을 수 없는 시각은 `NaN` 이라 비교가 거짓이다.
+  return Date.parse(timestamp ?? "") < Date.parse(ownRow.startedAt ?? "");
+}
+
 /**
  * Convert a `ConversationThread.turns` snapshot (the 1차 데이터 소스 for
  * conversation Preview per spec §9.3) into the inspector's `ConversationItem`
@@ -278,9 +299,12 @@ export function isAssistantContentBlank(content: unknown): boolean {
  * items so both sources show the same turn number; `presentation` and
  * `system` items carry `turnIndex: 0` because they don't participate in
  * AI-Agent turn counting (spec §1.1 — turn counter advances on ai_user only).
+ *
+ * `ownRow` 를 넘기면 그 행이 만들지 않은 항목에 `isFromOtherRow` 를 단다.
  */
 export function threadTurnsToConversationItems(
   turns: ConversationTurn[],
+  ownRow?: OwnRow,
 ): ConversationItem[] {
   if (!Array.isArray(turns) || turns.length === 0) return [];
   const items: ConversationItem[] = [];
@@ -292,6 +316,7 @@ export function threadTurnsToConversationItems(
   // (`${item.type}-${item.turnIndex}`) stay stable.
   let turnIndex = 0;
   for (const turn of turns) {
+    const at = items.length;
     switch (turn.source) {
       case "ai_user": {
         turnIndex++;
@@ -424,6 +449,10 @@ export function threadTurnsToConversationItems(
           );
         }
       }
+    }
+    // 턴 하나는 항목을 하나까지만 만든다.
+    if (ownRow && items.length > at && isFromOtherRow(turn, ownRow)) {
+      items[at].isFromOtherRow = true;
     }
   }
   return items;
@@ -878,8 +907,14 @@ export function parseHistoryMessages(
  *      어느 toolCall id 도 thread items 의 tool/assistant 에 등장하지 않는
  *      항목 (intermediate "🤖 + ToolCallBadge" row).
  *
- * 삽입 위치는 동일 `turnIndex` 의 첫 thread item 직전 (해당 turn 의 어떤
- * 항목도 없다면 배열 끝). orphan 들 간 상대 순서는 prev 의 순서를 유지한다.
+ * 삽입 위치는 같은 턴에서 그 도구를 부른 최종 답 직전이다. 최종 답이 없으면 그
+ * 턴의 끝이고 턴의 어떤 항목도 없다면 배열 끝이다. orphan 들 간 상대 순서는 prev
+ * 의 순서를 유지한다.
+ *
+ * `prev` 는 노드 실행 하나의 메시지에서 만든 목록이라 턴 번호가 1 부터 시작하고
+ * thread 의 번호는 실행 전체에서 센다. 그래서 두 목록에서 같은 답을 찾아 그 차이만큼
+ * `prev` 의 번호를 옮긴다. `prevIsOtherRow` 는 `prev` 가 지금 대기하는 행이 아닌 다른
+ * 노드 실행의 대화라는 뜻이고 거기서 가져온 항목에 `isFromOtherRow` 를 단다.
  *
  * 비고: 신규 thread items 가 같은 toolCallId 를 이미 가지고 있으면
  * (`includeToolTurns: true` 인 워크플로) merge 는 no-op 으로 작동한다.
@@ -887,27 +922,29 @@ export function parseHistoryMessages(
 export function mergeOrphanToolItems(
   threadItems: ConversationItem[],
   prev: ConversationItem[],
+  prevIsOtherRow = false,
 ): ConversationItem[] {
   if (prev.length === 0) return threadItems;
+  const shift = turnShift(threadItems, prev, prevIsOtherRow);
 
   // Collect dedup keys from `threadItems`:
   //   - `knownToolCallIds`: toolCallIds appearing on thread tool items or on
   //     thread assistantToolCalls[].id (id is dropped by the converter for
   //     forward-compat, so this set is usually populated only from tool items).
-  //   - `turnsWithIntermediateAssistant`: turnIndexes where the thread
+  //   - `turnsWithIntermediateAssistant`: turns (`turnKey`) where the thread
   //     already carries an assistant with toolCalls. With `includeToolTurns:
   //     true` (spec §1.1) thread enumerates all intermediate assistants
   //     itself; merging the same turn's prev intermediate assistant would
   //     double-render the row.
   const knownToolCallIds = new Set<string>();
-  const turnsWithIntermediateAssistant = new Set<number>();
+  const turnsWithIntermediateAssistant = new Set<string>();
   for (const it of threadItems) {
     if (it.type === "tool" && it.toolCallId) {
       knownToolCallIds.add(it.toolCallId);
       continue;
     }
     if (it.type === "assistant" && it.assistantToolCalls?.length) {
-      turnsWithIntermediateAssistant.add(it.turnIndex);
+      turnsWithIntermediateAssistant.add(turnKey(it));
       for (const tc of it.assistantToolCalls) {
         const id = (tc as { id?: string }).id;
         if (id) knownToolCallIds.add(id);
@@ -915,19 +952,30 @@ export function mergeOrphanToolItems(
     }
   }
 
-  // Find orphans in `prev` (relative order preserved by filter).
-  const orphans: ConversationItem[] = [];
-  for (const it of prev) {
+  // Find orphans in `prev` (relative order preserved). `answer` 는 orphan 뒤에 처음 나오는
+  // 최종 답의 글이다.
+  const orphans: { orphan: ConversationItem; answer: string | undefined }[] = [];
+  let answer: string | undefined;
+  for (let at = prev.length - 1; at >= 0; at--) {
+    if (isFinalAnswer(prev[at])) {
+      answer = prev[at].content;
+      continue;
+    }
+    const it: ConversationItem = {
+      ...prev[at],
+      turnIndex: prev[at].turnIndex + shift,
+      ...(prevIsOtherRow ? { isFromOtherRow: true } : {}),
+    };
     if (it.type === "tool") {
       if (it.toolCallId && !knownToolCallIds.has(it.toolCallId)) {
-        orphans.push(it);
+        orphans.unshift({ orphan: it, answer });
       }
       continue;
     }
     if (it.type === "assistant" && it.assistantToolCalls?.length) {
       // intermediate assistant: skip when the thread itself already enumerates
       // intermediate assistants at this turnIndex (includeToolTurns: true).
-      if (turnsWithIntermediateAssistant.has(it.turnIndex)) continue;
+      if (turnsWithIntermediateAssistant.has(turnKey(it))) continue;
       // Heuristic: treat blank/whitespace content as the canonical
       // "tool-call only" shape. The converter drops `id` from
       // `assistantToolCalls`, so a precise toolCallId match isn't possible —
@@ -936,40 +984,67 @@ export function mergeOrphanToolItems(
       // rare and stays on the messages-snapshot view in the debug tabs.
       const blank =
         typeof it.content !== "string" || it.content.trim() === "";
-      if (blank) orphans.push(it);
+      if (blank) orphans.unshift({ orphan: it, answer });
     }
   }
   if (orphans.length === 0) return threadItems;
 
-  // Insertion policy: place each orphan **right before** the first thread
-  // assistant of the same `turnIndex` that looks like a "final" answer
-  // (content-bearing, no toolCalls). If the turn has no final assistant yet
-  // (still mid-execution), append after the last item with the same
-  // turnIndex so multi-turn ordering stays stable.
-  const isFinalAssistant = (it: ConversationItem) =>
-    it.type === "assistant" &&
-    (!it.assistantToolCalls || it.assistantToolCalls.length === 0) &&
-    typeof it.content === "string" &&
-    it.content.trim() !== "";
+  // Insertion policy: place each orphan **right before** the final answer
+  // that called it. 앞선 노드 둘이 턴 번호를 나눠 쓸 수 있어 글이 같은 답을 먼저 찾고
+  // 없으면 그 턴의 첫 최종 답을 쓴다. If the turn has no final assistant yet
+  // (still mid-execution), append after the last item of the same turn so
+  // multi-turn ordering stays stable.
   const result: ConversationItem[] = [...threadItems];
-  for (const orphan of orphans) {
-    let insertAt = result.length;
-    let lastSameTurnIdx = -1;
-    for (let i = 0; i < result.length; i++) {
-      const it = result[i];
-      if (it.turnIndex !== orphan.turnIndex) continue;
-      lastSameTurnIdx = i;
-      if (isFinalAssistant(it)) {
-        insertAt = i;
-        break;
-      }
-    }
-    if (insertAt === result.length && lastSameTurnIdx >= 0) {
-      insertAt = lastSameTurnIdx + 1;
+  for (const { orphan, answer } of orphans) {
+    const isSameTurn = (it: ConversationItem) => turnKey(it) === turnKey(orphan);
+    const isItsAnswer = (it: ConversationItem) =>
+      isSameTurn(it) && isFinalAnswer(it);
+    let insertAt = result.findIndex(
+      (it) => isItsAnswer(it) && it.content === answer,
+    );
+    if (insertAt === -1) insertAt = result.findIndex(isItsAnswer);
+    if (insertAt === -1) {
+      const last = result.findLastIndex(isSameTurn);
+      insertAt = last === -1 ? result.length : last + 1;
     }
     result.splice(insertAt, 0, orphan);
   }
   return result;
+}
+
+/** 턴의 최종 답인지. 글이 있고 도구를 부르지 않은 AI 메시지다. */
+function isFinalAnswer(item: ConversationItem): boolean {
+  return (
+    item.type === "assistant" &&
+    !item.assistantToolCalls?.length &&
+    typeof item.content === "string" &&
+    item.content.trim() !== ""
+  );
+}
+
+/** 화면의 턴을 가르는 키. 앞 노드가 넘긴 메시지에 답하면 두 노드 실행이 한 번호를 나눠 쓴다. */
+function turnKey(item: ConversationItem): string {
+  return `${item.isFromOtherRow ? "other" : "own"}:${item.turnIndex}`;
+}
+
+/**
+ * `prev` 의 턴 번호를 thread 의 번호로 옮길 때 더할 값. `prev` 의 마지막 최종 답과 글이 같은 답을 thread 의 뒤에서부터
+ * 찾는다. 글이 같은 답이 없으면 thread 의 마지막 최종 답을 짝으로 보고 답이 아예 없으면 옮기지 않는다.
+ */
+function turnShift(
+  threadItems: readonly ConversationItem[],
+  prev: readonly ConversationItem[],
+  prevIsOtherRow: boolean,
+): number {
+  const last = prev.findLast(isFinalAnswer);
+  if (!last) return 0;
+  const lastIsOtherRow = prevIsOtherRow || !!last.isFromOtherRow;
+  const answers = threadItems.filter(
+    (it) => isFinalAnswer(it) && !!it.isFromOtherRow === lastIsOtherRow,
+  );
+  const same =
+    answers.findLast((it) => it.content === last.content) ?? answers.at(-1);
+  return same ? same.turnIndex - last.turnIndex : 0;
 }
 
 /**
@@ -1049,8 +1124,8 @@ export function groupToolCallItems(items: ConversationItem[]): {
  * 삽입 위치는 같은 `turnIndex` 의 **첫 assistant 앞**이다. 행은 그 턴 전체의 청크
  * 모음이라 턴 머리에 두고, 시각도 그 assistant 항목의 시각(턴 기준 시각)을 그대로
  * 쓴다. 실제 검색은 그 뒤 도구 호출에서 일어나고 호출마다의 시각은 🔧 도구 행에
- * 있다(「요소별 시각과 소요 시간」). assistant 가 없는 턴(타 노드가 발생시킨 turn
- * 등)에는 붙이지 않는다: thread 는 execution 스코프지만 `meta` 는 노드 스코프라
+ * 있다(「요소별 시각과 소요 시간」). 이 노드 실행이 만든 답이 없는 턴에는 붙이지
+ * 않는다(`isOwnAnswer`): thread 는 execution 스코프지만 `meta` 는 노드 스코프라
  * 스코프가 다르다 (「UI 불변량」 · CT-S20).
  *
  * `ragSources` 가 비어있으면(검색했으나 결과 0건) 행을 만들지 않는다 — 표시할
@@ -1074,22 +1149,19 @@ export function mergeRagRetrievalItems(
   const out: ConversationItem[] = [];
   const inserted = new Set<number>();
   for (const item of items) {
-    if (
-      item.type === "assistant" &&
-      !inserted.has(item.turnIndex) &&
-      byTurn.has(item.turnIndex)
-    ) {
+    const turnSources = isOwnAnswer(item)
+      ? byTurn.get(item.turnIndex)
+      : undefined;
+    if (turnSources && !inserted.has(item.turnIndex)) {
       inserted.add(item.turnIndex);
       out.push({
         type: "rag",
         content: "",
         turnIndex: item.turnIndex,
-        rag: { sources: byTurn.get(item.turnIndex)! },
+        rag: { sources: turnSources },
         timestamp: item.timestamp,
       });
     }
-    const turnSources =
-      item.type === "assistant" ? byTurn.get(item.turnIndex) : undefined;
     out.push(
       turnSources
         ? {

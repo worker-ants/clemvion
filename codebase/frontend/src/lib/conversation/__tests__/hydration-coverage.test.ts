@@ -89,6 +89,14 @@ const COVERAGE_MATRIX: CoverageRow[] = [
       "codebase/frontend/src/lib/conversation/conversation-utils.ts",
     ],
   },
+  {
+    // 저장된 출력의 최상위 `meta.turnDebug`. 턴의 LLM 호출 기록과 검색 기록이 여기서 온다.
+    field: "turnDebug",
+    sites: [
+      "codebase/frontend/src/lib/conversation/conversation-utils.ts",
+      "codebase/frontend/src/components/editor/run-results/output-shape.ts",
+    ],
+  },
   // 아래 셋은 `output.result.*` 밖의 대기 출력 필드다.
   {
     // `render_form` 대기의 `output.interaction`(`ai_form_render`).

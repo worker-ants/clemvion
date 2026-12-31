@@ -5191,4 +5191,247 @@ describe("useExecutionEvents — execution.sop_trace", () => {
       },
     );
   });
+
+  // 스레드는 실행 전체의 대화이고 턴 번호도 실행 전체에서 센다. 검색 기록은 대기하는 행의 답에만 붙으므로 다른 행의
+  // 항목을 표시해 둔다(CLE-EXEC-PREVIEW-STORE 「다른 노드 실행의 항목」).
+  describe("앞 노드 실행의 대화가 섞인 스레드", () => {
+    const AGENT = "agent-a";
+    const NEXT = "agent-b";
+    const ROW = (n: number) => `0b8f5b1e-6c1e-4d8a-9a3f-2f4f6f0a1c4${n}`;
+    const at = (minute: number) =>
+      `2026-04-01T00:${String(minute).padStart(2, "0")}:00.000Z`;
+    const state = () => useExecutionStore.getState();
+    const fire = (event: string, payload: Record<string, unknown>) =>
+      act(() => getHandler(event)({ executionId: "exec-1", ...payload }));
+    /** 화면의 항목을 `앞|내:턴 번호:종류:글` 로 적는다 */
+    const shown = () =>
+      state().conversationMessages.map(
+        (m) =>
+          `${m.isFromOtherRow ? "앞" : "내"}:${m.turnIndex}:${m.type}:${m.content}`,
+      );
+
+    beforeEach(() => {
+      state().reset();
+      state().startExecution("exec-1");
+      renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+    });
+
+    /** 노드가 `minute` 분에 받은 질문과 30초 뒤에 낸 답 */
+    const exchange = (nodeId: string, minute: number, name: string) => [
+      {
+        source: "ai_user",
+        nodeId,
+        text: `질문 ${name}`,
+        timestamp: at(minute),
+      },
+      {
+        source: "ai_assistant",
+        nodeId,
+        text: `답 ${name}`,
+        timestamp: at(minute).replace(":00.000Z", ":30.000Z"),
+      },
+    ];
+    const messagesOf = (...names: string[]) =>
+      names.flatMap((name) => [
+        { role: "user", content: `질문 ${name}` },
+        { role: "assistant", content: `답 ${name}` },
+      ]);
+    const start = (nodeId: string, row: number, minute: number) =>
+      fire("execution.node.started", {
+        nodeId,
+        nodeExecutionId: ROW(row),
+        nodeType: "ai_agent",
+        nodeLabel: nodeId,
+        startedAt: at(minute),
+      });
+    const fail = (nodeId: string, row: number) =>
+      fire("execution.node.failed", {
+        nodeId,
+        nodeExecutionId: ROW(row),
+        nodeType: "ai_agent",
+        error: "LLM 호출 실패",
+      });
+    const wait = (
+      nodeId: string,
+      row: number,
+      minute: number,
+      turns: ReturnType<typeof exchange>,
+      messages: unknown[],
+    ) =>
+      fire("execution.waiting_for_input", {
+        waitingNodeId: nodeId,
+        waitingNodeType: "ai_agent",
+        interactionType: "ai_conversation",
+        nodeExecutionId: ROW(row),
+        startedAt: at(minute),
+        nodeOutput: { conversationConfig: { messages, turnCount: 1 } },
+        conversationThread: {
+          turns: turns.map((turn, seq) => ({ ...turn, seq })),
+          nextSeq: turns.length,
+        },
+      });
+
+    const agentTurns = [
+      ...exchange(AGENT, 1, "가1"),
+      ...exchange(AGENT, 2, "가2"),
+    ];
+    const agentShown = [
+      "앞:1:user:질문 가1",
+      "앞:1:assistant:답 가1",
+      "앞:2:user:질문 가2",
+      "앞:2:assistant:답 가2",
+    ];
+
+    it("답을 받은 뒤의 대기에서 뒤 노드의 도구 행을 그 노드의 답 앞에 둔다", () => {
+      start(AGENT, 1, 0);
+      start(NEXT, 2, 3);
+      const messages = [
+        { role: "user", content: "질문 나1" },
+        {
+          role: "assistant",
+          content: "",
+          toolCalls: [{ id: "call-1", name: "lookup", arguments: "{}" }],
+        },
+        { role: "tool", content: "{}", toolCallId: "call-1" },
+        { role: "assistant", content: "답 나1" },
+      ];
+      fire("execution.ai_message", {
+        nodeId: NEXT,
+        nodeExecutionId: ROW(2),
+        message: "답 나1",
+        messages,
+        turnCount: 1,
+      });
+      wait(NEXT, 2, 3, [...agentTurns, ...exchange(NEXT, 4, "나1")], messages);
+
+      const items = shown();
+      expect(items.slice(0, 5)).toEqual([...agentShown, "내:3:user:질문 나1"]);
+      expect(items.at(-1)).toBe("내:3:assistant:답 나1");
+      expect(
+        state().conversationMessages.slice(5, -1).map((m) => [
+          m.type,
+          m.turnIndex,
+          m.isFromOtherRow,
+        ]),
+      ).toEqual([
+        ["assistant", 3, undefined],
+        ["tool", 3, undefined],
+      ]);
+    });
+
+    it("뒤 노드가 기다리기 시작하면 앞 노드의 도구 행을 다른 노드 실행의 것으로 남긴다", () => {
+      start(AGENT, 1, 0);
+      fire("execution.ai_message", {
+        nodeId: AGENT,
+        nodeExecutionId: ROW(1),
+        message: "답 가1",
+        messages: [
+          { role: "user", content: "질문 가1" },
+          {
+            role: "assistant",
+            content: "",
+            toolCalls: [{ id: "call-1", name: "lookup", arguments: "{}" }],
+          },
+          { role: "tool", content: "{}", toolCallId: "call-1" },
+          { role: "assistant", content: "답 가1" },
+        ],
+        turnCount: 1,
+      });
+      start(NEXT, 2, 3);
+      wait(NEXT, 2, 3, exchange(AGENT, 1, "가1"), []);
+
+      expect(
+        state().conversationMessages.map((m) => [
+          m.type,
+          m.turnIndex,
+          m.isFromOtherRow,
+        ]),
+      ).toEqual([
+        ["user", 1, true],
+        ["assistant", 1, true],
+        ["tool", 1, true],
+        ["assistant", 1, true],
+      ]);
+    });
+
+    it("같은 노드의 앞 회차가 남긴 대화는 다른 노드 실행의 것이다", () => {
+      start(NEXT, 1, 0);
+      start(NEXT, 2, 3);
+      wait(
+        NEXT,
+        2,
+        3,
+        [...exchange(NEXT, 1, "1회"), ...exchange(NEXT, 4, "2회")],
+        messagesOf("2회"),
+      );
+      expect(shown()).toEqual([
+        "앞:1:user:질문 1회",
+        "앞:1:assistant:답 1회",
+        "내:2:user:질문 2회",
+        "내:2:assistant:답 2회",
+      ]);
+    });
+
+    it("앞 회차가 실패로 끝났어도 이어 간 대화가 아니면 다른 노드 실행의 것이다", () => {
+      start(NEXT, 1, 0);
+      fail(NEXT, 1);
+      start(NEXT, 2, 3);
+      wait(
+        NEXT,
+        2,
+        3,
+        [...exchange(NEXT, 1, "1회"), ...exchange(NEXT, 4, "2회")],
+        messagesOf("2회"),
+      );
+      expect(shown().map((line) => line.slice(0, 3))).toEqual([
+        "앞:1",
+        "앞:1",
+        "내:2",
+        "내:2",
+      ]);
+    });
+
+    it.each([
+      ["한 번", 1],
+      ["두 번", 2],
+    ])(
+      "마지막 턴을 %s 재시도한 행은 실패한 행의 답까지 자기 대화로 본다",
+      (_name, retries) => {
+        start(AGENT, 1, 0);
+        start(NEXT, 2, 3);
+        fail(NEXT, 2);
+        if (retries === 2) {
+          start(NEXT, 3, 6);
+          fail(NEXT, 3);
+        }
+        start(NEXT, 4, 8);
+        wait(
+          NEXT,
+          4,
+          8,
+          [
+            ...agentTurns,
+            ...exchange(NEXT, 4, "나1"),
+            ...exchange(NEXT, 9, "나2"),
+          ],
+          messagesOf("나1", "나2"),
+        );
+        expect(shown()).toEqual([
+          ...agentShown,
+          "내:3:user:질문 나1",
+          "내:3:assistant:답 나1",
+          "내:4:user:질문 나2",
+          "내:4:assistant:답 나2",
+        ]);
+      },
+    );
+
+    // `excludeFromConversationThread` 를 켠 노드의 대화는 스레드에 없다.
+    it("대기하는 노드의 대화가 스레드에 없으면 자기 답도 없다", () => {
+      start(AGENT, 1, 0);
+      start(NEXT, 2, 3);
+      wait(NEXT, 2, 3, agentTurns, messagesOf("나1"));
+      expect(shown()).toEqual(agentShown);
+    });
+  });
 });

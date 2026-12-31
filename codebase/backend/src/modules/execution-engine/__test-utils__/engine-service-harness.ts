@@ -364,7 +364,6 @@ export async function createEngineServiceHarness(): Promise<EngineServiceHarness
     create: jest.fn().mockImplementation((data: Partial<NodeExecution>) => ({
       id: `ne-${data.nodeId}`,
       ...data,
-      startedAt: new Date(),
     })),
     save: jest
       .fn()

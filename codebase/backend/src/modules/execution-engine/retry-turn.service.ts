@@ -341,6 +341,7 @@ export class RetryTurnService {
         executionId,
         nodeId: nodeExec.nodeId,
         status: NodeExecutionStatus.RUNNING,
+        startedAt: new Date(),
         inputData: seededInput,
         parentNodeExecutionId: nodeExec.parentNodeExecutionId ?? null,
       });
@@ -803,6 +804,7 @@ export class RetryTurnService {
           executionId: spawnedRow.executionId,
           nodeId: node.id,
           status: NodeExecutionStatus.RUNNING,
+          startedAt: new Date(),
           inputData: oldRow.inputData ?? {},
           parentNodeExecutionId: parentId,
         }),

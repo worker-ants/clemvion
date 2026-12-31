@@ -916,7 +916,9 @@ describe("appendStoredMessages — 앞 노드가 넘긴 고객 메시지", () =>
       stored([u("안녕\n둘")], { status: "resumed" }),
     );
 
-    expect(next.items).toEqual(prev);
+    expect(next.items).toEqual(
+      prev.map((item) => ({ ...item, isFromOtherRow: true })),
+    );
     // 새 배열이어야 호출자가 반영 위치를 옮긴다. 확인 대기를 남겨야 뒤늦은 `execution.user_message` 가 겹치지 않는다.
     expect(next.items).not.toBe(prev);
     expect(next.items[2].optimisticPending).toBe(true);
@@ -938,6 +940,20 @@ describe("appendStoredMessages — 앞 노드가 넘긴 고객 메시지", () =>
     expect(next.items.filter((item) => item.toolCallId === "c1")).toHaveLength(1);
     expect(next.items.filter((item) => item.type === "user")).toHaveLength(2);
     expect(next.items.at(-1)?.content).toBe("찾았어요");
+  });
+
+  it("화면에 남는 앞 행의 항목에만 다른 노드 실행의 것이라고 표시한다", () => {
+    const next = appendStoredMessages(
+      [...TURN1_ITEMS, sent("둘")],
+      NEW_ROW,
+      stored([u("둘"), a("네"), u("셋"), a("답")]),
+    );
+    expect(next.items.map((item) => item.isFromOtherRow)).toEqual([
+      ...[...TURN1_ITEMS, "넘겨받은 메시지"].map(() => true),
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 
   it("앞 노드가 주입한 메시지는 고객 메시지로 세지 않는다", () => {
