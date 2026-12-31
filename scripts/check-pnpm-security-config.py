@@ -57,8 +57,8 @@ EXPECTED_OVERRIDES = {
     "qs": "^6.16.0",
     "sharp": "^0.35.4",
     "@opentelemetry/propagator-jaeger": "^2.9.0",
-    "js-yaml@>=4.0.0 <4.3.2": "^4.3.2",
-    "js-yaml@>=3.0.0 <3.15.2": "^3.15.2",
+    "js-yaml@>=4.0.0 <4.3.3": "^4.3.3",
+    "js-yaml@>=3.0.0 <3.15.3": "^3.15.3",
     "brace-expansion@<2.0.0": "^1.1.21",
     "brace-expansion@>=2.0.0 <3.0.0": "^5.0.12",
     "brace-expansion@>=3.0.0 <5.0.12": "^5.0.12",
@@ -69,7 +69,8 @@ EXPECTED_OVERRIDES = {
     "js-yaml@3>argparse": "^2.0.1",
     "handlebars": "^4.7.10",
     "gcp-metadata@8>gaxios": "^7.3.1",
-    "glob@>=10.0.0 <14.0.6": "^14.0.6",
+    "glob@>=10.0.0 <15.0.14": "^15.0.14",
+    "minimatch@>=11.0.0 <11.0.25": "^11.0.25",
     "parse5@>=7.0.0 <8.1.1": "^8.1.1",
 }
 EXPECTED_ONLY_BUILT = {
