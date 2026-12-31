@@ -640,11 +640,14 @@ export function toChatChannelEvent(
         nodeType?: unknown;
         nodeLabel?: unknown;
         output?: unknown;
+        error?: unknown;
         meta?: unknown;
       };
       const nodeId = typeof p.nodeId === 'string' ? p.nodeId : undefined;
       const nodeType = typeof p.nodeType === 'string' ? p.nodeType : undefined;
       if (!nodeId || !nodeType) return null;
+      // 기본 출력으로 끝난 노드. 출력이 표시 내용이 아니라 다음 노드에 넘길 값이라 보내지 않는다.
+      if (p.error !== undefined) return null;
       // presentation 노드 4종 외 — sub-filter 제외 (AI Agent / LLM / code 등).
       if (!PRESENTATION_NODE_TYPES.has(nodeType)) return null;
       // blocking 케이스 사전 제외 — `execution.waiting_for_input` (interactionType=buttons)

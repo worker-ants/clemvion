@@ -45,6 +45,28 @@ describe('restoreRow', () => {
     });
   });
 
+  it.each([
+    [{ _selectedPort: 'x', a: 1 }],
+    [{ config: {}, output: { a: 1 }, port: 'x' }],
+    [{ port: 'x', data: { a: 1 } }],
+    [{ status: 'waiting_for_input', a: 1 }],
+  ])(
+    '에러가 남은 완료 행(기본 출력)은 저장한 값이 %j 이어도 포트를 고르거나 대기하지 않는다',
+    (outputData) => {
+      const restored = restore(COMPLETED, outputData, { message: '실패' });
+      expect(restored?.step).toEqual({
+        ...base,
+        routing: {},
+        opensNext: true,
+      });
+      expect(restored?.stored?.flat).not.toHaveProperty('_selectedPort');
+      expect(restored?.stored?.flat).not.toHaveProperty(
+        'status',
+        'waiting_for_input',
+      );
+    },
+  );
+
   it('출력이 없는 완료 행도 이어 간다', () => {
     expect(restore(COMPLETED, null)).toEqual({
       step: { ...base, opensNext: true },

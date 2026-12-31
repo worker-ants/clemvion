@@ -12,9 +12,9 @@ import {
 } from '../../node-executions/entities/node-execution.entity';
 import {
   adaptHandlerReturn,
-  applyPortSelection,
+  defaultOutputCaches,
   isCanonicalHandlerOutput,
-  toEngineFlatShape,
+  toRoutedFlatOutput,
   wrapBareAsNodeHandlerOutput,
 } from '../handler-output.adapter';
 import { isDisabled, type CallRow } from './node-execution-rows';
@@ -48,14 +48,14 @@ export function readStoredOutput(raw: unknown): StoredOutput {
     : wrapBareAsNodeHandlerOutput(raw);
   return {
     structured,
-    flat: applyPortSelection(toEngineFlatShape(structured)),
+    flat: toRoutedFlatOutput(structured),
   };
 }
 
 /**
  * 행이 끝난 노드의 것이면 되살린 단계를, 끝나지 않은 노드의 것이면 `null` 을 돌려준다.
  *
- * - **완료**: 저장한 출력을 쓴다.
+ * - **완료**: 저장한 출력을 쓴다. 에러가 남은 행은 정책 「기본 출력 사용」이 만든 출력이라 포트를 고르지 않는다.
  * - **실패**: 에러 포트로 끝난 것만 끝난 노드다. 에러 처리 정책 「에러 포트로 라우팅」은 `{ error: { code, message } }` 만
  *   저장하므로 에러 포트를 붙인다. 실행을 멈춘 실패와 서버가 죽어서 닫은 행에는 출력이 없다.
  * - **건너뜀**: 정책 「건너뛰기」는 에러를 남기고 다음 노드로 이어 간다. 비활성 노드는 에러가 없고 이어 가지 않는다.
@@ -76,7 +76,9 @@ export function restoreRow({
     if (row.outputData === null || row.outputData === undefined) {
       return { step: { ...base, opensNext: true } };
     }
-    const stored = readStoredOutput(row.outputData);
+    const stored = row.error
+      ? defaultOutputCaches(row.outputData)
+      : readStoredOutput(row.outputData);
     return {
       step: { ...base, routing: routingOf(stored.flat), opensNext: true },
       stored,

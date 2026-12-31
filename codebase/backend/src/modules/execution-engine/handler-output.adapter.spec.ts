@@ -8,6 +8,8 @@ import {
   wrapBareAsNodeHandlerOutput,
   storedOutputAsStructured,
   withoutSelectedPort,
+  defaultOutputCaches,
+  toRoutedFlatOutput,
 } from './handler-output.adapter';
 import {
   NodeHandler,
@@ -847,5 +849,66 @@ describe('withoutSelectedPort · storedOutputAsStructured (CLE-T-CE5YR3)', () =>
     expect(structured.config).toEqual({});
     expect(structured.output).toEqual({ value: 'x' });
     expect(JSON.stringify(structured)).not.toContain('_selectedPort');
+  });
+});
+
+describe('toRoutedFlatOutput', () => {
+  it('핸들러가 선언한 포트와 대기는 그대로 싣는다', () => {
+    expect(
+      toRoutedFlatOutput({ config: {}, output: { a: 1 }, port: 'x' }),
+    ).toMatchObject({ a: 1, _selectedPort: 'x' });
+    expect(
+      toRoutedFlatOutput({
+        config: {},
+        output: { a: 1 },
+        status: 'waiting_for_input',
+      }),
+    ).toMatchObject({ status: 'waiting_for_input' });
+  });
+
+  it('출력 데이터에 있는 같은 이름의 키는 고른 포트나 대기로 읽히지 않는다', () => {
+    const output = { _selectedPort: 'x', status: 'waiting_for_input', a: 1 };
+    expect(toRoutedFlatOutput({ config: {}, output })).toEqual({ a: 1 });
+    expect(output).toEqual({
+      _selectedPort: 'x',
+      status: 'waiting_for_input',
+      a: 1,
+    });
+  });
+
+  it('대기가 아닌 status 데이터는 남긴다', () => {
+    expect(
+      toRoutedFlatOutput({ config: {}, output: { status: 'ok' } }),
+    ).toEqual({ status: 'ok' });
+  });
+
+  it.each([[[1, 2]], ['없음'], [null]])(
+    '객체가 아닌 출력 %j 은 그대로다',
+    (output) => {
+      expect(toRoutedFlatOutput({ config: {}, output })).toEqual(output);
+    },
+  );
+});
+
+describe('defaultOutputCaches', () => {
+  it('구조화 캐시에는 원본을 두고 평면 캐시에서는 포트와 대기를 뗀다', () => {
+    const { structured, flat } = defaultOutputCaches({
+      status: 'waiting_for_input',
+      a: 1,
+    });
+    expect(structured.output).toEqual({ status: 'waiting_for_input', a: 1 });
+    expect(flat).toEqual({ a: 1 });
+  });
+
+  it('핸들러 출력과 모양이 같아도 선언한 포트와 대기를 따르지 않는다', () => {
+    const { structured, flat } = defaultOutputCaches({
+      config: {},
+      output: { a: 1 },
+      port: 'x',
+      status: 'waiting_for_input',
+    });
+    expect(structured.output).toEqual({ a: 1 });
+    expect(flat).not.toHaveProperty('_selectedPort');
+    expect(flat).not.toHaveProperty('status', 'waiting_for_input');
   });
 });

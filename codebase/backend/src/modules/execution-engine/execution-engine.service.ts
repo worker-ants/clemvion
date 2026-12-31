@@ -233,10 +233,11 @@ import {
 import {
   adaptHandlerReturn,
   applyPortSelection,
+  defaultOutputCaches,
   resolveExecutionOutputValue,
   resolveNodeResultValue,
   storedOutputAsStructured,
-  toEngineFlatShape,
+  toRoutedFlatOutput,
 } from './handler-output.adapter';
 import { loadFinishedNodes, type FinishedNodes } from './utils/finished-nodes';
 import {
@@ -7382,18 +7383,23 @@ export class ExecutionEngineService
           break;
 
         case 'use_default':
-          this.commitNodeOutput(context, node.id, {
-            flat: result.output,
-            structured: storedOutputAsStructured(result.output),
-          });
-          nodeExecution.status = NodeExecutionStatus.COMPLETED;
-          nodeExecution.outputData =
-            (result.output as Record<string, unknown>) ?? {};
-          nodeExecution.finishedAt = new Date();
-          nodeExecution.durationMs =
-            nodeExecution.finishedAt.getTime() -
-            nodeExecution.startedAt.getTime();
-          await this.nodeExecutionRepository.save(nodeExecution);
+          this.commitNodeOutput(
+            context,
+            node.id,
+            defaultOutputCaches(result.output),
+          );
+          // 원래 에러를 행에 남긴다. 완료인데 에러가 있는 행이 「기본 출력을 쓴 노드」다. 화면의 경고 표시와 재개할 때의
+          // 복원(`restoreRow`)이 이것으로 가른다.
+          nodeExecution.error = {
+            message: err instanceof Error ? err.message : String(err),
+          };
+          await this.markNodeCompleted(
+            executionId,
+            node,
+            nodeExecution,
+            context,
+            (result.output as Record<string, unknown>) ?? {},
+          );
           executedNodes.add(node.id);
           break;
 
@@ -7494,6 +7500,8 @@ export class ExecutionEngineService
    * 실행 시간은 지금 시각으로 잰다. 일반 노드는 핸들러가 끝난 직후에, 엔진 덮어쓰기를 받는
    * 노드는 본문이 끝난 뒤에 부른다. 그래서 행과 이벤트의
    * 실행 시간은 두 경우 모두 노드 전체 실행 시간이다(CLE-T-JXD0W5).
+   *
+   * 행에 `error` 가 있으면 기본 출력으로 대신 끝난 노드다. 화면이 경고를 보이도록 이벤트에도 싣는다.
    */
   private async markNodeCompleted(
     executionId: string,
@@ -7520,6 +7528,7 @@ export class ExecutionEngineService
         nodeType: node.type,
         nodeLabel: node.label ?? node.type,
         output: nodeExecution.outputData,
+        ...(nodeExecution.error ? { error: nodeExecution.error.message } : {}),
         input: nodeExecution.inputData,
         startedAt: nodeExecution.startedAt?.toISOString?.(),
         finishedAt: nodeExecution.finishedAt?.toISOString?.(),
@@ -7728,9 +7737,8 @@ export class ExecutionEngineService
   }
 
   /**
-   * 노드 출력이 error 포트로 라우팅됐는지 판정. `toEngineFlatShape` +
-   * `applyPortSelection` 을 거친 flat output 의 `_selectedPort === 'error'`
-   * (문자열) 여부로 본다. Parallel 완료의 `_selectedPort: 'done'` 처럼 다른
+   * 노드 출력이 error 포트로 라우팅됐는지 판정. `toRoutedFlatOutput` 을 거친
+   * flat output 의 `_selectedPort === 'error'` (문자열) 여부로 본다. Parallel 완료의 `_selectedPort: 'done'` 처럼 다른
    * 포트는 매칭되지 않는다.
    */
   private isErrorPortRouted(finalOutput: unknown): boolean {
@@ -9032,7 +9040,7 @@ export class ExecutionEngineService
 
   /**
    * 핸들러 반환값을 정규화한 출력(`adaptHandlerReturn` 결과)을 캐시에 넣고 실행한 노드로 표시한다. 포트 출력
-   * (`{ port, data }`)이면 평면 출력에 `_selectedPort` 를 붙여 하류 연결선을 고르게 한다(`applyPortSelection`).
+   * (`{ port, data }`)이면 평면 출력에 `_selectedPort` 를 붙여 하류 연결선을 고르게 한다(`toRoutedFlatOutput`).
    *
    * `executeNode` 와, 대기 뒤 재개한 서브 워크플로우의 실패를 호출 노드 출력으로 넣는 `routeCalledFrameFailure`
    * 가 함께 쓴다. 대기 없이 끝난 호출과 재개한 호출의 출력이 같아야 해서다(REQ-SUBWF-018).
@@ -9045,7 +9053,7 @@ export class ExecutionEngineService
     adapted: NodeHandlerOutput,
     executedNodes: Set<string>,
   ): unknown {
-    const finalOutput = this.applyPortSelection(toEngineFlatShape(adapted));
+    const finalOutput = toRoutedFlatOutput(adapted);
     this.commitNodeOutput(context, nodeId, {
       flat: finalOutput,
       structured: adapted,
