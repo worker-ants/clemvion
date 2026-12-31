@@ -11,8 +11,8 @@ export class ToolLimitFollowUp {
   constructor(private readonly maxToolCalls: number) {}
 
   /**
-   * 한도를 넘었다고 이미 알렸다. 비조건 도구의 새 결과가 나올 수 없으므로 조건 도구가 섞여 있어도
-   * 더 보류하지 않는다
+   * 한도를 다 쓴 뒤의 추가 호출을 시작했다. 이때부터 비조건 도구의 새 결과가 나올 수 없으므로 조건
+   * 도구가 섞여 있어도 더 보류하지 않는다
    */
   get started(): boolean {
     return this.calls > 0;

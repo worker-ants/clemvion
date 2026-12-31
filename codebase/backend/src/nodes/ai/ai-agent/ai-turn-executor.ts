@@ -2036,9 +2036,9 @@ export class AiTurnExecutor {
         this.toolProviders,
       );
 
-      // Case 1: Only condition tools (no provider, no normal) — route immediately
-      // (spec §6.1 — condition 판정). early return 은 caller 에 유지하고 출력
-      // 조립 + 턴 경계 추출(2.7)만 helper 로 분리.
+      // Case 1: 조건 도구만 골랐거나, 한도를 다 쓴 뒤 다시 물었는데 조건 도구를 골랐다(다른 도구가
+      // 섞여 있어도 된다). 그 조건으로 바로 보낸다(CLE-NODE-AGENT-EXEC 「단일 턴」 9단계 h).
+      // early return 은 caller 에 유지하고 출력 조립 + 턴 경계 추출(2.7)만 helper 로 분리.
       if (
         classification.matchedCondition &&
         (followUp.started ||
@@ -2066,6 +2066,7 @@ export class AiTurnExecutor {
       const nextChoice = followUp.next(toolCallCount);
 
       // Case 2/3: provider / normal / mixed-with-condition — execute and continue.
+      // 한도를 다 썼으면 실행하지 않고 한도를 넘었다는 결과만 남긴다.
       messages.push({
         role: 'assistant',
         content: result.content || '',
@@ -3131,8 +3132,8 @@ export class AiTurnExecutor {
         this.toolProviders,
       );
 
-      // Condition-only: route immediately (spec §6.2 — condition 판정). early
-      // return 은 caller 에 유지하고 출력 조립만 helper 로 분리.
+      // 조건 도구만 골랐거나, 한도를 다 쓴 뒤 다시 물었는데 조건 도구를 골랐다. 단일 턴의 Case 1 과
+      // 같다. early return 은 caller 에 유지하고 출력 조립만 helper 로 분리.
       if (
         classification.matchedCondition &&
         (followUp.started ||
@@ -3281,6 +3282,8 @@ export class AiTurnExecutor {
     }
 
     const turnDurationMs = Date.now() - turnStartedAt;
+    // 도구를 꺼도 도구를 고른 응답이면 그 호출은 남기지 않는다. 결과가 없는 호출이 대화에 있으면
+    // 다음 요청이 거절된다.
     messages.push({ role: 'assistant', content: result.content || '' });
     // ConversationThread push (spec §2.2 — multi-turn final assistant per
     // turn). The thread accumulates one assistant turn per LLM round-trip;

@@ -10,6 +10,7 @@ import type {
 } from '../../../modules/llm/interfaces/llm-client.interface';
 import { AiAgentHandler } from './ai-agent.handler';
 import { KbToolProvider, kbToolName } from './tool-providers/kb-tool-provider';
+import { RenderToolProvider } from './tool-providers/render-tool-provider';
 
 type Json = Record<string, unknown>;
 type TurnDebug = { llmCalls: Array<{ requestPayload: ChatParams }> };
@@ -22,6 +23,7 @@ type Result = {
     toolCalls: number;
     messages: ChatMessage[];
     turnDebugHistory: TurnDebug[];
+    pendingFormToolCall?: unknown;
   };
 };
 
@@ -92,6 +94,7 @@ const handlerOf = () =>
             ),
         } as never,
       ),
+      new RenderToolProvider(),
     ],
     { emitExecution: jest.fn() } as never,
   );
@@ -109,7 +112,7 @@ async function singleTurn(config: Json = {}): Promise<Result> {
 }
 
 /** 대화 전체에서 도구를 `used` 번 쓴 뒤 고객 메시지가 하나 더 온다 */
-async function nextTurn(used: number): Promise<Result> {
+async function nextTurn(used: number, state: Json = {}): Promise<Result> {
   return (await handlerOf().processMultiTurnMessage('이제 됐어요', {
     ...CONFIG,
     turnCount: 1,
@@ -131,18 +134,31 @@ async function nextTurn(used: number): Promise<Result> {
       { role: 'user', content: '배송은요?' },
       { role: 'assistant', content: '내일 도착해요' },
     ],
+    ...state,
   })) as unknown as Result;
 }
+
+/** 단일 턴은 `response` 에, 멀티턴은 `message` 에 마지막 답변을 남긴다 */
+const answerOf = ({ output: { result } }: Result) =>
+  result.response ?? result.message;
 
 /** 끝난 노드는 `meta` 에, 다음 메시지를 기다리는 노드는 재개 상태에 도구 호출 수를 남긴다 */
 const toolCallsOf = (result: Result) =>
   result._resumeState?.toolCalls ?? result.meta.toolCalls;
 
-/** 이 테스트에서 두 경로를 같은 상태(한도를 다 씀)로 만든다 */
-const paths: Array<[string, () => Promise<Result>, number]> = [
+/**
+ * 이 테스트에서 두 경로를 같은 상태(한도를 다 씀)로 만든다. 마지막 두 칸은 한도를 채우는 데 드는 호출
+ * 수와 조건 없이 끝났을 때의 모습이다
+ */
+const paths: Array<[string, () => Promise<Result>, number, Json]> = [
   // 단일 턴은 검색 두 번을 한 번에 불러 한도를 채운다
-  ['단일 턴', () => singleTurn(), 1],
-  ['멀티턴', () => nextTurn(LIMIT), 0],
+  ['단일 턴', () => singleTurn(), 1, { port: 'out', status: 'ended' }],
+  [
+    '멀티턴',
+    () => nextTurn(LIMIT),
+    0,
+    { port: undefined, status: 'waiting_for_input' },
+  ],
 ];
 const fill = (calls: number) => (calls > 0 ? [reply('', SEARCH, SEARCH)] : []);
 
@@ -153,7 +169,9 @@ beforeEach(() => {
   search.mockReset().mockResolvedValue({ results: [] });
 });
 
-describe.each(paths)('도구 호출 한도에 닿은 뒤 — %s', (_name, run, before) => {
+describe.each(paths)('도구 호출 한도에 닿은 뒤 — %s', (...path) => {
+  const [, run, before, unrouted] = path;
+
   it('LLM 이 조건만 고르면 그 포트로 끝낸다', async () => {
     llmReplies(...fill(before), reply('', 'cond_done'));
 
@@ -236,12 +254,15 @@ describe.each(paths)('도구 호출 한도에 닿은 뒤 — %s', (_name, run, b
   });
 
   it('도구를 꺼도 도구만 고르는 LLM 은 거기서 멈춘다', async () => {
-    llmReplies(...fill(before), reply('', SEARCH));
+    llmReplies(...fill(before), reply('찾아볼게요', SEARCH));
 
     const result = await run();
 
     expect(chat).toHaveBeenCalledTimes(before + 3);
     expect(toolCallsOf(result)).toBe(LIMIT);
+    // 조건으로 끝나지 않고 마지막 응답의 텍스트가 답변이 된다
+    expect({ port: result.port, status: result.status }).toEqual(unrouted);
+    expect(answerOf(result)).toBe('찾아볼게요');
   });
 });
 
@@ -263,6 +284,25 @@ it('이미 한도를 넘긴 대화에서도 도구를 실행하지 않는다', a
   expect(search).not.toHaveBeenCalled();
   expect(chat).toHaveBeenCalledTimes(2);
   expect(toolCallsOf(result)).toBe(LIMIT + 3);
+});
+
+it.each([
+  ['한도를 다 썼으면 띄우지 않는다', LIMIT, false],
+  ['한도가 남았으면 띄운다', LIMIT - 1, true],
+])('입력 폼은 %s', async (_name, used, shown) => {
+  const form = reply('', 'render_form');
+  form.toolCalls[0].arguments = JSON.stringify({
+    fields: [{ name: 'email', type: 'email', label: '이메일' }],
+  });
+  llmReplies(form, reply('이메일을 적어 주세요'));
+
+  const result = await nextTurn(used, {
+    mode: 'multi_turn',
+    presentationTools: [{ type: 'form' }],
+  });
+
+  expect(result._resumeState!.pendingFormToolCall !== undefined).toBe(shown);
+  expect(chat).toHaveBeenCalledTimes(shown ? 1 : 2);
 });
 
 it('한도가 남아 있으면 도구 선택을 막지 않는다', async () => {

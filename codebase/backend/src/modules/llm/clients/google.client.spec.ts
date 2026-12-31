@@ -1222,6 +1222,21 @@ describe('GoogleClient.stream', () => {
       },
     );
 
+    it('streaming: sends the same mode', async () => {
+      const { client, generateContentStream } = makeStubs({ streamChunks: [] });
+      await collect(
+        client.stream({
+          model: 'gemini-2.5-flash',
+          messages: [{ role: 'user', content: 'x' }],
+          tools: TOOLS,
+          toolChoice: 'none',
+        }),
+      );
+      expect(generateContentStream.mock.calls[0][0].config.toolConfig).toEqual({
+        functionCallingConfig: { mode: 'NONE' },
+      });
+    });
+
     it('sends no toolConfig when no tools are attached', async () => {
       const config = await configOf({ toolChoice: 'none' });
       expect(config).not.toHaveProperty('toolConfig');

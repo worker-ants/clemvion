@@ -6,7 +6,10 @@ import {
 } from './openai.client';
 import { AzureOpenAIClient } from './azure-openai.client';
 import { LocalClient } from './local.client';
-import type { ChatStreamEvent } from '../interfaces/llm-client.interface';
+import type {
+  ChatParams,
+  ChatStreamEvent,
+} from '../interfaces/llm-client.interface';
 import { LLM_SDK_MAX_RETRIES } from './sdk-options';
 import {
   llmEndpointDispatcher,
@@ -715,6 +718,46 @@ describe('OpenAIClient.listModels', () => {
       expect(createMock).toHaveBeenCalledWith(expect.anything(), undefined);
     });
   });
+});
+
+describe('OpenAIClient — toolChoice', () => {
+  const TOOLS = [
+    {
+      name: 'any_tool',
+      description: 'd',
+      parameters: { type: 'object', properties: {} },
+    },
+  ];
+
+  it.each(['chat', 'stream'] as const)(
+    '%s 는 도구를 남긴 채 고르지 못하게 할 수 있다',
+    async (method) => {
+      const client = new OpenAIClient('sk-test', 'gpt-4o');
+      const create = jest.fn().mockResolvedValue(
+        method === 'stream'
+          ? asyncIter([])
+          : {
+              choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }],
+              model: 'gpt-4o',
+            },
+      );
+      // @ts-expect-error — stub
+      client.client = { chat: { completions: { create } } };
+      const params: ChatParams = {
+        model: 'gpt-4o',
+        messages: [{ role: 'user', content: 'x' }],
+        tools: TOOLS,
+        toolChoice: 'none',
+      };
+
+      if (method === 'chat') await client.chat(params);
+      else for await (const _ of client.stream(params));
+
+      const [request] = create.mock.calls[0] as [Record<string, unknown>];
+      expect(request.tool_choice).toBe('none');
+      expect(request.tools).toHaveLength(1);
+    },
+  );
 });
 
 describe('OpenAIClient.embed (input_type prefix)', () => {
