@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-MULTI"
 title: "AI 에이전트 노드 출력 — 멀티턴"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "b08ce50957b9fba89d46b3c1e107180ad3e67a0b9ce7511b829b7173a1025c64"
+content_hash: "acb818e04fa0ce80cbee193a86015a90abe59d86c4c1fa8060b476cd132a5a8e"
 read_as: "approved_fallback"
 task: "CLE-T-8MR72P"
 source_paths: []
-mirror_sha256: "b29574176a16eb39312c8763bdb2a306f7ea688db7627805a7f36d05d2e84d78"
-etag: "sha256-7ad5b46fd998767a91fda2fd80abcb0b388f8294309308a4c6e9f21dc308249d"
+mirror_sha256: "d07e7c73e9fdee1e6f93457508f5148dfbd22d8ef72844e351daa3233e5bc6c5"
+etag: "sha256-c6d48392afa772a9227475827d6c2ea8da16878771afce0bfff473910a7fe38d"
 ---
 ## 개요
 
@@ -217,7 +217,7 @@ LLM 이 조건 도구를 불렀을 때다. 형태는 단일 턴 조건 매칭과
 }
 ```
 
-`meta.inputTokens`·`outputTokens`·`totalTokens` 는 대화에서 성공한 LLM 호출의 합이다. 한 턴에서 도구를 써 여러 번 부르면 모두 더한다. 롤링 요약과 메모리 추출 호출은 넣지 않는다. 턴별 토큰은 `meta.turnDebug[i].llmCalls[j].responsePayload.usage` 에서 본다.
+`meta.inputTokens`·`outputTokens`·`totalTokens` 는 대화의 끝난 턴에서 성공한 LLM 호출을 모두 더한 값이다. 실패한 턴의 호출, 롤링 요약, 메모리 추출 호출은 넣지 않는다. 턴별 토큰은 `meta.turnDebug[i].llmCalls[j].responsePayload.usage` 에서 본다.
 
 ## 멀티턴 사용자 종료 (`user_ended`)
 
@@ -396,3 +396,4 @@ form · buttons 경로만 `resumed` 스냅샷을 내던 계약을 사람 결정�
 결정일: 2026-12-20
 
 핸들러는 전부터 폼 정보를 `output.interaction` 에 실었지만 이 문서의 입력 대기 표에는 없었다. 실행 화면을 새로 열면 대기 이벤트를 받지 못하므로 화면은 저장된 이 필드로 폼을 복원한다. 화면이 읽는 값이 되었으므로 계약으로 적었다. 이 값은 사용자 입력 기록이 아니라서 노드 출력 규약 Principle 4 의 예외다. 구현이 먼저 있어 이름과 자리를 그대로 두었다. `output.interaction` 이 있는지만 보고 재개된 출력이라고 판단하면 안 되고 `status` 나 `type` 을 봐야 한다. 저장 형태와 조회 응답의 마스킹은 바꾸지 않았다. 이 결정은 NERV Task `CLE-T-G4RZ2Y` 에서 내렸다.
+

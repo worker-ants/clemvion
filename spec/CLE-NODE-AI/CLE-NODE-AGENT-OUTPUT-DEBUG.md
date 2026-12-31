@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-DEBUG"
 title: "AI 에이전트 노드 출력 — 표시물과 LLM 호출 기록"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "e98229abcea47bdbfd5a0d1c60ff752ac8d9845b635c819bbdceacb0a54e3ddf"
+content_hash: "fe07df28ee1799de4d627eea6671badb6c7cbaf2d1fb7d5d6d5be2803d79027a"
 read_as: "approved_fallback"
 task: "CLE-T-8MR72P"
 source_paths: []
-mirror_sha256: "262bcc6501640f6bdc94d9e783610c8f24ee0ef10e5b80395a58bd6031352157"
-etag: "sha256-9852c6752c572ec3dc2b3a7d55403b7c8b9ec39bdb6d7ca7b9228fb6333ac0fc"
+mirror_sha256: "b4311848956775c282025602725ee542c44e12cb860e8ef6a1404a5922a10141"
+etag: "sha256-768de2aa460b6c1781516fb1ad9f22d434a253e54a323dad73248c95c4c8b5b3"
 ---
 ## 개요
 
@@ -152,6 +152,8 @@ type PresentationPayload = {
 
 노드 전체의 토큰 합계와 참조 누적은 따로 저장하므로 턴을 지워도 줄지 않는다. SOP 에이전트는 이 규칙을 쓰지 않는다. 보관 턴 수는 [출력과 절차 추적 — LLM 호출 기록](CLE-NODE-SOP-OUTPUT.md#llm-호출-기록) 이 정한다.
 
+AI 에이전트와 정보 추출기에서 LLM 호출 실패 같은 턴 에러로 끝난 턴의 호출은 턴별 기록과 토큰 합계에 넣지 않는다.
+
 ### 멀티턴 표시물 모으기
 
 재개 상태의 `allPresentations` 에 앞 턴까지의 표시물을 본문째 싣는다. 입력 대기의 `_resumeCheckpoint` 와 마지막 턴 재시도의 `_retryState` 에도 같은 배열을 저장한다. 대화가 끝나면 여기에 마지막 턴의 표시물을 더해 `output.result.presentations[]` 를 만든다.
@@ -170,6 +172,16 @@ type PresentationPayload = {
 
 - 기록은 입력 대기 출력의 `meta.turnDebug` 에 이미 싣기로 한 값이다. 체크포인트에도 실으면 같은 행에 같은 배열이 두 번 저장된다. 그래서 다음 턴이 출력의 배열을 읽는다.
 - SOP 에이전트는 체크포인트에 기록을 싣는다. 이 노드의 체크포인트는 따로 정한 형식이고 저장 방식을 바꿀 이유가 없어 그대로 둔다.
+
+### 실패한 턴의 호출은 기록과 합계에서 뺀다
+
+결정일: 2026-12-31
+
+멀티턴에서 턴이 실패하면 에러 출력을 그 턴이 시작되기 전의 상태로 만든다. 그 턴에서 먼저 성공한 호출의 기록과 토큰은 이 상태에 없다.
+
+- 턴별 기록과 토큰 합계 가운데 한쪽에만 실패한 턴을 넣으면 두 값이 어긋난다. 그래서 둘 다 넣지 않는다.
+- 호출마다의 토큰은 [LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md)에 남는다. 사용량 통계는 그 기록을 쓰므로 빠지지 않는다. 요청과 응답 원문은 노드 출력에 남지 않는다.
+- 단일 턴은 실패 전에 성공한 호출의 토큰과 기록을 버리지 않기로 했다([AI 에이전트 노드 — 에러와 타임아웃](CLE-NODE-AGENT-ERROR.md#단일-턴-llm-호출-실패를-error-포트로-보낸-이유)). SOP 에이전트도 실패한 턴의 기록을 싣는다. 멀티턴도 이 원칙을 따르려면 턴 에러에 호출 기록을 실어 엔진까지 넘겨야 한다. 지금 구현에는 그 길이 없다. NERV Task `CLE-T-A4AF6S` 에서 다룬다.
 
 ### 표시물은 본문째 재개 상태에 싣는다
 
@@ -190,3 +202,4 @@ type PresentationPayload = {
 - 턴을 통째로 지운 대화에서는 남은 턴의 합이 노드 전체의 누적값보다 작다. 합계는 `meta` 의 누적값으로 본다.
 - 요청을 아예 저장하지 않는 방법은 쓰지 않았다. Request 탭은 최근 턴의 문제를 볼 때 필요하다.
 - 한도를 128,000자로 두면 검색 결과가 많은 대화에서 50턴 가운데 23턴만 남아 두 배로 정했다.
+
