@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-TOOLS"
 title: "AI 에이전트 노드 — 도구와 조건"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "c25f8d9517978ab470da281b5e3dc5f4b5e217138c4ddfb3b61a2e7e440ead95"
+content_hash: "824ad3e7b8de3125747b36ddd3121966e531902ebfa6d2d3cfd1786ded6a9bc7"
 read_as: "approved_fallback"
 task: "CLE-T-DG8B4R"
 source_paths: []
-mirror_sha256: "88b7eff7236bf2196fe840578278af82caeed4dc947d3ed7a3ddc98ca9afeb80"
-etag: "sha256-2cb8c42143e759f9df74c36e597fac2107b9eaf65433b30f2f2bd5c931791121"
+mirror_sha256: "1c7d3d7fa2922e4e13570648804adca2a1b07bac6cc24efbdab54fa17e0a28d8"
+etag: "sha256-f32674e961530845f3447371c730556755f248efb7468e08ffc2de6fdfa25323"
 ---
 ## 개요
 
@@ -118,7 +118,7 @@ flowchart TD
     B -- 있음 --> D{비조건 도구도 있는가}
     D -- 없음 --> E[목록에서 먼저 정의된 조건 선택]
     E --> F[노드 종료 후 그 조건 포트로 라우팅]
-    D -- 있음 --> J{한도에 닿은 뒤 더 부른 응답이거나 두 번째 불완전한 답인가}
+    D -- 있음 --> J{한도에 닿은 뒤 더 부른 응답이거나 두 번째 불완전한 답이거나 도구를 끄고 부른 응답인가}
     J -- 예 --> E
     J -- 아니요 --> G[조건 도구는 보류하고 비조건 도구를 남은 한도 안에서 먼저 실행. 불완전한 답이면 실행하지 않음]
     G --> H[도구 결과를 LLM 에 전달. 한도를 넘은 호출에는 tool_call_budget_exceeded, 불완전한 답의 호출에는 TOOL_CALL_INCOMPLETE]
