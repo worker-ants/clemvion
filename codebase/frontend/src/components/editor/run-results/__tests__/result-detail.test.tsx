@@ -1265,6 +1265,116 @@ describe("ResultDetail", () => {
       // 그리고 scrollIntoView 가 호출돼 자동 스크롤이 일어났어야 한다.
       expect(scrollSpy).toHaveBeenCalled();
     });
+
+    it("앞 행에서 강조한 턴이 다른 행에 남지 않는다", () => {
+      Element.prototype.scrollIntoView = vi.fn() as never;
+      const row = (nodeExecutionId: string) => (
+        <ResultDetail
+          result={{ ...makeAiResult(), nodeExecutionId }}
+          {...defaultProps}
+        />
+      );
+      const turnOne = () => screen.getByText("턴 1").closest("li")!.className;
+
+      const { rerender } = render(row("row-1"));
+      fireEvent.click(screen.getAllByTitle("참조 탭에서 보기")[0]);
+      expect(turnOne()).toContain("shadow-[");
+
+      rerender(row("row-2"));
+      fireEvent.click(screen.getByRole("button", { name: "참조" }));
+      expect(turnOne()).not.toContain("shadow-[");
+    });
+  });
+
+  // 반복의 다른 회차나 재시도한 행은 노드가 같고 행만 다르다.
+  describe("같은 노드의 다른 행을 고를 때", () => {
+    it("같은 노드의 실패한 다른 행으로 옮기면 오류 탭이 열린다", () => {
+      const { rerender } = render(
+        <ResultDetail
+          result={makeResult({ nodeExecutionId: "row-1" })}
+          {...defaultProps}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "출력" }));
+
+      rerender(
+        <ResultDetail
+          result={makeResult({
+            nodeExecutionId: "row-2",
+            status: "failed",
+            error: "Connection timeout",
+          })}
+          {...defaultProps}
+        />,
+      );
+      expect(screen.getByText(/Connection timeout/)).toBeDefined();
+      expect(screen.queryByText(/statusCode/)).toBeNull();
+    });
+
+    const rowWithInput = (nodeExecutionId?: string) => (
+      <ResultDetail
+        result={makeResult({
+          nodeExecutionId,
+          inputData: { url: "https://example.com" },
+        })}
+        {...defaultProps}
+      />
+    );
+
+    it("행 ID 가 나중에 붙어도 고른 탭을 유지한다", () => {
+      const { rerender } = render(rowWithInput());
+      fireEvent.click(screen.getByRole("button", { name: "입력" }));
+
+      rerender(rowWithInput("row-1"));
+      expect(screen.getByText(/example\.com/)).toBeDefined();
+    });
+
+    it("행 ID 가 나중에 붙은 행에서 다른 행으로 옮기면 기본 탭이 열린다", () => {
+      const { rerender } = render(rowWithInput());
+      rerender(rowWithInput("row-1"));
+      fireEvent.click(screen.getByRole("button", { name: "입력" }));
+
+      rerender(rowWithInput("row-2"));
+      expect(screen.queryByText(/example\.com/)).toBeNull();
+      expect(screen.getByText(/statusCode/)).toBeDefined();
+    });
+
+    it("앞 행에서 고른 호출이 다른 행에 남지 않는다", () => {
+      const answer = (name: string): ConversationItem => ({
+        type: "assistant",
+        content: name,
+        turnIndex: 1,
+        requestPayload: { call: name },
+        responsePayload: { call: name },
+      });
+      const row = (nodeExecutionId: string) => (
+        <ResultDetail
+          result={makeResult({
+            nodeExecutionId,
+            nodeType: "ai_agent",
+            nodeCategory: "ai",
+            status: "waiting_for_input",
+            outputData: null,
+          })}
+          {...defaultProps}
+          isWaitingConversation
+          conversationMessages={[
+            { type: "user", content: "질문", turnIndex: 1 },
+            answer("첫 호출"),
+            answer("둘째 호출"),
+          ]}
+          selectedConversationItemIndex={2}
+        />
+      );
+      const { rerender } = render(row("row-1"));
+      fireEvent.click(screen.getByRole("button", { name: "응답" }));
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: "1" } });
+      expect(screen.getByText(/"call": "둘째 호출"/)).toBeDefined();
+
+      rerender(row("row-2"));
+      fireEvent.click(screen.getByRole("button", { name: "응답" }));
+      expect(screen.getByText(/"call": "첫 호출"/)).toBeDefined();
+    });
   });
 
   // spec/conventions/conversation-thread.md §9.10 CT-S15 / CT-S16 / CT-S17

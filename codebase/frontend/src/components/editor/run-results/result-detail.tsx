@@ -210,6 +210,19 @@ function isErrorOfOtherRow(
   return !!systemError?.rowId && systemError.rowId !== row.nodeExecutionId;
 }
 
+/** 탭을 고른 행과 다른 노드 실행 행인지. 행 ID 를 한쪽이라도 모르면 노드만 견준다. */
+function isOtherRow(
+  shown: Pick<NodeResult, "nodeId" | "nodeExecutionId"> | null,
+  row: NodeResult,
+): boolean {
+  if (shown?.nodeId !== row.nodeId) return true;
+  return (
+    !!shown.nodeExecutionId &&
+    !!row.nodeExecutionId &&
+    shown.nodeExecutionId !== row.nodeExecutionId
+  );
+}
+
 function isAiNode(nodeType: string): boolean {
   return AI_NODE_TYPES.has(nodeType);
 }
@@ -1131,7 +1144,13 @@ export function ResultDetail({
   // `scrollKey` 는 같은 turnIndex 로 재진입할 때도 effect 를 재트리거해
   // References 탭이 스크롤 복원되도록 하는 카운터.
   const [activeTab, setActiveTab] = useState<DetailTab>("preview");
-  const [activeTabNodeId, setActiveTabNodeId] = useState<string | null>(null);
+  // 탭을 고른 노드 실행 행. 같은 노드라도 반복의 다른 회차나 재시도한 행이면 다른 행이다.
+  const [activeTabRow, setActiveTabRow] = useState<Pick<
+    NodeResult,
+    "nodeId" | "nodeExecutionId"
+  > | null>(null);
+  // 행이 바뀔 때마다 올려 `NodeDetailTabs` 를 새로 띄운다. 고른 호출도 함께 처음으로 돌아간다.
+  const [tabsResetCount, setTabsResetCount] = useState(0);
   const [highlightTurnIndex, setHighlightTurnIndex] = useState<number | null>(
     null,
   );
@@ -1140,8 +1159,12 @@ export function ResultDetail({
   // state 리셋은 useEffect 가 아니라 render 중 setState 로 즉시 적용해 한 사이클
   // 깜빡임을 방지한다.
   // https://react.dev/reference/react/useState#storing-information-from-previous-renders
-  if (result && activeTabNodeId !== result.nodeId) {
-    setActiveTabNodeId(result.nodeId);
+  if (result && isOtherRow(activeTabRow, result)) {
+    setActiveTabRow({
+      nodeId: result.nodeId,
+      nodeExecutionId: result.nodeExecutionId,
+    });
+    setTabsResetCount((count) => count + 1);
     // spec/3-workflow-editor/3-execution.md §10.6.1 디폴트 탭 우선순위 —
     // "1. Error 최우선" 의 예외: AI 대화형 노드가 오류로 종결되면 Preview 우선.
     // system_error 가 thread 안에 인라인 표시되므로 오류 정보는 미리보기에서
@@ -1151,6 +1174,12 @@ export function ResultDetail({
       isWaitingConversation || isConversationOutput(result.outputData);
     setActiveTab(result.error && !isConversationResult ? "error" : "preview");
     setHighlightTurnIndex(null);
+  } else if (result?.nodeExecutionId && !activeTabRow?.nodeExecutionId) {
+    // 행 ID 가 나중에 붙었다. 같은 행이므로 보던 탭을 두고 ID 만 적는다.
+    setActiveTabRow({
+      nodeId: result.nodeId,
+      nodeExecutionId: result.nodeExecutionId,
+    });
   }
 
   const handleActiveTabChange = useCallback((tab: DetailTab) => {
@@ -1424,7 +1453,7 @@ export function ResultDetail({
       <div className="flex-1 overflow-hidden flex flex-col">
         {showTabs ? (
           <NodeDetailTabs
-            key={result.nodeId}
+            key={tabsResetCount}
             result={result}
             hasPreview={hasPreview}
             previewContent={previewContent}
