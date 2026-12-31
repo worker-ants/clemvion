@@ -1018,7 +1018,8 @@ export class AiTurnExecutor {
    * 한 turn 의 provider tool 호출 묶음을 Promise.all 로 병렬 실행하고 결과를
    * 입력 순서대로 messages·trace·ragGroup 에 결정적으로 누적한다. 잔여 한도를
    * 초과하는 호출은 실행하지 않고 `skippedResult` 를 tool_result 로 회신해 모든
-   * tool_use ↔ tool_result 매칭 요건(Anthropic) 을 만족시킨다.
+   * tool_use ↔ tool_result 매칭 요건(Anthropic) 을 만족시킨다. 불완전한 답의 호출은
+   * 잔여 한도가 0 으로 와서 하나도 실행하지 않는다.
    *
    * single-turn / multi-turn resume 양쪽에서 동일 정책을 보장하기 위한 단일
    * 진입점 — 이 메서드를 거치지 않고 provider 를 직접 실행하는 신규 경로는
@@ -1402,8 +1403,8 @@ export class AiTurnExecutor {
       }
     }
 
-    // 일반 도구도 maxToolCalls 합산 대상이므로 잔여 한도를 초과한 항목은
-    // `skippedResult` 로 회신해 LLM 의 다음 turn 에서 모든 tool_use 가
+    // 일반 도구도 maxToolCalls 합산 대상이므로 잔여 한도를 초과한 항목은(불완전한 답이면
+    // 모두) `skippedResult` 로 회신해 LLM 의 다음 turn 에서 모든 tool_use 가
     // tool_result 와 매칭되도록 한다. 현재 일반 도구는 stub 결과만 만들므로
     // 실제 외부 호출 비용은 없으나, maxToolCalls 합산 시맨틱은
     // spec/4-nodes/3-ai/1-ai-agent.md §6.1.f-g 와 일치시킨다.
@@ -1448,9 +1449,9 @@ export class AiTurnExecutor {
 
   /**
    * 단일 턴 도구 루프에서 LLM 이 고른 조건으로 노드를 끝내고 그 분기 출력을 조립한다. LLM 이
-   * 조건 도구만 골랐을 때 부른다. 도구 호출 한도를 다 써서 다시 물은 응답과 같은 턴의 두 번째 불완전한
-   * 답에서는 다른 도구가 섞여 있어도 부른다(`CLE-NODE-AGENT-EXEC` 「단일 턴」 9단계). 답변을 대화
-   * 기록에 남기고 메모리 추출을 예약한 뒤 {@link buildConditionOutput} 의 결과를 돌려준다.
+   * 조건 도구만 골랐을 때 부른다. {@link ToolLoopFollowUp.routesMixedCondition} 이 참이면 다른 도구가
+   * 섞여 있어도 부른다(`CLE-NODE-AGENT-EXEC` 「단일 턴」 9단계). 답변을 대화 기록에 남기고 메모리
+   * 추출을 예약한 뒤 {@link buildConditionOutput} 의 결과를 돌려준다.
    */
   private async handleSingleTurnConditionRoute(args: {
     result: Awaited<ReturnType<LlmService['chat']>>;

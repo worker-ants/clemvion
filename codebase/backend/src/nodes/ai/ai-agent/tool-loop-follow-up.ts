@@ -1,3 +1,4 @@
+import { isIncompleteReply } from '../../../modules/llm/incomplete-reply';
 import type {
   ChatResult,
   ToolCall,
@@ -23,17 +24,6 @@ const INCOMPLETE_REPLY_RESULT = JSON.stringify({
     'The previous reply ended before its tool calls were complete, so none of them ran. ' +
     'If you still need them, call them again with fewer calls or shorter arguments.',
 });
-
-/** 토큰 한도나 프로바이더 정책 같은 사유로 끝까지 나오지 않은 답인가 */
-export function isIncompleteReply(
-  finishReason: ChatResult['finishReason'] | undefined,
-): boolean {
-  return (
-    finishReason === 'length' ||
-    finishReason === 'content_filter' ||
-    finishReason === 'other'
-  );
-}
 
 function isJsonObject(text: string): boolean {
   try {
@@ -109,10 +99,8 @@ export class ToolLoopFollowUp {
     usedBefore: number,
     finishReason: ChatResult['finishReason'] | undefined,
   ): ToolLoopStep {
-    if (usedBefore >= this.maxToolCalls) {
-      this.limitCalls++;
-      this.toolsOff = this.limitCalls >= MAX_LIMIT_CALLS;
-    } else if (isIncompleteReply(finishReason)) {
+    const limitReached = usedBefore >= this.maxToolCalls;
+    if (!limitReached && isIncompleteReply(finishReason)) {
       this.incompleteReplies++;
       this.toolsOff = this.incompleteReplies >= MAX_INCOMPLETE_REPLIES;
       return {
@@ -120,6 +108,10 @@ export class ToolLoopFollowUp {
         skippedResult: INCOMPLETE_REPLY_RESULT,
         nextChoice: this.nextChoice(),
       };
+    }
+    if (limitReached) {
+      this.limitCalls++;
+      this.toolsOff = this.limitCalls >= MAX_LIMIT_CALLS;
     }
     return {
       callLimit: this.maxToolCalls,
