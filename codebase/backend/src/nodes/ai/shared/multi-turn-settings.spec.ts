@@ -80,6 +80,28 @@ describe('restoreMemorySettings', () => {
     ).toMatchObject({ memoryStrategy: 'persistent', memoryKey: 'saved' });
   });
 
+  it.each(['manual', 'summary_buffer'])(
+    '대기하는 동안 전략을 %s 로 바꾸면 저장한 키를 쓰지 않는다',
+    (memoryStrategy) => {
+      const config = { memoryStrategy, memoryKey: 'team-a' };
+      expect(
+        restoreMemorySettings(
+          'ai_agent',
+          { memoryScopeKey: 'saved' },
+          config,
+          config,
+        ),
+      ).toMatchObject(config);
+    },
+  );
+
+  it('저장한 키가 없고 설정이 숫자이면 그 숫자를 쓴다', () => {
+    const config = { memoryStrategy: 'persistent', memoryKey: 1024 };
+    expect(restoreMemorySettings('ai_agent', {}, config, config)).toMatchObject(
+      config,
+    );
+  });
+
   it('저장한 키가 null 이면 설정의 표현식을 다시 평가한 값을 쓰지 않는다', () => {
     const restored = restoreMemorySettings(
       'information_extractor',

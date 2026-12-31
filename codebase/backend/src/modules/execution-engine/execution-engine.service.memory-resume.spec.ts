@@ -5,6 +5,7 @@ import { memoryScopeKeyOf } from '../agent-memory/memory-scope-key';
 import { ConversationThreadService } from './conversation-thread/conversation-thread.service';
 import type { ExecutionEngineService } from './execution-engine.service';
 import { createEngineServiceHarness } from './__test-utils__/engine-service-harness';
+import { resumeCheckpointSchema } from './utils/resume-state.schema';
 
 /**
  * 멀티턴 AI 노드의 메모리 설정과 한도가 다음 턴에도 남는지 본다(CLE-T-00GXD9).
@@ -87,9 +88,13 @@ describe('ExecutionEngineService — 다음 턴의 메모리 설정과 한도', 
     ).resumeState;
   }
 
-  /** 한 턴이 끝난 뒤의 상태를 저장했다가 되살린다. */
+  /** 한 턴이 끝난 뒤의 상태를 저장했다가 되살린다. 저장하는 필드는 모두 체크포인트 스키마에 있어야 한다. */
   function throughCheckpoint(node: NodeRef, state: unknown): Row {
-    return restore(node, stored(engine.buildResumeCheckpoint(state)));
+    const checkpoint = engine.buildResumeCheckpoint(state);
+    expect(
+      resumeCheckpointSchema.strict().safeParse(checkpoint).error,
+    ).toBeUndefined();
+    return restore(node, stored(checkpoint));
   }
 
   describe('AI 에이전트', () => {
@@ -306,7 +311,35 @@ describe('ExecutionEngineService — 다음 턴의 메모리 설정과 한도', 
         memoryKey: 'customer-7',
         memoryState: second.memoryState,
       });
+      memory.recall.mockClear();
+      await nextTurn(restored, '안녕');
+      expect(memory.recall.mock.calls.map((call) => call[1] as string)).toEqual(
+        ['customer-7'],
+      );
     });
+
+    it.each([
+      [1, 2],
+      [2, 1],
+    ])(
+      '도구 호출 한도 2 에서 앞 턴까지 %i 번 불렀으면 다음 턴에 모델을 %i 번 부른다',
+      async (toolCalls, modelCalls) => {
+        const node = nodeOf({ maxToolCalls: 2 });
+        const first = await firstTurn(node);
+        llm.chat.mockResolvedValue({
+          content: '',
+          toolCalls: [{ id: 'call-1', name: 'lookup', arguments: '{}' }],
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+          model: 'gpt-4o',
+          finishReason: 'tool_calls',
+        });
+        await nextTurn(
+          throughCheckpoint(node, { ...first, toolCalls }),
+          '안녕',
+        );
+        expect(llm.chat).toHaveBeenCalledTimes(modelCalls);
+      },
+    );
 
     it.each([0, undefined])(
       '도구 호출 한도가 %s 이면 첫 턴과 다음 턴에 모두 기본값 10 을 쓴다',

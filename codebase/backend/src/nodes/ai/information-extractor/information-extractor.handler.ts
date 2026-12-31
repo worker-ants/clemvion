@@ -136,7 +136,8 @@ interface MultiTurnState {
   /**
    * persistent 메모리 전략 (memory-strategy-extend-ie). 멀티턴 resume turn
    * (`processMultiTurnMessage`) / 종결(`buildMultiTurnFinalOutput`) 은 state 만
-   * 받으므로, 첫 진입에서 resolve 한 전략을 state 에 실어 운반한다. 미설정 = manual.
+   * 받으므로 첫 진입에서 정한 전략을 state 에 싣는다. 저장하지는 않고 다음 턴에 노드 설정에서 다시 만든다
+   * (`multi-turn-settings.ts`). 미설정 = manual.
    */
   memoryStrategy?: 'manual' | 'persistent';
   /**
@@ -168,7 +169,9 @@ interface MultiTurnState {
    * 첫 멀티턴 진입의 **평가된** 메모리 config 스냅샷 (memory-strategy-extend-ie).
    * rawConfig 는 `{{...}}` 템플릿이 보존된 미평가 값이라 scope key resolve 에
    * 부적합하므로, 종결 추출에 필요한 평가값(memoryKey/llmConfigId/model/모델 폴백/
-   * TTL)만 별도로 운반한다. recall(첫 진입)은 evaluated `config` 를 직접 쓰므로 무관.
+   * TTL)만 별도로 싣는다. recall(첫 진입)은 evaluated `config` 를 직접 쓰므로 무관.
+   * 저장하지는 않고 다음 턴에 노드 설정에서 다시 만든다. `memoryKey` 만은 첫 턴에 정해 저장한 메모리 범위 키로 채운다
+   * (`multi-turn-settings.ts`).
    */
   memoryConfig?: Record<string, unknown>;
   /**
@@ -314,10 +317,8 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
     if (args.strategy !== 'persistent' || !this.agentMemoryService) {
       return { systemPrompt: args.systemPrompt, recalledCount: 0 };
     }
-    const evaluatedMemoryKey = args.config.memoryKey as
-      string | undefined | null;
     const scopeKey = this.agentMemoryService.resolveScopeKey(
-      evaluatedMemoryKey,
+      args.config.memoryKey,
       args.executionId,
     );
     const topK = (args.config.memoryTopK as number) || DEFAULT_MEMORY_TOP_K;

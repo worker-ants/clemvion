@@ -225,12 +225,12 @@ export class AgentMemoryService {
 
   /**
    * 메모리 네임스페이스 키 resolve (spec §2, AGM-03):
-   * - truthy `memoryKey` (Expression 평가값) → 세션 간 영속 (개인화)
-   * - 미설정/빈값 → `executionId` fallback → 세션 단위 격리 (안전 디폴트)
+   * - 범위 키로 쓸 수 있는 `memoryKey` 평가값 → 그 값. 실행을 넘어 기억이 이어진다.
+   * - 그 밖의 값 → `executionId`. 기억이 실행 하나 안에 머문다.
    *
    * `workspace_id` 는 항상 별도 필터로 강제되며 (격리 의무 §5) scopeKey 안에 들어가지 않는다.
    *
-   * 평가한 값에서 키를 만드는 규칙(타입 · 제어 문자 · 길이)은 {@link memoryScopeKeyOf} 에 있다.
+   * 쓸 수 있는 값과 키를 만드는 규칙(타입 · 지우는 문자 · 길이)은 {@link memoryScopeKeyOf} 에 있다.
    */
   resolveScopeKey(memoryKey: unknown, executionId: string): string {
     return memoryScopeKeyOf(memoryKey) ?? executionId;

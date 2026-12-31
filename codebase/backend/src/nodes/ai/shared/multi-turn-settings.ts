@@ -10,13 +10,17 @@ import { readExtractionWatermark } from './agent-memory-injection';
 
 type Fields = Record<string, unknown>;
 
+const AI_AGENT = 'ai_agent';
 const INFORMATION_EXTRACTOR = 'information_extractor';
 
 const DEFAULT_AGENT_MAX_TURNS = 20;
 const DEFAULT_EXTRACTOR_MAX_TURNS = 10;
 const DEFAULT_MAX_TOOL_CALLS = 10;
 
-/** 한 턴에 허용하는 도구 호출 수. 0 과 비운 값은 기본값이다. `maxTurns` 의 0(제한 없음)과 뜻이 다르다. */
+/**
+ * 노드를 한 번 실행하는 동안 허용하는 도구 호출 수. 멀티턴은 대화 전체에서 이어 센다. 0 과 비운 값은 기본값이다. `maxTurns` 의
+ * 0(제한 없음)과 뜻이 다르다.
+ */
 export function maxToolCallsOf(config: Fields): number {
   return (config.maxToolCalls as number) || DEFAULT_MAX_TOOL_CALLS;
 }
@@ -77,6 +81,7 @@ export function extractorMemorySettingsOf(config: Fields): {
  * `null` 이다. 필드가 아예 없는 행도 있다({@link restoreMemorySettings}).
  */
 export function memoryCheckpointFields(state: Fields): Fields {
+  // 정보 추출기는 `memoryConfig` 안에, AI 에이전트는 상태 바로 아래에 키를 둔다.
   const memoryConfig = state.memoryConfig as Fields | undefined;
   const watermark = readExtractionWatermark(state);
   return {
@@ -98,6 +103,7 @@ export function memoryCheckpointFields(state: Fields): Fields {
  * 메모리 범위 키는 저장한 값을 쓴다. 다음 턴에는 노드 입력이 없어서 `{{ $input.… }}` 를 다시 평가하면 빈 값이 되고
  * `c-{{ $input.… }}` 는 모든 고객이 함께 쓰는 키가 된다. 저장한 키가 없으면(저장하기 전의 행, 대기 중에 전략을 바꾼 대화)
  * 표현식이 아닐 때만 설정의 값을 쓴다. 표현식이면 첫 턴의 키를 알 수 없으므로 범위 키가 필요 없는 롤링 요약만 한다.
+ * 정보 추출기에는 롤링 요약이 없어서 `manual` 이 된다({@link extractorMemorySettingsOf}).
  */
 export function restoreMemorySettings(
   nodeType: string,
@@ -106,7 +112,7 @@ export function restoreMemorySettings(
   evaluatedConfig: Fields,
 ): Fields {
   const settingsOf =
-    nodeType === 'ai_agent'
+    nodeType === AI_AGENT
       ? agentMemorySettingsOf
       : nodeType === INFORMATION_EXTRACTOR
         ? extractorMemorySettingsOf
