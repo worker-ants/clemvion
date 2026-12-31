@@ -48,11 +48,13 @@ describe('createSopRun', () => {
   });
 });
 
-it('작업은 실행 ID 로 한 번만 돌고 실패한 것만 남긴다', () => {
-  expect(sopRunJobOptions('run-1')).toEqual({
-    jobId: 'run-1',
-    attempts: 1,
-    removeOnComplete: true,
-    removeOnFail: 100,
+describe('sopRunJobOptions', () => {
+  it('작업은 실행 ID 로 한 번만 돌고 실패한 것만 남긴다', () => {
+    expect(sopRunJobOptions('run-1')).toEqual({
+      jobId: 'run-1',
+      attempts: 1,
+      removeOnComplete: true,
+      removeOnFail: 100,
+    });
   });
 });

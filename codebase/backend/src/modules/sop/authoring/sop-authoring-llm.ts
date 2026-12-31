@@ -15,6 +15,7 @@ import {
   retrySopLlmCall,
   type SopLlmAdapterClock,
   type SopLlmAttempt,
+  type SopLlmCallAgain,
   sopLlmCallTimeoutMs,
 } from '../llm';
 import type { SopLlmErrorKind } from '../runner/sop-runner.types';
@@ -112,19 +113,19 @@ export class SopAuthoringLlm {
     signal: AbortSignal,
   ): Promise<Reply> {
     let withLimit = this.sendsLimit;
+    // 여기서 센 수는 `call` 이 부르기 직전에 올린다. 그 사이에 `await` 를 두지 않아야 상한이 맞는다.
     const stop = (): Reply | null =>
       this.calls < this.options.maxCalls
         ? null
         : { ok: false, reason: 'call_limit' };
-    const attempt = async (): Promise<SopLlmAttempt<Reply>> => {
+    const attempt = async (): Promise<
+      SopLlmAttempt<Reply> | SopLlmCallAgain
+    > => {
       const called = await this.call(question, withLimit, signal);
       if (called === REJECTED_LIMIT) {
-        // 재시도로 세지 않는다. 한도를 뺀 호출은 이 거절로 끝나지 않아 한 번만 되부른다.
+        // 한도를 뺀 호출은 이 거절로 끝나지 않아 한 번만 되부른다.
         withLimit = false;
-        const stopped = stop();
-        if (stopped) return { result: stopped };
-        signal.throwIfAborted();
-        return attempt();
+        return { again: true };
       }
       if ('failure' in called) return called;
       if (!withLimit) this.sendsLimit = false;

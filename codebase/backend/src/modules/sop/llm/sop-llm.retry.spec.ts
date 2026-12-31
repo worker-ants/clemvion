@@ -2,6 +2,7 @@ import {
   retrySopLlmCall,
   SOP_LLM_MAX_ATTEMPTS,
   type SopLlmAttempt,
+  type SopLlmCallAgain,
   sopLlmRetryDelayMs,
   type SopLlmFailure,
 } from './sop-llm.retry';
@@ -65,7 +66,10 @@ describe('sopLlmRetryDelayMs', () => {
 
 describe('retrySopLlmCall', () => {
   /** 한 일을 차례로 적는다. `stop` 은 준 횟수만큼 부르고 나면 멈춘다. */
-  function run(outcomes: SopLlmAttempt<string>[], maxCalls = Infinity) {
+  function run(
+    outcomes: (SopLlmAttempt<string> | SopLlmCallAgain)[],
+    maxCalls = Infinity,
+  ) {
     const log: string[] = [];
     let calls = 0;
     const done = retrySopLlmCall<string>({
@@ -103,6 +107,34 @@ describe('retrySopLlmCall', () => {
 
     await expect(done).resolves.toBe(last);
     expect(log.filter((step) => step === 'attempt')).toHaveLength(2);
+  });
+
+  it('되부르기는 횟수에 넣지 않고 멈출지, 취소됐는지 다시 본 다음 부른다', async () => {
+    const unavailable = { failure: failure('unavailable') };
+    const { done, log } = run([
+      { again: true },
+      unavailable,
+      unavailable,
+      { result: '답' },
+    ]);
+
+    await expect(done).resolves.toEqual({ result: '답' });
+    const once = ['stop', 'signal', 'attempt'];
+    expect(log).toEqual([
+      ...once,
+      ...once,
+      'sleep 1000',
+      ...once,
+      'sleep 2000',
+      ...once,
+    ]);
+  });
+
+  it('되부르기 전에 상한에 닿았으면 부르지 않고 끝낸다', async () => {
+    const { done, log } = run([{ again: true }], 1);
+
+    await expect(done).resolves.toEqual({ result: 'stopped' });
+    expect(log).toEqual(['stop', 'signal', 'attempt', 'stop']);
   });
 
   it('더 부를 수 없으면 취소를 보지 않고 받은 결과로 끝낸다', async () => {

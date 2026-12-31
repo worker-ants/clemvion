@@ -12,8 +12,9 @@ export const SOP_LLM_RATE_LIMIT_MAX_WAIT_MS = 10_000;
 export const SOP_LLM_UNAVAILABLE_BACKOFF_MS: readonly number[] = [1_000, 2_000];
 
 /**
- * 질문 하나(형식 재질문은 따로 센다)에서 chat 을 부르는 최대 횟수. 분류마다 횟수를 따로 세도
+ * 질문 하나(형식 재질문은 따로 센다)에서 하는 시도의 최대 횟수. 분류마다 횟수를 따로 세도
  * 분류가 섞여 시도가 길어지지 않게 가장 큰 정책(`unavailable` 두 번 + 처음 한 번)으로 막는다.
+ * 횟수에 넣지 않는 되부르기(`SopLlmCallAgain`)는 세지 않는다.
  */
 export const SOP_LLM_MAX_ATTEMPTS = 1 + SOP_LLM_UNAVAILABLE_BACKOFF_MS.length;
 
@@ -59,9 +60,17 @@ export function sopLlmRetryDelayMs(
 export type SopLlmAttempt<T, F extends SopLlmFailure = SopLlmFailure> =
   { result: T } | { failure: F };
 
+/**
+ * 실패로 세지 않고 곧바로 다시 부른다. 보낸 옵션 하나를 빼고 되부를 때처럼 같은 까닭으로 되풀이되지 않는 경우에만
+ * 돌려준다. 그 보장은 `attempt` 가 한다.
+ */
+export interface SopLlmCallAgain {
+  again: true;
+}
+
 export interface SopLlmRetryOptions<T, F extends SopLlmFailure> {
   /** 모델을 부른다. 취소로 끊겼거나 다시 해도 소용없으면 던져도 된다. 던진 에러는 그대로 나간다. */
-  attempt: () => Promise<SopLlmAttempt<T, F>>;
+  attempt: () => Promise<SopLlmAttempt<T, F> | SopLlmCallAgain>;
   /** 취소 신호가 끊겼으면 던진다. 던질 에러는 부르는 쪽이 정한다. */
   throwIfAborted: () => void;
   /** 다시 하기 전 대기. 취소 신호가 끊기면 reject 한다. */
@@ -84,12 +93,15 @@ export async function retrySopLlmCall<
   stop,
 }: SopLlmRetryOptions<T, F>): Promise<SopLlmAttempt<T, F>> {
   const retries = new Map<SopLlmErrorKind, number>();
-  for (let attempts = 1; ; attempts += 1) {
+  let attempts = 0;
+  for (;;) {
     const stopped = stop?.() ?? null;
     if (stopped !== null) return { result: stopped };
     throwIfAborted();
     const outcome = await attempt();
+    if ('again' in outcome) continue;
     if ('result' in outcome) return outcome;
+    attempts += 1;
     const { failure } = outcome;
     const used = retries.get(failure.kind) ?? 0;
     const wait =
