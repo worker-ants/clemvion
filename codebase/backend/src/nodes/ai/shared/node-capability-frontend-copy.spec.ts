@@ -88,10 +88,27 @@ describe('노드 능력 목록 ↔ 프런트엔드 사본', () => {
     ).toEqual(backend);
   });
 
-  it('대화 노드는 엔진이 재개 체크포인트를 허용하는 노드와 같다', () => {
-    const engine = read(
-      join(SRC_ROOT, 'modules/execution-engine/execution-engine.service.ts'),
+  const engine = read(
+    join(SRC_ROOT, 'modules/execution-engine/execution-engine.service.ts'),
+  );
+
+  it('엔진이 대화의 누적치를 저장하는 노드는 SOP 에이전트를 뺀 재개 체크포인트 허용 노드와 같다', () => {
+    const helpers = read(
+      join(SRC_ROOT, 'modules/execution-engine/ai-conversation-helpers.ts'),
     );
+    expect(
+      [
+        ...nodeTypeSet(helpers, 'CONVERSATION_META_NODE_TYPES', {}),
+        SOP_AGENT_NODE_TYPE,
+      ].sort(),
+    ).toEqual(
+      nodeTypeSet(engine, 'CHECKPOINT_ELIGIBLE_NODE_TYPES', {
+        SOP_AGENT_NODE_TYPE,
+      }),
+    );
+  });
+
+  it('대화 노드는 엔진이 재개 체크포인트를 허용하는 노드와 같다', () => {
     expect(
       nodeTypeSet(frontend, 'CONVERSATION_NODE_TYPES', frontendConstants),
     ).toEqual(

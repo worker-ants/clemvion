@@ -64,7 +64,11 @@ export function readTurnDebugHistory(
     ?.turnDebug;
   if (!Array.isArray(stored)) return [];
   return stored.filter((entry): entry is TurnDebugEntry => {
-    const turnIndex = (entry as Partial<TurnDebugEntry> | null)?.turnIndex;
-    return typeof turnIndex === 'number' && turnIndex <= turnCount;
+    const { turnIndex, llmCalls } = (entry ?? {}) as Partial<TurnDebugEntry>;
+    return (
+      typeof turnIndex === 'number' &&
+      turnIndex <= turnCount &&
+      (llmCalls === undefined || Array.isArray(llmCalls))
+    );
   });
 }

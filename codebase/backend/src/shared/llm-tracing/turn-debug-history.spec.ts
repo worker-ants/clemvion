@@ -57,6 +57,21 @@ describe('appendTurnDebug', () => {
     );
   });
 
+  it.each([
+    ['같으면 그대로 둔다', 0, 1],
+    ['한 글자라도 넘으면 요청 본문을 뺀다', 1, 0],
+  ])('앞 턴의 기록이 크기 한도와 %s', (_label, over, requests) => {
+    const base = JSON.stringify([turn(1, { request: 0 })]).length;
+    const past = turn(1, {
+      request: PAST_TURN_DEBUG_MAX_CHARS - base + over,
+    });
+    expect(JSON.stringify([past])).toHaveLength(
+      PAST_TURN_DEBUG_MAX_CHARS + over,
+    );
+    const [kept] = appendTurnDebug([past], turn(2));
+    expect(requestCount(kept)).toBe(requests);
+  });
+
   it('요청 본문을 모두 빼도 넘으면 오래된 턴부터 지운다', () => {
     const history = turns(4, { request: 10, response: 100_000 });
     const kept = appendTurnDebug(history, turn(5));
@@ -93,8 +108,11 @@ describe('readTurnDebugHistory', () => {
   });
 
   it('모양이 다른 항목은 버린다', () => {
+    const badCalls = { turnIndex: 1, llmCalls: 'x' };
     const outputData = {
-      meta: { turnDebug: [null, 'x', { turnIndex: '1' }, {}, turn(1)] },
+      meta: {
+        turnDebug: [null, 'x', { turnIndex: '1' }, {}, badCalls, turn(1)],
+      },
     };
     expect(readTurnDebugHistory(outputData, 5)).toEqual([turn(1)]);
   });

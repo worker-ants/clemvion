@@ -520,6 +520,22 @@ describe("parseHistoryMessages — 턴 기록과 표시물의 자리", () => {
   const answers = (output: unknown) =>
     parseHistoryMessages(output).filter((item) => item.type === "assistant");
 
+  it("호출 목록이 없는 옛 기록은 기록 자체를 그 턴의 첫 호출로 본다", () => {
+    const items = answers(
+      ended([ask("안녕하세요"), answer("반갑습니다")], {
+        turnDebug: [
+          {
+            turnIndex: 1,
+            requestPayload: {},
+            responsePayload: {},
+            durationMs: 70,
+          },
+        ],
+      }),
+    );
+    expect(items.map((item) => item.durationMs)).toEqual([70]);
+  });
+
   it("폼 제출로 시작한 턴의 기록은 그 턴의 답에 붙고 화면의 턴 번호는 그대로다", () => {
     const items = answers(
       ended(

@@ -34,9 +34,4 @@ export interface TurnDebugEntry {
   turnIndex: number;
   llmCalls?: LlmCallRecord[];
   totalDurationMs?: number;
-  /** 이 턴의 도구 호출 기록. 도구를 부른 턴에만 있다. */
-  toolCalls?: unknown[];
-  /** 이 턴에서 더한 참조와 그 진단 */
-  ragSources?: unknown[];
-  ragDiagnostics?: unknown;
 }

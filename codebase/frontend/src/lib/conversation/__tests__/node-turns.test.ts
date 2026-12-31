@@ -85,8 +85,8 @@ describe("turnsOfMessages — 저장된 메시지에서 노드의 턴을 센다"
     expect(
       turnsOfMessages([u(), a("c1"), r("c1"), a(), u(), a()]),
     ).toEqual([
-      { turnIndex: 1, assistantAt: [1, 3] },
-      { turnIndex: 2, assistantAt: [5] },
+      { shownTurnIndex: 1, assistantAt: [1, 3] },
+      { shownTurnIndex: 2, assistantAt: [5] },
     ]);
   });
 
@@ -94,9 +94,9 @@ describe("turnsOfMessages — 저장된 메시지에서 노드의 턴을 센다"
     expect(
       turnsOfMessages([u(), a("f1"), r("f1", FORM_SUBMITTED), a(), u(), a()]),
     ).toEqual([
-      { turnIndex: 1, assistantAt: [1] },
-      { turnIndex: 1, assistantAt: [3] },
-      { turnIndex: 2, assistantAt: [5] },
+      { shownTurnIndex: 1, assistantAt: [1] },
+      { shownTurnIndex: 1, assistantAt: [3] },
+      { shownTurnIndex: 2, assistantAt: [5] },
     ]);
   });
 
@@ -104,16 +104,16 @@ describe("turnsOfMessages — 저장된 메시지에서 노드의 턴을 센다"
     expect(
       turnsOfMessages([u(), a("f1"), r("f1", FORM_CANCELLED), u(), a()]),
     ).toEqual([
-      { turnIndex: 1, assistantAt: [1] },
-      { turnIndex: 2, assistantAt: [4] },
+      { shownTurnIndex: 1, assistantAt: [1] },
+      { shownTurnIndex: 2, assistantAt: [4] },
     ]);
   });
 
   it("답이 끝난 뒤 사용자 메시지 없이 이어진 AI 메시지는 새 턴이다", () => {
     expect(turnsOfMessages([u(), a(), a(), u(), a()])).toEqual([
-      { turnIndex: 1, assistantAt: [1] },
-      { turnIndex: 1, assistantAt: [2] },
-      { turnIndex: 2, assistantAt: [4] },
+      { shownTurnIndex: 1, assistantAt: [1] },
+      { shownTurnIndex: 1, assistantAt: [2] },
+      { shownTurnIndex: 2, assistantAt: [4] },
     ]);
   });
 
@@ -123,14 +123,14 @@ describe("turnsOfMessages — 저장된 메시지에서 노드의 턴을 센다"
       source: "injected" as const,
     });
     expect(turnsOfMessages([injected(u()), injected(a()), u(), a()])).toEqual([
-      { turnIndex: 1, assistantAt: [3] },
+      { shownTurnIndex: 1, assistantAt: [3] },
     ]);
   });
 
   it("사용자 메시지 없이 시작한 대화의 첫 AI 메시지는 첫 턴이다", () => {
     expect(turnsOfMessages([{ role: "system" }, a(), u(), a()])).toEqual([
-      { turnIndex: 1, assistantAt: [1] },
-      { turnIndex: 1, assistantAt: [3] },
+      { shownTurnIndex: 1, assistantAt: [1] },
+      { shownTurnIndex: 1, assistantAt: [3] },
     ]);
   });
 });
@@ -147,9 +147,9 @@ describe("turnsOfItems — 화면 항목에서 노드의 턴을 센다", () => {
         ai(2),
       ]),
     ).toEqual([
-      { turnIndex: 1, assistantAt: [1] },
-      { turnIndex: 1, assistantAt: [3] },
-      { turnIndex: 2, assistantAt: [5] },
+      { shownTurnIndex: 1, assistantAt: [1] },
+      { shownTurnIndex: 1, assistantAt: [3] },
+      { shownTurnIndex: 2, assistantAt: [5] },
     ]);
   });
 
@@ -167,8 +167,8 @@ describe("turnsOfItems — 화면 항목에서 노드의 턴을 센다", () => {
         ai(1),
       ]),
     ).toEqual([
-      { turnIndex: 1, assistantAt: [1] },
-      { turnIndex: 1, assistantAt: [3] },
+      { shownTurnIndex: 1, assistantAt: [1] },
+      { shownTurnIndex: 1, assistantAt: [3] },
     ]);
   });
 });

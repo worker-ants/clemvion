@@ -11,8 +11,8 @@ import type { RagDiagnostics, TurnRagDelta } from "./rag-types";
  * 번호는 사용자 메시지로만 는다(CLE-IX-THREAD).
  */
 export interface NodeTurn {
-  /** 화면의 턴 번호. */
-  turnIndex: number;
+  /** 화면의 턴 번호. 기록의 `turnIndex` 는 노드가 센 번호라 이 값과 다를 수 있다. */
+  shownTurnIndex: number;
   /** 이 턴의 AI 메시지가 받은 목록에서 있는 자리. 아직 답이 없으면 비어 있다. */
   assistantAt: number[];
 }
@@ -39,7 +39,7 @@ function countTurns(events: readonly TurnEvent[]): NodeTurn[] {
   let continues = false;
 
   const start = (): NodeTurn => {
-    const turn: NodeTurn = { turnIndex: shownTurn || 1, assistantAt: [] };
+    const turn: NodeTurn = { shownTurnIndex: shownTurn || 1, assistantAt: [] };
     turns.push(turn);
     return turn;
   };
@@ -84,7 +84,9 @@ function eventOfMessage(message: TurnMessage): TurnEvent {
         callsTools: (message.toolCalls?.length ?? 0) > 0,
       };
     case "tool":
+      // 도구 결과는 클 수 있어 문자열을 먼저 보고 JSON 으로 바꾼다.
       return typeof message.content === "string" &&
+        message.content.includes("form_submitted") &&
         isFormSubmitted(tryParseJson(message.content))
         ? { kind: "formSubmitted" }
         : null;
@@ -171,11 +173,12 @@ export function attachPresentations(
 ): ConversationItem[] {
   if (presentations.length === 0) return items;
   const turns = turnsOfItems(items);
-  const lastOfTurn = new Map<number, number>();
+  // AI 메시지마다 그 턴의 마지막 AI 메시지가 있는 자리
+  const lastAnswerOf = new Map<number, number>();
   for (const { assistantAt } of turns) {
-    for (const at of assistantAt) lastOfTurn.set(at, assistantAt.at(-1)!);
+    for (const at of assistantAt) lastAnswerOf.set(at, assistantAt.at(-1)!);
   }
-  const answers = [...lastOfTurn.keys()];
+  const answers = [...lastAnswerOf.keys()];
   const fallbackAt = fallback === "first" ? answers[0] : answers.at(-1);
   if (fallbackAt === undefined) return items;
 
@@ -183,9 +186,9 @@ export function attachPresentations(
   const shownAt = new Map<string, number>();
   let caller: number | undefined;
   items.forEach((item, at) => {
-    if (lastOfTurn.has(at)) caller = at;
+    if (lastAnswerOf.has(at)) caller = at;
     if (item.type !== "tool" || !item.toolCallId || caller === undefined) return;
-    shownAt.set(item.toolCallId, lastOfTurn.get(caller)!);
+    shownAt.set(item.toolCallId, lastAnswerOf.get(caller)!);
   });
 
   const added = new Map<number, PresentationPayload[]>();
@@ -231,14 +234,15 @@ export function ragDeltasByShownTurn(
 
   const shown = new Map<number, TurnRagDelta>();
   for (const { turn, record } of matchTurnRecords(turns, deltas, lastTurnOpen)) {
-    const prev = shown.get(turn.turnIndex);
+    const turnIndex = turn.shownTurnIndex;
+    const prev = shown.get(turnIndex);
     if (!prev) {
-      shown.set(turn.turnIndex, { ...record, turnIndex: turn.turnIndex });
+      shown.set(turnIndex, { ...record, turnIndex });
       continue;
     }
     const known = new Set(prev.ragSources.map((source) => source.chunkId));
-    shown.set(turn.turnIndex, {
-      turnIndex: turn.turnIndex,
+    shown.set(turnIndex, {
+      turnIndex,
       ragSources: [
         ...prev.ragSources,
         ...record.ragSources.filter((source) => !known.has(source.chunkId)),

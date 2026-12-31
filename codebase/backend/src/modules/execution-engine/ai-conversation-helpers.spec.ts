@@ -427,9 +427,10 @@ describe('withStoredTurnDebug', () => {
     expect(withStoredTurnDebug(state, outputData)).toBe(state);
   });
 
-  it('턴 수가 없는 상태에는 빈 기록을 붙인다', () => {
-    expect(withStoredTurnDebug({}, outputData)).toEqual({
-      turnDebugHistory: [],
-    });
+  it.each([
+    ['끝난 턴이 없는 상태', {}, outputData],
+    ['기록이 없는 출력', { turnCount: 1 }, { meta: {} }],
+  ])('붙일 기록이 없으면 상태를 그대로 둔다: %s', (_label, state, output) => {
+    expect(withStoredTurnDebug(state, output)).toBe(state);
   });
 });

@@ -87,7 +87,10 @@ import type {
   NodeRef,
   ThreadHolder,
 } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
-import { LlmCallRecord } from '../../../shared/llm-tracing/llm-call-record';
+import type {
+  LlmCallRecord,
+  TurnDebugEntry,
+} from '../../../shared/llm-tracing/llm-call-record';
 import { appendTurnDebug } from '../../../shared/llm-tracing/turn-debug-history';
 import { isDryRun } from '../../core/dry-run.util';
 import {
@@ -187,6 +190,15 @@ interface RagDiagnostics {
    * `meta.turnDebug[].ragDiagnostics` 에서 확인).
    */
   rerank?: import('../../../modules/knowledge-base/search/rerank.service').RerankDiagnostics;
+}
+
+/** 턴별 LLM 호출 기록에 이 노드가 더하는 진단. 공용 기록의 모양은 CLE-NODE-AI-COMMON-OUTPUT 이 정한다. */
+interface AgentTurnDebugEntry extends TurnDebugEntry {
+  /** 이 턴의 도구 호출 기록. 도구를 부른 턴에만 있다. */
+  toolCalls?: ToolCallTrace[];
+  /** 이 턴에서 더한 참조와 그 진단 */
+  ragSources: ReturnType<RagAccumulator['getSources']>;
+  ragDiagnostics: ReturnType<RagAccumulator['getDiagnostics']>;
 }
 
 // Shape of the user-authored multi-turn config as it appears on
@@ -2650,18 +2662,17 @@ export class AiTurnExecutor {
     // condition-route turn duration 단일 캡처 — trace
     // durationMs 와 turnDebug 가 동일 시각을 참조하도록.
     const condRouteDurationMs = Date.now() - turnStartedAt;
+    const condTurnDebugEntry: AgentTurnDebugEntry = {
+      turnIndex: turnCount,
+      llmCalls,
+      totalDurationMs: condRouteDurationMs,
+      ...(toolCallTraces.length > 0 ? { toolCalls: [...toolCallTraces] } : {}),
+      ragSources: turnRagAcc.getSources(),
+      ragDiagnostics: turnRagAcc.getDiagnostics(),
+    };
     const condTurnDebugHistory = appendTurnDebug(
       resumeState.turnDebugHistory ?? [],
-      {
-        turnIndex: turnCount,
-        llmCalls,
-        totalDurationMs: condRouteDurationMs,
-        ...(toolCallTraces.length > 0
-          ? { toolCalls: [...toolCallTraces] }
-          : {}),
-        ragSources: turnRagAcc.getSources(),
-        ragDiagnostics: turnRagAcc.getDiagnostics(),
-      },
+      condTurnDebugEntry,
     );
 
     return this.buildConditionOutput(
@@ -3164,7 +3175,6 @@ export class AiTurnExecutor {
       if (followUp.exhausted) break;
       const nextChoice = followUp.next(toolCallCount);
 
-      // 한도를 다 썼으면 실행하지 않고 한도를 넘었다는 결과만 남긴다. 단일 턴과 같다.
       messages.push({
         role: 'assistant',
         content: result.content || '',
@@ -3319,18 +3329,17 @@ export class AiTurnExecutor {
     totalOutputTokens += turnUsage.outputTokens;
     totalThinkingTokens += turnUsage.thinkingTokens;
 
+    const turnDebugEntry: AgentTurnDebugEntry = {
+      turnIndex: turnCount,
+      llmCalls,
+      totalDurationMs: turnDurationMs,
+      ...(toolCallTraces.length > 0 ? { toolCalls: [...toolCallTraces] } : {}),
+      ragSources: turnRagAcc.getSources(),
+      ragDiagnostics: turnRagAcc.getDiagnostics(),
+    };
     const turnDebugHistory = appendTurnDebug(
       resumeState.turnDebugHistory ?? [],
-      {
-        turnIndex: turnCount,
-        llmCalls,
-        totalDurationMs: turnDurationMs,
-        ...(toolCallTraces.length > 0
-          ? { toolCalls: [...toolCallTraces] }
-          : {}),
-        ragSources: turnRagAcc.getSources(),
-        ragDiagnostics: turnRagAcc.getDiagnostics(),
-      },
+      turnDebugEntry,
     );
     const allPresentations = appendPresentations(
       resumeState.allPresentations,
