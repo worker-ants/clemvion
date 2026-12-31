@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM-IFACE"
 title: "LLM 클라이언트 — 인터페이스와 프로바이더 매핑"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-LLM"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-LLM"]
 area: "CLE-AI"
-content_hash: "71abc71410df6ec7681f783dbe3a0a67a31d68c72a9037b415a34c2792ec3f5a"
+content_hash: "2cd6e35d79c3659ece3d108b334ecbf53015ead0e27b8f38aadc9dcaf86246e3"
 read_as: "approved_fallback"
-task: "CLE-T-95K2Q9"
+task: "CLE-T-G26ZXA"
 source_paths: []
-mirror_sha256: "dcae676efc696f72cfc42e78e6fd73c8af7a6d60a5fd5b7a15d3344a63b0d00e"
-etag: "sha256-f55d8f09ee47ede8e269238358ad7c58b8ae1181b2a4e91ad49f68deb89b491f"
+mirror_sha256: "3c5808a42092bf016cb38d2649d1abceae693c7f394f4b4518365bdf65cd6777"
+etag: "sha256-ef1e2b4ffab9105569954b362c5bd5b626ee2d8d14a1420fe1cb454e3c7b079f"
 ---
 ## 개요
 
@@ -238,6 +238,7 @@ class RerankClientFactory {
 | `listModels()` | `GET /v1/models` |
 | `responseFormat: 'json'` | `response_format: { type: "json_schema", json_schema }` |
 | `tools` | `tools` 파라미터로 바로 옮긴다 |
+| `toolChoice` | `tool_choice` 로 바로 옮긴다. `tools` 가 있을 때만 보낸다 |
 
 ### Anthropic
 
@@ -248,6 +249,7 @@ class RerankClientFactory {
 | `listModels()` | `client.models.list()`. Anthropic 모델 조회 API 를 실시간으로 부른다 |
 | `messages[].role` | `system` 은 별도 `system` 파라미터로 뺀다 |
 | `tools` | Anthropic tool_use 형식으로 바꾼다 |
+| `toolChoice` | `tool_choice.type` 으로 바꾼다. `required` 는 `any` 다. `tools` 가 있을 때만 보내고 값이 없으면 `auto` 다 |
 | `maxTokens` | `max_tokens` (필수 파라미터) |
 | `temperature`·`topP` | 보내지 않는다. 값을 받아도 버리고 API 기본값(temperature 1.0)으로 샘플링한다. `top_k` 도 보내지 않는다([Rationale](#anthropic-에-샘플링-파라미터를-보내지-않는다)) |
 
@@ -260,6 +262,7 @@ class RerankClientFactory {
 | `listModels()` | `ai.models.list()`. Gemini 모델 조회 API 를 실시간으로 부른다. `supportedActions` 에 `generateContent` 가 있으면 chat, `embedContent` 가 있으면 embedding 으로 나눈다 |
 | `stream()` | `ai.models.generateContentStream()` (새 SDK 는 평탄한 AsyncGenerator 를 돌려준다) |
 | `tools` | `functionDeclarations` 로 옮기고, 스키마는 OpenAPI 3.0 서브셋으로 정리한다 |
+| `toolChoice` | `toolConfig.functionCallingConfig.mode` 로 바꾼다. `none` 은 `NONE`, `required` 는 `ANY` 다. `auto` 는 기본값이라 보내지 않는다. `tools` 가 있을 때만 보낸다 |
 
 Gemini Developer API 버전은 SDK 기본값을 따르지 않고 `v1beta` 로 고정한다. `GoogleGenAI` 를 만들 때 `apiVersion` 인자로 넘긴다([Rationale](#gemini-api-버전을-v1beta-로-고정한다)).
 

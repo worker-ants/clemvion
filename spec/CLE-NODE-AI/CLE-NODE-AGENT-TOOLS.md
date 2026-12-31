@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-TOOLS"
 title: "AI 에이전트 노드 — 도구와 조건"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "4d15d52e7fdce82d73512b0501327e57323690a94150c0c6ae3bc712a6e955cb"
+content_hash: "6c3ad694c04a23af1870b7b6d6c80f7718a81754499f675ea9e99e371ff6a673"
 read_as: "approved_fallback"
-task: "CLE-T-J89K3F"
+task: "CLE-T-G26ZXA"
 source_paths: []
-mirror_sha256: "b8f54514e103520107dd2fd42e34506ea1dac7afc4820f216eac77021a81523d"
-etag: "sha256-bedf2020dc9aa32b99cbb8ab2b1b3c4416b2c7ea9966cf62b30186b8a503c42c"
+mirror_sha256: "b0699116a81ed71d921834a4949a0d54ab9f69322fb6681508015769fd87a562"
+etag: "sha256-e796469cca9ddafd18809035293c03011cd186d8941867521ec06b7c30d2b2c4"
 ---
 ## 개요
 
@@ -57,7 +57,7 @@ LLM 응답의 `toolCalls` 를 조건·지식 저장소·MCP·표시·일반 도�
 | `render_form` | 대화형 | `waiting_for_input` 으로 턴을 보류한다. 제출되면 스레드에 `presentation_user` 로 누적하고 제출 값을 tool_result 로 넘겨 LLM 을 다시 부른다 | `{ok: true, type: 'form_submitted', data: { … }, message: '<재호출 금지 안내문>'}` | LLM 의 다음 응답이 정한다 |
 
 - **파라미터·description·`defaults`**: 각 Presentation 노드 입력 스키마(zod)를 그대로 노출해 스키마를 한 곳에서만 관리한다. description 은 LLM 이 언제 부를지 판단하는 1차 신호다. 스키마 변환, 기본 description, `defaults` 병합의 단일 기준은 [Presentation 노드 공통 §표시 도구 모드](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#표시-도구-모드) 다.
-- **호출 회계**: 표시 도구 호출도 `maxToolCalls` 에 들어간다. 텍스트 뒤 한두 번 부르는 흔한 패턴에서는 기본 10 으로 충분하지만, 표시 도구 여러 개와 다른 도구를 섞으면 한도를 넘어 잘릴 수 있다.
+- **호출 회계**: 표시 도구 호출도 `maxToolCalls` 에 들어간다. 텍스트 뒤 한두 번 부르는 단일 턴에서는 기본 10 으로 충분하다. 표시 도구 여러 개와 다른 도구를 섞거나 멀티턴 대화가 길면 한도에 닿을 수 있다. 멀티턴은 대화 전체에서 이어 센다([설정과 포트](CLE-NODE-AGENT-CONFIG.md#도구-호출-한도를-대화-전체에서-이어-세는-이유)).
 - **스키마 위반**(필수 필드 누락, 타입 불일치, 1MB 상한 초과 등): 한 번 재시도한 뒤 조용히 버리고 `meta.presentationSchemaViolations[]` 에 쌓는다. `error` 포트로 가지 않고 텍스트 응답이 있으면 그것만 보여 준다. 턴은 정상으로 끝난다. 처리 단계(검증, `defaults` 병합, 크기 한도, 버튼 ID·폼 옵션 값 채우기)는 [Presentation 노드 공통 §스키마 위반 처리와 정규화](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#스키마-위반-처리와-정규화) 가 정한다.
 - **역할 분리**: 표시 도구는 표현만, 그래프 분기는 조건 도구가 맡는다. Presentation 노드 버튼의 "클릭 → 다른 포트" 기능은 없다. `defaults` 에 `buttons` 를 넣어도 클릭은 다음 LLM 턴의 사용자 메시지가 되며(합성 규칙은 [Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md)) 포트 분기에 영향이 없다.
 - **공존**: 조건 도구와 함께 불리면 조건 절의 우선순위를 따른다(표시 도구는 비조건). 지식 저장소·MCP 도구와 함께 불리면 모두 병렬 실행에 들어간다.
@@ -124,6 +124,7 @@ flowchart TD
 1. 조건 도구만 불렸으면 `conditions` 배열에서 인덱스가 가장 작은 조건을 골라 노드를 끝내고 그 포트로 보낸다.
 2. 비조건 도구와 섞였으면 조건 도구는 보류하고 비조건 도구를 먼저 실행한다. 결과를 LLM 에 넘기고, 조건 도구 호출에는 "확인되었습니다. 도구 실행 결과를 참고하여 최종 판단해주세요." 를 tool result 로 돌려준다. 다음 응답에서 조건을 다시 확인하며, 이 과정은 도구 호출 반복 안에서 이어진다.
 3. 조건 도구가 없으면 도구를 실행하고 대화를 계속한다.
+4. 조건 도구는 도구 호출 한도(`maxToolCalls`)에 세지 않는다. 한도에 닿은 뒤에는 비조건 도구를 실행하지 않고 조건 도구의 보류도 한 번만 한다. 순서는 [실행 로직 §단일 턴](CLE-NODE-AGENT-EXEC.md#단일-턴) 9단계 h 가 정한다.
 
 ## Rationale
 

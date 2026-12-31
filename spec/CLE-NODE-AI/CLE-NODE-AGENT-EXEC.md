@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-EXEC"
 title: "AI 에이전트 노드 — 실행 로직"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "4bf2e5435f01130ddeb7f2cf044a2382cb404908065c11a39587426ee300c098"
+content_hash: "dc140d81cad174899ff00db1bdb812b4bfdcad45d69edd6cd52bf55fae7e6d9c"
 read_as: "approved_fallback"
 task: "CLE-T-G26ZXA"
 source_paths: []
-mirror_sha256: "ee7f8be544b28a4550c33e43a42f78aef10560415caffa0f4583d9f4c9853519"
-etag: "sha256-5c616b303a125756de3c60c5885f07b7bd41136347f4b2f2b6678ea0aac98a11"
+mirror_sha256: "9e42ae82310c20a7881960b18ca98767b560a9db6b8bc9f22c63f9a14fd54308"
+etag: "sha256-822125af3e88556a5a8c95e237069b371d15f4223f2716d81d28a383649d550a"
 ---
 ## 개요
 
@@ -52,7 +52,8 @@ etag: "sha256-5c616b303a125756de3c60c5885f07b7bd41136347f4b2f2b6678ea0aac98a11"
         - 한 노드 안에서 모의 응답과 실제 호출이 섞여도 `turnDebug[].toolCalls` 는 둘 다 `success` 다. 둘을 가르는 값은 도구 결과 본문의 `executed: false` 다.
     - e. 한 서버나 지식 저장소의 실패는 격리해 `meta.mcpDiagnostics.errors`·`meta.ragDiagnostics` 에 기록하고 대화를 계속한다.
     - f. 지식 저장소·MCP 도구와 표시 전용 도구는 같은 턴 안에서 `Promise.all` 로 병렬 실행해 지연을 가장 긴 호출만큼으로 줄인다. `render_form` 은 차단형이라 직렬로 들어간다. tool_result 는 결과 순서대로 직렬로 넣어 누적이 결정적이다.
-    - g. `maxToolCalls` 전까지 반복한다. 배치에 들어갈 때 남은 한도를 넘는 호출은 앞쪽부터 잘라내고 잘린 호출에 `tool_call_budget_exceeded` 를 돌려준다. Anthropic 의 tool_use ↔ tool_result 짝 요건 때문이다.
+    - g. 비조건 도구는 `maxToolCalls` 까지 실행하며 반복한다. 한 배치가 남은 한도를 넘으면 앞에서부터 한도만큼 실행하고 나머지 호출에는 `tool_call_budget_exceeded` 를 돌려준다. Anthropic 의 tool_use ↔ tool_result 짝 요건 때문이다.
+    - h. **한도에 닿은 뒤**: 조건 도구만 있는 응답은 한도와 관계없이 b 대로 보낸다. 비조건 도구가 있는 응답에는 비조건 호출마다 `tool_call_budget_exceeded` 를 돌려주고 LLM 을 한 번 더 부른다. 그 응답부터는 조건 도구가 비조건 도구와 섞여 있어도 그 조건으로 보낸다. 조건 도구 없이 비조건 도구를 또 고르면 같은 결과를 돌려준 뒤 도구를 고르지 못하게 하고(`toolChoice: 'none'`) 마지막으로 부른다. 마지막 응답의 비조건 도구 호출은 실행하지 않고 그 텍스트로 턴을 끝낸다. 한도 때문에 더하는 호출은 한 턴에 두 번까지다([근거](#도구-호출-한도에-닿은-뒤에도-llm-을-더-부르는-이유)).
 10. **응답 변환**: `responseFormat=json` 이면 `JSON.parse` 하고, 실패하면 원문 문자열을 둔다.
 11. **출력**: 정상이면 `out`, 조건이 매칭되면 `{condition.id}`, LLM 에러면 `error` 포트다. LLM 호출이 실패하면 최종 `ai_assistant` 항목을 쌓지 않고 에이전트 메모리 추출도 예약하지 않는다. 5단계에서 쌓은 `ai_user` 항목은 남는다. 도구 기록(`includeToolTurns`)을 켰으면 실패 전 도구 반복의 assistant 항목과 도구 결과 항목도 남는다. 5단계 뒤에 노드가 취소되면 현재 구현도 같은 항목을 남긴다. 취소된 단일 턴의 항목을 어떻게 다룰지는 정하지 않았다([미결 사항](CLE-NODE-AGENT.md#미결-사항)). 출력 구조는 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 가 정한다.
 
@@ -143,6 +144,17 @@ dry-run 여부는 도구 프로바이더 실행 문맥의 `ProviderExecCtx.dryRu
 
 가드는 실행을 거부하지 않고 `success` 결과로 흐름을 잇는다. dry-run 을 완전하게 구현한다는 방향(부수효과 도구만 모의 응답, [재실행](../CLE-EXEC/CLE-EXEC-RERUN.md) Rationale)은 그대로다. 도구 단위 분류가 들어갈 때까지 AI 에이전트의 MCP 도구는 읽기 operation 까지 모두 막았다. 2026-10-23 에 부수효과 판정이 들어가 이 차단을 풀었다([아래 절](#dry-run-재실행의-도구-모의-응답)).
 
+### 도구 호출 한도에 닿은 뒤에도 LLM 을 더 부르는 이유
+
+결정일: 2026-12-31
+
+전에는 한도에 닿으면 도구 반복을 바로 멈췄다. 조건 판정도 그 반복 안에서 하므로 LLM 이 종료 조건을 골라도 노드가 끝나지 않았다. LLM 이 텍스트 없이 도구만 고르면 고객에게 빈 답변이 나갔다. 멀티턴은 한도를 대화 전체에서 이어 세므로 한도를 다 쓴 대화에서는 턴마다 되풀이됐다.
+
+- **조건 도구는 한도를 보지 않는다.** 조건 도구는 외부를 부르지 않고 노드를 끝내는 신호다. 한도에 세지도 않는다([도구 호출 한도](../CLE-GLOSSARY-NODE.md)).
+- **도구 목록은 줄이지 않는다.** 한도에 닿았을 때 조건 도구만 남기는 방법도 있었다. 대화 이력에 이미 남은 도구 호출의 정의가 요청에서 사라지고 프롬프트 캐시도 새로 만들어야 해서 쓰지 않았다. 한도를 넘었다는 도구 결과로 LLM 에 알린다.
+- **섞인 응답은 한 번만 보류한다.** 조건 도구를 보류하는 까닭은 비조건 도구의 결과를 보고 다시 판단하게 하려는 것이다. 한도에 닿은 뒤에는 새 결과가 나오지 않는다. 그래서 한도를 넘었다고 알린 뒤에도 조건을 다시 고르면 그 조건으로 보낸다.
+- **두 번으로 제한한다.** 첫 번째는 LLM 이 조건을 고르거나 텍스트로 답할 기회다. 두 번째는 도구를 끄고 텍스트 답변을 받는다([프로바이더별 매핑](../CLE-AI/CLE-AI-LLM-IFACE.md#프로바이더별-매핑)). 제한이 없으면 도구를 계속 고르는 LLM 때문에 호출이 끝나지 않는다.
+
 ### dry-run 재실행의 도구 모의 응답
 
 결정일: 2026-10-23
@@ -182,4 +194,3 @@ dry-run 여부는 도구 프로바이더 실행 문맥의 `ProviderExecCtx.dryRu
 ### 멀티턴 누적 messages 물리 압축
 
 처음에는 멀티턴 요약을 system 프리픽스에 더하기만 하고 누적 `messages` 는 지우지 않았다(짝이 깨질 걱정). 그러면 누적 messages 가 계속 늘어 절감이 프리픽스에 그쳤다. 모든 tool_use 의 tool_result 는 다음 `user` 메시지 전에 끝나므로, `user` 경계에서만 자르면 짝을 가르지 않고 오래된 교환을 지울 수 있다. `manual` 은 대상이 아니다.
-
