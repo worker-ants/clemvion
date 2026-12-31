@@ -814,3 +814,33 @@ describe('OpenAIClient.embed (input_type prefix)', () => {
     });
   });
 });
+
+describe('OpenAIClient — 빈 assistant 메시지', () => {
+  it.each(['chat', 'stream'] as const)(
+    '%s 는 내용 없이 끝난 턴을 빈 문자열로 보낸다',
+    async (method) => {
+      const client = new OpenAIClient('sk-test', 'gpt-4o');
+      const create = jest.fn().mockResolvedValue(
+        method === 'stream'
+          ? asyncIter([])
+          : {
+              choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }],
+              model: 'gpt-4o',
+            },
+      );
+      // @ts-expect-error — stub
+      client.client = { chat: { completions: { create } } };
+      const messages: ChatParams['messages'] = [
+        { role: 'user', content: '첫 질문' },
+        { role: 'assistant', content: '' },
+        { role: 'user', content: '다음 질문' },
+      ];
+
+      if (method === 'chat') await client.chat({ model: 'gpt-4o', messages });
+      else for await (const _ of client.stream({ model: 'gpt-4o', messages }));
+
+      const [request] = create.mock.calls[0] as [{ messages: unknown }];
+      expect(request.messages).toEqual(messages);
+    },
+  );
+});

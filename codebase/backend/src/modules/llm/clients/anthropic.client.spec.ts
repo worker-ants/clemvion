@@ -1,6 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { AnthropicClient } from './anthropic.client';
-import type { ChatStreamEvent } from '../interfaces/llm-client.interface';
+import type {
+  ChatParams,
+  ChatStreamEvent,
+} from '../interfaces/llm-client.interface';
 import { LLM_SDK_MAX_RETRIES } from './sdk-options';
 
 function asyncIter<T>(items: T[]): AsyncIterable<T> {
@@ -648,5 +651,89 @@ describe('AnthropicClient — SDK 재전송 횟수', () => {
       }
     ).client;
     expect(sdk._options.maxRetries).toBe(LLM_SDK_MAX_RETRIES);
+  });
+});
+
+// 도구 결과 뒤에 내용 없이 끝난 턴은 대화에 빈 assistant 메시지로 남는다. 근거는 CLE-AI-LLM-IFACE 의
+// 「Anthropic 에는 빈 assistant 메시지를 보내지 않는다」다.
+describe('AnthropicClient — 빈 assistant 메시지', () => {
+  const MODEL = 'claude-haiku-4-5-20251001';
+
+  async function sentMessages(
+    method: 'chat' | 'stream',
+    messages: ChatParams['messages'],
+  ): Promise<unknown> {
+    const client = new AnthropicClient('sk-test', MODEL);
+    const create = jest.fn().mockResolvedValue(
+      method === 'stream'
+        ? asyncIter([])
+        : {
+            content: [{ type: 'text', text: 'ok' }],
+            stop_reason: 'end_turn',
+            model: MODEL,
+            usage: { input_tokens: 1, output_tokens: 1 },
+          },
+    );
+    // @ts-expect-error — stub
+    client.client = { messages: { create } };
+    const params: ChatParams = { model: MODEL, messages };
+    if (method === 'chat') await client.chat(params);
+    else for await (const _ of client.stream(params));
+    const [request] = create.mock.calls[0] as [{ messages: unknown }];
+    return request.messages;
+  }
+
+  describe.each(['chat', 'stream'] as const)('%s', (method) => {
+    it.each([
+      ['빈 글', ''],
+      ['공백만 있는 글', ' \n'],
+    ])(
+      '%s로 끝난 턴은 빼고 앞뒤 메시지는 그대로 보낸다',
+      async (_label, content) => {
+        const sent = await sentMessages(method, [
+          { role: 'system', content: '안내' },
+          { role: 'user', content: '첫 질문' },
+          {
+            role: 'assistant',
+            content,
+            toolCalls: [{ id: 'c1', name: 'search', arguments: '{"q":"a"}' }],
+          },
+          { role: 'tool', content: '{"ok":true}', toolCallId: 'c1' },
+          { role: 'assistant', content },
+          { role: 'user', content: '다음 질문' },
+        ]);
+
+        expect(sent).toEqual([
+          { role: 'user', content: '첫 질문' },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'tool_use', id: 'c1', name: 'search', input: { q: 'a' } },
+            ],
+          },
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'tool_result',
+                tool_use_id: 'c1',
+                content: '{"ok":true}',
+              },
+            ],
+          },
+          { role: 'user', content: '다음 질문' },
+        ]);
+      },
+    );
+
+    it('글이 있는 assistant 메시지는 앞뒤 공백까지 그대로 보낸다', async () => {
+      const messages: ChatParams['messages'] = [
+        { role: 'user', content: '질문' },
+        { role: 'assistant', content: ' 답 ' },
+        { role: 'user', content: '다음 질문' },
+      ];
+
+      expect(await sentMessages(method, messages)).toEqual(messages);
+    });
   });
 });
