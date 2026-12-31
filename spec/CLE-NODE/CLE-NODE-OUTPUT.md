@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT"
 title: "노드 출력 규약"
 type: "convention"
-version: 26
+version: 27
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "c952ce09af9544e638312e00b8c2436b761888e4a1865e4ea1f4a06abf63a1db"
+content_hash: "7681d0f95f5da319b43e8f239ba419d90ef404ef0f88ac45edaf7b42ba01da0f"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-VY0N5B"
 source_paths: ["spec/conventions/node-output.md"]
-mirror_sha256: "b153acc5bf2c849188c50b0ab0bea9c189510744dc8245faa08a16c3dd28abe4"
-etag: "sha256-d2fa50e569bfb07c6715fe534d67b4a67d3b4f842d6bf2d4e80640a9f657578b"
+mirror_sha256: "4bc28f9f3d2c6e4a44b25456cde66a1e476999e419292f19ae2a5c5d0739f792"
+etag: "sha256-ed0ba296ae120fc2e1aab71789d6beb2e337e9b9fc812ed628b759d79ef209a7"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/node-output.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -37,7 +37,7 @@ etag: "sha256-d2fa50e569bfb07c6715fe534d67b4a67d3b4f842d6bf2d4e80640a9f657578b"
 
 ## 하위 문서
 
-- [노드 출력 규약 — 포트 · 흐름 상태 · 에러](CLE-NODE-OUTPUT-FLOW.md): Principle 3(에러 계약 · `output.error` 형태 · 에러 포트), Principle 4(블로킹 · 재개 상태 전이, `_resumeCheckpoint` · `_retryState` 보존 예외, 입력 대기 · 재개 출력 값, `interaction.data`), Principle 5(출력 포트 선택 모델), Principle 6(동적 포트 ID 이름). 맡는 요구사항: 없음.
+- [노드 출력 규약 — 포트 · 흐름 상태 · 에러](CLE-NODE-OUTPUT-FLOW.md): Principle 3(에러 계약 · `output.error` 형태 · 에러 포트), Principle 4(블로킹 · 재개 상태 전이, `interaction.data`. `_resumeCheckpoint` · `_retryState` 보존 예외와 입력 대기 · 재개 출력 값은 그 하위 문서 [입력 대기 상태의 출력](CLE-NODE-OUTPUT-WAITING.md)에 있다), Principle 5(출력 포트 선택 모델), Principle 6(동적 포트 ID 이름). 맡는 요구사항: 없음.
 - [노드 출력 규약 — 설정 에코](CLE-NODE-OUTPUT-ECHO.md): Principle 7(설정 에코에 싣는 값 · 싣지 않는 값, egress 마스킹, 명시 나열 방식)과 출력 표의 설정 에코 범례. 맡는 요구사항: 없음.
 - [노드 출력 규약 — 다음 노드가 받는 값](CLE-NODE-OUTPUT-VALUE.md): Principle 0 7번(다음 노드 · 실행 결과가 받는 값과 그 출처)의 상세, 배포 전환 동안의 대체 값, 결정 이력. 맡는 요구사항: 없음.
 - [노드 출력 규약 — 컨테이너 출력과 빈 입력](CLE-NODE-OUTPUT-CONTAINER.md): Principle 9(컨테이너와 Parallel 의 엔진 덮어쓰기)와 Principle 10(비었거나 null 인 입력의 대체 값), 컨테이너 · Parallel 의 완료 `meta` 와 실행 시간. 맡는 요구사항: 없음.
