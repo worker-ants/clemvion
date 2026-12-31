@@ -2,19 +2,19 @@
 id: "CLE-PLAT-QUEUE-ENGINE"
 title: "비동기 큐 — 실행 엔진 큐 옵션과 DLQ 모니터링"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-QUEUE"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-QUEUE"]
 area: "CLE-PLAT"
-content_hash: "ce6ab2c052c2c2fabcab79220eba5bda385c72d46dea3d2fcf96a71cf81b7c89"
+content_hash: "73627f2562916649e7b879775428b1cf1ce985f9a7986c487f1da3a5446e1e3d"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-FQ2K6H"
 source_paths: []
-mirror_sha256: "17d2f0d3d6bd919645a99fa564cbfda6f4eab3bcb4c584ef857e2355d77433ab"
-etag: "sha256-30913a02fde35e327713f627b0657a5536ed7dfa8c92ce0d466a513da21fddbc"
+mirror_sha256: "3e74c2bbc80382f218bf6547a9037ebb989695bd95d4892610787c2a8bd03a56"
+etag: "sha256-9ce6fae142f25151b92016a30715536d86304503ac86f7693e59efa02ddcfa74"
 ---
 > 구현 상태: 구현됨 · 상위: [비동기 큐와 Redis 키 목록](CLE-PLAT-QUEUE.md) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -38,7 +38,7 @@ etag: "sha256-30913a02fde35e327713f627b0657a5536ed7dfa8c92ce0d466a513da21fddbc"
 
 재개 큐는 `removeOnFail: false` 로 운영한다. 그래서 재시도(`RESUME_BULLMQ_ATTEMPTS`)를 다 쓴 작업이 `failed` 상태, 곧 DLQ 로 쌓인다. rehydration 이 구조적으로 실패하는 회귀는 DLQ 깊이 급증으로 나타난다. 배포 뒤 `_resumeCheckpoint` 스키마가 어긋나 `buildRetryReentryState` 재구성이 실패하거나 체크포인트가 손상된 경우가 그 예다. 그래서 다음을 둔다.
 
-- **`ContinuationDlqMonitorService`**: DLQ 깊이(`failed`)와 재시도 적체(`delayed`)를 주기적으로 조회한다. 임계를 넘으면 구조화된 `logger.error` 경고를 cooldown 당 1회 남긴다. 임계 초과 경고는 로그 기반을 유지한다. 큐 깊이(waiting·active·delayed·failed)는 `registerQueueDepthProvider` 로 `clemvion.queue.depth` ObservableGauge 에도 노출한다([비기능 요구사항 「관측성」](CLE-PLAT-NFR.md#관측성) REQ-NFR-036). 관측(gauge)과 능동 통지(경고)를 나눈다.
+- **`ContinuationDlqMonitorService`**: DLQ 깊이(`failed`)와 재시도 적체(`delayed`)를 주기적으로 조회한다. 재개 큐의 `delayed` 에는 [결정 턴이 끝나기를 기다리며 미룬 고객 입력](../CLE-EXEC/CLE-EXEC-WORKER-RESUME.md#결정-턴과-겹친-고객-입력)도 든다. 임계를 넘으면 구조화된 `logger.error` 경고를 cooldown 당 1회 남긴다. 임계 초과 경고는 로그 기반을 유지한다. 큐 깊이(waiting·active·delayed·failed)는 `registerQueueDepthProvider` 로 `clemvion.queue.depth` ObservableGauge 에도 노출한다([비기능 요구사항 「관측성」](CLE-PLAT-NFR.md#관측성) REQ-NFR-036). 관측(gauge)과 능동 통지(경고)를 나눈다.
 - **`ExecutionRunDlqMonitorService`**: 시작 큐에 대한 같은 모니터다. 환경 변수 `EXECUTION_RUN_DLQ_*` 를 주입받아 임계·주기·cooldown 을 정한다(서비스가 `process.env` 를 직접 읽지 않는다). stalled 재배달을 다 써서(`WORKER_HEARTBEAT_TIMEOUT`) DLQ 로 쌓이는 작업을 본다.
 - **워커 `onFailed`**(`@OnWorkerEvent('failed')`): 실패 1건마다 `RETRY`(재시도 남음) 또는 `DEAD-LETTER`(재시도 소진) 태그와 시도 횟수를 로그에 남긴다.
 

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-WORKER-RESUME"
 title: "큐 워커 — 재개 큐와 사전 검증"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-WORKER"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-WORKER"]
 area: "CLE-EXEC"
-content_hash: "53f99f5859d6d2e445142360b3f6d7516a3b626d5223fdba013d5260111df9ea"
+content_hash: "11941a08bd978521581d90e76a89831ce9bdd6904b3d0002f35cd21b7bd543d8"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-FQ2K6H"
 source_paths: []
-mirror_sha256: "7ba38920d77ef51a00f2117ae4aa44c02125ec11882b6a2787b4be97ed53030f"
-etag: "sha256-060b8a6f75aac602f1ff1fb7dc58bb9a18995b9fab36c6b7c7ff7d6eb5a66fcf"
+mirror_sha256: "5debdd1cd8b9cc20aa3ecab34d5cfa7c51af7da4df0085ddda18aa378a32f783"
+etag: "sha256-c14bd42d0f594b6e85b70cb6d8d3f0a15b97efe7ce26f3f5276a03f24a979f43"
 ---
 ## 개요
 
@@ -91,7 +91,8 @@ sequenceDiagram
 
 | 메시지 타입 | claim 지점 |
 | --- | --- |
-| `continue` / `button_click` / `ai_message` / `ai_end_conversation` / `sop_approval` | `claimResumeEntry` 의 `waiting_for_input → running` 조건부 전이 |
+| `continue` / `button_click` / `ai_message` / `ai_end_conversation` | `claimResumeEntry` 의 `waiting_for_input → running` 조건부 전이 |
+| `sop_approval` | `claimSopApprovalEntry` 의 같은 조건부 전이. 그 대기에 반영할 결정이나 만료가 있는지도 같은 트랜잭션에서 확인한다 |
 | `retry_last_turn` | `applyRetryLastTurn` 의 `_retryState` 키 조건부 소비(`status='running'` + `jsonb_exists`) |
 | `cancel` | claim 대상이 아니다. `cancelParkedExecution` 자체가 조건부 UPDATE 다. |
 

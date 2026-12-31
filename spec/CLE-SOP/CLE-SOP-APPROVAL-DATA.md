@@ -2,19 +2,19 @@
 id: "CLE-SOP-APPROVAL-DATA"
 title: "SOP 승인 요청 — 데이터 모델과 API"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-APPROVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-APPROVAL"]
 area: "CLE-SOP"
-content_hash: "3160d158d80fb8bc8fd676a39cbb942cdd02324ae1b89cacc6f2948f62b9c5d6"
+content_hash: "1f40f9a83e5fdade002201bdb771cd3df52c832e067f519b46cdce91dddd0f59"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-FQ2K6H"
 source_paths: []
-mirror_sha256: "1b18819797c908b28811d016b0e1d513a2afa64aa2eebbd171453c62da6c400c"
-etag: "sha256-854995b406d1fdf447d01013e713e44e221e99fa01f10733e7f2840b02640237"
+mirror_sha256: "5963e1bdac65c41539d7706d593d76b56732c3967c98c626bc6449ad3ea614dc"
+etag: "sha256-2773fb9650ce80cf474110fb027155f5493169488c8dc8a920d08079402251d6"
 ---
 > 구현 상태: 구현됨 · 상위: [SOP 승인 요청](CLE-SOP-APPROVAL.md) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -121,9 +121,9 @@ CHECK 로 아래를 지킨다.
 
 ### 실행 시작 표시
 
-결정 턴은 승인한 action 을 실행하기 직전에 `action_started_at` 을 저장한다. `status` 가 `approved` 이고 아래 둘 중 하나일 때만 저장하는 조건부 UPDATE 다. 앞선 결정 턴이 실행을 시작했고 결과가 없거나 `executed` · `unknown` 이면 저장하지 않고 같은 실행 키로 다시 부른다.
+결정 턴은 승인한 action 을 실행하기 직전에 `action_started_at` 을 저장한다. `status` 가 `approved` 이고 아래 둘 중 하나일 때만 조건부 UPDATE 로 저장한다. 앞선 결정 턴이 실행을 시작했고 결과가 없거나 `executed` · `unknown` 이면 저장하지 않고 같은 실행 키로 다시 부른다.
 
-- `result` 가 비었다.
+- `result` 와 `action_started_at` 이 모두 비었다.
 - `result` 가 `failed` 이고 `applied_at` 이 있다. 반영까지 마친 실패다. 반영하기 전에 닫히면서 `failed` 가 된 요청은 담당자에게 이미 끝난 것으로 보였으므로 [재시도로 다시 열기](CLE-SOP-APPROVAL.md#재시도로-다시-열기) 전에는 부르지 않는다.
 
 실패한 action 을 [재시도](CLE-SOP-APPROVAL.md#llm-에러)로 다시 부를 때는 `result` 를 먼저 `unknown` 으로 바꾼다. 부르는 사이에 서버가 멈추면 앞의 실패가 이번 결과로 읽히기 때문이다. 저장하지 못하면 요청이 이미 닫힌 것이므로 도구를 부르지 않는다.
@@ -254,6 +254,3 @@ DB 에 원문을 두고 나갈 때만 가리는 [기본 원칙](../CLE-API/CLE-A
 - 닫혔다가 다시 열린 요청도 같다. 닫을 때 정한 결과가 `failed` 나 `not_applied` 이면 실행 시작 표시를 지워 다시 판정하게 한다. 표시만 남으면 결과를 모르는 실행과 구분되지 않는다.
 - 기각: 다시 열 때 `result` 를 남겨 구분하는 안. 반영하지 않은 결정을 `result` 가 빈 행으로 찾으므로 결정 턴이 그 요청을 받지 못한다.
 - 기각: 모든 재처리에서 판정을 건너뛰는 안. 실패한 쓰기를 다시 부르는 재시도가 바뀐 역할과 조건을 보지 않게 된다.
-
-
-

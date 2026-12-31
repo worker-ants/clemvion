@@ -2,19 +2,19 @@
 id: "CLE-SOP-APPROVAL"
 title: "SOP 승인 요청"
 type: "feature"
-version: 4
+version: 5
 status: "approved"
 requirements: ["REQ-SOPAPPROVAL-001", "REQ-SOPAPPROVAL-002", "REQ-SOPAPPROVAL-003", "REQ-SOPAPPROVAL-004", "REQ-SOPAPPROVAL-005", "REQ-SOPAPPROVAL-006", "REQ-SOPAPPROVAL-007", "REQ-SOPAPPROVAL-008", "REQ-SOPAPPROVAL-009", "REQ-SOPAPPROVAL-010", "REQ-SOPAPPROVAL-011", "REQ-SOPAPPROVAL-012", "REQ-SOPAPPROVAL-013", "REQ-SOPAPPROVAL-014", "REQ-SOPAPPROVAL-015", "REQ-SOPAPPROVAL-016", "REQ-SOPAPPROVAL-017", "REQ-SOPAPPROVAL-018", "REQ-SOPAPPROVAL-019", "REQ-SOPAPPROVAL-020", "REQ-SOPAPPROVAL-021", "REQ-SOPAPPROVAL-022", "REQ-SOPAPPROVAL-023", "REQ-SOPAPPROVAL-024"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "318958d20aaa092f5b9de5d4bd0f92e83945f144e4ff02be5d1942cdbbc9bcd1"
+content_hash: "c24b6e778387aa890fc602d65697dfcb0053ea4271c080f7325fa136a41ee865"
 read_as: "approved_fallback"
-task: "CLE-T-GX65PJ"
+task: "CLE-T-FQ2K6H"
 source_paths: []
-mirror_sha256: "e3e91f9134f8de7213e239676b0b7281e8b63ed5aaa169bbd9241d0ff680eaca"
-etag: "sha256-d939fbfe3d906ac7a7500d79e0643390ac3f60a3de8837639c98f2b44338759e"
+mirror_sha256: "8e7de62f8fa74fb9e34ef1cf24f79c35e769b27d627c2571378b2d74cfce3322"
+etag: "sha256-9032dc035ba200a1d71473aaf9cbc651478007f96639fa62a451f75219e4e3d0"
 ---
 > 구현 상태: 구현됨 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -292,7 +292,7 @@ action 을 실행한 뒤 응답 작성에서 LLM 에러가 나면 `applied_at` �
 
 결정일: 2026-12-26
 
-실행이 취소돼도 진행 중인 결정 턴은 끝까지 돌고 그 결과는 저장되지 않는다([재개 턴의 취소는 턴 경계에서 처리한다](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-턴의-취소는-턴-경계에서-처리한다)). 이때 실행하지 않았다고 적으면 담당자가 같은 일을 다시 할 수 있다. 호출 기록만 보면 기록을 읽은 뒤에 나가는 쓰기를 놓친다. 그래서 실행하기 전에 요청 행에 표시를 남기고 닫힌 요청은 실행하지 않는다. 표시를 남긴 뒤 도구를 부르기 전에 닫으면 쓰기가 나가지 않았어도 `unknown` 이다. 담당자가 외부 서비스를 한 번 더 확인하는 편이 낫다.
+실행이 취소돼도 진행 중인 결정 턴은 끝까지 돌고 그 결과는 저장되지 않는다([재개 턴의 취소는 턴 경계에서 처리한다](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재개-턴의-취소는-턴-경계에서-처리한다)). 이때 실행하지 않았다고 적으면 담당자가 같은 일을 다시 할 수 있다. 호출 기록만 보면 기록을 읽은 뒤에 나가는 쓰기를 놓친다. 그래서 실행 전에 요청에 표시를 남기고 닫힌 요청은 다시 열기 전에는 실행하지 않는다. 표시를 남긴 뒤 도구를 부르기 전에 닫으면 쓰기가 나가지 않았어도 `unknown` 이다. 담당자가 외부 서비스를 다시 확인하는 편이 낫다.
 
 - 기각한 대안: 턴 하나가 도는 시간만큼 기다렸다가 정한다. 대부분은 바로 정할 수 있는데 모두 늦어진다.
 
@@ -369,5 +369,3 @@ action 을 실행한 뒤 응답 작성에서 LLM 에러가 나면 `applied_at` �
 결정일: 2026-12-27
 
 `sopStateVersion` 을 올리면 배포할 때 입력을 기다리던 대화가 모두 끝난다([SOP 상태 버전](../CLE-EXEC/CLE-EXEC-STATE-RESUME.md)). 새 상태는 승인 대기를 켠 노드에만 생기므로 켜는 순서로 막을 수 있다. 되돌리면 승인을 기다리던 대화를 재개할 수 없는 위험은 받아들인다.
-
-
