@@ -498,6 +498,7 @@ function syncStoredConversation(
  * 이 대기 행의 저장된 대화를 화면의 어디에 이어 붙일지. 붙이면 안 되는 응답이면 `null` 이다.
  *
  * - 화면의 대화가 비어 있으면 모두 붙인다(`all`).
+ * - 화면에 이 행의 에러 줄이 이미 있으면 붙이지 않는다. 행이 끝나기 전에 뜬 늦은 응답이다.
  * - 저장된 대화를 반영한 적이 없거나 대화를 채운 행을 모르면 새로 시작한 행(`newRow`)으로 본다. 앞의 것은 화면에
  *   보낸 메시지만 있을 때이고, 뒤의 것은 폼 · 버튼 노드의 대기 이벤트가 앞선 대화 스레드로 화면을 채운 뒤다.
  * - 마지막으로 반영한 행이면 적어 둔 메시지 뒤부터다(`after`). 저장된 턴 수가 더 작으면 늦게 온 옛 응답이라
@@ -517,6 +518,9 @@ function appliedConversationFor(
     nodeResults,
   } = useExecutionStore.getState();
   if (conversationMessages.length === 0) return { kind: "all" };
+  if (conversationMessages.some((item) => item.systemError?.rowId === row.id)) {
+    return null;
+  }
   if (!coverage) return { kind: "newRow", itemCount: 0 };
 
   const { messages, itemCount } = coverage;
