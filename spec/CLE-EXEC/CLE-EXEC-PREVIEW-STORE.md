@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "e723d03332dfc48a507b38ec4c1e791ad8d0d20b4c88dc31ca83436725d22321"
+content_hash: "a3774d1858b66d6823db737711192a09053e48de9ee2ca86640097cd535b5301"
 read_as: "approved_fallback"
 task: "CLE-T-MJ1G0V"
 source_paths: []
-mirror_sha256: "af17daa025ece5b484da2a0fd5b6ad79cf4eb4c8efe85f319f664ace8c61326d"
-etag: "sha256-e0c9e38b604c45693f47d8c6beb3090dd70f7f097f462f71d0c383d92f6f2017"
+mirror_sha256: "068073a5e22bc733834d4a50a67195f7457d83579ca0796de3283b3735ffcdd5"
+etag: "sha256-3bef328177cd2d0b8945d10d17ca2d3be387aca2ecc622f08893c8549ea79cda"
 ---
 ## 개요
 
@@ -64,7 +64,7 @@ sequenceDiagram
 | `waiting_for_input`(`ai_form_render`) | 위 `ai_conversation` 행과 같은 REPLACE·MERGE 에 더해 `conversationConfig.pendingFormToolCall: { toolCallId, formConfig }` 를 store 의 `waitingConversationConfig.pendingFormToolCall` 에 저장한다. 이 값이 있는 동안 `SummaryView`·`SelectedItemDetail` 의 `AssistantPresentationsBlock` 은 `payload.toolCallId` 가 맞는 폼을 인터랙티브로 렌더한다. 이 이벤트를 받지 못한 화면은 저장된 노드 출력에서 같은 값을 채운다([실행 화면 복원 규약](CLE-EXEC-HYDRATION.md#출력-필드별-복원-매트릭스)) | AI 에이전트 멀티턴의 `render_form` 블로킹 |
 | `waiting_for_input`(`sop_confirmation`) | 위 `ai_conversation` 행과 같은 REPLACE·MERGE 에 더해 `conversationConfig.pendingConfirmations`(확인 카드)를 store 의 `waitingConversationConfig.pendingConfirmations` 에 저장한다. 이 값이 있는 동안 라이브 대화 미리보기는 마지막 응답 아래에 카드를 보인다. 선택지가 함께 실리면 `ai_conversation` 행처럼 저장한다 | SOP 에이전트의 확인 카드 대기 |
 | `waiting_for_input`(`form`·`buttons`) | `conversationThread` 가 함께 실려 왔을 때만 위 `ai_conversation` 행과 같이 적용한다. 라이브 도구 행 보존 의무도 같다(Inv-4) | Form·버튼 노드 |
-| `node.failed`(`ai_conversation` 맥락의 대화 노드: AI 에이전트 멀티턴 · 정보 추출기 멀티턴 · SOP 에이전트) | `system_error` 항목을 `conversationMessages` 끝에 APPEND 한다. 단일 턴(설정 에코 `config.mode: 'single_turn'`)에는 붙이지 않는다. 항목의 `nodeExecutionId` 는 마지막 턴 재시도를 받는 노드(AI 에이전트 · SOP 에이전트)일 때만 싣는다. **전송 데이터 최상위 `error` 는 문자열(메시지만)이다**([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 구조화된 에러 객체는 **`payload.output.output.error`** 에만 있고 `output` 이 함께 실리는 두 경로(에러 포트 종료, AI 턴 종료)에서만 닿는다. 그것을 `system_error` 의 `data` 모양으로 옮긴다. 정보 추출기와 SOP 에이전트의 에러 출력 모양은 [정보 추출기 노드 — 출력 구조와 에러 「에러」](../CLE-NODE-AI/CLE-NODE-EXTRACTOR-OUTPUT.md#에러-error) 와 [SOP 에이전트 노드 — 출력과 절차 추적 「출력 케이스」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#출력-케이스) 에 있다. 기존 항목은 바꾸지 않는다(Inv-6). 화면의 대화가 다른 노드 실행의 것일 때는 아래 [다른 노드의 대화가 떠 있을 때의 에러](#다른-노드의-대화가-떠-있을-때의-에러)를 따른다 | 에러 인라인 표시 |
+| `node.failed`(`ai_conversation` 맥락의 대화 노드: AI 에이전트 멀티턴 · 정보 추출기 멀티턴 · SOP 에이전트) | `system_error` 항목을 `conversationMessages` 끝에 APPEND 한다. 단일 턴(설정 에코 `config.mode: 'single_turn'`)에는 붙이지 않는다. 항목의 `nodeExecutionId` 는 마지막 턴 재시도를 받는 노드(AI 에이전트 · SOP 에이전트)일 때만 싣는다. 에러가 난 노드 실행 행의 ID 는 노드와 상관없이 `rowId` 로 싣는다. **전송 데이터 최상위 `error` 는 문자열(메시지만)이다**([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 구조화된 에러 객체는 **`payload.output.output.error`** 에만 있고 `output` 이 함께 실리는 두 경로(에러 포트 종료, AI 턴 종료)에서만 닿는다. 그것을 `system_error` 의 `data` 모양으로 옮긴다. 정보 추출기와 SOP 에이전트의 에러 출력 모양은 [정보 추출기 노드 — 출력 구조와 에러 「에러」](../CLE-NODE-AI/CLE-NODE-EXTRACTOR-OUTPUT.md#에러-error) 와 [SOP 에이전트 노드 — 출력과 절차 추적 「출력 케이스」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#출력-케이스) 에 있다. 기존 항목은 바꾸지 않는다(Inv-6). 화면의 대화가 다른 노드 실행의 것일 때는 아래 [다른 노드의 대화가 떠 있을 때의 에러](#다른-노드의-대화가-떠-있을-때의-에러)를 따른다 | 에러 인라인 표시 |
 | `node.completed`(멀티턴 `port: 'error'` 와 `output.error` 있음) | 위 `node.failed` 와 같다. `system_error` 를 APPEND 하고 에러 정보는 **`output.output.error`** 에서 꺼낸다. 전송 데이터의 `output` 은 노드 출력(`NodeHandlerOutput`) 전체라 도메인 값이 한 겹 아래에 있다([AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 `buildMultiTurnFinalOutput` 에러 종료 형태). 정보 추출기 재개 턴의 LLM 호출 실패는 이 경로로 온다. 엔진이 그 노드 실행을 `completed` 로 마감하기 때문이다([재개 턴 에러 마감 §정보 추출기는 LLM 호출 실패를 턴 결과로 돌려준다](CLE-EXEC-STATE-TURNFAIL.md#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다), [정보 추출기 노드 — 출력 구조와 에러 「에러」](../CLE-NODE-AI/CLE-NODE-EXTRACTOR-OUTPUT.md#에러-error)). SOP 에이전트의 재개 턴 에러는 `node.failed` 로 온다([SOP 에이전트 노드 — 출력과 절차 추적 「출력 케이스」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#출력-케이스)) | 에러 인라인 표시 |
 
 REPLACE 는 배열을 무조건 바꾸는 것이 아니라 **이어받을 값이 정해진 교체**다. Inv-1·Inv-4 를 깨지 않도록 이전 목록의 일부 상태를 보존한다. 이어받는 필드(`toolStatus`, `durationMs`, `error`)는 store 안 `ConversationItem` 의 런타임 필드(`codebase/frontend/src/lib/stores/execution-store.ts`)이고 대화 기록 항목 전송 스키마를 넓힌 것이 아니다. 이어받기는 먼저 도착한 라이브 이벤트 정보를 빈 스냅샷이 덮어쓰지 않게 하려는 규칙이다.
@@ -198,9 +198,9 @@ threadTurnsToConversationItems(turns, ownRow) ⊆ messagesToConversationItems(me
 | 같은 노드의 앞 행이 만들었고 대기 행이 그 대화를 이어 간다(마지막 턴 재시도) | 달지 않는다 |
 | `nodeId` 가 없거나, 같은 노드인데 대기 행의 `startedAt` 이 없다 | 달지 않는다 |
 
-- **이어 가는 행**: 대기의 메시지(`conversationConfig.messages`, 주입된 메시지 제외)에서 답이 있는 턴을 센다. 이 수가 대기 행이 시작한 뒤에 같은 노드가 스레드에 쌓은 답 있는 턴보다 많으면 앞 행의 대화를 이어 간 행이다. 두 수가 같아질 때까지 같은 노드에서 `failed` 로 끝난 앞 행을 가까운 것부터 거슬러 간다. 마지막으로 본 앞 행의 `startedAt` 부터 자기 항목으로 본다. 그래서 재시도를 되풀이한 행에서도 첫 행의 답까지 자기 항목이고 반복의 앞 회차는 아니다.
+- **이어 가는 행**: 대기의 메시지(`conversationConfig.messages`, 주입된 메시지 제외)에서 도구를 부르지 않은 AI 답을 센다. 이 수가 대기 행이 시작한 뒤에 같은 노드가 스레드에 쌓은 같은 종류의 답보다 많으면 앞 행의 대화를 이어 간 행이다. 도구를 부른 AI 메시지는 `includeToolTurns` 를 켠 노드만 스레드에 쌓으므로 양쪽에서 모두 뺀다. 두 수가 같아질 때까지 같은 노드에서 `failed` 로 끝난 앞 행을 가까운 것부터 거슬러 간다. 마지막으로 본 앞 행의 `startedAt` 부터 자기 항목으로 본다. 그래서 재시도를 되풀이한 행에서도 첫 행의 답까지 자기 항목이고 반복의 앞 회차는 아니다.
 - **합칠 때**: `mergeOrphanToolItems` 는 `prev` 가 다른 행의 대화면 거기서 가져온 항목에 표시를 단다. `appendStoredMessages` 는 새 행의 메시지를 붙일 때 화면에 남긴 앞 행의 항목에 표시를 단다([저장된 대화의 새 턴](CLE-EXEC-HYDRATION.md#저장된-대화의-새-턴)).
-- **쓰는 곳**: 검색 기록을 붙일 답을 고를 때만 쓴다. 턴을 셀 때 다른 행의 사용자 메시지는 화면의 턴 번호만 올리고 다른 행의 답은 세지 않는다. 주입된 메시지(`isInjected`)의 답도 다른 행의 답으로 본다. 말풍선의 모양은 같다.
+- **쓰는 곳**: 검색 기록을 붙일 답을 고를 때만 쓴다. 턴을 셀 때 다른 행의 사용자 메시지는 화면의 턴 번호만 올리고 다른 행의 답은 세지 않는다. 주입된 메시지(`isInjected`)의 답도 다른 행의 답으로 본다. 말풍선의 모양은 같다. 대기하는 노드의 끝난 앞 행(반복의 앞 회차 · 재시도하기 전의 행)을 고르면 실시간 대화가 아니라 그 행에 저장된 결과를 그리므로 이 표시를 쓰지 않는다. 대화가 에러로 끝나 실시간 대화가 화면에 남아 있을 때도 같다.
 - **시각**: 견주는 두 값은 모두 서버가 앱 시각으로 적는다([노드 실행](CLE-EXEC-DATA-MODEL.md#노드-실행)).
 
 ## 구현 위치
