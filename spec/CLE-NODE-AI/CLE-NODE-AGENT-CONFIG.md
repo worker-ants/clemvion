@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-CONFIG"
 title: "AI 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "59f267f5e90c79c92cb3f716a57b7a3b06bf41ae7ebb1f750bbf874f1dfbd67b"
+content_hash: "98718f1420ae9aaec310af23eea26a0a824752e96a8e391e79338305adee6d92"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-G26ZXA"
 source_paths: []
-mirror_sha256: "9d42aa654ad442efaa94b63e15919212c19aea19a89a054c4a105841bb084943"
-etag: "sha256-3c7a514e9ea14792881405dc50c2ef1c99275f4fd8b22edd84f6647e37c0aa0b"
+mirror_sha256: "931f3ea6222f11d5f55c507602c612f4a4d72c4d48a2e89db17be205d69895c4"
+etag: "sha256-919134baad90d05ee7fc4ea258512e41188473e75d677ecce61de68b7da84e68"
 ---
 ## 개요
 
@@ -37,7 +37,7 @@ etag: "sha256-3c7a514e9ea14792881405dc50c2ef1c99275f4fd8b22edd84f6647e37c0aa0b"
 | `ragTopK` | Integer | | 없음 | 주입 상한(선택). 비우면 동적 점수 컷(토큰 예산 + 내부 주입 상한 12)이 정한다([RAG 검색 §동적 점수 컷](../CLE-KB/CLE-KB-SEARCH.md#동적-점수-컷)). LLM 이 인자로 덮어쓸 수 있다. 리랭킹이 켜진 지식 저장소는 리랭크 뒤 적용 |
 | `ragThreshold` | Float | | `0.7` | 최소 유사도(0~1) 기본값. LLM 이 인자로 덮어쓸 수 있다. 리랭킹이 켜지면 리랭크 점수 임계 |
 | `mcpServers` | McpServerRef[] | | `[]` | MCP 지원 통합 목록(`mcp`·`cafe24`·`makeshop`). `cafe24`·`makeshop` 은 `Cafe24McpToolProvider`·`MakeshopMcpToolProvider` 가 in-process 도구 프로바이더로 동작. 대형 카탈로그는 노출 도구 목록 없이 쓰면 실패한다([도구 정의 크기 예산](CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산)) |
-| `maxToolCalls` | Integer | ✓ | `10` | 도구 호출 한도(지식 저장소·MCP·표시·일반 합산) |
+| `maxToolCalls` | Integer | ✓ | `10` | 한 턴의 도구 호출 한도(지식 저장소·MCP·표시·일반 합산). `0` 이거나 비어 있으면 `10` 을 쓴다. `maxTurns` 의 `0`(무제한)과 뜻이 다르다 |
 | `includeSystemContext` | Boolean | | `true` | 시스템 컨텍스트 접두 |
 | `systemContextSections` | String[] | | `['time', 'timezone']` | 접두 섹션(`time`·`timezone`·`workspace`·`node`) |
 | `contextScope` | `none` / `thread` / `lastN` | ✓ | `none` | 대화 맥락 범위. 메모리 전략이 `manual` 이 아니면 무효 |
@@ -126,7 +126,7 @@ etag: "sha256-3c7a514e9ea14792881405dc50c2ef1c99275f4fd8b22edd84f6647e37c0aa0b"
 |------|-------|------|---------|-----------|
 | `out` | Output | data | false | 정상 완료(조건 미매칭 또는 조건 0개) |
 | `{condition.id}` | `{condition.label}` | data | true | 해당 조건 매칭. 조건마다 1개 |
-| `error` | Error | data | false | LLM 오류·타임아웃·rate limit 등 모든 오류(단일 턴의 노드 LLM 설정 조회 실패는 예외. 범위는 표 아래 문단의 링크 문서가 정한다) |
+| `error` | Error | data | false | LLM 에러·타임아웃·rate limit 등 모든 에러(단일 턴의 노드 LLM 설정 조회 실패는 예외. 범위는 표 아래 문단의 링크 문서가 정한다) |
 
 **멀티턴**
 
@@ -135,7 +135,7 @@ etag: "sha256-3c7a514e9ea14792881405dc50c2ef1c99275f4fd8b22edd84f6647e37c0aa0b"
 | `{condition.id}` | `{condition.label}` | data | true | 해당 조건 매칭. 조건마다 1개 |
 | `user_ended` | User Ended | data | false | 사용자가 `execution.end_conversation` 으로 종료 |
 | `max_turns` | Max Turns | data | false | 턴 수가 `maxTurns` 에 닿음(`0` 이면 발생 안 함) |
-| `error` | Error | data | false | LLM 오류·타임아웃·rate limit 등 모든 오류 |
+| `error` | Error | data | false | LLM 에러·타임아웃·rate limit 등 모든 에러 |
 
 멀티턴에는 `out` 포트가 없다. 종료 사유가 늘 분명해 사유별 포트로 나눈다. 조건이 0개여도 같다. 포트 `type` 표기는 AI 노드와 코드 사이에 정의가 갈린다([AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항).
 
@@ -163,3 +163,4 @@ etag: "sha256-3c7a514e9ea14792881405dc50c2ef1c99275f4fd8b22edd84f6647e37c0aa0b"
 결정일: 2026-07-18
 
 원본 ND-AG-24 는 "멀티턴 조건 0개면 하위 호환으로 `out` + `error`" 라고 적어 포트 절과 코드와 맞지 않았다. 코드는 프런트엔드 `resolve-dynamic-ports.ts` 의 `aiAgentConditionalPorts` 가 멀티턴·조건 없음에서 `user_ended`·`max_turns`·`error` 만 내고, 백엔드 `multiTurnPortForEndReason` 도 어떤 종료 사유도 `out` 으로 보내지 않는다(`condition`·기본값은 방어적으로 `error`). 포트 절의 마이그레이션 규칙이 이미 옛 `out` 연결선을 다시 연결하라고 정해 하위 호환 `out` 은 구현된 적이 없다. 설계 번복이 아니라 어긋난 요구사항 문구를 지운 것이다.
+

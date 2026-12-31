@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-EXEC"
 title: "AI 에이전트 노드 — 실행 로직"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "a7965ca5e81dc07159ef4844e7463f3f56aa65f89b2a5cbec87f7b9576cffe83"
+content_hash: "4bf2e5435f01130ddeb7f2cf044a2382cb404908065c11a39587426ee300c098"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-G26ZXA"
 source_paths: []
-mirror_sha256: "4b535bad5f36230e42e770b6fa7d67ff57e19d1044292165c59a8c3511c17c33"
-etag: "sha256-427cab3a567aaf53ca26b49c70d8c42054bccbcc53a1eb606f40f820eed4f154"
+mirror_sha256: "ee7f8be544b28a4550c33e43a42f78aef10560415caffa0f4583d9f4c9853519"
+etag: "sha256-5c616b303a125756de3c60c5885f07b7bd41136347f4b2f2b6678ea0aac98a11"
 ---
 ## 개요
 
@@ -30,14 +30,14 @@ etag: "sha256-427cab3a567aaf53ca26b49c70d8c42054bccbcc53a1eb606f40f820eed4f154"
 
 1. **시스템 컨텍스트 접두**: `includeSystemContext !== false` 면 접두를 시스템 프롬프트 앞에 붙인다. 시간대는 [AI 노드 공통](CLE-NODE-AI-COMMON.md) 의 결정 순서를 따른다.
 2. **도구 준비**: 지식 저장소 도구와 MCP 도구(메타도구 포함)를 조건 도구와 함께 노출한다([RAG 검색](../CLE-KB/CLE-KB-SEARCH.md), [MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md)). 지식 저장소 검색은 LLM 이 도구를 부를 때만 실행한다. LLM 호출 전에 미리 검색하지 않는다.
-3. **에이전트 메모리 회수**(`persistent`, LLM 호출 전 동기): 메모리 범위 키 `(workspace_id, memoryKey ?? execution_id)` 로 `agent_memory` 에서 top-k 의미 검색(`memoryTopK`·`memoryThreshold`)을 해 결과를 시스템 프롬프트 안정 프리픽스에 넣는다. 회수 수는 `meta.memory.recalledCount` 다. 구현은 `AiMemoryManager.injectMemoryContext`, 단일 기준은 [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) 다.
+3. **에이전트 메모리 회수**(`persistent`, LLM 호출 전 동기): [메모리 범위 키](../CLE-AI/CLE-AI-MEMORY.md#메모리-범위-키)로 `agent_memory` 에서 top-k 의미 검색(`memoryTopK`·`memoryThreshold`)을 해 결과를 시스템 프롬프트 안정 프리픽스에 넣는다. 회수 수는 `meta.memory.recalledCount` 다. 구현은 `AiMemoryManager.injectMemoryContext`, 단일 기준은 [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) 다.
 4. **대화 맥락 주입**(LLM 호출 전)
     - `manual`: `contextScope ≠ 'none'` 이면 `ConversationThreadService.getThreadExcludingNode(context, this.nodeId)` 로 자기 턴을 뺀 스레드를 가져와 `messages` 모드면 messages 앞에, `system_text` 모드면 시스템 프롬프트 끝에(`thread-renderer`) 붙인다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). 길이 상한으로 버린 턴 수는 `meta.contextInjection.droppedTurns` 다. 대화 맥락 설정은 이 분기에서만 적용한다.
     - `summary_buffer`·`persistent`: working-memory(자기 이력 + 주입 스레드) 추정 토큰이 `memoryTokenBudget` 을 넘으면 오래된 턴부터 롤링 요약으로 줄인다. 추정은 언어 인식 휴리스틱이다(토큰당 문자 수: 라틴·ASCII 약 4, 한·중·일 약 1.7, 그 밖 약 3). provider tokenizer 정확 카운트가 아닌 근사이며, 지식 저장소 청킹의 `char/3`(`text-chunker`)과 다른 경로다. 요약 블록은 회수 블록과 같은 안정 프리픽스에, 압축하지 않은 최근 원문 턴은 휘발성 꼬리에 둔다. 요약은 임계치에 닿을 때만 갱신한다(매 턴 재요약 금지). 요약 LLM 호출은 `summaryModelConfigId` 설정을, 비어 있으면 노드 main LLM 을 쓴다. 요약은 `ConversationThread.runningSummary`·`summarizedUpToSeq` 에 둔다. `meta.memory.summarized`·`tokenBudgetUsed` 로 결과를 보인다.
 5. **`ai_user` 턴 누적**: `userPrompt` 를 풀어낸 직후 LLM 호출 전에 한 번 넣는다.
 6. **LLM 호출**: 시스템 프롬프트와 `userPrompt` 로 부르고 `tools` 에 위 도구를 싣는다. 진입점은 `executeSingleTurn` 이다.
 7. **`ai_assistant` 턴 누적**: 정상 종료면 최종 `output.result.response`(json 모드는 `JSON.stringify`)를, 조건으로 나갈 때도 분기 직전 마지막 응답을 넣는다. 도구 반복 중 assistant·tool 결과는 `includeToolTurns: true` 일 때만 넣는다.
-8. **에이전트 메모리 추출**(`persistent`, 턴 경계 비동기): 직전 턴에서 사실·선호를 background 로 추출해 `agent_memory` 에 저장한다. 응답 지연에 얹지 않는다. enqueue 는 `AiMemoryManager.scheduleMemoryExtraction`, background 격리는 `scheduleBackgroundBody` 의 턴 스냅샷 얕은 복사 불변식을 따른다. 멀티턴은 추출 기준점(`lastExtractionTurnSeq`) 뒤의 턴만 넣고 기준점을 옮긴다(새 턴이 없으면 건너뜀). 기준점의 저장 키 경로(`_resumeState.memoryState.lastExtractionTurnSeq` 와 평면 키 `_resumeState.lastExtractionTurnSeq`)는 정의가 갈린다([에이전트 메모리 미결 사항](../CLE-AI/CLE-AI-MEMORY.md#미결-사항)). 현재 구현은 `memoryState` 아래에 쓰고, 읽을 때 평면 키로 폴백한다. 추출 LLM 은 `extractionModelConfigId`, 비어 있으면 노드 `llmConfigId` → 기본 모델이다. 추출 항목 `{content, kind}`(fact·preference·entity), TTL, 의미 기반 중복 제거는 [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) 가 정한다. `summary_buffer` 는 이 단계가 없다.
+8. **에이전트 메모리 추출**(`persistent`, 턴 경계 비동기): 직전 턴에서 사실·선호를 background 로 추출해 `agent_memory` 에 저장한다. 응답 지연에 얹지 않는다. enqueue 는 `AiMemoryManager.scheduleMemoryExtraction`, background 격리는 `scheduleBackgroundBody` 의 턴 스냅샷 얕은 복사 불변식을 따른다. 멀티턴은 추출 기준점(`memoryState.lastExtractionTurnSeq`) 뒤의 턴만 넣고 기준점을 옮긴다(새 턴이 없으면 건너뜀). 추출 LLM 은 `extractionModelConfigId`, 비어 있으면 노드 `llmConfigId` → 기본 모델이다. 추출 항목 `{content, kind}`(fact·preference·entity), TTL, 의미 기반 중복 제거는 [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) 가 정한다. `summary_buffer` 는 이 단계가 없다.
 9. **도구 호출 처리**
     - a. 호출을 분류한다([도구 호출 분류](CLE-NODE-AGENT-TOOLS.md#도구-호출-분류)).
     - b. 조건 도구만 있으면 그 조건 포트로 바로 보낸다.
@@ -54,7 +54,7 @@ etag: "sha256-427cab3a567aaf53ca26b49c70d8c42054bccbcc53a1eb606f40f820eed4f154"
     - f. 지식 저장소·MCP 도구와 표시 전용 도구는 같은 턴 안에서 `Promise.all` 로 병렬 실행해 지연을 가장 긴 호출만큼으로 줄인다. `render_form` 은 차단형이라 직렬로 들어간다. tool_result 는 결과 순서대로 직렬로 넣어 누적이 결정적이다.
     - g. `maxToolCalls` 전까지 반복한다. 배치에 들어갈 때 남은 한도를 넘는 호출은 앞쪽부터 잘라내고 잘린 호출에 `tool_call_budget_exceeded` 를 돌려준다. Anthropic 의 tool_use ↔ tool_result 짝 요건 때문이다.
 10. **응답 변환**: `responseFormat=json` 이면 `JSON.parse` 하고, 실패하면 원문 문자열을 둔다.
-11. **출력**: 정상이면 `out`, 조건이 매칭되면 `{condition.id}`, LLM 오류면 `error` 포트다. LLM 호출이 실패하면 최종 `ai_assistant` 항목을 쌓지 않고 에이전트 메모리 추출도 예약하지 않는다. 5단계에서 쌓은 `ai_user` 항목은 남는다. 도구 기록(`includeToolTurns`)을 켰으면 실패 전 도구 반복의 assistant 항목과 도구 결과 항목도 남는다. 5단계 뒤에 노드가 취소되면 현재 구현도 같은 항목을 남긴다. 취소된 단일 턴의 항목을 어떻게 다룰지는 정하지 않았다([미결 사항](CLE-NODE-AGENT.md#미결-사항)). 출력 구조는 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 가 정한다.
+11. **출력**: 정상이면 `out`, 조건이 매칭되면 `{condition.id}`, LLM 에러면 `error` 포트다. LLM 호출이 실패하면 최종 `ai_assistant` 항목을 쌓지 않고 에이전트 메모리 추출도 예약하지 않는다. 5단계에서 쌓은 `ai_user` 항목은 남는다. 도구 기록(`includeToolTurns`)을 켰으면 실패 전 도구 반복의 assistant 항목과 도구 결과 항목도 남는다. 5단계 뒤에 노드가 취소되면 현재 구현도 같은 항목을 남긴다. 취소된 단일 턴의 항목을 어떻게 다룰지는 정하지 않았다([미결 사항](CLE-NODE-AGENT.md#미결-사항)). 출력 구조는 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 가 정한다.
 
 ### 멀티턴
 
@@ -84,12 +84,12 @@ stateDiagram-v2
     - c.bypass. **폼 우회**: `pendingFormToolCall` 이 있는데 `submit_message` 가 오면 폼 호출 tool_result 를 `{type:'cancelled', reason:'user_sent_message_instead'}` 로 채워 짝 요건을 맞추고, `pendingFormToolCall` 을 지우고, 텍스트를 일반 `ai_user` 턴으로 넣어 다음 LLM 을 부른다. LLM 은 취소를 알고 다음 행동을 스스로 정한다. 메시지 입력 칸은 늘 켜져 있어 폼 대신 텍스트를 보낼 수 있다.
     - c.fallback. **대기 중인 폼 호출이 없을 때(불변식 예외)**: 폼 제출 경로로 들어왔는데 `pendingFormToolCall` 이 없으면(직접 보낸 `submit_form`, 경합으로 늦게 온 제출 등) 버리지 않는다. 폼 JSON 을 일반 `ai_user` 메시지로 넣어 LLM 이 자연어로 답하게 하고 `logger.warn('[processMultiTurnMessage] form submission without pendingFormToolCall — fallback to plain user message', { executionId, nodeId, formData })` 를 남긴다. "`ai_form_render` 진입과 `pendingFormToolCall` 존재는 1:1" 불변식의 예외 경로다.
     - d. 지식 저장소가 있으면 LLM 이 부를 때 다시 검색한다.
-    - d.5. **맥락 적용**: `manual` 은 턴마다 다시 주입하지 않는다. `contextScope ≠ 'none'` 이면 첫 진입에서 messages 를 `[system, ...injectedThread]` 로 한 번 만들고 이후 턴은 그 뒤에 이어 쌓는다(`injectedThread` 는 자기 턴과 [이어받은 메시지](CLE-NODE-AGENT-CARRY.md#대화-맥락) 제외). `summary_buffer` 는 단일 턴 4단계의 롤링 요약만 매 턴 적용하고 회수·추출은 하지 않는다. `persistent` 는 회수(3단계)와 요약(4단계)을 매 턴 적용하고 턴 경계에서 추출(8단계)도 한다.
+    - d.5. **맥락 적용**: `manual` 은 턴마다 다시 주입하지 않는다. `contextScope ≠ 'none'` 이면 첫 진입에서 messages 를 `[system, ...injectedThread]` 로 한 번 만들고 이후 턴은 그 뒤에 이어 쌓는다(`injectedThread` 는 자기 턴과 [이어받은 메시지](CLE-NODE-AGENT-CARRY.md#대화-맥락) 제외). `summary_buffer` 는 단일 턴 4단계의 롤링 요약만 매 턴 적용하고 회수·추출은 하지 않는다. `persistent` 는 회수(3단계)와 요약(4단계)을 매 턴 적용하고 턴 경계에서 추출(8단계)도 한다. 되살린 턴의 메모리 범위 키와 설정은 [멀티턴 대화의 메모리 설정](../CLE-AI/CLE-AI-MEMORY.md#멀티턴-대화의-메모리-설정) 을 따른다.
     - d.6. **누적 messages 물리 압축**(`summary_buffer`·`persistent`): 요약이 오래된 턴을 새로 덮으면(`summarizedUpToSeq` 전진) 다음 턴 `messages` 에서 그 교환을 지운다. `user` 메시지 경계에서만 잘라 tool_use ↔ tool_result 짝을 지킨다. 남는 것은 `system`(요약 포함)과 휘발성 꼬리다. 지운 수는 `meta.memory.compactedMessages` 다. `manual` 은 누적 messages 를 바꾸지 않는다.
     - e. LLM 을 부르고 도구·조건을 단일 턴 9단계와 같이 처리한다.
     - f. 조건을 채우면 그 포트로 보내고 끝낸다. 채우지 못하면 AI 응답을 WebSocket 으로 보낸다.
     - g. 종료 조건을 채우지 못하면 `output.result.messages` 를 누적 상태로 갱신하고 다시 `waiting_for_input` 으로 들어간다.
-3. **종료 조건**(하나라도 채우면 끝냄): 조건 도구 호출 → `{condition.id}`, `execution.end_conversation` → `user_ended`, `maxTurns` 도달(`0` 무제한) → `max_turns`, LLM 오류·rate limit·LLM 호출 타임아웃 → `error`. 사용자 응답은 타임아웃 없이 기다린다.
+3. **종료 조건**(하나라도 채우면 끝냄): 조건 도구 호출 → `{condition.id}`, `execution.end_conversation` → `user_ended`, `maxTurns` 도달(`0` 무제한) → `max_turns`, LLM 에러·rate limit·LLM 호출 타임아웃 → `error`. 사용자 응답은 타임아웃 없이 기다린다.
 4. **종료 시** 사유의 포트로 출력하고 워크플로우 실행을 이어 간다.
 
 **활성 폼의 화면**: `render_form` 이 활성인 동안 폼 입력 화면은 별도 표면이 아니라 assistant 턴 `presentations[*]` 의 `type: 'form'` 자리에 인라인으로 그린다. `toolCallId` 로 활성 폼과 제출된 폼을 가르는 규칙은 [Presentation 노드 공통 §입력 대기 여부](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#입력-대기-여부), 화면은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 가 정한다.
@@ -182,3 +182,4 @@ dry-run 여부는 도구 프로바이더 실행 문맥의 `ProviderExecCtx.dryRu
 ### 멀티턴 누적 messages 물리 압축
 
 처음에는 멀티턴 요약을 system 프리픽스에 더하기만 하고 누적 `messages` 는 지우지 않았다(짝이 깨질 걱정). 그러면 누적 messages 가 계속 늘어 절감이 프리픽스에 그쳤다. 모든 tool_use 의 tool_result 는 다음 `user` 메시지 전에 끝나므로, `user` 경계에서만 자르면 짝을 가르지 않고 오래된 교환을 지울 수 있다. `manual` 은 대상이 아니다.
+

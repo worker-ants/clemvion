@@ -2,19 +2,19 @@
 id: "CLE-AI-MEMORY-ADMIN"
 title: "에이전트 메모리 — 관리 API · 화면"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-MEMORY"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-MEMORY"]
 area: "CLE-AI"
-content_hash: "6ca0487c4e33eca903946a9445d97b4c118eb62cabef375c285b424375968459"
+content_hash: "1ffa9f9a3d82aaa1499df0c0faa9d6ac3cb0446c85b850324240098aaaf415a9"
 read_as: "approved_fallback"
-task: "CLE-T-7CX8FM"
+task: "CLE-T-G26ZXA"
 source_paths: []
-mirror_sha256: "fd3147fd6bb8e9f5a1442c0775ae7f84dcc30cf9b2403df7de072f9ca53628be"
-etag: "sha256-6631d9dd2b92a4ed6af77ee0c5dfcfa72c9a3518179a6b2d5682c371a2f8137b"
+mirror_sha256: "fd3f981ec174fd743c80ea5a9e6c0047053cfcb501dbe02fc5f21a655d25b8b7"
+etag: "sha256-59d11a6b22f9a7f06f1f5f0c25faeabea56ba6a6a41b393daaad846ce93b34ae"
 ---
 ## 개요
 
@@ -78,8 +78,9 @@ cross-origin(웹채팅 위젯, 외부 앱)에서 브라우저는 기본으로 �
 
 ### 관리 화면을 노드 에디터 밖 별도 화면으로 둔 이유
 
-메모리는 메모리 범위 키(`memoryKey ?? execution_id`) 단위로 실행을 가로질러 쌓이므로 특정 워크플로우나 노드에 속하지 않는다. 그래서 노드 에디터 안이 아니라 지식 저장소처럼 워크스페이스 수준 관리 화면으로 둔다.
+메모리는 [메모리 범위 키](CLE-AI-MEMORY.md#메모리-범위-키) 단위로 실행을 가로질러 쌓이므로 특정 워크플로우나 노드에 속하지 않는다. 그래서 노드 에디터 안이 아니라 지식 저장소처럼 워크스페이스 수준 관리 화면으로 둔다.
 
 ### 조회는 뷰어 이상, 삭제는 편집자 이상으로 둔 이유
 
 메모리 내용은 운영 점검 정보라 멤버가 볼 수 있어야 한다. 삭제는 되돌릴 수 없는 영구 삭제이므로 지식 저장소 삭제와 같이 편집자 이상으로 제한한다.
+

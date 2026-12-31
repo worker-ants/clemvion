@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-MULTI"
 title: "AI 에이전트 노드 출력 — 멀티턴"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "8411035d563a2767d12cd7c18b5304987f7740d7b0d81b908416f98567510387"
+content_hash: "bd45c1fbd99c530441f1ef5f953a36b601c0f66c1db121197a8573ac55e02031"
 read_as: "approved_fallback"
-task: "CLE-T-0PKK78"
+task: "CLE-T-G26ZXA"
 source_paths: []
-mirror_sha256: "14236a808cb860c5c7906c1e3668e723956d35c97d50912fb9dea229d078b17a"
-etag: "sha256-46202b2fc502893a7350d90361812a606a47353908f41101a2d518e0067dd41c"
+mirror_sha256: "366d4c90c76bddf2f362a387c3cea20a917c43a66b5df7fdbb0172aee62e9c63"
+etag: "sha256-cf9b641c42e038e9115a98b740e0e04410f1a34c60ba62d3ae3f9d7b8499a155"
 ---
 ## 개요
 
@@ -108,6 +108,8 @@ etag: "sha256-46202b2fc502893a7350d90361812a606a47353908f41101a2d518e0067dd41c"
 | `_resumeState` | 한 턴 처리 구간 안에서만 있다. park 는 늘 코루틴·컨텍스트를 풀므로 턴 사이에 메모리에 남지 않는다. DB 영속 때 AI 턴 처리(`AiTurnOrchestratorService`)가 전체 상태를 무조건 지운다(자격 증명·rawConfig·턴 디버그를 담을 수 있음) | 비영속 | 다음 턴 재개 때 rehydration 이 `_resumeCheckpoint` 에서 다시 만든다. 턴 처리 뒤 새 `_resumeCheckpoint` 로 갱신한다 |
 | `_resumeCheckpoint` (AI 에이전트·정보 추출기, 정보 추출기는 `partialResult`·`collectionRetryCount` 추가) | 입력 대기 진입과 매 턴 영속 시점에 엔진이 `_resumeState` 의 자격 증명을 뺀 부분집합을 싣는다. 저장 때 지우지 않고 남긴다. `_retryState` 와 같은 배제 정책이지만 TTL(`expiresAt`)이 없고(대화는 오래 뒤에도 재개 가능) `lastUserMessage` 가 없다(재개 때 도착한 메시지를 그대로 처리) | `NodeExecution.outputData._resumeCheckpoint` | 매 턴 재개 때 엔진이 읽는다. 같은 인스턴스·재시작·다른 인스턴스 모두 rehydration 한 경로다. `schemaVersion` 검사 → 맥락 결합 필드 재유도(조작 필드는 `node.config` 재평가, 식별 필드 `workflowId`·`nodeExecutionId`·`workspaceId` 는 호출 측 컨텍스트, `dryRun` 은 `variables.__dryRun`) → `_resumeState` 재구성(핵심 필드가 없으면 기본값 보강) → 멀티턴 반복 재진입. 없거나 손상되거나 미래 버전이면 우아하게 초기화한다(`RESUME_INCOMPATIBLE_STATE`) |
 | `_retryState` | 재시도 가능 에러로 끝날 때 `buildMultiTurnFinalOutput` 이 싣는다. 저장 때 지우지 않고 남긴다 | `NodeExecution.outputData._retryState` | WS `execution.retry_last_turn` 이 `nodeExecutionId` 로 찾아 `expiresAt` 을 확인하고 새 NodeExecution 행을 만들어 멀티턴 반복에 다시 들어간다. TTL 이 지나거나 한 번 쓰면 `RETRY_STATE_NOT_FOUND` 로 응답한다 |
+
+메모리 범위 키와 추출 기준점은 저장해 이어받는다([멀티턴 대화의 메모리 설정](../CLE-AI/CLE-AI-MEMORY.md#멀티턴-대화의-메모리-설정)).
 
 앞 노드의 고객 메시지를 이어받은 노드는 세 필드에 `carriedMessage` 가 더 있고 첫 턴이 끝날 때까지는 `carriedOver` 도 있다([고객 메시지 이어받기](CLE-NODE-AGENT-CARRY.md#출력과-상태)).
 
@@ -394,4 +396,5 @@ form · buttons 경로만 `resumed` 스냅샷을 내던 계약을 사람 결정�
 결정일: 2026-12-20
 
 핸들러는 전부터 폼 정보를 `output.interaction` 에 실었지만 이 문서의 입력 대기 표에는 없었다. 실행 화면을 새로 열면 대기 이벤트를 받지 못하므로 화면은 저장된 이 필드로 폼을 복원한다. 화면이 읽는 값이 되었으므로 계약으로 적었다. 이 값은 사용자 입력 기록이 아니라서 노드 출력 규약 Principle 4 의 예외다. 구현이 먼저 있어 이름과 자리를 그대로 두었다. `output.interaction` 이 있는지만 보고 재개된 출력이라고 판단하면 안 되고 `status` 나 `type` 을 봐야 한다. 저장 형태와 조회 응답의 마스킹은 바꾸지 않았다. 이 결정은 NERV Task `CLE-T-G4RZ2Y` 에서 내렸다.
+
 

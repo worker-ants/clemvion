@@ -2,19 +2,19 @@
 id: "CLE-AI-MEMORY-PIPELINE"
 title: "에이전트 메모리 — 추출 · 회수 · 정리"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-MEMORY"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-MEMORY"]
 area: "CLE-AI"
-content_hash: "62ff85115f44f59f26cf575f0ee8a8ddc00c983920c643ff3a95b871c15008da"
+content_hash: "1d2e577332565cc19765f8b713169504d3a05301465c0f45194d3039e4271ed2"
 read_as: "approved_fallback"
-task: "CLE-T-95K2Q9"
+task: "CLE-T-G26ZXA"
 source_paths: []
-mirror_sha256: "41d2b677938f44159231d574437b525971ecb1313ff7ea2eefab70b9282789d0"
-etag: "sha256-567cbf177e443aecb8f762252c45e32ea175f76a22675301bb2a5a7fcf6c150e"
+mirror_sha256: "54df0852f520c89dbb9ae8be0eefab45edf6d39cbe9298b8e7212c48787d7c1f"
+etag: "sha256-38da3a38d23aea7821cbe5ac30d9a891757c749a5641df67266af13ed8259a3c"
 ---
 ## 개요
 
@@ -64,7 +64,7 @@ sequenceDiagram
 
 ### 증분 추출
 
-멀티턴은 턴마다 대화 스레드 전체를 다시 추출하지 않고, 직전 추출 뒤에 새로 쌓인 대화 기록 항목만 추출한다. 추출 기준점(`lastExtractionTurnSeq`)은 직전 추출이 다룬 마지막 대화 기록 항목의 `seq` 다. 멀티턴 재개 상태(`_resumeState`)에 영속한다. 저장 키 경로는 정의가 갈린다. [미결 사항](CLE-AI-MEMORY.md#미결-사항) 참조.
+멀티턴은 턴마다 대화 스레드 전체를 다시 추출하지 않고, 직전 추출 뒤에 새로 쌓인 대화 기록 항목만 추출한다. 추출 기준점(`lastExtractionTurnSeq`)은 직전 추출이 다룬 마지막 대화 기록 항목의 `seq` 다. 재개 상태의 `memoryState.lastExtractionTurnSeq` 에 저장한다([멀티턴 대화의 메모리 설정](CLE-AI-MEMORY.md#멀티턴-대화의-메모리-설정)).
 
 - 턴 경계마다 `seq > 추출 기준점` 인 항목만 스냅샷해 큐에 넣고, 수락되면 스냅샷의 최대 `seq` 로 기준점을 전진시킨다.
 - 새 항목이 없으면 큐에 넣지 않고 기준점도 그대로 둔다.
@@ -266,3 +266,4 @@ sequenceDiagram
 - 임베딩 모델을 바꾸면 새로 저장하는 메모리는 새 차원으로 쌓인다. 회수는 쿼리 임베딩과 같은 차원의 행만 보므로 옛 차원 행은 조용히 회수에서 빠진 채 정리된다.
 
 지식 저장소식 일괄 재임베딩 작업을 메모리에도 두는 안은 기각했다. 곧 지워질 행을 다시 임베딩하는 셈이라 비용 대비 이득이 낮고 관리 표면이 복잡해진다. 영구 보존이 필요한 사실은 처음부터 지식 저장소 문서로 올리는 것이 제품 모델에 맞다. "비대칭 모델을 도입하면 재임베딩해야 한다" 는 영구 문서의 원칙이고, 성질이 다른 에이전트 메모리는 따르지 않도록 따로 정했다. 두 결정은 충돌이 아니라 도메인에 따른 분화다.
+
