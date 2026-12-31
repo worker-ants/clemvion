@@ -190,6 +190,8 @@ AI Agent / Information Extractor runs in Multi Turn mode appear on the timeline 
 
 Per-turn call records of Multi Turn AI Agents and Information Extractors are kept for the latest 50 turns. When the records grow large, the request content of older turns is removed first, and the Request tab shows **No request payload**. If they are still too large, whole records of older turns are removed. The node-wide token totals still include the removed turns, while the LLM call count covers only the remaining records. Cards shown in the conversation, such as tables and charts, are also removed oldest first when they pile up.
 
+When a multi-turn conversation fails with an LLM error, you can still see the LLM calls that finished earlier in the failed turn, and the token totals include them. The failed call has no response, so it isn't recorded or counted. The result of a **[Retry]** doesn't include calls from the failed turn, so check the failed node's result for those.
+
 <Callout type="tip">
 Text Classifier is a single-call node, so the timeline has no assistant messages for it. Instead, check the `LLM Usage` tab at the node level for token and model info.
 </Callout>
