@@ -210,7 +210,7 @@ export class AiMemoryManager {
       const queryText = args.queryText?.trim()
         ? args.queryText
         : args.finalSystemPrompt;
-      // 회수 임베딩 출처 — 노드 llmConfigId (요약/추출과 동일, scope-freeze §3).
+      // 회수 임베딩은 노드 설정의 `embeddingModelConfigId` 로 만든다. 요약 · 추출에 쓰는 LLM 설정과 다르다.
       // recall 은 서비스 내부에서 이미 graceful (빈 배열) 이지만, 회수 실패가
       // 응답 경로를 깨면 안 되므로 여기서도 방어적으로 삼킨다 (defense-in-depth).
       try {

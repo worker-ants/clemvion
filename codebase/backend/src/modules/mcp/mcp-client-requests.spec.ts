@@ -48,14 +48,50 @@ describe('McpClientService against a real server', () => {
   });
 
   describe('connect', () => {
+    const CONNECT_TIMEOUT_MS = 80;
+
+    /**
+     * 서버가 `method` 를 받은 뒤에만 연결 한도의 시간을 흘린다. 실제 시간으로 재면 느린 기계에서는 요청이 닿기 전에
+     * 한도가 지난다.
+     */
+    async function timeOutAfter(
+      method: string,
+    ): Promise<{ server: FakeMcpServer; err: unknown }> {
+      let markReceived = (): void => undefined;
+      const received = new Promise<void>((resolve) => {
+        markReceived = resolve;
+      });
+      const server = await start({
+        respond: (message) => {
+          if (message.method !== method) return undefined;
+          markReceived();
+          return 'silent';
+        },
+      });
+      jest.useFakeTimers({
+        doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+      });
+      try {
+        const settled = jest.fn();
+        const outcome = caught(
+          client({ 'mcp.connectTimeoutMs': CONNECT_TIMEOUT_MS }).connect({
+            url: server.url,
+            authType: 'none',
+          }),
+        );
+        void outcome.then(settled);
+        await received;
+        await jest.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS - 1);
+        expect(settled).not.toHaveBeenCalled();
+        await jest.advanceTimersByTimeAsync(1);
+        return { server, err: await outcome };
+      } finally {
+        jest.useRealTimers();
+      }
+    }
+
     it('답하지 않는 서버는 연결 한도에서 TimeoutError 로 끊고 연결을 닫는다', async () => {
-      const server = await start(silentOn('initialize'));
-      const err = await caught(
-        client({ 'mcp.connectTimeoutMs': 80 }).connect({
-          url: server.url,
-          authType: 'none',
-        }),
-      );
+      const { server, err } = await timeOutAfter('initialize');
       expect(err).toBeInstanceOf(TimeoutError);
       expect(server.received('initialize')).toHaveLength(1);
       // MCP 규격은 initialize 요청의 취소 통지를 금지한다. 통지 없이 연결만 닫는다.
@@ -64,13 +100,7 @@ describe('McpClientService against a real server', () => {
     }, 5_000);
 
     it('initialized 통지에 답하지 않아도 연결 한도에서 끊는다', async () => {
-      const server = await start(silentOn('notifications/initialized'));
-      const err = await caught(
-        client({ 'mcp.connectTimeoutMs': 80 }).connect({
-          url: server.url,
-          authType: 'none',
-        }),
-      );
+      const { err } = await timeOutAfter('notifications/initialized');
       expect(err).toBeInstanceOf(TimeoutError);
     }, 5_000);
 

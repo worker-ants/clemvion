@@ -28,6 +28,7 @@ import { rethrowIfNodeCancelled } from '../shared/llm-cancellation';
 import {
   extractorMaxTurnsOf,
   extractorMemorySettingsOf,
+  extractorMemoryStrategyOf,
   maxCollectionRetriesOf,
 } from '../shared/multi-turn-settings';
 import type { ThreadHolder } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
@@ -276,13 +277,6 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       : undefined;
   }
 
-  /** Resolve memoryStrategy from config — `manual` (default) | `persistent`. */
-  private resolveMemoryStrategy(
-    config: Record<string, unknown>,
-  ): 'manual' | 'persistent' {
-    return config.memoryStrategy === 'persistent' ? 'persistent' : 'manual';
-  }
-
   /**
    * persistent 회수 (spec/5-system/17-agent-memory.md §4) — 추출 LLM 콜 직전에
    * 1회 동기 호출. 이전 세션에서 추출·저장된 사실을 top-k 의미검색으로 회수해
@@ -466,7 +460,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
     // persistent 회수 (spec/5-system/17-agent-memory.md §4) — contextScope 주입
     // 위에 별도 안정 프리픽스(recall 블록)를 system 메시지에 append 한다. manual
     // (기본) 이면 no-op (recall 미호출, messages 불변 — 회귀 불변식).
-    const memoryStrategy = this.resolveMemoryStrategy(config);
+    const memoryStrategy = extractorMemoryStrategyOf(config);
     const recalledSystemContent =
       singleTurnMessages.find((m) => m.role === 'system')?.content ??
       systemPrompt;

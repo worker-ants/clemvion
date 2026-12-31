@@ -4,7 +4,7 @@
  * .turnDebugHistory[]`)을 노드별로 이름만 다르게 중복 정의하던 것을 단일 진실로
  * 통일한다 (shared/conversation-thread 선례). 행위·DB 직렬화 shape 무변.
  *
- * SoT: spec/5-system/6-websocket-protocol.md §4.4.
+ * 정본: CLE-NODE-AGENT-OUTPUT-DEBUG 「LLM 호출 기록 (`meta.turnDebug`)」.
  */
 
 /**

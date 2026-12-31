@@ -15,6 +15,10 @@ import {
   DEFAULT_MEMORY_TOP_K as SHARED_DEFAULT_MEMORY_TOP_K,
   DEFAULT_MEMORY_THRESHOLD as SHARED_DEFAULT_MEMORY_THRESHOLD,
 } from '../shared/agent-memory-schema.js';
+import {
+  DEFAULT_AGENT_MAX_TURNS,
+  DEFAULT_MAX_TOOL_CALLS,
+} from '../shared/multi-turn-settings.js';
 import { PRESENTATION_TYPES } from '../../../shared/conversation-thread/conversation-thread.types';
 
 /**
@@ -386,7 +390,7 @@ export const aiAgentNodeConfigSchema = z
     maxToolCalls: z
       .number()
       .int()
-      .default(10)
+      .default(DEFAULT_MAX_TOOL_CALLS)
       .meta({
         ui: {
           label: 'Max Tool Calls',
@@ -468,7 +472,7 @@ export const aiAgentNodeConfigSchema = z
     maxTurns: z
       .number()
       .int()
-      .default(20)
+      .default(DEFAULT_AGENT_MAX_TURNS)
       .meta({
         ui: {
           label: 'Max Turns',

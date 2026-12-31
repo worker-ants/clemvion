@@ -4,7 +4,7 @@ import type { OpScopeStatus } from './integration-ops.types.js';
 /**
  * 통합 자격 증명이 받은 권한 범위 판정([CLE-NODE-INT-COMMON-OPS-RESULT] 「권한 범위」).
  *
- * 실행 층의 `scopeStatus` 와 실행 층 인스턴스가 없는 설정 시점 경로(저장할 때의 도구 payload 경고)가 함께 쓴다.
+ * 실행 층의 `scopeStatus` 와 실행 층 인스턴스가 없는 도구 payload 예산 경고(`tool-payload-save-warning.ts`)가 함께 쓴다.
  */
 
 /**

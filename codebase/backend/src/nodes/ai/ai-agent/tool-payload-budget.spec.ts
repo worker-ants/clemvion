@@ -261,7 +261,7 @@ describe('tool-payload-budget', () => {
     });
   });
 
-  describe('toolBudgetStrictSave (저장 시점 severity 승격 opt-in)', () => {
+  describe('toolBudgetStrictSave (도구 payload 예산 경고의 심각도 승격)', () => {
     it('defaults to false when unset', () => {
       delete process.env.AI_AGENT_TOOL_BUDGET_STRICT_SAVE;
       expect(toolBudgetStrictSave()).toBe(false);

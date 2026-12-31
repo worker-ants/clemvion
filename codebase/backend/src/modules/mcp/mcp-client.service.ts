@@ -273,9 +273,9 @@ const FORBIDDEN_HEADER_NAMES = new Set(
  * the hands of the caller. AI Agent uses one session per node execution
  * (see `spec/5-system/11-mcp-client.md §4`).
  *
- * A process-wide semaphore (`MCP_MAX_CONCURRENT_CONNECTIONS`, default 20)
- * caps the number of simultaneous outbound MCP connections so a single
- * workspace cannot exhaust the Node event loop's connection capacity.
+ * 동시에 진행하는 `connect` 수를 백엔드 프로세스 전체에서 세마포어 하나(`MCP_MAX_CONCURRENT_CONNECTIONS`, 기본 20)로
+ * 제한한다. 워크스페이스마다 따로 세지 않아서 한 워크스페이스가 연결을 몰아 열면 다른 워크스페이스도 기다린다. 연결이
+ * 끝난 세션은 세지 않는다.
  *
  * 서버의 응답은 읽기 한도(`MCP_MAX_READ_BYTES`)까지만 읽는다. 세션의 어느 요청이든 응답이 한도를 넘으면 그 요청만
  * `McpReadLimitExceededError` 로 실패하고 세션은 남는다.

@@ -104,8 +104,8 @@ describe('Cafe24McpToolProvider', () => {
     );
   });
 
-  // 저장 시점(config-time) 경고가 재사용하는 pure 추출 함수 — buildTools(런타임)
-  // 와 동일 매핑을 내야 drift 0 계약이 성립한다 (spec §4.2/§10).
+  // 도구 payload 예산 경고가 재사용하는 순수 추출 함수다. 실행할 때의 buildTools 와 같은 매핑을 내야
+  // 경고가 실제로 보낼 도구를 기준으로 판정한다(CLE-NODE-AGENT-TOOLS 「도구 정의 크기 예산」).
   describe('buildCafe24ToolDefsForIntegration (config-time pure 재현)', () => {
     it('produces the exact same tools as buildTools for a connected integration', async () => {
       const integration = makeIntegration();

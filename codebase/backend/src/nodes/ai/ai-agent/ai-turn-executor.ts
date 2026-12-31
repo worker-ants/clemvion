@@ -575,6 +575,26 @@ interface TurnOutputAccumulators {
   toolCallTraces: ToolCallTrace[];
 }
 
+/** 멀티턴의 턴 하나를 `meta.turnDebug[]` 에 남길 기록으로 만든다. */
+function agentTurnDebugEntryOf(
+  turnIndex: number,
+  totalDurationMs: number,
+  {
+    llmCalls,
+    toolCallTraces,
+    turnRagAcc,
+  }: Pick<TurnOutputAccumulators, 'llmCalls' | 'toolCallTraces' | 'turnRagAcc'>,
+): AgentTurnDebugEntry {
+  return {
+    turnIndex,
+    llmCalls,
+    totalDurationMs,
+    ...(toolCallTraces.length > 0 ? { toolCalls: [...toolCallTraces] } : {}),
+    ragSources: turnRagAcc.getSources(),
+    ragDiagnostics: turnRagAcc.getDiagnostics(),
+  };
+}
+
 /**
  * 단일 턴의 thread 주입 결과. {@link AiTurnExecutor.applySingleTurnMemoryInjection}
  * 이 반환하고 {@link AiTurnExecutor.buildSingleTurnMeta} ·
@@ -1438,7 +1458,7 @@ export class AiTurnExecutor {
     toolCallCount: number;
     accumulators: TurnOutputAccumulators;
     singleTurnStartedAt: number;
-    rawConfig: Record<string, unknown> | undefined;
+    rawConfig: Record<string, unknown>;
   }): Promise<NodeHandlerOutput> {
     const {
       result,
@@ -2536,13 +2556,11 @@ export class AiTurnExecutor {
     const resumeState = this.narrowResumeState(state);
     const {
       ragAcc,
-      turnRagAcc,
       mcpDiagnosticsAcc,
       presentationPayloads,
       presentationCalls,
       presentationSchemaViolations,
       llmCalls,
-      toolCallTraces,
     } = accumulators;
     const reason = this.conditionEvaluator.extractConditionReason(
       // caller 의 while 가드가 toolCalls?.length 를 보장하므로 `?? []` 는 실제
@@ -2571,17 +2589,9 @@ export class AiTurnExecutor {
     // condition-route turn duration 단일 캡처 — trace
     // durationMs 와 turnDebug 가 동일 시각을 참조하도록.
     const condRouteDurationMs = Date.now() - turnStartedAt;
-    const condTurnDebugEntry: AgentTurnDebugEntry = {
-      turnIndex: turnCount,
-      llmCalls,
-      totalDurationMs: condRouteDurationMs,
-      ...(toolCallTraces.length > 0 ? { toolCalls: [...toolCallTraces] } : {}),
-      ragSources: turnRagAcc.getSources(),
-      ragDiagnostics: turnRagAcc.getDiagnostics(),
-    };
     const condTurnDebugHistory = appendTurnDebug(
       resumeState.turnDebugHistory ?? [],
-      condTurnDebugEntry,
+      agentTurnDebugEntryOf(turnCount, condRouteDurationMs, accumulators),
     );
 
     return this.buildConditionOutput(
@@ -3238,17 +3248,13 @@ export class AiTurnExecutor {
     totalOutputTokens += turnUsage.outputTokens;
     totalThinkingTokens += turnUsage.thinkingTokens;
 
-    const turnDebugEntry: AgentTurnDebugEntry = {
-      turnIndex: turnCount,
-      llmCalls,
-      totalDurationMs: turnDurationMs,
-      ...(toolCallTraces.length > 0 ? { toolCalls: [...toolCallTraces] } : {}),
-      ragSources: turnRagAcc.getSources(),
-      ragDiagnostics: turnRagAcc.getDiagnostics(),
-    };
     const turnDebugHistory = appendTurnDebug(
       resumeState.turnDebugHistory ?? [],
-      turnDebugEntry,
+      agentTurnDebugEntryOf(turnCount, turnDurationMs, {
+        llmCalls,
+        toolCallTraces,
+        turnRagAcc,
+      }),
     );
     const allPresentations = appendPresentations(
       resumeState.allPresentations,
@@ -3463,12 +3469,15 @@ export class AiTurnExecutor {
       /** 이 노드가 마지막으로 이어받은 고객 메시지(CLE-NODE-AGENT-CARRY 「출력과 상태」). */
       carriedMessage?: CarriedMessage | null;
     },
-    turnDebug?: {
-      llmCalls?: unknown[];
-      totalDurationMs?: number;
-    },
-    turnDebugHistory?: unknown[],
-    rawConfig?: Record<string, unknown>,
+    turnDebug:
+      | {
+          llmCalls?: unknown[];
+          totalDurationMs?: number;
+        }
+      | undefined,
+    turnDebugHistory: unknown[] | undefined,
+    // `config` 에 에코할 설정. 재개한 턴은 `echoSourceOf` 로 얻는다.
+    echoSource: Record<string, unknown>,
     errorPayload?: { code: string; message: string; details?: unknown },
     /**
      * spec/4-nodes/3-ai/1-ai-agent.md §7.9 + spec/5-system/4-execution-engine.md
@@ -3556,7 +3565,7 @@ export class AiTurnExecutor {
           )
         : undefined;
     return {
-      config: buildAiAgentConfigEcho(rawConfig ?? {}, {
+      config: buildAiAgentConfigEcho(echoSource, {
         mode: 'multi_turn',
         model: metadata.model,
       }),
@@ -3724,12 +3733,15 @@ export class AiTurnExecutor {
       /** 이 노드가 마지막으로 이어받은 고객 메시지(CLE-NODE-AGENT-CARRY 「출력과 상태」). */
       carriedMessage?: CarriedMessage | null;
     },
-    turnDebug?: {
-      llmCalls?: unknown[];
-      totalDurationMs?: number;
-    },
-    turnDebugHistory?: unknown[],
-    rawConfig?: Record<string, unknown>,
+    turnDebug:
+      | {
+          llmCalls?: unknown[];
+          totalDurationMs?: number;
+        }
+      | undefined,
+    turnDebugHistory: unknown[] | undefined,
+    // `config` 에 에코할 설정. 재개한 턴은 `echoSourceOf` 로 얻는다.
+    echoSource: Record<string, unknown>,
     // 설정에 `mode` 를 적지 않았을 때 에코에 실을 값. 단일 턴도 이 함수로 끝난다(CLE-T-AMTCYH).
     defaultMode: 'single_turn' | 'multi_turn' = 'multi_turn',
   ): NodeHandlerOutput {
@@ -3737,7 +3749,7 @@ export class AiTurnExecutor {
     const lastResponse = lastMsg?.content ?? '';
 
     return {
-      config: buildAiAgentConfigEcho(rawConfig ?? {}, {
+      config: buildAiAgentConfigEcho(echoSource, {
         mode: defaultMode,
         model: metadata.model,
       }),
@@ -3791,11 +3803,9 @@ export class AiTurnExecutor {
   }
 
   /**
-   * spec/5-system/11-mcp-client.md §6.2 — MCP 진단 누적기를 `meta.mcpDiagnostics`
-   * 구조화 객체로 환원해 emit 할 때 쓰는 helper. MCP 가 이 노드 실행에서 1회도
-   * 시도되지 않았으면 omit (정상 케이스에 noise 추가 안 함). 시도됐으면
-   * `attempted`/`serverCount`/`toolCalls`/`resourceReads`/`promptGets`/
-   * `serverSummaries`/`errors` 전체를 emit (finalizeMcpDiagnostics).
+   * MCP 진단 누적기를 `meta.mcpDiagnostics` 객체로 바꾼다(CLE-INT-MCP-TOOLS 「진단 누적 (`mcpDiagnostics`)」).
+   * 누적기에 모인 것이 없으면 `undefined` 라 키를 싣지 않는다. 멀티턴은 턴마다 누적기를 새로 만들어서 대화 전체의 합이
+   * 아니고 마지막 턴의 값이다.
    */
   private static buildMcpDiagnosticsMeta(
     acc: McpDiagnosticsAccumulator | undefined,

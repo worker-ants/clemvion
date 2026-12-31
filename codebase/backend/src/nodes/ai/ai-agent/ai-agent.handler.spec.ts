@@ -2403,6 +2403,9 @@ describe('AiAgentHandler', () => {
           toolCalls: 1,
           ragSources: [],
         },
+        undefined,
+        undefined,
+        {},
       );
 
       const r = result as unknown as Record<string, unknown>;
@@ -2499,7 +2502,7 @@ describe('AiAgentHandler', () => {
       expect(config.conditions).toEqual([]);
     });
 
-    it('falls back to fallbackModel when rawConfig is omitted', () => {
+    it('falls back to fallbackModel when echoSource is empty', () => {
       const result = handler.buildMultiTurnFinalOutput(
         [],
         '',
@@ -2512,12 +2515,15 @@ describe('AiAgentHandler', () => {
           toolCalls: 0,
           ragSources: [],
         },
+        undefined,
+        undefined,
+        {},
       );
       const r = result as unknown as Record<string, unknown>;
       const config = r.config as Record<string, unknown>;
       expect(config.mode).toBe('multi_turn');
       expect(config.model).toBe('gpt-4o');
-      // 원본 설정이 없으면 값은 비고 턴 한도만 기본값으로 채운다.
+      // 에코할 설정이 비어 있으면 값은 비고 턴 한도만 기본값으로 채운다.
       expect(config).toHaveProperty('systemPrompt', undefined);
       expect(config.maxTurns).toBe(20);
     });
@@ -3036,6 +3042,9 @@ describe('AiAgentHandler', () => {
           toolCalls: 0,
           ragSources: [],
         },
+        undefined,
+        undefined,
+        {},
       );
       const r = result as unknown as Record<string, unknown>;
       expect(r.port).toBe('user_ended');
@@ -3048,13 +3057,22 @@ describe('AiAgentHandler', () => {
     });
 
     it('routes max_turns endReason to the max_turns port', () => {
-      const result = handler.buildMultiTurnFinalOutput([], '', 1, 'max_turns', {
-        model: 'gpt-4o',
-        totalInputTokens: 0,
-        totalOutputTokens: 0,
-        toolCalls: 0,
-        ragSources: [],
-      });
+      const result = handler.buildMultiTurnFinalOutput(
+        [],
+        '',
+        1,
+        'max_turns',
+        {
+          model: 'gpt-4o',
+          totalInputTokens: 0,
+          totalOutputTokens: 0,
+          toolCalls: 0,
+          ragSources: [],
+        },
+        undefined,
+        undefined,
+        {},
+      );
       const r = result as unknown as Record<string, unknown>;
       expect(r.port).toBe('max_turns');
       expect(r.status).toBe('ended');
@@ -3066,13 +3084,22 @@ describe('AiAgentHandler', () => {
     });
 
     it('routes error endReason to the error port', () => {
-      const result = handler.buildMultiTurnFinalOutput([], '', 1, 'error', {
-        model: 'gpt-4o',
-        totalInputTokens: 0,
-        totalOutputTokens: 0,
-        toolCalls: 0,
-        ragSources: [],
-      });
+      const result = handler.buildMultiTurnFinalOutput(
+        [],
+        '',
+        1,
+        'error',
+        {
+          model: 'gpt-4o',
+          totalInputTokens: 0,
+          totalOutputTokens: 0,
+          toolCalls: 0,
+          ragSources: [],
+        },
+        undefined,
+        undefined,
+        {},
+      );
       const r = result as unknown as Record<string, unknown>;
       expect(r.port).toBe('error');
       expect(r.status).toBe('ended');
@@ -3089,13 +3116,22 @@ describe('AiAgentHandler', () => {
       // port. If a future engine path mistakenly forwards 'condition'
       // here, surface it as `error` rather than a silent mis-route to
       // a non-existent port.
-      const result = handler.buildMultiTurnFinalOutput([], '', 1, 'condition', {
-        model: 'gpt-4o',
-        totalInputTokens: 0,
-        totalOutputTokens: 0,
-        toolCalls: 0,
-        ragSources: [],
-      });
+      const result = handler.buildMultiTurnFinalOutput(
+        [],
+        '',
+        1,
+        'condition',
+        {
+          model: 'gpt-4o',
+          totalInputTokens: 0,
+          totalOutputTokens: 0,
+          toolCalls: 0,
+          ragSources: [],
+        },
+        undefined,
+        undefined,
+        {},
+      );
       const r = result as unknown as Record<string, unknown>;
       expect(r.port).toBe('error');
       const res = (r.output as Record<string, unknown>).result as Record<
@@ -3128,7 +3164,7 @@ describe('AiAgentHandler', () => {
         },
         undefined,
         undefined,
-        undefined,
+        {},
         {
           code: 'LLM_RATE_LIMIT',
           message: 'Anthropic API returned 429 (Too Many Requests)',
@@ -3170,6 +3206,9 @@ describe('AiAgentHandler', () => {
           toolCalls: 0,
           ragSources: [],
         },
+        undefined,
+        undefined,
+        {},
       );
       const r = result as unknown as Record<string, unknown>;
       const output = r.output as Record<string, unknown>;

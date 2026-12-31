@@ -1,6 +1,6 @@
 import { buildSystemContextSchemaFields } from './system-context-schema';
 
-// spec: spec/4-nodes/3-ai/0-common.md §11.1
+// 정본: CLE-NODE-AI-COMMON-CONTEXT 「시스템 컨텍스트 접두」의 「설정 필드」.
 
 describe('system-context-schema', () => {
   describe('buildSystemContextSchemaFields', () => {

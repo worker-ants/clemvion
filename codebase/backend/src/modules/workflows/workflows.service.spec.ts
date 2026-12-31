@@ -134,7 +134,7 @@ describe('WorkflowsService', () => {
     find: jest.fn().mockResolvedValue([]),
   };
 
-  // AI Agent 저장 시점 도구 payload 예산 경고(backend-only)의 통합 배치 조회용.
+  // AI 에이전트 노드의 도구 payload 예산 경고(백엔드 전용)가 통합을 한 번에 조회할 때 쓴다.
   // 기본 [] → 어떤 통합도 재현되지 않아 tool-payload 경고 0건 (기존 테스트 동작
   // 불변). 개별 테스트가 필요 시 find 를 override. saveCanvas 경로는 트랜잭션
   // 매니저의 getRepository(Integration) 로 같은 mock 을 얻는다.
@@ -2211,9 +2211,8 @@ describe('WorkflowsService', () => {
     });
   });
 
-  // spec/4-nodes/3-ai/1-ai-agent.md §4.2·§10, cross-node-warning-rules §5·§8 —
-  // AI Agent 저장 시점 도구 payload 예산 경고(backend-only async rule)의 배선.
-  // getGraphWarnings 는 결과 배열에 append, saveCanvas 는 severity error 차단.
+  // CLE-WF-WARN 「평가 시점과 3중 가드」의 백엔드 전용 규칙: AI 에이전트 노드의 도구 payload 예산 경고 배선.
+  // getGraphWarnings 와 저장 · 복원 응답은 결과를 싣고 saveCanvas 는 심각도 error 면 저장을 거부한다.
   describe('AI Agent tool-payload budget (config-time warning)', () => {
     // 캔버스 저장의 통합 참조 검사(REQ-INTMGMT-054)는 UUID 모양인 id 만 조회한다.
     const INT_1 = '7a000000-0000-4000-8000-000000000001';
@@ -2458,8 +2457,8 @@ describe('WorkflowsService', () => {
       // 배치 조회가 그 id 를 못 찾음(삭제됨·다른 workspace) → 빈 결과.
       mockIntegrationRepository.find.mockResolvedValue([]);
 
-      // getForExecution 은 NotFound 를 throw 하지만, 저장 시점 경고 경로는 정상
-      // resolve 하고 해당 server 기여만 skip 한다.
+      // getForExecution 은 NotFound 를 던지지만 예산 경고는 그 서버의 도구만 빼고
+      // 판정한다.
       const { results } = await service.getGraphWarnings(
         'wf-uuid-1',
         'ws-uuid-1',
