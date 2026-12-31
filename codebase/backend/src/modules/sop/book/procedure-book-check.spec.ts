@@ -1096,6 +1096,168 @@ describe('checkProcedureBookDefinition — 조건식', () => {
     });
     expect(noNext.issues).toEqual([]);
   });
+
+  it.each(UNKNOWN_NAME_CONDITIONS)(
+    'terminal-unfillable-field: 채울 곳이 없는 이름을 읽는 연산자와 적는 꼴을 가리지 않는다 (%s)',
+    (_label, terminal, name) => {
+      const result = checkWith((d) => {
+        procedure(d, 'cancel').terminal = terminal as never;
+      });
+      expect(brief(result)).toEqual([
+        only(
+          'warning',
+          'terminal-unfillable-field',
+          'procedure',
+          'cancel',
+          'terminal',
+        ),
+      ]);
+      expect(result.issues[0].params).toEqual({ field: name });
+    },
+  );
+
+  /** `cancel` 의 종료 조건이 `결과` 를 읽는 정의에서 이 경고만 고른다. */
+  const unfillableTerminals = (
+    edit: (definition: ProcedureBookDefinition) => void,
+  ) =>
+    checkWith((d) => {
+      procedure(d, 'cancel').terminal = {
+        '==': [{ var: 'collected.결과' }, '끝'],
+      };
+      edit(d);
+    }).issues.filter((issue) => issue.code === 'terminal-unfillable-field');
+
+  const needOf = (
+    acquire: ProcedureBookNeed['acquire'],
+    rest: Partial<ProcedureBookNeed> = {},
+  ): ProcedureBookNeed => ({
+    type: { kind: 'string' },
+    required: false,
+    grounding: 'loose',
+    acquire,
+    ...rest,
+  });
+  const withNeed =
+    (need: ProcedureBookNeed, id = 'cancel') =>
+    (d: ProcedureBookDefinition): void => {
+      const target = procedure(d, id);
+      target.needs = { ...target.needs, 결과: need };
+    };
+
+  it.each<[string, (definition: ProcedureBookDefinition) => void]>([
+    ['추출', withNeed(needOf(['extract']))],
+    [
+      '조회',
+      withNeed(
+        needOf([
+          {
+            api: 'orders.get',
+            params: { orderNo: '주문번호' },
+            path: 'status',
+          },
+        ]),
+      ),
+    ],
+    ['작성', withNeed(needOf(['compose']))],
+    [
+      '선택지가 있는 분류',
+      withNeed(
+        needOf(['classify'], {
+          type: { kind: 'enum', values: ['끝', '아님'] },
+        }),
+      ),
+    ],
+    ['값이 있는 기본값', withNeed(needOf(['default'], { default: '끝' }))],
+    ['다른 절차의 필요한 값', withNeed(needOf(['extract']), 'followup')],
+    [
+      'action 의 출력',
+      (d) => {
+        procedure(d, 'cancel').outputs = { 결과: 'result' };
+      },
+    ],
+    [
+      '결과 확인 조회의 출력',
+      (d) => {
+        procedure(d, 'cancel').action!.outcomeCheck!.outputs = {
+          결과: 'status',
+        };
+      },
+    ],
+  ])(
+    'terminal-unfillable-field: 채우는 길이 하나라도 있으면 걸지 않는다 (%s)',
+    (_label, edit) => {
+      expect(unfillableTerminals(edit)).toEqual([]);
+    },
+  );
+
+  it.each<[string, (definition: ProcedureBookDefinition) => void]>([
+    ['묻기만 하는 값', withNeed(needOf(['ask']))],
+    [
+      '묻기만 하고 action 입력에 넣는 값',
+      (d) => {
+        withNeed(needOf(['ask']))(d);
+        procedure(d, 'cancel').action!.params.memo = '결과';
+      },
+    ],
+    ['ask 뒤의 추출', withNeed(needOf(['ask', 'extract']))],
+    [
+      '선택지가 없는 분류',
+      withNeed(needOf(['classify'], { type: { kind: 'enum' } })),
+    ],
+    ['값이 없는 기본값', withNeed(needOf(['default']))],
+    [
+      'action 이 없는 절차의 출력',
+      (d) => {
+        procedure(d, 'followup').outputs = { 결과: 'result' };
+      },
+    ],
+    [
+      '클래스 속성',
+      (d) => {
+        d.ontology.classes[0].properties.push('결과');
+      },
+    ],
+    [
+      '다음 절차가 없는 절차',
+      (d) => {
+        procedure(d, 'cancel').next = [];
+      },
+    ],
+  ])(
+    'terminal-unfillable-field: 채우지 못하는 길은 세지 않는다 (%s)',
+    (_label, edit) => {
+      expect(unfillableTerminals(edit)).toEqual([
+        expect.objectContaining({
+          severity: 'warning',
+          target: 'cancel',
+          path: 'terminal',
+          params: { field: '결과' },
+        }),
+      ]);
+    },
+  );
+
+  it('앞 절차 출력은 action 이 있는 절차의 것만 센다', () => {
+    const readsOutput = (d: ProcedureBookDefinition): void => {
+      const followup = procedure(d, 'followup');
+      followup.condition = { has: '취소결과' };
+      followup.unavailable = '취소하지 못했습니다';
+    };
+    expect(checkWith(readsOutput).issues).toEqual([]);
+    const withoutAction = checkWith((d) => {
+      readsOutput(d);
+      const cancel = procedure(d, 'cancel');
+      cancel.action = undefined;
+      cancel.automation = 'auto';
+    });
+    expect(withoutAction.issues).toEqual([
+      expect.objectContaining({
+        code: 'condition-unknown-field',
+        target: 'followup',
+        params: { field: '취소결과' },
+      }),
+    ]);
+  });
 });
 
 describe('checkProcedureBookDefinition — 실행', () => {
@@ -1968,6 +2130,12 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
           grounding: 'loose',
           acquire: ['ask'],
         },
+        물은뒤추출: {
+          type: { kind: 'string' },
+          required: true,
+          grounding: 'loose',
+          acquire: ['ask', 'extract'],
+        },
         값없는분류: {
           type: { kind: 'string' },
           required: true,
@@ -2009,6 +2177,7 @@ describe('checkProcedureBookDefinition — 필요한 값', () => {
     });
     expect(brief(result).map((issue) => [issue.code, issue.path])).toEqual([
       ['unfillable-need', 'needs.묻기만.acquire'],
+      ['unfillable-need', 'needs.물은뒤추출.acquire'],
       ['unfillable-need', 'needs.값없는분류.acquire'],
       ['unfillable-need', 'needs.값없는기본값.acquire'],
       ['unfillable-need', 'needs.앞출력.acquire'],

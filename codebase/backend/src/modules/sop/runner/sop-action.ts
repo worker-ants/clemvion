@@ -1,12 +1,14 @@
 /**
  * 5단계 자동화 수준과 확인 카드, 6단계 실행, 7단계 결과 검증, 8단계 종료 판단, 잠금.
  * 근거: NERV `CLE-SOP-TURN-HITL` 「자동화 수준 (5단계)」 「확인 카드」 「실행 (6단계)」 「결과 검증 (7단계)」,
- * `CLE-SOP-TURN-CASE` 「종료 판단 (8단계)」 「잠금」, `CLE-SOP-TURN-VALID` 「의미 검증」.
+ * `CLE-SOP-TURN-CASE` 「종료 판단 (8단계)」 「잠금」, `CLE-SOP-TURN-VALID-CHECK` 「의미 검증」.
  */
 import {
+  checkNeedSchema,
   type CompiledProcedure,
   isInternalField,
   type ProcedureBookNeed,
+  type SchemaCheck,
 } from '../book';
 import {
   buildArgs,
@@ -49,13 +51,11 @@ import {
 } from './sop-value-names';
 import {
   callArgs,
-  checkNeedSchema,
   isComposedText,
   llmActionParams,
   rawValue,
   readResponsePath,
   responseMark,
-  type SchemaCheck,
   valueText,
 } from './sop-values';
 

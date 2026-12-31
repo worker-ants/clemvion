@@ -8,7 +8,7 @@ import {
   PROCEDURE_BOOK_ERROR_CODES,
   type ProcedureBookCheckResult,
   type ProcedureBookDefinitionError,
-  type ProcedureBookDefinitionErrors,
+  type ProcedureBookDefinitionErrorList,
   type ProcedureBookUsage,
 } from "@/lib/api/procedure-books";
 import { resolveServerError, serverErrorMessage, type ServerErrorKeyTable } from "@/lib/api/server-error-messages";
@@ -24,7 +24,7 @@ import { YamlFileReadError } from "./read-yaml-files";
 export interface ProcedureBookApiError {
   status?: number;
   code?: string;
-  definitionErrors?: ProcedureBookDefinitionErrors;
+  definitionErrors?: ProcedureBookDefinitionErrorList;
   check?: ProcedureBookCheckResult;
   usages?: ProcedureBookUsage[];
   /** 결정을 기다리거나 처리 중인 승인 요청 수. 이 요청이 남은 절차집은 지우지 못한다. */
@@ -43,7 +43,7 @@ function field<T>(details: unknown, key: string): T | undefined {
 }
 
 /** `totalErrors` 를 보내지 않는 옛 서버는 에러를 모두 싣는다. */
-function readDefinitionErrors(details: unknown): ProcedureBookDefinitionErrors | undefined {
+function readDefinitionErrors(details: unknown): ProcedureBookDefinitionErrorList | undefined {
   const errors = field<ProcedureBookDefinitionError[]>(details, "errors");
   if (!Array.isArray(errors)) return undefined;
   return {

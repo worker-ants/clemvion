@@ -13,6 +13,7 @@ import { useHasRole } from "@/components/auth/role-gate";
 import { useT } from "@/lib/i18n";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { formatDate } from "@/lib/utils/date";
+import { downloadBlob } from "@/lib/utils/download-blob";
 import {
   PROCEDURE_BOOK_ERROR_CODES,
   procedureBookExportFileName,
@@ -26,7 +27,6 @@ import { CheckResultsPanel } from "./check-results-panel";
 import { indexIssues, readDefinition } from "./definition-model";
 import { DefinitionGraphTab } from "./definition-graph-tab";
 import { GuidesView, OntologyView, ProceduresView, ToolsView } from "./definition-views";
-import { downloadBlob } from "./download-blob";
 import { useIssueNavigation } from "./use-issue-navigation";
 import { readProcedureBookError } from "./procedure-book-errors";
 

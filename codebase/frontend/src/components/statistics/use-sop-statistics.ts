@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { downloadBlob } from "@/components/procedure-book/download-blob";
+import { downloadBlob } from "@/lib/utils/download-blob";
 import { procedureBookOptionsQuery } from "@/lib/api/procedure-books";
 import { statisticsApi, type SopMetricsReport } from "@/lib/api/statistics";
 import { useT } from "@/lib/i18n";

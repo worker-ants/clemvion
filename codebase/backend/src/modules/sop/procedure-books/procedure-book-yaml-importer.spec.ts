@@ -4,6 +4,7 @@ import {
   smallestThreadCpuMs,
 } from '../../../shared/testing/thread-cpu';
 import { definitionErrorText } from '../book/procedure-book-definition-messages';
+import { MAX_DEFINITION_ERRORS } from '../book/procedure-book-error-limits';
 import {
   importProcedureBookYaml,
   type ProcedureBookImportResult,
@@ -600,15 +601,19 @@ describe('ProcedureBookYamlImporter — 최악 입력 시간 예산', () => {
 
     const { result } = await importWithin(importer, files, BUDGET_MS);
 
-    // 항목마다 필수 키 누락과 모르는 키 두 건이다. 앞의 200건만 싣고 수는 모두 센다.
+    // 항목마다 필수 키 누락과 모르는 키 두 건이다. 앞에서부터 한도까지만 싣고 수는 모두 센다.
     const { errors, totalErrors, totalErrorsExact } = failureOf(result);
-    expect(errors).toHaveLength(200);
+    expect(errors).toHaveLength(MAX_DEFINITION_ERRORS);
     expect(totalErrors).toBeGreaterThan(2 * count);
     expect(totalErrorsExact).toBe(true);
-    // 항목은 6째 줄부터 두 줄씩이다. 실은 에러의 마지막은 100째 항목의 모르는 키다.
+    // 머리글 다섯 줄 뒤에 항목이 두 줄씩 온다. 항목 하나가 두 줄 · 두 건이라 마지막에 실은 에러의 줄은 머리글 줄 수에 실은
+    // 건수를 더한 값이다.
+    const headLines = 5;
     const lines = errors.map((error) => error.line);
     expect(lines).not.toContain(undefined);
-    expect(Math.max(...lines.map(Number))).toBe(205);
+    expect(Math.max(...lines.map(Number))).toBe(
+      headLines + MAX_DEFINITION_ERRORS,
+    );
   }, 30_000);
 
   it('키가 많은 평평한 맵 하나', async () => {
@@ -629,7 +634,7 @@ describe('ProcedureBookYamlImporter — 최악 입력 시간 예산', () => {
     const { result } = await importWithin(importer, files, BUDGET_MS);
 
     const { errors, totalErrors } = failureOf(result);
-    expect(errors).toHaveLength(200);
+    expect(errors).toHaveLength(MAX_DEFINITION_ERRORS);
     expect(totalErrors).toBe(files.length);
   }, 30_000);
 

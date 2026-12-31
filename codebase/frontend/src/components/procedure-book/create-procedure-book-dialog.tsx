@@ -23,7 +23,7 @@ import {
   procedureBooksApi,
   procedureBooksListQueryPrefix,
   procedureBookTemplatesQueryKey,
-  type ProcedureBookDefinitionErrors,
+  type ProcedureBookDefinitionErrorList,
 } from "@/lib/api/procedure-books";
 import {
   SHARED_TEMPLATE_ERROR_CODES,
@@ -86,7 +86,7 @@ function CreateBody({
   const [files, setFiles] = useState<File[]>([]);
   const templateChoice = useTemplateChoice(startFrom === "template");
   const template = startFrom === "template" ? templateChoice.selected : null;
-  const [definitionErrors, setDefinitionErrors] = useState<ProcedureBookDefinitionErrors | null>(null);
+  const [definitionErrors, setDefinitionErrors] = useState<ProcedureBookDefinitionErrorList | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const createMutation = useMutation({

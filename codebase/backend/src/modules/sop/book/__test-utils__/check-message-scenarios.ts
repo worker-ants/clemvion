@@ -212,6 +212,12 @@ const LINKS: BookInput = {
     },
     { id: 'afterTerminal', label: '종료 조건 뒤' },
     {
+      id: 'terminalNeverFilled',
+      label: '채울 곳 없는 종료 조건',
+      entry: true,
+      terminal: { has: 'searchResult' },
+    },
+    {
       id: 'noReason',
       label: '불가 사유 없음',
       entry: true,

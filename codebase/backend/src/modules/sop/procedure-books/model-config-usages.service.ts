@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { ModelConfigService } from '../../model-config/model-config.service';
-import type { ModelConfigUsageListDto } from './dto/responses/model-config-usage.dto';
+import type { ModelConfigUsageListDto } from './dto/responses/model-config-usage-response.dto';
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 

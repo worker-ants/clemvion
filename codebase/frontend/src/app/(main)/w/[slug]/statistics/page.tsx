@@ -14,7 +14,7 @@ import {
   type NodeStat,
   type LlmUsageSummaryResponse,
 } from "@/lib/api/statistics";
-import { downloadBlob } from "@/components/procedure-book/download-blob";
+import { downloadBlob } from "@/lib/utils/download-blob";
 import { SopStatisticsTab } from "@/components/statistics/sop-statistics-tab";
 import { StatisticsTimezoneNote } from "@/components/statistics/statistics-timezone-note";
 import { useSopStatistics } from "@/components/statistics/use-sop-statistics";

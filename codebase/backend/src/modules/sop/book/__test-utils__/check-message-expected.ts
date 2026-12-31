@@ -402,6 +402,13 @@ const EXPECTED_LINKS: ReadonlyArray<ExpectedIssue> = [
     path: 'terminal',
   },
   {
+    code: 'terminal-unfillable-field',
+    kind: 'procedure',
+    target: 'terminalNeverFilled',
+    path: 'terminal',
+    params: { field: 'searchResult' },
+  },
+  {
     code: 'condition-unknown-field',
     kind: 'procedure',
     target: 'noReason',

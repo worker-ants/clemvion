@@ -14,7 +14,8 @@ export const SOP_ALERT_WINDOW_MAX_MS = 7 * 24 * HOUR_MS;
 
 /** ISO 8601 기간의 밀리초. `P?D` 와 `PT?H?M?S` 조합만 해석하고 해석할 수 없으면 `null` 이다. */
 function readDuration(input: string): number | null {
-  // 앞보기는 `P` · `T` 뒤에 숫자가 없는 값(`P` · `PT` · `P1DT`)을 거른다.
+  // 앞보기는 `P` 나 `T` 바로 뒤가 비어 있는 값을 거른다. `P` · `PT` 에는 숫자가 하나도 없고 `P1DT` 는 숫자가 있지만
+  // `T` 뒤가 비어 있다. 앞보기가 없던 때에는 `P` · `PT` 를 0 으로, `P1DT` 를 1일로 읽었다.
   const match =
     /^P(?=\d|T)(?:(\d+)D)?(?:T(?=\d)(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(
       input,

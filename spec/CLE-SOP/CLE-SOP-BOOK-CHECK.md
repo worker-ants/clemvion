@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK"
 title: "절차집 — 승인 검증"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "caadea115348c125e43484991417ed2aed612be96331ddf284ddcb798cfd9442"
+content_hash: "e7238cacb0dd2d857cb9dec220acbf4506f6c1992478e2f59e7d99aaf0ada54a"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-FDNPX0"
 source_paths: []
-mirror_sha256: "d3d28810705984c5b1f2944000827740c1d68dbb05b0d484a436f7e2cb5d19ab"
-etag: "sha256-102f4cebeb0ff8cd58c538a973a03ff8ed911a82766b0b63784d039ad5ce5b6f"
+mirror_sha256: "dbac48e4a216c7d431d4f4e0e87d04e08edc3b1a6e5ee830495506d8dc29658f"
+etag: "sha256-7e0d8ef56742a0589ac028f9f54a0542d4139db4e449d18ad4c38da056da1f34"
 ---
 ## 개요
 
@@ -79,6 +79,7 @@ etag: "sha256-102f4cebeb0ff8cd58c538a973a03ff8ed911a82766b0b63784d039ad5ce5b6f"
 | `issues[].message` | 영문 설명. 끼울 값을 넣어 완성한 문장이다 |
 | `issues[].params` | 설명에 끼운 값. 이름마다 문자열이나 숫자 하나다. 끼울 값도 `reason` 도 없으면 싣지 않는다(그래프 경고의 `{ message, params? }` 와 같은 모양이다). 바인딩에 적는 `params` 와는 다른 값이다 |
 
+- `issues[].path` · `issues[].params` 는 값이 없으면 키를 생략한다. 자리를 정확히 모르거나 끼울 값이 없는 문장이 정상 경로라서 [부재 표현 규약](../CLE-API/CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략)의 (b) 를 따른다.
 - `severity` 의 `error` · `warning` 은 화면에 「오류」 · 「경고」로 보인다. 이 문서의 「오류」 · 「경고」는 이 수준 이름이다.
 - 순서는 정의 검사 다음 바인딩 검사다. 각 검사 안에서는 정의의 순서를 따른다.
 - 화면은 `kind` · `target` · `path` 로 편집 위치를 찾는다. `path` 가 없으면 대상까지만 옮긴다.
@@ -179,7 +180,7 @@ HTTP 바인딩으로 붙이는 조회 API 는 `GET` 이어야 한다. `POST` 로
 - 입력 필드 · 필드 종류 · 위치(`location`) · 필수 입력 · 조건부 필수 입력 · 별도 승인 표시(Cafe24 `restrictedApproval`)는 지금 operation 메타데이터([Cafe24 메타데이터](CLE-C24-META) · [MakeShop 메타데이터](CLE-MKS-META))에서 읽는다.
 - 부수효과 `effect` 와 응답 필드 목록 `responseFields` 는 공통 실행 층의 operation 설명에서 읽는다([응답 필드 메타데이터](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-DRYRUN.md#응답-필드-메타데이터)). 화면은 같은 값을 노드 정의 API 의 `operationsByResource` 에서 받는다.
 - `responseFields` 는 Cafe24 에만 있다. MakeShop 은 1단계에 없다. 출력 · 행 · `owner.path` 경로가 `responseFields` 에 있으면 통과한다. 목록이 없는 operation(1단계 MakeShop 전부)이나 목록에 없는 경로는 `binding-path-unverified` 경고만 내고 승인을 막지 않는다. 경로를 견주는 표기는 [Cafe24 응답 필드](CLE-C24-META#9-응답-필드)를 따른다.
-- 서버를 올려 메타데이터가 바뀌어도 이미 저장한 승인 버전은 다시 검사하지 않는다. 다음 승인 때 지금 메타데이터로 검사한다.
+- 서버를 올려 메타데이터가 바뀌어도 이미 저장한 승인 버전은 다시 검사하지 않는다. 새 버전을 만드는 승인 때 지금 메타데이터로 검사한다.
 
 ## 구현 위치
 

@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 24
+version: 25
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "4c8048742d52546901b63cffa77848b65d83345f69c26851cd443ee0c481ac17"
+content_hash: "6e9145f647d0aeaec8edfb250fbddbfbbd6d68994aeb2722af6234d2594212b3"
 read_as: "approved_fallback"
-task: "CLE-T-DG8B4R"
+task: "CLE-T-C2K9RD"
 source_paths: []
-mirror_sha256: "ea75296f3169402fa8002f99465d385120152dcee69a1791c290b5c220bffb11"
-etag: "sha256-88420ea773985263d5804dc8971921ef5d01dfaff911816d785ce6c9772e3b8a"
+mirror_sha256: "9b647ca126038fe09b57bf9eddf50416b02c16b11a364ed2888a9f39124d7d53"
+etag: "sha256-5734fadb6fe3753dc8d920ba3c6857e8af0618e7295179bc30d19a29c2c3fda9"
 ---
 ## 개요
 
@@ -106,6 +106,8 @@ etag: "sha256-88420ea773985263d5804dc8971921ef5d01dfaff911816d785ce6c9772e3b8a"
 | 이어받기 | carry over, `carryOverMessage` | 앞 노드가 처리하지 않고 넘긴 고객 메시지로 SOP 에이전트 노드나 멀티턴 AI 에이전트 노드가 첫 턴을 시작하는 것. | 없음 | [SOP 에이전트 노드 — 고객 메시지 넘기기와 이어받기 「고객 메시지 이어받기」](CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#고객-메시지-이어받기), [AI 에이전트 노드 — 고객 메시지 이어받기](CLE-NODE-AI/CLE-NODE-AGENT-CARRY.md) |
 | SOP 골든셋 | SOP golden set | 여러 턴 대본과 기록한 LLM 응답을 CI 에서 재생하는 SOP 에이전트 인수 테스트 묶음. 골든셋과 다르다. | 골든셋(이 뜻으로 단독) | [SOP 추적과 평가 — SOP 골든셋](CLE-SOP/CLE-SOP-EVAL-GOLDEN.md) |
 | 절차 추적 | SOP trace, `sop_trace_event` | SOP 에이전트가 턴 처리 단계마다 남기는 구조화 기록. 처리한 이유를 이 기록으로 설명한다. | 없음 | [SOP 추적과 평가](CLE-SOP/CLE-SOP-EVAL.md) |
+| 확인 없는 상태 변경 비율 | unconfirmed state change rate, `procedureCompliance` | 상태 변경 호출 가운데 확인 없이 실행된 호출의 비율. 지표 「절차 준수율」 의 화면 이름이고 0 이 가장 좋다. | 절차 준수율(화면 문구) | [SOP 추적과 평가 — 제품 지표와 턴 지연 측정](CLE-SOP/CLE-SOP-EVAL-METRIC.md#제품-지표) |
+| 미판정 | undecided, `undecidedViolations` | 판정할 필드가 지워져 1단계 위반인지 정하지 못한 것. 위반 건수와 따로 센다. LLM 판정의 「판정 불가」, 보강함 결과 `undecided` 와 다르다. | 판정 불가(이 뜻으로) | [SOP 추적과 평가 — 추적 저장 규칙](CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#지운-필드-읽기) |
 | 보강함 | inbox, `sop_inbox_item` | 절차집이 받지 못한 고객 발화를 묶어 보고 처리 상태를 남기는 절차집 상세의 탭. 인앱 알림 목록과 다르다. | 인박스 | [SOP 보강함](CLE-SOP/CLE-SOP-INBOX.md) |
 | 개념 공백 | concept gap, `kind = concept` | 고객 메시지에 맞는 개념이 절차집에 없던 일. | 없음 | [SOP 보강함](CLE-SOP/CLE-SOP-INBOX.md#용어) |
 | 절차 공백 | procedure gap, `kind = procedure` | 개념은 정했지만 맞는 절차가 절차집에 없던 일. | 없음 | [SOP 보강함](CLE-SOP/CLE-SOP-INBOX.md#용어) |
@@ -121,7 +123,7 @@ etag: "sha256-88420ea773985263d5804dc8971921ef5d01dfaff911816d785ce6c9772e3b8a"
 | 게시 버전 | `publish_version`, `publishVersion` | 공유 템플릿을 게시할 때마다 1씩 오르는 번호. 절차집의 승인 버전 번호와 다르다. | 없음 | [SOP 절차집 템플릿 공유](CLE-SOP/CLE-SOP-TEMPLATE.md) |
 | 공유 대상 | `procedure_book_shared_template_target` | 공유 템플릿을 쓸 수 있게 고른 워크스페이스. 게시한 워크스페이스는 고르지 않아도 쓴다. | 없음 | [SOP 절차집 템플릿 공유](CLE-SOP/CLE-SOP-TEMPLATE.md) |
 | 게시 거두기 | withdraw, `DELETE` | 공유 템플릿과 공유 대상을 지우는 일. 이미 만든 절차집은 바뀌지 않는다. 공유받은 쪽이 자기 워크스페이스만 빼는 일은 「공유 끊기」(leave)다. | 없음 | [SOP 절차집 템플릿 공유](CLE-SOP/CLE-SOP-TEMPLATE.md) |
-| SOP 도구 실행기 | SOP tool executor | SOP 턴 처리가 도구 계약을 부를 때 쓰는 백엔드 서비스. 승인 버전의 바인딩대로 Cafe24 · MakeShop operation, HTTP 요청, 외부 MCP 서버의 도구, 다른 워크플로우를 부르거나 이메일 · 웹훅을 보낸다. 노드가 아니다. SOP 에이전트 영역 문서는 처음에 정의한 뒤 「실행기」 로 줄여 쓸 수 있다. | 없음 | [SOP 도구 실행기](CLE-SOP/CLE-SOP-TOOL.md) |
+| SOP 도구 실행기 | SOP tool executor | SOP 턴 처리가 도구 계약을 부를 때 쓰는 백엔드 서비스. 승인 버전의 바인딩대로 통합 · HTTP · MCP · 워크플로우를 부르거나 이메일 · 웹훅을 보낸다. 노드가 아니다. SOP 에이전트 영역 문서는 처음에 정의한 뒤 「실행기」 로 줄여 쓸 수 있다. | 없음 | [SOP 도구 실행기](CLE-SOP/CLE-SOP-TOOL.md) |
 | 호출 기록 | `sop_tool_call` | SOP 도구 실행기가 쓰기 호출을 보내기 전에 남기고 결과에 따라 끝맺는 기록. 같은 쓰기를 두 번 보내지 않게 하고 앞서 받은 결과를 다시 돌려줄 때 쓴다. LLM 호출 기록(`meta.turnDebug`), 통합의 활동 로그(`IntegrationUsageLog`), 실행기 결과의 외부 호출 기록(`calls`)과 다르다. SOP 에이전트를 다루지 않는 문서에서는 `sop_tool_call` 을 함께 적는다. | 장부(이 뜻으로) | [SOP 도구 실행기 — 외부 호출 · 중복 실행 방지](CLE-SOP/CLE-SOP-TOOL-CALL.md#호출-기록-sop_tool_call) |
 | 실행 키 | action key, `actionKey` | 쓰기 action 하나를 가리키는 값. runner 가 만들어 SOP 도구 실행기에 넘기고 실행기는 이 값으로 호출 기록을 찾아 같은 쓰기를 두 번 보내지 않는다. 대상 잠금에 쓰는 대상 키(`targetKey`)와 다르다. action 정의의 `idempotencyKey` 는 대상 키를 정한다. | 멱등 키(이 뜻으로) | [SOP 도구 실행기 — 중복 실행 방지](CLE-SOP/CLE-SOP-TOOL-CALL-DEDUP.md#실행-키와-대상-키) |
 | 대상 잠금 | target lock, `target_key` | 서로 다른 쓰기 action 이 같은 대상을 겹쳐 바꾸지 않게 SOP 도구 실행기가 정한 시간 동안 뒤 호출을 막는 규칙. 대상은 대상 키(`targetKey`)로 가린다. | 없음 | [SOP 도구 실행기 — 중복 실행 방지](CLE-SOP/CLE-SOP-TOOL-CALL-DEDUP.md#대상-잠금) |
@@ -148,7 +150,7 @@ NERV Task `CLE-T-V22XN8` 가 정한 정의 보정을 반영했다.
 - 「요청 건」: SOP 에이전트의 원형 프로토타입은 이 단위를 thread 로 불렀다. 대화 스레드와 글자가 겹쳐 「스레드」 를 이 뜻으로 쓰지 않는다.
 - 「절차」: 원형 프로토타입은 이 단위를 model 로 불렀다. 이 제품의 「모델」 은 모델 설정 쪽 뜻이라 쓰지 않는 표기에 올렸다.
 - 「골든셋」 · 「SOP 골든셋」: 지식 저장소 평가의 골든셋은 질의와 정답 청크 묶음이고 SOP 골든셋은 여러 턴 대본이다. 먼저 있던 지식 저장소 쪽이 단독 「골든셋」 을 쓴다. 두 행에 서로 다르다고 적었다.
-- 「SOP 도구 실행기」: 영역 문서가 「실행기」 로 줄여 쓰므로 「채널 프로바이더」 행처럼 줄여 쓰는 조건을 정의 칸에 적었다.
+- 「SOP 도구 실행기」: 「채널 프로바이더」 행처럼 「실행기」 로 줄여 쓰는 조건을 정의 칸에 적었다.
 - 「승인 검증」: 본문은 「에러」 로 쓰지만 승인 검증 결과의 「오류」 · 「경고」 는 화면에 보이는 등급 이름이라 그대로 인용한다(표기 원칙 8 의 화면 문구 예외, 2026-12-04 결정).
 - 함께 고친 문서: [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 에 「골든셋」 · 「스레드」 · 「모델」 행을 더했다. 근거는 위 세 항목이다. 색인에는 약어 SOP 와 대기 표면 `sop_confirmation` 을 더했다.
 - 「처리 넘김」 사유 값과 화면 표기는 색인 「상태값과 enum 표기」 에 올리지 않고 [SOP 에이전트 노드](CLE-NODE-AI/CLE-NODE-SOP.md) 를 가리킨다. 이 결정을 할 때 색인 본문이 문서 크기 한도에 닿아 있었다. 종료 사유처럼 색인에 없는 다른 AI 노드 enum 과 같은 방식이다.
@@ -171,7 +173,7 @@ NERV Task `CLE-T-V22XN8` 가 정한 정의 보정을 반영했다.
 
 NERV Task `CLE-T-S56K6B` 가 「호출 기록」 · 「실행 키」 · 「대상 잠금」 을 더했다. SOP 도구 실행기 · SOP 턴 처리 · 데이터 모델 문서가 함께 쓰는데 사전에 없었다.
 
-- 「호출 기록」: AI 노드의 「LLM 호출 기록」 과 글자가 겹친다. 정의에 다르다고 적고 SOP 에이전트를 다루지 않는 문서에서는 테이블 이름을 함께 적게 했다. 같은 기록을 «장부» 로 부른 문장이 있어 쓰지 않는 표기에 올렸다. 에러 코드 `SOP_TOOL_LEDGER_UNAVAILABLE` 은 식별자라 그대로 둔다.
+- 「호출 기록」: AI 노드의 「LLM 호출 기록」 과 글자가 겹친다. 정의에 다르다고 적고 SOP 에이전트를 다루지 않는 문서에서는 테이블 이름을 함께 적게 했다. «장부» 로 부른 문장이 있어 쓰지 않는 표기에 올렸다. 에러 코드 `SOP_TOOL_LEDGER_UNAVAILABLE` 은 식별자라 그대로 둔다.
 - 「실행 키」: 외부 서버에 보내는 `Idempotency-Key` 헤더와 action 정의의 `idempotencyKey` 는 이 값이 아니다. 헤더는 실행 키로 만들고 `idempotencyKey` 는 대상 키를 정한다. 그래서 «멱등 키» 로 부르지 않는다.
 - 「실행」 은 워크플로우 실행을 가리키는 말이지만 「실행 키」 는 합성어로만 쓰므로 [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 에 행을 더하지 않았다.
 - 고객 식별 쪽 용어(principal · 고객 식별 시크릿 · 시크릿 교체)는 [용어 사전 — 외부 상호작용과 채널](CLE-GLOSSARY-IX.md), 「통합 operation 실행 층」 은 [용어 사전 — 통합](CLE-GLOSSARY-INT.md) 에서 함께 고쳤다. 「바인딩」 은 이미 올라 있다.
@@ -201,3 +203,9 @@ NERV Task `CLE-T-HBTKJ5` 가 SOP 에이전트 노드에 더한 두 기능의 말
 
 - 「기본 템플릿」: 지금까지 «템플릿» 으로만 부르던 서버 코드의 템플릿이다. 공유 템플릿과 한 목록에 나와서 이름을 나눴다. 동작은 바뀌지 않는다.
 - 「게시 버전」: 같은 승인 버전을 다시 게시해도 오르므로 승인 버전 번호와 맞지 않는다.
+
+### SOP 지표 용어를 더했다
+
+결정일: 2027-01-01
+
+[통계](CLE-OBS/CLE-OBS-STATS.md#sop-탭) 화면에 보이는 「확인 없는 상태 변경 비율」 과 「미판정」 을 올렸다. 「절차 준수율」 은 0 이 가장 좋은 값이라 화면에 쓰면 거꾸로 읽힌다.

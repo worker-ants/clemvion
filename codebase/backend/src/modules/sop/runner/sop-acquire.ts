@@ -1,10 +1,11 @@
 /**
  * 4단계 값 획득. 필요 값을 획득 순서대로 채우고 출처 태그를 붙여 스키마를 검증한다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득 (4단계)」 「함께 묻기」 「답할 수 없는 값」 「근거 확인」 「되묻기 한도」,
- * `CLE-SOP-TURN-VALID-ACCESS` 「참조값 확인」, `CLE-SOP-TURN-CASE` 「되묻기 직전에 조건을 판정한다」.
+ * 근거: NERV `CLE-SOP-TURN-VALID` 「값 획득 (4단계)」 「함께 묻기」 「답할 수 없는 값」 「근거 확인」,
+ * `CLE-SOP-TURN-VALID-CHECK` 「되묻기 한도」, `CLE-SOP-TURN-VALID-ACCESS` 「참조값 확인」, `CLE-SOP-TURN-CASE` 「되묻기 직전에 조건을 판정한다」.
  */
 import { isDeepStrictEqual } from 'node:util';
 import {
+  checkNeedSchema,
   type CompiledProcedure,
   composeSourceValueName,
   isInternalField,
@@ -39,7 +40,6 @@ import {
 import {
   acceptsSource,
   callArg,
-  checkNeedSchema,
   hasValue,
   isComposedText,
   isDerivableFromSpan,
@@ -324,7 +324,7 @@ function askFor(
  * 던지므로, 던진 턴에는 어느 값의 수도 늘지 않는다("한도에 닿으면 수를 바꾸지 않는다"는 불변식).
  *
  * 옛 체크포인트의 수(처음 묻기를 빼고 센 값)는 바꾸지 않고 그대로 읽는다. 그 값은 옛 규칙과 같은 때에 넘긴다.
- * 근거: NERV `CLE-SOP-TURN-VALID` 「되묻기 한도」.
+ * 근거: NERV `CLE-SOP-TURN-VALID-CHECK` 「되묻기 한도」.
  */
 function planReasks(
   rt: SopTurnRuntime,

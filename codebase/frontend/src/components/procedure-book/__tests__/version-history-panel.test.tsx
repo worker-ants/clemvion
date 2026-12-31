@@ -20,7 +20,7 @@ vi.mock("sonner", () => ({
 }));
 
 const downloadMock = vi.fn();
-vi.mock("../download-blob", () => ({
+vi.mock("@/lib/utils/download-blob", () => ({
   downloadBlob: (...args: unknown[]) => downloadMock(...args),
 }));
 

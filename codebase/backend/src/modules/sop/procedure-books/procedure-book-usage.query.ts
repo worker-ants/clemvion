@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
 import { Node } from '../../nodes/entities/node.entity';
 import { Workflow } from '../../workflows/entities/workflow.entity';
-import type { ProcedureBookUsageDto } from './dto/responses/procedure-book-usage.dto';
+import type { ProcedureBookUsageDto } from './dto/responses/procedure-book-usage-response.dto';
 import {
   groupProcedureBookUsages,
   type ProcedureBookUsageRow,

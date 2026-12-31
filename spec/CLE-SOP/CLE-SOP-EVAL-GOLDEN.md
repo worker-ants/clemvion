@@ -2,19 +2,19 @@
 id: "CLE-SOP-EVAL-GOLDEN"
 title: "SOP 추적과 평가 — SOP 골든셋"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-EVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-EVAL"]
 area: "CLE-SOP"
-content_hash: "6a99eced05b32f85cb60165d132a07e55d7d1b502ac9b1440923d37c19845f46"
+content_hash: "ecbdf5235f85aecab30d1fcbc56a6eef2b951ae8bf0689b470e1d88534f794ca"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-46Z95R"
 source_paths: []
-mirror_sha256: "211ed135e31ef12e781b3b8c8ec2914a57f41da993f0f8fa0059c39d13853535"
-etag: "sha256-93fdee3ac7f100004aeb21bfcb7059dd805c53efd6574355e5269cf2192ff8dd"
+mirror_sha256: "d49262900a93d2ab802505361303d540b995de81bf127b368e0d7dc38373dec8"
+etag: "sha256-90b592f5e9624086ff67f077df891c5ceba04f67d9a5a2a210204cb22349d0d7"
 ---
 ## 개요
 
@@ -93,7 +93,7 @@ flowchart TD
 
 픽스처 도구는 실행기 자리에서 principal 의 역할도 돌려준다([역할](CLE-SOP-TOOL-OWNER.md#역할)). 값은 시나리오 principal 의 `principals.yaml` 역할이다. principal 이 없으면 역할도 없다.
 
-- runner 는 절차에 들어갈 때 이 역할을 본다([3계층 검증](CLE-SOP-TURN-VALID.md#3계층-검증)). 픽스처 도구도 도구 계약의 `requiredRoles` 와 안내 문서의 `acl.roles` 를 이 역할로 확인한다.
+- runner 는 절차에 들어갈 때 이 역할을 본다([3계층 검증](CLE-SOP-TURN-VALID-CHECK.md#3계층-검증)). 픽스처 도구도 도구 계약의 `requiredRoles` 와 안내 문서의 `acl.roles` 를 이 역할로 확인한다.
 - 역할은 턴 맥락의 principal 에도 `identity` 에도 싣지 않는다. 운영 실행기는 역할 표대로 `customer` 만 돌려주므로 운영에는 다른 역할이 생기지 않는다.
 - 역할이 맞지 않는 절차에는 들어가지 않는다. 대안이 없으면 요청 건은 지금 절차를 그대로 두고 `unavailable` 로 처리를 넘긴다. 거절한 절차는 넘김 결과의 `detail` 에 남는다([넘김 결과](CLE-SOP-TURN-HITL.md#넘김-결과)).
 
@@ -295,7 +295,7 @@ runner 는 그대로 두고 판정이 넘김 결과에서 그 절차를 읽는�
 기각한 대안은 셋이다.
 
 - 처리를 넘길 때 거절한 절차를 요청 건의 현재 절차로 두는 방식. 들어가지 않은 절차가 현재 절차가 되어 경로 · 이동 기록과 맞지 않는다. [요청 건과 절차 진행](CLE-SOP-TURN-CASE.md)을 고쳐야 한다.
-- agent-demo 처럼 절차에 먼저 들어가고 action 직전에 역할을 보는 방식. 절차에 들어갈 때 역할을 보는 [3계층 검증](CLE-SOP-TURN-VALID.md#3계층-검증) 규칙과 어긋나고 쓸 수 없는 절차의 값을 고객에게 묻게 된다.
+- agent-demo 처럼 절차에 먼저 들어가고 action 직전에 역할을 보는 방식. 절차에 들어갈 때 역할을 보는 [3계층 검증](CLE-SOP-TURN-VALID-CHECK.md#3계층-검증) 규칙과 어긋나고 쓸 수 없는 절차의 값을 고객에게 묻게 된다.
 - 대본 기대를 바꾸는 방식. 사용자 결정과 어긋난다. 이 대본은 2026-12-25 에 기대를 바꾼 네 시나리오에 들지 않는다([근거](CLE-SOP-EVAL-GOLDEN-SCRIPT.md#스펙과-다른-네-시나리오의-기대만-스펙에-맞춘다)).
 
 2026-12-25: 조건 때문에 들어가지 않은 절차도 넘김 결과에만 남는다. [판정](#판정)의 설명이 역할만 적고 있어 runner 에 맞게 고쳤다(NERV Task `CLE-T-289VK1`). 판정 방법은 바뀌지 않았다.

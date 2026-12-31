@@ -125,6 +125,12 @@ export {
   VALUE_SOURCE_TAGS,
 } from './procedure-book-condition';
 export {
+  checkNeedSchema,
+  NUMBER_TEXT,
+  parseNumberText,
+  type SchemaCheck,
+} from './procedure-book-need-value';
+export {
   collectReviewItems,
   type ReviewItem,
   type ReviewItemKind,

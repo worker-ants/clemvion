@@ -84,6 +84,7 @@ export const PROCEDURE_BOOK_DEFINITION_CHECK_WARNINGS = [
   'concept-untraversable',
   'concept-without-procedure',
   'terminal-before-next',
+  'terminal-unfillable-field',
   'missing-unavailable',
 ] as const;
 

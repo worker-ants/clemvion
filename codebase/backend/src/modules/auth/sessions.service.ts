@@ -14,7 +14,7 @@ import { UsersService } from '../users/users.service';
 import { TotpService } from './totp.service';
 import { LoginHistoryService } from './login-history.service';
 import { RevokeSessionDto } from './dto/requests/revoke-session.dto';
-import { SessionDto } from './dto/responses/session.dto';
+import { SessionDto } from './dto/responses/session-response.dto';
 import { deriveDeviceLabel } from './utils/device-label';
 import type { AuthContext } from './types/auth-context';
 import { AUTH_ERROR_BODIES } from './auth-error-bodies';

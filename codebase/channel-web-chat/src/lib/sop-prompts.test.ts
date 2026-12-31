@@ -14,7 +14,7 @@ import {
 // SOP 확인 카드 · 선택지 wire 파싱과 카드 응답 형식(CLE-WEBCHAT-ARCH 「SOP 확인 카드와 선택지」,
 // CLE-NODE-SOP-CARD 「확인 카드」 · 「선택지」, NERV Task CLE-T-A5ENNW).
 
-// 수로 읽는 글의 공유 사례. 서버 · 편집기 테스트도 같은 파일을 읽는다(CLE-SOP-TURN-VALID 「수 표기」).
+// 수로 읽는 글의 공유 사례. 서버 · 편집기 테스트도 같은 파일을 읽는다(CLE-SOP-TURN-VALID-CHECK 「수 표기」).
 // 이 파일(codebase/channel-web-chat/src/lib/)에서 세 단계 위가 codebase/ 다.
 const NUMBER_TEXT = JSON.parse(
   readFileSync(path.resolve(__dirname, "../../../shared-fixtures/sop/number-text.json"), "utf8"),

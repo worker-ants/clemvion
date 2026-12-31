@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-VALID-CHECK"
 title: "SOP 턴 처리 — 3계층 검증과 되묻기 한도"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN-VALID"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN", "CLE-SOP-TURN-VALID"]
 area: "CLE-SOP"
-content_hash: "0482c96caf87ab5865349b42ddacb0d9561adf9e74ae53cf0a06ed1a9535fdeb"
+content_hash: "b32d5902e00b8ab9f636e9c6cf37ec9884d24f306d6a681433e7e3e7a39ce798"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-FDNPX0"
 source_paths: []
-mirror_sha256: "3ef29a39d7fb52d8112a776e150e2751b9c4c864a22584d6f077a4cc179c5ed6"
-etag: "sha256-29ef7e0763f380de13dc5a3fa01cdd8d79333aed7bb475d7f913a29f5323cf87"
+mirror_sha256: "4944476657d0c0c5af2efc81dd175d1a0d0fbe08eb0f7178f14dddbe99a9e648"
+etag: "sha256-1de3c2776967d2beb80d522900df94481e8fc33f74af8b080a43372a71c17cc1"
 ---
 ## 개요
 
@@ -87,7 +87,7 @@ etag: "sha256-29ef7e0763f380de13dc5a3fa01cdd8d79333aed7bb475d7f913a29f5323cf87"
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/sop/runner/sop-values.ts` `checkNeedSchema`(스키마 계층) · `parseNumberText`(수 표기)
+- `codebase/backend/src/modules/sop/book/procedure-book-need-value.ts` `checkNeedSchema`(스키마 계층) · `parseNumberText`(수 표기)
 - `codebase/shared-fixtures/sop/number-text.json`(서버 · 웹채팅 · 편집기 시험이 함께 읽는 수 표기 예시)
 - `codebase/backend/src/modules/sop/runner/sop-action.ts` `automationStage`(action 직전의 의미 검증)
 - `codebase/backend/src/modules/sop/runner/sop-acquire.ts` `acquireNeeds`(되묻기 한도)

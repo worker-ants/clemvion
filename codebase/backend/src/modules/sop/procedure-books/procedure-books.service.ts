@@ -36,7 +36,7 @@ import {
   ProcedureBookSaveResultDto,
   ProcedureBookSummaryDto,
 } from './dto/responses/procedure-book-response.dto';
-import { ProcedureBookUsageListDto } from './dto/responses/procedure-book-usage.dto';
+import { ProcedureBookUsageListDto } from './dto/responses/procedure-book-usage-response.dto';
 import { RestoreProcedureBookVersionDto } from './dto/restore-procedure-book-version.dto';
 import { UpdateProcedureBookDto } from './dto/update-procedure-book.dto';
 import { ProcedureBook } from './entities/procedure-book.entity';
