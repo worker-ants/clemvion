@@ -11,6 +11,7 @@ import { AssistantToolRouter } from './tools/assistant-tool-router.service';
 import { AssistantFinishGuard } from './tools/assistant-finish-guard.service';
 import { AssistantTurnPersistenceService } from './tools/assistant-turn-persistence.service';
 import type {
+  ChatParams,
   ChatStreamEvent,
   LlmStreamErrorCode,
 } from '../llm/interfaces/llm-client.interface';
@@ -3682,6 +3683,14 @@ describe('WorkflowAssistantStreamService', () => {
         );
 
         expect(mocks.llmService.chatStream).toHaveBeenCalledTimes(calls);
+        if (calls === 1) return;
+        const [, params] = mocks.llmService.chatStream.mock.calls[1] as [
+          unknown,
+          ChatParams,
+        ];
+        expect(params.messages).toContainEqual(
+          expect.objectContaining({ role: 'tool', toolCallId: 'call_look' }),
+        );
       },
     );
 

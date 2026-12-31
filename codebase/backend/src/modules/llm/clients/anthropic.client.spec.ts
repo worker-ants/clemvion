@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
 import { AnthropicClient } from './anthropic.client';
 import type {
@@ -768,5 +769,75 @@ describe('AnthropicClient — 빈 assistant 메시지', () => {
 
       expect(await sentMessages(method, messages)).toEqual(messages);
     });
+  });
+});
+
+describe('AnthropicClient 응답 종료 사유', () => {
+  const MODEL = 'claude-haiku-4-5-20251001';
+  const PARAMS: ChatParams = {
+    model: MODEL,
+    messages: [{ role: 'user', content: 'run' }],
+  };
+  const usage = { input_tokens: 1, output_tokens: 1 };
+
+  /** 같은 답을 `chat()` 과 `stream()` 으로 받아 두 종료 사유를 함께 돌려준다 */
+  async function reasonsOf(...stopReasons: Array<string | null>) {
+    const create = jest
+      .fn()
+      .mockResolvedValueOnce({
+        content: [],
+        stop_reason: stopReasons[0],
+        model: MODEL,
+        usage,
+      })
+      .mockResolvedValueOnce(
+        asyncIter(
+          stopReasons.map((stop_reason) => ({
+            type: 'message_delta',
+            delta: { stop_reason },
+            usage,
+          })),
+        ),
+      );
+    const client = new AnthropicClient('sk-test', MODEL);
+    // @ts-expect-error — stub
+    client.client = { messages: { create } };
+    const { finishReason } = await client.chat(PARAMS);
+    const done = (await collect(client.stream(PARAMS))).at(-1);
+    return [finishReason, done?.type === 'done' && done.finishReason];
+  }
+
+  let warn: jest.SpyInstance;
+  beforeEach(() => {
+    warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+  });
+  afterEach(() => warn.mockRestore());
+
+  it.each([
+    ['end_turn', 'stop'],
+    ['stop_sequence', 'stop'],
+    [null, 'stop'],
+    ['tool_use', 'tool_calls'],
+    ['max_tokens', 'length'],
+    ['model_context_window_exceeded', 'length'],
+    ['refusal', 'content_filter'],
+  ])('%s 는 %s 이고 로그를 남기지 않는다', async (stopReason, expected) => {
+    expect(await reasonsOf(stopReason)).toEqual([expected, expected]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'pause_turn',
+    'schema_enforcement_failed',
+    'NEW_REASON',
+    'constructor',
+  ])('%s 는 other 이고 원래 이름을 로그에 남긴다', async (stopReason) => {
+    expect(await reasonsOf(stopReason)).toEqual(['other', 'other']);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(stopReason));
+  });
+
+  it('스트림의 뒤 이벤트에 사유가 없으면 먼저 받은 사유를 지킨다', async () => {
+    expect((await reasonsOf('refusal', null))[1]).toBe('content_filter');
   });
 });
