@@ -1145,6 +1145,9 @@ describe("ResultDetail", () => {
   // 에 대화를 그대로 실어 보냈는데도 오류 종결 노드의 미리보기 탭이 통째로
   // 사라졌다. store 보존(Inv-6)만으로는 이 증상을 막지 못한다.
   describe("오류 종결 대화 노드의 미리보기 도달성 (CT-S15/S16/S17, Inv-8)", () => {
+    // 실제 store 를 채우는 시험이 있어 다음 시험에 남지 않게 비운다.
+    afterEach(() => useExecutionStore.getState().reset());
+
     function makeFailedAgent(outputData: unknown): NodeResult {
       return makeResult({
         nodeType: "ai_agent",
@@ -1353,7 +1356,6 @@ describe("ResultDetail", () => {
         outputData: failedOutput,
       });
       const store = useExecutionStore.getState();
-      store.reset();
       store.startExecution("exec-1");
       store.addNodeResult(failedRow);
       store.setConversationMessages(
