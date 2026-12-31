@@ -139,10 +139,12 @@ The **Run Results drawer** expands automatically at the bottom, showing per-node
 
 ## Stopping a run
 
-<FieldTable rows={[
-  { name: "Stop (graceful)", type: "Graceful", description: "Click `■ Stop` in the status bar. Stops after the currently running node finishes." },
-  { name: "Stop (force)", type: "Force", description: "Hold the Stop button for 3+ seconds. Stops immediately; run status is recorded as `cancelled`." }
-]} />
+Click **Stop** in the status bar to stop the run. The execution detail page has the same button, so you can also stop runs started by a schedule or a webhook.
+
+- The run status is recorded as `cancelled`.
+- A node that is already running finishes, and no further nodes start.
+- You can also stop a run that is waiting for input or [retrying its last turn](/docs/05-run-and-debug/run-results).
+- Only editors and above can stop a run. Viewers don't see the button.
 
 ## Tips & notes
 

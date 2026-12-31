@@ -2,7 +2,7 @@
 
 import { useState, use, useMemo, useEffect, useCallback, useRef } from "react";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -39,7 +39,9 @@ import {
 import { RotateCcw, ChevronDown as ChevronDownIcon } from "lucide-react";
 import Link from "next/link";
 import { ReRunModal } from "@/components/executions/rerun-modal";
+import { StopExecutionButton } from "@/components/executions/stop-execution-button";
 import { canReRun } from "@/lib/executions/can-rerun";
+import { canStopExecution } from "@/lib/executions/can-stop";
 import { useAuthStore } from "@/lib/stores/auth-store";
 import { selectCurrentRole, useWorkspaceStore } from "@/lib/stores/workspace-store";
 import { formatDate } from "@/lib/utils/date";
@@ -63,7 +65,10 @@ import { getNodeDefinition, loadNodeDefinitions } from "@/lib/node-definitions";
 import { ResultDetail } from "@/components/editor/run-results/result-detail";
 import { useResultDetailWaiting } from "@/components/editor/run-results/use-result-detail-waiting";
 import type { NodeResult } from "@/lib/stores/execution-store";
-import { useExecutionStore } from "@/lib/stores/execution-store";
+import {
+  selectAwaitingLastTurnRetry,
+  useExecutionStore,
+} from "@/lib/stores/execution-store";
 import { useExecutionEvents } from "@/lib/websocket/use-execution-events";
 import { applyExecutionSnapshot } from "@/lib/websocket/apply-execution-snapshot";
 import {
@@ -137,15 +142,20 @@ export default function ExecutionDetailPage({
 
   // 실행 상세 화면의 상시 REST 폴링(CLE-EXEC-RUN). 요약 카드 · 노드 목록이 이 응답을 쓰고,
   // 아래 effect 가 같은 응답을 store 에도 넣는다. 종결 상태가 오면 멈추고 대기 중에는 계속
-  // 받는다(정책은 `execution-polling-policy.ts`).
+  // 받는다(정책은 `execution-polling-policy.ts`). 끝난 실행의 마지막 턴을 재시도하면(이 화면 · 다른 화면)
+  // store 의 재시도 대기를 보고 다시 켠다. 받아 둔 응답은 재시도 전의 것이라 그것만으로는 켜지지 않는다.
+  const queryClient = useQueryClient();
+  const awaitingLastTurnRetry = useExecutionStore(selectAwaitingLastTurnRetry);
   const executionQuery = useQuery<ExecutionData>({
     queryKey: ["execution", executionId],
     queryFn: () => executionsApi.getById(executionId),
     refetchInterval: (query) =>
-      nextExecutionRefetchInterval(
-        query.state.data?.status,
-        EXECUTION_POLL_INTERVAL_MS,
-      ),
+      awaitingLastTurnRetry
+        ? EXECUTION_POLL_INTERVAL_MS
+        : nextExecutionRefetchInterval(
+            query.state.data,
+            EXECUTION_POLL_INTERVAL_MS,
+          ),
   });
 
   // REST 응답도 WS 스냅샷과 같은 applyExecutionSnapshot 으로 store 에 넣어 WS 가 끊겨도 대기 UI 가
@@ -189,6 +199,11 @@ export default function ExecutionDetailPage({
   });
 
   const execution = executionQuery.data;
+
+  // 중지한 결과를 다음 폴링까지 기다리지 않고 바로 다시 받는다.
+  const handleStopped = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["execution", executionId] });
+  }, [queryClient, executionId]);
 
   // Re-run 진입점 (spec/5-system/13-replay-rerun.md §10.1 / §10.3).
   const [rerunOpen, setRerunOpen] = useState(false);
@@ -335,6 +350,12 @@ export default function ExecutionDetailPage({
             {t("executions.nextBtn")}
             <ChevronRightIcon className="ml-1 h-4 w-4" />
           </Button>
+          {(canStopExecution(execution) || awaitingLastTurnRetry) && (
+            <StopExecutionButton
+              executionId={executionId}
+              onStopped={handleStopped}
+            />
+          )}
           {/* Re-run 진입점 (spec §10.1) — 권한 미충족 시 disabled + tooltip. */}
           <TooltipProvider>
             <Tooltip>

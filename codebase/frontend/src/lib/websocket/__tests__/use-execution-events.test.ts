@@ -5,6 +5,7 @@ import { applyExecutionSnapshot } from "../apply-execution-snapshot";
 import { nextRealtimePhase } from "../realtime-phase";
 import {
   useExecutionStore,
+  selectAwaitingLastTurnRetry,
   selectSortedNodeResults,
 } from "../../stores/execution-store";
 import { useSopTraceStore } from "../../stores/sop-trace-store";
@@ -57,7 +58,10 @@ vi.mock("../../node-definitions", () => ({
   },
 }));
 
-vi.mock("../../api/executions", () => ({}));
+const { mockGetById } = vi.hoisted(() => ({ mockGetById: vi.fn() }));
+vi.mock("../../api/executions", () => ({
+  executionsApi: { getById: mockGetById },
+}));
 
 // Mock sonner toast — Fix D 회귀 fix 검증용. toast 호출 / dismiss 추적.
 // vi.hoisted 로 vi.mock 의 hoisting 시점에서 접근 가능하도록 한다.
@@ -81,13 +85,24 @@ function getHandler(eventName: string): (data: unknown) => void {
   return match?.[1] as (data: unknown) => void;
 }
 
+/** 훅이 `eventName` 에 단 핸들러를 등록 순서대로 모두 부른다. */
+function emitToAll(eventName: string, data: unknown): void {
+  for (const [name, handler] of (mockClient.on as Mock).mock.calls) {
+    if (name === eventName) (handler as (data: unknown) => void)(data);
+  }
+}
+
 /** Fire the `execution.snapshot` WS event with a full execution payload. */
 function emitSnapshot(execution: Record<string, unknown>): void {
   const handler = getHandler("execution.snapshot");
   handler({ executionId: execution.id, execution });
 }
 
+/** 실행 응답. 끝난 상태에는 서버처럼 종료 시각을 채운다(재시도 중인 `failed` 만 비어 있다). */
 function createMockExecution(overrides: Record<string, unknown> = {}) {
+  const ended = ["completed", "failed", "cancelled"].includes(
+    String(overrides.status),
+  );
   return {
     id: "exec-1",
     workflowId: "wf-1",
@@ -97,7 +112,7 @@ function createMockExecution(overrides: Record<string, unknown> = {}) {
     inputData: {},
     outputData: null,
     startedAt: "2026-04-01T00:00:00Z",
-    finishedAt: null,
+    finishedAt: ended ? "2026-04-01T00:01:00Z" : null,
     durationMs: null,
     ...overrides,
   };
@@ -1268,15 +1283,100 @@ describe("useExecutionEvents", () => {
       expect(typeof stored).not.toBe("object");
     });
 
-    it("execution.cancelled updates store", () => {
+    it("execution.cancelled 는 실패로 닫고 기다리던 도구 항목도 에러로 닫는다", () => {
       useExecutionStore.getState().startExecution("exec-1");
+      useExecutionStore.getState().setConversationMessages(
+        [
+          {
+            type: "tool",
+            toolCallId: "t1",
+            content: "",
+            toolStatus: "pending",
+            turnIndex: 0,
+          },
+        ],
+        null,
+      );
       renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
 
       const handler = getEventHandler("execution.cancelled");
       handler();
 
-      expect(useExecutionStore.getState().status).toBe("failed");
+      const state = useExecutionStore.getState();
+      expect(state.status).toBe("failed");
+      expect(state.nodeStatuses.get("__execution__")?.error).toBe(
+        "Execution cancelled",
+      );
+      expect(state.conversationMessages).toMatchObject([
+        { toolCallId: "t1", toolStatus: "error", error: "Execution cancelled" },
+      ]);
     });
+
+    // CLE-T-2AZ9KB — 다른 화면에서 보낸 재시도. 판정의 갈래는 last-turn-retry-probe.test.ts 가 본다.
+    it("실패로 끝난 화면에 노드 시작 이벤트가 오면 서버에 물어 재시도 대기로 바꾼다", async () => {
+      mockGetById.mockResolvedValue(
+        createMockExecution({ status: "failed", finishedAt: null }),
+      );
+      useExecutionStore.getState().startExecution("exec-1");
+      useExecutionStore.getState().failExecution("LLM 429");
+      const { unmount } = renderHook(() =>
+        useExecutionEvents({ executionId: "exec-1" }),
+      );
+
+      emitToAll("execution.node.started", {
+        executionId: "exec-1",
+        nodeId: "ai-1",
+        nodeExecutionId: "ne-new",
+      });
+      await waitFor(() => {
+        expect(
+          selectAwaitingLastTurnRetry(useExecutionStore.getState()),
+        ).toBe(true);
+      });
+      expect(mockGetById).toHaveBeenCalledWith("exec-1");
+
+      // 화면을 닫으면 단 핸들러를 모두 뗀다.
+      unmount();
+      const bound = (mockClient.on as Mock).mock.calls.filter(
+        (c: unknown[]) => c[0] === "execution.node.started",
+      );
+      const offCalls = (mockClient.off as Mock).mock.calls;
+      for (const [event, handler] of bound) {
+        // 등록 직전에 한 번, cleanup 에서 한 번.
+        expect(
+          offCalls.filter((c: unknown[]) => c[0] === event && c[1] === handler),
+        ).toHaveLength(2);
+      }
+    });
+
+    it.each(["execution.failed", "execution.cancelled", "execution.completed"])(
+      "묻는 동안 %s 가 오면 재시도 대기로 바꾸지 않는다",
+      async (ended) => {
+        let answer!: (value: unknown) => void;
+        mockGetById.mockReturnValue(
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+        );
+        useExecutionStore.getState().startExecution("exec-1");
+        useExecutionStore.getState().failExecution("LLM 429");
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+
+        emitToAll("execution.node.started", {
+          executionId: "exec-1",
+          nodeId: "ai-1",
+          nodeExecutionId: "ne-new",
+        });
+        emitToAll(ended, { executionId: "exec-1", error: null });
+        await act(async () => {
+          answer(createMockExecution({ status: "failed", finishedAt: null }));
+        });
+        expect(mockGetById).toHaveBeenCalledTimes(1);
+        expect(
+          selectAwaitingLastTurnRetry(useExecutionStore.getState()),
+        ).toBe(false);
+      },
+    );
 
     it("execution.node.started updates node status and adds to results", () => {
       useExecutionStore.getState().startExecution("exec-1");
@@ -2061,7 +2161,7 @@ describe("useExecutionEvents", () => {
 
       // spec/conventions/conversation-thread.md §9.7.1 + §9.9 Inv-6 — 노드/실행
       // 실패 시 store conversationMessages 는 비워지지 않는다. dangling pending
-      // tool 은 flushPendingToolItemsAsError 가 error 상태로 flip 시켜 보존됨.
+      // tool 은 failExecution 이 error 상태로 flip 시켜 보존됨.
       const item = useExecutionStore
         .getState()
         .conversationMessages.find((i) => i.toolCallId === "call_dangling");
@@ -3288,8 +3388,17 @@ describe("useExecutionEvents", () => {
         byEvent.set(name, (byEvent.get(name) ?? new Set()).add(handler));
       }
       expect(byEvent.size).toBeGreaterThan(0);
+      // 다른 화면의 재시도를 알아채는 핸들러(last-turn-retry-probe)가 하나 더 붙는 이벤트.
+      const withRetryProbe = new Set([
+        "execution.node.started",
+        "execution.completed",
+        "execution.failed",
+        "execution.cancelled",
+      ]);
       for (const [name, handlers] of byEvent) {
-        expect(handlers.size, `${name} 의 핸들러 수(상태 + 수신 표시)`).toBe(2);
+        expect(handlers.size, `${name} 의 핸들러 수`).toBe(
+          withRetryProbe.has(name) ? 3 : 2,
+        );
       }
 
       (mockClient.off as Mock).mockClear();
@@ -3308,9 +3417,10 @@ describe("useExecutionEvents", () => {
       );
       const onCalls = (mockClient.on as Mock).mock.calls;
       const ackHandler = onCalls.find((c) => c[0] === "subscribed")?.[1];
+      // 상태 반영 · 수신 표시 · 다른 화면의 재시도 알아채기.
       const markers = onCalls.filter((c) => c[0] === "execution.node.started");
       expect(ackHandler).toBeDefined();
-      expect(markers.length).toBe(2);
+      expect(markers.length).toBe(3);
 
       (mockClient.off as Mock).mockClear();
       unmount();

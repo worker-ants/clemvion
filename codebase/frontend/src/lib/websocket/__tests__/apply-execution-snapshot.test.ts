@@ -11,7 +11,9 @@ import {
 } from "../apply-execution-snapshot";
 import {
   captureSentPromptReply,
+  selectAwaitingLastTurnRetry,
   useExecutionStore,
+  type ConversationItem,
   type SentPromptReply,
 } from "../../stores/execution-store";
 import {
@@ -32,9 +34,16 @@ vi.mock("../../node-definitions", () => ({
   },
 }));
 
+/**
+ * 실행 응답. 서버는 실행을 끝낼 때 종료 시각을 늘 적으므로 끝난 상태에는 기본으로 채운다. `failed` 인데
+ * 비어 있으면 마지막 턴 재시도가 도는 중이다(`isRetryingLastTurn`).
+ */
 function createExec(
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
+  const ended = ["completed", "failed", "cancelled"].includes(
+    String(overrides.status),
+  );
   return {
     id: "exec-1",
     workflowId: "wf-1",
@@ -44,7 +53,7 @@ function createExec(
     inputData: {},
     outputData: null,
     startedAt: "2026-04-01T00:00:00Z",
-    finishedAt: null,
+    finishedAt: ended ? "2026-04-01T00:01:00Z" : null,
     durationMs: null,
     ...overrides,
   };
@@ -1752,6 +1761,20 @@ describe("applyExecutionSnapshot — 마지막 턴 재시도를 따라간다", (
     expect(useExecutionStore.getState().pendingLastTurnRetry).toBeNull();
   });
 
+  it("서버가 재시도 중이라고 알리면(종료 시각이 빈 failed) 새 행을 가리지 못해도 기다린다", () => {
+    applyExecutionSnapshot(
+      createExec({
+        status: "failed",
+        finishedAt: null,
+        nodeExecutions: [retriedRow()],
+      }) as unknown as ExecutionData,
+    );
+    const state = useExecutionStore.getState();
+    // 이 화면에서 보낸 재시도의 행 ID 와 응답 대기 표시를 그대로 둔다.
+    expect(state.pendingLastTurnRetry).toEqual({ nodeExecutionId: RETRIED });
+    expect(state.isWaitingAiResponse).toBe(true);
+  });
+
   it("재시도를 보내지 않은 failed store 는 running 응답을 반영하지 않는다(실행 상세 화면의 기존 동작)", () => {
     useExecutionStore.setState({ pendingLastTurnRetry: null });
     applyExecutionSnapshot(
@@ -2251,17 +2274,117 @@ describe("applyExecutionSnapshot — 저장된 대화의 새 턴", () => {
   });
 });
 
+// CLE-T-2AZ9KB — 재시도를 보내지 않은 화면(새로고침 · 다른 사용자 · 실행 이력)도 응답만 보고 마지막 턴
+// 재시도 중임을 안다. 서버는 재시도 턴이 도는 동안 상태를 `failed` 로 두고 종료 시각만 비운다.
+describe("applyExecutionSnapshot — 다른 화면에서 시작한 마지막 턴 재시도", () => {
+  const retrying = (overrides: Record<string, unknown> = {}) =>
+    createExec({
+      status: "failed",
+      finishedAt: null,
+      error: { message: "LLM 429" },
+      ...overrides,
+    }) as unknown as ExecutionData;
+
+  beforeEach(() => {
+    useExecutionStore.getState().reset();
+  });
+
+  it("실행 이력에서 열면 재시도 대기로 본다", () => {
+    loadHistoricalExecution(retrying());
+    const state = useExecutionStore.getState();
+    expect(state.executionId).toBe("exec-1");
+    expect(state.status).toBe("failed");
+    expect(selectAwaitingLastTurnRetry(state)).toBe(true);
+    expect(state.pendingLastTurnRetry).toEqual({ nodeExecutionId: null });
+  });
+
+  it("실패로 끝난 화면에 재연결 스냅샷이 오면 재시도 대기로 바꾼다", () => {
+    useExecutionStore.getState().startExecution("exec-1");
+    useExecutionStore.getState().failExecution("LLM 429");
+    applyExecutionSnapshot(retrying());
+    expect(selectAwaitingLastTurnRetry(useExecutionStore.getState())).toBe(true);
+  });
+
+  it("입력을 기다리던 화면이 실패를 놓쳤으면 대기 화면을 걷고 재시도 대기로 바꾼다", () => {
+    useExecutionStore.getState().startExecution("exec-1");
+    useExecutionStore.getState().pauseForConversation("ai-1", {});
+    applyExecutionSnapshot(retrying());
+    const state = useExecutionStore.getState();
+    expect(state.waitingNodeId).toBeNull();
+    expect(state.waitingInteractionType).toBeNull();
+    expect(selectAwaitingLastTurnRetry(state)).toBe(true);
+  });
+
+  it("재시도 턴이 도는 동안에는 기다리던 도구 항목을 닫지 않는다", () => {
+    useExecutionStore.getState().startExecution("exec-1");
+    useExecutionStore.getState().addConversationMessage(pendingToolItem());
+    applyExecutionSnapshot(retrying());
+    expect(useExecutionStore.getState().conversationMessages).toMatchObject([
+      { toolCallId: "t1", toolStatus: "pending" },
+    ]);
+  });
+
+  it("재시도 턴이 다시 실패하면(종료 시각이 찬 failed) 기다림을 끝낸다", () => {
+    loadHistoricalExecution(retrying());
+    applyExecutionSnapshot(
+      createExec({
+        status: "failed",
+        error: { message: "LLM 500" },
+      }) as unknown as ExecutionData,
+    );
+    const state = useExecutionStore.getState();
+    expect(selectAwaitingLastTurnRetry(state)).toBe(false);
+    expect(state.nodeStatuses.get("__execution__")?.error).toBe("LLM 500");
+  });
+
+  it("재시도 턴이 끝나 실행이 이어지면 실행 중으로 돌린다", () => {
+    loadHistoricalExecution(retrying());
+    applyExecutionSnapshot(createExec() as unknown as ExecutionData);
+    const state = useExecutionStore.getState();
+    expect(state.status).toBe("running");
+    expect(state.pendingLastTurnRetry).toBeNull();
+  });
+});
+
+function pendingToolItem(): ConversationItem {
+  return {
+    type: "tool",
+    toolCallId: "t1",
+    content: "",
+    toolStatus: "pending",
+    turnIndex: 0,
+  };
+}
+
+describe("applyExecutionSnapshot — 실패한 실행", () => {
+  it.each([
+    ["에러 메시지", { message: "worker crash" }, "worker crash"],
+    ["기본 문구", null, "Execution failed before the tool completed"],
+  ])(
+    "응답을 기다리던 도구 항목까지 에러로 닫는다(%s)",
+    (_label, error, expected) => {
+      useExecutionStore.getState().reset();
+      useExecutionStore.getState().startExecution("exec-1");
+      useExecutionStore.getState().addConversationMessage(pendingToolItem());
+
+      applyExecutionSnapshot(
+        createExec({ status: "failed", error }) as unknown as ExecutionData,
+      );
+
+      const state = useExecutionStore.getState();
+      expect(state.status).toBe("failed");
+      expect(state.conversationMessages).toMatchObject([
+        { toolCallId: "t1", toolStatus: "error", error: expected },
+      ]);
+    },
+  );
+});
+
 describe("applyExecutionSnapshot — 취소된 실행", () => {
   it("응답을 기다리던 도구 항목까지 에러로 닫는다", () => {
     useExecutionStore.getState().reset();
     useExecutionStore.getState().startExecution("exec-1");
-    useExecutionStore.getState().addConversationMessage({
-      type: "tool",
-      toolCallId: "t1",
-      content: "",
-      toolStatus: "pending",
-      turnIndex: 0,
-    });
+    useExecutionStore.getState().addConversationMessage(pendingToolItem());
 
     applyExecutionSnapshot(createExec({ status: "cancelled" }) as unknown as ExecutionData);
 

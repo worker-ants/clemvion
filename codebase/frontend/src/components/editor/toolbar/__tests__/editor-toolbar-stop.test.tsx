@@ -36,7 +36,7 @@ const executionState = {
   status: "running" as "idle" | "running" | "completed" | "failed" | "waiting_for_input",
   startExecution: vi.fn(),
   executionId: "e1",
-  pendingLastTurnRetry: null as { nodeExecutionId: string } | null,
+  pendingLastTurnRetry: null as { nodeExecutionId: string | null } | null,
 };
 vi.mock("@/lib/stores/execution-store", async (importOriginal) => ({
   // 재시도 대기 판정은 실제 selector 를 쓴다.
@@ -108,13 +108,25 @@ describe("EditorToolbar — Stop button", () => {
   });
 
   // 마지막 턴 재시도는 턴이 끝날 때까지 실행 상태가 failed 다. 서버는 그 동안의 중지를 받는다.
-  it("shows the Stop button on a failed execution while its last turn is being retried", async () => {
-    executionState.status = "failed";
-    executionState.pendingLastTurnRetry = { nodeExecutionId: "ne-1" };
-    renderToolbar();
+  // 이 화면에서 재시도를 보냈으면 재시도한 행 ID 가 있고, 서버 응답으로 알았으면 null 이다.
+  it.each([["ne-1"], [null]])(
+    "shows the Stop button on a failed execution while its last turn is being retried (retried row: %s)",
+    async (nodeExecutionId) => {
+      executionState.status = "failed";
+      executionState.pendingLastTurnRetry = { nodeExecutionId };
+      renderToolbar();
 
-    fireEvent.click(screen.getByRole("button", { name: /stop/i }));
-    await waitFor(() => expect(stopMock).toHaveBeenCalledWith("e1"));
+      fireEvent.click(screen.getByRole("button", { name: /stop/i }));
+      await waitFor(() => expect(stopMock).toHaveBeenCalledWith("e1"));
+    },
+  );
+
+  // 재시도 중에도 새 실행을 시작할 수 있다(입력 대기와 같다).
+  it("keeps the Run button enabled while the last turn is being retried", () => {
+    executionState.status = "failed";
+    executionState.pendingLastTurnRetry = { nodeExecutionId: null };
+    renderToolbar();
+    expect(screen.getByRole("button", { name: /^run$/i })).toBeEnabled();
   });
 
   // 히스토리에서 다른 실행을 불러오면 도는 턴의 화면을 덮는다.
