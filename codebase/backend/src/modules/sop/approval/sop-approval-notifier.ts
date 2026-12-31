@@ -5,6 +5,7 @@ import { channelForRecipient } from '../../notifications/notification-channel';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { WorkspacesService } from '../../workspaces/workspaces.service';
 import type { SopApproverRole } from '../runner/sop-runner.types';
+import { markSopApprovalNotified } from './sop-approval-request.store';
 
 /** 고객 요청 승인 알림 유형 */
 export const SOP_APPROVAL_REQUESTED = 'sop_approval_requested';
@@ -29,11 +30,6 @@ SELECT ar.id, ar.workspace_id AS "workspaceId", ar.procedure_book_id AS "procedu
  WHERE ar.id = ANY($1::uuid[]) AND ar.status = 'pending' AND NOT ar.dry_run
    AND ar.notified_at IS NULL
  ORDER BY ar.created_at, ar.id`;
-
-const MARK_NOTIFIED_SQL = `
-UPDATE sop_approval_request
-   SET notified_at = now(), updated_at = now()
- WHERE id = $1 AND notified_at IS NULL`;
 
 /**
  * 새 고객 요청 승인을 결정할 수 있는 멤버에게 알린다. 근거: NERV `CLE-SOP-APPROVAL-DATA` 「알림」.
@@ -67,7 +63,7 @@ export class SopApprovalNotifier {
     for (const row of rows) {
       try {
         await this.send(row);
-        await this.dataSource.manager.query(MARK_NOTIFIED_SQL, [row.id]);
+        await markSopApprovalNotified(this.dataSource.manager, row.id);
       } catch (err) {
         this.logFailure(row.id, err);
       }
