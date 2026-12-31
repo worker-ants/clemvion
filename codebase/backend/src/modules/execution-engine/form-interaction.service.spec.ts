@@ -65,7 +65,6 @@ describe('FormInteractionService', () => {
       isCheckpointEligibleNodeType: jest.fn().mockReturnValue(false),
       // in-memory context Map 키 — 엔진과 동일하게 비-background 는 executionId.
       contextKeyOf: jest.fn((ctx: ExecutionContext) => ctx.executionId),
-      applyPortSelection: jest.fn((o: unknown) => o),
     } as unknown as jest.Mocked<InteractionEngineDriver>;
 
     service = new FormInteractionService(

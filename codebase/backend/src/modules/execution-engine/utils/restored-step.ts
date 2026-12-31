@@ -5,6 +5,7 @@ import type {
   RestoredRouting,
   RestoredStep,
 } from '../../../shared/execution-resume/restored-call.types';
+import { usedDefaultOutput } from '../../../shared/utils/used-default-output';
 import type { GraphEdge } from '../graph/graph-builder';
 import {
   NodeExecution,
@@ -39,10 +40,10 @@ export interface RestoredRow {
  * `$input` · 포트 라우팅 · `$node[X].output` 이 재개 전과 같다(NERV Task CLE-T-JDYHCF).
  *
  * 저장 값은 다섯 필드 정본 `{ config, output, … }` 이라 `adaptHandlerReturn` 으로 정규화한다. 정본이 아닌 옛 행(배포
- * 이전 · 원시값 · 배열)은 `wrapBareAsNodeHandlerOutput` 으로 감싼다. 어떤 모양도 예외 없이 받는다. 재개 복원과 단일 노드
- * 실행의 앞 노드 출력 채우기가 쓴다.
+ * 이전 · 원시값 · 배열)은 `wrapBareAsNodeHandlerOutput` 으로 감싼다. 어떤 모양도 예외 없이 받는다. 완료한 행은 기본
+ * 출력일 수 있으므로 이 함수를 바로 부르지 않고 {@link readCompletedOutput} 으로 읽는다.
  */
-export function readStoredOutput(raw: unknown): StoredOutput {
+function readStoredOutput(raw: unknown): StoredOutput {
   const structured = isCanonicalHandlerOutput(raw)
     ? adaptHandlerReturn(raw)
     : wrapBareAsNodeHandlerOutput(raw);
@@ -53,9 +54,21 @@ export function readStoredOutput(raw: unknown): StoredOutput {
 }
 
 /**
+ * 완료한 행의 출력을 두 캐시의 값으로 읽는다. 기본 출력으로 끝난 행에 저장된 값은 사용자가 적은 데이터라 포트를 고르거나
+ * 입력을 기다리지 않는다. 재개 복원과 단일 노드 실행의 앞 노드 출력 채우기가 쓴다.
+ */
+export function readCompletedOutput(
+  row: Pick<NodeExecution, 'outputData' | 'error'>,
+): StoredOutput {
+  return usedDefaultOutput(row)
+    ? defaultOutputCaches(row.outputData)
+    : readStoredOutput(row.outputData);
+}
+
+/**
  * 행이 끝난 노드의 것이면 되살린 단계를, 끝나지 않은 노드의 것이면 `null` 을 돌려준다.
  *
- * - **완료**: 저장한 출력을 쓴다. 에러가 남은 행은 정책 「기본 출력 사용」이 만든 출력이라 포트를 고르지 않는다.
+ * - **완료**: 저장한 출력을 쓴다({@link readCompletedOutput}).
  * - **실패**: 에러 포트로 끝난 것만 끝난 노드다. 에러 처리 정책 「에러 포트로 라우팅」은 `{ error: { code, message } }` 만
  *   저장하므로 에러 포트를 붙인다. 실행을 멈춘 실패와 서버가 죽어서 닫은 행에는 출력이 없다.
  * - **건너뜀**: 정책 「건너뛰기」는 에러를 남기고 다음 노드로 이어 간다. 비활성 노드는 에러가 없고 이어 가지 않는다.
@@ -76,9 +89,7 @@ export function restoreRow({
     if (row.outputData === null || row.outputData === undefined) {
       return { step: { ...base, opensNext: true } };
     }
-    const stored = row.error
-      ? defaultOutputCaches(row.outputData)
-      : readStoredOutput(row.outputData);
+    const stored = readCompletedOutput(row);
     return {
       step: { ...base, routing: routingOf(stored.flat), opensNext: true },
       stored,

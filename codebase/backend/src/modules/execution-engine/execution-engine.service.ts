@@ -233,7 +233,6 @@ import {
 } from './queues/execution-run.queue';
 import {
   adaptHandlerReturn,
-  applyPortSelection,
   defaultOutputCaches,
   resolveExecutionOutputValue,
   resolveNodeResultValue,
@@ -243,7 +242,7 @@ import {
 import { loadFinishedNodes, type FinishedNodes } from './utils/finished-nodes';
 import {
   callInputOf,
-  readStoredOutput,
+  readCompletedOutput,
   restoredCallOf,
   routingOf,
 } from './utils/restored-step';
@@ -7947,29 +7946,29 @@ export class ExecutionEngineService
     if (predecessorIds.length === 0) {
       return;
     }
-    const outputs = await this.getLatestPredecessorOutputs(
+    const rows = await this.getLatestPredecessorRows(
       previousExecutionId,
       predecessorIds,
     );
     const ctxKey = this.contextKeyOf(context);
-    for (const [predId, storedOutput] of outputs) {
-      const { structured, flat } = readStoredOutput(storedOutput);
+    for (const [predId, row] of rows) {
+      const { structured, flat } = readCompletedOutput(row);
       this.contextService.setNodeOutputs(ctxKey, predId, structured, flat);
       executedNodes.add(predId);
     }
   }
 
   /**
-   * 주어진 실행(executionId)에서 지정 노드들의 **최신** 완료 출력(output_data)을
+   * 주어진 실행(executionId)에서 지정 노드들의 출력이 있는 **최신** 완료 행을
    * 조회한다. 컨테이너 반복 등으로 한 노드가 여러 NodeExecution 을 가질 수 있어
    * finishedAt DESC 정렬 후 노드별 첫 행만 취한다. 단일 노드 실행 입력 pre-seed 전용.
    * 동일 finishedAt 동점 시 순서가 비결정적이지 않도록 id DESC 로 tie-break 한다.
    */
-  private async getLatestPredecessorOutputs(
+  private async getLatestPredecessorRows(
     executionId: string,
     predecessorNodeIds: string[],
-  ): Promise<Map<string, Record<string, unknown>>> {
-    const result = new Map<string, Record<string, unknown>>();
+  ): Promise<Map<string, NodeExecution>> {
+    const result = new Map<string, NodeExecution>();
     if (predecessorNodeIds.length === 0) {
       return result;
     }
@@ -7983,7 +7982,7 @@ export class ExecutionEngineService
     });
     for (const row of rows) {
       if (!result.has(row.nodeId) && row.outputData != null) {
-        result.set(row.nodeId, row.outputData);
+        result.set(row.nodeId, row);
       }
     }
     return result;
@@ -8059,11 +8058,6 @@ export class ExecutionEngineService
     // If no predecessor has produced output yet (e.g., all incoming are back-edges
     // and none have executed), fall back to workflow input
     return hasAnyInput ? merged : workflowInput;
-  }
-
-  /** {@link applyPortSelection} 을 driver 로 부르는 자리(`AiTurnOrchestrator`)에 내준다. */
-  public applyPortSelection(output: unknown): unknown {
-    return applyPortSelection(output);
   }
 
   /**

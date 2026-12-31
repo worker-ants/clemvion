@@ -241,7 +241,7 @@ describe('ExecutionEngineService', () => {
           return mockOutput({ processed: true, input });
         },
       );
-      // getLatestPredecessorOutputs → prev-exec 의 node-1 완료 출력(canonical shape).
+      // getLatestPredecessorRows → prev-exec 의 node-1 완료 출력(canonical shape).
       mockNodeExecutionRepo.find.mockResolvedValueOnce([
         {
           id: 'ne-prev-node-1',
@@ -394,6 +394,60 @@ describe('ExecutionEngineService', () => {
 
         expect(mockHandler.execute).toHaveBeenCalledTimes(1);
         expect(seenInputs[0]).toEqual([{ v: 1 }]);
+      },
+    );
+
+    // 앞 노드가 기본 출력으로 끝났으면 저장한 값은 사용자가 적은 데이터다. 포트처럼 보이는 키가 있어도
+    // 연결선을 고르는 값이 아니다(CLE-NODE-ERROR 「기본 출력 사용」).
+    it.each([
+      [{ config: {}, output: { a: 1 }, port: 'x' }, { a: 1 }],
+      [
+        { port: 'x', data: { a: 1 } },
+        { port: 'x', data: { a: 1 } },
+      ],
+      [{ _selectedPort: 'x', a: 1 }, { a: 1 }],
+      [
+        { status: 'waiting_for_input', a: 1 },
+        { status: 'waiting_for_input', a: 1 },
+      ],
+    ])(
+      '기본 출력으로 끝난 앞 노드의 값이 %j 이어도 다음 노드로 넘긴다',
+      async (outputData, expected) => {
+        passThroughCreate();
+        const seenInputs: unknown[] = [];
+        (mockHandler.execute as jest.Mock).mockImplementation(
+          async (input: unknown) => {
+            seenInputs.push(input);
+            return mockOutput({ processed: true });
+          },
+        );
+        mockNodeExecutionRepo.find.mockResolvedValueOnce([
+          {
+            id: 'ne-prev-node-1',
+            executionId: 'prev-exec',
+            nodeId: 'node-1',
+            status: NodeExecutionStatus.COMPLETED,
+            outputData,
+            error: { message: 'upstream timed out' },
+            finishedAt: new Date(),
+          },
+        ]);
+
+        await service.execute(
+          workflowId,
+          { manual: true },
+          {
+            workspaceId: 'ws-1',
+            executedBy: 'u1',
+            singleNodeId: 'node-2',
+            previousExecutionId: 'prev-exec',
+          },
+        );
+        await flushPromises();
+        await flushPromises();
+
+        expect(mockHandler.execute).toHaveBeenCalledTimes(1);
+        expect(seenInputs[0]).toEqual(expected);
       },
     );
 

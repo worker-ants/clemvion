@@ -858,7 +858,6 @@ describe('toChatChannelEvent — execution.node.completed (chat-channel-internal
     },
   );
 
-  // sub-filter: presentation 4종 외 nodeType 은 null (다른 노드 발화 안 함)
   it('기본 출력으로 끝난 presentation 노드 → null (표시 내용이 아니다)', () => {
     expect(
       toChatChannelEvent({
@@ -876,6 +875,7 @@ describe('toChatChannelEvent — execution.node.completed (chat-channel-internal
     ).toBeNull();
   });
 
+  // sub-filter: presentation 4종 외 nodeType 은 null (다른 노드 발화 안 함)
   it('비-presentation 노드 (ai_agent / code / http) → null (sub-filter 제외)', () => {
     for (const nodeType of ['ai_agent', 'code', 'http_request', 'form']) {
       const event: ExecutionChannelEvent = {

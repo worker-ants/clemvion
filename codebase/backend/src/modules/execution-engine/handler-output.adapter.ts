@@ -327,6 +327,9 @@ export function toEngineFlatShape(adapted: NodeHandlerOutput): unknown {
  * 선언한 값(`port` · `status`)만 따른다. `output` 은 사용자 데이터라 같은 이름의 키가 들어 있을 수 있는데
  * 그대로 두면 끝난 노드가 입력 대기로 들어가거나 고르지 않은 포트로 이어진다(NERV Task CLE-T-TNNA2J).
  * 다음 노드 `$input` 과 `$node[X].output` 은 구조화 캐시에서 읽으므로 여기서 떼어도 값이 남는다.
+ *
+ * 핸들러가 돌려준 값과 저장된 완료 출력을 평면 캐시에 넣는 경로는 모두 이 함수를 쓴다. 엔진이 고정된 키로 만드는 폼
+ * 제출 값과 AI 재개 스냅샷만 {@link toEngineFlatShape} 를 바로 쓴다.
  */
 export function toRoutedFlatOutput(adapted: NodeHandlerOutput): unknown {
   const flat = applyPortSelection(toEngineFlatShape(adapted));
