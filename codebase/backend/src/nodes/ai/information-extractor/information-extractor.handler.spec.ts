@@ -1298,13 +1298,14 @@ describe('InformationExtractorHandler', () => {
         thinkingTokens,
       });
       const earlier = { turnIndex: 1, llmCalls: [], totalDurationMs: 5 };
+      const earlierThinkingTokens = 4;
       const resume = async () => {
         const { output, meta, port } = asNodeHandlerOutput(
           await handler.processMultiTurnMessage(
             'ORD-?',
             retryState({
               turnDebugHistory: [earlier],
-              totalThinkingTokens: 4,
+              totalThinkingTokens: earlierThinkingTokens,
             }),
           ),
         );
@@ -1342,7 +1343,7 @@ describe('InformationExtractorHandler', () => {
           tokensOf(
             50 + spent.inputTokens,
             20 + spent.outputTokens,
-            4 + spent.thinkingTokens,
+            earlierThinkingTokens + spent.thinkingTokens,
           ),
         );
         expect(
@@ -1359,7 +1360,7 @@ describe('InformationExtractorHandler', () => {
         const { result, meta } = await resume();
 
         expect(turnsOf(meta)).toEqual([[1, 0]]);
-        expect(meta).toMatchObject(tokensOf(50, 20, 4));
+        expect(meta).toMatchObject(tokensOf(50, 20, earlierThinkingTokens));
         expect(
           (result.messages as { role: string }[]).map((m) => m.role),
         ).toEqual(['system', 'user']);

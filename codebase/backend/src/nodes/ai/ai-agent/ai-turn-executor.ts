@@ -2756,7 +2756,7 @@ export class AiTurnExecutor {
    * 호출보다 **앞서** 일어난다 (spec §6.2.c, conversation-thread §1.4).
    * 이어받은 메시지로 도는 첫 턴에는 앞 노드가 이미 쌓은 항목이 있어 push 하지 않는다.
    * `messages`(배열) 와 `state`(pendingFormToolCall delete) 를 in-place 변이한다. 둘 다 이 턴에서 만든
-   * 복사본이고 엔진이 넘긴 상태 객체는 그대로다.
+   * 얕은 복사본이고 엔진이 넘긴 상태 객체는 그대로다.
    *
    * SoT: spec/4-nodes/3-ai/1-ai-agent.md §6.2 step 2.c / step 2.c.bypass.
    */
@@ -3449,7 +3449,7 @@ export class AiTurnExecutor {
       return;
     }
     const before = this.narrowResumeState(turn.state);
-    const totals = this.finalMetadataOf(before);
+    const stored = this.finalMetadataOf(before);
     const usage = sumLlmCallUsage(turn.llmCalls);
     const output = this.buildMultiTurnFinalOutput(
       turn.messages,
@@ -3457,10 +3457,10 @@ export class AiTurnExecutor {
       before.turnCount ?? 0,
       'error',
       {
-        ...totals,
-        totalInputTokens: totals.totalInputTokens + usage.inputTokens,
-        totalOutputTokens: totals.totalOutputTokens + usage.outputTokens,
-        totalThinkingTokens: totals.totalThinkingTokens + usage.thinkingTokens,
+        ...stored,
+        totalInputTokens: stored.totalInputTokens + usage.inputTokens,
+        totalOutputTokens: stored.totalOutputTokens + usage.outputTokens,
+        totalThinkingTokens: stored.totalThinkingTokens + usage.thinkingTokens,
         toolCalls: turn.toolCallCount,
         ragSources: turn.ragAcc.getSources(),
         ragDiagnostics: turn.ragAcc.getDiagnostics(),

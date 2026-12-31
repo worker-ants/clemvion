@@ -1757,6 +1757,36 @@ describe('AiTurnExecutor', () => {
       expect(result.status).toBe('ended');
     });
 
+    it('상태에 쌓인 토큰 · 도구 호출 · 참조를 meta 에 싣는다', () => {
+      const ragSources = [{ chunkId: 'chunk-1', documentName: '배송 안내' }];
+      const ragLastDiagnostics = {
+        attempted: true,
+        knowledgeBaseIds: ['kb-1'],
+        query: '배송',
+        resultCount: 1,
+      };
+      const { meta } = buildExecutor().endMultiTurnConversation(
+        {
+          ...endState(),
+          totalThinkingTokens: 5,
+          toolCalls: 2,
+          ragSources,
+          ragLastDiagnostics,
+        },
+        'user_ended',
+      ) as { meta: Record<string, unknown> };
+
+      expect(meta).toMatchObject({
+        inputTokens: 100,
+        outputTokens: 30,
+        thinkingTokens: 5,
+        totalTokens: 130,
+        toolCalls: 2,
+        ragSources,
+        ragDiagnostics: ragLastDiagnostics,
+      });
+    });
+
     it('carries output.error + _retryState only for retryable errors', () => {
       const executor = buildExecutor();
       const result = executor.endMultiTurnConversation(
