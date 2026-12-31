@@ -726,6 +726,39 @@ describe('AnthropicClient — 빈 assistant 메시지', () => {
       },
     );
 
+    it('도구 호출 목록이 비어 있어도 글이 없으면 뺀다', async () => {
+      const sent = await sentMessages(method, [
+        { role: 'user', content: '질문' },
+        { role: 'assistant', content: '', toolCalls: [] },
+        { role: 'user', content: '다음 질문' },
+      ]);
+
+      expect(sent).toEqual([
+        { role: 'user', content: '질문' },
+        { role: 'user', content: '다음 질문' },
+      ]);
+    });
+
+    it('글과 도구 호출이 함께 있으면 글을 도구 호출 앞에 그대로 보낸다', async () => {
+      const sent = await sentMessages(method, [
+        { role: 'user', content: '질문' },
+        {
+          role: 'assistant',
+          content: ' 찾아볼게요. ',
+          toolCalls: [{ id: 'c1', name: 'search', arguments: '{"q":"a"}' }],
+        },
+        { role: 'tool', content: '{"ok":true}', toolCallId: 'c1' },
+      ]);
+
+      expect((sent as unknown[])[1]).toEqual({
+        role: 'assistant',
+        content: [
+          { type: 'text', text: ' 찾아볼게요. ' },
+          { type: 'tool_use', id: 'c1', name: 'search', input: { q: 'a' } },
+        ],
+      });
+    });
+
     it('글이 있는 assistant 메시지는 앞뒤 공백까지 그대로 보낸다', async () => {
       const messages: ChatParams['messages'] = [
         { role: 'user', content: '질문' },
