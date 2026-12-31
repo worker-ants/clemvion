@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-AITURN"
 title: "WebSocket 이벤트와 명령 — AI 대화 턴 이벤트"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "a195d70244ff37c864fc8d2b89e0617d6d54a69f60e6dfbc0e2f94fa39c9057e"
+content_hash: "7021deb0537db7d083b7c516736f43ae73b9999483594402f8bfe409125b0048"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-S31RCQ"
 source_paths: []
-mirror_sha256: "db44b5b893a47b4d7ec78d421f92441b181bb781b6c545682f55e2d2a2b57253"
-etag: "sha256-46a9f7fe7eb28d3a3b0f204673f769be34dbb8a5328298e8213d104dab166fe7"
+mirror_sha256: "5db8363462a9fffb1ad30838fed27a23b665f94e1318a94b0c08f5e8f42d1220"
+etag: "sha256-d21c3f6d640215b5185f9583efb2296290661b50349af3e2d29e328f791e87d8"
 ---
 > 구현 상태: 구현됨 · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -36,6 +36,7 @@ SOP 에이전트 노드는 응답이 있는 턴마다 한 번 보낸다. `presen
 |------|------|------|
 | `executionId` | uuid | 실행 ID |
 | `nodeId` | uuid | 응답을 낸 AI 노드 ID |
+| `nodeExecutionId` | uuid? | 응답을 낸 노드 실행 행의 PK. 한 노드가 여러 번 실행돼도 화면이 맞는 행에 답을 붙인다 |
 | `message` | string | 사용자에게 보일 어시스턴트 응답 텍스트 |
 | `turnCount` | number | 지금까지의 user → assistant 사이클 수 |
 | `messages` | object[] | system 을 뺀 user·assistant·tool 메시지 권위 스냅샷 |

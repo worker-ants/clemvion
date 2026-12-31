@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-WIDGET"
 title: "웹채팅 위젯"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-WCWIDGET-001", "REQ-WCWIDGET-002", "REQ-WCWIDGET-003", "REQ-WCWIDGET-004", "REQ-WCWIDGET-005", "REQ-WCWIDGET-006", "REQ-WCWIDGET-007", "REQ-WCWIDGET-008", "REQ-WCWIDGET-009", "REQ-WCWIDGET-010", "REQ-WCWIDGET-011", "REQ-WCWIDGET-012", "REQ-WCWIDGET-013", "REQ-WCWIDGET-014", "REQ-WCWIDGET-015", "REQ-WCWIDGET-016", "REQ-WCWIDGET-017", "REQ-WCWIDGET-018", "REQ-WCWIDGET-019", "REQ-WCWIDGET-020", "REQ-WCWIDGET-021", "REQ-WCWIDGET-022", "REQ-WCWIDGET-023", "REQ-WCWIDGET-024", "REQ-WCWIDGET-025", "REQ-WCWIDGET-026", "REQ-WCWIDGET-027", "REQ-WCWIDGET-028", "REQ-WCWIDGET-029", "REQ-WCWIDGET-030", "REQ-WCWIDGET-031", "REQ-WCWIDGET-032", "REQ-WCWIDGET-033", "REQ-WCWIDGET-034", "REQ-WCWIDGET-035", "REQ-WCWIDGET-036", "REQ-WCWIDGET-037", "REQ-WCWIDGET-038", "REQ-WCWIDGET-039", "REQ-WCWIDGET-040", "REQ-WCWIDGET-041", "REQ-WCWIDGET-042", "REQ-WCWIDGET-043", "REQ-WCWIDGET-044", "REQ-WCWIDGET-045", "REQ-WCWIDGET-046", "REQ-WCWIDGET-047", "REQ-WCWIDGET-048", "REQ-WCWIDGET-049", "REQ-WCWIDGET-050", "REQ-WCWIDGET-051", "REQ-WCWIDGET-052", "REQ-WCWIDGET-053", "REQ-WCWIDGET-054", "REQ-WCWIDGET-055", "REQ-WCWIDGET-056"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "043fc307ab8bc4a2cc19a5a3bf878d07e21e67b7ccf2e03e5489df610f56af09"
+content_hash: "5d6bcc723c07f8f4a77a8c091e9447ce2c20162835245a4f2c9d2bee893284b0"
 read_as: "approved_fallback"
-task: "CLE-T-7ZZ7KD"
+task: "CLE-T-S31RCQ"
 source_paths: ["spec/7-channel-web-chat/1-widget-app.md"]
-mirror_sha256: "6b4b732ee9c5d60e2495e629a1f8251c55cfd59d893efe4f26c7a5ca38cd92da"
-etag: "sha256-199f06b5b3d70e460eba31dc57f34b708418c533d9a8fd44caf35942d671ede8"
+mirror_sha256: "025b4767460be340de1ec31645c363c67125bd687eac2b5d9b6f89446aa1ed98"
+etag: "sha256-791cb9712f8fd289a7fd2674dc49afd7b770d0a9fdf40a02d7045954fa598ef8"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/1-widget-app.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -78,7 +78,7 @@ etag: "sha256-199f06b5b3d70e460eba31dc57f34b708418c533d9a8fd44caf35942d671ede8"
 - REQ-WCWIDGET-050 IF ko 와 en catalog 의 leaf key 집합이 다르면 THE SYSTEM SHALL 위젯 로컬 parity 테스트를 실패시킨다.
 - REQ-WCWIDGET-051 WHEN 운영자 콘텐츠·백엔드 페이로드 라벨·AI 본문을 그리면 THE SYSTEM SHALL 번역하지 않고 입력 언어 그대로 그린다.
 - REQ-WCWIDGET-052 IF 재동기화 상태 조회가 `401` 이고 그 복구로 토큰이 바뀌면 THE SYSTEM SHALL 새 토큰으로 상태를 한 번 더 조회해 현재 표면을 다시 맞춘다.
-- REQ-WCWIDGET-053 IF 명령이 실패하고 그 실패로 종료가 확정되지 않으면 THE SYSTEM SHALL `[ended]` 로 가지 않고 명령 실패 안내를 보인 채 현재 표면에서 다시 보낼 수 있게 한다.
+- REQ-WCWIDGET-053 IF 명령이 실패하고 그 실패로 종료가 확정되지 않으면 THE SYSTEM SHALL `[ended]` 로 가지 않고 현재 표면에서 다시 보낼 수 있게 하고 서버가 받은 것을 입력 접수 이벤트나 새 응답으로 확인한 메시지가 아니면 명령 실패 안내를 보인다.
 - REQ-WCWIDGET-054 IF `submit_message` 가 실패하고 그 사이 SSE 로 그 메시지의 입력 접수 이벤트나 새 응답 · 대기 표면이 오지 않았으면 THE SYSTEM SHALL 낙관적으로 그린 사용자 말풍선을 거두고 보낸 글을 입력창에 되돌려 `awaiting_user_message` 로 돌아간다.
 - REQ-WCWIDGET-055 IF 명령이 `409` 로 거부되면 THE SYSTEM SHALL 상태 조회 스냅샷으로 현재 표면을 다시 맞추고 스냅샷이 종료 상태면 종료로 확정한다.
 - REQ-WCWIDGET-056 WHEN 다음 명령을 보내거나 새 대기 표면을 받으면 THE SYSTEM SHALL 명령 실패 안내를 지운다.
