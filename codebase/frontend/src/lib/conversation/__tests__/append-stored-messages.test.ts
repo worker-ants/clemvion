@@ -1012,6 +1012,23 @@ describe("appendStoredMessages — 앞 노드가 넘긴 고객 메시지", () =>
   });
 
   it.each([
+    ["인사말", ai("어서 오세요", 1)],
+    ["주입된 메시지", user("주입", 1, { isInjected: true })],
+  ])("화면에 %s만 있으면 고객의 첫 메시지는 1번이다", (_label, shown) => {
+    const next = appendStoredMessages(
+      [shown],
+      NEW_ROW,
+      stored([u("안녕"), a("네"), u("둘"), a("답")]),
+    );
+    expect(outline(next.items).slice(1)).toEqual([
+      "user:안녕:1",
+      "assistant:네:1",
+      "user:둘:2",
+      "assistant:답:2",
+    ]);
+  });
+
+  it.each([
     ["화면에 없는 글이 앞에 더 있는", "처음\n둘"],
     ["글의 뒷부분만 같은", "하나 둘"],
   ])("%s 메시지는 붙인다", (_label, carried) => {

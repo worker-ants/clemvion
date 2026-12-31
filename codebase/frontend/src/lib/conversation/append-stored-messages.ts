@@ -236,7 +236,11 @@ function lastIndexOf<T>(
   return -1;
 }
 
-/** 앞선 항목의 마지막 턴 번호에 이어서 번호를 다시 매긴다. 번호가 그대로인 항목은 같은 객체로 둔다. */
+/**
+ * 앞선 항목의 마지막 턴 번호에 이어서 번호를 다시 매긴다. 번호가 그대로인 항목은 같은 객체로 둔다.
+ *
+ * 고객의 첫 메시지는 앞에 인사말이나 주입된 메시지가 있어도 1번이다(`nextCustomerTurn` 과 같다).
+ */
 function continueTurnIndexes(
   preceding: readonly ConversationItem[],
   items: readonly ConversationItem[],
@@ -244,6 +248,7 @@ function continueTurnIndexes(
   let turn = preceding
     .filter(hasShownTurn)
     .reduce((last, item) => Math.max(last, item.turnIndex), 0);
+  if (turn === 1 && !preceding.some(isCustomerMessage)) turn = 0;
   return items.map((item) => {
     if (!hasShownTurn(item)) return item;
     if (isCustomerMessage(item)) turn++;
