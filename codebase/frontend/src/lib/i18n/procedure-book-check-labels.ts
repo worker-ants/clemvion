@@ -73,6 +73,8 @@ export const PROCEDURE_BOOK_CHECK_KO: Readonly<Record<string, string>> = {
   "unreachable-procedure:no-path": "시작 절차가 아니고 어느 절차의 next · failure.onBusiness 에도 없어 닿을 수 없어요",
   "terminal-before-next":
     "다음 절차(next)가 있는데 종료 조건이 실행에 성공하면 늘 참이라 다음 절차로 넘어가지 않아요. 종료 조건을 지우거나 다음 절차를 빼 주세요",
+  "terminal-unfillable-field":
+    "종료 조건이 읽는 '{{field}}' 값을 채울 곳이 절차집에 없어요. 조건은 늘 그 값이 없는 것으로 봐요. 이름을 고치거나 조건에서 빼 주세요",
   "missing-unavailable": "조건은 있지만 불가 사유(unavailable)가 없어요. 조건 때문에 고를 수 없을 때 고객에게 이유를 안내하지 못해요",
 
   // ── 개념 ──
@@ -117,9 +119,9 @@ export const PROCEDURE_BOOK_CHECK_KO: Readonly<Record<string, string>> = {
   "ask-internal-identifier:identifier":
     "고객이 알 수 없는 시스템 식별자를 고객에게 물어요. 조회 단계로 채워 주세요 (needs.{{need}})",
   "unfillable-need:own":
-    "필수 값인데 얻을 단계가 없어요. 추출(extract) · 조회 · 작성(compose) · 값 있는 분류 · 값 있는 기본값 단계나 앞 절차 출력을 더해 주세요 (needs.{{need}})",
+    "필수 값인데 얻을 단계가 없어요. 묻기(ask) 앞에 추출(extract) · 조회 · 작성(compose) · 값 있는 분류 · 값 있는 기본값 단계를 두거나 앞 절차 출력을 더해 주세요 (needs.{{need}})",
   "unfillable-need:inherited":
-    "필수 값인데 얻을 단계가 없어요. 추출(extract) · 조회 · 작성(compose) · 값 있는 분류 · 값 있는 기본값 단계나 앞 절차 출력을 더해 주세요 (needs.{{need}}, 상속: '{{origin}}')",
+    "필수 값인데 얻을 단계가 없어요. 묻기(ask) 앞에 추출(extract) · 조회 · 작성(compose) · 값 있는 분류 · 값 있는 기본값 단계를 두거나 앞 절차 출력을 더해 주세요 (needs.{{need}}, 상속: '{{origin}}')",
   "compose-unknown-source:own":
     "작성 재료 항목이 대화 기록(conversation)도 아니고 필요한 값 · 앞 절차 출력에도 없어서 재료에서 빠져요 ('{{source}}', {{path}})",
   "compose-unknown-source:inherited":

@@ -1,3 +1,4 @@
+import { stepsBeforeAsk } from './procedure-book-acquire-steps';
 import type { CompiledProcedure } from './procedure-book-compile';
 import {
   type CompiledEntry,
@@ -15,6 +16,7 @@ import {
 } from './procedure-book-condition';
 import type {
   ProcedureBookNeed,
+  ProcedureBookProcedure,
   ProcedureBookTool,
 } from './procedure-book-definition.schema';
 import { formatDefinitionPath } from './procedure-book-errors';
@@ -27,9 +29,20 @@ import { formatDefinitionPath } from './procedure-book-errors';
  */
 
 /**
- * 절차마다 앞선 절차가 남긴 출력 이름. 앞선 절차의 출력은 요청 건에 남으므로 `next` 로 간접적으로 닿는 것까지 센다.
- * 결과 확인 조회의 `outputs` 도 실행된 것으로 볼 때 절차 출력 대신 남으므로 센다.
+ * 절차가 남기는 출력 이름. runner 는 action 을 끝낼 때만 출력을 값으로 넣으므로 action 이 없는 절차의 `outputs` 는 세지
+ * 않는다. 결과 확인 조회의 `outputs` 도 실행된 것으로 볼 때 절차 출력 대신 남으므로 센다.
  */
+function outputNames(
+  procedure: Pick<ProcedureBookProcedure, 'action' | 'outputs'>,
+): string[] {
+  if (procedure.action === undefined) return [];
+  return [
+    ...Object.keys(procedure.outputs),
+    ...Object.keys(procedure.action.outcomeCheck?.outputs ?? {}),
+  ];
+}
+
+/** 절차마다 앞선 절차가 남긴 출력 이름. 앞선 절차의 출력은 요청 건에 남으므로 `next` 로 간접적으로 닿는 것까지 센다. */
 export function upstreamOutputNames(
   compiled: readonly CompiledEntry[],
 ): Map<string, Set<string>> {
@@ -38,8 +51,7 @@ export function upstreamOutputNames(
     grew = false;
     for (const { compiled: procedure } of compiled) {
       const carried = [
-        ...Object.keys(procedure.outputs),
-        ...Object.keys(procedure.action?.outcomeCheck?.outputs ?? {}),
+        ...outputNames(procedure),
         ...(upstream.get(procedure.id) ?? []),
       ];
       for (const next of procedure.next) {
@@ -108,15 +120,35 @@ export function terminalAlwaysTrueAfterSuccess(
   });
 }
 
-/** 값을 얻을 단계가 있는가. `ask` 는 되묻기만 하고 답을 받아 적는 것은 `extract` 다. */
+/**
+ * 값을 얻을 단계가 있는가. `ask` 는 되묻기만 하고 답을 받아 적는 것은 `extract` 다. runner 는 `ask` 에서 멈추므로 그 뒤의
+ * 단계는 세지 않는다.
+ */
 function canFill(need: ProcedureBookNeed): boolean {
-  return need.acquire.some(
+  return stepsBeforeAsk(need).some(
     (step) =>
       typeof step !== 'string' ||
       step === 'extract' ||
       step === 'compose' ||
       (step === 'classify' && (need.type.values ?? []).length > 0) ||
       (step === 'default' && need.default !== undefined),
+  );
+}
+
+/**
+ * 절차집 어딘가에서 요청 건의 값이 되는 이름. 값은 다음 절차까지 이름으로 이어지므로 절차를 가리지 않고 모은다. 확인 카드는
+ * 이미 있는 값만 보여 주므로 `action.params` 는 채우는 길이 아니다. 상속한 값은 조상 절차에서 센다.
+ */
+function fillableNames(
+  procedures: readonly ProcedureBookProcedure[],
+): Set<string> {
+  return new Set(
+    procedures.flatMap((procedure) => [
+      ...Object.keys(procedure.needs).filter((name) =>
+        canFill(procedure.needs[name]),
+      ),
+      ...outputNames(procedure),
+    ]),
   );
 }
 
@@ -297,6 +329,7 @@ function checkFieldReferences(
 /** 상속을 푼 결과로 보는 검사. 상속 순환에 걸린 절차는 보지 않는다. */
 export function checkCompiledProcedures(ctx: DefinitionCheckContext): void {
   const upstream = upstreamOutputNames(ctx.compiled);
+  const fillable = fillableNames(ctx.definition.procedures);
   const classProperties = new Set(
     ctx.definition.ontology.classes.flatMap((item) => item.properties),
   );
@@ -321,6 +354,15 @@ export function checkCompiledProcedures(ctx: DefinitionCheckContext): void {
       terminalAlwaysTrueAfterSuccess(procedure, tool)
     ) {
       ctx.issues.warning('terminal-before-next', at, {}, 'terminal');
+    }
+    for (const field of procedureBookConditionFields(procedure.terminal)) {
+      if (fillable.has(field)) continue;
+      ctx.issues.warning(
+        'terminal-unfillable-field',
+        at,
+        { field },
+        'terminal',
+      );
     }
     if (
       procedure.condition !== undefined &&

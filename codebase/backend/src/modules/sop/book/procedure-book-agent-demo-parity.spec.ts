@@ -181,9 +181,16 @@ describe('agent-demo builder 결과와 같은 정의 검사', () => {
       target: issue.target,
       ...(issue.path === undefined ? {} : { path: issue.path }),
     }));
-    // `unknown-role` 은 clemvion 에만 있다(「agent-demo 와 다른 점」). agent-demo 데이터의 `approver` · `admin` 은
+    // `terminal-unfillable-field` 는 clemvion 에만 있다. 가져오기가 검색 action 을 빼서 그 결과를 읽던 종료 조건이 남는다.
+    // `unknown-role` 도 clemvion 에만 있다(「agent-demo 와 다른 점」). agent-demo 데이터의 `approver` · `admin` 은
     // 도구 실행기 역할 표(`customer` · `agent`)에 없어 어떤 고객과도 맞지 않는다. 계약 다음 안내 문서 순서다.
     const clemvionOnly = [
+      {
+        severity: 'warning',
+        code: 'terminal-unfillable-field',
+        target: 'model.product.ask',
+        path: 'terminal',
+      },
       {
         severity: 'warning',
         code: 'unknown-role',
@@ -211,7 +218,7 @@ describe('agent-demo builder 결과와 같은 정의 검사', () => {
         ...(path === undefined ? {} : { path }),
       })),
     ).toEqual([...fromBuilder, ...clemvionOnly]);
-    expect(result).toMatchObject({ ok: true, errorCount: 0, warningCount: 5 });
+    expect(result).toMatchObject({ ok: true, errorCount: 0, warningCount: 6 });
   });
 
   // 작성 재료 예약어 `conversation` 이 같은 이름의 값을 가리지 않는다(CLE-T-JGYZER). 위 전체 비교도 막지만 의도를 따로 적는다.
