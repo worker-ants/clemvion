@@ -279,6 +279,31 @@ describe("appendStoredMessages — 붙이는 메시지", () => {
     ).toEqual(["", "t2", "배송 중입니다"]);
   });
 
+  describe("앞 행의 에러 줄", () => {
+    const errorLine: ConversationItem = {
+      type: "system_error",
+      content: "오류",
+      turnIndex: 0,
+    };
+    // 에러 줄은 화면에만 더해졌거나(`itemCount` 밖) 대화를 바꿀 때 함께 들어왔다(`itemCount` 안).
+    it.each([
+      { at: "화면에만 더해진", itemCount: TURN1_ITEMS.length },
+      { at: "반영한 항목에 든", itemCount: TURN1_ITEMS.length + 1 },
+    ])("$at 에러 줄에는 새 행의 턴을 붙일 때만 표시한다", ({ itemCount }) => {
+      const marked = (applied: AppliedConversation) =>
+        appendStoredMessages(
+          [...TURN1_ITEMS, errorLine],
+          applied,
+          stored([...TURN1, u("다음"), a("답변")]),
+        ).items.find((item) => item.type === "system_error")?.isFromOtherRow;
+      const after = { kind: "after" as const, messages: TURN1, itemCount };
+
+      expect(marked({ ...after, retriesFailedTurn: true })).toBe(true);
+      expect(marked({ kind: "newRow", itemCount })).toBe(true);
+      expect(marked(after)).toBeUndefined();
+    });
+  });
+
   describe("실패한 턴을 재시도한 행", () => {
     const afterFailedTurn = (messages: RawMessage[]) => {
       const prev = messagesToConversationItems(messages);

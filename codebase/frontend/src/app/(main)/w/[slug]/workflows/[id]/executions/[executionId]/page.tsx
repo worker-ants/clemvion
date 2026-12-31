@@ -575,7 +575,7 @@ function NodeResultsTab({
   const waitingNodeId = useExecutionStore((s) => s.waitingNodeId);
   // ResultDetail 의 store 파생 입력(waiting selector·resume 콜백·pendingFormToolCallId)
   // 을 에디터 Run Results 드로어와 공용 hook 으로 단일화(V-05 후속). 타입별 대기
-  // 플래그는 isSelectedWaiting(실행 상세 고유: 고른 행이 대기하는 행인지)에
+  // 플래그는 isSelectedWaiting(고른 행이 대기하는 행인지, `isWaitingRowSelected`)에
   // 의존하므로 deriveFlags 로 계산한다.
   const {
     waitingFormConfig,
@@ -596,9 +596,13 @@ function NodeResultsTab({
   // Derived-state pattern (not an effect): when a newly-surfaced waiting row
   // differs from the one we previously auto-selected, move the selection once.
   // The user can still click away freely afterwards.
-  const lastRow = nodeExecutions.findLast((ne) => ne.nodeId === waitingNodeId);
+  const waitingNodeLastRow = nodeExecutions.findLast(
+    (ne) => ne.nodeId === waitingNodeId,
+  );
   // 끝난 행은 대기하는 행이 아니다. 대기 이벤트가 행보다 먼저 오면 같은 노드의 앞 행만 있을 수 있다.
-  const waitingRowId = isFinishedResult(lastRow) ? undefined : lastRow?.id;
+  const waitingRowId = isFinishedResult(waitingNodeLastRow)
+    ? undefined
+    : waitingNodeLastRow?.id;
   if (
     waitingNodeId &&
     (lastAutoSelected?.nodeId !== waitingNodeId ||

@@ -412,7 +412,16 @@ export function appendStoredMessages(
     item.presentations ? { ...item, presentations: undefined } : item,
   );
   const fresh = freshAt.map((i) => parsed[i]);
-  const { merged, pending } = mergeScreenOnlyItems(screenOnly, [
+  // 새 행의 턴을 붙이면 화면에 있던 에러 줄은 앞 행의 것이다. 마지막 턴 재시도도 앞 행의 대화는 이어 가지만
+  // 에러 줄은 실패한 행의 것이다.
+  const startsNewRow =
+    applied.kind === "newRow" ||
+    (applied.kind === "after" && applied.retriesFailedTurn === true);
+  const markEarlierError = (item: ConversationItem): ConversationItem =>
+    startsNewRow && item.type === "system_error"
+      ? { ...item, isFromOtherRow: true }
+      : item;
+  const { merged, pending } = mergeScreenOnlyItems(screenOnly.map(markEarlierError), [
     ...fresh,
     ...parsed.slice(stored.length),
   ]);
@@ -426,7 +435,7 @@ export function appendStoredMessages(
       ? appliedItems.map(
           (item): ConversationItem => ({ ...item, isFromOtherRow: true }),
         )
-      : appliedItems;
+      : appliedItems.map(markEarlierError);
   // 넘겨받은 메시지뿐이면 화면에 있는 그 메시지의 확인도 아직 오지 않았을 수 있다.
   const kept = fresh.length === 0 ? earlier : earlier.map(clearPending);
   const reflected = attachMissingPresentations(

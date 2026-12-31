@@ -205,7 +205,8 @@ export interface ConversationItem {
   isInjected?: boolean;
   /**
    * 지금 대기하는 노드 실행(`NodeExecution`) 행이 만들지 않은 항목이다. 자기 행의 항목에는 필드를 두지 않는다. 검색
-   * 기록을 붙일 답을 고를 때만 쓰고 말풍선의 모양은 같다(CLE-EXEC-PREVIEW-STORE 「다른 노드 실행의 항목」).
+   * 기록을 붙일 답을 고를 때와 끝난 앞 행을 골랐을 때 에러 줄이 그 행의 것인지 가릴 때 쓴다. 말풍선의 모양은
+   * 같다(CLE-EXEC-PREVIEW-STORE 「다른 노드 실행의 항목」).
    */
   isFromOtherRow?: true;
   /**
