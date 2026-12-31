@@ -40,6 +40,7 @@ import {
   AiConditionEvaluator,
   type ConditionDef,
 } from './ai-condition-evaluator';
+import { ToolLimitFollowUp } from './tool-limit-follow-up';
 import { AiMemoryManager } from './ai-memory-manager';
 import { type MemoryStrategy } from './ai-agent.schema';
 import {
@@ -2027,20 +2028,22 @@ export class AiTurnExecutor {
     });
 
     let toolCallCount = 0;
-    while (result.toolCalls?.length && toolCallCount < maxToolCalls) {
+    const followUp = new ToolLimitFollowUp(maxToolCalls);
+    while (result.toolCalls?.length) {
       const classification = this.conditionEvaluator.classifyToolCalls(
         result.toolCalls,
         conditions,
         this.toolProviders,
       );
 
-      // Case 1: Only condition tools (no provider, no normal) — route immediately
-      // (spec §6.1 — condition 판정). early return 은 caller 에 유지하고 출력
-      // 조립 + 턴 경계 추출(2.7)만 helper 로 분리.
+      // Case 1: 조건 도구만 골랐거나, 한도를 다 쓴 뒤 다시 물었는데 조건 도구를 골랐다(다른 도구가
+      // 섞여 있어도 된다). 그 조건으로 바로 보낸다(CLE-NODE-AGENT-EXEC 「단일 턴」 9단계 h).
+      // early return 은 caller 에 유지하고 출력 조립 + 턴 경계 추출(2.7)만 helper 로 분리.
       if (
-        classification.providerToolCalls.length === 0 &&
-        classification.normalToolCalls.length === 0 &&
-        classification.matchedCondition
+        classification.matchedCondition &&
+        (followUp.started ||
+          (classification.providerToolCalls.length === 0 &&
+            classification.normalToolCalls.length === 0))
       ) {
         return this.handleSingleTurnConditionRoute({
           result,
@@ -2059,7 +2062,11 @@ export class AiTurnExecutor {
         });
       }
 
+      if (followUp.exhausted) break;
+      const nextChoice = followUp.next(toolCallCount);
+
       // Case 2/3: provider / normal / mixed-with-condition — execute and continue.
+      // 한도를 다 썼으면 실행하지 않고 한도를 넘었다는 결과만 남긴다.
       messages.push({
         role: 'assistant',
         content: result.content || '',
@@ -2125,6 +2132,7 @@ export class AiTurnExecutor {
         responseFormat,
         jsonSchema,
         tools,
+        ...nextChoice,
       };
       callStartedAt = Date.now();
       try {
@@ -2138,6 +2146,7 @@ export class AiTurnExecutor {
             responseFormat,
             jsonSchema,
             tools,
+            ...nextChoice,
           },
           undefined,
           // §12.16 defense-in-depth — chat 호출당 app-level 타임아웃.
@@ -3115,23 +3124,21 @@ export class AiTurnExecutor {
       finishedAt: toIso(Date.now()),
     });
 
-    while (
-      result.toolCalls?.length &&
-      toolCallCount < maxToolCalls &&
-      !pendingFormBlock
-    ) {
+    const followUp = new ToolLimitFollowUp(maxToolCalls);
+    while (result.toolCalls?.length && !pendingFormBlock) {
       const classification = this.conditionEvaluator.classifyToolCalls(
         result.toolCalls,
         conditions,
         this.toolProviders,
       );
 
-      // Condition-only: route immediately (spec §6.2 — condition 판정). early
-      // return 은 caller 에 유지하고 출력 조립만 helper 로 분리.
+      // 조건 도구만 골랐거나, 한도를 다 쓴 뒤 다시 물었는데 조건 도구를 골랐다. 단일 턴의 Case 1 과
+      // 같다. early return 은 caller 에 유지하고 출력 조립만 helper 로 분리.
       if (
-        classification.providerToolCalls.length === 0 &&
-        classification.normalToolCalls.length === 0 &&
-        classification.matchedCondition
+        classification.matchedCondition &&
+        (followUp.started ||
+          (classification.providerToolCalls.length === 0 &&
+            classification.normalToolCalls.length === 0))
       ) {
         return this.handleMultiTurnConditionRoute({
           result,
@@ -3158,6 +3165,9 @@ export class AiTurnExecutor {
           memoryMeta,
         });
       }
+
+      if (followUp.exhausted) break;
+      const nextChoice = followUp.next(toolCallCount);
 
       messages.push({
         role: 'assistant',
@@ -3239,6 +3249,7 @@ export class AiTurnExecutor {
         temperature,
         maxTokens,
         tools: toolsDef,
+        ...nextChoice,
       };
       callStart = Date.now();
       result = await this.llmService.chat(
@@ -3249,6 +3260,7 @@ export class AiTurnExecutor {
           temperature,
           maxTokens,
           tools,
+          ...nextChoice,
         },
         // [Spec 7-llm-usage §1.3] tool-call 루프 내 후속 chat 도 동일 attribution 전달.
         llmContext,
@@ -3270,6 +3282,8 @@ export class AiTurnExecutor {
     }
 
     const turnDurationMs = Date.now() - turnStartedAt;
+    // 도구를 꺼도 도구를 고른 응답이면 그 호출은 남기지 않는다. 결과가 없는 호출이 대화에 있으면
+    // 다음 요청이 거절된다.
     messages.push({ role: 'assistant', content: result.content || '' });
     // ConversationThread push (spec §2.2 — multi-turn final assistant per
     // turn). The thread accumulates one assistant turn per LLM round-trip;

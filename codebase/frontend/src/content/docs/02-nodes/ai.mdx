@@ -36,7 +36,7 @@ code: ["codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts", "codebase/ba
   {name: "conditions", required: false, type: "ConditionDef[]", description: "조건 목록이에요. 각 조건은 `id`, `label`, `prompt`를 가지며, 각 조건마다 동적 출력 포트가 생겨요.", default: "[]"},
   {name: "temperature", required: false, type: "float", description: "응답 창의성이에요(0~2). 비우면 모델 설정에 저장한 Temperature 를 써요. Anthropic 모델에는 보내지 않아서 적용되지 않아요.", default: "-"},
   {name: "maxTokens", required: false, type: "integer", description: "최대 출력 토큰 수예요. 비우면 모델 설정에 저장한 Max Tokens 를 써요.", default: "-"},
-  {name: "maxToolCalls", required: false, type: "integer", description: "최대 도구 호출 횟수예요. Multi Turn 에서는 대화 전체의 합계에 적용돼요. `0`을 넣거나 비우면 기본값 `10`을 써요.", default: "10"},
+  {name: "maxToolCalls", required: false, type: "integer", description: "최대 도구 호출 횟수예요. Multi Turn 에서는 대화 전체의 합계에 적용돼요. 조건은 이 횟수에 세지 않고 한도를 다 쓴 뒤에도 계속 판정해요. `0`을 넣거나 비우면 기본값 `10`을 써요.", default: "10"},
   {name: "contextScope", required: false, type: "`none` / `thread` / `lastN`", description: "Conversation Thread 자동 주입 범위예요. `none`은 system+user 만 보내고, `thread`는 워크플로우 thread 전체를, `lastN`은 가장 최근 N turn 만 LLM에 함께 보내요.", default: "none"},
   {name: "contextScopeN", required: false, type: "integer", description: "`contextScope=lastN`일 때 주입할 최근 turn 수예요.", default: "20"},
   {name: "contextInjectionMode", required: false, type: "`messages` / `system_text`", description: "Thread 주입 방식이에요. `messages`는 LLM messages 배열 앞에 turn 별로 prepend하고, `system_text`는 system 프롬프트 뒤에 한 덩어리로 append해요.", default: "messages"},

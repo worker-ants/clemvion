@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-CONFIG"
 title: "AI 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "7319e14841936ba36bbf3ecbc6f88ae58e3a19a6cb228d5c9de0e6d36da9edfc"
+content_hash: "a4ad5ff6d51394defcb5023200b0e4248500b6ffb36165fd421179b5b81b3576"
 read_as: "approved_fallback"
 task: "CLE-T-G26ZXA"
 source_paths: []
-mirror_sha256: "823a87d04554881b5b4a5eae83f30837707a95a51466bb0549a340d2f5e4aa96"
-etag: "sha256-ecab69c794af04dd86eba91a367fd29d038318fa88077539294e853504e68706"
+mirror_sha256: "05399428940d34a137f73a87724c9b8c4bdc5cfb5636b8f512f9ed465b3ff209"
+etag: "sha256-f6333f7d22dc74186addbb2e8ffb02790f09430411047fc8d81e845d35c24eb3"
 ---
 ## 개요
 
@@ -164,11 +164,10 @@ etag: "sha256-ecab69c794af04dd86eba91a367fd29d038318fa88077539294e853504e68706"
 
 `maxToolCalls` 는 노드를 한 번 실행하는 동안 쓰는 도구 호출의 상한이다. 멀티턴 대화도 노드 실행 하나이므로 턴이 바뀌어도 이어 센다. 이 표에 「한 턴의 도구 호출 한도」라고 적었던 문구는 구현과 [용어집](../CLE-GLOSSARY-NODE.md)의 정의에 맞춰 고쳤다.
 
-턴마다 새로 세면 대화가 길어질수록 호출이 끝없이 늘 수 있어 비용의 상한이 되지 못한다. 대신 도구를 자주 부르는 긴 대화에서는 한도에 먼저 닿는다. 한도에 닿은 뒤에는 LLM 이 도구를 골라도 실행하지 않는다. 이런 노드는 `maxToolCalls` 를 대화 길이에 맞춰 올린다.
+턴마다 새로 세면 대화가 길어질수록 호출이 끝없이 늘 수 있어 비용의 상한이 되지 못한다. 대신 도구를 자주 부르는 긴 대화에서는 한도에 먼저 닿는다. 한도에 닿은 뒤에는 LLM 이 조건 도구가 아닌 도구를 골라도 실행하지 않는다([실행 로직 §단일 턴](CLE-NODE-AGENT-EXEC.md#단일-턴) 9단계 h). 이런 노드는 `maxToolCalls` 를 대화 길이에 맞춰 올린다.
 
 ### 멀티턴에 `out` 포트가 없는 이유
 
 결정일: 2026-07-18
 
 원본 ND-AG-24 는 "멀티턴 조건 0개면 하위 호환으로 `out` + `error`" 라고 적어 포트 절과 코드와 맞지 않았다. 코드는 프런트엔드 `resolve-dynamic-ports.ts` 의 `aiAgentConditionalPorts` 가 멀티턴·조건 없음에서 `user_ended`·`max_turns`·`error` 만 내고, 백엔드 `multiTurnPortForEndReason` 도 어떤 종료 사유도 `out` 으로 보내지 않는다(`condition`·기본값은 방어적으로 `error`). 포트 절의 마이그레이션 규칙이 이미 옛 `out` 연결선을 다시 연결하라고 정해 하위 호환 `out` 은 구현된 적이 없다. 설계 번복이 아니라 어긋난 요구사항 문구를 지운 것이다.
-
