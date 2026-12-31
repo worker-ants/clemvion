@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HISTORY-UI"
 title: "실행 내역 — 화면 구성"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-HISTORY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-HISTORY"]
 area: "CLE-EXEC"
-content_hash: "a370f1cfcff79dfc8e6bf788905f74f3aaef44f5d71a0d07f51e2da18ec2308e"
+content_hash: "64752e2c339f8b6e85671052b7ac1ea1d0500372487d5154277779dc51540f6a"
 read_as: "approved_fallback"
-task: "CLE-T-2AZ9KB"
+task: "CLE-T-FJ0T8K"
 source_paths: []
-mirror_sha256: "37538351826fa2a9f36532a372c88126ef0f41c6e5d748a193bbfb9810f209bc"
-etag: "sha256-17d535b85013d4c75de2491c4ef0828ce9c120a9bd4234ac967e8614a9efe573"
+mirror_sha256: "09fb5da6f4c337bc390f293986731623ed44ce0634eb3d136be5889a2d96fabf"
+etag: "sha256-a02972c7f77a47fd716bc6f6183c163b638f6773249f1f91bd1b0e44be9b4d6e"
 ---
 ## 개요
 
@@ -138,7 +138,7 @@ codebase/frontend/src/app/(main)/w/[slug]/workflows/[id]/executions/
   - 턴 수와 종료 사유를 표시한다.
   - User·Assistant 메시지를 말풍선으로 나열한다.
   - 도구 호출 배지는 접고 펼 수 있다.
-  - **메시지 클릭**: 그 메시지의 상세만 인라인으로 표시한다. assistant 는 본문과 도구 호출 배지, user 는 내용과 타임스탬프, tool 은 인자와 결과다. assistant 의 원문 요청·응답·사용량은 응답·요청·LLM 사용량 탭에서 본다.
+  - **메시지 클릭**: 그 메시지의 상세만 인라인으로 표시한다. assistant 는 본문과 도구 호출 배지, user 는 내용과 타임스탬프, tool 은 인자와 결과다. assistant 의 원문 요청·응답·사용량은 응답·요청·LLM 사용량 탭에서 본다. 다른 노드 실행의 답에는 이 세 탭이 없다([UI 불변량](CLE-EXEC-PREVIEW.md#ui-불변량)).
   - "← Back to conversation" 버튼으로 스레드 보기로 돌아간다.
 - **일반 노드**: 상태(Status)와 소요 시간(Duration)을 표시한다. 에러가 있으면 에러 메시지도 표시한다.
 
@@ -223,4 +223,3 @@ codebase/frontend/src/app/(main)/w/[slug]/workflows/[id]/executions/
 ### 재실행 버튼과 체인 표시의 설계 결정은 재실행 문서에 둔다
 
 재실행 버튼과 체인 추적의 설계 결정은 [재실행](CLE-EXEC-RERUN.md) 의 Rationale 이 기준이다. 뷰어에게도 체인을 보이고 재실행 버튼만 막은 결정(2026-10-10)의 근거도 [재실행](CLE-EXEC-RERUN.md#체인-조회-권한은-실행-상세-조회와-같다) 에 있다.
-

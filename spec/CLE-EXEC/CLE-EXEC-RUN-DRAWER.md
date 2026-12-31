@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-DRAWER"
 title: "에디터 실행과 디버깅 — 실행 결과 드로어"
 type: "design"
-version: 23
+version: 24
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "af85f9f4fa6e13074fd023d1a2a24f3a124b7a2831cd24bb270d750e6c88d8ed"
+content_hash: "928a6f9b6c093d735167bfa5ebbe2a56e6398692ac56da13473d1c396f3debad"
 read_as: "approved_fallback"
-task: "CLE-T-S31RCQ"
+task: "CLE-T-FJ0T8K"
 source_paths: []
-mirror_sha256: "9f0e2ac921beecb565c9014cb30430f9e72d5b2db712d621aad7e6c3a22f9fa7"
-etag: "sha256-3f2ae7a30158885cdf245bcff095478c4dc62bc2d1bef2f8ef0d8b88bd664acf"
+mirror_sha256: "8946cffd0dbc004e8ab2637351f6c0944ddb5187253aaf8b0ed2bef32d033c64"
+etag: "sha256-b2b886581f7de35a34d9ce483a56232626f6862d2fe054d145d1aa0bab4c48da"
 ---
 ## 개요
 
@@ -120,16 +120,16 @@ completed·failed·cancelled·waiting_for_input 상태 노드는 머리 아래�
 | 일반 노드 | `[미리보기]  입력  출력  설정` |
 | AI 노드(노드 수준, 메시지 미선택) | `[미리보기]  입력  출력  LLM 사용량  설정` |
 | SOP 에이전트 노드(노드 수준) | `[미리보기]  입력  출력  설정  절차 추적` |
-| 멀티턴 AI 노드에서 assistant 메시지 선택 | `[미리보기]  응답  요청  LLM 사용량` |
+| 멀티턴 AI 노드에서 assistant 메시지 선택 | `[미리보기]  응답  요청  LLM 사용량`. 다른 노드 실행의 답이면 `[미리보기]` |
 
 | 탭 | 표시 조건 | 내용 |
 | --- | --- | --- |
 | 미리보기(Preview) | Presentation 노드이고 `outputData` 가 있을 때, AI 대화형 노드일 때, Form·버튼 대기 UI 가 있을 때. **AI 대화형 노드는 `status` 로 가르지 않는다.** 대화 데이터(`outputData` 의 대화 형태 또는 live store 스냅샷)가 있으면 에러로 끝난(`failed`) 노드에서도 표시한다 ([대화 미리보기](CLE-EXEC-PREVIEW.md) Inv-8) | 시각 미리보기. 테이블·캐러셀·차트, 폼·버튼 대기 UI, 대화 미리보기. 출력 JSON 은 출력 탭에서 본다 |
 | 입력(Input) | 노드 수준에서 항상 | 노드에 전달된 `inputData` JSON. 노드 이벤트나 (폴링 대체 경로 중에는) REST 응답으로 받기 전에는 "Loading..." |
 | 출력(Output) | 노드 수준에서 항상 | 노드의 `outputData` JSON. AI 노드는 위에 메타데이터 표를 더한다(아래 「AI 노드의 출력 탭」) |
-| 응답(Response) | AI 노드에서 assistant 메시지를 골랐을 때 | 그 턴 LLM 호출의 `responsePayload` JSON. 한 턴에 호출이 여러 개(도구 루프·재시도)면 위쪽 호출 선택기로 고른다 |
-| 요청(Request) | AI 노드에서 assistant 메시지를 골랐을 때 | 그 턴 LLM 호출의 `requestPayload` JSON. 응답 탭과 호출 선택기를 같이 쓴다. 기록에 요청 본문이 없으면 「요청 페이로드 없음」이 나온다([멀티턴 기록의 보관 범위](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-기록의-보관-범위)) |
-| LLM 사용량(LLM Usage) | AI 노드 | 노드 수준은 노드 전체 합계(Model, Total·Request·Response·Thinking Tokens, Turn Count, Tool Calls, LLM Calls). 메시지 수준은 고른 호출의 토큰·지연 시간 |
+| 응답(Response) | AI 노드에서 assistant 메시지를 골랐을 때. 다른 노드 실행의 답을 고르면 보이지 않는다 | 그 턴 LLM 호출의 `responsePayload` JSON. 한 턴에 호출이 여러 개(도구 루프·재시도)면 위쪽 호출 선택기로 고른다 |
+| 요청(Request) | AI 노드에서 assistant 메시지를 골랐을 때. 다른 노드 실행의 답을 고르면 보이지 않는다 | 그 턴 LLM 호출의 `requestPayload` JSON. 응답 탭과 호출 선택기를 같이 쓴다. 기록에 요청 본문이 없으면 「요청 페이로드 없음」이 나온다([멀티턴 기록의 보관 범위](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-DEBUG.md#멀티턴-기록의-보관-범위)) |
+| LLM 사용량(LLM Usage) | AI 노드(노드 수준, 또는 assistant 메시지를 골랐을 때). 다른 노드 실행의 답을 고르면 보이지 않는다 | 노드 수준은 노드 전체 합계(Model, Total·Request·Response·Thinking Tokens, Turn Count, Tool Calls, LLM Calls). 다른 노드 실행의 호출은 세지 않는다. 마지막 턴 재시도가 이어받은 앞 행의 호출은 이 행의 것으로 센다. 메시지 수준은 고른 호출의 토큰·지연 시간 |
 | 설정(Config) | 노드 수준에서 항상 | 핸들러가 싣는 설정 에코(`config`). 새 출력 형태를 쓰는 노드만 있다. 지원하지 않는 노드는 안내 문구 |
 | 참조(References) | AI 노드에서 지식 저장소 검색을 시도했을 때(노드 수준, 또는 assistant 메시지를 고르면 그 턴). 다른 노드 실행의 답을 고르면 보이지 않는다 | 턴별로 쓰인 지식 저장소 청크 |
 | 메타(Meta) | 노드 출력에 실행 메트릭 `meta`(durationMs·statusCode·토큰 등)가 있을 때(노드 수준) | 실행 메트릭 표 |
@@ -138,7 +138,7 @@ completed·failed·cancelled·waiting_for_input 상태 노드는 머리 아래�
 | 오류(Error) | 에러가 있을 때만(노드 수준) | 에러 정보 JSON |
 | 절차 추적 | `sop_agent` 노드 실행일 때(노드 수준) | 그 노드 실행의 SOP 추적 이벤트를 턴과 단계별로 묶어 보인다. 처음 열 때 `GET /api/executions/:executionId/sop-trace` 로 읽고 그 뒤로 `execution.sop_trace` 를 덧붙인다. 데이터와 화면은 [SOP 에이전트 노드 — 출력과 절차 추적 「절차 추적 탭」](../CLE-NODE-AI/CLE-NODE-SOP-OUTPUT.md#절차-추적-탭) 이 정한다 |
 
-**기본 탭 고르기**: 실행 트리에서 노드를 누르면 다음 순서로 기본 탭을 고른다.
+**기본 탭 고르기**: 실행 트리에서 노드를 누르면 다음 순서로 기본 탭을 고른다. 같은 노드의 다른 실행 행(반복의 다른 회차 · 재시도한 행)으로 바뀔 때도 다시 고르고 참조 탭의 강조를 지운다.
 
 ```mermaid
 flowchart TD
@@ -165,7 +165,7 @@ flowchart TD
 **LLM 사용량·응답·요청 탭**: AI 노드에서만 나오는 최상위 탭이다.
 
 - 노드 수준(메시지 미선택)에서는 LLM 사용량 탭 하나만 나온다. 노드 전체 합계를 보여 준다. 백엔드 핸들러가 호출별 기록(`_llmCalls` 또는 `_turnDebugHistory`)을 저장하지 않은 실행(옛 기록 포함)은 "정보 없음" 자리 표시를 보여 준다.
-- 메시지 수준(AI 에이전트·정보 추출기 멀티턴에서 assistant 메시지 선택)에서는 응답(`responsePayload` 전체 JSON), 요청(`requestPayload` 전체 JSON, model·messages·tools·responseFormat 등), LLM 사용량(고른 호출의 Model, Input·Output·Total·Thinking Tokens, Latency)이 나온다.
+- 메시지 수준(AI 에이전트·정보 추출기 멀티턴에서 assistant 메시지 선택)에서는 응답(`responsePayload` 전체 JSON), 요청(`requestPayload` 전체 JSON, model·messages·tools·responseFormat 등), LLM 사용량(고른 호출의 Model, Input·Output·Total·Thinking Tokens, Latency)이 나온다. 다른 노드 실행의 답(앞 노드에서 주입한 답 포함)이면 세 탭이 나오지 않는다([UI 불변량](CLE-EXEC-PREVIEW.md#ui-불변량)).
 - **호출 선택기**: 같은 턴에 LLM 호출이 2개 이상일 때(도구 호출 루프, 정보 추출기 재수집 반복) 각 탭 위에 드롭다운이 나온다. 호출이 하나뿐이면 숨긴다.
 
 **탭 자동 전환**: 사용자가 고른 탭이 선택 변경으로 사라지면(예: 노드 수준에서 메시지 수준으로 바뀌어 입력·출력·설정이 사라질 때) 미리보기 탭이나 남은 첫 탭으로 자동으로 바꾼다. 호출 선택기의 선택은 응답·요청·LLM 사용량 탭 사이를 오가도 유지된다.
@@ -212,7 +212,7 @@ flowchart TD
 | --- | --- | --- |
 | AI 에이전트 부모 노드(메시지 미선택) | 미리보기·입력·출력·LLM 사용량·설정·(오류) | 미리보기에 대화 미리보기. 출력은 요약(Model, Turns, Tokens, Tool Calls, End Reason)과 최종 응답. LLM 사용량은 노드 전체 토큰·호출 수 |
 | 사용자 메시지 | 미리보기만 | 대화 미리보기에서 그 메시지를 강조하고 전체 텍스트를 표시 |
-| AI 응답(assistant) | 미리보기·응답·요청·LLM 사용량 | 미리보기는 응답 텍스트. 응답·요청은 그 턴 LLM 호출 페이로드 JSON. LLM 사용량은 그 호출의 토큰·지연 시간. 한 턴에 호출이 여럿이면 위쪽 호출 선택기로 바꾼다 |
+| AI 응답(assistant) | 미리보기·응답·요청·LLM 사용량. 다른 노드 실행의 답이면 미리보기만 | 미리보기는 응답 텍스트. 응답·요청은 그 턴 LLM 호출 페이로드 JSON. LLM 사용량은 그 호출의 토큰·지연 시간. 한 턴에 호출이 여럿이면 위쪽 호출 선택기로 바꾼다 |
 | 도구 호출 | 미리보기만 | 대화 미리보기에 도구 이름, Arguments JSON, Result JSON |
 
 대화가 진행 중일 때는 결과 상세 아래쪽에 메시지 입력 UI(textarea, 보내기, 종료)가 고정된다. AI 응답을 기다리는 동안 입력은 비활성이고 로딩이 표시된다. 실행 트리의 어느 항목을 눌러도 입력 영역은 남는다.

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "961f9892d1d015ace1fd150ccace36b90049c505f01da5c9308fd1fb62ce4967"
+content_hash: "4f92cdff8a5f847373391dac6f935866a64051dedecfcdf42b22fbb9938f94f0"
 read_as: "approved_fallback"
-task: "CLE-T-MJ1G0V"
+task: "CLE-T-FJ0T8K"
 source_paths: []
-mirror_sha256: "1b20dceb6c3e4b1ed4de3076847de3780000c52c2906f8ed82c4f5739e06718c"
-etag: "sha256-c73eedcce5cc3f61342209d25bd9ca3598a37eaeaad1fdc7fa7a59174ddb2ca8"
+mirror_sha256: "aef80cc2627118b06da9d4fa78a157b89bb2ac6c3c560083b2eec520bc445713"
+etag: "sha256-36c910781a388c5e078d2bdc976567bf63a6c0d749ad956eb4cb81d63512fed1"
 ---
 ## 개요
 
@@ -56,8 +56,8 @@ sequenceDiagram
 
 | 이벤트 | store 변경 | 목적 |
 | --- | --- | --- |
-| `tool_call_started` | `toolCallId` 로 UPSERT(status=pending) | 라이브 표시 시작 |
-| `tool_call_completed` | `toolCallId` 로 UPDATE(status, result, durationMs, error) | 라이브 상태 전이 |
+| `tool_call_started` | `toolCallId` 로 UPSERT(status=pending). 턴 번호는 이벤트의 값(노드가 센 번호)이 아니라 화면의 지금 턴 번호다 | 라이브 표시 시작 |
+| `tool_call_completed` | `toolCallId` 로 UPDATE(status, result, durationMs, error). 항목이 없으면 화면의 지금 턴 번호로 새로 넣는다 | 라이브 상태 전이 |
 | `user_message` | optimistic `ai_user` 항목(`text=payload.message`)을 APPEND 한다. `receivedAt` 으로 중복(재전송·재구독)을 막는다. **단, 같은 발화의 말풍선이 이미 있으면**(클라이언트가 직접 보내 즉시 optimistic 말풍선을 띄운 경우) 새 항목을 붙이지 않고 그 말풍선에 권위 `receivedAt` 을 찍어 맞춘다. 이 찍기는 턴 종료 `ai_message` 교체의 보조 준비 단계다. 말풍선이 없을 때(채널 텍스트 수신 등)만 붙인다 | 사용자 발화를 일찍 보여 주기 |
 | `ai_message` | `messagesToConversationItems(payload.messages, …)` 로 REPLACE 한다. 단 `toolStatus`·`durationMs`·`error` 는 이전 목록의 같은 `toolCallId` 항목에서 이어받는다. 교체는 직전 `user_message` 의 optimistic 말풍선을 권위 스냅샷의 같은 user 메시지로 자연스럽게 대신한다 | 스냅샷 정합 |
 | `waiting_for_input`(`ai_conversation`) | `threadTurnsToConversationItems(payload.conversationThread.turns, ownRow)` 로 REPLACE 하고 **남은 도구·중간 assistant 항목을 MERGE** 한다([변환 함수 계약](#변환-함수-계약)). `lastAppliedThreadSeqRef` 로 같은 `nextSeq` 재전송은 건너뛴다. SOP 에이전트 노드의 대기에 선택지 `conversationConfig.pendingChoices` 가 실리면 store 의 `waitingConversationConfig.pendingChoices` 에 저장하고, 이 값이 있는 동안 라이브 대화 미리보기는 마지막 응답 아래에 선택지 버튼을 보인다 | lean 스레드 보존 |
@@ -200,7 +200,7 @@ threadTurnsToConversationItems(turns, ownRow) ⊆ messagesToConversationItems(me
 
 - **이어 가는 행**: 대기의 메시지(`conversationConfig.messages`, 주입된 메시지 제외)에서 도구를 부르지 않은 AI 답을 센다. 이 수가 대기 행이 시작한 뒤에 같은 노드가 스레드에 쌓은 같은 종류의 답보다 많으면 앞 행의 대화를 이어 간 행이다. 도구를 부른 AI 메시지는 `includeToolTurns` 를 켠 노드만 스레드에 쌓으므로 양쪽에서 모두 뺀다. 두 수가 같아질 때까지 같은 노드에서 `failed` 로 끝난 앞 행을 가까운 것부터 거슬러 간다. 마지막으로 본 앞 행의 `startedAt` 부터 자기 항목으로 본다. 그래서 재시도를 되풀이한 행에서도 첫 행의 답까지 자기 항목이고 반복의 앞 회차는 아니다.
 - **합칠 때**: `mergeOrphanToolItems` 는 `prev` 가 다른 행의 대화면 거기서 가져온 항목에 표시를 단다. `appendStoredMessages` 는 새 행의 메시지를 붙일 때 화면에 남긴 앞 행의 항목에 표시를 단다([저장된 대화의 새 턴](CLE-EXEC-HYDRATION.md#저장된-대화의-새-턴)). 마지막 턴을 재시도한 행은 앞 행의 대화를 이어 가므로 앞 행의 에러 줄에만 단다.
-- **쓰는 곳**: 검색 기록을 붙일 답을 고를 때 다른 행의 사용자 메시지는 화면의 턴 번호만 올리고 다른 행의 답은 세지 않는다. 주입된 메시지(`isInjected`)의 답도 다른 행의 답으로 본다. 스레드 항목과 `prev` 를 합칠 때는 자기 행의 턴과 다른 행의 턴을 따로 맞춘다. 에러 줄이 고른 행의 것인지도 이 표시로 가린다(아래 「끝난 앞 행」). 말풍선의 모양은 같다.
+- **쓰는 곳**: 검색 기록을 붙일 답을 고를 때 다른 행의 사용자 메시지는 화면의 턴 번호만 올리고 다른 행의 답은 세지 않는다. 주입된 메시지(`isInjected`)의 답도 다른 행의 답으로 본다. 스레드 항목과 `prev` 를 합칠 때는 자기 행의 턴과 다른 행의 턴을 따로 맞춘다. 에러 줄이 고른 행의 것인지도 이 표시로 가린다(아래 「끝난 앞 행」). 응답 · 요청 · LLM 사용량 탭은 자기 행의 호출만 보인다. 말풍선의 모양은 같다.
 - **끝난 앞 행**: 대기하는 노드의 끝난 앞 행(반복의 앞 회차 · 재시도하기 전의 행)을 고르면 실시간 대화가 아니라 그 행에 저장된 결과를 그린다. 대화가 에러로 끝나 실시간 대화가 화면에 남아 있을 때도 에러 줄이 고른 행의 것이 아니면 저장된 결과를 그린다. 에러 줄의 `rowId` 가 고른 행과 다르거나 에러 줄에 `isFromOtherRow` 가 있으면 고른 행의 것이 아니다. 다음 행의 턴을 폴링으로 받으면 앞 행의 에러 줄이 표시를 달고 남는다.
 - **시각**: 견주는 두 값은 모두 서버가 앱 시각으로 적는다([노드 실행](CLE-EXEC-DATA-MODEL.md#노드-실행)).
 
