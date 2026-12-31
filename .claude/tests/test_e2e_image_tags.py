@@ -40,8 +40,8 @@ E2E_COMPOSE = REPO_ROOT / "docker-compose.e2e.yml"
 MAKEFILE = REPO_ROOT / "Makefile"
 E2E_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "e2e.yml"
 
-# compose always fills COMPOSE_PROJECT_NAME: from `-p`, which wins over the shell
-# variable, or else from the directory name. `latest` is only a fallback.
+# compose always fills COMPOSE_PROJECT_NAME: from `-p`, else from the shell variable,
+# else from the directory name. `latest` is only a fallback.
 PROJECT_TAG = "${COMPOSE_PROJECT_NAME:-latest}"
 IMAGE = re.compile(r"(?P<name>clemvion-e2e/[a-z0-9-]+):(?P<tag>.+)")
 
@@ -156,14 +156,18 @@ class E2eImageTags(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("jq"), "make e2e-prune needs jq")
 class E2ePrune(unittest.TestCase):
-    def prune(self, projects: str, images: str) -> list[str]:
-        """Run `make e2e-prune` with a fake `docker` and return the calls it got."""
+    def prune(self, projects: str, images: str | None) -> list[str]:
+        """Run `make e2e-prune` with a fake `docker` and return the calls it got.
+
+        `images=None` makes `image ls` fail, as it does when the daemon is down.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             fake = Path(tmp) / "docker"
             fake.write_text(FAKE_DOCKER, encoding="utf-8")
             fake.chmod(0o755)
             (Path(tmp) / "projects").write_text(projects, encoding="utf-8")
-            (Path(tmp) / "images").write_text(images, encoding="utf-8")
+            if images is not None:
+                (Path(tmp) / "images").write_text(images, encoding="utf-8")
             path = f"{tmp}{os.pathsep}{os.environ['PATH']}"
             # The real `docker` must be out of reach: this target deletes things.
             self.assertEqual(shutil.which("docker", path=path), str(fake))
@@ -188,7 +192,8 @@ class E2ePrune(unittest.TestCase):
             '{"Name":"clemvion-e2e-a"},{"Name":"other-clemvion-e2e-b"}]',
             "clemvion-e2e/backend:a\n",
         )
-        downs = [compose_project_of(f" {call}") for call in calls if " down " in call]
+        self.assertIn("compose ls -a --format json", calls)
+        downs = [compose_project_of(call) for call in calls if " down " in call]
         self.assertEqual(downs, ["clemvion-e2e", "clemvion-e2e-a"])
         listings = [call for call in calls if call.startswith("image ls")]
         self.assertEqual(len(listings), 1, listings)
@@ -197,6 +202,11 @@ class E2ePrune(unittest.TestCase):
     def test_nothing_to_remove_is_not_a_failure(self):
         calls = self.prune("[]", "")
         self.assertFalse([call for call in calls if call.startswith("image rm")], calls)
+
+    def test_fails_when_images_cannot_be_listed(self):
+        with self.assertRaises(subprocess.CalledProcessError) as caught:
+            self.prune("[]", None)
+        self.assertNotIn("image 없음", caught.exception.stdout)
 
 
 if __name__ == "__main__":

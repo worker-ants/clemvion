@@ -84,6 +84,7 @@ e2e-test-full:
 # worktree 가 `git worktree remove` 로 사라져도 docker 쪽의 stale compose project
 # 가 남는다. 본 타겟은 `clemvion-e2e` / `clemvion-e2e-*` 로 시작하는 모든 compose
 # project 를 일괄 `down -v --remove-orphans` 하고 `clemvion-e2e/*` image 를 지운다.
+# 다른 worktree 에서 도는 e2e 도 내려가므로 도는 e2e 가 없을 때 쓴다.
 # image 는 저장소 이름으로 찾는다. down 까지 끝난 project 는 `compose ls` 에 나오지 않는다.
 #
 # 필터링은 jq 의 `startswith` 로 한다 — `docker compose ls --filter "name=..."` 의
