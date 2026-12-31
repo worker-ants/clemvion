@@ -163,7 +163,7 @@ const NUMBER_TEXT = /^[+-]?(?:\d+|[1-9]\d{0,2}(?:,\d{3})+)(?:\.\d+)?$/;
  * 값이 맞는지는 서버(runner)가 다시 검증한다.
  *
  * 숫자는 십진 표기만 읽는다. 「1,000」 은 1000 이 되고 「1,5」 · 「0x10」 · 「1e3」 은 글 그대로 남는다. 받는 표기의 표는
- * `codebase/shared-fixtures/sop/number-text.json` 이다(NERV `CLE-SOP-TURN-VALID` 「수 표기」).
+ * `codebase/shared-fixtures/sop/number-text.json` 이다(NERV `CLE-SOP-TURN-VALID-CHECK` 「수 표기」).
  */
 export function parseEditedSopValue(original: unknown, text: string): unknown {
   if (typeof original === "number") {

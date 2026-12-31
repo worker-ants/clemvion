@@ -209,7 +209,7 @@ const NUMBER_TEXT = /^[+-]?(?:\d+|[1-9]\d{0,2}(?:,\d{3})+)(?:\.\d+)?$/;
  * 입력 칸의 글을 값으로 바꾼다. 숫자 · JSON 칸의 글이 형식에 맞지 않으면 `ok: false` 다.
  *
  * 숫자는 십진 표기만 읽는다. 「1,000」 은 1000 이고 「1,5」 · 「0x10」 · 「1e3」 은 형식에 맞지 않는다. 받는 표기의 표는
- * `codebase/shared-fixtures/sop/number-text.json` 이다(NERV `CLE-SOP-TURN-VALID` 「수 표기」).
+ * `codebase/shared-fixtures/sop/number-text.json` 이다(NERV `CLE-SOP-TURN-VALID-CHECK` 「수 표기」).
  */
 export function parseSopEditedValue(
   kind: SopValueEditKind,

@@ -2,7 +2,7 @@
 
 import { AlertCircle } from "lucide-react";
 import { useT } from "@/lib/i18n";
-import type { ProcedureBookDefinitionErrors } from "@/lib/api/procedure-books";
+import type { ProcedureBookDefinitionErrorList } from "@/lib/api/procedure-books";
 import { translateProcedureBookDefinitionError } from "@/lib/i18n/procedure-book-definition-labels";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 
@@ -10,7 +10,7 @@ import { useLocaleStore } from "@/lib/stores/locale-store";
  * 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 의 `details.errors` 목록. 파일 · 줄 · 열 · 정의 안 경로를
  * 보인다(CLE-SOP-BOOK-UI 「가져오기와 내보내기」). 설명은 화면 언어로 보인다. 서버가 일부만 실었으면 전체 수를 함께 알린다.
  */
-export function DefinitionErrorList({ errors, totalErrors, totalErrorsExact }: ProcedureBookDefinitionErrors) {
+export function DefinitionErrorList({ errors, totalErrors, totalErrorsExact }: ProcedureBookDefinitionErrorList) {
   const t = useT();
   const locale = useLocaleStore((s) => s.locale);
   return (

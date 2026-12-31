@@ -1,5 +1,5 @@
 {
-  "$comment": "SOP 필요 값의 수(number)로 읽는 글의 공유 사례(CLE-SOP-TURN-VALID 「수 표기」). accepted 는 [글, 읽은 수] 쌍이고 rejected 는 수로 읽지 않는 글이다. 빈 글과 공백만 있는 글은 읽는 곳마다 처리가 달라서(서버는 지우고 다시 얻고 편집기는 보내기를 막는다) 넣지 않고 각 테스트가 따로 본다. 서버 checkNeedSchema · readExtract, 웹채팅 parseEditedSopValue, 편집기 parseSopEditedValue 테스트가 이 파일에서 기대값을 읽는다.",
+  "$comment": "SOP 필요 값의 수(number)로 읽는 글의 공유 사례(CLE-SOP-TURN-VALID-CHECK 「수 표기」). accepted 는 [글, 읽은 수] 쌍이고 rejected 는 수로 읽지 않는 글이다. 빈 글과 공백만 있는 글은 읽는 곳마다 처리가 달라서(서버는 지우고 다시 얻고 편집기는 보내기를 막는다) 넣지 않고 각 테스트가 따로 본다. 서버 checkNeedSchema · readExtract, 웹채팅 parseEditedSopValue, 편집기 parseSopEditedValue 테스트가 이 파일에서 기대값을 읽는다.",
   "accepted": [
     ["3", 3],
     ["0", 0],

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import type { ProcedureBookDefinitionError, ProcedureBookDefinitionErrors } from "@/lib/api/procedure-books";
+import type { ProcedureBookDefinitionError, ProcedureBookDefinitionErrorList } from "@/lib/api/procedure-books";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { DefinitionErrorList } from "../definition-error-list";
 
@@ -21,7 +21,7 @@ const OLD_ERROR: ProcedureBookDefinitionError = { path: "tools", message: "ë°°ì—
 function show(
   locale: "ko" | "en",
   errors: ProcedureBookDefinitionError[],
-  total: Partial<Omit<ProcedureBookDefinitionErrors, "errors">> = {},
+  total: Partial<Omit<ProcedureBookDefinitionErrorList, "errors">> = {},
 ) {
   useLocaleStore.setState({ locale });
   render(<DefinitionErrorList errors={errors} totalErrors={errors.length} totalErrorsExact {...total} />);

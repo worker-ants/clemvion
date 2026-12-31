@@ -17,7 +17,7 @@ import { useT } from "@/lib/i18n";
 import {
   PROCEDURE_BOOK_ERROR_CODES,
   procedureBooksApi,
-  type ProcedureBookDefinitionErrors,
+  type ProcedureBookDefinitionErrorList,
   type ProcedureBookDetail,
   type ProcedureBookSaveResult,
 } from "@/lib/api/procedure-books";
@@ -65,7 +65,7 @@ function ImportDialogBody({
 }: ImportDialogProps & { onBusyChange: (busy: boolean) => void }) {
   const t = useT();
   const [files, setFiles] = useState<File[]>([]);
-  const [definitionErrors, setDefinitionErrors] = useState<ProcedureBookDefinitionErrors | null>(null);
+  const [definitionErrors, setDefinitionErrors] = useState<ProcedureBookDefinitionErrorList | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
 

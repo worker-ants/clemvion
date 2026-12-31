@@ -193,7 +193,7 @@ export interface ProcedureBookDefinitionError {
 }
 
 /** 400 `PROCEDURE_BOOK_DEFINITION_INVALID` 의 `details`. 서버는 에러를 앞에서부터 한도까지만 싣는다. */
-export interface ProcedureBookDefinitionErrors {
+export interface ProcedureBookDefinitionErrorList {
   errors: ProcedureBookDefinitionError[];
   /** 찾은 에러의 수. `errors` 에 싣지 않은 것도 센다. */
   totalErrors: number;
