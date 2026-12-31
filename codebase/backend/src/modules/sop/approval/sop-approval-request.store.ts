@@ -2,25 +2,32 @@
  * 고객 요청 승인을 저장하고 닫는다. 근거: NERV `CLE-SOP-APPROVAL` 「저장과 반영」 · 「대화가 끝날 때」,
  * `CLE-SOP-APPROVAL-DATA` 「상태」 · 「실행 시작 표시」.
  *
- * 함수는 모두 호출자가 연 트랜잭션에서 돈다. 여러 서버의 결정 · 만료 · 닫기가 겹치므로 상태는 지금 상태를 조건으로 건
+ * 요청 행을 바꾸는 SQL 은 여기에만 둔다. 여러 서버의 결정 · 만료 · 닫기가 겹치므로 상태는 지금 상태를 조건으로 건
  * UPDATE 로만 바꾼다. 먼저 저장된 쪽이 이긴다. 시각은 DB 시각을 쓴다.
+ *
+ * 함수는 트랜잭션을 열지 않는다. 호출자의 트랜잭션에서 부를 함수와 트랜잭션 밖에서 바로 커밋해야 하는 함수가 섞여 있으므로
+ * 어느 쪽인지 바꾸는 함수마다 적는다.
  */
 import type { EntityManager } from 'typeorm';
 import { updateReturningRows } from '../../../common/utils/update-returning-rows';
+import type { SopApprovalRecord } from '../runner/sop-runner.ports';
 import type {
   SopApprovalCloseReason,
   SopApprovalRequested,
   SopApprovalResult,
   SopApprovalSettled,
   SopApprovalStatus,
+  SopApproverRole,
 } from '../runner/sop-runner.types';
 import { actionKeyString } from '../tool/sop-tool-keys';
 import { redactSopApprovalAction } from './sop-approval-redact';
 import {
+  sopApprovalEndedExecutionSql,
   sopApprovalHoldSql,
   sopApprovalOpenSql,
   sopApprovalUnappliedSql,
 } from './sop-approval-request.conditions';
+import type { SopApprovalSignal } from './sop-approval-signal.port';
 
 /** 원시 SQL 만 쓴다. 서비스는 `DataSource.manager` 나 트랜잭션의 manager 를 넘긴다. */
 export type SopApprovalDb = Pick<EntityManager, 'query'>;
@@ -115,8 +122,9 @@ UPDATE sop_approval_request ar
    AND ${sopApprovalOpenSql('ar')}`;
 
 /**
- * 한 턴의 승인 요청을 저장한다. 결정 반영(`applied_at` · `result`) → 새 요청 → 남은 요청의 노드 실행 맞추기 →
- * `nodeEnded` 면 닫기 순서다. 돌려주는 것은 커밋한 뒤 알림을 보낼 요청 ID 다. 시험 실행과 이 턴에 닫은 요청은 뺀다.
+ * 한 턴의 승인 요청을 저장한다. 노드 실행을 저장하는 트랜잭션에서 부른다. 결정 반영(`applied_at` · `result`) → 새 요청 →
+ * 남은 요청의 노드 실행 맞추기 → `nodeEnded` 면 닫기 순서다. 돌려주는 것은 커밋한 뒤 알림을 보낼 요청 ID 다. 시험 실행과
+ * 이 턴에 닫은 요청은 뺀다.
  */
 export async function saveSopApprovalTurn(
   manager: SopApprovalDb,
@@ -253,7 +261,7 @@ UPDATE sop_approval_request ar
   FROM unnest($1::uuid[], $2::text[]) AS started(id, action_key)
  WHERE ar.id = started.id AND ${sopApprovalUnappliedSql('ar')}`;
 
-/** 노드가 끝나는 저장에서 그 노드의 남은 요청을 `session_ended` 로 닫는다. 노드 실행이 없으면 0 이다. */
+/** 노드가 끝나는 저장의 트랜잭션에서 그 노드의 남은 요청을 `session_ended` 로 닫는다. 노드 실행이 없으면 0 이다. */
 export async function closeSopApprovalsForNodeEnd(
   manager: SopApprovalDb,
   target: { executionId: string; nodeExecutionId: string },
@@ -277,7 +285,7 @@ export async function closeSopApprovalsForNodeEnd(
 
 /**
  * 노드가 끝나는 저장을 거치지 않고 끝난 실행의 남은 요청을 `execution_ended` 로 닫는다. 노드를 처음부터 다시 실행할 때는
- * `nodeId` 를 주어 그 노드의 요청만 닫는다.
+ * `nodeId` 를 주어 그 노드의 요청만 닫는다. 호출자의 트랜잭션에서 부른다.
  */
 export async function closeSopApprovalsForExecutionEnd(
   manager: SopApprovalDb,
@@ -293,7 +301,10 @@ export async function closeSopApprovalsForExecutionEnd(
   });
 }
 
-/** `staleSeconds` 동안 바뀌지 않은 남은 요청만 `execution_ended` 로 닫는다. 재시도 턴이 돌다 멈춘 실행에 쓴다. */
+/**
+ * `staleSeconds` 동안 바뀌지 않은 남은 요청만 `execution_ended` 로 닫는다. 재시도 턴이 돌다 멈춘 실행에 쓴다. 호출자의
+ * 트랜잭션에서 부른다.
+ */
 export async function closeStaleSopApprovals(
   manager: SopApprovalDb,
   target: { executionId: string; staleSeconds: number },
@@ -315,7 +326,8 @@ export async function closeStaleSopApprovals(
  * 재시도하는 노드 실행이 끝나면서 닫은 요청을 다시 연다. 재시도 턴이 실행 수준 claim 을 얻는 트랜잭션에서 부른다.
  *
  * 닫으면서 실행하지 않았거나 실패했다고 적은 결정은 실행 시작 표시도 지운다. 남겨 두면 결과를 모르는 실행으로 읽혀 역할과
- * 조건을 다시 판정하지 않는다. 성공했거나 결과를 모르는 결정은 표시를 남겨 같은 실행 키로 결과를 확인한다.
+ * 조건을 다시 판정하지 않는다. 성공했거나 결과를 모르는 결정은 표시를 남겨 같은 실행 키로 결과를 확인한다. 이 구분은
+ * `runner/sop-approval-decision.ts` 의 `mayHaveBeenDone` 과 같아야 한다. 한쪽을 고치면 다른 쪽도 고친다.
  *
  * 닫히지 않은 요청도 새 노드 실행으로 옮기고 `updated_at` 을 지금으로 바꾼다. 정리 작업은 재시도 턴이 도는 실행에서
  * 오래 바뀌지 않은 요청을 닫으므로 옛 시각을 두면 턴이 도는 사이에 닫힌다. 돌려주는 것은 다시 연 수다.
@@ -359,7 +371,185 @@ export async function reopenSopApprovalsForRetry(
   return pending.length + decided.length;
 }
 
+/* ─────────── 트랜잭션 밖에서 바꾸기 ─────────── */
+
+/** runner 가 보는 행. 드라이버는 시각을 `Date` 로 돌려준다. */
+export type SopApprovalRecordRow = Omit<SopApprovalRecord, 'decidedAt'> & {
+  decidedAt: Date | null;
+};
+
+/** 요청 하나. 다른 실행의 요청은 없는 것으로 다룬다. */
+interface RequestKey {
+  id: string;
+  executionId: string;
+}
+
+const RECORD_COLUMNS = `id AS "approvalRequestId", status, close_reason AS "closeReason",
+          result, decided_at AS "decidedAt",
+          action_started_at IS NOT NULL AS "actionStarted"`;
+
+const CLOSE_SQL = `
+UPDATE sop_approval_request
+   SET status = 'closed', close_reason = $3, updated_at = now()
+ WHERE id = $1 AND execution_id = $2 AND status = 'pending'
+RETURNING ${RECORD_COLUMNS}`;
+
+/**
+ * `pending` 인 요청을 닫고 바꾼 행을 돌려준다. 바꾸지 못했으면 다시 읽지 않고 null 을 돌려준다.
+ *
+ * 턴의 트랜잭션 밖에서 바로 커밋해야 한다. 턴 끝까지 미루면 그 사이 담당자가 결정하거나 정리 작업이 요청을 닫을 수 있다.
+ */
+export async function closePendingSopApproval(
+  db: SopApprovalDb,
+  { id, executionId, reason }: RequestKey & { reason: SopApprovalCloseReason },
+): Promise<SopApprovalRecordRow | null> {
+  const [closed] = updateReturningRows<SopApprovalRecordRow>(
+    await db.query(CLOSE_SQL, [id, executionId, reason]),
+    `closePendingSopApproval ${id}`,
+  );
+  return closed ?? null;
+}
+
+/**
+ * 닫는 쪽은 `action_started_at` 이 비어 있을 때만 `not_applied` 를 적는다. 두 UPDATE 가 겹치면 먼저 저장된 쪽이 이긴다.
+ * 같은 결정을 다시 반영하는 턴이면 앞서 적은 시각을 그대로 둔다.
+ *
+ * 반영까지 마친 실패만 다시 부를 수 있다. 반영하기 전에 닫혀 `failed` 가 된 행은 담당자에게 이미 끝난 것으로 보였다.
+ * 다시 부를 때는 결과를 `unknown` 으로 바꿔 둔다. 부르는 사이에 멈추면 앞의 실패가 이번 결과로 읽힌다.
+ */
+const MARK_STARTED_SQL = `
+UPDATE sop_approval_request
+   SET action_started_at = COALESCE(action_started_at, now()),
+       result = CASE WHEN result = 'failed' THEN 'unknown' ELSE result END,
+       updated_at = now()
+ WHERE id = $1 AND execution_id = $2 AND status = 'approved'
+   AND (result IS NULL OR (result = 'failed' AND applied_at IS NOT NULL))
+RETURNING id`;
+
+/**
+ * 승인한 action 을 실행하기 시작한다고 저장한다. 저장했으면 참이다.
+ *
+ * 도구를 부르기 전에 커밋돼 있어야 하므로 턴의 트랜잭션 밖에서 부른다. 커밋되지 않은 표시는 요청을 닫는 쪽에 보이지 않는다.
+ */
+export async function markSopApprovalActionStarted(
+  db: SopApprovalDb,
+  { id, executionId }: RequestKey,
+): Promise<boolean> {
+  const rows = updateReturningRows<{ id: string }>(
+    await db.query(MARK_STARTED_SQL, [id, executionId]),
+    `markSopApprovalActionStarted ${id}`,
+  );
+  return rows.length > 0;
+}
+
+/** 같은 행을 다른 트랜잭션이 고치고 있으면 다음 분에 다시 본다. */
+const EXPIRE_SQL = `
+UPDATE sop_approval_request ar
+   SET status = 'expired', updated_at = now()
+ WHERE ar.status = 'pending' AND ar.id IN (
+   SELECT due.id FROM sop_approval_request due
+    WHERE due.status = 'pending' AND due.expires_at <= now()
+    ORDER BY due.expires_at
+    LIMIT $1
+    FOR UPDATE SKIP LOCKED)
+RETURNING ar.id`;
+
+/** 시한이 지난 요청을 `limit` 건까지 만료로 바꾸고 바꾼 수를 돌려준다. 트랜잭션 밖에서 바로 커밋한다. */
+export async function expireDueSopApprovals(
+  db: SopApprovalDb,
+  limit: number,
+): Promise<number> {
+  return updateReturningRows<{ id: string }>(
+    await db.query(EXPIRE_SQL, [limit]),
+    'expireDueSopApprovals',
+  ).length;
+}
+
+export interface SopApprovalDecisionWrite {
+  id: string;
+  bookId: string;
+  workspaceId: string;
+  /** 담당자의 역할을 확인할 때 읽은 값 */
+  approverRole: SopApproverRole;
+  status: Extract<SopApprovalStatus, 'approved' | 'rejected'>;
+  decidedBy: string;
+  memo: string | null;
+  customerMessage: string | null;
+}
+
+/**
+ * 결정의 조건을 UPDATE 하나로 판정한다. 두 사람이 함께 결정하거나 정리 작업이 만료로 바꾸는 순간과 겹쳐도 먼저 저장된
+ * 쪽만 남는다. `approver_role` 은 역할을 확인한 값과 같아야 한다. 그 사이 닫힌 행이 새 요청으로 바뀌었을 수 있다.
+ */
+const DECIDE_SQL = `
+UPDATE sop_approval_request ar
+   SET status = $5, decided_by = $6, decided_at = now(), memo = $7, customer_message = $8,
+       updated_at = now()
+ WHERE ar.id = $1 AND ar.procedure_book_id = $2 AND ar.workspace_id = $3
+   AND ar.approver_role = $4 AND ar.status = 'pending' AND ar.expires_at > now()
+   AND NOT EXISTS (
+     SELECT 1 FROM execution e
+      WHERE e.id = ar.execution_id AND ${sopApprovalEndedExecutionSql('e')})
+RETURNING ar.execution_id AS "executionId", ar.node_execution_id AS "nodeExecutionId"`;
+
+/** 재개 신호를 보낼 곳 */
+type SopApprovalSignalTarget = Omit<SopApprovalSignal, 'approvalRequestId'>;
+
+/**
+ * 담당자의 결정을 저장하고 재개 신호를 보낼 곳을 돌려준다. 결정할 수 없는 요청이면 null 이다. 신호를 보내기 전에 결정이
+ * 커밋돼 있어야 하므로 트랜잭션 밖에서 부른다.
+ */
+export async function decideSopApproval(
+  db: SopApprovalDb,
+  decision: SopApprovalDecisionWrite,
+): Promise<SopApprovalSignalTarget | null> {
+  const [saved] = updateReturningRows<SopApprovalSignalTarget>(
+    await db.query(DECIDE_SQL, [
+      decision.id,
+      decision.bookId,
+      decision.workspaceId,
+      decision.approverRole,
+      decision.status,
+      decision.decidedBy,
+      decision.memo,
+      decision.customerMessage,
+    ]),
+    `decideSopApproval ${decision.id}`,
+  );
+  return saved ?? null;
+}
+
+const MARK_NOTIFIED_SQL = `
+UPDATE sop_approval_request
+   SET notified_at = now(), updated_at = now()
+ WHERE id = $1 AND notified_at IS NULL`;
+
+/** 알림을 보냈다고 적는다. 보낸 뒤 바로 커밋되게 트랜잭션 밖에서 부른다. */
+export async function markSopApprovalNotified(
+  db: SopApprovalDb,
+  id: string,
+): Promise<void> {
+  await db.query(MARK_NOTIFIED_SQL, [id]);
+}
+
 /* ─────────── 읽기 ─────────── */
+
+const READ_SQL = `
+SELECT ${RECORD_COLUMNS}
+  FROM sop_approval_request
+ WHERE id = $1 AND execution_id = $2`;
+
+/** 요청 행을 읽는다. 없으면 null 이다. */
+export async function readSopApprovalRecord(
+  db: SopApprovalDb,
+  { id, executionId }: RequestKey,
+): Promise<SopApprovalRecordRow | null> {
+  const rows: SopApprovalRecordRow[] = await db.query(READ_SQL, [
+    id,
+    executionId,
+  ]);
+  return rows[0] ?? null;
+}
 
 /** 재개 신호를 처리할 때 쓰는 결정의 정본 */
 export interface SopApprovalSignalRow {

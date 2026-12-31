@@ -1,10 +1,12 @@
-import { Inject, Injectable, Logger, forwardRef } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { channelForRecipient } from '../../notifications/notification-channel';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { WorkspacesService } from '../../workspaces/workspaces.service';
 import type { SopApproverRole } from '../runner/sop-runner.types';
+import type { SopApprovalNotifierPort } from './sop-approval-notifier.port';
+import { markSopApprovalNotified } from './sop-approval-request.store';
 
 /** 고객 요청 승인 알림 유형 */
 export const SOP_APPROVAL_REQUESTED = 'sop_approval_requested';
@@ -30,11 +32,6 @@ SELECT ar.id, ar.workspace_id AS "workspaceId", ar.procedure_book_id AS "procedu
    AND ar.notified_at IS NULL
  ORDER BY ar.created_at, ar.id`;
 
-const MARK_NOTIFIED_SQL = `
-UPDATE sop_approval_request
-   SET notified_at = now(), updated_at = now()
- WHERE id = $1 AND notified_at IS NULL`;
-
 /**
  * 새 고객 요청 승인을 결정할 수 있는 멤버에게 알린다. 근거: NERV `CLE-SOP-APPROVAL-DATA` 「알림」.
  *
@@ -42,13 +39,11 @@ UPDATE sop_approval_request
  * 정리 작업이 한 번 더 보낸다. 빠지는 것보다 두 번 가는 편이 낫다.
  */
 @Injectable()
-export class SopApprovalNotifier {
+export class SopApprovalNotifier implements SopApprovalNotifierPort {
   private readonly logger = new Logger(SopApprovalNotifier.name);
 
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
-    // 알림 서비스 파일이 웹소켓 게이트웨이와 실행 엔진을 거쳐 이 파일을 다시 부른다. 클래스를 늦게 읽어야 부팅할 때 undefined 가 되지 않는다.
-    @Inject(forwardRef(() => NotificationsService))
     private readonly notifications: NotificationsService,
     private readonly workspaces: WorkspacesService,
   ) {}
@@ -67,7 +62,7 @@ export class SopApprovalNotifier {
     for (const row of rows) {
       try {
         await this.send(row);
-        await this.dataSource.manager.query(MARK_NOTIFIED_SQL, [row.id]);
+        await markSopApprovalNotified(this.dataSource.manager, row.id);
       } catch (err) {
         this.logFailure(row.id, err);
       }

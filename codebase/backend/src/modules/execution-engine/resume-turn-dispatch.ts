@@ -1,7 +1,11 @@
 import type { Node } from '../nodes/entities/node.entity';
 import type { Execution } from '../executions/entities/execution.entity';
 import type { NodeExecution } from '../node-executions/entities/node-execution.entity';
-import type { ExecutionContext } from '../../nodes/core/node-handler.interface';
+import type {
+  ExecutionContext,
+  ResumableMessageSource,
+  SopApprovalTurnInput,
+} from '../../nodes/core/node-handler.interface';
 import type { ProcessTurnResult } from '../../shared/execution-resume/process-turn-result';
 import type { OutOfScopePortFields } from './utils/sop-agent-engine';
 
@@ -81,4 +85,19 @@ export interface ResumeTurnContext extends OutOfScopePortFields {
   readonly cachedOutput: Record<string, unknown> | undefined;
   /** 도착한 continuation payload (turn 입력). */
   readonly payload: unknown;
+}
+
+/** 재개 턴 하나의 입력 */
+export interface ResumeTurnInput {
+  /**
+   * 입력이 온 길. `pendingFormToolCall` 이 있는데 `source: 'ai_message'` 면 핸들러가 폼 호출의 tool_result 를
+   * 취소로 채운다(`CLE-NODE-AGENT-EXEC` 의 「폼 우회」).
+   */
+  source: ResumableMessageSource;
+  /** 고객 메시지. 폼 제출이면 폼 값을 JSON 으로 바꾼 것이고 담당자의 결정이면 승인 요청 ID 다. */
+  message: string;
+  /** 폼 제출 값. 재개 스냅샷의 `output.interaction.data` 에 싣는다. */
+  formData?: Record<string, unknown>;
+  /** 저장된 담당자의 결정. 이미 반영했거나 닫힌 요청이면 없다. */
+  approval?: SopApprovalTurnInput;
 }

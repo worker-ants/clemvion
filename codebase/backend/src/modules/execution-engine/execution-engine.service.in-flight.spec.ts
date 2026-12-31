@@ -11,7 +11,7 @@ import { FormInteractionService } from './form-interaction.service';
 import { ButtonInteractionService } from './button-interaction.service';
 import { RetryTurnService } from './retry-turn.service';
 import { ENGINE_DRIVER } from './engine-driver.interface';
-import { SopApprovalNotifier } from '../sop/approval/sop-approval-notifier';
+import { SOP_APPROVAL_NOTIFIER } from '../sop/approval/sop-approval-notifier.port';
 import { ExecutionContextService } from './context/execution-context.service';
 import { ErrorPolicyHandler } from './error/error-policy.handler';
 import { ExpressionResolverService } from './expression/expression-resolver.service';
@@ -110,7 +110,7 @@ describe('ExecutionEngineService — registerInFlight / unregisterInFlight pairi
         RetryTurnService,
         { provide: ENGINE_DRIVER, useExisting: ExecutionEngineService },
         {
-          provide: SopApprovalNotifier,
+          provide: SOP_APPROVAL_NOTIFIER,
           useValue: { notifyCreated: jest.fn().mockResolvedValue(undefined) },
         },
         BusinessMetricsService,

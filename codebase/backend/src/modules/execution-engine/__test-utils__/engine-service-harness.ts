@@ -30,7 +30,7 @@ import { EXECUTION_RUN_QUEUE } from '../queues/execution-run.queue';
 import { ExecutionEngineService } from '../execution-engine.service';
 import { NodeHandlerRegistry } from '../../../nodes/core/node-handler.registry';
 import { NodeComponentRegistry } from '../../../nodes/core/node-component.registry';
-import { SopApprovalNotifier } from '../../sop/approval/sop-approval-notifier';
+import { SOP_APPROVAL_NOTIFIER } from '../../sop/approval/sop-approval-notifier.port';
 import { AiTurnOrchestrator } from '../ai-turn-orchestrator.service';
 import { FormInteractionService } from '../form-interaction.service';
 import { ButtonInteractionService } from '../button-interaction.service';
@@ -481,7 +481,7 @@ export async function createEngineServiceHarness(): Promise<EngineServiceHarness
       RetryTurnService,
       { provide: ENGINE_DRIVER, useExisting: ExecutionEngineService },
       {
-        provide: SopApprovalNotifier,
+        provide: SOP_APPROVAL_NOTIFIER,
         useValue: { notifyCreated: jest.fn().mockResolvedValue(undefined) },
       },
       BusinessMetricsService,

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-REHYDRATE"
 title: "장애 복구와 안전 종료 — 체크포인트와 rehydration"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "755c1ca014f2a1657420b91bf51d4599a2ea20ff135ee5cd40119c4fa60c7cfa"
+content_hash: "88e0e5ca16477933668b87b7a988c519a6773564fdd6bf29f35d59b0ca342e1f"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-FQ2K6H"
 source_paths: []
-mirror_sha256: "9244980e29f1b6509e8a88a131a03419f0e1cee86ed6d16884068bc9e337efe6"
-etag: "sha256-9723052c275535353cd8d84996fb3269f192eb3437d9eb4773a9d7cf3859db74"
+mirror_sha256: "44a8066b5b8b392776c30e24ed34bb451b98b169cc34510653ce7171220d6151"
+etag: "sha256-a95e61bb5a11291605f6121bdf9ec757a0f8d89f2d43ef9c1b9b70eb885d0f45"
 ---
 ## 개요
 
@@ -139,7 +139,7 @@ park 한 노드가 중첩 서브 워크플로우(`executeInline`) 안에 있으�
 
 결정일: 2026-07-02
 
-옛 재확인 가드는 비원자 SELECT 로 확인한 뒤 실행하는 방식이라 여러 인스턴스와 재개 큐 동시성 상향에서 "같은 턴 이중 실행 0" 불변식을 **기계적으로 보장하지 못했다.** 확인과 실행 사이 틈에 두 워커가 함께 통과할 수 있었다. 재개 **진입**을 조건부 원자 UPDATE(affected=0 → ack 후 버림)로 막아 이 틈을 닫는다.
+옛 재확인 가드는 비원자 SELECT 로 확인한 뒤 실행하는 방식이라 여러 인스턴스와 재개 큐 동시성 상향에서 "같은 턴 이중 실행 0" 불변식을 **기계적으로 보장하지 못했다.** 확인과 실행 사이 틈에 두 워커가 함께 통과할 수 있었다. 재개 **진입**을 조건부 원자 UPDATE(affected=0 → ack 후 버림)로 막아 이 틈을 닫는다. 결정 턴과 겹친 고객 입력은 [정한 조건에 맞으면 미룬다](CLE-EXEC-WORKER-RESUME.md#결정-턴과-겹친-고객-입력).
 
 - **`running` 을 거치는 두 단계 전이를 기각했던 결정과의 관계**: [실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md) 의 "`waiting_for_input → failed` 전이 추가" 결정은 AI 턴 실패 마감에서 `running` 을 거치는 방식을 "쓸모없는 복잡성 + 두 트랜잭션 분리로 원자성 약화" 라며 기각했다. 그때는 `running` 을 거칠 **이득이 전혀 없었다.** 이 결정은 그 경유에 **새 이득**을 준다. 재개 진입의 동시성 race 안전이다.
 - **원자성 우려에 대한 답**: claim 은 **단일 조건부 UPDATE** 다(두 트랜잭션 분리가 아니다). claim 뒤 실패와 크래시로 남은 `running` 의 처리는 본문 [재개 진입 원자 claim](#재개-진입-원자-claim) 과 같다.
@@ -199,5 +199,3 @@ rehydration 실패 3종(`RESUME_CHECKPOINT_MISSING` / `RESUME_FAILED` / `RESUME_
 - `codebase/backend/src/modules/execution-engine/utils/close-running-row.ts` (예외로 끝난 턴의 노드 실행 행 마감)
 - `codebase/backend/src/modules/execution-engine/call-stack-frame.ts` (`findBrokenCallStackFrame`, 중첩 재개 frame 확인)
 - `codebase/backend/src/shared/execution-resume/**` (`ProcessTurnResult` 등 재개 공용 타입)
-
-

@@ -3,10 +3,16 @@ import type { SopApprovalRequested } from '../runner/sop-runner.types';
 import { actionKeyString } from '../tool/sop-tool-keys';
 import { SopApprovalRequest } from './sop-approval-request.entity';
 import {
+  closePendingSopApproval,
   closeSopApprovalsForExecutionEnd,
   closeSopApprovalsForNodeEnd,
   closeStaleSopApprovals,
   countOpenSopApprovalRequests,
+  decideSopApproval,
+  expireDueSopApprovals,
+  markSopApprovalActionStarted,
+  markSopApprovalNotified,
+  readSopApprovalRecord,
   readSopApprovalSignal,
   reopenSopApprovalsForRetry,
   saveSopApprovalTurn,
@@ -341,6 +347,100 @@ describe('reopenSopApprovalsForRetry', () => {
     for (const { params } of db.calls) {
       expect(params).toEqual([NODE_EXECUTION, NODE]);
     }
+  });
+});
+
+describe('트랜잭션 밖에서 바꾸기', () => {
+  const target = { id: REQUEST, executionId: EXECUTION };
+  const updated = (...rows: unknown[]) =>
+    fakeDb([{ match: /^\s*UPDATE/, reply: [rows, rows.length] }]);
+
+  it('이 실행의 요청을 읽고 없으면 null 이다', async () => {
+    const row = { approvalRequestId: REQUEST, status: 'pending' };
+    const db = fakeDb([{ match: /^\s*SELECT/, reply: [row] }]);
+
+    await expect(readSopApprovalRecord(db, target)).resolves.toBe(row);
+    expect(db.calls.map(({ params }) => params)).toEqual([
+      [REQUEST, EXECUTION],
+    ]);
+    await expect(readSopApprovalRecord(fakeDb(), target)).resolves.toBeNull();
+  });
+
+  it('pending 을 닫으면 바꾼 행을 돌려준다', async () => {
+    const row = { approvalRequestId: REQUEST, status: 'closed' };
+    const db = updated(row);
+
+    await expect(
+      closePendingSopApproval(db, { ...target, reason: 'version_changed' }),
+    ).resolves.toBe(row);
+    expect(db.calls.map(({ params }) => params)).toEqual([
+      [REQUEST, EXECUTION, 'version_changed'],
+    ]);
+  });
+
+  it('닫지 못했으면 다시 읽지 않고 null 을 돌려준다', async () => {
+    const db = updated();
+
+    await expect(
+      closePendingSopApproval(db, { ...target, reason: 'customer_cancelled' }),
+    ).resolves.toBeNull();
+    expect(db.calls).toHaveLength(1);
+  });
+
+  it('실행 시작을 저장했는지 돌려준다', async () => {
+    const db = updated({ id: REQUEST });
+
+    await expect(markSopApprovalActionStarted(db, target)).resolves.toBe(true);
+    expect(db.calls.map(({ params }) => params)).toEqual([
+      [REQUEST, EXECUTION],
+    ]);
+    await expect(markSopApprovalActionStarted(updated(), target)).resolves.toBe(
+      false,
+    );
+  });
+
+  it('한 번에 만료로 바꿀 수를 넘기고 바꾼 수를 돌려준다', async () => {
+    const db = updated({ id: REQUEST }, { id: OTHER_REQUEST });
+
+    await expect(expireDueSopApprovals(db, 500)).resolves.toBe(2);
+    expect(db.calls.map(({ params }) => params)).toEqual([[500]]);
+  });
+
+  it('결정을 저장하고 신호를 보낼 실행과 노드 실행을 돌려준다', async () => {
+    const decision = {
+      id: REQUEST,
+      bookId: BOOK,
+      workspaceId: WORKSPACE,
+      approverRole: 'editor',
+      status: 'rejected',
+      decidedBy: '88888888-8888-4888-8888-888888888888',
+      memo: '재고 없음',
+      customerMessage: '지금은 어려워요.',
+    } as const;
+    const saved = { executionId: EXECUTION, nodeExecutionId: NODE_EXECUTION };
+    const db = updated(saved);
+
+    await expect(decideSopApproval(db, decision)).resolves.toBe(saved);
+    expect(db.calls.map(({ params }) => params)).toEqual([
+      [
+        REQUEST,
+        BOOK,
+        WORKSPACE,
+        'editor',
+        'rejected',
+        decision.decidedBy,
+        '재고 없음',
+        '지금은 어려워요.',
+      ],
+    ]);
+    await expect(decideSopApproval(updated(), decision)).resolves.toBeNull();
+  });
+
+  it('알림을 보낸 요청에 시각을 적는다', async () => {
+    const db = fakeDb();
+
+    await expect(markSopApprovalNotified(db, REQUEST)).resolves.toBeUndefined();
+    expect(db.calls.map(({ params }) => params)).toEqual([[REQUEST]]);
   });
 });
 
