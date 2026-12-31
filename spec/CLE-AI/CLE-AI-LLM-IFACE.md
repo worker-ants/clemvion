@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM-IFACE"
 title: "LLM 클라이언트 — 인터페이스와 프로바이더 매핑"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-LLM"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-LLM"]
 area: "CLE-AI"
-content_hash: "2cd6e35d79c3659ece3d108b334ecbf53015ead0e27b8f38aadc9dcaf86246e3"
+content_hash: "31c36b2696d38ccdcda8c7a1fd7d4dac1f12d586e380623bc6c8f9e4bcf3ad07"
 read_as: "approved_fallback"
-task: "CLE-T-G26ZXA"
+task: "CLE-T-8MR72P"
 source_paths: []
-mirror_sha256: "3c5808a42092bf016cb38d2649d1abceae693c7f394f4b4518365bdf65cd6777"
-etag: "sha256-ef1e2b4ffab9105569954b362c5bd5b626ee2d8d14a1420fe1cb454e3c7b079f"
+mirror_sha256: "014098166a89bf225490c4c55ffaf09e8a42b467ccea2b66490897146fbbb712"
+etag: "sha256-3e0ef469a009c2a33a777b5e6f63c66c1ab90285d7c0604e3f248c69fda9cfb4"
 ---
 ## 개요
 
@@ -248,6 +248,7 @@ class RerankClientFactory {
 | `embed()` | ❌ 지원하지 않는다 (임베딩은 다른 프로바이더 모델을 써야 한다) |
 | `listModels()` | `client.models.list()`. Anthropic 모델 조회 API 를 실시간으로 부른다 |
 | `messages[].role` | `system` 은 별도 `system` 파라미터로 뺀다 |
+| `messages[]` | `chat()` · `stream()` 모두 글과 도구 호출이 없는 `assistant` 메시지는 보내지 않는다. 공백만 있는 글은 없는 것으로 본다. 도구 호출이 있으면 메시지는 보내고 빈 글의 텍스트 블록만 뺀다([Rationale](#anthropic-에는-빈-assistant-메시지를-보내지-않는다)) |
 | `tools` | Anthropic tool_use 형식으로 바꾼다 |
 | `toolChoice` | `tool_choice.type` 으로 바꾼다. `required` 는 `any` 다. `tools` 가 있을 때만 보내고 값이 없으면 `auto` 다 |
 | `maxTokens` | `max_tokens` (필수 파라미터) |
@@ -320,6 +321,18 @@ Anthropic 클라이언트의 `chat()`·`stream()` 은 `ChatParams` 의 `temperat
 - **옛 API 버전 헤더를 고정해 이전 모델에 계속 보내는 안은 기각했다.** SDK 1.x 요청 타입에 세 필드가 없어서 타입을 우회해야 한다. 클라이언트도 옛 API 버전에 묶인다. 사용자가 제거를 택했다(2026-11-12).
 
 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 설정 화면의 Temperature 필드 힌트(`ai-agent.schema.ts`)와 유저 가이드의 AI 노드 문서에 Anthropic 모델에는 이 값이 적용되지 않는다고 적었다.
+
+### Anthropic 에는 빈 assistant 메시지를 보내지 않는다
+
+결정일: 2026-12-31
+
+Claude 는 도구 결과를 받은 뒤 내용 없이 턴을 끝낼 수 있다(Anthropic 문서 [Stop reasons and fallback](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons)의 빈 응답 항목). 멀티턴 AI 노드와 워크플로우 AI 어시스턴트는 그런 턴도 대화에 빈 `assistant` 메시지로 남긴다. 전에는 다음 요청에 이 메시지를 그대로 실었다.
+
+- 같은 문서는 빈 응답을 되돌려 보내지 말라고 안내한다. 대화 중간의 빈 메시지를 API 가 거절하는지는 문서에서 찾지 못했고 실제 호출로 재지도 않았다. 거절하면 그 메시지가 대화에 남아 있는 동안 다음 턴이 계속 실패하므로 싣지 않는다.
+- 뺀 자리에서 `user` 메시지가 이어질 수 있다. Messages API 는 이어진 같은 역할의 메시지를 한 턴으로 합친다.
+- 기각: 대화에 남길 때 빼는 안. 이미 저장된 대화에는 적용되지 않는다. 화면과 체크포인트가 읽는 기록도 바뀐다.
+- 기각: 빈 자리에 대체 문구를 넣는 안. 모델이 하지 않은 말을 했다고 읽게 된다.
+- 다른 프로바이더는 그대로 둔다. Google 은 `user` 와 `model` 이 번갈아 나오도록 빈 턴을 `{ text: '' }` 로 보낸다. OpenAI(Azure OpenAI · Local 포함)는 `content` 에 빈 문자열을 싣는다.
 
 ### Gemini API 버전을 v1beta 로 고정한다
 

@@ -65,11 +65,14 @@ function countTurns(events: readonly TurnEvent[]): NodeTurn[] {
   return turns;
 }
 
+/** 폼을 제출한 도구 결과의 `type` */
+const FORM_SUBMITTED_TYPE = "form_submitted";
+
 function isFormSubmitted(result: unknown): boolean {
   return (
     typeof result === "object" &&
     result !== null &&
-    (result as { type?: unknown }).type === "form_submitted"
+    (result as { type?: unknown }).type === FORM_SUBMITTED_TYPE
   );
 }
 
@@ -86,7 +89,7 @@ function eventOfMessage(message: TurnMessage): TurnEvent {
     case "tool":
       // 도구 결과는 클 수 있어 문자열을 먼저 보고 JSON 으로 바꾼다.
       return typeof message.content === "string" &&
-        message.content.includes("form_submitted") &&
+        message.content.includes(FORM_SUBMITTED_TYPE) &&
         isFormSubmitted(tryParseJson(message.content))
         ? { kind: "formSubmitted" }
         : null;

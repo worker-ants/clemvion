@@ -131,8 +131,8 @@ export function buildConversationMetaFromResumeState(
 }
 
 /**
- * 대화의 누적치와 턴별 LLM 호출 기록을 엔진이 저장하는 노드. 핸들러가 직접 싣는 SOP 에이전트를 뺀 나머지는
- * 엔진의 `CHECKPOINT_ELIGIBLE_NODE_TYPES` 와 같다.
+ * 대화의 누적치와 턴별 LLM 호출 기록을 엔진이 저장하는 노드. SOP 에이전트는 핸들러가 직접 실으므로 여기에 없다.
+ * 이 목록에 SOP 에이전트를 더하면 엔진의 `CHECKPOINT_ELIGIBLE_NODE_TYPES` 와 같다.
  */
 const CONVERSATION_META_NODE_TYPES: ReadonlySet<string> = new Set([
   'ai_agent',

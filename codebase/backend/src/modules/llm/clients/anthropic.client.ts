@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import {
   LLMClient,
+  ChatMessage,
   ChatParams,
   ChatResult,
   ChatStreamEvent,
@@ -9,6 +10,60 @@ import {
 } from '../interfaces/llm-client.interface';
 import { LLM_SDK_MAX_RETRIES } from './sdk-options';
 import { abortedBeforeOpen } from './stream-open';
+
+/** 보낼 글이 있는지. 공백만 있으면 없는 것으로 본다. */
+function hasText(content: string): boolean {
+  return content.trim() !== '';
+}
+
+/**
+ * 공용 메시지를 Messages API 의 형식으로 바꾼다. `system` 은 따로 보내므로 뺀다.
+ *
+ * 글과 도구 호출이 모두 없는 assistant 메시지는 뺀다. 도구 결과 뒤에 내용 없이 끝난 턴이 대화에
+ * 그런 메시지로 남는데 되돌려 보내면 안 된다. 근거는 CLE-AI-LLM-IFACE 의
+ * 「Anthropic 에는 빈 assistant 메시지를 보내지 않는다」다.
+ */
+function toMessageParams(messages: ChatMessage[]): Anthropic.MessageParam[] {
+  const params: Anthropic.MessageParam[] = [];
+  for (const m of messages) {
+    if (m.role === 'system') continue;
+    if (m.role === 'tool') {
+      params.push({
+        role: 'user',
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: m.toolCallId || '',
+            content: m.content,
+          },
+        ],
+      });
+      continue;
+    }
+    if (m.role === 'user') {
+      params.push({ role: 'user', content: m.content });
+      continue;
+    }
+    if (!m.toolCalls?.length) {
+      if (hasText(m.content)) {
+        params.push({ role: 'assistant', content: m.content });
+      }
+      continue;
+    }
+    const content: Anthropic.ContentBlockParam[] = [];
+    if (hasText(m.content)) content.push({ type: 'text', text: m.content });
+    for (const tc of m.toolCalls) {
+      content.push({
+        type: 'tool_use',
+        id: tc.id,
+        name: tc.name,
+        input: JSON.parse(tc.arguments),
+      });
+    }
+    params.push({ role: 'assistant', content });
+  }
+  return params;
+}
 
 /**
  * Anthropic Messages API 클라이언트.
@@ -66,38 +121,7 @@ export class AnthropicClient implements LLMClient {
     const system =
       systemMessages.map((m) => m.content).join('\n\n') || undefined;
 
-    const messages: Anthropic.MessageParam[] = params.messages
-      .filter((m) => m.role !== 'system')
-      .map((m) => {
-        if (m.role === 'assistant' && m.toolCalls?.length) {
-          const content: Anthropic.ContentBlockParam[] = [];
-          if (m.content) {
-            content.push({ type: 'text', text: m.content });
-          }
-          for (const tc of m.toolCalls) {
-            content.push({
-              type: 'tool_use',
-              id: tc.id,
-              name: tc.name,
-              input: JSON.parse(tc.arguments),
-            });
-          }
-          return { role: 'assistant' as const, content };
-        }
-        if (m.role === 'tool') {
-          return {
-            role: 'user' as const,
-            content: [
-              {
-                type: 'tool_result' as const,
-                tool_use_id: m.toolCallId || '',
-                content: m.content,
-              },
-            ],
-          };
-        }
-        return { role: m.role as 'user' | 'assistant', content: m.content };
-      });
+    const messages = toMessageParams(params.messages);
 
     // `params.temperature` · `params.topP` 는 보내지 않는다. 이유는 클래스 주석.
     const requestParams: Anthropic.MessageCreateParamsNonStreaming = {
@@ -201,38 +225,7 @@ export class AnthropicClient implements LLMClient {
     const system =
       systemMessages.map((m) => m.content).join('\n\n') || undefined;
 
-    const messages: Anthropic.MessageParam[] = params.messages
-      .filter((m) => m.role !== 'system')
-      .map((m) => {
-        if (m.role === 'assistant' && m.toolCalls?.length) {
-          const content: Anthropic.ContentBlockParam[] = [];
-          if (m.content) {
-            content.push({ type: 'text', text: m.content });
-          }
-          for (const tc of m.toolCalls) {
-            content.push({
-              type: 'tool_use',
-              id: tc.id,
-              name: tc.name,
-              input: JSON.parse(tc.arguments),
-            });
-          }
-          return { role: 'assistant' as const, content };
-        }
-        if (m.role === 'tool') {
-          return {
-            role: 'user' as const,
-            content: [
-              {
-                type: 'tool_result' as const,
-                tool_use_id: m.toolCallId || '',
-                content: m.content,
-              },
-            ],
-          };
-        }
-        return { role: m.role as 'user' | 'assistant', content: m.content };
-      });
+    const messages = toMessageParams(params.messages);
 
     // `params.temperature` · `params.topP` 는 보내지 않는다. 이유는 클래스 주석.
     const requestParams: Anthropic.MessageCreateParamsStreaming = {

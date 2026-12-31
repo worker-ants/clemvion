@@ -68,8 +68,9 @@ describe('appendTurnDebug', () => {
     expect(JSON.stringify([past])).toHaveLength(
       PAST_TURN_DEBUG_MAX_CHARS + over,
     );
-    const [kept] = appendTurnDebug([past], turn(2));
-    expect(requestCount(kept)).toBe(requests);
+    const kept = appendTurnDebug([past], turn(2));
+    expect(indexes(kept)).toEqual([1, 2]);
+    expect(requestCount(kept[0])).toBe(requests);
   });
 
   it('요청 본문을 모두 빼도 넘으면 오래된 턴부터 지운다', () => {

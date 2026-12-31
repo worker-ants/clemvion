@@ -53,7 +53,7 @@ export function appendTurnDebug(
 /**
  * 저장된 노드 출력의 `meta.turnDebug` 에서 `turnCount` 턴까지의 기록을 읽는다. 모양이 다른 항목은 버린다.
  *
- * 실패한 턴의 기록이 섞여 있을 수 있어 `turnCount` 뒤의 턴은 뺀다. 그 턴은 곧 다시 돈다.
+ * `turnCount` 는 끝난 턴의 수다. 그 뒤 번호의 기록이 있으면 이제 돌 턴과 번호가 겹치므로 뺀다.
  */
 export function readTurnDebugHistory(
   outputData: unknown,
