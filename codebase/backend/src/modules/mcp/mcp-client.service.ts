@@ -34,8 +34,7 @@ const MCP_CLIENT_VERSION = '1.0.0';
 /**
  * Connection parameters for an MCP server. Resolved from a workspace
  * Integration ({@link Integration}) of `service_type='mcp'`. The shape
- * mirrors the credentials JSONB schema declared in
- * `spec/2-navigation/4-integration.md §5.6`.
+ * mirrors the credentials JSONB schema declared in CLE-INT-AUTH.
  *
  * The required-field discriminated union here lets the type system catch
  * "auth credentials missing" at compile time. Tests that intentionally pass

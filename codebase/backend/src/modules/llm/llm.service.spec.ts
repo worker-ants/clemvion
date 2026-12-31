@@ -319,6 +319,33 @@ describe('LlmService', () => {
         expect(mockClient.chat).toHaveBeenCalledTimes(1);
       });
 
+      // AI 노드는 이 에러를 고정 메시지의 취소 에러로 감싼다(CLE-EXEC-CANCEL 규칙 3).
+      it.each([
+        ['SDK 의 중단 에러', new Error('Request was aborted.')],
+        ['중지와 겹친 429', rateLimited()],
+      ])(
+        '요청이 나가 있는 동안 끊기면 다시 부르지 않고 그 요청의 에러를 던진다: %s',
+        async (_name, sdkError) => {
+          let fail = (_err: Error): void => undefined;
+          mockClient.chat.mockImplementation(
+            () =>
+              new Promise<never>((_resolve, reject) => {
+                fail = reject;
+              }),
+          );
+          const controller = new AbortController();
+          const outcome = chat(controller.signal).catch((err: unknown) => err);
+          await jest.advanceTimersByTimeAsync(0);
+
+          controller.abort(new DOMException('stopped', 'AbortError'));
+          fail(sdkError);
+          expect(await outcome).toBe(sdkError);
+          expect(jest.getTimerCount()).toBe(0);
+          await jest.advanceTimersByTimeAsync(60_000);
+          expect(mockClient.chat).toHaveBeenCalledTimes(1);
+        },
+      );
+
       it.each([
         ['신호를 넘기지 않으면', undefined],
         ['신호가 끊기지 않으면', new AbortController().signal],

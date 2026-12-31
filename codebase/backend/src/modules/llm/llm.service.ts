@@ -74,7 +74,7 @@ export interface LlmCallOptions {
   disableInnerRetry?: boolean;
   /**
    * 노드 실행의 취소 신호(`ExecutionContext.abortSignal`). 끊기면 보내 둔 프로바이더 요청을 끊고 429 재시도도 하지
-   * 않는다. 재시도를 기다리는 중이면 바로 끝낸다. 내부 재시도가 켜진 호출은 신호의 중단 이유를 던진다.
+   * 않는다. 보내 둔 요청이 끊기면 그 요청의 에러를, 재시도를 기다리는 중이면 바로 신호의 중단 이유를 던진다.
    * 규칙은 [노드 취소](CLE-EXEC-CANCEL)에 있다.
    */
   signal?: AbortSignal;
@@ -238,7 +238,10 @@ export class LlmService implements OnModuleInit {
         : client.chat(sanitized, opts?.signal);
     const result = await (opts?.disableInnerRetry
       ? run()
-      : this.withRetry(run, { signal: opts?.signal }));
+      : this.withRetry(run, {
+          signal: opts?.signal,
+          signalReachesRequest: true,
+        }));
     // 사용량 기록은 fire-and-forget — 실패해도 호출 결과에 영향 없음.
     // workspaceId는 LlmConfig에서 자동 채워지므로 컨텍스트 누락에 무관하게 집계됨.
     void this.usageLogService.record({
@@ -517,21 +520,32 @@ export class LlmService implements OnModuleInit {
     return config !== null;
   }
 
-  /** 429 를 다시 부른다. `signal` 이 끊기면 더 부르지 않고 그 중단 이유를 던진다. 이미 부른 `fn` 을 끊는 일은 `fn` 이 맡는다. */
+  /**
+   * 429 를 다시 부른다. 재시도를 기다리는 중에 `signal` 이 끊기면 더 부르지 않고 그 중단 이유를 던진다.
+   *
+   * `fn` 을 부르는 중에 끊긴 경우는 `signalReachesRequest` 로 갈린다. 신호가 요청까지 끊는 호출(`chat`)은 그 요청이 낸
+   * 에러를 그대로 던지고, 끊지 않는 호출(`embed`)은 요청이 실패로 끝나면 중단 이유를 던진다.
+   */
   private async withRetry<T>(
     fn: () => Promise<T>,
     {
       maxRetries = 3,
       signal,
-    }: { maxRetries?: number; signal?: AbortSignal } = {},
+      signalReachesRequest = false,
+    }: {
+      maxRetries?: number;
+      signal?: AbortSignal;
+      signalReachesRequest?: boolean;
+    } = {},
   ): Promise<T> {
     let lastError: Error | undefined;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         return await fn();
       } catch (err) {
-        signal?.throwIfAborted();
         lastError = err instanceof Error ? err : new Error(String(err));
+        if (signalReachesRequest && signal?.aborted) throw lastError;
+        signal?.throwIfAborted();
         // AbortError 는 retry 대상이 아님 — abort 이후 LLM retry 낭비 방지
         if (lastError.name === 'AbortError') {
           throw lastError;
@@ -569,7 +583,7 @@ export class LlmService implements OnModuleInit {
 /**
  * LLM provider 의 rate-limit 에러 여부 판별 — HTTP 429 또는 "rate limit" 문자열.
  *
- * text-classifier / information-extractor / LlmService.chatWithRetry 세 곳에서
+ * text-classifier / information-extractor / `LlmService` 의 재시도 세 곳에서
  * 동일한 판별식이 중복 구현되던 것을 단일 함수로 통합한다 (SUMMARY#W5).
  *
  * `message` 는 `Error.message` (string) 또는 임의 에러 값에서 추출한 문자열.

@@ -27,6 +27,15 @@ describe('informationExtractorNodeConfigSchema ui', () => {
   });
 });
 
+describe('informationExtractorNodeConfigSchema defaults', () => {
+  it('비워 둔 턴 수와 재질문 횟수는 10 과 3 이다', () => {
+    expect(informationExtractorNodeConfigSchema.parse({})).toMatchObject({
+      maxTurns: 10,
+      maxCollectionRetries: 3,
+    });
+  });
+});
+
 describe('informationExtractorNodeOutputSchema', () => {
   // Post Stage 1 of the node-specs-improvement rollout the handler emits the
   // canonical `NodeHandlerOutput` shape directly — `output.result.*` for

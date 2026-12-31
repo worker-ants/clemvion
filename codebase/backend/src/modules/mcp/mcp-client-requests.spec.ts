@@ -54,7 +54,7 @@ describe('McpClientService against a real server', () => {
      * 서버가 `method` 를 받은 뒤에만 연결 한도의 시간을 흘린다. 실제 시간으로 재면 느린 기계에서는 요청이 닿기 전에
      * 한도가 지난다.
      */
-    async function timeOutAfter(
+    async function connectUntilTimeout(
       method: string,
     ): Promise<{ server: FakeMcpServer; err: unknown }> {
       let markReceived = (): void => undefined;
@@ -80,7 +80,8 @@ describe('McpClientService against a real server', () => {
           }),
         );
         void outcome.then(settled);
-        await received;
+        // 요청을 보내기 전에 실패하면 `received` 가 끝나지 않는다. 그때도 아래에서 실패하고 타이머를 되돌린다.
+        await Promise.race([received, outcome]);
         await jest.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS - 1);
         expect(settled).not.toHaveBeenCalled();
         await jest.advanceTimersByTimeAsync(1);
@@ -91,7 +92,7 @@ describe('McpClientService against a real server', () => {
     }
 
     it('답하지 않는 서버는 연결 한도에서 TimeoutError 로 끊고 연결을 닫는다', async () => {
-      const { server, err } = await timeOutAfter('initialize');
+      const { server, err } = await connectUntilTimeout('initialize');
       expect(err).toBeInstanceOf(TimeoutError);
       expect(server.received('initialize')).toHaveLength(1);
       // MCP 규격은 initialize 요청의 취소 통지를 금지한다. 통지 없이 연결만 닫는다.
@@ -100,7 +101,7 @@ describe('McpClientService against a real server', () => {
     }, 5_000);
 
     it('initialized 통지에 답하지 않아도 연결 한도에서 끊는다', async () => {
-      const { err } = await timeOutAfter('notifications/initialized');
+      const { err } = await connectUntilTimeout('notifications/initialized');
       expect(err).toBeInstanceOf(TimeoutError);
     }, 5_000);
 
