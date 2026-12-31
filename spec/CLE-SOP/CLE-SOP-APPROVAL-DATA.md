@@ -2,19 +2,19 @@
 id: "CLE-SOP-APPROVAL-DATA"
 title: "SOP 승인 요청 — 데이터 모델과 API"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-APPROVAL"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-APPROVAL"]
 area: "CLE-SOP"
-content_hash: "1f40f9a83e5fdade002201bdb771cd3df52c832e067f519b46cdce91dddd0f59"
+content_hash: "bf5d77df32c588355f938cede0f6bad48235fcfefc17f61c14145e31f191c2d5"
 read_as: "approved_fallback"
 task: "CLE-T-FQ2K6H"
 source_paths: []
-mirror_sha256: "5963e1bdac65c41539d7706d593d76b56732c3967c98c626bc6449ad3ea614dc"
-etag: "sha256-2773fb9650ce80cf474110fb027155f5493169488c8dc8a920d08079402251d6"
+mirror_sha256: "c6f0fa4694832c7b99c63bf43d5941016c90829cb9d021cec0f7ec681e36a8c2"
+etag: "sha256-0ad0d97ab2eb460e1ed2eee960dae170d91dbd3fed6adaa7ddc362e6f3efa47f"
 ---
 > 구현 상태: 구현됨 · 상위: [SOP 승인 요청](CLE-SOP-APPROVAL.md) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -121,9 +121,9 @@ CHECK 로 아래를 지킨다.
 
 ### 실행 시작 표시
 
-결정 턴은 승인한 action 을 실행하기 직전에 `action_started_at` 을 저장한다. `status` 가 `approved` 이고 아래 둘 중 하나일 때만 조건부 UPDATE 로 저장한다. 앞선 결정 턴이 실행을 시작했고 결과가 없거나 `executed` · `unknown` 이면 저장하지 않고 같은 실행 키로 다시 부른다.
+결정 턴은 승인한 action 을 실행하기 직전에 `action_started_at` 을 저장한다. `status` 가 `approved` 이고 아래 둘 중 하나일 때만 조건부 UPDATE 로 저장한다. 시각이 이미 있으면 그대로 둔다. 앞선 결정 턴이 실행을 시작했고 결과가 없거나 `executed` · `unknown` 이면 결정 턴은 이 UPDATE 를 거치지 않고 같은 실행 키로 도구를 다시 부른다.
 
-- `result` 와 `action_started_at` 이 모두 비었다.
+- `result` 가 비었다.
 - `result` 가 `failed` 이고 `applied_at` 이 있다. 반영까지 마친 실패다. 반영하기 전에 닫히면서 `failed` 가 된 요청은 담당자에게 이미 끝난 것으로 보였으므로 [재시도로 다시 열기](CLE-SOP-APPROVAL.md#재시도로-다시-열기) 전에는 부르지 않는다.
 
 실패한 action 을 [재시도](CLE-SOP-APPROVAL.md#llm-에러)로 다시 부를 때는 `result` 를 먼저 `unknown` 으로 바꾼다. 부르는 사이에 서버가 멈추면 앞의 실패가 이번 결과로 읽히기 때문이다. 저장하지 못하면 요청이 이미 닫힌 것이므로 도구를 부르지 않는다.
