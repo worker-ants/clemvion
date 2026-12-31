@@ -94,7 +94,10 @@ import {
   withSopConversationPrompts,
   type SopTurnRecord,
 } from './utils/sop-agent-engine';
-import { SopApprovalNotifier } from '../sop/approval/sop-approval-notifier';
+import {
+  SOP_APPROVAL_NOTIFIER,
+  type SopApprovalNotifierPort,
+} from '../sop/approval/sop-approval-notifier.port';
 import { logSopTraceViolations } from '../sop/metrics/sop-violation-log';
 
 /**
@@ -147,7 +150,8 @@ export class AiTurnOrchestrator {
     private readonly nodeExecutionRepository: Repository<NodeExecution>,
     @Inject(ENGINE_DRIVER)
     private readonly driver: AiTurnEngineDriver,
-    private readonly approvalNotifier: SopApprovalNotifier,
+    @Inject(SOP_APPROVAL_NOTIFIER)
+    private readonly approvalNotifier: SopApprovalNotifierPort,
   ) {}
 
   /**

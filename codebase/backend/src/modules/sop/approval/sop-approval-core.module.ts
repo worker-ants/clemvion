@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { NotificationsModule } from '../../notifications/notifications.module';
 import { SopApprovalNotifier } from './sop-approval-notifier';
+import { SOP_APPROVAL_NOTIFIER } from './sop-approval-notifier.port';
 import { SopApprovalPortFactory } from './sop-approval-port';
 import { SopApprovalRequest } from './sop-approval-request.entity';
 
@@ -16,7 +17,11 @@ import { SopApprovalRequest } from './sop-approval-request.entity';
     TypeOrmModule.forFeature([SopApprovalRequest]),
     NotificationsModule,
   ],
-  providers: [SopApprovalNotifier, SopApprovalPortFactory],
-  exports: [SopApprovalNotifier, SopApprovalPortFactory],
+  providers: [
+    SopApprovalNotifier,
+    { provide: SOP_APPROVAL_NOTIFIER, useExisting: SopApprovalNotifier },
+    SopApprovalPortFactory,
+  ],
+  exports: [SopApprovalNotifier, SOP_APPROVAL_NOTIFIER, SopApprovalPortFactory],
 })
 export class SopApprovalCoreModule {}

@@ -1,10 +1,11 @@
-import { Inject, Injectable, Logger, forwardRef } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { channelForRecipient } from '../../notifications/notification-channel';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { WorkspacesService } from '../../workspaces/workspaces.service';
 import type { SopApproverRole } from '../runner/sop-runner.types';
+import type { SopApprovalNotifierPort } from './sop-approval-notifier.port';
 import { markSopApprovalNotified } from './sop-approval-request.store';
 
 /** 고객 요청 승인 알림 유형 */
@@ -38,13 +39,11 @@ SELECT ar.id, ar.workspace_id AS "workspaceId", ar.procedure_book_id AS "procedu
  * 정리 작업이 한 번 더 보낸다. 빠지는 것보다 두 번 가는 편이 낫다.
  */
 @Injectable()
-export class SopApprovalNotifier {
+export class SopApprovalNotifier implements SopApprovalNotifierPort {
   private readonly logger = new Logger(SopApprovalNotifier.name);
 
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
-    // 알림 서비스 파일이 웹소켓 게이트웨이와 실행 엔진을 거쳐 이 파일을 다시 부른다. 클래스를 늦게 읽어야 부팅할 때 undefined 가 되지 않는다.
-    @Inject(forwardRef(() => NotificationsService))
     private readonly notifications: NotificationsService,
     private readonly workspaces: WorkspacesService,
   ) {}
