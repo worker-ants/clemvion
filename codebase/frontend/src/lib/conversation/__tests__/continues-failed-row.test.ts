@@ -69,6 +69,68 @@ describe("ownRowOf — 대기 행이 이어 가는 대화의 시작", () => {
     expect(startOf(30, 2, turns, rows)).toBe(at(10));
   });
 
+  it("답 없이 실패한 턴은 세지 않는다", () => {
+    // 대기의 메시지에도 스레드에도 답 없는 고객 메시지가 하나 더 있다.
+    const turns = [...answered(1), say(11, "ai_user"), say(12, "ai_assistant")];
+    const rows = [row(0, "failed"), row(10, "waiting_for_input")];
+    const stored = [{ role: "user", content: "글" }, ...messages(1)];
+    expect(
+      ownRowOf({ nodeId: "ai-1", startedAt: at(10) }, stored, turns, rows)
+        .startedAt,
+    ).toBe(at(10));
+  });
+
+  // 도구를 부른 AI 메시지는 `includeToolTurns` 를 켠 노드만 스레드에 쌓는다.
+  it.each([
+    ["스레드에 도구 턴이 없어도", []],
+    [
+      "스레드에 도구 턴이 있어도",
+      [{ ...say(12, "ai_assistant"), text: "", toolCalls: [{ name: "render_form" }] }],
+    ],
+  ])("%s 폼을 띄우고 기다리는 턴은 답으로 세지 않는다", (_label, toolTurns) => {
+    const turns = [...answered(1), say(11, "ai_user"), ...toolTurns];
+    const rows = [row(0, "failed"), row(10, "waiting_for_input")];
+    const stored = [
+      { role: "user", content: "글" },
+      { role: "assistant", content: "", toolCalls: [{ name: "render_form" }] },
+    ];
+    expect(
+      ownRowOf({ nodeId: "ai-1", startedAt: at(10) }, stored, turns, rows)
+        .startedAt,
+    ).toBe(at(10));
+  });
+
+  it("재시도한 행이 폼을 띄우고 기다리면 실패한 행부터다", () => {
+    const turns = [
+      ...answered(1),
+      say(11, "ai_user"),
+      { ...say(12, "ai_assistant"), text: "", toolCalls: [{ name: "render_form" }] },
+    ];
+    const rows = [row(0, "failed"), row(10, "waiting_for_input")];
+    const stored = [
+      ...messages(1),
+      { role: "user", content: "글" },
+      { role: "assistant", content: "", toolCalls: [{ name: "render_form" }] },
+    ];
+    expect(
+      ownRowOf({ nodeId: "ai-1", startedAt: at(10) }, stored, turns, rows)
+        .startedAt,
+    ).toBe(at(0));
+  });
+
+  it("노드가 앞 노드에서 이어받은 메시지는 답으로 세지 않는다", () => {
+    const turns = [...answered(1), say(11, "ai_user")];
+    const rows = [row(0, "failed"), row(10, "waiting_for_input")];
+    const stored = [
+      { role: "assistant", content: "글", source: "injected" as const },
+      { role: "user", content: "글" },
+    ];
+    expect(
+      ownRowOf({ nodeId: "ai-1", startedAt: at(10) }, stored, turns, rows)
+        .startedAt,
+    ).toBe(at(10));
+  });
+
   it("다른 노드의 행이나 성공한 행으로는 거슬러 가지 않는다", () => {
     const turns = [...answered(1), ...answered(11)];
     const rows = [row(0, "completed"), row(5, "failed", "ai-2"), row(10, "waiting_for_input")];
