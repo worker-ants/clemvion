@@ -2,19 +2,19 @@
 id: "CLE-NODE-SOP-OUTPUT-CASES"
 title: "SOP 에이전트 노드 — 출력 예시"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SOP-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-SOP", "CLE-NODE-SOP-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "89484b3ed88cb546f0e9546763e1daeb53658006f44ef6c09eb0f5f70471e741"
+content_hash: "a6b0310dc45ce2ac99b3089d9db87cd0443e43a79ce1ec0da7cd9fb9dc8c2793"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "4aaffb39919112dff0a3c5b8dfdc63fa99681650694d49341e26026f150f7648"
-etag: "sha256-b332a81ee7c9b1067cbb19bb1184140dab567e326d994c693369b312ec880c56"
+mirror_sha256: "6e64809a06ce3305a11394d3bad89f49f2bc764ebb783c0c96b026c0adf56a46"
+etag: "sha256-168a7232b15eb3118ec0332a54ef9347ebc56de6d27d3681e7a93e5d07e6efa2"
 ---
 ## 개요
 
@@ -34,6 +34,7 @@ etag: "sha256-b332a81ee7c9b1067cbb19bb1184140dab567e326d994c693369b312ec880c56"
     "connections": { "cafe24": "01a23b00-0000-7000-8000-0000000000c1" },
     "llmConfigId": "01a23b00-0000-7000-8000-0000000000d1",
     "model": "gpt-4o-mini",
+    "ragThreshold": 0.7,
     "maxTransitionsPerTurn": 10,
     "maxTurns": 30,
     "toolTimeoutSec": 30

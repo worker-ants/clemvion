@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON"
 title: "AI 노드 공통"
 type: "convention"
-version: 25
+version: 26
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "e20433dfd7cfb6cab1c68403a8719df49391831923a19c3736b92274bfb27e1a"
+content_hash: "f8458e80783dd0242016b831f0b135c1f224b1a17bfa90a5217b0af77961be15"
 read_as: "approved_fallback"
-task: "CLE-T-8MR72P"
+task: "CLE-T-2Y7K56"
 source_paths: ["spec/4-nodes/3-ai/0-common.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "f26002b943536efd6858b1e5c98926f2ebf7b1a2d550aab082226d21a81c9afd"
-etag: "sha256-19f21dfbc06c41a24eb7a4e66818c2d6e68f29e12d0f5a7eb252437f36716699"
+mirror_sha256: "7abbfd1efb01174df44b66b069560c00ca7f1d9e298982c50563209028221232"
+etag: "sha256-a8ef191dbcf418cd160a954af2ac595aec9307b3f72783cb59551986bfe66f3c"
 ---
 > 구현 상태: 구현됨 (캔버스 요약 일부 미구현) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -51,7 +51,7 @@ AI 노드(AI nodes)는 LLM 을 부르는 네 노드다. [AI 에이전트 노드]
 13. 시스템 컨텍스트 접두는 기본으로 켜져 있고(`includeSystemContext: true`), 항상 시스템 프롬프트 맨 앞에 붙는다.
 14. 접두의 시간대는 워크스페이스 설정을 쓰고, 없거나 무효면 제품 기본 시간대 `Asia/Seoul` 을 쓴다. 서버 `process.env.TZ` 는 읽지 않는다.
 15. 시스템 프롬프트 조립 순서의 단일 기준은 [AI 노드 공통 — 대화 맥락 · 메모리 · 시스템 컨텍스트](CLE-NODE-AI-COMMON-CONTEXT.md#시스템-프롬프트-조립-순서) 절이다.
-16. `includeSystemContext`·`systemContextSections` 는 기본값과 같으면 설정 에코에서 뺀다.
+16. `includeSystemContext`·`systemContextSections` 도 설정 에코에 늘 싣는다.
 17. 노드 취소 신호(`context.abortSignal`)로 끝난 LLM 호출은 `output.error` 로 보내지 않는다. 노드는 이름이 `AbortError` 인 에러를 엔진에 그대로 던진다(`rethrowIfNodeCancelled`). Anthropic · OpenAI SDK 의 `APIUserAbortError` 처럼 이름이 다른 에러는 메시지 `LLM call was aborted` 로 고정한 `AbortError` 로 감싼다. 엔진은 노드 실행을 `cancelled` 로 기록하고 `output_data` 는 쓰지 않는다([노드 취소 「노드 핸들러 의무」](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무) 규칙 3, [「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19). 그래서 에러 포트로 가지 않고 `retryable` 도 부분 결과도 없다. 새 에러 코드는 두지 않는다. LLM 호출 타임아웃(`withTimeout`)은 자기 controller 를 끊고 노드 신호는 그대로 두므로 노드 취소가 아니다.
 
 ## 하위 문서

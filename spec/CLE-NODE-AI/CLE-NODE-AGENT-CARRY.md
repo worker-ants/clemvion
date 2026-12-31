@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-CARRY"
 title: "AI 에이전트 노드 — 고객 메시지 이어받기"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "1af735d4858f7a559f98e603e1ee78d2c194ac1a5fb0f31e0e01f58b7d7fbd8e"
+content_hash: "f3e8f37aa6934fc91c26fdc850faf5de9b95eefd9ca99af37dffebfa785e25c0"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "1d032d3cd53c5dd7bb22b06753f274926a9690b5323341f3a24fd44ebeb385d8"
-etag: "sha256-6bae63c4bd87000e7bf78a517e09d903bb0530f805747c0d9c6f64f731d8fda7"
+mirror_sha256: "64841ec63ef29c0882bc66fa6865d5cb050a816ba7c2986f9ba78ef26b0dcde6"
+etag: "sha256-e52e5d2da7972e455fd9a6095e631c4f6dff21a9920bc0712ee45bb6666d238b"
 ---
 ## 개요
 
@@ -105,7 +105,7 @@ dry-run 재실행에서도 보통 턴과 같다. 첫 진입이 재개 상태에 
 | 값 | 설명 |
 | --- | --- |
 | `output.result.carriedMessage?` | 이 실행에서 이 노드가 마지막으로 이어받은 고객 메시지. `{ seq, text }` 이고 뜻은 [다시 들어온 노드](CLE-NODE-SOP-CARRY.md#다시-들어온-노드)와 같다. 포트로 끝나는 출력에만 있다 |
-| `config.carryOverMessage?` | 설정 에코. 멀티턴 출력에 작성자가 저장한 원본 값을 싣는다. 설정하지 않으면 꺼진 것과 같다 |
+| `config.carryOverMessage?` | 설정 에코. 작성자가 저장한 원본 값을 싣는다. 설정하지 않으면 꺼진 것과 같다 |
 | 재개 상태의 `carriedOver?` | 이어받은 메시지로 첫 턴을 돌리는 중이면 true. 그 턴이 끝나면 뺀다 |
 | 재개 상태의 `carriedMessage?` | 대화가 끝날 때 출력에 남길 값 |
 
