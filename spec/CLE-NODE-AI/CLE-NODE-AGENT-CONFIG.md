@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-CONFIG"
 title: "AI 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 5
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "98718f1420ae9aaec310af23eea26a0a824752e96a8e391e79338305adee6d92"
+content_hash: "7319e14841936ba36bbf3ecbc6f88ae58e3a19a6cb228d5c9de0e6d36da9edfc"
 read_as: "approved_fallback"
 task: "CLE-T-G26ZXA"
 source_paths: []
-mirror_sha256: "931f3ea6222f11d5f55c507602c612f4a4d72c4d48a2e89db17be205d69895c4"
-etag: "sha256-919134baad90d05ee7fc4ea258512e41188473e75d677ecce61de68b7da84e68"
+mirror_sha256: "823a87d04554881b5b4a5eae83f30837707a95a51466bb0549a340d2f5e4aa96"
+etag: "sha256-ecab69c794af04dd86eba91a367fd29d038318fa88077539294e853504e68706"
 ---
 ## 개요
 
@@ -37,7 +37,7 @@ etag: "sha256-919134baad90d05ee7fc4ea258512e41188473e75d677ecce61de68b7da84e68"
 | `ragTopK` | Integer | | 없음 | 주입 상한(선택). 비우면 동적 점수 컷(토큰 예산 + 내부 주입 상한 12)이 정한다([RAG 검색 §동적 점수 컷](../CLE-KB/CLE-KB-SEARCH.md#동적-점수-컷)). LLM 이 인자로 덮어쓸 수 있다. 리랭킹이 켜진 지식 저장소는 리랭크 뒤 적용 |
 | `ragThreshold` | Float | | `0.7` | 최소 유사도(0~1) 기본값. LLM 이 인자로 덮어쓸 수 있다. 리랭킹이 켜지면 리랭크 점수 임계 |
 | `mcpServers` | McpServerRef[] | | `[]` | MCP 지원 통합 목록(`mcp`·`cafe24`·`makeshop`). `cafe24`·`makeshop` 은 `Cafe24McpToolProvider`·`MakeshopMcpToolProvider` 가 in-process 도구 프로바이더로 동작. 대형 카탈로그는 노출 도구 목록 없이 쓰면 실패한다([도구 정의 크기 예산](CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산)) |
-| `maxToolCalls` | Integer | ✓ | `10` | 한 턴의 도구 호출 한도(지식 저장소·MCP·표시·일반 합산). `0` 이거나 비어 있으면 `10` 을 쓴다. `maxTurns` 의 `0`(무제한)과 뜻이 다르다 |
+| `maxToolCalls` | Integer | ✓ | `10` | 노드를 한 번 실행하는 동안의 도구 호출 한도(지식 저장소·MCP·표시·일반 합산). 멀티턴은 대화 전체에서 이어 센다. `0` 이거나 비어 있으면 `10` 을 쓴다. `maxTurns` 의 `0`(무제한)과 뜻이 다르다 |
 | `includeSystemContext` | Boolean | | `true` | 시스템 컨텍스트 접두 |
 | `systemContextSections` | String[] | | `['time', 'timezone']` | 접두 섹션(`time`·`timezone`·`workspace`·`node`) |
 | `contextScope` | `none` / `thread` / `lastN` | ✓ | `none` | 대화 맥락 범위. 메모리 전략이 `manual` 이 아니면 무효 |
@@ -157,6 +157,14 @@ etag: "sha256-919134baad90d05ee7fc4ea258512e41188473e75d677ecce61de68b7da84e68"
 형식은 [AI 노드 공통](CLE-NODE-AI-COMMON.md) 의 캔버스 요약 절이 정한다. `summaryTemplate` 이 없어 지금 AI 에이전트 요약은 보이지 않는다(미구현).
 
 ## Rationale
+
+### 도구 호출 한도를 대화 전체에서 이어 세는 이유
+
+결정일: 2026-12-31
+
+`maxToolCalls` 는 노드를 한 번 실행하는 동안 쓰는 도구 호출의 상한이다. 멀티턴 대화도 노드 실행 하나이므로 턴이 바뀌어도 이어 센다. 이 표에 「한 턴의 도구 호출 한도」라고 적었던 문구는 구현과 [용어집](../CLE-GLOSSARY-NODE.md)의 정의에 맞춰 고쳤다.
+
+턴마다 새로 세면 대화가 길어질수록 호출이 끝없이 늘 수 있어 비용의 상한이 되지 못한다. 대신 도구를 자주 부르는 긴 대화에서는 한도에 먼저 닿는다. 한도에 닿은 뒤에는 LLM 이 도구를 골라도 실행하지 않는다. 이런 노드는 `maxToolCalls` 를 대화 길이에 맞춰 올린다.
 
 ### 멀티턴에 `out` 포트가 없는 이유
 
