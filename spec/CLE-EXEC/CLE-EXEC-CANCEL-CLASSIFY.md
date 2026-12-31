@@ -2,23 +2,23 @@
 id: "CLE-EXEC-CANCEL-CLASSIFY"
 title: "노드 취소 — 취소 에러 분류"
 type: "convention"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CANCEL"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CANCEL"]
 area: "CLE-EXEC"
-content_hash: "ccec3e6ebd223d2abbda9c81bc01a29648c48ae0b3d8f41b74b32d7738662449"
+content_hash: "144773004cef786561104b94dc3570516ba56145da51cd5983ff870e892e2d0f"
 read_as: "approved_fallback"
 task: "CLE-T-VY0N5B"
 source_paths: []
-mirror_sha256: "51c1e3b886c151eba607c473cded498347d79d3c61147a5e4b32d0b2089b2d30"
-etag: "sha256-de906ac6b733af9298f3af8ab3cb2dcd7b66f4c75564b0694d163194c8dd7f24"
+mirror_sha256: "b1c9991e8e96ba166a668e125307b1ce84e02d6c7e87f4692788d359e3b176c9"
+etag: "sha256-5b44c5eab3c1e25e252b7642fe9439983aed5a629b1280e8ab3bbd9d49194d98"
 ---
 ## 개요
 
-이 문서는 [노드 취소](CLE-EXEC-CANCEL.md) 의 하위 문서다. 취소 에러를 어떤 실행 상태로 기록하고 뒤의 흐름을 어떻게 정하는지 다룬다. 규칙 번호는 부모 문서와 이어서 매기며 규칙 1~9 는 부모에 있다.
+이 문서는 [노드 취소](CLE-EXEC-CANCEL.md) 의 하위 문서다. 취소 에러를 어떤 실행 상태로 기록하고 뒤의 흐름을 어떻게 정하는지 다룬다. 규칙 번호는 부모 문서와 이어서 매긴다. 규칙 1~9 는 부모에 있고 규칙 10~17 은 [DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md)에 있다.
 
 ## 취소 에러 분류
 

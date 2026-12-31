@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL"
 title: "노드 취소"
 type: "convention"
-version: 24
+version: 25
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "b3af580508dc648c240c4ffd4979ad4a9866d5d4c3b9565409ad6f4a3c738d9b"
+content_hash: "12d7afdfd043110c26b6fb98edaf479a5988730a7cb7754b2512f6444845b15c"
 read_as: "approved_fallback"
 task: "CLE-T-VY0N5B"
 source_paths: ["spec/conventions/node-cancellation.md"]
-mirror_sha256: "ada9bf828638ac66fa88bc64ac1abd662da1c0db8035f241a0f645c007b5fb4a"
-etag: "sha256-d3edc9e4060750d6273579a27d46d930e4ef293fa8f081a818be6780b8ce8e66"
+mirror_sha256: "6df40c15949db22c128fe2f426d4562393a5ee6d5591f14fdc608882ee502e6e"
+etag: "sha256-57eeff9d0f3d0effc0245c2ba01dd8ef9cbc737a1e3767f5f0bbed8584ac73f6"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/node-cancellation.md` (전체) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -103,7 +103,7 @@ flowchart LR
 
 ### 취소 에러 분류
 
-규칙 18~23 은 [노드 취소 — 취소 에러 분류](CLE-EXEC-CANCEL-CLASSIFY.md#취소-에러-분류) 가 정한다. 핸들러의 `AbortError` 와 엔진의 `ExecutionCancelledError` 는 `cancelled` 로 끝나고 안전 종료와 워크플로우 시간 한도가 끊은 노드는 `failed` 로 끝난다. 취소 뒤의 흐름과 에러 정책 적용 여부도 그 문서에 있다.
+규칙 18~23 은 [노드 취소 — 취소 에러 분류](CLE-EXEC-CANCEL-CLASSIFY.md#취소-에러-분류) 가 정한다. 핸들러의 `AbortError` 와 엔진의 `ExecutionCancelledError` 는 `cancelled` 로 끝나고 안전 종료와 워크플로우 시간 한도가 끊은 노드는 `failed` 로 끝난다. 동기 서브 워크플로우 시간 한도(규칙 9)는 예외다. 안쪽 노드 실행만 `cancelled` 로 끝나고 부모 실행에는 취소로 전파되지 않는다(규칙 18). 취소 뒤의 흐름과 에러 정책 적용 여부도 그 문서에 있다.
 
 ## 미결 사항
 

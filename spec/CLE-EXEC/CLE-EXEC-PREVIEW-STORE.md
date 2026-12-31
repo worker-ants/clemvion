@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "5aeabb30abb9e744854d9f1cc97994ce4d8a29d40b6cfcd9fea677aeb7e733f6"
+content_hash: "8e282d7a5d58ef7b9fc81991064242ec729aefaf5a075cf8c5c695a4c1a49769"
 read_as: "approved_fallback"
 task: "CLE-T-VY0N5B"
 source_paths: []
-mirror_sha256: "9f592dfa08fa6684b8ddf5277a792f080fe80365b5efba59ff46046521538b23"
-etag: "sha256-3813d8191ca2d50a47c6293a27ab6c0ca7819bce238a080a67b94358bb8f95c1"
+mirror_sha256: "1f58df19ab5997b2b984d8dc6d07b12cae048938f0b52686ad6110ef57c6034c"
+etag: "sha256-58542f1c3a69f00964205c0b5f9343313bcbc8813ae416e10cde6a3658489103"
 ---
 ## 개요
 
@@ -127,6 +127,10 @@ store 초기화 정책의 기준은 이 절이다. [에디터 실행과 디버�
 ### 보낸 카드 응답과 폼이 실패했을 때
 
 보낸 카드 응답이나 폼 제출이 실패하면 내렸던 카드와 폼을 고치던 값까지 다시 띄운다. 조건과 결과는 [대화 미리보기 — 전송 실패 처리](CLE-EXEC-PREVIEW-STORE-FAIL.md#보낸-카드-응답과-폼이-실패했을-때)에 있다.
+
+#### 그래프 Form 노드의 폼
+
+그래프 Form 노드의 폼은 다시 띄우는 조건과 되돌리는 값이 SOP 확인 카드 · AI 에이전트 `render_form` 폼과 다르다. 규칙은 [대화 미리보기 — 전송 실패 처리](CLE-EXEC-PREVIEW-STORE-FAIL.md#그래프-form-노드의-폼)에 있다.
 
 ## 변환 함수 계약
 
