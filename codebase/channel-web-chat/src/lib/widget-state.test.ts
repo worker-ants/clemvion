@@ -500,7 +500,7 @@ describe("widgetReducer — 명령 실패(COMMAND_FAILED · COMMAND_SENT)", () =
     const s = widgetReducer(failed, { type: "USER_MESSAGE", text: "질문" });
     expect(s.commandFailed).toBeUndefined();
     expect(s.composerDraft).toBeUndefined();
-    expect(s.unconfirmedSend).toEqual({ text: "질문", pending: textSurface });
+    expect(s.unconfirmedSend).toMatchObject({ text: "질문", pending: textSurface });
   });
 
   it("새 대기 표면을 받으면 안내를 지운다(REQ-WCWIDGET-056)", () => {
@@ -724,6 +724,87 @@ describe("widgetReducer — 지난 이벤트", () => {
       expect(failed.commandFailed).toBe(true);
       expect(failed.composerDraft).toBeUndefined();
       expect(failed.messages.filter((m) => m.role === "user").map((m) => m.text)).toEqual(["q1", "같은 글", "같은 글"]);
+      expect(fail(widgetReducer(both, accepted), "m1").commandFailed).toBe(true);
+    });
+    const waitingAgain = { type: "WAITING", interaction: { type: "ai_conversation", nodeId: "now" } } as const;
+    const answered = { type: "AI_MESSAGE", text: "답", nodeId: "a", at: 25 } as const;
+    const shown = { type: "DISPLAY_MESSAGE", presentations, nodeId: "show", at: 25 } as const;
+    const firstTaken = { type: "INPUT_TAKEN", text: "첫째", at: 25 } as const;
+    const firstFailed = { type: "COMMAND_FAILED", command: "submit_message", origin: { localId: "m1" } } as const;
+
+    // 앞 전송을 받았는지 모르거나 그 응답이 아직 오지 않았다. 온 응답이 뒤 전송의 것이라고 볼 수 없다.
+    it.each<[string, import("./widget-state").WidgetAction[]]>([
+      ["대기 표면이 온 뒤 AI 응답이", [waitingAgain, answered]],
+      ["대기 표면이 온 뒤 표시물이", [waitingAgain, shown]],
+      ["앞 전송이 실패한 뒤 AI 응답이", [firstFailed, answered]],
+      ["앞 전송이 접수되고 대기 표면이 온 뒤 AI 응답이", [firstTaken, waitingAgain, answered]],
+    ])("앞 전송 뒤 %s 와도 뒤 전송의 실패는 안내를 보인다", (_, actions) => {
+      const before = reduce(actions.slice(0, -1), send(current, "첫째", "m1"));
+      const failed = fail(reduce(actions.slice(-1), send(before, "둘째", "m2")), "m2");
+      expect(failed.commandFailed).toBe(true);
+      expect(failed.messages.map((m) => m.text)).toContain("둘째");
+    });
+    it.each<[string, import("./widget-state").WidgetAction[]]>([
+      ["대기 표면이 온 뒤에도", [waitingAgain]],
+      ["앞 전송이 실패한 뒤에도", [firstFailed]],
+    ])("앞 전송 뒤 %s 뒤 전송의 접수 이벤트가 오면 안내를 보이지 않는다", (_, actions) => {
+      const both = send(reduce(actions, send(current, "첫째", "m1")), "둘째", "m2");
+      const taken = widgetReducer(both, { type: "INPUT_TAKEN", text: "둘째", at: 25 });
+      expect(fail(taken, "m2")).toBe(taken);
+    });
+    it.each<[string, import("./widget-state").WidgetAction[]]>([
+      ["접수 이벤트와 응답을 받은", [firstTaken, answered, waitingAgain]],
+      ["접수 이벤트 없이 응답만 받은", [answered, waitingAgain]],
+    ])("앞 전송에서 %s 뒤 보낸 메시지는 응답만 와도 안내를 보이지 않는다", (_, actions) => {
+      const first = reduce(actions, send(current, "첫째", "m1"));
+      const second = widgetReducer(send(first, "둘째", "m2"), { ...answered, text: "둘째 답", at: 35 });
+      expect(fail(second, "m2")).toBe(second);
+    });
+    it("뒤 메시지까지 접수된 뒤에 앞 메시지가 실패로 끝나도 안내를 보이지 않는다", () => {
+      const first = reduce([firstTaken, answered, waitingAgain], send(current, "첫째", "m1"));
+      const second = widgetReducer(send(first, "둘째", "m2"), { type: "INPUT_TAKEN", text: "둘째", at: 35 });
+      expect(fail(second, "m1")).toBe(second);
+      expect(fail(second, "m2")).toBe(second);
+    });
+    it("겹쳐 보낸 두 메시지가 차례로 접수되면 어느 쪽이 실패로 끝나도 안내를 보이지 않는다", () => {
+      const both = send(send(current, "첫째", "m1"), "둘째", "m2");
+      const taken = reduce([firstTaken, { type: "INPUT_TAKEN", text: "둘째", at: 26 }], both);
+      expect(fail(taken, "m1")).toBe(taken);
+      expect(fail(taken, "m2")).toBe(taken);
+    });
+    it("겹친 전송에 응답이 하나만 왔으면 그 뒤에 보낸 메시지도 응답만으로 접수된 것으로 보지 않는다", () => {
+      const both = send(send(current, "첫째", "m1"), "둘째", "m2");
+      const third = send(reduce([answered, waitingAgain], both), "셋째", "m3");
+      expect(fail(widgetReducer(third, { ...answered, text: "둘째 답", at: 35 }), "m3").commandFailed).toBe(true);
+    });
+    it("뒤 메시지가 접수되면 앞 메시지의 신호는 더 기다리지 않는다", () => {
+      const both = send(send(current, "첫째", "m1"), "둘째", "m2");
+      const settled = reduce([{ type: "INPUT_TAKEN", text: "둘째", at: 25 }, { ...answered, at: 26 }, waitingAgain], both);
+      const third = widgetReducer(send(settled, "셋째", "m3"), { ...answered, text: "셋째 답", at: 35 });
+      expect(fail(third, "m3")).toBe(third);
+    });
+    it("뒤 메시지의 접수 이벤트가 먼저 오면 앞 메시지의 실패는 안내를 보인다", () => {
+      const both = send(send(current, "첫째", "m1"), "둘째", "m2");
+      const taken = widgetReducer(both, { type: "INPUT_TAKEN", text: "둘째", at: 25 });
+      expect(fail(taken, "m2")).toBe(taken);
+      expect(fail(taken, "m1").commandFailed).toBe(true);
+    });
+    it.each<[string, import("./widget-state").WidgetAction]>([
+      ["SOP 카드 응답", { type: "COMMAND_FAILED", command: "submit_form", origin: { cardKey: "k1" } }],
+      ["폼 제출", { type: "COMMAND_FAILED", command: "submit_form" }],
+      ["버튼 선택", { type: "COMMAND_FAILED", command: "click_button" }],
+    ])("메시지가 접수된 뒤에도 %s의 실패는 안내를 보인다", (_, failure) => {
+      const taken = widgetReducer(send(current, "q2", "m1"), { type: "INPUT_TAKEN", text: "q2", at: 25 });
+      expect(widgetReducer(taken, failure).commandFailed).toBe(true);
+    });
+    it.each<[string, import("./widget-state").WidgetAction]>([
+      ["ENDED", { type: "ENDED" }],
+      ["ERROR", { type: "ERROR", message: "x" }],
+      ["NEW_CHAT", { type: "NEW_CHAT" }],
+      ["IDENTITY_CHANGED", { type: "IDENTITY_CHANGED" }],
+    ])("%s 뒤에 보낸 메시지는 끝난 대화의 전송과 겹친 것으로 보지 않는다", (_, end) => {
+      const next = send(widgetReducer(send(current, "q2", "m1"), end), "새 질문", "m2");
+      expect(next.unconfirmedSend?.overlaps).toBeUndefined();
     });
     it("글이 없는 접수 이벤트(`resumed`)는 어느 메시지인지 알 수 없어 되돌린다", () => {
       const resumed = widgetReducer(send(current, "q2", "m1"), { type: "INPUT_TAKEN", at: 25 });
@@ -760,14 +841,67 @@ describe("widgetReducer — 지난 이벤트", () => {
     it("지난 접수 이벤트면 아무것도 바꾸지 않는다", () => {
       expect(taken("q2", 11)).toBe(restored);
     });
-    it("같은 이벤트가 다시 와도 말풍선을 두 번 붙이지 않는다", () => {
-      const waited = widgetReducer(taken("q2"), { type: "WAITING", interaction: { type: "ai_conversation", nodeId: "now" } });
-      const again = widgetReducer(waited, { type: "INPUT_TAKEN", text: "q2", at: 25 });
+    const waitingAgain = { type: "WAITING", interaction: { type: "ai_conversation", nodeId: "now" } } as const;
+    it.each<[string, import("./widget-state").WidgetAction[]]>([
+      ["곧바로", []],
+      ["대기 표면이 온 뒤", [waitingAgain]],
+    ])("같은 이벤트가 %s 다시 와도 말풍선을 두 번 붙이지 않는다", (_, between) => {
+      const again = widgetReducer(reduce(between, taken("q2")), { type: "INPUT_TAKEN", text: "q2", at: 25 });
       expect(again.messages.map((m) => m.text)).toEqual(["q1", "a1", "q2"]);
     });
-    it("실패 뒤 새 대기 표면이 와서 안내가 지워졌으면 되돌린 글을 건드리지 않는다", () => {
-      const waited = widgetReducer(restored, { type: "WAITING", interaction: { type: "ai_conversation", nodeId: "now" } });
-      const s = widgetReducer(waited, { type: "INPUT_TAKEN", text: "q2", at: 25 });
+    it("되돌리기를 취소한 뒤 응답 전에 보낸 메시지는 응답만으로 접수된 것으로 보지 않는다", () => {
+      const s = reduce(
+        [
+          waitingAgain,
+          { type: "USER_MESSAGE", text: "q3", localId: "m2" },
+          { type: "AI_MESSAGE", text: "답", nodeId: "a", at: 30 },
+          { type: "COMMAND_FAILED", command: "submit_message", origin: { localId: "m2" } },
+        ],
+        taken("q2"),
+      );
+      expect(s.commandFailed).toBe(true);
+    });
+    it("되돌린 뒤 다른 메시지를 보냈으면 화면을 바꾸지 않는다", () => {
+      const next = widgetReducer(restored, { type: "USER_MESSAGE", text: "q3", localId: "m2" });
+      expect(widgetReducer(next, { type: "INPUT_TAKEN", text: "q2", at: 25 })).toBe(next);
+    });
+    it("409 재동기화의 대기 표면은 안내를 남기므로 그 뒤에 온 접수 이벤트로 되돌리기를 취소한다", () => {
+      const synced = widgetReducer(restored, {
+        type: "WAITING",
+        interaction: { type: "ai_conversation", nodeId: "now" },
+        keepCommandFeedback: true,
+      });
+      const s = widgetReducer(synced, { type: "INPUT_TAKEN", text: "q2", at: 25 });
+      expect(s.commandFailed).toBeUndefined();
+      expect(s.messages.map((m) => m.text)).toEqual(["q1", "a1", "q2"]);
+    });
+    // 떠 있는 안내가 되돌린 메시지의 것이 아니다. 지우면 다른 명령의 실패를 알리지 못한다.
+    it("되돌린 뒤 다른 명령이 실패했으면 그 안내와 되돌린 글을 둔다", () => {
+      const other = reduce(
+        [{ type: "COMMAND_SENT" }, { type: "COMMAND_FAILED", command: "click_button" }],
+        restored,
+      );
+      const s = widgetReducer(other, { type: "INPUT_TAKEN", text: "q2", at: 25 });
+      expect(s).toMatchObject({ commandFailed: true, composerDraft: { text: "q2" } });
+      expect(s.messages.map((m) => m.text)).toEqual(["q1", "a1"]);
+    });
+    it("되돌린 뒤 겹쳐 보냈던 앞 메시지까지 실패했으면 그 안내를 둔다", () => {
+      const both = reduce(
+        [
+          { type: "USER_MESSAGE", text: "첫째", localId: "m1" },
+          { type: "USER_MESSAGE", text: "둘째", localId: "m2" },
+          { type: "COMMAND_FAILED", command: "submit_message", origin: { localId: "m2" } },
+          { type: "COMMAND_FAILED", command: "submit_message", origin: { localId: "m1" } },
+        ],
+        current,
+      );
+      expect(widgetReducer(both, { type: "INPUT_TAKEN", text: "둘째", at: 25 }).commandFailed).toBe(true);
+    });
+    it.each<[string, import("./widget-state").WidgetAction]>([
+      ["새 대기 표면이 와서", waitingAgain],
+      ["다른 명령을 보내", { type: "COMMAND_SENT" }],
+    ])("실패 뒤 %s 안내가 지워졌으면 되돌린 글을 건드리지 않는다", (_, cleared) => {
+      const s = widgetReducer(widgetReducer(restored, cleared), { type: "INPUT_TAKEN", text: "q2", at: 25 });
       expect(s.composerDraft).toEqual({ text: "q2" });
       expect(s.messages.map((m) => m.text)).toEqual(["q1", "a1"]);
     });
