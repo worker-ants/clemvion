@@ -14,6 +14,7 @@
 | `chart/series.json` | 다중 시리즈 묶음(CLE-NODE-CHART 「시리즈와 색」 · 실행 로직 2 · 3단계). `render` 는 렌더러가 그리는 모양, `sum` 은 백엔드가 `groupBy` · `sum` 으로 집계한 결과다 | 위 에디터 테스트, 에디터 설정 화면 Preview 의 집계 사본 테스트 `codebase/frontend/src/components/editor/settings-panel/node-configs/__tests__/chart-preview-data.test.ts`(`sum` 만 읽는다), `codebase/channel-web-chat/src/lib/chart-model.test.ts`, `codebase/backend/src/nodes/presentation/chart/chart.handler.spec.ts` |
 | `chart/aggregation.json` | 데이터 고르기 · 집계(CLE-NODE-CHART 실행 로직 1~3단계). `data` 는 백엔드 `ChartHandler` 가 같은 `input` · `config` 로 낸 `output.data` 다 | `codebase/backend/src/nodes/presentation/chart/chart.handler.spec.ts`, 에디터 설정 화면 Preview 의 집계 사본 테스트 `codebase/frontend/src/components/editor/settings-panel/node-configs/__tests__/chart-preview-data.test.ts` |
 | `sop/number-text.json` | SOP 필요 값의 수로 읽는 글(CLE-SOP-TURN-VALID 「수 표기」). `accepted` 는 글과 읽은 수의 쌍이고 `rejected` 는 수로 읽지 않는 글이다 | `codebase/backend/src/modules/sop/runner/sop-values.spec.ts`, `codebase/backend/src/modules/sop/llm/sop-llm.output.spec.ts`, `codebase/channel-web-chat/src/lib/sop-prompts.test.ts`, `codebase/frontend/src/lib/conversation/__tests__/sop-prompts.test.ts` |
+| `ports/dynamic-ports.json` | 노드 설정에 따른 출력 포트 목록(CLE-NODE-ARCH 「포트 정의 (PortDef)」). 포트 ID · 라벨 · 종류 · 순서를 본다. 포트 묶음 이름(에디터)과 사용자가 적은 포트인지(백엔드)는 한쪽에만 있어서 보지 않는다 | `codebase/backend/src/modules/workflow-assistant/tools/resolve-dynamic-ports.spec.ts` · `codebase/frontend/src/lib/node-definitions/__tests__/resolve-dynamic-ports.test.ts` |
 
 웹채팅 위젯의 차트 테스트는 `codebase/channel-web-chat/src/test-support/chart-fixtures.ts` 를, 백엔드의 SOP 테스트는 `codebase/backend/src/modules/sop/runner/__tests__/number-text-cases.ts` 를 거쳐 읽는다.
 
@@ -57,6 +58,16 @@
 | --- | --- | --- |
 | `accepted` | [글, 수][] | 수로 읽는 글과 읽은 수 |
 | `rejected` | string[] | 수로 읽지 않는 글. 빈 글과 공백만 있는 글은 읽는 곳마다 처리가 달라서 넣지 않는다 |
+
+`ports/dynamic-ports.json`
+
+| 필드 | 형식 | 뜻 |
+| --- | --- | --- |
+| `nodes` | `{ [노드 유형]: { dynamicPorts?, outputs } }` | 사례가 쓰는 노드의 포트 선언. 백엔드 노드 정의와 다르면 백엔드 테스트가 실패한다 |
+| `cases[].name` | string | 사례 이름. 테스트 제목에 쓴다 |
+| `cases[].node` | string | `nodes` 의 노드 유형 |
+| `cases[].config` | object | 노드 설정 |
+| `cases[].ports` | [포트 ID, 라벨, 종류][] | 화면에 보이는 순서로 적은 포트 |
 
 백엔드 테스트는 `colors.json` 을 읽지 않는다. 색은 렌더러가 거르고 백엔드는 `colors` 를 그대로 넘긴다.
 

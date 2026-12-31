@@ -1,6 +1,8 @@
 import {
+  ERROR_PORT_ID,
   resolveButtonPortId,
   resolveStablePortId,
+  routesToErrorPort,
 } from '@workflow/graph-warning-rules';
 import type {
   DynamicPortsSpec,
@@ -355,6 +357,21 @@ export function resolveEffectiveOutputPorts(
       isUserConfigured: false,
     }));
   })();
+
+  // 에러 처리 정책이 「에러 포트로 라우팅」이면 캔버스에 에러 포트가 생긴다. 여기서 빠지면 어시스턴트가 그 포트에
+  // 연결선을 잇지 못한다. 근거:
+  // [노드 포트와 설정 패널 「에러 처리 정책 설정」](CLE-WF-NODEPANEL#에러-처리-정책-설정).
+  if (
+    routesToErrorPort(config) &&
+    !resolved.some((p) => p.id === ERROR_PORT_ID)
+  ) {
+    resolved.push({
+      id: ERROR_PORT_ID,
+      label: 'Error',
+      type: 'error',
+      isUserConfigured: false,
+    });
+  }
 
   return dedupeById(resolved);
 }

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { ALL_NODE_COMPONENTS } from '../../../nodes';
 import { resolveEffectiveOutputPorts } from './resolve-dynamic-ports';
 import type { NodeDefinitionView } from '../../../nodes/core/node-component.registry';
 import type {
@@ -447,6 +450,20 @@ describe('resolveEffectiveOutputPorts', () => {
     });
   });
 
+  // 에러 포트를 비워 두는 것은 막다른 길이 아니다. 어시스턴트의 연결 점검이 이 포트를 지적하지 않는다.
+  it('에러 정책으로 더한 에러 포트는 사용자가 적은 포트로 보지 않는다', () => {
+    const ports = resolveEffectiveOutputPorts(
+      { errorHandling: { policy: 'route_to_error_port' } },
+      makeDef('transform'),
+    );
+    expect(ports.at(-1)).toEqual({
+      id: 'error',
+      label: 'Error',
+      type: 'error',
+      isUserConfigured: false,
+    });
+  });
+
   describe('no dynamicPorts (static)', () => {
     it('returns static outputs as weak ports', () => {
       const def = makeDef('http_request', {
@@ -461,5 +478,63 @@ describe('resolveEffectiveOutputPorts', () => {
         { id: 'error', label: 'Error', type: 'error', isUserConfigured: false },
       ]);
     });
+  });
+});
+
+/**
+ * 에디터 캔버스와 함께 읽는 사례(codebase/shared-fixtures/ports/dynamic-ports.json). 어시스턴트가 연결할 수 있다고
+ * 보는 포트와 화면에 보이는 포트가 같은지 본다. 한쪽 계산만 고치면 그쪽 테스트가 실패한다.
+ */
+describe('resolveEffectiveOutputPorts — 에디터와 공유하는 사례', () => {
+  const fixture = JSON.parse(
+    readFileSync(
+      resolve(
+        __dirname,
+        '../../../../../shared-fixtures/ports/dynamic-ports.json',
+      ),
+      'utf8',
+    ),
+  ) as {
+    nodes: Record<
+      string,
+      { dynamicPorts?: DynamicPortsSpec; outputs: NodePorts['outputs'] }
+    >;
+    cases: {
+      name: string;
+      node: string;
+      config: Record<string, unknown>;
+      ports: [string, string, string][];
+    }[];
+  };
+
+  it.each(Object.entries(fixture.nodes))(
+    '%s 의 포트 선언이 노드 정의와 같다',
+    (type, declared) => {
+      const component = ALL_NODE_COMPONENTS.find(
+        (c) => c.metadata.type === type,
+      );
+      expect(component?.metadata.dynamicPorts).toEqual(declared.dynamicPorts);
+      expect(component?.ports.outputs).toEqual(declared.outputs);
+    },
+  );
+
+  it('동적 포트 종류마다 사례가 있다', () => {
+    const kinds = (types: Iterable<string>) =>
+      new Set(
+        ALL_NODE_COMPONENTS.filter((c) =>
+          new Set(types).has(c.metadata.type),
+        ).flatMap((c) => c.metadata.dynamicPorts?.kind ?? []),
+      );
+    expect(kinds(fixture.cases.map((c) => c.node))).toEqual(
+      kinds(ALL_NODE_COMPONENTS.map((c) => c.metadata.type)),
+    );
+  });
+
+  it.each(fixture.cases)('$node — $name', ({ node, config, ports }) => {
+    const resolved = resolveEffectiveOutputPorts(
+      config,
+      makeDef(node, fixture.nodes[node]),
+    );
+    expect(resolved.map((p) => [p.id, p.label, p.type])).toEqual(ports);
   });
 });

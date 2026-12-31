@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it, expect } from "vitest";
 import { findOrphanErrorEdges, resolveDynamicPorts } from "../resolve-dynamic-ports";
 import type { DynamicPortsSpec, NodeDefinition } from "../types";
@@ -628,6 +630,40 @@ describe("resolveDynamicPorts — 동적 에러 포트 (REQ-NODEUI-012 · 043)",
 
   it("노드 정의를 모르면 포트를 지어내지 않는다", () => {
     expect(resolveDynamicPorts("unknown", ROUTE, undefined)).toEqual([]);
+  });
+});
+
+/**
+ * 백엔드 어시스턴트의 포트 계산과 함께 읽는 사례(codebase/shared-fixtures/ports/dynamic-ports.json). 한쪽 계산만
+ * 고치면 그쪽 테스트가 실패한다. 포트 선언이 실제 노드 정의와 같은지는 백엔드 테스트가 본다.
+ */
+describe("resolveDynamicPorts — 백엔드와 공유하는 사례", () => {
+  const fixture = JSON.parse(
+    readFileSync(
+      path.resolve(
+        __dirname,
+        "../../../../../shared-fixtures/ports/dynamic-ports.json",
+      ),
+      "utf8",
+    ),
+  ) as {
+    nodes: Record<string, Pick<NodeDefinition, "dynamicPorts" | "outputs">>;
+    cases: {
+      name: string;
+      node: string;
+      config: Record<string, unknown>;
+      ports: [string, string, string][];
+    }[];
+  };
+
+  it.each(fixture.cases)("$node — $name", ({ node, config, ports }) => {
+    const { outputs, dynamicPorts } = fixture.nodes[node];
+    const resolved = resolveDynamicPorts(
+      node,
+      config,
+      def(node, outputs, dynamicPorts),
+    );
+    expect(resolved.map((p) => [p.id, p.label, p.type])).toEqual(ports);
   });
 });
 
