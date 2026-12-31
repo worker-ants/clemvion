@@ -1,9 +1,9 @@
-import { createHash } from 'crypto';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
 import { LlmService } from '../llm/llm.service';
+import { memoryScopeKeyOf } from './memory-scope-key';
 import {
   SUPPORTED_EMBEDDING_DIMS,
   getEmbeddingCastType,
@@ -48,13 +48,6 @@ export const MEMORY_DEDUP_SIMILARITY = 0.85;
 export interface EmbedConfigSource {
   embeddingModelConfigId?: string | null;
 }
-
-/**
- * scope_key 최대 길이 상한 (W-1). memoryKey 는 Expression 평가값이라 극단 길이
- * (예: 전체 transcript 를 키로 평가) 가 들어올 수 있다. 상한 초과 시 결정적
- * 해시(SHA-256) 로 축약해 동일 입력이 항상 동일 scope 에 매핑되도록 한다.
- */
-const SCOPE_KEY_MAX_LENGTH = 512;
 
 /**
  * 저장 전 1차 instruction-style 필터 (W-2 보조). 추출 단계가 사이에 있어도
@@ -237,40 +230,10 @@ export class AgentMemoryService {
    *
    * `workspace_id` 는 항상 별도 필터로 강제되며 (격리 의무 §5) scopeKey 안에 들어가지 않는다.
    *
-   * **방어 (W-1)**: memoryKey 는 Expression 평가값이므로 제어문자/null byte 제거 +
-   * 길이 상한 (SCOPE_KEY_MAX_LENGTH) 을 적용한다. SQL 은 이미 파라미터 바인딩이라
-   * 인젝션은 막혀 있으나, 제어문자·극단 길이로 인한 인덱스/저장소 오염을 차단한다.
-   * 상한 초과 시 결정적 해시로 축약 (동일 입력 → 동일 scope 보장).
+   * 평가한 값에서 키를 만드는 규칙(타입 · 제어 문자 · 길이)은 {@link memoryScopeKeyOf} 에 있다.
    */
-  resolveScopeKey(
-    memoryKey: string | undefined | null,
-    executionId: string,
-  ): string {
-    if (memoryKey != null) {
-      const sanitized = this.sanitizeScopeKey(memoryKey);
-      if (sanitized !== '') {
-        return sanitized;
-      }
-    }
-    // 빈/공백/제어문자-only → executionId fallback (세션 격리, 안전 디폴트).
-    return executionId;
-  }
-
-  /**
-   * scope_key 정규화 (W-1): null byte/제어문자 제거 → trim → 길이 상한 적용.
-   * 상한 초과 시 SHA-256 해시 prefix 로 결정적 축약한다.
-   */
-  private sanitizeScopeKey(raw: string): string {
-    // null byte 및 C0/C1 제어문자 제거 (탭/개행 포함 — scope_key 는 단일 토큰).
-    // eslint-disable-next-line no-control-regex
-    const cleaned = raw.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim();
-    if (cleaned === '') return '';
-    if (cleaned.length <= SCOPE_KEY_MAX_LENGTH) return cleaned;
-    // 결정적 해시 축약 — 충돌 회피 위해 식별 가능한 prefix + 전체 해시.
-    const hash = createHash('sha256').update(cleaned).digest('hex');
-    // prefix(가독성) + ':' + hash. 합산 길이는 항상 상한 이하.
-    const prefixLen = SCOPE_KEY_MAX_LENGTH - hash.length - 1;
-    return `${cleaned.slice(0, prefixLen)}:${hash}`;
+  resolveScopeKey(memoryKey: unknown, executionId: string): string {
+    return memoryScopeKeyOf(memoryKey) ?? executionId;
   }
 
   /**

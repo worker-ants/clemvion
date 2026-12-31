@@ -73,6 +73,11 @@ const credentialStripSubsetShape = {
   [CARRIED_OVER_FIELD]: z.boolean().optional(),
   // 노드가 마지막으로 이어받은 고객 메시지. 대화가 끝날 때까지 남는다.
   carriedMessage: z.object({ seq: z.number(), text: z.string() }).optional(),
+  // 메모리 상태(CLE-AI-MEMORY). 셋 다 노드 설정에서 다시 만들 수 없는 값이고 있을 때만 싣는다(`multi-turn-settings.ts`).
+  // `memoryScopeKey` 는 첫 턴에 정한 메모리 범위 키이고 `null` 이면 실행 하나로 범위를 좁힌다.
+  memoryScopeKey: z.string().nullable().optional(),
+  memoryState: z.object({ lastExtractionTurnSeq: z.number() }).optional(),
+  contextInjection: z.unknown().optional(),
 };
 
 /**
@@ -185,6 +190,8 @@ export const resumeStateSchema = z
     turnDebugHistory: z.custom<unknown[]>(),
     allPresentations: z.custom<PresentationPayload[]>(),
     memoryState: z.unknown(),
+    // 정보 추출기가 대화 끝의 추출에 쓰는 설정. 모델 설정 ID 가 있어 저장하지 않고 다시 만든다.
+    memoryConfig: z.unknown(),
   })
   .partial()
   .catchall(z.unknown());
@@ -210,6 +217,10 @@ export const CREDENTIAL_CONTEXT_FIELDS = [
   'presentationTools',
   'conversationThreadRef',
   'rawConfig',
+  'memoryConfig',
+  'embeddingModelConfigId',
+  'summaryModelConfigId',
+  'extractionModelConfigId',
   // SOP 에이전트 노드 — 검증된 고객과 평가한 노드 설정은 재개 때마다 실행 입력 · 노드 설정에서 다시 만든다.
   'principal',
   'sopNodeConfig',
