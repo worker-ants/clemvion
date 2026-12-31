@@ -53,6 +53,27 @@ function savedConfig(): Record<string, unknown> {
   return node.data.config;
 }
 
+describe("NodeSettingsPanel 닫기 버튼", () => {
+  afterEach(() => {
+    cleanup();
+    useEditorStore.setState({ nodes: [], edges: [], selectedNodeId: null });
+  });
+
+  it.each([
+    { locale: "ko" as const, name: "닫기" },
+    { locale: "en" as const, name: "Close" },
+  ])("$locale: 이름이 「$name」이고 누르면 패널을 닫는다", async ({ locale, name }) => {
+    useLocaleStore.setState({ locale });
+    const user = userEvent.setup();
+    seedNode({});
+    render(<NodeSettingsPanel />);
+
+    await user.click(screen.getByRole("button", { name }));
+
+    expect(useEditorStore.getState().selectedNodeId).toBeNull();
+  });
+});
+
 describe("NodeSettingsPanel — error handling", () => {
   beforeEach(() => {
     useLocaleStore.setState({ locale: "en" });

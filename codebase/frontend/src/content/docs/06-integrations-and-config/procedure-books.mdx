@@ -196,7 +196,7 @@ MakeShop은 고객을 가리지 않는 읽기 계약에만 써요. 고객 ID와 
 
 #### 웹훅
 
-웹훅 바인딩은 [웹훅 통합](/docs/06-integrations-and-config/integration-management)으로 요청 하나를 보내요. 주소 · 메서드 · 기본 헤더 · 서명 키 · 서명 헤더 이름은 통합에서 정하고, 바인딩에는 본문과 응답 예시만 적어요.
+웹훅 바인딩은 [웹훅 통합](/docs/06-integrations-and-config/integration-management)으로 요청 하나를 보내요. 주소 · 메서드 · 기본 헤더 · 서명 키 · 서명 헤더 이름은 통합에서 정하고, 바인딩에는 본문과 응답 예시만 적어요. 통합의 기본 헤더에 적은 `Content-Length` 가 본문 길이와 다르면 연결 테스트에서는 걸리지 않고 웹훅을 보낼 때 실패해요.
 
 <ImplAnchor
   kind="component"

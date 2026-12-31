@@ -126,7 +126,7 @@ Multi Turn 모드의 **멀티턴 설정** 그룹에서 **앞 노드가 넘긴 �
 
 `persistent` 를 고르면 메모리를 묶는 키를 정할 수 있어요.
 
-- `memoryKey` — 지속 메모리의 범위 키예요. 같은 키는 실행을 넘어 같은 기억을 불러와요. 예를 들어 `{{ $input.userId }}` 처럼 사용자 식별자를 넣으면 같은 사용자의 기억이 이어져요. **비워 두면 실행 단위로 격리**돼서 이전 실행의 기억을 불러오지 않아요. 문자열이나 정수가 아닌 값은 비운 것으로 봐요. 16자리 이상인 번호는 숫자 대신 문자열로 넘겨 주세요. 키는 실행 기록에도 남으니 비밀번호나 인증 토큰은 넣지 마세요. Multi Turn 대화에서는 첫 턴에 정한 키를 대화가 끝날 때까지 써요.
+- `memoryKey` — 지속 메모리의 범위 키예요. 같은 키는 실행을 넘어 같은 기억을 불러와요. 예를 들어 `{{ $input.userId }}` 처럼 사용자 식별자를 넣으면 같은 사용자의 기억이 이어져요. **비워 두면 실행 단위로 격리**돼서 이전 실행의 기억을 불러오지 않아요. 문자열이나 정수가 아닌 값과 숫자 `0` 은 비운 것으로 봐요. 범위로 기억을 묶는 방법은 [에이전트 메모리](/docs/06-integrations-and-config/agent-memory#에이전트-메모리란)를 보세요. 16자리 이상인 번호는 숫자 대신 문자열로 넘겨 주세요. 키는 실행 기록에도 남으니 비밀번호나 인증 토큰은 넣지 마세요. Multi Turn 대화에서는 첫 턴에 정한 키를 대화가 끝날 때까지 써요.
 - `memoryTopK` (기본 5) — 한 턴에 회수할 메모리 조각 수예요. RAG 검색의 `ragTopK` 와는 독립이에요.
 - `memoryThreshold` (기본 0.7) — 메모리를 회수할 때 요구하는 최소 유사도(0~1)예요. RAG 검색의 `ragThreshold` 와는 독립이에요.
 - `memoryTtlDays` — 지속 메모리의 보관 기간(일)이에요. 설정하면 그 일수가 지난 메모리는 만료돼 회수되지 않고 정리돼요. **비워 두면 만료 없이 계속 보관**돼요.
@@ -659,7 +659,7 @@ SOP 에이전트 노드는 고객 메시지를 받아 절차집대로 응대하�
 - AI Agent가 호출할 도구는 **설정 패널에서 연결**해요 — `knowledgeBases`로 붙인 **Knowledge Base**(RAG 검색)와 `mcpServers`로 붙인 **MCP 서버**의 도구가 LLM에게 노출되고, `conditions`로 정의한 조건 분기도 도구로 쓰여요. (임의의 워크플로우 노드를 캔버스에서 끌어와 도구로 등록하는 방식은 현재 제공하지 않아요.)
 - LLM 프로바이더 연동은 [모델 설정](/docs/06-integrations-and-config/models)에서, Knowledge Base 구성은 [지식 저장소](/docs/06-integrations-and-config/knowledge-base)에서 관리해요. MCP 서버 등록과 도구 노출 정책은 [MCP 서버 통합](/docs/06-integrations-and-config/mcp-servers)에서 관리해요.
 - Multi Turn 실행 이력은 Conversation Inspector로 턴별 요청/응답/토큰 사용량을 확인할 수 있어요. 자세한 동작은 [실행 결과](/docs/05-run-and-debug/run-results)를 참고해요.
-- AI Agent · Text Classifier · Information Extractor 의 LLM 호출이 429 같은 요청 한도 오류로 실패하면 최대 3번 자동으로 다시 시도해요. 공급자가 알린 대기 시간(`Retry-After`)과 점점 늘어나는 기본 대기 시간(1 · 2 · 4초) 가운데 더 긴 쪽을 기다려요. 한 번에 최대 60초까지 기다려요.
+- AI Agent · Text Classifier · Information Extractor 의 LLM 호출이 429 같은 요청 한도 오류로 실패하면 최대 3번 자동으로 다시 시도해요. 프로바이더가 알린 대기 시간(`Retry-After`)과 점점 늘어나는 기본 대기 시간(1 · 2 · 4초) 가운데 더 긴 쪽을 기다려요. 한 번에 최대 60초까지 기다려요.
 - 파워유저 팁: 응답 형식을 `json`으로 지정하면 LLM이 정의한 출력 스키마에 맞춘 구조로 돌려줘요. 필드를 추가·제거·이름 변경할 때는 다운스트림 노드의 `{{ $node["AI Agent"].output.result.response.field }}` 참조 경로도 같이 점검해요.
 - 다운스트림 참조 경로 (신규, Principle 1.1/8):
   - AI Agent 응답 본문: `$node["AI Agent"].output.result.response`

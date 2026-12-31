@@ -53,14 +53,14 @@ Parallel 노드는 **최대 2단계 중첩**까지 지원해요. 외부 Parallel
 **해결 방법**: 외부 또는 내부 Parallel 의 `Max Concurrency` 값을 낮춰서 곱이 32 이하가 되도록 조정해요.
 
 <FieldTable rows={[
-  { name: "외부 Max Concurrency", type: "예시", description: "4로 설정" },
-  { name: "내부 Max Concurrency", type: "예시", description: "8로 설정" },
+  { name: "외부 Max Concurrency", type: "예시", description: "6으로 설정" },
+  { name: "내부 Max Concurrency", type: "예시", description: "6으로 설정" },
   { name: "곱", type: "36 → 한도 초과", description: "경고 배지 표시. 실행 시 내부 동시 실행 수가 자동으로 줄어들어요." }
 ]} />
 
 <FieldTable rows={[
-  { name: "외부 Max Concurrency", type: "예시", description: "4로 설정" },
-  { name: "내부 Max Concurrency", type: "예시", description: "8 → 6으로 낮춤" },
+  { name: "외부 Max Concurrency", type: "예시", description: "6으로 설정" },
+  { name: "내부 Max Concurrency", type: "예시", description: "6 → 4로 낮춤" },
   { name: "곱", type: "24 → 한도 이내", description: "경고 배지 없음." }
 ]} />
 
@@ -86,8 +86,8 @@ AI 에이전트 노드에 연결한 도구의 정의가 너무 크거나 많을 
 
 <ImplAnchor
   kind="component"
-  file="codebase/frontend/src/lib/stores/backend-graph-warnings.ts"
-  symbol="ai_agent:tool-payload-budget"
+  file="codebase/frontend/src/components/editor/canvas/custom-node.tsx"
+  symbol="backendGraphWarningsForConfig"
   describes="서버가 판정한 AI 에이전트 도구 예산 경고를 캔버스 노드 배지로 표시"
 />
 
