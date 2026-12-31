@@ -5,6 +5,7 @@
  * JSON 모드가 있어도 스키마를 강제하지 않는 제공자가 있어서(Anthropic 은 무시, Google 은 MIME 만) 받은 글을 늘 다시 검증한다.
  * 형식 위반(`ok: false`)이면 어댑터가 한 번 다시 묻는다. 후보 밖 값은 형식 위반이 아니라 해당 없음으로 본다.
  */
+import { parseNumberText } from '../book';
 import type {
   SopClassifyRequest,
   SopClassifyResult,
@@ -14,7 +15,7 @@ import type {
   SopJudgeResult,
 } from '../runner/sop-runner.ports';
 import { enumValueOf } from '../runner/sop-value-names';
-import { locateQuote, parseNumberText } from '../runner/sop-values';
+import { locateQuote } from '../runner/sop-values';
 
 /** 「해당 없음」 후보 ID. 후보 목록 끝에 늘 적는다. */
 export const SOP_NONE_OPTION = 'NONE';

@@ -1,4 +1,3 @@
-import { checkNeedSchema } from '../runner/sop-values';
 import { stepsBeforeAsk } from './procedure-book-acquire-steps';
 import {
   type DefinitionCheckContext,
@@ -18,6 +17,7 @@ import {
   needNamesReadingInternalField,
   stepReadsInternalField,
 } from './procedure-book-internal-fields';
+import { checkNeedSchema } from './procedure-book-need-value';
 
 /**
  * 절차의 정의 검사. 근거: NERV `CLE-SOP-BOOK-CHECK` 「정의 검사」. 원형은 agent-demo
@@ -334,12 +334,8 @@ function checkDefaultReadable(
   }
   const checked = checkNeedSchema(need, need.default);
   if (checked.ok) return;
-  const reason =
-    checked.reason === 'empty' || checked.reason === 'enum'
-      ? checked.reason
-      : 'type';
   ctx.issues.error(
-    `unreadable-default:${reason}`,
+    `unreadable-default:${checked.reason}`,
     at,
     { need: name },
     formatDefinitionPath(['needs', name, 'default']),
