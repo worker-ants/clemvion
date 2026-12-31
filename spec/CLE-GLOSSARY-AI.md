@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 23
+version: 24
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "fe6903d8a795f5559bb5f36ddd89d736b1416d862928a12debcba645bd5f5f51"
+content_hash: "4c8048742d52546901b63cffa77848b65d83345f69c26851cd443ee0c481ac17"
 read_as: "approved_fallback"
-task: "CLE-T-SEFFPS"
+task: "CLE-T-DG8B4R"
 source_paths: []
-mirror_sha256: "bca15444e2550a475e60bdb54d610f00fd5f72dd5cc8ce322301e24fcf4f3e9e"
-etag: "sha256-50f68d8786e5899364efcc7121f0ebdc02fa1532eabf3960ec771e6374263872"
+mirror_sha256: "ea75296f3169402fa8002f99465d385120152dcee69a1791c290b5c220bffb11"
+etag: "sha256-88420ea773985263d5804dc8971921ef5d01dfaff911816d785ce6c9772e3b8a"
 ---
 ## 개요
 
@@ -35,6 +35,8 @@ etag: "sha256-50f68d8786e5899364efcc7121f0ebdc02fa1532eabf3960ec771e6374263872"
 | 모델 목록 항목 | `ModelInfo` | 프로바이더에서 불러온 모델 목록의 한 항목. 모델 설정과 다르다. | 없음 | [모델 설정](CLE-AI/CLE-AI-MODELS.md) |
 | 모델 설정 참조 필드 | `llmConfigId`, `llm_config_id` | 노드와 지식 저장소가 모델 설정을 가리키는 옛 이름 필드. 코드 식별자라 이름을 바꾸지 않는다. | LLM 설정 ID(본문) | [모델 설정](CLE-AI/CLE-AI-MODELS.md) |
 | LLM 사용량 | LLM usage, `LlmUsageLog` | Chat 계열 LLM 호출마다 토큰 수와 비용을 쌓는 기록. 임베딩 호출은 쌓지 않는다. | usage log(이 뜻으로) | [LLM 사용량 기록](CLE-AI/CLE-AI-USAGE.md) |
+| 불완전한 답 | incomplete reply | LLM 이 끝까지 내지 못한 답. `finishReason` 이 `length` · `content_filter` · `other` 다. | 끊긴 답(이 뜻으로) | [LLM 클라이언트 — 인터페이스와 프로바이더 매핑](CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유) |
+| 응답 종료 사유 | `finishReason` | LLM 응답 하나가 끝난 이유. AI 노드 대화가 끝난 이유는 「종료 사유」(`endReason`), 어시스턴트 턴이 끝난 이유는 「턴 종료 사유」(`finish_reason`)다. | 없음 | [LLM 클라이언트 — 인터페이스와 프로바이더 매핑](CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유) |
 | 사용량 귀속 | `LlmCallContext` | LLM 사용량 행을 워크플로우·실행·노드 실행에 잇는 값. | attribution(본문) | [LLM 사용량 기록](CLE-AI/CLE-AI-USAGE.md) |
 | LLM 스텁 모드 | `LLM_STUB_MODE` | e2e 테스트용으로 늘 같은 답을 내는 LLM 클라이언트. 운영 환경에서는 켤 수 없다. | 없음 | [LLM 클라이언트](CLE-AI/CLE-AI-LLM.md) |
 | 지식 저장소 | Knowledge Base, `KnowledgeBase` | 문서를 올려 임베딩하고 AI 노드가 검색하는 워크스페이스 단위 저장소. | 지식 베이스, 지식베이스, 지식저장소, Knowledge Base(본문), 컬렉션(이 뜻으로) | [지식 저장소 관리](CLE-KB/CLE-KB-MANAGE.md) |
