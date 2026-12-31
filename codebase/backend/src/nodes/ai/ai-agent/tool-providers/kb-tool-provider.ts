@@ -4,7 +4,10 @@ import {
   ToolDef,
 } from '../../../../modules/llm/interfaces/llm-client.interface';
 import { describeSearchError } from '../../../../modules/knowledge-base/search/describe-search-error.util';
-import { RagSearchService } from '../../../../modules/knowledge-base/search/rag-search.service';
+import {
+  RagSearchService,
+  type KbUnsearchableReason,
+} from '../../../../modules/knowledge-base/search/rag-search.service';
 import { KnowledgeBaseService } from '../../../../modules/knowledge-base/knowledge-base.service';
 import {
   AgentToolProvider,
@@ -21,6 +24,19 @@ import {
 function sanitizeKbId(id: string): string {
   return id.replace(/[^a-zA-Z0-9_]/g, '_');
 }
+
+const REEMBEDDING_NOTE =
+  'This knowledge base is being (re)embedded and is temporarily unsearchable. Tell the user it needs re-embedding (or that it is in progress); do not claim the KB is empty or fabricate an answer.';
+const DIMENSION_NOTE =
+  'This knowledge base cannot be searched because the vector length of its embedding model does not fit the current settings, so retrying will not help. Tell the user the search could not run and that the embedding model settings need to be checked; do not claim the KB is empty or fabricate an answer.';
+
+/** 검색하지 못한 이유마다 모델에 주는 지시. 화면에 보이는 문장이 아니라서 영어로 둔다. */
+const UNSEARCHABLE_NOTES: Record<KbUnsearchableReason, string> = {
+  reembedding_in_progress: REEMBEDDING_NOTE,
+  reembedding_required: REEMBEDDING_NOTE,
+  dimension_unsupported: DIMENSION_NOTE,
+  dimension_mismatch: DIMENSION_NOTE,
+};
 
 /** `kb_<sanitizedKbId>` 형태의 LLM tool name. */
 export function kbToolName(kbId: string): string {
@@ -284,14 +300,9 @@ export class KbToolProvider implements AgentToolProvider {
       };
     }
 
-    // 검색 불가(embedding_dimension NULL) 신호: KB 가 모델 변경 후 미재임베딩이거나
-    // 재임베딩 진행 중이라 사전 차단된 경우, 빈 KB·무관 결과로 오인하지 않도록
-    // `status:"not_searchable"` 봉투로 명시한다 (spec/5-system/9-rag-search.md §2.2/§6).
-    // 노드 실패가 아니므로 status 'error' 가 아닌 graceful 신호 (top-level status 미설정).
-    // INVARIANT: KbToolProvider 는 단일 KB(kbId)로만 호출되고, 그 KB 가 unsearchable 이면
-    // RagSearchService 가 searchableKbs 필터로 사전 차단해 results 가 빌 수밖에 없다.
-    // `results.length === 0` 가드는 이 전제를 방어적으로 고정한다(불변식 위반 시 정상
-    // 결과 경로 우선). 멀티-KB 배치로 확장 시 이 조건을 재검토한다(rag-rerank-followup).
+    // 검색하지 못한 저장소를 자료가 없는 것으로 오인하지 않게 `status:"not_searchable"` 로 알린다
+    // (CLE-KB-SEARCH-TOOL 「도구 결과 형식」). 노드 실패가 아니므로 도구 결과의 최상위 status 는 비워 둔다.
+    // 저장소 하나만 찾으므로 그 저장소가 `unsearchable` 이면 results 도 비어 있다. 결과가 있으면 결과를 먼저 쓴다.
     const unsearchableHit = unsearchable?.find((u) => u.kbId === kbId);
     if (unsearchableHit && results.length === 0) {
       return {
@@ -301,8 +312,7 @@ export class KbToolProvider implements AgentToolProvider {
           query: args.query,
           status: 'not_searchable',
           reason: unsearchableHit.reason,
-          // note 는 LLM 에게 주는 행동 지시문 — i18n 대상 아님(영어 고정).
-          note: 'This knowledge base is being (re)embedded and is temporarily unsearchable. Tell the user it needs re-embedding (or that it is in progress); do not claim the KB is empty or fabricate an answer.',
+          note: UNSEARCHABLE_NOTES[unsearchableHit.reason],
           results: [],
         }),
         ragDiagnosticsDelta: {

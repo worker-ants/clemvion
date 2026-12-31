@@ -377,52 +377,58 @@ describe('AiAgentHandler', () => {
       expect(diag.rerank).toEqual(rerankDiag);
     });
 
-    it('sets skipReason=kb_unsearchable when the only searched KB is unsearchable', async () => {
-      // KB 가 embedding_dimension NULL 이라 검색 불가 → KbToolProvider 가
-      // not_searchable 봉투 + unsearchable:true delta 를 반환 → 노드 진단은
-      // skipReason='kb_unsearchable' (spec/5-system/9-rag-search.md §4.2).
-      mockRagService.searchWithMeta.mockResolvedValue({
-        results: [],
-        unsearchable: [{ kbId: 'kb-1', reason: 'reembedding_required' }],
-      });
-
-      mockLlmService.chat
-        .mockResolvedValueOnce({
-          content: null,
-          toolCalls: [
-            {
-              id: 'tc-kb-ns',
-              name: kbToolName('kb-1'),
-              arguments: '{"query":"요금제 종류"}',
-            },
-          ],
-          usage: { inputTokens: 50, outputTokens: 10, totalTokens: 60 },
-          model: 'gpt-4o',
-          finishReason: 'tool_calls',
-        })
-        .mockResolvedValueOnce({
-          content: 'This knowledge base needs re-embedding.',
-          usage: { inputTokens: 80, outputTokens: 20, totalTokens: 100 },
-          model: 'gpt-4o',
-          finishReason: 'stop',
+    it.each([
+      'reembedding_required',
+      'dimension_unsupported',
+      'dimension_mismatch',
+    ] as const)(
+      'sets skipReason=kb_unsearchable when the only searched KB is unsearchable (%s)',
+      async (reason) => {
+        // 저장소를 검색할 수 없으면 KbToolProvider 가 not_searchable 봉투를 돌려준다. 이유가
+        // 무엇이든 노드 진단은 skipReason='kb_unsearchable' 하나로 남는다.
+        mockRagService.searchWithMeta.mockResolvedValue({
+          results: [],
+          unsearchable: [{ kbId: 'kb-1', reason }],
         });
 
-      const result = (await handler.execute(
-        {},
-        {
-          systemPrompt: 'Helper',
-          userPrompt: '요금제 종류 알려줘',
-          knowledgeBases: ['kb-1'],
-        },
-        baseContext,
-      )) as unknown as Record<string, unknown>;
+        mockLlmService.chat
+          .mockResolvedValueOnce({
+            content: null,
+            toolCalls: [
+              {
+                id: 'tc-kb-ns',
+                name: kbToolName('kb-1'),
+                arguments: '{"query":"요금제 종류"}',
+              },
+            ],
+            usage: { inputTokens: 50, outputTokens: 10, totalTokens: 60 },
+            model: 'gpt-4o',
+            finishReason: 'tool_calls',
+          })
+          .mockResolvedValueOnce({
+            content: 'This knowledge base cannot be searched.',
+            usage: { inputTokens: 80, outputTokens: 20, totalTokens: 100 },
+            model: 'gpt-4o',
+            finishReason: 'stop',
+          });
 
-      const meta = (result.meta ?? {}) as unknown as Record<string, unknown>;
-      const diag = meta.ragDiagnostics as Record<string, unknown>;
-      expect(diag.attempted).toBe(true);
-      expect(diag.resultCount).toBe(0);
-      expect(diag.skipReason).toBe('kb_unsearchable');
-    });
+        const result = (await handler.execute(
+          {},
+          {
+            systemPrompt: 'Helper',
+            userPrompt: '요금제 종류 알려줘',
+            knowledgeBases: ['kb-1'],
+          },
+          baseContext,
+        )) as unknown as Record<string, unknown>;
+
+        const meta = (result.meta ?? {}) as unknown as Record<string, unknown>;
+        const diag = meta.ragDiagnostics as Record<string, unknown>;
+        expect(diag.attempted).toBe(true);
+        expect(diag.resultCount).toBe(0);
+        expect(diag.skipReason).toBe('kb_unsearchable');
+      },
+    );
 
     // 실패를 no_results 로 적으면 자료를 더 넣어야 하는지 장애를 봐야 하는지 알 수 없다.
     it.each([

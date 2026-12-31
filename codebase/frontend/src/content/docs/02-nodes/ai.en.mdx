@@ -20,7 +20,7 @@ This page covers the four AI nodes: calling an LLM to generate answers, classify
   {name: "jsonSchema", required: false, type: "JSONSchema", description: "Output schema when `responseFormat=json`.", default: "-"},
   {name: "knowledgeBases", required: false, type: "UUID[]", description: "Knowledge Bases referenced by RAG.", default: "[]"},
   {name: "ragTopK", required: false, type: "integer", description: "Optional cap on injected chunks. If unset, a dynamic cut decides the count.", default: "dynamic cut"},
-  {name: "ragThreshold", required: false, type: "float", description: "RAG similarity threshold (0–1).", default: "0.7"},
+  {name: "ragThreshold", required: false, type: "float", description: "RAG similarity threshold (0–1). A value of 0 is read as the default 0.7.", default: "0.7"},
   {name: "mcpServers", required: false, type: "McpServerRef[]", description: "MCP (Model Context Protocol) servers to expose to the agent. Each entry takes a required `integrationId` plus optional `enabledTools`, `includeResources`, `includePrompts`, and `toolOverrides`. Tools from the registered servers become callable by the LLM automatically.", default: "[]"},
   {name: "conditions", required: false, type: "ConditionDef[]", description: "Conditions. Each has `id`, `label`, and `prompt`, and each condition gets its own dynamic output port.", default: "[]"},
   {name: "temperature", required: false, type: "float", description: "Response creativity (0-2). When empty, the Temperature saved in the model config is used. Not sent to Anthropic models, so it has no effect there.", default: "-"},
@@ -417,7 +417,7 @@ A knowledge base with reranking mode **Cross-encoder + LLM** has an LLM pick amo
 If no document passes the floor, the agent replies without search results. A failed search does not stop the conversation either, and the agent replies without search results. The failure code is recorded on the [Procedure trace tab](/docs/05-run-and-debug/run-results#sop-agent-procedure-trace-tab).
 
 <FieldTable rows={[
-  { name: "SOP_TOOL_SEARCH_NOT_CONFIGURED", type: "Search failure", description: "No knowledge base is chosen or it was deleted. You also get this code while it is being re-embedded, when it needs re-embedding, or when its embedding config can't be used." },
+  { name: "SOP_TOOL_SEARCH_NOT_CONFIGURED", type: "Search failure", description: "No knowledge base is chosen or it was deleted. You also get this code while it is being re-embedded, when it needs re-embedding, when its embedding config can't be used, or when the embedding model's dimension doesn't fit." },
   { name: "SOP_TOOL_SEARCH_UNAVAILABLE", type: "Search failure", description: "The embedding call for the query or the search itself failed." }
 ]} />
 

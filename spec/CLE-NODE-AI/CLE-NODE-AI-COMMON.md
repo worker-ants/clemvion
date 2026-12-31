@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON"
 title: "AI 노드 공통"
 type: "convention"
-version: 28
+version: 29
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "6230147abce7cf4c544663c676e3140d894a9bfe0bbf25656007134c5779b6c9"
+content_hash: "13539e929178917869d379b6e222a9fa7bf314d33144df65765ab828ed4f8872"
 read_as: "approved_fallback"
-task: "CLE-T-A4AF6S"
+task: "CLE-T-SEFFPS"
 source_paths: ["spec/4-nodes/3-ai/0-common.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "02e95b6066e85e3f8281430e26a33dbb7890b99bdd829121f3c1f8014ffab567"
-etag: "sha256-d785c9bbb20a720386c8f6ac805527f9cb8f46b5ad0b293dfd5cce8049ade1e4"
+mirror_sha256: "bdc68c561f47a4f3c1bbb530414e2d0fbe192bac1fba3608421ddfe3d80ee0f5"
+etag: "sha256-d3992d62b1a3331fd84be7c0a526e74723736434130711c0e84c01b4d28982e6"
 ---
 > 구현 상태: 구현됨 (캔버스 요약 일부 미구현) · 원문: `spec/4-nodes/3-ai/0-common.md`, `spec/4-nodes/3-ai/_product-overview.md` (§4 기술 결정, §5 비기능 요구사항), `spec/4-nodes/_product-overview.md` (§6 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -80,7 +80,7 @@ AI 에이전트 노드는 다음 필드로 지식 저장소 검색을 켠다. �
 |------|------|------|
 | `knowledgeBases` | UUID[] | 참조할 지식 저장소 ID 목록. 검색 모드(`vector`·`graph`)는 지식 저장소마다 다를 수 있고, 검색 서비스(`RagSearchService`)가 지식 저장소별로 흐름을 나눈다 |
 | `ragTopK` | Integer | 주입 상한(선택). 비우면 동적 점수 컷이 주입 수를 정하고, 값을 주면 그 값이 상한이 된다. graph 모드 지식 저장소도 최종 주입 단계에 같은 동적 점수 컷을 적용한다 |
-| `ragThreshold` | Float | 유사도 임계값. 기본 `0.7`. graph 모드 지식 저장소에서는 vector seed 단계에 적용한다. 리랭킹이 켜진 지식 저장소(`rerank_mode ≠ off`)에서는 리랭크 점수 임계로 해석한다 |
+| `ragThreshold` | Float | 유사도 임계값. 기본 `0.7` 이고 `0` 도 `0.7` 로 읽는다. graph 모드 지식 저장소에서는 vector seed 단계에 적용한다. 리랭킹이 켜진 지식 저장소(`rerank_mode ≠ off`)에서는 리랭크 점수 임계로 해석한다 |
 
 LLM 은 도구 호출 인자로 `ragTopK`·`ragThreshold` 를 덮어쓸 수 있다. 두 값의 의미, 동적 점수 컷, 리랭킹 해석, 도구 인터페이스와 이름 규칙은 [RAG 검색](../CLE-KB/CLE-KB-SEARCH.md) 에서 정한다.
 

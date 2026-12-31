@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-STATUS"
 title: "용어 사전 — 상태값과 enum 표기"
 type: "convention"
-version: 10
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "071a1038580a439da034a86a51314fc1f8b802dcffc4ada6220dee1cd1cef607"
+content_hash: "129e0f75c3ee6ad848a55e1b45971c9efcaeb56cf31f0e3dfbee44a84fb1ebae"
 read_as: "approved_fallback"
-task: "CLE-T-Y9P0GB"
+task: "CLE-T-SEFFPS"
 source_paths: []
-mirror_sha256: "259d8543810d67eb01e87f732fcd71622003f1cfc46bd8292da3d7bda3140d41"
-etag: "sha256-540e3ec2ac1d8321493732545b7f69012347ce05c2cfba3e200c61cb1f64c6f2"
+mirror_sha256: "2c8928903948177ede6d7e48b6030241711d0f1c709c98ce94abc318215740d8"
+etag: "sha256-388ed107e88a5f7e7e8e175af003ef5bf2d9fcadf8aa02c150032ac1b0178ff9"
 ---
 ## 개요
 
@@ -118,7 +118,7 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 | `reembed_status`, `reextract_status` | `idle`, `in_progress` | 재임베딩 중(진행 중일 때만) | 대기, 진행 중 |
 | `rag_mode` | `vector`, `graph` | Vector — 유사도 검색, Graph — entity·relation 그래프 검색 | Vector RAG, Graph RAG |
 | `rerank_mode` | `off`, `cross_encoder`, `cross_encoder_llm` | 사용 안 함, Cross-encoder, Cross-encoder + LLM grading | 리랭킹 끔, Cross-encoder, Cross-encoder + LLM 그레이딩 |
-| KB 도구 결과 | `not_searchable`, `search_failed`, `grounding: none` | 재임베딩 필요 · 검색 불가(검색 불가만) | 검색 불가, 검색 실패, 근거 없음 |
+| KB 도구 결과 | `not_searchable`, `search_failed`, `grounding: none` | 재임베딩 필요 · 검색 불가(저장 청크 차원이 NULL 이고 재임베딩 중이 아닌 저장소의 목록 카드와 상세 배너) | 검색 불가, 검색 실패, 근거 없음 |
 
 ### AI 노드와 에이전트 메모리
 
@@ -205,4 +205,3 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 결정일: 2026-12-25
 
 NERV Task `CLE-T-H5GAS8` 에서 알림 규칙 화면에 채널 선택과 채널 열이 생겼다. `email` 규칙은 인앱과 이메일로 함께 보낸다([알림 규칙](CLE-OBS/CLE-OBS-NOTIFY-RULES.md)). 그래서 라벨은 「인앱 + 이메일」이다. 본문에서 값을 가리킬 때는 「이메일」로 쓴다.
-

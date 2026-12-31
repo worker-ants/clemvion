@@ -31,7 +31,7 @@ code: ["codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts", "codebase/ba
   {name: "jsonSchema", required: false, type: "JSONSchema", description: "`responseFormat=json` 시 출력 스키마예요.", default: "-"},
   {name: "knowledgeBases", required: false, type: "UUID[]", description: "RAG에 참조할 Knowledge Base 목록이에요.", default: "[]"},
   {name: "ragTopK", required: false, type: "integer", description: "주입할 청크 수 상한이에요(선택). 미설정 시 동적 컷이 개수를 정해요.", default: "동적 컷"},
-  {name: "ragThreshold", required: false, type: "float", description: "RAG 유사도 임계값이에요 (0~1).", default: "0.7"},
+  {name: "ragThreshold", required: false, type: "float", description: "RAG 유사도 임계값이에요 (0~1). 0 을 넣으면 기본값 0.7 로 읽어요.", default: "0.7"},
   {name: "mcpServers", required: false, type: "McpServerRef[]", description: "AI Agent에 연결할 MCP(Model Context Protocol) 서버 목록이에요. 각 항목은 `integrationId`(필수)와 `enabledTools`·`includeResources`·`includePrompts`·`toolOverrides` 옵션을 포함해요. 등록한 서버의 도구가 LLM에게 자동 노출돼요.", default: "[]"},
   {name: "conditions", required: false, type: "ConditionDef[]", description: "조건 목록이에요. 각 조건은 `id`, `label`, `prompt`를 가지며, 각 조건마다 동적 출력 포트가 생겨요.", default: "[]"},
   {name: "temperature", required: false, type: "float", description: "응답 창의성이에요(0~2). 비우면 모델 설정에 저장한 Temperature 를 써요. Anthropic 모델에는 보내지 않아서 적용되지 않아요.", default: "-"},
@@ -428,7 +428,7 @@ SOP 에이전트 노드는 고객 메시지를 받아 절차집대로 응대하�
 하한을 넘는 문서가 없으면 검색 결과 없이 답해요. 검색이 실패해도 대화는 멈추지 않고 검색 결과 없이 답해요. 실패 코드는 [절차 추적 탭](/docs/05-run-and-debug/run-results#sop-에이전트-절차-추적-탭)에 남아요.
 
 <FieldTable rows={[
-  { name: "SOP_TOOL_SEARCH_NOT_CONFIGURED", type: "검색 실패", description: "저장소를 고르지 않았거나 지워졌어요. 저장소를 다시 임베딩하는 중이거나 다시 임베딩해야 할 때, 저장소의 임베딩 설정을 쓸 수 없을 때도 이 코드예요." },
+  { name: "SOP_TOOL_SEARCH_NOT_CONFIGURED", type: "검색 실패", description: "저장소를 고르지 않았거나 지워졌어요. 저장소를 다시 임베딩하는 중이거나 다시 임베딩해야 할 때, 저장소의 임베딩 설정을 쓸 수 없거나 임베딩 모델의 차원이 맞지 않을 때도 이 코드예요." },
   { name: "SOP_TOOL_SEARCH_UNAVAILABLE", type: "검색 실패", description: "검색어의 임베딩 호출이나 검색이 실패했어요." }
 ]} />
 

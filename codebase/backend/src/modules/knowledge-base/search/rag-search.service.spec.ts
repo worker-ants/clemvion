@@ -384,6 +384,98 @@ describe('RagSearchService', () => {
       ]);
     });
 
+    describe('찾다가 빠진 저장소를 알린다', () => {
+      const MODES = [
+        { ragMode: 'vector', rerankMode: 'off' },
+        { ragMode: 'graph', rerankMode: 'off' },
+        { ragMode: 'vector', rerankMode: 'cross_encoder' },
+        { ragMode: 'graph', rerankMode: 'cross_encoder' },
+      ] as const;
+
+      it.each(MODES)(
+        '지원하지 않는 벡터 길이는 dimension_unsupported 다 ($ragMode · $rerankMode)',
+        async (mode) => {
+          mockDataSource.query.mockResolvedValueOnce([
+            makeKbRow({ id: 'kb-1', embeddingDimension: 999, ...mode }),
+          ]);
+
+          const meta = await service.searchWithMeta('query', ['kb-1'], 'ws-1');
+
+          expect(meta).toEqual({
+            results: [],
+            unsearchable: [{ kbId: 'kb-1', reason: 'dimension_unsupported' }],
+          });
+          expect(mockLlmService.embed).not.toHaveBeenCalled();
+          expect(mockDataSource.query).toHaveBeenCalledTimes(1);
+        },
+      );
+
+      it.each(MODES)(
+        '검색어 벡터의 길이가 다르면 dimension_mismatch 다 ($ragMode · $rerankMode)',
+        async (mode) => {
+          mockDataSource.query.mockResolvedValueOnce([
+            makeKbRow({ id: 'kb-1', ...mode }),
+          ]);
+          mockLlmService.embed.mockResolvedValue([new Array(1280).fill(0.1)]);
+
+          const meta = await service.searchWithMeta('query', ['kb-1'], 'ws-1');
+
+          expect(meta.results).toEqual([]);
+          expect(meta.unsearchable).toEqual([
+            { kbId: 'kb-1', reason: 'dimension_mismatch' },
+          ]);
+          expect(mockDataSource.query).toHaveBeenCalledTimes(1);
+        },
+      );
+
+      it('사유가 다른 저장소를 모두 알리고 나머지의 결과는 그대로 돌려준다', async () => {
+        mockDataSource.query
+          .mockResolvedValueOnce([
+            makeKbRow({
+              id: 'kb-ok',
+              embeddingModelConfigId: 'emb-large',
+              embeddingDimension: 3072,
+            }),
+            makeKbRow({ id: 'kb-null', embeddingDimension: null }),
+            makeKbRow({ id: 'kb-999', embeddingDimension: 999 }),
+            makeKbRow({ id: 'kb-short-1' }),
+            makeKbRow({ id: 'kb-short-2' }),
+          ])
+          .mockResolvedValue([
+            {
+              chunkId: 'c1',
+              documentId: 'd1',
+              documentName: 'A.txt',
+              content: 'ok',
+              metadata: {},
+              score: '0.9',
+            },
+          ]);
+        mockLlmService.embed.mockImplementation(
+          (_cfg: unknown, _texts: string[], model: string) =>
+            Promise.resolve([
+              new Array(model === 'text-embedding-3-large' ? 3072 : 1280).fill(
+                0.1,
+              ),
+            ]),
+        );
+
+        const meta = await service.searchWithMeta(
+          'query',
+          ['kb-ok', 'kb-null', 'kb-999', 'kb-short-1', 'kb-short-2'],
+          'ws-1',
+        );
+
+        expect(meta.results.map((r) => r.chunkId)).toEqual(['c1']);
+        expect(meta.unsearchable).toEqual([
+          { kbId: 'kb-null', reason: 'reembedding_required' },
+          { kbId: 'kb-999', reason: 'dimension_unsupported' },
+          { kbId: 'kb-short-1', reason: 'dimension_mismatch' },
+          { kbId: 'kb-short-2', reason: 'dimension_mismatch' },
+        ]);
+      });
+    });
+
     it('should use halfvec cast for 3072-dim group (matches V023 partial index)', async () => {
       mockDataSource.query
         .mockResolvedValueOnce([
