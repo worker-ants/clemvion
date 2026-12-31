@@ -140,6 +140,24 @@ export function turnsOfItems(items: readonly ConversationItem[]): NodeTurn[] {
   return countTurns(items.map(eventOfItem));
 }
 
+/**
+ * 화면의 지금 턴 번호. 대화 목록이 새로 오기 전에 화면에 더하는 항목에 매긴다. 이벤트의 `turnIndex` 는 노드가 센
+ * 번호라 앞 노드의 대화가 있으면 화면의 번호와 다르다.
+ *
+ * 고객 메시지 수와 항목의 가장 큰 번호 가운데 큰 쪽이다. 마지막 고객 메시지에 작은 번호가 붙었거나 앞 메시지가
+ * 지워져 수가 모자라도 맞는 번호가 나온다.
+ */
+export function currentShownTurn(items: readonly ConversationItem[]): number {
+  let users = 0;
+  let last = 1;
+  for (const { type, turnIndex, isInjected } of items) {
+    if (type !== "user" && type !== "assistant" && type !== "tool") continue;
+    if (type === "user" && !isInjected) users++;
+    last = Math.max(last, turnIndex);
+  }
+  return Math.max(users, last);
+}
+
 /** 이 노드 실행이 만든 답인지. 검색 기록과 LLM 호출 기록은 이런 답에만 붙인다(CLE-EXEC-PREVIEW 「UI 불변량」). */
 export function isOwnAnswer(item: ConversationItem): boolean {
   return item.type === "assistant" && !item.isInjected && !item.isFromOtherRow;

@@ -3,6 +3,7 @@ import type { ConversationItem } from "@/lib/stores/execution-store";
 import type { PresentationPayload } from "../conversation-utils";
 import {
   attachPresentations,
+  currentShownTurn,
   isLastTurnOpen,
   isOwnAnswer,
   matchTurnRecords,
@@ -229,6 +230,36 @@ describe("turnsOfItems — 다른 노드 실행의 항목", () => {
     const items = [user(1), ai(1, true), submitted, ai(1)];
     expect(turnsOfItems(items)).toHaveLength(2);
     expect(turnsOfItems(items.with(2, other(submitted)))).toHaveLength(1);
+  });
+});
+
+describe("currentShownTurn — 화면의 지금 턴 번호를 센다", () => {
+  const injected = (item: ConversationItem) => ({ ...item, isInjected: true });
+
+  it.each<{ name: string; items: ConversationItem[]; turn: number }>([
+    { name: "빈 목록이면 첫 턴이다", items: [], turn: 1 },
+    {
+      name: "주입된 고객 메시지는 세지 않는다",
+      items: [injected(user(1)), injected(user(1))],
+      turn: 1,
+    },
+    {
+      name: "마지막 고객 메시지의 번호가 한 칸 작아도 고객 메시지 수를 쓴다",
+      items: [other(user(1)), other(ai(1)), user(2), ai(2), user(2)],
+      turn: 3,
+    },
+    {
+      name: "앞 메시지가 지워져 고객 메시지 수가 더 작으면 항목의 번호를 쓴다",
+      items: [user(4), ai(4), tool(4, "t1")],
+      turn: 4,
+    },
+    {
+      name: "대화 항목이 아닌 것의 번호는 보지 않는다",
+      items: [user(1), { type: "system_error", content: "오류", turnIndex: 9 }],
+      turn: 1,
+    },
+  ])("$name", ({ items, turn }) => {
+    expect(currentShownTurn(items)).toBe(turn);
   });
 });
 

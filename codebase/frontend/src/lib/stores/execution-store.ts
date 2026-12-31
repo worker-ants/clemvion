@@ -1448,16 +1448,17 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
         );
         return { conversationMessages: next, isWaitingAiResponse: true };
       }
-      // turnIndex best-effort: the count of live (non-injected) user turns so
-      // far. The subsequent authoritative `ai_message` REPLACE recomputes all
-      // indices, so precision here only affects the brief optimistic window.
+      // turnIndex best-effort: the count of live (non-injected) user turns
+      // including this one. The subsequent authoritative `ai_message` REPLACE
+      // recomputes all indices, so precision here only affects the brief
+      // optimistic window.
       const liveUserTurns = state.conversationMessages.filter(
         (i) => i.type === "user" && !i.isInjected,
       ).length;
       const item: ConversationItem = {
         type: "user",
         content,
-        turnIndex: liveUserTurns,
+        turnIndex: liveUserTurns + 1,
         timestamp: receivedAt,
       };
       return {
