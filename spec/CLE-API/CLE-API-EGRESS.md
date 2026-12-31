@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS"
 title: "응답 자격 증명 마스킹"
 type: "convention"
-version: 21
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "a8d3d418fa191023352128b5a9da76753864de34a8ae36093537326cc7dbf68f"
+content_hash: "eefeeb87d2d13e567e48cf8c8f6622877e77472fb970c3aefc637fcdd9b961d4"
 read_as: "approved_fallback"
-task: "CLE-T-TNNA2J"
+task: "CLE-T-VY0N5B"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/5-system/14-external-interaction-api.md", "spec/5-system/6-websocket-protocol.md", "spec/conventions/egress-masking.md"]
-mirror_sha256: "87e3be4385af1756cc049d35afa914ae4ff6ffd16fec5d1d3c0ecc75c27c31aa"
-etag: "sha256-6d77c72f341b68c855bd88da6b64e72321b05fbbaaa8e6e0173962de90630108"
+mirror_sha256: "3f61e9eb6e23352d85a9dd2102b854abaf70c1edbd0aa5731bde93dfc09a0b02"
+etag: "sha256-4f526c260d026ce6d60c9a29111d1be05f3c71404e10e9ba13f76ecb01311442"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/egress-masking.md`, `spec/5-system/14-external-interaction-api.md` (R17 의 마스킹 정책 부분), `spec/5-system/6-websocket-protocol.md` (§4.1 값-패턴 마스킹 캐비엇, `llmCalls` strip Rationale), `spec/2-navigation/14-execution-history.md` (R-5 의 설정 에코 보안 trade-off) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -138,7 +138,7 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 
 결정일: 2026-08-23
 
-→ [응답 자격 증명 마스킹 — 실행 표면](CLE-API-EGRESS-SURFACE.md#38-외부-nodeoutput-의-fail-closed-허용-목록)
+→ [응답 자격 증명 마스킹 — 노드 출력과 설정](CLE-API-EGRESS-NODEOUTPUT.md#38-외부-nodeoutput-의-fail-closed-허용-목록)
 
 ### 3.10 트리거 응답의 마지막 오류
 
@@ -160,7 +160,8 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 
 | 하위 문서 | 맡는 것 | 요구사항 |
 |---|---|---|
-| [응답 자격 증명 마스킹 — 실행 표면](CLE-API-EGRESS-SURFACE.md) | 실행·노드 데이터가 나가는 표면(§3.1~§3.9, §3.11, §3.12: 대화 스레드, AI 응답, 입력 대기·종결 payload, 내부 읽기 경로, 이벤트 발행, 워크플로우 AI 어시스턴트 도구, `nodeOutput` 허용 목록, 설정 에코, 지식 저장소 · Background 채널, SOP 절차 추적 · 시나리오 결과)과 그 Rationale | 없음 |
+| [응답 자격 증명 마스킹 — 실행 표면](CLE-API-EGRESS-SURFACE.md) | 실행·노드 데이터가 나가는 표면(§3.1~§3.7, §3.11, §3.12: 대화 스레드, AI 응답, 입력 대기·종결 payload, 내부 읽기 경로, 이벤트 발행, 워크플로우 AI 어시스턴트 도구, 지식 저장소 · Background 채널, SOP 절차 추적 · 시나리오 결과)과 그 Rationale | 없음 |
+| [응답 자격 증명 마스킹 — 노드 출력과 설정](CLE-API-EGRESS-NODEOUTPUT.md) | 외부로 나가는 노드 출력의 허용 목록(§3.8)과 설정 에코(§3.9), 그 Rationale. 「실행 표면」의 하위 문서다 | 없음 |
 | [응답 자격 증명 마스킹 — 트리거 응답의 마지막 오류](CLE-API-EGRESS-TRIGGER.md) | 트리거 응답의 마지막 오류 마스킹(§3.10), 알림 URL 의 userinfo 가림, 알려진 비밀 치환과의 관계, 규칙 5 의 예외와 그 Rationale | 없음 |
 | [응답 자격 증명 마스킹 — 재제출 거부와 마스커 좌표계](CLE-API-EGRESS-PIPELINE.md) | 다시 쓰이는 값과 재제출 거부(§4), `llmCalls` strip-only(§5), 호출 순서(§6), 마스커 좌표계(§7), 기계 강제의 한계(§8)와 그 Rationale | 없음 |
 
@@ -236,6 +237,3 @@ DB 연결 실패 에러(드라이버 에러, `connect ECONNREFUSED` 등)는 자�
 결정일: 2026-10-05
 
 → [응답 자격 증명 마스킹 — 트리거 응답의 마지막 오류](CLE-API-EGRESS-TRIGGER.md#트리거-응답의-마지막-오류를-표면에-올린-이유)
-
-
-

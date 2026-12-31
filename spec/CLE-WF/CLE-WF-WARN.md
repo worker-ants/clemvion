@@ -2,19 +2,19 @@
 id: "CLE-WF-WARN"
 title: "그래프 경고 규칙"
 type: "convention"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "71b57dbb97848886d704df2a981abc9c80828d31595d5a8740ef62e740526bc4"
+content_hash: "48a25a35a1da360aab0360b5f7cfa8abbca411722c6635f74b8a49a29bde66a2"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-VY0N5B"
 source_paths: ["spec/conventions/cross-node-warning-rules.md"]
-mirror_sha256: "79d6f0202eb05f8cb0691dbb3843b89fbfe93ff9c349acb5fec2a7f2eba10534"
-etag: "sha256-0d909574817d8776f398a8a2bf0f935330c6cccaa9b6e163f0d8c556c764aa18"
+mirror_sha256: "c59e561a9a65e37dd212f9824fcf2372fae7e1659b7cc254c55d92460549fa01"
+etag: "sha256-a02a998081ecfa4d91d1403e09fbd52b69b0885438cd1560ed861c19b1442ce2"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/cross-node-warning-rules.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -26,10 +26,12 @@ etag: "sha256-0d909574817d8776f398a8a2bf0f935330c6cccaa9b6e163f0d8c556c764aa18"
 
 범위 밖:
 
-- 노드 하나의 설정만 보는 노드 경고 규칙과 캔버스의 미설정 경고 표시는 [워크플로우 에디터와 캔버스](CLE-WF-EDITOR.md) 와 각 노드 문서가 정한다. 다만 두 메커니즘을 견주려고 노드 경고 규칙의 심각도와 `advisory` 노드 경고 규칙 목록은 이 문서에 둔다([노드 경고 규칙의 심각도](#노드-경고-규칙의-심각도)).
+- 노드 하나의 설정만 보는 노드 경고 규칙과 캔버스의 미설정 경고 표시는 [워크플로우 에디터와 캔버스](CLE-WF-EDITOR.md) 와 각 노드 문서가 정한다. 다만 두 메커니즘을 견주려고 노드 경고 규칙의 심각도는 이 문서에 둔다([노드 경고 규칙의 심각도](#노드-경고-규칙의-심각도)). `advisory` 노드 경고 규칙 목록은 [하위 문서](CLE-WF-WARN-RULES.md#등록된-규칙)에 둔다.
 - 탈출 불가 순환 경고의 에디터 판정 규칙은 [연결선](CLE-WF-EDGE.md) 이 정한다.
 - Parallel 의 제한 값과 근거는 [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md), 도구 정의 크기 예산은 [AI 에이전트 노드 — 도구와 조건](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산) 이 정한다.
 - 경고 문구의 한국어 매핑 의무와 자동 가드는 [다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md) 가 정한다.
+
+하위 문서 [그래프 경고 규칙 — 등록된 규칙](CLE-WF-WARN-RULES.md) 은 규칙마다의 심각도와 뜻을 적는다.
 
 ## 규칙
 
@@ -119,7 +121,7 @@ export interface GraphWarningRuleResult {
 | `blocking` | 설정 요약 줄 대신 노드 헤더에 경고 아이콘을 띄우고 툴팁에 문구를 보인다(미설정 경고) | 에러 목록에 들어간다(`evaluateMetadataBlockingErrors`) | 필수 설정이 비었거나 고치지 않으면 노드가 동작하지 않는 경우 |
 | `advisory` | 설정 요약 줄은 그대로 두고 노드 헤더에 경고 아이콘만 띄운다. `blocking` 경고가 함께 있으면 숨긴다 | 에러 목록에 들어가지 않는다. 그래서 실행을 막지 않는다 | 값은 유효하지만 이름과 동작이 달라 오해하기 쉬운 경우(예: Merge `strategy` 의 `first` · `append`) |
 
-캔버스 표시의 세부 규칙은 [워크플로우 에디터와 캔버스 §미설정 경고와 경고 배지](CLE-WF-EDITOR.md#미설정-경고와-경고-배지) 가 정한다. `advisory` 규칙을 쓰는 노드는 아래 [등록된 규칙](#등록된-규칙) 의 노드 경고 규칙 표에 적는다.
+캔버스 표시의 세부 규칙은 [워크플로우 에디터와 캔버스 §미설정 경고와 경고 배지](CLE-WF-EDITOR.md#미설정-경고와-경고-배지) 가 정한다. `advisory` 규칙을 쓰는 노드는 [등록된 규칙](CLE-WF-WARN-RULES.md#등록된-규칙) 의 노드 경고 규칙 표에 적는다.
 
 ## 평가 시점과 3중 가드
 
@@ -149,7 +151,7 @@ flowchart LR
 - 프론트엔드는 비동기 조회를 할 수 없으므로 가드 ②(캔버스 사전 평가)는 구조적으로 **생략**한다. 가드 ①(`saveCanvas`)과 노드별 **실행 시 가드 ③**(자기 노드를 실행할 때 사전 검증 에러를 던짐)이 안전망이다.
 - 심각도 `error` 규칙에도 이 예외를 적용할 수 있다. 그때는 반드시 강한 실행 시 가드 ③을 함께 둔다.
 - 백엔드 전용 규칙은 평가 시점에 심각도를 계산할 수 있다(예: 환경 변수로 `warning` 을 `error` 로 올림). 고정 `severity` 필드 모델과 달리 `GraphWarningRuleResult` 를 직접 만들기 때문이다.
-- 백엔드 전용 규칙은 `ai_agent:tool-payload-budget` 과 SOP 에이전트 노드의 백엔드 전용 경고다([등록된 규칙](#등록된-규칙)). 같은 노드의 `sop_agent:no-procedure-book` 은 노드 경고 규칙이라 이 예외에 들지 않는다.
+- 백엔드 전용 규칙은 `ai_agent:tool-payload-budget` 과 SOP 에이전트 노드의 백엔드 전용 경고다([등록된 규칙](CLE-WF-WARN-RULES.md#등록된-규칙)). 같은 노드의 `sop_agent:no-procedure-book` 은 노드 경고 규칙이라 이 예외에 들지 않는다.
 - 백엔드 전용 규칙은 캔버스 저장 · 버전 복원 응답의 `data.graphWarnings` 와 그래프 경고 조회(`GET /workflows/:id/graph-warnings`) 결과에 모두 싣는다. 항목 모양은 [`GraphWarningRuleResult`](#타입-정의)이고 경고가 없으면 빈 배열이다. `ai_agent:tool-payload-budget` 이 앞에 오고 SOP 에이전트 노드 경고가 뒤에 온다.
 - 응답에 싣는 평가는 저장 트랜잭션이 커밋된 뒤에 한다. 평가기 하나가 실패하면 로그를 남기고 그 평가기의 경고만 뺀다. 저장과 조회는 성공한다. 저장을 막는 판정(`AI_AGENT_TOOL_BUDGET_STRICT_SAVE`)은 따로 트랜잭션 안에서 한다.
 - `graphWarnings` 에는 공유 패키지 규칙 결과를 싣지 않는다. 프론트엔드가 로컬로 평가하기 때문이다. 편집기가 이 값을 보이는 규칙은 [편집기의 백엔드 전용 경고 표시](#편집기의-백엔드-전용-경고-표시)가 정한다. 근거는 [Rationale](#rationale) 에 있다.
@@ -204,30 +206,7 @@ evaluateGraphWarningRulesForGraph(graph, resolver) → GraphWarningRuleResult[]
 
 ## 등록된 규칙
 
-그래프 경고 규칙은 다음과 같다.
-
-| 노드 | 규칙 id | 심각도 | 뜻 |
-| --- | --- | --- | --- |
-| Parallel | `parallel:nested-depth-exceeded` | `error` | 바깥 Parallel 의 병렬 분기 본문에 안쪽 Parallel 이 있고 그 분기 본문에 또 Parallel 이 있으면 깊이 3이라 거부한다. Background 의 `background` 연결선 뒤 본문은 병렬 분기 본문으로 세지 않는다. 그 본문의 Parallel 은 깊이 1 부터 검사한다([Parallel 노드 — 놓인 위치와 중첩 §저장 규칙과 실행 검사의 범위](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL-NEST.md#저장-규칙과-실행-검사의-범위)). |
-| Parallel | `parallel:nested-concurrency-cap` | `warning` | 바깥 유효 동시성 × 안쪽 유효 동시성이 32를 넘으면 경고한다. 실행 시 말없이 상한을 낮추는 조정이 안전망이다. 병렬 분기 본문의 범위는 위 규칙과 같아서 Background 본문의 Parallel 은 곱하지 않는다. |
-| 그래프 수준 | `graph:unescapable-cycle` | `warning` | 빠져나갈 출구가 있는 노드가 하나도 없는 순환에 경고한다. 에디터는 경고만 하고 막지 않는다. 출구 판정, 경고를 붙이는 노드, 컨테이너 연결선 예외는 [연결선](CLE-WF-EDGE.md#순환은-경고만-하고-막지-않는다) 이 정한다. |
-| AI 에이전트 노드(**백엔드 전용**, 예외 규칙) | `ai_agent:tool-payload-budget` | `warning`. `AI_AGENT_TOOL_BUDGET_STRICT_SAVE=true` 면 hard 예산이나 도구 개수 상한을 넘은 것을 `error` 로 올린다. | 노드의 도구 정의(스키마) payload 가 예산(`AI_AGENT_TOOL_PAYLOAD_SOFT_BYTES`, `_HARD_BYTES`)을 넘거나 도구 개수가 상한(`AI_AGENT_TOOL_COUNT_MAX`)을 넘는다. 통합 권한 범위를 비동기로 조회해야 해서 백엔드 전용으로 평가한다(가드 ② 생략, 실행 시 `TOOL_DEFINITION_PAYLOAD_EXCEEDED` 가 안전망). 저장 트랜잭션에서 심각도가 `error` 면 막는다. 기준은 [AI 에이전트 노드 — 도구와 조건](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md#도구-정의-크기-예산) 이다. |
-| SOP 에이전트 노드 | `sop_agent:out-of-scope-not-connected` | `warning` | 범위 밖 문의 넘기기(`outOfScopePort`)를 켰는데 `out_of_scope` 포트에 연결선이 없다. 실행하면 설정을 끈 노드와 같다([근거](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#연결하지-않은-out_of_scope-포트는-끈-것으로-본다)). |
-| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:book-not-approved` | `warning` | 고른 절차집이 지워졌거나 승인 버전이 하나도 없다. 실행 시 노드가 첫 진입과 턴마다 같은 조건을 다시 보고 `SOP_BOOK_NOT_FOUND` · `SOP_BOOK_NOT_APPROVED` 로 `error` 포트에 간다. 기준은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고) 다. |
-| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:connection-missing` | `warning` | 최신 승인 버전이 쓰는 서비스 유형에 연결이 없거나 그 통합이 지워졌다. 실행 시 `SOP_CONNECTION_MISSING` 이 안전망이다. |
-| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:connection-permission` | `warning` | Cafe24 연결의 권한 범위에 최신 승인 버전이 바인딩한 operation 의 권한 범위가 없다. 실행 시 도구 실행기가 요청을 보내지 않고 `SOP_TOOL_SCOPE_MISSING` 으로 돌려준다. |
-| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:member-source-mismatch` | `warning` | 최신 승인 버전에 소유자 확인이나 `$principal.userId` 를 쓰는 Cafe24 바인딩이 있는데 대상 웹채팅 트리거 가운데 회원 ID 출처(`memberSource`)가 없거나 노드의 Cafe24 연결과 다른 것이 있다. 실행 시 도구 실행기가 쇼핑몰 ID 를 다시 대조해 맞지 않으면 `SOP_TOOL_PRINCIPAL_SOURCE_MISMATCH` 로 돌려준다. 기준은 [SOP 에이전트 노드 — 설정과 포트 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-CONFIG.md#그래프-경고) 와 [SOP 도구 실행기 「회원 ID 출처 확인」](../CLE-SOP/CLE-SOP-TOOL-OWNER.md#회원-id-출처-확인) 이다. |
-| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:knowledge-base-missing` | `warning` | 최신 승인 버전이 지식 저장소에서 찾는데 노드가 저장소를 고르지 않았거나 그 저장소가 없다. 실행 시 검색 결과 없이 답한다. 기준은 [지식 저장소 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-KB.md#그래프-경고)다. |
-| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:workflow-missing` | `warning` | 최신 승인 버전의 워크플로우 바인딩이 쓰는 이름표에 고른 워크플로우가 없거나 지워졌다. 실행 시 `SOP_WORKFLOW_MISSING` 이 안전망이다. 기준은 [워크플로우 「그래프 경고」](../CLE-NODE-AI/CLE-NODE-SOP-WF.md#그래프-경고)이고 아래 두 규칙도 같다. |
-| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:workflow-waits-input` | `warning` | 고른 워크플로우에 입력을 기다리는 노드가 있다. 실행 시 부르지 않는다. |
-| SOP 에이전트 노드(**백엔드 전용**, 예외 규칙) | `sop_agent:workflow-params` | `warning` | 고른 워크플로우의 수동 트리거 파라미터와 바인딩의 이름이 맞지 않는다. 실행 시 부르지 않는다. |
-
-심각도가 `advisory` 인 노드 경고 규칙은 다음과 같다. `blocking` 노드 경고 규칙은 노드가 많아 이 표에 적지 않고 각 노드 문서의 에러 절이 적는다.
-
-| 노드 | 규칙 id | 심각도 | 뜻 |
-| --- | --- | --- | --- |
-| Merge | `merge:strategy-first-not-arrival-order` | `advisory` | `strategy` 가 `first` 면 먼저 도착한 입력이 아니라 ID 순으로 첫 선행 노드의 입력을 남긴다고 알린다([Merge 노드](../CLE-NODE-LOGIC/CLE-NODE-MERGE.md) REQ-MERGE-018). |
-| Merge | `merge:strategy-append-same-as-wait-all` | `advisory` | `strategy` 가 `append` 면 `wait_all` 과 결과가 같다고 알린다([Merge 노드](../CLE-NODE-LOGIC/CLE-NODE-MERGE.md) REQ-MERGE-018). |
+그래프 경고 규칙의 목록과 `advisory` 노드 경고 규칙의 목록은 [그래프 경고 규칙 — 등록된 규칙](CLE-WF-WARN-RULES.md#등록된-규칙)에 있다.
 
 ## 향후 확장
 

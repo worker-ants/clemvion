@@ -2,25 +2,25 @@
 id: "CLE-NODE-ERROR"
 title: "노드 에러 처리 정책"
 type: "convention"
-version: 24
+version: 25
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "84b691844fc31b33160eee2e62d5ab20cd662e7a7c566d63254aaa21ce51ecef"
+content_hash: "dfa62a31aa09bec2e0087c37c257430c8b554c13b0fc07a9667f16c9d1d5f723"
 read_as: "approved_fallback"
-task: "CLE-T-TNNA2J"
+task: "CLE-T-VY0N5B"
 source_paths: ["spec/5-system/3-error-handling.md"]
-mirror_sha256: "8f979e8309544f103037b58323a2e8f2f8234b9d30704feb6a2e7a8215f8f64d"
-etag: "sha256-a96ff80a23d337717e68f12f8441f5d0d5cd72b9681dc012f956a3ecfdaa6121"
+mirror_sha256: "bf2f8d2fbf9bd4676285215d24440d11c75d5016cc1e4a9bada643cc88386b30"
+etag: "sha256-371cf55a00a60180483155ce6e5f10e71682d4de4102c3fed03b9a7550b6e404"
 ---
 > 구현 상태: 부분 구현(재시도 간격 상한·워크플로우 수준 자동 재시도는 미구현) · 원문: `spec/5-system/3-error-handling.md` (§3, §4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
-이 문서는 노드가 실패했을 때 엔진이 어떻게 동작하는지 정한다. 노드마다 고르는 에러 처리 정책(Error Handling, `config.errorHandling.policy`) 다섯 가지의 실행 동작, 에러 포트로 보내는 출력 형태, 노드 재시도(`retryConfig`) 설정, 그리고 워크플로우 수준 자동 재시도를 다룬다.
+이 문서는 노드가 실패했을 때 엔진이 어떻게 동작하는지 정한다. 노드마다 고르는 에러 처리 정책(Error Handling, `config.errorHandling.policy`) 다섯 가지의 실행 동작, 에러 포트로 보내는 조건과 출력 형태([하위 문서](CLE-NODE-ERROR-PORT.md)), 노드 재시도(`retryConfig`) 설정, 그리고 워크플로우 수준 자동 재시도를 다룬다.
 
 설정 이름이 비슷한 두 층을 구분한다.
 
@@ -48,11 +48,13 @@ etag: "sha256-a96ff80a23d337717e68f12f8441f5d0d5cd72b9681dc012f956a3ecfdaa6121"
 - 엔진이 핸들러를 부르고 재시도하는 구현 계약: [노드 핸들러 계약](../CLE-EXEC/CLE-EXEC-HANDLER.md)
 - 노드 취소(`AbortError`, `ExecutionCancelledError`)의 기록과 전파: [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)
 
+하위 문서: [노드 에러 처리 — 에러 포트로 라우팅](CLE-NODE-ERROR-PORT.md) (에러 포트 라우팅 규칙과 그 Rationale).
+
 ## 규칙
 
 ### 1. 에러 처리 정책 다섯 가지
 
-노드 설정에서 다섯 정책 가운데 하나를 고른다. 화면 라벨은 "오류 처리" 다. 값은 `stop_workflow`(기본) · `skip_node` · `use_default_output` · `retry` · `route_to_error_port` 다. 값마다의 화면 라벨과 본문 표기는 [용어 사전](../CLE-GLOSSARY.md) 「상태값과 enum 표기」 의 「에러 처리 정책」 표가 정한다.
+노드 설정에서 다섯 정책 가운데 하나를 고른다. 화면 라벨은 "오류 처리" 다. 값은 `stop_workflow`(기본) · `skip_node` · `use_default_output` · `retry` · `route_to_error_port` 다. 값마다의 화면 라벨과 본문 표기는 용어 사전의 [에러 처리 정책](../CLE-GLOSSARY-STATUS.md#에러-처리-정책-configerrorhandlingpolicy) 표가 정한다.
 
 노드에서 에러가 나면 엔진은 정책에 따라 다르게 진행한다.
 
@@ -94,57 +96,19 @@ flowchart TD
 5. 에러 포트로 라우팅(`route_to_error_port`)
    - 에러 데이터를 `error` 포트로 보낸다. 연결된 다음 노드가 에러 데이터를 입력으로 받아 실행한다.
    - `error` 포트에 연결선이 없으면 워크플로우 중단으로 대신 처리한다.
-   - 자세한 규칙은 [2. 에러 포트로 라우팅](#2-에러-포트로-라우팅)에 있다.
+   - 자세한 규칙은 [2. 에러 포트로 라우팅](CLE-NODE-ERROR-PORT.md#2-에러-포트로-라우팅)에 있다.
 
 노드 취소에는 에러 처리 정책을 적용하지 않는다. 엔진은 `AbortError` 와 `ExecutionCancelledError` 를 실패로 보지 않는다. 노드 실행 상태를 `cancelled` 로 기록하고 에러를 다시 던진다(`execution-engine.service.ts` 의 `executeNode`). 노드 재시도도 이 두 에러는 다시 실행하지 않는다. 취소 흐름은 [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md)가 정한다.
 
 안전 종료가 유예 시간 안에 끝내지 못한 노드에도 에러 처리 정책을 적용하지 않는다. 노드 실행과 실행을 `failed` + `SERVER_INTERRUPTED` 로 표시한다([안전 종료](../CLE-EXEC/CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료)).
 
-핸들러가 런타임 실패를 throw 하지 않고 `port: 'error'` 출력으로 돌려주면 엔진은 그 실패에 에러 처리 정책을 적용하지 않는다. 노드 재시도도 하지 않는다. 핸들러의 실패 가운데 throw 한 것에만 정책을 건다(`executeNode`). 그 출력이 어디로 가는지는 [2. 에러 포트로 라우팅](#2-에러-포트로-라우팅) 규칙을 따른다.
+핸들러가 런타임 실패를 throw 하지 않고 `port: 'error'` 출력으로 돌려주면 엔진은 그 실패에 에러 처리 정책을 적용하지 않는다. 노드 재시도도 하지 않는다. 핸들러의 실패 가운데 throw 한 것에만 정책을 건다(`executeNode`). 그 출력이 어디로 가는지는 [2. 에러 포트로 라우팅](CLE-NODE-ERROR-PORT.md#2-에러-포트로-라우팅) 규칙을 따른다.
 
 컨테이너 본문·병렬 분기에서 부른 서브 워크플로우의 입력 대기를 막을 때도 노드 재시도 없이 정책을 적용한다([본문 제약](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약)). 본문·병렬 분기에 바로 놓인 노드는 제외한다. 결과를 기다리는 자식 실행은 [그쪽 규칙](../CLE-EXEC/CLE-EXEC-AWAIT.md#입력-대기를-허용하지-않는다)을 따른다.
 
 ### 2. 에러 포트로 라우팅
 
-에러 포트는 두 가지다.
-
-- 고정 에러 포트: 노드 정의에 원래 있는 `error` 포트. 어떤 노드에 있는지는 [노드 출력 규약 Principle 3](CLE-NODE-OUTPUT.md#principle-3-에러-계약)의 3.3 이 정한다.
-- 동적 에러 포트: 고정 에러 포트가 없는 노드에서 에러 처리 정책을 "에러 포트로 라우팅" 으로 고를 때 생기는 `error` 포트. 고정 에러 포트가 있는 노드에는 생기지 않는다([노드 출력 규약](CLE-NODE-OUTPUT-FLOW.md#error-포트-id-를-한-노드에-하나만-둔다)). 노드 오른쪽 아래에 빨간 원으로 그린다. 정책을 다른 값으로 바꿔 저장하면 동적 에러 포트와 그 연결선이 사라진다([노드 포트와 설정 패널 「에러 처리 정책 설정」](../CLE-WF/CLE-WF-NODEPANEL.md#에러-처리-정책-설정)).
-
-노드가 성공해서 포트를 고르지 않은 출력은 `error` 연결선을 열지 않는다. 엔진은 노드 출력에 고른 포트(`_selectedPort`)가 없거나 빈 배열이면 `error` 연결선만 막고 나머지 연결선은 연다(`graph-traversal.service.ts` 의 `isPortFiltered`). 이 규칙은 모든 노드와 정책에 같고 노드 건너뛰기 · 기본 출력 사용 노드에도 걸린다. 근거는 [고른 포트가 없는 출력은 `error` 연결선을 열지 않는다](#고른-포트가-없는-출력은-error-연결선을-열지-않는다) 에 있다.
-
-노드 핸들러는 런타임 실패를 `port: 'error'` 출력으로 보낸다. `output.error`(`code`, `message`, `details`)의 형태는 [노드 출력 규약 3.2](CLE-NODE-OUTPUT.md#32-outputerror-표준-형태)가 정하고 `details` 의 공통 필드와 노드별 스키마는 [3.2.1](CLE-NODE-OUTPUT.md#321-details-의-공통-표준-필드) · [3.2.2](CLE-NODE-OUTPUT.md#322-details-의-노드별-선택-스키마)가 정한다.
-
-동작 규칙은 다음과 같다. 규칙 2 ~ 4 의 예외는 규칙 7 에 있다.
-
-1. 사전 검증 에러(설정 오류)는 이 형태로 감싸지 않는다. 그대로 throw 해서 실행 전체를 `failed` 로 바꾼다.
-2. `error` 포트에 연결선이 있으면 `output.error` 를 포함한 `output` 전체를 그 연결선으로 보내고 다음 노드를 실행한다.
-3. `error` 포트에 연결선이 없으면 `ERROR_PORT_FALLBACK` 에러를 로그에 남기고 워크플로우 중단으로 대신 처리한다.
-4. 에러 포트로 보낸 노드의 노드 실행 상태는 `failed` 로 기록한다. 실행은 계속 진행한다.
-5. 다음 노드는 `$node["X"].output.error?.code` 로 분기하거나 `$node["X"].port === 'error'` 로 판단한다.
-6. 멀티턴 AI 노드가 `max_retries` 같은 사유로 에러 종료하면 `output.error` 와 `output.result` 가 함께 있을 수 있다. 에러 여부는 `output.error` 가 있는지로 판단하고 부분 수집한 결과는 `output.result` 에서 읽는다.
-7. 입력 대기에서 재개된 멀티턴 AI 노드의 턴이 에러로 끝나 핸들러가 그 에러를 엔진의 턴 에러 처리에 넘기면 출력의 `port` 가 `error` 여도 규칙 2 ~ 4 를 적용하지 않는다. 엔진은 노드 실행과 실행을 `failed` 로 마감하고 다음 노드를 실행하지 않는다. 절차와 대상 노드, 동기 서브 워크플로우 안의 예외는 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#적용-범위)에 있다. 정보 추출기가 LLM 호출 실패 · 수집 재시도 초과를 에러 출력으로 돌려준 재개 턴은 대상이 아니다. 이 턴은 규칙 2 를 따르고 규칙 3 · 4 는 적용하지 않는다. 노드 실행은 `completed` 이고 연결선이 없어도 실행은 `failed` 가 되지 않는다. 첫 진입 턴의 에러는 규칙 2 ~ 4 를 그대로 따른다. 다만 [이어받은 메시지](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)로 돌리는 첫 턴은 재개 턴 경로로 돌므로 이 규칙을 따른다.
-
-핸들러가 실패를 throw 하고 이 정책이 걸리면 엔진이 출력을 만든다(`error-policy.handler.ts`). `output` 은 `{ error: { code, message } }` 이고 `details` 는 싣지 않는다. 엔진은 이 출력에 `error` 포트를 고르므로 위 규칙 2 · 3 · 4 가 `port: 'error'` 출력과 똑같이 걸린다.
-
-- `message` 는 던진 Error 의 `message` 다. Error 가 아닌 값을 던지면 문자열로 바꾼 값이다.
-- `code` 는 ForEach · Map · Parallel 이 실패한 회차의 `error.code` 를 고르는 규칙(`resolveIterationErrorCode`)과 같다([Logic 노드 공통](../CLE-NODE-LOGIC/CLE-NODE-LOGIC-COMMON.md#반복-결과-출력-구조) 4번). 던진 Error 가 백엔드가 직접 싣는 카탈로그 코드(예: `CAFE24_RATE_LIMITED` · `INTEGRATION_NOT_CONNECTED`)를 문자열 `code` 로 실으면 그 값이다. 그 밖은 `UNKNOWN_ERROR` 다.
-- 취소(`AbortError` · `ExecutionCancelledError`)에는 정책을 적용하지 않으므로([1. 에러 처리 정책 다섯 가지](#1-에러-처리-정책-다섯-가지)) 이 출력이 생기지 않는다.
-- `error` 연결선만 활성화한다. `out` 같은 다른 출력 포트의 연결선은 열리지 않는다.
-- 노드 실행 기록에는 이 출력과 `error.code` · `error.message` 가 남고 노드 실패 이벤트(`NODE_FAILED`)도 낸다. 마감은 `port: 'error'` 출력과 같은 함수(`execution-engine.service.ts` 의 `finalizeErrorPortNode`)가 맡는다. 이렇게 맞춘 이유는 [throw 한 실패도 `error` 포트를 고른다](#throw-한-실패도-error-포트를-고른다) 에 있다.
-
-`code` 를 이 규칙으로 고른 이유는 [throw 한 실패의 `error.code` 를 반복 결과와 같은 규칙으로 고른다](#throw-한-실패의-errorcode-를-반복-결과와-같은-규칙으로-고른다) 에 있다.
-
-노드 카테고리별 대표 에러 코드는 아래와 같다. 전체 목록은 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md)에 있다.
-
-| 노드 카테고리 | 코드 |
-| --- | --- |
-| HTTP | `HTTP_TRANSPORT_FAILED`, `HTTP_4XX`(따라가지 않은 3xx 포함), `HTTP_5XX`, `HTTP_BLOCKED`(사설망 차단. `integration` 인증의 리다이렉트 한도 초과도 포함). 조건은 [HTTP 요청 노드 출력 「런타임 에러」](../CLE-NODE-INT/CLE-NODE-HTTP-OUTPUT.md#런타임-에러-port-error)가 정한다. |
-| Database | `DB_QUERY_FAILED`, `DB_CONNECTION_ERROR`, `DB_CONSTRAINT_VIOLATION`, `DB_PERMISSION_DENIED`, `DB_HOST_BLOCKED` |
-| Email | `EMAIL_SEND_FAILED`, `EMAIL_HOST_BLOCKED`, `EMAIL_NO_RECIPIENTS` |
-| LLM | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, `LLM_RESPONSE_INVALID`, `MAX_COLLECTION_RETRIES_EXCEEDED` |
-| Code | `CODE_EXECUTION_FAILED`, `CODE_TIMEOUT`, `CODE_MEMORY_LIMIT` |
-| 서브 워크플로우 | `SUB_WORKFLOW_FAILED`, `SUB_WORKFLOW_NOT_FOUND`, `SUB_WORKFLOW_TIMEOUT`, `SUB_WORKFLOW_QUEUE_FAILED`, `WORKFLOW_FORBIDDEN_WORKSPACE`. 어떤 실패가 어떤 코드인지는 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md)가 정한다. |
+고정 · 동적 에러 포트, `port: 'error'` 출력과 throw 한 실패의 라우팅 규칙, 노드 카테고리별 대표 에러 코드는 [노드 에러 처리 — 에러 포트로 라우팅](CLE-NODE-ERROR-PORT.md#2-에러-포트로-라우팅) 이 정한다. `error` 포트에 연결선이 없으면 워크플로우 중단으로 대신 처리하며 재개 턴에는 예외가 있다.
 
 ### 3. 노드 재시도 설정
 
@@ -196,10 +160,6 @@ flowchart TD
 
 컨테이너와 Parallel 에는 이미 `config.errorPolicy` 라는 항목 단위 정책이 있다. 노드 전체에 거는 정책을 사용자 가이드 용어집처럼 "에러 정책" 으로 부르면 이 키와 이름이 부딪힌다. 그래서 노드 정책은 "에러 처리 정책", 컨테이너 정책은 "항목 에러 정책" 으로 부른다. 결정 경위는 [용어 사전](../CLE-GLOSSARY.md)의 Rationale 에 있다.
 
-### 런타임 에러만 에러 포트로 보내는 이유
-
-통합 노드의 사설망 차단과 자격 증명 해석 실패를 런타임 에러 포트로 보내기로 한 결정의 근거는 [노드 출력 규약](CLE-NODE-OUTPUT.md#rationale)에 있다. 사용자가 `error` 포트로 분기해 복구할 수 있게 하려는 결정이다.
-
 ### 두 키가 함께 있는 이유
 
 `config.errorHandling` 은 노드 핸들러 호출의 실패를, `config.errorPolicy` 는 반복 회차나 병렬 분기를 실행하는 단계의 실패를 다룬다. 한 노드의 한 실패에 두 키가 함께 걸리지 않으므로 ForEach·Map·Parallel 에 두 키를 함께 둔다.
@@ -242,7 +202,7 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 
 결정일: 2026-11-06
 
-이 문서는 노드 건너뛰기(`skip_node`)의 출력을 `null` 로 적었지만 엔진은 건너뛴 노드의 출력을 실행 캐시에 쓰지 않는다. 그래서 문서를 엔진 동작에 맞췄다(NERV Task `CLE-T-HW2GKD`). 다음 노드가 받는 값은 `null` 이 아니라 빈 값(`undefined`)이다. 활성화되는 연결선은 [아래 결정](#고른-포트가-없는-출력은-error-연결선을-열지-않는다)을 따른다.
+이 문서는 노드 건너뛰기(`skip_node`)의 출력을 `null` 로 적었지만 엔진은 건너뛴 노드의 출력을 실행 캐시에 쓰지 않는다. 그래서 문서를 엔진 동작에 맞췄다(NERV Task `CLE-T-HW2GKD`). 다음 노드가 받는 값은 `null` 이 아니라 빈 값(`undefined`)이다. 활성화되는 연결선은 [에러 포트 문서의 결정](CLE-NODE-ERROR-PORT.md#고른-포트가-없는-출력은-error-연결선을-열지-않는다)을 따른다.
 
 기각한 대안은 엔진이 `null` 을 쓰게 바꾸는 안이다. 출력을 쓰면 Parallel 결과 노드 판정(REQ-PARALLEL-030)이 건너뛴 노드를 후보로 보게 되고 실행 캐시를 읽는 다른 규칙도 함께 바뀐다.
 
@@ -263,47 +223,3 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 - 원래 클래스 이름을 `error.details.name` 에 함께 남긴다: 옛 분기를 옮기기는 쉽다. 하지만 [노드 출력 규약 3.2.1](CLE-NODE-OUTPUT.md#321-details-의-공통-표준-필드) 에 없는 공통 필드를 새로 만들어야 한다. 지금 이 값을 읽는 길은 표현식 하나뿐이라 그 비용이 얻는 값보다 크다고 봤다.
 - 바꾸지 않고 `error.name` 을 예외로 둔다: 카탈로그 밖 값이 계속 나가고 반복 결과와 값이 갈린다.
 - 카탈로그에 없는 실패에 이 정책 전용 새 코드를 쓴다: 카탈로그 등재를 먼저 해야 하고 같은 실패가 반복 결과(`UNKNOWN_ERROR`)와 다른 코드를 낸다. 질문에 예로 든 `NODE_EXECUTION_FAILED` 는 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) §6.6 이 노드 출력에 더 이상 쓰지 않는다고 적은 옛 코드라 그대로 쓸 수도 없다.
-
-### throw 한 실패도 `error` 포트를 고른다
-
-결정일: 2026-11-14
-
-**결정**: 핸들러가 throw 한 실패에 `route_to_error_port` 가 걸리면 엔진은 출력에 `error` 포트를 고르고 `port: 'error'` 출력과 같은 마감(`finalizeErrorPortNode`)을 쓴다. `error` 연결선만 활성화하고 연결선이 없으면 `ERROR_PORT_FALLBACK` 으로 중단한다. 노드 실행 기록에 출력과 `error.code` 를 남기고 `NODE_FAILED` 를 낸다. 사람이 정했다(NERV 질문 `01a1d82a-3276-741c-a192-1e10ec498e81`, NERV Task `CLE-T-0R8F99`).
-
-**근거**: [1. 에러 처리 정책 다섯 가지](#1-에러-처리-정책-다섯-가지) 5번과 [Logic 노드 공통](../CLE-NODE-LOGIC/CLE-NODE-LOGIC-COMMON.md#항목-에러-정책) 규칙 5 는 연결선이 없으면 워크플로우를 중단한다고 적었다. 그런데 엔진은 throw 경로에서 포트를 고르지 않아 출력 연결선을 모두 열었다. 그래서 정상 경로의 다음 노드가 `{ error }` 를 입력으로 받아 실행됐고 고정 `error` 포트가 있는 노드는 정상 분기와 에러 분기가 함께 실행됐다. 같은 정책이 실패를 throw 했는지 `error` 포트로 돌려줬는지에 따라 다르게 동작하지 않도록 두 경로를 맞췄다.
-
-**기존 워크플로우 영향**: 고정 `error` 포트가 있는 노드([노드 출력 규약 Principle 3](CLE-NODE-OUTPUT.md#principle-3-에러-계약)의 3.3)에 이 정책을 건 워크플로우는 이제 에러 분기만 실행한다. 고정 `error` 포트가 없는 노드에는 같은 날 동적 에러 포트가 생겨 에러 분기를 이을 수 있다(NERV Task `CLE-T-K0Y546`). 그 포트에 연결선을 잇지 않았으면 throw 한 실패에서 `ERROR_PORT_FALLBACK` 으로 중단한다. 전에는 다음 노드가 실행됐다. 노드 실행 기록에도 출력과 `error.code` 가 남는다. 바뀐 동작은 사용자 가이드(에러 처리)에 안내했다.
-
-**기각한 대안** (2026-11-14 사용자 선택):
-
-- 문서를 지금 동작에 맞춘다: 정상 분기와 에러 분기가 함께 실행되는 동작이 규칙으로 남는다.
-- 고정 `error` 포트가 있는 노드만 고친다: 고정 포트가 없는 노드는 연결선이 없어도 다음 노드가 실행되는 동작이 남고 문서에 예외를 하나 더 적어야 한다.
-- 동적 에러 포트를 구현할 때까지 미룬다: 그동안 고정 포트가 있는 노드에서 두 분기가 함께 실행된다.
-
-### 고른 포트가 없는 출력은 `error` 연결선을 열지 않는다
-
-결정일: 2026-11-14
-
-**결정**: 엔진은 노드 출력에 고른 포트(`_selectedPort`)가 없거나 빈 배열이면 `error` 연결선만 막고 나머지 연결선은 연다(`graph-traversal.service.ts` 의 `isPortFiltered`). 모든 노드와 정책에 같은 규칙을 쓴다. 그래서 정상 성공한 노드, 노드 건너뛰기 노드, 기본 출력 사용 노드의 `error` 연결선은 열리지 않는다. 사람이 정했다(NERV 질문 `01a1da28-58f8-75d5-a951-bf90afb0a263` 의 (a), NERV Task `CLE-T-K0Y546`).
-
-**근거**: 동적 에러 포트가 생기는 노드는 성공할 때 포트를 고르지 않는다. 엔진은 고른 포트가 없으면 출력 연결선을 모두 열었으므로 동적 에러 포트에 이은 에러 분기가 성공할 때도 실행됐다. 고정 `error` 포트가 있는 노드는 성공할 때 `success` 나 `out` 을 직접 골라서 이 문제가 없었다.
-
-**기존 워크플로우 영향**: 노드 건너뛰기나 기본 출력 사용 정책을 건 노드에 `error` 연결선을 이어 둔 워크플로우는 그 연결선이 더는 열리지 않는다.
-
-**기각한 대안** (2026-11-14 사용자 선택):
-
-- (b) `route_to_error_port` 노드만 막는다: 정책을 바꾼 뒤에도 남은 `error` 연결선이 성공할 때 열리는 경로가 남는다.
-- (c) 지금 동작을 둔다: 동적 에러 포트에 이은 노드가 성공할 때도 실행된다.
-
-### 재개 턴의 에러는 에러 포트로 보내지 않는다
-
-결정일: 2026-12-04
-
-입력 대기에서 재개된 멀티턴 AI 노드의 턴이 에러로 끝나면 `port` 가 `error` 여도 규칙 2 ~ 4 로 라우팅하지 않고 노드 실행과 실행을 `failed` 로 마감한다(§2 규칙 7). `port: 'error'` 출력을 경로와 무관하게 같은 규칙으로 다룬다는 앞선 결정([throw 한 실패도 `error` 포트를 고른다](#throw-한-실패도-error-포트를-고른다) 등)의 예외이고 재개 턴과 이어받은 첫 턴에만 둔다.
-
-- 입력 대기 중인 멀티턴 AI 턴의 에러는 실행을 `failed` 로 마감한다는 결정이 이미 있다([실행 상태 머신 — Rationale](../CLE-EXEC/CLE-EXEC-STATE.md#rationale) 의 `waiting_for_input → failed` 결정). 규칙 7 은 그 결정을 에러 포트 규칙 쪽에 적은 것이다.
-- 마지막 턴 재시도는 실행이 `failed` 일 때만 받는다([재시도 전제와 재시도 턴 시작](../CLE-EXEC/CLE-EXEC-STATE-RETRY.md#재시도-전제와-재시도-턴-시작)). 에러 포트로 흐름을 이으면 실행이 `failed` 로 끝나지 않아 재시도할 수 없다.
-- 기각: 재개 턴도 첫 진입 턴처럼 규칙 2 ~ 4 로 라우팅하는 안. 위 두 결정과 어긋난다.
-- 기각: 첫 진입 턴까지 예외를 넓히는 안. 첫 진입 턴은 입력 대기 전이라 `waiting_for_input → failed` 결정이 걸리지 않는다. 다른 노드처럼 에러 포트로 흐름을 잇고, 그때는 실행이 `failed` 가 아니라 재시도하지 않는다.
-- 2026-12-25 에 SOP 에이전트가 이어받은 메시지로 돌리는 첫 턴을 재개 턴과 같이 다루기로 했다(NERV Task `CLE-T-HBTKJ5`). 엔진이 재개 턴 경로로 돌리고 실패하면 마지막 턴 재시도를 받아야 해서다. 메시지를 이어받지 않은 첫 진입에는 지금처럼 규칙 2 ~ 4 를 적용한다.
-
