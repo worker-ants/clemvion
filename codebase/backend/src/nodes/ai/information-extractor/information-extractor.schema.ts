@@ -7,6 +7,10 @@ import { AI_NO_LLM_PROVIDER_MESSAGE } from '../llm-provider-rule';
 import { buildSystemContextSchemaFields } from '../shared/system-context-schema.js';
 import { buildConversationContextSchemaFields } from '../shared/conversation-context-schema.js';
 import { buildAgentMemorySchemaFields } from '../shared/agent-memory-schema.js';
+import {
+  DEFAULT_EXTRACTOR_MAX_TURNS,
+  DEFAULT_MAX_COLLECTION_RETRIES,
+} from '../shared/multi-turn-settings.js';
 
 const fieldDefSchema = z.object({
   name: z.string().meta({ ui: { label: 'Name', widget: 'text' } }),
@@ -93,7 +97,7 @@ export const informationExtractorNodeConfigSchema = z
     maxTurns: z
       .number()
       .int()
-      .default(10)
+      .default(DEFAULT_EXTRACTOR_MAX_TURNS)
       .meta({
         ui: {
           label: 'Max Turns',
@@ -106,7 +110,7 @@ export const informationExtractorNodeConfigSchema = z
       .number()
       .int()
       .min(0)
-      .default(3)
+      .default(DEFAULT_MAX_COLLECTION_RETRIES)
       .meta({
         ui: {
           label: 'Max Collection Retries',

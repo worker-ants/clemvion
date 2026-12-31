@@ -2,19 +2,19 @@
 id: "CLE-INT-STATUS"
 title: "통합 상태와 만료 알림"
 type: "feature"
-version: 17
+version: 18
 status: "approved"
 requirements: ["REQ-INTSTAT-001", "REQ-INTSTAT-002", "REQ-INTSTAT-003", "REQ-INTSTAT-004", "REQ-INTSTAT-005", "REQ-INTSTAT-006", "REQ-INTSTAT-007", "REQ-INTSTAT-008", "REQ-INTSTAT-009", "REQ-INTSTAT-010", "REQ-INTSTAT-011", "REQ-INTSTAT-012", "REQ-INTSTAT-013", "REQ-INTSTAT-014", "REQ-INTSTAT-015", "REQ-INTSTAT-016", "REQ-INTSTAT-017", "REQ-INTSTAT-018", "REQ-INTSTAT-019", "REQ-INTSTAT-020", "REQ-INTSTAT-021", "REQ-INTSTAT-022", "REQ-INTSTAT-023", "REQ-INTSTAT-024", "REQ-INTSTAT-025", "REQ-INTSTAT-026", "REQ-INTSTAT-027", "REQ-INTSTAT-028", "REQ-INTSTAT-029", "REQ-INTSTAT-030", "REQ-INTSTAT-031", "REQ-INTSTAT-032", "REQ-INTSTAT-033", "REQ-INTSTAT-034", "REQ-INTSTAT-035", "REQ-INTSTAT-036", "REQ-INTSTAT-037", "REQ-INTSTAT-038", "REQ-INTSTAT-039", "REQ-INTSTAT-040"]
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "1d5b69de48f74ebb0e50a562ad18bee984f813a684e1225b3e8d8a7a01a6010a"
+content_hash: "1f5349d211fe2c154e3e2f5def832596cf97c0b206262e8abca21754cea7a351"
 read_as: "approved_fallback"
-task: "CLE-T-SYTHXE"
+task: "CLE-T-48MDW2"
 source_paths: ["spec/2-navigation/4-integration.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md", "spec/data-flow/5-integration.md"]
-mirror_sha256: "89014eadceaeb52e3235b1f576cfe92f4c8e463034dfd8a0ab6b87f2b1a2afd5"
-etag: "sha256-52195a2aad2eb6f176dc4ac4cfaa40462619922139ec291f017dfaf28244c7fd"
+mirror_sha256: "b01ad187c0b58f036abac50e851ee651d79230e744dca9caca9ee2389cf976e8"
+etag: "sha256-35d8dfb96beb5aa18b16fece6a33a9f0631ce61c5847ae64a39fe2c8b0f93ef6"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/2-navigation/4-integration.md` (§2.2~§2.4 상태 표시·주의 필요, §6, §11, 관련 Rationale), `spec/data-flow/5-integration.md` (§1.4, §3), `spec/4-nodes/4-integration/_product-overview.md` (§2.3, INT-AU-07), `spec/2-navigation/_product-overview.md` (NAV-IN-05) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -46,10 +46,10 @@ etag: "sha256-52195a2aad2eb6f176dc4ac4cfaa40462619922139ec291f017dfaf28244c7fd"
 - REQ-INTSTAT-005 WHEN 설치 대기 통합이 설치 토큰 발급 뒤 24시간 안에 연결되지 않으면 THE SYSTEM SHALL 상태를 `expired`, 사유를 `install_timeout` 으로 바꾸고 설치 토큰을 지운다.
 - REQ-INTSTAT-006 IF 설치 대기 통합의 OAuth 콜백 처리가 실패하면 THE SYSTEM SHALL 상태와 설치 토큰을 보존하고 `status_reason` 과 `last_error` 만 갱신한다.
 - REQ-INTSTAT-007 WHEN refresh token 자체가 무효(`invalid_grant`)라 토큰 갱신이 실패하면 THE SYSTEM SHALL 상태를 `error`, 사유를 `auth_failed` 로 바꾼다.
-- REQ-INTSTAT-008 WHEN 노드 실행이나 토큰 갱신 중 transport 실패가 3회 연속 나면 THE SYSTEM SHALL 상태를 `error`, 사유를 `network` 로 바꾸고 연속 실패 카운터를 0 으로 되돌린다. 노드 취소 신호로 생긴 `AbortError` 는 transport 실패로 세지 않는다. [연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#결과와-에러)의 호출자가 취소 신호로 건 시한에 끊긴 호출(`timedOut`)도 세지 않는다. 요청 자체 타임아웃은 응답 본문을 읽는 중에 걸려도 transport 실패로 센다([노드 취소 — 노드별 적용](../CLE-EXEC/CLE-EXEC-CANCEL-NODES.md#fetch-자체-타임아웃과의-연쇄)). (부분 구현)
+- REQ-INTSTAT-008 WHEN 노드 실행이나 토큰 갱신 중 transport 실패가 3회 연속 나면 THE SYSTEM SHALL 상태를 `error`, 사유를 `network` 로 바꾸고 연속 실패 카운터를 0 으로 되돌린다. 노드 취소 신호로 생긴 `AbortError` 는 transport 실패로 세지 않는다. [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#결과와-에러)의 호출자가 취소 신호로 건 시한에 끊긴 호출(`timedOut`)도 세지 않는다. 요청 자체 타임아웃은 응답 본문을 읽는 중에 걸려도 transport 실패로 센다([노드 취소 — 노드별 적용](../CLE-EXEC/CLE-EXEC-CANCEL-NODES.md#fetch-자체-타임아웃과의-연쇄)). (부분 구현)
 - REQ-INTSTAT-009 WHEN 노드 실행 중 403 과 서비스별 권한 부족 신호를 받으면 THE SYSTEM SHALL 상태를 `error`, 사유를 `insufficient_scope` 로 바꾼다. (원본: INT-AU-07) (부분 구현)
 - REQ-INTSTAT-010 WHEN 통합 사유가 `insufficient_scope` 이면 THE SYSTEM SHALL 상세 화면에 누락 권한 범위 배지와 추가 권한 요청 동작을 보인다. (원본: INT-AU-07)
-- REQ-INTSTAT-011 WHEN 외부 MCP 서버 호출이 인증 실패로 끝나면 THE SYSTEM SHALL 상태를 `error`, 사유를 `auth_failed` 로 바꾼다.
+- REQ-INTSTAT-011 WHEN AI 에이전트의 외부 MCP 도구 호출이나 SOP 도구 실행기의 외부 MCP 요청이 인증 실패로 끝나면 THE SYSTEM SHALL 상태를 `error`, 사유를 `auth_failed` 로 바꾼다. 절차집 편집기의 도구 목록 조회와 연결 테스트는 상태를 바꾸지 않는다([인증 실패 상태 전환](CLE-INT-MCP-ERROR.md#인증-실패-상태-전환)).
 - REQ-INTSTAT-012 WHEN 통합 재인증이나 자격 증명 교체가 성공하면 THE SYSTEM SHALL `expired`·`error` 통합을 `connected` 로 되돌린다.
 - REQ-INTSTAT-013 WHEN OAuth 가 아닌 통합에 통합 재인증을 요청하면 THE SYSTEM SHALL OAuth 왕복 없이 바로 `connected` 로 되돌린다.
 - REQ-INTSTAT-014 IF 사용자가 삭제 동작을 하지 않았으면 THE SYSTEM SHALL 통합을 자동으로 삭제하지 않는다. 개인 통합의 통합 소유자가 워크스페이스를 나가거나 제거될 때 그 개인 통합을 지우는 것(REQ-INTMGMT-065)은 예외다.
@@ -182,7 +182,7 @@ etag: "sha256-52195a2aad2eb6f176dc4ac4cfaa40462619922139ec291f017dfaf28244c7fd"
 
 결정일: 2026-12-03
 
-2026-12-03 에 연속 전송 실패 요구사항(REQ-INTSTAT-008)에 실행 층 시한 예외를 더했다. [연동 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 쓰는 호출자는 429 대기와 재시도까지 묶은 시한을 취소 신호로 건다. [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-CALL.md)가 호출 하나에 거는 30초가 그렇다. 이 시한은 호출자가 정한 값이라 외부 서비스와의 연결이 끊긴 신호가 아니다. 세면 시한에 몇 번 걸린 것만으로 멀쩡한 통합이 `error(network)` 가 되고 그 통합을 쓰는 실행이 모두 막힌다.
+2026-12-03 에 연속 전송 실패 요구사항(REQ-INTSTAT-008)에 실행 층 시한 예외를 더했다. [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)을 쓰는 호출자는 429 대기와 재시도까지 묶은 시한을 취소 신호로 건다. [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-CALL.md)가 호출 하나에 거는 30초가 그렇다. 이 시한은 호출자가 정한 값이라 외부 서비스와의 연결이 끊긴 신호가 아니다. 세면 시한에 몇 번 걸린 것만으로 멀쩡한 통합이 `error(network)` 가 되고 그 통합을 쓰는 실행이 모두 막힌다.
 
 - 요청 자체 타임아웃은 지금처럼 센다. 클라이언트가 요청 하나에 건 한도라 외부 서비스가 제때 답하지 않은 것이다. 이 타임아웃은 넘겨받은 신호가 살아 있는 동안 끊기므로 클라이언트가 취소와 가른다.
 - 실행 층은 `AbortSignal.timeout` 이 싣는 `TimeoutError` 를 `OpFailure`(`timedOut: true`)로 바꾼다. 취소로 다시 던지는 것은 노드 신호가 중단된 경우뿐이라 시한은 취소로 세지 않는다([실행 층 「결과와 에러」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md#결과와-에러)).

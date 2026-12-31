@@ -2,19 +2,19 @@
 id: "CLE-INT-AUTH"
 title: "서비스별 인증 방식과 자격 증명"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "17244a42620bd9c40f87f45e8469270f95f26bda07ac48a132722d656b5adf9f"
+content_hash: "e1c13b9f49bf81a8b6894801b41cfbdcc53dab11b83e11f0b702bdc8ffb06bb8"
 read_as: "approved_fallback"
-task: "CLE-T-6ZE6TF"
+task: "CLE-T-48MDW2"
 source_paths: ["spec/2-navigation/4-integration.md"]
-mirror_sha256: "909aa4c1fdd6916222c5e6e67cea8028996866b9a66348d4130e527f176563e0"
-etag: "sha256-0964df09811da6aa096ab34c78fd7193903cacc794281b3ca7fe0ba129a9fe45"
+mirror_sha256: "238ca418b2ad70172ed8aad94f496e20346cf36278175f6c10ef0f3f49bdeff6"
+etag: "sha256-5a17baeb4714b3181c91d3ccf7a9662dd7b9fd9523051b2a4e2379a4297113e1"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/4-integration.md` (§5 와 연결 테스트 Rationale 네 절) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -229,7 +229,7 @@ MCP 서버는 OAuth refresh token 을 갖지 않으므로 `token_expires_at` 이
 | HTTP 응답을 받음(상태 코드와 상관없음) | `success: true`. 받은 상태 코드를 `statusCode` 로 싣는다. 화면에 상태 코드와 함께 경로와 인증이 맞는지는 확인하지 않았다고 안내한다 |
 | host 가 SSRF 가드에 차단됨 | `HTTP_BLOCKED` |
 | 이름 풀이 · 연결 · TLS 실패, 시간 초과, 가드 고장 | `HTTP_CONNECT_FAILED`. 가드 고장의 문구는 HTTP/REST 와 같다 |
-| 웹훅 발송이 [보내기 전에 거르는 값](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md#요청-만들기)(`http` · `https` 가 아닌 `url`, 헤더로 쓸 수 없는 `default_headers` 등) | `INTEGRATION_INCOMPLETE`. 요청을 보내지 않는다 |
+| 웹훅 발송이 [보내기 전에 거르는 값](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md#요청-만들기)(`http` · `https` 가 아닌 `url`, 헤더로 쓸 수 없는 `default_headers` 등) | `INTEGRATION_INCOMPLETE`. 요청을 보내지 않는다. `Content-Length` 가 본문 길이와 다른 것은 발송에서만 걸린다 |
 
 실패 메시지에는 `url` 의 경로와 질의를 싣지 않는다. 비밀값이 들어 있을 수 있다. `statusCode` 는 부가 정보라 웹훅 테스트가 성공했을 때만 싣고 그 밖에는 키를 생략한다([부재 표현](../CLE-API/CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략) 기준 (b)).
 
@@ -301,7 +301,7 @@ Webhook 은 2026-12-26 에 [바꿨다](#웹훅-연결-테스트는-head-로-닿�
 - 위에 적은 404 · 405 때문에 상태 코드로 실패를 가르지 않는다. 닿지 않는 주소와 TLS 문제는 걸러지고 경로와 인증은 첫 발송에서 드러난다.
 - 받는 서버가 내려가 있으면 자격 증명 교체도 막힌다. HTTP/REST 와 같다.
 - 상태 코드가 결과를 바꾸지 않으므로 인증 값이 든 기본 헤더를 보낼 까닭이 없다. 리다이렉트도 따라가지 않는다. 발송도 [따라가지 않는다](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md).
-- 코드는 HTTP/REST 연결 테스트와 함께 쓴다. 상태 코드 표시는 [받아들인 탐색 위험](CLE-INT-MANAGE-RUN.md#연결-테스트의-탐색-위험을-받아들인다) 안이다.
+- 코드는 HTTP/REST 연결 테스트와 함께 쓴다. 둘 다 HTTP 요청을 보내므로 실패가 같은 갈래로 나뉜다. 상태 코드 표시는 [받아들인 탐색 위험](CLE-INT-MANAGE-RUN.md#연결-테스트의-탐색-위험을-받아들인다) 안이다.
 - 기각: 시험용 본문을 보내는 안. 받는 쪽에 접수가 생긴다.
 - 기각: 이름 풀이와 TLS 까지만 확인하는 안. HTTP 로 답하지 않는 서버도 성공이 된다.
 

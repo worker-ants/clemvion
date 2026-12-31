@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON-ERROR"
 title: "통합 노드 공통 — 에러 코드와 사설망 차단"
 type: "convention"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-INT-COMMON"]
 area: "CLE-NODE-INT"
-content_hash: "814b537facc1e890042aa628dd6cd6a46b56a9e6a3f68dee928ee988a8fc844b"
+content_hash: "6492a0e86fc960d51f2f7c6095f03da1dc4782d861c64590290f56f229d86542"
 read_as: "approved_fallback"
-task: "CLE-T-R552S8"
+task: "CLE-T-48MDW2"
 source_paths: []
-mirror_sha256: "f503efa8e98301f77d62a8537ef205c7110e3a7f393069b0a82b7519720f1804"
-etag: "sha256-7354f31f024aeeb7cad2a55ed3d8916e1c288612512b4ad89e56c4b832c9ed94"
+mirror_sha256: "99c752cd9fe6f94ac672858c5192c5121ad044bfd2a04da9bea5835ff9901cae"
+etag: "sha256-b02feb5d11986b2342c5d6f5ae7f4b7b9aebf72f93b3c8585bc5932de515c0d1"
 ---
 ## 개요
 
@@ -26,7 +26,7 @@ etag: "sha256-7354f31f024aeeb7cad2a55ed3d8916e1c288612512b4ad89e56c4b832c9ed94"
 |------|------|
 | `INTEGRATION_TYPE_MISMATCH` | 참조한 통합의 `serviceType` 이 노드 기대 유형과 다르다. `assertUsable` 이 `IntegrationError` 를 던진다 |
 | `INTEGRATION_NOT_CONNECTED` | 통합 상태가 `connected` 가 아니다(`expired`, `error`, `pending_install`). `assertUsable` 이 `IntegrationError` 를 던진다 |
-| `INTEGRATION_INCOMPLETE` | credentials JSONB 에 서비스별 필수 필드가 없다. 각 핸들러가 자격 증명을 검증할 때 `IntegrationError` 를 던진다 |
+| `INTEGRATION_INCOMPLETE` | credentials JSONB 에 서비스별 필수 필드가 없다. 각 핸들러가 자격 증명을 검증할 때 `IntegrationError` 를 던진다. SOP 의 [웹훅 발송](CLE-NODE-INT-COMMON-OPS-MSG.md#요청-만들기)과 [MCP 호출](CLE-NODE-INT-COMMON-OPS-MCP.md#실패-분류)은 값이 있어도 요청에 쓸 수 없으면 낸다 |
 | `INTEGRATION_CALL_FAILED` | 분류되지 않은 그 밖의 실패. `IntegrationError` 가 아닌 예외의 기본 코드다(`toLogError` fallback). 사설망 차단 가드가 차단 판정(`SsrfBlockedError`)이 아닌 오류를 던진 경우(가드 자체의 고장)도 이 코드로 나온다. HTTP Request 는 preflight 와 리다이렉트 홉에서 모두 이 코드를 낸다([사설망 차단](#사설망-차단)) |
 | `INTEGRATION_SERVICE_UNAVAILABLE` | `IntegrationsService` 미주입 또는 workspace context 누락(배포 구성 에러). 에러 포트로 내보낸다. Send Email 노드도 워크스페이스 누락은 이 코드로 낸다. 서비스 미주입이면 수신자가 있을 때 `requires_integration` 상태를 돌려준다([핸들러 실행 계약](CLE-NODE-INT-COMMON-HANDLER.md#서비스-미주입과-워크스페이스-누락)) |
 | `HTTP_ORIGIN_MISMATCH` | 실행 층의 HTTP 호출이 `baseUrlOnly` 인데 이은 URL 의 origin 이 연결 `base_url` 의 origin 과 다르거나 `base_url` 이 없다. 보내지 않는다. SOP 도구 실행기의 HTTP 바인딩만 쓰고 노드 출력에는 나오지 않는다. `HTTP_BLOCKED` 는 주소 차단 판정이고 이 코드는 연결 범위를 벗어난 구성 문제다([실행 층 「결과와 에러」](CLE-NODE-INT-COMMON-OPS.md#결과와-에러)) |
@@ -134,7 +134,6 @@ NERV Task `CLE-T-PT5YB5` 에서 연결 시점 판정이 없던 경로(LLM · Dat
 - 드라이버마다 소켓을 바꿀 길은 있다. pg · mysql2 는 `stream` 팩토리를, nodemailer 는 `getSocket` 훅을 받는다(2026-11-20 로컬 설치본 pg 8.22 · mysql2 3.23 · nodemailer 9.0 기준). 그런데 소켓을 바꾸면 TLS 래핑과 연결 풀 동작을 다시 검증해야 해서 경로마다 작업이 크다.
 - nodemailer 는 `dns.resolve4` · `dns.resolve6` 을 먼저 쓰는 자체 해석을 한다. 공용 헬퍼(`createGuardedLookupDispatcher`)는 OS 해석기(getaddrinfo)로 푼 주소를 판정하므로 해석 경로가 다르다.
 - 그동안은 연결 전 사전 검사(`assertSafeOutboundHostResolved`)와 egress 방화벽으로 보완한다.
-- 후속 Task 는 경로마다 하나다. Database Query 는 NERV Task `CLE-T-691T4G`, Send Email 은 NERV Task `CLE-T-PTCRM4` 다.
 
 ### Database Query · Send Email 에도 연결 시점 판정을 넣는다
 

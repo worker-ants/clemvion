@@ -10,8 +10,8 @@ import {
 } from '../../integration/cafe24/metadata/index';
 
 /**
- * AI Agent 저장 시점(config-time) 도구 payload 예산 경고 (spec §4.2 · §10,
- * cross-node-warning-rules §5 · §8) 단위. connected cafe24/makeshop 정적 카탈로그
+ * AI 에이전트 노드의 도구 payload 예산 경고(`ai_agent:tool-payload-budget`, CLE-NODE-AGENT-TOOLS 「도구 정의 크기 예산」 ·
+ * CLE-WF-WARN 「등록된 규칙」) 단위. connected cafe24/makeshop 정적 카탈로그
  * + presentation 재현, best-effort skip(비-connected·generic MCP·미로드), 배치
  * 통합 조회(단일 호출), soft→warning / hard→(strict)error 승격, per-node 1건을 고정한다.
  */

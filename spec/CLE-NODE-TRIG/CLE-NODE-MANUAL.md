@@ -2,19 +2,19 @@
 id: "CLE-NODE-MANUAL"
 title: "수동 트리거 노드"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-MANUAL-001", "REQ-MANUAL-002", "REQ-MANUAL-003", "REQ-MANUAL-004", "REQ-MANUAL-005", "REQ-MANUAL-006", "REQ-MANUAL-007", "REQ-MANUAL-008", "REQ-MANUAL-009", "REQ-MANUAL-010", "REQ-MANUAL-011", "REQ-MANUAL-012", "REQ-MANUAL-013", "REQ-MANUAL-014", "REQ-MANUAL-015", "REQ-MANUAL-016", "REQ-MANUAL-017", "REQ-MANUAL-018", "REQ-MANUAL-019", "REQ-MANUAL-020", "REQ-MANUAL-021", "REQ-MANUAL-022", "REQ-MANUAL-023", "REQ-MANUAL-024", "REQ-MANUAL-025", "REQ-MANUAL-026"]
 basis_superseded: false
 parent: "CLE-NODE-TRIG"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-TRIG"]
 area: "CLE-NODE-TRIG"
-content_hash: "07e56aafac760b3b796c43826f9d4fc9621b5969a183ce4a53741860ed1932fe"
-read_as: "approved"
-task: null
+content_hash: "8ca15f2e1b5aa2b6cd92bdd13970add875e09ee9c4b99224ee20fff02230d143"
+read_as: "approved_fallback"
+task: "CLE-T-2Y7K56"
 source_paths: ["spec/4-nodes/7-trigger/1-manual-trigger.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "6b2003bdf8ea85119a6ee90963ee6d98311781d05207896a0d56ffb7c0018e0b"
-etag: "sha256-3f620726e41c573d84bdea8c6fcd774bd7308941a63b2e085cc3c542f3d04431"
+mirror_sha256: "5fc326d314aba6f07628da4fceef60079236e0146ae59ac995e7ee20c55d977f"
+etag: "sha256-5674e71cb34aaf506ee8354343f7981d1a45ae8ae5ff2ee6ba32c450d81ae620"
 ---
 > 구현 상태: 부분 구현(설정 요약은 미구현) · 원문: `spec/4-nodes/7-trigger/1-manual-trigger.md`, `spec/4-nodes/_product-overview.md` (§3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -53,7 +53,7 @@ etag: "sha256-3f620726e41c573d84bdea8c6fcd774bd7308941a63b2e085cc3c542f3d04431"
 - REQ-MANUAL-023 WHILE 웹훅·스케줄 진입 경로인 동안 THE SYSTEM SHALL 마스킹 표시 재제출 검사를 하지 않는다.
 - REQ-MANUAL-024 WHEN 파라미터 검증 실패로 400 을 응답하면 THE SYSTEM SHALL `{ error: { code, message, requestId, details } }` 에러 응답 봉투로 보내고 내부 사유를 `details[]` 의 `UPPER_SNAKE_CASE` 필드 코드로 바꿔 싣는다.
 - REQ-MANUAL-025 WHEN 캔버스에 수동 트리거 노드를 그리면 THE SYSTEM SHALL 파라미터 개수를 `Parameters: N` 또는 `(none)` 으로 요약해 보인다. (미구현)
-- REQ-MANUAL-026 WHEN 웹훅 진입 입력에 최상위 `identity` 가 있으면 THE SYSTEM SHALL 그 값을 바꾸지 않고 `output.identity` 로 싣고 수동 · 스케줄 · 재실행 경로에서는 `output.identity` 를 싣지 않는다.
+- REQ-MANUAL-026 WHEN 웹훅 진입 입력에 최상위 `identity` 가 있으면 THE SYSTEM SHALL 그 값을 바꾸지 않고 `output.identity` 로 싣고 수동 · 스케줄 · 재실행 경로에서는 `output.identity` 를 싣지 않되 [단일 노드 실행](../CLE-EXEC/CLE-EXEC-RUN-START.md#단일-노드-실행)이 이전 실행에서 되살린 출력의 값은 지우지 않는다.
 
 ## 설정
 
@@ -213,7 +213,7 @@ flowchart TD
 
 | 필드 | 타입 | 출처 | 설명 |
 | --- | --- | --- | --- |
-| `output.identity` | object | 런타임, 웹채팅 시작 검증 | 웹채팅 인스턴스로 시작한 실행에만 있다. 고객 식별 모드와 관계없이 있고, 모드가 `off` 면 사유 `disabled` 인 미검증 값이다. 인증 웹훅 · 공개 웹훅 · 수동 · 스케줄 · 재실행 경로와 서브 워크플로우 안에는 없다. 원래 입력 재실행도 `identity` 를 지운 입력으로 돈다([재실행 — 정책](../CLE-EXEC/CLE-EXEC-RERUN-POLICY.md#고객-식별을-이어받지-않는다)). |
+| `output.identity` | object | 런타임, 웹채팅 시작 검증 | 웹채팅 인스턴스로 시작한 실행에만 있다. 고객 식별 모드와 관계없이 있고, 모드가 `off` 면 사유 `disabled` 인 미검증 값이다. 인증 웹훅 · 공개 웹훅 · 수동 · 스케줄 · 재실행 경로와 서브 워크플로우 안에는 없다. 원래 입력 재실행도 `identity` 를 지운 입력으로 돈다([재실행 — 정책](../CLE-EXEC/CLE-EXEC-RERUN-POLICY.md#고객-식별을-이어받지-않는다)). 단일 노드 실행이 되살린 상류 출력에는 있을 수 있다. |
 | `output.identity.userId` | string / null | 런타임, 웹채팅 시작 검증 | 서명으로 검증한 회원 ID. `verified` 가 `true` 일 때만 값이 있다. |
 | `output.identity.verified` | boolean | 런타임, 웹채팅 시작 검증 | 서명 검증에 성공했는지. |
 | `output.identity.method` | `'hmac'` / null | 런타임, 웹채팅 시작 검증 | 검증 방식. 검증하지 않았거나 실패했으면 null 이다. HTTP 메서드(`output.request.method`)와 이름만 같다. |
@@ -231,7 +231,7 @@ flowchart TD
 
 ### 검증 사유 코드
 
-검증 실패 사유는 `validateTriggerParameterSchema`·`resolveTriggerParameters` 가 enum 코드 하나로 낸다. 저장 검증은 이를 `parameters.<field>: <reason>` 형태로 평평하게 펼친다. 사람이 읽는 긴 문장이 아니라 안정적인 기계용 사유 코드다. 기준은 `codebase/backend/src/modules/execution-engine/utils/resolve-trigger-parameters.ts` 다.
+검증 실패 사유는 `validateTriggerParameterSchema`·`resolveTriggerParameters` 가 enum 코드 하나로 낸다. 저장 검증은 이를 `parameters.<field>: <reason>` 형태로 평평하게 펼친다. 기준은 `codebase/backend/src/modules/execution-engine/utils/resolve-trigger-parameters.ts` 다.
 
 | 조건 | 사유 코드 | 시점 |
 | --- | --- | --- |
@@ -320,7 +320,7 @@ flowchart TD
 
 그래서 문자열이 살아 있는 원본을 먼저 보고, 해석한 뒤 한 번 더 본다. 두 검사 모두 대상 키를 원본 기준으로 잡는다. 그래야 `defaultValue` 로 채운 값을 막지 않는다.
 
-이 규칙을 "해석한 직후" 한 시점으로 되돌리지 않는다. 첫 구현이 그랬고, boolean 우회를 리뷰어 셋이 따로따로 잡아야 했다. 눈에 잘 띄지 않는 종류의 결함이다.
+이 규칙을 "해석한 직후" 한 시점으로 되돌리지 않는다. 첫 구현이 그래서 boolean 우회가 있었다.
 
 두 단계를 합쳐 한 번에 던지지 않는 이유도 같다. 원본 단계에서 걸린 뒤에도 해석을 계속하면 `coerce_failed` 가 섞여 안내가 다시 흐려진다.
 
@@ -328,7 +328,7 @@ flowchart TD
 
 결정일: 2026-08-20
 
-2026-08-20 전까지 `executions.service.ts` 는 내부 사유를 `errors` 키로 던졌다. `GlobalExceptionFilter` 는 `details` 만 읽기 때문에 필드별 내역이 응답에 실리지 않았다. 당시 문서가 에러 응답 봉투 설명에 수동·웹훅만 적은 것은 그 사실을 정확히 반영한 것이었다. `masked_value_resubmitted` 를 더하면서 그 연결을 함께 바로잡았다.
+2026-08-20 전까지 `executions.service.ts` 는 내부 사유를 `errors` 키로 던졌다. `GlobalExceptionFilter` 는 `details` 만 읽기 때문에 필드별 내역이 응답에 실리지 않았다. 당시 문서도 그래서 에러 응답 봉투 설명에 수동·웹훅만 적었다. `masked_value_resubmitted` 를 더하면서 그 연결을 함께 바로잡았다.
 
 ### 과거 버전 복원은 저장 검증을 건너뛴다
 
@@ -338,11 +338,11 @@ flowchart TD
 2. 복원은 새 위반을 만드는 일이 아니라 이미 있던 상태를 다시 만드는 일이다. 위반이 있으면 그 스냅샷을 고쳐 다시 저장하는 순간 일반 저장 검증이 다시 잡는다.
 3. 같은 이유로 `restoreVersion` 은 예약 변수 이름(`variables.__*`) 검증도 함께 건너뛴다(`skipLegacyDataGates` 공통).
 
-이 비대칭은 "저장은 새 데이터 작성이라 엄격하게, 복원은 과거 데이터 재현이라 완화" 라는 명시 정책이고 우회가 아니다. 같은 완화 방식이 적용되는 예약 변수 이름 검증의 설계 근거는 [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md)가 정한다.
+이 차이는 "저장은 새 데이터 작성이라 엄격하게, 복원은 과거 데이터 재현이라 완화" 라는 정책이다. 같은 완화 방식이 적용되는 예약 변수 이름 검증의 설계 근거는 [실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md)가 정한다.
 
 ### 수동 트리거 노드를 패스스루로 보지 않는 이유
 
-옛 노드 요구사항과 일부 문서는 이 노드를 "워크플로우 입력 데이터를 그대로 출력 포트로 넘기는 패스스루" 로 적었다. 실제 노드는 `config.parameters` 스키마로 입력을 검증·기본값 적용·타입 변환한 `output.parameters` 를 내고, 웹훅 경로에서는 `output.request` 로 전송 정보를 다시 묶으며, 엔진 마커를 지운다. 그래서 요구와 카탈로그 설명을 이 문서 기준으로 맞췄다.
+옛 문서는 이 노드를 "워크플로우 입력 데이터를 그대로 출력 포트로 넘기는 패스스루" 로 적었다. 실제 노드는 `config.parameters` 스키마로 입력을 검증·기본값 적용·타입 변환한 `output.parameters` 를 내고, 웹훅 경로에서는 `output.request` 로 전송 정보를 다시 묶으며, 엔진 마커를 지운다. 그래서 요구와 카탈로그 설명을 이 문서 기준으로 맞췄다.
 
 ### 웹채팅 `identity` 는 `output.request` 밖에 둔다
 

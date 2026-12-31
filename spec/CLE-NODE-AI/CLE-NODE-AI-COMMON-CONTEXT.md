@@ -2,27 +2,27 @@
 id: "CLE-NODE-AI-COMMON-CONTEXT"
 title: "AI 노드 공통 — 대화 맥락 · 메모리 · 시스템 컨텍스트"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AI-COMMON"]
 area: "CLE-NODE-AI"
-content_hash: "39ad02b86072c2f9d554b8d620a0431c95dda29eb0840d332971aaea6c5ffe05"
+content_hash: "9687eafb109321078c16c60c8fbce8bfbd765bf950a14019137ec7c40a177d7e"
 read_as: "approved_fallback"
 task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "cff9b8f286dceb39519c79663640d06590cd687df078621ad8c615969f1c7224"
-etag: "sha256-d03603b753e51075d41a3dee8d3b5845569ba66d04fa35bbf3439b06a2bfda21"
+mirror_sha256: "cafbe726fb71b6e0d258dbbc463dbc371a1038205278f55d4f7d99a69ca4a465"
+etag: "sha256-223f1d63b046d2e1d5aed1a769682f47f41bdfe92a17e7da693c9449553b719d"
 ---
 ## 개요
 
-이 문서는 [AI 노드 공통](CLE-NODE-AI-COMMON.md) 의 하위 문서로 세 AI 노드의 대화 맥락 설정, 메모리 전략, 시스템 컨텍스트 접두와 시스템 프롬프트 조립 순서를 정한다.
+이 문서는 [AI 노드 공통](CLE-NODE-AI-COMMON.md) 의 하위 문서로 AI 에이전트 · 텍스트 분류기 · 정보 추출기 노드의 대화 맥락 설정, 메모리 전략, 시스템 컨텍스트 접두와 시스템 프롬프트 조립 순서를 정한다. 이 문서의 「세 노드」 는 이 셋이다. SOP 에이전트 노드에는 이 설정이 없다([AI 노드 공통 「SOP 에이전트 노드」](CLE-NODE-AI-COMMON.md#sop-에이전트-노드)).
 
 ## 대화 맥락 설정
 
-세 AI 노드는 모두 대화 스레드(`ConversationThread`)에 최종 assistant 응답을 누적(push)하고, 대화 맥락 설정(Conversation Context, `contextScope`)에 따라 스레드를 LLM 입력에 자동 주입(inject)한다. 누적은 핸들러의 `pushClassifierTurn`·`pushExtractorTurn` 등이, 주입은 공유 유틸 `shared/conversation-context-injection.ts` 가 맡는다. 누적과 주입의 적용 범위 차이, 노드별 최종 assistant 텍스트 변환 규칙은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 에서 정한다.
+세 노드는 모두 대화 스레드(`ConversationThread`)에 최종 assistant 응답을 누적(push)하고 대화 맥락 설정(Conversation Context, `contextScope`)에 따라 스레드를 LLM 입력에 자동 주입(inject)한다. 누적은 핸들러의 `pushClassifierTurn`·`pushExtractorTurn` 등이, 주입은 공유 유틸 `shared/conversation-context-injection.ts` 가 맡는다. 누적과 주입의 적용 범위 차이, 노드별 최종 assistant 텍스트 변환 규칙은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 에서 정한다.
 
 | 필드 | 타입 | 필수 | 기본값 | 설명 |
 |---|---|---|---|---|
@@ -72,7 +72,7 @@ etag: "sha256-d03603b753e51075d41a3dee8d3b5845569ba66d04fa35bbf3439b06a2bfda21"
 
 ## 시스템 컨텍스트 접두
 
-세 AI 노드는 시스템 프롬프트 앞에 현재 시각과 시간대 같은 실행 환경 정보를 자동으로 붙인다. 이를 시스템 컨텍스트 접두(`includeSystemContext`)라 부른다. LLM 이 "최근 7일", "오늘 자정", "어제 미발송" 같은 시각 추론을 할 때 시간대가 모호해 9시간 틀리는 회귀를 미리 막는다.
+세 노드는 시스템 프롬프트 앞에 현재 시각과 시간대 같은 실행 환경 정보를 자동으로 붙인다. 이를 시스템 컨텍스트 접두(`includeSystemContext`)라 부른다. LLM 이 "최근 7일", "오늘 자정", "어제 미발송" 같은 시각 추론을 할 때 시간대가 모호해 9시간 틀리는 회귀를 미리 막는다.
 
 대화 맥락 설정과는 뜻이 다르다. 대화 맥락 설정은 과거 턴의 user·assistant 메시지를 messages 배열이나 시스템 프롬프트 끝에 붙인다. 시스템 컨텍스트 접두는 지금 시각과 시간대를 시스템 프롬프트 앞에 한 묶음으로 붙인다.
 
@@ -172,7 +172,7 @@ UTC 워크스페이스의 접두 예시:
 
 ### 시스템 컨텍스트 접두를 기본으로 켠 이유
 
-**문제**: 세 AI 노드 어디에도 LLM 에게 지금 시각과 시간대를 자동으로 알려 주는 경로가 없었다. 사용자는 시스템 프롬프트에 `"오늘은 {{ $now }}"` 같은 표현식을 직접 넣어야 했다. 그마저 `$now` 가 UTC ISO8601 이라([실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md)) KST 사용자가 모르는 사이 9시간 어긋난 추론을 받을 수 있었다.
+**문제**: 세 노드 어디에도 LLM 에게 지금 시각과 시간대를 자동으로 알려 주는 경로가 없었다. 사용자는 시스템 프롬프트에 `"오늘은 {{ $now }}"` 같은 표현식을 직접 넣어야 했다. 그마저 `$now` 가 UTC ISO8601 이라([실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md)) KST 사용자가 모르는 사이 9시간 어긋난 추론을 받을 수 있었다.
 
 **결정**: 시스템 프롬프트 앞에 `Current time` 과 `Timezone` 을 자동으로 붙인다. 기본으로 켜고, 섹션 단위로 끌 수 있게 하고, 세 노드 공통 규약으로 둔다.
 

@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-TOOLS"
 title: "AI 에이전트 노드 — 도구와 조건"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "6c3ad694c04a23af1870b7b6d6c80f7718a81754499f675ea9e99e371ff6a673"
+content_hash: "07d3450f06f2549c3c5f5ad7a304293c87fb121e1bb7e527ed63c7b340d81bf6"
 read_as: "approved_fallback"
-task: "CLE-T-G26ZXA"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "b0699116a81ed71d921834a4949a0d54ab9f69322fb6681508015769fd87a562"
-etag: "sha256-e796469cca9ddafd18809035293c03011cd186d8941867521ec06b7c30d2b2c4"
+mirror_sha256: "cfb94d9330cd531bcdff47c6c0f932744f29a6acdd672f93f2dc84f5835dc095"
+etag: "sha256-d057b28b1855716a8324927eba9146c3c8b5dc6f18ab31408b88ef91cfd116a4"
 ---
 ## 개요
 
@@ -82,10 +82,10 @@ LLM 요청에 싣는 도구 정의(스키마) 전체의 직렬화 크기를 예�
 
 **실행 판정**: `AiTurnExecutor.buildTools` 직후(단일 턴·멀티턴 재개 공통 헬퍼)에 판정한다. hard 나 개수 상한을 넘으면 LLM 을 부르기 전에 `TOOL_DEFINITION_PAYLOAD_EXCEEDED` 를 던져 `error` 포트로 보낸다(`details` 구조화, [에러 코드](CLE-NODE-AGENT-ERROR.md#에러-코드)). soft 초과는 로그만 남긴다. 멀티턴은 이 예외를 오케스트레이터까지 올려 `extractAiTurnErrorPayload` 가 `output.error` 를 만든다. 단일 턴은 `buildSingleTurnToolsOrError` 가 try/catch 로 받아 에러 출력을 직접 돌려준다. 이 return·throw 차이는 `AiTurnExecutor` JSDoc 에 적혀 있고 통일은 후속이다.
 
-**예산 초과 경고(조회와 저장)**: `mcpServers`·`presentationTools` 로 다시 만든 추정치가 예산을 넘으면 그래프 경고(rule id `ai_agent:tool-payload-budget`, 기본 severity `warning`)로 알린다([그래프 경고 규칙](../CLE-WF/CLE-WF-WARN.md)).
+**예산 초과 경고(조회와 저장)**: `mcpServers`·`presentationTools` 로 다시 만든 추정치가 예산을 넘거나 도구 개수가 상한을 넘으면 그래프 경고(rule id `ai_agent:tool-payload-budget`, 기본 severity `warning`)로 알린다([그래프 경고 규칙](../CLE-WF/CLE-WF-WARN.md)).
 
 - 경고는 그래프 경고 조회(`GET /workflows/:id/graph-warnings`)와 캔버스 저장 · 버전 복원 응답의 `data.graphWarnings` 에 싣는다. 평가하는 때와 실패했을 때의 동작은 [평가 시점과 3중 가드](../CLE-WF/CLE-WF-WARN.md#평가-시점과-3중-가드)가 정한다. 편집기는 이 경고를 캔버스 노드 배지로 보인다([편집기의 백엔드 전용 경고 표시](../CLE-WF/CLE-WF-WARN.md#편집기의-백엔드-전용-경고-표시)).
-- 저장(`POST /workflows/:id/save`)은 기본이면 통과하고, strict 옵션이면 hard 초과를 `GRAPH_VALIDATION_FAILED`(400)로 막는다.
+- 저장(`POST /workflows/:id/save`)은 기본이면 통과하고, strict 옵션이면 hard 예산이나 개수 상한을 넘은 것을 `GRAPH_VALIDATION_FAILED`(400)로 막는다.
 - 연결된 cafe24·makeshop 정적 카탈로그와 표시 도구만 센다. 외부 MCP 와 연결되지 않은 통합은 실시간 연결 없이 재현할 수 없어 건너뛴다. 개인 통합은 실행 시점과 같은 [개인 통합 사용 판정](../CLE-INT/CLE-INT-MANAGE.md#개인-통합-사용-판정)을 통과한 것만 센다(`AiAgentToolBudgetWarningEvaluator`). 실행이 건너뛸 서버를 예산에 넣지 않으려는 것이다.
 - 응답에 싣는 경고를 판정할 때 통합 조회가 실패하면 로그를 남기고 표시 도구만으로 판정한다. 그래서 실제보다 작게 셀 수 있다.
 - 통합 허용 scope 를 비동기로 조회해야 해 공유 동기 규칙 패키지(`@workflow/graph-warning-rules`)로 표현할 수 없다. 그래서 백엔드(`AiAgentToolBudgetWarningEvaluator`)에서만 평가하고 프런트엔드 캔버스 가드는 이 규칙을 계산하지 않는다. 그래서 저장하지 않은 편집에는 이 경고가 없다. 실질 안전망은 실행 시점 실패와 저장 가드다.
@@ -111,12 +111,17 @@ LLM 요청에 싣는 도구 정의(스키마) 전체의 직렬화 크기를 예�
 ```mermaid
 flowchart TD
     A[LLM 응답의 도구 호출] --> B{조건 도구가 있는가}
-    B -- 없음 --> C[비조건 도구를 실행하고 대화 계속]
+    B -- 없음 --> K{한도에 닿은 뒤 두 번 더 불렀는가}
+    K -- 예 --> M[도구를 실행하지 않고 텍스트로 턴 종료]
+    K -- 아니요 --> C[비조건 도구를 남은 한도 안에서 실행]
+    C --> H
     B -- 있음 --> D{비조건 도구도 있는가}
     D -- 없음 --> E[목록에서 먼저 정의된 조건 선택]
     E --> F[노드 종료 후 그 조건 포트로 라우팅]
-    D -- 있음 --> G[조건 도구는 보류하고 비조건 도구 먼저 실행]
-    G --> H[도구 결과를 LLM 에 전달]
+    D -- 있음 --> J{한도에 닿은 뒤 더 부른 응답인가}
+    J -- 예 --> E
+    J -- 아니요 --> G[조건 도구는 보류하고 비조건 도구를 남은 한도 안에서 먼저 실행]
+    G --> H[도구 결과를 LLM 에 전달. 한도를 넘은 호출에는 tool_call_budget_exceeded]
     H --> I[LLM 이 다시 판단한 다음 응답]
     I --> A
 ```

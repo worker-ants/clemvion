@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT"
 title: "AI 에이전트 노드 출력과 디버그"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "2ffb07ce8d8fc1fc248b566de7e07f935e5b050e58022b39b2b807470c1244ba"
+content_hash: "c6e4e143d3641889d5fd7a5bbfa05c202aae55bdc311da3049931ad450ea43a7"
 read_as: "approved_fallback"
 task: "CLE-T-2Y7K56"
 source_paths: ["spec/4-nodes/3-ai/1-ai-agent.md"]
-mirror_sha256: "53dcb9716bf226a8eed3774ded9fe7c5d39057f28793e48e8411033c52378980"
-etag: "sha256-a095febbf69bf97d37c50215f7f631fc1a6132b7fcda553b0264933b931940ed"
+mirror_sha256: "a03bcf64facb5ff1d7bc5b14d914bccea8322186c2b75ada883b2470be96d89d"
+etag: "sha256-70a757fad8a36670c30313c670300bfd2cde1c703bb0fa4b849843a6783bed09"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/3-ai/1-ai-agent.md` (§7 출력 구조, §8 디버그 데이터) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -56,6 +56,7 @@ etag: "sha256-a095febbf69bf97d37c50215f7f631fc1a6132b7fcda553b0264933b931940ed"
 - 멀티턴 후속 턴도 `state.rawConfig` 로 같은 원본을 에코한다. 고정 범위는 한 턴 처리다. 매 턴 재개(rehydration) 때 엔진이 현재 `node.config` 에서 새로 유도해 다시 고정한다(D3 fresh-per-turn). park 중 워크플로우를 고치면 다음 턴부터 반영된다([실행 컨텍스트](../CLE-EXEC/CLE-EXEC-CONTEXT.md)).
 - 후속 노드는 `$node["X"].config.<필드>` 로 원본 값을 읽는다. 모든 출력이 아래 표의 필드를 같은 키로 싣는다([명시 나열](../CLE-NODE/CLE-NODE-OUTPUT-ECHO.md#명시-나열) 규칙 4). 하위 문서의 예시와 표에는 그 케이스에 필요한 필드만 적는다.
 - 재개 출력은 직전 대기 출력의 `config` 를 잇는다. 직전 대기 출력이 없으면(재시도로 다시 들어온 턴 등) 노드 설정에서 같은 필드를 골라 싣는다([멀티턴 출력](CLE-NODE-AGENT-OUTPUT-MULTI.md)). 스키마에 없는 키는 싣지 않는다.
+- 원본 설정이 상태에 없는 옛 대화는 상태에 남은 평가된 값(`maxTurns` · `maxToolCalls` · `knowledgeBases` · `conditions`)과 기본값을 싣는다. 대기 · 조건 · 종료 출력이 같은 값을 쓴다.
 - 멀티턴 종결·조건 출력의 `config.model` 도 `rawConfig.model` 이 템플릿이면 그대로 에코한다. 평가한 모델 ID 는 `meta.model` 에서 읽는다.
 - 자격 증명은 에코를 조립할 때 애초에 넣지 않는다. 아래 표가 곧 허용 목록이다. `llmConfigId` 같은 모델 설정 ID 와 `mcpServers` 의 통합 ID 는 싣지만 설정을 가리키는 ID 이고 secret 값은 아니다. 마스킹과는 무관하다.
 
@@ -67,7 +68,7 @@ etag: "sha256-a095febbf69bf97d37c50215f7f631fc1a6132b7fcda553b0264933b931940ed"
 | `model` | 핸들러가 LLM 설정의 기본 모델을 채운다 |
 | `responseFormat` | 핸들러가 `text` 를 채운다 |
 | `maxTurns` | 핸들러가 20 을 채운다 |
-| `maxToolCalls` | 핸들러가 10 을 채운다 |
+| `maxToolCalls` | 핸들러가 10 을 채운다. 0 으로 저장했으면 0 을 그대로 싣고 실행은 기본값 10 으로 한다 |
 | `llmConfigId?` · `systemPrompt?` · `userPrompt?` · `jsonSchema?` · `temperature?` · `maxTokens?` | [설정](CLE-NODE-AGENT-CONFIG.md#설정)의 기본값과 같다 |
 | `knowledgeBases?` · `ragTopK?` · `ragThreshold?` · `mcpServers?` · `conditions?` · `presentationTools?` | 위와 같다 |
 | `contextScope?` · `contextScopeN?` · `contextInjectionMode?` · `includeToolTurns?` · `excludeFromConversationThread?` · `includeSystemContext?` · `systemContextSections?` | 위와 같다 |
@@ -93,6 +94,7 @@ etag: "sha256-a095febbf69bf97d37c50215f7f631fc1a6132b7fcda553b0264933b931940ed"
 ## 구현 위치
 
 - `codebase/backend/src/nodes/ai/ai-agent/ai-agent-config-echo.ts` (모든 출력이 함께 쓰는 설정 에코)
+- `codebase/backend/src/nodes/ai/conversation-config-echo.ts` (직전 대기 출력이 없는 재개 출력에 엔진이 쓰는 설정 에코)
 - `codebase/backend/src/nodes/ai/ai-agent/ai-turn-executor.ts` (단일 턴 출력(정상 · 조건 · 에러), 멀티턴 입력 대기와 종결 출력, 표시물 페이로드 운반, `meta.turnDebug`)
 - `codebase/backend/src/nodes/ai/ai-agent/ai-agent.handler.ts` (멀티턴 사용자 종료와 최대 턴 도달의 진입점)
 - `codebase/backend/src/nodes/ai/ai-agent/ai-condition-evaluator.ts` (조건 매칭의 `condition.reason`)

@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD-INJECT"
 title: "대화 스레드 — 텍스트 변환과 AI 노드 주입"
 type: "convention"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX-THREAD"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-IX-THREAD"]
 area: "CLE-IX"
-content_hash: "b5f660591c56b9a57d7f196d3b0512a2b85351e39193c9b2f523836e92157ca1"
+content_hash: "59cbd6ac0cd935a00a37835c592b7c9b6e17a528222d0d3ffe81fee96aaf3cd7"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "3a2424d14b2ca7ea78405a92b56f1931547c427d143d225c5407079326fa811f"
-etag: "sha256-0582b1042fd4cabc1313f15f0f843dc7aa74319fc621611ddc7906c1f643fb2d"
+mirror_sha256: "a57fa06e96cb6d3cdea06ca957351cfcae8e3f12c65e1d32b62c50ccf9a12fce"
+etag: "sha256-4a183badcc95c7f1be7c0c7618c6e7ef6e186f8d91abfaa09991c46bf369d50e"
 ---
 ## 개요
 
@@ -55,7 +55,7 @@ messages 모드의 `[from <nodeLabel>] ` 접두와 system_text 모드의 스레�
 
 ## AI 노드 주입
 
-세 AI 노드(`ai_agent`·`text_classifier`·`information_extractor`)는 대화 맥락 설정 다섯 필드(`contextScope`·`contextScopeN`·`contextInjectionMode`·`includeToolTurns`·`excludeFromConversationThread`)를 함께 쓴다. 필드 정의와 기본값은 [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md) 이 정한다. 스키마 조각은 `shared/conversation-context-schema.ts`, 주입 로직은 `shared/conversation-context-injection.ts` 다.
+AI 에이전트 · 텍스트 분류기 · 정보 추출기 노드(`ai_agent`·`text_classifier`·`information_extractor`)는 대화 맥락 설정 다섯 필드(`contextScope`·`contextScopeN`·`contextInjectionMode`·`includeToolTurns`·`excludeFromConversationThread`)를 함께 쓴다. SOP 에이전트 노드에는 이 필드가 없다. 필드 정의와 기본값은 [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md) 이 정한다. 스키마 조각은 `shared/conversation-context-schema.ts`, 주입 로직은 `shared/conversation-context-injection.ts` 다.
 
 주입 위치는 노드마다 다르다.
 

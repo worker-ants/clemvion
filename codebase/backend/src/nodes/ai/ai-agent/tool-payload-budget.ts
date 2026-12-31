@@ -59,13 +59,10 @@ export function toolCountMax(): number {
 }
 
 /**
- * 저장 시점(config-time) 도구 payload 예산 경고의 severity 승격 opt-in.
- * `true` 면 hard(또는 count) 초과분을 graph warning severity `warning`→`error` 로
- * 승격해 `saveCanvas` 가 `GRAPH_VALIDATION_FAILED` 로 400 차단한다 (§10 / cross-node
- * -warning-rules §5 3중 가드 ①). 기본 false — 저장 시 추정은 근사(런타임 granted
- * scope·live MCP tool list 미확정)라 정상 설정 오차단을 피한다. 매 호출 env 읽음
- * (다른 예산 함수와 일관, 테스트가 모듈 리로드 없이 override 가능). `'true'`
- * (대소문자 무관) 만 opt-in — 그 외 값·미설정은 모두 false.
+ * 도구 payload 예산 경고(`ai_agent:tool-payload-budget`)의 심각도를 올리는 설정. 켜면 hard 예산이나 도구 개수 상한을
+ * 넘은 경고가 `warning` 에서 `error` 로 바뀌고 `saveCanvas` 가 400 `GRAPH_VALIDATION_FAILED` 로 저장을 거부한다
+ * (CLE-WF-WARN 「평가 시점과 3중 가드」). 실행 전 추정은 근사값이라(지금의 외부 MCP 도구 목록을 모른다) 정상 설정을 막지
+ * 않게 기본은 꺼 둔다. 부를 때마다 환경 변수를 읽는다. `'true'`(대소문자 무관)만 켠 것으로 보고 다른 값은 모두 끈 것이다.
  */
 export function toolBudgetStrictSave(): boolean {
   return (

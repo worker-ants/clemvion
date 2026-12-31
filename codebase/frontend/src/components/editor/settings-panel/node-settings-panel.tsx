@@ -49,6 +49,7 @@ const DEFAULT_MAX_RETRIES = 3;
 const DEFAULT_RETRY_INTERVAL_MS = 1000;
 
 export function NodeSettingsPanel() {
+  const t = useT();
   const selectedNodeId = useEditorStore((s) => s.selectedNodeId);
   const nodes = useEditorStore((s) => s.nodes);
   const selectNode = useEditorStore((s) => s.selectNode);
@@ -84,6 +85,7 @@ export function NodeSettingsPanel() {
           size="icon"
           className="h-6 w-6"
           onClick={() => selectNode(null)}
+          aria-label={t("common.close")}
         >
           <X size={14} />
         </Button>

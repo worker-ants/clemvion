@@ -1730,6 +1730,9 @@ describe('AiTurnExecutor', () => {
         1,
         endReason,
         meta,
+        undefined,
+        undefined,
+        {},
       ) as Record<string, unknown>;
       expect(result.port).toBe(port);
       expect(result.status).toBe('ended');

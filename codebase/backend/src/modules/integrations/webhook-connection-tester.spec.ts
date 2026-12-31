@@ -92,6 +92,18 @@ describe('testWebhookConnection', () => {
     }
   });
 
+  // 발송은 실제 본문의 길이와 달라 실패한다. 연결 테스트는 기본 헤더를 싣지 않아 알 수 없다.
+  it('본문 길이와 다른 Content-Length 기본 헤더도 숫자면 통과한다', async () => {
+    const server = await start();
+    await expect(
+      test({
+        url: server.origin,
+        default_headers: { 'Content-Length': '999' },
+      }),
+    ).resolves.toMatchObject({ success: true, statusCode: 200 });
+    expect(server.requests()).toHaveLength(1);
+  });
+
   it.each([204, 400, 401, 403, 404, 405, 500, 503])(
     'HTTP %i 를 받아도 접속은 성공이고 상태 코드를 싣는다',
     async (status) => {

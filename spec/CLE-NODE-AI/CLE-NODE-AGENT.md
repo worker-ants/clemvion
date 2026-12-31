@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT"
 title: "AI 에이전트 노드"
 type: "feature"
-version: 23
+version: 24
 status: "approved"
 requirements: ["REQ-AGENT-001", "REQ-AGENT-002", "REQ-AGENT-003", "REQ-AGENT-004", "REQ-AGENT-005", "REQ-AGENT-006", "REQ-AGENT-007", "REQ-AGENT-008", "REQ-AGENT-009", "REQ-AGENT-010", "REQ-AGENT-011", "REQ-AGENT-012", "REQ-AGENT-013", "REQ-AGENT-014", "REQ-AGENT-015", "REQ-AGENT-016", "REQ-AGENT-017", "REQ-AGENT-018", "REQ-AGENT-019", "REQ-AGENT-020", "REQ-AGENT-021", "REQ-AGENT-022", "REQ-AGENT-023", "REQ-AGENT-024", "REQ-AGENT-025", "REQ-AGENT-026", "REQ-AGENT-027", "REQ-AGENT-028", "REQ-AGENT-029", "REQ-AGENT-030", "REQ-AGENT-031", "REQ-AGENT-032", "REQ-AGENT-033", "REQ-AGENT-034", "REQ-AGENT-035", "REQ-AGENT-036", "REQ-AGENT-037", "REQ-AGENT-038", "REQ-AGENT-039", "REQ-AGENT-040", "REQ-AGENT-041", "REQ-AGENT-042", "REQ-AGENT-043", "REQ-AGENT-044", "REQ-AGENT-045", "REQ-AGENT-046", "REQ-AGENT-047", "REQ-AGENT-048", "REQ-AGENT-049", "REQ-AGENT-050", "REQ-AGENT-051", "REQ-AGENT-052", "REQ-AGENT-053", "REQ-AGENT-054", "REQ-AGENT-055", "REQ-AGENT-056", "REQ-AGENT-057", "REQ-AGENT-058", "REQ-AGENT-059"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "0b453e9754c212320409393a1358166e1090be105f69706614410e53cb1d1378"
+content_hash: "abe16b312ae12cd73b6866e981d88ae43aae34ce84bb88fe568d3b88507ade18"
 read_as: "approved_fallback"
-task: "CLE-T-8MR72P"
+task: "CLE-T-2Y7K56"
 source_paths: ["spec/4-nodes/3-ai/1-ai-agent.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "17aad4a4f24ab052f19ec07d685db8bbe8312125f7382781dfaf94903ba04972"
-etag: "sha256-6d11107b3a16338f3f1a7cd742c4caa248947790be47346a6f3142fbeaca37ed"
+mirror_sha256: "4b6e071c81a79282530be561bbc84b80a60d5e7566a028d5f7b359cccb067597"
+etag: "sha256-7461446762f6ec799ce4f5ed6a4cfe675377499d864837a3c8097216aad3fe2b"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/3-ai/1-ai-agent.md` (§1~§6, §9~§12), `spec/4-nodes/3-ai/_product-overview.md` (§3.2), `spec/4-nodes/_product-overview.md` (§6.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -27,7 +27,7 @@ AI 에이전트 노드(AI Agent, `ai_agent`)는 LLM 으로 응답을 만든다. 
 다음 주제는 다른 문서가 정한다.
 
 - 출력 케이스별 구조와 LLM 호출 기록(`meta.turnDebug`): [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md)
-- 세 AI 노드 공통 규약(모델 선택, McpServerRef, 대화 맥락 설정, 메모리 전략, 시스템 컨텍스트 접두, 캔버스 요약, 에러 계약): [AI 노드 공통](CLE-NODE-AI-COMMON.md)
+- AI 노드 공통 규약(모델 선택, McpServerRef, 대화 맥락 설정, 메모리 전략, 시스템 컨텍스트 접두, 캔버스 요약, 에러 계약): [AI 노드 공통](CLE-NODE-AI-COMMON.md)
 - 표시 도구의 스키마 변환·defaults 덮어쓰기·제출 wire 형식: [Presentation 노드 공통](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md)
 - 지식 저장소 검색: [RAG 검색](../CLE-KB/CLE-KB-SEARCH.md). MCP 도구 노출: [MCP 클라이언트](../CLE-INT/CLE-INT-MCP.md). 에이전트 메모리: [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md)
 - 입력 대기·재개·마지막 턴 재시도의 상태 전이: [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md)
@@ -54,7 +54,7 @@ AI 에이전트 노드(AI Agent, `ai_agent`)는 LLM 으로 응답을 만든다. 
 - REQ-AGENT-016 WHEN 조건이 추가되면 THE SYSTEM SHALL 조건마다 독립된 출력 포트를 만든다. (원본: ND-AG-16)
 - REQ-AGENT-017 WHEN LLM 을 부를 때 THE SYSTEM SHALL 조건마다 `cond_` 와 정제한 조건 id 로 이름 지은 조건 도구를 등록하고 조건 프롬프트를 도구 설명으로 쓴다. (원본: ND-AG-17)
 - REQ-AGENT-018 WHEN LLM 이 조건 도구만 부르면 THE SYSTEM SHALL 도구 호출 한도와 관계없이 노드를 끝내고 그 조건 포트로 보낸다. (원본: ND-AG-18)
-- REQ-AGENT-019 WHEN LLM 이 한 응답에서 조건 도구와 비조건 도구를 함께 부르면 THE SYSTEM SHALL 비조건 도구를 남은 한도 안에서 먼저 실행하고 LLM 이 다시 판단하게 한다. 한도에 닿은 뒤에는 한 번만 다시 판단하게 한다. (원본: ND-AG-18)
+- REQ-AGENT-019 WHEN LLM 이 한 응답에서 조건 도구와 비조건 도구를 함께 부르면 THE SYSTEM SHALL 비조건 도구를 남은 한도 안에서 먼저 실행하고 LLM 이 다시 판단하게 하되 한도에 닿은 뒤에는 한 번만 다시 판단하게 한다. (원본: ND-AG-18)
 - REQ-AGENT-020 WHEN LLM 이 조건 도구 여러 개를 함께 부르면 THE SYSTEM SHALL 조건 목록에서 먼저 정의된 조건을 고른다. (원본: ND-AG-22)
 - REQ-AGENT-021 WHEN 사용자가 조건을 추가·삭제·이름 변경·재정렬하면 THE SYSTEM SHALL 기존 조건의 포트 ID(UUID v4)를 바꾸지 않는다. (원본: ND-AG-20)
 - REQ-AGENT-022 WHEN 모드가 단일 턴이면 THE SYSTEM SHALL 조건 포트와 `out`·`error` 포트를 두고 조건이 없으면 `out`·`error` 만 둔다. (원본: ND-AG-23)
@@ -78,8 +78,8 @@ AI 에이전트 노드(AI Agent, `ai_agent`)는 LLM 으로 응답을 만든다. 
 - REQ-AGENT-040 WHEN 도구 정의를 만든 직후 THE SYSTEM SHALL 도구 정의 직렬화 크기와 개수를 예산과 비교한다.
 - REQ-AGENT-041 IF 도구 정의 크기가 hard 예산을 넘거나 개수가 상한을 넘으면 THE SYSTEM SHALL LLM 을 부르기 전에 `TOOL_DEFINITION_PAYLOAD_EXCEEDED` 로 `error` 포트에 보낸다.
 - REQ-AGENT-042 IF 도구 정의 크기가 soft 예산만 넘으면 THE SYSTEM SHALL 경고 로그만 남기고 실행을 계속한다.
-- REQ-AGENT-043 WHEN 그래프 경고 조회(`GET /workflows/:id/graph-warnings`) · 캔버스 저장 · 버전 복원에서 저장된 노드의 도구 정의 크기 추정치가 예산을 넘으면 THE SYSTEM SHALL `ai_agent:tool-payload-budget` 그래프 경고를 그 응답에 싣는다.
-- REQ-AGENT-044 IF `AI_AGENT_TOOL_BUDGET_STRICT_SAVE=true` 이고 저장 시 추정치가 hard 예산을 넘으면 THE SYSTEM SHALL 저장을 `GRAPH_VALIDATION_FAILED` 로 막는다.
+- REQ-AGENT-043 WHEN 그래프 경고 조회(`GET /workflows/:id/graph-warnings`) · 캔버스 저장 · 버전 복원에서 저장된 노드의 도구 정의 크기 추정치가 예산을 넘거나 도구 개수가 상한(`AI_AGENT_TOOL_COUNT_MAX`)을 넘으면 THE SYSTEM SHALL `ai_agent:tool-payload-budget` 그래프 경고를 그 응답에 싣는다.
+- REQ-AGENT-044 IF `AI_AGENT_TOOL_BUDGET_STRICT_SAVE=true` 이고 저장 시 추정치가 hard 예산을 넘거나 도구 개수가 상한을 넘으면 THE SYSTEM SHALL 저장을 `GRAPH_VALIDATION_FAILED` 로 막는다.
 - REQ-AGENT-045 WHEN 멀티턴 노드에 처음 들어왔고 이어받을 고객 메시지가 없으면 THE SYSTEM SHALL LLM 을 부르지 않고 바로 입력 대기로 들어간다.
 - REQ-AGENT-046 WHEN 멀티턴 턴이 종료 조건 없이 끝나면 THE SYSTEM SHALL 누적 대화를 갱신하고 다시 입력 대기로 들어간다.
 - REQ-AGENT-047 WHEN 사용자가 메모리 전략을 고르면 THE SYSTEM SHALL `manual`·`summary_buffer`·`persistent` 중 하나를 적용하고 기본값은 `manual` 이다. (원본: ND-AG-27) (부분 구현)
@@ -172,6 +172,7 @@ AI 에이전트 노드(AI Agent, `ai_agent`)는 LLM 으로 응답을 만든다. 
 - `codebase/backend/src/nodes/ai/shared/multi-turn-settings.ts` (멀티턴 메모리 설정 · 턴 한도의 저장과 복원)
 - `codebase/backend/src/nodes/ai/shared/customer-message-carry.ts` (이어받을 고객 메시지 고르기. SOP 에이전트와 공유)
 - `codebase/backend/src/nodes/ai/shared/llm-error-payload.ts` (단일 턴 · 멀티턴 공유 LLM 에러 분류)
+- `codebase/backend/src/nodes/ai/shared/retry-after-sec.ts` (제공자가 알린 대기 시간을 `details.retryAfterSec` 으로 바꾸는 규칙. AI 노드 넷이 함께 쓴다)
 - `codebase/backend/src/modules/execution-engine/execution-engine.service.ts`
 - `codebase/backend/src/modules/execution-engine/ai-turn-orchestrator.service.ts` (멀티턴 park·재개, 에러 종결)
 - `codebase/backend/src/shared/llm-tracing/llm-call-record.ts`

@@ -67,6 +67,7 @@ describe('AI 에이전트의 모든 출력이 같은 설정을 에코한다', ()
     includeSystemContext: false,
     contextScope: 'none',
     memoryStrategy: 'manual',
+    maxToolCalls: 3,
     apiKey: 'sk-secret',
   };
   const EVALUATED: Json = {
@@ -207,7 +208,7 @@ describe('AI 에이전트의 모든 출력이 같은 설정을 에코한다', ()
       knowledgeBases: [],
       conditions: [REFUND],
       maxTurns: 20,
-      maxToolCalls: 10,
+      maxToolCalls: 3,
     };
     for (const output of [next, left, ended]) {
       expect(JSON.parse(JSON.stringify(output.config))).toStrictEqual(kept);

@@ -2,25 +2,25 @@
 id: "CLE-INT-MANAGE"
 title: "통합 관리"
 type: "feature"
-version: 27
+version: 28
 status: "approved"
 requirements: ["REQ-INTMGMT-001", "REQ-INTMGMT-002", "REQ-INTMGMT-003", "REQ-INTMGMT-004", "REQ-INTMGMT-005", "REQ-INTMGMT-006", "REQ-INTMGMT-007", "REQ-INTMGMT-008", "REQ-INTMGMT-009", "REQ-INTMGMT-010", "REQ-INTMGMT-011", "REQ-INTMGMT-012", "REQ-INTMGMT-013", "REQ-INTMGMT-014", "REQ-INTMGMT-015", "REQ-INTMGMT-016", "REQ-INTMGMT-017", "REQ-INTMGMT-018", "REQ-INTMGMT-019", "REQ-INTMGMT-020", "REQ-INTMGMT-021", "REQ-INTMGMT-022", "REQ-INTMGMT-023", "REQ-INTMGMT-024", "REQ-INTMGMT-025", "REQ-INTMGMT-026", "REQ-INTMGMT-027", "REQ-INTMGMT-028", "REQ-INTMGMT-029", "REQ-INTMGMT-030", "REQ-INTMGMT-031", "REQ-INTMGMT-032", "REQ-INTMGMT-033", "REQ-INTMGMT-034", "REQ-INTMGMT-035", "REQ-INTMGMT-036", "REQ-INTMGMT-037", "REQ-INTMGMT-038", "REQ-INTMGMT-039", "REQ-INTMGMT-040", "REQ-INTMGMT-041", "REQ-INTMGMT-042", "REQ-INTMGMT-043", "REQ-INTMGMT-044", "REQ-INTMGMT-045", "REQ-INTMGMT-046", "REQ-INTMGMT-047", "REQ-INTMGMT-048", "REQ-INTMGMT-049", "REQ-INTMGMT-050", "REQ-INTMGMT-051", "REQ-INTMGMT-052", "REQ-INTMGMT-053", "REQ-INTMGMT-054", "REQ-INTMGMT-055", "REQ-INTMGMT-056", "REQ-INTMGMT-057", "REQ-INTMGMT-058", "REQ-INTMGMT-059", "REQ-INTMGMT-060", "REQ-INTMGMT-061", "REQ-INTMGMT-062", "REQ-INTMGMT-063", "REQ-INTMGMT-064", "REQ-INTMGMT-065", "REQ-INTMGMT-066", "REQ-INTMGMT-067", "REQ-INTMGMT-068"]
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "19edfb59f2fe5485fe28c5c800d3e0791dd9398deb165922add0bf788d5ac90a"
+content_hash: "e480879ce7304a7e9c25dcaf039b3a19e7e4cc4126cd3046a6d60881547f0332"
 read_as: "approved_fallback"
-task: "CLE-T-JQ8X85"
+task: "CLE-T-48MDW2"
 source_paths: ["spec/2-navigation/4-integration.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md"]
-mirror_sha256: "4fe55635cbe529397f5f25bda9541ebad4d2e80fa218f5584accf6b21e4d037c"
-etag: "sha256-9a39491994903c4ebe42671a259992fa33cb49e899c0f0b6d83746945287ccd3"
+mirror_sha256: "60dbdfef517e689f4191e8596ff4772f7aa54c162068d47eca851c89a4d84794"
+etag: "sha256-2841a306ff227900f1d89426b66a8cc3767ab0afd9c106c0774ce194ba318c8d"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/2-navigation/4-integration.md` (§1~§4, §7, §8, §9, §12, §14, 관련 Rationale), `spec/4-nodes/4-integration/_product-overview.md` (§1, §2 의 INT-MG·INT-AU·INT-US·INT-WH·INT-SV·INT-OG), `spec/2-navigation/_product-overview.md` (§3.4 NAV-IN) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
-통합(Integration, `integration`)은 외부 서비스 자격 증명(credentials)과 연결 상태를 워크스페이스에 저장한 것이다. 통합 노드와 AI 에이전트가 통합을 참조해 외부 서비스를 부른다. 이 문서는 사용자가 통합을 만들고 보고, 바꾸고 지우는 기능을 정한다. 목록·추가·상세 화면, 사용처(usages) 추적과 삭제 차단, 권한, 연결 테스트(test connection), 관리 API 와 에러 코드, 노드 실행·에디터·감사 로그와의 연동이 여기에 있다.
+통합(Integration, `integration`)은 외부 서비스 자격 증명(credentials)과 연결 상태를 워크스페이스에 저장한 것이다. 통합 노드, AI 에이전트, SOP 에이전트가 통합을 참조해 외부 서비스를 부른다. 이 문서는 사용자가 통합을 만들고 보고, 바꾸고 지우는 기능을 정한다. 목록·추가·상세 화면, 사용처(usages) 추적과 삭제 차단, 권한, 연결 테스트(test connection), 관리 API 와 에러 코드, 노드 실행·에디터·감사 로그와의 연동이 여기에 있다.
 
 하나의 서비스에 계정이나 인스턴스별로 통합을 여러 개 둘 수 있고 별칭으로 구분한다. 공개 범위(`Integration.scope`)가 개인(`personal`)이면 통합 소유자(`created_by`)만 보고 바꾼다. 노드에서는 통합 소유자가 작성한 워크플로우에서만 쓸 수 있다. 조직(`organization`)이면 워크스페이스 멤버 전원이 쓴다.
 
@@ -55,7 +55,7 @@ etag: "sha256-9a39491994903c4ebe42671a259992fa33cb49e899c0f0b6d83746945287ccd3"
 - REQ-INTMGMT-018 WHEN 사용처를 돌려주면 THE SYSTEM SHALL 노드마다 `usageKind`(`direct`·`mcp`·`connection`)를 표시하고 여러 경로에 해당하면 이 순서로 앞의 값을 둔다. (원본: INT-US-01)
 - REQ-INTMGMT-019 IF 사용처가 남은 통합을 삭제하려 하면 THE SYSTEM SHALL 409 `INTEGRATION_IN_USE` 와 사용처 목록으로 거절하고 노드를 먼저 바꾸거나 지우라고 안내한다. 멤버가 나가거나 제거될 때의 삭제(REQ-INTMGMT-065)는 이 거절을 거치지 않는다. (원본: INT-US-02)
 - REQ-INTMGMT-020 WHEN 통합이 만료됨이나 오류가 되면 THE SYSTEM SHALL 그 통합을 참조하는 노드에 에디터 경고 배지와 상세 바로가기를 보인다. (원본: INT-US-03)
-- REQ-INTMGMT-021 WHEN 통합 노드나 내부 MCP 브리지가 통합을 부르면 THE SYSTEM SHALL 호출마다 활동 로그를 한 행 남기고 상세 활동 탭에 최근 7일 호출 수 차트를 보인다. 통합을 얻기 전에 끝난 실패는 REQ-INTMGMT-053 을 따르고, dry-run 이 모의 출력 · 응답으로 대신한 호출은 REQ-RERUN-053 을 따른다. 실행 취소로 끝난 호출은 활동 로그를 남기지 않아 호출 수 차트에도 잡히지 않는다([통합 노드 공통 규칙 7](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#규칙), [노드 취소 규칙 3](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무)). (원본: INT-US-04)
+- REQ-INTMGMT-021 WHEN 통합 노드, AI 에이전트의 MCP 도구(메타 도구 제외), SOP 도구 실행기가 통합을 부르면 THE SYSTEM SHALL 호출마다 활동 로그를 한 행 남기고 상세 활동 탭에 최근 7일 호출 수 차트를 보인다. 통합을 얻기 전에 끝난 실패는 REQ-INTMGMT-053 을 따르고, dry-run 이 모의 출력 · 응답으로 대신한 호출은 REQ-RERUN-053 을 따른다. 실행 취소로 끝난 호출은 활동 로그를 남기지 않아 호출 수 차트에도 잡히지 않는다([통합 노드 공통 규칙 7](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md#규칙), [노드 취소 규칙 3](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무)). (원본: INT-US-04)
 - REQ-INTMGMT-022 WHEN 활동 로그를 남기면 THE SYSTEM SHALL 호출 API 식별 정보(`api_label`·`api_method`·`api_path`)를 함께 저장한다. (원본: INT-US-05)
 - REQ-INTMGMT-023 WHEN 활동 탭이 Cafe24·MakeShop 카탈로그 키를 보이면 THE SYSTEM SHALL `services/:type/catalog` 의 `labelKey` 와 프런트엔드 i18n 으로 사람이 읽는 문구를 보인다.
 - REQ-INTMGMT-024 WHILE 통합이 연결됨이 아닌 동안 THE SYSTEM SHALL 활동 탭 위에 «연결 안 됨» 인라인 안내를 보인다.
@@ -261,7 +261,7 @@ etag: "sha256-9a39491994903c4ebe42671a259992fa33cb49e899c0f0b6d83746945287ccd3"
 - REQ-INTMGMT-035: 뷰어의 개인 통합 생성·별칭 수정·자격 증명 교체·삭제를 «허용한다» 던 것을 뒤집었다. 생성·별칭 수정·자격 증명 교체·통합 재인증·추가 권한 요청은 `403 EDITOR_REQUIRED` 로 거절한다. 삭제는 REQ-INTMGMT-051 로 옮겨 계속 허용한다.
 - REQ-INTMGMT-036: «통합 소유자의 노드만 쓰게 한다» 를 «노드가 속한 워크플로우의 작성자가 통합 소유자일 때만 쓴다» 로 바꿨다. 노드에는 소유자가 없어 뜻이 정해지지 않았던 문장이다.
 - REQ-INTMGMT-031: 라우트 가드가 먼저 막는 뷰어의 요청은 `EDITOR_REQUIRED` 라고 적었다. 라우트 가드는 2026-09-25(`#1399`)부터 그 코드를 냈는데 요구사항 문장은 관리자 미만을 한 코드로 묶어 적었다.
-- REQ-INTMGMT-021: 통합을 얻기 전에 끝난 실패는 REQ-INTMGMT-053 을, dry-run 으로 대신한 호출은 REQ-RERUN-053 을 따른다는 문장을 더했다.
+- REQ-INTMGMT-021: 통합을 얻기 전의 실패와 dry-run 으로 대신한 호출이 따르는 요구사항을 더했다.
 - REQ-INTMGMT-031: 공개 범위 전환은 라우트 가드가 관리자 이상으로 막아 뷰어도 `ADMIN_REQUIRED` 라고 더했다([「공개 범위 전환에는 관리자 이상 라우트 가드를 붙인다」](#공개-범위-전환에는-관리자-이상-라우트-가드를-붙인다)).
 - REQ-INTMGMT-033: 라우트 가드가 있는 경로는 가드의 역할 거부 코드가 404 보다 먼저 나간다고 더했다. 편집자 이상 가드는 2026-09-25(`#1399`)부터 뷰어에게 그 코드를 냈다. 공개 범위 전환의 관리자 이상 가드는 이 결정으로 붙였다([「공개 범위 전환에는 관리자 이상 라우트 가드를 붙인다」](#공개-범위-전환에는-관리자-이상-라우트-가드를-붙인다)).
 - REQ-INTMGMT-054: 적용 범위를 노드 생성·노드 설정 수정·캔버스 저장으로 좁히고 복제·가져오기·버전 복원은 참조를 비운다고 적었다. 앞 문장은 «노드 설정 저장» 이 복원과 가져오기까지 덮는 것처럼 읽혔다(finding 01a16e27-1952-71cf-9885-a781e86095fa).

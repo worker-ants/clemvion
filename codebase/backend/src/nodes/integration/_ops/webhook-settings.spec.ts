@@ -46,6 +46,8 @@ const REFUSED: Array<[string, string]> = [
   ['EXPECT', '100-continue'],
   ['Connection', `${SECRET} b`],
   ['Connection', ''],
+  // 쉼표로 끝나면 마지막 토큰이 비어 있다.
+  ['Connection', `${SECRET},`],
   ['Content-Length', SECRET],
   ['Content-Length', '-1'],
   ['Content-Length', ''],

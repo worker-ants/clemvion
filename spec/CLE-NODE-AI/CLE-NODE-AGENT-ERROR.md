@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-ERROR"
 title: "AI 에이전트 노드 — 에러와 타임아웃"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "dc1bf2edfd4f15821f06a7363e9eae453752a4fb4441a37227a01e4dd61e0bcd"
+content_hash: "02da7f9dbb1d084fa2ad864a74047d8b4e38f1c02b3549b394731abaad641573"
 read_as: "approved_fallback"
-task: "CLE-T-EYVHR7"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "75706df426c975e078103ed1d57c957e07002cf612b4e51b31a0d5d1aedf2598"
-etag: "sha256-76ef85abe2b4f81ad5f1a3ea610af7f190569e79a231fcffb1de0206e6064c11"
+mirror_sha256: "d945668d8aee47f4e7db53e91c990943ee9badc00c6d0067950b84c55e746471"
+etag: "sha256-992cf05264c19884e221125ef361bcdd075fe263e229b2bfea66909c4d8aee2f"
 ---
 ## 개요
 
@@ -65,7 +65,7 @@ etag: "sha256-76ef85abe2b4f81ad5f1a3ea610af7f190569e79a231fcffb1de0206e6064c11"
 | `LLM_RATE_LIMIT` | provider HTTP 429. 5xx 와 뜻이 달라 하위 사례로 나눈다(`LLM_CALL_FAILED` 는 유지) | true | 실행 중 |
 | `LLM_RESPONSE_INVALID` | 응답 형식 오류. `responseFormat=json` 파싱 실패는 현재 원문 문자열로 두므로 내지 않는다. 명시 code 로 들어오면 보존한다 | false | 실행 중 |
 | `TOOL_EXECUTION_FAILED` | (예약) 일반 도구 실행 예외. 입력 경로를 다시 만든 뒤 쓴다. 지식 저장소·MCP 단일 호출 실패는 격리해 `meta.*Diagnostics.errors` 에 기록하고 대화를 계속한다 | false | 실행 중(예약) |
-| `MAX_TOOL_CALLS_EXCEEDED` | (예약) `maxToolCalls` 초과로 강제 종결을 정한 경우. 지금은 `tool_call_budget_exceeded` 로 돌려주기만 해 발생하지 않는다. 호출 한도 정책이 바뀌면 쓴다 | false | 실행 중(예약) |
+| `MAX_TOOL_CALLS_EXCEEDED` | (예약) 도구 호출 한도(`maxToolCalls`) 초과를 에러로 끝내기로 정한 경우. 지금은 한도에 닿아도 이 코드를 내지 않는다. 넘은 호출에 `tool_call_budget_exceeded` 를 돌려주고 LLM 을 더 부른 뒤 그 응답으로 턴을 끝낸다([AI 에이전트 노드 — 실행 로직](CLE-NODE-AGENT-EXEC.md#단일-턴) 9단계 h). 호출 한도 정책이 바뀌면 쓴다 | false | 실행 중(예약) |
 | `TOOL_DEFINITION_PAYLOAD_EXCEEDED` | 도구 정의 크기가 hard 예산(기본 256 KB)이나 개수 상한(기본 128)을 넘음. LLM 호출 전 점검이며 호출 횟수 축 코드와 실패 지점이 다르다. `details: { retryable: false, totalBytes, budgetBytes, toolCount, culpritProvider? }`. message 에 해결법(`mcpServers[].enabledTools` 지정, 서버 끄기)을 적는다 | false | LLM 호출 전 |
 
 **재시도 가능 여부** ([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 LLM 계열 필수 필드)

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-STATE-RETRY"
 title: "실행 상태 머신과 대기·재개 — 마지막 턴 재시도"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-STATE"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-STATE"]
 area: "CLE-EXEC"
-content_hash: "58f2d466fb31a2275dd44f9123c62650023017043ff3117ed6ebcdcf5d808d5c"
+content_hash: "9f29dd12cee0bcee197f02828103bd1ce20676c412adc8d54a4b1f6f3d5ea630"
 read_as: "approved_fallback"
-task: "CLE-T-2AZ9KB"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "0f9405139e7418edaf7e0e4aace00e7c6010d6e2ac88d820567d1f058c70270c"
-etag: "sha256-3b9f01a3f5a0438137cc9089583b4fdbe207ee58fd71e4470f3d78e70593d42b"
+mirror_sha256: "73d6fbf881577542a92f73296fbd061a74c1170b1ab09f25c1fc99e8fb56cf08"
+etag: "sha256-d76d35316376997ca7da8ea68d64e15bdf4733b2456aa7db8c00878f3307f866"
 ---
 ## 개요
 
@@ -32,7 +32,7 @@ etag: "sha256-3b9f01a3f5a0438137cc9089583b4fdbe207ee58fd71e4470f3d78e70593d42b"
 
 - 재시도 대상인지는 명령 처리와 재시도 턴 시작(`RetryTurnService`) 모두 노드 종류를 가리지 않고 `_retryState` 가 있는지만 보고 판단한다. 그래서 대상 노드는 이 필드를 만드는 쪽이 정한다.
 - 최종 출력을 저장할 때 AI 턴 처리(`AiTurnOrchestratorService`)는 `_resumeState` 만 지우고 `_retryState` 를 남긴다. 그래서 `NodeExecution.outputData._retryState` 로 DB 에 저장된다. 다음 노드에는 구조화 출력의 `output` 만 넘어가므로 이 필드는 다음 노드 입력에 들어가지 않는다.
-- 모양은 위 표의 턴 전 상태에 실패한 사용자 메시지(`lastUserMessage`·`lastUserMessageSource`)와 `expiresAt: ISO 8601` 을 더한 것이다. SOP 에이전트의 결정 턴이 실패했으면 사용자 메시지 대신 `approval: { approvalRequestId }` 를 싣고 재시도는 결정 턴을 다시 돈다([SOP 승인 요청 「LLM 에러」](../CLE-SOP/CLE-SOP-APPROVAL.md#llm-에러)). TTL 기본값은 60분이고 환경 변수 `AI_RETRY_STATE_TTL_MINUTES` 로 바꾼다. 자격 증명 제외 방식은 `_resumeState` 와 같다(허용 목록). 표현식 resolver 와 자동완성에 노출하지 않는다. 필드 목록은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#421-보존-예외--_resumecheckpoint--_retrystate) 의 보존 예외 절에 있다.
+- 모양은 위 표의 턴 전 상태에 실패한 사용자 메시지(`lastUserMessage`·`lastUserMessageSource`)와 `expiresAt: ISO 8601` 을 더한 것이다. SOP 에이전트의 결정 턴이 실패했으면 사용자 메시지 대신 `approval: { approvalRequestId }` 를 싣고 재시도는 결정 턴을 다시 돈다([SOP 승인 요청 「LLM 에러」](../CLE-SOP/CLE-SOP-APPROVAL.md#llm-에러)). AI 에이전트는 메모리 전략이 `persistent` 이면 메모리 범위 키(`memoryScopeKey`)도 싣고 추출 기준점(`memoryState`)과 대화 맥락 주입 기록(`contextInjection`)은 값이 있을 때 싣는다([멀티턴 대화의 메모리 설정](../CLE-AI/CLE-AI-MEMORY.md#멀티턴-대화의-메모리-설정)). TTL 기본값은 60분이고 환경 변수 `AI_RETRY_STATE_TTL_MINUTES` 로 바꾼다. 자격 증명 제외 방식은 `_resumeState` 와 같다(허용 목록). 표현식 resolver 와 자동완성에 노출하지 않는다. 필드 목록은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#421-보존-예외--_resumecheckpoint--_retrystate) 의 보존 예외 절에 있다.
 - **소비(원자적)**: WebSocket 명령 `execution.retry_last_turn` 이 `nodeExecutionId` 로 `_retryState` 를 찾는다. `expiresAt` 을 확인한 뒤 **같은 트랜잭션에서 `_retryState` 키를 지우고(소비) 새 노드 실행 행을 만든다**. 이어 재개 큐(`execution-continuation`)에 `retry_last_turn` 작업을 발행하고 워커가 새 행을 `_retryState` 로 채워 멀티턴 루프에 다시 들어간다. 키 삭제가 affected=1 인 쪽만 진행하므로 동시에 온 재시도가 행을 두 번 만들지 않는다. TTL 이 지났거나 이미 소비된 `_retryState` 는 `RETRY_STATE_NOT_FOUND` 다. 재시도 턴을 돌리려면 워커 컨텍스트가 필요해 WebSocket gateway 가 동기로 처리할 수 없으므로 재개 큐로 넘긴다.
 - 사용자 쪽 흐름은 AI 에이전트는 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 멀티턴 에러 포트 절, SOP 에이전트는 [SOP 에이전트 노드 — 실행 「재시도」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재시도) 에 있다.
 
@@ -153,7 +153,7 @@ sequenceDiagram
 
 결정일: 2026-12-19
 
-명령 처리는 노드 종류를 가리지 않고 `_retryState` 만 본다. 2026-12-11 부터 SOP 에이전트도 재시도 가능한 에러로 재개 턴이 끝나면 이 상태를 남기는데 이 문서는 AI 에이전트만 대상으로 적고 있었다. 그래서 대상을 노드별 표로 적고 앞 결정의 「재시도 가능한 에러」 목록은 AI 에이전트의 기준으로 한정한다.
+명령 처리는 노드 종류를 가리지 않고 `_retryState` 만 본다. SOP 에이전트도 재시도 가능한 에러로 재개 턴이 끝나면 이 상태를 남긴다(2026-12-11). 그래서 대상을 노드별로 적고 앞 결정의 「재시도 가능한 에러」 목록은 AI 에이전트의 기준으로 한정한다.
 
 - **SOP 에이전트는 턴 전체를 다시 돌린다.** 남기는 상태가 턴 전 체크포인트라 턴의 처음부터 다시 시작한다. 다시 도는 생성 · 수정 호출은 같은 실행 키를 써서 실행기가 중복 실행을 막는다([SOP 에이전트 노드 — 실행 「재시도」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#재시도)).
 - **정보 추출기는 넣지 않는다.** 재개 턴의 LLM 호출 실패를 턴 결과로 돌려줘 노드 실행이 `completed` 로 끝난다([재개 턴 에러 마감](CLE-EXEC-STATE-TURNFAIL.md#정보-추출기는-llm-호출-실패를-턴-결과로-돌려준다)).
@@ -162,9 +162,9 @@ sequenceDiagram
 
 결정일: 2026-07-28
 
-마지막 턴 재시도가 실제로 실행될 때의 전이다. 재시도 턴이 끝난 뒤 그래프를 이어 돌리려면 실행이 `running` 이어야 하므로 `failed → running` 을 더했다. 전이는 턴이 끝날 때 한다(2026-12-27 정정: 전에는 턴을 시작할 때라고 적었다). 기각한 새 상태 `waiting_for_retry` 와는 무관한 경로이고 입력을 기다리지 않고 새 행을 바로 구동한다는 점에서 재개 흐름과도 다르다. 일반 노드 실패로 번지지 않도록 `allowRetryReentry` opt-in 으로만 허용한다.
+마지막 턴 재시도가 실제로 실행될 때의 전이다. 재시도 턴이 끝난 뒤 그래프를 이어 돌리려면 실행이 `running` 이어야 하므로 `failed → running` 을 더했다. 전이는 턴이 끝날 때 한다. 기각한 새 상태 `waiting_for_retry` 와는 무관한 경로이고 입력을 기다리지 않고 새 행을 바로 구동한다는 점에서 재개 흐름과도 다르다. 일반 노드 실패로 번지지 않도록 `allowRetryReentry` opt-in 으로만 허용한다.
 
-처음에는 "재진입이 park 없이 끝나면 취소는 효과 없이 흘려보낸다" 고 적었다. 당시 구현(조건 없는 전체 엔티티 `save()`)을 그대로 적은 것이었다. 이후 하류 dispatch 계속, 엔진의 조건 없는 종결 쓰기, 재시도 턴 종결 경로를 모두 "사용자 실행 중지가 사라진다" 는 결함으로 보고 막았다. 그래서 park 도달 여부는 취소가 효과를 내는 조건이 아니다. 문서가 반대 내용을 계약으로 남기면 나중에 구현이 가드를 되돌리는 근거로 오해할 수 있어 철회했다.
+처음에는 "재진입이 park 없이 끝나면 취소는 효과 없이 흘려보낸다" 고 적었다. 이후 하류 dispatch 계속, 엔진의 조건 없는 종결 쓰기, 재시도 턴 종결 경로를 모두 "사용자 실행 중지가 사라진다" 는 결함으로 보고 막았다. 그래서 park 도달 여부는 취소가 효과를 내는 조건이 아니다. 반대 내용을 계약으로 남기면 구현이 가드를 되돌릴 근거로 오해할 수 있어 철회했다.
 
 ### 마지막 턴 재시도에 배달 단위 claim 을 둔다
 
@@ -180,7 +180,7 @@ sequenceDiagram
 
 그래도 버리는 편이 옳다. 살아 있는 작업을 두 번 돌리는 것(claim 도입 전 결함)이 이론상의 남은 행보다 늘 더 나쁘다. 마지막 턴 재시도만 claim 을 만들지 않으면 "중복 실행 0" 보장이 그 유형에서만 거짓이 된다.
 
-2026-11-12 갱신: 버린 새 행과 claim 뒤 턴 진입 전 예외 · 크래시로 남은 행은 [부팅 복구 스캔의 종결된 실행 아래 남은 노드 실행 행 정리](CLE-EXEC-RECOVERY.md#종결된-실행-아래-남은-노드-실행-행) 가 30분 뒤 `failed` 로 닫는다. 이 30분은 노드 실행 행의 `started_at` 으로 잰다. 실행이 이미 종결된 행에만 적용하므로 크래시로 멈춘 `running` 세그먼트를 재구동하게 하면서(2026-07-04) 폐기한 실행 단위 30분 일괄 실패와 대상이 다르다. "크래시로 멈춘 턴" 에 claim 과 턴 진입 사이의 일반 예외가 드는지 열려 있던 범위도 같은 정리가 덮는다. 버림 결정은 그대로다. 결정 경위는 [끝난 실행에 남은 상태 정리](CLE-EXEC-RECOVERY-LEFTOVER.md) Rationale 의 "종결된 실행 아래 남은 running 노드 행은 부팅 스캔이 닫는다" 에 있다. 2026-12-26 부터 일반 예외는 [그 자리에서 마감한다](#배달-claim-뒤의-예외는-그-자리에서-마감한다).
+2026-11-12 갱신: 버린 새 행과 claim 뒤 턴 진입 전 예외 · 크래시로 남은 행은 [부팅 복구 스캔의 종결된 실행 아래 남은 노드 실행 행 정리](CLE-EXEC-RECOVERY.md#종결된-실행-아래-남은-노드-실행-행) 가 30분 뒤 `failed` 로 닫는다. 30분은 노드 실행 행의 `started_at` 으로 잰다. 실행이 이미 종결된 행에만 적용하므로 크래시로 멈춘 `running` 세그먼트를 재구동하게 하면서(2026-07-04) 폐기한 실행 단위 30분 일괄 실패와 대상이 다르다. claim 과 턴 진입 사이의 일반 예외로 남은 행도 같은 정리가 닫는다. 결정 경위는 [끝난 실행에 남은 상태 정리](CLE-EXEC-RECOVERY-LEFTOVER.md) 의 Rationale 에 있다. 2026-12-26 부터 일반 예외는 [그 자리에서 마감한다](#배달-claim-뒤의-예외는-그-자리에서-마감한다).
 
 ### 재시도 전에 실행 `failed` 를 두 번 확인한다
 

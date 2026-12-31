@@ -55,8 +55,8 @@ export function buildAiAgentConfigEcho(
 }
 
 /**
- * 재개한 턴이 에코할 설정. 엔진은 턴마다 원본 설정을 상태에 싣는다. 원본이 없는 상태면 상태에 남은 평가된 값을 쓴다. 대기 · 조건 · 종료
- * 출력이 모두 이 함수를 써야 같은 대화에서 `config` 가 갈리지 않는다.
+ * 재개한 턴이 에코할 설정. 엔진은 턴마다 원본 설정을 상태에 싣는다. 원본이 없는 상태면 상태에 남은 한도 · 지식 저장소 · 조건만
+ * 싣는다. 대기 · 조건 · 종료 출력이 모두 이 함수를 써야 같은 대화에서 `config` 가 갈리지 않는다.
  */
 export function echoSourceOf(
   state: Record<string, unknown>,

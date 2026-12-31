@@ -42,14 +42,14 @@ Save and run proceed normally, but at runtime the inner Parallel's concurrency i
 **Fix**: Lower the `Max Concurrency` on either the outer or inner Parallel so their product is 32 or less.
 
 <FieldTable rows={[
-  { name: "Outer Max Concurrency", type: "Example", description: "Set to 4" },
-  { name: "Inner Max Concurrency", type: "Example", description: "Set to 8" },
+  { name: "Outer Max Concurrency", type: "Example", description: "Set to 6" },
+  { name: "Inner Max Concurrency", type: "Example", description: "Set to 6" },
   { name: "Product", type: "36 → over limit", description: "Warning badge shown. Inner concurrency is silently clamped at runtime." }
 ]} />
 
 <FieldTable rows={[
-  { name: "Outer Max Concurrency", type: "Example", description: "Set to 4" },
-  { name: "Inner Max Concurrency", type: "Example", description: "Lowered from 8 to 6" },
+  { name: "Outer Max Concurrency", type: "Example", description: "Set to 6" },
+  { name: "Inner Max Concurrency", type: "Example", description: "Lowered from 6 to 4" },
   { name: "Product", type: "24 → within limit", description: "No warning badge." }
 ]} />
 
@@ -75,8 +75,8 @@ The server operator can change all three limits with environment variables.
 
 <ImplAnchor
   kind="component"
-  file="codebase/frontend/src/lib/stores/backend-graph-warnings.ts"
-  symbol="ai_agent:tool-payload-budget"
+  file="codebase/frontend/src/components/editor/canvas/custom-node.tsx"
+  symbol="backendGraphWarningsForConfig"
   describes="Shows the server-judged AI Agent tool budget warning as a canvas node badge"
 />
 

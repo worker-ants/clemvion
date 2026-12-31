@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-EXEC"
 title: "에러 코드 카탈로그 — 워크플로우 실행"
 type: "convention"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "3b96e7eee6002ee3c8deb4419175938ccad1b8f3d11181bd08ab2bdb46efdcf4"
+content_hash: "d3abfe1ce5b06a1c7aeb45cc37e7641853421d032cdfc0d069c035006209be72"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-2Y7K56"
 source_paths: []
-mirror_sha256: "87c99bdffda64d2051a604980f9599245ac6c1dc97cf69db2ce458c8f10f435d"
-etag: "sha256-a005f6556f53133beb6a4451df996ea58970bfccb3ab52c2c764595f81614098"
+mirror_sha256: "403b46697fd74e0708b1241ff1e9c1b549ec5e1689e8393e8257fe5a9fb903bb"
+etag: "sha256-f8975b44f51b4bc8b83c9f1740f2dd4d36d46650b9c4a205388f0c0bec00dffc"
 ---
 ## 개요
 
@@ -74,6 +74,7 @@ etag: "sha256-a005f6556f53133beb6a4451df996ea58970bfccb3ab52c2c764595f81614098"
 - **`HTTP_BLOCKED` 는 리다이렉트 한도 초과에도 나간다.** `integration` 인증의 HTTP Request 노드는 리다이렉트를 직접 따라간다. 5홉을 따라간 뒤에도 `Location` 이 있는 3xx 가 오면 사설망 차단 판정 없이 `HTTP_BLOCKED` 를 낸다. `output.error.message` 도 사설망 차단과 같은 `Request blocked by SSRF policy.` 다. 차단 코드를 판정에만 쓴다는 [통합 노드 공통](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md) 규칙 9 의 예외이고, 새 조건에 기존 코드를 쓰므로 카탈로그 규칙 6 의 예외다. 전용 코드를 두지 않은 근거는 아래 Rationale 에 있다.
 - **HTTP Request 노드의 활동 로그 `error.code` 는 상태 코드별 `HTTP_{status}` 다.** `integration` 인증일 때 노드는 호출마다 통합 활동 로그를 남긴다. 응답이 2xx 가 아니면(3xx · 4xx · 5xx) `HTTP_404` · `HTTP_502` 처럼 상태 번호를 붙인 값을 싣고 통합의 `last_error.code` 에도 같은 값이 남는다. 노드 출력의 `output.error.code` 는 위 표의 `HTTP_4XX` · `HTTP_5XX` 다. 이름이 규칙 1 을 따르지 않아 [예외 등록 코드](CLE-API-ERRCODES-EXCEPT.md#3-예외-등록-코드) 에 올렸다. 정의는 [HTTP Request 노드 — 실행 로직 「활동 로그」](../CLE-NODE-INT/CLE-NODE-HTTP-EXEC.md#활동-로그) 다.
 - **LLM 타임아웃 전용 코드도 없다.** 어느 LLM 호출 경로도 타임아웃에 따로 코드를 내지 않는다(2026-10-10 결정). LLM 타임아웃은 `LLM_CALL_FAILED` 나 스트림 에러 코드로 온다. 호출 경로별 결과는 [AI 노드 공통 「LLM 호출 경로별 타임아웃」](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md#llm-호출-경로별-타임아웃) 이 모아 적는다. `ErrorCode` enum 에 있던 `LLM_TIMEOUT` 은 2026-11-26 에 지웠다(아래 Rationale).
+- **`tool_call_budget_exceeded` 는 노드 출력이 아니라 LLM 도구 결과의 `error` 로 나간다.** AI 에이전트가 도구 호출 한도를 넘은 호출에 실행 결과 대신 돌려준다. 소문자 이름이라 [예외 등록 코드](CLE-API-ERRCODES-EXCEPT.md#3-예외-등록-코드) 에 올렸다. 정의는 [AI 에이전트 노드 — 실행 로직](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#단일-턴) 이다.
 - 옛 코드 `NODE_EXECUTION_FAILED`·`INTEGRATION_ERROR`·`LLM_ERROR` 는 노드 출력에 더 이상 쓰지 않는다. 노드 실패가 Stop Workflow 로 격상된 엔진 수준에서만 `NodeExecution.error.message` 맥락으로 남는다.
 - **`UNKNOWN_ERROR` 는 반복 · 병렬 결과와 에러 포트 라우팅에 쓰는 대체값이다.** ForEach · Map · Parallel 이 실패한 회차 · 병렬 분기를 결과에 담을 때 던진 에러에 백엔드가 직접 싣는 카탈로그 코드가 없으면 이 값을 쓴다. 평범한 `Error` · `TypeError`, Node 런타임 · DB 드라이버의 `code`(`ECONNREFUSED` 등), Error 가 아닌 값이 여기에 든다. 규칙은 [Logic 노드 공통](../CLE-NODE-LOGIC/CLE-NODE-LOGIC-COMMON.md#반복-결과-출력-구조) 4번이 정한다. 그대로 내는 코드는 허용 목록에 있는 값뿐이다. 목록은 `ErrorCode` · `EngineErrorCode` · MCP 코드 상수의 값과 에러 클래스가 싣는 `code` 리터럴로 만든다. 단위 테스트(`iteration-error-code.spec.ts`)가 소스의 에러 클래스 `code` 리터럴과 목록이 맞는지 본다. 에러 포트 라우팅도 같은 함수(`resolveIterationErrorCode`)로 고른다.
 - 채팅 채널 어댑터는 이 enum 으로 사용자 안내 메시지를 고른다([채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md)). enum 을 늘리면 분류 표에 행을 더할지 함께 검토한다.
@@ -131,9 +132,9 @@ ForEach · Map · Parallel 은 `errorPolicy='continue'` 에서 실패한 회차 
 
 결정일: 2026-11-06
 
-NERV Task `CLE-T-3PRYB4` 이다. Send Email 노드는 정규화한 수신자(`to`)가 비면 실행을 실패시키지 않고 에러 포트로 `EMAIL_NO_RECIPIENTS` 를 낸다. 이 코드를 발행하기 시작해 규칙 9 에 따라 §6.6 Email 행에 등재했다.
+NERV Task `CLE-T-3PRYB4` 이다. Send Email 노드는 정규화한 수신자(`to`)가 비면 실행을 실패시키지 않고 에러 포트로 `EMAIL_NO_RECIPIENTS` 를 낸다. 발행과 함께 §6.6 Email 행에 등재했다(규칙 9).
 
-- 같은 행의 `EMAIL_SEND_FAILED` 설명을 구현에 맞췄다. 실제로는 `IntegrationError` 의 코드가 그대로 `output.error.code` 로 나오고 `details.integrationCode` 에도 같은 값이 들어간다. `EMAIL_SEND_FAILED` 는 `IntegrationError` 가 아닌 예외에만 쓰고 이때 `details.integrationCode` 는 없다.
+- 같은 행의 `EMAIL_SEND_FAILED` 설명을 구현에 맞췄다.
 - 빈 수신자를 에러 포트로 보내는 결정과 이유의 정본은 [Send Email 노드](../CLE-NODE-INT/CLE-NODE-EMAIL.md) Rationale 「빈 수신자를 에러 포트로 보낸다」 다.
 
 ### 컨테이너 구조 검사의 접두를 행 없이 메시지 접두로 적었다
@@ -151,7 +152,7 @@ NERV Task `CLE-T-1W44RD` 의 결정이다.
 
 결정일: 2026-11-14
 
-NERV Task `CLE-T-14VQC2` 다. 핸들러가 throw 한 실패를 `route_to_error_port` 로 보낼 때 엔진은 2026-11-13 부터 `output.error.code` 를 반복 결과와 같은 함수로 고른다(NERV Task `CLE-T-KXARNK`). 그래서 카탈로그 코드가 없는 실패는 이 경로에서도 `UNKNOWN_ERROR` 로 나간다. §6.6 머리말 · 표 · 설명이 아직 반복 · 병렬 결과만 적고 있어 이 경로를 더했다.
+NERV Task `CLE-T-14VQC2` 다. 핸들러가 throw 한 실패를 `route_to_error_port` 로 보낼 때 엔진은 2026-11-13 부터 `output.error.code` 를 반복 결과와 같은 함수로 고른다(NERV Task `CLE-T-KXARNK`). 그래서 카탈로그 코드가 없는 실패는 이 경로에서도 `UNKNOWN_ERROR` 로 나간다.
 
 - **규칙 6 의 새 조건으로 보지 않았다**: 던진 에러에 백엔드가 직접 싣는 카탈로그 코드가 없다는 같은 뜻이다. 고르는 함수도 같아서 새 코드를 만들지 않았다.
 - 결정과 기각한 대안의 정본은 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md) Rationale 「throw 한 실패의 `error.code` 를 반복 결과와 같은 규칙으로 고른다」 다.

@@ -78,22 +78,21 @@ export interface McpDiagnosticError {
 }
 
 /**
- * spec §6.2 `meta.mcpDiagnostics` 로 emit 되는 최종 구조화 객체.
+ * `meta.mcpDiagnostics` 에 싣는 객체(CLE-INT-MCP-TOOLS 「진단 누적 (`mcpDiagnostics`)」).
  *
- * `errors` 는 비어있으면 omit (정상 케이스에 noise 추가 안 함). 나머지 필드는
- * 노드 실행에서 MCP 가 1회 이상 시도됐을 때(`attempted`)만 객체 자체가 emit 되며,
- * emit 시 항상 존재한다.
+ * 단일 턴은 노드 실행 전체의 값이다. 멀티턴은 턴마다 새로 모으고 조건이나 최대 턴으로 끝난 출력에 마지막 턴의 값만 싣는다.
+ * MCP 를 한 번도 시도하지 않았으면 객체를 싣지 않는다. 실을 때는 `errors` 를 포함해 모든 필드가 있다.
  */
 export interface McpDiagnostics {
   /** MCP 도구가 1번 이상 노출(build)되었거나 호출(execute)되었는지. */
   attempted: boolean;
   /** 성공적으로 connect 된 서버 수 (= serverSummaries 중 status='connected'). */
   serverCount: number;
-  /** `tools/call` (일반 도구) 누적 호출 수. */
+  /** `tools/call` (일반 도구) 호출 수. */
   toolCalls: number;
-  /** `resources/read` (read_resource 메타도구) 누적 호출 수. */
+  /** `resources/read` (read_resource 메타도구) 호출 수. */
   resourceReads: number;
-  /** `prompts/get` (get_prompt 메타도구) 누적 호출 수. */
+  /** `prompts/get` (get_prompt 메타도구) 호출 수. */
   promptGets: number;
   /** 각 `mcpServers[]` 항목의 build 결과 스냅샷. */
   serverSummaries: McpServerSummary[];
@@ -188,7 +187,7 @@ export function classifyMcpCall(
 /**
  * 누적기를 emit 용 {@link McpDiagnostics} 로 환원한다.
  *
- * MCP 가 이 노드 실행에서 1회도 시도되지 않았으면 `undefined` — 핸들러가
+ * 누적기를 쓰는 동안(단일 턴은 노드 실행, 멀티턴은 턴 하나) MCP 가 1회도 시도되지 않았으면 `undefined` — 핸들러가
  * `meta.mcpDiagnostics` 키 자체를 생략해 정상 케이스 meta 를 lean 하게 유지한다
  * (기존 serverSummaries-only 동작의 하위호환). 시도됐으면 항상 전체 구조를 emit
  * (`errors` 는 비어도 `[]` 로 포함 — §7.1 예시와 정합, 안정 shape).

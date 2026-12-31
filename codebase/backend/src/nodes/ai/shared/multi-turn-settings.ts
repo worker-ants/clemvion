@@ -13,10 +13,11 @@ type Fields = Record<string, unknown>;
 const AI_AGENT = 'ai_agent';
 const INFORMATION_EXTRACTOR = 'information_extractor';
 
-const DEFAULT_AGENT_MAX_TURNS = 20;
-const DEFAULT_EXTRACTOR_MAX_TURNS = 10;
-const DEFAULT_MAX_TOOL_CALLS = 10;
-const DEFAULT_MAX_COLLECTION_RETRIES = 3;
+// 노드 설정 스키마(`ai-agent.schema.ts` · `information-extractor.schema.ts`)의 기본값도 이 상수를 쓴다.
+export const DEFAULT_AGENT_MAX_TURNS = 20;
+export const DEFAULT_EXTRACTOR_MAX_TURNS = 10;
+export const DEFAULT_MAX_TOOL_CALLS = 10;
+export const DEFAULT_MAX_COLLECTION_RETRIES = 3;
 
 /**
  * 노드를 한 번 실행하는 동안 허용하는 도구 호출 수. 멀티턴은 대화 전체에서 이어 센다. 0 과 비운 값은 기본값이다. `maxTurns` 의
@@ -61,16 +62,22 @@ export function agentMemorySettingsOf(config: Fields) {
   };
 }
 
+/** 정보 추출기의 메모리 전략. `persistent` 가 아닌 값은 모두 `manual` 로 본다. */
+export function extractorMemoryStrategyOf(
+  config: Fields,
+): 'manual' | 'persistent' {
+  return config.memoryStrategy === 'persistent' ? 'persistent' : 'manual';
+}
+
 /** 정보 추출기가 상태에 싣는 메모리 설정. 추출은 대화가 끝날 때 한 번 하므로 `persistent` 일 때만 `memoryConfig` 가 있다. */
 export function extractorMemorySettingsOf(config: Fields): {
   memoryStrategy: 'manual' | 'persistent';
   memoryConfig?: Fields;
 } {
-  if (config.memoryStrategy !== 'persistent') {
-    return { memoryStrategy: 'manual' };
-  }
+  const memoryStrategy = extractorMemoryStrategyOf(config);
+  if (memoryStrategy === 'manual') return { memoryStrategy };
   return {
-    memoryStrategy: 'persistent',
+    memoryStrategy,
     memoryConfig: {
       memoryKey: config.memoryKey,
       llmConfigId: config.llmConfigId,
@@ -105,6 +112,15 @@ export function memoryCheckpointFields(state: Fields): Fields {
   };
 }
 
+/** 노드 종류의 메모리 설정을 만드는 함수. 메모리 설정이 없는 노드면 `undefined` 다. */
+function memorySettingsBuilderOf(
+  nodeType: string,
+): ((config: Fields) => Fields) | undefined {
+  if (nodeType === AI_AGENT) return agentMemorySettingsOf;
+  if (nodeType === INFORMATION_EXTRACTOR) return extractorMemorySettingsOf;
+  return undefined;
+}
+
 /**
  * 다음 턴의 메모리 설정을 노드 설정에서 다시 만든다. 메모리 설정이 없는 노드에는 아무것도 더하지 않는다.
  *
@@ -119,12 +135,7 @@ export function restoreMemorySettings(
   rawConfig: Fields,
   evaluatedConfig: Fields,
 ): Fields {
-  const settingsOf =
-    nodeType === AI_AGENT
-      ? agentMemorySettingsOf
-      : nodeType === INFORMATION_EXTRACTOR
-        ? extractorMemorySettingsOf
-        : undefined;
+  const settingsOf = memorySettingsBuilderOf(nodeType);
   if (!settingsOf) return {};
   if (evaluatedConfig.memoryStrategy !== 'persistent') {
     return settingsOf(evaluatedConfig);

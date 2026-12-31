@@ -149,7 +149,7 @@ async function reproduceConfigToolDefs(
     if (!integration) continue; // 미로드(not-found·unreadable) → skip
     // config-time 은 토큰 refresh 등 side-effect 없이 재현 가능한 경우만 집계.
     // 비-connected(expired/pending/error)는 runtime 이 skip 하거나 refresh 를
-    // 시도하므로 저장 시점에는 skip 해 오차단을 피한다.
+    // 시도하므로 예산 경고에서는 세지 않는다. 정상 설정의 저장을 막지 않기 위해서다.
     if (integration.status !== 'connected') continue;
     if (integration.serviceType === 'cafe24') {
       tools.push(
