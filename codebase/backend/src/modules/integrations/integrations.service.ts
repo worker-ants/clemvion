@@ -186,6 +186,22 @@ function assertNoReservedCredentialKeys(
   if (problems.length > 0) throwInvalidReferences(problems);
 }
 
+/**
+ * 사용자가 보낸 자격 증명의 오류 문구. 필드 규칙은 합친 결과(`merged`)를 보고, HTTP 기본 헤더의 이름과 값은 이번 요청에
+ * 든 값(`input`)만 본다. 이미 저장된 헤더 때문에 토큰 교체가 막히지 않게 하려는 것이다.
+ */
+function credentialInputErrors(
+  serviceType: string,
+  authType: string,
+  merged: Record<string, unknown>,
+  input: Record<string, unknown> | undefined,
+): string[] {
+  return [
+    ...validateCredentials(serviceType, authType, merged),
+    ...httpDefaultHeaderErrors(serviceType, input),
+  ];
+}
+
 /** email(SMTP) 연결 테스트의 connection/greeting/socket 공통 타임아웃 (ms). */
 const SMTP_TEST_TIMEOUT_MS = 10_000;
 
@@ -1027,10 +1043,12 @@ export class IntegrationsService {
       tokenExpiresAt = preview.tokenExpiresAt;
     }
 
-    const errors = [
-      ...validateCredentials(body.serviceType, body.authType, credentials),
-      ...httpDefaultHeaderErrors(body.serviceType, body.credentials),
-    ];
+    const errors = credentialInputErrors(
+      body.serviceType,
+      body.authType,
+      credentials,
+      body.credentials,
+    );
     if (errors.length) {
       throw new BadRequestException({
         code: 'INTEGRATION_INVALID_CREDENTIALS',
@@ -1482,6 +1500,14 @@ export class IntegrationsService {
 
   async previewTest(body: PreviewTestDto): Promise<IntegrationTestResult> {
     this.validateServiceAuthType(body.serviceType, body.authType);
+    // 테스트에 성공한 값이 저장에서 거부되지 않도록 생성과 같은 검사를 먼저 한다.
+    const errors = credentialInputErrors(
+      body.serviceType,
+      body.authType,
+      body.credentials,
+      body.credentials,
+    );
+    if (errors.length) return { success: false, message: errors.join('; ') };
     return this.dispatchTest(body.serviceType, body.authType, body.credentials);
   }
 
@@ -1626,10 +1652,12 @@ export class IntegrationsService {
       ? {}
       : row.credentials;
     const merged = { ...base, ...patch };
-    const errors = [
-      ...validateCredentials(row.serviceType, row.authType, merged),
-      ...httpDefaultHeaderErrors(row.serviceType, patch),
-    ];
+    const errors = credentialInputErrors(
+      row.serviceType,
+      row.authType,
+      merged,
+      patch,
+    );
     if (errors.length) {
       throw new BadRequestException({
         code: 'INTEGRATION_INVALID_CREDENTIALS',

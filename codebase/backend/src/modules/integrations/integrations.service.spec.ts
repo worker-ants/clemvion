@@ -2221,6 +2221,12 @@ describe('IntegrationsService', () => {
             credentials: { token: 'new' },
           }),
         ).resolves.toBeDefined();
+        expect(integrationRepo.update).toHaveBeenCalledWith(
+          { id: 'int-1' },
+          expect.objectContaining({
+            credentials: { token: 'new', default_headers: { 'X-Count': 1 } },
+          }),
+        );
       });
     });
 
@@ -4005,6 +4011,22 @@ describe('IntegrationsService', () => {
   });
 
   describe('previewTest', () => {
+    it('헤더로 보낼 수 없는 HTTP 기본 헤더는 접속하지 않고 실패로 돌려준다', async () => {
+      (testHttpConnection as Mock).mockClear();
+      await expect(
+        service.previewTest({
+          serviceType: 'http',
+          authType: 'none',
+          credentials: { default_headers: { 'X-Version': 2 } },
+        }),
+      ).resolves.toEqual({
+        success: false,
+        message:
+          'default_headers."X-Version" must be a string that can be sent as a header',
+      });
+      expect(testHttpConnection).not.toHaveBeenCalled();
+    });
+
     it('returns success for valid credentials', async () => {
       const result = await service.previewTest({
         serviceType: 'http',

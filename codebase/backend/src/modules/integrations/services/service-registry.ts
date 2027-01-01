@@ -844,21 +844,25 @@ export function validateCredentials(
 }
 
 /**
- * 생성 · 교체 요청에 든 HTTP `default_headers` 의 값이 문자열이고 헤더로 보낼 수 있는지 본다. 오류 문구에는 헤더 이름만
- * 싣고 값은 싣지 않는다.
+ * 생성 · 교체 · 저장 전 테스트 요청에 든 HTTP `default_headers` 의 값이 문자열이고 헤더로 보낼 수 있는지 본다. 오류
+ * 문구에는 헤더 이름만 싣고 값은 싣지 않는다. 객체인지는 {@link validateCredentials} 가 본다.
  *
- * {@link validateCredentials} 에 넣지 않은 것은 그 함수가 저장된 통합의 연결 테스트와 교체의 합친 결과에도 쓰이기
- * 때문이다. 숫자 값처럼 지금 문제없이 보내지는 기존 행까지 실패로 바뀐다. 객체인지는 그 함수가 본다.
+ * {@link validateCredentials} 는 저장된 통합의 연결 테스트와 교체의 합친 결과에도 쓰인다. 이 검사를 거기에 넣으면 숫자
+ * 값처럼 지금 문제없이 보내지는 기존 행이 실패로 바뀐다.
  */
 export function httpDefaultHeaderErrors(
   serviceType: string,
   input: Record<string, unknown> | undefined,
 ): string[] {
   const headers = input?.default_headers;
-  if (serviceType !== 'http' || typeof headers !== 'object' || !headers) {
+  if (
+    serviceType !== 'http' ||
+    typeof headers !== 'object' ||
+    headers === null ||
+    Array.isArray(headers)
+  ) {
     return [];
   }
-  if (Array.isArray(headers)) return [];
   return Object.entries(headers as Record<string, unknown>)
     .filter(
       ([name, value]) => typeof value !== 'string' || !isSendable(name, value),

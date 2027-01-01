@@ -121,7 +121,7 @@ export class CreateIntegrationDto {
   /** 자격 증명 객체 (API Key, 토큰 등). 서비스 레지스트리 스키마에 따라 검증됨 */
   @ApiPropertyOptional({
     description:
-      '자격 증명 정보. authType에 따라 요구 필드가 달라지며 서비스 레지스트리로 검증됩니다. 최상위에 `__` 로 시작하는 키가 있으면 400 `VALIDATION_ERROR` 로 거부합니다.',
+      '자격 증명 정보. authType에 따라 요구 필드가 달라지며 서비스 레지스트리로 검증됩니다. 최상위에 `__` 로 시작하는 키가 있으면 400 `VALIDATION_ERROR` 로 거부합니다. HTTP 통합의 `default_headers` 는 값이 문자열이고 헤더로 보낼 수 있어야 하며 아니면 400 `INTEGRATION_INVALID_CREDENTIALS` 입니다.',
     type: 'object',
     additionalProperties: true,
     example: { apiKey: 'sk-xxxx' },
@@ -336,7 +336,7 @@ export class RotateCredentialsDto {
   /** 교체할 새 자격 증명 */
   @ApiProperty({
     description:
-      '교체할 새 자격 증명. 기존 값은 대체됩니다. 최상위에 `__` 로 시작하는 키가 있으면 400 `VALIDATION_ERROR` 로 거부합니다.',
+      '교체할 새 자격 증명. 기존 값은 대체됩니다. 최상위에 `__` 로 시작하는 키가 있으면 400 `VALIDATION_ERROR` 로 거부합니다. HTTP 통합의 `default_headers` 는 값이 문자열이고 헤더로 보낼 수 있어야 하며 아니면 400 `INTEGRATION_INVALID_CREDENTIALS` 입니다.',
     type: 'object',
     additionalProperties: true,
     example: { apiKey: 'sk-new-xxxx' },

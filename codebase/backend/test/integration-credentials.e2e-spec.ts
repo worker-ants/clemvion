@@ -269,4 +269,28 @@ describe('Integration credentials (e2e)', () => {
       expect(await readRow()).toEqual(before);
     });
   });
+
+  it('I. 생성 — 헤더로 보낼 수 없는 HTTP 기본 헤더는 400 이고 저장하지 않는다', async () => {
+    const name = uniqueName('inhdr-i');
+    const res = await request(BASE_URL)
+      .post('/api/integrations')
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Workspace-Id', workspaceId)
+      .send({
+        serviceType: 'http',
+        name,
+        authType: 'none',
+        credentials: { default_headers: { 'X-Version': 2 } },
+        scope: 'personal',
+      });
+    expect({ status: res.status, code: res.body?.error?.code }).toEqual({
+      status: 400,
+      code: 'INTEGRATION_INVALID_CREDENTIALS',
+    });
+    const rows = await db.query(
+      'SELECT id FROM integration WHERE workspace_id = $1 AND name = $2',
+      [workspaceId, name],
+    );
+    expect(rows.rows).toHaveLength(0);
+  });
 });

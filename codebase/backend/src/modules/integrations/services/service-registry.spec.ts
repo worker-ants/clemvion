@@ -297,8 +297,8 @@ describe('httpDefaultHeaderErrors', () => {
     ['없음', undefined],
     ['null', null],
     // 객체가 아닌 값은 validateCredentials 가 거부한다.
-    ['배열', ['a']],
-    ['문자열', 'a'],
+    ['배열', [1]],
+    ['문자열', '가'],
   ])('%s — 오류가 없다', (_label, value) => {
     expect(errorsOf(value)).toEqual([]);
   });
