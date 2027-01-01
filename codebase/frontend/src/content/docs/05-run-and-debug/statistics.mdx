@@ -52,11 +52,11 @@ code: ["codebase/frontend/src/app/(main)/w/[slug]/statistics/page.tsx", "codebas
 <FieldTable rows={[
   { name: "전체 실행", type: "카드", required: "-", description: "기간 안에 시작한 실행 수예요. 길이가 같은 바로 앞 기간과 견준 증감률이 「직전 기간 대비」로 붙어요. 바로 앞 기간에 실행이 없으면 증감률은 보이지 않아요." },
   { name: "성공률", type: "카드", required: "-", description: "전체 실행 가운데 완료된 실행의 비율이에요." },
-  { name: "실패율", type: "카드", required: "-", description: "전체 실행 가운데 실행 실패나 취소로 끝난 실행의 비율이에요." },
+  { name: "실패율", type: "카드", required: "-", description: "전체 실행 가운데 실행 실패로 끝난 실행의 비율이에요. 취소한 실행은 실패로 세지 않아요." },
   { name: "평균 전체 경과", type: "카드", required: "-", description: "완료된 실행이 시작부터 끝까지 걸린 시간의 평균이에요. 입력을 기다린 시간도 들어가요." }
 ]} />
 
-아직 진행 중이거나 입력을 기다리는 실행도 전체 실행에 들어가요. 그래서 성공률과 실패율을 더해도 100%가 안 될 수 있어요.
+취소한 실행과 아직 진행 중이거나 입력을 기다리는 실행도 전체 실행에 들어가요. 그래서 성공률과 실패율을 더해도 100%가 안 될 수 있어요.
 
 ## 차트와 표
 

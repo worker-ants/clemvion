@@ -386,11 +386,7 @@ export default function StatisticsPage() {
 
   const failureRate = useMemo(() => {
     if (!summary || summary.totalExecutions === 0) return 0;
-    return (
-      ((summary.failedCount + summary.cancelledCount) /
-        summary.totalExecutions) *
-      100
-    );
+    return (summary.failedCount * 100) / summary.totalExecutions;
   }, [summary]);
 
   const cards = useMemo(
