@@ -9,7 +9,7 @@
 //
 // 새 차원 모델을 도입할 때:
 //   - 차원 ≤ 2000:    SUPPORTED_EMBEDDING_DIMS 에 추가 + V0xx vector partial HNSW 마이그레이션
-//                    (executeInTransaction=false 파일에는 CONCURRENTLY 한 개만 — README §5)
+//                    (파일 하나에 CREATE INDEX CONCURRENTLY 한 개만 — migrations/README.md §5)
 //   - 2000 < 차원 ≤ 4000: SUPPORTED_EMBEDDING_DIMS 에 추가 + V0xx halfvec partial HNSW 마이그레이션
 //   - 차원 > 4000:    별도 전략 필요 (binary quantization, 시퀀셜 스캔 등)
 export const SUPPORTED_EMBEDDING_DIMS: ReadonlySet<number> = new Set([

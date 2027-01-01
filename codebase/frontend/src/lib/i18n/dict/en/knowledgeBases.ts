@@ -160,6 +160,14 @@ export const knowledgeBases: Dict["knowledgeBases"] = {
   entityType: "Type",
   entityMentions: "Mentions",
   entityAllTypes: "All types",
+  entityTypeFilterLabel: "Type filter",
+  entitySortLabel: "Sort",
+  entitySort: {
+    mentionsDesc: "Most mentioned",
+    nameAsc: "Name",
+    typeAsc: "Type",
+  },
+  entityLoadFailed: "Failed to load entities. Please try again later.",
   entitySearchPlaceholder: "Search entity name…",
   entityEmpty:
     "No entities yet. They will appear after document extraction completes.",
@@ -176,6 +184,7 @@ export const knowledgeBases: Dict["knowledgeBases"] = {
   relationTail: "Tail",
   relationWeight: "Weight",
   relationSearchPlaceholder: "Search predicate / entity name…",
+  relationLoadFailed: "Failed to load relations. Please try again later.",
   relationEmpty: "No relations yet.",
   relationDeleteTitle: "Delete relation",
   relationDeleteMessage: "This relation will be permanently deleted.",

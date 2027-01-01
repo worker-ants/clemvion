@@ -21,11 +21,10 @@ FROM flyway/flyway:10-alpine
 # 을 사용한다. (README §4 참고)
 ENV FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=false
 
-COPY codebase/backend/migrations/V*.sql /flyway/sql/
-# 마이그레이션별 .conf (예: executeInTransaction=false) 도 함께 들어가야 비-트랜잭션
-# 모드 같은 메타데이터가 적용된다. .conf 가 한 개도 없는 시점이라면 이 라인은
-# 에러나므로 첫 .conf 도입 시 함께 추가하는 것이 한 쌍.
-COPY codebase/backend/migrations/V*.conf /flyway/sql/
+# 마이그레이션 SQL 과, 있으면 마이그레이션별 설정 파일(V*.sql.conf)을 함께 넣는다.
+# Flyway 는 `<.sql 파일 이름>.conf` 만 읽는다 (README §4). 설정 파일이 하나도 없을 때
+# `COPY V*.sql.conf` 는 빌드 에러가 나므로 한 패턴으로 묶는다.
+COPY codebase/backend/migrations/V*.sql* /flyway/sql/
 
 # V번호 중복 가드 — 빌드 시점 fail-fast.
 # 동일 V번호 .sql 이 둘 이상이면 Flyway 가 silent skip / 비결정적 적용을 할 수

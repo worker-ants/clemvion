@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "1b2048fdd682b0f5f6cc53185922d33e9a680571f8e21a878ec73593cff45d1a"
+content_hash: "2346b0b95ca6101585b70433d57159bd6b64c8f7d832e8681a473e17ad676eee"
 read_as: "approved_fallback"
-task: "CLE-T-MJ1G0V"
+task: "CLE-T-NYFE78"
 source_paths: []
-mirror_sha256: "ab3d162aec6fd1cfc0e85ae609c06f0c7647d284116fa9763356c5b6e8673dca"
-etag: "sha256-252a7015380497ca8dbb49ba280e1c66c19f2be9a856fe28f371cda4300a8a2c"
+mirror_sha256: "15d7912873ec0b96e1c00d872bf45314d3de31b740b20c8fc3d7c581ee282213"
+etag: "sha256-7d4556bcbb92dc05a3475a6445c09dfdfe10c0d2b4ad306413752666557f9bee"
 ---
 ## 개요
 
@@ -161,7 +161,7 @@ V001 은 `execution.execution_path UUID[]` 컬럼에 노드 실행 순서를 담
 
 운영 DB 의 DDL lock 영향을 줄이려고 이행을 두 단계로 나눴다.
 
-- `codebase/backend/migrations/V035__execution_node_log_create.sql`: 테이블을 만들고 `UNNEST WITH ORDINALITY` 로 기존 배열 데이터를 옮긴다. `executeInTransaction=false`.
+- `codebase/backend/migrations/V035__execution_node_log_create.sql`: 테이블을 만들고 `UNNEST WITH ORDINALITY` 로 기존 배열 데이터를 옮긴다. 한 트랜잭션으로 돈다.
 - `codebase/backend/migrations/V036__execution_drop_execution_path.sql`: 컬럼을 지운다. `lock_timeout=3s` 로 운영 영향을 줄인다.
 - Flyway 규약상 알파벳 접미사(V035a 등)는 조용히 건너뛰므로 항상 정수 prefix 를 쓴다. 규약은 [DB 마이그레이션 규약](../CLE-ENG/CLE-ENG-MIGRATION.md) 에 있다.
 
