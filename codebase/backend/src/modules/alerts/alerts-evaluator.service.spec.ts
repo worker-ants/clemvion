@@ -215,6 +215,29 @@ describe('AlertsEvaluatorService.run', () => {
     expect(notificationsService.createMany).not.toHaveBeenCalled();
   });
 
+  // 근거: NERV `CLE-OBS-STATS` 「지표 정의」. 통계 화면의 실패율과 같은 식이다.
+  it('실행 실패율은 failed 만 세고 분모는 상태를 가리지 않는다', async () => {
+    ruleRepo.find.mockResolvedValue([
+      makeRule({ type: 'failure_rate', threshold: '50' }),
+    ]);
+    const totalQb = createQbStub({ totalCount: 10, failedCount: 0 });
+    executionRepo.createQueryBuilder.mockReturnValue(totalQb);
+
+    await evaluator.run(new Date('2026-04-16T00:00:00Z'));
+
+    const conditions = [
+      ...totalQb.where.mock.calls,
+      ...totalQb.andWhere.mock.calls,
+    ].map(([condition]) => String(condition));
+    expect(conditions).toContain('e.started_at >= :since');
+    expect(conditions.filter((c) => c.includes('status'))).toEqual([]);
+
+    const failedQb = totalQb.clone.mock.results[0].value as QbStub;
+    expect(failedQb.andWhere.mock.calls).toEqual([
+      ['e.status = :status', { status: 'failed' }],
+    ]);
+  });
+
   // 근거: NERV `CLE-OBS-NOTIFY-RULES` 「알림 규칙 평가」의 발사 순서, REQ-NOTIFY-048.
   describe('발사 순서', () => {
     const NOW = new Date('2026-12-25T00:00:00Z');
