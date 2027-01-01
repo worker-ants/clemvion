@@ -303,10 +303,9 @@ export function CarouselContent({ data, config, selectedButtonId, onPortButtonCl
                           : "border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]",
                     )}
                     onClick={() => {
-                      if (isSelected) return;
                       if (btn.type === "link" && isHttpUrl(btn.url)) {
                         onLinkButtonClick?.(btn.url);
-                      } else {
+                      } else if (!isSelected) {
                         onPortButtonClick?.(btn.id);
                       }
                     }}
@@ -597,10 +596,12 @@ export function PresentationContent({
   if (!raw || typeof raw !== "object") return <JsonContent data={raw} />;
 
   // Unwrap interaction wrappers so renderers see the original payload fields.
-  // Two cases to handle:
+  // Three cases to handle:
   //   (a) Legacy resume flat shape: `{ type: 'button_click', buttonId, nodeOutput }`
-  //   (b) Structured resume shape: `{ interaction: {interactionType, buttonId, ...},
-  //       selectedItem?, previousOutput }`
+  //   (b) Structured resume shape: `{ ...waitingOutput, interaction: {type, data:
+  //       {buttonId, ...}, receivedAt} }`. The payload fields stay at the top level.
+  //   (c) Runs stored before 2026-04-19: `{ interaction: {interactionType, buttonId,
+  //       ...}, previousOutput }`. The payload exists only in `previousOutput`.
   let data = raw;
   let selectedButtonId: string | undefined;
 
@@ -611,16 +612,24 @@ export function PresentationContent({
   ) {
     data = raw.nodeOutput as Record<string, unknown>;
     selectedButtonId = raw.buttonId as string | undefined;
-  } else if (
-    raw.interaction &&
-    typeof raw.interaction === "object" &&
-    raw.previousOutput &&
-    typeof raw.previousOutput === "object"
-  ) {
-    data = raw.previousOutput as Record<string, unknown>;
+  } else if (raw.interaction && typeof raw.interaction === "object") {
     const interaction = raw.interaction as Record<string, unknown>;
+    const isPreUnified = "interactionType" in interaction;
+    if (
+      isPreUnified &&
+      raw.previousOutput &&
+      typeof raw.previousOutput === "object"
+    ) {
+      data = raw.previousOutput as Record<string, unknown>;
+    }
+    const interactionData = (isPreUnified ? interaction : interaction.data) as
+      | Record<string, unknown>
+      | null
+      | undefined;
     selectedButtonId =
-      typeof interaction.buttonId === "string" ? interaction.buttonId : undefined;
+      typeof interactionData?.buttonId === "string"
+        ? interactionData.buttonId
+        : undefined;
   }
 
   let preview: React.ReactNode;
@@ -723,10 +732,9 @@ export function PresentationContent({
                         : "border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]",
                   )}
                   onClick={() => {
-                    if (isSelected) return;
                     if (btn.type === "link" && isHttpUrl(btn.url)) {
                       onLinkButtonClick?.(btn.url);
-                    } else {
+                    } else if (!isSelected) {
                       onPortButtonClick?.(btn.id);
                     }
                   }}
