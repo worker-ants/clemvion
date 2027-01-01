@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-SINGLE"
 title: "AI 에이전트 노드 출력 — 단일 턴"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "c0bb49e7c08650a665b2b680dc745129ad3e2592caa2458162b6aeb0e3b137fa"
+content_hash: "345d04029ee76582108fbae3f967c6717fc77d659e1352ea3987c2fa924aea34"
 read_as: "approved_fallback"
-task: "CLE-T-53W6KV"
+task: "CLE-T-1E6YFR"
 source_paths: []
-mirror_sha256: "b2bbb7f5576bdcb33f7d47ba96f30ca6deed47004cdcd953bb352cdb93c927d3"
-etag: "sha256-d3e7ba60cb73ba207e2ee163eaef9a0223397e0c92c6b9fde45eb34f052e1ee1"
+mirror_sha256: "05683b9bb7e13139639cc8841123cfbddf8c34a2796a9f5eb625d0f007b3641d"
+etag: "sha256-fea9fad3ae644b913133dc98394c1119c37a536bda51b9b94bf0f7b744ca9c6f"
 ---
 ## 개요
 
@@ -163,7 +163,7 @@ etag: "sha256-d3e7ba60cb73ba207e2ee163eaef9a0223397e0c92c6b9fde45eb34f052e1ee1"
 | `output.result.response` | string | 핸들러 반환 | 조건 도구 호출 직전 마지막 assistant 메시지 |
 | `output.result.endReason` | `"condition"` | 핸들러 반환 | 조건 매칭으로 끝났음 |
 | `output.result.turnCount` | number | 핸들러 반환 | 단일 턴은 `1`. 멀티턴 조건 매칭은 누적 턴 수 |
-| `output.result.messages` | ChatMessage[] | 핸들러 반환 | 메시지 누적(system·user·assistant·tool). 예시에서는 시스템 메시지를 생략했다. 시스템 메시지는 WS 이벤트에서만 뺀다. 앞 노드에서 주입한 메시지에는 `source: 'injected'` 가 남는다([AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#46-messagessource-표시) §4.6). 지우면 화면을 복원할 때 앞 노드의 메시지가 중복된다 |
+| `output.result.messages` | ChatMessage[] | 핸들러 반환 | 메시지 누적(system·user·assistant·tool). 예시에서는 시스템 메시지를 생략했다. 시스템 메시지는 WS 이벤트와 외부로 나가는 값에서 뺀다([실행 표면 §3.13](../CLE-API/CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)). 앞 노드에서 주입한 메시지에는 `source: 'injected'` 가 남는다([AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#46-messagessource-표시) §4.6). 지우면 화면을 복원할 때 앞 노드의 메시지가 중복된다 |
 | `output.result.condition.id` | string | 핸들러 반환 | 매칭된 조건 ID(= `port`) |
 | `output.result.condition.label` | string | 핸들러 반환 | 매칭된 조건 라벨 |
 | `output.result.condition.reason` | string | 핸들러 반환(`extractConditionReason`) | LLM 이 조건 도구 `reason` 인자로 보낸 이유. 500자로 자른다 |
