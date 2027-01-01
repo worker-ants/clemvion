@@ -46,6 +46,9 @@ Classes. The README catalog row is a summary; this list is the catalog, so keep 
   - TheWorktreeProbeSeesWhatIsNotCommittedYetTest / TheWorktreeProbeKeepsNonAsciiPaths — `worktree_changed_files` and
     `_porcelain_path` on real repositories (what `test_plan_guard.py` pinned before NERV cutover stage 3).
   - TheDiffTextProbeCarriesTheHardeningTest — `diff_text` and its orchestrator call site.
+  - DefaultBranchHasOneAnswerTest (NERV Task `CLE-T-K00P5H`) — on a clone whose default branch is `trunk` the two return
+    shapes and the three orchestrators agree; `default_branch_ref` never reaches the network and never offers a local
+    branch.
   - GitProbesAreNotReDuplicatedTest — compares the guards' ASTs and fails on any function whose body is identical in two
     of them.
 """
@@ -56,6 +59,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from pathlib import Path
 
 import _harness
 from _harness import REPO_ROOT
@@ -610,6 +614,19 @@ class TheWorktreeProbeSeesWhatIsNotCommittedYetTest(unittest.TestCase):
         _harness.git_in(repo, "mv", "old.md", "new.md")
         self.assertEqual(gp.worktree_changed_files(repo), ["new.md"])
 
+    def test_a_path_with_a_space_is_not_quoted_and_pathspecs_limit_the_answer(self):
+        gp = self._probe()
+        repo = self._repo()
+        self._write(repo, "src/old name.ts")
+        _harness.git_in(repo, "add", "-A")
+        _harness.git_in(repo, "commit", "-qm", "base")
+        _harness.git_in(repo, "mv", "src/old name.ts", "src/새 이름.ts")
+        self._write(repo, "src/a b.ts")
+        self._write(repo, "docs/x.md")
+        self.assertEqual(sorted(gp.worktree_changed_files(repo, pathspecs=["src"])),
+                         ["src/a b.ts", "src/새 이름.ts"])
+        self.assertEqual(len(gp.worktree_changed_files(repo)), 3)
+
     def test_a_git_failure_is_empty_and_reported(self):
         from unittest import mock
         gp = self._probe()
@@ -728,6 +745,74 @@ class TheWorktreeProbeKeepsNonAsciiPaths(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as f:
             f.write("x\n")
         self.assertEqual(gp.worktree_changed_files(repo), [rel])
+
+
+class DefaultBranchHasOneAnswerTest(unittest.TestCase):
+    """code review read `origin/HEAD`, consistency hard-coded `origin/main`, merge tried
+    only `main`. On a `trunk` repository that was three different answers."""
+
+    _ASK = {
+        "code-review-agents/scripts/code_review_orchestrator.py": "orch._default_branch_ref()",
+        "merge-coordinator/scripts/merge_coordinator_orchestrator.py": "orch.infer_default_base([])",
+    }
+
+    def setUp(self):
+        import sys as _sys
+        if str(_harness.CLAUDE_DIR) not in _sys.path:
+            _sys.path.insert(0, str(_harness.CLAUDE_DIR))
+        from _shared import git_probe  # noqa: PLC0415
+        self.gp = git_probe
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def _clone(self, branch):
+        origin = _harness.make_temp_git_repo(os.path.join(self.tmp, "o-" + branch), branch=branch)
+        clone = os.path.join(self.tmp, "c-" + branch)
+        _harness.git_in(self.tmp, "clone", "-q", str(origin), clone)
+        return clone
+
+    def _orchestrators(self, clone):
+        out = {}
+        for rel, expr in self._ASK.items():
+            out[rel] = _harness.run_in_orchestrator(
+                _harness.orchestrator_preamble(_harness.CLAUDE_DIR / "skills" / rel),
+                f"import os\nos.chdir(ARG)\nemit({expr})", clone)
+        # consistency resolves it inside `collect_context`; the label carries the result.
+        out["consistency"] = _harness.run_in_orchestrator(
+            _harness.orchestrator_preamble(
+                _harness.CLAUDE_DIR / "skills/consistency-checker/scripts/consistency_orchestrator.py"),
+            """
+            import argparse
+            seen = []
+            orch._edited_rels = lambda base, root: seen.append(base) or set()
+            a = argparse.Namespace(spec=None, impl_prep="CLE-A", impl_done=None, diff_base=None,
+                                   focus=None, diff_paths=None)
+            orch.collect_context(a, ARG)
+            emit(seen[0])
+            """, clone)
+        return out
+
+    def test_every_caller_says_trunk(self):
+        clone = self._clone("trunk")
+        _harness.write_mirror_doc(Path(clone), "CLE-A", area="CLE-A", body="## 개요\n\nx\n")
+        # 로컬 main 이 있어도 기본 브랜치의 근거가 되지 않는다.
+        _harness.git_in(clone, "branch", "main")
+        self.assertEqual(self.gp.default_branch_ref(clone), "origin/trunk")
+        self.assertEqual(self.gp._default_branch(clone), "trunk")
+        for who, got in self._orchestrators(clone).items():
+            with self.subTest(caller=who):
+                self.assertEqual(got, "origin/trunk")
+
+    def test_the_ref_form_is_local_and_never_a_local_branch(self):
+        solo = str(_harness.make_temp_git_repo(os.path.join(self.tmp, "solo")))
+        asked = []
+        real = self.gp._run_git_raw
+        self.gp._run_git_raw = lambda args, *a, **k: asked.append(args) or real(args, *a, **k)
+        self.addCleanup(setattr, self.gp, "_run_git_raw", real)
+        self.assertIsNone(self.gp.default_branch_ref(solo))
+        self.assertTrue(asked)
+        self.assertFalse([a for a in asked if a[:2] == ["remote", "show"]], "네트워크를 물으면 안 된다")
+        self.assertEqual(self.gp._default_branch(solo), "main", "이름 쪽은 로컬 브랜치까지 본다")
 
 
 class GitProbesAreNotReDuplicatedTest(unittest.TestCase):

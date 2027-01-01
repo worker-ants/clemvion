@@ -76,7 +76,7 @@ def build(files, max_total):
     return run_in_orchestrator(
         """
         cis = [change_info(p, b) for p, b in ARG["files"]]
-        body = orch.build_files_section(cis, 10_000_000, ARG["max_total"])
+        body = orch.build_files_section(cis, 10_000_000, ARG["max_total"])[0]
         out = []
         for s in sections(body):
             out.append({
@@ -119,7 +119,7 @@ class OmittedContentIsAnnouncedTest(unittest.TestCase):
         body = run_in_orchestrator(
             """
             cis = [change_info(p, b) for p, b in ARG["files"]]
-            emit(orch.build_files_section(cis, 10_000_000, ARG["max_total"]))
+            emit(orch.build_files_section(cis, 10_000_000, ARG["max_total"])[0])
             """,
             {"files": _CASE, "max_total": _MAX},
         )
@@ -154,7 +154,7 @@ class OmittedContentIsAnnouncedTest(unittest.TestCase):
                     """
                     cis = [change_info(p, b) for p, b in ARG["files"]]
                     emit(orch.build_files_section(cis, 10_000_000,
-                                                  ARG["max_total"]))
+                                                  ARG["max_total"])[0])
                     """,
                     {"files": many, "max_total": max_total},
                 )
@@ -181,7 +181,7 @@ class OmittedContentIsAnnouncedTest(unittest.TestCase):
         body = run_in_orchestrator(
             """
             cis = [change_info(p, b) for p, b in ARG["files"]]
-            emit(orch.build_files_section(cis, 10_000_000, ARG["max_total"]))
+            emit(orch.build_files_section(cis, 10_000_000, ARG["max_total"])[0])
             """,
             {"files": many, "max_total": cap},
         )
@@ -206,7 +206,7 @@ class OmittedContentIsAnnouncedTest(unittest.TestCase):
                 ci = change_info(p, b)
                 ci["code"] = "@@ -1 +1 @@\\n+" + b   # force a large diff
                 cis.append(ci)
-            emit(orch.build_files_section(cis, 10_000_000, ARG["max_total"]))
+            emit(orch.build_files_section(cis, 10_000_000, ARG["max_total"])[0])
             """,
             {"files": files, "max_total": 1500},
         )
@@ -240,7 +240,7 @@ class OmittedContentIsAnnouncedTest(unittest.TestCase):
         out = run_in_orchestrator(
             """
             ci = change_info("big.py", ARG["body"])
-            emit(orch.build_files_section([ci], ARG["max_file"], ARG["max_total"]))
+            emit(orch.build_files_section([ci], ARG["max_file"], ARG["max_total"])[0])
             """,
             {"body": body, "max_file": 8000, "max_total": 5000},
         )
@@ -297,7 +297,7 @@ class DiffOnlyBranchRespectsTheCapTest(unittest.TestCase):
                 )
                 for i in range(ARG["n"])
             ]
-            emit(len(orch.build_files_section(infos, 100000, ARG["cap"])))
+            emit(len(orch.build_files_section(infos, 100000, ARG["cap"])[0]))
             """,
             {"n": n, "diff_len": diff_len, "cap": cap},
         )
@@ -325,7 +325,7 @@ class DiffOnlyBranchRespectsTheCapTest(unittest.TestCase):
                                            diff_content="D" * 30, file_content="")
                 for i in range(ARG["n"])
             ]
-            emit(orch.build_files_section(infos, 100000, ARG["cap"]))
+            emit(orch.build_files_section(infos, 100000, ARG["cap"])[0])
             """,
             {"n": 3000, "cap": 141557},
         )
