@@ -2,19 +2,19 @@
 id: "CLE-NODE-TEMPLATE"
 title: "Template 노드"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-TEMPLATE-001", "REQ-TEMPLATE-002", "REQ-TEMPLATE-003", "REQ-TEMPLATE-004", "REQ-TEMPLATE-005", "REQ-TEMPLATE-006", "REQ-TEMPLATE-007", "REQ-TEMPLATE-008", "REQ-TEMPLATE-009", "REQ-TEMPLATE-010", "REQ-TEMPLATE-011", "REQ-TEMPLATE-012", "REQ-TEMPLATE-013", "REQ-TEMPLATE-014", "REQ-TEMPLATE-015", "REQ-TEMPLATE-016", "REQ-TEMPLATE-017", "REQ-TEMPLATE-018", "REQ-TEMPLATE-019", "REQ-TEMPLATE-020"]
 basis_superseded: false
 parent: "CLE-NODE-PRES"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES"]
 area: "CLE-NODE-PRES"
-content_hash: "758e43e47778ca90cf30be7dd0e96397d4409623ae9d8619d7385003526d013f"
+content_hash: "46e785cb2e97a5ad1e391c32c907a2dfeada5cbedba24c58ec3d23c6e18b0d5b"
 read_as: "approved"
 task: null
 source_paths: ["spec/4-nodes/6-presentation/5-template.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "371b159596bec44116b0a17f2e0778ba11a5ba8582915416db0689f3f9508068"
-etag: "sha256-222ecf50ab8025337025ac8aa892adcd12ca4bd2fc52e5d1c35f79ff18ff4a6d"
+mirror_sha256: "b79d556ef9816fdb23f805f09c8218ff136e9690ea7d4df980ce2a90561066ec"
+etag: "sha256-a8b4b551205e75761ad00f085f198f788b3ab683d1656b73749a1efb79ffa576"
 ---
 > 구현 상태: 구현됨 (Handlebars 블록 구문·내장 헬퍼 지원 여부는 [미결 사항](#미결-사항)) · 원문: `spec/4-nodes/6-presentation/5-template.md`, `spec/4-nodes/_product-overview.md` (§9.5) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -71,7 +71,7 @@ Handlebars 블록 구문과 내장 헬퍼는 정의가 갈린다. [미결 사항
 
 **`outputFormat` 기본값**: 스키마(`templateNodeConfigSchema`) 기본값은 `html` 이다. 이 기본값은 캔버스에서 노드를 만들 때와 워크플로우를 가져올 때 설정에 저장된다. 실행 엔진은 스키마 기본값을 채우지 않는다. 그래서 저장된 설정에 `outputFormat` 이 없으면 핸들러가 같은 상수(`TEMPLATE_DEFAULT_OUTPUT_FORMAT`)로 `html` 을 쓰고 설정 에코에도 싣는다.
 
-**본문 길이 상한**: 상한은 표현식을 치환하기 전 원문에 적용한다. 치환 결과의 길이는 재지 않는다. 상한을 넘겨 저장된 값은 자르지 않고 실행이 설정 검증에서 실패한다. 표시 도구 `render_template` 도 같은 스키마를 쓰므로 같은 상한이 걸린다.
+**본문 길이 상한**: 상한은 표현식을 치환하기 전 원문에 적용한다. 치환 결과의 길이는 재지 않는다. 상한을 넘겨 저장된 값은 자르지 않고 실행이 설정 검증에서 실패한다. 표시 도구 `render_template` 의 본문 `content` 에도 같은 상한을 쓴다. 키가 `template` 이 아니어서 이 스키마로는 검사되지 않으므로 [도구 의미 검사](CLE-NODE-PRES-COMMON-TOOLS.md#스키마-위반-처리와-정규화)가 같은 상수로 길이를 본다.
 
 **HTML 정화 책임**: 백엔드와 표현식 해석기는 본문과 `{{ }}` 자리에 넣는 값을 정화하거나 escape 하지 않는다. 그래서 신뢰할 수 없는 입력이 `output.rendered` 에 그대로 남는다. 본문을 HTML 로 그리는 표면이 그리기 전에 정화한다. 소비처별 처리와 허용 목록은 [Presentation 노드 공통 — 표시 표면](CLE-NODE-PRES-COMMON-DISPLAY.md#template-본문-정화-책임) 이 정한다.
 
@@ -362,7 +362,7 @@ Template 핸들러는 `output.error` 나 `port: 'error'` 를 돌려주지 않는
 
 결정일: 2027-01-01
 
-본문 길이에 상한이 없었다. 사용자가 50,000자와 차단을 골랐다(NERV Task `CLE-T-N4BH2Y`). 워크플로우 저장 요청 본문이 100KB 로 제한되므로 상한을 넘는 저장값은 드물 것으로 봤다. 운영 데이터로 확인하지는 않았다. 이미 상한을 넘은 저장값은 실행이 실패하는 것을 알고 골랐다. `render_template` 이 만든 본문도 같은 화면에 그리므로 상한을 따로 두지 않는다. 100,000자 안은 더 늦게 막고, 경고만 보이는 안은 큰 본문의 실행을 그대로 두므로 고르지 않았다.
+본문 길이에 상한이 없었다. 사용자가 50,000자와 차단을 골랐다(NERV Task `CLE-T-N4BH2Y`). 워크플로우 저장 요청 본문이 100KB 로 제한되므로 상한을 넘는 저장값은 드물 것으로 봤다. 운영 데이터로 확인하지는 않았다. 이미 상한을 넘은 저장값은 실행이 실패하는 것을 알고 골랐다. `render_template` 이 만든 본문도 같은 화면에 그리므로 같은 상한을 쓴다. 100,000자 안은 더 늦게 막고, 경고만 보이는 안은 큰 본문의 실행을 그대로 두므로 고르지 않았다.
 
 ### HTML 정화는 그리는 쪽이 맡는다
 
