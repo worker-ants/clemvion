@@ -24,11 +24,12 @@ import unittest
 from pathlib import Path
 
 import _harness  # noqa: F401  — side effect: puts .claude/hooks on sys.path
-from _harness import REPO_ROOT, load_module_by_path
+from _harness import CLAUDE_DIR, REPO_ROOT
 
-rp = load_module_by_path(
-    "_shared_report_paths", REPO_ROOT / ".claude" / "_shared" / "report_paths.py"
-)
+if str(CLAUDE_DIR) not in sys.path:
+    sys.path.insert(0, str(CLAUDE_DIR))
+
+from _shared import report_paths as rp  # noqa: E402
 
 ORCH = (
     REPO_ROOT / ".claude" / "skills" / "code-review-agents" / "scripts"

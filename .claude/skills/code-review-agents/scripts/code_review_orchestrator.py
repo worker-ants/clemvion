@@ -49,6 +49,7 @@ from _lib import project_config  # noqa: E402
 # identically; each keeping its own copy behind a "change both" comment already diverged
 # inside one PR. (Until NERV cutover stage 2 the other consumer was `review_guard`.)
 from _shared import git_probe as _git_probe  # noqa: E402
+from _shared import read_checks  # noqa: E402
 from _shared import report_paths as _report_paths_lib  # noqa: E402
 from _shared import retry_state as _retry_state_lib  # noqa: E402
 from _shared import session  # noqa: E402
@@ -270,9 +271,12 @@ def _verify_coverage(session_dir):
         print(f"forced coverage OK — {len(forced)}/{len(forced)} on disk")
         return
     sys.stderr.write(
-        "Error: agents_forced (router_safety 화이트리스트) 미이행 — 산출물이 없습니다.\n"
+        "Error: agents_forced (router_safety 화이트리스트) 미이행 — 산출물이 없거나 "
+        "프롬프트를 다 읽지 않았습니다.\n"
         f"  누락: {', '.join(missing)}\n"
-        f"  강제 목록: {', '.join(forced)}\n"
+        + "".join(f"  {n} 이(가) 읽지 않은 부분: {read_checks.sample(g)}\n"
+                  for n in missing if (g := _report_paths_lib.read_gaps(sd, n, state)))
+        + f"  강제 목록: {', '.join(forced)}\n"
         "\n이 목록은 router 도 override 하지 못합니다 (code-review-agents SKILL).\n"
         "'변경이 작아 보인다' 는 자가 판단으로 건너뛰지 마세요 — 그 판단을 막으려고\n"
         "존재하는 목록입니다. 누락된 reviewer 를 실행한 뒤 SUMMARY 를 확정하세요.\n"
@@ -610,6 +614,10 @@ def _render_diff_only_overflow(file_parts, separator, max_total_size, base_size)
     §4(파일 단위로 버릴 수단 부재)를 모두 겪은 자리라, 안내문을 **사전 예약**하는 규율이
     특히 중요하다 — 루프 뒤에 붙이면 그 길이만큼 다시 넘는다.
     """
+    # diff 가 없는 파일은 전체 내용이 유일한 본문인데 이 경로는 전체 내용을 아무에게도 싣지 않는다.
+    for fp in file_parts:
+        if fp["full_content"] and not fp["diff"]:
+            fp["withheld"] = True
     # Headers + diffs alone overrun the cap, so NO file gets whole-file
     # context here. Say it once, globally: this is the same "a reviewer
     # cannot see what it was not given" failure the per-file notice below
@@ -670,6 +678,7 @@ def _render_diff_only_overflow(file_parts, separator, max_total_size, base_size)
             if actual <= 0:
                 continue
             fp["diff"] = candidate
+            fp["withheld"] = True
             overflow -= actual
             progressed = True
     if dropped_any:
@@ -698,6 +707,8 @@ def _render_diff_only_overflow(file_parts, separator, max_total_size, base_size)
     if dropped == 0:
         # 예약분만으로 넘은 극단. 최소 1개는 남겨 "무엇을 보는 요청인지" 를 지킨다.
         kept, dropped = sections[:1], len(sections) - 1
+    for fp in file_parts[len(kept):]:
+        fp["withheld"] = True
     return (separator.join(kept)
             + global_note
             + _files_dropped_note(dropped, len(sections)))
@@ -780,6 +791,9 @@ def _allocate_content_budget(file_parts, separator, max_total_size, base_size):
             sections.append(section)
         return separator.join(sections)
 
+    for i, fp in enumerate(file_parts):
+        if fp["full_content"] and not fp["diff"] and include_content.get(i) != fp["full_content"]:
+            fp["withheld"] = True
     body = _render(per_file_notice=True)
     omitted = [i for i in content_indices if i not in include_content]
     if len(body) <= max_total_size or not omitted:
@@ -802,8 +816,13 @@ def _allocate_content_budget(file_parts, separator, max_total_size, base_size):
     )
 
 
-def build_files_section(change_infos, max_file_size, max_total_size=0):
+def build_files_section(change_infos, max_file_size, max_total_size=0, withheld=None):
     """Compose the changed-files context, respecting per-file and total budgets.
+
+    `withheld` is an optional list this function appends to: paths whose change did not
+    fit (diff cut, dropped, or — for a file without a diff — its content cut). Reading the
+    assembled prompt does not show those, so the reviewer has to open them. A file whose
+    diff is whole but whose surrounding content was left out is not listed.
 
     Both the diff and the whole-file context carry a line-number gutter (see
     `lib/line_anchors.py`). Without it a reviewer has no way to know a real line
@@ -859,22 +878,32 @@ def build_files_section(change_infos, max_file_size, max_total_size=0):
             # is the only true total and both cuts report against it.
             "source_lines": numbered,
             "total_lines": total_lines,
+            # Set by the renderers too; see `withheld` in the docstring.
+            "withheld": not diff_section and len(numbered) > max_file_size,
         })
 
+    base_size = len(separator.join(fp["header"] + fp["diff"] for fp in file_parts))
     if max_total_size <= 0:
-        return _render_unbounded(file_parts, separator)
-
-    base_sections = [fp["header"] + fp["diff"] for fp in file_parts]
-    base_size = len(separator.join(base_sections))
-
-    if base_size >= max_total_size:
-        return _render_diff_only_overflow(
+        rendered = _render_unbounded(file_parts, separator)
+    elif base_size >= max_total_size:
+        rendered = _render_diff_only_overflow(
             file_parts, separator, max_total_size, base_size)
+    else:
+        rendered = _allocate_content_budget(
+            file_parts, separator, max_total_size, base_size)
+    if withheld is not None:
+        withheld.extend(fp["rel_path"] for fp in file_parts if fp["withheld"])
+    return rendered
 
-    return _allocate_content_budget(
-        file_parts, separator, max_total_size, base_size)
-def build_agent_prompt_body(agent_name, change_infos, max_file_size, max_prompt_size):
-    """Compose a role-specific prompt body for one reviewer.
+
+def build_agent_prompt(agent_name, change_infos, max_file_size, max_prompt_size):
+    """Compose a role-specific prompt for one reviewer → `(text, read_checks)`.
+
+    The text is laid out in `Read`-sized pages with a marker at the end of each, and
+    `read_checks` goes into the session state so a report that skipped a page is not
+    counted as finished (`_shared/read_checks.py`). The plan, the markers and the list of
+    withheld files come on top of `max_prompt_size`: that cap bounds reviewed content, and
+    shrinking the content to fit a longer list would withhold still more files.
 
     The sub-agent's system prompt already names the reviewer; we still embed
     the perspective and checklist here so the request itself is role-distinct
@@ -902,7 +931,7 @@ def build_agent_prompt_body(agent_name, change_infos, max_file_size, max_prompt_
             "> 위험도를 NONE 으로 설정해 `STATUS=success ISSUES=0` 으로 반환합니다.\n\n"
         )
 
-    header = (
+    intro = (
         f"# {info['ko_title']} Review Payload\n\n"
         f"본 파일은 orchestrator 가 {info['ko_title']} reviewer 용으로 작성한 입력입니다. "
         f"{info['perspective']}\n"
@@ -910,6 +939,8 @@ def build_agent_prompt_body(agent_name, change_infos, max_file_size, max_prompt_
         "따르되, 분석 시 아래 \"점검 관점\" 을 빠짐없이 적용하세요. 결과는 `output_file`\n"
         "인자가 가리키는 경로에 Write 하고 호출자에게는 STATUS 한 줄만 반환합니다.\n\n"
         f"{scope_note}"
+    )
+    header = (
         f"{LINE_ANCHOR_LEGEND}"
         # router 프롬프트에는 붙이지 않는다 — router 는 reviewer 를 고르기만 하고 코드를
         # 건드리지 않는다. 뮤테이션을 하는 것은 reviewer 뿐이므로 계약도 그쪽에만 붙인다.
@@ -920,8 +951,10 @@ def build_agent_prompt_body(agent_name, change_infos, max_file_size, max_prompt_
     )
     files_budget = 0
     if max_prompt_size > 0:
-        files_budget = max(max_prompt_size - len(header), max_prompt_size // 2)
-    return header + build_files_section(change_infos, max_file_size, files_budget)
+        files_budget = max(max_prompt_size - len(intro) - len(header), max_prompt_size // 2)
+    withheld = []
+    files = build_files_section(change_infos, max_file_size, files_budget, withheld)
+    return read_checks.assemble(intro, header + files, withheld)
 
 
 def build_router_prompt_body(
@@ -1237,8 +1270,9 @@ def prepare_session(change_infos, config):
     os.makedirs(prompts_dir, exist_ok=True)
 
     invocations = []
+    checks_by_agent = {}
     for agent in config["agents"]:
-        body = build_agent_prompt_body(
+        body, checks = build_agent_prompt(
             agent, change_infos,
             config["max_file_size"], config["max_prompt_size"],
         )
@@ -1251,7 +1285,12 @@ def prepare_session(change_infos, config):
             "subagent_type": _subagent_type(agent),
             "prompt_file": os.path.abspath(prompt_path),
             "output_file": os.path.abspath(output_path),
+            # Counts only: main copies this dict into the Workflow args. The codes the
+            # disk check compares are in the state file's `read_checks`.
+            "read_pages": len(checks["pages"]),
+            "read_files": len(checks["direct_files"]),
         })
+        checks_by_agent[agent] = checks
 
     # Router safety: compute agents the router cannot drop.
     forced_agents, forced_reasons = compute_forced_agents(
@@ -1304,6 +1343,7 @@ def prepare_session(change_infos, config):
         "agents_forced_reasons": forced_reasons,
         "agents_skipped": [],
         "subagent_invocations": invocations,
+        "read_checks": checks_by_agent,
         "agents_pending": [inv["name"] for inv in invocations],
         "agents_success": [],
         "agents_fatal": [],

@@ -17,7 +17,8 @@
 // args (main Claude reads the small _retry_state.json and passes these; prompt
 // BODIES stay on disk, read by each sub-agent itself):
 //   {
-//     invocations:    [{ name, subagent_type, prompt_file, output_file }],  // all candidates
+//     invocations:    [{ name, subagent_type, prompt_file, output_file,     // all candidates
+//                        read_pages, read_files }],  // how much the report must show it read
 //     router:         { subagent_type, prompt_file, output_file } | null,
 //     routing_status: "pending" | "skipped",
 //     agents_forced:  [name, ...],          // router cannot drop these
@@ -190,6 +191,37 @@ const needPersistList = rs => rs.filter(r => reportWeight(r.markdown)).map(r => 
 const needReadList = rs => rs.filter(needsFileCheck).map(r => r.output_file)
 // <<< SHARED-BLOCK: agent-return
 
+// ---- Read coverage -------------------------------------------------------
+// A reviewer prompt is several `Read` calls long, and a reviewer that stops after the first
+// one still reports success: 610 of 855 did (NERV Task `CLE-T-SQZFXP`). The prompt therefore
+// ends every page with a code that the report has to repeat, and lists the files it could not
+// carry. Here only the page numbers and the file count are checked, because this sandbox
+// cannot see the codes. `_shared/read_checks.py` compares the codes and paths against the
+// session state for `--verify-coverage` and `nerv_review_payload.py`.
+//
+// Without `read_pages` (an older session) nothing is checked.
+function readGaps(markdown, inv) {
+  const n = inv.read_pages || 0
+  if (!n) return []
+  const pages = new Set()
+  for (const m of markdown.matchAll(/(\d+)\s*\/\s*(\d+)\s*[=·:]\s*`?[0-9a-f]{8}\b/g)) {
+    if (Number(m[2]) === n) pages.add(Number(m[1]))
+  }
+  const gaps = []
+  for (let k = 1; k <= n; k++) if (!pages.has(k)) gaps.push(`${k}/${n}쪽`)
+  const named = new Set([...markdown.matchAll(/직접 읽음:[ \t]*(\S.*)/g)].map(m => m[1].trim()))
+  const short = (inv.read_files || 0) - named.size
+  if (short > 0) gaps.push(`직접 읽을 파일 ${short}개`)
+  return gaps
+}
+
+const readNote = inv => !inv.read_pages ? '' : [
+  '',
+  '',
+  `prompt_file 은 ${inv.read_pages}쪽입니다. 머리의 「읽기 계획」대로 모든 쪽을 \`offset\` · \`limit\` 으로 읽고,`,
+  '보고서(파일과 반환 전문 둘 다) 맨 끝에 `### 읽기 확인` 절을 넣으세요.',
+].join('\n')
+
 // ---- Route ---------------------------------------------------------------
 phase('Route')
 let selected
@@ -233,25 +265,45 @@ log(`routing=${routingNote}: ${toRun.length} reviewers run, ${skipped.length} sk
 
 // ---- Review --------------------------------------------------------------
 phase('Review')
-const results = await parallel(toRun.map(inv => () =>
+const review = (inv, label, extra) =>
   agent(
-    `prompt_file=${inv.prompt_file}\noutput_file=${inv.output_file}${REPORT_RETURN_CONTRACT}`,
-    { label: inv.name, phase: 'Review', agentType: inv.subagent_type },
+    `prompt_file=${inv.prompt_file}\noutput_file=${inv.output_file}${readNote(inv)}${extra}${REPORT_RETURN_CONTRACT}`,
+    { label, phase: 'Review', agentType: inv.subagent_type },
   )
     .then(text => ({ name: inv.name, output_file: inv.output_file, ...parseAgentReturn(text) }))
     .catch(() => ({ name: inv.name, output_file: inv.output_file, status: 'fatal', markdown: '' }))
-))
+    // No report in the return ⇒ nothing to judge here; `needs_file_check` / `unfinished` cover it.
+    .then(r => ({ ...r, gaps: reportWeight(r.markdown) ? readGaps(r.markdown, inv) : [] }))
+
+const results = await parallel(toRun.map(inv => async () => {
+  const first = await review(inv, inv.name, '')
+  if (!first.gaps.length) return first
+  log(`${inv.name}: did not read ${first.gaps.join(', ')} — running it once more`)
+  const second = await review(inv, `${inv.name}:reread`, [
+    '',
+    '',
+    `앞선 실행이 프롬프트를 다 읽지 않았습니다(${first.gaps.join(', ')}). 처음부터 모든 쪽을 읽고 다시 리뷰하세요.`,
+    'output_file 이 이미 있으면 먼저 `Read` 한 뒤 덮어쓰세요.',
+  ].join('\n'))
+  // Keep the first report when the second run brought none back, or read no more than it did.
+  return reportWeight(second.markdown) && second.gaps.length < first.gaps.length ? second : first
+}))
 const reviewers = results.filter(Boolean)
+const incomplete = reviewers.filter(r => r.gaps.length)
 const recovered = reviewers.filter(r => r.status !== 'success' && usable(r))
 const fileCheck = reviewers.filter(needsFileCheck).map(r => r.name)
-const unfinished = reviewers.filter(r => !usable(r)).map(r => r.name)
+// A report that skipped part of its prompt is not a finished review. Its findings still go to
+// the summary, but the role has to run again.
+const finished = r => usable(r) && !r.gaps.length
+const unfinished = reviewers.filter(r => !finished(r)).map(r => r.name)
 // `agents_forced` is a whitelist the router cannot override (code-review-agents SKILL).
 // The Route phase already unions it into `selected`, so a miss here means a reviewer was
 // selected but produced nothing — surface it rather than let the SUMMARY read "clean".
-const forcedMissing = agentsForced.filter(n => !reviewers.some(r => r.name === n && usable(r)))
+const forcedMissing = agentsForced.filter(n => !reviewers.some(r => r.name === n && finished(r)))
 log(`reviewers: ${reviewers.filter(usable).length}/${reviewers.length} usable` +
   (recovered.length ? ` (${recovered.length} recovered from text: ${recovered.map(r => r.name).join(', ')})` : '') +
   (unfinished.length ? ` — unfinished: ${unfinished.join(', ')}` : '') +
+  (incomplete.length ? ` — prompt not fully read: ${incomplete.map(r => `${r.name}(${r.gaps.join(', ')})`).join('; ')}` : '') +
   (fileCheck.length ? ` — no report in the return, check the file: ${fileCheck.join(', ')}` : '') +
   (forcedMissing.length ? ` — ⚠ FORCED MISSING: ${forcedMissing.join(', ')}` : ''))
 
@@ -289,8 +341,12 @@ const summaryReturn = await agent(
     `skipped (router 제외): ${skipped.join(', ') || '(none)'}`,
     `forced (router_safety): ${agentsForced.join(', ') || '(none)'}`,
     forcedMissing.length
-      ? `⚠ forced 인데 결과 없음 (SUMMARY 에 반드시 명시): ${forcedMissing.join(', ')}`
+      ? `⚠ forced 인데 결과 없음 또는 읽기 미완료 (SUMMARY 에 반드시 명시): ${forcedMissing.join(', ')}`
       : 'forced 전원 결과 확보됨.',
+    ...(incomplete.length ? [
+      '⚠ 프롬프트를 다 읽지 않은 reviewer — 발견은 반영하되 "읽기 미완료, 재실행 필요" 로 표기하고 '
+        + `"문제 없음" 의 근거로 쓰지 마세요: ${incomplete.map(r => `${r.name} (${r.gaps.join(', ')})`).join('; ')}`,
+    ] : []),
     `routing: ${routingNote}`,
     '',
     needRead.length
@@ -352,7 +408,10 @@ return {
   // only — Caller: check that output_file exists.
   needs_file_check: fileCheck,
   skipped,
+  // No report, or a report that skipped part of the prompt — run these again.
   unfinished,
+  // Why an `unfinished` role with a report is there: the pages/files it did not read.
+  incomplete_read: incomplete.map(r => ({ name: r.name, missing: r.gaps })),
   // Non-empty ⇒ a router_safety whitelist reviewer produced nothing. The caller MUST NOT
   // treat this run as complete coverage (code-review-agents SKILL §agents_forced).
   forced_missing: forcedMissing,
