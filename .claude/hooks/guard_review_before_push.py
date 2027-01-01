@@ -1009,12 +1009,13 @@ def main() -> int:
         return exit_code
     except Exception as exc:
         # Fail-open #3 from the plan: anything unhandled above — push DETECTION
-        # itself, or a `tool_input` of the wrong shape. (Input that is not a JSON
-        # object reads as `{}` in `read_payload`: no command, nothing to enforce.) It used to escape here and the harness's
-        # "non-0/non-2 means allow" rule let the push through with nothing
+        # itself, or a `tool_input` of the wrong shape. Such an exception used to
+        # escape here and the harness's "non-0/non-2 means allow" rule let the push through with nothing
         # recorded anywhere. Same outcome, but now counted: detection is the
         # code three review rounds kept finding bugs in, so a silent failure
         # there is the worst shape this can take.
+        # Input that is not a JSON object does not reach here: `read_payload`
+        # reads it as `{}`, which has no command and nothing to enforce.
         traceback.print_exc(file=sys.stderr)
         outcome.degraded.append(("DETECTION", f"{type(exc).__name__}: {exc}"))
         return 0

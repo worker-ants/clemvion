@@ -740,7 +740,7 @@ def _allocate_content_budget(file_parts, separator, max_total_size, base_size):
     # own cap (measured: 143,620 vs a 143,605 cap, 14 notices ≈ 2,042 chars,
     # caught by test_line_anchors' size-cap regression).
     #
-    # `truncate_file_bundle` on the consistency side hit this exact failure and
+    # `_fit_bundle` on the consistency side hit this exact failure and
     # fixed it by re-validating the notice length every iteration; only half of
     # that fix ("announce the omission") had been ported here.
     def _notice_text(idx):
@@ -1074,7 +1074,7 @@ def build_router_prompt_body(
         "즉 강제 목록을 어겨도 리뷰가 줄지 않고 오히려 전량 실행을 유발합니다.\n"
         "- 경로만으로 판단이 서지 않는 파일은 **변경 내용을 열어 보고** 정하세요. diff 는 리뷰어 프롬프트 "
         f"`{reviewer_prompt}` 에 있습니다. `grep -n '^### 파일 ' {reviewer_prompt}` 로 파일마다 시작 줄을 "
-        "찾고 그 부분만 `Read` 하세요. 저장소 탐색(Read/Grep/Glob/Bash)도 됩니다.\n\n"
+        "찾고 그 부분만 `Read` 하세요. 크기 제한으로 거기 없는 파일은 `git diff` 로 봅니다. 저장소 탐색(Read/Grep/Glob/Bash)도 됩니다.\n\n"
         "## 강제 포함 (router 가 끄지 못함)\n\n"
         f"{forced_block}\n\n"
         f"## {candidate_count} reviewer 후보와 관점\n\n"
@@ -1272,17 +1272,13 @@ def build_cli_change_info(file_path, diff_content=None, file_content=None):
 # ---------------------------------------------------------------------------
 
 
-# 역할 하나가 프롬프트 밖에서 직접 읽어야 하는 파일이 이보다 많으면 changeset 을 나누라고 알린다.
-DIRECT_READ_WARN_LIMIT = 20
-
-
 def _warn_many_direct_reads(checks_by_agent):
     """못 실은 파일 목록은 자르지 않는다(리뷰 범위가 조용히 준다). 많으면 알리기만 한다."""
     most = max((len(c["direct_files"]) for c in checks_by_agent.values()), default=0)
-    if most > DIRECT_READ_WARN_LIMIT:
+    if most > read_checks.DIRECT_READ_WARN_LIMIT:
         print(
             f"!! MANY WITHHELD FILES — 리뷰어가 직접 읽어야 하는 파일이 {most}개입니다"
-            f"(> {DIRECT_READ_WARN_LIMIT}).\n"
+            f"(> {read_checks.DIRECT_READ_WARN_LIMIT}).\n"
             "   다 읽지 못한 리뷰는 완료로 세지 않습니다. changeset 을 나눠 다시 --prepare 하세요.",
             file=sys.stderr,
         )
@@ -1733,8 +1729,9 @@ def main():
                              "Requires --agent and --status. Optional --reset-hint <sec>. "
                              "Calls for DIFFERENT agents may run in parallel. Avoid "
                              "overlapping two for the SAME agent (unlocked "
-                             "read-modify-write: one history entry is lost; a `fatal` "
-                             "set by either one stands).")
+                             "read-modify-write: one history entry and its "
+                             "rate-limit record are lost; a `fatal` stands unless the "
+                             "other call started after it was recorded).")
     parser.add_argument("--agent", type=str, metavar="NAME",
                         help="Agent name for --update.")
     parser.add_argument("--status", type=str, metavar="STATUS",

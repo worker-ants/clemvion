@@ -519,8 +519,9 @@ def main():
                         help="Update an analyzer's status. Requires --agent --status. "
                              "Optional --reset-hint <sec>. Calls for DIFFERENT agents may "
                              "run in parallel. Avoid overlapping two for the SAME agent "
-                             "(unlocked read-modify-write: one history entry is lost; "
-                             "a `fatal` set by either one stands).")
+                             "(unlocked read-modify-write: one history entry and its "
+                             "rate-limit record are lost; a `fatal` stands unless the "
+                             "other call started after it was recorded).")
     parser.add_argument("--agent", type=str, metavar="NAME")
     parser.add_argument("--status", type=str, metavar="STATUS",
                         choices=["success", "rate_limit", "network", "fatal"])

@@ -174,7 +174,9 @@ def _record_fatal(session_dir, name, is_fatal, seen_fatal, was_fatal):
     `seen_fatal` is the sentinel's content read **before** the caller loaded the
     state. An update withdraws only the fatal it started from. When another update
     for the same agent establishes a fatal in between, the ids differ and the agent
-    stays fatal. Ids rather than timestamps, so clock resolution and adjustments do
+    stays fatal. An update that started after the sentinel was written does withdraw
+    it, even when the first one has not saved its JSON yet: it is the later call. Ids rather
+    than timestamps, so clock resolution and adjustments do
     not matter. With no sentinel but `was_fatal` (a session older than the markers),
     the marker is empty, which withdraws the recorded fatal and no later one.
 
@@ -188,7 +190,9 @@ def _record_fatal(session_dir, name, is_fatal, seen_fatal, was_fatal):
 
     Advisory: any `OSError` is swallowed. The JSON transition is still the
     primary record, so a read-only or full filesystem degrades to the
-    pre-2026-08-07 behaviour instead of failing the update.
+    pre-2026-08-07 behaviour instead of failing the update. One exception: when an
+    earlier fatal was withdrawn on disk and only the new sentinel fails to write, the
+    old pair still says "withdrawn" and the next reconcile drops the new fatal.
     """
     if not is_fatal and seen_fatal is None and not was_fatal:
         return  # nothing to withdraw

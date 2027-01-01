@@ -36,6 +36,7 @@ import json
 import os
 import posixpath
 import re
+import shlex
 import subprocess
 import sys
 from datetime import datetime
@@ -304,7 +305,7 @@ def mirror_doc_type(path):
 
 
 def _reference_entry(path, rel, first):
-    """대조 문서 목록 한 줄에 쓰는 값. 본문은 싣지 않는다."""
+    """대조 문서 목록 한 줄에 쓰는 값. 본문은 싣지 않는다. 제목은 한 줄로 이어 파일 경계를 흉내 내지 못한다."""
     frontmatter, body = _split_frontmatter(read_text_file(path))
     title = _FM_TITLE_RE.search(frontmatter)
     type_ = _FM_TYPE_RE.search(frontmatter)
@@ -625,8 +626,17 @@ _DIFF_HEADER = "diff --git "
 _QUOTED_PATH_RE = re.compile(r'"b/((?:[^"\\]|\\.)*)"$')
 
 
+# 이름표의 줄이나 백틱 구획을 끊는 글자와, 경로를 풀다가 잃은 글자.
+_LABEL_UNSAFE_RE = re.compile("[\x00-\x1f\x7f-\x9f`\u2028\u2029\ufffd\ud800-\udfff]+")
+
+
 def _diff_label(diff_base, paths):
-    return f"{VIRTUAL_CHUNK_PREFIX}git diff {diff_base}...HEAD -- {paths}>"  # prefix: see _is_virtual_chunk
+    """`paths` 의 diff 를 보여 주는 명령을 이름표로 만든다. checker 가 셸에 그대로 넣는다.
+
+    파일 이름은 리뷰하는 브랜치가 정하므로 셸 문자는 인용한다. 줄바꿈이나 백틱은 인용해도 이름표를 끊고
+    프롬프트에 새 줄을 만든다. 그런 글자는 git 경로 지정의 `*` 로 바꿔 같은 파일을 가리키게 한다."""
+    quoted = " ".join(shlex.quote(_LABEL_UNSAFE_RE.sub("*", p)) for p in paths)
+    return f"{VIRTUAL_CHUNK_PREFIX}git diff {diff_base}...HEAD -- {quoted}>"  # prefix: see _is_virtual_chunk
 
 
 def _split_diff(diff_text):
@@ -641,8 +651,9 @@ def _diff_path(header):
     """`diff --git a/<앞> b/<뒤>` 에서 뒤의 경로. git 은 한글 경로를 따옴표와 8진수로 적는다."""
     quoted = _QUOTED_PATH_RE.search(header)
     if quoted:
-        raw = quoted.group(1).encode("latin-1", "backslashreplace").decode("unicode_escape")
-        return raw.encode("latin-1", "replace").decode("utf-8", "replace")
+        # `unicode_escape` 는 바이트마다 한 글자를 내므로 `core.quotePath=false` 의 날 한글도 함께 풀린다.
+        raw = quoted.group(1).encode("utf-8", "surrogateescape").decode("unicode_escape")
+        return raw.encode("latin-1").decode("utf-8", "replace")
     names = header.removeprefix(_DIFF_HEADER)
     half = (len(names) - 1) // 2  # 이름이 그대로면 두 경로의 길이가 같다. 경로에 " b/" 가 있어도 맞다.
     if names[2:half] == names[half + 3:]:
@@ -1057,6 +1068,7 @@ def collect_context(args, root):
     must_open = {rel(p): p for p in target_files if p not in added}
     if args.spec:
         must_open = {target_path_rel: target_abs}
+    whole_diff = None
 
     if args.impl_prep:
         target_doc = bundle
@@ -1070,14 +1082,13 @@ def collect_context(args, root):
         # included — and the omission notice named only the spec file. A checker
         # then judged "spec vs implementation" with no implementation in front of
         # it and no way to notice. Named, it is dropped like any other entry.
-        shown_paths = " ".join(diff_paths or cfg.get("code_areas") or [])
+        whole_diff = _diff_label(diff_base, diff_paths or cfg.get("code_areas") or [])
         # One chunk per changed file. As a single chunk a diff over the cap was dropped whole, and the
         # largest PRs were judged with no implementation in the prompt.
         diff_chunks = [
-            (_diff_label(diff_base, path), f"```diff\n{_neutralize_sentinel(part)}\n```\n")
+            (_diff_label(diff_base, [path]), f"```diff\n{_neutralize_sentinel(part)}\n```\n")
             for path, part in _split_diff(diff_text)
-        ] or [(_diff_label(diff_base, shown_paths),
-               "(변경 없음 또는 git diff 실패 — base ref 가 fetch 되어 있는지 확인)\n")]
+        ] or [(whole_diff, "(변경 없음 또는 git diff 실패 — base ref 가 fetch 되어 있는지 확인)\n")]
         diff_section = "".join(
             f"{_BUNDLE_FILE_SENTINEL}#### `{label}`\n\n{body}" for label, body in diff_chunks)
         # The diff goes FIRST in the body. Appended at the end it was the first
@@ -1122,6 +1133,7 @@ def collect_context(args, root):
         "root": root,
         # 상한에 잘리면 checker 가 직접 열었다고 리포트에 밝혀야 하는 대상. 이름표 → 여는 경로.
         "must_open": must_open,
+        "whole_diff": whole_diff,
         "references": {
             "specs": [e for e in entries if e["type"] != CONVENTION_TYPE],
             "rationales": [e for e in entries if e["type"] != CONVENTION_TYPE and e["has_rationale"]],
@@ -1153,9 +1165,10 @@ def collect_context(args, root):
 # tests assert on it and because a checker prompt that silently loses this
 # heading is the failure mode, not a cosmetic change.
 OMITTED_FILES_HEADING = "### ⚠️ 컨텍스트 예산 초과로 생략된 파일"
-# The two lists under it. A dropped target document can be opened by path; the
+# The lists under it. A dropped target document can be opened by path; the
 # `--impl-done` diff is not a file and has to be reproduced from its label.
 PRIORITY_OMITTED_HEADING = "#### 반드시 열어 볼 우선 문서"
+NAMED_OMITTED_HEADING = "#### 이름만 남긴 문서"
 UNREADABLE_OMITTED_HEADING = "#### 파일이 아닌 항목"
 
 REFERENCE_LIST_HEADING = "## 대조할 문서"
@@ -1182,7 +1195,7 @@ OTHER_REFERENCES_HEADING = "### 그 밖의 문서"
 _BUNDLE_FILE_SENTINEL = "\n<!-- @bundle-file -->\n"
 
 
-def _omitted_notice(rels):
+def _omitted_notice(rels, required=None):
     """Tell the checker what it is missing and what to do about it.
 
     A checker cannot tell "this area does not mention X" from "the part that
@@ -1193,6 +1206,9 @@ def _omitted_notice(rels):
     A chunk that is not a file (the `--impl-done` diff, labelled `<git diff …>`)
     gets its own section: `Read` cannot reopen it, but the checker can rerun the
     command in the label against the worktree.
+
+    `required` holds the entries the checker has to open (None: all of them). The
+    other files were added by the `## 구현 위치` comparison and are only named.
     """
     out = (
         f"\n\n{OMITTED_FILES_HEADING} {len(rels)}개\n\n"
@@ -1201,12 +1217,20 @@ def _omitted_notice(rels):
     )
     virtual_rels = [rel for rel in rels if _is_virtual_chunk(rel)]
     file_rels = [rel for rel in rels if not _is_virtual_chunk(rel)]
-    if file_rels:
+    named_rels = [rel for rel in file_rels if required is not None and rel not in required]
+    must_rels = [rel for rel in file_rels if required is None or rel in required]
+    if must_rels:
         out += (
-            f"\n\n{PRIORITY_OMITTED_HEADING} {len(file_rels)}개\n\n"
+            f"\n\n{PRIORITY_OMITTED_HEADING} {len(must_rels)}개\n\n"
             "검토 대상 문서다. 판정하기 전에 `Read` 로 연다. "
             "열지 못한 문서는 리포트 `### 요약` 에 «미검증 관점: <경로> — <이유>» 로 적는다."
-            + "".join(f"\n- `{rel}`" for rel in file_rels)
+            + "".join(f"\n- `{rel}`" for rel in must_rels)
+        )
+    if named_rels:
+        out += (
+            f"\n\n{NAMED_OMITTED_HEADING} {len(named_rels)}개\n\n"
+            "`## 구현 위치` 가 바꾼 파일을 덮어서 더한 문서다. 판정에 필요한 것만 `Read` 로 연다."
+            + "".join(f"\n- `{rel}`" for rel in named_rels)
         )
     if virtual_rels:
         out += (
@@ -1255,7 +1279,11 @@ def _chunk_stub(chunk):
     return stub if len(stub) < len(chunk) else ""
 
 
-def _fit_bundle(text, budget):
+# 잘린 파일마다 남기는 표식에 쓸 수 있는 글자 수. 바뀐 파일이 수백 개면 표식만으로 상한이 찬다.
+_MAX_STUB_CHARS = 5_000
+
+
+def _fit_bundle(text, budget, required=None):
     """Fit the target bundle into `budget`; return `(text, dropped_rels)`.
 
     Files are kept or dropped WHOLE. Cutting on characters left the last
@@ -1273,7 +1301,8 @@ def _fit_bundle(text, budget):
     ranking still decides who goes first and a file that fits is never thrown
     away for one that does not.
 
-    A dropped file leaves a stub in its place as long as the stubs fit.
+    A dropped file leaves a stub in its place as long as all the stubs fit in
+    `_MAX_STUB_CHARS`. `required` goes to `_omitted_notice`.
 
     A budget of 0 or negative means unlimited, matching
     `session.truncate_to_budget`. Text with no file markers (a single `--spec`
@@ -1293,13 +1322,14 @@ def _fit_bundle(text, budget):
     #   total == len(head) + sum(stub or body per chunk) + len(notice_for(dropped_idx))
     # `dropped_idx` holds chunk indexes; the return value maps them to rels.
     def notice_for(dropped_idx):
-        return _omitted_notice([rels[i] for i in dropped_idx]) if dropped_idx else ""
+        return _omitted_notice([rels[i] for i in dropped_idx], required) if dropped_idx else ""
 
     dropped_idx = list(range(len(chunks)))
     stubs = [_chunk_stub(c) for c in chunks]
     notice_len = len(notice_for(dropped_idx))
-    total = len(head) + sum(len(s) for s in stubs) + notice_len
-    if total > budget:
+    stub_len = sum(len(s) for s in stubs)
+    total = len(head) + stub_len + notice_len
+    if total > budget or stub_len > _MAX_STUB_CHARS:
         # Stubs are a courtesy; the notice is the record. Give them up before
         # giving up the files.
         stubs = [""] * len(chunks)
@@ -1341,18 +1371,23 @@ def _fit_target(context, max_target_chars):
     """대상 본문을 상한에 맞춘다 → `(본문, 직접 열어야 하는 것, 이름만 남긴 문서)`.
 
     `직접 열어야 하는 것` 은 `read_checks` 의 `direct_files` 가 된다. checker 의 작업 디렉터리가 다른
-    체크아웃일 수 있으므로 절대 경로로 준다. 모든 checker 가 같은 대상을 받으므로 한 번만 계산한다."""
+    체크아웃일 수 있으므로 절대 경로로 준다. 모든 checker 가 같은 대상을 받으므로 한 번만 계산한다.
+
+    잘린 diff 파일이 `DIRECT_READ_WARN_LIMIT` 를 넘으면 전체 diff 명령 하나로 묶는다. checker 는 항목마다
+    읽었다고 적어야 하고 하나라도 빠지면 완료로 세지 않으므로, 수백 개면 아무도 끝내지 못한다."""
     full = context["target_doc"]
-    text, dropped = _fit_bundle(full, max_target_chars)
     must_open = context["must_open"]
+    text, dropped = _fit_bundle(full, max_target_chars, required=set(must_open))
     if len(text) < len(full) and not dropped:  # 나눌 자리가 없는 대상(초안 하나)이 중간에서 잘렸다
         dropped = list(must_open)
-    return (text, [must_open[rel] for rel in dropped if rel in must_open],
-            [rel for rel in dropped if rel not in must_open])
+    opened = [must_open[rel] for rel in dropped if rel in must_open]
+    if sum(map(_is_virtual_chunk, opened)) > _read_checks.DIRECT_READ_WARN_LIMIT:
+        opened = [context["whole_diff"]] + [p for p in opened if not _is_virtual_chunk(p)]
+    return text, opened, [rel for rel in dropped if rel not in must_open]
 
 
 def _reference_line(name, title):
-    return f"- `{name}`" + (f" — {_neutralize_sentinel(title)}" if title else "") + "\n"
+    return f"- `{name}`" + (f" — {title}" if title else "") + "\n"
 
 
 def build_reference_list(checker_name, context):
@@ -1464,7 +1499,7 @@ def _preserve_spec_draft(session_dir, context):
     return os.path.relpath(dest, session_dir)
 
 
-def _report_target_omissions(must_open, named):
+def _report_target_omissions(must_open, named, whole_diff=None):
     """상한 때문에 본문을 싣지 못한 대상을 호출자에게 알린다.
 
     프롬프트 안의 안내는 checker 가 읽는다. 이 줄이 없으면 호출자는 checker 가 적어 주어야만 안다."""
@@ -1474,6 +1509,9 @@ def _report_target_omissions(must_open, named):
     if must_open:
         print(f"⚠️ 대상 {len(must_open)}개의 본문을 싣지 못했다. checker 마다 직접 열고 리포트에 "
               f"「{_read_checks.DIRECT_PREFIX}」 줄로 밝혀야 한다. {names(must_open)}", file=sys.stderr)
+    if whole_diff in must_open or len(must_open) > _read_checks.DIRECT_READ_WARN_LIMIT:
+        print(f"!! 싣지 못한 것이 {_read_checks.DIRECT_READ_WARN_LIMIT}개를 넘는다. checker 가 다 확인하기 "
+              "어려우니 `--diff-path` 나 대상 스펙으로 범위를 나눠 다시 준비한다.", file=sys.stderr)
     if named:
         print(f"⚠️ 구현 위치 대조로 더한 문서 {len(named)}개는 본문 없이 이름만 실었다. {names(named)}",
               file=sys.stderr)
@@ -1539,7 +1577,7 @@ def prepare_session(context, config):
     if must_open or named:
         meta["target_omissions"] = {"must_open": must_open, "named": named}
     session.save_metadata(session_dir, meta)
-    _report_target_omissions(must_open, named)
+    _report_target_omissions(must_open, named, context["whole_diff"])
 
     debug_log(
         f"Prepared consistency session: {session_dir} "
@@ -1590,8 +1628,9 @@ def main():
                         help="Update a single checker's status. Requires --agent --status. "
                              "Optional --reset-hint <sec>. Calls for DIFFERENT agents may "
                              "run in parallel. Avoid overlapping two for the SAME agent "
-                             "(unlocked read-modify-write: one history entry is lost; "
-                             "a `fatal` set by either one stands).")
+                             "(unlocked read-modify-write: one history entry and its "
+                             "rate-limit record are lost; a `fatal` stands unless the "
+                             "other call started after it was recorded).")
     parser.add_argument("--agent", type=str, metavar="NAME")
     parser.add_argument("--status", type=str, metavar="STATUS",
                         choices=["success", "rate_limit", "network", "fatal"])

@@ -329,8 +329,7 @@ class OtherHooksInputTest(_Fixture):
                 self.assertSilent(hook, self.run_hook(hook, process_cwd=process, stdin=json.dumps({"cwd": cwd})))
                 self.assertEqual(self._branch(process), f"claude/fb{n}")
 
-    def _push(self, cwd, *, with_hook_input: bool = True) -> str:
-        """푸시 훅이 판정한 디렉터리. 게이트 스텁이 받은 `cwd` 로 막고 그 값이 stderr 에 나온다."""
+    def _push_hook(self, stdin: str, *, with_hook_input: bool) -> subprocess.CompletedProcess:
         with tempfile.TemporaryDirectory() as tmp:
             hooks = os.path.join(tmp, "hooks")
             shutil.copytree(str(_harness.HOOKS_DIR), hooks, ignore=shutil.ignore_patterns("__pycache__"))
@@ -341,10 +340,14 @@ class OtherHooksInputTest(_Fixture):
                 os.unlink(os.path.join(hooks, "_lib", "hook_input.py"))
             env = {k: v for k, v in os.environ.items() if k != "BYPASS_REVIEW_GUARD" and not k.startswith("GIT_")}
             env["CLAUDE_PROJECT_DIR"] = tmp
-            proc = subprocess.run(
+            return subprocess.run(
                 [sys.executable, os.path.join(hooks, "guard_review_before_push.py")],
-                input=json.dumps({"cwd": cwd, "tool_input": {"command": "git push origin HEAD"}}),
-                cwd=self.main, env=env, capture_output=True, text=True, timeout=60)
+                input=stdin, cwd=self.main, env=env, capture_output=True, text=True, timeout=60)
+
+    def _push(self, cwd, *, with_hook_input: bool = True) -> str:
+        """푸시 훅이 판정한 디렉터리. 게이트 스텁이 받은 `cwd` 로 막고 그 값이 stderr 에 나온다."""
+        proc = self._push_hook(json.dumps({"cwd": cwd, "tool_input": {"command": "git push origin HEAD"}}),
+                               with_hook_input=with_hook_input)
         self.assertEqual(proc.returncode, 2, proc.stderr)
         return proc.stderr.split("judged=", 1)[1].split("=", 1)[0]
 
@@ -357,6 +360,10 @@ class OtherHooksInputTest(_Fixture):
     def test_the_push_hook_still_judges_when_hook_input_cannot_be_imported(self):
         # 탐지가 `_lib` 과 함께 죽으면 push 가 조용히 통과한다(`DetectionSurvivesABroken_libTest` 와 같은 이유).
         self.assertEqual(self._push(self.worktree, with_hook_input=False), self.worktree)
+        # 대체 구현은 읽지 못한 입력을 삼키지 않는다. 삼키면 push 가 기록 없이 지나간다.
+        proc = self._push_hook("{not json", with_hook_input=False)
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn("DETECTION", proc.stdout)
 
 
 class HooksShareTheInputRulesTest(unittest.TestCase):

@@ -251,7 +251,9 @@ async function runUntilRead(inv, run) {
     '----- BEGIN 앞 리포트 -----',
     // Its page codes would let the rerun vouch for a page it did not open. The old output_file,
     // which the rerun reads before overwriting, still shows them; only the sentence above covers that.
-    first.markdown.replace(/(\d+\s*\/\s*\d+\s*[=·:]\s*`?)[0-9a-f]{8}\b/g, '$1(가림)'),
+    // A delimiter inside the report would end the quoted part early.
+    first.markdown.replace(/(\d+\s*\/\s*\d+\s*[=·:]\s*`?)[0-9a-f]{8}\b/g, '$1(가림)')
+      .replace(/-+\s*(BEGIN|END) 앞 리포트\s*-+/g, '(구획 표지)'),
     '----- END 앞 리포트 -----',
   ].join('\n'))
   // The rerun overwrites output_file, and `review_originals.py` keeps the later return too. Taking

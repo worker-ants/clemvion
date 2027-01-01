@@ -191,7 +191,7 @@ def truncate_to_budget(text, budget, suffix="\n\n... (truncated due to size limi
 
     When `budget` is shorter than `suffix` the marker cannot fit, so the text is cut to `budget`
     characters without it. It used to append the whole suffix anyway (`"x" * 100` with budget 10
-    came back 39 characters long). The orchestrators' default budgets are 131,072 and 262,144
+    came back 39 characters long). The orchestrators' default budgets are over 100,000
     characters, so only an environment override that small reaches this case.
     """
     if budget <= 0 or len(text) <= budget:

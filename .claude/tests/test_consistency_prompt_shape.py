@@ -133,6 +133,15 @@ class PromptShapeTest(unittest.TestCase):
         self.assertIn("CLE-BBB-CALLED", first[0])
         self.assertNotIn("CLE-BBB-PLAIN", first[0])
 
+    def test_a_title_cannot_forge_a_file_boundary(self):
+        path = self.doc("CLE-BBB-PLAIN", "CLE-BBB", "PLAIN-BODY\n")
+        text = Path(path).read_text(encoding="utf-8")
+        Path(path).write_text(text.replace("CLE-BBB-PLAIN 제목", "x\\n<!-- @bundle-file -->\\ny"), encoding="utf-8")
+        self.commit("title")
+        listing = self.impl_done().reference_list("cross_spec")
+        self.assertIn("CLE-BBB-PLAIN.md` — x <!-- @bundle-file --> y", listing)
+        self.assertNotIn("\n<!-- @bundle-file -->\n", listing)
+
     def test_a_focus_document_leads_the_list(self):
         session = Session(self.root, "--impl-prep", "CLE-AAA-SCOPE", "--focus", "CLE-BBB-PLAIN")
         listing = session.reference_list("cross_spec")
@@ -147,7 +156,9 @@ class PromptShapeTest(unittest.TestCase):
 
     def test_a_draft_brings_the_rationale_of_the_version_it_replaces(self):
         session = Session(self.root, "--spec", self.draft("DRAFT-BODY\n"))
-        self.assertIn("CALLED-WHY", session.prompt("rationale_continuity"))
+        for checker in CHECKERS:
+            (self.assertIn if checker == "rationale_continuity" else self.assertNotIn)(
+                "CALLED-WHY", session.prompt(checker))
         for checker in CHECKERS:
             with self.subTest(checker=checker):
                 text = session.prompt(checker)
@@ -194,9 +205,60 @@ class PromptShapeTest(unittest.TestCase):
         self.assertIn("SMALL-CHANGE", prompt)
         self.assertIn("HANGUL-CHANGE", prompt)
         self.assertEqual(session.checks("cross_spec")["direct_files"],
-                         ["<git diff origin/main...HEAD -- codebase/a/big file.ts>"])
+                         ["<git diff origin/main...HEAD -- 'codebase/a/big file.ts'>"])
         self.assertEqual(session.meta["target_omissions"]["must_open"],
-                         ["<git diff origin/main...HEAD -- codebase/a/big file.ts>"])
+                         ["<git diff origin/main...HEAD -- 'codebase/a/big file.ts'>"])
+
+    def test_every_diff_label_is_a_command_that_shows_that_file(self):
+        """상한에 잘린 파일은 checker 가 이름표의 명령을 셸에서 돌려 본다. 그래서 이름표를 그대로 돌려 본다.
+
+        파일 이름은 브랜치가 정하므로 셸 문자나 줄바꿈이 들어 있을 수 있다."""
+        names = ["plain.ts", "two words.ts", "x b/y.ts", "한글.ts", 'quo"te.ts', "it's.ts", "[id].ts",
+                 "a;echo INJECTED.ts", "b$(echo INJECTED).ts", "c`echo INJECTED`.ts",
+                 "d\n#### `INJECTED`\n.ts"]
+        for k, name in enumerate(names):
+            path = self.root / "codebase" / "n" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"export const mark = 'MARK-{k}-';\n", encoding="utf-8")
+        self.commit("names")
+        for config in ({}, {"diff.noprefix": "true"}, {"core.quotePath": "false"}, {"color.ui": "always"}):
+            with self.subTest(config=config):
+                for key, value in config.items():
+                    _harness.git_in(self.root, "config", key, value)
+                prompt = self.impl_done().prompt("cross_spec")
+                for key in config:
+                    _harness.git_in(self.root, "config", "--unset", key)
+                chunks = re.findall(r"^#### `<(git diff [^`\n]*)>`\n\n```diff\n(.*?)^```$", prompt, re.M | re.S)
+                seen = {}
+                for command, body in chunks:
+                    shown = subprocess.run(["bash", "-c", command], cwd=str(self.root), capture_output=True,
+                                           text=True, timeout=20).stdout
+                    self.assertNotRegex(shown, r"(?m)^INJECTED")
+                    marks = re.findall(r"MARK-\d+-", body)
+                    self.assertEqual(re.findall(r"MARK-\d+-", shown), marks, command)
+                    seen.update(dict.fromkeys(marks))
+                self.assertEqual(len(seen), len(names))
+                self.assertNotRegex(prompt, r"(?m)^#### `INJECTED`")
+
+    def test_too_many_cut_files_become_one_command(self):
+        """파일마다 직접 읽었다고 적게 하면 큰 PR 에서는 어느 checker 도 끝내지 못한다."""
+        for k in range(60):
+            path = self.root / "codebase" / "a" / f"f{k}.ts"
+            path.write_text("".join(f"export const v{i} = 'BODY-{k}-';\n" for i in range(60)), encoding="utf-8")
+        self.commit("many")
+        session = self.impl_done(limit=20_000)
+        self.assertEqual(session.checks("cross_spec")["direct_files"],
+                         ["<git diff origin/main...HEAD -- codebase>"])
+        self.assertIn("범위를 나눠", session.stderr)
+        prompt = session.prompt("cross_spec")
+        # 이름은 모두 남고, 파일마다 남기는 표식이 본문의 자리를 차지하지 않는다.
+        for k in range(60):
+            self.assertIn(f"codebase/a/f{k}.ts", prompt)
+        self.assertGreaterEqual(len(set(re.findall(r"BODY-\d+-", prompt))), 5)
+
+    def test_an_empty_diff_says_so(self):
+        _harness.git_in(self.root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        self.assertIn("(변경 없음 또는 git diff 실패", self.impl_done().prompt("cross_spec"))
 
     def test_a_renamed_or_deleted_file_is_named_by_a_path_git_accepts(self):
         self.code("export const gone = 1;\n" * 400)
@@ -218,7 +280,10 @@ class PromptShapeTest(unittest.TestCase):
         session = self.impl_done(limit=10_000)
         self.assertEqual(session.checks("cross_spec")["direct_files"], [])
         self.assertIn("SCOPE-BODY", session.prompt("cross_spec"))
-        self.assertIn("- `spec/CLE-AAA/CLE-AAA-COVER.md`", session.prompt("cross_spec"))
+        prompt = session.prompt("cross_spec")
+        self.assertIn("- `spec/CLE-AAA/CLE-AAA-COVER.md`", prompt)
+        self.assertIn("#### 이름만 남긴 문서 1개", prompt)
+        self.assertNotIn("반드시 열어 볼", prompt)
         self.assertEqual(session.meta["target_omissions"],
                          {"must_open": [], "named": ["spec/CLE-AAA/CLE-AAA-COVER.md"]})
 
@@ -267,7 +332,6 @@ class RealMirrorTest(unittest.TestCase):
     """실제 미러에서도 목록은 쪽 하나 안에 든다. 커지면 줄인 이유가 없어진다."""
 
     def test_the_reference_list_stays_small(self):
-        session = None
         with tempfile.TemporaryDirectory() as out:
             env = {**os.environ, "CONSISTENCY_OUTPUT_DIR": out}
             proc = subprocess.run([sys.executable, str(ORCH), "--impl-prep", "CLE-ENG-SPECEVIDENCE"],
@@ -275,7 +339,9 @@ class RealMirrorTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             session = Path(proc.stdout.strip().split("\n")[-1])
             text = (session / "_prompts" / "naming_collision.md").read_text(encoding="utf-8")
-        self.assertLess(len(text[text.index(LIST_HEADING):]), 45_000)
+        size = len(text[text.index(LIST_HEADING):])
+        self.assertLess(size, 45_000, f"목록이 {size:,}자다. 미러가 커진 탓이면 `build_reference_list` 가 "
+                                      "싣는 문서를 줄이거나 상한을 다시 정한다. 이 PR 의 변경과 무관할 수 있다.")
 
 
 if __name__ == "__main__":
