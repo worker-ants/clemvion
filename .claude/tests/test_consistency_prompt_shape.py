@@ -157,11 +157,9 @@ class PromptShapeTest(unittest.TestCase):
     def test_a_draft_brings_the_rationale_of_the_version_it_replaces(self):
         session = Session(self.root, "--spec", self.draft("DRAFT-BODY\n"))
         for checker in CHECKERS:
-            (self.assertIn if checker == "rationale_continuity" else self.assertNotIn)(
-                "CALLED-WHY", session.prompt(checker))
-        for checker in CHECKERS:
             with self.subTest(checker=checker):
                 text = session.prompt(checker)
+                self.assertEqual("CALLED-WHY" in text, checker == "rationale_continuity")
                 self.assertIn("DRAFT-BODY", text)
                 self.assertNotIn("CALLED-BODY", text)
                 # 초안과 그 옛 판을 대조하면 고친 곳마다 충돌로 읽힌다.
@@ -209,6 +207,13 @@ class PromptShapeTest(unittest.TestCase):
         self.assertEqual(session.meta["target_omissions"]["must_open"],
                          ["<git diff origin/main...HEAD -- 'codebase/a/big file.ts'>"])
 
+    def test_one_cut_file_given_by_path_is_not_too_many(self):
+        """`--diff-path` 로 파일 하나를 주면 그 파일의 이름표와 전체 diff 의 이름표가 같다."""
+        self.code("".join(f"export const v{i} = {i};\n" for i in range(2_000)))
+        session = Session(self.root, "--impl-done", "CLE-AAA-SCOPE", "--diff-path", "codebase/a/x.ts", limit=10_000)
+        self.assertEqual(len(session.checks("cross_spec")["direct_files"]), 1)
+        self.assertNotIn("범위를 나눠", session.stderr)
+
     def test_every_diff_label_is_a_command_that_shows_that_file(self):
         """상한에 잘린 파일은 checker 가 이름표의 명령을 셸에서 돌려 본다. 그래서 이름표를 그대로 돌려 본다.
 
@@ -240,12 +245,16 @@ class PromptShapeTest(unittest.TestCase):
                 self.assertEqual(len(seen), len(names))
                 self.assertNotRegex(prompt, r"(?m)^#### `INJECTED`")
 
-    def test_too_many_cut_files_become_one_command(self):
-        """파일마다 직접 읽었다고 적게 하면 큰 PR 에서는 어느 checker 도 끝내지 못한다."""
-        for k in range(60):
-            path = self.root / "codebase" / "a" / f"f{k}.ts"
+    def many_changes(self, count, folder="codebase/a"):
+        for k in range(count):
+            path = self.root / folder / f"f{k}.ts"
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("".join(f"export const v{i} = 'BODY-{k}-';\n" for i in range(60)), encoding="utf-8")
         self.commit("many")
+
+    def test_too_many_cut_files_become_one_command(self):
+        """파일마다 직접 읽었다고 적게 하면 큰 PR 에서는 어느 checker 도 끝내지 못한다."""
+        self.many_changes(60)
         session = self.impl_done(limit=20_000)
         self.assertEqual(session.checks("cross_spec")["direct_files"],
                          ["<git diff origin/main...HEAD -- codebase>"])
@@ -255,6 +264,36 @@ class PromptShapeTest(unittest.TestCase):
         for k in range(60):
             self.assertIn(f"codebase/a/f{k}.ts", prompt)
         self.assertGreaterEqual(len(set(re.findall(r"BODY-\d+-", prompt))), 5)
+
+    def test_cut_files_are_listed_one_by_one_up_to_the_limit(self):
+        for cut, bundled in ((20, False), (21, True)):
+            with self.subTest(cut=cut):
+                _harness.git_in(self.root, "reset", "-q", "--hard", "origin/main")
+                self.many_changes(cut)
+                session = self.impl_done(limit=1)  # 아무것도 실리지 않는다
+                direct = [p for p in session.checks("cross_spec")["direct_files"] if p.startswith("<")]
+                self.assertEqual(len(direct), 1 if bundled else cut)
+
+    def test_bundling_the_diff_keeps_the_documents_to_open(self):
+        self.doc("CLE-AAA-SCOPE", "CLE-AAA", "SCOPE-BODY\n" + "x" * 30_000 + "\n")
+        self.many_changes(60)
+        self.assertEqual(self.impl_done(limit=20_000).checks("cross_spec")["direct_files"],
+                         ["<git diff origin/main...HEAD -- codebase>", self.spec_path("CLE-AAA", "CLE-AAA-SCOPE")])
+
+    def test_the_bundled_command_leaves_out_what_the_prompt_says_it_left_out(self):
+        self.many_changes(60)
+        field = self.root / "codebase" / "api-catalogs" / "cafe24" / "order" / "list.md"
+        field.parent.mkdir(parents=True)
+        field.write_text("FIELD-DUMP\n", encoding="utf-8")
+        (field.parent.parent / "order.md").write_text("INDEX-PAGE\n", encoding="utf-8")
+        self.commit("catalog")
+        label = self.impl_done(limit=20_000).checks("cross_spec")["direct_files"][0]
+        self.assertNotIn(",", label)  # 리포트의 「직접 읽음」 줄은 쉼표로 나눈다
+        shown = subprocess.run(["bash", "-c", label.strip("<>")], cwd=str(self.root), capture_output=True,
+                               text=True, timeout=20).stdout
+        self.assertIn("INDEX-PAGE", shown)
+        self.assertIn("BODY-59-", shown)
+        self.assertNotIn("FIELD-DUMP", shown)
 
     def test_an_empty_diff_says_so(self):
         _harness.git_in(self.root, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -272,20 +311,69 @@ class PromptShapeTest(unittest.TestCase):
         self.assertIn("#### `<git diff origin/main...HEAD -- codebase/a/x.ts>`",
                       self.impl_done().prompt("cross_spec"))
 
-    def test_a_covering_document_that_did_not_fit_is_named_but_not_required(self):
-        """구현 위치 대조로 더한 문서는 많으면 백 편이 넘는다. 이름은 남기고 읽기를 강제하지 않는다."""
-        self.doc("CLE-AAA-COVER", "CLE-AAA",
-                 "COVER-BODY\n\n## 구현 위치\n\n- `codebase/a/x.ts`\n\n## 표\n" + "x" * 30_000 + "\n")
+    def cover(self, key, location, size=30_000):
+        self.doc(key, "CLE-AAA", f"COVER-BODY\n\n## 구현 위치\n\n- `{location}`\n\n## 표\n" + "x" * size + "\n")
+
+    def test_a_document_that_names_the_changed_file_has_to_be_opened(self):
+        """바꾼 파일을 그대로 적은 문서는 상한에 안 들어가도 대조에서 빠지지 않는다."""
+        self.cover("CLE-AAA-COVER", "codebase/a/{x,y}.ts")
         self.commit("grow")
         session = self.impl_done(limit=10_000)
-        self.assertEqual(session.checks("cross_spec")["direct_files"], [])
-        self.assertIn("SCOPE-BODY", session.prompt("cross_spec"))
+        path = self.spec_path("CLE-AAA", "CLE-AAA-COVER")
+        for checker in CHECKERS:
+            with self.subTest(checker=checker):
+                self.assertEqual(session.checks(checker)["direct_files"], [path])
         prompt = session.prompt("cross_spec")
-        self.assertIn("- `spec/CLE-AAA/CLE-AAA-COVER.md`", prompt)
-        self.assertIn("#### 이름만 남긴 문서 1개", prompt)
-        self.assertNotIn("반드시 열어 볼", prompt)
+        self.assertIn("SCOPE-BODY", prompt)
+        self.assertIn("반드시 열어 볼 우선 문서 1개", prompt)
+        self.assertNotIn("이름만 남긴 문서", prompt)
+        self.assertEqual(session.meta["target_omissions"], {"must_open": [path], "named": []})
+
+    def test_a_document_that_covers_the_change_by_folder_or_glob_is_only_named(self):
+        """이름만 남긴 문서는 대조하지 않은 것이다. 프롬프트와 실행 출력에 수와 목록이 모두 있어야 한다."""
+        for location in ("codebase/a/**", "codebase/a/", "codebase/a", "codebase/a/*.ts"):
+            with self.subTest(location=location):
+                self.cover("CLE-AAA-COVER", location)
+                self.commit("grow")
+                session = self.impl_done(limit=10_000)
+                rel = "spec/CLE-AAA/CLE-AAA-COVER.md"
+                prompt = session.prompt("cross_spec")
+                self.assertEqual(session.checks("cross_spec")["direct_files"], [])
+                self.assertIn("SCOPE-BODY", prompt)
+                self.assertIn("#### 이름만 남긴 문서 1개", prompt)
+                self.assertIn(f"- `{rel}`", prompt)
+                self.assertIn("본문을 대조하지 않음", prompt)
+                self.assertNotIn("반드시 열어 볼", prompt)
+                self.assertEqual(session.meta["target_omissions"], {"must_open": [], "named": [rel]})
+                self.assertIn("문서 1개는 본문을 대조하지 않는다", session.stderr)
+                self.assertIn(rel, session.stderr)
+
+    def test_documents_that_name_the_file_go_in_before_those_that_cover_its_folder(self):
+        self.cover("CLE-AAA-COVER", "codebase/a/**", size=5_000)
+        self.cover("CLE-AAA-NAMES", "codebase/a/x.ts", size=5_000)
+        self.commit("grow")
+        session = self.impl_done(limit=10_000)
         self.assertEqual(session.meta["target_omissions"],
                          {"must_open": [], "named": ["spec/CLE-AAA/CLE-AAA-COVER.md"]})
+
+    def test_the_documents_to_open_are_capped_and_the_rest_are_all_listed(self):
+        """공용 파일 하나를 수십 편이 적어 둔다. 다 열라고 하면 어느 checker 도 끝내지 못한다."""
+        for k in range(23):
+            self.cover(f"CLE-AAA-N{k:02d}", "codebase/a/x.ts")
+        self.commit("many")
+        session = self.impl_done(limit=10_000)
+        omitted = session.meta["target_omissions"]
+        self.assertEqual(omitted["must_open"],
+                         [self.spec_path("CLE-AAA", f"CLE-AAA-N{k:02d}") for k in range(20)])
+        rest = [f"spec/CLE-AAA/CLE-AAA-N{k:02d}.md" for k in range(20, 23)]
+        self.assertEqual(omitted["named"], rest)
+        prompt = session.prompt("cross_spec")
+        self.assertIn("반드시 열어 볼 우선 문서 20개", prompt)
+        self.assertIn("이름만 남긴 문서 3개", prompt)
+        for rel in rest:
+            self.assertIn(f"- `{rel}`", prompt[prompt.index("이름만 남긴 문서"):])
+            self.assertIn(rel, session.stderr)
+        self.assertNotIn("범위를 나눠", session.stderr)
 
     def test_nothing_is_recorded_when_everything_fits(self):
         self.assertNotIn("target_omissions", self.impl_done().meta)

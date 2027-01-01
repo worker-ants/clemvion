@@ -115,6 +115,13 @@ def _write_atomically(path, text):
 FATAL_SENTINEL_DIR = "_fatal"
 CLEARED_MARKER_DIR = "_cleared"
 
+# 세 오케스트레이터의 `--update` 도움말이 함께 쓴다.
+UPDATE_OVERLAP_HELP = (
+    "Calls for DIFFERENT agents may run in parallel. Avoid overlapping two for the SAME "
+    "agent (unlocked read-modify-write: one history entry and its rate-limit record are "
+    "lost; a `fatal` stands unless the other call started after it was recorded)."
+)
+
 
 def fatal_sentinel_path(session_dir, name, directory=FATAL_SENTINEL_DIR):
     """Where `name`'s fatal sentinel lives, or None when `name` cannot name one.
@@ -175,10 +182,10 @@ def _record_fatal(session_dir, name, is_fatal, seen_fatal, was_fatal):
     state. An update withdraws only the fatal it started from. When another update
     for the same agent establishes a fatal in between, the ids differ and the agent
     stays fatal. An update that started after the sentinel was written does withdraw
-    it, even when the first one has not saved its JSON yet: it is the later call. Ids rather
-    than timestamps, so clock resolution and adjustments do
-    not matter. With no sentinel but `was_fatal` (a session older than the markers),
-    the marker is empty, which withdraws the recorded fatal and no later one.
+    it, even when the first one has not saved its JSON yet: it is the later call. Ids
+    rather than timestamps, so clock resolution and adjustments do not matter. With no
+    sentinel but `was_fatal` (a session older than the markers), the marker is empty,
+    which withdraws the recorded fatal and no later one.
 
     One file per agent, on purpose: a single shared `_fatal.json` list would be
     another read-modify-write and would inherit the very lost update this exists

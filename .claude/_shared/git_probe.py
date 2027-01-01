@@ -364,9 +364,9 @@ def diff_text(base_ref: str, cwd: str, pathspecs: list[str] | None = None, *,
     work into reverse deletions here.
 
     Callers split the output on its `diff --git a/… b/…` lines, so the user's
-    `diff.noprefix`, `color.ui` and `diff.external` settings are overridden.
+    `diff.noprefix`, `color.ui`, `diff.external` and textconv settings are overridden.
     """
-    args = ["diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/",
+    args = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/",
             f"{base_ref}...HEAD", "--"]
     if pathspecs:
         args.extend(pathspecs)

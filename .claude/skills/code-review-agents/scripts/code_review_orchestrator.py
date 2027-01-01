@@ -1727,11 +1727,7 @@ def main():
     parser.add_argument("--update", type=str, metavar="SESSION_DIR",
                         help="Update a single agent's status in _retry_state.json. "
                              "Requires --agent and --status. Optional --reset-hint <sec>. "
-                             "Calls for DIFFERENT agents may run in parallel. Avoid "
-                             "overlapping two for the SAME agent (unlocked "
-                             "read-modify-write: one history entry and its "
-                             "rate-limit record are lost; a `fatal` stands unless the "
-                             "other call started after it was recorded).")
+                             + _retry_state_lib.UPDATE_OVERLAP_HELP)
     parser.add_argument("--agent", type=str, metavar="NAME",
                         help="Agent name for --update.")
     parser.add_argument("--status", type=str, metavar="STATUS",

@@ -46,7 +46,8 @@ _WRAP_PREFIX = "    | "
 HEADING = "읽기 확인"
 DIRECT_PREFIX = "직접 읽음:"
 
-# 역할 하나가 프롬프트 밖에서 직접 읽을 것이 이보다 많으면 범위를 나누라고 알린다.
+# 역할 하나가 프롬프트 밖에서 직접 읽을 것이 이보다 많으면 범위를 나누라고 알린다. 일관성 검토는 잘린 파일별
+# diff 가 이보다 많으면 전체 diff 명령 하나로 묶기도 한다(`consistency_orchestrator._fit_target`).
 DIRECT_READ_WARN_LIMIT = 20
 
 # 줄을 나눠 적거나 표식의 `·` 를 그대로 옮긴 리포트도 읽는다. 값이 맞아야 하므로 넓게 찾아도 된다.

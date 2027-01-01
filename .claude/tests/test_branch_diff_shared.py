@@ -692,6 +692,27 @@ class TheDiffTextProbeCarriesTheHardeningTest(unittest.TestCase):
             gp.diff_text("no-such-ref", repo, on_error=seen.append), "")
         self.assertEqual(len(seen), 1, "실패가 조용히 삼켜졌다")
 
+    def test_the_users_diff_settings_do_not_change_the_text(self):
+        """부르는 쪽이 `diff --git a/… b/…` 줄로 파일을 나눈다. 사용자의 diff 설정이 그 줄을 바꾸면 안 된다."""
+        gp = self._probe()
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        repo = _harness.make_temp_git_repo(os.path.join(tmp, "r"), branch="main")
+        _harness.git_in(repo, "checkout", "-qb", "feat")
+        for name, body in (("a.txt", "two\n"), (".gitattributes", "*.txt diff=up\n")):
+            with open(os.path.join(repo, name), "w", encoding="utf-8") as f:
+                f.write(body)
+        _harness.git_in(repo, "add", "-A")
+        _harness.git_in(repo, "commit", "-qm", "feat")
+        plain = gp.diff_text("main", repo)
+        self.assertIn("\n+two\n", plain)
+        for key, value in (("diff.external", "true"), ("diff.up.textconv", "tr a-z A-Z <"),
+                           ("color.ui", "always"), ("diff.noprefix", "true")):
+            with self.subTest(key=key):
+                _harness.git_in(repo, "config", key, value)
+                self.assertEqual(gp.diff_text("main", repo), plain)
+                _harness.git_in(repo, "config", "--unset", key)
+
     def test_the_orchestrator_call_site_gets_the_hardening_too(self):
         """호출부 계약. 프리미티브가 옳아도 `_collect_code_diff` 가 사설
         `subprocess.run` 을 유지하면 크래시는 그대로다 — 그 뮤턴트가 실제로

@@ -307,23 +307,25 @@ class UnreadableChunkTest(unittest.TestCase):
         self.assertIn("git -C", out["text"], "the checker is not told how to see the diff")
         self.assertIn("미검증 관점", out["text"])
 
-    def test_stderr_shows_five_names_and_counts_the_rest(self):
+    def test_stderr_samples_what_checkers_open_and_lists_what_nobody_compares(self):
         must_open = [DIFF_LABEL] + [f"/w/spec/CLE-S/CLE-S-{i}.md" for i in range(6)]
         err = run_in_orchestrator(
             """
             import contextlib, io
             buf = io.StringIO()
             with contextlib.redirect_stderr(buf):
-                orch._report_target_omissions(ARG, ["spec/CLE-C/CLE-C-1.md"])
+                orch._report_target_omissions(ARG, [f"spec/CLE-C/CLE-C-{i}.md" for i in range(9)])
             emit(buf.getvalue())
             """,
             must_open,
         )
         lines = err.strip().splitlines()
-        self.assertEqual(len(lines), 2, err)
+        self.assertEqual(len(lines), 11, err)
         self.assertIn(", ".join(must_open[:5]) + " 외 2개", lines[0])
         self.assertNotIn(must_open[5], lines[0])
-        self.assertIn("CLE-C-1", lines[1])
+        # 이름만 남긴 문서는 대조하지 않은 것이라 몇 편을 접지 않고 모두 적는다.
+        self.assertIn("문서 9개는 본문을 대조하지 않는다", lines[1])
+        self.assertEqual([x.strip() for x in lines[2:]], [f"spec/CLE-C/CLE-C-{i}.md" for i in range(9)])
 
 
 _MINI = textwrap.dedent(
@@ -381,7 +383,7 @@ class ImplDoneSurvivalTest(unittest.TestCase):
                     "CLE-BBB-COVER": ("CLE-BBB", "feature", 17_000, ARG["impl"]),
                 }, extra_files=[("codebase/a/x.ts", "export const changed = 1;\\n")])
                 ctx = orch.collect_context(Args(impl_done="CLE-AAA-SCOPE", diff_base="origin/main"), root)
-                target, must_open, named = orch._fit_target(ctx, ARG["budget"])
+                target, must_open, named, _ = orch._fit_target(ctx, ARG["budget"])
                 emit({"all": heads(ctx["target_doc"]), "kept": heads(target),
                       "text": target, "must_open": must_open, "named": named})
             """,
