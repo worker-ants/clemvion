@@ -2,19 +2,19 @@
 id: "CLE-TRIG-MANAGE-UI"
 title: "트리거 관리 — 화면"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-TRIG-MANAGE"
 ancestors: ["CLE-VISION", "CLE-TRIG", "CLE-TRIG-MANAGE"]
 area: "CLE-TRIG"
-content_hash: "04ae9b71064654f51d781f04a67ce0c475898c5d8480546abea847335bfab8b9"
+content_hash: "161d302bcc7abf59a205bf56cd7ad6621524cb247ed84a45a6419d9acf94849e"
 read_as: "approved_fallback"
-task: "CLE-T-MMN9G1"
+task: "CLE-T-6YN7SV"
 source_paths: []
-mirror_sha256: "77bcf84d42d734cef9538e2384e2579bb16453f6fed276c6f63f618ffc811634"
-etag: "sha256-8aa47f71f5a80d8579523aae96a03190af933cbcf3daa80c3f6c432176976128"
+mirror_sha256: "8d4a9f7368218ddad0811e517020ea8a9694ba260c5ace6df5ff638eda8ddfd7"
+etag: "sha256-c18096dc0e5903931ee1d107da8286e34892b29ff2fe36643a93d37a5320375e"
 ---
 ## 개요
 
@@ -101,7 +101,7 @@ etag: "sha256-8aa47f71f5a80d8579523aae96a03190af933cbcf3daa80c3f6c432176976128"
 | 인증 설정 | `authConfigId` | 편집 | 인증 메뉴(`/authentication`)에서 만든 인증 설정을 셀렉터로 트리거에 연결한다. `PATCH /api/triggers/:id { authConfigId }`. `null` 은 인증 없음이다. 비밀 값의 편집·평문 보기·재생성은 인증 메뉴에서만 한다([외부 호출 인증 설정](CLE-TRIG-AUTHCFG.md)). 셀렉터는 워크스페이스 인증 설정 목록, "인증 없음", "+ 새 인증 설정 만들기"(→ `/authentication`)로 이루어진다. "+ 새 인증 설정 만들기" 는 관리자 이상에게만 보인다. 연결 자체는 편집자 이상이 할 수 있다 |
 | 채팅 채널 | `provider` | 읽기 전용 | v1 은 `telegram` / `slack` / `discord`([채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md) provider 목록). 바꾸려면 트리거를 지우고 다시 만든다. PATCH 로 바꾸면 400 |
 | 채팅 채널 | `inboundSigning` | 생성 때만 입력 | Slack·Discord 만 쓴다. 사용자가 외부 포털(Slack 앱 Basic Information, Discord Developer Portal General Information)에서 받은 값을 입력한다. 응답에서는 빼고 내부 `inboundSigningRef` 만 보관한다. Telegram 은 서버가 발급하므로 이 필드를 쓰지 않는다. 회전은 v1 에 정의되지 않았다. PATCH 로 바꾸면 400 `VALIDATION_ERROR` |
-| 채팅 채널 | `botToken` | 입력 전용과 재발급 액션 | 응답에는 `hasBotToken: boolean` 만 싣는다. 마스킹 값도 끝 네 글자도 싣지 않는다. 인증 설정의 필드 마스킹(`***<last4>`)은 평문 보기로 읽을 수 있는 자격 증명용이라 입력 전용 필드에는 쓰지 않는다([시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md)). 입력창 placeholder(`123456789:ABCdef...`)는 형식 예시다. 서버는 형식을 검사하지 않는다. 잘못된 토큰은 `setupChannel` 이 실패할 때 400 `BOT_TOKEN_INVALID` 로 드러난다. Telegram BotFather 형식 정규식은 입력 안내이고 Telegram 전용이다. 이 정규식은 사용자 가이드와 화면 문구에만 있고 코드에는 없다. 바꿀 때는 `POST /api/triggers/:id/chat-channel/rotate-bot-token`(24시간 유예)만 쓴다. PATCH 로 `botTokenRef` 를 바꾸면 400 `VALIDATION_ERROR` |
+| 채팅 채널 | `botToken` | 입력 전용과 재발급 액션 | 응답에는 `hasBotToken: boolean` 만 싣는다. 마스킹 값도 끝 네 글자도 싣지 않는다. 인증 설정의 필드 마스킹(`***<last4>`)은 평문 보기로 읽을 수 있는 자격 증명용이라 입력 전용 필드에는 쓰지 않는다([시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md)). 입력창 placeholder(`123456789:ABCdef...`)는 형식 예시다. 서버는 형식을 검사하지 않는다. 프로바이더가 토큰을 거부하면 생성 요청은 성공하고 `chatChannelHealth` 가 `degraded` 로 저장된다([채널 건강도](../CLE-CHAT/CLE-CHAT-CORE-RENDER.md#채널-건강도)). 재발급은 400 `BOT_TOKEN_INVALID` 로 실패한다. 형식 안내는 Telegram 을 골랐을 때만 보인다. Telegram BotFather 형식 정규식은 입력 안내이고 Telegram 전용이다. 이 정규식은 사용자 가이드와 화면 문구에만 있고 코드에는 없다. 바꿀 때는 `POST /api/triggers/:id/chat-channel/rotate-bot-token`(24시간 유예)만 쓴다. PATCH 로 `botTokenRef` 를 바꾸면 400 `VALIDATION_ERROR` |
 | 채팅 채널 | `botIdentity.username` | 읽기 전용 | `setupChannel()` 이 `getMe` 로 받아 캐시한 값이라 `setupChannel()` 이 불릴 때 갱신된다. 트리거를 다시 켜는 PATCH 는 `setupChannel()` 을 부르지 않으므로 갱신하지 않는다([채팅 채널 「봇 토큰 변경 단일 경로」](../CLE-CHAT/CLE-CHAT-CORE.md#봇-토큰-변경-단일-경로)) |
 | 채팅 채널 | `uiMapping.formMode` | 편집 | `multi_step` / `native_modal` / `auto`, 기본 `auto`. `auto` 는 채널 프로바이더가 지원하고 모든 필드를 모달로 받을 수 있으며 필드가 5개 이하면 네이티브 모달, 아니면 다단계 질문이다. `native_modal` 은 네이티브 모달을 우선하고 조건이 맞지 않으면 다단계 질문으로 돌아간다. `multi_step` 은 다단계 질문을 강제한다. 상세는 [채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md) |
 | 채팅 채널 | `uiMapping.visualNode` | 편집 | `text` / `photo` / `auto`, 기본 `auto`. Carousel·Chart·Table 의 시각 렌더 방식이다 |
