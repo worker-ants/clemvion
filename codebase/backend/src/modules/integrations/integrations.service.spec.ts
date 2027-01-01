@@ -2170,6 +2170,58 @@ describe('IntegrationsService', () => {
           expect(integrationRepo.update).not.toHaveBeenCalled();
         },
       );
+
+      // 검사 순서는 404 → 403 → OAuth2 거부 → 예약 키다.
+      it('역할 거부(403)를 먼저 본다', async () => {
+        integrationRepo.findOne.mockResolvedValue(
+          makeIntegration({ scope: 'organization' }),
+        );
+        await expect(
+          rotateWith({ [UNREADABLE_KEY]: true }),
+        ).rejects.toMatchObject({ status: 403 });
+      });
+
+      it('OAuth2 통합의 교체 거부를 먼저 본다', async () => {
+        integrationRepo.findOne.mockResolvedValue(makeIntegration());
+        await expect(
+          rotateWith({ [UNREADABLE_KEY]: true }),
+        ).rejects.toMatchObject({
+          response: { code: 'INTEGRATION_ROTATE_UNSUPPORTED' },
+        });
+      });
+    });
+
+    describe('HTTP 기본 헤더', () => {
+      const storedWith = (default_headers: Record<string, unknown>) =>
+        integrationRepo.findOne.mockResolvedValue(
+          makeIntegration({
+            serviceType: 'http',
+            authType: 'bearer_token',
+            credentials: { token: 'old', default_headers },
+          }),
+        );
+
+      it('보낼 수 없는 값으로 바꾸면 400 으로 거부하고 저장하지 않는다', async () => {
+        storedWith({});
+        await expect(
+          service.rotate('int-1', 'ws-1', 'user-1', 'member', {
+            credentials: { default_headers: { 'X-Count': 1 } },
+          }),
+        ).rejects.toMatchObject({
+          status: 400,
+          response: { code: 'INTEGRATION_INVALID_CREDENTIALS' },
+        });
+        expect(integrationRepo.update).not.toHaveBeenCalled();
+      });
+
+      it('이미 저장된 값은 보지 않아 토큰만 교체할 수 있다', async () => {
+        storedWith({ 'X-Count': 1 });
+        await expect(
+          service.rotate('int-1', 'ws-1', 'user-1', 'member', {
+            credentials: { token: 'new' },
+          }),
+        ).resolves.toBeDefined();
+      });
     });
 
     // -----------------------------------------------------------------
@@ -3381,8 +3433,8 @@ describe('IntegrationsService', () => {
     });
 
     /**
-     * `__` 로 시작하는 이름은 복호화하지 못한 자격 증명의 표식(`credentials-transformer`)이 쓴다. 표식을 저장하면 값이
-     * 암호화되지 않은 채 남는다(CLE-T-WANRPY).
+     * `__` 로 시작하는 이름은 복호화하지 못한 자격 증명의 표식(`credentials-transformer`)이 쓴다. 표식을 저장하면
+     * `__original_ciphertext` 에 적힌 값이 암호화되지 않은 채 남는다(CLE-T-WANRPY).
      */
     describe('`__` 로 시작하는 자격 증명 키', () => {
       const createWith = (
@@ -3425,6 +3477,12 @@ describe('IntegrationsService', () => {
         expect(integrationRepo.save).not.toHaveBeenCalled();
       });
 
+      it('역할 거부(403)를 먼저 본다', async () => {
+        await expect(
+          createWith({ __custom: 1 }, { scope: 'organization' }),
+        ).rejects.toMatchObject({ status: 403 });
+      });
+
       it('미리보기 토큰을 쓰기 전에 거부한다', async () => {
         await expect(
           createWith({ __custom: 1 }, { previewToken: 'preview-1' }),
@@ -3437,6 +3495,25 @@ describe('IntegrationsService', () => {
           createWith({ _note: 'n', default_headers: { __trace: '1' } }),
         ).resolves.toMatchObject({ name: 'My API' });
       });
+    });
+
+    it('헤더로 보낼 수 없는 HTTP 기본 헤더는 400 으로 거부하고 저장하지 않는다', async () => {
+      await expect(
+        service.create('ws-1', 'user-1', 'member', {
+          serviceType: 'http',
+          authType: 'none',
+          name: 'Public API',
+          credentials: { default_headers: { 'X-Tenant': 'a\r\nX-Evil: 1' } },
+        }),
+      ).rejects.toMatchObject({
+        status: 400,
+        response: {
+          code: 'INTEGRATION_INVALID_CREDENTIALS',
+          message:
+            'default_headers."X-Tenant" must be a string that can be sent as a header',
+        },
+      });
+      expect(integrationRepo.save).not.toHaveBeenCalled();
     });
 
     /** REQ-INTMGMT-066 — 통합 행을 다루기 전에 워크스페이스 → 통합 소유자의 멤버십 순으로 잠가 다시 읽는다. */

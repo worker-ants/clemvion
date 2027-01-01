@@ -76,7 +76,7 @@ The response body is capped at **256KB**. If it overflows, the body is truncated
 </Example>
 
 <Callout type="tip">
-Based on the Integration's `auth_type`, headers/query params are auto-injected: api_key (header/query), bearer_token, basic, and none (adds no auth). Headers you set on the node **override** credential-injected headers (last wins).
+Based on the Integration's `auth_type`, headers/query params are auto-injected: api_key (header/query), bearer_token, basic, and none (adds no auth). When names collide, the integration's auth headers **override** the `headers` you set on the node, and the node's `headers` override the integration's `Default Headers`.
 </Callout>
 
 ## Database Query

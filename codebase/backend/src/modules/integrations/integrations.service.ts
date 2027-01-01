@@ -71,6 +71,7 @@ import {
   findService,
   findVariant,
   maskCredentials,
+  httpDefaultHeaderErrors,
   validateCredentials,
 } from './services/service-registry';
 import { isUnreadableCredentials } from './services/credentials-transformer';
@@ -170,8 +171,8 @@ const RESERVED_CREDENTIAL_KEY_PREFIX = '__';
 
 /**
  * 생성 · 교체 요청의 `credentials` 최상위에 `__` 로 시작하는 키가 있으면 걸린 키를 모두 적어 400 `VALIDATION_ERROR` 로
- * 거부한다. 그대로 저장하면 `encryptJson` 이 표식으로 보고 함께 온 값을 암호화하지 않은 채 쓴다(CLE-T-WANRPY). 서버가
- * 만드는 값(OAuth 토큰 등)에는 부르지 않는다.
+ * 거부한다. 그대로 저장하면 `encryptJson` 이 표식으로 보고 `__original_ciphertext` 에 적힌 값을 암호화하지 않고 저장한다
+ * (CLE-T-WANRPY). 서버가 만드는 값(OAuth 토큰 등)에는 부르지 않는다.
  */
 function assertNoReservedCredentialKeys(
   credentials: Record<string, unknown> | undefined,
@@ -1026,11 +1027,10 @@ export class IntegrationsService {
       tokenExpiresAt = preview.tokenExpiresAt;
     }
 
-    const errors = validateCredentials(
-      body.serviceType,
-      body.authType,
-      credentials,
-    );
+    const errors = [
+      ...validateCredentials(body.serviceType, body.authType, credentials),
+      ...httpDefaultHeaderErrors(body.serviceType, body.credentials),
+    ];
     if (errors.length) {
       throw new BadRequestException({
         code: 'INTEGRATION_INVALID_CREDENTIALS',
@@ -1626,7 +1626,10 @@ export class IntegrationsService {
       ? {}
       : row.credentials;
     const merged = { ...base, ...patch };
-    const errors = validateCredentials(row.serviceType, row.authType, merged);
+    const errors = [
+      ...validateCredentials(row.serviceType, row.authType, merged),
+      ...httpDefaultHeaderErrors(row.serviceType, patch),
+    ];
     if (errors.length) {
       throw new BadRequestException({
         code: 'INTEGRATION_INVALID_CREDENTIALS',

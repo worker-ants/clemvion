@@ -72,6 +72,9 @@ import {
   UpdateScopeDto,
 } from './dto/integration.dto';
 
+/** 외부로 실제 접속하는 라우트(저장 전 · 저장된 통합 테스트, MCP 도구 목록, 교체)의 분당 한도. 횟수는 라우트마다 따로 센다. */
+const OUTBOUND_TEST_THROTTLE = { default: { limit: 20, ttl: 60_000 } };
+
 /**
  * `oauth/begin` 의 oneOf 응답. 팝업 `{ authUrl, state }`, Cafe24 Private 설치 대기 안내, MakeShop 설치 대기 안내 셋이다.
  * MakeShop 안내는 `new` 모드가 설치 대기 행을 만들거나 다시 쓸 때만 나온다.
@@ -222,7 +225,7 @@ export class IntegrationsController {
    * real outbound connection — the rest stop at the structural check. Throttled
    * because it would otherwise let a user drive repeated outbound probes.
    */
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Throttle(OUTBOUND_TEST_THROTTLE)
   @Post('preview-test')
   @HttpCode(HttpStatus.OK)
   // 저장하지 않은 자격 증명으로 사용자가 적은 host 를 부른다 — 편집자 이상(REQ-INTMGMT-061).
@@ -559,7 +562,7 @@ export class IntegrationsController {
    * Connection test with the stored credentials. Throttled like `preview-test`
    * because it makes a real outbound connection to the configured host.
    */
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Throttle(OUTBOUND_TEST_THROTTLE)
   @Post(':id/test')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -585,7 +588,7 @@ export class IntegrationsController {
   }
 
   // 근거: [MCP 연결 「도구 목록 조회」](CLE-INT-MCP-CONN#도구-목록-조회). 저장된 주소에 실제로 접속하므로 한도가 연결 테스트와 같다.
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Throttle(OUTBOUND_TEST_THROTTLE)
   @Get(':id/mcp-tools')
   @Roles('editor')
   @ApiOperation({
@@ -616,7 +619,7 @@ export class IntegrationsController {
   }
 
   // 저장하기 전에 새 값으로 연결 테스트를 돌리므로 한도도 연결 테스트와 같다(CLE-INT-MANAGE-RUN).
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Throttle(OUTBOUND_TEST_THROTTLE)
   @Post(':id/rotate')
   @Roles('editor')
   @HttpCode(HttpStatus.OK)

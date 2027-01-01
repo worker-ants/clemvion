@@ -88,9 +88,9 @@ export function readWebhookEndpoint(
 
 /**
  * `fetch` 가 보내기 전에 거절하지 않는 헤더인지. `Headers` 는 제어 문자가 든 값과 연결을 다루는 헤더를 받아 주므로 따로
- * 본다. 앞뒤 공백과 줄바꿈은 `Headers` 가 잘라 내서 거르지 않는다.
+ * 본다. 앞뒤 공백과 줄바꿈은 `Headers` 가 잘라 내서 거르지 않는다. HTTP 통합의 기본 헤더를 저장할 때도 쓴다.
  */
-function isSendable(name: string, value: string): boolean {
+export function isSendable(name: string, value: string): boolean {
   const key = name.toLowerCase();
   if (REFUSED_HEADERS.includes(key)) return false;
   try {

@@ -87,7 +87,7 @@ code: ["codebase/backend/src/nodes/integration/http-request/http-request.schema.
 </Example>
 
 <Callout type="tip">
-Integration의 `auth_type`에 따라 헤더/쿼리가 자동 주입돼요. api_key(header/query), bearer_token, basic, none을 지원해요. none은 인증 정보를 붙이지 않아요. 노드에서 직접 입력한 `headers`는 credential 주입 헤더를 덮어써요(뒤가 우선).
+Integration의 `auth_type`에 따라 헤더/쿼리가 자동 주입돼요. api_key(header/query), bearer_token, basic, none을 지원해요. none은 인증 정보를 붙이지 않아요. 같은 이름의 헤더가 있으면 통합의 인증 헤더가 노드에서 직접 입력한 `headers`보다 우선해요. 통합의 `Default Headers`는 노드의 `headers`가 덮어써요.
 </Callout>
 
 ## Database Query

@@ -13,6 +13,7 @@ import { registerAndLogin, createTeamWorkspace } from './helpers/auth';
  *   - DB 에는 암호화되어 저장
  *   - cross-workspace 격리
  *   - rotate 가 secret 값을 교체
+ *   - 생성 · 교체가 `__` 로 시작하는 credentials 키를 400 으로 거부
  *   - delete 시 본인 워크스페이스의 자원만 제거
  */
 
@@ -192,8 +193,8 @@ describe('Integration credentials (e2e)', () => {
   });
 
   /**
-   * `__` 로 시작하는 이름은 복호화하지 못한 자격 증명의 표식이 쓴다. 표식을 그대로 저장하면 함께 온 값이 암호화되지 않은
-   * 채 남았다(NERV Task `CLE-T-WANRPY`).
+   * `__` 로 시작하는 이름은 복호화하지 못한 자격 증명의 표식이 쓴다. 표식을 그대로 저장하면 `__original_ciphertext` 에
+   * 적힌 값이 암호화되지 않은 채 남았다(NERV Task `CLE-T-WANRPY`).
    */
   describe('`__` 로 시작하는 credentials 키', () => {
     function rejectedFields(res: request.Response): string[] {
