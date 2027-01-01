@@ -2,19 +2,19 @@
 id: "CLE-CHAT-DATA-CONFIG"
 title: "채팅 채널 데이터와 흐름 — 설정과 안내 문구"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-DATA"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-DATA"]
 area: "CLE-CHAT"
-content_hash: "b69453529eef555f9e399bb0d5e2903861c70ab106bd4bbc0d6fc5cbea11b845"
-read_as: "approved"
-task: null
+content_hash: "2bad45368cf11980a0287a2c86e24f9d2628df59a64cf7f46a5d0974ee7f7bc4"
+read_as: "approved_fallback"
+task: "CLE-T-6YN7SV"
 source_paths: []
-mirror_sha256: "cab159f9c0aecc5a6b06dcce7bf5dbcd5db729d248d2d465c3133c054b304bf2"
-etag: "sha256-9405fd2141aa16922b1c887ab0f1825744d78e926f83b23aa9b5af1f4f81d1ff"
+mirror_sha256: "9672bb18f6f5b0c8df76fa441615cf55b6fbf7ba1b040ba33c5f3096e41f3125"
+etag: "sha256-b198b99650647aaf57c18747f2c0e2284180d24589cc8f4f84f303dff8a04aec"
 ---
 ## 개요
 
@@ -32,7 +32,7 @@ etag: "sha256-9405fd2141aa16922b1c887ab0f1825744d78e926f83b23aa9b5af1f4f81d1ff"
     "provider": "telegram",                    // 채널 프로바이더. 지원 목록은 채팅 채널 문서의 카탈로그(1차 범위: telegram / slack / discord)
     "botToken": "<provider 발급 plaintext>",   // 입력 전용. 생성 요청(POST /api/triggers) 본문의 chatChannel.botToken 으로만 받는다. 서비스가 SecretResolver.rotate 로 옮긴 뒤 지운다. 응답·DB JSONB 에 없다(시크릿 저장소 「규칙」 규칙 14).
                                                // 1~256자의 보이는 ASCII(U+0021~U+007E)만 받는다. 공백·제어 문자·ASCII 밖 문자가 있으면 400 VALIDATION_ERROR(채팅 채널 「R-CC-32 봇 토큰 입력은 보이는 ASCII 만 받는다」)
-                                               // telegram = BotFather `\d+:[A-Za-z0-9_-]+` (입력 안내일 뿐 서버는 이 형식을 검증하지 않는다. 잘못된 토큰은 setupChannel 실패 때 BOT_TOKEN_INVALID 로 드러난다)
+                                               // telegram = BotFather `\d+:[A-Za-z0-9_-]+` (입력 안내일 뿐 서버는 이 형식을 검증하지 않는다. 거부된 토큰은 재발급이면 400 BOT_TOKEN_INVALID, 생성이면 degraded 다)
                                                // slack = `xoxb-*` / discord = Developer Portal Bot Token (둘 다 입력 안내일 뿐 서버는 검증하지 않는다)
     "inboundSigningPlaintext": "<provider-issued plaintext>",  // 입력 전용, slack·discord 만(telegram 은 서버가 발급). slack = 소문자 hex 32자(signing secret), discord = 소문자 hex 64자(ed25519 application public key).
                                                // 생성 요청 본문의 chatChannel.inboundSigningPlaintext 로만 받는다.
