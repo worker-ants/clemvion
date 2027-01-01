@@ -456,6 +456,34 @@ class NodeMajorAgreesTest(unittest.TestCase):
                 )
 
 
+class RunnerStageHasNoPackageManagerTest(unittest.TestCase):
+    """두 앱 이미지의 실행 단계가 npm 을 지우고 다른 패키지 매니저가 없는지 빌드에서 확인한다.
+
+    frontend 이미지는 PR CI 가 빌드하지 않아서 이 줄이 빠지거나 한쪽만 바뀌어도 드러나지 않는다
+    (NERV Task `CLE-T-TQA0TX`).
+    """
+
+    MANAGERS = ("npm", "npx", "corepack", "yarn", "pnpm")
+
+    @staticmethod
+    def _removal(path) -> str:
+        """마지막 스테이지에서 전역 `node_modules` 를 지우는 RUN 한 개. 이어진 줄을 한 줄로 합친다."""
+        stage = re.split(r"(?m)^FROM\s", "\n".join(_code_lines(_read(path))))[-1]
+        joined = re.sub(r"\s*\\\n\s*", " ", stage)
+        runs = [ln for ln in joined.splitlines() if ln.startswith("RUN rm -rf /usr/local/lib/node_modules")]
+        assert len(runs) == 1, f"{_rel(path)}: 실행 단계의 npm 제거 RUN 이 {len(runs)}개다"
+        return runs[0]
+
+    def test_both_runner_stages_remove_and_check_the_same_way(self):
+        backend, frontend = (self._removal(path) for path, _ in APP_DOCKERFILES)
+        self.assertEqual(backend, frontend)
+        words = backend.split()
+        for path in ("/usr/local/bin/npm", "/usr/local/bin/npx"):
+            self.assertIn(path, words)
+        for name in self.MANAGERS:
+            self.assertRegex(backend, rf"&& ! command -v {name}(?: |$)")
+
+
 class CorepackPinAgreesTest(unittest.TestCase):
     def test_every_dockerfile_installs_the_same_corepack(self):
         pins: dict[str, list[str]] = {}

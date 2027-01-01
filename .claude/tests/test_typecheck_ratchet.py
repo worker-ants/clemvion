@@ -4,7 +4,7 @@
 
 두 패키지 모두 **테스트 코드가 어떤 게이트에서도 타입체크되지 않는다**:
 
-- backend — `nest build` 는 `tsconfig.build.json` 이라 `test/`·`**/*spec.ts` 를 exclude 하고
+- backend — `nest build` 는 `tsconfig.build.json` 이라 `test/`·`**/*.spec.ts` 를 exclude 하고
   jest 는 타입을 strip 한다.
 - frontend — `tsconfig.json` **자신이** `src/test/**`·`*.test.ts(x)`·`*.spec.ts(x)`·
   `**/__tests__/**` 를 exclude 하고 `vitest run` 은 타입을 strip 한다. 이 목록의 정본은

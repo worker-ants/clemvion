@@ -2,7 +2,8 @@
 #
 # 네 가지를 강제한다:
 #   1. config-guard — pnpm-workspace.yaml 의 보안 핀(overrides)·native build 허용목록
-#      (onlyBuiltDependencies)이 기대 baseline 과 일치하는지 검증. pnpm 10.23 이
+#      (onlyBuiltDependencies)·게시 뒤 대기 시간(minimumReleaseAge · minimumReleaseAgeExclude)이
+#      기대 baseline 과 일치하는지 검증. pnpm 10.23 이
 #      package.json `pnpm` 필드를 무시하면서 핀이 pnpm-workspace.yaml 로 이전됐는데,
 #      --frozen-lockfile CI 는 override 를 지우고 lockfile 을 재생성해도 통과하므로 CVE
 #      상향 핀이 조용히 사라질 수 있다. 본 가드가 그 회귀를 PR 에서 잡는다.

@@ -128,6 +128,7 @@ class BaselineComparisonTest(unittest.TestCase):
         expected = BASELINE["minimumReleaseAge"]
         for label, edit in (
             ("줄임", lambda c: c.update(minimumReleaseAge=expected - 1)),
+            ("늘림", lambda c: c.update(minimumReleaseAge=expected + 1)),
             ("없음", lambda c: c.pop("minimumReleaseAge")),
         ):
             with self.subTest(label):
