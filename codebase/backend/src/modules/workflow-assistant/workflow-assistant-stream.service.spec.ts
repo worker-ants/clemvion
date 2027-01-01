@@ -3647,53 +3647,6 @@ describe('WorkflowAssistantStreamService', () => {
       });
     });
 
-    // 편집이 없는 라운드라 `stop` 이면 이어 가지 않는다. 아래 표가 `finishReason` 만으로 갈린다
-    it.each([
-      ['other', 2],
-      ['length', 1],
-      ['content_filter', 1],
-      ['stop', 1],
-    ] as const)(
-      '조회 도구만 부르고 %s 로 끝난 라운드 뒤의 LLM 호출은 모두 %i번이다',
-      async (finishReason, calls) => {
-        const { service, mocks } = makeService();
-        const usage = { inputTokens: 1, outputTokens: 1, totalTokens: 2 };
-        const model = 'gemini-2.5-flash';
-        mocks.llmService.chatStream
-          .mockImplementationOnce(() =>
-            asyncIter<ChatStreamEvent>([
-              {
-                type: 'tool_call_end',
-                id: 'call_look',
-                name: 'get_current_workflow',
-                arguments: '{}',
-              },
-              { type: 'done', usage, model, finishReason },
-            ]),
-          )
-          .mockImplementation(() =>
-            asyncIter<ChatStreamEvent>([
-              { type: 'text_delta', delta: '확인했어요.' },
-              { type: 'done', usage, model, finishReason: 'stop' },
-            ]),
-          );
-
-        await collect(
-          service.streamMessage('sess-1', 'ws-1', 'u-1', baseDto as never),
-        );
-
-        expect(mocks.llmService.chatStream).toHaveBeenCalledTimes(calls);
-        if (calls === 1) return;
-        const [, params] = mocks.llmService.chatStream.mock.calls[1] as [
-          unknown,
-          ChatParams,
-        ];
-        expect(params.messages).toContainEqual(
-          expect.objectContaining({ role: 'tool', toolCallId: 'call_look' }),
-        );
-      },
-    );
-
     it('does NOT round-trip when the round ended with stop but NO tool calls were made (pure chat)', async () => {
       const { service, mocks } = makeService();
       mocks.llmService.chatStream.mockImplementation(() =>
@@ -3718,6 +3671,175 @@ describe('WorkflowAssistantStreamService', () => {
   // 체크리스트를 돌려, orphan 노드·미해결 실패·pendingUserConfig 누락을 LLM 에게
   // 되돌려준다. LLM 이 이슈를 고치고 `finish` 를 다시 부르면 두 번째 호출은
   // review 를 건너뛰고 통과한다.
+  describe('불완전한 답에 실린 도구 호출', () => {
+    const usage = { inputTokens: 1, outputTokens: 1, totalTokens: 2 };
+    const model = 'gpt-4o';
+    const addNode = (id: string, args?: string): ChatStreamEvent => ({
+      type: 'tool_call_end',
+      id,
+      name: 'add_node',
+      arguments:
+        args ?? JSON.stringify({ type: 'http_request', label: id, config: {} }),
+    });
+    const look = (id: string): ChatStreamEvent => ({
+      type: 'tool_call_end',
+      id,
+      name: 'get_current_workflow',
+      arguments: '{}',
+    });
+    const done = (
+      finishReason: Extract<ChatStreamEvent, { type: 'done' }>['finishReason'],
+    ): ChatStreamEvent => ({ type: 'done', usage, model, finishReason });
+    const text = (delta: string): ChatStreamEvent => ({
+      type: 'text_delta',
+      delta,
+    });
+
+    /** 라운드마다 준 이벤트를 차례로 낸다. 모자라면 평범한 답으로 끝낸다 */
+    const run = async (rounds: ChatStreamEvent[][]) => {
+      const { service, mocks } = makeService();
+      let round = 0;
+      // `messages` 는 턴이 도는 동안 계속 늘어나는 배열이라 부른 시점의 값을 복사한다
+      const sent: ChatParams['messages'][] = [];
+      mocks.llmService.chatStream.mockImplementation(
+        (_config: unknown, params: ChatParams) => {
+          sent.push([...params.messages]);
+          return asyncIter(rounds[round++] ?? [text('끝'), done('stop')]);
+        },
+      );
+      const events = await collect(
+        service.streamMessage('sess-1', 'ws-1', 'u-1', baseDto as never),
+      );
+      const saved = mocks.sessionService.appendMessage.mock.calls
+        .map((c) => c[1] as { role: string; toolCalls?: { id: string }[] })
+        .filter((m) => m.role === 'assistant');
+      expect(saved.length).toBeGreaterThan(0);
+      return {
+        sent,
+        toolEvents: events
+          .filter((e) => e.event === 'tool_call')
+          .map((e) => (e.data as { id: string }).id),
+        usageEvents: events.filter((e) => e.event === 'usage').length,
+        error: events.find((e) => e.event === 'error'),
+        last: events[events.length - 1],
+        savedCalls: saved.flatMap((m) => (m.toolCalls ?? []).map((c) => c.id)),
+      };
+    };
+
+    it.each(['length', 'content_filter', 'other'] as const)(
+      '%s 로 끝난 답의 호출은 실행하지 않고 그 사실을 알려 다시 부른다',
+      async (finishReason) => {
+        const out = await run([
+          [
+            addNode('cut_1'),
+            addNode('cut_2', '{"type":"http'),
+            done(finishReason),
+          ],
+          [addNode('whole'), done('tool_calls')],
+        ]);
+
+        expect(out.toolEvents).toEqual(['whole']);
+        expect(out.savedCalls).toEqual(['whole']);
+        expect(out.usageEvents).toBe(3);
+        expect(out.last).toMatchObject({
+          event: 'done',
+          data: { finishReason: 'stop' },
+        });
+
+        const retry = out.sent[1].slice(out.sent[0].length);
+        expect(retry.map((m) => m.role)).toEqual(['assistant', 'tool', 'tool']);
+        // 읽히지 않는 인자는 빈 객체로 바꿔 프로바이더가 이력을 다시 읽게 한다
+        expect(retry[0].toolCalls?.[0].arguments).toContain('http_request');
+        expect(retry[0].toolCalls?.[1].arguments).toBe('{}');
+        for (const [i, id] of ['cut_1', 'cut_2'].entries()) {
+          expect(retry[i + 1].toolCallId).toBe(id);
+          expect(JSON.parse(retry[i + 1].content as string)).toEqual({
+            error: 'TOOL_CALL_INCOMPLETE',
+            message: expect.any(String),
+          });
+        }
+      },
+    );
+
+    it('연달아 두 번 오면 프로바이더의 종료 사유로 턴을 끝낸다', async () => {
+      const out = await run([
+        [addNode('a'), done('length')],
+        [addNode('b'), done('content_filter')],
+      ]);
+
+      expect(out.sent).toHaveLength(2);
+      expect(out.toolEvents).toEqual([]);
+      expect(out.savedCalls).toEqual([]);
+      expect(out.last).toMatchObject({
+        event: 'done',
+        data: { finishReason: 'content_filter' },
+      });
+    });
+
+    it('사이에 온전한 답이 있으면 횟수를 처음부터 센다', async () => {
+      const out = await run([
+        [addNode('a'), done('length')],
+        [look('whole'), done('tool_calls')],
+        [addNode('b'), done('length')],
+      ]);
+
+      expect(out.sent).toHaveLength(4);
+      expect(out.toolEvents).toEqual(['whole']);
+      expect(out.last).toMatchObject({
+        event: 'done',
+        data: { finishReason: 'stop' },
+      });
+    });
+
+    it('도구 호출이 없으면 다시 부르지 않고 그 사유로 끝낸다', async () => {
+      const out = await run([[text('여기까지'), done('length')]]);
+
+      expect(out.sent).toHaveLength(1);
+      expect(out.last).toMatchObject({
+        event: 'done',
+        data: { finishReason: 'length' },
+      });
+    });
+
+    it('실행하지 않은 호출은 도구 호출 한도에 세지 않는다', async () => {
+      const many = (prefix: string, count: number) =>
+        Array.from({ length: count }, (_, i) => look(`${prefix}_${i}`));
+      const out = await run([
+        [...many('cut', 40), done('length')],
+        [...many('whole', 48), done('tool_calls')],
+      ]);
+
+      expect(out.error).toBeUndefined();
+      expect(out.toolEvents).toHaveLength(48);
+    });
+
+    it.each([
+      [
+        '에러',
+        {
+          type: 'error',
+          code: 'LLM_CONNECTION_ERROR',
+          message: 'socket closed',
+        } as ChatStreamEvent,
+        'error',
+      ],
+      ['취소', done('aborted'), 'aborted'],
+    ])(
+      '스트림이 %s 로 끝나면 모아 둔 호출을 실행하지 않는다',
+      async (_name, ending, finishReason) => {
+        const out = await run([[addNode('a'), ending]]);
+
+        expect(out.sent).toHaveLength(1);
+        expect(out.toolEvents).toEqual([]);
+        expect(out.savedCalls).toEqual([]);
+        expect(out.last).toMatchObject({
+          event: 'done',
+          data: { finishReason },
+        });
+      },
+    );
+  });
+
   describe('workflow self-review before finish (2-stage)', () => {
     it('blocks the first `finish` with WORKFLOW_REVIEW_REQUIRED when the turn leaves orphan nodes, then passes on the second', async () => {
       const { service, mocks } = makeService();
