@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-ERROR"
 title: "AI 에이전트 노드 — 에러와 타임아웃"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "5626913a8abee7e78f86402ffc769014d1418cbbe919cbcf77b290ab59e33e0f"
+content_hash: "74b5da231c6c7f687aa7adfd7bbc8af1d2c957fe0930cdf78a3a7ae2e3eb2cdd"
 read_as: "approved_fallback"
 task: "CLE-T-53W6KV"
 source_paths: []
-mirror_sha256: "77346f2d0d47ab321b48b12d6bace1a9e28994a61edff4106c71854379cfd366"
-etag: "sha256-e415d8ed143fda74c93dac24f6dc6e16e2dd96eaf257cec049e41d07edf35abb"
+mirror_sha256: "669f38087713c42c6ed176ab7265ae59020e05fcd71e874cd19a1ebc07d41b6f"
+etag: "sha256-e71e0f3934d4e4c7997eff542819da1396263636822594144d169b92ace74977"
 ---
 ## 개요
 
@@ -24,7 +24,7 @@ etag: "sha256-e415d8ed143fda74c93dac24f6dc6e16e2dd96eaf257cec049e41d07edf35abb"
 
 단일 턴은 LLM 호출(첫 호출과 도구 루프 호출)이 실패하거나 도구 정의 크기 예산을 넘으면 `error` 포트로 보낸다. 롤링 요약 호출(`summary_buffer`·`persistent` 전략)이 실패하거나 요약 모델 설정(`summaryModelConfigId`)을 조회(`resolveConfig`)하지 못해도 `error` 포트로 보낸다. 분류는 LLM 호출 실패와 같다([에러 코드](#에러-코드)). [막힌 빈 답](#막힌-빈-답)도 `error` 포트로 보낸다.
 
-- 두 실패로 나온 출력의 `meta` 토큰은 실패 전에 성공한 턴 응답 LLM 호출의 합이다. 기준은 [AI 노드 공통 §토큰 회계](CLE-NODE-AI-COMMON.md#토큰-회계) 에 있고 출력 형태는 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 에 있다. 호출 경로별 앱 타임아웃은 [AI 노드 공통](CLE-NODE-AI-COMMON.md#llm-호출-경로별-타임아웃) 의 표에 있다.
+- LLM 호출 실패와 롤링 요약 실패로 나온 출력의 `meta` 토큰은 실패 전에 성공한 턴 응답 LLM 호출의 합이다. 기준은 [AI 노드 공통 §토큰 회계](CLE-NODE-AI-COMMON.md#토큰-회계) 에 있고 출력 형태는 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 에 있다. 호출 경로별 앱 타임아웃은 [AI 노드 공통](CLE-NODE-AI-COMMON.md#llm-호출-경로별-타임아웃) 의 표에 있다.
 - 노드 LLM 설정(`llmConfigId`)을 조회하지 못하면 단일 턴은 아직 에러 코드 없이 실패한다(throw). 멀티턴 재개는 같은 실패를 `error` 포트로 보낸다. LLM 오류의 `error` 포트 요구사항을 부분 구현으로 둔 것은 이 남은 범위 때문이다. 남은 범위는 NERV Task `CLE-T-T8FVCG` 가 맡는다.
 - 노드 취소는 `error` 포트로 가지 않는다. 노드 신호(`context.abortSignal`)가 abort 된 뒤에 LLM 호출이 실패하면 원래 에러의 이름과 상관없이 이름이 `AbortError` 인 에러를 던진다(`rethrowIfNodeCancelled`). Anthropic · OpenAI SDK 의 `APIUserAbortError` 는 이름이 `'Error'` 라서 메시지 `LLM call was aborted` 로 고정한 `AbortError` 로 감싼다. 엔진은 노드 실행을 `cancelled` 로 기록하고 `output_data` 는 쓰지 않는다. 에러는 노드 실행의 `error` 에 남는다([AI 노드 공통](CLE-NODE-AI-COMMON.md#규칙) 규칙 17, [노드 취소 「노드 핸들러 의무」](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무) 규칙 3, [「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19).
 - 도구 호출도 같다. 노드 신호가 abort 된 뒤에 도구 호출이 이름이 `AbortError` 인 에러로 끝나면 도구 결과로 바꾸지 않고 그대로 던진다(`runProviderTool`). 지금 신호를 받는 도구는 Cafe24 · MakeShop 내부 MCP 브리지뿐이다. 신호가 열려 있을 때의 `AbortError` 는 도구 실패로 LLM 에 넘긴다. 멀티턴 재개 턴은 신호가 없어 이 판정에 닿지 않는다([MCP 클라이언트 — 에러 처리 「격리 원칙」](../CLE-INT/CLE-INT-MCP-ERROR.md#격리-원칙), [노드 취소 — 노드별 적용과 구현 현황](../CLE-EXEC/CLE-EXEC-CANCEL-NODES.md#구현-현황)).
@@ -86,7 +86,7 @@ etag: "sha256-e415d8ed143fda74c93dac24f6dc6e16e2dd96eaf257cec049e41d07edf35abb"
 **재시도 가능 여부** ([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 LLM 계열 필수 필드)
 
 - `true`: HTTP 429·5xx·네트워크 타임아웃. 멀티턴에서는 백엔드가 `_retryState` 를 싣고, 화면은 스레드 `system_error` 항목 오른쪽에 [다시 시도] 버튼과 `retryAfterSec` 카운트다운을 보인다. 단일 턴은 `_retryState` 를 만들지 않아 `retryable: true` 여도 [다시 시도] 버튼이 없다([대화 미리보기 §다시 시도 버튼 조건](../CLE-EXEC/CLE-EXEC-PREVIEW.md#다시-시도-버튼-조건)).
-- `false`: 인증 실패(401·403), 막힌 빈 답, JSON 파싱 실패, 스키마 치명 오류, 분류 불가 fallback. `_retryState` 를 싣지 않고 버튼도 보이지 않는다.
+- `false`: 인증 실패(401·403), 막힌 빈 답, 명시 code 로 들어온 `LLM_RESPONSE_INVALID`, 스키마 치명 오류, 분류 불가 fallback. `_retryState` 를 싣지 않고 버튼도 보이지 않는다.
 
 인증 실패 분류는 AI 노드마다 다르다([AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항).
 
@@ -166,7 +166,7 @@ etag: "sha256-e415d8ed143fda74c93dac24f6dc6e16e2dd96eaf257cec049e41d07edf35abb"
 
 - **에러 처리 규칙을 새로 만들지 않는다.** LLM 호출 실패와 같은 경로로 보낸다. 에러 처리 정책, 다음 노드로 가는 길, 멀티턴의 실패 마감이 모두 이미 있는 규칙을 따른다.
 - **코드는 `LLM_RESPONSE_INVALID` 를 쓴다.** [SOP 에이전트](../CLE-SOP/CLE-SOP-TURN-LLM.md#빈-응답은-어댑터에서만-다시-묻는다)가 빈 답에 쓰는 코드와 같다. 이 코드는 응답이 왔지만 쓸 수 없다는 뜻이고 내용이 없는 답도 여기에 든다. 그래서 새 코드를 만들어야 하는 새 조건([에러 코드 규약](../CLE-API/CLE-API-ERRCODES.md) 규칙 6)이 아니다. 정책 차단만을 위한 새 코드는 기각했다. 비슷한 실패가 노드마다 다른 코드로 나뉜다. 원인은 메시지로 알 수 있다.
-- **`retryable` 은 `false` 다.** 같은 입력을 같은 모델에 다시 보내면 대개 또 막힌다([Anthropic 안내](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons)). 다른 노드도 이 코드를 `false` 로 낸다. 같은 이유로 노드가 스스로 한 번 더 묻는 안도 기각했다. SOP 에이전트는 사유를 가리지 않고 빈 답을 한 번 다시 묻는다. AI 에이전트는 정책으로 막힌 답만 다루므로 다시 물어도 얻을 것이 적다.
+- **`retryable` 은 `false` 다.** 같은 입력을 같은 모델에 다시 보내면 대개 또 막힌다([Anthropic 안내](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons)). 다른 노드도 이 코드를 `false` 로 낸다. 같은 이유로 노드가 스스로 한 번 더 묻는 안도 기각했다. SOP 에이전트는 종료 사유가 `length` 가 아니면 빈 답을 한 번 다시 묻는다. 정책으로 막힌 답도 여기에 든다. AI 에이전트는 정책으로 막힌 답만 다루므로 다시 물어도 얻을 것이 적다.
 - **텍스트가 일부라도 있는 답은 바꾸지 않는다.** 고객에게 보일 내용이 있는 답이라 빈 답과 다르다. [불완전한 답의 도구 호출](CLE-NODE-AGENT-EXEC.md#단일-턴)을 다시 묻거나 텍스트로 끝내는 규칙도 그대로다. 막힌 빈 답에는 이어 갈 내용이 없어 실패로 끝낸다. `length` · `other` 로 끝난 빈 답도 이번 결정의 대상이 아니다.
 - **동작이 바뀐다.** 단일 턴은 `out` 으로 가던 답이 `error` 로 간다. `error` 연결선이 없으면 워크플로우가 멈춘다. 멀티턴은 빈 답 뒤에도 이어지던 대화가 그 턴에서 실패로 끝난다.
 
