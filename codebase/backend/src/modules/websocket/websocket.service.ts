@@ -49,6 +49,7 @@ import type {
   NotificationNewPayload,
   KbEventType,
   SopTracePayload,
+  NodeEventPayload,
 } from './websocket-events.types';
 
 export {
@@ -496,7 +497,7 @@ export class WebsocketService {
     executionId: string,
     nodeId: string,
     eventType: NodeEventType,
-    payload: unknown,
+    payload: NodeEventPayload,
   ): Promise<void> {
     const channel = `execution:${executionId}`;
     const sanitizedPayload = sanitizePayloadForWs(payload);

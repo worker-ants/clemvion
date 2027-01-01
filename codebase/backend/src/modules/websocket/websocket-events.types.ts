@@ -287,6 +287,15 @@ export enum NodeEventType {
 }
 
 /**
+ * 노드 이벤트의 payload. `output` 을 실으면 `nodeType` 도 실어야 한다.
+ *
+ * 외부로 나가는 값은 노드 종류를 보고 남길 `config` 를 고른다. 종류가 없으면 `config` 를
+ * 모두 빼므로(fail-closed) 발행 지점에서 빠뜨려도 에러 없이 값만 사라진다. 타입으로 막는다.
+ */
+export type NodeEventPayload = Record<string, unknown> &
+  ({ output?: undefined } | { output: unknown; nodeType: string });
+
+/**
  * Background 본문 run-level 이벤트. 본문 안의 NodeExecution 변화는 기존
  * `execution:<id>` 채널에 그대로 발행되며 (`parentNodeExecutionId` 로 필터),
  * 본 채널은 **run 의 시작/종료** 같은 수명주기 이벤트만 받는다.

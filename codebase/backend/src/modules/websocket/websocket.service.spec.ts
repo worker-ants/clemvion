@@ -580,7 +580,7 @@ describe('WebsocketService', () => {
         'exec-node',
         'node-1',
         NodeEventType.NODE_COMPLETED,
-        { output: 'x' },
+        { nodeType: 'template', output: 'x' },
       );
       const fanout = await eventP;
       expect(fanout.payload.triggerId).toBe('trg-N');
@@ -918,6 +918,7 @@ describe('WebsocketService', () => {
         'node-1',
         NodeEventType.NODE_COMPLETED,
         {
+          nodeType: 'template',
           output: { result: 'ok' },
           // 미래 node 이벤트에 llmCalls 가 포함되는 경우를 시뮬레이션
           llmCalls: [{ requestPayload: { system: 'SECRET' } }],
