@@ -1,6 +1,6 @@
 # 의존성 보안 거버넌스 가드.
 #
-# 세 가지를 강제한다:
+# 네 가지를 강제한다:
 #   1. config-guard — pnpm-workspace.yaml 의 보안 핀(overrides)·native build 허용목록
 #      (onlyBuiltDependencies)이 기대 baseline 과 일치하는지 검증. pnpm 10.23 이
 #      package.json `pnpm` 필드를 무시하면서 핀이 pnpm-workspace.yaml 로 이전됐는데,
@@ -12,6 +12,9 @@
 #      중인 패키지가 다시 취약해졌는지**(바닥 침식)만 좁혀 본다. audit 이 보고하는 것의
 #      부분집합이지만 조치 성격이 다르다 — 신규 취약점은 판단이 필요하고 낡은 핀은 값만
 #      올리면 된다. 한 목록에 섞이면 후자가 묻힌다(#1038 이 17건 중 4건으로 그 상태였다).
+#   4. lockfile-platform — `scripts/check-lockfile-platform-fields.py` 로 기준 커밋의 lockfile 과
+#      대조해, 같은 `name@version` 의 `os` · `cpu` · `libc` 가 바뀌었는지 본다. `libc` 가 빠지면 Alpine
+#      이미지에 gnu 와 musl 두 변형이 함께 깔리는데 설치와 테스트는 그대로 통과한다.
 #
 # schedule: deps 미변경이어도 신규 CVE 공시(audit DB 갱신)를 주간으로 감지한다.
 # 근거: review/code/2026/07/14/08_25_10 security WARNING, plan §4.
@@ -66,6 +69,7 @@ jobs:
         codebase/package.json
         scripts/check-pnpm-security-config.py
         scripts/check-override-floors.py
+        scripts/check-lockfile-platform-fields.py
         scripts/ci-paths-changed.sh
         .github/workflows/_changed-paths.yml
         .github/workflows/deps-security-checks.yml
@@ -157,3 +161,35 @@ jobs:
       - name: Check override floors
         if: needs.changes.outputs.relevant != 'false'
         run: python3 scripts/check-override-floors.py
+
+  lockfile-platform:
+    name: lockfile 플랫폼 필드 보존
+    needs: changes
+    # `changes` 가 실패/오류여도 이 잡은 돈다 — needs 실패로 skipped 되면
+    # 'skipped 가 required check 를 만족하는가' 라는 모호함이 다른 경로로 재발한다.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 무관한 변경 — 검사 생략 (체크는 통과로 보고)
+        if: needs.changes.outputs.relevant == 'false'
+        run: echo "의존성 관련 경로 변경 없음 — 이 잡은 no-op 으로 통과한다."
+      - uses: actions/checkout@v7
+        if: needs.changes.outputs.relevant != 'false'
+        with:
+          # 기준 커밋의 lockfile 을 `git show` 로 읽는다. 얕은 클론에는 그 커밋이 없다.
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        if: needs.changes.outputs.relevant != 'false'
+        with:
+          python-version: '3.x'
+      - name: Install PyYAML
+        if: needs.changes.outputs.relevant != 'false'
+        run: pip install "pyyaml>=6,<7"
+      # PR 은 base 브랜치(dependabot PR 도 pull_request 이벤트라 같다), push 는 push 전 커밋이 기준이다.
+      # 주간 스케줄에는 둘 다 없어 직전 커밋과 견준다.
+      - name: Check lockfile platform fields
+        if: needs.changes.outputs.relevant != 'false'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
+        run: python3 scripts/check-lockfile-platform-fields.py --base "$BASE_SHA"
