@@ -854,17 +854,12 @@ describe('OpenAIClient — 응답 종료 사유', () => {
         messages: [{ role: 'user', content: '질문' }],
       };
       const chatClient = new OpenAIClient('sk-test', 'gpt-4o');
-      // @ts-expect-error — stub
-      chatClient.client = {
-        chat: {
-          completions: {
-            create: jest.fn().mockResolvedValue({
-              choices: [{ message: { content: null }, finish_reason: reason }],
-              model: 'gpt-4o',
-            }),
-          },
-        },
-      };
+      const create = jest.fn().mockResolvedValue({
+        choices: [{ message: { content: null }, finish_reason: reason }],
+        model: 'gpt-4o',
+      });
+      // @ts-expect-error — 내부 SDK client 를 stub 으로 바꾼다.
+      chatClient.client = { chat: { completions: { create } } };
       const streamClient = makeClientWithStream([
         { model: 'gpt-4o', choices: [{ delta: {}, finish_reason: reason }] },
       ]);
