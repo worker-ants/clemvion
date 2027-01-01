@@ -143,7 +143,7 @@ export function WorkflowCanvas() {
   // §4.3 빠른 노드 추가 팝업의 키보드 하이라이트 인덱스 (ArrowUp/Down 이동, Enter 선택).
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const lastClickTime = useRef(0);
-  // 연결선 끌기가 노드 검색 팝업을 막 열었는지. 쓰는 곳은 onConnectEnd 와 감싼 div 의 onClick 이다.
+  // 연결선 끌기가 노드 검색 팝업을 막 열었는지. 쓰는 곳은 onConnectEnd 와 감싼 div 의 onClick · onPointerDownCapture 다.
   const popupOpenedByDrag = useRef(false);
 
   const nodes = useEditorStore((s) => s.nodes);

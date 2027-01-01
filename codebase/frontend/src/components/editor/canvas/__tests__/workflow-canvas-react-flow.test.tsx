@@ -173,6 +173,7 @@ describe("WorkflowCanvas — 실제 React Flow 와 편집기 스토어", () => {
     vi.unstubAllGlobals();
   });
   beforeEach(() => {
+    elementUnderPointer = null;
     useLocaleStore.setState({ locale: "en" });
     useExecutionStore.getState().reset();
     useNodeDefinitionsStore.setState({
@@ -262,6 +263,19 @@ describe("WorkflowCanvas — 실제 React Flow 와 편집기 스토어", () => {
 
       expect(store().edges).toEqual([]);
       expect(store().undoStack).toHaveLength(1);
+      expect(nodeSearchInput()).not.toBeInTheDocument();
+    },
+  );
+
+  it.each(["source", "target"])(
+    "이어진 연결선의 %s 끝을 노드의 몸통에 놓으면 연결선을 그대로 둔다",
+    async (end) => {
+      await renderCanvas([node("a", "code", 0), node("b", "code", 300)], [edge("a", "b")]);
+
+      dragAndDrop(edgeEl("a-b").querySelector(`.react-flow__edgeupdater-${end}`)!, nodeEl("b"));
+
+      expect(store().edges.map((e) => e.id)).toEqual(["a-b"]);
+      expect(store().undoStack).toHaveLength(0);
       expect(nodeSearchInput()).not.toBeInTheDocument();
     },
   );
