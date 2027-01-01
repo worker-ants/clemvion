@@ -1,4 +1,5 @@
 import { checkProcedureBook } from './procedure-book-check';
+import * as checkContext from './procedure-book-check-context';
 import {
   CheckIssueCollector,
   type CheckTarget,
@@ -147,6 +148,122 @@ describe('승인 검증 결과의 한도 — 싣는 수', () => {
   });
 });
 
+/** 모든 절차가 시작 절차라서 순환 말고는 발견이 없는 정의를 검사한다. */
+function checkLinks(
+  links: readonly { id: string; next: readonly string[] }[],
+): ProcedureBookCheckResult {
+  return checkProcedureBook(
+    definitionOf({
+      procedures: links.map(({ id, next }) => ({
+        id,
+        label: '절차',
+        entry: true,
+        next: [...next],
+      })),
+    }),
+    { operations: { describe: () => null } },
+  );
+}
+
+/** 정의 순서와 탐색 순서가 어긋나게 절차 사이를 이은 목록. 같은 씨앗이면 같은 목록이다. */
+function tangledLinks(size: number, fanOut: number, seed: number) {
+  const random = () => {
+    seed = (seed * 48271) % 2147483647;
+    return seed / 2147483647;
+  };
+  const ids = range(size).map((i) => `p${i}`);
+  for (let i = size - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  return ids.map((id) => ({
+    id,
+    next: range(fanOut).map(() => `p${Math.floor(random() * size)}`),
+  }));
+}
+
+/**
+ * 견줄 기준. 순환을 모두 만들어 정의 순서가 가장 앞선 절차부터 적고, 그 절차의 순서로 늘어놓는다. 같은 절차에서 시작하는
+ * 순환은 찾은 순서를 지킨다.
+ */
+function expectedCycleTargets(
+  links: readonly { id: string; next: readonly string[] }[],
+): string[] {
+  const position = new Map(links.map(({ id }, index) => [id, index]));
+  const nextOf = new Map(links.map(({ id, next }) => [id, new Set(next)]));
+  const visited = new Set<string>();
+  const path: string[] = [];
+  const found: { index: number; target: string }[] = [];
+  const visit = (id: string): void => {
+    visited.add(id);
+    path.push(id);
+    for (const target of nextOf.get(id) ?? []) {
+      if (path.includes(target)) {
+        const cycle = path.slice(path.indexOf(target));
+        const index = Math.min(...cycle.map((item) => position.get(item)!));
+        const start = cycle.indexOf(links[index].id);
+        const turned = [...cycle.slice(start), ...cycle.slice(0, start)];
+        found.push({
+          index,
+          target: [...turned, turned[0]].join(' → '),
+        });
+      } else if (!visited.has(target)) {
+        visit(target);
+      }
+    }
+    path.pop();
+  };
+  for (const { id } of links) if (!visited.has(id)) visit(id);
+  return found.sort((a, b) => a.index - b.index).map((item) => item.target);
+}
+
+describe('승인 검증 결과의 한도 — 순환', () => {
+  it.each([
+    ['한도 안', 40, 3, false],
+    ['한도 초과', 200, 4, true],
+  ])(
+    '겹친 순환의 수 · 순서 · 대상 · 문장이 모두 만들어 고른 것과 같다 (%s)',
+    (_name, size, fanOut, over) => {
+      for (const seed of [1, 2, 3, 4, 5]) {
+        const links = tangledLinks(size, fanOut, seed);
+        const targets = expectedCycleTargets(links);
+        expect(targets.length > MAX).toBe(over);
+        expect(targets.length).toBeGreaterThan(1);
+
+        expect(checkLinks(links)).toEqual({
+          ok: false,
+          errorCount: targets.length,
+          warningCount: 0,
+          issues: targets.slice(0, MAX).map((target) => {
+            const cut = cutText(target, MAX_ERROR_PATH_LENGTH);
+            return {
+              severity: 'error',
+              code: 'next-cycle',
+              kind: 'procedure',
+              target: cut,
+              message: PROCEDURE_BOOK_CHECK_MESSAGES['next-cycle'],
+              ...(cut === target ? {} : { targetTruncated: true }),
+            };
+          }),
+        });
+      }
+    },
+  );
+
+  it('담지 않는 순환은 대상을 만들지 않는다', () => {
+    const label = jest.spyOn(checkContext, 'cycleLabel');
+    try {
+      const result = checkLinks(
+        names('p', MAX + 5).map((id) => ({ id, next: [id] })),
+      );
+      expect(result.errorCount).toBe(MAX + 5);
+      expect(label).toHaveBeenCalledTimes(MAX);
+    } finally {
+      label.mockRestore();
+    }
+  });
+});
+
 describe('승인 검증 결과의 한도 — 글자 수', () => {
   const only = (result: ProcedureBookCheckResult, code: string) => {
     const found = result.issues.filter((issue) => issue.code === code);
@@ -259,6 +376,18 @@ describe('CheckIssueCollector', () => {
     issues.error('dangling-next', at(MAX), values);
     expect(made).toBe(0);
     expect(summarizeProcedureBookCheck(issues).errorCount).toBe(MAX + 1);
+  });
+
+  it('담지 않을 발견의 대상은 만들지 않는다', () => {
+    const issues = new DefinitionIssueCollector();
+    const target = jest.fn(() => 'p');
+    for (const index of range(MAX + 5)) {
+      issues.error('next-cycle', { kind: 'procedure', index, target }, {});
+    }
+    const result = summarizeProcedureBookCheck(issues);
+    expect(target).toHaveBeenCalledTimes(MAX);
+    expect(result.errorCount).toBe(MAX + 5);
+    expect(targets(result)).toEqual(range(MAX).map(() => 'p'));
   });
 
   it('나중에 냈어도 정의에서 앞에 놓인 발견을 담는다', () => {

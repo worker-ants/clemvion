@@ -169,6 +169,14 @@ export interface CheckTarget {
   index: number;
 }
 
+/**
+ * 검사 발견을 낼 때 받는 대상. 만드는 데 드는 비용이 있는 `target` 은 함수로 준다. 수집기는 발견을 담을 때만, 발견을 내는
+ * 호출 안에서 그 함수를 부른다.
+ */
+export type CheckIssueTarget = Omit<CheckTarget, 'target'> & {
+  target: string | (() => string);
+};
+
 const KIND_RANK: Readonly<Record<ProcedureBookCheckTargetKind, number>> =
   Object.fromEntries(
     PROCEDURE_BOOK_CHECK_TARGET_KINDS.map((kind, rank) => [kind, rank]),
@@ -281,7 +289,7 @@ export class CheckIssueCollector<
 
   error<Key extends CheckMessageKeyOf<ErrorCode>>(
     key: Key,
-    at: CheckTarget,
+    at: CheckIssueTarget,
     params: CheckMessageParams<Key>,
     path?: string,
   ): void {
@@ -290,7 +298,7 @@ export class CheckIssueCollector<
 
   warning<Key extends CheckMessageKeyOf<WarningCode>>(
     key: Key,
-    at: CheckTarget,
+    at: CheckIssueTarget,
     params: CheckMessageParams<Key>,
     path?: string,
   ): void {
@@ -301,7 +309,7 @@ export class CheckIssueCollector<
   protected add<Key extends ProcedureBookCheckMessageKey>(
     severity: ProcedureBookCheckSeverity,
     code: string,
-    at: CheckTarget,
+    at: CheckIssueTarget,
     key: Key,
     values: CheckMessageParams<Key>,
     path: string | undefined,
@@ -321,7 +329,7 @@ export class CheckIssueCollector<
           severity,
           code,
           kind: at.kind,
-          target: at.target,
+          target: typeof at.target === 'function' ? at.target() : at.target,
           ...(path === undefined ? {} : { path }),
           message: formatCheckMessage(key, limited),
           ...(Object.keys(params).length === 0 ? {} : { params }),
@@ -339,7 +347,7 @@ export class DefinitionIssueCollector extends CheckIssueCollector<
   /** 조건식 문법 문제. 어느 조건식인지는 코드가, 무엇이 틀렸는지는 `params.reason` 이 알린다. */
   conditionError(
     code: ConditionSyntaxCheckCode,
-    at: CheckTarget,
+    at: CheckIssueTarget,
     problem: ProcedureBookConditionProblem,
     path: string,
   ): void {
