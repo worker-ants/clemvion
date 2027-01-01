@@ -1,5 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, act, cleanup, fireEvent } from "@testing-library/react";
+import {
+  render,
+  screen,
+  act,
+  cleanup,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import userEvent, { PointerEventsCheckLevel } from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useLocaleStore } from "@/lib/stores/locale-store";
@@ -19,10 +26,11 @@ vi.mock("next/navigation", () => ({
 }));
 
 const apiGetMock = vi.fn();
+const apiPostMock = vi.fn();
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
     get: (...args: unknown[]) => apiGetMock(...args),
-    post: vi.fn(),
+    post: (...args: unknown[]) => apiPostMock(...args),
     patch: vi.fn(),
     delete: vi.fn(),
   },
@@ -217,6 +225,29 @@ describe("SchedulesPage — RBAC", () => {
     expect(
       screen.getByRole("button", { name: /^delete$/i }),
     ).toBeInTheDocument();
+  });
+
+  it("Editor: Run now 를 누르면 그 행의 스케줄을 실행하고 끝날 때까지 비활성이다", async () => {
+    setRole("editor");
+    const body = row();
+    mockSchedulesResponse(body);
+    let finish: (value: unknown) => void = () => {};
+    apiPostMock.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    await renderPage();
+    await screen.findByText("Daily");
+    const runNow = screen.getByRole("button", { name: /run now/i });
+
+    fireEvent.click(runNow);
+
+    await waitFor(() => expect(runNow).toBeDisabled());
+    expect(apiPostMock.mock.calls.map(([url]) => url)).toEqual([
+      `/schedules/${body.data[0].id}/run-now`,
+    ]);
+
+    await act(async () => finish({ data: {} }));
+    await waitFor(() => expect(runNow).toBeEnabled());
   });
 
   it("Visual 탭으로 전환만 해도 기본 cron(0 9 * * *)이 즉시 emit 되어 'Generated expression' 미리보기가 노출", async () => {
@@ -422,6 +453,8 @@ describe("SchedulesPage — RBAC", () => {
     // 서버가 편집자 이상에게만 허용한다. 뷰어가 누르면 403 이었다(CLE-T-4FAN40).
     const runNow = screen.getByRole("button", { name: /run now/i });
     expect(runNow).toBeDisabled();
+    // 키보드로도 이유를 볼 수 있어야 한다.
+    expect(runNow.parentElement).toHaveAttribute("tabindex", "0");
     fireEvent.focus(runNow.parentElement!);
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
       "Only Editors and above can run schedules.",

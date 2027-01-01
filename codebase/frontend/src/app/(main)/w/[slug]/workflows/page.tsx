@@ -368,6 +368,7 @@ export default function WorkflowsPage() {
   const total = workflowsQuery.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
+  // `totalPages` 는 0건에서도 1이다. 0건이면 0을 넘겨 주소를 그대로 둔다.
   useClampPageToRange(
     { page, setPage },
     workflowsQuery,
