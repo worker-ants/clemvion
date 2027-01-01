@@ -589,8 +589,13 @@ def _files_dropped_note(dropped: int, total: int) -> str:
 _FILES_DROPPED_NOTE_MAX = _files_dropped_note(999999, 999999)
 
 
+def _paths_at(file_parts, indices):
+    """`indices` 의 파일 경로. 파일 순서를 지킨다."""
+    return [fp["rel_path"] for i, fp in enumerate(file_parts) if i in indices]
+
+
 def _render_unbounded(file_parts, separator):
-    """예산이 없을 때 — 전부 그대로 싣는다.
+    """예산이 없을 때 — 전부 그대로 싣는다 → `(본문, 빠진 경로)`.
 
     세 전략(무예산 / diff-only 초과 / 콘텐츠 할당) 중 가장 단순한 것이고, 나머지 둘과
     달리 **아무 것도 자르지 않는다**. 분리해 둔 이유가 그것이다: 한 함수에 섞여 있을 때
@@ -604,20 +609,18 @@ def _render_unbounded(file_parts, separator):
         if fp["full_content"]:
             section += f"\n{FULL_CONTEXT_HEADING}\n```\n{fp['full_content']}\n```\n"
         sections.append(section)
-    return separator.join(sections)
+    return separator.join(sections), []
 
 
 def _render_diff_only_overflow(file_parts, separator, max_total_size, base_size):
-    """헤더+diff 만으로 이미 상한을 넘을 때 — 전체 내용은 아무도 못 싣는다.
+    """헤더+diff 만으로 이미 상한을 넘을 때 — 전체 내용은 아무도 못 싣는다 → `(본문, 빠진 경로)`.
 
     예산 계상은 전부 `_charge_notice` 를 거친다. 이 경로가 §1(감소분을 `cut` 으로 셈)과
     §4(파일 단위로 버릴 수단 부재)를 모두 겪은 자리라, 안내문을 **사전 예약**하는 규율이
     특히 중요하다 — 루프 뒤에 붙이면 그 길이만큼 다시 넘는다.
     """
     # diff 가 없는 파일은 전체 내용이 유일한 본문인데 이 경로는 전체 내용을 아무에게도 싣지 않는다.
-    for fp in file_parts:
-        if fp["full_content"] and not fp["diff"]:
-            fp["withheld"] = True
+    cut_files = {i for i, fp in enumerate(file_parts) if fp["full_content"] and not fp["diff"]}
     # Headers + diffs alone overrun the cap, so NO file gets whole-file
     # context here. Say it once, globally: this is the same "a reviewer
     # cannot see what it was not given" failure the per-file notice below
@@ -678,7 +681,7 @@ def _render_diff_only_overflow(file_parts, separator, max_total_size, base_size)
             if actual <= 0:
                 continue
             fp["diff"] = candidate
-            fp["withheld"] = True
+            cut_files.add(idx)
             overflow -= actual
             progressed = True
     if dropped_any:
@@ -686,7 +689,7 @@ def _render_diff_only_overflow(file_parts, separator, max_total_size, base_size)
     sections = [fp["header"] + fp["diff"] for fp in file_parts]
     rendered = separator.join(sections) + global_note
     if len(rendered) <= max_total_size:
-        return rendered
+        return rendered, _paths_at(file_parts, cut_files)
 
     # 여기까지 왔다면 **헤더만으로 상한을 넘는다** — diff 를 전부 버려도 줄지 않는다.
     # 종전에는 파일 섹션 자체를 버리는 수단이 없어 상한을 구조적으로 지킬 수 없었다
@@ -707,16 +710,15 @@ def _render_diff_only_overflow(file_parts, separator, max_total_size, base_size)
     if dropped == 0:
         # 예약분만으로 넘은 극단. 최소 1개는 남겨 "무엇을 보는 요청인지" 를 지킨다.
         kept, dropped = sections[:1], len(sections) - 1
-    for fp in file_parts[len(kept):]:
-        fp["withheld"] = True
+    cut_files.update(range(len(kept), len(file_parts)))
     return (separator.join(kept)
             + global_note
-            + _files_dropped_note(dropped, len(sections)))
+            + _files_dropped_note(dropped, len(sections))), _paths_at(file_parts, cut_files)
 
 
 
 def _allocate_content_budget(file_parts, separator, max_total_size, base_size):
-    """남은 예산으로 전체 파일 내용을 배분한다 — 세 전략 중 유일하게 담는 쪽이다.
+    """남은 예산으로 전체 파일 내용을 배분한다 — 세 전략 중 유일하게 담는 쪽이다 → `(본문, 빠진 경로)`.
 
     다른 둘과 나눠 둔 이유: 셋 다 "안내문 길이도 예산에 포함" 이라는 같은 불변식을
     지켜야 하는데, 한 함수에 섞여 있을 때 각자 손으로 재구현했고 3R CRITICAL 이 그
@@ -791,13 +793,14 @@ def _allocate_content_budget(file_parts, separator, max_total_size, base_size):
             sections.append(section)
         return separator.join(sections)
 
-    for i, fp in enumerate(file_parts):
-        if fp["full_content"] and not fp["diff"] and include_content.get(i) != fp["full_content"]:
-            fp["withheld"] = True
+    withheld = _paths_at(file_parts, {
+        i for i, fp in enumerate(file_parts)
+        if fp["full_content"] and not fp["diff"] and include_content.get(i) != fp["full_content"]
+    })
     body = _render(per_file_notice=True)
     omitted = [i for i in content_indices if i not in include_content]
     if len(body) <= max_total_size or not omitted:
-        return body
+        return body, withheld
 
     # The reservation above keeps per-file notices inside the budget only while
     # there IS a budget for them. Past enough files, headers alone consume the
@@ -813,13 +816,13 @@ def _allocate_content_budget(file_parts, separator, max_total_size, base_size):
     return body + _aggregate_omission_note(
         [file_parts[i]["rel_path"] for i in omitted],
         max_total_size - len(body),
-    )
+    ), withheld
 
 
-def build_files_section(change_infos, max_file_size, max_total_size=0, withheld=None):
-    """Compose the changed-files context, respecting per-file and total budgets.
+def build_files_section(change_infos, max_file_size, max_total_size=0):
+    """Compose the changed-files context, respecting per-file and total budgets → `(text, withheld)`.
 
-    `withheld` is an optional list this function appends to: paths whose change did not
+    `withheld` lists the paths whose change did not
     fit (diff cut, dropped, or — for a file without a diff — its content cut). Reading the
     assembled prompt does not show those, so the reviewer has to open them. A file whose
     diff is whole but whose surrounding content was left out is not listed.
@@ -878,22 +881,22 @@ def build_files_section(change_infos, max_file_size, max_total_size=0, withheld=
             # is the only true total and both cuts report against it.
             "source_lines": numbered,
             "total_lines": total_lines,
-            # Set by the renderers too; see `withheld` in the docstring.
-            "withheld": not diff_section and len(numbered) > max_file_size,
+            # diff 없는 파일이 파일 크기 제한에 잘렸다. 어느 렌더를 타든 `withheld` 에 든다.
+            "cut_by_file_limit": not diff_section and len(numbered) > max_file_size,
         })
 
     base_size = len(separator.join(fp["header"] + fp["diff"] for fp in file_parts))
     if max_total_size <= 0:
-        rendered = _render_unbounded(file_parts, separator)
+        rendered, cut_paths = _render_unbounded(file_parts, separator)
     elif base_size >= max_total_size:
-        rendered = _render_diff_only_overflow(
+        rendered, cut_paths = _render_diff_only_overflow(
             file_parts, separator, max_total_size, base_size)
     else:
-        rendered = _allocate_content_budget(
+        rendered, cut_paths = _allocate_content_budget(
             file_parts, separator, max_total_size, base_size)
-    if withheld is not None:
-        withheld.extend(fp["rel_path"] for fp in file_parts if fp["withheld"])
-    return rendered
+    withheld = [fp["rel_path"] for fp in file_parts
+                if fp["cut_by_file_limit"] or fp["rel_path"] in cut_paths]
+    return rendered, withheld
 
 
 def build_agent_prompt(agent_name, change_infos, max_file_size, max_prompt_size):
@@ -952,8 +955,7 @@ def build_agent_prompt(agent_name, change_infos, max_file_size, max_prompt_size)
     files_budget = 0
     if max_prompt_size > 0:
         files_budget = max(max_prompt_size - len(intro) - len(header), max_prompt_size // 2)
-    withheld = []
-    files = build_files_section(change_infos, max_file_size, files_budget, withheld)
+    files, withheld = build_files_section(change_infos, max_file_size, files_budget)
     return read_checks.assemble(intro, header + files, withheld)
 
 
@@ -1050,7 +1052,7 @@ def build_router_prompt_body(
     files_budget = 0
     if max_prompt_size > 0:
         files_budget = max(max_prompt_size - len(header), max_prompt_size // 2)
-    return header + build_files_section(change_infos, max_file_size, files_budget)
+    return header + build_files_section(change_infos, max_file_size, files_budget)[0]
 
 
 # ---------------------------------------------------------------------------

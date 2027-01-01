@@ -170,11 +170,8 @@ class WithheldFilesTest(unittest.TestCase):
     """쪽을 다 읽어도 볼 수 없는 파일은 이름으로 남아야 한다."""
 
     def _withheld(self, infos: str, cap: int, max_file: int = 10_000_000) -> list[str]:
-        return _harness.run_in_orchestrator(_PREAMBLE, f"""
-            out = []
-            orch.build_files_section({infos}, {max_file}, {cap}, out)
-            emit(out)
-        """)
+        return _harness.run_in_orchestrator(
+            _PREAMBLE, f"emit(orch.build_files_section({infos}, {max_file}, {cap})[1])")
 
     def test_diff_cut_by_the_prompt_cap(self):
         """이름을 남긴 파일이 본문에서 diff 줄이 빠진 파일과 정확히 같아야 한다."""
@@ -183,10 +180,8 @@ class WithheldFilesTest(unittest.TestCase):
         for cap in (1500, 3000, 6000, 20_000, 32_000, 200_000):
             with self.subTest(cap=cap):
                 text, named = _harness.run_in_orchestrator(_PREAMBLE, """
-                    out = []
                     infos = [info(p, diff(p, n)) for p, n in ARG["sizes"].items()]
-                    text = orch.build_files_section(infos, 10**7, ARG["cap"], out)
-                    emit([text, out])
+                    emit(orch.build_files_section(infos, 10**7, ARG["cap"]))
                 """, {"sizes": sizes, "cap": cap})
                 cut = [p for p, n in sizes.items()
                        if any(f"line {i} of {p}" not in text for i in range(n))]
@@ -199,10 +194,8 @@ class WithheldFilesTest(unittest.TestCase):
         for code in ('diff("x", 1)', '""'):
             with self.subTest(code=code):
                 text, named = _harness.run_in_orchestrator(_PREAMBLE, f"""
-                    out = []
                     infos = [info("d/f%03d.py" % i, {code}) for i in range(200)]
-                    text = orch.build_files_section(infos, 10**7, 3000, out)
-                    emit([text, out])
+                    emit(orch.build_files_section(infos, 10**7, 3000))
                 """)
                 dropped = [f"d/f{i:03d}.py" for i in range(200) if f"d/f{i:03d}.py" not in text]
                 self.assertIn("d/f199.py", dropped)
