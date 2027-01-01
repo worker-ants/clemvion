@@ -1390,22 +1390,12 @@ def prepare_session(change_infos, config):
 def _default_branch_ref():
     """Best-effort `origin/<default>` ref, or None when it cannot be resolved.
 
-    `_git` is a thin `subprocess.run` wrapper that does NOT swallow exceptions,
-    so the try/except is load-bearing, not decoration: without it a missing git
-    binary (`FileNotFoundError`) or a timeout (`subprocess.TimeoutExpired`)
-    propagates through `warn_if_committed_work_is_missing` →
-    `collect_change_infos` → `main`, crashing the default `--prepare` — the most
-    common entry point — for the sake of an advisory. Every other git helper in
-    this file absorbs the same way; this one is not an exception to that rule.
+    Which ref that is lives in `_shared/git_probe.default_branch_ref` (one answer for
+    every orchestrator). The try/except stays here and is load-bearing: this runs for an
+    advisory on the default `--prepare`, so nothing it raises may stop the review.
     """
     try:
-        r = _git(["git", "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"])
-        if r.returncode == 0 and r.stdout.strip():
-            return r.stdout.strip().replace("refs/remotes/", "", 1)
-        for name in ("origin/main", "origin/master"):
-            r = _git(["git", "rev-parse", "--verify", "--quiet", name])
-            if r.returncode == 0 and r.stdout.strip():
-                return name
+        return _git_probe.default_branch_ref(os.getcwd())
     except Exception as e:  # noqa: BLE001
         debug_log(f"default branch ref resolution failed: {e}")
     return None
