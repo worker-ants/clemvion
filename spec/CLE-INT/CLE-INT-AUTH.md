@@ -2,19 +2,19 @@
 id: "CLE-INT-AUTH"
 title: "서비스별 인증 방식과 자격 증명"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "e1c13b9f49bf81a8b6894801b41cfbdcc53dab11b83e11f0b702bdc8ffb06bb8"
-read_as: "approved_fallback"
-task: "CLE-T-48MDW2"
+content_hash: "e7381b2028960daf0a028b20fdf47bcceda6b9871bb55edb80d5dce04508a5d0"
+read_as: "approved"
+task: null
 source_paths: ["spec/2-navigation/4-integration.md"]
-mirror_sha256: "238ca418b2ad70172ed8aad94f496e20346cf36278175f6c10ef0f3f49bdeff6"
-etag: "sha256-5a17baeb4714b3181c91d3ccf7a9662dd7b9fd9523051b2a4e2379a4297113e1"
+mirror_sha256: "7f8632609d99542710402b36118e71299810cdf013afdd63c65a2434cdbc1ed2"
+etag: "sha256-0e5d5fb66346ad82acf4ae1eb32ce2ee618382f1bfbb9585346a25d114fdcc1f"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/4-integration.md` (§5 와 연결 테스트 Rationale 네 절) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -42,7 +42,7 @@ etag: "sha256-5a17baeb4714b3181c91d3ccf7a9662dd7b9fd9523051b2a4e2379a4297113e1"
 | --- | --- | --- | --- |
 | `google` | `oauth2` | 필드 구조 검증만 | 아직 쓰는 노드 없음 |
 | `github` | `oauth2`, PAT | 필드 구조 검증만 | 아직 쓰는 노드 없음 |
-| `http` | `api_key`, `bearer_token`, `basic` (`none` 은 [미결](#미결-사항)) | `base_url` 로 실제 요청 | [HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md) |
+| `http` | `api_key`, `bearer_token`, `basic`, `none` | `base_url` 로 실제 요청 | [HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md) |
 | `database` | `connection_string` | 일회성 연결 후 `SELECT 1` | [Database Query 노드](../CLE-NODE-INT/CLE-NODE-DBQUERY.md) |
 | `email` | `smtp` | `nodemailer` `verify()` | [Send Email 노드](../CLE-NODE-INT/CLE-NODE-EMAIL.md), [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MSG.md) |
 | `mcp` | `bearer_token`, `api_key`, `none` | MCP `initialize` | AI 에이전트 `mcpServers`, [SOP 도구 실행기](../CLE-SOP/CLE-SOP-TOOL-SERVICE-MCP.md) |
@@ -100,12 +100,12 @@ OAuth2 연결은 토큰 교환 뒤 `GET https://api.github.com/user` 응답에�
 
 ## HTTP/REST
 
-인증 유형은 `api_key` / `bearer_token` / `basic` 중에서 고른다. 화면 정의는 `none` 도 고를 수 있다고 적지만 노드 쪽 정의와 갈린다. [미결 사항](#미결-사항) 참조.
+인증 유형은 `api_key` / `bearer_token` / `basic` / `none` 중에서 고른다.
 
 | 공통 필드 | 타입 | 필수 | 비고 |
 | --- | --- | --- | --- |
 | `base_url` | string | | 비어 있으면 노드 설정에서 URL 전체를 적는다 |
-| `default_headers` | Record<string,string>? | | 공용 헤더 |
+| `default_headers` | Record<string,string>? | | 공용 헤더. 응답에서 가리지 않으므로 비밀 값은 인증 유형의 필드에 넣는다 |
 
 **api_key**
 
@@ -127,6 +127,8 @@ OAuth2 연결은 토큰 교환 뒤 `GET https://api.github.com/user` 응답에�
 | --- | --- | --- | --- |
 | `username` | string | ✓ | × |
 | `password` | string | ✓ | 🔒 |
+
+**none**: 추가 필드가 없다. 자격 증명을 붙이지 않고 공통 필드만 쓴다. 인증 없는 공개 API 용이다.
 
 연결 테스트: `base_url` 이 있으면 HTTP Request 노드와 같은 방식으로 자격 증명을 붙여 `GET base_url` 을 보낸다. 리다이렉트는 노드와 같이 최대 5홉까지 따라가며 홉마다 SSRF 를 다시 검사한다([HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md)). 리다이렉트 뒤에서 인증을 거부하는 서비스도 잡기 위해서다. 판정은 마지막 응답으로 한다. 응답 본문은 읽지 않는다. 대기 시간은 10초다. host 의 SSRF 가드는 노드와 같다. 요청 전 검사에 더해 연결할 때 푼 주소도 노드와 같은 대역으로 다시 판정한다([HTTP Request 노드 — 실행 로직](../CLE-NODE-INT/CLE-NODE-HTTP-EXEC.md#연결할-때-푼-주소를-다시-판정한다)). `ALLOW_PRIVATE_HOST_TARGETS` 로 둘 다 끌 수 있다.
 
@@ -245,10 +247,6 @@ MCP 서버는 OAuth refresh token 을 갖지 않으므로 `token_expires_at` 이
 
 - [서비스별 인증 방식과 자격 증명 — Cafe24 · MakeShop](CLE-INT-AUTH-COMMERCE.md): Cafe24 · MakeShop 통합의 자격 증명 스키마, 권한 범위 프리셋, 연결 테스트(401 복구와 결과 코드), rate limit, AI 에이전트 노출, 관련 Rationale. 맡는 요구사항: 없음.
 
-## 미결 사항
-
-- **HTTP 통합의 `none` 인증 유형**: 통합 화면 정의는 HTTP 통합에서 `none`(`base_url`·`default_headers` 만)을 고를 수 있다고 적는다. [HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md) 정의는 `api_key`·`bearer_token`·`basic` 외의 인증 유형을 `INTEGRATION_AUTH_UNSUPPORTED` 로 처리한다. 현재 구현(`resolveHttpCredentials` 기본 분기)도 노드 정의와 같아, `none` 통합을 노드에서 쓰면 실패한다. `none` 을 허용해 노드에 행을 더할지, 화면 선택지에서 뺄지 결정이 필요하다. 같은 미결이 [HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md#미결-사항) 에도 있어 두 문서를 함께 정한다.
-
 ## 구현 위치
 
 - `codebase/backend/src/modules/integrations/services/service-registry.ts` (서비스와 인증 유형 조합, 서비스별 자격 증명 필드와 가림, 권한 범위 프리셋)
@@ -345,3 +343,13 @@ NERV Task `CLE-T-691T4G`(Database) · `CLE-T-PTCRM4`(Email) 에서 두 연결 �
 
 - 기각한 안: `none` 을 없애거나 `none` 에서도 STARTTLS 를 강제하는 안. TLS 를 지원하지 않는 내부 릴레이를 쓰는 통합이 끊기고, 이미 저장된 통합의 값을 말없이 바꾸게 된다.
 - 받아들인 위험: `none` 을 고른 통합은 능동 중간자에게 자격 증명과 메일 본문이 드러날 수 있다. [비기능 요구사항](../CLE-PLAT/CLE-PLAT-NFR.md) REQ-NFR-010(전송 구간 TLS)의 예외다.
+
+### HTTP 통합에 `none` 과 공용 헤더를 더한다
+
+결정일: 2027-01-01
+
+화면 정의에는 `none` 과 `default_headers` 가 있었지만 등록 화면에는 없었다. 노드는 `none` 통합을 거부했다. NERV Task `CLE-T-81KHAF` 에서 사람이 둘 다 더하기로 정했다. 주소와 공용 헤더를 통합 하나로 묶어 인증이 없는 공개 API 에서도 다시 쓸 수 있다.
+
+- 공용 헤더 값은 MCP · Webhook 통합처럼 가리지 않는다.
+- 기각: 공용 헤더만 더하고 `none` 은 지원하지 않는 안. 공개 API 를 통합으로 묶지 못한다.
+- 기각: 둘 다 화면 정의에서 빼는 안. 공용 헤더를 노드마다 적어야 한다.

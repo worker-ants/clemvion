@@ -2,19 +2,19 @@
 id: "CLE-NODE-HTTP"
 title: "HTTP Request 노드"
 type: "feature"
-version: 13
+version: 14
 status: "approved"
 requirements: ["REQ-HTTP-001", "REQ-HTTP-002", "REQ-HTTP-003", "REQ-HTTP-004", "REQ-HTTP-005", "REQ-HTTP-006", "REQ-HTTP-007", "REQ-HTTP-008", "REQ-HTTP-009", "REQ-HTTP-010", "REQ-HTTP-011", "REQ-HTTP-012", "REQ-HTTP-013", "REQ-HTTP-014", "REQ-HTTP-015", "REQ-HTTP-016", "REQ-HTTP-017", "REQ-HTTP-018", "REQ-HTTP-019", "REQ-HTTP-020", "REQ-HTTP-021", "REQ-HTTP-022", "REQ-HTTP-023", "REQ-HTTP-024", "REQ-HTTP-025", "REQ-HTTP-026", "REQ-HTTP-027", "REQ-HTTP-028", "REQ-HTTP-029", "REQ-HTTP-030", "REQ-HTTP-031", "REQ-HTTP-032", "REQ-HTTP-033", "REQ-HTTP-034", "REQ-HTTP-035", "REQ-HTTP-036", "REQ-HTTP-037"]
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "441f90d8dff230407e6c88b1ac0756ade888a483f95ae7106d7031615751a5e5"
-read_as: "approved_fallback"
-task: "CLE-T-MBCGZ6"
+content_hash: "2c03504dd2763ef8fb5831bf3d63ba7aa696d9a6e93ec766b75e0e46dd9da43b"
+read_as: "approved"
+task: null
 source_paths: ["spec/4-nodes/4-integration/1-http-request.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "11fa80bb0a163dc65dd7364f34f3ae3de553c23f0598056ec260e7c9b4584fdc"
-etag: "sha256-ff2ebf05db277fb0cb5cf63ffc400de201f67b974e7d245eee50736966e13ab7"
+mirror_sha256: "78da872d6ae0427b572fa19a6f30ca3cdb1c7438dc0d697ea93d603cd37b21fe"
+etag: "sha256-88c31ee446e5430d0aaa3207e1da19e9c3bb662d8649ea28e9ed7a75e9584447"
 ---
 > 구현 상태: 부분 구현 (바이너리 처리·리다이렉트 토글·SSL 검증 토글은 미구현) · 원문: `spec/4-nodes/4-integration/1-http-request.md`, `spec/4-nodes/_product-overview.md` (§7.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -41,7 +41,7 @@ HTTP Request 노드(`http_request`)는 외부 HTTP API 를 부르는 범용 통�
 - REQ-HTTP-013 IF 헤더나 쿼리 파라미터의 key·value 에 CRLF 가 들어 있으면 THE SYSTEM SHALL 스키마 단계에서 거부한다.
 - REQ-HTTP-014 IF 설정 형식이 잘못되면 THE SYSTEM SHALL 사전 검증 에러로 실행을 실패시킨다.
 - REQ-HTTP-015 WHILE 인증 방식이 `integration` 인 동안 THE SYSTEM SHALL 통합의 `auth_type` 에 맞춰 헤더나 쿼리에 자격 증명을 넣는다.
-- REQ-HTTP-016 IF 통합의 `auth_type` 이 `api_key`·`bearer_token`·`basic` 이 아니면 THE SYSTEM SHALL `INTEGRATION_AUTH_UNSUPPORTED` 로 에러 포트에 내보낸다.
+- REQ-HTTP-016 IF 통합의 `auth_type` 이 `api_key`·`bearer_token`·`basic`·`none` 이 아니면 THE SYSTEM SHALL `INTEGRATION_AUTH_UNSUPPORTED` 로 에러 포트에 내보낸다. `none` 통합은 자격 증명을 넣지 않고 `base_url` 과 `default_headers` 만 쓴다.
 - REQ-HTTP-017 WHEN 통합에 `base_url` 이 있고 `url` 이 절대 URL 이 아니면 THE SYSTEM SHALL `{base_url}/{url}` 로 결합하고 중복 슬래시를 정규화한다.
 - REQ-HTTP-018 WHEN 헤더를 병합하면 THE SYSTEM SHALL 통합 자격 증명 헤더가 사용자 입력 헤더를 덮어쓰게 한다.
 - REQ-HTTP-019 WHEN 요청을 보내기 전이면 THE SYSTEM SHALL 인증 방식과 관계없이 사설망 차단을 적용한다.
@@ -124,10 +124,6 @@ HTTP Request 노드(`http_request`)는 외부 HTTP API 를 부르는 범용 통�
 
 [통합 노드 공통](CLE-NODE-INT-COMMON.md) 캔버스 요약 표의 HTTP Request 행을 따른다(`{{method|default:GET}} {{url}}`, 렌더된 한 줄을 40자에서 자름). 참조하던 통합이 삭제되면 캔버스가 `⚠ Missing integration` 배지를 붙인다. 이 노드의 `integrationId` 는 `authentication === "integration"` 일 때만 유효하므로 다른 인증 방식에 남은 값에는 배지를 붙이지 않는다.
 
-## 미결 사항
-
-- **HTTP 통합의 `auth_type=none` 허용 여부**: 통합 화면 쪽 원문은 HTTP 통합에 `auth_type` `none`(`base_url`·`default_headers` 만)을 허용한다. 이 노드는 `api_key`·`bearer_token`·`basic` 밖의 값을 `INTEGRATION_AUTH_UNSUPPORTED` 로 처리하고 현재 구현(`resolveHttpCredentials` default 분기)도 같다. 그래서 `none` 통합을 이 노드에서 쓰면 실패한다. `none` 을 허용해 이 노드에 행을 더할지, 통합 화면 선택지에서 뺄지 결정 필요(관련: [서비스별 인증 방식과 자격 증명](../CLE-INT/CLE-INT-AUTH.md)).
-
 ## 구현 위치
 
 - `codebase/backend/src/nodes/integration/http-request/http-request.handler.ts` (설정 해석과 출력 조립. 전송은 실행 층 `IntegrationOps` 의 HTTP 경로로 부른다. 실행 흐름은 [실행 로직](CLE-NODE-HTTP-EXEC.md), 출력은 [출력과 에러](CLE-NODE-HTTP-OUTPUT.md))
@@ -144,6 +140,15 @@ HTTP Request 노드(`http_request`)는 외부 HTTP API 를 부르는 범용 통�
 ## Rationale
 
 실행 흐름(사설망 차단 적용 범위 · 노드 취소 · 리다이렉트 홉 자격 증명 · 활동 로그 범위)의 Rationale 은 [실행 로직](CLE-NODE-HTTP-EXEC.md#rationale), 출력 · 에러 코드(`Location` 가림 · 3xx 코드 · `details`)의 Rationale 은 [출력과 에러](CLE-NODE-HTTP-OUTPUT.md#rationale) 에 있다.
+
+### `none` 통합을 지원한다
+
+결정일: 2027-01-01
+
+전에는 `auth_type` 이 `none` 인 HTTP 통합을 이 노드에서 쓰면 `INTEGRATION_AUTH_UNSUPPORTED` 로 실패했다. NERV Task `CLE-T-81KHAF` 에서 사람이 `none` 통합을 지원하기로 정했다. 결정의 근거와 기각한 안은 [서비스별 인증 방식과 자격 증명 「HTTP 통합에 `none` 과 공용 헤더를 더한다」](../CLE-INT/CLE-INT-AUTH.md#http-통합에-none-과-공용-헤더를-더한다) 에 있다.
+
+- 요구사항 변경: REQ-HTTP-016 의 지원하는 `auth_type` 에 `none` 을 넣고 `none` 통합이 쓰는 값을 적었다.
+- 미결 사항 「HTTP 통합의 `auth_type=none` 허용 여부」를 지웠다.
 
 ### 가드 고장은 시점과 상관없이 같은 코드와 문구로 낸다
 
