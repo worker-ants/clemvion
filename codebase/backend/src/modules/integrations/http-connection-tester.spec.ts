@@ -507,6 +507,20 @@ describe('testHttpConnection', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('none 은 자격 증명 헤더 없이 default_headers 만 실어 접속한다', async () => {
+    fetchMock.mockResolvedValue(respond(200));
+
+    const result = await testHttpConnection('none', {
+      base_url: 'https://api.example.com/v1',
+      default_headers: { 'X-Tenant': 'acme' },
+    });
+
+    expect(result).toEqual({ success: true, message: 'Connection successful' });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.example.com/v1');
+    expect(init.headers).toEqual({ 'X-Tenant': 'acme' });
+  });
+
   it('지원하지 않는 인증 방식은 노드와 같은 코드로 실패한다', async () => {
     const result = await testHttpConnection('oauth2', {
       base_url: 'https://api.example.com',

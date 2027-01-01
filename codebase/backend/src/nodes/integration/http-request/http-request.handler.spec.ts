@@ -872,6 +872,36 @@ describe('HttpRequestHandler', () => {
       expect(url).toBe('https://api.example.com/me');
     });
 
+    it('none 통합은 base_url 과 default_headers 만 쓰고 인증 헤더를 붙이지 않는다 (REQ-HTTP-016)', async () => {
+      const { service, logUsage } = makeService('none', {
+        base_url: 'https://api.example.com',
+        default_headers: { 'X-Tenant': 'acme' },
+      });
+      const handler = new HttpRequestHandler(service as never);
+      const result = (await handler.execute(
+        null,
+        {
+          method: 'GET',
+          url: '/me',
+          authentication: 'integration',
+          integrationId: 'int-1',
+        },
+        contextWithWorkspace,
+      )) as unknown as Record<string, unknown>;
+
+      expect(result.port).toBe('success');
+      const [url, init] = (global.fetch as jest.Mock).mock.calls[0] as [
+        string,
+        RequestInit,
+      ];
+      expect(url).toBe('https://api.example.com/me');
+      expect(init.headers).toEqual({ 'X-Tenant': 'acme' });
+      expect(logUsage).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'int-1' }),
+        expect.objectContaining({ status: 'success' }),
+      );
+    });
+
     it('builds basic auth header', async () => {
       const { service } = makeService('basic', {
         username: 'u',

@@ -23,7 +23,7 @@ A node can use Organization integrations and the Personal integrations of **the 
 ### When to use it
 
 - To **call an arbitrary HTTP API**.
-- Reference an Integration to auto-inject auth headers, or call without auth.
+- Reference an Integration to auto-inject auth headers, or call without auth. `authentication=none` on the node means no Integration is used at all. To keep the Integration's `base_url` and default headers but send no auth, reference a `No Authentication` Integration.
 
 ### Fields
 
@@ -76,7 +76,7 @@ The response body is capped at **256KB**. If it overflows, the body is truncated
 </Example>
 
 <Callout type="tip">
-Based on the Integration's `auth_type`, headers/query params are auto-injected: api_key (header/query), bearer_token, and basic. Headers you set on the node **override** credential-injected headers (last wins).
+Based on the Integration's `auth_type`, headers/query params are auto-injected: api_key (header/query), bearer_token, basic, and none (adds no auth). When names collide, the integration's auth headers **override** the `headers` you set on the node, and the node's `headers` override the integration's `Default Headers`.
 </Callout>
 
 ## Database Query

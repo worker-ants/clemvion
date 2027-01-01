@@ -100,6 +100,9 @@ export function resolveHttpCredentials(
         baseUrl,
       };
     }
+    // 인증 없이 부르는 공개 API. 공용 헤더와 base_url 만 쓴다(REQ-HTTP-016).
+    case 'none':
+      return { ok: true, credentials: { defaultHeaders }, baseUrl };
     default:
       return {
         ok: false,

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   findService,
   findVariant,
+  httpDefaultHeaderErrors,
   listSecretKeys,
   maskCredentials,
   SERVICE_REGISTRY,
@@ -147,6 +148,49 @@ describe('service-registry — mcp service', () => {
   });
 });
 
+describe('service-registry — http service (CLE-T-81KHAF)', () => {
+  it('인증 방식 네 가지를 등록하고 none 은 맨 뒤에 둔다', () => {
+    expect(findService('http')?.authVariants.map((v) => v.authType)).toEqual([
+      'api_key',
+      'bearer_token',
+      'basic',
+      'none',
+    ]);
+  });
+
+  it.each(['api_key', 'bearer_token', 'basic', 'none'])(
+    '%s 는 선택 입력인 base_url · default_headers 를 함께 받는다',
+    (authType) => {
+      const fields = findVariant('http', authType)?.fields ?? [];
+      const common = fields.filter((f) =>
+        ['base_url', 'default_headers'].includes(f.key),
+      );
+      expect(common).toMatchObject([
+        { key: 'base_url', type: 'string', required: false },
+        { key: 'default_headers', type: 'record', required: false },
+      ]);
+    },
+  );
+
+  it('none 은 인증 값을 받지 않고 기본 헤더는 가리지 않는다', () => {
+    expect(findVariant('http', 'none')?.fields.map((f) => f.key)).toEqual([
+      'base_url',
+      'default_headers',
+    ]);
+    expect(validateCredentials('http', 'none', {})).toEqual([]);
+    expect(listSecretKeys('http', 'none')).toEqual([]);
+    expect(listSecretKeys('http', 'bearer_token')).toEqual(['token']);
+  });
+
+  it('default_headers 가 객체가 아니면 거부한다', () => {
+    for (const bad of ['{"A":', ['A']]) {
+      expect(
+        validateCredentials('http', 'none', { default_headers: bad }),
+      ).toEqual(['default_headers must be an object']);
+    }
+  });
+});
+
 describe('service-registry — 자동 갱신 표시 (supportsTokenAutoRefresh)', () => {
   // 갱신 경로가 있는 서비스만 true 다. Google 은 refresh_token 을 받지만 갱신 경로가 없어 false 로 두고
   // 만료를 주의 필요에 드러낸다(CLE-T-81270P).
@@ -241,5 +285,46 @@ describe('service-registry — email secure 필드 (CLE-T-JDSC37)', () => {
   it('none 의 평문 전송 위험을 설명으로 알린다', () => {
     expect(secure?.description).toContain('none');
     expect(secure?.description).toContain('평문');
+  });
+});
+
+describe('httpDefaultHeaderErrors', () => {
+  const errorsOf = (default_headers: unknown, serviceType = 'http') =>
+    httpDefaultHeaderErrors(serviceType, { default_headers });
+
+  it.each([
+    ['문자열 값', { 'X-Tenant': 'acme', 'X-Empty': '' }],
+    ['없음', undefined],
+    ['null', null],
+    // 객체가 아닌 값은 validateCredentials 가 거부한다.
+    ['배열', [1]],
+    ['문자열', '가'],
+  ])('%s — 오류가 없다', (_label, value) => {
+    expect(errorsOf(value)).toEqual([]);
+  });
+
+  it.each([
+    ['숫자', { 'X-A': 1 }],
+    ['중첩 객체', { 'X-A': { b: 'c' } }],
+    ['null 값', { 'X-A': null }],
+    ['CR/LF 가 든 값', { 'X-A': 'a\r\nX-Evil: 1' }],
+    ['한글 값', { 'X-A': '가' }],
+    ['빈칸이 든 이름', { 'X A': 'v' }],
+    ['빈 이름', { '': 'v' }],
+    ['fetch 가 거절하는 헤더', { 'Transfer-Encoding': 'chunked' }],
+  ])('%s — 거부한다', (_label, value) => {
+    expect(errorsOf(value)).toHaveLength(1);
+  });
+
+  it('걸린 헤더를 모두 적고 값은 싣지 않는다', () => {
+    const errors = errorsOf({ 'X-Ok': 'v', 'X-A': 'secret\nvalue', 'X-B': 2 });
+    expect(errors).toEqual([
+      'default_headers."X-A" must be a string that can be sent as a header',
+      'default_headers."X-B" must be a string that can be sent as a header',
+    ]);
+  });
+
+  it('HTTP 가 아닌 통합은 보지 않는다', () => {
+    expect(errorsOf({ 'X-A': 1 }, 'mcp')).toEqual([]);
   });
 });

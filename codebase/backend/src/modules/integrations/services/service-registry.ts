@@ -6,6 +6,8 @@
  * Fields marked `secret: true` are write-only — responses mask them.
  */
 
+import { isSendable } from '../../../nodes/integration/_ops/webhook-settings';
+
 export type AuthType =
   | 'oauth2'
   | 'api_key'
@@ -302,6 +304,14 @@ const MAKESHOP_SCOPES: ScopeOption[] = [
   { value: 'benefit.write', label: '적립금/쿠폰 수정' },
 ];
 
+/** HTTP · MCP 의 모든 인증 방식이 함께 쓰는 선택 입력. 비밀 값이 아니라서 상세 응답에서 가리지 않는다. */
+const DEFAULT_HEADERS_FIELD: CredentialField = {
+  key: 'default_headers',
+  label: 'Default Headers',
+  type: 'record',
+  required: false,
+};
+
 const HTTP_COMMON: CredentialField[] = [
   {
     key: 'base_url',
@@ -310,6 +320,7 @@ const HTTP_COMMON: CredentialField[] = [
     required: false,
     placeholder: 'https://api.example.com',
   },
+  DEFAULT_HEADERS_FIELD,
 ];
 
 /**
@@ -326,13 +337,6 @@ const MCP_URL_FIELD: CredentialField = {
   description: 'Streamable HTTP endpoint of the MCP server. HTTPS is required.',
 };
 
-const MCP_DEFAULT_HEADERS_FIELD: CredentialField = {
-  key: 'default_headers',
-  label: 'Default Headers',
-  type: 'record',
-  required: false,
-};
-
 function buildMcpAuthVariants(): AuthVariant[] {
   return [
     {
@@ -347,7 +351,7 @@ function buildMcpAuthVariants(): AuthVariant[] {
           required: true,
           secret: true,
         },
-        MCP_DEFAULT_HEADERS_FIELD,
+        DEFAULT_HEADERS_FIELD,
       ],
     },
     {
@@ -369,13 +373,13 @@ function buildMcpAuthVariants(): AuthVariant[] {
           required: true,
           secret: true,
         },
-        MCP_DEFAULT_HEADERS_FIELD,
+        DEFAULT_HEADERS_FIELD,
       ],
     },
     {
       authType: 'none',
       label: 'No Authentication',
-      fields: [MCP_URL_FIELD, MCP_DEFAULT_HEADERS_FIELD],
+      fields: [MCP_URL_FIELD, DEFAULT_HEADERS_FIELD],
     },
   ];
 }
@@ -535,6 +539,11 @@ export const SERVICE_REGISTRY: ServiceDefinition[] = [
             secret: true,
           },
         ],
+      },
+      {
+        authType: 'none',
+        label: 'No Authentication',
+        fields: HTTP_COMMON,
       },
     ],
   },
@@ -832,4 +841,34 @@ export function validateCredentials(
     }
   }
   return errors;
+}
+
+/**
+ * 생성 · 교체 · 저장 전 테스트 요청에 든 HTTP `default_headers` 의 값이 문자열이고 헤더로 보낼 수 있는지 본다. 오류
+ * 문구에는 헤더 이름만 싣고 값은 싣지 않는다. 객체인지는 {@link validateCredentials} 가 본다.
+ *
+ * {@link validateCredentials} 는 저장된 통합의 연결 테스트와 교체의 합친 결과에도 쓰인다. 이 검사를 거기에 넣으면 숫자
+ * 값처럼 지금 문제없이 보내지는 기존 행이 실패로 바뀐다.
+ */
+export function httpDefaultHeaderErrors(
+  serviceType: string,
+  input: Record<string, unknown> | undefined,
+): string[] {
+  const headers = input?.default_headers;
+  if (
+    serviceType !== 'http' ||
+    typeof headers !== 'object' ||
+    headers === null ||
+    Array.isArray(headers)
+  ) {
+    return [];
+  }
+  return Object.entries(headers as Record<string, unknown>)
+    .filter(
+      ([name, value]) => typeof value !== 'string' || !isSendable(name, value),
+    )
+    .map(
+      ([name]) =>
+        `default_headers.${JSON.stringify(name)} must be a string that can be sent as a header`,
+    );
 }

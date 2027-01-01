@@ -62,6 +62,24 @@ describe('resolveHttpCredentials', () => {
     },
   );
 
+  it('none — 인증을 붙이지 않고 base_url 과 default_headers 만 싣는다', () => {
+    expect(
+      resolveHttpCredentials('none', {
+        base_url: 'https://api.example.com',
+        default_headers: { Accept: 'application/json' },
+      }),
+    ).toEqual({
+      ok: true,
+      credentials: { defaultHeaders: { Accept: 'application/json' } },
+      baseUrl: 'https://api.example.com',
+    });
+    expect(resolveHttpCredentials('none', {})).toEqual({
+      ok: true,
+      credentials: { defaultHeaders: undefined },
+      baseUrl: undefined,
+    });
+  });
+
   it('지원하지 않는 인증 방식은 INTEGRATION_AUTH_UNSUPPORTED', () => {
     expect(resolveHttpCredentials('oauth2', {})).toEqual({
       ok: false,

@@ -32,7 +32,10 @@ import {
 import { AUDIT_ACTIONS } from '../audit-logs/audit-action.const';
 import { Workspace } from '../workspaces/entities/workspace.entity';
 import { WorkspaceMember } from '../workspaces/entities/workspace-member.entity';
-import { UNREADABLE_KEY } from './services/credentials-transformer';
+import {
+  UNREADABLE_KEY,
+  UNREADABLE_ORIGINAL_KEY,
+} from './services/credentials-transformer';
 import { SERVICE_REGISTRY } from './services/service-registry';
 import { createTransport } from 'nodemailer';
 import {
@@ -2123,6 +2126,110 @@ describe('IntegrationsService', () => {
       );
     });
 
+    /** 생성과 같은 검사다(CLE-T-WANRPY). 연결 테스트로 외부에 접속하기 전에 거부한다. */
+    describe('`__` 로 시작하는 자격 증명 키', () => {
+      const rotateWith = (credentials: Record<string, unknown>) =>
+        service.rotate('int-1', 'ws-1', 'user-1', 'member', { credentials });
+
+      it.each([
+        ['읽을 수 있는 행', undefined],
+        ['복호화하지 못한 행', { [UNREADABLE_KEY]: true }],
+      ])(
+        '%s — 400 으로 거부하고 접속 · 저장하지 않는다',
+        async (_l, stored) => {
+          if (stored) {
+            integrationRepo.findOne.mockResolvedValue(
+              makeIntegration({
+                serviceType: 'http',
+                authType: 'api_key',
+                credentials: stored,
+              }),
+            );
+          }
+          const dispatch = jest.spyOn(
+            service as unknown as { dispatchTest: () => Promise<unknown> },
+            'dispatchTest',
+          );
+          await expect(
+            rotateWith({
+              location: 'header',
+              key_name: 'X-Api-Key',
+              value: 'new-secret',
+              [UNREADABLE_KEY]: true,
+            }),
+          ).rejects.toMatchObject({
+            status: 400,
+            response: {
+              code: 'VALIDATION_ERROR',
+              details: [
+                { field: 'credentials.__unreadable', code: 'INVALID_FIELD' },
+              ],
+            },
+          });
+          expect(dispatch).not.toHaveBeenCalled();
+          expect(integrationRepo.update).not.toHaveBeenCalled();
+        },
+      );
+
+      // 검사 순서는 404 → 403 → OAuth2 거부 → 예약 키다.
+      it('역할 거부(403)를 먼저 본다', async () => {
+        integrationRepo.findOne.mockResolvedValue(
+          makeIntegration({ scope: 'organization' }),
+        );
+        await expect(
+          rotateWith({ [UNREADABLE_KEY]: true }),
+        ).rejects.toMatchObject({ status: 403 });
+      });
+
+      it('OAuth2 통합의 교체 거부를 먼저 본다', async () => {
+        integrationRepo.findOne.mockResolvedValue(makeIntegration());
+        await expect(
+          rotateWith({ [UNREADABLE_KEY]: true }),
+        ).rejects.toMatchObject({
+          response: { code: 'INTEGRATION_ROTATE_UNSUPPORTED' },
+        });
+      });
+    });
+
+    describe('HTTP 기본 헤더', () => {
+      const storedWith = (default_headers: Record<string, unknown>) =>
+        integrationRepo.findOne.mockResolvedValue(
+          makeIntegration({
+            serviceType: 'http',
+            authType: 'bearer_token',
+            credentials: { token: 'old', default_headers },
+          }),
+        );
+
+      it('보낼 수 없는 값으로 바꾸면 400 으로 거부하고 저장하지 않는다', async () => {
+        storedWith({});
+        await expect(
+          service.rotate('int-1', 'ws-1', 'user-1', 'member', {
+            credentials: { default_headers: { 'X-Count': 1 } },
+          }),
+        ).rejects.toMatchObject({
+          status: 400,
+          response: { code: 'INTEGRATION_INVALID_CREDENTIALS' },
+        });
+        expect(integrationRepo.update).not.toHaveBeenCalled();
+      });
+
+      it('이미 저장된 값은 보지 않아 토큰만 교체할 수 있다', async () => {
+        storedWith({ 'X-Count': 1 });
+        await expect(
+          service.rotate('int-1', 'ws-1', 'user-1', 'member', {
+            credentials: { token: 'new' },
+          }),
+        ).resolves.toBeDefined();
+        expect(integrationRepo.update).toHaveBeenCalledWith(
+          { id: 'int-1' },
+          expect.objectContaining({
+            credentials: { token: 'new', default_headers: { 'X-Count': 1 } },
+          }),
+        );
+      });
+    });
+
     // -----------------------------------------------------------------
     // 동시 rotate — 읽은 스냅샷이 아니라 **락 안에서 다시 읽은 행** 위에 머지한다.
     // 같은 모듈의 재인증 콜백(CONC H-3)과 같은 형태: 외부 호출(연결 테스트)은
@@ -3331,6 +3438,90 @@ describe('IntegrationsService', () => {
       );
     });
 
+    /**
+     * `__` 로 시작하는 이름은 복호화하지 못한 자격 증명의 표식(`credentials-transformer`)이 쓴다. 표식을 저장하면
+     * `__original_ciphertext` 에 적힌 값이 암호화되지 않은 채 남는다(CLE-T-WANRPY).
+     */
+    describe('`__` 로 시작하는 자격 증명 키', () => {
+      const createWith = (
+        credentials: Record<string, unknown>,
+        extra: Record<string, unknown> = {},
+      ) =>
+        service.create('ws-1', 'user-1', 'member', {
+          serviceType: 'http',
+          authType: 'api_key',
+          name: 'My API',
+          credentials: {
+            location: 'header',
+            key_name: 'X-Api-Key',
+            value: 'secret',
+            ...credentials,
+          },
+          ...extra,
+        });
+
+      it('최상위에 있으면 걸린 키를 모두 적어 400 으로 거부하고 저장하지 않는다', async () => {
+        await expect(
+          createWith({
+            [UNREADABLE_KEY]: true,
+            [UNREADABLE_ORIGINAL_KEY]: 'not-encrypted',
+          }),
+        ).rejects.toMatchObject({
+          status: 400,
+          response: {
+            code: 'VALIDATION_ERROR',
+            details: [
+              { field: 'credentials.__unreadable', code: 'INVALID_FIELD' },
+              {
+                field: 'credentials.__original_ciphertext',
+                code: 'INVALID_FIELD',
+              },
+            ],
+          },
+        });
+        expect(integrationRepo.create).not.toHaveBeenCalled();
+        expect(integrationRepo.save).not.toHaveBeenCalled();
+      });
+
+      it('역할 거부(403)를 먼저 본다', async () => {
+        await expect(
+          createWith({ __custom: 1 }, { scope: 'organization' }),
+        ).rejects.toMatchObject({ status: 403 });
+      });
+
+      it('미리보기 토큰을 쓰기 전에 거부한다', async () => {
+        await expect(
+          createWith({ __custom: 1 }, { previewToken: 'preview-1' }),
+        ).rejects.toMatchObject({ response: { code: 'VALIDATION_ERROR' } });
+        expect(oauthServiceMock.consumePreviewToken).not.toHaveBeenCalled();
+      });
+
+      it('값 안쪽의 키와 밑줄 하나로 시작하는 키는 받는다', async () => {
+        await expect(
+          createWith({ _note: 'n', default_headers: { __trace: '1' } }),
+        ).resolves.toMatchObject({ name: 'My API' });
+      });
+    });
+
+    it('헤더로 보낼 수 없는 HTTP 기본 헤더는 400 으로 거부하고 저장하지 않는다', async () => {
+      await expect(
+        service.create('ws-1', 'user-1', 'member', {
+          serviceType: 'http',
+          authType: 'none',
+          name: 'Public API',
+          credentials: { default_headers: { 'X-Tenant': 'a\r\nX-Evil: 1' } },
+        }),
+      ).rejects.toMatchObject({
+        status: 400,
+        response: {
+          code: 'INTEGRATION_INVALID_CREDENTIALS',
+          message:
+            'default_headers."X-Tenant" must be a string that can be sent as a header',
+        },
+      });
+      expect(integrationRepo.save).not.toHaveBeenCalled();
+    });
+
     /** REQ-INTMGMT-066 — 통합 행을 다루기 전에 워크스페이스 → 통합 소유자의 멤버십 순으로 잠가 다시 읽는다. */
     describe('쓰기 잠금', () => {
       const httpBody = (scope?: 'personal' | 'organization') => ({
@@ -3820,6 +4011,22 @@ describe('IntegrationsService', () => {
   });
 
   describe('previewTest', () => {
+    it('헤더로 보낼 수 없는 HTTP 기본 헤더는 접속하지 않고 실패로 돌려준다', async () => {
+      (testHttpConnection as Mock).mockClear();
+      await expect(
+        service.previewTest({
+          serviceType: 'http',
+          authType: 'none',
+          credentials: { default_headers: { 'X-Version': 2 } },
+        }),
+      ).resolves.toEqual({
+        success: false,
+        message:
+          'default_headers."X-Version" must be a string that can be sent as a header',
+      });
+      expect(testHttpConnection).not.toHaveBeenCalled();
+    });
+
     it('returns success for valid credentials', async () => {
       const result = await service.previewTest({
         serviceType: 'http',
