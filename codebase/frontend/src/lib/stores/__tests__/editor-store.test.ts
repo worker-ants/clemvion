@@ -1163,6 +1163,51 @@ describe("useEditorStore", () => {
         await done;
       });
 
+      it.each([
+        ["다른 워크플로우를 거쳐", () => open("wf-2", "재고 확인")],
+        ["에디터를 나갔다가", () => useEditorStore.getState().closeWorkflow("wf-1")],
+      ])(
+        "%s 다시 연 뒤에 앞 저장이 실패하면 새 캔버스를 건드리지 않고 이름을 적는다",
+        async (_, leave) => {
+          const first = deferSave();
+          const done = useEditorStore.getState().saveWorkflow();
+          leave();
+          open("wf-1", "주문 처리");
+          first.reject(rejectedNode(0));
+          await done;
+
+          expect(useEditorStore.getState().isDirty).toBe(false);
+          expect(toastErrorMock).toHaveBeenCalledExactlyOnceWith(
+            "「주문 처리」 워크플로우를 저장하지 못했어요",
+            expect.objectContaining({ action: undefined }),
+          );
+        },
+      );
+
+      it("다시 연 뒤에 앞 저장이 성공하면 그 응답의 그래프 경고를 새 캔버스에 넣지 않는다", async () => {
+        const first = deferSave();
+        const done = useEditorStore.getState().saveWorkflow();
+        open("wf-2", "재고 확인");
+        open("wf-1", "주문 처리");
+        first.resolve({
+          data: {
+            data: {
+              graphWarnings: [
+                {
+                  ruleId: "test:rule",
+                  severity: "warning",
+                  message: "stale",
+                  nodeId: "1",
+                },
+              ],
+            },
+          },
+        });
+        expect(await done).toBe(true);
+
+        expect(useEditorStore.getState().backendGraphWarnings).toEqual([]);
+      });
+
       it("앞 워크플로우의 저장이 성공해도 새 워크플로우의 실패 알림을 닫지 않는다", async () => {
         const first = deferSave();
         const firstDone = useEditorStore.getState().saveWorkflow();

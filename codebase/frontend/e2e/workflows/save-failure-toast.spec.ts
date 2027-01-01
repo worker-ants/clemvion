@@ -3,10 +3,10 @@ import { mockAuth, PAGE_READY_TIMEOUT, WORKSPACE } from "../helpers/mock-auth";
 
 /**
  * e2e: 저장이 거부되면 이유를 토스트로 보이고 「노드 보기」가 캔버스를 그 노드로 옮긴다
- * (CLE-WF-EDITOR 「저장이 거부되거나 실패할 때」, REQ-EDITOR-060 ~ 062).
+ * (CLE-WF-EDITOR 「저장이 거부되거나 실패할 때」, REQ-EDITOR-060 ~ 064).
  *
  * 이유 문구의 종류와 줄이는 규칙은 단위 테스트(`save-failure.test.ts`)가 본다. 여기서는 실제 토스트와 실제 캔버스가
- * 있어야 보이는 것만 본다. mock 응답으로 구성하며 실제 backend 에 연결하지 않는다.
+ * 있어야 보이는 것만 본다. 저장 중에 다른 워크플로우를 연 뒤의 저장과 실패 알림(REQ-EDITOR-063 · 064)도 본다. mock 응답으로 구성하며 실제 backend 에 연결하지 않는다.
  */
 
 const WORKFLOW_ID = "wf-save-failure";

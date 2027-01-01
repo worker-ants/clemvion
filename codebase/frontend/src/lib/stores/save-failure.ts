@@ -1,6 +1,6 @@
 /**
  * 캔버스 저장이 거부되거나 실패한 이유를 토스트로 알린다. 표시 규칙의 정본은 NERV CLE-WF-EDITOR 「저장이 거부되거나 실패할 때」
- * (REQ-EDITOR-060 ~ 062)다.
+ * (REQ-EDITOR-060 ~ 064)다.
  *
  * 서버 문구는 영문이라 한국어는 공용 매핑(`WARNING_KO` · `ERROR_KO` · 서버 에러 코드 표)이 고른다. 저장 화면에서만 다르게
  * 읽어야 하는 코드는 아래 {@link SAVE_FAILURE_ERROR_KEYS} 가 먼저 고른다(NERV CLE-UI-I18N-BACKEND 규칙 3 · 5).
@@ -66,7 +66,7 @@ export interface FailedWorkflow {
   workflowName: string;
   /**
    * 「노드 보기」를 눌렀을 때 그 노드로 옮기는 함수. 옮길 수 있는지도 이 함수가 본다. 저장한 워크플로우가 지금 에디터에
-   * 열려 있지 않으면 주지 않는다. 그때는 제목에 이름을 적고 버튼을 두지 않는다.
+   * 열려 있지 않거나 저장 중에 다시 열었으면 주지 않는다. 그때는 제목에 이름을 적고 버튼을 두지 않는다.
    */
   viewNode?: (nodeId: string) => void;
 }

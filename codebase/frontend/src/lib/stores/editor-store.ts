@@ -262,6 +262,12 @@ const MAX_UNDO = 50;
 let backendGraphWarningsSeq = 0;
 
 /**
+ * 편집 세션 번호. `setWorkflow` 와 실제로 닫는 `closeWorkflow` 가 올린다. 같은 워크플로우를 다시 열면 `workflowId` 는
+ * 같아도 캔버스는 새로 불러온 것이라 앞에서 시작한 저장의 결과를 반영하지 않는다.
+ */
+let editorSessionSeq = 0;
+
+/**
  * Read the containerId stored on a node's `data` payload. Returns null when
  * the node isn't part of any container.
  */
@@ -767,6 +773,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     useCanvasHoverStore.getState().reset();
     // 앞 워크플로의 백엔드 경고와 진행 중인 조회 결과를 버린다.
     backendGraphWarningsSeq += 1;
+    editorSessionSeq += 1;
     set({
       workflowId: id,
       workflowName: name,
@@ -781,7 +788,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   closeWorkflow: (id) => {
-    if (get().workflowId === id) set({ workflowId: null });
+    if (get().workflowId !== id) return;
+    editorSessionSeq += 1;
+    set({ workflowId: null });
   },
 
   setWorkflowName: (name) => set({ workflowName: name, isDirty: true }),
@@ -1312,8 +1321,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   saveWorkflow: async () => {
     const { workflowId, workflowName, nodes, edges, savingWorkflowIds } = get();
     if (!workflowId || savingWorkflowIds.includes(workflowId)) return false;
-    // 저장하는 사이에 다른 워크플로우를 열거나 에디터를 나갔으면 지금 상태는 이 저장의 것이 아니다.
-    const isOpen = () => get().workflowId === workflowId;
+    // 저장하는 사이에 다른 워크플로우를 열거나 에디터를 나갔으면 지금 상태는 이 저장의 것이 아니다. 같은 워크플로우를
+    // 다시 연 경우도 그렇다.
+    const session = editorSessionSeq;
+    const isOpen = () =>
+      get().workflowId === workflowId && editorSessionSeq === session;
 
     // Optimistically clear isDirty at save START (the payload below is a snapshot
     // of the current canvas). Any edit made DURING the in-flight save re-sets
@@ -1358,7 +1370,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       sent = payload;
 
       const res = await workflowsApi.saveCanvas(workflowId, payload);
-      // 저장 중에 다른 워크플로를 열었으면 응답의 경고는 지금 그래프의 것이 아니다.
+      // 저장 중에 캔버스를 새로 불러왔거나 닫았으면 응답의 경고는 지금 그래프의 것이 아니다.
       if (isOpen()) {
         // 저장 응답이 가장 새 판정이다. 진행 중인 그래프 경고 조회의 결과는 버린다.
         backendGraphWarningsSeq += 1;
@@ -1378,11 +1390,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return true;
     } catch (error) {
       console.error("Save failed:", error);
-      // 저장되지 않았으니 변경 사항 표시를 되돌린다. 저장하는 사이에 다른 워크플로우를 열었으면 그쪽을 건드리지 않는다.
+      // 저장되지 않았으니 변경 사항 표시를 되돌린다. 저장하는 사이에 캔버스를 새로 불러왔거나 닫았으면 건드리지 않는다.
       // 알림이 던져도 표시는 남도록 알림보다 먼저 되돌린다(저장 중 편집이 이미 true 로 만들었어도 무해하다).
       if (isOpen()) set({ isDirty: true });
-      // 헤더 Save · Ctrl+S · 실행 직전 저장이 모두 이 액션을 거치므로 알림도 여기서 한 번만 낸다(REQ-EDITOR-060 ~ 062).
-      // 다른 워크플로우를 열었어도 알림은 낸다. 안 내면 실패가 콘솔에만 남는다. 이때는 옮겨 갈 캔버스가 없어서
+      // 헤더 Save · Ctrl+S · 실행 직전 저장이 모두 이 액션을 거치므로 알림도 여기서 한 번만 낸다(REQ-EDITOR-060 ~ 064).
+      // 저장을 시작한 편집을 이미 떠났어도 알림은 낸다. 안 내면 실패가 콘솔에만 남는다. 이때는 옮겨 갈 캔버스가 없어서
       // `viewNode` 를 주지 않는다.
       notifySaveFailure(error, sent, {
         workflowId,
