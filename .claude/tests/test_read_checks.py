@@ -137,6 +137,19 @@ class ReportGapsTest(unittest.TestCase):
                 "- 직접 읽음: `src/a.ts`\n- 직접 읽음: `docs/빈 칸.md`\n")
         self.assertEqual(rc.report_gaps(text, self.CHECKS), [])
 
+    def test_other_spellings_of_the_same_path(self):
+        for written in ("./src/a.ts", "/Volumes/x/repo/src/a.ts", "src/a.ts:12", "`src/a.ts:1-40`",
+                        "`/Volumes/x/repo/src/a.ts:3`"):
+            with self.subTest(written):
+                text = _confirm(self.CHECKS).replace("직접 읽음: src/a.ts", f"직접 읽음: {written}")
+                self.assertEqual(rc.report_gaps(text, self.CHECKS), [])
+
+    def test_a_different_file_does_not_match(self):
+        checks = {"pages": [], "direct_files": ["a.ts"]}
+        for written in ("src/a.ts", "./src/a.ts", "a.tsx", "/repo/ba.ts", "a.ts.bak", "../a.ts"):
+            with self.subTest(written):
+                self.assertEqual(rc.report_gaps(f"직접 읽음: {written}\n", checks), ["a.ts"])
+
     def test_a_report_that_says_nothing_about_reading(self):
         self.assertEqual(len(rc.report_gaps("# 보안\n\n### 위험도\nLOW\n", self.CHECKS)), 5)
 

@@ -48,6 +48,23 @@ DIRECT_PREFIX = "직접 읽음:"
 _CODE_RE = re.compile(r"(\d+)\s*/\s*(\d+)\s*[=·:]\s*`?([0-9a-f]{8})\b")
 
 
+_LINE_SUFFIX_RE = re.compile(r":\d+(?:-\d+)?$")
+
+
+def _names_file(written: str, required: str) -> bool:
+    """리포트에 적은 `written` 이 `required` 파일을 가리키는가.
+
+    `./` 접두와 `:12` · `:1-40` 접미는 떼고 본다. 절대경로는 `/<required>` 로 끝나면 되고
+    상대경로는 완전히 같아야 한다.
+    """
+    required = required.removeprefix("./")
+    for form in (written, _LINE_SUFFIX_RE.sub("", written)):
+        form = form.removeprefix("./")
+        if form == required or (form.startswith("/") and form.endswith("/" + required)):
+            return True
+    return False
+
+
 def estimate_tokens(text: str) -> float:
     ascii_chars = sum(1 for c in text if c < "\x80")
     return ascii_chars * _TOKENS_PER_ASCII + (len(text) - ascii_chars) * _TOKENS_PER_WIDE
@@ -213,7 +230,7 @@ def report_gaps(text: str, checks: dict) -> list[str]:
             out.append(f"{k}/{n}쪽")
     named = {token for line in direct_lines for token in re.split(r"[`\s,]+", line) if token}
     whole = {line.strip().strip("`").strip() for line in direct_lines}  # 공백이 든 경로
-    out += [p for p in checks.get("direct_files") or [] if p not in named and p not in whole]
+    out += [p for p in checks.get("direct_files") or [] if not any(_names_file(w, p) for w in named | whole)]
     return out
 
 
