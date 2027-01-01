@@ -51,7 +51,7 @@ Carousel, Table, Chart, Template 네 노드는 공통 `buttons` 필드를 갖고
   {name: "source", required: false, type: "expression", description: "Dynamic 모드에서 배열을 반환하는 표현식이에요. 미설정 시 입력 포트 데이터를 직접 사용해요.", default: "-"},
   {name: "titleField", required: false, type: "string", description: "Dynamic 모드 슬라이드 제목 필드 경로예요.", default: "-"},
   {name: "descriptionField", required: false, type: "string", description: "Dynamic 모드 설명 필드 경로예요.", default: "-"},
-  {name: "imageField", required: false, type: "string", description: "Dynamic 모드 이미지 URL 필드 경로예요.", default: "-"},
+  {name: "imageField", required: false, type: "string", description: "Dynamic 모드 이미지 URL 필드 경로예요. `javascript:`, `vbscript:` 주소와 이미지가 아닌 `data:` 주소는 비워요.", default: "-"},
   {name: "maxItems", required: false, type: "integer(1~100)", description: "Dynamic 모드 최대 슬라이드 수예요.", default: "10"},
   {name: "itemButtons", required: false, type: "ButtonDef[]", description: "Dynamic 모드에서 모든 아이템에 동일하게 붙는 공통 버튼이에요. 최대 4개.", default: "[]"},
   {name: "layout", required: false, type: "`card` / `image` / `minimal`", description: "레이아웃이에요.", default: "card"},
@@ -395,7 +395,7 @@ HTML 출력은 실행 결과 뷰어에서 **샌드박스 iframe**으로 렌더�
 
 ## 캔버스 요약
 
-Carousel, Table, Chart 는 버튼을 추가하면 버튼 수를 보여 줘요.
+Carousel, Table, Chart 는 노드 전체 버튼을 추가하면 버튼 수를 보여 줘요. 항목이나 행마다 붙는 버튼은 세지 않아요.
 
 - Carousel: `{layout} · {titleField}` 또는 `{layout} · {N} buttons`. Static 모드는 `{layout} · {N} items`
 - Table: `{N} columns · pagination` 또는 `{N} columns · {N} buttons`. 페이지네이션을 끄면 `{N} columns`

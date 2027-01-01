@@ -345,7 +345,8 @@ export interface RenderedSummary {
 /**
  * Render a {@link SummaryTemplateSpec} into the `{ text, isWarning }` shape
  * the canvas card consumes. Returns `null` for missing spec so callers can
- * fall back to a per-type default.
+ * fall back to a per-type default. The format is the first matching entry of
+ * `variants`, or `template` when none matches.
  *
  * `WarningRule[]` (the SSOT) is layered on top by the frontend
  * `getConfigSummary` helper — this function only handles the legacy

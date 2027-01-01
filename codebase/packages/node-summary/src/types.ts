@@ -109,7 +109,10 @@ export interface SummaryTemplateSpec {
   variants?: readonly SummaryTemplateVariant[];
   /** Legacy single-warning predicate (same grammar as `WarningRule.when`). */
   warnWhen?: string;
-  /** Legacy single-warning message; falls back to rendering `template` when omitted. */
+  /**
+   * Legacy single-warning message. When omitted, falls back to the rendered
+   * matching variant, or `template` if none matches.
+   */
   warnMessage?: string;
 }
 

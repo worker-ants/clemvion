@@ -40,7 +40,7 @@ Up to **10 buttons per node**. If a port button's dynamic port has no downstream
   {name: "source", required: false, type: "expression", description: "Expression returning an array for dynamic mode. Defaults to the input port data when empty.", default: "-"},
   {name: "titleField", required: false, type: "string", description: "Path of the title field in dynamic mode.", default: "-"},
   {name: "descriptionField", required: false, type: "string", description: "Path of the description field in dynamic mode.", default: "-"},
-  {name: "imageField", required: false, type: "string", description: "Path of the image URL field in dynamic mode.", default: "-"},
+  {name: "imageField", required: false, type: "string", description: "Path of the image URL field in dynamic mode. `javascript:` and `vbscript:` addresses and non-image `data:` addresses are cleared.", default: "-"},
   {name: "maxItems", required: false, type: "integer (1–100)", description: "Max slides in dynamic mode.", default: "10"},
   {name: "itemButtons", required: false, type: "ButtonDef[]", description: "Buttons attached identically to every item in dynamic mode. Max 4.", default: "[]"},
   {name: "layout", required: false, type: "`card` / `image` / `minimal`", description: "Layout.", default: "card"},
@@ -384,7 +384,7 @@ For full details (defaults overlay, 1 MB cap, schema violation fallback), see [A
 
 ## Canvas summary
 
-Carousel, Table, and Chart switch to the button count once you add buttons.
+Carousel, Table, and Chart switch to the button count once you add node-level buttons. Buttons attached to each item or row are not counted.
 
 - Carousel: `{layout} · {titleField}` or `{layout} · {N} buttons`. Static mode shows `{layout} · {N} items`
 - Table: `{N} columns · pagination` or `{N} columns · {N} buttons`. With pagination off, `{N} columns`

@@ -101,6 +101,9 @@ export const templateNodeOutputSchema = z
  */
 export const TEMPLATE_MAX_LENGTH = 50_000;
 
+/** Shown by the canvas warning and returned by `render_template`. */
+export const TEMPLATE_TOO_LONG_MESSAGE = `Template body must be ${TEMPLATE_MAX_LENGTH.toLocaleString('en-US')} characters or fewer.`;
+
 /** `outputFormat` used when the stored config has none. */
 export const TEMPLATE_DEFAULT_OUTPUT_FORMAT = 'html';
 
@@ -182,7 +185,7 @@ export const templateNodeMetadata: NodeComponentMetadata = {
     {
       id: 'template:too-long',
       when: `length(template) > ${TEMPLATE_MAX_LENGTH}`,
-      message: 'Template body must be 50,000 characters or fewer.',
+      message: TEMPLATE_TOO_LONG_MESSAGE,
     },
   ],
   summaryTemplate: {

@@ -358,6 +358,20 @@ describe('CarouselHandler', () => {
       expect(items[0].image).toBe(img);
     });
 
+    // 설정 에코는 원문을 싣는다(Principle 7). 정적 모드의 위험한 이미지 주소는
+    // 그리는 쪽이 거른다.
+    it('static mode: echoes the raw image address and emits no items', async () => {
+      const items = [{ title: 'A', image: 'vbscript:msgbox(1)' }];
+      const result = (await handler.execute(
+        [],
+        { mode: 'static', items },
+        context,
+      )) as unknown as { config: { items: unknown }; output: unknown };
+
+      expect(result.config.items).toEqual(items);
+      expect(result.output).toEqual({});
+    });
+
     // Backward compatibility
     it('defaults to dynamic mode when mode is absent', async () => {
       const result = (await handler.execute(
