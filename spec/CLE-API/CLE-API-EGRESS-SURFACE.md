@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS-SURFACE"
 title: "응답 자격 증명 마스킹 — 실행 표면"
 type: "convention"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-EGRESS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-EGRESS"]
 area: "CLE-API"
-content_hash: "58f6964ce49ee2ff8e9e15e897f62b7b5f86c832f220609fd8dc1ed7eb3c01ef"
+content_hash: "ff7ab24360e5c79ee0bea167cb793465d1538b586b4bcd5f900e33e7fb5f9ee9"
 read_as: "approved_fallback"
-task: "CLE-T-1E6YFR"
+task: "CLE-T-8EVR3H"
 source_paths: []
-mirror_sha256: "b78008dea2df41e6d0906c01e549b2b95bb280d3470192438fc82ad6a0af1382"
-etag: "sha256-48d3291531e55c3709f1f8a04e76373b00f4e89993fd18b869dd9b39c6efba2f"
+mirror_sha256: "32a9cc4cf411dd46e67a3a395d588386f0f2f94b1185d20859e854eeb933d042"
+etag: "sha256-093bc7dff126de8c3b98c45b88f0a2958208ccf6c4a5d2c41aca6d5b889458ac"
 ---
 ## 개요
 
@@ -87,6 +87,7 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 
 - **왜 샜나**: `sanitizePayloadForWs` 는 키 이름 기반이라 문자열 값을 그대로 넘기고 `stripExternalOnlyFields` 는 `llmCalls` 필드 제거 전용이다. 종결 이벤트만 `toTerminalErrorPayload` 가 막고 있었다. 수정하지 않은 상태의 프로브로 `error: 'Authorization: Bearer eyJ…'` 가 fanout 이벤트 봉투까지 원문으로 가는 것을 실증했다.
 - **처방**: `WebsocketService` 의 두 발행(`emitExecutionEvent`, `emitNodeEvent`)이 함께 쓰는 관문에서 가린다. `executionEventSubject.next` 호출부가 정확히 둘이라 한 곳만 고치면 자매가 갈린다. 두 경로가 같은 문을 지나게 했다. 대상은 필드 이름과 무관하게 **payload 전체**다. 대표 예시는 `error`(node.failed·completed), `output`·`input`(node.completed), `message`(ai_message)다.
+- **노드 이벤트의 `error` 는 에러 표면이다**(2027-01-01). `emitNodeEvent` 가 `error` 에만 `deepRedactErrorSecrets` 를 먼저 걸어 DB 연결 문자열도 가린다(부모 §1.3). 실행 REST 의 `nodeExecutions[].error`(§3.5)와 같은 마스커다. `input` · `output` 을 비롯한 다른 필드에는 걸지 않는다.
 - **내부 WebSocket wire 와 외부 fanout 양쪽**에 건다(§2.1).
 - **예외는 `llmCalls` 하나다.** 에디터 전용 원문 디버그 탈출구라 wire 에서는 원문을 유지한다(`WIRE_PRESERVED_FIELDS`). fanout 에서는 필드째 빠지므로 외부 노출은 늘지 않는다(§5).
 - 앞선 키 이름 마스킹의 키 마커 `[REDACTED]` 는 덮이지 않는다. 값 마스커가 마스킹 마커에 대해 멱등하다(헤더 값 검증 에러의 예외는 규칙 5).
