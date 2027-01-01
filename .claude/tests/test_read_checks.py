@@ -170,8 +170,8 @@ class WithheldFilesTest(unittest.TestCase):
         self.assertGreater(len(seen), 2, f"잘린 정도가 갈리는 상한이 없다: {seen}")
 
     def test_sections_dropped_altogether(self):
-        """더 자를 것이 없을 만큼 작은 diff 도 파일째 빠지면 이름이 남아야 한다."""
-        for code in ('diff("x", 1)', '"+x"'):
+        """diff 가 짧거나 없는 파일(이진 파일 · 이름만 바뀐 파일)도 통째로 빠지면 이름이 남아야 한다."""
+        for code in ('diff("x", 1)', '""'):
             with self.subTest(code=code):
                 text, named = _harness.run_in_orchestrator(_PREAMBLE, f"""
                     out = []

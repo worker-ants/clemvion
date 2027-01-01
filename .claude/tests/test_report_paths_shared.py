@@ -24,10 +24,13 @@ import unittest
 from pathlib import Path
 
 import _harness  # noqa: F401  — side effect: puts .claude/hooks on sys.path
-from _harness import CLAUDE_DIR, REPO_ROOT
+from _harness import REPO_ROOT
 
-if str(CLAUDE_DIR) not in sys.path:
-    sys.path.insert(0, str(CLAUDE_DIR))
+# 지키는 파일을 모듈 상수로 적는다. `test_harness_checks_paths_coverage.py` 가 이 경로를 읽는다.
+# 모듈이 `from . import read_checks` 를 쓰므로 파일 하나만 싣지 못하고 패키지로 부른다.
+RP_FILE = REPO_ROOT / ".claude" / "_shared" / "report_paths.py"
+if str(RP_FILE.parents[1]) not in sys.path:
+    sys.path.insert(0, str(RP_FILE.parents[1]))
 
 from _shared import report_paths as rp  # noqa: E402
 

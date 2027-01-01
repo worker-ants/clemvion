@@ -205,6 +205,9 @@ class ScopeFlagDiscardingFilesIsAnnouncedTest(unittest.TestCase):
         self.repo = _harness.make_temp_git_repo(os.path.join(self.tmp, "r"))
         (self.repo / "a.py").write_text("x = 1\n", encoding="utf-8")
         (self.repo / "b.py").write_text("y = 1\n", encoding="utf-8")
+        # Accepted commands write their session here, as the real repository's .gitignore expects.
+        (self.repo / ".git" / "info").mkdir(exist_ok=True)
+        (self.repo / ".git" / "info" / "exclude").write_text(".review/\n", encoding="utf-8")
 
     def _cli(self, *args):
         return subprocess.run([sys.executable, str(ORCH), "--prepare", *args], cwd=str(self.repo),
