@@ -7,6 +7,10 @@ import {
 import { evaluateMetadataBlockingErrors } from '../../core/metadata-validation';
 import { resolveStablePortId } from '../../core/port-id.util';
 import { LlmService, isLlmRateLimit } from '../../../modules/llm/llm.service';
+import {
+  incompleteReplyError,
+  isIncompleteReply,
+} from '../../../modules/llm/incomplete-reply';
 import { APPLY_MODEL_DEFAULTS } from '../../../modules/llm/model-default-params';
 import { extractRetryAfterMs } from '../../../shared/utils/retry-after';
 import { retryAfterSecOf } from '../shared/retry-after-sec';
@@ -239,11 +243,9 @@ export class TextClassifierHandler implements NodeHandler {
       // case (success / fallback / error). Token fields are 0-defaulted on
       // error so `$node[X].meta.{inputTokens,outputTokens,totalTokens}`
       // expressions stay numeric and don't fall through to `undefined` in
-      // downstream arithmetic. `meta.durationMs` is the per-call duration
-      // from `callStartedAt` (LLM throw boundary); `llmCalls[0].durationMs`
-      // currently equals it (single attempt) but the two are separate
-      // semantic axes — `meta.durationMs` may diverge once retry/timeout
-      // logic lands.
+      // downstream arithmetic. `meta.durationMs` runs from `executeStartedAt`
+      // (node entry, config lookup included); `llmCalls[0].durationMs` runs
+      // from `callStartedAt` and covers the call alone.
       const llmCallDurationMs = Date.now() - callStartedAt;
       // spec §5.3/§6 + CONVENTIONS Principle 3.2.1 — classify the throw and
       // expose `details.retryable` (and `retryAfterSec` when the provider
@@ -297,6 +299,33 @@ export class TextClassifierHandler implements NodeHandler {
     // match the error path — both fields equal "time until LLM call
     // resolved" plus the small fixed pre-LLM setup cost.
     const successDurationMs = Date.now() - executeStartedAt;
+
+    // 끝까지 나오지 않은 답은 JSON 으로 읽히더라도 분류로 쓰지 않는다. 다시 부르지 않고 대화에도 남기지 않는다.
+    if (isIncompleteReply(result.finishReason)) {
+      return {
+        config: configEcho,
+        output: {
+          error: {
+            code: 'LLM_RESPONSE_INVALID',
+            message: incompleteReplyError(result.finishReason).message,
+            details: {
+              originalInput: truncateForErrorDetails(inputField, 500),
+              retryable: false,
+            },
+          },
+        },
+        meta: {
+          durationMs: successDurationMs,
+          model: result.model,
+          inputTokens: result.usage?.inputTokens ?? 0,
+          outputTokens: result.usage?.outputTokens ?? 0,
+          totalTokens: result.usage?.totalTokens ?? 0,
+          thinkingTokens: result.usage?.thinkingTokens,
+          llmCalls,
+        },
+        port: 'error',
+      };
+    }
 
     if (multiLabel) {
       const out = this.processMultiLabelResult(

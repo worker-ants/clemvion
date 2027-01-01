@@ -93,9 +93,11 @@ describe('textClassifierNodeOutputSchema', () => {
   // Autocomplete-hint schema. Real handler returns must parse; extra keys pass through.
   it('accepts single-label result', () => {
     const fixture = {
-      category: 'support',
-      confidence: 0.92,
-      originalInput: 'I need help',
+      result: {
+        category: 'support',
+        confidence: 0.92,
+        originalInput: 'I need help',
+      },
     };
     const result = textClassifierNodeOutputSchema.safeParse(fixture);
     expect(result.success).toBe(true);
@@ -103,8 +105,7 @@ describe('textClassifierNodeOutputSchema', () => {
 
   it('accepts null category (fallback case)', () => {
     const fixture = {
-      category: null,
-      originalInput: 'unclassifiable text',
+      result: { category: null, originalInput: 'unclassifiable text' },
     };
     const result = textClassifierNodeOutputSchema.safeParse(fixture);
     expect(result.success).toBe(true);
@@ -112,8 +113,10 @@ describe('textClassifierNodeOutputSchema', () => {
 
   it('accepts multi-label result', () => {
     const fixture = {
-      categories: [{ name: 'support', confidence: 0.9 }, { name: 'billing' }],
-      originalInput: 'I have a billing question',
+      result: {
+        categories: [{ name: 'support', confidence: 0.9 }, { name: 'billing' }],
+        originalInput: 'I have a billing question',
+      },
     };
     const result = textClassifierNodeOutputSchema.safeParse(fixture);
     expect(result.success).toBe(true);
@@ -121,8 +124,11 @@ describe('textClassifierNodeOutputSchema', () => {
 
   it('accepts error output', () => {
     const fixture = {
-      error: 'LLM request failed',
-      originalInput: 'test',
+      error: {
+        code: 'LLM_CALL_FAILED',
+        message: 'LLM request failed',
+        details: { originalInput: 'test', retryable: true },
+      },
     };
     const result = textClassifierNodeOutputSchema.safeParse(fixture);
     expect(result.success).toBe(true);
@@ -130,8 +136,7 @@ describe('textClassifierNodeOutputSchema', () => {
 
   it('rejects categories array item missing name', () => {
     const fixture = {
-      categories: [{ confidence: 0.9 }],
-      originalInput: 'x',
+      result: { categories: [{ confidence: 0.9 }], originalInput: 'x' },
     };
     const result = textClassifierNodeOutputSchema.safeParse(fixture);
     expect(result.success).toBe(false);
@@ -139,10 +144,12 @@ describe('textClassifierNodeOutputSchema', () => {
 
   it('accepts single-label result with evidence', () => {
     const fixture = {
-      category: 'Positive',
-      confidence: 0.99,
-      evidence: ['happy'],
-      originalInput: 'I am so happy today!',
+      result: {
+        category: 'Positive',
+        confidence: 0.99,
+        evidence: ['happy'],
+        originalInput: 'I am so happy today!',
+      },
     };
     const result = textClassifierNodeOutputSchema.safeParse(fixture);
     expect(result.success).toBe(true);
@@ -150,11 +157,13 @@ describe('textClassifierNodeOutputSchema', () => {
 
   it('accepts multi-label result with per-item evidence', () => {
     const fixture = {
-      categories: [
-        { name: 'Billing', confidence: 0.9, evidence: ['refund'] },
-        { name: 'Tech', confidence: 0.85, evidence: ['crashing', 'app'] },
-      ],
-      originalInput: 'I need a refund and the app is crashing',
+      result: {
+        categories: [
+          { name: 'Billing', confidence: 0.9, evidence: ['refund'] },
+          { name: 'Tech', confidence: 0.85, evidence: ['crashing', 'app'] },
+        ],
+        originalInput: 'I need a refund and the app is crashing',
+      },
     };
     const result = textClassifierNodeOutputSchema.safeParse(fixture);
     expect(result.success).toBe(true);
@@ -355,5 +364,23 @@ describe('textClassifierNodeMetadata.summaryTemplate (spec §7)', () => {
       },
     );
     expect(rendered?.text).toBe('gpt-4o-mini · 3 categories');
+  });
+});
+
+describe('textClassifierNodeOutputSchema', () => {
+  it('자동완성 힌트가 실제 출력의 경로와 같다', () => {
+    const { result, error } = textClassifierNodeOutputSchema.shape;
+    expect(Object.keys(result.unwrap().shape).sort()).toEqual([
+      'categories',
+      'category',
+      'confidence',
+      'evidence',
+      'originalInput',
+    ]);
+    expect(Object.keys(error.unwrap().shape).sort()).toEqual([
+      'code',
+      'details',
+      'message',
+    ]);
   });
 });

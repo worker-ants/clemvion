@@ -207,7 +207,11 @@ export class AgentMemoryService {
           // fire-and-forget producer 라 완료 job 을 보존할 필요가 없다
           // (waitUntilFinished/getJob 의존 없음).
           removeOnComplete: true,
-          removeOnFail: 100,
+          // 프로바이더의 일시 장애와 끝까지 나오지 않은 답은 5초 · 10초 뒤에 다시 시도한다.
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 5000 },
+          // 끝내 실패한 job 도 남기지 않는다. 남으면 같은 jobId 가 그 범위의 다음 추출을 계속 막는다.
+          removeOnFail: true,
         },
       );
       // dedup-drop 판정: 반환 job 의 nonce 가 우리 것과 다르면 기존(active) job

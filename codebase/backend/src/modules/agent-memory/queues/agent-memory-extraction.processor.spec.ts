@@ -71,6 +71,21 @@ describe('AgentMemoryExtractionProcessor (spec §3, AGM-04)', () => {
     );
   });
 
+  it.each(['length', 'content_filter', 'other'])(
+    '끝까지 나오지 않은 답(%s)은 저장하지 않고 던져 큐가 다시 시도하게 한다',
+    async (finishReason) => {
+      llmService.chat.mockResolvedValue({
+        content: '["사용자 이름은 지수다"]',
+        model: 'gpt-4o',
+        finishReason,
+      });
+      await expect(processor.process(makeJob({}))).rejects.toThrow(
+        finishReason,
+      );
+      expect(agentMemoryService.saveMemories).not.toHaveBeenCalled();
+    },
+  );
+
   it('transcript 로 추출 LLM 콜 후 saveMemories 로 content 단위 저장', async () => {
     await processor.process(makeJob({ embeddingModelConfigId: 'emb-cfg-1' }));
 

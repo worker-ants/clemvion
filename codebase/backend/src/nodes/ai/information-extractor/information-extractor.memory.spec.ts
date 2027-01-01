@@ -109,6 +109,20 @@ describe('InformationExtractor persistent memory — single-turn', () => {
     expect(memory.scheduleExtraction).toHaveBeenCalledTimes(1);
   });
 
+  it('dry-run 이면 회수는 하고 추출은 큐에 넣지 않는다', async () => {
+    const result = (await handler.execute(
+      {},
+      singleTurnConfig({ memoryStrategy: 'persistent', memoryKey: 'k' }),
+      makeExecutionContext({
+        nodeId: 'ie-1',
+        variables: { __workspaceId: 'ws-1', __dryRun: true },
+      }),
+    )) as { port?: string };
+    expect(result.port).toBe('out');
+    expect(memory.recall).toHaveBeenCalledTimes(1);
+    expect(memory.scheduleExtraction).not.toHaveBeenCalled();
+  });
+
   it('persistent: recalls then injects recalled facts into the system prompt', async () => {
     memory.recall.mockResolvedValueOnce([
       { content: 'User prefers email contact', score: 0.9 },
@@ -249,6 +263,31 @@ describe('InformationExtractor persistent memory — multi-turn', () => {
     inputField: 'Bob',
     outputSchema: [{ name: 'name', type: 'string', required: true }],
     ...over,
+  });
+
+  it('dry-run 이면 첫 진입과 재개 턴 모두 추출을 큐에 넣지 않는다', async () => {
+    const config = mtConfig({ memoryStrategy: 'persistent', memoryKey: 'k' });
+    const context = makeExecutionContext({
+      nodeId: 'ie-1',
+      variables: { __workspaceId: 'ws-1', __dryRun: true },
+    });
+    finalizeOnFirstTurn();
+    await handler.execute({}, config, context);
+
+    const waiting = (await handler.execute(
+      {},
+      { ...config, inputField: '' },
+      context,
+    )) as { _resumeState: Record<string, unknown> };
+    const ended = (await handler.processMultiTurnMessage(
+      'Bob',
+      waiting._resumeState,
+    )) as { port?: string };
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(ended.port).toBe('completed');
+    expect(thread.getThread(context).turns).toHaveLength(2);
+    expect(memory.scheduleExtraction).not.toHaveBeenCalled();
   });
 
   it('manual (default): final thread push happens (strategy-independent, C1) but recall/extract never invoked, no [memory] (regression)', async () => {

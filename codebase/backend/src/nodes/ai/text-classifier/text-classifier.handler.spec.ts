@@ -412,6 +412,68 @@ describe('TextClassifierHandler', () => {
       expect(details.retryAfterSec).toBeUndefined();
     });
 
+    it('에러 출력의 입력은 500자까지만 싣는다', async () => {
+      mockLlmService.chat.mockRejectedValue(new Error('API timeout'));
+      const originalInputOf = async (inputField: string) => {
+        const result = (await handler.execute(
+          {},
+          { ...baseConfig, inputField },
+          createContext(),
+        )) as any;
+        return result.output.error.details.originalInput as string;
+      };
+      expect(await originalInputOf('가'.repeat(500))).toBe('가'.repeat(500));
+      const cut = await originalInputOf('가'.repeat(501));
+      expect(cut).toBe(`${'가'.repeat(500)}…(+1 chars truncated)`);
+    });
+
+    it.each([
+      ['length', '{"category": "Billing", "confidence": 0.9}'],
+      ['content_filter', null],
+      ['other', '{"category": "Bil'],
+    ])(
+      '끝까지 나오지 않은 답(%s)은 분류하지 않고 error 포트로 보낸다',
+      async (finishReason, content) => {
+        const reply = {
+          content,
+          usage: { inputTokens: 50, outputTokens: 10, totalTokens: 60 },
+          model: 'gpt-4o-mini',
+          finishReason,
+        };
+        mockLlmService.chat.mockResolvedValue(reply);
+        const thread = { appendAiAssistantMessage: jest.fn() };
+        handler = new TextClassifierHandler(
+          mockLlmService as never,
+          thread as never,
+        );
+
+        for (const multiLabel of [false, true]) {
+          const result = (await handler.execute(
+            {},
+            { ...baseConfig, multiLabel },
+            createContext(),
+          )) as any;
+          expect(result.port).toBe('error');
+          expect(result.output).toEqual({
+            error: {
+              code: 'LLM_RESPONSE_INVALID',
+              message: expect.stringContaining(finishReason),
+              details: { originalInput: 'I need a refund', retryable: false },
+            },
+          });
+          expect(result.meta).toMatchObject({
+            model: 'gpt-4o-mini',
+            inputTokens: 50,
+            outputTokens: 10,
+            totalTokens: 60,
+            llmCalls: [{ responsePayload: reply }],
+          });
+        }
+        expect(mockLlmService.chat).toHaveBeenCalledTimes(2);
+        expect(thread.appendAiAssistantMessage).not.toHaveBeenCalled();
+      },
+    );
+
     // [노드 취소](CLE-EXEC-CANCEL#노드-핸들러-의무) 규칙 3 — 노드 취소 신호가 켜진 뒤의 LLM 실패는
     // error 포트로 보내지 않고 AbortError 로 던져 엔진이 `cancelled` 로 기록하게 한다.
     // Anthropic · OpenAI SDK 는 abort 때 name 이 'Error' 인 APIUserAbortError 를 던진다.

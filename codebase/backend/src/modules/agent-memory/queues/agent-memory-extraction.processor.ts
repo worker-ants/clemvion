@@ -1,6 +1,10 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
+import {
+  incompleteReplyError,
+  isIncompleteReply,
+} from '../../llm/incomplete-reply';
 import { LlmService } from '../../llm/llm.service';
 import { AgentMemoryService } from '../agent-memory.service';
 import {
@@ -16,11 +20,11 @@ import {
  *
  * 핸들러(hot path) 가 enqueue 한 turn 스냅샷을 소비해:
  *  1. transcript 렌더 → 추출 LLM 콜 (LlmService.chat, 노드 llmConfigId/model 재사용)
- *  2. JSON 배열 파싱 (실패 graceful — 빈 배열)
+ *  2. JSON 배열 파싱 (실패 graceful — 빈 배열). 끝까지 나오지 않은 답은 파싱하지 않고 던진다
  *  3. `AgentMemoryService.saveMemories` 로 content 단위 사실 저장
  *
  * turns 가 비었거나 transcript 가 비었거나 추출 결과가 없으면 no-op. 추출
- * 실패는 로그 + throw (BullMQ 기본 재시도 정책). hot path 와 완전히 분리된
+ * 실패는 throw 한다. 재시도 횟수와 간격은 작업을 넣는 `AgentMemoryService.scheduleExtraction` 이 정한다. hot path 와 완전히 분리된
  * 경로이므로 여기서의 실패/지연은 응답 latency 에 영향을 주지 않는다.
  */
 @Processor(AGENT_MEMORY_EXTRACTION_QUEUE, { concurrency: 2 })
@@ -78,6 +82,10 @@ export class AgentMemoryExtractionProcessor extends WorkerHost {
       temperature: 0,
       responseFormat: 'json',
     });
+
+    if (isIncompleteReply(result.finishReason)) {
+      throw incompleteReplyError(result.finishReason);
+    }
 
     const facts = parseExtractionResponse(result.content);
     if (facts.length === 0) return;

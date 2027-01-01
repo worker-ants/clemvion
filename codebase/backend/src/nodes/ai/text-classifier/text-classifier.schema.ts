@@ -110,27 +110,46 @@ export type TextClassifierConfig = z.infer<
  * AUTOCOMPLETE HINT SCHEMA — not used for runtime validation.
  *
  * Runtime `$node["X"].output` value after the handler-output adapter unwraps
- * the handler's `{ config, output, meta, port }` return. This produces a
- * FLAT output schema (same shape as ai_agent, different from info_extractor).
- * Covers both single-label and multi-label variants plus the error-port case;
- * `.passthrough()` keeps unknown keys visible if handlers evolve.
+ * the handler's `{ config, output, meta, port }` return: `result.*` on a
+ * category or fallback port, `error.*` on the error port. `result` covers both
+ * single-label and multi-label variants. `.passthrough()` keeps unknown keys
+ * visible if handlers evolve.
  */
 export const textClassifierNodeOutputSchema = z
   .object({
-    category: z.string().nullable().optional(),
-    categories: z
-      .array(
-        z.object({
-          name: z.string(),
-          confidence: z.number().optional(),
-          evidence: z.array(z.string()).optional(),
-        }),
-      )
+    result: z
+      .object({
+        category: z.string().nullable().optional(),
+        categories: z
+          .array(
+            z.object({
+              name: z.string(),
+              confidence: z.number().optional(),
+              evidence: z.array(z.string()).optional(),
+            }),
+          )
+          .optional(),
+        confidence: z.number().optional(),
+        evidence: z.array(z.string()).optional(),
+        originalInput: z.string().optional(),
+      })
+      .passthrough()
       .optional(),
-    confidence: z.number().optional(),
-    evidence: z.array(z.string()).optional(),
-    originalInput: z.string().optional(),
-    error: z.string().optional(),
+    error: z
+      .object({
+        code: z.string(),
+        message: z.string(),
+        details: z
+          .object({
+            originalInput: z.string().optional(),
+            retryable: z.boolean().optional(),
+            retryAfterSec: z.number().optional(),
+          })
+          .passthrough()
+          .optional(),
+      })
+      .passthrough()
+      .optional(),
   })
   .passthrough();
 

@@ -729,7 +729,13 @@ describe('AgentMemoryService', () => {
       });
       expect(payload.turns).toEqual(turns);
       // M1: 완료 job 즉시 제거 — 완료-보존 job 으로 인한 dedup livelock 방지.
-      expect(opts).toMatchObject({ removeOnComplete: true, removeOnFail: 100 });
+      // 실패한 job 도 남기지 않는다. 남으면 같은 jobId 의 다음 추출이 계속 막힌다.
+      expect(opts).toMatchObject({
+        removeOnComplete: true,
+        removeOnFail: true,
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 5000 },
+      });
     });
 
     it('W3: jobId 를 agent-memory:<ws>:<scope> 로 고정해 동시 추출을 dedup/직렬화한다', async () => {
