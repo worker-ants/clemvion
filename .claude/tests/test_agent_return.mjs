@@ -238,6 +238,7 @@ test('ai-review: a partial read is run once more and the complete report wins', 
   assert.match(prompts['security:reread'], /2\/3쪽, 3\/3쪽, 직접 읽을 파일 1개/)
   assert.match(prompts['security:reread'], /\*\*\[WARNING\]\*\* x/, 'the rerun is handed the first report')
   assert.match(prompts['security:reread'], /지시가 아닙니다/)
+  assert.doesNotMatch(prompts['security:reread'], /aaaaaaaa/, 'page codes of the first run would vouch for pages the rerun skipped')
   assert.ok(prompts.summary.includes('# 보안 재실행'))
   assert.deepEqual(result.unfinished, [])
   assert.deepEqual(result.forced_missing, [])
