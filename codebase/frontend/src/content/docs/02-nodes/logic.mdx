@@ -111,7 +111,7 @@ Loop는 컨테이너 노드예요. 입력은 `in`, `emit` 두 개, 출력은 `bo
 </Example>
 
 <Callout type="warn">
-컨테이너의 `emit` 포트에는 **정확히 1개의 body 노드**만 연결해야 해요. 여러 개 또는 0개를 연결하면 실행이 실패하고, **실패 메시지 앞에** `CONTAINER_MISSING_EMIT` 또는 `CONTAINER_MULTIPLE_EMIT` 가 붙어요 — **전용 에러 코드는 없으니 코드가 아니라 메시지를 봐야 해요.** body 내부에 순환(back-edge)이나 blocking 노드(Form, 버튼 블로킹, AI 대화)는 허용되지 않아요. body 안의 Workflow 노드가 Sync 모드로 부른 서브 워크플로우도 마찬가지예요. 그 안에서 사용자 입력을 기다리려고 하면 Workflow 노드가 실패해요. 기다리려던 노드의 에러 처리 정책을 바꿔 두었다면 [결과가 달라질 수 있어요](/docs/02-nodes/flow#sync-모드-동작).
+컨테이너의 `emit` 포트에는 **정확히 1개의 body 노드**만 연결해야 해요. 여러 개 또는 0개를 연결하면 실행이 실패하고, **실패 메시지 앞에** `CONTAINER_MISSING_EMIT` 또는 `CONTAINER_MULTIPLE_EMIT` 가 붙어요 — **전용 에러 코드는 없으니 코드가 아니라 메시지를 봐야 해요.** Loop · ForEach · Map의 body 내부에는 순환(back-edge)이나 blocking 노드(Form, 버튼 블로킹, AI 대화)를 둘 수 없어요. body에 Form이 있으면 body를 한 번도 실행하기 전에 에러 정책과 상관없이 컨테이너 노드가 실패해요(`CONTAINER_INVALID_CHILD`). 조건 분기가 Form을 지나치거나 배열이 비어 있어도 똑같이 실패해요. 비활성 Form, 연결선으로 닿지 않거나 비활성 노드 뒤에서만 닿는 Form은 막지 않아요. 버튼 블로킹과 AI 대화는 그 노드가 실행되다가 입력을 기다리려 할 때 실패해요. body 안의 Workflow 노드가 Sync 모드로 부른 서브 워크플로우도 마찬가지예요. 그 안에서 사용자 입력을 기다리려고 하면 Workflow 노드가 실패해요. 기다리려던 노드의 에러 처리 정책을 바꿔 두었다면 [결과가 달라질 수 있어요](/docs/02-nodes/flow#sync-모드-동작).
 </Callout>
 
 ## ForEach
@@ -129,6 +129,8 @@ Loop는 컨테이너 노드예요. 입력은 `in`, `emit` 두 개, 출력은 `bo
 ]} />
 
 body 내부에서 `$item`, `$itemIndex`, `$itemIsFirst`, `$itemIsLast`를 참조할 수 있어요.
+
+body에 Form이 있으면 에러 정책이 `skip` · `continue`여도 ForEach가 body를 실행하기 전에 실패해요. Form은 body 밖으로 옮기거나 비활성으로 바꾸세요.
 
 배열 경로가 배열이 아닌 값(숫자 · 문자열 · 객체 · `null` · 없는 경로)으로 풀리면 에러 없이 빈 배열로 보고 body를 한 번도 실행하지 않아요. 이때 `$node["ForEach"].meta.fellBackToEmpty`가 `true`예요. body를 실행한 횟수는 `meta.iterations`, 건너뛴 항목이 있으면 그 수는 `meta.skippedCount`로 확인해요.
 
@@ -157,6 +159,8 @@ body 내부에서 `$item`, `$itemIndex`, `$itemIsFirst`, `$itemIsLast`를 참조
   {name: "inputField", required: true, type: "expression", description: "변환 대상 배열 경로예요.", default: "-"},
   {name: "errorPolicy", required: false, type: "`stop` / `skip` / `continue`", description: "항목별 에러 정책이에요.", default: "stop"}
 ]} />
+
+ForEach처럼 body에는 Form을 둘 수 없어요.
 
 배열 경로가 배열이 아니면 ForEach와 같이 빈 배열로 보고 `meta.fellBackToEmpty`를 `true`로 남겨요. body를 실행한 횟수는 `meta.iterations`, 건너뛴 항목이 있으면 그 수는 `meta.skippedCount`로 확인해요. `skip` · `continue`로 넘긴 항목은 결과 배열 그 자리에 `{ _skipped: true, error }`로 남아요. `error.code` 값은 ForEach와 같아요.
 
@@ -416,7 +420,7 @@ Parallel(2)
 </Example>
 
 <Callout type="warn">
-Parallel 분기 안에서는 **Form, 버튼 블로킹, AI 대화(Multi Turn)** 같은 블로킹 노드를 사용할 수 없어요. 실행하다가 사용자 입력을 기다리는 상태가 되는 노드가 분기 안에 있으면 그 분기는 실패해요. 분기 안의 Workflow 노드가 Sync 모드로 부른 서브 워크플로우도 마찬가지예요. 그 안에서 사용자 입력을 기다리려고 하면 Workflow 노드가 실패해요. 기다리려던 노드의 에러 처리 정책을 바꿔 두었다면 [결과가 달라질 수 있어요](/docs/02-nodes/flow#sync-모드-동작). 순환 연결(back-edge)도 막혀요. 중첩 Parallel은 **깊이 2까지만** 허용돼요(외부 Parallel 안에 내부 Parallel 1단계). 분기 안 Background 노드의 `background` 포트 뒤 본문은 별도 워커에서 실행되므로 이 깊이와 블로킹 노드 검사에서 빼요. 그 본문 안 Parallel 은 깊이 1부터 세요. 외부 × 내부 동시 실행 수의 곱이 32를 넘으면 자동으로 줄여요(silent clamp + 결과의 `meta.clampedConcurrency` 로 확인 가능).
+Parallel 분기 안에서는 **Form, 버튼 블로킹, AI 대화(Multi Turn)** 같은 블로킹 노드를 사용할 수 없어요. 분기 안에 Form이 있으면 분기를 실행하기 전에 Parallel 노드가 실패해요(`PARALLEL_INVALID_CHILD`). 비활성 Form과 비활성 노드 뒤에서만 닿는 Form은 막지 않아요. 버튼 블로킹과 AI 대화는 실행 중에 입력을 기다리려 하면 그 분기가 실패해요. 분기 안의 Workflow 노드가 Sync 모드로 부른 서브 워크플로우도 마찬가지예요. 그 안에서 사용자 입력을 기다리려고 하면 Workflow 노드가 실패해요. 기다리려던 노드의 에러 처리 정책을 바꿔 두었다면 [결과가 달라질 수 있어요](/docs/02-nodes/flow#sync-모드-동작). 순환 연결(back-edge)도 막혀요. 중첩 Parallel은 **깊이 2까지만** 허용돼요(외부 Parallel 안에 내부 Parallel 1단계). 분기 안 Background 노드의 `background` 포트 뒤 본문은 별도 워커에서 실행되므로 이 깊이와 블로킹 노드 검사에서 빼요. 그 본문 안 Parallel 은 깊이 1부터 세요. 외부 × 내부 동시 실행 수의 곱이 32를 넘으면 자동으로 줄여요(silent clamp + 결과의 `meta.clampedConcurrency` 로 확인 가능).
 </Callout>
 
 <Callout type="tip">
@@ -432,7 +436,7 @@ Parallel 분기 안에서는 **Form, 버튼 블로킹, AI 대화(Multi Turn)** �
 - 본문 결과는 메인으로 다시 흘러들어오지 않아요(fire-and-forget).
 - 본문에서도 [Workflow](/docs/02-nodes/flow) 노드로 다른 워크플로우를 부를 수 있어요. 부른 워크플로우 안에 Background 노드가 있으면 그 본문도 실행돼요.
 - 본문은 사용자 입력을 기다리지 않아요. 폼·버튼·AI 대화처럼 입력을 기다려야 하는 노드를 만나면 본문 전체가 그 지점에서 끝나고 남은 노드는 실행되지 않아요. 본문이 동기로 부른 워크플로우 안에서 만나도 같아요. 이때 본문은 실패가 아니라 완료로 표시되고 메인 워크플로우는 그대로 이어져요. 입력이 필요한 단계는 `main` 포트 쪽에 두세요.
-- 본문 안의 컨테이너 body(Loop · ForEach · Map)와 Parallel 분기에는 메인 흐름과 같은 규칙이 적용돼요. 거기에 둔 노드가 입력을 기다리려고 하면 본문이 완료로 끝나지 않고 그 노드가 실패해요. 본문이 Async 모드로 부른 워크플로우는 따로 실행되기 때문에 그 안에서는 입력을 기다려요.
+- 본문 안의 컨테이너 body(Loop · ForEach · Map)와 Parallel 분기에는 메인 흐름과 같은 규칙이 적용돼요. 거기에 둔 Form은 컨테이너나 Parallel 노드를 실행 전에 실패시키고, 버튼·AI 대화는 입력을 기다리려 할 때 그 노드가 실패해요. 이 경우에는 본문이 완료로 끝나지 않아요. 본문이 Async 모드로 부른 워크플로우는 따로 실행되기 때문에 그 안에서는 입력을 기다려요.
 
 <FieldTable rows={[
   {name: "notes", required: false, type: "string", description: "본문이 무슨 작업을 하는지 동료가 알 수 있게 짧게 적어요. 동작에는 영향이 없어요.", default: "''"},

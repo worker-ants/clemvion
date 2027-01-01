@@ -2,6 +2,7 @@ import type { Edge } from '../../edges/entities/edge.entity';
 import type { Node } from '../../nodes/entities/node.entity';
 import type { ExecutionContext } from '../../../nodes/core/node-handler.interface';
 import type { NodeTypeMetadata } from '../../../nodes/core/node-type-metadata';
+import { reachSkippingBackgroundEdges } from '@workflow/graph-warning-rules';
 import { collectBackgroundOnlyNodeIds } from './background-body-membership';
 import { pickContainerInternalEdges } from './container-internal-edges';
 import type { GraphEdge } from './graph-builder';
@@ -172,6 +173,7 @@ export class ParallelPrecheck {
         internalEdges,
         graph,
         currentDepth,
+        true,
       );
 
       const graphNodes = Array.from(bodyNodeIds).map((id) => ({ id }));
@@ -205,10 +207,15 @@ export class ParallelPrecheck {
    *   `PARALLEL_NESTED_DEPTH_EXCEEDED` 를 던진다(REQ-PARALLEL-024). 한도 안이면 그 본문을
    *   {@link assertNestedParallelBodyAllowed} 로 지금 검사한다.
    * - 컨테이너: 본문 안 Parallel 은 이 병렬 분기 컨텍스트에서 실행되어 한 단계 깊다.
-   *   {@link assertContainerBodyParallelsAllowed} 로 지금 검사한다(CLE-T-0DGHGF).
-   * - 블로킹 노드: `PARALLEL_INVALID_CHILD` 를 던진다. 메타데이터만 보므로 buttons ·
-   *   ai_conversation 처럼 실행해야 대기 여부가 정해지는 노드는 엔진의
+   *   {@link assertContainerBodyParallelsAllowed} 로 지금 검사한다(CLE-T-0DGHGF). 본문의
+   *   입력 대기 노드도 {@link assertContainerBodyInputWaitAllowed} 로 지금 막는다.
+   * - 블로킹 노드: `PARALLEL_INVALID_CHILD` 를 던진다. 병렬 분기가 실행하지 않는 노드
+   *   ({@link collectRunnableIds})는 막지 않는다(NERV Task CLE-T-2YDAQQ). 메타데이터만
+   *   보므로 buttons · ai_conversation 처럼 실행해야 대기 여부가 정해지는 노드는 엔진의
    *   `executeParallelBranchBody` 런타임 가드가 막는다(PR-G, CRIT #3).
+   *
+   * `checkInputWait` 가 false 면 입력 대기는 보지 않고 깊이만 본다. 이 Parallel 자신이
+   * 실행되지 않을 때다. 깊이 검사의 범위는 실행 여부와 상관없다.
    *
    * 병렬 분기 안 Background 의 `background` 연결선 뒤에서만 닿는 노드
    * ({@link collectBackgroundOnlyNodeIds})는 병렬 분기 본문으로 검사하지 않는다. 워커가 새
@@ -224,12 +231,16 @@ export class ParallelPrecheck {
     internalEdges: GraphEdge[],
     graph: ParallelCheckGraph,
     currentDepth: number,
+    checkInputWait: boolean,
   ): void {
     const backgroundOnlyIds = collectBackgroundOnlyNodeIds(
       branchEntryNodeIds,
       internalEdges,
       (id) => this.isBackgroundNode(graph, id),
     );
+    const runnableIds = checkInputWait
+      ? this.collectRunnableIds(branchEntryNodeIds, internalEdges, graph)
+      : new Set<string>();
     for (const id of bodyNodeIds) {
       const node = graph.nodeMap.get(id);
       if (!node) continue;
@@ -240,9 +251,11 @@ export class ParallelPrecheck {
           childKind,
           internalEdges,
           graph,
+          checkInputWait && !node.isDisabled,
         );
         continue;
       }
+      const runnable = runnableIds.has(id);
       if (childKind === 'parallel') {
         if (currentDepth >= PARALLEL_MAX_NESTED_DEPTH) {
           throw new Error(
@@ -254,12 +267,19 @@ export class ParallelPrecheck {
           internalEdges,
           graph,
           currentDepth + 1,
+          runnable,
         );
       }
       if (childKind === 'container') {
-        this.assertContainerBodyParallelsAllowed(node, graph, currentDepth + 1);
+        this.assertContainerBodyParallelsAllowed(
+          node,
+          graph,
+          currentDepth + 1,
+          runnable,
+        );
+        if (runnable) this.assertContainerBodyInputWaitAllowed(node, graph);
       }
-      if (childKind === 'blocking') {
+      if (childKind === 'blocking' && runnable) {
         throw new Error(
           `PARALLEL_INVALID_CHILD: Blocking node "${node.label ?? node.type}" inside Parallel node "${parallelNode.label ?? parallelNode.type}" is not supported.`,
         );
@@ -277,6 +297,7 @@ export class ParallelPrecheck {
     childKind: NodeTypeMetadata['kind'],
     internalEdges: GraphEdge[],
     graph: ParallelCheckGraph,
+    checkInputWait: boolean,
   ): void {
     if (childKind === 'parallel') {
       this.assertNestedParallelBodyAllowed(
@@ -284,6 +305,7 @@ export class ParallelPrecheck {
         internalEdges,
         graph,
         BACKGROUND_BODY_PARALLEL_DEPTH,
+        checkInputWait,
       );
     }
     if (childKind === 'container') {
@@ -291,6 +313,7 @@ export class ParallelPrecheck {
         node,
         graph,
         BACKGROUND_BODY_PARALLEL_DEPTH,
+        checkInputWait,
       );
     }
   }
@@ -326,6 +349,7 @@ export class ParallelPrecheck {
     forwardEdges: GraphEdge[],
     graph: ParallelCheckGraph,
     depth: number,
+    checkInputWait: boolean,
   ): void {
     const { branchEntries, bodyNodeIdsPerBranch } =
       collectParallelBranchMembership(
@@ -347,6 +371,7 @@ export class ParallelPrecheck {
         internalEdges,
         graph,
         depth,
+        checkInputWait,
       );
     }
   }
@@ -374,11 +399,15 @@ export class ParallelPrecheck {
    * 회차 루프에서 실행되므로 컨테이너 깊이로 센다. 본문 Parallel 의 병렬 분기 안에 둔
    * Background 의 본문도 같은 규칙으로 깊이 1부터 센다
    * ({@link assertParallelBranchChildrenAllowed}, CLE-T-B7A8B2).
+   *
+   * 컨테이너가 실행되지 않으면 `checkInputWait` 에 false 를 넘긴다. 본문 Parallel 의
+   * 깊이만 보고 병렬 분기의 입력 대기 노드는 막지 않는다.
    */
   assertContainerBodyParallelsAllowed(
     containerNode: Node,
     graph: ParallelCheckGraph,
     parallelDepth: number,
+    checkInputWait = true,
     visited: Set<string> = new Set(),
   ): void {
     if (visited.has(containerNode.id)) return;
@@ -392,7 +421,7 @@ export class ParallelPrecheck {
         graph.allEdges,
       ));
     // Background 본문 노드는 워커가 새 컨텍스트에서 실행하므로 깊이 1 이다.
-    const depthOf = (child: Node): number => {
+    const isBackgroundOnly = (child: Node): boolean => {
       backgroundOnlyIds ??= collectBackgroundOnlyNodeIds(
         graph.allEdges
           .filter(
@@ -401,15 +430,20 @@ export class ParallelPrecheck {
           )
           .map((e) => e.targetNodeId),
         bodyEdgesOf(),
-        (id) => {
-          const node = graph.nodeMap.get(id);
-          return node !== undefined && this.kindOf(node.type) === 'background';
-        },
+        (id) => this.isBackgroundNode(graph, id),
       );
-      return backgroundOnlyIds.has(child.id)
-        ? BACKGROUND_BODY_PARALLEL_DEPTH
-        : parallelDepth;
+      return backgroundOnlyIds.has(child.id);
     };
+    const depthOf = (child: Node): number =>
+      isBackgroundOnly(child) ? BACKGROUND_BODY_PARALLEL_DEPTH : parallelDepth;
+    const iterationIds = new Set(
+      checkInputWait
+        ? this.collectIterationNodes(containerNode, graph).map((n) => n.id)
+        : [],
+    );
+    const runnable = (child: Node): boolean =>
+      iterationIds.has(child.id) ||
+      (checkInputWait && !child.isDisabled && isBackgroundOnly(child));
     for (const child of children) {
       const childKind = this.kindOf(child.type);
       if (childKind === 'parallel') {
@@ -424,6 +458,7 @@ export class ParallelPrecheck {
           bodyEdgesOf(),
           graph,
           childDepth,
+          runnable(child),
         );
       }
       if (childKind === 'container') {
@@ -431,10 +466,97 @@ export class ParallelPrecheck {
           child,
           graph,
           depthOf(child),
+          runnable(child),
           visited,
         );
       }
     }
+  }
+
+  /**
+   * 컨테이너 회차에서 실행될 수 있는 본문 노드 가운데 늘 입력을 기다리는 노드(`blocking`)가
+   * 있으면 첫 회차 전에 던진다(CLE-EXEC-CONTAINER §본문 제약, NERV Task CLE-T-2YDAQQ). 회차
+   * 안에서 처음 막으면 그 회차 하나의 실패가 되어 항목 에러 정책(`skip` · `continue`)에
+   * 묻히고, 앞 노드의 부수효과가 회차마다 남는다.
+   *
+   * 회차가 실행하지 않는 노드는 보지 않는다. 비활성 노드, 본문 진입 노드에서 닿지 않거나
+   * 비활성 노드를 거쳐야만 닿는 노드, Background 본문 노드다. 어느 포트를 고를지는 실행해야
+   * 알 수 있으므로 모든 포트의 연결선을 따른다. 안쪽 컨테이너는 그 본문까지 내려간다.
+   * `containerId` 가 돌고 도는 그래프는 `visited` 로 멈춘다.
+   *
+   * buttons · ai_conversation 처럼 실행해야 대기 여부가 정해지는 노드는 엔진의
+   * `executeContainerBody` 가 실행 중에 막는다. 에러 문구는 그 가드와 같다.
+   */
+  assertContainerBodyInputWaitAllowed(
+    containerNode: Node,
+    graph: ParallelCheckGraph,
+    visited: Set<string> = new Set(),
+  ): void {
+    if (visited.has(containerNode.id)) return;
+    visited.add(containerNode.id);
+    for (const child of this.collectIterationNodes(containerNode, graph)) {
+      const childKind = this.kindOf(child.type);
+      if (childKind === 'blocking') {
+        throw new Error(
+          `CONTAINER_INVALID_CHILD: Blocking node "${child.label ?? child.type}" inside container "${containerNode.label ?? containerNode.type}" is not supported.`,
+        );
+      }
+      if (childKind === 'container') {
+        this.assertContainerBodyInputWaitAllowed(child, graph, visited);
+      }
+    }
+  }
+
+  /**
+   * 컨테이너 회차에서 실행될 수 있는 본문 노드. 시작점은 회차 루프(`executeContainerBody`)와
+   * 같다. `body` 연결선이 가리키는 본문 노드이고, `body` 연결선이 없으면 들어오는 본문
+   * 연결선이 없는 노드다.
+   */
+  private collectIterationNodes(
+    containerNode: Node,
+    graph: ParallelCheckGraph,
+  ): Node[] {
+    const children = graph.childrenByContainer.get(containerNode.id) ?? [];
+    const childIds = new Set(children.map((c) => c.id));
+    const internalEdges = pickContainerInternalEdges(childIds, graph.allEdges);
+    const bodyTargets = graph.allEdges
+      .filter(
+        (e) => e.sourceNodeId === containerNode.id && e.sourcePort === 'body',
+      )
+      .map((e) => e.targetNodeId);
+    const withIncoming = new Set(internalEdges.map((e) => e.targetNodeId));
+    const entryIds =
+      bodyTargets.length > 0
+        ? bodyTargets
+        : [...childIds].filter((id) => !withIncoming.has(id));
+    const runnableIds = this.collectRunnableIds(entryIds, internalEdges, graph);
+    return children.filter((c) => runnableIds.has(c.id));
+  }
+
+  /**
+   * 본문 하나에서 실행될 수 있는 노드 ID. 비활성 노드는 빼고, 비활성 노드와 Background 의
+   * `background` 연결선 뒤로는 나아가지 않는다. 회차 루프와 병렬 분기 루프가 같은 규칙으로
+   * 나아간다.
+   */
+  private collectRunnableIds(
+    entryIds: Iterable<string>,
+    internalEdges: readonly GraphEdge[],
+    graph: ParallelCheckGraph,
+  ): Set<string> {
+    const isDisabled = (id: string) =>
+      graph.nodeMap.get(id)?.isDisabled === true;
+    const reached = reachSkippingBackgroundEdges(
+      entryIds,
+      internalEdges
+        .filter((e) => !isDisabled(e.sourceNodeId))
+        .map((e) => ({
+          source: e.sourceNodeId,
+          sourceHandle: e.sourcePort,
+          target: e.targetNodeId,
+        })),
+      (id) => this.isBackgroundNode(graph, id),
+    );
+    return new Set([...reached].filter((id) => !isDisabled(id)));
   }
 
   /** {@link ParallelCheckGraph} 를 만든다. */

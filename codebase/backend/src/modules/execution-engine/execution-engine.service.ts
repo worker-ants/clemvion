@@ -8175,8 +8175,10 @@ export class ExecutionEngineService
    * Phase 1 behavior:
    * - Runs the body children in topological order.
    * - Supports port-based routing and unreachable branch skipping.
-   * - Does NOT support back-edges inside the body or blocking nodes
-   *   (form/buttons/ai_conversation) — both raise an error if encountered.
+   * - Does NOT support back-edges inside the body (`planContainerBody` 가 막는다) or nodes
+   *   that wait for input. 늘 입력을 기다리는 노드(`blocking`)는 `runContainerInner` 가 첫
+   *   회차 전에 막고, 실행해야 대기 여부가 정해지는 buttons · ai_conversation 은 여기서
+   *   막는다(CLE-T-2YDAQQ).
    * - Collects leaf-node outputs per spec §3.1.2: single leaf → value as-is,
    *   multiple leaves → merged object keyed by nodeId. Phase 2 replaces this
    *   with explicit emit-port collection.
@@ -9716,13 +9718,23 @@ export class ExecutionEngineService
     const plan = this.planContainerBody(containerNode, allNodes, allEdges);
     // CLE-T-0DGHGF — 본문 안 Parallel 의 깊이 · 자식 검사도 회차 전에 한다. 회차 안에서
     // 처음 던지면 컨테이너 `errorPolicy`(`skip` · `continue`)가 그 실패를 흡수한다.
+    const checkGraph = this.parallelPrecheck.buildParallelCheckGraph(
+      allNodes,
+      allEdges,
+    );
     if (this.resolveParallelEngineFlag() === 'v1') {
       this.parallelPrecheck.assertContainerBodyParallelsAllowed(
         containerNode,
-        this.parallelPrecheck.buildParallelCheckGraph(allNodes, allEdges),
+        checkGraph,
         parallelDepthOf(context),
       );
     }
+    // 늘 입력을 기다리는 본문 노드도 같은 이유로 회차 전에 막는다(CLE-T-2YDAQQ). Parallel 검사를 먼저 하므로
+    // 본문 안 병렬 분기의 입력 대기 노드는 `PARALLEL_INVALID_CHILD` 로 나온다. 이 검사는 Parallel 플래그와 상관없다.
+    this.parallelPrecheck.assertContainerBodyInputWaitAllowed(
+      containerNode,
+      checkGraph,
+    );
 
     const runIter = async (iterInput: unknown) => {
       return this.executeContainerBody(

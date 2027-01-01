@@ -14,7 +14,7 @@ type Kind = NodeTypeMetadata['kind'];
 const node = (
   id: string,
   type: string,
-  extra: Partial<Pick<Node, 'label' | 'containerId'>> = {},
+  extra: Partial<Pick<Node, 'label' | 'containerId' | 'isDisabled'>> = {},
 ): Node => ({ id, type, label: id.toUpperCase(), ...extra }) as Node;
 
 const edge = (
@@ -378,6 +378,209 @@ describe('ParallelPrecheck (CLE-T-8PAPKV)', () => {
         1,
       );
       expect(kindSpy).toHaveBeenCalledWith('custom');
+    });
+  });
+
+  // CLE-T-2YDAQQ — 늘 입력을 기다리는 노드는 회차 안이 아니라 첫 회차 전에 막는다.
+  describe('assertContainerBodyInputWaitAllowed (CLE-T-2YDAQQ)', () => {
+    const inBody = (id: string, type: string, extra: Partial<Node> = {}) =>
+      node(id, type, { containerId: 'c', ...extra });
+    const check = (children: Node[], edges: Edge[]) => () => {
+      const container = node('c', 'container');
+      precheck.assertContainerBodyInputWaitAllowed(
+        container,
+        graphOf([container, ...children], edges),
+      );
+    };
+    const FORM_ERROR =
+      'CONTAINER_INVALID_CHILD: Blocking node "F" inside container "C" is not supported.';
+
+    it('본문에서 닿는 블로킹 노드는 실행 중 가드와 같은 문구로 막는다', () => {
+      expect(
+        check(
+          [inBody('a', 't'), inBody('f', 'form')],
+          [edge('c', 'body', 'a'), edge('a', 'out', 'f')],
+        ),
+      ).toThrow(FORM_ERROR);
+    });
+
+    it('어느 포트 뒤에 있든 닿을 수 있으면 막는다', () => {
+      expect(
+        check(
+          [inBody('if', 't'), inBody('b', 't'), inBody('f', 'form')],
+          [
+            edge('c', 'body', 'if'),
+            edge('if', 'true', 'b'),
+            edge('if', 'false', 'f'),
+          ],
+        ),
+      ).toThrow(FORM_ERROR);
+    });
+
+    it('body 연결선이 없으면 들어오는 연결선이 없는 본문 노드에서 시작한다', () => {
+      expect(
+        check([inBody('a', 't'), inBody('f', 'form')], [edge('a', 'out', 'f')]),
+      ).toThrow(FORM_ERROR);
+    });
+
+    it.each<[string, Node[], Edge[]]>([
+      [
+        '비활성 블로킹 노드',
+        [inBody('a', 't'), inBody('f', 'form', { isDisabled: true })],
+        [edge('c', 'body', 'a'), edge('a', 'out', 'f')],
+      ],
+      [
+        '비활성 노드를 거쳐야만 닿는 블로킹 노드',
+        [inBody('a', 't', { isDisabled: true }), inBody('f', 'form')],
+        [edge('c', 'body', 'a'), edge('a', 'out', 'f')],
+      ],
+      [
+        '본문 진입 노드에서 닿지 않는 블로킹 노드',
+        [inBody('a', 't'), inBody('f', 'form')],
+        [edge('c', 'body', 'a')],
+      ],
+      [
+        'Background 본문의 블로킹 노드',
+        [inBody('bg', 'background'), inBody('f', 'form')],
+        [edge('c', 'body', 'bg'), edge('bg', 'background', 'f')],
+      ],
+      [
+        '비활성 안쪽 컨테이너 본문의 블로킹 노드',
+        [
+          inBody('in', 'container', { isDisabled: true }),
+          node('f', 'form', { containerId: 'in' }),
+        ],
+        [edge('c', 'body', 'in'), edge('in', 'body', 'f')],
+      ],
+    ])('%s는 막지 않는다', (_name, children, edges) => {
+      expect(check(children, edges)).not.toThrow();
+    });
+
+    it('안쪽 컨테이너 본문까지 내려가고 가장 가까운 컨테이너를 적는다', () => {
+      expect(
+        check(
+          [inBody('in', 'container'), node('f', 'form', { containerId: 'in' })],
+          [edge('c', 'body', 'in'), edge('in', 'body', 'f')],
+        ),
+      ).toThrow('Blocking node "F" inside container "IN" is not supported.');
+    });
+
+    it('본문의 비활성 Parallel 에 있는 블로킹 노드는 깊이 검사에서도 막지 않는다', () => {
+      const body = (isDisabled: boolean) => {
+        const container = node('c', 'container');
+        const graph = graphOf(
+          [
+            container,
+            inBody('q', 'parallel', { isDisabled }),
+            inBody('f', 'form'),
+          ],
+          [edge('c', 'body', 'q'), edge('q', 'branch_0', 'f')],
+        );
+        return () =>
+          precheck.assertContainerBodyParallelsAllowed(container, graph, 1);
+      };
+      expect(body(true)).not.toThrow();
+      expect(body(false)).toThrow('PARALLEL_INVALID_CHILD');
+    });
+
+    it('containerId 가 돌고 도는 그래프에서도 끝난다', () => {
+      const c = node('c', 'container', { containerId: 'd' });
+      const d = node('d', 'container', { containerId: 'c' });
+      const graph = graphOf(
+        [c, d],
+        [edge('c', 'body', 'd'), edge('d', 'body', 'c')],
+      );
+      expect(() =>
+        precheck.assertContainerBodyInputWaitAllowed(c, graph),
+      ).not.toThrow();
+    });
+  });
+
+  describe('병렬 분기 계획의 입력 대기 검사 (CLE-T-2YDAQQ)', () => {
+    const plan =
+      (nodes: Node[], forward: GraphEdge[], all: Edge[] = []) =>
+      () =>
+        precheck.planParallelBody(
+          nodes[0],
+          graphOf(nodes, [...(forward as Edge[]), ...all]),
+          forward,
+          [],
+          2,
+          1,
+        );
+
+    it('병렬 분기 안 컨테이너 본문의 블로킹 노드를 계획할 때 막는다', () => {
+      const nodes = [
+        node('p', 'parallel'),
+        node('c', 'container'),
+        node('f', 'form', { containerId: 'c' }),
+      ];
+      expect(
+        plan(nodes, [edge('p', 'branch_0', 'c')], [edge('c', 'body', 'f')]),
+      ).toThrow(
+        'CONTAINER_INVALID_CHILD: Blocking node "F" inside container "C" is not supported.',
+      );
+    });
+
+    it('비활성 컨테이너 본문과 비활성 블로킹 노드는 막지 않는다', () => {
+      const nodes = [
+        node('p', 'parallel'),
+        node('c', 'container', { isDisabled: true }),
+        node('f', 'form', { containerId: 'c' }),
+        node('g', 'form', { isDisabled: true }),
+      ];
+      expect(
+        plan(
+          nodes,
+          [edge('p', 'branch_0', 'c'), edge('p', 'branch_1', 'g')],
+          [edge('c', 'body', 'f')],
+        ),
+      ).not.toThrow();
+    });
+
+    // 일관성 검토 W2 — 병렬 분기 루프도 비활성 노드 뒤로는 나아가지 않는다.
+    it('비활성 노드를 거쳐야만 닿는 블로킹 노드는 막지 않는다', () => {
+      const nodes = [
+        node('p', 'parallel'),
+        node('a', 't', { isDisabled: true }),
+        node('f', 'form'),
+      ];
+      const forward = [edge('p', 'branch_0', 'a'), edge('a', 'out', 'f')];
+      expect(plan(nodes, forward)).not.toThrow();
+      // 다른 길로도 닿으면 막는다.
+      expect(
+        plan(
+          [...nodes, node('b', 't')],
+          [...forward, edge('p', 'branch_0', 'b'), edge('b', 'out', 'f')],
+        ),
+      ).toThrow('PARALLEL_INVALID_CHILD: Blocking node "F"');
+    });
+
+    it('비활성 안쪽 Parallel 의 병렬 분기에 있는 블로킹 노드는 막지 않는다', () => {
+      const nodes = [
+        node('p', 'parallel'),
+        node('q', 'parallel', { isDisabled: true }),
+        node('f', 'form'),
+      ];
+      expect(
+        plan(nodes, [edge('p', 'branch_0', 'q'), edge('q', 'branch_0', 'f')]),
+      ).not.toThrow();
+    });
+
+    it('비활성 컨테이너 본문의 Parallel 에 있는 블로킹 노드는 막지 않는다', () => {
+      const nodes = [
+        node('p', 'parallel'),
+        node('c', 'container', { isDisabled: true }),
+        node('q', 'parallel', { containerId: 'c' }),
+        node('f', 'form', { containerId: 'c' }),
+      ];
+      expect(
+        plan(
+          nodes,
+          [edge('p', 'branch_0', 'c')],
+          [edge('c', 'body', 'q'), edge('q', 'branch_0', 'f')],
+        ),
+      ).not.toThrow();
     });
   });
 
