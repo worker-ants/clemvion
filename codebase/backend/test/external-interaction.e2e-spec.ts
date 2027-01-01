@@ -761,6 +761,16 @@ describe('External Interaction API (e2e)', () => {
             placeholder: 'msg',
             message: 'reply api_key=AKIA-E2E-NODEOUT',
           },
+          // 외부에 보내지 않는 두 값. config 의 표지 값은 비밀 형태가 아니라서 마스킹에 걸리지 않는다.
+          config: { marker: 'e2e-ai-config-marker' },
+          output: {
+            result: {
+              messages: [
+                { role: 'system', content: 'e2e-system-message' },
+                { role: 'user', content: 'e2e-user-message' },
+              ],
+            },
+          },
         }),
       ],
     );
@@ -779,6 +789,12 @@ describe('External Interaction API (e2e)', () => {
     expect(wire).toContain('***');
     // 비-secret 은 보존 (마스킹이 구조를 깨지 않음).
     expect(wire).toContain('msg');
+    // AI 노드의 config 는 키째 없고, 대화 기록에서는 system 항목만 빠진다.
+    const nodeOutput = res.body.data.context.nodeOutput;
+    expect(Object.keys(nodeOutput)).not.toContain('config');
+    expect(nodeOutput.output.result.messages).toEqual([
+      { role: 'user', content: 'e2e-user-message' },
+    ]);
   }, 30_000);
 
   it('I-2. getStatus wire — buttons 노드는 buttonConfig variant, thread 부재 시 키 생략 (EIA §5.3 / API 규약 §5.5)', async () => {
@@ -828,6 +844,10 @@ describe('External Interaction API (e2e)', () => {
     expect(context.waitingNodeId).toBe(nodeId);
     expect(context.buttonConfig.buttons).toEqual([{ id: 'b1', label: '문의' }]);
     expect(Object.keys(context)).not.toContain('nodeOutput');
+    // AI 가 아닌 노드의 config 는 실제 등록소를 거쳐도 남는다.
+    expect(context.buttonConfig.nodeOutput.config).toEqual({
+      buttonConfig: { buttons: [{ id: 'b1', label: '문의' }] },
+    });
     // (b) 키 생략 — `null` 이 아니라 부재.
     expect(Object.keys(context)).not.toContain('conversationThread');
     // 형제 필드는 `null` 관례 (부재 표현 2종이 한 응답에 공존).
