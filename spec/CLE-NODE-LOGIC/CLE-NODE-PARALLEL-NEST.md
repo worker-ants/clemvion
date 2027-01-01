@@ -2,19 +2,19 @@
 id: "CLE-NODE-PARALLEL-NEST"
 title: "Parallel 노드 — 놓인 위치와 중첩"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PARALLEL"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC", "CLE-NODE-PARALLEL"]
 area: "CLE-NODE-LOGIC"
-content_hash: "85598c5892e2ad2e2e54157a9c7fff8c0391152afe6092084f2db7ca729d237e"
+content_hash: "fbfd6b7333941b35efb5511920b4d71305469860b986ceeba217fb0b27a1fa9b"
 read_as: "approved_fallback"
-task: "CLE-T-D39A94"
+task: "CLE-T-2YDAQQ"
 source_paths: []
-mirror_sha256: "be683ba1249bc569a35ef355ce2da0c5e26707453712fc7a67cd711f3145477d"
-etag: "sha256-ccd668e1bc6b9bee40765e740300c637899ecec0e16f41e984663ea6d9cbf04f"
+mirror_sha256: "af61e9a48f736135d3631ab900b66411b76c49925031ca5fb08f3727d9a8ebe4"
+etag: "sha256-c2fa2ee2f126422da9b4c45b0e7c6a94393dfd9d0bb9931229e735121168a92e"
 ---
 ## 개요
 
@@ -42,7 +42,7 @@ Parallel 은 워크플로우 맨 바깥, 다른 Parallel 의 병렬 분기 안, 
 
 컨테이너 본문 안이나 그 안의 병렬 분기에서 큐에 넣은 Background 는 깊이를 새로 세지만 그 회차의 반복 변수(`itemContext` · `loopContext`)는 복사해 받는다. 그래서 Background 본문의 식은 큐에 넣은 회차의 `$item` · `$loop` 를 읽는다([컨테이너 실행 §컨테이너 본문 안 Background](../CLE-EXEC/CLE-EXEC-CONTAINER.md#컨테이너-본문-안-background), [Background 노드](CLE-NODE-BACKGROUND.md#요구사항) 의 컨테이너 회차 반복 변수 복사 요구사항. 번호는 부모 문서 [하위 문서](CLE-NODE-PARALLEL.md#하위-문서) 표 아래에 있다).
 
-깊이 검사는 병렬 분기나 반복 회차가 시작되기 전에 한다. 바깥 Parallel 은 병렬 분기 본문을 계획할 때(`planParallelBody`) 본문에서 안쪽 Parallel 이나 컨테이너를 만나면 그 본문까지 내려가 검사한다. 컨테이너 본문은 `containerId` 로 찾고 중첩된 컨테이너 본문까지 내려간다. 컨테이너도 시작할 때 첫 반복 전에 자기 본문의 Parallel 깊이를 검사한다(`runContainerInner`). 에디터의 연결선 체인 규칙 때문에 컨테이너 안 Background 의 `background` 연결선 뒤 노드도 그 컨테이너의 `containerId` 를 가진다. 두 사전 검사는 컨테이너 본문 노드 가운데 Background 본문으로만 닿는 노드를 골라(`collectBackgroundOnlyNodeIds`) 그 안의 Parallel 을 깊이 1 부터 센다. 회차 본문에서도 닿는 노드는 회차 루프가 실행하므로 컨테이너 본문 깊이로 센다. 바깥 Parallel 의 사전 검사는 병렬 분기 본문에서도 같은 방법으로 Background 본문으로만 닿는 노드를 가려 깊이 1 부터 센다([저장 규칙과 실행 검사의 범위](#저장-규칙과-실행-검사의-범위)). 회차 안에서 처음 검사하면 깊이 위반이 회차 하나의 실패가 되어 컨테이너의 `errorPolicy` 가 흡수하고 병렬 분기 안이면 바깥 Parallel 의 `continue` 도 흡수한다. 미리 검사하면 위반이 실행 실패로 드러난다.
+깊이 검사는 병렬 분기나 반복 회차가 시작되기 전에 한다. 바깥 Parallel 은 병렬 분기 본문을 계획할 때(`planParallelBody`) 본문에서 안쪽 Parallel 이나 컨테이너를 만나면 그 본문까지 내려가 검사한다. 컨테이너 본문은 `containerId` 로 찾고 중첩된 컨테이너 본문까지 내려간다. 컨테이너도 시작할 때 첫 반복 전에 자기 본문의 Parallel 깊이를 검사한다(`runContainerInner`). 에디터의 연결선 체인 규칙 때문에 컨테이너 안 Background 의 `background` 연결선 뒤 노드도 그 컨테이너의 `containerId` 를 가진다. 두 사전 검사는 컨테이너 본문 노드 가운데 Background 본문으로만 닿는 노드를 골라(`collectBackgroundOnlyNodeIds`) 그 안의 Parallel 을 깊이 1 부터 센다. 회차 본문에서도 닿는 노드는 회차 루프가 실행하므로 컨테이너 본문 깊이로 센다. 바깥 Parallel 의 사전 검사는 병렬 분기 본문에서도 같은 방법으로 Background 본문으로만 닿는 노드를 가려 깊이 1 부터 센다([저장 규칙과 실행 검사의 범위](#저장-규칙과-실행-검사의-범위)). 회차 안에서 처음 검사하면 깊이 위반이 회차 하나의 실패가 되어 컨테이너의 `errorPolicy` 가 흡수하고 병렬 분기 안이면 바깥 Parallel 의 `continue` 도 흡수한다. 미리 검사하면 위반이 실행 실패로 드러난다. 병렬 분기 안 컨테이너의 본문에서 실행될 수 있는 Form 도 같은 이유로 병렬 분기를 시작하기 전에 막는다. 막는 범위와 메시지는 [컨테이너 실행 — 본문 제약](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약) 이 정한다.
 
 서브 워크플로우는 다른 그래프라서 호출한 쪽의 사전 검사가 보지 않는다. 서브 워크플로우 안의 깊이 위반은 그 실행에서 에러로 던져지고 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md) 가 그 에러를 `error` 포트로 돌린다. Background 본문의 실패는 메인 실행에 영향을 주지 않는다([Background 노드](CLE-NODE-BACKGROUND.md)).
 

@@ -21,8 +21,8 @@ model: haiku
    - 결정 규칙 안내
    - **강제 포함 (router_safety) 목록** — selected=true 고정.
    - reviewer 후보의 이름·ko_title·관점(1줄) — 후보 수는 orchestrator 가 `len(agents)` 로 동적 계산해 헤더에 박음 (디폴트 14, project_config 로 일부 disable 시 적음)
-   - **변경 파일 컨텍스트** — diff hunk + 전체 파일 컨텐츠 (reviewer 와 동일 budget).
-2. 필요 시 Read/Grep/Glob/Bash 로 코드 자유 탐색. 정확한 의미 판단이 우선.
+   - **변경 파일 목록** — 경로와 더하고 뺀 줄 수. 소스가 먼저다. 변경 본문은 없다.
+2. 경로로 판단이 안 되는 파일만 변경 내용을 본다. prompt_file 이 알려 주는 리뷰어 프롬프트에서 그 파일 부분을 찾아 읽는다.
 3. 후보 각각 `{name, selected: bool, reason: <한 줄 한국어>}` 결정.
    - `agents_forced` 목록은 무조건 `selected=true` (reason: orchestrator 가 제공한 사유 그대로).
    - 그 외는 변경 코드 의미 + reviewer 관점 교집합으로 판단.

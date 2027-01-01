@@ -1,5 +1,14 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
+
+vi.mock("@/lib/node-definitions", async () => {
+  const { NODE_CAPABILITIES } = await import("@/test/node-capabilities");
+  return {
+    getNodeDefinition: (type: string) => NODE_CAPABILITIES[type],
+    getCategoryColor: () => "#6B7280",
+  };
+});
+
 import { ResultTimeline } from "../result-timeline";
 import type { NodeResult } from "@/lib/stores/execution-store";
 import {

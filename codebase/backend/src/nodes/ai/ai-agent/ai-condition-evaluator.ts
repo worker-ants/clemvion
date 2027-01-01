@@ -2,6 +2,7 @@ import {
   ToolCall,
   ToolDef,
 } from '../../../modules/llm/interfaces/llm-client.interface';
+import { resolveStablePortId } from '../../core/port-id.util';
 import { AgentToolProvider } from './tool-providers/agent-tool-provider.interface';
 
 /**
@@ -16,6 +17,14 @@ export interface ConditionDef {
 }
 
 /**
+ * LLM 이 고른 조건. `portId` 는 화면에 보이는 포트 ID 다. 형식에 맞지 않는 `id` 는 화면과 같은 순번 ID 로 바꾼다
+ * (CLE-NODE-ARCH 「포트 정의 (PortDef)」). `id` 는 설정에 적힌 그대로라 출력과 도구 이름에 쓴다.
+ */
+export interface MatchedCondition extends ConditionDef {
+  portId: string;
+}
+
+/**
  * LLM 응답의 tool_call 목록을 provider(KB/MCP 등 핸들러 내부 실행) / condition /
  * normal(외부 노드 stub) 3그룹으로 분리한 결과. `matchedCondition` 은 condition
  * 도구가 1개 이상 호출됐을 때 conditions 배열에서 가장 앞쪽에 정의된 winner.
@@ -24,7 +33,7 @@ export interface ConditionClassification {
   providerToolCalls: Array<{ provider: AgentToolProvider; call: ToolCall }>;
   conditionToolCalls: ToolCall[];
   normalToolCalls: ToolCall[];
-  matchedCondition: ConditionDef | null;
+  matchedCondition: MatchedCondition | null;
 }
 
 /**
@@ -123,7 +132,7 @@ export class AiConditionEvaluator {
       }
     }
 
-    let matchedCondition: ConditionDef | null = null;
+    let matchedCondition: MatchedCondition | null = null;
     if (conditionToolCalls.length > 0) {
       let lowestIndex = Infinity;
       for (const ctc of conditionToolCalls) {
@@ -132,7 +141,10 @@ export class AiConditionEvaluator {
           const idx = conditions.indexOf(cond);
           if (idx !== -1 && idx < lowestIndex) {
             lowestIndex = idx;
-            matchedCondition = cond;
+            matchedCondition = {
+              ...cond,
+              portId: resolveStablePortId(cond.id, `cond_${idx}`),
+            };
           }
         }
       }

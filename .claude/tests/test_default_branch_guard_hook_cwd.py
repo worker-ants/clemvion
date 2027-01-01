@@ -29,6 +29,9 @@ from _lib import hook_input
 
 HOOKS = ("guard_default_branch_edit.py", "guard_default_branch_prompt.py",
          "guard_default_branch_bash.py")
+# 기본 브랜치를 보지 않지만 같은 입력을 읽는 훅.
+OTHER_HOOKS = ("guard_nerv_owned_paths.py", "normalize_worktree_branch.py",
+               "guard_review_before_push.py", "lint_mermaid_posttooluse.py")
 
 # 훅이 무엇을 보는지(작업 요청 · 파일 쓰기 · 상태를 바꾸는 명령)는 이 테스트의 관심이 아니다. 세 훅
 # 모두 「막는 곳이면 반응한다」는 조건을 채우는 입력을 준다.
@@ -290,19 +293,100 @@ class HookInputTest(unittest.TestCase):
             sys.stdin = old
 
 
-class HooksShareTheInputRulesTest(unittest.TestCase):
-    """세 훅이 입력 규칙을 제 사본으로 다시 들이지 않는다. 사본이 셋이면 규칙을 고칠 때마다 셋을 같이 고쳐야 한다."""
+class OtherHooksInputTest(_Fixture):
+    """기본 브랜치를 보지 않는 훅 넷도 같은 규칙으로 입력을 읽는다(NERV Task `CLE-T-9XNXHD`).
 
-    def test_no_hook_defines_its_own_read_payload_or_cwd_rule(self):
-        for hook in HOOKS:
-            with self.subTest(hook=hook):
-                tree = ast.parse((_harness.HOOKS_DIR / hook).read_text(encoding="utf-8"))
-                defined = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+    넷은 `_read_payload` 사본을 따로 갖고 있었다. 사본은 UTF-8 이 아닌 입력과 객체가 아닌 JSON 에서 죽었고
+    (exit 1, 푸시 훅은 DETECTION 배너), `cwd` 가 지워진 디렉터리여도 그대로 git 에 넘겼다.
+    """
+
+    def test_unreadable_input_is_silent_in_every_hook(self):
+        for hook in OTHER_HOOKS:
+            for stdin in (b"", b" \n", b"{not json", b"\xff", b"[]", b'"x"', b"3"):
+                with self.subTest(hook=hook, stdin=stdin):
+                    proc = self.run_hook(hook, process_cwd=self.worktree, stdin=stdin)
+                    self.assertEqual((proc.returncode, proc.stdout, proc.stderr), (0, "", ""))
+
+    def _harness_worktree(self, name: str) -> str:
+        path = os.path.join(self.tmp, name)
+        _harness.git_in(self.main, "worktree", "add", "-q", "-b", f"worktree-{name}", path)
+        return path
+
+    def _branch(self, path: str) -> str:
+        return _harness.git_in(path, "branch", "--show-current").stdout.strip()
+
+    def test_the_branch_hook_renames_the_worktree_the_input_names(self):
+        hook = "normalize_worktree_branch.py"
+        named, process = self._harness_worktree("named"), self._harness_worktree("process")
+        self.assertSilent(hook, self.run_hook(hook, process_cwd=process, stdin=json.dumps({"cwd": named})))
+        self.assertEqual((self._branch(named), self._branch(process)), ("claude/named", "worktree-process"))
+
+    def test_the_branch_hook_falls_back_to_the_process_directory(self):
+        hook = "normalize_worktree_branch.py"
+        for n, cwd in enumerate((os.path.join(self.tmp, "gone"), 3, "", None)):
+            with self.subTest(cwd=cwd):
+                process = self._harness_worktree(f"fb{n}")
+                self.assertSilent(hook, self.run_hook(hook, process_cwd=process, stdin=json.dumps({"cwd": cwd})))
+                self.assertEqual(self._branch(process), f"claude/fb{n}")
+
+    def _push_hook(self, stdin: str, *, with_hook_input: bool) -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory() as tmp:
+            hooks = os.path.join(tmp, "hooks")
+            shutil.copytree(str(_harness.HOOKS_DIR), hooks, ignore=shutil.ignore_patterns("__pycache__"))
+            with open(os.path.join(hooks, "_lib", "review_guard.py"), "w", encoding="utf-8") as f:
+                f.write("class D:\n    blocked = push_blocks = True\n    notes = ()\n"
+                        "def evaluate_review(cwd=None):\n    d = D()\n    d.reason = f'judged={cwd}='\n    return d\n")
+            if not with_hook_input:
+                os.unlink(os.path.join(hooks, "_lib", "hook_input.py"))
+            env = {k: v for k, v in os.environ.items() if k != "BYPASS_REVIEW_GUARD" and not k.startswith("GIT_")}
+            env["CLAUDE_PROJECT_DIR"] = tmp
+            return subprocess.run(
+                [sys.executable, os.path.join(hooks, "guard_review_before_push.py")],
+                input=stdin, cwd=self.main, env=env, capture_output=True, text=True, timeout=60)
+
+    def _push(self, cwd, *, with_hook_input: bool = True) -> str:
+        """푸시 훅이 판정한 디렉터리. 게이트 스텁이 받은 `cwd` 로 막고 그 값이 stderr 에 나온다."""
+        proc = self._push_hook(json.dumps({"cwd": cwd, "tool_input": {"command": "git push origin HEAD"}}),
+                               with_hook_input=with_hook_input)
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        return proc.stderr.split("judged=", 1)[1].split("=", 1)[0]
+
+    def test_the_push_hook_judges_the_input_cwd_or_the_process_directory(self):
+        self.assertEqual(self._push(self.worktree), self.worktree)
+        for cwd in (os.path.join(self.tmp, "gone"), 3, "", None, "../wt"):
+            with self.subTest(cwd=cwd):
+                self.assertEqual(self._push(cwd), self.main)
+
+    def test_the_push_hook_still_judges_when_hook_input_cannot_be_imported(self):
+        # 탐지가 `_lib` 과 함께 죽으면 push 가 조용히 통과한다(`DetectionSurvivesABroken_libTest` 와 같은 이유).
+        self.assertEqual(self._push(self.worktree, with_hook_input=False), self.worktree)
+        # 대체 구현은 읽지 못한 입력을 삼키지 않는다. 삼키면 push 가 기록 없이 지나간다.
+        proc = self._push_hook("{not json", with_hook_input=False)
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn("DETECTION", proc.stdout)
+
+
+class HooksShareTheInputRulesTest(unittest.TestCase):
+    """훅이 입력 규칙을 제 사본으로 다시 들이지 않는다. 사본이 여럿이면 규칙을 고칠 때마다 모두 같이 고쳐야 한다."""
+
+    def test_no_hook_reads_stdin_or_picks_the_cwd_on_its_own(self):
+        hooks = sorted(_harness.HOOKS_DIR.glob("*.py"))
+        self.assertLessEqual({*HOOKS, *OTHER_HOOKS}, {p.name for p in hooks})
+        for path in hooks:
+            with self.subTest(hook=path.name):
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+                # 푸시 훅의 `except` 대체 구현은 세지 않는다. `hook_input` 이 없어도 push 를 알아봐야 해서 둔 것이다.
+                fallback = {id(n) for h in ast.walk(tree) if isinstance(h, ast.ExceptHandler) for n in ast.walk(h)}
+                own = [n for n in ast.walk(tree) if id(n) not in fallback]
+                defined = {n.name for n in own if isinstance(n, ast.FunctionDef)}
                 self.assertFalse(defined & {"_read_payload", "read_payload", "hook_cwd", "payload_cwd"}, defined)
-                imported = {(n.module, a.name) for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
-                            for a in n.names}
-                self.assertIn(("_lib.hook_input", "read_payload"), imported)
-                self.assertIn(("_lib.hook_input", "payload_cwd"), imported)
+                self.assertFalse([n.lineno for n in own if isinstance(n, ast.Attribute) and n.attr == "stdin"
+                                  and isinstance(n.value, ast.Name) and n.value.id == "sys"])
+                self.assertFalse([n.lineno for n in own if isinstance(n, ast.Constant) and n.value == "cwd"],
+                                 "the hook looks up `cwd` itself instead of `payload_cwd`")
+                imported = {a.name for n in own if isinstance(n, ast.ImportFrom)
+                            and (n.module or "").endswith("hook_input") for a in n.names}
+                self.assertIn("read_payload", imported)
 
 
 if __name__ == "__main__":

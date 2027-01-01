@@ -57,7 +57,8 @@ import { translateNodeError } from "@/lib/i18n/backend-labels";
 import { extractNodeErrorCode } from "@/lib/websocket/execution-event-payload";
 import { useWorkspaceSlug } from "@/lib/workspace/use-workspace-slug";
 import { buildExecutionHref } from "@/lib/workspace/href";
-import { getNodeDefinition, loadNodeDefinitions } from "@/lib/node-definitions";
+import { getNodeDefinition } from "@/lib/node-definitions";
+import { useNodeDefinitionsSettled } from "@/lib/node-definitions/use-node-definitions-settled";
 // V-05 — 실행 상세 노드 패널은 에디터 run-results 의 ResultDetail 을 그대로 재사용해
 // Preview/Input/Output/Config/LLM Usage/Response/Request/References/Error 서브탭과
 // live waiting 상호작용(내부 useExecutionInteractionCommands)을 한 컴포넌트로 통일한다
@@ -111,7 +112,8 @@ export default function ExecutionDetailPage({
   // 이 페이지의 상시 폴링(아래 executionQuery)과 WS 스냅샷이 다시 채운다.
   const resetStore = useExecutionStore((s) => s.reset);
   const viewedExecutionIdRef = useRef<string | null>(null);
-  // 보낸 명령이 실패해 다음 응답을 다시 넣어야 하는지. 아래 재반영 effect 가 쓰고 비운다.
+  // 다음 응답을 내용이 같아도 다시 넣어야 하는지. 보낸 명령이 실패했거나 노드 정의가 늦게 왔을 때다. 아래 재반영
+  // effect 가 쓰고 비운다.
   const reapplyNextResponseRef = useRef(false);
   useEffect(() => {
     resetStore();
@@ -125,14 +127,15 @@ export default function ExecutionDetailPage({
     }
   }, [executionId]);
 
-  useEffect(() => {
-    void loadNodeDefinitions();
-  }, []);
+  // 대화 노드인지는 노드 정의에서 읽으므로 정의를 받은 뒤에 이벤트와 스냅샷을 store 에 넣는다
+  // (CLE-EXEC-PREVIEW-STORE). 요약 카드와 노드 목록은 REST 응답을 바로 쓰므로 기다리지 않는다.
+  const { settled: definitionsSettled, arrivedLate: definitionsArrivedLate } =
+    useNodeDefinitionsSettled();
 
   // WebSocket 실행 이벤트를 구독한다. 구독 직후 오는 스냅샷이 대기 상태를 store 에 채우므로
   // 대기 이벤트가 나간 뒤에 페이지를 열어도 대기 UI 가 보인다. REST 폴링은 이 훅이 아니라
   // 아래 executionQuery 가 한다(이 페이지는 실시간 경로와 관계없이 늘 폴링한다).
-  useExecutionEvents({ executionId });
+  useExecutionEvents({ executionId: definitionsSettled ? executionId : null });
 
   const workflowQuery = useQuery({
     queryKey: ["workflow", workflowId],
@@ -164,20 +167,31 @@ export default function ExecutionDetailPage({
   // 갱신되게 한다. 에디터 폴링과 달리 늦은 응답을 거르지 않는다. 그 이유는
   // `execution-polling-policy.ts` 모듈 설명에 있다.
   useEffect(() => {
-    if (executionQuery.data) {
+    if (definitionsSettled && executionQuery.data) {
       applyExecutionSnapshot(executionQuery.data);
     }
-  }, [executionQuery.data]);
+  }, [definitionsSettled, executionQuery.data]);
 
   // 명령이 실패하면 서버의 입력 대기는 보내기 전과 같다. React Query 는 내용이 같은 응답에 이전 객체를 그대로 주므로
   // 위 effect 가 돌지 않아 먼저 내린 버튼이 돌아오지 않는다. 그래서 실패한 뒤 처음 받은 응답은 한 번 다시
   // 넣는다(CLE-T-D03HBD). 응답마다 넣으면 성공한 제출 뒤에 늦게 온 같은 응답이 이미 낸 폼을 다시 띄운다. 제출이
   // 실패한 폼 · 카드는 명령 훅이 바로 되살리므로 여기 오지 않는다(CLE-T-RVMRYB).
   useEffect(() => {
-    if (!executionQuery.data || !reapplyNextResponseRef.current) return;
+    if (!definitionsSettled || !executionQuery.data) return;
+    if (!reapplyNextResponseRef.current) return;
     reapplyNextResponseRef.current = false;
     applyExecutionSnapshot(executionQuery.data);
-  }, [executionQuery.data, executionQuery.dataUpdatedAt]);
+  }, [definitionsSettled, executionQuery.data, executionQuery.dataUpdatedAt]);
+
+  // 기다리는 한도를 넘겨 정의가 오면 그사이 정의 없이 넣은 응답에는 대화 표시가 빠져 있다. 끝난 실행은 폴링도
+  // 멈췄으므로 한 번 새로 받아 다시 넣는다. 받아 둔 응답은 그사이 낸 제출보다 오래됐을 수 있어 쓰지 않는다. 새로 받는
+  // 동안 제출하면 낸 폼이 잠깐 다시 뜰 수 있다. 그때는 실행이 진행 중이라 다음 폴링 응답이 내린다.
+  const refetchExecution = executionQuery.refetch;
+  useEffect(() => {
+    if (!definitionsArrivedLate) return;
+    reapplyNextResponseRef.current = true;
+    void refetchExecution();
+  }, [definitionsArrivedLate, refetchExecution]);
 
   // Fetch adjacent executions for prev/next navigation
   const adjacentQuery = useQuery({

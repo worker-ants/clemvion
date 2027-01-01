@@ -81,7 +81,6 @@ import {
 } from './execution-limits';
 import { ContinuationBusService } from './continuation/continuation-bus.service';
 import {
-  SOP_AGENT_NODE_TYPE,
   closeRestartedSopApprovals,
   outOfScopePortFields,
   prepareSopResumeState,
@@ -132,13 +131,23 @@ import { cloneThread } from '../../shared/conversation-thread/thread-renderer';
 import { EngineErrorCode } from '../../nodes/core/error-codes';
 import { buildGraph, GraphEdge } from './graph/graph-builder';
 import { topologicalSort } from './graph/topological-sort';
-import { pickContainerInternalEdges } from './graph/container-internal-edges';
+import { assertContainerBodyInputWaitAllowed } from './graph/container-input-wait';
+import {
+  pickContainerBodyTargets,
+  pickContainerInternalEdges,
+  pickIterationEntryIds,
+} from './graph/container-internal-edges';
+import {
+  blockingInContainerMessage,
+  blockingInParallelMessage,
+} from './graph/invalid-child-message';
 import {
   PARALLEL_BRANCH_COUNT_MAX,
   ParallelPrecheck,
   parallelDepthOf,
   type ParallelBranchPlan,
 } from './graph/parallel-precheck';
+import type { NodeKindOf } from './graph/precheck-graph';
 import { identifyBackEdges } from './graph/back-edge-identifier';
 import { ForEachExecutor } from './containers/foreach-executor';
 import { LoopExecutor } from './containers/loop-executor';
@@ -650,21 +659,6 @@ function readValidCheckpoint(
   return checkpoint as Record<string, unknown>;
 }
 
-/**
- * `_resumeCheckpoint` 저장·재개 허용 노드 타입 allow-list (spec §1.3 합집합).
- * 새 멀티턴 타입 추가 시 이 한 곳만 갱신하면 3개 가드 모두 반영된다.
- *
- * 대화의 누적치와 턴별 기록을 엔진이 저장하는 타입이면 `ai-conversation-helpers.ts` 의
- * `CONVERSATION_META_NODE_TYPES` 에도 더한다. 두 목록이 어긋나면
- * `node-capability-frontend-copy.spec.ts` 가 실패한다.
- */
-const CHECKPOINT_ELIGIBLE_NODE_TYPES = new Set([
-  'ai_agent',
-  'information_extractor',
-  // SOP 에이전트 노드 — 체크포인트 필드는 `SOP_CHECKPOINT_KEYS` (CLE-NODE-SOP-EXEC 「재개 체크포인트」).
-  SOP_AGENT_NODE_TYPE,
-]);
-
 function clampNodeErrorMessage(raw: string): string {
   return raw.length > NODE_ERROR_MESSAGE_MAX_LEN
     ? raw.slice(0, NODE_ERROR_MESSAGE_MAX_LEN) + '…'
@@ -955,6 +949,7 @@ export class ExecutionEngineService
    * {@link stuckRecoveryPort} 에 적었다.
    */
   private readonly parallelPrecheck: ParallelPrecheck;
+  private readonly nodeKindOf: NodeKindOf;
 
   /**
    * ai-review W10 (2026-07-26) — 컨테이너 아이템 경계 cancel 가드의 스로틀 간격(ms).
@@ -1170,9 +1165,8 @@ export class ExecutionEngineService
     @Optional()
     private readonly moduleRef?: ModuleRef,
   ) {
-    this.parallelPrecheck = new ParallelPrecheck(
-      (type) => handlerRegistry.getMetadata(type).kind,
-    );
+    this.nodeKindOf = (type) => handlerRegistry.getMetadata(type).kind;
+    this.parallelPrecheck = new ParallelPrecheck(this.nodeKindOf);
   }
 
   private resolvedNotificationsService?: NotificationsService | null;
@@ -6687,14 +6681,13 @@ export class ExecutionEngineService
   }
 
   /**
-   * `_resumeCheckpoint` 저장·재개 허용 노드 타입 가드.
-   * `CHECKPOINT_ELIGIBLE_NODE_TYPES` allow-list 를 위임해 가드 3곳의 중복 제거.
-   * 새 멀티턴 타입 추가 시 모듈 상수 한 곳만 갱신하면 모든 가드에 반영된다
-   * (spec §1.3 allow-list 합집합 의미 보존).
+   * `_resumeCheckpoint` 를 저장하고 재개할 수 있는 노드 타입인지. 노드 정의에 선언한 대화
+   * 능력(`supportsConversation`)을 본다. 대화의 누적치와 턴별 기록을 엔진이 저장하는 노드라면
+   * `ai-conversation-helpers.ts` 의 `CONVERSATION_META_NODE_TYPES` 에도 더한다.
    */
   // C-1 step2 — EngineDriver member (registry selector + orchestrator 공유 가드).
   public isCheckpointEligibleNodeType(t: string): boolean {
-    return CHECKPOINT_ELIGIBLE_NODE_TYPES.has(t);
+    return this.handlerRegistry.supportsConversation(t);
   }
 
   /**
@@ -8175,8 +8168,10 @@ export class ExecutionEngineService
    * Phase 1 behavior:
    * - Runs the body children in topological order.
    * - Supports port-based routing and unreachable branch skipping.
-   * - Does NOT support back-edges inside the body or blocking nodes
-   *   (form/buttons/ai_conversation) — both raise an error if encountered.
+   * - Does NOT support back-edges inside the body (`planContainerBody` 가 막는다) or nodes
+   *   that wait for input. 늘 입력을 기다리는 노드(`blocking`)는 `runContainerInner` 가 첫
+   *   회차 전에 막고, 실행해야 대기 여부가 정해지는 buttons · ai_conversation 은 여기서
+   *   막는다(CLE-T-2YDAQQ).
    * - Collects leaf-node outputs per spec §3.1.2: single leaf → value as-is,
    *   multiple leaves → merged object keyed by nodeId. Phase 2 replaces this
    *   with explicit emit-port collection.
@@ -8235,19 +8230,11 @@ export class ExecutionEngineService
 
     // Seed reachability: body entry nodes OR (if none via port) children
     // with no incoming internal edge.
-    const reachable = new Set<string>();
-    if (bodyEntryNodeIds.size > 0) {
-      for (const id of bodyEntryNodeIds) {
-        if (childIds.has(id)) reachable.add(id);
-      }
-    } else {
-      const childrenWithIncoming = new Set(
-        internalEdges.map((e) => e.targetNodeId),
-      );
-      for (const id of sortedNodeIds) {
-        if (!childrenWithIncoming.has(id)) reachable.add(id);
-      }
-    }
+    const reachable = pickIterationEntryIds(
+      bodyEntryNodeIds,
+      childIds,
+      internalEdges,
+    );
 
     for (const nodeId of sortedNodeIds) {
       if (!reachable.has(nodeId)) continue;
@@ -8322,9 +8309,7 @@ export class ExecutionEngineService
       const nodeOutput = context.nodeOutputCache[node.id] as
         Record<string, unknown> | undefined;
       if (nodeOutput?.status === 'waiting_for_input') {
-        throw new Error(
-          `CONTAINER_INVALID_CHILD: Blocking node "${node.label ?? node.type}" inside container "${containerNode.label ?? containerNode.type}" is not supported.`,
-        );
+        throw new Error(blockingInContainerMessage(node, containerNode));
       }
 
       this.graphTraversal.propagateReachability(
@@ -8408,12 +8393,9 @@ export class ExecutionEngineService
       );
     }
 
-    const bodyEntryNodeIds = new Set(
-      allEdges
-        .filter(
-          (e) => e.sourceNodeId === containerNode.id && e.sourcePort === 'body',
-        )
-        .map((e) => e.targetNodeId),
+    const bodyEntryNodeIds = pickContainerBodyTargets(
+      containerNode.id,
+      allEdges,
     );
 
     // Emit edges: source is a child, target is the container itself with
@@ -9097,9 +9079,7 @@ export class ExecutionEngineService
       const nodeOutput = context.nodeOutputCache[node.id] as
         Record<string, unknown> | undefined;
       if (nodeOutput?.status === 'waiting_for_input') {
-        throw new Error(
-          `PARALLEL_INVALID_CHILD: Blocking node "${node.label ?? node.type}" inside Parallel node "${parallelNode.label ?? parallelNode.type}" is not supported.`,
-        );
+        throw new Error(blockingInParallelMessage(node, parallelNode));
       }
 
       this.graphTraversal.propagateReachability(
@@ -9405,7 +9385,7 @@ export class ExecutionEngineService
 
     const plan = this.parallelPrecheck.planParallelBody(
       parallelNode,
-      this.parallelPrecheck.buildParallelCheckGraph(allNodes, allEdges),
+      this.parallelPrecheck.buildPrecheckGraph(allNodes, allEdges),
       forwardEdges,
       backEdges,
       branchCount,
@@ -9716,13 +9696,24 @@ export class ExecutionEngineService
     const plan = this.planContainerBody(containerNode, allNodes, allEdges);
     // CLE-T-0DGHGF — 본문 안 Parallel 의 깊이 · 자식 검사도 회차 전에 한다. 회차 안에서
     // 처음 던지면 컨테이너 `errorPolicy`(`skip` · `continue`)가 그 실패를 흡수한다.
+    const checkGraph = this.parallelPrecheck.buildPrecheckGraph(
+      allNodes,
+      allEdges,
+    );
     if (this.resolveParallelEngineFlag() === 'v1') {
       this.parallelPrecheck.assertContainerBodyParallelsAllowed(
         containerNode,
-        this.parallelPrecheck.buildParallelCheckGraph(allNodes, allEdges),
+        checkGraph,
         parallelDepthOf(context),
       );
     }
+    // 늘 입력을 기다리는 본문 노드도 같은 이유로 회차 전에 막는다(CLE-T-2YDAQQ). Parallel 검사를 먼저 하므로
+    // 본문 안 병렬 분기의 입력 대기 노드는 `PARALLEL_INVALID_CHILD` 로 나온다. 이 검사는 Parallel 플래그와 상관없다.
+    assertContainerBodyInputWaitAllowed(
+      containerNode,
+      checkGraph,
+      this.nodeKindOf,
+    );
 
     const runIter = async (iterInput: unknown) => {
       return this.executeContainerBody(
@@ -9765,7 +9756,6 @@ export class ExecutionEngineService
             containerNode.type,
             'stop',
           ),
-          collectResults: true,
         },
         context,
         runIter,
@@ -9809,7 +9799,6 @@ export class ExecutionEngineService
             containerNode.type,
             'stop',
           ),
-          collectResults: true,
         },
         context,
         runIter,

@@ -5,6 +5,8 @@ import {
   type ConditionDef,
 } from './ai-condition-evaluator';
 import { ToolCall } from '../../../modules/llm/interfaces/llm-client.interface';
+import { resolveEffectiveOutputPorts } from '../../../modules/workflow-assistant/tools/resolve-dynamic-ports';
+import { aiAgentNodeMetadata } from './ai-agent.schema';
 import { AgentToolProvider } from './tool-providers/agent-tool-provider.interface';
 
 /**
@@ -131,6 +133,37 @@ describe('AiConditionEvaluator', () => {
 
       expect(result.matchedCondition?.id).toBe('first');
       expect(result.conditionToolCalls).toHaveLength(2);
+    });
+
+    // 연결선은 화면의 포트 ID 로 저장된다. 실행도 같은 ID 를 골라야 한다(CLE-NODE-ARCH 「포트 정의 (PortDef)」).
+    it('고른 조건에 화면에 보이는 포트 ID 를 싣고 적힌 ID 는 그대로 둔다', () => {
+      const conditions = [
+        cond('refund'),
+        cond(' padded '),
+        cond('문의'),
+        cond('x'.repeat(65)),
+      ];
+      const portsOnCanvas = resolveEffectiveOutputPorts(
+        { conditions },
+        {
+          metadata: aiAgentNodeMetadata,
+          ports: { inputs: [], outputs: [] },
+          configSchema: {},
+          defaultConfig: {},
+        },
+      ).map((p) => p.id);
+
+      const matched = conditions.map(
+        (c) =>
+          evaluator.classifyToolCalls(
+            [toolCall(condToolName(c.id))],
+            conditions,
+            [],
+          ).matchedCondition,
+      );
+
+      expect(matched.map((m) => m?.portId)).toEqual(portsOnCanvas.slice(0, 4));
+      expect(matched.map((m) => m?.id)).toEqual(conditions.map((c) => c.id));
     });
 
     it('provider 매칭이 condition 매칭보다 우선한다', () => {

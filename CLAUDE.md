@@ -76,7 +76,7 @@ Workflow 의 generic 단계 정의: [`developer/SKILL.md`](.claude/skills/develo
 - **탐색은 위임한다**: 파일 여러 개를 훑는 조사는 `Explore` 서브에이전트에 맡기고 결론만 받는다. 메인에서 직접 읽을 때는
   `grep` · `sed -n` 을 Bash 호출 하나로 묶는다.
 - **기다릴 때는 알림을 쓴다**: Workflow · 백그라운드 명령은 완료 알림을 기다린다. `until` · `sleep` 폴링 루프로 기다리지 않는다.
-  기다리는 동안 NERV 클레임을 해제하지 않는다. 리뷰 단계의 `in_review` 전이, NERV Stop 훅에 막혔을 때, 깨어난 뒤
+  기다리는 동안 NERV 클레임을 해제하지 않는다. 리뷰 단계의 `in_review` 전이, 무엇을 기다리는지 남기는 선언(`awaiting`), 깨어난 뒤
   클레임 확인은 developer SKILL §REVIEW WORKFLOW 「기다리는 동안의 클레임」을 따른다.
 - **효과는 잰다**: `python3 .claude/tools/usage_report.py --since <YYYY-MM-DD>` 가 평균 컨텍스트 · 구성별 비용 · 작업당 라운드를 낸다.
 

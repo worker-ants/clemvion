@@ -8,7 +8,7 @@
 
 **예외**: read-only Q&A 만 하는 turn (검색·설명·요약 답변, 어떤 파일도 write 하지 않음) 은 worktree 없이 진행 가능.
 
-**자주 발생하는 오해**: Write 의 `file_path` 에 `.claude/worktrees/<name>/...` 를 적어도 가드는 우회되지 않는다. 가드는 `file_path` 가 아니라 **CWD 를** 본다. worktree 디렉토리가 실제로 존재해야 하고 CWD 도 그 안이어야 한다.
+**자주 발생하는 오해**: Write 의 `file_path` 에 `.claude/worktrees/<name>/...` 를 적어도 가드는 우회되지 않는다. 가드는 `file_path` 가 아니라 **CWD 를** 본다. 훅 입력의 `cwd` 로 판정하고, 없거나 쓸 수 없는 값이면 훅 프로세스의 디렉터리로 판정한다(`_lib/hook_input.py`). worktree 디렉토리가 실제로 존재해야 하고 CWD 도 그 안이어야 한다.
 
 ## 2. 명명 규칙
 
@@ -70,6 +70,8 @@ cd ".claude/worktrees/${TASK}-${SLUG}"
 | B. UserPromptSubmit | `guard_default_branch_prompt.py` | 사용자 prompt 진입 | reminder inject |
 | C. git pre-commit | `.githooks/pre-commit` | `git commit` 직전 | exit 1 |
 | D. PreToolUse (bash) | `guard_default_branch_bash.py` | mutating Bash 명령 직전 | 세션당 1회 reminder |
+
+훅이 통과시키면서 모델에 글을 전하는 길은 이벤트마다 다르다. UserPromptSubmit(B)은 평문 stdout 이 그대로 전해지고, PreToolUse(D)는 JSON 의 `additionalContext` 만 전해진다. 실측과 형식의 정본은 `.claude/hooks/_lib/hook_output.py` docstring 이다.
 
 활성화: A·B·D 는 `.claude/settings.json` 등록만으로 자동. C 는 `make setup-githooks` 1회 실행.
 

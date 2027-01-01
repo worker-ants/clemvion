@@ -45,13 +45,17 @@ stdout 마지막 줄 = 세션 디렉토리 절대경로. **`--prepare` 는 chang
   (실측: 기본 0건 vs `--branch origin/main` 6건 — 리뷰어는 빈 코퍼스를 받는데 요약은
   "Critical 0" 을 낸다). 누락이 감지되면 stderr 로 빠진 파일과 함께 경고가 뜨니
   **`--branch <base>` 로 재실행**할 것.
-- `--staged`, `--commit <ref>`, `--range <a>..<b>`, `--branch <base>`, 파일/디렉토리 경로
-  — 전부 명시 스코프라 위 경고 대상이 아니다
+- `--staged`, `--commit <ref>`, `--range <a>..<b>`, `--branch <base>` — 범위를 직접 정했으므로 위 경고가 뜨지 않는다
+- 파일 · 디렉터리 경로 — 커밋하지 않은 수정만 diff 로 실린다. 지정한 파일에 이미 커밋한 변경이 있거나 브랜치가 바꾼
+  다른 파일이 빠지면 경고한다. 디렉터리를 주면 `.gitignore` 대상은 뺀다
+- 범위 옵션 넷과 경로는 하나만 고른다. 함께 주면 종료 코드 2 로 거부한다
+- 대상이 모두 리뷰 산출물(`review/` · `.review/`)이면 경고한다. 코드가 하나도 없는 범위이니 다시 고른다
+- 프롬프트에 싣지 못해 리뷰어가 직접 읽어야 하는 파일이 20개를 넘으면 경고한다. 변경을 나눠 다시 `--prepare` 한다
 - `--route=auto` (기본) / `--route=all` (router skip, 전수 실행)
 
 ### 2. Workflow 실행 (Route → Review → Summary, 기본 경로)
 
-Task 를 클레임한 세션이면 Workflow 를 띄우기 직전에 heartbeat 로 리스를 채우고 Task 를 `in_review` 로 둔다. 순서 · 실패 처리 · 리스가 지난 뒤의 동작은 developer SKILL §REVIEW WORKFLOW 「기다리는 동안의 클레임」이 정본이다.
+Task 를 클레임한 세션이면 Workflow 를 띄우기 직전에 heartbeat 로 리스를 채우고 Task 를 `in_review` 로 둔다. 대기 선언(`awaiting`)은 그 뒤에 보낸다. 순서 · 실패 처리 · 리스가 지난 뒤의 동작은 developer SKILL §REVIEW WORKFLOW 「기다리는 동안의 클레임」이 정본이다.
 
 `--prepare` 가 만든 `_retry_state.json` 은 model-free manifest (경로뿐). 짧게 Read 해 매니페스트를 추출하고 `Workflow` tool 에 넘긴다 — router 호출·선별·reviewer fan-out·STATUS 추적·수렴을 Workflow 가 결정적으로 처리 (옛 step 2.5 라우터 → `--apply-routing` → fan-out → `--update` → summary 수작업 대체). Workflow 의 `agent()` 는 plan-metered harness 경로라 빌링 정책 부합 (CLAUDE.md §외부 LLM 호출 정책).
 
@@ -60,7 +64,7 @@ Task 를 클레임한 세션이면 Workflow 를 띄우기 직전에 heartbeat �
    router_prompt_file, router_output_file, routing_status, agents_forced,
    summary_subagent_type, summary_output_file 추출 (경로뿐, 작음).
 2. Workflow(name="ai-review", args={
-     invocations:    subagent_invocations,
+     invocations:    subagent_invocations,   // read_pages · read_files 까지 그대로. 빼면 읽기 확인이 꺼진다
      router:         router_prompt_file 이 null 이 아니면 {subagent_type: router_subagent_type,
                        prompt_file: router_prompt_file, output_file: router_output_file}, 아니면 null,
      routing_status: routing_status,         // "pending" → router 실행, "skipped" → 전수
@@ -73,7 +77,7 @@ Workflow 동작:
 - **Route**: `routing_status=="pending"` 이고 router 가 있으면 `review-router` 를 `mode=workflow` + structured-output schema 로 invoke → `decisions[]` 반환. `selected = agents_forced ∪ {selected:true}`. `skipped` 이면 전수. router 실패 시 fail-open(전수).
   - **결정 신뢰 검증**: router 가 forced reviewer 를 `selected=false` 로 반환하거나 결정에서 누락하면 — 강제 목록은 프롬프트에 `selected=true` 고정으로 명시되므로 판단 실수가 아니라 계약 위반 — 결정을 **통째로 폐기하고 전수 실행**한다 (`fallback-distrusted-decision`). 2026-07-23 사고(전원 `selected=false` + "문서만 변경") 후 추가. CLI `--apply-routing` 도 동일 판정 — 두 구현은 `test_router_decision_trust.py` 의 차등 테스트로 묶여 있다.
   - 실행될 reviewer 가 0명인 경우는 **fatal** (main 이 minimal SUMMARY) — 전수 fallback 아님. 옛 "selected 0~1 → 전수" 규칙은 #244 에서 폐기됐다.
-- **Review**: selected reviewer 를 `agentType` 으로 병렬 invoke (각 reviewer 가 자기 `prompt_file` Read → `output_file` Write — call-contract 그대로, Workflow 내 reviewer write 허용).
+- **Review**: selected reviewer 를 `agentType` 으로 병렬 invoke (각 reviewer 가 자기 `prompt_file` Read → `output_file` Write — call-contract 그대로, Workflow 내 reviewer write 허용). 리포트의 「읽기 확인」 절을 프롬프트의 쪽 수 · 직접 읽을 파일 수와 대조하고, 덜 읽은 reviewer 는 빠진 부분을 알려 한 번 더 부른다.
 - **Summary**: `code-review-summary` 가 `mode=workflow` 로 **각 reviewer 전문을 인라인으로 받아** 통합 SUMMARY 마크다운을 **반환**한다. 하네스가 `SUMMARY.md` **basename** Write 를 차단하기 때문(terminal 여부와 무관 — [`subagent-call-contract.md §7`](../../docs/subagent-call-contract.md) 실측표). 인라인 전달이라 reviewer 가 자기 파일을 안 써도 판정이 온전하다(옛 디스크-Read 방식은 그런 reviewer 의 Critical 을 조용히 누락시켰다).
 
 완료 시 task-notification. selected 0명이면 반환에 `error` — main 이 minimal SUMMARY.
@@ -87,14 +91,16 @@ Workflow 반환값 (ai-review.js 가 항상 경로+전문을 함께 반환):
 - `reviewers[]` — `{name, status, has_report}`. `has_report:false` 는 그 reviewer 의 findings 를 **아무것도 확보하지 못했다**는 뜻 → Critical 을 숨기고 있을 수 있다.
 - `recovered[]` — 계약을 어기고 파일 대신 텍스트로 전문을 반환한 reviewer. 스크립트가 전문을 건져 summary agent 에 넘겼고 파일 영속화도 지시했다. `ls` 로 확인.
 - `needs_file_check[]` — `STATUS=success` 라고 했지만 반환에 보고서 전문이 없는 reviewer. `has_report` 는 그 말만 믿고 true 로 둔 값이다. `ls` 로 `output_file` 을 확인하고 없으면 그 reviewer 만 다시 실행한다.
-- `forced_missing[]` — **비어있지 않으면 강제 화이트리스트 미이행**. 그 상태의 SUMMARY 는 커버리지 완전으로 취급하면 안 된다.
-- `risk` / `critical_count` / `warning_count` / `skipped[]` / `unfinished[]` / `routing` / `router_decisions`.
+- `unfinished[]` — 보고서가 없거나, 다시 부른 뒤에도 프롬프트를 덜 읽은 reviewer.
+- `incomplete_read[]` — `{name, missing}`. 덜 읽은 reviewer 와 읽지 않은 쪽 · 파일이다. 보고서가 있어도 `unfinished[]` 에 함께 들어간다.
+- `forced_missing[]` — 보고서가 없거나 덜 읽은 강제 reviewer. **비어있지 않으면 강제 화이트리스트 미이행**. 그 상태의 SUMMARY 는 커버리지 완전으로 취급하면 안 된다.
+- `risk` / `critical_count` / `warning_count` / `skipped[]` / `routing` / `router_decisions`.
 
 분기:
 1. **반드시** `summary_markdown` 을 `summary_output` 에 Write 한다 — `summary_written` 값과 **무관하게 멱등 persist**. 하네스가 `SUMMARY.md` 를 어떤 sub-agent 도 못 쓰게 막고 workflow 스크립트는 FS 접근이 없으므로, **로컬 SUMMARY 의 유일한 경로가 main 의 이 Write** 다. `resolution-applier` 가 이 파일을 읽는다. 판정 근거는 아니다(판정은 NERV 라운드다).
 2. 기록 후 `summary_markdown`(또는 상단 30줄)으로 전체 위험도 확인. 이어서 §4 NERV 제출. Critical/Warning > 0 이면 제출 뒤 §6 자동 후속 흐름 진입. 아니면 제출 · 처분 뒤 종료 + 1-2문장 보고.
 3. `forced_missing[]` 가 있으면 **그 reviewer 를 실행하기 전에 종료하지 않는다** — router 도 override 못 하는 화이트리스트다.
-4. `unfinished[]` 가 있으면(rate_limit/network. 실패 사유만 오고 보고서는 확보하지 못함) 해당 reviewer 만 재실행 — loop 결합은 §7.
+4. `unfinished[]` 가 있으면(rate_limit/network 로 보고서가 없거나, 프롬프트를 덜 읽음) 해당 reviewer 만 재실행 — loop 결합은 §7.
 5. `needs_file_check[]` 가 있으면 제출하기 전에 그 reviewer 의 `output_file` 을 확인하고 없으면 그 reviewer 만 재실행.
 
 > **재시도 정책 차이**: Workflow 경로는 옛 cross-turn ScheduleWakeup quota 자동 재시도를 갖지 않는다. `unfinished` reviewer 는 main 이 재실행하거나 `/loop` (fallback 경로)로 처리. 한도 상황의 무한 재시도가 꼭 필요하면 아래 fallback 경로 사용.
@@ -111,7 +117,7 @@ python3 .claude/tools/nerv_review_payload.py <session_dir> --out <session_dir>/_
     --restore-originals
 ```
 
-1. 도구는 제출 문서를 `--out` 파일에 쓰고 stdout 에는 요약(역할 · 심각도별 발견 수 · `errors` · `warnings`)만 낸다. **exit 가 0 이 아니면 기록 서브에이전트를 부르지 않는다.** exit 1 이면 요약의 `errors` · `missing_forced` 를 먼저 푼다. 강제 역할 리포트가 빠졌으면 그 reviewer 를 다시 돌린다. 그대로 내면 라운드가 `missing_roles` 로 남는다. `--out` 의 낡은 문서 처리(앞 실행의 파일을 지운다 · exit 2 만 예외다)는 `_shared/out_doc.py` docstring 이 정본이다. 호출자가 지킬 것은 exit 가 0 일 때만 그 파일을 기록 서브에이전트에 넘기는 것 하나다. 제출 문서 형식의 정본은 도구 docstring 이다.
+1. 도구는 제출 문서를 `--out` 파일에 쓰고 stdout 에는 요약(역할 · 심각도별 발견 수 · `errors` · `warnings`)만 낸다. **exit 가 0 이 아니면 기록 서브에이전트를 부르지 않는다.** exit 1 이면 요약의 `errors` · `missing_forced` 를 먼저 푼다. 강제 역할 리포트가 빠졌거나 프롬프트를 덜 읽은 리포트가 있으면(`errors` 의 「읽지 않은 부분」) 그 reviewer 를 다시 돌린다. 그대로 내면 라운드가 `missing_roles` 로 남는다. `--out` 의 낡은 문서 처리(앞 실행의 파일을 지운다 · exit 2 만 예외다)는 `_shared/out_doc.py` docstring 이 정본이다. 호출자가 지킬 것은 exit 가 0 일 때만 그 파일을 기록 서브에이전트에 넘기는 것 하나다. 제출 문서 형식의 정본은 도구 docstring 이다.
    - `--base` · `--head` 는 git 이 풀 수 있는 값(`origin/main`, `HEAD`)을 준다. 도구가 세션 디렉터리의 저장소에서 전체 SHA 로 풀고, `base_sha` 는 둘의 merge-base 로 싣는다(`origin/main` 이 앞서 나가 있어도 `changeset` 에 역삭제가 섞이지 않는다). `--branch` 가 로컬 브랜치로 풀리면 `--head` 가 거기에 닿아야 한다. 그래서 `--branch` 는 `--head` 가 속한 브랜치로 준다(리뷰한 체크아웃의 브랜치와 `HEAD` 면 늘 맞는다). 명시 SHA 나 `origin/<브랜치>` 를 줄 때는 로컬 브랜치가 거기까지 와 있어야 하고, 아니면 도구가 오류로 막는다. 세션 디렉터리는 이 저장소 안에 있어야 한다(git 이 거기서 돈다). 짧은 SHA 를 손으로 늘리지 않는다.
    - `--mode` 는 코드 리뷰면 `review`, 일관성 검토면 `spec` · `prep` · `done`(각각 `--spec` · `--impl-prep` · `--impl-done`), merge 세션이면 `coordinate`, spec_coverage 세션이면 `audit` 이다. 도구가 역할마다 `idempotency_key`(`<task>:<kind>:<mode>:<head 앞 9자>:<role>:<내용 해시 8자>[:n]`)를 만든다. Task 가 없는 제출(merge · spec_coverage)은 `--task` 를 빼면 `<task>` 자리에 세션 디렉터리 시각(`<YYYYMMDD>-<hhmmss>`)이 들어간다. 같은 초에 만든 세션(`13_40_14_2`)은 접미사가 남아 `<YYYYMMDD>-<hhmmss>-<n>` 이다. 키에 그 역할 묶음(요약 · 발견)의 해시가 들어 있다. 같은 문서를 다시 내면(중간에 끊겨 다시 부를 때) 같은 키라서 재전송으로 한 번만 기록되고, 리포트나 스펙 초안을 고쳐 다시 검토하면 head 가 그대로여도 새 키라서 새 제출로 기록된다. 내용이 같은데 새 제출로 내려면 `--run 2` · `--run 3` 을 준다.
    - `changeset` 은 `--changeset`, 세션 `meta.json`, `git diff --name-only <base_sha>...<head_sha>` 순으로 채운다.
@@ -172,7 +178,7 @@ python3 .claude/tools/nerv_review_payload.py <session_dir> --out <session_dir>/_
   - 제출: `--branch` 는 감사한 체크아웃의 브랜치(보통 `main`)이고 `--head` 는 감사한 커밋이다. `--head origin/main` 을 주려면 로컬 `main` 이 거기까지 와 있어야 한다(아니면 도구가 막는다). 감사기 `SUMMARY.md` 하나가 역할 `spec_coverage` 하나이고 후보 하나가 info 발견 하나다(태그 `confidence:<신뢰도>` · 방향). info 라 라운드를 막지 않는다. 키의 `<mode>` 는 `audit` 다. 도구가 요약의 후보 수보다 적게 읽으면 `warnings[]` 로 알린다. 그때는 감사기 출력 형식을 확인하고 내지 않는다.
   - 처분: 제출한 세션이 같은 세션 안에서 모두 처분한다. 사람이 고른 후보는 NERV Task 로 올리고 그 Task 를 근거로 `wont_fix`, 나머지는 `dismissed` 로 닫는다. 열린 채 두면 이후 모든 제출 응답에 `carried_over` 로 따라붙는다.
 
-**라운드 뒤 커밋.** push 게이트는 라운드 head 이후의 `codebase/**` 커밋을 두 경우에 새 라운드 없이 통과시킨다. code · consistency 라운드에서 `fixed` 로 처분된 발견의 `commit_sha` 이거나, 커밋 메시지가 그런 발견을 `finding <발견 전체 ID>` 로 인용하는 경우다(e2e 실패 뒤 후속 수정). 한 커밋이 발견 여럿을 고치면 `finding <ID> · <ID>` 처럼 `finding` 이 든 한 문단에 전체 ID 를 나열한다. 빈 줄로 나뉜 다른 문단의 ID 는 인용으로 세지 않는다. merge 커밋은 충돌을 손으로 푼 `codebase/**` 변경이 있으면 센다. **fix 커밋은 다시 리뷰되지 않는다.** `fixed` 처분과 인용은 main 의 자기 신고이고 게이트는 커밋이 처분에 묶였는지만 본다. 리뷰 뒤 변경이 처분한 발견의 범위를 넘으면 새 라운드를 낸다. 판정 규칙의 정본은 `.claude/hooks/_lib/review_guard.py` docstring 이다.
+**라운드 뒤 커밋.** push 게이트는 라운드 head 이후의 `codebase/**` 커밋을 두 경우에 새 라운드 없이 통과시킨다. code · consistency 라운드에서 `fixed` 로 처분된 발견의 `commit_sha` 이거나, 커밋 메시지가 그런 발견을 `finding <발견 전체 ID>` 로 인용하는 경우다(e2e 실패 뒤 후속 수정). 한 커밋이 발견 여럿을 고치면 `finding <ID> · <ID>` 처럼 `finding` 이 든 한 문단에 전체 ID 를 나열한다. 빈 줄로 나뉜 다른 문단의 ID 는 인용으로 세지 않는다. merge 커밋은 그 merge 가 새로 들인 `codebase/**` 변경(combined diff 에 남는 hunk)이 있을 때만 센다. 충돌을 손으로 푼 merge 가 대표적이고, 손대지 않았는데도 세는 모양이 몇 가지 있다. **fix 커밋은 다시 리뷰되지 않는다.** `fixed` 처분과 인용은 main 의 자기 신고이고 게이트는 커밋이 처분에 묶였는지만 본다. 리뷰 뒤 변경이 처분한 발견의 범위를 넘으면 새 라운드를 낸다. 판정 규칙의 정본은 `.claude/hooks/_lib/review_guard.py` docstring 이다.
 
 **게이트가 판정하지 못할 때(fail-open).** push 훅은 NERV 가 응답하지 않거나 로컬에 `NERV_SERVER` · `NERV_TOKEN` 이 없으면 통과시키고 배너로 센다. CI `review-gate` 는 토큰 · 주소 설정 문제(없음, 401 · 403 · 404)만 실패로 보고, 장애(시간 초과 · 5xx · 429)는 통과시킨다. 그래서 두 게이트는 NERV 가 답할 때만 막는다. NERV 가 내려가 있어도 리뷰 결과를 저장소 파일로 커밋하지 않는다. NERV 가 돌아오면 그때 제출한다.
 
@@ -199,10 +205,12 @@ Workflow 불가 환경에서는 orchestrator 의 `--summary-state` / `--apply-ro
 >   는 보지 않으므로 그것으로 좁힌 라운드는 막힌다. 제출 전에는 `nerv_review_payload.py` 의 exit 1 이 같은 누락을 알린다. 무시하고
 >   제출하지 않는다. 판정 규칙의 정본은 `.claude/hooks/_lib/review_guard.py` docstring 과 `PROJECT.md`
 >   §NERV 리뷰 게이트다.
+> - **읽기 확인은 이 경로에서도 필요하다.** 리포트 끝에 「읽기 확인」 절이 없거나 모자라면 아래 확인과 제출 도구가
+>   종료 코드 1 로 막는다. 이 경로에는 덜 읽은 reviewer 를 다시 부르는 단계가 없으므로 main 이 다시 부른다.
 > - 미리 확인하려면(제출하기 전에):
 >   ```bash
 >   python3 .claude/skills/code-review-agents/scripts/code_review_orchestrator.py \
->     --verify-coverage <session_dir>     # forced 중 산출물 없으면 exit 1 + 누락 명단
+>     --verify-coverage <session_dir>     # forced 중 산출물이 없거나 덜 읽었으면 exit 1 + 명단
 >   ```
 >
 > **상태 기록은 이제 자동이다** — `--summary-state` / `--resume` 가 읽을 때 디스크로 자가
@@ -231,6 +239,8 @@ Agent(subagent_type="resolution-applier",
       prompt="session_dir=<session_dir>")
 ```
 
+비대화형 실행(`claude -p`)이면 prompt 에 `e2e=foreground` 를 한 줄 더한다.
+
 resolution-applier 는 `_nerv_findings.json` 의 발견을 분류 · 코드 fix · spec 제안 · e2e 까지 자기 컨텍스트 안에서 수행하고, **처분 목록** `<session_dir>/_dispositions.json` 을 쓴다. NERV 에는 쓰지 않는다(결정 D9. 기록은 `nerv-recorder` 가 한다). 파일 형식은 `.claude/tools/nerv_review_handoff.py` docstring 이 정본이다. main 으로 돌아오는 건 확장 STATUS 한 줄:
 
 ```
@@ -257,7 +267,7 @@ main 의 기록 순서:
 |---|---|
 | `no` | 처분 기록 뒤 ITEMS·E2E 결과를 1-2문장으로 보고 + 종료 |
 | `spec` | spec 결함 **또는 SPEC-DRIFT(구현이 spec 을 의도적으로 개선해 spec 이 낡음)**. applier 는 그 발견을 처분하지 않고 `spec_proposals` 로 넘긴다(`NEEDS_SPEC` = `_spec-proposal-<area>.md`). main 은 제안대로 NERV 스펙 초안을 쓰고(`/nerv:spec edit`), 초안 본문 파일로 `/consistency-check --spec` 을 돌린다. BLOCK:NO 면 검토 요청을 하고 초안 저장의 `spec_version_id` 로 그 발견을 `spec_change` 처분한다. 초안을 쓸 수 없거나 BLOCK:YES 면 `escalated`(`escalate_reason=spec`)로 처분하고 사용자에게 알린다. 저장소 `spec/` 은 미러라 커밋하지 않는다. SPEC-DRIFT 는 코드를 되돌리지 않고 spec 만 갱신하는 정식 역류 경로다 |
-| `user-decision` / `infra` / `e2e-fail-3x` / `sensitive-fix` | applier 가 해당 발견을 `escalated`(같은 사유)로 넘겼다. main 은 그대로 기록하고 `AskUserQuestion` 으로 사유·옵션을 묻는다(사람이 이 세션에 없으면 `nerv_question_create`). 사용자 결정 후 resolution-applier 재호출 |
+| `user-decision` / `infra` / `e2e-fail-3x` / `sensitive-fix` | applier 가 그 사유에 직접 걸린 발견을 `escalated`(같은 사유)로 넘겼다. `infra` · `e2e-fail-3x` 는 환경 · 시험 상태라 이미 고친 발견의 처분을 바꾸지 않는다. main 은 그대로 기록하고 `AskUserQuestion` 으로 사유·옵션을 묻는다(사람이 이 세션에 없으면 `nerv_question_create`). 사용자 결정 후 resolution-applier 재호출. 단 `infra` 인데 `_resolution_state.json` 의 `e2e_running` 에 값이 있으면 앞서 띄운 e2e 가 도는 중이다. 묻지 않고 그 e2e 가 끝난 뒤 다시 부른다(시점과 비대화형 실행의 예외는 `resolution-applier.md` ESCALATE 매트릭스) |
 | `rate_limit` / `network` (STATUS 자체) | ScheduleWakeup 으로 재예약 — wake 시 resolution-applier 같은 session_dir 로 재호출 (idempotency 로 복구) |
 | `fatal` | `check` 를 통과한 처분까지 기록 + 사유 사용자 보고 |
 

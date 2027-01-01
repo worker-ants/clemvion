@@ -37,7 +37,7 @@ review (`CLE-T-SQZFXP`: 610 of 855 reviewers stopped partway and still said succ
 the session recorded `read_checks`, the report must show it read every page; the rule lives
 in `read_checks.py`. `has_report` stays about existence, because a partial report still
 holds findings. `is_complete` / `missing_reports` are the ones that decide "done". Sessions
-without `read_checks` (older ones, consistency, merge) are judged by existence alone.
+without `read_checks` (older ones, merge) are judged by existence alone.
 """
 
 from __future__ import annotations

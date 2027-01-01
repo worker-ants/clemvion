@@ -162,6 +162,9 @@ async function mockPage(page: Page, node: NodeCase) {
             description: "",
             icon: "bot",
             color: "#8b5cf6",
+            // 대화 노드의 에러 줄과 [다시 시도] 는 이 두 값으로 정한다(CLE-NODE-ARCH 「노드 정의 속성」).
+            supportsConversation: true,
+            supportsLastTurnRetry: n.nodeType === "sop_agent",
           },
           ports: {
             inputs: [{ id: "in", label: "In", type: "data" }],

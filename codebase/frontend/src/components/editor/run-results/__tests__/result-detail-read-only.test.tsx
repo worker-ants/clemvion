@@ -32,19 +32,22 @@ vi.mock("@/lib/api/executions", () => ({
 vi.mock("@/lib/api/sop-trace", () => ({
   sopTraceApi: { listAll: vi.fn(() => Promise.resolve([])) },
 }));
-vi.mock("@/lib/node-definitions", () => ({
-  getNodeDefinition: (type: string) => {
-    const defs: Record<string, { label: string; category: string }> = {
-      ai_agent: { label: "AI Agent", category: "ai" },
-      sop_agent: { label: "SOP Agent", category: "ai" },
-      carousel: { label: "Carousel", category: "presentation" },
-      form: { label: "Form", category: "presentation" },
-      template: { label: "Template", category: "presentation" },
-    };
-    return defs[type];
-  },
-  getCategoryColor: () => "#10B981",
-}));
+vi.mock("@/lib/node-definitions", async () => {
+  const { NODE_CAPABILITIES } = await import("@/test/node-capabilities");
+  return {
+    getNodeDefinition: (type: string) => {
+      const defs: Record<string, { label: string; category: string }> = {
+        ai_agent: { label: "AI Agent", category: "ai" },
+        sop_agent: { label: "SOP Agent", category: "ai" },
+        carousel: { label: "Carousel", category: "presentation" },
+        form: { label: "Form", category: "presentation" },
+        template: { label: "Template", category: "presentation" },
+      };
+      return defs[type] && { ...defs[type], ...NODE_CAPABILITIES[type] };
+    },
+    getCategoryColor: () => "#10B981",
+  };
+});
 
 const NOTICE =
   "편집자 이상만 응답하거나 다시 시도할 수 있어요. 지금 역할로는 내용만 볼 수 있어요.";

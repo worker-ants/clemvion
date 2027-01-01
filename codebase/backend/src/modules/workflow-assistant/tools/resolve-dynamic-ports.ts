@@ -1,5 +1,6 @@
 import {
   ERROR_PORT_ID,
+  readPortEntries,
   resolveButtonPortId,
   resolveStablePortId,
   routesToErrorPort,
@@ -50,7 +51,7 @@ type CaseEntry = { id?: string; label?: string };
 type CategoryEntry = { id?: string; name?: string };
 type ConditionEntry = { id?: string; label?: string };
 type ButtonEntry = { id?: string; label?: string; type?: string };
-type CarouselItem = { title?: string; buttons?: ButtonEntry[] };
+type CarouselItem = { title?: string; buttons?: unknown };
 
 function parallelBranchPorts(config: Record<string, unknown>): ResolvedPort[] {
   const raw = typeof config.branchCount === 'number' ? config.branchCount : 2;
@@ -71,7 +72,7 @@ function parallelBranchPorts(config: Record<string, unknown>): ResolvedPort[] {
 }
 
 function switchPorts(config: Record<string, unknown>): ResolvedPort[] {
-  const cases = (config.cases as CaseEntry[] | undefined) ?? [];
+  const cases = readPortEntries<CaseEntry>(config.cases);
   const casePorts = cases.map<ResolvedPort>((c, i) => ({
     id: resolveStablePortId(c.id, `case_${i}`),
     label: c.label || 'Case',
@@ -88,7 +89,7 @@ function classifierCategoriesPorts(
   config: Record<string, unknown>,
   spec: Extract<DynamicPortsSpec, { kind: 'classifier-categories' }>,
 ): ResolvedPort[] {
-  const categories = (config.categories as CategoryEntry[] | undefined) ?? [];
+  const categories = readPortEntries<CategoryEntry>(config.categories);
   const catPorts = categories.map<ResolvedPort>((c, i) => ({
     id: resolveStablePortId(c.id, `class_${i}`),
     label: c.name || `Category ${i + 1}`,
@@ -152,8 +153,9 @@ function aiAgentConditionalPorts(
   config: Record<string, unknown>,
   spec: Extract<DynamicPortsSpec, { kind: 'ai-agent-conditional' }>,
 ): ResolvedPort[] {
-  const conditions =
-    (config[spec.conditionsField] as ConditionEntry[] | undefined) ?? [];
+  const conditions = readPortEntries<ConditionEntry>(
+    config[spec.conditionsField],
+  );
   const condPorts = conditions.map<ResolvedPort>((c, i) => ({
     id: resolveStablePortId(c.id, `cond_${i}`),
     label: c.label || 'Condition',
@@ -217,40 +219,39 @@ function presentationButtonPorts(
   spec: Extract<DynamicPortsSpec, { kind: 'presentation-buttons' }>,
   fallbackOutputs: NodePort[],
 ): ResolvedPort[] {
-  const globalButtons = (config.buttons as ButtonEntry[] | undefined) ?? [];
+  const globalButtons = readPortEntries<ButtonEntry>(config.buttons);
+  // 캐러셀의 항목별 버튼은 정적 모드에서만 포트가 된다.
+  const items =
+    spec.supportsItems && config.mode === 'static'
+      ? readPortEntries<CarouselItem>(config.items)
+      : [];
+  const itemButtons = spec.supportsItemButtons
+    ? readPortEntries<ButtonEntry>(config.itemButtons)
+    : [];
   const portDefs: ResolvedPort[] = [];
 
-  if (spec.supportsItems) {
-    if (config.mode === 'static' && Array.isArray(config.items)) {
-      const items = config.items as CarouselItem[];
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        if (!item.buttons) continue;
-        for (let j = 0; j < item.buttons.length; j++) {
-          const b = item.buttons[j];
-          if (b.type !== 'port') continue;
-          portDefs.push({
-            id: resolveButtonPortId(b.id, `items_${i}_btn_${j}`),
-            label: b.label || 'Button',
-            type: 'data',
-            isUserConfigured: true,
-          });
-        }
-      }
-    }
-  }
-  if (spec.supportsItemButtons && Array.isArray(config.itemButtons)) {
-    const itemButtons = config.itemButtons as ButtonEntry[];
-    for (let i = 0; i < itemButtons.length; i++) {
-      const b = itemButtons[i];
+  for (let i = 0; i < items.length; i++) {
+    const buttons = readPortEntries<ButtonEntry>(items[i].buttons);
+    for (let j = 0; j < buttons.length; j++) {
+      const b = buttons[j];
       if (b.type !== 'port') continue;
       portDefs.push({
-        id: resolveButtonPortId(b.id, `itemBtn_${i}`),
+        id: resolveButtonPortId(b.id, `items_${i}_btn_${j}`),
         label: b.label || 'Button',
         type: 'data',
         isUserConfigured: true,
       });
     }
+  }
+  for (let i = 0; i < itemButtons.length; i++) {
+    const b = itemButtons[i];
+    if (b.type !== 'port') continue;
+    portDefs.push({
+      id: resolveButtonPortId(b.id, `itemBtn_${i}`),
+      label: b.label || 'Button',
+      type: 'data',
+      isUserConfigured: true,
+    });
   }
 
   for (let i = 0; i < globalButtons.length; i++) {
@@ -268,17 +269,10 @@ function presentationButtonPorts(
 
   // No port-type buttons — `continue` is a framework-synthesized fallback
   // when the node only has link-type buttons, or static defaults otherwise.
-  const itemsHaveLink =
-    !!spec.supportsItems &&
-    config.mode === 'static' &&
-    Array.isArray(config.items) &&
-    (config.items as CarouselItem[]).some((item) =>
-      item.buttons?.some((b) => b.type === 'link'),
-    );
-  const itemButtonsHaveLink =
-    !!spec.supportsItemButtons &&
-    Array.isArray(config.itemButtons) &&
-    (config.itemButtons as ButtonEntry[]).some((b) => b.type === 'link');
+  const itemsHaveLink = items.some((item) =>
+    readPortEntries<ButtonEntry>(item.buttons).some((b) => b.type === 'link'),
+  );
+  const itemButtonsHaveLink = itemButtons.some((b) => b.type === 'link');
   const globalHasLink = globalButtons.some((b) => b.type === 'link');
 
   if (globalHasLink || itemButtonsHaveLink || itemsHaveLink) {

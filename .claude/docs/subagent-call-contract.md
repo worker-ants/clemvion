@@ -18,9 +18,11 @@ output_file=<...>
 
 ## 2. 수행 절차
 
-1. `prompt_file` 을 Read.
+1. `prompt_file` 을 Read. 맨 앞에 「읽기 계획」이 있으면 표의 쪽을 모두 읽고, 직접 읽으라고 적힌 파일도 연다.
 2. 파일의 "점검 관점" + 자신의 definition 본문 "리뷰 지침" / "체크리스트" 적용해 분석.
-3. 결과 markdown 을 "출력 형식" 에 맞춰 `output_file` 에 Write.
+3. 결과 markdown 을 "출력 형식" 에 맞춰 `output_file` 에 Write. 「읽기 계획」이 있던 프롬프트면 리포트 끝에 「읽기 확인」 절을
+   적는다. 쪽마다 본문에 있던 코드를 옮기고 직접 읽은 파일은 `직접 읽음:` 줄로 밝힌다. 이 절이 없거나 모자란 리포트는 완료로
+   세지 않는다(형식과 판정: [`_shared/read_checks.py`](../_shared/read_checks.py)). 코드 리뷰어와 일관성 checker 의 프롬프트에 있다.
 4. 호출자에게 마지막 응답으로 한 줄**만** 반환.
 
 > **예외 — 호출 prompt 에 "출력 규약" 이 붙어 있으면 그쪽이 우선한다.** Workflow 경유
@@ -42,7 +44,7 @@ STATUS=<success|rate_limit|network|fatal> ISSUES=<n> PATH=<output_file> RESET_HI
 
 | sub-agent | 벗어나는 점 | SSOT |
 |---|---|---|
-| [`resolution-applier`](../agents/resolution-applier.md) | STATUS 라인에 `ITEMS` / `E2E` / `ESCALATE` / `NEEDS_SPEC` / `DISPOSITIONS` 추가 필드. 입력은 `session_dir=` 한 줄(세션의 `_nerv_findings.json` 을 읽는다). NERV 에 쓰지 않고 처분 목록을 돌려준다 — 기록은 `nerv-recorder` 의 `nerv_finding_resolve`(결정 D9 개정). | `resolution-applier.md` §반환 형식 + §ESCALATE 매트릭스 |
+| [`resolution-applier`](../agents/resolution-applier.md) | STATUS 라인에 `ITEMS` / `E2E` / `ESCALATE` / `NEEDS_SPEC` / `DISPOSITIONS` 추가 필드. 입력은 `session_dir=` 한 줄(세션의 `_nerv_findings.json` 을 읽는다). e2e 를 기다리는 동안 `E2E_WAITING` 한 줄이 먼저 올 수 있고, 완료는 `STATUS=` 줄로만 판정한다. NERV 에 쓰지 않고 처분 목록을 돌려준다 — 기록은 `nerv-recorder` 의 `nerv_finding_resolve`(결정 D9 개정). | `resolution-applier.md` §반환 형식 + §ESCALATE 매트릭스 |
 | [`nerv-recorder`](../agents/nerv-recorder.md) | 입력은 `submit_file=` 또는 `resolve_file=` 한 줄이고 결과 파일을 쓰지 않는다(파일 쓰기 도구가 없다). 반환은 STATUS 라인(`MODE` · `DONE` · `ROUND_BLOCK` · `BLOCKING` 또는 `APPROVAL` · `OPEN_BLOCKING`)과 그 아래 `APPROVAL` · `ERROR` 줄이다. STATUS 값에 `partial` 이 있다. 전송 실패 · 한도는 스스로 다시 보내지 않고 `network` · `rate_limit` 로 멈춘다. 재시도는 호출자가 정한다(§5). `DONE` 수는 참고용이고 main 이 `nerv_record_verify.py` 로 NERV 의 기록을 대조한다. | `nerv-recorder.md` §반환 형식 |
 | [`review-router`](../agents/review-router.md) | `output_file` 가 markdown 이 아니라 **JSON**. STATUS 의 `ISSUES` 자리를 `selected_count` 의미로 재사용. | `review-router.md` §출력 형식 |
 
@@ -63,7 +65,7 @@ STATUS=<success|rate_limit|network|fatal> ISSUES=<n> PATH=<output_file> RESET_HI
 
 sub-agent 는 재시도 결정을 하지 않는다 — STATUS 만 보고. 재시도 결정은 호출자(main) 가 `_retry_state.json` 으로 추적하고 `ScheduleWakeup` 으로 재예약한다.
 
-> **동일 agent 에 대한 `--update` 는 겹쳐 호출하지 않는다.** 서로 다른 agent 의 `--update` 를 한 응답에서 병렬로 배치하는 것은 정상이고 설계가 그것을 전제한다. 그러나 **같은 agent 이름**에 대한 두 번째 `--update` 는 앞의 호출이 완전히 끝난 뒤에 한다 — `--update` 는 잠금 없는 read-modify-write 라 겹치면 나중 호출이 앞선 전이를 덮고, 그 앞선 전이가 `fatal` 이었다면 sentinel 까지 함께 지워져 **어떤 재조정으로도 복구되지 않는다**. 문서화된 흐름(에이전트 1회 호출 = `--update` 1회)에서는 발생하지 않지만, 중복 재시도나 수동 재실행이 `/loop` 와 경합하면 만들 수 있다. 근거·재현: [`_shared/retry_state.py`](../_shared/retry_state.py) `_record_fatal` docstring 과 `test_two_overlapping_updates_for_the_SAME_agent_lose_the_fatal`.
+> **동일 agent 에 대한 `--update` 는 겹쳐 호출하지 않는다.** 서로 다른 agent 의 `--update` 를 한 응답에서 병렬로 배치하는 것은 정상이고 설계가 그것을 전제한다. **같은 agent 이름**에 대한 두 번째 `--update` 는 앞의 호출이 완전히 끝난 뒤에 한다. `--update` 는 잠금 없는 read-modify-write 라 겹치면 이력 한 줄과 그 호출의 한도 기록(`rate_limit_episodes` · `last_reset_hint_sec`)을 잃는다. `fatal` 은 전이와 해제를 `_fatal/<name>` · `_cleared/<name>` 파일의 id 로 따로 남긴다. 그래서 다른 호출이 시작한 뒤에 기록된 `fatal` 은 그 호출이 지우지 못한다. 이미 기록된 `fatal` 을 보고 시작한 호출은 나중 호출이므로 해제한다. 근거: [`_shared/retry_state.py`](../_shared/retry_state.py) `_record_fatal` docstring.
 
 ## 6. 위험도 등급 (분석형 sub-agent 공통)
 

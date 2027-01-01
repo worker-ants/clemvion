@@ -9,7 +9,6 @@ export type ForEachErrorPolicy = 'stop' | 'skip' | 'continue';
 export interface ForEachConfig {
   array: unknown[];
   errorPolicy?: ForEachErrorPolicy;
-  collectResults?: boolean;
 }
 
 /**
@@ -65,7 +64,7 @@ export class ForEachExecutor {
     context: ExecutionContext,
     executeBody: (item: unknown, context: ExecutionContext) => Promise<unknown>,
   ): Promise<ForEachExecutionResult> {
-    const { array, errorPolicy = 'stop', collectResults = true } = config;
+    const { array, errorPolicy = 'stop' } = config;
     const items: unknown[] = [];
     const skipped: ForEachSkippedEntry[] = [];
 
@@ -87,9 +86,7 @@ export class ForEachExecutor {
 
         try {
           const output = await executeBody(item, context);
-          if (collectResults) {
-            items.push(output);
-          }
+          items.push(output);
         } catch (err: unknown) {
           // ai-review C3 (2026-07-26) — §2.3 executeContainerBody(engine)가 매
           // iteration 경계에서 던지는 외부 cancel sentinel은 `errorPolicy` 가
@@ -118,16 +115,14 @@ export class ForEachExecutor {
 
             case 'skip':
             case 'continue':
-              if (collectResults) {
-                // Index-preserving placeholder — `null` marks the slot so
-                // `items[i]` still aligns with the input array index. Detail
-                // moves to `skipped[]` (Phase 1 — D, spec §5.3).
-                items.push(null);
-                skipped.push({
-                  index: i,
-                  error: { code: errorCode, message: errorMessage },
-                });
-              }
+              // Index-preserving placeholder — `null` marks the slot so
+              // `items[i]` still aligns with the input array index. Detail
+              // moves to `skipped[]` (Phase 1 — D, spec §5.3).
+              items.push(null);
+              skipped.push({
+                index: i,
+                error: { code: errorCode, message: errorMessage },
+              });
               break;
           }
         }

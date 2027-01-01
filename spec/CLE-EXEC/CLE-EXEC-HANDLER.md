@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HANDLER"
 title: "노드 핸들러 계약"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: ["REQ-HANDLER-001", "REQ-HANDLER-002", "REQ-HANDLER-003", "REQ-HANDLER-004"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "07ae5246a6f0bbdd3d18d15aa0c9c093641c5d4f5be9ac8f6f238f7f17aeb4ed"
+content_hash: "cb87b94439642e352d69bb41d75824b5e79e872431c1f17298c3e43637c81e08"
 read_as: "approved_fallback"
-task: "CLE-T-TNNA2J"
+task: "CLE-T-2YDAQQ"
 source_paths: ["spec/4-nodes/_product-overview.md", "spec/5-system/4-execution-engine.md"]
-mirror_sha256: "c29e022d88964de72a189b440008b6a73351d6b73b492f2b73e962cf457165c2"
-etag: "sha256-3fa449d1ddde26223502c6576da3ab239be9af708b1abffc810cfc50cb56ee54"
+mirror_sha256: "0dbe443b431beb54916ed57703134e48379b2e6ce5d0a97c9509b50eba2cc598"
+etag: "sha256-be409ba6d27f82b7d395de52943d12f04acdad4390c04634ae0c6ba7eb981a1b"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§5.1~§5.7, Rationale "Engine Raw Config Exposure"), `spec/4-nodes/_product-overview.md` (§11 ENG-RC-01~04) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -113,8 +113,6 @@ interface NodeHandlerOutput {
 | `$node["IfElse"].port` | 실행 때 고른 포트(`'true'` 또는 `'false'`) |
 | `$node["Form"].status` | `'waiting_for_input'` 같은 흐름 지시 상태 |
 
-표현식이 든 필드는 `.config.*` 에서 원본을, `.output.*` 에서 평가 결과를 얻는다. 표현식이 없는 필드(예: `mode`, `chartType`)는 두 값이 같으므로 `.config.*` 만 써도 된다.
-
 `nodeKey` 는 노드 라벨(겹치면 `#N` 접미사)과 노드 UUID 를 모두 받는다. `.output`·`.config`·`.meta`·`.port`·`.status` 밖의 필드는 정의하지 않는다. 라벨 규칙은 [표현식 언어](../CLE-WF/CLE-WF-EXPR.md) 에 있다.
 
 현재 구현은 실행 컨텍스트의 `structuredOutputCache` 에 있는 노드 출력 다섯 필드 객체를 노출하고 그 캐시가 없을 때만 `{ output: <평평한 출력> }` 으로 대신한다.
@@ -152,9 +150,15 @@ return {
 
 ```ts
 interface NodeHandlerRegistry {
-  register(nodeType: string, handler: NodeHandler, metadata?: NodeTypeMetadata): void;
+  register(
+    nodeType: string,
+    handler: NodeHandler,
+    metadata?: NodeTypeMetadata,
+    capabilities?: Pick<NodeComponentMetadata, 'supportsConversation'>,
+  ): void;
   get(nodeType: string): NodeHandler;
   getMetadata(nodeType: string): NodeTypeMetadata; // 등록되지 않은 metadata 는 { kind: 'standard' } 를 돌려준다
+  supportsConversation(nodeType: string): boolean; // 대화 노드인지. 등록되지 않은 유형은 false
   assertConsistency(): void;                       // 부팅 때 등록 일관성 검증
 }
 ```
@@ -177,6 +181,7 @@ interface NodeHandlerRegistry {
 | `trigger` | 워크플로우 진입점 | `manual_trigger` |
 
 - `getMetadata(type)` 는 메타데이터가 없는 유형에 `{ kind: 'standard' }` 를 돌려준다. 그래서 dispatch 분기가 명시 분기 없이도 안전하게 동작한다.
+- `kind` 는 실행 경로만 정한다. 대화 노드인지는 노드 정의의 `supportsConversation` 이 정하고 `register` 의 네 번째 인자로 받는다. 이 속성과 `supportsLastTurnRetry` 의 뜻은 [노드 정의 속성](../CLE-NODE/CLE-NODE-ARCH.md#노드-정의-속성) 에 있다.
 - **부팅 검증 `assertConsistency()`**: `onApplicationBootstrap` 에서 등록 일관성(등록된 모든 유형의 메타데이터 보유, 전용 executor 주입 등)을 검사한다. production 에서는 어기면 예외를 던지고 그 밖의 환경에서는 경고 로그만 남긴다.
 
 ## 표현식 해석 단계
@@ -191,8 +196,6 @@ interface NodeHandlerRegistry {
    - 숫자·불리언·null 은 그대로 둔다.
    - 한 번만 평가하고 결과를 다시 평가하지 않는다.
 3. `handler.execute(input, resolvedConfig, { ...context, rawConfig })` 로 실행한다. 이 실행 컨텍스트 복사본을 만드는 단위는 [핸들러용 실행 컨텍스트는 노드 실행마다 하나다](#핸들러용-실행-컨텍스트는-노드-실행마다-하나다) 에 있다.
-
-`context.rawConfig` 는 평가 전 원본 설정의 참조다. 핸들러가 `NodeHandlerOutput.config` 에코에 쓴다. 핸들러는 평가된 값으로 동작하고 에코는 원본을 지켜 뒤 노드의 `$node["X"].config.*` 와 `$node["X"].output.*` 가 서로 겹치지 않게 한다.
 
 ### 표현식 컨텍스트 구성
 

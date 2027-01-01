@@ -44,19 +44,26 @@ vi.mock("../../api/client", () => ({
 }));
 
 // Mock node-definitions
-vi.mock("../../node-definitions", () => ({
-  getNodeDefinition: (type: string) => {
-    const defs: Record<string, { category: string }> = {
-      table: { category: "presentation" },
-      chart: { category: "presentation" },
-      form: { category: "presentation" },
-      if_else: { category: "logic" },
-      http_request: { category: "integration" },
-      manual_trigger: { category: "trigger" },
-    };
-    return defs[type] ?? { category: "unknown" };
-  },
-}));
+vi.mock("../../node-definitions", async () => {
+  const { NODE_CAPABILITIES } = await import("@/test/node-capabilities");
+  return {
+    getNodeDefinition: (type: string) => {
+      const defs: Record<string, { category: string } | undefined> = {
+        table: { category: "presentation" },
+        chart: { category: "presentation" },
+        form: { category: "presentation" },
+        if_else: { category: "logic" },
+        http_request: { category: "integration" },
+        manual_trigger: { category: "trigger" },
+      };
+      return {
+        category: "unknown",
+        ...defs[type],
+        ...NODE_CAPABILITIES[type],
+      };
+    },
+  };
+});
 
 const { mockGetById } = vi.hoisted(() => ({ mockGetById: vi.fn() }));
 vi.mock("../../api/executions", () => ({
@@ -624,6 +631,62 @@ describe("useExecutionEvents", () => {
     const results = useExecutionStore.getState().nodeResults;
     expect(results).toHaveLength(1);
     expect(results[0].startedAt).toBe("2026-05-09T00:20:39.100Z");
+  });
+
+  // 실행 상세 화면은 노드 정의를 받은 뒤에 ID 를 넘긴다(CLE-EXEC-PREVIEW-STORE). 그 사이의 이벤트는 구독 전이라 오지
+  // 않고, 구독 직후 서버가 보내는 스냅샷에 그동안 바뀐 상태가 모두 들어 있다.
+  it("ID 를 늦게 받으면 그때 구독하고 스냅샷과 이벤트를 온 순서대로 반영한다", async () => {
+    const { rerender } = renderHook(
+      ({ executionId }: { executionId: string | null }) =>
+        useExecutionEvents({ executionId }),
+      { initialProps: { executionId: null as string | null } },
+    );
+    await act(async () => {});
+    expect(mockClient.subscribe).not.toHaveBeenCalled();
+    expect(mockClient.on).not.toHaveBeenCalled();
+
+    rerender({ executionId: "exec-1" });
+    await waitFor(() =>
+      expect(mockClient.subscribe).toHaveBeenCalledWith("execution:exec-1"),
+    );
+    const row = (id: string, type: string, status: string) => ({
+      id: `ne-${id}`,
+      executionId: "exec-1",
+      nodeId: id,
+      status,
+      error: null,
+      startedAt: "2026-04-01T00:00:00Z",
+      node: { id, type, label: id },
+    });
+    act(() =>
+      emitSnapshot(
+        createMockExecution({
+          nodeExecutions: [
+            row("fetch", "http_request", "completed"),
+            row("agent", "ai_agent", "running"),
+          ],
+        }),
+      ),
+    );
+    expect(
+      useExecutionStore.getState().nodeStatuses.get("fetch")?.status,
+    ).toBe("completed");
+
+    act(() =>
+      getHandler("execution.waiting_for_input")({
+        waitingNodeId: "agent",
+        waitingNodeType: "ai_agent",
+        nodeOutput: {
+          conversationConfig: {
+            messages: [{ role: "user", content: "안녕하세요" }],
+          },
+        },
+      }),
+    );
+    const state = useExecutionStore.getState();
+    expect(state.nodeStatuses.get("fetch")?.status).toBe("completed");
+    expect(state.waitingNodeId).toBe("agent");
+    expect(state.waitingInteractionType).toBe("ai_conversation");
   });
 
   it("binds the execution.snapshot handler", () => {

@@ -119,6 +119,8 @@ class GuardReviewBeforePushMainTest(unittest.TestCase):
         # envelope, which `test_pretooluse_hook_output.py` covers on its own.
         shutil.copy(_harness.HOOKS_DIR / "_lib" / "hook_output.py",
                     os.path.join(self.hooks_dir, "_lib", "hook_output.py"))
+        shutil.copy(_harness.HOOKS_DIR / "_lib" / "hook_input.py",
+                    os.path.join(self.hooks_dir, "_lib", "hook_input.py"))
         self._write(os.path.join(self.hooks_dir, "_lib", "review_guard.py"), _REVIEW_STUB)
 
     def _write(self, path, content):
@@ -591,8 +593,8 @@ class DetectionSurvivesABroken_libTest(unittest.TestCase):
         return _harness.pretooluse_context(r.stdout)
 
     def _break_every_lib_module(self):
-        """`_lib` 의 세 모듈을 전부 import 불가로 만든다 — 최악의 경우."""
-        for name in ("review_guard.py", "failopen_state.py", "hook_output.py"):
+        """훅이 쓰는 `_lib` 모듈을 전부 import 불가로 만든다 — 최악의 경우."""
+        for name in ("review_guard.py", "failopen_state.py", "hook_output.py", "hook_input.py"):
             self._write(name, "raise RuntimeError('_lib is broken')\n")
 
     def test_a_push_is_still_recognised_when_every_gate_import_fails(self):

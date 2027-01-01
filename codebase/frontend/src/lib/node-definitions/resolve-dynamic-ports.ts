@@ -1,5 +1,6 @@
 import {
   ERROR_PORT_ID,
+  readPortEntries,
   resolveButtonPortId,
   resolveStablePortId,
   routesToErrorPort,
@@ -24,7 +25,7 @@ type CaseEntry = { id: string; label: string };
 type CategoryEntry = { id?: string; name: string };
 type ConditionEntry = { id: string; label: string };
 type ButtonEntry = { id: string; label: string; type: string };
-type CarouselItem = { title?: string; buttons?: ButtonEntry[] };
+type CarouselItem = { title?: string; buttons?: unknown };
 
 function parallelBranchPorts(config: Record<string, unknown>): DynamicPortDefinition[] {
   const branchCount = Math.max(2, Math.min(16, Math.floor(
@@ -39,7 +40,7 @@ function parallelBranchPorts(config: Record<string, unknown>): DynamicPortDefini
 }
 
 function switchPorts(config: Record<string, unknown>): DynamicPortDefinition[] {
-  const cases = (config.cases as CaseEntry[] | undefined) ?? [];
+  const cases = readPortEntries<CaseEntry>(config.cases);
   // id 누락 case 는 드롭하지 않고 `case_${i}` fallback id 를 부여한다 —
   // 드롭하면 UI 에 out-port 핸들이 사라져 사용자가 배선 자체를 못 한다.
   // fallback id 가 이후 유저 편집으로 커스텀 id 로 교체될 때까지 안정적인
@@ -56,7 +57,7 @@ function classifierCategoriesPorts(
   config: Record<string, unknown>,
   spec: Extract<DynamicPortsSpec, { kind: "classifier-categories" }>,
 ): DynamicPortDefinition[] {
-  const categories = (config.categories as CategoryEntry[] | undefined) ?? [];
+  const categories = readPortEntries<CategoryEntry>(config.categories);
   const catPorts = categories.map<DynamicPortDefinition>((c, i) => ({
     id: resolveStablePortId(c.id, `class_${i}`),
     label: c.name || `Category ${i + 1}`,
@@ -94,8 +95,9 @@ function aiAgentConditionalPorts(
   config: Record<string, unknown>,
   spec: Extract<DynamicPortsSpec, { kind: "ai-agent-conditional" }>,
 ): DynamicPortDefinition[] {
-  const conditions =
-    (config[spec.conditionsField] as ConditionEntry[] | undefined) ?? [];
+  const conditions = readPortEntries<ConditionEntry>(
+    config[spec.conditionsField],
+  );
   // switchPorts 와 동일한 정책: id 누락 condition 은 드롭하지 않고
   // `cond_${i}` fallback 부여. "조건이 전혀 없음" 분기는 conditions 배열
   // 길이 기준 — id 누락으로 fallback 처리된 경우도 실제 의도된 분기로
@@ -142,44 +144,43 @@ function presentationButtonPorts(
   spec: Extract<DynamicPortsSpec, { kind: "presentation-buttons" }>,
   fallbackOutputs: PortDefinition[],
 ): DynamicPortDefinition[] {
-  const globalButtons = (config.buttons as ButtonEntry[] | undefined) ?? [];
+  const globalButtons = readPortEntries<ButtonEntry>(config.buttons);
+  // 캐러셀의 항목별 버튼은 정적 모드에서만 포트가 된다.
+  const items =
+    spec.supportsItems && config.mode === "static"
+      ? readPortEntries<CarouselItem>(config.items)
+      : [];
+  const itemButtons = spec.supportsItemButtons
+    ? readPortEntries<ButtonEntry>(config.itemButtons)
+    : [];
   const portDefs: DynamicPortDefinition[] = [];
 
   // button.id 가 schema 상 optional 이라 LLM 이 생략해 들어오는 경우가 있다.
   // 빈 id 인 채로 두면 dedupeById 가 모두 필터해 캔버스에서 outport 가
   // 사라진다. 경로 기반의 deterministic fallback id 를 부여한다. 사용자가
   // 이후 설정 UI 에서 id 를 수정하면 explicit 값이 우선된다.
-  if (spec.supportsItems) {
-    if (config.mode === "static" && Array.isArray(config.items)) {
-      const items = config.items as CarouselItem[];
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        if (!item.buttons) continue;
-        for (let j = 0; j < item.buttons.length; j++) {
-          const b = item.buttons[j];
-          if (b.type !== "port") continue;
-          portDefs.push({
-            id: resolveButtonPortId(b.id, `items_${i}_btn_${j}`),
-            label: b.label || "Button",
-            type: "data",
-            group: item.title || "Item",
-          });
-        }
-      }
-    }
-  }
-  if (spec.supportsItemButtons && Array.isArray(config.itemButtons)) {
-    const itemButtons = config.itemButtons as ButtonEntry[];
-    for (let i = 0; i < itemButtons.length; i++) {
-      const b = itemButtons[i];
+  for (let i = 0; i < items.length; i++) {
+    const buttons = readPortEntries<ButtonEntry>(items[i].buttons);
+    for (let j = 0; j < buttons.length; j++) {
+      const b = buttons[j];
       if (b.type !== "port") continue;
       portDefs.push({
-        id: resolveButtonPortId(b.id, `itemBtn_${i}`),
+        id: resolveButtonPortId(b.id, `items_${i}_btn_${j}`),
         label: b.label || "Button",
         type: "data",
-        group: "Item",
+        group: items[i].title || "Item",
       });
     }
+  }
+  for (let i = 0; i < itemButtons.length; i++) {
+    const b = itemButtons[i];
+    if (b.type !== "port") continue;
+    portDefs.push({
+      id: resolveButtonPortId(b.id, `itemBtn_${i}`),
+      label: b.label || "Button",
+      type: "data",
+      group: "Item",
+    });
   }
 
   for (let i = 0; i < globalButtons.length; i++) {
@@ -194,17 +195,10 @@ function presentationButtonPorts(
 
   if (portDefs.length > 0) return portDefs;
 
-  const itemsHaveLink =
-    !!spec.supportsItems &&
-    config.mode === "static" &&
-    Array.isArray(config.items) &&
-    (config.items as CarouselItem[]).some((item) =>
-      item.buttons?.some((b) => b.type === "link"),
-    );
-  const itemButtonsHaveLink =
-    !!spec.supportsItemButtons &&
-    Array.isArray(config.itemButtons) &&
-    (config.itemButtons as ButtonEntry[]).some((b) => b.type === "link");
+  const itemsHaveLink = items.some((item) =>
+    readPortEntries<ButtonEntry>(item.buttons).some((b) => b.type === "link"),
+  );
+  const itemButtonsHaveLink = itemButtons.some((b) => b.type === "link");
   const globalHasLink = globalButtons.some((b) => b.type === "link");
 
   if (globalHasLink || itemButtonsHaveLink || itemsHaveLink) {

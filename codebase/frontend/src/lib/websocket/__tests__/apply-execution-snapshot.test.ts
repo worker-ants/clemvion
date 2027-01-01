@@ -24,17 +24,24 @@ import { usedDefaultOutput } from "@/lib/executions/used-default-output";
 import { makeSystemErrorItem } from "../execution-event-payload";
 import type { ExecutionData } from "../../api/executions";
 
-vi.mock("../../node-definitions", () => ({
-  getNodeDefinition: (type: string) => {
-    const defs: Record<string, { category: string }> = {
-      carousel: { category: "presentation" },
-      form: { category: "presentation" },
-      ai_agent: { category: "ai" },
-      manual_trigger: { category: "trigger" },
-    };
-    return defs[type] ?? { category: "unknown" };
-  },
-}));
+vi.mock("../../node-definitions", async () => {
+  const { NODE_CAPABILITIES } = await import("@/test/node-capabilities");
+  return {
+    getNodeDefinition: (type: string) => {
+      const defs: Record<string, { category: string } | undefined> = {
+        carousel: { category: "presentation" },
+        form: { category: "presentation" },
+        ai_agent: { category: "ai" },
+        manual_trigger: { category: "trigger" },
+      };
+      return {
+        category: "unknown",
+        ...defs[type],
+        ...NODE_CAPABILITIES[type],
+      };
+    },
+  };
+});
 
 /**
  * 실행 응답. 서버는 실행을 끝낼 때 종료 시각을 늘 적으므로 끝난 상태에는 기본으로 채운다. `failed` 인데

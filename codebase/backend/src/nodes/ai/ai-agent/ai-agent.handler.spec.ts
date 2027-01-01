@@ -2796,6 +2796,33 @@ describe('AiAgentHandler', () => {
       expect(condition.label).toBe('Refund');
     });
 
+    it('형식에 맞지 않는 조건 ID 는 화면의 포트로 보내고 출력에는 적힌 ID 를 싣는다', async () => {
+      mockLlmService.chat.mockResolvedValueOnce({
+        content: '환불로 안내합니다.',
+        toolCalls: [{ id: 'tc-1', name: 'cond___', arguments: '{}' }],
+        usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+        model: 'gpt-4o',
+        finishReason: 'tool_calls',
+      });
+
+      const routed = await handler.execute(
+        {},
+        {
+          ...conditionConfig,
+          conditions: [
+            ...conditionConfig.conditions,
+            { id: '환불', label: '환불', prompt: '환불 요청' },
+          ],
+        },
+        baseContext,
+      );
+
+      expect(routed).toMatchObject({
+        port: 'cond_2',
+        output: { result: { condition: { id: '환불' } } },
+      });
+    });
+
     // CLE-T-AMTCYH — `mode` 의 기본값은 single_turn 이다(CLE-NODE-AGENT-CONFIG). 설정에 적지 않아도 단일 턴 에코에는
     // `single_turn` 이 실린다(CLE-NODE-AGENT-OUTPUT-SINGLE 「단일 턴 조건 매칭」).
     it('mode 를 적지 않은 단일 턴이 조건 포트로 끝나도 config.mode 는 single_turn 이다', async () => {

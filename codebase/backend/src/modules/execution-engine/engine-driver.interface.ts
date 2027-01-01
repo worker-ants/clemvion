@@ -208,7 +208,7 @@ export interface AiTurnEngineDriver
     resumeState: Record<string, unknown> | undefined,
   ): Record<string, unknown> | undefined;
 
-  /** `_resumeCheckpoint` 저장·재개 허용 노드 타입 가드(§1.3 allow-list). */
+  /** `_resumeCheckpoint` 를 저장하고 재개할 수 있는 노드 타입인지. 노드 정의의 `supportsConversation` 을 본다. */
   isCheckpointEligibleNodeType(t: string): boolean;
 
   /**

@@ -2,19 +2,19 @@
 id: "CLE-NODE-LOGIC-COMMON-OUTPUT"
 title: "Logic 노드 공통 — 반복 · 병렬 출력과 엔진 덮어쓰기"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-LOGIC-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC", "CLE-NODE-LOGIC-COMMON"]
 area: "CLE-NODE-LOGIC"
-content_hash: "b323d475d0e7289873edb8b4a7851c077a6c29b9e3e0dfffa62538e9bccd67b0"
+content_hash: "9f7c9c9999d7608c7397b43a601d2c2f2a44fd57c98fa8732b8faa68403eb529"
 read_as: "approved_fallback"
-task: "CLE-T-1639BP"
+task: "CLE-T-2YDAQQ"
 source_paths: []
-mirror_sha256: "0ee13894ecefc9fe1c235552e0c04df08452a6fb456a4c9e42417e2a8a6e2f5f"
-etag: "sha256-27140d33aa980d56357b75542b4b433d878a3ff8bba75f809afbaedbee8e2527"
+mirror_sha256: "431f86ac7fbd733138cc98e09a332d4425e425330afc600f5fed335529391fae"
+etag: "sha256-b9206ea3478f147122e863eb6b149e3e326e239e4b76f9b3cfa6f913e386dcd7"
 ---
 ## 개요
 
@@ -29,6 +29,7 @@ etag: "sha256-27140d33aa980d56357b75542b4b433d878a3ff8bba75f809afbaedbee8e2527"
 3. 한 노드에서 `config.errorPolicy` 와 `config.errorHandling` 을 같은 뜻으로 섞어 쓰지 않는다. ForEach · Map · Parallel 에는 두 키가 함께 있을 수 있다. 현재 구현은 이 세 노드의 `config.errorHandling` 을 그 노드의 핸들러 호출이 실패할 때만 적용한다. 반복 회차나 병렬 분기를 실행하는 단계에서 그 노드 자신이 실패하면 `config.errorHandling` 을 적용하지 않는다. 다만 Parallel 은 `config.errorPolicy` 가 비었을 때만 `config.errorHandling.policy` 를 읽어 항목 에러 정책 값으로 바꿔 쓴다([Parallel 노드](CLE-NODE-PARALLEL.md)). Logic 노드도 다른 노드처럼 에러 처리 정책 다섯 가지를 모두 고를 수 있다. 카테고리로 선택지를 막지 않는다([Logic 노드의 에러 처리 정책 선택지를 막지 않는다](CLE-NODE-LOGIC-COMMON.md#logic-노드의-에러-처리-정책-선택지를-막지-않는다)).
 4. 설정 패널은 ForEach · Map · Parallel 의 `config.errorPolicy` 를 에러 처리 정책으로 옮기지 않는다. 저장할 때 지우지도 않는다(`node-settings-panel.tsx` 의 `ITEM_ERROR_POLICY_NODE_TYPES`). 다른 노드에서 이 키를 옛 키로 보고 옮기는 규칙과 결정 근거는 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#레거시-평면-키-이전-범위를-좁힌-이유) 에 있다.
 5. 에러 처리 정책이 "에러 포트로 라우팅" 일 때 노드에 생기는 동적 에러 포트는 노드 공통 규칙이고 [노드 포트와 설정 패널](../CLE-WF/CLE-WF-NODEPANEL.md) 이 정한다. 고정 `error` 포트가 없는 Logic 노드도 이 정책을 고르면 동적 에러 포트가 생기고 `error` 연결선을 이을 수 있다. 노드가 실패하면 엔진은 이 연결선으로 보낸다. 연결선이 없으면 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅) 의 연결선이 없을 때 규칙을 따른다. 각 Logic 노드 문서의 "에러 포트 · 동적 포트를 두지 않는다" 요구는 노드 정의에 둔 고정 포트와 데이터 동적 포트만 가리킨다. 에러 처리 정책으로 생기는 동적 에러 포트는 이 규칙과 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md) 을 따른다.
+6. 사용자 실행 중지, 서버 쪽 중단, 동기 서브 워크플로우 시간 한도로 끊긴 실패는 ForEach · Map · Parallel 의 항목 에러 정책을 따르지 않는다. 정책이 `skip` 이나 `continue` 여도 계속하지 않고 실패 정보도 모으지 않는다([취소 에러 분류](../CLE-EXEC/CLE-EXEC-CANCEL-CLASSIFY.md#취소-에러-분류) 규칙 21 · 23). 결과를 기다리는 자식 실행의 입력 대기는 [그쪽 규칙](../CLE-EXEC/CLE-EXEC-AWAIT.md#입력-대기를-허용하지-않는다)을 따른다.
 
 **Map / ForEach** — `stop` / `skip` / `continue` (`map.schema.ts`, `foreach.schema.ts`):
 

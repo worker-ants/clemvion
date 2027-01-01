@@ -75,8 +75,6 @@ jobs:
         #
         # 어시스턴트 에러 코드 표(`workflow-assistant-stream-errors.spec.ts`).
         codebase/frontend/src/components/editor/assistant-panel/assistant-message.tsx
-        # 대화 노드 · 마지막 턴 재시도를 받는 노드의 목록(`node-capability-frontend-copy.spec.ts`).
-        codebase/frontend/src/lib/node-definitions/node-types.ts
         # 통합 참조 목록(`node-integration-refs.spec.ts`).
         codebase/frontend/src/lib/integrations/node-integration-refs.ts
         # 절차집과 노드 설정 패널의 연결 서비스 목록(`sop-connections.spec.ts`).

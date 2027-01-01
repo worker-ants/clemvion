@@ -43,17 +43,12 @@ import {
 } from '../../nodes/core/graph-warning-rule';
 import {
   type ClearedIntegrationRef,
-  assertNodeIntegrationRefsUsable,
   clearUnusableNodeIntegrationRefs,
 } from '../integrations/node-integration-ref-check';
 import {
-  assertSopAgentConfigShapes,
-  assertSopAgentConfigsSavable,
-} from '../integrations/sop-agent-config-check';
-import {
-  type WorkflowNodeSaveCheckNode,
-  assertWorkflowNodeConfigsSavable,
-} from './workflow-node-save-check';
+  assertImportedNodesSavable,
+  assertNodesSavable,
+} from './assert-nodes-savable';
 import {
   BACKEND_GRAPH_WARNING_EVALUATORS,
   type BackendGraphWarningContext,
@@ -579,16 +574,13 @@ export class WorkflowsService {
     // workspace — the legacy-data escape that `restoreVersion` gets does not
     // apply, so the reserved-name gate is always on here.
     this.validateReservedVariableNames(dto.nodes);
-    const checkedNodes: WorkflowNodeSaveCheckNode[] = dto.nodes.map(
-      (node, i) => ({
+    assertImportedNodesSavable(
+      dto.nodes.map((node, i) => ({
         type: node.type,
         config: node.config,
         fieldPrefix: `nodes[${i}].`,
-      }),
+      })),
     );
-    assertSopAgentConfigShapes(checkedNodes);
-    // 가져온 JSON 은 새 데이터라 워크플로우 호출 노드의 `identity` 입력 매핑도 거부한다(REQ-SUBWF-033).
-    assertWorkflowNodeConfigsSavable(checkedNodes);
 
     // Validate unique labels in imported nodes
     const seen = new Set<string>();
@@ -895,7 +887,7 @@ export class WorkflowsService {
   /**
    * 캔버스 노드의 통합 참조를 저장된 노드와 비교해 경로 규칙대로 다룬다(CLE-PLAT-DATA-INTREF 「통합 참조」). 워크플로우 행을 잠근 뒤
    * 같은 트랜잭션에서 부른다. 저장된 노드의 유형이 기준이다(`syncNodes` 는 저장된 노드의 유형을 바꾸지 않는다).
-   * 저장(`save`)에서는 SOP 에이전트 노드의 저장 검증과 워크플로우 호출 노드의 `identity` 입력 매핑 거부도 여기서 건다.
+   * 저장(`save`)에서는 노드 유형별 저장 검증도 여기서 건다({@link assertNodesSavable}).
    */
   private async applyIntegrationRefRules(
     manager: EntityManager,
@@ -925,19 +917,12 @@ export class WorkflowsService {
     });
     const workflowAuthorId = workflow.createdBy ?? null;
     if (origin === 'save') {
-      await assertNodeIntegrationRefsUsable(manager, this.logger, {
+      await assertNodesSavable(manager, this.logger, {
         workspaceId,
         workflowAuthorId,
         saverId: userId,
         nodes: refNodes,
       });
-      // 통합 참조 검사를 통과한 연결만 서비스 유형 · 기준 URL 을 본다(CLE-NODE-SOP-CONFIG 「저장 검증」).
-      await assertSopAgentConfigsSavable(manager, {
-        workspaceId,
-        nodes: refNodes,
-      });
-      // 이미 저장된 매핑도 다음 저장에서 거부한다(REQ-SUBWF-033, CLE-NODE-SUBWF 「고객 식별」).
-      assertWorkflowNodeConfigsSavable(refNodes);
       return { nodes, clearedIntegrationRefs: [] };
     }
     const { configs, cleared } = await clearUnusableNodeIntegrationRefs(

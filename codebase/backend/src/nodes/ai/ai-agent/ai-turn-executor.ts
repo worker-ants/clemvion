@@ -39,6 +39,7 @@ import type {
 import {
   AiConditionEvaluator,
   type ConditionDef,
+  type MatchedCondition,
 } from './ai-condition-evaluator';
 import { appendPresentations } from './presentation-history';
 import { isRenderToolName } from './tool-providers/render-tool-provider';
@@ -3925,7 +3926,7 @@ export class AiTurnExecutor {
    * Build condition-triggered output with port routing.
    */
   private buildConditionOutput(
-    condition: ConditionDef,
+    condition: MatchedCondition,
     reason: string,
     messages: ChatMessage[],
     turnCount: number,
@@ -4018,7 +4019,7 @@ export class AiTurnExecutor {
           : {}),
         turnDebug: turnDebugHistory ?? [],
       },
-      port: condition.id,
+      port: condition.portId,
       status: 'ended',
     };
   }

@@ -35,6 +35,8 @@ function normalizeResponse(raw: NodeDefinitionResponse): NodeDefinition {
     dynamicPorts: raw.metadata.dynamicPorts,
     summaryTemplate: raw.metadata.summaryTemplate,
     supportsDryRun: raw.metadata.supportsDryRun,
+    supportsConversation: raw.metadata.supportsConversation,
+    supportsLastTurnRetry: raw.metadata.supportsLastTurnRetry,
     warningRules: raw.metadata.warningRules,
     defaultConfig: raw.defaultConfig ?? {},
     configSchema: raw.configSchema,

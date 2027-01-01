@@ -578,7 +578,7 @@ class PromptPayloadIntegrationTest(unittest.TestCase):
             yield current, block, int(m.group(1)), rest
 
     def test_every_reviewer_prompt_carries_the_legend(self):
-        """Not just the router's — the reviewer path builds its header separately."""
+        """The router prompt is exempt: it lists files and carries no code to cite."""
         _, prompts = self._prepare_commit()
         reviewer_prompts = [n for n in prompts if n != "_router.md"]
         self.assertGreater(len(reviewer_prompts), 3, "no reviewer prompts to check")
@@ -587,7 +587,6 @@ class PromptPayloadIntegrationTest(unittest.TestCase):
                 "위치 표기 규약", prompts[name],
                 f"{name}: reviewer prompt is missing the gutter legend",
             )
-        self.assertIn("위치 표기 규약", prompts.get("_router.md", ""))
 
     def test_diff_blocks_are_annotated_and_correct(self):
         """Asserted separately from whole-file numbering: measured as a pair, one

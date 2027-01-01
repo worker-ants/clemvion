@@ -123,15 +123,20 @@ model: opus
        `in_review` 에서는 막히지 않는다.
      - 지적 수정 · 처분 · 테스트 재확인도 `in_review` 에서 이어 하고 그대로 done 으로 넘긴다. 처분 커밋이 아닌 구현을
        새로 하게 되면 `in_progress` 로 되돌린다.
-     - 그 밖의 대기(백그라운드 명령, 사람의 답)에서도 턴을 끝내기 전에 같은 heartbeat 로 리스를 채우고 `progress` 에
-       무엇을 기다리는지 적는다. Stop 훅이 「클레임을 해제한 뒤 끝낸다」며 막으면 해제하지 않고 다시 끝낸다. 이 훅은 한 번
-       막은 뒤 이어지는 종료는 막지 않는다. NERV 가 heartbeat 의 대기 선언(`awaiting`)을 배포하면 이 절차를 그 선언으로
-       바꾼다(NERV Task `CLE-T-AZ99JC`).
+     - 턴을 끝내기 전에 무엇을 기다리는지 선언한다:
+       `nerv_task_heartbeat(claim_id, lease_seconds=1800, awaiting={kind: background|user|approval, refs: [<대상 ID>]})`.
+       `background` 는 Workflow · 백그라운드 명령, `user` 는 사람의 답, `approval` 은 결재다. `until` 을 빼면 리스 만료까지다.
+       선언이 살아 있는 동안 Stop 훅은 클레임 해제를 요구하지 않는다. 리뷰 대기와 그 밖의 대기 모두 같다.
+     - 상태가 바뀌면 선언은 효력을 잃는다. 그래서 리뷰 대기의 순서는 heartbeat(리스) → `in_review` → heartbeat(`awaiting`)
+       이다. `awaiting` 없는 다음 heartbeat 가 선언을 지운다.
      - 턴이 끝난 세션은 heartbeat 를 보내지 못하므로 리스는 길어야 30분이다. 리스가 지나면 클레임이 닫히고
        `claimed` · `in_progress` 인 Task 는 `ready` 로 돌아간다. `in_review` 는 상태가 남고 `nerv_task_next` 에도 다시
        나오지 않지만 키를 아는 세션은 누구나 클레임할 수 있다.
-     - 그래서 알림을 받으면 먼저 `nerv_task_heartbeat` 로 클레임이 살아 있는지 확인한다. 실패하면 `nerv_task_claim` 으로
+     - 그래서 알림을 받으면 먼저 `awaiting` 없이 `nerv_task_heartbeat` 를 불러 클레임이 살아 있는지 확인한다. 실패하면 `nerv_task_claim` 으로
        되찾는다. 다른 세션이 이미 가져갔으면 이어 하지 않고 사용자에게 알린다.
+   - **기다리는 동안 이 워크트리에서 뮤테이션을 돌리지 않는다.** 리뷰어와 checker 는 같은 작업 트리를 읽는다. 그동안
+     main 이 코드를 일부러 깨면 리뷰어는 그 상태를 결함으로 보고한다. 2026-08-13 · 08-29 · 09-11 에 세 번 있었다. 필요하면
+     저장소 밖 사본에서 돌리거나 두 Workflow 가 모두 끝난 뒤에 돌린다. 리뷰어가 지킬 규칙은 리뷰 프롬프트에 따로 실린다.
    - **`--impl-done` 도 함께 띄운다**: 5 의 post-impl 일관성 검토를 리뷰와 같은 턴에 띄운다. 두 Workflow 는 서로 기다리지 않는다.
 2. **SUMMARY 판독** — Workflow 반환값을 `<session_dir>/SUMMARY.md` 에 기록(로컬)하고 전체 위험도·Critical/Warning 수를 확인.
 3. **역할별 NERV 제출 · 발견 받기** — 절차의 정본은 `code-review-agents` SKILL §4 다. 제출 도우미
@@ -145,11 +150,11 @@ model: opus
    ```
 
    부르기 전에 main 이 띄운 e2e 가 끝나 있어야 한다(TEST WORKFLOW 「e2e 는 리뷰와 함께 돈다」). 같은 워크트리의 e2e 는
-   같은 compose 프로젝트(Makefile `COMPOSE_PROJECT`)를 써서 applier 의 e2e 와 겹치면 둘 다 깨질 수 있다. applier 는
-   e2e 를 백그라운드로 띄우고 멈춰서 기다리므로 중간 알림(`waiting on its own background work`)이 먼저 올 수 있다.
-   처분은 STATUS line 이 든 마지막 보고를 받은 뒤에 한다. STATUS line 없이 「e2e 대기 중」으로 끝난 보고만 받았으면
-   applier 를 새로 부르지 않는다. 새 applier 는 돌고 있는 e2e 를 모르고 또 띄운다. 같은 applier 에 `SendMessage` 로
-   e2e 결과를 확인하고 이어 가라고 보낸다.
+   같은 compose 프로젝트(Makefile `COMPOSE_PROJECT`)를 써서 applier 의 e2e 와 겹치면 둘 다 깨질 수 있다. 처분은
+   `STATUS=` 로 시작하는 줄이 든 보고를 받은 뒤에 한다. `E2E_WAITING` 만 왔으면 아직 끝나지 않은 것이다. 완료 알림을
+   기다리고, 더 오지 않으면 같은 applier 에 `SendMessage` 로 e2e 결과를 확인하고 이어 가라고 보낸다. 그 applier 를 다시
+   깨울 수 없을 때만 같은 `session_dir` 로 새로 부른다. 비대화형 실행(`claude -p`)이면 prompt 에 `e2e=foreground` 를
+   한 줄 더한다. applier 의 동작은 [`resolution-applier.md`](../../agents/resolution-applier.md) §반환 형식 · §4 에 있다.
 
    applier 는 코드를 고쳐 발견마다 커밋하고, **처분 목록**(`<session_dir>/_dispositions.json`)을 돌려준다.
    NERV 에는 쓰지 않는다(결정 D9). main 은 `nerv_review_handoff.py check` 로 검사하고 `pending --out` 이
@@ -163,7 +168,7 @@ model: opus
      없이 통과시킨다(발견 여럿이면 `finding <ID> · <ID>` 를 한 문단에). fix 커밋은 다시 리뷰되지 않는다.
      처분과 무관한 `codebase/**` 커밋을 더했거나 rebase 로 라운드 head 가 사라졌으면 지금 HEAD 로 다시
      제출한다(SKILL §4 "라운드 뒤 커밋"). 기준 브랜치를 따라잡을 때 `git merge origin/main` 은 라운드를
-     유지한다(충돌을 손으로 푼 `codebase/**` 변경이 없을 때). rebase 는 재리뷰가 든다. 그 라운드에 필요한 역할(필수 6역할과 변경 종류에 따라 붙는 강제 리뷰어)은 `code-review-agents` SKILL §5 를 본다.
+     유지한다(그 merge 가 새로 들인 `codebase/**` 변경이 없을 때. SKILL §4 「라운드 뒤 커밋」). rebase 는 재리뷰가 든다. 그 라운드에 필요한 역할(필수 6역할과 변경 종류에 따라 붙는 강제 리뷰어)은 `code-review-agents` SKILL §5 를 본다.
    - **SPEC-DRIFT 처리**: `[SPEC-DRIFT]` 발견사항(구현이 spec 을 의도적으로 개선해 spec 이 낡음)은 resolution-applier 가 코드를 되돌리지 않고 `ESCALATE=spec` 과 제안 파일(`spec_proposals`)로 돌려준다. main 은 그 발견을 처분하지 않은 채 NERV 스펙 초안을 쓴다(`/nerv:spec edit`). 제출 전 검토(`nerv_spec_check` + `/consistency-check --spec <초안 본문 파일>`)를 거쳐 `BLOCK: NO` 면 검토 요청하고, 초안 저장의 `spec_version_id` 로 그 발견을 `spec_change` 처분한다. 초안을 쓸 수 없으면 `escalated`(`escalate_reason=spec`)로 넘긴다. 저장소 `spec/` 에는 쓰지 않는다(미러는 승인 뒤 구현 PR 이 pull 한다). 이것이 "구현 중 개선된 flow 가 spec 에 역류" 하는 정식 경로다.
      - **승인 대기 중**: 초안이 승인되기 전에는 대조 대상이 옛 본문이라 같은 drift 가 다음 `--impl-done` 에서 다시 나온다. 그 발견도 `spec_change`(초안 저장의 `spec_version_id`)로 처분한다. 실측(2026-10-01): 승인본이 **없는** 문서는 `pull.py --task` 가 초안을 받았다(`read_as: "approved_fallback"`). 승인본이 있는 문서의 동작은 아직 재지 않았다.
 5. **post-impl 일관성 검토** — `/consistency-check --impl-done <scope>` 를 돌려 켜진 checker 결과를

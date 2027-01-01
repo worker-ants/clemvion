@@ -60,28 +60,31 @@ vi.mock("@/lib/api/sop-trace", () => ({
   sopTraceApi: { listAll: listAllSopTrace },
 }));
 
-vi.mock("@/lib/node-definitions", () => ({
-  getNodeDefinition: (type: string) => {
-    const defs: Record<string, { label: string; category: string }> = {
-      http_request: { label: "HTTP Request", category: "integration" },
-      table: { label: "Table", category: "presentation" },
-      form: { label: "Form", category: "presentation" },
-      template: { label: "Template", category: "presentation" },
-      carousel: { label: "Carousel", category: "presentation" },
-      ai_agent: { label: "AI Agent", category: "ai" },
-      information_extractor: { label: "Information Extractor", category: "ai" },
-    };
-    return defs[type] ?? undefined;
-  },
-  getCategoryColor: (category: string) => {
-    const colors: Record<string, string> = {
-      integration: "#F97316",
-      presentation: "#EC4899",
-      ai: "#10B981",
-    };
-    return colors[category] ?? "#6B7280";
-  },
-}));
+vi.mock("@/lib/node-definitions", async () => {
+  const { NODE_CAPABILITIES } = await import("@/test/node-capabilities");
+  return {
+    getNodeDefinition: (type: string) => {
+      const defs: Record<string, { label: string; category: string }> = {
+        http_request: { label: "HTTP Request", category: "integration" },
+        table: { label: "Table", category: "presentation" },
+        form: { label: "Form", category: "presentation" },
+        template: { label: "Template", category: "presentation" },
+        carousel: { label: "Carousel", category: "presentation" },
+        ai_agent: { label: "AI Agent", category: "ai" },
+        information_extractor: { label: "Information Extractor", category: "ai" },
+      };
+      return defs[type] && { ...defs[type], ...NODE_CAPABILITIES[type] };
+    },
+    getCategoryColor: (category: string) => {
+      const colors: Record<string, string> = {
+        integration: "#F97316",
+        presentation: "#EC4899",
+        ai: "#10B981",
+      };
+      return colors[category] ?? "#6B7280";
+    },
+  };
+});
 
 const defaultProps = {
   isWaitingForm: false,

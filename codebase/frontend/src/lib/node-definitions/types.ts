@@ -172,6 +172,10 @@ export type NodeMetadata = {
    * 사용된다. 백엔드 `NodeComponentMetadata.supportsDryRun` 를 미러링.
    */
   supportsDryRun?: boolean;
+  /** 입력을 기다리며 여러 턴을 주고받는 대화 노드인지. 백엔드 `NodeComponentMetadata` 의 같은 이름 속성이다. */
+  supportsConversation?: boolean;
+  /** 마지막 턴 재시도를 받는지. 백엔드 `NodeComponentMetadata` 의 같은 이름 속성이다. */
+  supportsLastTurnRetry?: boolean;
   /**
    * SSOT declarative warnings shipped from the backend node schema. The
    * canvas badge is derived purely from running `evaluateWarnings(config,
@@ -380,6 +384,10 @@ export type NodeDefinition = {
   summaryTemplate?: SummaryTemplate;
   /** See {@link NodeMetadata.supportsDryRun}. */
   supportsDryRun?: boolean;
+  /** See {@link NodeMetadata.supportsConversation}. */
+  supportsConversation?: boolean;
+  /** See {@link NodeMetadata.supportsLastTurnRetry}. */
+  supportsLastTurnRetry?: boolean;
   /** See {@link NodeMetadata.warningRules}. */
   warningRules?: readonly WarningRule[];
   defaultConfig: Record<string, unknown>;

@@ -2,19 +2,19 @@
 id: "CLE-NODE-PARALLEL-EXEC"
 title: "Parallel 노드 — 실행 로직"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PARALLEL"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC", "CLE-NODE-PARALLEL"]
 area: "CLE-NODE-LOGIC"
-content_hash: "5a41dcb3110c530b64ff7d301c00d742703dc152101494b5bc968af4a5b15d31"
+content_hash: "b4d1e679dd2235d1a0518cc1b9ad975c9c050a8f06f61e398b4589ad2023e6da"
 read_as: "approved_fallback"
-task: "CLE-T-D39A94"
+task: "CLE-T-2YDAQQ"
 source_paths: []
-mirror_sha256: "68035785bc26775a205a0f0466e14da731b3d9566394d5930c72afe60832c2c3"
-etag: "sha256-e5866b09edfd05dbfde76b3e138adcf4b098a80eb5498cbc079bff43d2900171"
+mirror_sha256: "160f747ff37eeef1b6bb6a3a44f686b52c28d0fb206c1388421a7ac6ebed2055"
+etag: "sha256-ea181b97748a97743f525a7045580dd2b6b8277c6db43c6972aa1016856d396c"
 ---
 ## 개요
 
@@ -48,7 +48,7 @@ etag: "sha256-e5866b09edfd05dbfde76b3e138adcf4b098a80eb5498cbc079bff43d2900171"
    - `stop` (기본): 모든 병렬 분기가 끝나기를 기다린다. 실패한 병렬 분기가 있으면 번호가 가장 작은 병렬 분기의 에러를 던지고 Parallel 노드가 실패로 전이한다. 실패 뒤에도 다른 병렬 분기를 멈추지 않으므로 동시 실행 슬롯을 기다리던 병렬 분기도 시작한다. 실패 뒤 다른 병렬 분기를 멈추려면 `cancel-others-on-fail` 을 쓴다.
    - `continue`: 모든 병렬 분기가 끝나기를 기다린다. 실패한 병렬 분기 자리는 `null` 이고 실패 정보는 `output.skipped` 에 모인다([완료 시점](CLE-NODE-PARALLEL-OUTPUT.md#완료-시점-done-포트)). Parallel 노드는 `done` 포트로 끝난다. 실패한 노드의 실행 기록은 실패 상태로 남는다. Parallel 노드의 실행 기록에도 `skipped` 를 담은 완료 출력이 남는다([컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md#엔진-덮어쓰기)).
    - `cancel-others-on-fail`: 자기 그룹용 `AbortController` 를 만들어 병렬 분기 컨텍스트의 `abortSignal` 에 넣는다. 첫 병렬 분기가 실패하면 `controller.abort()` 를 부른다. 다른 병렬 분기의 외부 I/O 노드 가운데 취소 규칙을 따르는 노드(HTTP · DB · AI · Cafe24 · MakeShop)가 best-effort 로 정리한다. Email 은 보내기 전 abort 확인만 하고 이미 진행 중인 SMTP 전송은 끊지 않는다. 모든 병렬 분기가 끝나면 원인 에러를 Parallel 노드의 에러로 다시 던진다(Parallel 노드 실패). 상위 `context.abortSignal` 이 있으면 그 abort 도 이어서 전파한다. 노드별 신호 처리 규칙은 [노드 취소 §노드 핸들러 의무](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무) 가 정한다.
-   - 사용자 취소: 사용자가 실행을 취소하면 정책과 상관없이 취소 에러(`ExecutionCancelledError`)를 다시 던진다. 취소는 `output.skipped` 에 들어가지 않는다.
+   - 정책을 따르지 않는 중단: 사용자 실행 중지, 서버 쪽 중단, 동기 서브 워크플로우 시간 한도로 끊긴 실패는 정책과 상관없이 다시 던진다. `output.skipped` 에 들어가지 않는다([취소 에러 분류](../CLE-EXEC/CLE-EXEC-CANCEL-CLASSIFY.md#취소-에러-분류) 규칙 21 · 23).
 6. 모든 병렬 분기가 끝나면 엔진이 `output` 을 덮어쓰고 `done` 포트(`port: 'done'`, 단일 문자열)로 보낸다. 형태는 [완료 시점](CLE-NODE-PARALLEL-OUTPUT.md#완료-시점-done-포트) 이 정하고 `branches[i]` 를 고르는 규칙은 위 결과 노드 규칙이 정한다.
 
 ```mermaid

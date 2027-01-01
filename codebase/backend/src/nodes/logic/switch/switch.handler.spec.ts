@@ -1,5 +1,7 @@
 import { SwitchHandler } from './switch.handler.js';
 import { ExecutionContext } from '../../core/node-handler.interface.js';
+import { resolveEffectiveOutputPorts } from '../../../modules/workflow-assistant/tools/resolve-dynamic-ports';
+import { switchNodeMetadata } from './switch.schema.js';
 import { createEmptyConversationThread } from '../../../shared/conversation-thread/conversation-thread.types';
 
 describe('SwitchHandler', () => {
@@ -195,6 +197,47 @@ describe('SwitchHandler', () => {
         'cases[0].valueType must be one of: string, number, boolean',
       );
     });
+  });
+
+  // 화면의 포트는 resolveEffectiveOutputPorts 가 정한다. 연결선이 그 ID 로 저장되므로 실행도 같은 ID 를 골라야 한다
+  // (CLE-NODE-ARCH 「포트 정의 (PortDef)」).
+  describe('execute — 화면에 보이는 포트를 고른다', () => {
+    const cases = [
+      { id: 'vip', value: 'a' },
+      { id: ' trimmed ', value: 'b' },
+      { id: '한글', value: 'c' },
+      { id: 'x'.repeat(65), value: 'd' },
+      { id: '', value: 'e' },
+      { value: 'f' },
+    ];
+    const portsOnCanvas = resolveEffectiveOutputPorts(
+      { cases },
+      {
+        metadata: switchNodeMetadata,
+        ports: { inputs: [], outputs: [] },
+        configSchema: {},
+        defaultConfig: {},
+      },
+    ).map((p) => p.id);
+
+    it.each(cases.map((c, i) => [i, c] as const))(
+      '%i번째 케이스 %j',
+      async (i, matched) => {
+        const result = await handler.execute(
+          {},
+          { switchValue: matched.value, cases },
+          context,
+        );
+        expect(result).toMatchObject({
+          port: portsOnCanvas[i],
+          meta: { matchedCaseIndex: i },
+        });
+        // 설정에 적힌 ID 는 그대로 남긴다.
+        expect((result.meta as Record<string, unknown>).matchedCase).toBe(
+          matched.id,
+        );
+      },
+    );
   });
 
   describe('execute — mode: value', () => {

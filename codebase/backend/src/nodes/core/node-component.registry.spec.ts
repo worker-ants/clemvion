@@ -66,6 +66,15 @@ describe('NodeComponentRegistry', () => {
       expect(handlerRegistry.has('beta')).toBe(true);
     });
 
+    it('노드 정의에 선언한 대화 능력을 핸들러 레지스트리에 넘긴다', () => {
+      const chat = makeComponent('chat');
+      chat.metadata.supportsConversation = true;
+      registry.bootstrap([chat, makeComponent('plain')], deps);
+
+      expect(handlerRegistry.supportsConversation('chat')).toBe(true);
+      expect(handlerRegistry.supportsConversation('plain')).toBe(false);
+    });
+
     it('throws on duplicate component type', () => {
       expect(() =>
         registry.bootstrap([makeComponent('dup'), makeComponent('dup')], deps),
@@ -123,6 +132,23 @@ describe('NodeComponentRegistry', () => {
       const [def] = registry.listDefinitions();
       expect(def.inputSchema).toBeUndefined();
       expect(def.outputSchema).toBeUndefined();
+    });
+  });
+
+  describe('노드 정의 응답의 능력 속성', () => {
+    it('선언한 능력은 그대로 싣고 선언하지 않은 노드에는 싣지 않는다', () => {
+      const chat = makeComponent('chat');
+      chat.metadata.supportsConversation = true;
+      chat.metadata.supportsLastTurnRetry = true;
+      registry.bootstrap([chat, makeComponent('plain')], deps);
+
+      const [chatView, plainView] = registry.listDefinitions();
+      expect(chatView.metadata).toMatchObject({
+        supportsConversation: true,
+        supportsLastTurnRetry: true,
+      });
+      expect(plainView.metadata).not.toHaveProperty('supportsConversation');
+      expect(plainView.metadata).not.toHaveProperty('supportsLastTurnRetry');
     });
   });
 

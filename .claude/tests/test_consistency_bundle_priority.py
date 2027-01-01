@@ -1,4 +1,4 @@
-"""Which files survive the context budget — ordering, targets and corpora on the NERV mirror.
+"""Which files come first — ordering, targets and reference lists on the NERV mirror.
 
 `test_consistency_context_budget` pinned the *visibility* half of this problem:
 truncation cuts on file boundaries and names what it dropped. This file pins the
@@ -12,7 +12,7 @@ files — **eight times** across separate sessions, twice with no checker
 covering the target at all, so `BLOCK: NO` meant "never looked".
 Ordering is the part the harness can guarantee.
 
-Since 4e the target and both corpora are the NERV spec mirror (`spec/CLE-*`), the
+Since 4e the target and the reference documents are the NERV spec mirror (`spec/CLE-*`), the
 old tree is out (deleted in cutover stage 5), and the ranking signals are the
 branch's own changes, the claim's keys (`--focus`), the documents whose `## 구현 위치` covers a changed file
 (`--impl-done`) and the keys the target mentions. The plan-name signals left with
@@ -28,6 +28,7 @@ the orchestrator in-process collides on the name `_lib`.
 
 from __future__ import annotations
 
+import re
 import tempfile
 import textwrap
 import unittest
@@ -260,7 +261,7 @@ class ImplLocationTest(unittest.TestCase):
 
 
 class CollectContextOnTheMirrorTest(unittest.TestCase):
-    """`collect_context` builds the target and both corpora from the mirror, ranked."""
+    """`collect_context` builds the target text and the reference lists from the mirror, ranked."""
 
     def _ctx(self, setup="", **kw):
         return run_in_orchestrator(
@@ -273,10 +274,8 @@ class CollectContextOnTheMirrorTest(unittest.TestCase):
                 if args.spec:
                     args.spec = os.path.join(tmp, args.spec)
                 ctx = orch.collect_context(args, root)
-                # `priority_rels` is a list of paths, not a bundle — passed through as is.
-                emit({k: (heads(v) if isinstance(v, str) and k not in ("mode", "target_path")
-                          else v)
-                      for k, v in ctx.items()} | {"raw": ctx})
+                emit({"target_doc": heads(ctx["target_doc"]), "raw": ctx,
+                      **{k: [e["rel"] for e in v] for k, v in ctx["references"].items()}})
             """,
             {"setup": textwrap.dedent(setup), "kw": kw},
         )
@@ -286,7 +285,7 @@ class CollectContextOnTheMirrorTest(unittest.TestCase):
         self.assertEqual(ctx["target_doc"], ["spec/CLE-AAA/CLE-AAA-TWO.md"])
         self.assertEqual(sorted(ctx["conventions"]),
                          ["spec/CLE-ENG/CLE-ENG-OTHER.md", "spec/CLE-ENG/CLE-ENG-RULE.md"])
-        related = ctx["related_specs"]
+        related = ctx["specs"]
         self.assertIn("spec/CLE-VISION.md", related)
         self.assertNotIn("spec/CLE-AAA/CLE-AAA-TWO.md", related, "the target is not its own corpus")
         self.assertNotIn("spec/CLE-ENG/CLE-ENG-RULE.md", related, "conventions are their own corpus")
@@ -297,13 +296,13 @@ class CollectContextOnTheMirrorTest(unittest.TestCase):
 
     def test_focus_then_mentions_lead_the_corpora(self):
         ctx = self._ctx(impl_prep="CLE-AAA-TWO", focus="CLE-BBB-Y")
-        self.assertEqual(ctx["related_specs"][:2], ["spec/CLE-BBB/CLE-BBB-Y.md", "spec/CLE-BBB/CLE-BBB-X.md"])
+        self.assertEqual(ctx["specs"][:2], ["spec/CLE-BBB/CLE-BBB-Y.md", "spec/CLE-BBB/CLE-BBB-X.md"])
         self.assertEqual(ctx["conventions"][0], "spec/CLE-ENG/CLE-ENG-RULE.md")
         # The folder name in `../CLE-BBB/` is not a mention: no area document jumps the queue.
-        self.assertNotIn("spec/CLE-AAA/CLE-AAA.md", ctx["related_specs"][:2])
+        self.assertNotIn("spec/CLE-AAA/CLE-AAA.md", ctx["specs"][:2])
 
     def test_an_uncommitted_edit_reaches_the_top_tier(self):
-        """검토 대상이 아직 커밋되지 않았다는 이유로 예산에서 탈락하면 안 된다(2026-08-10 실측)."""
+        """아직 커밋하지 않은 편집도 이 브랜치가 고친 문서다(2026-08-10 실측)."""
         ctx = self._ctx(
             setup="""
                 with open(os.path.join(root, "spec/CLE-BBB/CLE-BBB-Y.md"), "a", encoding="utf-8") as fh:
@@ -311,7 +310,9 @@ class CollectContextOnTheMirrorTest(unittest.TestCase):
             """,
             impl_prep="CLE-AAA-TWO", focus="CLE-AAA-10",
         )
-        self.assertEqual(ctx["related_specs"][0], "spec/CLE-BBB/CLE-BBB-Y.md")
+        self.assertEqual(ctx["specs"][0], "spec/CLE-BBB/CLE-BBB-Y.md")
+        self.assertEqual([e["rel"] for e in ctx["raw"]["references"]["specs"] if e["first"]],
+                         ["spec/CLE-BBB/CLE-BBB-Y.md", "spec/CLE-AAA/CLE-AAA-10.md", "spec/CLE-BBB/CLE-BBB-X.md"])
 
     def test_a_scope_of_several_forms_is_one_target(self):
         ctx = self._ctx(impl_prep="CLE-BBB-X, spec/CLE-ENG/ ,spec/CLE-AAA/CLE-AAA-ONE.md")
@@ -333,8 +334,8 @@ class CollectContextOnTheMirrorTest(unittest.TestCase):
             """,
             spec="CLE-AAA-ONE.md",
         )
-        self.assertNotIn("spec/CLE-AAA/CLE-AAA-ONE.md", ctx["related_specs"])
-        self.assertIn("근거 ONE", ctx["raw"]["rationale_excerpts"])
+        self.assertNotIn("spec/CLE-AAA/CLE-AAA-ONE.md", ctx["specs"])
+        self.assertIn("근거 ONE", ctx["raw"]["previous_rationale"])
 
 
 class ImplDoneCoveringDocumentsTest(unittest.TestCase):
@@ -493,15 +494,15 @@ class PriorityThenTruncationTest(unittest.TestCase):
             for p in ordered:
                 parts.append(orch._BUNDLE_FILE_SENTINEL + "#### `" + os.path.relpath(p, ROOT)
                              + "`\\n```\\n" + ("x" * 400) + "\\n```\\n")
-            emit({"text": orch.truncate_file_bundle("".join(parts), 700),
+            emit({"text": orch._fit_bundle("".join(parts), 1300)[0],
                   "heading": orch.OMITTED_FILES_HEADING})
             """,
             {"rels": _AREA, "changed": ["spec/CLE-X/CLE-X-3.md"]},
         )
-        self.assertIn("spec/CLE-X/CLE-X-3.md", kept["text"])
         self.assertIn(kept["heading"], kept["text"])
-        body = kept["text"].split(kept["heading"])[0]
-        self.assertNotIn("spec/CLE-X/CLE-X-1.md", body)
+        # 표식에도 경로가 남으므로 본문이 따라오는 제목만 센다.
+        self.assertEqual(re.findall(r"^#### `([^`]+)`\n```\n", kept["text"], re.M),
+                         ["spec/CLE-X/CLE-X-3.md"])
 
 
 class BranchChangedRelsAgainstRealGitTest(unittest.TestCase):

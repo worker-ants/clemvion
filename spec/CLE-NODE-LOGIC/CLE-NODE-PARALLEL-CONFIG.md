@@ -2,19 +2,19 @@
 id: "CLE-NODE-PARALLEL-CONFIG"
 title: "Parallel 노드 — 설정과 에러"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PARALLEL"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC", "CLE-NODE-PARALLEL"]
 area: "CLE-NODE-LOGIC"
-content_hash: "f01f70f3fa2d183d57681bd023b1283921be72efad3ad1c31e370b6796430ec2"
+content_hash: "7587039a7bd2a1a5308105bbd4a36dbb72fb54272bf31ff3be373d10d773b21a"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-2YDAQQ"
 source_paths: []
-mirror_sha256: "fcc9ed44901c4083fcb6ee3adf4a253621ec481d090b8b06a909946d9949441c"
-etag: "sha256-048802c281e3a01e0f916dccbd9f8175e8581a8731e37910a0d08868dd00c5e3"
+mirror_sha256: "ede94edfb48db2264a2483b86f88725a90fea6e4448c4704399f9dc5be60f3b6"
+etag: "sha256-bdab954e29da51c5832afb36d8491494490530f1df5e35131347e2f93ef760a2"
 ---
 ## 개요
 
@@ -67,7 +67,7 @@ Parallel 은 런타임 에러 포트가 없다(에러 처리 정책으로 생기
 
 표의 `PARALLEL_INVALID_CHILD` · `PARALLEL_BACK_EDGE` · `PARALLEL_NESTED_DEPTH_EXCEEDED` 는 에러 메시지 앞에 붙는 접두사다. `ErrorCode` enum 값이 아니고 `output.skipped[].error.code` 값도 아니다. [Logic 노드 공통](CLE-NODE-LOGIC-COMMON.md#컨테이너-패턴) 규칙 1 의 `CONTAINER_*` 와 같은 방식이다. 그래서 `errorPolicy='continue'` 에서 실행 중 대기로 실패한 병렬 분기는 `error.code` 가 `'UNKNOWN_ERROR'` 이고 접두사는 `error.message` 앞에 붙는다. 접두사는 진단용이며 클라이언트가 분기 근거로 쓰지 않는다([에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md#규칙) 규칙 4). 접두사는 안정된 코드로 올리지 않는다(2026-11-05, [Logic 노드 공통](CLE-NODE-LOGIC-COMMON.md#실패한-회차와-병렬-분기의-errorcode)).
 
-아래 표의 항목 에러 정책 행(`stop` · `continue` · `cancel-others-on-fail` · 사용자 취소)은 요약이다. 정책별 동작의 정본은 [실행 로직](CLE-NODE-PARALLEL-EXEC.md#실행-로직) 5번이고 고칠 때는 그쪽을 먼저 고친다.
+아래 표의 항목 에러 정책 행(`stop` · `continue` · `cancel-others-on-fail` · 정책을 따르지 않는 중단)은 요약이다. 정책별 동작의 정본은 [실행 로직](CLE-NODE-PARALLEL-EXEC.md#실행-로직) 5번이고 고칠 때는 그쪽을 먼저 고친다.
 
 | 발생 조건 | 메시지 · 처리 | 시점 |
 |-----------|--------------|------|
@@ -83,8 +83,9 @@ Parallel 은 런타임 에러 포트가 없다(에러 처리 정책으로 생기
 | 병렬 분기 에러(`errorPolicy=stop`) | 모든 병렬 분기가 끝난 뒤 실패한 병렬 분기 가운데 번호가 가장 작은 것의 에러를 던짐. Parallel 노드 실패 | 엔진 런타임([Logic 노드 공통](CLE-NODE-LOGIC-COMMON.md#항목-에러-정책)) |
 | 병렬 분기 에러(`errorPolicy=continue`) | 실패 자리는 `null`, 실패 정보는 `output.skipped`([완료 시점](CLE-NODE-PARALLEL-OUTPUT.md#완료-시점-done-포트)). Parallel 노드는 `done` 으로 끝남 | 엔진 런타임 |
 | 병렬 분기 에러(`errorPolicy=cancel-others-on-fail`) | 자기 그룹 `AbortController.abort()` → 다른 병렬 분기 외부 I/O 중단 + 원인 에러를 던짐 → Parallel 실패. 규칙: [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) | 런타임(`ParallelExecutor`) |
-| 사용자가 실행을 취소함 | 항목 에러 정책과 상관없이 `ExecutionCancelledError` 를 다시 던짐. `output.skipped` 에 넣지 않음 | 런타임(`ParallelExecutor`) |
-| 병렬 분기 안에 블로킹 노드(form / buttons / ai_conversation) | `PARALLEL_INVALID_CHILD: …` | 엔진 그래프 검증(`planParallelBody`, 병렬 분기 실행 전) |
+| 사용자 실행 중지 · 서버 쪽 중단 · 동기 서브 워크플로우 시간 한도 | 항목 에러 정책과 상관없이 그 에러를 다시 던짐. `output.skipped` 에 넣지 않음([취소 에러 분류](../CLE-EXEC/CLE-EXEC-CANCEL-CLASSIFY.md#취소-에러-분류) 규칙 21 · 23) | 런타임(`ParallelExecutor`) |
+| 병렬 분기 안에 늘 입력을 기다리는 노드(Form). 비활성 노드와 비활성 노드를 거쳐야만 닿는 노드는 보지 않음 | `PARALLEL_INVALID_CHILD: …` | 엔진 그래프 검증(`planParallelBody`, 병렬 분기 실행 전) |
+| 병렬 분기 안 컨테이너의 본문에 늘 입력을 기다리는 노드(Form) | `CONTAINER_INVALID_CHILD: Blocking node "<node>" inside container "<label>" is not supported.`([본문 제약](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약)) | 엔진 그래프 검증(`planParallelBody`, 병렬 분기 실행 전) |
 | 병렬 분기에 바로 놓인 노드가 실행 중에 `waiting_for_input` 을 냄 | `PARALLEL_INVALID_CHILD: …` 로 그 병렬 분기 실패. 처리는 항목 에러 정책을 따름([입력 대기](CLE-NODE-PARALLEL-EXEC.md#병렬-분기-안-입력-대기는-실행-중에도-병렬-분기-실패로-다룬다)) | 엔진 런타임(병렬 분기 루프) |
 | 병렬 분기에서 동기로 부른 서브 워크플로우 안의 노드가 입력을 기다리려 함 | 메시지는 같은 접두로 시작한다. 그 노드의 에러 처리 정책을 먼저 적용한다([본문 제약](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약)) | 엔진 런타임(대기 진입 전) |
 | 병렬 분기 안에 되돌아가는 연결선 | `PARALLEL_BACK_EDGE: …` | 엔진 그래프 검증(`planParallelBody`) |
