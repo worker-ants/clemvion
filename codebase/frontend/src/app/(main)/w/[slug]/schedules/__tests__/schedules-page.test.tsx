@@ -25,6 +25,15 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => currentSearchParams,
 }));
 
+const toastSuccessMock = vi.fn();
+const toastErrorMock = vi.fn();
+vi.mock("sonner", () => ({
+  toast: {
+    success: (...args: unknown[]) => toastSuccessMock(...args),
+    error: (...args: unknown[]) => toastErrorMock(...args),
+  },
+}));
+
 const apiGetMock = vi.fn();
 const apiPostMock = vi.fn();
 vi.mock("@/lib/api/client", () => ({
@@ -227,26 +236,58 @@ describe("SchedulesPage — RBAC", () => {
     ).toBeInTheDocument();
   });
 
-  it("Editor: Run now 를 누르면 그 행의 스케줄을 실행하고 끝날 때까지 비활성이다", async () => {
-    setRole("editor");
+  function twoRows() {
     const body = row();
-    mockSchedulesResponse(body);
+    const [first] = body.data;
+    return {
+      data: [
+        first,
+        {
+          ...first,
+          id: "s2",
+          trigger: { ...first.trigger, name: "Weekly" },
+        },
+      ],
+      pagination: { ...body.pagination, totalItems: 2 },
+    };
+  }
+
+  it("Editor: Run now 를 누르면 누른 행의 스케줄을 실행하고 끝날 때까지 비활성이다", async () => {
+    setRole("editor");
+    mockSchedulesResponse(twoRows());
     let finish: (value: unknown) => void = () => {};
     apiPostMock.mockImplementationOnce(
       () => new Promise((resolve) => (finish = resolve)),
     );
+    await renderPage();
+    await screen.findByText("Weekly");
+    const runNow = screen.getAllByRole("button", { name: /run now/i })[1];
+
+    fireEvent.click(runNow);
+
+    await waitFor(() => expect(runNow).toBeDisabled());
+    expect(apiPostMock.mock.calls.map(([url]) => url)).toEqual([
+      "/schedules/s2/run-now",
+    ]);
+
+    await act(async () => finish({ data: {} }));
+    await waitFor(() => expect(runNow).toBeEnabled());
+    expect(toastSuccessMock).toHaveBeenCalledWith("Schedule executed");
+  });
+
+  it("Editor: Run now 가 실패하면 오류를 알리고 버튼을 다시 누를 수 있다", async () => {
+    setRole("editor");
+    mockSchedulesResponse(row());
+    apiPostMock.mockRejectedValueOnce(new Error("boom"));
     await renderPage();
     await screen.findByText("Daily");
     const runNow = screen.getByRole("button", { name: /run now/i });
 
     fireEvent.click(runNow);
 
-    await waitFor(() => expect(runNow).toBeDisabled());
-    expect(apiPostMock.mock.calls.map(([url]) => url)).toEqual([
-      `/schedules/${body.data[0].id}/run-now`,
-    ]);
-
-    await act(async () => finish({ data: {} }));
+    await waitFor(() =>
+      expect(toastErrorMock).toHaveBeenCalledWith("Failed to execute schedule"),
+    );
     await waitFor(() => expect(runNow).toBeEnabled());
   });
 
