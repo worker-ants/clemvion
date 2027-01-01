@@ -117,6 +117,10 @@ Only Editors and above can add integrations. Viewers don't see the `[+ Add Integ
 <Step>On save, you're redirected to the detail page (`/integrations/[id]`) with an `Integration created` toast.</Step>
 </Steps>
 
+For an HTTP/REST integration, pick API Key, Bearer, Basic, or `No Authentication`. A `No Authentication` integration sends no auth header and uses only `base_url` and the default headers. Every auth method has a `Default Headers` field that takes a JSON object such as `{"X-Tenant": "acme"}`. The HTTP Request node and the connection test use these headers as they are.
+
+<Callout type="warn">`Default Headers` is not treated as a secret, so it isn't masked on the integration detail. Don't put tokens or passwords there. Enter them in the fields of the auth method.</Callout>
+
 <Callout type="warn">If the OAuth popup doesn't return within 5 minutes, the attempt times out. The credentials you entered aren't restored for safety reasons — restart from Step 2.</Callout>
 
 <Callout type="note">Cafe24 Private and MakeShop integrations stay in a pending-install state until the app install finishes. If another member's personal install for the same mall (Cafe24 Private) or the same `client_id` (MakeShop) is still waiting, you can't add a new one. See the [Cafe24 integration guide](/docs/06-integrations-and-config/cafe24) and the [MakeShop integration guide](/docs/06-integrations-and-config/makeshop) for details.</Callout>
@@ -218,7 +222,7 @@ When you save, the server checks only the integration choices that are new or ch
 ## Tips & notes
 
 - Credentials are stored encrypted with AES-256-GCM. API responses return only masked previews like `****4f2a`.
-- For non-OAuth integrations, `Rotate credentials` only overwrites the existing secret after the new value passes the connection test. On failure, the existing credential is untouched and the toast shows why the connection test failed.
+- For non-OAuth integrations, `Rotate credentials` only overwrites the existing secret after the new value passes the connection test. On failure, the existing credential is untouched and the toast shows why the connection test failed. Credential rotation is limited to 20 requests per minute.
 - To register multiple accounts for the same service, add separate integrations with different aliases. Aliases must be unique within a workspace.
 - An integration in use cannot be deleted. The exception is when a member leaves or is removed: that member's Personal integrations are deleted along with the membership even if they are in use. Clicking `Delete integration` first checks its usages; if it's still in use, a delete-blocked dialog shows which workflows and nodes reference it (AI Agent MCP-server references are marked with an `MCP` badge, and SOP Agent connection references with an `SOP` badge). Follow the workflow link in the dialog, switch the node to another integration or remove the node, then delete again.
 - To expose external tools and resources to the LLM from an AI Agent, register an MCP server integration and wire it into the AI Agent node's `MCP Servers` field. See [MCP server integration](/docs/06-integrations-and-config/mcp-servers).
