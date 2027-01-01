@@ -145,6 +145,7 @@ class GuardTest(unittest.TestCase):
     def test_dot_dot_segments_are_resolved_before_judging(self):
         # 하위 폴더에서 `../spec/…` 를 쓰는 것이 에이전트가 실제로 만드는 모양이다.
         # 정규화하지 않으면 첫 조각이 `codebase` 라 통과한다.
+        (self.wt / "codebase").mkdir()
         self.assertEqual(self.run_hook("../spec/x.md", cwd=self.wt / "codebase").returncode, 2)
         self.assertEqual(self.run_hook(f"{self.wt}/codebase/../spec/x.md").returncode, 2)
         self.assertEqual(self.run_hook(f"{self.wt}/spec/../codebase/x.ts").returncode, 0)
@@ -188,8 +189,9 @@ class GuardTest(unittest.TestCase):
                 r = self.run_hook(raw=json.dumps({"tool_name": "Write", "cwd": str(self.main),
                                                   "tool_input": {"file_path": f"{self.main}/{rel}"}}))
                 self.assertEqual(r.returncode, 2, r.stderr)
+        # 그런 `cwd` 는 디렉터리로 쓸 수 없어 프로세스 디렉터리로 푼다.
         r = self.run_hook(raw=json.dumps({"tool_name": "Write", "cwd": f"{self.main}/\ud800/..",
-                                          "tool_input": {"file_path": "spec/x.md"}}))
+                                          "tool_input": {"file_path": "spec/x.md"}}), proc_cwd=self.main)
         self.assertEqual(r.returncode, 2, r.stderr)
         # 링크 폴더를 거쳐도 판정한다. 치환 없이 경로를 모양으로만 보면 첫 조각이 `docs` 라 통과한다.
         (self.main / "spec").mkdir()
@@ -231,11 +233,13 @@ class GuardTest(unittest.TestCase):
                 # 모양이 틀린 페이로드는 런타임 오류가 아니라 "대상 없음" 이다(traceback 없음).
                 self.assertEqual(r.stderr, "")
 
-    def test_non_string_cwd_falls_back_to_process_cwd(self):
-        # 페이로드 `cwd` 가 문자열이 아니면 훅 프로세스의 cwd 로 푼다. 상대 경로 판정은 그대로 한다.
-        odd_cwd = json.dumps({"cwd": 5, "tool_input": {"file_path": "spec/x.md"}})
-        self.assertEqual(self.run_hook(raw=odd_cwd, proc_cwd=self.main).returncode, 2)
-        self.assertEqual(self.run_hook(raw=odd_cwd, proc_cwd=self.tmp).returncode, 0)
+    def test_unusable_cwd_falls_back_to_process_cwd(self):
+        # 페이로드 `cwd` 가 문자열이 아니거나 없는 디렉터리면 훅 프로세스의 cwd 로 푼다. 상대 경로 판정은 그대로 한다.
+        for cwd in (5, str(self.tmp / "gone")):
+            with self.subTest(cwd=cwd):
+                odd_cwd = json.dumps({"cwd": cwd, "tool_input": {"file_path": "spec/x.md"}})
+                self.assertEqual(self.run_hook(raw=odd_cwd, proc_cwd=self.main).returncode, 2)
+                self.assertEqual(self.run_hook(raw=odd_cwd, proc_cwd=self.tmp).returncode, 0)
 
     def test_runtime_errors_fail_open(self):
         # 2026-10-01 사고는 "훅이 exit 2 로 죽어 모든 편집이 막힘" 이었다. 예상 밖 오류는 통과시킨다.

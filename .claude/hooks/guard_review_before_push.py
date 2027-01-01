@@ -88,6 +88,21 @@ except Exception:  # noqa: BLE001
     hook_output = None
 
 
+# And for the input: without a payload there is no command to recognise, and the
+# push would pass unseen. The stand-in reads the same two fields and lets a bad
+# payload raise, which `main()` counts as DETECTION.
+try:
+    from hook_input import payload_cwd, read_payload  # noqa: E402
+except Exception:  # noqa: BLE001
+    traceback.print_exc(file=sys.stderr)
+
+    def read_payload() -> dict:
+        return json.loads(sys.stdin.read() or "{}")
+
+    def payload_cwd(payload: dict):
+        return payload.get("cwd")
+
+
 # ---------------------------------------------------------------------------
 # Push detection = BLIND first pass + an enumerated allowlist of releases.
 #
@@ -502,16 +517,6 @@ def _commit_heredoc_spans(text: str) -> list[tuple[int, int]]:
             spans.append((body_start, body_end))
         # Strictly advance: a zero-length body must not re-scan the same opener.
         pos = max(body_end, m.end())
-
-
-def _read_payload() -> dict:
-    raw = sys.stdin.read()
-    if not raw.strip():
-        return {}
-    try:
-        return json.loads(raw)
-    except json.JSONDecodeError:
-        return {}
 
 
 def _is_git_push(command: str) -> bool:
@@ -975,7 +980,7 @@ def main() -> int:
     outcome = _Outcome()
     exit_code = 0
     try:
-        payload = _read_payload()
+        payload = read_payload()
         tool_input = payload.get("tool_input") or payload.get("input") or {}
         command = tool_input.get("command") or ""
 
@@ -983,9 +988,9 @@ def main() -> int:
             return 0  # not a push — nothing to enforce.
 
         # Every worktree this push may publish (cwd + any branch the command
-        # names). `payload["cwd"]` is the Bash tool's directory; fall back to the
-        # process cwd so a payload without it behaves exactly as before.
-        base_cwd = payload.get("cwd") or os.getcwd()
+        # names). The payload's `cwd` is the Bash tool's directory. Without a usable
+        # one the process directory decides (`hook_input.payload_cwd`).
+        base_cwd = payload_cwd(payload) or os.getcwd()
         try:
             targets = _push_targets(command, base_cwd)
         except Exception as exc:
@@ -1003,8 +1008,9 @@ def main() -> int:
         exit_code = _run_gates(outcome, targets)
         return exit_code
     except Exception as exc:
-        # Fail-open #3 from the plan: anything unhandled above — payload read,
-        # or push DETECTION itself. It used to escape here and the harness's
+        # Fail-open #3 from the plan: anything unhandled above — push DETECTION
+        # itself, or a `tool_input` of the wrong shape. (Input that is not a JSON
+        # object reads as `{}` in `read_payload`: no command, nothing to enforce.) It used to escape here and the harness's
         # "non-0/non-2 means allow" rule let the push through with nothing
         # recorded anywhere. Same outcome, but now counted: detection is the
         # code three review rounds kept finding bugs in, so a silent failure
