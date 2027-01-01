@@ -1184,6 +1184,20 @@ def get_file_at_commit(commit, file_path):
 
 
 def get_directory_files(dir_path):
+    """Files under `dir_path` that git tracks or would track — ignored ones are left out.
+
+    A raw walk handed reviewers `node_modules/` and build output. The walk stays only for a
+    directory git cannot list (outside any repository); there is no ignore rule to honour.
+    """
+    rc, listed, _ = _git_probe._run_git_raw(
+        ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", dir_path],
+        os.getcwd(), timeout=30.0)
+    if rc == 0:
+        files = list(dict.fromkeys(f for f in listed.split("\0") if f))
+        if not files:
+            print(f"⚠️  {dir_path}: git 이 추적하거나 새로 만든 파일이 없습니다"
+                  "(.gitignore 대상은 뺍니다).", file=sys.stderr)
+        return files
     out = []
     for root, _, names in os.walk(dir_path):
         if "/.git/" in root or root.endswith("/.git"):
@@ -1453,7 +1467,7 @@ def _source_files_missing_from_changeset(all_paths):
     return [p for p in router_safety.source_files(branch_files) if p not in seen]
 
 
-def warn_if_committed_work_is_missing(files):
+def warn_if_committed_work_is_missing(files, explicit=False):
     """Warn when the default (working-tree) changeset omits committed branch work.
 
     The default `--prepare` collects staged + unstaged + untracked — i.e. only
@@ -1466,6 +1480,10 @@ def warn_if_committed_work_is_missing(files):
     Measured on this repo: right after committing, the default path collected 0
     files while `--branch origin/main` collected 6.
 
+    `explicit` is the same check for a list of paths the caller typed. Two things go
+    missing there: changed files nobody listed, and — for the listed ones — the diff of
+    what is already committed, because this path only diffs the working tree.
+
     Advisory only — never blocks, never changes the changeset. Silent on any git
     failure: a review must not fail because the warning could not be computed.
     """
@@ -1473,12 +1491,22 @@ def warn_if_committed_work_is_missing(files):
     if not base:
         return
     branch_files = set(get_git_branch_diff_files(base))
-    missing = sorted(branch_files - set(files))
+    # A typed path may be absolute or `./`-prefixed; the branch diff is repo-relative.
+    root = _git_probe._repo_root(os.getcwd()) if explicit else None
+    given = {os.path.relpath(os.path.realpath(f), os.path.realpath(root)) for f in files} if root else set(files)
+    missing = sorted(branch_files - given)
+    if explicit and (committed := sorted(branch_files & given)):
+        print(
+            f"\n⚠️  지정한 파일 중 {len(committed)}개는 이 브랜치가 {base} 대비 이미 커밋한 변경이 "
+            "있습니다. 경로를 지정한 리뷰에는 커밋하지 않은 수정만 diff 로 실립니다.",
+            file=sys.stderr,
+        )
     if not missing:
         return
+    scope = "지정한 파일" if explicit else "기본 changeset 은 미커밋 변경분"
     print(
         f"\n⚠️  이 브랜치는 {base} 대비 {len(branch_files)}개 파일이 변경됐지만, "
-        f"기본 changeset 은 미커밋 변경분 {len(files)}개만 담습니다 "
+        f"{scope} {len(files)}개만 담습니다 "
         f"— {len(missing)}개가 리뷰에서 빠집니다.",
         file=sys.stderr,
     )
@@ -1491,6 +1519,21 @@ def warn_if_committed_work_is_missing(files):
         "그러지 않으면 리뷰되지 않은 코드에 대해 'Critical 0' 이 나옵니다.\n",
         file=sys.stderr,
     )
+
+
+def warn_if_only_review_reports(files):
+    """Warn when every file is a review report — the sign of a wrong scope.
+
+    Reports live in `.review/` (never committed) now and in `review/` in older history, so
+    this fires for a path typed by hand or a range into that history. Reviewers then grade
+    earlier reviews and answer "Critical 0" about code they never saw.
+    """
+    if files and all(f.startswith(("review/", ".review/")) for f in map(os.path.normpath, files)):
+        print(
+            f"\n⚠️  리뷰 대상 {len(files)}개가 모두 리뷰 산출물(`review/` · `.review/`)입니다. "
+            "코드는 하나도 들어 있지 않으니 범위를 다시 확인하세요.\n",
+            file=sys.stderr,
+        )
 
 
 def _aggregate_omission_note(rels, room):
@@ -1533,37 +1576,15 @@ def _aggregate_omission_note(rels, room):
 def collect_change_infos(args, config):
     """Resolve args into a flat list of change_info dicts. May return empty.
 
-    The scope flags are an if/elif chain, so `--commit`/`--range`/`--branch`
-    each make `--files` unreachable. That used to happen in silence, and it cost
-    a whole review round: after committing, `--branch` is required for the diff
-    base, so `--branch … --files <sources>` is the natural command — and the
-    file list was discarded. The branch diff then consisted of the *previous*
-    round's committed review artifacts, so fourteen reviewers examined `.md`
-    reports instead of the code, and reported nothing wrong. It was caught by a
-    reviewer noticing the changeset, not by the tool.
-
-    Precedence is left as it is (a scope flag wins) because other callers depend
-    on it; what changes is that the discard is now impossible to miss.
-    `consistency_orchestrator` avoids the whole question with
-    `add_mutually_exclusive_group` — the better shape, and a follow-up.
+    `main` rejects a scope flag given together with paths, so at most one branch below has
+    anything to do. They used to be accepted together and the paths were dropped: after
+    committing, `--branch … --files <sources>` is the natural command, the branch diff then
+    held only the previous round's committed review reports, and fourteen reviewers read
+    those instead of the code and found nothing (NERV Task `CLE-T-3F9C38`).
     """
     files = []
     diff_getter = None
     content_getter = None
-
-    scope_flag = next((n for n in ("commit", "range", "branch")
-                       if getattr(args, n, None)), None)
-    if scope_flag and getattr(args, "files", None):
-        ignored = list(args.files)
-        print(
-            f"!! --files IGNORED ({len(ignored)} path(s)) — --{scope_flag} takes "
-            f"precedence and defines the changeset by itself.\n"
-            f"!! Drop --{scope_flag} to review exactly the paths you listed, or "
-            f"drop --files to silence this.\n"
-            f"!! ignored: {', '.join(ignored[:5])}"
-            f"{' …' if len(ignored) > 5 else ''}",
-            file=sys.stderr,
-        )
 
     if args.commit:
         commit = args.commit
@@ -1590,6 +1611,7 @@ def collect_change_infos(args, config):
                 files.extend(get_directory_files(f))
             else:
                 files.append(f)
+        warn_if_committed_work_is_missing(files, explicit=True)
 
     else:
         files = get_git_diff_files(staged_only=args.staged)
@@ -1602,6 +1624,8 @@ def collect_change_infos(args, config):
             # committed work" is not news. Only the argument-free default —
             # where the scope was inferred — earns the advisory.
             warn_if_committed_work_is_missing(files)
+
+    warn_if_only_review_reports(files)
 
     filtered = []
     for f in files:
@@ -1682,10 +1706,15 @@ def main():
     parser.add_argument("--fallback", action="store_true",
                         help="With --apply-routing: treat as router failure (fallback to "
                              "all reviewers, routing_status=skipped + reason).")
-    parser.add_argument("--commit", type=str, metavar="HASH")
-    parser.add_argument("--range", type=str, metavar="FROM..TO")
-    parser.add_argument("--branch", type=str, metavar="BRANCH")
-    parser.add_argument("--staged", action="store_true")
+    # Each of these defines the changeset by itself, so two of them cannot both be
+    # honoured. `default=[]` is what lets argparse accept a positional in the group.
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--commit", type=str, metavar="HASH")
+    scope.add_argument("--range", type=str, metavar="FROM..TO")
+    scope.add_argument("--branch", type=str, metavar="BRANCH")
+    scope.add_argument("--staged", action="store_true")
+    scope.add_argument("files", nargs="*", default=[],
+                       help="Files or directories to review. Only uncommitted edits get a diff.")
     parser.add_argument(
         "--route", type=str, choices=["auto", "all"], default="auto",
         help="auto (default): review-router selects a subset of reviewers. "
@@ -1693,9 +1722,12 @@ def main():
              "If REVIEW_AGENTS env var is set, the router is bypassed "
              "regardless of this flag (explicit user intent wins).",
     )
-    parser.add_argument("files", nargs="*")
 
-    args, _ = parser.parse_known_args()
+    args, extras = parser.parse_known_args()
+    # argparse takes one run of positionals; paths after a later option land here.
+    dropped = [e for e in extras if not e.startswith("-")]
+    if dropped:
+        parser.error(f"경로를 한곳에 모아 주세요. 읽지 못한 인자: {' '.join(dropped)}")
 
     if args.cli:
         print(
