@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTAINER"
 title: "컨테이너 실행"
 type: "design"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "4357ec49e387f3ad81fc5719144624373026863184f3237a61e5e06e31fbf93e"
+content_hash: "d6f623d91eacfd48f0003a393d80aa056be950755cb041e5aefd42c581c209ed"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-2YDAQQ"
 source_paths: ["spec/4-nodes/1-logic/0-common.md", "spec/5-system/4-execution-engine.md", "spec/conventions/node-output.md"]
-mirror_sha256: "b8e8207595f9cb5dab7b9474c7d79d65a69990f4e07f4ab9113bc7d8eb43bb78"
-etag: "sha256-1498e7e764dbee7926a4a7d202845fe0ad0a2498992aa803614de8cf1fd46f0d"
+mirror_sha256: "a409bea6fa80d502e1973bf481ab5e548f52a7ed8a45b65dddab39ced4e5e555"
+etag: "sha256-0e1fe5b41cc355797b80881e68d50bc9fb83a92dc4432dd7cafc2d9aefb8aea4"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§3.0~§3.4), 엔진 덮어쓰기 대조: `spec/conventions/node-output.md` (Principle 9), `spec/4-nodes/1-logic/0-common.md` (§4, §9.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -73,8 +73,10 @@ flowchart TD
 
 - **트리거 노드 금지**: 트리거 카테고리 노드는 컨테이너 자식이 될 수 없다. 자식에 있으면 실행 전에 `CONTAINER_INVALID_CHILD: Trigger node "<node>" cannot be placed inside container "<label>".` 에러로 실패한다.
 - **`containerId` 순환 금지**: 자식의 `containerId` 를 따라 올라가다 같은 노드를 다시 만나면 실행 전에 `CONTAINER_CYCLE: Container "<label>" is part of a containerId cycle involving node "<node>".` 에러로 실패한다. 본문 제약의 접두사는 `emit` 검사의 접두사처럼 코드가 아니다.
-- **되돌아가는 연결선(순환) 금지**: 본문에 순환이 있으면 `Container body contains back-edges` 에러로 실패한다.
-- **입력 대기 노드 금지**: 본문에 Form·버튼·멀티턴 AI(`form`·`buttons`·`ai_conversation`) 노드를 둘 수 없다. 입력을 기다리려 하면 `CONTAINER_INVALID_CHILD: Blocking node "<node>" inside container "<label>" is not supported.` 에러로 실패한다. 판정 기준은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) 를 따른다.
+- **되돌아가는 연결선(순환) 금지**: 본문에 순환이 있으면 `Container "<label>" body contains back-edges, ...` 에러로 실패한다.
+- **입력 대기 노드 금지**: 본문에 Form·버튼·멀티턴 AI(`form`·`buttons`·`ai_conversation`) 노드를 둘 수 없다. 에러 메시지는 `CONTAINER_INVALID_CHILD: Blocking node "<node>" inside container "<label>" is not supported.` 다. 판정 기준은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md) 를 따른다.
+  - 늘 입력을 기다리는 노드(핸들러 메타데이터 `kind` 가 `blocking`. 지금은 Form 뿐)는 첫 회차 전에 막는다. 안쪽 컨테이너의 본문도 본다. 컨테이너가 병렬 분기 안에 있으면 병렬 분기를 시작하기 전에 막는다. 회차가 실행하지 않는 노드는 보지 않는다. 비활성 노드, 본문 진입 노드에서 닿지 않거나 비활성 노드를 거쳐야만 닿는 노드, Background 본문 노드다.
+  - 설정이나 실행 결과에 따라 기다리는 노드(`buttons`·`ai_conversation`)는 기다리려 할 때 그 회차가 실패한다. 처리는 항목 에러 정책을 따른다.
 - **본문에서 부른 서브 워크플로우 안의 입력 대기 금지**: 본문이나 Parallel 의 병렬 분기에서 동기로 부른 서브 워크플로우 안의 노드도 입력을 기다릴 수 없다. 서브 워크플로우가 다시 부른 서브 워크플로우에도 이어진다.
   - 엔진은 대기에 들어가기 전에 그 노드를 실패시킨다. 대기 이벤트 · 대화 스레드 · 호출 스택 · `_retryState` 를 남기지 않는다. 늘 입력을 기다리는 노드(`blocking`)는 핸들러를 부르기 전에 막고 나머지는 핸들러가 대기를 돌려줄 때 막는다.
   - 메시지는 `CONTAINER_INVALID_CHILD: Blocking node "<node>" in a sub-workflow called inside container "<label>" is not supported.` 다. 병렬 분기면 `PARALLEL_INVALID_CHILD:` 와 `Parallel node "<label>"` 을 쓴다. 겹쳐 있으면 가장 가까운 바깥 노드를 적는다. 호출 노드의 `code` 는 `SUB_WORKFLOW_FAILED` 다.
@@ -201,7 +203,8 @@ Background 노드는 컨테이너가 아니다. 엔진은 `background` 포트 �
 - `codebase/backend/src/modules/execution-engine/containers/loop-executor.ts`
 - `codebase/backend/src/modules/execution-engine/containers/foreach-executor.ts` (ForEach·Map 공용)
 - `codebase/backend/src/modules/execution-engine/containers/parallel-executor.ts`
-- `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`planContainerBody`, 본문 안 컨테이너 · Background · Parallel 넘기기(`executeContainerBody`)와 깊이 검사(`runContainerInner`), 엔진 덮어쓰기, 노드 실행과 종류별 처리(`executeAndDispatchNode`) · 실패 마감(`markDeferredNodeFailed`), 서브 워크플로우 안의 입력 대기 금지(`forbiddenInputWaitError`))
+- `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`planContainerBody`, 본문 안 컨테이너 · Background · Parallel 넘기기(`executeContainerBody`)와 회차 전 검사(`runContainerInner`), 엔진 덮어쓰기, 노드 실행과 종류별 처리(`executeAndDispatchNode`) · 실패 마감(`markDeferredNodeFailed`), 서브 워크플로우 안의 입력 대기 금지(`forbiddenInputWaitError`))
+- `codebase/backend/src/modules/execution-engine/graph/parallel-precheck.ts` (본문의 입력 대기 노드 · Parallel 깊이 사전 검사)
 - `codebase/backend/src/modules/execution-engine/graph/graph-builder.ts` (`buildGraph` 의 컨테이너 범위)
 - Background 본문 큐 · 워커는 [컨테이너 실행 — Background 본문](CLE-EXEC-CONTAINER-BG.md#구현-위치)
 
@@ -213,7 +216,9 @@ Background 노드는 컨테이너가 아니다. 엔진은 `background` 포트 �
 
 이 금지 덕분에 중첩 실행에서 park 가 생길 수 있는 곳은 서브 워크플로우 호출 체인뿐이다. 그래서 중첩 park 의 호출 스택은 선형 목록으로 충분하고 회차·분기 상태를 저장할 필요가 없다([장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md)).
 
-2026-12-26 에 본문이나 병렬 분기에서 부른 서브 워크플로우 안에도 같은 금지를 걸었다(NERV Task `CLE-T-AMTCYH`). 전에는 막지 않아 호출 스택에 회차와 분기가 빠진 채 대기했고 재개하면 나머지 회차나 분기를 건너뛰었다. 회차와 분기 상태까지 저장해 재개하는 안은 결과 배열을 언제 확정하는지부터 다시 정해야 해 기각했다. 전에는 대기하던 워크플로우가 이제 그 노드에서 막힌다. 이미 대기 중인 실행은 전처럼 재개된다. 막힌 노드에도 에러 처리 정책을 적용한다. 노드 건너뛰기 · 기본 출력 사용 · 에러 포트로 라우팅은 작성자가 그 노드에 고른 처리다. 정책과 상관없이 실패시키는 안은 이 선택을 무시하므로 기각했다. 대기 금지는 부른 위치 때문에 생기므로 노드 재시도는 하지 않는다. 본문이나 병렬 분기에 바로 놓인 노드는 노드 실행이 끝난 뒤 본문 루프가 막으므로 정책이 걸리지 않는다. 저장할 때 미리 막지는 않는다. 같은 서브 워크플로우를 본문 밖에서도 부를 수 있고 부르는 위치는 나중에도 바뀐다.
+2026-12-26 에 본문이나 병렬 분기에서 부른 서브 워크플로우 안에도 같은 금지를 걸었다(NERV Task `CLE-T-AMTCYH`). 전에는 막지 않아 호출 스택에 회차와 분기가 빠진 채 대기했고 재개하면 나머지 회차나 분기를 건너뛰었다. 회차와 분기 상태까지 저장해 재개하는 안은 결과 배열을 언제 확정하는지부터 다시 정해야 해 기각했다. 이미 대기 중인 실행은 전처럼 재개된다. 막힌 노드에도 에러 처리 정책을 적용한다. 노드 건너뛰기 · 기본 출력 사용 · 에러 포트로 라우팅은 작성자가 그 노드에 고른 처리다. 정책과 상관없이 실패시키는 안은 이 선택을 무시하므로 기각했다. 대기 금지는 부른 위치 때문에 생기므로 노드 재시도는 하지 않는다. 본문이나 병렬 분기에 바로 놓이고 실행 중에 대기를 정하는 노드는 노드 실행이 끝난 뒤 본문 루프가 막으므로 정책이 걸리지 않는다. 저장할 때 미리 막지는 않는다. 같은 서브 워크플로우를 본문 밖에서도 부를 수 있고 부르는 위치는 나중에도 바뀐다.
+
+2027-01-01 에 본문의 Form 을 첫 회차 전에 막기로 했다(NERV Task `CLE-T-2YDAQQ`). 전에는 회차 안에서 실패해 ForEach · Map 의 `skip` · `continue` 가 그 실패를 흡수했고 Form 앞 노드의 부수효과가 회차마다 남았다. 대기 여부가 노드 유형만으로 정해지므로 Parallel 과 같이 미리 막는다. 조건 분기로 지나치던 Form 이 있거나 반복할 항목이 없어 성공하던 워크플로우도 이제 실패한다. 회차가 실행하지 않는 노드까지 막는 안은 기다릴 일이 없는 워크플로우를 실패시키므로 기각했다. 저장할 때 막는 안은 이미 저장된 워크플로우를 고치는 중간 저장까지 거절하므로 기각했다. 깊이 검사는 범위를 바꾸지 않아 실행되지 않는 Parallel 도 본다.
 
 ### 결과 배열이 원본 인덱스를 지킨다
 
@@ -221,11 +226,11 @@ ForEach·Map 뒤의 노드는 원본 항목과 결과를 짝지어 쓰는 경우
 
 ### 반복 변수 표면은 표현식 언어를 따른다
 
-엔진 원문은 Loop 회차마다 `$loop.count` 를 바인딩하고 안쪽 컨테이너가 `$parent.loop`·`$parent.item` 으로 바깥 컨텍스트를 명시 참조한다고 적었다. [표현식 언어](../CLE-WF/CLE-WF-EXPR.md) 와 [Loop 노드](../CLE-NODE-LOGIC/CLE-NODE-LOOP.md) 는 `$loop` 에 네 키만 두고 `$parent` 를 두지 않으며 구현의 표현식 resolver 도 같다. 반복 변수의 표현식 표면은 표현식 언어가 소유하므로 이 문서는 그 기준을 따르고 엔진 원문의 두 서술은 옮기지 않았다.
+[표현식 언어](../CLE-WF/CLE-WF-EXPR.md) 와 [Loop 노드](../CLE-NODE-LOGIC/CLE-NODE-LOOP.md) 는 `$loop` 에 네 키만 두고 `$parent` 를 두지 않으며 구현의 표현식 resolver 도 같다. 반복 변수의 표현식 표면은 표현식 언어가 소유하므로 이 문서는 그 기준을 따른다.
 
 ### 완료 시점 덮어쓰기를 엔진이 한다
 
-ForEach·Map 핸들러는 본문에 나눌 배열을 `output` 으로 돌려준다. 노드 출력 다섯 필드 계약을 깨지 않고 분배용 데이터를 엔진에 넘기기 위한 방식이고, 핸들러 반환 형태와 외부에 보이는 형태가 다른 것은 의도한 설계다. 엔진이 완료 시점에 핸들러를 다시 부르지 않고 덮어써서 다음 노드 표현식에는 `{ <컬렉션 키>, count }` 만 보이게 하는 것이 목표다([Logic 노드 공통](../CLE-NODE-LOGIC/CLE-NODE-LOGIC-COMMON.md#시작-시점-배열을-엔진-내부-표현으로-둔다) 의 Rationale). 2026-10-24 구현 확인 때는 저장값 · rehydration 에 시작 시점 배열이 남는다는 조건을 붙여 적었다. 그 갭을 닫아(NERV Task CLE-T-JXD0W5) 원래 서술로 돌렸다.
+ForEach·Map 핸들러는 본문에 나눌 배열을 `output` 으로 돌려준다. 노드 출력 다섯 필드 계약을 깨지 않고 분배용 데이터를 엔진에 넘기기 위한 방식이고, 핸들러 반환 형태와 외부에 보이는 형태가 다른 것은 의도한 설계다. 엔진이 완료 시점에 핸들러를 다시 부르지 않고 덮어써서 다음 노드 표현식에는 `{ <컬렉션 키>, count }` 만 보이게 하는 것이 목표다([Logic 노드 공통](../CLE-NODE-LOGIC/CLE-NODE-LOGIC-COMMON.md#시작-시점-배열을-엔진-내부-표현으로-둔다) 의 Rationale).
 
 ### Background 본문은 컨테이너 소속 모델을 쓰지 않는다
 
@@ -235,7 +240,7 @@ Background 본문은 메인 흐름과 따로 끝나고 결과가 메인으로 �
 
 결정일: 2026-11-06
 
-이 개정 전에는 컨테이너 본문 루프(`executeContainerBody`)가 Parallel 의 핸들러만 불렀다. 병렬 분기 노드는 본문 루프가 차례로 실행했고 완료 출력 · 동시 실행 · 항목 에러 정책 · 깊이 검사가 없었다. 이제 본문 루프가 Parallel 을 엔진의 Parallel 실행 경로(`runParallel`)로 넘긴다. 동기 서브 워크플로우와 Background 본문을 실행하는 루프(`executeInline`)도 같다. 그래서 같은 날 먼저 엔진 덮어쓰기 절에 적었던 예외 문단을 지웠다. 실행 경로 쪽 규칙은 [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#컨테이너-본문과-서브-워크플로우의-parallel-도-parallel-실행-경로로-넘긴다) 가 정한다.
+이 개정 전에는 컨테이너 본문 루프(`executeContainerBody`)가 Parallel 의 핸들러만 부르고 병렬 분기 노드를 차례로 실행했다. 이제 본문 루프가 Parallel 을 엔진의 Parallel 실행 경로(`runParallel`)로 넘긴다. 동기 서브 워크플로우와 Background 본문을 실행하는 루프(`executeInline`)도 같다. 실행 경로 쪽 규칙은 [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#컨테이너-본문과-서브-워크플로우의-parallel-도-parallel-실행-경로로-넘긴다) 가 정한다.
 
 사람이 정한 것은 두 가지다.
 
@@ -246,8 +251,6 @@ Background 본문은 메인 흐름과 따로 끝나고 결과가 메인으로 �
 
 - **컨테이너 본문도 깊이를 새로 세는 안**: 병렬 분기 안 컨테이너의 본문 Parallel 은 같은 그래프에서 바깥 Parallel 안에 있다. 새로 세면 바깥 × 안쪽 곱 상한 32 가 걸리지 않아 「중첩 Parallel 을 제한적으로 허용한다」 결정([Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#중첩-parallel-을-제한적으로-허용한다-깊이-2-동시-실행-수-곱-상한-32))이 막으려던 동시 실행 수 폭발이 컨테이너 하나를 사이에 두고 다시 열린다.
 - **병렬 분기에서 반복 변수를 비우는 규칙을 그대로 두는 안**: 본문 안 병렬 분기 노드가 읽던 `$item` · `$loop` 가 사라져 지금 동작하는 워크플로우가 깨진다.
-
-**사실 정정**: 지운 예외 문단은 이 Parallel 이 「`done` 포트도 열리지 않는다」 고 적었다. 실제로는 핸들러가 돌려준 `port: string[]` 로 `done` 을 포함한 연결선이 모두 활성화되어 `done` 뒤 노드가 시작 출력을 받아 실행됐다. `PARALLEL_ENGINE=off` 되돌림 경로의 메인 루프와 같은 동작이고, `off` 경로의 컨테이너 본문에는 지금도 남아 있다.
 
 **기존 워크플로우 영향**:
 
@@ -260,7 +263,7 @@ Background 본문은 메인 흐름과 따로 끝나고 결과가 메인으로 �
 
 결정일: 2026-11-12
 
-이 개정 전에는 본문 루프가 Parallel 만 실행 경로로 넘기고 다른 노드는 핸들러만 돌렸다. 그래서 본문 안 Loop · ForEach · Map 은 핸들러만 돌고 안쪽 본문은 한 번도 실행되지 않았다. 스펙은 중첩을 허용한다고 적었지만 구현이 따라가지 않았다. 이를 고치려고 메인 루프와 병렬 분기 루프가 노드 종류에 따라 실행 경로를 고르는 규칙을 본문 루프에도 적용했다. 안쪽 컨테이너는 컨테이너 실행 경로로 넘어가 회차마다 안쪽 본문을 끝까지 실행한다([본문 제약](#본문-제약)의 중첩 허용).
+이 개정 전에는 본문 루프가 Parallel 만 실행 경로로 넘겨서 본문 안 Loop · ForEach · Map 의 안쪽 본문이 한 번도 실행되지 않았다. 그래서 메인 루프와 병렬 분기 루프가 노드 종류에 따라 실행 경로를 고르는 규칙을 본문 루프에도 적용했다([본문 제약](#본문-제약)의 중첩 허용).
 
 같은 개정에서 본문 안 Background 도 큐 발행 경로로 넘겼다. Background 쪽 경위 · 기각한 대안 · 반복 변수 결정 · 호환은 [컨테이너 실행 — Background 본문](CLE-EXEC-CONTAINER-BG.md#본문-안-컨테이너와-background-도-실행-경로로-넘긴다) 에 있다.
 
@@ -268,13 +271,13 @@ Background 본문은 메인 흐름과 따로 끝나고 결과가 메인으로 �
 
 결정일: 2026-11-12
 
-접두사 이름만 적으면 `error.code` 값으로 읽히는데 엔진은 이 이름을 코드 필드에 싣지 않는다. 그래서 엔진이 던지는 메시지 전체를 적고 트리거 자식 · `containerId` 순환 메시지도 본문 제약에 적었다. 카탈로그는 이 접두사들에 행을 두지 않고 `INVALID_NODE_CONFIG: ` 처럼 메시지 접두로 적는다. `CONTAINER_*` 접두사를 안정된 코드로 올리는 안은 택하지 않았다([Logic 노드 공통 「실패한 회차와 병렬 분기의 `error.code`」](../CLE-NODE-LOGIC/CLE-NODE-LOGIC-COMMON.md#실패한-회차와-병렬-분기의-errorcode)).
+접두사 이름만 적으면 `error.code` 값으로 읽히는데 엔진은 이 이름을 코드 필드에 싣지 않는다. 그래서 엔진이 던지는 메시지 전체를 적는다. `CONTAINER_*` 접두사를 안정된 코드로 올리는 안은 택하지 않았다([Logic 노드 공통 「실패한 회차와 병렬 분기의 `error.code`」](../CLE-NODE-LOGIC/CLE-NODE-LOGIC-COMMON.md#실패한-회차와-병렬-분기의-errorcode)).
 
 ### 노드 실행 행은 본문이 끝난 뒤 한 번 마감한다
 
 결정일: 2026-11-15
 
-- 개정 전: 핸들러가 시작 시점 값을 돌려주면 `executeNode` 가 행을 바로 `completed` 로 저장하고 `execution.node.completed` 이벤트를 보냈다. 완료 덮어쓰기는 실행 컨텍스트만 바꿨다. 그래서 실행 내역 · completed 이벤트 · rehydration · 단일 노드 실행의 상류 복원이 시작 시점 값을 봤다. `duration_ms` 는 핸들러 실행 시간이라 `clemvion.node.duration` 메트릭과 [통계](../CLE-OBS/CLE-OBS-STATS.md) 의 노드 평균이 실제보다 짧았다. 저장값이 실행 컨텍스트와 달라 rehydration 단일 기준([장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md))도 어겼다.
+- 개정 전: 핸들러가 시작 시점 값을 돌려주면 `executeNode` 가 행을 바로 `completed` 로 저장하고 `execution.node.completed` 이벤트를 보냈다. 완료 덮어쓰기는 실행 컨텍스트만 바꿨다. 그래서 실행 내역 · completed 이벤트 · rehydration · 단일 노드 실행의 상류 복원이 시작 시점 값을 봤다. `duration_ms` 는 핸들러 실행 시간이라 `clemvion.node.duration` 메트릭과 [통계](../CLE-OBS/CLE-OBS-STATS.md) 의 노드 평균이 실제보다 짧았다.
 - 결정: 행 마감과 completed 이벤트를 본문이 끝난 뒤로 옮겼다. 이벤트는 시작과 완료에 두 번 보내지 않고 완료 때 한 번만 보낸다.
 - 기각한 대안: 시작 때 `completed` 로 저장하고 완료 때 다시 갱신한다. 본문이 도는 동안 행이 `completed` 라서 본문 도중 크래시 뒤 재구동이 컨테이너를 끝난 노드로 보고 시작 시점 값으로 건너뛴다.
 - 기각한 대안: rehydration 때 덮어쓰기를 다시 적용한다. `NodeExecution.outputData` 를 rehydration 단일 기준으로 쓰는 [실행 컨텍스트](CLE-EXEC-CONTEXT.md) 의 결정을 깬다.

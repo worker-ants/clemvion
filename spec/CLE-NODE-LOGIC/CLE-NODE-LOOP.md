@@ -2,19 +2,19 @@
 id: "CLE-NODE-LOOP"
 title: "Loop 노드"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
 requirements: ["REQ-LOOP-001", "REQ-LOOP-002", "REQ-LOOP-003", "REQ-LOOP-004", "REQ-LOOP-005", "REQ-LOOP-006", "REQ-LOOP-007", "REQ-LOOP-008", "REQ-LOOP-009", "REQ-LOOP-010", "REQ-LOOP-011", "REQ-LOOP-012", "REQ-LOOP-013", "REQ-LOOP-014", "REQ-LOOP-015", "REQ-LOOP-016", "REQ-LOOP-017", "REQ-LOOP-018", "REQ-LOOP-019", "REQ-LOOP-020"]
 basis_superseded: false
 parent: "CLE-NODE-LOGIC"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC"]
 area: "CLE-NODE-LOGIC"
-content_hash: "d4a9143368440b4e203aed987e7e3d764135f3dd41ad52a181ba5780729292df"
+content_hash: "ba13e7df4bbaadc2cb9b0b0105c04438eb2018bc54cf8c97692f47be06e36cf4"
 read_as: "approved_fallback"
-task: "CLE-T-T87TKE"
+task: "CLE-T-2YDAQQ"
 source_paths: ["spec/4-nodes/1-logic/3-loop.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "bb5cc49302bec9acc14c372b381831a3c32e3182c48188971fecabbdbcb01e3b"
-etag: "sha256-834239a0b8a6e8ac11abeec63703f6ea0a27cf1d109e0707d6e24756f94a6259"
+mirror_sha256: "e212cc66dbbbb46118dfcc45f042bf95f3c241d11362270d82616ece4817f8f7"
+etag: "sha256-31da32acaa6d5fe37c3048216877e2821b79d3f471ccd563ae79e6eb9c2e5d9a"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/1-logic/3-loop.md`, `spec/4-nodes/_product-overview.md` (§4.3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -215,6 +215,8 @@ Loop 는 런타임 에러 포트가 없다. 검증 실패는 설정 검증이나
 | `emit` 포트에 본문 노드 없음 | `CONTAINER_MISSING_EMIT: Container "<label>" has no body node wired to its "emit" port. ...` | 엔진 사전 검증 |
 | `emit` 포트에 본문 노드 2개 이상 | `CONTAINER_MULTIPLE_EMIT: Container "<label>" has <N> nodes wired to its "emit" port. Only one emit source is allowed.` | 엔진 사전 검증 |
 | `emit` 의 출발 노드가 본문 노드가 아님 | `CONTAINER_MISSING_EMIT: ... that node isn't a body child of this container. ...` | 엔진 사전 검증 |
+| 본문 안에 늘 입력을 기다리는 노드(Form) | `CONTAINER_INVALID_CHILD: Blocking node "<node>" inside container "<label>" is not supported.` | 엔진 사전 검증(첫 회차 전). 보지 않는 노드는 [컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약)이 정한다 |
+| 본문 노드가 실행 중에 입력을 기다리려 함(`buttons` / `ai_conversation`) | 위와 같은 메시지로 Loop 가 실패한다 | 엔진 런타임 |
 | `count` 가 0 · `''` · `null` 같은 비정상 값으로 엔진에 들어옴 | `INVALID_CONTAINER_PARAM` | 엔진 `coerceContainerNumber` |
 
 Loop 에는 노드 경고 규칙이 없다(`warningRules: []`). 이유는 [Rationale](#rationale) 에 있다.

@@ -2,19 +2,19 @@
 id: "CLE-NODE-LOGIC-COMMON"
 title: "Logic 노드 공통"
 type: "convention"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-LOGIC"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC"]
 area: "CLE-NODE-LOGIC"
-content_hash: "63887b5139676c517a16b01b65cb6e8cacad78a95bd3fb33fec33fcd15c9d3cc"
+content_hash: "f05e44a6e55c8b04ebd5b67514d90f5e4e7653d3337209c22570ff4cd3cbd07b"
 read_as: "approved_fallback"
-task: "CLE-T-9RAN3Y"
+task: "CLE-T-2YDAQQ"
 source_paths: ["spec/4-nodes/1-logic/0-common.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "450a33b94b41bcc638462ef8b0fd3ecb272dab6d47bba54cc7f008c39fd39e9b"
-etag: "sha256-fcec213595861b93137f90f78c243072a4f6abd226fe7c065c0e66dc6d9ac777"
+mirror_sha256: "ac3ca45548f67113706b50c5912532db1b2f17f2cf301dfacd0fa0b8b7e20b95"
+etag: "sha256-d85f63e8e3dd34e5759fe8545e5136ef33b94716c03a88f7f4f9735e69c5529e"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/1-logic/0-common.md`, `spec/4-nodes/_product-overview.md` (§4 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -98,7 +98,7 @@ Logic 노드는 경로 선택·반복·변수 관리 같은 프로그래밍식 �
 | `done` | 출력 | 반복이 끝난 뒤 모은 결과를 다음 노드로 넘긴다 |
 
 1. `emit` 포트에는 본문 노드가 정확히 1개 연결돼야 한다. 연결된 본문 노드가 없으면 에러 메시지가 `CONTAINER_MISSING_EMIT:` 으로 시작하는 에러로 실행이 실패한다. 본문 밖 노드만 `emit` 에 연결된 경우도 같다. 본문 노드가 2개 이상 연결되면 에러 메시지가 `CONTAINER_MULTIPLE_EMIT:` 으로 시작하는 에러로 실행이 실패한다. 두 이름은 `ErrorCode` enum 값이 아니고 에러 메시지의 접두사다(`execution-engine.service.ts`).
-2. 컨테이너 본문 안에는 되돌아가는 연결선(순환)과 블로킹 노드(form / buttons / ai_conversation)를 둘 수 없다.
+2. 컨테이너 본문 안에는 되돌아가는 연결선(순환)과 블로킹 노드(form / buttons / ai_conversation)를 둘 수 없다. 늘 입력을 기다리는 Form 은 첫 회차 전에 막고 `buttons` 와 `ai_conversation` 은 실행 중에 기다리려 할 때 막는다. 자세한 규칙은 [컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약)이 정한다.
 3. 캔버스는 이 세 노드를 컨테이너로 렌더링한다. 렌더링 형태와 멤버십(`containerId`) 규칙은 [워크플로우 에디터와 캔버스](../CLE-WF/CLE-WF-EDITOR.md) 가 정한다.
 4. 실행 중에는 컨테이너 헤더에 현재 진행 인덱스를 표시한다(예: "Iteration 3/10", "Item 2/5"). 이 표시의 구현 여부는 [미결 사항](#미결-사항) 에 적었다.
 5. 컨테이너가 중첩될 때의 스코프 규칙은 [컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md) 이 정한다.

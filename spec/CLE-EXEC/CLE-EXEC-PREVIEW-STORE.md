@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "8e282d7a5d58ef7b9fc81991064242ec729aefaf5a075cf8c5c695a4c1a49769"
+content_hash: "d78c7c059c8b3ac1d08f03750a9bc1a3e463aadf5b7d3441b90eda0965edff71"
 read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+task: "CLE-T-2YDAQQ"
 source_paths: []
-mirror_sha256: "1f58df19ab5997b2b984d8dc6d07b12cae048938f0b52686ad6110ef57c6034c"
-etag: "sha256-58542f1c3a69f00964205c0b5f9343313bcbc8813ae416e10cde6a3658489103"
+mirror_sha256: "25d393824e452caf6f4fdcd9ad533c10c2a2faa3768dd5e5e0d2cb8f0ffad9c2"
+etag: "sha256-c2fdae637ba64521e7636b0f02f4a6d7847ee81706ef3b730b5cdb954a9a0cc0"
 ---
 ## 개요
 
@@ -55,6 +55,8 @@ sequenceDiagram
 ## 이벤트별 store 변환
 
 `useExecutionStore.conversationMessages` 를 바꾸는 규칙이다. 모든 이벤트의 의미는 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 을 따른다. 표의 이벤트 이름은 `execution.` 접두를 뺐다(정식 이름은 `execution.tool_call_started` 등).
+
+대화 노드인지와 마지막 턴 재시도를 받는 노드인지는 노드 정의의 `supportsConversation` · `supportsLastTurnRetry` 로 판정한다([노드 정의 속성](../CLE-NODE/CLE-NODE-ARCH.md#노드-정의-속성)). 그래서 실행 화면은 노드 정의를 받은 뒤에 이벤트와 스냅샷을 처리한다. 정의를 받지 못하면 두 능력이 없는 것으로 보고 처리를 시작한다.
 
 | 이벤트 | store 변경 | 목적 |
 | --- | --- | --- |

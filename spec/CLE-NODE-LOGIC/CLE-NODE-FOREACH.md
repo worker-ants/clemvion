@@ -2,19 +2,19 @@
 id: "CLE-NODE-FOREACH"
 title: "ForEach 노드"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-FOREACH-001", "REQ-FOREACH-002", "REQ-FOREACH-003", "REQ-FOREACH-004", "REQ-FOREACH-005", "REQ-FOREACH-006", "REQ-FOREACH-007", "REQ-FOREACH-008", "REQ-FOREACH-009", "REQ-FOREACH-010", "REQ-FOREACH-011", "REQ-FOREACH-012", "REQ-FOREACH-013", "REQ-FOREACH-014", "REQ-FOREACH-015", "REQ-FOREACH-016", "REQ-FOREACH-017", "REQ-FOREACH-018", "REQ-FOREACH-019", "REQ-FOREACH-020", "REQ-FOREACH-021", "REQ-FOREACH-022"]
 basis_superseded: false
 parent: "CLE-NODE-LOGIC"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC"]
 area: "CLE-NODE-LOGIC"
-content_hash: "be549ea35de8ecabd243261c810bc932d2d9a285bc2669b82b213760a13f49ae"
+content_hash: "0e8e0abf52e80c953de71ff9850f75fe7dd24e56897539584e4dccc97f867795"
 read_as: "approved_fallback"
-task: "CLE-T-T87TKE"
+task: "CLE-T-2YDAQQ"
 source_paths: ["spec/4-nodes/1-logic/9-foreach.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "de66160a74e65f6d29cf79760d5dbe70b700bac6de29a38054433fc40f78af15"
-etag: "sha256-0c5739aff4aa302176f74778ced690633adb02ed77bd49c5dcef30303bd2c8ed"
+mirror_sha256: "12fa21193cd501ba676ad4425156f48526393d8100d0c880bacd1e44a6c4160a"
+etag: "sha256-9b0e97b2fe18e4f999d0a4776ab5eef6a7105614f20cb56a1559448395124a48"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/1-logic/9-foreach.md`, `spec/4-nodes/_product-overview.md` (§4.9) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -47,7 +47,7 @@ ForEach 노드(ForEach, `foreach`)는 배열의 항목마다 컨테이너 본문
 - REQ-FOREACH-017 WHEN 다음 노드가 ForEach 노드 출력을 읽으면 THE SYSTEM SHALL 시작 시점의 원래 배열을 드러내지 않고 완료 형태만 보여 준다.
 - REQ-FOREACH-018 IF `arrayField` 가 빈 문자열이거나 없으면 THE SYSTEM SHALL 캔버스에 경고 배지를 표시하고 `handler.validate` 에서 거부한다.
 - REQ-FOREACH-019 IF `errorPolicy` 가 `stop` / `skip` / `continue` 가 아니면 THE SYSTEM SHALL `handler.validate` 에서 거부한다.
-- REQ-FOREACH-020 IF `emit` 포트에 본문 노드가 없거나 2개 이상이거나 본문 안에 되돌아가는 연결선이나 블로킹 노드가 있으면 THE SYSTEM SHALL 엔진 그래프 검증에서 실행을 실패시킨다.
+- REQ-FOREACH-020 IF `emit` 포트에 본문 노드가 없거나 2개 이상이거나 본문 안에 되돌아가는 연결선이나 늘 입력을 기다리는 노드(Form)가 있으면 THE SYSTEM SHALL 첫 회차 전에 엔진 그래프 검증에서 실행을 실패시킨다.
 - REQ-FOREACH-021 WHEN ForEach 노드를 정의하면 THE SYSTEM SHALL 런타임 에러 포트와 동적 포트를 두지 않는다(에러 처리 정책으로 생기는 동적 에러 포트는 제외).
 - REQ-FOREACH-022 WHEN 실패한 회차를 `output.skipped` 에 더하면 THE SYSTEM SHALL `error.code` 를 Map · Parallel 과 같은 규칙으로 고른다. 백엔드가 직접 싣는 카탈로그 코드는 그대로 두고 `name` 이 `AbortError` 인 에러는 `AbortError` 로, 그 밖은 `UNKNOWN_ERROR` 로 둔다.
 
@@ -224,7 +224,7 @@ Map 은 실패 항목을 `output.mapped[i] = { _skipped: true, error }` 인라�
 
 ## 에러
 
-ForEach 는 런타임 에러 포트가 없다. 컨테이너 구조 검증 실패는 사전 검증 에러로 던지고 본문 회차 중의 에러는 항목 에러 정책으로 처리한다.
+ForEach 는 런타임 에러 포트가 없다. 컨테이너 구조 검증 실패는 사전 검증 에러로 던지고 본문 회차 중의 에러는 항목 에러 정책으로 처리한다. 다만 사용자 실행 중지, 서버 쪽 중단, 동기 서브 워크플로우 시간 한도로 끊긴 실패는 항목 에러 정책을 따르지 않는다([취소 에러 분류](../CLE-EXEC/CLE-EXEC-CANCEL-CLASSIFY.md#취소-에러-분류) 규칙 21 · 23).
 
 | 발생 조건 | 메시지 / 코드 | 시점 |
 |-----------|--------------|------|
@@ -233,7 +233,9 @@ ForEach 는 런타임 에러 포트가 없다. 컨테이너 구조 검증 실패
 | `emit` 포트에 본문 노드 연결 없음 | `CONTAINER_MISSING_EMIT: Container "<label>" has no body node wired to its "emit" port. ...` | 엔진 그래프 검증([Logic 노드 공통](CLE-NODE-LOGIC-COMMON.md#컨테이너-패턴)) |
 | `emit` 포트에 본문 노드 2개 이상 | `CONTAINER_MULTIPLE_EMIT: Container "<label>" has <N> nodes wired to its "emit" port. Only one emit source is allowed.` | 엔진 그래프 검증 |
 | `emit` 의 출발 노드가 본문 노드가 아님 | `CONTAINER_MISSING_EMIT: ... that node isn't a body child of this container. ...` | 엔진 그래프 검증 |
-| 본문 안에 되돌아가는 연결선 / 블로킹 노드(form / buttons / ai_conversation) | 그래프 검증 에러 | 엔진 그래프 검증 |
+| 본문 안에 되돌아가는 연결선 | `Container "<label>" body contains back-edges, ...` | 엔진 그래프 검증 |
+| 본문 안에 늘 입력을 기다리는 노드(Form) | `CONTAINER_INVALID_CHILD: Blocking node "<node>" inside container "<label>" is not supported.` | 엔진 그래프 검증(첫 회차 전). 보지 않는 노드는 [컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약)이 정한다 |
+| 본문 노드가 실행 중에 입력을 기다리려 함(`buttons` / `ai_conversation`) | 위와 같은 메시지로 그 회차가 실패한다. 처리는 항목 에러 정책을 따른다 | 엔진 런타임 |
 | 본문 회차 중 에러(`errorPolicy=stop`) | 곧바로 실행 실패(에러를 던짐) | 엔진 런타임 |
 | 본문 회차 중 에러(`errorPolicy=skip` / `continue`) | `output.items[i] = null` + `output.skipped[]` 에 `{ index, error: { code, message } }` 추가 + `meta.skippedCount` 증가 | 엔진 런타임([실패 항목 분리](#실패-항목-분리-errorpolicy-skip--continue)) |
 
