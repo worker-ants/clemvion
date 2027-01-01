@@ -28,7 +28,7 @@ export function RelationList({ kbId }: RelationListProps) {
   const [search, setSearch] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<GraphRelation | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["kb-relations", kbId, page, search],
     queryFn: async () => {
       const body = await knowledgeBasesApi.getRelations(kbId, {
@@ -74,6 +74,13 @@ export function RelationList({ kbId }: RelationListProps) {
         <div className="flex justify-center py-8">
           <Loader2 className="h-5 w-5 animate-spin text-[hsl(var(--muted-foreground))]" />
         </div>
+      ) : isError && !data ? (
+        <p
+          role="alert"
+          className="py-8 text-center text-sm text-[hsl(var(--destructive))]"
+        >
+          {t("knowledgeBases.relationLoadFailed")}
+        </p>
       ) : relations.length === 0 ? (
         <p className="py-8 text-center text-sm text-[hsl(var(--muted-foreground))]">
           {t("knowledgeBases.relationEmpty")}

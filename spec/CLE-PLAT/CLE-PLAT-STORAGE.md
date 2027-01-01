@@ -2,19 +2,19 @@
 id: "CLE-PLAT-STORAGE"
 title: "파일 저장소"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT"
 ancestors: ["CLE-VISION", "CLE-PLAT"]
 area: "CLE-PLAT"
-content_hash: "a3d2303f4c79cb1e040a100e8145ab6dc4ea37284b367ef8463b909e5b9c7877"
+content_hash: "cf6cb0ffce68bc30d053d9b1a2447221446d0991cd4766ac5ba452a301712332"
 read_as: "approved_fallback"
-task: "CLE-T-RGZBCQ"
+task: "CLE-T-M1FA32"
 source_paths: ["spec/0-overview.md", "spec/data-flow/0-overview.md", "spec/data-flow/4-file-storage.md"]
-mirror_sha256: "b60852fc816a756ca9fc14e525a4ba8206f039055a71dfc9cd93db428a83288c"
-etag: "sha256-82d5fab4e82cf6609eaeb1ceb257893ff901c557f945bb3a33797341ad24cf39"
+mirror_sha256: "28fcb987796ce945b109ced918b7efedfad9db73ea5f95416d3f695fcc058ec4"
+etag: "sha256-a0c0c1e3535d399b14d686f2e38d95ed89e885ffa37b52a13592f0dd2043707f"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/0-overview.md` (§2.7 Object Storage, Rationale «S3 객체 키 prefix 설계»), `spec/data-flow/4-file-storage.md` (전체), `spec/data-flow/0-overview.md` (Rationale «KB 원본 문서 S3 key 구조») · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -95,7 +95,7 @@ flowchart LR
 `uploadDocument` 는 파일 저장소에 올리기 전에 다음 검증을 차례로 한다. 무엇이 파일 저장소에 들어갈 수 있는지를 이 단계가 정한다.
 
 1. `decodeMulterFilename`: multer 가 latin1 로 디코딩한 `originalname` 을 UTF-8 로 다시 해석하고 NFC 로 정규화한다(한글 같은 멀티바이트 파일 이름 복원). `path.basename` 정리는 이 디코딩 뒤에 한다.
-2. 확장자 허용 목록 `ALLOWED_FILE_TYPES`(`txt`·`md`·`pdf`·`csv`): 맞지 않으면 `INVALID_FILE_TYPE` 400 으로 거부한다. 제품 요구사항은 [지식 저장소 관리](../CLE-KB/CLE-KB-MANAGE.md) 의 KB-DC-02 다.
+2. 확장자 허용 목록 `ALLOWED_FILE_TYPES`(`txt`·`md`·`pdf`·`csv`): 맞지 않으면 `INVALID_FILE_TYPE` 400 으로 거부한다. 제품 요구사항은 [지식 저장소 관리](../CLE-KB/CLE-KB-MANAGE.md) 의 REQ-KBUI-042 다.
 3. `CONTENT_TYPE_MAP` 으로 확장자별 Content-Type 을 정한다. 등록되지 않은 확장자는 `application/octet-stream` 이다. 정한 값을 `s3Service.upload` 에 넘긴다.
 
 ### 아바타

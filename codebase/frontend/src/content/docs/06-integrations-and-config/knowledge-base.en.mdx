@@ -82,7 +82,9 @@ The `AI Agent` node's KB connection UI is identical regardless of mode (`ragTopK
 
 Graph mode KBs add **Entity**, **Relation**, and **Graph** tabs on the collection detail page.
 
-- Entity / Relation tabs: search, sort, and delete extracted items. Cleaning up imprecise LLM extractions takes effect on the next query.
+- Entity tab: search extracted entities by name, filter them by type, sort by most mentioned, name, or type, and delete them.
+- Relation tab: search and delete extracted relations. The highest-weight relations come first.
+- Cleaning up imprecise LLM extractions takes effect on the next query.
 - Graph tab: visualizes the extracted graph in 3D / 2D. Zoom in or hover a node to preview the chunks where that entity appears.
 - If extraction results look off or you want to re-run with a new prompt, use the `Re-extract` action on the collection detail page to trigger full or per-document re-extraction.
 
