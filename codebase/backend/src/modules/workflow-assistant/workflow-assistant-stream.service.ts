@@ -494,8 +494,9 @@ export class WorkflowAssistantStreamService {
       let roundText = '';
       const pendingResultsForLlm: Array<{ id: string; result: unknown }> = [];
       const toolCalls: ToolCall[] = [];
-      let finishReason: ChatResult['finishReason'] | 'aborted' = 'stop';
-      let incomplete = false;
+      // `done` 을 받기 전에는 답이 온전한지 모르므로 불완전한 답으로 둔다.
+      let finishReason: ChatResult['finishReason'] | 'aborted' = 'other';
+      let incomplete = true;
       let aborted = false;
       let usageEvent: AssistantStreamEvent | null = null;
       let hadError = false;
@@ -530,8 +531,10 @@ export class WorkflowAssistantStreamService {
             });
           } else if (ev.type === 'done') {
             finishReason = ev.finishReason;
-            if (ev.finishReason === 'aborted') aborted = true;
-            else incomplete = isIncompleteReply(ev.finishReason);
+            aborted = ev.finishReason === 'aborted';
+            incomplete =
+              ev.finishReason !== 'aborted' &&
+              isIncompleteReply(ev.finishReason);
             usageEvent = {
               event: 'usage',
               data: {
@@ -558,7 +561,13 @@ export class WorkflowAssistantStreamService {
         // 에러 · 취소로 끝난 스트림과 불완전한 답의 도구 호출은 실행하지 않는다.
         // `finish` 를 처리하면 아래에서 정한 `finishReason` 이 프로바이더의 값을 대신한다.
         const runnable = hadError || aborted || incomplete ? [] : toolCalls;
-        for (const ev of runnable) {
+        for (const call of runnable) {
+          // 도구를 실행하는 사이에 취소되면 남은 호출은 실행하지 않는다.
+          if (signal?.aborted) {
+            aborted = true;
+            finishReason = 'aborted';
+            break;
+          }
           totalToolCallsThisTurn++;
           if (totalToolCallsThisTurn > toolCallsBudget) {
             yield {
@@ -571,8 +580,10 @@ export class WorkflowAssistantStreamService {
             hadError = true;
             break;
           }
-          const parsed = safeParse(ev.arguments);
-          const kind: AssistantToolKind = this.toolRouter.classifyKind(ev.name);
+          const parsed = safeParse(call.arguments);
+          const kind: AssistantToolKind = this.toolRouter.classifyKind(
+            call.name,
+          );
 
           if (kind === 'finish') {
             // 실행 턴에서 LLM 이 plan 의 일부만 실행한 채로 finish 를
@@ -590,14 +601,14 @@ export class WorkflowAssistantStreamService {
               guardState.finishBlockCount++;
               // 새 block 사이클 시작 — 진척 카운터 reset.
               guardState.editsSinceLastFinishBlock = 0;
-              pendingResultsForLlm.push({ id: ev.id, result: block });
+              pendingResultsForLlm.push({ id: call.id, result: block });
               pendingToolCalls.push({
-                id: ev.id,
-                name: ev.name,
+                id: call.id,
+                name: call.name,
                 arguments: parsed,
                 kind,
                 result: block,
-                ...(ev.signature ? { signature: ev.signature } : {}),
+                ...(call.signature ? { signature: call.signature } : {}),
               });
               // tool_calls 로 전환해 루프를 한 번 더 돌린다.
               finishReason = 'tool_calls';
@@ -623,16 +634,16 @@ export class WorkflowAssistantStreamService {
                 guardState.reviewRoundCount++;
                 guardState.editsSinceLastFinishBlock = 0;
                 pendingResultsForLlm.push({
-                  id: ev.id,
+                  id: call.id,
                   result: reviewBlock,
                 });
                 pendingToolCalls.push({
-                  id: ev.id,
-                  name: ev.name,
+                  id: call.id,
+                  name: call.name,
                   arguments: parsed,
                   kind,
                   result: reviewBlock,
-                  ...(ev.signature ? { signature: ev.signature } : {}),
+                  ...(call.signature ? { signature: call.signature } : {}),
                 });
                 // Phase 5: review_required 는 reviewCompleted 를 set 하지
                 // 않는다 — 다음 finish 에서 reviewRoundCount 와 stuck escape
@@ -649,18 +660,18 @@ export class WorkflowAssistantStreamService {
               // 다시 review 를 돌리지 않도록 mark.
               guardState.reviewCompleted = true;
               const finishResult = { ok: true };
-              pendingResultsForLlm.push({ id: ev.id, result: finishResult });
+              pendingResultsForLlm.push({ id: call.id, result: finishResult });
               // 성공적인 finish 도 history 에 함께 persist 해, 다음 세션이
               // rehydrate 될 때 "plan 이 이미 완료된 상태" 라는 맥락을
               // 이어갈 수 있게 한다. SSE 로는 kind='finish' 를 발행하지
               // 않으므로 UI 에는 노출되지 않는다.
               pendingToolCalls.push({
-                id: ev.id,
-                name: ev.name,
+                id: call.id,
+                name: call.name,
                 arguments: parsed,
                 kind,
                 result: finishResult,
-                ...(ev.signature ? { signature: ev.signature } : {}),
+                ...(call.signature ? { signature: call.signature } : {}),
               });
               finishReason = 'stop';
             }
@@ -671,7 +682,7 @@ export class WorkflowAssistantStreamService {
           let result: unknown;
           if (kind === 'explore') {
             const exploreOutcome = await this.toolRouter.dispatchExplore(
-              ev.name,
+              call.name,
               parsed,
               {
                 shadow,
@@ -689,7 +700,7 @@ export class WorkflowAssistantStreamService {
               guardState.reviewCompleted = true;
             }
           } else if (kind === 'plan') {
-            if (ev.name === 'clear_plan') {
+            if (call.name === 'clear_plan') {
               // Topic change marker: active plan context 는 다음 턴부터
               // history 스캔에서 제외된다. tool_result 는 단순 ack 로
               // 충분하며 SSE 로는 별도 발행하지 않아 UI 배지 오염을 피한다.
@@ -711,7 +722,7 @@ export class WorkflowAssistantStreamService {
               yield {
                 event: 'plan',
                 data: {
-                  id: ev.id,
+                  id: call.id,
                   planId,
                   title: plan.title,
                   summary: plan.summary,
@@ -737,7 +748,7 @@ export class WorkflowAssistantStreamService {
               };
             } else {
               const shadowResult = shadow.apply({
-                name: ev.name as ShadowToolName,
+                name: call.name as ShadowToolName,
                 arguments: parsed,
               });
               // 활성 plan 이 있는데 planStepId / planStepIds 모두 누락이면
@@ -780,7 +791,7 @@ export class WorkflowAssistantStreamService {
               // mention 은 candidates 가 비어있는 항목에만 요구된다.
               if (
                 shadowResult.ok &&
-                (ev.name === 'add_node' || ev.name === 'update_node') &&
+                (call.name === 'add_node' || call.name === 'update_node') &&
                 shadowResult.id
               ) {
                 const pending =
@@ -801,7 +812,7 @@ export class WorkflowAssistantStreamService {
             }
           }
 
-          pendingResultsForLlm.push({ id: ev.id, result });
+          pendingResultsForLlm.push({ id: call.id, result });
           // 진척 카운터: edit / plan tool 이 성공한 경우만 카운트.
           // explore (read-only) 와 실패 호출은 plan 의 미완 step 을 줄이지
           // 못하므로 진척으로 간주하지 않는다. clear_plan / propose_plan 은
@@ -822,8 +833,8 @@ export class WorkflowAssistantStreamService {
               )
             : undefined;
           pendingToolCalls.push({
-            id: ev.id,
-            name: ev.name,
+            id: call.id,
+            name: call.name,
             arguments: parsed,
             kind,
             result,
@@ -833,14 +844,14 @@ export class WorkflowAssistantStreamService {
               : {}),
             // Gemini thought_signature 등 provider opaque 서명. 다음 턴
             // history에서 동일 tool 호출에 반드시 echo 되어야 하므로 persist.
-            ...(ev.signature ? { signature: ev.signature } : {}),
+            ...(call.signature ? { signature: call.signature } : {}),
           });
           if (kind === 'edit' || kind === 'explore') {
             yield {
               event: 'tool_call',
               data: {
-                id: ev.id,
-                name: ev.name,
+                id: call.id,
+                name: call.name,
                 arguments: parsed,
                 result,
                 kind,
@@ -925,7 +936,7 @@ export class WorkflowAssistantStreamService {
       //       하는 것까지 차단. edit 이 PAA 로 모두 실패하면 (A) 만으로도 안전
       //       하지만, 혹시 edit 중 일부가 성공 경로를 타면 (B) 없이는 round-trip.
       const planPending = isPlanPendingApproval(planForTurn);
-      if (planPending) finishReason = 'stop';
+      if (planPending && !aborted) finishReason = 'stop';
       const hadSuccessfulEditThisRound =
         !planPending &&
         pendingResultsForLlm.some((r) => {
@@ -937,6 +948,7 @@ export class WorkflowAssistantStreamService {
         });
       const shouldContinueLoop =
         !planPending &&
+        !aborted &&
         pendingResultsForLlm.length > 0 &&
         (finishReason === 'tool_calls' ||
           (!finishResolved && hadSuccessfulEditThisRound));

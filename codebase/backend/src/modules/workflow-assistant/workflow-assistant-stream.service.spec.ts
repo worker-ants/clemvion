@@ -7,6 +7,7 @@ import {
   ASSISTANT_STREAM_ERROR_FALLBACK_MESSAGE,
   ASSISTANT_STREAM_ERROR_MESSAGES,
 } from './workflow-assistant-stream-errors';
+import type { AssistantStreamEvent } from './workflow-assistant-stream.service';
 import { AssistantToolRouter } from './tools/assistant-tool-router.service';
 import { AssistantFinishGuard } from './tools/assistant-finish-guard.service';
 import { AssistantTurnPersistenceService } from './tools/assistant-turn-persistence.service';
@@ -3667,10 +3668,6 @@ describe('WorkflowAssistantStreamService', () => {
     });
   });
 
-  // 2-stage finish: plan 완결성 가드 이후 서버가 한 번 더 workflow self-review
-  // 체크리스트를 돌려, orphan 노드·미해결 실패·pendingUserConfig 누락을 LLM 에게
-  // 되돌려준다. LLM 이 이슈를 고치고 `finish` 를 다시 부르면 두 번째 호출은
-  // review 를 건너뛰고 통과한다.
   describe('불완전한 답에 실린 도구 호출', () => {
     const usage = { inputTokens: 1, outputTokens: 1, totalTokens: 2 };
     const model = 'gpt-4o';
@@ -3696,7 +3693,10 @@ describe('WorkflowAssistantStreamService', () => {
     });
 
     /** 라운드마다 준 이벤트를 차례로 낸다. 모자라면 평범한 답으로 끝낸다 */
-    const run = async (rounds: ChatStreamEvent[][]) => {
+    const run = async (
+      rounds: ChatStreamEvent[][],
+      cancel?: { controller: AbortController; afterTool: string },
+    ) => {
       const { service, mocks } = makeService();
       let round = 0;
       // `messages` 는 턴이 도는 동안 계속 늘어나는 배열이라 부른 시점의 값을 복사한다
@@ -3707,9 +3707,22 @@ describe('WorkflowAssistantStreamService', () => {
           return asyncIter(rounds[round++] ?? [text('끝'), done('stop')]);
         },
       );
-      const events = await collect(
-        service.streamMessage('sess-1', 'ws-1', 'u-1', baseDto as never),
-      );
+      const events: AssistantStreamEvent[] = [];
+      for await (const event of service.streamMessage(
+        'sess-1',
+        'ws-1',
+        'u-1',
+        baseDto as never,
+        cancel?.controller.signal,
+      )) {
+        events.push(event);
+        if (
+          event.event === 'tool_call' &&
+          (event.data as { id: string }).id === cancel?.afterTool
+        ) {
+          cancel.controller.abort();
+        }
+      }
       const saved = mocks.sessionService.appendMessage.mock.calls
         .map((c) => c[1] as { role: string; toolCalls?: { id: string }[] })
         .filter((m) => m.role === 'assistant');
@@ -3838,8 +3851,34 @@ describe('WorkflowAssistantStreamService', () => {
         });
       },
     );
+
+    it('스트림이 `done` 없이 끝나면 모아 둔 호출을 실행하지 않는다', async () => {
+      const out = await run([[addNode('a')]]);
+
+      expect(out.toolEvents).toEqual([]);
+      expect(out.savedCalls).toEqual([]);
+    });
+
+    it('도구를 실행하는 사이에 취소되면 남은 호출을 실행하지 않고 취소로 끝낸다', async () => {
+      const out = await run(
+        [[addNode('a'), addNode('b'), done('tool_calls')]],
+        { controller: new AbortController(), afterTool: 'a' },
+      );
+
+      expect(out.sent).toHaveLength(1);
+      expect(out.toolEvents).toEqual(['a']);
+      expect(out.savedCalls).toEqual(['a']);
+      expect(out.last).toMatchObject({
+        event: 'done',
+        data: { finishReason: 'aborted' },
+      });
+    });
   });
 
+  // 2-stage finish: plan 완결성 가드 이후 서버가 한 번 더 workflow self-review
+  // 체크리스트를 돌려, orphan 노드·미해결 실패·pendingUserConfig 누락을 LLM 에게
+  // 되돌려준다. LLM 이 이슈를 고치고 `finish` 를 다시 부르면 두 번째 호출은
+  // review 를 건너뛰고 통과한다.
   describe('workflow self-review before finish (2-stage)', () => {
     it('blocks the first `finish` with WORKFLOW_REVIEW_REQUIRED when the turn leaves orphan nodes, then passes on the second', async () => {
       const { service, mocks } = makeService();
@@ -5829,6 +5868,39 @@ describe('WorkflowAssistantStreamService', () => {
         data: { finishReason: 'stop' },
       });
     });
+
+    it.each(['length', 'aborted'] as const)(
+      '미완 단계가 남아도 %s 로 끝난 답이면 이어서 부르지 않는다',
+      async (finishReason) => {
+        const { service, mocks } = makeService();
+        mocks.sessionService.loadMessages.mockResolvedValue([
+          { role: 'user', content: '시작', toolCalls: null },
+          primeApprovedPlan(),
+        ]);
+        mocks.llmService.chatStream.mockImplementation(() =>
+          asyncIter<ChatStreamEvent>([
+            { type: 'text_delta', delta: '다음 단계에서' },
+            {
+              type: 'done',
+              usage: { inputTokens: 5, outputTokens: 3, totalTokens: 8 },
+              model: 'gpt-4o',
+              finishReason,
+            },
+          ]),
+        );
+
+        const events = await collect(
+          service.streamMessage('sess-1', 'ws-1', 'u-1', baseDto as never),
+        );
+
+        expect(mocks.llmService.chatStream).toHaveBeenCalledTimes(1);
+        expect(events.filter((e) => e.event === 'auto_resume')).toEqual([]);
+        expect(events[events.length - 1]).toMatchObject({
+          event: 'done',
+          data: { finishReason },
+        });
+      },
+    );
 
     // review W-8: stall 이 발동하기 전에 성공한 edit 이 있는 경우 중간 row
     // 에 그 toolCalls 가 포함되고, 재개 라운드의 row 에는 새 toolCalls 만
