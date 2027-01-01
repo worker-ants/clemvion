@@ -170,9 +170,19 @@ class WithheldFilesTest(unittest.TestCase):
         self.assertGreater(len(seen), 2, f"잘린 정도가 갈리는 상한이 없다: {seen}")
 
     def test_sections_dropped_altogether(self):
-        got = self._withheld('[info("d/f%03d.py" % i, diff("x", 1)) for i in range(200)]', 3000)
-        self.assertIn("d/f199.py", got)
-        self.assertEqual(len(got), len(set(got)))
+        """더 자를 것이 없을 만큼 작은 diff 도 파일째 빠지면 이름이 남아야 한다."""
+        for code in ('diff("x", 1)', '"+x"'):
+            with self.subTest(code=code):
+                text, named = _harness.run_in_orchestrator(_PREAMBLE, f"""
+                    out = []
+                    infos = [info("d/f%03d.py" % i, {code}) for i in range(200)]
+                    text = orch.build_files_section(infos, 10**7, 3000, out)
+                    emit([text, out])
+                """)
+                dropped = [f"d/f{i:03d}.py" for i in range(200) if f"d/f{i:03d}.py" not in text]
+                self.assertIn("d/f199.py", dropped)
+                self.assertEqual([p for p in named if p in set(dropped)], dropped)
+                self.assertEqual(len(named), len(set(named)))
 
     def test_file_without_a_diff_whose_content_is_cut(self):
         infos = '[info("a.py", "", "x = 1\\n" * 20), info("b.py", "", "y = 2\\n" * 3000)]'
