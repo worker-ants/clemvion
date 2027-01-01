@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 20
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "d78c7c059c8b3ac1d08f03750a9bc1a3e463aadf5b7d3441b90eda0965edff71"
+content_hash: "77edba5ff6735a4d22d7d719154ca55a8777109422dc26cae56f2867eb898bab"
 read_as: "approved_fallback"
 task: "CLE-T-2YDAQQ"
 source_paths: []
-mirror_sha256: "25d393824e452caf6f4fdcd9ad533c10c2a2faa3768dd5e5e0d2cb8f0ffad9c2"
-etag: "sha256-c2fdae637ba64521e7636b0f02f4a6d7847ee81706ef3b730b5cdb954a9a0cc0"
+mirror_sha256: "0ef5847fdad951bea8c1f48bbac096a16feece4fca91c0157c6da197f9445f73"
+etag: "sha256-79dddaa44aca4d1bce02f47de21a2161b7fccd418389a1fdf2da5c11fda81db5"
 ---
 ## 개요
 
@@ -56,7 +56,7 @@ sequenceDiagram
 
 `useExecutionStore.conversationMessages` 를 바꾸는 규칙이다. 모든 이벤트의 의미는 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 을 따른다. 표의 이벤트 이름은 `execution.` 접두를 뺐다(정식 이름은 `execution.tool_call_started` 등).
 
-대화 노드인지와 마지막 턴 재시도를 받는 노드인지는 노드 정의의 `supportsConversation` · `supportsLastTurnRetry` 로 판정한다([노드 정의 속성](../CLE-NODE/CLE-NODE-ARCH.md#노드-정의-속성)). 그래서 실행 화면은 노드 정의를 받은 뒤에 이벤트와 스냅샷을 처리한다. 정의를 받지 못하면 두 능력이 없는 것으로 보고 처리를 시작한다.
+대화 노드인지와 마지막 턴 재시도를 받는 노드인지는 노드 정의의 `supportsConversation` · `supportsLastTurnRetry` 로 판정한다([노드 정의 속성](../CLE-NODE/CLE-NODE-ARCH.md#노드-정의-속성)). 그래서 에디터와 실행 상세 화면은 노드 정의를 받은 뒤에 이벤트와 스냅샷을 처리한다. 에디터는 정의를 받아야 열린다. 실행 상세 화면은 정의를 받지 못하거나 5초 안에 오지 않으면 두 능력이 없는 것으로 보고 처리를 시작한다. 그 뒤에 정의가 오면 실행 응답을 한 번 새로 받아 다시 반영한다([근거](#실행-상세-화면은-노드-정의를-5초까지만-기다린다)).
 
 | 이벤트 | store 변경 | 목적 |
 | --- | --- | --- |
@@ -142,7 +142,7 @@ store 초기화 정책의 기준은 이 절이다. [에디터 실행과 디버�
 threadTurnsToConversationItems(turns, ownRow) ⊆ messagesToConversationItems(messages)
 ```
 
-- 두 쪽의 차이는 **lean 스레드(`includeToolTurns: false`)인 경우에만** 생긴다. 스레드는 `ai_tool` 과 중간 `ai_assistant` 를 뺄 수 있고 messages 에는 항상 모든 항목이 있다.
+- 두 쪽의 차이는 주로 **lean 스레드(`includeToolTurns: false`)** 에서 생긴다. 스레드는 `ai_tool` 과 중간 `ai_assistant` 를 뺄 수 있고 messages 에는 항상 모든 항목이 있다. `includeToolTurns: true` 여도 `render_*` 도구의 결과는 [스레드에 쌓지 않는다](../CLE-IX/CLE-IX-THREAD.md).
 - 빠진 항목은 `mergeOrphanToolItems(threadItems, prev)` 가 채운다. `prev` 는 직전 `ai_message` 가 채워 둔 messages 기반 스냅샷이다.
 - 두 목록의 턴 번호는 다르다. 스레드는 실행 전체의 사용자 메시지로 세고 `prev` 는 노드 실행 하나의 메시지로 센다. 그래서 합치기 전에 `prev` 의 마지막 답과 같은 스레드의 답을 찾아 두 번호의 차이만큼 `prev` 의 번호를 옮긴다.
 - 다른 노드 실행의 항목 표시(`isFromOtherRow`)는 동치를 견줄 때 보지 않는다.
@@ -191,7 +191,8 @@ threadTurnsToConversationItems(turns, ownRow) ⊆ messagesToConversationItems(me
 - `codebase/frontend/src/lib/websocket/apply-execution-snapshot.ts` (스냅샷 · REST 응답의 store 변환)
 - `codebase/frontend/src/lib/websocket/use-execution-interaction-commands.ts` (카드 응답 · 폼 제출과 실패 처리)
 - `codebase/frontend/src/lib/websocket/execution-event-payload.ts` (`extractNodeErrorCode`, `system_error` 항목)
-- `codebase/frontend/src/lib/node-definitions/node-types.ts` (대화 노드 · 마지막 턴 재시도를 받는 노드 판정)
+- `codebase/frontend/src/lib/node-definitions/node-capabilities.ts` (대화 노드 · 마지막 턴 재시도를 받는 노드 판정)
+- `codebase/frontend/src/lib/node-definitions/use-node-definitions-settled.ts` (노드 정의를 기다리는 한도와 늦게 온 정의 알림)
 
 ## Rationale
 
@@ -203,6 +204,16 @@ threadTurnsToConversationItems(turns, ownRow) ⊆ messagesToConversationItems(me
 
 - **기각: 앞 노드의 대화 뒤에 두고 노드 이름만 붙인다**: [다시 시도] 버튼이 앞 노드의 대화 아래에 놓이고 고객 메시지가 어느 노드의 입력이었는지 알 수 없다.
 - **기각: 노드가 시작할 때 대화를 비운다**: 대화를 쓰지 않는 노드가 시작해도 앞 대화가 사라진다. 노드나 실행이 실패해도 대화를 비우지 않는다는 Inv-6 과도 맞지 않는다.
+
+### 실행 상세 화면은 노드 정의를 5초까지만 기다린다
+
+결정일: 2027-01-01 (NERV Task `CLE-T-2CV3J1`)
+
+노드 정의가 없으면 대화 노드를 알아보지 못할 뿐 실행 상태와 노드 결과는 표시할 수 있다. 정의 요청에는 시간 한도가 없어서 응답이 오지 않으면 실행 상태까지 표시되지 않는다. 그래서 한도를 두고 5초로 정했다. 잰 값으로 정한 것은 아니며 정의 요청이 보통 끝나는 시간보다 넉넉하게 잡았다. 에디터는 정의가 없으면 포트와 연결선을 그리지 못하므로 한도를 두지 않는다.
+
+- **기각: 한도 없이 기다린다**: 정의 요청 하나가 끝나지 않으면 실행 화면 전체가 멈춘다.
+- **기각: 정의를 기다리는 동안 온 이벤트를 모았다가 처리한다**: 실시간 구독을 미루면 구독할 때 서버가 보내는 스냅샷으로 그사이 상태가 맞춰진다. 이벤트를 따로 모을 필요가 없다.
+- **기각: 늦게 온 정의를 쓰지 않는다**: 새로 고칠 때까지 대화 노드가 일반 노드로 표시된다.
 
 ### 전송 데이터의 래퍼와 도메인 값을 구분해 적는다
 

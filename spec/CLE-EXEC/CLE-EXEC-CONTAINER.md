@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTAINER"
 title: "컨테이너 실행"
 type: "design"
-version: 21
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "d6f623d91eacfd48f0003a393d80aa056be950755cb041e5aefd42c581c209ed"
+content_hash: "58b975686c64ba4de71ae469b932f87229382ef630164123d046b1922fbd0da8"
 read_as: "approved_fallback"
 task: "CLE-T-2YDAQQ"
 source_paths: ["spec/4-nodes/1-logic/0-common.md", "spec/5-system/4-execution-engine.md", "spec/conventions/node-output.md"]
-mirror_sha256: "a409bea6fa80d502e1973bf481ab5e548f52a7ed8a45b65dddab39ced4e5e555"
-etag: "sha256-0e1fe5b41cc355797b80881e68d50bc9fb83a92dc4432dd7cafc2d9aefb8aea4"
+mirror_sha256: "66d24b97d0014392d65e9ca68c40539eb1e7b16d3c06c570fe188687482dd2e3"
+etag: "sha256-fd92cc135c000b7b694a5813c27430b40a2c3dd0a4f6f8e5b07d757c9c1cacd9"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§3.0~§3.4), 엔진 덮어쓰기 대조: `spec/conventions/node-output.md` (Principle 9), `spec/4-nodes/1-logic/0-common.md` (§4, §9.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -204,7 +204,9 @@ Background 노드는 컨테이너가 아니다. 엔진은 `background` 포트 �
 - `codebase/backend/src/modules/execution-engine/containers/foreach-executor.ts` (ForEach·Map 공용)
 - `codebase/backend/src/modules/execution-engine/containers/parallel-executor.ts`
 - `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`planContainerBody`, 본문 안 컨테이너 · Background · Parallel 넘기기(`executeContainerBody`)와 회차 전 검사(`runContainerInner`), 엔진 덮어쓰기, 노드 실행과 종류별 처리(`executeAndDispatchNode`) · 실패 마감(`markDeferredNodeFailed`), 서브 워크플로우 안의 입력 대기 금지(`forbiddenInputWaitError`))
-- `codebase/backend/src/modules/execution-engine/graph/parallel-precheck.ts` (본문의 입력 대기 노드 · Parallel 깊이 사전 검사)
+- `codebase/backend/src/modules/execution-engine/graph/container-input-wait.ts` (본문의 입력 대기 노드 사전 검사)
+- `codebase/backend/src/modules/execution-engine/graph/runnable-nodes.ts` (본문에서 실행될 수 있는 노드 판정)
+- `codebase/backend/src/modules/execution-engine/graph/parallel-precheck.ts` (Parallel 깊이 · 병렬 분기의 입력 대기 노드 사전 검사)
 - `codebase/backend/src/modules/execution-engine/graph/graph-builder.ts` (`buildGraph` 의 컨테이너 범위)
 - Background 본문 큐 · 워커는 [컨테이너 실행 — Background 본문](CLE-EXEC-CONTAINER-BG.md#구현-위치)
 
@@ -218,7 +220,7 @@ Background 노드는 컨테이너가 아니다. 엔진은 `background` 포트 �
 
 2026-12-26 에 본문이나 병렬 분기에서 부른 서브 워크플로우 안에도 같은 금지를 걸었다(NERV Task `CLE-T-AMTCYH`). 전에는 막지 않아 호출 스택에 회차와 분기가 빠진 채 대기했고 재개하면 나머지 회차나 분기를 건너뛰었다. 회차와 분기 상태까지 저장해 재개하는 안은 결과 배열을 언제 확정하는지부터 다시 정해야 해 기각했다. 이미 대기 중인 실행은 전처럼 재개된다. 막힌 노드에도 에러 처리 정책을 적용한다. 노드 건너뛰기 · 기본 출력 사용 · 에러 포트로 라우팅은 작성자가 그 노드에 고른 처리다. 정책과 상관없이 실패시키는 안은 이 선택을 무시하므로 기각했다. 대기 금지는 부른 위치 때문에 생기므로 노드 재시도는 하지 않는다. 본문이나 병렬 분기에 바로 놓이고 실행 중에 대기를 정하는 노드는 노드 실행이 끝난 뒤 본문 루프가 막으므로 정책이 걸리지 않는다. 저장할 때 미리 막지는 않는다. 같은 서브 워크플로우를 본문 밖에서도 부를 수 있고 부르는 위치는 나중에도 바뀐다.
 
-2027-01-01 에 본문의 Form 을 첫 회차 전에 막기로 했다(NERV Task `CLE-T-2YDAQQ`). 전에는 회차 안에서 실패해 ForEach · Map 의 `skip` · `continue` 가 그 실패를 흡수했고 Form 앞 노드의 부수효과가 회차마다 남았다. 대기 여부가 노드 유형만으로 정해지므로 Parallel 과 같이 미리 막는다. 조건 분기로 지나치던 Form 이 있거나 반복할 항목이 없어 성공하던 워크플로우도 이제 실패한다. 회차가 실행하지 않는 노드까지 막는 안은 기다릴 일이 없는 워크플로우를 실패시키므로 기각했다. 저장할 때 막는 안은 이미 저장된 워크플로우를 고치는 중간 저장까지 거절하므로 기각했다. 깊이 검사는 범위를 바꾸지 않아 실행되지 않는 Parallel 도 본다.
+2027-01-01 에 본문의 Form 을 첫 회차 전에 막기로 했다(NERV Task `CLE-T-2YDAQQ`). 전에는 회차 안에서 실패해 ForEach · Map 의 `skip` · `continue` 가 그 실패를 흡수했고 Form 앞 노드의 부수효과가 회차마다 남았다. 대기 여부가 노드 유형만으로 정해지므로 Parallel 과 같이 미리 막는다. 조건 분기로 지나치던 Form 이 있거나 반복할 항목이 없어 성공하던 워크플로우도 이제 실패한다. 회차가 실행하지 않는 노드까지 막는 안은 기다릴 일이 없는 워크플로우를 실패시키므로 기각했다. 병렬 분기에 바로 놓인 Form 도 같은 기준으로 맞췄다. 전에는 비활성 Form 도 막았다. 저장할 때 막는 안은 이미 저장된 워크플로우를 고치는 중간 저장까지 거절하므로 기각했다. 깊이 검사는 범위를 바꾸지 않아 실행되지 않는 Parallel 도 본다.
 
 ### 결과 배열이 원본 인덱스를 지킨다
 
@@ -240,16 +242,16 @@ Background 본문은 메인 흐름과 따로 끝나고 결과가 메인으로 �
 
 결정일: 2026-11-06
 
-이 개정 전에는 컨테이너 본문 루프(`executeContainerBody`)가 Parallel 의 핸들러만 부르고 병렬 분기 노드를 차례로 실행했다. 이제 본문 루프가 Parallel 을 엔진의 Parallel 실행 경로(`runParallel`)로 넘긴다. 동기 서브 워크플로우와 Background 본문을 실행하는 루프(`executeInline`)도 같다. 실행 경로 쪽 규칙은 [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#컨테이너-본문과-서브-워크플로우의-parallel-도-parallel-실행-경로로-넘긴다) 가 정한다.
+이 개정 전에는 컨테이너 본문 루프(`executeContainerBody`)가 Parallel 의 핸들러만 부르고 병렬 분기 노드를 차례로 실행했다. 이제 본문 루프가 Parallel 을 엔진의 Parallel 실행 경로(`runParallel`)로 넘긴다. 동기 서브 워크플로우와 Background 본문을 실행하는 루프(`executeInline`)도 같다. 규칙은 [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#컨테이너-본문과-서브-워크플로우의-parallel-도-parallel-실행-경로로-넘긴다) 가 정한다.
 
 사람이 정한 것은 두 가지다.
 
-- **중첩 깊이** (NERV 질문 `01a1b05f-6988-7613-a9d3-78c9492b9a86`, 답 A): 본문 안 Parallel 은 컨테이너를 둘러싼 병렬 분기의 깊이를 이어받는다. 반복 회차가 컨테이너가 받은 컨텍스트를 그대로 쓰므로 병렬 분기 안 컨테이너의 본문 Parallel 은 깊이 2 다. 바깥 Parallel 의 사전 검사는 병렬 분기 안 컨테이너 본문까지 내려간다. 회차 안에서 처음 검사하면 위반이 회차 하나의 실패가 되어 컨테이너나 바깥의 항목 에러 정책(`skip` · `continue`)에 묻힌다. [Parallel 노드 요구사항](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#요구사항) 은 깊이 위반이 실행을 실패시킨다고 정한다. 그래서 첫 반복 회차와 바깥 병렬 분기가 시작되기 전에 검사한다. 동기 서브 워크플로우가 깊이를 새로 세는 이유는 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#서브-워크플로우의-parallel-은-깊이를-새로-센다) 에 있다.
-- **반복 변수** (NERV 질문 `01a1b060-de22-7734-a37a-69c25ee314a3`, 답 A): 병렬 분기 컨텍스트가 바깥 반복 변수(`$item` · `$itemIndex` · `$loop`)를 이어받는다. 개정 전에는 병렬 분기 노드가 반복 회차 컨텍스트에서 차례로 실행돼 반복 변수를 읽었다. 병렬 분기에 들어갈 때 반복 변수를 비우면 실행 경로로 넘기는 순간 이 값이 사라진다. 그래서 중첩 컨테이너 스코프의 읽기 규칙을 병렬 분기에도 적용했다.
+- **중첩 깊이** (NERV 질문 `01a1b05f-6988-7613-a9d3-78c9492b9a86`, 답 A): 본문 안 Parallel 은 컨테이너를 둘러싼 병렬 분기의 깊이를 이어받는다. 병렬 분기 안 컨테이너의 본문 Parallel 은 깊이 2 다. 바깥 Parallel 의 사전 검사는 병렬 분기 안 컨테이너 본문까지 내려간다. 회차 안에서 처음 검사하면 위반이 회차 하나의 실패가 되어 컨테이너나 바깥의 항목 에러 정책(`skip` · `continue`)에 묻힌다. [Parallel 노드 요구사항](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#요구사항) 은 깊이 위반이 실행을 실패시킨다고 정한다. 그래서 첫 반복 회차와 바깥 병렬 분기가 시작되기 전에 검사한다. 동기 서브 워크플로우가 깊이를 새로 세는 이유는 [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#서브-워크플로우의-parallel-은-깊이를-새로-센다) 에 있다.
+- **반복 변수** (NERV 질문 `01a1b060-de22-7734-a37a-69c25ee314a3`, 답 A): 병렬 분기 컨텍스트가 바깥 반복 변수(`$item` · `$itemIndex` · `$loop`)를 이어받는다. 병렬 분기에 들어갈 때 비우면 개정 전에 읽던 값이 사라진다. 그래서 중첩 컨테이너 스코프의 읽기 규칙을 병렬 분기에도 적용했다.
 
 기각한 대안은 두 가지다.
 
-- **컨테이너 본문도 깊이를 새로 세는 안**: 병렬 분기 안 컨테이너의 본문 Parallel 은 같은 그래프에서 바깥 Parallel 안에 있다. 새로 세면 바깥 × 안쪽 곱 상한 32 가 걸리지 않아 「중첩 Parallel 을 제한적으로 허용한다」 결정([Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#중첩-parallel-을-제한적으로-허용한다-깊이-2-동시-실행-수-곱-상한-32))이 막으려던 동시 실행 수 폭발이 컨테이너 하나를 사이에 두고 다시 열린다.
+- **컨테이너 본문도 깊이를 새로 세는 안**: 새로 세면 바깥 × 안쪽 곱 상한 32 가 걸리지 않아 「중첩 Parallel 을 제한적으로 허용한다」 결정([Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#중첩-parallel-을-제한적으로-허용한다-깊이-2-동시-실행-수-곱-상한-32))이 막으려던 동시 실행 수 폭발이 다시 생긴다.
 - **병렬 분기에서 반복 변수를 비우는 규칙을 그대로 두는 안**: 본문 안 병렬 분기 노드가 읽던 `$item` · `$loop` 가 사라져 지금 동작하는 워크플로우가 깨진다.
 
 **기존 워크플로우 영향**:
@@ -257,7 +259,6 @@ Background 본문은 메인 흐름과 따로 끝나고 결과가 메인으로 �
 - 본문 안 Parallel 의 병렬 분기가 동시에 실행되고 Parallel 의 항목 에러 정책을 따른다. `done` 뒤 본문 노드는 시작 출력 대신 완료 출력(`{ branches, count, skipped? }`)을 받는다.
 - 병렬 분기 안 컨테이너의 본문 Parallel 은 깊이 2 라서 바깥 × 안쪽 동시 실행 수 곱이 32를 넘으면 동시 실행 수가 줄어든다.
 - 깊이 3 이 되는 그래프는 컨테이너의 첫 반복 회차 전이나 바깥 병렬 분기가 시작되기 전에 실행이 실패한다. 저장 규칙이 이미 깊이 3 을 거부하므로 그 규칙이 생기기 전에 저장된 워크플로우만 새로 실패한다.
-- `PARALLEL_ENGINE=off` 되돌림 경로는 바뀌지 않는다.
 
 ### 본문 안 컨테이너와 Background 도 실행 경로로 넘긴다
 

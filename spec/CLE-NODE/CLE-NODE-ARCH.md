@@ -2,19 +2,19 @@
 id: "CLE-NODE-ARCH"
 title: "노드 시스템 구조와 카탈로그"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "4f999e7b6980399fa67ff7fd82f2497f929ad0175e63725875686fa01458fa2c"
+content_hash: "4f6937ad68e4096e66d8f5cb01e73abbbc5d88266697d3d47fffa7e3e70a430f"
 read_as: "approved_fallback"
 task: "CLE-T-2YDAQQ"
 source_paths: ["spec/4-nodes/0-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "c1919bd1a9b65c65d7e6a485406c7142ab621b9793734577c45799209048925c"
-etag: "sha256-fb8725bee12b5d96584de152d54ad8075ac914d7f80eee979c338387c936e97d"
+mirror_sha256: "34f3a8e795f7c2f2103dba036af67ceea4dd2bf2311383ece3b557a63806e304"
+etag: "sha256-eaf7d2bbbd8baa154d98d4350d0c526daa9edde2da79f5f3eaf06224f07e9bb9"
 ---
 > 구현 상태: 부분 구현(플러그인·마켓플레이스와 파일 시스템 샌드박스 정책은 미구현) · 원문: `spec/4-nodes/0-overview.md`, `spec/4-nodes/_product-overview.md` (§1, §2, §10) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -353,12 +353,12 @@ execute(input, config, context) → NodeHandlerOutput
 
 ## 노드 실행 샌드박스
 
-샌드박스는 지금 Code 노드(임의 JavaScript 실행)에만 적용한다. 다른 노드는 프로세스 안 핸들러로 실행하고 메모리·파일 시스템 격리를 따로 두지 않는다. Code 노드의 격리 방식, 제한 값, 허용·차단 API 목록은 [Code 노드](../CLE-NODE-DATA/CLE-NODE-CODE.md)가 정한다.
+샌드박스는 지금 Code 노드(임의 JavaScript 실행)에만 적용한다. 다른 노드는 프로세스 안 핸들러로 격리 없이 실행한다. Code 노드의 격리 방식, 제한 값, 허용·차단 API 목록은 [Code 노드](../CLE-NODE-DATA/CLE-NODE-CODE.md)가 정한다.
 
 | 항목 | 내용 | 구현 상태 |
 | --- | --- | --- |
 | 실행 격리 | Code 노드는 `isolated-vm`(V8 Isolate)의 별도 realm 에서 호스트와 분리해 실행한다. 호스트 전역(`process`, `require`, `Buffer` 등)이 isolate 안에 없어서 prototype 체인 탈출을 구조적으로 막는다. 위험한 내장은 부트스트랩에서 지운다. | 구현됨(Code 노드) |
-| 타임아웃 | Code 노드 실행 시간 제한(기본 30초, 설정 가능). 서브 워크플로우 호출은 따로 기본 300초 타임아웃이 있다(`execution-engine.service.ts`). | 구현됨(Code 노드, 서브 워크플로우) |
+| 타임아웃 | Code 노드 실행 시간 제한(기본 30초, 설정 가능). 서브 워크플로우 호출은 따로 기본 300초 타임아웃이 있다. | 구현됨(Code 노드, 서브 워크플로우) |
 | 네트워크 접근 | Code 노드 샌드박스에는 `fetch`, `http` 같은 네트워크 API 를 두지 않는다. 외부 호출은 통합 노드로만 한다. | 구현됨(Code 노드) |
 | 메모리 제한 | Code 노드는 isolate `memoryLimit` 하드 리밋을 건다(기본 128MB, `CODE_NODE_MEMORY_LIMIT_MB` 로 조정, 안전 상한 512MB). 넘으면 isolate 가 실행을 멈추고 `CODE_MEMORY_LIMIT` 로 `error` 포트에 보낸다. 다른 노드에는 노드별 메모리 제한이 없다. | 구현됨(Code 노드) |
 | 파일 시스템 | 읽기 전용(임시 디렉터리만 쓰기 가능). Code 샌드박스는 `fs`, `require` 를 두지 않지만 명시적인 파일 시스템 정책은 없다. | 미구현 |
@@ -373,18 +373,16 @@ execute(input, config, context) → NodeHandlerOutput
 - `codebase/backend/src/nodes/index.ts`: `ALL_NODE_COMPONENTS`, `ALL_NODE_TYPES`
 - `codebase/packages/graph-warning-rules/src/port-id.ts`: 포트 ID 규칙
 - `codebase/frontend/src/lib/{api/node-definitions,stores/node-definitions-store}.ts`: 노드 정의 API 클라이언트와 store
+- `codebase/frontend/src/lib/node-definitions/{types,node-capabilities}.ts`: 노드 정의 타입과 능력 판정
+- `codebase/backend/src/modules/workflows/assert-nodes-savable.ts`: 노드 저장 검증 진입점
 
 ## Rationale
 
 ### 동적 포트 ID 모델: 형식 검증 하나, 생성 방식 여럿
 
-동적 포트 ID 는 고정 문자열이고 버튼이 아니면 `^[a-zA-Z0-9_-]{1,64}$` 형식을 따른다. 생성 방식은 [포트 정의](#포트-정의-portdef) 7번처럼 노드마다 다르다. UUID v4 문자열도 이 형식을 통과한다.
+동적 포트 ID 는 고정 문자열이고 버튼이 아니면 `^[a-zA-Z0-9_-]{1,64}$` 형식을 따른다(UUID 도 통과한다). 생성 방식은 [포트 정의](#포트-정의-portdef) 7번처럼 노드마다 다르다.
 
-이유는 세 가지다.
-
-1. 연결선 보존. ID 가 바뀌지 않아서 포트를 편집해도 연결선이 남는다.
-2. 검증 통일. 버튼을 뺀 포트는 생성 방식과 관계없이 형식 검증 하나로 라우팅 키 주입을 막는다.
-3. 직렬화 안정성. 워크플로우 JSON 내보내기·가져오기와 다시 불러오기의 결과가 결정적이다.
+ID 가 바뀌지 않아서 포트를 편집해도 연결선이 남고 내보내기 · 가져오기 결과가 결정적이다. 버튼을 뺀 포트는 생성 방식과 관계없이 형식 검증 하나로 라우팅 키 주입을 막는다.
 
 버튼 ID 는 검사하지 않는다. fallback 으로 바꾸면 이미 저장된 버튼 연결선이 끊긴다. AI 에이전트의 LLM 도구 이름(`cond_` 접두사와 정리한 UUID)과 `meta.backgroundRunId`(실행 식별자)는 포트 ID 가 아니라서 이 규칙과 관계없다.
 
@@ -392,7 +390,7 @@ execute(input, config, context) → NodeHandlerOutput
 
 ### 노드 카탈로그를 DI 토큰으로 주입받는다
 
-노드 카탈로그를 정적 `import` 가 아니라 `NODE_COMPONENT` DI 토큰으로 받는 것은 구현 재량이다. 노드를 추가할 때 중앙 파일을 고치지 않게 하고 나중에 동적 등록을 끼울 수 있게 한다. 규칙 패키지에 있는 분류표 `NODE_ROUTING` 은 예외다([연결선 R-3](../CLE-WF/CLE-WF-EDGE.md#r-3-되돌아가는-연결선의-출발-노드-대신-순환의-출구를-본다)).
+노드 카탈로그를 `NODE_COMPONENT` DI 토큰으로 받는 것은 구현 재량이다. 노드를 추가할 때 중앙 파일을 고치지 않고 나중에 동적 등록을 끼울 수 있다. 규칙 패키지에 있는 분류표 `NODE_ROUTING` 은 예외다([연결선 R-3](../CLE-WF/CLE-WF-EDGE.md#r-3-되돌아가는-연결선의-출발-노드-대신-순환의-출구를-본다)).
 
 ### 대화와 마지막 턴 재시도 능력을 노드 정의에 둔다
 
