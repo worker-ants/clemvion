@@ -15,6 +15,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { Roles } from '../../common/guards/roles.guard';
 import {
+  ApiBadRequestResponse,
   ApiTags,
   ApiBearerAuth,
   ApiOperation,
@@ -136,6 +137,9 @@ export class GraphController {
   @ApiOkPaginatedResponse(GraphEntityDto, {
     description: 'Entity 목록 + 페이지네이션 메타',
   })
+  @ApiBadRequestResponse({
+    description: '입력값 검증 실패 또는 그래프 모드가 아닌 지식 베이스',
+  })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: FORBIDDEN_NOT_A_MEMBER })
   @ApiNotFoundResponse({ description: '해당 지식 베이스를 찾을 수 없음' })
@@ -198,6 +202,9 @@ export class GraphController {
   @ApiParam({ name: 'id', description: '지식 베이스 UUID', format: 'uuid' })
   @ApiOkPaginatedResponse(GraphRelationDto, {
     description: 'Relation 목록 + 페이지네이션 메타',
+  })
+  @ApiBadRequestResponse({
+    description: '입력값 검증 실패 또는 그래프 모드가 아닌 지식 베이스',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: FORBIDDEN_NOT_A_MEMBER })

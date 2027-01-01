@@ -114,8 +114,9 @@ export class GraphQueryService {
   }
 
   /**
-   * 고른 컬럼으로 정렬하고 값이 같은 행은 `tieBreakers` 오름차순으로 줄 세운다. 마지막 기준이 id 라서 페이지를
-   * 넘겨도 행이 겹치거나 빠지지 않는다. 같은 컬럼을 다시 쌓으면 앞에서 정한 방향을 덮으므로 건너뛴다.
+   * 고른 컬럼으로 정렬하고 값이 같은 행은 `tieBreakers` 오름차순으로 줄 세운다. 호출하는 쪽은 `tieBreakers` 의
+   * 마지막에 id 를 넣는다. 그래야 순서가 하나로 정해져서, 그 사이 데이터가 바뀌지 않는 한 페이지를 넘겨도 행이
+   * 겹치거나 빠지지 않는다. 같은 컬럼을 다시 쌓으면 앞에서 정한 방향을 덮으므로 건너뛴다.
    */
   private applyListOrder<T extends ObjectLiteral>(
     qb: SelectQueryBuilder<T>,

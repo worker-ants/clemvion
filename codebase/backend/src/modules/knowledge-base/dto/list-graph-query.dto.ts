@@ -9,6 +9,7 @@ import type { EntityType } from '../entities/entity.entity';
 
 /** 엔티티 목록 쿼리. 공용 페이지네이션 쿼리에 유형 필터를 더한다. */
 export class ListGraphEntitiesQueryDto extends PaginationQueryDto {
+  /** 이 유형의 엔티티만 돌려준다. 생략하면 모든 유형이다. */
   @ApiPropertyOptional({
     description: 'entity 유형 필터. 생략하면 모든 유형을 돌려준다',
     enum: ENTITY_TYPES,
@@ -17,6 +18,7 @@ export class ListGraphEntitiesQueryDto extends PaginationQueryDto {
   @IsIn(ENTITY_TYPES)
   type?: EntityType;
 
+  /** 정렬 기준 컬럼. 허용 밖의 값은 언급 수로 정렬한다. */
   @ApiPropertyOptional({
     description:
       '정렬 기준 컬럼명. 허용 목록은 name · type · mention_count 이고 그 밖의 값은 mention_count 로 정렬한다',
@@ -30,6 +32,7 @@ export class ListGraphEntitiesQueryDto extends PaginationQueryDto {
 
 /** 관계 목록 쿼리. */
 export class ListGraphRelationsQueryDto extends PaginationQueryDto {
+  /** 정렬 기준 컬럼. 허용 밖의 값은 가중치로 정렬한다. */
   @ApiPropertyOptional({
     description:
       '정렬 기준 컬럼명. 허용 목록은 predicate · weight · created_at 이고 그 밖의 값은 weight 로 정렬한다',
