@@ -2,19 +2,19 @@
 id: "CLE-OBS-NOTIFY-INBOX"
 title: "알림 — 벨 · 읽음과 닫기 · API · 데이터"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-NOTIFY"]
 area: "CLE-OBS"
-content_hash: "e63109ee45a46ad30b0e7027e51fd93bc600567089c0aa7c7140228ee5f8cf02"
+content_hash: "cfad85f09d5a601c3e9a441d4f7b6604769ff038e2a329586fcb3f27bf2f2c33"
 read_as: "approved_fallback"
-task: "CLE-T-NYFE78"
+task: "CLE-T-18ZV7W"
 source_paths: []
-mirror_sha256: "74302bb1a9a3c10742931b1a428efbda32fec2763602dbacbc7b47c7eafc2bde"
-etag: "sha256-a25689895bf1e4969c76734f5a7c832a3b27d6449c67aa226074f907c16b80c9"
+mirror_sha256: "4cb5d9ff36abb0add2ee4d367d4273ac17370cebf814ad5140c07762c470df26"
+etag: "sha256-5f7867d3c7ce3fb67eff7f53b55d84a1fa656968b449d339531048b66d935e24"
 ---
 ## 개요
 
@@ -39,6 +39,19 @@ etag: "sha256-a25689895bf1e4969c76734f5a7c832a3b27d6449c67aa226074f907c16b80c9"
 
 - `general` 은 `integration_action_required` 를 뺀 모든 알림이다. 만료 7일 전 안내 같은 수동적 알림인 `integration_expired` 와 유형이 비어 있는 옛 행도 `general` 로 분류한다(`codebase/frontend/src/lib/notifications/filter.ts`).
 - 현재 구현은 팝오버가 최근 알림 10건(`GET /api/notifications?limit=10`)을 불러오고 칩 필터를 그 10건 안에서 적용한다.
+
+### 화면 문구
+
+초대 알림(`team_invite`)의 제목과 본문은 화면이 현재 언어로 고른다. 서버는 문구 코드(`message_code`)와 문구에 끼울 값(`message_params`)을 알림 행에 저장하고 화면은 그 코드로 ko/en 사전 문구를 찾는다.
+
+| 문구 코드 | 쓰는 때 | 끼울 값 |
+| --- | --- | --- |
+| `team-invite:with-inviter` | 초대한 사람의 이름을 알 때 | `inviterName`, `workspaceName` |
+| `team-invite:without-inviter` | 초대한 사람의 이름을 모를 때 | `workspaceName` |
+
+- `title` 과 `message` 에는 같은 내용의 영문 원문을 저장한다.
+- 문구 코드가 비었거나 화면이 모르는 코드이거나 끼울 값이 빠졌으면 저장된 `title` 과 `message` 를 그대로 보인다. 이 규칙 전에 저장한 초대 알림은 한국어로 보인다.
+- 다른 유형은 문구 코드를 저장하지 않고 `title` 과 `message` 를 그대로 보인다.
 
 ### 딥링크
 
@@ -147,13 +160,15 @@ stateDiagram-v2
 | resource_id | UUID? | 관련 리소스 ID. 딥링크 대상. 실패류 알림은 워크플로우 ID |
 | background_run_id | UUID? | `background_failed` 알림의 본문 실행 귀속 전용 키(V107). 딥링크(`resource_type`·`resource_id`=워크플로우)와 분리했다. Background 본문 모니터링 API 만 읽는다. REST 에 싣지 않는다(`select: false`) |
 | approval_request_id | UUID? | `sop_approval_requested` 알림의 승인 요청 ID. FK 를 두지 않고 다른 유형에서는 비어 있다. 화면이 딥링크를 만들도록 REST 응답과 `notification.new` 에 `approvalRequestId` 로 싣는다([SOP 승인 요청 — 데이터 모델과 API 「알림」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#알림)) |
+| message_code | String? | 문구 코드. 초대 알림에만 넣는다([화면 문구](#화면-문구)). `messageCode` 로 싣는다. 비어 있으면 REST 응답은 `null` 이고 `notification.new` 에는 키가 없다(`approvalRequestId` 와 같다) |
+| message_params | JSONB? | 문구에 끼울 값. 키마다 문자열이나 숫자 하나다. `messageParams` 로 싣고 비었을 때는 `message_code` 와 같다 |
 | is_read | Boolean | 읽음 여부. 기본 false |
 | channel | Enum | 알림 채널. `in_app` / `email` / `both`. `email` 은 인앱을 끈 알림이라 벨 조회 네 곳과 `notification.new` 에서 빠진다 |
 | email_sent_at | Timestamp? | 이메일 발송 시각. NULL 이면 보내지 않았거나 실패 |
 | dismissed_at | Timestamp? | 사용자가 닫은 시각. NULL 이면 보임. 목록과 읽지 않은 수에서 빠진다 |
 | created_at | Timestamp | 생성 시각 |
 
-- 테이블은 V001, `dismissed_at` 은 V055, 부분 인덱스 전환은 V056, `background_run_id` 는 V107 에서 더했다.
+- 테이블은 V001, `dismissed_at` 은 V055, 부분 인덱스 전환은 V056, `background_run_id` 는 V107, `message_code` · `message_params` 는 V180 에서 더했다.
 - 인덱스:
   - `(user_id, is_read, created_at DESC) WHERE dismissed_at IS NULL`: 사용자별 읽지 않은 알림 조회(벨 배지, 팝오버). 보이는 알림만 보므로 부분 인덱스다.
   - `(workspace_id, created_at DESC)`: 워크스페이스 단위 조회. 앞으로 관리자·감사 조회가 닫힌 알림까지 볼 여지를 두려고 부분 인덱스로 바꾸지 않았다.
@@ -161,7 +176,7 @@ stateDiagram-v2
   - `background_run_id WHERE background_run_id IS NOT NULL`(V107): 본문 실행 귀속 조회(`NotificationsService.findByBackgroundRun`, `created_at ASC`). Background 본문 모니터링 API(`background-runs.service.ts`)가 관련 `background_failed` 알림을 자기 응답에 함께 싣는 데 쓴다.
   - 인앱 끄기와 일일 요약은 인덱스를 더하거나 바꾸지 않았다. 어느 인덱스에도 `channel` 이 없어서 벨 조회의 `channel <> 'email'` 은 인덱스로 찾은 행에 거는 조건이다.
 - 쓰기:
-  - 저장: `INSERT workspace_id, user_id, type, title, message, resource_type?, resource_id?, background_run_id?, approval_request_id?, is_read=false, channel, email_sent_at?, dismissed_at=NULL`
+  - 저장: `INSERT workspace_id, user_id, type, title, message, resource_type?, resource_id?, background_run_id?, approval_request_id?, message_code?, message_params?, is_read=false, channel, email_sent_at?, dismissed_at=NULL`
   - 읽음: `UPDATE is_read=true`
   - 한 건 닫기 · 모두 닫기: [닫기 엔드포인트](#닫기-엔드포인트) 의 `UPDATE`
   - 알림 규칙 발사: `createMany` 로 `type=alert_<type>`, `resource_type='alert_rule'` 행 저장
@@ -179,7 +194,7 @@ stateDiagram-v2
 - `codebase/backend/src/modules/notifications/notifications.controller.ts`
 - `codebase/backend/src/modules/notifications/notifications.service.ts` (`findAll`, `getUnreadCount`, `markAllRead`, `dismissAll`, 조회 조건 `inboxScopeClause` · `bellChannelClause`)
 - `codebase/frontend/src/components/layout/sidebar.tsx` (알림 벨과 팝오버)
-- `codebase/frontend/src/lib/notifications/*.ts` (필터와 딥링크)
+- `codebase/frontend/src/lib/notifications/*.ts` (필터, 딥링크, 화면 문구)
 - `codebase/backend/test/notifications-team-invite-scope.e2e-spec.ts` (초대 알림의 조회 범위)
 - `codebase/backend/test/notification-settings-channel.e2e-spec.ts` (채널 `email` 행이 벨 조회에서 빠짐)
 
@@ -239,3 +254,14 @@ stateDiagram-v2
 2026-12-26: `approval_request_id`도 같은 이유로 따로 둔다. 딥링크에는 절차집 ID 와 승인 요청 ID 가 모두 필요하다. `background_run_id` 와 달리 화면이 쓰므로 REST 응답과 WebSocket 이벤트에 싣는다.
 
 컬럼 이름 `background_run_id` 는 V047 의 `node_execution` JSONB 경로 인덱스(`idx_node_execution_background_run_id`, `meta.backgroundRunId`)와 비슷해 보이지만 테이블도 목적도 전혀 다르다.
+
+### 초대 알림의 문구는 화면에서 고른다
+
+결정일: 2027-01-01
+
+NERV Task `CLE-T-18ZV7W` 에서 사람이 정했다. 전에는 서버가 한국어 문장을 저장해서 영어 화면에도 한국어로 보였다. 문구 코드와 끼울 값을 저장하면 화면 언어를 바꿀 때 이미 받은 알림의 문구도 함께 바뀐다. 서버에서 지역화하지 않는 [백엔드 문구 규칙](../CLE-UI/CLE-UI-I18N-BACKEND.md)과도 맞는다.
+
+- **보낼 때 `user.locale` 로 고르기**: 기각. 브라우저에서만 영어로 바꾼 사용자에게는 한국어로 보이고 나중에 언어를 바꿔도 저장된 문장은 그대로다.
+- **이미 저장한 초대 알림을 소급해 채우기**: 하지 않는다. 알림 행에 초대한 사람과 워크스페이스 이름이 따로 없다. 초대 행에서 되살리면 알림을 보낸 때의 이름과 다를 수 있다. 초대는 7일 뒤 만료되므로 옛 알림이 한국어로 남는 것을 받아들인다.
+- **영어 화면에는 저장된 원문 보이기**: 기각. 화면 문구를 ko/en 짝으로 사전에 두는 방식([백엔드 문구와 코드 매핑](../CLE-UI/CLE-UI-I18N-BACKEND.md) 원천 표 3 · 4 · 5행)을 따른다. 저장한 영문 원문은 화면이 코드를 모를 때 보인다.
+- **유형만 보고 문구 고르기**: 기각. 초대한 사람의 이름을 모르는 경우의 문장이 달라 유형 하나로는 문구가 정해지지 않는다.

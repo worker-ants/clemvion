@@ -52,7 +52,7 @@ return {
 | Symbol | 설명 |
 |--------|------|
 | `evaluateWarnings(config, rules)` | warningRules 평가 → `{ severity, message }[]` |
-| `renderSummaryTemplate(template, config)` | summaryTemplate 의 `${path}` placeholder 치환 |
+| `renderSummaryTemplate(spec, config)` | summaryTemplate 의 `{{path}}` placeholder 치환. `variants` 가 있으면 조건(`when`)이 처음 맞는 포맷을 쓰고, 없으면 `template` 을 쓴다 |
 | `WarningRule` / `WarningSeverity` | 규칙·심각도 타입 |
 
 ## boundary

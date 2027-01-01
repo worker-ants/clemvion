@@ -1,5 +1,10 @@
 export const invitations = {
   title: "초대",
+  notification: {
+    title: "워크스페이스 초대",
+    withInviter: '{{inviterName}}님이 "{{workspaceName}}" 워크스페이스에 초대했어요.',
+    withoutInviter: '관리자님이 "{{workspaceName}}" 워크스페이스에 초대했어요.',
+  },
   accept: {
     title: "워크스페이스 초대",
     message: "'{{workspace}}' 워크스페이스에 초대되었어요",

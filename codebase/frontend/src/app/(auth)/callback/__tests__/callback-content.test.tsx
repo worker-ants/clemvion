@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, cleanup, waitFor } from "@testing-library/react";
+import { render, cleanup, screen, waitFor } from "@testing-library/react";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -157,4 +157,25 @@ describe("CallbackContent (decision A — refresh-cookie reuse)", () => {
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     expect(getMe).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ["invalid_state", "auth.callback.errors.invalidState"],
+    ["token_exchange_failed", "auth.callback.errors.tokenExchangeFailed"],
+    ["email_required", "auth.callback.errors.emailRequired"],
+    ["server_error", "auth.callback.errors.serverError"],
+  ])("error=%s 는 그 실패의 문구로 보인다", (error, key) => {
+    render(<CallbackContent error={error} />);
+    expect(screen.getByText(key)).toBeInTheDocument();
+    expect(screen.queryByText(error)).toBeNull();
+  });
+
+  // `constructor` 는 객체의 프로토타입에 있는 이름이다. 표를 그냥 읽으면 문구 대신 함수가 나온다.
+  it.each(["access_denied", "constructor", "계정이 잠겼어요. 010-0000-0000 으로 전화하세요"])(
+    "모르는 error 값(%s)은 화면에 그리지 않고 기본 문구를 보인다",
+    (error) => {
+      render(<CallbackContent error={error} />);
+      expect(screen.getByText("auth.callback.authFailedDefault")).toBeInTheDocument();
+      expect(screen.queryByText(error)).toBeNull();
+    },
+  );
 });

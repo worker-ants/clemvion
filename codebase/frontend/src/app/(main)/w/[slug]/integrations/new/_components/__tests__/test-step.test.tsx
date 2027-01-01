@@ -3,7 +3,7 @@
  * CLE-T-6ZE6TF.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ServiceDefinition } from "@/lib/api/integrations";
 import { translate, type TFunction } from "@/lib/i18n";
@@ -92,6 +92,33 @@ describe("TestStep", () => {
     expect(
       await screen.findByText("fetch failed: ECONNREFUSED"),
     ).toBeInTheDocument();
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it.each([
+    [
+      "에러 봉투의 문구를 보인다",
+      {
+        message: "Request failed with status code 400",
+        response: {
+          status: 400,
+          data: { error: { code: "SOME_CODE", message: "url is required" } },
+        },
+      },
+      "url is required",
+    ],
+    [
+      "응답이 없으면 axios 문구 대신 기본 문구를 보인다",
+      new Error("Network Error"),
+      translate("ko", "integrations.validationFailed"),
+    ],
+  ])("테스트 요청 자체가 실패하면 %s", async (_label, error, expected) => {
+    previewTestMock.mockRejectedValue(error);
+    renderStep();
+    await waitFor(() =>
+      expect(screen.getAllByText(expected).length).toBeGreaterThan(0),
+    );
+    expect(screen.queryByText(error.message)).toBeNull();
     expect(saveButton()).toBeDisabled();
   });
 });

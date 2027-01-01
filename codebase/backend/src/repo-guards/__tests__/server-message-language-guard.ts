@@ -22,8 +22,8 @@ import {
  * - `modules/sop/book` — 절차집 승인 검증의 설명 표, `CLE-T-GWBPH5` · 정의 형식 에러의 설명 표, `CLE-T-6B5T4H`
  *
  * 판정은 이름 규칙으로 응답 문구 자리를 추정하는 휴리스틱이다(`isResponseText`). 다른 파일에서 가져온 예외 헬퍼, 화살표 함수
- * 헬퍼, 변수에 담았다가 `throw` 하는 문구는 잡지 못하고 `description` · `summary` · `example` 속성과 `notify(…)` 인자는
- * 늘 제외한다. 판정을 넓히지 않고 못 잡는 꼴을 형제 spec 의 「지금은 안 잡는다」 픽스처로 고정한다(`CLE-T-7QQPK7`).
+ * 헬퍼, 변수에 담았다가 `throw` 하는 문구는 잡지 못하고 `description` · `summary` · `example` 속성은 늘
+ * 제외한다. 인앱 알림(`notify(…)`)의 `message` 도 영문 원문이라 잡는다(`CLE-T-18ZV7W`). 판정을 넓히지 않고 못 잡는 꼴을 형제 spec 의 「지금은 안 잡는다」 픽스처로 고정한다(`CLE-T-7QQPK7`).
  */
 export const SCANNED_PATHS: readonly string[] = [
   'modules/auth',
@@ -73,17 +73,6 @@ function calleeName(node: ts.CallExpression | ts.NewExpression): string {
 }
 
 /**
- * 인앱 알림을 보내는 `notify(…)` 호출 안인가. 알림의 `title` · `message` 는 받는 사람에게 보이는 알림 본문이고 에러 응답이
- * 아니다(`notificationsService.notify({ message })`). 알림 본문의 다국어화는 따로 다룬다.
- */
-function isInsideNotifyCall(node: ts.Node): boolean {
-  for (let cur = node.parent; cur !== undefined; cur = cur.parent) {
-    if (ts.isCallExpression(cur) && calleeName(cur) === 'notify') return true;
-  }
-  return false;
-}
-
-/**
  * 문자열 노드가 에러 응답 문구 자리에 있는가. 조상을 올라가며 처음 만나는 판정 노드로 정한다.
  *
  * 응답 문구로 보는 자리:
@@ -93,14 +82,12 @@ function isInsideNotifyCall(node: ts.Node): boolean {
  *    (`totpNotInitialized(message)` 처럼 예외를 만들어 돌려주는 헬퍼).
  * 4. 이름이 `*_MESSAGES` · `*_HINT` 인 상수의 초기값.
  *
- * 그 전에 Swagger 설명 속성(`description` 등)이나 로거 호출을 만나면 응답 문구가 아니다. `notify(…)` 호출 안의 문자열은
- * 어느 자리든 응답 문구가 아니다(`isInsideNotifyCall`).
+ * 그 전에 Swagger 설명 속성(`description` 등)이나 로거 호출을 만나면 응답 문구가 아니다.
  */
 function isResponseText(
   node: ts.Node,
   exceptionHelpers: ReadonlySet<string>,
 ): boolean {
-  if (isInsideNotifyCall(node)) return false;
   for (let cur = node.parent; cur !== undefined; cur = cur.parent) {
     if (ts.isPropertyAssignment(cur)) {
       const name = propertyName(cur);

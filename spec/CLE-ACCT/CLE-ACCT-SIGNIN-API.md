@@ -2,19 +2,19 @@
 id: "CLE-ACCT-SIGNIN-API"
 title: "가입과 로그인 — API 와 에러 코드"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ACCT-SIGNIN"
 ancestors: ["CLE-VISION", "CLE-ACCT", "CLE-ACCT-SIGNIN"]
 area: "CLE-ACCT"
-content_hash: "5619d16bf3be3d4de8fe9f4a269ddf0eb1b80defde41f3e1391598482badfd88"
+content_hash: "2835deeed50ab7c16108d647e2bfb81a6836553b38f535318ceeefe6d8f5adf0"
 read_as: "approved_fallback"
-task: "CLE-T-A4V3TT"
+task: "CLE-T-8K4MG5"
 source_paths: []
-mirror_sha256: "ac5d38a4c173ae835c0767cf6d8b04018b6b787d0caaad88f89927aa2fa78a06"
-etag: "sha256-aed456668980b70531677f5de8d88d8b8841280f4bc08736b0a399eaa54b6d5d"
+mirror_sha256: "9a0379cc76afdefacea52927f5d72e53af092f466f34beb8079f124f2283bb32"
+etag: "sha256-d6c15f0358434d7f5314a8d458fc1a3ce2e318df7fd54b964f3abe112c45d87f"
 ---
 ## 개요
 
@@ -30,7 +30,7 @@ etag: "sha256-aed456668980b70531677f5de8d88d8b8841280f4bc08736b0a399eaa54b6d5d"
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| POST | `/api/auth/register` | 가입. 인증 불요(`@Public`), IP 당 분당 10회. 본문 `{ name, email, password, termsAccepted, invitationToken? }`. `password` 는 8~100자다. 강도 규칙 위반은 400 `VALIDATION_ERROR` 이고 `details[].field` 는 `password` 다. `termsAccepted` 가 `true` 가 아니면 400 `VALIDATION_ERROR` 다. 초대 토큰이 없으면 사용자 행과 인증 메일만 만들고 토큰 없이 201 `{ message }` 를 준다. 활성화는 `verify-email` 에서 한다. 초대 토큰이 있으면 인증 메일 없이 바로 로그인하고 `{ message, accessToken }` 과 리프레시 쿠키를 준다. 개인 워크스페이스는 만들지 않는다([워크스페이스와 멤버](CLE-ACCT-WS.md)). 초대 토큰 에러는 [워크스페이스와 멤버 「초대 에러 코드」](CLE-ACCT-WS.md#초대-에러-코드) 에 있다. 이메일이 이미 가입돼 있으면(대소문자만 다른 계정 포함, [이메일 비교 규칙](CLE-ACCT-SIGNIN-SIGNUP.md#이메일-비교-규칙)) 409 `RESOURCE_CONFLICT`(메시지 `Email already registered`)다. 같은 이메일로 동시에 가입해 UNIQUE 제약(23505)에 걸려도 전역 예외 필터가 같은 409 `RESOURCE_CONFLICT` 로 바꾼다. 이때 메시지는 다르다. 초대 가입 화면은 이 코드로 이미 가입된 이메일을 알아본다. 클라이언트는 메시지가 아닌 코드로 분기한다([에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 규칙 4). 이 경우에 전용 코드는 두지 않는다([인증 · 계정 · 워크스페이스 에러 코드 「가입과 이메일 변경의 이메일 중복에 전용 코드를 두지 않는다」](../CLE-API/CLE-API-ERRCODES-AUTH.md#가입과-이메일-변경의-이메일-중복에-전용-코드를-두지-않는다)) |
+| POST | `/api/auth/register` | 가입. 인증 불요(`@Public`), IP 당 분당 10회. 본문 `{ name, email, password, termsAccepted, invitationToken? }`. `password` 는 8~100자다. 강도 규칙 위반은 400 `VALIDATION_ERROR` 이고 `details[].field` 는 `password` 다. `termsAccepted` 가 `true` 가 아니면 400 `VALIDATION_ERROR` 다. 초대 토큰이 없으면 사용자 행과 인증 메일만 만들고 토큰 없이 201 `{ message }` 를 준다. 인증 메일 발송이 실패하면 방금 만든 계정을 지우고 500 `INTERNAL_ERROR` 로 답한다([가입 처리](CLE-ACCT-SIGNIN-SIGNUP.md#가입-처리)). 활성화는 `verify-email` 에서 한다. 초대 토큰이 있으면 인증 메일 없이 바로 로그인하고 `{ message, accessToken }` 과 리프레시 쿠키를 준다. 개인 워크스페이스는 만들지 않는다([워크스페이스와 멤버](CLE-ACCT-WS.md)). 초대 토큰 에러는 [워크스페이스와 멤버 「초대 에러 코드」](CLE-ACCT-WS.md#초대-에러-코드) 에 있다. 이메일이 이미 가입돼 있으면(대소문자만 다른 계정 포함, [이메일 비교 규칙](CLE-ACCT-SIGNIN-SIGNUP.md#이메일-비교-규칙)) 409 `RESOURCE_CONFLICT`(메시지 `Email already registered`)다. 같은 이메일로 동시에 가입해 UNIQUE 제약(23505)에 걸려도 전역 예외 필터가 같은 409 `RESOURCE_CONFLICT` 로 바꾼다. 이때 메시지는 다르다. 초대 가입 화면은 이 코드로 이미 가입된 이메일을 알아본다. 클라이언트는 메시지가 아닌 코드로 분기한다([에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 규칙 4). 이 경우에 전용 코드는 두지 않는다([인증 · 계정 · 워크스페이스 에러 코드 「가입과 이메일 변경의 이메일 중복에 전용 코드를 두지 않는다」](../CLE-API/CLE-API-ERRCODES-AUTH.md#가입과-이메일-변경의-이메일-중복에-전용-코드를-두지-않는다)) |
 | POST | `/api/auth/verify-email` | 본문 `{ token }` 으로 이메일 인증 토큰을 검증한다. 개인 워크스페이스를 만들고 액세스·리프레시 토큰을 바로 발급한다. 인증 불요(`@Public`). 토큰이 무효하거나 만료되면 400 |
 | POST | `/api/auth/resend-verification` | 인증 메일 재발송(24시간 유효). 인증 불요(`@Public`), IP 당 분당 5회. 계정 존재·인증 여부와 상관없이 같은 응답. 메일은 인증 전 계정에만 보낸다 |
 | POST | `/api/auth/check-email` | 가입 전 이메일 사용 가능 여부 `{ available }`. 인증 불요(`@Public`), IP 당 분당 5회. 가입 폼 이메일 입력란의 중복 확인과 초대 가입 화면의 가입 여부 확인([워크스페이스와 멤버 「초대 가입 화면」](CLE-ACCT-WS.md#초대-가입-화면))에 쓴다. 초대 가입 화면은 이 응답을 5초까지만 기다린다. 대소문자를 구분하지 않고 비교한다. 저장된 이메일과 대소문자만 다른 계정이 있어도 `available: false` 다([이메일 비교 규칙](CLE-ACCT-SIGNIN-SIGNUP.md#이메일-비교-규칙)). 이 확인이 이메일 존재를 새로 드러내지 않는 이유는 [워크스페이스와 멤버 「가입 여부 확인은 이메일 존재를 새로 노출하지 않는다」](CLE-ACCT-WS.md#가입-여부-확인은-이메일-존재를-새로-노출하지-않는다) 에 있다 |

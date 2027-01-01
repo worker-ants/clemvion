@@ -2,19 +2,19 @@
 id: "CLE-NODE-TEMPLATE"
 title: "Template 노드"
 type: "feature"
-version: 6
+version: 8
 status: "approved"
-requirements: ["REQ-TEMPLATE-001", "REQ-TEMPLATE-002", "REQ-TEMPLATE-003", "REQ-TEMPLATE-004", "REQ-TEMPLATE-005", "REQ-TEMPLATE-006", "REQ-TEMPLATE-007", "REQ-TEMPLATE-008", "REQ-TEMPLATE-009", "REQ-TEMPLATE-010", "REQ-TEMPLATE-011", "REQ-TEMPLATE-012", "REQ-TEMPLATE-013", "REQ-TEMPLATE-014", "REQ-TEMPLATE-015", "REQ-TEMPLATE-016", "REQ-TEMPLATE-017", "REQ-TEMPLATE-018", "REQ-TEMPLATE-019"]
+requirements: ["REQ-TEMPLATE-001", "REQ-TEMPLATE-002", "REQ-TEMPLATE-003", "REQ-TEMPLATE-004", "REQ-TEMPLATE-005", "REQ-TEMPLATE-006", "REQ-TEMPLATE-007", "REQ-TEMPLATE-008", "REQ-TEMPLATE-009", "REQ-TEMPLATE-010", "REQ-TEMPLATE-011", "REQ-TEMPLATE-012", "REQ-TEMPLATE-013", "REQ-TEMPLATE-014", "REQ-TEMPLATE-015", "REQ-TEMPLATE-016", "REQ-TEMPLATE-017", "REQ-TEMPLATE-018", "REQ-TEMPLATE-019", "REQ-TEMPLATE-020"]
 basis_superseded: false
 parent: "CLE-NODE-PRES"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES"]
 area: "CLE-NODE-PRES"
-content_hash: "72a8fd8fc59c5f4c8f4a30686f7abef4b9f621261d5a9ebf611ad65f6d7bb0b9"
-read_as: "approved_fallback"
-task: "CLE-T-6R7VRR"
+content_hash: "46e785cb2e97a5ad1e391c32c907a2dfeada5cbedba24c58ec3d23c6e18b0d5b"
+read_as: "approved"
+task: null
 source_paths: ["spec/4-nodes/6-presentation/5-template.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "862b738a96ca122b8a3295529c3b1a7b17b059e2b0b70192c6f8a74322d9c386"
-etag: "sha256-dd71535eec9c1565923fe066a71d23c9b27cd78cdada069bb4a475b1375c7af7"
+mirror_sha256: "b79d556ef9816fdb23f805f09c8218ff136e9690ea7d4df980ce2a90561066ec"
+etag: "sha256-a8b4b551205e75761ad00f085f198f788b3ab683d1656b73749a1efb79ffa576"
 ---
 > 구현 상태: 구현됨 (Handlebars 블록 구문·내장 헬퍼 지원 여부는 [미결 사항](#미결-사항)) · 원문: `spec/4-nodes/6-presentation/5-template.md`, `spec/4-nodes/_product-overview.md` (§9.5) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -49,9 +49,10 @@ Template 노드(Template, `template`)는 사용자가 적은 템플릿 문자열
 - REQ-TEMPLATE-014 IF `template` 이 비어 있거나 없으면 THE SYSTEM SHALL 노드 경고 규칙으로 캔버스에 알리고 설정 검증에서 거부한다.
 - REQ-TEMPLATE-015 IF 설정 검증에 실패하면 THE SYSTEM SHALL 실행 전 검증 단계에서 에러를 던지고 `output.error` 나 `port: 'error'` 는 쓰지 않는다.
 - REQ-TEMPLATE-016 WHEN 링크 버튼과 포트 버튼이 섞여 있고 사용자가 링크 버튼을 누르면 THE SYSTEM SHALL 새 탭에서 URL 만 열고 실행 상태는 바꾸지 않는다.
-- REQ-TEMPLATE-017 IF 실행할 때 저장된 설정에 `outputFormat` 이 없으면 THE SYSTEM SHALL `text` 로 처리하고 설정 에코에도 `text` 를 싣는다.
+- REQ-TEMPLATE-017 IF 실행할 때 저장된 설정에 `outputFormat` 이 없으면 THE SYSTEM SHALL 스키마 기본값과 같은 `html` 로 처리하고 설정 에코에도 `html` 을 싣는다.
 - REQ-TEMPLATE-018 WHEN 노드가 `output.rendered` 를 만들면 THE SYSTEM SHALL 치환 결과를 정화하거나 escape 하지 않고 그대로 싣는다.
 - REQ-TEMPLATE-019 WHEN 실행 결과 드로어가 `html` 이나 `markdown` 출력을 그리면 THE SYSTEM SHALL 허용 목록으로 정화한 뒤 그린다.
+- REQ-TEMPLATE-020 IF 저장된 `template` 원문이 50,000자를 넘으면 THE SYSTEM SHALL 노드 경고 규칙으로 캔버스에 알리고 설정 검증에서 거부한다.
 
 Handlebars 블록 구문과 내장 헬퍼는 정의가 갈린다. [미결 사항](#미결-사항) 참조.
 
@@ -63,12 +64,14 @@ Handlebars 블록 구문과 내장 헬퍼는 정의가 갈린다. [미결 사항
 
 | 필드 | 타입 | 필수 | 기본값 | 설명 |
 |------|------|------|--------|------|
-| `template` | String | ✓ | `""` | 템플릿 본문 문자열. 표현식을 쓸 수 있고 엔진 표현식 해석기가 핸들러를 부르기 전에 치환한다 |
+| `template` | String | ✓ | `""` | 템플릿 본문 문자열. 표현식을 쓸 수 있고 엔진 표현식 해석기가 핸들러를 부르기 전에 치환한다. 최대 50,000자(`TEMPLATE_MAX_LENGTH`) |
 | `outputFormat` | Enum | ✗ | `html` | `html` / `markdown` / `text` |
 | `helpers` | Boolean | ✗ | `true` | 내장 헬퍼 사용(UI 에 보임). 원문은 "표현식 해석기의 헬퍼 등록 토글" 로 적는다. 실제 효과는 [미결 사항](#미결-사항) 참조 |
 | `buttons` | ButtonDef[] | ✗ | `[]` | 전역 버튼 정의. 1개 이상이면 블로킹 모드. 구조는 [Presentation 노드 공통](CLE-NODE-PRES-COMMON.md#버튼-정의) |
 
-**`outputFormat` 기본값 차이**: 스키마(`templateNodeConfigSchema`) 기본값은 `html` 이다. 이 기본값은 캔버스에서 노드를 만들 때와 워크플로우를 가져올 때 설정에 저장된다. 실행 엔진은 스키마 기본값을 채우지 않는다. 그래서 저장된 설정에 `outputFormat` 이 없으면 핸들러가 `text` 로 대신하고 설정 에코에도 `text` 를 싣는다.
+**`outputFormat` 기본값**: 스키마(`templateNodeConfigSchema`) 기본값은 `html` 이다. 이 기본값은 캔버스에서 노드를 만들 때와 워크플로우를 가져올 때 설정에 저장된다. 실행 엔진은 스키마 기본값을 채우지 않는다. 그래서 저장된 설정에 `outputFormat` 이 없으면 핸들러가 같은 상수(`TEMPLATE_DEFAULT_OUTPUT_FORMAT`)로 `html` 을 쓰고 설정 에코에도 싣는다.
+
+**본문 길이 상한**: 상한은 표현식을 치환하기 전 원문에 적용한다. 치환 결과의 길이는 재지 않는다. 상한을 넘겨 저장된 값은 자르지 않고 실행이 설정 검증에서 실패한다. 표시 도구 `render_template` 의 본문 `content` 에도 같은 상한을 쓴다. 키가 `template` 이 아니어서 이 스키마로는 검사되지 않으므로 [도구 의미 검사](CLE-NODE-PRES-COMMON-TOOLS.md#스키마-위반-처리와-정규화)가 같은 상수로 길이를 본다.
 
 **HTML 정화 책임**: 백엔드와 표현식 해석기는 본문과 `{{ }}` 자리에 넣는 값을 정화하거나 escape 하지 않는다. 그래서 신뢰할 수 없는 입력이 `output.rendered` 에 그대로 남는다. 본문을 HTML 로 그리는 표면이 그리기 전에 정화한다. 소비처별 처리와 허용 목록은 [Presentation 노드 공통 — 표시 표면](CLE-NODE-PRES-COMMON-DISPLAY.md#template-본문-정화-책임) 이 정한다.
 
@@ -110,7 +113,7 @@ Template 에는 항목 버튼이 없다. `itemButtons` 같은 동적 포트 변�
 1. **(엔진)** 표현식 해석기가 `config.template` 안의 `{{ }}` 토큰을 현재 실행 컨텍스트(`$input`, `$node[*]`, `$var` 등)로 치환해 핸들러에 넘긴다. 원래 문자열은 `context.rawConfig.template` 에 남긴다.
    - **입력 펼치기(Template 전용)**: 입력 데이터(nodeInput)가 **배열이 아닌 객체**이면 엔진이 그 최상위 키를 표현식 컨텍스트의 최상위 변수로 펼친다. 그래서 `{{ name }}` 이 `{{ $input.name }}` 과 같게 동작한다. 화면 예시의 `{{title}}`·`{{date}}` 가 이 규칙에 기댄다. `$` 내장 변수 같은 **기존 컨텍스트 키와 이름이 같으면 기존 키가 이긴다**(덮어쓰지 않음, `Object.hasOwn` 검사). 입력이 배열이나 원시값이면 펼치지 않는다. 이 동작은 `NODE_TYPES.TEMPLATE` 분기에서만 하고 다른 노드에는 적용하지 않는다.
 2. **(핸들러)** `config.template` 을 `String()` 으로 바꿔 `output.rendered` 에 담는다. Handlebars·Mustache 같은 별도 템플릿 엔진은 돌리지 않는다.
-3. `outputFormat` 을 정한다: `rawConfig.outputFormat ?? config.outputFormat ?? 'text'`. 핸들러 대체값은 `'text'`, 스키마 기본값은 `'html'` 이다.
+3. `outputFormat` 을 정한다: `rawConfig.outputFormat ?? config.outputFormat ?? 'html'`. 대체값은 스키마 기본값과 같다.
 4. `config.buttons` 를 처리한다.
    - `Array.isArray(buttons) && buttons.length > 0` 이면 **블로킹 모드**로 들어간다([Presentation 노드 공통](CLE-NODE-PRES-COMMON.md#블로킹-모드-실행-흐름)). 설정 에코에 `buttonConfig: { buttons }` 를 넣고 `status: 'waiting_for_input'`, `meta: { interactionType: 'buttons', durationMs: 0 }` 을 돌려준다.
    - 그 밖에는 **표시 전용**이다. `status` 를 두지 않고 `out` 포트로 출력한다.
@@ -137,7 +140,7 @@ JSON 예시는 `undefined` 필드를 생략한다. 노드 출력의 다섯 필�
 
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
-| `config.outputFormat` | `'html'` / `'markdown'` / `'text'` | 설정 에코 | 사용자가 정한 출력 포맷. 설정하지 않았으면 핸들러가 `text` 를 채운다(`rawConfig.outputFormat ?? outputFormat`). 출력 값에 싣지 않는다 |
+| `config.outputFormat` | `'html'` / `'markdown'` / `'text'` | 설정 에코 | 사용자가 정한 출력 포맷. 설정하지 않았으면 핸들러가 `html` 을 채운다(`rawConfig.outputFormat ?? outputFormat`). 출력 값에 싣지 않는다 |
 | `config.template` | string | 설정 에코 | `{{ }}` 를 보존한 **원래** 템플릿. `context.rawConfig.template` 그대로 |
 | `config.helpers?` | boolean | 설정 에코 | 내장 헬퍼 토글 원문. 실행 동작에는 쓰이지 않아 설정하지 않아도 동작이 같다([미결 사항](#미결-사항)) |
 | `config.buttons?` | ButtonDef[] | 설정 에코 | 전역 버튼 정의 원문. 표시 전용에서도 싣는다([노드 출력 규약 Principle 7](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-7-설정-에코-원칙) 규칙 4). 캔버스에서 만든 노드는 스키마 기본값 `[]` 를 저장하므로 보통 `[]` 가 실린다. 설정하지 않으면 버튼이 없을 때와 같다. 입력 대기 여부는 이 필드가 아니라 `status` 와 `config.buttonConfig` 로 판단한다 |
@@ -303,6 +306,7 @@ Template 은 **런타임 에러 포트가 없다**. 모든 검증 실패는 실�
 | 발생 조건 | 메시지 | 시점 |
 |-----------|--------|------|
 | `template` 이 없거나 빈 문자열 | `Template body must be entered.`(화면 한국어: "Template 본문을 입력해야 합니다.") | 노드 경고 규칙(캔버스 배지) + `handler.validate`(`evaluateMetadataBlockingErrors`) |
+| `template` 이 50,000자를 넘음 | `Template body must be 50,000 characters or fewer.`(화면 한국어: "Template 본문은 50,000자를 넘을 수 없습니다.") | 노드 경고 규칙(캔버스 배지) + `handler.validate` |
 | `template` 이 문자열이 아님 | `template must be a string` | `handler.validate` |
 | `outputFormat` 이 enum 에 없음 | `outputFormat must be one of: html, markdown, text` | `handler.validate` |
 | `buttons[*]` 검증 실패(label·url·id) | `buttons[i].id is required` 등(`validateButtons` 위임) | `handler.validate`(`validateTemplateConfig`) |
@@ -316,7 +320,7 @@ Template 핸들러는 `output.error` 나 `port: 'error'` 를 돌려주지 않는
 |----------------|------|
 | `{{outputFormat}} · {{buttons.length}} buttons`(`summaryTemplate`) | `html · 2 buttons` |
 
-`summaryTemplate` 은 정적 문자열 하나라 버튼 유무로 나눌 수 없으므로 한 포맷으로 통일한다. 버튼이 없으면 `html · 0 buttons` 로 보인다. 템플릿 줄 수(`N lines`)는 `summaryTemplate` 문법이 줄바꿈 세기를 지원하지 않아 보여 주지 않는다([Rationale](#설정-요약을-한-포맷으로-통일한다)).
+버튼 유무와 관계없이 한 포맷을 쓴다. 버튼이 없으면 `html · 0 buttons` 로 보인다. 템플릿 줄 수(`N lines`)는 `summaryTemplate` 문법이 줄바꿈 세기를 지원하지 않아 보여 주지 않는다([Rationale](#설정-요약을-한-포맷으로-통일한다)).
 
 ## 미결 사항
 
@@ -340,11 +344,25 @@ Template 핸들러는 `output.error` 나 `port: 'error'` 를 돌려주지 않는
 
 처음 명세는 버튼 유무에 따라 `{outputFormat} · {N} lines`(버튼 없음)와 `{outputFormat} · {N} buttons`(버튼 있음) 두 포맷을 적었다. 그런데 `summaryTemplate` 은 정적 문자열 하나라 설정(버튼 유무)으로 나눌 수 없다. "N lines"(템플릿 줄 수)는 `summaryTemplate` 문법이 줄바꿈 세기를 지원하지 않는다. 그래서 `{{outputFormat}} · {{buttons.length}} buttons` 한 포맷으로 통일했다. 버튼이 0개일 때 `html · 0 buttons` 로 보이는 것은 차선이지만 일관된다.
 
+2027-01-01 에 조건으로 포맷을 고르는 [`variants`](../CLE-NODE/CLE-NODE-ARCH.md#템플릿-문법) 가 생겨 "나눌 수 없다" 는 이유는 없어졌다(NERV Task `CLE-T-92YDY0`). 조건은 경고 규칙의 문법을 다시 써서 파이프 문법을 넓히지 않았다. 줄 수는 여전히 셀 수 없어 버튼이 없을 때 대신 보일 값이 없으므로 한 포맷을 유지한다.
+
 ### `outputFormat` 기본값은 저장할 때만 채워진다고 고쳐 적는다
 
 결정일: 2026-11-12
 
 이전 판은 "정상 실행 경로는 스키마를 거치므로 `html` 이 쓰이고 단위 테스트처럼 핸들러를 직접 부를 때만 `text` 가 보인다" 고 적었고 REQ-TEMPLATE-011 도 미설정이면 `html` 을 쓴다고 정했다. 코드와 대조하니 실행 엔진은 스키마 기본값을 채우지 않는다. 스키마 기본값은 캔버스에서 노드를 만들 때(`node-component.registry.ts` 의 `resolveDefaultConfig`)와 워크플로우를 가져올 때(`applyConfigDefaults`)만 설정에 저장된다. 그래서 `outputFormat` 없이 저장된 노드는 실행 때 핸들러 대체값 `text` 로 나온다. REQ-TEMPLATE-011 은 저장 동작으로 좁히고 실행 때 대체는 REQ-TEMPLATE-017 로 따로 적었다(NERV Task `CLE-T-W0377J`). 핸들러 대체값을 `html` 로 바꾸는 안은 고르지 않았다. 이미 `outputFormat` 없이 저장된 노드의 설정 에코와 실행 결과 화면 표시 방식이 바뀌는 동작 변경이라 문서를 실제 동작에 맞추는 이 Task 의 범위 밖이다.
+
+### `outputFormat` 대체값을 `html` 로 맞춘다
+
+결정일: 2027-01-01
+
+바로 위 결정에서 미룬 동작 변경을 사용자가 고르기로 정했다(NERV Task `CLE-T-N4BH2Y`). 같은 노드가 저장 경로에 따라 `html` 과 `text` 로 갈리지 않게 대체값을 스키마 기본값에 맞춘다. 새로 만들거나 가져온 노드에는 이미 `html` 이 저장되어 있어서 값이 없는 옛 노드만 바뀐다. 그 노드의 새 실행은 결과 화면에서 정화한 HTML 로 보인다. 이미 저장된 실행 내역은 에코에 실린 값대로 그린다.
+
+### 본문을 50,000자로 제한하고 넘으면 실행을 막는다
+
+결정일: 2027-01-01
+
+본문 길이에 상한이 없었다. 사용자가 50,000자와 차단을 골랐다(NERV Task `CLE-T-N4BH2Y`). 워크플로우 저장 요청 본문이 100KB 로 제한되므로 상한을 넘는 저장값은 드물 것으로 봤다. 운영 데이터로 확인하지는 않았다. 이미 상한을 넘은 저장값은 실행이 실패하는 것을 알고 골랐다. `render_template` 이 만든 본문도 같은 화면에 그리므로 같은 상한을 쓴다. 100,000자 안은 더 늦게 막고, 경고만 보이는 안은 큰 본문의 실행을 그대로 두므로 고르지 않았다.
 
 ### HTML 정화는 그리는 쪽이 맡는다
 

@@ -48,6 +48,7 @@ export const schedules: Dict["schedules"] = {
   deleteTitle: "Delete Schedule",
   deleteMessage: "Are you sure you want to delete this schedule? This action cannot be undone.",
   runNow: "Run Now",
+  runNowEditorOnly: "Only Editors and above can run schedules.",
   executed: "Schedule executed",
   executeFailed: "Failed to execute schedule",
   noneFound: "No schedules found.",

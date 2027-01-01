@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, act, cleanup } from "@testing-libra
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { ModelConfigManager } from "../model-config-manager";
+import { en } from "@/lib/i18n/dict/en";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { useWorkspaceStore } from "@/lib/stores/workspace-store";
 
@@ -27,11 +28,11 @@ vi.mock("@/components/llm-config/model-combobox", () => ({
 }));
 
 // --- Navigation mock (for usePageParam) ---
-const mockSetPage = vi.fn();
+const mockReplace = vi.fn();
 let currentSearchParams = new URLSearchParams();
 vi.mock("next/navigation", () => ({
   useParams: () => ({}),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: mockReplace, back: vi.fn() }),
   usePathname: () => "/models",
   useSearchParams: () => currentSearchParams,
 }));
@@ -660,5 +661,31 @@ describe("ModelConfigManager — embedding connection test dimension auto-detect
     const dimensionInput = screen.getByPlaceholderText("e.g. 1536 or 3072");
     expect(dimensionInput).toHaveValue(null); // no saved dimension
     expect(dimensionInput).not.toHaveAttribute("readonly");
+  });
+});
+
+// 범위를 벗어난 `?page=` 는 마지막 페이지로 옮기고 0건이면 그대로 둔다(CLE-T-4D54B5).
+describe("ModelConfigManager — 범위를 벗어난 ?page=", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useLocaleStore.setState({ locale: "en" });
+    setupStore();
+    currentSearchParams = new URLSearchParams("page=99&keep=1");
+    cleanup();
+  });
+
+  it.each([
+    ["3페이지까지 있으면 3페이지로 옮긴다", 45, 3, [["/models?page=3&keep=1"]]],
+    ["0건이면 주소를 그대로 둔다", 0, 0, []],
+  ])("%s", async (_label, totalItems, totalPages, calls) => {
+    getAllMock.mockResolvedValue({
+      data: [],
+      pagination: { page: 99, limit: 20, totalItems, totalPages },
+    });
+    await act(async () => {
+      render(<ModelConfigManager kind="chat" />, { wrapper: createWrapper() });
+    });
+    await screen.findByText(en.models.noConfigs);
+    expect(mockReplace.mock.calls).toEqual(calls);
   });
 });

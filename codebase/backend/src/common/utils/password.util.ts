@@ -34,7 +34,7 @@ export const MAX_PASSWORD_RECHECK_INPUT_LENGTH = 128;
  *       재사용하면 **같은 조회가 2회**가 된다,
  *   (b) 그 헬퍼는 `!user` 를 `PASSWORD_REQUIRED` 로 접지만 여기서는 `USER_NOT_FOUND`(404) 유지,
  *   (c) 안내 문구가 흐름마다 다르다(OAuth-only 에게는 비밀번호 추가 경로를 안내한다).
- * 그래서 **코드만** 공유하고 메시지는 각 호출부가 소유한다.
+ * 코드는 이 상수가 공유한다. `INVALID` 본문은 `AUTH_ERROR_BODIES.passwordInvalid` 가, `REQUIRED` 메시지는 각 호출부가 갖는다.
  */
 export const PASSWORD_VERIFY_CODES = {
   /** 비밀번호 미설정(OAuth-only) 또는 미입력 — 재확인할 대상이 없다. */

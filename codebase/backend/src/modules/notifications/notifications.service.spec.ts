@@ -435,6 +435,49 @@ describe('NotificationsService — dismiss', () => {
     });
   });
 
+  describe('messageCode · messageParams — 화면이 고르는 문구 (CLE-T-18ZV7W)', () => {
+    beforeEach(() => {
+      repo.create.mockImplementation((v: unknown) => ({ ...(v as object) }));
+      repo.save.mockImplementation((rows: unknown) => Promise.resolve(rows));
+    });
+
+    const entry = {
+      workspaceId: 'ws-1',
+      userId: 'user-1',
+      type: 'team_invite',
+      title: 't',
+      message: 'm',
+    };
+    const text = {
+      messageCode: 'team-invite:without-inviter',
+      messageParams: { workspaceName: 'Acme' },
+    } as const;
+
+    it('저장 행과 실시간 이벤트에 싣는다', async () => {
+      await service.notify({ ...entry, ...text });
+
+      expect(repo.save).toHaveBeenCalledWith(expect.objectContaining(text));
+      expect(ws.emitNotificationEvent).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining(text),
+      );
+    });
+
+    it('문구 코드가 없는 알림에는 두 키가 모두 없다', async () => {
+      await service.notify(entry);
+
+      const [saved] = repo.save.mock.calls[0] as [object];
+      const [, payload] = ws.emitNotificationEvent.mock.calls[0] as [
+        string,
+        object,
+      ];
+      for (const target of [saved, payload]) {
+        expect(target).not.toHaveProperty('messageCode');
+        expect(target).not.toHaveProperty('messageParams');
+      }
+    });
+  });
+
   describe('findByBackgroundRun — background_run_id 기준 attribution (V107)', () => {
     it('background_run_id WHERE + createdAt ASC 로 조회한다', async () => {
       const rows = [{ id: 'n1', type: 'background_failed' }];

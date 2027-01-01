@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-FK"
 title: "데이터 모델 개요 — 외래 키와 범위 제약"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "a692d92025accd296b2ad74a9de6a41bd2892142e3575c94bcd05e4d28445131"
+content_hash: "26e9107bd8dadb57a57486d60e0638b7b6a2ee91f93f372fa9a4fbfe0824d6ce"
 read_as: "approved_fallback"
-task: "CLE-T-C2K9RD"
+task: "CLE-T-8K4MG5"
 source_paths: []
-mirror_sha256: "9a5f4c979e8e769443e37db6fb9c7de1463397beacf9d37ddb3d3a31196889ab"
-etag: "sha256-a0f3afb94462c56ae597718ace88ea38b8746db2ad4603cb41bf28ceecfd924a"
+mirror_sha256: "c4ec2794da1306de014fe948e1341a8d8415a2cf7aa18e60c31a1c7694fb47a6"
+etag: "sha256-16acc92f9c2a4e69448cc3835695904033eef39cc3b4db22031b3a809d5e0831"
 ---
 ## 개요
 
@@ -82,7 +82,7 @@ etag: "sha256-a0f3afb94462c56ae597718ace88ea38b8746db2ad4603cb41bf28ceecfd924a"
 
 다음 사실을 함께 본다.
 
-- **NO ACTION 은 모두 사용자를 가리킨다.** 앱에는 사용자를 지우는 경로가 없다. "탈퇴" 는 워크스페이스 멤버십(`workspace_member` 행) 삭제다. 참조 행이 있는 사용자의 삭제는 지금 스키마가 거부한다. 사용자 삭제를 더하는 변경은 사용자를 가리키는 FK 전체의 처분부터 다시 정해야 한다.
+- **NO ACTION 은 모두 사용자를 가리킨다.** 앱이 사용자를 지우는 경로는 인증 메일 발송이 실패한 가입의 계정 삭제 하나다([가입 처리](../CLE-ACCT/CLE-ACCT-SIGNIN-SIGNUP.md#가입-처리)). 방금 만든 인증 전 계정이라 NO ACTION 참조가 없다. "탈퇴" 는 워크스페이스 멤버십(`workspace_member` 행) 삭제다. 참조 행이 있는 사용자의 삭제는 지금 스키마가 거부한다. 다른 사용자 삭제를 더하는 변경은 사용자를 가리키는 FK 전체의 처분부터 다시 정해야 한다.
 - **범위 참조 스물넷은 복합 FK 다.** 삭제 동작은 위 표 그대로이고 SET NULL 은 참조 컬럼만 비운다([범위 참조의 DB 제약](#범위-참조의-db-제약)).
 - **시크릿 저장소의 `workspace_id` 에는 FK 가 없다.** 이 컬럼을 조건으로 지우는 경로는 없고, 정리는 트리거 단위 접두 삭제로 한다([트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md)).
 - **워크스페이스 초대(`workspace_invitation`)** 는 코드 엔티티에 관계가 선언되지 않아 워크스페이스 삭제 트랜잭션이 멤버와 함께 명시적으로 지운다. DB 에는 `workspace_id` FK(CASCADE, V017)도 있다([계정과 워크스페이스 데이터 흐름](../CLE-ACCT/CLE-ACCT-DATA-WS.md)).

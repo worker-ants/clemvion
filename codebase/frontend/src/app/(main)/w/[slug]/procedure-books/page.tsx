@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ListChecks, Loader2, Plus, Search, Share2 } from "lucide-react";
@@ -14,7 +14,8 @@ import { CreateProcedureBookDialog } from "@/components/procedure-book/create-pr
 import { ProcedureBookBadges } from "@/components/procedure-book/procedure-book-badges";
 import { PublishedTemplatesDialog } from "@/components/procedure-book/published-templates-dialog";
 import { SharedTemplateOrigin } from "@/components/procedure-book/shared-template-origin";
-import { usePageParam } from "@/lib/hooks/use-page-param";
+import { useDebouncedFilter } from "@/lib/hooks/use-debounced-filter";
+import { useClampPageToRange, usePageParam } from "@/lib/hooks/use-page-param";
 import { useT } from "@/lib/i18n";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { formatDate } from "@/lib/utils/date";
@@ -44,27 +45,12 @@ export default function ProcedureBooksPage() {
   const { page, setPage } = usePageParam();
   const [showCreate, setShowCreate] = useState(false);
   const [showPublished, setShowPublished] = useState(false);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const {
+    value: search,
+    setValue: setSearch,
+    debounced: debouncedSearch,
+  } = useDebouncedFilter(() => setPage(1), { trim: true });
   const [sortKey, setSortKey] = useState<SortKey>("updatedDesc");
-
-  // `setPage` 는 URL 이 바뀔 때마다 새 함수라 ref 로 넘긴다. 의존성에 넣으면 디바운스가 이어 걸린다.
-  const setPageRef = useRef(setPage);
-  useEffect(() => {
-    setPageRef.current = setPage;
-  }, [setPage]);
-  // 검색어가 실제로 바뀌었을 때만 첫 페이지로 돌린다. 처음 그릴 때 `?page=` 를 지우지 않는다.
-  const appliedSearchRef = useRef("");
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const next = search.trim();
-      if (next === appliedSearchRef.current) return;
-      appliedSearchRef.current = next;
-      setDebouncedSearch(next);
-      setPageRef.current(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [search]);
 
   const params: ProcedureBookListParams = {
     page,
@@ -72,13 +58,15 @@ export default function ProcedureBooksPage() {
     ...SORT_OPTIONS[sortKey],
     ...(debouncedSearch ? { search: debouncedSearch } : {}),
   };
-  const { data, isLoading, isError } = useQuery({
+  const listQuery = useQuery({
     queryKey: procedureBooksListQueryKey(params),
     queryFn: () => procedureBooksApi.list(params),
     placeholderData: (prev) => prev,
   });
+  const { data, isLoading, isError } = listQuery;
   const books = data?.items ?? [];
   const totalPages = data?.totalPages ?? 1;
+  useClampPageToRange({ page, setPage }, listQuery, totalPages);
 
   return (
     <div className="space-y-6">
