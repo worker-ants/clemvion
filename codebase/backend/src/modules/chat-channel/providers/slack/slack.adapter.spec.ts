@@ -3,9 +3,15 @@
  * provider 식별자 + 핵심 함수 wiring + setupChannel + parseUpdate (parser 위임 검증).
  * Phase 3 의 renderNode / sendMessage 는 후속 turn 의 별 spec.
  */
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { Logger } from '@nestjs/common';
 import { SlackAdapter, replaceSopActionsBlocks } from './slack.adapter';
 import { SlackClient } from './slack-client';
-import { withMockedFetch } from '../../../../shared/testing/client-fetch';
+import {
+  expectNoSecretInCalls,
+  withMockedFetch,
+} from '../../../../shared/testing/client-fetch';
 import type { SecretResolverService } from '../../../secret-store/secret-resolver.service';
 import type { ChatChannelConfig } from '../../types';
 
@@ -805,6 +811,134 @@ describe('SlackAdapter', () => {
     });
   });
 
+  // NERV Task `CLE-T-4E7W5Y` — 서명 비밀은 트리거를 만드는 사용자가 정하므로 서명을 통과한 본문의 response_url 도 믿지 않는다.
+  describe('ackInteraction 은 response_url 이 Slack 주소일 때만 요청한다', () => {
+    const buttonUpdate = (responseUrl: string) => ({
+      conversationKey: 'C1',
+      channelUserKey: 'U1',
+      command: {
+        kind: 'button_callback' as const,
+        callbackData: 'b1',
+        callbackQueryId: '',
+      },
+      idempotencyKey: 'k',
+      receivedAt: '2027-01-01T00:00:00Z',
+      responseUrl,
+    });
+
+    const ack = (responseUrl: string, fetchMock: jest.Mock) =>
+      withMockedFetch(fetchMock, () =>
+        new SlackAdapter(makeClient(), makeSecretsMock()).ackInteraction(
+          buttonUpdate(responseUrl),
+          SLACK_CONFIG,
+        ),
+      );
+
+    it.each([
+      ['사설 주소', 'https://10.0.0.5/actions/resp'],
+      ['클라우드 메타데이터 주소', 'https://169.254.169.254/latest/meta-data'],
+      ['루프백', 'https://127.0.0.1/actions/resp'],
+      ['IPv6 루프백', 'https://[::1]/actions/resp'],
+      ['localhost', 'https://localhost/actions/resp'],
+      ['http 프로토콜', 'http://hooks.slack.com/actions/resp'],
+      ['https 밖 프로토콜', 'ftp://hooks.slack.com/actions/resp'],
+      ['다른 호스트', 'https://example.test/actions/resp'],
+      ['Slack 의 다른 하위 도메인', 'https://files.slack.com/actions/resp'],
+      ['뒤에 이어 붙인 호스트', 'https://hooks.slack.com.example.test/resp'],
+      ['앞에 이어 붙인 호스트', 'https://evilhooks.slack.com/resp'],
+      ['사용자 정보로 위장한 호스트', 'https://hooks.slack.com@10.0.0.5/resp'],
+      ['사용자 정보가 든 주소', 'https://user:pw@hooks.slack.com/resp'],
+      ['사용자 이름만 든 주소', 'https://user@hooks.slack.com/resp'],
+      ['비밀번호만 든 주소', 'https://:pw@hooks.slack.com/resp'],
+      ['다른 포트', 'https://hooks.slack.com:8443/actions/resp'],
+      ['주소가 아닌 문자열', 'not a url'],
+    ])('거절하고 경고만 남긴다: %s', async (_label, responseUrl) => {
+      const fetchMock = jest.fn().mockResolvedValue(new Response('{}'));
+      const { warnCalls } = await ack(responseUrl, fetchMock);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(warnCalls).toHaveLength(1);
+    });
+
+    it('거절 경고에 프로토콜과 호스트만 남기고 경로 · 쿼리 · 사용자 정보를 싣지 않는다', async () => {
+      const { warnCalls } = await ack(
+        'https://user-part:pw-part@10.0.0.5/path-part?q=query-part',
+        jest.fn(),
+      );
+      expect(JSON.stringify(warnCalls)).toContain('https://10.0.0.5');
+      expectNoSecretInCalls(warnCalls, [
+        'user-part',
+        'pw-part',
+        'path-part',
+        'query-part',
+      ]);
+    });
+
+    it('거절 경고에 싣는 주소를 100자로 자른다', async () => {
+      const host = `${'a'.repeat(60)}.${'b'.repeat(60)}.example.test`;
+      const { warnCalls } = await ack(`https://${host}/resp`, jest.fn());
+      const logged = `https://${host}`;
+      expect(JSON.stringify(warnCalls)).toContain(logged.slice(0, 100));
+      expect(JSON.stringify(warnCalls)).not.toContain(logged.slice(0, 101));
+    });
+
+    it.each([
+      'https://hooks.slack.com/actions/T1/1/abc',
+      'https://hooks.slack.com:443/actions/T1/1/abc',
+      'https://HOOKS.slack.com/actions/T1/1/abc',
+    ])('Slack 주소 %s 는 그대로 요청한다', async (responseUrl) => {
+      const fetchMock = jest.fn().mockResolvedValue(new Response('{}'));
+      const { warnCalls } = await ack(responseUrl, fetchMock);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledWith(
+        responseUrl,
+        expect.objectContaining({ method: 'POST' }),
+      );
+      expect(warnCalls).toHaveLength(0);
+    });
+
+    it('Slack 주소가 리다이렉트로 답해도 따라가지 않는다', async () => {
+      const hits: string[] = [];
+      const server = createServer((req, res) => {
+        hits.push(req.url ?? '');
+        if (req.url === '/actions/resp') {
+          res.writeHead(307, { location: '/internal' }).end();
+          return;
+        }
+        res.writeHead(200).end('{}');
+      });
+      await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve),
+      );
+      const { port } = server.address() as AddressInfo;
+      const realFetch = global.fetch;
+      // 요청 옵션은 그대로 두고 목적지만 로컬 서버로 바꾼다. 외부로 나가는 요청은 없다.
+      const fetchSpy = jest
+        .spyOn(global, 'fetch')
+        .mockImplementation((input, init) =>
+          realFetch(
+            `http://127.0.0.1:${port}${new URL(input as string).pathname}`,
+            init,
+          ),
+        );
+      const warnSpy = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        await new SlackAdapter(makeClient(), makeSecretsMock()).ackInteraction(
+          buttonUpdate('https://hooks.slack.com/actions/resp'),
+          SLACK_CONFIG,
+        );
+        expect(hits).toEqual(['/actions/resp']);
+        expect(warnSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        fetchSpy.mockRestore();
+        warnSpy.mockRestore();
+        server.closeAllConnections();
+        await new Promise((resolve) => server.close(resolve));
+      }
+    });
+  });
+
   // C-12 §5.4: image → files.uploadV2 (실패 시 text fallback).
   describe('sendMessage(image) → files.uploadV2', () => {
     it('image bytes → filesUploadV2 호출', async () => {
@@ -897,6 +1031,18 @@ describe('SlackAdapter — SOP 확인 카드 · 선택지', () => {
       ...overrides,
     };
   }
+
+  it('SOP 버튼도 response_url 이 Slack 주소가 아니면 요청하지 않는다', async () => {
+    const fetchMock = jest.fn().mockResolvedValue(new Response('{}'));
+    const { warnCalls } = await withMockedFetch(fetchMock, () =>
+      new SlackAdapter(makeClient(), makeSecretsMock()).ackInteraction(
+        sopUpdate({ responseUrl: 'https://10.0.0.5/actions/resp' }),
+        SLACK_CONFIG,
+      ),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(warnCalls).toHaveLength(1);
+  });
 
   it('SOP 버튼 클릭 → 카드 문구를 남기고 actions 블록만 «선택: 확정» context 블록으로 바꾼다', async () => {
     const fetchSpy = jest

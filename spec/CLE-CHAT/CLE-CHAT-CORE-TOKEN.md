@@ -2,19 +2,19 @@
 id: "CLE-CHAT-CORE-TOKEN"
 title: "채팅 채널 — 봇 토큰 재발급"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-CORE"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-CORE"]
 area: "CLE-CHAT"
-content_hash: "2789a5e3502c555a83d7f1149df801f4b7ca932fe23021c6c905cef857fdff62"
+content_hash: "c96f60d29534732c868afe5fb140495d222eebaaed8f939014ba58a8342cb4a1"
 read_as: "approved_fallback"
-task: "CLE-T-72BN09"
+task: "CLE-T-4E7W5Y"
 source_paths: []
-mirror_sha256: "b182f9e26870a4b049e9ec63a24290326b49a0cd9655917dc88be8a2edbafc49"
-etag: "sha256-cd7d9a2baec074d9de79a38a08a7dd8f32ab7f19847aed5c3c3feb9cef8c01c4"
+mirror_sha256: "c1cd8401c8961823525578fc1eaf1869119b054a7a2ab921547de12f17856e07"
+etag: "sha256-b0e252ae3e6f6e5c6162d97f9bfac38bbd8a95ecf9340d86a5948d7d88d53bee"
 ---
 ## 개요
 
@@ -123,7 +123,7 @@ EIA `notification/rotate-secret`(알림 서명 시크릿 교체)과 자원이 �
 
 4xx·5xx 경계는 누가 고칠 수 있는가로 정한다. 잘못된 토큰은 클라이언트가 고치므로 4xx, 프로바이더 장애는 다시 시도할 수밖에 없어 5xx 다. 전송 방식을 기준으로 삼으면 프로바이더가 방식을 바꿀 때 규칙이 조용히 틀린다. 실행 엔진의 "Redis 장애는 502 가 아니라 503" 결정과도 부딪치지 않는다. 503 사용처(`WEBAUTHN_DISABLED`, `SERVER_SHUTTING_DOWN`, `EXECUTION_ENQUEUE_FAILED`)는 모두 우리 쪽이고, 이 결정은 비어 있던 자리(외부 프로바이더 실패)를 채운다. 프로바이더 타임아웃은 두 축이 갈릴 수 있으나 지금은 다시 시도한 뒤의 일반 실패라 502 이고, 실제로 갈리면 그때 정한다. 502 는 이 저장소에서 처음 쓰여(2026-09-12 실측 0건) [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 상태 코드 카탈로그와 [OpenAPI 문서화](../CLE-API/CLE-API-SWAGGER.md) 데코레이터 표에 행을 새로 둔다.
 
-에러 응답 봉투에는 프로바이더 원문(옛 `details.reason`)을 싣지 않는다. 실행 엔진의 보안 게이트와 R-CC-15 가 막는 것과 같은 누출이기 때문이다. 진단 필드 `chat_channel_last_error` 와의 차이는 R-CC-26 에 있다. 남은 401/403 message fallback 의 제거 조건은 [채팅 채널 어댑터 규약 「setupChannel 실패 판별」](CLE-CHAT-ADAPTER.md#setupchannel-실패-판별) 이 정하고 NERV Task `CLE-T-PDWFV8` 이 판정한다. 2026-10-08 에는 프로바이더에 닿지 않는 입력 형식 에러(제어 문자가 든 봇 토큰)가 502 로 갔다. 위 기준으로는 4xx 여야 한다(2026-10-08 보강, R-CC-26). 2026-11-06 부터는 이런 봇 토큰을 입력에서 400 으로 거부한다([R-CC-32](#r-cc-32-봇-토큰-입력은-보이는-ascii-만-받는다)).
+에러 응답 봉투에는 프로바이더 원문(옛 `details.reason`)을 싣지 않는다. 실행 엔진의 보안 게이트와 R-CC-15 가 막는 것과 같은 누출이기 때문이다. 진단 필드 `chat_channel_last_error` 와의 차이는 R-CC-26 에 있다. 호출자는 채널 어댑터가 선언한 `code` 만 보고 `message` 의 숫자로는 판정하지 않는다([채팅 채널 어댑터 규약 「setupChannel 실패 판별」](CLE-CHAT-ADAPTER-SETUP.md#setupchannel-실패-판별)). 한시로 두었던 401/403 message fallback 은 2026-11-28 에 지웠다(NERV Task `CLE-T-PDWFV8`). 2026-10-08 에는 프로바이더에 닿지 않는 입력 형식 에러(제어 문자가 든 봇 토큰)가 502 로 갔다. 위 기준으로는 4xx 여야 한다(2026-10-08 보강, R-CC-26). 2026-11-06 부터는 이런 봇 토큰을 입력에서 400 으로 거부한다([R-CC-32](#r-cc-32-봇-토큰-입력은-보이는-ascii-만-받는다)).
 
 ### R-CC-32 봇 토큰 입력은 보이는 ASCII 만 받는다
 

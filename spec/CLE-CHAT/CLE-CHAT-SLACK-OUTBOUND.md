@@ -2,19 +2,19 @@
 id: "CLE-CHAT-SLACK-OUTBOUND"
 title: "Slack 어댑터 — Web API 와 노드 UI 매핑"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-SLACK"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-SLACK"]
 area: "CLE-CHAT"
-content_hash: "66bf9c397cc8b20eb73878d1c12b25fff9c6f074830ae50cf486baa49cb75c5d"
+content_hash: "e48945e0576273df1b3fd9bb4874557c412063e034d6445ca0a7e25289316ec1"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-4E7W5Y"
 source_paths: []
-mirror_sha256: "0374f9f3537d0984accf6dd6964ce6f88fdc5cc6f85cc23bc13a3b25c5de61d5"
-etag: "sha256-afa3d1d543a7de7151de17ae78926f9e76dcc79aada5fd821914dcbd54502710"
+mirror_sha256: "313b67ae8becd4eb6d2f0573bd3be11790654cef12ad5ef3125c39bf2370e73d"
+etag: "sha256-71979de73eead607dbef77f2362e8f0fe26a91047a4929a955f127fb336be981"
 ---
 ## 개요
 
@@ -33,7 +33,7 @@ etag: "sha256-afa3d1d543a7de7151de17ae78926f9e76dcc79aada5fd821914dcbd54502710"
 | `sendMessage`(form_modal) | `chat.postMessage` + `actions` 블록의 `action_id: "__open_form__"` 버튼("양식 작성하기"). 클릭하면 `HooksService` 가 `openFormModal` 에서 [`POST /api/views.open`](https://api.slack.com/methods/views.open)으로 모달을 연다 |
 | `sendMessage`(image) | [`POST /api/files.uploadV2`](https://api.slack.com/methods/files.uploadV2)(channel_id, file, filename, initial_comment=caption)로 PNG 업로드(구현됨, `client.filesUploadV2`). 실패하면 caption·`fallbackText` 를 `chat.postMessage` 텍스트로 보낸다 |
 | `sendMessage`(typing) | 없음. Slack Web API 에 서버가 보내는 typing 표시가 없다(R-S-5) |
-| `ackInteraction` | 인터랙션 후처리. `button_callback` 이고 `response_url` 이 있으면 [`response_url`](https://api.slack.com/interactivity/handling#message_responses) 에 `replace_original: true` 로 POST 해 원본 메시지를 «선택 완료» 문구로 바꾼다. SOP 확인 카드 · 선택지 버튼은 예외로 카드 문구를 남기고 버튼 블록만 바꾼다([SOP 확인 카드와 선택지](#sop-확인-카드와-선택지)). 실패는 로그만 남긴다. 3초 안 수신 확인은 웹훅 HTTP 응답이 맡는다([「Interactivity」](CLE-CHAT-SLACK-INBOUND.md#interactivity)) |
+| `ackInteraction` | 인터랙션 후처리. `button_callback` 이고 `response_url` 이 있으면 [`response_url`](https://api.slack.com/interactivity/handling#message_responses) 에 `replace_original: true` 로 POST 해 원본 메시지를 «선택 완료» 문구로 바꾼다. SOP 확인 카드 · 선택지 버튼은 예외로 카드 문구를 남기고 버튼 블록만 바꾼다([SOP 확인 카드와 선택지](#sop-확인-카드와-선택지)). 요청하는 주소는 [response_url 허용 주소](#response_url-허용-주소) 로 제한한다. 실패는 로그만 남긴다. 3초 안 수신 확인은 웹훅 HTTP 응답이 맡는다([「Interactivity」](CLE-CHAT-SLACK-INBOUND.md#interactivity)) |
 | `defaultInteractionResponse` | API 를 부르지 않는다. 응답 본문은 [「Interactivity」](CLE-CHAT-SLACK-INBOUND.md#interactivity) · [「Slash Commands」](CLE-CHAT-SLACK-INBOUND.md#slash-commands) 가 정한다. Events API 는 기본 응답이 없어 `202` 다. `url_verification` 은 기본 응답 없이 핸드셰이크 응답(`200 + { challenge }`)으로 답한다 |
 | `ackDroppedUpdate` | 구현하지 않는다. 버린 update 도 웹훅 HTTP 응답이 수신 확인이다 |
 
@@ -45,14 +45,15 @@ Authorization: Bearer {botToken}
 → { ok: true, team_id, user_id, bot_id, url, team, user, ... }
 // 자격 증명 거부: HTTP 200 + { ok: false, error: 'invalid_auth' | 'not_authed'
 //                              | 'account_inactive' | 'token_revoked' | 'token_expired' }
-//   Slack Web API 는 인증 실패도 200 으로 준다. 어댑터는 이것을 자격 증명 거부로 읽고
-//   code: 'BOT_TOKEN_INVALID' 를 실어 던진다.
+//   Slack Web API 는 인증 실패도 200 으로 준다.
+// 자격 증명 거부: HTTP 401 · 403 (본문이 JSON 이 아니어도 같다)
+//   어댑터는 둘 다 code: 'BOT_TOKEN_INVALID' 를 실어 던진다.
 → config.chatChannel.botIdentity = { botId: hashStringToInt(user_id ?? bot_id), username: (user ?? bot_id), teamId: team_id }
 ```
 
 Slack 식별자(`user_id` `U…`, `bot_id` `B…`)는 문자열인데 `botIdentity.botId` 는 `number` 라서 `slack.adapter.ts` 의 `hashStringToInt` 로 결정적 정수로 바꿔 저장한다. Slack identity 의 실제 식별자는 `username` 과 `teamId` 이고 `botId` 는 키로 쓰지 않는다.
 
-**자격 증명 거부 목록**: 위 다섯 값이 `BOT_TOKEN_INVALID` 판별의 전부이고 목록을 열어 두지 않는다. `ratelimited` 처럼 자격 증명과 무관한 값은 일부러 뺀다. "당신 토큰이 잘못됐다" 를 잘못 말하는 것이 `502`(그 밖의 실패)보다 나쁘다. 목록에 없는 값은 502 로 간다. 이 목록은 외부 API 응답이라 저장소 안에서 잴 수 없다. 늘리려면 Slack 이 문서화한 표준 auth 에러라는 근거를 대고 코드 상수(`slack.adapter.ts` 의 `SLACK_CREDENTIAL_REJECTED_ERRORS`)와 함께 늘린다. 한쪽만 바꾸면 판별이 조용히 갈린다. `token_expired` 는 통합 상태 사유(`Integration.status_reason`)의 `'token_expired'` 와 글자만 같고 다른 네임스페이스다([통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md)). 이쪽은 Slack API 응답 문자열이고 저쪽은 우리 DB 컬럼 값이다.
+**자격 증명 거부 판별**: `error` 가 위 다섯 값 가운데 하나이거나 HTTP 상태가 401·403 이면 `BOT_TOKEN_INVALID` 다. `error` 로 가리는 값은 이 다섯이 전부이고 목록을 열어 두지 않는다. HTTP 상태를 함께 보는 이유는 본문이 JSON 이 아닌 4xx 에는 Slack 의 `error` 값이 없어서다([setupChannel 실패 판별](CLE-CHAT-ADAPTER-SETUP.md#setupchannel-실패-판별)). `ratelimited` 처럼 자격 증명과 무관한 값은 일부러 뺀다. "당신 토큰이 잘못됐다" 를 잘못 말하는 것이 `502`(그 밖의 실패)보다 나쁘다. 둘 다 아니면 502 로 간다. 이 목록은 외부 API 응답이라 저장소 안에서 잴 수 없다. 늘리려면 Slack 이 문서화한 표준 auth 에러라는 근거를 대고 코드 상수(`slack.adapter.ts` 의 `SLACK_CREDENTIAL_REJECTED_ERRORS`)와 함께 늘린다. 한쪽만 바꾸면 판별이 조용히 갈린다. `token_expired` 는 통합 상태 사유(`Integration.status_reason`)의 `'token_expired'` 와 글자만 같고 다른 네임스페이스다([통합 데이터와 흐름](../CLE-INT/CLE-INT-DATA.md)). 이쪽은 Slack API 응답 문자열이고 저쪽은 우리 DB 컬럼 값이다.
 
 Events API Request URL 은 Slack 앱 manifest 에 미리 등록하는 값이라 어댑터가 API 로 등록·해제하지 않는다(R-S-2). 사용자는 manifest 의 `event_subscriptions.request_url` 을 `${BASE_URL}/api/hooks/${trigger.endpointPath}` 로 설정해 둬야 한다(사용자 가이드가 안내한다).
 
@@ -62,7 +63,11 @@ URL Verification(`type: "url_verification"`)은 Slack 이 Request URL 을 등록
 
 어댑터는 외부 호출을 하지 않는다. 사용자가 Slack 앱을 워크스페이스에서 지우면 Events API 도 저절로 무효가 된다.
 
-봇 토큰을 재발급하면 이전 토큰은 24시간 유예가 끝난 뒤 정리 작업이 [`POST /api/auth.revoke`](https://api.slack.com/methods/auth.revoke)로 무효화한다(R-S-11). 정리 작업은 `TriggersService.cleanupRotatedChatChannelTokens` 이고 `ChatChannelTokenRotatorService` 가 매시간 돌린다. 폐기 대상은 `bot-token.v2` 참조에 백업된 이전 토큰이다. 재발급(`TriggersService.rotateBotToken`) 시점에는 그 재발급으로 백업되는 이전 토큰을 무효화하지 않는다. 유예 안에 다시 재발급하면(A→B 뒤 유예 안에 B→C) `bot-token.v2` 의 A 가 B 로 덮이므로 덮인 A 는 재발급이 끝까지 성공한 뒤 `auth.revoke` 로 best-effort 폐기하고 실패해도 재발급은 성공으로 두고 경고 로그만 남긴다(NERV Task `CLE-T-6ZTPZ8`).
+봇 토큰을 재발급하면 이전 토큰은 24시간 유예가 끝난 뒤 정리 작업이 [`POST /api/auth.revoke`](https://api.slack.com/methods/auth.revoke)로 무효화한다(R-S-11). 정리 작업과 유예 안에 다시 재발급할 때(A→B→C) 덮인 토큰의 폐기는 [채팅 채널 어댑터 규약 「이전 봇 토큰 폐기」](CLE-CHAT-ADAPTER-SETUP.md#이전-봇-토큰-폐기) 가 정한다.
+
+### response_url 허용 주소
+
+`ackInteraction` 은 `response_url` 이 `https://hooks.slack.com` 이고 기본 포트이며 사용자 정보(`user:pass@`)가 없을 때만 요청한다(REQ-SLACK-046). 아니면 요청하지 않고 경고 로그를 남긴다. 경로와 쿼리에는 비밀이 있을 수 있어 로그에는 프로토콜과 호스트만 적는다. 리다이렉트는 따라가지 않고 실패로 다룬다.
 
 ### views.open
 
@@ -192,8 +197,9 @@ Slack 은 `supportsNativeForm = true` 이고 어댑터 규약의 폼 모드 분�
 
 ## 구현 위치
 
-- `codebase/backend/src/modules/chat-channel/providers/slack/slack.adapter.ts`: `setupChannel`, 자격 증명 거부 목록(`SLACK_CREDENTIAL_REJECTED_ERRORS`), `ackInteraction`. SOP 카드 클릭 뒤 버튼 블록 바꾸기(`replaceSopActionsBlocks`)와 버튼 25개 단위 `actions` 블록 나누기
+- `codebase/backend/src/modules/chat-channel/providers/slack/slack.adapter.ts`: `setupChannel`, 자격 증명 거부 판별(`SLACK_CREDENTIAL_REJECTED_ERRORS`, `SLACK_CREDENTIAL_REJECTED_STATUSES`), `ackInteraction`. SOP 카드 클릭 뒤 버튼 블록 바꾸기(`replaceSopActionsBlocks`)와 버튼 25개 단위 `actions` 블록 나누기
 - `codebase/backend/src/modules/chat-channel/providers/slack/slack-client.ts`
+- `codebase/backend/src/modules/chat-channel/providers/slack/slack-response-url.ts`: `response_url` 허용 주소 판정
 - `codebase/backend/src/modules/chat-channel/providers/slack/slack-message.renderer.ts`: 노드 UI 매핑 렌더, `execution.ai_message` 본문과 Template 본문의 escape(`escapeSlackMrkdwn`), 3500자 분할(`chunkText` · `chunkEnd`). SOP 확인 카드 · 선택지 렌더
 - `codebase/backend/src/modules/chat-channel/providers/slack/slack-update.parser.ts`: `button_callback` 의 `messageBlocks` · `clickedLabel` 채우기
 - `codebase/backend/src/modules/chat-channel/providers/slack/slack.types.ts`
@@ -204,19 +210,28 @@ Slack 은 `supportsNativeForm = true` 이고 어댑터 규약의 폼 모드 분�
 
 ### R-S-2 Events API Request URL 을 자동 등록하지 않는다
 
-사용자가 Slack 앱 manifest 에 미리 등록한다. Request URL 은 OAuth 설치 흐름이 아니라 앱 manifest 의 정적 설정이라 Slack Web API 로 바꿀 수 없다. `apps.manifest.update` 는 앱 소유자의 사용자 토큰(`xoxe.xoxp-*` configuration token)만 받아 워크플로우 사용자의 봇 토큰으로는 부를 수 없다. `setupChannel` 은 `auth.test` 로 identity 만 캐시하고 URL 검증은 호출자가 응답으로 처리한다. 사용자 가이드에 manifest 입력 안내를 둔다.
+사용자가 Slack 앱 manifest 에 미리 등록한다. Request URL 은 OAuth 설치 흐름이 아니라 앱 manifest 의 정적 설정이라 Slack Web API 로 바꿀 수 없다. `apps.manifest.update` 는 앱 소유자의 사용자 토큰(`xoxe.xoxp-*` configuration token)만 받아 워크플로우 사용자의 봇 토큰으로는 부를 수 없다.
 
 ### R-S-5 typing 표시는 보내지 않는다
 
-Slack Web API 에 서버가 보내는 typing 표시가 없다. Socket Mode 의 `typing` 이벤트만 가능한데 1차 범위는 웹훅 모드뿐이다([Slack 어댑터 「R-S-3」](CLE-CHAT-SLACK.md#r-s-3-1차-범위는-웹훅-모드만-socket-mode-는-후속-범위)). 임시 "..." 메시지는 소음이고 갱신·삭제 부담이 있다. LLM 응답이 수십 초 걸리면 사용자가 봇이 멈췄다고 느낄 수 있다. "처리 중입니다" 자리표시 메시지를 `chat.update` 로 바꾸는 방식은 UX 는 좋지만 `execution.ai_message` 도착 시점의 message_ts 를 추적해야 해 후속 범위로 나눈다. 프로바이더가 기능을 지원하지 않으면 빈 구현을 허용하는 `ackInteraction` 과 같은 생각이다.
+Slack Web API 에 서버가 보내는 typing 표시가 없다. Socket Mode 의 `typing` 이벤트만 가능한데 1차 범위는 웹훅 모드뿐이다([Slack 어댑터 「R-S-3」](CLE-CHAT-SLACK.md#r-s-3-1차-범위는-웹훅-모드만-socket-mode-는-후속-범위)). 임시 "..." 메시지는 소음이고 갱신·삭제 부담이 있다. LLM 응답이 수십 초 걸리면 사용자가 봇이 멈췄다고 느낄 수 있다. "처리 중입니다" 자리표시 메시지를 `chat.update` 로 바꾸는 방식은 UX 는 좋지만 `execution.ai_message` 도착 시점의 message_ts 를 추적해야 해 후속 범위로 나눈다.
 
 ### R-S-6 Form 은 필드 5개 이하면 모달, 6개 이상이나 multi_step 이면 다단계
 
-Slack `views.open` 모달을 네이티브 폼으로 택했다. [채팅 채널 어댑터 규약 「R-CCA-8 네이티브 폼 모달 예외: 필드 5개 이하 모달 하나」](CLE-CHAT-ADAPTER.md#r-cca-8-네이티브-폼-모달-예외-필드-5개-이하-모달-하나) 의 예외에 따라 `formMode ∈ {auto, native_modal}`, 필드 5개 이하, `file` 필드 없는 폼은 모달 하나로 받는다. 그 밖은 Telegram 과 같은 다단계 질문이다. 모달은 Slack 에서 가장 자연스러운 폼 UX 다. 필드 6개 이상을 여러 페이지 모달로 끌고 가지 않는 이유는 Discord 와 공통 분모(모달 필드 5개 한도)를 맞추고 UX 복잡도를 피하려는 것이다.
+Slack `views.open` 모달이 가장 자연스러운 폼 UX 라 네이티브 폼으로 택했다. [채팅 채널 어댑터 규약 「R-CCA-8 네이티브 폼 모달 예외: 필드 5개 이하 모달 하나」](CLE-CHAT-ADAPTER.md#r-cca-8-네이티브-폼-모달-예외-필드-5개-이하-모달-하나) 의 예외에 따라 `formMode ∈ {auto, native_modal}`, 필드 5개 이하, `file` 필드 없는 폼은 모달 하나로 받는다. 그 밖은 Telegram 과 같은 다단계 질문이다. 필드 6개 이상을 여러 페이지 모달로 끌고 가지 않는 이유는 Discord 와 공통 분모(모달 필드 5개 한도)를 맞추고 UX 복잡도를 피하려는 것이다.
 
 ### R-S-11 이전 봇 토큰의 auth.revoke 는 24시간 유예가 끝난 뒤 부른다
 
-2026-11-06 결정이다(NERV Task `CLE-T-D41BY6`). 근거는 [채팅 채널 어댑터 규약 「R-CCA-10 이전 봇 토큰은 24시간 유예가 끝난 정리 작업이 폐기한다」](CLE-CHAT-ADAPTER.md#r-cca-10-이전-봇-토큰은-24시간-유예가-끝난-정리-작업이-폐기한다) 에 있다. 이 결정으로 미결 «이전 봇 토큰 revoke 시점» 을 닫았다.
+2026-11-06 결정이다(NERV Task `CLE-T-D41BY6`). 근거는 [채팅 채널 어댑터 규약 「R-CCA-10 이전 봇 토큰은 24시간 유예가 끝난 정리 작업이 폐기한다」](CLE-CHAT-ADAPTER.md#r-cca-10-이전-봇-토큰은-24시간-유예가-끝난-정리-작업이-폐기한다) 에 있다.
+
+### R-S-16 response_url 은 hooks.slack.com 만 허용한다
+
+결정일: 2027-01-01
+
+사람 결정이다(NERV Task `CLE-T-4E7W5Y`). 서명 비밀은 트리거를 만드는 사용자가 넣으므로 그 사용자는 임의 본문에 서명할 수 있다. 서명을 통과한 `response_url` 도 서버를 내부 주소로 보내는 데 쓰일 수 있다(SSRF). Slack 공식 문서의 예시 주소는 모두 `hooks.slack.com` 이다.
+
+- 기각: 사설 주소만 막는 공용 검사. 임의의 외부 주소로 요청하게 만드는 길이 남고 `ALLOW_PRIVATE_HOST_TARGETS` 를 켠 환경에서는 사설 주소도 열린다.
+- 기각: GovSlack 도메인(`slack-gov.com`)을 미리 허용하기. Web API 주소가 `slack.com` 으로 고정돼 GovSlack 은 지금도 동작하지 않는다. 지원할 때 호스트를 더한다.
 
 ### Template 본문과 AI 응답을 escape 해 멘션을 막는다
 
@@ -226,17 +241,16 @@ Slack `views.open` 모달을 네이티브 폼으로 택했다. [채팅 채널 �
 
 **결정**: 2026-11-14 사람 결정이다(NERV 질문 `01a1d93a-a9dc-76d5-95a0-21a4753b0c50` 의 선택지 1). Template 본문과 AI 응답을 모두 escape 한다. AI 응답은 코드를 그 요구사항에 맞춘다. 대가로 워크플로우 작성자가 템플릿에 일부러 넣은 멘션과 `<url|라벨>` 링크도 글자로 보인다. 맨 URL 자동 링크와 서식은 그대로 되므로 이 대가를 받아들였다.
 
-escape 는 슬래시 명령 응답과 안내 문구에 이미 쓰던 `escapeSlackMrkdwn` 을 그대로 쓴다. 한 함수를 쓰면 봇이 보내는 글의 escape 규칙이 경로마다 갈리지 않는다. escape 는 렌더러 안에서 하고 어댑터 함수와 렌더러 인터페이스는 더하지 않았다.
+escape 는 슬래시 명령 응답과 안내 문구에 이미 쓰던 `escapeSlackMrkdwn` 을 그대로 쓴다. 한 함수를 쓰면 봇이 보내는 글의 escape 규칙이 경로마다 갈리지 않는다.
 
 escape 하면 본문이 길어지므로 3500자 분할은 escape 한 뒤에 한다. 조각 경계가 `&lt;` 같은 엔티티 가운데를 지나면 Slack 에는 `&l` 과 `t;` 같은 깨진 글자가 보인다. 그래서 경계를 그 엔티티 앞으로 당긴다.
 
-**`mrkdwn` 파라미터를 보내지 않는 기존 결정은 유지한다**: `chat.postMessage` 에 `mrkdwn: false` 를 보내면 AI 응답과 Template 본문의 `*굵게*` · `_기울임_` 같은 서식까지 꺼진다. 꺾쇠 문법만 escape 하면 서식은 남기고 멘션과 링크 문법만 글자로 바꿀 수 있다. 그래서 [Web API 호출 매핑](#web-api-호출-매핑) 의 `sendMessage`(text) 행은 바꾸지 않았다.
+**`mrkdwn` 파라미터를 보내지 않는 기존 결정은 유지한다**: `chat.postMessage` 에 `mrkdwn: false` 를 보내면 AI 응답과 Template 본문의 `*굵게*` · `_기울임_` 같은 서식까지 꺼진다. 꺾쇠 문법만 escape 하면 서식은 남기고 멘션과 링크 문법만 글자로 바꿀 수 있다.
 
 **기각한 대안**:
 
 - **Template 만 escape 하고 AI 응답은 후속 작업으로 미룬다**: LLM 응답에도 사용자 발화나 도구 결과가 그대로 들어갈 수 있어 같은 위험이 있다. 미루면 Slack 어댑터의 요구사항과 코드가 어긋난 채로 남는다.
 - **`{{ }}` 치환값만 escape 하고 작성자가 쓴 글자는 그대로 둔다**: 렌더러가 받는 값은 완성된 `output.rendered` 라 어느 글자가 치환값인지 알 수 없다. Template 노드나 표현식 해석기가 치환할 때 escape 하거나 치환 경계를 출력에 실어 넘겨야 한다. 이것은 백엔드와 표현식 해석기가 본문을 escape 하지 않고 소비처가 처리한다는 2026-11-12 결정([Presentation 노드 공통 — 표시 표면 「Template 본문은 그리는 쪽이 정화한다 (2026-11-12)」](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON-DISPLAY.md#template-본문은-그리는-쪽이-정화한다), NERV Task `CLE-T-MBGDA4`)과 겹친다. AI 응답에는 치환 경계가 아예 없다.
-- **`mrkdwn: false` 로 서식 해석을 끈다**: 위에 적은 대로 서식까지 사라져 AI 응답의 표현이 바뀐다.
 
 ### SOP 카드 문구는 section 블록 한도로 나눈다
 

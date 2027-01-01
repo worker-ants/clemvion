@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, act, cleanup } from "@testing-library/react";
+import { render, screen, act, cleanup, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PointerEventsCheckLevel } from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -51,6 +51,7 @@ vi.mock("@/components/triggers/trigger-history-dialog", () => ({
   TriggerHistoryDialog: () => null,
 }));
 
+import { en } from "@/lib/i18n/dict/en";
 import TriggersPage from "../page";
 
 function createWrapper() {
@@ -217,6 +218,41 @@ describe("TriggersPage — RBAC", () => {
 });
 
 // [Spec 2-trigger-list §2.1 "인증" 요소 + R-15] 인증 열 + 무인증 webhook 경고
+describe("TriggersPage — 봇 토큰 안내", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cleanup();
+    currentSearchParams = new URLSearchParams();
+    useLocaleStore.setState({ locale: "en" });
+    useWorkspaceStore.getState().reset();
+  });
+
+  it("Telegram 을 골랐을 때만 Telegram 토큰 형식 안내를 보여 준다", async () => {
+    setRole("editor");
+    mockTriggersResponse({
+      data: [],
+      pagination: { page: 1, limit: 20, totalItems: 0, totalPages: 0 },
+    });
+    await renderPage();
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /add webhook/i })[0],
+    );
+    fireEvent.click(
+      await screen.findByLabelText(en.triggers.chatChannel.addChatChannelToggle),
+    );
+    const provider = screen.getByLabelText(en.triggers.chatChannel.provider);
+    const help = en.triggers.chatChannel.botTokenFormatHelp;
+    expect(screen.getByText(help)).toBeInTheDocument();
+
+    for (const other of ["slack", "discord"]) {
+      fireEvent.change(provider, { target: { value: other } });
+      expect(screen.queryByText(help)).not.toBeInTheDocument();
+    }
+    fireEvent.change(provider, { target: { value: "telegram" } });
+    expect(screen.getByText(help)).toBeInTheDocument();
+  });
+});
+
 describe("TriggersPage — auth column", () => {
   const WARNING_LABEL =
     "This webhook is publicly accessible but has no authentication configured — a security risk.";

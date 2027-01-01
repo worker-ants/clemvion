@@ -150,8 +150,8 @@ export class LanguageHintsPlaceholderValidator implements ValidatorConstraintInt
   }
 
   defaultMessage(args: ValidationArguments): string {
-    // ValidationPipe exceptionFactory 가 message 를 파싱해 details.code='UNKNOWN_PLACEHOLDER' +
-    // details.field 합성. message 포맷: `UNKNOWN_PLACEHOLDER:<field>:<placeholder>`.
+    // `CustomValidationPipe` 는 이 문자열을 `details[].message` 에 그대로 넣는다. `details[].code` 는 모든
+    // 제약 위반에 `INVALID_FIELD` 로 고정이다. message 포맷: `UNKNOWN_PLACEHOLDER:<field>:<placeholder>`.
     const found = findFirstUnknownPlaceholder(args.value);
     if (found) {
       return `UNKNOWN_PLACEHOLDER:${found.field}:${found.placeholder}`;
@@ -371,7 +371,8 @@ export class ChatChannelConfigDto {
       'SOP 확인 카드 · 선택지 고정 문구 9 키 [sopConfirmLabel / sopCancelLabel / sopApprovalNotice / sopNoSummary / ' +
       'sopAiGeneratedMark / sopNeedsCheckMark / sopChoicePrompt / sopConfirmUnavailable / sopSelectedPrefix] 등). ' +
       '실행 실패 안내 키의 template 안에서 허용되는 placeholder 는 {statusCode} 1종. ' +
-      '다른 {...} placeholder 발견 시 400 VALIDATION_ERROR (code=UNKNOWN_PLACEHOLDER). ' +
+      '다른 {...} placeholder 발견 시 400 VALIDATION_ERROR (details[].code=INVALID_FIELD, ' +
+      'details[].message=UNKNOWN_PLACEHOLDER:<field>:<placeholder>). ' +
       '문구는 평문으로 입력한다 — 발송 시 provider 별 escape 는 어댑터가 수행한다 ' +
       '(telegram MarkdownV2 / slack mrkdwn / discord 평문). ' +
       '생략하면 값을 유지하고 null 은 400 으로 거부한다.',

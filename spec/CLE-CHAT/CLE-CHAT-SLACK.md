@@ -2,19 +2,19 @@
 id: "CLE-CHAT-SLACK"
 title: "Slack 어댑터"
 type: "feature"
-version: 14
+version: 15
 status: "approved"
-requirements: ["REQ-SLACK-001", "REQ-SLACK-002", "REQ-SLACK-003", "REQ-SLACK-004", "REQ-SLACK-005", "REQ-SLACK-006", "REQ-SLACK-007", "REQ-SLACK-008", "REQ-SLACK-009", "REQ-SLACK-010", "REQ-SLACK-011", "REQ-SLACK-012", "REQ-SLACK-013", "REQ-SLACK-014", "REQ-SLACK-015", "REQ-SLACK-016", "REQ-SLACK-017", "REQ-SLACK-018", "REQ-SLACK-019", "REQ-SLACK-020", "REQ-SLACK-021", "REQ-SLACK-022", "REQ-SLACK-023", "REQ-SLACK-024", "REQ-SLACK-025", "REQ-SLACK-026", "REQ-SLACK-027", "REQ-SLACK-028", "REQ-SLACK-029", "REQ-SLACK-030", "REQ-SLACK-031", "REQ-SLACK-032", "REQ-SLACK-033", "REQ-SLACK-034", "REQ-SLACK-035", "REQ-SLACK-036", "REQ-SLACK-037", "REQ-SLACK-038", "REQ-SLACK-039", "REQ-SLACK-040", "REQ-SLACK-041", "REQ-SLACK-042", "REQ-SLACK-043", "REQ-SLACK-044", "REQ-SLACK-045"]
+requirements: ["REQ-SLACK-001", "REQ-SLACK-002", "REQ-SLACK-003", "REQ-SLACK-004", "REQ-SLACK-005", "REQ-SLACK-006", "REQ-SLACK-007", "REQ-SLACK-008", "REQ-SLACK-009", "REQ-SLACK-010", "REQ-SLACK-011", "REQ-SLACK-012", "REQ-SLACK-013", "REQ-SLACK-014", "REQ-SLACK-015", "REQ-SLACK-016", "REQ-SLACK-017", "REQ-SLACK-018", "REQ-SLACK-019", "REQ-SLACK-020", "REQ-SLACK-021", "REQ-SLACK-022", "REQ-SLACK-023", "REQ-SLACK-024", "REQ-SLACK-025", "REQ-SLACK-026", "REQ-SLACK-027", "REQ-SLACK-028", "REQ-SLACK-029", "REQ-SLACK-030", "REQ-SLACK-031", "REQ-SLACK-032", "REQ-SLACK-033", "REQ-SLACK-034", "REQ-SLACK-035", "REQ-SLACK-036", "REQ-SLACK-037", "REQ-SLACK-038", "REQ-SLACK-039", "REQ-SLACK-040", "REQ-SLACK-041", "REQ-SLACK-042", "REQ-SLACK-043", "REQ-SLACK-044", "REQ-SLACK-045", "REQ-SLACK-046"]
 basis_superseded: false
 parent: "CLE-CHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT"]
 area: "CLE-CHAT"
-content_hash: "ec379c73d01bbf866391783e1e9b111cd40383c8d9162c61296c4a202b3b6d73"
-read_as: "approved"
-task: null
+content_hash: "587226c71228dd2d510060547dbc18f5e224476a795eb8930bcb45517bab9159"
+read_as: "approved_fallback"
+task: "CLE-T-4E7W5Y"
 source_paths: []
-mirror_sha256: "2b099630c58aec2fc924fcbb8d69fa1fb2b0dc73a45285ce102ffb21b1278a8c"
-etag: "sha256-53405d82600ab4938f66c1e61c4b20447c7b98e194bf50e8a63c2543b114845b"
+mirror_sha256: "588c2c83cf847c758ba81e47dac2ee4eeec4dae3b391b45dcc25f008e5483b18"
+etag: "sha256-8db33e71909e6285684b2ce3823f42080faaf98ba16736f3eaf58175f18ae286"
 ---
 > 구현 상태: 부분 구현 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -37,8 +37,8 @@ etag: "sha256-53405d82600ab4938f66c1e61c4b20447c7b98e194bf50e8a63c2543b114845b"
 ## 요구사항
 
 - REQ-SLACK-001 WHEN `setupChannel` 이 불리면 THE SYSTEM SHALL `auth.test` 를 부르고 `botIdentity` 를 `{ botId: hashStringToInt(user_id ?? bot_id), username: user ?? bot_id, teamId: team_id }` 로 캐시한다.
-- REQ-SLACK-002 IF `auth.test` 가 HTTP 200 과 `ok:false` 에 `invalid_auth`·`not_authed`·`account_inactive`·`token_revoked`·`token_expired` 가운데 하나를 돌려주면 THE SYSTEM SHALL `code: 'BOT_TOKEN_INVALID'` 를 실은 에러를 던진다.
-- REQ-SLACK-003 IF `auth.test` 의 `error` 가 위 다섯 값이 아니면 THE SYSTEM SHALL 자격 증명 거부로 분류하지 않는다.
+- REQ-SLACK-002 IF `auth.test` 가 `ok:false` 와 `error` 로 `invalid_auth`·`not_authed`·`account_inactive`·`token_revoked`·`token_expired` 가운데 하나를 돌려주거나 HTTP 상태 401·403 으로 답하면 THE SYSTEM SHALL `code: 'BOT_TOKEN_INVALID'` 를 실은 에러를 던진다.
+- REQ-SLACK-003 IF `auth.test` 의 `error` 가 위 다섯 값이 아니고 HTTP 상태도 401·403 이 아니면 THE SYSTEM SHALL 자격 증명 거부로 분류하지 않는다.
 - REQ-SLACK-004 WHEN `teardownChannel` 이 불리면 THE SYSTEM SHALL 외부 API 를 부르지 않는다.
 - REQ-SLACK-005 WHEN envelope `type` 이 `url_verification` 이면 THE SYSTEM SHALL 어댑터의 `handshakeResponse` 가 정한 `{ challenge: <받은 값> }` 을 호출자가 `200 OK` 로 보내고 `parseUpdate` 는 `null` 을 돌려준다.
 - REQ-SLACK-006 WHEN Events API 로 봇이 아닌 사용자의 DM 메시지(`channel_type === "im"`, `bot_id` 없음, `subtype` 없음)가 오면 THE SYSTEM SHALL `text_message` 로 바꾼다.
@@ -81,10 +81,11 @@ etag: "sha256-53405d82600ab4938f66c1e61c4b20447c7b98e194bf50e8a63c2543b114845b"
 - REQ-SLACK-043 WHEN 서명 검증을 통과한 슬래시 명령이 오면 THE SYSTEM SHALL 활성 실행 중 `/<prefix> start` 의 기존 실행 취소가 실패한 경우를 빼고 처리 결과와 트리거 활성 여부에 관계없이 3초 안에 `200 OK` 와 본인에게만 보이는 `{ response_type: 'ephemeral', text }` 로 답하며 `help`, 활성 실행이 없는 `cancel`(REQ-SLACK-036), 새 실행을 시작한 `start`(REQ-SLACK-034·035) 밖의 명령이면 `text` 를 `languageHints.commandReceived`(없으면 `languageLocale` 기본 문구)로 채운다. (R-S-14)
 - REQ-SLACK-044 WHEN 슬래시 명령 응답의 `text` 를 채우면 THE SYSTEM SHALL `&`·`<`·`>` 를 escape 한다. (R-S-14)
 - REQ-SLACK-045 WHEN DM 밖 채널에서 친 슬래시 명령(`channel_id` 가 `D` 로 시작하지 않거나 `channel_name` 이 있고 `directmessage` 가 아닌 요청)이 오면 THE SYSTEM SHALL 하위 명령과 관계없이 실행으로 보내지 않고 3초 안에 `200 OK` 와 본인에게만 보이는 `{ response_type: 'ephemeral', text }` 로 답하며 `text` 를 수신 문구와 도움말 대신 `languageHints.groupChatRefusal`(없거나 비어 있으면 기본 문구 `이 봇은 1:1 대화만 지원합니다.`)로 채운다. (R-S-4)
+- REQ-SLACK-046 IF 인터랙션 본문의 `response_url` 이 기본 포트를 쓰는 `https://hooks.slack.com` 주소가 아니면 THE SYSTEM SHALL 그 주소로 요청하지 않고 경고 로그만 남긴다.
 
 요구사항 보충 설명은 다음과 같다. 자세한 동작은 하위 문서의 해당 절에 있다.
 
-- 관련 REQ-SLACK-002·003: 이 다섯 값이 `BOT_TOKEN_INVALID` 판별의 전부이고 목록을 열어 두지 않는다. 목록에 없는 값(`ratelimited` 등)은 `502` 로 간다. 목록을 늘리는 조건과 `token_expired` 이름 구분은 [「setupChannel」](CLE-CHAT-SLACK-OUTBOUND.md#setupchannel) 에 있다.
+- 관련 REQ-SLACK-002·003: 그 밖의 실패(`ratelimited` 등)는 `502` 로 간다. 목록을 늘리는 조건과 `token_expired` 이름 구분은 [「setupChannel」](CLE-CHAT-SLACK-OUTBOUND.md#setupchannel) 에 있다.
 - 관련 REQ-SLACK-008: 보강 경로와 Form `file` 필드 MIME 검증(Planned)은 [「Events API」](CLE-CHAT-SLACK-INBOUND.md#events-api) 에 있다.
 - 관련 REQ-SLACK-014·021: 응답은 Slack 어댑터의 기본 인터랙션 응답(`defaultInteractionResponse`)이 정한다. 경로가 정한 응답(`view_submission` 검증 실패의 `response_action: "errors"`)이 있으면 그것이 먼저다. 슬래시 명령의 기본 응답은 빈 본문이 아니고 REQ-SLACK-043 이 정한다([「Interactivity」](CLE-CHAT-SLACK-INBOUND.md#interactivity)).
 - 관련 REQ-SLACK-016·034·035: 활성 실행이 있을 때 기존 실행을 취소하고 새로 시작하는 입력은 `/<prefix> start` 뿐이다. 명령 우선 규칙, 취소 실패 처리, 대화 상태 정리는 [채팅 채널](CLE-CHAT-CORE.md) 의 REQ-CHAT-062~065 가 정한다. 활성 실행이 있는 DM 의 일반 텍스트는 실행 상태 분기(REQ-CHAT-013·014)를 따른다(R-S-10). 워크플로우가 비활성이면 새 실행을 시작할 입력은 버리고 기존 실행도 취소하지 않는다(REQ-CHAT-066). 시작 안내와 재시작 안내는 새 실행을 시작했을 때만 싣는다. 문구를 찾는 순서는 `noActiveExecution` 과 같다. 기존 실행이 그 사이 끝나 취소 없이 시작해도 재시작 안내다. DM 첫 메시지로 시작하면 안내하지 않는다.
@@ -96,13 +97,13 @@ etag: "sha256-53405d82600ab4938f66c1e61c4b20447c7b98e194bf50e8a63c2543b114845b"
 - 관련 REQ-SLACK-037·043·044: 하위 명령 판정, 도움말 문구, 응답 판단과 escape 규칙은 [「Slash Commands」](CLE-CHAT-SLACK-INBOUND.md#slash-commands) 에 있다.
 - 관련 REQ-SLACK-038·041: 재시도 정책과 중복 제거 키·TTL 은 [채팅 채널](CLE-CHAT-CORE.md)·[채팅 채널 데이터와 흐름](CLE-CHAT-DATA.md) 이 정한다. 대기 간격은 [「비기능」](CLE-CHAT-SLACK-OUTBOUND.md#비기능) 에 있다.
 - 관련 REQ-SLACK-040: 현재 구현은 `429` 의 `Retry-After` 대기만 하고 채널 단위 큐와 메서드별 bucket 은 확인되지 않았다.
-- 관련 REQ-SLACK-042: 정리 작업과 유예 안 재발급(A→B→C) 처리는 [「teardownChannel」](CLE-CHAT-SLACK-OUTBOUND.md#teardownchannel) 에 있다. 근거는 [채팅 채널 어댑터 규약 「R-CCA-10 이전 봇 토큰은 24시간 유예가 끝난 정리 작업이 폐기한다」](CLE-CHAT-ADAPTER.md#r-cca-10-이전-봇-토큰은-24시간-유예가-끝난-정리-작업이-폐기한다) 다.
+- 관련 REQ-SLACK-042: 정리 작업과 유예 안 재발급(A→B→C) 처리, 그 근거(R-CCA-10)는 [채팅 채널 어댑터 규약 「이전 봇 토큰 폐기」](CLE-CHAT-ADAPTER-SETUP.md#이전-봇-토큰-폐기) 와 그 문서의 Rationale 에 있다.
 - 관련 REQ-SLACK-045: DM 밖 채널의 슬래시 명령에는 REQ-SLACK-015·036·037·043 보다 이 요구사항이 먼저다. 근거는 R-S-4 에, 판정과 응답의 세부는 [「Slash Commands」](CLE-CHAT-SLACK-INBOUND.md#slash-commands) 에 있다.
 
 ## 하위 문서
 
 - [Slack 어댑터 — 인바운드 파싱과 명령](CLE-CHAT-SLACK-INBOUND.md): 세 envelope(Events API · Interactivity · Slash Commands)의 `ChannelUpdate` 매핑, 중복 제거 키, 슬래시 명령 응답, 명령 처리, 서명 검증과 보안. 요구사항: REQ-SLACK-005~017, REQ-SLACK-030~037, REQ-SLACK-041, REQ-SLACK-043~045.
-- [Slack 어댑터 — Web API 와 노드 UI 매핑](CLE-CHAT-SLACK-OUTBOUND.md): Web API 호출 매핑, `setupChannel` · `teardownChannel` · `views.open`, 노드별 Slack UI(멀티턴 AI · 버튼 · Form · 시각형 · Typing · 실행 실패), 발송 본문의 멘션 무력화, 발송 비기능. REQ-SLACK-021 의 버튼 클릭 처리 순서는 [「버튼」](CLE-CHAT-SLACK-OUTBOUND.md#버튼) 에 있다. 요구사항: REQ-SLACK-001~004, REQ-SLACK-018~029, REQ-SLACK-038~040, REQ-SLACK-042.
+- [Slack 어댑터 — Web API 와 노드 UI 매핑](CLE-CHAT-SLACK-OUTBOUND.md): Web API 호출 매핑, `setupChannel` · `teardownChannel` · `views.open`, 노드별 Slack UI(멀티턴 AI · 버튼 · Form · 시각형 · Typing · 실행 실패), 발송 본문의 멘션 무력화, 발송 비기능. REQ-SLACK-021 의 버튼 클릭 처리 순서는 [「버튼」](CLE-CHAT-SLACK-OUTBOUND.md#버튼) 에 있다. 요구사항: REQ-SLACK-001~004, REQ-SLACK-018~029, REQ-SLACK-038~040, REQ-SLACK-042, REQ-SLACK-046.
 
 하위 문서가 따르는 [채팅 채널](CLE-CHAT-CORE.md) 요구사항은 실행 상태 분기 REQ-CHAT-013~015, 그룹 대화 거부 REQ-CHAT-017, 봇 토큰 평문 저장 금지 REQ-CHAT-035, 실패 안내의 민감 정보 제외 REQ-CHAT-041, 명령 우선 규칙 REQ-CHAT-062~065, 워크플로우 활성 관문 REQ-CHAT-066~068, 실행 소유자 확인 REQ-CHAT-083 이다.
 
@@ -142,11 +143,11 @@ etag: "sha256-53405d82600ab4938f66c1e61c4b20447c7b98e194bf50e8a63c2543b114845b"
 
 ### R-S-1 inboundSigningRef 단일 슬롯을 함께 쓴다
 
-→ [「R-S-1 inboundSigningRef 단일 슬롯을 함께 쓴다」](CLE-CHAT-SLACK-INBOUND.md#r-s-1-inboundsigningref-단일-슬롯을-함께-쓴다)
+→ [인바운드 파싱과 명령](CLE-CHAT-SLACK-INBOUND.md#r-s-1-inboundsigningref-단일-슬롯을-함께-쓴다)
 
 ### R-S-2 Events API Request URL 을 자동 등록하지 않는다
 
-→ [「R-S-2 Events API Request URL 을 자동 등록하지 않는다」](CLE-CHAT-SLACK-OUTBOUND.md#r-s-2-events-api-request-url-을-자동-등록하지-않는다)
+→ [Web API 와 노드 UI 매핑](CLE-CHAT-SLACK-OUTBOUND.md#r-s-2-events-api-request-url-을-자동-등록하지-않는다)
 
 ### R-S-3 1차 범위는 웹훅 모드만, Socket Mode 는 후속 범위
 
@@ -168,15 +169,15 @@ DM 밖 Events API 메시지는 안내 없이 버린다(REQ-SLACK-009). 2026-11-1
 
 ### R-S-5 typing 표시는 보내지 않는다
 
-→ [「R-S-5 typing 표시는 보내지 않는다」](CLE-CHAT-SLACK-OUTBOUND.md#r-s-5-typing-표시는-보내지-않는다)
+→ [Web API 와 노드 UI 매핑](CLE-CHAT-SLACK-OUTBOUND.md#r-s-5-typing-표시는-보내지-않는다)
 
 ### R-S-6 Form 은 필드 5개 이하면 모달, 6개 이상이나 multi_step 이면 다단계
 
-→ [「R-S-6 Form 은 필드 5개 이하면 모달, 6개 이상이나 multi_step 이면 다단계」](CLE-CHAT-SLACK-OUTBOUND.md#r-s-6-form-은-필드-5개-이하면-모달-6개-이상이나-multi_step-이면-다단계)
+→ [Web API 와 노드 UI 매핑](CLE-CHAT-SLACK-OUTBOUND.md#r-s-6-form-은-필드-5개-이하면-모달-6개-이상이나-multi_step-이면-다단계)
 
 ### R-S-7 file_shared 는 files.info 후속 조회를 HooksService 에 맡긴다
 
-→ [「R-S-7 file_shared 는 files.info 후속 조회를 HooksService 에 맡긴다」](CLE-CHAT-SLACK-INBOUND.md#r-s-7-file_shared-는-filesinfo-후속-조회를-hooksservice-에-맡긴다)
+→ [인바운드 파싱과 명령](CLE-CHAT-SLACK-INBOUND.md#r-s-7-file_shared-는-filesinfo-후속-조회를-hooksservice-에-맡긴다)
 
 ### R-S-8 URL Verification 과 Interactivity 는 200 OK 로 답한다
 
@@ -186,15 +187,15 @@ DM 밖 Events API 메시지는 안내 없이 버린다(REQ-SLACK-009). 2026-11-1
 
 ### R-S-9 DM 첫 메시지로 자동 시작한다
 
-→ [「R-S-9 DM 첫 메시지로 자동 시작한다」](CLE-CHAT-SLACK-INBOUND.md#r-s-9-dm-첫-메시지로-자동-시작한다)
+→ [인바운드 파싱과 명령](CLE-CHAT-SLACK-INBOUND.md#r-s-9-dm-첫-메시지로-자동-시작한다)
 
 ### R-S-10 취소 후 새로 시작은 start 명령에만 적용한다
 
-→ [「R-S-10 취소 후 새로 시작은 start 명령에만 적용한다」](CLE-CHAT-SLACK-INBOUND.md#r-s-10-취소-후-새로-시작은-start-명령에만-적용한다)
+→ [인바운드 파싱과 명령](CLE-CHAT-SLACK-INBOUND.md#r-s-10-취소-후-새로-시작은-start-명령에만-적용한다)
 
 ### R-S-11 이전 봇 토큰의 auth.revoke 는 24시간 유예가 끝난 뒤 부른다
 
-→ [「R-S-11 이전 봇 토큰의 auth.revoke 는 24시간 유예가 끝난 뒤 부른다」](CLE-CHAT-SLACK-OUTBOUND.md#r-s-11-이전-봇-토큰의-authrevoke-는-24시간-유예가-끝난-뒤-부른다)
+→ [Web API 와 노드 UI 매핑](CLE-CHAT-SLACK-OUTBOUND.md#r-s-11-이전-봇-토큰의-authrevoke-는-24시간-유예가-끝난-뒤-부른다)
 
 ### R-S-12 Interactivity 는 처리 결과와 트리거 상태에 관계없이 200 으로 답한다
 
@@ -212,8 +213,12 @@ NERV Task `CLE-T-1FCGJ1` 에서 옛 원본 표기와 범위 표기를 [용어 �
 
 ### R-S-14 슬래시 명령은 본인에게만 보이는 문구와 200 으로 답한다
 
-→ [「R-S-14 슬래시 명령은 본인에게만 보이는 문구와 200 으로 답한다」](CLE-CHAT-SLACK-INBOUND.md#r-s-14-슬래시-명령은-본인에게만-보이는-문구와-200-으로-답한다)
+→ [인바운드 파싱과 명령](CLE-CHAT-SLACK-INBOUND.md#r-s-14-슬래시-명령은-본인에게만-보이는-문구와-200-으로-답한다)
 
 ### R-S-15 활성 실행이 없는 cancel 은 슬래시 명령 응답으로 안내한다
 
 2026-11-19 결정이다(NERV 질문 `01a1f2b8-1ad7-7778-b15d-36c208d2accf`, NERV Task `CLE-T-A78V0M`). 안내가 없으면 사용자는 취소가 됐는지 알 수 없다. 슬래시 명령에는 이미 본인에게만 보이는 즉시 응답이 있어서 그 내용만 바꾸면 채널에 글을 더 쓰지 않는다. 문구 키는 `noActiveExecution` 이고 찾는 순서는 수신 문구와 같다. 기각한 대안은 수신 문구를 그대로 두고 DM 에 안내를 따로 보내는 안이다. 응답이 둘이 되고 내용이 엇갈려 택하지 않았다.
+
+### R-S-16 response_url 은 hooks.slack.com 만 허용한다
+
+→ [Web API 와 노드 UI 매핑](CLE-CHAT-SLACK-OUTBOUND.md#r-s-16-response_url-은-hooksslackcom-만-허용한다)

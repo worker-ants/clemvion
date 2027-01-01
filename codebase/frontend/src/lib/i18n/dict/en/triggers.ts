@@ -222,7 +222,7 @@ export const triggers: Dict["triggers"] = {
     botTokenInputLabel: "New Bot Token",
     botTokenInputPlaceholder: "123456789:ABCdef...",
     botTokenFormatHelp:
-      "BotFather standard format (^\\d{6,}:[A-Za-z0-9_-]{30,}$). Invalid format returns 400 BOT_TOKEN_INVALID.",
+      "BotFather standard format (^\\d{6,}:[A-Za-z0-9_-]{30,}$). The server does not check this format. With a wrong token, a new trigger is still created and its channel health shows Degraded. When you rotate the token, a 401 or 403 from Telegram returns 400 BOT_TOKEN_INVALID.",
     botIdentity: "Bot identity",
     botIdentityUsername: "Username",
     botIdentityBotId: "Bot ID",

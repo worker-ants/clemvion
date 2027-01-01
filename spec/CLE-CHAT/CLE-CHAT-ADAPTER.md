@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER"
 title: "채팅 채널 어댑터 규약"
 type: "convention"
-version: 24
+version: 25
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT"]
 area: "CLE-CHAT"
-content_hash: "8ede9abc6df5760564488da50535b2c0e41c21c71cac0f4d4ef60b480d237c55"
+content_hash: "4a7907ba79c37e671f672335fc37056551cd2983b48c8078d69bf6a4a75917ac"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-4E7W5Y"
 source_paths: ["spec/conventions/chat-channel-adapter.md"]
-mirror_sha256: "114df08d1c6fb8fd1253121a3f00b6039f2772b3b4971d27fb68925387d0f808"
-etag: "sha256-d3f8e320af3b579ab7229b54d9e17373bb3ab718cc4eeaadfb46b71ef43a0237"
+mirror_sha256: "9328a73813a16a1630442d9c8106298171a7ae26a0507bfdae7c0eb930c7e3a5"
+etag: "sha256-c70bfff3290316a5f23d9133b11b671b4bda740eea70bd740e11c4cfc697f8c0"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/chat-channel-adapter.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -32,13 +32,13 @@ etag: "sha256-d3f8e320af3b579ab7229b54d9e17373bb3ab718cc4eeaadfb46b71ef43a0237"
 2. `parseUpdate`, `renderNode`, `escapeControlText`, `defaultInteractionResponse`, `handshakeResponse`, `buildFormSubmissionResponse` 는 순수 함수다. DB 에 접근하지 않고 외부 API 를 부르지 않는다. 부수 효과는 `setupChannel`, `teardownChannel`, `sendMessage`, `ackInteraction`, `ackDroppedUpdate`, `revokeBotToken`, `enrichInbound`, `openFormModal` 이 맡는다. 외부 API 로 알아내야 하는 update 정보는 `parseUpdate` 뒤에 `enrichInbound` 가 채운다.
 3. `parseUpdate` 는 해석할 수 없거나 무시할 update 에 `null` 을 돌려준다. `null` 의 뜻은 "채널 어댑터가 해석하지 않음" 하나뿐이다. 안내 메시지를 보낼지는 호출자(`HooksService`)가 raw body 의 프로바이더 메타(예: Telegram `chat.type`, `from.is_bot`)를 보고 정한다.
 4. `setupChannel` 은 같은 설정으로 다시 불러도 등록이 깨지지 않아야 한다(멱등). 이 멱등은 발급 시크릿 값이 그대로라는 뜻이 아니다([setupChannel 멱등의 뜻](#setupchannel-멱등의-뜻)).
-5. `setupChannel`·`teardownChannel` 이 자격 증명 거부로 실패하면 던지는 `Error` 에 `code: 'BOT_TOKEN_INVALID'` 를 싣는다. 호출자는 `err.code === 'BOT_TOKEN_INVALID'` 정확 일치로만 분류하고 `message` 를 해석하지 않는다([setupChannel 실패 판별](#setupchannel-실패-판별)).
+5. `setupChannel` 이 자격 증명 거부로 실패하면 던지는 `Error` 에 `code: 'BOT_TOKEN_INVALID'` 를 싣는다. `teardownChannel` 은 best-effort 라 실패를 경고 로그로만 남기고 이 판별의 대상이 아니다. 호출자는 `err.code === 'BOT_TOKEN_INVALID'` 정확 일치로만 분류하고 `message` 를 해석하지 않는다([setupChannel 실패 판별](#setupchannel-실패-판별)).
 6. `renderNode` 의 입력은 `EiaEvent | ChatChannelInternalEvent` union 이다. 구현체는 `event.type` 으로 나눈다. 새 이벤트를 받으려면 새 함수가 아니라 union variant 를 더한다(R-CCA-7).
 7. 제어 안내(control-plane message)를 `renderNode` 를 거치지 않고 보낼 때 호출자는 발송 직전 `escapeControlText` 로 escape 한다. `renderNode` 출력은 렌더러가 이미 escape 했으므로 `sendMessage` 가 다시 escape 하지 않는다.
 8. 실행 실패 안내는 프로바이더와 무관한 순수 함수 `classifyExecutionFailure` 하나로 분류한다. 입력은 `error.code` 와 `error.details.statusCode` 뿐이다([실행 실패 안내 분류](CLE-CHAT-ADAPTER-RENDER.md#실행-실패-안내-분류)).
 9. Form 입력 대기는 [Form 입력 흐름](#form-입력-흐름) 을 따른다. 네이티브 모달 조건에 맞지 않으면 모든 채널 어댑터가 같은 다단계 질문을 쓴다.
-10. 봇 토큰과 인바운드 서명 자료는 시크릿 저장소 참조로만 들고 다닌다. 평문을 설정 JSON, 로그, metric 에 내놓지 않는다. `SetupResult.issuedInboundSigning` 한 번만 예외다. 클라이언트가 만든 실패 문장은 `chat_channel_last_error` 에 저장되고 로그에도 남는다. 그래서 프로바이더 API 클라이언트(`providers/<프로바이더>/<프로바이더>-client.ts`)는 그 문장(fetch 예외, API 호출 재시도 소진 사유)을 돌려주거나 로그에 남기기 전에 그 호출에 쓴 봇 토큰을 지운다(알려진 비밀 치환, `replaceKnownSecret`, [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) §1.1). 지우는 대상은 토큰과 글자 그대로 같은 부분과 양끝 공백을 뗀 토큰이다(fetch 는 헤더 값 양끝 공백을 떼고 원문에 싣는다). 프로바이더가 돌려준 4xx 본문은 실패 판별(규칙 5, 「setupChannel 실패 판별」)의 입력이라 바꾸지 않는다. 호출자가 `message` 를 해석하지 않는다는 규칙과는 다른 층이다(클라이언트가 `code` 를 정하는 단계다).
-11. `sendMessage` 는 프로바이더별 고정 URL 만 부른다. 사용자가 정하는 URL 은 쓰지 않는다(SSRF(Server-Side Request Forgery) 차단).
+10. 봇 토큰과 인바운드 서명 자료는 시크릿 저장소 참조로만 들고 다닌다. 평문을 설정 JSON, 로그, metric 에 내놓지 않는다. `SetupResult.issuedInboundSigning` 한 번만 예외다. 클라이언트가 만든 실패 문장은 `chat_channel_last_error` 에 저장되고 로그에도 남는다. 그래서 프로바이더 API 클라이언트(`providers/<프로바이더>/<프로바이더>-client.ts`)는 그 문장(fetch 예외, API 호출 재시도 소진 사유)을 돌려주거나 로그에 남기기 전에 그 호출에 쓴 봇 토큰을 지운다(알려진 비밀 치환, `replaceKnownSecret`, [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) §1.1). 지우는 대상은 토큰과 글자 그대로 같은 부분과 양끝 공백을 뗀 토큰이다(fetch 는 헤더 값 양끝 공백을 떼고 원문에 싣는다). 프로바이더가 돌려준 4xx 본문은 실패 판별(규칙 5, 「setupChannel 실패 판별」)의 입력이라 바꾸지 않는다. 호출자가 `message` 를 해석하지 않는다는 규칙과는 다른 층이다(클라이언트가 `code` 를 정하는 단계다). 본문의 설명 문구는 `chat_channel_last_error` 와 로그에 원문대로 남는다. 치환 범위는 이 규칙이 정본이고 근거는 [R-CCA-19](#r-cca-19-알려진-비밀-치환은-클라이언트가-만든-문장에만-한다) 에 있다. 트리거 응답으로 나갈 때의 마스킹은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md#310-트리거-응답의-마지막-오류) 이 정한다.
+11. `sendMessage` 는 프로바이더별 고정 URL 만 부른다. 사용자가 정하는 URL 은 쓰지 않는다(SSRF(Server-Side Request Forgery) 차단). 인바운드 본문이 준 URL 을 부르는 채널 어댑터(지금은 Slack `ackInteraction` 의 `response_url` 하나)는 프로바이더의 고정 호스트인지 먼저 확인하고 리다이렉트를 따라가지 않는다([Slack 어댑터 「response_url 허용 주소」](CLE-CHAT-SLACK-OUTBOUND.md#response_url-허용-주소)). 서명 비밀을 트리거 작성자가 넣으므로 서명을 통과한 본문도 주소의 근거가 되지 않는다.
 12. 채널 프로바이더 식별자(`provider`)는 소문자 kebab-case 이고 [채널 어댑터 레지스트리](#채널-어댑터-레지스트리) 에 등록한다.
 13. 인터페이스를 바꾸면 관련 문서를 함께 고친다([변경 관리](#변경-관리)).
 14. 프로바이더 API 클라이언트는 실패를 `ok: false` 표지로 돌려주고 채널 어댑터는 이 표지로 실패를 판정한다. 실패한 `sendMessage` 는 throw 하고 `setupChannel` 의 하위 호출 실패는 `setupChannel` 실패다([클라이언트 실패 판정](#클라이언트-실패-판정), [R-CCA-11](CLE-CHAT-ADAPTER-SETUP.md#r-cca-11-클라이언트-실패는-okfalse-표지로-판정한다)).
@@ -179,7 +179,7 @@ interface ChannelAdapterRegistry {
 
 ## Rationale
 
-이 규약의 결정 근거는 주제를 맡은 하위 문서 끝 `Rationale` 에 있다. SOP 확인 카드와 선택지의 근거(R-CCA-18)는 이 문서에 있다.
+이 규약의 결정 근거는 주제를 맡은 하위 문서 끝 `Rationale` 에 있다. SOP 확인 카드와 선택지의 근거(R-CCA-18)와 규칙 10 의 치환 범위 근거(R-CCA-19)는 이 문서에 있다.
 
 | 하위 문서 | Rationale 항목 |
 |---|---|
@@ -223,3 +223,14 @@ interface ChannelAdapterRegistry {
 - 기각: 버튼에 카드 순번만 싣고 서버가 지금 카드 목록에서 찾는 안. 위 첫째 이유로 받지 않는다.
 - 기각: 한도를 넘으면 키를 잘라 싣는 안. 잘린 키는 다른 카드와 겹칠 수 있다.
 - 기각: 채널 쪽에 카드 키를 저장하고 짧은 토큰만 싣는 안. 저장과 만료 규칙을 새로 정해야 한다. 처음 초안은 ID 에 길이 상한이 없다는 전제에서 이 안과 ID 상한 가운데 무엇을 고를지 미결로 남겼다. 같은 날 ID 형식에 상한(16자 · 32자 ASCII)을 두기로 정해 키를 그대로 실어도 64바이트 안에 들게 되었으므로 이 안을 쓰지 않고 미결을 닫았다.
+
+### R-CCA-19 알려진 비밀 치환은 클라이언트가 만든 문장에만 한다
+
+결정일: 2026-10-05
+
+규칙 10 의 치환 범위를 정한 결정이다(NERV Task `CLE-T-H0GF4K`). 이 항목은 그 범위와 책임 문서를 정리한 것이고 동작은 바꾸지 않는다.
+
+- 클라이언트가 만든 문장(fetch 예외, 재시도 소진 사유)에는 요청 헤더나 URL 에 실은 봇 토큰이 그대로 들어올 수 있다. 그래서 만든 자리에서 지운다.
+- 프로바이더가 돌려준 4xx 본문은 자격 증명 거부를 가리는 입력이라 클라이언트가 고치지 않는다.
+- 남는 한계: 프로바이더가 4xx 본문에 토큰을 되돌려 주면 `chat_channel_last_error` 와 로그에 남는다. 트리거 응답에서는 나가는 시점의 값 패턴만 이 값을 가린다.
+- 책임 문서: 치환 범위는 이 문서의 규칙 10 이 정한다. [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) §1.1 과 [시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 14 는 이 규칙을 가리키고, 저장과 표시는 [채팅 채널 — 메시지 발송과 채널 건강도](CLE-CHAT-CORE-RENDER.md) 가 정한다.

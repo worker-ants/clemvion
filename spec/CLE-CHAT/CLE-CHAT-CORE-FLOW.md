@@ -2,19 +2,19 @@
 id: "CLE-CHAT-CORE-FLOW"
 title: "채팅 채널 — 처리 흐름과 대화"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-CORE"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-CORE"]
 area: "CLE-CHAT"
-content_hash: "8803407a4b5660b29cd6435f190cc93b44a00cd6e392388b8abb4a3ba01d6414"
+content_hash: "1bdcbe6bf2e0131dc7025cafe5aa9dedc5e9abb8fd56a2d24fc9ed768e7556bf"
 read_as: "approved_fallback"
-task: "CLE-T-18C572"
+task: "CLE-T-4E7W5Y"
 source_paths: []
-mirror_sha256: "73791e26e47c3dd4254bbc8a2e508d742de9d786b71dc63abb99b7d1429a018c"
-etag: "sha256-6880ca8f6a668c7340e7e6fd6c69100e6e26bafb0b55639c355fd36da2a4bbe9"
+mirror_sha256: "2c961ea4b169d0eaa96b33fc237bccd1a56c9bbf8d341b8b49acdc6c25ccf7d0"
+etag: "sha256-08a2047250d3abb2790eb4218b039d9160bd3a49b5248511e5fc314091453163"
 ---
 ## 개요
 
@@ -127,7 +127,7 @@ sequenceDiagram
 - **웹훅 진입점**: 채팅 채널 경로는 [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md)(AuthConfig) 인증 대신 프로바이더별 인바운드 서명을 검증한다. Telegram 은 HMAC(Hash-based Message Authentication Code)을 지원하지 않아 `setWebhook` 때 `secret_token` 을 등록하고 `X-Telegram-Bot-Api-Secret-Token` 헤더로 검증한다. Slack 은 `X-Slack-Signature`, Discord 는 `X-Signature-Ed25519` 다. 세부는 프로바이더 문서가 정한다. 저장된 서명 자료 참조(`inboundSigningRef`)가 없는 옛 행은 서명 검증을 건너뛴다. 근거는 [채팅 채널 데이터와 흐름 「인바운드 서명 자료 참조가 없는 행」](CLE-CHAT-DATA-FLOW.md#인바운드-서명-자료-참조가-없는-행) 에 있다.
 - **EIA 인바운드 facade**: 채널 어댑터는 EIA 외부 토큰(`iext_*`, `itk_*`) 발급을 건너뛰고 `InteractionService.interact(ctx: InteractionRequestContext, dto: InteractDto)` 를 서버 안에서 직접 부른다. 근거는 [External Interaction API 「내부 신뢰 호출」](../CLE-IX/CLE-EIA.md#내부-신뢰-호출) 의 내부 신뢰 호출(`in_process_trusted`) 예외다. EIA HTTP API 는 외부 클라이언트 전용이다.
 - **접근 제어**: 이 우회는 서버 안 신뢰 호출자에게만 열리고 외부 HTTP 경로는 구조상 닿을 수 없다. `InteractionRequestContext` 판별 union 과 HTTP guard 의 불변식은 [External Interaction API](../CLE-IX/CLE-EIA.md) 가 정하고 컴파일러가 강제한다.
-- **SSRF(Server-Side Request Forgery)**: 아웃바운드 URL 은 프로바이더마다 고정(예: `api.telegram.org`)이라 사용자가 정하는 URL 이 아니다. [EIA 알림 웹훅 「SSRF 방지」](../CLE-IX/CLE-EIA-NOTIFY.md#ssrf-방지) 의 허용 목록과 따로 간다.
+- **SSRF(Server-Side Request Forgery)**: 아웃바운드 URL 은 프로바이더마다 고정(예: `api.telegram.org`)이다. 예외인 Slack `response_url` 은 [허용 주소](CLE-CHAT-SLACK-OUTBOUND.md#response_url-허용-주소)로 제한한다. [EIA 알림 웹훅 「SSRF 방지」](../CLE-IX/CLE-EIA-NOTIFY.md#ssrf-방지) 의 허용 목록과 따로 간다.
 - **외부 WebSocket 보류**: 채널 어댑터는 외부 HTTP · WebSocket 경로를 더하지 않는 서버 안 구독자라 [EIA 수신 API와 SSE 「외부 WebSocket 채널은 보류한다」](../CLE-IX/CLE-EIA-INBOUND.md#외부-websocket-채널은-보류한다) 의 재논의 조건과 관계없다.
 
 ## EIA 와의 관계
