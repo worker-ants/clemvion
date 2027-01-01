@@ -10,7 +10,7 @@ export type SlackResponseUrlCheck =
 
 /**
  * Interactivity 본문의 `response_url` 로 요청해도 되는지 본다. `https://hooks.slack.com` 기본 포트만 받는다
- * (CLE-CHAT-SLACK-OUTBOUND 「Web API 호출 매핑」, NERV Task `CLE-T-4E7W5Y`).
+ * (CLE-CHAT-SLACK-OUTBOUND 「response_url 허용 주소」 · REQ-SLACK-046, NERV Task `CLE-T-4E7W5Y`).
  *
  * 본문은 서명 검증을 거치지만 서명 비밀은 트리거를 만드는 사용자가 넣는다. 그 사용자는 임의 본문에 서명할 수 있어서
  * 서명이 이 주소를 보증하지 못한다. 공용 SSRF 가드 대신 호스트를 고정한 이유는 임의의 외부 주소로 나가는 요청도 막고

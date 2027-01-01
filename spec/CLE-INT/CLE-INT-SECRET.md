@@ -2,19 +2,19 @@
 id: "CLE-INT-SECRET"
 title: "시크릿 저장소"
 type: "convention"
-version: 26
+version: 27
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "d93e1457a74abc428c633aeeb33fdcac45e7fdb0cc7f1e6b955294bd35eea115"
+content_hash: "2f2902f63d3550df24129300e7c1966fb8cd053797381704856af03e1e685915"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-4E7W5Y"
 source_paths: ["spec/conventions/secret-store.md"]
-mirror_sha256: "b1d54a5bbc6f4bb92d6b9678df4792b1b150ec73749b9f5b22d1e81d4712e2d5"
-etag: "sha256-a9fa021e5eb3682078faa152ab74ea83eb91b85aff2d576c9147a1db2210bd1e"
+mirror_sha256: "1edffc8fbd4357c9a02d630e5cbb9e1c7c280362fc3303c8d6d0d00f5ccb0288"
+etag: "sha256-df61639950b5e80023db2a5d2a8f6a87345ba0fe9427d567946faec72e608291"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/secret-store.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -66,7 +66,7 @@ etag: "sha256-a9fa021e5eb3682078faa152ab74ea83eb91b85aff2d576c9147a1db2210bd1e"
 11. 비밀 교체도 `rotate()`(UPSERT)로 쓴다. 채팅 채널 봇 토큰 재발급은 옛 토큰을 `bot-token.v2` 참조에 `rotate` 로 백업한 뒤 기본 참조(`bot-token`)를 새 토큰으로 `rotate` 한다([봇 토큰 재발급](CLE-INT-SECRET-USAGE.md#봇-토큰-재발급)). 저장된 옛 토큰이 비었거나 공백만 있으면(규칙 27 이 생기기 전에 저장된 옛 행) 백업을 건너뛴다. 고객 식별 시크릿 교체도 같은 순서로 현재 값을 `identity-signing.v2` 에 백업한 뒤 기본 참조를 바꾼다. 첫 발급이거나 `revokePrevious` 면 백업하지 않고 `.v2` 를 지운다. `.v2` 참조에 새 값을 쓰는 교체는 현재 없다.
 12. `deleteByPrefix` 의 prefix 는 `secret://` 로 시작해야 한다. LIKE 메타문자(`%`·`_`·`\`)가 들어 있으면 throw 한다. 구현은 `ref LIKE :prefix` 에 `` `${prefix}%` `` 를 바인딩하고 `ESCAPE` 절을 두지 않는다. `ESCAPE` 절이 없다는 것도 계약의 일부다.
 13. `secret_store.workspace_id` 를 조건으로 지우는 경로는 두지 않는다. 워크스페이스 삭제도 트리거 단위 prefix 로 정리한다. 인터페이스에 워크스페이스 단위 삭제가 없고, 백엔드를 규약 변경 없이 바꿀 수 있어야 하기 때문이다. 트리거 설정 잠금 안에서 시크릿 저장소에 쓰는 경로는 이 전제의 예외다([다른 백엔드로 바꾸기](CLE-INT-SECRET-BACKEND.md#다른-백엔드로-바꾸기)). 워크스페이스 삭제가 정리할 트리거를 빠짐없이 모으는 방법은 [트리거 관리](../CLE-TRIG/CLE-TRIG-MANAGE.md) 가 정한다. 사람이 돌리는 일회성 운영 SQL 은 이 규칙의 대상이 아니다(R10).
-14. 평문과 마스터키는 애플리케이션 메모리 안에만 존재한다. DB 쿼리, SQL 파라미터, 로그, 메트릭에 절대 내보내지 않는다. DB 는 항상 암호문만 본다. 저장소 예외 필드(규칙 3) 밖에서 알려진 예외가 하나 남아 있다. 이미 저장된 행에 남은 옛 평문 `notification.signing.secret` 이다. 이 평문을 새로 받는 경로는 2026-10-31 에 닫혔다. 요청 본문의 `config` 키 아래(원시 `config`)는 `notification` 키를 받지 않는다([트리거 관리 「PATCH 본문 계약」](../CLE-TRIG/CLE-TRIG-MANAGE.md#patch-본문-계약)). 그 전에 저장된 평문은 시크릿 저장소로 옮겨지거나 지워질 때까지 트리거 `config` JSONB 에 남는다(지우는 경로는 시크릿 교체 승격과 참조가 있는 행에 `notification` 을 실은 PATCH 다). 옮기다 실패해도 남는다. 옮기는 시점은 [EIA 알림 웹훅 「시크릿 교체」](../CLE-IX/CLE-EIA-NOTIFY.md#시크릿-교체) 와 [EIA 데이터와 흐름](../CLE-IX/CLE-EIA-DATA.md) 이 정한다. 외부 API 호출이 실패해 호출한 모듈이 만든 실패 문장에 평문이 실리면 그 모듈이 문장을 만든 자리에서 지운다(알려진 비밀 치환). 지금은 채널 프로바이더 API 클라이언트(Slack · Discord · Telegram)가 한다([채팅 채널 어댑터 규약 「규칙」](../CLE-CHAT/CLE-CHAT-ADAPTER.md#규칙) 10). 평문으로 외부 API 를 부르는 모듈이 늘면 이 목록에 더한다. «DB 는 항상 암호문만 본다» 는 시크릿 저장소(`secret_store`)가 다루는 비밀에 적용된다. 통합 암호화 키로 암호화하는 컬럼에 평문이 남을 수 있는 범위는 [통합 데이터와 흐름 「암호화」](CLE-INT-DATA.md#암호화) 가 정한다. (원본: SS-SE-01)
+14. 평문과 마스터키는 애플리케이션 메모리 안에만 존재한다. DB 쿼리, SQL 파라미터, 로그, 메트릭에 절대 내보내지 않는다. DB 는 항상 암호문만 본다. 저장소 예외 필드(규칙 3) 밖에서 알려진 예외가 둘 남아 있다. 하나는 이미 저장된 행에 남은 옛 평문 `notification.signing.secret` 이다. 이 평문을 새로 받는 경로는 2026-10-31 에 닫혔다. 요청 본문의 `config` 키 아래(원시 `config`)는 `notification` 키를 받지 않는다([트리거 관리 「PATCH 본문 계약」](../CLE-TRIG/CLE-TRIG-MANAGE.md#patch-본문-계약)). 그 전에 저장된 평문은 시크릿 저장소로 옮겨지거나 지워질 때까지 트리거 `config` JSONB 에 남는다(지우는 경로는 시크릿 교체 승격과 참조가 있는 행에 `notification` 을 실은 PATCH 다). 옮기다 실패해도 남는다. 옮기는 시점은 [EIA 알림 웹훅 「시크릿 교체」](../CLE-IX/CLE-EIA-NOTIFY.md#시크릿-교체) 와 [EIA 데이터와 흐름](../CLE-IX/CLE-EIA-DATA.md) 이 정한다. 외부 API 호출이 실패해 호출한 모듈이 만든 실패 문장에 평문이 실리면 그 모듈이 문장을 만든 자리에서 지운다(알려진 비밀 치환). 지금은 채널 프로바이더 API 클라이언트(Slack · Discord · Telegram)가 한다([채팅 채널 어댑터 규약 「규칙」](../CLE-CHAT/CLE-CHAT-ADAPTER.md#규칙) 10). 다른 예외는 채널 프로바이더가 돌려준 4xx 본문이다. 이 치환의 대상이 아니어서 평문이 실려 오면 `chat_channel_last_error` 와 로그에 남는다. 평문으로 외부 API 를 부르는 모듈이 늘면 이 목록에 더한다. «DB 는 항상 암호문만 본다» 는 시크릿 저장소(`secret_store`)가 다루는 비밀에 적용된다. 통합 암호화 키로 암호화하는 컬럼에 평문이 남을 수 있는 범위는 [통합 데이터와 흐름 「암호화」](CLE-INT-DATA.md#암호화) 가 정한다. (원본: SS-SE-01)
 15. `store`·`rotate` 를 부를 때마다 12바이트 IV 를 새로 발급한다. IV 재사용은 금지한다. AES-GCM 에서 nonce 재사용은 치명적이다. (원본: SS-SE-02)
 16. AAD 는 `ref` 다(`setAAD(Buffer.from(ref))`). 다른 참조의 암호문을 이 행에 덮어쓰는 행 간 교체 공격은 복호화 실패로 끝나야 한다. (원본: SS-SE-03)
 17. 마스터키가 설정되지 않았거나 빈 값이면 부팅을 멈춘다(`SecretResolver` 모듈 초기화에서 throw). `NODE_ENV=production` 에서는 운영 환경 가드(`assertProductionConfig`)가 키를 한 번 더 검사해 쓸 수 없는 키면 기동을 거부한다. 거부 기준은 [세션과 토큰 「암호화 키 검사」](../CLE-ACCT/CLE-ACCT-SESSION.md#암호화-키-검사) 에 있다. 예시 값 목록은 그 절이 가리키는 `production-guards.ts` 상수가 정본이다. `SecretResolver` 는 64-hex 가 아닌 값을 거부하지 않고 SHA-256 으로 키를 만든다([마스터키](CLE-INT-SECRET-BACKEND.md#마스터키)). (원본: SS-SE-04)

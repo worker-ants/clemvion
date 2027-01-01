@@ -2,19 +2,19 @@
 id: "CLE-CHAT-TELEGRAM"
 title: "Telegram 어댑터"
 type: "feature"
-version: 13
+version: 14
 status: "approved"
-requirements: ["REQ-TGRAM-001", "REQ-TGRAM-002", "REQ-TGRAM-003", "REQ-TGRAM-004", "REQ-TGRAM-005", "REQ-TGRAM-006", "REQ-TGRAM-007", "REQ-TGRAM-008", "REQ-TGRAM-009", "REQ-TGRAM-010", "REQ-TGRAM-011", "REQ-TGRAM-012", "REQ-TGRAM-013", "REQ-TGRAM-014", "REQ-TGRAM-015", "REQ-TGRAM-016", "REQ-TGRAM-017", "REQ-TGRAM-018", "REQ-TGRAM-019", "REQ-TGRAM-020", "REQ-TGRAM-021", "REQ-TGRAM-022", "REQ-TGRAM-023", "REQ-TGRAM-024", "REQ-TGRAM-025", "REQ-TGRAM-026", "REQ-TGRAM-027", "REQ-TGRAM-028", "REQ-TGRAM-029", "REQ-TGRAM-030", "REQ-TGRAM-031", "REQ-TGRAM-032", "REQ-TGRAM-033"]
+requirements: ["REQ-TGRAM-001", "REQ-TGRAM-002", "REQ-TGRAM-003", "REQ-TGRAM-004", "REQ-TGRAM-005", "REQ-TGRAM-006", "REQ-TGRAM-007", "REQ-TGRAM-008", "REQ-TGRAM-009", "REQ-TGRAM-010", "REQ-TGRAM-011", "REQ-TGRAM-012", "REQ-TGRAM-013", "REQ-TGRAM-014", "REQ-TGRAM-015", "REQ-TGRAM-016", "REQ-TGRAM-017", "REQ-TGRAM-018", "REQ-TGRAM-019", "REQ-TGRAM-020", "REQ-TGRAM-021", "REQ-TGRAM-022", "REQ-TGRAM-023", "REQ-TGRAM-024", "REQ-TGRAM-025", "REQ-TGRAM-026", "REQ-TGRAM-027", "REQ-TGRAM-028", "REQ-TGRAM-029", "REQ-TGRAM-030", "REQ-TGRAM-031", "REQ-TGRAM-032", "REQ-TGRAM-033", "REQ-TGRAM-034"]
 basis_superseded: false
 parent: "CLE-CHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT"]
 area: "CLE-CHAT"
-content_hash: "1b75a4d2c093a9b5ecd866d8657b40695badff5864c8b7d0d294d797e925f4b3"
+content_hash: "68a0d9cc2ca59a828ddb70dc60c1457f8af96e777b316ab9128763d742a4e81e"
 read_as: "approved_fallback"
-task: "CLE-T-P4TSAA"
+task: "CLE-T-4E7W5Y"
 source_paths: []
-mirror_sha256: "d43e22529264e69085b9ea5f590855feb529e7590a1eab3db2b8ee0a8e533d28"
-etag: "sha256-22e2474cfefd385710abf59f0b92361951c9c19f8c370076b49d4a774dfd7d93"
+mirror_sha256: "1bc019f455b7fedb1092544edf23cad455c2f1c5500e6046620cf5d039534124"
+etag: "sha256-48227d21681dab9f45eccfb1699f7428460f1188bda3a4e486e6be356d3ab239"
 ---
 > 구현 상태: 부분 구현 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -67,6 +67,7 @@ etag: "sha256-22e2474cfefd385710abf59f0b92361951c9c19f8c370076b49d4a774dfd7d93"
 - REQ-TGRAM-031 WHEN 같은 `update_id` 가 30초 안에 다시 오면 THE SYSTEM SHALL 두 번째 update 를 무시한다.
 - REQ-TGRAM-032 IF 버린 클릭의 `answerCallbackQuery` 가 실패하면 THE SYSTEM SHALL 경고 로그만 남기고 웹훅 HTTP 응답(`202 + { executionId: 'ignored' }`)을 바꾸지 않는다.
 - REQ-TGRAM-033 IF 비활성 트리거로 `callback_query` 가 오면 THE SYSTEM SHALL `answerCallbackQuery` 를 포함한 Telegram API 호출을 하지 않고 `202 + { executionId: 'ignored' }` 로 답한다.
+- REQ-TGRAM-034 IF `setupChannel` 의 `setWebhook` 이나 `getMe` 가 `error_code` 401·403 으로, `error_code` 가 없으면 HTTP 상태 401·403 으로 실패하면 THE SYSTEM SHALL `code: 'BOT_TOKEN_INVALID'` 를 실은 에러를 던지고 그 밖의 실패에는 이 `code` 를 싣지 않는다.
 
 요구사항 보충 설명은 다음과 같다.
 
@@ -119,6 +120,8 @@ GET https://api.telegram.org/bot{token}/getMe
 ```
 
 `secret_token` 평문은 호출자(`ChatChannelBinderService`)가 `SecretResolver.rotate(secret://triggers/{id}/inbound-signing, ...)` 로 저장하고 참조만 `config.chatChannel.inboundSigningRef` 에 넣는다. `setupChannel` 을 다시 부를 때마다 새 값이 등록 · 저장되는 것이 정상 동작이며 `chatChannel` 이 실린 PATCH 도 이 값을 바꾼다([채팅 채널](CLE-CHAT-CORE.md) 의 인바운드 서명 자료 변경, [채팅 채널 어댑터 규약](CLE-CHAT-ADAPTER.md) 의 setupChannel 멱등의 뜻).
+
+자격 증명 거부는 REQ-TGRAM-034 로 가린다. 본문이 JSON 이 아닌 4xx 에는 `error_code` 가 없어 HTTP 상태를 본다([setupChannel 실패 판별](CLE-CHAT-ADAPTER-SETUP.md#setupchannel-실패-판별)).
 
 ### teardownChannel
 
@@ -198,20 +201,20 @@ Telegram 은 모든 update 에 단조 증가 `update_id` 를 붙이므로 그 �
 
 ### R6 활성 실행 중 /start 의 규칙은 채팅 채널 문서가 정한다
 
-2026-10-10 에 명령 우선 규칙을 [채팅 채널 처리 흐름 「R-CC-27 활성 실행 중 /start 는 기존 실행을 취소하고 새로 시작한다」](CLE-CHAT-CORE-FLOW.md#r-cc-27-활성-실행-중-start-는-기존-실행을-취소하고-새로-시작한다) 로 정했다. 세 프로바이더에 같은 규칙이라 시스템 문서에 두고 이 문서는 명령 이름과 안내 문구만 정한다. 이 결정으로 이 문서의 미결 «활성 실행 중 `/start`» 를 닫았다. 2026-11-14 에 더한 실행 소유자 확인([채팅 채널 처리 흐름 「R-CC-35 /start 와 /cancel 은 실행 소유자만 쓴다」](CLE-CHAT-CORE-FLOW.md#r-cc-35-start-와-cancel-은-실행-소유자만-쓴다))도 같은 이유로 시스템 문서가 정한다.
+2026-10-10 에 명령 우선 규칙을 [채팅 채널 처리 흐름 「R-CC-27 활성 실행 중 /start 는 기존 실행을 취소하고 새로 시작한다」](CLE-CHAT-CORE-FLOW.md#r-cc-27-활성-실행-중-start-는-기존-실행을-취소하고-새로-시작한다) 로 정했다. 세 프로바이더에 같은 규칙이라 시스템 문서에 두고 이 문서는 명령 이름과 안내 문구만 정한다. 2026-11-14 에 더한 실행 소유자 확인([채팅 채널 처리 흐름 「R-CC-35 /start 와 /cancel 은 실행 소유자만 쓴다」](CLE-CHAT-CORE-FLOW.md#r-cc-35-start-와-cancel-은-실행-소유자만-쓴다))도 같은 이유로 시스템 문서가 정한다.
 
 ### R8 요구사항 줄과 머리 줄의 표기를 고쳤다
 
-요구사항 줄 끝의 `(원본: telegram §n)` 표기와 머리 줄의 «원문» 경로는 지워진 옛 저장소 문서를 가리켜 찾아갈 수 없었다. 문서는 NERV 링크로 가리킨다는 [용어 사전](../CLE-GLOSSARY.md) 원칙 11 에 따라 지웠고 요구사항의 뜻은 바꾸지 않았다. 머리 줄의 구현 상태는 `부분 구현` 으로 고쳤다. REQ-TGRAM-014·018·019·030 이 미구현이고 024~026 이 부분 구현이라 [스펙과 구현 근거 규약](../CLE-ENG/CLE-ENG-SPECEVIDENCE.md) 의 구현 상태 세 값(구현됨·부분 구현·미구현) 가운데 `구현됨` 이 맞지 않는다.
+지워진 옛 저장소 문서를 가리키던 `(원본: telegram §n)` 표기와 «원문» 경로를 [용어 사전](../CLE-GLOSSARY.md) 원칙 11 에 따라 지웠다. 요구사항의 뜻은 그대로다. 머리 줄의 구현 상태는 `부분 구현` 으로 고쳤다. REQ-TGRAM-014·018·019·030 이 미구현이기 때문이다([스펙과 구현 근거 규약](../CLE-ENG/CLE-ENG-SPECEVIDENCE.md)).
 
 2026-11-19 에는 REQ-TGRAM-008 의 「단어·문장 경계」를 실제 규칙인 「줄바꿈 · 공백 경계」로 고치고 접미사를 실제로 보내는 꼴(괄호를 escape 한 17자)로 적었다(NERV Task `CLE-T-VKNJ4B`, `CLE-T-V4GYE4`). 경계 쪽은 요구사항 문장을 두고 뜻만 정했던 결정을 뒤집은 것이고 동작은 같다. 근거는 [채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내](CLE-CHAT-ADAPTER-RENDER.md#rationale) 의 R-CCA-17 다.
 
 ### R9 실행 없는 /cancel 안내를 languageHints 키로 보낸다
 
-2026-11-19 에 사람이 질문 `01a1f2b8-1ad7-7778-b15d-36c208d2accf` 에 권장안대로 답해 정했다(NERV Task `CLE-T-A78V0M`). REQ-TGRAM-026 은 활성 실행이 없을 때 고정 문구 "진행 중인 대화가 없습니다." 를 적었지만 이 안내는 보내지 않았다. 이제 세 프로바이더가 같은 키 `languageHints.noActiveExecution` 을 쓰고 Telegram 은 그 안내를 대화에 보낸다. 다른 봇 안내처럼 운영자가 문구를 바꿀 수 있고 `languageLocale` 을 따른다. 실행이 이미 끝나 취소 요청이 실패한 경우도 사용자에게는 취소할 실행이 없는 상황이라 같은 안내를 보낸다. 안내를 구현해 REQ-TGRAM-026 의 «부분 구현» 표시를 뺐다. R8 의 «024~026 이 부분 구현» 가운데 026 은 이 결정으로 해당하지 않는다. 동작 근거는 [채팅 채널 「R-CC-36」](CLE-CHAT-CORE.md#r-cc-36-cancel-할-실행이-없으면-안내한다) 에 있다.
+2026-11-19 에 사람이 질문 `01a1f2b8-1ad7-7778-b15d-36c208d2accf` 에 권장안대로 답해 정했다(NERV Task `CLE-T-A78V0M`). REQ-TGRAM-026 은 활성 실행이 없을 때 고정 문구 "진행 중인 대화가 없습니다." 를 적었지만 이 안내는 보내지 않았다. 이제 세 프로바이더가 같은 키 `languageHints.noActiveExecution` 을 쓰고 Telegram 은 그 안내를 대화에 보낸다. 다른 봇 안내처럼 운영자가 문구를 바꿀 수 있고 `languageLocale` 을 따른다. 실행이 이미 끝나 취소 요청이 실패한 경우도 사용자에게는 취소할 실행이 없는 상황이라 같은 안내를 보낸다. 동작 근거는 [채팅 채널 「R-CC-36」](CLE-CHAT-CORE.md#r-cc-36-cancel-할-실행이-없으면-안내한다) 에 있다.
 
 기각한 대안은 고정 문구를 그대로 두고 보내는 안이다. 다른 봇 안내와 달리 운영자가 바꿀 수 없고 영어 봇에서도 한국어로 나간다.
 
 ### R10 /start 가 새 실행을 시작하면 안내한다
 
-2026-11-20 에 사람이 정했다(NERV Task `CLE-T-0400J6`). 기존 실행 취소를 거친 `/start` 는 `executionRestarted` 를, 아니면 `executionStarted` 를 보낸다. 취소할 실행이 이미 끝나 있었어도 사용자는 진행 중인 대화를 보고 `/start` 를 보냈으므로 재시작 안내를 보낸다. 문구를 찾는 순서는 `noActiveExecution` 과 같다. `/start` 가 아닌 첫 메시지로 시작한 실행에는 안내하지 않는다(NERV Task `CLE-T-8A055H`). 안내를 구현해 REQ-TGRAM-024·025 의 «부분 구현» 표시를 뺐고 R8 의 «024~026 이 부분 구현» 은 이제 모두 해당하지 않는다.
+2026-11-20 에 사람이 정했다(NERV Task `CLE-T-0400J6`). 기존 실행 취소를 거친 `/start` 는 `executionRestarted` 를, 아니면 `executionStarted` 를 보낸다. 취소할 실행이 이미 끝나 있었어도 사용자는 진행 중인 대화를 보고 `/start` 를 보냈으므로 재시작 안내를 보낸다. 문구를 찾는 순서는 `noActiveExecution` 과 같다. `/start` 가 아닌 첫 메시지로 시작한 실행에는 안내하지 않는다(NERV Task `CLE-T-8A055H`).
