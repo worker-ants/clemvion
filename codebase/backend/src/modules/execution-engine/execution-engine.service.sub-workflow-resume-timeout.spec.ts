@@ -929,6 +929,56 @@ describe('ExecutionEngineService — 재개한 동기 서브 워크플로우의 
       expect(finished()).toEqual(['top-err']);
       expect(jest.getTimerCount()).toBe(0);
     });
+
+    it('호출 셋이 겹쳤을 때 가운데 한도만 지나면 그 호출 노드의 에러 포트로 가고 맨 바깥은 계속 돈다', async () => {
+      waitInThreeCalls();
+      durations = { work: 60_000 };
+
+      await answer(
+        'row-ask',
+        threeFrames(
+          { timeoutMs: 60_000, activeRunningMs: 0 },
+          { timeoutMs: 5_000, activeRunningMs: 3_000 },
+          { timeoutMs: 60_000, activeRunningMs: 0 },
+        ),
+        2_000,
+      );
+
+      expect(s.rowOf('row-mid')).toMatchObject({
+        status: NodeExecutionStatus.CANCELLED,
+        error: { code: 'AbortError' },
+      });
+      expect(s.rowOf('row-outer')).toMatchObject({
+        status: NodeExecutionStatus.FAILED,
+        outputData: TIMED_OUT,
+      });
+      expect(s.rowOf('row-top').status).toBe(NodeExecutionStatus.COMPLETED);
+      expect(finished()).toEqual(['outer-err', 'top-ok']);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('한도가 없는 안쪽 호출도 바깥 한도가 지나면 끊고 안쪽 호출 노드를 cancelled 로 닫는다', async () => {
+      waitInNestedSub();
+      durations = { work: 60_000 };
+
+      await answer(
+        'row-ask',
+        twoFrames({ timeoutMs: 5_000, activeRunningMs: 3_000 }, {}),
+        2_000,
+      );
+
+      expect(lastRowOf('work').status).toBe(NodeExecutionStatus.CANCELLED);
+      expect(s.rowOf('row-mid')).toMatchObject({
+        status: NodeExecutionStatus.CANCELLED,
+        error: { code: 'AbortError' },
+      });
+      expect(s.rowOf('row-top')).toMatchObject({
+        status: NodeExecutionStatus.FAILED,
+        outputData: TIMED_OUT,
+      });
+      expect(finished()).toEqual(['top-err']);
+      expect(jest.getTimerCount()).toBe(0);
+    });
   });
 
   describe('재개한 턴', () => {
