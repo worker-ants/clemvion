@@ -2,19 +2,19 @@
 id: "CLE-NODE-TABLE"
 title: "Table 노드"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-TABLE-001", "REQ-TABLE-002", "REQ-TABLE-003", "REQ-TABLE-004", "REQ-TABLE-005", "REQ-TABLE-006", "REQ-TABLE-007", "REQ-TABLE-008", "REQ-TABLE-009", "REQ-TABLE-010", "REQ-TABLE-011", "REQ-TABLE-012", "REQ-TABLE-013", "REQ-TABLE-014", "REQ-TABLE-015", "REQ-TABLE-016", "REQ-TABLE-017", "REQ-TABLE-018", "REQ-TABLE-019", "REQ-TABLE-020"]
 basis_superseded: false
 parent: "CLE-NODE-PRES"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES"]
 area: "CLE-NODE-PRES"
-content_hash: "bad2e266a933d66770755382d49968666c58905d85ffb0707d562e0666ea3503"
-read_as: "approved_fallback"
-task: "CLE-T-6R7VRR"
+content_hash: "0e6d774789725cd3933cea0ea43fd2351ac9407cd8b16e2d663f0e7a3bececb3"
+read_as: "approved"
+task: null
 source_paths: ["spec/4-nodes/6-presentation/2-table.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "ab7b5f3d6eb0d0364ab01981549721411ae5322e8c53eac71c788d826b750618"
-etag: "sha256-bc6974ab31fa1bf3df058144f6cc89ba19f9ade11c56520c6b8b1d9841b4d4a5"
+mirror_sha256: "2de015e75bb77b6b09aa05d62151cc471abcaf5638625e4578f89bbeafaba329"
+etag: "sha256-541c48185744c0ffdad5ba178dfb7b357fe1ca26cd3fa926a203023a2e603752"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/6-presentation/2-table.md`, `spec/4-nodes/_product-overview.md` (§9.2) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -364,16 +364,17 @@ Table 은 **런타임 에러 포트가 없다**. 모든 검증 실패는 실행 
 | `sortBy` 가 `columns[*].field` 와 맞지 않음 | `sortBy "<value>" must match one of the defined column fields` | `handler.validate` | `validateTableConfig` |
 | 버튼 라벨 누락, 링크 URL 누락, 포트 버튼 URL, 버튼 ID 중복, 5개 초과 | [Presentation 노드 공통](CLE-NODE-PRES-COMMON.md#유효성-검증) 메시지 | `handler.validate` | `validateButtons` |
 
-행 단위 표현식 평가 실패는 던지지 않고 그 셀을 `null` 로 둔다(`safeEvaluate`). 예상할 수 있는 비즈니스 실패로 본다.
+행 단위 표현식 평가 실패는 던지지 않고 그 셀을 `null` 로 둔다(`safeEvaluate`). 라벨 표현식이 실패하면 라벨은 문자열 `"null"` 이 된다. 예상할 수 있는 비즈니스 실패로 본다.
 
 ## 설정 요약
 
 | 경우 | 설정 요약 포맷 | 예시 |
 |------|----------------|------|
-| 버튼 없음 | `{N} columns`. pagination 을 켜면 `· pagination` 을 붙인다 | `3 columns · pagination` |
-| 버튼 있음 | `{N} columns · {N} buttons` | `3 columns · 2 buttons` |
+| 버튼 있음 | `{{columns.length}} columns · {{buttons.length}} buttons` | `3 columns · 2 buttons` |
+| 버튼 없음, `pagination` 켬 | `{{columns.length}} columns · pagination` | `3 columns · pagination` |
+| 버튼 없음, `pagination` 끔 | `{{columns.length}} columns` | `3 columns` |
 
-위 포맷은 목표 포맷이다. 현재 구현은 Table 스키마(`table.schema.ts`)에 `summaryTemplate` 이 없어 캔버스에 요약 줄이 보이지 않는다(미구현, [Presentation 노드 공통](CLE-NODE-PRES-COMMON.md#설정-요약)).
+`table.schema.ts` 의 `summaryTemplate` 이 정한다.
 
 ## 미결 사항
 

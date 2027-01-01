@@ -2,21 +2,21 @@
 id: "CLE-NODE-FORM"
 title: "Form 노드"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-FORM-001", "REQ-FORM-002", "REQ-FORM-003", "REQ-FORM-004", "REQ-FORM-005", "REQ-FORM-006", "REQ-FORM-007", "REQ-FORM-008", "REQ-FORM-009", "REQ-FORM-010", "REQ-FORM-011", "REQ-FORM-012", "REQ-FORM-013", "REQ-FORM-014", "REQ-FORM-015", "REQ-FORM-016", "REQ-FORM-017", "REQ-FORM-018", "REQ-FORM-019", "REQ-FORM-020", "REQ-FORM-021", "REQ-FORM-022", "REQ-FORM-023"]
 basis_superseded: false
 parent: "CLE-NODE-PRES"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES"]
 area: "CLE-NODE-PRES"
-content_hash: "48077218b93cfd36dc289cbd53512cf9ca0cc98816fef4f9e10c9a8178b28c84"
-read_as: "approved_fallback"
-task: "CLE-T-6R7VRR"
+content_hash: "77100bce0c8f39621291f0438c1caa062187e8b6921de833023186815953c4a5"
+read_as: "approved"
+task: null
 source_paths: ["spec/4-nodes/6-presentation/4-form.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "cfa7c8511667658359574b0e0c9df098177cf03948ffe6d9bed5f422af19a987"
-etag: "sha256-1c4b450c9a73f0f175213802163765b23add52c161528d949c8a15f27749d831"
+mirror_sha256: "b89d7c33e0f3746c42f137df921f2cc6962c1968f9e741e37ba3ea6b6121a511"
+etag: "sha256-d61ed3b5bcd3692a72a2bd94d6c3b30f8a232f4d96afdc5f5f896446129d3249"
 ---
-> 구현 상태: 구현됨 (검증 preset 카탈로그와 캔버스 설정 요약은 미구현) · 원문: `spec/4-nodes/6-presentation/4-form.md`, `spec/4-nodes/_product-overview.md` (§9.4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 (검증 preset 카탈로그는 미구현) · 원문: `spec/4-nodes/6-presentation/4-form.md`, `spec/4-nodes/_product-overview.md` (§9.4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -253,11 +253,12 @@ Form 은 **런타임 에러 포트가 없다**. 모든 검증 실패는 다음 �
 
 ## 설정 요약
 
-| 설정 요약 포맷 | 예시 |
-|----------------|------|
-| `{N} fields · "{title}"`(필드 수 + 폼 제목) | `3 fields · "Approval"` |
+| 경우 | 설정 요약 포맷 | 예시 |
+|------|----------------|------|
+| 제목 있음 | `{{fields.length}} fields · "{{title}}"` | `3 fields · "Approval"` |
+| 제목 없음 | `{{fields.length}} fields` | `3 fields` |
 
-위 포맷은 목표다. 지금은 Form 스키마에 `summaryTemplate` 이 없어 캔버스에 요약 줄이 없다(미구현, [Presentation 노드 공통](CLE-NODE-PRES-COMMON.md#설정-요약)).
+`form.schema.ts` 의 `summaryTemplate` 이 정한다.
 
 ## 미결 사항
 
