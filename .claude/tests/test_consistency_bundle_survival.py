@@ -385,7 +385,7 @@ class ImplDoneSurvivalTest(unittest.TestCase):
                     "CLE-BBB-COVER": ("CLE-BBB", "feature", 17_000, ARG["impl"]),
                 }, extra_files=[("codebase/a/x.ts", "export const changed = 1;\\n")])
                 ctx = orch.collect_context(Args(impl_done="CLE-AAA-SCOPE", diff_base="origin/main"), root)
-                target, must_open, named, _ = orch._fit_target(ctx, ARG["budget"], ctx["naming"])
+                target, must_open, named, _ = orch._fit_target(ctx, ARG["budget"], ctx["exact_docs"])
                 emit({"all": heads(ctx["target_doc"]), "kept": heads(target),
                       "text": target, "must_open": must_open, "named": named})
             """,

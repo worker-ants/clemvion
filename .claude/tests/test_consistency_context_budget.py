@@ -442,7 +442,7 @@ class RealAreaTargetSurvivalTest(unittest.TestCase):
         return run_in_orchestrator(
             """
             context = orch.collect_context(ArgsFor(ARG), REPO_ROOT)
-            target, must_open, named, _ = orch._fit_target(context, orch.MAX_TARGET_CHARS, context["naming"])
+            target, must_open, named, _ = orch._fit_target(context, orch.MAX_TARGET_CHARS, context["exact_docs"])
             emit({"target": target, "must_open": must_open, "named": named,
                   "heading": orch.OMITTED_FILES_HEADING})
             """,

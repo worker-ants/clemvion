@@ -36,10 +36,12 @@ FIRST_HEADING = "### 먼저 열어 볼 문서"
 class Session:
     """오케스트레이터를 한 번 돌린 결과."""
 
-    def __init__(self, root: Path, *args: str, limit: int | None = None):
+    def __init__(self, root: Path, *args: str, limit: int | None = None, checkers: str = ""):
         env = {k: v for k, v in os.environ.items() if not k.startswith("CONSISTENCY_")}
         if limit is not None:
             env["CONSISTENCY_MAX_CONTEXT_SIZE"] = str(limit)
+        if checkers:
+            env["CONSISTENCY_AGENTS"] = checkers
         proc = subprocess.run([sys.executable, str(ORCH), *args], cwd=str(root), env=env,
                               capture_output=True, text=True, timeout=60)
         if proc.returncode != 0:
@@ -340,6 +342,16 @@ class PromptShapeTest(unittest.TestCase):
         self.assertIn("[cross_spec] 대상 1개", opened)
         self.assertIn("[rationale_continuity · convention_compliance · naming_collision]", named)
         self.assertIn("문서 1개는 본문을 대조하지 않는다", named)
+
+    def test_without_cross_spec_the_document_is_named_for_everyone_left(self):
+        """cross_spec 을 꺼도 대조하지 않은 문서가 기록에서 빠지면 안 된다."""
+        self.cover("CLE-AAA-COVER", "codebase/a/x.ts")
+        self.commit("grow")
+        session = self.impl_done(limit=10_000, checkers="rationale_continuity")
+        rel = "spec/CLE-AAA/CLE-AAA-COVER.md"
+        self.assertEqual(session.meta["target_omissions"],
+                         {"rationale_continuity": {"must_open": [], "named": [rel]}})
+        self.assertIn(rel, session.stderr)
 
     def test_a_document_that_covers_the_change_by_folder_or_glob_is_only_named(self):
         """이름만 남긴 문서는 대조하지 않은 것이다. 프롬프트와 실행 출력에 수와 목록이 모두 있어야 한다."""

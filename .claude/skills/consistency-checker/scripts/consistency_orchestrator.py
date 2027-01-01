@@ -473,18 +473,18 @@ def docs_covering_changes(files, changed_rels, root, spec_rel="spec"):
     return hits
 
 
-def docs_naming_changes(files, changed_rels, root, spec_rel="spec"):
+def docs_listing_changes(files, changed_rels, root, spec_rel="spec"):
     """`## 구현 위치` 에 바뀐 파일을 그대로 적은 문서만, 변경을 가까이 덮는 순서로 돌려준다.
 
-    글로브나 폴더로 덮은 것은 세지 않는다. 바뀐 파일을 많이 적은 문서가 먼저이고, 같으면 적은 경로가 적은
+    `{a,b}` 는 펼쳐서 센다. 글로브나 폴더로 덮은 것은 세지 않는다. 바뀐 파일을 많이 적은 문서가 먼저이고, 같으면 적은 경로가 적은
     문서가 먼저다(공용 파일 하나만 걸친 문서가 뒤로 간다). 남은 동률은 키 순이다."""
     order = {}
     for path in files:
         patterns = impl_location_patterns(read_text_file(path), root, spec_rel)
         written = {alt for p in patterns for alt in _expand_braces(p)}
-        named = len(written & set(changed_rels))
-        if named:
-            order[path] = (-named, len(written), _natural_key(mirror_key(path)))
+        hits = len(written & set(changed_rels))
+        if hits:
+            order[path] = (-hits, len(written), _natural_key(mirror_key(path)))
     return sorted(order, key=order.get)
 
 
@@ -1034,7 +1034,7 @@ def collect_context(args, root):
     target_files = []      # mirror docs that ARE the target (impl modes)
     covering = {}          # --impl-done: doc → changed files its `## 구현 위치` covers
     added = {}             # --impl-done: the covering docs that were not already in the scope
-    naming = []            # --impl-done: the added docs that name a changed file, closest first
+    exact_docs = []        # --impl-done: the added docs that name a changed file, closest first
     target_text = ""
     rationale_extra = []   # --spec: the current mirror version of the draft's key
 
@@ -1059,7 +1059,7 @@ def collect_context(args, root):
         if args.impl_done:
             covering = docs_covering_changes(mirror, rank_changed, root, spec_rel)
             added = {p: files for p, files in covering.items() if p not in target_files}
-            naming = docs_naming_changes(added, rank_changed, root, spec_rel)
+            exact_docs = docs_listing_changes(added, rank_changed, root, spec_rel)
             target_files += sorted(added, key=_natural_key)
         target_text = "\n".join(body_of(read_text_file(p)) for p in target_files)
 
@@ -1090,7 +1090,7 @@ def collect_context(args, root):
         # names the changed file says more about it than one that covers its folder.
         target_files = (
             ranked([p for p in target_files if p not in added])
-            + naming + ranked([p for p in added if p not in naming])
+            + exact_docs + ranked([p for p in added if p not in exact_docs])
         )
         bundle = format_file_bundle(target_files, root, f"검토 대상 스펙: `{target_path_rel}`")
 
@@ -1164,7 +1164,7 @@ def collect_context(args, root):
         # 상한에 잘리면 checker 가 직접 열었다고 리포트에 밝혀야 하는 대상. 이름표 → 여는 경로.
         "must_open": must_open,
         # 바꾼 파일을 그대로 적은 대조 문서. 잘리면 `DIRECT_DOC_CHECKER` 만 `MAX_DIRECT_DOCS` 편까지 연다.
-        "naming": {rel(p): p for p in naming},
+        "exact_docs": {rel(p): p for p in exact_docs},
         "whole_diff": whole_diff,
         "references": {
             "specs": [e for e in entries if e["type"] != CONVENTION_TYPE],
@@ -1232,13 +1232,14 @@ OTHER_REFERENCES_HEADING = "### 그 밖의 문서"
 _BUNDLE_FILE_SENTINEL = "\n<!-- @bundle-file -->\n"
 
 
-def _must_read(dropped, required, naming=()):
-    """빠진 것 중 checker 가 직접 열어야 하는 것. `required` 전부와 `naming` 의 앞 `MAX_DIRECT_DOCS` 편이다."""
-    keep = set(required) | set([rel for rel in dropped if rel in naming][:MAX_DIRECT_DOCS])
+def _must_read(dropped, required, exact_docs=()):
+    """빠진 것 중 checker 가 직접 열어야 하는 것. `required` 전부와 `exact_docs` 가운데 `dropped` 순서로
+    앞 `MAX_DIRECT_DOCS` 편이다. 번들 순서가 곧 고르는 순서다(`docs_listing_changes`)."""
+    keep = set(required) | set([rel for rel in dropped if rel in exact_docs][:MAX_DIRECT_DOCS])
     return [rel for rel in dropped if rel in keep]
 
 
-def _omitted_notice(rels, required=None, naming=()):
+def _omitted_notice(rels, required=None, exact_docs=()):
     """Tell the checker what it is missing and what to do about it.
 
     A checker cannot tell "this area does not mention X" from "the part that
@@ -1251,7 +1252,7 @@ def _omitted_notice(rels, required=None, naming=()):
     command in the label against the worktree.
 
     `required` holds the entries the checker has to open (None: all of them) and
-    `naming` the ones it opens up to a limit (`_must_read`). The other files were
+    `exact_docs` the ones it opens up to a limit (`_must_read`). The other files were
     added by the `## 구현 위치` comparison and are only named.
     """
     out = (
@@ -1261,7 +1262,7 @@ def _omitted_notice(rels, required=None, naming=()):
     )
     virtual_rels = [rel for rel in rels if _is_virtual_chunk(rel)]
     file_rels = [rel for rel in rels if not _is_virtual_chunk(rel)]
-    must_rels = file_rels if required is None else _must_read(file_rels, required, naming)
+    must_rels = file_rels if required is None else _must_read(file_rels, required, exact_docs)
     named_rels = [rel for rel in file_rels if rel not in must_rels]
     if must_rels:
         out += (
@@ -1330,7 +1331,7 @@ def _chunk_stub(chunk):
 _MAX_STUB_CHARS = 5_000
 
 
-def _fit_bundle(text, budget, required=None, naming=()):
+def _fit_bundle(text, budget, required=None, exact_docs=()):
     """Fit the target bundle into `budget`; return `(text, dropped_rels)`.
 
     Files are kept or dropped WHOLE. Cutting on characters left the last
@@ -1349,7 +1350,7 @@ def _fit_bundle(text, budget, required=None, naming=()):
     away for one that does not.
 
     A dropped file leaves a stub in its place as long as all the stubs fit in
-    `_MAX_STUB_CHARS`. `required` and `naming` go to `_omitted_notice`.
+    `_MAX_STUB_CHARS`. `required` and `exact_docs` go to `_omitted_notice`.
 
     A budget of 0 or negative means unlimited, matching
     `session.truncate_to_budget`. Text with no file markers (a single `--spec`
@@ -1369,7 +1370,7 @@ def _fit_bundle(text, budget, required=None, naming=()):
     #   total == len(head) + sum(stub or body per chunk) + len(notice_for(dropped_idx))
     # `dropped_idx` holds chunk indexes; the return value maps them to rels.
     def notice_for(dropped_idx):
-        return _omitted_notice([rels[i] for i in dropped_idx], required, naming) if dropped_idx else ""
+        return _omitted_notice([rels[i] for i in dropped_idx], required, exact_docs) if dropped_idx else ""
 
     dropped_idx = list(range(len(chunks)))
     stubs = [_chunk_stub(c) for c in chunks]
@@ -1414,22 +1415,22 @@ def _fit_bundle(text, budget, required=None, naming=()):
     return out, [rels[i] for i in dropped_idx]
 
 
-def _fit_target(context, max_target_chars, naming):
+def _fit_target(context, max_target_chars, exact_docs):
     """대상 본문을 상한에 맞춘다 → `(본문, 직접 열어야 하는 것, 이름만 남긴 문서, diff 를 묶었는가)`.
 
     `직접 열어야 하는 것` 은 `read_checks` 의 `direct_files` 가 된다. checker 의 작업 디렉터리가 다른
-    체크아웃일 수 있으므로 절대 경로로 준다. `naming` 은 `context["must_open"]` 밖에서 `MAX_DIRECT_DOCS`
+    체크아웃일 수 있으므로 절대 경로로 준다. `exact_docs` 는 `context["must_open"]` 밖에서 `MAX_DIRECT_DOCS`
     편까지 더 여는 문서다(이름표 → 여는 경로). 열지 않는 checker 에는 빈 dict 를 준다.
 
     잘린 diff 파일이 `DIRECT_READ_WARN_LIMIT` 를 넘으면 전체 diff 명령 하나로 묶는다. checker 는 항목마다
     읽었다고 적어야 하고 하나라도 빠지면 완료로 세지 않으므로, 수백 개면 아무도 끝내지 못한다."""
     full = context["target_doc"]
     must_open = context["must_open"]
-    text, dropped = _fit_bundle(full, max_target_chars, required=set(must_open), naming=set(naming))
+    text, dropped = _fit_bundle(full, max_target_chars, required=set(must_open), exact_docs=set(exact_docs))
     if len(text) < len(full) and not dropped:  # 나눌 자리가 없는 대상(초안 하나)이 중간에서 잘렸다
         dropped = list(must_open)
-    to_read = _must_read(dropped, must_open, naming)
-    opened = [must_open.get(rel) or naming[rel] for rel in to_read]
+    to_read = _must_read(dropped, must_open, exact_docs)
+    opened = [must_open.get(rel) or exact_docs[rel] for rel in to_read]
     bundled = sum(map(_is_virtual_chunk, opened)) > _read_checks.DIRECT_READ_WARN_LIMIT
     if bundled:
         opened = [context["whole_diff"]] + [p for p in opened if not _is_virtual_chunk(p)]
@@ -1579,9 +1580,9 @@ def prepare_session(context, config):
     prompts_dir = os.path.join(session_dir, "_prompts")
     os.makedirs(prompts_dir, exist_ok=True)
 
-    size, naming = config["max_context_size"], context["naming"]
+    size, exact_docs = config["max_context_size"], context["exact_docs"]
     shared = _fit_target(context, size, {})
-    closest = _fit_target(context, size, naming) if naming else shared
+    closest = _fit_target(context, size, exact_docs) if exact_docs else shared
     fits = {c: closest if c == DIRECT_DOC_CHECKER else shared for c in config["agents"]}
 
     invocations = []
