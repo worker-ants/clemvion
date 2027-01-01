@@ -209,7 +209,7 @@ describe("SchedulesPage — RBAC", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /run now/i }),
-    ).toBeInTheDocument();
+    ).toBeEnabled();
     // icon-only 버튼은 aria-label 로 식별 (Stage 10 a11y — title 중복 제거).
     expect(
       screen.getByRole("button", { name: /^edit$/i }),
@@ -399,7 +399,7 @@ describe("SchedulesPage — RBAC", () => {
     ).toBe("14");
   });
 
-  it("Viewer: Add schedule·toggle·edit·delete·Run now 모두 비표시", async () => {
+  it("Viewer: Add schedule·toggle·edit·delete 는 비표시. Run now 는 비활성이고 이유를 툴팁으로 안내", async () => {
     setRole("viewer");
     mockSchedulesResponse(row());
     await renderPage();
@@ -420,9 +420,12 @@ describe("SchedulesPage — RBAC", () => {
       screen.queryByRole("button", { name: /^delete$/i }),
     ).toBeNull();
     // 서버가 편집자 이상에게만 허용한다. 뷰어가 누르면 403 이었다(CLE-T-4FAN40).
-    expect(
-      screen.queryByRole("button", { name: /run now/i }),
-    ).toBeNull();
+    const runNow = screen.getByRole("button", { name: /run now/i });
+    expect(runNow).toBeDisabled();
+    fireEvent.focus(runNow.parentElement!);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Only Editors and above can run schedules.",
+    );
   });
 });
 

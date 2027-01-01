@@ -34,7 +34,13 @@ import { usePageParam } from "@/lib/hooks/use-page-param";
 import { useT, type TFunction, type TranslationKey } from "@/lib/i18n";
 import { useWorkspaceSlug } from "@/lib/workspace/use-workspace-slug";
 import { buildEditorHref, buildWorkspaceHref } from "@/lib/workspace/href";
-import { RoleGate } from "@/components/auth/role-gate";
+import { RoleGate, useHasRole } from "@/components/auth/role-gate";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -460,6 +466,46 @@ function CalendarView({
         })}
       </div>
     </div>
+  );
+}
+
+/**
+ * 행의 지금 실행 버튼. 서버가 편집자 이상에게만 허용하므로 뷰어에게는 비활성으로 보이고 이유를 툴팁으로 안내한다
+ * (NERV Task CLE-T-4FAN40).
+ */
+function RunNowButton({
+  pending,
+  onRun,
+}: {
+  pending: boolean;
+  onRun: () => void;
+}) {
+  const t = useT();
+  const canRun = useHasRole("editor");
+  const button = (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={!canRun || pending}
+      onClick={onRun}
+    >
+      <Play className="mr-1 h-3 w-3" />
+      {t("schedules.runNow")}
+    </Button>
+  );
+  if (canRun) return button;
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {/* 비활성 버튼은 마우스 · 포커스 이벤트를 내지 않아 감싼 요소가 툴팁을 연다. */}
+          <span className="inline-flex" tabIndex={0}>
+            {button}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{t("schedules.runNowEditorOnly")}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 
@@ -1095,16 +1141,11 @@ export default function SchedulesPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
+                        <RunNowButton
+                          pending={runNowMutation.isPending}
+                          onRun={() => runNowMutation.mutate(schedule.id)}
+                        />
                         <RoleGate minRole="editor">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={runNowMutation.isPending}
-                            onClick={() => runNowMutation.mutate(schedule.id)}
-                          >
-                            <Play className="mr-1 h-3 w-3" />
-                            {t("schedules.runNow")}
-                          </Button>
                           <Button
                             variant="outline"
                             size="sm"
