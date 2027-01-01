@@ -66,6 +66,11 @@ jobs:
         # 내부 패키지 등록 가드(`internal-package-registration.test.ts`)가 읽는 등록부 둘.
         .claude/test-stages.sh
         .github/workflows/packages-checks.yml
+        # 이 잡이 돌리는 하네스 테스트와 그 테스트가 import 하는 모듈. 이 잡에는 PyYAML 이 없어서
+        # 여기에 서드파티 import 가 들어가면 `harness-checks` 는 통과하고 이 잡만 실패한다.
+        .claude/tests/_harness.py
+        .claude/tests/test_cross_stack_reads_ci_coverage.py
+        .claude/tests/test_harness_checks_paths_coverage.py
         pnpm-lock.yaml
         pnpm-workspace.yaml
         scripts/ci-paths-changed.sh

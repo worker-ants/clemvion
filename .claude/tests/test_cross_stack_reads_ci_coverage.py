@@ -3,37 +3,48 @@
 Some product tests compare two stacks by reading the other stack's source: a backend spec reads a
 frontend table, a frontend test reads a backend catalog, both read `codebase/api-catalogs`. Each
 stack workflow skips itself when none of its `pathspecs` changed, so a PR that edits only the other
-side of the comparison passed as a no-op and the mismatch broke a later, unrelated PR. That happened
-for the assistant error codes (`CLE-T-GXCJAB`), the node capability copy (`CLE-T-R624B6`), the
-example encryption keys (`CLE-T-2V7SBC`), the integration reference copy (`CLE-T-T4PXVZ`) and the
-server message labels (`CLE-T-BPEZCP`).
+side of the comparison passed as a no-op and the mismatch broke a later, unrelated PR.
 
-Until `CLE-T-T4PXVZ` each of those had its own test here, naming one spec and the shape of the path
-inside it, so every new comparison needed another test and the two it replaced last were already
-missing. This file finds the reads instead: it takes the string literals of every test file,
-resolves the ones that name a path outside the stack, and asks that some workflow both runs the test
-and lists the path.
+Four such comparisons had a test of their own here, each naming one spec and the shape of the path
+inside it: the API catalogs (`CLE-T-BD48J3`), the assistant error codes (`CLE-T-GXCJAB`), the node
+capability copy (`CLE-T-R624B6`) and the example encryption keys (`CLE-T-2V7SBC`). Two more had none
+and were not covered: the integration reference copy (`CLE-T-T4PXVZ`) and the server message labels
+(`CLE-T-BPEZCP`). This file replaces the four and finds the reads instead: it takes the string
+literals of every test file, resolves the ones that name a path outside the stack, and asks that
+some workflow both runs the test and lists the path.
 
 - The stack's own workflow runs every test of the stack.
 - `repo-guards.yml` and `spec-link-checks.yml` run only the frontend tests their `run:` names.
 
 How a literal becomes a path:
 
-- relative (`'../../../frontend/src/x.ts'`): joined onto the test's directory. A directory is
-  narrowed to the files the same source names under it, and stays a directory when it names none.
+- relative (`'../../../frontend/src/x.ts'`): joined onto the test's directory, or onto the stack's
+  when that names nothing (`process.cwd()` in a test). A directory is narrowed to the files the same
+  source names under it, and stays a directory when it names none.
+- consecutive literals in one `join(...)` / `resolve(...)` (`'..', '..', 'frontend'`): read as the
+  one path they make. A directory made this way stays a directory: the catalog tests walk it. When
+  the path does not exist, each piece is read on its own.
 - a stack directory on its own (`'api-catalogs'` in a `join(...)`): all of that directory.
 - a repo-root path (`'k8s/base/secret.example.yaml'`): itself. A bare root file name counts only if
   no other tracked file shares it, so `package.json` in a fixture is not read as the root manifest.
   A bare top-level directory (`'codebase/'`) does not count: tests use it as a prefix to compare.
 
-Stated limits. A path assembled from pieces that are not literals is not seen. A directory narrowed
-by one named file hides a walk over the rest of it. `production-guards.spec.ts` also reads the root
+Stated limits. Not seen: a path with a piece that is not a literal (a constant in the middle, a
+`${...}` template), a relative path whose base is neither the test's directory nor the stack's, a
+path without its extension, and literals after a regular expression that contains `/*`, up to the
+next `*/`. `OutsideReadsTest` pins the first three. Scanned: tests under each stack's `src/`, and
+helpers there in a `__tests__`, `__test-utils__`, `test-support` or `test` directory; not
+`codebase/packages` and not the e2e suites. A directory narrowed by one named file hides a walk over
+the rest of it. Reads inside the stack are not checked, so dropping `codebase/backend/.env.example`
+from `EXAMPLE_FILES` goes unnoticed here. `production-guards.spec.ts` also reads the root
 `README.md`; that name is not unique, and it is left out of `backend-checks.yml` on purpose, because
 every README edit would run the backend jobs.
 
 `repo-guards.yml` runs this file as well as `harness-checks.yml` does. A PR that adds such a read to
 a product test changes nothing the harness suite triggers on, while `repo-guards.yml` runs for every
-`codebase/**` change. Keep this file on the standard library: that job installs no PyYAML.
+`codebase/**` change. Keep this file and the two modules it imports on the standard library: that
+job installs no PyYAML. All three are in its `pathspecs`, so a PR that breaks this fails there
+itself.
 """
 from __future__ import annotations
 
@@ -61,9 +72,10 @@ STACK_WORKFLOW = {
 SELECTIVE_WORKFLOWS = ("repo-guards.yml", "spec-link-checks.yml")
 SELECTIVE_STACK = "codebase/frontend"
 
-# Names a `join(...)` uses on their own for a directory directly under `codebase/`.
-CODEBASE_DIRS = (
-    "api-catalogs", "backend", "channel-web-chat", "frontend", "packages", "shared-fixtures",
+# What `backend-checks.yml` lists for itself: its own sources, the install and the CI wiring. Every
+# other entry is there because a backend test reads it.
+BACKEND_OWN_ENTRIES = (
+    "codebase/backend/", "codebase/packages/", "pnpm-", "scripts/", ".github/",
 )
 
 # One read per way of writing it. If the scan stops seeing these it would pass on nothing. When a
@@ -79,10 +91,14 @@ KNOWN_READS = (
     ("codebase/backend/src/common/config/production-guards.spec.ts",
      "k8s/base/secret.example.yaml"),
     ("codebase/backend/src/common/config/production-guards.spec.ts", "docker-compose.e2e.yml"),
-    # directory name on its own, in a test and in a helper that tests import
+    # path in pieces, in a test and in a helper that tests import
     ("codebase/backend/src/nodes/integration/cafe24/metadata/catalog-sync.spec.ts",
-     "codebase/api-catalogs/"),
-    ("codebase/frontend/src/lib/i18n/__tests__/sop-tool-codes-source.ts", "codebase/backend/"),
+     "codebase/api-catalogs/cafe24/"),
+    ("codebase/frontend/src/lib/i18n/__tests__/sop-tool-codes-source.ts",
+     "codebase/backend/src/modules/sop/tool/"),
+    # directory name on its own
+    ("codebase/frontend/src/lib/repo-guards/__tests__/masked-marker-mirror-guard.ts",
+     "codebase/packages/"),
 )
 
 _SOURCE = re.compile(r"\.(?:ts|tsx|mts|mjs)$")
@@ -94,12 +110,38 @@ _TEST_SUPPORT = re.compile(r"/(?:__tests__|__test-utils__|test-support|test)/")
 _TOKEN = re.compile(
     r"""/\*.*?\*/|(?<!\\)//[^\n]*|'([^'\n]*)'|"([^"\n]*)"|`([^`\n]*)`""", re.S
 )
+_COMMA = re.compile(r"\s*,\s*")
+# What stands before the first literal of a path call: `join(`, `resolve(__dirname, `.
+_PATH_CALL = re.compile(r"""\b(?:join|resolve)\((?:[^'"`;]*,)?\s*$""")
+_IMPORT_SUFFIX = re.compile(r"\.(?:ts|tsx|mts|mjs|js|jsx)$")
 _SELECTOR = re.compile(r"(?<![\w./-])src/[\w./-]+")
 
 
+def literal_runs(source: str) -> list[list[str]]:
+    """Non-empty string literals of TypeScript source, comments excluded.
+
+    Consecutive literals of one `join(...)` / `resolve(...)` are one run; any other literal is a run
+    of its own.
+    """
+    runs: list[list[str]] = []
+    previous_end = None  # of the last literal, while it is inside a path call
+    for m in _TOKEN.finditer(source):
+        text = next((group for group in m.groups() if group), None)
+        if text is None:
+            continue
+        if previous_end is not None and _COMMA.fullmatch(source, previous_end, m.start()):
+            runs[-1].append(text)
+        else:
+            runs.append([text])
+            if not _PATH_CALL.search(source[max(0, m.start() - 200):m.start()]):
+                previous_end = None
+                continue
+        previous_end = m.end()
+    return runs
+
+
 def string_literals(source: str) -> set[str]:
-    """Non-empty string literals of TypeScript source, comments excluded."""
-    return {text for m in _TOKEN.finditer(source) for text in m.groups() if text}
+    return {text for run in literal_runs(source) for text in run}
 
 
 def directories_of(tracked: Iterable[str]) -> set[str]:
@@ -128,17 +170,37 @@ class Tree(NamedTuple):
 
 def outside_reads(path: str, source: str, stack: str, tree: Tree) -> set[str]:
     """Repo paths outside `stack` that the source names. A directory ends with `/`."""
-    literals = string_literals(source)
+    runs = literal_runs(source)
+    literals = {text for run in runs for text in run}
+
+    def existing(candidates: Iterable[str]) -> str | None:
+        return next((c for c in candidates if c in tree.files or c in tree.dirs), None)
+
+    def relative(text: str) -> str | None:
+        bases = (posixpath.dirname(path), stack)
+        return existing(posixpath.normpath(posixpath.join(base, text)) for base in bases)
+
     found: set[str] = set()
-    for text in literals:
+    pieces: set[str] = set()
+    for run in runs:
+        whole = "/".join(run)
+        target = None
+        if len(run) > 1:
+            target = relative(whole) if run[0].startswith("..") else existing(
+                (whole, f"codebase/{whole}"))
+        if target:
+            found.add(target if target in tree.files else f"{target}/")
+        else:
+            pieces.update(run)
+    for text in pieces:
         if text.startswith("../"):
-            target = posixpath.normpath(posixpath.join(posixpath.dirname(path), text))
+            target = relative(text)
             if target in tree.files:
                 found.add(target)
-            elif target in tree.dirs:
+            elif target:
                 named = {posixpath.join(target, other) for other in literals} & tree.files
                 found |= named or {f"{target}/"}
-        elif text in CODEBASE_DIRS:
+        elif "/" not in text and f"codebase/{text}" in tree.dirs:
             found.add(f"codebase/{text}/")
         elif text in tree.files and ("/" in text or text in tree.unique_names):
             found.add(text)
@@ -169,7 +231,7 @@ def imported_modules(path: str, source: str, stack: str) -> set[str]:
             found.add(posixpath.normpath(posixpath.join(posixpath.dirname(path), text)))
         elif text.startswith("@/"):
             found.add(f"{stack}/src/{text[2:]}")
-    return {_SOURCE.sub("", module) for module in found}
+    return {_IMPORT_SUFFIX.sub("", module) for module in found}
 
 
 def importing_tests(path: str, imports: dict[str, set[str]]) -> set[str]:
@@ -181,8 +243,9 @@ def importing_tests(path: str, imports: dict[str, set[str]]) -> set[str]:
             tests.add(current)
             continue
         module = _SOURCE.sub("", current)
+        names = {module, module.removesuffix("/index")}  # `./dir` imports `./dir/index.ts`
         for other, modules in imports.items():
-            if other not in seen and module in modules:
+            if other not in seen and names & modules:
                 seen.add(other)
                 pending.append(other)
     return tests
@@ -228,6 +291,41 @@ class OutsideReadsTest(unittest.TestCase):
         self.assertEqual(self.reads("'k8s/base/secret.yaml'; 'codebase/frontend/src'"),
                          {"k8s/base/secret.yaml", "codebase/frontend/src/"})
 
+    def test_consecutive_pieces_of_a_path_call_are_one_path(self) -> None:
+        one = {"codebase/frontend/src/ui/one.ts"}
+        for call in (
+            "join(__dirname, '..', '..', '..', 'frontend', 'src', 'ui', 'one.ts')",
+            "resolve(\n  __dirname,\n  '../../..',\n  'frontend/src/ui/one.ts',\n)",
+            "path.join(process.cwd(), '..', 'frontend', 'src/ui/one.ts')",
+            "join(CODEBASE, 'frontend', 'src', 'ui', 'one.ts')",
+            "join('codebase', 'frontend', 'src', 'ui', 'one.ts')",
+        ):
+            with self.subTest(call=call):
+                self.assertEqual(self.reads(call), one)
+        self.assertEqual(self.reads("join(ROOT, 'k8s', 'base', 'secret.yaml')"),
+                         {"k8s/base/secret.yaml"})
+
+    def test_a_directory_in_pieces_is_not_narrowed(self) -> None:
+        self.assertEqual(self.reads("walk(join(X, 'frontend', 'src')); skip('ui/two.ts')"),
+                         {"codebase/frontend/src/"})
+
+    def test_pieces_that_make_no_path_are_read_one_by_one(self) -> None:
+        self.assertEqual(self.reads("join(X, 'frontend', 'no-such')"), {"codebase/frontend/"})
+
+    def test_a_list_is_not_a_path_call(self) -> None:
+        self.assertEqual(self.reads("['k8s', 'base', 'secret.yaml']"), set())
+
+    def test_what_the_scan_does_not_see(self) -> None:
+        # The stated limits. A case that starts to resolve is an improvement: drop it from here.
+        for source in (
+            "join(ROOT, 'k8s', LAYER, 'secret.yaml')",
+            "`${ROOT}/k8s/base/secret.yaml`",
+            "join(SRC_DIR, '../../frontend/src/ui/one.ts')",
+            "import x from '../../../frontend/src/ui/one'",
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(self.reads(source), set())
+
     def test_bare_name_counts_only_when_unique(self) -> None:
         self.assertEqual(self.reads("'README.md'; 'only-at-root.yml'"), {"only-at-root.yml"})
 
@@ -259,6 +357,16 @@ class WorkflowReadingTest(unittest.TestCase):
             importing_tests("s/src/a/__tests__/helper.ts", imports),
             {"s/src/a/__tests__/a.test.ts", "s/src/b/b.test.ts", "s/src/b/__tests__/c.test.ts"},
         )
+
+    def test_a_helper_is_found_by_directory_and_by_js_extension(self) -> None:
+        sources = {
+            "s/src/a/a.test.ts": "import { x } from './test/fixtures';",
+            "s/src/a/b.test.ts": "import { x } from './test/fixtures/index.js';",
+            "s/src/a/other.test.ts": "import { x } from './test';",
+        }
+        imports = {path: imported_modules(path, text, "s") for path, text in sources.items()}
+        self.assertEqual(importing_tests("s/src/a/test/fixtures/index.ts", imports),
+                         {"s/src/a/a.test.ts", "s/src/a/b.test.ts"})
 
 
 class CrossStackReadsCiCoverageTest(unittest.TestCase):
@@ -309,7 +417,12 @@ class CrossStackReadsCiCoverageTest(unittest.TestCase):
     def test_every_read_triggers_a_workflow_that_runs_the_test(self) -> None:
         for path, targets in sorted(self.reads.items()):
             stack = next(s for s in STACK_WORKFLOW if path.startswith(f"{s}/"))
-            for test in sorted(importing_tests(path, self.imports[stack])):
+            tests = importing_tests(path, self.imports[stack])
+            with self.subTest(path=path):
+                self.assertTrue(tests, f"{path} reads {sorted(targets)}, but this scan finds no "
+                                       f"test that imports it, so it cannot tell which workflow "
+                                       f"runs the read")
+            for test in sorted(tests):
                 running = self.workflows_running(test, stack)
                 for target in sorted(targets):
                     with self.subTest(test=test, target=target):
@@ -330,13 +443,31 @@ class CrossStackReadsCiCoverageTest(unittest.TestCase):
                 with self.subTest(workflow=name, selector=selector):
                     self.assertTrue((REPO_ROOT / selector).exists(), f"{name} names a missing path")
 
-    def test_frontend_files_listed_for_the_backend_are_still_read(self) -> None:
+    def test_files_listed_for_the_backend_are_still_read(self) -> None:
+        # Also the floor for lists in the specs: dropping `k8s/overlays/local/secret.yaml` from
+        # `EXAMPLE_FILES` would shrink the comparison with nothing else failing.
         read = set().union(*(t for p, t in self.reads.items() if p.startswith("codebase/backend/")))
-        for spec in self.pathspecs["backend-checks.yml"]:
-            if spec.startswith("codebase/frontend/"):
-                with self.subTest(spec=spec):
-                    self.assertIn(spec, read, "no backend test reads this file any more — a "
-                                              "frontend edit runs the backend jobs for nothing")
+        listed = [s for s in self.pathspecs["backend-checks.yml"]
+                  if not s.startswith(BACKEND_OWN_ENTRIES)]
+        self.assertTrue(listed)
+        for spec in listed:
+            with self.subTest(spec=spec):
+                self.assertTrue(
+                    any(covered([spec], target) for target in read),
+                    f"no backend test reads {spec} any more. If the test should still read it, put "
+                    f"it back there; if not, drop the entry, which runs the backend jobs "
+                    f"for nothing",
+                )
+
+    def test_repo_guards_runs_this_file_and_triggers_on_its_modules(self) -> None:
+        here = ".claude/tests/"
+        text = self.workflow_text["repo-guards.yml"]
+        self.assertRegex(text, r"(?m)^\s+run: python3 -m unittest .*"
+                               r"'test_cross_stack_reads_ci_coverage\.py'")
+        for name in ("_harness", "test_cross_stack_reads_ci_coverage",
+                     "test_harness_checks_paths_coverage"):
+            with self.subTest(module=name):
+                self.assertTrue(covered(self.pathspecs["repo-guards.yml"], f"{here}{name}.py"))
 
 
 if __name__ == "__main__":

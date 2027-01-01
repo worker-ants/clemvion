@@ -67,10 +67,10 @@ jobs:
         # 세 스택이 함께 읽는 테스트 픽스처. backend 의 `chart.handler.spec.ts` 가 차트 시리즈 사례를
         # 읽는다. 픽스처만 바꾼 PR 도 그 대조를 돌려야 한다(`codebase/shared-fixtures/README.md`).
         codebase/shared-fixtures/**
-        # 여기부터 `docker-compose.e2e.yml` 까지는 backend 단위 테스트가 읽는 다른 스택의 파일이다.
+        # 여기부터 `docker-compose.e2e.yml` 까지는 backend 단위 테스트가 읽는 backend 밖의 파일이다.
         # 등재가 없으면 그 파일만 바꾼 PR 이 이 잡을 건너뛰고 불일치가 뒤의 무관한 backend PR 에서
         # 드러난다(CLE-T-GXCJAB · CLE-T-R624B6 · CLE-T-T4PXVZ). 파일 단위로만 등재해 프런트엔드나 스펙을
-        # 고칠 때마다 backend 잡이 돌지 않게 한다. 빠진 등재와 더 읽지 않는 프런트엔드 등재는
+        # 고칠 때마다 backend 잡이 돌지 않게 한다. 빠진 등재와 더 읽지 않는 등재는
         # `.claude/tests/test_cross_stack_reads_ci_coverage.py` 가 잡는다.
         #
         # 어시스턴트 에러 코드 표(`workflow-assistant-stream-errors.spec.ts`).
