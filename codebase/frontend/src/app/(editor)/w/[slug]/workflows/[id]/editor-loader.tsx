@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { WorkflowEditor } from "@/components/editor/workflow-editor";
 import { useEditorStore } from "@/lib/stores/editor-store";
 import { dismissSaveFailure } from "@/lib/stores/save-failure";
+import { serverErrorMessage } from "@/lib/api/server-error-messages";
 import { workflowsApi } from "@/lib/api/workflows";
 import type { Node, Edge } from "@xyflow/react";
 import { getNodeDefinition, loadNodeDefinitions } from "@/lib/node-definitions";
@@ -111,7 +112,13 @@ export function WorkflowEditorLoader({ workflowId }: EditorLoaderProps) {
         }
       } catch (err) {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : translate(currentLocale, "editor.loadFailed"));
+        setError(
+          serverErrorMessage(
+            err,
+            (key, params) => translate(currentLocale, key, params),
+            translate(currentLocale, "editor.loadFailed"),
+          ),
+        );
       } finally {
         if (!cancelled) setLoading(false);
       }

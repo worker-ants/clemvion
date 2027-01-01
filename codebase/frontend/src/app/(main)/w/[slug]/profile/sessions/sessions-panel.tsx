@@ -94,7 +94,7 @@ export function SessionsPanel() {
       const next = nextReauthMode(err, reauthMode, Boolean(user?.twoFactorEnabled));
       if (next) setReauthMode(next);
       toast.error(serverErrorMessage(err, t, t("profile.sessions.revokeFailedToast")));
-      throw err instanceof Error ? err : new Error(String(err));
+      throw err;
     }
   }
 

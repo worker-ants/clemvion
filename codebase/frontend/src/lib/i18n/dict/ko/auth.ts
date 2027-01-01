@@ -185,6 +185,14 @@ export const auth = {
     pleaseWait: "로그인을 마무리하고 있어요. 잠시만 기다려 주세요.",
     authFailedTitle: "인증 실패",
     authFailedDefault: "인증 중 문제가 발생했어요.",
+    errors: {
+      invalidState: "로그인 요청이 만료됐거나 이미 사용됐어요. 처음부터 다시 로그인해 주세요.",
+      tokenExchangeFailed: "로그인 제공자에서 인증을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+      emailRequired:
+        "로그인 제공자가 이메일 주소를 알려 주지 않았어요. 제공자 계정에서 이메일 공개를 허용하거나 다른 방법으로 로그인해 주세요.",
+      serverError:
+        "서버에서 로그인을 처리하지 못했어요. 잠시 후 다시 시도하고, 계속 실패하면 관리자에게 문의해 주세요.",
+    },
     tryAgain: "다시 시도",
     backToLogin: "로그인으로 이동",
   },

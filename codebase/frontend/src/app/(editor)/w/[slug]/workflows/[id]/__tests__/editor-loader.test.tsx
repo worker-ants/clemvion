@@ -1,4 +1,4 @@
-import { render, waitFor, cleanup } from "@testing-library/react";
+import { render, screen, waitFor, cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls: string[] = [];
@@ -49,6 +49,9 @@ vi.mock("sonner", () => ({
 }));
 
 import { SAVE_FAILURE_TOAST_ID } from "@/lib/stores/save-failure";
+import { workflowsApi } from "@/lib/api/workflows";
+import { translate } from "@/lib/i18n";
+import { useLocaleStore } from "@/lib/stores/locale-store";
 import { WorkflowEditorLoader } from "../editor-loader";
 
 describe("WorkflowEditorLoader 백엔드 그래프 경고 조회", () => {
@@ -109,5 +112,35 @@ describe("WorkflowEditorLoader 저장 실패 알림", () => {
 
     unmount();
     expect(closeWorkflow).toHaveBeenCalledExactlyOnceWith("wf-1");
+  });
+});
+
+// axios 의 영문 문구를 그대로 보이던 문제(CLE-T-PRB4D3).
+describe("WorkflowEditorLoader 불러오기 실패 문구", () => {
+  beforeEach(() => useLocaleStore.setState({ locale: "ko" }));
+  afterEach(() => cleanup());
+
+  it.each([
+    [
+      "에러 봉투의 문구",
+      {
+        message: "Request failed with status code 404",
+        response: {
+          status: 404,
+          data: { error: { code: "SOME_CODE", message: "workflow is gone" } },
+        },
+      },
+      "workflow is gone",
+    ],
+    [
+      "응답이 없으면 기본 문구",
+      new Error("Network Error"),
+      translate("ko", "editor.loadFailed"),
+    ],
+  ])("%s를 보인다", async (_label, error, expected) => {
+    vi.mocked(workflowsApi.get).mockRejectedValueOnce(error);
+    render(<WorkflowEditorLoader workflowId="wf-1" />);
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(screen.queryByText(error.message)).toBeNull();
   });
 });
