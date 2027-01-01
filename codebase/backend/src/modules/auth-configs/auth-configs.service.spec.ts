@@ -1074,18 +1074,24 @@ describe('AuthConfigsService', () => {
 
     // 표식에 병합한 값은 재저장 때 원래 암호문에 덮여(`encryptJson`) 저장되지 않는다. 그래서 편집이
     // 성공으로 보이지만 바뀐 것이 없었다. config 를 무시하고 이름 · IP · 활성만 바꾼다.
-    it('편집: 읽지 못한 설정에는 config 를 병합하지 않는다 · 이름은 바뀐다 (REQ-AUTHCFG-031)', async () => {
+    it('편집: 읽지 못한 설정에는 config 를 병합하지 않는다 · 이름 · IP 허용 목록 · 활성 상태는 바뀐다 (REQ-AUTHCFG-031)', async () => {
       const ac = await seedUnreadable('api_key');
       repo.save.mockClear();
+      const changed = {
+        name: 'renamed',
+        ipWhitelist: ['10.0.0.0/8'],
+        isActive: false,
+      };
       const res = await service.update(
         ac.id,
         WS,
-        { name: 'renamed', config: { headerName: 'X-New' } },
+        { ...changed, config: { headerName: 'X-New' } },
         USER,
       );
-      expect(res.name).toBe('renamed');
+      expect(res).toMatchObject(changed);
       expect(res.config).toEqual({ __unreadable: true });
       const saved = repo.save.mock.calls[0][0];
+      expect(saved).toMatchObject(changed);
       expect(saved.config).toEqual({
         __unreadable: true,
         __original_ciphertext: CIPHERTEXT,

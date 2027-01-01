@@ -52,6 +52,26 @@ export class NotificationDto {
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   approvalRequestId: string | null;
 
+  // 근거: [알림 「화면 문구」](CLE-OBS-NOTIFY-INBOX#화면-문구)
+  /** 화면이 현재 언어로 고를 문구의 코드. 초대 알림에만 있다. `null` 이면 `title` · `message` 를 그대로 보인다. */
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'team-invite:with-inviter',
+  })
+  messageCode: string | null;
+
+  /** 문구에 끼울 값. 키마다 문자열이나 숫자 하나다. */
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: {
+      oneOf: [{ type: 'string' }, { type: 'number' }],
+    },
+    nullable: true,
+    example: { inviterName: 'Bob', workspaceName: 'Acme' },
+  })
+  messageParams: Record<string, string | number> | null;
+
   /** 읽음 여부 */
   @ApiProperty()
   isRead: boolean;

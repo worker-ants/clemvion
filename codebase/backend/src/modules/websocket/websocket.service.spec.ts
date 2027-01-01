@@ -1706,6 +1706,22 @@ describe('WebsocketService', () => {
       });
     });
 
+    it('초대 알림에는 문구 코드와 끼울 값을 함께 싣는다', () => {
+      const notification = {
+        id: 'notif-4',
+        type: 'team_invite',
+        title: 't',
+        message: 'm',
+        resourceType: 'workspace_invitation',
+        resourceId: 'inv-1',
+        messageCode: 'team-invite:without-inviter',
+        messageParams: { workspaceName: 'Acme' },
+      };
+      service.emitNotificationEvent('user-42', notification);
+
+      expect(gateway.broadcastToChannel.mock.calls[0][2]).toEqual(notification);
+    });
+
     it('resource attribution 누락 시 payload resource* 를 null 로 정규화', () => {
       service.emitNotificationEvent('user-1', {
         id: 'notif-2',
