@@ -51,7 +51,8 @@ jobs:
     name: 미충족 peer 관측 (비-frozen 재해소)
     runs-on: ubuntu-latest
     # 해소가 ~2,000 패키지이고 두 번 돈다. 로컬 실측 한 번에 ~40s 였고 러너·레지스트리 지연을 얹어 넉넉히 준다.
-    timeout-minutes: 20
+    # 스크립트의 해소당 상한(900초) 두 번보다 길게 둔다. 짧으면 스크립트가 이유를 남기기 전에 잡이 끊긴다.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6.1.1

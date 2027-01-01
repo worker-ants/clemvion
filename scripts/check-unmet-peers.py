@@ -105,6 +105,7 @@ _PROBE_OVERRIDE = "clemvion-unmet-peer-probe"
 
 # 재해소가 걸리는 상한. 워크스페이스 12개 · 의존성 ~2,000개 해소가 로컬에서 ~40초였고,
 # CI 러너는 그보다 느리며 레지스트리 지연도 탄다. 넉넉히 준다 — 이 잡은 주간 1회다.
+# 해소가 두 번 돈다. 주간 잡의 `timeout-minutes` 는 이 값의 두 배보다 길어야 이 스크립트의 메시지가 남는다.
 _RESOLVE_TIMEOUT_SEC = 900
 
 _STDERR_PREVIEW = 2000
@@ -287,7 +288,10 @@ def _resolve(repo_root: pathlib.Path, *, keep_lockfile: bool) -> tuple[int, str]
         # pnpm 은 미충족으로 실패할 때도 lockfile 을 먼저 쓴다(10.34.5 실측).
         if keep_lockfile and _PROBE_OVERRIDE not in lockfile.read_text(encoding="utf-8"):
             print(output[-_STDERR_PREVIEW:], file=sys.stderr)
-            _die("기존 해소에서 재해소가 일어나지 않았다. 사본 lockfile 에 탐침이 없다.")
+            _die(
+                "기존 해소에서 재해소가 일어나지 않았다. 사본 lockfile 에 탐침이 없다."
+                f" pnpm 종료 코드 {proc.returncode}."
+            )
         return proc.returncode, output
 
 

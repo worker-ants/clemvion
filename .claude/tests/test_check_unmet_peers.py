@@ -371,6 +371,12 @@ class FailClosedTest(_StubbedRun):
         self.assertEqual(proc.returncode, 2, proc.stderr)
         self.assertIn("재해소가 일어나지 않았다", proc.stderr)
 
+    def test_kept_resolution_that_failed_before_writing_the_lockfile(self) -> None:
+        proc, _ = self._run(_ACCEPTED_ONLY, kept="ERR_PNPM_SOMETHING\n", noop=True, exit_code=1)
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("재해소가 일어나지 않았다", proc.stderr)
+        self.assertIn("pnpm 종료 코드 1", proc.stderr)
+
     def test_missing_repo_lockfile(self) -> None:
         _make_repo(self.repo)
         (self.repo / "pnpm-lock.yaml").unlink()
@@ -388,6 +394,12 @@ class FailClosedTest(_StubbedRun):
         proc, _ = self._run("ERR_PNPM_SOMETHING registry unreachable\n", exit_code=1)
         self.assertEqual(proc.returncode, 2, proc.stderr)
 
+    def test_nonzero_exit_with_nothing_parsed_only_in_the_kept_resolution(self) -> None:
+        proc, _ = self._run(_ACCEPTED_ONLY, kept="ERR_PNPM_SOMETHING\n", exit_code=1)
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("기존 해소: pnpm 이 비영", proc.stderr)
+
 
 class WorkflowTest(unittest.TestCase):
     """주간 잡이 스크립트보다 먼저 PyYAML 을 설치한다. 빠지면 잡이 ImportError 로 exit 2 가 된다."""
@@ -398,6 +410,12 @@ class WorkflowTest(unittest.TestCase):
         check = next(i for i, run in enumerate(runs) if "scripts/check-unmet-peers.py" in run)
         install = [i for i, run in enumerate(runs) if "pip install" in run and "pyyaml" in run.lower()]
         self.assertTrue(install and install[0] < check, "check-unmet-peers 앞에 PyYAML 설치 단계가 없다")
+
+    def test_job_outlives_both_resolutions(self) -> None:
+        job = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["unmet-peers"]
+        limit = re.search(r"^_RESOLVE_TIMEOUT_SEC = (\d+)$", SCRIPT.read_text(encoding="utf-8"), re.M)
+        self.assertIsNotNone(limit, "_RESOLVE_TIMEOUT_SEC 를 찾지 못했다")
+        self.assertGreater(job["timeout-minutes"] * 60, 2 * int(limit.group(1)))
 
 
 if __name__ == "__main__":
