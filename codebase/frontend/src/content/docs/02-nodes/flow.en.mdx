@@ -15,7 +15,7 @@ This page explains how to call another workflow as a sub-workflow using the **Wo
   {name: "workflowName", required: false, type: "string", description: "The name picked from the dropdown. Shown in the canvas summary. Cleared automatically if you type a UUID directly.", default: "-"},
   {name: "mode", required: true, type: "`sync` / `async`", description: "Synchronous or asynchronous invocation.", default: "sync"},
   {name: "inputMapping", required: false, type: "MappingDef[]", description: "Input-parameter mapping. When empty, the parent input passes through as-is. Each entry has `paramName` (parameter name) and `expression` (the expression to evaluate). A `paramName` of exactly `identity` is rejected on save, because customer identity data is never passed to the sub-workflow. Rename it to something else. If a save fails, check this name first.", default: "[]"},
-  {name: "timeout", required: false, type: "integer (seconds)", description: "Timeout for synchronous calls. `0` means wait forever. Only meaningful when `mode=sync`.", default: "300"}
+  {name: "timeout", required: false, type: "integer (seconds)", description: "Time limit for synchronous calls. Only the time the sub-workflow actually runs is counted. `0` means no limit. Applies only when `mode=sync`. See [Sync call time limit](#sync-call-time-limit) below.", default: "300"}
 ]} />
 
 ### Ports
@@ -31,6 +31,20 @@ One input `in` and one output `out`. In sync mode the sub-workflow's final outpu
 5. The sub-workflow's final output is wrapped one level under `output.result` and leaves through the `out` port. Downstream nodes access fields via `{{ $node["Sub Workflow"].output.result.<field> }}`.
 6. The sub-workflow's trigger node is auto-skipped and simply passes the input data along.
 7. A sub-workflow called inside a container body (Loop, ForEach, Map) or a Parallel branch cannot wait for user input. If a Form, blocking button, or AI multi-turn node in it tries to wait, that node fails and this Workflow node fails with it. If you changed the error handling policy of the node that tried to wait, the [policy you picked](/docs/05-run-and-debug/error-handling) applies instead. Retry is the exception: the node is not run again and fails right away.
+
+### Sync call time limit
+
+`timeout` limits the time the sub-workflow actually runs.
+
+- Time spent waiting for user input is not counted.
+- When a conversation or a Form pauses and resumes the run several times, the running time keeps adding up. The time the AI takes to generate a reply is included.
+- When the total exceeds the limit, a `SUB_WORKFLOW_TIMEOUT` error leaves through the Workflow node's `error` port.
+- Even past the limit, the reply to a message or a Form submission that has already been received is processed to the end. If the sub-workflow then waits for input again, it keeps waiting. So a conversation is not cut off partway, and the run goes to the `error` port after the conversation ends.
+- If you press [Retry] on a failed AI node inside the sub-workflow, the time is counted from 0 again.
+
+<Callout type="tip">
+If the sub-workflow holds a long conversation, increase `timeout` or set it to `0`.
+</Callout>
 
 ### Async mode behavior
 

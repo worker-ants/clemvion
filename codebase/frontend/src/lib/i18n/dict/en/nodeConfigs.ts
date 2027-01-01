@@ -87,7 +87,8 @@ export const nodeConfigs: Dict["nodeConfigs"] = {
     modeSync: "Synchronous (wait for result)",
     modeAsync: "Asynchronous (fire and forget)",
     timeoutSeconds: "Timeout (seconds)",
-    zeroNoTimeout: "0 = no timeout",
+    timeoutHint:
+      "Counts only the time the sub-workflow actually runs, not the time it waits for user input. Raise the limit or set 0 (no limit) for long conversations.",
   },
   integration: {
     method: "Method",
