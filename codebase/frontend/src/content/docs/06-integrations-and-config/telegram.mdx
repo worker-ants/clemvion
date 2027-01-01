@@ -64,7 +64,7 @@ curl -X POST https://<your-host>/api/triggers \
 트리거를 켜고 끌 때는 웹훅 등록을 바꾸지 않아요. 트리거가 꺼져 있는 동안 봇이 받은 메시지는 처리하지 않고 버려요. 다시 켜면 그 뒤에 온 메시지부터 다시 처리해요. 트리거를 삭제하면 웹훅 등록도 함께 해제돼요.
 
 - `botToken` 은 응답에 절대 노출되지 않아요 — secret store 에 AES-256-GCM 으로 암호화 보관되고, 응답에는 `hasBotToken: true` 만 포함돼요.
-- `botToken` 형식: `^\d{6,}:[A-Za-z0-9_-]{30,}$` (BotFather 발급 표준). 이 형식은 참고용이고 서버는 검사하지 않아요. Telegram 이 토큰을 401 · 403 으로 거부하면 400 `BOT_TOKEN_INVALID` 가, 그 밖의 호출 실패면 502 `CHAT_CHANNEL_SETUP_FAILED` 가 반환돼요.
+- `botToken` 형식: `^\d{6,}:[A-Za-z0-9_-]{30,}$` (BotFather 발급 표준). 이 형식은 참고용이고 서버는 검사하지 않아요. 트리거를 만들거나 수정할 때 Telegram 호출이 실패하면 요청은 성공하고 `chatChannelHealth` 가 `degraded` 로 저장돼요. 토큰이 잘못됐을 때도 같으니 만든 뒤에 연결 상태를 확인하세요. 봇 토큰을 재발급할 때는 요청이 실패해요. Telegram 이 토큰을 401 · 403 으로 거부하면 400 `BOT_TOKEN_INVALID` 가, 그 밖의 호출 실패면 502 `CHAT_CHANNEL_SETUP_FAILED` 가 반환돼요.
 
 ## 3. 지원하는 인터랙션 노드
 

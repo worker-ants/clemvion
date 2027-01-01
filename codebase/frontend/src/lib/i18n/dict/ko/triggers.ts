@@ -214,7 +214,7 @@ export const triggers = {
     botTokenInputLabel: "신규 Bot Token",
     botTokenInputPlaceholder: "123456789:ABCdef...",
     botTokenFormatHelp:
-      "BotFather 발급 표준 형식 (^\\d{6,}:[A-Za-z0-9_-]{30,}$). 서버는 이 형식을 검사하지 않아요. Telegram 이 401 · 403 으로 거부하면 400 BOT_TOKEN_INVALID, 그 밖의 호출 실패면 502 CHAT_CHANNEL_SETUP_FAILED 가 반환돼요.",
+      "BotFather 발급 표준 형식 (^\\d{6,}:[A-Za-z0-9_-]{30,}$). 서버는 이 형식을 검사하지 않아요. 토큰이 잘못돼도 새 트리거는 만들어지고 채널 건강도가 «저하됨» 으로 표시돼요. 재발급할 때 Telegram 이 401 · 403 으로 거부하면 400 BOT_TOKEN_INVALID 가 반환돼요.",
     botIdentity: "봇 식별자",
     botIdentityUsername: "사용자명",
     botIdentityBotId: "Bot ID",

@@ -859,12 +859,26 @@ describe('SlackAdapter', () => {
       expect(warnCalls).toHaveLength(1);
     });
 
-    it('거절 경고에 본문에서 받은 경로 · 쿼리 · 사용자 정보를 싣지 않는다', async () => {
+    it('거절 경고에 프로토콜과 호스트만 남기고 경로 · 쿼리 · 사용자 정보를 싣지 않는다', async () => {
       const { warnCalls } = await ack(
-        'https://user:pw-part@10.0.0.5/path-part?q=query-part',
+        'https://user-part:pw-part@10.0.0.5/path-part?q=query-part',
         jest.fn(),
       );
-      expectNoSecretInCalls(warnCalls, ['pw-part', 'path-part', 'query-part']);
+      expect(JSON.stringify(warnCalls)).toContain('https://10.0.0.5');
+      expectNoSecretInCalls(warnCalls, [
+        'user-part',
+        'pw-part',
+        'path-part',
+        'query-part',
+      ]);
+    });
+
+    it('거절 경고에 싣는 주소를 100자로 자른다', async () => {
+      const host = `${'a'.repeat(60)}.${'b'.repeat(60)}.example.test`;
+      const { warnCalls } = await ack(`https://${host}/resp`, jest.fn());
+      const logged = `https://${host}`;
+      expect(JSON.stringify(warnCalls)).toContain(logged.slice(0, 100));
+      expect(JSON.stringify(warnCalls)).not.toContain(logged.slice(0, 101));
     });
 
     it.each([

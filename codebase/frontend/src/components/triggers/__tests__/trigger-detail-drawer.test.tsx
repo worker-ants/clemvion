@@ -37,6 +37,7 @@ vi.mock("sonner", () => ({
   },
 }));
 
+import { en } from "@/lib/i18n/dict/en";
 import { TriggerDetailDrawer } from "../trigger-detail-drawer";
 
 /**
@@ -441,6 +442,35 @@ describe("TriggerDetailDrawer", () => {
       screen.getByText("New per-trigger token (shown once)"),
     ).toBeInTheDocument();
   });
+
+  it.each([
+    ["telegram", true],
+    ["slack", false],
+    ["discord", false],
+  ])(
+    "재발급 창의 Telegram 토큰 형식 안내: %s → %s",
+    async (provider, shown) => {
+      mockApi(
+        {
+          ...CHATCHANNEL_TRIGGER,
+          config: { chatChannel: { provider, hasBotToken: true } },
+        },
+        [],
+      );
+      renderDrawer({ triggerId: "t-4" });
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: en.triggers.chatChannel.rotateBotToken,
+        }),
+      );
+      expect(
+        screen.getByText(en.triggers.chatChannel.rotateBotTokenConfirm),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryAllByText(en.triggers.chatChannel.botTokenFormatHelp),
+      ).toHaveLength(shown ? 1 : 0);
+    },
+  );
 
   // 한 번만 보여 주는 평문은 한 상태에 모여 있다(CLE-T-EQDYC1). 상자마다 60초 타이머가 따로 돌고
   // 한 상자가 사라져도 다른 종류의 상자는 남는다.

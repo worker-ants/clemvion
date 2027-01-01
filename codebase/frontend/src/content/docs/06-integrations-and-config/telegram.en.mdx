@@ -53,7 +53,7 @@ Creating the trigger calls Telegram's `setWebhook` API automatically, which wire
 Turning the trigger on or off does not change the webhook registration. While the trigger is off, messages the bot receives are discarded rather than processed, and once you turn it back on, messages that arrive from that point on are processed again. Deleting the trigger also removes the webhook registration.
 
 - `botToken` is never returned in responses — it is stored AES-256-GCM-encrypted in the secret store, and responses only expose `hasBotToken: true`.
-- `botToken` format: `^\d{6,}:[A-Za-z0-9_-]{30,}$` (BotFather standard). This format is for reference only, and the server does not check it. If Telegram rejects the token with 401 or 403, the request returns 400 `BOT_TOKEN_INVALID`. Any other failed Telegram call returns 502 `CHAT_CHANNEL_SETUP_FAILED`.
+- `botToken` format: `^\d{6,}:[A-Za-z0-9_-]{30,}$` (BotFather standard). This format is for reference only, and the server does not check it. If a Telegram call fails while you create or update a trigger, the request still succeeds and `chatChannelHealth` is saved as `degraded`. This includes a wrong token, so check the connection status after you create the trigger. Rotating the bot token does fail: a 401 or 403 from Telegram returns 400 `BOT_TOKEN_INVALID`, and any other failed Telegram call returns 502 `CHAT_CHANNEL_SETUP_FAILED`.
 
 ## 3. Supported interaction nodes
 

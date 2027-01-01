@@ -215,10 +215,12 @@ function ChatChannelEditForm({
  * 책임 분리(ai-review W): modal 마크업·입력 state 를 카드 본체에서 분리한다.
  */
 function RotateBotTokenModal({
+  provider,
   pending,
   onConfirm,
   onClose,
 }: {
+  provider?: string;
   pending: boolean;
   onConfirm: (newBotToken: string) => void;
   onClose: () => void;
@@ -248,9 +250,11 @@ function RotateBotTokenModal({
           className="mt-1 font-mono"
           autoFocus
         />
-        <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">
-          {t("triggers.chatChannel.botTokenFormatHelp")}
-        </p>
+        {provider === "telegram" ? (
+          <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">
+            {t("triggers.chatChannel.botTokenFormatHelp")}
+          </p>
+        ) : null}
         <div className="mt-4 flex justify-end gap-2">
           <Button
             size="sm"
@@ -600,6 +604,7 @@ export function ChatChannelCard({
         {/* Rotate Bot Token modal — single-path via rotate API */}
         {rotateOpen ? (
           <RotateBotTokenModal
+            provider={chatChannel?.provider}
             pending={rotateMutation.isPending}
             onConfirm={(token) => rotateMutation.mutate(token)}
             onClose={() => {

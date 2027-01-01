@@ -495,9 +495,11 @@ export default function TriggersPage() {
                         )}
                         className="font-mono"
                       />
-                      <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">
-                        {t("triggers.chatChannel.botTokenFormatHelp")}
-                      </p>
+                      {formChatChannelProvider === "telegram" ? (
+                        <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">
+                          {t("triggers.chatChannel.botTokenFormatHelp")}
+                        </p>
+                      ) : null}
                     </div>
                     {/* Provider-issued inbound-signing — slack/discord 한정. provider 별 라벨/
                         placeholder/help 만 다르고 입력 흐름은 동일하므로 단일 블록 + i18n 분기.
