@@ -2,19 +2,19 @@
 id: "CLE-NODE-ARCH"
 title: "노드 시스템 구조와 카탈로그"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "3f4b20978c382bfc0f8cdb4e21b26b3f47b88eaa31471e378da772eb47c2aaf3"
-read_as: "approved_fallback"
-task: "CLE-T-9RAN3Y"
+content_hash: "e71bc7589cb512363be0ad57a087d9e516a9dfc8707ecb39b1eba5539dc68be4"
+read_as: "approved"
+task: null
 source_paths: ["spec/4-nodes/0-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "d6122fa742ca6859eb01b7feb9225a11e6e00f808833ba45de0b8f203a0229bd"
-etag: "sha256-1d71b023582c9bc7fb1e02c18772030ea425374273fa682f283bc5e551b2f4e3"
+mirror_sha256: "7f3743e30ae5c511cadace38c55da188447389ca5662ef402d7c03789b594168"
+etag: "sha256-f925c2d31d4ba40f15099ac855f89b2b6490cfd2ddb81cf3c0ac1c1479182450"
 ---
 > 구현 상태: 부분 구현(플러그인·마켓플레이스와 파일 시스템 샌드박스 정책은 미구현) · 원문: `spec/4-nodes/0-overview.md`, `spec/4-nodes/_product-overview.md` (§1, §2, §10) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -148,7 +148,7 @@ sequenceDiagram
 | `outputPorts` | PortDef[] | 출력 포트 정의(동적 여부 포함) |
 | `configSchema` | JSONSchema | 설정 폼 스키마 |
 | `defaultConfig` | Object | 설정 기본값 |
-| `summaryTemplate` | String | 캔버스에 보이는 설정 요약 한 줄을 만드는 규칙. [캔버스 설정 요약](#캔버스-설정-요약-summarytemplate) 참조 |
+| `summaryTemplate` | String \| Object | 캔버스에 보이는 설정 요약 한 줄을 만드는 규칙. [캔버스 설정 요약](#캔버스-설정-요약-summarytemplate) 참조 |
 | `warningRules` | WarningRule[] | 노드 하나의 설정만 보는 노드 경고 규칙. 규칙마다 `id` · `when`(mini-DSL) · `message` 와 선택 필드 `severity` 를 둔다. `severity` 는 `blocking`(생략하면 이 값) 또는 `advisory` 다. 뜻은 [그래프 경고 규칙 §노드 경고 규칙의 심각도](../CLE-WF/CLE-WF-WARN.md#노드-경고-규칙의-심각도) 가 정한다 |
 | `supportsDryRun` | Boolean? | dry-run 재실행에서 외부 호출 대신 모의 출력을 낼 수 있는지. 생략하면 `false` 와 같다. 통합 노드가 `true` 가 아니면 dry-run 재실행을 거부한다. [재실행 — dry-run](../CLE-EXEC/CLE-EXEC-RERUN-DRYRUN.md#부수효과-노드-분류) 참조 |
 
@@ -176,7 +176,7 @@ sequenceDiagram
 
 ### 캔버스 설정 요약 (summaryTemplate)
 
-캔버스에서 노드 설정 내용을 한 줄로 보여 주는 규칙이다. 노드 유형마다 `summaryTemplate` 을 정의한다. 노드별 요약 형식은 각 노드 문서의 설정 요약 절이 정한다.
+캔버스에서 노드 설정 내용을 한 줄로 보여 주는 규칙이고 노드 유형마다 정의한다. 노드별 요약 형식은 각 노드 문서의 설정 요약 절이 정한다.
 
 | 항목 | 규칙 |
 | --- | --- |
@@ -188,16 +188,16 @@ sequenceDiagram
 
 #### 템플릿 문법
 
-`summaryTemplate` 은 설정 경로 보간과 파이프 필터를 지원한다. 문법은 `{{ path | filter:arg | filter2 }}` 다. 해석의 단일 기준은 `codebase/packages/node-summary/src/evaluator.ts`(`renderSummaryTemplate`)다.
+`summaryTemplate` 은 설정 경로 보간과 파이프 필터(`{{ path | filter:arg | filter2 }}`)를 지원한다. 해석의 단일 기준은 `codebase/packages/node-summary/src/evaluator.ts`(`renderSummaryTemplate`)다.
 
-1. 경로는 설정 기준 상대 경로다. `config` 자체가 해석 루트이므로 `{{ mode }}` 로 쓴다. `{{ config.mode }}` 로 쓰면 값이 없어 빈 문자열이 나온다.
+1. 경로는 설정 기준 상대 경로다. `config` 자체가 해석 루트이므로 `{{ mode }}` 로 쓴다. `{{ config.mode }}` 는 빈 문자열이 된다.
 2. 필터는 왼쪽부터 차례로 적용한다.
    - `upper`: 대문자로 바꾼다. 예: `{{ method | upper }}`
    - `lower`: 소문자로 바꾼다. 예: `{{ method | lower }}`
    - `default:LIT`: 값이 비어 있으면 리터럴 문자열을 낸다. 예: `{{ mode | default:sync }}`
    - `fallback:path`: 값이 비어 있으면 다른 설정 경로의 값을 쓴다. 예: `{{ workflowName | fallback:workflowId }}`
-3. `default:` 는 리터럴 문자열을, `fallback:` 은 다른 설정 경로를 인수로 받는다.
-4. 길이(글자 수, 항목 수)는 파이프 필터가 아니라 경로 끝의 `.length` 로 나타낸다. 배열이나 문자열 위에서 `{{ to.length }}` 처럼 쓰면 길이 숫자가 나온다. 예: `{{ to.length }} recipients · {{ subject }}`
+3. 길이(글자 수, 항목 수)는 경로 끝의 `.length` 로 쓴다. 예: `{{ to.length }} recipients`
+4. 설정에 따라 포맷이 다르면 객체 `{ template, variants }` 로 쓴다. `variants` 는 `{ when, template }` 목록이고 `when` 은 `warningRules` 조건 문법이다. 처음 맞는 항목을 쓰고 없으면 `template` 을 쓴다.
 
 ## 전체 노드 카탈로그
 

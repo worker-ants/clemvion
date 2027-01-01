@@ -2,19 +2,19 @@
 id: "CLE-NODE-PRES-COMMON"
 title: "Presentation 노드 공통"
 type: "convention"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PRES"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES"]
 area: "CLE-NODE-PRES"
-content_hash: "6f212311afc8295cb05b96a34ed83052a16e1a2b3e88593edf5cf68f3f79cc68"
-read_as: "approved_fallback"
-task: "CLE-T-D39A94"
+content_hash: "69c0fcbc72665fc51e28d6fbe1433ddfee63dd3fcb54e42eb1f471dad78173ae"
+read_as: "approved"
+task: null
 source_paths: ["spec/4-nodes/6-presentation/0-common.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "1bac1923a499e15b8c325aba303b94af24a9a989908066af95150c6fd0f619cc"
-etag: "sha256-f3030a374c4c20a1c5df7d77dfc42eead770d63998757b4887d07a7b2fd5964b"
+mirror_sha256: "a550f1d2548a4bdc1e1c2fd94c9b99e48efc28c2107dbc7a3862fa2fc7347a6e"
+etag: "sha256-53e420856018c498dc27357de0c3df3c370c1f4962c5bc2527c1d93062994775"
 ---
 > 구현 상태: 부분 구현 (미구현: 대화 스레드 opt-out 필드의 스키마 선언·설정 UI 노출) · 원문: `spec/4-nodes/6-presentation/0-common.md`, `spec/4-nodes/_product-overview.md` (§9 머리글) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -275,7 +275,7 @@ AI 카테고리 노드는 이 필드를 설정 항목으로 선언한다. 그 �
 
 각 노드가 캔버스에 보여 주는 설정 요약(configuration summary, `summaryTemplate`) 포맷은 노드 문서가 정한다. [Carousel](CLE-NODE-CAROUSEL.md), [Table](CLE-NODE-TABLE.md), [Chart](CLE-NODE-CHART.md), [Form](CLE-NODE-FORM.md), [Template](CLE-NODE-TEMPLATE.md) 문서의 "설정 요약" 절을 본다. 표시 위치와 길이 규칙은 [워크플로우 에디터와 캔버스](../CLE-WF/CLE-WF-EDITOR.md#설정-요약) 가 정한다.
 
-현재 구현은 Template 스키마에만 `summaryTemplate` 이 있다(`template.schema.ts`). Carousel·Table·Chart·Form 은 캔버스에 요약 줄이 보이지 않고(미구현) 네 노드 문서의 포맷은 목표 포맷이다.
+다섯 노드 스키마에 모두 `summaryTemplate` 이 있다. Carousel·Table·Chart·Form 은 설정에 따라 포맷을 [조건으로 고른다](../CLE-NODE/CLE-NODE-ARCH.md#템플릿-문법).
 
 ## 실행 결과 드로어 표시
 

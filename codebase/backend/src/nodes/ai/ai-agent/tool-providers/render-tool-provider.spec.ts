@@ -5,6 +5,10 @@ import {
   overlayDefaults,
   renderToolName,
 } from './render-tool-provider';
+import {
+  TEMPLATE_MAX_LENGTH,
+  TEMPLATE_TOO_LONG_MESSAGE,
+} from '../../../presentation/_shared/schemas';
 
 // RFC 4122 v4 UUID. Used to assert backfill output without coupling to
 // crypto.randomUUID implementation details — only that the result is a
@@ -325,6 +329,36 @@ describe('RenderToolProvider.execute — display-only', () => {
       result.presentationPayload!.payload as { rows: unknown[] }
     ).rows;
     expect(finalRows.length).toBeLessThan(2000);
+  });
+
+  it.each([
+    ['상한과 같은 길이는 받는다', TEMPLATE_MAX_LENGTH, 'success', 'rendered'],
+    [
+      '상한을 한 글자 넘으면 거부한다',
+      TEMPLATE_MAX_LENGTH + 1,
+      'error',
+      'schema_violation',
+    ],
+  ])('render_template 본문: %s', async (_label, length, status, callStatus) => {
+    const result = await provider.execute(
+      {
+        id: 'call_template_len',
+        name: 'render_template',
+        arguments: JSON.stringify({ content: 'T'.repeat(length) }),
+      },
+      {
+        config: { presentationTools: [{ type: 'template' }] },
+        workspaceId: 'ws',
+      },
+    );
+    expect(result.status).toBe(status);
+    expect(result.presentationCall?.status).toBe(callStatus);
+    if (status === 'error') {
+      expect(JSON.parse(result.content)).toMatchObject({
+        error: 'INVALID_PAYLOAD',
+        issues: [`template.content: ${TEMPLATE_TOO_LONG_MESSAGE}`],
+      });
+    }
   });
 
   it('returns schema_violation for oversized render_chart (no truncatable array)', async () => {

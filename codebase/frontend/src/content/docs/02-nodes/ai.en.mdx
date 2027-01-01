@@ -155,6 +155,7 @@ The chat input stays active even while a form is pending. If the user sends a re
 
 - Carousel and Table follow the same 1 MB tail-truncate policy as their standalone nodes.
 - Chart and Template are silently dropped when the payload exceeds 1 MB.
+- The Template body (`content`) is limited to 50,000 characters. A longer body is handled like a schema violation, described below.
 - On schema violations, the node retries once, then silently drops. The `error` port does not fire; any text response is surfaced normally.
 
 <Example title="presentationTools configuration">
