@@ -17,7 +17,7 @@ import type { NodeHandlerOutput } from './node-handler.interface';
 // `toFanoutEnvelope` 는 **둘 다** 두 정책을 지난다.
 //
 // 외부 출구는 `allowlistNodeOutputKeys` 가 아니라 파일 끝의 `narrowExternalNodeOutput` 을 부른다.
-// 허용 목록만 걸면 AI 노드의 `config` 가 그대로 나간다(CLE-API-EGRESS-SURFACE §3.13).
+// 허용 목록만 걸면 AI 노드의 `config` 가 그대로 나간다([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
 
 /**
  * `nodeOutput` 의 **최상위** 키 allowlist — EIA §R17.
@@ -208,7 +208,7 @@ export type NodeComponentLookup = Pick<NodeComponentRegistry, 'getComponent'>;
 
 /**
  * 외부 수신자에게 보낼 노드 출력을 좁힌다. 허용 목록({@link allowlistNodeOutputKeys})으로 최상위 키를 거른 뒤
- * AI 노드의 `config` 를 키째 뺀다(CLE-API-EGRESS-SURFACE §3.13). SSE · 채팅 채널 · 알림 웹훅 · 상태 조회가 모두 이 함수를
+ * AI 노드의 `config` 를 키째 뺀다([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)). SSE · 채팅 채널 · 알림 웹훅 · 상태 조회가 모두 이 함수를
  * 지난다.
  *
  * AI 노드인지는 등록 정보의 `metadata.category` 로 정한다. 종류가 없거나 등록되지 않은 종류면 `config` 를 뺀다

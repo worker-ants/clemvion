@@ -1224,7 +1224,7 @@ describe('WebsocketService', () => {
         },
       );
       const payload = (await eventP).payload;
-      // AI 노드라 `config` 도 함께 빠진다 (CLE-API-EGRESS-SURFACE §3.13).
+      // AI 노드라 `config` 도 함께 빠진다 ([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
       expect(payload.output).toEqual({
         output: {
           result: { cases: [{ caseId: 'case-1', status: 'cancelled' }] },
@@ -1260,7 +1260,7 @@ describe('WebsocketService', () => {
     });
 
     /**
-     * 외부로 나가는 AI 노드의 `config` (CLE-API-EGRESS-SURFACE §3.13).
+     * 외부로 나가는 AI 노드의 `config` ([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
      *
      * 노드 출력이 실리는 세 자리마다 노드 종류를 읽는 봉투 키가 다르다. 자리마다 AI 노드와 화면을 그리는 노드를
      * 함께 본다.
@@ -1624,7 +1624,7 @@ describe('WebsocketService', () => {
       },
     );
 
-    // 대화 기록의 시스템 메시지도 같은 경계를 지난다(CLE-API-EGRESS-SURFACE §3.13).
+    // 대화 기록의 시스템 메시지도 같은 경계를 지난다([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
     it.each([
       0,
       MAX_SANITIZE_DEPTH - 5,

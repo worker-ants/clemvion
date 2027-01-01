@@ -57,7 +57,7 @@ describe('stripExternalOnlyFields', () => {
     },
   );
 
-  describe('대화 기록의 시스템 메시지 (CLE-API-EGRESS-SURFACE §3.13)', () => {
+  describe('대화 기록의 시스템 메시지', () => {
     const SYSTEM = { role: 'system', content: '작성자 지시문' };
     const REST = [
       { role: 'user', content: '질문' },

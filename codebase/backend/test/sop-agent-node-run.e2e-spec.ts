@@ -362,7 +362,7 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
     });
     // 엔진 내부 체크포인트는 외부 허용 목록 밖이다.
     expect(data.context.nodeOutput).not.toHaveProperty('_resumeCheckpoint');
-    // 외부 출구에서는 AI 노드의 `config` 를 뺀다. 저장된 출력에는 남아 있다(CLE-API-EGRESS-SURFACE §3.13).
+    // 외부 출구에서는 AI 노드의 `config` 를 뺀다. 저장된 출력에는 남아 있다([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
     expect(data.context.nodeOutput).not.toHaveProperty('config');
     const stored = await db.query<{ config: unknown }>(
       `SELECT output_data->'config' AS config FROM node_execution

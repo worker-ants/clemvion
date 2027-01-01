@@ -923,7 +923,7 @@ describe('InteractionService.getStatus', () => {
     expect(Object.keys(out).sort()).toEqual(['config', 'meta', 'output']);
   });
 
-  // 외부로 나가는 AI 노드의 `config` (CLE-API-EGRESS-SURFACE §3.13). SSE 와 같은 함수를 지나는지 본다.
+  // 외부로 나가는 AI 노드의 `config` ([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)). SSE 와 같은 함수를 지나는지 본다.
   it.each([
     'ai_agent',
     'text_classifier',
@@ -963,7 +963,7 @@ describe('InteractionService.getStatus', () => {
     },
   );
 
-  // 대기 · 완료 · 실패의 세 출구가 같은 함수를 지나는지 본다(CLE-API-EGRESS-SURFACE §3.13).
+  // 대기 · 완료 · 실패의 세 출구가 같은 함수를 지나는지 본다([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
   it.each([
     ['waiting', ExecutionStatus.WAITING_FOR_INPUT],
     ['completed', ExecutionStatus.COMPLETED],

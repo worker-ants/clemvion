@@ -92,7 +92,7 @@ export class ButtonsContextDto extends WaitingContextBaseDto {
  * 마지막 케이스 때문에 `interactionType` 은 sound 판별자가 아니다.
  */
 export class NodeOutputContextDto extends WaitingContextBaseDto {
-  // 근거: CLE-API-EGRESS-SURFACE §3.13
+  // 근거: [실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)
   /**
    * 대기 노드의 output. `formConfig` / `conversationConfig` 가 이 안에 중첩된다. AI 노드의 설정(`config`)은 싣지 않는다.
    */
@@ -170,10 +170,10 @@ export class ExecutionStatusDto {
   // 근거: [HTTP API 규약 「부재 표현: null 과 키 생략」](CLE-API-CONV#55-부재-표현-null-과-키-생략)
   /** completed 가 아니면 `null` (키 present). */
   // 마지막 노드의 핸들러 `output` 이라 배열 · 원시값일 수 있다(NERV Task CLE-T-JDYHCF 결정 1). 저장값과 다른 점은
-  // 비밀 값 마스킹과 시스템 메시지 제외다(CLE-API-EGRESS-SURFACE §3.13).
+  // 비밀 값 마스킹과 시스템 메시지 제외다([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
   @ApiProperty({
     description:
-      'completed 시점의 최종 결과. 마지막 노드의 output 이라 객체 · 배열 · 원시값일 수 있다. result.messages 배열의 시스템 메시지(role=system)는 싣지 않는다.',
+      'completed 시점의 최종 결과. 마지막 노드의 output 이라 객체 · 배열 · 원시값일 수 있다. 값 안의 result 객체 바로 아래 messages 배열의 시스템 메시지(role=system)는 싣지 않는다.',
     oneOf: [...EXECUTION_RESULT_VALUE_ONE_OF],
     nullable: true,
   })
@@ -183,7 +183,7 @@ export class ExecutionStatusDto {
   /** failed 가 아니면 `null` (키 present). */
   @ApiProperty({
     description:
-      'failed 시점의 에러 envelope. result.messages 배열의 시스템 메시지(role=system)는 싣지 않는다.',
+      'failed 시점의 에러 envelope. 값 안의 result 객체 바로 아래 messages 배열의 시스템 메시지(role=system)는 싣지 않는다.',
     type: 'object',
     additionalProperties: true,
     nullable: true,

@@ -602,7 +602,7 @@ export class WebsocketService {
    * top-level 키는 `meta`·`config`·`output`·`port`·`status`·`conversationConfig` 뿐이었고
    * **전부 이 목록 안**이다. 근거는 EIA §R17 의 범위 표.
    *
-   * 같은 자리에서 AI 노드의 `config` 도 뺀다(`narrowExternalNodeOutput`, CLE-API-EGRESS-SURFACE §3.13).
+   * 같은 자리에서 AI 노드의 `config` 도 뺀다(`narrowExternalNodeOutput`, [실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
    *
    * **내부 WS 는 건드리지 않는다.** 호출 시점에 `wireEnvelope` 은 이미
    * `broadcastToChannel` 로 나갔고 여기서 만드는 것은 새 clone 이다 — 에디터 콘솔의

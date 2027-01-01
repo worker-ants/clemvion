@@ -145,7 +145,7 @@ describe('allowlistNodeOutputKeys', () => {
   });
 });
 
-/** 외부로 나가는 노드 출력의 범위: CLE-API-EGRESS-NODEOUTPUT 「외부로 나가는 AI 노드의 `config`」. */
+/** 외부로 나가는 노드 출력의 범위: [실행 표면 「노드 출력의 config」](CLE-API-EGRESS-SURFACE#노드-출력의-config). */
 describe('narrowExternalNodeOutput', () => {
   const narrow = (value: unknown, nodeType: unknown) =>
     narrowExternalNodeOutput(value, nodeType, builtinNodeComponents) as Record<

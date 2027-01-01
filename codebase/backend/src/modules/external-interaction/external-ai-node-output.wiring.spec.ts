@@ -19,7 +19,7 @@ import { SseAdapter } from './sse-adapter.service';
 import { SseFanoutService } from './sse-fanout.service';
 
 /**
- * 외부로 나가는 AI 노드의 설정과 시스템 메시지(CLE-API-EGRESS-SURFACE §3.13)를 수신자 쪽에서 본다.
+ * 외부로 나가는 AI 노드의 설정과 시스템 메시지([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지))를 수신자 쪽에서 본다.
  *
  * 실제 `WebsocketService` 가 낸 이벤트를 SSE · 재전송 버퍼 · 알림 웹훅 · 채팅 채널이 받는다. 좁히는 자리는
  * `WebsocketService` 한 곳이므로 수신자가 이벤트를 다른 데서 받게 바뀌면 여기서 드러난다.
