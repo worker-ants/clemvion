@@ -40,8 +40,9 @@ describe('assertRowArray', () => {
  * (ai-review `17_15_21` requirement WARNING 1). helper 추출은 boilerplate 를 줄일 뿐
  * **호출을 잊는 것을 막지 못한다** — 그걸 막는 건 이 테스트다.
  *
- * 두 서비스에서 반환값을 쓰는 raw SQL 호출을 세고, 같은 수의 `assertRowArray` 가 있는지
- * 본다. 5번째 `.query()` 를 추가하면서 가드를 빠뜨리면 **여기가 RED 로 알려준다.**
+ * 두 서비스에서 반환값을 쓰는 raw SQL 호출과 `assertRowArray` 호출을 세고, 파일마다 두 수를
+ * 고정 기대값과 비교한다. UPDATE · DELETE 결과는 `updateReturningRows` 가 맡아서 두 수가 같을
+ * 필요는 없다. `.query()` 를 새로 추가하면 **여기가 RED 로 알려준다.** 그때 가드를 달았는지 본다.
  *
  * 정적 grep 이라 정밀하지 않다 — 그래서 "정확히 어느 줄" 이 아니라 **개수**만 본다.
  * 무엇을 세고 무엇을 세지 못하는지는 `countConsumingQueries` 에 적혀 있다.
@@ -55,7 +56,7 @@ describe('자매 지점 전수 — 가드 누락 회귀 가드', () => {
     'modules/executions/executions.service.ts',
   ];
 
-  it('반환값을 쓰는 .query() 호출 수 == assertRowArray 호출 수', () => {
+  it('파일마다 반환값을 쓰는 .query() 호출 수와 assertRowArray 호출 수가 고정 기대값과 같다', () => {
     const counts = FILES.map((rel) => {
       const src = readFileSync(join(SRC, rel), 'utf8');
       return {
