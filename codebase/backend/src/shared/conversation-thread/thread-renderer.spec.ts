@@ -4,6 +4,7 @@ import {
   MAX_INJECTED_CHARS,
   MAX_INJECTED_TURNS,
   MAX_TURN_TEXT_CHARS,
+  omitToolTurnsForExternal,
   redactThreadForPublic,
   renderInteractionText,
   renderThreadAsSystemText,
@@ -413,6 +414,67 @@ describe('redactThreadForPublic (EIA egress secret masking §R17)', () => {
     });
     expect(out.nextSeq).toBe(thread.nextSeq);
     expect(out.id).toBe(thread.id);
+  });
+});
+
+describe('omitToolTurnsForExternal', () => {
+  const presentations = [
+    { type: 'table', config: { columns: [] } },
+  ] as unknown as ConversationTurn['presentations'];
+  const makeThread = (): ConversationThread => ({
+    id: 'default',
+    nextSeq: 4,
+    totalChars: 20,
+    turns: [
+      makeTurn({ seq: 0, source: 'ai_user', text: '질문' }),
+      makeTurn({
+        seq: 1,
+        source: 'ai_assistant',
+        text: '찾아볼게요',
+        toolCalls: [{ id: 't1', name: 'kb_search', arguments: '{"q":"x"}' }],
+      }),
+      makeTurn({
+        seq: 2,
+        source: 'ai_tool',
+        text: '도구 결과',
+        toolCallId: 't1',
+      }),
+      makeTurn({
+        seq: 3,
+        source: 'ai_assistant',
+        text: '답변',
+        presentations,
+      }),
+    ],
+  });
+
+  it('도구 항목과 남은 항목의 toolCalls 만 빼고 문장 · presentations · seq 는 남긴다', () => {
+    const out = omitToolTurnsForExternal(makeThread());
+
+    expect(out.turns).toEqual([
+      makeTurn({ seq: 0, source: 'ai_user', text: '질문' }),
+      makeTurn({ seq: 1, source: 'ai_assistant', text: '찾아볼게요' }),
+      makeTurn({ seq: 3, source: 'ai_assistant', text: '답변', presentations }),
+    ]);
+    expect(out.turns[1]).not.toHaveProperty('toolCalls');
+    expect(out.nextSeq).toBe(4);
+  });
+
+  it('입력은 바꾸지 않는다', () => {
+    const thread = makeThread();
+    omitToolTurnsForExternal(thread);
+    expect(thread).toEqual(makeThread());
+  });
+
+  it('뺄 것이 없으면 입력을 그대로 돌려준다', () => {
+    const thread = createEmptyConversationThread();
+    expect(omitToolTurnsForExternal(thread)).toBe(thread);
+  });
+
+  it('편집기와 함께 쓰는 redactThreadForPublic 은 도구 항목을 남긴다', () => {
+    const out = redactThreadForPublic(makeThread());
+    expect(out.turns).toHaveLength(4);
+    expect(out.turns[1].toolCalls).toHaveLength(1);
   });
 });
 

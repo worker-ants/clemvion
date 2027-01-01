@@ -101,6 +101,36 @@ function redactTurnForPublic(turn: ConversationTurn): ConversationTurn {
   };
 }
 
+/**
+ * 외부로 나가는 대화 스레드에서 도구 항목을 뺀다. `ai_tool` 항목과 남은 항목의 `toolCalls` 가 대상이고
+ * 대화 문장 · `presentations` · `seq` 는 그대로 둔다.
+ *
+ * 부르는 곳은 둘이다. 이벤트의 외부 사본(`WebsocketService.toFanoutEnvelope`)과 상태 조회
+ * (`InteractionService.getStatus`)다. 편집기가 받는 스레드 · 저장본 · LLM 에 넣는 스레드에는 쓰지 않는다.
+ * 그래서 편집기와 함께 쓰는 {@link redactThreadForPublic} 에 넣지 않고 따로 둔다.
+ *
+ * 입력은 바꾸지 않는다. 뺄 것이 없으면 입력을 그대로 돌려준다.
+ *
+ * 근거: NERV `CLE-IX-THREAD-STORE` 「외부 사본에는 도구 항목을 싣지 않는다」.
+ */
+export function omitToolTurnsForExternal<
+  T extends Pick<ConversationThread, 'turns'>,
+>(thread: T): T {
+  if (!thread.turns.some((t) => t.source === 'ai_tool' || 'toolCalls' in t)) {
+    return thread;
+  }
+  return {
+    ...thread,
+    turns: thread.turns
+      .filter((t) => t.source !== 'ai_tool')
+      .map((t) => {
+        if (!('toolCalls' in t)) return t;
+        const { toolCalls: _toolCalls, ...rest } = t;
+        return rest;
+      }),
+  };
+}
+
 /** spec/conventions/conversation-thread.md §5.3 */
 export const MAX_INJECTED_TURNS = 100;
 export const MAX_TURN_TEXT_CHARS = 4000;
