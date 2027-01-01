@@ -4,29 +4,47 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
-import { KnowledgeBase } from '../entities/knowledge-base.entity';
 import {
-  GraphEntity,
-  EntityType,
-  ENTITY_TYPES,
-} from '../entities/entity.entity';
+  DataSource,
+  ObjectLiteral,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
+import { KnowledgeBase } from '../entities/knowledge-base.entity';
+import { GraphEntity, EntityType } from '../entities/entity.entity';
 import { GraphRelation } from '../entities/relation.entity';
 import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import { pickSortColumn } from '../../../common/utils/list-sort';
 import { KbStatsHelper } from './kb-stats.helper';
 
-const ALLOWED_ENTITY_TYPES: ReadonlyArray<EntityType> = ENTITY_TYPES;
+// 목록의 정렬 허용 값 → ORDER BY 대상. 관계 목록은 join 과 skip/take 를 함께 써서 TypeORM 이 DB 컬럼명이 아닌
+// 엔티티 속성 경로를 요구한다.
+const ENTITY_SORT_COLUMNS = {
+  name: 'e.name',
+  type: 'e.type',
+  mention_count: 'e.mentionCount',
+} as const;
+
+const RELATION_SORT_COLUMNS = {
+  predicate: 'r.predicate',
+  weight: 'r.weight',
+  created_at: 'r.createdAt',
+} as const;
 
 interface ListEntitiesQuery {
   page?: number;
   limit?: number;
+  sort?: string;
+  order?: 'asc' | 'desc';
   search?: string;
-  type?: string;
+  type?: EntityType;
 }
 
 interface ListRelationsQuery {
   page?: number;
   limit?: number;
+  sort?: string;
+  order?: 'asc' | 'desc';
   search?: string;
 }
 
@@ -95,13 +113,30 @@ export class GraphQueryService {
     return kb;
   }
 
+  /**
+   * 고른 컬럼으로 정렬하고 값이 같은 행은 `tieBreakers` 오름차순으로 줄 세운다. 호출하는 쪽은 `tieBreakers` 의
+   * 마지막에 id 를 넣는다. 그래야 순서가 하나로 정해져서, 그 사이 데이터가 바뀌지 않는 한 페이지를 넘겨도 행이
+   * 겹치거나 빠지지 않는다. 같은 컬럼을 다시 쌓으면 앞에서 정한 방향을 덮으므로 건너뛴다.
+   */
+  private applyListOrder<T extends ObjectLiteral>(
+    qb: SelectQueryBuilder<T>,
+    column: string,
+    tieBreakers: readonly string[],
+    order: 'asc' | 'desc' = 'desc',
+  ): void {
+    qb.orderBy(column, order === 'asc' ? 'ASC' : 'DESC');
+    for (const tieBreaker of tieBreakers) {
+      if (tieBreaker !== column) qb.addOrderBy(tieBreaker, 'ASC');
+    }
+  }
+
   async listEntities(
     kbId: string,
     workspaceId: string,
     query: ListEntitiesQuery,
   ): Promise<PaginatedResponseDto<GraphEntity>> {
     await this.assertGraphKb(kbId, workspaceId);
-    const { page = 1, limit = 20, search, type } = query;
+    const { page = 1, limit = 20, search, type, sort, order } = query;
 
     const qb = this.entityRepository
       .createQueryBuilder('e')
@@ -113,15 +148,14 @@ export class GraphQueryService {
       });
     }
     if (type) {
-      if (!ALLOWED_ENTITY_TYPES.includes(type as EntityType)) {
-        throw new BadRequestException({
-          code: 'INVALID_ENTITY_TYPE',
-          message: `type must be one of ${ALLOWED_ENTITY_TYPES.join(', ')}`,
-        });
-      }
       qb.andWhere('e.type = :type', { type });
     }
-    qb.orderBy('e.mention_count', 'DESC').addOrderBy('e.name', 'ASC');
+    this.applyListOrder(
+      qb,
+      pickSortColumn(ENTITY_SORT_COLUMNS, sort, 'e.mentionCount'),
+      ['e.name', 'e.id'],
+      order,
+    );
 
     const totalItems = await qb.getCount();
     const data = await qb
@@ -200,7 +234,7 @@ export class GraphQueryService {
     query: ListRelationsQuery,
   ): Promise<PaginatedResponseDto<GraphRelation>> {
     await this.assertGraphKb(kbId, workspaceId);
-    const { page = 1, limit = 20, search } = query;
+    const { page = 1, limit = 20, search, sort, order } = query;
 
     const qb = this.relationRepository
       .createQueryBuilder('r')
@@ -214,7 +248,12 @@ export class GraphQueryService {
         { search: `%${search}%` },
       );
     }
-    qb.orderBy('r.weight', 'DESC').addOrderBy('r.predicate', 'ASC');
+    this.applyListOrder(
+      qb,
+      pickSortColumn(RELATION_SORT_COLUMNS, sort, 'r.weight'),
+      ['r.predicate', 'r.id'],
+      order,
+    );
 
     const totalItems = await qb.getCount();
     const data = await qb

@@ -93,7 +93,9 @@ code: ["codebase/backend/src/modules/knowledge-base/knowledge-base.controller.ts
 
 Graph 모드 KB 의 상세 화면에는 **Entity**, **Relation**, **Graph** 탭이 추가돼요.
 
-- Entity / Relation 탭: 추출된 항목을 검색·정렬·삭제할 수 있어요. LLM 추출이 부정확한 항목을 정리하면 다음 검색부터 반영돼요.
+- Entity 탭: 추출된 entity 를 이름으로 검색하고 유형으로 걸러요. 등장 많은 순, 이름순, 유형순으로 정렬하거나 삭제할 수도 있어요.
+- Relation 탭: 추출된 관계를 검색하고 삭제할 수 있어요. 가중치가 큰 관계부터 보여요.
+- 두 탭에서 LLM 추출이 부정확한 항목을 정리하면 다음 검색부터 반영돼요.
 - Graph 탭: 추출된 그래프를 3D / 2D 로 시각화해요. 줌하거나 노드를 호버하면 해당 entity 가 등장한 chunk 미리보기가 떠요.
 - 추출 결과가 마음에 안 들거나 prompt 를 바꿔 다시 만들고 싶으면 KB 상세의 `Re-extract` 액션으로 전체 또는 문서 단위 재추출을 트리거할 수 있어요.
 

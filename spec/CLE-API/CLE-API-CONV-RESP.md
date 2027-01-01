@@ -2,19 +2,19 @@
 id: "CLE-API-CONV-RESP"
 title: "HTTP API 규약 — 응답 형식과 상태 코드"
 type: "convention"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-CONV"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-CONV"]
 area: "CLE-API"
-content_hash: "1b50f9a7fc73ccc8d7e1c8a915fcaade6102cdd421678e6d2c5d5bf5d81795ed"
-read_as: "approved"
-task: null
+content_hash: "6f227a780b4438929610973bdb86ae8881533115a3281db260935b79e512e10f"
+read_as: "approved_fallback"
+task: "CLE-T-M1FA32"
 source_paths: []
-mirror_sha256: "551ffff5912e3099ced0ce9d8ff58647e84576f3f9f2e05681074d8cca6314f0"
-etag: "sha256-45a3860c6179690b24d402cd6772255675273b243e975249f116290f070b9767"
+mirror_sha256: "3fdd528ad6458119c97fa5cf83711c94ced5f1f2616f1163f9d917040dfe1c6c"
+etag: "sha256-de4d7dd54b10fdf0715d94002fd064067f53d12ebe4517bb724d14425673b2b5"
 ---
 ## 개요
 
@@ -139,7 +139,7 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)의 `context.convers
 | 422 | Unprocessable Entity | 비즈니스 로직 에러 |
 | 429 | Too Many Requests | 요청 빈도 제한 초과 |
 | 500 | Internal Server Error | 서버 에러 |
-| 502 | Bad Gateway | **외부 제3자 API**(채팅 채널 provider 등) 호출 실패. 다시 시도할 수 있다. 코드: `CHAT_CHANNEL_SETUP_FAILED`(채팅 채널 `setupChannel` 실패, [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)), MCP [도구 목록 조회](../CLE-INT/CLE-INT-MCP-CONN.md#도구-목록-조회) 실패. 아래 `503` 과 구분한다. `502` 는 외부 제3자, `503` 은 우리 인프라다. `WEBAUTHN_DISABLED` 의 `503` 예외는 `503` 행에 있다. 노드 출력 안의 `statusCode` 와는 다른 축이다. 그쪽은 HTTP Request 노드가 받은 응답 상태이고 이 표는 우리 API 가 클라이언트에 주는 상태다 |
+| 502 | Bad Gateway | **외부 제3자 API**(채팅 채널 provider 등) 호출 실패. 다시 시도할 수 있다. `400` 을 쓰는 예외는 [규칙 11](CLE-API-CONV.md#규칙) 에 있다. 코드: `CHAT_CHANNEL_SETUP_FAILED`(채팅 채널 `setupChannel` 실패, [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)), MCP [도구 목록 조회](../CLE-INT/CLE-INT-MCP-CONN.md#도구-목록-조회) 실패. 우리 인프라 장애는 `503` 이다. `WEBAUTHN_DISABLED` 예외는 `503` 행에 있다. 노드 출력 안의 `statusCode` 와는 다른 축이다. 그쪽은 HTTP Request 노드가 받은 응답 상태이고 이 표는 우리 API 가 클라이언트에 주는 상태다 |
 | 503 | Service Unavailable | 상위 의존성(Redis 등)의 일시 장애나 처리 대기열 포화로 요청을 받을 수 없다. 다시 시도할 수 있다. 코드: `SERVER_SHUTTING_DOWN`(SIGTERM 뒤 수동 실행 진입점의 새 실행 거부)·`EXECUTION_ENQUEUE_FAILED`(재개 메시지 발행 실패로 취소·재개 명령 미수락)·`SERVICE_UNAVAILABLE`(발생 조건은 [시스템 절](CLE-API-ERRCODES-SYSVAL.md#61-시스템)이 정한다). 채팅 채널 인바운드의 `/start` 도 기존 실행 취소가 `EXECUTION_ENQUEUE_FAILED` 로 실패하면 `202` 대신 이 `503` 을 그대로 돌려주고 새 실행을 시작하지 않는다([채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md)). 채팅 채널 인바운드의 `/cancel` 과 진행 중인 대화의 입력(재개 명령)은 큐에 넣지 못해도 이 `503` 을 돌려주지 않는다. `202` 로 답하고 채널 건강도를 `degraded` 로 둔다([채팅 채널 「인바운드 HTTP 응답 계약」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-http-응답-계약)). 나머지 코드 정의는 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) 의 WebSocket 명령 절이다. 예외로 `WEBAUTHN_DISABLED`(Passkey 환경 변수 미설정, [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md#passkey-기능-켜기와-환경-변수))도 이 상태를 쓴다. 일시 장애가 아니라 서버 설정으로 꺼진 기능의 응답이다. 이 코드는 운영자가 설정을 바꿀 때까지 회복되지 않는다. 로그인(`POST /api/auth/login`)도 Passkey 만 등록하고 TOTP 가 꺼진 계정을 이 코드로 거부한다. 클라이언트는 다시 시도하지 않는다. Passkey 설정 화면은 가용성 조회 결과로 기능을 숨긴다. 로그인 화면은 이 코드를 받으면 안내 문구를 보여 준다 |
 
 ## 8. 페이지네이션

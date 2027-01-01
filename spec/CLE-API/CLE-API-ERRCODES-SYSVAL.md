@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-SYSVAL"
 title: "에러 코드 카탈로그 — 시스템 · 유효성 검증"
 type: "convention"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "174c76c6ec53c2d80476ed35c154ec25160c233b2251e5d6560ecbc5a82bac56"
+content_hash: "8ca85ef4e9255ccc2079381567b61686ecac9f85ff54a234d6fd71a4225cfc41"
 read_as: "approved_fallback"
-task: "CLE-T-061X9H"
+task: "CLE-T-M1FA32"
 source_paths: []
-mirror_sha256: "dea1a8ef2b5eb179fe5ae1a9d1b504d844dbca10c04384d51acda16dc9bc24ab"
-etag: "sha256-2a47d7f5c7ab3d2b37e91440341ce647dd172750115065f95deba54f77f60c82"
+mirror_sha256: "4e7f3ca04b1e42889e3fccbb8750e2b2af59204b1efd18397a58dd6c4668deb4"
+etag: "sha256-1c691782aa662106fb100affc4e9cc9a85e6450bc48451d4b84cfa32ea4f86e4"
 ---
 ## 개요
 
@@ -75,6 +75,7 @@ etag: "sha256-2a47d7f5c7ab3d2b37e91440341ce647dd172750115065f95deba54f77f60c82"
 |------|--------|------|-----------|
 | `KB_REEXTRACT_IN_PROGRESS` | 409 | 지식 저장소 전체 재추출(`re-extract`)의 동시 호출을 `reextract_status` 컬럼 원자 compare-and-swap 으로 막음(재임베딩 잠금과 같은 형태) | [Graph RAG](../CLE-KB/CLE-KB-GRAPH.md) |
 | `KB_REEMBED_IN_PROGRESS` | 409 | 지식 저장소 전체 재임베딩(`re-embed`)의 동시 호출을 `reembed_status` 컬럼 원자 compare-and-swap 으로 막음(`embedding_dimension` 도 NULL 로 초기화) | [문서 임베딩](../CLE-KB/CLE-KB-EMBED.md) |
+| `EMBEDDING_PROBE_FAILED` | 400 | 임베딩 테스트(`embedding-probe`)에서 프로바이더 호출이 실패했거나 빈 벡터가 옴. 정리한 메시지를 보인다 | [지식 저장소 관리](../CLE-KB/CLE-KB-MANAGE.md#임베딩-테스트) |
 
 ## Rationale
 

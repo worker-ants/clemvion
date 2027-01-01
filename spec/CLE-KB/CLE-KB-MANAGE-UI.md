@@ -2,19 +2,19 @@
 id: "CLE-KB-MANAGE-UI"
 title: "지식 저장소 관리 — 화면"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-MANAGE"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-MANAGE"]
 area: "CLE-KB"
-content_hash: "470163c46bf1de6565aa52409d967cacd6877740731451b1cc57767c1a35898c"
+content_hash: "129a8aded974e56c395bfb969b963986adac4fba727dbec02eab90c5c5c7ce48"
 read_as: "approved_fallback"
-task: "CLE-T-VF6WE6"
+task: "CLE-T-M1FA32"
 source_paths: ["spec/2-navigation/5-knowledge-base.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md"]
-mirror_sha256: "6d68379f25eaf646ed92200fcc5c9a0a77f793972516204a1641bbb07741eb0f"
-etag: "sha256-08a11009409320ce2f7b9817ab3c5160302a7005a1db7440ae55ed253cc08f4b"
+mirror_sha256: "f87bc74053843031fcfcef1d455c86313a8bfc5176588841c27e2770841ff4ae"
+etag: "sha256-dd52df25d324f385d7f00e1aa24605a51b8a1b7efe9bcc3651d5dbb832f2d408"
 ---
 > 구현 상태: 부분 구현 (화면은 구현됨, PRD 요구사항 일부 미구현) · 원문: `spec/2-navigation/5-knowledge-base.md`, `spec/2-navigation/_product-overview.md` (§3.5), `spec/4-nodes/4-integration/_product-overview.md` (§3), `spec/4-nodes/3-ai/_product-overview.md` (§3.5) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -173,9 +173,11 @@ Graph 지식 저장소의 상세 화면에만 그래프 통계와 탐색 영역�
 
 | 화면 | 설명 |
 |---|---|
-| Entity 목록 | 이름, 타입, 등장 횟수 열. 검색, 정렬, 개별 삭제. `(name, type)` 을 누르면 등장 청크 목록 창이 열린다 |
+| Entity 목록 | 이름, 유형, 등장 횟수 열. 검색, 유형 필터, 정렬(등장 많은 순이 기본, 이름순, 유형순), 개별 삭제. `(name, type)` 을 누르면 등장 청크 목록 창이 열린다 |
 | Relation 목록 | head, predicate, tail, weight. 검색, 개별 삭제. 근거 청크를 누르면 미리보기 창이 열린다 |
 | 문서 상세 미리보기 | 청크별 Entity 목록을 칩으로 보여 준다 |
+
+두 목록은 불러오지 못하면 빈 목록 안내 대신 오류 문구를 보여 준다.
 
 ### P2: 그래프 시각화
 

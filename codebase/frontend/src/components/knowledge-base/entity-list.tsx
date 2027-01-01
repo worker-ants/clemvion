@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   knowledgeBasesApi,
   type GraphEntity,
+  type EntitySortField,
   type EntityType,
 } from "@/lib/api/knowledge-bases";
 import { normalizePagedResponse } from "@/lib/api/paginated";
@@ -29,6 +30,17 @@ const ENTITY_TYPES: EntityType[] = [
   "other",
 ];
 
+/** 정렬 선택지. 서버 허용 목록은 `name` · `type` · `mention_count` 이고 기본은 등장 횟수 내림차순이다. */
+const SORT_OPTIONS = {
+  mentionsDesc: { sort: "mention_count", order: "desc" },
+  nameAsc: { sort: "name", order: "asc" },
+  typeAsc: { sort: "type", order: "asc" },
+} as const satisfies Record<
+  string,
+  { sort: EntitySortField; order: "asc" | "desc" }
+>;
+type SortKey = keyof typeof SORT_OPTIONS;
+
 interface EntityListProps {
   kbId: string;
 }
@@ -39,17 +51,19 @@ export function EntityList({ kbId }: EntityListProps) {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<EntityType | "">("");
+  const [sortKey, setSortKey] = useState<SortKey>("mentionsDesc");
   const [deleteTarget, setDeleteTarget] = useState<GraphEntity | null>(null);
   const [previewTarget, setPreviewTarget] = useState<GraphEntity | null>(null);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["kb-entities", kbId, page, search, typeFilter],
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["kb-entities", kbId, page, search, typeFilter, sortKey],
     queryFn: async () => {
       const body = await knowledgeBasesApi.getEntities(kbId, {
         page,
         limit: PAGE_SIZE,
         search: search || undefined,
         type: typeFilter || undefined,
+        ...SORT_OPTIONS[sortKey],
       });
       return normalizePagedResponse<GraphEntity>(body, page);
     },
@@ -93,11 +107,27 @@ export function EntityList({ kbId }: EntityListProps) {
             setPage(1);
           }}
           className="w-auto"
+          aria-label={t("knowledgeBases.entityTypeFilterLabel")}
         >
           <option value="">{t("knowledgeBases.entityAllTypes")}</option>
           {ENTITY_TYPES.map((type) => (
             <option key={type} value={type}>
               {type}
+            </option>
+          ))}
+        </NativeSelect>
+        <NativeSelect
+          value={sortKey}
+          onChange={(e) => {
+            setSortKey(e.target.value as SortKey);
+            setPage(1);
+          }}
+          className="w-auto"
+          aria-label={t("knowledgeBases.entitySortLabel")}
+        >
+          {(Object.keys(SORT_OPTIONS) as SortKey[]).map((key) => (
+            <option key={key} value={key}>
+              {t(`knowledgeBases.entitySort.${key}`)}
             </option>
           ))}
         </NativeSelect>
@@ -107,6 +137,13 @@ export function EntityList({ kbId }: EntityListProps) {
         <div className="flex justify-center py-8">
           <Loader2 className="h-5 w-5 animate-spin text-[hsl(var(--muted-foreground))]" />
         </div>
+      ) : isError && !data ? (
+        <p
+          role="alert"
+          className="py-8 text-center text-sm text-[hsl(var(--destructive))]"
+        >
+          {t("knowledgeBases.entityLoadFailed")}
+        </p>
       ) : entities.length === 0 ? (
         <p className="py-8 text-center text-sm text-[hsl(var(--muted-foreground))]">
           {t("knowledgeBases.entityEmpty")}

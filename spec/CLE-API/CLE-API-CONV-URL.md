@@ -2,19 +2,19 @@
 id: "CLE-API-CONV-URL"
 title: "HTTP API 규약 — URL 과 요청"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-CONV"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-CONV"]
 area: "CLE-API"
-content_hash: "3a1474d190bef756ea6e043d79beb4dd9c2e43ce7e70805a9a6383564c5a9231"
+content_hash: "88cc1c3de96c745ecdf98644cc4cfec6611f30c6e5d9e61666e114c5eb308c57"
 read_as: "approved_fallback"
-task: "CLE-T-Y9P0GB"
+task: "CLE-T-M1FA32"
 source_paths: []
-mirror_sha256: "dfb9f54bc892f206455209fc5b5e082d46f0a4a8d335a752d7410a8549120a37"
-etag: "sha256-a951227acc113ee8416cd9ac12f4adcde4a2d1a2fd3b544923ac38f69f42c793"
+mirror_sha256: "9c652971492029371d184b44e32810b1444006b2172449417937de3fb768a79c"
+etag: "sha256-b32034e5286ee0a031863677375634c8fbdb6b31be25290d97acc4c263edc8e1"
 ---
 ## 개요
 
@@ -39,7 +39,7 @@ etag: "sha256-a951227acc113ee8416cd9ac12f4adcde4a2d1a2fd3b544923ac38f69f42c793"
 | 중첩은 2단계까지. 자원 이름의 수로 센다. 끝에 붙는 자원 액션은 세지 않는다 | `/api/knowledge-bases/:id/documents`, `/api/procedure-books/:id/versions/:version/restore` |
 | 3단계 이상은 최상위로 분리 | `/api/documents/:docId` (필요할 때) |
 | **자원 액션**: `/api/{resource}/{id}/{action}` 의 마지막 세그먼트는 자원이 아니라 동사(구)다. 앞 경로가 가리키는 자원에 가하는 동작이다. 케밥 케이스 복합 동사구도 포함한다(`run-now`, `transfer-ownership`, `set-default`). 목적어는 경로에 두고 액션 이름에 넣지 않는다. `/workflows/:id/nodes/:nodeId/execute` 가 맞고 `/workflows/:id/execute-node` 는 틀리다. Boolean 상태 필드의 단순 토글에는 이 형태를 쓰지 않는다(§12.1) | `/executions/:id/stop`, `/schedules/:id/run-now`, `/workflows/:id/nodes/:nodeId/execute` |
-| **컬렉션 수준 액션**: `/api/{resource}/{action}` 의 마지막 세그먼트는 동사(구)이고 자원 id 가 없다. 저장된 자원 하나가 아니라 컬렉션에 딸린 동작이다. 아직 저장하지 않은 입력을 검사 · 시험 · 미리 보기하거나 외부 흐름을 시작할 때 쓰고, 결과를 자원으로 남기지 않는다. 공급자나 흐름마다 다른 동작은 그 이름을 동사 앞 세그먼트에 둔다(`cafe24/precheck`, `oauth/begin`). 이미 있는 자원의 상태를 바꾸는 동작은 이 행에 들지 않는다. 여러 건을 한꺼번에 바꾸는 일괄 동작도 마찬가지다(아래 「인앱 알림의 일괄 동작」 예외). 예시 가운데 `preview-models` · `embedding-probe` 는 동사에 목적어를 붙인 기존 이름이다. 새 경로는 동사(구)만 쓰고 이 둘을 선례로 삼지 않는다. 근거는 Rationale 「컬렉션 수준 액션 · 벤더 등록 경로 · 관측 뷰를 §2.2 에 적었다」 | `POST /api/integrations/preview-test`, `POST /api/integrations/oauth/begin`, `GET /api/integrations/cafe24/precheck`, `GET /api/integrations/makeshop/precheck`, `POST /api/model-configs/preview-models`, `POST /api/knowledge-bases/embedding-probe` |
+| **컬렉션 수준 액션**: `/api/{resource}/{action}` 의 마지막 세그먼트는 동사(구)이고 자원 id 가 없다. 저장된 자원 하나가 아니라 컬렉션에 딸린 동작이다. 아직 저장하지 않은 입력을 검사 · 시험 · 미리 보기하거나, 검색 조건을 본문으로 받아 조회하거나, 외부 흐름을 시작할 때 쓰고, 결과를 자원으로 남기지 않는다. 공급자나 흐름마다 다른 동작은 그 이름을 동사 앞 세그먼트에 둔다(`cafe24/precheck`, `oauth/begin`). 이미 있는 자원의 상태를 바꾸는 동작은 이 행에 들지 않는다. 여러 건을 한꺼번에 바꾸는 일괄 동작도 마찬가지다(아래 「인앱 알림의 일괄 동작」 예외). 예시 가운데 `preview-models` · `embedding-probe` 는 동사에 목적어를 붙인 기존 이름이다. 새 경로는 동사(구)만 쓰고 이 둘을 선례로 삼지 않는다. 근거는 Rationale 「컬렉션 수준 액션 · 벤더 등록 경로 · 관측 뷰를 §2.2 에 적었다」 | `POST /api/integrations/preview-test`, `POST /api/integrations/oauth/begin`, `GET /api/integrations/cafe24/precheck`, `GET /api/integrations/makeshop/precheck`, `POST /api/model-configs/preview-models`, `POST /api/knowledge-bases/embedding-probe`, `POST /api/knowledge-bases/search` |
 | **예외: RPC 형태 하위 채널 액션** `/api/{resource}/{id}/{channel}/{action}`. 자원 자체가 아닌 하위 채널에 가하는 부수 동작(`rotate-*`, `revoke-*`, `disable-*`, `switch` 등)이다. URL 만으로 자원·채널·동작을 식별할 수 있어야 해서 허용한다. 자원 액션에 `{channel}` 이 하나 더 끼는 자매 형태다. `/api/users/me` 의 `me` 는 로그인한 사용자 id 의 별칭이다. 그래서 이메일 변경 `/api/users/me/email-change/{action}` 도 이 형태다(채널 `email-change`) | `/api/triggers/:id/notification/rotate-secret`, `/api/triggers/:id/interaction/revoke-token`, `/api/triggers/:id/chat-channel/rotate-bot-token`, `/api/auth/workspaces/:id/switch`, `/api/users/me/email-change/request` |
 | **예외: 인증 family 전용 네임스페이스** `/api/external/{resource}`. 로그인 세션·워크스페이스 인증이 아니라 실행 단위 토큰(per_execution token, `iext_*`) 같은 인터랙션 토큰으로만 접근하는 별도 인증 family 다. 같은 자원이라도 인증 주체와 호출하는 쪽이 달라 경로를 나눈다. 규칙 위반이 아니라 명시한 예외다. 상세는 [External Interaction API](../CLE-IX/CLE-EIA.md), 요청 빈도 제한은 [§7](CLE-API-CONV-RATE.md#7-요청-빈도-제한), 부재 표현은 [§5.5](CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략) | `/api/external/executions/:id`, `/api/external/executions/:id/interact` |
 | **예외: 인증 상태 전이와 capability 액션** `/api/auth/{action}`. 자원 CRUD 가 아니라 인증 상태 전이(자격 검증, 로그인·로그아웃·토큰 갱신, 비밀번호 재설정, 2단계 인증 등록·해제)이거나 그 전이에 필요한 읽기 전용 capability 조회(OAuth 시작, WebAuthn 가용성)다. 조작할 자원이 없거나(로그인) 자원을 노출하면 안 되므로(비밀번호 재설정 토큰) 복수형 명사로 표현할 수 없다. 2단계 인증 수단 관리(Passkey credential 목록 · 수정 · 삭제, `/api/auth/2fa/webauthn/credentials[/:id]`)도 이 묶음이다. 삭제가 `DELETE` 대신 `POST …/:id/delete` 인 것은 아래 「본문을 받아야 하는 삭제」 행이 정한다. 로그인 세션 목록 · 강제 종료는 아래 행이다. `/api/auth/workspaces/:id/switch` 는 RPC 형태 예외 쪽이다. 상세는 [가입과 로그인](../CLE-ACCT/CLE-ACCT-SIGNIN.md) | `/api/auth/login`, `/api/auth/refresh`, `/api/auth/2fa/verify`, `/api/auth/oauth/:provider` |
@@ -103,11 +103,10 @@ Authorization: Bearer {access-token}   (payload.activeWorkspaceId)
 | order | `asc` / `desc` | 정렬 방향 | `desc` |
 | search | String | 검색 키워드 | 없음 |
 
-`sort` · `order` 는 아래 세 규칙으로 처리한다. 근거는 Rationale 「목록 정렬 값의 공통 처리를 §4.1 에 적었다」에 있다.
+`sort` · `order` 는 아래 두 규칙으로 처리한다. 근거는 Rationale 「목록 정렬 값의 공통 처리를 §4.1 에 적었다」에 있다.
 
 1. **형식이 틀리면 400 이다**: `sort` 가 영문자로 시작하는 영문자 · 숫자 · `_` 64자 이하가 아니거나 `order` 가 `asc` · `desc` 가 아니면 공통 쿼리 DTO 가 400 `VALIDATION_ERROR` 로 막는다. 그래서 정렬 값이 SQL 식별자로 들어가는 길은 목록 구현과 관계없이 닫혀 있다.
 2. **허용 목록 밖의 값은 기본 정렬로 폴백한다**: 형식은 맞지만 그 목록이 정렬에 쓰지 않는 값은 거부하지 않고 그 목록의 기본 정렬 컬럼으로 정렬한다. `order` 는 그대로 반영한다. 허용 목록과 기본 컬럼은 목록마다 그 스펙이 정한다. 대부분 `created_at` 이고 실행 목록은 `started_at` 이다. 정렬과 무관하게 늘 앞에 두는 항목이 있으면 그것도 그 목록의 스펙이 정한다(예: [모델 설정](../CLE-AI/CLE-AI-MODELS.md) 목록의 기본 설정).
-3. **정렬을 반영하지 않는 목록이 있다**: 지식 저장소의 그래프 Entity · Relation 목록은 `sort` · `order` 를 받기만 하고 등장 횟수 · 가중치 내림차순으로 돌려준다. 두 목록을 규칙 2 에 맞추는 일은 NERV Task `CLE-T-M1FA32` 가 맡는다.
 
 ### 4.2 필터 파라미터
 
@@ -229,6 +228,7 @@ NERV Task `CLE-T-SRXR5W` · `CLE-T-62B0J9` 와 `CLE-T-B9CRCF` 6번 항목을 한
 - **부모마다 하나뿐인 하위 자원은 행을 따로 두었다(2026-12-27).** 실행의 절차 추적(`sop-trace`)과 절차집의 보강함(`inbox`)은 하나뿐이라 단수라는 점만 관측 뷰와 같다. 경로가 부모 id 아래에 있고 보강함은 상태를 바꾸는 요청도 받으므로 관측 뷰 행에 넣지 않았다.
 - **통합 관리의 기존 이름 네 개는 notifications 행처럼 «선례로 삼지 않는다» 로 적었다.** 동작에는 문제가 없고 프런트엔드와 문서가 이미 쓰는 이름이다.
 - **시스템 전역 API 예외에 전제를 적었다(`CLE-T-62B0J9`).** 가드가 멤버십을 보지 않는 것은 라우트가 워크스페이스 데코레이터를 하나도 쓰지 않기 때문이다. 이 전제가 없으면 «전역 API 는 `X-Workspace-Id` 를 무시한다» 가 데코레이터를 붙인 라우트에도 맞는 말로 읽힌다. §2.3 의 경로 파라미터 예외에 `@WorkspaceId()` 를 함께 쓸 때의 단서를 더한 것도 같은 이유다.
+- **본문으로 조건을 받는 조회를 컬렉션 수준 액션에 넣었다(2027-01-01, `CLE-T-FHP26P`).** `POST /api/knowledge-bases/search` 는 여러 지식 저장소를 한 번에 찾으므로 경로에 붙일 id 가 하나로 정해지지 않는다. 검색어와 저장소 id 목록이 길어 본문으로 받고, 저장하는 것이 없다. `GET` 쿼리로 옮기는 안은 검색어가 접근 로그의 주소에 남고 길이 제한에 걸릴 수 있어 고르지 않았다.
 
 기각한 대안은 두 가지다.
 
@@ -244,6 +244,7 @@ NERV Task `CLE-T-9YZ9BN` 의 정리다. 트리거 목록 정렬을 구현하면�
 - **폴백을 고른 이유**: 목록마다 거부 기준이 다르면 클라이언트가 화면마다 다른 에러를 다뤄야 한다. 형식 검사는 규칙 1 이 이미 400 으로 막으므로 폴백해도 주입 위험은 없다.
 - **고정 정렬 목록을 규칙 3 으로 남겼다**: 2026-11-19 측정에서 네 모듈이 `sort` 를 반영하지 않았다. 구현을 바꾸는 일은 문서 정리와 범위가 달라 `CLE-T-1G6VGJ` 로 떼었다. 그 Task 가 끝나면 규칙 3 을 고친다.
 - **규칙 3 을 그래프 목록 둘로 줄였다**(2026-11-28): `CLE-T-1G6VGJ` 가 통합 · 모델 설정 · 지식 저장소 · 문서 · 인증 설정 목록에 규칙 2 를 넣었다. 기본 요청(`created_at` `desc`)의 결과는 그대로다. 같은 문제가 있는 그래프 목록 둘은 그 Task 본문의 범위 밖이라 `CLE-T-M1FA32` 로 떼었다. 모델 설정 목록은 기본 설정을 정렬과 무관하게 맨 앞에 둔다. 화면이 기본 설정 카드를 늘 첫 자리에 그리기 때문이다.
+- **규칙 3 을 없앴다**(2027-01-01): `CLE-T-M1FA32` 가 그래프 목록 둘에도 규칙 2 를 넣어 고정 정렬 목록이 남지 않았다.
 
 기각한 대안은 허용 밖 값을 400 으로 거부하는 안이다. 2026-11-19 에 이미 폴백하던 여섯 목록(트리거 · 스케줄 · 워크플로우 · 실행 · 감사 로그 · 알림)의 동작을 바꿔야 하고, 클라이언트가 목록마다 새 에러를 다뤄야 한다.
 
