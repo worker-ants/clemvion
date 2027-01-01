@@ -1757,6 +1757,31 @@ describe('AiTurnExecutor', () => {
       expect(result.status).toBe('ended');
     });
 
+    describe('`result.response`', () => {
+      const SYSTEM = { role: 'system', content: '지시문' };
+      const USER = { role: 'user', content: '질문' };
+      const ASSISTANT = { role: 'assistant', content: '답변' };
+      const TOOL = { role: 'tool', content: '도구 결과', toolCallId: 'call-1' };
+
+      it.each([
+        ['시스템 메시지만 있으면 빈 문자열', [SYSTEM], ''],
+        ['메시지가 없으면 빈 문자열', [], ''],
+        ['고객 메시지로 끝나면 그 글', [SYSTEM, USER], '질문'],
+        ['답변으로 끝나면 그 글', [SYSTEM, USER, ASSISTANT], '답변'],
+        ['도구 결과로 끝나면 그 글', [SYSTEM, USER, TOOL], '도구 결과'],
+      ])('%s이다', (_label, messages, expected) => {
+        for (const endReason of ['user_ended', 'error'] as const) {
+          const { output } = buildExecutor().endMultiTurnConversation(
+            { ...endState(), messages },
+            endReason,
+            endReason === 'error' ? { code: 'X', message: 'x' } : undefined,
+          ) as { output: { result: Record<string, unknown> } };
+          expect(output.result.response).toBe(expected);
+          expect(output.result.messages).toEqual(messages);
+        }
+      });
+    });
+
     it('상태에 쌓인 토큰 · 도구 호출 · 참조를 meta 에 싣는다', () => {
       const ragSources = [{ chunkId: 'chunk-1', documentName: '배송 안내' }];
       const ragLastDiagnostics = {
