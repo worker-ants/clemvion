@@ -28,17 +28,17 @@ vi.mock("../../node-definitions", async () => {
   const { NODE_CAPABILITIES } = await import("@/test/node-capabilities");
   return {
     getNodeDefinition: (type: string) => {
-      const defs: Record<string, { category: string }> = {
+      const defs: Record<string, { category: string } | undefined> = {
         carousel: { category: "presentation" },
         form: { category: "presentation" },
         ai_agent: { category: "ai" },
         manual_trigger: { category: "trigger" },
       };
       return {
-          category: "unknown",
-          ...defs[type],
-          ...NODE_CAPABILITIES[type],
-        };
+        category: "unknown",
+        ...defs[type],
+        ...NODE_CAPABILITIES[type],
+      };
     },
   };
 });

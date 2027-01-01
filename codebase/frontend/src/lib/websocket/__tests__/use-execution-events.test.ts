@@ -48,7 +48,7 @@ vi.mock("../../node-definitions", async () => {
   const { NODE_CAPABILITIES } = await import("@/test/node-capabilities");
   return {
     getNodeDefinition: (type: string) => {
-      const defs: Record<string, { category: string }> = {
+      const defs: Record<string, { category: string } | undefined> = {
         table: { category: "presentation" },
         chart: { category: "presentation" },
         form: { category: "presentation" },
@@ -57,10 +57,10 @@ vi.mock("../../node-definitions", async () => {
         manual_trigger: { category: "trigger" },
       };
       return {
-          category: "unknown",
-          ...defs[type],
-          ...NODE_CAPABILITIES[type],
-        };
+        category: "unknown",
+        ...defs[type],
+        ...NODE_CAPABILITIES[type],
+      };
     },
   };
 });
