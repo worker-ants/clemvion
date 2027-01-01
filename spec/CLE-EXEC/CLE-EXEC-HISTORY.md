@@ -2,19 +2,19 @@
 id: "CLE-EXEC-HISTORY"
 title: "실행 내역"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
 requirements: ["REQ-EXHIST-001", "REQ-EXHIST-002", "REQ-EXHIST-003", "REQ-EXHIST-004", "REQ-EXHIST-005", "REQ-EXHIST-006", "REQ-EXHIST-007", "REQ-EXHIST-008", "REQ-EXHIST-009", "REQ-EXHIST-010", "REQ-EXHIST-011", "REQ-EXHIST-012", "REQ-EXHIST-013", "REQ-EXHIST-014", "REQ-EXHIST-015", "REQ-EXHIST-016", "REQ-EXHIST-017", "REQ-EXHIST-018", "REQ-EXHIST-019", "REQ-EXHIST-020", "REQ-EXHIST-021", "REQ-EXHIST-022", "REQ-EXHIST-023", "REQ-EXHIST-024", "REQ-EXHIST-025", "REQ-EXHIST-026", "REQ-EXHIST-027", "REQ-EXHIST-028", "REQ-EXHIST-029", "REQ-EXHIST-030", "REQ-EXHIST-031", "REQ-EXHIST-032", "REQ-EXHIST-033", "REQ-EXHIST-034", "REQ-EXHIST-035", "REQ-EXHIST-036", "REQ-EXHIST-037", "REQ-EXHIST-038", "REQ-EXHIST-039", "REQ-EXHIST-040", "REQ-EXHIST-041", "REQ-EXHIST-042", "REQ-EXHIST-043", "REQ-EXHIST-044", "REQ-EXHIST-045"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "560c0793c695ccf78460c915fb4ac8fed869831f50d843e785700e302b247255"
+content_hash: "b4cd4df933591f1a549984d394bdcd7697cdbfb8d926a3d989a3aea128f00a3a"
 read_as: "approved_fallback"
-task: "CLE-T-B87H23"
+task: "CLE-T-8EVR3H"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/2-navigation/_product-overview.md"]
-mirror_sha256: "8657a70ecd03692ffb6f446b5bbb991d2540b7792ed96b7083ffbfe2332b7f4a"
-etag: "sha256-d4343dd7d8a0dbc8c370642ff6a18606772ff8678c3c96f41f1c5458b1465b6e"
+mirror_sha256: "b937591cba4f8c528d5260fd78f04141bd96acb5e10b3e414c34a06b93ea63e2"
+etag: "sha256-b2a6b4fe73ab7e22bc889461a42e9a6bb58e57acc98af1ac132fe9a8d88d6db8"
 ---
 > 구현 상태: 구현됨 (EH-DETAIL-12 여러 노드 대화 재구성 보기만 v2 미구현) · 원문: `spec/2-navigation/14-execution-history.md`, `spec/2-navigation/_product-overview.md` (§3.15 Execution History) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -117,7 +117,7 @@ etag: "sha256-d4343dd7d8a0dbc8c370642ff6a18606772ff8678c3c96f41f1c5458b1465b6e"
 | POST | `/api/executions/:id/re-run` | 원본 실행을 바탕으로 새 실행 시작 | EH-DETAIL-10. 명세는 [재실행](CLE-EXEC-RERUN.md) |
 | GET | `/api/executions/:id/chain` | 같은 체인의 모든 실행을 시간순으로 반환 | EH-DETAIL-11. 명세는 [재실행](CLE-EXEC-RERUN.md) |
 
-`GET /api/executions/:id` 는 따로 `@Roles` 게이트가 없어 워크스페이스 멤버 전원(뷰어 포함)이 조회한다. 응답의 `Execution.error`·`nodeExecutions[].error`·`config` 등은 응답 단계에서 마스킹된다. 기준은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이다.
+`GET /api/executions/:id` 는 따로 `@Roles` 게이트가 없어 워크스페이스 멤버 전원(뷰어 포함)이 조회한다. 응답의 `Execution.error`·`nodeExecutions[].error`·`config` 등은 응답 단계에서 마스킹된다. 두 `error` 는 자격 증명 없는 DB 연결 문자열도 가린다. 기준은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이다.
 
 체인 조회와 재실행의 권한은 [재실행](CLE-EXEC-RERUN.md) 이 정한다. 화면 표시 조건은 [역할별 표시](CLE-EXEC-HISTORY-UI.md#역할별-표시) 다.
 

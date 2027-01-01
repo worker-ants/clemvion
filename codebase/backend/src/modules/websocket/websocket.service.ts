@@ -19,6 +19,7 @@ import {
 } from '../../nodes/core/node-output-allowlist';
 import {
   DEPTH_MASK_MARKER,
+  deepRedactErrorSecrets,
   deepRedactSecretsPreserving,
   KEY_MASK_MARKER,
 } from '../../shared/utils/sanitize-error-message';
@@ -108,6 +109,22 @@ export const MAX_SANITIZE_DEPTH = 10;
 const WIRE_PRESERVED_FIELDS: ReadonlySet<string> = new Set(
   EXTERNAL_STRIPPED_FIELDS,
 );
+
+/**
+ * 노드 이벤트의 최상위 `error` 에 오류 표면 마스커를 건다.
+ *
+ * 실행 REST 의 `nodeExecutions[].error`(`redactStoredErrorForResponse`)와 받는 사람이 같아서
+ * 자격 증명 없는 DB 연결 문자열도 `***` 로 가린다(CLE-API-EGRESS §1.3). `input` · `output` 같은
+ * 다른 필드는 사용자 데이터라 {@link WebsocketService.maskWireEnvelope} 의 공용 기준만 받는다.
+ *
+ * @returns `error` 가 없거나 바뀌지 않으면 입력과 같은 참조.
+ */
+function maskNodeEventError(
+  payload: Record<string, unknown>,
+): Record<string, unknown> {
+  const masked = deepRedactErrorSecrets(payload.error);
+  return masked === payload.error ? payload : { ...payload, error: masked };
+}
 
 /** {@link MaskedWireEnvelope} 의 표지. 값이 없는 `declare` 라 런타임 코드가 생기지 않는다. */
 declare const maskedWireEnvelopeBrand: unique symbol;
@@ -502,12 +519,15 @@ export class WebsocketService {
     const channel = `execution:${executionId}`;
     const sanitizedPayload = sanitizePayloadForWs(payload);
     const seq = await this.seqAllocator.next(executionId);
+    const body = (
+      sanitizedPayload && typeof sanitizedPayload === 'object'
+        ? sanitizedPayload
+        : { data: sanitizedPayload }
+    ) as Record<string, unknown>;
     const wireEnvelope = this.maskWireEnvelope({
       executionId,
       nodeId,
-      ...((sanitizedPayload && typeof sanitizedPayload === 'object'
-        ? sanitizedPayload
-        : { data: sanitizedPayload }) as Record<string, unknown>),
+      ...maskNodeEventError(body),
       seq,
       timestamp: new Date().toISOString(),
     });
@@ -553,6 +573,8 @@ export class WebsocketService {
    * {@link WIRE_PRESERVED_FIELDS} 참조. 이 예외가 없으면 WS §Rationale 의 strip-only
    * 결정이 *"값-레벨 마스킹은 에디터 디버깅 가치를 훼손한다"* 며 기각한 상태가 된다.
    * fanout 에서는 그 필드가 통째로 제거되므로 외부 노출은 늘지 않는다.
+   *
+   * 노드 이벤트의 최상위 `error` 는 이 함수 앞에서 {@link maskNodeEventError} 가 DB 연결 문자열까지 가린다.
    *
    * @returns 마스킹된 **새 envelope** (`deepRedactSecretsPreserving` 의 copy-on-change 라
    *   바뀐 것이 없으면 같은 참조). 입력은 변이되지 않는다. 반환 타입
