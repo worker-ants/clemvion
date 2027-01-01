@@ -10,6 +10,7 @@ import {
   evaluateCondition,
   compileRegexCache,
 } from '../../core/condition-evaluator.util.js';
+import { resolveStablePortId } from '../../core/port-id.util.js';
 import { switchNodeMetadata } from './switch.schema.js';
 type CaseValueType = 'string' | 'number' | 'boolean';
 type SwitchMode = 'value' | 'expression';
@@ -143,7 +144,9 @@ export class SwitchHandler implements NodeHandler {
           matchedCaseIndex: matchedIndex,
           ...valueMeta,
         },
-        port: matchedCase.id,
+        // 연결선은 화면의 포트 ID 로 저장된다. 형식에 맞지 않는 케이스 ID 는 화면과 같은 순번 ID 로 고른다
+        // (CLE-NODE-ARCH 「포트 정의 (PortDef)」). `meta.matchedCase` 에는 설정에 적힌 ID 를 그대로 싣는다.
+        port: resolveStablePortId(matchedCase.id, `case_${matchedIndex}`),
       };
     }
 

@@ -1,10 +1,7 @@
 /**
- * 노드 설정에서 출력 포트 ID 를 정하는 규칙. 에디터 캔버스, AI 어시스턴트, 순환 경고, 백엔드 텍스트 분류기
- * 핸들러가 함께 쓴다. 한쪽만 다른 ID 를 내면 저장된 연결선이 실행이 고른 포트와 이어지지 않는다.
+ * 노드 설정에서 출력 포트 ID 를 정하는 규칙. 에디터 캔버스, AI 어시스턴트, 순환 경고와 포트를 고르는 백엔드
+ * 핸들러(Switch · 텍스트 분류기 · AI 에이전트)가 함께 쓴다. 한쪽만 다른 ID 를 내면 저장된 연결선이 실행이 고른 포트와 이어지지 않는다.
  * 근거: [노드 시스템 구조와 카탈로그 「포트 정의 (PortDef)」](CLE-NODE-ARCH#포트-정의-portdef).
- *
- * Switch 와 AI 에이전트 핸들러는 이 함수를 거치지 않고 설정에 적힌 케이스 · 조건 ID 를 그대로 고른다. 형식에
- * 맞는 ID 면 결과가 같다. 맞지 않는 옛 설정은 화면의 포트와 실행이 고른 포트가 다를 수 있다.
  *
  * 포트의 순서 · 라벨 · 고정 포트는 여기서 정하지 않는다. 화면에 보이는 포트는 백엔드
  * `workflow-assistant/tools/resolve-dynamic-ports.ts` 와 프런트엔드 `node-definitions/resolve-dynamic-ports.ts`
@@ -21,6 +18,20 @@ export const ERROR_PORT_ID = 'error';
 
 /** 동적 포트 ID 로 쓸 수 있는 글자와 길이. */
 export const PORT_ID_SLUG_REGEX = /^[a-zA-Z0-9_-]{1,64}$/;
+
+/**
+ * 포트를 만드는 설정 배열(케이스 · 카테고리 · 조건 · 버튼 · 캐러셀 항목)을 화면에 그리려고 읽는다. 가져오기 · 옛
+ * 데이터 · 스크립트로 들어온 설정은 모양이 다를 수 있다. 배열이 아니면 빈 목록으로, 객체가 아닌 항목은 빈 객체로
+ * 본다. 항목을 빼지 않는 것은 순번으로 만드는 대체 ID 가 밀리지 않게 하려는 것이다.
+ *
+ * 순환 경고는 이 함수를 쓰지 않는다. 모양이 다르면 포트를 알 수 없다고 보고 경고하지 않는다(`node-routing.ts`).
+ */
+export function readPortEntries<T extends object>(value: unknown): Partial<T>[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((entry: unknown) =>
+    typeof entry === 'object' && entry !== null ? (entry as Partial<T>) : {},
+  );
+}
 
 /** 앞뒤 공백을 없앤 `id` 가 동적 포트 ID 형식에 맞는지. */
 export function isValidStablePortId(id: unknown): id is string {
