@@ -328,7 +328,7 @@ Form runs wait **indefinitely until submission**. The run state flips to `waitin
 ### Fields
 
 <FieldTable rows={[
-  {name: "template", required: true, type: "string", description: "Handlebars-style template source.", default: "-"},
+  {name: "template", required: true, type: "string", description: "Handlebars-style template source, up to 50,000 characters. Beyond that the canvas shows a warning and the run fails.", default: "-"},
   {name: "outputFormat", required: false, type: "`html` / `markdown` / `text`", description: "Output format.", default: "html"},
   {name: "helpers", required: false, type: "boolean", description: "Enable the built-in Handlebars helpers.", default: "true"},
   {name: "buttons", required: false, type: "ButtonDef[]", description: "Blocking buttons.", default: "[]"}
@@ -384,11 +384,13 @@ For full details (defaults overlay, 1 MB cap, schema violation fallback), see [A
 
 ## Canvas summary
 
-- Carousel: `{layout} · {titleField}` or `{layout} · {N} buttons`
-- Table: `{N} columns · pagination` or `{N} columns · {N} buttons`
+Carousel, Table, and Chart switch to the button count once you add buttons.
+
+- Carousel: `{layout} · {titleField}` or `{layout} · {N} buttons`. Static mode shows `{layout} · {N} items`
+- Table: `{N} columns · pagination` or `{N} columns · {N} buttons`. With pagination off, `{N} columns`
 - Chart: `{chartType} · {xAxis.field} / {yAxis.field}` or `{chartType} · {N} buttons`
-- Form: `{N} fields · "{title}"`
-- Template: `{outputFormat} · {N} lines` or `{outputFormat} · {N} buttons`
+- Form: `{N} fields · "{title}"`. Without a title, `{N} fields`
+- Template: `{outputFormat} · {N} buttons`
 
 ## Tips & notes
 

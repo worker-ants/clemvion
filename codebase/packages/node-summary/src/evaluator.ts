@@ -331,6 +331,12 @@ export function renderTemplate(template: string, config: NodeConfig): string {
   });
 }
 
+/** Template of the first matching variant, or the base template. */
+function selectTemplate(spec: SummaryTemplateSpec, config: NodeConfig): string {
+  const matched = spec.variants?.find((v) => evaluateWhen(v.when, config));
+  return (matched ?? spec).template;
+}
+
 export interface RenderedSummary {
   text: string;
   isWarning: boolean;
@@ -353,9 +359,9 @@ export function renderSummaryTemplate(
   if (typeof spec === 'string') {
     return { text: renderTemplate(spec, config), isWarning: false };
   }
+  const text = renderTemplate(selectTemplate(spec, config), config);
   if (spec.warnWhen && evaluateWhen(spec.warnWhen, config)) {
-    const message = spec.warnMessage ?? renderTemplate(spec.template, config);
-    return { text: `⚠ ${message}`, isWarning: true };
+    return { text: `⚠ ${spec.warnMessage ?? text}`, isWarning: true };
   }
-  return { text: renderTemplate(spec.template, config), isWarning: false };
+  return { text, isWarning: false };
 }

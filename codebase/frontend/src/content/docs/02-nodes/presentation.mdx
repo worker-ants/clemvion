@@ -339,7 +339,7 @@ Form 실행은 **폼 제출 시까지 무제한 대기**해요. 실행 상태가
 ### 필드
 
 <FieldTable rows={[
-  {name: "template", required: true, type: "string", description: "Handlebars 문법 템플릿이에요.", default: "-"},
+  {name: "template", required: true, type: "string", description: "Handlebars 문법 템플릿이에요. 50,000자까지 쓸 수 있고, 넘으면 캔버스에 경고가 표시되고 실행이 실패해요.", default: "-"},
   {name: "outputFormat", required: false, type: "`html` / `markdown` / `text`", description: "출력 형식이에요.", default: "html"},
   {name: "helpers", required: false, type: "boolean", description: "내장 Handlebars 헬퍼를 활성화해요.", default: "true"},
   {name: "buttons", required: false, type: "ButtonDef[]", description: "블로킹 버튼 목록이에요.", default: "[]"}
@@ -395,11 +395,13 @@ HTML 출력은 실행 결과 뷰어에서 **샌드박스 iframe**으로 렌더�
 
 ## 캔버스 요약
 
-- Carousel: `{layout} · {titleField}` 또는 `{layout} · {N} buttons`
-- Table: `{N} columns · pagination` 또는 `{N} columns · {N} buttons`
+Carousel, Table, Chart 는 버튼을 추가하면 버튼 수를 보여 줘요.
+
+- Carousel: `{layout} · {titleField}` 또는 `{layout} · {N} buttons`. Static 모드는 `{layout} · {N} items`
+- Table: `{N} columns · pagination` 또는 `{N} columns · {N} buttons`. 페이지네이션을 끄면 `{N} columns`
 - Chart: `{chartType} · {xAxis.field} / {yAxis.field}` 또는 `{chartType} · {N} buttons`
-- Form: `{N} fields · "{title}"`
-- Template: `{outputFormat} · {N} lines` 또는 `{outputFormat} · {N} buttons`
+- Form: `{N} fields · "{title}"`. 제목이 없으면 `{N} fields`
+- Template: `{outputFormat} · {N} buttons`
 
 ## 팁 & 참고
 

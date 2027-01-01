@@ -96,12 +96,29 @@ export interface EvaluatedWarning {
  * {@link WarningRule}[] instead.
  */
 export interface SummaryTemplateSpec {
-  /** `{{path|filter:arg}}` style template — same grammar as the legacy interpreter. */
+  /**
+   * `{{path|filter:arg}}` style template — same grammar as the legacy
+   * interpreter. With {@link variants}, this is the format used when none of
+   * them matches.
+   */
   template: string;
+  /**
+   * Alternative formats for configs that need a different line, e.g. "has
+   * buttons" vs "no buttons". The first entry whose condition holds wins.
+   */
+  variants?: readonly SummaryTemplateVariant[];
   /** Legacy single-warning predicate (same grammar as `WarningRule.when`). */
   warnWhen?: string;
   /** Legacy single-warning message; falls back to rendering `template` when omitted. */
   warnMessage?: string;
+}
+
+/** One conditional format of a {@link SummaryTemplateSpec}. */
+export interface SummaryTemplateVariant {
+  /** Same grammar as `WarningRule.when`. A malformed expression never matches. */
+  when: string;
+  /** Same grammar as `SummaryTemplateSpec.template`. */
+  template: string;
 }
 
 /** A node config object. `unknown` because each node type has its own shape. */
