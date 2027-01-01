@@ -1239,6 +1239,22 @@ def build_cli_change_info(file_path, diff_content=None, file_content=None):
 # ---------------------------------------------------------------------------
 
 
+# 역할 하나가 프롬프트 밖에서 직접 읽어야 하는 파일이 이보다 많으면 changeset 을 나누라고 알린다.
+DIRECT_READ_WARN_LIMIT = 20
+
+
+def _warn_many_direct_reads(checks_by_agent):
+    """못 실은 파일 목록은 자르지 않는다(리뷰 범위가 조용히 준다). 많으면 알리기만 한다."""
+    most = max((len(c["direct_files"]) for c in checks_by_agent.values()), default=0)
+    if most > DIRECT_READ_WARN_LIMIT:
+        print(
+            f"!! MANY WITHHELD FILES — 리뷰어가 직접 읽어야 하는 파일이 {most}개입니다"
+            f"(> {DIRECT_READ_WARN_LIMIT}).\n"
+            "   다 읽지 못한 리뷰는 완료로 세지 않습니다. changeset 을 나눠 다시 --prepare 하세요.",
+            file=sys.stderr,
+        )
+
+
 def _warn_large_changeset(change_infos, batch_size):
     """Advise (never split) when the changeset exceeds `REVIEW_BATCH_SIZE`.
 
@@ -1307,6 +1323,7 @@ def prepare_session(change_infos, config):
             "read_files": len(checks["direct_files"]),
         })
         checks_by_agent[agent] = checks
+    _warn_many_direct_reads(checks_by_agent)
 
     # Router safety: compute agents the router cannot drop.
     forced_agents, forced_reasons = compute_forced_agents(

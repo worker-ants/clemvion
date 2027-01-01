@@ -216,6 +216,44 @@ class WithheldFilesTest(unittest.TestCase):
         self.assertEqual(self._withheld(infos, 100_000), [])
 
 
+class ManyDirectReadsTest(unittest.TestCase):
+    def _stderr(self, counts: list[int]) -> str:
+        return _harness.run_in_orchestrator(_PREAMBLE, """
+            import contextlib, io
+            buf = io.StringIO()
+            with contextlib.redirect_stderr(buf):
+                orch._warn_many_direct_reads(
+                    {"role%d" % i: {"direct_files": ["f"] * n} for i, n in enumerate(ARG)})
+            emit(buf.getvalue())
+        """, counts)
+
+    def test_one_role_over_the_limit_is_enough(self):
+        err = self._stderr([0, 21])
+        self.assertIn("21개", err)
+        self.assertIn("changeset 을 나눠", err)
+
+    def test_at_the_limit_it_stays_quiet(self):
+        self.assertEqual(self._stderr([20, 20]), "")
+
+    def test_prepare_warns_and_keeps_every_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            err, files = _harness.run_in_orchestrator(_PREAMBLE, """
+                import contextlib, io
+                infos = [info("src/f%02d.py" % i, diff("src/f%02d.py" % i, 200)) for i in range(40)]
+                buf = io.StringIO()
+                with contextlib.redirect_stderr(buf):
+                    sd = orch.prepare_session(infos, {
+                        "output_dir": ARG, "agents": ["security"], "agents_explicit": True,
+                        "route_mode": "all", "max_file_size": orch.DEFAULT_MAX_FILE_SIZE,
+                        "max_prompt_size": 20_000,
+                    })
+                state = orch._load_state(sd)[1]
+                emit([buf.getvalue(), state["read_checks"]["security"]["direct_files"]])
+            """, tmp)
+        self.assertGreater(len(files), 20)
+        self.assertIn(f"{len(files)}개", err)
+
+
 class IncompleteReportIsNotDoneTest(unittest.TestCase):
     """실제 `prepare_session` 이 만든 세션에서 소비자 셋의 판정을 함께 본다."""
 
