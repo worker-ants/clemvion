@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD-STORE"
 title: "대화 스레드 — 누적과 영속화"
 type: "convention"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX-THREAD"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-IX-THREAD"]
 area: "CLE-IX"
-content_hash: "8a62a2fc9262960493e768aaff4aa3c691c01f6a6207ae76b4ab547cedbeb714"
+content_hash: "9763f0ef7c028cf99e500825ecea02ded83b3e39d29e7aa55c486597db43d697"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "4969b7fef89c2b7b827ad16d673e4e9b2dc141cc7825dc2beb310493e7f6c426"
-etag: "sha256-21a6943e8edac0033739cbca9a755a5034fc31c13110ef3c21e4c685083c0535"
+mirror_sha256: "2619c1bd5f1dd12086bf9e18cd4acd5d37484fafed963f1e1f1c2a9cdb044f3e"
+etag: "sha256-627672dcfd8749240fe232ff9faf2d7400c060ca8c8ee76d1e00114f63b50694"
 ---
 ## 개요
 
@@ -47,7 +47,7 @@ Presentation 노드가 그린 표시물(`{ config, output }`)은 스레드에 �
 
 앞 노드가 남긴 고객 메시지를 이어받은 첫 턴은 `ai_user` 항목을 쌓지 않는다([고객 메시지 이어받기](../CLE-NODE-AI/CLE-NODE-AGENT-CARRY.md#첫-진입)).
 
-AI 에이전트 단일 턴은 LLM 호출 전에 `ai_user` 항목을 쌓는다. LLM 호출이 실패하거나 노드가 취소되면 최종 `ai_assistant` 항목은 쌓지 않는다. 그래서 `ai_user` 항목이 응답 없이 남는다. 도구 기록(`includeToolTurns`)을 켰으면 실패나 취소 전까지 도구 반복에서 쌓은 assistant 항목과 도구 결과 항목도 남는다. 남은 항목의 처리는 [미결 사항](CLE-IX-THREAD.md#미결-사항) 에 있다.
+AI 에이전트 단일 턴은 LLM 호출 전에 `ai_user` 항목을 쌓는다. 노드 LLM 설정을 조회하지 못한 실행은 그보다 먼저 끝나 항목을 쌓지 않는다. LLM 호출이 실패하거나 노드가 취소되면 최종 `ai_assistant` 항목은 쌓지 않는다. 그래서 `ai_user` 항목이 응답 없이 남는다. 도구 기록(`includeToolTurns`)을 켰으면 실패나 취소 전까지 도구 반복에서 쌓은 assistant 항목과 도구 결과 항목도 남는다. 남은 항목의 처리는 [미결 사항](CLE-IX-THREAD.md#미결-사항) 에 있다.
 
 - **정보 추출기 종결 쌓기**: 추출 노드는 단일 턴 최종 응답 뒤와 멀티턴 종결 뒤에 최종 어시스턴트 항목을 한 번 쌓는다([텍스트 변환 규칙](CLE-IX-THREAD-INJECT.md#텍스트-변환-규칙) 의 `information_extractor` 행). 어느 종결 사유에서 쌓는지와 그 이유는 [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) 가 정한다.
 - **`ai_user` 쌓는 시점과 실시간 조기 표시**: 위 표의 멀티턴 `ai_user` 는 핸들러(`processMultiTurnMessageInner`)가 쌓으며 시점과 책임은 그대로다. 이와 별개로 엔진은 메시지를 받는 즉시(LLM 호출 전) WS `execution.user_message` 를 내, 실시간 대화 타임라인이 같은 논리적 턴의 `ai_user` 를 낙관적으로 먼저 보여 주게 한다. 맞춤의 권위 출처는 턴 끝의 `execution.ai_message.messages` 스냅샷이다. 새 항목 출처 값은 더하지 않는다. 낙관적 말풍선은 기존 `ai_user` 분기를 쓴다. 변환 계약은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 에 있다.
@@ -133,4 +133,17 @@ AI 에이전트 단일 턴은 LLM 호출 전에 `ai_user` 항목을 쌓는다. L
 - **대기 없이 돌리는 첫 턴 앞에서도 커밋한다(2026-12-25, NERV Task `CLE-T-HBTKJ5`)**: 이어받은 메시지로 첫 턴을 돌리면 대기 단계가 없다. 커밋하지 않으면 턴 도중 서버가 죽었을 때 앞 노드에서 온 고객 메시지가 되살린 스레드에 없다. 처음에는 SOP 에이전트만 해당했고 2026-12-26 부터 AI 에이전트의 첫 턴도 같다.
 - **기각한 대안: 컬럼 없이 파생 보기로 다시 만들기**: rehydration 이 노드 실행 저장(`output.interaction`·`output.result.messages`)에서 스레드를 다시 만드는 안이다. 여러 노드의 Presentation·AI 항목을 정확한 `seq`·timestamp·출처로 끼워 맞추는 정책은 실행 내역 보기용으로 v2 UI(EH-DETAIL-12)에 넘긴 미해결 과제다. `runningSummary`·`summarizedUpToSeq` 같은 스레드 메타는 노드별 출력에 저장되지 않아 손실 없이 되살릴 수 없다. 직접 스냅샷이 손실 없고 단순하다. 내역 화면용 파생 보기는 소비처가 달라 그대로 둔다.
 - **"새 컬럼 없음" 원칙과의 관계**: 옛 원칙은 실행 내역 재구성에는 노드별 저장으로 충분하다는 판단이었고, 영속 재개 요구는 다루지 않았다. 이 컬럼은 채워지지 않았던 요구(손실 없는 재개)를 위한 별도 매체라 원칙을 뒤집지 않고 적용 범위를 나눈다.
-- **공개 조회에 싣는 소비처가 늘었다(2026-07-09)**: EIA 상태 조회가 입력 대기일 때 이 스냅샷을 `context.conversationThread` 에 읽기 전용으로 싣는다. 임베드 웹채팅 위젯의 새로고침 기록 복원을 5분 SSE 버퍼나 서버 재시작과 관계없이 지원하려는 것이다([EIA 수신 API와 SSE](CLE-EIA-INBOUND.md)). 이미 SSE `waiting_for_input` 으로 공개 중인 데이터를 REST 로 다시 싣는 것이라 새 민감 표면이 아니다. 노드 핸들러가 항목 텍스트에 민감한 중간 결과를 남기지 않는다는 제약은 그대로이고, 이 불변식은 SSE 발행과 상태 조회가 함께 쓰는 `redactThreadForPublic` 가 출구에서 강제한다. 자유 텍스트(`turns[].text`·`runningSummary`)와 구조화 필드(`turns[].data`·`presentations[].payload` 는 깊은 가리기, `toolCalls[].arguments` 는 JSON 을 깨지 않는 가리기)를 가린다. 적용 범위의 기준은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이다.
+- **공개 조회에 싣는 소비처가 늘었다(2026-07-09)**: EIA 상태 조회가 입력 대기일 때 이 스냅샷을 `context.conversationThread` 에 읽기 전용으로 싣는다. 임베드 웹채팅 위젯의 새로고침 기록 복원을 5분 SSE 버퍼나 서버 재시작과 관계없이 지원하려는 것이다([EIA 수신 API와 SSE](CLE-EIA-INBOUND.md)). 이미 SSE `waiting_for_input` 으로 공개 중인 데이터를 REST 로 다시 싣는 것이라 새 민감 표면이 아니다. 노드 핸들러가 항목 텍스트에 민감한 중간 결과를 남기지 않는다는 제약은 그대로이고(`ai_tool` 항목은 [외부 사본에 싣지 않는다](#외부-사본에는-도구-항목을-싣지-않는다)), 이 불변식은 SSE 발행과 상태 조회가 함께 쓰는 `redactThreadForPublic` 가 출구에서 강제한다. 자유 텍스트(`turns[].text`·`runningSummary`)와 구조화 필드(`turns[].data`·`presentations[].payload` 는 깊은 가리기, `toolCalls[].arguments` 는 JSON 을 깨지 않는 가리기)를 가린다. 적용 범위의 기준은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이다.
+
+### 외부 사본에는 도구 항목을 싣지 않는다
+
+결정일: 2027-01-02
+
+외부로 나가는 대화 스레드에서 `ai_tool` 항목과 남은 항목의 `toolCalls` 를 뺀다(NERV Task `CLE-T-XZ601P`). 이벤트의 외부 사본(SSE 와 그 재전송 · 채팅 채널 · 알림 웹훅)과 EIA 상태 조회가 함수 하나(`omitToolTurnsForExternal`)를 함께 쓴다.
+
+- 도구 결과는 LLM 이 읽는 원문이다. 외부 수신자에게 보일 답은 뒤따르는 `ai_assistant` 항목에 있다.
+- 대화 문장과 `presentations` 는 그대로 싣는다. `seq` 는 다시 매기지 않으므로 중간 번호가 비어 있을 수 있다.
+- 내부 WebSocket(에디터), 저장한 스레드, LLM 에 넣는 스레드에는 도구 항목이 그대로 있다.
+- 대화 스레드에만 적용한다.
+- 기각한 대안은 받는 쪽에서만 거르는 것이다. 받는 곳마다 같은 처리를 해야 하고 제3자 수신자에게는 맡길 수 없다.
+- 기각한 대안은 `redactThreadForPublic` 에서 빼는 것이다. 이 함수는 에디터가 받는 스레드에도 쓴다.

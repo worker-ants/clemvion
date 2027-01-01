@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE-KB"
 title: "SOP 도구 실행기 — 지식 저장소 검색"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL-SERVICE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL", "CLE-SOP-TOOL-SERVICE"]
 area: "CLE-SOP"
-content_hash: "c2eae202b4ced2ca0562257778ee92620880bb1cd40b35449c774ee936040d9f"
+content_hash: "b96694b2b8fb1489911d4d3b2a802941344b8db3aed2d88673396a63eab175f5"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "9e025fd32afc7ae4e158f1d0b87816153e50b9119c1dd7fb12f4190d3b1fe3d3"
-etag: "sha256-d2b74a1ee619bc1947198158bd2e24b82c0100aedcebfbf498aee8f39acd1782"
+mirror_sha256: "e90586f4be7296420c92557bfd715cb964f149cb363af01ad1a9f901c61c49f9"
+etag: "sha256-2fca747021208a20bc4508c854032495dd8fa160f33851dd3cc2505f45e6f090"
 ---
 ## 개요
 
@@ -104,7 +104,7 @@ etag: "sha256-d2b74a1ee619bc1947198158bd2e24b82c0100aedcebfbf498aee8f39acd1782"
 
 - 시한은 [도구 시한](CLE-SOP-TOOL-CALL.md#시한과-취소) 하나다. 저장소 조회부터 리랭킹까지 모두 그 안에 든다.
 - 시한이 지나거나 취소되면 기다리기를 멈추고 다음 단계를 시작하지 않는다.
-- 검색어 임베딩이 429 로 실패하면 두 번까지 다시 부른다. 지수 백오프와 제공자가 `Retry-After` 로 알린 시간 가운데 긴 쪽을 기다린다. `Retry-After` 는 60초까지만 따른다. 기다리는 동안 시한이 지나거나 취소되면 다시 부르지 않는다.
+- 검색어 임베딩이 일시 실패(429·408·409·5xx·연결 실패)로 끝나면 두 번까지 다시 부른다. 지수 백오프와 제공자가 `Retry-After` 로 알린 시간 가운데 긴 쪽을 기다린다. `Retry-After` 는 60초까지만 따른다. 기다리는 동안 시한이 지나거나 취소되면 다시 부르지 않는다.
 - 이미 보낸 임베딩 · 리랭커 요청은 끊지 않는다. LLM 그레이딩 요청에는 신호를 넘겨 끊는다.
 - 시한이나 취소로 끊긴 그레이딩을 앞 단계 순서로 대신하지 않는다. 시한은 위 표대로 끝내고 취소는 중단 이유를 그대로 던진다.
 

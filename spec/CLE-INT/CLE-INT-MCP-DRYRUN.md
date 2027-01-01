@@ -2,19 +2,19 @@
 id: "CLE-INT-MCP-DRYRUN"
 title: "MCP 클라이언트 — dry-run 재실행"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MCP"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MCP"]
 area: "CLE-INT"
-content_hash: "903a2ba2e934b98b6c5236fdc0fc0d78d42afbe8d2682274e239f95845b0490a"
+content_hash: "87d890d6a9a1c29a962784641848d2aa038c6886bf56f97f2e580fcb6c8845dc"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "24ba0d4f4d4f14c7d62ec22449b6ed239e04d39ee835ca66cea3fd8edafa6e35"
-etag: "sha256-5e5e22e5a50345ab297eb4b4e74eda062f71f5cfa9afe5d7a65cd2d22db227a6"
+mirror_sha256: "c2eb361775ff832d7489751b983acc1ab8d426ab19cbfac1e9e773a0814d5eef"
+etag: "sha256-5eb6bb437596ed19127b4a4a9d5b3d357ef005ab00da7f68846e680ba1ccad0c"
 ---
 ## 개요
 
@@ -89,7 +89,7 @@ dry-run 여부와 부수효과 판정은 외부로 보내기 바로 앞에서 �
 ## 기록과 집계
 
 - 모의 응답으로 대신한 호출은 [활동 로그](CLE-INT-MCP-ERROR.md#활동-로그)에 남기지 않는다. 통합 노드 dry-run 의 모의 출력도 남기지 않는다([재실행 §부수효과 판정](../CLE-EXEC/CLE-EXEC-RERUN.md#부수효과-판정)). dry-run 재실행에서 실제로 부른 GET 내부 MCP 브리지 operation 은 평소처럼 남긴다. 근거는 [Rationale](#dry-run-에서-실제로-부른-호출과-모의-응답으로-대신한-호출의-기록) 에 있다.
-- 활동 로그의 «호출마다 한 행» 규칙([Cafe24 노드](../CLE-NODE-INT/CLE-NODE-CAFE24.md) · [통합 관리](CLE-INT-MANAGE.md) 의 요구사항, [통합 데이터와 흐름](CLE-INT-DATA.md#호출-api-식별-채우기-규칙) 의 「호출 API 식별 채우기 규칙」)에서 «호출» 은 통합 API 로 실제로 나간 호출이다. dry-run 재실행에서 모의 응답으로 대신한 호출과 통합 노드 dry-run 의 모의 출력은 여기에 들지 않는다. 이 규칙의 기준은 [재실행 §부수효과 판정](../CLE-EXEC/CLE-EXEC-RERUN.md#부수효과-판정) 이다. 활동 로그를 정하는 문서들에 dry-run 예외를 적는 일은 [재실행 미결 사항](../CLE-EXEC/CLE-EXEC-RERUN.md#미결-사항) 에 있다.
+- 활동 로그의 «호출마다 한 행» 규칙([Cafe24 노드](../CLE-NODE-INT/CLE-NODE-CAFE24.md) · [통합 관리](CLE-INT-MANAGE.md) 의 요구사항, [통합 데이터와 흐름](CLE-INT-DATA.md#호출-api-식별-채우기-규칙) 의 「호출 API 식별 채우기 규칙」)에서 «호출» 은 통합 API 로 실제로 나간 호출이다. dry-run 재실행에서 모의 응답으로 대신한 호출과 통합 노드 dry-run 의 모의 출력은 여기에 들지 않는다. 이 규칙의 기준은 [재실행 §부수효과 판정](../CLE-EXEC/CLE-EXEC-RERUN.md#부수효과-판정) 이다.
 - 모의 응답으로 대신한 호출은 `mcpDiagnostics.errors[]` 에도 넣지 않는다.
 - `mcpDiagnostics.toolCalls` 에는 시도 1회로 센다. 내부 MCP 브리지 도구도 `mcp_` 이름이라 외부 MCP 와 내부 MCP 브리지의 모의 응답으로 대신한 호출을 모두 센다([진단 누적](CLE-INT-MCP-TOOLS.md#진단-누적-mcpdiagnostics)).
 - [도구 호출 한도](CLE-INT-MCP-TOOLS.md#도구-호출-한도)(`maxToolCalls`)에도 들어간다.

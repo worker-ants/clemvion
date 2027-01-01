@@ -2,19 +2,19 @@
 id: "CLE-EIA-INBOUND-STATUS"
 title: "EIA 수신 API — 상태 조회와 토큰 갱신"
 type: "design"
-version: 7
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-INBOUND"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-INBOUND"]
 area: "CLE-IX"
-content_hash: "b3f268d95865000c1f3b2d34200773e37ca067be528684cb320e06bd6a7925ce"
+content_hash: "5ec52171aee4e6a7a8e794f301d0173e3160929ef30f57e58c50f855b53fa068"
 read_as: "approved_fallback"
-task: "CLE-T-1E6YFR"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "f43f05864ce68a1a0a0b6d6f9bbfc6cb51ce2ed0c8a7e8097d5e82c00f764cf4"
-etag: "sha256-f630dd142d6835c8621284d1a7138226b3d0ca4147919f5607b730696b4ddb9c"
+mirror_sha256: "55620f876face87242c9fd716b91b86ab4bffd726b6a0e8aa62330de675eebfe"
+etag: "sha256-0e3de6d439c74936361067f73d2e0efe3c87852d18418d2574e75e5c363c461b"
 ---
 ## 개요
 
@@ -75,7 +75,7 @@ Authorization: Bearer <iext_jwt | itk_token>
 - `result` 의 OpenAPI 스키마는 객체 · 배열 · 문자열 · 숫자 · 불리언 가운데 하나이고 nullable 이다.
 - `conversationThread.turns[].source` 는 대화 기록 항목의 항목 출처(`ConversationTurnSource`) 값이다. WebSocket 메시지의 전송 출처 표시(`live`·`injected`)와 그 누락 시 `live` 로 보는 폴백은 `nodeOutput.conversationConfig.messages[].source` 와 저장된 노드 출력의 `output.result.messages[].source` 에만 해당하고 `turns[]` 에는 해당하지 않는다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md), [대화 스레드](CLE-IX-THREAD.md)).
 - `currentNode.interactionType` 과 `context.interactionType` 은 외부로 세 값(`form`·`buttons`·`ai_conversation`)을 싣는다. 엔진 안의 SOP 확인 카드 대기(`sop_confirmation`)는 여기서 `ai_conversation` 으로 합친다([인터랙션 타입 레지스트리 「엔진 다섯 값과 외부 세 값」](CLE-IX-TYPES.md#엔진-다섯-값과-외부-세-값)). 엔진 내부의 `ai_form_render` 가 여기서 어떻게 보이는지는 [인터랙션 타입 레지스트리](CLE-IX-TYPES.md#미결-사항) 의 미결 사항이다.
-- 상태 조회와 SSE 는 노드 출력(`nodeOutput`)과 대화 스레드를 공개 경로로 내보낸다. 노드 핸들러는 여기에 민감한 중간 결과(시크릿·내부 토큰 등)를 남기지 않아야 한다. 이 불변식은 출구에서 강제한다. 대화 스레드는 `redactThreadForPublic` 가, 입력 대기 `nodeOutput` 은 고정 키 허용 목록, AI 노드의 `config` 제거, 값 가리기가 맡는다. 종결 `result`·`error` 는 디버그 필드 제거와 값 가리기가 맡는다. 대화 기록의 시스템 메시지는 `nodeOutput`·`result`·`error` 에서 모두 뺀다. 적용 범위와 남은 갭은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이 정한다.
+- 상태 조회와 SSE 는 노드 출력(`nodeOutput`)과 대화 스레드를 공개 경로로 내보낸다. 노드 핸들러는 여기에 민감한 중간 결과(시크릿·내부 토큰 등)를 남기지 않아야 한다. 이 불변식은 출구에서 강제한다. 대화 스레드는 `redactThreadForPublic` 가 가리고 `ai_tool` 항목과 남은 항목의 `toolCalls` 는 [싣지 않는다](CLE-IX-THREAD-STORE.md#외부-사본에는-도구-항목을-싣지-않는다). 입력 대기 `nodeOutput` 은 고정 키 허용 목록, AI 노드의 `config` 제거, 값 가리기가 맡는다. 종결 `result`·`error` 는 디버그 필드 제거와 값 가리기가 맡는다. 대화 기록의 시스템 메시지는 `nodeOutput`·`result`·`error` 에서 모두 뺀다. 적용 범위와 남은 갭은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이 정한다.
 
 ## 토큰 갱신
 

@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR-OUTPUT"
 title: "정보 추출기 노드 — 출력 구조와 에러"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-EXTRACTOR"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-EXTRACTOR"]
 area: "CLE-NODE-AI"
-content_hash: "4bc1bd90de5a8bb1def709d72cc8dec0108602cf82b654dd4d8b19e998bb991d"
+content_hash: "a26168cac6e8b616625e896ea809c29e22fe80f0064851c8a809f466ce1892d8"
 read_as: "approved_fallback"
-task: "CLE-T-1E6YFR"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "70cfb04da06049081bb71efd87f2a60410a164d6b9508563525ef422ab08a850"
-etag: "sha256-f34c4a7f44010da2299b52d2fefd701e417eb95b26575452978b2e6bcc288219"
+mirror_sha256: "2e7cdcf487ed931e5254eae671bfc226cb7bdc8cad711b01d533af5d5b708fca"
+etag: "sha256-0546d0cd96b28650b9779a0818417a96d454a22d3fff177ba64576dcbcfccd35"
 ---
 ## 개요
 
@@ -117,7 +117,7 @@ etag: "sha256-f34c4a7f44010da2299b52d2fefd701e417eb95b26575452978b2e6bcc288219"
 
 ### 에러 (`error`)
 
-단일 턴 LLM 호출 실패·JSON 파싱 재시도 소진, 멀티턴 LLM 호출 실패가 모두 이 포트로 간다(`max_retries` 는 종결 절). 멀티턴 대화 중 실패하면 `output.error` 와 함께 `output.result` 가 부분 수집 결과로 남고 실패한 턴에서 이미 끝난 LLM 호출의 기록과 토큰도 남는다. 노드 취소 신호가 켜진 뒤 실패한 LLM 호출은 이 포트로 오지 않는다.
+단일 턴 LLM 호출 실패·JSON 파싱 재시도 소진, 멀티턴 LLM 호출 실패·불완전한 답이 모두 이 포트로 간다(`max_retries` 는 종결 절). 멀티턴 대화 중 실패하면 `output.error` 와 함께 `output.result` 가 부분 수집 결과로 남고 실패한 턴에서 이미 끝난 LLM 호출의 기록과 토큰도 남는다. 노드 취소 신호가 켜진 뒤 실패한 LLM 호출은 이 포트로 오지 않는다.
 
 ```json
 {
@@ -158,10 +158,10 @@ etag: "sha256-f34c4a7f44010da2299b52d2fefd701e417eb95b26575452978b2e6bcc288219"
 | `output.error.details.retryable` | boolean | 핸들러 | 모든 에러 경로가 `retryabilityDetails` 헬퍼(`buildErrorOutput`)로 채운다. 원문 불변식은 `LLM_CALL_FAILED`·`LLM_RATE_LIMIT` 은 `true`, `LLM_RESPONSE_INVALID`·`MAX_COLLECTION_RETRIES_EXCEEDED` 는 `false` 다. 인증 실패(401·403)도 `true` 가 되어 다른 노드와 정의가 갈린다. [미결 사항](CLE-NODE-EXTRACTOR.md#미결-사항) 참조 |
 | `output.error.details.retryAfterSec` | number? | 핸들러 | provider 가 `Retry-After` 로 알린 권장 대기(초, 올림). `retryable === true` 이고 0 보다 클 때만 싣는다. 이 노드에는 [다시 시도]가 없어 상한을 두지 않는다([AI 에이전트 노드 에러 처리 Rationale](CLE-NODE-AGENT-ERROR.md#대기-시간-상한은-다시-시도할-수-있는-경로에만-둔다)) |
 | `output.error.details`(기타) | object? | 핸들러 | `attempts`·`originalInput`·`lastResponse`·`turnCount`·`collectionRetryCount` 등 |
-| `output.result` | object? | 핸들러 | 멀티턴 재개 턴의 `LLM_CALL_FAILED` 한정. `extracted`·`endReason: 'error'`·`turnCount`·`messages` 부분 결과. `extracted`·`turnCount` 는 실패하기 전 값이고 `messages` 에는 실패한 턴의 메시지까지 들어간다. 첫 턴이 실패한 출력에는 이 필드가 없다. 노드 취소로 끝난 멀티턴에는 출력 자체가 없다 |
+| `output.result` | object? | 핸들러 | 멀티턴 재개 턴의 LLM 에러 한정. `extracted`·`endReason: 'error'`·`turnCount`·`messages` 부분 결과. `extracted`·`turnCount` 는 실패하기 전 값이고 `messages` 에는 실패한 턴의 메시지까지 들어간다. 첫 턴이 실패한 출력에는 이 필드가 없다. 노드 취소로 끝난 멀티턴에는 출력 자체가 없다 |
 | `meta.durationMs` | number | 핸들러 | 실행 시간 |
 | `meta.model` | string? | LLM 응답 | 단일 턴은 성공한 호출이 있을 때만 싣는다. 멀티턴은 설정을 평가한 모델을 늘 싣는다. 단일 턴은 공통 규약과 다르다([AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항) |
-| `meta.{inputTokens, outputTokens, totalTokens, thinkingTokens}` | number? | LLM 사용량 누적 | 이 절의 출력에서는 멀티턴 `LLM_CALL_FAILED` 에만 싣는다. 실패한 턴에서 성공한 호출까지 더한 대화 누적이다. 대화에서 성공한 호출이 없으면 `0` 이다. 단일 턴 에러에는 없다 |
+| `meta.{inputTokens, outputTokens, totalTokens, thinkingTokens}` | number? | LLM 사용량 누적 | 이 절의 출력에서는 멀티턴에만 싣는다. 응답이 온 호출까지 더한 대화 누적이고 불완전한 답도 넣는다. 응답이 온 호출이 없으면 `0` 이다. 단일 턴 에러에는 없다 |
 | `meta.collectionRetryCount` | number? | 핸들러 | 멀티턴 에러 때 누적값 |
 | `meta.turnDebug` | Array | 핸들러 | 턴별 기록. 멀티턴은 실패한 턴에서 끝난 호출까지 싣는다([실패한 턴의 기록](CLE-NODE-AGENT-OUTPUT-DEBUG.md#실패한-턴의-기록)) |
 | `port` | `'error'` | 핸들러 | |
@@ -377,7 +377,7 @@ etag: "sha256-f34c4a7f44010da2299b52d2fefd701e417eb95b26575452978b2e6bcc288219"
 | `output.result.endReason` | `'completed'` / `'user_ended'` / `'max_turns'` / `'max_retries'` | 핸들러 | 종료 사유 |
 | `output.result.turnCount` | number | 핸들러 | 실제 진행 턴 수 |
 | `output.result.messages` | `ChatMessage[]` | 핸들러 | 누적 대화 |
-| `output.error` | object | 핸들러 | `max_retries` 한정. 멀티턴 `LLM_CALL_FAILED` 도 같은 형태(에러 절) |
+| `output.error` | object | 핸들러 | `max_retries` 한정. 멀티턴 LLM 에러도 같은 형태(에러 절) |
 | `meta.durationMs` | number | 핸들러 | 누적 실행 시간 |
 | `meta.model` | string | 핸들러 | 사용한 모델 |
 | `meta.{inputTokens, outputTokens, totalTokens, thinkingTokens}` | number | LLM 사용량 누적 | 턴별 합산 |
@@ -397,7 +397,7 @@ etag: "sha256-f34c4a7f44010da2299b52d2fefd701e417eb95b26575452978b2e6bcc288219"
 |------|-----------|------|------|
 | `LLM_CALL_FAILED` | provider 네트워크·타임아웃·5xx·기타 예외. 노드 취소 신호가 켜진 뒤의 실패는 빠진다 | `error` | 실행 중. 단일 턴은 바로, 멀티턴은 `result` 와 함께 |
 | `LLM_RATE_LIMIT` | 429(provider 가 따로 분류할 때) | `error` | 실행 중 |
-| `LLM_RESPONSE_INVALID` | 단일 턴 JSON 파싱이 모든 재시도(기본 3회)에서 실패 | `error` | 실행 중 |
+| `LLM_RESPONSE_INVALID` | 단일 턴은 JSON 파싱 실패나 불완전한 답이 3회 모두 나왔을 때. 멀티턴은 불완전한 답 | `error` | 실행 중. 멀티턴은 `result` 와 함께 |
 | `MAX_COLLECTION_RETRIES_EXCEEDED` | 멀티턴 `collectionRetryCount > maxCollectionRetries` | `error` | 실행 중. `result` 와 함께(`max_retries`) |
 
 노드 취소는 이 표의 코드를 쓰지 않는다. 엔진이 `NodeExecution.error` 에 `{ code: 'AbortError', message }` 를 남긴다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19).
@@ -408,7 +408,7 @@ etag: "sha256-f34c4a7f44010da2299b52d2fefd701e417eb95b26575452978b2e6bcc288219"
 
 결정일: 2026-12-31
 
-예전에는 시스템 컨텍스트 두 필드가 기본값과 같으면 뺐고 입력 대기 출력에는 세 필드(`schema` · `mode` · `maxCollectionRetries`)만 실었다. 그래서 대기 화면과 다음 노드가 `config.maxTurns` 를 읽지 못했다. 근거와 기각한 대안은 [설정 에코](../CLE-NODE/CLE-NODE-OUTPUT-ECHO.md#ai-노드도-모든-출력에-모든-필드를-싣는다)에 있다.
+예전에는 입력 대기 출력에 세 필드만 실어 다음 노드가 `config.maxTurns` 를 읽지 못했다. 근거와 기각한 대안은 [설정 에코](../CLE-NODE/CLE-NODE-OUTPUT-ECHO.md#ai-노드도-모든-출력에-모든-필드를-싣는다)에 있다.
 
 ### 재개 스냅샷을 구현하고 시점을 LLM 호출 전으로 고친다
 
@@ -416,4 +416,4 @@ etag: "sha256-f34c4a7f44010da2299b52d2fefd701e417eb95b26575452978b2e6bcc288219"
 
 재개 스냅샷은 AI 에이전트와 같은 엔진 코드가 만든다. 결정과 근거는 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) Rationale 의 2026-11-12 항목에 있다.
 
-고치기 전의 재개 스냅샷 요구사항은 「종결 조건에 닿지 않으면 다음 `waiting_for_input` 직전에」 낸다고 적었다. 그 시점에는 LLM 응답이 이미 와 있어 대기 출력이 곧바로 덮으므로 사용자 입력을 받은 순간이 남지 않는다. 그래서 시점을 다음 턴 LLM 호출 전으로 고쳤다. 이 시점에는 종결 여부를 아직 모르므로 조건 구절도 뺐다.
+전에는 다음 `waiting_for_input` 직전에 낸다고 적었다. 그 시점에는 대기 출력이 곧바로 덮어 사용자 입력을 받은 순간이 남지 않으므로 다음 턴 LLM 호출 전으로 고쳤다.

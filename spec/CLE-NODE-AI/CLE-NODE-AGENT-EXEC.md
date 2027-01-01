@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-EXEC"
 title: "AI 에이전트 노드 — 실행 로직"
 type: "design"
-version: 10
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "b6056b004e614db1c6880707392fc65947a9f7b34c6f61368c1fdfa390912f2c"
+content_hash: "19fd971e9f26d2feb0c752c0a2083ca8ce863084afe5fe4ebe4a1ba677c7423f"
 read_as: "approved_fallback"
-task: "CLE-T-53W6KV"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "a6ec1a42879d7c6bbdf21127d0ed6f090ac24cb594650815cce0c4f5e4428ae1"
-etag: "sha256-a12c3f0bc097724aa8b87a80a4413da550c878d2387068ab3b00eee07e841f4f"
+mirror_sha256: "6273c96f3294217971369b38e33f2af410b9036ffd4a32b57f32535ca6fcd1fb"
+etag: "sha256-78419cc31438ba51efa6d9ffa9a17830a5e22d7dd23f2a31afadbec8202e4453"
 ---
 ## 개요
 
@@ -33,11 +33,11 @@ etag: "sha256-a12c3f0bc097724aa8b87a80a4413da550c878d2387068ab3b00eee07e841f4f"
 3. **에이전트 메모리 회수**(`persistent`, LLM 호출 전 동기): [메모리 범위 키](../CLE-AI/CLE-AI-MEMORY.md#메모리-범위-키)로 `agent_memory` 에서 top-k 의미 검색(`memoryTopK`·`memoryThreshold`)을 해 결과를 시스템 프롬프트 안정 프리픽스에 넣는다. 회수 수는 `meta.memory.recalledCount` 다. 구현은 `AiMemoryManager.injectMemoryContext`, 단일 기준은 [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) 다.
 4. **대화 맥락 주입**(LLM 호출 전)
     - `manual`: `contextScope ≠ 'none'` 이면 `ConversationThreadService.getThreadExcludingNode(context, this.nodeId)` 로 자기 턴을 뺀 스레드를 가져와 `messages` 모드면 messages 앞에, `system_text` 모드면 시스템 프롬프트 끝에(`thread-renderer`) 붙인다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). 길이 상한으로 버린 턴 수는 `meta.contextInjection.droppedTurns` 다. 대화 맥락 설정은 이 분기에서만 적용한다.
-    - `summary_buffer`·`persistent`: working-memory(자기 이력 + 주입 스레드) 추정 토큰이 `memoryTokenBudget` 을 넘으면 오래된 턴부터 롤링 요약으로 줄인다. 추정은 언어 인식 휴리스틱이다(토큰당 문자 수: 라틴·ASCII 약 4, 한·중·일 약 1.7, 그 밖 약 3). provider tokenizer 정확 카운트가 아닌 근사이며, 지식 저장소 청킹의 `char/3`(`text-chunker`)과 다른 경로다. 요약 블록은 회수 블록과 같은 안정 프리픽스에, 압축하지 않은 최근 원문 턴은 휘발성 꼬리에 둔다. 요약은 임계치에 닿을 때만 갱신한다(매 턴 재요약 금지). 요약 LLM 호출은 `summaryModelConfigId` 설정을, 비어 있으면 노드 main LLM 을 쓴다. 요약은 `ConversationThread.runningSummary`·`summarizedUpToSeq` 에 둔다. `meta.memory.summarized`·`tokenBudgetUsed` 로 결과를 보인다.
+    - `summary_buffer`·`persistent`: working-memory(자기 이력 + 주입 스레드) 추정 토큰이 `memoryTokenBudget` 을 넘으면 오래된 턴부터 롤링 요약으로 줄인다. 추정은 언어 인식 휴리스틱이다(토큰당 문자 수: 라틴·ASCII 약 4, 한·중·일 약 1.7, 그 밖 약 3). provider tokenizer 정확 카운트가 아닌 근사이며, 지식 저장소 청킹의 `char/3`(`text-chunker`)과 다른 경로다. 요약 블록은 회수 블록과 같은 안정 프리픽스에, 압축하지 않은 최근 원문 턴은 휘발성 꼬리에 둔다. 요약은 임계치에 닿을 때만 갱신한다(매 턴 재요약 금지). 요약 답이 [불완전](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)하면 버리고 이전 요약과 원문 턴을 그대로 둔다. 요약 LLM 호출은 `summaryModelConfigId` 설정을, 비어 있으면 노드 main LLM 을 쓴다. 요약은 `ConversationThread.runningSummary`·`summarizedUpToSeq` 에 둔다. `meta.memory.summarized`·`tokenBudgetUsed` 로 결과를 보인다.
 5. **`ai_user` 턴 누적**: `userPrompt` 를 풀어낸 직후 LLM 호출 전에 한 번 넣는다.
 6. **LLM 호출**: 시스템 프롬프트와 `userPrompt` 로 부르고 `tools` 에 위 도구를 싣는다. 진입점은 `executeSingleTurn` 이다.
-7. **`ai_assistant` 턴 누적**: 정상 종료면 최종 `output.result.response`(json 모드는 `JSON.stringify`)를, 조건으로 나갈 때도 분기 직전 마지막 응답을 넣는다. 도구 반복 중 assistant·tool 결과는 `includeToolTurns: true` 일 때만 넣는다.
-8. **에이전트 메모리 추출**(`persistent`, 턴 경계 비동기): 직전 턴에서 사실·선호를 background 로 추출해 `agent_memory` 에 저장한다. 응답 지연에 얹지 않는다. enqueue 는 `AiMemoryManager.scheduleMemoryExtraction`, background 격리는 `scheduleBackgroundBody` 의 턴 스냅샷 얕은 복사 불변식을 따른다. 멀티턴은 추출 기준점(`memoryState.lastExtractionTurnSeq`) 뒤의 턴만 넣고 기준점을 옮긴다(새 턴이 없으면 건너뜀). 추출 LLM 은 `extractionModelConfigId`, 비어 있으면 노드 `llmConfigId` → 기본 모델이다. 추출 항목 `{content, kind}`(fact·preference·entity), TTL, 의미 기반 중복 제거는 [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) 가 정한다. `summary_buffer` 는 이 단계가 없다.
+7. **`ai_assistant` 턴 누적**: 정상 종료면 최종 `output.result.response`(json 모드는 `JSON.stringify`)를, 조건으로 나갈 때도 분기 직전 마지막 응답을 넣는다. 도구 반복 중 assistant 응답과 도구 결과(지식 저장소·MCP·조건·일반 도구)는 `includeToolTurns: true` 일 때만 넣는다. 결과는 LLM 에 돌려준 문자열 그대로이고 실행하지 않은 호출의 결과도 넣는다. 표시 도구(`render_*`)의 결과는 넣지 않는다.
+8. **에이전트 메모리 추출**(`persistent`, 턴 경계 비동기): 직전 턴에서 사실·선호를 background 로 추출해 `agent_memory` 에 저장한다. 응답 지연에 얹지 않는다. enqueue 는 `AiMemoryManager.scheduleMemoryExtraction`, background 격리는 `scheduleBackgroundBody` 의 턴 스냅샷 얕은 복사 불변식을 따른다. 멀티턴은 추출 기준점(`memoryState.lastExtractionTurnSeq`) 뒤의 턴만 넣고 기준점을 옮긴다(새 턴이 없으면 건너뜀). 추출 LLM 은 `extractionModelConfigId`, 비어 있으면 노드 `llmConfigId` → 기본 모델이다. 추출 항목 `{content, kind}`(fact·preference·entity), TTL, 의미 기반 중복 제거는 [에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md) 가 정한다. `summary_buffer` 는 이 단계가 없다. [dry-run 재실행](../CLE-EXEC/CLE-EXEC-RERUN-AGENT.md)이면 추출하지 않는다.
 9. **도구 호출 처리**
     - a. 호출을 분류한다([도구 호출 분류](CLE-NODE-AGENT-TOOLS.md#도구-호출-분류)).
     - b. 조건 도구만 있으면 그 조건 포트로 바로 보낸다.
@@ -46,7 +46,7 @@ etag: "sha256-a12c3f0bc097724aa8b87a80a4413da550c878d2387068ab3b00eee07e841f4f"
     - d.i. 표시 전용 도구: 페이로드를 검증·정규화한다([Presentation 노드 공통 §스키마 위반 처리와 정규화](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#스키마-위반-처리와-정규화)). 그 결과를 현재 턴 `ai_assistant` 항목의 최상위 `presentations[]` 에 넣고 `{ok: true, rendered: true, …}` 를 회신한다. LLM 은 같은 턴에서 계속 쓰거나 다른 도구를 부를 수 있다.
     - d.ii. `render_form`: 현재 턴을 보류하고 `status: 'waiting_for_input'`, `meta.interactionType: 'ai_form_render'` 로 멈춘다. `'ai_conversation'` 과 다른 값이며 클라이언트가 `execution.submit_form` 을 쓸 근거다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 폼 페이로드(`type: 'form'`)를 `presentations[]` 에 넣고 `_resumeState.pendingFormToolCall = {toolCallId, formConfig}` 를 저장한다. 단일 턴에서 부르면 스키마 위반과 같이 한 번 재시도 후 버린다. 폼 입력이 필요하면 멀티턴을 써야 한다.
     - d.iii. **dry-run 재실행**: dry-run 재실행에서는 LLM 이 부수효과 도구를 부르면 그 호출을 외부로 보내지 않고 모의 응답을 받는다. 읽기 도구는 실제로 호출된다. Cafe24 · MakeShop 내부 MCP 브리지 도구는 operation 의 HTTP 메서드와 상태를 바꾸는 GET 예외 목록으로 판정하고, 외부 MCP 서버의 일반 도구(`tools/call`)는 늘 부수효과로 본다. MCP 메타 도구와 `kb_*` · `render_*` · `cond_*` 는 그대로 실행한다. 판정 기준은 [재실행 §부수효과 판정](../CLE-EXEC/CLE-EXEC-RERUN.md#부수효과-판정), 대상 · 예외 · 값의 출처는 [재실행 §LLM 호출](../CLE-EXEC/CLE-EXEC-RERUN.md#llm-호출) 이 정한다. 결과 형식은 [MCP 클라이언트 §dry-run 재실행](../CLE-INT/CLE-INT-MCP.md#dry-run-재실행) 이 정한다.
-        - 부수효과 판정은 도구 실행(`execute`) 단계에만 있다. 도구 목록 구성(`buildTools`)은 dry-run 에서도 평소처럼 돈다. 이 단계의 외부 호출은 [MCP 클라이언트 미결 사항](../CLE-INT/CLE-INT-MCP.md#미결-사항) 에서 다룬다.
+        - 부수효과 판정은 도구 실행(`execute`) 단계에만 있다. 도구 목록 구성(`buildTools`)은 dry-run 에서도 평소처럼 돈다([도구 목록 구성 단계](../CLE-INT/CLE-INT-MCP.md#도구-목록-구성-단계)).
         - 부수효과 도구에는 도구 프로바이더가 실행하지 않았다는 성공 결과(`_dryRun: true`, `executed: false`)를 tool_result 로 돌려준다. LLM 은 이 결과를 성공으로 보고 다음 판단을 한다. 모의 응답으로 대신한 호출도 `maxToolCalls` 에 센다.
         - 모의 응답의 `_dryRun` 마커는 도구 결과 본문(LLM 에 돌려주는 문자열) 안에만 실린다. dry-run 배지 판정에 쓰는 노드 출력의 `output._dryRun` 과 다르다.
         - 한 노드 안에서 모의 응답과 실제 호출이 섞여도 `turnDebug[].toolCalls` 는 둘 다 `success` 다. 둘을 가르는 값은 도구 결과 본문의 `executed: false` 다.
@@ -56,7 +56,7 @@ etag: "sha256-a12c3f0bc097724aa8b87a80a4413da550c878d2387068ab3b00eee07e841f4f"
     - h. **한도에 닿은 뒤**: 조건 도구만 있는 응답은 한도와 관계없이 b 대로 보낸다. 비조건 도구가 있는 응답에는 비조건 호출마다 `tool_call_budget_exceeded` 를 돌려주고 LLM 을 한 번 더 부른다. 그 응답부터는 조건 도구가 비조건 도구와 섞여 있어도 그 조건으로 보낸다. 조건 도구 없이 비조건 도구를 또 고르면 같은 결과를 돌려준 뒤 도구를 고르지 못하게 하고(`toolChoice: 'none'`) 마지막으로 부른다. 마지막 응답의 비조건 도구 호출은 실행하지 않고 그 텍스트로 턴을 끝낸다. 한도 때문에 더하는 호출은 한 턴에 두 번까지다([근거](#도구-호출-한도에-닿은-뒤에도-llm-을-더-부르는-이유)).
     - i. **불완전한 답의 도구 호출**: [불완전한 답](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)이 비조건 도구를 부르면 하나도 실행하지 않는다. 비조건 호출마다 `TOOL_CALL_INCOMPLETE` 를 돌려주고 LLM 을 다시 부른다. 조건 도구가 섞여 있으면 [조건 도구 호출 처리](CLE-NODE-AGENT-TOOLS.md#조건-도구-호출-처리) 2항과 같은 결과를 돌려주고 보류한다. 같은 턴에 불완전한 답이 또 오면 섞인 조건 도구는 그 조건으로 보낸다. 조건 도구가 없으면 같은 결과를 돌려준 뒤 도구를 끄고(`toolChoice: 'none'`) 마지막으로 부른다. 마지막 응답에 조건 도구가 있으면 섞여 있어도 그 조건으로 보내고 없으면 h 처럼 텍스트로 턴을 끝낸다. 조건 도구만 있는 답은 불완전해도 b 대로 보낸다. 이미 한도에 닿았으면 비조건 호출에 돌려줄 결과와 더 부르는 횟수는 h 를 따른다. 실행하지 않은 호출은 `maxToolCalls` 에 세지 않고 도구 추적에도 남기지 않는다. 대화에 남기는 호출의 인자가 JSON 객체로 읽히지 않으면 빈 객체로 바꾼다([근거](#불완전한-답의-도구-호출을-실행하지-않는-이유)).
 10. **응답 변환**: `responseFormat=json` 이면 `JSON.parse` 하고, 실패하면 원문 문자열을 둔다.
-11. **출력**: 정상이면 `out`, 조건이 매칭되면 `{condition.id}`, LLM 에러나 [막힌 빈 답](CLE-NODE-AGENT-ERROR.md#막힌-빈-답)이면 `error` 포트다. 두 경우 모두 최종 `ai_assistant` 항목을 쌓지 않고 에이전트 메모리 추출도 예약하지 않는다. 5단계에서 쌓은 `ai_user` 항목은 남는다. 도구 기록(`includeToolTurns`)을 켰으면 실패 전 도구 반복의 assistant 항목과 도구 결과 항목도 남는다. 5단계 뒤에 노드가 취소되면 현재 구현도 같은 항목을 남긴다. 취소된 단일 턴의 항목을 어떻게 다룰지는 정하지 않았다([미결 사항](CLE-NODE-AGENT.md#미결-사항)). 출력 구조는 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 가 정한다.
+11. **출력**: 정상이면 `out`, 조건이 매칭되면 그 조건의 동적 포트 ID(`{condition.id}`, 형식에 맞지 않으면 [대체 포트 ID](CLE-NODE-AGENT-CONFIG.md#출력-포트) `cond_${index}`), LLM 에러나 [막힌 빈 답](CLE-NODE-AGENT-ERROR.md#막힌-빈-답)이면 `error` 포트다. 두 경우 모두 최종 `ai_assistant` 항목을 쌓지 않고 에이전트 메모리 추출도 예약하지 않는다. 5단계에서 쌓은 `ai_user` 항목은 남는다. 도구 기록(`includeToolTurns`)을 켰으면 실패 전 도구 반복의 assistant 항목과 도구 결과 항목도 남는다. 노드 LLM 설정 조회 실패도 `error` 포트이고 5단계 전이라 남는 항목이 없다. 5단계 뒤에 노드가 취소되면 현재 구현도 같은 항목을 남긴다. 취소된 단일 턴의 항목을 어떻게 다룰지는 정하지 않았다([미결 사항](CLE-NODE-AGENT.md#미결-사항)). 출력 구조는 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 가 정한다.
 
 ### 멀티턴
 
@@ -66,6 +66,7 @@ etag: "sha256-a12c3f0bc097724aa8b87a80a4413da550c878d2387068ab3b00eee07e841f4f"
 stateDiagram-v2
     [*] --> 입력대기: 노드 진입 (LLM 호출 없음)
     [*] --> 턴처리: 노드 진입, 이어받은 메시지 있음
+    [*] --> 에러종료: 노드 LLM 설정 조회 실패
     입력대기 --> 턴처리: 사용자 메시지 또는 폼 제출
     입력대기 --> 사용자종료: end_conversation
     턴처리 --> 입력대기: 종료 조건 미충족 또는 render_form
@@ -91,7 +92,7 @@ stateDiagram-v2
     - e. LLM 을 부르고 도구·조건을 단일 턴 9단계와 같이 처리한다.
     - f. 조건을 채우면 그 포트로 보내고 끝낸다. 채우지 못하면 AI 응답을 WebSocket 으로 보낸다.
     - g. 종료 조건을 채우지 못하면 `output.result.messages` 를 누적 상태로 갱신하고 다시 `waiting_for_input` 으로 들어간다.
-3. **종료 조건**(하나라도 채우면 끝냄): 조건 도구 호출 → `{condition.id}`, `execution.end_conversation` → `user_ended`, `maxTurns` 도달(`0` 무제한) → `max_turns`, LLM 에러·rate limit·LLM 호출 타임아웃·막힌 빈 답 → `error`. 사용자 응답은 타임아웃 없이 기다린다.
+3. **종료 조건**(하나라도 채우면 끝냄): 조건 도구 호출 → `{condition.id}`, `execution.end_conversation` → `user_ended`, `maxTurns` 도달(`0` 무제한) → `max_turns`, LLM 에러·rate limit·LLM 호출 타임아웃·막힌 빈 답·노드 LLM 설정 조회 실패(첫 진입 포함) → `error`. 사용자 응답은 타임아웃 없이 기다린다.
 4. **종료 시** 사유의 포트로 출력하고 워크플로우 실행을 이어 간다.
 
 **활성 폼의 화면**: `render_form` 이 활성인 동안 폼 입력 화면은 별도 표면이 아니라 assistant 턴 `presentations[*]` 의 `type: 'form'` 자리에 인라인으로 그린다. `toolCallId` 로 활성 폼과 제출된 폼을 가르는 규칙은 [Presentation 노드 공통 §입력 대기 여부](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#입력-대기-여부), 화면은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 가 정한다.

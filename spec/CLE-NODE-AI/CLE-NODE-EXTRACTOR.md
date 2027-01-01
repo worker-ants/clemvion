@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR"
 title: "정보 추출기 노드"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
 requirements: ["REQ-EXTRACT-001", "REQ-EXTRACT-002", "REQ-EXTRACT-003", "REQ-EXTRACT-004", "REQ-EXTRACT-005", "REQ-EXTRACT-006", "REQ-EXTRACT-007", "REQ-EXTRACT-008", "REQ-EXTRACT-009", "REQ-EXTRACT-010", "REQ-EXTRACT-011", "REQ-EXTRACT-012", "REQ-EXTRACT-013", "REQ-EXTRACT-014", "REQ-EXTRACT-015", "REQ-EXTRACT-016", "REQ-EXTRACT-017", "REQ-EXTRACT-018", "REQ-EXTRACT-019", "REQ-EXTRACT-020", "REQ-EXTRACT-021", "REQ-EXTRACT-022", "REQ-EXTRACT-023", "REQ-EXTRACT-024", "REQ-EXTRACT-025", "REQ-EXTRACT-026", "REQ-EXTRACT-027", "REQ-EXTRACT-028", "REQ-EXTRACT-029", "REQ-EXTRACT-030"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "306cb7ad268db9afd127127d9da78d5d2c05c833a39a147ea06fa75ad86d454e"
+content_hash: "0e4528e1f1dd3fd7f7415ea3fc34e9a9b385b734d45bbe7766d4bac04c086416"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-XZ601P"
 source_paths: ["spec/4-nodes/3-ai/3-information-extractor.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "cbff80b3d618f972d4614dcc7b3489b45ac99c0e2c386e22837e0b2091f9aa24"
-etag: "sha256-ee7a1261427b13e6f44dc87807a1aafc2f921353e41f1ac5a5a9330d3b19fcf2"
+mirror_sha256: "50a5b2f1744b05887d5ae4374302204ff9d7bee89b1e28e378e19f2699b8c267"
+etag: "sha256-7814d3ea27afec7fec63c7709509413dd1d96d15993bc554b5395a1bdcaf095a"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/3-ai/3-information-extractor.md`, `spec/4-nodes/3-ai/_product-overview.md` (§3.4), `spec/4-nodes/_product-overview.md` (§6.3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -33,7 +33,7 @@ etag: "sha256-ee7a1261427b13e6f44dc87807a1aafc2f921353e41f1ac5a5a9330d3b19fcf2"
 - REQ-EXTRACT-005 WHEN 사용자가 모델을 고르면 THE SYSTEM SHALL 그 모델로 추출한다. (원본: ND-IE-05)
 - REQ-EXTRACT-006 WHEN 사용자가 예시 입력·출력을 넣으면 THE SYSTEM SHALL few-shot 예시로 시스템 프롬프트에 넣는다. (원본: ND-IE-06)
 - REQ-EXTRACT-007 WHEN 단일 턴이면 THE SYSTEM SHALL `inputField` 값을 사용자 메시지로 해 JSON 응답 형식으로 LLM 을 한 번 부른다.
-- REQ-EXTRACT-008 IF 단일 턴 JSON 파싱에 실패하면 THE SYSTEM SHALL 최대 2번 다시 시도하고, 모두 실패하면 `LLM_RESPONSE_INVALID` 로 `error` 포트에 보낸다.
+- REQ-EXTRACT-008 IF 단일 턴 JSON 파싱에 실패하거나 불완전한 답이 오면 THE SYSTEM SHALL 최대 2번 다시 시도하고, 모두 실패하면 `LLM_RESPONSE_INVALID` 로 `error` 포트에 보낸다.
 - REQ-EXTRACT-009 IF LLM 호출이 노드 취소가 아닌 예외를 던지면 THE SYSTEM SHALL `LLM_CALL_FAILED` 로 `error` 포트에 보낸다. 노드 취소로 끝난 호출은 REQ-EXTRACT-030 을 따른다.
 - REQ-EXTRACT-010 WHEN 멀티턴이면 THE SYSTEM SHALL `finalize_extraction` 도구를 LLM 에 노출한다.
 - REQ-EXTRACT-011 IF 멀티턴 첫 진입에서 `inputField` 가 비었으면 THE SYSTEM SHALL LLM 을 부르지 않고 `turnCount: 0` 으로 입력 대기에 들어간다.
@@ -46,10 +46,10 @@ etag: "sha256-ee7a1261427b13e6f44dc87807a1aafc2f921353e41f1ac5a5a9330d3b19fcf2"
 - REQ-EXTRACT-018 WHILE 멀티턴 사용자 응답을 기다리는 동안 THE SYSTEM SHALL 타임아웃 없이 기다린다.
 - REQ-EXTRACT-019 WHEN LLM 이 도구 호출 없이 텍스트만 돌려주면 THE SYSTEM SHALL 후속 질문으로 보고 입력 대기에 들어간다.
 - REQ-EXTRACT-020 WHEN 멀티턴 대화가 `completed`·`max_turns`·`user_ended` 로 끝나면 THE SYSTEM SHALL 최종 추출 스냅샷을 `ai_assistant` 턴으로 대화 스레드에 한 번 누적한다.
-- REQ-EXTRACT-021 IF 멀티턴이 LLM 호출 실패(`error`)로 끝나면 THE SYSTEM SHALL 대화 스레드에 누적하지 않는다. 노드 취소로 끝난 멀티턴은 REQ-EXTRACT-030 을 따른다.
+- REQ-EXTRACT-021 IF 멀티턴이 LLM 호출 실패나 불완전한 답(`error`)으로 끝나면 THE SYSTEM SHALL 대화 스레드에 누적하지 않는다. 노드 취소로 끝난 멀티턴은 REQ-EXTRACT-030 을 따른다.
 - REQ-EXTRACT-022 WHEN 사용자 메시지를 받아 멀티턴을 재개하면 THE SYSTEM SHALL 다음 턴 LLM 호출 전에 `status: 'resumed'` 스냅샷을 한 번 낸다.
 - REQ-EXTRACT-023 WHEN `memoryStrategy` 가 `persistent` 면 THE SYSTEM SHALL 추출 LLM 호출 전에 에이전트 메모리를 한 번 회수해 시스템 메시지 뒤 안정 프리픽스에 넣는다.
-- REQ-EXTRACT-024 WHEN `memoryStrategy` 가 `persistent` 이고 대화 스레드에 결과를 누적하면 THE SYSTEM SHALL 메모리 추출을 비동기로 넣는다.
+- REQ-EXTRACT-024 WHEN `memoryStrategy` 가 `persistent` 이고 대화 스레드에 결과를 누적하면 THE SYSTEM SHALL 메모리 추출을 비동기로 넣는다(dry-run 재실행 제외).
 - REQ-EXTRACT-025 WHILE `memoryStrategy` 가 `manual` 인 동안 THE SYSTEM SHALL 메모리 회수·추출을 부르지 않고 기존 동작과 같은 messages 와 출력을 낸다.
 - REQ-EXTRACT-026 IF 메모리 회수에 실패하면 THE SYSTEM SHALL 빈 회수로 보고 추출을 계속한다.
 - REQ-EXTRACT-027 WHEN `contextScope` 가 `none` 이 아니고 메모리 전략이 `manual` 이면 THE SYSTEM SHALL 단일 턴은 LLM 호출 직전, 멀티턴은 첫 진입 때 한 번 대화 스레드를 주입한다.
@@ -147,7 +147,7 @@ etag: "sha256-ee7a1261427b13e6f44dc87807a1aafc2f921353e41f1ac5a5a9330d3b19fcf2"
 | id | label | type | dynamic | 설명 |
 |------|-------|------|---------|------|
 | `out` | Output | system | true (모드에서 유도) | 추출 성공(`resolveDynamicPorts` 가 `system` 으로 발행) |
-| `error` | Error | error | true (모드에서 유도) | LLM 호출 실패, JSON 파싱 재시도 소진. 노드 취소는 이 포트로 보내지 않는다 |
+| `error` | Error | error | true (모드에서 유도) | LLM 호출 실패, JSON 파싱 실패나 불완전한 답의 재시도 소진. 노드 취소는 이 포트로 보내지 않는다 |
 
 **멀티턴**
 
@@ -156,7 +156,7 @@ etag: "sha256-ee7a1261427b13e6f44dc87807a1aafc2f921353e41f1ac5a5a9330d3b19fcf2"
 | `completed` | Completed | system | true (모드에서 유도) | 필수 필드를 모두 채워 자연 완료 |
 | `user_ended` | User Ended | system | true (모드에서 유도) | 사용자가 `execution.end_conversation` 으로 종료 |
 | `max_turns` | Max Turns | system | true (모드에서 유도) | `turnCount >= maxTurns` (`maxTurns > 0` 일 때) |
-| `error` | Error | error | true (모드에서 유도) | LLM 호출 실패 또는 `MAX_COLLECTION_RETRIES_EXCEEDED`. 노드 취소는 이 포트로 보내지 않는다 |
+| `error` | Error | error | true (모드에서 유도) | LLM 호출 실패, 불완전한 답 또는 `MAX_COLLECTION_RETRIES_EXCEEDED`. 노드 취소는 이 포트로 보내지 않는다 |
 
 - 모드를 바꾸면 동적 출력 포트를 바로 다시 계산한다.
 - 사용자가 정의한 추출 필드는 포트가 아니라 결과 객체의 키가 된다.

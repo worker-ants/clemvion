@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-WAITING"
 title: "WebSocket 이벤트와 명령 — 입력 대기 이벤트"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "398917fcda41a51ffd730c63e09e689a8d323ced516001a361b8ec2f39bc5d7f"
+content_hash: "378ecdf8813cac4c14e4c97a0af7f3d5d16ce6b27761598eca760234e6500245"
 read_as: "approved_fallback"
-task: "CLE-T-1E6YFR"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "8e853ea01008ad5212ae1161b6994abf50eb23614b2a0969b590b4e281f03aec"
-etag: "sha256-e5722b4960a8b19e7d9290db5b3e8d614710f5392866e828701d2e92c589f9b2"
+mirror_sha256: "dd0bcc5fe50559ba604bd647ce1bad6f5f572cf9d0a261a539375e3ea5a0950c"
+etag: "sha256-91c43c70540b146d4cdbf03a4aaeed9db600b2904d8ce87d2c724bfb23cb413e"
 ---
 > 구현 상태: 구현됨 · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -242,9 +242,9 @@ SOP 에이전트 노드는 두 표면으로 기다린다. 확인 카드를 보�
 | 필드 | 설명 |
 |------|------|
 | `conversationThread.id` | v1 은 늘 `"default"` |
-| `conversationThread.nextSeq` | 다음 항목에 붙을 순번. 평소에는 `turns.length` 와 같고 저장 상한 때문에 오래된 항목을 지운 뒤에는 더 클 수 있다(순번을 다시 쓰지 않으려고). 클라이언트는 `turns.length` 로 순번을 추정하지 않는다. 기준은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) |
+| `conversationThread.nextSeq` | 다음 항목에 붙을 순번. 평소에는 `turns.length` 와 같고 저장 상한 때문에 오래된 항목을 지운 뒤에는 더 클 수 있다(순번을 다시 쓰지 않으려고). [도구 항목을 뺀](../CLE-IX/CLE-IX-THREAD-STORE.md#외부-사본에는-도구-항목을-싣지-않는다) 외부 사본에서도 더 클 수 있다. 클라이언트는 `turns.length` 로 순번을 추정하지 않는다. 기준은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) |
 | `conversationThread.turns[i]` | 대화 기록 항목(`ConversationTurn`). 형태 기준은 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) |
-| `conversationThread.totalChars` | 누적 글자 수(상한 판정용 빠른 경로. 클라이언트는 표시할 때 무시해도 된다) |
+| `conversationThread.totalChars` | 누적 글자 수(상한 판정용 빠른 경로. 외부 사본에서는 뺀 도구 항목의 글자 수도 들어 있다. 클라이언트는 표시할 때 무시해도 된다) |
 
 Background 본문에는 따로 떨어진 대화 스레드가 있다. 메인 흐름의 `execution.waiting_for_input` payload 에는 Background 본문의 항목이 들어가지 않는다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)).
 

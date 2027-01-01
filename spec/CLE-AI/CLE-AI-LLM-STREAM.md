@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM-STREAM"
 title: "LLM 클라이언트 — 에러 처리와 스트리밍"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-LLM"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-LLM"]
 area: "CLE-AI"
-content_hash: "438d09ce19fbb1b36dd994c609000fa30fb16ded6ad33f7681a7685d75838435"
+content_hash: "9db5c7ba2e19006fbaefc6038f5397d309141b50490d2076b796e2f23a916204"
 read_as: "approved_fallback"
-task: "CLE-T-95K2Q9"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "9788d1d4e72f546475957766cab7f0a31716b24af8b78e3894556763c7d3d9fb"
-etag: "sha256-618bce644f6384eb0e16732e3882fcc6124d2f36a111088577ef30e3bf19695c"
+mirror_sha256: "8067f75db078d09785d04096db9cf1d32dac01137c418bbd59917f9351687cf9"
+etag: "sha256-7e971ad9fa108d6346115acae429b33d26fbb4be394c9bce31bac27741baf757"
 ---
 ## 개요
 
@@ -72,7 +72,7 @@ type LlmStreamErrorCode = 'LLM_RATE_LIMIT' | 'LLM_CONNECTION_ERROR' | 'LLM_OUTPU
 |--------|------|
 | `text_delta` | assistant 텍스트의 부분 증분 |
 | `tool_call_delta` | tool_call 인자의 부분 증분. 같은 `id` 로 여러 번 나온 뒤 `tool_call_end` 로 끝난다 |
-| `tool_call_end` | tool_call 한 건 완성. 완성된 `name`·`arguments`(+`signature?`)를 싣는다. 호출하는 쪽이 shadow 실행·검증을 시작할 시점이다 |
+| `tool_call_end` | tool_call 한 건 완성. 완성된 `name`·`arguments`(+`signature?`)를 싣는다. 호출하는 쪽은 `done` 의 종료 사유를 보고 실행할지 정한다([라운드 이어가기](../CLE-WF/CLE-WF-ASSIST-LOOP.md#라운드-이어가기)) |
 | `done` | 스트림 전체 종료. usage 는 LLM 응답에 들어 있을 때만 정확하고, 없으면 `0` 으로 보고한다 |
 | `error` | 스트림 중단 사유. `code` 는 `LlmStreamErrorCode` 세 값 중 하나다. `message` 는 서버 로그용 진단 문구라 화면에 그대로 보이지 않는다. 대개 프로바이더나 SDK 의 원문이라 요청 내용이나 모델 출력이 섞일 수 있고, `LLM_OUTPUT_MALFORMED` 만 고정 영문 문장이다. 호출하는 쪽은 사용자에게 보일 문구를 `code` 로 고른다. 클라이언트는 이후 이벤트를 받지 않는다 |
 

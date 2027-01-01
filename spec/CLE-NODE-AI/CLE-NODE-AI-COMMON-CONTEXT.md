@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON-CONTEXT"
 title: "AI 노드 공통 — 대화 맥락 · 메모리 · 시스템 컨텍스트"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AI-COMMON"]
 area: "CLE-NODE-AI"
-content_hash: "9687eafb109321078c16c60c8fbce8bfbd765bf950a14019137ec7c40a177d7e"
+content_hash: "5d256027081d85b412981353e8d8aad8cd1d22b26df712520ad9e1ad7901a921"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "cafbe726fb71b6e0d258dbbc463dbc371a1038205278f55d4f7d99a69ca4a465"
-etag: "sha256-223f1d63b046d2e1d5aed1a769682f47f41bdfe92a17e7da693c9449553b719d"
+mirror_sha256: "8383ae52b46193065210525c68cbbdc3c674223708f893a8cceea06cb269b1c2"
+etag: "sha256-49ff3c2872770a5379cb1a880f9c5da036e0269605a12627ec68c06c8b0d77ba"
 ---
 ## 개요
 
@@ -29,7 +29,7 @@ etag: "sha256-223f1d63b046d2e1d5aed1a769682f47f41bdfe92a17e7da693c9449553b719d"
 | `contextScope` | `none` / `thread` / `lastN` | ✓ | `none` | 자동 주입할 스레드 범위 |
 | `contextScopeN` | Integer | `lastN` 일 때 | `20` | `lastN` 일 때 최근 N개 턴 |
 | `contextInjectionMode` | `messages` / `system_text` | 범위가 `none` 이 아닐 때 | `messages` | 주입 형식. LLM messages 배열 앞에 붙이거나 시스템 프롬프트 텍스트에 붙인다 |
-| `includeToolTurns` | Boolean | | `false` | `ai_tool` 턴(지식 저장소·MCP·조건 결과)도 스레드에 누적할지. 자동 메모리 전략이면 주입 쪽에서는 무효지만 누적은 전략과 무관하게 유지한다 |
+| `includeToolTurns` | Boolean | | `false` | `ai_tool` 턴(지식 저장소·MCP·조건·일반 도구 결과. 표시 도구 결과는 제외)도 스레드에 누적할지. 자동 메모리 전략이면 주입 쪽에서는 무효지만 누적은 전략과 무관하게 유지한다 |
 | `excludeFromConversationThread` | Boolean | | `false` | 이 노드의 user·assistant 턴을 스레드에서 뺀다(opt-out) |
 
 - 기본값 `contextScope: 'none'` 이라 기존 워크플로우는 영향이 없다.

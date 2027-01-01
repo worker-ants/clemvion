@@ -2,19 +2,19 @@
 id: "CLE-SOP-TURN-LLM"
 title: "SOP 턴 처리 — LLM 연산"
 type: "design"
-version: 20
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TURN"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TURN"]
 area: "CLE-SOP"
-content_hash: "304dd25ba87a7cb5127bf5cd5b4d36c2b20bd3d61ae2f3a83b393c64f61665aa"
+content_hash: "ece75c8e02ee14189af841cccf481489ae997e63a45c53aba216dfdf2150d49b"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "252e4e0a7e8425bc5e4a5e2b2804679472aa14abe845f7dd00f1c66fd17f7ac5"
-etag: "sha256-86061b0b75f413346fe7123238f7c8136134b8ffb427f962899ab769c3fcfae7"
+mirror_sha256: "156a5a596f02d8ce8af6753d80fa2ba51a2889252bce009953e00500f56fd62a"
+etag: "sha256-ed266c2653355f06a92a5e7899c6055aef0e31c1c408b1844756a536f9186f92"
 ---
 ## 개요
 
@@ -132,10 +132,10 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 | 분류 | 뜻 | 재시도 |
 | --- | --- | --- |
 | `quota` | 제공자 사용 한도나 결제 문제 | 하지 않는다 |
-| `rate_limit` | 호출 빈도 제한 | 제공자가 알린 대기 시간이 10초 이하면 그만큼 기다려 한 번 |
+| `rate_limit` | 호출 빈도 제한 | 제공자가 알린 대기 시간이 10초 이하면 그만큼 기다려 두 번까지. 알리지 않았으면 지수 대기로 두 번 |
 | `auth` | 키가 없거나 틀렸다 | 하지 않는다 |
-| `unavailable` | 제공자 장애 · 연결 실패 | 지수 대기로 두 번 |
-| `timeout` | 호출 시한 초과 | 한 번 |
+| `unavailable` | 제공자 장애 · 연결 실패 · 409 | 지수 대기로 두 번 |
+| `timeout` | 호출 시한 초과 · 408 | 한 번 |
 | `invalid_request` | 제공자가 요청을 거절했다 | 하지 않는다 |
 | `empty_reply` | 빈 응답 | `finishReason` 이 `length` 면 하지 않는다. 그 밖에는 한 번 |
 
@@ -143,10 +143,10 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 - 402, `insufficient_quota` 같은 한도 · 결제 에러 코드, 한도 · 결제 문구가 있는 4xx 는 `quota` 다. 그 밖의 429 는 `rate_limit` 이다. Google 은 사용 한도와 빈도 제한을 같은 429(`RESOURCE_EXHAUSTED`)로 돌려줘서 `rate_limit` 으로 본다.
 - 표의 어디에도 맞지 않는 에러는 `unavailable` 로 본다.
 - 모델 설정을 찾지 못하면(설정이 지워졌거나 워크스페이스 기본 설정이 없다) `auth` 로 보고 `chat` 을 부르지 않는다.
-- 제공자가 대기 시간을 알리지 않은 `rate_limit` 은 다시 부르지 않는다.
+- 제공자가 알린 대기 시간이 10초를 넘는 `rate_limit` 은 다시 부르지 않는다. 알린 경우와 알리지 않은 경우가 섞여도 전체 시도는 세 번을 넘지 않는다.
 - 호출 시한은 시도마다 `SOP_LLM_CALL_TIMEOUT_MS`(기본 60초)다.
 - 재시도는 어댑터에서만 한다. `chat` 에 `disableInnerRetry: true` 와 `timeoutMs` 를 준다. 엔진이 턴 맥락에 취소 신호를 넘기는 경우(지금은 넘기는 쪽이 없다)에는 그 신호도 넘긴다. 앱 쪽 재시도 층이 둘이면 대기 시간과 호출 수를 셀 수 없다.
-- `disableInnerRetry` 는 `LlmService` 의 재시도(`withRetry`)만 끈다. OpenAI · Anthropic SDK 의 재전송(429 · 5xx · 연결 실패에 두 번 더, [LLM 서비스 「호출 신뢰성 계약」](../CLE-AI/CLE-AI-LLM-SERVICE.md#호출-신뢰성-계약))은 남는다. 그래서 어댑터 시도 한 번이 제공자 요청 세 번까지 될 수 있다.
+- `disableInnerRetry` 는 `LlmService` 의 재시도(`withRetry`)와 OpenAI · Anthropic SDK 의 재전송을 함께 끈다([LLM 서비스 「호출 신뢰성 계약」](../CLE-AI/CLE-AI-LLM-SERVICE.md#호출-신뢰성-계약)). 그래서 어댑터 시도 한 번은 제공자 요청 한 번이다.
 - 턴 맥락에 취소 신호가 있고 그 신호가 중단되면 재시도하지 않는다.
 - 재시도 뒤에도 실패하면 턴 결과는 `error` 다. 체크포인트는 턴 전 상태로 둔다. 처리 넘김이 아니다.
 - 확인 카드 요약 호출의 실패만 예외다. 턴을 끝내지 않고 요약 없는 카드를 만든다([확인 · 실행 · 처리 넘김](CLE-SOP-TURN-HITL.md)).
@@ -224,7 +224,8 @@ agent-demo 실측(Gemma 4)에서 판단 지시문의 언어에 따라 결과가 
 
 - `LlmService` 의 내부 재시도(`withRetry`)와 어댑터 재시도가 겹치면 호출 수가 곱으로 늘고 턴 한도와 시한을 계산할 수 없다.
 - 분류마다 재시도 여부를 다르게 정하려면 에러를 분류하는 곳에서 재시도해야 한다.
-- SDK 재전송은 연결 수준의 재전송이라 이 결정 밖에 남는다. 앱 쪽 재시도 층을 하나로 두는 것이 이 결정이다. SDK 재전송을 끌지는 LLM 서비스가 정한다.
+- 이 결정은 앱 쪽 재시도 층을 하나로 두는 것이었고 SDK 재전송은 남겼다. 2027-01-01 에 LLM 서비스가 `disableInnerRetry` 로 SDK 재전송도 끄게 했다([근거](../CLE-AI/CLE-AI-LLM-SERVICE.md#disableinnerretry-는-sdk-재전송도-끈다)). SDK 가 `rate_limit` 을 두 번 더 보냈으므로 어댑터가 같은 횟수를 맡는다. SDK 재전송이 없던 Google 은 재시도가 늘어난다. 빈도 제한과 나누지 못하는 사용 한도 초과도 두 번까지 다시 부른다.
+- 제공자가 10초 넘게 기다리라고 알린 `rate_limit` 은 이제 바로 실패한다. 전에는 호출 시한 안에서 SDK 가 기다렸다가 다시 보낼 수 있었다. OpenAI SDK 는 알린 시간이 60초 이하면 그만큼 기다리고 더 길면 짧은 지수 대기로 바꾼다. Anthropic SDK 는 알린 시간만큼 기다린다.
 - 기각: `LlmService` 의 기본 재시도에 맡기는 안. 분류별 정책을 줄 수 없다.
 
 ### 빈 응답은 어댑터에서만 다시 묻는다

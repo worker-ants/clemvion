@@ -2,19 +2,19 @@
 id: "CLE-KB-GRAPH"
 title: "Graph RAG"
 type: "feature"
-version: 5
+version: 6
 status: "approved"
 requirements: ["REQ-GRAPHRAG-001", "REQ-GRAPHRAG-002", "REQ-GRAPHRAG-003", "REQ-GRAPHRAG-004", "REQ-GRAPHRAG-005", "REQ-GRAPHRAG-006", "REQ-GRAPHRAG-007", "REQ-GRAPHRAG-008", "REQ-GRAPHRAG-009", "REQ-GRAPHRAG-010", "REQ-GRAPHRAG-011", "REQ-GRAPHRAG-012", "REQ-GRAPHRAG-013", "REQ-GRAPHRAG-014", "REQ-GRAPHRAG-015", "REQ-GRAPHRAG-016", "REQ-GRAPHRAG-017", "REQ-GRAPHRAG-018", "REQ-GRAPHRAG-019", "REQ-GRAPHRAG-020", "REQ-GRAPHRAG-021", "REQ-GRAPHRAG-022", "REQ-GRAPHRAG-023", "REQ-GRAPHRAG-024", "REQ-GRAPHRAG-025", "REQ-GRAPHRAG-026", "REQ-GRAPHRAG-027", "REQ-GRAPHRAG-028", "REQ-GRAPHRAG-029", "REQ-GRAPHRAG-030", "REQ-GRAPHRAG-031", "REQ-GRAPHRAG-032", "REQ-GRAPHRAG-033", "REQ-GRAPHRAG-034", "REQ-GRAPHRAG-035", "REQ-GRAPHRAG-036", "REQ-GRAPHRAG-037", "REQ-GRAPHRAG-038", "REQ-GRAPHRAG-039", "REQ-GRAPHRAG-040", "REQ-GRAPHRAG-041", "REQ-GRAPHRAG-042", "REQ-GRAPHRAG-043"]
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "f264cc88b483099b5941b11c49298fcaa979f6eed0931262bd44c185114e0794"
+content_hash: "f8a63eac1b7f3fa98a8ac4f93b9250bf2985d71c34d3bfea40cf3a9bf5e8522d"
 read_as: "approved_fallback"
-task: "CLE-T-M1FA32"
+task: "CLE-T-XZ601P"
 source_paths: ["spec/4-nodes/4-integration/_product-overview.md", "spec/5-system/10-graph-rag.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "fcd96874c82526ef8ddbf1d0d4c656eb1af3710c796d337dc9a83c4cd0c665bd"
-etag: "sha256-5f0b2a5f4b381d7a507d839ab5996a7dceb95d5a1aed5294a22104256d303bdc"
+mirror_sha256: "3da803e2884625561da74519e92d7b58d72847e48865f88f375a22c48f872530"
+etag: "sha256-ef45f0f0ef2ff8bb4c0d1766fbb8c1ad3e27ebe7d1b2a456fd3d9561be8715bf"
 ---
 > 구현 상태: 구현됨 (P0~P2) · 원문: `spec/5-system/10-graph-rag.md`, `spec/4-nodes/4-integration/_product-overview.md` (§3.2 KB-MD-03, §3.4 KB-AG-04), `spec/data-flow/6-knowledge-base.md` (§1.2·§1.3 그래프 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -71,8 +71,8 @@ Graph RAG(`rag_mode=graph`)는 문서에서 Entity(`GraphEntity`)와 Relation(`G
 - REQ-GRAPHRAG-007 WHEN 사용자가 문서 하나의 재추출을 요청하면 THE SYSTEM SHALL 그 문서의 그래프를 다시 추출한다. (원본: KB-GR-EX-05)
 - REQ-GRAPHRAG-008 WHEN Graph 지식 저장소에서 문서 하나 재임베딩이나 전체 재임베딩이 실행되면 THE SYSTEM SHALL 임베딩이 끝난 뒤 그래프도 다시 추출한다. (원본: KB-GR-EX-06)
 - REQ-GRAPHRAG-009 WHEN 추출 LLM 호출이 90초 안에 응답하지 않으면 THE SYSTEM SHALL 그 호출을 실패로 처리한다. (원본: KB-GR-EX-08)
-- REQ-GRAPHRAG-010 IF 추출 LLM 호출에 타임아웃·5xx·네트워크·429 같은 일시 오류가 나면 THE SYSTEM SHALL 문서 단위로 1초·4초·16초 간격으로 최대 3번 다시 시도한다. (원본: KB-GR-EX-08)
-- REQ-GRAPHRAG-011 IF 재시도를 모두 썼거나 4xx 같은 재시도하지 않는 에러가 나면 THE SYSTEM SHALL 문서의 그래프 추출 상태를 바로 실패(`failed`)로 바꾼다. (원본: KB-GR-EX-08)
+- REQ-GRAPHRAG-010 IF 추출 LLM 호출에 타임아웃·5xx·네트워크·429·408·409 같은 일시 오류나 불완전한 답이 나오면 THE SYSTEM SHALL 문서 단위로 1초·4초·16초 간격으로 최대 3번 다시 시도한다. (원본: KB-GR-EX-08)
+- REQ-GRAPHRAG-011 IF 재시도를 모두 썼거나 429·408·409 를 뺀 4xx 같은 재시도하지 않는 에러가 나면 THE SYSTEM SHALL 문서의 그래프 추출 상태를 바로 실패(`failed`)로 바꾼다. (원본: KB-GR-EX-08)
 - REQ-GRAPHRAG-012 WHEN 실패 문서 재시도가 `graph` 나 `all` 범위로 요청되면 THE SYSTEM SHALL 그래프 추출이 실패한 문서의 재시도 횟수와 에러 메시지를 비우고 큐에 다시 넣는다. (원본: KB-GR-EX-09)
 - REQ-GRAPHRAG-013 WHEN 백엔드가 부팅하면 THE SYSTEM SHALL `graph_last_attempted_at` 이 10분 넘게 지난 처리 중 문서를 대기 중으로 되돌려 큐에 다시 넣는다. (원본: KB-GR-EX-10)
 - REQ-GRAPHRAG-014 WHEN 그래프 추출이 재시도를 예약하거나 최종 실패하면 THE SYSTEM SHALL `document:graph_retry` 나 `document:graph_failed` 이벤트를 보내 진행 박스에 바로 반영되게 한다. (원본: KB-GR-EX-11)

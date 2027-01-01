@@ -2,19 +2,19 @@
 id: "CLE-WF-NODEPANEL"
 title: "노드 포트와 설정 패널"
 type: "feature"
-version: 12
+version: 13
 status: "approved"
 requirements: ["REQ-NODEUI-001", "REQ-NODEUI-002", "REQ-NODEUI-003", "REQ-NODEUI-004", "REQ-NODEUI-005", "REQ-NODEUI-006", "REQ-NODEUI-007", "REQ-NODEUI-008", "REQ-NODEUI-009", "REQ-NODEUI-010", "REQ-NODEUI-011", "REQ-NODEUI-012", "REQ-NODEUI-013", "REQ-NODEUI-014", "REQ-NODEUI-015", "REQ-NODEUI-016", "REQ-NODEUI-017", "REQ-NODEUI-018", "REQ-NODEUI-019", "REQ-NODEUI-020", "REQ-NODEUI-021", "REQ-NODEUI-022", "REQ-NODEUI-023", "REQ-NODEUI-024", "REQ-NODEUI-025", "REQ-NODEUI-026", "REQ-NODEUI-027", "REQ-NODEUI-028", "REQ-NODEUI-029", "REQ-NODEUI-030", "REQ-NODEUI-031", "REQ-NODEUI-032", "REQ-NODEUI-033", "REQ-NODEUI-034", "REQ-NODEUI-035", "REQ-NODEUI-036", "REQ-NODEUI-037", "REQ-NODEUI-038", "REQ-NODEUI-039", "REQ-NODEUI-040", "REQ-NODEUI-041", "REQ-NODEUI-042", "REQ-NODEUI-043", "REQ-NODEUI-044"]
 basis_superseded: false
 parent: "CLE-WF"
 ancestors: ["CLE-VISION", "CLE-WF"]
 area: "CLE-WF"
-content_hash: "2ca3770ec366bb04bf94d358f35d5a94e4ba1f67f25f136e50f99546261407a4"
+content_hash: "21eaa8edb665c0db446ed8f78230bf8c72fb555c8a9b7fd51d1dbdbb56ad5e21"
 read_as: "approved_fallback"
-task: "CLE-T-9RAN3Y"
+task: "CLE-T-XZ601P"
 source_paths: ["spec/3-workflow-editor/1-node-common.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "f095b681254eb627d8daea4b9c6136d9d9b3fc6bc900ee05674d3913ccec62b4"
-etag: "sha256-53dad7a60da0f06683df3169909dd48812ba93234861b1ff68214964935ad478"
+mirror_sha256: "ddf3d3d3a82fdea07a20aea9538850db9940db7e47454f295b08769106949419"
+etag: "sha256-5f188746d47acb96e2b4db4cbc1ea4d38f63b069e2da6d06d58448587a4e29ff"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/3-workflow-editor/1-node-common.md`, `spec/3-workflow-editor/_product-overview.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -173,7 +173,7 @@ ID 형식이 맞지 않을 때 `case_0` 같은 순번 ID 로 대신하는 규칙
 | 동적 포트 | 포트 ID |
 | --- | --- |
 | Switch 케이스 | 사용자가 정한 slug(`<case.id>`, 예: `approve`) |
-| AI 에이전트 조건 | 조건 id(`<condition.id>`). 프론트엔드가 발급한 UUID v4 다. `cond_` 는 LLM 조건 도구 이름의 접두사이고 포트 ID 가 아니다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)). |
+| AI 에이전트 조건 | 조건 id(`<condition.id>`). 프론트엔드가 발급한 UUID v4 다. 비었거나 형식에 안 맞으면 대체 ID `cond_${index}` 다([포트 정의](../CLE-NODE/CLE-NODE-ARCH.md#포트-정의-portdef)). 조건 도구 이름의 접두사 `cond_` 와는 별개다([도구](../CLE-NODE-AI/CLE-NODE-AGENT-TOOLS.md)). |
 | Presentation 버튼 | 버튼 id(`<button.id>`). 에디터가 버튼을 추가할 때 UUID v4 를 발급한다. slug 도 쓸 수 있고 글자 형식은 검사하지 않는다([Presentation 노드 공통 §동적 포트 ID 규칙](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#동적-포트-id-규칙)). |
 | Parallel 병렬 분기 | 인덱스 ID(`branch_<index>`) |
 

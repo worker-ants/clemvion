@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-AGENT"
 title: "재실행 — dry-run 의 AI 에이전트 도구"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "b12ed46b2cff2099c83ca2fdcc81b8a4a023c64456fdeee64a4bb9503b8b8b52"
+content_hash: "c316d84dd872cc5220c48c7637cfca9e10c38cd646d6e2d4103a2377039753c3"
 read_as: "approved_fallback"
-task: "CLE-T-T9HFR3"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "03ab5a3bf8890ed0fca5ca605da6ab0db2ce72da95763fcc6ac88a9cd38055df"
-etag: "sha256-d8580fbe5bedc4a51108d86d3f6e1cb566396389d8ed3cdde5a11e736e42717b"
+mirror_sha256: "0343a72c57638967977a60043a4359f7c3b3788b17fcb22b55e2b588a86f6c92"
+etag: "sha256-65b1cab1a4fb870671170f52aedbdcb034dd47662fa6667bb91a46bf53d0ddea"
 ---
 ## 개요
 
@@ -37,6 +37,7 @@ AI 에이전트에는 노드를 도구로 연결하는 입력 경로가 없다([
 - MCP 메타 도구(`list_resources` · `read_resource` · `list_prompts` · `get_prompt`)는 읽기 전용이라 그대로 보낸다. 내장 `kb_*`(지식 저장소 검색)와 `render_*`(표시) 도구도 외부 시스템 상태를 바꾸지 않아 그대로 실행한다.
 - 모의 응답 판정은 도구 실행(`execute`) 단계에만 있다. 도구 목록 구성(`buildTools`) 단계의 목록 조회 · 만료 통합 토큰 갱신과 실제로 부른 GET 의 인증 실패 처리(401 토큰 갱신, 403 상태 전환과 알림)는 통합을 유지하는 작업이라 평소처럼 나간다. 동작은 [MCP 클라이언트 「도구 목록 구성 단계」](../CLE-INT/CLE-INT-MCP.md#도구-목록-구성-단계) 가 정하고 결정 근거는 [MCP 클라이언트 Rationale](../CLE-INT/CLE-INT-MCP.md#dry-run-에서도-도구-목록-구성과-인증-처리는-평소처럼-한다) 에 있다.
 - 서브 워크플로우 자식 실행에서도 똑같이 동작한다([서브 워크플로우와 Background 본문](CLE-EXEC-RERUN-DRYRUN.md#서브-워크플로우와-background-본문)).
+- `persistent` 메모리 전략의 추출은 하지 않는다. AI 에이전트와 정보 추출기가 같고 재개한 턴과 재시도한 턴도 같다. 회수는 `agent_memory` 를 읽기만 하므로 평소처럼 한다.
 
 **dry-run 여부를 넘기는 길**: 도구 프로바이더 실행 문맥(`ProviderExecCtx`)의 `dryRun` 으로 넘긴다. 값은 턴마다 다음에서 구한다.
 
@@ -62,6 +63,7 @@ AI 에이전트에는 노드를 도구로 연결하는 입력 경로가 없다([
 - `codebase/backend/src/nodes/ai/ai-agent/tool-providers/makeshop-mcp-tool-provider.ts` (MakeShop 브리지 도구의 dry-run 판정. `isMakeshopDryRunMocked` 를 부른다)
 - `codebase/backend/src/nodes/ai/ai-agent/tool-providers/dry-run-guard-classification.spec.ts` (도구 프로바이더의 dry-run 분류 등록부)
 - `codebase/backend/src/nodes/ai/ai-agent/ai-turn-executor.ts` (턴마다 `dryRun` 을 도구 프로바이더에 넘긴다)
+- `codebase/backend/src/nodes/ai/shared/agent-memory-injection.ts` (`scheduleMemoryExtraction` 의 dry-run 확인)
 - `codebase/backend/src/modules/execution-engine/execution-engine.service.ts` (`buildRetryReentryState` 의 `dryRun` 재유도)
 - `codebase/backend/src/modules/execution-engine/utils/resume-state.schema.ts` (`CREDENTIAL_CONTEXT_FIELDS` 의 `dryRun`)
 
@@ -81,7 +83,7 @@ AI 에이전트에는 노드를 도구로 연결하는 입력 경로가 없다([
 | 2 | dry-run 에서 MCP 도구 호출을 막는다 | 1 이 들어갈 때까지 쓰는 임시 가드로 먼저 넣었다(CLE-T-8BX1HK). 2026-10-23 에 1 로 바꾸면서 걷었다 |
 | 3 | 문서만 실제 동작에 맞추고 경고한다 | 실제 쇼핑몰 데이터가 바뀌는 위험이 그대로 남아 기각했다 |
 
-**가드 범위**: 가드는 같은 실행 컨텍스트에서 LLM 이 고른 도구 호출의 실행(`execute`) 단계를 막았다. 업무 데이터를 외부 시스템에 쓰는 위험이 가장 큰 경로라서다. 가드 밖에 남은 경로는 셋이었고 모두 가드 이전부터 있던 갭이라 선택지 3 을 기각한 판단과 어긋나지 않는다. (a) 비동기 서브 워크플로우 자식 실행의 dry-run 상속(CLE-T-Y2F1NG)은 2026-11-12 에 해소했다([비동기 서브 워크플로우 자식도 dry-run 을 이어받는다](CLE-EXEC-RERUN-DRYRUN.md#비동기-서브-워크플로우-자식도-dry-run-을-이어받는다)). (b) 도구 목록 구성(`buildTools`) 단계의 목록 조회와 `expired` 통합의 토큰 갱신(CLE-T-8B66BK)은 2026-11-13 에 평소처럼 두기로 정했다([MCP 클라이언트 Rationale](../CLE-INT/CLE-INT-MCP.md#dry-run-에서도-도구-목록-구성과-인증-처리는-평소처럼-한다)). (c) `persistent` 메모리 추출의 저장(CLE-T-C9GF9F)은 [미결 사항](CLE-EXEC-RERUN.md#미결-사항) 에 있다. (b) · (c) 는 외부 업무 데이터를 쓰지 않는다. 다만 토큰 갱신은 통합 상태를 바꾸고 `agent_memory` 기록은 이후 실행이 회수한다. 2026-10-23 의 모의 응답도 같은 범위에서 동작한다.
+**가드 범위**: 가드는 같은 실행 컨텍스트에서 LLM 이 고른 도구 호출의 실행(`execute`) 단계를 막았다. 업무 데이터를 외부 시스템에 쓰는 위험이 가장 큰 경로라서다. 가드 밖에 남은 경로는 셋이었고 모두 가드 이전부터 있던 갭이라 선택지 3 을 기각한 판단과 어긋나지 않는다. (a) 비동기 서브 워크플로우 자식 실행의 dry-run 상속(CLE-T-Y2F1NG)은 2026-11-12 에 해소했다([비동기 서브 워크플로우 자식도 dry-run 을 이어받는다](CLE-EXEC-RERUN-DRYRUN.md#비동기-서브-워크플로우-자식도-dry-run-을-이어받는다)). (b) 도구 목록 구성(`buildTools`) 단계의 목록 조회와 `expired` 통합의 토큰 갱신(CLE-T-8B66BK)은 2026-11-13 에 평소처럼 두기로 정했다([MCP 클라이언트 Rationale](../CLE-INT/CLE-INT-MCP.md#dry-run-에서도-도구-목록-구성과-인증-처리는-평소처럼-한다)). (c) `persistent` 메모리 추출의 저장은 2027-01-01 에 막았다([결정](#dry-run-에서는-메모리를-저장하지-않는다)). (b) · (c) 는 외부 업무 데이터를 쓰지 않는다. 다만 토큰 갱신은 통합 상태를 바꾼다. 2026-10-23 의 모의 응답도 같은 범위에서 동작한다.
 
 **GET 도 막았다**: 임시 가드에는 도구마다 읽기와 쓰기를 가르는 분류가 없어 브리지의 GET operation 도 막혔다. 노드 dry-run 은 Cafe24 · MakeShop 의 GET 을 그대로 부르므로 당시 노드와 도구의 동작이 달랐다. 안전을 위해 재현 충실도를 일시적으로 낮춘 것이고 2026-10-23 에 부수효과 판정이 들어가 풀렸다.
 
@@ -90,6 +92,12 @@ AI 에이전트에는 노드를 도구로 연결하는 입력 경로가 없다([
 **메타 도구와 `kb_*` · `render_*` 는 막지 않는다**: MCP resources · prompts 메타 도구는 MCP 프로토콜이 읽기 전용으로 정한 요청이라 분류 없이도 외부 상태를 바꾸지 않는다. 이 판단은 프로토콜을 지키는 서버를 전제하고 지키지 않는 서버의 부수효과는 막지 않는다. 반면 `tools/call` 은 서버가 무엇을 하는지 알 수 없다. `kb_*` 와 `render_*` 는 외부 시스템에 닿지 않는다.
 
 **재개 · 재진입 턴은 컨텍스트에서 다시 구한다**: 실행 컨텍스트에 묶인 값(워크스페이스 ID, 노드 실행 ID 등)은 AI 재개 체크포인트에 영속하지 않고 엔진이 컨텍스트에서 다시 구한다는 기존 규칙이 있다(`CREDENTIAL_CONTEXT_FIELDS`). dry-run 여부도 실행 행의 `dry_run` 에서 복원되는 컨텍스트 값이라 같은 규칙을 따랐다.
+
+### dry-run 에서는 메모리를 저장하지 않는다
+
+결정일: 2027-01-01
+
+전에는 dry-run 재실행의 대화에서 뽑은 사실도 `agent_memory` 에 저장했다. `memoryKey` 를 준 메모리는 이후 실제 실행이 회수하므로 시험 대화가 고객 응대에 섞였다(NERV Task `CLE-T-C9GF9F`). 저장한 메모리는 이후 실제 실행의 응답을 바꾸는 업무 부수효과라서 저장을 막았다. 추출 LLM 도 부르지 않는다. 저장만 막고 추출은 해 보는 안은 결과를 볼 화면이 없어 기각했다.
 
 ### dry-run 에서 부수효과 도구만 모의 응답으로 대신한다
 

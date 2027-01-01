@@ -2,19 +2,19 @@
 id: "CLE-NODE-MAKESHOP-EXEC"
 title: "MakeShop 노드 — 실행 로직"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-MAKESHOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-MAKESHOP"]
 area: "CLE-NODE-INT"
-content_hash: "bb05b2e8f70226e36bb26efa84d3a47dcefbdcef3b48e88640b39ac0dcc8b125"
+content_hash: "17ec42d79672269be783c97bf919d922df4ca093bae9417e5073008ab743536a"
 read_as: "approved_fallback"
-task: "CLE-T-84KEYG"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "b5e16ea63ac407256ece4590bbd71edbbfd8315cecc1f85163f0987b2063af2a"
-etag: "sha256-ec05347cc2baddce0970f780ce4dda7b522b1ea2aa02872af94a68263b39532c"
+mirror_sha256: "8944cb1cedb66245f18b5ffb04e63ff3fc446a5c8c2cc953e50121ea3f6a4d53"
+etag: "sha256-2d6e7c8f4035268d190deefe3daa0e4aee56e7aba49e4e4c6d645599ca6ae3ef"
 ---
 ## 개요
 
@@ -100,7 +100,7 @@ etag: "sha256-ec05347cc2baddce0970f780ce4dda7b522b1ea2aa02872af94a68263b39532c"
 
 노드 핸들러와 내부 MCP 브리지는 벤더 판정 함수 `isMakeshopDryRunMocked` 하나만 부른다. 이 함수가 공통 판정 `isDryRunMockedOperation` 에 예외 목록 `MAKESHOP_STATE_CHANGING_GET_OPERATION_IDS` 를 넘긴다. 단위 테스트(`dry-run-state-changing-get.spec.ts`)가 예외 목록이 낡지 않았는지 점검한다. 이름에 쓰기 낱말이 든 GET 은 예외 목록이나 확인한 조회 목록에, `scopeType` 이 write 인 GET 은 예외 목록에 있어야 통과한다. `scopeType` 은 이 테스트가 후보를 잡는 신호로만 쓰고 판정에는 쓰지 않는다. 같은 테스트가 호출 지점이 벤더 판정 함수를 거치는지도 소스로 확인한다.
 
-모의 출력은 실행 로직 1단계 직후, 필수 필드 · 페이지네이션 검증과 통합 자격 증명 해소보다 먼저 `success` 포트로 끝난다. `output` 에는 응답 대신 `_dryRun: true` · `skippedReason` · `wouldHaveCalled`(`kind: 'makeshop'` 와 `operation` · `method` · `resource`)가 들고 `meta` 는 `statusCode: 0` · `durationMs` 다. 2xx 응답과 달리 `statusCode` 가 0 이다. 모의 출력으로 끝낸 경우에는 외부 호출이 없었으므로 활동 로그를 남기지 않는다. [통합 노드 공통](CLE-NODE-INT-COMMON.md) 6단계의 «성공·실패와 관계없이 `logUsage` 를 부른다» 는 외부 호출이 나간 경우를 말한다. 공통 문서에 이 예외를 적는 일은 [재실행 미결 사항](../CLE-EXEC/CLE-EXEC-RERUN.md#미결-사항)에 있다.
+모의 출력은 실행 로직 1단계 직후, 필수 필드 · 페이지네이션 검증과 통합 자격 증명 해소보다 먼저 `success` 포트로 끝난다. `output` 에는 응답 대신 `_dryRun: true` · `skippedReason` · `wouldHaveCalled`(`kind: 'makeshop'` 와 `operation` · `method` · `resource`)가 들고 `meta` 는 `statusCode: 0` · `durationMs` 다. 2xx 응답과 달리 `statusCode` 가 0 이다. 모의 출력으로 끝낸 경우에는 외부 호출이 없었으므로 활동 로그를 남기지 않는다. [통합 노드 공통](CLE-NODE-INT-COMMON.md) 6단계의 «성공·실패와 관계없이 `logUsage` 를 부른다» 는 외부 호출이 나간 경우를 말한다.
 
 AI 에이전트가 내부 MCP 브리지로 부르는 MakeShop 도구도 같은 기준으로 판정하고, 모의 응답으로 대신한 호출은 활동 로그를 남기지 않는다. 도구 경로는 필수 필드 검증(`MAKESHOP_MISSING_FIELDS`)을 dry-run 확인보다 먼저 한다는 점만 다르다([MCP 클라이언트 §dry-run 재실행](../CLE-INT/CLE-INT-MCP.md#dry-run-재실행)).
 

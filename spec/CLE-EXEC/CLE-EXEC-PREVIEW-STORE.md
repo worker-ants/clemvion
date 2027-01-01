@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 19
+version: 21
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "8e282d7a5d58ef7b9fc81991064242ec729aefaf5a075cf8c5c695a4c1a49769"
+content_hash: "04fcfd2092afcb97ec84728362c38fc09b1605da70858adcfd4b56b0aef8eae9"
 read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "1f58df19ab5997b2b984d8dc6d07b12cae048938f0b52686ad6110ef57c6034c"
-etag: "sha256-58542f1c3a69f00964205c0b5f9343313bcbc8813ae416e10cde6a3658489103"
+mirror_sha256: "8b96b51292f2537877f0714c34835433fc59004db2cc1344c251149a7e789505"
+etag: "sha256-f7ecf57ed7aa0d6882f4d678958b0823aa3845a71aaa3f3a1d46e3d67304d19b"
 ---
 ## 개요
 
@@ -55,6 +55,8 @@ sequenceDiagram
 ## 이벤트별 store 변환
 
 `useExecutionStore.conversationMessages` 를 바꾸는 규칙이다. 모든 이벤트의 의미는 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 을 따른다. 표의 이벤트 이름은 `execution.` 접두를 뺐다(정식 이름은 `execution.tool_call_started` 등).
+
+대화 노드인지와 마지막 턴 재시도를 받는 노드인지는 노드 정의의 `supportsConversation` · `supportsLastTurnRetry` 로 판정한다([노드 정의 속성](../CLE-NODE/CLE-NODE-ARCH.md#노드-정의-속성)). 그래서 실행 화면은 노드 정의를 받은 뒤에 이벤트와 스냅샷을 처리한다. 정의를 받지 못하면 두 능력이 없는 것으로 보고 처리를 시작한다.
 
 | 이벤트 | store 변경 | 목적 |
 | --- | --- | --- |
@@ -140,7 +142,7 @@ store 초기화 정책의 기준은 이 절이다. [에디터 실행과 디버�
 threadTurnsToConversationItems(turns, ownRow) ⊆ messagesToConversationItems(messages)
 ```
 
-- 두 쪽의 차이는 **lean 스레드(`includeToolTurns: false`)인 경우에만** 생긴다. 스레드는 `ai_tool` 과 중간 `ai_assistant` 를 뺄 수 있고 messages 에는 항상 모든 항목이 있다.
+- 두 쪽의 차이는 주로 **lean 스레드(`includeToolTurns: false`)** 에서 생긴다. 스레드는 `ai_tool` 과 중간 `ai_assistant` 를 뺄 수 있고 messages 에는 항상 모든 항목이 있다. `includeToolTurns: true` 여도 `render_*` 도구의 결과는 [스레드에 쌓지 않는다](../CLE-IX/CLE-IX-THREAD.md).
 - 빠진 항목은 `mergeOrphanToolItems(threadItems, prev)` 가 채운다. `prev` 는 직전 `ai_message` 가 채워 둔 messages 기반 스냅샷이다.
 - 두 목록의 턴 번호는 다르다. 스레드는 실행 전체의 사용자 메시지로 세고 `prev` 는 노드 실행 하나의 메시지로 센다. 그래서 합치기 전에 `prev` 의 마지막 답과 같은 스레드의 답을 찾아 두 번호의 차이만큼 `prev` 의 번호를 옮긴다.
 - 다른 노드 실행의 항목 표시(`isFromOtherRow`)는 동치를 견줄 때 보지 않는다.

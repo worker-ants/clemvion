@@ -2,19 +2,19 @@
 id: "CLE-NODE-ERROR"
 title: "노드 에러 처리 정책"
 type: "convention"
-version: 25
+version: 26
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "dfa62a31aa09bec2e0087c37c257430c8b554c13b0fc07a9667f16c9d1d5f723"
+content_hash: "5ee2b6153fa46f3ddcae462582b530a73428ea1fc98f6e1d00636069139a998d"
 read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+task: "CLE-T-XZ601P"
 source_paths: ["spec/5-system/3-error-handling.md"]
-mirror_sha256: "bf2f8d2fbf9bd4676285215d24440d11c75d5016cc1e4a9bada643cc88386b30"
-etag: "sha256-371cf55a00a60180483155ce6e5f10e71682d4de4102c3fed03b9a7550b6e404"
+mirror_sha256: "a44e4382e6d4622e1eea65cba792886746b986bbdce52df234b81880f8d68804"
+etag: "sha256-8fe3232b90a41446020fcee3cd22b6b006e261e5722858094f7b050b8a6c9b35"
 ---
 > 구현 상태: 부분 구현(재시도 간격 상한·워크플로우 수준 자동 재시도는 미구현) · 원문: `spec/5-system/3-error-handling.md` (§3, §4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -196,7 +196,7 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 기각한 대안은 두 가지다.
 
 - 엔진이 `error` 포트 출력에도 `retry` 정책을 적용하는 안. [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md)와 [텍스트 분류기 노드](../CLE-NODE-AI/CLE-NODE-CLASSIFIER.md)처럼 이미 `error` 포트를 쓰는 노드의 동작까지 바뀐다. 작성자가 `error` 연결선으로 고른 처리와 엔진 재시도가 겹친다.
-- `error` 포트를 쓰는 노드에서 정책 선택 UI 를 막는 안. AI 에이전트에는 아직 throw 경로가 남아 있다. 단일 턴의 노드 LLM 설정(`llmConfigId`) 조회 실패가 그렇다(NERV Task `CLE-T-T8FVCG`). 이 실패에는 지금도 정책이 걸린다.
+- `error` 포트를 쓰는 노드에서 정책 선택 UI 를 막는 안. 결정할 때 AI 에이전트에는 단일 턴의 노드 LLM 설정(`llmConfigId`) 조회 실패처럼 throw 로 끝나는 경로가 남아 있었다. 이 실패도 2027-01-01 부터 `error` 포트로 간다([결정](../CLE-NODE-AI/CLE-NODE-AGENT-ERROR.md#노드-llm-설정-조회-실패도-error-포트로-보낸다)).
 
 ### 노드 건너뛰기는 출력을 쓰지 않는다
 

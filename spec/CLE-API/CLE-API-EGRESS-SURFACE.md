@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS-SURFACE"
 title: "응답 자격 증명 마스킹 — 실행 표면"
 type: "convention"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-EGRESS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-EGRESS"]
 area: "CLE-API"
-content_hash: "ff7ab24360e5c79ee0bea167cb793465d1538b586b4bcd5f900e33e7fb5f9ee9"
+content_hash: "8a568adc7fe7a77b40559cbc44793ceae24eb8f5e35d62b1e30f0b733eab485e"
 read_as: "approved_fallback"
-task: "CLE-T-8EVR3H"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "32a9cc4cf411dd46e67a3a395d588386f0f2f94b1185d20859e854eeb933d042"
-etag: "sha256-093bc7dff126de8c3b98c45b88f0a2958208ccf6c4a5d2c41aca6d5b889458ac"
+mirror_sha256: "3b406c4362b881a1f49c05e7ff6855451c38b548de9c31036360c0ca410f2bd3"
+etag: "sha256-6445a978a8f800b70f4b77ade67c219098144352e6ba93d81391e3186d2601c1"
 ---
 ## 개요
 
@@ -30,6 +30,7 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 - 자유 텍스트 `turns[].text`, `runningSummary` 는 `redactSecrets`(값 패턴)로 가린다.
 - 구조화 필드 `turns[].data`, `presentations[].payload` 는 `deepRedactSecrets`(문자열 leaf 값 패턴과 자격 증명 키 이름)로 가린다.
 - `turns[].toolCalls[].arguments`(원문 JSON 문자열)는 `redactSecretsInJsonString` 으로 **JSON 을 깨지 않고** 가린다.
+- 외부 수신자에게는 `ai_tool` 항목과 남은 항목의 `toolCalls` 를 싣지 않는다(§3.13).
 - 내부 소비처(LLM 주입, park 스냅샷, Background 본문)는 원문을 유지한다(§1.1).
 
 ## 3.2 AI 응답 이벤트 `execution.ai_message`
@@ -168,6 +169,8 @@ EIA 단발 상태 조회(`GET /api/external/executions/:id`)와 SSE `waiting_for
 - **외부 수신자**는 SSE(재전송 포함) · 채팅 채널 · EIA 알림 웹훅 · EIA 단발 상태 조회다. fanout 과 상태 조회가 같은 두 함수를 쓴다. 재전송 버퍼에도 두 가지를 뺀 값이 저장된다.
 - **에디터와 저장 값은 대상이 아니다.** 내부 WebSocket, 실행 상세 REST, `NodeExecution.outputData` · `Execution.outputData`, 표현식이 읽는 값은 바뀌지 않는다.
 - **외부 수신자에게는 동작 변경이다.** 알려진 소비처(웹채팅 위젯, 채팅 채널 렌더러, SDK)는 두 값을 읽지 않는다. 제3자 구독자는 확인 범위 밖이라 배포 안내에 적는다.
+
+위 두 가지와 별도로 대화 스레드의 도구 항목도 같은 외부 수신자에게 싣지 않는다. `omitToolTurnsForExternal` 이 `ai_tool` 항목과 남은 항목의 `toolCalls` 를 뺀다. 대화 스레드에만 적용한다([근거](../CLE-IX/CLE-IX-THREAD-STORE.md#외부-사본에는-도구-항목을-싣지-않는다)).
 
 ### 노드 출력의 `config`
 

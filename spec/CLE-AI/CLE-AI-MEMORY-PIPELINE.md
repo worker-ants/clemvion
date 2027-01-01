@@ -2,19 +2,19 @@
 id: "CLE-AI-MEMORY-PIPELINE"
 title: "에이전트 메모리 — 추출 · 회수 · 정리"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-MEMORY"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-MEMORY"]
 area: "CLE-AI"
-content_hash: "1d2e577332565cc19765f8b713169504d3a05301465c0f45194d3039e4271ed2"
+content_hash: "fe7d1f527afacf4cb2135cf6b63c4fe64f49eec5703d5dd6db6d08cd83c93d2c"
 read_as: "approved_fallback"
-task: "CLE-T-G26ZXA"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "54df0852f520c89dbb9ae8be0eefab45edf6d39cbe9298b8e7212c48787d7c1f"
-etag: "sha256-38da3a38d23aea7821cbe5ac30d9a891757c749a5641df67266af13ed8259a3c"
+mirror_sha256: "cd93ef686eb7cd89dada4719889dbbe6d887967548ee3c5ce87d3ecc7226e08d"
+etag: "sha256-d438641d099dab9cfadcbb8238bd59bbb42abd0727e9bc2b77c30243f53efb31"
 ---
 ## 개요
 
@@ -33,7 +33,8 @@ etag: "sha256-38da3a38d23aea7821cbe5ac30d9a891757c749a5641df67266af13ed8259a3c"
 - **저장 형태**: 추출한 사실·선호 하나를 `content` 로, 그 임베딩을 `LlmService.embed`(`inputType='document'`)로 만들어 메모리 범위 키와 함께 저장한다. 메모리 종류는 `metadata.kind` 로 나눈다. 지식 저장소와 같은 `LlmService.embed` 경로를 쓴다.
 - **지시문 저장 차단**: 저장(`saveMemories`) 전에 명백한 지시문 패턴에 걸리는 항목은 저장하지 않고 버린다(경고 로그). 패턴은 결정적 정규식 목록이다(예: ignore/disregard previous, you are now, system prompt, new instructions:, "이전 지시 무시"). 명백한 패턴만 걸러 정상 사실·선호를 잘못 막는 일을 줄인다. 이 필터는 보조 방어다([메모리 주입 경계](#메모리-주입-경계)).
 - **빈 결과**: 추출 결과가 빈 배열이거나 대화 기록이 비면 아무것도 하지 않는다.
-- **실패**: 추출 LLM 호출이 실패하면 throw 하고 BullMQ 기본 재시도에 맡긴다. 응답 경로와 떨어진 경로라 응답 지연에 영향이 없다.
+- **dry-run**: [dry-run 재실행](../CLE-EXEC/CLE-EXEC-RERUN-AGENT.md)이면 큐에 넣지 않고 추출 기준점도 그대로 둔다. 재개한 턴과 재시도한 턴도 같다.
+- **실패**: 추출 LLM 호출이 실패하거나 답이 [불완전](CLE-AI-LLM-IFACE.md#응답-종료-사유)하면 저장하지 않고 throw 해 [큐의 재시도](#추출-큐)에 맡긴다. 재시도를 모두 쓰면 로그만 남기고 그 구간의 추출을 포기한다. 응답 경로와 떨어진 경로라 다시 불러도 응답이 늦어지지 않는다.
 
 ### 추출 흐름
 
@@ -99,12 +100,13 @@ stateDiagram-v2
 | consumer | `AgentMemoryExtractionProcessor` (concurrency 2) |
 | payload | `{ workspaceId, scopeKey, llmConfigId?, model?, extractionModelConfigId?, embeddingModelConfigId?, turns[{source,text,nodeLabel}], ttlDays?, enqueueNonce }` |
 | jobId | `agent-memory:<workspaceId>:<scopeKey>` 고정 |
-| 완료 작업 | `removeOnComplete: true` |
+| 재시도 | 모두 3번 시도(`attempts: 3`). 5초·10초를 기다린다 |
+| 끝난 작업 | `removeOnComplete: true`, `removeOnFail: true` |
 | 등록 | `agent-memory.module.ts` |
 
 - **범위 단위 직렬화**: 동시성 제한 단위는 메모리 범위다. jobId 를 고정해 같은 범위의 추출이 동시에 돌지 않게 BullMQ 가 중복을 막는다([Rationale](#전용-큐와-범위-단위-직렬화로-정한-이유)).
 - **작업 버림과 수락 계약**: 같은 범위의 작업이 대기·실행·지연 중이면 새 작업은 버려진다. 서비스는 `enqueueNonce` 가 다른 것으로 이를 검출해 `scheduleExtraction` 에서 `false` 를 돌려주고, 호출하는 쪽은 추출 기준점을 전진시키지 않는다.
-- **완료 즉시 삭제**: 완료 작업을 남기면 jobId 중복 방지가 완료 작업에도 걸려 같은 범위의 모든 새 작업이 영원히 버려진다. 그러면 추출 기준점이 전진하지 못하는 livelock 이 생기므로 완료 작업은 바로 지운다.
+- **끝난 작업 즉시 삭제**: 완료했거나 재시도를 모두 쓰고 실패한 작업을 남기면 jobId 중복 방지가 그 작업에도 걸려 같은 범위의 새 작업이 계속 버려진다. 그러면 추출 기준점이 전진하지 못하는 livelock 이 생기므로 끝난 작업은 바로 지운다.
 
 ## 메모리 회수
 
@@ -243,7 +245,8 @@ sequenceDiagram
 - **전용 큐**: 추출 LLM 호출 부하가 임베딩 적재(`document-embedding`)나 회수 경로와 동시성을 다투지 않게 떼어 놓는다.
 - **범위 단위 제한**: 실제로 막아야 하는 경합은 같은 `(workspace_id, scope_key)` 안에서 유사 행 탐색(`findSimilarFact`) 뒤 INSERT 가 동시에 달리는 TOCTOU 중복 삽입이다. 이는 jobId 고정(`agent-memory:<ws>:<scope>`)으로 advisory lock 없이 BullMQ 수준에서 풀린다. 서로 다른 범위는 병렬로 돌아도 문제가 없으므로 워크스페이스 단위 제한은 지나치다.
 - **수락 계약**: 작업을 버렸을 때 `scheduleExtraction` 이 `false` 를 돌려 추출 기준점을 전진시키지 않는 것은 "기준점은 실제로 큐에 들어간 스냅샷으로만 전진한다" 는 원칙에서 나온다. 버려진 항목은 잃지 않고 다음 턴 경계로 넘어간다. 버림은 `enqueueNonce` 비교로 결정적으로 검출한다.
-- **완료 즉시 삭제와 짝**: 완료 작업을 남기면 jobId 중복 방지 때문에 livelock 이 생기므로([추출 큐](#추출-큐)) `removeOnComplete: true` 를 고정 jobId 와 반드시 짝으로 둔다.
+- **끝난 작업 즉시 삭제와 짝**: 끝난 작업을 남기면 jobId 중복 방지 때문에 livelock 이 생기므로([추출 큐](#추출-큐)) `removeOnComplete: true` 와 `removeOnFail: true` 를 고정 jobId 와 반드시 짝으로 둔다.
+- **실패 작업도 지우고 재시도를 둔다(2027-01-01)**: 전에는 `attempts` 없이 실패 작업을 100건까지 남겼다. 그래서 추출이 한 번 실패하면 다시 시도하지 않았고 그 범위의 다음 추출도 버려졌다. 불완전한 답도 throw 하게 되면서 이 경로가 잦아지므로 함께 고쳤다(NERV Task `CLE-T-X9Q4JW`).
 
 ### 지시문 주입을 두 층으로 막는 이유
 

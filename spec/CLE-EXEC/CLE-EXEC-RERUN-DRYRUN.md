@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN-DRYRUN"
 title: "재실행 — dry-run"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RERUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RERUN"]
 area: "CLE-EXEC"
-content_hash: "ce5daa943d092c3ccdb70302c103926786cf1ca16f742b963648616a97bced60"
+content_hash: "3207703a209fdcfa4fec65517ba9d3e39205aae1b0400478192237a80cf4fa30"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "641ad70490d1446aa447452ef5be681b2cb8d7322a22d1f8a4721767de1e4143"
-etag: "sha256-a66635f215b9403e0fb1efe88d95a572407767cae157165569b93701e2faf487"
+mirror_sha256: "c7eacfe75e7eb05a5f23911bc25f3a09dba7c2c176b2c55d8d17e2e63b12ba54"
+etag: "sha256-68bbe3db20026fd2aca85c86a9b1d83c5543a8bc63c8fa590151a9c187b0150d"
 ---
 ## 개요
 
@@ -68,7 +68,7 @@ dry-run 이 모의 출력 · 응답으로 대신할 호출을 고르는 기준�
 - 외부 MCP 서버가 도구에 붙인 annotation(`readOnlyHint` 등)은 판정에 쓰지 않는다.
 - 판정할 근거가 없으면 부수효과로 본다. 틀렸을 때 비용이 큰 쪽(외부 상태가 바뀌는 쪽)을 막는 것이다. 근거가 모호한 호출을 읽기로 보는 예외는 두지 않는다. SOP HTTP 바인딩의 GET · HEAD 는 메서드라는 근거가 있어 이 원칙의 예외가 아니다.
 - Cafe24 · MakeShop 노드 핸들러와 내부 MCP 브리지 도구 프로바이더는 벤더마다 둔 판정 함수를 부른다. Cafe24 는 `isCafe24DryRunMocked`, MakeShop 은 `isMakeshopDryRunMocked` 다. 두 함수는 자기 예외 목록을 넘겨 공통 판정(`nodes/core/dry-run.util.ts` 의 `isDryRunMockedOperation`)을 부른다. 공통 판정은 예외 목록 인자를 꼭 받는다. 호출 지점이 벤더 판정 함수를 거치는지는 같은 단위 테스트가 소스에서 확인한다.
-- 모의 출력 · 응답으로 대신한 호출은 외부로 나가지 않았으므로 통합 활동 로그를 남기지 않는다. 실제로 부른 읽기 호출은 평소처럼 남긴다. 이 규칙의 기준은 [재실행](CLE-EXEC-RERUN.md) 의 REQ-RERUN-053 이다. 다른 문서에 이 예외를 적는 일은 [미결 사항](CLE-EXEC-RERUN.md#미결-사항) 에 있다.
+- 모의 출력 · 응답으로 대신한 호출은 외부로 나가지 않았으므로 통합 활동 로그를 남기지 않는다. 실제로 부른 읽기 호출은 평소처럼 남긴다. 이 규칙의 기준은 [재실행](CLE-EXEC-RERUN.md) 의 REQ-RERUN-053 이다.
 
 판정 기준의 근거는 [재실행 — dry-run 의 AI 에이전트 도구](CLE-EXEC-RERUN-AGENT.md#dry-run-에서-부수효과-도구만-모의-응답으로-대신한다) 에 있다. 벤더 판정 함수로 호출 지점을 고정한 이유와 `scopeType` 을 테스트 신호로만 쓰는 이유도 그 절에 있다.
 

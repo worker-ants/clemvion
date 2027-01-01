@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-MULTI-ERROR"
 title: "AI 에이전트 노드 출력 — 멀티턴 에러"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT-MULTI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT", "CLE-NODE-AGENT-OUTPUT-MULTI"]
 area: "CLE-NODE-AI"
-content_hash: "cf7e2cff399daae35270a0140d83fa7e8455b59461f5e1ee62dcc723f63f0a29"
+content_hash: "3ab0322d312d2f5baf1ba4fe87fa6627654c523207e53966151b22fa19e65502"
 read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "d8a0bdcf57307605d7bdbca4fe4dddf28829c4adb77aa167c9636c6a1d4bea7d"
-etag: "sha256-b41436783a8c8b03dcd154e5af317ce0838d9b73a79c218b24c92161a09db25d"
+mirror_sha256: "a5ec28b4ef4d0a4f52075dee29c01e25223ef667e091930361d0d1c512404f0d"
+etag: "sha256-8aa24ccfbe99ad7ca0bdb4bc2928060916d15784624bae35fbeaa72063f9fc52"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-b41436783a8c8b03dcd154e5af317ce0838d9b73a79c218b24c92161a09db25d"
 
 ## 멀티턴 에러 (`error`)
 
-타임아웃, rate limit, LLM API 에러 등 모든 에러에 쓴다. 형태는 단일 턴 에러와 같고 부분 결과(`output.result`)가 `output.error` 와 함께 있다. 에러인지는 `output.error` 가 있는지로 판단한다. 앞선 호출이 끝난 뒤 LLM 호출이 실패했으면 `meta` 의 누적치와 `messages` 에 실패한 턴까지 들어간다. `turnCount` 는 실패하기 전 값이다([실패한 턴의 기록](CLE-NODE-AGENT-OUTPUT-DEBUG.md#실패한-턴의-기록)).
+타임아웃, rate limit, LLM API 에러 등 모든 에러에 쓴다. 형태는 단일 턴 에러와 같고 부분 결과(`output.result`)가 `output.error` 와 함께 있다. 첫 진입에서 노드 LLM 설정(`llmConfigId`)을 조회하지 못한 에러는 대화가 시작되기 전이라 `output.result` 와 `_retryState` 가 없다. 에러인지는 `output.error` 가 있는지로 판단한다. 앞선 호출이 끝난 뒤 LLM 호출이 실패했으면 `meta` 의 누적치와 `messages` 에 실패한 턴까지 들어간다. `turnCount` 는 실패하기 전 값이다([실패한 턴의 기록](CLE-NODE-AGENT-OUTPUT-DEBUG.md#실패한-턴의-기록)).
 
 ```json
 {

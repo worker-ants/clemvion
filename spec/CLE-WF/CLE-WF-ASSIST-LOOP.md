@@ -2,19 +2,19 @@
 id: "CLE-WF-ASSIST-LOOP"
 title: "워크플로우 AI 어시스턴트 — 대화 루프와 턴 가드"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-ASSIST"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-ASSIST"]
 area: "CLE-WF"
-content_hash: "8186880ecb7a4c8ad9c30913989458379fa15a903c87560127f19b51d867b653"
+content_hash: "b78bb1e19bfab4e3b855df5f2a63495014a7e95db73572ab5c5042f8d7937419"
 read_as: "approved_fallback"
-task: "CLE-T-DG8B4R"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "501a400c6c921e869addfc60c5b3901fd681f41b2ff7a5db5025d510cebbf19d"
-etag: "sha256-4546294591a0dd9eafe9b2b1be6004ae8d5285d6056fcc2fec0a93b830982f09"
+mirror_sha256: "a2e4e793bdd7336c98a0fa35b56e2e7bb63e05759ca803918e5d6277ce181e42"
+etag: "sha256-79e009a1f412f232834c78a2d86e2d3902f6cde183b4d82766dea072f030d628"
 ---
 ## 개요
 
@@ -100,9 +100,10 @@ AI 어시스턴트는 세 단계를 자유롭게 오간다. 단계는 상태 기
 
 ### 라운드 이어가기
 
-LLM 스트림이 한 라운드를 끝내면 서버가 다음 라운드를 열지 정한다.
+서버는 스트림에서 받은 도구 호출을 모아 두고 `done` 으로 종료 사유를 안 뒤 받은 순서대로 실행한다. 스트림이 에러나 취소로 끝나면 모아 둔 호출을 실행하지 않는다. 그다음 다음 라운드를 열지 정한다.
 
-- 도구 결과가 있고 프로바이더가 `finishReason: 'tool_calls'` 나 `'other'` 로 끝냈으면 이어 간다. `other` 는 프로바이더가 답을 정상으로 끝내지 못한 [응답 종료 사유](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)다. 도구가 이미 실행됐으므로 결과를 돌려주고 다시 부른다.
+- 도구 결과가 있고 프로바이더가 `finishReason: 'tool_calls'` 로 끝냈으면 이어 간다.
+- [불완전한 답](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)(`length`·`content_filter`·`other`)에 실린 도구 호출은 하나도 실행하지 않는다. 호출마다 [AI 에이전트](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#단일-턴)와 같은 모양(`{ error, message }`)의 `TOOL_CALL_INCOMPLETE` 결과를 LLM 에 돌려주고 라운드를 하나 더 연다. 이런 답이 연달아 두 번 오면 다시 부르지 않고 프로바이더의 종료 사유로 턴을 끝낸다. 실행하지 않은 호출은 화면과 세션 기록에 남기지 않고 도구 호출 한도에도 세지 않는다. 도구 호출이 없는 불완전한 답은 그 사유로 턴을 끝낸다.
 - 도구 결과가 있고 `finish` 가 아직 해결되지 않았고 이번 라운드에 편집이 실제로 성공했으면 `finishReason: 'stop'` 이어도 이어 간다. `propose_plan` 이나 탐색만 있던 라운드는 그대로 끝낸다.
 - 이번 턴에 제안한 계획이 아직 승인되지 않았으면 라운드를 이어 가지 않고 `finishReason` 을 `'stop'` 으로 덮어써 한 라운드로 끝낸다. 클라이언트는 승인 대기 화면으로 바뀐다. LLM 이 규칙을 어겨도 서버가 계획 전용 턴을 강제한다.
 
@@ -248,7 +249,7 @@ flowchart TD
 
 **도구 호출 뒤 `finishReason=stop` (gpt-oss-120b).** 오픈소스 서빙 모델이 편집 도구를 부른 뒤에도 `finish` 를 부르지 않고 `finishReason: 'stop'` 으로 라운드를 끝냈다. 텍스트에는 "다음 단계 진행 중" 같은 서술을 남겨 사용자는 멈춘 것으로 느꼈다. 그래서 편집이 실제로 성공한 라운드에서만 라운드를 이어 가게 했다. 계획이나 탐색만 있는 라운드는 이어 가도 얻을 것이 없어 그대로 끝낸다. 프롬프트의 턴 마무리 절에는 과거형 서술만 허용하고(실제로 새어 나온 패턴을 금지 목록에 넣었다) `finish` 를 반드시 부르게 했다.
 
-**도구 호출 뒤 `finishReason=other`.** Google 클라이언트가 `other` 를 나누기 전에는 이런 라운드가 `tool_calls` 로 와서 이어졌다. 같은 동작을 지키려고 `other` 도 이어 가는 조건에 넣었다. 함께 `length` · `content_filter` 로 나뉜 Google 의 사유(`CONTINUATION` · `LANGUAGE` 등)도 전에는 `tool_calls` 로 와서 이어졌다. 지금은 전부터 이 값으로 끝나던 라운드처럼 이 조건으로 이어 가지 않는다. Anthropic 의 `pause_turn` · `schema_enforcement_failed` 는 전에 `stop` 으로 왔고 지금은 `other` 라서 이어 간다. 도구가 이미 실행됐으므로 그 결과를 LLM 에 돌려주는 편이 맞다. 불완전한 답의 도구 호출을 실행하지 않는 규칙은 AI 에이전트에만 있다. 어시스턴트에 넣을지는 `CLE-T-X9Q4JW` 에서 정한다.
+**도구 호출 뒤 `finishReason=other`.** Google 클라이언트가 `other` 를 나누기 전에는 이런 라운드가 `tool_calls` 로 와서 이어졌다. 같은 동작을 지키려고 `other` 도 이어 가는 조건에 넣었다. 함께 `length` · `content_filter` 로 나뉜 Google 의 사유(`CONTINUATION` · `LANGUAGE` 등)도 전에는 `tool_calls` 로 와서 이어졌다. 이 라운드는 전부터 이 값으로 끝나던 라운드처럼 이어 가지 않았다. Anthropic 의 `pause_turn` · `schema_enforcement_failed` 는 `stop` 에서 `other` 로 바뀌어 이어졌다. 2027-01-01 에 이 조건을 걷었다([결정](#불완전한-답의-도구-호출은-실행하지-않는다)).
 
 **harmony 제어 토큰 누출 (gpt-oss).** gpt-oss-120b 가 `<|channel|>final<|message|>...` 같은 내부 제어 토큰을 응답에 드러냈다. OpenAI SDK 의 SSE 파서가 이를 파싱하다 "Failed to parse input at pos 0: ..." 로 예외를 던져 사용자에게 원시 `LLM_CONNECTION_ERROR` 가 보였다. `openai.client.ts` 에서 두 층으로 막았다([LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md)).
 
@@ -260,6 +261,14 @@ flowchart TD
 정상 경로(`propose_plan` → `finish` 가 한 라운드 안)는 이미 `finishResolved=true`, `finishReason='stop'` 이라 결과가 같다. `clear_plan` 뒤 편집만 하는 턴과 기록에서 불러온 승인된 계획을 실행하는 턴은 `planForTurn=null` 이라 가드가 발동하지 않는다. 회귀 테스트 `stream.service.spec.ts` "does NOT round-trip when a plan was proposed and is pending approval, even if the provider reports finishReason=tool_calls (Gemini-3-flash pattern)" 가 `chatStream` 호출 1회, `finishReason=stop`, 에러 이벤트 없음을 함께 고정한다.
 
 **자동 이어서 진행 (gpt-oss-120b 임의 중단).** gpt-oss-120b 가 대기 단계가 남은 계획 편집 턴에서 도구를 부르지 않고 텍스트만 낸 뒤 `finishReason: 'stop'` 으로 끝냈다. "편집이 성공한 라운드만 이어 가기" 규칙으로는 덮지 못해 턴이 조용히 끝났다. 프론트엔드가 멈춤 안내를 띄워도 사용자가 후속 메시지를 직접 입력해야 했다. 그래서 서버가 "이어서 진행해줘." 를 넣어 자동으로 잇게 했다. 승인 대기 중인 계획 전용 턴, 이미 `finish` 가 성공한 턴, 대기 단계가 없는 턴, 도구 결과가 있는 라운드는 [자동 이어서 진행](#자동-이어서-진행)의 발동 조건에서 빠진다. 회귀 테스트는 `stream.service.spec.ts` "auto-continue on stall with pending plan" 묶음의 세 테스트("auto-nudges LLM when a round ends text-only + stop + plan has pending steps", "gives up after MAX_STALL_ROUNDS (2) consecutive text-only stalls to prevent runaway loops", "does NOT auto-continue when plan has no pending actionable steps")다.
+
+### 불완전한 답의 도구 호출은 실행하지 않는다
+
+결정일: 2027-01-01
+
+전에는 `tool_call_end` 이벤트가 올 때마다 바로 실행했다. 종료 사유는 그 뒤의 `done` 에 실려 오므로 잘린 인자로 편집이 적용된 뒤에야 답이 불완전했음을 알았다. 그래서 `done` 까지 모은 뒤 실행하게 했다. 도구 카드는 라운드의 답이 끝난 뒤에 나타난다. 텍스트는 지금처럼 오는 대로 보낸다.
+
+횟수는 연달아 온 불완전한 답만 센다. 어시스턴트는 한 턴에 라운드를 50번까지 이어 가므로 중간에 온전한 라운드가 있으면 편집이 진척된 것이다. 누적해서 세면 긴 작업이 앞쪽의 잘린 답 때문에 멈춘다(NERV Task `CLE-T-X9Q4JW`).
 
 ### 어시스턴트 턴에 120초 타임아웃을 두지 않는다
 
