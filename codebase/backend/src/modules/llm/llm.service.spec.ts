@@ -284,6 +284,54 @@ describe('LlmService', () => {
       });
     });
 
+    // SDK 재전송이 남으면 호출 쪽 재시도와 곱해진다(CLE-T-RA2J6H).
+    describe('disableInnerRetry 는 SDK 재전송까지 끈다', () => {
+      const config = { provider: 'openai', defaultModel: 'gpt-4o' } as never;
+      const params = { model: 'gpt-4o', messages: [] as never[] };
+      const noSdkRetry = { disableSdkRetry: true };
+
+      it.each([0, 5_000])(
+        'chat 은 시한이 %d 여도 클라이언트에 알린다',
+        async (timeoutMs) => {
+          mockClient.chat.mockResolvedValue({ content: 'ok' } as never);
+          await service.chat(config, params as never, undefined, {
+            timeoutMs,
+            disableInnerRetry: true,
+          });
+          expect((mockClient.chat.mock.calls[0] as unknown[])[2]).toEqual(
+            noSdkRetry,
+          );
+        },
+      );
+
+      it.each([undefined, 5_000])(
+        'embed 는 시한이 %s 여도 묶음마다 알린다',
+        async (timeoutMs) => {
+          mockClient.embed.mockImplementation((texts: string[]) =>
+            Promise.resolve(texts.map(() => [0.1])),
+          );
+          await service.embed(
+            config,
+            Array.from({ length: 21 }, (_, i) => `글 ${i}`),
+            'e5',
+            { timeoutMs, disableInnerRetry: true },
+          );
+          expect(
+            mockClient.embed.mock.calls.map((call: unknown[]) => call[3]),
+          ).toEqual([noSdkRetry, noSdkRetry]);
+        },
+      );
+
+      it('옵션을 주지 않은 호출은 SDK 재전송을 그대로 둔다', async () => {
+        mockClient.chat.mockResolvedValue({ content: 'ok' } as never);
+        mockClient.embed.mockResolvedValue([[0.1]]);
+        await service.chat(config, params as never);
+        await service.embed(config, ['글'], 'e5');
+        expect(mockClient.chat.mock.calls[0]).toHaveLength(2);
+        expect(mockClient.embed.mock.calls[0]).toHaveLength(3);
+      });
+    });
+
     // 실행을 중지해도 429 재시도 대기가 끝날 때까지 노드가 멈추지 않으면 안 된다.
     describe('429 재시도와 signal', () => {
       const config = { provider: 'openai', defaultModel: 'gpt-4o' } as never;

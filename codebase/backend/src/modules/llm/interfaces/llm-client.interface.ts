@@ -167,6 +167,12 @@ export type ChatStreamEvent =
       message: string;
     };
 
+/** 요청마다 바꿀 수 있는 전송 옵션. */
+export interface LlmRequestOptions {
+  /** 호출 쪽이 재시도를 맡아 SDK 재전송을 끈다. 재전송이 없는 클라이언트는 무시한다. */
+  disableSdkRetry?: boolean;
+}
+
 export interface LLMClient {
   /**
    * Optional `signal` (2026-05-30, node-cancellation 컨벤션) aborts the
@@ -175,7 +181,11 @@ export interface LLMClient {
    * 가 미지원이면 best-effort — signal 을 무시하고 정상 완료.
    * SoT: spec/conventions/node-cancellation.md.
    */
-  chat(params: ChatParams, signal?: AbortSignal): Promise<ChatResult>;
+  chat(
+    params: ChatParams,
+    signal?: AbortSignal,
+    options?: LlmRequestOptions,
+  ): Promise<ChatResult>;
   /**
    * `inputType` 은 비대칭 임베딩 모델(e5 prefix / Gemini taskType)에서 query 와
    * document(passage) 를 다르게 인코딩하기 위한 힌트다. 대칭 모델은 무시한다.
@@ -186,6 +196,7 @@ export interface LLMClient {
     texts: string[],
     model?: string,
     inputType?: EmbedInputType,
+    options?: LlmRequestOptions,
   ): Promise<number[][]>;
   /**
    * Optional `signal` aborts the underlying HTTP request. Used by the service
