@@ -212,7 +212,7 @@ export class ProcedureBookCheckIssueDto {
 
   @ApiProperty({
     example: "The next procedure was not found (next: 'proc.refund').",
-    description: '영문 설명',
+    description: '영문 설명. 길면 잘라서 끝에 `…` 를 붙인다',
   })
   message: string;
 
@@ -221,7 +221,7 @@ export class ProcedureBookCheckIssueDto {
     additionalProperties: { oneOf: [{ type: 'string' }, { type: 'number' }] },
     example: { procedure: 'proc.refund' },
     description:
-      '설명에 끼운 값. 한 코드가 여러 문장을 내면 문장을 가르는 `reason` 도 싣는다. 둘 다 없으면 싣지 않는다',
+      '설명에 끼운 값. 한 코드가 여러 문장을 내면 문장을 가르는 `reason` 도 싣는다. 둘 다 없으면 싣지 않는다. 글이 길면 잘라서 끝에 `…` 를 붙인다',
   })
   params?: Record<string, string | number>;
 }

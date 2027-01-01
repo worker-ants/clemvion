@@ -357,7 +357,8 @@ export class DefinitionIssueCollector extends CheckIssueCollector<
 /**
  * 모은 발견을 결과 형식으로 묶는다. 수집기를 여럿 주면 준 순서대로 이어 붙인다(정의 검사 다음 바인딩 검사).
  *
- * 한도까지 담을 발견은 오류를 먼저, 그다음 경고를 앞에서부터 고른다. 고른 발견끼리는 이어 붙인 순서를 지킨다.
+ * 건수({@link MAX_DEFINITION_ERRORS})와 전체 크기({@link withinErrorBytes}) 한도까지 담을 발견은 오류를 먼저, 그다음
+ * 경고를 앞에서부터 고른다. 고른 발견끼리는 이어 붙인 순서를 지킨다.
  * 잘린 부분 결과를 다시 합치지 않게 수집기를 그대로 받는다.
  */
 export function summarizeProcedureBookCheck(
