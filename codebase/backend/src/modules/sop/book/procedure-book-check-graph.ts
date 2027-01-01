@@ -18,16 +18,18 @@ import {
  */
 
 /**
- * `next` 연결의 순환을 모두 찾는다. 깊이 우선 탐색에서 되돌아가는 연결마다 순환 하나를 얻고 같은 순환은 한 번만
- * 돌려준다. agent-demo 는 처음 찾은 순환 하나만 냈다. 연결이 깊어도 호출 스택이 넘치지 않게 반복문으로 돈다.
+ * `next` 연결의 순환을 모두 찾는다. 깊이 우선 탐색에서 되돌아가는 연결마다 순환 하나를 얻는다. 한 절차가 같은 절차를 두
+ * 번 가리켜도 연결 하나로 보므로 같은 순환은 한 번만 나온다. agent-demo 는 처음 찾은 순환 하나만 냈다. 연결이 깊어도
+ * 호출 스택이 넘치지 않게 반복문으로 돈다. 순환을 모두 모으지 않고 찾는 대로 하나씩 낸다.
  */
-export function findNextCycles(
+export function* findNextCycles(
   procedures: readonly { id: string; next: readonly string[] }[],
   order: ReadonlyMap<string, number>,
-): string[][] {
-  const nextOf = new Map(procedures.map((item) => [item.id, item.next]));
+): Generator<string[]> {
+  const nextOf = new Map(
+    procedures.map((item) => [item.id, [...new Set(item.next)]]),
+  );
   const state = new Map<string, 'open' | 'done'>();
-  const found = new Map<string, string[]>();
   for (const { id: root } of procedures) {
     if (state.has(root)) continue;
     const stack: { id: string; cursor: number }[] = [{ id: root, cursor: 0 }];
@@ -47,8 +49,7 @@ export function findNextCycles(
       if (!nextOf.has(target)) continue;
       const seen = state.get(target);
       if (seen === 'open') {
-        const cycle = rotateToFirst(path.slice(path.indexOf(target)), order);
-        found.set(cycleLabel(cycle), cycle);
+        yield rotateToFirst(path.slice(path.indexOf(target)), order);
       } else if (seen === undefined) {
         state.set(target, 'open');
         stack.push({ id: target, cursor: 0 });
@@ -56,7 +57,6 @@ export function findNextCycles(
       }
     }
   }
-  return [...found.values()];
 }
 
 /** 시작 절차에서 `next` · `failure.onBusiness` 로 닿는 절차 ID */

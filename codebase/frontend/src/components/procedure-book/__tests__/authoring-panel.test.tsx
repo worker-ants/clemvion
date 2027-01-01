@@ -527,6 +527,46 @@ describe("AuthoringPanel", () => {
       await toggle("환불 기한");
       await click("Check 1 before adding");
       expect(await screen.findByText(/causes no new errors or warnings/)).toBeInTheDocument();
+      expect(screen.queryByTestId("authoring-partial-check")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["지금 초안의 결과", "before"],
+      ["더한 뒤의 결과", "after"],
+    ])("%s가 일부만 실렸으면 견준 것이 다가 아니라고 화면 언어로 알린다", async (_name, cut) => {
+      const whole = { ...NO_ISSUES, warningCount: 1, issues: [{ ...existing, severity: "warning" as const }] };
+      checkMock.mockImplementation((_id: string, target: ProcedureBookDefinition) =>
+        Promise.resolve((target === definition) === (cut === "before") ? { ...whole, warningCount: 205 } : whole),
+      );
+      await openProposal();
+      await toggle("환불 기한");
+      await click("Check 1 before adding");
+
+      const notice = await screen.findByTestId("authoring-partial-check");
+      expect(notice).toHaveTextContent(/Only some of the problems were compared/);
+      expect(screen.queryByText(/causes no new errors or warnings/)).not.toBeInTheDocument();
+      expect(button("Add 1 to the draft")).toBeEnabled();
+
+      act(() => useLocaleStore.setState({ locale: "ko" }));
+      expect(notice).toHaveTextContent(/문제를 일부만 견줬어요/);
+      expect(screen.queryByText(/새로 생기는 오류나 경고가 없어요/)).not.toBeInTheDocument();
+    });
+
+    it("일부만 실렸어도 견줘서 찾은 새 문제는 보인다", async () => {
+      checkMock.mockImplementation((_id: string, target: ProcedureBookDefinition) =>
+        Promise.resolve({
+          ok: false,
+          errorCount: 205,
+          warningCount: 0,
+          issues: target === definition ? [existing] : [existing, DANGLING_NEXT],
+        }),
+      );
+      await openProposal();
+      await toggle("환불 기한");
+      await click("Check 1 before adding");
+
+      expect(await screen.findByText("1 new errors")).toBeInTheDocument();
+      expect(screen.getByTestId("authoring-partial-check")).toBeInTheDocument();
     });
 
     it("고른 것이나 초안이 바뀌면 검사부터 다시 한다", async () => {

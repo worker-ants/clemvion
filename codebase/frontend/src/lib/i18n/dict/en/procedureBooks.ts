@@ -591,6 +591,9 @@ export const procedureBooks: Dict["procedureBooks"] = {
     },
     wholeDefinition: "Whole definition",
     goTo: "Go to {{target}}",
+    truncated: "Showing only {{shown}} of {{total}} problems",
+    truncatedWarnings: "Showing only {{shown}} of {{total}} warnings",
+    truncatedMarks: "Items without a mark may also have problems",
   },
   approve: {
     unsavedChanges: "You have unsaved changes. Approval uses the saved draft only. Save first",
@@ -1237,6 +1240,7 @@ export const procedureBooks: Dict["procedureBooks"] = {
       checking: "Checking",
       checkFailed: "The check failed. After adding, review the Approval check tab",
       noIssues: "Adding these causes no new errors or warnings",
+      partial: "Only some of the problems were compared. Existing problems may be listed and new ones may be missing",
       newErrors: "{{count}} new errors",
       newWarnings: "{{count}} new warnings",
       submit: "Add {{count}} to the draft",

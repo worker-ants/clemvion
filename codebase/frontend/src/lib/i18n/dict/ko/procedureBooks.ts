@@ -585,6 +585,9 @@ export const procedureBooks = {
     },
     wholeDefinition: "정의 전체",
     goTo: "{{target}} 위치로 가기",
+    truncated: "문제 {{total}}건 가운데 {{shown}}건만 보여요",
+    truncatedWarnings: "경고 {{total}}건 가운데 {{shown}}건만 보여요",
+    truncatedMarks: "표시가 없는 항목에도 문제가 있을 수 있어요",
   },
   approve: {
     unsavedChanges: "저장하지 않은 변경이 있어요. 승인은 저장된 초안으로만 해요. 먼저 저장하세요",
@@ -1226,6 +1229,7 @@ export const procedureBooks = {
       checking: "검사하고 있어요",
       checkFailed: "검사하지 못했어요. 더한 뒤 「승인 검증」 탭에서 확인해 주세요",
       noIssues: "더해도 새로 생기는 오류나 경고가 없어요",
+      partial: "문제를 일부만 견줬어요. 이미 있던 문제가 섞이거나 새로 생기는 문제가 빠졌을 수 있어요",
       newErrors: "새로 생기는 오류 {{count}}개",
       newWarnings: "새로 생기는 경고 {{count}}개",
       submit: "{{count}}개 초안에 더하기",

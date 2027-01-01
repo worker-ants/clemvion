@@ -6,6 +6,7 @@ import {
   fieldPathCandidates,
   groupIssues,
   guideEmbeddingLength,
+  indexIssues,
   locateIssue,
   readDefinition,
   tabForKind,
@@ -67,6 +68,15 @@ describe("groupIssues", () => {
       ["tool", ["t1", "t2"]],
     ]);
     expect(grouped.warnings.map((g) => g.kind)).toEqual(["guide"]);
+  });
+});
+
+describe("indexIssues", () => {
+  it("대상별로 모으고 잘린 대상은 온전한 ID 로 보지 않아요", () => {
+    const whole = issue({ target: "p1" });
+    const index = indexIssues([whole, issue({ target: "p1", targetTruncated: true })]);
+
+    expect(index.get(definitionAnchorId("procedure", "p1"))).toEqual([whole]);
   });
 });
 
@@ -141,6 +151,26 @@ describe("locateIssue", () => {
       definitionAnchorId("procedure", "a"),
     );
     expect(locateIssue(issue({ target: "zzz" }))).toBeNull();
+  });
+
+  it("잘린 대상의 마지막 ID 로는 찾지 않아요", () => {
+    document.body.innerHTML = ["a", "ab"]
+      .map((id) => `<div id="${definitionAnchorId("procedure", id)}"></div>`)
+      .join("");
+
+    expect(locateIssue(issue({ target: "a → ab", targetTruncated: true }))?.id).toBe(
+      definitionAnchorId("procedure", "a"),
+    );
+    expect(locateIssue(issue({ target: "ab", targetTruncated: true }))).toBeNull();
+  });
+
+  it("잘린 경로로는 필드를 찾지 않고 대상까지만 가요", () => {
+    document.body.innerHTML = `
+      <div id="${definitionAnchorId("procedure", "p1")}"><div data-field-path="action"></div></div>`;
+
+    expect(locateIssue(issue({ target: "p1", path: "action", pathTruncated: true }))?.id).toBe(
+      definitionAnchorId("procedure", "p1"),
+    );
   });
 
   it("간선 ID 는 서버와 같은 <from>-<name>-><to> 모양이에요", () => {

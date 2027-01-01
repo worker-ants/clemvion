@@ -3,6 +3,13 @@ import { isUuidShaped } from '../../../common/utils/uuid';
 import type { ProcedureBook } from './entities/procedure-book.entity';
 import { procedureBookNotFound } from './procedure-book-exceptions';
 
+/**
+ * 승인 버전(`v`)의 전체 경고 수. `warnings` 에는 한도까지만 담으므로 따로 저장한 수를 읽는다. 그 컬럼을 더하기 전에 승인한
+ * 버전은 비어 있어 배열의 길이를 센다. 근거: NERV `CLE-SOP-BOOK-DATA` 「`procedure_book_version`」.
+ */
+export const VERSION_WARNING_COUNT_SQL =
+  'COALESCE(v.warning_count, jsonb_array_length(v.warnings))';
+
 /** 절차집이 현재 워크스페이스에 있는지만 본다. 초안(최대 1MB)은 읽지 않는다. 없으면 404 다. */
 export async function assertProcedureBookExists(
   repository: Repository<ProcedureBook>,

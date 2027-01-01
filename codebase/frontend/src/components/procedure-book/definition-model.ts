@@ -36,10 +36,25 @@ export function definitionAnchorId(kind: ProcedureBookCheckKind, target: string)
 
 export type IssueIndex = Map<string, ProcedureBookCheckIssue[]>;
 
-/** 대상별 검증 항목 색인. 키는 `definitionAnchorId` 다. */
+/** 순환 대상(`a → b → a`)에서 ID 를 잇는 글자. 서버 승인 검증의 `cycleLabel` 과 같다. */
+const CYCLE_SEPARATOR = " → ";
+
+/**
+ * 검증 항목의 `target` 에 든 ID 들. 순환 대상은 여럿이고 나머지는 하나다. 서버가 뒤를 잘랐으면(`targetTruncated`)
+ * 온전하지 않은 마지막 ID 를 뺀다. 잘린 ID 가 다른 항목의 ID 와 같을 수 있다.
+ */
+export function issueTargetIds(
+  issue: Pick<ProcedureBookCheckIssue, "target" | "targetTruncated">,
+): string[] {
+  const ids = issue.target.split(CYCLE_SEPARATOR);
+  return issue.targetTruncated ? ids.slice(0, -1) : ids;
+}
+
+/** 대상별 검증 항목 색인. 키는 `definitionAnchorId` 다. 잘린 대상은 온전한 ID 가 아니라서 넣지 않는다. */
 export function indexIssues(issues: ProcedureBookCheckIssue[] | undefined): IssueIndex {
   const index: IssueIndex = new Map();
   for (const issue of issues ?? []) {
+    if (issue.targetTruncated) continue;
     const key = definitionAnchorId(issue.kind, issue.target);
     index.set(key, [...(index.get(key) ?? []), issue]);
   }
@@ -68,16 +83,23 @@ export function fieldPathCandidates(path: string | undefined): string[] {
   return out;
 }
 
+/** 승인 검증 항목에서 편집 위치를 찾는 데 쓰는 값 */
+export type IssueLocation = Pick<
+  ProcedureBookCheckIssue,
+  "kind" | "target" | "targetTruncated" | "path" | "pathTruncated"
+>;
+
 /**
  * 승인 검증 항목이 가리키는 화면 요소. 대상(`kind` · `target`)을 찾고 `path` 가 있으면 그 안에서
  * 가장 길게 맞는 `data-field-path` 요소를 고른다. 순환 대상(`a → b → a`)은 첫 절차로 찾는다.
+ * 서버가 자른 `target` 의 마지막 ID 와 자른 `path` 로는 찾지 않는다.
  */
 export function locateIssue(
-  issue: Pick<ProcedureBookCheckIssue, "kind" | "target" | "path">,
+  issue: IssueLocation,
   root: Document = document,
 ): HTMLElement | null {
-  const targets = [issue.target];
-  if (issue.target.includes(" → ")) targets.push(issue.target.split(" → ")[0]);
+  const targets = issue.targetTruncated ? [] : [issue.target];
+  targets.push(...issueTargetIds(issue).slice(0, 1));
   let item: HTMLElement | null = null;
   for (const target of targets) {
     item = root.getElementById(definitionAnchorId(issue.kind, target));
@@ -85,7 +107,7 @@ export function locateIssue(
   }
   if (!item) return null;
   const fields = Array.from(item.querySelectorAll<HTMLElement>("[data-field-path]"));
-  for (const candidate of fieldPathCandidates(issue.path)) {
+  for (const candidate of issue.pathTruncated ? [] : fieldPathCandidates(issue.path)) {
     const found = fields.find((el) => el.dataset.fieldPath === candidate);
     if (found) return found;
   }

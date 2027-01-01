@@ -279,6 +279,13 @@ describe("issuesAt", () => {
     ]);
   });
 
+  it("잘린 경로의 항목은 칸에 붙이지 않는다", () => {
+    const cut = { ...issue("binding.params.items"), pathTruncated: true as const };
+    expect(issuesAt([cut], "binding.params.items")).toEqual([]);
+    expect(issuesAt([cut], "binding.params")).toEqual([]);
+    expect(serviceIssues([{ ...issue("binding.service"), pathTruncated: true }])).toEqual([]);
+  });
+
   it("exact 면 그 경로만 본다", () => {
     expect(issuesAt(issues, "binding.params", true).map((item) => item.path)).toEqual(["binding.params"]);
   });

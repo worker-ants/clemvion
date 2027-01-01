@@ -13,6 +13,7 @@ import {
   contractForDto,
 } from '../src/shared/testing/response-contract';
 import { ProcedureBookCheckResultDto } from '../src/modules/sop/procedure-books/dto/responses/procedure-book-response.dto';
+import { MAX_DEFINITION_ERRORS } from '../src/modules/sop/book/procedure-book-error-limits';
 import { ProcedureBookVersionDetailDto } from '../src/modules/sop/procedure-books/dto/responses/procedure-book-version-response.dto';
 
 /**
@@ -63,6 +64,29 @@ const INVALID_DEFINITION = {
     { id: 'g.a', title: 'A', body: 'a' },
     { id: 'g.a', title: 'B', body: 'b' },
   ],
+};
+
+/** 한 응답에 싣는 문제의 한도보다 많은 항목 수 */
+const OVER_LIMIT = MAX_DEFINITION_ERRORS + 30;
+
+/** `OVER_LIMIT` 개의 절차. 들어오는 연결이 없어 경고가 하나씩 나고, `next` 를 주면 그것이 가리키는 절차가 없어 오류도 난다. */
+const manyProcedures = (next?: string) => ({
+  ...VALID_DEFINITION,
+  procedures: [
+    ...VALID_DEFINITION.procedures,
+    ...Array.from({ length: OVER_LIMIT }, (_, i) => ({
+      id: `p${i}`,
+      label: `절차 ${i}`,
+      ...(next === undefined ? {} : { next: [next] }),
+    })),
+  ],
+});
+
+type CheckBody = {
+  ok: boolean;
+  errorCount: number;
+  warningCount: number;
+  issues: Array<{ severity: string; code: string }>;
 };
 
 interface VersionRow {
@@ -484,6 +508,44 @@ describe('Procedure book check · approve (e2e)', () => {
       expect(await labels()).toEqual([['배송지 변경'], ['배송지 변경']]);
     });
 
+    it('D-4. 경고가 한도보다 많아도 승인하고, 저장과 응답에는 한도까지만 싣되 전체 경고 수를 남긴다', async () => {
+      const book = await createBook(editor, manyProcedures());
+      const checked = await as(editor).post(`${PREFIX}/${book.id}/check`);
+      expect(checked.status).toBe(200);
+      const check = checked.body.data as CheckBody;
+      assertMatchesContract(
+        check,
+        await contractForDto(ProcedureBookCheckResultDto),
+      );
+      expect(check.ok).toBe(true);
+      expect(check.warningCount).toBeGreaterThanOrEqual(OVER_LIMIT);
+      expect(check.issues).toHaveLength(MAX_DEFINITION_ERRORS);
+
+      const res = await as(editor)
+        .post(`${PREFIX}/${book.id}/approve`)
+        .send({ expectedRevision: book.revision });
+      expect(answerOf(res)).toBe('201');
+      assertMatchesContract(
+        res.body.data,
+        await contractForDto(ProcedureBookVersionDetailDto),
+      );
+      expect(res.body.data.warningCount).toBe(check.warningCount);
+      expect(res.body.data.warnings).toEqual(check.issues);
+
+      const [row] = await readVersions(book.id);
+      const saved = JSON.parse(row.snapshot) as {
+        warning_count: number;
+        warnings: unknown[];
+      };
+      expect(saved.warning_count).toBe(check.warningCount);
+      expect(saved.warnings).toHaveLength(MAX_DEFINITION_ERRORS);
+
+      const detail = await as(editor).get(`${PREFIX}/${book.id}`);
+      expect(detail.body.data.latestVersion.warningCount).toBe(
+        check.warningCount,
+      );
+    });
+
     it('E. 같은 revision 을 같은 설정으로 다시 승인하면 200 과 그 버전이고 행은 그대로다 (REQ-SOPBOOK-016)', async () => {
       const book = await createBook(editor, VALID_DEFINITION);
       const first = await as(editor)
@@ -588,6 +650,28 @@ describe('Procedure book check · approve (e2e)', () => {
           code: 'duplicate-id',
           params: { id: 'g.a', firstKind: 'guide' },
         }),
+      );
+      expect(await readVersions(book.id)).toHaveLength(0);
+    });
+
+    it('I-2. 오류가 한도보다 많으면 오류부터 한도까지 싣고 전체 수를 함께 준다', async () => {
+      const book = await createBook(editor, manyProcedures('no_such'));
+
+      const res = await as(editor)
+        .post(`${PREFIX}/${book.id}/approve`)
+        .send({ expectedRevision: book.revision });
+      expect(answerOf(res)).toBe('422 PROCEDURE_BOOK_CHECK_FAILED');
+      const check = res.body.error.details.check as CheckBody;
+      assertMatchesContract(
+        check,
+        await contractForDto(ProcedureBookCheckResultDto),
+      );
+      expect(check.ok).toBe(false);
+      expect(check.errorCount).toBeGreaterThanOrEqual(OVER_LIMIT);
+      expect(check.warningCount).toBeGreaterThanOrEqual(OVER_LIMIT);
+      expect(check.issues).toHaveLength(MAX_DEFINITION_ERRORS);
+      expect(new Set(check.issues.map((issue) => issue.severity))).toEqual(
+        new Set(['error']),
       );
       expect(await readVersions(book.id)).toHaveLength(0);
     });

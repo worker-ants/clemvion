@@ -7,6 +7,11 @@ import {
   exportProcedureBookYaml,
   importProcedureBookYaml,
 } from '../book';
+import {
+  cutText,
+  MAX_DEFINITION_ERRORS,
+  MAX_ERROR_PATH_LENGTH,
+} from '../book/procedure-book-error-limits';
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import { ProcedureBookVersionsService } from './procedure-book-versions.service';
@@ -133,6 +138,18 @@ describe('ProcedureBookVersionsService', () => {
       expect(listQb.calls).toContainEqual({ method: 'limit', args: [10] });
     });
 
+    it('경고 수는 따로 저장한 값을 읽고 없으면 저장한 배열의 길이를 센다', async () => {
+      await service.findAll(BOOK, WS, {});
+
+      expect(listQb.calls).toContainEqual({
+        method: 'addSelect',
+        args: [
+          'COALESCE(v.warning_count, jsonb_array_length(v.warnings))',
+          'warning_count',
+        ],
+      });
+    });
+
     it('정의 · 컴파일 결과 · 임베딩 열은 읽지 않고 이 절차집의 버전만 본다', async () => {
       await service.findAll(BOOK, WS, {});
 
@@ -198,6 +215,7 @@ describe('ProcedureBookVersionsService', () => {
         note: null,
         services: [],
         warnings,
+        warningCount: null,
         embeddingModel: 'text-embedding-3-small',
         definition: versionDefinition,
       });
@@ -228,6 +246,66 @@ describe('ProcedureBookVersionsService', () => {
       expect(
         Object.keys(options.select).filter((key) => /Embeddings$/.test(key)),
       ).toEqual([]);
+    });
+
+    const warningAt = (index: number) => ({
+      severity: 'warning',
+      code: 'unused-guide',
+      kind: 'guide',
+      target: `g.${index}`,
+      message: 'The guide is not used.',
+    });
+    const storedRow = (values: Record<string, unknown>) => ({
+      id: 'ver-3',
+      version: 3,
+      approvedAt: NOW,
+      approvedBy: USER,
+      note: null,
+      services: [],
+      embeddingModel: 'text-embedding-3-small',
+      definition: versionDefinition,
+      ...values,
+    });
+
+    it('따로 저장한 전체 경고 수가 있으면 그 수를 싣는다', async () => {
+      const warnings = [warningAt(0), warningAt(1)];
+      versionRepo.findOne.mockResolvedValue(
+        storedRow({ warnings, warningCount: 230 }),
+      );
+
+      const result = await service.findOne(BOOK, WS, 3);
+
+      expect(result.warningCount).toBe(230);
+      expect(result.warnings).toEqual(warnings);
+      const { select } = versionRepo.findOne.mock.calls[0][0] as {
+        select: Record<string, boolean>;
+      };
+      expect(select.warningCount).toBe(true);
+    });
+
+    it('한도를 두기 전에 저장한 경고는 읽을 때 한도에 맞추고 수는 저장한 배열의 길이다', async () => {
+      const long = 'a'.repeat(MAX_ERROR_PATH_LENGTH + 1);
+      const warnings = [
+        { ...warningAt(0), target: long },
+        ...Array.from({ length: MAX_DEFINITION_ERRORS }, (_, i) =>
+          warningAt(i + 1),
+        ),
+      ];
+      versionRepo.findOne.mockResolvedValue(
+        storedRow({ warnings, warningCount: null }),
+      );
+
+      const result = await service.findOne(BOOK, WS, 3);
+
+      expect(result.warningCount).toBe(MAX_DEFINITION_ERRORS + 1);
+      expect(result.warnings).toEqual([
+        {
+          ...warningAt(0),
+          target: cutText(long, MAX_ERROR_PATH_LENGTH),
+          targetTruncated: true,
+        },
+        ...warnings.slice(1, MAX_DEFINITION_ERRORS),
+      ]);
     });
 
     it('그 버전이 없으면 404 다', async () => {

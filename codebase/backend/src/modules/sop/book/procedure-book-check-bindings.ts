@@ -63,11 +63,11 @@ const BINDING_CHECKS: {
   workflow: checkWorkflowBinding,
 };
 
-/** 바인딩 검사를 돌려 발견을 정의 순서(계약 순서)로 돌려준다. */
-export function checkProcedureBookBindings(
+/** 바인딩 검사를 돌려 발견을 모은 수집기를 돌려준다. 정의 검사의 수집기와 함께 결과로 묶을 때 쓴다. */
+export function collectBindingIssues(
   definition: ProcedureBookDefinition,
   operations: BindingOperationLookup,
-): ProcedureBookCheckResult {
+): BindingIssueCollector {
   const issues: BindingIssueCollector = new CheckIssueCollector();
   const toolById = new Map(definition.tools.map((tool) => [tool.id, tool]));
   definition.tools.forEach((tool, index) => {
@@ -82,7 +82,17 @@ export function checkProcedureBookBindings(
       operations,
     );
   });
-  return summarizeProcedureBookCheck(issues.issues());
+  return issues;
+}
+
+/** 바인딩 검사를 돌려 발견을 정의 순서(계약 순서)로 돌려준다. */
+export function checkProcedureBookBindings(
+  definition: ProcedureBookDefinition,
+  operations: BindingOperationLookup,
+): ProcedureBookCheckResult {
+  return summarizeProcedureBookCheck(
+    collectBindingIssues(definition, operations),
+  );
 }
 
 function checkToolBinding(

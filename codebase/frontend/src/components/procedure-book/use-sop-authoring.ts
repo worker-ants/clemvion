@@ -94,6 +94,13 @@ export function useCancelAuthoring(bookId: string) {
   });
 }
 
+export interface AdditionCheck {
+  /** 새로 생기는 오류와 경고 */
+  issues: ProcedureBookCheckIssue[];
+  /** 두 결과 가운데 하나라도 문제를 일부만 실었다. 이미 있던 문제가 섞이거나 새 문제가 빠졌을 수 있다. */
+  partial: boolean;
+}
+
 /** 지금 정의와 더한 정의를 각각 승인 검증기로 검사해 새로 생기는 오류와 경고만 돌려준다. */
 export function useCheckAddition(bookId: string) {
   return useMutation({
@@ -103,12 +110,17 @@ export function useCheckAddition(bookId: string) {
     }: {
       before: ProcedureBookDefinition;
       after: ProcedureBookDefinition;
-    }): Promise<ProcedureBookCheckIssue[]> => {
+    }): Promise<AdditionCheck> => {
       const [old, added] = await Promise.all([
         procedureBooksApi.check(bookId, before),
         procedureBooksApi.check(bookId, after),
       ]);
-      return newIssues(old.issues, added.issues);
+      return {
+        issues: newIssues(old.issues, added.issues),
+        partial: [old, added].some(
+          ({ errorCount, warningCount, issues }) => errorCount + warningCount > issues.length,
+        ),
+      };
     },
   });
 }

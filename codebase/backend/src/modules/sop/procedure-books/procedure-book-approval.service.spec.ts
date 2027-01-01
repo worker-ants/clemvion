@@ -22,6 +22,7 @@ import {
   type ProcedureBookDefinition,
   type ProcedureBookDefinitionInput,
 } from '../book';
+import { MAX_DEFINITION_ERRORS } from '../book/procedure-book-error-limits';
 import { ProcedureBook } from './entities/procedure-book.entity';
 import { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import { ProcedureBookApprovalService } from './procedure-book-approval.service';
@@ -333,6 +334,7 @@ describe('ProcedureBookApprovalService', () => {
         compiled: compileProcedureBook(VALID),
         services: [],
         warnings: check.issues.filter((i) => i.severity === 'warning'),
+        warningCount: check.warningCount,
         embeddingConfigId: CONFIG_A,
         embeddingModel: 'embed-1',
         conceptEmbeddings: { refund: [1, 0.5], delivery: [2, 0.5] },
@@ -345,6 +347,29 @@ describe('ProcedureBookApprovalService', () => {
       expect(row.warnings.length).toBeGreaterThan(0);
       expect(result).toEqual({ created: true, version: { version: 3 } });
       expect(versionsService.findOne).toHaveBeenCalledWith(BOOK, WS, 3);
+    });
+
+    it('경고가 한도보다 많으면 한도까지만 저장하고 전체 경고 수를 따로 남긴다', async () => {
+      const count = MAX_DEFINITION_ERRORS + 30;
+      const draft = normalize({
+        formatVersion: 1,
+        procedures: [
+          { id: 'start', label: '시작', entry: true },
+          ...Array.from({ length: count }, (_, i) => ({
+            id: `w${i}`,
+            label: '들어오는 연결이 없는 절차',
+          })),
+        ],
+      });
+      bookRepo.findOne.mockResolvedValue(makeBook({ draft }));
+
+      await service.approve(BOOK, WS, USER, { expectedRevision: 5 });
+
+      const row = txVersionRepo.save.mock.calls[0][0] as ProcedureBookVersion;
+      expect(row.warningCount).toBe(count);
+      expect(row.warnings.map((issue) => issue.target)).toEqual(
+        Array.from({ length: MAX_DEFINITION_ERRORS }, (_, i) => `w${i}`),
+      );
     });
 
     it('승인 버전이 없으면 1번으로 저장하고 메모가 없으면 null 이다', async () => {

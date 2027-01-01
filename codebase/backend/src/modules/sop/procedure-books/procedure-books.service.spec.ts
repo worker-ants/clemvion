@@ -713,6 +713,22 @@ describe('ProcedureBooksService', () => {
       });
     });
 
+    it('최신 승인 버전의 경고 수는 따로 저장한 값을 읽고 없으면 저장한 배열의 길이를 센다', async () => {
+      listQb([makeBook({ id: BOOK })], 1);
+      const versionQb = queryBuilderMock({ getRawMany: [latestRow] });
+      versionRepo.createQueryBuilder.mockReturnValue(versionQb);
+
+      await service.findAll(WS, {});
+
+      expect(versionQb.calls).toContainEqual({
+        method: 'addSelect',
+        args: [
+          'COALESCE(v.warning_count, jsonb_array_length(v.warnings))',
+          'warning_count',
+        ],
+      });
+    });
+
     it('승인 버전이 있는 책과 없는 책을 섞어 각각 매핑한다', async () => {
       listQb(
         [

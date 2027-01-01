@@ -4,7 +4,7 @@ import { useId, useMemo, useState } from "react";
 import { AlertCircle, AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import type { ProcedureBookCheckIssue, ProcedureBookDefinition } from "@/lib/api/procedure-books";
+import type { ProcedureBookDefinition } from "@/lib/api/procedure-books";
 import {
   SOP_AUTHORING_ITEM_KINDS,
   type SopAuthoringNeededTool,
@@ -19,7 +19,7 @@ import { itemName, mergeProposal, sameNameKeys, toggleSelection } from "./author
 import { collectionItems } from "./definition-edit";
 import { Notice } from "./notice";
 import type { DefinitionUpdate } from "./use-definition-editor";
-import { useCheckAddition } from "./use-sop-authoring";
+import { useCheckAddition, type AdditionCheck } from "./use-sop-authoring";
 
 const NOTHING: ReadonlySet<string> = new Set();
 
@@ -130,7 +130,7 @@ export function AuthoringProposal({
       {items.length > 0 && (
         <div className="sticky -bottom-6 -mx-6 -mb-6 space-y-3 border-t border-[hsl(var(--border))] bg-[hsl(var(--background))] px-6 py-4">
           <div role="status" className="max-h-60 overflow-y-auto empty:hidden">
-            {checkStatus === "success" && check.data && <NewIssues issues={check.data} />}
+            {checkStatus === "success" && check.data && <NewIssues {...check.data} />}
             {checkStatus === "error" && (
               <Notice tone="warning">
                 <p>{t("procedureBooks.authoring.add.checkFailed")}</p>
@@ -190,15 +190,24 @@ function NeededTools({
   );
 }
 
-/** 더하면 새로 생기는 오류와 경고 */
-function NewIssues({ issues }: { issues: readonly ProcedureBookCheckIssue[] }) {
+/** 더하면 새로 생기는 오류와 경고. 견준 결과가 일부뿐이면 새 문제가 없다고 하지 않는다. */
+function NewIssues({ issues, partial }: AdditionCheck) {
   const t = useT();
   const locale = useLocaleStore((s) => s.locale);
-  if (issues.length === 0) return <p className="text-sm">{t("procedureBooks.authoring.add.noIssues")}</p>;
+  if (issues.length === 0 && !partial) {
+    return <p className="text-sm">{t("procedureBooks.authoring.add.noIssues")}</p>;
+  }
   const errors = issues.filter(({ severity }) => severity === "error");
   const warnings = issues.filter(({ severity }) => severity !== "error");
   return (
     <div className="space-y-3 text-sm">
+      {partial && (
+        <div data-testid="authoring-partial-check">
+          <Notice tone="warning">
+            <p>{t("procedureBooks.authoring.add.partial")}</p>
+          </Notice>
+        </div>
+      )}
       {[
         { list: errors, title: "newErrors", Icon: AlertCircle, color: "text-[hsl(var(--destructive))]" } as const,
         { list: warnings, title: "newWarnings", Icon: AlertTriangle, color: "text-amber-700 dark:text-amber-400" } as const,

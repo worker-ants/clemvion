@@ -5,6 +5,8 @@ import { useLocaleStore } from "@/lib/stores/locale-store";
 import {
   apiError,
   BOOK_ID,
+  CHECK_TRUNCATED,
+  CHECK_WARNINGS_TRUNCATED,
   CHECK_WITH_ISSUES,
   createWrapper,
   makeBook,
@@ -37,11 +39,12 @@ const checkMock = vi.fn();
 const usagesMock = vi.fn();
 const removeMock = vi.fn();
 const listVersionsMock = vi.fn();
+const importMock = vi.fn();
 vi.mock("@/lib/api/procedure-books", async (importActual) => {
   const fixtures = await import("@/components/procedure-book/__tests__/procedure-book-fixtures");
   return fixtures.mockProcedureBooksModule(
     await importActual<typeof import("@/lib/api/procedure-books")>(),
-    { get: () => getMock, check: () => checkMock, usages: () => usagesMock, remove: () => removeMock, listVersions: () => listVersionsMock },
+    { get: () => getMock, check: () => checkMock, usages: () => usagesMock, remove: () => removeMock, listVersions: () => listVersionsMock, importYaml: () => importMock },
   );
 });
 
@@ -124,6 +127,62 @@ describe("ProcedureBookDetailPage", () => {
     expect(screen.getByText("Unapproved changes")).toBeInTheDocument();
     expect(await screen.findByTestId("check-tab-counts")).toHaveTextContent("1 errors · 1 warnings");
     expect(checkMock).toHaveBeenCalledWith(BOOK_ID);
+  });
+
+  describe("검증 결과가 일부만 실렸을 때", () => {
+    const notice = () => screen.queryByTestId("truncated-issues");
+
+    it("탭에는 전체 수를 붙이고 결과와 항목 옆 표시를 보이는 탭에서만 알려요", async () => {
+      checkMock.mockResolvedValue(CHECK_TRUNCATED);
+      await renderPage();
+
+      expect(await screen.findByTestId("check-tab-counts")).toHaveTextContent("2 errors · 3 warnings");
+      expect(notice()).toHaveTextContent("Showing only 2 of 5 problems");
+      expect(notice()).toHaveTextContent("Items without a mark may also have problems");
+
+      for (const name of [/Graph/, /Ontology/, /Tools/, /Guides/, /Approval check/]) {
+        fireEvent.mouseDown(screen.getByRole("tab", { name }));
+        await waitFor(() => expect(screen.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true"));
+        expect(notice()).toBeInTheDocument();
+      }
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "Used by" }));
+      await waitFor(() => expect(notice()).not.toBeInTheDocument());
+    });
+
+    it("한국어 화면에서는 한국어로 알려요", async () => {
+      useLocaleStore.setState({ locale: "ko" });
+      checkMock.mockResolvedValue(CHECK_TRUNCATED);
+      await renderPage();
+      await screen.findByTestId("check-tab-counts");
+
+      expect(notice()).toHaveTextContent("문제 5건 가운데 2건만 보여요");
+      expect(notice()).toHaveTextContent("표시가 없는 항목에도 문제가 있을 수 있어요");
+    });
+
+    it("모두 실렸으면 알리지 않아요", async () => {
+      await renderPage();
+      await screen.findByTestId("check-tab-counts");
+      expect(notice()).not.toBeInTheDocument();
+    });
+
+    it("가져온 초안의 검증 결과가 일부만 실렸어도 알려요", async () => {
+      importMock.mockResolvedValue({ ...makeBook(), check: CHECK_WARNINGS_TRUNCATED });
+      await renderPage();
+      await screen.findByTestId("check-tab-counts");
+      expect(notice()).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Import" }));
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.change(within(dialog).getByTestId("yaml-file-input"), {
+        target: { files: [new File(["procedures: []\n"], "book.yaml", { type: "application/yaml" })] },
+      });
+      await act(async () => {
+        fireEvent.click(within(dialog).getByRole("button", { name: "Import" }));
+      });
+
+      await waitFor(() => expect(notice()).toHaveTextContent("Showing only 1 of 205 problems"));
+      expect(importMock).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("탭 안의 항목 옆에 검증 문제 수를 보여 줘요", async () => {
