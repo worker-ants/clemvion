@@ -186,7 +186,7 @@ export const CONNECTION_STRING_PATTERN =
  * 을 {@link VALUE_MASK_MARKER} 로 바꾼다. 자르지 않는다.
  *
  * 오류 표면은 종결 `error`(`toTerminalErrorPayload`) · 저장 오류 응답(`redactStoredErrorForResponse`)
- * · EIA 상태 조회 `error` · 트리거 응답의 마지막 오류 두 칸이다. 공용 기준을 넓히지 않은 이유는
+ * · EIA 상태 조회 `error` · WebSocket 노드 이벤트 `error` · 트리거 응답의 마지막 오류 두 칸이다. 공용 기준을 넓히지 않은 이유는
  * 대화 스레드 · AI 메시지 · `nodeOutput` 같은 다른 소비자가 사용자 데이터라서다. 연결 문자열이 새는
  * 실제 경로는 드라이버 오류 메시지다(NERV Task `CLE-T-MEA38B`, 2026-11-28 사용자 결정).
  *
@@ -443,9 +443,9 @@ export function deepRedactSecretsPreserving(
  * {@link deepRedactSecrets} 와 같은 walk 이되 문자열 leaf 에 **오류 표면 패턴**
  * ({@link redactErrorText})을 건다. 키 이름 축 · 깊이 상한 · 마커 멱등 · copy-on-change 는 같다.
  *
- * 쓰는 곳은 오류 표면 셋이다. `toTerminalErrorPayload` 의 `message` · `details`,
+ * 쓰는 곳은 오류 표면 넷이다. `toTerminalErrorPayload` 의 `message` · `details`,
  * `redactStoredErrorForResponse`(실행 · 노드 실행 · Background 본문의 `error` 컬럼), EIA 상태
- * 조회의 `error`. 트리거 마지막 오류는 문자열이라 {@link redactErrorText} 를 쓴다.
+ * 조회의 `error`, WebSocket 노드 이벤트의 `error`(`emitNodeEvent`). 트리거 마지막 오류는 문자열이라 {@link redactErrorText} 를 쓴다.
  *
  * **캐시를 쓰지 않는다.** 캐시 키가 객체 identity 뿐이라 기본 경로와 같은 객체에 다른 결과를
  * 돌려준다({@link deepRedactSecrets} 주석). 오류 payload 는 작아서 캐시가 아낄 것도 적다.

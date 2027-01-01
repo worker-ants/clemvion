@@ -19,6 +19,7 @@ import {
 } from '../../nodes/core/node-output-allowlist';
 import {
   DEPTH_MASK_MARKER,
+  deepRedactErrorSecrets,
   deepRedactSecretsPreserving,
   KEY_MASK_MARKER,
 } from '../../shared/utils/sanitize-error-message';
@@ -108,6 +109,22 @@ export const MAX_SANITIZE_DEPTH = 10;
 const WIRE_PRESERVED_FIELDS: ReadonlySet<string> = new Set(
   EXTERNAL_STRIPPED_FIELDS,
 );
+
+/**
+ * 노드 이벤트의 최상위 `error` 에 오류 표면 마스커를 건다.
+ *
+ * 실행 REST 의 `nodeExecutions[].error`(`redactStoredErrorForResponse`)와 받는 사람이 같아서
+ * 자격 증명 없는 DB 연결 문자열도 `***` 로 가린다(CLE-API-EGRESS §1.3). `input` · `output` 같은
+ * 다른 필드는 사용자 데이터라 {@link WebsocketService.maskWireEnvelope} 의 공용 기준만 받는다.
+ *
+ * @returns `error` 가 없거나 바뀌지 않으면 입력과 같은 참조.
+ */
+function maskNodeEventError(
+  payload: Record<string, unknown>,
+): Record<string, unknown> {
+  const masked = deepRedactErrorSecrets(payload.error);
+  return masked === payload.error ? payload : { ...payload, error: masked };
+}
 
 /** {@link MaskedWireEnvelope} 의 표지. 값이 없는 `declare` 라 런타임 코드가 생기지 않는다. */
 declare const maskedWireEnvelopeBrand: unique symbol;
@@ -505,9 +522,11 @@ export class WebsocketService {
     const wireEnvelope = this.maskWireEnvelope({
       executionId,
       nodeId,
-      ...((sanitizedPayload && typeof sanitizedPayload === 'object'
-        ? sanitizedPayload
-        : { data: sanitizedPayload }) as Record<string, unknown>),
+      ...maskNodeEventError(
+        (sanitizedPayload && typeof sanitizedPayload === 'object'
+          ? sanitizedPayload
+          : { data: sanitizedPayload }) as Record<string, unknown>,
+      ),
       seq,
       timestamp: new Date().toISOString(),
     });
