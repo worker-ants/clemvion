@@ -97,6 +97,28 @@ describe("ProcedureBooksPage", () => {
     });
   });
 
+  it("공백만 입력하면 주소를 바꾸지 않고, 검색어를 입력하면 첫 페이지로 한 번 돌려요", async () => {
+    vi.useFakeTimers();
+    currentSearchParams = new URLSearchParams("page=2");
+    listMock.mockResolvedValue({ items: [makeBook()], page: 2, totalItems: 21, totalPages: 2 });
+    await renderPage();
+    const search = screen.getByLabelText("Search procedure books by name");
+    const advance = () =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+
+    await advance();
+    fireEvent.change(search, { target: { value: "  " } });
+    await advance();
+    expect(replaceMock).not.toHaveBeenCalled();
+
+    fireEvent.change(search, { target: { value: " CS " } });
+    await advance();
+    expect(replaceMock).toHaveBeenCalledTimes(1);
+    expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ search: "CS" }));
+  });
+
   it("정렬을 바꾸면 그 기준으로 다시 불러와요", async () => {
     await renderPage();
 

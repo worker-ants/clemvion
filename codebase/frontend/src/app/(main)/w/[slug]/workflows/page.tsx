@@ -34,6 +34,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Pagination } from "@/components/ui/pagination";
 import { RoleGate } from "@/components/auth/role-gate";
+import { useDebouncedFilter } from "@/lib/hooks/use-debounced-filter";
 import { usePageParam } from "@/lib/hooks/use-page-param";
 import { timeAgo } from "@/lib/utils/date";
 import { cn } from "@/lib/utils/cn";
@@ -97,8 +98,14 @@ export default function WorkflowsPage() {
     }
   };
 
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const { page, setPage } = usePageParam();
+  const toFirstPage = () => setPage(1);
+  const {
+    value: search,
+    setValue: setSearch,
+    debounced: debouncedSearch,
+    reset: resetSearch,
+  } = useDebouncedFilter(toFirstPage);
   const [filter, setFilter] = useState<FilterStatus>("all");
   // spec §2.4 — 정렬 옵션. backend 가 sort/order(created_at·updated_at·name·last_run) 를 지원한다.
   const [sortKey, setSortKey] = useState<SortKey>("created");
@@ -110,9 +117,12 @@ export default function WorkflowsPage() {
   // spec/2-navigation/1-workflow-list.md §2.3 + Rationale §4 — 단일 태그 필터.
   // 서버 `?tag=` 단일 계약(`= ANY(tags)`)에 맞춘 free-text. 검색과 동일하게
   // debounce 하며 빈 문자열 = 전체(미송신).
-  const [tagFilter, setTagFilter] = useState("");
-  const [debouncedTag, setDebouncedTag] = useState("");
-  const { page, setPage } = usePageParam();
+  const {
+    value: tagFilter,
+    setValue: setTagFilter,
+    debounced: debouncedTag,
+    reset: resetTagFilter,
+  } = useDebouncedFilter(toFirstPage);
   // spec/2-navigation/1-workflow-list.md §2.1 + Rationale §1 — 팀 워크스페이스에 속한
   // 모든 워크플로우는 "Shared" 로 본다. 개인 워크스페이스에서는 배지를 표시하지 않는다.
   const currentWorkspace = useWorkspaceStore((s) =>
@@ -138,35 +148,6 @@ export default function WorkflowsPage() {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Debounce search. `setPage` from usePageParam changes identity whenever
-  // searchParams changes, so we keep it out of this effect's deps and route
-  // through a ref — otherwise setPage(1) → URL change → setPage identity flip
-  // → effect re-fires → cascading 300 ms debounces.
-  const setPageRef = useRef(setPage);
-  useEffect(() => {
-    setPageRef.current = setPage;
-  }, [setPage]);
-  // 확정된 값과 다를 때만 타이머를 건다. 입력이 없는데 목록을 연 지 300ms 뒤 setPage(1) 이 돌면
-  // 그 `router.replace` 가 진행 중인 화면 이동을 취소하고 `?page=` 로 연 주소도 1페이지로 돌린다.
-  useEffect(() => {
-    if (search === debouncedSearch) return;
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search);
-      setPageRef.current(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [search, debouncedSearch]);
-
-  // §2.3 태그 필터도 검색과 동일하게 debounce 하고, 확정 시 page 를 리셋한다.
-  useEffect(() => {
-    if (tagFilter === debouncedTag) return;
-    const timer = setTimeout(() => {
-      setDebouncedTag(tagFilter);
-      setPageRef.current(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [tagFilter, debouncedTag]);
 
   // Close menu on outside click
   useEffect(() => {
@@ -396,8 +377,8 @@ export default function WorkflowsPage() {
     total > 0 &&
     page > totalPages;
   useEffect(() => {
-    if (pageOutOfRange) setPageRef.current(totalPages);
-  }, [pageOutOfRange, totalPages]);
+    if (pageOutOfRange) setPage(totalPages);
+  }, [pageOutOfRange, totalPages, setPage]);
 
   const filterButtons: { labelKey: TranslationKey; value: FilterStatus }[] = [
     { labelKey: "workflows.filter.all", value: "all" },
@@ -423,13 +404,12 @@ export default function WorkflowsPage() {
     (isTeamWorkspace && ownership !== "all");
 
   function handleResetFilters() {
-    setSearch("");
+    resetSearch();
     setFilter("all");
     setOwnership("all");
     setSortKey("created");
     setFolderId("");
-    setTagFilter("");
-    setDebouncedTag("");
+    resetTagFilter();
     setPage(1);
   }
 
