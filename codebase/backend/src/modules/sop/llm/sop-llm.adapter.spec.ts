@@ -365,29 +365,39 @@ describe('SopLlmAdapter — 제공자 에러와 재시도', () => {
     expect(env.llm.calls).toHaveLength(1);
   });
 
-  it('rate_limit 은 알린 대기 시간이 10초 이하면 그만큼 기다려 한 번 다시 한다', async () => {
+  it('rate_limit 은 알린 대기 시간이 10초 이하면 그만큼 기다려 두 번까지 다시 한다', async () => {
     const env = setup();
     const limited = providerError(429, 'rate limit', {
       headers: { 'retry-after': '2' },
     });
-    env.llm.replies = [limited, chatResult(NONE_JSON)];
+    env.llm.replies = [limited, limited, chatResult(NONE_JSON)];
     await env.adapter.classify(classifyRequest, scope());
-    expect(env.sleeps).toEqual([2000]);
-    expect(env.llm.calls).toHaveLength(2);
+    expect(env.sleeps).toEqual([2000, 2000]);
+    expect(env.llm.calls).toHaveLength(3);
 
     const again = setup();
-    again.llm.replies = [limited, limited, chatResult(NONE_JSON)];
+    again.llm.replies = [limited, limited, limited, chatResult(NONE_JSON)];
     expect(await failure(again)).toMatchObject({ kind: 'rate_limit' });
-    expect(again.llm.calls).toHaveLength(2);
+    expect(again.llm.calls).toHaveLength(3);
   });
 
-  it.each([
-    ['10초를 넘는 대기', { 'retry-after': '11' }],
-    ['알린 대기 없음', {}],
-  ])('rate_limit 에 %s 면 다시 하지 않는다', async (_label, headers) => {
+  it('rate_limit 에 알린 대기 시간이 없으면 지수 대기로 두 번 다시 한다', async () => {
+    const env = setup();
+    const limited = providerError(429, 'rate limit');
+    env.llm.replies = [limited, limited, chatResult(NONE_JSON)];
+    await env.adapter.classify(classifyRequest, scope());
+    expect(env.sleeps).toEqual([1000, 2000]);
+
+    const again = setup();
+    again.llm.replies = [limited, limited, limited, chatResult(NONE_JSON)];
+    expect(await failure(again)).toMatchObject({ kind: 'rate_limit' });
+    expect(again.llm.calls).toHaveLength(3);
+  });
+
+  it('rate_limit 에 10초를 넘는 대기를 알리면 다시 하지 않는다', async () => {
     const env = setup();
     env.llm.replies = [
-      providerError(429, 'rate limit', { headers }),
+      providerError(429, 'rate limit', { headers: { 'retry-after': '11' } }),
       chatResult(NONE_JSON),
     ];
     expect(await failure(env)).toMatchObject({ kind: 'rate_limit' });
@@ -420,12 +430,13 @@ describe('SopLlmAdapter — 제공자 에러와 재시도', () => {
         headers: new Headers({ 'retry-after': '2' }),
       }),
       providerError(429, 'rate limit'),
+      providerError(429, 'rate limit'),
     ];
     expect(await failure(env)).toMatchObject({
       kind: 'rate_limit',
       retryAfterMs: null,
     });
-    expect(env.sleeps).toEqual([2000]);
+    expect(env.sleeps).toEqual([2000, 2000]);
   });
 
   it.each([
@@ -436,7 +447,7 @@ describe('SopLlmAdapter — 제공자 에러와 재시도', () => {
     ],
   ])('%s 는 retryAfterMs 가 null 이다', async (_label, err) => {
     const env = setup();
-    env.llm.replies = [err];
+    env.llm.replies = [err, err, err];
     expect(await failure(env)).toMatchObject({ retryAfterMs: null });
   });
 
@@ -578,6 +589,42 @@ describe('SopLlmAdapter — 제공자 에러와 재시도', () => {
       .catch((err: unknown) => err);
     expect(thrown).toBeInstanceOf(SopTurnAbortedError);
     expect(env.llm.calls).toHaveLength(0);
+  });
+
+  // 노드 시한 · 동기 호출 시한 · 사용자 취소는 모두 같은 신호로 온다.
+  it('알린 대기 시간을 기다리는 동안 신호가 끊기면 남은 대기를 버리고 더 부르지 않는다', async () => {
+    jest.useFakeTimers();
+    try {
+      const llm = new FakeLlmService();
+      llm.addConfig('judge-cfg');
+      const controller = new AbortController();
+      const adapter = new SopLlmAdapter(
+        llm,
+        { judgment: { llmConfigId: 'judge-cfg' }, timeoutMs: 1000 },
+        REAL_CLOCK,
+      );
+      const limited = providerError(429, 'rate limit', {
+        headers: { 'retry-after': '10' },
+      });
+      llm.replies = [limited, limited, chatResult(NONE_JSON)];
+      let thrown: unknown;
+      const pending = adapter
+        .classify(classifyRequest, scope({ signal: controller.signal }))
+        .catch((err: unknown) => void (thrown = err));
+
+      await jest.advanceTimersByTimeAsync(10_000);
+      expect(llm.calls).toHaveLength(2);
+      await jest.advanceTimersByTimeAsync(3_000);
+      controller.abort();
+      await jest.advanceTimersByTimeAsync(0);
+      await pending;
+
+      expect(thrown).toBeInstanceOf(SopTurnAbortedError);
+      expect(llm.calls).toHaveLength(2);
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('재시도 대기 중 신호가 끊기면 SopTurnAbortedError 를 던진다', async () => {

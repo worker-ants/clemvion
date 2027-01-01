@@ -5,10 +5,10 @@
  */
 import type { SopLlmErrorKind } from '../runner/sop-runner.types';
 
-/** `rate_limit` 은 제공자가 알린 대기 시간이 이 값 이하일 때만 기다려 다시 한다. */
+/** `rate_limit` 은 제공자가 알린 대기 시간이 이 값을 넘으면 다시 하지 않는다. 이하면 알린 만큼 기다려 두 번까지 다시 한다. */
 export const SOP_LLM_RATE_LIMIT_MAX_WAIT_MS = 10_000;
 
-/** `unavailable` 재시도 전 지수 대기. 길이가 재시도 횟수다. */
+/** `unavailable` 과 대기 시간을 알리지 않은 `rate_limit` 의 재시도 전 지수 대기. 길이가 재시도 횟수다. */
 export const SOP_LLM_UNAVAILABLE_BACKOFF_MS: readonly number[] = [1_000, 2_000];
 
 /**
@@ -39,13 +39,11 @@ export function sopLlmRetryDelayMs(
     case 'invalid_request':
       return null;
     case 'rate_limit': {
-      // 알린 대기 시간이 없으면 얼마나 기다려야 할지 모르므로 다시 하지 않는다.
-      const wait = failure.retryAfterMs;
-      return retriesSoFar < 1 &&
-        wait !== null &&
-        wait <= SOP_LLM_RATE_LIMIT_MAX_WAIT_MS
-        ? wait
-        : null;
+      // 횟수는 알린 대기 시간이 있든 없든 같다. 알리지 않았으면 전에 모델 SDK 가 하던 대로 짧은 지수 대기로 다시 한다.
+      const backoff = SOP_LLM_UNAVAILABLE_BACKOFF_MS[retriesSoFar];
+      if (backoff === undefined) return null;
+      const wait = failure.retryAfterMs ?? backoff;
+      return wait <= SOP_LLM_RATE_LIMIT_MAX_WAIT_MS ? wait : null;
     }
     case 'unavailable':
       return SOP_LLM_UNAVAILABLE_BACKOFF_MS[retriesSoFar] ?? null;

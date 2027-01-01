@@ -285,6 +285,7 @@ describe('isRetryableLlmError', () => {
     ['502 Bad Gateway', true],
     ['503 Service Unavailable', true],
     ['504 Gateway Timeout', true],
+    ['Connection error.', true],
   ])('재시도 대상: %s', (msg, expected) => {
     expect(isRetryableLlmError(new Error(msg))).toBe(expected);
   });
@@ -298,7 +299,20 @@ describe('isRetryableLlmError', () => {
     ['Embedding vector is empty', false],
     ['JSON parse failed', false],
     ['400 Bad Request', false],
+    ['Invalid input at token 409', false],
+    ['Chunk 408 could not be parsed', false],
   ])('비재시도 대상: %s', (msg, expected) => {
     expect(isRetryableLlmError(new Error(msg))).toBe(expected);
+  });
+
+  it.each([
+    [408, '408 status code (no body)', true],
+    [409, '409 Conflict: resource 404 is locked', true],
+    [400, '400 token 409 is not allowed', false],
+    [401, '401 key 408 is invalid', false],
+  ])('status %i (%s) 는 메시지보다 먼저 본다', (status, msg, expected) => {
+    expect(isRetryableLlmError(Object.assign(new Error(msg), { status }))).toBe(
+      expected,
+    );
   });
 });

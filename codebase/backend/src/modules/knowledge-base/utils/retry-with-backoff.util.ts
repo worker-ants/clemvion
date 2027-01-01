@@ -60,6 +60,7 @@ const RETRYABLE_PATTERNS: RegExp[] = [
   /ETIMEDOUT/i,
   /ENETUNREACH/i,
   /EAI_AGAIN/i,
+  /connection error/i, // 모델 SDK 의 연결 실패 문구
   /\b429\b/,
   /rate[ _-]?limit/i,
   /\b5\d{2}\b/, // 5xx
@@ -82,7 +83,13 @@ const NON_RETRYABLE_PATTERNS: RegExp[] = [
   /Extraction response/i,
 ];
 
+/** 모델 SDK 도 다시 보내는 4xx. 메시지 속 다른 숫자와 헷갈리지 않게 오류의 `status` 로만 본다. */
+const RETRYABLE_STATUSES = new Set<unknown>([408, 409]);
+
 export function isRetryableLlmError(error: Error): boolean {
+  if (RETRYABLE_STATUSES.has((error as { status?: unknown }).status)) {
+    return true;
+  }
   const msg = error.message ?? '';
   // 비재시도 패턴이 먼저 매칭되면 false (예: "401 Rate limit ..." 같은 false positive 방지)
   if (NON_RETRYABLE_PATTERNS.some((p) => p.test(msg))) {

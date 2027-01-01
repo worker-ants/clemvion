@@ -8,7 +8,7 @@ import {
 import { DataSource } from 'typeorm';
 import { isUuidShaped } from '../../../common/utils/uuid';
 import { extractRetryAfterMs } from '../../../shared/utils/retry-after';
-import { isLlmRateLimit, LlmService } from '../../llm/llm.service';
+import { LlmService } from '../../llm/llm.service';
 import { describeSearchError } from './describe-search-error.util';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
 import { ModelConfigService } from '../../model-config/model-config.service';
@@ -41,8 +41,8 @@ import {
  */
 const NULL_KEY = 'null';
 
-/** 중단 신호가 있는 검색에서 429 를 받은 검색어 임베딩을 다시 부르는 횟수와 첫 대기 시간. */
-const QUERY_EMBED_RATE_LIMIT_RETRIES = 2;
+/** 중단 신호가 있는 검색에서 일시 오류로 실패한 검색어 임베딩을 다시 부르는 횟수와 첫 대기 시간. */
+const QUERY_EMBED_MAX_RETRIES = 2;
 const QUERY_EMBED_RETRY_BASE_DELAY_MS = 1000;
 /** 제공자가 `Retry-After` 로 더 긴 시간을 알려도 이보다 오래 기다리지 않는다. LLM 서비스의 상한과 같다. */
 const QUERY_EMBED_RETRY_MAX_DELAY_MS = 60_000;
@@ -518,7 +518,7 @@ export class RagSearchService {
   }
 
   /**
-   * 검색어 임베딩을 요청한다. 중단 신호가 있으면 LLM 서비스의 429 재시도를 끄고 여기서 다시 불러,
+   * 검색어 임베딩을 요청한다. 중단 신호가 있으면 LLM 서비스와 SDK 의 재시도를 끄고 여기서 다시 불러,
    * 신호가 끊긴 뒤에는 새 요청을 보내지 않는다. 이미 보낸 요청은 끊지 않는다. 다시 부르기 전에는 LLM 서비스처럼
    * 지수 백오프와 제공자가 `Retry-After` 로 알린 시간 가운데 긴 쪽을 기다린다.
    */
@@ -532,11 +532,10 @@ export class RagSearchService {
     if (!signal) return embed();
     return retryWithBackoff(() => embed({ disableInnerRetry: true }), {
       signal,
-      maxRetries: QUERY_EMBED_RATE_LIMIT_RETRIES,
+      maxRetries: QUERY_EMBED_MAX_RETRIES,
       baseDelayMs: QUERY_EMBED_RETRY_BASE_DELAY_MS,
       minDelayMs: (err) =>
         Math.min(extractRetryAfterMs(err) ?? 0, QUERY_EMBED_RETRY_MAX_DELAY_MS),
-      isRetryable: (err) => isLlmRateLimit(err.message),
     });
   }
 

@@ -19,6 +19,7 @@ import { KbPdfReader } from '../parsers/kb-pdf-reader';
 import {
   DocumentError,
   documentErrorMessage,
+  documentRetryAfterMs,
   isRetryableDocumentError,
   modelCall,
 } from '../document-error';
@@ -86,6 +87,7 @@ export class EmbeddingService {
           maxRetries: EMBED_MAX_RETRIES,
           baseDelayMs: EMBED_BASE_DELAY_MS,
           isRetryable: isRetryableDocumentError,
+          minDelayMs: documentRetryAfterMs,
           onAttempt: async (idx, err, willRetry) => {
             attemptIndex = idx + 1;
             const safe = documentErrorMessage(err);

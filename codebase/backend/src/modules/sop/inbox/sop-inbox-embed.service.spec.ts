@@ -121,7 +121,7 @@ describe('20건씩 계산하고 저장한다', () => {
   });
 
   it.each([
-    ['호출이 실패하면', () => Promise.reject(new Error('429'))],
+    ['호출이 실패하면', () => Promise.reject(new Error('401'))],
     ['개수가 다르면', () => Promise.resolve([[1, 1]])],
     [
       '숫자가 아닌 값이 있으면',
@@ -137,5 +137,49 @@ describe('20건씩 계산하고 저장한다', () => {
     expect(await embed([1])).toEqual({ state: 'failed', embedded: 20 });
     expect(embedTexts).toHaveBeenCalledTimes(2);
     expect(save).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('모델 호출의 재시도', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    findEntries.mockResolvedValue([inboxEntry(1)]);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+
+  it.each(['429 Too Many Requests', '503', 'Connection error.'])(
+    '일시 오류 「%s」는 1초 · 4초 뒤에 두 번까지 다시 부른다',
+    async (message) => {
+      embedTexts
+        .mockRejectedValueOnce(new Error(message))
+        .mockRejectedValueOnce(new Error(message));
+      const pending = embed([1]);
+      await jest.advanceTimersByTimeAsync(5_000);
+      expect(await pending).toEqual({ state: 'done', embedded: 1 });
+      expect(embedTexts).toHaveBeenCalledTimes(3);
+
+      embedTexts.mockRejectedValue(new Error(message));
+      const failed = embed([1]);
+      await jest.advanceTimersByTimeAsync(5_000);
+      expect(await failed).toEqual({ state: 'failed', embedded: 0 });
+      expect(embedTexts).toHaveBeenCalledTimes(6);
+    },
+  );
+
+  it('재시도를 합쳐 10초가 지나면 더 부르지 않고 실패로 끝낸다', async () => {
+    embedTexts.mockRejectedValue(
+      Object.assign(new Error('429'), {
+        headers: new Headers({ 'retry-after': '30' }),
+      }),
+    );
+    const pending = embed([1]);
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(await pending).toEqual({ state: 'failed', embedded: 0 });
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(embedTexts).toHaveBeenCalledTimes(1);
   });
 });

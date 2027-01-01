@@ -510,6 +510,28 @@ describe('EmbeddingService - dimension consistency', () => {
       });
     }
 
+    it('프로바이더가 더 긴 대기 시간을 알리면 그만큼 기다렸다가 다시 부른다', async () => {
+      setupHappyKb();
+      mockLlm.embed
+        .mockRejectedValueOnce(
+          Object.assign(new Error('429 Too Many Requests'), {
+            headers: new Headers({ 'retry-after': '20' }),
+          }),
+        )
+        .mockResolvedValueOnce([
+          [0.1, 0.2, 0.3],
+          [0.4, 0.5, 0.6],
+        ]);
+
+      const promise = service.processDocument('d1');
+      await jest.advanceTimersByTimeAsync(19_999);
+      expect(mockLlm.embed).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(1);
+      await promise;
+
+      expect(mockLlm.embed).toHaveBeenCalledTimes(2);
+    });
+
     it('첫 시도 timeout 후 2차에서 성공 → completed + retry_count 리셋', async () => {
       setupHappyKb();
       mockLlm.embed

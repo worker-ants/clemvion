@@ -5,6 +5,7 @@ import { DataSource, Repository } from 'typeorm';
 import { Document } from '../entities/document.entity';
 import { DocumentChunk } from '../entities/document-chunk.entity';
 import { KnowledgeBase } from '../entities/knowledge-base.entity';
+import { isIncompleteReply } from '../../llm/incomplete-reply';
 import { LlmService } from '../../llm/llm.service';
 import { WebsocketService } from '../../websocket/websocket.service';
 import type { KbEventType } from '../../websocket/websocket-events.types';
@@ -17,6 +18,8 @@ import { ENTITY_TYPES } from '../entities/entity.entity';
 import { KbStatsHelper } from './kb-stats.helper';
 import {
   documentErrorMessage,
+  documentRetryAfterMs,
+  IncompleteModelReplyError,
   isRetryableDocumentError,
   modelCall,
 } from '../document-error';
@@ -126,6 +129,7 @@ export class GraphExtractionService {
         maxRetries: GRAPH_MAX_RETRIES,
         baseDelayMs: GRAPH_BASE_DELAY_MS,
         isRetryable: isRetryableDocumentError,
+        minDelayMs: documentRetryAfterMs,
         onAttempt: async (idx, err, willRetry) => {
           const safe = documentErrorMessage(err);
           this.logger.warn(
@@ -285,6 +289,10 @@ export class GraphExtractionService {
       ),
     );
 
+    // 잘린 JSON 이나 막힌 빈 답을 Entity 가 없는 청크로 저장하지 않는다
+    if (isIncompleteReply(result.finishReason)) {
+      throw new IncompleteModelReplyError(result.finishReason);
+    }
     if (!result.content) {
       return { entities: [], relations: [] };
     }

@@ -20,7 +20,7 @@ describe('sopLlmRetryDelayMs', () => {
     },
   );
 
-  it('rate_limit 은 알린 대기 시간이 10초 이하일 때 한 번만 그만큼 기다린다', () => {
+  it('rate_limit 은 알린 대기 시간이 10초 이하일 때 그만큼 기다려 두 번까지 다시 한다', () => {
     expect(
       sopLlmRetryDelayMs(failure('rate_limit', { retryAfterMs: 10_000 }), 0),
     ).toBe(10_000);
@@ -30,10 +30,18 @@ describe('sopLlmRetryDelayMs', () => {
     expect(
       sopLlmRetryDelayMs(failure('rate_limit', { retryAfterMs: 10_001 }), 0),
     ).toBeNull();
-    expect(sopLlmRetryDelayMs(failure('rate_limit'), 0)).toBeNull();
     expect(
-      sopLlmRetryDelayMs(failure('rate_limit', { retryAfterMs: 1 }), 1),
+      sopLlmRetryDelayMs(failure('rate_limit', { retryAfterMs: 10_000 }), 1),
+    ).toBe(10_000);
+    expect(
+      sopLlmRetryDelayMs(failure('rate_limit', { retryAfterMs: 1 }), 2),
     ).toBeNull();
+  });
+
+  it('rate_limit 에 알린 대기 시간이 없으면 1초 · 2초로 두 번 다시 한다', () => {
+    expect(sopLlmRetryDelayMs(failure('rate_limit'), 0)).toBe(1_000);
+    expect(sopLlmRetryDelayMs(failure('rate_limit'), 1)).toBe(2_000);
+    expect(sopLlmRetryDelayMs(failure('rate_limit'), 2)).toBeNull();
   });
 
   it('unavailable 은 1초 · 2초로 두 번 다시 한다', () => {
@@ -107,6 +115,22 @@ describe('retrySopLlmCall', () => {
 
     await expect(done).resolves.toBe(last);
     expect(log.filter((step) => step === 'attempt')).toHaveLength(2);
+  });
+
+  it('알린 대기와 지수 대기가 섞여도 세 번까지만 부른다', async () => {
+    const last = { failure: failure('unavailable') };
+    const { done, log } = run([
+      { failure: failure('rate_limit', { retryAfterMs: 4_000 }) },
+      { failure: failure('rate_limit') },
+      last,
+    ]);
+
+    await expect(done).resolves.toBe(last);
+    expect(log.filter((step) => step.startsWith('sleep'))).toEqual([
+      'sleep 4000',
+      'sleep 2000',
+    ]);
+    expect(log.filter((step) => step === 'attempt')).toHaveLength(3);
   });
 
   it('되부르기는 횟수에 넣지 않고 멈출지, 취소됐는지 다시 본 다음 부른다', async () => {

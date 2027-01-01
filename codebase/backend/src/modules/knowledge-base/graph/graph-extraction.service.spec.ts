@@ -236,6 +236,28 @@ describe('GraphExtractionService', () => {
       mockChunkRepo.find.mockResolvedValue([{ id: 'c1', content: 'x' }]);
     }
 
+    it('프로바이더가 더 긴 대기 시간을 알리면 그만큼 기다렸다가 다시 부른다', async () => {
+      setupGraphKb();
+      mockLlm.chat
+        .mockRejectedValueOnce(
+          Object.assign(new Error('429 Too Many Requests'), {
+            headers: new Headers({ 'retry-after': '20' }),
+          }),
+        )
+        .mockResolvedValueOnce({
+          content: JSON.stringify({ entities: [], relations: [] }),
+          finishReason: 'stop',
+        });
+
+      const promise = service.extractDocument('d1');
+      await jest.advanceTimersByTimeAsync(19_999);
+      expect(mockLlm.chat).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(1);
+      await promise;
+
+      expect(mockLlm.chat).toHaveBeenCalledTimes(2);
+    });
+
     it('첫 시도 timeout 후 2차에서 성공 → completed + retry_count 리셋', async () => {
       setupGraphKb();
       mockLlm.chat
@@ -275,6 +297,36 @@ describe('GraphExtractionService', () => {
       );
       expect(retryEvents.length).toBe(1);
     });
+
+    it.each(['length', 'content_filter', 'other'])(
+      '끝까지 받지 못한 답(%s)은 저장하지 않고 다시 부른다',
+      async (finishReason) => {
+        setupGraphKb();
+        const entity = { name: 'a', displayName: 'A', type: 'concept' };
+        const content = JSON.stringify({ entities: [entity], relations: [] });
+        mockLlm.chat
+          .mockResolvedValueOnce({ content, finishReason })
+          .mockResolvedValueOnce({ content: null, finishReason })
+          .mockResolvedValueOnce({ content: '{"entities": [', finishReason })
+          .mockResolvedValueOnce({
+            content: '{"entities":[],"relations":[]}',
+            finishReason: 'stop',
+          });
+
+        const promise = service.extractDocument('d1');
+        await jest.advanceTimersByTimeAsync(21_000);
+        await promise;
+
+        expect(mockLlm.chat).toHaveBeenCalledTimes(4);
+        expect(
+          lastTxQueries.filter((q) => q.sql.startsWith('INSERT INTO entity')),
+        ).toEqual([]);
+        expect(mockDocRepo.update).toHaveBeenLastCalledWith(
+          'd1',
+          expect.objectContaining({ graphExtractionStatus: 'completed' }),
+        );
+      },
+    );
 
     it('timeout 3회 연속 → failed + document:graph_failed', async () => {
       setupGraphKb();
