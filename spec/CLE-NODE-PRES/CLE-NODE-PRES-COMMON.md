@@ -2,19 +2,19 @@
 id: "CLE-NODE-PRES-COMMON"
 title: "Presentation 노드 공통"
 type: "convention"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PRES"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES"]
 area: "CLE-NODE-PRES"
-content_hash: "69c0fcbc72665fc51e28d6fbe1433ddfee63dd3fcb54e42eb1f471dad78173ae"
+content_hash: "83842e915e55de2fd15ba374ec3a870183264de7960d55155c7d3b6c3e886835"
 read_as: "approved"
 task: null
 source_paths: ["spec/4-nodes/6-presentation/0-common.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "a550f1d2548a4bdc1e1c2fd94c9b99e48efc28c2107dbc7a3862fa2fc7347a6e"
-etag: "sha256-53e420856018c498dc27357de0c3df3c370c1f4962c5bc2527c1d93062994775"
+mirror_sha256: "3fe87d02d4b22dc44fee4349f68b6fb1774f79fc443ad00131c26559936befed"
+etag: "sha256-4fbe775e2474abec9c6bae6ee6be0adad4c8df0f147ddbe3c0e0462a79d35d3a"
 ---
 > 구현 상태: 부분 구현 (미구현: 대화 스레드 opt-out 필드의 스키마 선언·설정 UI 노출) · 원문: `spec/4-nodes/6-presentation/0-common.md`, `spec/4-nodes/_product-overview.md` (§9 머리글) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -214,13 +214,7 @@ Presentation 노드 출력은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT
 
 `selectedItem` 은 항목 버튼을 눌렀을 때만 `data` 에 들어간다. 엔진은 항목 버튼 ID 를 `${buttonId}__item_${index}` 형태로 만들고 라우팅할 때 접미사를 떼어 원래 포트(`buttonId`)로 잇는다.
 
-### previousOutput 과도기 예외
-
-`previousOutput` 은 폐기 예정이지만 아직 지우지 않았다. 버튼 재개 경로(`ButtonInteractionService`)가 재개 출력에 지금도 넣는다. 이 예외의 정의는 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 이 소유한다.
-
-- **새로 읽지 않는다.** 재개 출력에도 입력 대기 시점의 출력 값이 남으므로 최상위 런타임 필드를 직접 읽는다.
-- **적용 범위는 `config.buttons` 가 있는 네 노드(Carousel·Chart·Table·Template)다.** Form 재개 출력은 `FormInteractionService` 가 만들고 `previousOutput` 을 넣지 않는다.
-- 과도기 정리 단계에서 코드와 스펙에서 함께 지운다.
+재개 출력에는 대기 시점의 런타임 필드가 최상위에 남는다. 같은 값을 `previousOutput` 에 다시 싣지 않는다([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#42-폐기할-필드--구조)).
 
 ## 노드 출력 필드 사용 패턴
 

@@ -2,19 +2,19 @@
 id: "CLE-NODE-FORM"
 title: "Form 노드"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
 requirements: ["REQ-FORM-001", "REQ-FORM-002", "REQ-FORM-003", "REQ-FORM-004", "REQ-FORM-005", "REQ-FORM-006", "REQ-FORM-007", "REQ-FORM-008", "REQ-FORM-009", "REQ-FORM-010", "REQ-FORM-011", "REQ-FORM-012", "REQ-FORM-013", "REQ-FORM-014", "REQ-FORM-015", "REQ-FORM-016", "REQ-FORM-017", "REQ-FORM-018", "REQ-FORM-019", "REQ-FORM-020", "REQ-FORM-021", "REQ-FORM-022", "REQ-FORM-023"]
 basis_superseded: false
 parent: "CLE-NODE-PRES"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES"]
 area: "CLE-NODE-PRES"
-content_hash: "77100bce0c8f39621291f0438c1caa062187e8b6921de833023186815953c4a5"
+content_hash: "bd672c4c3c9dd2501a87b06f238f3d08d3bfb13487500a470880e874499bbb43"
 read_as: "approved"
 task: null
 source_paths: ["spec/4-nodes/6-presentation/4-form.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "b89d7c33e0f3746c42f137df921f2cc6962c1968f9e741e37ba3ea6b6121a511"
-etag: "sha256-d61ed3b5bcd3692a72a2bd94d6c3b30f8a232f4d96afdc5f5f896446129d3249"
+mirror_sha256: "580468289bd880873cd596c9e496b6b92781fd6e865b2fff73884a3acc47b57e"
+etag: "sha256-ac03575b1fa80472537ab6b3b75bd4544576ec25dfaaecb40827a193f8b1390a"
 ---
 > 구현 상태: 구현됨 (검증 preset 카탈로그는 미구현) · 원문: `spec/4-nodes/6-presentation/4-form.md`, `spec/4-nodes/_product-overview.md` (§9.4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -173,8 +173,6 @@ JSON 예시는 `undefined` 필드를 생략한다. 노드 출력의 다섯 필�
 | `status` | `'waiting_for_input'` | 핸들러 반환 | 엔진이 실행을 멈춘다 |
 
 **쓰지 않는 필드**: `output.type: 'form'` 판별자, `output.view`, `output.submittedData`, `output.previousOutput`, `output.fields`·`output.title`·`output.submitLabel` 같은 설정 리터럴. 노드 유형은 워크플로우 정의로 알 수 있고 폼 정의는 모두 `config.*` 에서 읽는다.
-
-[노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 `previousOutput` 과도기 예외는 버튼 재개 경로(`ButtonInteractionService`) 전용이라 **Form 에 해당하지 않는다**. Form 은 `config.buttons` 가 없어 그 경로를 타지 않고 재개 출력은 `FormInteractionService` 가 만들며 `previousOutput` 을 **넣지 않는다**(완전히 금지된 필드).
 
 표현식 접근 예(입력 대기):
 
