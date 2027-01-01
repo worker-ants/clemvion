@@ -43,8 +43,8 @@
  *     Redis 위의 첫 기동은 확인하지 않았다. BullMQ 5 의 `resume()` 은 `wait` 목록을 덮어쓰므로
  *     backend 교체가 끝나기 전에는 이 스크립트를 돌리지 않는다. 롤링 배포보다 backend 를 한 번에
  *     바꾸는 편이 안전하다.
- *   - `npm run cleanup:queue-jobs:apply` 는 `--pause-during-sweep` 를 고정해서 부르므로
- *     위 두 항목은 이 npm script 에도 그대로 걸린다.
+ *   - 위 두 항목은 `--pause-during-sweep` 를 준 실행에 걸린다. 개발 환경용 npm script
+ *     `cleanup:queue-jobs:apply` 도 이 옵션을 고정해서 부르므로 마찬가지다.
  *
  * 마지막 줄에는 grep 친화적인 JSON summary 가 큐별 + 합계로 출력된다 (한 줄씩).
  * 예: `{"queue":"document-embedding","invalid":3,"removed":3,"applied":true}`
