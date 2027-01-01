@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-WAITING"
 title: "WebSocket 이벤트와 명령 — 입력 대기 이벤트"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "e24119282693f4e46f7162cf2af8fd62d01c5b3ea79f8a2a03bd97973b722925"
+content_hash: "398917fcda41a51ffd730c63e09e689a8d323ced516001a361b8ec2f39bc5d7f"
 read_as: "approved_fallback"
-task: "CLE-T-8MR72P"
+task: "CLE-T-1E6YFR"
 source_paths: []
-mirror_sha256: "30f38442eb9958f5679aa674ac4976cb0bf07db60fb36dbb7acf6ce9f20fa961"
-etag: "sha256-78912dbf299beda3389e75ef8d619560c2ada7b3849c907a49b67e295cac3f41"
+mirror_sha256: "8e853ea01008ad5212ae1161b6994abf50eb23614b2a0969b590b4e281f03aec"
+etag: "sha256-e5722b4960a8b19e7d9290db5b3e8d614710f5392866e828701d2e92c589f9b2"
 ---
 > 구현 상태: 구현됨 · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -32,7 +32,7 @@ etag: "sha256-78912dbf299beda3389e75ef8d619560c2ada7b3849c907a49b67e295cac3f41"
 
 - 서버가 보내는 평면 wire 는 대기 노드 ID 를 `nodeId` 가 아니라 **`waitingNodeId`**(대기 노드 ID)로 싣고 `waitingNodeType`·`waitingNodeLabel`·`nodeExecutionId`·`startedAt`(에디터 타임라인 관측용)을 평면으로 합친다.
 - Form·AI·SOP 노드 설정은 최상위 `formConfig`·`conversationConfig` 가 아니라 **`nodeOutput`** 안에 중첩된다(예: `nodeOutput.conversationConfig`, SOP 확인 카드는 `nodeOutput.conversationConfig.pendingConfirmations`). `buttons` 는 최상위 `buttonConfig` 를 유지한다.
-- 이 fanout 봉투는 내부 WebSocket store 와 EIA SSE 스트림이 함께 쓴다. 단 `nodeOutput`(과 `buttonConfig.nodeOutput`)의 키 집합은 함께 쓰지 않는다. 외부로 나가는 복제본에만 fail-closed 허용 목록이 걸려 엔진 내부 필드(`_retryState` 등)가 빠진다(2026-08-23). 내부 WebSocket 은 원문 그대로다. `execution.node.*` 의 `envelope.output` 도 2026-08-24 에 같은 목록으로 닫혔다. 허용 목록 표는 [응답 자격 증명 마스킹](CLE-API-EGRESS.md) 이 정본이다.
+- 이 fanout 봉투는 내부 WebSocket store 와 EIA SSE 스트림이 함께 쓴다. 단 `nodeOutput`(과 `buttonConfig.nodeOutput`)의 키 집합은 함께 쓰지 않는다. 외부로 나가는 복제본에만 fail-closed 허용 목록이 걸려 엔진 내부 필드(`_retryState` 등)가 빠진다(2026-08-23). AI 노드의 `config` 와 대화 기록의 시스템 메시지도 그 복제본에서만 빠진다([실행 표면 §3.13](CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)). 내부 WebSocket 은 원문 그대로다. `execution.node.*` 의 `envelope.output` 도 2026-08-24 에 같은 목록으로 닫혔다. 허용 목록 표는 [응답 자격 증명 마스킹](CLE-API-EGRESS.md) 이 정본이다.
 - **외부 클라이언트가 읽는 필드 매핑의 기준은 [EIA 수신 API와 SSE](../CLE-IX/CLE-EIA-INBOUND.md)**(와 위젯 파서 `parseWaitingForInput`)다. WebSocket 내부 부가 식별자(`waitingNodeType`, `waitingNodeLabel`, `nodeExecutionId`, `startedAt`)는 이 절이 정한다. 발행 기준은 `form-interaction`·`button-interaction`·`ai-turn-orchestrator` 서비스의 `emitExecution(EXECUTION_WAITING_FOR_INPUT, …)` 이다.
 
 **Form 노드 (`interactionType: "form"`)**

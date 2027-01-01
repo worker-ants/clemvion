@@ -49,7 +49,8 @@ import {
   deepRedactSecrets,
   MAX_REDACT_DEPTH,
 } from '../../shared/utils/sanitize-error-message';
-import { allowlistNodeOutputKeys } from '../../nodes/core/node-output-allowlist';
+import { NodeComponentRegistry } from '../../nodes/core/node-component.registry';
+import { narrowExternalNodeOutput } from '../../nodes/core/node-output-allowlist';
 import { toExternalNodeOutput } from './external-interaction-type';
 import { stripExternalOnlyFields } from '../../shared/utils/strip-external-only-fields';
 
@@ -89,7 +90,7 @@ const STATUS_PROJECTION_COLUMNS = {
 } satisfies FindOptionsSelect<Execution>;
 
 /**
- * 공개 EIA 표면으로 나가는 `outputData` 정화 — **debug 필드 삭제 + 값 마스킹**.
+ * 공개 EIA 표면으로 나가는 `outputData` 정화 — **외부에 보내지 않는 값 삭제 + 값 마스킹**.
  *
  * 이름이 실행 순서와 같다(strip → redact). 초판은 `redactAndStrip` 이었는데 실제로는
  * strip 이 먼저라 **이름이 순서를 거꾸로 읽히게** 했다 (`14_55_29` maintainability W3).
@@ -115,8 +116,8 @@ function stripAndRedact<T>(value: T | null | undefined): T | null {
   // (redact 먼저) **75~94% 더 든다**. 그리고 이 순서 덕에 strip 도입이 REST 를 느리게
   // 만든 게 아니라 **12~16배 빠르게** 했다(809KB 기준 2.906ms → 0.235ms). 느려지는
   // 것은 `llmCalls` 가 없는 payload 뿐이고(1.9배), 거기선 strip 이 순수 오버헤드다.
-  // 결과는 순서 무관하다 — strip 은 값이 아니라 **키**로 판정하고, redact 는 키를
-  // 만들거나 없애지 않는다. 그 동일성은 아래 spec 의 대조 테스트가 고정한다.
+  // 결과는 순서 무관하다 — strip 은 **키**와 값의 모양(`role: 'system'` 처럼 비밀 값이 아닌 것)으로
+  // 판정하고, redact 는 키를 만들거나 없애지 않는다. 그 동일성은 아래 spec 의 대조 테스트가 고정한다.
   return deepRedactSecrets(
     stripExternalOnlyFields(value, MAX_REDACT_DEPTH),
   ) as T;
@@ -169,6 +170,7 @@ export class InteractionService {
     private readonly executionEngineService: ExecutionEngineService,
     private readonly executionsService: ExecutionsService,
     private readonly tokenService: InteractionTokenService,
+    private readonly nodeComponents: NodeComponentRegistry,
   ) {}
 
   /**
@@ -426,10 +428,15 @@ export class InteractionService {
         // (`llmCalls` 한 칸)라 새 핸들러 키가 기본값으로 통과했다. 실제로 엔진 내부
         // `_retryState` 가 그렇게 나가고 있었다. `NodeHandlerOutput` **공개 키에 결속된**
         // 최상위 키 집합만 남긴다(결속은 컴파일타임 assertion) — 근거·범위는 그 상수의 JSDoc.
+        // 같은 함수가 AI 노드의 `config` 도 뺀다([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)). fanout 도 이 함수를 쓴다.
         // 외부 대기 표면은 세 값이다. SOP 확인 카드 대기(`sop_confirmation`)는 `ai_conversation` 으로 합친다.
         // 카드 · 선택지는 `conversationConfig` 에 남아 `context.nodeOutput` 아래로 나간다(CLE-EIA-INBOUND-STATUS).
         const out = toExternalNodeOutput(
-          allowlistNodeOutputKeys(stripAndRedact(nodeExec.outputData) ?? {}),
+          narrowExternalNodeOutput(
+            stripAndRedact(nodeExec.outputData) ?? {},
+            nodeExec.node.type,
+            this.nodeComponents,
+          ),
         );
         const meta = (out.meta ?? {}) as { interactionType?: string };
         const rawInteractionType = meta.interactionType ?? null;

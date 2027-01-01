@@ -362,6 +362,14 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
     });
     // 엔진 내부 체크포인트는 외부 허용 목록 밖이다.
     expect(data.context.nodeOutput).not.toHaveProperty('_resumeCheckpoint');
+    // 외부 출구에서는 AI 노드의 `config` 를 뺀다. 저장된 출력에는 남아 있다([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
+    expect(data.context.nodeOutput).not.toHaveProperty('config');
+    const stored = await db.query<{ config: unknown }>(
+      `SELECT output_data->'config' AS config FROM node_execution
+        WHERE execution_id = $1 AND node_id = $2 AND status = 'waiting_for_input'`,
+      [executionId, sopId],
+    );
+    expect(stored.rows[0].config).toEqual(expect.any(Object));
 
     // 형식이 틀린 카드 응답은 발행 전에 400 으로 거부하고 대기를 그대로 둔다.
     const invalid = await request(BASE_URL)
@@ -429,6 +437,8 @@ describe('SOP 에이전트 노드 실행 (e2e)', () => {
     expect(
       (rewaited.nodeOutput as Record<string, unknown>).conversationConfig,
     ).toMatchObject(prompts);
+    // 에디터가 받는 내부 WebSocket 이벤트에는 `config` 가 그대로 있다.
+    expect(rewaited.nodeOutput).toHaveProperty('config');
     // 턴을 돌리지 않았으니 응답이 없다. 직전 응답을 `execution.ai_message` 로 다시 보내지 않고 같은 대기만 한 번 보낸다
     // (CLE-NODE-SOP-CARD 「응답」, NERV Task CLE-T-TK1TMJ). 응답 이벤트는 대기 이벤트보다 먼저 나가므로 대기를 받은 지금
     // 없으면 나가지 않은 것이다.

@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR-OUTPUT"
 title: "정보 추출기 노드 — 출력 구조와 에러"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-EXTRACTOR"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-EXTRACTOR"]
 area: "CLE-NODE-AI"
-content_hash: "d6bcbfc192d4d25e63c2d088d936961a37b6f221128cbb21782c5a5eb116de11"
+content_hash: "4bc1bd90de5a8bb1def709d72cc8dec0108602cf82b654dd4d8b19e998bb991d"
 read_as: "approved_fallback"
-task: "CLE-T-S31RCQ"
+task: "CLE-T-1E6YFR"
 source_paths: []
-mirror_sha256: "f6334fca2078bacc8ea8fe4493e31b798c1d8727b93b7a79e62738ba0108681d"
-etag: "sha256-1510a9df90090a248e0b16c96bdd5e00f5742dde00ad3b6e7bbcb4c898485a18"
+mirror_sha256: "70cfb04da06049081bb71efd87f2a60410a164d6b9508563525ef422ab08a850"
+etag: "sha256-f34c4a7f44010da2299b52d2fefd701e417eb95b26575452978b2e6bcc288219"
 ---
 ## 개요
 
@@ -212,7 +212,7 @@ etag: "sha256-1510a9df90090a248e0b16c96bdd5e00f5742dde00ad3b6e7bbcb4c898485a18"
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
 | `config.*` | | 설정 에코 | 위 설정 에코 정책의 필드. `maxCollectionRetries` 는 대기 화면 진행률 표시에 쓴다(`output.partial.collectionRetryCount` 와 비교) |
-| `output.result.messages` | `ChatMessage[]` | 핸들러 | 누적 대화(system·user·assistant·tool). AI 에이전트와 같은 구조다. 예시에서는 시스템 메시지를 생략했다. 시스템 메시지는 WS 이벤트에서만 뺀다 |
+| `output.result.messages` | `ChatMessage[]` | 핸들러 | 누적 대화(system·user·assistant·tool). AI 에이전트와 같은 구조다. 예시에서는 시스템 메시지를 생략했다. 시스템 메시지는 WS 이벤트와 외부로 나가는 값에서 뺀다([실행 표면 §3.13](../CLE-API/CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)) |
 | `output.result.message` | string | 핸들러 | 가장 최근 assistant 후속 질문 |
 | `output.result.turnCount` | number | 핸들러 | 지금까지 진행한 턴 수. 분모 `maxTurns` 는 `config.maxTurns` 에서 읽는다 |
 | `output.partial.extracted` | `Record<string, unknown>` | 핸들러 | 스키마 전 필드 기준 현재 스냅샷. 미수집은 `null` |

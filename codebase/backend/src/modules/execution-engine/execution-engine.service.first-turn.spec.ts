@@ -36,6 +36,7 @@ import type {
   SopNodeTurnRequest,
 } from '../sop/node/sop-node-runtime';
 import type { SopTurnResult } from '../sop/runner';
+import { builtinNodeComponents } from '../../nodes/core/__test-utils__/builtin-node-components';
 import { createEmptyConversationThread } from '../../shared/conversation-thread/conversation-thread.types';
 import type { BackgroundExecutionJob } from './queues/background-execution.queue';
 
@@ -713,6 +714,7 @@ describe('ExecutionEngineService — 이어받은 고객 메시지로 도는 첫
       const websocket = new WebsocketService(
         { broadcastToChannel: broadcast } as never,
         { next: () => Promise.resolve(1) } as never,
+        builtinNodeComponents as never,
       );
       const fanout: unknown[] = [];
       websocket.executionEvents$.subscribe((event) => fanout.push(event));

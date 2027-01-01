@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT"
 title: "노드 출력 규약"
 type: "convention"
-version: 28
+version: 29
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "811e5abf8ef319078268b200e51d8c7613f5c38262346a46c45e8781dbefa9bc"
+content_hash: "a7549692c341157c51a46dd3d01fd1dc0a0cbc5a94207d2ad3a5f2ba063a770e"
 read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+task: "CLE-T-1E6YFR"
 source_paths: ["spec/conventions/node-output.md"]
-mirror_sha256: "19e34eca74652dd25b9147e8b06a06ad4fd2156e39599c241865c170c7312c02"
-etag: "sha256-66cc069adefb4633143dfe722d6d706d0eae51a83af6284c41af6fb4cc389d06"
+mirror_sha256: "e3d9c4cb8fe3f2d987b5327c068398bfa7010a553d3167df2422ce97dbb80b48"
+etag: "sha256-a185a1223aa6caf4330c9452414175e1c9de073ffe2c01c9d76ad379adf423be"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/node-output.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -56,7 +56,7 @@ etag: "sha256-66cc069adefb4633143dfe722d6d706d0eae51a83af6284c41af6fb4cc389d06"
    | `port` | 출력 포트 선택 | 이번에 활성화할 출력 포트 ID(`string` 또는 `string[]`). |
    | `status` | 흐름 지시 상태 | 엔진 흐름을 바꾸는 값(`waiting_for_input`, `resumed`, `ended` 등). 전체 값 목록은 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md)에 있다. |
 
-2. 실시간 이벤트는 노드 출력을 통째로 싣는다. WebSocket·EIA 이벤트 봉투의 `output`(`execution.node.*` 이벤트)과 `nodeOutput`(`waiting_for_input` 이벤트)은 노드 출력 전체(= `NodeExecution.outputData`)다. 위 표의 출력 값은 이벤트에서 한 겹 아래 `output.output`, `nodeOutput.output` 에 있다. 이벤트 봉투의 필드 이름이 노드 출력 안의 필드 이름과 우연히 같아서 헷갈리기 쉽다. 이 구분은 이 절이 기준이고 다른 문서([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md), [External Interaction API](../CLE-IX/CLE-EIA.md), [채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md), [대화 스레드](../CLE-IX/CLE-IX-THREAD.md))는 이 절을 인용한다.
+2. 실시간 이벤트는 노드 출력을 통째로 싣는다. WebSocket·EIA 이벤트 봉투의 `output`(`execution.node.*` 이벤트)과 `nodeOutput`(`waiting_for_input` 이벤트)은 노드 출력 전체(= `NodeExecution.outputData`)다. 에디터는 이 값을 모두 받고 외부 수신자는 5번의 허용 목록과 [실행 표면 §3.13](../CLE-API/CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)의 규칙으로 좁힌 값을 받는다. 위 표의 출력 값은 이벤트에서 한 겹 아래 `output.output`, `nodeOutput.output` 에 있다. 이벤트 봉투의 필드 이름이 노드 출력 안의 필드 이름과 우연히 같아서 헷갈리기 쉽다. 이 구분은 이 절이 기준이고 다른 문서([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md), [External Interaction API](../CLE-IX/CLE-EIA.md), [채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md), [대화 스레드](../CLE-IX/CLE-IX-THREAD.md))는 이 절을 인용한다.
 3. 2번의 구분을 [Principle 8.1](#81-금지-패턴)의 금지 패턴(`output.output.extracted.*`)과 섞지 않는다. 8.1 은 핸들러 반환값 안의 이중 감싸기를 금지하는 규칙이다. 2번은 전송용 이벤트 봉투와 노드 출력이라는 다른 층의 이야기다.
 4. EIA·WebSocket 이 `nodeOutput` 을 조립할 때 다섯 필드에 없는 키를 최상위에 얹는다. 이 wire 전용 키는 이 계약 밖이다. 소비처가 그 자리에서 읽기 때문에 얹는다. 현재 8개이고 두 갈래다.
 

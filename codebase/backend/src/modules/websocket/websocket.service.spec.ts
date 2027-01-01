@@ -12,6 +12,7 @@ import {
 } from './websocket.service';
 import type { SopTracePayload } from './websocket-events.types';
 import { sanitizeSopTraceData } from '../sop/trace/sop-trace-sanitize';
+import { builtinNodeComponents } from '../../nodes/core/__test-utils__/builtin-node-components';
 
 describe('WebsocketService', () => {
   let service: WebsocketService;
@@ -58,6 +59,7 @@ describe('WebsocketService', () => {
     service = new WebsocketService(
       gateway as never,
       makeFakeAllocator() as never,
+      builtinNodeComponents as never,
     );
   });
 
@@ -578,7 +580,7 @@ describe('WebsocketService', () => {
         'exec-node',
         'node-1',
         NodeEventType.NODE_COMPLETED,
-        { output: 'x' },
+        { nodeType: 'template', output: 'x' },
       );
       const fanout = await eventP;
       expect(fanout.payload.triggerId).toBe('trg-N');
@@ -639,6 +641,7 @@ describe('WebsocketService', () => {
       return new WebsocketService(
         { broadcastToChannel: jest.fn() } as never,
         makeFakeAllocator() as never,
+        builtinNodeComponents as never,
       );
     }
 
@@ -915,6 +918,7 @@ describe('WebsocketService', () => {
         'node-1',
         NodeEventType.NODE_COMPLETED,
         {
+          nodeType: 'template',
           output: { result: 'ok' },
           // 미래 node 이벤트에 llmCalls 가 포함되는 경우를 시뮬레이션
           llmCalls: [{ requestPayload: { system: 'SECRET' } }],
@@ -963,6 +967,7 @@ describe('WebsocketService', () => {
         {
           status: 'waiting_for_input',
           waitingNodeId: 'n-form',
+          waitingNodeType: 'form',
           interactionType: 'form',
           nodeOutput: {
             config: { fields: [] },
@@ -1004,6 +1009,7 @@ describe('WebsocketService', () => {
         {
           status: 'waiting_for_input',
           waitingNodeId: 'n-btn',
+          waitingNodeType: 'carousel',
           interactionType: 'buttons',
           buttonConfig: {
             buttons: [{ id: 'b1', label: 'Yes' }],
@@ -1049,6 +1055,7 @@ describe('WebsocketService', () => {
         {
           status: 'waiting_for_input',
           waitingNodeId: 'n-btn-clean',
+          waitingNodeType: 'carousel',
           buttonConfig: {
             buttons: [{ id: 'b1', label: 'Yes' }],
             // 전부 allowlist 안 — 좁힐 것이 없다.
@@ -1217,8 +1224,8 @@ describe('WebsocketService', () => {
         },
       );
       const payload = (await eventP).payload;
+      // AI 노드라 `config` 도 함께 빠진다 ([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
       expect(payload.output).toEqual({
-        config: {},
         output: {
           result: { cases: [{ caseId: 'case-1', status: 'cancelled' }] },
         },
@@ -1250,6 +1257,151 @@ describe('WebsocketService', () => {
         { nodeOutput: { conversationConfig } },
       );
       expect((await eventP).payload.nodeOutput).toEqual({ conversationConfig });
+    });
+
+    /**
+     * 외부로 나가는 AI 노드의 `config` ([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
+     *
+     * 노드 출력이 실리는 세 자리마다 노드 종류를 읽는 봉투 키가 다르다. 자리마다 AI 노드와 화면을 그리는 노드를
+     * 함께 본다.
+     */
+    describe('AI 노드의 `config`', () => {
+      const AI_CONFIG = { model: 'm-1', systemPrompt: '작성자 지시문' };
+
+      /** 내부 WebSocket 으로 나간 봉투. */
+      const wireOf = () =>
+        gateway.broadcastToChannel.mock.calls[0][2] as Record<string, unknown>;
+
+      it.each([
+        'ai_agent',
+        'text_classifier',
+        'information_extractor',
+        'sop_agent',
+      ])('`%s` 입력 대기의 `nodeOutput` 에서 빠진다', async (type) => {
+        const eventP = nextFanoutEvent(service);
+        const rest = {
+          interactionType: 'ai_conversation',
+          conversationConfig: { messages: [], maxTurns: 7 },
+          meta: { interactionType: 'ai_conversation' },
+        };
+        await service.emitExecutionEvent(
+          `exec-ai-config-${type}`,
+          ExecutionEventType.EXECUTION_WAITING_FOR_INPUT,
+          {
+            waitingNodeId: 'n-ai',
+            waitingNodeType: type,
+            nodeOutput: { ...rest, config: AI_CONFIG },
+          },
+        );
+        expect((await eventP).payload.nodeOutput).toEqual(rest);
+        // 에디터가 받는 값은 그대로다.
+        expect(wireOf().nodeOutput).toEqual({ ...rest, config: AI_CONFIG });
+      });
+
+      it('`buttonConfig.nodeOutput` 에서도 빠지고 버튼은 남는다', async () => {
+        const eventP = nextFanoutEvent(service);
+        const buttons = [{ id: 'b1', label: 'Yes' }];
+        await service.emitExecutionEvent(
+          'exec-ai-config-buttons',
+          ExecutionEventType.EXECUTION_WAITING_FOR_INPUT,
+          {
+            waitingNodeId: 'n-ai',
+            waitingNodeType: 'ai_agent',
+            buttonConfig: {
+              buttons,
+              nodeOutput: { config: AI_CONFIG, output: {} },
+            },
+          },
+        );
+        expect((await eventP).payload.buttonConfig).toEqual({
+          buttons,
+          nodeOutput: { output: {} },
+        });
+        expect(wireOf().buttonConfig).toEqual({
+          buttons,
+          nodeOutput: { config: AI_CONFIG, output: {} },
+        });
+      });
+
+      it.each([NodeEventType.NODE_COMPLETED, NodeEventType.NODE_FAILED])(
+        '`%s` 의 `output` 에서도 빠진다',
+        async (eventType) => {
+          const eventP = nextFanoutEvent(service);
+          const output = { result: { message: '안녕하세요' } };
+          await service.emitNodeEvent(
+            `exec-ai-config-${eventType}`,
+            'n-ai',
+            eventType,
+            {
+              nodeType: 'ai_agent',
+              output: { config: AI_CONFIG, output, port: 'out' },
+            },
+          );
+          expect((await eventP).payload.output).toEqual({
+            output,
+            port: 'out',
+          });
+          expect(wireOf().output).toEqual({
+            config: AI_CONFIG,
+            output,
+            port: 'out',
+          });
+        },
+      );
+
+      it('화면을 그리는 노드는 세 자리 모두 `config` 를 그대로 싣는다', async () => {
+        const eventsP = collectFanoutEvents(service, 3);
+        const nodeOutput = { config: { title: '주문 확인' }, output: {} };
+        await service.emitExecutionEvent(
+          'exec-view-config',
+          ExecutionEventType.EXECUTION_WAITING_FOR_INPUT,
+          { waitingNodeType: 'form', nodeOutput },
+        );
+        await service.emitExecutionEvent(
+          'exec-view-config',
+          ExecutionEventType.EXECUTION_WAITING_FOR_INPUT,
+          {
+            waitingNodeType: 'carousel',
+            buttonConfig: { buttons: [], nodeOutput },
+          },
+        );
+        await service.emitNodeEvent(
+          'exec-view-config',
+          'n-table',
+          NodeEventType.NODE_COMPLETED,
+          { nodeType: 'table', output: nodeOutput },
+        );
+        const [form, buttons, table] = await eventsP;
+        expect(form.payload.nodeOutput).toEqual(nodeOutput);
+        expect(buttons.payload.buttonConfig).toEqual({
+          buttons: [],
+          nodeOutput,
+        });
+        expect(table.payload.output).toEqual(nodeOutput);
+      });
+
+      it('노드 종류가 없는 봉투에서는 뺀다 (fail-closed)', async () => {
+        const eventP = nextFanoutEvent(service);
+        await service.emitExecutionEvent(
+          'exec-no-type',
+          ExecutionEventType.EXECUTION_WAITING_FOR_INPUT,
+          { nodeOutput: { config: AI_CONFIG, output: {} } },
+        );
+        expect((await eventP).payload.nodeOutput).toEqual({ output: {} });
+      });
+
+      it('AI 답변에 실린 표시물의 `config` 는 남는다', async () => {
+        const eventP = nextFanoutEvent(service);
+        const presentations = [
+          { type: 'table', config: { columns: ['a'] }, output: { rows: [] } },
+        ];
+        await service.emitExecutionEvent(
+          'exec-ai-presentations',
+          ExecutionEventType.AI_MESSAGE,
+          { nodeId: 'n-ai', message: '표입니다', presentations },
+        );
+        expect((await eventP).payload.presentations).toEqual(presentations);
+      });
     });
 
     /**
@@ -1463,6 +1615,37 @@ describe('WebsocketService', () => {
         const eventP = nextFanoutEvent(service);
         await service.emitExecutionEvent(
           `exec-depth-${depth}`,
+          ExecutionEventType.AI_MESSAGE,
+          node,
+        );
+        const fanout = await eventP;
+
+        expect(JSON.stringify(fanout.payload)).not.toContain(marker);
+      },
+    );
+
+    // 대화 기록의 시스템 메시지도 같은 경계를 지난다([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
+    it.each([
+      0,
+      MAX_SANITIZE_DEPTH - 5,
+      MAX_SANITIZE_DEPTH - 4,
+      MAX_SANITIZE_DEPTH - 3,
+      MAX_SANITIZE_DEPTH - 2,
+      MAX_SANITIZE_DEPTH - 1,
+      MAX_SANITIZE_DEPTH,
+      MAX_SANITIZE_DEPTH + 1,
+    ])(
+      'depth %i 의 시스템 메시지가 외부 fanout 에 남지 않는다',
+      async (depth) => {
+        const marker = `시스템 지시문 ${depth}`;
+        let node: Record<string, unknown> = {
+          result: { messages: [{ role: 'system', content: marker }] },
+        };
+        for (let i = 0; i < depth; i++) node = { nest: node };
+
+        const eventP = nextFanoutEvent(service);
+        await service.emitExecutionEvent(
+          `exec-system-depth-${depth}`,
           ExecutionEventType.AI_MESSAGE,
           node,
         );
@@ -1852,7 +2035,11 @@ describe('WebsocketService', () => {
 
     it('실행 이벤트 순번 카운터를 올리지 않는다', async () => {
       const allocator = makeFakeAllocator();
-      service = new WebsocketService(gateway as never, allocator as never);
+      service = new WebsocketService(
+        gateway as never,
+        allocator as never,
+        builtinNodeComponents as never,
+      );
 
       service.emitSopTraceEvent('exec-1', TRACE);
       await service.emitExecutionEvent(

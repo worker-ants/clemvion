@@ -249,6 +249,7 @@ To replace a lost or exposed token, call `POST /api/triggers/:id/interaction/rev
 - Signing is Stripe-style — `X-Clemvion-Signature: t=<unix>,v1=<hex>` header. Verifiers should require `timestamp ± 5 minutes` and use timing-safe comparison.
 - Retries for the same event keep the same `X-Clemvion-Delivery: <uuid>` header. Dedupe on this UUID (delivery is at-least-once).
 - The payload's `seq` is a monotonic counter inside the execution and shares the same value with the SSE stream's `id` field — so you can subscribe to both channels and still order + dedupe correctly.
+- Notifications do not include the settings (`config`) of AI nodes or the system messages in the conversation history. SSE stream events and status lookup (`GET /api/external/executions/:id`) responses do not include them either.
 - 2xx is the only success. On any other response or a timeout (10s), the server resends with delays that start at 1s and grow 4x each time (1s · 4s · 16s · 64s …). A single delay never exceeds 1 hour.
 - Redirects (3xx) are not followed and count as a failed delivery. They are resent on the same delays as any other non-2xx response. This stops a public URL from redirecting to a private address and bypassing the SSRF block. Register the final destination as the notification URL instead of a URL that redirects.
 - `retry.maxAttempts` is the total number of attempts, including the first. The default is 5 and the maximum is 10; 0 is treated as 1 (no resend). At the maximum of 10, the last retry goes out about 3.4 hours after the first attempt.
@@ -338,6 +339,7 @@ Last-Event-Id: 42         # on reconnect
 ```
 
 - `event:` names mirror the internal WebSocket events — `execution.started`, `execution.node.started/completed/failed/skipped`, `execution.waiting_for_input`, `execution.ai_message`, `execution.tool_call_started/completed`, `execution.completed/failed/cancelled`, etc.
+- Events leave out the same values listed in [How outbound Notification works](#how-outbound-notification-works) above.
 - `id:` is the execution's monotonic `seq`. After a disconnect, reconnect with `Last-Event-Id` and the server replays missed events from a 5-minute buffer.
 - A `: heartbeat` comment line is sent every 15 seconds to keep intermediate proxies from idle-closing the connection.
 - After a terminal event (`execution.completed` / `execution.failed` / `execution.cancelled`) the server closes the stream.

@@ -34,6 +34,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /**
  * 노드 출력의 `interactionType` · `meta.interactionType` 을 외부 값으로 바꾼 사본을 만든다. 바꿀 것이 없으면 받은
  * 객체를 그대로 돌려준다. 원본은 바꾸지 않는다.
+ *
+ * 값만 바꾸고 키는 빼지 않는다. 외부에 보내지 않을 키는 `narrowExternalNodeOutput` 이 먼저 뺀다.
  */
 export function toExternalNodeOutput(
   nodeOutput: Record<string, unknown>,

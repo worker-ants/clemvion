@@ -600,9 +600,9 @@ function agentTurnDebugEntryOf(
   };
 }
 
-/** 마지막 메시지의 글. 메시지가 없으면 빈 문자열이다. */
+/** 시스템 메시지를 뺀 마지막 메시지의 글. 그런 메시지가 없으면 빈 문자열이다. */
 function lastMessageContentOf(messages: ChatMessage[] | undefined): string {
-  return messages?.at(-1)?.content ?? '';
+  return messages?.findLast(({ role }) => role !== 'system')?.content ?? '';
 }
 
 /**

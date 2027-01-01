@@ -184,6 +184,18 @@ describe('ExecutionEventEmitter', () => {
     );
   });
 
+  // 강제하는 것은 jest 가 아니라 `tsc`(타입 래칫)다. 위 TerminalEventPayload 시험과 같다.
+  it('emitNode — output 을 실으면서 nodeType 을 빼면 컴파일되지 않는다', async () => {
+    await emitter.emitNode(
+      'exec-1',
+      'node-9',
+      NodeEventType.NODE_COMPLETED,
+      // @ts-expect-error output 을 실으면 nodeType 이 필수다
+      { output: { config: {} } },
+    );
+    expect(websocket.emitNodeEvent).toHaveBeenCalledTimes(1);
+  });
+
   it('registerExecutionRouting delegates to WebsocketService.registerExecutionRouting', () => {
     const context: ExecutionRoutingContext = {
       triggerId: 'trg-1',

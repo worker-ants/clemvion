@@ -1,3 +1,4 @@
+import type { NodeComponentRegistry } from './node-component.registry';
 import type { NodeHandlerOutput } from './node-handler.interface';
 
 // 자매 `strip-external-only-fields.ts` 와 **의도적으로 분리**된 파일이다
@@ -14,6 +15,9 @@ import type { NodeHandlerOutput } from './node-handler.interface';
 // 두 정책의 관계: deny-list 는 **어느 깊이에서든 아는 것을 뺀다**(fail-open),
 // 이 allowlist 는 **최상위에서 아는 것만 남긴다**(fail-closed). `getStatus` 와
 // `toFanoutEnvelope` 는 **둘 다** 두 정책을 지난다.
+//
+// 외부 출구는 `allowlistNodeOutputKeys` 가 아니라 파일 끝의 `narrowExternalNodeOutput` 을 부른다.
+// 허용 목록만 걸면 AI 노드의 `config` 가 그대로 나간다([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
 
 /**
  * `nodeOutput` 의 **최상위** 키 allowlist — EIA §R17.
@@ -173,6 +177,8 @@ void assertWireOnlyKeysDoNotCollideWithHandlerContract;
 /**
  * {@link NODE_OUTPUT_ALLOWED_KEYS} 에 없는 **최상위** 키를 떨어뜨린다 (fail-closed).
  *
+ * 외부 출구에서 직접 부르지 않는다. AI 노드의 `config` 까지 빼는 {@link narrowExternalNodeOutput} 을 부른다.
+ *
  * 입력이 객체가 아니면 그대로 돌려준다 — 배열·원시값은 이 계약의 형태가 아니고,
  * 억지로 `{}` 로 만들면 렌더가 조용히 빈다.
  *
@@ -195,4 +201,50 @@ export function allowlistNodeOutputKeys<T>(value: T): T {
     delete out[k];
   }
   return (out ?? obj) as T;
+}
+
+/** 노드 종류로 등록 정보를 찾는 조회. 실제 구현은 `NodeComponentRegistry` 다. */
+export type NodeComponentLookup = Pick<NodeComponentRegistry, 'getComponent'>;
+
+/**
+ * 외부 수신자에게 보낼 노드 출력을 좁힌다. 허용 목록({@link allowlistNodeOutputKeys})으로 최상위 키를 거른 뒤
+ * AI 노드의 `config` 를 키째 뺀다([실행 표면 「외부로 나가는 AI 노드의 설정과 시스템 메시지」](CLE-API-EGRESS-SURFACE#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)). SSE · 채팅 채널 · 알림 웹훅 · 상태 조회가 모두 이 함수를
+ * 지난다.
+ *
+ * AI 노드인지는 등록 정보의 `metadata.category` 로 정한다. 종류가 없거나 등록되지 않은 종류면 `config` 를 뺀다
+ * (fail-closed). 그래서 노드 출력을 싣는 새 발행 지점은 노드 종류를 함께 실어야 한다. 빠뜨리면 폼 · 캐러셀처럼
+ * 화면을 그리는 노드의 `config` 도 빠진다.
+ *
+ * 이름이 비슷한 `toExternalNodeOutput` 은 상태 조회에서 `interactionType` 값을 외부 값으로 바꾸는 함수다. 키를 빼지
+ * 않으므로 이 함수를 대신하지 못한다. 대화 기록의 시스템 메시지는 `stripExternalOnlyFields` 가 뺀다.
+ *
+ * @returns 뺄 것이 없으면 같은 참조. 원본은 바꾸지 않는다.
+ */
+export function narrowExternalNodeOutput<T>(
+  value: T,
+  nodeType: unknown,
+  components: NodeComponentLookup,
+): T {
+  const narrowed = allowlistNodeOutputKeys(value);
+  if (
+    narrowed === null ||
+    typeof narrowed !== 'object' ||
+    !Object.hasOwn(narrowed, 'config') ||
+    mayExposeConfig(nodeType, components)
+  ) {
+    return narrowed;
+  }
+  const out = { ...(narrowed as Record<string, unknown>) };
+  delete out.config;
+  return out as T;
+}
+
+/** 외부 수신자가 이 종류의 노드 `config` 를 받아도 되는지. 등록된 AI 아닌 노드만 그렇다. */
+function mayExposeConfig(
+  nodeType: unknown,
+  components: NodeComponentLookup,
+): boolean {
+  if (typeof nodeType !== 'string') return false;
+  const component = components.getComponent(nodeType);
+  return component !== undefined && component.metadata.category !== 'ai';
 }

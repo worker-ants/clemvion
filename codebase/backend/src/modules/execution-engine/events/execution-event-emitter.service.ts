@@ -3,6 +3,7 @@ import { WebsocketService } from '../../websocket/websocket.service';
 import {
   ExecutionEventType,
   type ExecutionRoutingContext,
+  type NodeEventPayload,
   NodeEventType,
   type SopTracePayload,
 } from '../../websocket/websocket-events.types';
@@ -177,7 +178,7 @@ export class ExecutionEventEmitter {
     executionId: string,
     nodeId: string,
     eventType: NodeEventType,
-    payload: unknown,
+    payload: NodeEventPayload,
   ): Promise<void> {
     await this.websocketService.emitNodeEvent(
       executionId,

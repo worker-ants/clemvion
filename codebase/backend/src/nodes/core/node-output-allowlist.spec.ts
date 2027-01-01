@@ -1,5 +1,9 @@
+import { ALL_NODE_COMPONENTS } from '../index';
+import { builtinNodeComponents } from './__test-utils__/builtin-node-components';
+import type { NodeComponent } from './node-component.interface';
 import {
   allowlistNodeOutputKeys,
+  narrowExternalNodeOutput,
   NODE_OUTPUT_ALLOWED_KEYS,
 } from './node-output-allowlist';
 
@@ -138,5 +142,115 @@ describe('allowlistNodeOutputKeys', () => {
       config: { fields: [{ name: 'x', __anything: 'kept' }] },
     }) as { config: { fields: Array<Record<string, unknown>> } };
     expect(out.config.fields[0].__anything).toBe('kept');
+  });
+});
+
+/** 외부로 나가는 노드 출력의 범위: [실행 표면 「노드 출력의 config」](CLE-API-EGRESS-SURFACE#노드-출력의-config). */
+describe('narrowExternalNodeOutput', () => {
+  const narrow = (value: unknown, nodeType: unknown) =>
+    narrowExternalNodeOutput(value, nodeType, builtinNodeComponents) as Record<
+      string,
+      unknown
+    >;
+
+  it.each([
+    'ai_agent',
+    'text_classifier',
+    'information_extractor',
+    'sop_agent',
+  ])('AI 노드 `%s` 는 `config` 만 키째 빠지고 나머지는 남는다', (nodeType) => {
+    const conversationConfig = { messages: [], maxTurns: 5 };
+    const out = narrow(
+      {
+        config: { systemPrompt: '작성자 지시문' },
+        output: { result: { message: '안녕하세요' } },
+        meta: { interactionType: 'ai_conversation' },
+        port: 'out',
+        status: 'waiting_for_input',
+        conversationConfig,
+      },
+      nodeType,
+    );
+    expect(out).toEqual({
+      output: { result: { message: '안녕하세요' } },
+      meta: { interactionType: 'ai_conversation' },
+      port: 'out',
+      status: 'waiting_for_input',
+      conversationConfig,
+    });
+  });
+
+  it.each(['form', 'carousel', 'table', 'chart', 'template'])(
+    '화면을 그리는 노드 `%s` 는 `config` 를 그대로 싣는다',
+    (nodeType) => {
+      const input = { config: { title: '주문 확인' }, output: {} };
+      expect(narrow(input, nodeType)).toBe(input);
+    },
+  );
+
+  it('등록된 모든 노드에서 카테고리가 `ai` 인 노드만 `config` 가 빠진다', () => {
+    const dropped = ALL_NODE_COMPONENTS.map((c) => c.metadata.type).filter(
+      (type) => !('config' in narrow({ config: {}, output: {} }, type)),
+    );
+    expect(dropped.sort()).toEqual([
+      'ai_agent',
+      'information_extractor',
+      'sop_agent',
+      'text_classifier',
+    ]);
+  });
+
+  it('새 AI 노드는 등록만 하면 `config` 가 빠진다', () => {
+    const components = {
+      getComponent: (type: string) =>
+        type === 'future_ai_node'
+          ? ({ metadata: { type, category: 'ai' } } as NodeComponent)
+          : undefined,
+    };
+    expect(
+      narrowExternalNodeOutput(
+        { config: { prompt: 'x' }, output: {} },
+        'future_ai_node',
+        components,
+      ),
+    ).toEqual({ output: {} });
+  });
+
+  it.each([[undefined], [null], [''], [42], ['not_registered']])(
+    '노드 종류가 %p 이면 `config` 를 뺀다 (fail-closed)',
+    (nodeType) => {
+      expect(narrow({ config: { a: 1 }, output: {} }, nodeType)).toEqual({
+        output: {},
+      });
+    },
+  );
+
+  it('허용 목록 밖의 최상위 키도 함께 뺀다', () => {
+    expect(
+      narrow({ config: {}, output: {}, _retryState: { a: 1 } }, 'form'),
+    ).toEqual({ config: {}, output: {} });
+    expect(
+      narrow({ config: {}, output: {}, _retryState: { a: 1 } }, 'ai_agent'),
+    ).toEqual({ output: {} });
+  });
+
+  it('최상위가 아닌 `config` 는 남긴다 — AI 답변의 표시물 설정이다', () => {
+    const input = {
+      output: { presentations: [{ type: 'table', config: { columns: [] } }] },
+    };
+    expect(narrow(input, 'ai_agent')).toBe(input);
+  });
+
+  it('원본을 바꾸지 않는다', () => {
+    const input = { config: { a: 1 }, output: {} };
+    narrow(input, 'ai_agent');
+    expect(input).toEqual({ config: { a: 1 }, output: {} });
+  });
+
+  it('객체가 아니면 그대로 통과한다', () => {
+    expect(narrow(null, 'ai_agent')).toBeNull();
+    expect(narrow(42, 'ai_agent')).toBe(42);
+    const arr = [1, 2];
+    expect(narrow(arr, 'ai_agent')).toBe(arr);
   });
 });

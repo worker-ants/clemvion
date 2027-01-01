@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-ECHO"
 title: "노드 출력 규약 — 설정 에코"
 type: "convention"
-version: 10
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "2afb8d1ccb3114bdee9585837e9b664e8cd5bcf996d891eab929b231d175c693"
+content_hash: "3141e37f60d4b16572fd66fdfb22a48ed1bb0821bb5979fd75dafb1329d73c7e"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-1E6YFR"
 source_paths: []
-mirror_sha256: "3602090ce19737b5e19f40aae8d25a3d3244e050607e2ceb9facc4ab9f5f8945"
-etag: "sha256-ffd92e9d61d7f32483ec092a252383712374fb257259e93f3a222185fbb7ff63"
+mirror_sha256: "714f6891880c410169f1e4544063c7b6e128cc0afc0959a8e36114626f6fcab9"
+etag: "sha256-1f6edeb0cd23717b1b95d572a2486d5b6c58fd9a2747d5a74dd0cb877b5bfe88"
 ---
 ## 개요
 
@@ -31,7 +31,7 @@ etag: "sha256-ffd92e9d61d7f32483ec092a252383712374fb257259e93f3a222185fbb7ff63"
 
 규칙은 다음과 같다.
 
-1. 마스킹은 나가는 곳(egress)에서만 한다. 표현식은 원문을 읽는다. `config` 는 `NodeExecution.outputData` 에 원문으로 저장하고, REST 응답(`redactStoredDataForResponse`)과 WebSocket 전송(`maskWireEnvelope`)에서만 가린다. 두 경로 모두 공용 `deepRedactSecrets*` 를 쓴다. 방식은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 정한다.
+1. 마스킹은 나가는 곳(egress)에서만 한다. 표현식은 원문을 읽는다. `config` 는 `NodeExecution.outputData` 에 원문으로 저장하고, REST 응답(`redactStoredDataForResponse`)과 WebSocket 전송(`maskWireEnvelope`)에서만 가린다. 두 경로 모두 공용 `deepRedactSecrets*` 를 쓴다. 방식은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 정한다. 외부 이벤트와 상태 조회에는 AI 노드의 `config` 를 싣지 않는다([실행 표면 §3.13](../CLE-API/CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
 2. 그래서 핸들러가 `config` 에 시크릿 평문을 싣지 않는 것이 상시 불변식이다. egress 가 가리는 것은 키 이름으로 알아보는 값뿐이고, DB 와 표현식은 원문을 본다.
 3. `config` 와 `output` 이 겹치지 않는 것은 [Principle 1.1](CLE-NODE-OUTPUT.md#principle-11-설정과-출력-값은-겹치지-않는다)의 핵심 전제다. 핸들러가 `context.rawConfig` 를 다시 싣는 방식으로 이를 지킨다. 엔진 쪽 요구사항(옛 레이블 `ENG-RC-01`~`04`)은 [노드 핸들러 계약 §원본 설정 노출 요구](../CLE-EXEC/CLE-EXEC-HANDLER.md#원본-설정-노출-요구)에 있고 인터페이스도 같은 문서에 있다.
 
@@ -58,7 +58,7 @@ Loop `breakCondition` 도 같다. 엔진은 이 식을 회차마다 다시 평�
 - URL 에 박힌 자격 증명. `https://user:pass@host` 는 `https://host` 로 정리한다.
 - 파일 업로드 원본 바이너리. 참조만 싣는다.
 
-egress 값 마스킹이 이 금지를 한 번 더 막는다. 위 금지는 핸들러의 의무지만 핸들러가 놓치거나 자유 텍스트 필드(`code`, `systemPrompt`, `body` 등) 안에 자격 증명 리터럴이 들어 있으면 잡지 못한다. 그래서 `outputData` 가 응답이나 이벤트로 나갈 때 자격 증명 값 패턴(`Bearer …`, 자격 증명이 든 URI 등)을 `***` 로 바꾼다([응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md), [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 이는 "그대로 싣는다" 원칙의 예외가 아니다. 금지 목록이 이미 자격 증명을 에코 대상에서 뺐고, 마스킹은 그 규칙을 나가는 곳에서 한 번 더 지키는 방어층이다. 자격 증명이 아닌 설정(코드 로직, 프롬프트 본문, 필드 정의)은 바뀌지 않고 실린다. DB 는 원문을 그대로 둔다. 마스커와 스캐너의 깊이 상한, 경계 연산자, 표시 좌표계는 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 정한다.
+egress 값 마스킹이 이 금지를 한 번 더 막는다. 위 금지는 핸들러의 의무지만 핸들러가 놓치거나 자유 텍스트 필드(`code`, `systemPrompt`, `body` 등) 안에 자격 증명 리터럴이 들어 있으면 잡지 못한다. 그래서 `outputData` 가 응답이나 이벤트로 나갈 때 자격 증명 값 패턴(`Bearer …`, 자격 증명이 든 URI 등)을 `***` 로 바꾼다([응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md), [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 이는 "그대로 싣는다" 원칙의 예외가 아니다. 금지 목록이 이미 자격 증명을 에코 대상에서 뺐고, 마스킹은 그 규칙을 나가는 곳에서 한 번 더 지키는 방어층이다. 마스킹은 자격 증명이 아닌 설정(코드 로직, 프롬프트 본문, 필드 정의)을 바꾸지 않는다. DB 는 원문을 그대로 둔다. 마스커와 스캐너의 깊이 상한, 경계 연산자, 표시 좌표계는 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 정한다.
 
 ### 원본 설정과 평가 결과
 
@@ -177,7 +177,7 @@ AI 에이전트 · 정보 추출기 · 텍스트 분류기는 규칙 4 와 다�
 
 모델 설정 ID 와 통합 ID 도 싣는다. 설정을 가리키는 ID 이고 자격 증명이 아니라서 [비민감 필드](#명시-나열)다.
 
-`config` 는 외부 수신자에게도 나가는 공개 키다([노출 표면](../CLE-API/CLE-API-EGRESS-SURFACE.md)). 입력 대기 출력의 `config` 에 실리는 필드가 늘어나므로 외부 이벤트와 상태 조회에서도 같은 필드가 늘어난다. `systemPrompt` 와 `conditions` 는 전부터 같은 경로로 나갔고 종결 이벤트에는 `instructions` · `examples` 도 실렸다. 모델 설정 ID 와 메모리 범위 키의 원본(`memoryKey`)처럼 이번에 처음 나가는 항목도 있다. 설정을 가리키는 ID 와 저장한 표현식이고 자격 증명은 아니다. 외부로 나가는 AI 노드 설정의 범위는 에코 규칙과 나눠서 외부 표면에서 정한다(NERV Task `CLE-T-1E6YFR`).
+이 규칙은 저장된 출력과 에디터, 다음 노드의 표현식이 읽는 `config` 에 적용한다. 외부로 나가는 AI 노드 설정의 범위는 에코 규칙과 나눠서 외부 표면에서 정한다. 2027-01-01 에 외부 출구에서는 AI 노드의 `config` 를 키째 빼기로 했다([근거](../CLE-API/CLE-API-EGRESS-SURFACE.md#ai-노드의-설정과-시스템-메시지를-외부에서-뺀-이유), NERV Task `CLE-T-1E6YFR`). 그래서 에코하는 필드가 늘어도 외부 계약은 넓어지지 않는다.
 
 빈 배열을 빼던 이유는 "설정하지 않음" 을 "비어 있음" 으로 오해하지 않게 하려는 것이었다. 지금은 저장한 값이 `[]` 이면 `[]` 를 싣고 설정하지 않았으면 `undefined` 라서 두 경우가 구분된다.
 
