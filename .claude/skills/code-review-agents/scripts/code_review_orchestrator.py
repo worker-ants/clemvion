@@ -26,6 +26,7 @@ import os
 import subprocess
 import sys
 from datetime import datetime
+from pathlib import Path
 
 # Make sibling lib package importable when invoked as a standalone script,
 # plus the harness-wide _lib at .claude/skills/_lib/.
@@ -49,6 +50,7 @@ from _lib import project_config  # noqa: E402
 # identically; each keeping its own copy behind a "change both" comment already diverged
 # inside one PR. (Until NERV cutover stage 2 the other consumer was `review_guard`.)
 from _shared import git_probe as _git_probe  # noqa: E402
+from _shared import read_checks  # noqa: E402
 from _shared import report_paths as _report_paths_lib  # noqa: E402
 from _shared import retry_state as _retry_state_lib  # noqa: E402
 from _shared import session  # noqa: E402
@@ -246,7 +248,7 @@ def _sync_from_disk(session_dir):
 
 
 def _verify_coverage(session_dir):
-    """Exit non-zero when a `agents_forced` reviewer produced no report.
+    """Exit non-zero when a `agents_forced` reviewer left no report or did not read its whole prompt.
 
     `agents_forced` is the router_safety whitelist — the SKILL says a router "강제 포함
     화이트리스트는 override 하지 못한다". But nothing enforced it: the Workflow only
@@ -257,7 +259,8 @@ def _verify_coverage(session_dir):
     diff that edited `buildWorkspaceHref` — the open-redirect defence boundary — and it
     only surfaced later, by accident, while reconciling state.
 
-    Coverage is judged by files on disk, not by claimed status.
+    Coverage is judged by files on disk, not by claimed status. "Read its whole prompt" is
+    `read_checks.py`; sessions without `read_checks` are judged by existence alone.
     """
     sd = os.path.abspath(session_dir)
     _, state = _load_state(sd)
@@ -270,9 +273,12 @@ def _verify_coverage(session_dir):
         print(f"forced coverage OK — {len(forced)}/{len(forced)} on disk")
         return
     sys.stderr.write(
-        "Error: agents_forced (router_safety 화이트리스트) 미이행 — 산출물이 없습니다.\n"
+        "Error: agents_forced (router_safety 화이트리스트) 미이행 — 산출물이 없거나 "
+        "프롬프트를 다 읽지 않았습니다.\n"
         f"  누락: {', '.join(missing)}\n"
-        f"  강제 목록: {', '.join(forced)}\n"
+        + "".join(f"  {n} 이(가) 읽지 않은 부분: {read_checks.sample(g)}\n"
+                  for n in missing if (g := _report_paths_lib.read_gaps(sd, n, state)))
+        + f"  강제 목록: {', '.join(forced)}\n"
         "\n이 목록은 router 도 override 하지 못합니다 (code-review-agents SKILL).\n"
         "'변경이 작아 보인다' 는 자가 판단으로 건너뛰지 마세요 — 그 판단을 막으려고\n"
         "존재하는 목록입니다. 누락된 reviewer 를 실행한 뒤 SUMMARY 를 확정하세요.\n"
@@ -585,8 +591,13 @@ def _files_dropped_note(dropped: int, total: int) -> str:
 _FILES_DROPPED_NOTE_MAX = _files_dropped_note(999999, 999999)
 
 
+def _paths_at(file_parts, indices):
+    """`indices` 의 파일 경로. 파일 순서를 지킨다."""
+    return [fp["rel_path"] for i, fp in enumerate(file_parts) if i in indices]
+
+
 def _render_unbounded(file_parts, separator):
-    """예산이 없을 때 — 전부 그대로 싣는다.
+    """예산이 없을 때 — 전부 그대로 싣는다 → `(본문, 빠진 경로)`.
 
     세 전략(무예산 / diff-only 초과 / 콘텐츠 할당) 중 가장 단순한 것이고, 나머지 둘과
     달리 **아무 것도 자르지 않는다**. 분리해 둔 이유가 그것이다: 한 함수에 섞여 있을 때
@@ -600,16 +611,18 @@ def _render_unbounded(file_parts, separator):
         if fp["full_content"]:
             section += f"\n{FULL_CONTEXT_HEADING}\n```\n{fp['full_content']}\n```\n"
         sections.append(section)
-    return separator.join(sections)
+    return separator.join(sections), []
 
 
 def _render_diff_only_overflow(file_parts, separator, max_total_size, base_size):
-    """헤더+diff 만으로 이미 상한을 넘을 때 — 전체 내용은 아무도 못 싣는다.
+    """헤더+diff 만으로 이미 상한을 넘을 때 — 전체 내용은 아무도 못 싣는다 → `(본문, 빠진 경로)`.
 
     예산 계상은 전부 `_charge_notice` 를 거친다. 이 경로가 §1(감소분을 `cut` 으로 셈)과
     §4(파일 단위로 버릴 수단 부재)를 모두 겪은 자리라, 안내문을 **사전 예약**하는 규율이
     특히 중요하다 — 루프 뒤에 붙이면 그 길이만큼 다시 넘는다.
     """
+    # diff 가 없는 파일은 전체 내용이 유일한 본문인데 이 경로는 전체 내용을 아무에게도 싣지 않는다.
+    cut_files = {i for i, fp in enumerate(file_parts) if fp["full_content"] and not fp["diff"]}
     # Headers + diffs alone overrun the cap, so NO file gets whole-file
     # context here. Say it once, globally: this is the same "a reviewer
     # cannot see what it was not given" failure the per-file notice below
@@ -670,6 +683,7 @@ def _render_diff_only_overflow(file_parts, separator, max_total_size, base_size)
             if actual <= 0:
                 continue
             fp["diff"] = candidate
+            cut_files.add(idx)
             overflow -= actual
             progressed = True
     if dropped_any:
@@ -677,7 +691,7 @@ def _render_diff_only_overflow(file_parts, separator, max_total_size, base_size)
     sections = [fp["header"] + fp["diff"] for fp in file_parts]
     rendered = separator.join(sections) + global_note
     if len(rendered) <= max_total_size:
-        return rendered
+        return rendered, _paths_at(file_parts, cut_files)
 
     # 여기까지 왔다면 **헤더만으로 상한을 넘는다** — diff 를 전부 버려도 줄지 않는다.
     # 종전에는 파일 섹션 자체를 버리는 수단이 없어 상한을 구조적으로 지킬 수 없었다
@@ -698,14 +712,15 @@ def _render_diff_only_overflow(file_parts, separator, max_total_size, base_size)
     if dropped == 0:
         # 예약분만으로 넘은 극단. 최소 1개는 남겨 "무엇을 보는 요청인지" 를 지킨다.
         kept, dropped = sections[:1], len(sections) - 1
+    cut_files.update(range(len(kept), len(file_parts)))
     return (separator.join(kept)
             + global_note
-            + _files_dropped_note(dropped, len(sections)))
+            + _files_dropped_note(dropped, len(sections))), _paths_at(file_parts, cut_files)
 
 
 
 def _allocate_content_budget(file_parts, separator, max_total_size, base_size):
-    """남은 예산으로 전체 파일 내용을 배분한다 — 세 전략 중 유일하게 담는 쪽이다.
+    """남은 예산으로 전체 파일 내용을 배분한다 — 세 전략 중 유일하게 담는 쪽이다 → `(본문, 빠진 경로)`.
 
     다른 둘과 나눠 둔 이유: 셋 다 "안내문 길이도 예산에 포함" 이라는 같은 불변식을
     지켜야 하는데, 한 함수에 섞여 있을 때 각자 손으로 재구현했고 3R CRITICAL 이 그
@@ -780,10 +795,14 @@ def _allocate_content_budget(file_parts, separator, max_total_size, base_size):
             sections.append(section)
         return separator.join(sections)
 
+    withheld = _paths_at(file_parts, {
+        i for i, fp in enumerate(file_parts)
+        if fp["full_content"] and not fp["diff"] and include_content.get(i) != fp["full_content"]
+    })
     body = _render(per_file_notice=True)
     omitted = [i for i in content_indices if i not in include_content]
     if len(body) <= max_total_size or not omitted:
-        return body
+        return body, withheld
 
     # The reservation above keeps per-file notices inside the budget only while
     # there IS a budget for them. Past enough files, headers alone consume the
@@ -799,11 +818,16 @@ def _allocate_content_budget(file_parts, separator, max_total_size, base_size):
     return body + _aggregate_omission_note(
         [file_parts[i]["rel_path"] for i in omitted],
         max_total_size - len(body),
-    )
+    ), withheld
 
 
 def build_files_section(change_infos, max_file_size, max_total_size=0):
-    """Compose the changed-files context, respecting per-file and total budgets.
+    """Compose the changed-files context, respecting per-file and total budgets → `(text, withheld)`.
+
+    `withheld` lists the paths whose change did not
+    fit (diff cut, dropped, or — for a file without a diff — its content cut). Reading the
+    assembled prompt does not show those, so the reviewer has to open them. A file whose
+    diff is whole but whose surrounding content was left out is not listed.
 
     Both the diff and the whole-file context carry a line-number gutter (see
     `lib/line_anchors.py`). Without it a reviewer has no way to know a real line
@@ -859,22 +883,32 @@ def build_files_section(change_infos, max_file_size, max_total_size=0):
             # is the only true total and both cuts report against it.
             "source_lines": numbered,
             "total_lines": total_lines,
+            # diff 없는 파일이 파일 크기 제한에 잘렸다. 어느 렌더를 타든 `withheld` 에 든다.
+            "cut_by_file_limit": not diff_section and len(numbered) > max_file_size,
         })
 
+    base_size = len(separator.join(fp["header"] + fp["diff"] for fp in file_parts))
     if max_total_size <= 0:
-        return _render_unbounded(file_parts, separator)
-
-    base_sections = [fp["header"] + fp["diff"] for fp in file_parts]
-    base_size = len(separator.join(base_sections))
-
-    if base_size >= max_total_size:
-        return _render_diff_only_overflow(
+        rendered, cut_paths = _render_unbounded(file_parts, separator)
+    elif base_size >= max_total_size:
+        rendered, cut_paths = _render_diff_only_overflow(
             file_parts, separator, max_total_size, base_size)
+    else:
+        rendered, cut_paths = _allocate_content_budget(
+            file_parts, separator, max_total_size, base_size)
+    withheld = [fp["rel_path"] for fp in file_parts
+                if fp["cut_by_file_limit"] or fp["rel_path"] in cut_paths]
+    return rendered, withheld
 
-    return _allocate_content_budget(
-        file_parts, separator, max_total_size, base_size)
-def build_agent_prompt_body(agent_name, change_infos, max_file_size, max_prompt_size):
-    """Compose a role-specific prompt body for one reviewer.
+
+def build_agent_prompt(agent_name, change_infos, max_file_size, max_prompt_size):
+    """Compose a role-specific prompt for one reviewer → `(text, read_checks)`.
+
+    The text is laid out in `Read`-sized pages with a marker at the end of each, and
+    `read_checks` goes into the session state so a report that skipped a page is not
+    counted as finished (`_shared/read_checks.py`). The plan, the markers and the list of
+    withheld files come on top of `max_prompt_size`: that cap bounds reviewed content, and
+    shrinking the content to fit a longer list would withhold still more files.
 
     The sub-agent's system prompt already names the reviewer; we still embed
     the perspective and checklist here so the request itself is role-distinct
@@ -902,7 +936,7 @@ def build_agent_prompt_body(agent_name, change_infos, max_file_size, max_prompt_
             "> 위험도를 NONE 으로 설정해 `STATUS=success ISSUES=0` 으로 반환합니다.\n\n"
         )
 
-    header = (
+    intro = (
         f"# {info['ko_title']} Review Payload\n\n"
         f"본 파일은 orchestrator 가 {info['ko_title']} reviewer 용으로 작성한 입력입니다. "
         f"{info['perspective']}\n"
@@ -910,6 +944,8 @@ def build_agent_prompt_body(agent_name, change_infos, max_file_size, max_prompt_
         "따르되, 분석 시 아래 \"점검 관점\" 을 빠짐없이 적용하세요. 결과는 `output_file`\n"
         "인자가 가리키는 경로에 Write 하고 호출자에게는 STATUS 한 줄만 반환합니다.\n\n"
         f"{scope_note}"
+    )
+    header = (
         f"{LINE_ANCHOR_LEGEND}"
         # router 프롬프트에는 붙이지 않는다 — router 는 reviewer 를 고르기만 하고 코드를
         # 건드리지 않는다. 뮤테이션을 하는 것은 reviewer 뿐이므로 계약도 그쪽에만 붙인다.
@@ -920,8 +956,9 @@ def build_agent_prompt_body(agent_name, change_infos, max_file_size, max_prompt_
     )
     files_budget = 0
     if max_prompt_size > 0:
-        files_budget = max(max_prompt_size - len(header), max_prompt_size // 2)
-    return header + build_files_section(change_infos, max_file_size, files_budget)
+        files_budget = max(max_prompt_size - len(intro) - len(header), max_prompt_size // 2)
+    files, withheld = build_files_section(change_infos, max_file_size, files_budget)
+    return read_checks.assemble(intro, header + files, withheld)
 
 
 def build_router_prompt_body(
@@ -1017,7 +1054,7 @@ def build_router_prompt_body(
     files_budget = 0
     if max_prompt_size > 0:
         files_budget = max(max_prompt_size - len(header), max_prompt_size // 2)
-    return header + build_files_section(change_infos, max_file_size, files_budget)
+    return header + build_files_section(change_infos, max_file_size, files_budget)[0]
 
 
 # ---------------------------------------------------------------------------
@@ -1151,6 +1188,24 @@ def get_file_at_commit(commit, file_path):
 
 
 def get_directory_files(dir_path):
+    """Files under `dir_path` that git tracks or would track — ignored ones are left out.
+
+    A raw walk handed reviewers `node_modules/` and build output. The walk stays only for a
+    directory outside any repository, where there is no ignore rule to honour. Inside one, a
+    failing `git ls-files` ends the run rather than widening the review to ignored files.
+    """
+    rc, listed, err = _git_probe._run_git_raw(
+        ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", dir_path],
+        os.getcwd(), timeout=30.0)
+    if rc == 0:
+        files = list(dict.fromkeys(f for f in listed.split("\0") if f))
+        if not files:
+            print(f"⚠️  {dir_path}: git 이 추적하거나 새로 만든 파일이 없습니다"
+                  "(.gitignore 대상은 뺍니다).", file=sys.stderr)
+        return files
+    real = Path(os.path.realpath(dir_path))
+    if any((d / ".git").exists() for d in (real, *real.parents)):
+        sys.exit(f"Error: {dir_path}: git ls-files 가 실패했습니다(rc={rc}). {err.strip()}")
     out = []
     for root, _, names in os.walk(dir_path):
         if "/.git/" in root or root.endswith("/.git"):
@@ -1188,6 +1243,22 @@ def build_cli_change_info(file_path, diff_content=None, file_content=None):
 # ---------------------------------------------------------------------------
 # Session preparation — write prompts, init state, return path
 # ---------------------------------------------------------------------------
+
+
+# 역할 하나가 프롬프트 밖에서 직접 읽어야 하는 파일이 이보다 많으면 changeset 을 나누라고 알린다.
+DIRECT_READ_WARN_LIMIT = 20
+
+
+def _warn_many_direct_reads(checks_by_agent):
+    """못 실은 파일 목록은 자르지 않는다(리뷰 범위가 조용히 준다). 많으면 알리기만 한다."""
+    most = max((len(c["direct_files"]) for c in checks_by_agent.values()), default=0)
+    if most > DIRECT_READ_WARN_LIMIT:
+        print(
+            f"!! MANY WITHHELD FILES — 리뷰어가 직접 읽어야 하는 파일이 {most}개입니다"
+            f"(> {DIRECT_READ_WARN_LIMIT}).\n"
+            "   다 읽지 못한 리뷰는 완료로 세지 않습니다. changeset 을 나눠 다시 --prepare 하세요.",
+            file=sys.stderr,
+        )
 
 
 def _warn_large_changeset(change_infos, batch_size):
@@ -1237,8 +1308,9 @@ def prepare_session(change_infos, config):
     os.makedirs(prompts_dir, exist_ok=True)
 
     invocations = []
+    checks_by_agent = {}
     for agent in config["agents"]:
-        body = build_agent_prompt_body(
+        body, checks = build_agent_prompt(
             agent, change_infos,
             config["max_file_size"], config["max_prompt_size"],
         )
@@ -1251,7 +1323,13 @@ def prepare_session(change_infos, config):
             "subagent_type": _subagent_type(agent),
             "prompt_file": os.path.abspath(prompt_path),
             "output_file": os.path.abspath(output_path),
+            # Counts only: main copies this dict into the Workflow args. The codes the
+            # disk check compares are in the state file's `read_checks`.
+            "read_pages": len(checks["pages"]),
+            "read_files": len(checks["direct_files"]),
         })
+        checks_by_agent[agent] = checks
+    _warn_many_direct_reads(checks_by_agent)
 
     # Router safety: compute agents the router cannot drop.
     forced_agents, forced_reasons = compute_forced_agents(
@@ -1304,6 +1382,7 @@ def prepare_session(change_infos, config):
         "agents_forced_reasons": forced_reasons,
         "agents_skipped": [],
         "subagent_invocations": invocations,
+        "read_checks": checks_by_agent,
         "agents_pending": [inv["name"] for inv in invocations],
         "agents_success": [],
         "agents_fatal": [],
@@ -1350,22 +1429,12 @@ def prepare_session(change_infos, config):
 def _default_branch_ref():
     """Best-effort `origin/<default>` ref, or None when it cannot be resolved.
 
-    `_git` is a thin `subprocess.run` wrapper that does NOT swallow exceptions,
-    so the try/except is load-bearing, not decoration: without it a missing git
-    binary (`FileNotFoundError`) or a timeout (`subprocess.TimeoutExpired`)
-    propagates through `warn_if_committed_work_is_missing` →
-    `collect_change_infos` → `main`, crashing the default `--prepare` — the most
-    common entry point — for the sake of an advisory. Every other git helper in
-    this file absorbs the same way; this one is not an exception to that rule.
+    Which ref that is lives in `_shared/git_probe.default_branch_ref` (one answer for
+    every orchestrator). The try/except stays here and is load-bearing: this runs for an
+    advisory on the default `--prepare`, so nothing it raises may stop the review.
     """
     try:
-        r = _git(["git", "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"])
-        if r.returncode == 0 and r.stdout.strip():
-            return r.stdout.strip().replace("refs/remotes/", "", 1)
-        for name in ("origin/main", "origin/master"):
-            r = _git(["git", "rev-parse", "--verify", "--quiet", name])
-            if r.returncode == 0 and r.stdout.strip():
-                return name
+        return _git_probe.default_branch_ref(os.getcwd())
     except Exception as e:  # noqa: BLE001
         debug_log(f"default branch ref resolution failed: {e}")
     return None
@@ -1423,7 +1492,7 @@ def _source_files_missing_from_changeset(all_paths):
     return [p for p in router_safety.source_files(branch_files) if p not in seen]
 
 
-def warn_if_committed_work_is_missing(files):
+def warn_if_committed_work_is_missing(files, explicit=False):
     """Warn when the default (working-tree) changeset omits committed branch work.
 
     The default `--prepare` collects staged + unstaged + untracked — i.e. only
@@ -1436,6 +1505,10 @@ def warn_if_committed_work_is_missing(files):
     Measured on this repo: right after committing, the default path collected 0
     files while `--branch origin/main` collected 6.
 
+    `explicit` is the same check for a list of paths the caller typed. Two things go
+    missing there: changed files nobody listed, and — for the listed ones — the diff of
+    what is already committed, because this path only diffs the working tree.
+
     Advisory only — never blocks, never changes the changeset. Silent on any git
     failure: a review must not fail because the warning could not be computed.
     """
@@ -1443,12 +1516,22 @@ def warn_if_committed_work_is_missing(files):
     if not base:
         return
     branch_files = set(get_git_branch_diff_files(base))
-    missing = sorted(branch_files - set(files))
+    # A typed path may be absolute or `./`-prefixed; the branch diff is repo-relative.
+    root = _git_probe._repo_root(os.getcwd()) if explicit else None
+    given = {os.path.relpath(os.path.realpath(f), os.path.realpath(root)) for f in files} if root else set(files)
+    missing = sorted(branch_files - given)
+    if explicit and (committed := sorted(branch_files & given)):
+        print(
+            f"\n⚠️  지정한 파일 중 {len(committed)}개는 이 브랜치가 {base} 대비 이미 커밋한 변경이 "
+            "있습니다. 경로를 지정한 리뷰에는 커밋하지 않은 수정만 diff 로 실립니다.",
+            file=sys.stderr,
+        )
     if not missing:
         return
+    scope = "지정한 파일" if explicit else "기본 changeset 은 미커밋 변경분"
     print(
         f"\n⚠️  이 브랜치는 {base} 대비 {len(branch_files)}개 파일이 변경됐지만, "
-        f"기본 changeset 은 미커밋 변경분 {len(files)}개만 담습니다 "
+        f"{scope} {len(files)}개만 담습니다 "
         f"— {len(missing)}개가 리뷰에서 빠집니다.",
         file=sys.stderr,
     )
@@ -1461,6 +1544,21 @@ def warn_if_committed_work_is_missing(files):
         "그러지 않으면 리뷰되지 않은 코드에 대해 'Critical 0' 이 나옵니다.\n",
         file=sys.stderr,
     )
+
+
+def warn_if_only_review_reports(files):
+    """Warn when every file is a review report — the sign of a wrong scope.
+
+    Reports live in `.review/` (never committed) now and in `review/` in older history, so
+    this fires for a path typed by hand or a range into that history. Reviewers then grade
+    earlier reviews and answer "Critical 0" about code they never saw.
+    """
+    if files and all(f.startswith(("review/", ".review/")) for f in map(os.path.normpath, files)):
+        print(
+            f"\n⚠️  리뷰 대상 {len(files)}개가 모두 리뷰 산출물(`review/` · `.review/`)입니다. "
+            "코드는 하나도 들어 있지 않으니 범위를 다시 확인하세요.\n",
+            file=sys.stderr,
+        )
 
 
 def _aggregate_omission_note(rels, room):
@@ -1503,37 +1601,15 @@ def _aggregate_omission_note(rels, room):
 def collect_change_infos(args, config):
     """Resolve args into a flat list of change_info dicts. May return empty.
 
-    The scope flags are an if/elif chain, so `--commit`/`--range`/`--branch`
-    each make `--files` unreachable. That used to happen in silence, and it cost
-    a whole review round: after committing, `--branch` is required for the diff
-    base, so `--branch … --files <sources>` is the natural command — and the
-    file list was discarded. The branch diff then consisted of the *previous*
-    round's committed review artifacts, so fourteen reviewers examined `.md`
-    reports instead of the code, and reported nothing wrong. It was caught by a
-    reviewer noticing the changeset, not by the tool.
-
-    Precedence is left as it is (a scope flag wins) because other callers depend
-    on it; what changes is that the discard is now impossible to miss.
-    `consistency_orchestrator` avoids the whole question with
-    `add_mutually_exclusive_group` — the better shape, and a follow-up.
+    `main` rejects a scope flag given together with paths, so at most one branch below has
+    anything to do. They used to be accepted together and the paths were dropped: after
+    committing, `--branch … --files <sources>` is the natural command, the branch diff then
+    held only the previous round's committed review reports, and fourteen reviewers read
+    those instead of the code and found nothing (NERV Task `CLE-T-3F9C38`).
     """
     files = []
     diff_getter = None
     content_getter = None
-
-    scope_flag = next((n for n in ("commit", "range", "branch")
-                       if getattr(args, n, None)), None)
-    if scope_flag and getattr(args, "files", None):
-        ignored = list(args.files)
-        print(
-            f"!! --files IGNORED ({len(ignored)} path(s)) — --{scope_flag} takes "
-            f"precedence and defines the changeset by itself.\n"
-            f"!! Drop --{scope_flag} to review exactly the paths you listed, or "
-            f"drop --files to silence this.\n"
-            f"!! ignored: {', '.join(ignored[:5])}"
-            f"{' …' if len(ignored) > 5 else ''}",
-            file=sys.stderr,
-        )
 
     if args.commit:
         commit = args.commit
@@ -1560,6 +1636,7 @@ def collect_change_infos(args, config):
                 files.extend(get_directory_files(f))
             else:
                 files.append(f)
+        warn_if_committed_work_is_missing(files, explicit=True)
 
     else:
         files = get_git_diff_files(staged_only=args.staged)
@@ -1572,6 +1649,8 @@ def collect_change_infos(args, config):
             # committed work" is not news. Only the argument-free default —
             # where the scope was inferred — earns the advisory.
             warn_if_committed_work_is_missing(files)
+
+    warn_if_only_review_reports(files)
 
     filtered = []
     for f in files:
@@ -1648,14 +1727,20 @@ def main():
                              "state frozen at its prepare-time snapshot.")
     parser.add_argument("--verify-coverage", type=str, metavar="SESSION_DIR",
                         help="Exit 1 if any agents_forced (router_safety whitelist) reviewer "
-                             "left no report on disk. Call before finalising SUMMARY.")
+                             "left no report on disk, or one that skipped part of its prompt. "
+                             "Call before finalising SUMMARY.")
     parser.add_argument("--fallback", action="store_true",
                         help="With --apply-routing: treat as router failure (fallback to "
                              "all reviewers, routing_status=skipped + reason).")
-    parser.add_argument("--commit", type=str, metavar="HASH")
-    parser.add_argument("--range", type=str, metavar="FROM..TO")
-    parser.add_argument("--branch", type=str, metavar="BRANCH")
-    parser.add_argument("--staged", action="store_true")
+    # Each of these defines the changeset by itself, so two of them cannot both be
+    # honoured. `default=[]` is what lets argparse accept a positional in the group.
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--commit", type=str, metavar="HASH")
+    scope.add_argument("--range", type=str, metavar="FROM..TO")
+    scope.add_argument("--branch", type=str, metavar="BRANCH")
+    scope.add_argument("--staged", action="store_true")
+    scope.add_argument("files", nargs="*", default=[],
+                       help="Files or directories to review. Only uncommitted edits get a diff.")
     parser.add_argument(
         "--route", type=str, choices=["auto", "all"], default="auto",
         help="auto (default): review-router selects a subset of reviewers. "
@@ -1663,9 +1748,12 @@ def main():
              "If REVIEW_AGENTS env var is set, the router is bypassed "
              "regardless of this flag (explicit user intent wins).",
     )
-    parser.add_argument("files", nargs="*")
 
-    args, _ = parser.parse_known_args()
+    args, extras = parser.parse_known_args()
+    # argparse takes one run of positionals; paths after a later option land here.
+    dropped = [e for e in extras if not e.startswith("-")]
+    if dropped:
+        parser.error(f"경로를 한곳에 모아 주세요. 읽지 못한 인자: {' '.join(dropped)}")
 
     if args.cli:
         print(
