@@ -476,5 +476,19 @@ export const carouselNodeMetadata: NodeComponentMetadata = {
       message: 'Mode must be either static or dynamic.',
     },
   ],
+  summaryTemplate: {
+    template: '{{layout|default:card}} · {{titleField}}',
+    variants: [
+      {
+        when: 'length(buttons) > 0',
+        template: '{{layout|default:card}} · {{buttons.length}} buttons',
+      },
+      // `titleField` belongs to dynamic mode only.
+      {
+        when: 'mode == static',
+        template: '{{layout|default:card}} · {{items.length}} items',
+      },
+    ],
+  },
   validateConfig: validateCarouselConfig,
 };

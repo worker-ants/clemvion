@@ -1,5 +1,5 @@
 import { ZodSchema } from 'zod';
-import type { WarningRule } from '@workflow/node-summary';
+import type { SummaryTemplateSpec, WarningRule } from '@workflow/node-summary';
 import type { GraphWarningRule } from './graph-warning-rule';
 import { NodeCategory } from '../../modules/nodes/entities/node.entity';
 import {
@@ -46,17 +46,6 @@ export interface NodePort {
 export interface NodePorts {
   inputs: NodePort[];
   outputs: NodePort[];
-}
-
-/**
- * Structured form of `summaryTemplate` — pairs a template string with an
- * optional warning predicate so nodes can declare "template + when to flag as
- * misconfigured" in one place.
- */
-export interface SummaryTemplateSpec {
-  template: string;
-  warnWhen?: string;
-  warnMessage?: string;
 }
 
 /**
@@ -138,7 +127,8 @@ export interface NodeComponentMetadata {
   dynamicPorts?: DynamicPortsSpec;
   /**
    * Canvas summary template referenced by spec §1.4. Supports either a bare
-   * template string or a structured spec with a warning predicate.
+   * template string or a structured spec with conditional formats
+   * (`variants`) and a warning predicate.
    *
    * Template syntax:
    *  - `{{path}}`                — interpolates `config.path`
@@ -146,6 +136,9 @@ export interface NodeComponentMetadata {
    *  - `{{path.length}}`         — array length
    *  - `{{path|upper}}`          — filters: `upper`, `lower`
    *  - `{{path|default:GET}}`    — default value when path is missing/empty
+   *
+   * `variants` is a list of `{ when, template }`. The first entry whose `when`
+   * (same grammar as `WarningRule.when`) holds replaces `template`.
    *
    * `warnWhen` syntax (any truthy match marks the summary as a warning):
    *  - `!path` / `!path.length`  — negation / empty-check

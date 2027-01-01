@@ -11,6 +11,8 @@ import {
   CHART_DATA_SHAPE,
   carouselNodeConfigSchema,
   templateNodeConfigSchema,
+  TEMPLATE_MAX_LENGTH,
+  TEMPLATE_TOO_LONG_MESSAGE,
   formNodeConfigSchema,
 } from '../../../presentation/_shared/schemas';
 import type {
@@ -208,6 +210,10 @@ function checkRenderToolSemanticIssues(
       const content = payload.content as string | undefined;
       if (!content || typeof content !== 'string' || content.trim() === '') {
         issues.push('template.content must be a non-empty string');
+      } else if (content.length > TEMPLATE_MAX_LENGTH) {
+        // The tool's body key is `content`, so the schema's `template` limit
+        // does not cover it (REQ-TEMPLATE-020).
+        issues.push(`template.content: ${TEMPLATE_TOO_LONG_MESSAGE}`);
       }
       break;
     }

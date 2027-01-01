@@ -320,5 +320,18 @@ export const tableNodeMetadata: NodeComponentMetadata = {
       message: 'Mode must be either static or dynamic.',
     },
   ],
+  summaryTemplate: {
+    template: '{{columns.length}} columns',
+    variants: [
+      {
+        when: 'length(buttons) > 0',
+        template: '{{columns.length}} columns · {{buttons.length}} buttons',
+      },
+      {
+        when: 'pagination',
+        template: '{{columns.length}} columns · pagination',
+      },
+    ],
+  },
   validateConfig: validateTableConfig,
 };

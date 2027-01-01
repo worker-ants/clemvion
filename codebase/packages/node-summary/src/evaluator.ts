@@ -331,6 +331,12 @@ export function renderTemplate(template: string, config: NodeConfig): string {
   });
 }
 
+/** Template of the first matching variant, or the base template. */
+function selectTemplate(spec: SummaryTemplateSpec, config: NodeConfig): string {
+  const matched = spec.variants?.find((v) => evaluateWhen(v.when, config));
+  return (matched ?? spec).template;
+}
+
 export interface RenderedSummary {
   text: string;
   isWarning: boolean;
@@ -339,7 +345,8 @@ export interface RenderedSummary {
 /**
  * Render a {@link SummaryTemplateSpec} into the `{ text, isWarning }` shape
  * the canvas card consumes. Returns `null` for missing spec so callers can
- * fall back to a per-type default.
+ * fall back to a per-type default. The format is the first matching entry of
+ * `variants`, or `template` when none matches.
  *
  * `WarningRule[]` (the SSOT) is layered on top by the frontend
  * `getConfigSummary` helper — this function only handles the legacy
@@ -353,9 +360,9 @@ export function renderSummaryTemplate(
   if (typeof spec === 'string') {
     return { text: renderTemplate(spec, config), isWarning: false };
   }
+  const text = renderTemplate(selectTemplate(spec, config), config);
   if (spec.warnWhen && evaluateWhen(spec.warnWhen, config)) {
-    const message = spec.warnMessage ?? renderTemplate(spec.template, config);
-    return { text: `⚠ ${message}`, isWarning: true };
+    return { text: `⚠ ${spec.warnMessage ?? text}`, isWarning: true };
   }
-  return { text: renderTemplate(spec.template, config), isWarning: false };
+  return { text, isWarning: false };
 }
