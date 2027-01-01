@@ -25,6 +25,7 @@ import {
   SLASH_HELP_DEFAULTS,
 } from '../../shared/language-hint-defaults';
 import { SlackClient } from './slack-client';
+import { checkSlackResponseUrl } from './slack-response-url';
 import { isSopCallbackData } from '../../shared/sop-card';
 import { renderSlackEvent, escapeSlackMrkdwn } from './slack-message.renderer';
 import {
@@ -281,6 +282,9 @@ export class SlackAdapter implements NativeFormAdapter {
    * 하여 메시지를 "선택 완료" 로 갱신한다 (1시간 유효, response_url 자체가 인증된 URL —
    * botToken 불필요). responseUrl 부재 / button 외 command 면 noop.
    *
+   * `response_url` 은 인바운드 본문에서 온 값이라 Slack 주소({@link checkSlackResponseUrl})가 아니면 요청하지 않고
+   * 경고만 남긴다. 리다이렉트도 따라가지 않는다.
+   *
    * SOP 확인 카드 · 선택지 버튼(`sc:` · `sp:`)은 예외다. 카드 문구(`section` 블록)를 남기고 `actions` 블록만
    * `<sopSelectedPrefix> <누른 버튼 글자>` 한 줄의 `context` 블록으로 바꾼다
    * ([Slack 어댑터 — 발송 「SOP 확인 카드와 선택지」](CLE-CHAT-SLACK-OUTBOUND#sop-확인-카드와-선택지)).
@@ -291,6 +295,13 @@ export class SlackAdapter implements NativeFormAdapter {
     config: ChatChannelConfig,
   ): Promise<void> {
     if (!update.responseUrl || update.command.kind !== 'button_callback') {
+      return;
+    }
+    const check = checkSlackResponseUrl(update.responseUrl);
+    if (!check.allowed) {
+      this.logger.warn(
+        `ackInteraction response_url 이 Slack 주소가 아니라 요청하지 않음: ${check.target}`,
+      );
       return;
     }
     let payload: Record<string, unknown>;
@@ -319,6 +330,7 @@ export class SlackAdapter implements NativeFormAdapter {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload),
+        redirect: 'error',
       });
     } catch (err) {
       this.logger.warn(
