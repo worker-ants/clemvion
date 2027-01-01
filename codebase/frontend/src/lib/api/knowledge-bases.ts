@@ -96,6 +96,9 @@ export type EntityType =
   | "event"
   | "other";
 
+/** Entity 목록의 정렬 허용 값(CLE-KB-MANAGE 「API」). */
+export type EntitySortField = "name" | "type" | "mention_count";
+
 export interface GraphEntity {
   id: string;
   name: string;
@@ -336,6 +339,8 @@ export const knowledgeBasesApi = {
       limit?: number;
       search?: string;
       type?: EntityType;
+      sort?: EntitySortField;
+      order?: "asc" | "desc";
     },
   ) {
     const { data } = await apiClient.get(`/knowledge-bases/${kbId}/entities`, {

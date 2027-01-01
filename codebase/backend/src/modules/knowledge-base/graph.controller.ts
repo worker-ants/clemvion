@@ -25,7 +25,6 @@ import {
   ApiForbiddenResponse,
   ApiNotFoundResponse,
 } from '@nestjs/swagger';
-import { ENTITY_TYPES } from './entities/entity.entity';
 import {
   ApiAcceptedWrappedResponse,
   ApiOkPaginatedResponse,
@@ -45,7 +44,10 @@ import {
   KbReExtractDocumentAcceptedDto,
 } from './dto/responses/knowledge-base-response.dto';
 import { WorkspaceId } from '../../common/decorators';
-import { PaginationQueryDto } from '../../common/dto/pagination.dto';
+import {
+  ListGraphEntitiesQueryDto,
+  ListGraphRelationsQueryDto,
+} from './dto/list-graph-query.dto';
 
 /**
  * graph 모드 KB 의 그래프 도메인(entity / relation / re-extract / 시각화 / 통계) 라우트를
@@ -128,15 +130,9 @@ export class GraphController {
   @ApiOperation({
     summary: 'Entity 목록 (graph 모드)',
     description:
-      'graph 모드 KB 의 entity 목록. mention_count desc 정렬. type 필터 / name·display_name 검색 지원.',
+      'graph 모드 KB 의 entity 목록. 기본 정렬은 mention_count desc. type 필터 / name·display_name 검색 지원.',
   })
   @ApiParam({ name: 'id', description: '지식 베이스 UUID', format: 'uuid' })
-  @ApiQuery({
-    name: 'type',
-    required: false,
-    enum: ENTITY_TYPES,
-    description: 'entity type 필터',
-  })
   @ApiOkPaginatedResponse(GraphEntityDto, {
     description: 'Entity 목록 + 페이지네이션 메타',
   })
@@ -146,15 +142,9 @@ export class GraphController {
   async listEntities(
     @Param('id', ParseUUIDPipe) id: string,
     @WorkspaceId() workspaceId: string,
-    @Query() query: PaginationQueryDto,
-    @Query('type') type?: string,
+    @Query() query: ListGraphEntitiesQueryDto,
   ) {
-    return this.graphQueryService.listEntities(id, workspaceId, {
-      page: query.page,
-      limit: query.limit,
-      search: query.search,
-      type,
-    });
+    return this.graphQueryService.listEntities(id, workspaceId, query);
   }
 
   @Get('entities/:entityId')
@@ -203,7 +193,7 @@ export class GraphController {
   @ApiOperation({
     summary: 'Relation 목록 (graph 모드)',
     description:
-      'weight desc 정렬. predicate / head·tail entity name 검색 지원.',
+      '기본 정렬은 weight desc. predicate / head·tail entity name 검색 지원.',
   })
   @ApiParam({ name: 'id', description: '지식 베이스 UUID', format: 'uuid' })
   @ApiOkPaginatedResponse(GraphRelationDto, {
@@ -215,7 +205,7 @@ export class GraphController {
   async listRelations(
     @Param('id', ParseUUIDPipe) id: string,
     @WorkspaceId() workspaceId: string,
-    @Query() query: PaginationQueryDto,
+    @Query() query: ListGraphRelationsQueryDto,
   ) {
     return this.graphQueryService.listRelations(id, workspaceId, query);
   }
