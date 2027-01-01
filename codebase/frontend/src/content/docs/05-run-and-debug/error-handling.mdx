@@ -149,7 +149,7 @@ EXECUTION_MAX_ACTIVE_RUNNING_MS=3600000
 
 ## cancelled 상태와 에러 정책
 
-**외부 abort**(병렬 분기 실패의 `cancel-others-on-fail` 또는 사용자 Stop 버튼)로 노드가 중단되면 `NodeExecution.status`는 `failed`가 아닌 **`cancelled`**로 기록돼요.
+**외부 abort**(병렬 분기 실패의 `cancel-others-on-fail` 또는 사용자가 누른 `중지` 버튼)로 노드가 중단되면 `NodeExecution.status`는 `failed`가 아닌 **`cancelled`**로 기록돼요.
 
 - `cancelled` 노드는 에러 정책이 적용되지 않아요. 재시도·Skip·Default Output·Error Port 분기 모두 실행되지 않고 즉시 중단돼요.
 - 타임라인에서 별도 `cancelled` 상태로 표시되어 실패와 구분돼요.

@@ -399,7 +399,7 @@ describe("SchedulesPage — RBAC", () => {
     ).toBe("14");
   });
 
-  it("Viewer: Add schedule·toggle·edit·delete 모두 비표시. Run now 는 노출", async () => {
+  it("Viewer: Add schedule·toggle·edit·delete·Run now 모두 비표시", async () => {
     setRole("viewer");
     mockSchedulesResponse(row());
     await renderPage();
@@ -419,10 +419,10 @@ describe("SchedulesPage — RBAC", () => {
     expect(
       screen.queryByRole("button", { name: /^delete$/i }),
     ).toBeNull();
-    // Run now 는 viewer 도 가능
+    // 서버가 편집자 이상에게만 허용한다. 뷰어가 누르면 403 이었다(CLE-T-4FAN40).
     expect(
-      screen.getByRole("button", { name: /run now/i }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: /run now/i }),
+    ).toBeNull();
   });
 });
 

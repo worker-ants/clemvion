@@ -1095,16 +1095,16 @@ export default function SchedulesPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={runNowMutation.isPending}
-                          onClick={() => runNowMutation.mutate(schedule.id)}
-                        >
-                          <Play className="mr-1 h-3 w-3" />
-                          {t("schedules.runNow")}
-                        </Button>
                         <RoleGate minRole="editor">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={runNowMutation.isPending}
+                            onClick={() => runNowMutation.mutate(schedule.id)}
+                          >
+                            <Play className="mr-1 h-3 w-3" />
+                            {t("schedules.runNow")}
+                          </Button>
                           <Button
                             variant="outline"
                             size="sm"

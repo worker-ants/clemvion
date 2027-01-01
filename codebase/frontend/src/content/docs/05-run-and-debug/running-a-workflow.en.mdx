@@ -22,9 +22,9 @@ Choosing `Run with Input` opens the test-input dialog.
 
 <Steps>
   <Step>Type test data into the JSON editor. Validation happens live.</Step>
-  <Step>Use the `Load from History` dropdown to import input from a previous execution. Values detected as credentials arrive masked as `***`; running as-is would submit that literal string, so Run stays disabled while a mask remains. Replace it with the real value to unblock.</Step>
+  <Step>Use the `Load from History` button to import input from a previous execution. Values detected as credentials arrive masked as `***`; running as-is would submit that literal string, so Run stays disabled while a mask remains. Replace it with the real value to unblock.</Step>
   <Step>Save frequently used inputs with a name to reuse them with one click.</Step>
-  <Step>Hit `Run ▶` to start.</Step>
+  <Step>Hit `Run` to start.</Step>
 </Steps>
 
 <Example title="Run-with-Input JSON example">
@@ -45,7 +45,7 @@ Save frequently used test inputs as **datasets** and reload them in one click on
 
 ### Save as Dataset
 
-Click the `Save` button in the top-right corner of the `Run with Input` dialog to store the current JSON as a dataset.
+Click the `Save as Dataset` button in the `Run with Input` dialog, enter a name, and click `Save dataset` to store the current JSON as a dataset.
 
 <FieldTable rows={[
   { name: "Name", type: "Required", description: "Identifies the dataset. Must be unique among your datasets for this workflow." },
@@ -82,7 +82,7 @@ Great when you want to iterate on a single debug target.
 
 <Steps>
   <Step>Select the starting node on the canvas.</Step>
-  <Step>Right-click the node → choose `Run from here`.</Step>
+  <Step>Open the menu next to the toolbar's `Run` button and choose `Run from Selected`.</Step>
   <Step>The input that node received last time is auto-filled. You can edit it manually.</Step>
   <Step>Only the selected node and its downstream graph execute.</Step>
 </Steps>
@@ -121,11 +121,13 @@ A **trigger** is the condition that starts a workflow. The editor's Run button a
 
 ## Watching execution status
 
-Starting a run shows a status bar at the top of the editor.
+While a run is in progress, the Run button in the editor's top toolbar is disabled and shows `Running...`. A separate `Stop` button appears to its left.
 
 ```
-▶ Running...   0.5s elapsed    [■ Stop]
+[■ Stop]  [Running... ▾]
 ```
+
+While the run waits for input, the Run button reads `Run` again and the `Stop` button stays.
 
 - Currently running node: blue pulsing border
 - Completed node: green check + elapsed time

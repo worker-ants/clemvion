@@ -17,7 +17,7 @@ code: ["codebase/frontend/src/components/editor/run-results", "codebase/frontend
 
 <div className="my-4 overflow-hidden rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))/0.3] text-sm">
   <div className="flex items-center justify-between border-b border-[hsl(var(--border))] px-4 py-2 text-xs text-[hsl(var(--muted-foreground))]">
-    <span>🔄 Running... · 3/10 nodes</span>
+    <span>🔄 실행 중... · 3/10 노드</span>
     <span>[−] [✕]</span>
   </div>
   <div className="flex min-h-[160px] divide-x divide-[hsl(var(--border))]">
@@ -61,7 +61,7 @@ code: ["codebase/frontend/src/components/editor/run-results", "codebase/frontend
 ]} />
 
 <Callout type="note">
-**cancelled 상태**: 병렬 분기의 `cancel-others-on-fail` 또는 사용자 Stop 버튼으로 노드가 외부에서 중단되면 `failed`가 아닌 `cancelled`로 표시돼요. 에러 정책(Retry, Skip 등)이 적용되지 않는 별도 terminal 상태예요. 결과 상세 상단에 **Cancelled** 배지가 붙어요. 출력과 에러가 모두 비어 있는 취소 노드에는 오류 탭이 나오지 않으니 배지로 취소를 확인하세요.
+**cancelled 상태**: 병렬 분기의 `cancel-others-on-fail` 또는 사용자가 누른 `중지` 버튼으로 노드가 외부에서 중단되면 `failed`가 아닌 `cancelled`로 표시돼요. 에러 정책(Retry, Skip 등)이 적용되지 않는 별도 terminal 상태예요. 결과 상세 상단에 **Cancelled** 배지가 붙어요. 출력과 에러가 모두 비어 있는 취소 노드에는 오류 탭이 나오지 않으니 배지로 취소를 확인하세요.
 </Callout>
 
 타임라인 항목을 클릭하면 오른쪽 상세 뷰에 해당 노드의 결과가 표시돼요.
@@ -310,7 +310,7 @@ dry-run 은 서브 워크플로우(동기·비동기) 안까지 이어져요. �
 ## 노드별 입출력 확인 팁
 
 - **실행 전체의 결과 값**: 실행이 끝나면 결과는 **마지막 노드의 Output 그대로**예요. 객체일 수도 있고 배열 · 숫자 · 문자열일 수도 있어요. 마지막 노드에 출력이 없으면 `{}` 예요. 다음 노드의 `$node["노드 이름"].output` 으로 읽는 값과 같아요.
-- **Copy 버튼**: 상세 뷰의 Input/Output 탭에서 `Copy Input`, `Copy Output` 버튼으로 JSON을 복사할 수 있어요. 그대로 Run with Input에 붙여넣으면 재현 실험이 쉬워요.
+- **Copy 버튼**: 상세 뷰의 Input/Output 탭에서 `Copy Input`, `Copy Output` 버튼으로 JSON을 복사할 수 있어요. 그대로 `입력과 함께 실행` 대화상자에 붙여넣으면 재현 실험이 쉬워요.
 - **이 입력으로 다시 실행**: 인-에디터 히스토리 패널에서 항목을 클릭해 결과를 드로어에 불러온 뒤, 드로어의 **재실행** 버튼을 눌러 해당 실행의 입력값으로 새 실행을 시작할 수 있어요.
 - **Presentation 노드 Preview**: Table·Chart·Carousel·Template은 JSON이 아닌 렌더링된 프리뷰를 제공해요. 결과 JSON은 같은 화면의 Output 탭에 있어요.
 
