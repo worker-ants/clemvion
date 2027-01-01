@@ -25,7 +25,7 @@ What it checks, read with a YAML parser:
      if the overlay sets one, else the base value) still follows the formula.
 
 Scope of (3) — narrower than "any kustomize overlay". It understands the patch
-forms this repository uses today: a YAML file in the overlay directory that is
+forms this repository uses today: a `*.yaml` file in the overlay directory that is
 itself a `ConfigMap backend-config` or `Deployment backend` (strategic merge),
 and inline `patches[].patch` strings in `kustomization.yaml` that are either a
 strategic-merge document or a JSON6902 op list whose `target` names the
@@ -33,11 +33,18 @@ resource. A form it does not understand (a `configMapGenerator` literal, a
 remote base, a component) is not parsed. To keep that from passing silently, an
 overlay whose non-comment lines mention either key but yields no parsed value
 for it fails with "unrecognized form".
+
+Overlay files must end in `.yaml`. `harness-checks.yml` lists `k8s/overlays/*/*.yaml`,
+so an edit to a `.yml` file would not run this suite; an overlay that has one fails.
+A `.yml` entry in that list is not an option while no such file exists, because
+`test_required_check_skip_jobs.py` rejects an entry that matches nothing.
 """
 from __future__ import annotations
 
 import math
+import tempfile
 import unittest
+from pathlib import Path
 
 import yaml
 
@@ -66,6 +73,7 @@ def expected_termination_seconds(grace_ms: int) -> int:
 
 
 def _dig_mapping_or_empty(obj: object, *keys: str) -> dict:
+    """The mapping at `obj[key]...`, or `{}` when a step is missing or not a mapping."""
     node = obj
     for key in keys:
         node = node.get(key) if isinstance(node, dict) else None
@@ -149,6 +157,11 @@ def overlay_values(files: dict[str, str]) -> tuple[object | None, object | None]
 
 
 def mentions(files: dict[str, str], key: str) -> bool:
+    """Does any overlay file name `key` outside a whole-line comment?
+
+    Errs toward True on purpose: a trailing comment and a file other than
+    `kustomization.yaml` both count, so an overlay that names a key in a place
+    nothing parsed fails instead of passing on the base value."""
     return any(
         key in line
         for text in files.values()
@@ -173,11 +186,14 @@ def effective_pair(
     return grace_ms, seconds
 
 
-def mismatch_message(overlay: str, grace_ms: int, seconds: int) -> str:
+def mismatch(where: str, grace_ms: int, seconds: int) -> str | None:
+    """None when the pair follows the formula, else the failure message."""
+    expected = expected_termination_seconds(grace_ms)
+    if seconds == expected:
+        return None
     return (
-        f"k8s/overlays/{overlay}: effective {TERMINATION_KEY}={seconds} but "
-        f"{GRACE_KEY}={grace_ms} needs ceil({grace_ms}/1000)+{DRAIN_MARGIN_SECONDS}. "
-        "Patch both values together."
+        f"{where}: effective {TERMINATION_KEY}={seconds} but {GRACE_KEY}={grace_ms} "
+        f"needs ceil({grace_ms}/1000)+{DRAIN_MARGIN_SECONDS}={expected}. Patch both values together."
     )
 
 
@@ -199,14 +215,27 @@ def base_values() -> tuple[int, int]:
     )
 
 
-def overlay_files() -> dict[str, dict[str, str]]:
+def overlay_files(root: Path = OVERLAYS_DIR) -> dict[str, dict[str, str]]:
+    """Overlay directory name → its `*.yaml` files. A `*.yml` file is an error (module docstring)."""
     found: dict[str, dict[str, str]] = {}
-    for directory in sorted(p for p in OVERLAYS_DIR.iterdir() if p.is_dir()):
+    for directory in sorted(p for p in root.iterdir() if p.is_dir()):
+        strays = sorted(f"{directory.name}/{f.name}" for f in directory.glob("*.yml"))
+        if strays:
+            raise ManifestShapeError(f"{', '.join(strays)}: overlay files must end in .yaml")
         found[directory.name] = {
-            f.name: f.read_text(encoding="utf-8")
-            for f in sorted([*directory.glob("*.yaml"), *directory.glob("*.yml")])
+            f.name: f.read_text(encoding="utf-8") for f in sorted(directory.glob("*.yaml"))
         }
     return found
+
+
+# A pair that follows the formula, as the base sets it, and another one an overlay could patch in.
+BASE_PAIR = (30000, 35)
+RAISED_GRACE_MS, RAISED_SECONDS = 60000, 65
+GRACE_PATCH = f"kind: ConfigMap\nmetadata: {{name: backend-config}}\ndata: {{{GRACE_KEY}: '{RAISED_GRACE_MS}'}}\n"
+TERMINATION_PATCH = (
+    "kind: Deployment\nmetadata: {name: backend}\n"
+    f"spec: {{template: {{spec: {{{TERMINATION_KEY}: {RAISED_SECONDS}}}}}}}\n"
+)
 
 
 class ExtractorBoundaryTest(unittest.TestCase):
@@ -229,13 +258,10 @@ class ExtractorBoundaryTest(unittest.TestCase):
                 parse_termination_seconds(bad, "x")
 
     def test_strategic_merge_file(self):
-        text = (
-            "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: backend-config}\n"
-            f"data: {{{GRACE_KEY}: '60000'}}\n---\n"
-            "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: backend}\n"
-            f"spec: {{template: {{spec: {{{TERMINATION_KEY}: 65}}}}}}\n"
+        self.assertEqual(
+            overlay_values({"patch.yaml": f"{GRACE_PATCH}---\n{TERMINATION_PATCH}"}),
+            (str(RAISED_GRACE_MS), RAISED_SECONDS),
         )
-        self.assertEqual(overlay_values({"patch.yaml": text}), ("60000", 65))
 
     def test_other_resource_is_ignored(self):
         text = f"kind: ConfigMap\nmetadata: {{name: frontend-config}}\ndata: {{{GRACE_KEY}: '1'}}\n"
@@ -245,76 +271,114 @@ class ExtractorBoundaryTest(unittest.TestCase):
         kustomization = (
             "patches:\n"
             "  - patch: |\n"
-            f"      - op: replace\n        path: {GRACE_OP_PATH}\n        value: '60000'\n"
+            f"      - op: replace\n        path: {GRACE_OP_PATH}\n        value: '{RAISED_GRACE_MS}'\n"
             "    target: {kind: ConfigMap, name: backend-config}\n"
             "  - patch: |\n"
-            f"      - op: add\n        path: {TERMINATION_OP_PATH}\n        value: 65\n"
+            f"      - op: add\n        path: {TERMINATION_OP_PATH}\n        value: {RAISED_SECONDS}\n"
             "    target: {kind: Deployment, name: backend}\n"
             "  - patch: |\n"
             f"      - op: replace\n        path: {GRACE_OP_PATH}\n        value: '1'\n"
             "    target: {kind: ConfigMap, name: frontend-config}\n"
         )
-        self.assertEqual(overlay_values({"kustomization.yaml": kustomization}), ("60000", 65))
+        self.assertEqual(overlay_values({"kustomization.yaml": kustomization}), (str(RAISED_GRACE_MS), RAISED_SECONDS))
 
     def test_inline_strategic_merge(self):
         kustomization = (
             "patches:\n"
             "  - patch: |\n"
             "      kind: ConfigMap\n      metadata: {name: backend-config}\n"
-            f"      data: {{{GRACE_KEY}: '60000'}}\n"
+            f"      data: {{{GRACE_KEY}: '{RAISED_GRACE_MS}'}}\n"
         )
-        self.assertEqual(overlay_values({"kustomization.yaml": kustomization}), ("60000", None))
+        self.assertEqual(overlay_values({"kustomization.yaml": kustomization}), (str(RAISED_GRACE_MS), None))
 
     def test_mentions_skips_comment_lines(self):
         self.assertFalse(mentions({"a.yaml": f"# {GRACE_KEY} is set in base\n"}, GRACE_KEY))
         self.assertTrue(mentions({"a.yaml": f"  - {GRACE_KEY}=60000\n"}, GRACE_KEY))
 
-    def test_effective_pair_detects_one_sided_patch(self):
-        patch = f"kind: ConfigMap\nmetadata: {{name: backend-config}}\ndata: {{{GRACE_KEY}: '60000'}}\n"
-        grace_ms, seconds = effective_pair(30000, 35, {"patch.yaml": patch}, "o")
-        self.assertEqual((grace_ms, seconds), (60000, 35))
-        self.assertNotEqual(seconds, expected_termination_seconds(grace_ms))
+    def test_mentions_counts_a_trailing_comment_and_any_file(self):
+        self.assertTrue(mentions({"a.yaml": f"replicas: 2  # see {GRACE_KEY}\n"}, GRACE_KEY))
+        self.assertTrue(mentions({"kustomization.yaml": "", "secret.yaml": f"x: {GRACE_KEY}\n"}, GRACE_KEY))
 
-    def test_effective_pair_rejects_unparsed_generator_form(self):
-        kustomization = f"configMapGenerator:\n  - name: backend-config\n    literals:\n      - {GRACE_KEY}=60000\n"
-        with self.assertRaises(ManifestShapeError):
-            effective_pair(30000, 35, {"kustomization.yaml": kustomization}, "o")
+    def test_mismatch_names_the_place_and_the_expected_value(self):
+        self.assertIsNone(mismatch("o", *BASE_PAIR))
+        for seconds in (BASE_PAIR[1] - 1, BASE_PAIR[1] + 1):
+            with self.subTest(seconds=seconds):
+                message = mismatch("k8s/overlays/o", BASE_PAIR[0], seconds)
+                self.assertIsNotNone(message)
+                self.assertIn("k8s/overlays/o", message)
+                self.assertIn(f"{TERMINATION_KEY}={seconds}", message)
+                self.assertIn(f"={BASE_PAIR[1]}.", message)
 
-    def test_effective_pair_passes_when_both_patched(self):
-        patch = (
-            f"kind: ConfigMap\nmetadata: {{name: backend-config}}\ndata: {{{GRACE_KEY}: '60000'}}\n---\n"
-            f"kind: Deployment\nmetadata: {{name: backend}}\nspec: {{template: {{spec: {{{TERMINATION_KEY}: 65}}}}}}\n"
+    def test_one_sided_patch_is_a_mismatch(self):
+        json6902 = (
+            "patches:\n  - patch: |\n"
+            f"      - op: replace\n        path: {GRACE_OP_PATH}\n        value: '{RAISED_GRACE_MS}'\n"
+            "    target: {kind: ConfigMap, name: backend-config}\n"
         )
-        grace_ms, seconds = effective_pair(30000, 35, {"patch.yaml": patch}, "o")
-        self.assertEqual(seconds, expected_termination_seconds(grace_ms))
+        for files, pair in (
+            ({"patch.yaml": GRACE_PATCH}, (RAISED_GRACE_MS, BASE_PAIR[1])),
+            ({"patch.yaml": TERMINATION_PATCH}, (BASE_PAIR[0], RAISED_SECONDS)),
+            ({"kustomization.yaml": json6902}, (RAISED_GRACE_MS, BASE_PAIR[1])),
+        ):
+            with self.subTest(files=files):
+                self.assertEqual(effective_pair(*BASE_PAIR, files, "o"), pair)
+                self.assertIsNotNone(mismatch("o", *pair))
 
-    def test_effective_pair_inherits_base_when_overlay_silent(self):
-        self.assertEqual(effective_pair(30000, 35, {"kustomization.yaml": "resources: []\n"}, "o"), (30000, 35))
+    def test_both_patched_follows_the_formula(self):
+        pair = effective_pair(*BASE_PAIR, {"patch.yaml": f"{GRACE_PATCH}---\n{TERMINATION_PATCH}"}, "o")
+        self.assertEqual(pair, (RAISED_GRACE_MS, RAISED_SECONDS))
+        self.assertIsNone(mismatch("o", *pair))
+
+    def test_overlay_that_sets_neither_inherits_the_base(self):
+        self.assertEqual(effective_pair(*BASE_PAIR, {"kustomization.yaml": "resources: []\n"}, "o"), BASE_PAIR)
+
+    def test_a_mention_nothing_parsed_is_rejected(self):
+        generator = (
+            "configMapGenerator:\n  - name: backend-config\n    literals:\n"
+            f"      - {GRACE_KEY}={RAISED_GRACE_MS}\n"
+        )
+        for files in (
+            {"kustomization.yaml": generator},
+            {"kustomization.yaml": f"resources: []  # {TERMINATION_KEY}\n"},
+            {"infra-redis.yaml": f"kind: ConfigMap\nmetadata: {{name: redis}}\ndata: {{note: {GRACE_KEY}}}\n"},
+        ):
+            with self.subTest(files=files), self.assertRaisesRegex(ManifestShapeError, "^o: .*unrecognized form"):
+                effective_pair(*BASE_PAIR, files, "o")
+
+    def test_a_malformed_patch_value_is_rejected(self):
+        patch = GRACE_PATCH.replace(str(RAISED_GRACE_MS), "30s")
+        with self.assertRaisesRegex(ManifestShapeError, "^o: .*'30s'"):
+            effective_pair(*BASE_PAIR, {"patch.yaml": patch}, "o")
+
+    def test_overlay_files_reads_yaml_and_rejects_yml(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            overlay = Path(tmp) / "staging"
+            overlay.mkdir()
+            (overlay / "kustomization.yaml").write_text("resources: []\n", encoding="utf-8")
+            (overlay / "notes.md").write_text(GRACE_KEY, encoding="utf-8")
+            self.assertEqual(
+                overlay_files(Path(tmp)), {"staging": {"kustomization.yaml": "resources: []\n"}}
+            )
+            (overlay / "patch.yml").write_text(GRACE_PATCH, encoding="utf-8")
+            with self.assertRaisesRegex(ManifestShapeError, "staging/patch.yml"):
+                overlay_files(Path(tmp))
 
 
 class TerminationGraceParityTest(unittest.TestCase):
 
     def test_base_pair_follows_formula(self):
-        grace_ms, termination = base_values()
-        self.assertEqual(
-            termination,
-            expected_termination_seconds(grace_ms),
-            f"k8s/base: {TERMINATION_KEY}={termination} but {GRACE_KEY}={grace_ms} "
-            f"needs ceil({grace_ms}/1000)+{DRAIN_MARGIN_SECONDS}",
-        )
+        self.assertIsNone(mismatch("k8s/base", *base_values()))
 
     def test_overlay_list_is_not_empty(self):
         # An empty list would make the per-overlay loop below pass vacuously.
         self.assertGreaterEqual(len(overlay_files()), 3)
 
     def test_each_overlay_effective_pair_follows_formula(self):
-        base_grace, base_termination = base_values()
+        base = base_values()
         for overlay, files in overlay_files().items():
+            where = f"k8s/overlays/{overlay}"
             with self.subTest(overlay=overlay):
-                grace_ms, seconds = effective_pair(
-                    base_grace, base_termination, files, f"k8s/overlays/{overlay}"
-                )
-                self.assertEqual(seconds, expected_termination_seconds(grace_ms), mismatch_message(overlay, grace_ms, seconds))
+                self.assertIsNone(mismatch(where, *effective_pair(*base, files, where)))
 
 
 if __name__ == "__main__":

@@ -2,19 +2,19 @@
 id: "CLE-UI-I18N-BACKEND"
 title: "다국어와 화면 문구 — 백엔드 문구 매핑"
 type: "convention"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-UI-I18N"
 ancestors: ["CLE-VISION", "CLE-UI", "CLE-UI-I18N"]
 area: "CLE-UI"
-content_hash: "d851dcd2079674eae8404b7d3120591f85cf84461a63a630459fa855959a6142"
+content_hash: "93bb2b3b5fb80098f14234b513f336cac680dbed2616423c161e177b42afe02d"
 read_as: "approved_fallback"
-task: "CLE-T-18ZV7W"
+task: "CLE-T-T4PXVZ"
 source_paths: []
-mirror_sha256: "79f80189a58221d0b45aa4919bb207c24f8f470add6d2729890cd73f3a02e574"
-etag: "sha256-1bda1a4e0c5925b2479db8a01792e1f386dc835d19ce303521149abad6a723cf"
+mirror_sha256: "952d1072a65a25827a1afc84875b82659f3ac4f4e647ccdda5a86a1816ca2fce"
+etag: "sha256-3368eb9ba7099751766db687b979e2c2eb90ace045d626cddbf8fb3c705a8b04"
 ---
 ## 개요
 
@@ -117,7 +117,7 @@ etag: "sha256-1bda1a4e0c5925b2479db8a01792e1f386dc835d19ce303521149abad6a723cf"
 - **표에 없는 코드는 서버 영문으로 폴백한다.** 에러 버블이 비지 않게 하려는 것이다. 서버 `message` 는 고정 문구라 예외 원문은 나가지 않는다.
 - **기각: 어시스턴트 코드를 `ERROR_KO` 에 더한다.** `ERROR_KO` 에는 한국어 템플릿만 있어 영어 로케일에서는 서버 영문이 보인다. 또 표시 면마다 문구를 따로 정하는 규칙 5 와 맞지 않는다. `LLM_CONNECTION_ERROR` · `LLM_OUTPUT_MALFORMED` 는 노드에서 `LLM_CALL_FAILED` 로 나타나서 노드용 표에 둘 이유도 없다([에러 코드 규약과 카탈로그 §6.17](../CLE-API/CLE-API-ERRCODES.md#617-llm-클라이언트-도메인-문서-참조)).
 - **기각: `backend-labels.ts` 안에 어시스턴트 전용 표를 둔다.** 이 표를 읽는 곳은 어시스턴트 에러 버블 하나라서 그 모듈에 두는 편이 찾기 쉽다.
-- **두 표의 코드 집합은 백엔드 테스트가 프론트엔드 리터럴을 읽어 맞춘다(2026-11-12).** 양쪽 테스트가 같은 코드 목록을 따로 적으면 한쪽의 표와 테스트를 함께 고쳤을 때 다른 쪽 테스트가 깨지지 않는다. 프론트엔드만 바꾼 변경에서도 백엔드 테스트(`workflow-assistant-stream-errors.spec.ts`)가 돌도록 그 프론트엔드 파일을 `backend-checks` 의 경로 목록에 올렸고(NERV Task `CLE-T-GXCJAB`) 하네스 테스트(`test_assistant_error_codes_ci_coverage.py`)가 등재를 고정한다.
+- **두 표의 코드 집합은 백엔드 테스트가 프론트엔드 리터럴을 읽어 맞춘다(2026-11-12).** 양쪽 테스트가 같은 코드 목록을 따로 적으면 한쪽의 표와 테스트를 함께 고쳤을 때 다른 쪽 테스트가 깨지지 않는다. 프론트엔드만 바꾼 변경에서도 백엔드 테스트(`workflow-assistant-stream-errors.spec.ts`)가 돌도록 그 프론트엔드 파일을 `backend-checks` 의 경로 목록에 올렸고(NERV Task `CLE-T-GXCJAB`) 하네스 테스트(`test_cross_stack_reads_ci_coverage.py`)가 등재를 고정한다.
 - **대조의 남은 한계.** 백엔드 테스트는 `export const ERROR_MESSAGE_KEYS` 선언의 `new Map([["CODE", "assistant.key"], ...])` 리터럴에서만 코드를 뽑는다. 표의 모양이나 위치를 바꾸면 추출식도 같은 변경에서 고쳐야 한다. 코드를 하나도 뽑지 못하면 실패한다. 프론트엔드 테스트의 코드 목록은 사람이 적고 `ERROR_MESSAGE_KEYS` 와만 맞춘다.
 - **기각: 두 패키지가 함께 쓰는 상수 패키지(`codebase/packages/*`)에 코드 집합을 둔다(2026-11-12).** 공유 패키지를 두어도 문구 표는 양쪽에 그대로 남는다. `LLM_*` 코드는 백엔드 LLM 클라이언트 층의 것이라([LLM 클라이언트](../CLE-AI/CLE-AI-LLM-STREAM.md#스트리밍-에러-매핑)) 공유 패키지로 옮기면 그 정의가 백엔드 밖으로 나가거나 두 곳에 적힌다. 백엔드 테스트가 이미 한쪽만 바뀐 변경을 잡는다. 대조의 한계가 실제 누락으로 이어지면 다시 본다.
 - **규칙 3 과의 관계.** `LLM_OUTPUT_MALFORMED` · `ASSISTANT_TOO_MANY_TOOL_CALLS` 도 다른 코드와 같이 고정 영문을 보낸다. 서버 `message` 의 문구는 [워크플로우 AI 어시스턴트 §에러 처리](../CLE-WF/CLE-WF-ASSIST.md#에러-처리) 가 정한다. LLM 클라이언트 안내문을 코드별 허용 목록으로 통과시키는 안은 기각했다. 그 목록이 `LLM_OUTPUT_MALFORMED` 의 한국어 안내문을 그대로 내보내 규칙 3 과 어긋났기 때문이다.
