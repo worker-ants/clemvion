@@ -260,6 +260,7 @@ POST /api/triggers
 - 서명은 Stripe-style이에요 — `X-Clemvion-Signature: t=<unix>,v1=<hex>` 형태로 헤더에 동봉돼요. 검증 측은 `timestamp ± 5분` 이내, timing-safe 비교를 권장해요.
 - 같은 이벤트의 재시도는 동일한 `X-Clemvion-Delivery: <uuid>` 헤더를 유지해요. 클라이언트는 이 UUID로 dedup하면 돼요 (at-least-once 보장).
 - 페이로드의 `seq`는 execution 안에서 단조 증가하는 카운터예요. SSE 스트림의 이벤트 `id`와 같은 값을 공유해요 — 두 채널을 동시에 구독해도 정렬·dedup 가능.
+- AI 노드의 설정(`config`)과 대화 기록의 시스템 메시지는 알림에 실리지 않아요. SSE 스트림 이벤트와 상태 조회(`GET /api/external/executions/:id`) 응답에도 실리지 않아요.
 - 전송은 2xx만 성공으로 봐요. 그 외 응답이나 타임아웃(10초)이면 1초에서 시작해 4배씩 늘어나는 간격(1s · 4s · 16s · 64s …)으로 다시 보내요. 간격은 1시간을 넘지 않아요.
 - 리다이렉트(3xx)는 따라가지 않고 전송 실패로 봐요. 다른 비-2xx 응답과 같은 간격으로 다시 보내요. 공개 주소가 사설 주소로 리다이렉트해 SSRF 차단을 우회하는 일을 막으려는 동작이에요. 리다이렉트하는 URL 대신 그 최종 주소를 알림 URL로 등록하세요.
 - `retry.maxAttempts` 는 첫 시도를 포함한 총 시도 횟수예요. 기본 5, 최대 10이고 0은 1(다시 보내지 않음)로 봐요. 최대인 10이면 마지막 재시도는 첫 시도 뒤 약 3.4시간에 나가요.
@@ -349,6 +350,7 @@ Last-Event-Id: 42         # 재연결 시
 ```
 
 - `event:` 이름은 내부 WebSocket 이벤트와 정합해요 — `execution.started`, `execution.node.started/completed/failed/skipped`, `execution.waiting_for_input`, `execution.ai_message`, `execution.tool_call_started/completed`, `execution.completed/failed/cancelled` 등.
+- 이벤트에 실리지 않는 값은 위 [Outbound Notification 동작](#outbound-notification-동작)에 적은 것과 같아요.
 - `id:` 필드는 execution 안의 monotonic `seq` 예요. 끊겼다 재연결하면 `Last-Event-Id` 헤더로 5분 버퍼 안의 누락 이벤트를 받을 수 있어요.
 - 15초마다 `: heartbeat` comment 라인을 보내요 — 중간 프록시의 idle timeout을 우회하려는 목적이에요.
 - terminal 이벤트(`execution.completed` / `execution.failed` / `execution.cancelled`) 발송 후 서버가 자동으로 연결을 끊어요.
