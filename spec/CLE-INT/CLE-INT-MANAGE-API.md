@@ -2,19 +2,19 @@
 id: "CLE-INT-MANAGE-API"
 title: "통합 관리 — API 와 에러 코드"
 type: "design"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MANAGE"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MANAGE"]
 area: "CLE-INT"
-content_hash: "2365163590c83f3c2edb6ea33a3a136bca896e307f74b7a9fb32599e5711423e"
+content_hash: "198f641ee05959f4b6807f51310182f4473d8914f50f3b9b5ebc3e5dbb2849d7"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-81KHAF"
 source_paths: []
-mirror_sha256: "e80316fb8164eed9f62fb7917426f0cd44ec588616ca69beb163f08b3b5942bf"
-etag: "sha256-126fab405c43efae5bdea36a4f6b2791d3670debfea4f08592d0fe48edaf4e24"
+mirror_sha256: "a0cf4cc8f5c1bf71a0a6cdc4c2a96091cc703b707e321f79943532cd8abb9b6a"
+etag: "sha256-23e2d23ac58f4a197ec230c2080bbabd34973308acfc4ddbe0e295859d112806"
 ---
 ## 개요
 
@@ -120,7 +120,8 @@ etag: "sha256-126fab405c43efae5bdea36a4f6b2791d3670debfea4f08592d0fe48edaf4e24"
 | `INTEGRATION_NAME_TAKEN` | 409 | 워크스페이스에 같은 이름의 통합이 있다(`integration_workspace_name_unique`, 공개 범위 무관). 생성과 별칭 수정이 낸다. Cafe24 Private·MakeShop 의 `oauth/begin` 이 설치 대기 행을 만들 때도 낸다([OAuth 연결과 토큰 갱신](CLE-INT-OAUTH.md#설치-대기-행-재사용의-권한)). 겹친 쪽이 남의 개인 통합이어도 난다([받아들인 잔여](CLE-INT-MANAGE-PERM.md#개인-통합-소유자를-강제한다-404-로-숨기고-역할-우위를-두지-않으며-노드-실행은-후속으로-둔다)) |
 | `INTEGRATION_TEST_FAILED` | 400 | 자격 증명 교체(`:id/rotate`)가 새 자격 증명으로 돌린 연결 테스트가 실패했다. 자격 증명과 상태는 그대로다. `message` 는 테스트 결과의 `message` 다. 결과에 `code` 가 있으면 `details: { testCode }` 로 싣고 없으면 `details` 를 싣지 않는다. 무엇을 확인하는지는 서비스마다 다르다([서비스별 인증 방식과 자격 증명](CLE-INT-AUTH.md)). HTTP 는 `base_url` 이 401·403 을 돌려줄 때만 자격 증명 거부를 안다. `:id/test`·`preview-test` 의 실패는 이 코드가 아니라 200 결과 객체다([연결 테스트](CLE-INT-MANAGE-RUN.md#연결-테스트)) |
 | `INTEGRATION_INVALID_SERVICE` | 400 | 지원하지 않는 서비스 유형·인증 유형 조합. 생성과 저장 전 연결 테스트가 공유하는 `IntegrationsService.validateServiceAuthType` 이 서비스 레지스트리(`findVariant`)에 없는 조합을 거부한다. 메시지 `Unsupported service/auth combination: {serviceType}/{authType}` |
-| `INTEGRATION_INVALID_CREDENTIALS` | 400 | 생성이나 자격 증명 교체(`:id/rotate`)의 자격 증명이 서비스의 필드 규칙(필수 필드 · 형식)에 맞지 않는다. 교체는 저장된 자격 증명에 새 값을 합친 결과를 본다. 이름이 비슷한 `INTEGRATION_CREDENTIALS_INVALID` 와 다른 코드다 |
+| `INTEGRATION_INVALID_CREDENTIALS` | 400 | 생성이나 자격 증명 교체(`:id/rotate`)의 자격 증명이 서비스의 필드 규칙(필수 필드 · 형식)에 맞지 않는다. 교체는 저장된 자격 증명에 새 값을 합친 결과를 본다. HTTP 공용 헤더의 이름과 값은 이번에 보낸 것만 본다([HTTP/REST](CLE-INT-AUTH.md#httprest)). 이름이 비슷한 `INTEGRATION_CREDENTIALS_INVALID` 와 다른 코드다 |
+| `VALIDATION_ERROR` | 400 | 생성이나 교체의 `credentials` 최상위에 `__` 로 시작하는 키가 있다([통합 데이터와 흐름](CLE-INT-DATA.md#그-밖의-규칙)) |
 | `INTEGRATION_CREDENTIALS_INVALID` | 400 | `previewToken` 으로 통합을 만들 때 저장된 미리보기 자격 증명이 암호화되지 않은 문자열이라 쓰지 않는다 |
 | `INTEGRATION_ROTATE_UNSUPPORTED` | 400 | `oauth2` 통합에 자격 증명 교체(`:id/rotate`)를 요청했다. 가시성(404)과 역할(403) 판정 뒤에 본다. 관리자 미만이 OAuth2 조직 통합에 요청하면 403 `ADMIN_REQUIRED` 다([Rationale](#추가-권한-요청은-역할을-인증-유형보다-먼저-판정한다)) |
 | `INTEGRATION_SCOPE_UNSUPPORTED` | 400 | 인증 유형이 `oauth2` 가 아닌 통합에 추가 권한 요청(`:id/request-scopes`)을 했다. 가시성(404)과 역할(403) 판정 뒤에 본다. 관리자 미만이 OAuth2 가 아닌 조직 통합에 요청하면 403 이다([Rationale](#추가-권한-요청은-역할을-인증-유형보다-먼저-판정한다)) |
@@ -181,7 +182,7 @@ etag: "sha256-126fab405c43efae5bdea36a4f6b2791d3670debfea4f08592d0fe48edaf4e24"
 
 - **MakeShop 통합의 `:id/reauthorize` · `:id/request-scopes` 는 400 `MAKESHOP_CREDENTIALS_REQUIRED` 다.** 2026-11-13 에 사용자가 이 응답을 계약으로 정했다. 두 경로는 MakeShop 행으로 begin 을 부를 때 자격 증명을 싣지 않고 begin 은 모드보다 자격 증명을 먼저 보므로 이 코드에서 끝난다. 이 거절에 새 코드를 두지 않았다. 화면이 두 버튼을 이미 막고(`makeshop` 비활성 이유) 복구도 삭제 후 재등록 하나뿐이다.
 - **`MAKESHOP_USE_SHOPSTORE_INSTALL` 은 `oauth/begin` 을 직접 부른 요청에서만 난다.** 두 `:id` 경로가 이 코드를 받는 것처럼 읽히던 설명을 고쳤다.
-- **세 `api*` 값의 채우기 규칙은 [통합 데이터와 흐름 「호출 API 식별 채우기 규칙」](CLE-INT-DATA.md#호출-api-식별-채우기-규칙) 한 곳에 둔다.** 한쪽만 바뀌면 두 문서가 갈리므로 이 문서에는 화면이 세 값을 보이는 규칙과 링크만 둔다.
+- **세 `api*` 값의 채우기 규칙은 통합 데이터와 흐름 한 곳에 둔다.** 두 문서에 적으면 한쪽만 바뀌어 갈릴 수 있다.
 
 ### `IntegrationDto` 인벤토리 주장의 경계
 
@@ -189,8 +190,8 @@ etag: "sha256-126fab405c43efae5bdea36a4f6b2791d3670debfea4f08592d0fe48edaf4e24"
 
 «`IntegrationDto` 는 파생 값 두 개를 싣는다» 는 문자 그대로는 참이지만 읽는 사람에게는 응답 모양의 전수 목록처럼 보인다. 실제 DTO 는 컬럼 투영을 더 싣는다. 그래서 경계 문장을 덧붙였다. 원문을 지우지 않은 이유는 그 문장이 왜 두 파생 값만 이 절이 소유하는지(계산 값과 컬럼 투영의 차이)를 담고 있어서다.
 
-컬럼의 뜻과 마이그레이션은 데이터 문서가 이미 모두 갖고 있어 복제하지 않는다. 옮기면 두 자리가 갈리는 원인이 하나 늘 뿐이다. 다만 기준을 데이터 문서에 통째로 넘기지도 않았다. 데이터 문서의 `consecutive_network_failures` 행 자신이 전이 규칙은 상태 전이 문서라고 되짚기 때문이다. 그래서 범위를 뜻·마이그레이션으로 좁히고 전이 축은 상태 문서로 명시했다. 경계 문장을 에러 코드 표가 아닌 상세 API 행에 둔 이유는 좁은 인벤토리 주장이 실제로 있는 자리가 상세 API 행이라서다.
+컬럼의 뜻과 마이그레이션은 데이터 문서가 이미 모두 갖고 있어 복제하지 않는다. 다만 기준을 데이터 문서에 통째로 넘기지도 않았다. 데이터 문서의 `consecutive_network_failures` 행 자신이 전이 규칙은 상태 전이 문서라고 되짚기 때문이다. 그래서 범위를 뜻·마이그레이션으로 좁히고 전이 축은 상태 문서로 명시했다. 경계 문장을 에러 코드 표가 아닌 상세 API 행에 둔 이유는 좁은 인벤토리 주장이 실제로 있는 자리가 상세 API 행이라서다.
 
-2026-10-10 에 `reinstallRequestedAt` 이 더해져 컬럼 투영은 여섯 개가 됐다. 이 값은 컬럼 값을 그대로 싣지 않고 남긴 지 24시간이 지난 값을 `null` 로 가린다.
+2026-10-10 에 `reinstallRequestedAt` 이 더해져 컬럼 투영은 여섯 개가 됐다.
 
-2026-11-28 에 `consecutiveNetworkFailures` 를 응답에서 빼서 다섯 개가 됐다(사용자 결정, NERV Task `CLE-T-M2FG35`). 이 필드는 프런트엔드 · 패키지 · 웹채팅 어디서도 읽지 않았다. 그때까지는 새 소비자가 생겨 제거가 파괴적 변경이 되지 않도록 «새 소비자를 만들지 않는다» 는 경계 문장을 두었다. 응답에서 빠졌으므로 그 문장과 DTO 필드 주석을 함께 지웠다.
+2026-11-28 에 `consecutiveNetworkFailures` 를 응답에서 빼서 다섯 개가 됐다(사용자 결정, NERV Task `CLE-T-M2FG35`). 이 필드는 프런트엔드 · 패키지 · 웹채팅 어디서도 읽지 않았다. 그때까지는 새 소비자가 생겨 제거가 파괴적 변경이 되지 않도록 «새 소비자를 만들지 않는다» 는 경계 문장을 두었다.
