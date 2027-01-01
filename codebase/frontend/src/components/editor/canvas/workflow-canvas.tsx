@@ -28,6 +28,7 @@ import { generateUniqueLabel } from "@/lib/utils/generate-unique-label";
 import { buildNodeInitialConfig } from "@/lib/utils/build-node-initial-config";
 import {
   connectionDragSource,
+  isNodeAtPoint,
   pointerClientPosition,
   buildAutoConnectConnection,
   buildEdgeSplitPlan,
@@ -142,6 +143,8 @@ export function WorkflowCanvas() {
   // §4.3 빠른 노드 추가 팝업의 키보드 하이라이트 인덱스 (ArrowUp/Down 이동, Enter 선택).
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const lastClickTime = useRef(0);
+  // 연결선 끌기가 노드 검색 팝업을 막 열었는지. 쓰는 곳은 onConnectEnd 와 감싼 div 의 onClick · onPointerDownCapture 다.
+  const popupOpenedByDrag = useRef(false);
 
   const nodes = useEditorStore((s) => s.nodes);
   const edges = useEditorStore((s) => s.edges);
@@ -375,33 +378,40 @@ export function WorkflowCanvas() {
     [openNodeSearchPopupAt],
   );
 
+  // §1.3 — 엣지 끝점 재연결 + detach(빈 영역 드롭 시 삭제) 콜백. 판정 로직은 useEdgeReconnect
+  // 훅으로 분리해 renderHook 단위 테스트한다. React Flow 가 reconnectable 엣지의 앵커를 자동
+  // 렌더하므로 custom-edge 는 손대지 않고 아래 콜백만 배선한다.
+  const {
+    onReconnect: handleReconnect,
+    onReconnectStart,
+    onReconnectEnd,
+    isReconnecting,
+  } = useEdgeReconnect(reconnectEdgeInStore, removeEdge);
+
   // §1.2 — 출력 포트에서 드래그를 시작해 유효한 target 없이 빈 영역(pane)에 드롭하면, 그
   // 드롭 위치에 노드 추가 검색 팝업을 열고 선택한 노드를 연결원의 첫 입력 포트로 자동
   // 연결한다(`NodeSearchPopupState.dragSource` 에 연결원 기록 → handleAddNodeFromSearch 가
   // 소비). React Flow 는 connectionState.fromNode/fromHandle 로 연결원을, isValid 로 드롭
   // 유효성을 제공한다. 입력 포트(target 타입) 시작 역방향 드래그는 §1.3 소관이라 여기선 제외.
+  //
+  // 이미 이어진 연결선의 끝점을 끌 때도 React Flow 는 `onReconnectEnd` 보다 먼저 이 콜백을 부른다. 그때는
+  // 분리 · 다시 잇기라서 팝업을 열지 않는다.
   const onConnectEnd = useCallback<OnConnectEnd>(
     (event, connectionState) => {
+      if (isReconnecting()) return;
       // 빈 영역 드롭 + 출력 포트 시작이 아니면(유효 연결·입력 포트 역방향 §1.3) 무시.
       const dragSource = connectionDragSource(connectionState);
       if (!dragSource) return;
       const pos = pointerClientPosition(event);
-      if (!pos) return;
+      if (!pos || isNodeAtPoint(pos.clientX, pos.clientY)) return;
       const flowPos = reactFlowInstance.current?.screenToFlowPosition({
         x: pos.clientX,
         y: pos.clientY,
       }) ?? { x: 0, y: 0 };
       openNodeSearchPopupAt(pos.clientX, pos.clientY, flowPos, dragSource);
+      popupOpenedByDrag.current = true;
     },
-    [openNodeSearchPopupAt],
-  );
-
-  // §1.3 — 엣지 끝점 재연결 + detach(빈 영역 드롭 시 삭제) 콜백. 판정 로직은 useEdgeReconnect
-  // 훅으로 분리해 renderHook 단위 테스트한다. React Flow 가 reconnectable 엣지의 앵커를 자동
-  // 렌더하므로 custom-edge 는 손대지 않고 onReconnect/onReconnectEnd 두 콜백만 배선한다.
-  const { onReconnect: handleReconnect, onReconnectEnd } = useEdgeReconnect(
-    reconnectEdgeInStore,
-    removeEdge,
+    [openNodeSearchPopupAt, isReconnecting],
   );
 
   // 단일 노드 실행 (§1.3) — 대상 노드 1개만 실행. dirty 캔버스를 먼저 저장해 엔진이
@@ -566,20 +576,26 @@ export function WorkflowCanvas() {
   // 확인 대상(및 그에 연결된 엣지)만 이번 삭제에서 제외(부분 취소)하고 나머지는 정상
   // 삭제한다 — ReactFlow 의 `{nodes, edges}` 부분 반환. 확인 대상 중 첫 번째에 대해
   // 다이얼로그를 열고, 확정 시 deleteAll/ungroup 이 실제 삭제를 수행한다.
+  //
+  // 실행 취소 기록도 여기서 남긴다. React Flow 는 삭제를 연결선, 노드 순서의 두 변경으로 나눠 보내므로 변경마다
+  // 기록하면 노드를 기록할 때 연결선이 이미 빠져 있다. 지우기 전의 상태를 한 번만 기록해야 Ctrl+Z 한 번에 함께
+  // 돌아온다.
   const onBeforeDelete = useCallback<OnBeforeDelete>(
     async ({ nodes: deleting, edges: deletingEdges }) => {
       const store = useEditorStore.getState();
       const confirmNodes = deleting.filter((n) =>
         store.needsContainerDeleteConfirm(n.id),
       );
-      if (confirmNodes.length === 0) return true;
-      store.openContainerDeleteConfirm(confirmNodes[0].id);
+      if (confirmNodes.length > 0) {
+        store.openContainerDeleteConfirm(confirmNodes[0].id);
+      }
       const confirmIds = new Set(confirmNodes.map((n) => n.id));
       const allowedNodes = deleting.filter((n) => !confirmIds.has(n.id));
       // 확인 대상 컨테이너에 연결된 엣지는 그대로 두고(다이얼로그가 처리), 나머지만 삭제.
       const allowedEdges = deletingEdges.filter(
         (e) => !confirmIds.has(e.source) && !confirmIds.has(e.target),
       );
+      store.recordDeletion(allowedNodes, allowedEdges);
       return { nodes: allowedNodes, edges: allowedEdges };
     },
     [],
@@ -718,6 +734,19 @@ export function WorkflowCanvas() {
     setNodeSearchPopup(null);
   }, []);
 
+  // 끌기를 빈 영역에서 끝내면 브라우저가 click 을 이어서 보낸다. 그 click 이 방금 연 팝업을 닫지 않게 한 번 넘긴다.
+  // 터치처럼 click 이 오지 않는 경우가 있어서 다음에 누를 때 표시를 지운다.
+  const onWrapperPointerDown = useCallback(() => {
+    popupOpenedByDrag.current = false;
+  }, []);
+  const onWrapperClick = useCallback(() => {
+    if (popupOpenedByDrag.current) {
+      popupOpenedByDrag.current = false;
+      return;
+    }
+    closeAllMenus();
+  }, [closeAllMenus]);
+
   const onDragOver = useCallback((event: React.DragEvent) => {
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
@@ -836,7 +865,8 @@ export function WorkflowCanvas() {
       ref={reactFlowWrapper}
       className="h-full w-full"
       data-edge-focus-active={isFocusActive || undefined}
-      onClick={closeAllMenus}
+      onPointerDownCapture={onWrapperPointerDown}
+      onClick={onWrapperClick}
     >
       <EdgeMarkerDefs />
       <ReactFlow
@@ -847,6 +877,7 @@ export function WorkflowCanvas() {
         onConnect={onConnect}
         onConnectEnd={onConnectEnd}
         onReconnect={handleReconnect}
+        onReconnectStart={onReconnectStart}
         onReconnectEnd={onReconnectEnd}
         isValidConnection={isValidConnection}
         onInit={onInit}

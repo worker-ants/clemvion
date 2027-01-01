@@ -4,6 +4,7 @@ export const editor = {
   saved: "저장됐어요",
   saveFailed: "저장하지 못했어요",
   saveFailure: {
+    titleWithName: "「{{name}}」 워크플로우를 저장하지 못했어요",
     viewNode: "노드 보기",
     more: "그 밖에 {{count}}건",
     missingNode: "없는 노드",
