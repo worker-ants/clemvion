@@ -42,6 +42,7 @@ import {
 } from './ai-condition-evaluator';
 import { appendPresentations } from './presentation-history';
 import { ToolLoopFollowUp, toolCallsForHistory } from './tool-loop-follow-up';
+import { contentFilteredEmptyReplyError } from './content-filtered-reply';
 import { AiMemoryManager } from './ai-memory-manager';
 import { type MemoryStrategy } from './ai-agent.schema';
 import {
@@ -1711,10 +1712,11 @@ export class AiTurnExecutor {
 
   /**
    * 단일 턴 실패의 `error` 포트 출력(REQ-AGENT-024). 첫 호출 · 도구 반복의
-   * `chat` 과 자동 메모리 주입(롤링 요약 `chat` · 요약 모델 설정 해석) 실패가 여기로 온다.
+   * `chat` 과 자동 메모리 주입(롤링 요약 `chat` · 요약 모델 설정 해석) 실패, 프로바이더 정책으로
+   * 막힌 빈 답({@link contentFilteredEmptyReplyError})이 여기로 온다.
    * `code` · `details.retryable` 은 멀티턴 재개와 같은 {@link extractAiTurnErrorPayload}
    * 로 정한다. `meta` 는 {@link AiTurnExecutor.buildSingleTurnMeta} 로 정상 완료와 같은
-   * 키에 실패 전까지 쌓인 값만 싣는다(토큰은 실패 전에 성공한 호출의 합).
+   * 키에 실패 전까지 쌓인 값만 싣는다(토큰은 응답이 온 호출의 합).
    * 최종 `ai_assistant` thread push 와 메모리 추출은 하지 않는다. 노드 취소는 여기
    * 오지 않는다. 호출부 catch 가 먼저 `rethrowIfNodeCancelled` 로 던진다.
    */
@@ -1925,7 +1927,7 @@ export class AiTurnExecutor {
     const tools = toolsResult.tools;
 
     const singleTurnStartedAt = Date.now();
-    // LLM 호출(첫 호출 · 도구 반복) 실패의 error 포트 출력. 두 호출부가 같은 누적기를 넘긴다.
+    // LLM 호출(첫 호출 · 도구 반복) 실패와 막힌 빈 답의 error 포트 출력. 호출부가 모두 같은 누적기를 넘긴다.
     const llmErrorOutput = (
       err: unknown,
       toolCallsSoFar: number,
@@ -2136,6 +2138,12 @@ export class AiTurnExecutor {
         startedAt: toIso(callStartedAt),
         finishedAt: toIso(Date.now()),
       });
+    }
+
+    const blockedReplyError = contentFilteredEmptyReplyError(result);
+    if (blockedReplyError) {
+      rethrowIfNodeCancelled(blockedReplyError, context.abortSignal);
+      return llmErrorOutput(blockedReplyError, toolCallCount);
     }
 
     // Parse JSON response if needed
