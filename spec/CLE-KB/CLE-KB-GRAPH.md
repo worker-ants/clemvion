@@ -2,19 +2,19 @@
 id: "CLE-KB-GRAPH"
 title: "Graph RAG"
 type: "feature"
-version: 4
+version: 5
 status: "approved"
 requirements: ["REQ-GRAPHRAG-001", "REQ-GRAPHRAG-002", "REQ-GRAPHRAG-003", "REQ-GRAPHRAG-004", "REQ-GRAPHRAG-005", "REQ-GRAPHRAG-006", "REQ-GRAPHRAG-007", "REQ-GRAPHRAG-008", "REQ-GRAPHRAG-009", "REQ-GRAPHRAG-010", "REQ-GRAPHRAG-011", "REQ-GRAPHRAG-012", "REQ-GRAPHRAG-013", "REQ-GRAPHRAG-014", "REQ-GRAPHRAG-015", "REQ-GRAPHRAG-016", "REQ-GRAPHRAG-017", "REQ-GRAPHRAG-018", "REQ-GRAPHRAG-019", "REQ-GRAPHRAG-020", "REQ-GRAPHRAG-021", "REQ-GRAPHRAG-022", "REQ-GRAPHRAG-023", "REQ-GRAPHRAG-024", "REQ-GRAPHRAG-025", "REQ-GRAPHRAG-026", "REQ-GRAPHRAG-027", "REQ-GRAPHRAG-028", "REQ-GRAPHRAG-029", "REQ-GRAPHRAG-030", "REQ-GRAPHRAG-031", "REQ-GRAPHRAG-032", "REQ-GRAPHRAG-033", "REQ-GRAPHRAG-034", "REQ-GRAPHRAG-035", "REQ-GRAPHRAG-036", "REQ-GRAPHRAG-037", "REQ-GRAPHRAG-038", "REQ-GRAPHRAG-039", "REQ-GRAPHRAG-040", "REQ-GRAPHRAG-041", "REQ-GRAPHRAG-042", "REQ-GRAPHRAG-043"]
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "0555b1e571ac32996804b8bfa3f0f2201646d8e3938abc2940407b1a3e7dc16d"
+content_hash: "f264cc88b483099b5941b11c49298fcaa979f6eed0931262bd44c185114e0794"
 read_as: "approved_fallback"
-task: "CLE-T-12YQBA"
+task: "CLE-T-M1FA32"
 source_paths: ["spec/4-nodes/4-integration/_product-overview.md", "spec/5-system/10-graph-rag.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "6f0f8bc439dcd402c50e1a62c7cf0a9247f7495607c01550d4a64605af26a7ef"
-etag: "sha256-b2191ac31645ac86abc60382a46136fb9b6eb274d23312d33bde32b174f3ffd1"
+mirror_sha256: "fcd96874c82526ef8ddbf1d0d4c656eb1af3710c796d337dc9a83c4cd0c665bd"
+etag: "sha256-5f0b2a5f4b381d7a507d839ab5996a7dceb95d5a1aed5294a22104256d303bdc"
 ---
 > 구현 상태: 구현됨 (P0~P2) · 원문: `spec/5-system/10-graph-rag.md`, `spec/4-nodes/4-integration/_product-overview.md` (§3.2 KB-MD-03, §3.4 KB-AG-04), `spec/data-flow/6-knowledge-base.md` (§1.2·§1.3 그래프 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -133,12 +133,12 @@ Graph RAG(`rag_mode=graph`)는 문서에서 Entity(`GraphEntity`)와 Relation(`G
 |---|---|---|
 | POST | `/api/knowledge-bases/:id/documents/:docId/re-extract` | 문서 하나 그래프 재추출. Graph 지식 저장소에서만 유효 |
 | POST | `/api/knowledge-bases/:id/re-extract` | 지식 저장소 전체 재추출. 재처리 잠금, 진행 중이면 409 `KB_REEXTRACT_IN_PROGRESS` |
-| GET | `/api/knowledge-bases/:id/entities` | Entity 목록 (페이지네이션, 검색, 타입 필터) |
+| GET | `/api/knowledge-bases/:id/entities` | Entity 목록 (페이지네이션, 검색, 정렬, 타입 필터) |
 | GET | `/api/knowledge-bases/:id/entities/:entityId` | Entity 상세와 등장 청크 목록 |
 | DELETE | `/api/knowledge-bases/:id/entities/:entityId` | Entity 삭제. 관련 Relation 과 청크-Entity 매핑이 함께 지워진다 |
-| GET | `/api/knowledge-bases/:id/relations` | Relation 목록 (페이지네이션, head·tail 검색) |
+| GET | `/api/knowledge-bases/:id/relations` | Relation 목록 (페이지네이션, predicate·head·tail 검색, 정렬) |
 | DELETE | `/api/knowledge-bases/:id/relations/:relationId` | Relation 삭제 |
-| GET | `/api/knowledge-bases/:id/graph/stats` | `entity_count`, `relation_count`, 추출 진행 요약 |
+| GET | `/api/knowledge-bases/:id/graph/stats` | `entityCount`, `relationCount`, 추출 진행 요약 |
 | GET | `/api/knowledge-bases/:id/graph/visualization` | 등장 횟수 상위 Entity 와 Relation (시각화용). `limit` 은 1~200(기본 50)이고 밖이면 400 `INVALID_LIMIT` |
 
 ## 기술 결정
