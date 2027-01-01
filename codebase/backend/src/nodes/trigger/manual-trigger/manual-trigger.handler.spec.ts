@@ -1,4 +1,7 @@
-import { ManualTriggerHandler } from './manual-trigger.handler';
+import {
+  ManualTriggerHandler,
+  TRIGGER_SOURCE_INPUT_KEY,
+} from './manual-trigger.handler';
 import type { ExecutionContext } from '../../core/node-handler.interface';
 import { extractTriggerData } from '../../../modules/execution-engine/expression/trigger-data.util';
 import { createEmptyConversationThread } from '../../../shared/conversation-thread/conversation-thread.types';
@@ -152,44 +155,29 @@ describe('ManualTriggerHandler', () => {
       expect(result.meta.source).toBe('webhook');
     });
 
-    it('emits meta.source: schedule when __triggerSource is schedule', async () => {
+    // 진입 경로 네 가지를 한 표로 고정한다. 마커는 어댑터가 쓰는 상수로 찍는다.
+    it.each([
+      [
+        'schedule marker',
+        { [TRIGGER_SOURCE_INPUT_KEY]: 'schedule' },
+        'schedule',
+      ],
+      ['manual marker', { [TRIGGER_SOURCE_INPUT_KEY]: 'manual' }, 'manual'],
+      ['webhook marker', { [TRIGGER_SOURCE_INPUT_KEY]: 'webhook' }, 'webhook'],
+      ['no marker and no transport field', {}, 'manual'],
+    ])('tags meta.source for %s', async (_label, marker, expected) => {
       const result = (await handler.execute(
-        { __triggerSource: 'schedule', parameters: { foo: 1 } },
+        { parameters: { foo: 1 }, ...marker },
         {},
         mockContext,
       )) as unknown as {
         output: { parameters: Record<string, unknown>; request?: unknown };
         meta: { source: string };
       };
+      expect(result.meta.source).toBe(expected);
       expect(result.output.parameters).toEqual({ foo: 1 });
-      expect(result.output.request).toBeUndefined();
-      expect(result.meta.source).toBe('schedule');
-    });
-
-    it('emits meta.source: manual when __triggerSource is manual', async () => {
-      const result = (await handler.execute(
-        { __triggerSource: 'manual', parameters: { foo: 1 } },
-        {},
-        mockContext,
-      )) as unknown as {
-        output: { parameters: Record<string, unknown>; request?: unknown };
-        meta: { source: string };
-      };
-      expect(result.output.request).toBeUndefined();
-      expect(result.meta.source).toBe('manual');
-    });
-
-    it('defaults meta.source to manual when no marker and no transport fields', async () => {
-      const result = (await handler.execute(
-        { parameters: { foo: 1 } },
-        {},
-        mockContext,
-      )) as unknown as {
-        output: { parameters: Record<string, unknown>; request?: unknown };
-        meta: { source: string };
-      };
-      expect(result.meta.source).toBe('manual');
-      expect(result.output.request).toBeUndefined();
+      // `request` 묶음은 웹훅 경로에서만 나온다.
+      expect('request' in result.output).toBe(expected === 'webhook');
     });
 
     it('does not leak the __triggerSource marker onto output', async () => {

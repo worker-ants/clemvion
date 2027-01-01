@@ -319,6 +319,45 @@ describe('CarouselHandler', () => {
       expect(items[0].image).toBeUndefined();
     });
 
+    // REQ-CAROUSEL-016 — 이미지 주소 스킴 방침. 링크 버튼 URL 검사는 `data:` 를
+    // 모두 거부하지만 이미지는 `data:image/` 를 남긴다.
+    it.each([
+      ['javascript:', 'javascript:alert(1)'],
+      ['vbscript:', 'vbscript:msgbox(1)'],
+      ['data:text/html', 'data:text/html,<script>alert(1)</script>'],
+      ['data: without a media type', 'data:,hello'],
+      ['data:imagex (not an image type)', 'data:imagex,abc'],
+      ['upper case with leading spaces', '  VBScript:msgbox(1)'],
+      ['upper case non-image data:', ' DATA:text/html,x'],
+    ])('dynamic mode: drops the image for %s', async (_label, img) => {
+      const result = (await handler.execute(
+        [{ name: 'A', img }],
+        { mode: 'dynamic', titleField: 'name', imageField: 'img' },
+        context,
+      )) as unknown as Record<string, unknown>;
+
+      const items = result.output.items as Array<Record<string, unknown>>;
+      expect(items[0].title).toBe('A');
+      expect(items[0].image).toBeUndefined();
+    });
+
+    it.each([
+      ['https', 'https://example.com/a.png'],
+      ['http', 'http://example.com/a.png'],
+      ['relative path', '/images/a.png'],
+      ['data:image/png', 'data:image/png;base64,iVBORw0KGgo='],
+      ['upper case data:image', 'DATA:IMAGE/GIF;base64,R0lGOD'],
+    ])('dynamic mode: keeps the image for %s', async (_label, img) => {
+      const result = (await handler.execute(
+        [{ name: 'A', img }],
+        { mode: 'dynamic', titleField: 'name', imageField: 'img' },
+        context,
+      )) as unknown as Record<string, unknown>;
+
+      const items = result.output.items as Array<Record<string, unknown>>;
+      expect(items[0].image).toBe(img);
+    });
+
     // Backward compatibility
     it('defaults to dynamic mode when mode is absent', async () => {
       const result = (await handler.execute(
@@ -450,6 +489,59 @@ describe('CarouselHandler', () => {
       expect(
         Buffer.byteLength(JSON.stringify(echoed), 'utf8'),
       ).toBeLessThanOrEqual(1024 * 1024);
+    });
+
+    it('dynamic mode: buttonItemMap points only at items kept by the cap', async () => {
+      const heavy = 'z'.repeat(200 * 1024);
+      const sourceArray = Array.from({ length: 6 }, (_, i) => ({
+        name: `Item-${i}`,
+        body: heavy,
+      }));
+
+      const result = (await handler.execute(
+        sourceArray,
+        {
+          mode: 'dynamic',
+          titleField: 'name',
+          descriptionField: 'body',
+          itemButtons: [
+            { id: 'buy', label: 'Buy', type: 'port' },
+            { id: 'skip', label: 'Skip', type: 'port' },
+          ],
+        },
+        context,
+      )) as unknown as Record<string, unknown>;
+
+      const items = result.output.items as Array<{
+        title: string;
+        buttons: Array<{ id: string }>;
+      }>;
+      const { buttons, buttonItemMap } = (
+        result.config as {
+          buttonConfig: {
+            buttons: Array<{ id: string }>;
+            buttonItemMap: Record<string, number>;
+          };
+        }
+      ).buttonConfig;
+
+      expect(result.output.itemsTruncated).toBe(true);
+      expect(items.length).toBeGreaterThan(0);
+      expect(items.length).toBeLessThan(6);
+
+      const expected = Object.fromEntries(
+        items.flatMap((_, i) => [
+          [`buy__item_${i}`, i],
+          [`skip__item_${i}`, i],
+        ]),
+      );
+      expect(buttonItemMap).toEqual(expected);
+      expect(buttons.map((b) => b.id)).toEqual(Object.keys(expected));
+      // 매핑이 가리키는 항목이 실제로 그 버튼을 가진 원본 항목인지 확인한다.
+      for (const [buttonId, index] of Object.entries(buttonItemMap)) {
+        expect(items[index].title).toBe(`Item-${index}`);
+        expect(items[index].buttons.map((b) => b.id)).toContain(buttonId);
+      }
     });
   });
 });
