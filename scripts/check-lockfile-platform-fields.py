@@ -64,6 +64,9 @@ def differences(base: dict[str, dict], head: dict[str, dict]) -> list[str]:
 
 
 def read_base(rev: str) -> str:
+    if not rev:
+        # `git show :<파일>` 은 인덱스를 읽는다. 그대로 두면 지금 lockfile 을 자기 자신과 비교해 늘 통과한다.
+        _undecidable("기준 커밋이 비어 있다")
     proc = subprocess.run(
         ["git", "show", f"{rev}:{LOCKFILE}"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8"
     )

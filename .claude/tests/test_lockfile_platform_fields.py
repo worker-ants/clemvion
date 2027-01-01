@@ -128,7 +128,11 @@ class PlatformFieldsTest(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_unreadable_base_is_undecidable(self):
-        self.assert_undecidable(self.check("0" * 40), "pnpm-lock.yaml 을 읽지 못했다")
+        """새 브랜치 push 의 `github.event.before` 는 0 뿐이고, 얕은 체크아웃에는 기준 커밋이 없다."""
+        for base in ("0" * 40, "deadbeef" * 5):
+            with self.subTest(base=base):
+                self.assert_undecidable(self.check(base), "pnpm-lock.yaml 을 읽지 못했다")
+        self.assert_undecidable(self.check(""), "기준 커밋이 비어 있다")
         git_in(self.repo, "rm", "-q", "--cached", "pnpm-lock.yaml")
         git_in(self.repo, "commit", "-qm", "no lockfile")
         self.assert_undecidable(self.check(), "pnpm-lock.yaml 을 읽지 못했다")
