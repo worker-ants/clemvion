@@ -193,4 +193,10 @@ describe("newIssues", () => {
     // 설명 문장이 달라도 같은 문제다
     expect(newIssues(before, [issue({ path: "action.toolId", message: "other" }), ...added])).toEqual(added);
   });
+
+  it("잘린 대상과 위치는 자른 값으로 견준다", () => {
+    const cut = { target: "a → b → …", targetTruncated: true, path: "next[0].w…", pathTruncated: true } as const;
+    const added = [issue({ ...cut, target: "a → c → …" }), issue({ ...cut, path: "next[1].w…" })];
+    expect(newIssues([issue(cut)], [issue(cut), ...added])).toEqual(added);
+  });
 });
