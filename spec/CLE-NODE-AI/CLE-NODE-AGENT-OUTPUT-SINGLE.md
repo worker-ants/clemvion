@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-SINGLE"
 title: "AI 에이전트 노드 출력 — 단일 턴"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "2f7bf0826de871438e5ea4d1f54e288eb02381e081c2eed9ce4a0ad17642fa15"
+content_hash: "c0bb49e7c08650a665b2b680dc745129ad3e2592caa2458162b6aeb0e3b137fa"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-53W6KV"
 source_paths: []
-mirror_sha256: "0ca8918e85bb1a88c0fb8878d2a65307840232ce0a8f5b4a7eeb8e02c314dd52"
-etag: "sha256-02f411e70f2ed9ae7f6429abc97c0c17b80ed7d64b130b7307e87ac74908d606"
+mirror_sha256: "b2bbb7f5576bdcb33f7d47ba96f30ca6deed47004cdcd953bb352cdb93c927d3"
+etag: "sha256-d3e7ba60cb73ba207e2ee163eaef9a0223397e0c92c6b9fde45eb34f052e1ee1"
 ---
 ## 개요
 
@@ -175,7 +175,7 @@ etag: "sha256-02f411e70f2ed9ae7f6429abc97c0c17b80ed7d64b130b7307e87ac74908d606"
 
 타임아웃, rate limit, LLM API 에러 등 모든 에러에 쓴다.
 
-단일 턴의 첫 LLM 호출이나 도구 루프 안 LLM 호출이 실패하면 이 형태로 나온다. 자동 메모리 전략의 롤링 요약 호출이 실패하거나 요약 모델 설정(`summaryModelConfigId`)을 조회하지 못해도 같다. 이때는 턴 응답 LLM 호출 전이라 토큰이 0 이고 `turnDebug` 의 `llmCalls` 가 비어 있다. `contextInjection`·`memory` 도 싣지 않는다. `durationMs` 는 도구 정의 크기 예산 초과와 같이 단일 턴 실행 진입부터 잰다(LLM 호출 실패는 첫 LLM 호출 직전부터다). 노드 취소는 이 포트를 쓰지 않는다. 노드 signal 이 abort 된 뒤의 실패는 AbortError 로 던지고 노드는 `cancelled` 로 끝난다. 도구 정의 크기 예산 초과(`TOOL_DEFINITION_PAYLOAD_EXCEEDED`)도 이 형태로 나온다. 다만 LLM 을 부르기 전이라 `meta` 에는 `model`·`durationMs` 만 있다.
+단일 턴의 첫 LLM 호출이나 도구 루프 안 LLM 호출이 실패하면 이 형태로 나온다. [막힌 빈 답](CLE-NODE-AGENT-ERROR.md#막힌-빈-답)도 같다. 자동 메모리 전략의 롤링 요약 호출이 실패하거나 요약 모델 설정(`summaryModelConfigId`)을 조회하지 못해도 같다. 이때는 턴 응답 LLM 호출 전이라 토큰이 0 이고 `turnDebug` 의 `llmCalls` 가 비어 있다. `contextInjection`·`memory` 도 싣지 않는다. `durationMs` 는 도구 정의 크기 예산 초과와 같이 단일 턴 실행 진입부터 잰다(LLM 호출 실패는 첫 LLM 호출 직전부터다). 노드 취소는 이 포트를 쓰지 않는다. 노드 signal 이 abort 된 뒤의 실패는 AbortError 로 던지고 노드는 `cancelled` 로 끝난다. 도구 정의 크기 예산 초과(`TOOL_DEFINITION_PAYLOAD_EXCEEDED`)도 이 형태로 나온다. 다만 LLM 을 부르기 전이라 `meta` 에는 `model`·`durationMs` 만 있다.
 
 아래 예시는 지식 저장소 없이 설정한 노드의 첫 LLM 호출이 503 으로 실패한 경우다. 성공한 호출이 없어 `turnDebug[0].llmCalls` 는 빈 배열이고 토큰은 0 이다.
 
@@ -219,13 +219,13 @@ etag: "sha256-02f411e70f2ed9ae7f6429abc97c0c17b80ed7d64b130b7307e87ac74908d606"
 | `output.error.code` | string (UPPER_SNAKE_CASE) | 에러 분류. 코드 표는 [AI 에이전트 노드](CLE-NODE-AGENT.md) 의 에러 코드 절 |
 | `output.error.message` | string | 사람이 읽는 메시지(로그·디버깅용 원문에서 민감값을 지운 것, 국제화 없음) |
 | `output.error.details` | object | 에러 객체가 실은 `details`(민감값 제거) 위에 `retryable` 과 `retryAfterSec` 를 얹은 것. provider·statusCode·attempt 같은 키는 에러 객체에 있을 때만 들어간다. 예: 503 은 `{ "retryable": true }`, Retry-After 30초인 429 는 `{ "retryable": true, "retryAfterSec": 30 }` |
-| `output.error.details.retryable` | boolean | 필수. 일시적 에러인지. `true` 는 HTTP 429·5xx·타임아웃 같은 일시 에러(예: 503), `false` 는 인증 실패·스키마 치명 에러. 단일 턴은 `_retryState` 를 만들지 않아 `true` 여도 [다시 시도] 버튼이 없다([대화 미리보기 §다시 시도 버튼 조건](../CLE-EXEC/CLE-EXEC-PREVIEW.md#다시-시도-버튼-조건)). |
+| `output.error.details.retryable` | boolean | 필수. 일시적 에러인지. `true` 는 HTTP 429·5xx·타임아웃 같은 일시 에러(예: 503), `false` 는 인증 실패·스키마 치명 에러·막힌 빈 답. 단일 턴은 `_retryState` 를 만들지 않아 `true` 여도 [다시 시도] 버튼이 없다([대화 미리보기 §다시 시도 버튼 조건](../CLE-EXEC/CLE-EXEC-PREVIEW.md#다시-시도-버튼-조건)). |
 | `output.error.details.retryAfterSec` | number? | provider 가 `Retry-After` 헤더로 알린 대기 초. `retryable === true` 이고 0 보다 클 때만 싣는다. 상한은 없다([에러와 타임아웃 §대기 시간 상한은 다시 시도할 수 있는 경로에만 둔다](CLE-NODE-AGENT-ERROR.md#대기-시간-상한은-다시-시도할-수-있는-경로에만-둔다)) |
 | `meta.*` | | 정상 완료와 같은 키를 실패 직전까지 모은 값으로 싣는다. `durationMs`(단일 턴 시작부터)·`model`·토큰·`toolCalls`·`ragSources`·`ragDiagnostics`·`mcpDiagnostics?`·`turnDebug` 가 들어간다. `presentationCalls`·`presentationSchemaViolations`·`contextInjection`·`memory` 는 있을 때만 싣는다. 도구 정의 크기 예산 초과는 `model`·`durationMs` 만 싣는다 |
-| `meta.inputTokens`·`outputTokens`·`totalTokens` | number | 실패 전에 성공한 LLM 호출의 `usage` 합이다. 첫 호출이 실패하면 0 이다. 정상 완료 `out` 과 같은 기준이다([AI 노드 공통 §토큰 회계](CLE-NODE-AI-COMMON.md#토큰-회계)) |
+| `meta.inputTokens`·`outputTokens`·`totalTokens` | number | 실패 전에 성공한 LLM 호출의 `usage` 합이다. 첫 호출이 실패하면 0 이다. 막힌 빈 답은 응답이 온 호출이라 합에 넣는다. 정상 완료 `out` 과 같은 기준이다([AI 노드 공통 §토큰 회계](CLE-NODE-AI-COMMON.md#토큰-회계)) |
 | `meta.thinkingTokens` | number | 실패 전에 성공한 호출의 합이다. 늘 싣고 보고가 없으면 `0` 으로 두는 기준은 [AI 노드 공통 §토큰 회계](CLE-NODE-AI-COMMON.md#토큰-회계) 에 있다. 도구 정의 크기 예산 초과 에러에는 싣지 않는다(`meta.*` 행) |
 | `meta.toolCalls` | number | 실패 전까지 실행한 도구 호출 수 |
-| `meta.turnDebug[0].llmCalls` | Array | 성공한 LLM 호출만 담는다. 실패한 호출은 응답이 없어 넣지 않는다. 첫 호출이 실패하면 `[]` |
+| `meta.turnDebug[0].llmCalls` | Array | 성공한 LLM 호출만 담는다. 실패한 호출은 응답이 없어 넣지 않는다. 첫 호출이 실패하면 `[]`. 막힌 빈 답은 응답이 온 호출이라 넣는다 |
 | `status` | `"ended"` | 에러 종결 상태 |
 | `port` | `"error"` | |
 

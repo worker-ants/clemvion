@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-EXEC"
 title: "AI 에이전트 노드 — 실행 로직"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "019299c6e3673c7db388a1deb89f0c7385fb427eb498a68d6f8789132044ef52"
+content_hash: "b6056b004e614db1c6880707392fc65947a9f7b34c6f61368c1fdfa390912f2c"
 read_as: "approved_fallback"
-task: "CLE-T-DG8B4R"
+task: "CLE-T-53W6KV"
 source_paths: []
-mirror_sha256: "c15e3b145b5353397ef3fe64a3f26ad316895575b7262c77853367bfcb4178c1"
-etag: "sha256-203c0dde3759bc9b59036eef5ce96e26557ce1843898c2171fb39f9d54f3d22f"
+mirror_sha256: "a6ec1a42879d7c6bbdf21127d0ed6f090ac24cb594650815cce0c4f5e4428ae1"
+etag: "sha256-a12c3f0bc097724aa8b87a80a4413da550c878d2387068ab3b00eee07e841f4f"
 ---
 ## 개요
 
@@ -56,7 +56,7 @@ etag: "sha256-203c0dde3759bc9b59036eef5ce96e26557ce1843898c2171fb39f9d54f3d22f"
     - h. **한도에 닿은 뒤**: 조건 도구만 있는 응답은 한도와 관계없이 b 대로 보낸다. 비조건 도구가 있는 응답에는 비조건 호출마다 `tool_call_budget_exceeded` 를 돌려주고 LLM 을 한 번 더 부른다. 그 응답부터는 조건 도구가 비조건 도구와 섞여 있어도 그 조건으로 보낸다. 조건 도구 없이 비조건 도구를 또 고르면 같은 결과를 돌려준 뒤 도구를 고르지 못하게 하고(`toolChoice: 'none'`) 마지막으로 부른다. 마지막 응답의 비조건 도구 호출은 실행하지 않고 그 텍스트로 턴을 끝낸다. 한도 때문에 더하는 호출은 한 턴에 두 번까지다([근거](#도구-호출-한도에-닿은-뒤에도-llm-을-더-부르는-이유)).
     - i. **불완전한 답의 도구 호출**: [불완전한 답](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)이 비조건 도구를 부르면 하나도 실행하지 않는다. 비조건 호출마다 `TOOL_CALL_INCOMPLETE` 를 돌려주고 LLM 을 다시 부른다. 조건 도구가 섞여 있으면 [조건 도구 호출 처리](CLE-NODE-AGENT-TOOLS.md#조건-도구-호출-처리) 2항과 같은 결과를 돌려주고 보류한다. 같은 턴에 불완전한 답이 또 오면 섞인 조건 도구는 그 조건으로 보낸다. 조건 도구가 없으면 같은 결과를 돌려준 뒤 도구를 끄고(`toolChoice: 'none'`) 마지막으로 부른다. 마지막 응답에 조건 도구가 있으면 섞여 있어도 그 조건으로 보내고 없으면 h 처럼 텍스트로 턴을 끝낸다. 조건 도구만 있는 답은 불완전해도 b 대로 보낸다. 이미 한도에 닿았으면 비조건 호출에 돌려줄 결과와 더 부르는 횟수는 h 를 따른다. 실행하지 않은 호출은 `maxToolCalls` 에 세지 않고 도구 추적에도 남기지 않는다. 대화에 남기는 호출의 인자가 JSON 객체로 읽히지 않으면 빈 객체로 바꾼다([근거](#불완전한-답의-도구-호출을-실행하지-않는-이유)).
 10. **응답 변환**: `responseFormat=json` 이면 `JSON.parse` 하고, 실패하면 원문 문자열을 둔다.
-11. **출력**: 정상이면 `out`, 조건이 매칭되면 `{condition.id}`, LLM 에러면 `error` 포트다. LLM 호출이 실패하면 최종 `ai_assistant` 항목을 쌓지 않고 에이전트 메모리 추출도 예약하지 않는다. 5단계에서 쌓은 `ai_user` 항목은 남는다. 도구 기록(`includeToolTurns`)을 켰으면 실패 전 도구 반복의 assistant 항목과 도구 결과 항목도 남는다. 5단계 뒤에 노드가 취소되면 현재 구현도 같은 항목을 남긴다. 취소된 단일 턴의 항목을 어떻게 다룰지는 정하지 않았다([미결 사항](CLE-NODE-AGENT.md#미결-사항)). 출력 구조는 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 가 정한다.
+11. **출력**: 정상이면 `out`, 조건이 매칭되면 `{condition.id}`, LLM 에러나 [막힌 빈 답](CLE-NODE-AGENT-ERROR.md#막힌-빈-답)이면 `error` 포트다. 두 경우 모두 최종 `ai_assistant` 항목을 쌓지 않고 에이전트 메모리 추출도 예약하지 않는다. 5단계에서 쌓은 `ai_user` 항목은 남는다. 도구 기록(`includeToolTurns`)을 켰으면 실패 전 도구 반복의 assistant 항목과 도구 결과 항목도 남는다. 5단계 뒤에 노드가 취소되면 현재 구현도 같은 항목을 남긴다. 취소된 단일 턴의 항목을 어떻게 다룰지는 정하지 않았다([미결 사항](CLE-NODE-AGENT.md#미결-사항)). 출력 구조는 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 가 정한다.
 
 ### 멀티턴
 
@@ -91,7 +91,7 @@ stateDiagram-v2
     - e. LLM 을 부르고 도구·조건을 단일 턴 9단계와 같이 처리한다.
     - f. 조건을 채우면 그 포트로 보내고 끝낸다. 채우지 못하면 AI 응답을 WebSocket 으로 보낸다.
     - g. 종료 조건을 채우지 못하면 `output.result.messages` 를 누적 상태로 갱신하고 다시 `waiting_for_input` 으로 들어간다.
-3. **종료 조건**(하나라도 채우면 끝냄): 조건 도구 호출 → `{condition.id}`, `execution.end_conversation` → `user_ended`, `maxTurns` 도달(`0` 무제한) → `max_turns`, LLM 에러·rate limit·LLM 호출 타임아웃 → `error`. 사용자 응답은 타임아웃 없이 기다린다.
+3. **종료 조건**(하나라도 채우면 끝냄): 조건 도구 호출 → `{condition.id}`, `execution.end_conversation` → `user_ended`, `maxTurns` 도달(`0` 무제한) → `max_turns`, LLM 에러·rate limit·LLM 호출 타임아웃·막힌 빈 답 → `error`. 사용자 응답은 타임아웃 없이 기다린다.
 4. **종료 시** 사유의 포트로 출력하고 워크플로우 실행을 이어 간다.
 
 **활성 폼의 화면**: `render_form` 이 활성인 동안 폼 입력 화면은 별도 표면이 아니라 assistant 턴 `presentations[*]` 의 `type: 'form'` 자리에 인라인으로 그린다. `toolCallId` 로 활성 폼과 제출된 폼을 가르는 규칙은 [Presentation 노드 공통 §입력 대기 여부](../CLE-NODE-PRES/CLE-NODE-PRES-COMMON.md#입력-대기-여부), 화면은 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 가 정한다.
