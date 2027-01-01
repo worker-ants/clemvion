@@ -17,9 +17,7 @@ import {
   assertWorkflowInWorkspace,
   lockWorkflowInWorkspace,
 } from '../workflows/workflow-ownership.util';
-import { assertNodeIntegrationRefsUsable } from '../integrations/node-integration-ref-check';
-import { assertSopAgentConfigsSavable } from '../integrations/sop-agent-config-check';
-import { assertWorkflowNodeConfigsSavable } from '../workflows/workflow-node-save-check';
+import { assertNodesSavable } from '../workflows/node-save-check';
 import { CreateNodeDto } from './dto/create-node.dto';
 import { UpdateNodeDto } from './dto/update-node.dto';
 
@@ -71,25 +69,19 @@ export class NodesService {
       const nodes = manager.getRepository(Node);
       await this.assertLabelUnique(nodes, workflowId, dto.label);
       await this.assertPlacementInWorkflow(nodes, workflowId, dto);
-      const checked = [
-        {
-          nodeId: null,
-          type: dto.type,
-          config: dto.config ?? {},
-          fieldPrefix: '',
-        },
-      ];
-      await assertNodeIntegrationRefsUsable(manager, this.logger, {
+      await assertNodesSavable(manager, this.logger, {
         workspaceId,
         workflowAuthorId: workflow.createdBy ?? null,
         saverId: userId,
-        nodes: checked,
+        nodes: [
+          {
+            nodeId: null,
+            type: dto.type,
+            config: dto.config ?? {},
+            fieldPrefix: '',
+          },
+        ],
       });
-      await assertSopAgentConfigsSavable(manager, {
-        workspaceId,
-        nodes: checked,
-      });
-      assertWorkflowNodeConfigsSavable(checked);
       const node = nodes.create({ ...dto, workflowId });
       return this.saveWithUniqueConstraint(nodes, node);
     });
@@ -128,26 +120,20 @@ export class NodesService {
       }
       await this.assertPlacementInWorkflow(nodes, workflowId, dto);
       if (dto.config !== undefined) {
-        const checked = [
-          {
-            nodeId: id,
-            type: node.type,
-            config: dto.config,
-            stored: { type: node.type, config: node.config },
-            fieldPrefix: '',
-          },
-        ];
-        await assertNodeIntegrationRefsUsable(manager, this.logger, {
+        await assertNodesSavable(manager, this.logger, {
           workspaceId,
           workflowAuthorId: workflow.createdBy ?? null,
           saverId: userId,
-          nodes: checked,
+          nodes: [
+            {
+              nodeId: id,
+              type: node.type,
+              config: dto.config,
+              stored: { type: node.type, config: node.config },
+              fieldPrefix: '',
+            },
+          ],
         });
-        await assertSopAgentConfigsSavable(manager, {
-          workspaceId,
-          nodes: checked,
-        });
-        assertWorkflowNodeConfigsSavable(checked);
       }
       // 보내지 않은 필드는 뺀다(이유는 `omitUndefined` JSDoc). 빼지 않으면 응답에 `description` · `containerId` 가
       // null 로 실리고 위치 · 설정 · 비활성 여부가 빠졌다 — `test/patch-partial-body.e2e-spec.ts` 가 고정한다.

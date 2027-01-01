@@ -27,7 +27,7 @@ export const NODE_ROW_WRITERS: Readonly<Record<string, string>> = {
   'codebase/backend/src/modules/workflows/workflows.service.ts::create':
     '워크플로우 생성. 기본 Manual Trigger 노드만 넣고 통합 참조가 없다',
   'codebase/backend/src/modules/nodes/nodes.service.ts::saveWithUniqueConstraint':
-    '노드 생성 · 수정. create · update 가 워크플로우 행을 잠근 뒤 assertNodeIntegrationRefsUsable 로 거절한다',
+    '노드 생성 · 수정. create · update 가 워크플로우 행을 잠근 뒤 assertNodesSavable 로 거절한다',
   'codebase/backend/src/scripts/migrate-button-ids.ts::runMigration':
     '일회성 이관. 버튼 id 만 채우고 통합 참조 자리는 그대로 둔다',
   'codebase/backend/src/scripts/migrate-node-output-refs.ts::main':
