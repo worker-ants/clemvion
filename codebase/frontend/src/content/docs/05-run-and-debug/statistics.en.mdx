@@ -41,11 +41,11 @@ If you change the workspace time zone, the bars for past dates are also regroupe
 <FieldTable rows={[
   { name: "Total Runs", type: "Card", required: "-", description: "Runs that started in the period. The change against the preceding period of the same length appears as \"vs prev period\". It is hidden when the preceding period has no runs." },
   { name: "Success Rate", type: "Card", required: "-", description: "Share of all runs that completed." },
-  { name: "Failure Rate", type: "Card", required: "-", description: "Share of all runs that failed or were cancelled." },
+  { name: "Failure Rate", type: "Card", required: "-", description: "Share of all runs that failed. Cancelled runs do not count as failures." },
   { name: "Avg Total Elapsed", type: "Card", required: "-", description: "Average time from start to finish of completed runs. Time spent waiting for input is included." }
 ]} />
 
-Runs that are still in progress or waiting for input also count toward Total Runs. The success and failure rates may therefore add up to less than 100%.
+Cancelled runs and runs that are still in progress or waiting for input also count toward Total Runs. The success and failure rates may therefore add up to less than 100%.
 
 ## Charts and tables
 

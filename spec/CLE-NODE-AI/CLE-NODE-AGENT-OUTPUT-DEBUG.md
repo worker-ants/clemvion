@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-DEBUG"
 title: "AI 에이전트 노드 출력 — 표시물과 LLM 호출 기록"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "3141d6588277ef2c183de5d861b37338426acfae46edc341d873a8a05a45f4bc"
+content_hash: "51981f54e98399bc51419aeecdf9fd5aaf8448ffa294d2c646584cf252f17b75"
 read_as: "approved_fallback"
-task: "CLE-T-A4AF6S"
+task: "CLE-T-53W6KV"
 source_paths: []
-mirror_sha256: "c7b183e52369b94c1d160b4df60b10b0cd37434622df49efcbbe1e943d037806"
-etag: "sha256-2be60c2728ce1957866fbc0c09ba77f96d2b939bf6e93c91a0081bab882d09c5"
+mirror_sha256: "bd9ec2ff453ee596c134419ac7aa13cfbee2c20baf2622b509fa5963e6504db8"
+etag: "sha256-d9e150191fb81395e7ff3150e396d976de65d8259cf50cf1415a0c6b35e89de6"
 ---
 ## 개요
 
@@ -168,6 +168,7 @@ type PresentationPayload = {
 - **메시지를 함께 싣는 이유**: 실행 내역 화면은 저장된 메시지에서 턴을 세어 기록을 붙인다([표시물과 턴 기록을 붙일 메시지](../CLE-EXEC/CLE-EXEC-HYDRATION.md#표시물과-턴-기록을-붙일-메시지)). 실패한 턴의 메시지가 없으면 그 턴의 기록을 붙일 자리가 없다.
 - **재시도**: 재시도하는 턴은 실패한 행의 `meta.turnDebug` 에서 `turnIndex` 가 `turnCount` 이하인 기록만 이어받는다. 토큰도 `_retryState` 의 값에서 이어 센다. 그래서 실패한 턴의 기록과 토큰을 두 번 세지 않는다. 실패한 행의 출력은 바꾸지 않는다.
 - **끝난 호출이 없을 때**: 턴의 첫 LLM 호출이나 그 앞의 롤링 요약 호출이 실패하면 더할 기록과 토큰이 없다. AI 에이전트의 에러 출력은 앞 턴까지의 값 그대로다. 그래서 `output.result.messages` 에 그 턴의 고객 입력이 없다. 정보 추출기는 이때도 재개 턴의 고객 입력을 `output.result.messages` 에 싣는다.
+- **막힌 빈 답**: AI 에이전트의 [막힌 빈 답](CLE-NODE-AGENT-ERROR.md#막힌-빈-답)은 응답이 온 호출이라 턴의 첫 호출이어도 끝난 호출로 센다. 그래서 기록과 토큰, 고객 입력을 에러 출력에 싣는다. 빈 AI 메시지는 `output.result.messages` 에 넣지 않는다.
 - **정보 추출기의 첫 턴**: 기록과 토큰만 싣는다. 이 출력에는 `output.result` 가 없다([정보 추출기 노드 출력 「에러」](CLE-NODE-EXTRACTOR-OUTPUT.md#에러-error)).
 - **대상이 아닌 경우**: 노드가 취소로 끝나면 에러 출력을 만들지 않는다. AI 에이전트의 턴이 LLM 호출이 아닌 예외로 끝나면 앞 턴까지의 값만 싣는다.
 

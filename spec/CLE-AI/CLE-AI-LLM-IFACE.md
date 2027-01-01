@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM-IFACE"
 title: "LLM 클라이언트 — 인터페이스와 프로바이더 매핑"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-LLM"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-LLM"]
 area: "CLE-AI"
-content_hash: "b3f8eadaef0af4dcc2ce1367d839e726a32611c0733f8329c9d03c08c3fe5c36"
+content_hash: "16a6ba2b215e57ba518fea1982d28e80608e8730731fd20e2ca0f5f171b87f42"
 read_as: "approved_fallback"
-task: "CLE-T-DG8B4R"
+task: "CLE-T-53W6KV"
 source_paths: []
-mirror_sha256: "9edaa86bfdde5f797770a3d2330aca4e942b6de8b1762509e61dce26162f7e9e"
-etag: "sha256-e9f698c1007aca62dd3f61439eb399d35b8bbd607c12b2589a20782537eab320"
+mirror_sha256: "6f9e757562fdb8db72177f9436b27acccb303bf7e202339acf072fe335d5abf3"
+etag: "sha256-0de7e58fdb730e4a6a23992393fc14678135e0914604222da7fecb9c0f214d43"
 ---
 ## 개요
 
@@ -113,7 +113,7 @@ interface TokenUsage {
 
 SOP 평가 추적의 `finish` 에 적는 `other` 는 이 표의 `other` 보다 넓다. `stop` · `length` 가 아닌 값을 모두 묶는다([SOP 추적과 평가 — 추적 이벤트 세부 필드](../CLE-SOP/CLE-SOP-EVAL-TRACE-FIELDS.md)).
 
-`length` · `content_filter` · `other` 로 끝난 답을 **불완전한 답**이라고 부른다. 불완전한 답에도 `toolCalls` 가 실릴 수 있고 그 인자는 모자랄 수 있다. JSON 으로 읽히는지만 보고는 인자가 온전한지 알 수 없다. AI 에이전트가 이런 도구 호출을 다루는 규칙은 [AI 에이전트 노드 — 실행 로직](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#단일-턴) 9단계 i 가 정한다.
+`length` · `content_filter` · `other` 로 끝난 답을 **불완전한 답**이라고 부른다. 불완전한 답에도 `toolCalls` 가 실릴 수 있고 그 인자는 모자랄 수 있다. JSON 으로 읽히는지만 보고는 인자가 온전한지 알 수 없다. AI 에이전트가 이런 도구 호출을 다루는 규칙은 [AI 에이전트 노드 — 실행 로직](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#단일-턴) 9단계 i 가 정한다. `content_filter` 로 끝났는데 텍스트도 도구 호출도 없는 답을 AI 에이전트가 다루는 규칙은 [AI 에이전트 노드 — 에러와 타임아웃](../CLE-NODE-AI/CLE-NODE-AGENT-ERROR.md#막힌-빈-답) 이 정한다.
 
 ### embed 시그니처
 
@@ -360,7 +360,7 @@ Claude 는 도구 결과를 받은 뒤 내용 없이 턴을 끝낼 수 있다(An
 
 - **`content_filter` 로 합치지 않는다.** 깨진 함수 호출은 정책 차단이 아니라서 원인을 찾을 때 잘못 이끈다.
 - **`length` 로 합치지 않는다.** SOP 에이전트는 빈 답이 `length` 로 끝나면 다시 묻지 않는다([SOP 턴 처리 — LLM 연산](../CLE-SOP/CLE-SOP-TURN-LLM.md)). 다시 물으면 풀릴 수 있는 사유까지 재시도가 멈춘다.
-- **예외로 던지지 않는다.** 지금 빈 답으로 끝나는 턴이 `error` 포트로 나가게 되어 이미 쓰는 워크플로우의 분기가 바뀐다.
+- **클라이언트는 예외로 던지지 않는다.** 사유만 옮기고 막힌 답을 실패로 볼지는 답을 읽는 쪽이 정한다. 던지면 텍스트가 일부 있는 답까지 잃고 모든 소비자의 동작이 함께 바뀐다. 처음에는 이미 쓰는 워크플로우의 분기가 바뀌는 점도 이유였다. 사용자가 AI 에이전트의 막힌 빈 답에만 그 변화를 받아들였다(NERV Task `CLE-T-53W6KV`, [근거](../CLE-NODE-AI/CLE-NODE-AGENT-ERROR.md#막힌-빈-답을-error-포트로-보낸다)).
 - **Anthropic 의 값은 공식 안내를 따른다.** 안내는 거절된 답과 스키마를 어긴 답(`schema_enforcement_failed`)의 도구 호출을 실행하지 말고 컨텍스트 한도에 닿은 답은 잘린 것으로 다루라고 한다([Stop reasons and fallback](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons)). `pause_turn` 은 답을 멈춘 것이라 끝난 답으로 보지 않는다. 클라이언트는 사유만 옮긴다. 도구를 실행하지 않는 규칙은 이 값을 읽는 쪽이 정한다([AI 에이전트](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#불완전한-답의-도구-호출을-실행하지-않는-이유)).
 - **OpenAI 호환 클라이언트는 그대로 둔다.** 자가호스팅 서버가 표준에 없는 값을 낼 수 있다. 그런 값을 `other` 로 옮기면 지금 되는 도구 호출이 실행되지 않는다.
 - **원래 사유는 서버 로그에 남긴다.** `other` 로 옮길 때 사유 이름만 경고 로그로 적는다. `finishMessage` 에는 모델 출력이 섞일 수 있어 적지 않는다.

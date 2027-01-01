@@ -46,7 +46,9 @@ vi.mock("recharts", () => {
   return {
     ResponsiveContainer: Passthrough,
     BarChart: Passthrough,
-    Bar: () => null,
+    Bar: ({ name, stackId }: { name?: string; stackId?: string }) => (
+      <span data-testid={stackId ? "stacked-bar" : "bar"}>{name}</span>
+    ),
     XAxis: () => null,
     YAxis: () => null,
     CartesianGrid: () => null,
@@ -167,6 +169,59 @@ describe("StatisticsPage", () => {
       expect(screen.queryByText("Avg Duration")).not.toBeInTheDocument();
     },
   );
+
+  // 근거: NERV `CLE-OBS-STATS` 「지표 정의」. 알림 규칙 `failure_rate` 와 같은 식이다.
+  describe("실패율 카드", () => {
+    const cardValue = (title: string) =>
+      screen.getByRole("heading", { name: title }).parentElement!
+        .nextElementSibling!.textContent;
+
+    it.each([
+      [
+        "취소한 실행은 분모에만 넣는다",
+        { totalExecutions: 120, failedCount: 15, cancelledCount: 5 },
+        "12.5%",
+      ],
+      [
+        "취소만 있으면 0% 다",
+        { totalExecutions: 4, failedCount: 0, cancelledCount: 4 },
+        "0.0%",
+      ],
+      [
+        "실행이 없으면 0% 다",
+        { totalExecutions: 0, failedCount: 0, cancelledCount: 0 },
+        "0.0%",
+      ],
+    ])("%s", async (_case, counts, expected) => {
+      mockApi({ ...SUMMARY, ...counts });
+      await renderPage();
+
+      await screen.findByRole("heading", { name: "Failure Rate" });
+      expect(cardValue("Failure Rate")).toBe(expected);
+    });
+  });
+
+  // 근거: NERV `CLE-OBS-STATS` REQ-STATS-009.
+  it("실행 추이 차트에 성공 · 실패 · 취소를 쌓는다", async () => {
+    mockApi();
+    mockRoute("/statistics/executions", () =>
+      Promise.resolve({
+        data: {
+          data: [
+            { date: "2027-01-01", total: 7, completed: 4, failed: 2, cancelled: 1 },
+          ],
+        },
+      }),
+    );
+    await renderPage();
+
+    const bars = await screen.findAllByTestId("stacked-bar");
+    expect(bars.map((bar) => bar.textContent)).toEqual([
+      "Completed",
+      "Failed",
+      "Cancelled",
+    ]);
+  });
 
   // 노드별 통계의 평균도 node_execution.duration_ms 평균이다. 폼 · 버튼 · AI 멀티턴처럼
   // 입력을 기다린 노드는 재개 때 대기 시간까지 duration_ms 에 들어가므로 「실행 시간」이

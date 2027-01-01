@@ -2,19 +2,19 @@
 id: "CLE-OBS-STATS"
 title: "통계"
 type: "feature"
-version: 12
+version: 13
 status: "approved"
 requirements: ["REQ-STATS-001", "REQ-STATS-002", "REQ-STATS-003", "REQ-STATS-004", "REQ-STATS-005", "REQ-STATS-006", "REQ-STATS-007", "REQ-STATS-008", "REQ-STATS-009", "REQ-STATS-010", "REQ-STATS-011", "REQ-STATS-012", "REQ-STATS-013", "REQ-STATS-014", "REQ-STATS-015", "REQ-STATS-016", "REQ-STATS-017", "REQ-STATS-018", "REQ-STATS-019", "REQ-STATS-020", "REQ-STATS-021", "REQ-STATS-022", "REQ-STATS-023", "REQ-STATS-024", "REQ-STATS-025", "REQ-STATS-026", "REQ-STATS-027", "REQ-STATS-028", "REQ-STATS-029", "REQ-STATS-030", "REQ-STATS-031", "REQ-STATS-032", "REQ-STATS-033"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "46f8d7e3944fa9ab732b8f19e60f6c8b2e6488a0e710b0708f9fc37a04f0d0e4"
+content_hash: "afc97e3101c7e098ffe4e6a9a384a523c4cc25d300ac3321ae034de337e085b4"
 read_as: "approved_fallback"
-task: "CLE-T-Y9P0GB"
+task: "CLE-T-HH38FW"
 source_paths: ["spec/2-navigation/0-dashboard.md", "spec/2-navigation/7-statistics.md", "spec/2-navigation/_product-overview.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "bbbfbbc4888993b86ffef8d5b9199263f6e13c60afdd28c8a03a719b541c4b05"
-etag: "sha256-87959307f29e1b711f9979b4d4338d7f3735bddb78e7cc27dcfd5479d9cafc6f"
+mirror_sha256: "83d0ac748400356ba9c4c1740fbb50cec91a25db3cfbd0781b14021be335cc81"
+etag: "sha256-1ab8af4e8c31c088bcf5515b27ace2cbbc18370f629883e823526d283c303afc"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/2-navigation/7-statistics.md`, `spec/2-navigation/_product-overview.md` (§3.8), `spec/2-navigation/0-dashboard.md` (Rationale 의 지표 정의), `spec/data-flow/9-observability.md` (§1.2·§2.1·Rationale 의 통계 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -22,7 +22,7 @@ etag: "sha256-87959307f29e1b711f9979b4d4338d7f3735bddb78e7cc27dcfd5479d9cafc6f"
 
 통계(Statistics) 화면은 현재 워크스페이스의 워크플로우 실행을 기간과 워크플로우로 걸러 집계해 보여 준다. 경로는 `/statistics` 이고 실제 URL 은 `/w/<slug>/statistics` 다([레이아웃과 내비게이션](../CLE-UI/CLE-UI-LAYOUT.md)). 실행 횟수·성공률·실패율·평균 전체 경과 요약, 실행 추이·오류 분포·상위 워크플로우 차트, 노드 통계, LLM 토큰 사용량을 보여 주고 내보내기를 제공한다. [SOP 탭](#sop-탭)은 SOP 에이전트의 제품 지표를 보여 준다. 「오류 분포」는 화면 라벨이라 용어 사전 표기 원칙 8 의 화면 문구 인용으로 그대로 쓴다. 본문의 표준 표기는 「에러」다.
 
-이 문서는 대시보드와 통계가 함께 쓰는 실행 지표(성공률, 평균 전체 경과, 증감률)의 정의도 정한다.
+이 문서는 대시보드 · 통계 · 알림 규칙이 함께 쓰는 실행 지표(성공률, 실패율, 평균 전체 경과, 증감률)의 정의도 정한다.
 
 범위 밖:
 
@@ -45,7 +45,7 @@ REQ-STATS-001~021 은 실행 탭과 `/api/statistics/sop` 을 뺀 통계 API 에
 - REQ-STATS-006 WHEN 요약을 보여 주면 THE SYSTEM SHALL 총 실행 횟수와 직전 같은 길이 기간 대비 증감률을 함께 보인다. (원본: 7-statistics §2.2)
 - REQ-STATS-007 WHEN 평균 전체 경과를 계산하면 THE SYSTEM SHALL 상태가 `completed` 인 실행만 넣는다. (원본: 7-statistics R-0)
 - REQ-STATS-008 WHEN 통계를 보여 주면 THE SYSTEM SHALL 워크플로우별 평균 전체 경과를 제공한다. (원본: NAV-ST-03)
-- REQ-STATS-009 WHEN 실행 추이 차트를 보이면 THE SYSTEM SHALL 기간 안 일자별 실행 횟수를 성공과 실패로 나눈 스택 막대로 보인다. (원본: 7-statistics §2.3)
+- REQ-STATS-009 WHEN 실행 추이 차트를 보이면 THE SYSTEM SHALL 기간 안 일자별 실행 횟수를 성공·실패·취소로 나눈 스택 막대로 보인다. (원본: 7-statistics §2.3)
 - REQ-STATS-010 WHEN 오류 분포 차트를 보이면 THE SYSTEM SHALL 실패 실행을 워크플로우별로 나눈 비율을 파이 또는 도넛 차트로 보인다. (원본: NAV-ST-04)
 - REQ-STATS-011 WHEN 오류 분포 API 를 부르면 THE SYSTEM SHALL 실패 건수 내림차순으로 상위 20개 워크플로우를 돌려준다. (원본: 7-statistics §3)
 - REQ-STATS-012 WHEN 상위 워크플로우 차트를 보이면 THE SYSTEM SHALL 실행 횟수 기준 상위 10개 워크플로우를 수평 막대로 보인다. (원본: 7-statistics §2.3)
@@ -73,19 +73,19 @@ REQ-STATS-001~021 은 실행 탭과 `/api/statistics/sop` 을 뺀 통계 API 에
 
 ## 지표 정의
 
-대시보드와 통계가 함께 쓰는 실행 지표다. 두 화면은 같은 이름의 지표를 같은 식으로 계산한다.
+대시보드 · 통계 · 알림 규칙이 함께 쓰는 실행 지표다. 이름이 같은 지표는 같은 식으로 계산한다.
 
 | 지표 | 정의 | 쓰는 곳 |
 | --- | --- | --- |
 | 성공률(success rate, `successRate`) | 완료(`completed`) 실행 수 ÷ 기간 안 전체 실행 수 × 100. 분모에는 상태와 상관없이 기간 안의 모든 실행이 들어간다(실행 중·대기 중·취소됨 포함) | 대시보드 성공률 카드(최근 7일), 통계 요약 |
-| 실패율 | 기간 안 실행 중 실패 비율(%) | 통계 요약 |
+| 실패율(failure rate) | 실패(`failed`) 실행 수 ÷ 기간 안 전체 실행 수 × 100. 취소된(`cancelled`) 실행은 실패로 세지 않고 분모에만 들어간다. 실행이 없으면 0 이다 | 통계 요약, [알림 규칙](CLE-OBS-NOTIFY-RULES.md)의 `failure_rate`(최소 표본은 그 문서가 정한다) |
 | 평균 전체 경과(average total elapsed) | 완료(`completed`) 실행의 `duration_ms`(전체 경과) 평균. 입력 대기 시간이 들어간다. 단위는 밀리초다. 실행이 없으면 0 이다 | 대시보드 요약 응답(`avgExecutionTime`), 통계 요약(`avgDurationMs`), 상위 워크플로우 집계 |
 | 노드 평균 전체 경과 | 노드 실행의 `node_execution.duration_ms` 평균. 폼 · 버튼 · AI 멀티턴처럼 입력을 기다리는 노드는 대기 시간이 들어간다. 컨테이너(Loop · ForEach · Map)와 Parallel 노드는 본문 · 병렬 분기까지 포함한 노드 전체 시간이다 | 통계 노드별 통계(`avgDurationMs`) |
 | 증감률 | 직전 같은 길이 구간 대비 총 실행 수의 변화율(%). 직전 구간이 0건이면 값이 없다(`null`) | 대시보드 `runs7dChangePercent`, 통계 `totalExecutionsChangeRate` |
 
-- 성공률 정의는 대시보드 원문이 정했다. 통계 요약도 현재 구현이 같은 식을 쓴다(`statistics.service.ts` 의 `buildSummary`).
-- 평균 전체 경과의 `completed` 한정은 요약과 상위 워크플로우(워크플로우별) 두 집계에 걸린다. 노드별 통계의 노드 평균 전체 경과는 `completed` 한정이 아니다. 현재 구현은 `node_execution.duration_ms` 가 있는 행을 모두 평균한다.
-- 증감률의 `null` 규칙은 대시보드 원문(`runs7dChangePercent`)이 정했다. 통계의 `totalExecutionsChangeRate` 도 현재 구현이 같은 규칙과 반올림(소수 둘째 자리)을 쓴다.
+- 성공률과 실패율을 더해도 100%보다 작을 수 있다. 취소된 실행과 아직 끝나지 않은 실행은 분모에만 들어간다.
+- 평균 전체 경과의 `completed` 한정은 요약과 상위 워크플로우 두 집계에 걸린다. 노드 평균 전체 경과는 상태와 상관없이 `node_execution.duration_ms` 가 있는 행을 모두 평균한다.
+- 증감률은 두 화면 모두 소수 둘째 자리로 반올림한다.
 
 ## 화면
 
@@ -114,14 +114,14 @@ REQ-STATS-001~021 은 실행 탭과 `/api/statistics/sop` 을 뺀 통계 API 에
 | --- | --- |
 | Total Runs | 선택 기간의 총 실행 횟수. 직전 같은 길이 기간 대비 증감률(`totalExecutionsChangeRate`)을 함께 보인다(`StatisticsSummaryDto` 필드를 프런트엔드 카드가 그린다) |
 | Success Rate | 성공률(%). 정의는 [지표 정의](#지표-정의) |
-| Failure Rate | 실패율(%) |
+| Failure Rate | 실패율(%). 화면이 응답의 `failedCount`·`totalExecutions` 로 계산한다. 정의는 [지표 정의](#지표-정의) |
 | Avg Total Elapsed | 평균 전체 경과. 정의는 [지표 정의](#지표-정의) |
 
 ### 차트
 
 | 차트 | 내용 |
 | --- | --- |
-| 실행 추이(Executions Over Time) | 기간 안 일자별 실행 횟수. 성공(초록)과 실패(빨강)의 스택 막대 차트 |
+| 실행 추이(Executions Over Time) | 기간 안 일자별 실행 횟수. 성공(초록)·실패(빨강)·취소(회색)의 스택 막대 차트. 아직 끝나지 않은 실행은 막대에 없다 |
 | 오류 분포(Error Distribution) | 실패 건수의 **워크플로우별** 비율(파이·도넛 차트). `GET /api/statistics/errors` 가 실패 실행을 워크플로우별로 집계(`workflowId`·`workflowName`·`errorCount`·`lastErrorAt`)하고 차트는 `workflowName` 을 분류 키로 쓴다. 에러 유형이나 에러 코드별 분류가 아니다 |
 | 상위 워크플로우(Top Workflows) | 실행 횟수 기준 상위 워크플로우(수평 막대 차트). 현재 구현의 API 응답에는 워크플로우별 성공률과 평균 전체 경과도 들어 있다 |
 
@@ -205,7 +205,7 @@ SOP 에이전트 노드의 운영 품질을 보인다. 지표의 정의와 기�
 | GET | `/api/statistics/export` | 데이터 내보내기(쿼리 `format=csv` 또는 `json`) |
 | GET | `/api/statistics/sop` | SOP 제품 지표 리포트. 리포트 명령 `report:sop-metrics` 의 출력과 같은 구조다 |
 
-`/sop` 을 뺀 엔드포인트는 쿼리 파라미터 `QueryStatisticsDto`(`period`·`workflowId`·`startDate`·`endDate`)를 함께 쓴다. `workflow_id` 가 아니라 camelCase `workflowId` 다.
+`/sop` 을 뺀 엔드포인트는 쿼리 파라미터 `QueryStatisticsDto`(`period`·`workflowId`·`startDate`·`endDate`)를 함께 쓴다.
 
 `startDate` · `endDate` 가 달력에 없는 날짜(`2026-02-30`)이거나 받는 형식이 아니면 모든 엔드포인트가 400 `VALIDATION_ERROR` 로 거부한다. `details[].field` 에 그 필드가, `details[].code` 에 `INVALID_FIELD` 가 온다. 형식은 [기간 해석](#기간-해석)에 있다.
 
@@ -216,14 +216,13 @@ SOP 에이전트 노드의 운영 품질을 보인다. 지표의 정의와 기�
 - 집계 구간은 시작 시각을 넣고 끝 시각을 뺀다([제품 지표](../CLE-SOP/CLE-SOP-EVAL-METRIC.md#제품-지표)). 실제로 쓴 시각을 응답의 `scope.from`·`scope.to` 에 싣는다.
 - `procedureBookId` 가 없는 절차집이나 다른 워크스페이스의 절차집이면 에러가 아니라 대화 0건인 리포트를 돌려준다. 두 경우를 구분하지 않는다.
 
-
 ## 읽는 데이터
 
 통계는 자기 테이블이 없다. 다른 도메인이 쌓은 행을 읽어 집계만 한다.
 
 | 원천 테이블 | 집계 |
 | --- | --- |
-| `execution` | 전체 실행 수, 실패 수, 성공률, 평균 전체 경과 |
+| `execution` | 전체·완료·실패·취소 실행 수, 성공률, 평균 전체 경과 |
 | `node_execution` | 노드별 실행 횟수·평균 전체 경과·에러율 |
 | `llm_usage_log` | 모델·기간별 토큰과 비용([LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md)) |
 | `workflow` | 워크스페이스 범위 필터와 워크플로우 이름 join |
@@ -248,13 +247,11 @@ SOP 에이전트 노드의 운영 품질을 보인다. 지표의 정의와 기�
 
 결정일: 2026-08-15
 
-`avgExecutionTime`(대시보드)과 `avgDurationMs`(통계 요약, 상위 워크플로우)는 예전에 `duration_ms IS NOT NULL` 로만 걸렀다. 그 방어가 통한 이유는 필터가 아니라 우연이었다. 취소·타임아웃 종료 경로가 이 컬럼을 비워 두었기 때문에 자동으로 빠졌다. EIA 종결 이벤트에 `durationMs` 를 싣기 시작하면서 그 다섯 경로가 값을 채운다([EIA 알림 웹훅 §종결 이벤트 필드 집합](../CLE-IX/CLE-EIA-NOTIFY.md#종결-이벤트-필드-집합)). 필터가 없으면 입력 대기 중 취소(상한 24.8일)의 **대기 시간**이 평균에 들어간다.
+`avgExecutionTime`(대시보드)과 `avgDurationMs`(통계 요약, 상위 워크플로우)는 예전에 `duration_ms IS NOT NULL` 로만 걸렀다. 취소·타임아웃 종료 경로가 이 컬럼을 비워 두어 우연히 빠졌을 뿐이다. EIA 종결 이벤트에 `durationMs` 를 싣기 시작하면서 그 다섯 경로가 값을 채운다([EIA 알림 웹훅 §종결 이벤트 필드 집합](../CLE-IX/CLE-EIA-NOTIFY.md#종결-이벤트-필드-집합)). 필터가 없으면 입력 대기 중 취소(상한 24.8일)의 **대기 시간**이 평균에 들어간다.
 
 `completed` 만 남긴 이유: `finalizeStalledExhausted` 가 `FAILED` 로 끝나서 실패 상태도 오염된다. 오염되지 않은 상태는 `completed` 하나뿐이다.
 
-부수 효과로 지표 정의가 좁아졌다. 예전에 들어가던 정상 실패와 사용자 중단(stop) 취소의 실제 소요 시간이 평균에서 빠진다. 사용자에게 보이는 숫자가 바뀌는 변경이다.
-
-옮기기 전 통계 명세는 이 한정이 걸리는 워크플로우별 집계를 노드별 통계 절로 잘못 가리켰다. 한정이 걸리는 워크플로우별 집계는 상위 워크플로우다. 이 문서는 바로잡은 쪽으로 적는다.
+이 결정으로 예전에 들어가던 정상 실패와 사용자 중단(stop) 취소의 실제 소요 시간도 평균에서 빠진다.
 
 ### 평균은 「전체 경과」로 부른다
 
@@ -266,21 +263,29 @@ SOP 에이전트 노드의 운영 품질을 보인다. 지표의 정의와 기�
 
 ### 성공률 분모는 기간 안 전체 실행 수다
 
-성공률 분모는 `completed + failed` 가 아니라 상태와 상관없는 기간 안 전체 실행 수다(실행 중·대기 중·취소됨 포함). 초기 대시보드 명세 초안은 분모를 `completed + failed` 로 적었다. 구현(`dashboard.service.ts`)은 전체 실행 수를 분모로 쓴다. "최근 활동 대비 성공 비율" 이라는 카드의 뜻에 맞게 진행 중·취소 건도 분모에 넣는 현재 구현을 기준으로 삼고 명세를 맞췄다. 분모를 `completed + failed` 로 바꾸려면 구현을 바꿔야 하며 지금은 채택하지 않는다.
+성공률 분모는 상태와 상관없는 기간 안 전체 실행 수다(실행 중·대기 중·취소됨 포함). 초기 대시보드 명세 초안은 분모를 `completed + failed` 로 적었지만 채택하지 않았다. "최근 활동 대비 성공 비율" 이라는 카드의 뜻에 맞게 진행 중·취소 건도 분모에 넣는다.
+
+### 취소는 실패로 세지 않는다
+
+결정일: 2027-01-01 (NERV Task `CLE-T-HH38FW`)
+
+- **고친 문제**: 통계 요약의 실패율은 실패와 취소를 더해서 셌고 알림 규칙은 실패만 셌다. 통계를 보고 임계치를 정하면 취소가 많은 워크스페이스에서는 두 값이 어긋났다.
+- **실패만 세는 이유**: 취소에는 사람이 일부러 멈춘 실행이 들어간다. 멈춘 실행이 많다고 실패율이 오르면 워크플로우에 문제가 있다고 읽힌다.
+- **상태만 본다**: `cancelled` 에는 재개 실패나 큐 대기 초과처럼 시스템 사유로 끝난 실행도 있다. 사유를 나누지 않고 모두 실패로 세지 않는다. 취소 건수는 실행 추이 차트에서 본다.
+- **분모는 그대로다**: 성공률과 분모가 같아야 두 값을 나란히 볼 수 있다.
+- **달라지는 값**: 취소가 있는 기간은 지난 기간까지 실패율이 전보다 낮게 나온다. 건수와 API 응답은 바뀌지 않는다.
 
 ### LLM 사용량 API 를 `summary` 와 `timeseries` 두 엔드포인트로 나눈다
 
-LLM 토큰 사용량 위젯에는 집계 축이 다른 두 뷰가 있다. 표는 모델 프로바이더 × 모델 축의 기간 합계(추정 비용 포함)이고 추이 차트는 일자 × 모델 프로바이더 축의 시계열이다. 한 엔드포인트로 합치면 두 문제가 생긴다. 한쪽 뷰만 갱신해도 다른 축의 전체 집계를 늘 다시 계산해 보내야 한다. 클라이언트가 한 응답을 두 축으로 다시 집계해야 한다. 축이 다른 집계는 엔드포인트를 나눠 위젯마다 따로 불러오고 캐시한다. 다른 차트(`/executions`, `/errors`, `/top-workflows`)가 위젯별 엔드포인트인 것과 같은 원칙이다.
+LLM 토큰 사용량 위젯에는 집계 축이 다른 두 뷰가 있다. 표는 모델 프로바이더 × 모델 축의 기간 합계(추정 비용 포함)이고 추이 차트는 일자 × 모델 프로바이더 축의 시계열이다. 한 엔드포인트로 합치면 한쪽 뷰만 갱신해도 다른 축의 집계를 다시 계산해 보내야 하고 클라이언트가 한 응답을 두 축으로 다시 집계해야 한다. 그래서 다른 차트(`/executions`, `/errors`, `/top-workflows`)처럼 엔드포인트를 나눠 위젯마다 따로 불러오고 캐시한다.
 
 ### 쿼리 파라미터를 camelCase `workflowId` 로 둔다
 
-쿼리 파라미터가 NestJS `QueryStatisticsDto` 프로퍼티에 이름 그대로 바인딩된다. DTO·응답 본문과 같은 camelCase 로 맞추면 이름 변환 계층이 필요 없다. snake_case 쿼리(`workflow_id`)를 받으면 응답(camelCase)과 표기가 갈라져 프런트엔드 호출부에서 섞어 쓰는 실수가 생긴다. API 절의 camelCase 안내는 이 통일이 실수로 깨지지 않게 하는 표시다.
+쿼리 파라미터가 NestJS `QueryStatisticsDto` 프로퍼티에 이름 그대로 바인딩된다. DTO·응답 본문과 같은 camelCase 로 맞추면 이름 변환 계층이 필요 없다. snake_case 쿼리(`workflow_id`)를 받으면 응답(camelCase)과 표기가 갈라져 프런트엔드 호출부에서 섞어 쓰는 실수가 생긴다.
 
 ### 오류 분포를 에러 유형이 아니라 워크플로우별 실패로 집계한다
 
 이 화면의 진단 단위는 "어느 워크플로우가 자주 실패하는가" 다. 사용자가 할 행동(그 워크플로우의 실행 내역에 들어가 원인 확인)이 워크플로우 단위이기 때문이다. 에러 유형·코드 축은 노드와 통합마다 형식이 달라 안정된 분류 축이 되지 못한다. 개별 실패의 원인 분석은 [실행 내역](../CLE-EXEC/CLE-EXEC-HISTORY.md) 의 실행 상세가 맡는다. 그래서 `GET /api/statistics/errors` 는 `workflowName` 을 분류 키로 집계한다.
-
-옮기기 전 요구사항(REQ-STATS-010 의 원본)은 "에러 발생 빈도 및 유형별 분류" 로 적었다. 이 결정 전의 문구다. 이 문서는 결정대로 「오류 분포」 차트를 워크플로우별 실패 비율로 적는다.
 
 ### 사전 집계 테이블을 두지 않는다
 
