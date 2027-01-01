@@ -87,7 +87,7 @@ const initialState = {
   workflowName: "Untitled Workflow",
   workflowCreatedBy: null,
   isDirty: false,
-  isSaving: false,
+  savingWorkflowIds: [],
   nodes: [] as Node[],
   edges: [] as Edge[],
   selectedNodeId: null,
@@ -909,7 +909,7 @@ describe("useEditorStore", () => {
         nodes: [makeNode("1")],
         edges: [],
         isDirty: true,
-        isSaving: false,
+        savingWorkflowIds: [],
         saveCount: 0,
       });
     });
@@ -922,7 +922,7 @@ describe("useEditorStore", () => {
       const state = useEditorStore.getState();
       expect(state.isDirty).toBe(false);
       expect(state.saveCount).toBe(1);
-      expect(state.isSaving).toBe(false);
+      expect(state.savingWorkflowIds).toEqual([]);
       expect(saveCanvasMock).toHaveBeenCalledTimes(1);
     });
 
@@ -933,7 +933,7 @@ describe("useEditorStore", () => {
       expect(ok).toBe(false);
       const state = useEditorStore.getState();
       expect(state.isDirty).toBe(true);
-      expect(state.isSaving).toBe(false);
+      expect(state.savingWorkflowIds).toEqual([]);
     });
 
     it("keeps isDirty=true when the canvas is edited during the in-flight save", async () => {
@@ -961,7 +961,7 @@ describe("useEditorStore", () => {
     });
 
     it("is a no-op (returns false) when already saving", async () => {
-      useEditorStore.setState({ isSaving: true });
+      useEditorStore.setState({ savingWorkflowIds: ["wf-1"] });
       const ok = await useEditorStore.getState().saveWorkflow();
 
       expect(ok).toBe(false);
@@ -1017,7 +1017,7 @@ describe("useEditorStore", () => {
         nodes: [makeNode("1"), makeNode("2")],
         edges: [],
         isDirty: true,
-        isSaving: false,
+        savingWorkflowIds: [],
         saveCount: 0,
       });
     });
@@ -1068,20 +1068,118 @@ describe("useEditorStore", () => {
       expect(focusNode).not.toHaveBeenCalled();
     });
 
-    it("저장하는 사이 다른 워크플로우를 열었으면 알림은 띄우되 새 워크플로우를 변경됨으로 만들지 않는다", async () => {
-      let reject: (error: unknown) => void = () => {};
-      saveCanvasMock.mockReturnValue(
-        new Promise((_, rej) => {
-          reject = rej;
-        }) as never,
-      );
-      const saving = useEditorStore.getState().saveWorkflow();
-      useEditorStore.setState({ workflowId: "wf-2", isDirty: false });
-      reject(rejectedNode(1));
-      await saving;
+    describe("저장하는 사이 편집기가 바뀌면", () => {
+      const deferSave = () => {
+        let settle = {
+          resolve: (_: unknown) => {},
+          reject: (_: unknown) => {},
+        };
+        saveCanvasMock.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            settle = { resolve, reject };
+          }) as never,
+        );
+        return {
+          resolve: (value?: unknown) => settle.resolve(value),
+          reject: (error: unknown) => settle.reject(error),
+        };
+      };
+      const open = (id: string, name: string) =>
+        useEditorStore.getState().setWorkflow(id, name, [makeNode("1")], []);
+      const saving = () => useEditorStore.getState().savingWorkflowIds;
 
-      expect(useEditorStore.getState().isDirty).toBe(false);
-      expect(toastErrorMock).toHaveBeenCalledTimes(1);
+      beforeEach(() => {
+        useEditorStore.setState({ workflowName: "주문 처리" });
+      });
+
+      it("다른 워크플로우를 열었으면 제목에 저장한 워크플로우 이름을 적고 「노드 보기」를 두지 않는다", async () => {
+        const first = deferSave();
+        const done = useEditorStore.getState().saveWorkflow();
+        open("wf-2", "재고 확인");
+        first.reject(rejectedNode(0));
+        await done;
+
+        expect(toastErrorMock).toHaveBeenCalledExactlyOnceWith(
+          "「주문 처리」 워크플로우를 저장하지 못했어요",
+          expect.objectContaining({
+            id: SAVE_FAILURE_TOAST_ID,
+            action: undefined,
+          }),
+        );
+        expect(useEditorStore.getState().isDirty).toBe(false);
+      });
+
+      it("에디터를 나갔으면 다른 워크플로우를 열기 전이라도 이름을 적고 「노드 보기」를 두지 않는다", async () => {
+        const first = deferSave();
+        const done = useEditorStore.getState().saveWorkflow();
+        useEditorStore.getState().closeWorkflow("wf-1");
+        first.reject(rejectedNode(0));
+        await done;
+
+        expect(toastErrorMock).toHaveBeenCalledExactlyOnceWith(
+          "「주문 처리」 워크플로우를 저장하지 못했어요",
+          expect.objectContaining({ action: undefined }),
+        );
+      });
+
+      it("closeWorkflow 는 그 사이 열린 다른 워크플로우를 닫지 않는다", () => {
+        open("wf-2", "재고 확인");
+        useEditorStore.getState().closeWorkflow("wf-1");
+        expect(useEditorStore.getState().workflowId).toBe("wf-2");
+      });
+
+      it("앞 워크플로우의 저장이 끝나지 않아도 새 워크플로우를 저장한다", async () => {
+        const first = deferSave();
+        const second = deferSave();
+        const firstDone = useEditorStore.getState().saveWorkflow();
+        open("wf-2", "재고 확인");
+        const secondDone = useEditorStore.getState().saveWorkflow();
+
+        expect(saveCanvasMock.mock.calls.map(([id]) => id)).toEqual([
+          "wf-1",
+          "wf-2",
+        ]);
+        // 앞 저장이 끝나도 새 워크플로우는 아직 저장 중이라 겹친 저장을 보내지 않는다.
+        first.resolve();
+        expect(await firstDone).toBe(true);
+        expect(saving()).toEqual(["wf-2"]);
+        expect(await useEditorStore.getState().saveWorkflow()).toBe(false);
+        expect(saveCanvasMock).toHaveBeenCalledTimes(2);
+
+        second.resolve();
+        expect(await secondDone).toBe(true);
+        expect(saving()).toEqual([]);
+      });
+
+      it("저장이 끝나기 전에 같은 워크플로우를 다시 열면 겹친 저장을 보내지 않는다", async () => {
+        const first = deferSave();
+        const done = useEditorStore.getState().saveWorkflow();
+        open("wf-2", "재고 확인");
+        open("wf-1", "주문 처리");
+
+        expect(await useEditorStore.getState().saveWorkflow()).toBe(false);
+        expect(saveCanvasMock).toHaveBeenCalledTimes(1);
+        first.resolve();
+        await done;
+      });
+
+      it("앞 워크플로우의 저장이 성공해도 새 워크플로우의 실패 알림을 닫지 않는다", async () => {
+        const first = deferSave();
+        const firstDone = useEditorStore.getState().saveWorkflow();
+        open("wf-2", "재고 확인");
+        saveCanvasMock.mockRejectedValueOnce(rejectedNode(0));
+        await useEditorStore.getState().saveWorkflow();
+        first.resolve();
+        await firstDone;
+        expect(toastDismissMock).not.toHaveBeenCalled();
+
+        // 실패한 워크플로우를 다시 저장해 성공하면 닫는다.
+        saveCanvasMock.mockResolvedValueOnce(undefined as never);
+        await useEditorStore.getState().saveWorkflow();
+        expect(toastDismissMock).toHaveBeenCalledExactlyOnceWith(
+          SAVE_FAILURE_TOAST_ID,
+        );
+      });
     });
 
     it("알림이 던져도 변경됨 표시는 남고 저장 중 표시는 풀린다", async () => {
@@ -1092,21 +1190,23 @@ describe("useEditorStore", () => {
       await useEditorStore.getState().saveWorkflow().catch(() => {});
 
       expect(useEditorStore.getState().isDirty).toBe(true);
-      expect(useEditorStore.getState().isSaving).toBe(false);
+      expect(useEditorStore.getState().savingWorkflowIds).toEqual([]);
     });
 
     it("저장이 성공하면 앞에 띄운 알림을 닫는다", async () => {
-      saveCanvasMock.mockResolvedValue(undefined as never);
+      saveCanvasMock.mockRejectedValueOnce(rejectedNode(1));
       await useEditorStore.getState().saveWorkflow();
+      expect(toastDismissMock).not.toHaveBeenCalled();
 
-      expect(toastErrorMock).not.toHaveBeenCalled();
+      saveCanvasMock.mockResolvedValueOnce(undefined as never);
+      await useEditorStore.getState().saveWorkflow();
       expect(toastDismissMock).toHaveBeenCalledExactlyOnceWith(
         SAVE_FAILURE_TOAST_ID,
       );
     });
 
     it("다른 저장이 진행 중이면 알리지도 닫지도 않는다", async () => {
-      useEditorStore.setState({ isSaving: true });
+      useEditorStore.setState({ savingWorkflowIds: ["wf-1"] });
       await useEditorStore.getState().saveWorkflow();
 
       expect(toastErrorMock).not.toHaveBeenCalled();

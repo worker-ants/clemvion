@@ -57,7 +57,11 @@ interface EditorState {
    */
   workflowCreatedBy: string | null;
   isDirty: boolean;
-  isSaving: boolean;
+  /**
+   * 저장 응답을 기다리는 워크플로우. 저장하는 사이에 다른 워크플로우를 열 수 있어서 워크플로우마다 따로 본다
+   * (CLE-WF-EDITOR 「저장」). 지금 연 워크플로우가 저장 중인지는 `workflowId` 가 여기 있는지로 안다.
+   */
+  savingWorkflowIds: readonly string[];
 
   // Canvas state
   nodes: Node[];
@@ -121,6 +125,11 @@ interface EditorState {
     edges: Edge[],
     createdBy?: string | null,
   ) => void;
+  /**
+   * 에디터를 나갈 때 그 워크플로우를 닫는다. 나간 뒤에 끝나는 저장이 아직 열려 있는 워크플로우로 보지 않게 한다.
+   * 그 사이 다른 워크플로우가 열렸으면 아무 일도 하지 않는다.
+   */
+  closeWorkflow: (id: string) => void;
   setWorkflowName: (name: string) => void;
   onNodesChange: OnNodesChange;
   onEdgesChange: OnEdgesChange;
@@ -203,11 +212,10 @@ interface EditorState {
   setNodeContainer: (id: string, containerId: string | null) => void;
   selectNode: (id: string | null) => void;
   setDirty: (dirty: boolean) => void;
-  setSaving: (saving: boolean) => void;
   setVersionHistoryOpen: (open: boolean) => void;
   /**
    * 캔버스를 저장하고 성공 여부를 돌려준다. 실패하면 이유를 토스트로 알리고 성공하면 앞서 띄운 실패 토스트를 닫는다.
-   * 부르는 쪽은 실패를 따로 알리지 않는다. 다른 저장이 진행 중이면 요청도 알림도 없이 `false` 다.
+   * 부르는 쪽은 실패를 따로 알리지 않는다. 같은 워크플로우의 저장이 진행 중이면 요청도 알림도 없이 `false` 다.
    */
   saveWorkflow: () => Promise<boolean>;
   /**
@@ -736,7 +744,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   workflowName: "Untitled Workflow",
   workflowCreatedBy: null,
   isDirty: false,
-  isSaving: false,
+  savingWorkflowIds: [],
   nodes: [],
   edges: [],
   selectedNodeId: null,
@@ -770,6 +778,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       redoStack: [],
       backendGraphWarnings: [],
     });
+  },
+
+  closeWorkflow: (id) => {
+    if (get().workflowId === id) set({ workflowId: null });
   },
 
   setWorkflowName: (name) => set({ workflowName: name, isDirty: true }),
@@ -1181,7 +1193,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selectNode: (id) => set({ selectedNodeId: id }),
 
   setDirty: (isDirty) => set({ isDirty }),
-  setSaving: (isSaving) => set({ isSaving }),
   setVersionHistoryOpen: (open) => set({ versionHistoryOpen: open }),
 
   applyAssistantOperation: (name, args, result) => {
@@ -1299,14 +1310,19 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   saveWorkflow: async () => {
-    const { workflowId, workflowName, nodes, edges, isSaving } = get();
-    if (!workflowId || isSaving) return false;
+    const { workflowId, workflowName, nodes, edges, savingWorkflowIds } = get();
+    if (!workflowId || savingWorkflowIds.includes(workflowId)) return false;
+    // 저장하는 사이에 다른 워크플로우를 열거나 에디터를 나갔으면 지금 상태는 이 저장의 것이 아니다.
+    const isOpen = () => get().workflowId === workflowId;
 
     // Optimistically clear isDirty at save START (the payload below is a snapshot
     // of the current canvas). Any edit made DURING the in-flight save re-sets
     // isDirty:true through its own mutator, so those edits stay correctly
     // unsaved-dirty — no lost change, O(1), no full-state serialization compare.
-    set({ isSaving: true, isDirty: false });
+    set({
+      savingWorkflowIds: [...savingWorkflowIds, workflowId],
+      isDirty: false,
+    });
     let sent: SentCanvas = { nodes: [], edges: [] };
     try {
       const payload = {
@@ -1342,10 +1358,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       sent = payload;
 
       const res = await workflowsApi.saveCanvas(workflowId, payload);
-      // 저장 응답이 가장 새 판정이다. 진행 중인 그래프 경고 조회의 결과는 버린다.
-      backendGraphWarningsSeq += 1;
       // 저장 중에 다른 워크플로를 열었으면 응답의 경고는 지금 그래프의 것이 아니다.
-      if (get().workflowId === workflowId) {
+      if (isOpen()) {
+        // 저장 응답이 가장 새 판정이다. 진행 중인 그래프 경고 조회의 결과는 버린다.
+        backendGraphWarningsSeq += 1;
         const returned = res?.data?.data?.graphWarnings;
         set({
           backendGraphWarnings: attachConfigKeys(
@@ -1358,21 +1374,32 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       // Do NOT touch isDirty here: it was cleared at save start, and any edit
       // made during the in-flight save already re-set it via that edit's mutator.
       set((state) => ({ saveCount: state.saveCount + 1 }));
-      dismissSaveFailure();
+      dismissSaveFailure(workflowId);
       return true;
     } catch (error) {
       console.error("Save failed:", error);
       // 저장되지 않았으니 변경 사항 표시를 되돌린다. 저장하는 사이에 다른 워크플로우를 열었으면 그쪽을 건드리지 않는다.
       // 알림이 던져도 표시는 남도록 알림보다 먼저 되돌린다(저장 중 편집이 이미 true 로 만들었어도 무해하다).
-      if (get().workflowId === workflowId) set({ isDirty: true });
+      if (isOpen()) set({ isDirty: true });
       // 헤더 Save · Ctrl+S · 실행 직전 저장이 모두 이 액션을 거치므로 알림도 여기서 한 번만 낸다(REQ-EDITOR-060 ~ 062).
-      // 다른 워크플로우를 열었어도 알림은 낸다. 닫기 버튼으로 닫을 수 있고, 안 내면 실패가 콘솔에만 남는다.
-      notifySaveFailure(error, sent, (nodeId) => {
-        if (get().workflowId === workflowId) focusCanvasNode(nodeId);
+      // 다른 워크플로우를 열었어도 알림은 낸다. 안 내면 실패가 콘솔에만 남는다. 이때는 옮겨 갈 캔버스가 없어서
+      // `viewNode` 를 주지 않는다.
+      notifySaveFailure(error, sent, {
+        workflowId,
+        workflowName,
+        viewNode: isOpen()
+          ? (nodeId) => {
+              if (isOpen()) focusCanvasNode(nodeId);
+            }
+          : undefined,
       });
       return false;
     } finally {
-      set({ isSaving: false });
+      set((state) => ({
+        savingWorkflowIds: state.savingWorkflowIds.filter(
+          (id) => id !== workflowId,
+        ),
+      }));
     }
   },
 

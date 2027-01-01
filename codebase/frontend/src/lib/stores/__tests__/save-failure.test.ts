@@ -373,6 +373,13 @@ describe("notifySaveFailure", () => {
     useLocaleStore.setState({ locale: "ko" });
   });
 
+  /** 저장한 워크플로우가 지금 편집기에 열려 있을 때. */
+  const opened = (viewNode: (nodeId: string) => void = vi.fn()) => ({
+    workflowId: "wf-1",
+    workflowName: "주문 처리",
+    viewNode,
+  });
+
   const lastToast = () => {
     const [title, options] = toastErrorMock.mock.calls.at(-1) as [
       string,
@@ -395,7 +402,7 @@ describe("notifySaveFailure", () => {
         { field: "nodes[1].config.integrationId", message: "Integration not found" },
       ]),
       sent,
-      vi.fn(),
+      opened(),
     );
     const shown = lastToast();
     expect(shown.title).toBe("저장하지 못했어요");
@@ -413,7 +420,7 @@ describe("notifySaveFailure", () => {
         [...fields, "a", "g"].map((field) => ({ field, message: "bad" })),
       ),
       sent,
-      vi.fn(),
+      opened(),
     );
     expect(lastToast().lines).toEqual([
       "a: bad",
@@ -429,7 +436,7 @@ describe("notifySaveFailure", () => {
     notifySaveFailure(
       invalid(["a", "b", "c", "d", "e"].map((field) => ({ field, message: "bad" }))),
       sent,
-      vi.fn(),
+      opened(),
     );
     expect(lastToast().lines).toHaveLength(5);
   });
@@ -443,7 +450,7 @@ describe("notifySaveFailure", () => {
         { field: "nodes[1].type", message: "bad" },
       ]),
       sent,
-      viewNode,
+      opened(viewNode),
     );
     const { action } = lastToast();
     expect(action?.label).toBe("노드 보기");
@@ -458,7 +465,7 @@ describe("notifySaveFailure", () => {
     notifySaveFailure(
       new AxiosError("Network Error", "ERR_NETWORK"),
       sent,
-      vi.fn(),
+      opened(),
     );
     const options = toastErrorMock.mock.calls[0][1] as object;
     // 같은 id 로 다시 띄우면 앞 토스트의 값이 남는다. 키가 있어야 앞 버튼을 지운다.
@@ -471,7 +478,7 @@ describe("notifySaveFailure", () => {
     notifySaveFailure(
       new AxiosError("Network Error", "ERR_NETWORK"),
       sent,
-      vi.fn(),
+      opened(),
     );
     expect(lastToast().title).toBe("Failed to save");
     expect(lastToast().lines).toEqual([
@@ -479,10 +486,56 @@ describe("notifySaveFailure", () => {
     ]);
   });
 
-  it("dismissSaveFailure 는 저장 실패 토스트만 닫는다", () => {
-    dismissSaveFailure();
-    expect(toastDismissMock).toHaveBeenCalledExactlyOnceWith(
-      SAVE_FAILURE_TOAST_ID,
-    );
+  describe("저장한 워크플로우가 열려 있지 않으면(viewNode 없음)", () => {
+    const closed = (workflowName = "주문 처리") => ({
+      workflowId: "wf-1",
+      workflowName,
+    });
+    const nodeRejection = invalid([{ field: "nodes[1].type", message: "bad" }]);
+
+    it("제목에 이름을 적고 노드를 가리키는 이유가 있어도 버튼을 두지 않는다", () => {
+      notifySaveFailure(nodeRejection, sent, closed());
+      expect(lastToast().title).toBe(
+        "「주문 처리」 워크플로우를 저장하지 못했어요",
+      );
+      expect(lastToast().lines).toEqual(["재고 조회: bad"]);
+      expect(lastToast().duration).toBe(Infinity);
+      const options = toastErrorMock.mock.calls[0][1] as object;
+      expect(options).toHaveProperty("action", undefined);
+      expect(Object.hasOwn(options, "action")).toBe(true);
+    });
+
+    it("이름이 비어 있으면 제목 없음으로 적는다", () => {
+      notifySaveFailure(nodeRejection, sent, closed("  "));
+      expect(lastToast().title).toBe(
+        "「제목 없음」 워크플로우를 저장하지 못했어요",
+      );
+    });
+
+    it("영어 화면에서도 이름을 적는다", () => {
+      useLocaleStore.setState({ locale: "en" });
+      notifySaveFailure(nodeRejection, sent, closed("Orders"));
+      expect(lastToast().title).toBe('Failed to save "Orders"');
+    });
+  });
+
+  describe("dismissSaveFailure", () => {
+    it("워크플로우를 주지 않으면 누구의 실패든 닫는다", () => {
+      notifySaveFailure(new Error("x"), sent, opened());
+      dismissSaveFailure();
+      expect(toastDismissMock).toHaveBeenCalledExactlyOnceWith(
+        SAVE_FAILURE_TOAST_ID,
+      );
+    });
+
+    it("워크플로우를 주면 그 워크플로우의 실패를 알리는 토스트일 때만 닫는다", () => {
+      notifySaveFailure(new Error("x"), sent, opened());
+      dismissSaveFailure("wf-2");
+      expect(toastDismissMock).not.toHaveBeenCalled();
+      dismissSaveFailure("wf-1");
+      expect(toastDismissMock).toHaveBeenCalledExactlyOnceWith(
+        SAVE_FAILURE_TOAST_ID,
+      );
+    });
   });
 });

@@ -5,6 +5,7 @@ const calls: string[] = [];
 const setWorkflow = vi.fn(() => {
   calls.push("setWorkflow");
 });
+const closeWorkflow = vi.fn();
 const loadBackendGraphWarnings = vi.fn((opts?: { signal?: AbortSignal }) => {
   calls.push("loadBackendGraphWarnings");
   return Promise.resolve(opts);
@@ -13,7 +14,7 @@ const loadBackendGraphWarnings = vi.fn((opts?: { signal?: AbortSignal }) => {
 vi.mock("@/lib/stores/editor-store", () => {
   const useEditorStore = Object.assign(
     (selector: (s: unknown) => unknown) => selector({ setWorkflow }),
-    { getState: () => ({ loadBackendGraphWarnings }) },
+    { getState: () => ({ loadBackendGraphWarnings, closeWorkflow }) },
   );
   return { useEditorStore };
 });
@@ -97,5 +98,16 @@ describe("WorkflowEditorLoader 저장 실패 알림", () => {
     expect(toastDismissMock).toHaveBeenCalledExactlyOnceWith(
       SAVE_FAILURE_TOAST_ID,
     );
+  });
+
+  // 닫지 않으면 나간 뒤에 온 저장 실패를 아직 열려 있는 워크플로우의 실패로 알린다.
+  it("에디터를 나가면 스토어의 워크플로우를 닫는다", async () => {
+    closeWorkflow.mockClear();
+    const { unmount } = render(<WorkflowEditorLoader workflowId="wf-1" />);
+    await waitFor(() => expect(setWorkflow).toHaveBeenCalled());
+    expect(closeWorkflow).not.toHaveBeenCalled();
+
+    unmount();
+    expect(closeWorkflow).toHaveBeenCalledExactlyOnceWith("wf-1");
   });
 });

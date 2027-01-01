@@ -59,6 +59,18 @@ export interface SaveFailureReason {
   nodeId?: string;
 }
 
+/** 저장에 실패한 워크플로우. */
+export interface FailedWorkflow {
+  workflowId: string;
+  /** 저장을 시작한 때의 이름. */
+  workflowName: string;
+  /**
+   * 「노드 보기」를 눌렀을 때 그 노드로 옮기는 함수. 옮길 수 있는지도 이 함수가 본다. 저장한 워크플로우가 지금 에디터에
+   * 열려 있지 않으면 주지 않는다. 그때는 제목에 이름을 적고 버튼을 두지 않는다.
+   */
+  viewNode?: (nodeId: string) => void;
+}
+
 /** `details[].field` 가 가리키는 자리. */
 interface Place {
   name: string;
@@ -214,15 +226,14 @@ export function describeSaveFailure(
   return [{ text: phrase }];
 }
 
-/**
- * 저장 실패 토스트를 띄운다. 저절로 닫히지 않고, 사용자가 닫거나 {@link dismissSaveFailure} 를 부르면 닫힌다.
- *
- * @param viewNode 「노드 보기」를 눌렀을 때 그 노드로 옮기는 함수. 옮길 수 있는지도 이 함수가 본다.
- */
+/** 마지막으로 띄운 토스트가 알린 워크플로우. 다른 워크플로우의 저장이 성공했을 때 그 토스트를 닫지 않으려고 둔다. */
+let notifiedWorkflowId: string | null = null;
+
+/** 저장 실패 토스트를 띄운다. 저절로 닫히지 않고, 사용자가 닫거나 {@link dismissSaveFailure} 를 부르면 닫힌다. */
 export function notifySaveFailure(
   error: unknown,
   sent: SentCanvas,
-  viewNode: (nodeId: string) => void,
+  { workflowId, workflowName, viewNode }: FailedWorkflow,
 ): void {
   const { locale } = useLocaleStore.getState();
   const reasons = describeSaveFailure(error, sent, locale);
@@ -233,14 +244,22 @@ export function notifySaveFailure(
     shown.push(translate(locale, "editor.saveFailure.more", { count: rest }));
   const nodeId = reasons.find((reason) => reason.nodeId)?.nodeId;
 
-  toast.error(translate(locale, "editor.saveFailed"), {
+  const title = viewNode
+    ? translate(locale, "editor.saveFailed")
+    : translate(locale, "editor.saveFailure.titleWithName", {
+        name: workflowName.trim() || translate(locale, "editor.untitled"),
+      });
+
+  notifiedWorkflowId = workflowId;
+  toast.error(title, {
     id: SAVE_FAILURE_TOAST_ID,
     duration: Infinity,
     closeButton: true,
     description: shown.join("\n"),
+    classNames: { title: "wrap-anywhere" },
     descriptionClassName: "whitespace-pre-line wrap-anywhere",
     // 같은 id 로 다시 띄우면 sonner 가 앞 토스트의 값 위에 덮어쓴다. 키를 빼면 앞 이유의 버튼이 남는다.
-    action: nodeId
+    action: nodeId && viewNode
       ? {
           label: translate(locale, "editor.saveFailure.viewNode"),
           onClick: (event) => {
@@ -253,7 +272,12 @@ export function notifySaveFailure(
   });
 }
 
-/** 저장 실패 토스트를 닫는다. 저장이 성공하거나 에디터를 나갈 때 부른다. */
-export function dismissSaveFailure(): void {
+/**
+ * 저장 실패 토스트를 닫는다. 에디터를 나갈 때는 인자 없이 부르고, 저장이 성공했을 때는 그 워크플로우를 넘긴다. 워크플로우를
+ * 넘기면 그 워크플로우의 실패를 알리는 토스트일 때만 닫는다.
+ */
+export function dismissSaveFailure(workflowId?: string): void {
+  if (workflowId !== undefined && workflowId !== notifiedWorkflowId) return;
+  notifiedWorkflowId = null;
   toast.dismiss(SAVE_FAILURE_TOAST_ID);
 }

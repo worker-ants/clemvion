@@ -123,6 +123,7 @@ export function WorkflowEditorLoader({ workflowId }: EditorLoaderProps) {
       cancelled = true;
       controller.abort();
       dismissSaveFailure();
+      useEditorStore.getState().closeWorkflow(workflowId);
     };
   }, [workflowId, setWorkflow]);
 
