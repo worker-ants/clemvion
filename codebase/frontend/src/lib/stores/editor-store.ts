@@ -236,6 +236,11 @@ interface EditorState {
    */
   loadBackendGraphWarnings: (opts?: { signal?: AbortSignal }) => Promise<void>;
   pushUndo: () => void;
+  /**
+   * 캔버스의 `onBeforeDelete` 가 지우기 전에 부른다. 실제로 지워지는 것이 있을 때만 지금 상태를 실행 취소 기록에 남긴다.
+   * `onNodesChange` · `onEdgesChange` 의 remove 는 기록을 남기지 않는다.
+   */
+  recordDeletion: (nodes: readonly Node[], edges: readonly Edge[]) => void;
   undo: () => void;
   redo: () => void;
   /**
@@ -745,6 +750,11 @@ function buildEdgeDataForConnection(
   return buildEdgeData(connection.sourceHandle, sourceNodeType);
 }
 
+/** 수동 트리거는 지우지 않는다. */
+function isDeletableNode(node: Node | undefined): boolean {
+  return node?.data?.type !== "manual_trigger";
+}
+
 export const useEditorStore = create<EditorState>((set, get) => ({
   workflowId: null,
   workflowName: "Untitled Workflow",
@@ -797,17 +807,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   onNodesChange: (changes) => {
     set((state) => {
-      // Filter out remove changes for manual_trigger nodes
+      // Filter out remove changes for nodes that can't be deleted
       const filteredChanges = changes.toArray().filter((change) => {
         if (change.type === "remove") {
           const node = state.nodes.find((n) => n.id === change.id);
-          if (node?.data?.type === "manual_trigger") return false;
+          return isDeletableNode(node);
         }
         return true;
       });
       if (filteredChanges.length === 0) return state;
 
-      // Handle remove operations: clean up edges + orphaned children. 실행 취소 기록은 캔버스의 `onBeforeDelete` 가
+      // Handle remove operations: clean up edges + orphaned children. 실행 취소 기록은 `recordDeletion` 이
       // 남긴다. React Flow 가 연결선 삭제를 먼저 보내서 여기서는 이미 연결선이 빠져 있다.
       const removedIds = new Set(
         filteredChanges
@@ -1463,6 +1473,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       console.warn("loadBackendGraphWarnings failed", error);
       set({ backendGraphWarnings: [] });
     }
+  },
+
+  recordDeletion: (nodes, edges) => {
+    if (edges.length > 0 || nodes.some(isDeletableNode)) get().pushUndo();
   },
 
   pushUndo: () => {

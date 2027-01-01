@@ -595,11 +595,7 @@ export function WorkflowCanvas() {
       const allowedEdges = deletingEdges.filter(
         (e) => !confirmIds.has(e.source) && !confirmIds.has(e.target),
       );
-      // 수동 트리거는 스토어가 지우지 않으므로 기록할지 정할 때 세지 않는다.
-      const removesSomething =
-        allowedEdges.length > 0 ||
-        allowedNodes.some((n) => n.data?.type !== "manual_trigger");
-      if (removesSomething) store.pushUndo();
+      store.recordDeletion(allowedNodes, allowedEdges);
       return { nodes: allowedNodes, edges: allowedEdges };
     },
     [],
