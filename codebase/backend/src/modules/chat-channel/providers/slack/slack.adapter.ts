@@ -279,8 +279,8 @@ export class SlackAdapter implements NativeFormAdapter {
   /**
    * Spec §4.2 — Slack Interactivity 의 3초 ack(HTTP 200 빈 본문)는 {@link defaultInteractionResponse}
    * 를 HooksService 가 응답에 싣는다. 본 함수는 비동기 후속 갱신: button_callback 의 response_url 로 replace_original POST
-   * 하여 메시지를 "선택 완료" 로 갱신한다 (1시간 유효, response_url 자체가 인증된 URL —
-   * botToken 불필요). responseUrl 부재 / button 외 command 면 noop.
+   * 하여 메시지를 "선택 완료" 로 갱신한다 (1시간 유효. Slack 이 발급한 주소는
+   * botToken 없이 부를 수 있다). responseUrl 부재 / button 외 command 면 noop.
    *
    * `response_url` 은 인바운드 본문에서 온 값이라 Slack 주소({@link checkSlackResponseUrl})가 아니면 요청하지 않고
    * 경고만 남긴다. 리다이렉트도 따라가지 않는다.
