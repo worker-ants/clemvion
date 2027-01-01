@@ -17,13 +17,16 @@ export interface DevDepLeak {
   readonly pkg: string;
 }
 
-/**
- * `tsconfig.build.json` 이 **실제로** 컴파일할 파일 목록.
- *
- * include/exclude 규칙을 손으로 재구현하지 않고 `ts.parseJsonConfigFileContent` 에 맡긴다 —
- * `nest build` 가 쓰는 것과 같은 정본 해석이라, 설정이 바뀌면 이 목록이 따라 바뀐다.
- */
-export function resolveBuildFileNames(backendDir: string): string[] {
+/** 빌드 대상 파일이 빌드에서 뺀 저장소 파일을 가리키는 자리 한 건. */
+export interface ExcludedImport {
+  /** 가리키는 쪽. backend 기준 상대 경로. */
+  readonly file: string;
+  /** 빌드에서 뺀 쪽. backend 기준 상대 경로. */
+  readonly target: string;
+}
+
+/** `tsconfig.build.json` 을 `nest build` 와 같은 방식으로 해석한다. */
+function parseBuildConfig(backendDir: string): ts.ParsedCommandLine {
   const configPath = path.join(backendDir, 'tsconfig.build.json');
   const raw = ts.readConfigFile(configPath, ts.sys.readFile);
   if (raw.error) {
@@ -31,8 +34,20 @@ export function resolveBuildFileNames(backendDir: string): string[] {
       `tsconfig.build.json 을 읽지 못했다: ${ts.flattenDiagnosticMessageText(raw.error.messageText, ' ')}`,
     );
   }
-  const parsed = ts.parseJsonConfigFileContent(raw.config, ts.sys, backendDir);
-  return parsed.fileNames;
+  return ts.parseJsonConfigFileContent(raw.config, ts.sys, backendDir);
+}
+
+/**
+ * `tsconfig.build.json` 의 include/exclude 로 고른 파일 목록.
+ *
+ * include/exclude 규칙을 손으로 재구현하지 않고 `ts.parseJsonConfigFileContent` 에 맡긴다 —
+ * `nest build` 가 쓰는 것과 같은 정본 해석이라, 설정이 바뀌면 이 목록이 따라 바뀐다.
+ *
+ * 여기 없는 파일도 목록 안의 파일이 import 하면 함께 컴파일되어 `dist` 에 나간다. 그 경로는
+ * {@link findExcludedImports} 가 본다.
+ */
+export function resolveBuildFileNames(backendDir: string): string[] {
+  return parseBuildConfig(backendDir).fileNames;
 }
 
 /**
@@ -124,4 +139,57 @@ export function findDevDepLeaks(backendDir: string): DevDepLeak[] {
     }
   }
   return leaks;
+}
+
+/**
+ * 빌드 대상 파일이 **빌드에서 뺀 저장소 파일**(spec · `repo-guards` · `shared/testing` ·
+ * `__test-utils__`)을 가리키는 자리 전부.
+ *
+ * `exclude` 는 처음 고르는 파일 목록에만 걸린다. 목록 안의 파일이 제외한 파일을 import 하면 `tsc` 는
+ * 그 파일도 컴파일해 `dist` 에 낸다. {@link findDevDepLeaks} 는 목록 안의 파일만 읽으므로 제외한 파일이
+ * 끌어오는 devDependency 를 보지 못한다. 첫 연결을 막으면 그 뒤로 이어지는 파일도 나가지 않는다.
+ *
+ * **타입 전용 import 도 센다.** `import type` 은 `require` 를 남기지 않지만 대상 파일은 프로그램에 들어가
+ * 산출물이 `dist` 에 생긴다. 그래서 `collectRuntimeModuleSpecifiers` 가 아니라 `ts.preProcessFile` 로 모은다.
+ *
+ * 선언 파일(`.d.ts`)은 산출물이 없어 세지 않는다. `paths` · `baseUrl` 별칭은 설정에 있을 때만 해석한다.
+ */
+export function findExcludedImports(backendDir: string): ExcludedImport[] {
+  const { fileNames, options } = parseBuildConfig(backendDir);
+  const inBuild = new Set(fileNames.map((f) => path.resolve(f)));
+  const hasAlias = Boolean(options.paths ?? options.baseUrl);
+
+  const found: ExcludedImport[] = [];
+  for (const absolute of fileNames) {
+    const { importedFiles } = ts.preProcessFile(
+      fs.readFileSync(absolute, 'utf8'),
+      true,
+      true,
+    );
+    for (const { fileName: specifier } of importedFiles) {
+      if (!specifier.startsWith('.') && !hasAlias) continue;
+      const resolved = ts.resolveModuleName(
+        specifier,
+        absolute,
+        options,
+        ts.sys,
+      ).resolvedModule;
+      if (
+        !resolved ||
+        resolved.isExternalLibraryImport ||
+        !/\.[cm]?tsx?$/.test(resolved.resolvedFileName) ||
+        /\.d\.[cm]?ts$/.test(resolved.resolvedFileName)
+      ) {
+        continue;
+      }
+      const target = path.resolve(resolved.resolvedFileName);
+      if (!inBuild.has(target)) {
+        found.push({
+          file: toPosixRelative(backendDir, absolute),
+          target: toPosixRelative(backendDir, target),
+        });
+      }
+    }
+  }
+  return found;
 }
