@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-MULTI"
 title: "AI 에이전트 노드 출력 — 멀티턴"
 type: "design"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "b7a61f82251e0c8a54d4ed5032aed3379df2bbd4662d77088f78b594630fead4"
+content_hash: "ae9070b87c1381e46a539b30d106b5f6a961241758b78f6f9d7e909489146050"
 read_as: "approved_fallback"
 task: "CLE-T-1E6YFR"
 source_paths: []
-mirror_sha256: "3cda01cd768a2272cad5f238fa2a4b14d959f5e6996678328cc438586913e1c3"
-etag: "sha256-eed764f6915426d29191fcd4bfaabe94d0aa04b50733f22948258aea83927249"
+mirror_sha256: "c77cf37e1baa186ab107dba915e41ad6a655a9febf11d57c06403dc27ab47db9"
+etag: "sha256-9c781226f503ab806de79d59b83c1a3d9529d889bb16ce9fd4d2b9e96bad0034"
 ---
 ## 개요
 
@@ -254,7 +254,7 @@ LLM 이 조건 도구를 불렀을 때다. 형태는 단일 턴 조건 매칭과
 | 필드 | 타입 | 설명 |
 |------|------|------|
 | `output.result.endReason` | `"user_ended"` | 종료 사유 |
-| `output.result.response` | string | 마지막 메시지(보통 assistant). 메시지가 없으면 빈 문자열 |
+| `output.result.response` | string | 시스템 메시지를 뺀 대화의 마지막 메시지(보통 assistant). 그런 메시지가 없으면 빈 문자열 |
 | `output.result.messages` | ChatMessage[] | 누적 대화. `source: 'injected'` 표시도 위와 같이 남는다 |
 | `output.result.carriedMessage` | object? | 이어받은 고객 메시지 `{ seq, text }`. 이어받은 적이 있는 노드에만 있고 네 종결 케이스가 같다([이어받은 고객 메시지](CLE-NODE-AGENT-OUTPUT.md#이어받은-고객-메시지)) |
 | `port` | `"user_ended"` | 시스템 포트 |
