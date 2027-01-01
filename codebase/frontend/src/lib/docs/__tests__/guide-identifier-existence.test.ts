@@ -810,7 +810,7 @@ describe("유저 가이드 식별자 실재성 가드", () => {
       "MAKESHOP_UNRESOLVED_PATH_PARAM", // `MAKESHOP_UNRESOLVED_PATH_PARAM: operation …`
       "NODE_ENV", // `NODE_ENV=production`
       "PARALLEL_ENGINE", // `PARALLEL_ENGINE=v1`
-      "UNKNOWN_PLACEHOLDER", // `details.code='UNKNOWN_PLACEHOLDER'`
+      "UNKNOWN_PLACEHOLDER", // `UNKNOWN_PLACEHOLDER:<field>:<placeholder>`
     ];
     const citedByBacktick = new Set(
       citations.filter((c) => c.axis === "backtick").map((c) => c.token),

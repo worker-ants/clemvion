@@ -149,7 +149,7 @@ in a trigger PATCH returns 400 `VALIDATION_ERROR` (`details[].field='chatChannel
 PATCH also returns 400 (`details[].field='chatChannel.inboundSigningPlaintext'`, `details[].code='INVALID_FIELD'`). If you
 regenerated it in Slack, delete the trigger and create it again.
 
-<Callout type="info">
+<Callout type="note">
   Saving display options or the rate limit from the Chat Channel card is unaffected — that
   PATCH does not touch stored secrets.
 </Callout>
@@ -177,7 +177,7 @@ You can override the bot's built-in notification messages via `chatChannel.langu
 When a workflow execution fails, the bot sends the user a failure-specific message. You can override any of the 6 keys below.
 
 <Callout type="note">
-Sensitive-data protection: the raw `error.message`, `nodeId`, `executionId`, and `details.url` are never included in notification messages. The only allowed placeholder in operator overrides is `{statusCode}`. Any other `{...}` placeholder returns 400 `VALIDATION_ERROR` (`details.code='UNKNOWN_PLACEHOLDER'`).
+Sensitive-data protection: the raw `error.message`, `nodeId`, `executionId`, and `details.url` are never included in notification messages. The only allowed placeholder in operator overrides is `{statusCode}`. Any other `{...}` placeholder returns 400 `VALIDATION_ERROR` with `details[].code` set to `INVALID_FIELD`. `details[].message` shows where the problem is, in the form `UNKNOWN_PLACEHOLDER:<field>:<placeholder>`.
 </Callout>
 
 | Key | Sent when | `{statusCode}` allowed |

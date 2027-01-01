@@ -53,7 +53,7 @@ Creating the trigger calls Telegram's `setWebhook` API automatically, which wire
 Turning the trigger on or off does not change the webhook registration. While the trigger is off, messages the bot receives are discarded rather than processed, and once you turn it back on, messages that arrive from that point on are processed again. Deleting the trigger also removes the webhook registration.
 
 - `botToken` is never returned in responses — it is stored AES-256-GCM-encrypted in the secret store, and responses only expose `hasBotToken: true`.
-- `botToken` format: `^\d{6,}:[A-Za-z0-9_-]{30,}$` (BotFather standard). Violations return 400 `BOT_TOKEN_INVALID`.
+- `botToken` format: `^\d{6,}:[A-Za-z0-9_-]{30,}$` (BotFather standard). This format is for reference only, and the server does not check it. If the token is wrong, Telegram rejects it and the request returns 400 `BOT_TOKEN_INVALID`.
 
 ## 3. Supported interaction nodes
 
@@ -153,7 +153,7 @@ You can override the bot's built-in notification messages via `chatChannel.langu
 When a workflow execution fails, the bot sends the user a failure-specific message. You can override any of the 6 keys below.
 
 <Callout type="note">
-Sensitive-data protection: the raw `error.message`, `nodeId`, `executionId`, and `details.url` are never included in notification messages. The only allowed placeholder in operator overrides is `{statusCode}`. Any other `{...}` placeholder returns 400 `VALIDATION_ERROR` (`details.code='UNKNOWN_PLACEHOLDER'`).
+Sensitive-data protection: the raw `error.message`, `nodeId`, `executionId`, and `details.url` are never included in notification messages. The only allowed placeholder in operator overrides is `{statusCode}`. Any other `{...}` placeholder returns 400 `VALIDATION_ERROR` with `details[].code` set to `INVALID_FIELD`. `details[].message` shows where the problem is, in the form `UNKNOWN_PLACEHOLDER:<field>:<placeholder>`.
 </Callout>
 
 | Key | Sent when | `{statusCode}` allowed |

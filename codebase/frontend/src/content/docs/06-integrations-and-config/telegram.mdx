@@ -64,7 +64,7 @@ curl -X POST https://<your-host>/api/triggers \
 트리거를 켜고 끌 때는 웹훅 등록을 바꾸지 않아요. 트리거가 꺼져 있는 동안 봇이 받은 메시지는 처리하지 않고 버려요. 다시 켜면 그 뒤에 온 메시지부터 다시 처리해요. 트리거를 삭제하면 웹훅 등록도 함께 해제돼요.
 
 - `botToken` 은 응답에 절대 노출되지 않아요 — secret store 에 AES-256-GCM 으로 암호화 보관되고, 응답에는 `hasBotToken: true` 만 포함돼요.
-- `botToken` 형식: `^\d{6,}:[A-Za-z0-9_-]{30,}$` (BotFather 발급 표준). 위반 시 400 `BOT_TOKEN_INVALID`.
+- `botToken` 형식: `^\d{6,}:[A-Za-z0-9_-]{30,}$` (BotFather 발급 표준). 이 형식은 참고용이고 서버는 검사하지 않아요. 토큰이 잘못됐으면 Telegram 이 거부하고 400 `BOT_TOKEN_INVALID` 가 반환돼요.
 
 ## 3. 지원하는 인터랙션 노드
 
@@ -166,7 +166,7 @@ curl -X POST https://<your-host>/api/triggers/<trigger-id>/chat-channel/rotate-b
 워크플로우 execution 이 실패하면 봇이 사용자에게 실패 유형에 맞는 안내 메시지를 발송해요. 아래 6개 키로 문구를 override 할 수 있어요.
 
 <Callout type="note">
-민감정보 보호: `error.message` 원문 · `nodeId` · `executionId` · `details.url` 등은 안내 메시지에 절대 노출되지 않아요. 운영자 override 에서 허용되는 placeholder 는 `{statusCode}` 1종뿐이에요. 다른 `{...}` placeholder 사용 시 400 `VALIDATION_ERROR` (`details.code='UNKNOWN_PLACEHOLDER'`) 가 반환돼요.
+민감정보 보호: `error.message` 원문 · `nodeId` · `executionId` · `details.url` 등은 안내 메시지에 절대 노출되지 않아요. 운영자 override 에서 허용되는 placeholder 는 `{statusCode}` 1종뿐이에요. 다른 `{...}` placeholder 사용 시 400 `VALIDATION_ERROR` 가 반환돼요. 이때 `details[].code` 는 `INVALID_FIELD` 이고, `details[].message` 에 `UNKNOWN_PLACEHOLDER:<필드>:<placeholder>` 형태로 문제가 된 위치가 들어 있어요.
 </Callout>
 
 | 키 | 발송 조건 | `{statusCode}` 허용 |
