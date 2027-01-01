@@ -74,7 +74,7 @@ class MutationContractReachesEveryReviewerTest(unittest.TestCase):
             missing = [
                 r for r in roles
                 if orch.MUTATION_ISOLATION_CONTRACT
-                not in orch.build_agent_prompt_body(r, [], 10000, 200000)
+                not in orch.build_agent_prompt(r, [], 10000, 200000)[0]
             ]
             emit({"roles": roles, "missing": missing})
             """
@@ -95,7 +95,7 @@ class MutationContractReachesEveryReviewerTest(unittest.TestCase):
         """처방의 네 축이 문구에 남아 있다 — 하나라도 빠지면 그 사고를 못 막는다."""
         body = run_in_orchestrator(
             """
-            emit(orch.build_agent_prompt_body("testing", [], 10000, 200000))
+            emit(orch.build_agent_prompt("testing", [], 10000, 200000)[0])
             """
         )
         for clause, why in _REQUIRED_CLAUSES:

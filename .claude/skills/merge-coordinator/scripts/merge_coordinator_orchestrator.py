@@ -40,6 +40,7 @@ sys.path.insert(0, CLAUDE_DIR)
 
 from lib.role_instructions import ANALYZER_INSTRUCTIONS  # noqa: E402
 from _lib import project_config  # noqa: E402
+from _shared import git_probe as _git_probe  # noqa: E402
 from _shared import retry_state as _retry_state_lib  # noqa: E402
 from _shared import session  # noqa: E402
 
@@ -247,16 +248,21 @@ def categorise_paths(paths, repo_root=None):
 def infer_default_base(branches_info):
     """Pick a default base when MERGE_BASE_HINT is empty.
 
-    Strategy: if every PR points at the same base, use that. Otherwise fall
-    back to `main` if it exists, else the merge-base of the first two heads.
+    If every PR points at the same base, use that. Otherwise origin's default branch
+    (`_shared/git_probe.default_branch_ref`, the answer the other orchestrators use),
+    then a local `main` when there is no origin, then `HEAD`.
+
+    The remote ref goes before a local `main`, which this used to try first: a local
+    `main` nobody pulled puts work that is already merged into every branch's diff.
     """
     pr_bases = {b["base"] for b in branches_info if b.get("base")}
     if len(pr_bases) == 1:
         return next(iter(pr_bases))
+    ref = _git_probe.default_branch_ref(os.getcwd())
+    if ref:
+        return ref
     if _git(["git", "rev-parse", "--verify", "main"]).returncode == 0:
         return "main"
-    if _git(["git", "rev-parse", "--verify", "origin/main"]).returncode == 0:
-        return "origin/main"
     return "HEAD"
 
 
