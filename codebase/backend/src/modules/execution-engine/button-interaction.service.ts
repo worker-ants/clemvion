@@ -257,34 +257,18 @@ export function buildResumedStructuredOutput(
   // `config`/`meta` are preserved from the waiting-time structured view.
   const prevConfig = prevStructured?.config ?? {};
   const prevMeta = prevStructured?.meta;
-  const rawPrevOutput = prevStructured?.output ?? cleanNodeOutput;
-  // Strip any nested `previousOutput` so repeated resume cycles (loops,
-  // retries) don't produce `previousOutput.previousOutput.…` chains that
-  // grow unbounded in memory and DB rows.
-  const prevOutput =
-    rawPrevOutput &&
-    typeof rawPrevOutput === 'object' &&
-    !Array.isArray(rawPrevOutput)
-      ? Object.fromEntries(
-          Object.entries(rawPrevOutput as Record<string, unknown>).filter(
-            ([key]) => key !== 'previousOutput',
-          ),
-        )
-      : rawPrevOutput;
-  // Structured output at the resumed tick: previous runtime fields are
-  // retained (per CONVENTIONS §4.4 — "immutable snapshot") and
-  // `output.interaction` is appended with the unified `{type, data,
-  // receivedAt}` shape.
-  //
-  // `previousOutput` is a legacy transitional field (CONVENTIONS §4.2
-  // explicitly marks it for retirement). Do NOT add new consumers — use
-  // the top-level runtime fields directly. Removal is tracked as a
-  // Phase 3 precondition in `memory/node-specs-improvement-progress.md`.
+  const prevOutput = (prevStructured?.output ?? cleanNodeOutput) as Record<
+    string,
+    unknown
+  >;
+  // 대기 시점의 런타임 필드를 그대로 두고 통합 `{type, data, receivedAt}` 모양의
+  // `interaction` 을 더한다.
   const structuredOutputPayload: Record<string, unknown> = {
-    ...(prevOutput as Record<string, unknown>),
+    ...prevOutput,
     interaction: structuredInteraction,
-    previousOutput: prevOutput,
   };
+  // 없앤 필드다. 예전 버전에서 대기에 들어간 출력에는 남아 있을 수 있다.
+  delete structuredOutputPayload.previousOutput;
   return {
     config: prevConfig,
     output: structuredOutputPayload,
