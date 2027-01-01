@@ -314,18 +314,20 @@ class UnreadableChunkTest(unittest.TestCase):
             import contextlib, io
             buf = io.StringIO()
             with contextlib.redirect_stderr(buf):
-                orch._report_target_omissions(ARG, [f"spec/CLE-C/CLE-C-{i}.md" for i in range(9)])
+                named = [f"spec/CLE-C/CLE-C-{i}.md" for i in range(9)]
+                orch._report_target_omissions({c: (None, ARG, named, False) for c in ("one", "two")})
             emit(buf.getvalue())
             """,
             must_open,
         )
         lines = err.strip().splitlines()
-        self.assertEqual(len(lines), 11, err)
+        self.assertEqual(len(lines), 12, err)
+        self.assertIn("[one · two]", lines[0])
         self.assertIn(", ".join(must_open[:5]) + " 외 2개", lines[0])
         self.assertNotIn(must_open[5], lines[0])
         # 이름만 남긴 문서는 대조하지 않은 것이라 몇 편을 접지 않고 모두 적는다.
         self.assertIn("문서 9개는 본문을 대조하지 않는다", lines[1])
-        self.assertEqual([x.strip() for x in lines[2:]], [f"spec/CLE-C/CLE-C-{i}.md" for i in range(9)])
+        self.assertEqual([x.strip() for x in lines[2:11]], [f"spec/CLE-C/CLE-C-{i}.md" for i in range(9)])
 
 
 _MINI = textwrap.dedent(
@@ -383,7 +385,7 @@ class ImplDoneSurvivalTest(unittest.TestCase):
                     "CLE-BBB-COVER": ("CLE-BBB", "feature", 17_000, ARG["impl"]),
                 }, extra_files=[("codebase/a/x.ts", "export const changed = 1;\\n")])
                 ctx = orch.collect_context(Args(impl_done="CLE-AAA-SCOPE", diff_base="origin/main"), root)
-                target, must_open, named, _ = orch._fit_target(ctx, ARG["budget"])
+                target, must_open, named, _ = orch._fit_target(ctx, ARG["budget"], ctx["naming"])
                 emit({"all": heads(ctx["target_doc"]), "kept": heads(target),
                       "text": target, "must_open": must_open, "named": named})
             """,

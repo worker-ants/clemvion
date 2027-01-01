@@ -81,9 +81,11 @@ ALL_CHECKERS = list(_block_integrity.ALL_CHECKERS)
 # 싣던 때 대상에게 가던 몫(262,144 의 60%)을 내려 잡지 않은 값이다. 목록과 안내는 이 상한 밖이다.
 MAX_TARGET_CHARS = 160_000
 
-# 상한에 안 들어간 문서 가운데, `## 구현 위치` 에 바꾼 파일을 그대로 적어 checker 가 직접 열어야 하는
-# 문서의 최대 수. 넘는 문서는 이름만 남긴다(「프롬프트에 무엇을 본문으로 싣는가」 주석).
-MAX_DIRECT_DOCS = 20
+# 상한에 안 들어간 문서 가운데, `## 구현 위치` 에 바꾼 파일을 그대로 적어 `DIRECT_DOC_CHECKER` 가 직접
+# 열어야 하는 문서의 최대 수. 넘는 문서는 이름만 남긴다(「프롬프트에 무엇을 본문으로 싣는가」 주석).
+MAX_DIRECT_DOCS = 10
+# 구현과 다른 스펙의 충돌을 찾는 일은 이 checker 의 몫이다.
+DIRECT_DOC_CHECKER = "cross_spec"
 
 
 def _subagent_type(checker_name):
@@ -471,10 +473,19 @@ def docs_covering_changes(files, changed_rels, root, spec_rel="spec"):
     return hits
 
 
-def names_a_changed_file(path, changed_rels, root, spec_rel="spec"):
-    """문서가 `## 구현 위치` 에 바뀐 파일 하나를 그대로 적었는가. 글로브나 폴더로 덮은 것은 세지 않는다."""
-    patterns = impl_location_patterns(read_text_file(path), root, spec_rel)
-    return not {alt for p in patterns for alt in _expand_braces(p)}.isdisjoint(changed_rels)
+def docs_naming_changes(files, changed_rels, root, spec_rel="spec"):
+    """`## 구현 위치` 에 바뀐 파일을 그대로 적은 문서만, 변경을 가까이 덮는 순서로 돌려준다.
+
+    글로브나 폴더로 덮은 것은 세지 않는다. 바뀐 파일을 많이 적은 문서가 먼저이고, 같으면 적은 경로가 적은
+    문서가 먼저다(공용 파일 하나만 걸친 문서가 뒤로 간다). 남은 동률은 키 순이다."""
+    order = {}
+    for path in files:
+        patterns = impl_location_patterns(read_text_file(path), root, spec_rel)
+        written = {alt for p in patterns for alt in _expand_braces(p)}
+        named = len(written & set(changed_rels))
+        if named:
+            order[path] = (-named, len(written), _natural_key(mirror_key(path)))
+    return sorted(order, key=order.get)
 
 
 def _branch_changed_rels(diff_base, root):
@@ -1023,7 +1034,7 @@ def collect_context(args, root):
     target_files = []      # mirror docs that ARE the target (impl modes)
     covering = {}          # --impl-done: doc → changed files its `## 구현 위치` covers
     added = {}             # --impl-done: the covering docs that were not already in the scope
-    naming = []            # --impl-done: the added docs that name a changed file, not just its folder
+    naming = []            # --impl-done: the added docs that name a changed file, closest first
     target_text = ""
     rationale_extra = []   # --spec: the current mirror version of the draft's key
 
@@ -1048,7 +1059,7 @@ def collect_context(args, root):
         if args.impl_done:
             covering = docs_covering_changes(mirror, rank_changed, root, spec_rel)
             added = {p: files for p, files in covering.items() if p not in target_files}
-            naming = [p for p, files in added.items() if names_a_changed_file(p, files, root, spec_rel)]
+            naming = docs_naming_changes(added, rank_changed, root, spec_rel)
             target_files += sorted(added, key=_natural_key)
         target_text = "\n".join(body_of(read_text_file(p)) for p in target_files)
 
@@ -1079,7 +1090,7 @@ def collect_context(args, root):
         # names the changed file says more about it than one that covers its folder.
         target_files = (
             ranked([p for p in target_files if p not in added])
-            + ranked(naming) + ranked([p for p in added if p not in naming])
+            + naming + ranked([p for p in added if p not in naming])
         )
         bundle = format_file_bundle(target_files, root, f"검토 대상 스펙: `{target_path_rel}`")
 
@@ -1152,7 +1163,7 @@ def collect_context(args, root):
         "root": root,
         # 상한에 잘리면 checker 가 직접 열었다고 리포트에 밝혀야 하는 대상. 이름표 → 여는 경로.
         "must_open": must_open,
-        # 그중 `MAX_DIRECT_DOCS` 편까지만 여는 문서. 바꾼 파일을 그대로 적은 대조 문서다.
+        # 바꾼 파일을 그대로 적은 대조 문서. 잘리면 `DIRECT_DOC_CHECKER` 만 `MAX_DIRECT_DOCS` 편까지 연다.
         "naming": {rel(p): p for p in naming},
         "whole_diff": whole_diff,
         "references": {
@@ -1181,11 +1192,11 @@ def collect_context(args, root):
 # 대상이 상한(`MAX_TARGET_CHARS`)을 넘으면 문서 단위로 빼고 이름을 적는다. 검토를 맡긴 대상(scope 문서 ·
 # 초안 · diff)이 빠지면 직접 열었다는 줄을 리포트에 요구한다.
 #
-# `## 구현 위치` 대조로 더한 문서는 바꾼 파일을 그대로 적은 것만 `MAX_DIRECT_DOCS` 편까지 열게 하고 나머지는
-# 이름만 남긴다. 공용 파일 하나를 문서 수십 편이 적어 두어 모두 열게 할 수 없다. main 의 최근 커밋 150개 중
-# `codebase` 를 바꾼 129개(2027-01-01)에서 상한에 안 들어간 그런 문서는 중앙값 8편, 많으면 74편(약 106만 자)
-# 이었다. 102건은 20편 안에 들었다. 이름만 남긴 문서는 대조하지 않은 것이므로 수와 목록을 프롬프트 ·
-# stderr · `meta.json` 에 모두 적는다.
+# `## 구현 위치` 대조로 더한 문서는 바꾼 파일을 그대로 적은 것만, `DIRECT_DOC_CHECKER` 한 명에게만,
+# `MAX_DIRECT_DOCS` 편까지 열게 하고 나머지는 이름만 남긴다. 공용 파일 하나를 문서 수십 편이 적어 두어 모두
+# 열게 할 수 없다. main 의 최근 커밋 150개 중 `codebase` 를 바꾼 129개(2027-01-01)에서 상한에 안 들어간 그런
+# 문서는 중앙값 8편(약 12만 자), 많으면 74편(약 106만 자)이었다. 76건은 10편 안에 들었다. 이름만 남긴 문서는
+# 대조하지 않은 것이므로 수와 목록을 checker 마다 프롬프트 · stderr · `meta.json` 에 모두 적는다.
 
 # Marks the block that lists files left out of a bundle. Public because the
 # tests assert on it and because a checker prompt that silently loses this
@@ -1262,7 +1273,7 @@ def _omitted_notice(rels, required=None, naming=()):
     if named_rels:
         out += (
             f"\n\n{NAMED_OMITTED_HEADING} {len(named_rels)}개\n\n"
-            "`## 구현 위치` 가 바꾼 파일을 덮어서 더한 문서지만 본문은 이번 대조에서 빠졌다. 판정에 필요한 것은 "
+            "`## 구현 위치` 가 바꾼 파일을 덮어서 더한 문서지만 이 checker 의 대조에서는 본문이 빠졌다. 판정에 필요한 것은 "
             "`Read` 로 연다. 열지 않은 문서가 있으면 리포트 `### 요약` 에 «미검증 관점: 이름만 남긴 문서 "
             "<열지 않은 수>개 — 본문을 대조하지 않음» 으로 적는다."
             + "".join(f"\n- `{rel}`" for rel in named_rels)
@@ -1403,16 +1414,17 @@ def _fit_bundle(text, budget, required=None, naming=()):
     return out, [rels[i] for i in dropped_idx]
 
 
-def _fit_target(context, max_target_chars):
+def _fit_target(context, max_target_chars, naming):
     """대상 본문을 상한에 맞춘다 → `(본문, 직접 열어야 하는 것, 이름만 남긴 문서, diff 를 묶었는가)`.
 
     `직접 열어야 하는 것` 은 `read_checks` 의 `direct_files` 가 된다. checker 의 작업 디렉터리가 다른
-    체크아웃일 수 있으므로 절대 경로로 준다. 모든 checker 가 같은 대상을 받으므로 한 번만 계산한다.
+    체크아웃일 수 있으므로 절대 경로로 준다. `naming` 은 `context["must_open"]` 밖에서 `MAX_DIRECT_DOCS`
+    편까지 더 여는 문서다(이름표 → 여는 경로). 열지 않는 checker 에는 빈 dict 를 준다.
 
     잘린 diff 파일이 `DIRECT_READ_WARN_LIMIT` 를 넘으면 전체 diff 명령 하나로 묶는다. checker 는 항목마다
     읽었다고 적어야 하고 하나라도 빠지면 완료로 세지 않으므로, 수백 개면 아무도 끝내지 못한다."""
     full = context["target_doc"]
-    must_open, naming = context["must_open"], context["naming"]
+    must_open = context["must_open"]
     text, dropped = _fit_bundle(full, max_target_chars, required=set(must_open), naming=set(naming))
     if len(text) < len(full) and not dropped:  # 나눌 자리가 없는 대상(초안 하나)이 중간에서 잘렸다
         dropped = list(must_open)
@@ -1537,21 +1549,29 @@ def _preserve_spec_draft(session_dir, context):
     return os.path.relpath(dest, session_dir)
 
 
-def _report_target_omissions(opened, named, bundled=False):
-    """상한 때문에 본문을 싣지 못한 대상을 호출자에게 알린다.
+def _report_target_omissions(fits):
+    """상한 때문에 본문을 싣지 못한 대상을 호출자에게 알린다. `fits` 는 checker → `_fit_target` 의 값이다.
 
-    프롬프트 안의 안내는 checker 가 읽는다. 이 줄이 없으면 호출자는 checker 가 적어 주어야만 안다.
-    이름만 남긴 문서는 아무도 대조하지 않으므로 목록을 접지 않는다."""
-    if opened:
-        print(f"⚠️ 대상 {len(opened)}개의 본문을 싣지 못했다. checker 마다 직접 열고 리포트에 "
-              f"「{_read_checks.DIRECT_PREFIX}」 줄로 밝혀야 한다. {_read_checks.sample(opened, 5)}", file=sys.stderr)
-    if bundled or len(opened) > _read_checks.DIRECT_READ_WARN_LIMIT:
-        print(f"!! 싣지 못한 것이 {_read_checks.DIRECT_READ_WARN_LIMIT}개를 넘는다. checker 가 다 확인하기 "
-              "어려우니 `--diff-path` 나 대상 스펙으로 범위를 나눠 다시 준비한다.", file=sys.stderr)
-    if named:
-        print(f"⚠️ 구현 위치 대조로 더한 문서 {len(named)}개는 본문을 대조하지 않는다. 프롬프트에 이름만 실었다. "
-              "대조하려면 그 키로 `--impl-done <키>,<키>` 를 따로 돌린다." + "".join(f"\n    {rel}" for rel in named),
-              file=sys.stderr)
+    프롬프트 안의 안내는 checker 가 읽는다. 이 줄이 없으면 호출자는 checker 가 적어 주어야만 안다. 여는 문서가
+    checker 마다 다르므로 누구의 기준인지 줄 앞에 적고, 내용이 같은 checker 는 한 줄로 묶는다. 이름만 남긴
+    문서는 그 checker 가 대조하지 않으므로 목록을 접지 않는다."""
+    groups = {}
+    for checker, (_, opened, named, bundled) in fits.items():
+        groups.setdefault((tuple(opened), tuple(named), bundled), []).append(checker)
+    for (opened, named, bundled), checkers in groups.items():
+        who = f"[{' · '.join(checkers)}]"
+        if opened:
+            print(f"⚠️ {who} 대상 {len(opened)}개의 본문을 싣지 못했다. checker 마다 직접 열고 리포트에 "
+                  f"「{_read_checks.DIRECT_PREFIX}」 줄로 밝혀야 한다. {_read_checks.sample(opened, 5)}",
+                  file=sys.stderr)
+        if bundled or len(opened) > _read_checks.DIRECT_READ_WARN_LIMIT:
+            print(f"!! {who} 싣지 못한 것이 {_read_checks.DIRECT_READ_WARN_LIMIT}개를 넘는다. checker 가 다 확인하기 "
+                  "어려우니 `--diff-path` 나 대상 스펙으로 범위를 나눠 다시 준비한다.", file=sys.stderr)
+        if named:
+            print(f"⚠️ {who} 구현 위치 대조로 더한 문서 {len(named)}개는 본문을 대조하지 않는다. 프롬프트에 이름만 "
+                  "실었다." + "".join(f"\n    {rel}" for rel in named), file=sys.stderr)
+    if any(named for _, named, _ in groups):
+        print("이름만 실은 문서를 대조하려면 그 키로 `--impl-done <키>,<키>` 를 따로 돌린다.", file=sys.stderr)
 
 
 def prepare_session(context, config):
@@ -1559,13 +1579,17 @@ def prepare_session(context, config):
     prompts_dir = os.path.join(session_dir, "_prompts")
     os.makedirs(prompts_dir, exist_ok=True)
 
-    target, must_open, named, bundled = _fit_target(context, config["max_context_size"])
+    size, naming = config["max_context_size"], context["naming"]
+    shared = _fit_target(context, size, {})
+    closest = _fit_target(context, size, naming) if naming else shared
+    fits = {c: closest if c == DIRECT_DOC_CHECKER else shared for c in config["agents"]}
 
     invocations = []
     checks_by_checker = {}
     for checker in config["agents"]:
         prompt_path = os.path.join(prompts_dir, f"{checker}.md")
         output_path = os.path.join(session_dir, f"{checker}.md")
+        target, must_open = fits[checker][:2]
         body, checks = build_checker_prompt(checker, context, target, must_open)
         with open(prompt_path, "w", encoding="utf-8") as f:
             f.write(body)
@@ -1611,10 +1635,12 @@ def prepare_session(context, config):
     }
     if preserved:
         meta["target_snapshot"] = preserved
-    if must_open or named:
-        meta["target_omissions"] = {"must_open": must_open, "named": named}
+    if any(opened or named for _, opened, named, _ in fits.values()):
+        meta["target_omissions"] = {
+            checker: {"must_open": opened, "named": named} for checker, (_, opened, named, _) in fits.items()
+        }
     session.save_metadata(session_dir, meta)
-    _report_target_omissions(must_open, named, bundled)
+    _report_target_omissions(fits)
 
     debug_log(
         f"Prepared consistency session: {session_dir} "

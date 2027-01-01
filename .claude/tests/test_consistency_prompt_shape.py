@@ -181,7 +181,7 @@ class PromptShapeTest(unittest.TestCase):
             with self.subTest(checker=checker):
                 self.assertEqual(session.checks(checker)["direct_files"],
                                  [self.spec_path("CLE-AAA", "CLE-AAA-SCOPE")])
-        self.assertEqual(session.meta["target_omissions"]["must_open"],
+        self.assertEqual(session.meta["target_omissions"]["cross_spec"]["must_open"],
                          [self.spec_path("CLE-AAA", "CLE-AAA-SCOPE")])
         self.assertIn("CLE-AAA-SCOPE", session.stderr)
 
@@ -204,7 +204,7 @@ class PromptShapeTest(unittest.TestCase):
         self.assertIn("HANGUL-CHANGE", prompt)
         self.assertEqual(session.checks("cross_spec")["direct_files"],
                          ["<git diff origin/main...HEAD -- 'codebase/a/big file.ts'>"])
-        self.assertEqual(session.meta["target_omissions"]["must_open"],
+        self.assertEqual(session.meta["target_omissions"]["cross_spec"]["must_open"],
                          ["<git diff origin/main...HEAD -- 'codebase/a/big file.ts'>"])
 
     def test_one_cut_file_given_by_path_is_not_too_many(self):
@@ -314,20 +314,32 @@ class PromptShapeTest(unittest.TestCase):
     def cover(self, key, location, size=30_000):
         self.doc(key, "CLE-AAA", f"COVER-BODY\n\n## 구현 위치\n\n- `{location}`\n\n## 표\n" + "x" * size + "\n")
 
-    def test_a_document_that_names_the_changed_file_has_to_be_opened(self):
-        """바꾼 파일을 그대로 적은 문서는 상한에 안 들어가도 대조에서 빠지지 않는다."""
+    def omissions(self, session, checker="cross_spec"):
+        return session.meta["target_omissions"][checker]
+
+    def test_cross_spec_has_to_open_a_document_that_names_the_changed_file(self):
+        """상한에 안 들어간 그런 문서는 cross_spec 이 열고, 나머지 checker 는 이름만 받는다."""
         self.cover("CLE-AAA-COVER", "codebase/a/{x,y}.ts")
         self.commit("grow")
         session = self.impl_done(limit=10_000)
-        path = self.spec_path("CLE-AAA", "CLE-AAA-COVER")
+        path, rel = self.spec_path("CLE-AAA", "CLE-AAA-COVER"), "spec/CLE-AAA/CLE-AAA-COVER.md"
         for checker in CHECKERS:
             with self.subTest(checker=checker):
-                self.assertEqual(session.checks(checker)["direct_files"], [path])
-        prompt = session.prompt("cross_spec")
-        self.assertIn("SCOPE-BODY", prompt)
-        self.assertIn("반드시 열어 볼 우선 문서 1개", prompt)
-        self.assertNotIn("이름만 남긴 문서", prompt)
-        self.assertEqual(session.meta["target_omissions"], {"must_open": [path], "named": []})
+                opens = checker == "cross_spec"
+                prompt = session.prompt(checker)
+                self.assertIn("SCOPE-BODY", prompt)
+                self.assertEqual(session.checks(checker)["direct_files"], [path] if opens else [])
+                self.assertEqual("반드시 열어 볼 우선 문서 1개" in prompt, opens)
+                self.assertEqual("#### 이름만 남긴 문서 1개" in prompt, not opens)
+                self.assertIn(f"- `{rel}`", prompt)
+                self.assertEqual(self.omissions(session, checker),
+                                 {"must_open": [path], "named": []} if opens
+                                 else {"must_open": [], "named": [rel]})
+        # 실행 출력에는 누가 열고 누가 대조하지 않는지가 함께 있어야 한다.
+        opened, named = [line for line in session.stderr.splitlines() if "⚠️" in line]
+        self.assertIn("[cross_spec] 대상 1개", opened)
+        self.assertIn("[rationale_continuity · convention_compliance · naming_collision]", named)
+        self.assertIn("문서 1개는 본문을 대조하지 않는다", named)
 
     def test_a_document_that_covers_the_change_by_folder_or_glob_is_only_named(self):
         """이름만 남긴 문서는 대조하지 않은 것이다. 프롬프트와 실행 출력에 수와 목록이 모두 있어야 한다."""
@@ -344,31 +356,46 @@ class PromptShapeTest(unittest.TestCase):
                 self.assertIn(f"- `{rel}`", prompt)
                 self.assertIn("본문을 대조하지 않음", prompt)
                 self.assertNotIn("반드시 열어 볼", prompt)
-                self.assertEqual(session.meta["target_omissions"], {"must_open": [], "named": [rel]})
-                self.assertIn("문서 1개는 본문을 대조하지 않는다", session.stderr)
+                self.assertEqual(self.omissions(session), {"must_open": [], "named": [rel]})
+                self.assertIn(f"[{' · '.join(CHECKERS)}] 구현 위치 대조로 더한 문서 1개는 본문을 대조하지 않는다",
+                              session.stderr)
                 self.assertIn(rel, session.stderr)
+                self.assertIn("`--impl-done <키>,<키>`", session.stderr)
 
     def test_documents_that_name_the_file_go_in_before_those_that_cover_its_folder(self):
         self.cover("CLE-AAA-COVER", "codebase/a/**", size=5_000)
         self.cover("CLE-AAA-NAMES", "codebase/a/x.ts", size=5_000)
         self.commit("grow")
         session = self.impl_done(limit=10_000)
-        self.assertEqual(session.meta["target_omissions"],
+        self.assertEqual(self.omissions(session),
                          {"must_open": [], "named": ["spec/CLE-AAA/CLE-AAA-COVER.md"]})
 
+    def test_documents_to_open_are_ordered_by_how_closely_they_cover_the_change(self):
+        """바뀐 파일을 많이 적은 문서, 적은 경로가 적은 문서, 키 순이다."""
+        (self.root / "codebase/a/y.ts").write_text("export const y = 1;\n", encoding="utf-8")
+        for key, location in (("CLE-AAA-A", "codebase/a/{x,p,q,r}.ts"),
+                              ("CLE-AAA-C", "codebase/a/x.ts"),
+                              ("CLE-AAA-B", "codebase/a/x.ts"),
+                              ("CLE-AAA-D", "codebase/a/{x,y,p,q,r}.ts")):
+            self.cover(key, location)
+        self.commit("many")
+        self.assertEqual(self.omissions(self.impl_done(limit=10_000))["must_open"],
+                         [self.spec_path("CLE-AAA", f"CLE-AAA-{k}") for k in "DBCA"])
+
     def test_the_documents_to_open_are_capped_and_the_rest_are_all_listed(self):
-        """공용 파일 하나를 수십 편이 적어 둔다. 다 열라고 하면 어느 checker 도 끝내지 못한다."""
-        for k in range(23):
+        """공용 파일 하나를 수십 편이 적어 둔다. 다 열라고 하면 checker 가 끝내지 못한다."""
+        for k in range(13):
             self.cover(f"CLE-AAA-N{k:02d}", "codebase/a/x.ts")
         self.commit("many")
         session = self.impl_done(limit=10_000)
-        omitted = session.meta["target_omissions"]
+        omitted = self.omissions(session)
         self.assertEqual(omitted["must_open"],
-                         [self.spec_path("CLE-AAA", f"CLE-AAA-N{k:02d}") for k in range(20)])
-        rest = [f"spec/CLE-AAA/CLE-AAA-N{k:02d}.md" for k in range(20, 23)]
+                         [self.spec_path("CLE-AAA", f"CLE-AAA-N{k:02d}") for k in range(10)])
+        rest = [f"spec/CLE-AAA/CLE-AAA-N{k:02d}.md" for k in range(10, 13)]
         self.assertEqual(omitted["named"], rest)
+        self.assertEqual(len(self.omissions(session, "naming_collision")["named"]), 13)
         prompt = session.prompt("cross_spec")
-        self.assertIn("반드시 열어 볼 우선 문서 20개", prompt)
+        self.assertIn("반드시 열어 볼 우선 문서 10개", prompt)
         self.assertIn("이름만 남긴 문서 3개", prompt)
         for rel in rest:
             self.assertIn(f"- `{rel}`", prompt[prompt.index("이름만 남긴 문서"):])
