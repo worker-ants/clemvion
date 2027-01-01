@@ -40,7 +40,7 @@ Up to **10 buttons per node**. If a port button's dynamic port has no downstream
   {name: "source", required: false, type: "expression", description: "Expression returning an array for dynamic mode. Defaults to the input port data when empty.", default: "-"},
   {name: "titleField", required: false, type: "string", description: "Path of the title field in dynamic mode.", default: "-"},
   {name: "descriptionField", required: false, type: "string", description: "Path of the description field in dynamic mode.", default: "-"},
-  {name: "imageField", required: false, type: "string", description: "Path of the image URL field in dynamic mode.", default: "-"},
+  {name: "imageField", required: false, type: "string", description: "Path of the image URL field in dynamic mode. `javascript:` and `vbscript:` addresses and non-image `data:` addresses are cleared.", default: "-"},
   {name: "maxItems", required: false, type: "integer (1–100)", description: "Max slides in dynamic mode.", default: "10"},
   {name: "itemButtons", required: false, type: "ButtonDef[]", description: "Buttons attached identically to every item in dynamic mode. Max 4.", default: "[]"},
   {name: "layout", required: false, type: "`card` / `image` / `minimal`", description: "Layout.", default: "card"},
@@ -328,7 +328,7 @@ Form runs wait **indefinitely until submission**. The run state flips to `waitin
 ### Fields
 
 <FieldTable rows={[
-  {name: "template", required: true, type: "string", description: "Handlebars-style template source.", default: "-"},
+  {name: "template", required: true, type: "string", description: "Handlebars-style template source, up to 50,000 characters. Beyond that the canvas shows a warning and the run fails.", default: "-"},
   {name: "outputFormat", required: false, type: "`html` / `markdown` / `text`", description: "Output format.", default: "html"},
   {name: "helpers", required: false, type: "boolean", description: "Enable the built-in Handlebars helpers.", default: "true"},
   {name: "buttons", required: false, type: "ButtonDef[]", description: "Blocking buttons.", default: "[]"}
@@ -378,17 +378,20 @@ In other words, you do not need to wire Presentation nodes into the workflow gra
 - `render_form` — interactive. In Multi Turn mode, presents a form to the user and waits for submission. Silently dropped in Single Turn mode.
 - `defaults` overlay: the `defaults` field in the AI Agent `presentationTools` config pins brand/style values (columns, buttons, layout, etc.). On deep-merge, `defaults` takes precedence over what the LLM generates.
 - 1 MB cap: Carousel and Table use tail truncation; Chart and Template are silently dropped when the cap is exceeded.
+- The `render_template` body (`content`) is limited to 50,000 characters. A longer body is handled like a schema violation, described below.
 - Schema violations: retried once, then silently dropped. The `error` port does not fire.
 
 For full details (defaults overlay, 1 MB cap, schema violation fallback), see [AI nodes § Presentation Tools](/docs/02-nodes/ai#presentation-tools).
 
 ## Canvas summary
 
-- Carousel: `{layout} · {titleField}` or `{layout} · {N} buttons`
-- Table: `{N} columns · pagination` or `{N} columns · {N} buttons`
+Carousel, Table, and Chart switch to the button count once you add node-level buttons. Buttons attached to each item or row are not counted.
+
+- Carousel: `{layout} · {titleField}` or `{layout} · {N} buttons`. Static mode shows `{layout} · {N} items`
+- Table: `{N} columns · pagination` or `{N} columns · {N} buttons`. With pagination off, `{N} columns`
 - Chart: `{chartType} · {xAxis.field} / {yAxis.field}` or `{chartType} · {N} buttons`
-- Form: `{N} fields · "{title}"`
-- Template: `{outputFormat} · {N} lines` or `{outputFormat} · {N} buttons`
+- Form: `{N} fields · "{title}"`. Without a title, `{N} fields`
+- Template: `{outputFormat} · {N} buttons`
 
 ## Tips & notes
 

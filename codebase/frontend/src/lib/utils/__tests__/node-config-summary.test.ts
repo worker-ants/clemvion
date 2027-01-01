@@ -127,6 +127,30 @@ describe("getConfigSummary", () => {
     ).toEqual({ text: "POST /api", isWarning: false });
   });
 
+  it("picks the summary format by config when the template has variants", () => {
+    seedStore({
+      carousel: stubDefinition("carousel", {
+        summaryTemplate: {
+          template: "{{layout}} · {{titleField}}",
+          variants: [
+            {
+              when: "length(buttons) > 0",
+              template: "{{layout}} · {{buttons.length}} buttons",
+            },
+          ],
+        },
+      }),
+    });
+    const config = { layout: "card", titleField: "name" };
+    expect(getConfigSummary("carousel", { ...config, buttons: [] })).toEqual({
+      text: "card · name",
+      isWarning: false,
+    });
+    expect(
+      getConfigSummary("carousel", { ...config, buttons: [{ id: "a" }] }),
+    ).toEqual({ text: "card · 1 buttons", isWarning: false });
+  });
+
   it("returns blocking warning from SSOT rules first", () => {
     seedStore({
       http_request: stubDefinition("http_request", {

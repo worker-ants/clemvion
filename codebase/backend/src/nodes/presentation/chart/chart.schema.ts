@@ -253,5 +253,14 @@ export const chartMetadata: NodeComponentMetadata = {
       message: 'Y-axis field must be entered.',
     },
   ],
+  summaryTemplate: {
+    template: '{{chartType}} · {{xAxis.field}} / {{yAxis.field}}',
+    variants: [
+      {
+        when: 'length(buttons) > 0',
+        template: '{{chartType}} · {{buttons.length}} buttons',
+      },
+    ],
+  },
   validateConfig: validateChartConfig,
 };

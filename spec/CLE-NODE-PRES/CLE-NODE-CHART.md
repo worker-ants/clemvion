@@ -2,21 +2,21 @@
 id: "CLE-NODE-CHART"
 title: "Chart 노드"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
 requirements: ["REQ-CHART-001", "REQ-CHART-002", "REQ-CHART-003", "REQ-CHART-004", "REQ-CHART-005", "REQ-CHART-006", "REQ-CHART-007", "REQ-CHART-008", "REQ-CHART-009", "REQ-CHART-010", "REQ-CHART-011", "REQ-CHART-012", "REQ-CHART-013", "REQ-CHART-014", "REQ-CHART-015", "REQ-CHART-016", "REQ-CHART-017", "REQ-CHART-018", "REQ-CHART-019", "REQ-CHART-020", "REQ-CHART-021"]
 basis_superseded: false
 parent: "CLE-NODE-PRES"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES"]
 area: "CLE-NODE-PRES"
-content_hash: "cf1119d95a0217a586705fbbd97e9ed74bec8169e662dde1c9fb6e252bbeeb39"
-read_as: "approved_fallback"
-task: "CLE-T-ETS2WE"
+content_hash: "0729d8252dfa3fb58b8c9b385a9d8dd1c2caa143f195d3e34aa0f12cd0308906"
+read_as: "approved"
+task: null
 source_paths: ["spec/4-nodes/6-presentation/3-chart.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "e79f557d2eead8df08a0e699bc9331e61aa9e8d247bd4541bb865c4b670832de"
-etag: "sha256-e8c58034788fe95b6de8f4bf217fb20476d01d4e94c870edd089aaa8af598644"
+mirror_sha256: "1d20c128e1a44a436f9cf4988a347c310ee0e92e5d7cb509e169bc03976e1d70"
+etag: "sha256-b172fedea137cbff6f88b31c694a70ae0cceaa3241a712f91966ffe958836151"
 ---
-> 구현 상태: 부분 구현 (미구현: 설정 요약 `summaryTemplate` 은 CLE-T-92YDY0, 포인트가 없을 때 웹채팅 위젯의 버튼 바는 CLE-T-670711) · 원문: `spec/4-nodes/6-presentation/3-chart.md`, `spec/4-nodes/_product-overview.md` (§9.3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 부분 구현 (미구현: 포인트가 없을 때 웹채팅 위젯의 버튼 바는 CLE-T-670711) · 원문: `spec/4-nodes/6-presentation/3-chart.md`, `spec/4-nodes/_product-overview.md` (§9.3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -160,10 +160,10 @@ Chart 는 **런타임 에러 포트가 없다**. 모든 검증 실패는 실행 
 
 | 경우 | 설정 요약 포맷 | 예시 |
 |------|----------------|------|
-| 버튼 없음 | `{chartType} · {xAxis.field} / {yAxis.field}` | `bar · month / revenue` |
-| 버튼 있음 | `{chartType} · {N} buttons` | `bar · 2 buttons` |
+| 버튼 없음 | `{{chartType}} · {{xAxis.field}} / {{yAxis.field}}` | `bar · month / revenue` |
+| 버튼 있음 | `{{chartType}} · {{buttons.length}} buttons` | `bar · 2 buttons` |
 
-위 포맷은 목표 포맷이다. 현재 구현은 Chart 스키마에 `summaryTemplate` 이 없어 캔버스에 요약 줄이 보이지 않는다(미구현, CLE-T-92YDY0, [Presentation 노드 공통](CLE-NODE-PRES-COMMON.md#설정-요약)).
+`chart.schema.ts` 의 `summaryTemplate` 이 정한다.
 
 ## 미결 사항
 
