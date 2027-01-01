@@ -547,7 +547,8 @@ interface RestoredFrame extends ReplayedReachability {
 /**
  * 재개한 서브 워크플로우 frame 하나의 결과(`driveCalledFrames`). frame 이 실패하면 그 에러를 담아 바깥 frame 의
  * 호출 노드(Workflow 노드)로 넘긴다. 대기 없이 끝난 호출에서 `executeInline` 이 던진 에러를 `WorkflowHandler` 가
- * 받아 에러 포트로 보내는 자리와 같다(REQ-SUBWF-018).
+ * 받아 에러 포트로 보내는 자리와 같다(REQ-SUBWF-018). 바깥 호출의 시간 한도로 끊긴 frame 은 `cancelled` 에 그 취소를
+ * 담는다. 이때는 에러 포트로 보내지 않고 호출 노드 행을 `cancelled` 로 닫는다.
  */
 type ResumedFrameOutcome =
   | { parked: true }
@@ -3038,12 +3039,13 @@ export class ExecutionEngineService
    *
    * 안쪽(서브 워크플로우) frame 이 실패하면 호출 노드의 에러 포트로 보낸다(REQ-SUBWF-018). 에러 연결선이 없으면
    * `ErrorPortFallbackError` 를 던진다. `RehydrationError` 와 pass-through 에러(`isSubWorkflowPassThroughError`: park ·
-   * 사용자 중지 · 서버 쪽 중단 · AbortError)는 에러 포트로 보내지 않고 그대로 던진다. 맨 바깥 frame 의 실패도 그대로
-   * 던진다. 실행을 마감하는 것은 호출부가 한다.
+   * 사용자 중지 · 서버 쪽 중단 · AbortError)는 에러 포트로 보내지 않고 그대로 던진다. 시간 한도로 끊긴 AbortError 는
+   * 아래를 따른다. 맨 바깥 frame 의 실패도 그대로 던진다. 실행을 마감하는 것은 호출부가 한다.
    *
    * 호출마다 frame 에 적힌 남은 시간 한도를 바깥부터 걸고 그 frame 이 끝나면 푼다(REQ-SUBWF-012). 부르는 쪽이 실행
    * 컨텍스트를 되살린 뒤에 부르므로 되살리는 시간은 한도에 들어가지 않는다. 한도를 넘긴 frame 은 실패로 보고 같은
-   * 자리에서 에러 포트로 보낸다. 턴에는 신호를 넘기지 않아 턴은 한도를 넘겨도 끝까지 돈다.
+   * 자리에서 에러 포트로 보낸다. 바깥 호출의 한도로 끊긴 안쪽 frame 은 호출 노드 행을 `cancelled` 로 닫고 한도를 넘긴
+   * frame 까지 올라간다. 턴에는 신호를 넘기지 않아 턴은 한도를 넘겨도 끝까지 돈다.
    *
    * 호출 노드마다 RUNNING 행이 있어야 한다(`findResumedInvokerRow`). 이 함수가 끝난 frame 의 행을 닫는다.
    *
@@ -3066,7 +3068,7 @@ export class ExecutionEngineService
       );
     } finally {
       // 도중에 던졌거나 다시 대기하면 바깥 frame 의 한도가 남아 있다. 신호를 되돌리려면 안쪽부터 푼다.
-      for (const timeout of timeouts.reverse()) timeout.disarm();
+      for (const timeout of [...timeouts].reverse()) timeout.disarm();
     }
   }
 
@@ -3338,7 +3340,7 @@ export class ExecutionEngineService
       const failure = own.asTimeoutError(err);
       if (
         isAbortError(failure) &&
-        timeouts.some((timeout) => timeout.expired())
+        timeouts.slice(0, -1).some((outer) => outer.expired())
       ) {
         return { parked: false, cancelled: failure };
       }

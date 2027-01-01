@@ -179,9 +179,8 @@ export class WorkflowHandler implements NodeHandler {
 
 /**
  * sync 호출 시간 한도(초)를 `executeInline` 의 `timeoutMs` 로 바꾼다. 설정이 없거나 숫자가 아니면 기본값
- * ({@link SUB_WORKFLOW_DEFAULT_TIMEOUT_SECONDS})을 쓰고 `0` 이하는 `0`(무제한)이다.
- *
- * @internal
+ * ({@link SUB_WORKFLOW_DEFAULT_TIMEOUT_SECONDS})을 쓰고 `0` 이하는 `0`(무제한)이다. 마지막 턴 재시도도 호출마다 거는
+ * 한도를 이 함수로 정한다(`callPathFrames`).
  */
 export function syncTimeoutMs(timeout: unknown): number {
   const seconds =

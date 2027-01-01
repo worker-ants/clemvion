@@ -29,6 +29,7 @@ import {
   workflowId,
 } from './__test-utils__/engine-service-harness';
 import {
+  type Graph,
   nodeEventsOf,
   registerHandler,
 } from './__test-utils__/engine-spec-helpers';
@@ -47,6 +48,8 @@ import {
 } from './workflow-errors';
 
 const MID_WF = 'mid-wf';
+const OUTER_WF = 'outer-wf';
+const DEEP_WF = 'deep-wf';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -61,6 +64,8 @@ describe('ExecutionEngineService — 재개한 동기 서브 워크플로우의 
   let durations: Record<string, number>;
   /** 신호를 보지 않는 `work` 노드. */
   let deaf: Set<string>;
+  /** 다 돈 뒤 일반 에러로 끝나는 `work` 노드. */
+  let failing: Set<string>;
   /** 끝까지 돈 `work` · `step` 노드. */
   const finished = () => s.ran;
   /** DB 에 저장된 호출 스택. */
@@ -127,6 +132,20 @@ describe('ExecutionEngineService — 재개한 동기 서브 워크플로우의 
       graphEdge('wf-mid', 'error', 'mid-err'),
     ],
   });
+  /** outer-t → wf-outer ─out→ outer-ok, └error→ outer-err */
+  const outerGraph = () => ({
+    nodes: [
+      trigger('outer-t', OUTER_WF),
+      callNode(OUTER_WF, 'wf-outer', MID_WF, 0),
+      inWf(OUTER_WF, 'outer-ok', 'step'),
+      inWf(OUTER_WF, 'outer-err', 'step'),
+    ],
+    edges: [
+      graphEdge('outer-t', 'out', 'wf-outer'),
+      graphEdge('wf-outer', 'out', 'outer-ok'),
+      graphEdge('wf-outer', 'error', 'outer-err'),
+    ],
+  });
   /** t → wf-top ─out→ top-ok, └error→ top-err */
   const topGraph = (target: string, timeout = 0) => ({
     nodes: [
@@ -167,6 +186,33 @@ describe('ExecutionEngineService — 재개한 동기 서브 워크플로우의 
         workflowId: SUB_WF,
         invokerNodeId: 'wf-mid',
         recursionDepth: 2,
+        ...inner,
+      },
+    ],
+  });
+  const threeFrames = (
+    outermost: object,
+    middle: object,
+    inner: object,
+  ): ResumeCallStack => ({
+    version: CALL_STACK_SCHEMA_VERSION,
+    frames: [
+      {
+        workflowId: OUTER_WF,
+        invokerNodeId: 'wf-top',
+        recursionDepth: 1,
+        ...outermost,
+      },
+      {
+        workflowId: MID_WF,
+        invokerNodeId: 'wf-outer',
+        recursionDepth: 2,
+        ...middle,
+      },
+      {
+        workflowId: SUB_WF,
+        invokerNodeId: 'wf-mid',
+        recursionDepth: 3,
         ...inner,
       },
     ],
@@ -254,6 +300,7 @@ describe('ExecutionEngineService — 재개한 동기 서브 워크플로우의 
     s = await createStoredRowsHarness();
     durations = {};
     deaf = new Set();
+    failing = new Set();
     storedCallStack = null;
     registerHandler(
       s.h.handlerRegistry,
@@ -272,6 +319,7 @@ describe('ExecutionEngineService — 재개한 동기 서브 워크플로우의 
       const signal = deaf.has(nodeId) ? undefined : context.abortSignal;
       return new Promise((resolve, reject) => {
         const done = setTimeout(() => {
+          if (failing.has(nodeId)) return reject(new Error('boom'));
           s.ran.push(nodeId);
           resolve(mockOutput({ by: nodeId }));
         }, durations[nodeId] ?? 0);
@@ -294,33 +342,55 @@ describe('ExecutionEngineService — 재개한 동기 서브 워크플로우의 
   });
 
   /** 메인 → SUB 에서 `ask` 가 기다리는 실행. */
-  const waitInSub = (graph = shortSubGraph()): void => {
-    s.armNodes({ [workflowId]: topGraph(SUB_WF), [SUB_WF]: graph });
-    s.row('row-t', 't');
-    s.row('row-top', 'wf-top', {
-      status: NodeExecutionStatus.RUNNING,
-      outputData: null as never,
+  const waitInSub = (
+    graph: Graph = shortSubGraph(),
+    called: Record<string, Graph> = {},
+  ): void => {
+    s.armNodes({
+      [workflowId]: topGraph(SUB_WF),
+      [SUB_WF]: graph,
+      ...called,
     });
+    s.row('row-t', 't');
+    runningInvokerRow('row-top', 'wf-top');
     s.row('row-sub-t', 'sub-t', { parentNodeExecutionId: 'row-top' });
     s.waitingRow('row-ask', 'ask', { parentNodeExecutionId: 'row-top' });
   };
+  /** 안쪽이 끝나기를 기다리는 호출 노드의 행. */
+  const runningInvokerRow = (
+    id: string,
+    nodeId: string,
+    parentNodeExecutionId: string | null = null,
+  ): void =>
+    s.row(id, nodeId, {
+      status: NodeExecutionStatus.RUNNING,
+      outputData: null as never,
+      parentNodeExecutionId: parentNodeExecutionId as never,
+    });
   /** 메인 → MID → SUB 에서 `ask` 가 기다리는 실행. */
-  const waitInNestedSub = (): void => {
+  const waitInNestedSub = (mid: Graph = midGraph()): void => {
     s.armNodes({
       [workflowId]: topGraph(MID_WF),
+      [MID_WF]: mid,
+      [SUB_WF]: shortSubGraph(),
+    });
+    s.row('row-t', 't');
+    runningInvokerRow('row-top', 'wf-top');
+    runningInvokerRow('row-mid', 'wf-mid', 'row-top');
+    s.waitingRow('row-ask', 'ask', { parentNodeExecutionId: 'row-mid' });
+  };
+  /** 메인 → OUTER → MID → SUB 에서 `ask` 가 기다리는 실행. */
+  const waitInThreeCalls = (): void => {
+    s.armNodes({
+      [workflowId]: topGraph(OUTER_WF),
+      [OUTER_WF]: outerGraph(),
       [MID_WF]: midGraph(),
       [SUB_WF]: shortSubGraph(),
     });
     s.row('row-t', 't');
-    s.row('row-top', 'wf-top', {
-      status: NodeExecutionStatus.RUNNING,
-      outputData: null as never,
-    });
-    s.row('row-mid', 'wf-mid', {
-      status: NodeExecutionStatus.RUNNING,
-      outputData: null as never,
-      parentNodeExecutionId: 'row-top',
-    });
+    runningInvokerRow('row-top', 'wf-top');
+    runningInvokerRow('row-outer', 'wf-outer', 'row-top');
+    runningInvokerRow('row-mid', 'wf-mid', 'row-outer');
     s.waitingRow('row-ask', 'ask', { parentNodeExecutionId: 'row-mid' });
   };
   const TIMED_OUT = {
@@ -691,6 +761,174 @@ describe('ExecutionEngineService — 재개한 동기 서브 워크플로우의 
       expect(s.rowOf('row-top').outputData).toMatchObject(TIMED_OUT);
       expect(finished()).toEqual(['work', 'top-err']);
     });
+
+    it('안쪽 호출이 끝난 뒤 바깥 서브 워크플로우에서 다시 기다리면 그때까지 돈 시간을 바깥 프레임에 더한다', async () => {
+      const { nodes, edges } = midGraph();
+      waitInNestedSub({
+        nodes: [...nodes, inWf(MID_WF, 'mid-ask', 'form')],
+        edges: [...edges, graphEdge('mid-work', 'out', 'mid-ask')],
+      });
+      durations = { work: 1_000, 'mid-work': 2_000 };
+
+      await answer(
+        'row-ask',
+        twoFrames(
+          { timeoutMs: 60_000, activeRunningMs: 500 },
+          { timeoutMs: 20_000, activeRunningMs: 300 },
+        ),
+        3_000,
+      );
+
+      expect(lastRowOf('mid-ask').status).toBe(
+        NodeExecutionStatus.WAITING_FOR_INPUT,
+      );
+      expect(storedTimes()).toEqual([
+        { timeoutMs: 60_000, activeRunningMs: 3_500 },
+      ]);
+    });
+
+    it('재개한 호출에서 새로 부른 호출이 기다리면 두 호출의 시간을 각각 남긴다', async () => {
+      waitInSub(
+        {
+          nodes: [
+            ...subGraph().nodes.slice(0, 2),
+            callNode(SUB_WF, 'wf-sub', DEEP_WF, 20),
+          ],
+          edges: [
+            graphEdge('sub-t', 'out', 'ask'),
+            graphEdge('ask', 'out', 'wf-sub'),
+          ],
+        },
+        {
+          [DEEP_WF]: {
+            nodes: [
+              trigger('deep-t', DEEP_WF),
+              inWf(DEEP_WF, 'deep-work', 'work'),
+              inWf(DEEP_WF, 'deep-ask', 'form'),
+            ],
+            edges: [
+              graphEdge('deep-t', 'out', 'deep-work'),
+              graphEdge('deep-work', 'out', 'deep-ask'),
+            ],
+          },
+        },
+      );
+      durations = { 'deep-work': 2_000 };
+
+      await answer(
+        'row-ask',
+        oneFrame({ timeoutMs: 60_000, activeRunningMs: 1_000 }),
+        2_000,
+      );
+
+      expect(lastRowOf('deep-ask').status).toBe(
+        NodeExecutionStatus.WAITING_FOR_INPUT,
+      );
+      expect(storedCallStack?.frames.map((f) => f.workflowId)).toEqual([
+        SUB_WF,
+        DEEP_WF,
+      ]);
+      expect(storedTimes()).toEqual([
+        { timeoutMs: 60_000, activeRunningMs: 3_000 },
+        { timeoutMs: 20_000, activeRunningMs: 2_000 },
+      ]);
+    });
+
+    it('바깥 한도만 지났는데 신호를 보지 않는 마지막 노드까지 돌아 안쪽 호출이 끝났으면 안쪽 호출 노드는 completed 다', async () => {
+      waitInNestedSub();
+      durations = { work: 3_000 };
+      deaf.add('work');
+
+      await answer(
+        'row-ask',
+        twoFrames(
+          { timeoutMs: 5_000, activeRunningMs: 3_000 },
+          { timeoutMs: 60_000, activeRunningMs: 0 },
+        ),
+        3_000,
+      );
+
+      expect(s.rowOf('row-mid').status).toBe(NodeExecutionStatus.COMPLETED);
+      expect(s.rowOf('row-top').outputData).toMatchObject(TIMED_OUT);
+      expect(finished()).toEqual(['work', 'top-err']);
+    });
+
+    it('바깥 한도만 지난 뒤 안쪽 호출이 일반 에러로 실패하면 안쪽 호출 노드는 그 에러로 failed 이고 뒤 노드는 돌지 않는다', async () => {
+      waitInNestedSub();
+      durations = { work: 3_000 };
+      deaf.add('work');
+      failing.add('work');
+
+      await answer(
+        'row-ask',
+        twoFrames(
+          { timeoutMs: 5_000, activeRunningMs: 3_000 },
+          { timeoutMs: 60_000, activeRunningMs: 0 },
+        ),
+        3_000,
+      );
+
+      expect(s.rowOf('row-mid')).toMatchObject({
+        status: NodeExecutionStatus.FAILED,
+        outputData: {
+          port: 'error',
+          output: { error: { code: 'SUB_WORKFLOW_FAILED' } },
+        },
+      });
+      expect(s.rowOf('row-top').outputData).toMatchObject(TIMED_OUT);
+      expect(finished()).toEqual(['top-err']);
+    });
+
+    it('끊긴 안쪽 호출 노드의 행이 없어도 취소를 바깥으로 넘기고 맨 바깥 호출은 한도 초과로 끝난다', async () => {
+      waitInThreeCalls();
+      s.rows.splice(s.rows.indexOf(s.rowOf('row-mid')), 1);
+      durations = { work: 60_000 };
+
+      await answer(
+        'row-ask',
+        threeFrames(
+          { timeoutMs: 5_000, activeRunningMs: 3_000 },
+          { timeoutMs: 60_000, activeRunningMs: 0 },
+          { timeoutMs: 60_000, activeRunningMs: 0 },
+        ),
+        2_000,
+      );
+
+      expect(nodeEventsOf(s.h, NodeEventType.NODE_CANCELLED, 'wf-mid')).toEqual(
+        [],
+      );
+      expect(s.rowOf('row-outer').status).toBe(NodeExecutionStatus.CANCELLED);
+      expect(s.rowOf('row-top').outputData).toMatchObject(TIMED_OUT);
+      expect(finished()).toEqual(['top-err']);
+    });
+
+    it('호출 셋이 겹쳤을 때 맨 바깥 한도만 지나면 안쪽 호출 노드 둘을 모두 cancelled 로 닫는다', async () => {
+      waitInThreeCalls();
+      durations = { work: 60_000 };
+
+      await answer(
+        'row-ask',
+        threeFrames(
+          { timeoutMs: 5_000, activeRunningMs: 3_000 },
+          { timeoutMs: 60_000, activeRunningMs: 0 },
+          { timeoutMs: 60_000, activeRunningMs: 0 },
+        ),
+        2_000,
+      );
+
+      for (const id of ['row-mid', 'row-outer']) {
+        expect(s.rowOf(id)).toMatchObject({
+          status: NodeExecutionStatus.CANCELLED,
+          error: { code: 'AbortError' },
+        });
+      }
+      expect(s.rowOf('row-top')).toMatchObject({
+        status: NodeExecutionStatus.FAILED,
+        outputData: TIMED_OUT,
+      });
+      expect(finished()).toEqual(['top-err']);
+      expect(jest.getTimerCount()).toBe(0);
+    });
   });
 
   describe('재개한 턴', () => {
@@ -789,6 +1027,24 @@ describe('ExecutionEngineService — 재개한 동기 서브 워크플로우의 
       // 대기에 들어가면 타이머와 신호를 모두 푼다.
       expect(jest.getTimerCount()).toBe(0);
       expect(context.abortSignal).toBe(before);
+    });
+
+    it('호출 셋이 겹친 채 다시 기다려도 타이머와 신호를 모두 푼다', async () => {
+      waitInThreeCalls();
+      const context = contextOf();
+      const segment = new AbortController();
+      context.abortSignal = segment.signal;
+      const times = { timeoutMs: 5_000, activeRunningMs: 0 };
+      const { run } = drive(
+        threeFrames(times, times, times),
+        context,
+        turnOf(1_000, PARK_RELEASED),
+      );
+
+      await expect(settle(run, 1_000)).resolves.toMatchObject({ parked: true });
+
+      expect(jest.getTimerCount()).toBe(0);
+      expect(context.abortSignal).toBe(segment.signal);
     });
 
     it('한도를 넘긴 뒤 턴이 일반 에러로 실패하면 한도 초과로 바꾼다', async () => {

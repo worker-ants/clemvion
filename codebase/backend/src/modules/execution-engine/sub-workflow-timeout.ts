@@ -71,7 +71,7 @@ export interface SubWorkflowTimeoutGuard {
    * 대기 종료(`isEngineControlSignal`)도 그대로다. 각자 엔진이 따로 마감한다.
    */
   asTimeoutError(err: unknown): unknown;
-  /** 타이머와 바깥 신호 구독을 풀고 컨텍스트 신호를 되돌린다. 호출부는 `finally` 에서 꼭 부른다. */
+  /** 타이머와 바깥 신호 구독을 풀고 컨텍스트 신호를 되돌린다. 호출부는 `finally` 에서 꼭 부른다. 여러 번 불러도 된다. */
   disarm(): void;
 }
 

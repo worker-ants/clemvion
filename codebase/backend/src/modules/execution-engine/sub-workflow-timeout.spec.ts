@@ -128,6 +128,24 @@ describe('armSubWorkflowTimeout (REQ-SUBWF-012)', () => {
     expect(context.abortSignal).toBe(parent.signal);
   });
 
+  it('disarm 을 여러 번 불러도 처음 한 번만 신호를 되돌린다', () => {
+    const parent = new AbortController();
+    const context = { abortSignal: parent.signal };
+    const guard = armSubWorkflowTimeout(context, 1_000);
+
+    guard.disarm();
+    expect(context.abortSignal).toBe(parent.signal);
+
+    // 푼 뒤에 새로 건 한도는 다시 부른 disarm 이 건드리지 않는다.
+    const next = armSubWorkflowTimeout(context, 2_000);
+    const nextSignal = context.abortSignal;
+    guard.disarm();
+    expect(context.abortSignal).toBe(nextSignal);
+    expect(jest.getTimerCount()).toBe(1);
+    next.disarm();
+    expect(context.abortSignal).toBe(parent.signal);
+  });
+
   it('그 사이 다른 생산자가 컨텍스트 신호를 바꿨으면 disarm 이 되돌리지 않는다', () => {
     const context: { abortSignal?: AbortSignal } = {};
     const guard = armSubWorkflowTimeout(context, 1_000);
