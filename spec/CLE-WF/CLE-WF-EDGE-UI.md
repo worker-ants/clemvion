@@ -2,19 +2,19 @@
 id: "CLE-WF-EDGE-UI"
 title: "연결선 — 편집 조작과 시각 표현"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-EDGE"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-EDGE"]
 area: "CLE-WF"
-content_hash: "aa0b2e587f196bb27f3001fc758d5b051e14eeec10ebe2e45e683382b25d9469"
+content_hash: "6c094220b0460e60a183b9243e77fac85e46288c8baa5938a5ca540d98c264e6"
 read_as: "approved_fallback"
-task: "CLE-T-S31RCQ"
+task: "CLE-T-AJ4ANV"
 source_paths: ["spec/3-workflow-editor/2-edge.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "43ea063f1bfc61b5eda4507c0fce708f32c9d4f707d0818b88d45bf186bc01a0"
-etag: "sha256-13aa5d1ab86ef6bef6450b46b85ab348d6514e6060e36a55626864ff29b10867"
+mirror_sha256: "f73c72ea9fef2ac2b6ec7a5a2b38b0459354b2e602a32b5ee0f44363929f8e20"
+etag: "sha256-c58a5e108d0198197e36ac3882357ce3d6813f6df2bb776f8c8afc3d10eb7cf7"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/3-workflow-editor/2-edge.md`, `spec/3-workflow-editor/_product-overview.md` (§3.3 ED-EG-01~06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -36,22 +36,28 @@ etag: "sha256-13aa5d1ab86ef6bef6450b46b85ab348d6514e6060e36a55626864ff29b10867"
 - 출력 포트에서 끌어 빈 영역에 놓으면 노드 검색 팝업을 연다.
 - 노드를 고르면 그 노드를 만들고 연결선을 자동으로 잇는다. 출발 쪽 출력 포트에서 새 노드의 첫 입력 포트로 잇는다.
 - 새 노드에 입력 포트가 없으면(예: 트리거) 노드만 만들고 자동 연결은 건너뛴다.
+- 포트가 아닌 노드 몸통에 놓으면 빈 영역으로 보지 않는다. 팝업을 열지 않고 임시 연결선만 지운다.
 
-현재 구현: `workflow-canvas.tsx` 의 `onConnectEnd` 가 처리한다. React Flow v12 의 `connectionState` 로 출력 포트(`fromHandle.type === 'source'`)를 끌다가 유효한 대상 없이(`isValid !== true`) 빈 영역에 놓았는지 판정한다. 그러면 놓은 자리에 노드 검색 팝업(더블클릭·우클릭 메뉴와 같은 팝업)을 열고 `NodeSearchPopupState.dragSource` 에 출발 포트를 기록한다. 노드를 고르면 `handleAddNodeFromSearch` 가 노드를 만들고(`buildAndAddNode` 가 새 노드 id 를 돌려줌) `onConnect(출발 포트 → 새 노드의 첫 입력 포트)` 로 잇는다. `onConnect` 의 `skipUndo` 옵션으로 "노드는 있고 연결선은 없는" 중간 상태를 따로 undo 스냅샷으로 남기지 않는다. 그래서 Ctrl+Z 한 번에 노드와 연결선을 함께 되돌린다. 판정·조립 순수 헬퍼는 `edge-utils.ts` 의 `connectionDragSource`, `pointerClientPosition`, `buildAutoConnectConnection`, `firstInputHandleId` 다. 입력 포트에서 시작한 역방향 끌기는 [역방향 연결과 다시 잇기](#역방향-연결과-다시-잇기) 가 다룬다.
+현재 구현: `workflow-canvas.tsx` 의 `onConnectEnd` 가 처리한다. React Flow 의 `connectionState` 로 출력 포트(`fromHandle.type === 'source'`)를 끌다가 유효한 대상 없이(`isValid !== true`) 빈 영역에 놓았는지 판정한다. 그러면 놓은 자리에 노드 검색 팝업(더블클릭·우클릭 메뉴와 같은 팝업)을 열고 `NodeSearchPopupState.dragSource` 에 출발 포트를 기록한다. 노드를 고르면 `handleAddNodeFromSearch` 가 노드를 만들고(`buildAndAddNode` 가 새 노드 id 를 돌려줌) `onConnect(출발 포트 → 새 노드의 첫 입력 포트)` 로 잇는다. `onConnect` 의 `skipUndo` 옵션으로 "노드는 있고 연결선은 없는" 중간 상태를 따로 undo 스냅샷으로 남기지 않는다. 그래서 Ctrl+Z 한 번에 노드와 연결선을 함께 되돌린다. 판정·조립 순수 헬퍼는 `edge-utils.ts` 의 `connectionDragSource`, `pointerClientPosition`, `buildAutoConnectConnection`, `firstInputHandleId`, `isNodeAtPoint` 다. 입력 포트에서 시작한 역방향 끌기는 [역방향 연결과 다시 잇기](#역방향-연결과-다시-잇기) 가 다룬다.
+
+`onConnectEnd` 는 다음 두 경우에 팝업을 열지 않는다.
+
+- **노드 몸통에 놓은 경우**: `connectionState` 가 빈 영역에 놓은 것과 같으므로(`toNode` 가 `null`) 놓은 지점을 DOM hit-test(`isNodeAtPoint`, `.react-flow__node`)로 따로 확인한다.
+- **이미 이어진 연결선의 끝점을 끈 경우**: React Flow 는 이때도 `onReconnectEnd` 보다 먼저 `onConnectEnd` 를 부른다. `useEdgeReconnect` 의 `isReconnecting` 으로 구분하고 분리 · 다시 잇기로만 처리한다.
 
 ### 역방향 연결과 다시 잇기
 
 - 입력 포트에서 끌기 시작하면 역방향으로 연결선을 만든다. 놓을 대상은 출력 포트다.
-- 이미 이어진 연결선의 끝점을 끌면 그 연결선을 떼어 다른 포트로 다시 잇는다. 빈 영역에 놓으면 지운다. 이 동작을 연결선 분리(detach)라고 한다. 연결선 분할과 다르다.
+- 이미 이어진 연결선의 끝점을 끌면 그 연결선을 떼어 다른 포트로 다시 잇는다. 빈 영역에 놓으면 지운다. 노드 몸통에 놓으면 원래대로 둔다. 빈 영역에 놓아 지우는 동작을 연결선 분리(detach)라고 한다. 연결선 분할과 다르다.
 
 **역방향 연결**은 React Flow 의 기본 연결 모드(strict `connectionMode`)가 지원한다. 입력 포트(`target` 핸들)에서 끌어 출력 포트(`source` 핸들)에 놓으면 React Flow 가 Connection 을 핸들 종류 기준으로 정규화한다(source 는 출력 노드, target 은 입력 노드). 핸들에 `isConnectableStart`·`isConnectableEnd` 제약을 두지 않고 `onConnect`·`isValidConnection` 이 정규화된 Connection 을 방향과 상관없이 처리한다. 그래서 끈 방향과 관계없이 항상 올바른 방향의 연결선이 생기고 별도 코드는 필요 없다.
 
-**다시 잇기**는 `workflow-canvas.tsx` 가 `onReconnect`·`onReconnectEnd` 두 콜백을 연결해 처리한다(로직은 `use-edge-reconnect.ts` 의 `useEdgeReconnect` 훅). React Flow 가 다시 이을 수 있는 연결선의 끝점 앵커를 자동으로 그리므로 끝점을 잡아 다른 포트로 끌면 다시 이어진다.
+**다시 잇기**는 `workflow-canvas.tsx` 가 `onReconnectStart`·`onReconnect`·`onReconnectEnd` 세 콜백을 연결해 처리한다(로직은 `use-edge-reconnect.ts` 의 `useEdgeReconnect` 훅). React Flow 가 다시 이을 수 있는 연결선의 끝점 앵커를 자동으로 그리므로 끝점을 잡아 다른 포트로 끌면 다시 이어진다.
 
 - store `onReconnect`(`editor-store.ts`)가 `reconnectEdge`(`shouldReplaceId:false`)로 연결선 id 를 유지한 채 갱신한다.
 - `onConnect` 와 같은 유효성 검사(자기 연결, 중복, 컨테이너 충돌)를 공용 `evaluateConnection` 으로 적용한다([연결 유효성](CLE-WF-EDGE.md#연결-유효성)). 중복 검사에서는 다시 잇는 연결선 자신을 뺀다.
 - 검사 뒤 포트 색 데이터와 컨테이너 소속을 다시 도출한다.
-- 끝점을 **빈 캔버스에 놓으면**(분리) `onReconnectEnd` 가 연결선을 지운다(store `removeEdge`, undo 가능). 분리는 **놓은 위치**로 판정한다. `connectionState.toNode` 가 `null`(어느 노드에도 놓지 않음, pane)일 때만 지운다. 무효한 핸들 위에 놓은 경우(예: 자기 연결이라 유효성 검사가 거부해 다시 잇기가 일어나지 않음)는 지우지 않고 원래대로 둔다.
+- 끝점을 **빈 캔버스에 놓으면**(분리) `onReconnectEnd` 가 연결선을 지운다(store `removeEdge`, undo 가능). 분리는 **놓은 위치**로 판정한다. `connectionState.toNode` 가 `null` 이고 놓은 지점에 노드가 없을 때만(pane) 지운다. React Flow 는 포트에서 떨어진 노드 몸통에 놓아도 `toNode` 를 `null` 로 주므로 `isNodeAtPoint` 로 함께 확인한다. 무효한 핸들 위에 놓은 경우(예: 자기 연결이라 유효성 검사가 거부해 다시 잇기가 일어나지 않음)는 지우지 않고 원래대로 둔다.
 - 다시 잇기와 지우기는 각각 undo 체크포인트 하나로 처리한다.
 
 
@@ -114,6 +120,8 @@ etag: "sha256-13aa5d1ab86ef6bef6450b46b85ab348d6514e6060e36a55626864ff29b10867"
 | Delete | 선택한 연결선 삭제 | 구현됨(`deleteKeyCode={["Delete","Backspace"]}`) |
 | 마우스 올림 | 연결선 강조와, 실행 뒤라면 흐른 데이터의 미리보기 툴팁 | 구현됨(`onEdgeMouseEnter` → `setHoveredEdge`, [데이터 미리보기](#데이터-미리보기)) |
 | 연결선 위에 노드 놓기 | 연결선을 **나누고** 가운데에 노드를 넣는다(출발→새 노드, 새 노드→도착). | 구현됨([연결선 분할](#연결선-분할)) |
+
+노드를 지우면 이어진 연결선도 함께 지운다. 이때 Ctrl+Z 한 번에 노드와 연결선이 함께 돌아온다. Delete · Backspace 키로 지울 때 React Flow 는 삭제를 연결선, 노드 순서의 두 변경으로 나눠 보낸다. 그래서 변경마다 기록하지 않고 `workflow-canvas.tsx` 의 `onBeforeDelete` 에서 지우기 전 상태를 한 번만 기록한다. 지울 것이 없으면(예: 자식이 있어 확인 다이얼로그를 먼저 띄우는 컨테이너만 선택한 경우. [컨테이너 삭제](CLE-WF-EDITOR-CONTAINER.md#컨테이너-삭제)) 기록하지 않는다.
 
 ### 연결선 분할
 
