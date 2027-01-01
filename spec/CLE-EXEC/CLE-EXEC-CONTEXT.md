@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTEXT"
 title: "실행 컨텍스트"
 type: "convention"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "b3867b10cca072de2d0a497fc0552c3148d8fd5d6e982a2f5c4dba5055047d4f"
+content_hash: "8e498b00b1aaf03df54571de8a793de637e503c42e83ff49d3125363c05f359d"
 read_as: "approved_fallback"
-task: "CLE-T-KMNQWT"
+task: "CLE-T-HPCQMC"
 source_paths: ["spec/5-system/4-execution-engine.md", "spec/conventions/execution-context.md"]
-mirror_sha256: "90ad74e374f6c950b3d5d5ad55494cf16562b94898dcb65d4beca9c422c26297"
-etag: "sha256-673b16e28dbbae84f2dc939870242af15fe205199529a03b752ff9d9c4b5fed6"
+mirror_sha256: "3ecb1a481104e3fba592617f39d210b599eedd3e9e8a6c56af55c62c73b33b3c"
+etag: "sha256-e17582b4858e13a679ff1b9d70a79eeddd671bf9e0bcb1db1597bb2f737a086b"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/execution-context.md` (전체), `spec/5-system/4-execution-engine.md` (§6.1~§6.3, Rationale "실행 컨텍스트 in-memory + DB durable") · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -62,7 +62,7 @@ etag: "sha256-673b16e28dbbae84f2dc939870242af15fe205199529a03b752ff9d9c4b5fed6"
 4. **엔진 내부 필드(`_` 접두)**: 노드 핸들러가 **읽지 않고** 엔진의 그래프 순회와 컨텍스트 라우팅에만 쓰는 상태는 `_` 접두로 표시한다. `node-handler.interface.ts` 에 `_` 접두 선택 필드로 두되 핸들러 계약 표면에는 넣지 않는다. 안정 핵심도 컨테이너 전용도 아닌 엔진 전용 범주다.
    - `_restoredCalls`: 재개 때 되살린 [호출별 끝난 노드](CLE-EXEC-RECOVERY-RESTORE.md#끝난-노드를-호출별로-나눈다).
    - `_contextKey?: string`: `ExecutionContextService` 의 메모리 `Map<key, ExecutionContext>` 라우팅 키. 기본값은 `executionId` 다. Background 본문만 `bg:<executionId>:<backgroundRunId>` 형태의 별도 키를 쓴다. 메모리 Map 라우팅 전용이고 Redis 키 패턴과 무관하다([비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md)).
-   - `_callStack?: ResumeCallStackFrame[]`: 중첩 `executeInline` 호출 체인을 park·재개하기 위한 프레임 스택. 새로 park 할 때 `Execution.resume_call_stack` 에 저장되고 rehydration 이 이 스택으로 서브 워크플로우 프레임을 하나씩 다시 들어간다. 엔진(`driveCallStackResume`·`driveResumeFrame`)만 참조한다([장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md)).
+   - `_callStack?: RunningCallStackFrame[]`: 중첩 `executeInline` 호출 체인을 park·재개하기 위한 프레임 스택. 새로 park 할 때 `Execution.resume_call_stack` 에 `ResumeCallStackFrame` 으로 저장되고 rehydration 이 이 스택으로 서브 워크플로우 프레임을 하나씩 다시 들어간다. 엔진만 참조한다([장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md)).
    - `_inputWaitForbiddenBy` · `_calledForResult`: 입력 대기 금지 표시([본문 제약](CLE-EXEC-CONTAINER.md#본문-제약), [결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md#입력-대기를-허용하지-않는다)).
    - `_contextKey` 는 이 분류가 생기기 전에 더해져 소급해 분류했다.
    - `_resumeState`·`_retryState` 는 `ExecutionContext` 필드가 아니고 핸들러 반환값(`NodeHandlerOutput`)의 최상위 내부 필드다. 정본은 [노드 출력 규약 Principle 0](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-0-노드-출력의-다섯-필드) 이다.
@@ -248,4 +248,3 @@ setter 가 대상 컨텍스트를 찾지 못했을 때(키 라우팅 오류)의 
 - 기각: `ExecutionContext` 의 선택 필드 `principal?`. 모든 노드 핸들러에 상관없는 고객 식별 값이 보이고 규칙 3 이 막는 선택 필드 늘리기가 된다.
 - 2026-12-17: SOP 추적의 `turn_start` 에 실을 `identity` 를 같은 인터페이스의 두 번째 필드로 더했다. 분류는 `principal` 과 같다. 더한 이유는 [표현식 변수](../CLE-WF/CLE-WF-EXPR-VARS.md#sop-노드의-identity-도-엔진이-넘긴다)에 있다. 검증에 실패한 결과도 담아서 규칙 3 과 결정 표의 「서버가 검증한 값」을 「서버의 검증 결과」로 고쳤다. 요청 원문을 넣지 않는 조건은 그대로다.
 - 2026-12-26: 한 노드 종류만 읽는 `outOfScopePortConnected` 를 세 번째 필드로 더했다. 값의 출처가 실행 그래프라서 규칙 3 과 결정 표의 조건을 넓혔다. 요청 원문을 넣지 않는 조건은 그대로다. 기각: 노드가 그래프를 직접 읽는 안. 핸들러가 읽는 표면이 그래프 전체로 넓어진다.
-

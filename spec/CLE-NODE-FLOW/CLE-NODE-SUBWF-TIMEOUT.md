@@ -2,19 +2,19 @@
 id: "CLE-NODE-SUBWF-TIMEOUT"
 title: "워크플로우 호출 노드 — 동기 호출 시간 한도"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SUBWF"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-FLOW", "CLE-NODE-SUBWF"]
 area: "CLE-NODE-FLOW"
-content_hash: "c7b3c10ff04ba63bb4ff129f9251c78f5fe6b40087004db9e07cbf694a6e2990"
+content_hash: "91076be3900549d3ed74e2260f990e00af178f8ca00f7cb73b7a0b8495618e68"
 read_as: "approved_fallback"
 task: "CLE-T-HPCQMC"
 source_paths: []
-mirror_sha256: "403a1a2c0786110c73345a85a0839d260a7288804209f43cfd8cef0f55ed7a26"
-etag: "sha256-466718505e5f355200cd715b2f468bccaf9ab14ca0e79829038ed99604189b78"
+mirror_sha256: "e8a6ccf89537cc5a22b50bd59d07b9558cf6c386cae3d0ce2c576666da20edab"
+etag: "sha256-8a95684fd60ef6783334c131a7fd413911a27a4f84d9f7739c90b7c80d461d91"
 ---
 ## 개요
 
@@ -78,7 +78,8 @@ etag: "sha256-466718505e5f355200cd715b2f468bccaf9ab14ca0e79829038ed99604189b78"
 
 - 안쪽 호출이 도는 시간은 바깥 호출의 시간에도 들어간다. 안쪽에서 입력을 기다린 시간은 두 호출 모두에서 뺀다.
 - 안쪽 한도만 지나면 안쪽 워크플로우 호출 노드의 에러 포트로 나간다. 바깥 호출은 남은 한도로 계속 돈다.
-- 바깥 한도만 지나면 안쪽 호출의 신호도 같은 이유로 끊긴다. 안쪽 워크플로우 호출 노드의 실행은 `cancelled` 로 닫고, 한도를 넘긴 바깥 호출이 `SUB_WORKFLOW_TIMEOUT` 으로 자기 호출 노드의 에러 포트에 나간다. 안쪽 호출 노드의 에러 포트로는 나가지 않는다. 재개한 구간에서도 같다.
+- 바깥 한도만 지나면 안쪽 호출의 신호도 같은 이유로 끊긴다. 안쪽 호출이 이 신호로 끊기면 안쪽 워크플로우 호출 노드의 실행은 `cancelled` 로 닫고, 한도를 넘긴 바깥 호출이 `SUB_WORKFLOW_TIMEOUT` 으로 자기 호출 노드의 에러 포트에 나간다. 안쪽 호출 노드의 에러 포트로는 나가지 않는다. 재개한 구간에서도 같다.
+- 신호를 보지 않는 마지막 노드까지 돌아 안쪽 호출이 끝났거나 안쪽 호출이 다른 에러로 실패했으면 안쪽 호출 노드의 실행은 `completed` 나 `failed` 로 닫는다. 바깥 호출은 이어지는 확인에서 한도 초과로 끝난다.
 - 안쪽 호출이 끊길 때 안쪽 한도도 이미 지나 있으면 안쪽 호출을 한도 초과로 끝낸다. 안쪽 호출 노드의 실행은 `cancelled` 가 아닌 `failed` 로 닫고, 바깥 호출은 이어지는 확인에서 한도 초과로 끝난다. 두 한도 가운데 어느 쪽이 먼저 지났는지는 보지 않는다.
 
 ## 마지막 턴 재시도

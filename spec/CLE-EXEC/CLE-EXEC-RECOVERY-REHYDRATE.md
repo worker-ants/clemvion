@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RECOVERY-REHYDRATE"
 title: "장애 복구와 안전 종료 — 체크포인트와 rehydration"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RECOVERY"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RECOVERY"]
 area: "CLE-EXEC"
-content_hash: "6ccf326581bd5b6a57f4314a00dc0f2e243c75da9f357372915e1a362313eb52"
+content_hash: "d8b0810c53d43ed2c5a20583d00e5f9461e4503b19d20abefe3382ffb7c5d06e"
 read_as: "approved_fallback"
 task: "CLE-T-HPCQMC"
 source_paths: []
-mirror_sha256: "abea5b79e3df0bd1aa7a4b9f7a3e1aeb1accf92f98009b8df09fb99eb06a1031"
-etag: "sha256-70819f79c4190ebbaf3df1a75a64458f06b27018d49eee5b434a23ed95068e18"
+mirror_sha256: "701e228866c84978eb73d8d362afd5b9917ef622d72229ecf7ecd305cba59957"
+etag: "sha256-14509286e7a8b79512983c9c1133852d9c10bb7ecad9f66b6dd878f938916aa8"
 ---
 ## 개요
 
@@ -91,7 +91,7 @@ park 한 노드가 중첩 서브 워크플로우(`executeInline`) 안에 있으�
    - **가장 안쪽 frame**: 입력 대기 노드의 턴을 처리한다. 최상위와 같이 `dispatchResumeTurn` 으로 보낸다. 이어서 `driveResumeFrame` 이 그 frame 의 나머지 그래프를 `runNodeDispatchLoop` 로 진행한다.
    - **바깥 frame**: 안쪽 frame 이 끝나면 그 서브 워크플로우 출력을 부모 frame 의 호출 노드(Workflow 노드) 출력으로 넣고 그 노드 실행을 `completed` 로 닫은 뒤(`completeCalledFrame`) `driveResumeFrame` 으로 부모 frame 의 나머지를 진행한다. `i = frames.length-2` 부터 `i=0` 까지 되풀이한다.
    - **최상위 진행**: 모든 frame 이 끝나면 `frames[0].invokerNodeId` 노드 출력을 넣고 최상위 그래프의 나머지를 진행한 뒤 실행을 `completed` 로 마감한다.
-   - **frame 실패**: 서브 워크플로우 frame 이 실패하면 호출 노드에 런타임 에러 출력을 넣고 에러 포트로 진행한다([워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#요구사항)). 연결선이 없으면 호출 노드가 있는 frame 도 `ERROR_PORT_FALLBACK`([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)) 으로 실패한다. 최상위 그래프의 실패는 실행을 마감한다. park 신호 · 실행 중지 · 서버 쪽 중단 · 노드 취소와 rehydration 실패(`RehydrationError`)는 그대로 던진다. [호출 시간 한도](../CLE-NODE-FLOW/CLE-NODE-SUBWF-TIMEOUT.md#재개한-구간)로 끊긴 취소는 frame 실패로 바꾼다.
+   - **frame 실패**: 서브 워크플로우 frame 이 실패하면 호출 노드에 런타임 에러 출력을 넣고 에러 포트로 진행한다([워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#요구사항)). 연결선이 없으면 호출 노드가 있는 frame 도 `ERROR_PORT_FALLBACK`([노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#2-에러-포트로-라우팅)) 으로 실패한다. 최상위 그래프의 실패는 실행을 마감한다. park 신호 · 실행 중지 · 서버 쪽 중단 · 노드 취소와 rehydration 실패(`RehydrationError`)는 그대로 던진다. 그 frame 이 자기 [호출 시간 한도](../CLE-NODE-FLOW/CLE-NODE-SUBWF-TIMEOUT.md#재개한-구간)를 넘겼으면 끊긴 취소도 frame 실패로 바꾼다. 바깥 한도만 넘겼으면 호출 노드를 `cancelled` 로 닫고 취소를 바깥으로 넘긴다([겹친 호출](../CLE-NODE-FLOW/CLE-NODE-SUBWF-TIMEOUT.md#겹친-호출)).
    - 진행 중에 새 블로킹 노드가 park 하면 `executeInline` 이 `ParkReleaseSignal` 을 던지고 `runNodeDispatchLoop` 가 `{parked:true}` 로 받아 세그먼트를 끝낸다. 실행은 입력 대기로 남고 새 호출 스택을 다시 영속한다. 다음 재개가 같은 절차로 이어 간다.
    - **끝난 노드 목록**: frame 마다 자기 호출에서 끝난 노드만 쓴다([끝난 노드를 호출별로 나눈다](CLE-EXEC-RECOVERY-RESTORE.md#끝난-노드를-호출별로-나눈다)).
 
