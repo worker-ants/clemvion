@@ -1,5 +1,11 @@
 /**
- * 외부 수신자에게 **절대 나가면 안 되는 debug 전용 필드**를 깊이 무관으로 제거한다.
+ * 외부 수신자에게 보내지 않는 값을 깊이와 상관없이 뺀다. 대상은 셋이다.
+ *
+ * - debug 전용 필드({@link EXTERNAL_STRIPPED_FIELDS})
+ * - SOP 문의의 담당자 승인 기록({@link isSopCaseApproval})
+ * - AI 노드 대화 기록의 시스템 메시지({@link withoutSystemMessages})
+ *
+ * ## `llmCalls`
  *
  * `llmCalls` 는 LLM provider 와의 원본 요청/응답(시스템 프롬프트·대화 이력·tool 정의·
  * 사용자 입력)을 운반한다. 워크스페이스 인증·ownership 으로 게이트된 **내부 WS 채널**
@@ -78,6 +84,16 @@
  * 채널 개념을 넣어야 하고 credential 마스킹·캐시·depth 캡 의미를 건드린다 — 20 µs 를
  * 아끼려고 마스킹 로직을 흔들 이유가 없다.
  *
+ * 시스템 메시지 규칙을 더한 뒤(2027-01-01) 함수 하나의 중앙값을 견줬다. 시스템 메시지를 빼는 비용은 `result` 마다 배열을
+ * 한두 번 더 도는 것뿐이라 순회 시간에 견주어 작다.
+ *
+ * | 이벤트 | 크기 | 더하기 전 | 더한 뒤 |
+ * |---|---|---|---|
+ * | 대화 10턴(`input` · `output` 에 같은 기록) | 29KB | 0.012ms | 0.012ms |
+ * | 대화 100턴 | 220KB | 0.108ms | 0.114ms |
+ * | 대화 500턴 | 1MB | 0.53ms | 0.56ms |
+ * | 대화가 없는 표 1,000행 | 53KB | 0.22ms | 0.22ms |
+ *
  * > 이 실측·근거는 종전 `websocket.service.ts` JSDoc 에 있었는데 공유 유틸로 옮기면서
  * > **딸려오지 않았다**. 하필 그 시점에 두 번째 호출자(REST)가 같은 트레이드오프를 지게
  * > 됐는데 문서가 비어 있었다 (`14_30_35` performance W2).
@@ -106,8 +122,32 @@ function isSopCaseApproval(key: string, value: unknown): boolean {
   );
 }
 
+function isSystemMessage(message: unknown): boolean {
+  return (
+    typeof message === 'object' &&
+    message !== null &&
+    (message as Record<string, unknown>).role === 'system'
+  );
+}
+
 /**
- * `EXTERNAL_STRIPPED_FIELDS` 와 SOP 문의의 담당자 승인 기록을 **어느 깊이에서든** 제거한 값을 돌려준다.
+ * `result` 값 바로 아래 `messages` 배열에서 시스템 메시지를 뺀다. 작성자가 AI 노드에 적은 시스템 프롬프트가 들어 있다
+ * (CLE-API-EGRESS-SURFACE §3.13). 뺄 것이 없으면 입력을 그대로 돌려주고, 모두 빠지면 빈 배열을 남긴다.
+ *
+ * 노드 종류가 아니라 모양으로 찾는다. AI 노드의 출력은 다음 노드의 입력 · 반복과 병합의 결과 · 실행 결과로 복사되고
+ * 그 자리에서는 어느 노드의 값인지 알 수 없다. `result` 밖의 `messages` 는 작성자의 업무 데이터일 수 있어 건드리지 않는다.
+ */
+function withoutSystemMessages(result: unknown): unknown {
+  if (typeof result !== 'object' || result === null) return result;
+  const messages = (result as Record<string, unknown>).messages;
+  if (!Array.isArray(messages) || !messages.some(isSystemMessage)) {
+    return result;
+  }
+  return { ...result, messages: messages.filter((m) => !isSystemMessage(m)) };
+}
+
+/**
+ * 파일 머리에 적은 세 가지를 **어느 깊이에서든** 뺀 값을 돌려준다.
  *
  * @param maxDepth 이 깊이를 **초과**하면 그 아래는 손대지 않는다. 호출부는 자매
  *   sanitizer(`sanitizePayloadForWs` 의 `MAX_SANITIZE_DEPTH`, `deepRedactSecrets` 의
@@ -143,7 +183,11 @@ function stripDeep(value: unknown, depth: number, maxDepth: number): unknown {
       delete out[k];
       continue;
     }
-    const s = stripDeep(v, depth + 1, maxDepth);
+    const s = stripDeep(
+      k === 'result' ? withoutSystemMessages(v) : v,
+      depth + 1,
+      maxDepth,
+    );
     if (s !== v) {
       out ??= { ...obj };
       // bracket 대입 금지 — `__proto__` 면 접근자를 타 프로토타입을 갈아친다(CWE-1321).

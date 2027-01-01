@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS"
 title: "응답 자격 증명 마스킹"
 type: "convention"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "eefeeb87d2d13e567e48cf8c8f6622877e77472fb970c3aefc637fcdd9b961d4"
+content_hash: "6fb13e758d719ead93d5c30b026e72a35937e1c662a593832ebaa3cf86b9d493"
 read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+task: "CLE-T-1E6YFR"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/5-system/14-external-interaction-api.md", "spec/5-system/6-websocket-protocol.md", "spec/conventions/egress-masking.md"]
-mirror_sha256: "3f61e9eb6e23352d85a9dd2102b854abaf70c1edbd0aa5731bde93dfc09a0b02"
-etag: "sha256-4f526c260d026ce6d60c9a29111d1be05f3c71404e10e9ba13f76ecb01311442"
+mirror_sha256: "c03463684926b4bf4a8d457e31f7c133502e1388c4116dd14b81f859d3cc3b79"
+etag: "sha256-1171d218f1dfd261bb00f5d2360824728e19734a56b963a8883fde10d998dd31"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/egress-masking.md`, `spec/5-system/14-external-interaction-api.md` (R17 의 마스킹 정책 부분), `spec/5-system/6-websocket-protocol.md` (§4.1 값-패턴 마스킹 캐비엇, `llmCalls` strip Rationale), `spec/2-navigation/14-execution-history.md` (R-5 의 설정 에코 보안 trade-off) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -82,8 +82,8 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 |---|---|---|
 | 값 패턴 | 자유 텍스트 안에 박힌 자격 증명 모양(`Bearer …`, `Authorization:` 헤더, bare JWT, 자격 증명을 담은 URI, fetch 의 헤더 값 검증 에러에 실린 헤더 값 등) | `redactSecrets`(문자열), `deepRedactSecrets`(구조화 값의 문자열 leaf), `redactSecretsInJsonString`(JSON 문자열을 파싱해 가린 뒤 다시 직렬화) |
 | 키 이름 | 자격 증명 키 이름과 맞는 필드의 값 | `deepRedactSecrets` 의 키 매칭, `sanitizePayloadForWs`(WebSocket), `maskSensitiveFields`(워크플로우 AI 어시스턴트 도구) |
-| 필드 제거 | 외부에 보이지 않을 필드 자체 | `stripExternalOnlyFields`. 디버그 전용 `llmCalls` 와 SOP 에이전트 요청 건의 승인 기록 `approval`([SOP 승인 요청 「넘김과 노드 출력」](../CLE-SOP/CLE-SOP-APPROVAL.md#넘김과-노드-출력))을 깊이와 무관하게 제거한다. `approval` 은 `approvalRequestId` 가 든 객체만 뺀다 |
-| 허용 목록 | 목록 밖의 키 | `allowlistNodeOutputKeys`, `allowlistFanoutNodeOutput` |
+| 필드 제거 | 외부에 보이지 않을 필드 자체 | `stripExternalOnlyFields`. 디버그 전용 `llmCalls` 와 SOP 에이전트 요청 건의 승인 기록 `approval`([SOP 승인 요청 「넘김과 노드 출력」](../CLE-SOP/CLE-SOP-APPROVAL.md#넘김과-노드-출력))을 깊이와 무관하게 제거한다. `approval` 은 `approvalRequestId` 가 든 객체만 뺀다. AI 노드 대화 기록의 시스템 메시지도 모양으로 찾아 뺀다([실행 표면 §3.13](CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)) |
+| 허용 목록 | 목록 밖의 키 | `allowlistNodeOutputKeys`, `narrowExternalNodeOutput`(AI 노드의 `config` 도 뺀다), `allowlistFanoutNodeOutput` |
 
 - 값 패턴과 키 이름 판정은 `sanitize-error-message.ts` 의 `SECRET_LEAK_PATTERNS`·`CREDENTIAL_KEY_PATTERN` 을 함께 쓴다. 에러 메시지 sanitizer 와 같은 기준이다.
 - SOP 절차 추적 · 시나리오 결과 · 승인 요청의 사본에는 SOP 전용 이름 규칙([이름으로 가리는 값](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#이름으로-가리는-값))을 더 건다. 한글 이름과 값에서 떨어져 있는 이름은 위 마스커가 알아보지 못한다. 노드 실행 출력에는 걸지 않으므로 규칙 2 의 예외다(2026-12-27). 근거는 [이름이 떨어져 있는 값은 SOP 안의 규칙으로 가린다](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#이름이-떨어져-있는-값은-sop-안의-규칙으로-가린다)에 있다.
@@ -160,7 +160,7 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 
 | 하위 문서 | 맡는 것 | 요구사항 |
 |---|---|---|
-| [응답 자격 증명 마스킹 — 실행 표면](CLE-API-EGRESS-SURFACE.md) | 실행·노드 데이터가 나가는 표면(§3.1~§3.7, §3.11, §3.12: 대화 스레드, AI 응답, 입력 대기·종결 payload, 내부 읽기 경로, 이벤트 발행, 워크플로우 AI 어시스턴트 도구, 지식 저장소 · Background 채널, SOP 절차 추적 · 시나리오 결과)과 그 Rationale | 없음 |
+| [응답 자격 증명 마스킹 — 실행 표면](CLE-API-EGRESS-SURFACE.md) | 실행·노드 데이터가 나가는 표면(§3.1~§3.7, §3.11~§3.13: 대화 스레드, AI 응답, 입력 대기·종결 payload, 내부 읽기 경로, 이벤트 발행, 워크플로우 AI 어시스턴트 도구, 지식 저장소 · Background 채널, SOP 절차 추적 · 시나리오 결과, AI 노드의 설정과 시스템 메시지)와 그 Rationale | 없음 |
 | [응답 자격 증명 마스킹 — 노드 출력과 설정](CLE-API-EGRESS-NODEOUTPUT.md) | 외부로 나가는 노드 출력의 허용 목록(§3.8)과 설정 에코(§3.9), 그 Rationale. 「실행 표면」의 하위 문서다 | 없음 |
 | [응답 자격 증명 마스킹 — 트리거 응답의 마지막 오류](CLE-API-EGRESS-TRIGGER.md) | 트리거 응답의 마지막 오류 마스킹(§3.10), 알림 URL 의 userinfo 가림, 알려진 비밀 치환과의 관계, 규칙 5 의 예외와 그 Rationale | 없음 |
 | [응답 자격 증명 마스킹 — 재제출 거부와 마스커 좌표계](CLE-API-EGRESS-PIPELINE.md) | 다시 쓰이는 값과 재제출 거부(§4), `llmCalls` strip-only(§5), 호출 순서(§6), 마스커 좌표계(§7), 기계 강제의 한계(§8)와 그 Rationale | 없음 |

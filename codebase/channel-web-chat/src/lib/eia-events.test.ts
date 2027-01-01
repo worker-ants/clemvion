@@ -20,7 +20,7 @@ describe("parseWaitingForInput — SSE wire 형태 매핑", () => {
       conversationThread: { id: "default", nextSeq: 0, turns: [], totalChars: 0 },
       nodeOutput: {
         interactionType: "ai_conversation",
-        config: { mode: "multi_turn" },
+        // AI 노드의 `config` 는 외부 이벤트에 실리지 않는다(CLE-API-EGRESS-SURFACE §3.13).
         conversationConfig: { message: "", turnCount: 0, messages: [], maxTurns: 0 },
       },
     } as unknown as WaitingForInputEvent;

@@ -12,7 +12,11 @@ import {
   EXTERNAL_STRIPPED_FIELDS,
   stripExternalOnlyFields,
 } from '../../shared/utils/strip-external-only-fields';
-import { allowlistNodeOutputKeys } from '../../nodes/core/node-output-allowlist';
+import { NodeComponentRegistry } from '../../nodes/core/node-component.registry';
+import {
+  narrowExternalNodeOutput,
+  type NodeComponentLookup,
+} from '../../nodes/core/node-output-allowlist';
 import {
   DEPTH_MASK_MARKER,
   deepRedactSecretsPreserving,
@@ -196,7 +200,7 @@ function sanitizeInner(value: object, depth: number): unknown {
 //  `websocket-events.types.ts` 로 옮겨졌으니 "바로 아래" 로 읽지 말 것.)
 
 /**
- * envelope 의 **최상위 키 하나**를 fail-closed allowlist 로 좁힌다 — 조립은 호출자
+ * envelope 의 **최상위 키 하나**를 외부용으로 좁힌다(`narrowExternalNodeOutput`) — 조립은 호출자
  * ({@link allowlistFanoutNodeOutput}) 몫이다.
  *
  * `key` 가 유니온인 이유: 같은 `NodeHandlerOutput` 래퍼가 이벤트에 따라 **다른 이름**으로
@@ -209,10 +213,12 @@ function sanitizeInner(value: object, depth: number): unknown {
 function narrowTopLevelNodeOutput(
   envelope: Record<string, unknown>,
   key: 'nodeOutput' | 'output',
+  nodeType: unknown,
+  components: NodeComponentLookup,
 ): Record<string, unknown> {
   const value = envelope[key];
   if (value === null || typeof value !== 'object') return envelope;
-  const narrowed = allowlistNodeOutputKeys(value);
+  const narrowed = narrowExternalNodeOutput(value, nodeType, components);
   return narrowed === value ? envelope : { ...envelope, [key]: narrowed };
 }
 
@@ -220,11 +226,13 @@ function narrowTopLevelNodeOutput(
  * fanout envelope 안에서 `NodeHandlerOutput` 래퍼가 실리는 **세 자리**를 좁힌다 — 이
  * 파일의 실제 chokepoint 다.
  *
- * | 이벤트 | 자리 |
- * |---|---|
- * | waiting (form / ai_conversation) | `nodeOutput` |
- * | waiting (buttons) | `buttonConfig.nodeOutput` (**한 겹 아래**) |
- * | `execution.node.completed` / `.failed` | `output` |
+ * | 이벤트 | 자리 | 노드 종류 |
+ * |---|---|---|
+ * | waiting (form / ai_conversation) | `nodeOutput` | `waitingNodeType` |
+ * | waiting (buttons) | `buttonConfig.nodeOutput` (**한 겹 아래**) | `waitingNodeType` |
+ * | `execution.node.completed` / `.failed` | `output` | `nodeType` |
+ *
+ * 노드 종류는 AI 노드의 `config` 를 뺄지 정하는 데 쓴다. 종류를 싣지 않은 봉투에서는 `config` 가 빠진다.
  *
  * payload 는 envelope 에 **평평하게** 펼쳐지므로(`{executionId, ...payload, seq, ...}`)
  * 앞 두 자리는 REST `getStatus` 와 위치가 같다. emit 하는 곳은 여럿이지만
@@ -236,18 +244,29 @@ function narrowTopLevelNodeOutput(
  */
 function allowlistFanoutNodeOutput(
   envelope: Record<string, unknown>,
+  components: NodeComponentLookup,
 ): Record<string, unknown> {
   // **키 이름이 둘인 것이 이 표면의 함정이었다** — `nodeOutput` 만 찾은 종전 배선이
   // `output` 을 통째로 지나쳤다(`23_29_27` cross_spec CRITICAL).
-  let next = narrowTopLevelNodeOutput(envelope, 'nodeOutput');
-  next = narrowTopLevelNodeOutput(next, 'output');
+  const { waitingNodeType, nodeType } = envelope;
+  let next = narrowTopLevelNodeOutput(
+    envelope,
+    'nodeOutput',
+    waitingNodeType,
+    components,
+  );
+  next = narrowTopLevelNodeOutput(next, 'output', nodeType, components);
 
   // buttons waiting 은 한 겹 아래다 — 최상위 헬퍼로 못 덮는 유일한 자리.
   const bc = next.buttonConfig;
   if (bc !== null && typeof bc === 'object') {
     const inner = (bc as Record<string, unknown>).nodeOutput;
     if (inner !== null && typeof inner === 'object') {
-      const narrowed = allowlistNodeOutputKeys(inner);
+      const narrowed = narrowExternalNodeOutput(
+        inner,
+        waitingNodeType,
+        components,
+      );
       if (narrowed !== inner) {
         next = { ...next, buttonConfig: { ...bc, nodeOutput: narrowed } };
       }
@@ -329,6 +348,7 @@ export class WebsocketService {
   constructor(
     private readonly gateway: WebsocketGateway,
     private readonly seqAllocator: ExecutionSeqAllocator,
+    private readonly nodeComponents: NodeComponentRegistry,
   ) {}
 
   /**
@@ -561,8 +581,8 @@ export class WebsocketService {
    *
    * ## `nodeOutput` 은 deny-list 가 아니라 allowlist 로 좁힌다
    *
-   * `stripExternalOnlyFields` 는 이름을 아는 필드(`llmCalls`)만 뺀다 — fail-open 이라
-   * 핸들러가 **새로 추가한** 내부 필드는 그대로 나간다. EIA §R17 이 REST `getStatus`
+   * `stripExternalOnlyFields` 는 미리 아는 값(`llmCalls` · SOP 승인 기록 · 대화 기록의 시스템 메시지)만
+   * 뺀다 — fail-open 이라 핸들러가 **새로 추가한** 내부 필드는 그대로 나간다. EIA §R17 이 REST `getStatus`
    * 를 fail-closed allowlist 로 닫은(#1205) 이유가 그것이고, 여기까지 닫아야 REST 와
    * SSE 의 **`waiting_for_input` 표면** 방어 강도가 같아진다. `_retryState` 가 그
    * fail-open 의 현존 사례다 — `NodeHandlerOutput` 의 비공개 필드인데
@@ -580,6 +600,8 @@ export class WebsocketService {
    * `NodeHandlerOutput` 이다. 실 DB 조회(e2e 285건 후 teardown 전)에서 `outputData`
    * top-level 키는 `meta`·`config`·`output`·`port`·`status`·`conversationConfig` 뿐이었고
    * **전부 이 목록 안**이다. 근거는 EIA §R17 의 범위 표.
+   *
+   * 같은 자리에서 AI 노드의 `config` 도 뺀다(`narrowExternalNodeOutput`, CLE-API-EGRESS-SURFACE §3.13).
    *
    * **내부 WS 는 건드리지 않는다.** 호출 시점에 `wireEnvelope` 은 이미
    * `broadcastToChannel` 로 나갔고 여기서 만드는 것은 새 clone 이다 — 에디터 콘솔의
@@ -600,6 +622,7 @@ export class WebsocketService {
   ): FanoutEnvelope {
     const externalPayload = allowlistFanoutNodeOutput(
       stripExternalOnlyFields(maskedWireEnvelope, MAX_SANITIZE_DEPTH),
+      this.nodeComponents,
     );
     return this.attachRoutingContext(
       executionId,

@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT-MULTI"
 title: "AI 에이전트 노드 출력 — 멀티턴"
 type: "design"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT-OUTPUT"]
 area: "CLE-NODE-AI"
-content_hash: "2d136b84e3568feb5a944d04020dbdcdd7f409a859572a1bc5172ae81d462c4c"
+content_hash: "b7a61f82251e0c8a54d4ed5032aed3379df2bbd4662d77088f78b594630fead4"
 read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+task: "CLE-T-1E6YFR"
 source_paths: []
-mirror_sha256: "3e4dd47f26dc61743bf055896a04728a2ddd67b94e2fe0fa0f1aa176d5d68b7c"
-etag: "sha256-3c060cffe39e92a91a7b1b6fcfbaa819bb9f702f90ce9e672259e0a211162d8e"
+mirror_sha256: "3cda01cd768a2272cad5f238fa2a4b14d959f5e6996678328cc438586913e1c3"
+etag: "sha256-eed764f6915426d29191fcd4bfaabe94d0aa04b50733f22948258aea83927249"
 ---
 ## 개요
 
@@ -88,7 +88,7 @@ etag: "sha256-3c060cffe39e92a91a7b1b6fcfbaa819bb9f702f90ce9e672259e0a211162d8e"
 | 필드 | 타입 | 출처 | 설명 |
 |------|------|------|------|
 | `config.*` | 원본 에코 | Principle 7 | 첫 턴은 `context.rawConfig`, 후속 턴은 `state.rawConfig`. 고정 범위는 한 턴 |
-| `output.result.messages` | ChatMessage[] | 런타임 누적 | 첫 진입에는 시스템 메시지와 앞 노드에서 주입한 메시지만 있다. 턴마다 user·assistant·tool 이 쌓인다. 시스템 메시지는 재개 · 종결 출력에도 남고(예시에서는 생략) WS 이벤트에서만 뺀다. 앞 노드에서 주입한 메시지에는 `source: 'injected'` 가 남는다([AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#46-messagessource-표시) §4.6). 지우면 화면을 복원할 때 앞 노드의 메시지가 중복된다 |
+| `output.result.messages` | ChatMessage[] | 런타임 누적 | 첫 진입에는 시스템 메시지와 앞 노드에서 주입한 메시지만 있다. 턴마다 user·assistant·tool 이 쌓인다. 시스템 메시지는 재개 · 종결 출력에도 남고(예시에서는 생략) WS 이벤트와 외부로 나가는 값에서 뺀다([실행 표면 §3.13](../CLE-API/CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)). 앞 노드에서 주입한 메시지에는 `source: 'injected'` 가 남는다([AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md#46-messagessource-표시) §4.6). 지우면 화면을 복원할 때 앞 노드의 메시지가 중복된다 |
 | `output.result.message` | string | 핸들러 반환 | 현재 턴 assistant 응답. 첫 진입 때는 `""` |
 | `output.result.turnCount` | number | 핸들러 반환 | 누적 턴 수(첫 진입 때 `0`). 진행률 분모는 `config.maxTurns` 다 |
 | `output.interaction` | object? | 핸들러 반환 | `render_form` 이 불려 폼 제출을 기다릴 때만 있다. 형태는 `{ type: 'ai_form_render', data: { toolCallId, formConfig }, receivedAt }` 이다. `data` 는 `_resumeState.pendingFormToolCall` 과 같은 값이고 `receivedAt` 은 핸들러가 이 출력을 만든 시각이다. 화면이 그릴 폼 요청이고 사용자 입력 기록이 아니다([노드 출력 규약 — 포트 · 흐름 상태 · 에러 「4.4 재개 출력의 출력 값」](../CLE-NODE/CLE-NODE-OUTPUT-FLOW.md#44-재개-출력의-출력-값)의 예외). 저장된 대기 출력에도 남는다. 대기 이벤트를 받지 못한 화면은 이 필드로 폼을 복원한다([실행 화면 복원 규약](../CLE-EXEC/CLE-EXEC-HYDRATION.md)). `_resumeCheckpoint` 에도 같은 값이 있지만 재개용 내부 필드라 화면은 읽지 않는다 |

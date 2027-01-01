@@ -2,19 +2,19 @@
 id: "CLE-EIA-NOTIFY-EVENTS"
 title: "EIA 알림 웹훅 — 이벤트와 payload"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-NOTIFY"]
 area: "CLE-IX"
-content_hash: "6ecc2524a56ab779b35710ae32b6c44e28524f7ab256ec50ad75f80d34f9be0e"
+content_hash: "0b92c48b8f88bc14533ba957e500ecdddf8bc9d42dc6e3246b3cd82e7c6566f0"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-1E6YFR"
 source_paths: []
-mirror_sha256: "7645418cbace9fa14d1fe7249ecf0b1a490fc19bb56ff56234ddc4474b32a830"
-etag: "sha256-6f927f69709a5255bd4e6b7e22be6660caf21f77ecfd4cfdc9fbd0a8c7accbfb"
+mirror_sha256: "73c90affe065a1b2a5579d99e5b35f6b47d737ca57bf5398d0e265cee8c912ed"
+etag: "sha256-2cd40b11821e5e5d933ab2c5dc4365f0eeebe9100b501a67052c4bea5cdeeb50"
 ---
 ## 개요
 
@@ -209,7 +209,7 @@ etag: "sha256-6f927f69709a5255bd4e6b7e22be6660caf21f77ecfd4cfdc9fbd0a8c7accbfb"
 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 의 `execution.ai_message` payload 를 담고, [이벤트 봉투](#이벤트-봉투) 절이 채널마다 정한 필드(`triggerId`·`workflowId`·`timestamp`·`seq`)만 더한다.
 
 - WebSocket payload 의 `presentations?: PresentationPayload[]`(AI Agent `render_*` 표시 도구를 부른 턴에만 있음, [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md))도 그대로 전달한다. 외부 SDK 는 이 필드가 있으면 채팅 UI 에서 텍스트와 함께 인라인으로 그릴 수 있다.
-- 디버그 전용 `llmCalls`(원본 LLM 요청·응답)는 fanout 지점에서 빠져 외부 수신자(SSE 포함)에게 가지 않는다. 인증된 내부 WS(에디터) 전용이다.
+- 디버그 전용 `llmCalls`(원본 LLM 요청·응답)는 fanout 지점에서 빠져 외부 수신자(SSE 포함)에게 가지 않는다. 인증된 내부 WS(에디터) 전용이다. AI 노드의 `config` 와 대화 기록의 시스템 메시지도 같은 지점에서 빠진다([실행 표면 §3.13](../CLE-API/CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
 - 어시스턴트 텍스트는 `message` 필드로 온다(`text` 가 아니다). 그 밖에 `nodeId`·`turnCount`·`presentations?` 가 온다. 참조 구현은 `eia-events.ts` 의 `parseAiMessage` 다.
 - AI 텍스트(`message`·`messages[]`·`presentations[]`)는 발행 지점에서 자격 증명 값을 가린다. 내부 WS·채팅 채널에도 같이 적용된다([응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)).
 

@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS-NODEOUTPUT"
 title: "응답 자격 증명 마스킹 — 노드 출력과 설정"
 type: "convention"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-EGRESS-SURFACE"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-EGRESS", "CLE-API-EGRESS-SURFACE"]
 area: "CLE-API"
-content_hash: "4947be46c078803833c6114303fe98df4d2423ea049a2cf8d49929eb4b414dee"
+content_hash: "d2e406209ad14f597f2dde1d174f154399aa55eebaa39d671528fc922cf429d0"
 read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+task: "CLE-T-1E6YFR"
 source_paths: []
-mirror_sha256: "519c67d0db2ef64dd8335b3c19edde3da39fbb0d227b25d8bbf892067360c633"
-etag: "sha256-a3fdaf23f468d117d272f6e52875bb7319659070a957b9b6c830e8032b67012d"
+mirror_sha256: "f8c99d9f1d38c512d3c52e87f7847f2e1eb550bc8a48bd24ed6320df08f3c3ad"
+etag: "sha256-ade99f101f94418af42b349502bef9d1932ab5c307c4e317db5dafd7271c2334"
 ---
 ## 개요
 
@@ -45,7 +45,7 @@ etag: "sha256-a3fdaf23f468d117d272f6e52875bb7319659070a957b9b6c830e8032b67012d"
 
 | 갈래 | 키 | 무엇이 지키나 |
 |---|---|---|
-| 노드 출력 공개 키 | `config`·`output`·`meta`·`port`·`status` | **컴파일 시점 assertion**. 그 타입에 공개 키가 늘면 빌드가 깨진다 |
+| 노드 출력 공개 키 | `config`·`output`·`meta`·`port`·`status`. AI 노드의 `config` 는 이 목록을 지난 뒤 다시 뺀다([실행 표면 §3.13](CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)) | **컴파일 시점 assertion**. 그 타입에 공개 키가 늘면 빌드가 깨진다 |
 | wire 전용 (위젯 파서) | `formConfig`·`conversationConfig`·`buttonConfig`·`interactionType` | 리터럴 테스트, `NodeHandlerOutput` 키와 이름이 겹치면 빌드가 깨지는 assertion |
 | wire 전용 (채팅 채널 렌더러) | `payload`·`title`·`rendered`·`nodeType` | 리터럴 테스트, `NodeHandlerOutput` 키와 이름이 겹치면 빌드가 깨지는 assertion |
 
@@ -86,6 +86,7 @@ etag: "sha256-a3fdaf23f468d117d272f6e52875bb7319659070a957b9b6c830e8032b67012d"
 
 - 간접화(`llmConfigId`·`integrationId`)는 이미 표준이다. 남은 과제는 사용자 자유 입력 자리를 다루는 일이고 이 좁힌 형태로 후속 작업에 올렸다.
 - 새 핸들러와 통합이 `config` 에 시크릿 평문을 싣지 않게 하는 것은 이와 별개인 상시 불변식이다([노드 출력 규약 — 설정 에코 「Principle 7. 설정 에코 원칙」](../CLE-NODE/CLE-NODE-OUTPUT-ECHO.md#principle-7-설정-에코-원칙)).
+- **외부로 나가는 AI 노드의 `config` 는 가리지 않고 키째 뺀다(2027-01-01).** 화면을 그리는 노드의 `config` 는 그대로 싣는다. 기준과 근거는 [실행 표면 §3.13](CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지) 에 있다.
 
 ## 구현 위치
 
@@ -95,7 +96,8 @@ etag: "sha256-a3fdaf23f468d117d272f6e52875bb7319659070a957b9b6c830e8032b67012d"
 - `codebase/backend/src/shared/utils/redact-stored-error.ts` (`redactStoredErrorForResponse`, `redactStoredDataForResponse`)
 - `codebase/backend/src/modules/websocket/websocket.service.ts` (`sanitizePayloadForWs`, `CREDENTIAL_KEY_PATTERN`, `MAX_SANITIZE_DEPTH`, `toFanoutEnvelope`, `maskWireEnvelope`, `emitKbEvent`, `emitBackgroundRunEvent`, `emitSopTraceEvent`)
 - `codebase/backend/src/modules/websocket/websocket-events.types.ts` (`FanoutEnvelope`, `FanoutExecutionChannelEvent`)
-- `codebase/backend/src/nodes/core/node-output-allowlist.ts` (`NODE_OUTPUT_ALLOWED_KEYS`, wire 전용 키 이름 충돌 assertion)
+- `codebase/backend/src/nodes/core/node-output-allowlist.ts` (`NODE_OUTPUT_ALLOWED_KEYS`, wire 전용 키 이름 충돌 assertion, `narrowExternalNodeOutput`)
+- `codebase/backend/src/nodes/core/node-component.registry.ts` (`NodeComponentRegistry`. 노드 종류의 노드 카테고리)
 
 ## Rationale
 

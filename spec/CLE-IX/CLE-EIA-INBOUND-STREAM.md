@@ -2,19 +2,19 @@
 id: "CLE-EIA-INBOUND-STREAM"
 title: "EIA 수신 API — SSE 이벤트 스트림"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-INBOUND"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-INBOUND"]
 area: "CLE-IX"
-content_hash: "81a911c0c5b413a2cf4cfc51a7fd24d379a9cfe6e4285a4762246220a102cd21"
+content_hash: "524953cc66609b71338c0d889894cc718382a69a1d87b8c2e158a1b8f161a47c"
 read_as: "approved_fallback"
-task: "CLE-T-TNNA2J"
+task: "CLE-T-1E6YFR"
 source_paths: []
-mirror_sha256: "fd972dcba04c6622bed1fa8840b7a376fba030d281e856c956959b23e0f92115"
-etag: "sha256-51ee635f0c370a03e1b7def326b5870dc4b6ee4ac17a905b84e3022681da7a9a"
+mirror_sha256: "663a25b99129305f8bae172bba8e81823dce3394d22f3cf2c4d84fddb65892f1"
+etag: "sha256-f00399fb821204af5d93a7a8a70cb9ca839680a020cd16d2a497305aa8c28919"
 ---
 ## 개요
 
@@ -67,7 +67,7 @@ SSE 는 알림 웹훅 이벤트(`execution.waiting_for_input`·`completed`·`fai
 
 각 이벤트의 필드는 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 과 같다. SSE 는 봉투 차원에서 WS 와 같은 평면 객체에 `triggerId`·`workflowId` 를 더하고, 알림 웹훅의 `payload` 래퍼는 없다. 채널별 봉투 차이와 종결 이벤트 필드 집합, `waiting_for_input` 의 실제 필드 이름은 [EIA 알림 웹훅](CLE-EIA-NOTIFY.md) 이 정한다.
 
-디버그 전용 필드(`nodeOutput.meta.turnDebug[].llmCalls` 같은 원본 LLM 요청·응답)는 필드 이름 기준으로 깊이와 관계없이 빠진다. 인증된 내부 WS(에디터)에만 남는다. 노드 출력 키 허용 목록과 자격 증명 값 가리기의 적용 범위는 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이 정한다.
+디버그 전용 필드(`nodeOutput.meta.turnDebug[].llmCalls` 같은 원본 LLM 요청·응답)는 필드 이름 기준으로 깊이와 관계없이 빠진다. 인증된 내부 WS(에디터)에만 남는다. AI 노드의 `config` 와 대화 기록의 시스템 메시지도 외부로 나갈 때 빠진다([실행 표면 §3.13](../CLE-API/CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)). 노드 출력 키 허용 목록과 자격 증명 값 가리기의 적용 범위는 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이 정한다.
 
 ### 표시 메시지 이벤트
 

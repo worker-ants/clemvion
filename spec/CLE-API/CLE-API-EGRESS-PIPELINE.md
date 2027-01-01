@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS-PIPELINE"
 title: "응답 자격 증명 마스킹 — 재제출 거부와 마스커 좌표계"
 type: "convention"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-EGRESS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-EGRESS"]
 area: "CLE-API"
-content_hash: "73bc30aa8451d392025b910d955a7eca8da09d8cbcbb65dd07ac1c56cc15c61f"
+content_hash: "5c1fb70174af6cde9a3a9026f39c20b5cd48ed35421aa495daad8953a7deb081"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-1E6YFR"
 source_paths: []
-mirror_sha256: "0faafdd81bf667c6b41706629f6ed9c482260f5b44ea929dd6049f25bcb8024d"
-etag: "sha256-3b84b57c69f588b13a6db6266f88742d9b58d36d497daf2765afb6a6c279da39"
+mirror_sha256: "34b9b00cb671cc67e0528d1dee854b6f399228aac8dba616538f2e2fd451ed08"
+etag: "sha256-f7d801cb801855722cd7d67988f5d3eacce88df4e39881a153babadbf2d79f9b"
 ---
 ## 개요
 
@@ -70,6 +70,7 @@ etag: "sha256-3b84b57c69f588b13a6db6266f88742d9b58d36d497daf2765afb6a6c279da39"
 - **모든 외부 fanout 수신자**(인터랙션 토큰 `iext_*`·`itk_*` 로 인증하는 EIA SSE, EIA 알림 웹훅, 채팅 채널 아웃바운드)와 **EIA 단발 상태 조회** 응답에서는 필드 이름 기준으로 **어느 중첩 깊이에서든** 뺀다. `ai_message` 에 한정되지 않는다.
 - 채널 최종 사용자는 최종 assistant 텍스트와 `presentations` 만 받는다.
 - SOP 에이전트 요청 건의 승인 기록 `approval` 도 같은 유틸이 같은 수신자에게서 뺀다. 담당자가 처리한 내용이라 고객이나 외부 시스템에 보이지 않는다. 작성자가 만든 같은 이름의 필드가 빠지지 않도록 `approvalRequestId` 가 든 객체만 뺀다([SOP 승인 요청 「넘김과 노드 출력」](../CLE-SOP/CLE-SOP-APPROVAL.md#넘김과-노드-출력)).
+- AI 노드 대화 기록의 시스템 메시지도 같은 유틸이 같은 수신자에게서 뺀다. `result.messages` 배열의 `role` 이 `system` 인 항목만 빼고 나머지 항목은 남긴다([실행 표면 §3.13](CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
 - DB 영속 경로(`NodeExecution.output_data.meta.turnDebug[i].llmCalls`)와 그것을 출처로 하는 실행 내역 디버그 패널은 영향이 없다.
 - 내부 wire 에서 `llmCalls` 는 값 패턴 마스킹의 대상도 아니다(`WIRE_PRESERVED_FIELDS`). 값 마스킹은 자유 텍스트 필드(`error`, `message`, `output` 등)에 **추가**된 것이지 strip 을 대체하지 않는다. strip 은 디버그 전용 필드를 빼고 값 마스킹은 어느 필드에든 박힐 수 있는 자격 증명 패턴을 가린다.
 
@@ -87,7 +88,7 @@ flowchart LR
   C --> D[attachRoutingContext<br/>triggerId·workflowId 부착]
 ```
 
-- 3단계 `allowlistFanoutNodeOutput`(2026-08-24)은 fail-closed 허용 목록이다. 앞의 `stripExternalOnlyFields` 가 이름을 아는 것을 빼는 deny-list(fail-open)인 반면, 이쪽은 `nodeOutput`·`buttonConfig.nodeOutput`·`output` **세 자리**에서 아는 것만 남긴다.
+- 3단계 `allowlistFanoutNodeOutput`(2026-08-24)은 fail-closed 허용 목록이다. 앞의 `stripExternalOnlyFields` 가 이름을 아는 것을 빼는 deny-list(fail-open)인 반면, 이쪽은 `nodeOutput`·`buttonConfig.nodeOutput`·`output` **세 자리**에서 아는 것만 남긴다. AI 노드의 `config` 도 이 단계에서 뺀다([실행 표면 §3.13](CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
 - 2~4단계의 순서는 `toFanoutEnvelope` 함수 본문이 지키는 순서다. 3단계 허용 목록은 최상위 `nodeOutput`·`output` 과 `buttonConfig.nodeOutput` 안쪽만 좁히고 다른 최상위 키는 건드리지 않는다. 그래서 4단계가 붙이는 서버 식별자 `triggerId`·`workflowId` 는 허용 목록 대상이 아니다.
 - **라우팅 정보는 payload 밖에 둔다(2026-11-20).** fanout 이벤트는 payload 와 별도 필드 `routing: { chatChannel }` 을 함께 담는다. `routing` 은 fanout 이벤트 타입(`FanoutExecutionChannelEvent`)의 필드이고 값 마스킹과 허용 목록을 거친 payload 와 따로 붙는다. `routing` 을 읽는 것은 서버 안 채팅 채널 dispatcher(`ChatChannelDispatcher`)뿐이고 발송 대상을 `event.routing` 에서 찾는다. SSE 와 EIA 알림 웹훅은 payload 만 직렬화하므로 **외부 소비자에는 `chatChannel` 이 실리지 않는다.** 채널 정보가 필요한 워크플로우는 실행 입력 `inputData.chatChannel` 을 자기 출력에 싣는다(Rationale 「`chatChannel` 을 외부 fanout payload 에서 뺀 이유」).
 - **1단계 → fanout 진입과 subject 입력은 타입으로 묶었다(2026-11-06).** `maskWireEnvelope` 는 파일 안 brand 를 붙인 이벤트 봉투(`MaskedWireEnvelope`)를 돌려주고 `toFanoutEnvelope` 는 그 타입만 받는다. `FanoutEnvelope` 를 만드는 곳은 `toFanoutEnvelope` 하나다. `executionEventSubject` 는 payload 가 `FanoutEnvelope` 인 `FanoutExecutionChannelEvent` 만 받는다. 그래서 값 마스킹을 건너뛴 이벤트 봉투나 `toFanoutEnvelope` 를 지나지 않은 이벤트 봉투를 subject 에 넣으면 빌드가 깨진다. 소비처가 보는 `executionEvents$` 의 `ExecutionChannelEvent` 에는 brand 를 걸지 않았다(Rationale 「fanout 봉투를 타입으로 묶은 이유」).

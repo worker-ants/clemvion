@@ -57,6 +57,85 @@ describe('stripExternalOnlyFields', () => {
     },
   );
 
+  describe('대화 기록의 시스템 메시지 (CLE-API-EGRESS-SURFACE §3.13)', () => {
+    const SYSTEM = { role: 'system', content: '작성자 지시문' };
+    const REST = [
+      { role: 'user', content: '질문' },
+      { role: 'assistant', content: '', toolCalls: [{ id: 't1' }] },
+      { role: 'tool', content: '도구 결과', toolCallId: 't1' },
+      { role: 'assistant', content: '답변' },
+    ];
+
+    it('`result.messages` 에서 시스템 항목만 빼고 나머지는 내용 · 순서 · 참조를 지킨다', () => {
+      const v = {
+        result: { response: '답변', messages: [SYSTEM, ...REST, SYSTEM] },
+      };
+      const out = stripExternalOnlyFields(v, DEEP);
+      expect(out).toEqual({ result: { response: '답변', messages: REST } });
+      out.result.messages.forEach((m, i) => expect(m).toBe(REST[i]));
+      // 저장 출력과 다음 노드의 입력이 같은 객체를 쓴다.
+      expect(v.result.messages).toEqual([SYSTEM, ...REST, SYSTEM]);
+    });
+
+    it('시스템 항목뿐이면 빈 배열을 남긴다', () => {
+      expect(
+        stripExternalOnlyFields({ result: { messages: [SYSTEM] } }, DEEP),
+      ).toEqual({ result: { messages: [] } });
+    });
+
+    it('`result` 안의 `result` 와 남긴 메시지 안의 `result` 에서도 뺀다', () => {
+      const inner = { result: { messages: [SYSTEM, REST[0]] } };
+      const out = stripExternalOnlyFields(
+        { result: { ...inner, messages: [{ role: 'tool', data: inner }] } },
+        DEEP,
+      );
+      const want = { result: { messages: [REST[0]] } };
+      expect(out).toEqual({
+        result: { ...want, messages: [{ role: 'tool', data: want }] },
+      });
+    });
+
+    it.each<[string, unknown]>([
+      ['시스템 항목이 없는 대화', { result: { messages: REST } }],
+      ['`result` 밖의 messages', { output: { messages: [SYSTEM] } }],
+      ['최상위 messages', { messages: [SYSTEM] }],
+      [
+        '`result` 의 더 아래에 있는 messages',
+        { result: { data: { messages: [SYSTEM] } } },
+      ],
+      ['배열이 아닌 messages', { result: { messages: SYSTEM } }],
+      ['글인 result', { result: 'system' }],
+      ['null 인 result', { result: null }],
+      ['배열인 result', { result: [SYSTEM] }],
+      [
+        '객체가 아닌 항목과 role 이 다른 항목',
+        { result: { messages: ['system', null, 1, { role: 'System' }, {}] } },
+      ],
+    ])('%s 은 같은 참조로 둔다', (_label, v) => {
+      expect(stripExternalOnlyFields(v, DEEP)).toBe(v);
+    });
+
+    // 두 표면의 순서와 경계가 달라 따로 본다. WS 쪽은 `websocket.service.spec.ts` 에 있다.
+    it.each([
+      0,
+      MAX_REDACT_DEPTH - 5,
+      MAX_REDACT_DEPTH - 3,
+      MAX_REDACT_DEPTH - 2,
+      MAX_REDACT_DEPTH - 1,
+      MAX_REDACT_DEPTH,
+      MAX_REDACT_DEPTH + 1,
+    ])('REST 순서로 depth %i 에 있어도 나가지 않는다', (depth) => {
+      let node: Record<string, unknown> = {
+        result: { messages: [SYSTEM, REST[0]] },
+      };
+      for (let i = 0; i < depth; i++) node = { nest: node };
+      const out = deepRedactSecrets(
+        stripExternalOnlyFields(node, MAX_REDACT_DEPTH),
+      );
+      expect(JSON.stringify(out)).not.toContain(SYSTEM.content);
+    });
+  });
+
   it('입력을 변형하지 않는다 — 내부 WS wire 는 full payload 를 유지해야 한다', () => {
     const v = { nested: { llmCalls: ['secret'] } };
     const snapshot = JSON.stringify(v);

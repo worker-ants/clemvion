@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-ECHO"
 title: "노드 출력 규약 — 설정 에코"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "2afb8d1ccb3114bdee9585837e9b664e8cd5bcf996d891eab929b231d175c693"
+content_hash: "c583ba37450f13a93a35040f0244811f6bbf37604db4702281e88ff2ee91d7a2"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-1E6YFR"
 source_paths: []
-mirror_sha256: "3602090ce19737b5e19f40aae8d25a3d3244e050607e2ceb9facc4ab9f5f8945"
-etag: "sha256-ffd92e9d61d7f32483ec092a252383712374fb257259e93f3a222185fbb7ff63"
+mirror_sha256: "13c1989b723144f8552b432bee34fb933f663031d93a873a596122dc6347692b"
+etag: "sha256-bb5f5dfe29e68d62b89d1b839227dedeaa0bb2cc585bc8ea978efee3882f15b1"
 ---
 ## 개요
 
@@ -31,7 +31,7 @@ etag: "sha256-ffd92e9d61d7f32483ec092a252383712374fb257259e93f3a222185fbb7ff63"
 
 규칙은 다음과 같다.
 
-1. 마스킹은 나가는 곳(egress)에서만 한다. 표현식은 원문을 읽는다. `config` 는 `NodeExecution.outputData` 에 원문으로 저장하고, REST 응답(`redactStoredDataForResponse`)과 WebSocket 전송(`maskWireEnvelope`)에서만 가린다. 두 경로 모두 공용 `deepRedactSecrets*` 를 쓴다. 방식은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 정한다.
+1. 마스킹은 나가는 곳(egress)에서만 한다. 표현식은 원문을 읽는다. `config` 는 `NodeExecution.outputData` 에 원문으로 저장하고, REST 응답(`redactStoredDataForResponse`)과 WebSocket 전송(`maskWireEnvelope`)에서만 가린다. 두 경로 모두 공용 `deepRedactSecrets*` 를 쓴다. 방식은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 정한다. 외부 이벤트와 상태 조회에는 AI 노드의 `config` 를 싣지 않는다([실행 표면 §3.13](../CLE-API/CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
 2. 그래서 핸들러가 `config` 에 시크릿 평문을 싣지 않는 것이 상시 불변식이다. egress 가 가리는 것은 키 이름으로 알아보는 값뿐이고, DB 와 표현식은 원문을 본다.
 3. `config` 와 `output` 이 겹치지 않는 것은 [Principle 1.1](CLE-NODE-OUTPUT.md#principle-11-설정과-출력-값은-겹치지-않는다)의 핵심 전제다. 핸들러가 `context.rawConfig` 를 다시 싣는 방식으로 이를 지킨다. 엔진 쪽 요구사항(옛 레이블 `ENG-RC-01`~`04`)은 [노드 핸들러 계약 §원본 설정 노출 요구](../CLE-EXEC/CLE-EXEC-HANDLER.md#원본-설정-노출-요구)에 있고 인터페이스도 같은 문서에 있다.
 
@@ -177,7 +177,7 @@ AI 에이전트 · 정보 추출기 · 텍스트 분류기는 규칙 4 와 다�
 
 모델 설정 ID 와 통합 ID 도 싣는다. 설정을 가리키는 ID 이고 자격 증명이 아니라서 [비민감 필드](#명시-나열)다.
 
-`config` 는 외부 수신자에게도 나가는 공개 키다([노출 표면](../CLE-API/CLE-API-EGRESS-SURFACE.md)). 입력 대기 출력의 `config` 에 실리는 필드가 늘어나므로 외부 이벤트와 상태 조회에서도 같은 필드가 늘어난다. `systemPrompt` 와 `conditions` 는 전부터 같은 경로로 나갔고 종결 이벤트에는 `instructions` · `examples` 도 실렸다. 모델 설정 ID 와 메모리 범위 키의 원본(`memoryKey`)처럼 이번에 처음 나가는 항목도 있다. 설정을 가리키는 ID 와 저장한 표현식이고 자격 증명은 아니다. 외부로 나가는 AI 노드 설정의 범위는 에코 규칙과 나눠서 외부 표면에서 정한다(NERV Task `CLE-T-1E6YFR`).
+이 규칙은 저장된 출력과 에디터, 다음 노드의 표현식이 읽는 `config` 에 적용한다. 외부로 나가는 AI 노드 설정의 범위는 에코 규칙과 나눠서 외부 표면에서 정한다. 2027-01-01 에 외부 출구에서는 AI 노드의 `config` 를 키째 빼기로 했다([근거](../CLE-API/CLE-API-EGRESS-SURFACE.md#ai-노드의-설정과-시스템-메시지를-외부에서-뺀-이유), NERV Task `CLE-T-1E6YFR`). 그래서 에코하는 필드가 늘어도 외부 계약은 넓어지지 않는다.
 
 빈 배열을 빼던 이유는 "설정하지 않음" 을 "비어 있음" 으로 오해하지 않게 하려는 것이었다. 지금은 저장한 값이 `[]` 이면 `[]` 를 싣고 설정하지 않았으면 `undefined` 라서 두 경우가 구분된다.
 

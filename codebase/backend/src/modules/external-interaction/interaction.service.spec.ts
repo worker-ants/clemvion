@@ -18,6 +18,7 @@ import {
   MessageTooLongError,
   FormValidationError,
 } from '../execution-engine/workflow-errors';
+import { builtinNodeComponents } from '../../nodes/core/__test-utils__/builtin-node-components';
 
 type Mock = jest.Mock;
 
@@ -60,6 +61,7 @@ function makeMocks() {
     engine as never,
     executions as never,
     token as never,
+    builtinNodeComponents as never,
   );
   return { service, repo, nodeRepo, engine, executions, token };
 }
@@ -811,7 +813,7 @@ describe('InteractionService.getStatus', () => {
     );
     nodeRepo.findOne.mockResolvedValue({
       nodeId: 'n1',
-      node: { type: 'Carousel' },
+      node: { type: 'carousel' },
       outputData: {
         meta: { interactionType: 'buttons' },
         config: { buttonConfig: { buttons: [{ id: 'b1', label: '문의' }] } },
@@ -820,7 +822,7 @@ describe('InteractionService.getStatus', () => {
     const r = await service.getStatus(IEXT_CTX);
     expect(r.currentNode).toMatchObject({
       id: 'n1',
-      type: 'Carousel',
+      type: 'carousel',
       interactionType: 'buttons',
     });
     expect(r.context).toMatchObject({
@@ -840,7 +842,7 @@ describe('InteractionService.getStatus', () => {
     );
     nodeRepo.findOne.mockResolvedValue({
       nodeId: 'n1',
-      node: { type: 'Carousel' },
+      node: { type: 'carousel' },
       outputData: {
         meta: { interactionType: 'buttons' },
         buttonConfig: { buttons: [{ id: 'b1', label: '문의' }] },
@@ -901,7 +903,7 @@ describe('InteractionService.getStatus', () => {
     );
     nodeRepo.findOne.mockResolvedValue({
       nodeId: 'n1',
-      node: { type: 'Form' },
+      node: { type: 'form' },
       // `_retryState` 는 실제로 이 컬럼에 저장된다(`retry-turn.service.ts`).
       // deny-list(`llmCalls` 한 칸)만 있던 시절엔 그대로 외부로 나갔다.
       outputData: {
@@ -919,6 +921,113 @@ describe('InteractionService.getStatus', () => {
     expect(out.__unknownFutureKey).toBeUndefined();
     // 폼 폴백이 쓰는 셋은 살아 있어야 한다 — 위젯이 nodeOutput 자체를 폼 선언으로 쓴다.
     expect(Object.keys(out).sort()).toEqual(['config', 'meta', 'output']);
+  });
+
+  // 외부로 나가는 AI 노드의 `config` (CLE-API-EGRESS-SURFACE §3.13). SSE 와 같은 함수를 지나는지 본다.
+  it.each([
+    'ai_agent',
+    'text_classifier',
+    'information_extractor',
+    'sop_agent',
+  ])(
+    'waiting — AI 노드 `%s` 의 nodeOutput 에는 `config` 가 없고 conversationConfig 는 남는다',
+    async (type) => {
+      const { service, repo, nodeRepo } = makeMocks();
+      repo.findOne.mockResolvedValue(
+        makeExecution({ status: ExecutionStatus.WAITING_FOR_INPUT }),
+      );
+      const outputData = {
+        config: { model: 'm-1', systemPrompt: '작성자 지시문' },
+        output: {},
+        meta: { interactionType: 'ai_conversation' },
+        conversationConfig: { message: '안녕하세요', maxTurns: 7 },
+      };
+      nodeRepo.findOne.mockResolvedValue({
+        nodeId: 'n1',
+        node: { type },
+        outputData,
+      });
+      const r = await service.getStatus(IEXT_CTX);
+      expect(r.context).toMatchObject({ interactionType: 'ai_conversation' });
+      const out = (r.context as unknown as Record<string, unknown>).nodeOutput;
+      expect(out).toEqual({
+        output: {},
+        meta: { interactionType: 'ai_conversation' },
+        conversationConfig: { message: '안녕하세요', maxTurns: 7 },
+      });
+      // 저장된 노드 출력은 바꾸지 않는다.
+      expect(outputData.config).toEqual({
+        model: 'm-1',
+        systemPrompt: '작성자 지시문',
+      });
+    },
+  );
+
+  // 대기 · 완료 · 실패의 세 출구가 같은 함수를 지나는지 본다(CLE-API-EGRESS-SURFACE §3.13).
+  it.each([
+    ['waiting', ExecutionStatus.WAITING_FOR_INPUT],
+    ['completed', ExecutionStatus.COMPLETED],
+    ['failed', ExecutionStatus.FAILED],
+  ])('%s — 대화 기록의 시스템 메시지를 싣지 않는다', async (_label, status) => {
+    const { service, repo, nodeRepo } = makeMocks();
+    const marker = '작성자 시스템 지시문';
+    const output = {
+      result: {
+        messages: [
+          { role: 'system', content: marker },
+          { role: 'user', content: '질문' },
+        ],
+      },
+    };
+    repo.findOne.mockResolvedValue(
+      makeExecution({ status, outputData: output }),
+    );
+    nodeRepo.findOne.mockResolvedValue({
+      nodeId: 'n1',
+      node: { type: 'ai_agent' },
+      outputData: { output, meta: { interactionType: 'ai_conversation' } },
+    });
+    const body = JSON.stringify(await service.getStatus(IEXT_CTX));
+    expect(body).toContain('{"messages":[{"role":"user","content":"질문"}]}');
+    expect(body).not.toContain(marker);
+    // 저장된 값은 바꾸지 않는다.
+    expect(JSON.stringify(output)).toContain(marker);
+  });
+
+  it.each(['carousel', 'table', 'chart', 'template'])(
+    'waiting — 버튼을 기다리는 `%s` 는 `buttonConfig.nodeOutput.config` 를 그대로 싣는다',
+    async (type) => {
+      const { service, repo, nodeRepo } = makeMocks();
+      repo.findOne.mockResolvedValue(
+        makeExecution({ status: ExecutionStatus.WAITING_FOR_INPUT }),
+      );
+      const buttons = [{ id: 'b1', label: '문의' }];
+      const config = { items: [{ title: 'a' }], buttonConfig: { buttons } };
+      nodeRepo.findOne.mockResolvedValue({
+        nodeId: 'n1',
+        node: { type },
+        outputData: { meta: { interactionType: 'buttons' }, config },
+      });
+      const r = await service.getStatus(IEXT_CTX);
+      expect(r.context).toMatchObject({
+        buttonConfig: { buttons, nodeOutput: { config } },
+      });
+    },
+  );
+
+  it('waiting — 폼은 `nodeOutput.config` 를 그대로 싣는다', async () => {
+    const { service, repo, nodeRepo } = makeMocks();
+    repo.findOne.mockResolvedValue(
+      makeExecution({ status: ExecutionStatus.WAITING_FOR_INPUT }),
+    );
+    const config = { title: '주문 확인', fields: [{ name: 'email' }] };
+    nodeRepo.findOne.mockResolvedValue({
+      nodeId: 'n1',
+      node: { type: 'form' },
+      outputData: { meta: { interactionType: 'form' }, config },
+    });
+    const r = await service.getStatus(IEXT_CTX);
+    expect(r.context).toMatchObject({ nodeOutput: { config } });
   });
 
   /**
@@ -942,7 +1051,7 @@ describe('InteractionService.getStatus', () => {
     );
     nodeRepo.findOne.mockResolvedValue({
       nodeId: 'n1',
-      node: { type: 'Form' },
+      node: { type: 'form' },
       outputData: {
         // `meta.interactionType` 이 있어야 waiting context 가 조립된다(위 캐너리와 동일).
         meta: { interactionType: 'form' },
@@ -977,7 +1086,7 @@ describe('InteractionService.getStatus', () => {
     );
     nodeRepo.findOne.mockResolvedValue({
       nodeId: 'n1',
-      node: { type: 'Carousel' },
+      node: { type: 'carousel' },
       // meta.interactionType 은 buttons 인데 config.buttonConfig / buttonConfig 둘 다 없음.
       outputData: { meta: { interactionType: 'buttons' } },
     });
@@ -1002,7 +1111,7 @@ describe('InteractionService.getStatus', () => {
     );
     nodeRepo.findOne.mockResolvedValue({
       nodeId: 'n1',
-      node: { type: 'Carousel' },
+      node: { type: 'carousel' },
       outputData: {
         meta: { interactionType: 'buttons' },
         config: { buttonConfig: { buttons: [{ id: 'b1', label: '문의' }] } },
@@ -1142,7 +1251,7 @@ describe('InteractionService.getStatus', () => {
     );
     nodeRepo.findOne.mockResolvedValue({
       nodeId: 'n1',
-      node: { type: 'Carousel' },
+      node: { type: 'carousel' },
       outputData: null,
     });
 
@@ -1153,7 +1262,7 @@ describe('InteractionService.getStatus', () => {
     // 조립되지 않는다(아래 단언이 그 결과를 고정한다) — 크래시 없이 graceful.
     expect(r.currentNode).toEqual({
       id: 'n1',
-      type: 'Carousel',
+      type: 'carousel',
       interactionType: null,
     });
     expect(r.context).toBeNull();
@@ -1360,7 +1469,7 @@ describe('InteractionService.getStatus', () => {
     );
     nodeRepo.findOne.mockResolvedValue({
       nodeId: 'n1',
-      node: { type: 'Carousel' },
+      node: { type: 'carousel' },
       outputData: {
         meta: { interactionType: 'buttons' },
         config: { buttonConfig: { buttons: [{ id: 'b1', label: '문의' }] } },
