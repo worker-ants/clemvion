@@ -200,6 +200,8 @@ export class Execution {
   //   park(중첩 깊이 0) / park 한 적 없는 실행 / 배포 이전 row → rehydration 은 단일
   //   레벨로 재개. 실행이 종결 상태로 바뀔 때도 비운다(`updateExecutionStatus`). conversation_thread(V084)·user_variables(V085) 동일 패턴 — API DTO
   //   미포함(whitelist 매핑이라 자동 배제).
+  //   시간 한도가 있는 호출의 프레임에는 한도와 누적 실행 시간(`timeoutMs` · `activeRunningMs`)도 남아 재개한
+  //   구간이 이어 센다. 이 값이 없는 프레임은 한도 없이 재개한다(CLE-NODE-SUBWF-TIMEOUT).
   //   spec: 4-execution-engine §6.2/§7.5/§Rationale(D6), 1-data-model §2.13.
   @Column({ name: 'resume_call_stack', type: 'jsonb', nullable: true })
   resumeCallStack: ResumeCallStack | null;

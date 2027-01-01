@@ -69,8 +69,17 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
 
   const trigger = (id: string) =>
     graphNode(id, 'manual_trigger', {}, { category: NodeCategory.TRIGGER });
-  const workflowCall = (id: string, target: string) =>
-    graphNode(id, 'workflow', { workflowId: target, mode: 'sync' });
+  const workflowCall = (id: string, target: string, timeout?: number) =>
+    graphNode(id, 'workflow', {
+      workflowId: target,
+      mode: 'sync',
+      ...(timeout === undefined ? {} : { timeout }),
+    });
+  /** 시간 한도를 정하지 않은 호출의 프레임에 남는 값. 한도는 기본값(300초)이다. */
+  const defaultLimit = {
+    timeoutMs: 300_000,
+    activeRunningMs: expect.any(Number) as number,
+  };
   const agent = (id = 'ai') =>
     graphNode(
       id,
@@ -110,13 +119,17 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
   //                   └error→ top-err (errorEdge 일 때만)
   const topGraph = (
     target: string,
-    { errorEdge = false, extra = [] as Partial<Node>[] } = {},
+    {
+      errorEdge = false,
+      extra = [] as Partial<Node>[],
+      timeout = undefined as number | undefined,
+    } = {},
   ) =>
     inWorkflow(
       TOP_WF,
       [
         trigger('top-trig'),
-        workflowCall('wf-top', target),
+        workflowCall('wf-top', target, timeout),
         graphNode('top-ok', 'f_leaf'),
         graphNode('top-err', 'f_leaf'),
         ...extra,
@@ -607,8 +620,18 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
       expect(executionRow.resumeCallStack).toEqual({
         version: CALL_STACK_SCHEMA_VERSION,
         frames: [
-          { workflowId: MID_WF, invokerNodeId: 'wf-top', recursionDepth: 1 },
-          { workflowId: SUB_WF, invokerNodeId: 'wf-mid', recursionDepth: 2 },
+          {
+            workflowId: MID_WF,
+            invokerNodeId: 'wf-top',
+            recursionDepth: 1,
+            ...defaultLimit,
+          },
+          {
+            workflowId: SUB_WF,
+            invokerNodeId: 'wf-mid',
+            recursionDepth: 2,
+            ...defaultLimit,
+          },
         ],
       });
       // 다음 재개는 대기 행의 부모를 따라 이 행들을 찾아 닫는다.
@@ -655,7 +678,14 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
 
       expect(h.dbExecutionStatus).toBe(ExecutionStatus.WAITING_FOR_INPUT);
       expect(afterRetry?.frames).toHaveLength(2);
-      expect(executionRow.resumeCallStack).toEqual(afterRetry);
+      // 누적 실행 시간은 실행마다 다르므로 나머지 필드만 대조한다.
+      expect(executionRow.resumeCallStack).toEqual({
+        ...afterRetry,
+        frames: afterRetry?.frames.map((frame) => ({
+          ...frame,
+          activeRunningMs: expect.any(Number) as number,
+        })),
+      });
     });
 
     it('턴이 끝난 뒤 바깥 서브 워크플로우의 노드가 기다리면 거기까지의 호출 노드 행만 닫는다', async () => {
@@ -686,7 +716,12 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
       expect(h.dbExecutionStatus).toBe(ExecutionStatus.WAITING_FOR_INPUT);
       // 끝난 호출(wf-mid)은 스택에서 빠지고 행이 닫힌다. 기다리는 노드를 부른 wf-top 은 열려 있다.
       expect(executionRow.resumeCallStack?.frames).toEqual([
-        { workflowId: MID_WF, invokerNodeId: 'wf-top', recursionDepth: 1 },
+        {
+          workflowId: MID_WF,
+          invokerNodeId: 'wf-top',
+          recursionDepth: 1,
+          ...defaultLimit,
+        },
       ]);
       const [newTop] = newRowsOf('wf-top');
       expect(newTop.status).toBe(NodeExecutionStatus.RUNNING);
@@ -699,6 +734,64 @@ describe('마지막 턴 재시도 — 서브 워크플로우 안의 노드', () 
           parentNodeExecutionId: newTop.id,
         }),
       ]);
+    });
+  });
+
+  // 재시도는 호출마다 새 시도라 시간 한도를 처음부터 센다(CLE-NODE-SUBWF-TIMEOUT 「마지막 턴 재시도」).
+  describe('호출에 시간 한도가 있다 (REQ-SUBWF-012)', () => {
+    let skippedMs: number;
+    /** 실제로 기다리지 않고 시계만 옮기는 턴. */
+    const turnTaking = (ms: number, turn: () => unknown) => () => {
+      skippedMs += ms;
+      return turn();
+    };
+
+    beforeEach(() => {
+      const realNow = Date.now.bind(Date);
+      skippedMs = 0;
+      jest.spyOn(Date, 'now').mockImplementation(() => realNow() + skippedMs);
+    });
+
+    it('재시도한 턴이 돈 시간부터 세어 지금 노드 설정의 한도와 함께 저장한다', async () => {
+      armGraphs(subGraph(), topGraph(SUB_WF, { timeout: 100 }));
+      seedOneLevel();
+      registerAgent(turnTaking(4_000, waitingTurn));
+
+      await retry();
+
+      const frame = executionRow.resumeCallStack?.frames[0];
+      expect(frame?.timeoutMs).toBe(100_000);
+      expect(frame?.activeRunningMs).toBeGreaterThanOrEqual(4_000);
+      // 실패한 시도가 돈 시간(실행 행의 시작 · 종료 시각 차이 90초)은 더하지 않는다.
+      expect(frame?.activeRunningMs).toBeLessThan(90_000);
+    });
+
+    it('재시도한 턴이 한도를 넘기면 호출 노드의 에러 포트로 이어 간다', async () => {
+      armGraphs(
+        subGraph(),
+        topGraph(SUB_WF, { timeout: 100, errorEdge: true }),
+      );
+      const { spawned } = seedOneLevel();
+      registerAgent(turnTaking(100_000, endedTurn));
+
+      await retry();
+
+      expect(spawned.status).toBe(NodeExecutionStatus.COMPLETED);
+      expect(ran).toEqual(['top-err']);
+      expect(newRowsOf('wf-top')).toEqual([
+        expect.objectContaining({
+          status: NodeExecutionStatus.FAILED,
+          outputData: expect.objectContaining({
+            port: 'error',
+            output: {
+              error: expect.objectContaining({
+                code: 'SUB_WORKFLOW_TIMEOUT',
+              }) as unknown,
+            },
+          }) as unknown,
+        }),
+      ]);
+      expect(h.dbExecutionStatus).toBe(ExecutionStatus.COMPLETED);
     });
   });
 

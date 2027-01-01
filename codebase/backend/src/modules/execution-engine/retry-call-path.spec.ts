@@ -145,12 +145,30 @@ describe('callPathFrames', () => {
   it('호출 노드마다 그 노드가 부른 워크플로우와 재귀 깊이를 적는다', () => {
     expect(
       callPathFrames({ recursionDepth: 2 }, target(SUB), [
-        parent('top-call', TOP),
-        parent('mid-call', 'wf-mid'),
+        parent('top-call', TOP, { config: { timeout: 0 } }),
+        parent('mid-call', 'wf-mid', { config: { timeout: 0 } }),
       ]),
     ).toEqual([
       { workflowId: 'wf-mid', invokerNodeId: 'top-call', recursionDepth: 3 },
       { workflowId: SUB, invokerNodeId: 'mid-call', recursionDepth: 4 },
     ]);
+  });
+
+  it('호출마다 지금 노드 설정의 시간 한도를 적고 누적 실행 시간은 0 에서 시작한다 (REQ-SUBWF-012)', () => {
+    const frames = callPathFrames({ recursionDepth: 0 }, target(SUB), [
+      parent('top-call', TOP, { config: { timeout: 20 } }),
+      // 설정이 없으면 핸들러와 같은 기본값(300초)을 쓴다.
+      parent('mid-call', 'wf-mid', { config: {} }),
+      parent('unlimited', 'wf-in', { config: { timeout: 0 } }),
+    ]);
+
+    expect(frames).toEqual([
+      expect.objectContaining({ timeoutMs: 20_000, activeRunningMs: 0 }),
+      expect.objectContaining({ timeoutMs: 300_000, activeRunningMs: 0 }),
+      expect.not.objectContaining({
+        timeoutMs: expect.anything() as unknown,
+      }),
+    ]);
+    expect(frames[2]).not.toHaveProperty('activeRunningMs');
   });
 });

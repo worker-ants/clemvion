@@ -6,6 +6,7 @@ import type { NodeExecution } from '../../node-executions/entities/node-executio
 import type { ProcessTurnResult } from '../../../shared/execution-resume/process-turn-result';
 import type { ResumeCallStackFrame } from '../../../shared/execution-resume/resume-call-stack.types';
 import type { GraphEdge } from '../graph/graph-builder';
+import type { SubWorkflowTimeoutGuard } from '../sub-workflow-timeout';
 
 /**
  * `loadAndBuildGraph` / `runNodeDispatchLoop` 의 그래프·dispatch 헬퍼 인터페이스.
@@ -84,6 +85,11 @@ export interface NodeDispatchLoopParams {
   input: Record<string, unknown>;
   /** executeNode 의 meta — startedAt + mode. */
   dispatchMeta: { startedAt?: string; mode: 'manual' };
+  /**
+   * 재개한 동기 서브 워크플로우의 그래프면 그 호출의 시간 한도(REQ-SUBWF-012). 노드 경계마다 확인한다. 한도를 건 쪽이
+   * 풀고 본 helper 는 읽기만 한다. 맨 바깥 그래프에는 없다.
+   */
+  callTimeout?: Pick<SubWorkflowTimeoutGuard, 'throwIfExpired'>;
 }
 
 /** `driveCalledFrames` 의 파라미터. 서브 워크플로우 안의 노드에서 턴을 이어 가는 두 경로(대기 뒤 재개 · 마지막 턴 재시도)가 쓴다. */

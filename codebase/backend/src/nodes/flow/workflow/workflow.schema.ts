@@ -45,7 +45,7 @@ export const mappingDefSchema = z
  *
  * Error codes (CONVENTIONS §3.2):
  *  - `SUB_WORKFLOW_NOT_FOUND` — target workflow does not exist
- *  - `SUB_WORKFLOW_TIMEOUT` — sync execution exceeded timeout
+ *  - `SUB_WORKFLOW_TIMEOUT` — sync call ran longer than `timeout` (time spent waiting for input is not counted)
  *  - `SUB_WORKFLOW_QUEUE_FAILED` — async enqueue failed
  *  - `SUB_WORKFLOW_FAILED` — generic runtime failure (default)
  */
@@ -115,7 +115,7 @@ export const workflowNodeConfigSchema = z
         ui: {
           label: 'Timeout (seconds)',
           widget: 'number',
-          hint: '0 = no timeout (wait indefinitely)',
+          hint: 'Counts only the time the sub-workflow actually runs, not the time it waits for user input. Raise the limit or set 0 (no limit) for long conversations.',
           visibleWhen: { field: 'mode', equals: 'sync' },
         },
       }),

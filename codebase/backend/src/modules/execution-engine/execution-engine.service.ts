@@ -40,7 +40,6 @@ import {
   NodeCancelMarkingError,
   WorkflowNotFoundError,
   SubWorkflowRecursionLimitError,
-  SubWorkflowTimeoutError,
   WorkflowForbiddenWorkspaceError,
   InvalidExecutionStateError,
   ExecutionInterruptedError,
@@ -49,13 +48,18 @@ import {
   MessageTooLongError,
   FormValidationError,
   endsRunBeforeErrorPolicy,
-  isEngineControlSignal,
   isSubWorkflowPassThroughError,
   ErrorPortFallbackError,
   toExecutionErrorRecord,
 } from './workflow-errors';
 import { ServerAbortReason, serverInterruptionOf } from './server-abort';
-import { armSubWorkflowTimeout } from './sub-workflow-timeout';
+import {
+  type SubWorkflowTimeoutGuard,
+  armCallFrameTimeout,
+  armSubWorkflowTimeout,
+  runningCallFrame,
+  storedCallFrame,
+} from './sub-workflow-timeout';
 import { rethrowCallerAbort } from './run-ending';
 import {
   AwaitedChildRun,
@@ -543,12 +547,14 @@ interface RestoredFrame extends ReplayedReachability {
 /**
  * 재개한 서브 워크플로우 frame 하나의 결과(`driveCalledFrames`). frame 이 실패하면 그 에러를 담아 바깥 frame 의
  * 호출 노드(Workflow 노드)로 넘긴다. 대기 없이 끝난 호출에서 `executeInline` 이 던진 에러를 `WorkflowHandler` 가
- * 받아 에러 포트로 보내는 자리와 같다(REQ-SUBWF-018).
+ * 받아 에러 포트로 보내는 자리와 같다(REQ-SUBWF-018). 바깥 호출의 시간 한도로 끊긴 frame 은 `cancelled` 에 그 취소를
+ * 담는다. 이때는 에러 포트로 보내지 않고 호출 노드 행을 `cancelled` 로 닫는다.
  */
 type ResumedFrameOutcome =
   | { parked: true }
   | { parked: false; output: unknown }
-  | { parked: false; failure: unknown };
+  | { parked: false; failure: unknown }
+  | { parked: false; cancelled: Error };
 
 /**
  * 컨테이너 본문이나 병렬 분기에서 부른 서브 워크플로우 안의 노드가 입력을 기다리려 할 때의 에러. 본문 · 분기에 바로 놓인
@@ -2275,6 +2281,7 @@ export class ExecutionEngineService
       nodeExecutionCount,
       input,
       dispatchMeta,
+      callTimeout,
     } = params;
     const {
       nodes,
@@ -2298,6 +2305,7 @@ export class ExecutionEngineService
         await this.assertNodeBoundary(executionId, context.abortSignal, {
           timeLimitOf: savedExecution,
         });
+        callTimeout?.throwIfExpired();
         const nodeId = sortedNodeIds[pointer];
         const node = nodeMap.get(nodeId);
         if (!node) {
@@ -3031,8 +3039,13 @@ export class ExecutionEngineService
    *
    * 안쪽(서브 워크플로우) frame 이 실패하면 호출 노드의 에러 포트로 보낸다(REQ-SUBWF-018). 에러 연결선이 없으면
    * `ErrorPortFallbackError` 를 던진다. `RehydrationError` 와 pass-through 에러(`isSubWorkflowPassThroughError`: park ·
-   * 사용자 중지 · 서버 쪽 중단 · AbortError)는 에러 포트로 보내지 않고 그대로 던진다. 맨 바깥 frame 의 실패도 그대로
-   * 던진다. 실행을 마감하는 것은 호출부가 한다.
+   * 사용자 중지 · 서버 쪽 중단 · AbortError)는 에러 포트로 보내지 않고 그대로 던진다. 시간 한도로 끊긴 AbortError 는
+   * 아래를 따른다. 맨 바깥 frame 의 실패도 그대로 던진다. 실행을 마감하는 것은 호출부가 한다.
+   *
+   * 호출마다 frame 에 적힌 남은 시간 한도를 바깥부터 걸고 그 frame 이 끝나면 푼다(REQ-SUBWF-012). 부르는 쪽이 실행
+   * 컨텍스트를 되살린 뒤에 부르므로 되살리는 시간은 한도에 들어가지 않는다. 한도를 넘긴 frame 은 실패로 보고 같은
+   * 자리에서 에러 포트로 보낸다. 바깥 호출의 한도로 끊긴 안쪽 frame 은 호출 노드 행을 `cancelled` 로 닫고 한도를 넘긴
+   * frame 까지 올라간다. 턴에는 신호를 넘기지 않아 턴은 한도를 넘겨도 끝까지 돈다.
    *
    * 호출 노드마다 RUNNING 행이 있어야 한다(`findResumedInvokerRow`). 이 함수가 끝난 frame 의 행을 닫는다.
    *
@@ -3043,32 +3056,60 @@ export class ExecutionEngineService
     context: ExecutionContext,
     params: CalledFramesDriveParams,
   ): Promise<{ parked: boolean; output: unknown }> {
+    const timeouts = params.frames.map((frame) =>
+      armCallFrameTimeout(context, frame),
+    );
+    try {
+      return await this.driveTimedCalledFrames(
+        savedExecution,
+        context,
+        params,
+        timeouts,
+      );
+    } finally {
+      // 도중에 던졌거나 다시 대기하면 바깥 frame 의 한도가 남아 있다. 신호를 되돌리려면 안쪽부터 푼다.
+      for (const timeout of [...timeouts].reverse()) timeout.disarm();
+    }
+  }
+
+  /** {@link driveCalledFrames} 의 본문. `timeouts[i]` 는 `params.frames[i]` 에 걸린 시간 한도다. */
+  private async driveTimedCalledFrames(
+    savedExecution: Execution,
+    context: ExecutionContext,
+    params: CalledFramesDriveParams,
+    timeouts: readonly SubWorkflowTimeoutGuard[],
+  ): Promise<{ parked: boolean; output: unknown }> {
     const { frames, node, nodeExec, runTurn, workflowInput } = params;
     const executionId = savedExecution.id;
     // 맨 바깥 그래프까지 센 호출 수. frames[i] 의 깊이는 i + 1 이다.
     const callCount = frames.length + 1;
+    const runningFrames = (count: number) =>
+      frames.slice(0, count).map((f, i) => runningCallFrame(f, timeouts[i]));
 
     // ── 가장 안쪽 frame: 턴 + 그 서브 워크플로우의 나머지 ──
     const innermost = frames[frames.length - 1];
     // 새 park / AI re-park 가 정확한 체인을 영속하도록 call-stack 을 full 로 set.
-    context._callStack = frames.map((f) => ({ ...f }));
+    context._callStack = runningFrames(frames.length);
     context.recursionDepth = innermost.recursionDepth;
     // 새 children 그룹핑: innermost invoker 의 NodeExecution 아래.
     context.parentNodeExecutionId = nodeExec.parentNodeExecutionId ?? undefined;
 
     // 서브 워크플로우 frame 의 실패는 던지지 않고 결과로 받아 바깥 frame 의 호출 노드 에러 포트로 보낸다
     // (`resumeFrameFromInvoker`, REQ-SUBWF-018).
-    let frameResult = await this.captureCalledFrameFailure(async () =>
-      this.driveResumeFrame(savedExecution, context, {
-        frame: this.restoreFrame(
-          context,
-          await this.loadAndBuildGraph(innermost.workflowId),
-          { depth: frames.length, callCount, workflowInput },
-        ),
-        startNode: node,
-        runTurn,
-        resultBasis: 'last-executed',
-      }),
+    let frameResult = await this.captureCalledFrameFailure(
+      timeouts,
+      async (callTimeout) =>
+        this.driveResumeFrame(savedExecution, context, {
+          frame: this.restoreFrame(
+            context,
+            await this.loadAndBuildGraph(innermost.workflowId),
+            { depth: frames.length, callCount, workflowInput },
+          ),
+          startNode: node,
+          runTurn,
+          resultBasis: 'last-executed',
+          callTimeout,
+        }),
     );
     if (frameResult.parked) return { parked: true, output: undefined };
 
@@ -3088,7 +3129,7 @@ export class ExecutionEngineService
 
     // ── bubble up: 외곽 frame f(k-2)..f0 ──
     for (let i = frames.length - 2; i >= 0; i--) {
-      context._callStack = frames.slice(0, i + 1).map((f) => ({ ...f }));
+      context._callStack = runningFrames(i + 1);
       context.recursionDepth = frames[i].recursionDepth;
       const invokerNodeId = frames[i + 1].invokerNodeId;
       const invokerNode = await this.nodeRepository.findOneBy({
@@ -3101,18 +3142,21 @@ export class ExecutionEngineService
         );
       }
       const inner = frameResult;
-      frameResult = await this.captureCalledFrameFailure(() =>
-        this.resumeFrameFromInvoker(savedExecution, context, {
-          workflowId: frames[i].workflowId,
-          depth: i + 1,
-          callCount,
-          invokerNode,
-          inner,
-          waitingNodeExec: nodeExec,
-          invokerRowHops: frames.length - 2 - i,
-          workflowInput,
-          resultBasis: 'last-executed',
-        }),
+      frameResult = await this.captureCalledFrameFailure(
+        timeouts.slice(0, i + 1),
+        (callTimeout) =>
+          this.resumeFrameFromInvoker(savedExecution, context, {
+            workflowId: frames[i].workflowId,
+            depth: i + 1,
+            callCount,
+            invokerNode,
+            inner,
+            waitingNodeExec: nodeExec,
+            invokerRowHops: frames.length - 2 - i,
+            workflowInput,
+            resultBasis: 'last-executed',
+            callTimeout,
+          }),
       );
       if (frameResult.parked) return { parked: true, output: undefined };
     }
@@ -3172,6 +3216,8 @@ export class ExecutionEngineService
        * - `'sorted-last'`: 맨 바깥 frame. 정렬상 마지막 노드의 출력(`Execution.outputData` 기준).
        */
       resultBasis: 'last-executed' | 'sorted-last';
+      /** 서브 워크플로우 frame 의 시간 한도. 맨 바깥 frame 에는 없다. */
+      callTimeout?: SubWorkflowTimeoutGuard;
     },
   ): Promise<{ parked: boolean; output: unknown }> {
     const executionId = savedExecution.id;
@@ -3219,6 +3265,7 @@ export class ExecutionEngineService
         startedAt: savedExecution.startedAt?.toISOString(),
         mode: 'manual',
       },
+      callTimeout: opts.callTimeout,
     });
     if (dispatchResult.parked) {
       return { parked: true, output: undefined };
@@ -3269,23 +3316,38 @@ export class ExecutionEngineService
    * 던지지 않고 `failure` 로 담는다. 대기 없이 끝난 호출에서 `WorkflowHandler` 가 `executeInline` 의 에러를 받는
    * 자리라, 그 핸들러가 다시 던지는 에러(`isSubWorkflowPassThroughError`: park 신호 · 사용자 실행 중지 · 서버 쪽
    * 중단 · 노드 취소)와 재개 절차의 실패(`RehydrationError`)는 그대로 던진다.
+   *
+   * `timeouts` 는 맨 바깥 호출부터 이 frame 의 호출까지 걸린 시간 한도다. 마지막 것이 이 frame 의 한도이고 frame 이
+   * 끝나면 푼다. 한도를 넘긴 frame 은 `executeInline` 과 같은 규칙으로 `SubWorkflowTimeoutError` 를 `failure` 로 담는다.
+   * 다시 대기하면 한도를 넘겼어도 대기가 먼저다. 이 frame 의 한도는 남았는데 바깥 호출의 한도로 끊긴 노드 취소는
+   * `cancelled` 로 담는다. 바깥 frame 이 호출 노드 행을 닫고 자기 한도 초과로 바꾼다(`resumeFrameFromInvoker`).
    */
   private async captureCalledFrameFailure(
-    drive: () => Promise<{ parked: boolean; output: unknown }>,
+    timeouts: readonly SubWorkflowTimeoutGuard[],
+    drive: (
+      callTimeout: SubWorkflowTimeoutGuard,
+    ) => Promise<{ parked: boolean; output: unknown }>,
   ): Promise<ResumedFrameOutcome> {
+    const own = timeouts[timeouts.length - 1];
     try {
-      const result = await drive();
-      return result.parked
-        ? { parked: true }
-        : { parked: false, output: result.output };
+      const result = await drive(own);
+      if (result.parked) return { parked: true };
+      // 마지막 노드가 신호를 보지 않고 한도를 넘겨 끝났어도 한도를 넘긴 호출이다.
+      own.throwIfExpired();
+      return { parked: false, output: result.output };
     } catch (err: unknown) {
+      if (err instanceof RehydrationError) throw err;
+      const failure = own.asTimeoutError(err);
       if (
-        err instanceof RehydrationError ||
-        isSubWorkflowPassThroughError(err)
+        isAbortError(failure) &&
+        timeouts.slice(0, -1).some((outer) => outer.expired())
       ) {
-        throw err;
+        return { parked: false, cancelled: failure };
       }
-      return { parked: false, failure: err };
+      if (isSubWorkflowPassThroughError(failure)) throw failure;
+      return { parked: false, failure };
+    } finally {
+      own.disarm();
     }
   }
 
@@ -3293,7 +3355,8 @@ export class ExecutionEngineService
    * 안쪽 frame 의 결과를 호출 노드(Workflow 노드)에 넣고, 그 호출 노드가 있는 frame 을 호출 노드 다음부터 진행한다.
    * 안쪽 frame 이 끝났으면 결과를 넣고 호출 노드 행을 닫는다(`completeCalledFrame`). 실패했으면 대기 없이 끝난
    * 호출이 실패할 때와 같은 런타임 에러 출력으로 바꾸고 에러 포트로 진행한다(`routeCalledFrameFailure`). 호출 노드의
-   * 에러 포트에 연결선이 없으면 이 frame 도 `ErrorPortFallbackError` 로 실패한다.
+   * 에러 포트에 연결선이 없으면 이 frame 도 `ErrorPortFallbackError` 로 실패한다. 바깥 호출의 시간 한도로 끊겼으면 호출
+   * 노드도 취소된 것이라 행을 `cancelled` 로 닫고 그 취소를 다시 던진다. `executeNode` 가 같은 경우에 하는 일과 같다.
    *
    * `invokerRowHops` 는 대기 노드 행에서 이 호출 노드 행까지 부모 행을 따라 올라가는 횟수다
    * (`findResumedInvokerRow`). 이 frame 에서 새로 실행하는 노드는 호출 노드와 같은 frame 에 있으므로 부모 행도 호출
@@ -3313,6 +3376,8 @@ export class ExecutionEngineService
       invokerRowHops: number;
       workflowInput: Record<string, unknown>;
       resultBasis: 'last-executed' | 'sorted-last';
+      /** 이 frame 의 시간 한도(`driveResumeFrame`). */
+      callTimeout?: SubWorkflowTimeoutGuard;
     },
   ): Promise<{ parked: boolean; output: unknown }> {
     const frame = this.restoreFrame(
@@ -3328,6 +3393,24 @@ export class ExecutionEngineService
     );
     context.parentNodeExecutionId =
       invokerRow?.parentNodeExecutionId ?? undefined;
+    if ('cancelled' in opts.inner) {
+      const { cancelled } = opts.inner;
+      if (invokerRow) {
+        await this.markNodeCancelled(
+          invokerRow,
+          opts.invokerNode,
+          context,
+          savedExecution.id,
+          { code: 'AbortError', message: cancelled.message },
+        );
+      } else {
+        this.logger.warn(
+          `Execution ${savedExecution.id}: 바깥 호출의 시간 한도로 끊긴 서브 워크플로우의 호출 노드 ` +
+            `${opts.invokerNode.id} 의 RUNNING 행이 없다 — 행 마감과 NODE_CANCELLED 이벤트를 건너뛴다`,
+        );
+      }
+      throw cancelled;
+    }
     if ('failure' in opts.inner) {
       await this.routeCalledFrameFailure({
         executionId: savedExecution.id,
@@ -3352,6 +3435,7 @@ export class ExecutionEngineService
       frame,
       startNode: opts.invokerNode,
       resultBasis: opts.resultBasis,
+      callTimeout: opts.callTimeout,
     });
   }
 
@@ -4771,22 +4855,6 @@ export class ExecutionEngineService
       context.parentNodeExecutionId = parentNodeExecutionId;
     }
 
-    // exec-park D6 — 중첩 durable park 호출 체인 추적. 이 inline 진입을
-    // `context._callStack` 에 frame 으로 push 한다 (outermost→innermost). sub-workflow
-    // 안의 blocking 노드가 release park 하면 `stageDurableResumeSnapshot` 가 이 스택을
-    // `Execution.resume_call_stack`(V087) 에 영속하고, §7.5 rehydration 이 frame-by-frame
-    // 재진입한다. invokerNodeId 미전달(background body 등 비-Workflow-노드 진입)이면
-    // push 하지 않는다 — 그 경로는 외부 재개 대상이 아니다(fire-and-forget). finally 에서 pop.
-    const pushedCallStackFrame = options.invokerNodeId !== undefined;
-    if (pushedCallStackFrame) {
-      if (!context._callStack) context._callStack = [];
-      context._callStack.push({
-        workflowId,
-        invokerNodeId: options.invokerNodeId as string,
-        recursionDepth,
-      });
-    }
-
     const maxNodeIterations = this.resolveMaxNodeIterations();
     const nodeExecutionCount = new Map<string, number>();
     // Seed reachability (CRIT #2 — runExecution 과 동일한 helper). Background
@@ -4827,11 +4895,30 @@ export class ExecutionEngineService
     // REQ-SUBWF-012 — Workflow 노드의 sync 호출 시간 한도. 넘기면 진행 중인 안쪽 노드를 노드 취소 신호로
     // 끊고(`cancelled`) 이 호출을 `SubWorkflowTimeoutError` 로 끝낸다. 핸들러가 그 에러를
     // `SUB_WORKFLOW_TIMEOUT` 으로 에러 포트에 보낸다. park(`ParkReleaseSignal`)로 코루틴을 놓으면
-    // `finally` 가 타이머를 푼다. 재개한 뒤의 한도는 세지 않는다(재개 경로는 이 함수를 거치지 않는다).
+    // `finally` 가 타이머를 푼다. 그때까지 쓴 시간은 아래 frame 과 함께 저장되고, 재개한 구간은 `driveCalledFrames` 가
+    // 이어 센다(재개 경로는 이 함수를 거치지 않는다).
     const subWorkflowTimeout = armSubWorkflowTimeout(
       context,
       options.timeoutMs,
     );
+
+    // exec-park D6 — 중첩 durable park 호출 체인 추적. 이 inline 진입을
+    // `context._callStack` 에 frame 으로 push 한다 (outermost→innermost). sub-workflow
+    // 안의 blocking 노드가 release park 하면 `stageDurableResumeSnapshot` 가 이 스택을
+    // `Execution.resume_call_stack`(V087) 에 영속하고, §7.5 rehydration 이 frame-by-frame
+    // 재진입한다. invokerNodeId 미전달(background body 등 비-Workflow-노드 진입)이면
+    // push 하지 않는다 — 그 경로는 외부 재개 대상이 아니다(fire-and-forget). finally 에서 pop.
+    const { invokerNodeId } = options;
+    const pushedCallStackFrame = invokerNodeId !== undefined;
+    if (pushedCallStackFrame) {
+      if (!context._callStack) context._callStack = [];
+      context._callStack.push(
+        runningCallFrame(
+          { workflowId, invokerNodeId, recursionDepth },
+          subWorkflowTimeout,
+        ),
+      );
+    }
 
     try {
       while (pointer < sortedNodeIds.length) {
@@ -5020,16 +5107,7 @@ export class ExecutionEngineService
       // 마지막 노드가 신호를 보지 않고 한도를 넘겨 끝났어도 한도를 넘긴 호출이다.
       subWorkflowTimeout.throwIfExpired();
     } catch (err) {
-      // 한도를 넘긴 뒤에 난 에러(한도 신호로 끊긴 안쪽 노드의 `AbortError` 포함)는 한도 초과로 바꾼다.
-      // park · 사용자 실행 중지 · 서버 쪽 중단은 그대로 던진다. 각자 엔진이 따로 마감한다.
-      if (
-        subWorkflowTimeout.expired() &&
-        !isEngineControlSignal(err) &&
-        !(err instanceof SubWorkflowTimeoutError)
-      ) {
-        throw new SubWorkflowTimeoutError(subWorkflowTimeout.timeoutMs);
-      }
-      throw err;
+      throw subWorkflowTimeout.asTimeoutError(err);
     } finally {
       subWorkflowTimeout.disarm();
       // Restore parent's recursion depth
@@ -10300,18 +10378,15 @@ export class ExecutionEngineService
    * exec-park D6 — `context._callStack`(중첩 executeInline 호출 체인)을
    * `Execution.resume_call_stack`(V087) durable envelope 로 직렬화한다. 비어있거나
    * 미설정(top-level park)이면 `null` 을 반환해 컬럼을 명시적으로 비운다.
-   * frames 는 cloneFrame(얕은 복사)으로 이후 pop mutation 과 격리한다.
+   * frames 는 `storedCallFrame` 이 만든 새 객체라 이후 pop mutation 과 격리된다. 시간 한도가 있는 호출이면 그때까지의
+   * 누적 실행 시간을 함께 적는다.
    */
   private snapshotCallStack(context: ExecutionContext): ResumeCallStack | null {
     const stack = context._callStack;
     if (!stack || stack.length === 0) return null;
     return {
       version: CALL_STACK_SCHEMA_VERSION,
-      frames: stack.map((f) => ({
-        workflowId: f.workflowId,
-        invokerNodeId: f.invokerNodeId,
-        recursionDepth: f.recursionDepth,
-      })),
+      frames: stack.map(storedCallFrame),
     };
   }
 

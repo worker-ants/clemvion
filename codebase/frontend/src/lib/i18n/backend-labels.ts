@@ -195,7 +195,8 @@ const HINT_KO: Record<string, string> = {
     "LLM 이 채팅 안에서 render_* 도구를 호출해 표·차트·캐러셀·템플릿·폼을 직접 렌더하도록 허용해요.",
   "Override the default LLM-facing description for this tool":
     "LLM 에게 표시할 도구 설명을 재정의해요. 미설정 시 type 별 기본 설명을 사용해요.",
-  "0 = no timeout (wait indefinitely)": "0 = 타임아웃 없음 (무한 대기)",
+  "Counts only the time the sub-workflow actually runs, not the time it waits for user input. Raise the limit or set 0 (no limit) for long conversations.":
+    "서브 워크플로우가 실제로 실행된 시간만 세고 사용자 입력을 기다린 시간은 세지 않아요. 대화가 길면 한도를 늘리거나 0(한도 없음)으로 두세요.",
   "0 = unlimited": "0 = 무제한",
   "If an earlier node passed a customer message without replying, the agent handles it right away. The customer doesn't have to type it again.":
     "앞 노드가 답하지 않고 넘긴 고객 메시지가 있으면 고객이 다시 적지 않아도 바로 처리해요.",

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL-CLASSIFY"
 title: "노드 취소 — 취소 에러 분류"
 type: "convention"
-version: 2
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CANCEL"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CANCEL"]
 area: "CLE-EXEC"
-content_hash: "144773004cef786561104b94dc3570516ba56145da51cd5983ff870e892e2d0f"
+content_hash: "5179720c5686325a742e95e7b8bd952b7d48847defb5ca7fab7df1d85055a365"
 read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+task: "CLE-T-HPCQMC"
 source_paths: []
-mirror_sha256: "b1c9991e8e96ba166a668e125307b1ce84e02d6c7e87f4692788d359e3b176c9"
-etag: "sha256-5b44c5eab3c1e25e252b7642fe9439983aed5a629b1280e8ab3bbd9d49194d98"
+mirror_sha256: "596b716654002b6871e56b1ba1da35c9d0227dca07574c3f33d5df6714a41ceb"
+etag: "sha256-070225cb973043f5a8c2f76cfe81f23e94df257ad3a47c5e6e16d8275c7751e8"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-5b44c5eab3c1e25e252b7642fe9439983aed5a629b1280e8ab3bbd9d49194d98"
 
 ## 취소 에러 분류
 
-18. **두 sentinel 은 같은 상태로 끝난다**. 핸들러가 던지는 `error.name === 'AbortError'` 와 엔진 경계 가드가 던지는 `ExecutionCancelledError` 는 나는 곳이 다르지만 둘 다 `NodeExecution.status = cancelled`·`Execution.status = cancelled` 로 끝난다. 분류는 `instanceof` 나 `error.name` 으로 하고 에러 문구는 판정에 쓰지 않는다. AI 노드가 SDK 의 취소 에러를 감싸 던지므로(규칙 3) 엔진은 이름만 본다. 동기 서브 워크플로우 시간 한도(규칙 9)는 이 규칙과 규칙 19 · 20 의 예외다. 이 한도로 끊긴 `AbortError` 는 안쪽 노드 실행만 `cancelled` 로 끝낸다. 호출 노드 경계(`executeInline`)에서 `SUB_WORKFLOW_TIMEOUT` 으로 바뀌므로 부모 실행에는 취소로 전파되지 않는다. 노드 경계 가드와 컨테이너는 실행 신호의 `reason` 이 `SubWorkflowTimeoutAbortReason` 인지로 이 경우를 가른다(`subWorkflowTimeoutOf`). 사용자 실행 중지와 서버 쪽 중단 태그(규칙 23)는 한도 안에서 나도 그대로 전파된다.
+18. **두 sentinel 은 같은 상태로 끝난다**. 핸들러가 던지는 `error.name === 'AbortError'` 와 엔진 경계 가드가 던지는 `ExecutionCancelledError` 는 나는 곳이 다르지만 둘 다 `NodeExecution.status = cancelled`·`Execution.status = cancelled` 로 끝난다. 분류는 `instanceof` 나 `error.name` 으로 하고 에러 문구는 판정에 쓰지 않는다. AI 노드가 SDK 의 취소 에러를 감싸 던지므로(규칙 3) 엔진은 이름만 본다. 동기 서브 워크플로우 시간 한도(규칙 9)는 이 규칙과 규칙 19 · 20 의 예외다. 이 한도로 끊긴 `AbortError` 는 안쪽 노드 실행만 `cancelled` 로 끝낸다. 한도를 넘긴 호출의 경계에서 `SUB_WORKFLOW_TIMEOUT` 으로 바뀌므로 부모 실행에는 취소로 전파되지 않는다. 경계는 대기 없이 도는 호출이면 `executeInline`, [재개한 호출](../CLE-NODE-FLOW/CLE-NODE-SUBWF-TIMEOUT.md#재개한-구간)이면 `driveCalledFrames` 다. 한도를 넘긴 호출 안에 아직 자기 한도를 넘기지 않은 호출이 [겹쳐 있고](../CLE-NODE-FLOW/CLE-NODE-SUBWF-TIMEOUT.md#겹친-호출) 그 안쪽 호출이 이 신호로 끊기면 안쪽 호출 노드 실행도 `cancelled` 로 끝난다. 노드 경계 가드와 컨테이너는 실행 신호의 `reason` 이 `SubWorkflowTimeoutAbortReason` 인지로 이 경우를 가른다(`subWorkflowTimeoutOf`). 사용자 실행 중지와 서버 쪽 중단 태그(규칙 23)는 한도 안에서 나도 그대로 전파된다.
 19. **`AbortError` 는 실패가 아니라 중단이다**. 엔진은 노드 실행 상태를 `failed` 가 아닌 `cancelled` 로 기록한다. dispatch 직전에 `context.abortSignal?.aborted` 가 이미 참이면 핸들러를 실행하지 않고 바로 `cancelled` 로 기록한다. 끝날 때 `execution.node.cancelled` 이벤트를 내 타임라인이 `running` 에 남지 않게 한다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 취소 에러는 `NodeExecution.error` 에 `{ code: 'AbortError', message }` 로 남고 같은 값이 `execution.node.cancelled` 이벤트의 `error` 로 나간다. 엔진은 취소된 노드 실행의 `output_data`(출력 봉투 전체)를 쓰지 않는다. 이 기록은 `AbortError` 경로 한정이다. 엔진의 `ExecutionCancelledError`(DB 관측 취소 가드)도 노드 실행을 같은 상태로 끝내지만 `error` 를 싣지 않는다. 그 sentinel 의 메시지에는 실행 id 가 들어 있어 클라이언트로 내보내지 않는다. `AbortError` 는 에러 코드 이름 규칙(UPPER_SNAKE_CASE)의 예외다. 웹 표준 `AbortSignal` 이 던지는 `DOMException.name` 을 그대로 옮긴 값이기 때문이다([에러 코드 규약과 카탈로그 §3](../CLE-API/CLE-API-ERRCODES.md#3-예외-등록-코드)).
 20. **취소된 노드 뒤의 워크플로우 흐름**: 노드 실행이 `cancelled` 로 끝난 뒤의 흐름은 두 층으로 나눠 정한다.
     - **노드 자신의 에러 처리 정책**(`config.errorHandling.policy`, [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md))은 `AbortError` 에 쓰지 않는다. 현재 구현의 엔진은 정책과 상관없이 노드 실행을 `cancelled` 로 기록하고 `AbortError` 를 다시 던진다. `retry` 정책이어도 다시 시도하지 않는다. `skip_node`·`use_default_output`·`route_to_error_port` 정책도 취소를 흡수하지 않는다.

@@ -71,7 +71,7 @@ export function WorkflowConfig({ config, onChange }: { config: Config; onChange:
           defaultValue={300}
           onChange={(v) => onChange({ ...config, timeout: v })}
           min={0}
-          hint={t("nodeConfigs.flow.zeroNoTimeout")}
+          hint={t("nodeConfigs.flow.timeoutHint")}
         />
       )}
     </div>

@@ -25,6 +25,30 @@ export interface ResumeCallStackFrame {
    * 의 recursionDepth 와 같은 개념의 프레임-시점 스냅샷이다.)
    */
   recursionDepth: number;
+  /**
+   * 이 호출의 시간 한도(ms). 호출을 시작할 때의 노드 설정이고 이미 쓴 시간을 빼지 않은 값이다. 한도가 없는 호출과 이
+   * 필드가 생기기 전에 저장한 프레임에는 없다(CLE-NODE-SUBWF-TIMEOUT).
+   */
+  timeoutMs?: number;
+  /**
+   * 저장할 때까지 이 호출이 실제로 돈 시간(ms). 입력을 기다린 시간은 뺀다. 실행 전체의 값인
+   * `Execution.activeRunningMs` 와 다르다. `timeoutMs` 와 함께 적는다.
+   */
+  activeRunningMs?: number;
+}
+
+/**
+ * 돌고 있는 호출의 프레임(`ExecutionContext._callStack`). 누적 실행 시간은 계속 늘어나므로 값 대신 재는 쪽을 들고 있다가
+ * 호출 스택을 저장할 때 {@link ResumeCallStackFrame} 의 두 필드로 적는다. 한도가 없는 호출에는 `timeout` 이 없다.
+ */
+export interface RunningCallStackFrame extends Pick<
+  ResumeCallStackFrame,
+  'workflowId' | 'invokerNodeId' | 'recursionDepth'
+> {
+  timeout?: {
+    readonly timeoutMs: number;
+    activeRunningMs(): number;
+  };
 }
 
 /**

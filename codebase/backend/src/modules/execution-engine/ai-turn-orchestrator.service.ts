@@ -1019,10 +1019,10 @@ export class AiTurnOrchestrator {
     // AI multi-turn 은 turn 마다 park 로 세그먼트가 끝나므로 엔진 dispatch 루프의
     // **노드 경계** 가드에 닿지 않는다. 그래서 취소 관측 지점이 turn 경계뿐이다.
     //
-    // 왜 signal 이 아니라 DB 재조회인가 — 저장소 전체에서 `new AbortController()` 는
-    // `parallel-executor.ts`(cancel-others-on-fail) 한 곳뿐이고 사용자 Stop 은
-    // signal 을 만들지 않는다. 따라서 resume 경로에 전파할 `abortSignal` 자체가
-    // 존재하지 않는다(`ResumableMessageOptions.signal` 은 현재 항상 undefined).
+    // 왜 signal 이 아니라 DB 재조회인가 — 사용자 Stop 은 signal 을 만들지 않는다.
+    // 재개한 동기 서브 워크플로우의 시간 한도는 `context.abortSignal` 에 걸리지만
+    // 엔진은 그 신호를 턴에 넘기지 않는다(`ResumableMessageOptions.signal` 은 현재
+    // 항상 undefined). 한도는 턴이 끝난 뒤에 본다(CLE-NODE-SUBWF-TIMEOUT).
     //
     // **try 블록 밖**에 둔다 — 아래 §7.9 try/catch 는 handler throw 를 `FAILED` 로
     // 마감하므로, 그 안에서 던지면 취소가 실패로 오분류된다(#1021 이 컨테이너

@@ -62,8 +62,9 @@ export class WorkflowNotFoundError extends Error {
 
 /**
  * sync 모드 sub-workflow 의 시간 한도 초과(REQ-SUBWF-012). Workflow 노드의 sync 호출은 `executeInline` 이
- * 한도를 넘긴 것을 보고 던진다(`sub-workflow-timeout.ts`). `executeSync` 는 던지지 않는다. 부른 쪽의 시한이 지나면
- * 자식을 `cancelled` 로 닫고 상태로 알린다(`awaited-child.ts`).
+ * 한도를 넘긴 것을 보고 던진다(`sub-workflow-timeout.ts`). 입력을 기다리다 재개한 호출은 `driveCalledFrames` 가 같은
+ * 판정을 한다. `executeSync` 는 던지지 않는다. 부른 쪽의 시한이 지나면 자식을 `cancelled` 로 닫고 상태로 알린다
+ * (`awaited-child.ts`).
  */
 export class SubWorkflowTimeoutError extends Error {
   readonly timeoutMs: number;

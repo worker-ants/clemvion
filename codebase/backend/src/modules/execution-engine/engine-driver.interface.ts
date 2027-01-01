@@ -296,6 +296,9 @@ export interface RetryEngineDriver
    * 재시도가 함께 쓴다. `parked` 면 실행이 다시 기다리는 중이고, 아니면 `output` 이 실행의 결과다. 실행을 마감하는 것은
    * 호출부가 한다.
    *
+   * frame 에 `timeoutMs` 와 `activeRunningMs` 가 있으면 그 호출에 남은 시간 한도를 건다(REQ-SUBWF-012). 호출부는 실행
+   * 컨텍스트를 되살린 뒤에 부른다.
+   *
    * @throws 맨 바깥 그래프의 실패, 에러 포트에 연결선이 없는 서브 워크플로우 실패, 취소, 서버 쪽 중단.
    * @internal — EngineDriver 계약(ENGINE_DRIVER)을 통해서만 호출. 모듈 외부 직접 참조 금지.
    */

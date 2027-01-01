@@ -55,7 +55,8 @@ export interface InlineExecutionOptions {
   /**
    * 동기 호출의 시간 한도(ms, REQ-SUBWF-012). 넘기면 진행 중인 안쪽 노드를 노드 취소 신호로 끊고
    * `SubWorkflowTimeoutError` 를 던진다. `0` 이거나 비우면 한도를 걸지 않는다. Workflow 노드의 sync
-   * 호출만 넘긴다(Background 본문은 넘기지 않는다).
+   * 호출만 넘긴다(Background 본문은 넘기지 않는다). 입력을 기다리다 재개한 구간은 엔진이 저장한 누적 실행 시간부터
+   * 이어 센다.
    */
   timeoutMs?: number;
 }

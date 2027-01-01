@@ -85,7 +85,8 @@ export const nodeConfigs = {
     modeSync: "동기 (결과 대기)",
     modeAsync: "비동기 (후속 대기 없음)",
     timeoutSeconds: "타임아웃 (초)",
-    zeroNoTimeout: "0 = 타임아웃 없음",
+    timeoutHint:
+      "서브 워크플로우가 실제로 실행된 시간만 세고 사용자 입력을 기다린 시간은 세지 않아요. 대화가 길면 한도를 늘리거나 0(한도 없음)으로 두세요.",
   },
   integration: {
     method: "메서드",
