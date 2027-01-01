@@ -20,12 +20,17 @@ export function isIncompleteReply(
 }
 
 /** 불완전한 답을 실패로 다루는 사용처가 쓰는 오류. 사유를 문구에 남긴다 */
+export class IncompleteReplyError extends Error {
+  constructor(finishReason: ChatResult['finishReason']) {
+    super(`The model reply was incomplete (finishReason=${finishReason})`);
+    this.name = 'IncompleteReplyError';
+  }
+}
+
 export function incompleteReplyError(
   finishReason: ChatResult['finishReason'],
-): Error {
-  return new Error(
-    `The model reply was incomplete (finishReason=${finishReason})`,
-  );
+): IncompleteReplyError {
+  return new IncompleteReplyError(finishReason);
 }
 
 /** 불완전한 답에 실려 실행하지 않은 도구 호출에 결과 대신 돌려주는 값. LLM 만 읽는다 */

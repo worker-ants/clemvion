@@ -1,4 +1,4 @@
-import { abortableDelay } from '../../../shared/utils/abortable-delay';
+import { abortableDelay } from './abortable-delay';
 
 /**
  * LLM 호출 / KB 임베딩 · 그래프 추출 같은 외부 호출에 대해 지수 백오프 재시도를 적용한다.
@@ -9,7 +9,11 @@ import { abortableDelay } from '../../../shared/utils/abortable-delay';
  *
  * 사용 예:
  *   await retryWithBackoff(
- *     () => llmService.chat(config, params, { timeoutMs: 90_000 }),
+ *     () =>
+ *       llmService.chat(config, params, undefined, {
+ *         timeoutMs: 90_000,
+ *         disableInnerRetry: true, // 재시도는 여기서만 한다
+ *       }),
  *     {
  *       maxRetries: 3,
  *       baseDelayMs: 1000,
@@ -61,6 +65,7 @@ const RETRYABLE_PATTERNS: RegExp[] = [
   /ENETUNREACH/i,
   /EAI_AGAIN/i,
   /connection error/i, // 모델 SDK 의 연결 실패 문구
+  /fetch failed/i, // Node fetch 의 연결 실패 문구. 원인 코드는 `cause` 에만 있다
   /\b429\b/,
   /rate[ _-]?limit/i,
   /\b5\d{2}\b/, // 5xx

@@ -122,11 +122,13 @@ export function isLlmStreamingUnsupported(err: unknown): boolean {
 /**
  * Streaming event emitted by `LLMClient.stream()`.
  *
- * Providers accumulate `tool_call_delta` events for each tool call until the
- * final `tool_call_end` signals the call is fully assembled. Callers can then
- * parse `arguments` (JSON string) and dispatch. A terminal `done` event
- * always closes the stream with usage/finishReason, unless an `error` event
- * aborts it first.
+ * Providers accumulate `tool_call_delta` events for each tool call and emit
+ * `tool_call_end` with everything collected for it. That does not mean the call
+ * is complete: a reply cut short also emits `tool_call_end`, and its `arguments`
+ * may be truncated JSON. Callers must wait for `done` and check `finishReason`
+ * (see `isIncompleteReply`) before they parse `arguments` and run the tool. A
+ * terminal `done` event always closes the stream with usage/finishReason, unless
+ * an `error` event aborts it first.
  */
 export type ChatStreamEvent =
   | { type: 'text_delta'; delta: string }

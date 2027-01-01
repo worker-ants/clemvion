@@ -19,7 +19,10 @@ import {
 } from './interfaces/llm-client.interface';
 import type { EmbedInputType } from './embedding-input-type';
 import { abortableDelay } from '../../shared/utils/abortable-delay';
-import { extractRetryAfterMs } from '../../shared/utils/retry-after';
+import {
+  extractRetryAfterMs,
+  RETRY_AFTER_MAX_WAIT_MS,
+} from '../../shared/utils/retry-after';
 import { LlmUsageLogService } from './llm-usage-log.service';
 import { StubLlmClient } from './clients/stub.client';
 import { sanitizeLlmErrorMessage } from './utils/sanitize-error.util';
@@ -566,14 +569,13 @@ export class LlmService implements OnModuleInit {
         // 쉬지 않고 다시 부르지 않도록 지수 백오프와 견줘 큰 값을 기다린다
         // ([LLM 서비스 「재시도 대기를 지수 백오프보다 짧게 잡지 않는다」](CLE-AI-LLM-SERVICE)).
         // 상한 60초는 한 턴이 재시도 대기로 오래 멈추지 않게 한다.
-        const MAX_BACKOFF_MS = 60_000;
         const retryAfterMs = extractRetryAfterMs(err);
         const exponentialMs = Math.pow(2, attempt) * 1000;
         const headerWins =
           retryAfterMs !== null && retryAfterMs > exponentialMs;
         const delay = Math.min(
           headerWins ? retryAfterMs : exponentialMs,
-          MAX_BACKOFF_MS,
+          RETRY_AFTER_MAX_WAIT_MS,
         );
         const source = headerWins ? 'Retry-After' : 'exponential';
         this.logger.warn(

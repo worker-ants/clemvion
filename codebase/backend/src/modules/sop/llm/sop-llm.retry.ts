@@ -8,15 +8,18 @@ import type { SopLlmErrorKind } from '../runner/sop-runner.types';
 /** `rate_limit` 은 제공자가 알린 대기 시간이 이 값을 넘으면 다시 하지 않는다. 이하면 알린 만큼 기다려 두 번까지 다시 한다. */
 export const SOP_LLM_RATE_LIMIT_MAX_WAIT_MS = 10_000;
 
-/** `unavailable` 과 대기 시간을 알리지 않은 `rate_limit` 의 재시도 전 지수 대기. 길이가 재시도 횟수다. */
-export const SOP_LLM_UNAVAILABLE_BACKOFF_MS: readonly number[] = [1_000, 2_000];
+/**
+ * 재시도 전 지수 대기. `unavailable` 과, 대기 시간을 알리지 않은 `rate_limit` 이 이 값만큼 기다린다.
+ * 길이는 재시도 횟수이고 대기 시간을 알린 `rate_limit` 에도 적용된다.
+ */
+export const SOP_LLM_BACKOFF_MS: readonly number[] = [1_000, 2_000];
 
 /**
  * 질문 하나(형식 재질문은 따로 센다)에서 하는 시도의 최대 횟수. 분류마다 횟수를 따로 세도
- * 분류가 섞여 시도가 길어지지 않게 가장 큰 정책(`unavailable` 두 번 + 처음 한 번)으로 막는다.
+ * 분류가 섞여 시도가 길어지지 않게 가장 큰 정책(`unavailable` · `rate_limit` 두 번 + 처음 한 번)으로 막는다.
  * 횟수에 넣지 않는 되부르기(`SopLlmCallAgain`)는 세지 않는다.
  */
-export const SOP_LLM_MAX_ATTEMPTS = 1 + SOP_LLM_UNAVAILABLE_BACKOFF_MS.length;
+export const SOP_LLM_MAX_ATTEMPTS = 1 + SOP_LLM_BACKOFF_MS.length;
 
 export interface SopLlmFailure {
   kind: SopLlmErrorKind;
@@ -40,13 +43,13 @@ export function sopLlmRetryDelayMs(
       return null;
     case 'rate_limit': {
       // 횟수는 알린 대기 시간이 있든 없든 같다. 알리지 않았으면 전에 모델 SDK 가 하던 대로 짧은 지수 대기로 다시 한다.
-      const backoff = SOP_LLM_UNAVAILABLE_BACKOFF_MS[retriesSoFar];
+      const backoff = SOP_LLM_BACKOFF_MS[retriesSoFar];
       if (backoff === undefined) return null;
       const wait = failure.retryAfterMs ?? backoff;
       return wait <= SOP_LLM_RATE_LIMIT_MAX_WAIT_MS ? wait : null;
     }
     case 'unavailable':
-      return SOP_LLM_UNAVAILABLE_BACKOFF_MS[retriesSoFar] ?? null;
+      return SOP_LLM_BACKOFF_MS[retriesSoFar] ?? null;
     case 'timeout':
       return retriesSoFar < 1 ? 0 : null;
     case 'empty_reply':

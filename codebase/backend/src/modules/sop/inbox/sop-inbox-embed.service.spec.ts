@@ -154,21 +154,51 @@ describe('모델 호출의 재시도', () => {
   it.each(['429 Too Many Requests', '503', 'Connection error.'])(
     '일시 오류 「%s」는 1초 · 4초 뒤에 두 번까지 다시 부른다',
     async (message) => {
+      /** 시각(ms)마다 그때까지 부른 횟수를 확인한다 */
+      const expectCalls = async (steps: [at: number, calls: number][]) => {
+        let now = 0;
+        for (const [at, calls] of steps) {
+          await jest.advanceTimersByTimeAsync(at - now);
+          now = at;
+          expect(embedTexts).toHaveBeenCalledTimes(calls);
+        }
+      };
+      const steps: [number, number][] = [
+        [999, 1],
+        [1_000, 2],
+        [4_999, 2],
+        [5_000, 3],
+      ];
+
       embedTexts
         .mockRejectedValueOnce(new Error(message))
         .mockRejectedValueOnce(new Error(message));
       const pending = embed([1]);
-      await jest.advanceTimersByTimeAsync(5_000);
+      await expectCalls(steps);
       expect(await pending).toEqual({ state: 'done', embedded: 1 });
-      expect(embedTexts).toHaveBeenCalledTimes(3);
 
+      embedTexts.mockClear();
       embedTexts.mockRejectedValue(new Error(message));
       const failed = embed([1]);
-      await jest.advanceTimersByTimeAsync(5_000);
+      await expectCalls([...steps, [9_999, 3]]);
       expect(await failed).toEqual({ state: 'failed', embedded: 0 });
-      expect(embedTexts).toHaveBeenCalledTimes(6);
     },
   );
+
+  it('응답이 없는 호출도 10초가 지나면 실패로 끝내고 다시 부르지 않는다', async () => {
+    embedTexts.mockReturnValue(new Promise(() => undefined));
+    const settled = jest.fn();
+    const pending = embed([1]).then(settled);
+
+    await jest.advanceTimersByTimeAsync(9_999);
+    expect(settled).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    await pending;
+
+    expect(settled).toHaveBeenCalledWith({ state: 'failed', embedded: 0 });
+    expect(embedTexts).toHaveBeenCalledTimes(1);
+    expect(save).not.toHaveBeenCalled();
+  });
 
   it('재시도를 합쳐 10초가 지나면 더 부르지 않고 실패로 끝낸다', async () => {
     embedTexts.mockRejectedValue(

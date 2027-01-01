@@ -286,6 +286,7 @@ describe('isRetryableLlmError', () => {
     ['503 Service Unavailable', true],
     ['504 Gateway Timeout', true],
     ['Connection error.', true],
+    ['fetch failed', true],
   ])('재시도 대상: %s', (msg, expected) => {
     expect(isRetryableLlmError(new Error(msg))).toBe(expected);
   });

@@ -5,7 +5,10 @@ import { DataSource, Repository } from 'typeorm';
 import { Document } from '../entities/document.entity';
 import { DocumentChunk } from '../entities/document-chunk.entity';
 import { KnowledgeBase } from '../entities/knowledge-base.entity';
-import { isIncompleteReply } from '../../llm/incomplete-reply';
+import {
+  incompleteReplyError,
+  isIncompleteReply,
+} from '../../llm/incomplete-reply';
 import { LlmService } from '../../llm/llm.service';
 import { WebsocketService } from '../../websocket/websocket.service';
 import type { KbEventType } from '../../websocket/websocket-events.types';
@@ -19,11 +22,10 @@ import { KbStatsHelper } from './kb-stats.helper';
 import {
   documentErrorMessage,
   documentRetryAfterMs,
-  IncompleteModelReplyError,
   isRetryableDocumentError,
   modelCall,
 } from '../document-error';
-import { retryWithBackoff } from '../utils/retry-with-backoff.util';
+import { retryWithBackoff } from '../../../shared/utils/retry-with-backoff.util';
 import { isValidDocumentId } from '../queues/job-payload.util';
 
 const MAX_CHUNK_CHARS = 8_000; // chunk 본문이 매우 길면 LLM 호출 토큰 폭발 방지 차원에서 잘라낸다.
@@ -291,7 +293,7 @@ export class GraphExtractionService {
 
     // 잘린 JSON 이나 막힌 빈 답을 Entity 가 없는 청크로 저장하지 않는다
     if (isIncompleteReply(result.finishReason)) {
-      throw new IncompleteModelReplyError(result.finishReason);
+      throw incompleteReplyError(result.finishReason);
     }
     if (!result.content) {
       return { entities: [], relations: [] };

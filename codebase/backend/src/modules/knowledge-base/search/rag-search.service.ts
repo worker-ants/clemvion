@@ -7,7 +7,10 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { isUuidShaped } from '../../../common/utils/uuid';
-import { extractRetryAfterMs } from '../../../shared/utils/retry-after';
+import {
+  extractRetryAfterMs,
+  RETRY_AFTER_MAX_WAIT_MS,
+} from '../../../shared/utils/retry-after';
 import { LlmService } from '../../llm/llm.service';
 import { describeSearchError } from './describe-search-error.util';
 import type { ModelConfig } from '../../model-config/entities/model-config.entity';
@@ -26,7 +29,7 @@ import {
   SUPPORTED_EMBEDDING_DIMS,
   getEmbeddingCastType,
 } from '../embedding/embedding-dimensions.const';
-import { retryWithBackoff } from '../utils/retry-with-backoff.util';
+import { retryWithBackoff } from '../../../shared/utils/retry-with-backoff.util';
 import {
   applyDynamicCut,
   hnswEfSearchFor,
@@ -44,8 +47,6 @@ const NULL_KEY = 'null';
 /** 중단 신호가 있는 검색에서 일시 오류로 실패한 검색어 임베딩을 다시 부르는 횟수와 첫 대기 시간. */
 const QUERY_EMBED_MAX_RETRIES = 2;
 const QUERY_EMBED_RETRY_BASE_DELAY_MS = 1000;
-/** 제공자가 `Retry-After` 로 더 긴 시간을 알려도 이보다 오래 기다리지 않는다. LLM 서비스의 상한과 같다. */
-const QUERY_EMBED_RETRY_MAX_DELAY_MS = 60_000;
 
 /**
  * 지식 저장소를 검색하지 못하는 사유. 도구 결과의 `reason` 에 그대로 실린다(CLE-KB-SEARCH-TOOL 「도구 결과 형식」).
@@ -535,7 +536,7 @@ export class RagSearchService {
       maxRetries: QUERY_EMBED_MAX_RETRIES,
       baseDelayMs: QUERY_EMBED_RETRY_BASE_DELAY_MS,
       minDelayMs: (err) =>
-        Math.min(extractRetryAfterMs(err) ?? 0, QUERY_EMBED_RETRY_MAX_DELAY_MS),
+        Math.min(extractRetryAfterMs(err) ?? 0, RETRY_AFTER_MAX_WAIT_MS),
     });
   }
 

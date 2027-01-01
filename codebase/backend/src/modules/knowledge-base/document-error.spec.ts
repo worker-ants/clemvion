@@ -61,6 +61,7 @@ describe('isRetryableDocumentError', () => {
   it.each([
     ['Request timed out after 60000ms', true],
     ['503 service unavailable', true],
+    ['fetch failed', true],
     ['401 unauthorized', false],
     ['unexpected payload', false],
   ])(

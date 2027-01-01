@@ -417,8 +417,8 @@ export class InteractionService {
       // secret-mask 하여 REST·SSE 양 경로 일관 (EIA §R17 / conversation-thread §8.4). null(배포 이전 row /
       // park 이력 없음)이면 미동봉 — 위젯 threadToMessages 가 undefined 를 빈 배열로 graceful 처리.
       const conversationThread = threadRow?.conversationThread
-        ? omitToolTurnsForExternal(
-            redactThreadForPublic(threadRow.conversationThread),
+        ? redactThreadForPublic(
+            omitToolTurnsForExternal(threadRow.conversationThread),
           )
         : undefined;
       if (nodeExec?.node) {

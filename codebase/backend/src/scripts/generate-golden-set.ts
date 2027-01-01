@@ -25,14 +25,17 @@ import { DataSource } from 'typeorm';
 import pLimit from 'p-limit';
 import { EvalCliModule } from '../modules/knowledge-base/eval/eval-cli.module';
 import { LlmService } from '../modules/llm/llm.service';
-import { retryWithBackoff } from '../modules/knowledge-base/utils/retry-with-backoff.util';
+import { retryWithBackoff } from '../shared/utils/retry-with-backoff.util';
 import { detectLanguage } from '../modules/knowledge-base/eval/lang-detect';
 import {
   GoldenEntry,
   GoldenLanguage,
   GoldenSet,
 } from '../modules/knowledge-base/eval/golden-set.types';
-import { extractRetryAfterMs } from '../shared/utils/retry-after';
+import {
+  extractRetryAfterMs,
+  RETRY_AFTER_MAX_WAIT_MS,
+} from '../shared/utils/retry-after';
 import { parseCliFlag } from './cli-utils';
 import { pickSortColumn } from '../common/utils/list-sort';
 
@@ -40,7 +43,6 @@ const CHUNK_LLM_CONCURRENCY = 4;
 const GEN_TIMEOUT_MS = 60_000;
 const GEN_MAX_RETRIES = 2;
 const GEN_RETRY_BASE_DELAY_MS = 1_000;
-const GEN_RETRY_AFTER_MAX_MS = 60_000;
 const MAX_CHUNK_CHARS = 4000;
 const DEFAULT_OUT = 'eval/golden.json';
 
@@ -270,7 +272,10 @@ async function main(): Promise<void> {
               maxRetries: GEN_MAX_RETRIES,
               baseDelayMs: GEN_RETRY_BASE_DELAY_MS,
               minDelayMs: (err) =>
-                Math.min(extractRetryAfterMs(err) ?? 0, GEN_RETRY_AFTER_MAX_MS),
+                Math.min(
+                  extractRetryAfterMs(err) ?? 0,
+                  RETRY_AFTER_MAX_WAIT_MS,
+                ),
             });
             const questions = parseQuestions(result.content).slice(
               0,

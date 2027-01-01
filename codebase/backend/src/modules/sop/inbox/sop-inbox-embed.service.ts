@@ -4,7 +4,7 @@ import { DataSource } from 'typeorm';
 import { errorMessage } from '../../../common/utils/error-message';
 import { LlmService } from '../../llm/llm.service';
 import { extractRetryAfterMs } from '../../../shared/utils/retry-after';
-import { retryWithBackoff } from '../../knowledge-base/utils/retry-with-backoff.util';
+import { retryWithBackoff } from '../../../shared/utils/retry-with-backoff.util';
 import { sanitizeLlmErrorMessage } from '../../llm/utils/sanitize-error.util';
 import { withAbortTimeout } from '../../llm/utils/with-timeout.util';
 import { isUsableEmbeddingBatch } from '../book/procedure-book-approval-inputs';

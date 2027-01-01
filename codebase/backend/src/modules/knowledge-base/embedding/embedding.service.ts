@@ -23,7 +23,7 @@ import {
   isRetryableDocumentError,
   modelCall,
 } from '../document-error';
-import { retryWithBackoff } from '../utils/retry-with-backoff.util';
+import { retryWithBackoff } from '../../../shared/utils/retry-with-backoff.util';
 import { isValidDocumentId } from '../queues/job-payload.util';
 
 // 한 batch (20 청크) 임베딩에 적용할 timeout. provider socket hang 방지.

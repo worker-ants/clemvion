@@ -1,6 +1,10 @@
-import { extractRetryAfterMs } from '../../shared/utils/retry-after';
+import {
+  extractRetryAfterMs,
+  RETRY_AFTER_MAX_WAIT_MS,
+} from '../../shared/utils/retry-after';
+import { isRetryableLlmError } from '../../shared/utils/retry-with-backoff.util';
+import { IncompleteReplyError } from '../llm/incomplete-reply';
 import { sanitizeLlmErrorMessage } from '../llm/utils/sanitize-error.util';
-import { isRetryableLlmError } from './utils/retry-with-backoff.util';
 
 /**
  * 문서 처리에 실패했을 때 저장하고 화면에 내는 문구(NERV `CLE-KB-EMBED-REPROC` 「실패 문구」).
@@ -63,14 +67,6 @@ class ModelCallError extends Error {
   }
 }
 
-/** 모델이 끝까지 내지 못한 답. 일부만 저장하지 않고 일시 실패처럼 다시 부른다. */
-export class IncompleteModelReplyError extends Error {
-  constructor(finishReason: string) {
-    super(`Model reply ended early (finish reason: ${finishReason})`);
-    this.name = 'IncompleteModelReplyError';
-  }
-}
-
 /**
  * 모델 호출에서 난 에러를 표시해 둔다. LLM 서비스의 고정 문구는 모델을 부르다 난 에러에만 맞다. 파일 저장소가 준 403 을
  * 「API 키 권한을 확인하세요」로 알리지 않으려면 어디서 난 에러인지 알아야 한다.
@@ -97,16 +93,14 @@ export function documentErrorMessage(err: unknown): string {
 }
 
 export function isRetryableDocumentError(err: Error): boolean {
-  if (err instanceof IncompleteModelReplyError) return true;
+  // 모델이 끝까지 내지 못한 답은 일시 실패처럼 다시 부른다
+  if (err instanceof IncompleteReplyError) return true;
   return !(err instanceof DocumentError) && isRetryableLlmError(err);
 }
-
-/** 프로바이더가 더 긴 시간을 알려도 이보다 오래 기다리지 않는다. LLM 서비스의 상한과 같다. */
-const RETRY_AFTER_MAX_MS = 60_000;
 
 /** 다시 부르기 전에 기다려야 하는 시간(ms). 프로바이더가 `Retry-After` 로 알린 값이고 없으면 0 이다. */
 export function documentRetryAfterMs(err: Error): number {
   return err instanceof ModelCallError
-    ? Math.min(err.retryAfterMs, RETRY_AFTER_MAX_MS)
+    ? Math.min(err.retryAfterMs, RETRY_AFTER_MAX_WAIT_MS)
     : 0;
 }
