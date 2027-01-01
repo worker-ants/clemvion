@@ -2,19 +2,19 @@
 id: "CLE-INT-MANAGE-PERM"
 title: "통합 관리 — 권한과 멤버 퇴장"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MANAGE"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MANAGE"]
 area: "CLE-INT"
-content_hash: "44efbc51f2cce57393282a3f9cabb0918dc7ff08a1de75d6791d5acec39fdcfc"
+content_hash: "a61f1ea386dbefa3ce93681afe36af77c7320c8477f50fa1a4caff2f6c06ed10"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-8K4MG5"
 source_paths: []
-mirror_sha256: "cfd9820e0f4146f27a05ba87b9d024993f3e10b3069f372ba33db2b11ce1517f"
-etag: "sha256-2e91821d59ca90f0ff2edcffc1b9a617c448f375362ac6aca65f4c2ece093e77"
+mirror_sha256: "0500bfee14598f3d8cc8d6cb8f6a0a6f5e214b32f708cc85375db0fc3f52c215"
+etag: "sha256-d174687cc09bafeca8ce8f2ab3ad2fae3a64f0d20fa6101b719c688c206206c6"
 ---
 ## 개요
 
@@ -80,7 +80,7 @@ MCP 서버 통합을 개인 공개 범위로 등록할 수 있는지는 [미결 
 - 나가기·제거는 멤버십을 지운 다음 통합을 지운다. 워크스페이스 행은 잠그지 않으므로 이 순서를 어기지 않는다.
 - 생성이 먼저 잠그면 멤버십 삭제가 생성의 커밋을 기다린다. 그 뒤의 통합 삭제는 새 문장이라 생성이 만든 행까지 보고 지운다. 격리 수준은 READ COMMITTED 를 전제한다. 문장마다 새 스냅샷을 받아서 이렇게 된다.
 - 삭제가 먼저 잠그면 생성의 `FOR SHARE` 가 삭제의 커밋을 기다린다. 그 뒤에는 멤버십 행이 없으므로 생성은 403 `NOT_A_MEMBER` 로, 전환은 409 `INTEGRATION_OWNER_NOT_MEMBER` 로 끝난다.
-- `user` 행의 외래 키 잠금(`created_by`)은 이 순서 밖이다. 사용자 hard delete 가 생기면 다시 본다.
+- `user` 행의 외래 키 잠금(`created_by`)은 이 순서 밖이다. 앱이 지우는 사용자는 인증 메일 발송이 실패한 가입의 계정뿐이고 그 계정은 통합을 만들 수 없다([가입 처리](../CLE-ACCT/CLE-ACCT-SIGNIN-SIGNUP.md#가입-처리)). 다른 사용자 삭제가 생기면 다시 본다.
 - 잠금을 쥔 동안 외부 호출(OAuth 토큰 교환, 연결 테스트, 제공자 API)을 하지 않는다. 외부 호출은 트랜잭션 앞에서 끝낸다. 잠금을 오래 쥐면 같은 멤버의 나가기·제거와 워크스페이스 삭제가 그만큼 기다린다.
 - 통합 행을 만들거나 개인으로 바꾸는 쓰기는 모두 통합 도메인의 쓰기 도우미 `lockForIntegrationWrite` 를 트랜잭션 첫 문장으로 부른다. 잠금과 재확인은 그 도우미에만 둔다. 새 경로가 도우미를 건너뛰지 않는지는 그런 쓰기 경로를 열거하는 AST 가드(`integration-owner-write.spec.ts`)가 본다.
 - 재확인은 멤버십이 있는지만 본다([재확인은 멤버십만 본다](#재확인은-멤버십만-본다)).
