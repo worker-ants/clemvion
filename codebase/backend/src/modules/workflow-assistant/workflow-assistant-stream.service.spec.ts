@@ -3691,6 +3691,12 @@ describe('WorkflowAssistantStreamService', () => {
       type: 'text_delta',
       delta,
     });
+    const finish: ChatStreamEvent = {
+      type: 'tool_call_end',
+      id: 'fin',
+      name: 'finish',
+      arguments: '{}',
+    };
 
     /** 라운드마다 준 이벤트를 차례로 낸다. 모자라면 평범한 답으로 끝낸다 */
     const run = async (
@@ -3890,6 +3896,35 @@ describe('WorkflowAssistantStreamService', () => {
       expect(out.last).toMatchObject({
         event: 'done',
         data: { finishReason: 'aborted' },
+      });
+    });
+
+    it('막힌 `finish` 가 있는 라운드에서 취소되면 모델을 다시 부르지 않고 취소로 끝낸다', async () => {
+      // 연결되지 않은 노드 때문에 점검에서 `finish` 가 막힌다
+      const out = await run(
+        [[addNode('a'), addNode('c'), finish, look('b'), done('tool_calls')]],
+        { controller: new AbortController(), afterTool: 'b' },
+      );
+
+      expect(out.savedCalls).toEqual(['a', 'c', 'fin', 'b']);
+      expect(out.sent).toHaveLength(1);
+      expect(out.last).toMatchObject({
+        event: 'done',
+        data: { finishReason: 'aborted' },
+      });
+    });
+
+    it('`finish` 를 받아들인 뒤에 취소되면 정상 종료로 둔다', async () => {
+      const out = await run([[finish, look('b'), done('tool_calls')]], {
+        controller: new AbortController(),
+        afterTool: 'b',
+      });
+
+      expect(out.savedCalls).toEqual(['fin', 'b']);
+      expect(out.sent).toHaveLength(1);
+      expect(out.last).toMatchObject({
+        event: 'done',
+        data: { finishReason: 'stop' },
       });
     });
 

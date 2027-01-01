@@ -413,7 +413,8 @@ export class InteractionService {
         }),
       ]);
       // durable park 스냅샷 = SSE `waiting_for_input` 이 싣는 `redactThreadForPublic(context.conversationThread)`
-      // 와 동일 wire shape. 두 경로 모두 도구 항목을 먼저 뺀다 (park 시 stageDurableResumeSnapshot 이 commit). SSE 와 동일 helper 로
+      // 와 동일 wire shape (park 시 stageDurableResumeSnapshot 이 commit).
+      // 두 경로 모두 내보낼 때 도구 항목을 먼저 뺀다(`omitToolTurnsForExternal`). SSE 와 동일 helper 로
       // secret-mask 하여 REST·SSE 양 경로 일관 (EIA §R17 / conversation-thread §8.4). null(배포 이전 row /
       // park 이력 없음)이면 미동봉 — 위젯 threadToMessages 가 undefined 를 빈 배열로 graceful 처리.
       const conversationThread = threadRow?.conversationThread

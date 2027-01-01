@@ -577,7 +577,7 @@ export interface ScheduleMemoryExtractionArgs {
   config: Record<string, unknown>;
   workspaceId: string;
   executionId: string;
-  /** dry-run 재실행 여부. 켜져 있으면 예약하지 않는다(`CLE-EXEC-RERUN-AGENT`). */
+  /** dry-run 재실행 여부. 켜져 있으면 예약하지 않는다([dry-run 재실행](CLE-EXEC-RERUN-AGENT#llm-호출)). */
   dryRun: boolean;
   /**
    * 증분 추출 watermark — 직전 추출이 커버한 마지막 turn 의 seq (멀티턴

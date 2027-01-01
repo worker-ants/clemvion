@@ -37,7 +37,7 @@ const CHUNK_LLM_CONCURRENCY = 3;
 // 청크별 LLM 호출에 적용할 timeout. JSON schema 응답이라 embedding 보다 길게.
 const GRAPH_CHUNK_TIMEOUT_MS = 90_000;
 
-// 자동 재시도 설정 — 임베딩과 동일 (baseDelayMs * 4^i → 1s, 4s, 16s + ±30% jitter).
+// 자동 재시도 설정 — 임베딩과 동일 (baseDelayMs * 4^i → 1s, 4s, 16s, 여기에 +0~30% jitter).
 const GRAPH_MAX_RETRIES = 3;
 const GRAPH_BASE_DELAY_MS = 1_000;
 
