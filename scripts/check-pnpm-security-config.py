@@ -20,9 +20,16 @@ pnpm-workspace.yaml 을 대조해 아래를 PR 단계에서 fail-fast 로 잡는
 핀/허용목록/수용 CVE 를 **의도적으로** 바꿀 때는 이 파일의 EXPECTED_* 도 함께 갱신한다 —
 이 2-place 편집(설정 + baseline) 자체가 리뷰 게이트다. 근거: review/code/2026/07/14/08_25_10
 및 13_00_33 의 security WARNING.
+
+종료 코드: 0 = baseline 과 일치, 1 = 불일치, 2 = 판단 불가(파일을 못 읽음 · YAML 이 아님 · 설정의 타입이
+기대와 다름). 형제 `check-override-floors.py` 와 같은 구분이다. 타입을 보지 않고 대조하면 목록 자리에 온
+매핑이 키만으로 baseline 과 같아져 통과하고(`onlyBuiltDependencies`), 리스트로 온 `overrides` 는 값을
+꺼내다가 traceback 과 exit 1 로 끝나 불일치와 구별되지 않는다. 회귀 테스트:
+`.claude/tests/test_pnpm_security_config.py`.
 """
 import pathlib
 import sys
+from typing import NoReturn
 
 try:
     import yaml
@@ -98,14 +105,49 @@ def _check_set(label, expected, actual, errors):
         errors.append(f"  [{label}] baseline 미등록 항목(무단 추가?): {sorted(extra)}")
 
 
+def _undecidable(reason: str) -> NoReturn:
+    print(f"ERROR: 판단 불가 — {reason}", file=sys.stderr)
+    sys.exit(2)
+
+
+def _load_workspace(path: pathlib.Path) -> dict:
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as exc:
+        _undecidable(f"{path.name} 을 읽지 못했다: {exc}")
+    except yaml.YAMLError as exc:
+        _undecidable(f"{path.name} 이 YAML 로 파싱되지 않는다: {exc}")
+    if not isinstance(data, dict):
+        _undecidable(f"{path.name} 의 최상위가 매핑이 아니다({type(data).__name__})")
+    return data
+
+
+def _names(value: object, label: str) -> set[str]:
+    """이름 목록. 키가 없거나 값이 비면 빈 집합이고, baseline 대조가 사라진 항목을 보고한다."""
+    if value is None:
+        return set()
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        _undecidable(f"`{label}` 가 문자열 목록이 아니다: {value!r}")
+    return set(value)
+
+
 def main() -> int:
     root = pathlib.Path(__file__).resolve().parent.parent
-    ws = yaml.safe_load((root / "pnpm-workspace.yaml").read_text(encoding="utf-8")) or {}
+    ws = _load_workspace(root / "pnpm-workspace.yaml")
+
+    # 키가 없거나 오타(`override:`)면 여기서 None 이다.
+    actual_overrides = ws.get("overrides")
+    if not isinstance(actual_overrides, dict):
+        _undecidable(f"`overrides` 가 매핑이 아니다({type(actual_overrides).__name__})")
+    only_built = _names(ws.get("onlyBuiltDependencies"), "onlyBuiltDependencies")
+    audit_config = ws.get("auditConfig")
+    if audit_config is not None and not isinstance(audit_config, dict):
+        _undecidable(f"`auditConfig` 가 매핑이 아니다({type(audit_config).__name__})")
+    ignored_cves = _names((audit_config or {}).get("ignoreCves"), "auditConfig.ignoreCves")
 
     errors = []
 
     # 1. overrides — 키 + 값 대조 (핀 삭제·약화·무단 추가 모두 검출)
-    actual_overrides = ws.get("overrides") or {}
     for name, expected_ver in EXPECTED_OVERRIDES.items():
         if name not in actual_overrides:
             errors.append(f"  [overrides] baseline 핀이 사라짐(보안 회귀 위험): {name}")
@@ -122,7 +164,7 @@ def main() -> int:
     _check_set(
         "onlyBuiltDependencies",
         EXPECTED_ONLY_BUILT,
-        set(ws.get("onlyBuiltDependencies") or []),
+        only_built,
         errors,
     )
 
@@ -130,7 +172,7 @@ def main() -> int:
     _check_set(
         "auditConfig.ignoreCves",
         EXPECTED_IGNORED_CVES,
-        set((ws.get("auditConfig") or {}).get("ignoreCves") or []),
+        ignored_cves,
         errors,
     )
 

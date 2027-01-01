@@ -250,6 +250,7 @@ class WorkflowStructureTest(unittest.TestCase):
         ("deps-security-checks.yml", "config-guard"): "${{ !cancelled() }}",
         ("deps-security-checks.yml", "audit"): "${{ !cancelled() }}",
         ("deps-security-checks.yml", "override-floors"): "${{ !cancelled() }}",
+        ("deps-security-checks.yml", "lockfile-platform"): "${{ !cancelled() }}",
         ("frontend-checks.yml", "test-and-build"): "${{ !cancelled() }}",
         ("frontend-checks.yml", "typecheck-ratchet"): "${{ !cancelled() }}",
         ("backend-checks.yml", "lint"): "${{ !cancelled() }}",

@@ -131,6 +131,10 @@ jobs:
         # `test_review_gate_ci.py` 가 트리거되지 않는다 — 위 항목들과 동일한 실패 클래스.
         scripts/check-review-gate.py
         scripts/check-override-floors.py
+        # 핀 · 허용 목록 스냅샷 대조(test_pnpm_security_config.py)와 lockfile 플랫폼 필드 대조
+        # (test_lockfile_platform_fields.py).
+        scripts/check-pnpm-security-config.py
+        scripts/check-lockfile-platform-fields.py
         # 마이그레이션 설정 파일 이름 검사(test_check_migration_versions.py).
         scripts/check-migration-versions.py
         # 미충족 peer 관측(test_check_unmet_peers.py). 저장소 밖 사본에서 재해소하는지를 그
