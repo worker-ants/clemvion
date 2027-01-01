@@ -11,7 +11,11 @@ import {
 import type { GraphEdge } from './graph-builder';
 import { blockingInParallelMessage } from './invalid-child-message';
 import { collectParallelBranchMembership } from './parallel-branch-membership';
-import type { NodeKindOf, PrecheckGraph } from './precheck-graph';
+import {
+  isBackgroundNode,
+  type NodeKindOf,
+  type PrecheckGraph,
+} from './precheck-graph';
 import {
   collectRunnableIds,
   collectRunnableIdsWithBackground,
@@ -87,7 +91,7 @@ interface PrecheckOptions {
  * 레지스트리의 `getMetadata(type).kind` 를 넘긴다.
  *
  * 엔진 서비스 인스턴스마다 하나를 두고 검사 그래프 캐시
- * ({@link ParallelPrecheck.buildParallelCheckGraph})도 인스턴스에 둔다.
+ * ({@link ParallelPrecheck.buildPrecheckGraph})도 인스턴스에 둔다.
  */
 export class ParallelPrecheck {
   /**
@@ -238,7 +242,7 @@ export class ParallelPrecheck {
     const backgroundOnlyIds = collectBackgroundOnlyNodeIds(
       branchEntryNodeIds,
       internalEdges,
-      (id) => this.isBackgroundNode(graph, id),
+      (id) => isBackgroundNode(graph, id, this.kindOf),
     );
     const runnableIds = checkInputWait
       ? collectRunnableIds(
@@ -332,11 +336,6 @@ export class ParallelPrecheck {
         options,
       );
     }
-  }
-
-  private isBackgroundNode(graph: PrecheckGraph, nodeId: string): boolean {
-    const node = graph.nodeMap.get(nodeId);
-    return node !== undefined && this.kindOf(node.type) === 'background';
   }
 
   /**
@@ -435,14 +434,14 @@ export class ParallelPrecheck {
       backgroundOnlyIds ??= collectBackgroundOnlyNodeIds(
         pickContainerBodyTargets(containerNode.id, graph.allEdges),
         internalEdges,
-        (id) => this.isBackgroundNode(graph, id),
+        (id) => isBackgroundNode(graph, id, this.kindOf),
       );
       return backgroundOnlyIds.has(child.id);
     };
     const depthOf = (child: Node): number =>
       isBackgroundOnly(child) ? BACKGROUND_BODY_PARALLEL_DEPTH : parallelDepth;
     // 본문 Parallel 이 회차에서든 Background 본문에서든 실행될 수 있으면 그 병렬 분기의 입력 대기를 본다.
-    const runnableIds = checkInputWait
+    const runnableWithBackgroundIds = checkInputWait
       ? collectRunnableIdsWithBackground(entryIds, internalEdges, graph)
       : new Set<string>();
     for (const child of children) {
@@ -459,7 +458,7 @@ export class ParallelPrecheck {
           internalEdges,
           graph,
           childDepth,
-          { checkInputWait: runnableIds.has(child.id) },
+          { checkInputWait: runnableWithBackgroundIds.has(child.id) },
         );
       }
       if (childKind === 'container') {
@@ -467,7 +466,7 @@ export class ParallelPrecheck {
           child,
           graph,
           depthOf(child),
-          { checkInputWait: runnableIds.has(child.id) },
+          { checkInputWait: runnableWithBackgroundIds.has(child.id) },
           visited,
         );
       }
@@ -475,7 +474,7 @@ export class ParallelPrecheck {
   }
 
   /** {@link PrecheckGraph} 를 만든다. */
-  buildParallelCheckGraph(
+  buildPrecheckGraph(
     allNodes: readonly Node[],
     allEdges: readonly Edge[],
   ): PrecheckGraph {

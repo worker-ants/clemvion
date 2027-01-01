@@ -6,7 +6,11 @@ import {
   pickIterationEntryIds,
 } from './container-internal-edges';
 import type { GraphEdge } from './graph-builder';
-import type { NodeKindOf, PrecheckGraph } from './precheck-graph';
+import {
+  isBackgroundNode,
+  type NodeKindOf,
+  type PrecheckGraph,
+} from './precheck-graph';
 
 /*
  * 본문에서 실행될 수 있는 노드. 어느 포트를 고를지는 실행해야 알 수 있으므로 모든 포트의 연결선을 따른다. 비활성 노드는 빼고
@@ -43,10 +47,7 @@ export function collectRunnableIds(
   const reached = reachSkippingBackgroundEdges(
     entryIds,
     enabledRuleEdges(internalEdges, graph),
-    (id) => {
-      const node = graph.nodeMap.get(id);
-      return node !== undefined && kindOf(node.type) === 'background';
-    },
+    (id) => isBackgroundNode(graph, id, kindOf),
   );
   return withoutDisabled(reached, graph);
 }

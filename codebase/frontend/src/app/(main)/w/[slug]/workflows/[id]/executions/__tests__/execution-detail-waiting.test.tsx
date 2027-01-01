@@ -269,10 +269,23 @@ describe("ExecutionDetailPage - 노드 정의를 기다리는 동안", () => {
         ...NODE_CAPABILITIES[type],
         category: "ai",
       }));
+      let respond!: () => void;
+      mockGetById.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            respond = () => resolve(makeCompletedExecution("ai_agent"));
+          }),
+      );
       await act(async () => finishLoading());
       await act(() => vi.advanceTimersByTimeAsync(0));
 
       expect(mockGetById).toHaveBeenCalledTimes(2);
+      // 받아 둔 응답으로는 반영하지 않는다.
+      expect(category()).toBe(withoutDefinition);
+
+      await act(async () => respond());
+      await act(() => vi.advanceTimersByTimeAsync(0));
+
       expect(withoutDefinition).not.toBe("ai");
       expect(category()).toBe("ai");
     } finally {

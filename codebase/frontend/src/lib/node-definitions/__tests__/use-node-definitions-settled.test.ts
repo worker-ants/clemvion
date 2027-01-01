@@ -57,6 +57,19 @@ describe("useNodeDefinitionsSettled", () => {
     expect(result.current).toEqual({ settled: true, arrivedLate: true });
   });
 
+  it("한도를 넘긴 뒤 요청이 실패하면 늦게 왔다고 알리지 않는다", async () => {
+    let fail!: (error: Error) => void;
+    load.mockReturnValue(
+      new Promise<void>((_resolve, reject) => (fail = reject)),
+    );
+    const { result } = renderHook(() => useNodeDefinitionsSettled());
+    act(() => vi.advanceTimersByTime(NODE_DEFINITIONS_WAIT_MS));
+
+    await act(async () => fail(new Error("network")));
+
+    expect(result.current).toEqual({ settled: true, arrivedLate: false });
+  });
+
   it("기다리다 화면을 떠나면 타이머를 지운다", () => {
     load.mockReturnValue(new Promise(() => {}));
     const { unmount } = renderHook(() => useNodeDefinitionsSettled());

@@ -13,7 +13,10 @@ import {
  * 거절 응답은 400 `VALIDATION_ERROR` + `details[].code='INVALID_FIELD'` 다. SOP 에이전트 노드의 저장 검증 · 통합 참조 검사와 같은 모양이다.
  */
 
-/** 검사할 노드 하나. `type` 은 저장될 노드의 유형이다(캔버스 저장은 저장된 노드의 유형을 바꾸지 않는다). */
+/**
+ * 검사할 노드 하나. 노드 유형마다 다른 저장 검증이 함께 쓰는 기본 모양이다. `type` 은 저장될 노드의 유형이다(캔버스 저장은
+ * 저장된 노드의 유형을 바꾸지 않는다).
+ */
 export interface NodeSaveCheckInput {
   type: string;
   config: unknown;

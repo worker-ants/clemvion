@@ -2,8 +2,8 @@ import type { GraphEdge } from './graph-builder';
 
 /**
  * 컨테이너 본문 안 연결선(양 끝이 모두 `childIds` 에 있는 연결선)을 고른다.
- * 컨테이너 실행 계획(`ExecutionEngineService.planContainerBody`)과 Parallel 사전 검사
- * (`ParallelPrecheck`)가 함께 쓴다.
+ * 컨테이너 실행 계획(`ExecutionEngineService.planContainerBody`)과 실행 전 검사(`ParallelPrecheck` ·
+ * `readContainerBody`)가 함께 쓴다.
  */
 export function pickContainerInternalEdges(
   childIds: ReadonlySet<string>,
@@ -34,7 +34,7 @@ export function pickContainerBodyTargets(
 /**
  * 회차가 시작하는 본문 노드 ID. `body` 연결선이 가리키는 본문 노드이고, `body` 연결선이 없으면 들어오는 본문
  * 연결선이 없는 노드다. 회차 루프(`ExecutionEngineService.executeContainerBody`)와 실행 전 검사
- * (`collectIterationNodes`)가 함께 쓴다.
+ * (`readContainerBody`)가 함께 쓴다.
  *
  * @param bodyTargets   {@link pickContainerBodyTargets} 의 결과
  * @param internalEdges {@link pickContainerInternalEdges} 의 결과

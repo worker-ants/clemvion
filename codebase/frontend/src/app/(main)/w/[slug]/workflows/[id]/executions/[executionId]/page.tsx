@@ -184,7 +184,8 @@ export default function ExecutionDetailPage({
   }, [definitionsSettled, executionQuery.data, executionQuery.dataUpdatedAt]);
 
   // 기다리는 한도를 넘겨 정의가 오면 그사이 정의 없이 넣은 응답에는 대화 표시가 빠져 있다. 끝난 실행은 폴링도
-  // 멈췄으므로 한 번 새로 받아 다시 넣는다. 받아 둔 응답은 그사이 낸 제출보다 오래됐을 수 있어 쓰지 않는다.
+  // 멈췄으므로 한 번 새로 받아 다시 넣는다. 받아 둔 응답은 그사이 낸 제출보다 오래됐을 수 있어 쓰지 않는다. 새로 받는
+  // 동안 제출하면 낸 폼이 잠깐 다시 뜰 수 있다. 그때는 실행이 진행 중이라 다음 폴링 응답이 내린다.
   const refetchExecution = executionQuery.refetch;
   useEffect(() => {
     if (!definitionsArrivedLate) return;

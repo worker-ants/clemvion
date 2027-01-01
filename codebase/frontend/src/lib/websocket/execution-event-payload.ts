@@ -4,8 +4,8 @@ import { acceptsLastTurnRetry } from "../node-definitions/node-capabilities";
 
 /**
  * 실행 WS 이벤트 payload 를 읽는 헬퍼. `useExecutionEvents` 가 이벤트를 store 에 넣기 전에
- * 값을 거르고 꺼내는 데 쓴다. 마지막 턴 재시도를 받는 노드인지는 노드 정의 store 에서 읽으므로 정의를 받은 뒤에
- * 부른다(`node-capabilities.ts`).
+ * 값을 거르고 꺼내는 데 쓴다. 마지막 턴 재시도를 받는 노드인지는 노드 정의 store 에서 읽으므로 정의를 받기 전에는
+ * 어느 노드도 재시도를 받지 않는 것으로 읽힌다(`node-capabilities.ts`).
  */
 
 /**

@@ -3,7 +3,8 @@ import { getNodeDefinition } from "@/lib/node-definitions";
 /**
  * 노드 타입으로 읽는 능력. 노드 정의 API(`GET /nodes/definitions`)의 메타데이터에서 읽는다(CLE-NODE-ARCH
  * 「노드 정의 속성」). 정의를 아직 받지 않았거나 받지 못했으면 능력이 없는 것으로 본다. 그래서 실행 화면은 정의를
- * 받은 뒤에 이벤트와 스냅샷을 처리한다({@link useNodeDefinitionsSettled}).
+ * 한도까지 기다렸다가 이벤트와 스냅샷을 처리하고, 한도를 넘겨 온 정의는 다시 반영한다
+ * (`use-node-definitions-settled.ts`).
  */
 
 /** 입력을 기다리며 여러 턴을 주고받는 대화 노드인지. */

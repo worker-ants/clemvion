@@ -5,7 +5,7 @@ import { ParallelPrecheck } from './parallel-precheck';
 import { edge, kindOf, node } from '../__test-utils__/precheck-fixtures';
 
 const graphOf = (nodes: Node[], edges: Edge[] = []) =>
-  new ParallelPrecheck(kindOf).buildParallelCheckGraph(nodes, edges);
+  new ParallelPrecheck(kindOf).buildPrecheckGraph(nodes, edges);
 
 // CLE-T-2YDAQQ — 늘 입력을 기다리는 노드는 회차 안이 아니라 첫 회차 전에 막는다.
 describe('assertContainerBodyInputWaitAllowed (CLE-T-2YDAQQ)', () => {

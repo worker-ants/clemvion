@@ -15,3 +15,13 @@ export interface PrecheckGraph {
 
 /** 노드 타입 → 엔진 분기 종류(`NodeTypeMetadata.kind`). */
 export type NodeKindOf = (nodeType: string) => NodeTypeMetadata['kind'];
+
+/** 노드가 Background 인지. 그래프에 없는 노드는 아니다. */
+export function isBackgroundNode(
+  graph: PrecheckGraph,
+  nodeId: string,
+  kindOf: NodeKindOf,
+): boolean {
+  const node = graph.nodeMap.get(nodeId);
+  return node !== undefined && kindOf(node.type) === 'background';
+}

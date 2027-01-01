@@ -9385,7 +9385,7 @@ export class ExecutionEngineService
 
     const plan = this.parallelPrecheck.planParallelBody(
       parallelNode,
-      this.parallelPrecheck.buildParallelCheckGraph(allNodes, allEdges),
+      this.parallelPrecheck.buildPrecheckGraph(allNodes, allEdges),
       forwardEdges,
       backEdges,
       branchCount,
@@ -9696,7 +9696,7 @@ export class ExecutionEngineService
     const plan = this.planContainerBody(containerNode, allNodes, allEdges);
     // CLE-T-0DGHGF — 본문 안 Parallel 의 깊이 · 자식 검사도 회차 전에 한다. 회차 안에서
     // 처음 던지면 컨테이너 `errorPolicy`(`skip` · `continue`)가 그 실패를 흡수한다.
-    const checkGraph = this.parallelPrecheck.buildParallelCheckGraph(
+    const checkGraph = this.parallelPrecheck.buildPrecheckGraph(
       allNodes,
       allEdges,
     );

@@ -484,7 +484,8 @@ describe('ExecutionEngineService', () => {
               index: 0,
               error: {
                 code: 'UNKNOWN_ERROR',
-                message: expect.stringContaining('PARALLEL_INVALID_CHILD'),
+                message:
+                  'PARALLEL_INVALID_CHILD: Blocking node "wait" inside Parallel node "par" is not supported.',
               },
             },
           ]);

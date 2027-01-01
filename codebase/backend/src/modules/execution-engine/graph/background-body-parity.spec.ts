@@ -7,7 +7,7 @@ import {
 } from '@workflow/graph-warning-rules';
 import type { Edge } from '../../edges/entities/edge.entity';
 import type { Node } from '../../nodes/entities/node.entity';
-import type { NodeTypeMetadata } from '../../../nodes/core/node-type-metadata';
+import { kindOf } from '../__test-utils__/precheck-fixtures';
 import { collectBackgroundOnlyNodeIds } from './background-body-membership';
 import { pickContainerInternalEdges } from './container-internal-edges';
 import type { GraphEdge } from './graph-builder';
@@ -36,8 +36,6 @@ import { ParallelPrecheck } from './parallel-precheck';
  *   본문은 컨테이너 사전 검사의 입력(`containerId` 로 찾은 본문)끼리 따로 비교한다.
  */
 
-type Kind = NodeTypeMetadata['kind'];
-
 interface FixtureNode {
   id: string;
   type: string;
@@ -49,16 +47,6 @@ interface Fixture {
   /** `[source, port, target]` */
   edges: [string, string, string][];
 }
-
-const kindOf = (type: string): Kind =>
-  (
-    ({
-      parallel: 'parallel',
-      container: 'container',
-      background: 'background',
-      form: 'blocking',
-    }) as Record<string, Kind>
-  )[type] ?? 'standard';
 
 const n = (id: string, type = 't', containerId?: string): FixtureNode => ({
   id,
@@ -406,7 +394,7 @@ describe('Background 본문 제외 판정: 저장 규칙 ↔ 실행 사전 검�
       try {
         precheck.planParallelBody(
           nodes.find((node) => node.id === 'p1')!,
-          precheck.buildParallelCheckGraph(nodes, allEdges),
+          precheck.buildPrecheckGraph(nodes, allEdges),
           forwardEdges,
           [],
           branchCount,
