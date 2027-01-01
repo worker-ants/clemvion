@@ -257,34 +257,19 @@ export function buildResumedStructuredOutput(
   // `config`/`meta` are preserved from the waiting-time structured view.
   const prevConfig = prevStructured?.config ?? {};
   const prevMeta = prevStructured?.meta;
-  const rawPrevOutput = prevStructured?.output ?? cleanNodeOutput;
-  // Strip any nested `previousOutput` so repeated resume cycles (loops,
-  // retries) don't produce `previousOutput.previousOutput.…` chains that
-  // grow unbounded in memory and DB rows.
-  const prevOutput =
-    rawPrevOutput &&
-    typeof rawPrevOutput === 'object' &&
-    !Array.isArray(rawPrevOutput)
-      ? Object.fromEntries(
-          Object.entries(rawPrevOutput as Record<string, unknown>).filter(
-            ([key]) => key !== 'previousOutput',
-          ),
-        )
-      : rawPrevOutput;
-  // Structured output at the resumed tick: previous runtime fields are
-  // retained (per CONVENTIONS §4.4 — "immutable snapshot") and
-  // `output.interaction` is appended with the unified `{type, data,
-  // receivedAt}` shape.
-  //
-  // `previousOutput` is a legacy transitional field (CONVENTIONS §4.2
-  // explicitly marks it for retirement). Do NOT add new consumers — use
-  // the top-level runtime fields directly. Removal is tracked as a
-  // Phase 3 precondition in `memory/node-specs-improvement-progress.md`.
+  const prevOutput = (prevStructured?.output ?? cleanNodeOutput) as Record<
+    string,
+    unknown
+  >;
+  // 대기 시점의 런타임 필드를 그대로 두고 통합 `{type, data, receivedAt}` 모양의
+  // `interaction` 을 더한다. 예전에는 대기 출력 전체를 `previousOutput` 에 한 번 더
+  // 실었다. 같은 값이 최상위에 있어서 없앴다(NERV Task CLE-T-TBS96F). 그때 대기에
+  // 들어간 출력에 남아 있을 수 있는 키도 옮기지 않는다.
   const structuredOutputPayload: Record<string, unknown> = {
-    ...(prevOutput as Record<string, unknown>),
+    ...prevOutput,
     interaction: structuredInteraction,
-    previousOutput: prevOutput,
   };
+  delete structuredOutputPayload.previousOutput;
   return {
     config: prevConfig,
     output: structuredOutputPayload,

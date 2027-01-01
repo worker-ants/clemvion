@@ -318,7 +318,88 @@ describe("PresentationContent", () => {
       expect(screen.getByText("OK")).toBeDefined();
     });
 
-    it("renders items and highlights selected button on structured resume shape", () => {
+    it("renders items and highlights selected button from the top level of the resumed output", () => {
+      render(
+        <PresentationContent
+          result={makeResult({
+            nodeType: "carousel",
+            status: "completed",
+            outputData: {
+              config: {
+                layout: "card",
+                buttonConfig: {
+                  buttons: [
+                    { id: "approve", label: "Approve", type: "port" },
+                    { id: "reject", label: "Reject", type: "port" },
+                  ],
+                },
+              },
+              output: {
+                type: "carousel",
+                items: [{ title: "Item 1", description: "desc" }],
+                interaction: {
+                  type: "button_click",
+                  data: { buttonId: "approve", buttonLabel: "Approve" },
+                  receivedAt: "2027-01-01T00:00:00.000Z",
+                },
+              },
+              status: "resumed",
+            },
+          })}
+        />,
+      );
+
+      expect(screen.getByText("Item 1")).toBeDefined();
+      const approve = screen.getByText("Approve").closest("button");
+      expect(approve).not.toBeNull();
+      // Selected button carries primary-color classes in the renderer's styling.
+      expect(approve?.className).toContain("bg-[hsl(var(--primary))]");
+    });
+
+    it("renders items and highlights selected button when a stored run still carries the previousOutput copy", () => {
+      render(
+        <PresentationContent
+          result={makeResult({
+            nodeType: "carousel",
+            status: "completed",
+            outputData: {
+              config: {
+                layout: "card",
+                buttonConfig: {
+                  buttons: [
+                    { id: "approve", label: "Approve", type: "port" },
+                    { id: "reject", label: "Reject", type: "port" },
+                  ],
+                },
+              },
+              output: {
+                type: "carousel",
+                items: [{ title: "Item 1", description: "desc" }],
+                previousOutput: {
+                  type: "carousel",
+                  items: [{ title: "Stale copy" }],
+                },
+                interaction: {
+                  type: "button_click",
+                  data: { buttonId: "approve", buttonLabel: "Approve" },
+                  receivedAt: "2027-01-01T00:00:00.000Z",
+                },
+              },
+              status: "resumed",
+            },
+          })}
+        />,
+      );
+
+      expect(screen.getByText("Item 1")).toBeDefined();
+      expect(screen.queryByText("Stale copy")).toBeNull();
+      const approve = screen.getByText("Approve").closest("button");
+      expect(approve).not.toBeNull();
+      // Selected button carries primary-color classes in the renderer's styling.
+      expect(approve?.className).toContain("bg-[hsl(var(--primary))]");
+    });
+
+    it("renders items and highlights selected button on runs stored before the unified interaction shape", () => {
       render(
         <PresentationContent
           result={makeResult({
@@ -488,13 +569,14 @@ describe("PresentationContent", () => {
                 },
               },
               output: {
+                rendered: "snapshot",
                 interaction: {
-                  interactionType: "button_click",
-                  buttonId: "approve",
+                  type: "button_click",
+                  data: { buttonId: "approve" },
+                  receivedAt: "2027-01-01T00:00:00.000Z",
                 },
-                previousOutput: { rendered: "snapshot" },
               },
-              status: "button_click",
+              status: "resumed",
             },
           })}
         />,
@@ -774,13 +856,14 @@ describe("PresentationContent — isSelected guard for undefined ids (spec §10.
               },
             },
             output: {
+              rendered: "Hello",
               interaction: {
-                interactionType: "button_click",
-                buttonId: "btn-a",
+                type: "button_click",
+                data: { buttonId: "btn-a" },
+                receivedAt: "2027-01-01T00:00:00.000Z",
               },
-              previousOutput: { rendered: "Hello" },
             },
-            status: "button_click",
+            status: "resumed",
           },
         })}
         onPortButtonClick={onPortButtonClick}
