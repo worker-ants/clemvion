@@ -13,7 +13,7 @@ export const loopNodeOutputSchema = z
   .object({
     config: z
       .object({
-        count: z.number().optional(),
+        count: z.union([z.string(), z.number()]).optional(),
         maxIterations: z.number().optional(),
       })
       .partial()

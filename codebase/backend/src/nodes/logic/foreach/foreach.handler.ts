@@ -14,7 +14,6 @@ interface ForEachConfig {
   // used.
   arrayField: unknown;
   errorPolicy: 'stop' | 'skip' | 'continue';
-  collectResults: boolean;
 }
 
 export class ForEachHandler implements NodeHandler {
