@@ -2,19 +2,19 @@
 id: "CLE-UI-LAYOUT"
 title: "레이아웃과 내비게이션"
 type: "feature"
-version: 7
+version: 8
 status: "approved"
-requirements: ["REQ-LAYOUT-001", "REQ-LAYOUT-002", "REQ-LAYOUT-003", "REQ-LAYOUT-004", "REQ-LAYOUT-005", "REQ-LAYOUT-006", "REQ-LAYOUT-007", "REQ-LAYOUT-008", "REQ-LAYOUT-009", "REQ-LAYOUT-010", "REQ-LAYOUT-011", "REQ-LAYOUT-012", "REQ-LAYOUT-013", "REQ-LAYOUT-014", "REQ-LAYOUT-015", "REQ-LAYOUT-016", "REQ-LAYOUT-017", "REQ-LAYOUT-018", "REQ-LAYOUT-019", "REQ-LAYOUT-020", "REQ-LAYOUT-021", "REQ-LAYOUT-022", "REQ-LAYOUT-023", "REQ-LAYOUT-024", "REQ-LAYOUT-025", "REQ-LAYOUT-026", "REQ-LAYOUT-027", "REQ-LAYOUT-028", "REQ-LAYOUT-029", "REQ-LAYOUT-030", "REQ-LAYOUT-031", "REQ-LAYOUT-032", "REQ-LAYOUT-033", "REQ-LAYOUT-034", "REQ-LAYOUT-035", "REQ-LAYOUT-036", "REQ-LAYOUT-037", "REQ-LAYOUT-038", "REQ-LAYOUT-039", "REQ-LAYOUT-040", "REQ-LAYOUT-041", "REQ-LAYOUT-042", "REQ-LAYOUT-043"]
+requirements: ["REQ-LAYOUT-001", "REQ-LAYOUT-002", "REQ-LAYOUT-003", "REQ-LAYOUT-004", "REQ-LAYOUT-005", "REQ-LAYOUT-006", "REQ-LAYOUT-007", "REQ-LAYOUT-008", "REQ-LAYOUT-009", "REQ-LAYOUT-010", "REQ-LAYOUT-011", "REQ-LAYOUT-012", "REQ-LAYOUT-013", "REQ-LAYOUT-014", "REQ-LAYOUT-015", "REQ-LAYOUT-016", "REQ-LAYOUT-017", "REQ-LAYOUT-018", "REQ-LAYOUT-019", "REQ-LAYOUT-020", "REQ-LAYOUT-021", "REQ-LAYOUT-022", "REQ-LAYOUT-023", "REQ-LAYOUT-024", "REQ-LAYOUT-025", "REQ-LAYOUT-026", "REQ-LAYOUT-027", "REQ-LAYOUT-028", "REQ-LAYOUT-029", "REQ-LAYOUT-030", "REQ-LAYOUT-031", "REQ-LAYOUT-032", "REQ-LAYOUT-033", "REQ-LAYOUT-034", "REQ-LAYOUT-035", "REQ-LAYOUT-036", "REQ-LAYOUT-037", "REQ-LAYOUT-038", "REQ-LAYOUT-039", "REQ-LAYOUT-040", "REQ-LAYOUT-041", "REQ-LAYOUT-042", "REQ-LAYOUT-043", "REQ-LAYOUT-044", "REQ-LAYOUT-045"]
 basis_superseded: false
 parent: "CLE-UI"
 ancestors: ["CLE-VISION", "CLE-UI"]
 area: "CLE-UI"
-content_hash: "4190b874b5c33d945b471dbac329fab88d7b2018dca374ad2586877383ef2630"
-read_as: "approved_fallback"
-task: "CLE-T-610C0P"
+content_hash: "2ad8058cbc38e31bc76da6078476f538254516323e47f2fdb2861d1cc8a8da4c"
+read_as: "approved"
+task: null
 source_paths: ["spec/0-overview.md", "spec/2-navigation/_layout.md", "spec/2-navigation/_product-overview.md"]
-mirror_sha256: "8d5ffbf7ef6990ac0f8ff9fcf8167e445bee4632b2721a1b6cb094ca56f91744"
-etag: "sha256-333458fb80af775e4cd2709bc95a09960bdfc5fe52693f2cc1112953830ccc97"
+mirror_sha256: "8ddf7bfbd1874e2d2a0a2d20b7dda615c29681f71656b9b2830ccd428cd997aa"
+etag: "sha256-b4f628ddb444374810e63757165f087c19ddf9e3a37c60d7f2b62e072a478804"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/_layout.md` (§1 레이아웃 구조, §2 사이드바, §4 메인 컨텐츠 영역, §5 공통 헤더, Rationale), `spec/2-navigation/_product-overview.md` (§1 개요, §2 내비게이션 구조), `spec/0-overview.md` (§3 공통 UI 패턴, Rationale «Inline Alert 의 위치») · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -87,6 +87,8 @@ etag: "sha256-333458fb80af775e4cd2709bc95a09960bdfc5fe52693f2cc1112953830ccc97"
 - REQ-LAYOUT-037 WHEN 관련된 다음 변경 요청이 시작되기 직전이면 THE SYSTEM SHALL 인라인 안내를 비운다. (원본: 0-overview §3.4)
 - REQ-LAYOUT-038 WHEN 변경 요청과 연결된 인라인 안내를 보이면 THE SYSTEM SHALL 사용자가 닫는 X 버튼을 두지 않는다. (원본: 0-overview §3.4)
 - REQ-LAYOUT-039 IF 인라인 안내가 변경 요청과 연결되지 않은 단순 정보나 경고이면 THE SYSTEM SHALL 닫는 X 버튼을 둘 수 있다. (원본: 0-overview §3.4)
+- REQ-LAYOUT-044 IF 주소의 `?page=` 로 연 목록 화면에서 결과가 1건 이상이고 `page` 가 마지막 페이지보다 크면 THE SYSTEM SHALL 마지막 페이지로 옮기고 주소의 `page` 도 그 값으로 바꾼다.
+- REQ-LAYOUT-045 IF 주소의 `?page=` 로 연 목록 화면에서 결과가 0건이면 THE SYSTEM SHALL 주소를 그대로 두고 빈 상태를 보인다.
 
 ### 반응형과 테마
 
@@ -179,6 +181,14 @@ etag: "sha256-333458fb80af775e4cd2709bc95a09960bdfc5fe52693f2cc1112953830ccc97"
 
 검색·필터 결과가 없을 때와 데이터가 없을 때의 화면은 [오류 화면과 빈 상태](CLE-UI-ERRORS.md) 가 정한다.
 
+주소의 `?page=` 가 마지막 페이지보다 크면 마지막 페이지로 옮긴다(REQ-LAYOUT-044). 결과가 0건이면 옮기지 않는다(REQ-LAYOUT-045).
+
+- 적용 화면은 워크플로우 · 트리거 · 스케줄 · 지식 저장소 · 절차집 · 모델 설정 목록이다. `?page=` 를 쓰는 새 목록도 같은 규칙을 따른다.
+- 통합 목록도 `?page=` 를 쓰지만 아직 이 규칙을 적용하지 않았다(미구현, NERV Task `CLE-T-18XX9C`).
+- 판정은 그 페이지의 응답이 온 뒤에 한다. 앞 페이지나 이전 필터의 데이터를 보이는 동안에는 판정하지 않는다.
+- `page` 가 범위 안이면 주소를 바꾸지 않는다. 주소를 바꾸면 진행 중인 화면 이동이 취소될 수 있다.
+- 옮길 때 다른 쿼리는 그대로 두고 브라우저 기록을 늘리지 않는다(replace).
+
 ### 상세 드로어와 설정 패널
 
 - 오른쪽 상세 드로어 또는 모달로 연다.
@@ -228,6 +238,7 @@ etag: "sha256-333458fb80af775e4cd2709bc95a09960bdfc5fe52693f2cc1112953830ccc97"
 - `codebase/frontend/src/lib/notifications/*.ts` (알림 벨 필터와 딥링크. 규칙은 [알림](../CLE-OBS/CLE-OBS-NOTIFY.md))
 - `codebase/frontend/src/app/(main)/[...rest]/page.tsx` (옛 경로 흡수 라우트)
 - `codebase/frontend/src/lib/workspace/href.ts` (`buildWorkspaceHref`)
+- `codebase/frontend/src/lib/hooks/use-page-param.ts` (목록 화면의 `?page=` 읽기와 범위 보정)
 
 ## Rationale
 
@@ -282,3 +293,13 @@ NERV Task `CLE-T-YG34W6` 에서 표기만 고쳤다. 동작은 바뀌지 않았�
 NERV Task `CLE-T-610C0P` 가 사이드바에 「절차집」 메뉴를 더해 메뉴가 14개가 됐다. [절차집 화면](../CLE-SOP/CLE-SOP-BOOK-UI.md) 「목록」은 이 메뉴를 「지식 저장소」와 같은 묶음에 둔다고 정했다. 사이드바에는 메뉴 묶음이 없어서 그 묶음을 「지식 저장소」 바로 뒤 자리로 읽었다. 둘 다 AI 노드가 실행 중에 읽는 워크스페이스 자원이라 붙여 두면 찾기 쉽다.
 
 - 기각한 대안: 목록 끝(사용자 가이드 앞)에 두는 안. 뒤 항목 번호는 덜 바뀌지만 성격이 다른 통계 · 시스템 상태 · 에이전트 메모리 사이에 놓여 찾기 어렵다.
+
+### 범위를 벗어난 페이지는 마지막 페이지로 옮긴다
+
+결정일: 2027-01-01
+
+항목이 줄어든 뒤 북마크나 공유 링크로 들어오면 항목이 있어도 빈 화면만 보이고 페이지 이동 버튼이 없었다. 워크플로우 목록은 NERV Task `CLE-T-W2GMJH` 에서 이미 마지막 페이지로 옮기게 했다. NERV Task `CLE-T-4D54B5` 가 같은 동작을 트리거 · 스케줄 · 지식 저장소 · 절차집 · 모델 설정 목록으로 넓힌다. 통합 목록은 주소의 `page` 를 따로 읽고 쓰는 화면이라 그 Task 의 대상에 없었다. NERV Task `CLE-T-18XX9C` 가 이어서 적용한다.
+
+- 기각한 대안: 첫 페이지로 옮기는 안. 보던 위치에서 더 멀어지고 워크플로우 목록의 동작도 바꿔야 한다.
+- 기각한 대안: 옮기지 않고 안내와 이동 버튼을 보이는 안. 새 문구가 필요하고 사용자가 한 번 더 눌러야 한다.
+- 기각한 대안: 화면별 스펙에 적는 안. 같은 규칙이 목록마다 다른 문서에 흩어진다.

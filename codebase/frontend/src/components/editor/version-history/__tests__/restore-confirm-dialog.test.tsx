@@ -126,10 +126,25 @@ describe("RestoreConfirmDialog", () => {
     expect(window.sessionStorage.length).toBe(0);
   });
 
-  it("shows error when restore fails", async () => {
-    vi.mocked(workflowsApi.restoreVersion).mockRejectedValue(
-      new Error("Network down"),
-    );
+  it.each([
+    [
+      "에러 봉투의 문구를 보인다",
+      {
+        message: "Request failed with status code 409",
+        response: {
+          status: 409,
+          data: { error: { code: "SOME_CONFLICT", message: "Version is locked" } },
+        },
+      },
+      "Version is locked",
+    ],
+    [
+      "응답이 없으면 axios 문구 대신 기본 문구를 보인다",
+      new Error("Network Error"),
+      "Restore failed",
+    ],
+  ])("복원이 실패하면 %s", async (_label, error, expected) => {
+    vi.mocked(workflowsApi.restoreVersion).mockRejectedValue(error);
 
     await act(async () => {
       render(
@@ -146,7 +161,7 @@ describe("RestoreConfirmDialog", () => {
       fireEvent.click(screen.getByRole("button", { name: /Restore$/ }));
     });
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Network down");
+    expect(await screen.findByRole("alert")).toHaveTextContent(expected);
     expect(reloadSpy).not.toHaveBeenCalled();
   });
 

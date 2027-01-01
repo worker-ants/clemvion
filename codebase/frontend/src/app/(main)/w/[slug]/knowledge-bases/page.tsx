@@ -13,7 +13,7 @@ import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Pagination } from "@/components/ui/pagination";
 import { RoleGate } from "@/components/auth/role-gate";
 import { CreateKbFormDialog } from "@/components/knowledge-base/create-kb-form-dialog";
-import { usePageParam } from "@/lib/hooks/use-page-param";
+import { useClampPageToRange, usePageParam } from "@/lib/hooks/use-page-param";
 import { toast } from "sonner";
 import {
   Plus,
@@ -39,7 +39,7 @@ export default function KnowledgeBasesPage() {
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const { page, setPage } = usePageParam();
 
-  const { data, isLoading, isError } = useQuery({
+  const listQuery = useQuery({
     queryKey: ["knowledge-bases", page],
     queryFn: async () => {
       const body = await knowledgeBasesApi.getAll({ page, limit: PAGE_SIZE });
@@ -47,8 +47,10 @@ export default function KnowledgeBasesPage() {
     },
     placeholderData: (prev) => prev,
   });
+  const { data, isLoading, isError } = listQuery;
   const collections: KnowledgeBaseData[] = data?.items ?? [];
   const totalPages: number = data?.totalPages ?? 1;
+  useClampPageToRange({ page, setPage }, listQuery, totalPages);
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => knowledgeBasesApi.remove(id),

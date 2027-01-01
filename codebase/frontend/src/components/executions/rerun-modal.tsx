@@ -32,6 +32,7 @@ import { buildExecutionHref } from "@/lib/workspace/href";
 import { formatDate } from "@/lib/utils/date";
 import { executionsApi } from "@/lib/api/executions";
 import type { ExecutionStatus } from "@/lib/api/executions";
+import { resolveServerError } from "@/lib/api/server-error-messages";
 import { workflowsApi } from "@/lib/api/workflows";
 import type { NodeData } from "@/lib/api/workflows";
 import type {
@@ -69,26 +70,6 @@ export interface ReRunModalProps {
    * `/w/<slug>/workflows/:workflowId/executions/:newId` 로 네비게이션한다.
    */
   onSuccess?: (newExecutionId: string) => void;
-}
-
-/**
- * axios 에러에서 백엔드 에러 코드(RERUN_*) 를 추출한다.
- *
- * 정식 wire 형식은 nested `response.data.error.code` — backend
- * `GlobalExceptionFilter` (codebase/backend/src/common/filters/http-exception.filter.ts)
- * 가 모든 예외를 `{ error: { code, message, requestId } }` 로 직렬화한다.
- * flat `response.data.code` fallback 은 같은 코드를 단순 형태로 mock 하는
- * 기존 테스트/방어 호환을 위해 유지한다.
- */
-function parseErrorCode(err: unknown): string | undefined {
-  const data = (
-    err as {
-      response?: {
-        data?: { code?: string; error?: { code?: string } };
-      };
-    }
-  )?.response?.data;
-  return data?.error?.code ?? data?.code;
 }
 
 /** RERUN_* 코드 → i18n 키 매핑. 미매핑 코드는 undefined (generic fallback). */
@@ -480,7 +461,7 @@ export function ReRunModal({
       }
       onClose();
     } catch (err) {
-      const code = parseErrorCode(err);
+      const { code } = resolveServerError(err);
       const key = code ? ERROR_CODE_TO_KEY[code] : undefined;
       toast.error(key ? t(key) : t("history.rerun.genericError"));
     } finally {

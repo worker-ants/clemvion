@@ -391,3 +391,27 @@ describe("TriggersPage — inbound ?triggerId= deep-link (Spec §2.3)", () => {
     expect(screen.queryByTestId("trigger-detail-drawer")).toBeNull();
   });
 });
+
+// 범위를 벗어난 `?page=` 는 마지막 페이지로 옮기고 0건이면 그대로 둔다(CLE-T-4D54B5).
+describe("TriggersPage — 범위를 벗어난 ?page=", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useLocaleStore.setState({ locale: "en" });
+    setRole("editor");
+    currentSearchParams = new URLSearchParams("page=99&keep=1");
+    cleanup();
+  });
+
+  it.each([
+    ["3페이지까지 있으면 3페이지로 옮긴다", 45, 3, [["/triggers?page=3&keep=1"]]],
+    ["0건이면 주소를 그대로 둔다", 0, 0, []],
+  ])("%s", async (_label, totalItems, totalPages, calls) => {
+    mockTriggersResponse({
+      data: [],
+      pagination: { page: 99, limit: 20, totalItems, totalPages },
+    });
+    await renderPage();
+    await screen.findByText(en.triggers.noTriggersFound);
+    expect(mockReplace.mock.calls).toEqual(calls);
+  });
+});

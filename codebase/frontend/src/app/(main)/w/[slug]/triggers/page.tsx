@@ -46,7 +46,7 @@ import {
   type CreateTriggerBody,
 } from "@/lib/api/triggers";
 import { useSearchParams } from "next/navigation";
-import { usePageParam } from "@/lib/hooks/use-page-param";
+import { useClampPageToRange, usePageParam } from "@/lib/hooks/use-page-param";
 import { getWebhookUrl } from "@/lib/utils/webhook-url";
 import { useT, type TranslationKey } from "@/lib/i18n";
 import { useWorkspaceSlug } from "@/lib/workspace/use-workspace-slug";
@@ -234,6 +234,7 @@ export default function TriggersPage() {
   });
   const triggers: Trigger[] = triggersQuery.data?.items ?? [];
   const totalPages: number = triggersQuery.data?.totalPages ?? 1;
+  useClampPageToRange({ page, setPage }, triggersQuery, totalPages);
   const isLoading = triggersQuery.isLoading;
   const isError = triggersQuery.isError;
 

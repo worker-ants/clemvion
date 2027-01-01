@@ -46,6 +46,7 @@ export const schedules = {
   deleteTitle: "스케줄 삭제",
   deleteMessage: "이 스케줄을 삭제할까요? 되돌릴 수 없어요.",
   runNow: "지금 실행",
+  runNowEditorOnly: "편집자 이상만 스케줄을 실행할 수 있어요.",
   executed: "스케줄을 실행했어요",
   executeFailed: "스케줄 실행에 실패했어요",
   noneFound: "스케줄이 없어요.",

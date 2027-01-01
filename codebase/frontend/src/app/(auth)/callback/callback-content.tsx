@@ -14,7 +14,24 @@ import {
   CardContent,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useT } from "@/lib/i18n";
+import { useT, type TranslationKey } from "@/lib/i18n";
+
+/**
+ * 서버가 소셜 로그인 실패를 알리는 `?error=` 값(CLE-ACCT-SIGNIN-LOGIN 「에러 처리」) → 화면 문구. 주소는 누구나 바꿀 수
+ * 있으므로 표에 없는 값은 화면에 그리지 않고 기본 문구를 쓴다.
+ */
+const CALLBACK_ERROR_TO_I18N: Readonly<Record<string, TranslationKey>> = {
+  invalid_state: "auth.callback.errors.invalidState",
+  token_exchange_failed: "auth.callback.errors.tokenExchangeFailed",
+  email_required: "auth.callback.errors.emailRequired",
+  server_error: "auth.callback.errors.serverError",
+};
+
+function callbackErrorKey(error: string | undefined): TranslationKey {
+  return error !== undefined && Object.hasOwn(CALLBACK_ERROR_TO_I18N, error)
+    ? CALLBACK_ERROR_TO_I18N[error]
+    : "auth.callback.authFailedDefault";
+}
 
 /**
  * 소셜 로그인 콜백의 로그인 마무리. 액세스 토큰을 받지 못하면 `false` 다.
@@ -83,9 +100,7 @@ export function CallbackContent({ success, error }: CallbackContentProps) {
     <Card>
       <CardHeader className="text-center">
         <CardTitle>{t("auth.callback.authFailedTitle")}</CardTitle>
-        <CardDescription>
-          {error ?? t("auth.callback.authFailedDefault")}
-        </CardDescription>
+        <CardDescription>{t(callbackErrorKey(error))}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <Button asChild className="w-full">

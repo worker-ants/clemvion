@@ -11,11 +11,15 @@ This page walks through the three key screens of the product — the **sidebar**
       <li>Workflows</li>
       <li>Triggers</li>
       <li>Schedule</li>
+      <li>Web Chat</li>
       <li>Integration</li>
       <li>Knowledge Base</li>
+      <li>Procedure Books</li>
       <li>Model Settings</li>
       <li>Authentication</li>
       <li>Statistics</li>
+      <li>System Status</li>
+      <li>Agent Memory</li>
       <li>User Guide</li>
     </ul>
     <div className="mt-auto text-xs text-[hsl(var(--muted-foreground))]">Avatar · User</div>
@@ -43,11 +47,15 @@ The sidebar lists the product's **top-level menus** in order. The page you're cu
   {name: "Workflows", required: false, type: "List", description: "Manage workflows you've created. You can create, duplicate, and delete them here.", default: "-"},
   {name: "Triggers", required: false, type: "List", description: "The list of triggers that start workflows — manual, webhook, and schedule.", default: "-"},
   {name: "Schedule", required: false, type: "Schedule", description: "Register workflows to run periodically on a cron schedule.", default: "-"},
+  {name: "Web Chat", required: false, type: "Widget", description: "Create web chat widgets for your site, set their appearance, get the install script, and preview them.", default: "-"},
   {name: "Integration", required: false, type: "Integrations", description: "Stores auth settings for external services like HTTP, DB, mail, and MCP servers.", default: "-"},
   {name: "Knowledge Base", required: false, type: "Knowledge", description: "Manage document collections for AI Agent RAG. Supports both Vector and Graph modes.", default: "-"},
+  {name: "Procedure Books", required: false, type: "Procedures", description: "Manage and approve the procedures, tools, and guides that the SOP Agent follows.", default: "-"},
   {name: "Model Settings", required: false, type: "Model settings", description: "Configure the LLM providers (OpenAI · Anthropic · Local, …) your AI nodes call, and their default models and parameters.", default: "-"},
   {name: "Authentication", required: false, type: "Auth", description: "Issue API keys and tokens that external callers use to invoke your workflows.", default: "-"},
   {name: "Statistics", required: false, type: "Stats", description: "See run counts, success/failure ratios, and average total elapsed time.", default: "-"},
+  {name: "System Status", required: false, type: "Monitoring", description: "See waiting, active, and failed counts for the background job queues. The figures cover the whole system, not one workspace.", default: "-"},
+  {name: "Agent Memory", required: false, type: "Memory", description: "Browse and clean up persistent AI Agent memory by scope.", default: "-"},
   {name: "User Guide", required: false, type: "Manual", description: "The user manual you're reading right now.", default: "-"}
 ]} />
 

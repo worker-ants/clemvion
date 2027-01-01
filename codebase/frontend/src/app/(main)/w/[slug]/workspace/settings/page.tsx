@@ -47,30 +47,15 @@ import {
   type WorkspaceInvitationSummary,
   type WorkspaceMemberSummary,
 } from "@/lib/api/workspaces";
-import { serverErrorMessage } from "@/lib/api/server-error-messages";
+import {
+  resolveServerError,
+  serverErrorMessage,
+} from "@/lib/api/server-error-messages";
 import { useT } from "@/lib/i18n";
 import { formatDate } from "@/lib/utils/date";
 import { roleLabelKey } from "@/lib/utils/workspace";
 
 const ROLE_OPTIONS: WorkspaceRole[] = ["admin", "editor", "viewer"];
-
-/** Parse Nest-style error envelope: err.response.data.{code,message} | .error.{code,message}. */
-function parseApiError(err: unknown): { code?: string; message?: string } {
-  const e = err as {
-    response?: {
-      data?: {
-        code?: string;
-        message?: string;
-        error?: { code?: string; message?: string };
-      };
-    };
-  };
-  const data = e?.response?.data;
-  return {
-    code: data?.code ?? data?.error?.code,
-    message: data?.message ?? data?.error?.message,
-  };
-}
 
 export default function WorkspaceSettingsPage() {
   const t = useT();
@@ -663,7 +648,7 @@ function MembersTab({ workspaceId }: MembersTabProps) {
     },
     onError: (err: unknown) => {
       // 역할 변경의 `OWNER_REQUIRED` 는 관리자 역할을 주거나 빼는 요청에서만 난다(라우트 가드는 admin).
-      if (parseApiError(err).code === "OWNER_REQUIRED") {
+      if (resolveServerError(err).code === "OWNER_REQUIRED") {
         toast.error(t("workspace.adminRoleOwnerOnly"));
         return;
       }
@@ -1017,8 +1002,7 @@ function DangerZoneTab({
       await onAfterMutation({ switchAway: true });
     },
     onError: (err: unknown) => {
-      const parsed = parseApiError(err);
-      if (parsed.code === "SOLE_OWNER_CANNOT_LEAVE") {
+      if (resolveServerError(err).code === "SOLE_OWNER_CANNOT_LEAVE") {
         toast.error(t("workspace.dangerLeaveOnlyOwner"));
         return;
       }
@@ -1059,8 +1043,7 @@ function DangerZoneTab({
       await onAfterMutation({ switchAway: false });
     },
     onError: (err: unknown) => {
-      const parsed = parseApiError(err);
-      const code = parsed.code;
+      const { code } = resolveServerError(err);
       if (code === "OWNER_REQUIRED") {
         toast.error(t("workspace.transferOwnerOnlyOwner"));
       } else if (code === "TARGET_IS_SELF") {

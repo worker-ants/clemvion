@@ -8,8 +8,19 @@ import {
   integrationsApi,
   type ServiceDefinition,
 } from "@/lib/api/integrations";
+import { serverErrorMessage } from "@/lib/api/server-error-messages";
 import type { TFunction } from "@/lib/i18n";
 import { webhookReachedMessage } from "../../_shared/webhook-reached-message";
+
+/** 연결 테스트가 실패 결과를 돌려준 경우. `message` 는 테스트 결과 문구다. */
+class ProbeFailedError extends Error {}
+
+/** 요청 자체가 실패했으면 에러 봉투의 문구를 고른다(axios 의 영문 문구를 보이지 않는다). */
+function testErrorMessage(err: unknown, t: TFunction): string {
+  const fallback = t("integrations.validationFailed");
+  if (err instanceof ProbeFailedError) return err.message || fallback;
+  return serverErrorMessage(err, t, fallback);
+}
 
 interface TestStepProps {
   service: ServiceDefinition;
@@ -51,7 +62,7 @@ export function TestStep({
         credentials,
       });
       if (!result.success) {
-        throw new Error(result.message);
+        throw new ProbeFailedError(result.message);
       }
       return result;
     },
@@ -59,10 +70,7 @@ export function TestStep({
 
   useEffect(() => {
     if (!skipProbe && test.isError) {
-      onTestError(
-        (test.error as Error | undefined)?.message ??
-          t("integrations.validationFailed"),
-      );
+      onTestError(testErrorMessage(test.error, t));
     } else if (test.isSuccess) {
       onTestError(null);
     }
@@ -73,7 +81,7 @@ export function TestStep({
   const message = savedError
     ? savedError
     : test.isError
-      ? (test.error as Error | undefined)?.message
+      ? testErrorMessage(test.error, t)
       : null;
 
   return (
