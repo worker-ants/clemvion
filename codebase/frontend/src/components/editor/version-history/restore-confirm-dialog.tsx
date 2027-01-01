@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RotateCcw, X } from "lucide-react";
 import { workflowsApi } from "@/lib/api/workflows";
 import type { WorkflowVersionSummary } from "@/lib/api/workflows";
+import { serverErrorMessage } from "@/lib/api/server-error-messages";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import { stashRestoreClearedIntegrationRefs } from "@/lib/integrations/cleared-integration-refs";
@@ -35,7 +36,7 @@ export function RestoreConfirmDialog({ workflowId, version, onClose }: Props) {
       window.location.reload();
     },
     onError: (e: unknown) => {
-      setError(e instanceof Error ? e.message : t("editor.restoreFailedDefault"));
+      setError(serverErrorMessage(e, t, t("editor.restoreFailedDefault")));
     },
   });
 

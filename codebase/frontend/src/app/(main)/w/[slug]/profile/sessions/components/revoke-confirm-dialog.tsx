@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
+import { serverErrorMessage } from "@/lib/api/server-error-messages";
 import { useT } from "@/lib/i18n";
 import type { RevokeSessionPayload } from "@/lib/api/sessions";
 
@@ -64,11 +65,9 @@ export function RevokeConfirmDialog({
     try {
       await onConfirm(payload);
     } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : t("profile.sessions.revokeFailedToast");
-      setError(message);
+      setError(
+        serverErrorMessage(err, t, t("profile.sessions.revokeFailedToast")),
+      );
     }
   }
 

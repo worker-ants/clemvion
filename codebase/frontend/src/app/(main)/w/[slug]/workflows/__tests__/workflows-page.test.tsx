@@ -155,6 +155,49 @@ describe("WorkflowsPage — 검색 · 태그 디바운스와 주소", () => {
     expect(mockReplace).toHaveBeenCalledWith("/workflows");
   });
 
+  // 입력 직후 다른 화면으로 가면 타이머가 이동 중에 돈다. 같은 주소로 가는 `router.replace` 도 그 이동을 취소한다.
+  it("1페이지에서 입력하면 조회만 바꾸고 주소는 건드리지 않는다", async () => {
+    await renderPage();
+
+    fireEvent.change(screen.getByPlaceholderText("Search workflows..."), {
+      target: { value: "sales" },
+    });
+    await advance(1000);
+
+    expect(workflowsApi.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: "sales", page: "1" }),
+    );
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("조건 초기화는 검색어와 태그를 기다리지 않고 비우고 주소를 한 번만 바꾼다", async () => {
+    currentSearchParams = new URLSearchParams("page=2");
+    setListResponse(emptyPage(0));
+    await renderPage();
+    fireEvent.change(screen.getByPlaceholderText("Search workflows..."), {
+      target: { value: "sales" },
+    });
+    fireEvent.change(screen.getByTestId("workflow-tag-filter"), {
+      target: { value: "vip" },
+    });
+    await advance(300);
+    await advance(0); // 확정된 조건의 조회가 끝나 빈 상태와 초기화 버튼이 뜬다.
+    expect(vi.mocked(workflowsApi.list).mock.lastCall?.[0]).toMatchObject({
+      search: "sales",
+      tag: "vip",
+    });
+    mockReplace.mockClear();
+
+    fireEvent.click(screen.getByRole("button", { name: /reset/i }));
+    await advance(0);
+    const params = vi.mocked(workflowsApi.list).mock.lastCall?.[0];
+    expect(params).not.toHaveProperty("search");
+    expect(params).not.toHaveProperty("tag");
+
+    await advance(1000);
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+  });
+
   it("입력했다가 300ms 안에 지우면 주소를 바꾸지 않는다", async () => {
     currentSearchParams = new URLSearchParams("page=2");
     await renderPage();

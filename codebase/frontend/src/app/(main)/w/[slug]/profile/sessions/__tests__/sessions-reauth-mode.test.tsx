@@ -263,3 +263,23 @@ describe("SessionsPanel 계정 재인증 입력", () => {
     ).toBeDisabled();
   });
 });
+
+// 인라인 오류가 axios 의 영문 문구를 그대로 보이던 문제(CLE-T-PRB4D3).
+describe("SessionsPanel 로그아웃 확인 창의 오류 문구", () => {
+  it.each([
+    ["에러 봉투의 문구", apiError(500, "SOME_CODE"), "m"],
+    [
+      "응답이 없으면 기본 문구",
+      new Error("Network Error"),
+      sessions.revokeFailedToast,
+    ],
+  ])("%s를 보인다", async (_label, error, expected) => {
+    revokeOthers.mockRejectedValue(error);
+    const dialog = await openRevokeWith(false);
+    typePassword(dialog);
+    await submitAndSettle(dialog);
+    expect(dialog.getByRole("alert")).toHaveTextContent(
+      new RegExp(`^${expected}$`),
+    );
+  });
+});

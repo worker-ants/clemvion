@@ -80,7 +80,8 @@ vi.mock("@/lib/stores/sidebar-store", () => ({
 
 // ─── i18n mock — passthrough key as label ────────────────────────────────
 vi.mock("@/lib/i18n", () => ({
-  useT: () => (key: string) => key,
+  useT: () => (key: string, params?: Record<string, unknown>) =>
+    params ? `${key} ${Object.values(params).join(" ")}` : key,
 }));
 
 // ─── workspace API mock ───────────────────────────────────────────────────
@@ -460,4 +461,54 @@ describe("Sidebar — 알림 벨의 접근 가능한 이름", () => {
       /sidebar\.notifications.*1/,
     );
   });
+});
+
+// 접힌 상태에서는 접기 버튼이 아이콘뿐이고 사용자 메뉴 버튼이 이니셜뿐이었다(CLE-T-2XVN62).
+describe("Sidebar — 접기 · 사용자 메뉴 버튼의 접근 가능한 이름", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockNotifResponse([]);
+  });
+
+  afterEach(() => {
+    sidebarState.collapsed = false;
+  });
+
+  async function renderSidebar(collapsed: boolean) {
+    sidebarState.collapsed = collapsed;
+    await act(async () => {
+      render(<Sidebar />, { wrapper: createWrapper() });
+    });
+  }
+
+  it.each([
+    ["접힌", true, "sidebar.expand", "false"],
+    ["펼친", false, "sidebar.collapse", "true"],
+  ])(
+    "%s 상태의 접기 버튼은 누르면 할 일을 이름으로 갖고 펼침 여부를 알린다",
+    async (_label, collapsed, name, expanded) => {
+      await renderSidebar(collapsed);
+      expect(screen.getByRole("button", { name })).toHaveAttribute(
+        "aria-expanded",
+        expanded,
+      );
+    },
+  );
+
+  it.each([
+    ["접힌", true],
+    ["펼친", false],
+  ])(
+    "%s 상태의 사용자 메뉴 버튼은 메뉴임을 이름으로 알리고 열림 여부를 알린다",
+    async (_label, collapsed) => {
+      await renderSidebar(collapsed);
+      const button = screen.getByRole("button", {
+        name: "sidebar.aria.userMenu Test User",
+      });
+      expect(button).toHaveAttribute("aria-expanded", "false");
+
+      fireEvent.click(button);
+      expect(button).toHaveAttribute("aria-expanded", "true");
+    },
+  );
 });

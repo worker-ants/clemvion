@@ -30,22 +30,6 @@ interface EmbeddingTestButtonProps {
   currentDimension?: number | null;
 }
 
-interface ProbeError {
-  isAxiosError?: boolean;
-  response?: { data?: { message?: string; error?: { message?: string } } };
-  message?: string;
-}
-
-function extractMessage(err: unknown): string {
-  const e = err as ProbeError;
-  return (
-    e?.response?.data?.error?.message ??
-    e?.response?.data?.message ??
-    e?.message ??
-    "Unknown error"
-  );
-}
-
 export function EmbeddingTestButton({
   llmConfigId,
   embeddingModelConfigId,
@@ -119,7 +103,7 @@ function renderResult({
         <X className="mt-0.5 h-3 w-3 shrink-0" />
         <span>
           {t("knowledgeBases.embeddingTestFailed", {
-            message: serverErrorMessage(mutation.error, t, extractMessage(mutation.error)),
+            message: serverErrorMessage(mutation.error, t, t("errors.generic")),
           })}
         </span>
       </p>

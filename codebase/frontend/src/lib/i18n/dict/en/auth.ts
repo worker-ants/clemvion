@@ -187,6 +187,15 @@ export const auth: Dict["auth"] = {
     pleaseWait: "Please wait while we complete your sign in.",
     authFailedTitle: "Authentication Failed",
     authFailedDefault: "An unexpected error occurred during authentication.",
+    errors: {
+      invalidState: "This sign-in request has expired or was already used. Please sign in again.",
+      tokenExchangeFailed:
+        "We couldn't verify your sign-in with the provider. Please try again in a moment.",
+      emailRequired:
+        "The provider didn't share your email address. Make your email visible in your provider account, or sign in another way.",
+      serverError:
+        "The server couldn't complete your sign-in. Try again in a moment, and contact your administrator if it keeps failing.",
+    },
     tryAgain: "Try Again",
     backToLogin: "Back to Sign In",
   },

@@ -38,7 +38,7 @@ In SaaS, the plan defines a **concurrent execution cap** and a per-minute rate. 
 
 ## Q9. How do I stop a running workflow?
 
-During a run, the header Run button becomes `Stop`. Clicking it records the run as `cancelled`. Remember: already-called external APIs can't be undone. If recovery matters, wire compensating logic into an `error` port ahead of time.
+During a run, the header Run button is disabled and shows `Running...`, and a separate `Stop` button appears to its left (editors and above). Clicking `Stop` records the run as `cancelled`. Remember: already-called external APIs can't be undone. If recovery matters, wire compensating logic into an `error` port ahead of time.
 
 ## Q10. Can I roll back to an earlier version?
 
