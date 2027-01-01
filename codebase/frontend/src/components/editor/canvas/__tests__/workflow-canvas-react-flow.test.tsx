@@ -179,8 +179,16 @@ describe("WorkflowCanvas — 실제 React Flow 와 편집기 스토어", () => {
     useNodeDefinitionsStore.setState({
       status: "ready",
       error: null,
-      order: ["code", "manual_trigger"],
-      definitions: { code: definition("code"), manual_trigger: definition("manual_trigger") },
+      order: ["code", "manual_trigger", "loop"],
+      definitions: {
+        code: definition("code"),
+        manual_trigger: definition("manual_trigger"),
+        loop: {
+          ...definition("loop"),
+          isContainer: true,
+          outputs: [{ id: "body", label: "Body", type: "data" }],
+        },
+      },
     });
   });
   afterEach(cleanup);
@@ -279,6 +287,42 @@ describe("WorkflowCanvas — 실제 React Flow 와 편집기 스토어", () => {
       expect(nodeSearchInput()).not.toBeInTheDocument();
     },
   );
+
+  /** 컨테이너 `l` 의 body 포트에서 자식 `child` 로 이은 그래프에 따로 선 노드 `free` 를 둔다. */
+  const renderContainer = (selected: { container?: boolean; free?: boolean }) =>
+    renderCanvas(
+      [
+        node("l", "loop", 0, selected.container),
+        { ...node("child", "code", 300), data: { type: "code", label: "child", config: {}, containerId: "l" } },
+        node("free", "code", 600, selected.free),
+      ],
+      [{ ...edge("l", "child"), sourceHandle: "body", targetHandle: "in" }],
+    );
+
+  it("자식 있는 컨테이너만 Delete 하면 확인 창을 열고 아무것도 지우거나 기록하지 않는다", async () => {
+    await renderContainer({ container: true });
+
+    await pressDelete();
+
+    expect(store().pendingContainerDelete).toMatchObject({ id: "l", childCount: 1 });
+    expect(store().nodes.map((n) => n.id)).toEqual(["l", "child", "free"]);
+    expect(store().edges.map((e) => e.id)).toEqual(["l-child"]);
+    expect(store().undoStack).toHaveLength(0);
+  });
+
+  it("컨테이너와 일반 노드를 함께 Delete 하면 일반 노드만 지우고 실행 취소로 되돌린다", async () => {
+    await renderContainer({ container: true, free: true });
+
+    await pressDelete();
+
+    expect(store().pendingContainerDelete).toMatchObject({ id: "l" });
+    expect(store().nodes.map((n) => n.id)).toEqual(["l", "child"]);
+    expect(store().edges.map((e) => e.id)).toEqual(["l-child"]);
+    expect(store().undoStack).toHaveLength(1);
+
+    act(() => store().undo());
+    expect(store().nodes.map((n) => n.id)).toEqual(["l", "child", "free"]);
+  });
 
   it("Delete 로 노드를 지우면 연결된 엣지도 지우고 실행 취소로 되돌린다", async () => {
     await renderCanvas(
