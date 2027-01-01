@@ -207,6 +207,15 @@ class WithheldFilesTest(unittest.TestCase):
         self.assertEqual(self._withheld(infos, 4000), ["b.py"])
         self.assertEqual(self._withheld(infos, 0, max_file=2000), ["b.py"])
 
+    def test_file_without_a_diff_when_the_diffs_alone_overrun_the_cap(self):
+        text, named = _harness.run_in_orchestrator(_PREAMBLE, """
+            infos = [info("big.py", diff("big.py", 900)), info("nodiff.py", "", "y = 2\\n" * 5)]
+            emit(orch.build_files_section(infos, 10**7, 3000))
+        """)
+        self.assertIn("nodiff.py", text)  # 섹션은 남고 내용만 빠진 경우다
+        self.assertNotIn("y = 2", text)
+        self.assertEqual(named, ["big.py", "nodiff.py"])
+
     def test_whole_diff_without_surrounding_content_is_not_withheld(self):
         infos = '[info("a.py", diff("a.py", 5), "x = 1\\n" * 5000)]'
         self.assertEqual(self._withheld(infos, 4000), [])
@@ -318,6 +327,20 @@ class IncompleteReportIsNotDoneTest(unittest.TestCase):
     def test_a_withheld_file_nobody_opened_does_not_count(self):
         self._write("security", skip_files=self.state["read_checks"]["security"]["direct_files"][:1])
         self.assertEqual(self._verdicts()[:3], (False, False, False))
+
+    def test_the_state_buckets_keep_an_unfinished_role_pending(self):
+        self._write("security", skip_pages=[1])
+        self._write("scope")
+        for flag in ("--sync-from-disk", "--summary-state"):
+            with self.subTest(flag):
+                cli = subprocess.run([sys.executable, str(ORCH), flag, str(self.sd)],
+                                     cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=60)
+                self.assertEqual(cli.returncode, 0, cli.stderr)
+                state = json.loads((self.sd / "_retry_state.json").read_text(encoding="utf-8"))
+                self.assertEqual((state["agents_success"], state["agents_pending"]),
+                                 (["scope"], ["security"]))
+            # 다음 flag 가 앞 결과에 기대지 않게 준비 시점 상태로 되돌린다.
+            (self.sd / "_retry_state.json").write_text(json.dumps(self.state), encoding="utf-8")
 
     def test_an_optional_role_that_stopped_early_blocks_submission_too(self):
         self._write("security")
