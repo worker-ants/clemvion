@@ -7,6 +7,7 @@ import {
 import { Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import type { Job } from 'bullmq';
+import { errorMessage } from '../../../common/utils/error-message';
 import { sanitizeLastErrorMessage } from '../../../shared/utils/sanitize-error-message';
 import {
   incompleteReplyError,
@@ -57,33 +58,37 @@ export class AgentMemoryExtractionProcessor
 
   /**
    * 이 큐의 작업 id 는 범위마다 하나다. 실패한 작업이 남아 있으면 같은 범위의 새 작업이 등록되지 않으므로
-   * 워커가 뜰 때 지운다. 여러 워커가 함께 떠도 남은 것만 지운다.
+   * 워커가 뜰 때 모두 지운다. 지금 넣는 작업은 `removeOnFail` 로 스스로 지워지므로 그 옵션 없이 들어간 예전
+   * 작업이 대상이다. 여러 워커가 함께 떠도 남은 것만 지운다.
    */
   private async removeFailedJobs(): Promise<void> {
     try {
       const removed = await this.queue.clean(0, 0, 'failed');
       this.logger.log(`실패한 메모리 추출 작업 ${removed.length}건을 지웠다`);
     } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err);
+      const reason = errorMessage(err);
       this.logger.warn(
         `실패한 메모리 추출 작업을 지우지 못했다: ${sanitizeLastErrorMessage(reason)}`,
       );
     }
   }
 
-  /** 재시도를 모두 쓴 작업만 남긴다. 그 구간의 추출은 포기한다. 대화 본문은 적지 않는다. */
+  /**
+   * 더 시도하지 않는 작업만 남긴다. 그 구간의 추출은 포기한다. 대화 본문은 적지 않는다.
+   *
+   * 멈춘 작업으로 판정되면 시도 횟수가 남아도 포기하므로 횟수를 세지 않고 `finishedOn` 을 본다.
+   */
   @OnWorkerEvent('failed')
   onFailed(job: Job<AgentMemoryExtractionJob> | undefined, err: Error): void {
-    const reason = sanitizeLastErrorMessage(err?.message ?? String(err));
+    const reason = sanitizeLastErrorMessage(errorMessage(err));
     if (!job) {
       this.logger.warn(`메모리 추출 실패 (작업 정보 없음): ${reason}`);
       return;
     }
-    const maxAttempts = job.opts?.attempts ?? 1;
-    if (job.attemptsMade < maxAttempts) return;
+    if (!job.finishedOn) return;
     this.logger.warn(
       `메모리 추출을 포기한다 — workspace=${job.data?.workspaceId} scope=${job.data?.scopeKey} ` +
-        `attempt=${job.attemptsMade}/${maxAttempts}: ${reason}`,
+        `attempt=${job.attemptsMade}/${job.opts?.attempts ?? 1}: ${reason}`,
     );
   }
 

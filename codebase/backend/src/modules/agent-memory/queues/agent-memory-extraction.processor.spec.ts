@@ -4,7 +4,7 @@ import type {
   AgentMemoryExtractionJob,
   ExtractionTurnSnapshot,
 } from './agent-memory-extraction.queue';
-import type { Job } from 'bullmq';
+import { UnrecoverableError, type Job } from 'bullmq';
 
 function makeJob(
   data: Partial<AgentMemoryExtractionJob>,
@@ -86,11 +86,17 @@ describe('AgentMemoryExtractionProcessor (spec §3, AGM-04)', () => {
 
   describe('끝내 실패한 작업', () => {
     let warn: jest.SpyInstance;
-    const failedJob = (attemptsMade: number, attempts?: number) =>
+    /** BullMQ 는 더 시도하지 않을 작업에만 `finishedOn` 을 채운다. */
+    const failedJob = (
+      attemptsMade: number,
+      attempts?: number,
+      finishedOn?: number,
+    ) =>
       ({
         ...makeJob({}),
         attemptsMade,
         opts: { attempts },
+        finishedOn,
       }) as Job<AgentMemoryExtractionJob>;
 
     beforeEach(() => {
@@ -99,7 +105,7 @@ describe('AgentMemoryExtractionProcessor (spec §3, AGM-04)', () => {
     afterEach(() => warn.mockRestore());
 
     it('마지막 시도에서 실패하면 범위와 사유를 남기고 대화 본문은 남기지 않는다', () => {
-      processor.onFailed(failedJob(3, 3), new Error('모델 호출 실패'));
+      processor.onFailed(failedJob(3, 3, 1), new Error('모델 호출 실패'));
 
       expect(warn).toHaveBeenCalledTimes(1);
       const line = String(warn.mock.calls[0][0]);
@@ -116,8 +122,29 @@ describe('AgentMemoryExtractionProcessor (spec §3, AGM-04)', () => {
     });
 
     it('시도 횟수를 정하지 않은 작업은 첫 실패를 남긴다', () => {
-      processor.onFailed(failedJob(1), new Error('모델 호출 실패'));
+      processor.onFailed(
+        failedJob(1, undefined, 1),
+        new Error('모델 호출 실패'),
+      );
       expect(warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('시도 횟수가 남아도 큐가 포기한 작업은 남긴다', () => {
+      processor.onFailed(
+        failedJob(1, 3, 1),
+        new UnrecoverableError('job stalled more than allowable limit'),
+      );
+      expect(String(warn.mock.calls[0][0])).toContain('job stalled');
+    });
+
+    it('사유에 든 비밀값을 가린다', () => {
+      processor.onFailed(
+        failedJob(3, 3, 1),
+        new Error('401 Authorization: Bearer sk-test-1234567890'),
+      );
+      const line = String(warn.mock.calls[0][0]);
+      expect(line).toContain('401');
+      expect(line).not.toContain('sk-test-1234567890');
     });
 
     it('작업 정보가 없어도 사유를 남긴다', () => {
