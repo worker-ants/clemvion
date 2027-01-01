@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS"
 title: "응답 자격 증명 마스킹"
 type: "convention"
-version: 23
+version: 24
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "6fb13e758d719ead93d5c30b026e72a35937e1c662a593832ebaa3cf86b9d493"
+content_hash: "fed00d257016b9b25d5fddac48ac2dfce4379893029b94151d1260db22e70f61"
 read_as: "approved_fallback"
-task: "CLE-T-1E6YFR"
+task: "CLE-T-E81XY8"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/5-system/14-external-interaction-api.md", "spec/5-system/6-websocket-protocol.md", "spec/conventions/egress-masking.md"]
-mirror_sha256: "c03463684926b4bf4a8d457e31f7c133502e1388c4116dd14b81f859d3cc3b79"
-etag: "sha256-1171d218f1dfd261bb00f5d2360824728e19734a56b963a8883fde10d998dd31"
+mirror_sha256: "27aa372d14ac503cd5ff95be7a681daed544b6a2280a79b08e9abfc025c27c94"
+etag: "sha256-8d8fade22e791e29050bfe27abecd5f75c89474e0a40de98aa80321a032fe7a1"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/egress-masking.md`, `spec/5-system/14-external-interaction-api.md` (R17 의 마스킹 정책 부분), `spec/5-system/6-websocket-protocol.md` (§4.1 값-패턴 마스킹 캐비엇, `llmCalls` strip Rationale), `spec/2-navigation/14-execution-history.md` (R-5 의 설정 에코 보안 trade-off) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -36,7 +36,7 @@ etag: "sha256-1171d218f1dfd261bb00f5d2360824728e19734a56b963a8883fde10d998dd31"
 
 - **비대상: 필드 마스킹(`***<last4>`).** 인증 설정·모델 설정 응답 DTO 가 저장된 자격 증명 필드를 끝 네 글자만 보이게 가리는 필드 단위 정책은 이 문서의 대상이 아니다. 기준은 [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) 과 [트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md) 의 마스킹·노출 정책이다. 이 문서는 나가는 페이로드를 훑어 값 패턴과 키 이름으로 바꾸는 메커니즘만 다룬다. 둘 다 "마스킹" 이라 혼동하기 쉬워 적어 둔다([시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md) 도 같은 콜아웃을 둔다). 트리거 응답의 마지막 오류 필드는 필드 마스킹이 아니라 이 문서의 응답 마스킹(값 패턴 판정)이다(§3.10).
 - **비대상: 로그 마스킹.** 서버 로그에 자격 증명이 남지 않게 하는 규칙은 [로깅과 헬스 체크](../CLE-OBS/CLE-OBS-LOGGING.md) 가 정한다.
-- **인접 정책: 알려진 비밀 치환.** 프로바이더 API 클라이언트가 실패 원문에서 그 호출의 시크릿 평문을 지우는 일은 나가는 시점 마스킹이 아니다. 경계는 §1.1, 동작은 [시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 14 와 [채팅 채널 어댑터 규약 「규칙」](../CLE-CHAT/CLE-CHAT-ADAPTER.md#규칙) 10 이 정한다.
+- **인접 정책: 알려진 비밀 치환.** 채널 프로바이더 API 클라이언트가 자기가 만든 실패 문장에서 그 호출의 시크릿 평문을 지우는 일은 나가는 시점 마스킹이 아니다. 경계는 §1.1, 동작은 [채팅 채널 어댑터 규약 「규칙」](../CLE-CHAT/CLE-CHAT-ADAPTER.md#규칙) 10 이 정한다.
 - **네트워크 egress 와 무관하다.** [통합 노드 공통](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md) 의 사설망 차단(SSRF guard)이 말하는 egress 는 나가는 네트워크 목적지 제한이다. 이 문서의 egress 는 응답·이벤트 페이로드가 나가는 시점을 뜻한다. 같은 단어가 두 도메인에 있다.
 
 ## 규칙
@@ -62,7 +62,7 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 - 내부 소비처(LLM 컨텍스트 주입, park 할 때 저장하는 대화 스레드 스냅샷 `Execution.conversation_thread`, Background 본문)는 원문 텍스트를 그대로 쓴다.
 - DB `Execution.error` 도 원문을 보존한다. 서버 로그와 사후 디버깅의 진실을 남기기 위해서다.
 - 저장 시점(append) 마스킹은 채택하지 않는다. 이유는 Rationale "egress-only 를 택한 이유" 에 있다. DB 에 쌓인 원문을 줄이는 것(append 시점 마스킹)은 데이터 최소화가 요구될 때 다룰 후속 항목이다.
-- **시크릿 저장소 평문은 보존하는 원문에 들지 않는다.** 시크릿 저장소에서 푼 평문(봇 토큰 등)은 DB 와 로그에 닿으면 안 된다([시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 14). 그래서 채팅 채널의 프로바이더 API 클라이언트(Slack · Discord · Telegram)는 실패 원문을 돌려주거나 로그에 남기기 전에 그 호출에 쓴 평문을 지운다. 이 일을 알려진 비밀 치환이라 부르고 동작은 [채팅 채널 어댑터 규약 「규칙」](../CLE-CHAT/CLE-CHAT-ADAPTER.md#규칙) 10 이 정한다. 값 패턴을 추측하지 않아 Rationale 「egress-only 를 택한 이유」 가 걱정한 오탐이 없다. 값 패턴 마스킹은 지금처럼 저장할 때 하지 않는다(2026-10-05, NERV Task `CLE-T-H0GF4K`).
+- **시크릿 저장소 평문은 보존하는 원문에 들지 않는다.** 시크릿 저장소에서 푼 평문(봇 토큰 등)은 DB 와 로그에 닿으면 안 된다([시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 14). 그래서 채팅 채널의 프로바이더 API 클라이언트(Slack · Discord · Telegram)는 자기가 만든 실패 문장을 돌려주거나 로그에 남기기 전에 그 호출에 쓴 평문을 지운다. 이 일을 알려진 비밀 치환이라 부른다. 동작은 [채팅 채널 어댑터 규약 「규칙」](../CLE-CHAT/CLE-CHAT-ADAPTER.md#규칙) 10 이 정한다. 예외로 채널 프로바이더가 돌려준 4xx 본문은 지우는 대상이 아니라서 평문이 실려 오면 원문에 남는다. 값 패턴을 추측하지 않아 Rationale 「egress-only 를 택한 이유」 가 걱정한 오탐이 없다. 값 패턴 마스킹은 지금처럼 저장할 때 하지 않는다(2026-10-05, NERV Task `CLE-T-H0GF4K`).
 - **통합의 마지막 에러는 다른 결정이다.** 통합 행의 `last_error` 는 암호화해 저장한다([통합 데이터 모델](../CLE-INT/CLE-INT-DATA.md)). MCP `tools/call` 실패로 남는 `last_error` 는 저장 전에 `sanitizeMcpErrorMessage` 로 자격 증명 모양을 가린 뒤 암호화한다. MCP 진단(`mcpDiagnostics.errors`)의 에러 메시지도 같은 함수로 저장 전에 가린다([MCP 클라이언트 — 에러 처리](../CLE-INT/CLE-INT-MCP-ERROR.md)). `last_error` 는 통합 행의 열이고 진단은 노드 출력 `meta` 에 남는 별개 기록이다. 모두 그 문서들의 결정이고 이 문서의 egress-only 와 별개다.
 - **SOP 절차 추적도 다른 결정이다.** 추적 이벤트 `data` 는 저장 전에 [이름으로 가리는 값](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#이름으로-가리는-값)의 규칙과 `deepRedactSecrets` 로 가린다. 발행과 조회 응답에서는 그 값을 한 번 더 가린다(마커는 규칙 5 를 따른다). 이름으로 가리는 규칙은 조회 응답에서만 다시 건다. [시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md) 결과의 `turns` 와 [승인 요청](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#자격-증명은-가려서-보인다)의 `action` 사본도 저장 전에 같은 규칙으로 가린다. 범위와 근거는 [실행 표면 §3.12](CLE-API-EGRESS-SURFACE.md#312-sop-절차-추적)에 있다.
 
