@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK"
 title: "절차집"
 type: "feature"
-version: 24
+version: 25
 status: "approved"
 requirements: ["REQ-SOPBOOK-001", "REQ-SOPBOOK-002", "REQ-SOPBOOK-003", "REQ-SOPBOOK-004", "REQ-SOPBOOK-005", "REQ-SOPBOOK-006", "REQ-SOPBOOK-007", "REQ-SOPBOOK-008", "REQ-SOPBOOK-009", "REQ-SOPBOOK-010", "REQ-SOPBOOK-011", "REQ-SOPBOOK-012", "REQ-SOPBOOK-013", "REQ-SOPBOOK-014", "REQ-SOPBOOK-015", "REQ-SOPBOOK-016", "REQ-SOPBOOK-017", "REQ-SOPBOOK-018", "REQ-SOPBOOK-019", "REQ-SOPBOOK-020", "REQ-SOPBOOK-021", "REQ-SOPBOOK-022", "REQ-SOPBOOK-023", "REQ-SOPBOOK-024", "REQ-SOPBOOK-025", "REQ-SOPBOOK-026", "REQ-SOPBOOK-027", "REQ-SOPBOOK-028", "REQ-SOPBOOK-029", "REQ-SOPBOOK-030", "REQ-SOPBOOK-031", "REQ-SOPBOOK-032", "REQ-SOPBOOK-033", "REQ-SOPBOOK-034", "REQ-SOPBOOK-035", "REQ-SOPBOOK-036", "REQ-SOPBOOK-037", "REQ-SOPBOOK-038", "REQ-SOPBOOK-039", "REQ-SOPBOOK-040", "REQ-SOPBOOK-041", "REQ-SOPBOOK-042", "REQ-SOPBOOK-043", "REQ-SOPBOOK-044", "REQ-SOPBOOK-045", "REQ-SOPBOOK-046", "REQ-SOPBOOK-047", "REQ-SOPBOOK-048", "REQ-SOPBOOK-049", "REQ-SOPBOOK-050", "REQ-SOPBOOK-051", "REQ-SOPBOOK-052", "REQ-SOPBOOK-053", "REQ-SOPBOOK-054", "REQ-SOPBOOK-055"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "95beb57c2b62cb33fe7fe33284a632fbc97ebe9ff237bd15fae1d7be1c131afd"
+content_hash: "6ad3c56a3a29ccfac81c1391a7fd1ad16d326ca14060d0da2accda3071afd7fb"
 read_as: "approved_fallback"
-task: "CLE-T-46Z95R"
+task: "CLE-T-3EXKX8"
 source_paths: []
-mirror_sha256: "a178119dec98970e5ddb5c866ad80993806e4baeb86f5d1593d9e4b51f0dd6da"
-etag: "sha256-ce9116c4656826506c8b0ee9e4044b9ee9874d40855f6c55ba686e3f975d926a"
+mirror_sha256: "662b3a2c798423e8edb1d3c7d997291eb262ff93b79d1f52f31b4f4e0bc2dba1"
+etag: "sha256-08e5aaed781f1d099aa2e8a2e86af86f0a5576c82a152a15826396e3fe81e7c2"
 ---
 ## 개요
 
@@ -157,7 +157,7 @@ flowchart LR
 - REQ-SOPBOOK-011 WHEN 승인할 정의를 컴파일하면 THE SYSTEM SHALL 작성자 정의와 상관없이 「해당 없음」 개념(`NONE`)을 개념 목록에 넣는다.
 - REQ-SOPBOOK-012 WHEN 승인 검증을 돌리면 THE SYSTEM SHALL 연결 · 외부 API · LLM · 임베딩 모델을 부르지 않고 정의, 서버의 operation 메타데이터, 서버 설정 `SOP_RELATION_MAX_HOPS` 만으로 판정한다.
 - REQ-SOPBOOK-013 WHEN 승인을 요청한 초안의 승인 검증에 오류가 하나라도 있으면 THE SYSTEM SHALL 422 `PROCEDURE_BOOK_CHECK_FAILED` 와 검증 결과로 거절하고 승인 버전을 만들지 않는다.
-- REQ-SOPBOOK-014 WHEN 승인을 요청한 초안의 승인 검증에 오류가 없고 임베딩을 계산하면 THE SYSTEM SHALL 정의 원본 · 컴파일 결과 · 쓰는 서비스 유형 · 남은 경고 · 개념 · 진입 절차 · 안내 문서 임베딩 · 그 임베딩 설정 ID · 모델 · 승인자 · 승인 시각을 다음 번호의 승인 버전으로 저장한다.
+- REQ-SOPBOOK-014 WHEN 승인을 요청한 초안의 승인 검증에 오류가 없고 임베딩을 계산하면 THE SYSTEM SHALL 정의 원본 · 컴파일 결과 · 쓰는 서비스 유형 · 남은 경고([승인 검증 결과의 한도](CLE-SOP-BOOK-UI-API.md#승인-검증-결과의-한도)까지) · 남은 경고의 전체 수 · 개념 · 진입 절차 · 안내 문서 임베딩 · 그 임베딩 설정 ID · 모델 · 승인자 · 승인 시각을 다음 번호의 승인 버전으로 저장한다.
 - REQ-SOPBOOK-015 WHEN 승인을 다시 요청한 `draft_revision` 을 최신 승인 버전이 승인했고 그 버전의 임베딩 설정 · 모델이 지금 워크스페이스 기본 임베딩 설정과 같으면 THE SYSTEM SHALL 새 버전을 만들지 않고 그 승인 버전을 돌려준다.
 - REQ-SOPBOOK-016 WHEN 승인 버전을 저장하면 THE SYSTEM SHALL 그 행을 다시 고치지 않고 절차집을 지울 때만 함께 지운다.
 - REQ-SOPBOOK-017 WHEN `returns: data` 인 도구 계약에 바인딩이 없으면 THE SYSTEM SHALL 승인 검증 오류로 승인을 막는다.

@@ -2,23 +2,23 @@
 id: "CLE-SOP-BOOK-UI-API"
 title: "절차집 — API 요청 · 응답 · 에러"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-UI"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-UI"]
 area: "CLE-SOP"
-content_hash: "d6d926863bf9eb921ff2088c6857ec11b36922a97b9b5402b04ef47c12df13a4"
+content_hash: "e1b15287853cfeea3e1172d80e75b8db9c46f443860f516e31d2231992540589"
 read_as: "approved_fallback"
-task: "CLE-T-46Z95R"
+task: "CLE-T-3EXKX8"
 source_paths: []
-mirror_sha256: "3aad2dfc5faa70007f5b144a62aa51764f33900f9a9feb5b3a79ad6491e4727e"
-etag: "sha256-8e9dc37a9f70e1607bd799e26c64ca2501f0cfac274b0855c008fb8fe5d84a91"
+mirror_sha256: "6f189df019cd02a9491d6224a2b62d491310970515b1910652df75f70d29f2a5"
+etag: "sha256-6992aa3c232588114a72e1a9a288547e684906f67e24b8ce53cc6951365f9e98"
 ---
 ## 개요
 
-[절차집](CLE-SOP-BOOK.md)의 1단계 REST API 를 정한다. 경로와 역할, 요청 본문, 응답 모양, 에러 코드, YAML 가져오기 한도를 다룬다. 상위 문서는 [화면과 API](CLE-SOP-BOOK-UI.md)이고 맡는 요구사항은 그 문서의 [하위 문서](CLE-SOP-BOOK-UI.md#하위-문서) 절에 있다.
+[절차집](CLE-SOP-BOOK.md)의 1단계 REST API 를 정한다. 경로와 역할, 요청 본문, 응답 모양, 에러 코드, 응답에 싣는 양의 한도, YAML 가져오기 한도를 다룬다. 상위 문서는 [화면과 API](CLE-SOP-BOOK-UI.md)이고 맡는 요구사항은 그 문서의 [하위 문서](CLE-SOP-BOOK-UI.md#하위-문서) 절에 있다.
 
 정의 필드의 뜻은 [정의 형식](CLE-SOP-BOOK-SCHEMA.md), 검증 결과의 모양은 [승인 검증](CLE-SOP-BOOK-CHECK.md)에 있다.
 
@@ -86,11 +86,30 @@ etag: "sha256-8e9dc37a9f70e1607bd799e26c64ca2501f0cfac274b0855c008fb8fe5d84a91"
 - `latestVersion.usesKnowledgeBase` 는 그 버전에 [지식 저장소에서 찾는 계약](CLE-SOP-BOOK-SCHEMA.md#안내-문서-검색-계약의-출처-source)이 있으면 `true` 다. 노드 설정 화면이 [지식 저장소 묶음](../CLE-NODE-AI/CLE-NODE-SOP-KB.md#설정-화면)을 보일지 정할 때 쓴다.
 - `latestVersion.workflowLabels` 는 그 버전의 [워크플로우 바인딩](CLE-SOP-BOOK-SCHEMA-BINDING.md#워크플로우)에 나오는 이름표다. 절차집에 나오는 순서이고 같은 이름표는 한 번만 싣는다. 노드 설정 화면이 [워크플로우 묶음](../CLE-NODE-AI/CLE-NODE-SOP-WF.md#설정-화면)의 칸을 그릴 때 쓴다.
 - `sharedTemplate` 은 공유 템플릿으로 만든 절차집에 `{ name, publishVersion, currentPublishVersion }` 으로 싣고 나머지는 `null` 이다. 값의 뜻은 [SOP 절차집 템플릿 공유 「API」](CLE-SOP-TEMPLATE.md#api)에 있다. 기본 템플릿의 키는 지금처럼 `templateKey` 에 싣는다.
-- 저장 · 가져오기 · 불러오기 응답은 상세에 `check`(검증 결과)를 더한다. 검증 응답은 검증 결과 하나다([승인 검증 「결과 형식」](CLE-SOP-BOOK-CHECK.md#결과-형식)).
+- 저장 · 가져오기 · 불러오기 응답은 상세에 `check`(검증 결과)를 더한다. 검증 응답은 검증 결과 하나다([승인 검증 「결과 형식」](CLE-SOP-BOOK-CHECK.md#결과-형식)). 싣는 문제의 양은 [승인 검증 결과의 한도](#승인-검증-결과의-한도)를 따른다.
 - 절차집 목록은 [페이지 목록](../CLE-API/CLE-API-CONV-RESP.md#52-목록-응답) `{ data: [...], pagination }` 이고 [offset 방식](../CLE-API/CLE-API-CONV-RESP.md#81-offset-방식-기본)으로 나눈다. 항목은 상세에서 `draft` 와 `embeddingConfigured` 를 뺀 모양이다.
-- 버전 목록도 페이지 목록이다. 정렬 허용 목록과 기본 정렬 컬럼은 `version` 이다. 항목은 `{ version, versionId, approvedAt, approvedBy, note, services, warningCount, embeddingModel }` 다. 버전 하나는 여기에 `definition` · `warnings` 를 더한다. 실행용 컴파일 결과와 개념 · 진입 절차 · 안내 문서 임베딩 벡터는 API 로 내보내지 않는다.
+- 버전 목록도 페이지 목록이다. 정렬 허용 목록과 기본 정렬 컬럼은 `version` 이다. 항목은 `{ version, versionId, approvedAt, approvedBy, note, services, warningCount, embeddingModel }` 다. 버전 하나는 여기에 `definition` · `warnings` 를 더한다. `warnings` 가 `warningCount` 보다 짧으면 [한도](#승인-검증-결과의-한도) 때문에 일부를 뺀 것이다. 실행용 컴파일 결과와 개념 · 진입 절차 · 안내 문서 임베딩 벡터는 API 로 내보내지 않는다.
 - 사용처와 기본 템플릿 목록은 [고정 목록](../CLE-API/CLE-API-CONV-RESP.md#53-고정-목록-응답) `{ data: { items } }` 다. 사용처 항목은 `{ workflowId, workflowName, nodes: [{ nodeId, nodeName }] }`, 템플릿 항목은 `{ key, name, services }` 다.
 - 내보내기는 [파일 내려받기](../CLE-API/CLE-API-CONV-RESP.md#56-파일-내려받기-응답) 응답이다. `Content-Type` 은 `application/yaml` 이다.
+
+#### 승인 검증 결과의 한도
+
+[승인 검증 결과](CLE-SOP-BOOK-CHECK.md#결과-형식)에 싣는 문제의 양에 한도를 둔다. 검증 결과를 싣는 모든 응답과 버전에 저장하는 `warnings` 에 적용한다. 무엇을 검사하는지와 승인할 수 있는지를 정하는 기준은 한도와 무관하다.
+
+| 한도 | 값 | 넘었을 때 |
+| --- | --- | --- |
+| 싣는 문제 수 | 200건 | 오류를 먼저 담고 남은 자리에 경고를 담는다 |
+| `issues` 전체 | JSON 으로 900,000바이트 | 경고부터 뺀다. 오류만으로 넘으면 오류도 뒤에서부터 뺀다 |
+| `target` · `path` | 1,000자 | 999자까지 자르고 끝에 `…` 를 붙인다. 그 항목에 `targetTruncated` · `pathTruncated` 를 `true` 로 싣는다 |
+| 끼우는 값 하나(`params`) | 300자 | 299자까지 자르고 끝에 `…` 를 붙인다. `message` 에도 자른 값을 끼운다 |
+| `message` | 2,000자 | 1,999자까지 자르고 끝에 `…` 를 붙인다 |
+
+- 오류끼리, 경고끼리는 정의 검사와 바인딩 검사를 이은 순서의 앞에서부터 담는다. 담은 문제는 [결과 형식](CLE-SOP-BOOK-CHECK.md#결과-형식)의 순서로 싣는다.
+- `errorCount` · `warningCount` 는 자르기 전의 전체 수다. 둘의 합이 `issues` 의 길이보다 크면 문제를 일부 뺀 것이다.
+- ID 는 100자까지라 `target` 이 1,000자를 넘는 것은 여러 ID 를 이은 순환뿐이다. 받는 쪽은 잘린 `target` 의 마지막 ID 와 잘린 `path` 로 편집 위치를 찾거나 표시를 붙이지 않는다.
+- 새로 만드는 `message` 는 끼우는 값이 잘려 있어 2,000자에 닿지 않는다. 이 한도는 한도를 두기 전에 저장한 경고에 쓴다.
+- 한도를 두기 전에 저장한 `warnings` 는 고치지 않는다. 응답에 실을 때 같은 한도를 적용한다. 버전의 `warningCount` 는 [저장한 전체 수](CLE-SOP-BOOK-DATA.md#procedure_book_version)이고 저장한 수가 없으면 저장된 `warnings` 의 길이다.
+- 한도 안의 결과는 한도가 없을 때와 같다.
 
 ### 에러
 
@@ -106,7 +125,7 @@ etag: "sha256-8e9dc37a9f70e1607bd799e26c64ca2501f0cfac274b0855c008fb8fe5d84a91"
 | `PROCEDURE_BOOK_IN_USE` | 409 | 쓰는 워크플로우가 있어 지우지 못한다. `details.usages` |
 | `PROCEDURE_BOOK_APPROVAL_REQUESTS_OPEN` | 409 | 결정을 기다리거나 아직 반영하지 않은 승인 요청이 있어 지우지 못한다. `details.openApprovalRequests` 에 그 수를 싣는다([SOP 승인 요청 — 데이터 모델과 API 「API」](CLE-SOP-APPROVAL-DATA.md#api)) |
 | `PAYLOAD_TOO_LARGE` | 413 | 본문이 한도를 넘었다 |
-| `PROCEDURE_BOOK_CHECK_FAILED` | 422 | 승인 검증에 「오류」가 있다. `details.check` 에 검증 결과 |
+| `PROCEDURE_BOOK_CHECK_FAILED` | 422 | 승인 검증에 「오류」가 있다. `details.check` 에 검증 결과([한도](#승인-검증-결과의-한도)) |
 | `PROCEDURE_BOOK_IMPORT_TIMEOUT` | 422 | 만들기 · 가져오기의 YAML 처리가 10초를 넘었다. 초안은 그대로다 |
 | `PROCEDURE_BOOK_SHARED_TEMPLATE_DEFINITION_INVALID` | 422 | 만들기에 고른 공유 템플릿의 정의가 지금 형식에 맞지 않는다. 절차집을 만들지 않는다. 공유 템플릿의 다른 코드는 [SOP 절차집 템플릿 공유 「API」](CLE-SOP-TEMPLATE.md#api)에 있다 |
 | `INTERNAL_ERROR` | 500 | 만들기 · 가져오기의 YAML 을 처리하던 워커가 죽었거나 서버가 꺼지는 중이다. 초안은 그대로다 |
@@ -180,7 +199,7 @@ etag: "sha256-8e9dc37a9f70e1607bd799e26c64ca2501f0cfac274b0855c008fb8fe5d84a91"
 - `codebase/backend/src/bootstrap/procedure-book-body-parser.ts`: 만들기 · 초안 저장 · 가져오기 · 검증 본문의 1MB 한도
 - `codebase/backend/src/modules/sop/book/procedure-book-errors.ts`: 절차집 에러 코드 상수, 정의 형식 에러 항목의 모양
 - `codebase/backend/src/modules/sop/book/{procedure-book-definition-messages,message-template}.ts`: 정의 형식 에러의 코드와 영문 문장 표, 문장에 값을 끼우는 함수(승인 검증 문장도 쓴다)
-- `codebase/backend/src/modules/sop/book/procedure-book-error-limits.ts`: 정의 형식 에러의 한도
+- `codebase/backend/src/modules/sop/book/procedure-book-error-limits.ts`: 정의 형식 에러와 승인 검증 결과의 한도
 - 서버 구현 위치의 전체 목록과 e2e 는 [절차집 「구현 위치」](CLE-SOP-BOOK.md#구현-위치)에, 화면의 API 클라이언트는 [화면과 API 「구현 위치」](CLE-SOP-BOOK-UI.md#구현-위치)에 있다.
 
 ## Rationale
@@ -199,7 +218,7 @@ etag: "sha256-8e9dc37a9f70e1607bd799e26c64ca2501f0cfac274b0855c008fb8fe5d84a91"
 결정일: 2026-12-03
 
 - 요청 형식은 맞고 정의 내용이 승인 규칙을 어긴 경우다. 형식 에러(400)와 나눠야 화면이 검증 결과를 보여 줄지 필드 에러를 보여 줄지 가른다.
-- 응답에 검증 결과 전체를 싣는다. 화면이 검증을 다시 부르지 않는다.
+- 응답에 검증 결과를 싣는다. 화면이 검증을 다시 부르지 않는다. 싣는 양에는 나중에 [한도](#승인-검증-결과에-한도를-둔다)를 두었다.
 - 기각: 409 를 쓰는 안. 409 는 revision 충돌에 쓰고 있어 둘을 가를 수 없다.
 
 ### 정의 형식 에러도 영문으로 보내고 한국어 문장은 화면이 고른다
@@ -230,6 +249,24 @@ NERV Task `CLE-T-XS0DC9` 다. 에러 응답의 크기를 막는 한도가 없었
 - 기각: 에러가 많으면 목록 없이 거절하는 안. 어디부터 고칠지 알 수 없다.
 - 기각: 긴 경로를 가진 에러를 빼는 안. 틀린 곳이 있는데 알리지 않게 된다.
 - 기각: 본문 한도를 줄이는 안. 응답 크기를 직접 막지 못하고 큰 정상 정의가 들어가지 않는다([본문 한도는 1MB 다](#본문-한도는-1mb-다)).
+
+### 승인 검증 결과에 한도를 둔다
+
+결정일: 2027-01-01
+
+NERV Task `CLE-T-3EXKX8` 다. 승인 검증 결과에는 싣는 양의 한도가 없었다.
+
+- **값은 정의 형식 에러와 같다**: 같은 화면에서 같은 방식으로 읽는 목록이다. 상수와 자르는 함수도 함께 쓴다. 바이트 한도는 `issues` 만 잰다. 정의를 함께 싣는 저장 · 불러오기 · 버전 조회 응답은 전체가 1MB 를 넘을 수 있다.
+- **오류를 먼저 담는다**: 정의 순서의 앞 200건만 실으면 경고가 자리를 채워서 승인을 막은 오류가 보이지 않을 수 있다.
+- **전체 수에 새 필드를 두지 않는다**: `errorCount` · `warningCount` 가 이미 전체 수다. 검사를 중간에 멈추지 않으므로 수가 늘 정확하고 `totalErrorsExact` 같은 표시도 필요 없다.
+- **전체 경고 수를 버전에 저장한다**: 저장한 배열의 길이로 세면 잘린 뒤의 수가 나온다.
+- **모으면서 센다**: 담을 문제만 만들고 나머지는 수만 센다. 모두 만든 뒤 자르면 요청 하나가 쓰는 메모리가 줄지 않는다.
+- **`targetTruncated` 를 둔다**: 화면은 `target` 으로 편집 위치를 찾는다. 잘린 ID 가 다른 항목의 ID 와 같을 수 있다.
+- **버전에 저장하는 경고에도 같은 한도를 둔다**: 전부 저장하면 버전 행이 커지고 승인할 때 경고를 모두 만들어 들고 있어야 한다. 대신 담지 않은 경고는 기록에 남지 않는다. 그 버전의 정의를 불러와 앞의 경고를 고치면 다음 경고가 실린다.
+- **고칠 수 없는 경고가 뒤의 경고를 가릴 수 있다**: MCP 읽기 계약과 MakeShop 경로의 경고는 정의를 바르게 적어도 남는다([MCP 읽기 계약은 경고로 둔다](CLE-SOP-BOOK-CHECK.md#mcp-읽기-계약은-경고로-둔다), [Cafe24 · MakeShop 경로는 경고로 둔다](CLE-SOP-BOOK-CHECK.md#cafe24--makeshop-경로는-경고로-둔다)). 이런 경고가 200건을 넘으면 뒤의 경고는 검증을 다시 돌려도 실리지 않는다. 두 경고는 작성자가 직접 확인하라고 내는 것이라 빠진 경고는 확인하지 못하고 지나갈 수 있다. 경고는 승인을 막지 않고 화면에 전체 수와 일부만 보인다는 안내가 있으므로 이 대가를 받아들인다.
+- **화면이 모든 문제를 보이지 않을 수 있다**: 오류가 200건을 넘는 초안에서는 편집 중인 바인딩의 오류가 실리지 않을 수 있다. 화면은 전체 수와 함께 일부만 보인다고 알린다. 앞의 오류를 고치면 다음 오류가 실린다.
+- 기각: 저장된 경고를 잘라 고치고 전체 수를 채우는 안. 승인한 버전은 고치지 않는 기록이다.
+- 기각: 결과를 쪽으로 나눠 주는 안. 결과를 저장하지 않으므로 쪽마다 검증을 다시 돌려야 한다.
 
 ### 자원을 만들지 않는 POST 는 200 이다
 
