@@ -261,6 +261,25 @@ export class UsersService {
     return this.userRepository.save(user);
   }
 
+  // 근거: [가입 처리](CLE-ACCT-SIGNIN-SIGNUP#가입-처리)
+  /**
+   * 인증 메일 발송이 실패한 가입의 사용자 행을 지운다. 이메일 인증 전이고 가입 때 저장한 토큰 해시가 그대로인 행만
+   * 지운다. 그사이 인증 메일을 다시 보냈거나 소셜 로그인으로 연결한 계정은 조건에 맞지 않아 남는다.
+   *
+   * @returns 지웠으면 `true`.
+   */
+  async deleteUnverifiedSignup(
+    id: string,
+    emailVerifyTokenHash: string,
+  ): Promise<boolean> {
+    const result = await this.userRepository.delete({
+      id,
+      emailVerified: false,
+      emailVerifyToken: emailVerifyTokenHash,
+    });
+    return (result.affected ?? 0) > 0;
+  }
+
   /**
    * 부분 갱신. `avatarUrl` 이 페이로드에 있으면 **옛 S3 객체도 정리**한다.
    *

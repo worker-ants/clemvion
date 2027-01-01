@@ -27,6 +27,7 @@ describe('UsersService', () => {
     findOne: jest.Mock;
     update: jest.Mock;
     findOneOrFail: jest.Mock;
+    delete: jest.Mock;
     createQueryBuilder: jest.Mock;
   };
 
@@ -35,6 +36,7 @@ describe('UsersService', () => {
       findOne: jest.fn(),
       update: jest.fn(),
       findOneOrFail: jest.fn(),
+      delete: jest.fn(),
       createQueryBuilder: jest.fn().mockReturnValue(makeQb(0)),
     };
     const module: TestingModule = await Test.createTestingModule({
@@ -78,6 +80,28 @@ describe('UsersService', () => {
       repo.findOne.mockResolvedValue(null);
       const result = await service.findByOauth('github', 'gh-1');
       expect(result).toBeNull();
+    });
+  });
+
+  describe('deleteUnverifiedSignup (REQ-SIGNIN-097)', () => {
+    it('이메일 인증 전이고 토큰 해시가 그대로인 행만 지운다', async () => {
+      repo.delete.mockResolvedValue({ affected: 1 });
+
+      await expect(
+        service.deleteUnverifiedSignup('u-1', 'token-hash'),
+      ).resolves.toBe(true);
+
+      expect(repo.delete.mock.calls).toEqual([
+        [{ id: 'u-1', emailVerified: false, emailVerifyToken: 'token-hash' }],
+      ]);
+    });
+
+    it('조건에 맞는 행이 없으면 false 를 돌려준다', async () => {
+      repo.delete.mockResolvedValue({ affected: 0 });
+
+      await expect(
+        service.deleteUnverifiedSignup('u-1', 'token-hash'),
+      ).resolves.toBe(false);
     });
   });
 

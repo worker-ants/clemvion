@@ -158,24 +158,50 @@ export class AuthService {
     const emailVerifyToken = uuidv4();
     const emailVerifyExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h
 
+    // Store SHA-256 hash; only the raw token is emailed (mirrors passwordResetToken).
+    const emailVerifyTokenHash = this.hashToken(emailVerifyToken);
     const email = normalizeEmail(dto.email);
-    await this.usersService.create({
+    const user = await this.usersService.create({
       name: dto.name,
       email,
       passwordHash,
-      // Store SHA-256 hash; only the raw token is emailed (mirrors passwordResetToken).
-      emailVerifyToken: this.hashToken(emailVerifyToken),
+      emailVerifyToken: emailVerifyTokenHash,
       emailVerifyExpiresAt,
       emailVerified: false,
     });
 
-    await this.mailService.sendVerificationEmail(
-      email,
-      dto.name,
-      emailVerifyToken, // raw UUID — only the hashed copy lives in DB
-    );
+    try {
+      await this.mailService.sendVerificationEmail(
+        email,
+        dto.name,
+        emailVerifyToken, // raw UUID — only the hashed copy lives in DB
+      );
+    } catch (mailErr) {
+      // 계정이 남으면 같은 이메일의 재가입이 409 로 막히므로 방금 만든 계정을 지운다 (REQ-SIGNIN-097).
+      await this.discardFailedSignup(user.id, emailVerifyTokenHash);
+      throw mailErr;
+    }
 
     return { message: 'Registration successful. Please verify your email.' };
+  }
+
+  /** 인증 메일을 보내지 못한 가입의 계정을 지운다. 삭제 실패는 로그만 남긴다. 호출부가 발송 에러를 던진다. */
+  private async discardFailedSignup(
+    userId: string,
+    emailVerifyTokenHash: string,
+  ): Promise<void> {
+    try {
+      await this.usersService.deleteUnverifiedSignup(
+        userId,
+        emailVerifyTokenHash,
+      );
+    } catch (err) {
+      this.logger.error(
+        `Failed to delete unverified signup after mail failure (userId=${userId}): ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
   }
 
   /**
