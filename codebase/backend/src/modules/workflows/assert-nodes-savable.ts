@@ -8,7 +8,10 @@ import {
   assertSopAgentConfigShapes,
   assertSopAgentConfigsSavable,
 } from '../integrations/sop-agent-config-check';
-import { assertWorkflowNodeConfigsSavable } from './workflow-node-save-check';
+import {
+  type NodeSaveCheckInput,
+  assertWorkflowNodeConfigsSavable,
+} from './workflow-node-save-check';
 
 /*
  * 노드 설정의 저장 검증 진입점. 노드 생성 · 수정 · 캔버스 저장은 `assertNodesSavable` 을, 가져오기는
@@ -19,24 +22,17 @@ import { assertWorkflowNodeConfigsSavable } from './workflow-node-save-check';
  * 않는다(CLE-PLAT-DATA-INTREF).
  */
 
-/** 검사할 노드 하나. `type` 은 저장될 노드의 유형이다(캔버스 저장은 저장된 노드의 유형을 바꾸지 않는다). */
-export interface ImportedNodeSaveCheckInput {
-  type: string;
-  config: unknown;
-  /** 응답 `field` 앞에 붙인다. 캔버스 저장 · 가져오기는 `nodes[i].`, 노드 생성 · 수정은 빈 문자열이다. */
-  fieldPrefix: string;
-}
-
-export type NodeSaveCheckInput = NodeRefInput & ImportedNodeSaveCheckInput;
+/** 생성 · 수정 · 캔버스 저장이 검사할 노드 하나. */
+export type SavingNodeInput = NodeRefInput & NodeSaveCheckInput;
 
 /** 노드 유형 하나의 검증. 다른 유형의 노드는 검증기가 걸러 낸다. */
 interface NodeTypeSaveCheck {
   onSave(
     manager: EntityManager,
-    args: { workspaceId: string; nodes: readonly NodeSaveCheckInput[] },
+    args: { workspaceId: string; nodes: readonly SavingNodeInput[] },
   ): Promise<void> | void;
   /** 가져온 노드는 연결을 비우므로 DB 를 조회하지 않고 설정의 모양만 본다. */
-  onImport(nodes: readonly ImportedNodeSaveCheckInput[]): void;
+  onImport(nodes: readonly NodeSaveCheckInput[]): void;
 }
 
 const NODE_TYPE_SAVE_CHECKS: readonly NodeTypeSaveCheck[] = [
@@ -63,7 +59,7 @@ export async function assertNodesSavable(
     workspaceId: string;
     workflowAuthorId: string | null;
     saverId: string;
-    nodes: readonly NodeSaveCheckInput[];
+    nodes: readonly SavingNodeInput[];
   },
 ): Promise<void> {
   await assertNodeIntegrationRefsUsable(manager, logger, args);
@@ -75,7 +71,7 @@ export async function assertNodesSavable(
 
 /** 가져오기의 검증. 통합 참조는 거절하지 않고 가져오기가 비운다(REQ-WFLIST-054). */
 export function assertImportedNodesSavable(
-  nodes: readonly ImportedNodeSaveCheckInput[],
+  nodes: readonly NodeSaveCheckInput[],
 ): void {
   for (const check of NODE_TYPE_SAVE_CHECKS) check.onImport(nodes);
 }

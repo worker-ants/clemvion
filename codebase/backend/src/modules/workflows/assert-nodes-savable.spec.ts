@@ -8,7 +8,7 @@ import {
 import {
   assertImportedNodesSavable,
   assertNodesSavable,
-} from './node-save-check';
+} from './assert-nodes-savable';
 import { assertWorkflowNodeConfigsSavable } from './workflow-node-save-check';
 
 // 검사마다 무엇을 거절하는지는 각 파일의 시험이 본다. 여기서는 어떤 검사를 어떤 순서로 부르는지만 본다.
