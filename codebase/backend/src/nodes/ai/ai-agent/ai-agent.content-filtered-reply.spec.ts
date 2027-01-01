@@ -15,6 +15,7 @@ import {
   createEmptyConversationThread,
   type ConversationThread,
 } from '../../../shared/conversation-thread/conversation-thread.types';
+import { turnErrorOutputOf } from '../../core/turn-error-output';
 import { AiAgentHandler } from './ai-agent.handler';
 import { KbToolProvider, kbToolName } from './tool-providers/kb-tool-provider';
 import { RenderToolProvider } from './tool-providers/render-tool-provider';
@@ -116,6 +117,49 @@ const singleTurn = async () =>
     }),
   )) as unknown as Output;
 
+const BEFORE: ChatMessage[] = [
+  { role: 'system', content: '도와준다' },
+  { role: 'user', content: '안녕' },
+  { role: 'assistant', content: '네, 안녕하세요.' },
+];
+const nextTurn = async () =>
+  (await handlerOf().processMultiTurnMessage(
+    '배송은요?',
+    {
+      ...CONFIG,
+      turnCount: 1,
+      maxTurns: 20,
+      toolCalls: 0,
+      workspaceId: 'ws-1',
+      executionId: 'exec-1',
+      nodeId: 'agent-1',
+      nodeExecutionId: 'ne-1',
+      workflowId: 'wf-1',
+      llmConfigId: 'config-1',
+      totalInputTokens: 0,
+      totalOutputTokens: 0,
+      totalThinkingTokens: 0,
+      ragSources: [],
+      turnDebugHistory: [],
+      conversationThreadRef: thread,
+      rawConfig: { ...CONFIG, mode: 'multi_turn' },
+      messages: structuredClone(BEFORE),
+    },
+    { source: 'ai_message', signal: abort.signal },
+  )) as unknown as Output;
+
+const thrownBy = async (run: () => Promise<unknown>): Promise<unknown> => {
+  try {
+    await run();
+  } catch (err) {
+    return err;
+  }
+  throw new Error('턴이 실패해야 한다');
+};
+/** 엔진은 던진 에러에 붙은 출력으로 노드 실행을 마감한다 */
+const failedTurn = async () =>
+  turnErrorOutputOf(await thrownBy(nextTurn))?.output as unknown as Output;
+
 const paths = [
   {
     name: '단일 턴',
@@ -123,8 +167,16 @@ const paths = [
     failed: singleTurn,
     normal: { port: 'out', status: 'ended' },
   },
+  {
+    name: '멀티턴',
+    run: nextTurn,
+    failed: failedTurn,
+    normal: { port: undefined, status: 'waiting_for_input' },
+  },
 ];
-const answerOf = ({ output: { result } }: Output) => result?.response;
+/** 단일 턴은 `response` 에, 멀티턴은 `message` 에 마지막 답변을 남긴다 */
+const answerOf = ({ output: { result } }: Output) =>
+  result?.response ?? result?.message;
 const aiTurns = () =>
   thread.turns.filter((turn) => turn.source === 'ai_assistant');
 
@@ -231,6 +283,21 @@ describe.each(paths)('막힌 빈 답 — $name', ({ run, failed, normal }) => {
   });
 });
 
+it('멀티턴의 막힌 빈 답은 고객 메시지까지 남기고 턴 수와 마지막 답변은 그대로 둔다', async () => {
+  llmReplies(blocked());
+
+  const { output } = await failedTurn();
+
+  expect(output.result).toMatchObject({
+    turnCount: 1,
+    response: '네, 안녕하세요.',
+  });
+  expect(output.result!.messages).toEqual([
+    ...BEFORE,
+    expect.objectContaining({ role: 'user', content: '배송은요?' }),
+  ]);
+});
+
 describe('막힌 빈 답이 오기 전에 취소된 노드', () => {
   beforeEach(() => {
     chat.mockImplementationOnce((_config: unknown, _params: ChatParams) => {
@@ -241,5 +308,9 @@ describe('막힌 빈 답이 오기 전에 취소된 노드', () => {
 
   it('단일 턴은 취소로 끝낸다', async () => {
     await expect(singleTurn()).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('멀티턴은 에러 출력을 붙이지 않는다', async () => {
+    expect(turnErrorOutputOf(await thrownBy(nextTurn))).toBeNull();
   });
 });

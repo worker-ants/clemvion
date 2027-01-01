@@ -714,6 +714,9 @@ const CONDITION_DEFERRAL_RESULT_MSG =
  * 단일 턴은 첫 호출 · 도구 반복의 `chat` 과 자동 메모리 주입(롤링 요약 `chat` · 요약 모델
  * 설정 해석, `applySingleTurnMemoryInjection`) 실패를 이렇게 처리한다(CLE-T-Q38K9F).
  * 노드 LLM 설정(`llmConfigId`) 해석 실패는 아직 이 catch 밖이라 노드 실패로 끝난다.
+ *
+ * 프로바이더 정책으로 막힌 빈 답({@link contentFilteredEmptyReplyError})도 두 경로에서 같은 방향으로
+ * 갈린다. 응답이 온 호출이라 그 호출의 기록과 토큰은 에러 출력에 남는다.
  */
 export class AiTurnExecutor {
   constructor(
@@ -3073,6 +3076,25 @@ export class AiTurnExecutor {
       finishedAt: toIso(Date.now()),
     });
 
+    // 응답이 온 호출의 기록과 토큰을 담은 에러 출력을 에러에 붙여 엔진에 넘긴다. 첫 호출이 실패하면 더할 기록이
+    // 없어 붙이지 않는다. 신호가 꺼진 뒤의 실패는 취소라 에러 출력을 만들지 않는다.
+    const attachTurnFailure = (err: unknown): void => {
+      if (options?.signal?.aborted) return;
+      this.attachFailedTurnOutput(err, {
+        state: engineState,
+        messages,
+        turnCount,
+        toolCallCount,
+        turnDurationMs: Date.now() - turnStartedAt,
+        ragAcc,
+        llmCalls,
+        toolCallTraces,
+        turnRagAcc,
+        userMessage,
+        source: options?.source,
+      });
+    };
+
     const followUp = new ToolLoopFollowUp(maxToolCalls);
     while (result.toolCalls?.length && !pendingFormBlock) {
       const classification = this.conditionEvaluator.classifyToolCalls(
@@ -3225,23 +3247,7 @@ export class AiTurnExecutor {
           },
         );
       } catch (err) {
-        // 앞 호출은 성공했다. 그 기록과 토큰을 담은 에러 출력을 에러에 붙여 엔진에 넘긴다. 첫 호출의 실패는
-        // 더할 기록이 없어 붙이지 않는다. 신호가 꺼진 뒤의 실패는 취소라 에러 출력을 만들지 않는다.
-        if (!options?.signal?.aborted) {
-          this.attachFailedTurnOutput(err, {
-            state: engineState,
-            messages,
-            turnCount,
-            toolCallCount,
-            turnDurationMs: Date.now() - turnStartedAt,
-            ragAcc,
-            llmCalls,
-            toolCallTraces,
-            turnRagAcc,
-            userMessage,
-            source: options?.source,
-          });
-        }
+        attachTurnFailure(err);
         throw err;
       }
       llmCalls.push({
@@ -3251,6 +3257,12 @@ export class AiTurnExecutor {
         startedAt: toIso(callStart),
         finishedAt: toIso(Date.now()),
       });
+    }
+
+    const blockedReplyError = contentFilteredEmptyReplyError(result);
+    if (blockedReplyError) {
+      attachTurnFailure(blockedReplyError);
+      throw blockedReplyError;
     }
 
     const turnDurationMs = Date.now() - turnStartedAt;
@@ -3425,10 +3437,10 @@ export class AiTurnExecutor {
   }
 
   /**
-   * 도구를 쓴 뒤의 LLM 호출이 실패한 턴의 에러 출력을 만들어 에러에 붙인다. 엔진은 이 출력으로 노드 실행을
-   * 마감한다({@link attachTurnErrorOutput}).
+   * 도구를 쓴 뒤의 LLM 호출이 실패했거나 막힌 빈 답({@link contentFilteredEmptyReplyError})이 온 턴의 에러
+   * 출력을 만들어 에러에 붙인다. 엔진은 이 출력으로 노드 실행을 마감한다({@link attachTurnErrorOutput}).
    *
-   * 출력의 메시지 · 턴별 기록 · 토큰 · 도구 호출 수에는 실패한 턴에서 끝난 호출까지 싣는다. `turnCount` ·
+   * 출력의 메시지 · 턴별 기록 · 토큰 · 도구 호출 수에는 실패한 턴에서 응답이 온 호출까지 싣는다. `turnCount` ·
    * `response` · `presentations` 와 `_retryState` 는 실패하기 전 값이다. 규칙은 CLE-NODE-AGENT-OUTPUT-DEBUG
    * 「실패한 턴의 기록」이 정한다.
    *
