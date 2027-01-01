@@ -1,45 +1,15 @@
 import type { Edge } from '../../edges/entities/edge.entity';
 import type { Node } from '../../nodes/entities/node.entity';
 import type { ExecutionContext } from '../../../nodes/core/node-handler.interface';
-import type { NodeTypeMetadata } from '../../../nodes/core/node-type-metadata';
 import type { GraphEdge } from './graph-builder';
+import { ParallelPrecheck, parallelDepthOf } from './parallel-precheck';
+import type { PrecheckGraph } from './precheck-graph';
 import {
-  ParallelPrecheck,
-  parallelDepthOf,
-  type ParallelCheckGraph,
-} from './parallel-precheck';
-
-type Kind = NodeTypeMetadata['kind'];
-
-const node = (
-  id: string,
-  type: string,
-  extra: Partial<Pick<Node, 'label' | 'containerId' | 'isDisabled'>> = {},
-): Node => ({ id, type, label: id.toUpperCase(), ...extra }) as Node;
-
-const edge = (
-  sourceNodeId: string,
-  sourcePort: string,
-  targetNodeId: string,
-): GraphEdge & Edge =>
-  ({
-    id: `${sourceNodeId}-${sourcePort}-${targetNodeId}`,
-    sourceNodeId,
-    sourcePort,
-    targetNodeId,
-    targetPort: 'in',
-  }) as GraphEdge & Edge;
-
-/** 타입 이름을 그대로 종류로 쓴다. 표에 없는 타입은 `standard` 다. */
-const kindOf = (type: string): Kind =>
-  (
-    ({
-      parallel: 'parallel',
-      container: 'container',
-      background: 'background',
-      form: 'blocking',
-    }) as Record<string, Kind>
-  )[type] ?? 'standard';
+  edge,
+  kindOf,
+  node,
+  type Kind,
+} from '../__test-utils__/precheck-fixtures';
 
 describe('ParallelPrecheck (CLE-T-8PAPKV)', () => {
   let precheck: ParallelPrecheck;
@@ -50,7 +20,7 @@ describe('ParallelPrecheck (CLE-T-8PAPKV)', () => {
     precheck = new ParallelPrecheck(kindSpy);
   });
 
-  const graphOf = (nodes: Node[], edges: Edge[] = []): ParallelCheckGraph =>
+  const graphOf = (nodes: Node[], edges: Edge[] = []): PrecheckGraph =>
     precheck.buildParallelCheckGraph(nodes, edges);
 
   describe('buildParallelCheckGraph', () => {
@@ -311,7 +281,7 @@ describe('ParallelPrecheck (CLE-T-8PAPKV)', () => {
       assertNestedParallelBodyAllowed: (
         parallelNode: Node,
         forwardEdges: GraphEdge[],
-        graph: ParallelCheckGraph,
+        graph: PrecheckGraph,
         depth: number,
       ) => void;
       assertParallelBranchChildrenAllowed: (...args: unknown[]) => void;
@@ -379,100 +349,15 @@ describe('ParallelPrecheck (CLE-T-8PAPKV)', () => {
       );
       expect(kindSpy).toHaveBeenCalledWith('custom');
     });
-  });
 
-  // CLE-T-2YDAQQ — 늘 입력을 기다리는 노드는 회차 안이 아니라 첫 회차 전에 막는다.
-  describe('assertContainerBodyInputWaitAllowed (CLE-T-2YDAQQ)', () => {
-    const inBody = (id: string, type: string, extra: Partial<Node> = {}) =>
-      node(id, type, { containerId: 'c', ...extra });
-    const check = (children: Node[], edges: Edge[]) => () => {
-      const container = node('c', 'container');
-      precheck.assertContainerBodyInputWaitAllowed(
-        container,
-        graphOf([container, ...children], edges),
-      );
-    };
-    const FORM_ERROR =
-      'CONTAINER_INVALID_CHILD: Blocking node "F" inside container "C" is not supported.';
-
-    it('본문에서 닿는 블로킹 노드는 실행 중 가드와 같은 문구로 막는다', () => {
-      expect(
-        check(
-          [inBody('a', 't'), inBody('f', 'form')],
-          [edge('c', 'body', 'a'), edge('a', 'out', 'f')],
-        ),
-      ).toThrow(FORM_ERROR);
-    });
-
-    it('어느 포트 뒤에 있든 닿을 수 있으면 막는다', () => {
-      expect(
-        check(
-          [inBody('if', 't'), inBody('b', 't'), inBody('f', 'form')],
-          [
-            edge('c', 'body', 'if'),
-            edge('if', 'true', 'b'),
-            edge('if', 'false', 'f'),
-          ],
-        ),
-      ).toThrow(FORM_ERROR);
-    });
-
-    it('body 연결선이 없으면 들어오는 연결선이 없는 본문 노드에서 시작한다', () => {
-      expect(
-        check([inBody('a', 't'), inBody('f', 'form')], [edge('a', 'out', 'f')]),
-      ).toThrow(FORM_ERROR);
-    });
-
-    it.each<[string, Node[], Edge[]]>([
-      [
-        '비활성 블로킹 노드',
-        [inBody('a', 't'), inBody('f', 'form', { isDisabled: true })],
-        [edge('c', 'body', 'a'), edge('a', 'out', 'f')],
-      ],
-      [
-        '비활성 노드를 거쳐야만 닿는 블로킹 노드',
-        [inBody('a', 't', { isDisabled: true }), inBody('f', 'form')],
-        [edge('c', 'body', 'a'), edge('a', 'out', 'f')],
-      ],
-      [
-        '본문 진입 노드에서 닿지 않는 블로킹 노드',
-        [inBody('a', 't'), inBody('f', 'form')],
-        [edge('c', 'body', 'a')],
-      ],
-      [
-        'Background 본문의 블로킹 노드',
-        [inBody('bg', 'background'), inBody('f', 'form')],
-        [edge('c', 'body', 'bg'), edge('bg', 'background', 'f')],
-      ],
-      [
-        '비활성 안쪽 컨테이너 본문의 블로킹 노드',
-        [
-          inBody('in', 'container', { isDisabled: true }),
-          node('f', 'form', { containerId: 'in' }),
-        ],
-        [edge('c', 'body', 'in'), edge('in', 'body', 'f')],
-      ],
-    ])('%s는 막지 않는다', (_name, children, edges) => {
-      expect(check(children, edges)).not.toThrow();
-    });
-
-    it('안쪽 컨테이너 본문까지 내려가고 가장 가까운 컨테이너를 적는다', () => {
-      expect(
-        check(
-          [inBody('in', 'container'), node('f', 'form', { containerId: 'in' })],
-          [edge('c', 'body', 'in'), edge('in', 'body', 'f')],
-        ),
-      ).toThrow('Blocking node "F" inside container "IN" is not supported.');
-    });
-
-    it('본문의 비활성 Parallel 에 있는 블로킹 노드는 깊이 검사에서도 막지 않는다', () => {
+    it('컨테이너 본문의 비활성 Parallel 에 있는 블로킹 노드는 깊이 검사에서도 막지 않는다', () => {
       const body = (isDisabled: boolean) => {
         const container = node('c', 'container');
         const graph = graphOf(
           [
             container,
-            inBody('q', 'parallel', { isDisabled }),
-            inBody('f', 'form'),
+            node('q', 'parallel', { containerId: 'c', isDisabled }),
+            node('f', 'form', { containerId: 'c' }),
           ],
           [edge('c', 'body', 'q'), edge('q', 'branch_0', 'f')],
         );
@@ -482,17 +367,73 @@ describe('ParallelPrecheck (CLE-T-8PAPKV)', () => {
       expect(body(true)).not.toThrow();
       expect(body(false)).toThrow('PARALLEL_INVALID_CHILD');
     });
+  });
 
-    it('containerId 가 돌고 도는 그래프에서도 끝난다', () => {
-      const c = node('c', 'container', { containerId: 'd' });
-      const d = node('d', 'container', { containerId: 'c' });
-      const graph = graphOf(
-        [c, d],
-        [edge('c', 'body', 'd'), edge('d', 'body', 'c')],
+  // 컨테이너 본문과 병렬 분기 모두 Background 본문에 있는 Parallel 의 병렬 분기를 본다.
+  describe('Background 본문 Parallel 의 입력 대기 검사 (CLE-T-2YDAQQ)', () => {
+    /** 시작점 → a → bg =background=> q → (branch_0) f */
+    const body = (
+      entry: GraphEdge & Edge,
+      disabled: string[],
+      containerId?: string,
+    ) => {
+      const make = (id: string, type: string) =>
+        node(id, type, { containerId, isDisabled: disabled.includes(id) });
+      return {
+        nodes: [
+          make('a', 't'),
+          make('bg', 'background'),
+          make('q', 'parallel'),
+          make('f', 'form'),
+        ],
+        edges: [
+          entry,
+          edge('a', 'out', 'bg'),
+          edge('bg', 'background', 'q'),
+          edge('q', 'branch_0', 'f'),
+        ],
+      };
+    };
+    const inContainer = (disabled: string[]) => () => {
+      const container = node('c', 'container');
+      const { nodes, edges } = body(edge('c', 'body', 'a'), disabled, 'c');
+      precheck.assertContainerBodyParallelsAllowed(
+        container,
+        graphOf([container, ...nodes], edges),
+        1,
       );
-      expect(() =>
-        precheck.assertContainerBodyInputWaitAllowed(c, graph),
-      ).not.toThrow();
+    };
+    const inBranch = (disabled: string[]) => () => {
+      const parallel = node('p', 'parallel');
+      const { nodes, edges } = body(edge('p', 'branch_0', 'a'), disabled);
+      precheck.planParallelBody(
+        parallel,
+        graphOf([parallel, ...nodes], edges),
+        edges,
+        [],
+        1,
+        1,
+      );
+    };
+
+    it.each([
+      ['컨테이너 본문', inContainer],
+      ['병렬 분기', inBranch],
+    ])('%s: 실행될 수 있으면 막는다', (_name, run) => {
+      expect(run([])).toThrow(
+        'PARALLEL_INVALID_CHILD: Blocking node "F" inside Parallel node "Q" is not supported.',
+      );
+    });
+
+    it.each([
+      ['컨테이너 본문', '비활성 Background', inContainer, 'bg'],
+      ['컨테이너 본문', '비활성 노드 뒤의 Background', inContainer, 'a'],
+      ['컨테이너 본문', '비활성 Parallel', inContainer, 'q'],
+      ['병렬 분기', '비활성 Background', inBranch, 'bg'],
+      ['병렬 분기', '비활성 노드 뒤의 Background', inBranch, 'a'],
+      ['병렬 분기', '비활성 Parallel', inBranch, 'q'],
+    ])('%s: %s 쪽은 막지 않는다', (_place, _name, run, disabledId) => {
+      expect(run([disabledId])).not.toThrow();
     });
   });
 

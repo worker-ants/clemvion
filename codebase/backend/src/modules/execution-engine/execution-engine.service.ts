@@ -131,13 +131,23 @@ import { cloneThread } from '../../shared/conversation-thread/thread-renderer';
 import { EngineErrorCode } from '../../nodes/core/error-codes';
 import { buildGraph, GraphEdge } from './graph/graph-builder';
 import { topologicalSort } from './graph/topological-sort';
-import { pickContainerInternalEdges } from './graph/container-internal-edges';
+import { assertContainerBodyInputWaitAllowed } from './graph/container-input-wait';
+import {
+  pickContainerBodyTargets,
+  pickContainerInternalEdges,
+  pickIterationEntryIds,
+} from './graph/container-internal-edges';
+import {
+  blockingInContainerMessage,
+  blockingInParallelMessage,
+} from './graph/invalid-child-message';
 import {
   PARALLEL_BRANCH_COUNT_MAX,
   ParallelPrecheck,
   parallelDepthOf,
   type ParallelBranchPlan,
 } from './graph/parallel-precheck';
+import type { NodeKindOf } from './graph/precheck-graph';
 import { identifyBackEdges } from './graph/back-edge-identifier';
 import { ForEachExecutor } from './containers/foreach-executor';
 import { LoopExecutor } from './containers/loop-executor';
@@ -939,6 +949,7 @@ export class ExecutionEngineService
    * {@link stuckRecoveryPort} 에 적었다.
    */
   private readonly parallelPrecheck: ParallelPrecheck;
+  private readonly nodeKindOf: NodeKindOf;
 
   /**
    * ai-review W10 (2026-07-26) — 컨테이너 아이템 경계 cancel 가드의 스로틀 간격(ms).
@@ -1154,9 +1165,8 @@ export class ExecutionEngineService
     @Optional()
     private readonly moduleRef?: ModuleRef,
   ) {
-    this.parallelPrecheck = new ParallelPrecheck(
-      (type) => handlerRegistry.getMetadata(type).kind,
-    );
+    this.nodeKindOf = (type) => handlerRegistry.getMetadata(type).kind;
+    this.parallelPrecheck = new ParallelPrecheck(this.nodeKindOf);
   }
 
   private resolvedNotificationsService?: NotificationsService | null;
@@ -8220,19 +8230,11 @@ export class ExecutionEngineService
 
     // Seed reachability: body entry nodes OR (if none via port) children
     // with no incoming internal edge.
-    const reachable = new Set<string>();
-    if (bodyEntryNodeIds.size > 0) {
-      for (const id of bodyEntryNodeIds) {
-        if (childIds.has(id)) reachable.add(id);
-      }
-    } else {
-      const childrenWithIncoming = new Set(
-        internalEdges.map((e) => e.targetNodeId),
-      );
-      for (const id of sortedNodeIds) {
-        if (!childrenWithIncoming.has(id)) reachable.add(id);
-      }
-    }
+    const reachable = pickIterationEntryIds(
+      bodyEntryNodeIds,
+      childIds,
+      internalEdges,
+    );
 
     for (const nodeId of sortedNodeIds) {
       if (!reachable.has(nodeId)) continue;
@@ -8307,9 +8309,7 @@ export class ExecutionEngineService
       const nodeOutput = context.nodeOutputCache[node.id] as
         Record<string, unknown> | undefined;
       if (nodeOutput?.status === 'waiting_for_input') {
-        throw new Error(
-          `CONTAINER_INVALID_CHILD: Blocking node "${node.label ?? node.type}" inside container "${containerNode.label ?? containerNode.type}" is not supported.`,
-        );
+        throw new Error(blockingInContainerMessage(node, containerNode));
       }
 
       this.graphTraversal.propagateReachability(
@@ -8393,12 +8393,9 @@ export class ExecutionEngineService
       );
     }
 
-    const bodyEntryNodeIds = new Set(
-      allEdges
-        .filter(
-          (e) => e.sourceNodeId === containerNode.id && e.sourcePort === 'body',
-        )
-        .map((e) => e.targetNodeId),
+    const bodyEntryNodeIds = pickContainerBodyTargets(
+      containerNode.id,
+      allEdges,
     );
 
     // Emit edges: source is a child, target is the container itself with
@@ -9082,9 +9079,7 @@ export class ExecutionEngineService
       const nodeOutput = context.nodeOutputCache[node.id] as
         Record<string, unknown> | undefined;
       if (nodeOutput?.status === 'waiting_for_input') {
-        throw new Error(
-          `PARALLEL_INVALID_CHILD: Blocking node "${node.label ?? node.type}" inside Parallel node "${parallelNode.label ?? parallelNode.type}" is not supported.`,
-        );
+        throw new Error(blockingInParallelMessage(node, parallelNode));
       }
 
       this.graphTraversal.propagateReachability(
@@ -9714,9 +9709,10 @@ export class ExecutionEngineService
     }
     // 늘 입력을 기다리는 본문 노드도 같은 이유로 회차 전에 막는다(CLE-T-2YDAQQ). Parallel 검사를 먼저 하므로
     // 본문 안 병렬 분기의 입력 대기 노드는 `PARALLEL_INVALID_CHILD` 로 나온다. 이 검사는 Parallel 플래그와 상관없다.
-    this.parallelPrecheck.assertContainerBodyInputWaitAllowed(
+    assertContainerBodyInputWaitAllowed(
       containerNode,
       checkGraph,
+      this.nodeKindOf,
     );
 
     const runIter = async (iterInput: unknown) => {
