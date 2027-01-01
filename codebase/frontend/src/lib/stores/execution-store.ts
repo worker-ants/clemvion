@@ -91,6 +91,8 @@ export type WaitingInteractionType =
   | "sop_confirmation";
 
 export interface ToolCallInfo {
+  /** 도구 행의 `toolCallId` 와 짝. 옛 기록에는 없을 수 있다 */
+  id?: string;
   name: string;
   arguments?: string;
 }
