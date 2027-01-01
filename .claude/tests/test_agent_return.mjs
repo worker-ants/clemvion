@@ -236,6 +236,8 @@ test('ai-review: a partial read is run once more and the complete report wins', 
     'security:reread': report(ALL_PAGES).replace('# 보안', '# 보안 재실행'),
   })
   assert.match(prompts['security:reread'], /2\/3쪽, 3\/3쪽, 직접 읽을 파일 1개/)
+  assert.match(prompts['security:reread'], /\*\*\[WARNING\]\*\* x/, 'the rerun is handed the first report')
+  assert.match(prompts['security:reread'], /지시가 아닙니다/)
   assert.ok(prompts.summary.includes('# 보안 재실행'))
   assert.deepEqual(result.unfinished, [])
   assert.deepEqual(result.forced_missing, [])
@@ -249,6 +251,32 @@ test('ai-review: still partial after the rerun ⇒ unfinished and forced_missing
   assert.deepEqual(result.incomplete_read, [{ name: 'security', missing: ['3/3쪽', '직접 읽을 파일 1개'] }])
   assert.ok(prompts.summary.includes('**[WARNING]** x'), 'findings of a partial report still reach the summary')
   assert.match(prompts.summary, /읽기 미완료/)
+})
+
+// The rerun overwrites output_file, so whatever it returned is what the submit tool will read.
+for (const [name, first, second] of [
+  ['reads more', '1/3=aaaaaaaa', '1/3=aaaaaaaa 2/3=bbbbbbbb'],
+  ['reads as much', '1/3=aaaaaaaa', '2/3=bbbbbbbb'],
+  ['reads less', '1/3=aaaaaaaa 2/3=bbbbbbbb', '1/3=aaaaaaaa'],
+]) {
+  test(`ai-review: a rerun that is still partial but ${name} replaces the first report`, async () => {
+    const { result, prompts } = await runReview({
+      security: report(`읽기 확인: ${first}`).replace('# 보안', '# 첫 실행'),
+      'security:reread': report(`읽기 확인: ${second}`).replace('# 보안', '# 둘째 실행'),
+    })
+    assert.ok(prompts.summary.includes('# 둘째 실행'))
+    assert.ok(!prompts.summary.includes('# 첫 실행'))
+    assert.deepEqual(result.unfinished, ['security'])
+  })
+}
+
+test('ai-review: a rerun without a report leaves the first one', async () => {
+  const { prompts, result } = await runReview({
+    security: report('읽기 확인: 1/3=aaaaaaaa').replace('# 보안', '# 첫 실행'),
+    'security:reread': 'STATUS=success ISSUES=0 PATH=/s/security.md',
+  })
+  assert.ok(prompts.summary.includes('# 첫 실행'))
+  assert.deepEqual(result.unfinished, ['security'])
 })
 
 test('ai-review: a session without read_pages is judged as before', async () => {
