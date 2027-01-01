@@ -5,7 +5,7 @@ Modes:
   --spec <path>        스펙 초안 검토 (NERV 초안 본문을 둔 파일)
   --impl-prep <scope>  구현 착수 전 검토
   --impl-done <scope>  구현 완료 후 검토 — 대상 스펙 + 코드 diff(vs --diff-base) 를
-                       함께 묶어 checker 가 사후 검증. 기본 diff-base = origin/main.
+                       함께 묶어 checker 가 사후 검증. 기본 diff-base = origin 의 기본 브랜치.
                        `--diff-base <ref>` 로 override.
 
 <scope> 는 NERV 스펙 미러를 가리킨다(NERV 정본 전환 4e). 쉼표로 여럿을 준다. 항목은 NERV 키
@@ -617,6 +617,26 @@ def _catalog_files_left_out(diff_base, root, paths=None):
     return sum(1 for line in out.split("\n") if line and is_catalog_field_file(line))
 
 
+def _uncommitted_files(root, paths=None):
+    """`_collect_code_diff` 가 보는 경로에서 아직 커밋하지 않은 파일. git 이 실패하면 빈 목록.
+
+    diff 는 `<base>...HEAD` 라 이 파일들의 수정이 들어 있지 않다. 2026-09-10 세션에서는 리뷰 수정
+    139줄(워킹트리 변경 541줄 중)이 번들에 없는데도 census 가 그 사실을 적지 않았다(NERV Task
+    `CLE-T-FK42XP`).
+
+    diff 를 미커밋 수정까지 포함하게 바꾸지 않은 이유: `git diff <merge-base>` 로 만들려면 fork
+    point 를 따로 구해야 하고, 그 계산이 틀리거나 빠지면 base 에 먼저 들어간 남의 변경이 역삭제로
+    섞인다(세-점을 쓰는 이유와 같다). 새 파일은 그래도 빠진다. 한 줄로 알리는 쪽이 싸고 안전하다.
+    `_head_basis_notice` 의 절대경로 지시는 "diff 에 없는 수정이 있다" 는 사실을 알리지 않으므로
+    이 결함을 막지 못한다."""
+    if not paths:
+        paths = project_config.load(root).get("code_areas") or []
+    return sorted(_git_probe.worktree_changed_files(
+        root, pathspecs=[*paths, f":(exclude,glob){CATALOG_FIELD_GLOB}"],
+        on_error=lambda reason: debug_log(f"uncommitted count for --impl-done failed: {reason}"),
+    ))
+
+
 def _head_basis_notice(root, diff_base):
     """Prominent ``--impl-done`` preamble pinning *current code* to HEAD.
 
@@ -684,7 +704,7 @@ def _folded(items):
 
 
 def _scope_delta_census(root, scope_rels, changed_rels, diff_text, *,
-                        covering=None, catalog_skipped=0):
+                        covering=None, catalog_skipped=0, uncommitted=()):
     """``--impl-done`` head census: what delta EXISTS, measured before budgeting.
 
     Root cause this guards against (re-observed 2026-08-06 across three
@@ -760,6 +780,13 @@ def _scope_delta_census(root, scope_rels, changed_rels, diff_text, *,
         diff_line += (
             f"  - API 카탈로그 필드 파일 {catalog_skipped}개의 변경은 diff 에서 뺐다"
             f"(`{CATALOG_FIELD_GLOB}`, 생성된 참조 덤프). 필요하면 워킹트리에서 직접 읽는다.\n"
+        )
+
+    if uncommitted:
+        diff_line += (
+            f"- **커밋하지 않은 수정: {len(uncommitted)}개 파일** — 위 구현 diff 는 커밋 기준이라 이 "
+            "수정이 들어 있지 않다. diff 와 다를 수 있으니 아래 파일은 절대경로로 직접 읽어라.\n"
+            + _folded([f"`{os.path.join(root, r)}`" for r in uncommitted])
         )
 
     return (
@@ -901,7 +928,9 @@ def collect_context(args, root):
     # One diff base for the whole function — `--impl-done` reads it again below
     # for its diff section, and two variables computing the same expression is
     # how they drift apart later.
-    diff_base = args.diff_base or "origin/main"
+    # `origin/main` is the last resort only: with no origin at all the diff then
+    # fails and the census says so, which is what happened before this resolved.
+    diff_base = args.diff_base or _git_probe.default_branch_ref(root) or "origin/main"
 
     mirror = collect_mirror_files(spec_dir)
     by_key = {mirror_key(p): p for p in mirror}
@@ -1013,6 +1042,7 @@ def collect_context(args, root):
                 root, [rel(p) for p in target_files], rank_changed, diff_text,
                 covering={rel(p): files for p, files in added.items()},
                 catalog_skipped=catalog_skipped,
+                uncommitted=_uncommitted_files(root, diff_paths),
             )
             + _splice_chunk(bundle, diff_section, 0)
         )
@@ -1563,7 +1593,7 @@ def main():
                       help="post-implementation check scope (same forms as --impl-prep). "
                            "Bundles the target specs, every mirror doc whose `## 구현 위치` "
                            "covers a changed file, and the code diff (vs --diff-base, default "
-                           "origin/main).")
+                           "origin's default branch).")
     parser.add_argument("--focus", type=str, metavar="KEYS",
                         help="NERV keys to rank first in every bundle (comma-separated) — "
                              "usually the claim's scope spec_ids")
@@ -1573,7 +1603,7 @@ def main():
                              "project's code_areas. A harness-only task passes .claude.")
     parser.add_argument("--diff-base", type=str, dest="diff_base", metavar="REF",
                         default=None,
-                        help="git ref to diff against (default: origin/main). Used by --impl-done "
+                        help="git ref to diff against (default: origin's default branch). Used by --impl-done "
                              "for its code-diff section, and by ALL modes to rank the "
                              "context bundles (files this branch changed come first).")
     parser.add_argument("--resume", type=str, metavar="SESSION_DIR",

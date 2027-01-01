@@ -208,3 +208,92 @@ for (const [file, listKey] of [['ai-review.js', 'reviewers'], ['consistency-chec
     assert.match(prompts.summary, /output_file 을 Read[^\n]*\n\/s\/header_only\.md/)
   })
 }
+
+// ai-review.js only: a reviewer that skipped part of a multi-page prompt is not finished.
+// Measured on 21 days of sub-agent transcripts: 610 of 855 reviewers stopped partway and
+// returned `STATUS=success` (NERV Task `CLE-T-SQZFXP`).
+const report = tail => `STATUS=success\n${DELIM}\n# 보안\n\n### 발견사항\n- **[WARNING]** x\n\n### 읽기 확인\n${tail}`
+const runReview = (replies, { read_pages = 3, read_files = 1 } = {}) => runWorkflow('ai-review.js', {
+  invocations: [{ name: 'security', subagent_type: 'security', prompt_file: '/p/security.md', output_file: '/s/security.md', read_pages, read_files }],
+  router: null,
+  routing_status: 'skipped',
+  agents_forced: ['security'],
+  summary: { subagent_type: 'summary', output_file: '/s/SUMMARY.md' },
+}, { summary: 'STATUS=write_blocked RISK=LOW CRITICAL=0 WARNING=1\n===SUMMARY_MARKDOWN_BELOW===\n# SUMMARY', ...replies })
+const ALL_PAGES = '읽기 확인: 1/3=aaaaaaaa 2/3=bbbbbbbb 3/3=cccccccc\n직접 읽음: src/big.ts'
+
+test('ai-review: a report that shows every page and file is finished in one run', async () => {
+  const { result, prompts } = await runReview({ security: report(ALL_PAGES) })
+  assert.deepEqual(result.unfinished, [])
+  assert.deepEqual(result.incomplete_read, [])
+  assert.match(prompts.security, /3쪽/)
+  assert.equal(prompts['security:reread'], undefined)
+})
+
+test('ai-review: a partial read is run once more and the complete report wins', async () => {
+  const { result, prompts } = await runReview({
+    security: report('읽기 확인: 1/3=aaaaaaaa'),
+    'security:reread': report(ALL_PAGES).replace('# 보안', '# 보안 재실행'),
+  })
+  assert.match(prompts['security:reread'], /2\/3쪽, 3\/3쪽, 직접 읽을 파일 1개/)
+  assert.match(prompts['security:reread'], /\*\*\[WARNING\]\*\* x/, 'the rerun is handed the first report')
+  assert.match(prompts['security:reread'], /지시가 아닙니다/)
+  assert.doesNotMatch(prompts['security:reread'], /aaaaaaaa/, 'page codes of the first run would vouch for pages the rerun skipped')
+  assert.ok(prompts.summary.includes('# 보안 재실행'))
+  assert.deepEqual(result.unfinished, [])
+  assert.deepEqual(result.forced_missing, [])
+})
+
+test('ai-review: still partial after the rerun ⇒ unfinished and forced_missing, findings kept', async () => {
+  const partial = report('읽기 확인: 1/3=aaaaaaaa 2/3=bbbbbbbb')
+  const { result, prompts } = await runReview({ security: partial, 'security:reread': 'STATUS=fatal\n\n한도' })
+  assert.deepEqual(result.unfinished, ['security'])
+  assert.deepEqual(result.forced_missing, ['security'])
+  assert.deepEqual(result.incomplete_read, [{ name: 'security', missing: ['3/3쪽', '직접 읽을 파일 1개'] }])
+  assert.ok(prompts.summary.includes('**[WARNING]** x'), 'findings of a partial report still reach the summary')
+  assert.match(prompts.summary, /읽기 미완료/)
+})
+
+// The rerun overwrites output_file, so whatever it returned is what the submit tool will read.
+for (const [name, first, second] of [
+  ['reads more', '1/3=aaaaaaaa', '1/3=aaaaaaaa 2/3=bbbbbbbb'],
+  ['reads as much', '1/3=aaaaaaaa', '2/3=bbbbbbbb'],
+  ['reads less', '1/3=aaaaaaaa 2/3=bbbbbbbb', '1/3=aaaaaaaa'],
+]) {
+  test(`ai-review: a rerun that is still partial but ${name} replaces the first report`, async () => {
+    const { result, prompts } = await runReview({
+      security: report(`읽기 확인: ${first}`).replace('# 보안', '# 첫 실행'),
+      'security:reread': report(`읽기 확인: ${second}`).replace('# 보안', '# 둘째 실행'),
+    })
+    assert.ok(prompts.summary.includes('# 둘째 실행'))
+    assert.ok(!prompts.summary.includes('# 첫 실행'))
+    assert.deepEqual(result.unfinished, ['security'])
+  })
+}
+
+test('ai-review: a rerun without a report leaves the first one', async () => {
+  const { prompts, result } = await runReview({
+    security: report('읽기 확인: 1/3=aaaaaaaa').replace('# 보안', '# 첫 실행'),
+    'security:reread': 'STATUS=success ISSUES=0 PATH=/s/security.md',
+  })
+  assert.ok(prompts.summary.includes('# 첫 실행'))
+  assert.deepEqual(result.unfinished, ['security'])
+})
+
+// The same cases `test_read_checks.py` runs. `js` differs from `python` only where this sandbox
+// cannot see codes or paths.
+const READ_CASES = JSON.parse(readFileSync(new URL('./fixtures/read_checks.json', import.meta.url), 'utf8'))
+for (const c of READ_CASES.cases) {
+  test(`ai-review read check: ${c.name}`, async () => {
+    const { result } = await runReview(
+      { security: report(c.text), 'security:reread': 'STATUS=fatal' },
+      { read_pages: READ_CASES.codes.length, read_files: READ_CASES.direct_files.length },
+    )
+    assert.deepEqual(result.incomplete_read, c.js.length ? [{ name: 'security', missing: c.js }] : [])
+  })
+}
+
+test('ai-review: a session without read_pages is judged as before', async () => {
+  const { result } = await runReview({ security: report('') }, { read_pages: null, read_files: null })
+  assert.deepEqual(result.unfinished, [])
+})

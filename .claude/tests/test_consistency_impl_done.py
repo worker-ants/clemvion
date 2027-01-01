@@ -144,6 +144,24 @@ class ImplDoneHeadBasisTest(unittest.TestCase):
             self.assertIn(str(self.repo.resolve()), prompt,
                           f"{checker}: worktree root not pinned in prompt")
 
+    def test_uncommitted_code_is_announced_with_absolute_paths(self):
+        """diff 는 커밋 기준이라 미커밋 수정이 없다. 그 사실과 읽을 경로를 알려야 한다
+        (NERV Task `CLE-T-FK42XP`)."""
+        clean = (self._prepare() / "_prompts" / "cross_spec.md").read_text(encoding="utf-8")
+        self.assertNotIn("커밋하지 않은 수정", clean)
+
+        edited = self.repo / "codebase" / "backend" / "system-status.constants.ts"
+        edited.write_text(edited.read_text(encoding="utf-8") + "export const CANARY_UNCOMMITTED = 1;\n",
+                          encoding="utf-8")
+        _write(self.repo / "codebase" / "backend" / "새 파일.ts", "export {};\n")
+        _write(self.repo / "notes.md", "코드 영역 밖이라 세지 않는다\n")
+        prompt = (self._prepare() / "_prompts" / "cross_spec.md").read_text(encoding="utf-8")
+        self.assertNotIn("CANARY_UNCOMMITTED", prompt, "세-점 diff 에 미커밋 수정이 들어왔다")
+        self.assertIn("커밋하지 않은 수정: 2개 파일", prompt)
+        root = self.repo.resolve()
+        for rel in ("system-status.constants.ts", "새 파일.ts"):
+            self.assertIn(f"`{root}/codebase/backend/{rel}`", prompt)
+
     def test_head_basis_notice_scoped_to_impl_done(self):
         """No regression: other modes must NOT carry the impl-done code notice."""
         # --impl-prep over the same spec scope: pre-implementation, no code diff.

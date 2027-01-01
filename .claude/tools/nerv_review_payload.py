@@ -58,6 +58,7 @@ NERV 정본 전환 단계 2(NERV Task `CLE-T-4ABTG7`)부터 리뷰 결과는 저
 중에 생긴 제안 파일)는 역할 리포트가 아니므로 내지 않고 `warnings` 에 남긴다. `errors` 가 있거나
 `missing_forced` 가 비어 있지 않으면 exit 1 이다. 그대로 내면 라운드가 틀린다.
   - 강제 역할의 리포트가 빠졌다(`missing_forced`). 라운드가 `missing_roles` 로 남는다.
+  - 리뷰어가 프롬프트를 다 읽지 않았다(`_shared/read_checks.py`). 강제 역할이면 `missing_forced` 에도 든다.
   - kind=code 인데 상태 파일이 없거나 역할 목록이 없다. 강제 역할 누락을 확인하지 못한다.
   - 낼 묶음이 하나도 없다.
   - 어느 역할의 위험도가 HIGH 인데 critical · warning 발견을 하나도 읽지 못했다.
@@ -115,7 +116,7 @@ from pathlib import Path
 _CLAUDE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _CLAUDE_DIR not in sys.path:
     sys.path.insert(0, _CLAUDE_DIR)
-from _shared import block_integrity, git_probe, out_doc, report_paths, review_originals, session  # noqa: E402
+from _shared import block_integrity, git_probe, out_doc, read_checks, report_paths, review_originals, session  # noqa: E402
 from hooks._lib import md_lines  # noqa: E402
 
 KINDS = ("code", "consistency", "merge", "spec_coverage")
@@ -682,6 +683,10 @@ def build(session_dir: str, kind: str | None = None, *, keep_info: bool = False)
         if not text.strip():
             warnings.append(f"{name}: 비어 있다 — 제출하지 않는다")
             continue
+        gaps = report_paths.read_gaps(session_dir, role, state) if isinstance(state, dict) else []
+        if gaps:
+            errors.append(f"{name}: 프롬프트를 다 읽지 않은 리포트다 — 이 리뷰어만 다시 실행한다. "
+                          f"읽지 않은 부분: {read_checks.sample(gaps)}")
         submission, w = parse_report(text, role)
         if not keep_info and kind in INFO_TO_SUMMARY_KINDS:
             info_moved += fold_info(submission)
