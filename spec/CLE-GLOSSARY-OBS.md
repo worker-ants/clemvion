@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-OBS"
 title: "용어 사전 — 관측과 운영"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "0752268e46b3c193efcfa27f93af2057816d27d2bb1784ea0f4229e428ba046e"
+content_hash: "3925851019c92dc8cfe76fdac55259363cc29bffb3b78958a7cd3d3ff97050fb"
 read_as: "approved_fallback"
-task: "CLE-T-4ZCVS4"
+task: "CLE-T-HH38FW"
 source_paths: []
-mirror_sha256: "5b9cac50a698879a8d9730a479eb13c6e23905c8bbf3eb87e53a4279b1347c84"
-etag: "sha256-8dca7c94f645b4d622020b8be574ed98308ec3813bab6552aa4db1846d95b274"
+mirror_sha256: "567414829e66dee57c65963c23a1f6092cf53797e026c23a31f4d783081f079a"
+etag: "sha256-71b64c2394e5ee3cc69f6672705e986dcc8f92308625507e1b1e082e97996760"
 ---
 ## 개요
 
@@ -27,6 +27,7 @@ etag: "sha256-8dca7c94f645b4d622020b8be574ed98308ec3813bab6552aa4db1846d95b274"
 | 대시보드 | Dashboard | 로그인 뒤 첫 화면. 요약 카드와 최근 워크플로우·실행을 보여 준다. | 홈 | [대시보드](CLE-OBS/CLE-OBS-DASHBOARD.md) |
 | 통계 | Statistics | 실행·노드·토큰 통계 화면과 API. | 없음 | [통계](CLE-OBS/CLE-OBS-STATS.md) |
 | 성공률 | success rate, `successRate` | 기간 안 전체 실행 중 완료 비율. 분모에 실행 중·대기 중·취소됨도 들어간다. | Success Rate(본문) | [통계](CLE-OBS/CLE-OBS-STATS.md) |
+| 실패율 | failure rate, `failure_rate` | 기간 안 전체 실행 중 실패(`failed`) 비율. 취소됨은 실패로 세지 않고 분모에만 들어간다. 통계 화면과 알림 규칙이 함께 쓴다. SOP 도구 호출 실패율과 다르다. | Failure Rate(본문) | [통계](CLE-OBS/CLE-OBS-STATS.md) |
 | 평균 전체 경과 | average total elapsed | 완료(`completed`) 실행의 `duration_ms`(전체 경과) 평균. 입력 대기 시간이 들어간다. | 평균 실행 시간, Avg Time, Avg Duration | [통계](CLE-OBS/CLE-OBS-STATS.md) |
 | 오류 분포 | Error Distribution | 실패 실행을 워크플로우별로 나눈 차트. 에러 코드별 분류가 아니다. | 에러 발생 빈도 및 유형별 분류 | [통계](CLE-OBS/CLE-OBS-STATS.md) |
 | 노드 통계 | node statistics | 노드 유형별 실행 수·평균 전체 경과(노드 실행의 `node_execution.duration_ms` 평균. `completed` 한정이 아니다)·오류율과 병목 표시. | 없음 | [통계](CLE-OBS/CLE-OBS-STATS.md) |

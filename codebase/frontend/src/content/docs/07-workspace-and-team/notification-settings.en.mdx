@@ -108,7 +108,7 @@ An alert rule notifies workspace admins and owners when a metric goes over its t
 </Steps>
 
 <FieldTable rows={[
-  { name: "Failure rate (%)", type: "Type", required: "-", description: "Share of runs that failed. Not evaluated with fewer than 5 runs." },
+  { name: "Failure rate (%)", type: "Type", required: "-", description: "Share of all runs that failed, calculated the same way as the failure rate on the Statistics screen. Cancelled runs do not count as failures. Not evaluated with fewer than 5 runs." },
   { name: "Avg total elapsed (ms)", type: "Type", required: "-", description: "Average total elapsed time of completed runs." },
   { name: "LLM cost (USD)", type: "Type", required: "-", description: "Compares the total LLM cost over the window with the threshold. The form shows a note saying so when you pick this type." },
   { name: "SOP violations", type: "Type", required: "-", description: "Number of stage 1 violations. The default threshold is 0, so a single one notifies you. Undecided events are not counted, so check them on the SOP tab of the [Statistics](/statistics) screen." },

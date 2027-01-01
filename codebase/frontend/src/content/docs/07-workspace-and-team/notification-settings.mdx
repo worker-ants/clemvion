@@ -127,7 +127,7 @@ code: [
 </Steps>
 
 <FieldTable rows={[
-  { name: "실패율 (%)", type: "유형", required: "-", description: "실행 가운데 실패한 비율이에요. 실행이 5건보다 적으면 평가하지 않아요." },
+  { name: "실패율 (%)", type: "유형", required: "-", description: "통계 화면의 실패율과 같은 방법으로 전체 실행 가운데 실행 실패로 끝난 실행의 비율을 계산해요. 취소한 실행은 실패로 세지 않아요. 실행이 5건보다 적으면 평가하지 않아요." },
   { name: "평균 전체 경과 (ms)", type: "유형", required: "-", description: "완료한 실행의 평균 전체 경과예요." },
   { name: "LLM 비용 (USD)", type: "유형", required: "-", description: "윈도우 동안 쓴 LLM 비용의 합계를 임계값과 견줘요. 이 유형을 고르면 폼 아래에도 이 안내가 보여요." },
   { name: "SOP 위반 건수", type: "유형", required: "-", description: "1단계 위반 건수예요. 임계값 기본값은 0이라 하나라도 있으면 알려요. 미판정은 세지 않으니 [통계](/statistics) 화면의 SOP 탭에서 확인해요." },
