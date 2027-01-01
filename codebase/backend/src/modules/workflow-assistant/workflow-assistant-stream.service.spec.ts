@@ -3717,7 +3717,7 @@ describe('WorkflowAssistantStreamService', () => {
       )) {
         events.push(event);
         if (
-          event.event === 'tool_call' &&
+          (event.event === 'tool_call' || event.event === 'plan') &&
           (event.data as { id: string }).id === cancel?.afterTool
         ) {
           cancel.controller.abort();
@@ -3857,6 +3857,11 @@ describe('WorkflowAssistantStreamService', () => {
 
       expect(out.toolEvents).toEqual([]);
       expect(out.savedCalls).toEqual([]);
+      expect(out.sent).toHaveLength(2);
+      expect(out.last).toMatchObject({
+        event: 'done',
+        data: { finishReason: 'stop' },
+      });
     });
 
     it('도구를 실행하는 사이에 취소되면 남은 호출을 실행하지 않고 취소로 끝낸다', async () => {
@@ -3868,6 +3873,45 @@ describe('WorkflowAssistantStreamService', () => {
       expect(out.sent).toHaveLength(1);
       expect(out.toolEvents).toEqual(['a']);
       expect(out.savedCalls).toEqual(['a']);
+      expect(out.last).toMatchObject({
+        event: 'done',
+        data: { finishReason: 'aborted' },
+      });
+    });
+
+    it('마지막 도구를 실행하는 사이에 취소되면 모델을 다시 부르지 않고 취소로 끝낸다', async () => {
+      const out = await run([[addNode('a'), done('tool_calls')]], {
+        controller: new AbortController(),
+        afterTool: 'a',
+      });
+
+      expect(out.sent).toHaveLength(1);
+      expect(out.savedCalls).toEqual(['a']);
+      expect(out.last).toMatchObject({
+        event: 'done',
+        data: { finishReason: 'aborted' },
+      });
+    });
+
+    it('승인을 기다리는 계획이 있어도 취소된 턴은 취소로 끝낸다', async () => {
+      const plan: ChatStreamEvent = {
+        type: 'tool_call_end',
+        id: 'p',
+        name: 'propose_plan',
+        arguments: JSON.stringify({
+          title: '계획',
+          summary: '노드 추가',
+          steps: [{ id: 's1', action: 'add_node', description: 'HTTP 노드' }],
+        }),
+      };
+      const out = await run([[plan, addNode('b'), done('tool_calls')]], {
+        controller: new AbortController(),
+        afterTool: 'p',
+      });
+
+      expect(out.sent).toHaveLength(1);
+      expect(out.toolEvents).toEqual([]);
+      expect(out.savedCalls).toEqual(['p']);
       expect(out.last).toMatchObject({
         event: 'done',
         data: { finishReason: 'aborted' },

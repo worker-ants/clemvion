@@ -562,12 +562,7 @@ export class WorkflowAssistantStreamService {
         // `finish` 를 처리하면 아래에서 정한 `finishReason` 이 프로바이더의 값을 대신한다.
         const runnable = hadError || aborted || incomplete ? [] : toolCalls;
         for (const call of runnable) {
-          // 도구를 실행하는 사이에 취소되면 남은 호출은 실행하지 않는다.
-          if (signal?.aborted) {
-            aborted = true;
-            finishReason = 'aborted';
-            break;
-          }
+          if (signal?.aborted) break;
           totalToolCallsThisTurn++;
           if (totalToolCallsThisTurn > toolCallsBudget) {
             yield {
@@ -862,6 +857,11 @@ export class WorkflowAssistantStreamService {
               },
             };
           }
+        }
+        // 도구를 실행하는 사이에 취소되면 남은 호출도 다음 라운드도 없이 끝낸다. `finish` 까지 처리한 턴은 그대로 둔다.
+        if (runnable.length > 0 && !finishResolved && signal?.aborted) {
+          aborted = true;
+          finishReason = 'aborted';
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Unknown error';
