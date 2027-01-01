@@ -11,5 +11,9 @@
 export { tableNodeConfigSchema } from '../table/table.schema';
 export { chartConfigSchema, CHART_DATA_SHAPE } from '../chart/chart.schema';
 export { carouselNodeConfigSchema } from '../carousel/carousel.schema';
-export { templateNodeConfigSchema } from '../template/template.schema';
+export {
+  templateNodeConfigSchema,
+  TEMPLATE_MAX_LENGTH,
+  TEMPLATE_TOO_LONG_MESSAGE,
+} from '../template/template.schema';
 export { formNodeConfigSchema } from '../form/form.schema';

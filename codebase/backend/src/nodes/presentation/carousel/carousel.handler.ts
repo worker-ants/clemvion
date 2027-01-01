@@ -21,9 +21,15 @@ function toStr(value: unknown): string {
   return JSON.stringify(value);
 }
 
-function sanitizeUrl(url: string): string {
-  if (/^javascript:/i.test(url.trim())) return '';
-  return url;
+/**
+ * 이미지 주소로 쓰지 않는 스킴(REQ-CAROUSEL-016). `data:` 는 `data:image/` 만
+ * 남긴다. 링크 버튼 URL 검사(`carousel.schema.ts`)는 누르면 이동하는 주소라
+ * `data:` 를 모두 거부하지만, 이미지는 그림 데이터를 주소로 싣는 쓰임이 있다.
+ */
+const BLOCKED_IMAGE_URL = /^(?:javascript:|vbscript:|data:(?!image\/))/i;
+
+function sanitizeImageUrl(url: string): string {
+  return BLOCKED_IMAGE_URL.test(url.trim()) ? '' : url;
 }
 
 export class CarouselHandler implements NodeHandler {
@@ -93,7 +99,7 @@ export class CarouselHandler implements NodeHandler {
         title: String(item.title ?? ''),
         description: String(item.description ?? ''),
         image: item.image
-          ? sanitizeUrl(String(item.image)) || undefined
+          ? sanitizeImageUrl(String(item.image)) || undefined
           : undefined,
         buttons:
           Array.isArray(item.buttons) && item.buttons.length > 0
@@ -133,7 +139,7 @@ export class CarouselHandler implements NodeHandler {
             title: toStr(item[titleField]),
             description: descriptionField ? toStr(item[descriptionField]) : '',
             image: imageField
-              ? sanitizeUrl(toStr(item[imageField])) || undefined
+              ? sanitizeImageUrl(toStr(item[imageField])) || undefined
               : undefined,
           };
           if (itemButtons && itemButtons.length > 0) {

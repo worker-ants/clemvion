@@ -26,7 +26,7 @@ export const TRIGGER_SOURCE_INPUT_KEY = '__triggerSource';
 
 interface ManualTriggerInput {
   parameters?: Record<string, unknown>;
-  __triggerSource?: TriggerSource;
+  [TRIGGER_SOURCE_INPUT_KEY]?: TriggerSource;
   body?: unknown;
   headers?: unknown;
   query?: unknown;
@@ -42,7 +42,7 @@ function detectTriggerSource(
   input: ManualTriggerInput | undefined,
 ): TriggerSource {
   // 1. Explicit marker stamped by the adapter wins.
-  const marker = input?.__triggerSource;
+  const marker = input?.[TRIGGER_SOURCE_INPUT_KEY];
   if (marker === 'manual' || marker === 'webhook' || marker === 'schedule') {
     return marker;
   }

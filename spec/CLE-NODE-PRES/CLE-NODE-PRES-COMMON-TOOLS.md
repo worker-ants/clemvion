@@ -2,19 +2,19 @@
 id: "CLE-NODE-PRES-COMMON-TOOLS"
 title: "Presentation 노드 공통 — 표시 도구 모드"
 type: "convention"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-PRES-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES", "CLE-NODE-PRES-COMMON"]
 area: "CLE-NODE-PRES"
-content_hash: "d993e9af932ba15c8373e9171edf66f4565b55a3f4167c979482352305d3b40a"
-read_as: "approved_fallback"
-task: "CLE-T-55J6ZX"
+content_hash: "573c28f9fbe9d133f938e073ae95dd2dfac911fbc91b870f6ebe91a8b7f1fa5f"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "22202bde6cf8355a143fb1be097618764a2abd96287db0fff40a78e2711c0181"
-etag: "sha256-da4a5169a2a61e2039a611ebf0267b6df65bbb34b26d24c4dcbb6f77a4588782"
+mirror_sha256: "82ef6c3b763dba703065622bdec3317de437e6bce3c1a62ec087ea50c54ca78c"
+etag: "sha256-569689768b47f5649137213d9afb707ac0a62f86c96c45b5ec622b7583ac3bfe"
 ---
 ## 개요
 
@@ -38,7 +38,9 @@ AI 에이전트 노드의 `presentationTools[]` 설정을 켜면 LLM 이 이 카
 
 zod 를 JSON Schema 로 바꾸는 일은 단일 유틸(`zodToToolParams`)이 맡는다. 다섯 노드 스키마를 고치면 LLM 도구 정의에 자동으로 반영되므로 구조적으로 어긋날 수 없다. 백엔드 `_shared/button.types.ts` 의 `MAX_BUTTONS_PER_NODE` 같은 공통 규약의 상수도 같은 변환에 자동으로 반영된다.
 
-**예외는 `render_chart` 의 `data` 다.** 차트 포인트 배열 `data` 는 `chartConfigSchema` 에 없다. 그래서 LLM 에 주는 `data` 모양의 계약은 도구 설명 문구(`DEFAULT_DESCRIPTIONS.chart`) 하나뿐이고 시스템 안내가 같은 표기를 한 번 더 싣는다([도구 카탈로그](#도구-카탈로그)). `chartConfigSchema` 는 Chart 노드의 설정 스키마이면서 도구 파라미터 스키마다. 여기에 런타임 값인 `data` 를 넣으면 설정에 출력 값이 들어가 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-11-설정과-출력-값은-겹치지-않는다) Principle 1.1 과 부딪친다. 스키마가 `data` 를 검사하지 않으므로 `data` 의 최소 의미 검사는 [Chart 노드](CLE-NODE-CHART.md#표시-도구-페이로드) 가 정하고 [스키마 위반 처리와 정규화](#스키마-위반-처리와-정규화) 2단계의 도구 의미 검사로 한다.
+**예외는 `render_chart` 의 `data` 와 `render_template` 의 `content` 다.** 차트 포인트 배열 `data` 는 `chartConfigSchema` 에 없다. 그래서 LLM 에 주는 `data` 모양의 계약은 도구 설명 문구(`DEFAULT_DESCRIPTIONS.chart`) 하나뿐이고 시스템 안내가 같은 표기를 한 번 더 싣는다([도구 카탈로그](#도구-카탈로그)). `chartConfigSchema` 는 Chart 노드의 설정 스키마이면서 도구 파라미터 스키마다. 여기에 런타임 값인 `data` 를 넣으면 설정에 출력 값이 들어가 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-11-설정과-출력-값은-겹치지-않는다) Principle 1.1 과 부딪친다. 스키마가 `data` 를 검사하지 않으므로 `data` 의 최소 의미 검사는 [Chart 노드](CLE-NODE-CHART.md#표시-도구-페이로드) 가 정하고 [스키마 위반 처리와 정규화](#스키마-위반-처리와-정규화) 2단계의 도구 의미 검사로 한다.
+
+`render_template` 의 본문 `content` 도 `templateNodeConfigSchema` 에 없다. 노드 설정의 본문 키는 `template` 이다. LLM 에 주는 계약은 도구 설명 문구(`DEFAULT_DESCRIPTIONS.template`)이고, 빈 값과 길이는 [도구 의미 검사](#스키마-위반-처리와-정규화)가 본다.
 
 ### 도구 카탈로그
 
@@ -90,7 +92,7 @@ flowchart LR
 ```
 
 1. LLM 페이로드를 해당 노드의 zod 스키마로 검증한다.
-2. 필수 필드 누락, 타입 불일치, 정합성 위배처럼 스키마를 어기거나 1MB 한도를 넘으면 도구 결과로 `{error: 'INVALID_PAYLOAD', issues: [...]}` 를 돌려준다. 한도 초과는 Carousel·Table 을 뒤에서 잘라도 원소가 하나도 들어가지 않는 경우처럼 한도를 적용할 수 없는 때를 말한다. 스키마 검증을 통과해도 도구 의미 검사(`checkRenderToolSemanticIssues`)에 걸리면 같은 `INVALID_PAYLOAD` 를 돌려준다. 의미 검사는 스키마가 잡지 못하는 조건을 본다. `render_chart` 의 `data` 최소 모양 검사가 그 예이고 [Chart 노드](CLE-NODE-CHART.md#표시-도구-페이로드) 가 정한다. 의미 검사에 걸린 호출은 스키마 위반과 똑같이 다룬다. 아래 5번의 재시도 · 버림과 위반 기록이 그대로 적용되고, [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 가 말하는 스키마 위반에도 이 경우가 들어간다.
+2. 필수 필드 누락, 타입 불일치, 정합성 위배처럼 스키마를 어기거나 1MB 한도를 넘으면 도구 결과로 `{error: 'INVALID_PAYLOAD', issues: [...]}` 를 돌려준다. 한도 초과는 Carousel·Table 을 뒤에서 잘라도 원소가 하나도 들어가지 않는 경우처럼 한도를 적용할 수 없는 때를 말한다. 스키마 검증을 통과해도 도구 의미 검사(`checkRenderToolSemanticIssues`)에 걸리면 같은 `INVALID_PAYLOAD` 를 돌려준다. 의미 검사는 스키마가 잡지 못하는 조건을 본다. `render_chart` 의 `data` 최소 모양 검사([Chart 노드](CLE-NODE-CHART.md#표시-도구-페이로드))와 `render_template` 의 본문 `content` 길이 상한 검사([Template 노드](CLE-NODE-TEMPLATE.md#설정))가 그 예다. 의미 검사에 걸린 호출은 스키마 위반과 똑같이 다룬다. 아래 5번의 재시도 · 버림과 위반 기록이 그대로 적용되고, [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 가 말하는 스키마 위반에도 이 경우가 들어간다.
 3. **`button.id` UUID v4 채우기**: defaults 병합과 출력 크기 한도를 적용한 뒤 남은 버튼 가운데 `id` 가 없는 것에만 UUID v4 를 채운다. 대상은 carousel `buttons`·`itemButtons`·`items[].buttons` 와 table·chart·template `buttons` 다. `id` 가 있는 버튼은 그대로 둔다. [버튼 정의](CLE-NODE-PRES-COMMON.md#버튼-정의)의 "id 는 자동 생성하고 바꾸지 않는다" 원칙을 표시 도구 모드에도 적용한다. 워크플로우 에디터가 `crypto.randomUUID()` 로 id 를 넣는 것과 같은 의미를 백엔드 `render-tool-provider` 가 보장한다. 한도 적용 뒤에 하므로 잘려 나간 원소 안의 버튼은 처리하지 않는다. 프런트엔드에 닿지 않는 버튼이라 의도한 최적화다. 이 단계의 함수는 `backfillButtonUuids` 처럼 알아볼 수 있는 이름을 쓴다. 그래프 노드용 `normalizeNodeButtonIds`(label 을 slug 로 바꿈)와 섞이지 않게 하려는 것이다.
 4. **폼 `option.value` 결정적 채우기**: `render_form` 에만 적용한다. defaults 병합과 출력 크기 한도를 적용한 뒤 `fields[].options[]` 가운데 `value` 가 빈 문자열 `""`·`null`·`undefined` 인 항목에 결정적 값 `opt-{fieldIdx}-{optIdx}` 를 채운다. 형식은 인덱스 하나뿐이다. label 로 slug 를 만드는 방식은 한글 같은 다국어 label 에서 빈 slug 가 나와 다시 충돌하므로 쓰지 않는다. LLM 이 옵션의 `value` 를 빠뜨리면 zod 기본값이 모든 옵션 value 를 똑같이 `""` 로 만든다. 그러면 프런트엔드 `<select>` 의 placeholder(`value=""`)와 모든 옵션이 DOM 에서 같아져 골라도 placeholder 가 남는다. 3단계 버튼 ID 채우기와 같은 문제이므로 같은 층에서 푼다. UUID 대신 결정적 값을 쓰는 이유는 [Rationale](#폼-옵션-값-채우기) 에 적는다. 한도 적용 뒤에 하므로 잘려 나간 옵션은 처리하지 않는다. 이 단계의 함수는 3단계와 나란히 `backfillFormOptionValues` 처럼 이름 붙인다.
 5. LLM 은 같은 턴 안에서 다시 시도할 수 있다. 한 번 다시 시도해도 실패하면 조용히 버리고 `meta.presentationSchemaViolations[]` 에 쌓는다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)).

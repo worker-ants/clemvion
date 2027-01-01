@@ -2,19 +2,19 @@
 id: "CLE-NODE-CAROUSEL"
 title: "Carousel 노드"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-CAROUSEL-001", "REQ-CAROUSEL-002", "REQ-CAROUSEL-003", "REQ-CAROUSEL-004", "REQ-CAROUSEL-005", "REQ-CAROUSEL-006", "REQ-CAROUSEL-007", "REQ-CAROUSEL-008", "REQ-CAROUSEL-009", "REQ-CAROUSEL-010", "REQ-CAROUSEL-011", "REQ-CAROUSEL-012", "REQ-CAROUSEL-013", "REQ-CAROUSEL-014", "REQ-CAROUSEL-015", "REQ-CAROUSEL-016", "REQ-CAROUSEL-017", "REQ-CAROUSEL-018", "REQ-CAROUSEL-019", "REQ-CAROUSEL-020", "REQ-CAROUSEL-021", "REQ-CAROUSEL-022", "REQ-CAROUSEL-023", "REQ-CAROUSEL-024", "REQ-CAROUSEL-025", "REQ-CAROUSEL-026"]
 basis_superseded: false
 parent: "CLE-NODE-PRES"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES"]
 area: "CLE-NODE-PRES"
-content_hash: "668e44be585596b83f7d84a9ddeef43c7a3b2dc9aed8e8190751fd6d83e40f92"
-read_as: "approved_fallback"
-task: "CLE-T-59D8R2"
+content_hash: "4de690927da47bf49fdb5aac02522d4502c0eb6b51a3aff709d6249075e4c238"
+read_as: "approved"
+task: null
 source_paths: ["spec/4-nodes/6-presentation/1-carousel.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "2831df04f827632439d1c58445724d5d7e52ce86d19f99ea0512b6cd7d644531"
-etag: "sha256-959077f1dcf84fd4d2992e145934206e3418b5a6e45ed87fafef5cc4651800ea"
+mirror_sha256: "884eaced889b1606278f7f475f87600880d4858a75f63ee2c63db8cbc7524258"
+etag: "sha256-1991c0e3e3709854dfe3284cb71b2d53bf261a101e3d20521c17da5524d29aa1"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/6-presentation/1-carousel.md`, `spec/4-nodes/_product-overview.md` (§9.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -48,7 +48,7 @@ Carousel 노드(Carousel, `carousel`)는 데이터를 슬라이드 목록으로 
 - REQ-CAROUSEL-013 WHEN `mode` 가 설정되어 있지 않으면 THE SYSTEM SHALL 동적 모드로 처리한다.
 - REQ-CAROUSEL-014 IF 정적 모드에서 `items` 가 비었거나 없으면 THE SYSTEM SHALL 빈 배열로 처리한다.
 - REQ-CAROUSEL-015 IF 항목에 매핑 필드가 없으면 THE SYSTEM SHALL 그 슬라이드 값을 빈 문자열로 채운다.
-- REQ-CAROUSEL-016 IF 이미지 URL 이 `javascript:` 스킴이면 THE SYSTEM SHALL 그 값을 sanitize 한다.
+- REQ-CAROUSEL-016 IF 동적 모드의 이미지 주소가 `javascript:`·`vbscript:` 이거나 `data:image/` 로 시작하지 않는 `data:` 이면 THE SYSTEM SHALL 그 슬라이드의 이미지를 비운다.
 - REQ-CAROUSEL-017 WHEN 직렬화한 슬라이드 배열이 1MB 를 넘으면 THE SYSTEM SHALL 뒤에서부터 원소 단위로 잘라 내고 `output.itemsTruncated`·`output.itemsTotalCount` 를 싣는다.
 - REQ-CAROUSEL-018 WHEN 정적 모드로 결과를 내면 THE SYSTEM SHALL 출력 값을 `{}` 로 두고 슬라이드는 `config.items` 에서 읽게 한다.
 - REQ-CAROUSEL-019 WHEN 동적 모드로 결과를 내면 THE SYSTEM SHALL 매핑 결과를 `output.items` 에 싣는다.
@@ -85,7 +85,7 @@ Carousel 노드(Carousel, `carousel`)는 데이터를 슬라이드 목록으로 
 |------|------|------|------|
 | `title` | String | ✓ | 슬라이드 제목. 표현식을 쓸 수 있다 |
 | `description` | String | ✗ | 슬라이드 설명. 표현식을 쓸 수 있다 |
-| `image` | String | ✗ | 이미지 URL. 표현식을 쓸 수 있다. `javascript:` 스킴은 sanitize 한다 |
+| `image` | String | ✗ | 이미지 URL. 표현식을 쓸 수 있다. `config.items` 에는 설정 원문이 실리므로 위험한 스킴은 [그리는 쪽이 거른다](#이미지-주소는-dataimage-만-남긴다) |
 | `buttons` | ButtonDef[] | ✗ | 항목 버튼. 최대 5개. 포트 버튼과 링크 버튼을 모두 쓸 수 있다. 포트 버튼을 누르면 `selectedItem` 이 사용자 입력 기록에 들어간다 |
 
 스키마 단일 기준은 `codebase/backend/src/nodes/presentation/carousel/carousel.schema.ts` 의 `carouselNodeConfigSchema` 다.
@@ -152,7 +152,7 @@ flowchart TD
 3. **동적 모드**:
    1. `source` 표현식이 있고 해석한 결과가 배열이면 그 배열을 쓴다. `source` 가 없거나 결과가 배열이 아니면 입력 포트 데이터(`input`)를 쓴다. 입력이 배열이 아니면 `[input]` 으로 감싸고 `null` · `undefined` 면 `[]` 로 쓴다.
    2. `maxItems` 까지 슬라이드를 줄인다.
-   3. 각 항목에 `titleField`·`descriptionField`·`imageField` 를 매핑한다. 없는 필드는 빈 문자열로 두고 이미지의 `javascript:` 는 sanitize 한다.
+   3. 각 항목에 `titleField`·`descriptionField`·`imageField` 를 매핑한다. 없는 필드는 빈 문자열로 둔다. 이미지 주소가 `javascript:`·`vbscript:` 이거나 `data:image/` 가 아닌 `data:` 이면 이미지를 비운다(대소문자와 앞뒤 공백은 가리지 않는다).
    4. `itemButtons` 가 있으면 모든 항목에 같은 버튼을 붙인다. 런타임 ID 는 `<btn.id>__item_<idx>` 다.
 4. 출력 크기 한도를 적용한다. `truncateArrayForOutput` 으로 뒤에서부터 원소 단위로 자르고 배열 형태는 유지한다. 한도가 걸리면 `output.itemsTruncated`·`output.itemsTotalCount` 를 싣는다.
 5. 전역 버튼과 항목 버튼을 합쳐 `buttonConfig.buttons` 를 만든다. 항목 버튼 런타임 ID 에서 항목 인덱스로 가는 매핑을 `buttonConfig.buttonItemMap` 에 기록한다. 인덱스는 한도를 적용한 뒤 기준이다.
@@ -200,10 +200,11 @@ Carousel 은 **런타임 에러 포트가 없다**. 모든 검증 실패는 실�
 
 | 경우 | 설정 요약 포맷 | 예시 |
 |------|----------------|------|
-| 버튼 없음 | `{layout} · {titleField}` | `card · name` |
-| 버튼 있음 | `{layout} · {N} buttons` | `card · 3 buttons` |
+| 전역 버튼 있음 | `{{layout}} · {{buttons.length}} buttons` | `card · 3 buttons` |
+| 전역 버튼 없음, 동적 모드 | `{{layout}} · {{titleField}}` | `card · name` |
+| 전역 버튼 없음, 정적 모드 | `{{layout}} · {{items.length}} items` | `image · 2 items` |
 
-위 포맷은 목표 포맷이다. 현재 구현은 Carousel 스키마에 `summaryTemplate` 이 없어 캔버스에 요약 줄이 보이지 않는다(미구현, [Presentation 노드 공통](CLE-NODE-PRES-COMMON.md#설정-요약)).
+`carousel.schema.ts` 의 `summaryTemplate` 이 정한다. `layout` 이 없으면 `card` 로 보인다. 버튼 수는 전역 `buttons` 만 센다. 정적 모드는 `titleField` 를 쓰지 않아 슬라이드 수를 보인다.
 
 ## 미결 사항
 
@@ -218,6 +219,16 @@ Carousel 은 **런타임 에러 포트가 없다**. 모든 검증 실패는 실�
 - `codebase/channel-web-chat/src/widget/components/presentations.tsx` (`CarouselView`)
 
 ## Rationale
+
+### 이미지 주소는 `data:image/` 만 남긴다
+
+결정일: 2027-01-01
+
+이전 구현은 `javascript:` 만 비웠다. 사용자가 `vbscript:` 와 이미지가 아닌 `data:` 도 비우고 `data:image/` 는 남기기로 정했다(NERV Task `CLE-T-V8JZYD`). 출력 값을 외부 API 로 읽는 쪽이 그림 데이터를 주소로 받아 쓸 수 있기 때문이다. 링크 버튼 URL 은 누르면 이동하는 주소라서 `data:` 를 모두 거부한다. 두 검사가 다른 것은 의도한 차이다.
+
+실행 결과 화면은 `http`·`https` 이미지만 그리고 웹채팅 위젯은 `data:` 를 그리지 않는다. 그래서 `data:image/` 는 출력 값에만 남는다. 정적 모드의 `config.items` 는 [설정 에코](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-7-설정-에코-원칙) 라서 핸들러가 고치지 않고 두 화면의 이 검사가 막는다.
+
+기각한 대안은 둘이다. `data:` 를 모두 비우면 그림 데이터를 읽는 외부 연동이 깨진다. `vbscript:` 만 더하면 `data:text/html` 이 이미지 주소로 남는다.
 
 ### 레이아웃 렌더 표면을 둘로 나눈다
 
