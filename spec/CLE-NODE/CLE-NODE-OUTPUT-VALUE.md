@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-VALUE"
 title: "노드 출력 규약 — 다음 노드가 받는 값"
 type: "convention"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "f3f8cce37e2cbf50ebdd5aae0ca66a7e253e0d96c30d87adedc62b11f8847eb5"
-read_as: "approved_fallback"
-task: "CLE-T-0ZHAC4"
+content_hash: "ad9149e1b3e1ddd8622eab228bd1f6c0fb3f42028698cabb6dbe35f631badb40"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "bc932f133981975bacf776f15a03928226ca1dece16ab49e5804a691ff0fe7a1"
-etag: "sha256-52b7501cf9370667b262123c4a1f5954cb1130087aaf006f6f316df29315f744"
+mirror_sha256: "a9f7eaa342a79439dd74d487669d03528f77f6d49bc4afe890c1b1b5a5254f3c"
+etag: "sha256-01ffbf89149971a7fa9da9565b90ec911106fc06527c431d1837970305427741"
 ---
 ## 개요
 
@@ -66,7 +66,7 @@ etag: "sha256-52b7501cf9370667b262123c4a1f5954cb1130087aaf006f6f316df29315f744"
 
 호환이 깨지는 변경이다. 바뀐 값은 다섯 가지다.
 
-1. 버튼 재개(Carousel · Chart · Table · Template) 뒤 `$input` 은 대기 시점 출력에 `interaction` · `previousOutput` 을 더한 값이다. 예전에는 `{ type, buttonId, buttonLabel, clickedAt, selectedItem?, nodeOutput }` 이었다.
+1. 버튼 재개(Carousel · Chart · Table · Template) 뒤 `$input` 은 대기 시점 출력에 `interaction` 을 더한 값이다. 결정 당시에는 `previousOutput` 도 실었고 2027-01-01 에 [없앴다](CLE-NODE-OUTPUT-FLOW.md#버튼-재개-출력에서-previousoutput-을-없앤다). 예전에는 `{ type, buttonId, buttonLabel, clickedAt, selectedItem?, nodeOutput }` 이었다.
 2. Form 재개 뒤 `$input` 은 `{ interaction }` 이다. 예전에는 `{ interaction, data: { interaction } }` 이었다.
 3. 포트와 객체 `data` 를 함께 낸 출력(예: HTTP 요청의 `{ status, data: {…} }`)은 `data` 를 펼치지 않고 그대로 넘어간다.
 4. 컨테이너 본문의 객체 `emit` 결과에 `_selectedPort` 키가 없다.

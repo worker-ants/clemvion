@@ -369,7 +369,6 @@ describe('ButtonInteractionService', () => {
           type: 'button_click',
           data: expect.objectContaining({ buttonId: 'approve' }),
         }),
-        previousOutput: waitingOutput,
       });
       expect(structuredOut).not.toHaveProperty('_selectedPort');
       // 라우팅 표지는 flat 캐시에만 있다.
@@ -925,44 +924,33 @@ describe('buildResumedStructuredOutput', () => {
     expect('meta' in res).toBe(false);
     // output 은 cleanNodeOutput(prevStructured?.output ?? cleanNodeOutput) 에서 파생.
     const out = res.output as Record<string, unknown>;
-    expect(out.foo).toBe('bar');
-    expect(out.interaction).toEqual(SI);
-    // previousOutput 은 (strip 후의) cleanNodeOutput.
-    expect(out.previousOutput).toEqual({ foo: 'bar' });
+    expect(out).toEqual({ foo: 'bar', interaction: SI });
   });
 
-  it('(b) Array 입력 fallback — strip 생략, 배열 그대로 previousOutput + 인덱스 spread', () => {
+  it('(b) 대기 출력의 필드를 최상위에 두고 previousOutput 사본을 만들지 않는다', () => {
     const prev = {
       config: { c: 1 },
-      output: [{ a: 1 }],
-      meta: { m: 2 },
+      output: { items: [{ title: 'A' }], rendered: 'R' },
     } as unknown as NodeHandlerOutput;
     const res = buildResumedStructuredOutput(prev, SI, 'p', { foo: 'bar' });
 
-    const out = res.output as Record<string, unknown>;
-    // Array.isArray(rawPrevOutput) → strip 분기 우회, prevOutput = 배열 그대로.
-    expect(Array.isArray(out.previousOutput)).toBe(true);
-    expect(out.previousOutput).toEqual([{ a: 1 }]);
-    // `{ ...array }` spread → 인덱스 키('0')로 펼쳐짐.
-    expect(out['0']).toEqual({ a: 1 });
-    expect(out.interaction).toEqual(SI);
+    expect(res.output).toEqual({
+      items: [{ title: 'A' }],
+      rendered: 'R',
+      interaction: SI,
+    });
   });
 
-  it('(c) previousOutput 키 제거 (체인 방지) — output.previousOutput 가 결과에 남지 않음', () => {
+  it('(c) 예전 형식의 대기 출력에 남은 previousOutput 은 옮기지 않고 원본도 바꾸지 않는다', () => {
+    const waiting = { x: 1, previousOutput: { OLD: true } };
     const prev = {
       config: {},
-      output: { x: 1, previousOutput: { OLD: true } },
+      output: waiting,
     } as unknown as NodeHandlerOutput;
     const res = buildResumedStructuredOutput(prev, SI, 'p', { foo: 'bar' });
 
-    const out = res.output as Record<string, unknown>;
-    const prevOut = out.previousOutput as Record<string, unknown>;
-    // 직전 output 의 nested previousOutput 이 strip 됨 → 체인 미형성.
-    expect(prevOut).toEqual({ x: 1 });
-    expect('previousOutput' in prevOut).toBe(false);
-    expect(prevOut.OLD).toBeUndefined();
-    // top-level runtime 필드(x)는 보존.
-    expect(out.x).toBe(1);
+    expect(res.output).toEqual({ x: 1, interaction: SI });
+    expect(waiting).toEqual({ x: 1, previousOutput: { OLD: true } });
   });
 
   it('(d-1) prevMeta 부재 — meta 키 미포함', () => {

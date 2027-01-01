@@ -2,19 +2,19 @@
 id: "CLE-NODE-CHART-OUTPUT"
 title: "Chart 노드 — 출력 구조"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-CHART"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-PRES", "CLE-NODE-CHART"]
 area: "CLE-NODE-PRES"
-content_hash: "8cc703241fb2679880218d947002f0608297fa7ace09481060f17dca6c7665f6"
-read_as: "approved_fallback"
-task: "CLE-T-1GJKB2"
+content_hash: "7f5d9e9eda81f02d9efd10dfd31cd775b6e38bb76db89b777f4f9d1d639fcdfc"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "ca28ac086c323cb93ee118f45f660054c2295721b095f35b309b78820a333cfd"
-etag: "sha256-cd2c78d645f387a0d899d4a05d2fe071f4c11d01a33f8983c677c8ea4620a307"
+mirror_sha256: "800869c1cd4e21a953eb6dfd190280461e2a4a5c66652284ce9100a48d033257"
+etag: "sha256-e65b05cf30f9c97f8d0e77b7312110b7a19be3522723ec1fcd2e3d2ec9f8bc06"
 ---
 ## 개요
 
@@ -143,8 +143,6 @@ JSON 예시는 `undefined` 필드를 생략한다. 노드 출력의 다섯 필�
 
 - `$node["Ch"].status === "waiting_for_input"` → `true`
 - `$node["Ch"].config.buttons[0].label` → `"Export"`
-
-재개 출력에는 과도기 필드 `previousOutput` 이 함께 실린다. 새로 읽지 않는다([Presentation 노드 공통](CLE-NODE-PRES-COMMON.md#previousoutput-과도기-예외)).
 
 ### 재개(버튼 클릭 후)
 

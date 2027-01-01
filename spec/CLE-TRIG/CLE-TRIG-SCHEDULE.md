@@ -2,19 +2,19 @@
 id: "CLE-TRIG-SCHEDULE"
 title: "스케줄"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
-requirements: ["REQ-SCHED-001", "REQ-SCHED-002", "REQ-SCHED-003", "REQ-SCHED-004", "REQ-SCHED-005", "REQ-SCHED-006", "REQ-SCHED-007", "REQ-SCHED-008", "REQ-SCHED-009", "REQ-SCHED-010", "REQ-SCHED-011", "REQ-SCHED-012", "REQ-SCHED-013", "REQ-SCHED-014", "REQ-SCHED-015", "REQ-SCHED-016", "REQ-SCHED-017", "REQ-SCHED-018", "REQ-SCHED-019", "REQ-SCHED-020", "REQ-SCHED-021", "REQ-SCHED-022", "REQ-SCHED-023", "REQ-SCHED-024", "REQ-SCHED-025", "REQ-SCHED-026", "REQ-SCHED-027", "REQ-SCHED-028", "REQ-SCHED-029", "REQ-SCHED-030", "REQ-SCHED-031", "REQ-SCHED-032", "REQ-SCHED-033", "REQ-SCHED-034", "REQ-SCHED-035", "REQ-SCHED-036", "REQ-SCHED-037", "REQ-SCHED-038", "REQ-SCHED-039", "REQ-SCHED-040"]
+requirements: ["REQ-SCHED-001", "REQ-SCHED-002", "REQ-SCHED-003", "REQ-SCHED-004", "REQ-SCHED-005", "REQ-SCHED-006", "REQ-SCHED-007", "REQ-SCHED-008", "REQ-SCHED-009", "REQ-SCHED-010", "REQ-SCHED-011", "REQ-SCHED-012", "REQ-SCHED-013", "REQ-SCHED-014", "REQ-SCHED-015", "REQ-SCHED-016", "REQ-SCHED-017", "REQ-SCHED-018", "REQ-SCHED-019", "REQ-SCHED-020", "REQ-SCHED-021", "REQ-SCHED-022", "REQ-SCHED-023", "REQ-SCHED-024", "REQ-SCHED-025", "REQ-SCHED-026", "REQ-SCHED-027", "REQ-SCHED-028", "REQ-SCHED-029", "REQ-SCHED-030", "REQ-SCHED-031", "REQ-SCHED-032", "REQ-SCHED-033", "REQ-SCHED-034", "REQ-SCHED-035", "REQ-SCHED-036", "REQ-SCHED-037", "REQ-SCHED-038", "REQ-SCHED-039", "REQ-SCHED-040", "REQ-SCHED-041"]
 basis_superseded: false
 parent: "CLE-TRIG"
 ancestors: ["CLE-VISION", "CLE-TRIG"]
 area: "CLE-TRIG"
-content_hash: "07636b6c256ad653149b076b3e58406bb9515fdc8f52e4b50911c58f0d8658ee"
-read_as: "approved_fallback"
-task: "CLE-T-2M0591"
+content_hash: "f1ab7ba56278737d027e69fef4fe035d30943c6d18b7979f1ff7c924fca31b2f"
+read_as: "approved"
+task: null
 source_paths: ["spec/2-navigation/3-schedule.md", "spec/2-navigation/_product-overview.md"]
-mirror_sha256: "97f6b233303d3dc39810f2fbbd453d558ec9cf63dea7ca868c5c32eadcdce274"
-etag: "sha256-c589f87d0fa547c65bebecb1660a12dbf8b953e0d0516cf35cfd2ca8395ce3b3"
+mirror_sha256: "3ec836ecfd4b560ef7cbfe77b6044f3724a67e1896d31301ad68d1c239d5bc30"
+etag: "sha256-8c5ff6e7d67ae05ba7fb29d6d5c9355dc725b4887791d1b3ed4c71003352efc8"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/3-schedule.md`, `spec/2-navigation/_product-overview.md` (§3.3 Schedule) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -74,6 +74,7 @@ etag: "sha256-c589f87d0fa547c65bebecb1660a12dbf8b953e0d0516cf35cfd2ca8395ce3b3"
 - REQ-SCHED-038 WHEN 비활성 워크플로우를 다시 활성으로 바꾸면 THE SYSTEM SHALL 다음 Cron 발사부터 실행하고 비활성인 동안 건너뛴 발사는 보충하지 않는다.
 - REQ-SCHED-039 WHEN 사용자가 지금 실행(`run-now`)을 요청하면 THE SYSTEM SHALL 워크플로우가 비활성이어도 수동 실행으로 시작한다.
 - REQ-SCHED-040 WHEN 워크플로우가 비활성이라 발사를 건너뛰면 THE SYSTEM SHALL `next_run_at` 만 다음 Cron 발사 시각으로 갱신하고(Cron 을 해석하지 못하면 NULL) `last_run_at` 은 바꾸지 않는다.
+- REQ-SCHED-041 IF 사용자 역할이 편집자 미만이면 THE SYSTEM SHALL 행의 지금 실행 버튼을 비활성으로 보이고 편집자 이상만 실행할 수 있다는 안내를 툴팁으로 보인다.
 
 ## 화면 구조
 
@@ -102,7 +103,7 @@ etag: "sha256-c589f87d0fa547c65bebecb1660a12dbf8b953e0d0516cf35cfd2ca8395ce3b3"
 | 사람이 읽을 수 있는 설명 | Cron 표현식을 자연어로 바꾼 설명 |
 | 연결된 워크플로우 | 워크플로우 이름. 누르면 그 워크플로우 에디터(`/workflows/{id}`)로 이동한다 |
 | 다음 실행 | 다음 실행 예정 시각(절대 시각). 계산할 수 없으면 `-` 다. Cron 파싱이 실패했거나 다음 발사 시각이 없어 `next_run_at` 이 NULL 인 경우다([트리거 데이터와 흐름](CLE-TRIG-DATA.md)) |
-| 행 액션 | 인라인 버튼: 지금 실행(Run), 활성/비활성 토글(Toggle), 수정(Edit), 삭제(Delete). 토글·수정·삭제는 편집자 이상에게만 보인다(RoleGate). 지금 실행 버튼의 노출 권한은 [미결 사항](#미결-사항) |
+| 행 액션 | 인라인 버튼: 지금 실행(Run), 활성/비활성 토글(Toggle), 수정(Edit), 삭제(Delete). 토글·수정·삭제는 편집자 이상에게만 보인다(RoleGate). 지금 실행은 뷰어에게 비활성으로 보이고 이유를 툴팁으로 안내한다(REQ-SCHED-041) |
 
 ### 더보기 메뉴와 딥링크
 
@@ -250,7 +251,7 @@ Cron 이 발사해도 다음 경우에는 실행을 만들지 않는다. 어느 
 
 ## 미결 사항
 
-- **지금 실행 버튼의 노출 권한**: 스케줄 원문은 지금 실행(Run) 버튼의 권한을 적지 않는다. 권한 매트릭스([워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md))는 뷰어의 워크플로우 실행을 막고 백엔드 `run-now` 도 `@Roles('editor')` 다. 현재 프런트엔드는 Run 버튼을 RoleGate 밖에 두어 뷰어가 누르면 403 을 받는다. 화면 노출을 편집자 이상으로 맞출지 결정해야 한다.
+없음.
 
 ## 구현 위치
 
@@ -304,3 +305,11 @@ Cron 이 발사해도 다음 경우에는 실행을 만들지 않는다. 어느 
 결정일: 2026-11-20
 
 → [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md#워크스페이스-시간대가-없으면-제품-기본-시간대를-쓴다)
+
+### 지금 실행 버튼은 뷰어에게 비활성으로 보인다
+
+결정일: 2027-01-01
+
+서버는 편집자 이상의 `run-now` 만 받는다([권한 매트릭스](../CLE-ACCT/CLE-ACCT-WS-MEMBER.md#권한-매트릭스)). 그래서 뷰어가 지금 실행 버튼을 누르면 늘 403 이 났다. 사용자가 NERV Task `CLE-T-4FAN40` 에서 이 버튼을 뷰어에게 비활성으로 보이기로 정했다. 실행 상세 화면의 재실행 버튼과 같은 방식이고([실행 내역 화면 「역할별 표시」](../CLE-EXEC/CLE-EXEC-HISTORY-UI.md#역할별-표시)) 에디터의 실행 버튼을 감추는 방식과는 다르다([실행 시작·중지와 캔버스 표시](../CLE-EXEC/CLE-EXEC-RUN-START.md#실행을-시작하는-버튼은-뷰어에게-감춘다)).
+
+- 기각한 대안: 같은 행의 토글·수정·삭제처럼 뷰어에게 감추는 안. 사용자가 비활성 표시를 골랐다. 같은 행의 다른 버튼과 방식이 갈리는 것은 받아들인다.

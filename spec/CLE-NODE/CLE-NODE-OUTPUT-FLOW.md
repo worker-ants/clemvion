@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-FLOW"
 title: "노드 출력 규약 — 포트 · 흐름 상태 · 에러"
 type: "convention"
-version: 23
+version: 24
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "2f91f27a07b75555caf2d6d7451c1b28e0d925837dd492aa6b795d35c6757ff3"
-read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+content_hash: "7b51e5d66fe3bd1ee21199f03c5fc427a0d0ecf0b234e54e8a557549a053c833"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "b2f72d772770d38e0d4712e6f4b84314fde7c6401cddaec00d6b06a7898a08b1"
-etag: "sha256-7bfb9337afb1e56cf7d80be8054756ef4089459fed1180ea3ec477557cdb2e1d"
+mirror_sha256: "12633390a1bc8bbb723ace34c809ae270a84e1d757ea0c9c61a6a3026c3631af"
+etag: "sha256-4e3d437773d0ba894198b18b009029c9a2feac0e6a02cff472f7ade164a33f16"
 ---
 ## 개요
 
@@ -99,7 +99,7 @@ stateDiagram-v2
 ```
 
 1. 블로킹 노드에 도달하면 `status: "waiting_for_input"` 을 돌려주고 엔진이 실행을 멈춘다. 재개 상태에 첫 턴의 입력이 함께 있으면 멈추지 않고 그 턴을 돌린다([첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)). `output` 에는 이 시점에 계산한 런타임 값만 둔다([Principle 1.1](CLE-NODE-OUTPUT.md#principle-11-설정과-출력-값은-겹치지-않는다), [4.3](CLE-NODE-OUTPUT-WAITING.md#43-입력-대기-상태의-출력-값-노드별)).
-2. 사용자 입력을 받으면 `status: "resumed"` 로 통일한다. `output` 은 입력 대기 시점 값을 그대로 두고 `interaction` 을 더한다([4.4](#44-재개-출력의-출력-값)에 예외가 하나 있다). `interaction` 은 `type`(`form_submitted`, `button_click`, `button_continue`, `message_received`, `approval_decided`), `data`(type 별 형태), `receivedAt`(ISO 8601)이다. AI 대화 노드(`ai_agent`, `information_extractor` 멀티턴, `sop_agent`)의 재개 출력은 두 가지가 다르다. 사용자 메시지로 재개하면 그 메시지를 `output.result.messages` 끝에 더한다. `meta` 는 직전 대기 출력의 값을 이어받아 `interactionType` 을 `ai_conversation`, `durationMs` 를 `0` 으로 두고 `contextInjection` 은 뺀다. AI 에이전트가 `render_form` 폼 제출로, SOP 에이전트가 확인 카드 응답으로 재개할 때(`interaction.type` 은 `form_submitted`)도 이 `meta` 규칙을 따른다. SOP 에이전트가 승인 요청의 결정으로 재개할 때(`approval_decided`)도 같다. 형태와 시점은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 멀티턴 재개 절이 정한다.
+2. 사용자 입력을 받으면 `status: "resumed"` 로 통일한다. `output` 은 입력 대기 시점 값을 그대로 두고 `interaction` 을 더한다([4.4](#44-재개-출력의-출력-값)에 예외가 둘 있다). `interaction` 은 `type`(`form_submitted`, `button_click`, `button_continue`, `message_received`, `approval_decided`), `data`(type 별 형태), `receivedAt`(ISO 8601)이다. AI 대화 노드(`ai_agent`, `information_extractor` 멀티턴, `sop_agent`)의 재개 출력은 두 가지가 다르다. 사용자 메시지로 재개하면 그 메시지를 `output.result.messages` 끝에 더한다. `meta` 는 직전 대기 출력의 값을 이어받아 `interactionType` 을 `ai_conversation`, `durationMs` 를 `0` 으로 두고 `contextInjection` 은 뺀다. AI 에이전트가 `render_form` 폼 제출로, SOP 에이전트가 확인 카드 응답으로 재개할 때(`interaction.type` 은 `form_submitted`)도 이 `meta` 규칙을 따른다. SOP 에이전트가 승인 요청의 결정으로 재개할 때(`approval_decided`)도 같다. 형태와 시점은 [AI 에이전트 노드 출력과 디버그](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT.md) 의 멀티턴 재개 절이 정한다.
 3. 멀티턴 AI 노드가 종료 조건에 닿으면 `status: "ended"` 를 돌려준다. `port` 는 조건 ID 이거나 시스템 포트(`user_ended`·`max_turns`·`error`, 정보 추출기는 `completed` 도, SOP 에이전트는 `completed`·`handoff`·`out_of_scope` 도)다. `output` 은 `{ result: {...} }` 또는 `{ error: {...} }` 다. 멀티턴 AI 에이전트에는 `out` 포트가 없다. AI 에이전트 단일 턴도 끝날 때 `status: "ended"` 를 돌려준다. 포트는 정상 완료면 `out`, 조건 분기면 조건 ID, LLM 호출 실패 · 도구 정의 크기 예산 초과면 `error` 다. 노드별 종료 포트는 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) · [정보 추출기 노드](../CLE-NODE-AI/CLE-NODE-EXTRACTOR.md) · [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)의 포트 절이 정한다.
 4. 상태가 바뀌는 시점과 엔진이 하는 일(park, 저장, 재구성)은 [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md)가 정한다.
 
@@ -107,7 +107,7 @@ stateDiagram-v2
 
 - `_multiTurnState` 는 `_resumeState` 로 바꿨다. 노출하지 않는 내부 필드다.
 - Form 의 `output.submittedData` 는 `output.interaction.data` 로 옮긴다.
-- Carousel·Chart·Table·Template 의 `output.previousOutput` 은 없앤다. 이전 표시 정보는 `config` 와 `output` 의 런타임 필드를 조합해 다시 만들 수 있다([Principle 1.1](CLE-NODE-OUTPUT.md#principle-11-설정과-출력-값은-겹치지-않는다)). 과도기 예외가 하나 있다. Presentation 재개 경로(`ButtonInteractionService`)는 재개 출력에 `previousOutput`(중첩 체인은 걷어 낸 것)을 과도기 레거시 필드로 남긴다. Phase 3 정리 때 없앤다. 기준은 코드 주석이다.
+- Carousel·Chart·Table·Template 의 `output.previousOutput` 은 없앤다. 이전 표시 정보는 `config` 와 `output` 의 런타임 필드를 조합해 다시 만들 수 있다([Principle 1.1](CLE-NODE-OUTPUT.md#principle-11-설정과-출력-값은-겹치지-않는다)). 버튼 재개 경로(`ButtonInteractionService`)도 2027-01-01 부터 넣지 않는다([근거](#버튼-재개-출력에서-previousoutput-을-없앤다)).
 - 초안의 `output.view` 감싸기 객체와 `output.view.type` 판별자는 폐기했다([1.1.4](CLE-NODE-OUTPUT.md#114-outputview-판별자는-쓰지-않는다)). 런타임 값은 `output` 최상위에 바로 둔다. 노드 유형은 워크플로우 정의에서 안다.
 - Presentation 노드의 `output.type: 'carousel' | 'table' | ...` 판별자는 폐기했다. 이유는 같다.
 - Carousel·Table·Chart 의 `output.rendered`(HTML·SVG 스냅샷)는 폐기했다. 화면이 `output` 런타임 필드와 `config` 로 직접 그린다([Table 노드](../CLE-NODE-PRES/CLE-NODE-TABLE.md), [Chart 노드](../CLE-NODE-PRES/CLE-NODE-CHART.md)). Template 의 `output.rendered` 는 표현식을 평가한 결과라 남는다([1.1.3](CLE-NODE-OUTPUT.md#113-적용-예)).
@@ -140,6 +140,8 @@ stateDiagram-v2
 ```
 
 예외: AI 에이전트가 `render_form` 폼 제출을 기다리는 출력에는 `output.interaction` 이 이미 있다. `type` 은 `ai_form_render` 이고 값은 사용자 입력 기록이 아닌 폼 요청이다. 재개 출력은 이 값을 이번 입력 기록으로 바꾼다. 재개된 출력인지는 `status` 나 `interaction.type` 으로 가린다. 형태는 [AI 에이전트 노드 출력 — 멀티턴](../CLE-NODE-AI/CLE-NODE-AGENT-OUTPUT-MULTI.md#멀티턴-입력-대기-status-waiting_for_input)이 정한다.
+
+예외: 대기 출력에 4.2 에서 없앤 `previousOutput` 이 남아 있으면 재개 출력으로 옮기지 않는다.
 
 ### 4.5 `interaction.data` 형태
 
@@ -220,6 +222,18 @@ SOP 확인 카드 응답은 `presentation_user` 로 쌓지 않고 고른 버튼 
 - 고정 포트 규칙만 정하기: 버튼 · 케이스 id `error` 와 에러 포트의 충돌이 남는다.
 - 예약만 정하기: 고정 포트가 있는 노드에 고정 · 동적 `error` 포트가 함께 그려질 수 있다.
 - 저장 시점에도 거부하기(저장 API 에 노드별 포트 ID 검증 추가): 범위가 커서 따로 정한다.
+
+### 버튼 재개 출력에서 `previousOutput` 을 없앤다
+
+결정일: 2027-01-01
+
+버튼 재개 출력은 대기 시점의 런타임 필드를 `output` 최상위에 두면서 같은 값을 `output.previousOutput` 에 한 번 더 실었다. 과도기 예외로 남겨 둔 사본이다. 사람이 이 사본을 없애기로 정했다(NERV Task `CLE-T-TBS96F`).
+
+- 호환이 깨지는 변경이다. `output.previousOutput.<필드>` 나 `$input.previousOutput.<필드>` 를 읽는 표현식은 실행이 실패한다. 각각 `output.<필드>` 와 `$input.<필드>` 를 읽도록 고친다. 저장된 표현식을 자동으로 고치지는 않는다.
+- 저장된 실행 기록은 고치지 않는다. 실행 결과 화면은 최상위 필드를 읽고, 2026-04-19 이전에 저장되어 표시 값이 `previousOutput` 에만 있는 기록은 그 값을 읽는다.
+- 대기 중에 배포가 바뀌면 대기 출력에 `previousOutput` 이 남아 있을 수 있다. 그 값도 재개 출력으로 옮기지 않아서 배포 뒤에 재개한 출력은 모두 모양이 같다(4.4).
+
+저장된 표현식에 이 경로가 얼마나 있는지 센 뒤에 없애는 안과 이번에는 그대로 두는 안도 있었다. 사람이 세지 않고 없애는 쪽을 골랐다.
 
 ### AI 대화 노드의 재개 출력을 규약에 올린다
 

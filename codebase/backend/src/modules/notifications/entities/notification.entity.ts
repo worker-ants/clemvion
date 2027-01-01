@@ -67,6 +67,18 @@ export class Notification {
   @Column({ name: 'approval_request_id', type: 'uuid', nullable: true })
   approvalRequestId: string | null;
 
+  // 화면이 현재 언어로 고를 문구의 코드와 끼울 값. 초대 알림에만 넣는다(CLE-OBS-NOTIFY-INBOX 「화면 문구」). V180.
+  @Column({
+    name: 'message_code',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
+  messageCode: string | null;
+
+  @Column({ name: 'message_params', type: 'jsonb', nullable: true })
+  messageParams: Record<string, string | number> | null;
+
   @Column({ name: 'is_read', default: false })
   isRead: boolean;
 

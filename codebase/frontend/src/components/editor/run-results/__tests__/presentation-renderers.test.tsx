@@ -318,7 +318,88 @@ describe("PresentationContent", () => {
       expect(screen.getByText("OK")).toBeDefined();
     });
 
-    it("renders items and highlights selected button on structured resume shape", () => {
+    it("renders items and highlights selected button from the top level of the resumed output", () => {
+      render(
+        <PresentationContent
+          result={makeResult({
+            nodeType: "carousel",
+            status: "completed",
+            outputData: {
+              config: {
+                layout: "card",
+                buttonConfig: {
+                  buttons: [
+                    { id: "approve", label: "Approve", type: "port" },
+                    { id: "reject", label: "Reject", type: "port" },
+                  ],
+                },
+              },
+              output: {
+                type: "carousel",
+                items: [{ title: "Item 1", description: "desc" }],
+                interaction: {
+                  type: "button_click",
+                  data: { buttonId: "approve", buttonLabel: "Approve" },
+                  receivedAt: "2027-01-01T00:00:00.000Z",
+                },
+              },
+              status: "resumed",
+            },
+          })}
+        />,
+      );
+
+      expect(screen.getByText("Item 1")).toBeDefined();
+      const approve = screen.getByText("Approve").closest("button");
+      expect(approve).not.toBeNull();
+      // Selected button carries primary-color classes in the renderer's styling.
+      expect(approve?.className).toContain("bg-[hsl(var(--primary))]");
+    });
+
+    it("renders items and highlights selected button when a stored run still carries the previousOutput copy", () => {
+      render(
+        <PresentationContent
+          result={makeResult({
+            nodeType: "carousel",
+            status: "completed",
+            outputData: {
+              config: {
+                layout: "card",
+                buttonConfig: {
+                  buttons: [
+                    { id: "approve", label: "Approve", type: "port" },
+                    { id: "reject", label: "Reject", type: "port" },
+                  ],
+                },
+              },
+              output: {
+                type: "carousel",
+                items: [{ title: "Item 1", description: "desc" }],
+                previousOutput: {
+                  type: "carousel",
+                  items: [{ title: "Stale copy" }],
+                },
+                interaction: {
+                  type: "button_click",
+                  data: { buttonId: "approve", buttonLabel: "Approve" },
+                  receivedAt: "2027-01-01T00:00:00.000Z",
+                },
+              },
+              status: "resumed",
+            },
+          })}
+        />,
+      );
+
+      expect(screen.getByText("Item 1")).toBeDefined();
+      expect(screen.queryByText("Stale copy")).toBeNull();
+      const approve = screen.getByText("Approve").closest("button");
+      expect(approve).not.toBeNull();
+      // Selected button carries primary-color classes in the renderer's styling.
+      expect(approve?.className).toContain("bg-[hsl(var(--primary))]");
+    });
+
+    it("renders items and highlights selected button on runs stored before the unified interaction shape", () => {
       render(
         <PresentationContent
           result={makeResult({
@@ -488,13 +569,14 @@ describe("PresentationContent", () => {
                 },
               },
               output: {
+                rendered: "snapshot",
                 interaction: {
-                  interactionType: "button_click",
-                  buttonId: "approve",
+                  type: "button_click",
+                  data: { buttonId: "approve" },
+                  receivedAt: "2027-01-01T00:00:00.000Z",
                 },
-                previousOutput: { rendered: "snapshot" },
               },
-              status: "button_click",
+              status: "resumed",
             },
           })}
         />,
@@ -774,13 +856,14 @@ describe("PresentationContent — isSelected guard for undefined ids (spec §10.
               },
             },
             output: {
+              rendered: "Hello",
               interaction: {
-                interactionType: "button_click",
-                buttonId: "btn-a",
+                type: "button_click",
+                data: { buttonId: "btn-a" },
+                receivedAt: "2027-01-01T00:00:00.000Z",
               },
-              previousOutput: { rendered: "Hello" },
             },
-            status: "button_click",
+            status: "resumed",
           },
         })}
         onPortButtonClick={onPortButtonClick}
@@ -797,6 +880,122 @@ describe("PresentationContent — isSelected guard for undefined ids (spec §10.
     expect(onPortButtonClick).not.toHaveBeenCalled();
     fireEvent.click(bBtn);
     expect(onPortButtonClick).toHaveBeenCalledWith("btn-b");
+  });
+
+  it("highlights a selected link button and still opens its URL", () => {
+    const onLinkButtonClick = vi.fn();
+    render(
+      <PresentationContent
+        result={makeResult({
+          nodeType: "template",
+          outputData: {
+            config: {
+              outputFormat: "text",
+              buttonConfig: {
+                buttons: [
+                  {
+                    id: "docs",
+                    label: "Docs",
+                    type: "link",
+                    url: "https://example.com/docs",
+                  },
+                ],
+              },
+            },
+            output: {
+              rendered: "Hello",
+              interaction: {
+                type: "button_continue",
+                data: { buttonId: "docs", url: "https://example.com/docs" },
+                receivedAt: "2027-01-01T00:00:00.000Z",
+              },
+            },
+            status: "resumed",
+          },
+        })}
+        onLinkButtonClick={onLinkButtonClick}
+      />,
+    );
+
+    const docs = screen.getByText("Docs").closest("button")!;
+    expect(docs.className).toContain("bg-[hsl(var(--primary))]");
+    fireEvent.click(docs);
+    expect(onLinkButtonClick).toHaveBeenCalledWith("https://example.com/docs");
+  });
+
+  it("highlights only the clicked item button of a carousel and keeps its link open", () => {
+    const onLinkButtonClick = vi.fn();
+    const button = (i: number) => ({
+      id: `pick__item_${i}`,
+      label: `Pick ${i}`,
+      type: "link",
+      url: `https://example.com/${i}`,
+    });
+    render(
+      <PresentationContent
+        result={makeResult({
+          nodeType: "carousel",
+          outputData: {
+            config: {
+              buttonConfig: {
+                buttons: [button(0), button(1)],
+                buttonItemMap: { pick__item_0: 0, pick__item_1: 1 },
+              },
+            },
+            output: {
+              items: [
+                { title: "A", buttons: [button(0)] },
+                { title: "B", buttons: [button(1)] },
+              ],
+              interaction: {
+                type: "button_continue",
+                data: { buttonId: "pick__item_1" },
+                receivedAt: "2027-01-01T00:00:00.000Z",
+              },
+            },
+            status: "resumed",
+          },
+        })}
+        onLinkButtonClick={onLinkButtonClick}
+      />,
+    );
+
+    const buttonOf = (label: string) =>
+      screen.getByText(label).closest("button")!;
+    expect(buttonOf("Pick 1").className).toContain("bg-[hsl(var(--primary))]");
+    expect(buttonOf("Pick 0").className).not.toContain(
+      "bg-[hsl(var(--primary))]",
+    );
+    fireEvent.click(buttonOf("Pick 1"));
+    expect(onLinkButtonClick).toHaveBeenCalledWith("https://example.com/1");
+  });
+
+  it.each([
+    ["an empty data object", { type: "button_continue", data: {} }],
+    ["no data", { type: "button_continue" }],
+  ])("highlights nothing when the interaction has %s", (_label, interaction) => {
+    render(
+      <PresentationContent
+        result={makeResult({
+          nodeType: "template",
+          outputData: {
+            config: {
+              outputFormat: "text",
+              buttonConfig: {
+                buttons: [{ id: "btn-a", label: "A", type: "port" }],
+              },
+            },
+            output: { rendered: "Hello", interaction },
+            status: "resumed",
+          },
+        })}
+      />,
+    );
+
+    expect(screen.getByText("Hello")).toBeDefined();
+    expect(screen.getByText("A").closest("button")!.className).not.toContain(
+      "bg-[hsl(var(--primary))]",
+    );
   });
 });
 

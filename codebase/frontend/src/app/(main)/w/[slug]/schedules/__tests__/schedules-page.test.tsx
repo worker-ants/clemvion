@@ -1,5 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, act, cleanup, fireEvent } from "@testing-library/react";
+import {
+  render,
+  screen,
+  act,
+  cleanup,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import userEvent, { PointerEventsCheckLevel } from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useLocaleStore } from "@/lib/stores/locale-store";
@@ -18,11 +25,21 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => currentSearchParams,
 }));
 
+const toastSuccessMock = vi.fn();
+const toastErrorMock = vi.fn();
+vi.mock("sonner", () => ({
+  toast: {
+    success: (...args: unknown[]) => toastSuccessMock(...args),
+    error: (...args: unknown[]) => toastErrorMock(...args),
+  },
+}));
+
 const apiGetMock = vi.fn();
+const apiPostMock = vi.fn();
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
     get: (...args: unknown[]) => apiGetMock(...args),
-    post: vi.fn(),
+    post: (...args: unknown[]) => apiPostMock(...args),
     patch: vi.fn(),
     delete: vi.fn(),
   },
@@ -209,7 +226,7 @@ describe("SchedulesPage — RBAC", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /run now/i }),
-    ).toBeInTheDocument();
+    ).toBeEnabled();
     // icon-only 버튼은 aria-label 로 식별 (Stage 10 a11y — title 중복 제거).
     expect(
       screen.getByRole("button", { name: /^edit$/i }),
@@ -217,6 +234,61 @@ describe("SchedulesPage — RBAC", () => {
     expect(
       screen.getByRole("button", { name: /^delete$/i }),
     ).toBeInTheDocument();
+  });
+
+  function twoRows() {
+    const body = row();
+    const [first] = body.data;
+    return {
+      data: [
+        first,
+        {
+          ...first,
+          id: "s2",
+          trigger: { ...first.trigger, name: "Weekly" },
+        },
+      ],
+      pagination: { ...body.pagination, totalItems: 2 },
+    };
+  }
+
+  it("Editor: Run now 를 누르면 누른 행의 스케줄을 실행하고 끝날 때까지 비활성이다", async () => {
+    setRole("editor");
+    mockSchedulesResponse(twoRows());
+    let finish: (value: unknown) => void = () => {};
+    apiPostMock.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    await renderPage();
+    await screen.findByText("Weekly");
+    const runNow = screen.getAllByRole("button", { name: /run now/i })[1];
+
+    fireEvent.click(runNow);
+
+    await waitFor(() => expect(runNow).toBeDisabled());
+    expect(apiPostMock.mock.calls.map(([url]) => url)).toEqual([
+      "/schedules/s2/run-now",
+    ]);
+
+    await act(async () => finish({ data: {} }));
+    await waitFor(() => expect(runNow).toBeEnabled());
+    expect(toastSuccessMock).toHaveBeenCalledWith("Schedule executed");
+  });
+
+  it("Editor: Run now 가 실패하면 오류를 알리고 버튼을 다시 누를 수 있다", async () => {
+    setRole("editor");
+    mockSchedulesResponse(row());
+    apiPostMock.mockRejectedValueOnce(new Error("boom"));
+    await renderPage();
+    await screen.findByText("Daily");
+    const runNow = screen.getByRole("button", { name: /run now/i });
+
+    fireEvent.click(runNow);
+
+    await waitFor(() =>
+      expect(toastErrorMock).toHaveBeenCalledWith("Failed to execute schedule"),
+    );
+    await waitFor(() => expect(runNow).toBeEnabled());
   });
 
   it("Visual 탭으로 전환만 해도 기본 cron(0 9 * * *)이 즉시 emit 되어 'Generated expression' 미리보기가 노출", async () => {
@@ -399,7 +471,7 @@ describe("SchedulesPage — RBAC", () => {
     ).toBe("14");
   });
 
-  it("Viewer: Add schedule·toggle·edit·delete 모두 비표시. Run now 는 노출", async () => {
+  it("Viewer: Add schedule·toggle·edit·delete 는 비표시. Run now 는 비활성이고 이유를 툴팁으로 안내", async () => {
     setRole("viewer");
     mockSchedulesResponse(row());
     await renderPage();
@@ -419,10 +491,15 @@ describe("SchedulesPage — RBAC", () => {
     expect(
       screen.queryByRole("button", { name: /^delete$/i }),
     ).toBeNull();
-    // Run now 는 viewer 도 가능
-    expect(
-      screen.getByRole("button", { name: /run now/i }),
-    ).toBeInTheDocument();
+    // 서버가 편집자 이상에게만 허용한다. 뷰어가 누르면 403 이었다(CLE-T-4FAN40).
+    const runNow = screen.getByRole("button", { name: /run now/i });
+    expect(runNow).toBeDisabled();
+    // 키보드로도 이유를 볼 수 있어야 한다.
+    expect(runNow.parentElement).toHaveAttribute("tabindex", "0");
+    fireEvent.focus(runNow.parentElement!);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Only Editors and above can run schedules.",
+    );
   });
 });
 
@@ -672,5 +749,29 @@ describe("SchedulesPage — inbound ?triggerId= deep-link (Spec §2.1)", () => {
 
     await screen.findByText("Orphan");
     expect(screen.queryByTestId("schedule-focused-row")).toBeNull();
+  });
+});
+
+// 범위를 벗어난 `?page=` 는 마지막 페이지로 옮기고 0건이면 그대로 둔다(CLE-T-4D54B5).
+describe("SchedulesPage — 범위를 벗어난 ?page=", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useLocaleStore.setState({ locale: "en" });
+    setRole("editor");
+    currentSearchParams = new URLSearchParams("page=99&keep=1");
+    cleanup();
+  });
+
+  it.each([
+    ["3페이지까지 있으면 3페이지로 옮긴다", 45, 3, [["/schedules?page=3&keep=1"]]],
+    ["0건이면 주소를 그대로 둔다", 0, 0, []],
+  ])("%s", async (_label, totalItems, totalPages, calls) => {
+    mockSchedulesResponse({
+      data: [],
+      pagination: { page: 99, limit: 20, totalItems, totalPages },
+    });
+    await renderPage();
+    await screen.findByText("No schedules found.");
+    expect(mockReplace.mock.calls).toEqual(calls);
   });
 });

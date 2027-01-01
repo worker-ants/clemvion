@@ -2,19 +2,19 @@
 id: "CLE-ACCT-DATA-MODEL"
 title: "계정과 워크스페이스 데이터 흐름 — 사용자 · 인증 엔티티"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ACCT-DATA"
 ancestors: ["CLE-VISION", "CLE-ACCT", "CLE-ACCT-DATA"]
 area: "CLE-ACCT"
-content_hash: "722b7c6d9dfd33065770a5772b3803590027f72e5790a02cff22ca2c7fac98d5"
+content_hash: "3b4700e47e8f0c909601312837c3fc072bf09ffdcb2d12c77bdac80bee78e1fb"
 read_as: "approved_fallback"
-task: "CLE-T-NYFE78"
+task: "CLE-T-8K4MG5"
 source_paths: []
-mirror_sha256: "9e16ac809917a5ee8594fa264d3813bb84b271f57e4dfbc3d1f1597ad759ce0a"
-etag: "sha256-9c185642938384dbc9853efec2d8b52bf11aece00443d9bbb4dee67e84c0993a"
+mirror_sha256: "91dce902258ae7c65b8185a602899d885d55f8703f27fc6a13a29243f9f02e03"
+etag: "sha256-153cad03ce6cc5289a1873a33fbdf7257b7efb6789b53ef32f06d0cccf949362"
 ---
 ## 개요
 
@@ -195,7 +195,7 @@ etag: "sha256-9c185642938384dbc9853efec2d8b52bf11aece00443d9bbb4dee67e84c0993a"
 
 V058(`chk_login_history_event` 에 `webauthn_failed` 추가)은 `DROP CONSTRAINT` 와 `ADD CONSTRAINT` 를 `NOT VALID` 없이 바로 이어 썼다. 마이그레이션 기본 절차는 NOT VALID 와 VALIDATE 두 단계다. 그 절차와 한 단계로 써도 되는 예외 조건의 정본은 `codebase/backend/migrations/README.md` §1 이다. 조건은 셋이고 모두 맞아야 한다. append-only 테이블, 기존 행 위반이 0건으로 보장되는 enum 확장, 잠금 영향 평가와 DBA 검토다. 행 수 상한도 README 가 정한다. 이 건이 앞의 두 조건에 맞는 이유는 아래와 같다.
 
-1. append-only 테이블이다. `login_history` 는 INSERT 만 한다(보존 배치의 DELETE 만 예외). 오래 도는 쓰기 트랜잭션이 ACCESS EXCLUSIVE 잠금과 부딪칠 가능성이 낮다.
+1. append-only 테이블이다. `login_history` 는 INSERT 만 한다. 예외는 보존 배치의 DELETE 와 [가입 인증 메일 발송이 실패한 계정](CLE-ACCT-SIGNIN-SIGNUP.md#가입-처리)을 지울 때의 연쇄 삭제뿐이고 뒤의 것은 드물다. 오래 도는 쓰기 트랜잭션이 ACCESS EXCLUSIVE 잠금과 부딪칠 가능성이 낮다.
 2. enum 확장이다. 새 값(`webauthn_failed`)은 기존 행에 없으므로 NOT VALID 의 "기존 행 검증 건너뛰기" 이득이 없다. 전체 검증을 해도 위반은 0건이다.
 
 셋째 조건에 대해 V058 헤더에는 잠금 영향 메모(append-only 라 짧은 잠금은 안전하다)만 있고 DBA 검토 기록은 없다. 180일 보존 배치(`login-history-pruner`)가 테이블 크기를 묶는다.

@@ -131,6 +131,10 @@ jobs:
         # `test_review_gate_ci.py` 가 트리거되지 않는다 — 위 항목들과 동일한 실패 클래스.
         scripts/check-review-gate.py
         scripts/check-override-floors.py
+        # 핀 · 허용 목록 스냅샷 대조(test_pnpm_security_config.py)와 lockfile 플랫폼 필드 대조
+        # (test_lockfile_platform_fields.py).
+        scripts/check-pnpm-security-config.py
+        scripts/check-lockfile-platform-fields.py
         # 마이그레이션 설정 파일 이름 검사(test_check_migration_versions.py).
         scripts/check-migration-versions.py
         # 미충족 peer 관측(test_check_unmet_peers.py). 저장소 밖 사본에서 재해소하는지를 그
@@ -258,7 +262,7 @@ jobs:
       # `import yaml` 하므로 PyYAML 이 필요해졌다. `deps-security-checks.yml` 의 config-guard
       # 잡과 동일한 pin 을 재사용한다(신규 외부 의존 아님). 2026-10-04 부터
       # `test_check_unmet_peers.py` 가 exec 하는 `scripts/check-unmet-peers.py` 도 워크스페이스
-      # 목록을 읽으려고 쓴다.
+      # 목록을 읽으려고 쓴다. 그 뒤로 쓰는 시험이 더 늘었다(`grep -l "import yaml" .claude/tests/*.py`).
       - name: Install PyYAML
         if: needs.changes.outputs.relevant != 'false'
         run: pip install "pyyaml>=6,<7"

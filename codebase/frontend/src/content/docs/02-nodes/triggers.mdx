@@ -16,7 +16,7 @@ code: ["codebase/backend/src/nodes/trigger/manual-trigger/manual-trigger.schema.
 ### 언제 쓰나요?
 
 - 워크플로우에 **입력 파라미터를 정의**하고 싶을 때 써요.
-- Run 버튼 또는 `POST /workflows/:id/execute`로 수동 실행하는 모든 워크플로우가 기본으로 갖고 있어요.
+- `실행` 버튼 또는 `POST /workflows/:id/execute`로 수동 실행하는 모든 워크플로우가 기본으로 갖고 있어요.
 - 워크플로우를 만들면 자동으로 한 개 생기고, **삭제할 수 없어요**. 워크플로우당 정확히 한 개만 허용돼요.
 
 ### 필드
@@ -32,7 +32,7 @@ code: ["codebase/backend/src/nodes/trigger/manual-trigger/manual-trigger.schema.
   {name: "type", required: true, type: "enum", description: "`string` / `number` / `boolean` / `object` / `array` 중 하나예요. 실행 시 자동 타입 강제 변환이 적용돼요.", default: "string"},
   {name: "required", required: false, type: "boolean", description: "true면 값 누락 시 실행이 `INVALID_TRIGGER_PARAMETERS`로 실패해요.", default: "false"},
   {name: "defaultValue", required: false, type: "any", description: "required가 false일 때 값이 없으면 이 값으로 채워요.", default: "-"},
-  {name: "description", required: false, type: "string", description: "Run 대화상자에서 힌트로 표시돼요.", default: "-"}
+  {name: "description", required: false, type: "string", description: "`입력과 함께 실행` 대화상자에서 힌트로 표시돼요.", default: "-"}
 ]} />
 
 ### 예시
@@ -59,7 +59,7 @@ POST /workflows/:id/execute
 </Example>
 
 <Callout type="warn">
-파라미터 이름은 **영문/숫자/밑줄**로만 구성해야 하고(한글·하이픈·공백 불가) 중복될 수 없어요. 위반하면 편집기가 그 자리에서 빨간 오류로 알려주고, **저장(Save)** 도 거부돼요 — 실행 전에 막혀요.
+파라미터 이름은 **영문/숫자/밑줄**로만 구성해야 하고(한글·하이픈·공백 불가) 중복될 수 없어요. 위반하면 편집기가 그 자리에서 빨간 오류로 알려주고, **저장**도 거부돼요 — 실행 전에 막혀요.
 </Callout>
 
 ### 포트
@@ -71,7 +71,7 @@ Manual Trigger는 입력 포트가 없고, 출력 포트 `out` 1개를 포함해
 웹훅과 스케줄은 **별도의 트리거 시스템**이에요. 캔버스의 Manual Trigger 노드와 1:1로 매핑되며, Manual Trigger의 `parameters` 스키마를 **단일 소스**로 공유해요.
 
 <FieldTable rows={[
-  {name: "Manual", required: false, type: "수동 실행", description: "Run 대화상자 또는 `POST /workflows/:id/execute`로 값이 수집돼요. `$input = { parameters }`", default: "-"},
+  {name: "Manual", required: false, type: "수동 실행", description: "`입력과 함께 실행` 대화상자 또는 `POST /workflows/:id/execute`로 값이 수집돼요. `$input = { parameters }`", default: "-"},
   {name: "Webhook", required: false, type: "HTTP POST", description: "HTTP body에서 파라미터와 **동일한 이름**의 최상위 키를 추출해요. 실패 시 400 Bad Request로 거부돼요. `$input = { parameters, body, headers, query, method }`", default: "-"},
   {name: "Schedule", required: false, type: "Cron", description: "스케줄 설정에 저장된 `parameterValues`가 제한된 표현식 컨텍스트(`$now`, `$schedule`)로 resolve돼요. `$input = { parameters }`", default: "-"}
 ]} />

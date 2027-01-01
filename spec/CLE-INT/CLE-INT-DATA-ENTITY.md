@@ -2,19 +2,19 @@
 id: "CLE-INT-DATA-ENTITY"
 title: "통합 데이터와 흐름 — 엔티티와 인덱스"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-DATA"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-DATA"]
 area: "CLE-INT"
-content_hash: "c8bedc693d51212722cafeef13e974653496b038f7dd7a3574f0ac83c5cef562"
+content_hash: "5963139bbee9374a0eea8cce883e772062cc25be6c82a98dd189729f7b31326a"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-8K4MG5"
 source_paths: []
-mirror_sha256: "afacc61c87143ec84dc0d23fa6e7c982b64441a2471b8fe91752771f1a906fe7"
-etag: "sha256-9ca2daf08e8e3846d726cab2a0d5e8b7630eed152c0d318bb5c6b5f44ccd4a7a"
+mirror_sha256: "9652a662576f923c14e981c1c743743a0474a274800db148c4c35829dc682ae3"
+etag: "sha256-12ac152886ab4374d6fd77acdbba69f8e491cf1aa3e9c08254f031da338f6d5f"
 ---
 > 구현 상태: 구현됨 · 원문 출처는 부모 [통합 데이터와 흐름](CLE-INT-DATA.md) 머리 줄 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -170,7 +170,7 @@ etag: "sha256-9ca2daf08e8e3846d726cab2a0d5e8b7630eed152c0d318bb5c6b5f44ccd4a7a"
 | `integration_expiry_dispatch` | `integration_id` | Integration |
 
 - 두 OAuth 일시 테이블에서 사용자를 가리키지 않는 FK 셋(`integration_oauth_state` 의 `workspace_id`·`integration_id`, `integration_oauth_preview` 의 `workspace_id`)에는 FK 인덱스를 두지 않는다. 10분 만료 일시 행이라 삭제 연쇄 비용이 호출당 0.1 ms 미만이다. 처분 근거는 [데이터 모델 개요](../CLE-PLAT/CLE-PLAT-DATA.md) 의 Rationale «쓸 인덱스가 없는 FK 서른하나의 처분» 이다.
-- 사용자 FK 는 앱에 사용자 삭제 경로가 없어 실제로 연쇄가 일어나지 않는다([데이터 모델 개요](../CLE-PLAT/CLE-PLAT-DATA.md) 의 FK 삭제 동작).
+- 앱이 지우는 사용자는 인증 메일 발송이 실패한 가입의 계정뿐이고 그 계정은 로그인할 수 없다. 그래서 사용자 FK 의 연쇄는 실제로 일어나지 않는다([가입 처리](../CLE-ACCT/CLE-ACCT-SIGNIN-SIGNUP.md#가입-처리), [데이터 모델 개요](../CLE-PLAT/CLE-PLAT-DATA.md) 의 FK 삭제 동작).
 
 ### 시크릿 저장소 (`secret_store`)
 
