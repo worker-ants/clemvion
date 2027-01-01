@@ -4,6 +4,7 @@ import {
   renderSummaryTemplate,
 } from '@workflow/node-summary';
 import {
+  TEMPLATE_MAX_LENGTH,
   templateNodeConfigSchema,
   templateNodeMetadata,
   validateTemplateConfig,
@@ -31,6 +32,28 @@ describe('templateNodeMetadata.warningRules', () => {
         'template:no-template',
       );
     });
+  });
+});
+
+describe('template 길이 상한 (REQ-TEMPLATE-020)', () => {
+  const firedIds = (template: string) =>
+    evaluateWarnings({ template }, templateNodeMetadata.warningRules).map(
+      (w) => w.id,
+    );
+
+  it('상한은 50,000자다', () => {
+    expect(TEMPLATE_MAX_LENGTH).toBe(50_000);
+  });
+
+  it.each([
+    ['상한과 같으면 통과한다', 0, []],
+    ['한 글자 넘으면 경고한다', 1, ['template:too-long']],
+  ])('%s', (_label, extra, expected) => {
+    const template = 'a'.repeat(TEMPLATE_MAX_LENGTH + extra);
+    expect(firedIds(template)).toEqual(expected);
+    expect(templateNodeConfigSchema.safeParse({ template }).success).toBe(
+      expected.length === 0,
+    );
   });
 });
 

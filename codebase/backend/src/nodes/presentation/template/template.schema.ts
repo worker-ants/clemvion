@@ -94,10 +94,21 @@ export const templateNodeOutputSchema = z
   })
   .passthrough();
 
+/**
+ * Upper bound on the stored `template` source, in characters
+ * (REQ-TEMPLATE-020). Applies before expression evaluation, so a short
+ * template that expands to a long result is not affected.
+ */
+export const TEMPLATE_MAX_LENGTH = 50_000;
+
+/** `outputFormat` used when the stored config has none. */
+export const TEMPLATE_DEFAULT_OUTPUT_FORMAT = 'html';
+
 export const templateNodeConfigSchema = z
   .object({
     template: z
       .string()
+      .max(TEMPLATE_MAX_LENGTH)
       .default('')
       .meta({
         ui: {
@@ -108,7 +119,7 @@ export const templateNodeConfigSchema = z
       }),
     outputFormat: z
       .enum(['html', 'markdown', 'text'])
-      .default('html')
+      .default(TEMPLATE_DEFAULT_OUTPUT_FORMAT)
       .meta({ ui: { label: 'Output Format', widget: 'select' } }),
     helpers: z
       .boolean()
@@ -160,13 +171,18 @@ export const templateNodeMetadata: NodeComponentMetadata = {
   // Mirror points:
   //  - frontend `templateSummary` warning (template missing)
   //  - backend handler.validate's structural string check is already covered
-  //    by zod (.default('')), so the only domain rule worth surfacing is the
-  //    "template is empty" warning.
+  //    by zod (.default('')), so the domain rules surfaced here are the
+  //    "template is empty" and "template is too long" warnings.
   warningRules: [
     {
       id: 'template:no-template',
       when: '!template',
       message: 'Template body must be entered.',
+    },
+    {
+      id: 'template:too-long',
+      when: `length(template) > ${TEMPLATE_MAX_LENGTH}`,
+      message: 'Template body must be 50,000 characters or fewer.',
     },
   ],
   summaryTemplate: {
