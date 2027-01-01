@@ -10,8 +10,8 @@
      `onlyBuiltDependencies` 가 매핑이면 키 집합이 baseline 과 같아 **통과했다**.
 
 워크스페이스 파일은 스크립트의 `EXPECTED_*` 로 만든다. 저장소의 실제 파일이 baseline 과 맞는지는
-`deps-security-checks.yml` 의 config-guard 잡이 본다. 여기서 실제 파일을 읽으면 핀을 바꾸는 PR 마다
-이 스위트까지 실패하고, 이 스위트의 pathspec 에 그 파일도 등재해야 한다.
+`deps-security-checks.yml` 의 config-guard 잡이 본다. 여기서 실제 파일을 읽으면 핀을 바꾸다 baseline 을
+빠뜨린 PR 에서 같은 원인으로 이 스위트까지 실패한다.
 """
 from __future__ import annotations
 

@@ -262,7 +262,7 @@ jobs:
       # `import yaml` 하므로 PyYAML 이 필요해졌다. `deps-security-checks.yml` 의 config-guard
       # 잡과 동일한 pin 을 재사용한다(신규 외부 의존 아님). 2026-10-04 부터
       # `test_check_unmet_peers.py` 가 exec 하는 `scripts/check-unmet-peers.py` 도 워크스페이스
-      # 목록을 읽으려고 쓴다.
+      # 목록을 읽으려고 쓴다. 그 뒤로 쓰는 시험이 더 늘었다(`grep -l "import yaml" .claude/tests/*.py`).
       - name: Install PyYAML
         if: needs.changes.outputs.relevant != 'false'
         run: pip install "pyyaml>=6,<7"

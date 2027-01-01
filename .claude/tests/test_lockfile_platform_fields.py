@@ -71,10 +71,11 @@ class PlatformFieldsTest(unittest.TestCase):
     def write(self, text: str) -> None:
         (self.repo / "pnpm-lock.yaml").write_text(text, encoding="utf-8")
 
+    def run_script(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(self.script), *args], capture_output=True, text=True)
+
     def check(self, base: str = "HEAD") -> subprocess.CompletedProcess:
-        return subprocess.run(
-            [sys.executable, str(self.script), "--base", base], capture_output=True, text=True
-        )
+        return self.run_script("--base", base)
 
     def assert_changed(self, head: str, line: str) -> None:
         self.write(head)
@@ -137,8 +138,15 @@ class PlatformFieldsTest(unittest.TestCase):
         git_in(self.repo, "commit", "-qm", "no lockfile")
         self.assert_undecidable(self.check(), "pnpm-lock.yaml 을 읽지 못했다")
 
+    def test_default_base_is_origin_main(self):
+        """기본값이 `HEAD` 면 커밋한 뒤의 로컬 실행이 늘 통과한다. 이 저장소에는 원격이 없어 판단 불가가 된다."""
+        self.assert_undecidable(self.run_script(), "기준 `origin/main`")
+
     def test_unreadable_head_is_undecidable(self):
-        (self.repo / "pnpm-lock.yaml").unlink()
+        lock = self.repo / "pnpm-lock.yaml"
+        lock.unlink()
+        self.assert_undecidable(self.check(), "읽지 못했다")
+        lock.write_bytes(b"packages: \xff\n")
         self.assert_undecidable(self.check(), "읽지 못했다")
         for text, needle in (
             ("packages:\n\tzod: 1\n", "YAML"),
@@ -159,14 +167,14 @@ class PlatformFieldsTest(unittest.TestCase):
 class WorkflowWiringTest(unittest.TestCase):
 
     def setUp(self):
-        jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+        self.jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
         self.found = [
-            (job, step) for job in jobs.values() for step in job.get("steps", []) if SCRIPT.name in step.get("run", "")
+            (job, step) for job in self.jobs.values() for step in job.get("steps", []) if SCRIPT.name in step.get("run", "")
         ]
 
     def test_one_step_runs_the_script_against_the_event_base(self):
         self.assertEqual(len(self.found), 1)
-        step = self.found[0][1]
+        _, step = self.found[0]
         self.assertIn('--base "$BASE_SHA"', step["run"])
         self.assertEqual(
             step["env"]["BASE_SHA"],
@@ -174,8 +182,13 @@ class WorkflowWiringTest(unittest.TestCase):
         )
 
     def test_the_job_checks_out_the_base_commit(self):
-        checkout = [s for s in self.found[0][0]["steps"] if s.get("uses", "").startswith("actions/checkout@")]
+        job, _ = self.found[0]
+        checkout = [s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")]
         self.assertEqual([s.get("with", {}).get("fetch-depth") for s in checkout], [0])
+
+    def test_changing_the_lockfile_or_the_script_runs_the_job(self):
+        pathspecs = self.jobs["changes"]["with"]["pathspecs"].split()
+        self.assertLessEqual({"pnpm-lock.yaml", f"scripts/{SCRIPT.name}"}, set(pathspecs))
 
 
 if __name__ == "__main__":

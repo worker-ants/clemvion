@@ -11,6 +11,9 @@ gnu 와 musl 두 변형이 함께 깔린다. 지금의 pnpm 핀(10.34.5)에서�
 통과한다. `libc:` 줄 수를 세거나 패키지 이름(gnu · musl)으로 판정하지 않는다. 의존성을 빼면 줄 수가 정당하게
 줄고, 이름에 musl 이 있어도 `libc` 가 없는 패키지가 있다.
 
+어느 쪽이 맞는지는 모른다. 기준 쪽이 이미 필드를 빠뜨렸다면 그것을 되살리는 변경도 실패한다. 이때 기준
+lockfile 을 가져오면 누락된 상태로 돌아가므로, 되살린 근거를 PR 본문에 적고 사람이 판단한다.
+
     python3 scripts/check-lockfile-platform-fields.py --base <커밋>   # 기본값 origin/main
 
 종료 코드: 0 = 같음, 1 = 달라진 엔트리가 있음, 2 = 판단 불가(기준 lockfile 을 못 읽음, 형식이 다름).
@@ -98,7 +101,8 @@ def main() -> int:
         print("\n".join(f"  {line}" for line in found), file=sys.stderr)
         print(
             "\n같은 버전의 os · cpu · libc 는 바뀌지 않는다. package.json 의 `packageManager` 에 적힌 pnpm 으로 "
-            f"lockfile 을 다시 만든다: `git checkout {rev} -- {LOCKFILE}` 뒤 `pnpm install`.",
+            f"lockfile 을 다시 만든다: `git checkout {rev} -- {LOCKFILE}` 뒤 `pnpm install`.\n"
+            "기준 쪽이 빠뜨린 필드를 되살린 변경이면 기준을 가져오지 않는다(이 스크립트의 docstring).",
             file=sys.stderr,
         )
         return 1
