@@ -8,8 +8,13 @@ import {
   ResumableMessageOptions,
   ResumableMessageSource,
 } from '../../core/node-handler.interface';
+import { isDryRun } from '../../core/dry-run.util';
 import { evaluateMetadataBlockingErrors } from '../../core/metadata-validation';
 import { LlmService, LlmCallContext } from '../../../modules/llm/llm.service';
+import {
+  incompleteReplyError,
+  isIncompleteReply,
+} from '../../../modules/llm/incomplete-reply';
 import { extractRetryAfterMs } from '../../../shared/utils/retry-after';
 import { retryAfterSecOf } from '../shared/retry-after-sec';
 import {
@@ -179,6 +184,8 @@ interface MultiTurnState {
    */
   workflowId?: string;
   nodeExecutionId?: string;
+  /** dry-run 재실행 여부. 켜져 있으면 종결할 때 메모리 추출을 예약하지 않는다. */
+  dryRun?: boolean;
   /**
    * 첫 멀티턴 진입의 **평가된** 메모리 config 스냅샷 (memory-strategy-extend-ie).
    * rawConfig 는 `{{...}}` 템플릿이 보존된 미평가 값이라 scope key resolve 에
@@ -388,6 +395,8 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
     config: Record<string, unknown>;
     workspaceId: string;
     executionId: string;
+    /** dry-run 재실행 여부. 켜져 있으면 추출을 예약하지 않는다. */
+    dryRun: boolean;
     lastExtractionTurnSeq?: number;
   }): Promise<number | undefined> {
     // 구조 로직은 공유 헬퍼로 추출 (#484 후속, 동작 불변). ai_agent 와 동일
@@ -403,6 +412,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
         config: args.config,
         workspaceId: args.workspaceId,
         executionId: args.executionId,
+        dryRun: args.dryRun,
         lastExtractionTurnSeq: args.lastExtractionTurnSeq,
       },
     );
@@ -559,6 +569,10 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       lastModel = result.model;
 
       try {
+        // 끝까지 나오지 않은 답은 JSON 으로 읽히더라도 값이 모자랄 수 있어 읽기 실패로 다룬다.
+        if (isIncompleteReply(result.finishReason)) {
+          throw incompleteReplyError(result.finishReason);
+        }
         const extracted = JSON.parse(result.content || '{}') as Record<
           string,
           unknown
@@ -576,6 +590,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
           config,
           workspaceId,
           executionId: context.executionId,
+          dryRun: isDryRun(context),
         }).catch((err) => {
           this.logger.warn(
             'IE single-turn memory extraction enqueue 실패',
@@ -705,6 +720,8 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       conversationThreadRef: context.conversationThread,
       executionId: context.executionId,
       nodeId: context.nodeId ?? '',
+      // 저장하지 않는 값이다. 재개 턴에는 엔진이 실행 기록에서 다시 채운다.
+      dryRun: isDryRun(context),
     };
 
     // No inputField: skip initial LLM call and wait for the user's first
@@ -800,12 +817,12 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
 
     if (runResult.kind === 'error') {
       return this.buildErrorOutput(this.multiTurnConfigEcho(stateBase), {
-        code: 'LLM_CALL_FAILED',
+        code: runResult.code,
         message: runResult.error,
         details: {
           originalInput: inputField,
           turnCount: 0,
-          ...this.retryabilityDetails('LLM_CALL_FAILED', runResult.rawError),
+          ...this.retryabilityDetails(runResult.code, runResult.rawError),
         },
         durationMs: Date.now() - multiTurnStartedAt,
         model: resolvedModel,
@@ -909,12 +926,12 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
 
     if (runResult.kind === 'error') {
       return this.buildErrorOutput(this.multiTurnConfigEcho(state), {
-        code: 'LLM_CALL_FAILED',
+        code: runResult.code,
         message: runResult.error,
         details: {
           turnCount: state.turnCount,
           collectionRetryCount: state.collectionRetryCount,
-          ...this.retryabilityDetails('LLM_CALL_FAILED', runResult.rawError),
+          ...this.retryabilityDetails(runResult.code, runResult.rawError),
         },
         durationMs: Date.now() - processStartedAt,
         model: state.model,
@@ -981,7 +998,9 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
    *      routes to the `error` port.
    *
    * A failed LLM call comes back as `{ kind: 'error' }` with the messages and
-   * token totals of the calls that finished before it. Throws an `AbortError`
+   * token totals of the calls that finished before it. So does a reply cut short
+   * by the token limit or the provider (`LLM_RESPONSE_INVALID`); its own tokens
+   * count, its text does not join the messages. Throws an `AbortError`
    * instead when the call failed after `params.abortSignal` aborted (node
    * cancellation, REQ-EXTRACT-030).
    */
@@ -1011,6 +1030,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       } & TokenTotals)
     | ({
         kind: 'error';
+        code: 'LLM_CALL_FAILED' | 'LLM_RESPONSE_INVALID';
         error: string;
         rawError: unknown;
         messages: ChatMessage[];
@@ -1050,6 +1070,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
         rethrowIfNodeCancelled(err, params.abortSignal);
         return {
           kind: 'error',
+          code: 'LLM_CALL_FAILED',
           error: err instanceof Error ? err.message : String(err),
           rawError: err,
           messages,
@@ -1062,6 +1083,21 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
       totalInputTokens += result.usage?.inputTokens ?? 0;
       totalOutputTokens += result.usage?.outputTokens ?? 0;
       totalThinkingTokens += result.usage?.thinkingTokens ?? 0;
+
+      // 끝까지 나오지 않은 답은 대화에 남기지도 추출 결과에 합치지도 않는다. 다시 부르지 않고 실패로 끝낸다.
+      if (isIncompleteReply(result.finishReason)) {
+        const rawError = incompleteReplyError(result.finishReason);
+        return {
+          kind: 'error',
+          code: 'LLM_RESPONSE_INVALID',
+          error: rawError.message,
+          rawError,
+          messages,
+          totalInputTokens,
+          totalOutputTokens,
+          totalThinkingTokens,
+        };
+      }
 
       const toolCall = this.pickFinalizeCall(result.toolCalls);
 
@@ -1276,6 +1312,7 @@ export class InformationExtractorHandler implements ResumableNodeHandler<EndReas
         config: state.memoryConfig ?? {},
         workspaceId: state.workspaceId,
         executionId: state.executionId ?? '',
+        dryRun: state.dryRun === true,
         lastExtractionTurnSeq: state.memoryState?.lastExtractionTurnSeq,
       }).catch((err) =>
         this.logger.warn(
@@ -1891,6 +1928,7 @@ You: (call ${FINALIZE_TOOL_NAME} with order_id="312321-1331231", product_id="XYZ
       // 재구성 state 에 주입한 workflowId / NodeExecution row PK 를 운반.
       workflowId: raw.workflowId as string | undefined,
       nodeExecutionId: raw.nodeExecutionId as string | undefined,
+      dryRun: raw.dryRun === true,
       memoryConfig: raw.memoryConfig as Record<string, unknown> | undefined,
       memoryState:
         extractionSeq !== undefined

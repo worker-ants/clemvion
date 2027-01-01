@@ -59,39 +59,83 @@ export interface ConversationContextInjectionResult {
  * message carries `source: 'injected'` for the WebSocket emit layer
  * (spec/5-system/6-websocket-protocol.md §4.4.6) — set once at the bottom so
  * adding a new turn source can't accidentally drop the marker.
+ *
+ * 도구 호출과 결과는 함께 주입되는 짝만 남기고 결과를 그 호출 바로 뒤에 둔다. 범위나 크기 제한으로 한쪽만
+ * 남거나, 결과를 기록하지 않는 표시 도구가 섞이거나, 병렬 분기의 항목이 사이에 끼면 프로바이더가 요청을
+ * 거절하기 때문이다.
  */
 export function mapTurnsToChatMessages(
   turns: readonly ConversationTurn[],
 ): ChatMessage[] {
+  const results = pairToolResults(turns);
   return turns
-    .map((t): ChatMessage => {
+    .flatMap((t): ChatMessage[] => {
       switch (t.source) {
         case 'presentation_user':
-          return {
-            role: 'user',
-            content: `[from ${t.nodeLabel}] ${t.text}`,
-          };
+          return [{ role: 'user', content: `[from ${t.nodeLabel}] ${t.text}` }];
         case 'ai_user':
-          return { role: 'user', content: t.text };
-        case 'ai_assistant':
-          return {
-            role: 'assistant',
-            content: t.text,
-            ...(t.toolCalls ? { toolCalls: t.toolCalls } : {}),
-          };
+          return [{ role: 'user', content: t.text }];
+        case 'ai_assistant': {
+          const answered = (t.toolCalls ?? []).flatMap((call, i) => {
+            const result = results.get(t)?.[i];
+            return result ? [{ call, result }] : [];
+          });
+          return [
+            {
+              role: 'assistant',
+              content: t.text,
+              ...(answered.length
+                ? { toolCalls: answered.map(({ call }) => call) }
+                : {}),
+            },
+            ...answered.map(({ call, result }): ChatMessage => ({
+              role: 'tool',
+              content: result.text,
+              toolCallId: call.id,
+            })),
+          ];
+        }
         case 'ai_tool':
-          return {
-            role: 'tool',
-            content: t.text,
-            ...(t.toolCallId ? { toolCallId: t.toolCallId } : {}),
-          };
+          // 짝이 있는 결과는 위에서 호출과 함께 넣었다.
+          return [];
         case 'system':
-          return { role: 'system', content: t.text };
+          return [{ role: 'system', content: t.text }];
         default:
-          return { role: 'user', content: t.text };
+          return [{ role: 'user', content: t.text }];
       }
     })
     .map((m) => ({ ...m, source: 'injected' as const }));
+}
+
+/**
+ * 도구 호출마다 결과 항목을 찾는다. 값은 `toolCalls` 와 같은 순서이고 결과가 없는 자리는 비어 있다.
+ *
+ * 호출 id 는 라운드마다 다시 쓰일 수 있다. 그래서 결과를 앞에서부터 보면서 같은 노드의 가장 가까운 앞 호출
+ * 가운데 아직 결과가 없는 것과 하나씩 짝짓는다.
+ */
+function pairToolResults(
+  turns: readonly ConversationTurn[],
+): Map<ConversationTurn, (ConversationTurn | undefined)[]> {
+  const results = new Map<ConversationTurn, (ConversationTurn | undefined)[]>();
+  const askers: ConversationTurn[] = [];
+  for (const t of turns) {
+    if (t.source === 'ai_assistant' && t.toolCalls?.length) {
+      askers.unshift(t);
+      results.set(t, []);
+    }
+    if (t.source !== 'ai_tool') continue;
+    for (const asker of askers) {
+      if (asker.nodeId !== t.nodeId) continue;
+      const slots = results.get(asker)!;
+      const index = asker.toolCalls!.findIndex(
+        (call, i) => call.id === t.toolCallId && !slots[i],
+      );
+      if (index < 0) continue;
+      slots[index] = t;
+      break;
+    }
+  }
+  return results;
 }
 
 /**

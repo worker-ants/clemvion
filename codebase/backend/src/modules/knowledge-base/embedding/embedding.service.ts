@@ -19,15 +19,16 @@ import { KbPdfReader } from '../parsers/kb-pdf-reader';
 import {
   DocumentError,
   documentErrorMessage,
+  documentRetryAfterMs,
   isRetryableDocumentError,
   modelCall,
 } from '../document-error';
-import { retryWithBackoff } from '../utils/retry-with-backoff.util';
+import { retryWithBackoff } from '../../../shared/utils/retry-with-backoff.util';
 import { isValidDocumentId } from '../queues/job-payload.util';
 
 // 한 batch (20 청크) 임베딩에 적용할 timeout. provider socket hang 방지.
 const EMBED_TIMEOUT_MS = 60_000;
-// 자동 재시도 횟수 + 지수 백오프 base. baseDelayMs * 4^i → 1s, 4s, 16s (+ ±30% jitter).
+// 자동 재시도 횟수 + 지수 백오프 base. baseDelayMs * 4^i → 1s, 4s, 16s (+0~30% jitter).
 const EMBED_MAX_RETRIES = 3;
 const EMBED_BASE_DELAY_MS = 1_000;
 
@@ -86,6 +87,7 @@ export class EmbeddingService {
           maxRetries: EMBED_MAX_RETRIES,
           baseDelayMs: EMBED_BASE_DELAY_MS,
           isRetryable: isRetryableDocumentError,
+          minDelayMs: documentRetryAfterMs,
           onAttempt: async (idx, err, willRetry) => {
             attemptIndex = idx + 1;
             const safe = documentErrorMessage(err);

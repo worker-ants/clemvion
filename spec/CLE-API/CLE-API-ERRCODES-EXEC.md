@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-EXEC"
 title: "에러 코드 카탈로그 — 워크플로우 실행"
 type: "convention"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "33ca23a18e1dfa1565a8bf2673905932b640e7dcb0d1cbb804bea363d5279914"
+content_hash: "99b6e6befa1f8da5061e3a004c31adccfeca812ef1a65e394a84a58e6e48f852"
 read_as: "approved_fallback"
-task: "CLE-T-DG8B4R"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "55b14d2a370ed56759c028a362feb8c31508966bc1365b2fd316358f7cfae21c"
-etag: "sha256-7ee5389a97af0826ec9bc835d8cca10186156ec59a5985b149cc74eb45887874"
+mirror_sha256: "9d9e5eccd7f4cd3988b2604be30332f2533d47dd49d1d50bb63112b33bb68fa1"
+etag: "sha256-0a9b59858fc0e9e6a031a2fa6578d98e421cb02a7dd687ad0b9f83711d891239"
 ---
 ## 개요
 
@@ -53,7 +53,7 @@ etag: "sha256-7ee5389a97af0826ec9bc835d8cca10186156ec59a5985b149cc74eb45887874"
 
 ## 6.6 워크플로우 실행: 노드 수준 런타임
 
-노드 핸들러가 `output.error.code` 로 에러 포트에 싣는 코드다(에러 포트 동작은 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md)). 노드 취소의 `AbortError`, Background 본문의 `BACKGROUND_BODY_INPUT_WAIT`, 결과를 기다리는 자식 실행의 `CALLED_EXECUTION_INPUT_WAIT`(§6.5)는 에러 포트로 가지 않고 엔진이 노드 실행의 `error.code` 에 남긴다. ForEach · Map · Parallel 이 실패한 회차 · 병렬 분기를 결과 항목의 `error.code` 에 담을 때 쓰는 대체값 `UNKNOWN_ERROR` 와 AI 에이전트의 도구 결과로만 나가는 코드도 이 절에 둔다. 핸들러가 throw 한 실패를 에러 처리 정책 `route_to_error_port` 로 에러 포트에 보낼 때도 `output.error.code` 에 같은 대체값을 쓴다(아래). 정식 목록은 `ErrorCode` enum 이고 주요 항목은 아래와 같다.
+노드 핸들러가 `output.error.code` 로 에러 포트에 싣는 코드다(에러 포트 동작은 [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md)). 노드 취소의 `AbortError`, Background 본문의 `BACKGROUND_BODY_INPUT_WAIT`, 결과를 기다리는 자식 실행의 `CALLED_EXECUTION_INPUT_WAIT`(§6.5)는 에러 포트로 가지 않고 엔진이 노드 실행의 `error.code` 에 남긴다. ForEach · Map · Parallel 이 실패한 회차 · 병렬 분기를 결과 항목의 `error.code` 에 담을 때 쓰는 대체값 `UNKNOWN_ERROR` 와 LLM 도구 결과로만 나가는 코드도 이 절에 둔다. 핸들러가 throw 한 실패를 에러 처리 정책 `route_to_error_port` 로 에러 포트에 보낼 때도 `output.error.code` 에 같은 대체값을 쓴다(아래). 정식 목록은 `ErrorCode` enum 이고 주요 항목은 아래와 같다.
 
 | 부류 | 코드 | 정의 문서 |
 |----------|------|-----------|
@@ -61,7 +61,7 @@ etag: "sha256-7ee5389a97af0826ec9bc835d8cca10186156ec59a5985b149cc74eb45887874"
 | Database | `DB_QUERY_FAILED` · `DB_CONNECTION_ERROR` · `DB_CONSTRAINT_VIOLATION` · `DB_PERMISSION_DENIED` · `DB_HOST_BLOCKED`(host 가 사설·loopback 이라 사설망 차단. 기본 켬, `ALLOW_PRIVATE_HOST_TARGETS` 로 끔) · `INVALID_PARAMETERS`(`parameters` 가 배열도 JSON 배열 문자열도 아님) | [Database Query 노드](../CLE-NODE-INT/CLE-NODE-DBQUERY.md) |
 | Email | `EMAIL_SEND_FAILED`(`IntegrationError` 가 아닌 예외. `details.integrationCode` 는 넣지 않는다) · `EMAIL_HOST_BLOCKED`(host 가 사설·loopback 이라 사설망 차단. 기본 켬, `ALLOW_PRIVATE_HOST_TARGETS` 로 끔) · `EMAIL_NO_RECIPIENTS`(정규화한 수신자 `to` 가 비어 보낼 곳이 없음). `IntegrationError` 의 코드(`INTEGRATION_*` · `EMAIL_HOST_BLOCKED` · `EMAIL_NO_RECIPIENTS`)는 그대로 `output.error.code` 로 나오고 `details.integrationCode` 에도 같은 값이 들어간다 | [Send Email 노드](../CLE-NODE-INT/CLE-NODE-EMAIL.md) |
 | LLM | `LLM_CALL_FAILED` · `LLM_RATE_LIMIT` · `LLM_RESPONSE_INVALID` · `MAX_COLLECTION_RETRIES_EXCEEDED` · `TOOL_DEFINITION_PAYLOAD_EXCEEDED`(AI 에이전트 도구 정의가 크기 · 개수 상한을 넘음). LLM 클라이언트 층 코드는 §6.17 | [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md), [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) |
-| AI 에이전트 도구 결과 | `tool_call_budget_exceeded`(한도를 넘은 호출, §3 예외 등록 코드) · `TOOL_CALL_INCOMPLETE`([불완전한 답](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)의 호출). LLM 에 돌려주는 도구 결과의 `error` 로만 나간다 | [AI 에이전트 노드 — 실행 로직](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#단일-턴) |
+| LLM 도구 결과 | `tool_call_budget_exceeded`(한도를 넘은 호출, §3 예외 등록 코드) · `TOOL_CALL_INCOMPLETE`([불완전한 답](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)의 호출). LLM 에 돌려주는 도구 결과의 `error` 로만 나간다 | [AI 에이전트](../CLE-NODE-AI/CLE-NODE-AGENT-EXEC.md#단일-턴), [어시스턴트](../CLE-WF/CLE-WF-ASSIST-LOOP.md#라운드-이어가기) |
 | SOP 에이전트 | `SOP_BOOK_NOT_FOUND`(절차집 없음) · `SOP_BOOK_NOT_APPROVED`(승인 버전 없음) · `SOP_CONNECTION_MISSING`(쓸 연결 없음) · `SOP_WORKFLOW_MISSING`(부를 워크플로우 없음) · `SOP_TURN_FAILED`(분류되지 않은 예외). 다섯 코드 모두 `retryable: false` 다. LLM 에러는 위 LLM 행의 코드로 낸다 | [SOP 에이전트 노드 — 실행 「에러 코드」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#에러-코드) |
 | Code 노드 | `CODE_EXECUTION_FAILED` · `CODE_TIMEOUT` · `CODE_MEMORY_LIMIT`(isolate 메모리 하드 리밋 초과, 기본 128MB, `CODE_NODE_MEMORY_LIMIT_MB` 로 조정) | [Code 노드](../CLE-NODE-DATA/CLE-NODE-CODE.md) |
 | 서브 워크플로우 | `SUB_WORKFLOW_FAILED` · `SUB_WORKFLOW_NOT_FOUND` · `SUB_WORKFLOW_TIMEOUT` · `SUB_WORKFLOW_QUEUE_FAILED` · `WORKFLOW_FORBIDDEN_WORKSPACE` | [워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md), [도구 실행기](../CLE-SOP/CLE-SOP-TOOL-SERVICE-WF.md#실패)의 `sourceCode` |
@@ -114,7 +114,6 @@ etag: "sha256-7ee5389a97af0826ec9bc835d8cca10186156ec59a5985b149cc74eb45887874"
 `LLM_TIMEOUT` 은 enum 에 있지만 발행처가 없었다. 2026-10-10 에 사람이 LLM 호출 타임아웃 문서를 코드에 맞추기로 정하면서 이 코드도 내지 않기로 했다. 결정 근거는 [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md) 의 Rationale 에 있다. 2026-11-20 에 enum 과 등재는 «발행하지 않음» 표시로 남기기로 했다([에러 코드 규약과 카탈로그 「발행처가 없는 등재 코드를 코드별로 정리했다」](CLE-API-ERRCODES.md#발행처가-없는-등재-코드를-코드별로-정리했다)). 2026-11-26 에 enum 과 등재를 지웠다(아래 「발행하지 않는 이름을 enum · 분류기 · 카탈로그에서 걷었다」).
 
 - 단일 턴 AI 에이전트의 LLM 호출(첫 호출 · 도구 루프 호출 · 롤링 요약 호출)이 실패하면 노드는 멀티턴과 같은 분류의 에러를 `error` 포트로 낸다(NERV Task `CLE-T-ZHBMAC` · `CLE-T-Q38K9F`). 타임아웃은 재시도할 수 있는 `LLM_CALL_FAILED` 다. 롤링 요약 `chat` 실패는 첫 호출과 같은 HTTP status 기준으로 나뉜다. 요약 모델 설정(`summaryModelConfigId`)을 찾지 못한 실패는 429 · 5xx · 네트워크 신호가 없어 재시도할 수 없는 `LLM_CALL_FAILED` 로 나온다. 멀티턴 재개와 같은 분류다.
-- 남은 공백은 노드 LLM 설정(`llmConfigId`)을 해석하지 못해 코드 없이 실패하는 경우다.
 
 ### 반복 · 병렬 실패 회차의 대체 코드 `UNKNOWN_ERROR` 를 새로 만들었다
 

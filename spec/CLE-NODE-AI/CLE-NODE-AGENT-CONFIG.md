@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-CONFIG"
 title: "AI 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 9
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "3b6fb850f67bc751cf7434a3307a688e0597f80b5079d775cc714cd7ff689341"
+content_hash: "c02f98463a83d0bf936622bb6379496f29955fcd2ce4d4f55c00a762fdf6301b"
 read_as: "approved_fallback"
-task: "CLE-T-SEFFPS"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "82633fa08e2c343b9329a9b4a50d6701a4c2f32e2a8fdbb08b12f12a8b7bce67"
-etag: "sha256-a49aabadbfc98afebda7527b053fc84523882726308b60048ddbb7525f8a6071"
+mirror_sha256: "b7ff96a8a8db006a56bef14b24f172d6312b68fa0d6a61297bb8257a0b0a0f18"
+etag: "sha256-acdbe9fa15da94d446dde1351de6b48486b4088f255f921495ac756a9601eb4e"
 ---
 ## 개요
 
@@ -126,7 +126,7 @@ etag: "sha256-a49aabadbfc98afebda7527b053fc84523882726308b60048ddbb7525f8a6071"
 |------|-------|------|---------|-----------|
 | `out` | Output | data | false | 정상 완료(조건 미매칭 또는 조건 0개) |
 | `{condition.id}` | `{condition.label}` | data | true | 해당 조건 매칭. 조건마다 1개 |
-| `error` | Error | data | false | LLM 에러·타임아웃·rate limit 등 모든 에러(단일 턴의 노드 LLM 설정 조회 실패는 예외. 범위는 표 아래 문단의 링크 문서가 정한다) |
+| `error` | Error | data | false | LLM 에러·타임아웃·rate limit 등 모든 에러(노드 LLM 설정 조회 실패 포함) |
 
 **멀티턴**
 
@@ -139,7 +139,7 @@ etag: "sha256-a49aabadbfc98afebda7527b053fc84523882726308b60048ddbb7525f8a6071"
 
 멀티턴에는 `out` 포트가 없다. 종료 사유가 늘 분명해 사유별 포트로 나눈다. 조건이 0개여도 같다. 포트 `type` 표기는 AI 노드와 코드 사이에 정의가 갈린다([AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항).
 
-단일 턴이 `error` 포트로 보내는 실패의 범위(LLM 호출 실패, 도구 정의 크기 예산 초과, 롤링 요약 실패, 노드 LLM 설정 조회 실패의 예외, 노드 취소)는 [에러와 타임아웃 §단일 턴의 error 포트](CLE-NODE-AGENT-ERROR.md#단일-턴의-error-포트) 가 정한다. 멀티턴 에러 종결은 엔진 `handleAiTurnError` 경로로 구현돼 있다.
+단일 턴이 `error` 포트로 보내는 실패의 범위(LLM 호출 실패, 도구 정의 크기 예산 초과, 롤링 요약 실패, 노드 LLM 설정 조회 실패, 노드 취소)는 [에러와 타임아웃 §단일 턴의 error 포트](CLE-NODE-AGENT-ERROR.md#단일-턴의-error-포트) 가 정한다. 멀티턴 에러 종결은 엔진 `handleAiTurnError` 경로로 구현돼 있다.
 
 **포트 시각 구분**
 
@@ -149,6 +149,7 @@ etag: "sha256-a49aabadbfc98afebda7527b053fc84523882726308b60048ddbb7525f8a6071"
 **공통**
 
 - 조건을 추가·삭제·이름 변경·재정렬해도 포트 ID(UUID)가 바뀌지 않아 연결선이 유지된다.
+- 조건 `id` 가 비었거나 없거나 형식(`^[a-zA-Z0-9_-]+$`, 최대 64자)에 맞지 않으면 포트 해석기가 `cond_${index}` 꼴의 대체 포트 ID 를 준다. 에디터와 실행이 같은 규칙으로 포트 ID 를 정하므로 매칭된 조건은 화면에서 그 포트에 이은 연결선으로 나간다([포트 정의](../CLE-NODE/CLE-NODE-ARCH.md#포트-정의-portdef)). `id` 가 비었거나 없는 설정은 `validateAiAgentConfig` 가 실행 전에 거부한다. 그래서 실행에서 대체 포트 ID 를 쓰는 것은 형식에 맞지 않는 `id` 뿐이다.
 - `timeout` 포트는 없다. 타임아웃·rate limit 은 `error` 포트로 모은다. 옛 `timeout` 포트 연결선은 끊기므로 `error` 로 다시 연결한다(신규 기능이라 실제 연결선은 없다).
 - 조건 없는 옛 멀티턴 노드의 `out` 연결선도 끊긴다. `user_ended` 나 `max_turns` 로 다시 연결한다.
 

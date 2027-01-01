@@ -16,10 +16,10 @@ import {
   buildSummaryBlock,
   buildSummaryBufferUpdate,
   estimateWorkingMemoryTokens,
-  mapTailToChatMessages,
   scheduleMemoryExtraction as sharedScheduleMemoryExtraction,
   selectVolatileTail,
 } from '../shared/agent-memory-injection';
+import { mapTurnsToChatMessages } from '../shared/conversation-context-injection';
 import {
   applyCap,
   renderThreadAsSystemText,
@@ -368,7 +368,7 @@ export class AiMemoryManager {
     // 'messages' 모드 — 안정 프리픽스는 system 메시지에 반영하고, 휘발성 꼬리
     // 만 messages 배열에 prepend (spec §11.4: 최근 원문 turn 만 messages prepend,
     // [5a]/[5b] 는 여전히 system_text 안정 프리픽스).
-    const tailMessages = mapTailToChatMessages(capped.turns);
+    const tailMessages = mapTurnsToChatMessages(capped.turns);
     const systemIdx = args.messages.findIndex((m) => m.role === 'system');
     const newMessages = args.messages.map((m) =>
       m.role === 'system' ? { ...m, content: newSystemPrompt } : m,
@@ -405,6 +405,8 @@ export class AiMemoryManager {
     config: Record<string, unknown>;
     workspaceId: string;
     executionId: string;
+    /** dry-run 재실행 여부. 켜져 있으면 추출을 예약하지 않는다. */
+    dryRun: boolean;
     /**
      * 증분 추출 watermark — 직전 추출이 커버한 마지막 turn 의 seq (멀티턴
      * `_resumeState.lastExtractionTurnSeq`). 이 seq 초과 turn 만 새로 snapshot
@@ -426,6 +428,7 @@ export class AiMemoryManager {
         config: args.config,
         workspaceId: args.workspaceId,
         executionId: args.executionId,
+        dryRun: args.dryRun,
         lastExtractionTurnSeq: args.lastExtractionTurnSeq,
       },
     );

@@ -1552,7 +1552,7 @@ describe('RagSearchService', () => {
       ).toBeUndefined();
     });
 
-    describe('임베딩 호출의 429 재시도', () => {
+    describe('임베딩 호출의 재시도', () => {
       const rateLimited = () => new Error('429 Too Many Requests');
       const oneAttempt = { disableInnerRetry: true };
 
@@ -1647,8 +1647,25 @@ describe('RagSearchService', () => {
         expect(mockLlmService.embed.mock.calls[0][3]).toEqual(oneAttempt);
       });
 
-      it('429 가 아닌 오류는 다시 부르지 않는다', async () => {
-        mockLlmService.embed.mockRejectedValue(new Error('503 timeout'));
+      it.each([
+        ['503 Service Unavailable', 503],
+        ['409 Conflict', 409],
+        ['Connection error.', undefined],
+        ['Request timed out.', undefined],
+      ])('일시 오류 「%s」도 다시 부른다', async (message, status) => {
+        mockLlmService.embed
+          .mockRejectedValueOnce(Object.assign(new Error(message), { status }))
+          .mockResolvedValue([vector()]);
+
+        const pending = service.searchOne(request());
+        await jest.runAllTimersAsync();
+
+        expect(await pending).toMatchObject({ ok: true });
+        expect(mockLlmService.embed).toHaveBeenCalledTimes(2);
+      });
+
+      it('다시 해도 같은 오류는 다시 부르지 않는다', async () => {
+        mockLlmService.embed.mockRejectedValue(new Error('401 Unauthorized'));
 
         const pending = service.searchOne(request());
         await jest.runAllTimersAsync();

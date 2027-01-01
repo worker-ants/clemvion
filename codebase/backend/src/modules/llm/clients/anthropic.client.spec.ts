@@ -562,6 +562,21 @@ describe('AnthropicClient.stream', () => {
       });
       expect(createMock).toHaveBeenCalledWith(expect.anything(), undefined);
     });
+
+    it('호출 쪽이 재시도를 맡으면 SDK 재전송을 끄고 신호도 함께 넘긴다', async () => {
+      const { client, createMock } = makeNonStreamingClient();
+      const params: ChatParams = {
+        model: 'claude-haiku-4-5-20251001',
+        messages: [{ role: 'user', content: 'hi' }],
+      };
+      const { signal } = new AbortController();
+      await client.chat(params, signal, { disableSdkRetry: true });
+      await client.chat(params, undefined, { disableSdkRetry: true });
+      expect(createMock.mock.calls.map((call: unknown[]) => call[1])).toEqual([
+        { signal, maxRetries: 0 },
+        { maxRetries: 0 },
+      ]);
+    });
   });
 });
 

@@ -599,3 +599,55 @@ it('불완전한 답이 부른 입력 폼은 띄우지 않는다', async () => {
   expect(result._resumeState!.pendingFormToolCall).toBeUndefined();
   expect(errorOf(sent[1].messages.at(-1)!)).toBe('TOOL_CALL_INCOMPLETE');
 });
+
+describe.each([
+  { name: '단일 턴', run: singleTurn },
+  { name: '멀티턴', run: (config: Json) => nextTurn(0, {}, config) },
+])('지식 저장소 결과를 대화에 적기 — $name', ({ run }) => {
+  const results = () => thread.turns.filter((t) => t.source === 'ai_tool');
+
+  it('도구 기록을 켜면 LLM 에 돌려준 값을 그대로 남긴다', async () => {
+    llmReplies(reply('', SEARCH), reply('내일 도착해요'));
+
+    await run({ includeToolTurns: true });
+
+    const asked = thread.turns.find((t) => t.toolCalls)!;
+    expect(results()).toEqual([
+      expect.objectContaining({
+        toolCallId: asked.toolCalls![0].id,
+        text: sent[1].messages.at(-1)!.content,
+      }),
+    ]);
+  });
+
+  it('한도를 넘어 실행하지 않은 호출의 결과도 남긴다', async () => {
+    llmReplies(reply('', SEARCH, SEARCH, SEARCH), reply('내일 도착해요'));
+
+    await run({ includeToolTurns: true });
+
+    expect(results()).toHaveLength(3);
+    expect(results()[2].text).toContain('tool_call_budget_exceeded');
+  });
+
+  it('도구 기록을 끄면 남기지 않는다', async () => {
+    llmReplies(reply('', SEARCH), reply('내일 도착해요'));
+
+    await run({});
+
+    expect(results()).toEqual([]);
+  });
+
+  it('표시 도구의 결과는 남기지 않는다', async () => {
+    llmReplies(reply('', 'render_table', SEARCH), reply('내일 도착해요'));
+
+    await run({
+      includeToolTurns: true,
+      presentationTools: [{ type: 'table' }],
+    });
+
+    const asked = thread.turns.find((t) => t.toolCalls)!;
+    expect(results().map((t) => t.toolCallId)).toEqual([
+      asked.toolCalls![1].id,
+    ]);
+  });
+});

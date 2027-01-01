@@ -12,6 +12,8 @@ import {
   EXTERNAL_STRIPPED_FIELDS,
   stripExternalOnlyFields,
 } from '../../shared/utils/strip-external-only-fields';
+import type { ConversationThread } from '../../shared/conversation-thread/conversation-thread.types';
+import { omitToolTurnsForExternal } from '../../shared/conversation-thread/thread-renderer';
 import { NodeComponentRegistry } from '../../nodes/core/node-component.registry';
 import {
   narrowExternalNodeOutput,
@@ -292,6 +294,21 @@ function allowlistFanoutNodeOutput(
   }
 
   return next;
+}
+
+/**
+ * 외부 사본의 대화 스레드에서 도구 항목을 뺀다. 대기 이벤트만 최상위 `conversationThread` 를 싣는다.
+ * 스레드가 없거나 뺄 것이 없으면 입력 참조를 그대로 돌려준다.
+ */
+function omitFanoutThreadToolTurns(
+  envelope: Record<string, unknown>,
+): Record<string, unknown> {
+  const thread = envelope.conversationThread as ConversationThread | undefined;
+  if (!Array.isArray(thread?.turns)) return envelope;
+  const external = omitToolTurnsForExternal(thread);
+  return external === thread
+    ? envelope
+    : { ...envelope, conversationThread: external };
 }
 
 /**
@@ -596,7 +613,7 @@ export class WebsocketService {
    * 각자 조립했고, 이 저장소는 그렇게 갈린 자매에서 *"넷 중 하나만"* 을 반복해 겪었다.
    * 세 번째 emit 경로가 생겨도 여기를 부르면 마스킹·strip 이 구조적으로 빠지지 않는다.
    *
-   * 순서는 **strip → nodeOutput allowlist → routing 첨부**다. 값 마스킹은 이미
+   * 순서는 **strip → nodeOutput allowlist → 대화 스레드의 도구 항목 제거 → routing 첨부**다. 값 마스킹은 이미
    * {@link maskWireEnvelope} 가 wire 단계에서 끝냈으므로 여기서 다시 걸지 않는다.
    * {@link attachRoutingContext} 가 붙이는 것은 서버가 만든 식별자 `triggerId` ·
    * `workflowId` 뿐이다. `chatChannel` 은 payload 밖 이벤트의 `routing` 에 실린다
@@ -636,16 +653,18 @@ export class WebsocketService {
    * {@link FanoutEnvelope} 는 fanout subject 가 받는 유일한 payload 타입이다. 그래서 값
    * 마스킹을 건너뛴 봉투나 이 함수를 지나지 않은 봉투를 subject 에 넣으면 컴파일 에러다.
    * `FanoutEnvelope` 를 만드는 단언은 이 함수 안 한 곳이고, 다른 곳에 생기면 소스 스캔
-   * 테스트가 실패한다. 함수 안 strip → 허용 목록 → 라우팅 부착 순서는 여전히 이 본문이
+   * 테스트가 실패한다. 함수 안 strip → 허용 목록 → 도구 항목 제거 → 라우팅 부착 순서는 여전히 이 본문이
    * 지키는 규율이다.
    */
   private toFanoutEnvelope(
     executionId: string,
     maskedWireEnvelope: MaskedWireEnvelope,
   ): FanoutEnvelope {
-    const externalPayload = allowlistFanoutNodeOutput(
-      stripExternalOnlyFields(maskedWireEnvelope, MAX_SANITIZE_DEPTH),
-      this.nodeComponents,
+    const externalPayload = omitFanoutThreadToolTurns(
+      allowlistFanoutNodeOutput(
+        stripExternalOnlyFields(maskedWireEnvelope, MAX_SANITIZE_DEPTH),
+        this.nodeComponents,
+      ),
     );
     return this.attachRoutingContext(
       executionId,

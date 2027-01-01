@@ -250,6 +250,96 @@ describe('외부 수신자가 받는 AI 노드의 출력', () => {
     },
   );
 
+  describe('대화 스레드의 도구 항목', () => {
+    const turn = (seq: number, fields: Record<string, unknown>) => ({
+      seq,
+      nodeId: 'n-ai',
+      nodeType: 'ai_agent',
+      timestamp: '2027-01-01T00:00:00.000Z',
+      ...fields,
+    });
+    const THREAD = {
+      id: 'default',
+      nextSeq: 4,
+      totalChars: 20,
+      turns: [
+        turn(0, { source: 'ai_user', text: '고객 질문' }),
+        turn(1, {
+          source: 'ai_assistant',
+          text: '찾아볼게요',
+          toolCalls: [
+            { id: 'call-1', name: 'kb_search', arguments: '{"q":"검색어"}' },
+          ],
+        }),
+        turn(2, {
+          source: 'ai_tool',
+          text: '도구가 돌려준 글',
+          toolCallId: 'call-1',
+        }),
+        turn(3, {
+          source: 'ai_assistant',
+          text: '상담 답변',
+          presentations: [{ type: 'table', title: '주문 표' }],
+        }),
+      ],
+    };
+    const TOOL_MARKS = ['도구가 돌려준 글', 'call-1', 'kb_search', '검색어'];
+
+    it.each([
+      ['AI 대화', AI_WAITING],
+      ['폼', FORM_WAITING],
+      [
+        '버튼',
+        {
+          ...ROUTING,
+          waitingNodeId: 'n-view',
+          waitingNodeType: 'carousel',
+          interactionType: 'buttons',
+          buttonConfig: {
+            buttons: [{ id: 'b1', label: '문의', type: 'port' }],
+            nodeOutput: { config: {}, output: {} },
+          },
+        },
+      ],
+    ])(
+      '%s 대기 이벤트의 도구 항목은 에디터만 받는다',
+      async (_label, waiting) => {
+        const conversationThread = structuredClone(THREAD);
+        const { external, editor } = await receive(() =>
+          emitWaiting({ ...waiting, conversationThread }),
+        );
+
+        expect(enqueue).toHaveBeenCalledTimes(1);
+        for (const text of Object.values(external)) {
+          for (const mark of TOOL_MARKS) expect(text).not.toContain(mark);
+        }
+        // 네 수신자는 같은 사본을 받는다. 대화 문장과 표시물은 순번 그대로 남는다.
+        expect(events[0].payload.conversationThread).toEqual({
+          ...THREAD,
+          turns: [
+            THREAD.turns[0],
+            turn(1, { source: 'ai_assistant', text: '찾아볼게요' }),
+            THREAD.turns[3],
+          ],
+        });
+        for (const mark of TOOL_MARKS) {
+          expect(editor).toContain(JSON.stringify(mark).slice(1, -1));
+        }
+        expect(conversationThread).toEqual(THREAD);
+      },
+    );
+
+    it('SSE 는 실시간과 재전송 모두 나머지 대화를 받는다', async () => {
+      const { external } = await receive(() =>
+        emitWaiting({ ...AI_WAITING, conversationThread: THREAD }),
+      );
+      for (const text of [external.live, external.replayed]) {
+        for (const said of ['고객 질문', '찾아볼게요', '상담 답변', '주문 표'])
+          expect(text).toContain(said);
+      }
+    });
+  });
+
   describe('대화 기록의 시스템 메시지', () => {
     const MARKER = '작성자 시스템 지시문';
     const AI_OUTPUT = {

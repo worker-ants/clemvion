@@ -157,6 +157,52 @@ describe('OpenAIClient.stream', () => {
     expect(done).toMatchObject({ finishReason: 'tool_calls' });
   });
 
+  it.each([
+    ['tool_calls', 'tool_calls', ['call_1']],
+    ['length', 'length', ['call_1']],
+    ['content_filter', 'content_filter', ['call_1']],
+    ['stop', 'stop', []],
+  ])(
+    'finish_reason %s 로 끝나면 모은 도구 호출을 정해진 대로 낸다',
+    async (reason, finishReason, ids) => {
+      const client = makeClientWithStream([
+        {
+          model: 'gpt-4o',
+          choices: [
+            {
+              delta: {
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: 'call_1',
+                    function: { name: 'add_node', arguments: '{"type":' },
+                  },
+                ],
+              },
+              finish_reason: null,
+            },
+          ],
+        },
+        { model: 'gpt-4o', choices: [{ delta: {}, finish_reason: reason }] },
+      ]);
+
+      const events = await collect(
+        client.stream({
+          model: 'gpt-4o',
+          messages: [{ role: 'user', content: 'add http' }],
+        }),
+      );
+
+      expect(
+        events.flatMap((e) => (e.type === 'tool_call_end' ? [e.id] : [])),
+      ).toEqual(ids);
+      expect(events[events.length - 1]).toMatchObject({
+        type: 'done',
+        finishReason,
+      });
+    },
+  );
+
   it('emits an error event with LLM_RATE_LIMIT on 429 during iteration', async () => {
     const client = new OpenAIClient('sk-test', 'gpt-4o');
     // @ts-expect-error — stub
@@ -717,6 +763,21 @@ describe('OpenAIClient.listModels', () => {
       });
       expect(createMock).toHaveBeenCalledWith(expect.anything(), undefined);
     });
+
+    it('호출 쪽이 재시도를 맡으면 SDK 재전송을 끄고 신호도 함께 넘긴다', async () => {
+      const { client, createMock } = makeNonStreamingClient();
+      const params: ChatParams = {
+        model: 'gpt-4o',
+        messages: [{ role: 'user', content: 'hi' }],
+      };
+      const { signal } = new AbortController();
+      await client.chat(params, signal, { disableSdkRetry: true });
+      await client.chat(params, undefined, { disableSdkRetry: true });
+      expect(createMock.mock.calls.map((call: unknown[]) => call[1])).toEqual([
+        { signal, maxRetries: 0 },
+        { maxRetries: 0 },
+      ]);
+    });
   });
 });
 
@@ -811,6 +872,16 @@ describe('OpenAIClient.embed (input_type prefix)', () => {
     expect(createMock).toHaveBeenCalledWith({
       model: 'e5-base',
       input: ['passage: doc'],
+    });
+  });
+
+  it('호출 쪽이 재시도를 맡으면 SDK 재전송을 끈다', async () => {
+    const { client, createMock } = makeEmbedClient();
+    await client.embed(['doc'], 'e5-base', 'document', {
+      disableSdkRetry: true,
+    });
+    expect(createMock).toHaveBeenCalledWith(expect.anything(), {
+      maxRetries: 0,
     });
   });
 });

@@ -550,11 +550,11 @@ describe('AiAgentHandler 이어받은 첫 턴의 실패와 재시도', () => {
     expect(failed._retryState).not.toHaveProperty('carriedMessage');
   });
 
-  it('첫 진입에서 LLM 설정을 읽지 못하면 그대로 실패한다', async () => {
+  it('첫 진입에서 LLM 설정을 읽지 못하면 첫 턴을 돌리지 않고 error 포트로 끝난다', async () => {
     resolveConfig.mockRejectedValueOnce(new Error('no config'));
-    await expect(visit(agentLeft(empty(), [INQUIRY]))).rejects.toThrow(
-      'no config',
-    );
+    const failed = await visit(agentLeft(empty(), [INQUIRY]));
+    expect(failed).toMatchObject({ port: 'error', status: 'ended' });
+    expect(failed).not.toHaveProperty('_resumeState');
   });
 });
 

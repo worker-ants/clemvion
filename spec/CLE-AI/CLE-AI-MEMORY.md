@@ -2,19 +2,19 @@
 id: "CLE-AI-MEMORY"
 title: "에이전트 메모리"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
 requirements: ["REQ-MEMORY-001", "REQ-MEMORY-002", "REQ-MEMORY-003", "REQ-MEMORY-004", "REQ-MEMORY-005", "REQ-MEMORY-006", "REQ-MEMORY-007", "REQ-MEMORY-008", "REQ-MEMORY-009", "REQ-MEMORY-010", "REQ-MEMORY-011", "REQ-MEMORY-012", "REQ-MEMORY-013", "REQ-MEMORY-014", "REQ-MEMORY-015", "REQ-MEMORY-016", "REQ-MEMORY-017", "REQ-MEMORY-018", "REQ-MEMORY-019", "REQ-MEMORY-020", "REQ-MEMORY-021", "REQ-MEMORY-022", "REQ-MEMORY-023", "REQ-MEMORY-024", "REQ-MEMORY-025", "REQ-MEMORY-026", "REQ-MEMORY-027", "REQ-MEMORY-028", "REQ-MEMORY-029", "REQ-MEMORY-030", "REQ-MEMORY-031", "REQ-MEMORY-032", "REQ-MEMORY-033", "REQ-MEMORY-034", "REQ-MEMORY-035", "REQ-MEMORY-036", "REQ-MEMORY-037", "REQ-MEMORY-038", "REQ-MEMORY-039", "REQ-MEMORY-040", "REQ-MEMORY-041", "REQ-MEMORY-042", "REQ-MEMORY-043", "REQ-MEMORY-044", "REQ-MEMORY-045", "REQ-MEMORY-046", "REQ-MEMORY-047", "REQ-MEMORY-048", "REQ-MEMORY-049", "REQ-MEMORY-050", "REQ-MEMORY-051", "REQ-MEMORY-052", "REQ-MEMORY-053"]
 basis_superseded: false
 parent: "CLE-AI"
 ancestors: ["CLE-VISION", "CLE-AI"]
 area: "CLE-AI"
-content_hash: "ba947ed6e38eabd6520697ce4ad4bb758d147d06e7958c5f1359a8dec319c281"
+content_hash: "45224aab6bc964b9261b0833cf3122c555a99a351ebcffe9f4e3bd9cc3efc638"
 read_as: "approved_fallback"
-task: "CLE-T-G26ZXA"
+task: "CLE-T-XZ601P"
 source_paths: ["spec/1-data-model.md", "spec/2-navigation/16-agent-memory.md", "spec/2-navigation/_product-overview.md", "spec/5-system/17-agent-memory.md", "spec/5-system/_product-overview.md", "spec/data-flow/13-agent-memory.md"]
-mirror_sha256: "fae7389cd4bf0de725572a35f1d054ff98d32bf920220bbcc397d9808e116baa"
-etag: "sha256-6528f6382daecfd971e1111bf5d6955c3462d2a57b678ef8b3d30436ad7339e3"
+mirror_sha256: "6e136d387c30b1c8e66b643cdd73e97a2b8d1e569558ac9759093b556d4b8cc5"
+etag: "sha256-7a15b9086dcd1eaf1cf4a16457b06b46bb9b3a8797465375503e874ad2072ee9"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/5-system/17-agent-memory.md`, `spec/2-navigation/16-agent-memory.md`, `spec/data-flow/13-agent-memory.md`, `spec/1-data-model.md` (§2.23), `spec/5-system/_product-overview.md` (§8), `spec/2-navigation/_product-overview.md` (§3.13) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -54,7 +54,7 @@ etag: "sha256-6528f6382daecfd971e1111bf5d6955c3462d2a57b678ef8b3d30436ad7339e3"
 - REQ-MEMORY-006 IF 정규화 결과가 빈 문자열이면 THE SYSTEM SHALL 실행 ID 를 메모리 범위 키로 쓴다. (원본: AGM-03)
 - REQ-MEMORY-007 IF 정규화 결과가 512자를 넘으면 THE SYSTEM SHALL `<원문 prefix>:<sha256hex>` 형태로 결정적으로 줄인다. (원본: AGM-03)
 - REQ-MEMORY-008 WHEN 메모리를 회수·추출·정리·조회·삭제하면 THE SYSTEM SHALL 실행 컨텍스트나 인증 컨텍스트의 `workspace_id` 로 늘 거른다. (원본: AGM-07)
-- REQ-MEMORY-009 WHEN 턴 경계에 이르면 THE SYSTEM SHALL 메모리 추출을 큐에 넣기까지만 기다리고 추출 LLM 호출은 응답 경로 밖에서 한다. (원본: AGM-04)
+- REQ-MEMORY-009 WHEN dry-run 재실행이 아닌 실행이 턴 경계에 이르면 THE SYSTEM SHALL 메모리 추출을 큐에 넣기까지만 기다리고 추출 LLM 호출은 응답 경로 밖에서 한다. (원본: AGM-04)
 - REQ-MEMORY-010 WHEN 추출할 대화 기록을 넘기면 THE SYSTEM SHALL 대화 기록 항목 스냅샷을 shallow-copy 로 떼어 뒤이은 턴 변경에 오염되지 않게 한다. (원본: AGM-04)
 - REQ-MEMORY-011 WHEN 추출 LLM 을 고르면 THE SYSTEM SHALL `extractionModelConfigId` 설정, 노드 `llmConfigId` 설정, 노드 `model`, 설정의 기본 모델 순서로 폴백한다. (원본: AGM-04)
 - REQ-MEMORY-012 WHEN 메모리를 저장하거나 회수하면 THE SYSTEM SHALL 저장과 회수에 같은 임베딩 모델 설정을 써 차원을 맞춘다.
@@ -62,7 +62,7 @@ etag: "sha256-6528f6382daecfd971e1111bf5d6955c3462d2a57b678ef8b3d30436ad7339e3"
 - REQ-MEMORY-014 WHILE 멀티턴 실행인 동안 THE SYSTEM SHALL 추출 기준점보다 `seq` 가 큰 대화 기록 항목만 추출 대상으로 보낸다. (원본: AGM-08)
 - REQ-MEMORY-015 IF 추출 기준점 뒤에 새 대화 기록 항목이 없으면 THE SYSTEM SHALL 추출을 큐에 넣지 않는다. (원본: AGM-08)
 - REQ-MEMORY-016 WHEN 추출 작업이 큐에 실제로 들어가면 THE SYSTEM SHALL 추출 기준점을 스냅샷의 최대 `seq` 로 전진시킨다. (원본: AGM-08)
-- REQ-MEMORY-017 WHEN 단일 턴 실행이 추출하면 THE SYSTEM SHALL 추출 기준점과 상관없이 대화 기록 전체를 보낸다. (원본: AGM-08)
+- REQ-MEMORY-017 WHEN dry-run 재실행이 아닌 단일 턴 실행이 추출하면 THE SYSTEM SHALL 추출 기준점과 상관없이 대화 기록 전체를 보낸다. (원본: AGM-08)
 - REQ-MEMORY-018 WHEN 추출 LLM 이 응답하면 THE SYSTEM SHALL 항목을 `{content, kind}` 로 읽어 메모리 종류를 `metadata.kind` 에 저장한다. (원본: AGM-11)
 - REQ-MEMORY-019 IF 메모리 종류가 없거나 `fact`·`preference`·`entity` 밖의 값이면 THE SYSTEM SHALL `fact` 로 저장한다. (원본: AGM-11)
 - REQ-MEMORY-020 WHEN 추출 작업을 큐에 넣으면 THE SYSTEM SHALL 전용 큐 `agent-memory-extraction` 에 jobId `agent-memory:<workspaceId>:<scopeKey>` 로 넣어 같은 범위의 추출을 직렬화한다.

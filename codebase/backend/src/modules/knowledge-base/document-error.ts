@@ -1,5 +1,10 @@
+import {
+  extractRetryAfterMs,
+  RETRY_AFTER_MAX_WAIT_MS,
+} from '../../shared/utils/retry-after';
+import { isRetryableLlmError } from '../../shared/utils/retry-with-backoff.util';
+import { IncompleteReplyError } from '../llm/incomplete-reply';
 import { sanitizeLlmErrorMessage } from '../llm/utils/sanitize-error.util';
-import { isRetryableLlmError } from './utils/retry-with-backoff.util';
 
 /**
  * 문서 처리에 실패했을 때 저장하고 화면에 내는 문구(NERV `CLE-KB-EMBED-REPROC` 「실패 문구」).
@@ -47,11 +52,18 @@ export class DocumentError extends Error {
 /**
  * 모델 설정을 찾거나 모델을 부르다 난 에러. 원래 문구를 그대로 두어 재시도 판정과 로그가 달라지지 않는다. 모델 SDK 의
  * 에러는 응답 헤더와 본문을 속성으로 들고 있어서 `cause` 로 붙이지 않는다(NERV `CLE-OBS-LOGGING` 의 부착 기준 C2).
+ * 다시 부를지 정하는 상태 코드와 대기 시간만 숫자로 옮긴다.
  */
 class ModelCallError extends Error {
+  readonly retryAfterMs: number;
+  readonly status?: number;
+
   constructor(err: unknown) {
     super(err instanceof Error ? err.message : String(err));
     this.name = 'ModelCallError';
+    this.retryAfterMs = extractRetryAfterMs(err) ?? 0;
+    const status = (err as { status?: unknown } | null | undefined)?.status;
+    if (typeof status === 'number') this.status = status;
   }
 }
 
@@ -81,5 +93,14 @@ export function documentErrorMessage(err: unknown): string {
 }
 
 export function isRetryableDocumentError(err: Error): boolean {
+  // 모델이 끝까지 내지 못한 답은 일시 실패처럼 다시 부른다
+  if (err instanceof IncompleteReplyError) return true;
   return !(err instanceof DocumentError) && isRetryableLlmError(err);
+}
+
+/** 다시 부르기 전에 기다려야 하는 시간(ms). 프로바이더가 `Retry-After` 로 알린 값이고 없으면 0 이다. */
+export function documentRetryAfterMs(err: Error): number {
+  return err instanceof ModelCallError
+    ? Math.min(err.retryAfterMs, RETRY_AFTER_MAX_WAIT_MS)
+    : 0;
 }

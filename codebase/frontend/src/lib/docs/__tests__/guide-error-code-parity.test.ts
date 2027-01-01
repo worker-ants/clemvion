@@ -57,7 +57,7 @@ const UNMAPPED_CATALOG_ROWS = new Map<string, string>([
     "`BACKGROUND_BODY_INPUT_WAIT` 는 노드 종류를 따르지 않고 실패도 아니다. 화면에는 사유 문장이 보이고 `logic` 가이드가 다룬다",
   ],
   [
-    "AI 에이전트 도구 결과",
+    "LLM 도구 결과",
     "LLM 에 돌려주는 도구 결과에만 있는 코드다. 노드의 `error.code` 로 나가지 않는다",
   ],
 ]);

@@ -1,3 +1,6 @@
+/** 프로바이더가 `Retry-After` 로 더 긴 시간을 알려도 다시 부르기 전에 이보다 오래 기다리지 않는다. SOP 턴은 더 짧은 자체 상한을 쓴다. */
+export const RETRY_AFTER_MAX_WAIT_MS = 60_000;
+
 /**
  * Provider SDK 가 throw 한 에러에서 RFC 7231 Retry-After 헤더를 추출해 ms 로
  * 정규화. Anthropic / OpenAI SDK 의 APIError 류는 `headers` 또는

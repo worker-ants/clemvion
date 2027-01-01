@@ -2,19 +2,19 @@
 id: "CLE-KB-GRAPH-EXTRACT"
 title: "Graph RAG — 그래프 추출"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-GRAPH"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-GRAPH"]
 area: "CLE-KB"
-content_hash: "3500925d718bf257a6ed7ab6b36b73be56f603c5cf80f2b21a33ae10f92a5371"
+content_hash: "cc6b9bfb1f02ae69a1bc58af90eb9bae259dd61dc28167bfebdc2235ba8c5cce"
 read_as: "approved_fallback"
-task: "CLE-T-VF6WE6"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "be62794350d830a29f211fb353a976aaf2a62e97b259ebad36f010d9a10a9071"
-etag: "sha256-d95751f85f743a90cf67f20a4cd8ac4b0f4aa7759bec857872baa9cb3b88e554"
+mirror_sha256: "4d319d0d2bc54ba6009810d69287a4fd95fcb02eb2fd08af533a896f8d17e5fa"
+etag: "sha256-2ac43ad6339148e1859406fcfcabb7020e9dfcbfc47b1c77b0f40e43b136afe3"
 ---
 ## 개요
 
@@ -122,7 +122,7 @@ LLM 을 부를 때 JSON 스키마를 강제한다.
 그래프 추출은 임베딩과 같은 재시도·회수 정책을 쓴다. 상황별 처리는 아래 [에러 처리](#에러-처리) 표에 있다.
 
 - 타임아웃: 청크 하나의 LLM `chat()` 호출에 90초(`{ timeoutMs: 90_000 }`)를 건다. 응답이 멈추면 90초 안에 실패로 처리한다.
-- 재시도: 문서 단위 `retryWithBackoff(maxRetries=3, baseDelayMs=1_000)`(1초, 4초, 16초)다. 청크 단위 LLM 재시도는 따로 두지 않는다. LLM 비용과 코드 복잡도를 견줘 문서 단위로 단순하게 했다. 더 정밀한 재시도는 후속으로 검토한다.
+- 재시도: 문서 단위 `retryWithBackoff(maxRetries=3, baseDelayMs=1_000)`(1초, 4초, 16초)다. 프로바이더가 `Retry-After` 로 더 긴 시간을 알리면 60초까지 그만큼 기다린다. 청크 단위 LLM 재시도는 따로 두지 않는다. LLM 비용과 코드 복잡도를 견줘 문서 단위로 단순하게 했다. 더 정밀한 재시도는 후속으로 검토한다.
 - 부팅할 때 처리 중 문서를 회수하는 주체는 `StuckDocumentRecoveryService` 다.
 - 실패 문서 재시도의 `graph` 범위는 그래프 추출 상태가 실패인 문서를 되돌려 큐에 넣는다.
 
@@ -144,8 +144,9 @@ LLM 을 부를 때 JSON 스키마를 강제한다.
 
 | 상황 | 처리 |
 |---|---|
-| 추출 LLM 호출 일시 실패(타임아웃, 5xx, 네트워크, 429) | 그래프 추출 상태를 재시도 중(`error`)으로, `graph_retry_count` 증가, `graph_error_message` 갱신, `document:graph_retry`. 1초·4초·16초 간격으로 최대 3번 자동 재시도 |
-| 추출 LLM 호출 영구 실패(재시도 소진, 4xx) | 그래프 추출 상태를 실패로, `document:graph_failed`. 사용자가 문서 하나 재추출이나 실패 문서 재시도를 할 때까지 유지 |
+| 추출 LLM 호출 일시 실패(타임아웃, 429·408·409·5xx, 네트워크) | 그래프 추출 상태를 재시도 중(`error`)으로, `graph_retry_count` 증가, `graph_error_message` 갱신, `document:graph_retry`. 1초·4초·16초 간격으로 최대 3번 자동 재시도 |
+| 추출 LLM 이 [불완전한 답](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)으로 끝남 | 답을 저장하지 않고 일시 실패와 같이 재시도한다. 잘린 JSON 이나 막힌 빈 답을 Entity 없는 청크로 보지 않는다. [근거](#불완전한-답은-문서-단위로-다시-시도한다) |
+| 추출 LLM 호출 영구 실패(재시도 소진, 429·408·409 를 뺀 4xx) | 그래프 추출 상태를 실패로, `document:graph_failed`. 사용자가 문서 하나 재추출이나 실패 문서 재시도를 할 때까지 유지 |
 | 추출 응답 JSON 해석 실패 | 청크 단위로 조용히 건너뛰고 경고. 응답 형식 문제는 다시 해도 같아서 재시도하지 않는다 |
 | Relation 의 head·tail 이 응답 Entity 에 없음 | 그 Relation 을 버리고 경고(LLM 환각) |
 | 전체 재추출 동시 호출 | 재처리 잠금(`reextract_status`) 비교 후 교체로 막는다. 409 `KB_REEXTRACT_IN_PROGRESS` |
@@ -157,6 +158,15 @@ LLM 을 부를 때 JSON 스키마를 강제한다.
 검색 쪽 에러 처리(빈 그래프의 Vector 폴백)는 [Graph RAG — 검색 흐름](CLE-KB-GRAPH-SEARCH.md#에러-처리) 에 있다.
 
 ## Rationale
+
+### 불완전한 답은 문서 단위로 다시 시도한다
+
+결정일: 2027-01-01
+
+전에는 잘린 JSON 은 청크를 건너뛰고 막힌 빈 답은 Entity 없는 청크로 보았다. 둘 다 문서가 준비됨으로 끝나 그래프가 빈 것을 알 수 없었다. 이제 청크 하나가 끝내 불완전하면 문서가 실패로 표시된다. 그 문서의 그래프를 쓰지 못하는 것은 받아들였다. 사용자가 상태를 보고 모델이나 청크 크기를 고쳐 재추출할 수 있다(NERV Task `CLE-T-X9Q4JW`).
+
+- 기각: 그 청크만 건너뛴다. 빠진 청크를 알릴 화면이 없다.
+- 기각: `content_filter` 는 재시도하지 않는다. 같은 입력이면 또 막히기 쉽지만 프로바이더의 판정이 늘 같지는 않다. 기다리는 사용자가 없고 횟수도 정해져 있어 나누지 않았다.
 
 ### 전체 재추출 잠금의 판정 결함
 

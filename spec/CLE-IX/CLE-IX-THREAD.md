@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD"
 title: "대화 스레드"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX"
 ancestors: ["CLE-VISION", "CLE-IX"]
 area: "CLE-IX"
-content_hash: "4a1a825b668c53956dbf45e83049275d616d5a601b7ba534ce761660d7a80671"
+content_hash: "65fc1f3cfc183a1452467d95b3d5f17b92c84cd33fbfd56855b2b5bebbb0a6ac"
 read_as: "approved_fallback"
-task: "CLE-T-MJ1G0V"
+task: "CLE-T-XZ601P"
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "71277fef444cc3cbf8e1209452dcd9aa85790d9c91a1e97d162ed47f9297a68f"
-etag: "sha256-1e3593d725b330e58476a6d4b0653177dc6f5b69f6ba5d0c6c4fa2db954eb197"
+mirror_sha256: "1fc568fcb6bdf2109a0526da84cf0f6ca5ce64198e0a90ad24f47ecdf5784b63"
+etag: "sha256-9602f50d3704092f250dbf004f7835cec4f4b2a1e9ad0d21d37239d59d7fe9f0"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§1~§8, 1–467행. §9 미리보기 렌더 규칙과 §8.1·§8.2·§8.5 근거는 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 에 있다) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -55,7 +55,7 @@ etag: "sha256-1e3593d725b330e58476a6d4b0653177dc6f5b69f6ba5d0c6c4fa2db954eb197"
 9. 노드 설정 `excludeFromConversationThread` 가 `true` 면 그 노드의 모든 쌓기를 조용히 건너뛴다. 게이트는 단일 진입점 `appendInternal` 에 있어 노드 종류를 가리지 않는다.
 10. 입력 대기에 들어가기(park) 직전에 스레드 전체를 `Execution.conversation_thread` 에 커밋한다. 대기에 들어가지 않고 [첫 턴을 바로 돌리는](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴) 노드는 그 턴 직전에 커밋한다. 그 턴을 돌리다 서버가 죽어도 앞 노드가 남긴 항목이 사라지지 않게 하려는 것이다. 다시 돌린 턴은 고객 메시지를 다시 쌓지 않는다([크래시와 재시도](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#크래시와-재시도)).
 11. 공개 경로(SSE `waiting_for_input`, EIA 상태 조회)로 나가는 스레드는 `redactThreadForPublic` 로 가린다. 내부 소비처(LLM 주입, rehydration)는 원문을 쓴다.
-12. 노드 핸들러는 항목 텍스트에 민감 정보(API 키, Bearer 토큰, Authorization 헤더 등)를 남기지 않는다.
+12. 노드 핸들러는 항목 텍스트에 민감 정보(API 키, Bearer 토큰, Authorization 헤더 등)를 남기지 않는다. `ai_tool` 항목은 도구가 돌려준 문자열이라 이 규칙의 대상이 아니다. 그 대신 외부로 나가는 대화 스레드(SSE · 채팅 채널 · 알림 웹훅 · EIA 상태 조회)에는 `ai_tool` 항목과 남은 항목의 `toolCalls` 를 싣지 않는다([근거](CLE-IX-THREAD-STORE.md#외부-사본에는-도구-항목을-싣지-않는다)).
 
 일관성 검토의 규약 준수 검사는 다음을 위반으로 잡는다. (a) 백엔드가 LLM 쪽 텍스트에 마커 없이 사용자 출처 데이터를 넣음(방어 누락), (b) UI 가 emit 메시지나 저장된 메시지의 원문 `content` 를 대화 미리보기에 그대로 보여 줌(출처 접두 `[from <nodeLabel>]` 이 화면에 남는 것도 든다), (c) 이 문서에 없는 새 인라인 마커를 들임.
 
@@ -70,7 +70,7 @@ etag: "sha256-1e3593d725b330e58476a6d4b0653177dc6f5b69f6ba5d0c6c4fa2db954eb197"
 | `presentation_user` | Form·Carousel·Table·Chart·Template 의 `output.interaction.type` 이 `form_submitted`·`button_click`·`button_continue` 일 때. AI Agent `render_form` 폼을 사용자가 제출할 때도 이 값으로 쌓고 `data.via: 'ai_render'` 를 붙인다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md)) |
 | `ai_user` | AI Agent 멀티턴의 `output.interaction.type='message_received'` 시점. AI 에이전트 단일 턴은 LLM 호출 전 `userPrompt` 를 해석한 직후에 한 번 쌓는다. SOP 에이전트는 턴이 끝날 때 고객 입력을 쌓는다([SOP 에이전트](CLE-IX-THREAD-STORE.md#sop-에이전트)) |
 | `ai_assistant` | AI Agent(단일 턴·멀티턴)의 최종 어시스턴트 응답과 SOP 에이전트의 턴 응답. `text_classifier`·`information_extractor` 의 최종 결과도 이 값으로 쌓는다(핸들러의 `pushClassifierTurn`·`pushExtractorTurn` 이 `appendAiAssistantMessage` 를 부름) |
-| `ai_tool` | 지식 저장소·MCP·조건 도구 결과. `includeToolTurns: true` 일 때만 |
+| `ai_tool` | 지식 저장소·MCP·조건·일반 도구 결과. LLM 에 돌려준 문자열이고 실행하지 않은 호출의 결과도 들어간다. 표시 도구(`render_*`) 결과는 넣지 않는다. `includeToolTurns: true` 일 때만 |
 | `system` | 명시적으로 넣는 시스템 텍스트(예약. v1 에는 자동 누적 없음). 어시스턴트 메시지의 `role: 'system'` 과 관계없고, 워크플로우 수준에서 손으로 넣는 경우(예: 첫 시스템 안내) 전용이다 |
 
 프런트엔드 항목 출처는 여기에 `system_error`·`rag` 를 더한 일곱 값이다(`conversation-utils.ts`). 두 값은 백엔드에 쌓이지 않고 프런트엔드가 합성한다. 값마다 코드가 갈리는 위치는 [인터랙션 타입 레지스트리](CLE-IX-TYPES.md) 에 있다.

@@ -341,6 +341,7 @@ export function threadTurnsToConversationItems(
           turnIndex: effectiveTurnIndex,
           assistantToolCalls: turn.toolCalls?.length
             ? turn.toolCalls.map((tc) => ({
+                ...(tc.id ? { id: tc.id } : {}),
                 name: tc.name ?? "",
                 arguments: tc.arguments,
               }))
@@ -649,6 +650,7 @@ export function messagesToConversationItems(
         | undefined;
       const rawToolCalls = respToolCalls ?? msg.toolCalls;
       const toolCalls = rawToolCalls?.map((tc) => ({
+        ...(tc.id ? { id: tc.id } : {}),
         name: tc.name ?? "",
         arguments: tc.arguments,
       }));
@@ -959,9 +961,8 @@ function collectOrphans(
   moveToThread: (item: ConversationItem) => ConversationItem,
 ): Orphan[] {
   // Collect dedup keys from `threadItems`:
-  //   - `knownToolCallIds`: toolCallIds appearing on thread tool items or on
-  //     thread assistantToolCalls[].id (id is dropped by the converter for
-  //     forward-compat, so this set is usually populated only from tool items).
+  //   - `knownToolCallIds`: thread 도구 항목의 `toolCallId`. assistant 의 호출 id 는
+  //     모으지 않는다.
   //   - `turnsWithIntermediateAssistant`: turns (`turnKey`) where the thread
   //     already carries an assistant with toolCalls. With `includeToolTurns:
   //     true` (spec §1.1) thread enumerates all intermediate assistants
@@ -975,11 +976,8 @@ function collectOrphans(
       continue;
     }
     if (it.type === "assistant" && it.assistantToolCalls?.length) {
+      // 호출이 있다고 결과 행도 있는 것은 아니다. thread 는 `render_*` 의 결과를 쌓지 않는다.
       turnsWithIntermediateAssistant.add(turnKey(it));
-      for (const tc of it.assistantToolCalls) {
-        const id = (tc as { id?: string }).id;
-        if (id) knownToolCallIds.add(id);
-      }
     }
   }
 
@@ -1002,10 +1000,8 @@ function collectOrphans(
       // intermediate assistants in this turn (includeToolTurns: true).
       if (turnsWithIntermediateAssistant.has(turnKey(item))) continue;
       // Heuristic: treat blank/whitespace content as the canonical
-      // "tool-call only" shape. The converter drops `id` from
-      // `assistantToolCalls`, so a precise toolCallId match isn't possible —
-      // covering the common LLM provider behaviour (no/blank text alongside
-      // tool_use) is acceptable; explicit thinking text alongside tools is
+      // "tool-call only" shape. Covering the common LLM provider behaviour
+      // (no/blank text alongside tool_use) is acceptable; explicit thinking text alongside tools is
       // rare and stays on the messages-snapshot view in the debug tabs.
       const blank =
         typeof item.content !== "string" || item.content.trim() === "";
@@ -1080,17 +1076,16 @@ function turnShift(
  * 본 함수는 `items` 를 순회하며 다음을 도출:
  *
  *   1. 각 **blank intermediate assistant** (parent 분류 조건 — §9.6 의 세
- *      조건) 가 자신의 `assistantToolCalls.length` 만큼 후행 unclaimed
- *      tool 인덱스를 sequence-claim.
+ *      조건) 가 후행 unclaimed tool 가운데 자기가 부른 것을 claim.
  *   2. `claimedToolIndices`: 자식으로 흡수된 tool 인덱스 집합 — 표준 위치
  *      에서 standalone 렌더를 skip 해야 하는 대상.
  *   3. `childrenByParent`: parent 인덱스 → 자식 tool 인덱스 배열 — parent
  *      렌더 시 nested children 영역에서 표시할 tool 인덱스 순서.
  *
- * 매칭은 sequence-count 기반 — `ConversationItem.assistantToolCalls` 의
- * `id` 가 converter 에서 drop 되므로 (forward-compat) toolCallId 직접 매칭
- * 불가. 사이에 다른 assistant / user / tool 이 끼어도 unclaimed tool 을
- * 만나면 claim 한다.
+ * 매칭은 호출 `id` 와 도구 행의 `toolCallId` 로 한다. thread 는 `render_*` 의 결과를
+ * 쌓지 않으므로 개수만 세면 다음 라운드의 도구를 가져온다. 어느 한쪽에 id 가 없는 옛
+ * 기록은 `assistantToolCalls.length` 개까지 순서대로 claim 한다. 어느 쪽이든 사이에 낀
+ * AI 메시지가 부른 도구는 가져오지 않는다.
  *
  * 적용 예 (spec §9.6 의 "적용 surface" 표):
  *
@@ -1116,11 +1111,19 @@ export function groupToolCallItems(items: ConversationItem[]): {
       continue;
     }
     const needed = it.assistantToolCalls.length;
+    const ids = it.assistantToolCalls.map((tc) => tc.id);
     const children: number[] = [];
+    /** 사이에 낀 AI 메시지가 부른 도구. 결과는 부른 메시지 바로 뒤에 오므로 그쪽 것이다 */
+    const calledLater = new Set<string | undefined>();
     let j = i + 1;
     while (j < items.length && children.length < needed) {
       const next = items[j];
-      if (next.type === "tool" && !claimedToolIndices.has(j)) {
+      next.assistantToolCalls?.forEach((tc) => calledLater.add(tc.id));
+      const isOwnCall =
+        !next.toolCallId ||
+        (!calledLater.has(next.toolCallId) &&
+          (ids.includes(undefined) || ids.includes(next.toolCallId)));
+      if (next.type === "tool" && isOwnCall && !claimedToolIndices.has(j)) {
         children.push(j);
         claimedToolIndices.add(j);
       }

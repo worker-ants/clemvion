@@ -1334,6 +1334,58 @@ describe('InteractionService.getStatus', () => {
     });
   });
 
+  it.each(['ai_conversation', 'buttons'])(
+    'waiting_for_input(%s) — 대화 스레드에 도구 항목을 싣지 않고 저장된 스레드는 그대로 둔다',
+    async (interactionType) => {
+      const { service, repo, nodeRepo } = makeMocks();
+      const [question, answer] = DURABLE_THREAD.turns;
+      const stored = {
+        ...DURABLE_THREAD,
+        nextSeq: 4,
+        turns: [
+          question,
+          {
+            ...answer,
+            text: '찾아볼게요',
+            toolCalls: [{ id: 't1', name: 'kb_search', arguments: '{}' }],
+          },
+          {
+            ...answer,
+            seq: 2,
+            source: 'ai_tool',
+            text: '도구 결과',
+            toolCallId: 't1',
+          },
+          { ...answer, seq: 3 },
+        ],
+      };
+      const before = structuredClone(stored);
+      repo.findOne.mockResolvedValue(
+        makeExecution({
+          status: ExecutionStatus.WAITING_FOR_INPUT,
+          conversationThread: stored as never,
+        }),
+      );
+      nodeRepo.findOne.mockResolvedValue({
+        nodeId: 'n1',
+        node: { type: 'ai_agent' },
+        outputData: {
+          meta: { interactionType },
+          config: { buttonConfig: { buttons: [] } },
+        },
+      });
+
+      const r = await service.getStatus(IEXT_CTX);
+
+      expect(r.context?.conversationThread?.turns).toEqual([
+        question,
+        { ...answer, text: '찾아볼게요' },
+        { ...answer, seq: 3 },
+      ]);
+      expect(stored).toEqual(before);
+    },
+  );
+
   describe('SOP 에이전트 노드 대기 (CLE-EIA-INBOUND-STATUS · CLE-NODE-SOP-CARD 「표면별 표시와 응답」)', () => {
     const CARD = {
       caseId: 'case-1',
@@ -1493,7 +1545,7 @@ describe('InteractionService.getStatus', () => {
           seq: 0,
           nodeId: 'n1',
           nodeType: 'ai_agent',
-          source: 'ai_tool',
+          source: 'ai_assistant',
           text: 'API replied Authorization: Bearer sk-live-LEAKED-9988',
           timestamp: 't0',
         },
@@ -1756,7 +1808,7 @@ describe('InteractionService.getStatus — 컬럼 projection (2단계 조회)', 
           seq: 0,
           nodeId: 'n1',
           nodeType: 'ai_agent',
-          source: 'ai_tool',
+          source: 'ai_assistant',
           text: 'API replied Authorization: Bearer sk-live-STAGE2-LEAK',
           timestamp: 't0',
         },

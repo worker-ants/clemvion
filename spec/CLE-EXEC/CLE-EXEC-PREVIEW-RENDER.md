@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-RENDER"
 title: "대화 미리보기 — 시각 매핑과 데이터 소스"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "e1831d5760b30939efddfe6c9bf5101c8e1463657adfdfe0a593cf2f1987b4f2"
+content_hash: "cfd0fd92760276d3ae7dd5ebc45cb3bd5cba848e5335959c2b466b3939fbb598"
 read_as: "approved_fallback"
-task: "CLE-T-FJ0T8K"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "d2a29aa8807c780b21ecc0a549cfbad76afde752404e288ad4dd0432114ac51a"
-etag: "sha256-c521baad6001025d5655170ccb07baa5fb6976e21d879aac925da210ccc450e3"
+mirror_sha256: "f40af762b3742a98f59e531f34f6ad7fffd387441a1d1522b87605215879c96e"
+etag: "sha256-d2b4a5ed46a09606fbe1caf7157bd95ea6f3204af3ea7b21af05dd9cece07b32"
 ---
 ## 개요
 
@@ -108,11 +108,11 @@ LLM 호출 한 번이 `ai_assistant` 항목 하나다. 다음 조건을 모두 �
 2. `turn.toolCalls?.length >= 1`(전송 데이터) 또는 store `item.assistantToolCalls?.length >= 1`
 3. `isAssistantContentBlank(text|content)` 가 참([빈 content 판정](#빈-content-판정))
 
-같은 턴에서 뒤따르는 `ai_tool` 항목(store 에서는 `type: "tool"`) 가운데 아직 다른 부모에 묶이지 않은 것을 `toolCalls.length`(store: `assistantToolCalls.length`) 개까지 **자식**으로 묶는다. 부모가 나열한 자식 수만큼 뒤따르는 미묶음 도구를 순서대로 가져간다. `assistantToolCalls` 의 `id` 는 앞으로의 호환을 위해 버려져 있어서 순서·개수 매칭이 기준이다.
+같은 턴에서 뒤따르는 `ai_tool` 항목(store 에서는 `type: "tool"`) 가운데 아직 다른 부모에 묶이지 않은 것을 `toolCalls.length`(store: `assistantToolCalls.length`) 개까지 **자식**으로 묶는다. 짝은 호출의 `id` 와 도구 항목의 `toolCallId` 로 찾는다. 어느 한쪽에 id 가 없는 옛 기록은 부모가 나열한 호출 수만큼 뒤따르는 미묶음 도구를 순서대로 가져간다. 결과가 없는 호출은 자식 없이 부모의 개수에만 들어간다([Rationale](#도구-호출-묶음의-짝은-id-로-찾는다)).
 
-**단일 결정 함수**: `groupToolCallItems(items: ConversationItem[]): { claimedToolIndices: Set<number>; childrenByParent: Map<number, number[]> }` 를 `codebase/frontend/src/lib/conversation/conversation-utils.ts` 에서 export 한다. 이 함수가 분류와 순서 매칭 결과를 두 화면에 똑같이 공급한다(Inv-5). 묶음 정책을 바꾸면 이 함수 하나만 고치고 모든 화면에 저절로 반영된다.
+**단일 결정 함수**: `groupToolCallItems(items: ConversationItem[]): { claimedToolIndices: Set<number>; childrenByParent: Map<number, number[]> }` 를 `codebase/frontend/src/lib/conversation/conversation-utils.ts` 에서 export 한다. 이 함수가 분류와 짝 찾기 결과를 두 화면에 똑같이 공급한다(Inv-5). 묶음 정책을 바꾸면 이 함수 하나만 고치고 모든 화면에 저절로 반영된다.
 
-**`system_error` 와 `rag` 는 묶음 분류 대상이 아니다.** `groupToolCallItems` 는 두 출처 항목을 묶지 않은 상태로 두고 들여쓰기 트리에 넣지 않는다. 부모로도 자식으로도 분류하지 않고 `isAssistantContentBlank` 도 평가하지 않는다. 두 항목은 제자리에 독립 줄로 표시된다(`system_error` 는 빨간 줄, `rag` 는 점선 줄). "묶음 단위로만 줄어든다"(Inv-2)와 맞는다. `rag` 를 부모의 `toolCalls.length` 순서 매칭에 넣으면 실제 도구 자식 하나가 밀려난다([Rationale](#rag-줄을-보조-관찰성-레인으로-둔다)).
+**`system_error` 와 `rag` 는 묶음 분류 대상이 아니다.** `groupToolCallItems` 는 두 출처 항목을 묶지 않은 상태로 두고 들여쓰기 트리에 넣지 않는다. 부모로도 자식으로도 분류하지 않고 `isAssistantContentBlank` 도 평가하지 않는다. 두 항목은 제자리에 독립 줄로 표시된다(`system_error` 는 빨간 줄, `rag` 는 점선 줄). "묶음 단위로만 줄어든다"(Inv-2)와 맞는다. `rag` 를 부모의 자식 후보에 넣으면 실제 도구 자식 하나가 밀려난다([Rationale](#rag-줄을-보조-관찰성-레인으로-둔다)).
 
 | 영역 | 모양 |
 | --- | --- |
@@ -240,3 +240,11 @@ AI 에이전트 단일 턴이 실패하면 대화 미리보기 목록에 `system
 - **🔎 줄을 턴의 시작 시각에 두는 이유**: 🔎 줄은 그 턴의 `kb_*` 호출들이 가져온 청크를 턴 단위로 모은 표시라 검색 하나의 시각을 갖지 않는다. 그래서 턴의 기준 시각(첫 LLM 호출 시작)에 둔다. 호출마다의 시각은 🔧 `ai_tool` 줄이 가진다.
 - **📚 칩을 함께 두는 이유**: 줄과 칩은 답하는 질문이 다르다. 🔎 줄은 "이 턴에 무엇을 가져왔나"(턴 단위 모음), 📚 칩은 "이 응답이 무엇에 근거했나"(출처 귀속)와 참조 탭 진입점이다. 칩을 없애면 응답과 출처의 연결과 진입점을 잃는다.
 - **옛 데이터 한계**: `turnDebug` 가 없던 시절 실행에는 🔎 줄이 생기지 않는다. 결측 허용 규칙대로 생략한다(CT-S19). 옛 마커까지 덮는 이중 변환 경로는 단일 결정 함수 원칙에 어긋나 도입하지 않는다.
+
+### 도구 호출 묶음의 짝은 id 로 찾는다
+
+결정일: 2027-01-01
+
+전에는 부모가 나열한 호출 수만큼 뒤따르는 도구 항목을 순서대로 가져갔다. 호출마다 결과 항목이 하나씩 있어야 맞는 방법이다. 대화 스레드는 도구 기록(`includeToolTurns`)을 켜도 `render_*` 도구의 결과를 쌓지 않는다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). 그래서 한 라운드에서 `render_*` 와 지식 저장소 도구를 함께 부르면 빠진 결과 수만큼 다음 라운드의 도구를 앞 부모가 가져갔다(NERV Task `CLE-T-XZ601P`). 전송 데이터의 `toolCalls[].id` 를 store 항목에도 남기고 id 로 짝을 찾는다.
+
+- **기각: `render_*` 호출을 개수에서 빼는 안.** 실행 중에는 실시간 이벤트로 받은 `render_*` 도구 행이 목록에 있다. 개수에서 빼면 그 행이 다른 도구의 자리를 차지한다.

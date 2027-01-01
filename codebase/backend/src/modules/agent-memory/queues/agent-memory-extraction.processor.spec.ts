@@ -1,9 +1,10 @@
+import { Logger } from '@nestjs/common';
 import { AgentMemoryExtractionProcessor } from './agent-memory-extraction.processor';
 import type {
   AgentMemoryExtractionJob,
   ExtractionTurnSnapshot,
 } from './agent-memory-extraction.queue';
-import type { Job } from 'bullmq';
+import { UnrecoverableError, type Job } from 'bullmq';
 
 function makeJob(
   data: Partial<AgentMemoryExtractionJob>,
@@ -33,6 +34,10 @@ function makeJob(
 describe('AgentMemoryExtractionProcessor (spec §3, AGM-04)', () => {
   let llmService: { resolveConfig: jest.Mock; chat: jest.Mock };
   let agentMemoryService: { saveMemories: jest.Mock };
+  let queue: Record<
+    'clean' | 'obliterate' | 'drain' | 'remove' | 'pause',
+    jest.Mock
+  >;
   let processor: AgentMemoryExtractionProcessor;
 
   beforeEach(() => {
@@ -65,11 +70,158 @@ describe('AgentMemoryExtractionProcessor (spec §3, AGM-04)', () => {
     agentMemoryService = {
       saveMemories: jest.fn().mockResolvedValue(undefined),
     };
+    queue = {
+      clean: jest.fn().mockResolvedValue([]),
+      obliterate: jest.fn(),
+      drain: jest.fn(),
+      remove: jest.fn(),
+      pause: jest.fn(),
+    };
     processor = new AgentMemoryExtractionProcessor(
       llmService as never,
       agentMemoryService as never,
+      queue as never,
     );
   });
+
+  describe('끝내 실패한 작업', () => {
+    let warn: jest.SpyInstance;
+    /** BullMQ 는 더 시도하지 않을 작업에만 `finishedOn` 을 채운다. */
+    const failedJob = (
+      attemptsMade: number,
+      attempts?: number,
+      finishedOn?: number,
+    ) =>
+      ({
+        ...makeJob({}),
+        attemptsMade,
+        opts: { attempts },
+        finishedOn,
+      }) as Job<AgentMemoryExtractionJob>;
+
+    beforeEach(() => {
+      warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    });
+    afterEach(() => warn.mockRestore());
+
+    it('마지막 시도에서 실패하면 범위와 사유를 남기고 대화 본문은 남기지 않는다', () => {
+      processor.onFailed(failedJob(3, 3, 1), new Error('모델 호출 실패'));
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      const line = String(warn.mock.calls[0][0]);
+      expect(line).toContain('ws-1');
+      expect(line).toContain('cust-7');
+      expect(line).toContain('모델 호출 실패');
+      expect(line).not.toContain('지수');
+    });
+
+    it('다시 시도할 작업은 남기지 않는다', () => {
+      processor.onFailed(failedJob(1, 3), new Error('모델 호출 실패'));
+      processor.onFailed(failedJob(2, 3), new Error('모델 호출 실패'));
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('시도 횟수를 정하지 않은 작업은 첫 실패를 남긴다', () => {
+      processor.onFailed(
+        failedJob(1, undefined, 1),
+        new Error('모델 호출 실패'),
+      );
+      expect(warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('시도 횟수가 남아도 큐가 포기한 작업은 남긴다', () => {
+      processor.onFailed(
+        failedJob(1, 3, 1),
+        new UnrecoverableError('job stalled more than allowable limit'),
+      );
+      expect(String(warn.mock.calls[0][0])).toContain('job stalled');
+    });
+
+    it('사유에 든 비밀값을 가린다', () => {
+      processor.onFailed(
+        failedJob(3, 3, 1),
+        new Error('401 Authorization: Bearer sk-test-1234567890'),
+      );
+      const line = String(warn.mock.calls[0][0]);
+      expect(line).toContain('401');
+      expect(line).not.toContain('sk-test-1234567890');
+    });
+
+    it('작업 정보가 없어도 사유를 남긴다', () => {
+      processor.onFailed(undefined, new Error('잠금을 잃음'));
+      expect(String(warn.mock.calls[0][0])).toContain('잠금을 잃음');
+    });
+  });
+
+  describe('워커가 뜰 때 실패한 작업 지우기', () => {
+    let log: jest.SpyInstance;
+    let warn: jest.SpyInstance;
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+    beforeEach(() => {
+      log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+      warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    });
+    afterEach(() => {
+      log.mockRestore();
+      warn.mockRestore();
+    });
+
+    it('failed 작업만 한 번 지우고 건수만 남긴다', async () => {
+      queue.clean.mockResolvedValue([
+        'agent-memory:ws-1:cust-7',
+        'agent-memory:ws-1:cust-8',
+      ]);
+      processor.onApplicationBootstrap();
+      await settle();
+
+      expect(queue.clean.mock.calls).toEqual([[0, 0, 'failed']]);
+      expect(queue.obliterate).not.toHaveBeenCalled();
+      expect(queue.drain).not.toHaveBeenCalled();
+      expect(queue.remove).not.toHaveBeenCalled();
+      expect(queue.pause).not.toHaveBeenCalled();
+      expect(log).toHaveBeenCalledTimes(1);
+      const line = String(log.mock.calls[0][0]);
+      expect(line).toContain('2건');
+      expect(line).not.toContain('cust-');
+      expect(line).not.toContain('ws-1');
+    });
+
+    it('지울 작업이 없어도 부팅이 이어진다', async () => {
+      processor.onApplicationBootstrap();
+      await settle();
+      expect(String(log.mock.calls[0][0])).toContain('0건');
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('Redis 오류가 나도 던지지 않고 경고만 남긴다', async () => {
+      queue.clean.mockRejectedValue(new Error('연결 실패'));
+      expect(() => processor.onApplicationBootstrap()).not.toThrow();
+      await settle();
+      expect(log).not.toHaveBeenCalled();
+      expect(String(warn.mock.calls[0][0])).toContain('연결 실패');
+    });
+
+    it('Redis 가 답하지 않아도 부팅을 막지 않는다', () => {
+      queue.clean.mockReturnValue(new Promise(() => undefined));
+      expect(processor.onApplicationBootstrap()).toBeUndefined();
+    });
+  });
+
+  it.each(['length', 'content_filter', 'other'])(
+    '끝까지 나오지 않은 답(%s)은 저장하지 않고 던져 큐가 다시 시도하게 한다',
+    async (finishReason) => {
+      llmService.chat.mockResolvedValue({
+        content: '["사용자 이름은 지수다"]',
+        model: 'gpt-4o',
+        finishReason,
+      });
+      await expect(processor.process(makeJob({}))).rejects.toThrow(
+        finishReason,
+      );
+      expect(agentMemoryService.saveMemories).not.toHaveBeenCalled();
+    },
+  );
 
   it('transcript 로 추출 LLM 콜 후 saveMemories 로 content 단위 저장', async () => {
     await processor.process(makeJob({ embeddingModelConfigId: 'emb-cfg-1' }));

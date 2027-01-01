@@ -9,6 +9,7 @@ import {
   textClassifierNodeOutputSchema,
   validateTextClassifierConfig,
 } from './text-classifier.schema';
+import { TextClassifierHandler } from './text-classifier.handler';
 import { evaluateMetadataBlockingErrors } from '../../core/metadata-validation';
 
 describe('textClassifierNodeConfigSchema', () => {
@@ -91,11 +92,74 @@ describe('categoryDefSchema', () => {
 
 describe('textClassifierNodeOutputSchema', () => {
   // Autocomplete-hint schema. Real handler returns must parse; extra keys pass through.
+  it('핸들러의 실제 출력과 경로가 같다', async () => {
+    const run = async (
+      config: Record<string, unknown>,
+      reply: Record<string, unknown>,
+    ) => {
+      const llm = {
+        resolveConfig: jest.fn().mockResolvedValue({ defaultModel: 'gpt-4o' }),
+        chat: jest.fn().mockResolvedValue({
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+          model: 'gpt-4o',
+          finishReason: 'stop',
+          ...reply,
+        }),
+      };
+      const { output } = (await new TextClassifierHandler(llm as never).execute(
+        undefined,
+        {
+          inputField: '환불해 주세요',
+          categories: [{ name: '환불' }, { name: '배송' }],
+          includeConfidence: true,
+          includeEvidence: true,
+          ...config,
+        },
+        {
+          executionId: 'exec-1',
+          workflowId: 'wf-1',
+          nodeId: 'n1',
+          variables: { __workspaceId: 'ws-1' },
+        } as never,
+      )) as { output: unknown };
+      const parsed = textClassifierNodeOutputSchema.safeParse(output);
+      expect(parsed.error).toBeUndefined();
+      return parsed.data!;
+    };
+    const keys = (...values: (object | undefined)[]) =>
+      [...new Set(values.flatMap((v) => Object.keys(v ?? {})))].sort();
+    const { result, error } = textClassifierNodeOutputSchema.shape;
+
+    const single = await run(
+      {},
+      {
+        content:
+          '{"category":"환불","confidence":0.9,"evidence":["환불해 주세요"]}',
+      },
+    );
+    const multi = await run(
+      { multiLabel: true },
+      {
+        content:
+          '{"categories":[{"name":"환불","confidence":0.9,"evidence":["환불"]}]}',
+      },
+    );
+    expect(keys(single.result, multi.result)).toEqual(
+      keys(result.unwrap().shape),
+    );
+
+    const failed = await run({}, { content: '{"cat', finishReason: 'length' });
+    expect(failed.error?.code).toBe('LLM_RESPONSE_INVALID');
+    expect(keys(failed.error)).toEqual(keys(error.unwrap().shape));
+  });
+
   it('accepts single-label result', () => {
     const fixture = {
-      category: 'support',
-      confidence: 0.92,
-      originalInput: 'I need help',
+      result: {
+        category: 'support',
+        confidence: 0.92,
+        originalInput: 'I need help',
+      },
     };
     const result = textClassifierNodeOutputSchema.safeParse(fixture);
     expect(result.success).toBe(true);
@@ -103,8 +167,7 @@ describe('textClassifierNodeOutputSchema', () => {
 
   it('accepts null category (fallback case)', () => {
     const fixture = {
-      category: null,
-      originalInput: 'unclassifiable text',
+      result: { category: null, originalInput: 'unclassifiable text' },
     };
     const result = textClassifierNodeOutputSchema.safeParse(fixture);
     expect(result.success).toBe(true);
@@ -112,8 +175,10 @@ describe('textClassifierNodeOutputSchema', () => {
 
   it('accepts multi-label result', () => {
     const fixture = {
-      categories: [{ name: 'support', confidence: 0.9 }, { name: 'billing' }],
-      originalInput: 'I have a billing question',
+      result: {
+        categories: [{ name: 'support', confidence: 0.9 }, { name: 'billing' }],
+        originalInput: 'I have a billing question',
+      },
     };
     const result = textClassifierNodeOutputSchema.safeParse(fixture);
     expect(result.success).toBe(true);
@@ -121,8 +186,11 @@ describe('textClassifierNodeOutputSchema', () => {
 
   it('accepts error output', () => {
     const fixture = {
-      error: 'LLM request failed',
-      originalInput: 'test',
+      error: {
+        code: 'LLM_CALL_FAILED',
+        message: 'LLM request failed',
+        details: { originalInput: 'test', retryable: true },
+      },
     };
     const result = textClassifierNodeOutputSchema.safeParse(fixture);
     expect(result.success).toBe(true);
@@ -130,8 +198,7 @@ describe('textClassifierNodeOutputSchema', () => {
 
   it('rejects categories array item missing name', () => {
     const fixture = {
-      categories: [{ confidence: 0.9 }],
-      originalInput: 'x',
+      result: { categories: [{ confidence: 0.9 }], originalInput: 'x' },
     };
     const result = textClassifierNodeOutputSchema.safeParse(fixture);
     expect(result.success).toBe(false);
@@ -139,10 +206,12 @@ describe('textClassifierNodeOutputSchema', () => {
 
   it('accepts single-label result with evidence', () => {
     const fixture = {
-      category: 'Positive',
-      confidence: 0.99,
-      evidence: ['happy'],
-      originalInput: 'I am so happy today!',
+      result: {
+        category: 'Positive',
+        confidence: 0.99,
+        evidence: ['happy'],
+        originalInput: 'I am so happy today!',
+      },
     };
     const result = textClassifierNodeOutputSchema.safeParse(fixture);
     expect(result.success).toBe(true);
@@ -150,11 +219,13 @@ describe('textClassifierNodeOutputSchema', () => {
 
   it('accepts multi-label result with per-item evidence', () => {
     const fixture = {
-      categories: [
-        { name: 'Billing', confidence: 0.9, evidence: ['refund'] },
-        { name: 'Tech', confidence: 0.85, evidence: ['crashing', 'app'] },
-      ],
-      originalInput: 'I need a refund and the app is crashing',
+      result: {
+        categories: [
+          { name: 'Billing', confidence: 0.9, evidence: ['refund'] },
+          { name: 'Tech', confidence: 0.85, evidence: ['crashing', 'app'] },
+        ],
+        originalInput: 'I need a refund and the app is crashing',
+      },
     };
     const result = textClassifierNodeOutputSchema.safeParse(fixture);
     expect(result.success).toBe(true);

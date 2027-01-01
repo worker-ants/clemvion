@@ -19,7 +19,10 @@ import {
 } from './interfaces/llm-client.interface';
 import type { EmbedInputType } from './embedding-input-type';
 import { abortableDelay } from '../../shared/utils/abortable-delay';
-import { extractRetryAfterMs } from '../../shared/utils/retry-after';
+import {
+  extractRetryAfterMs,
+  RETRY_AFTER_MAX_WAIT_MS,
+} from '../../shared/utils/retry-after';
 import { LlmUsageLogService } from './llm-usage-log.service';
 import { StubLlmClient } from './clients/stub.client';
 import { sanitizeLlmErrorMessage } from './utils/sanitize-error.util';
@@ -70,7 +73,10 @@ export interface LlmCallOptions {
    * `chat` 은 미지정이면 {@link LLM_CHAT_DEFAULT_TIMEOUT_MS} 를 쓰고, `embed` 는 미지정이면 걸지 않는다.
    */
   timeoutMs?: number;
-  /** 호출자 측에서 자체 retry layer 를 보유한 경우 내부 rate-limit 재시도 비활성화. */
+  /**
+   * 호출 쪽에 자체 재시도가 있을 때 켠다. 이 서비스의 429 재시도와 SDK 재전송을 함께 꺼서 요청 수가 곱해지지 않게
+   * 한다. 켜는 쪽은 429 · 408 · 409 · 5xx · 연결 실패를 다시 시도해야 한다.
+   */
   disableInnerRetry?: boolean;
   /**
    * 노드 실행의 취소 신호(`ExecutionContext.abortSignal`). 끊기면 보내 둔 프로바이더 요청을 끊고 429 재시도도 하지
@@ -216,6 +222,10 @@ export class LlmService implements OnModuleInit {
     // 내부 rate-limit 재시도 (withRetry) 와 겹쳐 호출 횟수가 비선형 증폭되는 것을 막는다.
     // timeoutMs 를 넘기지 않은 호출에도 기본 10분을 건다. `0` 은 끈다.
     const timeoutMs = opts?.timeoutMs ?? LLM_CHAT_DEFAULT_TIMEOUT_MS;
+    const chat = (signal?: AbortSignal) =>
+      opts?.disableInnerRetry
+        ? client.chat(sanitized, signal, { disableSdkRetry: true })
+        : client.chat(sanitized, signal);
     const run = () =>
       timeoutMs > 0
         ? // timeoutMs 와 abortSignal 모두 클라이언트 호출에 전달. `withAbortTimeout` 이
@@ -227,15 +237,14 @@ export class LlmService implements OnModuleInit {
           // 이 먼저면 withAbortTimeout race 가 throw.
           withAbortTimeout(
             (timeoutSignal) =>
-              client.chat(
-                sanitized,
+              chat(
                 opts?.signal
                   ? AbortSignal.any([opts.signal, timeoutSignal])
                   : timeoutSignal,
               ),
             timeoutMs,
           )
-        : client.chat(sanitized, opts?.signal);
+        : chat(opts?.signal);
     const result = await (opts?.disableInnerRetry
       ? run()
       : this.withRetry(run, {
@@ -335,13 +344,14 @@ export class LlmService implements OnModuleInit {
       opts?.retrySignal?.throwIfAborted();
       const batch = texts.slice(i, i + batchSize);
       // batch 단위로 timeout 적용 — 한 batch 가 hang 되면 race 로 즉시 reject.
+      const embed = () =>
+        opts?.disableInnerRetry
+          ? client.embed(batch, model, inputType, { disableSdkRetry: true })
+          : client.embed(batch, model, inputType);
       const run = () =>
         opts?.timeoutMs && opts.timeoutMs > 0
-          ? withAbortTimeout(
-              () => client.embed(batch, model, inputType),
-              opts.timeoutMs,
-            )
-          : client.embed(batch, model, inputType);
+          ? withAbortTimeout(embed, opts.timeoutMs)
+          : embed();
       const embeddings = await (opts?.disableInnerRetry
         ? run()
         : this.withRetry(run, { signal: opts?.retrySignal }));
@@ -559,14 +569,13 @@ export class LlmService implements OnModuleInit {
         // 쉬지 않고 다시 부르지 않도록 지수 백오프와 견줘 큰 값을 기다린다
         // ([LLM 서비스 「재시도 대기를 지수 백오프보다 짧게 잡지 않는다」](CLE-AI-LLM-SERVICE)).
         // 상한 60초는 한 턴이 재시도 대기로 오래 멈추지 않게 한다.
-        const MAX_BACKOFF_MS = 60_000;
         const retryAfterMs = extractRetryAfterMs(err);
         const exponentialMs = Math.pow(2, attempt) * 1000;
         const headerWins =
           retryAfterMs !== null && retryAfterMs > exponentialMs;
         const delay = Math.min(
           headerWins ? retryAfterMs : exponentialMs,
-          MAX_BACKOFF_MS,
+          RETRY_AFTER_MAX_WAIT_MS,
         );
         const source = headerWins ? 'Retry-After' : 'exponential';
         this.logger.warn(

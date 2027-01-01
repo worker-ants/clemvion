@@ -6,10 +6,11 @@ import {
   ChatParams,
   ChatResult,
   ChatStreamEvent,
+  LlmRequestOptions,
   ModelInfo,
   ToolCall,
 } from '../interfaces/llm-client.interface';
-import { LLM_SDK_MAX_RETRIES } from './sdk-options';
+import { LLM_SDK_MAX_RETRIES, sdkRequestOptions } from './sdk-options';
 import { abortedBeforeOpen } from './stream-open';
 
 /** SDK 가 종료 사유를 더하면 여기서 컴파일이 깨진다. 그때 뜻을 보고 옮길 값을 정한다 */
@@ -148,7 +149,11 @@ export class AnthropicClient implements LLMClient {
     return { type: 'auto', disable_parallel_tool_use: false };
   }
 
-  async chat(params: ChatParams, signal?: AbortSignal): Promise<ChatResult> {
+  async chat(
+    params: ChatParams,
+    signal?: AbortSignal,
+    options?: LlmRequestOptions,
+  ): Promise<ChatResult> {
     const systemMessages = params.messages.filter((m) => m.role === 'system');
     const system =
       systemMessages.map((m) => m.content).join('\n\n') || undefined;
@@ -174,7 +179,7 @@ export class AnthropicClient implements LLMClient {
 
     const response = await this.client.messages.create(
       requestParams,
-      signal ? { signal } : undefined,
+      sdkRequestOptions(signal, options),
     );
 
     let textContent = '';

@@ -1214,6 +1214,116 @@ describe('AiAgentHandler — auto-memory strategy', () => {
       expect((arg.turns as unknown[]).length).toBe(lenAtEnqueue);
     });
 
+    it.each([
+      [true, 0],
+      [false, 1],
+    ])(
+      '단일 턴: dry-run %s 이면 회수는 하고 추출은 %i번 예약한다',
+      async (dryRun, calls) => {
+        const context = makeContext({
+          variables: { __workspaceId: 'ws-1', __dryRun: dryRun },
+        });
+        await buildHandler().execute(
+          undefined,
+          {
+            mode: 'single_turn',
+            model: 'gpt-4o',
+            systemPrompt: 'Sys',
+            userPrompt: 'Hi',
+            responseFormat: 'text',
+            maxToolCalls: 10,
+            memoryStrategy: 'persistent',
+            memoryTokenBudget: 100000,
+          },
+          context,
+        );
+        expect(agentMemoryService.recall).toHaveBeenCalledTimes(1);
+        expect(agentMemoryService.scheduleExtraction).toHaveBeenCalledTimes(
+          calls,
+        );
+      },
+    );
+
+    it.each([
+      [true, 0],
+      [false, 1],
+    ])(
+      '단일 턴 조건 분기: dry-run %s 이면 추출을 %i번 예약한다',
+      async (dryRun, calls) => {
+        mockLlmService.chat.mockResolvedValue({
+          content: '',
+          toolCalls: [
+            { id: 'c1', name: 'cond_refund', arguments: '{"reason":"환불"}' },
+          ],
+          usage: { inputTokens: 5, outputTokens: 2, totalTokens: 7 },
+          model: 'gpt-4o',
+          finishReason: 'tool_calls',
+        });
+        const result = await buildHandler().execute(
+          undefined,
+          {
+            mode: 'single_turn',
+            model: 'gpt-4o',
+            systemPrompt: 'Sys',
+            userPrompt: '환불해 주세요',
+            responseFormat: 'text',
+            maxToolCalls: 10,
+            memoryStrategy: 'persistent',
+            memoryTokenBudget: 100000,
+            conditions: [
+              { id: 'refund', label: '환불', prompt: '환불을 요청하면' },
+            ],
+          },
+          makeContext({
+            variables: { __workspaceId: 'ws-1', __dryRun: dryRun },
+          }),
+        );
+        expect((result as { port?: string }).port).toBe('refund');
+        expect(agentMemoryService.scheduleExtraction).toHaveBeenCalledTimes(
+          calls,
+        );
+      },
+    );
+
+    it.each([
+      [true, 0],
+      [false, 2],
+    ])(
+      '멀티턴: dry-run %s 이면 재개한 두 턴에서 추출을 %i번 예약한다',
+      async (dryRun, calls) => {
+        const context = makeContext({
+          variables: { __workspaceId: 'ws-1', __dryRun: dryRun },
+        });
+        const handler = buildHandler();
+        const stateOf = (r: unknown) =>
+          (r as { _resumeState: Record<string, unknown> })._resumeState;
+        let state = stateOf(
+          await handler.execute(
+            undefined,
+            {
+              mode: 'multi_turn',
+              model: 'gpt-4o',
+              systemPrompt: 'Sys',
+              maxToolCalls: 10,
+              maxTurns: 20,
+              memoryStrategy: 'persistent',
+              memoryKey: 'k',
+              memoryTokenBudget: 100000,
+            },
+            context,
+          ),
+        );
+        for (const message of ['첫 질문', '둘째 질문']) {
+          state = stateOf(
+            await handler.processMultiTurnMessage(message, state),
+          );
+        }
+        expect(agentMemoryService.scheduleExtraction).toHaveBeenCalledTimes(
+          calls,
+        );
+      },
+    );
+
     it('summary_buffer 전략은 scheduleExtraction 호출 안 함 (회귀 금지)', async () => {
       const context = makeContext();
       const handler = buildHandler();

@@ -70,6 +70,7 @@ const baseSched = (over: Partial<SchedArgs> = {}): SchedArgs => ({
   config: {},
   workspaceId: 'ws-1',
   executionId: 'exec-1',
+  dryRun: false,
   ...over,
 });
 

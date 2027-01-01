@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-OUTPUT"
 title: "AI 에이전트 노드 출력과 디버그"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "c6e4e143d3641889d5fd7a5bbfa05c202aae55bdc311da3049931ad450ea43a7"
+content_hash: "19bb6ee9a1fbc98059098e34a6f8ef07de48f049a6cf629fc0460fac6c1c0207"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-XZ601P"
 source_paths: ["spec/4-nodes/3-ai/1-ai-agent.md"]
-mirror_sha256: "a03bcf64facb5ff1d7bc5b14d914bccea8322186c2b75ada883b2470be96d89d"
-etag: "sha256-70a757fad8a36670c30313c670300bfd2cde1c703bb0fa4b849843a6783bed09"
+mirror_sha256: "a42228fb93ff15a9abb619af0f1f613f471137b5180b65cf0bfd728f29192c5b"
+etag: "sha256-a12d6c7828ceea03a0f3738a3414e3aa9da9c10a2a2ecece068d511d9d0e1bb8"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/3-ai/1-ai-agent.md` (§7 출력 구조, §8 디버그 데이터) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -65,7 +65,7 @@ etag: "sha256-70a757fad8a36670c30313c670300bfd2cde1c703bb0fa4b849843a6783bed09"
 | 필드 | 설정하지 않았을 때 |
 |------|------|
 | `mode` | 핸들러가 `single_turn` 을 채운다 |
-| `model` | 핸들러가 LLM 설정의 기본 모델을 채운다 |
+| `model` | 핸들러가 LLM 설정의 기본 모델을 채운다. 그 설정을 조회하지 못한 에러 출력에서는 빈 문자열이다([단일 턴의 error 포트](CLE-NODE-AGENT-ERROR.md#단일-턴의-error-포트)) |
 | `responseFormat` | 핸들러가 `text` 를 채운다 |
 | `maxTurns` | 핸들러가 20 을 채운다 |
 | `maxToolCalls` | 핸들러가 10 을 채운다. 0 으로 저장했으면 0 을 그대로 싣고 실행은 기본값 10 으로 한다 |

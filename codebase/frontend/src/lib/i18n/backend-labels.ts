@@ -713,8 +713,8 @@ export const ERROR_KO: Record<string, string> = {
   // A-1 typed-error — submit_message 길이 초과 (MessageTooLongError §7.5.2).
   EXECUTION_MESSAGE_TOO_LONG:
     "메시지가 너무 길어요. 더 짧게 작성해 주세요.",
-  // AI 에이전트의 막힌 빈 답(CLE-NODE-AGENT-ERROR 「막힌 빈 답」) · 정보 추출기의 형식 오류 · SOP 에이전트의 빈 답이
-  // 함께 쓰는 코드다. 원인이 서로 달라 하나로 단정하지 않는다. 원인은 백엔드 영문 `message` 에 있다.
+  // AI 에이전트의 막힌 빈 답(CLE-NODE-AGENT-ERROR 「막힌 빈 답」) · 정보 추출기의 형식 오류와 불완전한 답 · 텍스트
+  // 분류기의 불완전한 답 · SOP 에이전트의 빈 답이 함께 쓰는 코드다. 원인이 서로 달라 하나로 단정하지 않는다. 원인은 백엔드 영문 `message` 에 있다.
   LLM_RESPONSE_INVALID:
     "모델이 쓸 수 있는 답을 돌려주지 않았어요. 입력이나 프롬프트를 바꾸거나 다른 모델을 골라 다시 실행해 주세요.",
   // SOP 에이전트 노드의 error 포트 코드 다섯 (CLE-NODE-SOP-EXEC 「에러 코드」). 모두 retryable: false.

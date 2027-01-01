@@ -120,7 +120,7 @@ describe('SopAuthoringLlm', () => {
     expect(service.calls).toHaveLength(6);
   });
 
-  it('호출 빈도 제한은 알린 대기 시간이 10초 이하면 그만큼 기다려 한 번 다시 부른다', async () => {
+  it('호출 빈도 제한은 알린 대기 시간이 10초 이하면 그만큼 기다려 두 번까지 다시 부른다', async () => {
     const { service, ask, sleeps } = setup();
     service.replies = [rateLimited({ 'retry-after': '2' }), chatResult('답')];
     await expect(ask()).resolves.toEqual({ ok: true, value: '답' });
@@ -128,16 +128,21 @@ describe('SopAuthoringLlm', () => {
     service.replies = [1, 2, 3].map(() => rateLimited({ 'retry-after': '3' }));
     await expect(ask()).resolves.toEqual({ ok: false, reason: 'provider' });
 
-    expect(sleeps).toEqual([2_000, 3_000]);
-    expect(service.calls).toHaveLength(4);
+    expect(sleeps).toEqual([2_000, 3_000, 3_000]);
+    expect(service.calls).toHaveLength(5);
   });
 
-  it.each([
-    ['10초를 넘는 대기를 알리면', { 'retry-after': '11' }],
-    ['대기 시간을 알리지 않으면', undefined],
-  ])('호출 빈도 제한에 %s 다시 부르지 않는다', async (_label, headers) => {
+  it('호출 빈도 제한에 대기 시간을 알리지 않으면 지수 대기로 두 번 다시 부른다', async () => {
     const { service, ask, sleeps } = setup();
-    service.replies = [rateLimited(headers), chatResult('답')];
+    service.replies = [rateLimited(), rateLimited(), chatResult('답')];
+
+    await expect(ask()).resolves.toEqual({ ok: true, value: '답' });
+    expect(sleeps).toEqual([1_000, 2_000]);
+  });
+
+  it('호출 빈도 제한에 10초를 넘는 대기를 알리면 다시 부르지 않는다', async () => {
+    const { service, ask, sleeps } = setup();
+    service.replies = [rateLimited({ 'retry-after': '11' }), chatResult('답')];
 
     await expect(ask()).resolves.toEqual({ ok: false, reason: 'provider' });
     expect(service.calls).toHaveLength(1);

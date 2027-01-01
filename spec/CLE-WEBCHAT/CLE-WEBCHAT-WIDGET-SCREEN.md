@@ -2,7 +2,7 @@
 id: "CLE-WEBCHAT-WIDGET-SCREEN"
 title: "웹채팅 위젯 — 화면과 문구 다국어"
 type: "design"
-version: 5
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
@@ -10,11 +10,11 @@ parent: "CLE-WEBCHAT-WIDGET"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT", "CLE-WEBCHAT-WIDGET"]
 area: "CLE-WEBCHAT"
 content_hash: "903a5694ecbd5c8f1c9b75e64d0a569e3e9c165e31b0c47fe56a55c99d8128eb"
-read_as: "approved"
-task: null
+read_as: "approved_fallback"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "440c58576365891c8a17fe02fa6fc0c3e1429eba5bf9e03542890126843f3e92"
-etag: "sha256-ebb18a6faf91f5f4508f636a605ae12d54574e7f810bb59b59f6849c0194a997"
+mirror_sha256: "5dd4ced9f159b8a1b1dbfb0c27169fd7384cf1c05505a565676808d5874415b3"
+etag: "sha256-51e3391ba3caacf5830ec6d906e5079d925e560c6f499cb489a8b22a9fd6e67d"
 ---
 ## 개요
 

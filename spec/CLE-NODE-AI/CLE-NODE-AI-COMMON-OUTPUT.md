@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON-OUTPUT"
 title: "AI 노드 공통 — 출력 · 에러 · 토큰 회계"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AI-COMMON"]
 area: "CLE-NODE-AI"
-content_hash: "abc86dc817663f87c052c76221fe04b554e12ae62a06eacafbe54959af0fac2d"
+content_hash: "9ee98a0b1c76b7be42b126b749fcbbcf8fd83f3cee145c52fc9d8800c569ba59"
 read_as: "approved_fallback"
-task: "CLE-T-A4AF6S"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "b9805ccb0d91d7e45c2f665d0a70a83c09b5b4103fffdaff025af8651eee07a9"
-etag: "sha256-53d4cef5cbafe57614af2bcd36b135771d55ba0f84d136d34525029861a5b499"
+mirror_sha256: "6e5605aa4ecab1b56601bbe7e41434e82fdf8de2036e31baad9029f44150ba36"
+etag: "sha256-0e9dfe14e8da2a325fd60b224fe7286a63db6747b47c7c601d0fb1e757218f41"
 ---
 ## 개요
 
@@ -43,10 +43,12 @@ SOP 에이전트의 재개 턴 에러도 그때까지의 `output.result` 를 `ou
 
 | 노드 | 쓰는 코드 |
 |------|-----------|
-| AI 에이전트 | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, `LLM_RESPONSE_INVALID`, `TOOL_DEFINITION_PAYLOAD_EXCEEDED`, 예약 코드 `TOOL_EXECUTION_FAILED`·`MAX_TOOL_CALLS_EXCEEDED` |
-| 텍스트 분류기 | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, 예약 코드 `LLM_RESPONSE_INVALID` |
+| AI 에이전트 | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, `LLM_RESPONSE_INVALID`, `TOOL_DEFINITION_PAYLOAD_EXCEEDED` |
+| 텍스트 분류기 | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, `LLM_RESPONSE_INVALID` |
 | 정보 추출기 | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, `LLM_RESPONSE_INVALID`, `MAX_COLLECTION_RETRIES_EXCEEDED` |
 | SOP 에이전트 | `LLM_CALL_FAILED`, `LLM_RATE_LIMIT`, `LLM_RESPONSE_INVALID`, `SOP_BOOK_NOT_FOUND`, `SOP_BOOK_NOT_APPROVED`, `SOP_CONNECTION_MISSING`, `SOP_TURN_FAILED`. 도구 실행기 코드(`SOP_TOOL_*`)는 `output.error` 로 쓰지 않는다([SOP 에이전트 노드 — 실행 「에러 코드」](CLE-NODE-SOP-EXEC.md#에러-코드)). 체크포인트를 읽을 수 없는 재개는 노드 에러가 아니고 엔진의 재개 정리를 따른다(실행 `cancelled`, 노드 실행 `failed`. [실행 상태 머신과 대기·재개](../CLE-EXEC/CLE-EXEC-STATE.md#rehydration-실패의-종결-상태를-실행-cancelled-노드-실행-failed-로-나눈다)) |
+
+표에는 노드가 실제로 내는 코드만 적는다. AI 에이전트의 `TOOL_EXECUTION_FAILED`·`MAX_TOOL_CALLS_EXCEEDED` 는 이름만 정해 둔 예약 코드이고 내지 않는다([에러 코드](CLE-NODE-AGENT-ERROR.md#에러-코드)).
 
 ## 토큰 회계
 
@@ -54,7 +56,7 @@ SOP 에이전트의 재개 턴 에러도 그때까지의 `output.result` 를 `ou
 
 | 필드 | 필수 여부 | 설명 |
 |------|-----------|------|
-| `meta.model` | 필수 | 실제로 부른 모델 ID |
+| `meta.model` | 필수 | 실제로 부른 모델 ID. AI 에이전트가 노드 LLM 설정을 조회하지 못하면 노드에 적은 모델이고 없으면 빈 문자열이다 |
 | `meta.inputTokens` | 필수 | 입력 토큰 수 |
 | `meta.outputTokens` | 필수 | 출력 토큰 수 |
 | `meta.totalTokens` | 필수 | 입력과 출력의 합 |
@@ -66,11 +68,11 @@ SOP 에이전트의 재개 턴 에러도 그때까지의 `output.result` 를 `ou
 
 SOP 에이전트는 모델을 둘(판단용 · 응답 작성용) 쓰지만 `meta.model` 에는 판단용 모델을 싣는다. 토큰은 두 모델 호출을 모두 더한다. `meta.turnDebug` 항목은 기본형 `{ turnIndex, llmCalls, totalDurationMs }` 만 쓰고 진단 delta 를 싣지 않는다. 저장 시점과 보관 턴 수는 [출력과 절차 추적 — LLM 호출 기록](CLE-NODE-SOP-OUTPUT.md#llm-호출-기록)이 정한다.
 
-AI 에이전트 단일 턴이 LLM 호출 단계까지 간 출력(정상 완료 `out`, 조건 분기 `<조건 id>`, LLM 호출 실패 `error`)은 `meta.inputTokens` · `meta.outputTokens` · `meta.totalTokens` · `meta.thinkingTokens` 네 값을 늘 싣는다. 보고가 없는 값은 구현이 `0` 으로 채워 출력 경로와 상관없이 같은 키를 싣는다. 그래서 단일 턴의 `thinkingTokens` 가 `0` 이면 모델이 0 을 보고했는지 보고하지 않았는지 가르지 않는다. 네 값은 그 턴에서 성공한 LLM 호출 usage 의 합이다. 도구 루프로 LLM 을 여러 번 부르면 앞선 호출도 모두 더한다. 정상 완료와 조건 분기는 마지막 호출까지 더한다. LLM 호출 실패는 실패 전에 성공한 호출만 더한다. 성공한 호출이 없으면 네 값은 모두 `0` 이다. 롤링 요약 호출의 사용량은 `meta` 토큰에 넣지 않는다. 그래서 롤링 요약 호출이 실패하거나 요약 모델 설정(`summaryModelConfigId`)을 조회하지 못해 나온 `error` 출력은 네 값을 싣되 모두 `0` 이다([AI 에이전트 노드 §출력 포트](CLE-NODE-AGENT.md#출력-포트)). 도구 정의 크기 예산 초과 에러(`TOOL_DEFINITION_PAYLOAD_EXCEEDED`)는 LLM 을 부르기 전에 끝나므로 토큰 필드 없이 `model` · `durationMs` 만 싣는다([미결 사항](CLE-NODE-AI-COMMON.md#미결-사항)).
+AI 에이전트 단일 턴이 LLM 호출 단계까지 간 출력(정상 완료 `out`, 조건 분기 `<조건 id>`, LLM 호출 실패 `error`)은 `meta.inputTokens` · `meta.outputTokens` · `meta.totalTokens` · `meta.thinkingTokens` 네 값을 늘 싣는다. 보고가 없는 값은 구현이 `0` 으로 채워 출력 경로와 상관없이 같은 키를 싣는다. 그래서 단일 턴의 `thinkingTokens` 가 `0` 이면 모델이 0 을 보고했는지 보고하지 않았는지 가르지 않는다. 네 값은 그 턴에서 성공한 LLM 호출 usage 의 합이다. 도구 루프로 LLM 을 여러 번 부르면 앞선 호출도 모두 더한다. 정상 완료와 조건 분기는 마지막 호출까지 더한다. LLM 호출 실패는 실패 전에 성공한 호출만 더한다. 성공한 호출이 없으면 네 값은 모두 `0` 이다. 롤링 요약 호출의 사용량은 `meta` 토큰에 넣지 않는다. 그래서 롤링 요약 호출이 실패하거나 요약 모델 설정(`summaryModelConfigId`)·노드 LLM 설정(`llmConfigId`)을 조회하지 못해 나온 `error` 출력은 네 값을 싣되 모두 `0` 이다([AI 에이전트 노드 §출력 포트](CLE-NODE-AGENT.md#출력-포트)). 도구 정의 크기 예산 초과 에러(`TOOL_DEFINITION_PAYLOAD_EXCEEDED`)는 LLM 을 부르기 전에 끝나므로 토큰 필드 없이 `model` · `durationMs` 만 싣는다([미결 사항](CLE-NODE-AI-COMMON.md#미결-사항)).
 
 이 절이 AI 에이전트 단일 턴 `meta` 토큰 기준의 정본이다. [AI 에이전트 노드](CLE-NODE-AGENT.md) 와 [AI 에이전트 노드 출력과 디버그](CLE-NODE-AGENT-OUTPUT.md) 는 링크와 한 줄 요약만 둔다.
 
-AI 에이전트와 정보 추출기의 멀티턴 토큰은 대화에서 성공한 턴 응답 LLM 호출의 합이다. LLM 호출 실패로 끝난 에러 출력은 실패한 턴에서 먼저 성공한 호출까지 더한다. 호출 기록과 메시지를 함께 싣는 규칙은 [실패한 턴의 기록](CLE-NODE-AGENT-OUTPUT-DEBUG.md#실패한-턴의-기록)이 정한다. 정보 추출기 단일 턴의 에러 출력은 호출 기록만 싣고 토큰은 싣지 않는다([미결 사항](CLE-NODE-AI-COMMON.md#미결-사항)).
+AI 에이전트와 정보 추출기의 멀티턴 토큰은 대화에서 성공한 턴 응답 LLM 호출의 합이다. LLM 호출 실패로 끝난 에러 출력은 실패한 턴에서 먼저 성공한 호출까지 더한다. 정보 추출기가 [불완전한 답](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)으로 끝나면 응답이 온 그 호출도 더한다. 호출 기록과 메시지를 함께 싣는 규칙은 [실패한 턴의 기록](CLE-NODE-AGENT-OUTPUT-DEBUG.md#실패한-턴의-기록)이 정한다. 정보 추출기 단일 턴의 에러 출력은 호출 기록만 싣고 토큰은 싣지 않는다([미결 사항](CLE-NODE-AI-COMMON.md#미결-사항)).
 
 **공통 타입의 단일 기준**: `LlmCallRecord` 와 `TurnDebugEntry` 의 타입 정의는 `codebase/backend/src/shared/llm-tracing/llm-call-record.ts` 하나다. AI 에이전트와 정보 추출기가 함께 쓰고 SOP 에이전트도 쓴다.
 
@@ -144,6 +146,7 @@ AI 에이전트 단일 턴의 정상 완료와 조건 분기는 마지막 LLM �
 - 기각: 실패 출력도 마지막 호출 하나로 맞추는 안. 실패 전에 성공한 호출의 비용을 버리게 되어 [AI 에이전트 노드](CLE-NODE-AGENT.md) Rationale 의 «부분 결과를 `meta` 에 남긴다» 결정과 어긋난다.
 - 기각: 정상 완료를 그대로 두고 차이를 문서로만 알리는 안. 사용자는 `meta` 토큰을 노드의 사용량으로 읽고 실행 결과의 LLM 사용량 탭도 이 값을 먼저 보여 준다. 과소 집계가 그대로 남는다.
 - 사용량 통계와 비용 집계는 호출마다 남기는 LLM 사용 기록을 쓰므로 이 변경과 관계없다.
+- 단일 턴의 `thinkingTokens` 는 보고가 없어도 `0` 으로 싣는다. 출력 경로마다 키가 있다 없다 하면 `meta` 를 읽는 표현식이 경로에 따라 깨진다. 보고가 없는 것과 `0` 을 가르지 못하는 것은 받아들였다.
 
 ### SOP 에이전트의 `meta.model` 은 판단용 모델이다
 

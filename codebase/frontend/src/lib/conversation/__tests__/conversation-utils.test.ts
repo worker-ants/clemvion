@@ -91,7 +91,7 @@ describe("messagesToConversationItems", () => {
     expect(items[2].toolArgs).toEqual({ city: "Seoul" });
     expect(items[2].toolResult).toEqual({ temperature: 12.3, humidity: 69 });
     expect(items[1].assistantToolCalls).toEqual([
-      { name: "get_weather", arguments: '{"city":"Seoul"}' },
+      { id: "call_1", name: "get_weather", arguments: '{"city":"Seoul"}' },
     ]);
   });
 
@@ -1220,7 +1220,7 @@ describe("threadTurnsToConversationItems", () => {
     ]);
 
     expect(items[0].assistantToolCalls).toEqual([
-      { name: "get_weather", arguments: '{"city":"Seoul"}' },
+      { id: "c1", name: "get_weather", arguments: '{"city":"Seoul"}' },
     ]);
   });
 
@@ -1711,6 +1711,101 @@ describe("groupToolCallItems (§9.6 단일 결정 함수, Inv-5)", () => {
     expect(Array.from(claimedToolIndices).sort()).toEqual([3, 4, 5]);
     // final assistant 는 parent 아님.
     expect(childrenByParent.has(6)).toBe(false);
+  });
+
+  it("결과가 기록되지 않은 render_* 호출이 다음 라운드의 도구를 가져가지 않는다", () => {
+    const at = "2027-01-01T00:00:00.000Z";
+    const node = { nodeId: "n", nodeLabel: "AI", nodeType: "ai_agent" };
+    const thread = [
+      { source: "ai_user", text: "질문" },
+      {
+        source: "ai_assistant",
+        text: "",
+        toolCalls: [
+          { id: "r1", name: "render_table", arguments: "{}" },
+          { id: "k1", name: "kb_search", arguments: "{}" },
+        ],
+      },
+      { source: "ai_tool", text: "{}", toolCallId: "k1" },
+      {
+        source: "ai_assistant",
+        text: "",
+        toolCalls: [{ id: "k2", name: "kb_search", arguments: "{}" }],
+      },
+      { source: "ai_tool", text: "{}", toolCallId: "k2" },
+      { source: "ai_assistant", text: "최종" },
+    ].map((turn, seq) => ({
+      ...node,
+      ...turn,
+      seq,
+      timestamp: at,
+    })) as ConversationTurn[];
+
+    const items = threadTurnsToConversationItems(thread);
+    const reloaded = groupToolCallItems(items);
+    expect(reloaded.childrenByParent.get(1)).toEqual([2]);
+    expect(reloaded.childrenByParent.get(3)).toEqual([4]);
+
+    // 실행 중에 받은 render_* 행은 thread 에 없어도 남고 자기를 부른 메시지에 묶인다.
+    const live = mergeOrphanToolItems(items, [
+      { type: "tool", content: "", turnIndex: 1, toolCallId: "r1" },
+    ]);
+    const rendered = live.findIndex((it) => it.toolCallId === "r1");
+    expect(rendered).toBeGreaterThan(-1);
+    expect(groupToolCallItems(live).childrenByParent.get(1)).toEqual([
+      2,
+      rendered,
+    ]);
+  });
+
+  describe("호출 id 가 고르지 않은 기록", () => {
+    const calls = (...ids: (string | undefined)[]) =>
+      assistant({
+        content: "",
+        assistantToolCalls: ids.map((id) => ({
+          ...(id ? { id } : {}),
+          name: "kb_search",
+          arguments: "{}",
+        })),
+      });
+    const children = (items: ConversationItem[]) =>
+      Object.fromEntries(groupToolCallItems(items).childrenByParent);
+
+    it("id 가 없는 옛 기록 뒤에 id 가 있는 기록이 이어지면 각자 자기 도구를 묶는다", () => {
+      expect(
+        children([calls(undefined), tool("k1"), calls("k2"), tool("k2")]),
+      ).toEqual({ 0: [1], 2: [3] });
+    });
+
+    it("결과가 없는 옛 기록의 호출은 뒤 기록이 id 로 부른 도구를 가져가지 않는다", () => {
+      expect(children([calls(undefined), calls("k2"), tool("k2")])).toEqual({
+        0: [],
+        1: [2],
+      });
+    });
+
+    it("한 메시지 안에 id 가 있는 호출과 없는 호출이 섞이면 호출 수만큼 묶는다", () => {
+      expect(
+        children([calls("k1", undefined), tool("k1"), tool("old"), tool("x")]),
+      ).toEqual({ 0: [1, 2] });
+    });
+
+    it("라운드마다 같은 id 를 다시 써도 가까운 쪽이 묶는다", () => {
+      expect(
+        children([calls("same"), tool("same"), calls("same"), tool("same")]),
+      ).toEqual({ 0: [1], 2: [3] });
+      // 앞 호출의 결과가 기록에 없어도 뒤 라운드의 결과를 가져가지 않는다.
+      expect(children([calls("same"), calls("same"), tool("same")])).toEqual({
+        0: [],
+        1: [2],
+      });
+    });
+
+    it("한 메시지의 두 호출이 같은 id 여도 결과 둘을 모두 묶는다", () => {
+      expect(
+        children([calls("same", "same"), tool("same"), tool("same")]),
+      ).toEqual({ 0: [1, 2] });
+    });
   });
 
   it("content 가 blank 가 아닌 intermediate 는 parent 아님 (heuristic 한계)", () => {

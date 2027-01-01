@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RERUN"
 title: "재실행"
 type: "feature"
-version: 13
+version: 14
 status: "approved"
 requirements: ["REQ-RERUN-001", "REQ-RERUN-002", "REQ-RERUN-003", "REQ-RERUN-004", "REQ-RERUN-005", "REQ-RERUN-006", "REQ-RERUN-007", "REQ-RERUN-008", "REQ-RERUN-009", "REQ-RERUN-010", "REQ-RERUN-011", "REQ-RERUN-012", "REQ-RERUN-013", "REQ-RERUN-014", "REQ-RERUN-015", "REQ-RERUN-016", "REQ-RERUN-017", "REQ-RERUN-018", "REQ-RERUN-019", "REQ-RERUN-020", "REQ-RERUN-021", "REQ-RERUN-022", "REQ-RERUN-023", "REQ-RERUN-024", "REQ-RERUN-025", "REQ-RERUN-026", "REQ-RERUN-027", "REQ-RERUN-028", "REQ-RERUN-029", "REQ-RERUN-030", "REQ-RERUN-031", "REQ-RERUN-032", "REQ-RERUN-033", "REQ-RERUN-034", "REQ-RERUN-035", "REQ-RERUN-036", "REQ-RERUN-037", "REQ-RERUN-038", "REQ-RERUN-039", "REQ-RERUN-040", "REQ-RERUN-041", "REQ-RERUN-042", "REQ-RERUN-047", "REQ-RERUN-048", "REQ-RERUN-049", "REQ-RERUN-050", "REQ-RERUN-051", "REQ-RERUN-052", "REQ-RERUN-053", "REQ-RERUN-054", "REQ-RERUN-055", "REQ-RERUN-056"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "9dcb733c74e0e779e01fbaecfdd1c0c2d8948c2bb3f026e50f000d26298fddbd"
+content_hash: "977a9f7b2a2c107fcf813571ac7613224fa7a2b6b6cf3431783a9a287d5392c5"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-XZ601P"
 source_paths: ["spec/5-system/13-replay-rerun.md"]
-mirror_sha256: "b735cf5f782e8beb9b176b14be5392104c310d83736471e77b68ddaebec32eef"
-etag: "sha256-84fb6dce005130ad4d4dec8d6c3a2c2afdebd2e0f0694ae4ee3f49ac5d827088"
+mirror_sha256: "a0bc8bd6ccff4f9bf9ba419f4f5efaba8d55c0104a1aac8ad606cd3d8057708b"
+etag: "sha256-d3e46f7ac02dd39f7158470e70ce866d0f306c289d53fd87e9d1dea66102f516"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/5-system/13-replay-rerun.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -68,7 +68,7 @@ etag: "sha256-84fb6dce005130ad4d4dec8d6c3a2c2afdebd2e0f0694ae4ee3f49ac5d827088"
 - REQ-RERUN-024 WHEN 부수효과 노드가 dry-run 으로 실행되면 THE SYSTEM SHALL 외부 호출 없이 `_dryRun: true` 모의 출력을 저장하고 노드 실행을 `completed` 로 끝낸다.
 - REQ-RERUN-025 IF dry-run 요청인데 워크플로우나 그 워크플로우가 서브 워크플로우로 부르는 워크플로우(동기 · 비동기, 아래 단계 포함)에 `supportsDryRun` 이 true 가 아닌 부수효과 노드가 있으면 THE SYSTEM SHALL `400 RERUN_DRY_RUN_NOT_APPLICABLE` 로 재실행 전체를 거부한다.
 - REQ-RERUN-026 IF 워크플로우에 dry-run 을 지원하지 않는 노드가 있으면 THE SYSTEM SHALL 모달의 dry-run 토글을 비활성화하고 툴팁으로 안내한다.
-- REQ-RERUN-027 WHILE dry-run 모드인 동안 THE SYSTEM SHALL AI 노드의 LLM 호출은 그대로 한다.
+- REQ-RERUN-027 WHILE dry-run 모드인 동안 THE SYSTEM SHALL AI 노드의 LLM 호출은 그대로 하고 에이전트 메모리 추출은 하지 않는다.
 - REQ-RERUN-028 WHILE dry-run 모드인 동안 THE SYSTEM SHALL AI 에이전트가 부르는 부수효과 도구에 모의 응답을 돌려준다.
 - REQ-RERUN-029 WHEN dry-run 실행 결과를 표시하면 THE SYSTEM SHALL 노드 카드에 `🧪 dry-run` 배지를 달고 `_dryRun: true` 가 있는 출력을 강조한다.
 - REQ-RERUN-030 WHEN 실행 상세 화면이 dry-run 실행을 표시하면 THE SYSTEM SHALL `_dryRun` 표시가 없는 노드에도 `Execution.dry_run` 으로 배지를 단다.
@@ -150,10 +150,6 @@ etag: "sha256-84fb6dce005130ad4d4dec8d6c3a2c2afdebd2e0f0694ae4ee3f49ac5d827088"
 | rate limit | [rate limit](CLE-EXEC-RERUN-API.md#rate-limit) 절(REQ-RERUN-038) |
 | 관측 | 노드 실행의 dry-run 표시와 체인 배지로 재실행 트래픽을 일반 수동 실행과 구분할 수 있다 |
 | 회귀 방지 | 단위·통합·e2e 테스트가 다음을 지킨다. 입력 같음·수정·dry-run 경우, 재실행 권한 거부(`NOT_A_MEMBER`, `EDITOR_REQUIRED`, `RERUN_PERMISSION_DENIED`), 체인 조회의 뷰어 허용(남이 시작한 실행도 200), 삭제된 워크플로우(`RERUN_WORKFLOW_DELETED`), 체인 깊이 32 초과(`RERUN_CHAIN_DEPTH_EXCEEDED`), 멀티턴 노드 새 세션(RR-PL-04), AI 어시스턴트 비트리거(RR-PL-07), dry-run 에서 AI 에이전트의 부수효과 도구는 모의 응답을 받고 읽기 도구는 실제로 호출됨(단일 턴 · 재개 턴 · 마지막 턴 재시도 재진입), 상태를 바꾸는 GET 예외 목록의 누락 감지, 서브 워크플로우와 Background 본문의 dry-run 상속(REQ-RERUN-054 · REQ-RERUN-055), 서브 워크플로우까지 보는 사전 점검, 웹채팅으로 시작한 실행과 입력에 `identity` 가 든 자식 실행을 원본 입력 그대로 재실행해도 새 실행 입력 · `$trigger` · SOP 에이전트 노드의 고객 식별에 `identity` 가 없음(REQ-RERUN-056) |
-
-## 미결 사항
-
-- **dry-run 재실행의 메모리 추출**: 메모리 전략이 `persistent` 인 AI 에이전트 · 정보 추출기는 추출한 메모리를 `agent_memory` 에 쓴다([에이전트 메모리](../CLE-AI/CLE-AI-MEMORY.md)). dry-run 재실행에서도 `agent_memory` 에 저장한다. 멀티턴 대화를 재개하거나 재시도한 턴도 첫 턴과 같은 메모리 설정으로 돌아서([멀티턴 대화의 메모리 설정](../CLE-AI/CLE-AI-MEMORY.md#멀티턴-대화의-메모리-설정)) 첫 턴 뒤의 대화 내용도 저장한다. 메모리 관리 코드(`ai-memory-manager.ts`, `agent-memory-extraction` 큐)에 dry-run 분기가 없다. dry-run 에서 이 저장을 막을지 결정이 필요하다. 담당 Task 는 CLE-T-C9GF9F 다.
 
 ## 구현 위치
 

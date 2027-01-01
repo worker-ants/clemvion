@@ -2,19 +2,19 @@
 id: "CLE-NODE-EXTRACTOR-EXEC"
 title: "정보 추출기 노드 — 실행 로직과 메모리"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-EXTRACTOR"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-EXTRACTOR"]
 area: "CLE-NODE-AI"
-content_hash: "d2d961174b500ac62339dd67d36d0bade256d1d6a2d51bdf99e24c8d6b2e4843"
+content_hash: "60fb0e0c3d226d94221ff1b1bc8e15cdee25e306ce96a62cc2da97e4298165ad"
 read_as: "approved_fallback"
-task: "CLE-T-G26ZXA"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "50943af03e8d5239deccdf8d47fa7077f27168a4af550ed5af8fd04b90c1fdc1"
-etag: "sha256-7f38d723ca11c63ffd73006eafc57193ea0e19d8a988ffd824f53674841ce8ac"
+mirror_sha256: "0c5056724eddcfafd906869ea663b157a59589e0f662bef48dce92f9927df4a6"
+etag: "sha256-86cf26644e83e40c5e70f67e89716511d47d80b2944bc78d88c7715cea5527e1"
 ---
 ## 개요
 
@@ -30,8 +30,8 @@ etag: "sha256-7f38d723ca11c63ffd73006eafc57193ea0e19d8a988ffd824f53674841ce8ac"
 4. **대화 맥락 주입**: `contextScope ≠ none` 이면 `injectConversationContext()` 로 자기 노드 턴을 뺀 스레드를 messages 앞이나 시스템 프롬프트 뒤에 붙인다.
 5. **에이전트 메모리 회수**: `memoryStrategy === 'persistent'` 면 LLM 호출 직전 회수해 시스템 메시지 뒤 안정 프리픽스(회수 블록)에 넣는다. 호출 · 쿼리 · 범위 키 · 실패 처리는 [회수 (소비자)](#회수-소비자) 절을 따른다. `manual` 이면 부르지 않는다.
 6. **LLM 호출**: 평가된 `inputField` 를 사용자 메시지로, `responseFormat: 'json'` 과 `jsonSchema` 옵션을 붙여 `LlmService.chat` 을 부른다. `context.abortSignal` 을 `signal` 로 넘긴다. 예외가 나면 먼저 노드 취소인지 가른다. 노드 취소 신호가 켜졌으면 `AbortError` 로 엔진에 다시 던진다([노드 취소 신호 처리](#노드-취소-신호-처리)). 그 밖의 예외는 바로 `error` 포트와 `LLM_CALL_FAILED` 다.
-7. **파싱과 출력**: 응답을 `JSON.parse` 한다. 성공하면 결과를 `output.result.extracted` 에 담아 `out` 포트로 보낸다. 스레드에 `ai_assistant` 턴(`JSON.stringify(extracted)`)을 누적한 직후 `persistent` 면 `AgentMemoryService.scheduleExtraction(...)` 으로 메모리 추출을 비동기로 넣는다.
-8. **파싱 재시도**: 파싱에 실패하면 최대 2번 다시 시도한다(모두 3회). 모두 실패하면 `error` 포트와 `LLM_RESPONSE_INVALID` 다.
+7. **파싱과 출력**: 응답이 [불완전한 답](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)이면 내용을 읽지 않고 8단계의 재시도로 넘어간다. 끝까지 나온 답이면 `JSON.parse` 한다. 성공하면 결과를 `output.result.extracted` 에 담아 `out` 포트로 보낸다. 스레드에 `ai_assistant` 턴(`JSON.stringify(extracted)`)을 누적한 직후 `persistent` 면(dry-run 제외) `AgentMemoryService.scheduleExtraction(...)` 으로 메모리 추출을 비동기로 넣는다.
+8. **파싱 재시도**: 불완전한 답이거나 파싱에 실패하면 최대 2번 다시 시도한다(모두 3회). 모두 실패하면 `error` 포트와 `LLM_RESPONSE_INVALID` 다.
 
 ### 멀티턴
 
@@ -48,7 +48,7 @@ stateDiagram-v2
     턴처리 --> 입력대기: 후속 질문
     턴처리 --> 완료: 필수 필드 충족
     턴처리 --> 최대턴: maxTurns 도달
-    턴처리 --> 에러: LLM 실패(노드 취소 제외) 또는 수집 재시도 초과
+    턴처리 --> 에러: LLM 실패(노드 취소 제외)·불완전한 답 또는 수집 재시도 초과
     턴처리 --> 취소: 노드 취소 신호(첫 경로만)
     완료 --> [*]
     최대턴 --> [*]
@@ -64,6 +64,7 @@ stateDiagram-v2
     - `inputField` 에 값이 있으면 그 값을 첫 사용자 메시지로 LLM 을 부른다. 그 직전에 대화 맥락을 한 번 주입한다(`contextScope ≠ none` 일 때). 주입한 턴은 `_resumeState.messages` 로 운반해 후속 턴은 다시 주입하지 않는다.
     - `persistent` 면 위 주입 직후, 첫 LLM 호출 직전에 한 번 회수해 시스템 메시지에 회수 블록을 붙인다. 시스템 메시지가 `_resumeState.messages` 로 운반되므로 후속 턴은 다시 회수하지 않는다. 메모리 범위 키와 추출 기준점은 재개 상태에 싣고 나머지 메모리 설정은 되살릴 때 노드 설정에서 다시 읽는다([멀티턴 대화의 메모리 설정](../CLE-AI/CLE-AI-MEMORY.md#멀티턴-대화의-메모리-설정)).
 2. **턴 처리** (`runTurnWithCollectionRetries`)
+    - 응답이 [불완전한 답](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)이면 본문과 도구 인자를 쓰지 않는다. `partialResult` 에 병합하지 않고 다시 부르지도 않으며 `LLM_RESPONSE_INVALID` 로 `error` 포트에 보낸다. 그때까지 모은 부분 결과는 남고 토큰과 `turnDebug` 에는 이 호출도 넣는다.
     - LLM 응답에 `finalize_extraction` 호출이 있으면 인자를 파싱해 `partialResult` 에 병합한다(`null`·`undefined` 는 기존 값 유지). 필수 필드가 모두 채워지면 `completed` 다. 부족하면 `tool` 역할 메시지로 누락 필드를 알리고 `collectionRetryCount += 1` 한 뒤 같은 턴에서 다시 부른다.
     - `collectionRetryCount > maxCollectionRetries`(0 제외)면 `forcedEnd: 'max_retries'` 로 끝낸다(`error` 포트, `MAX_COLLECTION_RETRIES_EXCEEDED`).
     - 도구 호출 없이 텍스트만 있으면 후속 질문으로 보고 `waiting_for_input` 을 돌려준다.
@@ -72,7 +73,7 @@ stateDiagram-v2
     - `forcedEnd` 가 있으면 그 사유로 끝낸다.
     - 필수 필드를 모두 채우면 `completed` 포트(`endReason: 'completed'`)다.
     - `turnCount >= maxTurns`(`maxTurns > 0`)면 `max_turns` 포트다.
-    - **종결 누적과 메모리 추출**: `buildMultiTurnFinalOutput` 종결 경로(`completed`·`max_turns`·`user_ended`)에서 최종 추출 스냅샷을 `ai_assistant` 턴(`JSON.stringify(extracted)`)으로 한 번 누적한다(단일 턴과 같음, [대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). 입력 대기 중에는 누적하지 않는다. `error`(LLM 호출 실패)는 불완전한 결과를 쌓지 않으려 누적하지 않는다. 노드 취소도 누적하지 않는다. 누적 직후 `persistent` 면 그 스레드를 소스로 메모리 추출을 비동기로 넣는다. 이 누적이 추출 소스와 다운스트림의 대화 맥락 가시성을 준다.
+    - **종결 누적과 메모리 추출**: `buildMultiTurnFinalOutput` 종결 경로(`completed`·`max_turns`·`user_ended`)에서 최종 추출 스냅샷을 `ai_assistant` 턴(`JSON.stringify(extracted)`)으로 한 번 누적한다(단일 턴과 같음, [대화 스레드](../CLE-IX/CLE-IX-THREAD.md)). 입력 대기 중에는 누적하지 않는다. `error`(LLM 호출 실패·불완전한 답)는 불완전한 결과를 쌓지 않으려 누적하지 않는다. 노드 취소도 누적하지 않는다. 누적 직후 `persistent` 면 그 스레드를 소스로 메모리 추출을 비동기로 넣는다. 이 누적이 추출 소스와 다운스트림의 대화 맥락 가시성을 준다.
 4. **`processMultiTurnMessage(userMessage, _resumeState)`**: 엔진이 사용자 메시지를 받으면 부른다. 메시지를 대화에 더하고 2~3을 반복한다. 이 경로에는 전파할 노드 취소 신호가 없다([노드 취소 신호 처리](#노드-취소-신호-처리)).
 5. **`endMultiTurnConversation(_resumeState, endReason)`**: 사용자가 `execution.end_conversation` 을 보내면 엔진이 부른다. `endReason` 에 따라 `user_ended`·`max_turns`·`error` 포트로 보낸다.
 6. **재개 스냅샷**: 사용자 메시지로 재개하면 엔진이 4의 LLM 호출 전에 `status: 'resumed'` 와 `output.interaction.{type, data, receivedAt}` 스냅샷을 한 번 낸다([출력 구조와 에러](CLE-NODE-EXTRACTOR-OUTPUT.md#멀티턴-재개-status-resumed)). 핸들러는 이 스냅샷을 만들지 않는다.
@@ -116,12 +117,21 @@ stateDiagram-v2
 - 단일 턴은 최종 응답 누적 뒤 한 번, 멀티턴은 종결 누적 뒤 한 번이다. 누적이 종결 때 한 번뿐이라 매 턴 추출하지 않는다.
 - `turns` 는 스레드 스냅샷의 얕은 복사다(격리 불변식). 추출 기준점은 멀티턴 상태로 운반하지만 멀티턴 추출이 종결 1회라 실제로는 스레드 전체를 스냅샷한다.
 - enqueue 실패는 서비스 안에서 삼켜 대화를 계속한다.
+- [dry-run 재실행](../CLE-EXEC/CLE-EXEC-RERUN-AGENT.md)이면 추출하지 않는다. 멀티턴 재개와 재시도 턴도 같다. 회수는 그대로 한다.
 
 ### `manual` 회귀 불변식
 
 `memoryStrategy = manual`(기본)이면 회수와 추출을 모두 부르지 않고 messages·출력이 기존과 같다(회귀 고정 테스트로 강제). `AgentMemoryService` 가 주입되지 않은 경우(테스트 fixture, 옛 구성)도 아무 일 없이 넘어간다.
 
 ## Rationale
+
+### 불완전한 답은 결과로 쓰지 않는다
+
+결정일: 2027-01-01
+
+잘린 답의 도구 인자를 병합하면 일부만 채운 값이 수집한 값으로 남고, 막힌 빈 답은 단일 턴에서 모든 필드가 `null` 인 성공으로 끝났다. 단일 턴은 이미 있는 파싱 재시도 횟수를 함께 쓴다. 전에도 잘린 JSON 은 파싱에 실패해 다시 불렀으므로 그 동작을 지켰다. 멀티턴에는 이런 재시도가 없다. 잘린 질문을 사용자에게 보내면 대화가 어긋나므로 그 턴에서 끝내고 부분 결과를 싣는다.
+
+동작이 바뀐다. 전에 `out` 이나 `completed` 로 나가던 답이 `error` 포트로 나간다. `error` 연결선이 없으면 워크플로우가 멈춘다. 틀린 값이 다음 노드로 가는 것보다 낫다고 봤다(NERV Task `CLE-T-X9Q4JW`).
 
 ### 에이전트 메모리는 쓰고 롤링 요약은 쓰지 않는 이유
 

@@ -5,6 +5,7 @@ import {
   ChatParams,
   ChatResult,
   ChatStreamEvent,
+  LlmRequestOptions,
   ModelInfo,
   ToolCall,
 } from '../interfaces/llm-client.interface';
@@ -12,7 +13,7 @@ import {
   applyEmbeddingInputPrefix,
   type EmbedInputType,
 } from '../embedding-input-type';
-import { LLM_SDK_MAX_RETRIES } from './sdk-options';
+import { LLM_SDK_MAX_RETRIES, sdkRequestOptions } from './sdk-options';
 import { guardedLlmFetch } from '../llm-endpoint-fetch';
 import { abortedBeforeOpen } from './stream-open';
 
@@ -97,7 +98,11 @@ export class OpenAIClient implements LLMClient {
     });
   }
 
-  async chat(params: ChatParams, signal?: AbortSignal): Promise<ChatResult> {
+  async chat(
+    params: ChatParams,
+    signal?: AbortSignal,
+    options?: LlmRequestOptions,
+  ): Promise<ChatResult> {
     const messages = params.messages.map((m) => {
       if (m.role === 'tool') {
         return {
@@ -164,7 +169,7 @@ export class OpenAIClient implements LLMClient {
 
     const response = await this.client.chat.completions.create(
       requestParams,
-      signal ? { signal } : undefined,
+      sdkRequestOptions(signal, options),
     );
     const reasoningTokens =
       response.usage?.completion_tokens_details?.reasoning_tokens;
@@ -225,14 +230,16 @@ export class OpenAIClient implements LLMClient {
     texts: string[],
     model?: string,
     inputType: EmbedInputType = 'document',
+    options?: LlmRequestOptions,
   ): Promise<number[][]> {
     // OpenAI native(text-embedding-3 등)는 대칭이라 no-op. self-host e5 계열을
     // OpenAI 호환 엔드포인트로 서빙하는 경우만 query:/passage: 접두사가 붙는다.
     const input = applyEmbeddingInputPrefix(texts, model, inputType);
-    const response = await this.client.embeddings.create({
-      model: model || 'text-embedding-3-small',
-      input,
-    });
+    const request = { model: model || 'text-embedding-3-small', input };
+    const requestOptions = sdkRequestOptions(undefined, options);
+    const response = await (requestOptions
+      ? this.client.embeddings.create(request, requestOptions)
+      : this.client.embeddings.create(request));
     return response.data.map((d) => d.embedding);
   }
 
@@ -419,7 +426,15 @@ export class OpenAIClient implements LLMClient {
           if (choice.finish_reason) {
             if (choice.finish_reason === 'tool_calls') {
               finishReason = 'tool_calls';
-              // 완성된 tool_call들을 방출
+            } else if (choice.finish_reason === 'length') {
+              finishReason = 'length';
+            } else if (choice.finish_reason === 'content_filter') {
+              finishReason = 'content_filter';
+            } else {
+              finishReason = 'stop';
+            }
+            // 모은 도구 호출을 낸다. 불완전한 답의 호출도 내야 사용처가 실행하지 않고 다시 부를 수 있다.
+            if (finishReason !== 'stop') {
               const sorted = [...toolAccum.entries()].sort(([a], [b]) => a - b);
               for (const [, entry] of sorted) {
                 if (entry.id) {
@@ -431,12 +446,6 @@ export class OpenAIClient implements LLMClient {
                   };
                 }
               }
-            } else if (choice.finish_reason === 'length') {
-              finishReason = 'length';
-            } else if (choice.finish_reason === 'content_filter') {
-              finishReason = 'content_filter';
-            } else {
-              finishReason = 'stop';
             }
           }
         }

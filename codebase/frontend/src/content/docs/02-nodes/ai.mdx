@@ -40,7 +40,7 @@ code: ["codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts", "codebase/ba
   {name: "contextScope", required: false, type: "`none` / `thread` / `lastN`", description: "Conversation Thread 자동 주입 범위예요. `none`은 system+user 만 보내고, `thread`는 워크플로우 thread 전체를, `lastN`은 가장 최근 N turn 만 LLM에 함께 보내요.", default: "none"},
   {name: "contextScopeN", required: false, type: "integer", description: "`contextScope=lastN`일 때 주입할 최근 turn 수예요.", default: "20"},
   {name: "contextInjectionMode", required: false, type: "`messages` / `system_text`", description: "Thread 주입 방식이에요. `messages`는 LLM messages 배열 앞에 turn 별로 prepend하고, `system_text`는 system 프롬프트 뒤에 한 덩어리로 append해요.", default: "messages"},
-  {name: "includeToolTurns", required: false, type: "boolean", description: "true면 KB/MCP/조건 도구 호출 turn까지 thread에 push해요. 기본은 최종 assistant 응답만 push해요.", default: "false"},
+  {name: "includeToolTurns", required: false, type: "boolean", description: "true면 KB/MCP/조건 도구 호출과 그 결과까지 thread에 push해요. 표시 도구(`render_*`)의 결과는 남기지 않아요. 기본은 최종 assistant 응답만 push해요.", default: "false"},
   {name: "excludeFromConversationThread", required: false, type: "boolean", description: "체크하면 이 노드의 user/assistant turn을 워크플로우 thread에 push하지 않아요(opt-out).", default: "false"},
   {name: "memoryStrategy", required: false, type: "`manual` / `summary_buffer` / `persistent`", description: "메모리 관리 전략이에요. `manual`은 위 대화 컨텍스트 필드를 그대로 쓰고, `summary_buffer`는 토큰 예산을 넘는 오래된 턴을 자동 요약하며, `persistent`는 요약 버퍼에 더해 세션을 넘어 사용자 정보를 기억해요.", default: "manual"},
   {name: "memoryTokenBudget", required: false, type: "integer", description: "워킹 메모리 토큰 예산이에요. 예산을 넘으면 오래된 턴이 요약으로 말려 들어가요. `summary_buffer`·`persistent`일 때 보여요.", default: "8000"},
@@ -71,6 +71,8 @@ code: ["codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts", "codebase/ba
 
 - **Single Turn**: `error` 포트로 나가요. 노드 설정의 에러 처리 정책(재시도, 건너뛰기, 기본 출력 등)은 적용되지 않아요. 연결선이 없으면 워크플로우가 멈추니 `error` 포트를 연결해 두세요.
 - **Multi Turn**: 그 턴에서 대화가 끝나고 실행이 실패해요. [다시 시도] 버튼은 나오지 않아요. `error` 포트를 연결해 두었어도 다음 노드는 실행되지 않아요.
+
+노드가 쓸 LLM 설정을 찾지 못할 때(설정을 삭제했거나 기본 설정이 없을 때 등)도 `error` 포트로 나가요. Single Turn 과 Multi Turn 의 첫 진입이 같아요. 이때도 노드 설정의 에러 처리 정책은 적용되지 않고 `error` 포트에 연결선이 없으면 워크플로우가 멈춰요.
 
 ### 앞 노드가 넘긴 메시지로 바로 시작하기
 
@@ -117,7 +119,7 @@ Multi Turn 모드의 **멀티턴 설정** 그룹에서 **앞 노드가 넘긴 �
 - `messages` (기본) — LLM messages 배열의 앞쪽에 turn 별 `role: user/assistant` 메시지로 prepend 해요. 도구 호출과 매끄럽게 섞이고, OpenAI/Anthropic 등 대부분의 채팅 모델에서 자연스러워요.
 - `system_text` — turn 들을 하나의 텍스트 블록으로 렌더해서 system 프롬프트 뒤에 append 해요. messages 슬롯을 비워 두고 단일 system 프롬프트 모델에 적합해요.
 
-기본적으로 thread 에는 **최종 assistant 응답과 사용자 turn 만** push 돼요. KB/MCP/조건 도구 호출까지 보존하고 싶으면 `includeToolTurns` 를 켜요. 반대로 특정 AI Agent 노드를 thread 에서 제외하고 싶으면 `excludeFromConversationThread` 를 켜요(예: 백그라운드 분류용 LLM 호출).
+기본적으로 thread 에는 **최종 assistant 응답과 사용자 turn 만** push 돼요. KB/MCP/조건 도구 호출과 그 결과까지 보존하고 싶으면 `includeToolTurns` 를 켜요. 도구 호출 한도를 넘었거나 답이 끊겨서 실행하지 않은 호출은 실행하지 않았다는 결과가 남아요. 화면에 카드를 보여 주는 표시 도구(`render_*`)의 결과는 켜도 남기지 않아요. 반대로 특정 AI Agent 노드를 thread 에서 제외하고 싶으면 `excludeFromConversationThread` 를 켜요(예: 백그라운드 분류용 LLM 호출).
 
 표현식에서 thread 를 직접 참조하려면 `{{ $thread.length }}`, `{{ $thread.text }}`, `{{ $thread.turns[0].data.email }}` 처럼 쓸 수 있어요. 자세한 내용은 [변수와 컨텍스트 §$thread](/docs/04-expression-language/variables-and-context#thread-conversation-thread) 를 참고해요.
 
@@ -126,7 +128,7 @@ Multi Turn 모드의 **멀티턴 설정** 그룹에서 **앞 노드가 넘긴 �
 대화가 길어지거나 세션을 넘어 사용자를 기억해야 할 때는 **메모리 전략**(`memoryStrategy`)을 골라 맥락 관리를 자동화할 수 있어요. 이 전략은 위 대화 컨텍스트(`contextScope`)와 별개의 **관리 축**이에요.
 
 - `manual` (기본) — 위 대화 컨텍스트 필드를 그대로 써요. 자동 요약이나 세션 간 기억 없이, 설정한 `contextScope` 대로만 thread 를 주입해요.
-- `summary_buffer` — 최근 턴을 그대로 두되, **토큰 예산**(`memoryTokenBudget`, 기본 8000)을 넘는 오래된 턴은 요약으로 말아 넣어요. 긴 대화에서 토큰이 폭증하지 않으면서도 앞선 맥락을 잃지 않아요.
+- `summary_buffer` — 최근 턴을 그대로 두되, **토큰 예산**(`memoryTokenBudget`, 기본 8000)을 넘는 오래된 턴은 요약으로 말아 넣어요. 긴 대화에서 토큰이 폭증하지 않으면서도 앞선 맥락을 잃지 않아요. 도구 호출 결과는 요약에 들어가지 않아요.
 - `persistent` — 요약 버퍼에 더해, 실행이 끝난 뒤에도 남는 **세션 간 메모리**를 켜요. 다음 실행에서 같은 사용자에 대한 기억을 이어서 떠올려요.
 
 `persistent` 를 고르면 메모리를 묶는 키를 정할 수 있어요.
@@ -251,7 +253,7 @@ Multi Turn 모드에서 사용자 응답은 **무제한 대기**해요. 외부 c
   {name: "contextScope", required: false, type: "`none` / `thread` / `lastN`", description: "Conversation Thread 자동 주입 범위예요. `none`은 입력 텍스트만, `thread`는 thread 전체를, `lastN`은 최근 N turn 만 LLM에 함께 보내요. AI Agent와 동일한 인터페이스예요.", default: "none"},
   {name: "contextScopeN", required: false, type: "integer", description: "`contextScope=lastN`일 때 주입할 최근 turn 수예요.", default: "20"},
   {name: "contextInjectionMode", required: false, type: "`messages` / `system_text`", description: "Thread 주입 방식이에요. `messages`는 LLM messages 배열 앞에 turn 별로 prepend하고, `system_text`는 system 프롬프트 뒤에 한 덩어리로 append해요.", default: "messages"},
-  {name: "includeToolTurns", required: false, type: "boolean", description: "true면 KB/MCP/조건 도구 호출 turn까지 thread에 push해요. 기본은 최종 assistant 응답만 push해요.", default: "false"},
+  {name: "includeToolTurns", required: false, type: "boolean", description: "이 노드는 KB/MCP/조건 도구를 부르지 않아서 켜도 thread에 push하는 내용이 달라지지 않아요.", default: "false"},
   {name: "excludeFromConversationThread", required: false, type: "boolean", description: "체크하면 이 노드의 user/assistant turn을 워크플로우 thread에 push하지 않아요(opt-out).", default: "false"}
 ]} />
 
@@ -259,7 +261,7 @@ Multi Turn 모드에서 사용자 응답은 **무제한 대기**해요. 외부 c
 
 - `class_0`, `class_1`, … (카테고리별 동적 포트, 데이터 타입)
 - `fallback` (어떤 카테고리에도 매칭되지 않을 때)
-- `error` (LLM API 오류, 타임아웃 등)
+- `error` (LLM API 오류, 타임아웃, 토큰 한도나 정책 차단 등으로 답이 끝까지 나오지 않은 경우(`LLM_RESPONSE_INVALID`))
 
 ### 예시
 
@@ -314,7 +316,7 @@ Multi Turn 모드에서 사용자 응답은 **무제한 대기**해요. 외부 c
   {name: "contextScope", required: false, type: "`none` / `thread` / `lastN`", description: "Conversation Thread 자동 주입 범위예요. `none`은 입력만, `thread`는 thread 전체를, `lastN`은 최근 N turn 만 LLM에 함께 보내요. `multi_turn`은 첫 진입 때 1회 주입돼요. `memoryStrategy`가 `manual`일 때만 적용돼요. AI Agent와 동일한 인터페이스예요.", default: "none"},
   {name: "contextScopeN", required: false, type: "integer", description: "`contextScope=lastN`일 때 주입할 최근 turn 수예요.", default: "20"},
   {name: "contextInjectionMode", required: false, type: "`messages` / `system_text`", description: "Thread 주입 방식이에요. `messages`는 LLM messages 배열 앞에 turn 별로 prepend하고, `system_text`는 system 프롬프트 뒤에 한 덩어리로 append해요.", default: "messages"},
-  {name: "includeToolTurns", required: false, type: "boolean", description: "true면 KB/MCP/조건 도구 호출 turn까지 thread에 push해요. 기본은 최종 assistant 응답만 push해요.", default: "false"},
+  {name: "includeToolTurns", required: false, type: "boolean", description: "이 노드는 KB/MCP/조건 도구를 부르지 않아서 켜도 thread에 push하는 내용이 달라지지 않아요.", default: "false"},
   {name: "excludeFromConversationThread", required: false, type: "boolean", description: "체크하면 이 노드의 user/assistant turn을 워크플로우 thread에 push하지 않아요(opt-out).", default: "false"}
 ]} />
 
@@ -355,7 +357,7 @@ Multi Turn 모드에서 사용자 응답은 **무제한 대기**해요. 외부 c
 </Example>
 
 <Callout type="tip">
-스키마 검증에 실패하면 **최대 2회 재시도**하고, 이후에는 `error` 포트로 라우팅해요. 필드에 `enumValues`를 넣어 두면 LLM이 허용된 값 범위 안에서 답하도록 강제할 수 있어요.
+스키마 검증에 실패하면 **최대 2회 재시도**하고, 이후에는 `error` 포트로 라우팅해요. 토큰 한도나 정책 차단 등으로 끝까지 나오지 않은 답은 쓰지 않고 `LLM_RESPONSE_INVALID` 로 `error` 포트에 보내요. Single Turn 은 이때도 먼저 재시도하고, Multi Turn 은 바로 보내요. 필드에 `enumValues`를 넣어 두면 LLM이 허용된 값 범위 안에서 답하도록 강제할 수 있어요.
 </Callout>
 
 <Callout type="warn">

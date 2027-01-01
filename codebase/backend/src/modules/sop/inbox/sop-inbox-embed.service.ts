@@ -3,7 +3,10 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { errorMessage } from '../../../common/utils/error-message';
 import { LlmService } from '../../llm/llm.service';
+import { extractRetryAfterMs } from '../../../shared/utils/retry-after';
+import { retryWithBackoff } from '../../../shared/utils/retry-with-backoff.util';
 import { sanitizeLlmErrorMessage } from '../../llm/utils/sanitize-error.util';
+import { withAbortTimeout } from '../../llm/utils/with-timeout.util';
 import { isUsableEmbeddingBatch } from '../book/procedure-book-approval-inputs';
 import type { SopInboxEmbedResultDto } from './dto/responses/sop-inbox-response.dto';
 import { SopInboxBooks, type SopInboxUsableEmbedding } from './sop-inbox-books';
@@ -20,8 +23,10 @@ import {
 
 /** 모델 호출 한 번에 싣는 글 수. `LlmService.embed` 가 나누는 크기와 같아서 호출마다 저장한다. */
 const TEXTS_PER_CALL = 20;
-/** 모델 호출 한 번의 시한. 100건을 다섯 번에 나눠 불러도 앞단 프록시가 흔히 쓰는 60초를 넘지 않는다. */
+/** 재시도를 합쳐 묶음 하나에 쓰는 시한. 100건을 다섯 번에 나눠 불러도 앞단 프록시가 흔히 쓰는 60초를 넘지 않는다. */
 const CALL_TIMEOUT_MS = 10_000;
+const CALL_MAX_RETRIES = 2;
+const CALL_RETRY_BASE_DELAY_MS = 1_000;
 
 /** 항목 원문의 임베딩 계산. 근거: NERV `CLE-SOP-INBOX` 「임베딩」. */
 @Injectable()
@@ -97,12 +102,23 @@ export class SopInboxEmbedService {
   ): Promise<number[][] | null> {
     try {
       // 실행 중의 고객 발화와 같은 입력 유형으로 만든다
-      const vectors: unknown[] = await this.llm.embed(
-        config,
-        texts,
-        setting.model,
-        { timeoutMs: CALL_TIMEOUT_MS, disableInnerRetry: true },
-        'query',
+      const call = (): Promise<unknown[]> =>
+        this.llm.embed(
+          config,
+          texts,
+          setting.model,
+          { timeoutMs: CALL_TIMEOUT_MS, disableInnerRetry: true },
+          'query',
+        );
+      const vectors = await withAbortTimeout(
+        (signal) =>
+          retryWithBackoff(call, {
+            signal,
+            maxRetries: CALL_MAX_RETRIES,
+            baseDelayMs: CALL_RETRY_BASE_DELAY_MS,
+            minDelayMs: (err) => extractRetryAfterMs(err) ?? 0,
+          }),
+        CALL_TIMEOUT_MS,
       );
       if (isUsableEmbeddingBatch(vectors, texts.length)) return vectors;
       this.logger.warn('SOP inbox embedding returned unusable vectors');

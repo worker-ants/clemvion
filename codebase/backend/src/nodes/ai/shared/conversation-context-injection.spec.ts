@@ -303,9 +303,14 @@ describe('mapTurnsToChatMessages — per-source mapping', () => {
 
   it('ai_tool → tool role carrying toolCallId when present', () => {
     const out = mapTurnsToChatMessages([
+      turn({
+        source: 'ai_assistant',
+        text: '',
+        toolCalls: [{ id: 'call_1', name: 'kb_search', arguments: '{}' }],
+      }),
       turn({ source: 'ai_tool', text: 'tool-result', toolCallId: 'call_1' }),
     ]);
-    expect(out[0]).toMatchObject({
+    expect(out[1]).toMatchObject({
       role: 'tool',
       content: 'tool-result',
       toolCallId: 'call_1',
@@ -313,12 +318,123 @@ describe('mapTurnsToChatMessages — per-source mapping', () => {
     });
   });
 
-  it('ai_tool without toolCallId → tool role, no toolCallId key', () => {
+  it('결과가 없는 도구 호출과 호출이 없는 도구 결과는 뺀다', () => {
+    const call = (id: string) => ({ id, name: 'kb_search', arguments: '{}' });
     const out = mapTurnsToChatMessages([
-      turn({ source: 'ai_tool', text: 'tool-result' }),
+      // `lastN` 이 호출한 항목을 잘라 낸 결과
+      turn({ source: 'ai_tool', text: '앞 결과', toolCallId: 'call_0' }),
+      turn({ source: 'ai_tool', text: '번호 없음' }),
+      turn({
+        source: 'ai_assistant',
+        text: '찾아볼게요',
+        toolCalls: [call('call_1'), call('render_1')],
+      }),
+      turn({ source: 'ai_tool', text: '결과', toolCallId: 'call_1' }),
+      turn({
+        source: 'ai_assistant',
+        text: '표를 보여 드려요',
+        toolCalls: [call('render_2')],
+      }),
     ]);
-    expect(out[0]).toMatchObject({ role: 'tool', content: 'tool-result' });
-    expect('toolCallId' in out[0]).toBe(false);
+
+    expect(out).toEqual([
+      {
+        role: 'assistant',
+        content: '찾아볼게요',
+        toolCalls: [call('call_1')],
+        source: 'injected',
+      },
+      {
+        role: 'tool',
+        content: '결과',
+        toolCallId: 'call_1',
+        source: 'injected',
+      },
+      { role: 'assistant', content: '표를 보여 드려요', source: 'injected' },
+    ]);
+  });
+
+  describe('도구 호출과 결과의 짝', () => {
+    const call = (id: string) => ({ id, name: 'kb_search', arguments: '{}' });
+    const asks = (nodeId: string, text: string, ...ids: string[]) =>
+      turn({ nodeId, text, toolCalls: ids.map(call) });
+    const answers = (nodeId: string, text: string, toolCallId: string) =>
+      turn({ nodeId, source: 'ai_tool', text, toolCallId });
+    const shape = (turns: ConversationTurn[]) =>
+      mapTurnsToChatMessages(turns).map((m) => [
+        m.role,
+        m.content,
+        m.toolCalls?.map((c) => c.id) ?? m.toolCallId,
+      ]);
+
+    it('병렬 분기의 항목이 끼어도 결과를 그 호출 바로 뒤에 둔다', () => {
+      expect(
+        shape([
+          asks('a', 'A 호출', 'a_1', 'a_2'),
+          asks('b', 'B 호출', 'b_1'),
+          answers('a', 'A 결과 1', 'a_1'),
+          turn({ nodeId: 'c', source: 'ai_user', text: 'C 질문' }),
+          answers('b', 'B 결과', 'b_1'),
+          answers('a', 'A 결과 2', 'a_2'),
+        ]),
+      ).toEqual([
+        ['assistant', 'A 호출', ['a_1', 'a_2']],
+        ['tool', 'A 결과 1', 'a_1'],
+        ['tool', 'A 결과 2', 'a_2'],
+        ['assistant', 'B 호출', ['b_1']],
+        ['tool', 'B 결과', 'b_1'],
+        ['user', 'C 질문', undefined],
+      ]);
+    });
+
+    it('라운드마다 같은 id 를 다시 써도 자기 결과와 짝짓는다', () => {
+      expect(
+        shape([
+          asks('a', '첫 호출', 'call_0'),
+          answers('a', '첫 결과', 'call_0'),
+          asks('a', '둘째 호출', 'call_0'),
+          answers('a', '둘째 결과', 'call_0'),
+          // 결과가 아직 없는 호출이 앞 라운드의 결과를 가져가지 않는다
+          asks('a', '셋째 호출', 'call_0'),
+        ]),
+      ).toEqual([
+        ['assistant', '첫 호출', ['call_0']],
+        ['tool', '첫 결과', 'call_0'],
+        ['assistant', '둘째 호출', ['call_0']],
+        ['tool', '둘째 결과', 'call_0'],
+        ['assistant', '셋째 호출', undefined],
+      ]);
+    });
+
+    it('결과를 기록하지 않은 호출과 id 가 같아도 가까운 호출에 짝짓는다', () => {
+      expect(
+        shape([
+          asks('a', '표시 도구', 'call_0'),
+          asks('a', '조회 도구', 'call_0'),
+          answers('a', '조회 결과', 'call_0'),
+        ]),
+      ).toEqual([
+        ['assistant', '표시 도구', undefined],
+        ['assistant', '조회 도구', ['call_0']],
+        ['tool', '조회 결과', 'call_0'],
+      ]);
+    });
+
+    it('병렬 분기 둘이 같은 id 를 쓰면 노드로 가른다', () => {
+      expect(
+        shape([
+          asks('a', 'A 호출', 'call_0'),
+          asks('b', 'B 호출', 'call_0'),
+          answers('a', 'A 결과', 'call_0'),
+          answers('b', 'B 결과', 'call_0'),
+        ]),
+      ).toEqual([
+        ['assistant', 'A 호출', ['call_0']],
+        ['tool', 'A 결과', 'call_0'],
+        ['assistant', 'B 호출', ['call_0']],
+        ['tool', 'B 결과', 'call_0'],
+      ]);
+    });
   });
 
   it('system → system role', () => {

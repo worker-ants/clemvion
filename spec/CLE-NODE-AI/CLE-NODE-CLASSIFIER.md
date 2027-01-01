@@ -2,19 +2,19 @@
 id: "CLE-NODE-CLASSIFIER"
 title: "텍스트 분류기 노드"
 type: "feature"
-version: 9
+version: 10
 status: "approved"
 requirements: ["REQ-CLASSIFY-001", "REQ-CLASSIFY-002", "REQ-CLASSIFY-003", "REQ-CLASSIFY-004", "REQ-CLASSIFY-005", "REQ-CLASSIFY-006", "REQ-CLASSIFY-007", "REQ-CLASSIFY-008", "REQ-CLASSIFY-009", "REQ-CLASSIFY-010", "REQ-CLASSIFY-011", "REQ-CLASSIFY-012", "REQ-CLASSIFY-013", "REQ-CLASSIFY-014", "REQ-CLASSIFY-015", "REQ-CLASSIFY-016", "REQ-CLASSIFY-017", "REQ-CLASSIFY-018", "REQ-CLASSIFY-019", "REQ-CLASSIFY-020"]
 basis_superseded: false
 parent: "CLE-NODE-AI"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI"]
 area: "CLE-NODE-AI"
-content_hash: "8a0e885faca70c9614475f23bdd04f8f5e5f033bb9b9bd993462e074e5962418"
+content_hash: "d7bb3dddb7817714b5f83f153329a4779d21b2bfddad9efc53d0d4c1d871c2d1"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-XZ601P"
 source_paths: ["spec/4-nodes/3-ai/2-text-classifier.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "7e8d3882038fd08445ae0e655853208d6087c9a99de7374f30e333cf5a11a387"
-etag: "sha256-d7318a238f73e37764dc9de6affa663e1d2833dac034a0e0e4019d41fa5383f0"
+mirror_sha256: "0f7d634f4fc613d570dd8f8a3cce18c6220b067628b39b147aee105437073b29"
+etag: "sha256-7831bd220f118c21be104822a4e44141f56b960f024089050f31cbfa939e10e0"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/3-ai/2-text-classifier.md`, `spec/4-nodes/3-ai/_product-overview.md` (§3.3), `spec/4-nodes/_product-overview.md` (§6.2) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -36,14 +36,14 @@ etag: "sha256-d7318a238f73e37764dc9de6affa663e1d2833dac034a0e0e4019d41fa5383f0"
 - REQ-CLASSIFY-008 WHEN `multiLabel` 이 `true` 면 THE SYSTEM SHALL 매칭된 카테고리 포트를 모두 배열로 돌려준다(fan-out).
 - REQ-CLASSIFY-009 IF 어떤 카테고리에도 매칭되지 않으면 THE SYSTEM SHALL `fallback` 포트로 보낸다.
 - REQ-CLASSIFY-010 WHEN `includeEvidence` 가 `true` 면 THE SYSTEM SHALL 입력에서 발췌한 분류 근거를 최대 20개, 항목당 200자 이하로 싣는다.
-- REQ-CLASSIFY-011 IF LLM 응답 JSON 파싱에 실패하면 THE SYSTEM SHALL 카테고리 이름 부분 문자열 매칭으로 대신 분류한다.
-- REQ-CLASSIFY-012 IF LLM 호출이 노드 취소가 아닌 예외를 던지면 THE SYSTEM SHALL `error` 포트로 `LLM_CALL_FAILED` 를 보낸다. 노드 취소로 끝난 호출은 REQ-CLASSIFY-020 을 따른다.
+- REQ-CLASSIFY-011 IF 끝까지 나온 LLM 응답의 JSON 파싱에 실패하면 THE SYSTEM SHALL 카테고리 이름 부분 문자열 매칭으로 대신 분류한다.
+- REQ-CLASSIFY-012 IF LLM 호출이 노드 취소가 아닌 예외를 던지거나 불완전한 답을 주면 THE SYSTEM SHALL `error` 포트로 각각 `LLM_CALL_FAILED`·`LLM_RESPONSE_INVALID` 를 보낸다. 노드 취소로 끝난 호출은 REQ-CLASSIFY-020 을 따른다.
 - REQ-CLASSIFY-013 IF provider 가 429 를 돌려주면 THE SYSTEM SHALL `LLM_RATE_LIMIT` 을 `retryable: true` 로 보낸다.
 - REQ-CLASSIFY-014 IF 카테고리 `id` 가 없거나 비었거나 slug 형식이 아니면 THE SYSTEM SHALL 인덱스 기반 포트 ID `class_${i}` 를 쓴다.
 - REQ-CLASSIFY-015 IF 카테고리 `name`·`id` 가 시스템 포트 예약어와 같거나 카테고리 간 `id` 가 겹치거나 `name` 이 `__none__` 이면 THE SYSTEM SHALL 설정을 거부한다.
 - REQ-CLASSIFY-016 IF 카테고리가 비었거나 `inputField` 가 비었거나 모델이 설정되지 않았으면 THE SYSTEM SHALL 캔버스 경고를 내고 실행 전 검증에서 거부한다.
 - REQ-CLASSIFY-017 WHEN `contextScope` 가 `none` 이 아니면 THE SYSTEM SHALL 분류 LLM 호출 직전에 대화 스레드를 주입한다.
-- REQ-CLASSIFY-018 WHEN `error` 포트로 끝나면 THE SYSTEM SHALL `details.originalInput` 을 500자로 잘라 싣고 토큰 필드를 `0` 으로 채운다.
+- REQ-CLASSIFY-018 WHEN `error` 포트로 끝나면 THE SYSTEM SHALL `details.originalInput` 을 500자로 잘라 싣고 토큰 필드를 늘 싣는다(응답을 받지 못했으면 `0`).
 - REQ-CLASSIFY-019 WHEN 캔버스에 노드를 그리면 THE SYSTEM SHALL `{model} · {N} categories` 요약을 보인다.
 - REQ-CLASSIFY-020 IF 노드 취소 신호(`context.abortSignal`)가 켜진 뒤 LLM 호출이 실패하면 THE SYSTEM SHALL `error` 포트로 보내지 않고 `AbortError` 로 엔진에 다시 던진다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무) 규칙 3).
 
@@ -106,7 +106,7 @@ etag: "sha256-d7318a238f73e37764dc9de6affa663e1d2833dac034a0e0e4019d41fa5383f0"
 |------|-------|------|---------|------|
 | `<category.id>` 또는 `class_${i}` | `<category.name>` | data | true | 카테고리별 동적 포트. `category.id` 가 있으면 그대로 쓰고, 없거나 비었거나 slug 형식이 아니면 `class_0`·`class_1` 같은 인덱스 포트를 쓴다. resolver 와 핸들러가 같은 규칙으로 만든다([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 6) |
 | `fallback` | Fallback | data | false | 어느 카테고리에도 맞지 않을 때(단일 레이블: LLM 이 `__none__` 을 돌려주거나 매칭 실패, 다중 레이블: 빈 배열) |
-| `error` | Error | error | false | LLM API 에러, 타임아웃, rate limit 등. 노드 취소는 이 포트로 보내지 않는다(REQ-CLASSIFY-020) |
+| `error` | Error | error | false | LLM API 에러, 타임아웃, rate limit, 불완전한 답 등. 노드 취소는 이 포트로 보내지 않는다(REQ-CLASSIFY-020) |
 
 - 다중 레이블이면 매칭된 카테고리 포트가 동시에 켜져 `port: string[]`(fan-out, Principle 5)로 돌려준다. 단일 레이블은 늘 단일 포트(`port: string`)다.
 - `validateTextClassifierConfig` 는 카테고리 `name`·`id` 가 시스템 포트 예약어 `RESERVED_PORT_WORDS`(`out`·`error`·`default`·`done`·`user_ended`·`max_turns`·`completed`·`fallback`·`continue`·`handoff`, 10개)와 같거나 카테고리 간 `id` 가 겹치면 거부한다.
@@ -122,9 +122,9 @@ etag: "sha256-d7318a238f73e37764dc9de6affa663e1d2833dac034a0e0e4019d41fa5383f0"
 3. **옵션 필드**: `includeConfidence`·`includeEvidence` 가 `true` 면 응답 스키마에 `confidence: number`·`evidence: string[]` 를 더하고 시스템 프롬프트에 필드 설명을 넣는다.
 4. **대화 맥락 주입**: `contextScope ≠ none` 이면 `injectConversationContext()` 로 자기 노드 턴을 뺀 스레드를 `contextInjectionMode` 에 따라 messages 앞이나 시스템 프롬프트 뒤에 붙인다. `none`(기본)이면 바뀌지 않는다.
 5. **LLM 호출**: `LlmService.chat` 을 부르고 `context.abortSignal` 을 `signal` 로 넘긴다. 노드 설정에는 temperature · max_tokens 가 없어 모델 설정의 기본 파라미터를 쓴다([모델 설정 기본 파라미터 채우기](../CLE-AI/CLE-AI-LLM-SERVICE.md#모델-설정-기본-파라미터-채우기)). 호출이 실패하면 catch 첫 줄에서 `rethrowIfNodeCancelled` 로 노드 취소인지 먼저 가른다.
-    - 노드 취소: `context.abortSignal.aborted` 가 참이면 에러 이름과 상관없이 노드 취소로 본다. 에러 이름이 `AbortError` 면 그대로 던지고, 아니면 이름이 `AbortError` 인 새 에러로 감싸 원래 에러를 `cause` 로 남기고 던진다(Anthropic·OpenAI SDK 의 `APIUserAbortError` 는 `name` 이 `'Error'` 라 그대로 두면 엔진이 취소로 분류하지 못한다). 엔진은 노드 실행을 `cancelled` 로 기록하고 `output_data` 를 쓰지 않는다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19). 노드는 어느 출력 포트로도 보내지 않는다.
+    - 노드 취소: `context.abortSignal.aborted` 가 참이면 에러 이름과 상관없이 노드 취소로 보고 이름이 `AbortError` 인 에러로 던진다(다른 이름이면 감싸고 원래 에러를 `cause` 로 남긴다). 엔진은 노드 실행을 `cancelled` 로 기록하고 `output_data` 를 쓰지 않는다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19). 노드는 어느 출력 포트로도 보내지 않는다.
     - 그 밖의 실패: 신호가 없거나 열려 있으면 노드 자신의 실패다. `error` 포트로 `LLM_CALL_FAILED` 를 보낸다(429 는 `LLM_RATE_LIMIT`). 프로바이더 SDK 요청 타임아웃은 노드 취소 신호를 켜지 않으므로 여기에 든다.
-6. **응답 파싱**: JSON 응답을 파싱한다. 실패하면 카테고리 이름 부분 문자열 매칭으로 대신한다. 이 경우에도 지정 id 라우팅은 유지한다.
+6. **응답 파싱**: [불완전한 답](../CLE-AI/CLE-AI-LLM-IFACE.md#응답-종료-사유)이면 내용을 읽지 않고 `error` 포트로 `LLM_RESPONSE_INVALID` 를 보낸다. 빈 답도 같고 대화 스레드에 쌓지 않는다. 끝까지 나온 답이면 JSON 으로 파싱한다. 실패하면 카테고리 이름 부분 문자열 매칭으로 대신한다. 이 경우에도 지정 id 라우팅은 유지한다.
 7. **결과 처리**
     - 단일 레이블: `category` 미반환·`__none__`·정의되지 않은 카테고리면 `port: 'fallback'`, `result.category: null`. 성공이면 `port: '<category.id>'` 또는 `class_${i}`.
     - 다중 레이블: 매칭된 카테고리 포트 배열(`['class_0', 'class_1', …]`). 매칭이 없으면 `port: 'fallback'`, `result.categories: []`.
@@ -288,17 +288,17 @@ etag: "sha256-d7318a238f73e37764dc9de6affa663e1d2833dac034a0e0e4019d41fa5383f0"
 |------|------|------|------|
 | `output.error.code` | String | 핸들러 반환 | `UPPER_SNAKE_CASE`. 아래 에러 코드 표 |
 | `output.error.message` | String | 핸들러 반환 | 사람이 읽는 메시지(provider 원문, 국제화 없음). 화면용 정리는 호출자가 한다 |
-| `output.error.details.retryable` | boolean | 핸들러 반환 | [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 LLM 계열 필수 필드. 이 문서의 원문 정의는 `LLM_CALL_FAILED`(타임아웃·5xx)·`LLM_RATE_LIMIT`(429) 은 `true`, 인증 실패(401·403)는 `false` 다. 정의가 갈린다. [미결 사항](#미결-사항) 참조 |
+| `output.error.details.retryable` | boolean | 핸들러 반환 | [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 의 LLM 계열 필수 필드. 이 문서의 원문 정의는 `LLM_CALL_FAILED`(타임아웃·5xx)·`LLM_RATE_LIMIT`(429) 은 `true`, 인증 실패(401·403)와 `LLM_RESPONSE_INVALID` 는 `false` 다. 정의가 갈린다. [미결 사항](#미결-사항) 참조 |
 | `output.error.details.retryAfterSec` | number? | 핸들러 반환 | provider 가 `Retry-After` 로 알린 권장 대기(초, 올림). `retryable === true` 이고 0 보다 클 때만 싣는다. 상한은 없다([근거](CLE-NODE-AGENT-ERROR.md#대기-시간-상한은-다시-시도할-수-있는-경로에만-둔다)) |
 | `output.error.details.originalInput` | String | 핸들러 반환 | LLM 에 넣은 입력. `truncateForErrorDetails` 로 500자로 자른다(PII·대용량 방지) |
 | `meta.durationMs` | number | 핸들러 반환 | `execute()` 진입부터 catch 진입 직전까지. 성공 경로와 같은 기준 |
 | `meta.model` | String | 핸들러 반환 | 부르려던 모델 ID(`config.model` 또는 `llmConfig.defaultModel`) |
-| `meta.{inputTokens, outputTokens, totalTokens}` | number | 핸들러 반환 | 응답을 못 받아 모두 `0`(표현식이 `undefined` 를 받지 않게 명시) |
-| `meta.llmCalls` | Array | 핸들러 반환 | 실패한 호출 기록(`responsePayload: null`, `durationMs` 포함) |
+| `meta.{inputTokens, outputTokens, totalTokens}` | number | 핸들러 반환 | 응답을 못 받으면 모두 `0`(표현식이 `undefined` 를 받지 않게 명시). 불완전한 답은 그 호출의 사용량 |
+| `meta.llmCalls` | Array | 핸들러 반환 | 실패한 호출 기록(`responsePayload: null`, `durationMs` 포함). 불완전한 답이면 받은 응답을 싣는다 |
 | `port` | `'error'` | 핸들러 반환 | |
 | `status` | `'ended'` | 핸들러 반환 | |
 
-JSON 파싱에 실패하면 부분 문자열 대체 매칭으로 회복하므로 `LLM_RESPONSE_INVALID` 는 나지 않는다. 대체 매칭에도 실패하면 `fallback` 케이스(`category: null`)로 정상 종료한다. `error` 포트는 LLM API 호출 자체의 예외만 받는다. 노드 취소 신호가 켜진 뒤 실패한 호출은 실행 로직 5단계대로 `cancelled` 로 끝나 이 절의 출력이 생기지 않는다(REQ-CLASSIFY-020). 프로바이더 SDK 요청 타임아웃은 `LLM_CALL_FAILED` 로 이 포트에 온다.
+끝까지 나온 답의 JSON 파싱 실패는 부분 문자열 대체 매칭으로 회복한다. 대체 매칭에도 실패하면 `fallback` 케이스(`category: null`)로 정상 종료한다. 노드 취소는 이 절의 출력을 만들지 않는다(REQ-CLASSIFY-020).
 
 표현식 접근 예: `$node["Intent"].output.error.code` → `"LLM_CALL_FAILED"`, `$node["Intent"].port` → `"error"`.
 
@@ -308,7 +308,7 @@ JSON 파싱에 실패하면 부분 문자열 대체 매칭으로 회복하므로
 |------|------|-----------|------|
 | `LLM_CALL_FAILED` | LLM provider 호출 실패 | 네트워크·타임아웃·5xx·SDK 예외. 노드 취소 신호가 켜진 뒤의 실패는 빠진다(REQ-CLASSIFY-020) | 실행 중(`error` 포트) |
 | `LLM_RATE_LIMIT` | provider 429 | rate limit. `details.retryable: true`. `retryAfterSec` 은 위 표를 따른다 | 실행 중(`error` 포트) |
-| `LLM_RESPONSE_INVALID` | 응답 형식 에러 | JSON 파싱과 부분 문자열 대체가 모두 실패. 지금은 대체로 회복해 나지 않는 예약 코드다 | 실행 중 |
+| `LLM_RESPONSE_INVALID` | 쓸 수 없는 응답 | 불완전한 답(종료 사유 `length`·`content_filter`·`other`). `details.retryable: false` | 실행 중(`error` 포트) |
 
 노드 취소는 이 표의 코드를 쓰지 않는다. 엔진이 `NodeExecution.error` 에 `{ code: 'AbortError', message }` 를 남긴다([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19).
 
@@ -325,12 +325,12 @@ JSON 파싱에 실패하면 부분 문자열 대체 매칭으로 회복하므로
 
 ## 캔버스 요약
 
-[AI 노드 공통](CLE-NODE-AI-COMMON.md) 의 텍스트 분류기 형식 `{model} · {N} categories`(예: `gpt-4o-mini · 3 categories`)를 `textClassifierNodeMetadata.summaryTemplate`(`{{model}} · {{categories.length}} categories`)으로 렌더한다(`node-config-summary.ts` 의 `getConfigSummary` → `renderSummaryTemplate(def.summaryTemplate, config)`). AI 노드 중 요약이 구현된 노드는 이 노드와 [SOP 에이전트 노드](CLE-NODE-SOP.md)다.
+[AI 노드 공통](CLE-NODE-AI-COMMON.md) 의 텍스트 분류기 형식 `{model} · {N} categories`(예: `gpt-4o-mini · 3 categories`)를 `textClassifierNodeMetadata.summaryTemplate`(`{{model}} · {{categories.length}} categories`)으로 렌더한다(`node-config-summary.ts` 의 `getConfigSummary` → `renderSummaryTemplate(def.summaryTemplate, config)`).
 
 ## 미결 사항
 
 - **인증 실패(401·403)의 재시도 가능 분류**: 이 문서의 원문과 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 은 인증 실패를 `retryable: false` 로 정한다. 현재 핸들러(`text-classifier.handler.ts` 의 LLM 호출 catch 에서 `isLlmRateLimit` 로 코드를 가르는 블록)는 `LLM_CALL_FAILED` 를 늘 `retryable: true` 로 채운다. 정보 추출기는 문서부터 늘 `true` 다. AI 노드 전체 쟁점은 [AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항에 있다. 문서와 코드 중 어느 쪽에 맞출지 결정 필요.
-- **에러 출력의 `meta` 와 `llmCalls` 형태**: 이 노드는 에러 때 토큰을 `0` 으로 채우고 `turnDebug` 대신 평면 `meta.llmCalls` 를 쓴다. 공통 규약에 없는 형태다. [AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항 참조.
+- **에러 출력의 `meta` 와 `llmCalls` 형태**: 이 노드는 호출이 실패하면 토큰을 `0` 으로 채우고 `turnDebug` 대신 평면 `meta.llmCalls` 를 쓴다. 공통 규약에 없는 형태다. [AI 노드 공통](CLE-NODE-AI-COMMON.md) 미결 사항 참조.
 
 ## 구현 위치
 
@@ -345,6 +345,12 @@ JSON 파싱에 실패하면 부분 문자열 대체 매칭으로 회복하므로
 
 이 노드는 공통 규약을 그대로 따른다. 출력 묶음·토큰 회계·대화 맥락 설정·시스템 컨텍스트 접두의 결정 근거는 [AI 노드 공통](CLE-NODE-AI-COMMON.md) 에 있다.
 
+### 불완전한 답은 에러로 끝낸다
+
+결정일: 2027-01-01
+
+잘린 답은 틀린 분류로, 막힌 빈 답은 `fallback` 으로 나갔다. 다시 보내도 결과가 같기 쉬워 재시도하지 않는다. 이제 `error` 연결선이 없으면 워크플로우가 멈춘다(`CLE-T-X9Q4JW`).
+
 ### 메모리 전략이 없는 이유
 
 단일 턴·무상태 분류기라 회수할 이전 실행 사실도 저장할 추출 사실도 없다. 그래서 에이전트 메모리 대상에서 빼고 대화 맥락 설정(수동 주입)만 둔다.
@@ -357,11 +363,11 @@ JSON 파싱에 실패하면 부분 문자열 대체 매칭으로 회복하므로
 
 결정일: 2026-10-31
 
-[노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무) 규칙 3 은 노드 취소 신호로 생긴 취소를 노드가 `AbortError` 로 엔진에 던진다고 정한다. 이 문서는 LLM 호출의 모든 예외를 `error` 포트의 `LLM_CALL_FAILED` 로 보낸다고 적었고 핸들러도 그렇게 했다. 그래서 Parallel 의 cancel-others-on-fail 로 멈춘 분기가 `cancelled` 로 끝나지 않고 에러 포트로 라우팅돼 하류 노드를 실행했다.
+[노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#노드-핸들러-의무) 규칙 3 은 취소를 노드가 `AbortError` 로 엔진에 던진다고 정한다. 전에는 LLM 호출의 모든 예외를 `LLM_CALL_FAILED` 로 보냈다. 그래서 Parallel 의 cancel-others-on-fail 로 멈춘 분기가 `cancelled` 로 끝나지 않고 에러 포트로 라우팅돼 하류 노드를 실행했다.
 
 `error` 포트 원칙은 노드 자신의 실패를 한 경로로 모으는 규칙이다. 노드 취소는 [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류) 규칙 19 의 중단이라 이 원칙의 범위 밖이다. [노드 에러 처리 정책](../CLE-NODE/CLE-NODE-ERROR.md#1-에러-처리-정책-다섯-가지) 도 노드 취소에는 에러 처리 정책을 적용하지 않고 엔진이 `AbortError` 를 실패로 보지 않는다고 정한다.
 
 - 채택: 노드 취소 신호가 켜진 뒤 실패한 호출은 `AbortError` 로 엔진에 다시 던진다. 엔진이 노드 실행을 `cancelled` 로 기록하고 출력을 쓰지 않는다.
-- 기각: 취소도 `LLM_CALL_FAILED` 로 보낸다. 취소된 분기의 일이 하류에서 계속된다. 2026-10-31 까지의 방식이다.
+- 기각: 취소도 `LLM_CALL_FAILED` 로 보낸다. 취소된 분기의 일이 하류에서 계속된다.
 
-취소 판정은 에러 이름이 아니라 노드 취소 신호로 한다. provider SDK 마다 끊긴 요청에 던지는 에러의 이름이 다르기 때문이다. 판정 기준의 근거는 [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#rationale) Rationale 의 2026-10-31 항목에 있다. 프로바이더 SDK 요청 타임아웃은 노드 자신의 실패(`LLM_CALL_FAILED`, `retryable: true`)다.
+취소 판정은 에러 이름이 아니라 노드 취소 신호로 한다. provider SDK 마다 끊긴 요청에 던지는 에러의 이름이 다르기 때문이다. 판정 기준의 근거는 [노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md#rationale) Rationale 의 2026-10-31 항목에 있다.

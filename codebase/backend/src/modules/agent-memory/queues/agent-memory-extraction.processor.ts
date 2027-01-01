@@ -1,6 +1,18 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Logger } from '@nestjs/common';
+import {
+  InjectQueue,
+  OnWorkerEvent,
+  Processor,
+  WorkerHost,
+} from '@nestjs/bullmq';
+import { Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { Queue } from 'bullmq';
 import type { Job } from 'bullmq';
+import { errorMessage } from '../../../common/utils/error-message';
+import { sanitizeLastErrorMessage } from '../../../shared/utils/sanitize-error-message';
+import {
+  incompleteReplyError,
+  isIncompleteReply,
+} from '../../llm/incomplete-reply';
 import { LlmService } from '../../llm/llm.service';
 import { AgentMemoryService } from '../agent-memory.service';
 import {
@@ -16,22 +28,68 @@ import {
  *
  * 핸들러(hot path) 가 enqueue 한 turn 스냅샷을 소비해:
  *  1. transcript 렌더 → 추출 LLM 콜 (LlmService.chat, 노드 llmConfigId/model 재사용)
- *  2. JSON 배열 파싱 (실패 graceful — 빈 배열)
+ *  2. JSON 배열 파싱 (실패 graceful — 빈 배열). 끝까지 나오지 않은 답은 파싱하지 않고 던진다
  *  3. `AgentMemoryService.saveMemories` 로 content 단위 사실 저장
  *
  * turns 가 비었거나 transcript 가 비었거나 추출 결과가 없으면 no-op. 추출
- * 실패는 로그 + throw (BullMQ 기본 재시도 정책). hot path 와 완전히 분리된
+ * 실패는 throw 한다. 재시도 횟수와 간격은 작업을 넣는 `AgentMemoryService.scheduleExtraction` 이 정한다. hot path 와 완전히 분리된
  * 경로이므로 여기서의 실패/지연은 응답 latency 에 영향을 주지 않는다.
  */
 @Processor(AGENT_MEMORY_EXTRACTION_QUEUE, { concurrency: 2 })
-export class AgentMemoryExtractionProcessor extends WorkerHost {
+export class AgentMemoryExtractionProcessor
+  extends WorkerHost
+  implements OnApplicationBootstrap
+{
   private readonly logger = new Logger(AgentMemoryExtractionProcessor.name);
 
   constructor(
     private readonly llmService: LlmService,
     private readonly agentMemoryService: AgentMemoryService,
+    @InjectQueue(AGENT_MEMORY_EXTRACTION_QUEUE)
+    private readonly queue: Queue<AgentMemoryExtractionJob>,
   ) {
     super();
+  }
+
+  /** Redis 응답을 기다리느라 부팅이 늦어지지 않게 결과를 기다리지 않는다. */
+  onApplicationBootstrap(): void {
+    void this.removeFailedJobs();
+  }
+
+  /**
+   * 이 큐의 작업 id 는 범위마다 하나다. 실패한 작업이 남아 있으면 같은 범위의 새 작업이 등록되지 않으므로
+   * 워커가 뜰 때 모두 지운다. 지금 넣는 작업은 `removeOnFail` 로 스스로 지워지므로 그 옵션 없이 들어간 예전
+   * 작업이 대상이다. 여러 워커가 함께 떠도 남은 것만 지운다.
+   */
+  private async removeFailedJobs(): Promise<void> {
+    try {
+      const removed = await this.queue.clean(0, 0, 'failed');
+      this.logger.log(`실패한 메모리 추출 작업 ${removed.length}건을 지웠다`);
+    } catch (err) {
+      const reason = errorMessage(err);
+      this.logger.warn(
+        `실패한 메모리 추출 작업을 지우지 못했다: ${sanitizeLastErrorMessage(reason)}`,
+      );
+    }
+  }
+
+  /**
+   * 더 시도하지 않는 작업만 남긴다. 그 구간의 추출은 포기한다. 대화 본문은 적지 않는다.
+   *
+   * 멈춘 작업으로 판정되면 시도 횟수가 남아도 포기하므로 횟수를 세지 않고 `finishedOn` 을 본다.
+   */
+  @OnWorkerEvent('failed')
+  onFailed(job: Job<AgentMemoryExtractionJob> | undefined, err: Error): void {
+    const reason = sanitizeLastErrorMessage(errorMessage(err));
+    if (!job) {
+      this.logger.warn(`메모리 추출 실패 (작업 정보 없음): ${reason}`);
+      return;
+    }
+    if (!job.finishedOn) return;
+    this.logger.warn(
+      `메모리 추출을 포기한다 — workspace=${job.data?.workspaceId} scope=${job.data?.scopeKey} ` +
+        `attempt=${job.attemptsMade}/${job.opts?.attempts ?? 1}: ${reason}`,
+    );
   }
 
   async process(job: Job<AgentMemoryExtractionJob>): Promise<void> {
@@ -78,6 +136,10 @@ export class AgentMemoryExtractionProcessor extends WorkerHost {
       temperature: 0,
       responseFormat: 'json',
     });
+
+    if (isIncompleteReply(result.finishReason)) {
+      throw incompleteReplyError(result.finishReason);
+    }
 
     const facts = parseExtractionResponse(result.content);
     if (facts.length === 0) return;

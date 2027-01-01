@@ -71,7 +71,10 @@ export function classifySopLlmError(err: unknown): SopLlmErrorClass {
   if (status === 429) return of('rate_limit');
   if (status === 401 || status === 403) return of('auth');
   if (status === 408) return of('timeout');
-  if (status !== undefined && status >= 500) return of('unavailable');
+  // 409 는 모델 SDK 도 다시 보내는 일시 충돌이다
+  if (status === 409 || (status !== undefined && status >= 500)) {
+    return of('unavailable');
+  }
   if (status !== undefined && status >= 400) return of('invalid_request');
 
   if (

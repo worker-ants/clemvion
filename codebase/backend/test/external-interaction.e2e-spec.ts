@@ -729,7 +729,7 @@ describe('External Interaction API (e2e)', () => {
     const executionId = randomUUID();
     const thread = {
       id: 'default',
-      nextSeq: 1,
+      nextSeq: 2,
       totalChars: 40,
       turns: [
         {
@@ -737,9 +737,20 @@ describe('External Interaction API (e2e)', () => {
           nodeId,
           nodeLabel: 'Agent',
           nodeType: 'ai_agent',
-          source: 'ai_tool',
+          source: 'ai_assistant',
           text: 'called with Authorization: Bearer sk-E2E-THREAD-LEAK',
           timestamp: '2026-07-10T00:00:00.000Z',
+          toolCalls: [{ id: 'e2e-call', name: 'kb_search', arguments: '{}' }],
+        },
+        {
+          seq: 1,
+          nodeId,
+          nodeLabel: 'Agent',
+          nodeType: 'ai_agent',
+          source: 'ai_tool',
+          text: 'e2e-tool-result',
+          timestamp: '2026-07-10T00:00:01.000Z',
+          toolCallId: 'e2e-call',
         },
       ],
     };
@@ -789,6 +800,10 @@ describe('External Interaction API (e2e)', () => {
     expect(wire).toContain('***');
     // 비-secret 은 보존 (마스킹이 구조를 깨지 않음).
     expect(wire).toContain('msg');
+    // 대화 스레드에는 도구 항목이 없다.
+    expect(res.body.data.context.conversationThread.turns).toHaveLength(1);
+    expect(wire).not.toContain('e2e-tool-result');
+    expect(wire).not.toContain('e2e-call');
     // AI 노드의 config 는 키째 없고, 대화 기록에서는 system 항목만 빠진다.
     const nodeOutput = res.body.data.context.nodeOutput;
     expect(Object.keys(nodeOutput)).not.toContain('config');

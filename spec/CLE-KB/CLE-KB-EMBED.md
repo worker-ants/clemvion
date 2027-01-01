@@ -2,19 +2,19 @@
 id: "CLE-KB-EMBED"
 title: "문서 임베딩"
 type: "feature"
-version: 3
+version: 4
 status: "approved"
 requirements: ["REQ-EMBED-001", "REQ-EMBED-002", "REQ-EMBED-003", "REQ-EMBED-004", "REQ-EMBED-005", "REQ-EMBED-006", "REQ-EMBED-007", "REQ-EMBED-008", "REQ-EMBED-009", "REQ-EMBED-010", "REQ-EMBED-011", "REQ-EMBED-012", "REQ-EMBED-013", "REQ-EMBED-014", "REQ-EMBED-015", "REQ-EMBED-016", "REQ-EMBED-017", "REQ-EMBED-018", "REQ-EMBED-019", "REQ-EMBED-020", "REQ-EMBED-021", "REQ-EMBED-022", "REQ-EMBED-023", "REQ-EMBED-024", "REQ-EMBED-025", "REQ-EMBED-026", "REQ-EMBED-027", "REQ-EMBED-028", "REQ-EMBED-029", "REQ-EMBED-030", "REQ-EMBED-031", "REQ-EMBED-032", "REQ-EMBED-033", "REQ-EMBED-034", "REQ-EMBED-035", "REQ-EMBED-036", "REQ-EMBED-037", "REQ-EMBED-038", "REQ-EMBED-039", "REQ-EMBED-040"]
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "097edc0f74bca543a42461091662260bb2c921a1cc12a6b0f9b79c93e4cec3cc"
+content_hash: "4f52c375dbc2d52c4f25e7a553620597ab20e5691d8071f7c65c801e79962b68"
 read_as: "approved_fallback"
-task: "CLE-T-VF6WE6"
+task: "CLE-T-XZ601P"
 source_paths: ["spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md", "spec/5-system/8-embedding-pipeline.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "28e9fc04b8c75b7b257e0edfe58985440ad5372f2ba1cfd6317d4cc9d0d8b2d7"
-etag: "sha256-6d9274905d017bef746ad1d79aa69dc9d8628976cd213fe62b9b6136d35a7e88"
+mirror_sha256: "51d0abf5a3e0a80749e51a80a1c0ac10448e07b9a2fc48d9086a2e3debd77296"
+etag: "sha256-0ed2a4f760ba6597e97029e02a6fc4e875d17fa3b1cdf1eb82c69d34ad861bd9"
 ---
 > 구현 상태: 구현됨 (문서 수정 시 자동 재임베딩만 미구현) · 원문: `spec/5-system/8-embedding-pipeline.md`, `spec/data-flow/6-knowledge-base.md` (§1.2·§1.5·§3.1), `spec/4-nodes/3-ai/_product-overview.md` (§3.5 KB-VE, §4 기술 결정, §5 NF-AI-02·NF-AI-06), `spec/4-nodes/4-integration/_product-overview.md` (§3.3 KB-VE) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -61,7 +61,7 @@ etag: "sha256-6d9274905d017bef746ad1d79aa69dc9d8628976cd213fe62b9b6136d35a7e88"
 - REQ-EMBED-024 WHEN 전체 재임베딩의 마지막 문서 작업이 끝나 대기 중·처리 중 문서가 0건이면 THE SYSTEM SHALL 재처리 잠금을 `idle` 로 되돌린다.
 - REQ-EMBED-025 IF 전체 재임베딩을 요청한 지식 저장소에 문서가 없으면 THE SYSTEM SHALL 잠금을 바로 `idle` 로 되돌린다.
 - REQ-EMBED-026 WHEN 배치 임베딩 호출이 60초 안에 응답하지 않으면 THE SYSTEM SHALL 그 호출을 실패로 처리한다.
-- REQ-EMBED-027 IF 타임아웃·5xx·네트워크·429 같은 일시 오류가 나면 THE SYSTEM SHALL 상태를 재시도 중(`error`)으로 두고 1초·4초·16초 간격으로 최대 3번 다시 시도한다.
+- REQ-EMBED-027 IF 타임아웃·5xx·네트워크·429·408·409 같은 일시 오류가 나면 THE SYSTEM SHALL 상태를 재시도 중(`error`)으로 두고 1초·4초·16초 간격으로 최대 3번 다시 시도한다.
 - REQ-EMBED-028 IF 401·403·422 같은 4xx, 차원 불일치, 빈 벡터가 나거나 문서를 읽지 못하면 THE SYSTEM SHALL 재시도하지 않고 바로 실패로 끝낸다.
 - REQ-EMBED-029 WHEN 두 번째 이후 시도를 시작하면 THE SYSTEM SHALL 재임베딩 모드(`reEmbed=true`)를 강제해 앞 시도가 남긴 청크를 지우고 다시 처리한다.
 - REQ-EMBED-030 WHEN 임베딩이 성공하면 THE SYSTEM SHALL 재시도 횟수(`embedding_retry_count`)를 0 으로, 에러 메시지(`embedding_error_message`)를 NULL 로 되돌린다.

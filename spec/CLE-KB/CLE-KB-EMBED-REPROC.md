@@ -2,19 +2,19 @@
 id: "CLE-KB-EMBED-REPROC"
 title: "문서 임베딩 — 재임베딩과 실패 처리"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-EMBED"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-EMBED"]
 area: "CLE-KB"
-content_hash: "6b0ee32407ef324159e6652c18e314656124baab02751e7810508752e05eb6d4"
+content_hash: "2c99f6faef33fb7883ed006840544d497d124728021229fca9f356eb6758f9f7"
 read_as: "approved_fallback"
-task: "CLE-T-VF6WE6"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "c7493531a4171c248e4587742105913803ca3daa6a4881d34d4d5acd80a07646"
-etag: "sha256-48a612f77625807e2ba92c3f9bd8fee0eca83312bdbfa339bf2028aeae97393e"
+mirror_sha256: "0075baf85c4252c2c3b625a49bc10add6bb70f5525ba3b0c4b0a41df221ff75d"
+etag: "sha256-4ac143ddba4969635b4b446ff26da8cfe9f88deee676684be9fb0b20e9b5c1b2"
 ---
 > 원문 · 구현 상태: [문서 임베딩](CLE-KB-EMBED.md) 머리 줄과 같다 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -69,7 +69,7 @@ Graph RAG 지식 저장소는 재임베딩한 문서의 그래프 추출도 이�
 ### 자동 재시도
 
 - 배치 임베딩 호출마다 60초 타임아웃(`withTimeout(60_000)`)을 건다.
-- 문서 단위로 `retryWithBackoff(maxRetries=3, baseDelayMs=1_000)` 를 쓴다. 타임아웃, 5xx, 네트워크, 429 같은 일시 오류는 1초, 4초, 16초 간격(±30% 지터)으로 최대 3번 다시 시도한다(`EMBED_MAX_RETRIES`, `EMBED_BASE_DELAY_MS`). LlmService 안쪽의 속도 제한 재시도는 끄고 이 바깥 재시도만 쓴다.
+- 문서 단위로 `retryWithBackoff(maxRetries=3, baseDelayMs=1_000)` 를 쓴다. 타임아웃, 5xx, 네트워크, 408, 409, 429 같은 일시 오류는 1초, 4초, 16초 간격(±30% 지터)으로 최대 3번 다시 시도한다(`EMBED_MAX_RETRIES`, `EMBED_BASE_DELAY_MS`). 프로바이더가 `Retry-After` 로 더 긴 시간을 알리면 60초까지 그만큼 기다린다. LlmService 안쪽의 속도 제한 재시도와 SDK 재전송은 끄고([`disableInnerRetry`](../CLE-AI/CLE-AI-LLM-SERVICE.md#호출-신뢰성-계약)) 이 바깥 재시도만 쓴다.
 - 재시도하지 않는 에러: 4xx(401·403·422), 차원 불일치, 빈 벡터 같은 도메인 에러와 문서를 읽지 못한 에러는 바로 실패로 끝난다. 저장하는 문구는 [실패 문구](#실패-문구)가 정한다.
 - 두 번째 시도부터는 `reEmbed=true` 를 강제해 앞 시도가 일부 저장한 청크를 지우므로 몇 번을 돌려도 결과가 같다.
 - 재시도 횟수(`embedding_retry_count`)는 시도가 실패할 때마다 늘고 성공하면 0 이 된다. 문서를 새로 처리하기 시작할 때도 횟수와 에러 메시지를 비운다. 앞서 처리하면서 센 횟수는 더하지 않는다. 자동 재시도는 새 처리로 보지 않고, [되돌린 문서](#처리-중-문서-회수)를 다시 처리하는 것은 새 처리로 본다.

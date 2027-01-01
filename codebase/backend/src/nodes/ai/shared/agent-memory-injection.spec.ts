@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import {
   appendStablePrefix,
   buildRecallBlock,
@@ -499,6 +500,115 @@ describe('buildSummaryBufferUpdate — token budget + cache-protection invariant
     // 최소 2개 (MIN_RECENT_RAW_TURNS) 는 원문으로 남으므로 최대 seq 4 까지만 압축.
     expect(update.summarizedUpToSeq).toBeLessThanOrEqual(4);
     expect(update.summarizedUpToSeq).toBeGreaterThanOrEqual(0);
+  });
+
+  it.each(['length', 'content_filter', 'other'])(
+    '끝까지 나오지 않은 요약(%s)은 버리고 이전 요약과 원문을 그대로 둔다',
+    async (finishReason) => {
+      const llm = makeLlmServiceMock();
+      llm.chat.mockResolvedValue({ content: '잘린 요', finishReason });
+      const update = await buildSummaryBufferUpdate({
+        turns: [0, 1, 2, 3, 4, 5].map((s) => turn(s, 'x'.repeat(400))),
+        runningSummary: '이전 요약',
+        summarizedUpToSeq: 0,
+        tokenBudget: 300,
+        systemPromptText: 'sys',
+        llmConfig,
+        model: 'gpt-4o',
+        llmService: llm,
+      });
+      expect(llm.chat).toHaveBeenCalledTimes(1);
+      expect(update).toEqual({
+        runningSummary: '이전 요약',
+        summarizedUpToSeq: 0,
+        summarized: false,
+      });
+    },
+  );
+
+  it('불완전한 요약을 버리면 종료 사유만 경고로 남긴다', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    try {
+      const llm = makeLlmServiceMock();
+      llm.chat.mockResolvedValue({
+        content: '잘린 요',
+        finishReason: 'length',
+      });
+      await buildSummaryBufferUpdate({
+        turns: [0, 1, 2, 3, 4, 5].map((s) => turn(s, 'x'.repeat(400))),
+        runningSummary: '이전 요약',
+        summarizedUpToSeq: 0,
+        tokenBudget: 300,
+        systemPromptText: 'sys',
+        llmConfig,
+        model: 'gpt-4o',
+        llmService: llm,
+      });
+      expect(warn).toHaveBeenCalledTimes(1);
+      const line = String(warn.mock.calls[0][0]);
+      expect(line).toContain('length');
+      expect(line).not.toContain('잘린 요');
+      expect(line).not.toContain('이전 요약');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  describe('도구 항목', () => {
+    const toolTurn = (seq: number, text: string): ConversationTurn => ({
+      ...turn(seq, text),
+      source: 'ai_tool',
+      toolCallId: `call_${seq}`,
+    });
+    const args = (llm: ReturnType<typeof makeLlmServiceMock>) => ({
+      runningSummary: undefined,
+      summarizedUpToSeq: undefined,
+      tokenBudget: 300,
+      systemPromptText: 'sys',
+      llmConfig,
+      model: 'gpt-4o',
+      llmService: llm,
+    });
+
+    it('요약 글에서는 빼고 압축 범위에는 넣는다', async () => {
+      const llm = makeLlmServiceMock('요약');
+      const update = await buildSummaryBufferUpdate({
+        ...args(llm),
+        turns: [
+          turn(0, '주문 상태를 알려 주세요'),
+          toolTurn(1, `도구 결과 본문 ${'x'.repeat(4000)}`),
+          turn(2, 'y'.repeat(400)),
+          turn(3, 'z'.repeat(400)),
+        ],
+      });
+      const prompt = (llm.chat.mock.calls[0][1] as { messages: ChatMessage[] })
+        .messages[0].content as string;
+      expect(prompt).toContain('주문 상태를 알려 주세요');
+      expect(prompt).not.toContain('도구 결과 본문');
+      expect(update).toEqual({
+        runningSummary: '요약',
+        summarizedUpToSeq: 1,
+        summarized: true,
+      });
+    });
+
+    it('압축 대상이 도구 항목뿐이면 LLM 을 부르지 않고 그대로 둔다', async () => {
+      const llm = makeLlmServiceMock();
+      const update = await buildSummaryBufferUpdate({
+        ...args(llm),
+        turns: [
+          toolTurn(0, 'x'.repeat(4000)),
+          turn(1, 'y'.repeat(400)),
+          turn(2, 'z'.repeat(400)),
+        ],
+      });
+      expect(llm.chat).not.toHaveBeenCalled();
+      expect(update).toEqual({
+        runningSummary: undefined,
+        summarizedUpToSeq: undefined,
+        summarized: false,
+      });
+    });
   });
 
   it('does NOT re-summarise turns already covered by summarizedUpToSeq (cache invariant)', async () => {
@@ -1087,7 +1197,29 @@ describe('scheduleMemoryExtraction', () => {
     config: { memoryKey: 'mk' } as Record<string, unknown>,
     workspaceId: 'ws1',
     executionId: 'exec1',
+    dryRun: false,
   };
+
+  it('dry-run 이면 큐에 넣지 않고 추출 기준점을 그대로 둔다', async () => {
+    const scheduler = makeScheduler();
+    const out = await scheduleMemoryExtraction(
+      {
+        agentMemoryService: scheduler,
+        conversationThreadService: makeThreadReader([
+          turn(0, 'a'),
+          turn(1, 'b'),
+        ]),
+      },
+      {
+        ...baseArgs,
+        strategy: 'persistent',
+        lastExtractionTurnSeq: 0,
+        dryRun: true,
+      },
+    );
+    expect(out).toBe(0);
+    expect(scheduler.scheduleExtraction).not.toHaveBeenCalled();
+  });
 
   it('(1) strategy!=="persistent" → no-op (scheduler 미호출, watermark 입력 그대로)', async () => {
     const scheduler = makeScheduler();

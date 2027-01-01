@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD-INJECT"
 title: "대화 스레드 — 텍스트 변환과 AI 노드 주입"
 type: "convention"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX-THREAD"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-IX-THREAD"]
 area: "CLE-IX"
-content_hash: "59cbd6ac0cd935a00a37835c592b7c9b6e17a528222d0d3ffe81fee96aaf3cd7"
+content_hash: "78c4da22e3264a7d987230fc8b618b77fb6f564a01e8cbbbc3cd9ac7b57c5915"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-XZ601P"
 source_paths: []
-mirror_sha256: "a57fa06e96cb6d3cdea06ca957351cfcae8e3f12c65e1d32b62c50ccf9a12fce"
-etag: "sha256-4a183badcc95c7f1be7c0c7618c6e7ef6e186f8d91abfaa09991c46bf369d50e"
+mirror_sha256: "e666e92e6af9bd099670d5e9f03544a5875ebdfc1e196aa067b76e2872bbdb42"
+etag: "sha256-8184bf44b42130ede3bfac62b8a662c6e1ea93f7c65017fa7f7b3e434b09f6ea"
 ---
 ## 개요
 
@@ -75,8 +75,8 @@ system_text 모드의 systemPrompt 조립 순서(System Context Prefix → 사�
 |---|---|---|
 | `presentation_user` | `user` | `[from <nodeLabel>] ` |
 | `ai_user` | `user` | 없음 |
-| `ai_assistant` | `assistant` | 없음(`toolCalls` 는 보존하거나 뺀다) |
-| `ai_tool` | `tool` | 없음(`toolCallId` 로 맞춤) |
+| `ai_assistant` | `assistant` | 없음. `toolCalls` 는 주입하는 항목에 결과가 있는 호출만 남긴다 |
+| `ai_tool` | `tool` | 없음(`toolCallId` 로 맞춤). 호출이 주입하는 항목에 없으면 뺀다 |
 | `system` | `system` | 없음. Anthropic API 는 메시지 배열 안의 `role: 'system'` 을 지원하지 않는다. 프로바이더가 Anthropic 이면 system_text 모드나 별도 분기로 돌아가야 한다. v1 은 자동 추가가 없어 지금은 문제가 없고, 손으로 넣기를 도입할 때 프로바이더 분기를 반드시 검증한다 |
 
 이 매핑으로 메시지 배열 앞에 붙은 항목은 발행 때 전송 출처 표시 `source: 'injected'` 를 함께 싣는다. AI Agent 핸들러가 실제 턴 처리 결과로 쌓는 user·assistant·tool 메시지는 `source: 'live'` 다. 이 표시는 WebSocket payload 와 저장된 노드 출력의 메시지에 쓰는 두 값이고(저장된 출력에는 `injected` 만 있다. [AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md) §4.6) 항목 출처(백엔드 다섯 값, 프런트엔드 일곱 값)와 다르다. 발행 단계에서 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 의 대응표에 따라 줄여 표시한다. 표시가 없을 때 `live` 로 보는 폴백도 그 문서가 정하며, 대화 기록 항목의 `source` 에는 해당하지 않는다.

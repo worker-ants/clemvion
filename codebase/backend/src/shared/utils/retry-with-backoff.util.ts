@@ -1,4 +1,4 @@
-import { abortableDelay } from '../../../shared/utils/abortable-delay';
+import { abortableDelay } from './abortable-delay';
 
 /**
  * LLM 호출 / KB 임베딩 · 그래프 추출 같은 외부 호출에 대해 지수 백오프 재시도를 적용한다.
@@ -9,7 +9,11 @@ import { abortableDelay } from '../../../shared/utils/abortable-delay';
  *
  * 사용 예:
  *   await retryWithBackoff(
- *     () => llmService.chat(config, params, { timeoutMs: 90_000 }),
+ *     () =>
+ *       llmService.chat(config, params, undefined, {
+ *         timeoutMs: 90_000,
+ *         disableInnerRetry: true, // 재시도는 여기서만 한다
+ *       }),
  *     {
  *       maxRetries: 3,
  *       baseDelayMs: 1000,
@@ -60,6 +64,8 @@ const RETRYABLE_PATTERNS: RegExp[] = [
   /ETIMEDOUT/i,
   /ENETUNREACH/i,
   /EAI_AGAIN/i,
+  /connection error/i, // 모델 SDK 의 연결 실패 문구
+  /fetch failed/i, // Node fetch 의 연결 실패 문구. 원인 코드는 `cause` 에만 있다
   /\b429\b/,
   /rate[ _-]?limit/i,
   /\b5\d{2}\b/, // 5xx
@@ -82,7 +88,13 @@ const NON_RETRYABLE_PATTERNS: RegExp[] = [
   /Extraction response/i,
 ];
 
+/** 모델 SDK 도 다시 보내는 4xx. 메시지 속 다른 숫자와 헷갈리지 않게 오류의 `status` 로만 본다. */
+const RETRYABLE_STATUSES = new Set<unknown>([408, 409]);
+
 export function isRetryableLlmError(error: Error): boolean {
+  if (RETRYABLE_STATUSES.has((error as { status?: unknown }).status)) {
+    return true;
+  }
   const msg = error.message ?? '';
   // 비재시도 패턴이 먼저 매칭되면 false (예: "401 Rate limit ..." 같은 false positive 방지)
   if (NON_RETRYABLE_PATTERNS.some((p) => p.test(msg))) {
@@ -127,7 +139,7 @@ export async function retryWithBackoff<T>(
         throw err;
       }
 
-      // jitter: ±30% — 다수 문서가 동시에 동일 timeout 을 만나도 backoff 만료가 분산되어
+      // jitter: +0~30% — 다수 문서가 동시에 동일 timeout 을 만나도 backoff 만료가 분산되어
       // rate-limit 환경에서 재시도가 한꺼번에 몰리는 thundering herd 를 방지한다.
       const base = baseDelayMs * Math.pow(BACKOFF_BASE, attemptIdx);
       const random = opts.randomFn ?? Math.random;

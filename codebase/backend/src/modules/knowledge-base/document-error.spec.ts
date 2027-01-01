@@ -2,6 +2,7 @@ import {
   DOCUMENT_ERROR_MESSAGES,
   DocumentError,
   documentErrorMessage,
+  documentRetryAfterMs,
   isRetryableDocumentError,
   modelCall,
 } from './document-error';
@@ -60,6 +61,7 @@ describe('isRetryableDocumentError', () => {
   it.each([
     ['Request timed out after 60000ms', true],
     ['503 service unavailable', true],
+    ['fetch failed', true],
     ['401 unauthorized', false],
     ['unexpected payload', false],
   ])(
@@ -71,8 +73,41 @@ describe('isRetryableDocumentError', () => {
     },
   );
 
+  it('모델이 상태 코드로 알린 408 · 409 는 감싼 뒤에도 재시도한다', async () => {
+    for (const status of [408, 409]) {
+      const err = Object.assign(new Error('request failed'), { status });
+      const wrapped = await modelCall(() => Promise.reject(err)).catch(
+        (err_: unknown) => err_ as Error,
+      );
+      expect(isRetryableDocumentError(wrapped)).toBe(true);
+    }
+  });
+
   it('모델 호출이 아닌 일시 에러도 재시도한다', () => {
     expect(isRetryableDocumentError(new Error('read ECONNRESET'))).toBe(true);
+  });
+});
+
+describe('documentRetryAfterMs', () => {
+  const waitOf = async (retryAfter?: string) => {
+    const err = Object.assign(new Error('429 Too Many Requests'), {
+      headers: new Headers(retryAfter ? { 'retry-after': retryAfter } : {}),
+    });
+    return documentRetryAfterMs(
+      await modelCall(() => Promise.reject(err)).catch(
+        (err_: unknown) => err_ as Error,
+      ),
+    );
+  };
+
+  it('프로바이더가 알린 시간을 60초까지 지킨다', async () => {
+    expect(await waitOf('20')).toBe(20_000);
+    expect(await waitOf('3600')).toBe(60_000);
+  });
+
+  it('알린 시간이 없거나 모델 호출의 에러가 아니면 0 이다', async () => {
+    expect(await waitOf()).toBe(0);
+    expect(documentRetryAfterMs(new Error('read ECONNRESET'))).toBe(0);
   });
 });
 

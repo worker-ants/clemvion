@@ -63,6 +63,7 @@ describe('classifySopLlmError', () => {
   it.each([
     ['500', apiError(500, 'Internal Server Error')],
     ['503', apiError(503, 'Service Unavailable')],
+    ['409', apiError(409, 'Conflict')],
     ['Anthropic 529 overloaded', apiError(529, 'Overloaded')],
     [
       '연결 거부(errno)',

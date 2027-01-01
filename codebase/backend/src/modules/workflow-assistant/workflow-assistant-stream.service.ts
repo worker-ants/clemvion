@@ -7,7 +7,16 @@ import {
 import { randomUUID } from 'node:crypto';
 import { LlmService } from '../llm/llm.service';
 import { APPLY_MODEL_DEFAULTS } from '../llm/model-default-params';
-import { ChatMessage } from '../llm/interfaces/llm-client.interface';
+import {
+  INCOMPLETE_REPLY_TOOL_RESULT,
+  isIncompleteReply,
+  toolCallsForHistory,
+} from '../llm/incomplete-reply';
+import type {
+  ChatMessage,
+  ChatResult,
+  ToolCall,
+} from '../llm/interfaces/llm-client.interface';
 import { ModelConfig } from '../model-config/entities/model-config.entity';
 import { NodeComponentRegistry } from '../../nodes/core/node-component.registry';
 import { NodeHandlerRegistry } from '../../nodes/core/node-handler.registry';
@@ -180,6 +189,8 @@ const MAX_TOOL_LOOP_ROUNDS = 50;
  * 동시에 업데이트.
  */
 const MAX_STALL_ROUNDS = 2;
+/** 도구를 부르다 잘린 답이 연달아 이만큼 오면 다시 부르지 않고 턴을 끝낸다 */
+const MAX_INCOMPLETE_REPLIES = 2;
 
 /**
  * Workflow AI Assistant의 대화 한 턴을 처리한다.
@@ -451,6 +462,8 @@ export class WorkflowAssistantStreamService {
     // 1회 이상 발동했다면 row 가 이미 분리되어 있으므로 마지막 row 앞에도
     // divider 가 그려져야 한다 (rehydrate 시 일관성 유지).
     let totalStallCount = 0;
+    // 연달아 온 불완전한 답의 수. 온전한 답이 오면 0 으로 돌아간다.
+    let consecutiveIncompleteReplies = 0;
 
     // 루프 (tool_calls가 있으면 다시 호출)
     while (true) {
@@ -480,12 +493,14 @@ export class WorkflowAssistantStreamService {
       // 수집한다.
       let roundText = '';
       const pendingResultsForLlm: Array<{ id: string; result: unknown }> = [];
-      let finishReason: string = 'stop';
+      const toolCalls: ToolCall[] = [];
+      // `done` 을 받기 전에는 답이 온전한지 모르므로 불완전한 답으로 둔다.
+      let finishReason: ChatResult['finishReason'] | 'aborted' = 'other';
+      let incomplete = true;
+      let aborted = false;
       let usageEvent: AssistantStreamEvent | null = null;
       let hadError = false;
-      // finish tool 호출이 이 라운드에서 처리되었는지. 처리된 뒤에도 stream
-      // 에서 오는 done 이벤트(usage 포함)를 계속 소비해야 usage 정보가
-      // 클라이언트에 전달되고 로그에 남는다.
+      // finish tool 호출이 이 라운드에서 처리되었는지.
       let finishResolved = false;
 
       try {
@@ -507,308 +522,19 @@ export class WorkflowAssistantStreamService {
             roundText += ev.delta;
             yield { event: 'text', data: { delta: ev.delta } };
           } else if (ev.type === 'tool_call_end') {
-            totalToolCallsThisTurn++;
-            if (totalToolCallsThisTurn > toolCallsBudget) {
-              yield {
-                event: 'error',
-                data: assistantStreamError.tooManyToolCalls(
-                  'tool-call-budget',
-                  toolCallsBudget,
-                ),
-              };
-              hadError = true;
-              break;
-            }
-            const parsed = safeParse(ev.arguments);
-            const kind: AssistantToolKind = this.toolRouter.classifyKind(
-              ev.name,
-            );
-
-            if (kind === 'finish') {
-              // 실행 턴에서 LLM 이 plan 의 일부만 실행한 채로 finish 를
-              // 호출하는 경우, 사용자는 "다 끝났다"는 잘못된 신호를 받는다.
-              // 서버가 pending 을 감지해 tool_result 를 error 로 반환하면
-              // LLM 이 다음 라운드에서 남은 step 을 채우도록 유도할 수 있다.
-              const block = this.finishGuard.evaluateFinishGuard(
-                history,
-                planForTurn,
-                pendingToolCalls,
-                guardState,
-                dto.content,
-              );
-              if (block) {
-                guardState.finishBlockCount++;
-                // 새 block 사이클 시작 — 진척 카운터 reset.
-                guardState.editsSinceLastFinishBlock = 0;
-                pendingResultsForLlm.push({ id: ev.id, result: block });
-                pendingToolCalls.push({
-                  id: ev.id,
-                  name: ev.name,
-                  arguments: parsed,
-                  kind,
-                  result: block,
-                  ...(ev.signature ? { signature: ev.signature } : {}),
-                });
-                // tool_calls 로 전환해 루프를 한 번 더 돌린다.
-                finishReason = 'tool_calls';
-              } else {
-                // Plan 완결성은 통과 — 이제 2단계 finish 의 workflow self-review.
-                // execution 턴 (실제 성공 edit 이 있었던 경우) 에 한해 1회
-                // 자체 점검 체크리스트를 돌린다. blocking 이슈가 있으면
-                // `WORKFLOW_REVIEW_REQUIRED` 로 되돌려 LLM 이 수정 후 finish
-                // 를 다시 호출하도록 유도.
-                const reviewBlock = await this.finishGuard.evaluateReviewGuard(
-                  history,
-                  planForTurn,
-                  pendingToolCalls,
-                  guardState,
-                  dto.content,
-                  assistantText,
-                  shadow,
-                  workspaceId,
-                  userId,
-                  session.workflowId,
-                );
-                if (reviewBlock) {
-                  guardState.reviewRoundCount++;
-                  guardState.editsSinceLastFinishBlock = 0;
-                  pendingResultsForLlm.push({
-                    id: ev.id,
-                    result: reviewBlock,
-                  });
-                  pendingToolCalls.push({
-                    id: ev.id,
-                    name: ev.name,
-                    arguments: parsed,
-                    kind,
-                    result: reviewBlock,
-                    ...(ev.signature ? { signature: ev.signature } : {}),
-                  });
-                  // Phase 5: review_required 는 reviewCompleted 를 set 하지
-                  // 않는다 — 다음 finish 에서 reviewRoundCount 와 stuck escape
-                  // 가 추가 라운드 정책을 결정. verify_required 만 1회 정책으로
-                  // verifyFiredOnce 를 set 해 같은 분기 재발동을 막는다.
-                  if (reviewBlock.error === 'WORKFLOW_VERIFY_REQUIRED') {
-                    guardState.verifyFiredOnce = true;
-                  }
-                  finishReason = 'tool_calls';
-                  finishResolved = true;
-                  continue;
-                }
-                // review 가 skip 되었거나 blocking 이슈 없음 → 이후 finish 는
-                // 다시 review 를 돌리지 않도록 mark.
-                guardState.reviewCompleted = true;
-                const finishResult = { ok: true };
-                pendingResultsForLlm.push({ id: ev.id, result: finishResult });
-                // 성공적인 finish 도 history 에 함께 persist 해, 다음 세션이
-                // rehydrate 될 때 "plan 이 이미 완료된 상태" 라는 맥락을
-                // 이어갈 수 있게 한다. SSE 로는 kind='finish' 를 발행하지
-                // 않으므로 UI 에는 노출되지 않는다.
-                pendingToolCalls.push({
-                  id: ev.id,
-                  name: ev.name,
-                  arguments: parsed,
-                  kind,
-                  result: finishResult,
-                  ...(ev.signature ? { signature: ev.signature } : {}),
-                });
-                finishReason = 'stop';
-              }
-              // break 하지 않고 계속 읽어 done/usage 이벤트를 소비해야
-              // Round 1 의 usage 가 클라이언트·로그에 정상 전달된다.
-              finishResolved = true;
-              continue;
-            }
-
-            let result: unknown;
-            if (kind === 'explore') {
-              const exploreOutcome = await this.toolRouter.dispatchExplore(
-                ev.name,
-                parsed,
-                {
-                  shadow,
-                  workspaceId,
-                  userId,
-                  currentWorkflowId: session.workflowId,
-                  schemaCache,
-                },
-              );
-              result = exploreOutcome.result;
-              // `verify_workflow` 가 ok:true 로 외부화 검증을 마친 경우에만
-              // review 가드를 충족시켜 다음 finish 가 verify 라운드로 다시
-              // 막히지 않게 한다 (Phase 3). 그 외 explore 도구는 guard 무영향.
-              if (exploreOutcome.reviewCompleted) {
-                guardState.reviewCompleted = true;
-              }
-            } else if (kind === 'plan') {
-              if (ev.name === 'clear_plan') {
-                // Topic change marker: active plan context 는 다음 턴부터
-                // history 스캔에서 제외된다. tool_result 는 단순 ack 로
-                // 충분하며 SSE 로는 별도 발행하지 않아 UI 배지 오염을 피한다.
-                guardState.planClearedThisTurn = true;
-                result = { ok: true, cleared: true };
-              } else {
-                const plan = this.buildPlanFromArgs(parsed);
-                planForTurn = plan;
-                // 새 plan 이 발행되면 이전 clear 상태는 자연스럽게 덮어씀.
-                guardState.planClearedThisTurn = false;
-                // 새 plan 의 크기에 맞춰 tool-call budget 을 재확장한다.
-                // 기존에 이미 소비한 totalToolCallsThisTurn 은 유지되지만
-                // budget 상한이 커지므로 실행 여유를 확보한다.
-                toolCallsBudget = Math.max(
-                  toolCallsBudget,
-                  computeToolCallsBudget(plan),
-                );
-                const planId = randomUUID();
-                yield {
-                  event: 'plan',
-                  data: {
-                    id: ev.id,
-                    planId,
-                    title: plan.title,
-                    summary: plan.summary,
-                    steps: plan.steps,
-                    openQuestions: plan.openQuestions,
-                  },
-                };
-                result = { ok: true, planId };
-              }
-            } else {
-              // edit — 에디터가 실행 중이면 Shadow 에 적용하지 않고 거부한다
-              // (REQ-ASSIST-028). 계획 승인 대기보다 먼저 본다. 실패 결과라
-              // 진척 카운터와 종료 가드의 "이번 턴 편집" 에 들지 않는다.
-              if (dto.workflowRunning === true) {
-                result = { ...WORKFLOW_RUNNING_EDIT_REJECTION };
-              } else if (isPlanPendingApproval(planForTurn)) {
-                // plan-only turn 에서는 approve 전까지 거부.
-                result = {
-                  ok: false,
-                  error: 'PLAN_AWAITING_APPROVAL',
-                  message:
-                    "You just proposed a new plan on this turn. Do NOT execute edit tools until the user approves. End this turn with a short Korean message asking the user to click the Approve button on the plan card. After approval, the user's next message will start a new turn where you can run the edits.",
-                };
-              } else {
-                const shadowResult = shadow.apply({
-                  name: ev.name as ShadowToolName,
-                  arguments: parsed,
-                });
-                // 활성 plan 이 있는데 planStepId / planStepIds 모두 누락이면
-                // 성공 결과에 warning 을 덧붙여 LLM 이 다음 호출부터 step 을
-                // 명시하도록 유도한다. 이미 선언된 parsed 변수는 이 블록보다
-                // 바깥에 있어 아래 pendingToolCalls.push 쪽의 parsedPlanStepId
-                // 계산을 여기서도 활용할 수 있지만 중복 선언을 피해 local
-                // 체크만 수행한다.
-                const hasStepId =
-                  typeof parsed.planStepId === 'string' ||
-                  (Array.isArray(parsed.planStepIds) &&
-                    parsed.planStepIds.length > 0);
-                const activePlan = findActivePlanContext(
-                  history,
-                  planForTurn,
-                  pendingToolCalls,
-                  dto.content,
-                );
-                if (
-                  shadowResult.ok &&
-                  activePlan &&
-                  activePlan.status === 'active' &&
-                  !hasStepId
-                ) {
-                  result = {
-                    ...shadowResult,
-                    warning: 'MISSING_PLAN_STEP_ID',
-                    warningMessage:
-                      "Edit succeeded but no planStepId/planStepIds was attached. The plan checklist won't tick off, making the user think nothing happened. Add planStepId or planStepIds (from the active plan above) to every edit call.",
-                  };
-                } else {
-                  result = shadowResult;
-                }
-                // add_node / update_node 성공 시 integration / llm-config /
-                // kb / workflow selector 처럼 사용자가 직접 골라야 하는
-                // 필드가 비어있으면 목록을 실어 LLM·프런트에 되돌린다.
-                // ED-AI-39 이후 서버가 워크스페이스 후보까지 포함한
-                // `pendingUserConfig[i].candidates` 를 채워 보내며 (spec §4.3.1)
-                // 프런트가 edit 버블 내부에 picker 를 렌더한다. LLM 의 closing
-                // mention 은 candidates 가 비어있는 항목에만 요구된다.
-                if (
-                  shadowResult.ok &&
-                  (ev.name === 'add_node' || ev.name === 'update_node') &&
-                  shadowResult.id
-                ) {
-                  const pending =
-                    await this.collectPendingUserConfigWithCandidates(
-                      shadow,
-                      shadowResult.id,
-                      workspaceId,
-                      userId,
-                      session.workflowId,
-                    );
-                  if (pending.length > 0) {
-                    result = {
-                      ...(result as Record<string, unknown>),
-                      pendingUserConfig: pending,
-                    };
-                  }
-                }
-              }
-            }
-
-            pendingResultsForLlm.push({ id: ev.id, result });
-            // 진척 카운터: edit / plan tool 이 성공한 경우만 카운트.
-            // explore (read-only) 와 실패 호출은 plan 의 미완 step 을 줄이지
-            // 못하므로 진척으로 간주하지 않는다. clear_plan / propose_plan 은
-            // plan 자체를 바꿔 미완 상태 자체를 해소할 수 있으므로 카운트.
-            if (
-              (kind === 'edit' || kind === 'plan') &&
-              (result as { ok?: boolean })?.ok === true
-            ) {
-              guardState.editsSinceLastFinishBlock++;
-            }
-            const parsedPlanStepId =
-              typeof parsed.planStepId === 'string'
-                ? parsed.planStepId
-                : undefined;
-            const parsedPlanStepIds = Array.isArray(parsed.planStepIds)
-              ? parsed.planStepIds.filter(
-                  (s): s is string => typeof s === 'string',
-                )
-              : undefined;
-            pendingToolCalls.push({
+            // 잘린 답인지는 `done` 이 와야 안다. 모아 두었다가 스트림이 끝난 뒤 실행한다.
+            toolCalls.push({
               id: ev.id,
               name: ev.name,
-              arguments: parsed,
-              kind,
-              result,
-              ...(parsedPlanStepId ? { planStepId: parsedPlanStepId } : {}),
-              ...(parsedPlanStepIds && parsedPlanStepIds.length > 0
-                ? { planStepIds: parsedPlanStepIds }
-                : {}),
-              // Gemini thought_signature 등 provider opaque 서명. 다음 턴
-              // history에서 동일 tool 호출에 반드시 echo 되어야 하므로 persist.
+              arguments: ev.arguments,
               ...(ev.signature ? { signature: ev.signature } : {}),
             });
-            if (kind === 'edit' || kind === 'explore') {
-              yield {
-                event: 'tool_call',
-                data: {
-                  id: ev.id,
-                  name: ev.name,
-                  arguments: parsed,
-                  result,
-                  kind,
-                  ...(parsedPlanStepId ? { planStepId: parsedPlanStepId } : {}),
-                  ...(parsedPlanStepIds && parsedPlanStepIds.length > 0
-                    ? { planStepIds: parsedPlanStepIds }
-                    : {}),
-                },
-              };
-            }
           } else if (ev.type === 'done') {
-            // finish tool 이 이미 해석된 라운드라면 우리가 세팅한
-            // finishReason('stop' 또는 'tool_calls')을 그대로 유지한다.
-            // 프로바이더의 finishReason 은 tool_calls 로 오는 경우가 많은데
-            // finish 후에는 그 값을 신뢰하지 않는다.
-            if (!finishResolved) finishReason = ev.finishReason;
+            finishReason = ev.finishReason;
+            aborted = ev.finishReason === 'aborted';
+            incomplete =
+              ev.finishReason !== 'aborted' &&
+              isIncompleteReply(ev.finishReason);
             usageEvent = {
               event: 'usage',
               data: {
@@ -830,6 +556,315 @@ export class WorkflowAssistantStreamService {
             hadError = true;
             break;
           }
+        }
+
+        // 에러 · 취소로 끝난 스트림과 불완전한 답의 도구 호출은 실행하지 않는다.
+        // `finish` 를 처리하면 아래에서 정한 `finishReason` 이 프로바이더의 값을 대신한다.
+        const runnable = hadError || aborted || incomplete ? [] : toolCalls;
+        for (const call of runnable) {
+          // 취소로 끝낼지는 아래 루프가 끝난 뒤에 정한다.
+          if (signal?.aborted) break;
+          totalToolCallsThisTurn++;
+          if (totalToolCallsThisTurn > toolCallsBudget) {
+            yield {
+              event: 'error',
+              data: assistantStreamError.tooManyToolCalls(
+                'tool-call-budget',
+                toolCallsBudget,
+              ),
+            };
+            hadError = true;
+            break;
+          }
+          const parsed = safeParse(call.arguments);
+          const kind: AssistantToolKind = this.toolRouter.classifyKind(
+            call.name,
+          );
+
+          if (kind === 'finish') {
+            // 실행 턴에서 LLM 이 plan 의 일부만 실행한 채로 finish 를
+            // 호출하는 경우, 사용자는 "다 끝났다"는 잘못된 신호를 받는다.
+            // 서버가 pending 을 감지해 tool_result 를 error 로 반환하면
+            // LLM 이 다음 라운드에서 남은 step 을 채우도록 유도할 수 있다.
+            const block = this.finishGuard.evaluateFinishGuard(
+              history,
+              planForTurn,
+              pendingToolCalls,
+              guardState,
+              dto.content,
+            );
+            if (block) {
+              guardState.finishBlockCount++;
+              // 새 block 사이클 시작 — 진척 카운터 reset.
+              guardState.editsSinceLastFinishBlock = 0;
+              pendingResultsForLlm.push({ id: call.id, result: block });
+              pendingToolCalls.push({
+                id: call.id,
+                name: call.name,
+                arguments: parsed,
+                kind,
+                result: block,
+                ...(call.signature ? { signature: call.signature } : {}),
+              });
+              // tool_calls 로 전환해 루프를 한 번 더 돌린다.
+              finishReason = 'tool_calls';
+            } else {
+              // Plan 완결성은 통과 — 이제 2단계 finish 의 workflow self-review.
+              // execution 턴 (실제 성공 edit 이 있었던 경우) 에 한해 1회
+              // 자체 점검 체크리스트를 돌린다. blocking 이슈가 있으면
+              // `WORKFLOW_REVIEW_REQUIRED` 로 되돌려 LLM 이 수정 후 finish
+              // 를 다시 호출하도록 유도.
+              const reviewBlock = await this.finishGuard.evaluateReviewGuard(
+                history,
+                planForTurn,
+                pendingToolCalls,
+                guardState,
+                dto.content,
+                assistantText,
+                shadow,
+                workspaceId,
+                userId,
+                session.workflowId,
+              );
+              if (reviewBlock) {
+                guardState.reviewRoundCount++;
+                guardState.editsSinceLastFinishBlock = 0;
+                pendingResultsForLlm.push({
+                  id: call.id,
+                  result: reviewBlock,
+                });
+                pendingToolCalls.push({
+                  id: call.id,
+                  name: call.name,
+                  arguments: parsed,
+                  kind,
+                  result: reviewBlock,
+                  ...(call.signature ? { signature: call.signature } : {}),
+                });
+                // Phase 5: review_required 는 reviewCompleted 를 set 하지
+                // 않는다 — 다음 finish 에서 reviewRoundCount 와 stuck escape
+                // 가 추가 라운드 정책을 결정. verify_required 만 1회 정책으로
+                // verifyFiredOnce 를 set 해 같은 분기 재발동을 막는다.
+                if (reviewBlock.error === 'WORKFLOW_VERIFY_REQUIRED') {
+                  guardState.verifyFiredOnce = true;
+                }
+                finishReason = 'tool_calls';
+                finishResolved = true;
+                continue;
+              }
+              // review 가 skip 되었거나 blocking 이슈 없음 → 이후 finish 는
+              // 다시 review 를 돌리지 않도록 mark.
+              guardState.reviewCompleted = true;
+              const finishResult = { ok: true };
+              pendingResultsForLlm.push({ id: call.id, result: finishResult });
+              // 성공적인 finish 도 history 에 함께 persist 해, 다음 세션이
+              // rehydrate 될 때 "plan 이 이미 완료된 상태" 라는 맥락을
+              // 이어갈 수 있게 한다. SSE 로는 kind='finish' 를 발행하지
+              // 않으므로 UI 에는 노출되지 않는다.
+              pendingToolCalls.push({
+                id: call.id,
+                name: call.name,
+                arguments: parsed,
+                kind,
+                result: finishResult,
+                ...(call.signature ? { signature: call.signature } : {}),
+              });
+              finishReason = 'stop';
+            }
+            finishResolved = true;
+            continue;
+          }
+
+          let result: unknown;
+          if (kind === 'explore') {
+            const exploreOutcome = await this.toolRouter.dispatchExplore(
+              call.name,
+              parsed,
+              {
+                shadow,
+                workspaceId,
+                userId,
+                currentWorkflowId: session.workflowId,
+                schemaCache,
+              },
+            );
+            result = exploreOutcome.result;
+            // `verify_workflow` 가 ok:true 로 외부화 검증을 마친 경우에만
+            // review 가드를 충족시켜 다음 finish 가 verify 라운드로 다시
+            // 막히지 않게 한다 (Phase 3). 그 외 explore 도구는 guard 무영향.
+            if (exploreOutcome.reviewCompleted) {
+              guardState.reviewCompleted = true;
+            }
+          } else if (kind === 'plan') {
+            if (call.name === 'clear_plan') {
+              // Topic change marker: active plan context 는 다음 턴부터
+              // history 스캔에서 제외된다. tool_result 는 단순 ack 로
+              // 충분하며 SSE 로는 별도 발행하지 않아 UI 배지 오염을 피한다.
+              guardState.planClearedThisTurn = true;
+              result = { ok: true, cleared: true };
+            } else {
+              const plan = this.buildPlanFromArgs(parsed);
+              planForTurn = plan;
+              // 새 plan 이 발행되면 이전 clear 상태는 자연스럽게 덮어씀.
+              guardState.planClearedThisTurn = false;
+              // 새 plan 의 크기에 맞춰 tool-call budget 을 재확장한다.
+              // 기존에 이미 소비한 totalToolCallsThisTurn 은 유지되지만
+              // budget 상한이 커지므로 실행 여유를 확보한다.
+              toolCallsBudget = Math.max(
+                toolCallsBudget,
+                computeToolCallsBudget(plan),
+              );
+              const planId = randomUUID();
+              yield {
+                event: 'plan',
+                data: {
+                  id: call.id,
+                  planId,
+                  title: plan.title,
+                  summary: plan.summary,
+                  steps: plan.steps,
+                  openQuestions: plan.openQuestions,
+                },
+              };
+              result = { ok: true, planId };
+            }
+          } else {
+            // edit — 에디터가 실행 중이면 Shadow 에 적용하지 않고 거부한다
+            // (REQ-ASSIST-028). 계획 승인 대기보다 먼저 본다. 실패 결과라
+            // 진척 카운터와 종료 가드의 "이번 턴 편집" 에 들지 않는다.
+            if (dto.workflowRunning === true) {
+              result = { ...WORKFLOW_RUNNING_EDIT_REJECTION };
+            } else if (isPlanPendingApproval(planForTurn)) {
+              // plan-only turn 에서는 approve 전까지 거부.
+              result = {
+                ok: false,
+                error: 'PLAN_AWAITING_APPROVAL',
+                message:
+                  "You just proposed a new plan on this turn. Do NOT execute edit tools until the user approves. End this turn with a short Korean message asking the user to click the Approve button on the plan card. After approval, the user's next message will start a new turn where you can run the edits.",
+              };
+            } else {
+              const shadowResult = shadow.apply({
+                name: call.name as ShadowToolName,
+                arguments: parsed,
+              });
+              // 활성 plan 이 있는데 planStepId / planStepIds 모두 누락이면
+              // 성공 결과에 warning 을 덧붙여 LLM 이 다음 호출부터 step 을
+              // 명시하도록 유도한다. 이미 선언된 parsed 변수는 이 블록보다
+              // 바깥에 있어 아래 pendingToolCalls.push 쪽의 parsedPlanStepId
+              // 계산을 여기서도 활용할 수 있지만 중복 선언을 피해 local
+              // 체크만 수행한다.
+              const hasStepId =
+                typeof parsed.planStepId === 'string' ||
+                (Array.isArray(parsed.planStepIds) &&
+                  parsed.planStepIds.length > 0);
+              const activePlan = findActivePlanContext(
+                history,
+                planForTurn,
+                pendingToolCalls,
+                dto.content,
+              );
+              if (
+                shadowResult.ok &&
+                activePlan &&
+                activePlan.status === 'active' &&
+                !hasStepId
+              ) {
+                result = {
+                  ...shadowResult,
+                  warning: 'MISSING_PLAN_STEP_ID',
+                  warningMessage:
+                    "Edit succeeded but no planStepId/planStepIds was attached. The plan checklist won't tick off, making the user think nothing happened. Add planStepId or planStepIds (from the active plan above) to every edit call.",
+                };
+              } else {
+                result = shadowResult;
+              }
+              // add_node / update_node 성공 시 integration / llm-config /
+              // kb / workflow selector 처럼 사용자가 직접 골라야 하는
+              // 필드가 비어있으면 목록을 실어 LLM·프런트에 되돌린다.
+              // ED-AI-39 이후 서버가 워크스페이스 후보까지 포함한
+              // `pendingUserConfig[i].candidates` 를 채워 보내며 (spec §4.3.1)
+              // 프런트가 edit 버블 내부에 picker 를 렌더한다. LLM 의 closing
+              // mention 은 candidates 가 비어있는 항목에만 요구된다.
+              if (
+                shadowResult.ok &&
+                (call.name === 'add_node' || call.name === 'update_node') &&
+                shadowResult.id
+              ) {
+                const pending =
+                  await this.collectPendingUserConfigWithCandidates(
+                    shadow,
+                    shadowResult.id,
+                    workspaceId,
+                    userId,
+                    session.workflowId,
+                  );
+                if (pending.length > 0) {
+                  result = {
+                    ...(result as Record<string, unknown>),
+                    pendingUserConfig: pending,
+                  };
+                }
+              }
+            }
+          }
+
+          pendingResultsForLlm.push({ id: call.id, result });
+          // 진척 카운터: edit / plan tool 이 성공한 경우만 카운트.
+          // explore (read-only) 와 실패 호출은 plan 의 미완 step 을 줄이지
+          // 못하므로 진척으로 간주하지 않는다. clear_plan / propose_plan 은
+          // plan 자체를 바꿔 미완 상태 자체를 해소할 수 있으므로 카운트.
+          if (
+            (kind === 'edit' || kind === 'plan') &&
+            (result as { ok?: boolean })?.ok === true
+          ) {
+            guardState.editsSinceLastFinishBlock++;
+          }
+          const parsedPlanStepId =
+            typeof parsed.planStepId === 'string'
+              ? parsed.planStepId
+              : undefined;
+          const parsedPlanStepIds = Array.isArray(parsed.planStepIds)
+            ? parsed.planStepIds.filter(
+                (s): s is string => typeof s === 'string',
+              )
+            : undefined;
+          pendingToolCalls.push({
+            id: call.id,
+            name: call.name,
+            arguments: parsed,
+            kind,
+            result,
+            ...(parsedPlanStepId ? { planStepId: parsedPlanStepId } : {}),
+            ...(parsedPlanStepIds && parsedPlanStepIds.length > 0
+              ? { planStepIds: parsedPlanStepIds }
+              : {}),
+            // Gemini thought_signature 등 provider opaque 서명. 다음 턴
+            // history에서 동일 tool 호출에 반드시 echo 되어야 하므로 persist.
+            ...(call.signature ? { signature: call.signature } : {}),
+          });
+          if (kind === 'edit' || kind === 'explore') {
+            yield {
+              event: 'tool_call',
+              data: {
+                id: call.id,
+                name: call.name,
+                arguments: parsed,
+                result,
+                kind,
+                ...(parsedPlanStepId ? { planStepId: parsedPlanStepId } : {}),
+                ...(parsedPlanStepIds && parsedPlanStepIds.length > 0
+                  ? { planStepIds: parsedPlanStepIds }
+                  : {}),
+              },
+            };
+          }
+        }
+        // 도구를 실행하는 사이에 취소되면 남은 호출도 다음 라운드도 없이 끝낸다. 받아들인 `finish` 로 끝난 턴은
+        // 그대로 둔다. 막힌 `finish` 는 `finishReason` 이 `tool_calls` 라 여기서 취소로 끝난다.
+        const finishAccepted = finishResolved && finishReason === 'stop';
+        if (runnable.length > 0 && !finishAccepted && signal?.aborted) {
+          aborted = true;
+          finishReason = 'aborted';
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Unknown error';
@@ -857,11 +892,33 @@ export class WorkflowAssistantStreamService {
         return;
       }
 
+      // 불완전한 답의 도구 호출은 실행하지 않고 그 사실을 LLM 에 돌려주어 다시 부르게 한다. 연달아 오면
+      // 프로바이더의 종료 사유로 턴을 끝낸다. 화면 · 세션 기록 · 호출 한도에는 넣지 않는다.
+      if (!incomplete) {
+        consecutiveIncompleteReplies = 0;
+      } else if (
+        finishReason !== 'aborted' &&
+        toolCalls.length > 0 &&
+        ++consecutiveIncompleteReplies < MAX_INCOMPLETE_REPLIES
+      ) {
+        messages.push({
+          role: 'assistant',
+          content: roundText,
+          toolCalls: toolCallsForHistory({ finishReason, toolCalls }),
+        });
+        for (const { id } of toolCalls) {
+          messages.push({
+            role: 'tool',
+            content: INCOMPLETE_REPLY_TOOL_RESULT,
+            toolCallId: id,
+          });
+        }
+        continue;
+      }
+
       // 계속 tool loop를 돌려야 하는가?
       //  - `finishReason === 'tool_calls'` : 프로바이더가 명시적으로 추가 tool
       //    호출을 기대 (OpenAI/Anthropic 정규 경로).
-      //  - `finishReason === 'other'` : 답이 정상으로 끝나지 않았다. 도구는 이미 실행됐으므로
-      //    결과를 돌려주고 다시 부른다.
       //  - `!finishResolved && hadSuccessfulEditThisRound` : 일부 프로바이더
       //    (특히 gpt-oss-120b) 가 edit tool 을 emit 하고도 `stop` 으로 round 를
       //    종료하는 프로토콜 이상 케이스. 이 상태에서 loop 를 그대로 종료하면
@@ -882,7 +939,7 @@ export class WorkflowAssistantStreamService {
       //       하는 것까지 차단. edit 이 PAA 로 모두 실패하면 (A) 만으로도 안전
       //       하지만, 혹시 edit 중 일부가 성공 경로를 타면 (B) 없이는 round-trip.
       const planPending = isPlanPendingApproval(planForTurn);
-      if (planPending) finishReason = 'stop';
+      if (planPending && !aborted) finishReason = 'stop';
       const hadSuccessfulEditThisRound =
         !planPending &&
         pendingResultsForLlm.some((r) => {
@@ -894,9 +951,9 @@ export class WorkflowAssistantStreamService {
         });
       const shouldContinueLoop =
         !planPending &&
+        !aborted &&
         pendingResultsForLlm.length > 0 &&
         (finishReason === 'tool_calls' ||
-          finishReason === 'other' ||
           (!finishResolved && hadSuccessfulEditThisRound));
       if (shouldContinueLoop) {
         // assistant 메시지 + tool result들을 messages에 추가하고 다시 호출
@@ -952,6 +1009,7 @@ export class WorkflowAssistantStreamService {
       // 안전망:
       //  - `!planPending`: plan-only 턴 (미승인) 에서는 승인 대기가 올바른 상태.
       //  - `!finishResolved`: 이미 finish 가 실행된 턴은 종료가 의도적이므로 제외.
+      //  - `!incomplete && !aborted`: 답이 잘렸거나 취소된 턴은 그 사유로 끝낸다.
       //  - `pendingResultsForLlm.length === 0`: 이 블록은 "tool call 없이 끊긴"
       //    stall 전용. 위 `shouldContinueLoop` 가 cover 하지 못한 경로.
       //  - `consecutiveStallRounds < MAX_STALL_ROUNDS`: 같은 stall 이 반복되면
@@ -959,6 +1017,7 @@ export class WorkflowAssistantStreamService {
       //  - MAX_TOOL_LOOP_ROUNDS + toolCallsBudget 도 상위 상한으로 작동.
       const hasPendingActionableSteps = (() => {
         if (planPending || finishResolved) return false;
+        if (incomplete || aborted) return false;
         if (pendingResultsForLlm.length > 0) return false;
         const ctx = findActivePlanContext(
           history,

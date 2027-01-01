@@ -12,9 +12,11 @@
  * (하위호환 0 리스크, 핵심 불변식).
  */
 
+import { Logger } from '@nestjs/common';
 import type { ConversationTurn } from '../../../shared/conversation-thread/conversation-thread.types';
 import { renderThreadAsSystemText } from '../../../shared/conversation-thread/thread-renderer';
 import { ChatMessage } from '../../../modules/llm/interfaces/llm-client.interface';
+import { isIncompleteReply } from '../../../modules/llm/incomplete-reply';
 import type { ModelConfig } from '../../../modules/model-config/entities/model-config.entity';
 import type {
   LlmService,
@@ -23,6 +25,8 @@ import type {
 import type { RecalledMemory } from '../../../modules/agent-memory/agent-memory.service';
 import type { ExtractionTurnSnapshot } from '../../../modules/agent-memory/queues/agent-memory-extraction.queue';
 import type { ThreadHolder } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
+
+const logger = new Logger('AgentMemoryInjection');
 
 /**
  * Script 별 평균 chars-per-token 가중치 (A4 lite — 무의존 language-aware 휴리스틱).
@@ -379,8 +383,11 @@ export async function buildSummaryBufferUpdate(
     return noChange;
   }
 
-  // 압축 대상 turn 들을 텍스트로 렌더해 요약 LLM 콜.
-  const compressText = renderThreadAsSystemText(toCompress);
+  // 요약은 대화 내용만 담는다. 도구 항목은 압축 범위에는 들어가고 요약 글에서는 빠진다.
+  const dialogue = toCompress.filter((t) => t.source !== 'ai_tool');
+  if (dialogue.length === 0) return noChange;
+
+  const compressText = renderThreadAsSystemText(dialogue);
   const priorSummary = runningSummary?.trim() ?? '';
   const summaryPrompt = priorSummary
     ? `다음은 지금까지의 대화 요약과, 그 이후 추가된 대화 turn 들이다. ` +
@@ -403,6 +410,14 @@ export async function buildSummaryBufferUpdate(
     // 노드 취소와 턴 응답 호출과 같은 앱 타임아웃을 요약 호출에도 건다(CLE-T-0R5SYN).
     { signal, timeoutMs },
   );
+
+  // 끝까지 나오지 않은 요약으로 바꾸면 그 범위의 원문이 사라진다. 이전 요약과 원문을 그대로 둔다.
+  if (isIncompleteReply(result.finishReason)) {
+    logger.warn(
+      `불완전한 대화 요약을 버렸다 (finishReason=${result.finishReason})`,
+    );
+    return noChange;
+  }
 
   const newSummary = (result.content ?? '').trim();
   if (!newSummary) {
@@ -516,42 +531,6 @@ export function selectVolatileTail(
 }
 
 /**
- * 휘발성 꼬리 turn → messages 모드 ChatMessage 매핑. system 메시지 뒤에 prepend
- * 할 수 있도록 `source: 'injected'` 마커를 단다 (manual 경로의
- * `mapTurnsToChatMessages` 와 동일 컨벤션).
- */
-export function mapTailToChatMessages(
-  turns: readonly ConversationTurn[],
-): ChatMessage[] {
-  return turns
-    .map((t): ChatMessage => {
-      switch (t.source) {
-        case 'presentation_user':
-          return { role: 'user', content: `[from ${t.nodeLabel}] ${t.text}` };
-        case 'ai_user':
-          return { role: 'user', content: t.text };
-        case 'ai_assistant':
-          return {
-            role: 'assistant',
-            content: t.text,
-            ...(t.toolCalls ? { toolCalls: t.toolCalls } : {}),
-          };
-        case 'ai_tool':
-          return {
-            role: 'tool',
-            content: t.text,
-            ...(t.toolCallId ? { toolCallId: t.toolCallId } : {}),
-          };
-        case 'system':
-          return { role: 'system', content: t.text };
-        default:
-          return { role: 'user', content: t.text };
-      }
-    })
-    .map((m) => ({ ...m, source: 'injected' as const }));
-}
-
-/**
  * {@link scheduleMemoryExtraction} 가 필요로 하는 agent-memory 서비스의 최소
  * 구조 인터페이스 (concrete `AgentMemoryService` 와 결합하지 않기 위한 narrow
  * 시그니처 — 회수/추출 enqueue 경로만).
@@ -598,6 +577,8 @@ export interface ScheduleMemoryExtractionArgs {
   config: Record<string, unknown>;
   workspaceId: string;
   executionId: string;
+  /** dry-run 재실행 여부. 켜져 있으면 예약하지 않는다([dry-run 재실행](CLE-EXEC-RERUN-AGENT#llm-호출)). */
+  dryRun: boolean;
   /**
    * 증분 추출 watermark — 직전 추출이 커버한 마지막 turn 의 seq (멀티턴
    * `_resumeState.lastExtractionTurnSeq`). 이 seq 초과 turn 만 새로 snapshot
@@ -641,8 +622,8 @@ export function readExtractionWatermark(
  * turns 를 shallow-copy 한 스냅샷만 payload 에 담아 (`cloneThread` 와 동형),
  * 이후 메인 루프의 turn mutation 에 오염되지 않는다.
  *
- * `summary_buffer` / `manual` 전략은 enqueue 하지 않는다 (회귀 금지 불변식 —
- * `persistent` 가 아니면 watermark 보존 후 즉시 반환). agentMemoryService 미주입
+ * `summary_buffer` / `manual` 전략과 dry-run 재실행은 enqueue 하지 않는다 (회귀 금지
+ * 불변식 — watermark 보존 후 즉시 반환). agentMemoryService 미주입
  * 시 graceful no-op. enqueue 실패는 삼켜진다 (대화 계속). 반환값은 전진된(또는
  * 보존된) watermark — 멀티턴 resume state 로 영속한다.
  */
@@ -652,7 +633,7 @@ export async function scheduleMemoryExtraction(
 ): Promise<number | undefined> {
   const { agentMemoryService, conversationThreadService } = deps;
   const prevWatermark = args.lastExtractionTurnSeq;
-  if (args.strategy !== 'persistent' || !agentMemoryService) {
+  if (args.strategy !== 'persistent' || args.dryRun || !agentMemoryService) {
     return prevWatermark;
   }
   if (!conversationThreadService || !args.target) return prevWatermark;
