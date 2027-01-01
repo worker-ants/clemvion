@@ -3,6 +3,10 @@ import { ModuleRef } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThanOrEqual, Repository } from 'typeorm';
 import { Notification } from './entities/notification.entity';
+import type {
+  NotificationMessageCode,
+  NotificationMessageParams,
+} from './notification-message-codes';
 import { User } from '../users/entities/user.entity';
 import { QueryNotificationDto } from './dto/query-notification.dto';
 import { UpdateNotificationSettingsDto } from './dto/update-notification-settings.dto';
@@ -328,6 +332,7 @@ export class NotificationsService {
    * `backgroundRunId` 는 그와 분리된 per-run attribution 전용(background_failed 만 사용,
    * REST 미노출 — migration V107, {@link findByBackgroundRun}).
    * `approvalRequestId` 는 고객 요청 승인 알림의 승인 요청 ID 다. 화면이 링크를 만들도록 REST 와 WebSocket 에 싣는다.
+   * `messageCode` · `messageParams` 를 주면 화면이 현재 언어로 문구를 고른다. `title` · `message` 에는 영문 원문을 준다.
    */
   async notify(entry: {
     workspaceId: string;
@@ -339,6 +344,8 @@ export class NotificationsService {
     resourceId?: string;
     backgroundRunId?: string;
     approvalRequestId?: string;
+    messageCode?: NotificationMessageCode;
+    messageParams?: NotificationMessageParams;
     channel?: 'in_app' | 'email' | 'both';
   }): Promise<Notification> {
     const row = this.notificationRepository.create({
@@ -355,6 +362,10 @@ export class NotificationsService {
     if (entry.backgroundRunId) row.backgroundRunId = entry.backgroundRunId;
     if (entry.approvalRequestId) {
       row.approvalRequestId = entry.approvalRequestId;
+    }
+    if (entry.messageCode) {
+      row.messageCode = entry.messageCode;
+      row.messageParams = entry.messageParams ?? {};
     }
     const saved = await this.notificationRepository.save(row);
     this.emitNew(saved);
@@ -588,6 +599,12 @@ export class NotificationsService {
         resourceId: row.resourceId ?? null,
         ...(row.approvalRequestId
           ? { approvalRequestId: row.approvalRequestId }
+          : {}),
+        ...(row.messageCode
+          ? {
+              messageCode: row.messageCode,
+              messageParams: row.messageParams ?? {},
+            }
           : {}),
       });
     } catch (err) {

@@ -743,7 +743,7 @@ export class WebsocketService {
     const channel = `notifications:${userId}`;
     try {
       // payload shape 은 WS spec §4.5 의 { id, type, title, message, resourceType,
-      // resourceId, approvalRequestId? } 정확히 그대로 — 다른 이벤트의 timestamp/seq 는 여기선 붙이지
+      // resourceId, approvalRequestId?, messageCode?, messageParams? } 정확히 그대로 — 다른 이벤트의 timestamp/seq 는 여기선 붙이지
       // 않는다 (§4.5 가 권위 shape 이고 wire 계약을 spec 밖으로 확장하지 않는다).
       this.gateway.broadcastToChannel(
         channel,
@@ -757,6 +757,12 @@ export class WebsocketService {
           resourceId: notification.resourceId ?? null,
           ...(notification.approvalRequestId
             ? { approvalRequestId: notification.approvalRequestId }
+            : {}),
+          ...(notification.messageCode
+            ? {
+                messageCode: notification.messageCode,
+                messageParams: notification.messageParams ?? {},
+              }
             : {}),
         },
       );

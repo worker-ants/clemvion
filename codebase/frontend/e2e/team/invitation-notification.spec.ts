@@ -39,8 +39,10 @@ test.describe("초대 알림 → 수락 페이지", () => {
           {
             id: "n-1",
             type: "team_invite",
-            title: "Team Alpha 에 초대되었어요",
-            message: "Bob 님이 초대했어요",
+            title: "Workspace invitation",
+            message: 'Bob invited you to the "Team Alpha" workspace.',
+            messageCode: "team-invite:with-inviter",
+            messageParams: { inviterName: "Bob", workspaceName: "Team Alpha" },
             isRead: false,
             createdAt: "2026-11-26T00:00:00Z",
             resourceType: "workspace_invitation",
@@ -85,7 +87,7 @@ test.describe("초대 알림 → 수락 페이지", () => {
       .first()
       .click({ timeout: PAGE_READY_TIMEOUT });
     await page
-      .getByRole("button", { name: /Team Alpha 에 초대되었어요/ })
+      .getByRole("button", { name: /Bob님이 "Team Alpha" 워크스페이스에 초대했어요\./ })
       .click();
 
     await expect(page).toHaveURL(

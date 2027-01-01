@@ -30,6 +30,7 @@ import { UsersService } from '../users/users.service';
 import { normalizeEmail } from '../users/utils/normalize-email';
 import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { NOTIFICATION_MESSAGE_CODES } from '../notifications/notification-message-codes';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { AUDIT_ACTIONS } from '../audit-logs/audit-action.const';
 import {
@@ -235,7 +236,8 @@ export class WorkspaceInvitationsService {
    * record 의 이메일 발송을 켜면 토큰 없는 범용 알림 이메일이 중복 발송된다(§Rationale
    * "team_invite 채널 — 이메일 중복 회피"). 따라서 알림 record 는 벨(in_app)만 담당하고
    * 이메일은 초대 링크 이메일 1통으로 일원화한다. §5.1 "팀 초대=인앱+이메일"의 이메일은
-   * 이 초대 링크 이메일로 충족된다. **best-effort** — 발사 실패가 초대 생성을 되돌리면
+   * 이 초대 링크 이메일로 충족된다. 벨의 문구는 화면이 문구 코드로 현재 언어를 고르고 `title` · `message` 는 영문
+   * 원문이다(CLE-OBS-NOTIFY-INBOX 「화면 문구」). **best-effort** — 발사 실패가 초대 생성을 되돌리면
    * 안 되므로 삼킨다.
    */
   private async dispatchTeamInviteNotification(
@@ -250,8 +252,17 @@ export class WorkspaceInvitationsService {
         workspaceId,
         userId,
         type: 'team_invite',
-        title: '워크스페이스 초대',
-        message: `${inviterName ?? '관리자'}님이 "${workspaceName}" 워크스페이스에 초대했어요.`,
+        title: 'Workspace invitation',
+        message: `${inviterName ?? 'An admin'} invited you to the "${workspaceName}" workspace.`,
+        ...(inviterName === null
+          ? {
+              messageCode: NOTIFICATION_MESSAGE_CODES.teamInviteWithoutInviter,
+              messageParams: { workspaceName },
+            }
+          : {
+              messageCode: NOTIFICATION_MESSAGE_CODES.teamInviteWithInviter,
+              messageParams: { inviterName, workspaceName },
+            }),
         resourceType: 'workspace_invitation',
         resourceId: invitationId,
         channel: 'in_app',

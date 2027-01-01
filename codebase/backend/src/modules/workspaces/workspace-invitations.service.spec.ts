@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   BadRequestException,
   ConflictException,
@@ -14,6 +16,27 @@ import {
 import { WORKSPACE_ERROR_BODIES } from './workspace-error-bodies';
 
 type Mock = jest.Mock;
+
+/** 화면과 함께 읽는 알림 문구 코드 목록. 코드마다 문구에 끼울 값의 이름이 있다. */
+const { codes: MESSAGE_PARAM_NAMES } = JSON.parse(
+  readFileSync(
+    resolve(
+      __dirname,
+      '../../../../shared-fixtures/notifications/message-codes.json',
+    ),
+    'utf8',
+  ),
+) as { codes: Record<string, string[]> };
+
+/** 알림에 실은 값의 이름이 그 문구 코드의 것과 같은지 본다. 다르면 화면이 문구를 고르지 못한다. */
+function expectSharedMessageParams(notify: Mock): void {
+  const [entry] = notify.mock.calls[0] as [
+    { messageCode: string; messageParams: Record<string, string> },
+  ];
+  expect(Object.keys(entry.messageParams).sort()).toEqual(
+    [...MESSAGE_PARAM_NAMES[entry.messageCode]].sort(),
+  );
+}
 
 function repo(): Record<string, Mock> {
   return {
@@ -349,8 +372,42 @@ describe('WorkspaceInvitationsService', () => {
           resourceType: 'workspace_invitation',
           resourceId: 'inv-1',
           channel: 'in_app',
+          title: 'Workspace invitation',
+          message: 'Bob invited you to the "Team" workspace.',
+          messageCode: 'team-invite:with-inviter',
+          messageParams: { inviterName: 'Bob', workspaceName: 'Team' },
         }),
       );
+      expectSharedMessageParams(notifications.notify);
+    });
+
+    it('초대한 사람의 이름을 모르면 이름 없는 문구 코드로 알린다', async () => {
+      memberRepo.findOne
+        .mockResolvedValueOnce({ role: 'admin' })
+        .mockResolvedValueOnce(null);
+      workspaceRepo.findOne.mockResolvedValueOnce({
+        id: 'ws-1',
+        name: 'Team',
+        type: 'team',
+      });
+      usersService.lookupByEmail.mockResolvedValueOnce({
+        kind: 'found',
+        user: { id: 'user-9', email: 'ex@x.com' },
+      });
+      userRepo.findOne.mockResolvedValueOnce(null); // inviter
+      invitationRepo.findOne.mockResolvedValueOnce(null);
+      invitationRepo.save.mockResolvedValueOnce({ id: 'inv-1' });
+
+      await service.invite('ws-1', 'ex@x.com', 'editor', 'inviter');
+
+      expect(notifications.notify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'An admin invited you to the "Team" workspace.',
+          messageCode: 'team-invite:without-inviter',
+          messageParams: { workspaceName: 'Team' },
+        }),
+      );
+      expectSharedMessageParams(notifications.notify);
     });
 
     it('신규(미가입) 이메일 초대 시 team_invite 미발사', async () => {

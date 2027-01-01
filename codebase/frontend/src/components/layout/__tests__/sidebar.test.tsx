@@ -124,6 +124,8 @@ type NotifFixture = {
   resourceId?: string | null;
   resourceType?: string | null;
   approvalRequestId?: string | null;
+  messageCode?: string | null;
+  messageParams?: Record<string, string | number> | null;
 };
 
 function mockNotifResponse(notifs: NotifFixture[]) {
@@ -260,6 +262,31 @@ describe("Sidebar — notification UI (integration_action_required)", () => {
     expect(mockPush).toHaveBeenCalledWith(
       "/procedure-books/book-1?tab=approvals&request=request-1",
     );
+  });
+
+  it("문구 코드가 있는 초대 알림은 저장된 문구 대신 사전 문구를 보인다", async () => {
+    await renderAndOpenNotifPopover([
+      {
+        id: "n11",
+        title: "Stored title",
+        message: "Stored message",
+        isRead: true,
+        createdAt: new Date().toISOString(),
+        type: "team_invite",
+        resourceType: "workspace_invitation",
+        resourceId: "inv-1",
+        messageCode: "team-invite:with-inviter",
+        messageParams: { inviterName: "Bob", workspaceName: "Acme" },
+      },
+    ]);
+    expect(
+      await screen.findByText("invitations.notification.title"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("invitations.notification.withInviter"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Stored title")).not.toBeInTheDocument();
+    expect(screen.queryByText("Stored message")).not.toBeInTheDocument();
   });
 
   it("filter chip 'integration-action-required' shows only that type", async () => {
