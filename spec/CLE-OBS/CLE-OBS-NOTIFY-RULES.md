@@ -2,19 +2,19 @@
 id: "CLE-OBS-NOTIFY-RULES"
 title: "알림 — 알림 규칙"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-NOTIFY"]
 area: "CLE-OBS"
-content_hash: "43f795d84516b53fea400d5305a4105da1d69f41d7589fdeeba5532046a434b5"
+content_hash: "596d227a776a2c51dfeb1d89944c4bb96c8b89884ac3bcb66661847e9c8e5d16"
 read_as: "approved_fallback"
-task: "CLE-T-D39A94"
+task: "CLE-T-HH38FW"
 source_paths: []
-mirror_sha256: "36059aead65d322419dede52fdbaacbdbc84fb8dc3b981b133b35dd7be17835b"
-etag: "sha256-b2ba5838342caf8f262b3e91e7c80f877f743618a4414e8ca2aa2cc27ca50762"
+mirror_sha256: "2c5283b6bbeb39b5ae3b290e882ee1b8713dd315178ede16e6097f2b06dc334d"
+etag: "sha256-e297937146a7299acc90941c0e2c169b3978b517f7bca638662a8459bbf9cb75"
 ---
 ## 개요
 
@@ -93,6 +93,7 @@ sequenceDiagram
   2. 조건부 UPDATE 한 문장으로 발사를 차지한다. 규칙이 켜져 있고 `last_triggered_at` 이 비었거나 평가 기간보다 오래된 때에만 `last_triggered_at` 을 이번 평가 시각으로 바꾼다. 바뀐 행이 없으면 보내지 않는다. 다른 평가가 이미 보냈거나 그 사이 규칙이 꺼지거나 지워진 경우다.
   3. 알림을 저장한다. 저장이 실패하면 `last_triggered_at` 을 차지하기 전 값으로 되돌려 다음 평가가 다시 보내게 한다. 그 사이 값이 또 바뀌었으면 되돌리지 않는다.
 - **알림 문구의 대상**: 대상을 이름으로 적는다(`워크플로우 「<이름>」`, `절차집 「<이름>」`, `워크스페이스 전체`). 이름을 찾지 못하면 id 를 적는다.
+- **실패율의 정의**: 평가 기간 안 실패(`failed`) 실행 수 ÷ 전체 실행 수다. 통계 화면의 실패율과 같은 식이다([지표 정의](CLE-OBS-STATS.md#지표-정의)). 취소된(`cancelled`) 실행은 실패로 세지 않고 전체 수에만 들어간다.
 - **비율 계산**: 실패율은 `실패 수 × 100 ÷ 전체 수` 순서로 계산한다. 나눈 뒤 100 을 곱하면 부동소수점 오차 때문에 임계치와 같은 비율이 임계치를 넘은 것으로 나올 수 있다.
 
 ### SOP 유형의 평가
