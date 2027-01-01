@@ -13,7 +13,7 @@ code: ["codebase/frontend/src/app/(main)/w/[slug]/agent-memory/page.tsx", "codeb
 
 ## 에이전트 메모리란?
 
-AI Agent 노드의 `memoryStrategy` 를 **persistent** 로 설정하면, 에이전트는 실행을 가로질러 사실(fact)·선호(preference)·엔티티(entity)를 기억해요. 이렇게 쌓인 메모리는 **scope** 단위로 묶여요 — scope 는 노드에 지정한 `memoryKey`(없으면 실행 ID)예요. 같은 scope 를 공유하는 실행끼리 기억을 이어받아요.
+AI Agent 노드의 `memoryStrategy` 를 **persistent** 로 설정하면, 에이전트는 실행을 가로질러 사실(fact)·선호(preference)·엔티티(entity)를 기억해요. 이렇게 쌓인 메모리는 **scope** 단위로 묶여요 — scope 는 노드에 지정한 `memoryKey`(없으면 실행 ID)예요. 같은 scope 를 공유하는 실행끼리 기억을 이어받아요. dry-run 재실행은 저장된 기억을 불러오기만 하고 새로 저장하지 않아요.
 
 <Callout type="note">메모리는 특정 워크플로/노드가 아니라 워크스페이스 수준에서 scope 별로 누적돼요. 그래서 노드 에디터가 아니라 사이드바의 별도 화면에서 관리해요.</Callout>
 

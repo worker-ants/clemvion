@@ -29,7 +29,7 @@ This page covers the four AI nodes: calling an LLM to generate answers, classify
   {name: "contextScope", required: false, type: "`none` / `thread` / `lastN`", description: "Automatic Conversation Thread injection scope. `none` sends only system+user, `thread` injects the full workflow thread, and `lastN` injects only the most recent N turns.", default: "none"},
   {name: "contextScopeN", required: false, type: "integer", description: "Number of most recent turns to inject when `contextScope=lastN`.", default: "20"},
   {name: "contextInjectionMode", required: false, type: "`messages` / `system_text`", description: "How the thread is injected. `messages` prepends per-turn role messages to the LLM messages array; `system_text` renders the thread as a single text block appended to the system prompt.", default: "messages"},
-  {name: "includeToolTurns", required: false, type: "boolean", description: "When true, also pushes KB/MCP/condition tool-call turns into the thread. Defaults to pushing only the final assistant response.", default: "false"},
+  {name: "includeToolTurns", required: false, type: "boolean", description: "When true, also pushes KB/MCP/condition tool calls and their results into the thread. Results of display tools (`render_*`) are not kept. Defaults to pushing only the final assistant response.", default: "false"},
   {name: "excludeFromConversationThread", required: false, type: "boolean", description: "When checked, skips pushing this node's user/assistant turns into the workflow thread (opt-out).", default: "false"},
   {name: "memoryStrategy", required: false, type: "`manual` / `summary_buffer` / `persistent`", description: "Memory management strategy. `manual` uses the Conversation Context fields above as-is, `summary_buffer` rolls older turns past the token budget into a summary, and `persistent` adds cross-session recall on top of the summary buffer.", default: "manual"},
   {name: "memoryTokenBudget", required: false, type: "integer", description: "Working-memory token budget. Older turns roll into a summary once exceeded. Shown for `summary_buffer` and `persistent`.", default: "8000"},
@@ -60,6 +60,8 @@ When the model provider blocks the input or the reply for a reason such as a saf
 
 - **Single Turn**: the run goes out the `error` port. The error handling policy in the node settings (retry, skip, default output and so on) does not apply. Without a connection on the `error` port the workflow stops, so connect it.
 - **Multi Turn**: the conversation ends at that turn and the execution fails. There is no [Retry] button. The next node does not run, even if the `error` port is connected.
+
+The run also goes out the `error` port when the LLM config the node should use can't be found (for example, it was deleted or there is no default config). This applies to Single Turn and to the first entry of Multi Turn.
 
 ### Start with Passed Message
 
@@ -106,7 +108,7 @@ Injection mode (`contextInjectionMode`) has two flavors.
 - `messages` (default) — prepends per-turn `role: user/assistant` messages to the front of the LLM messages array. Plays well with tool calls and feels natural on chat models like OpenAI / Anthropic.
 - `system_text` — renders the turns into a single text block appended to the system prompt. Use it when you want to keep the messages slot empty or target a single-system-prompt model.
 
-By default the thread receives **only the final assistant response and user turns**. Turn on `includeToolTurns` to also persist KB / MCP / condition tool-call turns. Conversely, set `excludeFromConversationThread` to keep a node out of the thread entirely (handy for background classifier-style LLM calls).
+By default the thread receives **only the final assistant response and user turns**. Turn on `includeToolTurns` to also persist KB / MCP / condition tool calls and their results. A call that did not run, because it was over the tool call limit or the reply was cut off, is kept with a result saying it did not run. Results of display tools (`render_*`), which show cards on screen, are not kept even when it is on. Conversely, set `excludeFromConversationThread` to keep a node out of the thread entirely (handy for background classifier-style LLM calls).
 
 To reference the thread directly from expressions, use `{{ $thread.length }}`, `{{ $thread.text }}`, or `{{ $thread.turns[0].data.email }}`. See [Variables and context · $thread](/docs/04-expression-language/variables-and-context#thread-conversation-thread) for details.
 
@@ -240,7 +242,7 @@ In Multi Turn mode, user responses are **awaited indefinitely**. No timeout fire
   {name: "contextScope", required: false, type: "`none` / `thread` / `lastN`", description: "Conversation Thread auto-injection scope. `none` sends only the input text; `thread` injects the whole workflow thread; `lastN` injects the most recent N turns. Same interface as AI Agent.", default: "none"},
   {name: "contextScopeN", required: false, type: "integer", description: "Number of most recent turns to inject when `contextScope=lastN`.", default: "20"},
   {name: "contextInjectionMode", required: false, type: "`messages` / `system_text`", description: "How the thread is injected. `messages` prepends per-turn role messages to the LLM messages array; `system_text` renders the thread as a single text block appended to the system prompt.", default: "messages"},
-  {name: "includeToolTurns", required: false, type: "boolean", description: "When true, also pushes KB/MCP/condition tool-call turns into the thread. Defaults to pushing only the final assistant response.", default: "false"},
+  {name: "includeToolTurns", required: false, type: "boolean", description: "This node calls no KB, MCP, or condition tools, so turning it on does not change what is pushed to the thread.", default: "false"},
   {name: "excludeFromConversationThread", required: false, type: "boolean", description: "When checked, skips pushing this node's user/assistant turns into the workflow thread (opt-out).", default: "false"}
 ]} />
 
@@ -248,7 +250,7 @@ In Multi Turn mode, user responses are **awaited indefinitely**. No timeout fire
 
 - `class_0`, `class_1`, ... (dynamic per-category data ports)
 - `fallback` (when no category matches)
-- `error` (LLM API errors, timeouts, etc.)
+- `error` (LLM API errors, timeouts, or a reply cut short by the token limit, a policy block, and so on (`LLM_RESPONSE_INVALID`))
 
 ### Example
 
@@ -303,7 +305,7 @@ In Multi Turn mode, user responses are **awaited indefinitely**. No timeout fire
   {name: "contextScope", required: false, type: "`none` / `thread` / `lastN`", description: "Conversation Thread auto-injection scope. `none` sends only the input; `thread` injects the whole thread; `lastN` injects the most recent N turns. In `multi_turn` it is injected once on first entry. Applies only when `memoryStrategy` is `manual`. Same interface as AI Agent.", default: "none"},
   {name: "contextScopeN", required: false, type: "integer", description: "Number of most recent turns to inject when `contextScope=lastN`.", default: "20"},
   {name: "contextInjectionMode", required: false, type: "`messages` / `system_text`", description: "How the thread is injected. `messages` prepends per-turn role messages to the LLM messages array; `system_text` renders the thread as a single text block appended to the system prompt.", default: "messages"},
-  {name: "includeToolTurns", required: false, type: "boolean", description: "When true, also pushes KB/MCP/condition tool-call turns into the thread. Defaults to pushing only the final assistant response.", default: "false"},
+  {name: "includeToolTurns", required: false, type: "boolean", description: "This node calls no KB, MCP, or condition tools, so turning it on does not change what is pushed to the thread.", default: "false"},
   {name: "excludeFromConversationThread", required: false, type: "boolean", description: "When checked, skips pushing this node's user/assistant turns into the workflow thread (opt-out).", default: "false"}
 ]} />
 
@@ -344,7 +346,7 @@ Setting `memoryStrategy` to `persistent` lets the extractor leverage **facts ext
 </Example>
 
 <Callout type="tip">
-When schema validation fails, the node **retries up to 2 times**, then routes to the `error` port. Add `enumValues` to a field to force the LLM to pick only from the allowed values.
+When schema validation fails, the node **retries up to 2 times**, then routes to the `error` port. A reply cut short by the token limit, a policy block, and so on is not used, and goes to the `error` port as `LLM_RESPONSE_INVALID`. Single Turn retries first in this case too, while Multi Turn routes it right away. Add `enumValues` to a field to force the LLM to pick only from the allowed values.
 </Callout>
 
 <Callout type="warn">

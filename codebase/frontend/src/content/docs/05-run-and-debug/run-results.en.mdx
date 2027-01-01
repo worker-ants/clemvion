@@ -295,6 +295,8 @@ Dry-run also carries into sub-workflows, both synchronous and asynchronous. If a
   A tool that gets a mock result also receives a note telling the agent to continue as if the call had succeeded, even though it was not executed. The agent's answer may therefore differ from a real run.
 </Callout>
 
+In dry-run, AI Agent and Information Extractor nodes do not save anything new to [agent memory](/docs/06-integrations-and-config/agent-memory). They still recall what is already saved.
+
 Calls handled with a mock result, whether from a node or a tool, are not recorded in the integration's activity log. Read calls that were really made are recorded as usual.
 
 ## Tips for inspecting per-node I/O
@@ -339,7 +341,7 @@ This code has a Korean guidance text, so with the language set to Korean the Err
 
 An LLM call that times out has no dedicated code. It shows up as `LLM_CALL_FAILED`.
 
-`LLM_RESPONSE_INVALID` means the model's reply could not be used. In an AI Agent, the provider blocked it and it came back with no text and no tool call. In an Information Extractor, no reply in the required format ever arrived. In an SOP Agent, the reply was empty.
+`LLM_RESPONSE_INVALID` means the model's reply could not be used. In an AI Agent, the provider blocked it and it came back with no text and no tool call. In an Information Extractor, no reply in the required format ever arrived, or the reply was cut short. In a Text Classifier, the reply was cut short. In an SOP Agent, the reply was empty.
 
 An SOP Agent shows `SOP_BOOK_NOT_FOUND` when its procedure book is missing, `SOP_BOOK_NOT_APPROVED` when the book has no approved version, `SOP_CONNECTION_MISSING` when a service the book uses has no usable connection, `SOP_WORKFLOW_MISSING` when a workflow label has no workflow picked or it can't be found, and `SOP_TURN_FAILED` when a turn fails for any other reason. If its LLM call fails, it shows one of the AI · LLM codes.
 
