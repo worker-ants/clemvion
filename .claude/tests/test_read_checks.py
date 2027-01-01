@@ -141,6 +141,18 @@ class ReportGapsTest(unittest.TestCase):
         self.assertEqual(len(rc.report_gaps("# 보안\n\n### 위험도\nLOW\n", self.CHECKS)), 5)
 
 
+class SharedCasesTest(unittest.TestCase):
+    """Workflow(`test_agent_return.mjs`)와 같은 사례를 읽는다. 다른 판정은 사례에 `js` 로 적혀 있다."""
+
+    DATA = json.loads((Path(__file__).parent / "fixtures" / "read_checks.json").read_text(encoding="utf-8"))
+
+    def test_cases(self):
+        checks = {"pages": [{"code": c} for c in self.DATA["codes"]], "direct_files": self.DATA["direct_files"]}
+        for case in self.DATA["cases"]:
+            with self.subTest(case["name"]):
+                self.assertEqual(rc.report_gaps(case["text"], checks), case["python"])
+
+
 class WithheldFilesTest(unittest.TestCase):
     """쪽을 다 읽어도 볼 수 없는 파일은 이름으로 남아야 한다."""
 

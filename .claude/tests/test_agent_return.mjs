@@ -279,6 +279,19 @@ test('ai-review: a rerun without a report leaves the first one', async () => {
   assert.deepEqual(result.unfinished, ['security'])
 })
 
+// The same cases `test_read_checks.py` runs. `js` differs from `python` only where this sandbox
+// cannot see codes or paths.
+const READ_CASES = JSON.parse(readFileSync(new URL('./fixtures/read_checks.json', import.meta.url), 'utf8'))
+for (const c of READ_CASES.cases) {
+  test(`ai-review read check: ${c.name}`, async () => {
+    const { result } = await runReview(
+      { security: report(c.text), 'security:reread': 'STATUS=fatal' },
+      { read_pages: READ_CASES.codes.length, read_files: READ_CASES.direct_files.length },
+    )
+    assert.deepEqual(result.incomplete_read, c.js.length ? [{ name: 'security', missing: c.js }] : [])
+  })
+}
+
 test('ai-review: a session without read_pages is judged as before', async () => {
   const { result } = await runReview({ security: report('') }, { read_pages: null, read_files: null })
   assert.deepEqual(result.unfinished, [])

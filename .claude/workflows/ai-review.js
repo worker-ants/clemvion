@@ -197,19 +197,29 @@ const needReadList = rs => rs.filter(needsFileCheck).map(r => r.output_file)
 // ends every page with a code that the report has to repeat, and lists the files it could not
 // carry. Here only the page numbers and the file count are checked, because this sandbox
 // cannot see the codes. `_shared/read_checks.py` compares the codes and paths against the
-// session state for `--verify-coverage` and `nerv_review_payload.py`.
+// session state for `--verify-coverage` and `nerv_review_payload.py`. Both read
+// `tests/fixtures/read_checks.json`, which spells out where the two verdicts differ.
 //
 // Without `read_pages` (an older session) nothing is checked.
 function readGaps(markdown, inv) {
   const n = inv.read_pages || 0
   if (!n) return []
   const pages = new Set()
-  for (const m of markdown.matchAll(/(\d+)\s*\/\s*(\d+)\s*[=·:]\s*`?[0-9a-f]{8}\b/g)) {
-    if (Number(m[2]) === n) pages.add(Number(m[1]))
+  const named = new Set()
+  // Line by line, as the Python side does: a marker or path list never spans two lines.
+  for (const line of markdown.split('\n')) {
+    for (const m of line.matchAll(/(\d+)\s*\/\s*(\d+)\s*[=·:]\s*`?[0-9a-f]{8}\b/g)) {
+      if (Number(m[2]) === n) pages.add(Number(m[1]))
+    }
+    const at = line.indexOf('직접 읽음:')
+    if (at < 0) continue
+    for (const part of line.slice(at + '직접 읽음:'.length).split(',')) {
+      const path = part.replace(/`/g, '').trim()
+      if (path) named.add(path)
+    }
   }
   const gaps = []
   for (let k = 1; k <= n; k++) if (!pages.has(k)) gaps.push(`${k}/${n}쪽`)
-  const named = new Set([...markdown.matchAll(/직접 읽음:[ \t]*(\S.*)/g)].map(m => m[1].trim()))
   const short = (inv.read_files || 0) - named.size
   if (short > 0) gaps.push(`직접 읽을 파일 ${short}개`)
   return gaps
