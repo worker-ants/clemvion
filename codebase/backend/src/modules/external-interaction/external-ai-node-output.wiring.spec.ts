@@ -1,6 +1,7 @@
 import type { RedisConnectionProvider } from '../../common/redis/redis-connection.provider';
 import { AiAgentHandler } from '../../nodes/ai/ai-agent/ai-agent.handler';
 import { builtinNodeComponents } from '../../nodes/core/__test-utils__/builtin-node-components';
+import { turnErrorOutputOf } from '../../nodes/core/turn-error-output';
 import { toChatChannelEvent } from '../chat-channel/chat-channel.dispatcher';
 import { renderDiscordEvent } from '../chat-channel/providers/discord/discord-message.renderer';
 import { renderSlackEvent } from '../chat-channel/providers/slack/slack-message.renderer';
@@ -271,6 +272,30 @@ describe('외부 수신자가 받는 AI 노드의 출력', () => {
         { ...ROUTING, nodeType, ...fields },
       );
 
+    /** 모델이 정한 답만 하는 실제 AI 에이전트 핸들러 */
+    const agentReplying = (
+      reply: { content: string; finishReason: string },
+      memory?: Record<string, unknown>,
+    ) =>
+      new AiAgentHandler(
+        {
+          resolveConfig: jest.fn().mockResolvedValue({
+            id: 'cfg-1',
+            provider: 'openai',
+            defaultModel: 'm-1',
+          }),
+          chat: jest.fn().mockResolvedValue({
+            ...reply,
+            usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+            model: 'm-1',
+          }),
+        } as never,
+        [],
+        undefined,
+        new ConversationThreadService(),
+        memory as never,
+      );
+
     it.each<[string, string, Record<string, unknown>]>([
       ['AI 노드의 출력', 'ai_agent', { output: { output: AI_OUTPUT } }],
       ['다음 노드의 입력', 'http_request', { input: AI_OUTPUT }],
@@ -339,31 +364,15 @@ describe('외부 수신자가 받는 AI 노드의 출력', () => {
 
     it('`persistent` 기억으로 만든 시스템 메시지도 에디터만 받는다', async () => {
       const RECALLED = '회수한 고객 기억';
-      const llm = {
-        resolveConfig: jest.fn().mockResolvedValue({
-          id: 'cfg-1',
-          provider: 'openai',
-          defaultModel: 'm-1',
-        }),
-        chat: jest.fn().mockResolvedValue({
-          content: '답변',
-          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
-          model: 'm-1',
-          finishReason: 'stop',
-        }),
-      };
-      const handler = new AiAgentHandler(
-        llm as never,
-        [],
-        undefined,
-        new ConversationThreadService(),
+      const handler = agentReplying(
+        { content: '답변', finishReason: 'stop' },
         {
           resolveScopeKey: (key: string) => key,
           recall: jest
             .fn()
             .mockResolvedValue([{ content: RECALLED, score: 0.9 }]),
           scheduleExtraction: jest.fn().mockResolvedValue(true),
-        } as never,
+        },
       );
       const opened = (await handler.execute(
         undefined,
@@ -406,6 +415,109 @@ describe('외부 수신자가 받는 AI 노드의 출력', () => {
       expect(external.live).toContain('답변');
       expect(editor).toContain(MARKER);
       expect(editor).toContain(RECALLED);
+    });
+
+    // 모델 제공 회사가 막은 빈 답은 노드를 에러로 끝내고, 엔진은 핸들러가 만든 출력을 노드 실패 이벤트에 그대로 싣는다.
+    describe('막힌 빈 답으로 끝난 노드의 에러 출력', () => {
+      const CONFIG = {
+        model: 'm-1',
+        systemPrompt: MARKER,
+        maxToolCalls: 10,
+        maxTurns: 5,
+      };
+      const contextOf = () =>
+        makeExecutionContext({
+          executionId: EXECUTION_ID,
+          nodeId: 'n-ai',
+          variables: { __workspaceId: 'ws-1' },
+        });
+      const blockedAgent = () =>
+        agentReplying({ content: '', finishReason: 'content_filter' });
+
+      const singleTurn = async () =>
+        (await blockedAgent().execute(
+          undefined,
+          { ...CONFIG, mode: 'single_turn', userPrompt: '질문' },
+          contextOf(),
+        )) as unknown as Record<string, unknown>;
+
+      const multiTurn = async () => {
+        const handler = blockedAgent();
+        const opened = (await handler.execute(
+          undefined,
+          { ...CONFIG, mode: 'multi_turn' },
+          contextOf(),
+        )) as { _resumeState: Record<string, unknown> };
+        const error: unknown = await handler
+          .processMultiTurnMessage('질문', {
+            ...opened._resumeState,
+            // 엔진이 턴마다 싣는 원본 설정. 출력의 `config` 는 이 값에서 나온다.
+            rawConfig: { ...CONFIG, mode: 'multi_turn' },
+          })
+          .catch((err: unknown) => err);
+        return turnErrorOutputOf(error)!.output;
+      };
+
+      const failedWith = (output: Record<string, unknown>) =>
+        receive(() =>
+          websocket.emitNodeEvent(
+            EXECUTION_ID,
+            'n-ai',
+            NodeEventType.NODE_FAILED,
+            { ...ROUTING, nodeType: 'ai_agent', output },
+          ),
+        );
+
+      it.each([
+        ['단일 턴', singleTurn],
+        ['여러 턴', multiTurn],
+      ])(
+        '%s의 에러는 밖으로 나가고 `config` 는 에디터만 받는다',
+        async (_label, run) => {
+          const output = await run();
+          expect(output).toMatchObject({
+            port: 'error',
+            config: { systemPrompt: MARKER },
+            output: { error: { code: 'LLM_RESPONSE_INVALID' } },
+          });
+
+          const { external, editor } = await failedWith(output);
+
+          for (const text of [external.live, external.replayed]) {
+            expect(text).toContain('LLM_RESPONSE_INVALID');
+            expect(text).not.toContain('"config"');
+            expect(text).not.toContain(MARKER);
+          }
+          // 알림 웹훅과 채팅 채널은 노드 실패 이벤트를 쓰지 않는다.
+          expect(enqueue).not.toHaveBeenCalled();
+          expect(events.map((e) => toChatChannelEvent(e))).toEqual([null]);
+          expect(editor).toContain(MARKER);
+        },
+      );
+
+      it('여러 턴의 에러 출력에서는 시스템 메시지만 빠지고 고객 메시지는 남는다', async () => {
+        const output = await multiTurn();
+        expect(output).toMatchObject({
+          output: {
+            result: {
+              messages: [
+                { role: 'system', content: expect.stringContaining(MARKER) },
+                { role: 'user', content: '질문' },
+              ],
+            },
+          },
+        });
+
+        await failedWith(output);
+
+        expect(events[0].payload).toMatchObject({
+          output: {
+            output: {
+              result: { messages: [{ role: 'user', content: '질문' }] },
+            },
+          },
+        });
+      });
     });
   });
 });
