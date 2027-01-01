@@ -72,7 +72,7 @@ code: ["codebase/backend/src/nodes/ai/ai-agent/ai-agent.schema.ts", "codebase/ba
 - **Single Turn**: `error` 포트로 나가요. 노드 설정의 에러 처리 정책(재시도, 건너뛰기, 기본 출력 등)은 적용되지 않아요. 연결선이 없으면 워크플로우가 멈추니 `error` 포트를 연결해 두세요.
 - **Multi Turn**: 그 턴에서 대화가 끝나고 실행이 실패해요. [다시 시도] 버튼은 나오지 않아요. `error` 포트를 연결해 두었어도 다음 노드는 실행되지 않아요.
 
-노드가 쓸 LLM 설정을 찾지 못할 때(설정을 삭제했거나 기본 설정이 없을 때 등)도 `error` 포트로 나가요. Single Turn 과 Multi Turn 의 첫 진입이 같아요.
+노드가 쓸 LLM 설정을 찾지 못할 때(설정을 삭제했거나 기본 설정이 없을 때 등)도 `error` 포트로 나가요. Single Turn 과 Multi Turn 의 첫 진입이 같아요. 이때도 노드 설정의 에러 처리 정책은 적용되지 않고 `error` 포트에 연결선이 없으면 워크플로우가 멈춰요.
 
 ### 앞 노드가 넘긴 메시지로 바로 시작하기
 

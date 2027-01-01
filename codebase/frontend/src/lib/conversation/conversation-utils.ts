@@ -961,9 +961,8 @@ function collectOrphans(
   moveToThread: (item: ConversationItem) => ConversationItem,
 ): Orphan[] {
   // Collect dedup keys from `threadItems`:
-  //   - `knownToolCallIds`: toolCallIds appearing on thread tool items or on
-  //     thread assistantToolCalls[].id (id is dropped by the converter for
-  //     forward-compat, so this set is usually populated only from tool items).
+  //   - `knownToolCallIds`: thread 도구 항목의 `toolCallId`. assistant 의 호출 id 는
+  //     모으지 않는다.
   //   - `turnsWithIntermediateAssistant`: turns (`turnKey`) where the thread
   //     already carries an assistant with toolCalls. With `includeToolTurns:
   //     true` (spec §1.1) thread enumerates all intermediate assistants

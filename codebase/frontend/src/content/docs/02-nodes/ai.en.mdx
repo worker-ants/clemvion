@@ -61,7 +61,7 @@ When the model provider blocks the input or the reply for a reason such as a saf
 - **Single Turn**: the run goes out the `error` port. The error handling policy in the node settings (retry, skip, default output and so on) does not apply. Without a connection on the `error` port the workflow stops, so connect it.
 - **Multi Turn**: the conversation ends at that turn and the execution fails. There is no [Retry] button. The next node does not run, even if the `error` port is connected.
 
-The run also goes out the `error` port when the LLM config the node should use can't be found (for example, it was deleted or there is no default config). This applies to Single Turn and to the first entry of Multi Turn.
+The run also goes out the `error` port when the LLM config the node should use can't be found (for example, it was deleted or there is no default config). This applies to Single Turn and to the first entry of Multi Turn. Here too, the error handling policy in the node settings does not apply, and the workflow stops if the `error` port has no connection.
 
 ### Start with Passed Message
 
