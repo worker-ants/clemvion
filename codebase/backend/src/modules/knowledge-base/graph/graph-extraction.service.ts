@@ -52,6 +52,12 @@ const MAX_PREDICATE_LEN = 100;
 // 사용자 노출 시점 사전 정규화 차원).
 const SAFE_TEXT_REGEX = /^[\p{L}\p{N}\p{P}\p{Z}\-_\s]+$/u;
 
+/** 저장까지 끝난 청크(키는 청크 id)와 그때 새로 넣은 행 수. `extractDocument` 호출 하나 안에서만 쓴다. */
+type CompletedChunks = Map<
+  string,
+  { entitiesInserted: number; relationsInserted: number }
+>;
+
 function safeSlice(value: string | null | undefined, max: number): string {
   if (!value) return '';
   const trimmed = value.trim().slice(0, max);
@@ -71,8 +77,10 @@ function safeSlice(value: string | null | undefined, max: number): string {
  * 않지만 방어적으로 한 번 더 검증).
  *
  * 재시도 정책 (NERV CLE-KB-GRAPH-EXTRACT 「재시도와 회수」):
- * - 문서 단위로 retryWithBackoff 1s / 4s / 16s 백오프 3회 (timeout / 5xx / network 일시 오류)
- * - chunk_entity 재진입 안전성은 try 진입부의 DELETE 로 idempotent 보장
+ * - 문서 단위로 retryWithBackoff 1s / 4s / 16s 백오프 3회 (timeout / 5xx / network 일시 오류 · 불완전한 답)
+ * - 청크 하나가 실패하면 대기 중인 청크는 시작하지 않고, 돌고 있는 청크가 끝난 뒤에 실패로 끝낸다
+ * - 같은 작업의 재시도는 앞 시도에서 저장까지 끝난 청크를 다시 부르지 않는다. 작업이 새로 시작되면 처음부터 한다
+ * - 시도를 시작할 때 아직 끝나지 않은 청크의 chunk_entity 를 지워서 다시 넣어도 겹치지 않는다
  * - 재시도 진행 중: graph_extraction_status='error' + graph_retry_count++ + WS document:graph_retry
  * - 재시도 소진 / 비재시도성 오류: graph_extraction_status='failed' + WS document:graph_failed
  */
@@ -126,8 +134,9 @@ export class GraphExtractionService {
       return;
     }
 
+    const completed: CompletedChunks = new Map();
     try {
-      await retryWithBackoff(() => this.doExtract(documentId, kb), {
+      await retryWithBackoff(() => this.doExtract(documentId, kb, completed), {
         maxRetries: GRAPH_MAX_RETRIES,
         baseDelayMs: GRAPH_BASE_DELAY_MS,
         isRetryable: isRetryableDocumentError,
@@ -176,13 +185,13 @@ export class GraphExtractionService {
     }
   }
 
-  // 본 추출 본체 — retryWithBackoff 안에서 idempotent 하게 호출됨.
-  // (앞 단계의 chunk_entity DELETE 가 매 attempt 마다 수행되어 부분 실패 후에도
-  //  같은 KB·entity dedup INSERT 가 안전하게 누적됨.)
+  // 본 추출 본체 — retryWithBackoff 가 시도마다 부른다.
+  // completed 에 든 청크는 앞 시도에서 저장까지 끝났으므로 chunk_entity 를 지우지도 다시 부르지도 않는다.
   // KB 객체는 외부에서 한 번 fetch 한 결과를 주입받아 재시도마다 추가 SELECT 를 피한다.
   private async doExtract(
     documentId: string,
     kb: KnowledgeBase,
+    completed: CompletedChunks,
   ): Promise<void> {
     await this.documentRepository.update(documentId, {
       graphExtractionStatus: 'processing',
@@ -192,13 +201,14 @@ export class GraphExtractionService {
       knowledgeBaseId: kb.id,
     });
 
-    // 재추출 안전성을 위해 본 문서의 기존 chunk_entity 매핑을 먼저 제거.
+    // 재추출 안전성을 위해 본 문서의 기존 chunk_entity 매핑을 먼저 제거. 앞 시도에서 끝난 청크의 매핑은 남긴다.
     // entity / relation 자체는 KB 단위 dedup 이라 다른 문서의 매핑이 살아있을 수 있으므로 보존.
     await this.dataSource.query(
       `DELETE FROM chunk_entity WHERE chunk_id IN (
-         SELECT id FROM document_chunk WHERE document_id = $1
+         SELECT id FROM document_chunk
+          WHERE document_id = $1 AND NOT (id = ANY($2::uuid[]))
        )`,
-      [documentId],
+      [documentId, [...completed.keys()]],
     );
 
     const chunks = await this.chunkRepository.find({
@@ -225,28 +235,45 @@ export class GraphExtractionService {
       ),
     );
 
-    let totalEntityDelta = 0;
-    let totalRelationDelta = 0;
+    const pending = chunks.filter((chunk) => !completed.has(chunk.id));
     const limit = pLimit(CHUNK_LLM_CONCURRENCY);
-    let processed = 0;
-    const tasks = chunks.map((chunk) =>
+    let processed = chunks.length - pending.length;
+    const failures: unknown[] = [];
+    const tasks = pending.map((chunk) =>
       limit(async () => {
-        const result = await this.callLlmForChunk(llmConfig, chunk);
-        const { entitiesInserted, relationsInserted } =
-          await this.persistExtraction(kb.id, chunk.id, result);
-        totalEntityDelta += entitiesInserted;
-        totalRelationDelta += relationsInserted;
+        if (failures.length > 0) return;
+        try {
+          const result = await this.callLlmForChunk(llmConfig, chunk);
+          const inserted = await this.persistExtraction(
+            kb.id,
+            chunk.id,
+            result,
+          );
+          completed.set(chunk.id, inserted);
 
-        processed += 1;
-        const progress = Math.round((processed / chunks.length) * 100);
-        this.emitEvent(documentId, 'document:graph_progress', {
-          progress,
-          entityDelta: entitiesInserted,
-          relationDelta: relationsInserted,
-        });
+          processed += 1;
+          const progress = Math.round((processed / chunks.length) * 100);
+          this.emitEvent(documentId, 'document:graph_progress', {
+            progress,
+            entityDelta: inserted.entitiesInserted,
+            relationDelta: inserted.relationsInserted,
+          });
+        } catch (err) {
+          failures.push(err);
+        }
       }),
     );
+    // 돌고 있는 청크까지 모두 끝난 뒤에 던져야 다음 시도와 겹치지 않는다
     await Promise.all(tasks);
+    if (failures.length > 0) throw failures[0];
+
+    let totalEntityDelta = 0;
+    let totalRelationDelta = 0;
+    for (const { id } of chunks) {
+      const inserted = completed.get(id);
+      totalEntityDelta += inserted?.entitiesInserted ?? 0;
+      totalRelationDelta += inserted?.relationsInserted ?? 0;
+    }
 
     // KB 캐시 컬럼 갱신 (실제 카운트로 다시 계산해 drift 방지)
     await this.kbStats.refresh(kb.id);
