@@ -262,13 +262,12 @@ export function buildResumedStructuredOutput(
     unknown
   >;
   // 대기 시점의 런타임 필드를 그대로 두고 통합 `{type, data, receivedAt}` 모양의
-  // `interaction` 을 더한다. 예전에는 대기 출력 전체를 `previousOutput` 에 한 번 더
-  // 실었다. 같은 값이 최상위에 있어서 없앴다(NERV Task CLE-T-TBS96F). 그때 대기에
-  // 들어간 출력에 남아 있을 수 있는 키도 옮기지 않는다.
+  // `interaction` 을 더한다.
   const structuredOutputPayload: Record<string, unknown> = {
     ...prevOutput,
     interaction: structuredInteraction,
   };
+  // 없앤 필드다. 예전 버전에서 대기에 들어간 출력에는 남아 있을 수 있다.
   delete structuredOutputPayload.previousOutput;
   return {
     config: prevConfig,

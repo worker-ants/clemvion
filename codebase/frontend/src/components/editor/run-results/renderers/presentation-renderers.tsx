@@ -303,10 +303,9 @@ export function CarouselContent({ data, config, selectedButtonId, onPortButtonCl
                           : "border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]",
                     )}
                     onClick={() => {
-                      if (isSelected) return;
                       if (btn.type === "link" && isHttpUrl(btn.url)) {
                         onLinkButtonClick?.(btn.url);
-                      } else {
+                      } else if (!isSelected) {
                         onPortButtonClick?.(btn.id);
                       }
                     }}
@@ -623,12 +622,14 @@ export function PresentationContent({
     ) {
       data = raw.previousOutput as Record<string, unknown>;
     }
-    const source = (isPreUnified ? interaction : interaction.data) as
+    const interactionData = (isPreUnified ? interaction : interaction.data) as
       | Record<string, unknown>
       | null
       | undefined;
     selectedButtonId =
-      typeof source?.buttonId === "string" ? source.buttonId : undefined;
+      typeof interactionData?.buttonId === "string"
+        ? interactionData.buttonId
+        : undefined;
   }
 
   let preview: React.ReactNode;
@@ -731,10 +732,9 @@ export function PresentationContent({
                         : "border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))]",
                   )}
                   onClick={() => {
-                    if (isSelected) return;
                     if (btn.type === "link" && isHttpUrl(btn.url)) {
                       onLinkButtonClick?.(btn.url);
-                    } else {
+                    } else if (!isSelected) {
                       onPortButtonClick?.(btn.id);
                     }
                   }}

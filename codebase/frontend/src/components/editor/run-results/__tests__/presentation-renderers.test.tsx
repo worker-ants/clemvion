@@ -881,6 +881,122 @@ describe("PresentationContent — isSelected guard for undefined ids (spec §10.
     fireEvent.click(bBtn);
     expect(onPortButtonClick).toHaveBeenCalledWith("btn-b");
   });
+
+  it("highlights a selected link button and still opens its URL", () => {
+    const onLinkButtonClick = vi.fn();
+    render(
+      <PresentationContent
+        result={makeResult({
+          nodeType: "template",
+          outputData: {
+            config: {
+              outputFormat: "text",
+              buttonConfig: {
+                buttons: [
+                  {
+                    id: "docs",
+                    label: "Docs",
+                    type: "link",
+                    url: "https://example.com/docs",
+                  },
+                ],
+              },
+            },
+            output: {
+              rendered: "Hello",
+              interaction: {
+                type: "button_continue",
+                data: { buttonId: "docs", url: "https://example.com/docs" },
+                receivedAt: "2027-01-01T00:00:00.000Z",
+              },
+            },
+            status: "resumed",
+          },
+        })}
+        onLinkButtonClick={onLinkButtonClick}
+      />,
+    );
+
+    const docs = screen.getByText("Docs").closest("button")!;
+    expect(docs.className).toContain("bg-[hsl(var(--primary))]");
+    fireEvent.click(docs);
+    expect(onLinkButtonClick).toHaveBeenCalledWith("https://example.com/docs");
+  });
+
+  it("highlights only the clicked item button of a carousel and keeps its link open", () => {
+    const onLinkButtonClick = vi.fn();
+    const button = (i: number) => ({
+      id: `pick__item_${i}`,
+      label: `Pick ${i}`,
+      type: "link",
+      url: `https://example.com/${i}`,
+    });
+    render(
+      <PresentationContent
+        result={makeResult({
+          nodeType: "carousel",
+          outputData: {
+            config: {
+              buttonConfig: {
+                buttons: [button(0), button(1)],
+                buttonItemMap: { pick__item_0: 0, pick__item_1: 1 },
+              },
+            },
+            output: {
+              items: [
+                { title: "A", buttons: [button(0)] },
+                { title: "B", buttons: [button(1)] },
+              ],
+              interaction: {
+                type: "button_continue",
+                data: { buttonId: "pick__item_1" },
+                receivedAt: "2027-01-01T00:00:00.000Z",
+              },
+            },
+            status: "resumed",
+          },
+        })}
+        onLinkButtonClick={onLinkButtonClick}
+      />,
+    );
+
+    const buttonOf = (label: string) =>
+      screen.getByText(label).closest("button")!;
+    expect(buttonOf("Pick 1").className).toContain("bg-[hsl(var(--primary))]");
+    expect(buttonOf("Pick 0").className).not.toContain(
+      "bg-[hsl(var(--primary))]",
+    );
+    fireEvent.click(buttonOf("Pick 1"));
+    expect(onLinkButtonClick).toHaveBeenCalledWith("https://example.com/1");
+  });
+
+  it.each([
+    ["an empty data object", { type: "button_continue", data: {} }],
+    ["no data", { type: "button_continue" }],
+  ])("highlights nothing when the interaction has %s", (_label, interaction) => {
+    render(
+      <PresentationContent
+        result={makeResult({
+          nodeType: "template",
+          outputData: {
+            config: {
+              outputFormat: "text",
+              buttonConfig: {
+                buttons: [{ id: "btn-a", label: "A", type: "port" }],
+              },
+            },
+            output: { rendered: "Hello", interaction },
+            status: "resumed",
+          },
+        })}
+      />,
+    );
+
+    expect(screen.getByText("Hello")).toBeDefined();
+    expect(screen.getByText("A").closest("button")!.className).not.toContain(
+      "bg-[hsl(var(--primary))]",
+    );
+  });
 });
 
 // 실행이력 프리뷰 = 텍스트 포워드 데이터 뷰 (spec 4-nodes/6-presentation/0-common §6.1,
