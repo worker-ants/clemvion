@@ -61,6 +61,11 @@ class Session:
     def checks(self, checker: str) -> dict:
         return self.state["read_checks"][checker]
 
+    def diffs_to_open(self, checker: str) -> list:
+        """직접 열 것 중 diff 명령만. 상한 근처에서 작은 문서가 들어가는지는 프롬프트에 적히는 절대 경로,
+        곧 임시 폴더의 경로 길이에 따라 바뀐다. 그래서 문서까지 묶어 비교하면 CI 와 로컬의 결과가 갈린다."""
+        return [p for p in self.checks(checker)["direct_files"] if p.startswith("<")]
+
 
 class PromptShapeTest(unittest.TestCase):
     def setUp(self):
@@ -258,8 +263,7 @@ class PromptShapeTest(unittest.TestCase):
         """파일마다 직접 읽었다고 적게 하면 큰 PR 에서는 어느 checker 도 끝내지 못한다."""
         self.many_changes(60)
         session = self.impl_done(limit=20_000)
-        self.assertEqual(session.checks("cross_spec")["direct_files"],
-                         ["<git diff origin/main...HEAD -- codebase>"])
+        self.assertEqual(session.diffs_to_open("cross_spec"), ["<git diff origin/main...HEAD -- codebase>"])
         self.assertIn("범위를 나눠", session.stderr)
         prompt = session.prompt("cross_spec")
         # 이름은 모두 남고, 파일마다 남기는 표식이 본문의 자리를 차지하지 않는다.
@@ -273,14 +277,14 @@ class PromptShapeTest(unittest.TestCase):
                 _harness.git_in(self.root, "reset", "-q", "--hard", "origin/main")
                 self.many_changes(cut)
                 session = self.impl_done(limit=1)  # 아무것도 실리지 않는다
-                direct = [p for p in session.checks("cross_spec")["direct_files"] if p.startswith("<")]
-                self.assertEqual(len(direct), 1 if bundled else cut)
+                self.assertEqual(len(session.diffs_to_open("cross_spec")), 1 if bundled else cut)
 
     def test_bundling_the_diff_keeps_the_documents_to_open(self):
         self.doc("CLE-AAA-SCOPE", "CLE-AAA", "SCOPE-BODY\n" + "x" * 30_000 + "\n")
         self.many_changes(60)
-        self.assertEqual(self.impl_done(limit=20_000).checks("cross_spec")["direct_files"],
-                         ["<git diff origin/main...HEAD -- codebase>", self.spec_path("CLE-AAA", "CLE-AAA-SCOPE")])
+        session = self.impl_done(limit=20_000)
+        self.assertEqual(session.diffs_to_open("cross_spec"), ["<git diff origin/main...HEAD -- codebase>"])
+        self.assertIn(self.spec_path("CLE-AAA", "CLE-AAA-SCOPE"), session.checks("cross_spec")["direct_files"])
 
     def test_the_bundled_command_leaves_out_what_the_prompt_says_it_left_out(self):
         self.many_changes(60)
