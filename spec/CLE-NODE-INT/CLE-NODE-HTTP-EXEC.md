@@ -2,19 +2,19 @@
 id: "CLE-NODE-HTTP-EXEC"
 title: "HTTP Request 노드 — 실행 로직"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-HTTP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-HTTP"]
 area: "CLE-NODE-INT"
-content_hash: "cbe11da3ccbc523bacd8165dfc5a58fc26a3c3e87d6f79ca013a98c98395021a"
-read_as: "approved_fallback"
-task: "CLE-T-84KEYG"
+content_hash: "417caeb3f06f1e84481bf9ee142d72dce62c162b84ff8cf574953b9d2e4cd6b3"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "2bc974287e5665bdf1b0ae4d440734d93ca5a3d2198732112b80ffc93b2f9c43"
-etag: "sha256-0f9647e62187fb14d0af5567dbc7e534d6f7644bc888690d27e4095fcfbea6f0"
+mirror_sha256: "b07fc15d1e57c0e6041288ff190aec9d0f794010ee4ce21f943a574c71a36378"
+etag: "sha256-324471a9edf3020de3b6b5400e9ce4cfb20f416c25923425fb3a547aeb451151"
 ---
 ## 개요
 
@@ -53,9 +53,10 @@ etag: "sha256-0f9647e62187fb14d0af5567dbc7e534d6f7644bc888690d27e4095fcfbea6f0"
 | `api_key` + `location=query` | URL 쿼리 파라미터에 붙임 | `?token=secret` |
 | `bearer_token` | `Authorization: Bearer {token}` | — |
 | `basic` | `Authorization: Basic {base64(username:password)}` | — |
-| 그 밖 | `INTEGRATION_AUTH_UNSUPPORTED` 로 에러 포트 | — |
+| `none` | 넣지 않는다. `base_url` 과 `default_headers` 만 쓴다 | — |
+| 그 밖(`oauth2` 등) | `INTEGRATION_AUTH_UNSUPPORTED` 로 에러 포트 | — |
 
-HTTP 통합에서 `auth_type` 을 `none` 으로 저장할 수 있는지는 정의가 갈린다. [미결 사항](CLE-NODE-HTTP.md#미결-사항) 참조.
+통합의 `auth_type` `none` 과 노드 설정의 `authentication` `none` 은 다른 값이다. 노드 설정의 `none` 은 통합을 쓰지 않는다는 뜻이다. `auth_type` 이 `none` 인 통합은 `authentication='integration'` 으로 쓴다. 그래서 헤더 병합 · 리다이렉트 · 활동 로그 규칙이 다른 인증 유형과 같다. 이 문서에서 「`none`·`custom` 인증」 은 노드 설정의 값을 가리킨다. `none` 통합을 지원하는 근거는 [서비스별 인증 방식과 자격 증명](../CLE-INT/CLE-INT-AUTH.md#http-통합에-none-과-공용-헤더를-더한다) 에 있다.
 
 ### 리다이렉트 홉의 자격 증명과 method
 

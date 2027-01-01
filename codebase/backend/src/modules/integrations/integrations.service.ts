@@ -71,6 +71,7 @@ import {
   findService,
   findVariant,
   maskCredentials,
+  httpDefaultHeaderErrors,
   validateCredentials,
 } from './services/service-registry';
 import { isUnreadableCredentials } from './services/credentials-transformer';
@@ -99,6 +100,7 @@ import { readMcpConnectParams } from '../mcp/mcp-connect-params';
 import { MCP_ERROR_CODES } from '../mcp/mcp-error-codes';
 import { IntegrationActionRequiredNotifier } from './integration-action-required-notifier.service';
 import { clampMessage } from './clamp-message';
+import { throwInvalidReferences } from '../../common/utils/reference-in-scope';
 import { testDatabaseConnection } from './database-connection-tester';
 import { testHttpConnection } from './http-connection-tester';
 import { testWebhookConnection } from './webhook-connection-tester';
@@ -162,6 +164,43 @@ type TransportTester = (
 export type EntityAwareTester = (
   integration: Integration,
 ) => Promise<IntegrationTestResult>;
+
+// `__` 로 시작하는 최상위 키는 복호화하지 못한 자격 증명의 표식(`services/credentials-transformer.ts` 의 `__unreadable` ·
+// `__original_ciphertext`)이 쓰는 이름이다. 사용자 입력으로 받지 않는다.
+const RESERVED_CREDENTIAL_KEY_PREFIX = '__';
+
+/**
+ * 생성 · 교체 요청의 `credentials` 최상위에 `__` 로 시작하는 키가 있으면 걸린 키를 모두 적어 400 `VALIDATION_ERROR` 로
+ * 거부한다. 그대로 저장하면 `encryptJson` 이 표식으로 보고 `__original_ciphertext` 에 적힌 값을 암호화하지 않고 저장한다
+ * (CLE-T-WANRPY). 서버가 만드는 값(OAuth 토큰 등)에는 부르지 않는다.
+ */
+function assertNoReservedCredentialKeys(
+  credentials: Record<string, unknown> | undefined,
+): void {
+  const problems = Object.keys(credentials ?? {})
+    .filter((key) => key.startsWith(RESERVED_CREDENTIAL_KEY_PREFIX))
+    .map((key) => ({
+      field: `credentials.${key}`,
+      message: `credentials.${key} uses a reserved key prefix "${RESERVED_CREDENTIAL_KEY_PREFIX}"`,
+    }));
+  if (problems.length > 0) throwInvalidReferences(problems);
+}
+
+/**
+ * 사용자가 보낸 자격 증명의 오류 문구. 필드 규칙은 합친 결과(`merged`)를 보고, HTTP 기본 헤더의 이름과 값은 이번 요청에
+ * 든 값(`input`)만 본다. 이미 저장된 헤더 때문에 토큰 교체가 막히지 않게 하려는 것이다.
+ */
+function credentialInputErrors(
+  serviceType: string,
+  authType: string,
+  merged: Record<string, unknown>,
+  input: Record<string, unknown> | undefined,
+): string[] {
+  return [
+    ...validateCredentials(serviceType, authType, merged),
+    ...httpDefaultHeaderErrors(serviceType, input),
+  ];
+}
 
 /** email(SMTP) 연결 테스트의 connection/greeting/socket 공통 타임아웃 (ms). */
 const SMTP_TEST_TIMEOUT_MS = 10_000;
@@ -984,6 +1023,8 @@ export class IntegrationsService {
     const requestedScope = body.scope ?? 'personal';
     this.assertCanCreate(requestedScope, userRole);
 
+    // 미리보기 토큰을 쓰기 전에 본다. 서버가 채우는 `preview.credentials` 는 사용자 입력이 아니라서 검사하지 않는다.
+    assertNoReservedCredentialKeys(body.credentials);
     let credentials: Record<string, unknown> = body.credentials ?? {};
     let tokenExpiresAt: Date | null = null;
     if (body.previewToken) {
@@ -1002,10 +1043,11 @@ export class IntegrationsService {
       tokenExpiresAt = preview.tokenExpiresAt;
     }
 
-    const errors = validateCredentials(
+    const errors = credentialInputErrors(
       body.serviceType,
       body.authType,
       credentials,
+      body.credentials,
     );
     if (errors.length) {
       throw new BadRequestException({
@@ -1458,6 +1500,14 @@ export class IntegrationsService {
 
   async previewTest(body: PreviewTestDto): Promise<IntegrationTestResult> {
     this.validateServiceAuthType(body.serviceType, body.authType);
+    // 테스트에 성공한 값이 저장에서 거부되지 않도록 생성과 같은 검사를 먼저 한다.
+    const errors = credentialInputErrors(
+      body.serviceType,
+      body.authType,
+      body.credentials,
+      body.credentials,
+    );
+    if (errors.length) return { success: false, message: errors.join('; ') };
     return this.dispatchTest(body.serviceType, body.authType, body.credentials);
   }
 
@@ -1602,7 +1652,12 @@ export class IntegrationsService {
       ? {}
       : row.credentials;
     const merged = { ...base, ...patch };
-    const errors = validateCredentials(row.serviceType, row.authType, merged);
+    const errors = credentialInputErrors(
+      row.serviceType,
+      row.authType,
+      merged,
+      patch,
+    );
     if (errors.length) {
       throw new BadRequestException({
         code: 'INTEGRATION_INVALID_CREDENTIALS',
@@ -1631,6 +1686,7 @@ export class IntegrationsService {
       });
     }
 
+    assertNoReservedCredentialKeys(body.credentials);
     const merged = this.mergeAndValidateCredentials(entity, body.credentials);
 
     const test = await this.dispatchTest(

@@ -72,6 +72,9 @@ import {
   UpdateScopeDto,
 } from './dto/integration.dto';
 
+/** 외부로 실제 접속하는 라우트(저장 전 · 저장된 통합 테스트, MCP 도구 목록, 교체)의 분당 한도. 횟수는 라우트마다 따로 센다. */
+const OUTBOUND_TEST_THROTTLE = { default: { limit: 20, ttl: 60_000 } };
+
 /**
  * `oauth/begin` 의 oneOf 응답. 팝업 `{ authUrl, state }`, Cafe24 Private 설치 대기 안내, MakeShop 설치 대기 안내 셋이다.
  * MakeShop 안내는 `new` 모드가 설치 대기 행을 만들거나 다시 쓸 때만 나온다.
@@ -222,7 +225,7 @@ export class IntegrationsController {
    * real outbound connection — the rest stop at the structural check. Throttled
    * because it would otherwise let a user drive repeated outbound probes.
    */
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Throttle(OUTBOUND_TEST_THROTTLE)
   @Post('preview-test')
   @HttpCode(HttpStatus.OK)
   // 저장하지 않은 자격 증명으로 사용자가 적은 host 를 부른다 — 편집자 이상(REQ-INTMGMT-061).
@@ -503,7 +506,8 @@ export class IntegrationsController {
     description: '생성된 통합 정보 (자격 증명 마스킹)',
   })
   @ApiBadRequestResponse({
-    description: '입력값 검증 실패 또는 자격 증명 유효성 오류',
+    description:
+      '입력값 검증 실패(`VALIDATION_ERROR`, `__` 로 시작하는 자격 증명 키 포함) 또는 자격 증명 유효성 오류',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: FORBIDDEN_EDITOR_OR_ORG_ADMIN })
@@ -558,7 +562,7 @@ export class IntegrationsController {
    * Connection test with the stored credentials. Throttled like `preview-test`
    * because it makes a real outbound connection to the configured host.
    */
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Throttle(OUTBOUND_TEST_THROTTLE)
   @Post(':id/test')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -584,7 +588,7 @@ export class IntegrationsController {
   }
 
   // 근거: [MCP 연결 「도구 목록 조회」](CLE-INT-MCP-CONN#도구-목록-조회). 저장된 주소에 실제로 접속하므로 한도가 연결 테스트와 같다.
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Throttle(OUTBOUND_TEST_THROTTLE)
   @Get(':id/mcp-tools')
   @Roles('editor')
   @ApiOperation({
@@ -614,13 +618,15 @@ export class IntegrationsController {
     return this.integrationsService.listMcpTools(id, workspaceId, user.sub);
   }
 
+  // 저장하기 전에 새 값으로 연결 테스트를 돌리므로 한도도 연결 테스트와 같다(CLE-INT-MANAGE-RUN).
+  @Throttle(OUTBOUND_TEST_THROTTLE)
   @Post(':id/rotate')
   @Roles('editor')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: '자격 증명 교체(rotate)',
     description:
-      '저장된 자격 증명을 새 값으로 교체합니다. 새 값으로 연결 테스트를 먼저 실행해 통과해야 저장합니다 — MCP · Email · Database · HTTP · Webhook 은 실제로 접속합니다. 관리자 권한이 필요할 수 있습니다.',
+      '저장된 자격 증명을 새 값으로 교체합니다. 새 값으로 연결 테스트를 먼저 실행해 통과해야 저장합니다 — MCP · Email · Database · HTTP · Webhook 은 실제로 접속합니다. 관리자 권한이 필요할 수 있습니다. 분당 20회로 제한됩니다.',
   })
   @ApiParam({ name: 'id', description: '통합 UUID', format: 'uuid' })
   @ApiOkWrappedResponse(IntegrationDto, {
@@ -628,11 +634,12 @@ export class IntegrationsController {
   })
   @ApiBadRequestResponse({
     description:
-      '입력값 검증 실패 또는 자격 증명 유효성 오류, 새 값의 연결 테스트 실패(`INTEGRATION_TEST_FAILED`). 연결 테스트 실패면 `error.message` 는 테스트 결과 문구이고, 결과 코드(`HTTP_AUTH_FAILED` 등)가 있으면 `error.details.testCode` 에 싣는다.',
+      '입력값 검증 실패(`VALIDATION_ERROR`, `__` 로 시작하는 자격 증명 키 포함) 또는 자격 증명 유효성 오류, 새 값의 연결 테스트 실패(`INTEGRATION_TEST_FAILED`). 연결 테스트 실패면 `error.message` 는 테스트 결과 문구이고, 결과 코드(`HTTP_AUTH_FAILED` 등)가 있으면 `error.details.testCode` 에 싣는다.',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: FORBIDDEN_EDITOR_OR_ORG_ADMIN })
   @ApiNotFoundResponse({ description: NOT_FOUND_INTEGRATION })
+  @ApiTooManyRequestsResponse({ description: '요청 한도 초과 (분당 20회)' })
   async rotate(
     @Param('id', ParseUUIDPipe) id: string,
     @WorkspaceId() workspaceId: string,

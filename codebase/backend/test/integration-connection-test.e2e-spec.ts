@@ -321,6 +321,52 @@ describe('Integration connection test — Database · HTTP · MCP · Webhook (e2
     expect((await readRow()).rows[0]).toEqual(before);
   });
 
+  /** 등록 화면이 받는 `none` 과 기본 헤더(NERV Task `CLE-T-81KHAF`). 인증 방식 미지원으로 끝나지 않고 접속까지 간다. */
+  it('L. 인증 없는 HTTP 통합은 기본 헤더와 함께 저장되고 세 연결 테스트 경로가 접속을 시도한다', async () => {
+    const credentials = {
+      base_url: 'http://127.0.0.1:3011/api/health',
+      default_headers: { 'X-Tenant': 'acme' },
+    };
+    const preview = await post('/api/integrations/preview-test').send({
+      serviceType: 'http',
+      authType: 'none',
+      credentials,
+    });
+    expect(preview.status).toBe(200);
+    expect(preview.body.data).toMatchObject({
+      success: false,
+      code: 'HTTP_BLOCKED',
+    });
+
+    const id = await createIntegration({
+      serviceType: 'http',
+      authType: 'none',
+      credentials,
+    });
+    const detail = await request(BASE_URL)
+      .get(`/api/integrations/${id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Workspace-Id', workspaceId);
+    expect(detail.status).toBe(200);
+    expect(detail.body.data).toMatchObject({ authType: 'none', credentials });
+
+    const tested = await post(`/api/integrations/${id}/test`).send();
+    expect(tested.status).toBe(200);
+    expect(tested.body.data).toMatchObject({
+      success: false,
+      code: 'HTTP_BLOCKED',
+    });
+
+    const rotated = await post(`/api/integrations/${id}/rotate`).send({
+      credentials: { default_headers: { 'X-Tenant': 'other' } },
+    });
+    expect(rotated.status).toBe(400);
+    expect(rotated.body.error).toMatchObject({
+      code: 'INTEGRATION_TEST_FAILED',
+      details: { testCode: 'HTTP_BLOCKED' },
+    });
+  });
+
   /**
    * 웹훅도 실제로 접속한다(NERV Task `CLE-T-6ZE6TF`). 저장된 웹훅 통합의 실제 접속 갈래는 가짜 서버를 쓰는
    * `sop-tool-message.e2e-spec.ts` 가 본다.

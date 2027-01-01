@@ -2,19 +2,19 @@
 id: "CLE-INT-DATA"
 title: "통합 데이터와 흐름"
 type: "design"
-version: 22
+version: 23
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "e1050755e2dbe4ba6fb645462ea69d0712d5b9057dfce4bc9b14b71c5a984324"
-read_as: "approved_fallback"
-task: "CLE-T-3WDHJT"
+content_hash: "9602dd9994c3413c8e15787d343a8d3b1aec676917c29f244dcb6e1699f3ef05"
+read_as: "approved"
+task: null
 source_paths: ["spec/1-data-model.md", "spec/2-navigation/4-integration.md", "spec/data-flow/5-integration.md"]
-mirror_sha256: "a557be9e6e69403f2122bb054043d1d1b960d0029523352157f104c843cc28dd"
-etag: "sha256-717413de5e71cba911901e89b01014365a756b74d6739eaede7589c2bdd0c43a"
+mirror_sha256: "ae1a7fb74fbb795576b41dc4d2f847bc0ba025a83037a1face06ab403ac03cde"
+etag: "sha256-bd4166c3f1094bcb540d0fbc4cd393dfac62d55997678201d3fa94711942486f"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/5-integration.md`, `spec/1-data-model.md` (§2.10, §2.10.1, §2.21.1, §3 통합 인덱스 행, Rationale «install_token 형식»), `spec/2-navigation/4-integration.md` (§13) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -150,6 +150,9 @@ erDiagram
 - 응답을 만들 때는 컨트롤러·DTO 단계에서 `credentials` 를 가린다.
 - 운영 환경에서는 콜백 전 임시 보관 단계에서도 토큰과 `client_secret` 이 DB 에 평문으로 남지 않는다.
 - 평문으로 두는 값: `install_token` 은 App URL 경로에 공개로 들어가는 식별자라 암호화 대상이 아니다. `status_reason` 은 분류 코드만 담아 평문이다. `mall_id` 는 조회용 평문 투영이다.
+- 생성(`POST /api/integrations`)과 자격 증명 교체(`POST /api/integrations/:id/rotate`)의 요청 `credentials` 최상위에 `__` 로 시작하는 키가 있으면 400 `VALIDATION_ERROR` 로 거부하고 저장하지 않는다. 걸린 키는 모두 `details` 배열에 `field` 가 `credentials.<키>` 인 항목으로 싣는다. 항목 코드는 `INVALID_FIELD` 다. 근거는 [Rationale](#__-로-시작하는-자격-증명-키를-거부한다) 에 있다.
+  - 생성은 미리보기 토큰을 쓰기 전에 검사한다.
+  - 교체는 가시성(404), 역할(403), `oauth2`(400 `INTEGRATION_ROTATE_UNSUPPORTED`) 판정 뒤에 검사한다. 저장된 값과 합치기 전이다.
 
 ## 데이터 흐름
 
@@ -199,6 +202,7 @@ erDiagram
 암호화에 관한 위치만 둔다. 나머지는 각 하위 문서의 「구현 위치」 에 있다.
 
 - `codebase/backend/src/modules/integrations/services/credentials-transformer.ts` (자격 증명 컬럼 암호화)
+- `codebase/backend/src/modules/integrations/integrations.service.ts` (생성 · 교체 요청에서 `__` 로 시작하는 자격 증명 키를 거부하는 `assertNoReservedCredentialKeys`)
 - `codebase/backend/src/modules/auth-configs/entities/auth-config.entity.ts` (같은 transformer 를 쓰는 인증 설정 엔티티)
 - `codebase/backend/src/common/config/production-guards.ts` (통합 암호화 키를 검사하는 운영 환경 가드 `assertProductionConfig` 와 공개 예시 값 목록 `INSECURE_INTEGRATION_ENCRYPTION_KEYS`)
 - `codebase/backend/src/main.ts` (운영 환경 가드를 부르는 곳)
@@ -225,3 +229,15 @@ OAuth 응답 본문에 토큰 일부가 섞일 수 있다. 그래서 `last_error
 키가 바뀌어 복호화하지 못한 인증 설정은 재생성과 편집 `PATCH` 로 고쳐지지 않았다. 표식에 새 값을 넣어 저장하면 원래 저장값이 그대로 다시 저장되기 때문이었다. NERV Task `CLE-T-SAMVX8` 이 재생성은 표식을 버리고 새 config 를 만들고, 편집은 표식에 config 를 병합하지 않게 고쳐서 이 항목을 미결에서 걷었다. 정본은 [외부 호출 인증 설정 「재생성」](../CLE-TRIG/CLE-TRIG-AUTHCFG.md#재생성) 과 [「편집」](../CLE-TRIG/CLE-TRIG-AUTHCFG.md#편집) 이다.
 
 transformer 의 동작은 바꾸지 않았다. 원래 저장값을 담은 표식은 다시 저장해도 원래 저장값이 그대로 저장된다. 응답 `config` 에 표식을 그대로 싣고 통합의 `credentialsStatus` 같은 상태 표시로 바꾸지 않는 결정은 [외부 호출 인증 설정 「복호화 불가 표식을 응답에 그대로 둔다」](../CLE-TRIG/CLE-TRIG-AUTHCFG.md#복호화-불가-표식을-응답에-그대로-둔다) 에 있다. 그래서 이 문서의 표식 정의와 용어 사전 「복호화 불가 표식」 은 바꾸지 않았다.
+
+### `__` 로 시작하는 자격 증명 키를 거부한다
+
+결정일: 2027-01-01
+
+`__` 로 시작하는 이름은 복호화 불가 표식(`__unreadable` · `__original_ciphertext`)이 쓴다. 전에는 사용자가 표식 모양의 자격 증명을 보내면 transformer 가 표식으로 보고 `__original_ciphertext` 에 적힌 값을 암호화하지 않고 그대로 저장했다. 그래서 이런 키를 저장하기 전에 거부한다(NERV Task `CLE-T-WANRPY`). 인증 설정의 `config` 는 같은 규칙을 먼저 두었다([입력 항목 · 편집 · 재생성 「`__` 로 시작하는 config 키를 거부한다」](../CLE-TRIG/CLE-TRIG-AUTHCFG-EDIT.md#__-로-시작하는-config-키를-거부한다)).
+
+- 최상위 키만 검사한다. 표식 판정이 최상위 키만 보기 때문이다.
+- 서버가 만드는 값은 검사하지 않는다. OAuth 콜백이 받은 토큰과 미리보기 행의 자격 증명은 사용자 입력이 아니다.
+- 저장 전 연결 테스트(`preview-test`)는 검사하지 않는다. 받은 값을 저장하지 않는다.
+- `PATCH /api/integrations/:id` 는 자격 증명을 받지 않으므로 적용할 자리가 없다.
+- transformer 의 저장 동작과 표식 형식은 바꾸지 않았다.

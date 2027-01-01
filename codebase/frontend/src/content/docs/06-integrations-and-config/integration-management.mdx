@@ -128,6 +128,10 @@ code: ["codebase/backend/src/modules/integrations/integrations.controller.ts", "
 <Step>저장에 성공하면 상세 페이지(`/integrations/[id]`)로 이동하고 `Integration created` 토스트가 떠요.</Step>
 </Steps>
 
+HTTP/REST 연동은 인증 유형으로 API Key · Bearer · Basic · `No Authentication` 중 하나를 골라요. `No Authentication` 연동은 인증 헤더 없이 `base_url` 과 기본 헤더만 써요. `Default Headers` 칸은 모든 인증 유형에 있고 `{"X-Tenant": "acme"}` 같은 JSON 객체로 적어요. 값은 문자열이어야 하고, 헤더로 보낼 수 없는 이름이나 값은 저장할 때 거부돼요. HTTP Request 노드와 연결 테스트가 이 값을 그대로 써요.
+
+<Callout type="warn">`Default Headers` 는 비밀 값으로 다루지 않아 통합 상세에서도 가려지지 않아요. 토큰이나 비밀번호는 여기에 적지 말고 인증 유형의 입력 칸에 적으세요.</Callout>
+
 <Callout type="warn">OAuth 팝업이 5분 안에 돌아오지 않으면 타임아웃이 발생해요. 이때 입력한 자격 증명은 보안상 복원되지 않으니 Step 2부터 다시 시도해요.</Callout>
 
 <Callout type="note">Cafe24 Private 과 MakeShop 은 앱 설치를 마칠 때까지 설치 대기 상태로 남아요. 같은 상점(Cafe24 Private)이나 같은 `client_id`(MakeShop)로 다른 멤버가 시작한 개인 설치가 기다리고 있으면 새로 추가할 수 없어요. 자세한 내용은 [Cafe24 통합](/docs/06-integrations-and-config/cafe24)과 [MakeShop 통합](/docs/06-integrations-and-config/makeshop)에서 확인해요.</Callout>
@@ -229,7 +233,7 @@ Send Email 노드도 같은 방식이에요. SMTP 연동의 `default_from` 값�
 ## 팁 & 참고
 
 - 자격 증명은 AES-256-GCM으로 암호화돼 저장되고, API 응답에서는 `****4f2a` 처럼 마스킹된 프리뷰만 돌아와요.
-- 비OAuth 연동의 `Rotate credentials` 는 새 값의 테스트가 통과해야 기존 값을 덮어써요. 실패하면 기존 자격 증명은 그대로 유지되고, 토스트에 연결 테스트가 실패한 이유가 표시돼요.
+- 비OAuth 연동의 `Rotate credentials` 는 새 값의 테스트가 통과해야 기존 값을 덮어써요. 실패하면 기존 자격 증명은 그대로 유지되고, 토스트에 연결 테스트가 실패한 이유가 표시돼요. 자격 증명 교체는 분당 20회로 제한돼요.
 - 하나의 서비스에 여러 계정을 등록하려면 별칭을 다르게 해서 반복 추가하면 돼요. 워크스페이스 내에서 별칭은 유일해야 해요.
 - 사용처가 있는 연동은 삭제할 수 없어요. 다만 멤버가 나가거나 제거될 때 그 멤버의 Personal 통합이 함께 삭제되는 경우는 사용처가 있어도 막히지 않아요. `Delete integration` 을 누르면 먼저 사용처를 조회해서, 사용 중이면 삭제 차단 다이얼로그에 어떤 워크플로우·노드가 참조 중인지(AI Agent의 MCP 서버 참조는 `MCP` 배지, SOP 에이전트의 연결 참조는 `SOP` 배지로 구분) 보여줘요. 다이얼로그의 워크플로우 링크로 이동해 노드에서 이 통합을 다른 연동으로 바꾸거나 해당 노드를 제거한 뒤 다시 삭제해요.
 - AI Agent에서 외부 도구·리소스를 LLM에게 노출하려면 MCP 서버 통합을 등록하고 AI Agent 노드의 `MCP Servers` 필드에 연결해요. 자세한 흐름은 [MCP 서버 통합](/docs/06-integrations-and-config/mcp-servers)에서 확인해요.

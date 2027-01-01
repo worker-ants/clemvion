@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE-HTTP"
 title: "SOP 도구 실행기 — HTTP 바인딩"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL-SERVICE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL", "CLE-SOP-TOOL-SERVICE"]
 area: "CLE-SOP"
-content_hash: "66436180da1588fae08f2a53e68dd99cac911957b0d889d55664aff37e274a77"
-read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+content_hash: "2c1d1ba3a4fa7b090d153ad8b681d3c803aa09f8cb3ee395ad8a8132106b60b1"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "5a0339d7a8d9d70cce3a199eeabdce7466163b1f215e6e2131d3199e0c303e81"
-etag: "sha256-de6c00b874afa2d785585506ca77202cebebbcad4c18787fb523f2cfd6b13115"
+mirror_sha256: "17d9331caeaa1e8fc6a3afa68b183c5e60191e66147e8d3a65394a042119ca32"
+etag: "sha256-6fc5d7039f91af32b1b6f417d6ee317592ef4a7287ccab06eae9a587189c8c66"
 ---
 ## 개요
 
@@ -30,7 +30,7 @@ HTTP 바인딩은 연결 `base_url` 아래의 경로 하나를 부른다. 형식
 
 - 연결은 `http` 서비스 유형의 통합이다. 연결 맵의 `connections.http` 로 고른다.
 - 연결에 `base_url` 이 있어야 한다. 없으면 실행 층이 `HTTP_ORIGIN_MISMATCH` 로 막는다.
-- 인증 방식은 통합이 정한 `api_key` · `bearer_token` · `basic` 가운데 하나다. 실행기는 인증 값을 읽지 않고 실행 층이 붙인다.
+- 인증 방식은 통합이 정한 `api_key` · `bearer_token` · `basic` · `none` 가운데 하나다. 실행기는 인증 값을 읽지 않고 실행 층이 붙인다.
 - 한 노드에 HTTP 연결은 하나다. 서로 다른 서버 두 곳을 부르는 절차집은 0 · 1단계에서 쓸 수 없다.
 
 ### 요청 조립
