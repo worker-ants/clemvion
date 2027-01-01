@@ -185,7 +185,8 @@ export const templateNodeMetadata: NodeComponentMetadata = {
     {
       id: 'template:too-long',
       when: `length(template) > ${TEMPLATE_MAX_LENGTH}`,
-      message: TEMPLATE_TOO_LONG_MESSAGE,
+      // 번역 대조 시험(backend-labels.test.ts)이 따옴표 문자열만 읽어서 리터럴로 적는다.
+      message: 'Template body must be 50,000 characters or fewer.',
     },
   ],
   summaryTemplate: {

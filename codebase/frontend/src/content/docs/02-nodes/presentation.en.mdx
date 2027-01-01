@@ -378,6 +378,7 @@ In other words, you do not need to wire Presentation nodes into the workflow gra
 - `render_form` — interactive. In Multi Turn mode, presents a form to the user and waits for submission. Silently dropped in Single Turn mode.
 - `defaults` overlay: the `defaults` field in the AI Agent `presentationTools` config pins brand/style values (columns, buttons, layout, etc.). On deep-merge, `defaults` takes precedence over what the LLM generates.
 - 1 MB cap: Carousel and Table use tail truncation; Chart and Template are silently dropped when the cap is exceeded.
+- The `render_template` body (`content`) is limited to 50,000 characters. A longer body is handled like a schema violation, described below.
 - Schema violations: retried once, then silently dropped. The `error` port does not fire.
 
 For full details (defaults overlay, 1 MB cap, schema violation fallback), see [AI nodes § Presentation Tools](/docs/02-nodes/ai#presentation-tools).

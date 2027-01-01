@@ -5,7 +5,10 @@ import {
   overlayDefaults,
   renderToolName,
 } from './render-tool-provider';
-import { TEMPLATE_MAX_LENGTH } from '../../../presentation/_shared/schemas';
+import {
+  TEMPLATE_MAX_LENGTH,
+  TEMPLATE_TOO_LONG_MESSAGE,
+} from '../../../presentation/_shared/schemas';
 
 // RFC 4122 v4 UUID. Used to assert backfill output without coupling to
 // crypto.randomUUID implementation details — only that the result is a
@@ -350,6 +353,12 @@ describe('RenderToolProvider.execute — display-only', () => {
     );
     expect(result.status).toBe(status);
     expect(result.presentationCall?.status).toBe(callStatus);
+    if (status === 'error') {
+      expect(JSON.parse(result.content)).toMatchObject({
+        error: 'INVALID_PAYLOAD',
+        issues: [`template.content: ${TEMPLATE_TOO_LONG_MESSAGE}`],
+      });
+    }
   });
 
   it('returns schema_violation for oversized render_chart (no truncatable array)', async () => {

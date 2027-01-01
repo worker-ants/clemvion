@@ -60,6 +60,11 @@ describe('Presentation 노드의 설정 요약 줄', () => {
     expect(summaryOf(carouselNodeMetadata, parsed)).toBe(expected);
   });
 
+  it('Carousel: layout 이 저장되지 않은 설정은 card 로 적는다', () => {
+    const config = { mode: 'dynamic', titleField: 'name' };
+    expect(summaryOf(carouselNodeMetadata, config)).toBe('card · name');
+  });
+
   it.each<Case>([
     ['버튼 없음, pagination 켬', { columns }, '3 columns · pagination'],
     ['버튼 없음, pagination 끔', { columns, pagination: false }, '3 columns'],

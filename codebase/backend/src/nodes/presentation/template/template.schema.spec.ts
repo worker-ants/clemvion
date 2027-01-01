@@ -5,6 +5,7 @@ import {
 } from '@workflow/node-summary';
 import {
   TEMPLATE_MAX_LENGTH,
+  TEMPLATE_TOO_LONG_MESSAGE,
   templateNodeConfigSchema,
   templateNodeMetadata,
   validateTemplateConfig,
@@ -43,6 +44,13 @@ describe('template 길이 상한 (REQ-TEMPLATE-020)', () => {
 
   it('상한은 50,000자다', () => {
     expect(TEMPLATE_MAX_LENGTH).toBe(50_000);
+  });
+
+  it('경고 문구가 render_template 이 돌려주는 문구와 같다', () => {
+    const rule = templateNodeMetadata.warningRules?.find(
+      ({ id }) => id === 'template:too-long',
+    );
+    expect(rule?.message).toBe(TEMPLATE_TOO_LONG_MESSAGE);
   });
 
   it.each([

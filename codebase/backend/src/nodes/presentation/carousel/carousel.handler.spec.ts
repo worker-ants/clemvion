@@ -334,9 +334,11 @@ describe('CarouselHandler', () => {
         [{ name: 'A', img }],
         { mode: 'dynamic', titleField: 'name', imageField: 'img' },
         context,
-      )) as unknown as Record<string, unknown>;
+      )) as unknown as {
+        output: { items: Array<Record<string, unknown>> };
+      };
 
-      const items = result.output.items as Array<Record<string, unknown>>;
+      const { items } = result.output;
       expect(items[0].title).toBe('A');
       expect(items[0].image).toBeUndefined();
     });
@@ -352,10 +354,11 @@ describe('CarouselHandler', () => {
         [{ name: 'A', img }],
         { mode: 'dynamic', titleField: 'name', imageField: 'img' },
         context,
-      )) as unknown as Record<string, unknown>;
+      )) as unknown as {
+        output: { items: Array<Record<string, unknown>> };
+      };
 
-      const items = result.output.items as Array<Record<string, unknown>>;
-      expect(items[0].image).toBe(img);
+      expect(result.output.items[0].image).toBe(img);
     });
 
     // 설정 에코는 원문을 싣는다(Principle 7). 정적 모드의 위험한 이미지 주소는
@@ -524,20 +527,21 @@ describe('CarouselHandler', () => {
           ],
         },
         context,
-      )) as unknown as Record<string, unknown>;
-
-      const items = result.output.items as Array<{
-        title: string;
-        buttons: Array<{ id: string }>;
-      }>;
-      const { buttons, buttonItemMap } = (
-        result.config as {
+      )) as unknown as {
+        config: {
           buttonConfig: {
             buttons: Array<{ id: string }>;
             buttonItemMap: Record<string, number>;
           };
-        }
-      ).buttonConfig;
+        };
+        output: {
+          items: Array<{ title: string; buttons: Array<{ id: string }> }>;
+          itemsTruncated?: boolean;
+        };
+      };
+
+      const { items } = result.output;
+      const { buttons, buttonItemMap } = result.config.buttonConfig;
 
       expect(result.output.itemsTruncated).toBe(true);
       expect(items.length).toBeGreaterThan(0);

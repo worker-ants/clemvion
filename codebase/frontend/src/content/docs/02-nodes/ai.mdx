@@ -166,6 +166,7 @@ Multi Turn 모드의 **멀티턴 설정** 그룹에서 **앞 노드가 넘긴 �
 
 - Carousel·Table 은 기존 노드와 동일한 1 MB tail truncate 정책이 적용돼요.
 - Chart·Template 은 1 MB 초과 시 silent drop 돼요.
+- Template 본문(`content`)은 50,000자까지예요. 넘으면 아래 스키마 위반과 똑같이 처리돼요.
 - 스키마 위반 시 1회 재시도 후 silent drop 해요. `error` 포트가 발화하지 않으며, 텍스트 응답이 있으면 그대로 표시돼요.
 
 <Example title="presentationTools 설정 예시">
