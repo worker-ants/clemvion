@@ -1246,6 +1246,47 @@ describe('AiAgentHandler — auto-memory strategy', () => {
 
     it.each([
       [true, 0],
+      [false, 1],
+    ])(
+      '단일 턴 조건 분기: dry-run %s 이면 추출을 %i번 예약한다',
+      async (dryRun, calls) => {
+        mockLlmService.chat.mockResolvedValue({
+          content: '',
+          toolCalls: [
+            { id: 'c1', name: 'cond_refund', arguments: '{"reason":"환불"}' },
+          ],
+          usage: { inputTokens: 5, outputTokens: 2, totalTokens: 7 },
+          model: 'gpt-4o',
+          finishReason: 'tool_calls',
+        });
+        const result = await buildHandler().execute(
+          undefined,
+          {
+            mode: 'single_turn',
+            model: 'gpt-4o',
+            systemPrompt: 'Sys',
+            userPrompt: '환불해 주세요',
+            responseFormat: 'text',
+            maxToolCalls: 10,
+            memoryStrategy: 'persistent',
+            memoryTokenBudget: 100000,
+            conditions: [
+              { id: 'refund', label: '환불', prompt: '환불을 요청하면' },
+            ],
+          },
+          makeContext({
+            variables: { __workspaceId: 'ws-1', __dryRun: dryRun },
+          }),
+        );
+        expect((result as { port?: string }).port).toBe('refund');
+        expect(agentMemoryService.scheduleExtraction).toHaveBeenCalledTimes(
+          calls,
+        );
+      },
+    );
+
+    it.each([
+      [true, 0],
       [false, 2],
     ])(
       '멀티턴: dry-run %s 이면 재개한 두 턴에서 추출을 %i번 예약한다',

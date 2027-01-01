@@ -12,6 +12,7 @@
  * (하위호환 0 리스크, 핵심 불변식).
  */
 
+import { Logger } from '@nestjs/common';
 import type { ConversationTurn } from '../../../shared/conversation-thread/conversation-thread.types';
 import { renderThreadAsSystemText } from '../../../shared/conversation-thread/thread-renderer';
 import { ChatMessage } from '../../../modules/llm/interfaces/llm-client.interface';
@@ -24,6 +25,8 @@ import type {
 import type { RecalledMemory } from '../../../modules/agent-memory/agent-memory.service';
 import type { ExtractionTurnSnapshot } from '../../../modules/agent-memory/queues/agent-memory-extraction.queue';
 import type { ThreadHolder } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
+
+const logger = new Logger('AgentMemoryInjection');
 
 /**
  * Script 별 평균 chars-per-token 가중치 (A4 lite — 무의존 language-aware 휴리스틱).
@@ -380,8 +383,11 @@ export async function buildSummaryBufferUpdate(
     return noChange;
   }
 
-  // 압축 대상 turn 들을 텍스트로 렌더해 요약 LLM 콜.
-  const compressText = renderThreadAsSystemText(toCompress);
+  // 요약은 대화 내용만 담는다. 도구 항목은 압축 범위에는 들어가고 요약 글에서는 빠진다.
+  const dialogue = toCompress.filter((t) => t.source !== 'ai_tool');
+  if (dialogue.length === 0) return noChange;
+
+  const compressText = renderThreadAsSystemText(dialogue);
   const priorSummary = runningSummary?.trim() ?? '';
   const summaryPrompt = priorSummary
     ? `다음은 지금까지의 대화 요약과, 그 이후 추가된 대화 turn 들이다. ` +
@@ -406,7 +412,12 @@ export async function buildSummaryBufferUpdate(
   );
 
   // 끝까지 나오지 않은 요약으로 바꾸면 그 범위의 원문이 사라진다. 이전 요약과 원문을 그대로 둔다.
-  if (isIncompleteReply(result.finishReason)) return noChange;
+  if (isIncompleteReply(result.finishReason)) {
+    logger.warn(
+      `불완전한 대화 요약을 버렸다 (finishReason=${result.finishReason})`,
+    );
+    return noChange;
+  }
 
   const newSummary = (result.content ?? '').trim();
   if (!newSummary) {
@@ -566,7 +577,7 @@ export interface ScheduleMemoryExtractionArgs {
   config: Record<string, unknown>;
   workspaceId: string;
   executionId: string;
-  /** dry-run 재실행 여부. 켜져 있으면 예약하지 않는다(`CLE-EXEC-RERUN-DRYRUN`). */
+  /** dry-run 재실행 여부. 켜져 있으면 예약하지 않는다(`CLE-EXEC-RERUN-AGENT`). */
   dryRun: boolean;
   /**
    * 증분 추출 watermark — 직전 추출이 커버한 마지막 turn 의 seq (멀티턴

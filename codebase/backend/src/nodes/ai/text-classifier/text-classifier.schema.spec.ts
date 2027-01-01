@@ -9,6 +9,7 @@ import {
   textClassifierNodeOutputSchema,
   validateTextClassifierConfig,
 } from './text-classifier.schema';
+import { TextClassifierHandler } from './text-classifier.handler';
 import { evaluateMetadataBlockingErrors } from '../../core/metadata-validation';
 
 describe('textClassifierNodeConfigSchema', () => {
@@ -91,6 +92,67 @@ describe('categoryDefSchema', () => {
 
 describe('textClassifierNodeOutputSchema', () => {
   // Autocomplete-hint schema. Real handler returns must parse; extra keys pass through.
+  it('핸들러의 실제 출력과 경로가 같다', async () => {
+    const run = async (
+      config: Record<string, unknown>,
+      reply: Record<string, unknown>,
+    ) => {
+      const llm = {
+        resolveConfig: jest.fn().mockResolvedValue({ defaultModel: 'gpt-4o' }),
+        chat: jest.fn().mockResolvedValue({
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+          model: 'gpt-4o',
+          finishReason: 'stop',
+          ...reply,
+        }),
+      };
+      const { output } = (await new TextClassifierHandler(llm as never).execute(
+        undefined,
+        {
+          inputField: '환불해 주세요',
+          categories: [{ name: '환불' }, { name: '배송' }],
+          includeConfidence: true,
+          includeEvidence: true,
+          ...config,
+        },
+        {
+          executionId: 'exec-1',
+          workflowId: 'wf-1',
+          nodeId: 'n1',
+          variables: { __workspaceId: 'ws-1' },
+        } as never,
+      )) as { output: unknown };
+      const parsed = textClassifierNodeOutputSchema.safeParse(output);
+      expect(parsed.error).toBeUndefined();
+      return parsed.data!;
+    };
+    const keys = (...values: (object | undefined)[]) =>
+      [...new Set(values.flatMap((v) => Object.keys(v ?? {})))].sort();
+    const { result, error } = textClassifierNodeOutputSchema.shape;
+
+    const single = await run(
+      {},
+      {
+        content:
+          '{"category":"환불","confidence":0.9,"evidence":["환불해 주세요"]}',
+      },
+    );
+    const multi = await run(
+      { multiLabel: true },
+      {
+        content:
+          '{"categories":[{"name":"환불","confidence":0.9,"evidence":["환불"]}]}',
+      },
+    );
+    expect(keys(single.result, multi.result)).toEqual(
+      keys(result.unwrap().shape),
+    );
+
+    const failed = await run({}, { content: '{"cat', finishReason: 'length' });
+    expect(failed.error?.code).toBe('LLM_RESPONSE_INVALID');
+    expect(keys(failed.error)).toEqual(keys(error.unwrap().shape));
+  });
+
   it('accepts single-label result', () => {
     const fixture = {
       result: {
@@ -364,23 +426,5 @@ describe('textClassifierNodeMetadata.summaryTemplate (spec §7)', () => {
       },
     );
     expect(rendered?.text).toBe('gpt-4o-mini · 3 categories');
-  });
-});
-
-describe('textClassifierNodeOutputSchema', () => {
-  it('자동완성 힌트가 실제 출력의 경로와 같다', () => {
-    const { result, error } = textClassifierNodeOutputSchema.shape;
-    expect(Object.keys(result.unwrap().shape).sort()).toEqual([
-      'categories',
-      'category',
-      'confidence',
-      'evidence',
-      'originalInput',
-    ]);
-    expect(Object.keys(error.unwrap().shape).sort()).toEqual([
-      'code',
-      'details',
-      'message',
-    ]);
   });
 });
