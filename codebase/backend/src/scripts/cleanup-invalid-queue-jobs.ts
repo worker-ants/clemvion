@@ -22,12 +22,9 @@
  *
  * 사용 (운영 환경, 컴파일된 dist 산출물 사용):
  *
- *   # 권장: 컨테이너 안에서 npm script 호출 (dry-run / apply 분리)
+ *   # 컨테이너 안에서 실행한다. 운영 이미지에는 npm · pnpm 이 없어서 node 로 바로 부른다.
  *   docker compose exec backend node dist/scripts/cleanup-invalid-queue-jobs.js   # dry-run
  *   docker compose exec backend node dist/scripts/cleanup-invalid-queue-jobs.js --apply --pause-during-sweep
- *
- *   # 또는 dist 직접 (수동으로 flag 조합이 필요할 때)
- *   node codebase/backend/dist/scripts/cleanup-invalid-queue-jobs.js --apply --pause-during-sweep
  *
  * 운영 절차:
  *   1) `--pause-during-sweep` 사용 시 스크립트가 sweep 직전 `queue.pause()`,
