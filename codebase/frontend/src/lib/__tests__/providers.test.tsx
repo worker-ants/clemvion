@@ -195,7 +195,7 @@ describe("Providers 와 저장 실패 토스트", () => {
 
   it("「노드 보기」를 눌러도 이유가 남고 닫기 버튼으로 닫힌다", async () => {
     const viewNode = vi.fn();
-    act(() => notifySaveFailure(rejected("nodes[0].type"), sent, viewNode));
+    act(() => notifySaveFailure(rejected("nodes[0].type"), sent, { workflowId: "wf-1", workflowName: "주문 처리", viewNode }));
     expect(await screen.findByText("저장하지 못했어요")).toBeInTheDocument();
     expect(screen.getByText("정리: bad")).toBeInTheDocument();
 
@@ -214,12 +214,12 @@ describe("Providers 와 저장 실패 토스트", () => {
   });
 
   it("다시 실패하면 같은 토스트가 새 이유로 바뀌고 앞 이유의 버튼은 사라진다", async () => {
-    act(() => notifySaveFailure(rejected("nodes[0].type"), sent, vi.fn()));
+    act(() => notifySaveFailure(rejected("nodes[0].type"), sent, { workflowId: "wf-1", workflowName: "주문 처리", viewNode: vi.fn() }));
     expect(
       await screen.findByRole("button", { name: "노드 보기" }),
     ).toBeInTheDocument();
 
-    act(() => notifySaveFailure(rejected("name"), sent, vi.fn()));
+    act(() => notifySaveFailure(rejected("name"), sent, { workflowId: "wf-1", workflowName: "주문 처리", viewNode: vi.fn() }));
     expect(await screen.findByText("name: bad")).toBeInTheDocument();
     expect(screen.queryByText("정리: bad")).not.toBeInTheDocument();
     expect(screen.getAllByText("저장하지 못했어요")).toHaveLength(1);

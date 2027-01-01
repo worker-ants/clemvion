@@ -6,6 +6,7 @@ export const editor: Dict["editor"] = {
   saved: "Saved",
   saveFailed: "Failed to save",
   saveFailure: {
+    titleWithName: 'Failed to save "{{name}}"',
     viewNode: "View node",
     more: "and {{count}} more",
     missingNode: "Missing node",

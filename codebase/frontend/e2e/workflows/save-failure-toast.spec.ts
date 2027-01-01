@@ -3,10 +3,10 @@ import { mockAuth, PAGE_READY_TIMEOUT, WORKSPACE } from "../helpers/mock-auth";
 
 /**
  * e2e: 저장이 거부되면 이유를 토스트로 보이고 「노드 보기」가 캔버스를 그 노드로 옮긴다
- * (CLE-WF-EDITOR 「저장이 거부되거나 실패할 때」, REQ-EDITOR-060 ~ 062).
+ * (CLE-WF-EDITOR 「저장이 거부되거나 실패할 때」, REQ-EDITOR-060 ~ 064).
  *
  * 이유 문구의 종류와 줄이는 규칙은 단위 테스트(`save-failure.test.ts`)가 본다. 여기서는 실제 토스트와 실제 캔버스가
- * 있어야 보이는 것만 본다. mock 응답으로 구성하며 실제 backend 에 연결하지 않는다.
+ * 있어야 보이는 것만 본다. 저장 중에 다른 워크플로우를 연 뒤의 저장과 실패 알림(REQ-EDITOR-063 · 064)도 본다. mock 응답으로 구성하며 실제 backend 에 연결하지 않는다.
  */
 
 const WORKFLOW_ID = "wf-save-failure";
@@ -58,17 +58,21 @@ const definition = (type: string, category: string, label: string) => ({
 });
 
 /** 두 노드를 아주 멀리 두어 처음 화면 맞춤이 최소 배율에 걸리고 둘 다 화면 밖에 남게 한다. */
-async function mockEditor(page: Page) {
-  await page.route(`**/api/workflows/${WORKFLOW_ID}`, (route) =>
+async function mockEditor(
+  page: Page,
+  workflowId = WORKFLOW_ID,
+  name = "Save failure e2e",
+) {
+  await page.route(`**/api/workflows/${workflowId}`, (route) =>
     route.fulfill(
       json({
-        id: WORKFLOW_ID,
-        name: "Save failure e2e",
+        id: workflowId,
+        name,
         workspaceId: WORKSPACE.id,
       }),
     ),
   );
-  await page.route(`**/api/workflows/${WORKFLOW_ID}/nodes`, (route) =>
+  await page.route(`**/api/workflows/${workflowId}/nodes`, (route) =>
     route.fulfill(
       json([
         node(TRIGGER_ID, "manual_trigger", "trigger", "수동 트리거", {
@@ -82,7 +86,7 @@ async function mockEditor(page: Page) {
       ]),
     ),
   );
-  await page.route(`**/api/workflows/${WORKFLOW_ID}/edges`, (route) =>
+  await page.route(`**/api/workflows/${workflowId}/edges`, (route) =>
     route.fulfill(json([])),
   );
   await page.route("**/api/nodes/definitions", (route) =>
@@ -199,5 +203,77 @@ test.describe("저장 실패 토스트", () => {
       toast(page).getByRole("button", { name: "노드 보기" }),
     ).toHaveCount(0);
     expect(executions).toBe(0);
+  });
+
+  test("저장하는 사이 다른 워크플로우를 열면 그 워크플로우를 바로 저장할 수 있고 앞 저장의 실패는 이름으로 알린다", async ({
+    page,
+  }) => {
+    const OTHER_ID = "wf-save-other";
+    await mockAuth(page);
+    await mockEditor(page, WORKFLOW_ID, "주문 처리");
+    await mockEditor(page, OTHER_ID, "재고 확인");
+    await page.route(/\/api\/workflows(\?|$)/, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: [
+            {
+              id: OTHER_ID,
+              name: "재고 확인",
+              description: null,
+              isActive: true,
+              tags: [],
+              folderId: null,
+              settings: {},
+              workspaceId: WORKSPACE.id,
+              createdAt: "2026-01-01T00:00:00.000Z",
+              updatedAt: "2026-01-01T00:00:00.000Z",
+              ownership: "mine",
+            },
+          ],
+          pagination: { page: 1, limit: 10, totalItems: 1, totalPages: 1 },
+        }),
+      }),
+    );
+    // 앞 워크플로우의 저장은 아래에서 놓아 줄 때까지 답하지 않는다.
+    let failFirst = () => {};
+    const held = new Promise<void>((resolve) => {
+      failFirst = resolve;
+    });
+    await page.route(`**/api/workflows/${WORKFLOW_ID}/save`, async (route) => {
+      await held;
+      await route.fulfill(json(rejection, 400));
+    });
+    let otherSaves = 0;
+    await page.route(`**/api/workflows/${OTHER_ID}/save`, (route) => {
+      otherSaves += 1;
+      return route.fulfill(json({}));
+    });
+
+    await page.goto(`/w/${WORKSPACE.slug}/workflows/${WORKFLOW_ID}`);
+    const saveButton = page.getByRole("button", { name: "저장", exact: true });
+    await expect(saveButton).toBeEnabled({ timeout: PAGE_READY_TIMEOUT });
+    await saveButton.click();
+    await expect(page.getByText("저장 중...")).toBeVisible();
+
+    // 새로 고침 없이 목록을 거쳐 옮긴다. 새로 고치면 스토어가 비어서 이 상황이 생기지 않는다.
+    await page.getByRole("button", { name: "뒤로" }).click();
+    await page.getByText("재고 확인").click({ timeout: PAGE_READY_TIMEOUT });
+    await page.waitForURL(`**/workflows/${OTHER_ID}`);
+    await expect(page.locator('input[value="재고 확인"]')).toBeVisible({
+      timeout: PAGE_READY_TIMEOUT,
+    });
+    await expect(page.getByText("저장 중...")).toHaveCount(0);
+    await saveButton.click();
+    await expect.poll(() => otherSaves).toBe(1);
+
+    failFirst();
+    const named = page
+      .locator("[data-sonner-toast]")
+      .filter({ hasText: "「주문 처리」 워크플로우를 저장하지 못했어요" });
+    await expect(named).toContainText("주문 안내: 쓸 수 없는 통합이에요.");
+    await expect(named.getByRole("button", { name: "노드 보기" })).toHaveCount(0);
+    await expect(named.getByRole("button", { name: "닫기" })).toBeVisible();
   });
 });

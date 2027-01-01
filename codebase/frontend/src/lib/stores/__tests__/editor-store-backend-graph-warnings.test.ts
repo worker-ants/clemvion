@@ -112,7 +112,7 @@ describe("editor-store 백엔드 전용 그래프 경고", () => {
       nodes: [sopNode("n1"), sopNode("n2")],
       edges: [],
       isDirty: true,
-      isSaving: false,
+      savingWorkflowIds: [],
       saveCount: 0,
       undoStack: [],
       redoStack: [],
@@ -335,6 +335,24 @@ describe("editor-store 백엔드 전용 그래프 경고", () => {
       await loading;
 
       expect(useEditorStore.getState().backendGraphWarnings).toEqual([]);
+    });
+
+    it("앞 워크플로의 저장이 그 사이에 끝나도 새 워크플로의 조회 결과를 넣는다", async () => {
+      const save = deferred<never>();
+      saveCanvasMock.mockReturnValue(save.promise);
+      const saving = useEditorStore.getState().saveWorkflow();
+
+      useEditorStore.getState().setWorkflow("wf-2", "WF2", [sopNode("n1")], []);
+      const load = deferred<never>();
+      graphWarningsMock.mockReturnValue(load.promise);
+      const loading = useEditorStore.getState().loadBackendGraphWarnings();
+
+      save.resolve(saveResponse([]));
+      await saving;
+      load.resolve(getResponse([budget("n1")]));
+      await loading;
+
+      expect(visibleFor("n1")).toHaveLength(1);
     });
 
     it("취소한 조회의 실패는 경고를 남기지 않는다", async () => {

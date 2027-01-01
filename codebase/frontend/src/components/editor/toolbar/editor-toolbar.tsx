@@ -70,7 +70,9 @@ export function EditorToolbar({ receivingRealtime }: EditorToolbarProps) {
   const workflowName = useEditorStore((s) => s.workflowName);
   const setWorkflowName = useEditorStore((s) => s.setWorkflowName);
   const isDirty = useEditorStore((s) => s.isDirty);
-  const isSaving = useEditorStore((s) => s.isSaving);
+  const isSaving = useEditorStore(
+    (s) => s.workflowId !== null && s.savingWorkflowIds.includes(s.workflowId),
+  );
   const graphWarnings = useEditorStore((s) => s.graphWarnings);
   const undo = useEditorStore((s) => s.undo);
   const redo = useEditorStore((s) => s.redo);

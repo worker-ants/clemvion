@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { NodeChangeset, getViewportForBounds, type Edge, type Node } from "@xyflow/react";
+import { getViewportForBounds, type Edge, type Node } from "@xyflow/react";
 
 /**
  * `@xyflow/react` 를 목으로 바꾸지 않고 캔버스와 편집기 스토어를 함께 돌린다. 다른 캔버스 테스트는 라이브러리를
@@ -77,6 +77,9 @@ const edge = (source: string, target: string, selected = false): Edge => ({
   selected,
 });
 
+/** jsdom 에는 `elementFromPoint` 가 없다. React Flow 는 이것으로 놓은 자리의 핸들을 찾는다. */
+let elementUnderPointer: Element | null = null;
+
 const store = () => useEditorStore.getState();
 const nodeById = (id: string) => store().nodes.find((n) => n.id === id);
 const selectedIds = () => store().nodes.filter((n) => n.selected).map((n) => n.id);
@@ -129,6 +132,24 @@ async function pressDelete() {
   fireEvent.keyUp(document, { key: "Delete", code: "Delete" });
 }
 
+const pane = () => document.querySelector<HTMLElement>(".react-flow__pane")!;
+const edgeEl = (id: string) =>
+  document.querySelector<SVGGElement>(`.react-flow__edge[data-id="${id}"]`)!;
+const nodeSearchInput = () => screen.queryByPlaceholderText("Search nodes...");
+
+/**
+ * `from` 을 끌어 `over` 위에 놓는다. 브라우저는 누른 곳과 놓은 곳의 공통 조상에 click 을 이어서 보내는데 jsdom 은
+ * 보내지 않으므로 직접 보낸다. 노드와 핸들은 모두 pane 안에 있어서 공통 조상은 pane 이다.
+ */
+function dragAndDrop(from: Element, over: Element) {
+  elementUnderPointer = over;
+  fireMouse("mousedown", from, 100, 100);
+  fireMouse("mousemove", over, 250, 300);
+  fireMouse("mousemove", over, 400, 500);
+  fireMouse("mouseup", over, 400, 500);
+  fireEvent.click(pane(), { clientX: 400, clientY: 500 });
+}
+
 describe("WorkflowCanvas — 실제 React Flow 와 편집기 스토어", () => {
   beforeAll(() => {
     vi.stubGlobal("ResizeObserver", ResizeObserverStub);
@@ -138,6 +159,7 @@ describe("WorkflowCanvas — 실제 React Flow 와 편집기 스토어", () => {
         m22 = 1;
       },
     );
+    document.elementFromPoint = () => elementUnderPointer;
     // 끄는 자리가 캔버스 가장자리면 화면이 저절로 움직이므로 캔버스를 넉넉한 크기로 둔다.
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
       DOMRect.fromRect({ x: 0, y: 0, width: 800, height: 600 }),
@@ -146,17 +168,27 @@ describe("WorkflowCanvas — 실제 React Flow 와 편집기 스토어", () => {
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(NODE_HEIGHT);
   });
   afterAll(() => {
+    Reflect.deleteProperty(document, "elementFromPoint");
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
   beforeEach(() => {
+    elementUnderPointer = null;
     useLocaleStore.setState({ locale: "en" });
     useExecutionStore.getState().reset();
     useNodeDefinitionsStore.setState({
       status: "ready",
       error: null,
-      order: ["code", "manual_trigger"],
-      definitions: { code: definition("code"), manual_trigger: definition("manual_trigger") },
+      order: ["code", "manual_trigger", "loop"],
+      definitions: {
+        code: definition("code"),
+        manual_trigger: definition("manual_trigger"),
+        loop: {
+          ...definition("loop"),
+          isContainer: true,
+          outputs: [{ id: "body", label: "Body", type: "data" }],
+        },
+      },
     });
   });
   afterEach(cleanup);
@@ -194,6 +226,104 @@ describe("WorkflowCanvas — 실제 React Flow 와 편집기 스토어", () => {
     expect(store().isDirty).toBe(true);
   });
 
+  it("출력 포트에서 끌어 빈 캔버스에 놓으면 노드 검색 창이 열린 채로 남는다", async () => {
+    await renderCanvas([node("a", "code", 0), node("b", "code", 300)]);
+
+    dragAndDrop(nodeEl("a").querySelector(".react-flow__handle.source")!, pane());
+
+    expect(nodeSearchInput()).toBeInTheDocument();
+
+    // 창을 연 끌기에 딸린 click 하나만 넘긴다. 그다음 클릭은 평소처럼 창을 닫는다.
+    fireEvent.pointerDown(pane());
+    fireEvent.click(pane());
+    expect(nodeSearchInput()).not.toBeInTheDocument();
+  });
+
+  it("끌기 뒤에 click 이 오지 않아도 다음 클릭은 노드 검색 창을 닫는다", async () => {
+    await renderCanvas([node("a", "code", 0), node("b", "code", 300)]);
+    elementUnderPointer = pane();
+    fireMouse("mousedown", nodeEl("a").querySelector(".react-flow__handle.source")!, 100, 100);
+    fireMouse("mousemove", pane(), 400, 500);
+    fireMouse("mouseup", pane(), 400, 500);
+    expect(nodeSearchInput()).toBeInTheDocument();
+
+    fireEvent.pointerDown(pane());
+    fireEvent.click(pane());
+
+    expect(nodeSearchInput()).not.toBeInTheDocument();
+  });
+
+  it("출력 포트에서 끌어 다른 노드의 몸통에 놓으면 노드 검색 창을 열지 않는다", async () => {
+    await renderCanvas([node("a", "code", 0), node("b", "code", 300)]);
+
+    dragAndDrop(nodeEl("a").querySelector(".react-flow__handle.source")!, nodeEl("b"));
+
+    expect(nodeSearchInput()).not.toBeInTheDocument();
+    expect(store().edges).toEqual([]);
+  });
+
+  it.each(["source", "target"])(
+    "이어진 연결선의 %s 끝을 빈 캔버스에 놓으면 연결선만 지우고 노드 검색 창은 열지 않는다",
+    async (end) => {
+      await renderCanvas([node("a", "code", 0), node("b", "code", 300)], [edge("a", "b")]);
+
+      dragAndDrop(edgeEl("a-b").querySelector(`.react-flow__edgeupdater-${end}`)!, pane());
+
+      expect(store().edges).toEqual([]);
+      expect(store().undoStack).toHaveLength(1);
+      expect(nodeSearchInput()).not.toBeInTheDocument();
+    },
+  );
+
+  it.each(["source", "target"])(
+    "이어진 연결선의 %s 끝을 노드의 몸통에 놓으면 연결선을 그대로 둔다",
+    async (end) => {
+      await renderCanvas([node("a", "code", 0), node("b", "code", 300)], [edge("a", "b")]);
+
+      dragAndDrop(edgeEl("a-b").querySelector(`.react-flow__edgeupdater-${end}`)!, nodeEl("b"));
+
+      expect(store().edges.map((e) => e.id)).toEqual(["a-b"]);
+      expect(store().undoStack).toHaveLength(0);
+      expect(nodeSearchInput()).not.toBeInTheDocument();
+    },
+  );
+
+  /** 컨테이너 `l` 의 body 포트에서 자식 `child` 로 이은 그래프에 따로 선 노드 `free` 를 둔다. */
+  const renderContainer = (selected: { container?: boolean; free?: boolean }) =>
+    renderCanvas(
+      [
+        node("l", "loop", 0, selected.container),
+        { ...node("child", "code", 300), data: { type: "code", label: "child", config: {}, containerId: "l" } },
+        node("free", "code", 600, selected.free),
+      ],
+      [{ ...edge("l", "child"), sourceHandle: "body", targetHandle: "in" }],
+    );
+
+  it("자식 있는 컨테이너만 Delete 하면 확인 창을 열고 아무것도 지우거나 기록하지 않는다", async () => {
+    await renderContainer({ container: true });
+
+    await pressDelete();
+
+    expect(store().pendingContainerDelete).toMatchObject({ id: "l", childCount: 1 });
+    expect(store().nodes.map((n) => n.id)).toEqual(["l", "child", "free"]);
+    expect(store().edges.map((e) => e.id)).toEqual(["l-child"]);
+    expect(store().undoStack).toHaveLength(0);
+  });
+
+  it("컨테이너와 일반 노드를 함께 Delete 하면 일반 노드만 지우고 실행 취소로 되돌린다", async () => {
+    await renderContainer({ container: true, free: true });
+
+    await pressDelete();
+
+    expect(store().pendingContainerDelete).toMatchObject({ id: "l" });
+    expect(store().nodes.map((n) => n.id)).toEqual(["l", "child"]);
+    expect(store().edges.map((e) => e.id)).toEqual(["l-child"]);
+    expect(store().undoStack).toHaveLength(1);
+
+    act(() => store().undo());
+    expect(store().nodes.map((n) => n.id)).toEqual(["l", "child", "free"]);
+  });
+
   it("Delete 로 노드를 지우면 연결된 엣지도 지우고 실행 취소로 되돌린다", async () => {
     await renderCanvas(
       [node("a", "code", 0), node("b", "code", 300, true), node("c", "code", 600)],
@@ -205,12 +335,15 @@ describe("WorkflowCanvas — 실제 React Flow 와 편집기 스토어", () => {
     expect(store().nodes.map((n) => n.id)).toEqual(["a", "c"]);
     expect(store().edges).toEqual([]);
     expect(store().isDirty).toBe(true);
-    expect(store().undoStack.length).toBeGreaterThan(0);
+    expect(store().undoStack).toHaveLength(1);
 
-    act(() => {
-      while (store().undoStack.length > 0) store().undo();
-    });
+    act(() => store().undo());
     expect(store().nodes.map((n) => n.id)).toEqual(["a", "b", "c"]);
+    expect(store().edges.map((e) => e.id)).toEqual(["a-b", "b-c"]);
+
+    act(() => store().redo());
+    expect(store().nodes.map((n) => n.id)).toEqual(["a", "c"]);
+    expect(store().edges).toEqual([]);
   });
 
   it("엣지를 누르면 선택하고 Delete 로 그 엣지만 지운다", async () => {
@@ -228,19 +361,21 @@ describe("WorkflowCanvas — 실제 React Flow 와 편집기 스토어", () => {
     expect(store().edges.map((e) => e.id)).toEqual(["b-c"]);
     expect(store().nodes.map((n) => n.id)).toEqual(["a", "b", "c"]);
     expect(store().isDirty).toBe(true);
+    expect(store().undoStack).toHaveLength(1);
+
+    act(() => store().undo());
+    expect(store().edges.map((e) => e.id)).toEqual(["a-b", "b-c"]);
   });
 
-  it("지울 것이 수동 트리거뿐이면 저장하지 않은 상태로 바꾸지 않는다", () => {
-    useEditorStore.setState({
-      isDirty: false,
-      nodes: [node("t", "manual_trigger", 0, true)],
-      edges: [],
-      undoStack: [],
-    });
+  it.each([
+    ["수동 트리거뿐이면", [node("t", "manual_trigger", 0, true)]],
+    ["없으면", [node("a", "code", 0)]],
+  ])("지울 것이 %s 저장하지 않은 상태로 바꾸지 않고 실행 취소 기록도 남기지 않는다", async (_, nodes) => {
+    await renderCanvas(nodes);
 
-    store().onNodesChange(new NodeChangeset([{ type: "remove", id: "t" }]));
+    await pressDelete();
 
-    expect(store().nodes.map((n) => n.id)).toEqual(["t"]);
+    expect(store().nodes).toHaveLength(1);
     expect(store().isDirty).toBe(false);
     expect(store().undoStack).toHaveLength(0);
   });

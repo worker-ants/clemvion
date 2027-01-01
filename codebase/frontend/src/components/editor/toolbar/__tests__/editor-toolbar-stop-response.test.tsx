@@ -19,7 +19,7 @@ const editorState = {
   workflowName: "My WF",
   setWorkflowName: vi.fn(),
   isDirty: false,
-  isSaving: false,
+  savingWorkflowIds: [] as string[],
   undo: vi.fn(),
   redo: vi.fn(),
   saveWorkflow: vi.fn().mockResolvedValue(true),
