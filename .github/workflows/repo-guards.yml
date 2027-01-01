@@ -1,4 +1,4 @@
-# 저장소 전체를 훑는 repo-guard 전용 CI.
+# 여러 스택을 함께 읽는 가드 · 대조 테스트 전용 CI.
 #
 # ## 왜 별도 워크플로인가 — 경로 게이팅이 크로스스택 가드를 무력화한다
 #
@@ -14,11 +14,24 @@
 #
 # ## 범위
 #
-# **저장소 전체를 스캔 대상으로 삼는 가드만** 여기서 돈다. 자기 스택만 읽는 가드
-# (`masked-reject-callers`·`production-build-devdep`·`eslint-unicorn-peer` 등)는 그 스택
-# 워크플로에 그대로 둔다 — 그쪽은 경로 게이팅이 오히려 맞는 동작이다.
+# 여기서 도는 것은 셋이다.
 #
-# > 미러 가드는 frontend vitest 스위트에도 그대로 포함된다 — 즉 frontend 를 건드리는 PR 에서는
+# 1. 저장소 전체를 스캔하는 가드(`masked-marker-mirror`).
+# 2. **백엔드 소스를 읽는 frontend 테스트.** 에러 코드 · 문구 · 한도 같은 두 스택의 짝을 대조한다.
+#    `frontend-checks` 에만 두면 백엔드만 바꾼 PR 에서 안 돈다(CLE-T-BPEZCP). `src/lib/docs/__tests__/`
+#    아래 것은 `spec-link-checks` 가 백엔드 변경에서도 돌리므로 여기 적지 않는다.
+# 3. 1 · 2 의 목록과 각 스택 워크플로의 pathspecs 에 빠진 것이 없는지 보는 하네스 테스트
+#    (`.claude/tests/test_cross_stack_reads_ci_coverage.py`). 다른 스택을 읽는 테스트를 새로 더하는
+#    PR 은 `codebase/` 만 고치므로 `harness-checks` 로는 그 PR 에서 못 잡는다.
+#
+# `frontend-checks` 의 pathspecs 에 백엔드 경로를 더하지 않은 이유는 시간이다. 그 워크플로는 한 번에
+# 약 6분인데 2 의 테스트는 다 합쳐 몇 초이고, 이 잡은 어차피 모든 `codebase/**` PR 에서 frontend 의존성을
+# 설치한다.
+#
+# 자기 스택만 읽는 가드(`masked-reject-callers`·`production-build-devdep`·`eslint-unicorn-peer`
+# 등)는 그 스택 워크플로에 그대로 둔다 — 그쪽은 경로 게이팅이 오히려 맞는 동작이다.
+#
+# > 1 · 2 는 frontend vitest 스위트에도 그대로 포함된다 — 즉 frontend 를 건드리는 PR 에서는
 # > **두 번 돈다**. 의도적 수용이다: 그래야 로컬 `run-test.sh unit` 이 별도 배선 없이 돌린다.
 # > 중복 실행 비용(수초)보다 로컬 커버리지가 값지다.
 name: repo-guards
@@ -50,6 +63,9 @@ jobs:
         # "어느 스택이 바뀌든 돈다" 이므로, 스택 목록을 손으로 유지하면 새 스택이 생겼을 때
         # 조용히 빠진다 — 그게 바로 여기서 고치려는 결함 클래스다.
         codebase/**
+        # 내부 패키지 등록 가드(`internal-package-registration.test.ts`)가 읽는 등록부 둘.
+        .claude/test-stages.sh
+        .github/workflows/packages-checks.yml
         pnpm-lock.yaml
         pnpm-workspace.yaml
         scripts/ci-paths-changed.sh
@@ -73,14 +89,32 @@ jobs:
         run: echo "codebase 관련 경로 변경 없음 — 이 잡은 no-op 으로 통과한다."
       - uses: actions/checkout@v7
         if: needs.changes.outputs.relevant != 'false'
+      # 표준 라이브러리만 쓰는 테스트라 설치가 없다. 설치보다 먼저 돌려 빠진 등재를 바로 알린다.
+      - name: 스택을 넘는 읽기와 CI 등재의 대조
+        if: needs.changes.outputs.relevant != 'false'
+        run: python3 -m unittest discover -s .claude/tests -p 'test_cross_stack_reads_ci_coverage.py'
       - uses: ./.github/actions/pnpm-workspace
         if: needs.changes.outputs.relevant != 'false'
         with:
           filter: 'frontend...'
-      # 가드 spec 하나만 돌린다 — frontend 전체 vitest 가 아니다. 이 잡은 모든 codebase PR
-      # 에서 도므로 비용을 최소로 둔다.
-      - name: Vitest (미러 가드)
+      # 적은 파일만 돌린다 — frontend 전체 vitest 가 아니다. 이 잡은 모든 codebase PR
+      # 에서 도므로 비용을 최소로 둔다. 범위는 헤더의 「범위」.
+      - name: Vitest (저장소 전체 가드 · 백엔드를 읽는 대조)
         if: needs.changes.outputs.relevant != 'false'
         run: >-
           pnpm --filter frontend exec vitest run
           src/lib/repo-guards/__tests__/masked-marker-mirror.test.ts
+          src/components/editor/run-results/sop-trace/__tests__/sop-trace-labels.test.ts
+          src/components/procedure-book/__tests__/authoring-limits.contract.test.ts
+          src/components/procedure-book/__tests__/import-limits.contract.test.ts
+          src/lib/__tests__/public-surface-internal-refs.test.ts
+          src/lib/api/__tests__/server-error-messages.test.ts
+          src/lib/api/__tests__/sop-approval-requests.contract.test.ts
+          src/lib/i18n/__tests__/backend-labels.test.ts
+          src/lib/i18n/__tests__/procedure-book-check-labels.test.ts
+          src/lib/i18n/__tests__/procedure-book-definition-labels.test.ts
+          src/lib/i18n/__tests__/ui-label-parity.test.ts
+          src/lib/repo-guards/__tests__/internal-package-registration.test.ts
+          src/lib/repo-guards/__tests__/typescript-toolchain.test.ts
+          src/lib/sop-trace/__tests__/sop-trace-events.test.ts
+          src/lib/stores/__tests__/backend-graph-warning-rule-ids.contract.test.ts

@@ -54,15 +54,13 @@ jobs:
         codebase/channel-web-chat/**
         codebase/packages/**
         # Cafe24 · MakeShop 카탈로그. frontend 의 i18n catalog-sync 테스트가 이 디렉터리를
-        # 읽는다(`.claude/tests/test_api_catalog_ci_coverage.py`).
+        # 읽는다.
         codebase/api-catalogs/**
         # 세 스택이 함께 읽는 테스트 픽스처. frontend 의 `chart-series.test.ts` 가 차트 색 · 시리즈
         # 사례를 읽는다(`codebase/shared-fixtures/README.md`).
         codebase/shared-fixtures/**
-        # 절차집 백엔드. frontend 의 `procedure-book-check-labels.test.ts` · `procedure-book-definition-labels.test.ts`
-        # 가 영문 문구 표와 조건식 검사 코드 목록을 읽어 한국어 표와 대조한다. `server-error-messages.test.ts` 는 이 디렉터리의
-        # `.ts`(`.spec.ts` 제외)에서 에러 코드를 모으므로(서버 문구 언어 가드의 `SCANNED_PATHS`) 파일을 골라 적지 않는다.
-        codebase/backend/src/modules/sop/book/**
+        # `codebase/backend/**` 는 등재하지 않는다. 백엔드 소스를 읽는 frontend 테스트는 `repo-guards.yml` 이
+        # 따로 돌린다(그 헤더의 「범위」). 여기 등재하면 몇 초짜리 대조 때문에 이 워크플로 전체가 돈다.
         pnpm-lock.yaml
         pnpm-workspace.yaml
         scripts/ci-paths-changed.sh

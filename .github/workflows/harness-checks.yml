@@ -119,7 +119,8 @@ jobs:
         # backend 안전 종료 유예 시간 — test_k8s_termination_grace_parity.py 가 base 의
         # SIGTERM_GRACE_MS(configmap) 와 terminationGracePeriodSeconds(deployment) 가 공식을 지키는지,
         # overlay 마다 실제로 적용되는 쌍도 지키는지 본다(CLE-T-XB6J60). 테스트가 overlay 디렉터리의
-        # *.yaml 을 모두 읽으므로 pathspec 도 overlay 의 *.yaml 전체를 등재한다.
+        # *.yaml 을 모두 읽으므로 pathspec 도 overlay 의 *.yaml 전체를 등재한다. *.yml 은 여기 없으므로
+        # overlay 에 그런 파일이 생기면 그 테스트가 실패한다.
         k8s/base/backend-deployment.yaml
         k8s/base/configmap.yaml
         k8s/overlays/*/*.yaml
@@ -182,20 +183,6 @@ jobs:
         codebase/backend/Dockerfile
         codebase/frontend/Dockerfile
         codebase/frontend/Dockerfile.playwright-e2e
-        # 운영 부팅 가드 spec 의 예시 파일 목록. test_backend_example_key_ci_coverage.py 가 이
-        # spec 의 `const EXAMPLE_FILES = [...]` 를 읽어 backend-checks 의 pathspecs 와 대조한다.
-        # #1637 이 배열 이름을 바꿨는데 등재가 없어 그 PR 에서 가드가 안 돌았고 main 이 깨진 채
-        # 남았다(CLE-T-HRZRC8). `codebase/` 아래라 test_harness_checks_paths_coverage.py 가 제품
-        # 경로로 빼므로 그 테스트의 SpecTriggersHarnessChecksTest 가 등재를 강제한다. backend 소스
-        # 전체로 넓히지 않고 이 파일 하나만 등재한다.
-        codebase/backend/src/common/config/production-guards.spec.ts
-        # 어시스턴트 에러 코드 대조 spec. test_assistant_error_codes_ci_coverage.py 가 이 spec 에서
-        # 프런트엔드 파일 경로를 읽어 backend-checks 의 pathspecs 와 대조한다. 위 항목과 같은 이유로
-        # 등재하고, 그 테스트의 SpecTriggersHarnessChecksTest 가 등재를 강제한다.
-        codebase/backend/src/modules/workflow-assistant/workflow-assistant-stream-errors.spec.ts
-        # 노드 능력 사본 대조 spec. test_node_capability_ci_coverage.py 가 위 항목과 같은 방식으로
-        # 이 spec 의 프런트엔드 파일 경로를 읽고 등재도 강제한다.
-        codebase/backend/src/nodes/ai/shared/node-capability-frontend-copy.spec.ts
 
   unittest:
     needs: changes

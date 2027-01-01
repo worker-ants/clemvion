@@ -38,7 +38,7 @@ const FUNCTION_CODES = ['ASSISTANT_TOO_MANY_TOOL_CALLS'];
 /**
  * 프런트엔드 짝 표(`ERROR_MESSAGE_KEYS`)가 있는 파일. `backend-checks.yml` 의
  * pathspecs 에도 이 파일이 있어서 이 파일만 바꾼 PR 에서도 아래 대조가 돈다
- * (`.claude/tests/test_assistant_error_codes_ci_coverage.py` 가 이 경로를 읽어 확인한다).
+ * (`.claude/tests/test_cross_stack_reads_ci_coverage.py` 가 이 경로를 읽어 확인한다).
  */
 const FRONTEND_TABLE_FILE = join(
   __dirname,

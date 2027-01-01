@@ -83,7 +83,7 @@ jobs:
         codebase/packages/**
         spec/**
         # API 카탈로그. `codebase/` 전체를 훑는 가드(옛 경로 래칫 · 키 실재 · 리뷰 인용 형식)가
-        # 이 디렉터리의 파일도 읽는다(`.claude/tests/test_api_catalog_ci_coverage.py`).
+        # 이 디렉터리의 파일도 읽는다.
         codebase/api-catalogs/**
         # 공유 테스트 픽스처. `codebase/` 전체를 훑는 가드가 README 와 JSON 도 읽는다
         # (`codebase/shared-fixtures/README.md`).

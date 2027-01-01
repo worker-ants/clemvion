@@ -66,7 +66,7 @@ function nodeTypesWritingRetryState(): string[] {
 }
 
 describe('노드 능력 목록 ↔ 프런트엔드 사본', () => {
-  // CI 가 이 파일만 바꾼 PR 에서도 이 테스트를 돌리는지 `.claude/tests/test_node_capability_ci_coverage.py` 가
+  // CI 가 이 파일만 바꾼 PR 에서도 이 테스트를 돌리는지 `.claude/tests/test_cross_stack_reads_ci_coverage.py` 가
   // 아래 경로를 읽어 확인한다.
   const frontend = read(
     join(
