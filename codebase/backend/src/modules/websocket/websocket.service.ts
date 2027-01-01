@@ -519,14 +519,15 @@ export class WebsocketService {
     const channel = `execution:${executionId}`;
     const sanitizedPayload = sanitizePayloadForWs(payload);
     const seq = await this.seqAllocator.next(executionId);
+    const body = (
+      sanitizedPayload && typeof sanitizedPayload === 'object'
+        ? sanitizedPayload
+        : { data: sanitizedPayload }
+    ) as Record<string, unknown>;
     const wireEnvelope = this.maskWireEnvelope({
       executionId,
       nodeId,
-      ...maskNodeEventError(
-        (sanitizedPayload && typeof sanitizedPayload === 'object'
-          ? sanitizedPayload
-          : { data: sanitizedPayload }) as Record<string, unknown>,
-      ),
+      ...maskNodeEventError(body),
       seq,
       timestamp: new Date().toISOString(),
     });
@@ -572,6 +573,8 @@ export class WebsocketService {
    * {@link WIRE_PRESERVED_FIELDS} 참조. 이 예외가 없으면 WS §Rationale 의 strip-only
    * 결정이 *"값-레벨 마스킹은 에디터 디버깅 가치를 훼손한다"* 며 기각한 상태가 된다.
    * fanout 에서는 그 필드가 통째로 제거되므로 외부 노출은 늘지 않는다.
+   *
+   * 노드 이벤트의 최상위 `error` 는 이 함수 앞에서 {@link maskNodeEventError} 가 DB 연결 문자열까지 가린다.
    *
    * @returns 마스킹된 **새 envelope** (`deepRedactSecretsPreserving` 의 copy-on-change 라
    *   바뀐 것이 없으면 같은 참조). 입력은 변이되지 않는다. 반환 타입

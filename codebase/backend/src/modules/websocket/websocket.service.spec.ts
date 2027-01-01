@@ -1864,6 +1864,10 @@ describe('WebsocketService', () => {
     describe('노드 이벤트 `error` 의 DB 연결 문자열 (CLE-T-8EVR3H)', () => {
       const BARE_URI = 'postgres://db.internal:5432/prod';
 
+      /** 내부 WebSocket 으로 나간 봉투. */
+      const wireOf = () =>
+        gateway.broadcastToChannel.mock.calls[0][2] as Record<string, unknown>;
+
       it.each([
         NodeEventType.NODE_FAILED,
         NodeEventType.NODE_COMPLETED,
@@ -1876,28 +1880,37 @@ describe('WebsocketService', () => {
             error: `connect failed: ${BARE_URI} refused`,
           });
           const fanout = await eventP;
-          const wire = gateway.broadcastToChannel.mock.calls[0][2] as Record<
-            string,
-            unknown
-          >;
-          expect(wire.error).toBe('connect failed: *** refused');
+          expect(wireOf().error).toBe('connect failed: *** refused');
           expect(fanout.payload.error).toBe('connect failed: *** refused');
         },
       );
+
+      it('취소 이벤트의 객체형 `error` 는 `message` 만 가리고 `code` 는 남긴다', async () => {
+        const eventP = nextFanoutEvent(service);
+        await service.emitNodeEvent('e12', 'n1', NodeEventType.NODE_CANCELLED, {
+          error: {
+            code: 'EXECUTION_CANCELLED',
+            message: `cancelled while calling ${BARE_URI}`,
+          },
+        });
+        const masked = {
+          code: 'EXECUTION_CANCELLED',
+          message: 'cancelled while calling ***',
+        };
+        expect((await eventP).payload.error).toEqual(masked);
+        expect(wireOf().error).toEqual(masked);
+      });
 
       it('실행 REST 응답의 `error.message` 와 같은 값이 된다', async () => {
         const message = `Bearer abc.def at ${BARE_URI} via redis://cache:6379/0`;
         await service.emitNodeEvent('e9', 'n1', NodeEventType.NODE_FAILED, {
           error: message,
         });
-        const wire = gateway.broadcastToChannel.mock.calls[0][2] as Record<
-          string,
-          unknown
-        >;
-        expect(wire.error).toBe(
+        expect(wireOf().error).toBe(
           redactStoredErrorForResponse({ message })?.message,
         );
-        expect(wire.error).not.toContain('db.internal');
+        expect(wireOf().error).not.toContain('db.internal');
+        expect(wireOf().error).not.toContain('cache:6379');
       });
 
       it('`error` 밖의 필드는 공용 기준 그대로라 연결 문자열이 남는다', async () => {
@@ -1913,23 +1926,15 @@ describe('WebsocketService', () => {
           NodeEventType.NODE_FAILED,
           payload,
         );
-        const wire = gateway.broadcastToChannel.mock.calls[0][2] as Record<
-          string,
-          unknown
-        >;
-        expect(wire.input).toEqual(payload.input);
-        expect(wire.output).toEqual(payload.output);
+        expect(wireOf().input).toEqual(payload.input);
+        expect(wireOf().output).toEqual(payload.output);
       });
 
       it('`error` 가 없는 이벤트에 키를 만들지 않는다', async () => {
         await service.emitNodeEvent('e11', 'n1', NodeEventType.NODE_STARTED, {
           nodeType: 'code',
         });
-        const wire = gateway.broadcastToChannel.mock.calls[0][2] as Record<
-          string,
-          unknown
-        >;
-        expect(wire).not.toHaveProperty('error');
+        expect(wireOf()).not.toHaveProperty('error');
       });
     });
   });
