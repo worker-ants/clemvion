@@ -8,7 +8,6 @@ import { makeExecutionContext } from '../../../modules/execution-engine/__test__
 import { ConversationThreadService } from '../../../modules/execution-engine/conversation-thread/conversation-thread.service';
 import type {
   ChatMessage,
-  ChatParams,
   ChatResult,
 } from '../../../modules/llm/interfaces/llm-client.interface';
 import {
@@ -269,6 +268,7 @@ describe.each(paths)('막힌 빈 답 — $name', ({ run, failed, normal }) => {
     },
   );
 
+  // 불완전한 답이 부른 도구는 실행하지 않고, 두 번 이어지면 도구를 끄고 마지막으로 부른다(REQ-AGENT-060).
   it('도구를 끄고 부른 답에 도구 호출이 있으면 지금처럼 정상으로 끝낸다', async () => {
     llmReplies(
       reply('', 'content_filter', SEARCH),
@@ -279,6 +279,10 @@ describe.each(paths)('막힌 빈 답 — $name', ({ run, failed, normal }) => {
     const result = await run();
 
     expect(chat).toHaveBeenCalledTimes(3);
+    expect(chat.mock.calls[2]).toContainEqual(
+      expect.objectContaining({ toolChoice: 'none' }),
+    );
+    expect(search).not.toHaveBeenCalled();
     expect({ port: result.port, status: result.status }).toEqual(normal);
   });
 });
@@ -298,9 +302,19 @@ it('멀티턴의 막힌 빈 답은 고객 메시지까지 남기고 턴 수와 �
   ]);
 });
 
+it('멀티턴에서 도구를 부른 뒤의 답이 막히면 도구 결과까지만 메시지에 남긴다', async () => {
+  llmReplies(reply('', 'tool_calls', SEARCH), blocked());
+
+  const { output } = await failedTurn();
+
+  expect(
+    output.result!.messages!.slice(BEFORE.length).map(({ role }) => role),
+  ).toEqual(['user', 'assistant', 'tool']);
+});
+
 describe('막힌 빈 답이 오기 전에 취소된 노드', () => {
   beforeEach(() => {
-    chat.mockImplementationOnce((_config: unknown, _params: ChatParams) => {
+    chat.mockImplementationOnce(() => {
       abort.abort();
       return Promise.resolve(blocked());
     });
@@ -311,6 +325,9 @@ describe('막힌 빈 답이 오기 전에 취소된 노드', () => {
   });
 
   it('멀티턴은 에러 출력을 붙이지 않는다', async () => {
-    expect(turnErrorOutputOf(await thrownBy(nextTurn))).toBeNull();
+    const error = await thrownBy(nextTurn);
+
+    expect(error).toMatchObject({ code: 'LLM_RESPONSE_INVALID' });
+    expect(turnErrorOutputOf(error)).toBeNull();
   });
 });

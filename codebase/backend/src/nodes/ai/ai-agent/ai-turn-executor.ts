@@ -3059,9 +3059,9 @@ export class AiTurnExecutor {
       // §12.16 defense-in-depth — resume 턴 chat 에도 app-level 타임아웃. signal 은
       // 현재 resume 경로에 abort 소스가 없어(node-cancellation.md, follow-up)
       // 대개 undefined 지만, 소스가 생기면 options 로 전파되도록 배선해 둔다.
-      // 이 호출과 아래 도구 반복 호출에는 `rethrowIfNodeCancelled` catch 가 없다. 신호
-      // 소스를 만들 때 두 호출의 catch 와 orchestrator `handleAiMessageTurn` 의 AbortError
-      // 처리를 함께 건다(노드 취소 규칙 3).
+      // 이 호출과 아래 도구 반복 호출에는 `rethrowIfNodeCancelled` catch 가 없고, 막힌 빈 답을
+      // 던지는 자리도 취소를 가려내지 않는다. 신호 소스를 만들 때 이 세 곳과 orchestrator
+      // `handleAiMessageTurn` 의 AbortError 처리를 함께 건다(노드 취소 규칙 3).
       {
         signal: options?.signal,
         timeoutMs: aiAgentLlmCallTimeoutMs(),
@@ -3076,8 +3076,9 @@ export class AiTurnExecutor {
       finishedAt: toIso(Date.now()),
     });
 
-    // 응답이 온 호출의 기록과 토큰을 담은 에러 출력을 에러에 붙여 엔진에 넘긴다. 첫 호출이 실패하면 더할 기록이
-    // 없어 붙이지 않는다. 신호가 꺼진 뒤의 실패는 취소라 에러 출력을 만들지 않는다.
+    // 응답이 온 호출의 기록과 토큰을 담은 에러 출력을 에러에 붙여 엔진에 넘긴다. 위 첫 호출의 예외는 더할 기록이
+    // 없어 여기를 거치지 않는다. 막힌 빈 답은 첫 호출에서 와도 붙인다. 신호가 꺼진 뒤의 실패는 취소라 에러 출력을
+    // 만들지 않는다.
     const attachTurnFailure = (err: unknown): void => {
       if (options?.signal?.aborted) return;
       this.attachFailedTurnOutput(err, {
@@ -3437,8 +3438,9 @@ export class AiTurnExecutor {
   }
 
   /**
-   * 도구를 쓴 뒤의 LLM 호출이 실패했거나 막힌 빈 답({@link contentFilteredEmptyReplyError})이 온 턴의 에러
-   * 출력을 만들어 에러에 붙인다. 엔진은 이 출력으로 노드 실행을 마감한다({@link attachTurnErrorOutput}).
+   * 실패한 턴의 에러 출력을 만들어 에러에 붙인다. 도구를 쓴 뒤의 LLM 호출이 실패했을 때와 막힌 빈 답
+   * ({@link contentFilteredEmptyReplyError})이 왔을 때 쓴다. 막힌 빈 답은 첫 호출에서 와도 붙인다. 엔진은 이
+   * 출력으로 노드 실행을 마감한다({@link attachTurnErrorOutput}).
    *
    * 출력의 메시지 · 턴별 기록 · 토큰 · 도구 호출 수에는 실패한 턴에서 응답이 온 호출까지 싣는다. `turnCount` ·
    * `response` · `presentations` 와 `_retryState` 는 실패하기 전 값이다. 규칙은 CLE-NODE-AGENT-OUTPUT-DEBUG
