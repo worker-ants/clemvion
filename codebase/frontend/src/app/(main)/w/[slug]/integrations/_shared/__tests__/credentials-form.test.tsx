@@ -4,7 +4,7 @@
  * 선택형(enum) 필드도 레지스트리의 `description` 을 보여 준다. Email (SMTP) 의 `secure: none`
  * 위험 안내가 이 설명으로 나간다(CLE-INT-AUTH 「Email (SMTP)」).
  */
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { useState } from "react";
 import { render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -71,17 +71,19 @@ describe("CredentialsForm — JSON 객체 입력", () => {
       },
     ],
   };
-  let latest: Record<string, unknown>;
+  const onChange = vi.fn();
 
   function Harness({ initial = {} }: { initial?: Record<string, unknown> }) {
     const [values, setValues] = useState(initial);
-    latest = values;
     return (
       <>
         <CredentialsForm
           variant={headersVariant}
           values={values}
-          onChange={(key, value) => setValues({ ...values, [key]: value })}
+          onChange={(key, value) => {
+            onChange(key, value);
+            setValues({ ...values, [key]: value });
+          }}
         />
         <button onClick={() => setValues({})}>reset</button>
       </>
@@ -95,7 +97,9 @@ describe("CredentialsForm — JSON 객체 입력", () => {
     // userEvent 는 `{` 를 특수 키로 읽어서 두 번 적는다.
     await user.type(box(), '{{"X-A": "1"}');
     expect(box()).toHaveValue('{"X-A": "1"}');
-    expect(latest.default_headers).toEqual({ "X-A": "1" });
+    expect(onChange).toHaveBeenLastCalledWith("default_headers", {
+      "X-A": "1",
+    });
   });
 
   it.each(["{", "[1]", "1", '"x"', "null"])(
@@ -106,7 +110,7 @@ describe("CredentialsForm — JSON 객체 입력", () => {
       await user.click(box());
       await user.paste(text);
       expect(box()).toHaveValue(text);
-      expect(latest.default_headers).toBe(text);
+      expect(onChange).toHaveBeenLastCalledWith("default_headers", text);
     },
   );
 
@@ -116,7 +120,7 @@ describe("CredentialsForm — JSON 객체 입력", () => {
     expect(box()).toHaveValue('{\n  "X-A": "1"\n}');
     await user.clear(box());
     expect(box()).toHaveValue("");
-    expect(latest.default_headers).toBeUndefined();
+    expect(onChange).toHaveBeenLastCalledWith("default_headers", undefined);
   });
 
   it("폼이 값을 비우면 친 글자도 사라진다", async () => {
