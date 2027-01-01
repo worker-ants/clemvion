@@ -758,6 +758,16 @@ describe('checkProcedureBookDefinition — 절차 연결', () => {
     ]);
   });
 
+  it('next-cycle: 같은 다음 절차를 두 번 적어도 순환은 한 번만 낸다', () => {
+    const result = checkWith((d) => {
+      d.procedures[1].next = ['cancel', 'cancel'];
+    });
+    expect(result.errorCount).toBe(1);
+    expect(brief(result)).toEqual([
+      only('error', 'next-cycle', 'procedure', 'cancel → followup → cancel'),
+    ]);
+  });
+
   it('next-cycle: 긴 연결도 호출 스택을 넘기지 않는다', () => {
     const chain = Array.from({ length: 20000 }, (_, index) => ({
       id: `p${index}`,
