@@ -1,6 +1,13 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Logger } from '@nestjs/common';
+import {
+  InjectQueue,
+  OnWorkerEvent,
+  Processor,
+  WorkerHost,
+} from '@nestjs/bullmq';
+import { Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { Queue } from 'bullmq';
 import type { Job } from 'bullmq';
+import { sanitizeLastErrorMessage } from '../../../shared/utils/sanitize-error-message';
 import {
   incompleteReplyError,
   isIncompleteReply,
@@ -28,14 +35,56 @@ import {
  * 경로이므로 여기서의 실패/지연은 응답 latency 에 영향을 주지 않는다.
  */
 @Processor(AGENT_MEMORY_EXTRACTION_QUEUE, { concurrency: 2 })
-export class AgentMemoryExtractionProcessor extends WorkerHost {
+export class AgentMemoryExtractionProcessor
+  extends WorkerHost
+  implements OnApplicationBootstrap
+{
   private readonly logger = new Logger(AgentMemoryExtractionProcessor.name);
 
   constructor(
     private readonly llmService: LlmService,
     private readonly agentMemoryService: AgentMemoryService,
+    @InjectQueue(AGENT_MEMORY_EXTRACTION_QUEUE)
+    private readonly queue: Queue<AgentMemoryExtractionJob>,
   ) {
     super();
+  }
+
+  /** Redis 응답을 기다리느라 부팅이 늦어지지 않게 결과를 기다리지 않는다. */
+  onApplicationBootstrap(): void {
+    void this.removeFailedJobs();
+  }
+
+  /**
+   * 이 큐의 작업 id 는 범위마다 하나다. 실패한 작업이 남아 있으면 같은 범위의 새 작업이 등록되지 않으므로
+   * 워커가 뜰 때 지운다. 여러 워커가 함께 떠도 남은 것만 지운다.
+   */
+  private async removeFailedJobs(): Promise<void> {
+    try {
+      const removed = await this.queue.clean(0, 0, 'failed');
+      this.logger.log(`실패한 메모리 추출 작업 ${removed.length}건을 지웠다`);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      this.logger.warn(
+        `실패한 메모리 추출 작업을 지우지 못했다: ${sanitizeLastErrorMessage(reason)}`,
+      );
+    }
+  }
+
+  /** 재시도를 모두 쓴 작업만 남긴다. 그 구간의 추출은 포기한다. 대화 본문은 적지 않는다. */
+  @OnWorkerEvent('failed')
+  onFailed(job: Job<AgentMemoryExtractionJob> | undefined, err: Error): void {
+    const reason = sanitizeLastErrorMessage(err?.message ?? String(err));
+    if (!job) {
+      this.logger.warn(`메모리 추출 실패 (작업 정보 없음): ${reason}`);
+      return;
+    }
+    const maxAttempts = job.opts?.attempts ?? 1;
+    if (job.attemptsMade < maxAttempts) return;
+    this.logger.warn(
+      `메모리 추출을 포기한다 — workspace=${job.data?.workspaceId} scope=${job.data?.scopeKey} ` +
+        `attempt=${job.attemptsMade}/${maxAttempts}: ${reason}`,
+    );
   }
 
   async process(job: Job<AgentMemoryExtractionJob>): Promise<void> {
