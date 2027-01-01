@@ -94,6 +94,12 @@ export const CHECK_WARNINGS_ONLY: ProcedureBookCheckResult = {
   issues: [CHECK_WITH_ISSUES.issues[1]],
 };
 
+/** 서버가 일부만 실은 결과. 오류 2건 · 경고 3건 가운데 `CHECK_WITH_ISSUES` 의 두 건만 실렸다. */
+export const CHECK_TRUNCATED: ProcedureBookCheckResult = { ...CHECK_WITH_ISSUES, errorCount: 2, warningCount: 3 };
+
+/** 경고 205건 가운데 한 건만 실린 결과 */
+export const CHECK_WARNINGS_TRUNCATED: ProcedureBookCheckResult = { ...CHECK_WARNINGS_ONLY, warningCount: 205 };
+
 /** 서버가 지금 내는 모양의 항목. 영문 설명과 끼운 값을 함께 싣는다. */
 export const DANGLING_NEXT: ProcedureBookCheckIssue = {
   severity: "error",

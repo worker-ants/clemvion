@@ -2,19 +2,19 @@
 id: "CLE-SOP-AUTHOR-PROPOSAL"
 title: "SOP 작성 어시스턴트 — 제안 만들기"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-AUTHOR"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-AUTHOR"]
 area: "CLE-SOP"
-content_hash: "45441cfb5b200437fc0231a6e21e4bc574c9f81688daeedbb74d7d7ffe0306e8"
+content_hash: "75f0e80520302e11c03c0e009cf878a123a48fd08565cee2515fd017a5fbd686"
 read_as: "approved_fallback"
-task: "CLE-T-ZKPAC4"
+task: "CLE-T-3EXKX8"
 source_paths: []
-mirror_sha256: "0899a8a3c5e70125e154a47b4bc326edb7df2249e0c6f2295cae01c32ee846d5"
-etag: "sha256-3ed3513be5d3e6c7f1e5b026ec11c86dc9e2b555d54feadffc0522692f58de97"
+mirror_sha256: "997a65735226435fb59a51a1a262345b37437f1b6bf43a0c7c5e788a9a3febb4"
+etag: "sha256-eeaaa1d6d31169de063fa71b176d69e24f1c3702e4a7a3456296c4af406948c3"
 ---
 ## 개요
 
@@ -173,7 +173,7 @@ ID 는 칸 채우기에서 받은 영문 이름으로 만들고 없으면 후보
 3. **ID**: 클래스 · 인스턴스 · 절차는 한 공간에서, 안내 문서는 따로 겹침을 본다. 겹치면 `-2`, `-3` 을 붙이고 함께 더하는 간선과 절차의 안내 문서 목록도 새 ID 로 적는다. 절차 ID 는 붙인 뒤에도 32자 이하가 되게 앞부분을 자른다.
 4. **더하기**: 안내 문서, 클래스, 관계, 개념, 절차, 간선을 목록 끝에 더한다. 있는 항목은 건드리지 않는다. 저장된 초안에 있던 개념이 편집 중인 정의에 없으면 그 연결은 건너뛴다.
 
-더하기 전에 지금의 정의와 더한 뒤의 정의를 각각 [승인 검증](CLE-SOP-BOOK-CHECK.md) API 로 검사하고 새로 생긴 오류와 경고만 보인다. 코드 · 대상 · 위치가 같으면 같은 문제로 본다. 검사하지 못하면 그 사실을 알리고 더하기는 막지 않는다. 이름이 같은 절차나 안내 문서가 이미 있으면 항목 옆에 알린다.
+더하기 전에 지금의 정의와 더한 뒤의 정의를 각각 [승인 검증](CLE-SOP-BOOK-CHECK.md) API 로 검사하고 새로 생긴 오류와 경고만 보인다. 코드 · 대상 · 위치가 같으면 같은 문제로 본다. 잘린 대상과 위치는 자른 값으로 견준다. 두 결과 가운데 하나라도 문제를 일부만 실었으면([승인 검증 결과의 한도](CLE-SOP-BOOK-UI-API.md#승인-검증-결과의-한도)) 이미 있던 문제가 섞이거나 새 문제가 빠질 수 있다고 알린다. 이때 새 문제가 없다고는 적지 않는다. 검사하지 못하면 그 사실을 알리고 더하기는 막지 않는다. 이름이 같은 절차나 안내 문서가 이미 있으면 항목 옆에 알린다.
 
 절차가 쓰는 도구 계약을 편집 중에 지웠으면 승인 검증의 오류로 드러난다.
 

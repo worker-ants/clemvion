@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProcedureBookCheckIssue, ProcedureBookCheckKind } from "@/lib/api/procedure-books";
-import { locateIssue, tabForKind } from "./definition-model";
+import { locateIssue, tabForKind, type IssueLocation } from "./definition-model";
 
 interface NavigationRequest {
   tab: string;
-  issue: Pick<ProcedureBookCheckIssue, "kind" | "target" | "path">;
+  issue: IssueLocation;
 }
 
 /**

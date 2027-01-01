@@ -15,6 +15,7 @@ import type {
   ProcedureBookProcedure,
   ProcedureBookTool,
 } from './procedure-book-definition.schema';
+import { MAX_ERROR_PATH_LENGTH } from './procedure-book-error-limits';
 
 /**
  * 정의 검사가 함께 쓰는 색인과 상수. 근거: NERV `CLE-SOP-BOOK-CHECK` 「입력과 범위」.
@@ -195,7 +196,15 @@ export function rotateToFirst(
   return [...cycle.slice(start), ...cycle.slice(0, start)];
 }
 
-/** 순환 대상 ID. `a → b → a` 처럼 처음 항목으로 닫는다. */
+/**
+ * 순환 대상 ID. `a → b → a` 처럼 처음 항목으로 닫는다. 결과에 싣는 길이를 넘으면 그 뒤는 잇지 않는다. 수집기가 다시
+ * 잘라서 전체를 이은 뒤 자른 것과 같은 값이 된다. 전체를 이으면 자른 값이 긴 원본을 붙들어 메모리가 줄지 않는다.
+ */
 export function cycleLabel(cycle: readonly string[]): string {
-  return [...cycle, cycle[0]].join(' → ');
+  let label = cycle[0];
+  for (let next = 1; next <= cycle.length; next += 1) {
+    if (label.length > MAX_ERROR_PATH_LENGTH) break;
+    label += ` → ${cycle[next % cycle.length]}`;
+  }
+  return label;
 }

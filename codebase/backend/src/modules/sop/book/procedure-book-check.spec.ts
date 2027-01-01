@@ -1,5 +1,6 @@
 import { checkProcedureBookDefinition } from './procedure-book-check';
 import {
+  DefinitionIssueCollector,
   PROCEDURE_BOOK_DEFINITION_CHECK_ERRORS,
   PROCEDURE_BOOK_DEFINITION_CHECK_WARNINGS,
   type ProcedureBookCheckIssue,
@@ -13,6 +14,7 @@ import type {
   ProcedureBookProcedure,
 } from './procedure-book-definition.schema';
 import { normalizeProcedureBookDefinition } from './procedure-book-definition';
+import { cutText, MAX_ERROR_PATH_LENGTH } from './procedure-book-error-limits';
 import { importProcedureBookYaml } from './procedure-book-yaml';
 
 function definitionOf(
@@ -225,30 +227,26 @@ describe('checkProcedureBookDefinition — 결과 형식', () => {
     ]);
   });
 
-  it('summarizeProcedureBookCheck 는 이어 붙인 목록의 수를 센다', () => {
-    const issues: ProcedureBookCheckIssue[] = [
-      {
-        severity: 'warning',
-        code: 'guide-long',
-        kind: 'guide',
-        target: 'g',
-        message: 'm',
-      },
-      {
-        severity: 'error',
-        code: 'binding-missing',
-        kind: 'tool',
-        target: 't',
-        path: 'binding',
-        message: 'm',
-      },
-    ];
-    expect(summarizeProcedureBookCheck(issues)).toEqual({
-      ok: false,
-      errorCount: 1,
-      warningCount: 1,
-      issues,
-    });
+  it('summarizeProcedureBookCheck 는 받은 순서대로 이어 붙이고 수를 센다', () => {
+    const first = new DefinitionIssueCollector();
+    first.warning(
+      'guide-boundary-tag',
+      { kind: 'guide', target: 'g', index: 0 },
+      {},
+    );
+    const second = new DefinitionIssueCollector();
+    second.error(
+      'parent-cycle',
+      { kind: 'class', target: 'c', index: 0 },
+      {},
+      'parent',
+    );
+    const result = summarizeProcedureBookCheck(first, second);
+    expect(result).toMatchObject({ ok: false, errorCount: 1, warningCount: 1 });
+    expect(brief(result)).toEqual([
+      only('warning', 'guide-boundary-tag', 'guide', 'g'),
+      only('error', 'parent-cycle', 'class', 'c', 'parent'),
+    ]);
   });
 
   it('코드 목록에 겹치는 코드가 없다', () => {
@@ -760,6 +758,16 @@ describe('checkProcedureBookDefinition — 절차 연결', () => {
     ]);
   });
 
+  it('next-cycle: 같은 다음 절차를 두 번 적어도 순환은 한 번만 낸다', () => {
+    const result = checkWith((d) => {
+      d.procedures[1].next = ['cancel', 'cancel'];
+    });
+    expect(result.errorCount).toBe(1);
+    expect(brief(result)).toEqual([
+      only('error', 'next-cycle', 'procedure', 'cancel → followup → cancel'),
+    ]);
+  });
+
   it('next-cycle: 긴 연결도 호출 스택을 넘기지 않는다', () => {
     const chain = Array.from({ length: 20000 }, (_, index) => ({
       id: `p${index}`,
@@ -775,7 +783,10 @@ describe('checkProcedureBookDefinition — 절차 연결', () => {
         'error',
         'next-cycle',
         'procedure',
-        [...chain.map((item) => item.id), 'p0'].join(' → '),
+        cutText(
+          [...chain.map((item) => item.id), 'p0'].join(' → '),
+          MAX_ERROR_PATH_LENGTH,
+        ),
       ),
     ]);
   });

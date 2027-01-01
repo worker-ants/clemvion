@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-CHECK"
 title: "절차집 — 승인 검증"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "e7238cacb0dd2d857cb9dec220acbf4506f6c1992478e2f59e7d99aaf0ada54a"
+content_hash: "916888ca8ccf0df4ffd6f17bf85f4821ee48c8f8467ac7767515e36ab299c0de"
 read_as: "approved_fallback"
-task: "CLE-T-FDNPX0"
+task: "CLE-T-3EXKX8"
 source_paths: []
-mirror_sha256: "dbac48e4a216c7d431d4f4e0e87d04e08edc3b1a6e5ee830495506d8dc29658f"
-etag: "sha256-7e0d8ef56742a0589ac028f9f54a0542d4139db4e449d18ad4c38da056da1f34"
+mirror_sha256: "f6d3e3f8219e61632ad2d4bb51a6442c199bc888ae8ae29df2c427c2d28490d6"
+etag: "sha256-940a99c4813a269a53d1f185d61e96def5e602186dbedbef48a57ed8923c1c2b"
 ---
 ## 개요
 
@@ -70,24 +70,26 @@ etag: "sha256-7e0d8ef56742a0589ac028f9f54a0542d4139db4e449d18ad4c38da056da1f34"
 | 필드 | 뜻 |
 | --- | --- |
 | `ok` | 오류가 없으면 `true` |
-| `errorCount` · `warningCount` | 오류 · 경고 수 |
+| `errorCount` · `warningCount` | 찾은 오류 · 경고의 전체 수. `issues` 에서 뺀 문제도 센다 |
 | `issues[].severity` | `error` · `warning` |
 | `issues[].code` | [정의 검사](CLE-SOP-BOOK-CHECK-DEFINITION.md)와 아래 「바인딩 검사」 표의 코드. [에러 코드 카탈로그의 대상이 아니다](../CLE-API/CLE-API-ERRCODES.md#절차집-항목-코드) |
 | `issues[].kind` | 대상 종류. `class` · `instance` · `relation` · `edge` · `procedure` · `tool` · `guide` |
 | `issues[].target` | 대상 ID. 간선은 `<from>-<name>-><to>`, 순환은 `a → b → a` |
 | `issues[].path` | 문제가 있는 자리. 대상 안의 필드 경로이고 정확히 알 때만 싣는다 |
+| `issues[].targetTruncated` · `issues[].pathTruncated` | `target` · `path` 를 잘랐으면 `true` |
 | `issues[].message` | 영문 설명. 끼울 값을 넣어 완성한 문장이다 |
 | `issues[].params` | 설명에 끼운 값. 이름마다 문자열이나 숫자 하나다. 끼울 값도 `reason` 도 없으면 싣지 않는다(그래프 경고의 `{ message, params? }` 와 같은 모양이다). 바인딩에 적는 `params` 와는 다른 값이다 |
 
-- `issues[].path` · `issues[].params` 는 값이 없으면 키를 생략한다. 자리를 정확히 모르거나 끼울 값이 없는 문장이 정상 경로라서 [부재 표현 규약](../CLE-API/CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략)의 (b) 를 따른다.
+- `issues` 에는 오류를 먼저 담고 남은 자리에 경고를 담아 200건까지 싣는다. 자르는 길이와 전체 크기는 [승인 검증 결과의 한도](CLE-SOP-BOOK-UI-API.md#승인-검증-결과의-한도)가 정한다. `ok` 와 승인 거절은 뺀 문제까지 모두 보고 정한다.
+- `path` · `params` · `targetTruncated` · `pathTruncated` 는 값이 없으면 키를 생략한다. 자리를 정확히 모르거나 끼울 값이 없거나 자르지 않은 문제가 정상 경로라서 [부재 표현 규약](../CLE-API/CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략)의 (b) 를 따른다.
 - `severity` 의 `error` · `warning` 은 화면에 「오류」 · 「경고」로 보인다. 이 문서의 「오류」 · 「경고」는 이 수준 이름이다.
-- 순서는 정의 검사 다음 바인딩 검사다. 각 검사 안에서는 정의의 순서를 따른다.
-- 화면은 `kind` · `target` · `path` 로 편집 위치를 찾는다. `path` 가 없으면 대상까지만 옮긴다.
+- 실은 문제의 순서는 정의 검사 다음 바인딩 검사다. 각 검사 안에서는 정의의 순서를 따른다.
+- 화면은 `kind` · `target` · `path` 로 편집 위치를 찾는다. `path` 가 없거나 잘렸으면 대상까지만 옮긴다.
 - `params.path` 는 문장에 끼우는 값이고 편집 위치가 아니다. 응답 예시 안의 경로이거나 상위 절차에서 물려받은 자리일 수 있다. 화면을 옮길 때는 `issues[].path` 만 쓴다.
 - 한 코드에 설명 문장이 여럿이면 `params.reason` 에 어느 문장인지 적는다. 문장이 하나인 코드에는 `reason` 이 없다. 같은 문제를 문장만 달리 적은 것이라 `reason` 이 달라도 심각도와 판정은 같다. `reason` 은 문장을 고르는 값이라 문장에 끼우지 않는다. 문장과 `reason` 값의 정본은 백엔드 영문 표(`procedure-book-check-messages.ts`)다.
 - 절차 ID · 필드 이름처럼 절차집에 적은 값은 번역하지 않고 그대로 싣는다. 값이 여럿이면 `, ` 로 이은 문자열 하나로 싣는다.
 - 한국어 화면은 `code` 와 `params` 로 한국어 문장을 고르고 다른 언어의 화면은 `message` 를 보인다. 고를 문장이 없거나 끼울 값이 빠졌으면 한국어 화면에도 `message` 가 보인다([백엔드 문구 매핑](../CLE-UI/CLE-UI-I18N-BACKEND.md#코드와-동적-메시지-매핑-규칙-5)).
-- 승인할 때 남은 경고는 이 형식 그대로 버전에 저장한다. 저장한 경고는 나중에 고치지 않는다.
+- 승인할 때 남은 경고는 이 형식과 한도 그대로 버전에 저장하고 전체 수도 함께 저장한다. 저장한 경고는 나중에 고치지 않는다.
 
 ## 정의 검사
 
@@ -199,7 +201,7 @@ HTTP 바인딩으로 붙이는 조회 API 는 `GET` 이어야 한다. `POST` 로
 - `codebase/backend/src/modules/sop/book/procedure-book-binding-operations.ts` 검사가 보는 operation 메타데이터 인터페이스
 - `codebase/backend/src/modules/sop/book/procedure-book-binding-metadata.ts` 서버 메타데이터로 만든 구현
 - `codebase/backend/src/modules/sop/book/procedure-book-response-path.ts` `responseExample` 경로 찾기와 바인딩이 응답에서 읽는 경로 모으기
-- `codebase/backend/src/modules/sop/book/procedure-book-check-issues.ts` 결과 형식
+- `codebase/backend/src/modules/sop/book/procedure-book-check-issues.ts` 결과 형식, 문제를 한도까지 모으고 나머지를 세는 수집기
 - `codebase/backend/src/modules/sop/book/procedure-book-check-messages.ts` 코드별 영문 설명 표
 - `codebase/backend/src/modules/sop/procedure-books/procedure-book-checker.ts` 서버 메타데이터와 관계 깊이 설정을 넣어 검사를 부르는 곳
 

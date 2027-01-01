@@ -125,14 +125,19 @@ export interface ProcedureBookCheckIssue {
   kind: ProcedureBookCheckKind;
   /** 대상 ID. 정의 전체에 걸린 항목이면 빈 문자열일 수 있다. */
   target: string;
+  /** `target` 이 길어 뒤를 잘랐다. 마지막 ID 가 온전하지 않다. */
+  targetTruncated?: true;
   /** 정의 안 경로(`procedures[3].next[0].to`). 없을 수 있다. */
   path?: string;
+  /** `path` 가 길어 뒤를 잘랐다. 온전한 경로로 쓰지 않는다. */
+  pathTruncated?: true;
   /** 영문 설명. 화면에는 `translateProcedureBookCheckIssue` 로 화면 언어에 맞춰 보인다. */
   message: string;
   /** 설명에 끼운 값과 문장을 가르는 `reason`. 끼운 값이 없는 문장과 옛 버전에 저장된 경고에는 없다. */
   params?: Record<string, string | number>;
 }
 
+/** `errorCount` · `warningCount` 는 전체 수다. 둘의 합이 `issues` 길이보다 크면 일부만 실렸다. */
 export interface ProcedureBookCheckResult {
   ok: boolean;
   errorCount: number;

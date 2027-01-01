@@ -397,14 +397,14 @@ export function setRecipient(recipients: readonly unknown[], index: number, valu
 
 // ── 승인 검증 결과 ──
 
-/** 그 경로(와 `exact` 가 아니면 그 아래 경로)를 가리키는 승인 검증 항목. */
+/** 그 경로(와 `exact` 가 아니면 그 아래 경로)를 가리키는 승인 검증 항목. 서버가 자른 경로는 어느 칸에도 붙이지 않는다. */
 export function issuesAt(
   issues: readonly ProcedureBookCheckIssue[] | undefined,
   path: string,
   exact = false,
 ): ProcedureBookCheckIssue[] {
   return (issues ?? []).filter((issue) => {
-    if (!issue.path) return false;
+    if (!issue.path || issue.pathTruncated) return false;
     if (issue.path === path) return true;
     return !exact && (issue.path.startsWith(`${path}.`) || issue.path.startsWith(`${path}[`));
   });
@@ -418,8 +418,9 @@ export function issuesAt(
 export function serviceIssues(issues: readonly ProcedureBookCheckIssue[] | undefined): ProcedureBookCheckIssue[] {
   return (issues ?? []).filter(
     (issue) =>
-      issue.path === "binding.service" ||
-      (SERVICE_LIMIT_CODES.has(issue.code) && (issue.path === "access" || issue.path === "type")),
+      !issue.pathTruncated &&
+      (issue.path === "binding.service" ||
+        (SERVICE_LIMIT_CODES.has(issue.code) && (issue.path === "access" || issue.path === "type"))),
   );
 }
 

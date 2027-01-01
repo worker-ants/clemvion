@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { MAX_DEFINITION_ERRORS } from '../../../book/procedure-book-error-limits';
 import {
   ProcedureBookCheckIssueDto,
   ProcedureBookUserRefDto,
@@ -35,7 +36,11 @@ export class ProcedureBookVersionSummaryDto {
   })
   services: string[];
 
-  @ApiProperty({ example: 2, minimum: 0 })
+  @ApiProperty({
+    example: 2,
+    minimum: 0,
+    description: '승인 때 남은 경고의 전체 수',
+  })
   warningCount: number;
 
   @ApiProperty({ example: 'text-embedding-3-small' })
@@ -57,7 +62,7 @@ export class ProcedureBookVersionDetailDto extends ProcedureBookVersionSummaryDt
 
   @ApiProperty({
     type: () => [ProcedureBookCheckIssueDto],
-    description: '승인 때 남은 경고',
+    description: `승인 때 남은 경고. 최대 ${MAX_DEFINITION_ERRORS}건이고 크기가 크면 더 적게 싣는다. 길이가 \`warningCount\` 보다 짧으면 일부를 뺀 것이다`,
   })
   warnings: ProcedureBookCheckIssueDto[];
 }

@@ -104,6 +104,7 @@ export {
 export {
   type DefinitionCheckErrorCode,
   type DefinitionCheckWarningCode,
+  limitCheckIssues,
   PROCEDURE_BOOK_CHECK_TARGET_KINDS,
   PROCEDURE_BOOK_DEFINITION_CHECK_ERRORS,
   PROCEDURE_BOOK_DEFINITION_CHECK_WARNINGS,
@@ -111,7 +112,6 @@ export {
   type ProcedureBookCheckResult,
   type ProcedureBookCheckSeverity,
   type ProcedureBookCheckTargetKind,
-  summarizeProcedureBookCheck,
 } from './procedure-book-check-issues';
 export {
   isInternalField,

@@ -32,6 +32,7 @@ import {
 import { Notice } from "./notice";
 import { readProcedureBookError } from "./procedure-book-errors";
 import { summarizeDraftResults } from "./scenario-model";
+import { TruncatedIssuesNotice } from "./truncated-issues-notice";
 import { useSopScenarios } from "./use-sop-scenarios";
 
 /** 승인 메모 상한. 서버 `ApproveProcedureBookDto.note` 의 maxLength 와 같다. */
@@ -215,10 +216,11 @@ function ApproveDialogBody({
       ) : check ? (
         <div className="space-y-1.5" data-testid="approve-warnings">
           <p className="text-sm font-medium">
-            {warnings.length > 0
-              ? t("procedureBooks.approve.warnings", { count: warnings.length })
+            {check.warningCount > 0
+              ? t("procedureBooks.approve.warnings", { count: check.warningCount })
               : t("procedureBooks.approve.noWarnings")}
           </p>
+          <TruncatedIssuesNotice total={check.warningCount} shown={warnings.length} warningsOnly />
           {warnings.length > 0 && (
             <ul className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-[hsl(var(--border))] p-2 text-xs">
               {warnings.map((issue, index) => (

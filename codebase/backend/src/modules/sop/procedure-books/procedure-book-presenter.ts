@@ -1,3 +1,4 @@
+import { limitCheckIssues } from '../book';
 import type { ProcedureBook } from './entities/procedure-book.entity';
 import type { ProcedureBookVersion } from './entities/procedure-book-version.entity';
 import type {
@@ -60,6 +61,7 @@ export type VersionDetailRow = Pick<
   | 'note'
   | 'services'
   | 'warnings'
+  | 'warningCount'
   | 'embeddingModel'
   | 'definition'
 >;
@@ -239,9 +241,10 @@ export function toVersionDetailDto(
     approvedBy: userRef(version.approvedBy, names),
     note: version.note,
     services: version.services,
-    warningCount: version.warnings.length,
+    warningCount: version.warningCount ?? version.warnings.length,
     embeddingModel: version.embeddingModel,
     definition: version.definition,
-    warnings: version.warnings,
+    // 한도를 두기 전에 승인한 버전의 경고는 저장된 그대로라 여기서 한도에 맞춘다.
+    warnings: limitCheckIssues(version.warnings),
   };
 }

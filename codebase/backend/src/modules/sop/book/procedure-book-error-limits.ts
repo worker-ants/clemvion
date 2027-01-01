@@ -1,19 +1,26 @@
 /**
- * 정의 형식 에러의 한도. 근거: NERV `CLE-SOP-BOOK-UI-API` 「정의 형식 에러의 한도」.
+ * 정의 형식 에러와 승인 검증 결과의 한도. 근거: NERV `CLE-SOP-BOOK-UI-API` 「정의 형식 에러의 한도」 ·
+ * 「승인 검증 결과의 한도」.
  *
- * 응답에 싣는 양만 줄인다. 정의가 형식에 맞는지 판정하는 기준은 한도와 무관하다.
+ * 싣는 양만 줄인다. 정의가 형식에 맞는지와 승인할 수 있는지를 판정하는 기준은 한도와 무관하다.
  */
 
-/** 싣는 에러 수 */
+/** 싣는 에러 수. 승인 검증 결과에서는 오류와 경고를 합친 수다. */
 export const MAX_DEFINITION_ERRORS = 200;
 
 /** 문장에 끼우는 문자열 하나의 글자 수 */
 export const MAX_ERROR_VALUE_LENGTH = 300;
 
-/** `path` 의 글자 수 */
+/** `path` 의 글자 수. 승인 검증 결과의 `target` 에도 쓴다. */
 export const MAX_ERROR_PATH_LENGTH = 1_000;
 
-/** `errors` 배열을 JSON 으로 적었을 때의 바이트 수 */
+/**
+ * 승인 검증 결과의 `message` 글자 수. 새로 만드는 문장은 끼우는 값이 잘려 있어 여기에 닿지 않는다. 한도를 두기 전에
+ * 저장한 경고를 내보낼 때 쓴다.
+ */
+export const MAX_CHECK_MESSAGE_LENGTH = 2_000;
+
+/** `errors` · `issues` 배열을 JSON 으로 적었을 때의 바이트 수 */
 export const MAX_ERRORS_BYTES = 900_000;
 
 const ELLIPSIS = '…';

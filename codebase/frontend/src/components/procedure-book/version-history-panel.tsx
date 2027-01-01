@@ -27,6 +27,7 @@ import { CheckResultsPanel } from "./check-results-panel";
 import { indexIssues, readDefinition } from "./definition-model";
 import { DefinitionGraphTab } from "./definition-graph-tab";
 import { GuidesView, OntologyView, ProceduresView, ToolsView } from "./definition-views";
+import { TruncatedIssuesNotice } from "./truncated-issues-notice";
 import { useIssueNavigation } from "./use-issue-navigation";
 import { readProcedureBookError } from "./procedure-book-errors";
 
@@ -272,9 +273,15 @@ function VersionView({
             <TabsTrigger value="tools">{t("procedureBooks.detail.tabs.tools")}</TabsTrigger>
             <TabsTrigger value="guides">{t("procedureBooks.detail.tabs.guides")}</TabsTrigger>
             <TabsTrigger value="warnings">
-              {t("procedureBooks.versions.warningsTab")} {detail.warnings.length}
+              {t("procedureBooks.versions.warningsTab")} {detail.warningCount}
             </TabsTrigger>
           </TabsList>
+          <TruncatedIssuesNotice
+            total={detail.warningCount}
+            shown={detail.warnings.length}
+            warningsOnly
+            marked
+          />
           <TabsContent value="procedures">
             <ProceduresView definition={definition} issues={issues} />
           </TabsContent>
@@ -292,7 +299,7 @@ function VersionView({
             <GuidesView definition={definition} issues={issues} />
           </TabsContent>
           <TabsContent value="warnings">
-            {detail.warnings.length === 0 ? (
+            {detail.warningCount === 0 ? (
               <p className="py-6 text-sm text-[hsl(var(--muted-foreground))]">
                 {t("procedureBooks.versions.noWarnings")}
               </p>
@@ -301,7 +308,7 @@ function VersionView({
                 result={{
                   ok: true,
                   errorCount: 0,
-                  warningCount: detail.warnings.length,
+                  warningCount: detail.warningCount,
                   issues: detail.warnings,
                 }}
                 onSelect={selectIssue}

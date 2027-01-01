@@ -16,7 +16,10 @@ import {
   procedureBookVersionNotFound,
 } from './procedure-book-exceptions';
 import { procedureBookExportFileName } from './procedure-book-export-file-name';
-import { assertProcedureBookExists } from './procedure-book-lookup';
+import {
+  assertProcedureBookExists,
+  VERSION_WARNING_COUNT_SQL,
+} from './procedure-book-lookup';
 import {
   toVersionDetailDto,
   toVersionSummaryDto,
@@ -68,7 +71,7 @@ export class ProcedureBookVersionsService {
       .addSelect('v.approved_by', 'approved_by')
       .addSelect('v.note', 'note')
       .addSelect('v.services', 'services')
-      .addSelect('jsonb_array_length(v.warnings)', 'warning_count')
+      .addSelect(VERSION_WARNING_COUNT_SQL, 'warning_count')
       .addSelect('v.embedding_model', 'embedding_model')
       .where('v.procedure_book_id = :bookId', { bookId })
       .orderBy('v.version', order.toUpperCase() as 'ASC' | 'DESC')
@@ -107,6 +110,7 @@ export class ProcedureBookVersionsService {
         note: true,
         services: true,
         warnings: true,
+        warningCount: true,
         embeddingModel: true,
         definition: true,
       },

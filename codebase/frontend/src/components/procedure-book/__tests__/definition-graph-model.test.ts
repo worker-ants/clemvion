@@ -134,6 +134,16 @@ describe("buildDefinitionGraph 노드", () => {
     },
   );
 
+  it("잘린 대상의 마지막 ID 에는 붙이지 않는다", () => {
+    const graph = buildDefinitionGraph(sample(), [
+      { ...issue("procedure", "base → refund"), code: "next-cycle", targetTruncated: true },
+      { ...issue("edge", "order-hasItem->refund"), targetTruncated: true },
+    ]);
+    expect(graph.byKey.get("procedure:0")?.issues).toHaveLength(1);
+    expect(graph.byKey.get("procedure:2")?.issues).toHaveLength(0);
+    expect(graph.edges.every((edge) => edge.issues.length === 0)).toBe(true);
+  });
+
   it("kind 가 edge 인 검증 항목은 그 관계 간선에 붙인다", () => {
     const graph = buildDefinitionGraph(sample(), [issue("edge", "order-hasItem->refund", "warning")]);
     expect(graph.edges.find((edge) => edge.key === "relation:0")?.issues).toHaveLength(1);

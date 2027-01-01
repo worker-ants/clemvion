@@ -126,28 +126,30 @@ describe('Procedure books (e2e)', () => {
    * 버전 행을 직접 넣는다. 경고 · 서비스 유형처럼 승인 API 로는 정해 넣기 어려운 값을 보려는 것이다.
    * 승인 API 자체는 `procedure-book-approve.e2e-spec.ts` 가 본다.
    * `definition` 을 주지 않으면 `{"formatVersion":1}` 이다. 승인 흐름은 정규형을 저장하므로 불러오기를 볼 때는
-   * 초안 저장 응답의 정의를 넘긴다.
+   * 초안 저장 응답의 정의를 넘긴다. `warningCount` 를 주지 않으면 그 열이 생기기 전에 승인한 행처럼 NULL 이다.
    */
   async function insertVersion(
     bookId: string,
     version: number,
     sourceRevision: number,
     definition: unknown = { formatVersion: 1 },
+    warningCount: number | null = null,
   ): Promise<string> {
     const id = randomUUID();
     await db.query(
       `INSERT INTO procedure_book_version
-         (id, procedure_book_id, version, definition, compiled, services, warnings,
+         (id, procedure_book_id, version, definition, compiled, services, warnings, warning_count,
           embedding_config_id, embedding_model, concept_embeddings, procedure_embeddings, guide_embeddings,
           source_revision, approved_by)
-       VALUES ($1, $2, $3, $4, '{}', '{cafe24}', $5,
-               $6, 'text-embedding-3-small', '{}', '{}', '{}', $7, $8)`,
+       VALUES ($1, $2, $3, $4, '{}', '{cafe24}', $5, $6,
+               $7, 'text-embedding-3-small', '{}', '{}', '{}', $8, $9)`,
       [
         id,
         bookId,
         version,
         JSON.stringify(definition),
         JSON.stringify(VERSION_WARNINGS),
+        warningCount,
         randomUUID(),
         sourceRevision,
         ownerUserId,
@@ -625,6 +627,55 @@ describe('Procedure books (e2e)', () => {
     expect(item).toBeDefined();
     expect(item).not.toHaveProperty('draft');
     assertMatchesContract(item, await contractForDto(ProcedureBookSummaryDto));
+  });
+
+  it('I-2. 경고를 일부만 저장한 버전은 목록 · 상세 · 절차집에 전체 경고 수를 싣고 값이 없는 옛 행은 저장된 경고를 센다', async () => {
+    const id = await createBook();
+    await insertVersion(id, 1, 1);
+    const current = { formatVersion: 1 };
+    const partial = 230;
+    await insertVersion(id, 2, 1, current, partial);
+
+    const versions = await as(viewer).get(`${PREFIX}/${id}/versions`);
+    expect(versions.status).toBe(200);
+    expect(
+      (
+        versions.body.data as Array<{ version: number; warningCount: number }>
+      ).map((v) => [v.version, v.warningCount]),
+    ).toEqual([
+      [2, partial],
+      [1, VERSION_WARNINGS.length],
+    ]);
+
+    const one = await as(viewer).get(`${PREFIX}/${id}/versions/2`);
+    expect(one.status).toBe(200);
+    expect(one.body.data).toMatchObject({
+      warningCount: partial,
+      warnings: VERSION_WARNINGS,
+    });
+    assertMatchesContract(
+      one.body.data,
+      await contractForDto(ProcedureBookVersionDetailDto),
+    );
+
+    const detail = await as(viewer).get(`${PREFIX}/${id}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.data.latestVersion).toMatchObject({
+      version: 2,
+      warningCount: partial,
+    });
+    const list = await as(viewer).get(
+      `${PREFIX}?search=${encodeURIComponent(detail.body.data.name as string)}`,
+    );
+    expect(list.status).toBe(200);
+    expect(
+      (
+        list.body.data as Array<{
+          id: string;
+          latestVersion: { warningCount: number };
+        }>
+      ).find((b) => b.id === id)?.latestVersion.warningCount,
+    ).toBe(partial);
   });
 
   it('J. 워크플로우 저장 · 복원은 절차집을 바꾸지 않고, 참조하는 동안 삭제는 409 다 (REQ-SOPBOOK-027 · 028)', async () => {

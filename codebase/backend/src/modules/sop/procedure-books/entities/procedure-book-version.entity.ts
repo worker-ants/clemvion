@@ -44,8 +44,16 @@ export class ProcedureBookVersion {
   @Column({ type: 'text', array: true, default: () => "'{}'" })
   services: string[];
 
+  /** 승인 때 남은 경고. 승인 검증 결과의 한도까지만 담는다. */
   @Column({ type: 'jsonb', default: () => "'[]'" })
   warnings: ProcedureBookCheckIssue[];
+
+  /**
+   * 승인 때 남은 경고의 전체 수. `warnings` 에 담지 않은 경고도 센다. 이 컬럼을 더하기 전에 승인한 버전은 `null` 이고
+   * 그때는 `warnings` 의 길이가 전체 수다.
+   */
+  @Column({ name: 'warning_count', type: 'integer', nullable: true })
+  warningCount: number | null;
 
   @Column({ name: 'embedding_config_id', type: 'uuid' })
   embeddingConfigId: string;

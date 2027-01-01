@@ -2,19 +2,19 @@
 id: "CLE-SOP-AUTHOR"
 title: "SOP 작성 어시스턴트"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-SOPAUTHOR-001", "REQ-SOPAUTHOR-002", "REQ-SOPAUTHOR-003", "REQ-SOPAUTHOR-004", "REQ-SOPAUTHOR-005", "REQ-SOPAUTHOR-006", "REQ-SOPAUTHOR-007", "REQ-SOPAUTHOR-008", "REQ-SOPAUTHOR-009", "REQ-SOPAUTHOR-010", "REQ-SOPAUTHOR-011", "REQ-SOPAUTHOR-012", "REQ-SOPAUTHOR-013", "REQ-SOPAUTHOR-014", "REQ-SOPAUTHOR-015", "REQ-SOPAUTHOR-016", "REQ-SOPAUTHOR-017"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "59036d207e275dfd2bc22e02fca548cb4b3f4de110399abe17f6d0d5ad5139d7"
+content_hash: "4f585521274e91b09ae860c09c9d0b40c77aa9ff733c7e12c6cd08c8b3020f4a"
 read_as: "approved_fallback"
-task: "CLE-T-ZKPAC4"
+task: "CLE-T-3EXKX8"
 source_paths: []
-mirror_sha256: "e1593f4af8f899a58cb89ba4c205b3ee459840227d7858f4693a9a1e0858b23f"
-etag: "sha256-678bdc44395357a1e867582881a28e6cda477360918c04f755ae6cf69345a20a"
+mirror_sha256: "4cde8af86bea49b151db1a4b37c9c1e9ce466d6717237559ad45aaf89d5bd93f"
+etag: "sha256-3841b52340a43610b815f4f3a9270e7adfe9d852cf9e4d7aebc373724988c1e2"
 ---
 ## 개요
 
@@ -216,7 +216,7 @@ stateDiagram-v2
 - **진행**: 3초마다 상태를 읽어 단계와 진행한 수를 보이고 취소 버튼을 둔다. 패널을 닫아도 작성 실행은 계속된다. 실패하면 이유를 보이고 글이나 파일을 다시 넣어 새로 요청하라고 안내한다.
 - **제안**: 절차 · 개념 · 안내 문서로 나눠 보인다. 항목마다 내용과 근거 문장(문서의 절 제목이나 쪽 번호)을 보인다. 고를 수 없는 항목에는 이유를 보인다. 읽지 못한 부분이 있으면 목록 위에 그 자리를 알린다. 비워 둔 칸(조건식, 이어지는 절차 등)과 그 때문에 승인 검증에 걸릴 것을 미리 알린다. 자동화 수준이 `approve` 인 절차에는 고객이 확인해도 실행하지 않고 처리를 넘긴다는 것과 바로 실행하려면 `confirm` 으로 낮춰야 한다는 것을 한 줄로 알린다.
 - **필요한 도구**: 이름, 쓰임새, 그 도구가 필요한 절차를 보인다. 도구 계약은 「도구」 탭에서 직접 만든다고 알린다.
-- **더하기 전 검사**: 고른 항목을 더하면 새로 생기는 오류와 경고를 보인다. 처음부터 있던 것은 보이지 않는다.
+- **더하기 전 검사**: 고른 항목을 더하면 새로 생기는 오류와 경고만 보이고 처음부터 있던 것은 보이지 않는다. 검증 결과에 문제가 일부만 실린 경우는 이와 다를 수 있다. 이 경우는 제안 만들기 [「초안에 더하기」](CLE-SOP-AUTHOR-PROPOSAL.md#초안에-더하기)를 따른다.
 - **더한 뒤**: 더한 항목 수와 저장해야 남는다는 것을 알린다. 다른 사람이 먼저 저장했으면 저장할 때 지금의 충돌 대화상자가 뜬다.
 - **지난 작성 실행**: 완료한 최근 5개에서 골라 제안을 다시 연다. 마지막 작성 실행이 실패했거나 취소됐으면 그 이유도 보인다.
 - **절차집 삭제 확인 창**: 작성 실행의 제안도 함께 지워진다고 알린다.

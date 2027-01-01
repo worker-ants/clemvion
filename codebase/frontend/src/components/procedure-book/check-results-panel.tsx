@@ -50,7 +50,7 @@ export function CheckResultsPanel({
       </p>
     );
   }
-  if (result.issues.length === 0) {
+  if (result.issues.length === 0 && result.errorCount + result.warningCount === 0) {
     return (
       <p className="flex items-center gap-2 py-6 text-sm text-emerald-700 dark:text-emerald-400">
         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -64,12 +64,14 @@ export function CheckResultsPanel({
     <div className={cn("space-y-6", isRunning && "opacity-60")} aria-busy={isRunning}>
       <IssueSection
         severity="error"
+        count={result.errorCount}
         title={t("procedureBooks.check.errors", { count: result.errorCount })}
         groups={errors}
         onSelect={onSelect}
       />
       <IssueSection
         severity="warning"
+        count={result.warningCount}
         title={t("procedureBooks.check.warnings", { count: result.warningCount })}
         groups={warnings}
         onSelect={onSelect}
@@ -80,18 +82,21 @@ export function CheckResultsPanel({
 
 function IssueSection({
   severity,
+  count,
   title,
   groups,
   onSelect,
 }: {
   severity: "error" | "warning";
+  /** 실리지 않은 것까지 센 전체 수. 실린 항목이 없어도 0 이 아니면 제목을 보인다. */
+  count: number;
   title: string;
   groups: IssueGroup[];
   onSelect: (issue: ProcedureBookCheckIssue) => void;
 }) {
   const t = useT();
   const locale = useLocaleStore((s) => s.locale);
-  if (groups.length === 0) return null;
+  if (groups.length === 0 && count === 0) return null;
   const Icon = severity === "error" ? AlertCircle : AlertTriangle;
   return (
     <section aria-label={title} data-testid={`check-${severity}s`}>

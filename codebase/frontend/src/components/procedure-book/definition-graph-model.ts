@@ -1,6 +1,6 @@
 import type { ProcedureBookCheckIssue, ProcedureBookDefinition } from "@/lib/api/procedure-books";
 import { collectionItems, type Collection } from "./definition-edit";
-import { edgeTargetId, isRecord } from "./definition-model";
+import { edgeTargetId, isRecord, issueTargetIds } from "./definition-model";
 
 /**
  * 절차집 정의를 절차 그래프의 노드와 간선으로 읽는 순수 함수 모음(CLE-SOP-BOOK-UI-GRAPH).
@@ -158,10 +158,6 @@ function effectiveNext(procedure: RawItem, byId: Map<string, RawItem>): { ids: s
     if (ids.length > 0) return { ids, from: link };
   }
   return null;
-}
-
-function chainNodes(target: string): string[] {
-  return target.includes(" → ") ? target.split(" → ") : [target];
 }
 
 export function buildDefinitionGraph(
@@ -337,13 +333,14 @@ export function buildDefinitionGraph(
 
   for (const issue of issues) {
     if (issue.kind === "edge") {
+      if (issue.targetTruncated) continue;
       for (const edge of edges) {
         if (edge.kind === "relation" && edge.owner.id === issue.target) edge.issues.push(issue);
       }
       continue;
     }
     if (issue.kind !== "class" && issue.kind !== "instance" && issue.kind !== "procedure") continue;
-    const ids = new Set(chainNodes(issue.target));
+    const ids = new Set(issueTargetIds(issue));
     for (const node of nodes) {
       if (node.kind === issue.kind && ids.has(node.id)) node.issues.push(issue);
     }

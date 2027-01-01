@@ -54,7 +54,10 @@ import {
   procedureBookNotFound,
   revisionConflict,
 } from './procedure-book-exceptions';
-import { assertProcedureBookExists } from './procedure-book-lookup';
+import {
+  assertProcedureBookExists,
+  VERSION_WARNING_COUNT_SQL,
+} from './procedure-book-lookup';
 import { ProcedureBookChecker } from './procedure-book-checker';
 import { ProcedureBookUsageQuery } from './procedure-book-usage.query';
 import { findProcedureBookUserNames } from './procedure-book-user-names';
@@ -623,7 +626,7 @@ export class ProcedureBooksService {
       .addSelect('v.approved_at', 'approved_at')
       .addSelect('v.approved_by', 'approved_by')
       .addSelect('v.services', 'services')
-      .addSelect('jsonb_array_length(v.warnings)', 'warning_count')
+      .addSelect(VERSION_WARNING_COUNT_SQL, 'warning_count')
       .addSelect('v.embedding_config_id', 'embedding_config_id')
       .addSelect('v.embedding_model', 'embedding_model')
       .addSelect('v.source_revision', 'source_revision')

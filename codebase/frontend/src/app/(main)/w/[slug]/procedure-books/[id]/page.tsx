@@ -49,6 +49,7 @@ import { readProcedureBookError } from "@/components/procedure-book/procedure-bo
 import { PublishTemplateButton } from "@/components/procedure-book/publish-template-button";
 import { SopScenarioPanel } from "@/components/procedure-book/scenario-panel";
 import { SharedTemplateOrigin } from "@/components/procedure-book/shared-template-origin";
+import { TruncatedIssuesNotice } from "@/components/procedure-book/truncated-issues-notice";
 import { useDetailTab } from "@/components/procedure-book/use-detail-tab";
 import { useIssueNavigation } from "@/components/procedure-book/use-issue-navigation";
 import { useDefinitionEditor } from "@/components/procedure-book/use-definition-editor";
@@ -64,6 +65,9 @@ import { buildWorkspaceHref } from "@/lib/workspace/href";
 
 type DefinitionTab = "procedures" | "ontology" | "tools" | "guides";
 const DEFINITION_TABS: readonly DefinitionTab[] = ["procedures", "ontology", "tools", "guides"];
+
+/** 검증 결과나 항목 옆 표시를 보이는 탭. 결과가 일부만 실렸다는 안내도 여기서만 보인다. */
+const ISSUE_TABS: ReadonlySet<string> = new Set([...DEFINITION_TABS, "graph", "check"]);
 
 /** 검증 결과가 없을 때 그래프에 넘기는 빈 목록. 렌더마다 같은 배열이라 그래프를 다시 만들지 않는다. */
 const NO_ISSUES: ProcedureBookCheckIssue[] = [];
@@ -348,6 +352,13 @@ export default function ProcedureBookDetailPage({
           <TabsTrigger value="scenarios">{t("procedureBooks.detail.tabs.scenarios")}</TabsTrigger>
           <TabsTrigger value="approvals">{t("procedureBooks.detail.tabs.approvals")}</TabsTrigger>
         </TabsList>
+        {check && ISSUE_TABS.has(tab) && (
+          <TruncatedIssuesNotice
+            total={check.errorCount + check.warningCount}
+            shown={check.issues.length}
+            marked
+          />
+        )}
         {canEdit ? (
           <FieldErrorContext.Provider value={editor.reportFieldError}>
             {DEFINITION_TABS.map((value) => (

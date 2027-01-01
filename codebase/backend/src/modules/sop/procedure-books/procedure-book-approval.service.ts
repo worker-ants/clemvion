@@ -223,6 +223,7 @@ export class ProcedureBookApprovalService {
           warnings: check.issues.filter(
             (issue) => issue.severity === 'warning',
           ),
+          warningCount: check.warningCount,
           embeddingConfigId: setting.configId,
           embeddingModel: setting.model,
           conceptEmbeddings: embeddings.concepts,

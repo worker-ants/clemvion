@@ -5,6 +5,7 @@ import {
   apiError,
   BOOK_ID,
   CHECK_WARNINGS_ONLY,
+  CHECK_WARNINGS_TRUNCATED,
   CHECK_WITH_ISSUES,
   createWrapper,
   DANGLING_NEXT,
@@ -83,6 +84,31 @@ describe("ApproveDialog", () => {
     expect(screen.getByText("2 workflows use this procedure book")).toBeInTheDocument();
     expect(checkMock).toHaveBeenCalledWith(BOOK_ID);
     expect(screen.getByText(/Ongoing conversations use the new version/)).toBeInTheDocument();
+  });
+
+  it("경고가 일부만 실렸으면 전체 수를 세고 몇 건만 보이는지 화면 언어로 알려요", async () => {
+    checkMock.mockResolvedValue(CHECK_WARNINGS_TRUNCATED);
+    await renderDialog();
+
+    expect(await screen.findByText("205 warnings remain")).toBeInTheDocument();
+    expect(screen.getByTestId("truncated-issues")).toHaveTextContent("Showing only 1 of 205 warnings");
+    act(() => useLocaleStore.setState({ locale: "ko" }));
+    expect(screen.getByTestId("truncated-issues")).toHaveTextContent("경고 205건 가운데 1건만 보여요");
+    expect(screen.getByRole("button", { name: "승인" })).toBeEnabled();
+  });
+
+  it("경고가 모두 실렸으면 일부만 보인다는 안내가 없어요", async () => {
+    await renderDialog();
+    await screen.findByText("1 warnings remain");
+    expect(screen.queryByTestId("truncated-issues")).not.toBeInTheDocument();
+  });
+
+  it("경고가 하나도 실리지 않았어도 남은 경고가 없다고 하지 않아요", async () => {
+    checkMock.mockResolvedValue({ ok: true, errorCount: 0, warningCount: 3, issues: [] });
+    await renderDialog();
+
+    expect(await screen.findByText("3 warnings remain")).toBeInTheDocument();
+    expect(screen.queryByText("No warnings remain")).not.toBeInTheDocument();
   });
 
   // REQ-SOPSCENARIO-014: 결과는 참고로만 보이고 승인을 막지 않는다.

@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-DATA"
 title: "절차집 — 저장 구조"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK"]
 area: "CLE-SOP"
-content_hash: "bc03a44e7902e47142d01ef80366450f816fd8fd84a2341477606604780d62fb"
+content_hash: "34989b4f1bbb1c9bde165db9df0480a4d8983aade3f4ea504aa774acac974acf"
 read_as: "approved_fallback"
-task: "CLE-T-J6SZC1"
+task: "CLE-T-3EXKX8"
 source_paths: []
-mirror_sha256: "b58b0b8f0e1c4b1fe9dd140be6c9731025fda2b8058edc87e844e2eafc63f5de"
-etag: "sha256-d50b91ee4543405d8bfdb1c72ea92923435679713cea4d5725c5d4fa72cd723f"
+mirror_sha256: "b5482d4eb389f1eacbcd6ab20bfa00a8b3aece348655d6e99227062d5eeb5e59"
+etag: "sha256-5c7b68a965f3fe35d1d49dc7cf8583a5b5f4793cb4f0f545fef546b0a4af95f3"
 ---
 ## 개요
 
@@ -49,7 +49,8 @@ etag: "sha256-d50b91ee4543405d8bfdb1c72ea92923435679713cea4d5725c5d4fa72cd723f"
 | `definition` | jsonb | 승인한 정의 원본. 옛 버전 보기 · 내보내기 · 불러오기에 쓴다 |
 | `compiled` | jsonb | 상속을 풀고 시스템 개념을 더한 실행용 정의. 턴 처리와 도구 실행기는 이것을 읽는다 |
 | `services` | text[] | 바인딩이 쓰는 서비스 유형(`cafe24` · `makeshop` · `http` · `email` · `webhook` · `mcp`). 노드 설정이 연결 칸을 그릴 때 쓴다([SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)). 워크플로우 바인딩은 통합 연결을 쓰지 않아 넣지 않는다. 이름표는 `compiled` 에서 읽는다 |
-| `warnings` | jsonb | 승인 때 남은 경고 |
+| `warnings` | jsonb | 승인 때 남은 경고. [승인 검증 결과의 한도](CLE-SOP-BOOK-UI-API.md#승인-검증-결과의-한도)까지만 담는다 |
+| `warning_count` | integer, null | 승인 때 남은 경고의 전체 수. `warnings` 에 담지 않은 경고도 센다. 이 컬럼을 더하기 전에 승인한 버전은 비어 있고 그때는 `warnings` 의 길이가 전체 수다 |
 | `embedding_config_id` | uuid | 아래 세 임베딩을 계산한 모델 설정. 승인 때의 워크스페이스 기본 임베딩 설정이다. FK 를 걸지 않아 설정을 지워도 값이 남는다 |
 | `embedding_model` | varchar(200) | 그 임베딩 모델 ID |
 | `concept_embeddings` | jsonb | 개념 ID → 벡터. 시스템 개념 `NONE` 은 분류 후보 끝에 늘 붙으므로 넣지 않는다([LLM 연산](CLE-SOP-TURN-LLM.md#연산)) |

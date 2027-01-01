@@ -408,7 +408,7 @@ Add a document such as a return policy to get suggested procedures, concepts, an
 <Step>Select **Create suggestions**.</Step>
 <Step>Watch the progress. It continues even if you close the panel, and **Cancel** stops it.</Step>
 <Step>Select the items to add. Selecting a procedure also selects its linked concepts and guides. You can clear any you don't need.</Step>
-<Step>Select **Check N before adding** to see the new errors and warnings that adding would cause. You can still add the items if there are errors.</Step>
+<Step>Select **Check N before adding** to see the new errors and warnings that adding would cause. You can still add the items if there are errors. If you see "Only some of the problems were compared. Existing problems may be listed and new ones may be missing", add the items and then check the **Approval check** tab.</Step>
 <Step>Select **Add N to the draft**.</Step>
 <Step>Select **Save** on the detail screen. The added items are kept only after you save.</Step>
 </Steps>
@@ -469,6 +469,8 @@ A book can be approved only when it has 0 errors. Remaining warnings do not bloc
 <Step>With no errors, select **Approve**. Approval uses the saved draft only, so with unsaved changes the dialog tells you to save first and the Approve button is disabled. Once saved, the dialog validates the draft again and shows the remaining warnings and the number of workflows using this book.</Step>
 <Step>Enter a **Note** about what changed (up to 500 characters), then select **Approve** to create a new version.</Step>
 </Steps>
+
+When there are very many problems, only up to 200 are shown at a time, errors first and then warnings in the remaining space (fewer if the messages are long). The error and warning counts, and whether you can approve, are always based on the full result. When only some are shown, "Showing only M of N problems" and "Items without a mark may also have problems" appear below the tab list. The approval dialog and version history say "Showing only M of N warnings". Fix the problems shown and check again to see the rest. Some warnings stay even in a correct definition, such as those for MCP read contracts. If there are more than 200 of them, the warnings after them stay hidden even when you check again.
 
 - If a needed value has a default step under "How to get it" and that default cannot be used at run time, the approval check reports an error. This happens when the default is empty, cannot be read as the value kind (for example, text where a number is expected), or is not one of the allowed `enum` values. Fix the value or remove the default step. You can still save, and runs of already approved versions are not affected.
 - If a terminal condition reads a value that nothing in the procedure book fills, the approval check shows a warning. The value always counts as empty, so the request may move on to the next procedure without ending, or may end too early. If you see this warning, fix the value name, add a way to fill the value, or remove it from the terminal condition.

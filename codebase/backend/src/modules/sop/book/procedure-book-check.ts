@@ -1,5 +1,5 @@
 import type { BindingOperationLookup } from './procedure-book-binding-operations';
-import { checkProcedureBookBindings } from './procedure-book-check-bindings';
+import { collectBindingIssues } from './procedure-book-check-bindings';
 import {
   buildDefinitionCheckContext,
   SOP_RELATION_MAX_HOPS_DEFAULT,
@@ -24,19 +24,18 @@ import type { ProcedureBookDefinition } from './procedure-book-definition.schema
  * 승인 검증의 정의 검사. 근거: NERV `CLE-SOP-BOOK-CHECK` 「정의 검사」 · 「결과 형식」.
  *
  * 정규형 정의만 입력으로 받는다. 연결 · 외부 API · LLM · 임베딩 모델을 부르지 않아 같은 정의면 같은 결과다.
- * 바인딩 검사(`binding-*`)는 따로 부르는 {@link checkProcedureBookBindings} 가 맡는다(「입력과 범위」). 둘을 함께
- * 돌릴 때는 {@link checkProcedureBook} 을 쓴다.
+ * 바인딩 검사(`binding-*`)는 `checkProcedureBookBindings` 가 맡는다(「입력과 범위」). 둘을 함께 돌릴 때는
+ * {@link checkProcedureBook} 을 쓴다.
  */
 export interface ProcedureBookDefinitionCheckOptions {
   /** 개념에서 관계를 따라가는 깊이. runner 의 `SOP_RELATION_MAX_HOPS` 와 같은 값을 준다. 기본 2 */
   relationMaxHops?: number;
 }
 
-/** 정의 검사를 돌려 발견을 정의 순서로 돌려준다. */
-export function checkProcedureBookDefinition(
+function collectDefinitionIssues(
   definition: ProcedureBookDefinition,
-  options: ProcedureBookDefinitionCheckOptions = {},
-): ProcedureBookCheckResult {
+  options: ProcedureBookDefinitionCheckOptions,
+): DefinitionIssueCollector {
   const issues = new DefinitionIssueCollector();
   const ctx = buildDefinitionCheckContext(
     definition,
@@ -50,7 +49,17 @@ export function checkProcedureBookDefinition(
   checkProcedureDefinitions(ctx);
   checkCompiledProcedures(ctx);
   checkProcedureGraph(ctx);
-  return summarizeProcedureBookCheck(issues.issues());
+  return issues;
+}
+
+/** 정의 검사를 돌려 발견을 정의 순서로 돌려준다. */
+export function checkProcedureBookDefinition(
+  definition: ProcedureBookDefinition,
+  options: ProcedureBookDefinitionCheckOptions = {},
+): ProcedureBookCheckResult {
+  return summarizeProcedureBookCheck(
+    collectDefinitionIssues(definition, options),
+  );
 }
 
 export interface ProcedureBookCheckOptions extends ProcedureBookDefinitionCheckOptions {
@@ -66,13 +75,8 @@ export function checkProcedureBook(
   definition: ProcedureBookDefinition,
   options: ProcedureBookCheckOptions,
 ): ProcedureBookCheckResult {
-  const definitionResult = checkProcedureBookDefinition(definition, options);
-  const bindingResult = checkProcedureBookBindings(
-    definition,
-    options.operations,
+  return summarizeProcedureBookCheck(
+    collectDefinitionIssues(definition, options),
+    collectBindingIssues(definition, options.operations),
   );
-  return summarizeProcedureBookCheck([
-    ...definitionResult.issues,
-    ...bindingResult.issues,
-  ]);
 }
