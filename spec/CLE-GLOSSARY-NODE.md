@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-NODE"
 title: "용어 사전 — 노드"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "105863615f4b3d86476fface42783c61ac22ae7cb48f33ebe0442a1e679f39b6"
+content_hash: "7b76d89cb110d51c357b86d4d89b6688bb28763db3cc2114163ead71265d494f"
 read_as: "approved_fallback"
-task: "CLE-T-H04HYM"
+task: "CLE-T-2YDAQQ"
 source_paths: []
-mirror_sha256: "ea47dab3ff033887a1866f01ed0170b2991dff940cb64c133b96217572a3736d"
-etag: "sha256-af7a19999b19fa3468257f1eb780b2d7720c265476d3021233714f8f50c0d424"
+mirror_sha256: "7e1540716a69ec628a0febb2726f318a7c2768239364f8f386c8ecb66a0f2b01"
+etag: "sha256-a82a1f60171d24f0d183c9f05dffb525a40ed0df9c91912f0cd91085e6c62482"
 ---
 ## 개요
 
@@ -46,6 +46,7 @@ etag: "sha256-af7a19999b19fa3468257f1eb780b2d7720c265476d3021233714f8f50c0d424"
 | 엔진 덮어쓰기 | engine override | 컨테이너와 Parallel 이 끝나면 엔진이 출력 값을 `{ <컬렉션 키>, count }` 로 바꾸는 계약. | 엔진 오버라이트, 오버라이트 컨트랙트 | [컨테이너 실행](CLE-EXEC/CLE-EXEC-CONTAINER.md) |
 | 컬렉션 키 | collection key | 엔진 덮어쓰기 결과의 배열 키. Loop 는 `iterations`, ForEach 는 `items`, Map 은 `mapped`, Parallel 은 `branches` 다. | 컬렉션(배열 뜻으로 단독) | [컨테이너 실행](CLE-EXEC/CLE-EXEC-CONTAINER.md) |
 | 블로킹 노드 | blocking node | 사용자 입력을 기다리며 실행을 멈추는 노드. Form 노드, 버튼이 있는 Presentation 노드, 멀티턴 AI 노드, SOP 에이전트 노드다. | 인터랙션 노드(이 뜻으로), 대기 노드(이 뜻으로) | [실행 상태 머신과 대기·재개](CLE-EXEC/CLE-EXEC-STATE.md) |
+| 대화 노드 | conversation node, `supportsConversation` | 입력을 기다리며 여러 턴을 주고받는 노드. 노드 정의에 `supportsConversation: true` 를 선언한 AI 에이전트 · 정보 추출기 · SOP 에이전트 노드다. AI 에이전트와 정보 추출기는 멀티턴일 때만 대화한다. | 대화형 노드(이 뜻으로) | [노드 시스템 구조와 카탈로그](CLE-NODE/CLE-NODE-ARCH.md#노드-정의-속성) |
 | 노드 샌드박스 | sandbox, `isolated-vm` | Code 노드를 별도 V8 격리 환경에서 메모리·시간 제한을 걸고 실행하는 정책. 지금은 Code 노드에만 쓴다. | 샌드박싱(다른 노드에도 쓰는 것처럼) | [Code 노드](CLE-NODE-DATA/CLE-NODE-CODE.md) |
 | 수동 트리거 노드 | Manual Trigger, `manual_trigger` | 워크플로우마다 정확히 하나 있는 진입 노드. 이름과 달리 수동·웹훅·스케줄 실행이 모두 이 노드에서 시작한다. | 시작 노드, 트리거 노드(이 뜻으로 단독), Manual Trigger(본문) | [수동 트리거 노드](CLE-NODE-TRIG/CLE-NODE-MANUAL.md) |
 | 트리거 파라미터 | trigger parameters, `config.parameters` | 수동 트리거 노드가 받는 입력 스키마. 검증과 기본값 적용을 거친 값은 `output.parameters` 로 나온다. | 트리거 진입 파라미터 | [트리거 노드 공통](CLE-NODE-TRIG/CLE-NODE-TRIG-COMMON.md) |
@@ -156,6 +157,12 @@ NERV Task `CLE-T-V22XN8` 가 정한 정의 보정을 반영했다.
 결정일: 2026-11-19
 
 NERV Task `CLE-T-YQMP4N` 이 더했다. 두 말 모두 영문으로 «raw config» 라 부를 수 있어서다. [용어 사전 — 트리거](CLE-GLOSSARY-TRIG.md) 의 「원시 `config`」 도 이 행과 다르다고 적고 있어 양쪽에서 갈리게 했다.
+
+### 「대화 노드」 를 더했다
+
+결정일: 2027-01-01
+
+NERV Task `CLE-T-2CV3J1` 에서 더했다. 여러 문서가 정의 없이 쓰던 말이고 코드도 노드 정의의 `supportsConversation` 으로 판정하게 바뀌어 같은 뜻으로 적었다. Form 처럼 한 번만 입력을 받는 블로킹 노드는 대화 노드가 아니다. 몇 문서의 「대화형 노드」 는 Form 과 버튼을 함께 가리켜서 이 뜻으로 쓰지 않는다.
 
 ### 「사설망 차단」 의 막는 대역을 링크로 바꿨다
 

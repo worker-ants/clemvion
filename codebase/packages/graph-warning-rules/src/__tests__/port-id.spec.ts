@@ -1,6 +1,7 @@
 import {
   ERROR_PORT_ID,
   isValidStablePortId,
+  readPortEntries,
   resolveButtonPortId,
   resolveStablePortId,
   routesToErrorPort,
@@ -10,6 +11,18 @@ describe('동적 포트 ID', () => {
   // 엔진이 저장된 연결선의 `sourcePort` 와 문자열로 비교하는 값이다.
   it('에러 포트 ID 는 `error` 다', () => {
     expect(ERROR_PORT_ID).toBe('error');
+  });
+
+  it.each([undefined, null, 'vip', 3, {}])(
+    '설정 %j 는 배열이 아니라서 빈 목록으로 읽는다',
+    (value) => {
+      expect(readPortEntries(value)).toEqual([]);
+    },
+  );
+
+  it('객체가 아닌 항목은 빈 객체로 읽어 순번을 지킨다', () => {
+    const entry = { id: 'vip' };
+    expect(readPortEntries([null, 'x', entry])).toEqual([{}, {}, entry]);
   });
 
   it.each([

@@ -2,19 +2,19 @@
 id: "CLE-NODE-MAP"
 title: "Map 노드"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-MAP-001", "REQ-MAP-002", "REQ-MAP-003", "REQ-MAP-004", "REQ-MAP-005", "REQ-MAP-006", "REQ-MAP-007", "REQ-MAP-008", "REQ-MAP-009", "REQ-MAP-010", "REQ-MAP-011", "REQ-MAP-012", "REQ-MAP-013", "REQ-MAP-014", "REQ-MAP-015", "REQ-MAP-016", "REQ-MAP-017", "REQ-MAP-018", "REQ-MAP-019", "REQ-MAP-020", "REQ-MAP-021"]
 basis_superseded: false
 parent: "CLE-NODE-LOGIC"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-LOGIC"]
 area: "CLE-NODE-LOGIC"
-content_hash: "00f820b9f5fba9163ee5b9e3ecb3b8054fd0833913e017a8b6e46b1c0e18af5f"
+content_hash: "c94829e4e92a6d23fd335465bf0c4c76b6ff155c74012473adc05d6fc6cc7806"
 read_as: "approved_fallback"
-task: "CLE-T-T87TKE"
+task: "CLE-T-2YDAQQ"
 source_paths: ["spec/4-nodes/1-logic/7-map.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "62d60b4c14972ee4891daf8b30120ad6cba107de7244af5b9609d7eed1487360"
-etag: "sha256-03eb404cab48ef4b4db5725626dad8b0fea2cbb925551aeb5efea8addbacd7be"
+mirror_sha256: "86b9677cc3af0ceeee1ca3b8fdc062965afb5ae67fcfdb4c3d2ae2fb222b05aa"
+etag: "sha256-b2311d3f6c20b25874d5ea716b020d5d600814d832f9f6bfdefa6ebca100ec17"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/4-nodes/1-logic/7-map.md`, `spec/4-nodes/_product-overview.md` (§4.7) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -41,7 +41,7 @@ Map 노드(Map, `map`)는 배열의 항목마다 컨테이너 본문을 실행�
 - REQ-MAP-013 IF `inputField` 가 없거나 빈 문자열이거나 `null` / `undefined` 면 THE SYSTEM SHALL 캔버스에 경고 배지를 표시하고 `handler.validate` 에서 거부한다.
 - REQ-MAP-014 IF `errorPolicy` 가 `stop` / `skip` / `continue` 가 아니면 THE SYSTEM SHALL `handler.validate` 에서 거부한다.
 - REQ-MAP-015 IF `emit` 포트에 본문 노드가 없거나 2개 이상이면 THE SYSTEM SHALL 엔진 사전 검증에서 메시지가 `CONTAINER_MISSING_EMIT: ` 나 `CONTAINER_MULTIPLE_EMIT: ` 로 시작하는 에러로 실행을 실패시킨다.
-- REQ-MAP-016 IF 컨테이너 본문 안에 되돌아가는 연결선이나 블로킹 노드가 있으면 THE SYSTEM SHALL 엔진 사전 검증에서 실행을 실패시킨다.
+- REQ-MAP-016 IF 컨테이너 본문 안에 되돌아가는 연결선이나 늘 입력을 기다리는 노드(Form)가 있으면 THE SYSTEM SHALL 첫 회차 전에 엔진 사전 검증에서 실행을 실패시킨다.
 - REQ-MAP-017 WHILE Map 노드가 실행 중인 동안 THE SYSTEM SHALL 컨테이너 헤더에 현재 항목 인덱스(예 `Item 2/5`)를 표시한다.
 - REQ-MAP-018 WHEN Map 노드를 정의하면 THE SYSTEM SHALL 별도 `error` 출력 포트와 동적 포트를 두지 않는다(에러 처리 정책으로 생기는 동적 에러 포트는 제외).
 - REQ-MAP-019 WHEN 모든 반복 회차가 끝나면 THE SYSTEM SHALL 본문 실행 횟수를 `meta.iterations` 에 실어 다음 노드의 표현식에서 읽을 수 있게 한다.
@@ -191,7 +191,7 @@ Map 은 컨테이너라서 핸들러 시점 출력과 엔진 덮어쓰기 뒤 �
 
 ## 에러
 
-Map 핸들러에는 런타임 에러 포트가 없다. 검증 실패는 설정 검증 단계의 사전 검증 에러이고 컨테이너 본문 에러는 항목 에러 정책으로 흡수하거나 컨테이너 실패로 전파한다. 노드 경고 규칙 메시지는 영문 원문이 기준이고 캔버스에서는 프론트엔드 다국어 매핑이 한국어로 보여 준다.
+Map 핸들러에는 런타임 에러 포트가 없다. 검증 실패는 설정 검증 단계의 사전 검증 에러이고 컨테이너 본문 에러는 항목 에러 정책으로 흡수하거나 컨테이너 실패로 전파한다. 다만 사용자 실행 중지, 서버 쪽 중단, 동기 서브 워크플로우 시간 한도로 끊긴 실패는 항목 에러 정책을 따르지 않는다([취소 에러 분류](../CLE-EXEC/CLE-EXEC-CANCEL-CLASSIFY.md#취소-에러-분류) 규칙 21 · 23). 노드 경고 규칙 메시지는 영문 원문이 기준이고 캔버스에서는 프론트엔드 다국어 매핑이 한국어로 보여 준다.
 
 | 발생 조건 | 메시지 | 시점 |
 |-----------|--------|------|
@@ -200,7 +200,9 @@ Map 핸들러에는 런타임 에러 포트가 없다. 검증 실패는 설정 �
 | `emit` 포트 미연결 | `CONTAINER_MISSING_EMIT: Container "<label>" has no body node wired to its "emit" port. ...` | 엔진 사전 검증([Logic 노드 공통](CLE-NODE-LOGIC-COMMON.md#컨테이너-패턴)) |
 | `emit` 포트에 2개 이상 연결 | `CONTAINER_MULTIPLE_EMIT: Container "<label>" has <N> nodes wired to its "emit" port. Only one emit source is allowed.` | 엔진 사전 검증 |
 | `emit` 의 출발 노드가 본문 노드가 아님 | `CONTAINER_MISSING_EMIT: ... that node isn't a body child of this container. ...` | 엔진 사전 검증 |
-| 본문 안에 되돌아가는 연결선 / 블로킹 노드(form / buttons / ai_conversation) | 컨테이너 제약 위반 | 엔진 사전 검증 |
+| 본문 안에 되돌아가는 연결선 | `Container "<label>" body contains back-edges, ...` | 엔진 사전 검증 |
+| 본문 안에 늘 입력을 기다리는 노드(Form) | `CONTAINER_INVALID_CHILD: Blocking node "<node>" inside container "<label>" is not supported.` | 엔진 사전 검증(첫 회차 전). 보지 않는 노드는 [컨테이너 실행](../CLE-EXEC/CLE-EXEC-CONTAINER.md#본문-제약)이 정한다 |
+| 본문 노드가 실행 중에 입력을 기다리려 함(`buttons` / `ai_conversation`) | 위와 같은 메시지로 그 회차가 실패한다. 처리는 항목 에러 정책을 따른다 | 런타임 |
 | 본문 회차 에러 + `errorPolicy: 'stop'` | 회차 에러 메시지를 그대로 전파 | 런타임, 엔진이 실패로 표시 |
 | 본문 회차 에러 + `errorPolicy: 'skip' / 'continue'` | `output.mapped[i]._skipped = true` 로 인라인 기록 | 런타임, 노드는 정상 종료 |
 

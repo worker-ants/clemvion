@@ -105,6 +105,17 @@ export interface NodeComponentMetadata {
    */
   supportsDryRun?: boolean;
   /**
+   * 입력을 기다리며 여러 턴을 주고받는 대화 노드인지. 생략하면 `false` 와 같다. 엔진은 이 값이 `true` 인 노드에만
+   * 재개 체크포인트(`_resumeCheckpoint`)를 저장하고 재개를 허용한다. 프런트엔드는 대화 표시에 쓴다.
+   */
+  supportsConversation?: boolean;
+  /**
+   * 마지막 턴 재시도(CLE-EXEC-STATE-RETRY)를 받는지. 생략하면 `false` 와 같다. 실패한 턴의 재시도
+   * 상태(`_retryState`)를 남기는 노드에만 `true` 를 둔다. 프런트엔드가 에러 줄에 [다시 시도] 를 보일 때 본다.
+   * 서버는 이 값을 보지 않고 저장된 `_retryState` 로 판단한다.
+   */
+  supportsLastTurnRetry?: boolean;
+  /**
    * Engine dispatch metadata. **모든 NodeComponent 가 명시 필수** —
    * `kind: 'standard'` 도 생략 불가 (CRIT #3 시나리오 D).
    *

@@ -61,17 +61,20 @@ vi.mock("@/lib/api/sop-trace", () => ({
   sopTraceApi: { listAll: vi.fn(() => Promise.resolve([])) },
 }));
 
-vi.mock("@/lib/node-definitions", () => ({
-  getNodeDefinition: (type: string) => {
-    const defs: Record<string, { label: string; category: string }> = {
-      ai_agent: { label: "AI Agent", category: "ai" },
-      information_extractor: { label: "Information Extractor", category: "ai" },
-      sop_agent: { label: "SOP Agent", category: "ai" },
-    };
-    return defs[type];
-  },
-  getCategoryColor: () => "#10B981",
-}));
+vi.mock("@/lib/node-definitions", async () => {
+  const { NODE_CAPABILITIES } = await import("@/test/node-capabilities");
+  return {
+    getNodeDefinition: (type: string) => {
+      const defs: Record<string, { label: string; category: string }> = {
+        ai_agent: { label: "AI Agent", category: "ai" },
+        information_extractor: { label: "Information Extractor", category: "ai" },
+        sop_agent: { label: "SOP Agent", category: "ai" },
+      };
+      return defs[type] && { ...defs[type], ...NODE_CAPABILITIES[type] };
+    },
+    getCategoryColor: () => "#10B981",
+  };
+});
 
 const defaultProps = {
   isWaitingForm: false,

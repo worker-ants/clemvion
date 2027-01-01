@@ -1,4 +1,5 @@
 import { ForEachHandler } from './foreach.handler.js';
+import { foreachNodeConfigSchema } from './foreach.schema.js';
 import { ExecutionContext } from '../../core/node-handler.interface.js';
 import { createEmptyConversationThread } from '../../../shared/conversation-thread/conversation-thread.types';
 
@@ -25,10 +26,16 @@ describe('ForEachHandler', () => {
       const result = handler.validate({
         arrayField: 'items',
         errorPolicy: 'stop',
-        collectResults: false,
       });
       expect(result.valid).toBe(true);
       expect(result.errors).toHaveLength(0);
+    });
+
+    // `collectResults` 는 지운 설정이다(NERV Task CLE-T-6EQG6E). 이미 저장된 그래프에는 남아 있을 수 있다.
+    it('지운 설정 collectResults 가 남아 있어도 받아들인다', () => {
+      const config = { arrayField: 'items', collectResults: false };
+      expect(handler.validate(config).valid).toBe(true);
+      expect(foreachNodeConfigSchema.parse(config)).toMatchObject(config);
     });
 
     it('should accept inline resolved array as arrayField', () => {

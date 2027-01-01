@@ -30,6 +30,7 @@ import { EXECUTION_RUN_QUEUE } from '../queues/execution-run.queue';
 import { ExecutionEngineService } from '../execution-engine.service';
 import { NodeHandlerRegistry } from '../../../nodes/core/node-handler.registry';
 import { NodeComponentRegistry } from '../../../nodes/core/node-component.registry';
+import { builtinNodeComponents } from '../../../nodes/core/__test-utils__/builtin-node-components';
 import { SOP_APPROVAL_NOTIFIER } from '../../sop/approval/sop-approval-notifier.port';
 import { AiTurnOrchestrator } from '../ai-turn-orchestrator.service';
 import { FormInteractionService } from '../form-interaction.service';
@@ -752,6 +753,10 @@ export async function createEngineServiceHarness(): Promise<EngineServiceHarness
     ConversationThreadService,
   );
   const handlerRegistry = module.get<NodeHandlerRegistry>(NodeHandlerRegistry);
+  // 시험은 대역 핸들러만 등록하고 노드 정의는 등록하지 않는다. 대화 노드인지는 실제 노드 정의에서 읽는다.
+  handlerRegistry.supportsConversation = (type) =>
+    builtinNodeComponents.getComponent(type)?.metadata.supportsConversation ===
+    true;
   const contextService = module.get<ExecutionContextService>(
     ExecutionContextService,
   );

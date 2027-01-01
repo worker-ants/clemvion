@@ -37,8 +37,17 @@ vi.mock("@/lib/api/executions", () => ({
 
 // Prevent the events hook from opening real sockets; we drive state via the
 // store directly in the tests below.
+const { useExecutionEventsMock, loadNodeDefinitionsMock, getNodeDefinitionMock } =
+  vi.hoisted(() => ({
+    useExecutionEventsMock: vi.fn(),
+    loadNodeDefinitionsMock: vi.fn(),
+    getNodeDefinitionMock: vi.fn(),
+  }));
 vi.mock("@/lib/websocket/use-execution-events", () => ({
-  useExecutionEvents: () => ({ isConnected: false }),
+  useExecutionEvents: (args: { executionId: string | null }) => {
+    useExecutionEventsMock(args);
+    return { isConnected: false };
+  },
 }));
 
 const emitMock = vi.fn();
@@ -53,13 +62,15 @@ vi.mock("@/lib/websocket/ws-client", () => ({
 }));
 
 vi.mock("@/lib/node-definitions", () => ({
-  getNodeDefinition: () => undefined,
-  loadNodeDefinitions: vi.fn().mockResolvedValue(undefined),
+  getNodeDefinition: (type: string) => getNodeDefinitionMock(type),
+  loadNodeDefinitions: () => loadNodeDefinitionsMock(),
   getCategoryColor: () => "#6B7280",
 }));
 
 import ExecutionDetailPage from "../[executionId]/page";
 import { useExecutionStore } from "@/lib/stores/execution-store";
+import { NODE_DEFINITIONS_WAIT_MS } from "@/lib/node-definitions/use-node-definitions-settled";
+import { NODE_CAPABILITIES } from "@/test/node-capabilities";
 import { EXECUTION_POLL_INTERVAL_MS } from "@/lib/websocket/execution-polling-policy";
 import {
   resetWorkspaceViewer,
@@ -69,6 +80,7 @@ import {
 // 실행을 이어 가는 입력은 편집자 이상에게만 열린다(REQ-WSPACE-075). 뷰어 화면은 `result-detail-read-only.test.tsx` 가 본다.
 beforeEach(() => {
   seedWorkspaceViewer("editor");
+  loadNodeDefinitionsMock.mockReset().mockResolvedValue(undefined);
 });
 afterEach(() => {
   resetWorkspaceViewer();
@@ -185,6 +197,112 @@ async function renderPage() {
     refetch: () => act(() => queryClient.invalidateQueries()),
   };
 }
+
+// 대화 노드인지는 노드 정의에서 읽는다. 정의를 받기 전에 처리한 이벤트 · 스냅샷은 대화를 알아보지 못한다
+// (CLE-EXEC-PREVIEW-STORE).
+describe("ExecutionDetailPage - 노드 정의를 기다리는 동안", () => {
+  beforeEach(() => {
+    useExecutionEventsMock.mockClear();
+    useExecutionStore.getState().reset();
+    const execution = makeWaitingExecution("form");
+    mockGetById.mockResolvedValue({
+      ...execution,
+      nodeExecutions: execution.nodeExecutions.map((row) => ({
+        ...row,
+        outputData: {
+          config: { fields: [] },
+          output: null,
+          meta: { interactionType: "form" },
+        },
+      })),
+    });
+    mockGetByWorkflow.mockResolvedValue({
+      data: [],
+      pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 },
+    });
+  });
+
+  const subscribedId = () =>
+    useExecutionEventsMock.mock.lastCall?.[0].executionId;
+
+  it("정의를 받을 때까지 구독과 스냅샷 반영을 미루고 받은 뒤에 시작한다", async () => {
+    let finishLoading!: () => void;
+    loadNodeDefinitionsMock.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishLoading = resolve;
+      }),
+    );
+    await renderPage();
+    await screen.findByText("Approval");
+
+    expect(subscribedId()).toBeNull();
+    expect(useExecutionStore.getState().waitingNodeId).toBeNull();
+
+    await act(async () => finishLoading());
+
+    expect(subscribedId()).toBe("exec-w");
+    expect(useExecutionStore.getState().waitingNodeId).toBe("n1");
+  });
+
+  it("기다리는 한도를 넘겨 정의가 오면 끝난 실행도 다시 받아 반영한다", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let finishLoading!: () => void;
+      loadNodeDefinitionsMock.mockReturnValue(
+        new Promise<void>((resolve) => {
+          finishLoading = resolve;
+        }),
+      );
+      mockGetById.mockClear();
+      // 요청마다 내용이 같은 새 객체다. React Query 는 이전 객체를 그대로 준다.
+      mockGetById.mockImplementation(async () =>
+        makeCompletedExecution("ai_agent"),
+      );
+      await renderPage();
+      await act(() => vi.advanceTimersByTimeAsync(NODE_DEFINITIONS_WAIT_MS));
+      const category = () =>
+        useExecutionStore.getState().nodeResults[0]?.nodeCategory;
+      const withoutDefinition = category();
+      expect(mockGetById).toHaveBeenCalledTimes(1);
+
+      getNodeDefinitionMock.mockImplementation((type: string) => ({
+        ...NODE_CAPABILITIES[type],
+        category: "ai",
+      }));
+      let respond!: () => void;
+      mockGetById.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            respond = () => resolve(makeCompletedExecution("ai_agent"));
+          }),
+      );
+      await act(async () => finishLoading());
+      await act(() => vi.advanceTimersByTimeAsync(0));
+
+      expect(mockGetById).toHaveBeenCalledTimes(2);
+      // 받아 둔 응답으로는 반영하지 않는다.
+      expect(category()).toBe(withoutDefinition);
+
+      await act(async () => respond());
+      await act(() => vi.advanceTimersByTimeAsync(0));
+
+      expect(withoutDefinition).not.toBe("ai");
+      expect(category()).toBe("ai");
+    } finally {
+      getNodeDefinitionMock.mockReset();
+      vi.useRealTimers();
+    }
+  });
+
+  it("정의를 받지 못해도 구독과 스냅샷 반영을 시작한다", async () => {
+    loadNodeDefinitionsMock.mockRejectedValue(new Error("network"));
+    await renderPage();
+    await screen.findAllByText("Approval");
+
+    expect(subscribedId()).toBe("exec-w");
+    expect(useExecutionStore.getState().waitingNodeId).toBe("n1");
+  });
+});
 
 describe("ExecutionDetailPage - waiting interaction", () => {
   beforeEach(() => {

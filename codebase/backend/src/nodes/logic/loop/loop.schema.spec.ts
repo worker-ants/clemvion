@@ -1,6 +1,7 @@
 import {
   loopNodeConfigSchema,
   loopNodeMetadata,
+  loopNodeOutputSchema,
   validateLoopConfig,
 } from './loop.schema';
 import { evaluateMetadataBlockingErrors } from '../../core/metadata-validation';
@@ -29,6 +30,19 @@ describe('loopNodeConfigSchema (zod parse)', () => {
       count: '',
     });
   });
+});
+
+// 설정 `count` 는 문자열(정수 리터럴이나 표현식)이고 핸들러는 원래 값을 그대로 `config` 에 싣는다(NERV Task CLE-T-6EQG6E).
+describe('loopNodeOutputSchema', () => {
+  it.each(['10', '{{ $var.count }}', 10])(
+    '설정 에코의 count 로 %p 을 받는다',
+    (count) => {
+      expect(
+        loopNodeOutputSchema.safeParse({ config: { count }, output: null })
+          .success,
+      ).toBe(true);
+    },
+  );
 });
 
 describe('loopNodeMetadata.warningRules', () => {

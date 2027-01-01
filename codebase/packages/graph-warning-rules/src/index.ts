@@ -75,6 +75,7 @@ export {
   ERROR_PORT_ID,
   PORT_ID_SLUG_REGEX,
   isValidStablePortId,
+  readPortEntries,
   resolveButtonPortId,
   resolveStablePortId,
   routesToErrorPort,

@@ -1,45 +1,15 @@
 import type { Edge } from '../../edges/entities/edge.entity';
 import type { Node } from '../../nodes/entities/node.entity';
 import type { ExecutionContext } from '../../../nodes/core/node-handler.interface';
-import type { NodeTypeMetadata } from '../../../nodes/core/node-type-metadata';
 import type { GraphEdge } from './graph-builder';
+import { ParallelPrecheck, parallelDepthOf } from './parallel-precheck';
+import type { PrecheckGraph } from './precheck-graph';
 import {
-  ParallelPrecheck,
-  parallelDepthOf,
-  type ParallelCheckGraph,
-} from './parallel-precheck';
-
-type Kind = NodeTypeMetadata['kind'];
-
-const node = (
-  id: string,
-  type: string,
-  extra: Partial<Pick<Node, 'label' | 'containerId'>> = {},
-): Node => ({ id, type, label: id.toUpperCase(), ...extra }) as Node;
-
-const edge = (
-  sourceNodeId: string,
-  sourcePort: string,
-  targetNodeId: string,
-): GraphEdge & Edge =>
-  ({
-    id: `${sourceNodeId}-${sourcePort}-${targetNodeId}`,
-    sourceNodeId,
-    sourcePort,
-    targetNodeId,
-    targetPort: 'in',
-  }) as GraphEdge & Edge;
-
-/** 타입 이름을 그대로 종류로 쓴다. 표에 없는 타입은 `standard` 다. */
-const kindOf = (type: string): Kind =>
-  (
-    ({
-      parallel: 'parallel',
-      container: 'container',
-      background: 'background',
-      form: 'blocking',
-    }) as Record<string, Kind>
-  )[type] ?? 'standard';
+  edge,
+  kindOf,
+  node,
+  type Kind,
+} from '../__test-utils__/precheck-fixtures';
 
 describe('ParallelPrecheck (CLE-T-8PAPKV)', () => {
   let precheck: ParallelPrecheck;
@@ -50,34 +20,32 @@ describe('ParallelPrecheck (CLE-T-8PAPKV)', () => {
     precheck = new ParallelPrecheck(kindSpy);
   });
 
-  const graphOf = (nodes: Node[], edges: Edge[] = []): ParallelCheckGraph =>
-    precheck.buildParallelCheckGraph(nodes, edges);
+  const graphOf = (nodes: Node[], edges: Edge[] = []): PrecheckGraph =>
+    precheck.buildPrecheckGraph(nodes, edges);
 
-  describe('buildParallelCheckGraph', () => {
+  describe('buildPrecheckGraph', () => {
     // CLE-T-0DGHGF — 컨테이너 회차마다 `runParallel` 이 불려도 사전 검사 그래프는 노드 ·
     // 연결선 배열 참조 기준으로 1회만 만든다. 연결선 배열이 다르면 낡은 연결선을 쓰지 않도록 다시 만든다.
     it('같은 배열이면 그래프를 다시 쓰고 연결선 배열이 다르면 다시 만든다', () => {
       const nodes = [node('n1', 't')];
       const edges: Edge[] = [];
-      const first = precheck.buildParallelCheckGraph(nodes, edges);
-      expect(precheck.buildParallelCheckGraph(nodes, edges)).toBe(first);
+      const first = precheck.buildPrecheckGraph(nodes, edges);
+      expect(precheck.buildPrecheckGraph(nodes, edges)).toBe(first);
 
       const otherEdges = [edge('n1', 'out', 'n1')];
-      const rebuilt = precheck.buildParallelCheckGraph(nodes, otherEdges);
+      const rebuilt = precheck.buildPrecheckGraph(nodes, otherEdges);
       expect(rebuilt).not.toBe(first);
       expect(rebuilt.allEdges).toBe(otherEdges);
       // 다른 노드 배열은 캐시와 무관하게 새 그래프다.
-      expect(precheck.buildParallelCheckGraph([...nodes], edges)).not.toBe(
-        first,
-      );
+      expect(precheck.buildPrecheckGraph([...nodes], edges)).not.toBe(first);
     });
 
     it('캐시는 인스턴스마다 따로 둔다', () => {
       const nodes = [node('n1', 't')];
       const edges: Edge[] = [];
-      const first = precheck.buildParallelCheckGraph(nodes, edges);
+      const first = precheck.buildPrecheckGraph(nodes, edges);
       expect(
-        new ParallelPrecheck(kindOf).buildParallelCheckGraph(nodes, edges),
+        new ParallelPrecheck(kindOf).buildPrecheckGraph(nodes, edges),
       ).not.toBe(first);
     });
 
@@ -229,7 +197,7 @@ describe('ParallelPrecheck (CLE-T-8PAPKV)', () => {
         const container = node('c', 'container', { label: 'Loop' });
         const cp = node('cp', 'parallel', { containerId: 'c' });
         const cp2 = node('cp2', 'parallel', { containerId: 'c' });
-        const graph = precheck.buildParallelCheckGraph(
+        const graph = precheck.buildPrecheckGraph(
           [outer, inner, bg, container, cp, cp2],
           [edge('c', 'body', 'cp'), edge('cp', 'branch_0', 'cp2')] as Edge[],
         );
@@ -311,7 +279,7 @@ describe('ParallelPrecheck (CLE-T-8PAPKV)', () => {
       assertNestedParallelBodyAllowed: (
         parallelNode: Node,
         forwardEdges: GraphEdge[],
-        graph: ParallelCheckGraph,
+        graph: PrecheckGraph,
         depth: number,
       ) => void;
       assertParallelBranchChildrenAllowed: (...args: unknown[]) => void;
@@ -378,6 +346,212 @@ describe('ParallelPrecheck (CLE-T-8PAPKV)', () => {
         1,
       );
       expect(kindSpy).toHaveBeenCalledWith('custom');
+    });
+
+    it('컨테이너 본문의 비활성 Parallel 에 있는 블로킹 노드는 깊이 검사에서도 막지 않는다', () => {
+      const body = (isDisabled: boolean) => {
+        const container = node('c', 'container');
+        const graph = graphOf(
+          [
+            container,
+            node('q', 'parallel', { containerId: 'c', isDisabled }),
+            node('f', 'form', { containerId: 'c' }),
+          ],
+          [edge('c', 'body', 'q'), edge('q', 'branch_0', 'f')],
+        );
+        return () =>
+          precheck.assertContainerBodyParallelsAllowed(container, graph, 1);
+      };
+      expect(body(true)).not.toThrow();
+      expect(body(false)).toThrow('PARALLEL_INVALID_CHILD');
+    });
+  });
+
+  // 컨테이너 본문과 병렬 분기 모두 Background 본문에 있는 Parallel 의 병렬 분기를 본다.
+  describe('Background 본문 Parallel 의 입력 대기 검사 (CLE-T-2YDAQQ)', () => {
+    /** 시작점 → a → bg =background=> q → (branch_0) f */
+    const body = (
+      entry: GraphEdge & Edge,
+      disabled: string[],
+      containerId?: string,
+    ) => {
+      const make = (id: string, type: string) =>
+        node(id, type, { containerId, isDisabled: disabled.includes(id) });
+      return {
+        nodes: [
+          make('a', 't'),
+          make('bg', 'background'),
+          make('q', 'parallel'),
+          make('f', 'form'),
+        ],
+        edges: [
+          entry,
+          edge('a', 'out', 'bg'),
+          edge('bg', 'background', 'q'),
+          edge('q', 'branch_0', 'f'),
+        ],
+      };
+    };
+    const inContainer = (disabled: string[]) => () => {
+      const container = node('c', 'container');
+      const { nodes, edges } = body(edge('c', 'body', 'a'), disabled, 'c');
+      precheck.assertContainerBodyParallelsAllowed(
+        container,
+        graphOf([container, ...nodes], edges),
+        1,
+      );
+    };
+    const inBranch = (disabled: string[]) => () => {
+      const parallel = node('p', 'parallel');
+      const { nodes, edges } = body(edge('p', 'branch_0', 'a'), disabled);
+      precheck.planParallelBody(
+        parallel,
+        graphOf([parallel, ...nodes], edges),
+        edges,
+        [],
+        1,
+        1,
+      );
+    };
+
+    it.each([
+      ['컨테이너 본문', inContainer],
+      ['병렬 분기', inBranch],
+    ])('%s: 실행될 수 있으면 막는다', (_name, run) => {
+      expect(run([])).toThrow(
+        'PARALLEL_INVALID_CHILD: Blocking node "F" inside Parallel node "Q" is not supported.',
+      );
+    });
+
+    it.each([
+      ['컨테이너 본문', '비활성 Background', inContainer, 'bg'],
+      ['컨테이너 본문', '비활성 노드 뒤의 Background', inContainer, 'a'],
+      ['컨테이너 본문', '비활성 Parallel', inContainer, 'q'],
+      ['병렬 분기', '비활성 Background', inBranch, 'bg'],
+      ['병렬 분기', '비활성 노드 뒤의 Background', inBranch, 'a'],
+      ['병렬 분기', '비활성 Parallel', inBranch, 'q'],
+    ])('%s: %s 쪽은 막지 않는다', (_place, _name, run, disabledId) => {
+      expect(run([disabledId])).not.toThrow();
+    });
+  });
+
+  it('Background 본문의 안쪽 컨테이너에 있는 Parallel 도 본다', () => {
+    const run = (containerDisabled: boolean) => () => {
+      const outer = node('c', 'container');
+      precheck.assertContainerBodyParallelsAllowed(
+        outer,
+        graphOf(
+          [
+            outer,
+            node('bg', 'background', { containerId: 'c' }),
+            node('d', 'container', {
+              containerId: 'c',
+              isDisabled: containerDisabled,
+            }),
+            node('q', 'parallel', { containerId: 'd' }),
+            node('f', 'form', { containerId: 'd' }),
+          ],
+          [
+            edge('c', 'body', 'bg'),
+            edge('bg', 'background', 'd'),
+            edge('d', 'body', 'q'),
+            edge('q', 'branch_0', 'f'),
+          ],
+        ),
+        1,
+      );
+    };
+    expect(run(false)).toThrow(
+      'PARALLEL_INVALID_CHILD: Blocking node "F" inside Parallel node "Q" is not supported.',
+    );
+    expect(run(true)).not.toThrow();
+  });
+
+  describe('병렬 분기 계획의 입력 대기 검사 (CLE-T-2YDAQQ)', () => {
+    const plan =
+      (nodes: Node[], forward: GraphEdge[], all: Edge[] = []) =>
+      () =>
+        precheck.planParallelBody(
+          nodes[0],
+          graphOf(nodes, [...(forward as Edge[]), ...all]),
+          forward,
+          [],
+          2,
+          1,
+        );
+
+    it('병렬 분기 안 컨테이너 본문의 블로킹 노드를 계획할 때 막는다', () => {
+      const nodes = [
+        node('p', 'parallel'),
+        node('c', 'container'),
+        node('f', 'form', { containerId: 'c' }),
+      ];
+      expect(
+        plan(nodes, [edge('p', 'branch_0', 'c')], [edge('c', 'body', 'f')]),
+      ).toThrow(
+        'CONTAINER_INVALID_CHILD: Blocking node "F" inside container "C" is not supported.',
+      );
+    });
+
+    it('비활성 컨테이너 본문과 비활성 블로킹 노드는 막지 않는다', () => {
+      const nodes = [
+        node('p', 'parallel'),
+        node('c', 'container', { isDisabled: true }),
+        node('f', 'form', { containerId: 'c' }),
+        node('g', 'form', { isDisabled: true }),
+      ];
+      expect(
+        plan(
+          nodes,
+          [edge('p', 'branch_0', 'c'), edge('p', 'branch_1', 'g')],
+          [edge('c', 'body', 'f')],
+        ),
+      ).not.toThrow();
+    });
+
+    // 병렬 분기 루프도 비활성 노드 뒤로는 나아가지 않는다.
+    it('비활성 노드를 거쳐야만 닿는 블로킹 노드는 막지 않는다', () => {
+      const nodes = [
+        node('p', 'parallel'),
+        node('a', 't', { isDisabled: true }),
+        node('f', 'form'),
+      ];
+      const forward = [edge('p', 'branch_0', 'a'), edge('a', 'out', 'f')];
+      expect(plan(nodes, forward)).not.toThrow();
+      // 다른 길로도 닿으면 막는다.
+      expect(
+        plan(
+          [...nodes, node('b', 't')],
+          [...forward, edge('p', 'branch_0', 'b'), edge('b', 'out', 'f')],
+        ),
+      ).toThrow('PARALLEL_INVALID_CHILD: Blocking node "F"');
+    });
+
+    it('비활성 안쪽 Parallel 의 병렬 분기에 있는 블로킹 노드는 막지 않는다', () => {
+      const nodes = [
+        node('p', 'parallel'),
+        node('q', 'parallel', { isDisabled: true }),
+        node('f', 'form'),
+      ];
+      expect(
+        plan(nodes, [edge('p', 'branch_0', 'q'), edge('q', 'branch_0', 'f')]),
+      ).not.toThrow();
+    });
+
+    it('비활성 컨테이너 본문의 Parallel 에 있는 블로킹 노드는 막지 않는다', () => {
+      const nodes = [
+        node('p', 'parallel'),
+        node('c', 'container', { isDisabled: true }),
+        node('q', 'parallel', { containerId: 'c' }),
+        node('f', 'form', { containerId: 'c' }),
+      ];
+      expect(
+        plan(
+          nodes,
+          [edge('p', 'branch_0', 'c')],
+          [edge('c', 'body', 'q'), edge('q', 'branch_0', 'f')],
+        ),
+      ).not.toThrow();
     });
   });
 

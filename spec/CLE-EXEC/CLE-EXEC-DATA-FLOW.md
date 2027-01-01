@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-FLOW"
 title: "실행 데이터와 흐름 — 흐름과 저장소 매핑"
 type: "design"
-version: 15
+version: 16
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "37b8a6b0e3b83b07d7650aa5418178b9a36e18e2b47fe3ef1c1d33cda7a9c79b"
+content_hash: "049e0cdd3f5f554a7bc52574e8b5372979995b85a568542283a5270f49e6e1aa"
 read_as: "approved_fallback"
-task: "CLE-T-ZD6VKJ"
+task: "CLE-T-2YDAQQ"
 source_paths: []
-mirror_sha256: "c66451149f2ce9cbba9ff75cf56b9aad39fe4ea841e4d17ebada5fb56abd4397"
-etag: "sha256-fec8210792a3eda0c23df1a47259d7628ea9e8cc888da4e3962e0f8cd854b7b3"
+mirror_sha256: "c4445631f43035ab0bb3135bc6f5c5400f32a839e732afdf050c15119cbf529d"
+etag: "sha256-9f83d520140599a9ebff72aa2ba8611fdf5d42f187df1e29b1de317def32c611"
 ---
 ## 개요
 
@@ -170,7 +170,7 @@ Workflow 노드(`flow.workflow`)가 서브 워크플로우를 부를 때의 진�
 
 | 모드 | 진입점 | 데이터 |
 | --- | --- | --- |
-| 동기 | `executeInline` | 서브 워크플로우를 **부모 executionId 와 실행 컨텍스트를 공유해** 같은 실행 내역 타임라인 안에서 돌린다. 새 실행 행을 만들지 않는다. 중첩 인라인 안에서 park 하면 호출 체인을 `resume_call_stack` frame 으로 영속하고 rehydration 이 frame 단위로 재진입한다. Background 본문도 이 경로를 다시 쓴다. 다만 본문에서는 park 하지 않고 본문을 끝낸다. |
+| 동기 | `executeInline` | 서브 워크플로우를 **부모 executionId 와 실행 컨텍스트를 공유해** 같은 실행 내역 타임라인 안에서 돌린다. 새 실행 행을 만들지 않는다. 중첩 인라인 안에서 park 하면 호출 체인을 `resume_call_stack` frame 으로 영속하고 rehydration 이 frame 단위로 재진입한다. Background 본문도 이 경로를 다시 쓴다. 다만 본문에서는 park 하지 않고 본문을 끝낸다. 동기 호출의 시간 한도는 [노드 취소](CLE-EXEC-CANCEL.md) 규칙 9 를 따른다. |
 | 비동기(fire-and-forget) | `executeAsync` | 부모는 바로 다음 노드로 간다. 자식 실행 행을 INSERT 한 뒤(`parent_execution_id = parent.id`, `recursion_depth = parent + 1`) **`runExecution` 을 자체 promise 로 실행**한다(`.catch` 는 로그만). 결과는 별도 행으로 볼 수 있다. `MAX_RECURSION_DEPTH` 로 깊이를 막는다. 시작 큐를 거치지 않는다. |
 
 엔진에는 `executeSync` 진입점도 있다. 자식 실행 행을 `pending` 으로 INSERT 하고 `runExecution` 을 시작한 뒤 자식이 끝나거나 부른 쪽의 시한이 지나거나 부른 실행이 끝날 때까지 기다린다. 끊을 때는 자식 행을 조건부 UPDATE 로 `cancelled` 로 바꾸고 결과는 행을 다시 읽어 정한다. 시작 큐를 거치지 않는다. 부르는 곳은 SOP 도구 실행기의 [워크플로우 바인딩](../CLE-SOP/CLE-SOP-TOOL-SERVICE-WF.md)이고 규칙은 [결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md)이 정한다. 워크플로우 호출 노드의 핸들러는 동기 모드에 `executeInline`, 비동기 모드에 `executeAsync` 를 부르며 `executeSync` 는 부르지 않는다.

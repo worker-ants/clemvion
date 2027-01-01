@@ -468,6 +468,97 @@
       "node": "transform",
       "config": { "errorPolicy": "route_to_error_port" },
       "ports": [["out", "Output", "data"]]
+    },
+    {
+      "name": "케이스가 배열이 아니면 없는 것으로 본다",
+      "node": "switch",
+      "config": { "cases": "{{ $input.cases }}" },
+      "ports": [["default", "Default", "data"]]
+    },
+    {
+      "name": "객체가 아닌 케이스도 자리를 세어 순번 ID 를 준다",
+      "node": "switch",
+      "config": { "cases": [null, "vip", { "label": "셋째" }] },
+      "ports": [
+        ["case_0", "Case", "data"],
+        ["case_1", "Case", "data"],
+        ["case_2", "셋째", "data"],
+        ["default", "Default", "data"]
+      ]
+    },
+    {
+      "name": "카테고리가 배열이 아니면 없는 것으로 본다",
+      "node": "text_classifier",
+      "config": { "categories": {} },
+      "ports": [
+        ["fallback", "Fallback", "data"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "객체가 아닌 카테고리도 자리를 세어 순번 ID 를 준다",
+      "node": "text_classifier",
+      "config": { "categories": [null] },
+      "ports": [
+        ["class_0", "Category 1", "data"],
+        ["fallback", "Fallback", "data"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "조건이 배열이 아니면 없는 것으로 본다",
+      "node": "ai_agent",
+      "config": { "conditions": 3 },
+      "ports": [
+        ["out", "Output", "system"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "객체가 아닌 조건도 자리를 세어 순번 ID 를 준다",
+      "node": "ai_agent",
+      "config": { "conditions": [null] },
+      "ports": [
+        ["cond_0", "Condition", "data"],
+        ["out", "Output", "system"],
+        ["error", "Error", "error"]
+      ]
+    },
+    {
+      "name": "버튼이 배열이 아니면 없는 것으로 본다",
+      "node": "table",
+      "config": { "buttons": "yes" },
+      "ports": [["out", "Output", "data"]]
+    },
+    {
+      "name": "정적 항목과 버튼에서 모양이 다른 값은 건너뛴다",
+      "node": "carousel",
+      "config": {
+        "mode": "static",
+        "items": [
+          null,
+          { "buttons": "buy" },
+          { "buttons": [null, { "type": "port" }] }
+        ],
+        "itemButtons": [null, { "type": "port" }],
+        "buttons": [null, { "type": "port" }]
+      },
+      "ports": [
+        ["items_2_btn_1", "Button", "data"],
+        ["itemBtn_1", "Button", "data"],
+        ["btn_1", "Button", "data"]
+      ]
+    },
+    {
+      "name": "모양이 다른 값 사이에 링크 버튼이 있으면 이어 가기 포트가 있다",
+      "node": "carousel",
+      "config": {
+        "mode": "static",
+        "items": [null, { "buttons": {} }, { "buttons": [null, { "type": "link" }] }],
+        "itemButtons": [null],
+        "buttons": [null]
+      },
+      "ports": [["continue", "Continue", "data"]]
     }
   ]
 }

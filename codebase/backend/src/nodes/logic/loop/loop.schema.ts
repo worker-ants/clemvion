@@ -13,7 +13,8 @@ export const loopNodeOutputSchema = z
   .object({
     config: z
       .object({
-        count: z.number().optional(),
+        // 핸들러가 저장된 값을 그대로 싣는다. 예전에 저장한 값은 숫자일 수 있다.
+        count: z.union([z.string(), z.number()]).optional(),
         maxIterations: z.number().optional(),
       })
       .partial()

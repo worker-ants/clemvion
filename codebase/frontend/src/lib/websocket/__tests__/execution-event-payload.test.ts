@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { extractNodeErrorCode, lastTurnRetryKey } from "../execution-event-payload";
+
+vi.mock("@/lib/node-definitions", async () => {
+  const { NODE_CAPABILITIES } = await import("@/test/node-capabilities");
+  return { getNodeDefinition: (type: string) => NODE_CAPABILITIES[type] };
+});
 
 const UUID = "44444444-4444-4444-8444-444444444444";
 

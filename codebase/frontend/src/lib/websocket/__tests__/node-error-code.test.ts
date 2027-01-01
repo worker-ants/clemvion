@@ -35,7 +35,10 @@ vi.mock("@/lib/api/client", async (importOriginal) => ({
   getAccessToken: () => "test-token",
   ensureFreshAccessToken: () => Promise.resolve(null),
 }));
-vi.mock("@/lib/node-definitions", () => ({ getNodeDefinition: () => undefined }));
+vi.mock("@/lib/node-definitions", async () => {
+  const { NODE_CAPABILITIES } = await import("@/test/node-capabilities");
+  return { getNodeDefinition: (type: string) => NODE_CAPABILITIES[type] };
+});
 
 const NODE_EXECUTION_ID = "44444444-4444-4444-8444-444444444444";
 const NODE_ID = "n1";

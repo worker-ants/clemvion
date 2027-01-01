@@ -306,6 +306,8 @@ export const informationExtractorNodeMetadata: NodeComponentMetadata = {
   icon: 'FileSearch',
   color: '#10B981',
   executionMetadata: { kind: 'standard' },
+  // 마지막 턴 재시도는 받지 않는다. 재시도 상태를 남기지 않기 때문이다(CLE-NODE-EXTRACTOR-OUTPUT).
+  supportsConversation: true,
   isDynamicPorts: true,
   dynamicPorts: {
     kind: 'info-extractor-mode',

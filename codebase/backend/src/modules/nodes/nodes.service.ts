@@ -17,9 +17,7 @@ import {
   assertWorkflowInWorkspace,
   lockWorkflowInWorkspace,
 } from '../workflows/workflow-ownership.util';
-import { assertNodeIntegrationRefsUsable } from '../integrations/node-integration-ref-check';
-import { assertSopAgentConfigsSavable } from '../integrations/sop-agent-config-check';
-import { assertWorkflowNodeConfigsSavable } from '../workflows/workflow-node-save-check';
+import { assertNodesSavable } from '../workflows/assert-nodes-savable';
 import { CreateNodeDto } from './dto/create-node.dto';
 import { UpdateNodeDto } from './dto/update-node.dto';
 
@@ -51,9 +49,8 @@ export class NodesService {
 
   /**
    * 노드 `config` 를 쓰는 생성 · 수정은 워크플로우 행을 잠근 트랜잭션에서 통합 참조를 검사하고 저장한다(CLE-WF-DATA 저장 3단계,
-   * REQ-INTMGMT-054). 새로 넣거나 바꾼 참조만 보고, 생성은 모든 참조가 새 참조다. SOP 에이전트 노드는 통합 참조 검사 뒤에 설정
-   * 모양과 바꾼 연결의 서비스 유형 · 기준 URL 을 본다(CLE-NODE-SOP-CONFIG 「저장 검증」). 워크플로우 호출 노드는 그다음
-   * `identity` 입력 매핑을 거부한다(REQ-SUBWF-033). 수정은 `config` 를 보낸 요청만 검사하고, 저장된 매핑을 그대로 다시 보내도 거부한다.
+   * REQ-INTMGMT-054). 새로 넣거나 바꾼 참조만 보고, 생성은 모든 참조가 새 참조다. 노드 유형별 검증도 함께 한다
+   * ({@link assertNodesSavable}). 수정은 `config` 를 보낸 요청만 검사하고, 저장된 설정을 그대로 다시 보내도 거부한다.
    */
   async create(
     workflowId: string,
@@ -71,25 +68,19 @@ export class NodesService {
       const nodes = manager.getRepository(Node);
       await this.assertLabelUnique(nodes, workflowId, dto.label);
       await this.assertPlacementInWorkflow(nodes, workflowId, dto);
-      const checked = [
-        {
-          nodeId: null,
-          type: dto.type,
-          config: dto.config ?? {},
-          fieldPrefix: '',
-        },
-      ];
-      await assertNodeIntegrationRefsUsable(manager, this.logger, {
+      await assertNodesSavable(manager, this.logger, {
         workspaceId,
         workflowAuthorId: workflow.createdBy ?? null,
         saverId: userId,
-        nodes: checked,
+        nodes: [
+          {
+            nodeId: null,
+            type: dto.type,
+            config: dto.config ?? {},
+            fieldPrefix: '',
+          },
+        ],
       });
-      await assertSopAgentConfigsSavable(manager, {
-        workspaceId,
-        nodes: checked,
-      });
-      assertWorkflowNodeConfigsSavable(checked);
       const node = nodes.create({ ...dto, workflowId });
       return this.saveWithUniqueConstraint(nodes, node);
     });
@@ -128,26 +119,20 @@ export class NodesService {
       }
       await this.assertPlacementInWorkflow(nodes, workflowId, dto);
       if (dto.config !== undefined) {
-        const checked = [
-          {
-            nodeId: id,
-            type: node.type,
-            config: dto.config,
-            stored: { type: node.type, config: node.config },
-            fieldPrefix: '',
-          },
-        ];
-        await assertNodeIntegrationRefsUsable(manager, this.logger, {
+        await assertNodesSavable(manager, this.logger, {
           workspaceId,
           workflowAuthorId: workflow.createdBy ?? null,
           saverId: userId,
-          nodes: checked,
+          nodes: [
+            {
+              nodeId: id,
+              type: node.type,
+              config: dto.config,
+              stored: { type: node.type, config: node.config },
+              fieldPrefix: '',
+            },
+          ],
         });
-        await assertSopAgentConfigsSavable(manager, {
-          workspaceId,
-          nodes: checked,
-        });
-        assertWorkflowNodeConfigsSavable(checked);
       }
       // 보내지 않은 필드는 뺀다(이유는 `omitUndefined` JSDoc). 빼지 않으면 응답에 `description` · `containerId` 가
       // null 로 실리고 위치 · 설정 · 비활성 여부가 빠졌다 — `test/patch-partial-body.e2e-spec.ts` 가 고정한다.

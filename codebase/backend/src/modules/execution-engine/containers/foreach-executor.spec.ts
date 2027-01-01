@@ -27,7 +27,7 @@ describe('ForEachExecutor', () => {
 
   it('returns success items with empty skipped[] on the happy path', async () => {
     const result = await executor.execute(
-      { array: [1, 2, 3], errorPolicy: 'stop', collectResults: true },
+      { array: [1, 2, 3], errorPolicy: 'stop' },
       context,
       async (item) => ({ value: (item as number) * 10 }),
     );
@@ -39,7 +39,7 @@ describe('ForEachExecutor', () => {
   it('throws on the first error when errorPolicy = stop', async () => {
     await expect(
       executor.execute(
-        { array: [1, 2, 3], errorPolicy: 'stop', collectResults: true },
+        { array: [1, 2, 3], errorPolicy: 'stop' },
         context,
         async (item) => {
           if (item === 2) throw new Error('boom');
@@ -55,7 +55,7 @@ describe('ForEachExecutor', () => {
   describe.each(['skip', 'continue'] as const)('errorPolicy = %s', (policy) => {
     it(`leaves null placeholder in items[index] and records skipped[] (${policy})`, async () => {
       const result = await executor.execute(
-        { array: [1, 2, 3, 4], errorPolicy: policy, collectResults: true },
+        { array: [1, 2, 3, 4], errorPolicy: policy },
         context,
         async (item) => {
           if (item === 2 || item === 4) throw new Error(`bad-${String(item)}`);
@@ -72,7 +72,7 @@ describe('ForEachExecutor', () => {
 
     it(`passes a catalog code through and maps AbortError by name (${policy})`, async () => {
       const result = await executor.execute(
-        { array: [1, 2, 3], errorPolicy: policy, collectResults: true },
+        { array: [1, 2, 3], errorPolicy: policy },
         context,
         async (item) => {
           if (item === 1) {
@@ -99,7 +99,7 @@ describe('ForEachExecutor', () => {
 
     it(`captures non-Error throwables with UNKNOWN_ERROR code (${policy})`, async () => {
       const result = await executor.execute(
-        { array: [1, 2], errorPolicy: policy, collectResults: true },
+        { array: [1, 2], errorPolicy: policy },
         context,
         async (item) => {
           if (item === 1) {
@@ -121,7 +121,7 @@ describe('ForEachExecutor', () => {
 
     it(`returns empty struct for empty input array (${policy})`, async () => {
       const result = await executor.execute(
-        { array: [], errorPolicy: policy, collectResults: true },
+        { array: [], errorPolicy: policy },
         context,
         async () => ({ never: true }),
       );
@@ -129,25 +129,6 @@ describe('ForEachExecutor', () => {
       expect(result.skipped).toEqual([]);
       expect(result.skippedCount).toBe(0);
     });
-  });
-
-  it('omits items / skipped accumulation when collectResults = false', async () => {
-    const seen: unknown[] = [];
-    const result = await executor.execute(
-      { array: [1, 2, 3], errorPolicy: 'skip', collectResults: false },
-      context,
-      async (item) => {
-        seen.push(item);
-        if (item === 2) throw new Error('boom');
-        return item;
-      },
-    );
-    expect(seen).toEqual([1, 2, 3]);
-    // collectResults: false suppresses both success and skip recording so the
-    // executor stays a pure side-effect driver (e.g. fire-and-forget loops).
-    expect(result.items).toEqual([]);
-    expect(result.skipped).toEqual([]);
-    expect(result.skippedCount).toBe(0);
   });
 
   it('binds itemContext (item / index / isFirst / isLast) per iteration', async () => {
@@ -158,7 +139,7 @@ describe('ForEachExecutor', () => {
       isLast: boolean;
     }> = [];
     await executor.execute(
-      { array: ['a', 'b', 'c'], errorPolicy: 'stop', collectResults: true },
+      { array: ['a', 'b', 'c'], errorPolicy: 'stop' },
       context,
       async (_item, ctx) => {
         observed.push({ ...(ctx.itemContext as (typeof observed)[number]) });
@@ -176,7 +157,7 @@ describe('ForEachExecutor', () => {
     const outer = { item: 'outer', index: 99, isFirst: true, isLast: true };
     context.itemContext = outer;
     await executor.execute(
-      { array: [1], errorPolicy: 'stop', collectResults: true },
+      { array: [1], errorPolicy: 'stop' },
       context,
       async () => null,
     );
@@ -188,7 +169,7 @@ describe('ForEachExecutor', () => {
     context.itemContext = outer;
     await expect(
       executor.execute(
-        { array: [1, 2], errorPolicy: 'stop', collectResults: true },
+        { array: [1, 2], errorPolicy: 'stop' },
         context,
         async () => {
           throw new Error('boom');
@@ -211,7 +192,7 @@ describe('ForEachExecutor', () => {
         const seen: unknown[] = [];
         await expect(
           executor.execute(
-            { array: [1, 2, 3], errorPolicy: policy, collectResults: true },
+            { array: [1, 2, 3], errorPolicy: policy },
             context,
             async (item) => {
               seen.push(item);
@@ -235,7 +216,7 @@ describe('ForEachExecutor', () => {
         const seen: unknown[] = [];
         await expect(
           executor.execute(
-            { array: [1, 2, 3], errorPolicy: policy, collectResults: true },
+            { array: [1, 2, 3], errorPolicy: policy },
             context,
             async (item) => {
               seen.push(item);
@@ -260,7 +241,7 @@ describe('ForEachExecutor', () => {
         const seen: unknown[] = [];
         await expect(
           executor.execute(
-            { array: [1, 2, 3], errorPolicy: policy, collectResults: true },
+            { array: [1, 2, 3], errorPolicy: policy },
             context,
             async (item) => {
               seen.push(item);
@@ -284,7 +265,7 @@ describe('ForEachExecutor', () => {
           name: 'AbortError',
         });
         const result = await executor.execute(
-          { array: [1, 2], errorPolicy: policy, collectResults: true },
+          { array: [1, 2], errorPolicy: policy },
           context,
           async (item) => {
             if (item === 1) throw abort;

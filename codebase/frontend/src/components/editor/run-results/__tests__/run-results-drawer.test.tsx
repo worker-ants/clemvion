@@ -24,6 +24,13 @@ vi.mock("next/navigation", () => ({
   useParams: () => ({ slug: "acme", id: "wf-1" }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
 }));
+vi.mock("@/lib/node-definitions", async () => {
+  const { NODE_CAPABILITIES } = await import("@/test/node-capabilities");
+  return {
+    getNodeDefinition: (type: string) => NODE_CAPABILITIES[type],
+    getCategoryColor: () => "#6B7280",
+  };
+});
 vi.mock("@/lib/api/sop-trace", () => ({
   sopTraceApi: { listAll: vi.fn().mockResolvedValue([]) },
 }));
