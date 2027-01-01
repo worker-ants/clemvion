@@ -139,7 +139,7 @@ export async function retryWithBackoff<T>(
         throw err;
       }
 
-      // jitter: ±30% — 다수 문서가 동시에 동일 timeout 을 만나도 backoff 만료가 분산되어
+      // jitter: +0~30% — 다수 문서가 동시에 동일 timeout 을 만나도 backoff 만료가 분산되어
       // rate-limit 환경에서 재시도가 한꺼번에 몰리는 thundering herd 를 방지한다.
       const base = baseDelayMs * Math.pow(BACKOFF_BASE, attemptIdx);
       const random = opts.randomFn ?? Math.random;

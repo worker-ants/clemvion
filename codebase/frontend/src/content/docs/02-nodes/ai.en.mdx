@@ -117,7 +117,7 @@ To reference the thread directly from expressions, use `{{ $thread.length }}`, `
 When a conversation grows long, or when you need to remember a user across sessions, pick a **memory strategy** (`memoryStrategy`) to automate context management. This is a separate **management axis** from the Conversation Context (`contextScope`) above.
 
 - `manual` (default) — uses the Conversation Context fields above as-is. No automatic summarization or cross-session recall; the thread is injected only as your `contextScope` dictates.
-- `summary_buffer` — keeps recent turns intact but rolls older turns past the **token budget** (`memoryTokenBudget`, default 8000) into a summary. Long conversations keep earlier context without runaway token growth.
+- `summary_buffer` — keeps recent turns intact but rolls older turns past the **token budget** (`memoryTokenBudget`, default 8000) into a summary. Long conversations keep earlier context without runaway token growth. Tool results are left out of the summary.
 - `persistent` — adds **cross-session memory** that survives after the run ends, on top of the summary buffer. The next run recalls memory about the same user.
 
 When you choose `persistent`, you can scope the memory with a key.
