@@ -21,10 +21,9 @@ injectWorkspacePackages: true
 # overrides 는 workspace-global 이므로 패키지별 충돌 항목은 버전-레인지로 스코프한다.
 # next>postcss 는 frontend·channel-web-chat 공통.
 #
-# undici 는 두 경로가 모두 8.x 다. backend 가 **직접 의존**(^8, 2026-10-04 #1483 에서 6 → 8)이고
-# frontend · channel-web-chat > jsdom@30 이 **전이 의존**이다. 전이 경로는 아래 레인지 override 로,
-# backend 는 선언 자체를 올려 관리한다. 직접 의존을 override 로 덮으면 매니페스트가 거짓말을 하게
-# 된다.
+# undici 는 backend 가 **직접 의존**하고 frontend · channel-web-chat 은 jsdom 을 거쳐 쓴다. 둘 다 8.x 다.
+# backend 는 선언 자체를 올려 관리한다. 직접 의존을 override 로 덮으면 매니페스트에 적힌 범위와 실제 버전이
+# 달라진다. 아래 레인지 override 가 지금 무엇에 걸리는지는 그 항목 주석에 적는다.
 #
 # 2026-10-04: `undici@>=7.0.0 <7.29.0` 키를 걷었다(NERV Task `CLE-T-67BNAZ`). jsdom 30 이후 그 키에
 # 걸리는 7.x 는 트리에 없었다. 대상이 없는데도 이 키는 openai 의 optional peer 범위
@@ -83,8 +82,12 @@ overrides:
   # override 값은 "한 번 정하면 끝" 이 아니다.**
   nanoid: ^3.3.18
   eslint-plugin-react-hooks: 7.0.1
-  # GHSA-rfgv-xxqx-mfg5 외 6건(8.x) — frontend · channel-web-chat > jsdom@30 > undici. jsdom 선언이
-  # `^8.x` 라 8 계열 안의 패치 버전으로만 올린다(다른 메이저를 끌어올리지 않게 레인지 키로 둔다).
+  # GHSA-rfgv-xxqx-mfg5 외 6건(8.x). 8 계열 안의 패치 버전으로만 올린다(다른 메이저를 끌어올리지 않게
+  # 레인지 키로 둔다). 2027-01-01(NERV Task `CLE-T-KZ2JRJ`) 실측으로 이 키에 걸리는 선언은 openai 의 선택
+  # peer `undici` 하나다. 처음 겨냥한 jsdom 은 31.3.0 에서 `^8.14.1` 을 선언해 키 범위를 벗어났다.
+  # openai 의 선언은 `>=5 <9` 이고 이 키가 그것을 `^8.10.2` 로 바꾼다. backend 의 undici 는 그 안에 있어 미충족
+  # peer 가 생기지 않는다. 대상이 남아 있고 8.10.2 미만이 다시 들어오는 것도 막으므로 키를 둔다. 걸리는 선언이
+  # 없어지거나 backend 의 undici 가 9 로 올라가면 걷는다.
   "undici@>=8.0.0 <8.10.2": ^8.10.2
   # 2026-10-22(NERV Task `CLE-T-BJ334Q`): GHSA-587h-7wmj-h5pm (high) · GHSA-698v-4r3x-3vcv ·
   # GHSA-r825-w8mm-5pxw · GHSA-rq7h-c2jc-7f22 (moderate). 취약 범위가 `>=8.0.0 <=8.1.5` 라 바닥을
@@ -106,7 +109,6 @@ overrides:
   # 즉 override 가 부모의 범위를 깨고 강제 해소하는 형태가 아니다.
   qs: ^6.16.0
   sharp: ^0.35.4
-  "@opentelemetry/propagator-jaeger": ^2.9.0
   # advisory 범위가 넓어질 때는 **값뿐 아니라 키의 상한도** 함께 올린다 —
   # `js-yaml@>=4.0.0 <4.3.1` 로 두고 값만 `^4.3.2` 로 올리면 4.3.1 은 키 범위 밖이라
   # override 가 적용되지 않고, 취약한 4.3.1 이 그대로 해소된다(스코프 override 의 함정).
@@ -118,8 +120,7 @@ overrides:
   # GHSA-q2hr-2g5m-vwhr — 1.x 는 1.1.21, 5.x 는 5.0.12 에서 패치). 키 상한도 값과 함께 올린다
   # (위 js-yaml 주석의 함정 — 5.0.9 가 옛 키 `<5.0.8` 밖이라 override 가 걸리지 않았다).
   "brace-expansion@<2.0.0": ^1.1.21
-  "brace-expansion@>=2.0.0 <3.0.0": ^5.0.12
-  "brace-expansion@>=3.0.0 <5.0.12": ^5.0.12
+  "brace-expansion@>=2.0.0 <5.0.12": ^5.0.12
   # GHSA-2gc4-cqfq-p2gv (high) — backend > socket.io@4.8.3 > engine.io. socket.io 의 선언이
   # `~6.6.0` 이라 `^` 가 아니라 `~` 로 둔다(socket.io-parser 와 같은 이유).
   # 2026-12-04(NERV Task `CLE-T-N08NBB`): GHSA-v775-f652-7rv6 (high, upgrade 처리 중 오류를 잡지 않아 생기는 DoS)가
