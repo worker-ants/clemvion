@@ -234,7 +234,7 @@ export function narrowExternalNodeOutput<T>(
   ) {
     return narrowed;
   }
-  const out: Record<string, unknown> = { ...narrowed };
+  const out = { ...(narrowed as Record<string, unknown>) };
   delete out.config;
   return out as T;
 }
