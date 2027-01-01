@@ -2,19 +2,19 @@
 id: "CLE-ENG-MIGRATION"
 title: "DB 마이그레이션 규약"
 type: "convention"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ENG"
 ancestors: ["CLE-VISION", "CLE-ENG"]
 area: "CLE-ENG"
-content_hash: "1f2c49319271d49650eaf5e4447cc0dacd3b698f1e64a64c45de91643efb8793"
+content_hash: "ef28dd098178f551d685dbd36c169eb292724dcc4b2b0c2cde2e28db307de9bd"
 read_as: "approved_fallback"
-task: "CLE-T-15DBHE"
+task: "CLE-T-NYFE78"
 source_paths: ["spec/0-overview.md", "spec/conventions/migrations.md"]
-mirror_sha256: "3126388ae0838c816378d003cc76e2122df9fdc7921d6051755c4549b21301c4"
-etag: "sha256-8a7ea0090f2a68f8c94c5688498fb4cf1d103754e3fbe59a4d8dc0bbd4d069f8"
+mirror_sha256: "eb06391d4493522a4e0cd768d8894d34833df4ed3910ea8e7c24d6ba57a24d95"
+etag: "sha256-784362e807d413722494132d574113019952b86e245c5a03b7aea896290448c5"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/migrations.md`, `spec/0-overview.md` (§2.8 DB 마이그레이션, Rationale 「DB 마이그레이션 도구로 Flyway 채택」) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -30,7 +30,7 @@ PostgreSQL 스키마를 바꾸는 마이그레이션(migration, `V<N>__*.sql`)�
 
 범위 밖:
 
-- SQL 작성 가이드(트랜잭션 모드, `NOT VALID` 패턴, extension 의존성, `.conf` 사용법, repair 절차)는 코드 저장소의 `codebase/backend/migrations/README.md` 가 맡는다.
+- SQL 작성 가이드(트랜잭션 모드, `NOT VALID` 패턴, extension 의존성, 설정 파일 사용법, repair 절차)는 코드 저장소의 `codebase/backend/migrations/README.md` 가 맡는다.
 - 엔티티 컬럼 정의와 스키마의 기준은 [데이터 모델 개요](../CLE-PLAT/CLE-PLAT-DATA.md) 가 정한다.
 - 런타임에 raw SQL 결과를 읽는 방법은 [raw SQL 결과 읽기 규약](CLE-ENG-RAWQUERY.md) 이 정한다. 스키마 변경 절차와는 축이 다르다.
 
@@ -46,20 +46,20 @@ PostgreSQL 스키마를 바꾸는 마이그레이션(migration, `V<N>__*.sql`)�
 | 버전 관리 | SQL 기반 마이그레이션 파일. 이름은 `V{version}__{description}.sql` |
 | 롤백 정책 | **forward-only**. 별도 undo 스크립트(`U{version}__...sql`)를 두지 않는다. 운영 사고에 대비한 롤백 SQL 은 각 마이그레이션 파일 하단에 `-- DOWN:` 주석으로 남긴다(`codebase/backend/migrations/README.md` §2) |
 | CI/CD 연동 | 배포 파이프라인에서 `flyway migrate` 를 자동 실행한다. 마이그레이션이 실패하면 배포를 멈춘다. 저장소에는 배포 파이프라인이 아직 없다([비기능 요구사항](../CLE-PLAT/CLE-PLAT-NFR.md#미결-사항)) |
-| 실행 방식 | 전용 Flyway Docker 이미지(`codebase/backend/migrations/Dockerfile`, `flyway/flyway:10-alpine`)에 `V*.sql` 과 마이그레이션별 `V*.conf` 를 COPY 한다. DB 접속 정보는 CLI 인자(`-url` / `-user` / `-password`)로 넣는다. 환경별 `flyway-{env}.conf` 파일은 쓰지 않는다 |
+| 실행 방식 | 전용 Flyway Docker 이미지(`codebase/backend/migrations/Dockerfile`, `flyway/flyway:10-alpine`)에 `V*.sql` 과 마이그레이션별 `V*.sql.conf` 를 COPY 한다. DB 접속 정보는 CLI 인자(`-url` / `-user` / `-password`)로 넣는다. 환경별 `flyway-{env}.conf` 파일은 쓰지 않는다 |
 | 기준선 | 최초 배포 때 `flyway baseline` 으로 기준점을 정한다 |
 
 ## 규칙
 
-1. 파일 이름은 `codebase/backend/migrations/V<번호>__<snake_case_descriptor>.sql` 이다. `executeInTransaction=false` 처럼 설정이 필요할 때만 같은 base name 의 `.conf` 를 함께 둔다.
+1. 파일 이름은 `codebase/backend/migrations/V<번호>__<snake_case_descriptor>.sql` 이다. 설정 파일은 Flyway 가 스스로 판별하지 못하는 경우에만 둔다([설정 파일이 필요한 경우](#설정-파일이-필요한-경우)).
 2. 번호는 단조 증가하는 정수다. `V001__initial_schema.sql` 부터 시작해 1씩 늘린다.
 3. 설명자는 `snake_case` 다. 권장 문자집합은 영문 소문자·숫자·`_` 이고 모든 실제 파일(`V001`~)이 이를 따른다. 가드 정규식은 이보다 넓게 허용하므로 일관성은 이 규약으로 지킨다([가드의 허용 범위](#가드의-허용-범위)).
-4. `.conf` 는 항상 `.sql` 과 같은 base name(`V<NNN>__<descriptor>`)을 쓴다. 예: `V033__embedding_hnsw_1024.sql` ↔ `V033__embedding_hnsw_1024.conf`.
+4. 설정 파일 이름은 마이그레이션 파일 이름 전체에 `.conf` 를 붙인 `V<NNN>__<descriptor>.sql.conf` 다. `.sql` 을 뺀 `V<NNN>__<descriptor>.conf` 는 Flyway 가 오류 없이 무시하므로 쓰지 않는다. 가드가 막는다.
 5. **정수가 아닌 접미사를 붙이지 않는다**(`V035a`, `V035_1` 등). Flyway 기본 version 파서가 매치에 실패해 `schema_history` 에 등록되지 않은 채 조용히 건너뛴다(silent skip). `codebase/backend/src/migrations.spec.ts` 가 빌드·CI 마다 검증한다.
 6. 새 V번호는 항상 현재 main 의 max(V) **+1** 이다.
 7. 번호를 건너뛰지 않는다(gap 금지). 두 개를 더하면 `+1`, `+2` 여야 한다.
 8. 한 번 main 에 들어간 V번호를 다른 마이그레이션에 다시 쓰지 않는다.
-9. **append-only**: 이미 main 에 들어간 `V<N>` 의 `.sql`·`.conf` 는 고치지 않는다. 컬럼·인덱스·제약을 더하거나 바꾸거나 지우려면 새 `V<N+k>` 로 `ALTER`·`DROP`·`CREATE` 를 쓴다.
+9. **append-only**: 이미 main 에 들어간 `V<N>` 의 `.sql`·`.sql.conf` 는 고치지 않는다. 컬럼·인덱스·제약을 더하거나 바꾸거나 지우려면 새 `V<N+k>` 로 `ALTER`·`DROP`·`CREATE` 를 쓴다.
 10. 운영 사고로 checksum 을 어쩔 수 없이 다시 맞춰야 하면 `migrate-repair` 서비스를 쓴다(절차는 `codebase/backend/migrations/README.md` §6 끝부분).
 11. Flyway `outOfOrder` 옵션을 쓰지 않는다. Flyway 기본값 `false` 를 유지한다.
 12. 롤백은 forward-only 다. undo 스크립트를 두지 않고 롤백 SQL 은 파일 하단 `-- DOWN:` 주석으로 남긴다.
@@ -75,9 +75,13 @@ PostgreSQL 스키마를 바꾸는 마이그레이션(migration, `V<N>__*.sql`)�
 
 Flyway 는 부팅할 때 적용된 마이그레이션마다 SQL 내용의 checksum 을 `flyway_schema_history` 와 비교한다. 파일이 한 글자라도 바뀌면 `Migration checksum mismatch for migration version NNN` 으로 부팅이 실패한다. 규칙 9 가 이것을 막는다.
 
-적용된 마이그레이션의 주석에 남은 옛 스펙 경로와 지운 `plan/` 경로도 고치지 않는다. `.sql` 은 주석만 바꿔도 checksum 이 달라져 부팅이 실패한다. `.conf` 는 규칙 9(append-only)를 따라 고치지 않는다. 규칙 10 의 `migrate-repair` 는 운영 사고로 checksum 을 어쩔 수 없이 다시 맞출 때 쓴다. 주석 정리는 그 범위에 들지 않는다.
+적용된 마이그레이션의 주석에 남은 옛 스펙 경로와 지운 `plan/` 경로도 고치지 않는다. `.sql` 은 주석만 바꿔도 checksum 이 달라져 부팅이 실패한다. `.sql.conf` 는 checksum 에 들지 않지만 규칙 9(append-only)를 따라 고치지 않는다. 규칙 10 의 `migrate-repair` 는 운영 사고로 checksum 을 어쩔 수 없이 다시 맞출 때 쓴다. 주석 정리는 그 범위에 들지 않는다.
 
-아래 옛 경로 래칫은 파일별 기준값보다 늘어도 줄어도 실패하는 양방향 래칫이다([용어 사전 — 다의어 구분](../CLE-GLOSSARY-POLY.md)). 줄면 통과하는 단방향 래칫과의 차이는 [스펙과 구현 근거 규약 — 스펙 문서 저장소 무결성 가드](CLE-ENG-SPECEVIDENCE-INTEGRITY.md) 의 R-15 「codebase 의 옛 경로는 래칫으로 막고 고칠 때 바꾼다」 에 있다. codebase 텍스트 파일에서 옛 스펙 경로나 지운 `plan/` 경로를 적은 줄은 옛 경로 래칫(`legacy-path-ratchet.test.ts`)이 파일별로 센다. 적용된 마이그레이션(`V*.sql` · `V*.conf`)의 언급은 이 기준값에 영구히 남는다. 수치는 같은 R-15 에 있다. 새 마이그레이션의 주석에는 옛 경로 대신 미러에 있는 문서의 NERV 키와 절 제목을 쓴다. 새 마이그레이션이 옛 경로를 적으면 래칫이 실패한다.
+아래 옛 경로 래칫은 파일별 기준값보다 늘어도 줄어도 실패하는 양방향 래칫이다([용어 사전 — 다의어 구분](../CLE-GLOSSARY-POLY.md)). 줄면 통과하는 단방향 래칫과의 차이는 [스펙과 구현 근거 규약 — 스펙 문서 저장소 무결성 가드](CLE-ENG-SPECEVIDENCE-INTEGRITY.md) 의 R-15 「codebase 의 옛 경로는 래칫으로 막고 고칠 때 바꾼다」 에 있다. codebase 텍스트 파일에서 옛 스펙 경로나 지운 `plan/` 경로를 적은 줄은 옛 경로 래칫(`legacy-path-ratchet.test.ts`)이 파일별로 센다. 적용된 마이그레이션의 언급은 이 기준값에 영구히 남는다. 수치는 같은 R-15 에 있다. 새 마이그레이션의 주석에는 옛 경로 대신 미러에 있는 문서의 NERV 키와 절 제목을 쓴다. 새 마이그레이션이 옛 경로를 적으면 래칫이 실패한다.
+
+### 설정 파일이 필요한 경우
+
+Flyway 는 파일 하나를 트랜잭션 하나로 돌린다. `CREATE INDEX CONCURRENTLY` · `DROP INDEX CONCURRENTLY` 만 든 파일은 스스로 알아보고 트랜잭션 밖에서 돌리므로 설정 파일을 두지 않는다. `REINDEX … CONCURRENTLY` 는 알아보지 못하므로 `executeInTransaction=false` 를 적은 `.sql.conf` 가 필요하다. 쓰는 법과 주의점은 `codebase/backend/migrations/README.md` §4 에 있다.
 
 ### `outOfOrder=false` 를 유지하는 이유
 
@@ -102,7 +106,7 @@ Flyway 는 부팅할 때 적용된 마이그레이션마다 SQL 내용의 checks
 
 1. `git fetch origin main` 뒤 `git merge origin/main` 으로 base 를 최신으로 맞춘다. 코드 리뷰를 내기 전이면 `git rebase origin/main` 도 된다([리뷰 게이트와의 관계](#리뷰-게이트와의-관계)).
 2. `ls codebase/backend/migrations | tail -2` 로 현재 max V 를 확인한다.
-3. `V<max+1>__<descriptor>.sql` 을 쓴다. 필요하면 같은 base name 의 `.conf` 를 함께 둔다(`codebase/backend/migrations/README.md` §4·§5). 주석은 옛 스펙 경로나 지운 `plan/` 경로를 적지 않고 NERV 키와 절 제목으로 가리킨다. 그 키는 미러에 있어야 한다. 없으면 같은 PR 에서 미러로 받는다. 키 언급 가드 `spec-key-mentions` 가 `.sql` 과 `.conf` 도 확인한다([append-only 와 checksum](#append-only-와-checksum)).
+3. `V<max+1>__<descriptor>.sql` 을 쓴다. 설정이 필요하면 `.sql.conf` 를 함께 둔다([설정 파일이 필요한 경우](#설정-파일이-필요한-경우)). 주석은 옛 스펙 경로나 지운 `plan/` 경로를 적지 않고 NERV 키와 절 제목으로 가리킨다. 그 키는 미러에 있어야 한다. 없으면 같은 PR 에서 미러로 받는다. 키 언급 가드 `spec-key-mentions` 가 `.sql` 과 `.sql.conf` 도 확인한다([append-only 와 checksum](#append-only-와-checksum)).
 4. 로컬에서 `python3 scripts/check-migration-versions.py --base origin/main` 으로 V번호 가드를 통과시킨다.
 5. `make e2e-test` 로 미리 적용해 본다. e2e 컨테이너의 Flyway 가 실제 마이그레이션을 적용한다.
 6. PR 을 연다. CI 의 `migration-check` 가 같은 검사를 다시 돌린다.
@@ -128,7 +132,8 @@ flowchart LR
 | 중복 | 같은 `V<N>__*.sql` 두 개 | `[migration-guard] FAIL: V041 is duplicated` |
 | 단조성 | 새 `V<N>` 이 main 의 max 이하 | `[migration-guard] FAIL: V040 is not greater than base (origin/main) max V040` |
 | 연속성 | 번호를 건너뜀(예: V041 없이 V042) | `[migration-guard] FAIL: V042 leaves a gap (expected V041 after base max V040)` |
-| `.conf` 짝 | `.conf` 의 base name 이 `.sql` 과 다름 | `[migration-guard] FAIL: V041 .conf base name does not match its .sql` |
+| 설정 파일 이름 | `.sql` 을 뺀 `V041__a.conf` | `[migration-guard] FAIL: V041 .conf name is one Flyway does not read` |
+| 설정 파일 짝 | `.sql.conf` 의 base name 이 `.sql` 과 다름. 짝이 되는 `.sql` 이 아예 없으면 `has .sql.conf but no .sql` 로 실패 | `[migration-guard] FAIL: V041 .sql.conf base name does not match its .sql` |
 
 위반하면 CI 워크플로우가 exit 1 로 끝나 PR 머지가 막힌다. 작성자가 base 를 최신으로 맞춰 V번호를 다시 정하면 바로 다시 검증된다. 로컬에서 같은 검사를 돌리려면 다음을 실행한다.
 
@@ -162,7 +167,7 @@ PR CI 가 통과한 바로 뒤에 다른 PR 이 먼저 머지되면 main 의 max
 
 `codebase/backend/migrations/**` 가 main 에 push 되면(마이그레이션 PR 이 머지된 직후) CI 워크플로우(GitHub Actions) `.github/workflows/migration-recheck-on-main.yml` 이 두 가지를 자동으로 한다.
 
-- **머지 뒤 점검**: main 에서 `python3 scripts/check-migration-versions.py --base HEAD~1` 를 실행한다. 중복·gap·단조성·`.conf` 짝 위반이 main 에 실제로 들어왔으면 CI 워크플로우가 실패해 Actions 탭에 빨간불이 켜진다. Slack·이메일 알림이 연동돼 있으면 자동으로 알린다.
+- **머지 뒤 점검**: main 에서 `python3 scripts/check-migration-versions.py --base HEAD~1` 를 실행한다. 중복·gap·단조성·설정 파일 이름과 짝 위반이 main 에 실제로 들어왔으면 CI 워크플로우가 실패해 Actions 탭에 빨간불이 켜진다. Slack·이메일 알림이 연동돼 있으면 자동으로 알린다.
 - **자동 알림 코멘트**: 열린 PR 중 변경 목록에 `codebase/backend/migrations/**` 파일이 있는 PR 에 최신화하고 CI 를 다시 돌리라는 코멘트를 자동으로 단다. 작성자가 race 가능성을 바로 알고 머지 직전 최신화 규약을 따르게 한다. 코멘트는 `git merge origin/main` 으로 최신화하라고 안내한다. 코드 리뷰를 내기 전이면 rebase 도 된다([리뷰 게이트와의 관계](#리뷰-게이트와의-관계)).
 
 두 작업 모두 머지 자체를 막지는 못한다. 지금 환경에서 가능한 최대 강도는 즉시 드러내고 알리는 것이다. 유료 플랜으로 바꾸면 branch protection 을 머지 직전 규약 자리로 올리고 이 안전망은 백업으로 둘 수 있다(Rationale 「기각한 대안 4」).
@@ -203,8 +208,8 @@ codebase/backend/migrations/check-duplicate-versions.sh codebase/backend/migrati
 ## 구현 위치
 
 - `codebase/backend/migrations/**` (마이그레이션 파일, `Dockerfile`, `check-duplicate-versions.sh`, `README.md`)
-- `codebase/backend/src/migrations.spec.ts` (파일 이름·`.conf` 짝·중복·정수가 아닌 접미사 검사)
-- `scripts/check-migration-versions.py`
+- `codebase/backend/src/migrations.spec.ts` (파일 이름·설정 파일 이름과 짝·중복·정수가 아닌 접미사 검사)
+- `scripts/check-migration-versions.py` (테스트는 `.claude/tests/test_check_migration_versions.py`)
 - `.github/workflows/migration-check.yml`
 - `.github/workflows/migration-recheck-on-main.yml`
 - `.github/PULL_REQUEST_TEMPLATE.md` (Migration checklist)
@@ -252,7 +257,16 @@ race 를 막는 데 필요한 것은 base 를 최신으로 맞추는 일이고 �
 
 결정일: 2026-10-03
 
-전환 단계 4g(NERV Task `CLE-T-M7K35H`)에서 codebase 의 옛 스펙 경로와 지운 `plan/` 경로를 옛 경로 래칫(양방향 래칫)으로 막았다. 다른 파일은 고칠 때 그 언급을 바꾼다. 적용된 마이그레이션의 주석은 바꾸지 않고 래칫 기준값에 남긴다. 규칙 9(append-only)가 적용된 파일의 수정을 막는다. `.sql` 은 주석 한 글자만 바뀌어도 checksum 이 어긋나 부팅이 실패한다. 규칙 10 의 `migrate-repair` 는 운영 사고 때 checksum 을 다시 맞추는 수단이라 주석 정리에는 쓰지 않는다. 래칫의 판정과 기준값은 [스펙과 구현 근거 규약](CLE-ENG-SPECEVIDENCE.md) R-15 에 있다.
+전환 단계 4g(NERV Task `CLE-T-M7K35H`)에서 codebase 의 옛 스펙 경로와 지운 `plan/` 경로를 옛 경로 래칫(양방향 래칫)으로 막았다. 다른 파일은 고칠 때 그 언급을 바꾼다. 적용된 마이그레이션의 주석은 바꾸지 않고 래칫 기준값에 남긴다. 규칙 9(append-only)가 적용된 파일의 수정을 막는다. `.sql` 은 주석 한 글자만 바뀌어도 checksum 이 어긋나 부팅이 실패한다. 규칙 10 의 `migrate-repair` 는 운영 사고 때 checksum 을 다시 맞추는 수단이라 주석 정리에는 쓰지 않는다. 래칫의 판정과 기준값은 [스펙과 구현 근거 규약 — 스펙 문서 저장소 무결성 가드](CLE-ENG-SPECEVIDENCE-INTEGRITY.md) R-15 에 있다.
+
+### 효과 없던 설정 파일을 지웠다
+
+결정일: 2027-01-01
+
+V022~V178 에 `V<NNN>__<descriptor>.conf` 가 67개 있었다. Flyway 10.22.0 은 `.sql.conf` 만 읽어서 67개 모두 적용된 적이 없다(NERV Task `CLE-T-NYFE78` 에서 빈 DB 로 재현). 62개는 `CONCURRENTLY` 만 든 파일이라 설정 없이 트랜잭션 밖에서 돌았다. V035 · V036 · V037 · V052 · V070 은 트랜잭션 안에서 돌았다. 그래서 67개를 지우고 규칙 4 를 실제 이름으로 고쳤다. 지운 뒤에도 전체 마이그레이션의 이력 checksum 과 스키마는 같다. 규칙 9 는 적용된 것을 지키는 규칙이라 적용된 적 없는 설정 파일을 지운 이 한 번은 예외로 둔다.
+
+- 기각: `.sql.conf` 로 이름을 바꾸는 안. 여섯 파일의 `--` 주석이 알 수 없는 속성으로 읽혀 전체 마이그레이션이 시작 전에 멈춘다. 주석까지 고쳐도 V035 · V052 · V070 이 새 환경에서 트랜잭션 없이 돌아 중간에 실패하면 일부만 적용된다.
+- 기각: 그대로 두는 안. 다음 작성자가 효과 없는 이름을 따라 쓴다.
 
 ### 기각한 대안 1: 타임스탬프 접두 (`V<YYYYMMDDHHMMSS>__...`)
 

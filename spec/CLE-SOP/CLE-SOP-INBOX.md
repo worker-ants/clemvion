@@ -2,19 +2,19 @@
 id: "CLE-SOP-INBOX"
 title: "SOP 보강함"
 type: "feature"
-version: 4
+version: 5
 status: "approved"
 requirements: ["REQ-SOPINBOX-001", "REQ-SOPINBOX-002", "REQ-SOPINBOX-003", "REQ-SOPINBOX-004", "REQ-SOPINBOX-005", "REQ-SOPINBOX-006", "REQ-SOPINBOX-007", "REQ-SOPINBOX-008", "REQ-SOPINBOX-009", "REQ-SOPINBOX-010", "REQ-SOPINBOX-011", "REQ-SOPINBOX-012", "REQ-SOPINBOX-013", "REQ-SOPINBOX-014"]
 basis_superseded: false
 parent: "CLE-SOP"
 ancestors: ["CLE-VISION", "CLE-SOP"]
 area: "CLE-SOP"
-content_hash: "8da3e180883ec756b3d6fc41113967351a182e12f760f3da8f1059bd3250d5f4"
+content_hash: "f8d35df182ce6d95e4f02fb267e252f4225342c408efb9384bd8c056b6c0b8d6"
 read_as: "approved_fallback"
-task: "CLE-T-Y9P0GB"
+task: "CLE-T-NYFE78"
 source_paths: []
-mirror_sha256: "cd8f2497a43965fd9f463afcac3be6e9fec492e5b21b69aba356b8af8b940fea"
-etag: "sha256-998d360f24a7aa710baf77bb391bee6ffccea04a8a1783378e5f050483280998"
+mirror_sha256: "2d48e75bea0d953e9f4ff6c220258ecc4f0e08060e00b04bf79069f524fd3f66"
+etag: "sha256-7b28c48b4ca39d27e0a12fbe6318ae3621b65cc1400fc41752d331aac3628a1b"
 ---
 ## 개요
 
@@ -127,7 +127,7 @@ SOP 에이전트 노드는 턴이 끝날 때 메시지를 받은 개념이나 �
 | `sop_inbox_item` | `(execution_id)` | 실행 삭제 연쇄 | V164 |
 | `sop_inbox_item` | `(procedure_book_id, workspace_id)` | 절차집 삭제 연쇄 | V164 |
 
-- 추적 테이블의 인덱스는 `CONCURRENTLY` 로 만들어 파일을 나누고 트랜잭션을 끄는 `.conf` 를 함께 둔다([인덱스 원칙](../CLE-PLAT/CLE-PLAT-DATA-INDEX.md#원칙)).
+- 추적 테이블의 인덱스는 `CONCURRENTLY` 로 만들어 파일을 나눈다([인덱스 원칙](../CLE-PLAT/CLE-PLAT-DATA-INDEX.md#원칙)).
 - 원문과 기준 개념은 이미 있는 `(session_id, id)` 인덱스로 읽는다.
 
 ## 묶음
@@ -321,7 +321,7 @@ POST 둘은 절차집의 하위 채널 `inbox` 에 하는 동작이다([명명 �
 
 ## 구현 위치
 
-- `codebase/backend/migrations/V164__sop_inbox_item.sql`, `codebase/backend/migrations/V165__sop_trace_event_unmatched_index.sql`, `codebase/backend/migrations/V165__sop_trace_event_unmatched_index.conf`
+- `codebase/backend/migrations/V164__sop_inbox_item.sql`, `codebase/backend/migrations/V165__sop_trace_event_unmatched_index.sql`
 - `codebase/backend/src/modules/sop/inbox/`: 컨트롤러, 조회, 묶기, 상태 변경, 다시 분류
 - `codebase/backend/src/modules/sop/runner/`: 개념 분류부터 절차 선택의 분류까지만 부르는 진입 함수. `routeMessage` 와 `selectProcedure` 의 판정을 함께 쓴다
 - `codebase/frontend/src/components/procedure-book/`: 「보강함」 탭

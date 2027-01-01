@@ -1,7 +1,7 @@
 # Flyway 마이그레이션 V번호 가드.
 #
 # 여러 PR 이 병렬로 진행될 때 같은 V번호 점유 / main 의 max(V) 보다 작거나
-# 같은 번호 / gap / .conf 페어 불일치를 PR 단계에서 fail-fast 로 검출한다.
+# 같은 번호 / gap / 설정 파일 이름 위반을 PR 단계에서 fail-fast 로 검출한다.
 # 정책 본문은 NERV 스펙 CLE-ENG-MIGRATION(DB 마이그레이션 규약).
 #
 # merge race (CI 통과 후 다른 PR 이 먼저 머지되어 base max 가 추월되는 경우)
