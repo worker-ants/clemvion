@@ -2,6 +2,11 @@ import type { Dict } from "../types";
 
 export const invitations: Dict["invitations"] = {
   title: "Invitations",
+  notification: {
+    title: "Workspace invitation",
+    withInviter: '{{inviterName}} invited you to the "{{workspaceName}}" workspace.',
+    withoutInviter: 'An admin invited you to the "{{workspaceName}}" workspace.',
+  },
   accept: {
     title: "Workspace invitation",
     message: "You've been invited to '{{workspace}}'",

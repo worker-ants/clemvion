@@ -2,19 +2,19 @@
 id: "CLE-OBS-NOTIFY-SETTINGS"
 title: "알림 — 알림 설정과 이메일"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-NOTIFY"]
 area: "CLE-OBS"
-content_hash: "a0f9eeb9d985ff0e6521a054d35528b152722309700f1b1dede9523fef9a9408"
+content_hash: "23a8e327f46a20f7dd5b7e758a7524975f6a96b7d67bb353d25d86782fb7b764"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-18ZV7W"
 source_paths: []
-mirror_sha256: "f525e17e001e9137674b81597c015f07ac841a0b21451b80f4e9916990df41fa"
-etag: "sha256-29fe5922253beb611471fed13cb50fd1ef6bbc3af512f9c40016931c36b665ca"
+mirror_sha256: "d312190ba5e47783d6848a3388c7dc34779ebbb2ff59810cf55ab14d6ae3b876"
+etag: "sha256-5ad102c1e7a0dd37e09717689fbd538e35459180064abf10463a12ddfb1b0e3a"
 ---
 ## 개요
 
@@ -152,9 +152,9 @@ e2e 는 매일 한 번 도는 작업을 기다릴 수 없다. 그래서 `POST /a
 기존 가입자(비멤버)를 팀에 초대하면 `WorkspaceInvitationsService.invite()` 가 이메일을 보낼 수 있는 발송 두 가지를 차례로 한다.
 
 1. `dispatchEmail` → `MailService.sendWorkspaceInvitationEmail`: **수락 토큰을 담은 초대 링크 이메일**. 제목은 `Clemvion - "<ws>" 워크스페이스 초대`, 버튼은 "초대 수락하기" 로 초대 가입 경로(`invitationToken` 쿼리 포함)를 가리킨다. 링크는 `/register?invitationToken=…` 이다. 이미 로그인한 기존 가입자는 수락 페이지로, 로그인하지 않은 기존 가입자는 로그인 뒤 수락 페이지로 간다([워크스페이스와 멤버 「초대 가입 화면」](../CLE-ACCT/CLE-ACCT-WS.md#초대-가입-화면), [미가입자 가입 경로](../CLE-ACCT/CLE-ACCT-WS.md#미가입자-가입-경로)).
-2. `dispatchTeamInviteNotification` → `team_invite` 알림 행: 벨(`in_app`)과, 채널이 `email`·`both` 면 `MailService.sendNotificationEmail`. 뒤쪽은 **토큰 없는 범용 알림 템플릿**이다. 제목은 알림 제목(`워크스페이스 초대`), 버튼은 "알림 보기" 로 `/dashboard` 를 가리킨다.
+2. `dispatchTeamInviteNotification` → `team_invite` 알림 행: 벨(`in_app`)과, 채널이 `email`·`both` 면 `MailService.sendNotificationEmail`. 뒤쪽은 **토큰 없는 범용 알림 템플릿**이다. 제목은 알림 행에 저장한 제목(영문 원문 `Workspace invitation`), 버튼은 "알림 보기" 로 `/dashboard` 를 가리킨다.
 
-알림 설정 표의 "팀 초대 = 인앱 + 이메일" 을 글자 그대로 읽어 알림 행을 `both` 로 보내면 기존 가입자는 **제목이 비슷한 이메일 2통**을 받는다. 두 번째(알림 이메일)는 수락 토큰이 없어 `/dashboard` 로만 안내하는 **기능이 더 약한** 쪽이라, 사용자가 그 이메일을 먼저 열면 수락 경로를 찾지 못해 헷갈린다.
+알림 설정 표의 "팀 초대 = 인앱 + 이메일" 을 글자 그대로 읽어 알림 행을 `both` 로 보내면 기존 가입자는 **같은 초대를 알리는 이메일 2통**을 받는다. 두 번째(알림 이메일)는 수락 토큰이 없어 `/dashboard` 로만 안내하는 **기능이 더 약한** 쪽이라, 사용자가 그 이메일을 먼저 열면 수락 경로를 찾지 못해 헷갈린다.
 
 **결정: 알림 행을 `in_app` 으로 낮춘다.** 채널별 책임을 나눈다.
 

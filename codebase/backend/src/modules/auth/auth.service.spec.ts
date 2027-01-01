@@ -121,6 +121,7 @@ describe('AuthService', () => {
             create: jest.fn(),
             update: jest.fn(),
             emailExists: jest.fn(),
+            deleteUnverifiedSignup: jest.fn(),
             incrementLoginAttempts: jest.fn(),
             resetLoginAttempts: jest.fn(),
             isLocked: jest.fn().mockResolvedValue(false),
@@ -321,6 +322,68 @@ describe('AuthService', () => {
       expect(createArg.emailVerifyToken).toMatch(/^[0-9a-f]{64}$/);
       // The mailed token hashes to the stored token — verify round-trip integrity.
       expect(sha256(mailedToken)).toBe(createArg.emailVerifyToken);
+    });
+
+    describe('인증 메일 발송이 실패하면 (REQ-SIGNIN-097)', () => {
+      const dto = {
+        name: 'Test',
+        email: 'test@example.com',
+        password: 'Test123!@#',
+      };
+      const mailError = new Error('smtp down');
+
+      beforeEach(() => {
+        usersService.emailExists.mockResolvedValue(false);
+        usersService.create.mockResolvedValue({
+          ...mockUser,
+          id: 'new-user-id',
+        } as User);
+        mailService.sendVerificationEmail.mockRejectedValue(mailError);
+        usersService.deleteUnverifiedSignup.mockResolvedValue(true);
+      });
+
+      it('방금 만든 계정을 이번에 저장한 토큰 해시로 지우고 발송 에러를 그대로 던진다', async () => {
+        await expect(service.register(dto)).rejects.toBe(mailError);
+
+        const [createArg] = usersService.create.mock.calls[0] as [
+          { emailVerifyToken: string },
+        ];
+        expect(usersService.deleteUnverifiedSignup.mock.calls).toEqual([
+          ['new-user-id', createArg.emailVerifyToken],
+        ]);
+      });
+
+      it('삭제까지 실패하면 로그를 남기고 발송 에러를 던진다', async () => {
+        usersService.deleteUnverifiedSignup.mockRejectedValue(
+          new Error('fk violation'),
+        );
+        const errorSpy = jest
+          .spyOn(
+            (service as unknown as { logger: { error: jest.Mock } }).logger,
+            'error',
+          )
+          .mockImplementation(() => undefined);
+
+        await expect(service.register(dto)).rejects.toBe(mailError);
+
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        const logged = String(errorSpy.mock.calls[0][0]);
+        expect(logged).toContain('new-user-id');
+        expect(logged).not.toContain(dto.email);
+      });
+    });
+
+    it('발송이 성공하면 계정을 지우지 않는다', async () => {
+      usersService.emailExists.mockResolvedValue(false);
+      usersService.create.mockResolvedValue(mockUser as User);
+
+      await service.register({
+        name: 'Test',
+        email: 'test@example.com',
+        password: 'Test123!@#',
+      });
+
+      expect(usersService.deleteUnverifiedSignup).not.toHaveBeenCalled();
     });
 
     it('should throw ConflictException for duplicate email', async () => {

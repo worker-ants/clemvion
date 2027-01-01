@@ -2,19 +2,19 @@
 id: "CLE-OBS-NOTIFY"
 title: "알림"
 type: "feature"
-version: 18
+version: 19
 status: "approved"
-requirements: ["REQ-NOTIFY-001", "REQ-NOTIFY-002", "REQ-NOTIFY-003", "REQ-NOTIFY-004", "REQ-NOTIFY-005", "REQ-NOTIFY-006", "REQ-NOTIFY-007", "REQ-NOTIFY-008", "REQ-NOTIFY-009", "REQ-NOTIFY-010", "REQ-NOTIFY-011", "REQ-NOTIFY-012", "REQ-NOTIFY-013", "REQ-NOTIFY-014", "REQ-NOTIFY-015", "REQ-NOTIFY-016", "REQ-NOTIFY-017", "REQ-NOTIFY-018", "REQ-NOTIFY-019", "REQ-NOTIFY-020", "REQ-NOTIFY-021", "REQ-NOTIFY-022", "REQ-NOTIFY-023", "REQ-NOTIFY-024", "REQ-NOTIFY-025", "REQ-NOTIFY-026", "REQ-NOTIFY-027", "REQ-NOTIFY-028", "REQ-NOTIFY-029", "REQ-NOTIFY-030", "REQ-NOTIFY-031", "REQ-NOTIFY-032", "REQ-NOTIFY-033", "REQ-NOTIFY-034", "REQ-NOTIFY-035", "REQ-NOTIFY-036", "REQ-NOTIFY-037", "REQ-NOTIFY-038", "REQ-NOTIFY-039", "REQ-NOTIFY-040", "REQ-NOTIFY-041", "REQ-NOTIFY-042", "REQ-NOTIFY-043", "REQ-NOTIFY-044", "REQ-NOTIFY-045", "REQ-NOTIFY-046", "REQ-NOTIFY-047", "REQ-NOTIFY-048", "REQ-NOTIFY-049", "REQ-NOTIFY-050", "REQ-NOTIFY-051", "REQ-NOTIFY-052", "REQ-NOTIFY-053", "REQ-NOTIFY-054", "REQ-NOTIFY-055", "REQ-NOTIFY-056", "REQ-NOTIFY-057", "REQ-NOTIFY-058", "REQ-NOTIFY-059", "REQ-NOTIFY-060", "REQ-NOTIFY-061"]
+requirements: ["REQ-NOTIFY-001", "REQ-NOTIFY-002", "REQ-NOTIFY-003", "REQ-NOTIFY-004", "REQ-NOTIFY-005", "REQ-NOTIFY-006", "REQ-NOTIFY-007", "REQ-NOTIFY-008", "REQ-NOTIFY-009", "REQ-NOTIFY-010", "REQ-NOTIFY-011", "REQ-NOTIFY-012", "REQ-NOTIFY-013", "REQ-NOTIFY-014", "REQ-NOTIFY-015", "REQ-NOTIFY-016", "REQ-NOTIFY-017", "REQ-NOTIFY-018", "REQ-NOTIFY-019", "REQ-NOTIFY-020", "REQ-NOTIFY-021", "REQ-NOTIFY-022", "REQ-NOTIFY-023", "REQ-NOTIFY-024", "REQ-NOTIFY-025", "REQ-NOTIFY-026", "REQ-NOTIFY-027", "REQ-NOTIFY-028", "REQ-NOTIFY-029", "REQ-NOTIFY-030", "REQ-NOTIFY-031", "REQ-NOTIFY-032", "REQ-NOTIFY-033", "REQ-NOTIFY-034", "REQ-NOTIFY-035", "REQ-NOTIFY-036", "REQ-NOTIFY-037", "REQ-NOTIFY-038", "REQ-NOTIFY-039", "REQ-NOTIFY-040", "REQ-NOTIFY-041", "REQ-NOTIFY-042", "REQ-NOTIFY-043", "REQ-NOTIFY-044", "REQ-NOTIFY-045", "REQ-NOTIFY-046", "REQ-NOTIFY-047", "REQ-NOTIFY-048", "REQ-NOTIFY-049", "REQ-NOTIFY-050", "REQ-NOTIFY-051", "REQ-NOTIFY-052", "REQ-NOTIFY-053", "REQ-NOTIFY-054", "REQ-NOTIFY-055", "REQ-NOTIFY-056", "REQ-NOTIFY-057", "REQ-NOTIFY-058", "REQ-NOTIFY-059", "REQ-NOTIFY-060", "REQ-NOTIFY-061", "REQ-NOTIFY-062"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "90c8db1d49a2b2135e04f4855efa7c96d0222dd42922fdaab49f15a1d39dc2fe"
+content_hash: "0b416ce8fcde0879e115041d5d286d5b7b6e31077dea10a99aade8cbf68835f6"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-18ZV7W"
 source_paths: ["spec/1-data-model.md", "spec/2-navigation/9-user-profile.md", "spec/2-navigation/_layout.md", "spec/data-flow/8-notifications.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "90ffe0e34ef39107922d22c770d2ab04a6b48fdae48b6b2f7b94bbfe663dda7f"
-etag: "sha256-77c5707966625b9bbb56eb51083cec02eb1eb2bd551f1ab65778dd5ea58593a8"
+mirror_sha256: "eb39caa6448f66665e9a0e62a8953ab3eefb612b1093da432b63ca8457c8f41d"
+etag: "sha256-a205d9b735f81baeb30d95a92df22a99402dc6b5859a034be75d2d19086cace9"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/data-flow/8-notifications.md`, `spec/2-navigation/9-user-profile.md`, `spec/2-navigation/_layout.md`, `spec/data-flow/9-observability.md`, `spec/1-data-model.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -98,12 +98,13 @@ etag: "sha256-77c5707966625b9bbb56eb51083cec02eb1eb2bd551f1ab65778dd5ea58593a8"
 - REQ-NOTIFY-059 IF 알림 규칙에 유형과 맞지 않는 대상이나 현재 워크스페이스에 없는 절차집을 지정하면 THE SYSTEM SHALL 400 `VALIDATION_ERROR` 로 거부한다
 - REQ-NOTIFY-060 IF 생성 · 수정 요청의 평가 기간 길이가 0 이거나 SOP 유형 규칙에서 7일보다 길면 THE SYSTEM SHALL 400 `VALIDATION_ERROR` 로 거부한다
 - REQ-NOTIFY-061 WHEN 절차집을 지우면 THE SYSTEM SHALL 그 절차집으로 좁힌 알림 규칙도 함께 지운다
+- REQ-NOTIFY-062 WHEN 벨에 문구 코드가 있는 초대 알림을 보이면 THE SYSTEM SHALL 제목과 본문을 화면의 현재 언어로 보인다
 
 ## 하위 문서
 
 | 문서 | 맡는 내용 | 요구사항 |
 | --- | --- | --- |
-| [알림 — 벨 · 읽음과 닫기 · API · 데이터](CLE-OBS-NOTIFY-INBOX.md) | 벨과 팝오버, 딥링크, 읽음과 닫기, 알림 API, `Notification` 엔티티, 외부 의존 | REQ-NOTIFY-013, 014, 016 ~ 031 |
+| [알림 — 벨 · 읽음과 닫기 · API · 데이터](CLE-OBS-NOTIFY-INBOX.md) | 벨과 팝오버, 딥링크, 읽음과 닫기, 알림 API, `Notification` 엔티티, 외부 의존 | REQ-NOTIFY-013, 014, 016 ~ 031, 062 |
 | [알림 — 알림 설정과 이메일](CLE-OBS-NOTIFY-SETTINGS.md) | 유형별 인앱 · 이메일 토글과 채널 계산, 일일 요약, 수신 거부 링크, 알림 설정 화면, 팀 초대 이메일의 책임 | REQ-NOTIFY-011, 032 ~ 038, 053, 054 |
 | [알림 — 알림 규칙](CLE-OBS-NOTIFY-RULES.md) | 화면·API·평가와 `AlertRule` 엔티티 | REQ-NOTIFY-039 ~ 051, 055 ~ 061 |
 

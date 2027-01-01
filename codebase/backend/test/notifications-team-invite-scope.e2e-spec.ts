@@ -35,6 +35,7 @@ describe('Notifications — team_invite 는 워크스페이스 조건 밖에서 
   let invitee: { userId: string; email: string; accessToken: string };
   let inviteeAuth: { Authorization: string };
   let teamWorkspaceId: string;
+  let teamWorkspaceName: string;
   let otherTeamWorkspaceId: string;
   let personalWorkspaceId: string;
   let inviteNotificationId: string;
@@ -82,10 +83,11 @@ describe('Notifications — team_invite 는 워크스페이스 조건 밖에서 
     invitee = await registerAndLogin(BASE_URL, uniqueEmail('ninv-invitee'), db);
     inviteeAuth = { Authorization: `Bearer ${invitee.accessToken}` };
 
+    teamWorkspaceName = uniqueName('ninv-team');
     teamWorkspaceId = await createTeamWorkspace(
       BASE_URL,
       ownerToken,
-      uniqueName('ninv-team'),
+      teamWorkspaceName,
     );
 
     const personal = await db.query<{ id: string }>(
@@ -138,6 +140,21 @@ describe('Notifications — team_invite 는 워크스페이스 조건 밖에서 
     expect(ids).toContain(inviteNotificationId);
     expect(ids).not.toContain(foreignNotificationId);
     expect(await unreadCount(personalWorkspaceId)).toBe(1);
+  });
+
+  it('초대 알림에는 문구 코드와 끼울 값이 실리고 다른 유형은 둘 다 null 이다 (CLE-T-18ZV7W)', async () => {
+    const rows = await list(otherTeamWorkspaceId);
+    const invite = rows.find((n) => n.id === inviteNotificationId);
+    expect(invite).toMatchObject({
+      title: 'Workspace invitation',
+      messageCode: 'team-invite:with-inviter',
+      messageParams: {
+        inviterName: expect.any(String),
+        workspaceName: teamWorkspaceName,
+      },
+    });
+    const foreign = rows.find((n) => n.id === foreignNotificationId);
+    expect(foreign).toMatchObject({ messageCode: null, messageParams: null });
   });
 
   it('다른 유형의 알림은 그 알림의 워크스페이스에서만 보인다', async () => {
