@@ -119,6 +119,7 @@ class WarnIfCommittedWorkIsMissingTest(unittest.TestCase):
                     def boom(*a, **k):
                         raise """ + exc + """
                     orch._git = boom
+                    orch._git_probe._run_git_raw = boom
                     buf = io.StringIO()
                     with contextlib.redirect_stderr(buf):
                         resolved = orch._default_branch_ref()
@@ -186,62 +187,167 @@ class DefaultPathIsWiredTest(unittest.TestCase):
         self.assertEqual(self._calls(None, staged=True), 0)
 
 
-class ScopeFlagDiscardingFilesIsAnnouncedTest(unittest.TestCase):
-    """`--branch … --files <paths>` throws the paths away. Say so.
+class ScopeFlagWithPathsIsRefusedTest(unittest.TestCase):
+    """`--branch … <paths>` used to throw the paths away. Now it is refused.
 
-    The scope flags are an if/elif chain, so a scope flag makes `--files`
-    unreachable. It used to be silent, and it cost round 6 of this very branch:
-    after committing, `--branch` is needed for the diff base, so
-    `--branch origin/main --files <sources>` is the natural command — the file
-    list was dropped, the branch diff turned out to be the *previous* round's
-    committed review artifacts, and fourteen reviewers read `.md` reports
-    instead of the code and found nothing. A reviewer noticed the changeset;
-    the tool never said a word.
+    The scope flags are an if/elif chain, so a scope flag made the paths unreachable. It
+    cost a whole review round: after committing, `--branch` is needed for the diff base, so
+    `--branch origin/main --files <sources>` is the natural command, the list was dropped,
+    and fourteen reviewers read the previous round's `.md` reports instead of the code.
+    A stderr notice came first; NERV Task `CLE-T-3F9C38` made it an argparse error.
+
+    Runs the real CLI in a repository of its own, so an accepted command makes a session.
     """
 
-    def _stderr(self, **flags):
-        return run_in_orchestrator(
-            """
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.repo = _harness.make_temp_git_repo(os.path.join(self.tmp, "r"))
+        (self.repo / "a.py").write_text("x = 1\n", encoding="utf-8")
+        (self.repo / "b.py").write_text("y = 1\n", encoding="utf-8")
+        # Accepted commands write their session here, as the real repository's .gitignore expects.
+        (self.repo / ".git" / "info").mkdir(exist_ok=True)
+        (self.repo / ".git" / "info" / "exclude").write_text(".review/\n", encoding="utf-8")
+
+    def _cli(self, *args):
+        return subprocess.run([sys.executable, str(ORCH), "--prepare", *args], cwd=str(self.repo),
+                              capture_output=True, text=True, timeout=60)
+
+    def test_a_scope_flag_with_paths_is_refused(self):
+        for scope in (["--branch", "main"], ["--commit", "HEAD"], ["--range", "HEAD~1..HEAD"], ["--staged"]):
+            for argv in ([*scope, "a.py"], ["a.py", *scope], [*scope, "--files", "a.py", "b.py"]):
+                with self.subTest(argv=argv):
+                    r = self._cli(*argv)
+                    self.assertEqual(r.returncode, 2, r.stderr)
+                    self.assertIn("not allowed with", r.stderr)
+                    self.assertIn(scope[0], r.stderr)
+                    self.assertEqual(r.stdout, "")
+
+    def test_two_scope_flags_are_refused(self):
+        self.assertEqual(self._cli("--branch", "main", "--commit", "HEAD").returncode, 2)
+
+    def test_paths_split_by_an_option_are_not_dropped_in_silence(self):
+        r = self._cli("a.py", "--route", "all", "b.py")
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("b.py", r.stderr)
+
+    def test_paths_alone_and_a_scope_flag_alone_still_work(self):
+        for argv, files in ((["a.py", "b.py"], ["a.py", "b.py"]), (["--files", "a.py"], ["a.py"]),
+                            (["--commit", "HEAD"], [".gitkeep"]), ([], ["a.py", "b.py"])):
+            with self.subTest(argv=argv):
+                r = self._cli(*argv)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                if files == [".gitkeep"]:
+                    continue  # an empty file: nothing to compare beyond "accepted"
+                with open(os.path.join(r.stdout.strip(), "meta.json"), encoding="utf-8") as f:
+                    self.assertEqual(sorted(x["file_path"] for x in json.load(f)["files"]), files)
+
+
+class DirectoryArgumentHonoursGitignoreTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def _list(self, cwd, path):
+        return run_in_orchestrator("""
+            import os
+            os.chdir(ARG["cwd"])
+            buf = io.StringIO()
+            with contextlib.redirect_stderr(buf):
+                files = orch.get_directory_files(ARG["path"])
+            emit([sorted(files), buf.getvalue()])
+            """, {"cwd": str(cwd), "path": path})
+
+    def _write(self, base, *names):
+        for n in names:
+            p = os.path.join(str(base), n)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("x\n")
+
+    def test_ignored_files_are_left_out_and_untracked_ones_stay(self):
+        repo = _harness.make_temp_git_repo(os.path.join(self.tmp, "r"))
+        self._write(repo, "src/tracked.ts", "src/한글 이름.ts", "src/node_modules/dep.js", "other/x.ts")
+        (repo / ".gitignore").write_text("node_modules/\n", encoding="utf-8")
+        _harness.git_in(repo, "add", "src/tracked.ts")
+        self.assertEqual(self._list(repo, "src"), [["src/tracked.ts", "src/한글 이름.ts"], ""])
+
+    def test_a_wholly_ignored_directory_says_so(self):
+        repo = _harness.make_temp_git_repo(os.path.join(self.tmp, "r"))
+        self._write(repo, "dist/out.js")
+        (repo / ".gitignore").write_text("dist/\n", encoding="utf-8")
+        files, err = self._list(repo, "dist")
+        self.assertEqual(files, [])
+        self.assertIn("dist", err)
+
+    def test_a_git_failure_inside_a_repository_does_not_fall_back_to_a_walk(self):
+        repo = _harness.make_temp_git_repo(os.path.join(self.tmp, "r"))
+        self._write(repo, "dist/out.js")
+        (repo / ".git" / "index").write_bytes(b"broken")
+        with self.assertRaisesRegex(AssertionError, "git ls-files"):
+            self._list(repo, "dist")
+
+    def test_outside_a_repository_it_still_lists(self):
+        self._write(self.tmp, "plain/a.ts")
+        plain = os.path.join(self.tmp, "plain")
+        self.assertEqual(self._list(self.tmp, plain)[0], [os.path.join(plain, "a.ts")])
+
+
+class ListedPathsAlsoWarnTest(unittest.TestCase):
+    """A typed list misses committed work in two ways, and both are announced."""
+
+    def _stderr(self, files, branch_files):
+        return run_in_orchestrator("""
             import argparse
-            a = argparse.Namespace(commit=None, range=None, branch=None,
-                                   files=[], staged=False)
-            for k, v in ARG.items():
-                setattr(a, k, v)
-            orch.get_git_branch_diff_files = lambda b: []
-            orch.get_git_commit_files = lambda c: []
-            orch.get_git_range_files = lambda r: []
-            orch.get_git_commit_diff = lambda c, f: ""
-            orch.get_file_at_commit = lambda c, f: ""
+            orch._default_branch_ref = lambda: "origin/main"
+            orch.get_git_branch_diff_files = lambda b: ARG["branch"]
+            a = argparse.Namespace(commit=None, range=None, branch=None, staged=False,
+                                   files=ARG["files"])
+            buf = io.StringIO()
+            with contextlib.redirect_stderr(buf):
+                infos = orch.collect_change_infos(a, {"skip_extensions": []})
+            emit([buf.getvalue(), [i["file_path"] for i in infos]])
+            """, {"files": files, "branch": branch_files})
+
+    def test_changed_files_nobody_listed(self):
+        err, files = self._stderr(["PROJECT.md"], ["codebase/a.ts", "codebase/b.ts"])
+        self.assertIn("2개가 리뷰에서 빠집니다", err)
+        self.assertIn("codebase/a.ts", err)
+        self.assertNotIn("이미 커밋한 변경", err)
+        self.assertEqual(files, ["PROJECT.md"], "경고만 하고 대상은 넓히지 않는다")
+
+    def test_listed_files_whose_change_is_already_committed(self):
+        for path in ("PROJECT.md", "./PROJECT.md", str(REPO_ROOT / "PROJECT.md")):
+            with self.subTest(path=path):
+                err, _ = self._stderr([path], ["PROJECT.md"])
+                self.assertIn("1개는 이 브랜치가 origin/main 대비 이미 커밋한 변경", err)
+                self.assertNotIn("리뷰에서 빠집니다", err)
+
+    def test_silent_when_the_branch_has_committed_nothing(self):
+        self.assertEqual(self._stderr(["PROJECT.md"], [])[0], "")
+
+
+class OnlyReviewReportsTest(unittest.TestCase):
+    """Reviewers handed only earlier reports answer "Critical 0" about unseen code."""
+
+    def _stderr(self, files):
+        return run_in_orchestrator("""
+            import argparse
+            orch.get_git_range_files = lambda r: ARG
+            orch.get_git_range_diff = lambda r, f: "x"
+            a = argparse.Namespace(commit=None, range="a..b", branch=None, staged=False, files=[])
             buf = io.StringIO()
             with contextlib.redirect_stderr(buf):
                 orch.collect_change_infos(a, {"skip_extensions": []})
             emit(buf.getvalue())
-            """,
-            flags,
-        )
+            """, files)
 
-    def test_branch_plus_files_says_which_paths_were_dropped(self):
-        err = self._stderr(branch="origin/main", files=["a.py", "b.py"])
-        self.assertIn("--files IGNORED", err)
-        self.assertIn("2 path(s)", err)
-        self.assertIn("a.py", err)
-        self.assertIn("--branch", err, "must name the flag that won")
-
-    def test_commit_and_range_win_the_same_way(self):
-        for flag, value in (("commit", "abc123"), ("range", "a..b")):
-            with self.subTest(flag=flag):
-                err = self._stderr(files=["a.py"], **{flag: value})
-                self.assertIn("--files IGNORED", err)
-                self.assertIn(f"--{flag}", err)
-
-    def test_silent_when_files_is_the_mode_actually_used(self):
-        """No scope flag — the paths are honoured, so there is nothing to warn
-        about. A warning that fires when nothing was lost is how a real one
-        gets ignored."""
-        self.assertNotIn("IGNORED", self._stderr(files=["a.py"]))
-
-    def test_silent_when_a_scope_flag_comes_without_files(self):
-        self.assertNotIn("IGNORED", self._stderr(branch="origin/main"))
+    def test_warns_only_when_every_file_is_a_report(self):
+        reports = ["review/code/2026/08/07/x/SUMMARY.md", "./.review/code/y/security.md"]
+        self.assertIn("2개가 모두 리뷰 산출물", self._stderr(reports))
+        for files in ([*reports, "codebase/a.ts"], ["codebase/review/a.ts"], ["reviewers.md"], []):
+            with self.subTest(files=files):
+                self.assertNotIn("리뷰 산출물", self._stderr(files))
 
 
 if __name__ == "__main__":
