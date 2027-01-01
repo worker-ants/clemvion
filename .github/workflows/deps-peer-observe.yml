@@ -21,6 +21,7 @@
 # frozen 은 재해소를 하지 않으므로 peer 가 계산되지 않는다. 실측(2026-08-28): fresh
 # 체크아웃 + `--frozen-lockfile --strict-peer-dependencies` → **exit 0, 보고 0건**.
 # 같은 상태에서 lockfile 을 지우고 재해소하면 **exit 1, 2건**. 그 차이가 이 잡의 존재 이유다.
+# 스크립트는 lockfile 없이 한 번, 지금 lockfile 의 버전을 유지한 채 한 번 재해소한다.
 #
 # 상세 근거·수용 등재부·해제 조건은 `scripts/check-unmet-peers.py` docstring 이 SoT 다 —
 # 여기서 중복 기재하지 않는다.
@@ -49,7 +50,7 @@ jobs:
   unmet-peers:
     name: 미충족 peer 관측 (비-frozen 재해소)
     runs-on: ubuntu-latest
-    # 해소가 ~2,000 패키지다. 로컬 실측 ~40s 였고 러너·레지스트리 지연을 얹어 넉넉히 준다.
+    # 해소가 ~2,000 패키지이고 두 번 돈다. 로컬 실측 한 번에 ~40s 였고 러너·레지스트리 지연을 얹어 넉넉히 준다.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -65,6 +66,6 @@ jobs:
       - name: Install PyYAML
         run: pip install "pyyaml>=6,<7"
       # 매니페스트만 저장소 밖 임시 디렉터리로 복사해 그곳에서 재해소한다. 저장소의 lockfile 은
-      # 건드리지 않는다(NERV Task `CLE-T-DDA7V4`, 스크립트 `resolve_fresh` docstring 참조).
+      # 건드리지 않는다(NERV Task `CLE-T-DDA7V4`, 스크립트 `_resolve` docstring 참조).
       - name: Check unmet peers
         run: python3 scripts/check-unmet-peers.py
