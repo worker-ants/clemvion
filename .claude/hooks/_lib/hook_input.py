@@ -1,20 +1,15 @@
 """Hook input — the JSON a hook receives on stdin, and the directory it names.
 
-Consumed by the three default-branch hooks:
-  - .claude/hooks/guard_default_branch_edit.py    (PreToolUse, Write/Edit)
-  - .claude/hooks/guard_default_branch_bash.py    (PreToolUse, Bash)
-  - .claude/hooks/guard_default_branch_prompt.py  (UserPromptSubmit)
+Every hook in `.claude/hooks/` reads its input with `read_payload`, and the ones that judge a
+directory (`guard_default_branch_{edit,bash,prompt}`, `guard_nerv_owned_paths`,
+`normalize_worktree_branch`, `guard_review_before_push`) take it from `payload_cwd`.
+`test_default_branch_guard_hook_cwd.py` keeps a hook from growing its own copy again.
 
-The NERV draft hooks (`guard_spec_body_size.py`, `guard_spec_heading_date.py`) read their
-input with `read_payload` too.
-
-These two rules lived as a ten-line `_read_payload` copied byte for byte into each of the
-three hooks and a `hook_cwd` in `branch_guard`. A rule about what the harness sends is not
-a rule about the default branch, so it sits here and `branch_guard` keeps only the policy.
-Four other hooks (`guard_nerv_owned_paths`, `normalize_worktree_branch`,
-`guard_review_before_push`, `lint_mermaid_posttooluse`) still carry their own
-`_read_payload` with a different body; moving them is a separate change (NERV Task
-`CLE-T-9XNXHD`).
+These two rules lived as a `_read_payload` copied into each hook. The copies had drifted: four of
+them crashed on bytes that are not UTF-8, three of those on JSON that is not an object, and they
+handed a `cwd` that no longer exists to git (NERV Tasks `CLE-T-QY5AZ3`, `CLE-T-9XNXHD`). A rule
+about what the harness sends is not a rule about the default branch, so it sits here and
+`branch_guard` keeps only the policy.
 """
 
 from __future__ import annotations
@@ -47,9 +42,9 @@ def payload_cwd(payload) -> str | None:
     """The directory a hook should judge: the input's `cwd` when it names an existing directory by an
     absolute path, else None.
 
-    None makes `branch_guard.evaluate()` fall back to `os.getcwd()`, the behaviour before hooks
-    read their input. Kept in one place so the three default-branch hooks cannot drift on what
-    counts as a usable `cwd`.
+    On None the caller uses the process directory (`branch_guard.evaluate()` does so itself, the
+    other hooks write `or os.getcwd()`), the behaviour before hooks read their input. Kept in one
+    place so the hooks cannot drift on what counts as a usable `cwd`.
 
     **A `cwd` that cannot be judged is treated like no `cwd` at all**, so the answer is the process
     directory's, which is the main checkout. That covers a value that is not a string, an empty

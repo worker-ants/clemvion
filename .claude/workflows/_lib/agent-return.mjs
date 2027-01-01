@@ -131,6 +131,7 @@ export {
   DELIM,
   REPORT_RETURN_CONTRACT,
   parseAgentReturn,
+  reportWeight,
   usable,
   needsFileCheck,
   inlineReports,

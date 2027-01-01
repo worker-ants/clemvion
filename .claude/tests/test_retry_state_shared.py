@@ -131,7 +131,7 @@ class AtomicWriteTest(unittest.TestCase):
         rs = self._lib()
         f = os.path.join(self._tmpdir(), "_retry_state.json")
         rs.save_state(f, {"good": True})
-        with mock.patch.object(rs.json, "dump", side_effect=RuntimeError("disk")):
+        with mock.patch.object(rs.os, "replace", side_effect=RuntimeError("disk")):
             with self.assertRaises(RuntimeError):
                 rs.save_state(f, {"bad": True})
         self.assertEqual(json.load(open(f, encoding="utf-8")), {"good": True})
@@ -262,11 +262,11 @@ class FatalSurvivesALostUpdateTest(unittest.TestCase):
         self._quietly(rs.apply_status_update, sess, "a", "fatal", None)
         self.assertTrue(os.path.isfile(sentinel))
 
-        # A later retry that no longer judges it fatal must take the record with
-        # it, or the sentinel resurrects a fatal the caller has withdrawn.
+        # A later retry that no longer judges it fatal must withdraw the record,
+        # or the sentinel resurrects a fatal the caller has taken back.
         self._quietly(rs.apply_status_update, sess, "a", "rate_limit", None)
-        self.assertFalse(os.path.exists(sentinel))
-        state = self._state(sess)
+        self.assertEqual(rs.fatal_on_disk(sess, ["a"]), {"a": False})
+        state, _ = rs.reconcile_state_with_disk(sess)
         self.assertEqual(state["agents_fatal"], [])
         self.assertIn("a", state["agents_pending"])
 
@@ -338,93 +338,89 @@ class FatalSurvivesALostUpdateTest(unittest.TestCase):
                          "sentinel 이 save_state 이후에 쓰였다 — JSON 쓰기가 유실되면 "
                          "복구할 증거가 남지 않는다")
 
-    def test_two_overlapping_updates_for_the_SAME_agent_lose_the_fatal(self):
-        """CANARY — a second direction the sentinel does not cover.
+    def _overlap(self, rs, sess, *, outer: str, inner: str, agent: str = "x"):
+        """`outer` 갱신이 상태를 읽은 직후 같은 agent 의 `inner` 갱신이 끝까지 돈다.
 
-        Distinct from the clear-direction canary below: there a demotion is lost
-        and the fatal wrongly persists; here a fatal is *established* and then a
-        concurrent update for the SAME agent name erases it from both records —
-        `_record_fatal` clears unconditionally from its own `status`, knowing
-        nothing about the writer that just ran, and the stale snapshot then drops
-        it from JSON too. The union finds no evidence on either side.
-
-        Not a regression: the JSON-only version lost it identically. And it needs
-        two overlapping `--update` calls for one agent, which the documented flow
-        does not produce (one agent invocation → one update). Pinned so the gap
-        is recorded rather than rediscovered, and because the interleaving is
-        narrow enough to get wrong — a first probe of this scenario interrupted
-        at `save_state` and reproduced nothing, because the window is between
-        `load_state` and `_record_fatal`.
+        창은 `load_state` 와 표식 기록 사이다. `save_state` 에서 끼어들면 아무것도 재현되지 않는다.
         """
-        rs = self._lib()
-        sess = self._session(names=("x",))
-        original_load = rs.load_state
-        interrupted = []
+        original_load, interrupted = rs.load_state, []
 
-        def load_then_let_the_fatal_writer_finish(session_dir):
+        def load_then_let_the_other_writer_finish(session_dir):
             result = original_load(session_dir)
             if not interrupted:
                 interrupted.append(True)
-                self._quietly(rs.apply_status_update, sess, "x", "fatal", None)
+                self._quietly(rs.apply_status_update, sess, agent, inner, None)
             return result
 
-        rs.load_state = load_then_let_the_fatal_writer_finish
+        rs.load_state = load_then_let_the_other_writer_finish
         try:
-            self._quietly(rs.apply_status_update, sess, "x", "rate_limit", None)
+            self._quietly(rs.apply_status_update, sess, agent, outer, None)
         finally:
             rs.load_state = original_load
         self.assertTrue(interrupted, "인터리빙이 일어나지 않았다 — 이 테스트는 헛돈다")
 
-        self.assertFalse(os.path.exists(os.path.join(sess, "_fatal", "x")))
-        state, _ = rs.reconcile_state_with_disk(sess)
-        self.assertEqual(
-            state["agents_fatal"], [],
-            "같은 agent 동시 갱신이 닫혔다면 이 단언을 뒤집고 docstring 을 함께 고칠 것",
-        )
+    def test_overlapping_updates_for_the_SAME_agent_keep_the_fatal(self):
+        """겹친 갱신은 자기가 시작할 때 본 fatal 만 해제한다(NERV Task `CLE-T-ZD04XM`).
 
-    def test_clearing_fatal_is_still_unprotected_against_a_lost_update(self):
-        """CANARY — pins what this change did NOT close, so it stays a fact.
-
-        The sentinel gives positive evidence of BECOMING fatal. Ceasing to be
-        fatal leaves only the sentinel's absence, and `reconcile_state_with_disk`
-        unions JSON with the sentinels on purpose (sessions committed before
-        `_fatal/` existed must keep their fatals). So a lost "no longer fatal"
-        write leaves stale JSON that the union revives.
-
-        Not a regression — the JSON-only version read the same stale state and
-        behaved identically. Asserted rather than left implicit so that the
-        asymmetry is a recorded fact, and so the day someone closes it (a
-        `_cleared/` marker, or mtime comparison) this test flips and says so.
+        전에는 나중 갱신이 그사이 확립된 fatal 을 표식과 JSON 양쪽에서 지웠다.
         """
         rs = self._lib()
-        sess = self._session(agents_fatal=["a"], agents_pending=["b"])
-        self.assertTrue(  # vacuity: `a` really starts out fatal
-            "a" in self._state(sess)["agents_fatal"])
-        self._quietly(rs.apply_status_update, sess, "a", "fatal", None)
+        for first_fatal in (False, True):
+            with self.subTest(already_fatal=first_fatal):
+                sess = self._session(names=("x",))
+                if first_fatal:  # 본 fatal 은 해제하되 그 뒤에 새로 난 fatal 은 남는다
+                    self._quietly(rs.apply_status_update, sess, "x", "fatal", None)
+                self._overlap(rs, sess, outer="rate_limit", inner="fatal")
+                self.assertEqual(self._state(sess)["agents_fatal"], [], "JSON 이 낡지 않아 전제가 깨졌다")
+                state, _ = rs.reconcile_state_with_disk(sess)
+                self.assertEqual((state["agents_fatal"], state["agents_pending"]), (["x"], []))
 
-        # A retry demotes `a`, and a concurrent writer's stale copy lands last.
-        original_save = rs.save_state
-        interrupted = []
+    def test_a_clear_survives_a_lost_update(self):
+        """해제도 디스크에 증거를 남긴다. 낡은 JSON 이 나중에 덮어도 fatal 이 되살아나지 않는다.
 
-        def save_once_interrupted(state_file, state):
-            if not interrupted:
-                interrupted.append(True)
-                self._quietly(rs.apply_status_update, sess, "a", "rate_limit", None)
-            return original_save(state_file, state)
+        표식이 있는 fatal 과, 표식이 생기기 전 세션처럼 JSON 에만 있는 fatal 을 모두 본다.
+        """
+        rs = self._lib()
+        for with_sentinel in (True, False):
+            with self.subTest(with_sentinel=with_sentinel):
+                sess = self._session(agents_fatal=["a"], agents_pending=["b"])
+                if with_sentinel:
+                    self._quietly(rs.apply_status_update, sess, "a", "fatal", None)
+                original_save, interrupted = rs.save_state, []
 
-        rs.save_state = save_once_interrupted
-        try:
-            self._quietly(rs.apply_status_update, sess, "b", "rate_limit", None)
-        finally:
-            rs.save_state = original_save
+                def save_once_interrupted(state_file, state):
+                    if not interrupted:
+                        interrupted.append(True)
+                        self._quietly(rs.apply_status_update, sess, "a", "rate_limit", None)
+                    return original_save(state_file, state)
 
-        self.assertFalse(os.path.exists(os.path.join(sess, "_fatal", "a")),
-                         "sentinel 은 지워졌어야 한다 — 그게 이 시나리오의 전제다")
-        state, _ = rs.reconcile_state_with_disk(sess)
-        self.assertEqual(
-            state["agents_fatal"], ["a"],
-            "해제 방향이 닫혔다면 이 단언을 뒤집고 docstring 을 함께 고칠 것",
-        )
+                rs.save_state = save_once_interrupted
+                try:
+                    self._quietly(rs.apply_status_update, sess, "b", "rate_limit", None)
+                finally:
+                    rs.save_state = original_save
+
+                self.assertEqual(self._state(sess)["agents_fatal"], ["a"], "JSON 이 낡지 않아 전제가 깨졌다")
+                state, _ = rs.reconcile_state_with_disk(sess)
+                self.assertEqual(state["agents_fatal"], [])
+                self.assertIn("a", state["agents_pending"])
+
+    def test_fatal_again_after_a_clear_is_fatal(self):
+        """해제 표식은 그때 본 fatal 하나만 무효로 한다. 남은 표식이 다음 fatal 까지 가리면 안 된다."""
+        rs = self._lib()
+        sess = self._session()
+        for status, expected in (("fatal", ["a"]), ("rate_limit", []), ("fatal", ["a"]), ("rate_limit", [])):
+            self._quietly(rs.apply_status_update, sess, "a", status, None)
+            state, _ = rs.reconcile_state_with_disk(sess)
+            self.assertEqual(state["agents_fatal"], expected, status)
+
+    def test_an_update_with_no_fatal_to_withdraw_leaves_no_marker(self):
+        """보통의 재시도는 표식을 만들지 않는다. 표식이 있으면 JSON 의 기록을 이기기 때문이다."""
+        rs = self._lib()
+        sess = self._session()
+        self._quietly(rs.apply_status_update, sess, "a", "rate_limit", None)
+        self.assertEqual(rs.fatal_on_disk(sess, ["a"]), {})
+        self.assertFalse(os.path.exists(os.path.join(sess, "_cleared")))
 
     def test_the_sentinel_write_is_advisory(self):
         """An unwritable session dir must degrade to the old behaviour, not fail

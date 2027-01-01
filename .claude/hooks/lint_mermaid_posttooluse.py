@@ -29,7 +29,6 @@ installed yet we fail open — the SessionStart bootstrap installs them.
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import subprocess
@@ -50,6 +49,12 @@ except Exception:
     traceback.print_exc(file=sys.stderr)
     is_ready = None  # type: ignore[assignment]
 
+try:
+    from hook_input import read_payload  # noqa: E402
+except Exception:
+    traceback.print_exc(file=sys.stderr)
+    sys.exit(0)  # without the input there is nothing to lint — fail open
+
 MARKDOWN_EXTS = (".md", ".markdown", ".mdx")
 FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*mermaid\b", re.IGNORECASE | re.MULTILINE)
 _NODE_TIMEOUT = 20.0  # seconds; a hung linter must never wedge PostToolUse
@@ -57,16 +62,6 @@ _NODE_TIMEOUT = 20.0  # seconds; a hung linter must never wedge PostToolUse
 # partial node_modules that still carried bootstrap's marker, so is_ready()
 # passed). It is NOT a parse error — fail open, same as the not-ready branch.
 _EXIT_TOOLING_BROKEN = 3
-
-
-def _read_payload() -> dict:
-    raw = sys.stdin.read()
-    if not raw.strip():
-        return {}
-    try:
-        return json.loads(raw)
-    except json.JSONDecodeError:
-        return {}
 
 
 def _target_path(payload: dict) -> str | None:
@@ -101,7 +96,7 @@ def _resolve_tool_dir(near: str) -> str | None:
 
 
 def main() -> int:
-    payload = _read_payload()
+    payload = read_payload()
     target = _target_path(payload)
     if not target or not target.lower().endswith(MARKDOWN_EXTS):
         return 0

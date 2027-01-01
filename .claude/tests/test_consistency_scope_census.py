@@ -1,6 +1,6 @@
 """`--impl-done` head census — telling "the diff was cut" from "there is no diff".
 
-The implementation diff is a *named chunk in the body*, so `truncate_file_bundle`
+The implementation diff is a *named chunk in the body*, so `_fit_bundle`
 can drop its content while its label survives. Measured 2026-08-06 across three
 sessions: 15 prompts (5 checkers x 3 sessions) carried ` ```diff ` fences **0**
 times and the 28 changed files appeared **0** times — five checkers judged
@@ -205,7 +205,7 @@ huge = ''.join(
     orch._BUNDLE_FILE_SENTINEL + '#### `f%d`\\n```\\n%s\\n```\\n' % (i, 'x' * 4000)
     for i in range(20)
 )
-cut = orch.truncate_file_bundle(census + huge, len(census) + 500)
+cut = orch._fit_bundle(census + huge, len(census) + 500)[0]
 emit({
     'census_survived': '예산에 잘렸다' in cut and 'CLE-X-WS.md' in cut,
     'body_was_cut': cut.count('x' * 4000) < 20,

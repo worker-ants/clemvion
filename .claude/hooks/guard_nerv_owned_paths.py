@@ -43,12 +43,18 @@ git 이력).
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import sys
 import traceback
 from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from _lib.hook_input import payload_cwd, read_payload  # noqa: E402
+except Exception:  # noqa: BLE001 — 훅은 세션을 깨지 않는다
+    traceback.print_exc(file=sys.stderr)
+    sys.exit(0)
 
 # 이 저장소를 알아보는 표지. main checkout 과 워크트리 모두 루트에 있다.
 # 미러 도구를 옮기거나 이름을 바꾸면 이 훅이 조용히 꺼진다(fail-open). 그래서
@@ -71,17 +77,6 @@ OWNED_ROOTS = {
 _LONE_SURROGATE = re.compile("[\ud800-\udfff]")
 
 
-def _read_payload() -> dict:
-    raw = sys.stdin.read()
-    if not raw.strip():
-        return {}
-    try:
-        payload = json.loads(raw)
-    except json.JSONDecodeError:
-        return {}
-    return payload if isinstance(payload, dict) else {}
-
-
 def _target(payload: dict) -> Path | None:
     """편집 대상 경로(`realpath`). 모양이 틀리면 None — 하네스가 보내지 않는 페이로드다."""
     # 키 집합은 형제 훅(`guard_default_branch_edit` · `lint_mermaid_posttooluse`)과 같다. Write ·
@@ -95,9 +90,7 @@ def _target(payload: dict) -> Path | None:
         return None
     path = Path(_LONE_SURROGATE.sub("\ufffd", value))
     if not path.is_absolute():
-        cwd = payload.get("cwd")
-        base = cwd if isinstance(cwd, str) and cwd else os.getcwd()
-        path = Path(_LONE_SURROGATE.sub("\ufffd", base)) / path
+        path = Path(payload_cwd(payload) or os.getcwd()) / path
     return Path(os.path.realpath(path))
 
 
@@ -125,7 +118,7 @@ def _owned_root(path: Path) -> str | None:
 def main() -> int:
     if os.environ.get("BYPASS_NERV_OWNED_PATHS") == "1":
         return 0
-    payload = _read_payload()
+    payload = read_payload()
     target = _target(payload)
     if target is None:
         return 0

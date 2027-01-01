@@ -16,8 +16,8 @@ We reproduce the harness's wrapping (async function body) and let Node parse *th
 The workflow sandbox cannot import: static `import` → "SyntaxError: import call expects
 one or two arguments"; dynamic `import()` → "Error: import() is not available in workflow
 scripts" (both measured 2026-07-17). So the report-return contract must be duplicated in
-all three fan-out workflows. `_lib/agent-return.mjs` holds the canonical text and gets the
-unit tests; this guard fails the build when a copy drifts from it. The bug that made this
+all three fan-out workflows, and the read check in the two whose prompts are split into pages.
+`_lib/*.mjs` holds the canonical text; this guard fails the build when a copy drifts from it. The bug that made this
 contract necessary was itself a duplicated comment that drifted — so the duplication is
 kept honest mechanically, not by intention.
 """
@@ -34,20 +34,24 @@ from pathlib import Path
 from _harness import REPO_ROOT
 
 WORKFLOWS_DIR = REPO_ROOT / ".claude" / "workflows"
-LIB = WORKFLOWS_DIR / "_lib" / "agent-return.mjs"
+LIB_DIR = WORKFLOWS_DIR / "_lib"
 FAN_OUT = ["ai-review.js", "consistency-check.js", "merge-coordinate.js"]
+# 공유 블록 이름(`_lib/<이름>.mjs`) → (블록에 있어야 하는 이름, 복사본을 두는 workflow).
+# merge 세션의 프롬프트는 쪽으로 나누지 않으므로 read-coverage 를 쓰지 않는다.
+SHARED_BLOCKS = {
+    "agent-return": ("parseAgentReturn", FAN_OUT),
+    "read-coverage": ("readGaps", ["ai-review.js", "consistency-check.js"]),
+}
 
-BEGIN = ">>> SHARED-BLOCK: agent-return"
-END = "<<< SHARED-BLOCK: agent-return"
 
-
-def _extract_block(text: str) -> str | None:
-    i = text.find(BEGIN)
-    j = text.find(END)
+def _extract_block(text: str, block: str) -> str | None:
+    end = f"<<< SHARED-BLOCK: {block}"
+    i = text.find(f">>> SHARED-BLOCK: {block}")
+    j = text.find(end)
     if i < 0 or j < 0:
         return None
     # Include the end marker line so a truncated paste cannot pass.
-    return text[i:j + len(END)]
+    return text[i:j + len(end)]
 
 
 def _check_syntax(path: Path) -> subprocess.CompletedProcess:
@@ -93,23 +97,27 @@ class WorkflowScriptSyntaxTest(unittest.TestCase):
 
 
 class SharedBlockDriftTest(unittest.TestCase):
-    def test_lib_defines_the_canonical_block(self):
-        block = _extract_block(LIB.read_text(encoding="utf-8"))
-        self.assertIsNotNone(block, f"{LIB} lost its SHARED-BLOCK markers")
-        self.assertIn("parseAgentReturn", block)
+    def test_lib_defines_the_canonical_blocks(self):
+        self.assertEqual(sorted(SHARED_BLOCKS), sorted(p.stem for p in LIB_DIR.glob("*.mjs")))
+        for block, (symbol, _) in SHARED_BLOCKS.items():
+            with self.subTest(block=block):
+                text = _extract_block((LIB_DIR / f"{block}.mjs").read_text(encoding="utf-8"), block)
+                self.assertIsNotNone(text, f"{block}.mjs lost its SHARED-BLOCK markers")
+                self.assertIn(symbol, text)
 
-    def test_every_fan_out_workflow_mirrors_the_block_verbatim(self):
-        canonical = _extract_block(LIB.read_text(encoding="utf-8"))
-        for name in FAN_OUT:
-            with self.subTest(workflow=name):
-                got = _extract_block((WORKFLOWS_DIR / name).read_text(encoding="utf-8"))
-                self.assertIsNotNone(got, f"{name} is missing the SHARED-BLOCK — paste it from {LIB.name}")
-                self.assertEqual(
-                    got,
-                    canonical,
-                    f"{name}'s shared block drifted from {LIB.name}. Edit the _lib file, "
-                    f"then paste the marked block verbatim into all of: {', '.join(FAN_OUT)}",
-                )
+    def test_workflows_mirror_the_blocks_verbatim(self):
+        for block, (_, workflows) in SHARED_BLOCKS.items():
+            canonical = _extract_block((LIB_DIR / f"{block}.mjs").read_text(encoding="utf-8"), block)
+            for name in workflows:
+                with self.subTest(block=block, workflow=name):
+                    got = _extract_block((WORKFLOWS_DIR / name).read_text(encoding="utf-8"), block)
+                    self.assertIsNotNone(got, f"{name} is missing the SHARED-BLOCK — paste it from {block}.mjs")
+                    self.assertEqual(
+                        got,
+                        canonical,
+                        f"{name}'s {block} block drifted from {block}.mjs. Edit the _lib file, "
+                        f"then paste the marked block verbatim into all of: {', '.join(workflows)}",
+                    )
 
     def test_guard_filename_references_point_at_this_file(self):
         """마커 **밖**의 헤더 주석도 이 파일을 가리켜야 한다.
@@ -125,7 +133,7 @@ class SharedBlockDriftTest(unittest.TestCase):
         """
         me = Path(__file__).name
         stale = re.compile(r"\.claude/tests/(test_\w+\.py)")
-        for path in [LIB] + [WORKFLOWS_DIR / n for n in FAN_OUT]:
+        for path in sorted(LIB_DIR.glob("*.mjs")) + [WORKFLOWS_DIR / n for n in FAN_OUT]:
             text = path.read_text(encoding="utf-8")
             for lineno, line in enumerate(text.split("\n"), 1):
                 for referenced in stale.findall(line):

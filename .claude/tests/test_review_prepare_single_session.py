@@ -291,7 +291,7 @@ class DocsOnlyFramingIsCrossCheckedTest(unittest.TestCase):
             body = orch.build_router_prompt_body(
                 ARG["agents"], [], {},
                 [orch.build_cli_change_info("spec/a.md", diff_content="x", file_content="x")],
-                51200, 131072,
+                "/s/_prompts/security.md",
             )
             emit(body)
             """,
@@ -317,7 +317,7 @@ class DocsOnlyFramingIsCrossCheckedTest(unittest.TestCase):
             body = orch.build_router_prompt_body(
                 ARG["agents"], [], {},
                 [orch.build_cli_change_info("spec/a.md", diff_content="x", file_content="x")],
-                51200, 131072,
+                "/s/_prompts/security.md",
             )
             emit(body)
             """,
@@ -336,13 +336,60 @@ class DocsOnlyFramingIsCrossCheckedTest(unittest.TestCase):
             body = orch.build_router_prompt_body(
                 ARG["agents"], [], {},
                 [orch.build_cli_change_info("spec/a.md", diff_content="x", file_content="x")],
-                51200, 131072,
+                "/s/_prompts/security.md",
             )
             emit(body)
             """,
             {"agents": ["security", "documentation"]},
         )
         self.assertNotIn("changeset 이 그걸 놓쳤습니다", out)
+
+
+class RouterPromptTest(unittest.TestCase):
+    """라우터에는 파일 목록 · 줄 수 · 관점표만 준다. diff 본문은 리뷰어 프롬프트의 자리를 알려 준다.
+
+    본문을 실었을 때 라우터 프롬프트는 리뷰어 것과 같은 크기였는데 `Read` 한 번에는 앞부분만 읽혔다
+    (NERV Task `CLE-T-7TRV24`).
+    """
+
+    def _body(self, infos):
+        return run_in_orchestrator(
+            """
+            orch._default_branch_ref = lambda: ""
+            infos = [orch.build_cli_change_info(rel, diff_content=diff, file_content=content)
+                     for rel, diff, content in ARG]
+            emit(orch.build_router_prompt_body(
+                ["security", "database"], ["security"], {"security": ["src 변경"]},
+                infos, "/s/_prompts/security.md"))
+            """,
+            infos,
+        )
+
+    def test_it_lists_files_with_line_counts_and_source_files_first(self):
+        diff = "--- a/x\n+++ b/x\n@@ -1,2 +1,3 @@\n-old_body\n+new_body\n+++counter\n same\n"
+        out = self._body([
+            ["docs/a.md", "@@ -1 +1 @@\n-a\n+b\n", "b\n"],
+            ["codebase/backend/src/svc.ts", diff, "new_body\n"],
+            ["codebase/backend/src/whole.ts", "", "one\ntwo\n"],
+        ])
+        listed = [line for line in out.split("## 변경 파일", 1)[1].splitlines() if line.startswith("- `")]
+        self.assertEqual(listed, [
+            "- `codebase/backend/src/svc.ts` +2 -1",
+            "- `codebase/backend/src/whole.ts` diff 없음, 2줄",
+            "- `docs/a.md` +1 -1",
+        ])
+        self.assertNotIn("new_body", out, "the router prompt carries change bodies again")
+        self.assertIn("/s/_prompts/security.md", out)
+        self.assertIn("확신 없으면 selected=true", out)
+        self.assertIn("문서 전용이 아닙니다", out)
+        self.assertIn("`database`", out)
+
+    def test_a_long_list_is_folded_and_asks_for_a_wide_choice(self):
+        out = self._body([[f"codebase/backend/src/m{i}.ts", "@@ -1 +1 @@\n-a\n+b\n", ""] for i in range(305)])
+        listed = [line for line in out.split("## 변경 파일", 1)[1].splitlines() if line.startswith("- `")]
+        self.assertEqual(len(listed), 300)
+        self.assertIn("외 5개", out)
+        self.assertIn("넓게", out.split("외 5개", 1)[1])
 
 
 if __name__ == "__main__":

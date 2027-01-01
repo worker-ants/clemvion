@@ -369,6 +369,7 @@ class PostToolUseImportFailOpenTest(unittest.TestCase):
         os.makedirs(os.path.join(self.hooks_dir, "_lib"))
         self.hook = os.path.join(self.hooks_dir, "lint_mermaid_posttooluse.py")
         shutil.copy(POSTTOOLUSE_SRC, self.hook)
+        shutil.copy(_harness.HOOKS_DIR / "_lib" / "hook_input.py", os.path.join(self.hooks_dir, "_lib"))
 
         # A tool dir that WOULD be ready — so if the guard ever stopped failing
         # open on a broken helper, it would really invoke the linter and the

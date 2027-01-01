@@ -30,9 +30,9 @@ differing fields as a parameter rather than being duplicated for them.
 Disk is the arbiter throughout: a self-reported status with no file behind it is
 the fake success this contract exists to remove. That arbitration covers both
 terminal buckets — a success is backed by its report file, a fatal by a
-`_fatal/<name>` sentinel — so an update lost to a concurrent writer is
-recoverable for either. **Recoverable in the direction that ADDS the status**;
-see `_record_fatal` for the asymmetry, which is real and unclosed. Rate-limit
+`_fatal/<name>` sentinel, and withdrawing a fatal by a `_cleared/<name>` marker —
+so an update lost to a concurrent writer is recoverable for each (`_record_fatal`).
+Rate-limit
 bookkeeping (`rate_limit_episodes`, `last_reset_hint_sec`) is left alone — an
 agent that hit a limit has no file and stays pending, which is what `/loop`
 needs.
@@ -43,6 +43,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import uuid
 from datetime import datetime
 
 from . import report_paths as _report_paths_lib
@@ -78,13 +79,11 @@ def save_state(state_file, state):
     records independently:
 
       · `agents_success` — rebuilt from the report files every read. Converges.
-      · `agents_fatal` — a fatal transition drops a `_fatal/<name>` sentinel, so
-        BECOMING fatal converges. It did NOT until 2026-08-07: the bucket was
-        only *filtered* from whatever the loaded state held, nothing on disk said
-        "this was fatal", and a lost update therefore silently demoted a fatal
-        back to pending with no way back — `/loop` then re-ran a checker already
-        judged permanently failed. See `_record_fatal`, including the direction
-        that still does not converge.
+      · `agents_fatal` — becoming fatal leaves a `_fatal/<name>` sentinel and
+        ceasing to be fatal a `_cleared/<name>` marker, so both converge. Before
+        2026-08-07 neither did: nothing on disk said "this was fatal", a lost
+        update silently demoted a fatal back to pending, and `/loop` re-ran a
+        checker already judged permanently failed. See `_record_fatal`.
       · `agents_pending` — the remainder of the two, so it follows.
       · `agent_history`, `rate_limit_episodes`, `last_reset_hint_sec` — no
         convergence. A lost `last_reset_hint_sec` makes `/loop` retry before a
@@ -96,11 +95,15 @@ def save_state(state_file, state):
     first time: `fcntl.flock` would put a blocking primitive in the path of every
     hook. Widening what disk records is the cheaper half of the same guarantee.
     """
-    tmp = f"{state_file}.tmp.{os.getpid()}"
+    _write_atomically(state_file, json.dumps(state, ensure_ascii=False, indent=2))
+
+
+def _write_atomically(path, text):
+    tmp = f"{path}.tmp.{os.getpid()}"
     try:
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(state, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, state_file)
+            f.write(text)
+        os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
             try:
@@ -110,10 +113,20 @@ def save_state(state_file, state):
 
 
 FATAL_SENTINEL_DIR = "_fatal"
+CLEARED_MARKER_DIR = "_cleared"
+
+# 세 오케스트레이터의 `--update` 도움말이 함께 쓴다.
+UPDATE_OVERLAP_HELP = (
+    "Calls for DIFFERENT agents may run in parallel. Avoid overlapping two for the SAME "
+    "agent (unlocked read-modify-write: one history entry and its rate-limit record are "
+    "lost; a `fatal` stands unless the other call started after it was recorded)."
+)
 
 
-def fatal_sentinel_path(session_dir, name):
+def fatal_sentinel_path(session_dir, name, directory=FATAL_SENTINEL_DIR):
     """Where `name`'s fatal sentinel lives, or None when `name` cannot name one.
+
+    `directory=CLEARED_MARKER_DIR` gives its `_cleared/` marker under the same rule.
 
     Keyed on the **manifest name**, not on the report's basename: the name is the
     key every bucket already uses, while `output_file` is caller-supplied and
@@ -124,26 +137,55 @@ def fatal_sentinel_path(session_dir, name):
     """
     if not name or name in (".", "..") or name != os.path.basename(name):
         return None
-    return os.path.join(os.path.abspath(session_dir), FATAL_SENTINEL_DIR, name)
+    return os.path.join(os.path.abspath(session_dir), directory, name)
+
+
+def _read_marker(session_dir, name, directory):
+    """The marker's content, or None when there is none (or it cannot be read)."""
+    path = fatal_sentinel_path(session_dir, name, directory)
+    if not path:
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip()
+    except (OSError, ValueError):
+        return None
 
 
 def fatal_on_disk(session_dir, names):
-    """Which of `names` carry a fatal sentinel. Empty on any filesystem trouble."""
-    out = []
+    """What disk says about each of `names`: `{name: True}` fatal, `{name: False}` withdrawn.
+
+    A name disk says nothing about is absent, and the state file decides it: a
+    session older than the markers, or one on a read-only filesystem. A `_cleared/`
+    marker withdraws only the fatal whose id it holds (`_record_fatal`).
+    """
+    out = {}
     for name in names:
-        path = fatal_sentinel_path(session_dir, name)
-        if not path:
-            continue
-        try:
-            if os.path.isfile(path):
-                out.append(name)
-        except OSError:
-            continue
+        fatal = _read_marker(session_dir, name, FATAL_SENTINEL_DIR)
+        cleared = _read_marker(session_dir, name, CLEARED_MARKER_DIR)
+        if fatal is not None:
+            out[name] = fatal != cleared
+        elif cleared is not None:
+            out[name] = False
     return out
 
 
-def _record_fatal(session_dir, name, is_fatal):
-    """Create or clear `name`'s fatal sentinel — the disk half of `agents_fatal`.
+def _record_fatal(session_dir, name, is_fatal, seen_fatal, was_fatal):
+    """Record `name` becoming or ceasing to be fatal — the disk half of `agents_fatal`.
+
+    `_fatal/<name>` holds an id that is new for every fatal transition. Withdrawing
+    it writes that id to `_cleared/<name>`, so "no longer fatal" is positive evidence
+    too and a stale `_retry_state.json` cannot revive the fatal. The sentinel itself
+    is never deleted: deleting could hit a newer fatal written in the meantime.
+
+    `seen_fatal` is the sentinel's content read **before** the caller loaded the
+    state. An update withdraws only the fatal it started from. When another update
+    for the same agent establishes a fatal in between, the ids differ and the agent
+    stays fatal. An update that started after the sentinel was written does withdraw
+    it, even when the first one has not saved its JSON yet: it is the later call. Ids
+    rather than timestamps, so clock resolution and adjustments do not matter. With no
+    sentinel but `was_fatal` (a session older than the markers), the marker is empty,
+    which withdraws the recorded fatal and no later one.
 
     One file per agent, on purpose: a single shared `_fatal.json` list would be
     another read-modify-write and would inherit the very lost update this exists
@@ -151,52 +193,23 @@ def _record_fatal(session_dir, name, is_fatal):
 
     Written **before** `save_state`, in both directions, so the durable record is
     the one the caller most recently asked for. If the JSON write is then lost to
-    a concurrent writer, the sentinel still says fatal and the next reconcile
-    restores it.
+    a concurrent writer, the next reconcile restores it from here.
 
     Advisory: any `OSError` is swallowed. The JSON transition is still the
-    primary record, so a read-only or full filesystem degrades to exactly the
-    pre-2026-08-07 behaviour instead of failing the update.
-
-    **The two directions are NOT symmetric, and the clear direction is still
-    unprotected.** Becoming fatal leaves positive evidence, so a lost JSON write
-    is recovered. Ceasing to be fatal leaves only the ABSENCE of the sentinel,
-    and absence is not evidence — `reconcile_state_with_disk` unions JSON with
-    the sentinels precisely so that sessions committed before this existed keep
-    their fatals. So if a retry demotes an agent to `pending` and *that* write is
-    the one lost, the stale JSON still lists it and the union revives it: the
-    agent stays fatal until a real report happens to appear for it.
-
-    That is not a regression — the JSON-only version behaved identically, since
-    it read `agents_fatal` from the same stale state. It is the half this change
-    did not close, pinned by
-    `test_clearing_fatal_is_still_unprotected_against_a_lost_update` so the gap
-    is a recorded fact rather than a surprise. Closing it needs positive evidence
-    of clearing (a `_cleared/` marker, or comparing sentinel mtime against the
-    state file), which is a design rather than a patch — registered in the plan.
-
-    **Caller contract: updates for the SAME agent must not overlap.** This
-    function clears from its own `status` alone; it cannot see a writer that just
-    ran. So if one update establishes fatal for agent `x` while another update
-    for `x` is between its `load_state` and here, the second clears the sentinel
-    and then saves a snapshot that predates the fatal — erasing it from both
-    records, unrecoverably. Also not a regression (JSON-only lost it the same
-    way), and the documented flow does not produce it: one agent invocation
-    yields one `--update`. Duplicated retries or a manual re-run racing `/loop`
-    would. Pinned by `test_two_overlapping_updates_for_the_SAME_agent_lose_the_
-    fatal`, and it belongs to the same design axis as the clear direction above:
-    an mtime comparison would close both.
+    primary record, so a read-only or full filesystem degrades to the
+    pre-2026-08-07 behaviour instead of failing the update. One exception: when an
+    earlier fatal was withdrawn on disk and only the new sentinel fails to write, the
+    old pair still says "withdrawn" and the next reconcile drops the new fatal.
     """
-    path = fatal_sentinel_path(session_dir, name)
+    if not is_fatal and seen_fatal is None and not was_fatal:
+        return  # nothing to withdraw
+    path = fatal_sentinel_path(session_dir, name, FATAL_SENTINEL_DIR if is_fatal else CLEARED_MARKER_DIR)
     if not path:
         return
     try:
-        if is_fatal:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(datetime.utcnow().isoformat() + "Z\n")
-        elif os.path.exists(path):
-            os.unlink(path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        _write_atomically(path, f"{datetime.utcnow().isoformat()}Z {uuid.uuid4().hex}\n" if is_fatal
+                          else f"{seen_fatal or ''}\n")
     except OSError:
         pass
 
@@ -218,12 +231,12 @@ def reconcile_state_with_disk(session_dir):
     # coverage check refuses — the two enforcement points must not disagree.
     on_disk = [n for n in known if _report_paths_lib.is_complete(sd, n, state)]
     missing = [n for n in known if n not in on_disk and n not in skipped]
-    # Union of the two records, never just one: the loaded state can have lost a
-    # fatal transition to a concurrent writer, and the sentinel can be absent for
-    # a session that predates them or ran on a read-only filesystem. Taking
-    # either as authoritative alone would drop fatals one of them still holds.
-    fatal_recorded = set(state.get("agents_fatal", [])) | set(fatal_on_disk(sd, known))
-    fatal = [n for n in missing if n in fatal_recorded]
+    # Disk first, the state file for what disk says nothing about: the loaded state
+    # can have lost a transition in either direction to a concurrent writer, while
+    # a session that predates the markers or ran on a read-only filesystem has only
+    # the state file.
+    recorded, on_record = set(state.get("agents_fatal", [])), fatal_on_disk(sd, known)
+    fatal = [n for n in missing if on_record.get(n, n in recorded)]
 
     before = (
         state.get("agents_success"),
@@ -290,14 +303,17 @@ def apply_status_update(session_dir, agent, status, reset_hint):
     """Move an agent between pending/success/fatal buckets and record history.
 
     Read-modify-write, and deliberately still unlocked — see `save_state`. What
-    makes that survivable for the buckets is that both `success` and `fatal` are
-    also recorded on disk independently (a report file, a `_fatal/<name>`
-    sentinel), so a reconcile can rebuild them after a lost update.
+    makes that survivable for the buckets is that `success`, `fatal` and the
+    withdrawal of a fatal are also recorded on disk independently (a report file, a
+    `_fatal/<name>` sentinel, a `_cleared/<name>` marker), so a reconcile can
+    rebuild them after a lost update.
     """
     sd = os.path.abspath(session_dir)
+    # Before the load: a fatal another update establishes after this line is not ours to withdraw.
+    seen_fatal = _read_marker(sd, agent, FATAL_SENTINEL_DIR)
     state_file, state = load_state(sd)
-    # Before the save, so the sentinel is what survives if the JSON write is lost.
-    _record_fatal(sd, agent, status == "fatal")
+    # Before the save, so the marker is what survives if the JSON write is lost.
+    _record_fatal(sd, agent, status == "fatal", seen_fatal, agent in state.get("agents_fatal", []))
     for bucket in ("agents_pending", "agents_success", "agents_fatal"):
         if agent in state.get(bucket, []):
             state[bucket].remove(agent)

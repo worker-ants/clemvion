@@ -22,7 +22,6 @@ Registered for both events in `.claude/settings.json`.
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 import traceback
@@ -32,24 +31,15 @@ sys.path.insert(0, THIS_DIR)
 
 try:
     from _lib.branch_naming import normalize  # noqa: E402
+    from _lib.hook_input import payload_cwd, read_payload  # noqa: E402
 except Exception:
     traceback.print_exc(file=sys.stderr)
     sys.exit(0)
 
 
-def _read_payload() -> dict:
-    raw = sys.stdin.read()
-    if not raw.strip():
-        return {}
-    try:
-        return json.loads(raw)
-    except json.JSONDecodeError:
-        return {}
-
-
 def main() -> int:
-    payload = _read_payload()
-    cwd = payload.get("cwd") or os.getcwd()
+    payload = read_payload()
+    cwd = payload_cwd(payload) or os.getcwd()
     event = payload.get("hook_event_name") or ""
 
     try:

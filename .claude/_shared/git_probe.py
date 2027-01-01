@@ -362,8 +362,12 @@ def diff_text(base_ref: str, cwd: str, pathspecs: list[str] | None = None, *,
     THREE-DOT for the same reason `branch_diff_files` documents: a base that has
     advanced past this branch's fork point must not turn other people's landed
     work into reverse deletions here.
+
+    Callers split the output on its `diff --git a/… b/…` lines, so the user's
+    `diff.noprefix`, `color.ui`, `diff.external` and textconv settings are overridden.
     """
-    args = ["diff", f"{base_ref}...HEAD", "--"]
+    args = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/",
+            f"{base_ref}...HEAD", "--"]
     if pathspecs:
         args.extend(pathspecs)
     try:

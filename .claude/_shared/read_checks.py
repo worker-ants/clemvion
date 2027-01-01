@@ -14,7 +14,9 @@
 2. 쪽마다 마지막 줄에 그 쪽 내용으로 만든 코드를 둔다. 코드는 머리에 적지 않는다.
 3. 리뷰어는 리포트 끝에 코드를 옮겨 적는다. `gaps` 가 세션 상태의 값과 대조한다.
 
-프롬프트에 변경 내용이 다 실리지 않은 파일은 쪽을 읽어도 못 본다. 그 파일은 머리에 이름을 적고
+일관성 검토도 같은 방법을 쓴다(`CLE-T-7TRV24`). 그쪽 checker 는 1,024명 중 1,019명이 일부만 읽었다.
+
+프롬프트에 내용이 다 실리지 않은 파일은 쪽을 읽어도 못 본다. 그 파일은 머리에 이름을 적고
 리포트에 `직접 읽음: <경로>` 줄을 요구한다.
 
 ## 보장 범위
@@ -43,6 +45,10 @@ _WRAP_PREFIX = "    | "
 
 HEADING = "읽기 확인"
 DIRECT_PREFIX = "직접 읽음:"
+
+# 역할 하나가 프롬프트 밖에서 직접 읽을 것이 이보다 많으면 범위를 나누라고 알린다. 일관성 검토는 잘린 파일별
+# diff 가 이보다 많으면 전체 diff 명령 하나로 묶기도 한다(`consistency_orchestrator._fit_target`).
+DIRECT_READ_WARN_LIMIT = 20
 
 # 줄을 나눠 적거나 표식의 `·` 를 그대로 옮긴 리포트도 읽는다. 값이 맞아야 하므로 넓게 찾아도 된다.
 _CODE_RE = re.compile(r"(\d+)\s*/\s*(\d+)\s*[=·:]\s*`?([0-9a-f]{8})\b")
@@ -162,8 +168,9 @@ def assemble(title: str, body: str, direct_files: list[str] | None = None) -> tu
     if direct:
         body = (
             "## 직접 읽을 파일\n\n"
-            "아래 파일은 크기 제한 때문에 변경 내용이 이 프롬프트에 다 실리지 않았습니다. "
-            "`Read` 로 직접 여세요. 바뀐 줄만 보려면 `git diff` 를, 삭제된 파일은 `git show <기준>:<경로>` 를 쓰세요.\n\n"
+            "아래 파일은 크기 제한 때문에 내용이 이 프롬프트에 다 실리지 않았습니다. "
+            "`Read` 로 직접 여세요. 바뀐 줄만 보려면 `git diff` 를, 삭제된 파일은 `git show <기준>:<경로>` 를 쓰세요. "
+            "`<git diff …>` 꼴은 파일이 아니라 명령입니다. 워킹트리에서 돌려 보고 이름표를 그대로 적으세요.\n\n"
             + "".join(f"- `{p}`\n" for p in direct) + "\n" + body
         )
     head = title.rstrip("\n").split("\n") + [""]
@@ -237,7 +244,7 @@ def report_gaps(text: str, checks: dict) -> list[str]:
 def gaps(name: str, state: dict, path: str) -> list[str]:
     """`name` 의 리포트(`path`)에서 읽지 않은 부분. 확인 정보가 없는 세션은 늘 빈 목록이다.
 
-    예전 세션과 쪽을 나누지 않는 세션(consistency · merge)에는 `read_checks` 가 없다.
+    예전 세션과 쪽을 나누지 않는 세션(merge)에는 `read_checks` 가 없다.
     """
     checks = _checks_of(name, state)
     if checks is None:

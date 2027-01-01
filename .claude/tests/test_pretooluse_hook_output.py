@@ -15,10 +15,12 @@ envelope 로 읽는다. 평문이나 객체 두 개면 그 자리에서 실패�
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -144,6 +146,64 @@ class ReaderRejectsWhatClaudeCodeDropsTest(unittest.TestCase):
 
     def test_empty_stdout_is_no_context(self):
         self.assertEqual(_harness.pretooluse_context(""), "")
+
+
+def _plain_stdout_prints(source: str) -> list[int]:
+    """`file=` 없는 `print(…)` 의 줄 번호. JSON 을 찍는 `print(json.dumps(…))` 는 뺀다."""
+    def is_dumps(node):
+        return isinstance(node, ast.Call) and ast.unparse(node.func) in ("json.dumps", "dumps")
+    return [n.lineno for n in ast.walk(ast.parse(source))
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "print"
+            and not any(k.arg == "file" for k in n.keywords)
+            and not (len(n.args) == 1 and is_dumps(n.args[0]))]
+
+
+class RegisteredHooksDoNotPrintPlainTextTest(unittest.TestCase):
+    """`.claude/settings.json` 에 PreToolUse 로 등록한 훅은 평문을 stdout 에 찍지 않는다(NERV Task `CLE-T-FW105C`).
+
+    위 시험들은 정해 둔 훅만 본다. 새 훅이 안내를 `print("…")` 로 내면 모델에 닿지 않는데 아무 시험도 실패하지
+    않는다. `print` 만 본다. `sys.stdout.write` 나 남의 함수가 찍는 것은 잡지 못한다.
+    """
+
+    # 같은 파일을 두 이벤트에 등록한 훅. 평문은 UserPromptSubmit 일 때만 찍는다(그 이벤트는 평문이 닿는다).
+    # 그 조건이 지켜지는지는 `test_the_shared_hook_prints_only_on_prompt_submit` 이 본다.
+    SHARED_WITH_PROMPT = {"normalize_worktree_branch.py"}
+
+    @staticmethod
+    def _registered(event: str) -> set[str]:
+        settings = json.loads((_harness.REPO_ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        commands = [h["command"] for g in settings["hooks"][event] for h in g["hooks"]]
+        return {name for c in commands for name in re.findall(r"/\.claude/hooks/([\w.-]+\.py)", c)}
+
+    def test_no_registered_hook_prints_plain_text(self):
+        registered = self._registered("PreToolUse")
+        self.assertGreater(len(registered), 5, "settings.json 에서 훅 이름을 읽지 못했다")
+        for name in sorted(registered - self.SHARED_WITH_PROMPT):
+            with self.subTest(hook=name):
+                source = (_harness.HOOKS_DIR / name).read_text(encoding="utf-8")
+                self.assertEqual(_plain_stdout_prints(source), [], "`hook_output.emit_context` 를 쓴다")
+
+    def test_the_exception_is_registered_for_both_events(self):
+        self.assertLessEqual(self.SHARED_WITH_PROMPT,
+                             self._registered("PreToolUse") & self._registered("UserPromptSubmit"))
+
+    def test_the_shared_hook_prints_only_on_prompt_submit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            main = os.path.realpath(os.path.join(tmp, "main"))
+            _harness.make_temp_git_repo(main)
+            for event, speaks in (("PreToolUse", False), ("UserPromptSubmit", True)):
+                wt = os.path.realpath(os.path.join(tmp, event))
+                _harness.git_in(main, "worktree", "add", "-q", "-b", f"worktree-{event}", wt)
+                proc = subprocess.run(
+                    [sys.executable, str(_harness.HOOKS_DIR / "normalize_worktree_branch.py")],
+                    input=json.dumps({"cwd": wt, "hook_event_name": event}), capture_output=True, text=True, timeout=30)
+                with self.subTest(event=event):
+                    self.assertEqual(_harness.git_in(wt, "branch", "--show-current").stdout.strip(), f"claude/{event}")
+                    self.assertEqual(bool(proc.stdout), speaks, proc.stdout)
+
+    def test_the_scan_tells_plain_text_from_the_rest(self):
+        self.assertEqual(_plain_stdout_prints('print("a")\nprint("b", file=sys.stderr)\nprint(json.dumps(x))\nprint()\n'),
+                         [1, 4])
 
 
 class PushHookSpeaksInOneObjectTest(unittest.TestCase):
