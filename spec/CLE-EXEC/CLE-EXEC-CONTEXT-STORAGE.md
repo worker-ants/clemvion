@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTEXT-STORAGE"
 title: "실행 컨텍스트 — 저장 전략과 재개"
 type: "convention"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CONTEXT"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CONTEXT"]
 area: "CLE-EXEC"
-content_hash: "a0387f29f7f6900d8ab040dabf696c84e97ebfce2c163cf40700fec3efb28ea3"
+content_hash: "5636793c0baf4c70b1a5f34c29477dc9c3b4378d39edf00c31e3a314c7825438"
 read_as: "approved_fallback"
-task: "CLE-T-KMNQWT"
+task: "CLE-T-HPCQMC"
 source_paths: []
-mirror_sha256: "801e497e1c328a43bcd95653f408bdf8057317ac64b3ac8e45842d769e8ecae2"
-etag: "sha256-93b663fcbc6ab10ebbb1a56677b2c92e87c2f9fbfca5932914f3885e572af6fe"
+mirror_sha256: "cc34c12d9955435b636ffede36efcf3b7f378acce2cd9360f7172cfa8cb3e4be"
+etag: "sha256-da51a1541bc73a215dda8a7411388b21bc33e0162c981783bb37cc93ef4abced"
 ---
 ## 개요
 
@@ -37,7 +37,7 @@ etag: "sha256-93b663fcbc6ab10ebbb1a56677b2c92e87c2f9fbfca5932914f3885e572af6fe"
 2. 멀티턴이면 `_resumeState` 에서 자격 증명을 뺀 부분집합 `_resumeCheckpoint`([실행 상태 머신과 대기·재개](CLE-EXEC-STATE.md)). `_resumeState` 전체는 메모리에만 있다.
 3. 현재 `context.conversationThread` 전체 스냅샷을 `Execution.conversation_thread`(jsonb)에 저장한다. 마지막 쓰기가 최신 스냅샷이고 rehydration 이 여기서 그대로 되살린다([대화 스레드](../CLE-IX/CLE-IX-THREAD.md)).
 4. `context.variables` 가운데 시스템 `__*` 를 뺀 사용자 정의분을 `Execution.user_variables`(jsonb)에 저장한다.
-5. 중첩 서브 워크플로우(`executeInline`) 안에서 park 하면 호출 체인(가장 바깥에서 대기 중인 안쪽 직전까지)을 `Execution.resume_call_stack`(jsonb)에 저장한다. rehydration 이 이 스택으로 서브 워크플로우 프레임을 하나씩 다시 들어간다. 최상위 park(중첩 깊이 0)는 `NULL` 이다. 버전은 체크포인트와 따로 진화하는 `CALL_STACK_SCHEMA_VERSION` 이다.
+5. 중첩 서브 워크플로우(`executeInline`) 안에서 park 하면 호출 체인(가장 바깥에서 대기 중인 안쪽 직전까지)을 `Execution.resume_call_stack`(jsonb)에 저장한다. 시간 한도가 있는 호출은 [한도와 쓴 시간](../CLE-NODE-FLOW/CLE-NODE-SUBWF-TIMEOUT.md#프레임에-남기는-값)도 함께 저장한다. rehydration 이 이 스택으로 서브 워크플로우 프레임을 하나씩 다시 들어간다. 최상위 park(중첩 깊이 0)는 `NULL` 이다. 버전은 체크포인트와 따로 진화하는 `CALL_STACK_SCHEMA_VERSION` 이다.
 
 앞 노드에서 이어받은 고객 메시지로 첫 턴을 시작하면 그 턴 직전에도 3 · 4 · 5 를 저장한다([첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)).
 

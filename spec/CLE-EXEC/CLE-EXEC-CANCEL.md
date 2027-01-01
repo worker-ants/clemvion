@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL"
 title: "노드 취소"
 type: "convention"
-version: 25
+version: 26
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "12d7afdfd043110c26b6fb98edaf479a5988730a7cb7754b2512f6444845b15c"
+content_hash: "c65aba45cc24159427117897eecf144b7f2adf3235fc2aa60427b0ad2f4fda05"
 read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+task: "CLE-T-HPCQMC"
 source_paths: ["spec/conventions/node-cancellation.md"]
-mirror_sha256: "6df40c15949db22c128fe2f426d4562393a5ee6d5591f14fdc608882ee502e6e"
-etag: "sha256-57eeff9d0f3d0effc0245c2ba01dd8ef9cbc737a1e3767f5f0bbed8584ac73f6"
+mirror_sha256: "973d40093ceee70f9bf5dc5b732f15266be633a156b2d200e5f706727118b3fb"
+etag: "sha256-69b254ddf7410a31904a6a6b98a0cad2fd2ed5fab21cd3df93cbad6def65d20e"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/conventions/node-cancellation.md` (전체) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -56,13 +56,13 @@ etag: "sha256-57eeff9d0f3d0effc0245c2ba01dd8ef9cbc737a1e3767f5f0bbed8584ac73f6"
    | 호출 | 신호 전파 | 상태 |
    | --- | --- | --- |
    | `fetch(url, init)` | `init.signal` 에 넣는다. 자체 타임아웃과 함께 쓰면 연쇄 패턴을 따른다([fetch 자체 타임아웃과의 연쇄](CLE-EXEC-CANCEL-NODES.md#fetch-자체-타임아웃과의-연쇄)) | 구현됨(HTTP Request·Cafe24·MakeShop). 신호 전파와 취소 에러 분류(`AbortError` 를 엔진까지 전달)를 모두 한다 |
-   | LLM 호출 | AI 노드(AI 에이전트·텍스트 분류기·정보 추출기)는 `llmService.chat` 에 `signal` 을 넘기고 프로바이더 클라이언트가 진행 중인 요청을 끊는다([LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md)). AI 에이전트 단일 턴의 롤링 요약(`summary_buffer`·`persistent`) 호출도 같은 신호를 받는다. 정보 추출기의 첫 멀티턴 경로(`executeMultiTurn`)는 첫 턴의 LLM 호출에 `context.abortSignal` 을 그대로 넘긴다. AI 에이전트의 첫 멀티턴 경로는 LLM 을 부르지 않는다. 바로 입력 대기로 가거나 [이어받은 메시지](../CLE-NODE-AI/CLE-NODE-AGENT-CARRY.md)로 재개 경로의 턴을 돈다. 멀티턴 재개 경로(`processMultiTurnMessage`)에는 전파할 신호가 없다. 재개 턴의 요약 호출을 포함한 LLM 호출의 취소는 턴 경계 DB 관측이 처리한다. `ResumableMessageOptions.signal` 은 늘 `undefined` 다. 신호를 만드는 곳이 생길 때 쓸 자리이고 도입 예정은 없다 | 신호 전파는 구현됨(재개 경로는 신호 소스가 없다). 취소 에러 분류는 세 AI 노드 모두 구현됨(규칙 3, [구현 현황](CLE-EXEC-CANCEL-NODES.md#구현-현황)) |
+   | LLM 호출 | AI 노드(AI 에이전트·텍스트 분류기·정보 추출기)는 `llmService.chat` 에 `signal` 을 넘기고 프로바이더 클라이언트가 진행 중인 요청을 끊는다([LLM 클라이언트](../CLE-AI/CLE-AI-LLM.md)). AI 에이전트 단일 턴의 롤링 요약(`summary_buffer`·`persistent`) 호출도 같은 신호를 받는다. 정보 추출기의 첫 멀티턴 경로(`executeMultiTurn`)는 첫 턴의 LLM 호출에 `context.abortSignal` 을 그대로 넘긴다. AI 에이전트의 첫 멀티턴 경로는 LLM 을 부르지 않는다. 바로 입력 대기로 가거나 [이어받은 메시지](../CLE-NODE-AI/CLE-NODE-AGENT-CARRY.md)로 재개 경로의 턴을 돈다. 멀티턴 재개 경로(`processMultiTurnMessage`)에는 엔진이 신호를 넘기지 않는다(규칙 9). 재개 턴의 요약 호출을 포함한 LLM 호출의 취소는 턴 경계 DB 관측이 처리한다. `ResumableMessageOptions.signal` 은 늘 `undefined` 다. 엔진이 신호를 넘기게 될 때 쓸 자리이고 도입 예정은 없다 | 신호 전파는 구현됨(재개 경로에는 신호를 넘기지 않는다). 취소 에러 분류는 세 AI 노드 모두 구현됨(규칙 3, [구현 현황](CLE-EXEC-CANCEL-NODES.md#구현-현황)) |
    | SOP 에이전트 노드의 턴(`runTurn`) | 노드는 받은 신호를 runner 에 넘긴다. 턴은 모두 재개 턴 경로로 돌고 엔진은 이 경로에서 신호를 넘기지 않는다(규칙 9). 진행 중인 턴은 LLM 호출 시한(`SOP_LLM_CALL_TIMEOUT_MS`)과 도구 호출 시한(`toolTimeoutSec`) 안에서 끝까지 돈다. 워크플로우를 부른 도구 호출만 [부른 실행의 끝을 보고](CLE-EXEC-AWAIT.md#기다림과-중단) 자식을 멈춘다. 종결은 턴 경계에서 엔진이 보고, 실행이 이미 종결됐으면 턴 끝의 저장은 반영되지 않는다(규칙 12 · 13). 신호가 오면 runner 는 시한과 묶고 노드는 `AbortError` 를 던진다([SOP 에이전트 노드 「시간 한도와 취소」](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#시간-한도와-취소), [근거](../CLE-NODE-AI/CLE-NODE-SOP-EXEC.md#rationale)) | 구현됨 |
    | PostgreSQL(`pg`)·MySQL(`mysql2`) | `signal.addEventListener('abort', ...)` 로 진행 중 쿼리 취소를 등록한다. 취소되면 **별도 풀 연결**로 PG `SELECT pg_cancel_backend(<pid>)`·MySQL `KILL QUERY <threadId>` 를 보내 진행 중 쿼리만 끊는다(연결은 유지). 취소로 난 드라이버 에러(PG `57014`·MySQL `ER_QUERY_INTERRUPTED`)는 catch 에서 `AbortError` 로 다시 던져 `cancelled` 로 분류되게 한다. 취소 권한(PG 소유자·MySQL `PROCESS`)과 타이밍에 따라 실패할 수 있지만 무해하다. 정상 완료하면 리스너를 해제한다 | 구현됨 |
    | MongoDB | 드라이버의 `signal` 옵션에 바로 넘긴다 | 미구현(Planned). 지금 DB 노드는 pg·mysql 만 지원한다 |
    | Email(nodemailer) | 노드는 진행 중 중단을 일부러 택하지 않았다. 전송 중에 `transporter.close()` 를 부르면 일부만 가거나 두 번 갈 위험이 있어 직전 `abortSignal?.aborted` 확인만 한다. 안전한 방법이 확인되면 다시 검토한다. SOP 발송은 시한에 끊는다([이메일](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md#이메일)) | 부분 구현 |
 
-   AI 에이전트는 신호와 별도로 턴 응답을 만드는 `chat` 호출과 롤링 요약 호출에 앱 수준 타임아웃(`AI_AGENT_LLM_CALL_TIMEOUT_MS`, 기본 10분)을 건다. 대상 호출은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md#llm-호출-타임아웃) 가 정한다. `withTimeout` 이 **자체 `AbortController`** 로 동작해 신호가 있든 없든 무기한 대기를 막는다. 신호가 없는 멀티턴 재개 경로에서는 이 타임아웃이 요약 호출을 포함한 LLM 호출의 상한이다.
+   AI 에이전트는 신호와 별도로 턴 응답을 만드는 `chat` 호출과 롤링 요약 호출에 앱 수준 타임아웃(`AI_AGENT_LLM_CALL_TIMEOUT_MS`, 기본 10분)을 건다. 대상 호출은 [AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md#llm-호출-타임아웃) 가 정한다. `withTimeout` 이 **자체 `AbortController`** 로 동작해 신호가 있든 없든 무기한 대기를 막는다. 신호를 받지 않는 멀티턴 재개 경로에서는 이 타임아웃이 요약 호출을 포함한 LLM 호출의 상한이다.
 3. 취소 때 나는 에러는 노드가 이름이 `AbortError` 인 채로 엔진까지 던진다(AI 노드가 다른 이름의 SDK 에러를 감싸 던지는 방식은 아래 문단). 엔진의 노드 실행 catch 가 에러 처리 정책을 적용하기 전에 그 에러를 취소로 분류하므로 노드가 따로 처리하지 않는다. 에러를 잡아 다른 코드로 바꾸면 엔진이 취소로 분류하지 못한다. 요청 자신의 타임아웃처럼 노드 취소 신호에서 오지 않은 `AbortError` 는 노드가 자기 실패로 다룬다([fetch 자체 타임아웃과의 연쇄](CLE-EXEC-CANCEL-NODES.md#fetch-자체-타임아웃과의-연쇄)). 노드 취소 신호로 끝난 외부 호출은 통합 활동 로그를 남기지 않는다. 그 호출은 끝나지 않았기 때문이다(근거는 아래 Rationale). 노드별 적용 현황은 [구현 현황](CLE-EXEC-CANCEL-NODES.md#구현-현황) 에 있다.
 
    노드 취소를 가르는 방식은 호출 종류마다 다르다. fetch 를 쓰는 노드(HTTP Request·Cafe24·MakeShop)는 `isUpstreamAbort` 로 가른다. 에러 이름이 `AbortError` 이고 노드 취소 신호가 켜져 있어야 노드 취소다. 요청 자신의 타임아웃도 이름이 `AbortError` 라서 신호를 함께 본다. AI 노드는 LLM 호출이 실패했을 때 노드 취소 신호가 켜져 있으면 에러 이름과 상관없이 노드 취소로 본다. 프로바이더 SDK 마다 취소된 요청이 던지는 에러가 달라 이름으로는 가를 수 없기 때문이다. Anthropic·OpenAI SDK 는 `name` 이 `'Error'` 인 `APIUserAbortError` 를 던지고 fetch 기반 클라이언트는 `name` 이 `AbortError` 인 DOMException 을 던진다. AI 노드는 이름이 `AbortError` 인 에러를 그대로 던지고 이름이 다른 에러는 이름이 `AbortError` 인 새 에러로 감싸 던진다. 새 에러의 메시지는 고정 문구 `LLM call was aborted` 이고 원래 에러는 `cause` 에만 남긴다. 메시지를 고정해 두면 취소와 경합한 401·5xx 같은 실패의 프로바이더 문구가 노드 실행의 `error` 와 취소 이벤트로 가지 않는다(규칙 19). 노드 취소 신호가 열려 있을 때 실패한 LLM 호출은 앱 수준 타임아웃을 포함해 노드 자신의 실패다. 두 방식 모두 노드 취소 신호가 켜지지 않은 실패를 취소로 보지 않는다(근거는 [AI 노드는 노드 신호로 취소를 판정한다](CLE-EXEC-CANCEL-NODES.md#ai-노드는-노드-신호로-취소를-판정한다)).
@@ -74,15 +74,16 @@ etag: "sha256-57eeff9d0f3d0effc0245c2ba01dd8ef9cbc737a1e3767f5f0bbed8584ac73f6"
 6. **워크플로우 시간 한도**(신호 연결 구현됨 2026-11-29): **입력 대기 시간을 뺀 누적 실행 시간 한도**다. 판정 규칙은 [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) 에 있다. 선형 dispatch 루프(`runExecution`·`runNodeDispatchLoop`)는 세그먼트마다 `AbortController` 하나를 만들어 `context.abortSignal` 에 넣고 남은 한도만큼 타이머를 건다. 세그먼트 안에서는 누적 실행 시간이 벽시계와 같이 늘기 때문이다. 타이머가 울리면 시간 한도 태그로 abort 해 진행 중 노드의 외부 I/O 를 끊는다. 노드 사이에서도 `assertActiveTimeWithinLimit` 로 다시 판정한다. 어느 쪽이든 `EXECUTION_TIME_LIMIT_EXCEEDED` 로 끝나고 상태는 규칙 23 을 따른다. 재개 턴 경로로 도는 턴은 이 신호를 받지 않아 끊기지 않는다(규칙 9).
 7. **사용자 실행 중지**(구현됨 2026-05-31): REST `POST /api/executions/:id/stop` 이 실행을 멈춘다. `running`·`pending` 과 [재시도 턴이 도는 `failed`](CLE-EXEC-STATE-RETRY.md#재시도-턴-중-취소)는 `cancelled` 로, `waiting_for_input` 은 재개 취소로 처리한다. 에디터와 실행 상세 화면의 [중지 버튼](CLE-EXEC-RUN-START.md#실행-중지)이 진입점이고 **편집자 이상**만 쓸 수 있다. 뷰어에게는 버튼이 보이지 않고 서버도 `@Roles('editor')` 로 403 을 낸다. **이 경로는 `AbortController` 를 만들지 않고 실행 행만 UPDATE 한다**. 진행 중 dispatch 를 실제로 멈추는 일은 [DB 관측 취소 가드](CLE-EXEC-CANCEL-DBGUARD.md#db-관측-취소-가드) 가 맡는다.
 8. **안전 종료**: grace 시간을 넘긴 노드 실행과 실행을 `failed` 와 `SERVER_INTERRUPTED` 로 마감한다. 노드 에러 처리 정책은 보지 않는다([안전 종료와 영속 재개 큐](CLE-EXEC-RECOVERY-SHUTDOWN.md#안전-종료)). 표시한 실행은 그 세그먼트의 신호(규칙 6)를 안전 종료 태그로 abort 해 진행 중 노드의 외부 I/O 를 끊는다(구현됨 2026-11-29, `ShutdownStateService.onInterrupted`). 마감 상태는 규칙 23 의 생산자 태그로 사용자 취소와 가른다. 재개 턴 경로로 도는 턴은 이 신호를 받지 않아 끊기지 않는다(규칙 9).
-9. `context.abortSignal` 을 채우는 생산자는 넷이다. 선형 dispatch 루프의 세그먼트 신호(규칙 6 · 8), `ParallelExecutor`(규칙 5), 동기 서브 워크플로우 호출의 시간 한도(아래), [결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md)의 중단 신호다. 넷째는 자식 실행의 세그먼트 신호로 이어지고 이름이 `AbortError` 인 이유를 싣는다. 규칙 23 의 태그가 아니라서 자식의 노드는 `cancelled` 로 끝난다. 세그먼트 신호는 서버 쪽 중단만 abort 하고 사용자 실행 중지는 신호를 만들지 않는다(규칙 7). HTTP 노드의 자체 타임아웃이나 AI 에이전트의 `withTimeout` 도 `AbortController` 를 만들지만 이들은 자기 호출 안에서만 쓰고 `context.abortSignal` 을 채우지 않는다. 멀티턴 AI 의 재개 턴처럼 dispatch 루프 밖에서 노드를 다시 돌리는 경로에서는 `context.abortSignal` 이 여전히 `undefined` 다. 대기에 들어가지 않고 바로 도는 SOP 에이전트 · AI 에이전트의 [첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)도 재개 턴 경로로 돈다. 루프 안이라 신호가 있지만 엔진이 턴에 넘기지 않는다. HTTP 노드는 자체 타임아웃이 낸 `AbortError` 를 노드 취소로 보지 않고 `HTTP_TRANSPORT_FAILED` 로 에러 포트에 보낸다([HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md)).
+9. `context.abortSignal` 을 채우는 생산자는 넷이다. 선형 dispatch 루프의 세그먼트 신호(규칙 6 · 8), `ParallelExecutor`(규칙 5), 동기 서브 워크플로우 호출의 시간 한도(아래), [결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md)의 중단 신호다. 넷째는 자식 실행의 세그먼트 신호로 이어지고 이름이 `AbortError` 인 이유를 싣는다. 규칙 23 의 태그가 아니라서 자식의 노드는 `cancelled` 로 끝난다. 세그먼트 신호는 서버 쪽 중단만 abort 하고 사용자 실행 중지는 신호를 만들지 않는다(규칙 7). HTTP 노드의 자체 타임아웃이나 AI 에이전트의 `withTimeout` 도 `AbortController` 를 만들지만 이들은 자기 호출 안에서만 쓰고 `context.abortSignal` 을 채우지 않는다. 멀티턴 AI 의 재개 턴처럼 dispatch 루프 밖에서 노드를 다시 돌리는 경로에는 엔진이 신호를 넘기지 않는다. 최상위 그래프의 재개 턴에서는 `context.abortSignal` 이 `undefined` 이고, 서브 워크플로우 안의 재개 턴에서는 호출 시간 한도의 신호가 컨텍스트에 있지만 턴에 넘기지 않는다. 대기에 들어가지 않고 바로 도는 SOP 에이전트 · AI 에이전트의 [첫 턴](../CLE-NODE-AI/CLE-NODE-SOP-CARRY.md#첫-턴)도 재개 턴 경로로 돈다. 루프 안이라 신호가 있지만 엔진이 턴에 넘기지 않는다. HTTP 노드는 자체 타임아웃이 낸 `AbortError` 를 노드 취소로 보지 않고 `HTTP_TRANSPORT_FAILED` 로 에러 포트에 보낸다([HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md)).
 
-   **동기 서브 워크플로우 호출의 시간 한도**(구현됨, `armSubWorkflowTimeout`)는 워크플로우 호출 노드의 동기 호출(`executeInline`) 하나에 거는 한도다. 사용자가 노드 설정 `timeout` 으로 정한다.
+   **동기 서브 워크플로우 호출의 시간 한도**(구현됨, `armSubWorkflowTimeout`)는 워크플로우 호출 노드의 동기 호출 하나에 거는 한도다. 사용자가 노드 설정 `timeout` 으로 정하고 [실제로 돈 시간](../CLE-NODE-FLOW/CLE-NODE-SUBWF-TIMEOUT.md#세는-시간)으로 잰다. 대기 없이 도는 호출은 `executeInline` 이, 입력을 기다리다 재개했거나 마지막 턴을 재시도한 호출은 `driveCalledFrames` 가 건다.
 
    - 호출하는 동안 `context.abortSignal` 에 새 `AbortController` 의 신호를 건다. 바깥 신호가 abort 되면 그 `reason` 을 그대로 이어 받는다. 그래서 안전 종료 · 워크플로우 시간 한도 · Parallel 의 분기 취소도 안쪽 노드까지 간다.
    - 한도가 지나면 `SubWorkflowTimeoutAbortReason` 으로 abort 한다. 이 값은 이름이 `AbortError` 인 `Error` 이고 서버 쪽 중단 태그(`ServerAbortReason`, 규칙 23)가 아니다. 그래서 진행 중이던 안쪽 노드는 규칙 3 · 19 대로 `cancelled` 로 끝난다.
    - `setTimeout` 이 받지 못하는 긴 한도(2^31-1 ms 초과)는 타이머를 걸지 않고 경과 시간 비교로만 확인한다.
-   - 호출이 끝나면(성공 · 실패 · park 모두) 타이머를 풀고 원래 신호로 되돌린다. 그 사이 다른 생산자가 컨텍스트 신호를 바꿨으면 되돌리지 않는다.
-   - 호출의 결과는 워크플로우 호출 노드가 맡는다. 한도를 넘긴 호출은 `SUB_WORKFLOW_TIMEOUT` 으로 에러 포트에 간다([워크플로우 호출 노드](../CLE-NODE-FLOW/CLE-NODE-SUBWF.md#동기-호출-시간-한도)).
+   - 호출이 끝나거나 park 하면 타이머를 풀고 원래 신호로 되돌린다. 그 사이 다른 생산자가 컨텍스트 신호를 바꿨으면 되돌리지 않는다.
+   - park 한 호출은 쓴 시간을 호출 스택 프레임에 남기고, 재개하면 프레임마다 남은 한도로 새 신호를 건다. 세그먼트 신호(규칙 6)도 프레임마다 따로 만들고 그 프레임의 한도 신호를 바깥 신호로 이어 받는다. 그래서 한도가 지나면 그 호출과 그 안의 호출만 끊기고 바깥 프레임의 신호는 끊기지 않는다.
+   - 호출의 결과는 워크플로우 호출 노드가 맡는다. 한도를 넘긴 호출은 `SUB_WORKFLOW_TIMEOUT` 으로 에러 포트에 간다([한도를 넘긴 호출](../CLE-NODE-FLOW/CLE-NODE-SUBWF-TIMEOUT.md#한도를-넘긴-호출)).
 
 ### 신호 전파 흐름
 

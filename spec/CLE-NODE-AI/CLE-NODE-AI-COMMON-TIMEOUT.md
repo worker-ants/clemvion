@@ -2,19 +2,19 @@
 id: "CLE-NODE-AI-COMMON-TIMEOUT"
 title: "AI 노드 공통 — LLM 호출 타임아웃"
 type: "convention"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AI-COMMON"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AI-COMMON"]
 area: "CLE-NODE-AI"
-content_hash: "88537cc01fc7fe4f229f211ffa03e9fe0597904e25d749a4963b3059bc4482e2"
+content_hash: "83d3fe6bdd7a2c433f543b4186f6daf875d0577b263159ca2a3a16e6d538ff67"
 read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+task: "CLE-T-HPCQMC"
 source_paths: []
-mirror_sha256: "7f9c900b80d1f621046bd95e250d875ea1c5a80ae22df1e682f62d45dfdd99bd"
-etag: "sha256-d0032c08d10b3958c969cf4b36f662b335c6419801c5d55dc81ffbf844149868"
+mirror_sha256: "b52dda400c76645b991437d9c8d2ed8679f983e40342ebb36d2707fc69b0745a"
+etag: "sha256-94d282da4e76a7b0f42bff6f22e27f5d07cf5c0e653b537d641d283680e42bee"
 ---
 ## 개요
 
@@ -27,7 +27,7 @@ etag: "sha256-d0032c08d10b3958c969cf4b36f662b335c6419801c5d55dc81ffbf844149868"
 | 호출 경로 | 앱 타임아웃 | 한도를 넘거나 호출이 실패하면 | 소유 문서 |
 |-----------|-------------|-------------------------------|-----------|
 | AI 에이전트 턴의 LLM 호출(단일 턴과 멀티턴 재개의 첫 호출과 도구 루프 호출. 마지막 턴 다시 시도도 재개 경로다) | 호출마다 10분. `AI_AGENT_LLM_CALL_TIMEOUT_MS` 로 바꾸고 `0` 이면 끈다 | 타임아웃이 나면 단일 턴과 멀티턴 재개 모두 재시도할 수 있는 `LLM_CALL_FAILED` 로 끝난다. 그 밖의 분류는 [에러 코드](CLE-NODE-AGENT.md#에러-코드)를 따른다. 단일 턴에서는 두 경우 모두 `error` 포트로 낸다 | [AI 에이전트 노드](CLE-NODE-AGENT.md) |
-| AI 에이전트 롤링 요약(`summary_buffer`·`persistent` 메모리 전략의 요약 호출) | 턴의 LLM 호출과 같은 값(`AI_AGENT_LLM_CALL_TIMEOUT_MS`). 단일 턴은 노드 취소 신호(`context.abortSignal`)도 넘긴다. 멀티턴 재개에는 신호 소스가 없어 그 턴의 다른 `chat` 호출과 같다 | 그 턴이 실패하고 단일 턴과 멀티턴 재개 모두 `error` 포트로 낸다. 타임아웃은 재시도할 수 있는 `LLM_CALL_FAILED` 다. 요약 모델 설정(`summaryModelConfigId`)을 조회하지 못할 때도 `error` 포트로 낸다. 분류는 [AI 에이전트 노드 §출력 포트](CLE-NODE-AGENT.md#출력-포트), 근거는 [AI 에이전트 노드 Rationale](CLE-NODE-AGENT.md#단일-턴-롤링-요약-실패도-error-포트로-보낸-이유) 에 있다 | [AI 에이전트 노드](CLE-NODE-AGENT.md) |
+| AI 에이전트 롤링 요약(`summary_buffer`·`persistent` 메모리 전략의 요약 호출) | 턴의 LLM 호출과 같은 값(`AI_AGENT_LLM_CALL_TIMEOUT_MS`). 단일 턴은 노드 취소 신호(`context.abortSignal`)도 넘긴다. 멀티턴 재개에는 엔진이 신호를 넘기지 않아 그 턴의 다른 `chat` 호출과 같다 | 그 턴이 실패하고 단일 턴과 멀티턴 재개 모두 `error` 포트로 낸다. 타임아웃은 재시도할 수 있는 `LLM_CALL_FAILED` 다. 요약 모델 설정(`summaryModelConfigId`)을 조회하지 못할 때도 `error` 포트로 낸다. 분류는 [AI 에이전트 노드 §출력 포트](CLE-NODE-AGENT.md#출력-포트), 근거는 [AI 에이전트 노드 Rationale](CLE-NODE-AGENT.md#단일-턴-롤링-요약-실패도-error-포트로-보낸-이유) 에 있다 | [AI 에이전트 노드](CLE-NODE-AGENT.md) |
 | 텍스트 분류기·정보 추출기 | `LlmService.chat` 기본값 10분 | `LLM_CALL_FAILED` | [텍스트 분류기 노드](CLE-NODE-CLASSIFIER.md), [정보 추출기 노드](CLE-NODE-EXTRACTOR.md) |
 | SOP 에이전트 턴의 LLM 호출(분류 · 추출 · 판정 · 작성). [보강함의 다시 분류](../CLE-SOP/CLE-SOP-INBOX.md#다시-분류)와 [시나리오 실행](../CLE-SOP/CLE-SOP-SCENARIO.md#시나리오-실행)의 호출도 한도가 같다 | 호출마다 60초. 서버 설정 `SOP_LLM_CALL_TIMEOUT_MS` 로 바꾼다 | LLM 에러 분류 `timeout` 이다. 그 에러로 노드의 턴이 끝나면 재시도할 수 있는 `LLM_CALL_FAILED` 를 `error` 포트 모양의 출력에 싣고 노드 실행을 `failed` 로 끝낸다. 실행은 [재개 턴 에러 마감](../CLE-EXEC/CLE-EXEC-STATE-TURNFAIL.md#적용-범위)을 따른다. 턴 밖의 두 호출은 각 문서를 따른다. 노드 취소 신호는 엔진이 넘기는 경우(지금은 넘기는 쪽이 없다)에만 규칙 17 을 따른다 | [SOP 턴 처리 — 한도 · 체크포인트 · 모듈 경계](../CLE-SOP/CLE-SOP-TURN-RESIL.md#한도), [SOP 에이전트 노드 — 실행](CLE-NODE-SOP-EXEC.md#에러-코드) |
 | SOP 작성 어시스턴트의 후보 뽑기 · 칸 채우기 | 위와 같다 | 실패한 자리는 읽지 못한 부분이나 채우지 못한 항목으로 남긴다. 후보 뽑기가 모두 실패하거나 제공자가 인증 · 사용 한도 · 잘못된 요청으로 거절하면 작성 실행이 실패한다 | [SOP 작성 어시스턴트](../CLE-SOP/CLE-SOP-AUTHOR.md#모델) |

@@ -2,19 +2,19 @@
 id: "CLE-NODE-SUBWF-OUTPUT"
 title: "워크플로우 호출 노드 — 출력 구조"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-SUBWF"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-FLOW", "CLE-NODE-SUBWF"]
 area: "CLE-NODE-FLOW"
-content_hash: "509e7345302c667a99e373cec2da9aad35168da4fcb3d8140e134cddf723d1bb"
+content_hash: "68839dc24ec71a13df0386eb09ea63076fe9ef1a6b584768b7b03ca52b811be6"
 read_as: "approved_fallback"
-task: "CLE-T-KMNQWT"
+task: "CLE-T-HPCQMC"
 source_paths: []
-mirror_sha256: "01ab2c25010ac76b3432c26707f183d20f83eee366cd76fb2e94d4d13d8d6b79"
-etag: "sha256-a63d4d4390e097127da633acbe4c8657dd870031454dc9892cec12e950db498b"
+mirror_sha256: "a24eee6a947d43bc31710c5cf63614955b11a43ce2c927d54e4c76eecb09a84d"
+etag: "sha256-3275bb0b32924659b7a97a360010c9e27d7f89b41571d23b8f0f6f925a68a16a"
 ---
 ## 개요
 
@@ -161,7 +161,7 @@ etag: "sha256-a63d4d4390e097127da633acbe4c8657dd870031454dc9892cec12e950db498b"
 | 코드 | 분류 | 뜻 |
 | --- | --- | --- |
 | `SUB_WORKFLOW_NOT_FOUND` | 런타임(port `error`) | 대상 워크플로우 정의가 없다. typed `WorkflowNotFoundError` 를 이 코드로 바꾼다. 메시지 `workflow not found` 매칭은 그 밖의 실행기 경로를 위한 대비책이다. |
-| `SUB_WORKFLOW_TIMEOUT` | 런타임(port `error`) | 동기 호출 시간 한도를 넘겼다. `executeInline` 이 던진 `SubWorkflowTimeoutError` 를 이 코드로 바꾼다. 메시지 `timed out` 매칭은 그 밖의 실행기 경로를 위한 대비책이다. |
+| `SUB_WORKFLOW_TIMEOUT` | 런타임(port `error`) | [동기 호출 시간 한도](CLE-NODE-SUBWF-TIMEOUT.md)를 넘겼다. 엔진이 만든 `SubWorkflowTimeoutError` 를 이 코드로 바꾼다. 메시지 `timed out` 매칭은 그 밖의 실행기 경로를 위한 대비책이다. |
 | `SUB_WORKFLOW_QUEUE_FAILED` | 런타임(port `error`) | 비동기 호출의 큐 등록 실패. 메시지에 `queue` 와 실패 표시(`failed`·`enqueue`·`reject`)가 모두 있을 때다. |
 | `WORKFLOW_FORBIDDEN_WORKSPACE` | 런타임(port `error`) | 워크스페이스 격리(fail-closed). typed `WorkflowForbiddenWorkspaceError` 를 이 코드로 바꾼다. |
 | `SUB_WORKFLOW_FAILED` | 런타임(port `error`) | 위 넷에 맞지 않는 모든 런타임 실패(서브 워크플로우 안 노드 실패, 표현식 평가 에러 등의 일반 fallback) |
