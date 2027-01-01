@@ -26,6 +26,7 @@ import os
 import subprocess
 import sys
 from datetime import datetime
+from pathlib import Path
 
 # Make sibling lib package importable when invoked as a standalone script,
 # plus the harness-wide _lib at .claude/skills/_lib/.
@@ -247,7 +248,7 @@ def _sync_from_disk(session_dir):
 
 
 def _verify_coverage(session_dir):
-    """Exit non-zero when a `agents_forced` reviewer produced no report.
+    """Exit non-zero when a `agents_forced` reviewer left no report or did not read its whole prompt.
 
     `agents_forced` is the router_safety whitelist — the SKILL says a router "강제 포함
     화이트리스트는 override 하지 못한다". But nothing enforced it: the Workflow only
@@ -258,7 +259,8 @@ def _verify_coverage(session_dir):
     diff that edited `buildWorkspaceHref` — the open-redirect defence boundary — and it
     only surfaced later, by accident, while reconciling state.
 
-    Coverage is judged by files on disk, not by claimed status.
+    Coverage is judged by files on disk, not by claimed status. "Read its whole prompt" is
+    `read_checks.py`; sessions without `read_checks` are judged by existence alone.
     """
     sd = os.path.abspath(session_dir)
     _, state = _load_state(sd)
@@ -1189,9 +1191,10 @@ def get_directory_files(dir_path):
     """Files under `dir_path` that git tracks or would track — ignored ones are left out.
 
     A raw walk handed reviewers `node_modules/` and build output. The walk stays only for a
-    directory git cannot list (outside any repository); there is no ignore rule to honour.
+    directory outside any repository, where there is no ignore rule to honour. Inside one, a
+    failing `git ls-files` ends the run rather than widening the review to ignored files.
     """
-    rc, listed, _ = _git_probe._run_git_raw(
+    rc, listed, err = _git_probe._run_git_raw(
         ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", dir_path],
         os.getcwd(), timeout=30.0)
     if rc == 0:
@@ -1200,6 +1203,9 @@ def get_directory_files(dir_path):
             print(f"⚠️  {dir_path}: git 이 추적하거나 새로 만든 파일이 없습니다"
                   "(.gitignore 대상은 뺍니다).", file=sys.stderr)
         return files
+    real = Path(os.path.realpath(dir_path))
+    if any((d / ".git").exists() for d in (real, *real.parents)):
+        sys.exit(f"Error: {dir_path}: git ls-files 가 실패했습니다(rc={rc}). {err.strip()}")
     out = []
     for root, _, names in os.walk(dir_path):
         if "/.git/" in root or root.endswith("/.git"):
@@ -1721,7 +1727,8 @@ def main():
                              "state frozen at its prepare-time snapshot.")
     parser.add_argument("--verify-coverage", type=str, metavar="SESSION_DIR",
                         help="Exit 1 if any agents_forced (router_safety whitelist) reviewer "
-                             "left no report on disk. Call before finalising SUMMARY.")
+                             "left no report on disk, or one that skipped part of its prompt. "
+                             "Call before finalising SUMMARY.")
     parser.add_argument("--fallback", action="store_true",
                         help="With --apply-routing: treat as router failure (fallback to "
                              "all reviewers, routing_status=skipped + reason).")

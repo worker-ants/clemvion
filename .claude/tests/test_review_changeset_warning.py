@@ -187,7 +187,7 @@ class DefaultPathIsWiredTest(unittest.TestCase):
         self.assertEqual(self._calls(None, staged=True), 0)
 
 
-class ScopeFlagDiscardingFilesIsAnnouncedTest(unittest.TestCase):
+class ScopeFlagWithPathsIsRefusedTest(unittest.TestCase):
     """`--branch … <paths>` used to throw the paths away. Now it is refused.
 
     The scope flags are an if/elif chain, so a scope flag made the paths unreachable. It
@@ -279,6 +279,13 @@ class DirectoryArgumentHonoursGitignoreTest(unittest.TestCase):
         files, err = self._list(repo, "dist")
         self.assertEqual(files, [])
         self.assertIn("dist", err)
+
+    def test_a_git_failure_inside_a_repository_does_not_fall_back_to_a_walk(self):
+        repo = _harness.make_temp_git_repo(os.path.join(self.tmp, "r"))
+        self._write(repo, "dist/out.js")
+        (repo / ".git" / "index").write_bytes(b"broken")
+        with self.assertRaisesRegex(AssertionError, "git ls-files"):
+            self._list(repo, "dist")
 
     def test_outside_a_repository_it_still_lists(self):
         self._write(self.tmp, "plain/a.ts")
