@@ -284,7 +284,7 @@ describe("Sidebar — notification UI (integration_action_required)", () => {
       await screen.findByText("invitations.notification.title"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("invitations.notification.withInviter"),
+      screen.getByText("invitations.notification.withInviter Bob Acme"),
     ).toBeInTheDocument();
     expect(screen.queryByText("Stored title")).not.toBeInTheDocument();
     expect(screen.queryByText("Stored message")).not.toBeInTheDocument();
