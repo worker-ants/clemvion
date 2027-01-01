@@ -77,7 +77,7 @@ ALTER TABLE document
 > - 같은 파일에서 2) 를 돌리면 전체 스캔 내내 테이블이 막혀 `NOT VALID` 로 나눈 이점이 없습니다.
 > - 그래서 2) 는 다음 번호 파일로 나눕니다(예: V149 → V150).
 
-`UNIQUE` 제약은 `CREATE UNIQUE INDEX CONCURRENTLY` 후 `ALTER TABLE ... ADD CONSTRAINT ... UNIQUE USING INDEX` 패턴을 사용합니다. 마이그레이션 파일에 `CREATE INDEX CONCURRENTLY` 가 들어가면 Flyway 가 트랜잭션 모드에서 실행하지 못하므로 동봉된 `.conf` 파일에 `executeInTransaction=false` 를 설정하세요 (V022 / V023 / V026 참고).
+`UNIQUE` 제약은 `CREATE UNIQUE INDEX CONCURRENTLY` 후 `ALTER TABLE ... ADD CONSTRAINT ... UNIQUE USING INDEX` 패턴을 사용합니다. `CREATE INDEX CONCURRENTLY` 는 트랜잭션 안에서 실행할 수 없지만 Flyway 가 이 문장을 알아보고 그 파일을 트랜잭션 밖에서 돌리므로 설정 파일은 필요 없습니다(§4).
 
 ### 2. 롤백 절차 주석 (`-- DOWN:`)
 
@@ -110,17 +110,30 @@ CREATE INDEX idx_foo_bar ON foo(bar);
 
 운영 환경에 extension 이 미리 설치되어 있어야 마이그레이션이 통과합니다. K8s / Docker 이미지에 `postgres-15-pgvector` 같이 extension 포함 이미지를 사용하거나, DBA 가 `CREATE EXTENSION` 을 사전 실행하세요.
 
-### 4. 비-트랜잭션 모드 (`.conf`)
+### 4. 비-트랜잭션 모드 (`.sql.conf`)
 
-`CREATE INDEX CONCURRENTLY` / `REINDEX CONCURRENTLY` 등 트랜잭션 안에서 실행할 수 없는 명령은 동일 이름의 `.conf` 파일을 같이 추가합니다.
+Flyway 는 PostgreSQL 의 일부 문장을 알아보고, 그 문장만 든 파일을 설정 없이 트랜잭션 밖에서 돌립니다. 로그에 `[non-transactional]` 이 찍힙니다.
+
+| 파일 내용 | 설정 파일 없이 |
+| --- | --- |
+| `CREATE [UNIQUE] INDEX CONCURRENTLY`, `DROP INDEX CONCURRENTLY` | 통과. **설정 파일을 두지 않습니다** |
+| `REINDEX ... CONCURRENTLY` | 실패(`cannot run inside a transaction block`). Flyway 가 알아보지 못하므로 설정 파일이 필요합니다 |
+| 위 문장과 다른 문장(`ALTER TABLE`, `SET`, `DO` 등)을 섞은 파일 | 실패(mixed 판정, §5). 파일을 나눕니다 |
+
+설정 파일이 필요하면 이름은 **마이그레이션 파일 이름 전체에 `.conf` 를 붙인 것**입니다.
 
 ```
 codebase/backend/migrations/
-├── V022__embedding_partial_hnsw_indexes.sql
-└── V022__embedding_partial_hnsw_indexes.conf   # executeInTransaction=false
+├── V0xx__reindex_foo.sql
+└── V0xx__reindex_foo.sql.conf   # executeInTransaction=false
 ```
 
-Dockerfile 에서 `*.conf` 도 함께 COPY 되어야 합니다 (이미 V022 도입 시 적용 완료).
+- **`V0xx__reindex_foo.conf` 처럼 `.sql` 을 빼면 Flyway 가 오류 없이 무시합니다.** `codebase/backend/src/migrations.spec.ts` 와 `scripts/check-migration-versions.py` 가 이 이름을 막습니다.
+- 주석은 `#` 로 씁니다. SQL 처럼 `--` 로 쓰면 알 수 없는 속성으로 읽혀 그 파일 하나 때문에 **전체 마이그레이션이 시작 전에 멈춥니다**(`Unknown configuration property: --`).
+- `executeInTransaction=false` 를 켜면 중간에 실패했을 때 앞 문장이 커밋된 채 남고 이력에 실패 행이 생깁니다. `repair` 뒤 다시 돌려도 되게 문장을 씁니다.
+- 이 설정을 켠 파일에는 mixed 판정이 걸리지 않습니다(§5).
+
+> **2027-01-01 이전의 `V*.conf`** — V022 ~ V178 에는 `.sql` 을 뺀 이름의 설정 파일이 67개 있었고 한 번도 적용되지 않았습니다. 62개는 `CONCURRENTLY` 만 든 파일이라 설정 없이도 트랜잭션 밖에서 돌았습니다. 나머지 5개(V035 · V036 · V037 · V052 · V070)는 트랜잭션 안에서 돌았습니다. 실제 동작을 그대로 두려고 이름을 바꾸지 않고 지웠습니다. 적용된 SQL 의 주석에 남은 `.conf` 언급은 checksum 때문에 고치지 않습니다. 결정 근거: NERV `CLE-ENG-MIGRATION` Rationale 「효과 없던 설정 파일을 지웠다」.
 
 > **중요 — `FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=false`**
 >
@@ -130,21 +143,21 @@ Dockerfile 에서 `*.conf` 도 함께 COPY 되어야 합니다 (이미 V022 도�
 >
 > **PgBouncer transaction-pool 환경에서만** 주의 — session lock 이 statement 사이에 유실될 수 있다. 그 경우 `-e FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=true` 로 다시 켜고, 마이그레이션은 직접 PostgreSQL 또는 session-pool 로 돌려야 한다.
 
-### 5. `executeInTransaction=false` 파일은 한 statement 만 (컨벤션)
+### 5. 트랜잭션 밖에서 도는 파일은 한 statement 만 (컨벤션)
 
-`.conf` 로 비-트랜잭션 모드를 켠 마이그레이션 파일에는 **`CREATE INDEX CONCURRENTLY` 를 정확히 한 개만** 두는 것을 컨벤션으로 둡니다. 제한 대상은 **`CREATE` 의 개수**입니다 — 인덱스를 교체할 때 짝지어지는 `DROP INDEX CONCURRENTLY` 와, 교체·신규 추가 모두 `CREATE` 앞에 두는 invalid 잔재 정리 `DROP` 은 이 제한 밖이며, 그 패턴은 같은 절(§5) 아래 **인덱스 교체는 DROP-먼저** 와 **신규 추가에도 0) 을 둡니다** 에 있습니다.
+트랜잭션 밖에서 도는 인덱스 마이그레이션 파일에는 **`CREATE INDEX CONCURRENTLY` 를 정확히 한 개만** 두는 것을 컨벤션으로 둡니다. 제한 대상은 **`CREATE` 의 개수**입니다 — 인덱스를 교체할 때 짝지어지는 `DROP INDEX CONCURRENTLY` 와, 교체·신규 추가 모두 `CREATE` 앞에 두는 invalid 잔재 정리 `DROP` 은 이 제한 밖이며, 그 패턴은 같은 절(§5) 아래 **인덱스 교체는 DROP-먼저** 와 **신규 추가에도 0) 을 둡니다** 에 있습니다.
 
 > **근본 원인은 §4 의 `FLYWAY_POSTGRESQL_TRANSACTIONAL_LOCK=false` 로 해결되어 있습니다.** 과거에는 같은 파일에 두 개 이상이면 두 번째부터 hang 하던 이슈 (V022 / V030 split 의 배경) 가 있었으나, transactional advisory lock 이 session lock 으로 폴백되어 더 이상 발생하지 않습니다.
 >
 > 그럼에도 한 파일 한 statement 컨벤션을 유지하는 이유:
 > - **롤백 단위가 명확**합니다 — 파일 = atomic forward step.
 > - **checksum / 적용 추적이 단순**합니다 — 차원·인덱스별 분리가 history 에 그대로 드러납니다.
-> - 같은 파일에 *transactional* statement (예: `ALTER TABLE`, `DO $$ ... $$`) 와 `CONCURRENTLY` 를 섞으면 **Flyway 의 mixed 판정**에 걸립니다 — `Detected both transactional and non-transactional statements within the same migration (even though mixed is false)`. `.conf` 의 `executeInTransaction=false` 를 둬도 이 판정은 면제되지 않습니다 (2026-09-05 실측, 있을 때·없을 때 각각 확인). 근본 이유는 PostgreSQL 제약(`CONCURRENTLY` 는 트랜잭션 안에서 실행 불가) 이지만, **거부를 내는 주체는 Flyway 가드**입니다 — `-mixed=true` 를 주면 통과합니다.
+> - 같은 파일에 *transactional* statement (예: `ALTER TABLE`, `DO $$ ... $$`) 와 `CONCURRENTLY` 를 섞으면 **Flyway 의 mixed 판정**에 걸립니다 — `Detected both transactional and non-transactional statements within the same migration (even though mixed is false)`. 근본 이유는 PostgreSQL 제약(`CONCURRENTLY` 는 트랜잭션 안에서 실행 불가) 이지만, **거부를 내는 주체는 Flyway 가드**입니다. 그 파일에 `.sql.conf` 로 `executeInTransaction=false` 를 켜거나 `-mixed=true` 를 주면 통과합니다 (2027-01-01 실측). 2026-09-05 에 「설정을 둬도 면제되지 않는다」고 적었던 것은 Flyway 가 읽지 않는 이름(`.conf`)으로 잰 결과였습니다.
 
 **규칙**:
 - 한 차원당 한 마이그레이션 파일 (예: V0xx_dim_768.sql, V0yy_dim_1024.sql).
-- 각 파일에 동일한 `.conf executeInTransaction=false` 동봉.
-- 같은 파일 안에 *transactional* statement (예: `ALTER TABLE`, `DO $$ ... $$`) 와 `CONCURRENTLY` 를 섞지 않습니다.
+- 설정 파일은 두지 않습니다(§4).
+- 같은 파일 안에 *transactional* statement (예: `ALTER TABLE`, `DO $$ ... $$`) 와 `CONCURRENTLY` 를 섞지 않습니다. `.sql.conf` 로 mixed 판정을 피해 섞지도 않습니다.
 
 **인덱스 교체는 DROP-먼저** (2026-09-05 규약화):
 
@@ -169,7 +182,7 @@ DROP INDEX CONCURRENTLY IF EXISTS <옛 인덱스 이름>;
 
 그래도 이 순서를 택하는 이유는 반대편이 훨씬 나쁘기 때문입니다 — 재빌드는 끝나면 스스로 정상으로 돌아오지만, 0) 이 없을 때의 결과(**쓸 수 있는 인덱스 0개**)는 다음 재실행에서도 스스로 낫지 않습니다.
 
-> **`indisvalid` 로 분기하면 양쪽을 다 피할 수 있지만 `mixed=true` 가 필요합니다.** `DO $$ ... IF NOT indisvalid THEN DROP INDEX ... $$` 는 정상 인덱스를 건드리지 않아 성공 후 재실행도 완전 no-op 입니다 (실측: 재실행 전후 인덱스 oid 불변). 그러나 `DO` 는 transactional statement 라 같은 파일의 `CONCURRENTLY` 와 섞이는 순간 위 mixed 판정에 걸립니다. `-mixed=true` 를 주면 통과하지만 그 설정은 혼합 금지 가드를 **모든 마이그레이션에 대해** 풀므로, 도입 여부는 별도 결정 항목입니다.
+> **`indisvalid` 로 분기하면 양쪽을 다 피할 수 있지만 mixed 판정을 풀어야 합니다.** `DO $$ ... IF NOT indisvalid THEN DROP INDEX ... $$` 는 정상 인덱스를 건드리지 않아 성공 후 재실행도 완전 no-op 입니다 (실측: 재실행 전후 인덱스 oid 불변). 그러나 `DO` 는 transactional statement 라 같은 파일의 `CONCURRENTLY` 와 섞이는 순간 위 mixed 판정에 걸립니다. `-mixed=true` 는 혼합 금지 가드를 **모든 마이그레이션에 대해** 풉니다. 그 파일에만 `.sql.conf` 로 `executeInTransaction=false` 를 켜면 그 파일의 가드만 풀립니다 (2027-01-01 실측). 위 「섞지 않습니다」 규칙의 예외가 되므로 도입 여부는 별도 결정 항목입니다.
 >
 > 파일을 둘로 쪼개는 우회는 성립하지 않습니다 — Flyway 는 **실패한 마이그레이션만** 재실행하므로, 앞 파일에 정리 코드를 두면 그 코드가 돌 기회가 없습니다. 정리와 생성은 같은 파일에 있어야 합니다.
 
@@ -217,7 +230,7 @@ RESET lock_timeout;
 
 이렇게 하면 rewrite 가 한 번의 긴 락이 아니라 무중단 배치로 분산됩니다.
 
-**(c) rewrite 대상 컬럼의 인덱스(HNSW·partial 등)는 rewrite 후 `CONCURRENTLY` 로 별도 파일에서 만든다.** ALTER TYPE / shadow-switch 가 끝난 뒤, §4·§5 규약(`.conf executeInTransaction=false`, 파일당 CONCURRENTLY 한 개)을 따라 인덱스를 재생성합니다. ALTER 와 같은 트랜잭션에 인덱스 생성을 섞지 않습니다.
+**(c) rewrite 대상 컬럼의 인덱스(HNSW·partial 등)는 rewrite 후 `CONCURRENTLY` 로 별도 파일에서 만든다.** ALTER TYPE / shadow-switch 가 끝난 뒤, §4·§5 규약(설정 파일 없이, 파일당 `CREATE INDEX CONCURRENTLY` 한 개)을 따라 인덱스를 재생성합니다. ALTER 와 같은 트랜잭션에 인덱스 생성을 섞지 않습니다.
 
 > **기배포 V021 소급 수정 금지** — 위 규칙은 신규 마이그레이션부터 적용합니다. 이미 적용된 V021 은 그대로 둡니다(checksum·history 보존).
 

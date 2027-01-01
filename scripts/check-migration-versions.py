@@ -11,8 +11,9 @@ Flyway 마이그레이션 V번호 충돌·단조성 검출 스크립트.
   2. **단조성** — PR 의 신규 V번호가 main 의 max(V) 보다 작거나 같으면 fail.
   3. **연속성** — PR 추가 V번호는 정확히 `main_max + 1, +2, ...` 형태로 gap 없이
      이어져야 한다.
-  4. **conf 페어** — 같은 V번호의 `.conf` 가 존재한다면 base name (`V<NNN>__<name>`)
-     이 `.sql` 과 일치해야 한다.
+  4. **설정 파일 이름** — 마이그레이션별 설정 파일은 `<.sql 파일 이름>.conf`
+     (`V<NNN>__<name>.sql.conf`) 여야 하고 같은 이름의 `.sql` 이 있어야 한다.
+     `V<NNN>__<name>.conf` 는 Flyway 가 오류 없이 무시하므로 fail.
 
 종료 코드: 정상 0, 위반 1.
 
@@ -38,7 +39,8 @@ from typing import Iterable
 
 MIGRATIONS_DIR = Path("codebase") / "backend" / "migrations"
 SQL_RE = re.compile(r"^V(?P<num>\d+)__(?P<name>[A-Za-z0-9_]+)\.sql$")
-CONF_RE = re.compile(r"^V(?P<num>\d+)__(?P<name>[A-Za-z0-9_]+)\.conf$")
+# Flyway 가 읽는 이름(`.sql.conf`)과 읽지 않는 이름(`.conf`)을 모두 모아 검사 4 가 가른다.
+CONF_RE = re.compile(r"^V(?P<num>\d+)__(?P<name>[A-Za-z0-9_]+)(?:\.sql)?\.conf$")
 
 
 def run_git(args: list[str], cwd: Path) -> str:
@@ -167,25 +169,32 @@ def check(root: Path, base_ref: str) -> list[str]:
                 )
             expected = v + 1
 
-    # 검사 4: .conf pair — 같은 V번호의 .sql 이 반드시 있어야 하고,
-    # base name (V<NNN>__<descriptor>) 이 .sql 과 일치해야 한다.
+    # 검사 4: 설정 파일 이름 — Flyway 가 읽는 `.sql.conf` 여야 하고, 같은 V번호의
+    # .sql 이 있어야 하며, base name (V<NNN>__<descriptor>) 이 .sql 과 일치해야 한다.
     for num in sorted(local_conf):
         for conf_name in local_conf[num]:
-            conf_base = conf_name[:-len(".conf")]
-            sql_names = local_sql.get(num, [])
-            sql_bases = {n[:-len(".sql")] for n in sql_names}
-            if not sql_bases:
+            if not conf_name.endswith(".sql.conf"):
+                renamed = conf_name[: -len(".conf")] + ".sql.conf"
                 failures.append(
-                    f"[migration-guard] FAIL: V{num:03d} has .conf but no .sql\n"
+                    f"[migration-guard] FAIL: V{num:03d} .conf name is one Flyway does not read\n"
+                    f"    - {MIGRATIONS_DIR}/{conf_name}\n"
+                    f"    rename to {renamed}, or delete it if the file only has "
+                    "CREATE/DROP INDEX CONCURRENTLY"
+                )
+                continue
+            sql_names = local_sql.get(num, [])
+            if not sql_names:
+                failures.append(
+                    f"[migration-guard] FAIL: V{num:03d} has .sql.conf but no .sql\n"
                     f"    - {MIGRATIONS_DIR}/{conf_name}"
                 )
                 continue
-            if conf_base not in sql_bases:
-                paired = ", ".join(sorted(sql_bases))
+            if conf_name[: -len(".conf")] not in sql_names:
+                paired = ", ".join(f"{n}.conf" for n in sorted(sql_names))
                 failures.append(
-                    f"[migration-guard] FAIL: V{num:03d} .conf base name does not match its .sql\n"
+                    f"[migration-guard] FAIL: V{num:03d} .sql.conf base name does not match its .sql\n"
                     f"    - {MIGRATIONS_DIR}/{conf_name}\n"
-                    f"    expected base: {paired}"
+                    f"    expected: {paired}"
                 )
 
     return failures
@@ -193,7 +202,7 @@ def check(root: Path, base_ref: str) -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Flyway 마이그레이션 V번호 충돌·단조성·연속성·.conf 페어 검사."
+        description="Flyway 마이그레이션 V번호 충돌·단조성·연속성·설정 파일 이름 검사."
     )
     parser.add_argument(
         "--base",

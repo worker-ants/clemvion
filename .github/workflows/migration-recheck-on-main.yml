@@ -6,7 +6,7 @@
 # 추월되는 케이스) 차단을 강제할 수 없다. 대신 다음 두 가지를 자동 수행해
 # race 가 main 에 도달하면 즉시 가시화한다.
 #
-#   1. sanity         — main 의 V번호 dup/gap/단조성/.conf 페어 전수검사.
+#   1. sanity         — main 의 V번호 dup/gap/단조성/설정 파일 이름 전수검사.
 #                       위반 시 워크플로 fail 로 Actions 탭에 빨간불.
 #   2. nudge-open-prs — 열린 PR 중 codebase/backend/migrations/ 를 건드린 PR 에
 #                       최신화(merge)와 CI 재실행을 안내하는 코멘트 자동 게시.
@@ -32,7 +32,7 @@ concurrency:
 jobs:
   sanity:
     # check-migration-versions.py 를 --base HEAD~1 로 호출하면 직전 push 와
-    # 현재 main 의 차이만 새로 검사하면서 dup/gap/.conf 페어까지 함께 잡힌다.
+    # 현재 main 의 차이만 새로 검사하면서 dup/gap/설정 파일 이름까지 함께 잡힌다.
     # main 의 V번호가 깨졌으면 즉시 workflow fail.
     runs-on: ubuntu-latest
     timeout-minutes: 5

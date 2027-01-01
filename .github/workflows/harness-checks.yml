@@ -124,13 +124,15 @@ jobs:
         k8s/base/configmap.yaml
         k8s/overlays/*/*.yaml
         # scripts/ 중 harness unittest 가 커버하는 것은 명시 등재 — 테스트 없이 단독 수정돼도
-        # 회귀 테스트가 트리거되도록 (cf. migration-check.yml 의 check-migration-versions.py).
+        # 회귀 테스트가 트리거되도록.
         scripts/report_playwright_flaky.py
         scripts/check-e2e-playwright-config.py
         # 리뷰 게이트의 CI 백스톱. 이 파일만 고친 PR 에서 harness-checks 가 안 돌면
         # `test_review_gate_ci.py` 가 트리거되지 않는다 — 위 항목들과 동일한 실패 클래스.
         scripts/check-review-gate.py
         scripts/check-override-floors.py
+        # 마이그레이션 설정 파일 이름 검사(test_check_migration_versions.py).
+        scripts/check-migration-versions.py
         # 미충족 peer 관측(test_check_unmet_peers.py). 저장소 밖 사본에서 재해소하는지를 그
         # 테스트가 고정한다 — 이 스크립트만 고친 PR 에서도 돌아야 한다.
         scripts/check-unmet-peers.py

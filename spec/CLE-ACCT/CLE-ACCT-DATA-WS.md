@@ -2,19 +2,19 @@
 id: "CLE-ACCT-DATA-WS"
 title: "계정과 워크스페이스 데이터 흐름 — 워크스페이스 데이터와 흐름"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ACCT-DATA"
 ancestors: ["CLE-VISION", "CLE-ACCT", "CLE-ACCT-DATA"]
 area: "CLE-ACCT"
-content_hash: "80b1960e43261f26d029a76e1a4bb7aafaca3f364f60eabcada739d769434540"
+content_hash: "3175fb1c42b85a7f1c1b9b3462eaa7f2fd4cf7c33d716847ef2cb21489826aa0"
 read_as: "approved_fallback"
-task: "CLE-T-Y9P0GB"
+task: "CLE-T-NYFE78"
 source_paths: []
-mirror_sha256: "b452e7e6593a1e9a234c053addd6e6a2f8af954409f59e778259bf7743bf07b9"
-etag: "sha256-dcddb7bf7b90ed2d32a1e23188ad4aae4520d8551fb1b8c9012c6663ced045dd"
+mirror_sha256: "2829f947b0beccb3a6882a3f3f2e2358e1466c70be939f6c95e4ebb72af4e558"
+etag: "sha256-22584f6f302c0c4f334dd07d3c0e54bf1685664169a8ae8ff9ceefb1ad861106"
 ---
 ## 개요
 
@@ -260,7 +260,7 @@ stateDiagram-v2
 
 개인 유일성은 부분 유니크 인덱스 `uq_workspace_personal_owner`(V109)로 DB 에서 강제하고, 앱 계층 `WorkspacesService.findOrCreatePersonalWorkspace`(find-or-create 와 충돌 시 재조회 폴백)가 함께 막는다. 무결성 불변식이라 앱 단독 방어보다 DB 이중 방어가 맞다고 판단했다(2026-07-07 결정).
 
-마이그레이션 안전: 인덱스는 `CREATE UNIQUE INDEX CONCURRENTLY`(트랜잭션 밖, V109 `.conf` 의 `executeInTransaction=false`)로 만든다. `.conf` 가 실제로 적용되는지는 NERV Task `CLE-T-NYFE78` 결과에 따라 고친다. 그 직전 V108 은 사전 검증 가드다. 소유자 당 개인 워크스페이스가 중복이면 `RAISE EXCEPTION` 으로 배포를 바로 멈출 뿐 어떤 행도 자동으로 지우거나 옮기지 않는다. 중복이 나오면 운영자가 안내된 `array_agg` 조회로 확인해 손으로 병합하거나 지운 뒤 다시 배포해야 V109 인덱스가 만들어진다. 자동 정리를 뺀 이유는 `workspace(id)` 를 참조하는 `ON DELETE CASCADE` FK 가 약 20개 테이블에 걸쳐 있기 때문이다. 중복 개인 워크스페이스를 자동으로 지우면 하위 데이터가 함께 사라지고, 모든 자식 행을 남길 워크스페이스로 옮기는 것은 테이블 열거 누락이나 멤버십 중복 같은 새 위험을 만든다. 중복은 애초에 앱이 막는 불변식 위반이므로 자동 파괴보다 운영자 수동 처리가 안전하다.
+마이그레이션 안전: 인덱스는 `CREATE UNIQUE INDEX CONCURRENTLY` 로 만든다(V109). Flyway 가 이 문장을 알아보고 트랜잭션 밖에서 돌린다([DB 마이그레이션 규약](../CLE-ENG/CLE-ENG-MIGRATION.md#설정-파일이-필요한-경우)). 그 직전 V108 은 사전 검증 가드다. 소유자 당 개인 워크스페이스가 중복이면 `RAISE EXCEPTION` 으로 배포를 바로 멈출 뿐 어떤 행도 자동으로 지우거나 옮기지 않는다. 중복이 나오면 운영자가 안내된 `array_agg` 조회로 확인해 손으로 병합하거나 지운 뒤 다시 배포해야 V109 인덱스가 만들어진다. 자동 정리를 뺀 이유는 `workspace(id)` 를 참조하는 `ON DELETE CASCADE` FK 가 약 20개 테이블에 걸쳐 있기 때문이다. 중복 개인 워크스페이스를 자동으로 지우면 하위 데이터가 함께 사라지고, 모든 자식 행을 남길 워크스페이스로 옮기는 것은 테이블 열거 누락이나 멤버십 중복 같은 새 위험을 만든다. 중복은 애초에 앱이 막는 불변식 위반이므로 자동 파괴보다 운영자 수동 처리가 안전하다.
 
 ### `workspace.deleted` 는 감사하지 않는다
 
