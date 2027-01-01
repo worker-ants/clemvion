@@ -303,9 +303,14 @@ describe('mapTurnsToChatMessages — per-source mapping', () => {
 
   it('ai_tool → tool role carrying toolCallId when present', () => {
     const out = mapTurnsToChatMessages([
+      turn({
+        source: 'ai_assistant',
+        text: '',
+        toolCalls: [{ id: 'call_1', name: 'kb_search', arguments: '{}' }],
+      }),
       turn({ source: 'ai_tool', text: 'tool-result', toolCallId: 'call_1' }),
     ]);
-    expect(out[0]).toMatchObject({
+    expect(out[1]).toMatchObject({
       role: 'tool',
       content: 'tool-result',
       toolCallId: 'call_1',
@@ -313,12 +318,40 @@ describe('mapTurnsToChatMessages — per-source mapping', () => {
     });
   });
 
-  it('ai_tool without toolCallId → tool role, no toolCallId key', () => {
+  it('결과가 없는 도구 호출과 호출이 없는 도구 결과는 뺀다', () => {
+    const call = (id: string) => ({ id, name: 'kb_search', arguments: '{}' });
     const out = mapTurnsToChatMessages([
-      turn({ source: 'ai_tool', text: 'tool-result' }),
+      // `lastN` 이 호출한 항목을 잘라 낸 결과
+      turn({ source: 'ai_tool', text: '앞 결과', toolCallId: 'call_0' }),
+      turn({ source: 'ai_tool', text: '번호 없음' }),
+      turn({
+        source: 'ai_assistant',
+        text: '찾아볼게요',
+        toolCalls: [call('call_1'), call('render_1')],
+      }),
+      turn({ source: 'ai_tool', text: '결과', toolCallId: 'call_1' }),
+      turn({
+        source: 'ai_assistant',
+        text: '표를 보여 드려요',
+        toolCalls: [call('render_2')],
+      }),
     ]);
-    expect(out[0]).toMatchObject({ role: 'tool', content: 'tool-result' });
-    expect('toolCallId' in out[0]).toBe(false);
+
+    expect(out).toEqual([
+      {
+        role: 'assistant',
+        content: '찾아볼게요',
+        toolCalls: [call('call_1')],
+        source: 'injected',
+      },
+      {
+        role: 'tool',
+        content: '결과',
+        toolCallId: 'call_1',
+        source: 'injected',
+      },
+      { role: 'assistant', content: '표를 보여 드려요', source: 'injected' },
+    ]);
   });
 
   it('system → system role', () => {

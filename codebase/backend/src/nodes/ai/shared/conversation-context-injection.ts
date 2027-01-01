@@ -59,11 +59,22 @@ export interface ConversationContextInjectionResult {
  * message carries `source: 'injected'` for the WebSocket emit layer
  * (spec/5-system/6-websocket-protocol.md §4.4.6) — set once at the bottom so
  * adding a new turn source can't accidentally drop the marker.
+ *
+ * 도구 호출과 결과는 함께 주입되는 짝만 남긴다. 범위나 크기 제한으로 한쪽만 남거나 결과를 기록하지 않는 표시
+ * 도구가 섞이면 프로바이더가 요청을 거절하기 때문이다.
  */
 export function mapTurnsToChatMessages(
   turns: readonly ConversationTurn[],
 ): ChatMessage[] {
+  const answered = new Set(
+    turns.flatMap((t) => (t.source === 'ai_tool' ? [t.toolCallId] : [])),
+  );
+  const asked = new Set<string>();
   return turns
+    .filter((t) => {
+      t.toolCalls?.forEach((call) => asked.add(call.id));
+      return t.source !== 'ai_tool' || asked.has(t.toolCallId ?? '');
+    })
     .map((t): ChatMessage => {
       switch (t.source) {
         case 'presentation_user':
@@ -73,12 +84,14 @@ export function mapTurnsToChatMessages(
           };
         case 'ai_user':
           return { role: 'user', content: t.text };
-        case 'ai_assistant':
+        case 'ai_assistant': {
+          const toolCalls = t.toolCalls?.filter((c) => answered.has(c.id));
           return {
             role: 'assistant',
             content: t.text,
-            ...(t.toolCalls ? { toolCalls: t.toolCalls } : {}),
+            ...(toolCalls?.length ? { toolCalls } : {}),
           };
+        }
         case 'ai_tool':
           return {
             role: 'tool',

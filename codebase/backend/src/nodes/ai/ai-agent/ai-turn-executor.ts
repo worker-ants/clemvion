@@ -41,7 +41,9 @@ import {
   type ConditionDef,
 } from './ai-condition-evaluator';
 import { appendPresentations } from './presentation-history';
-import { ToolLoopFollowUp, toolCallsForHistory } from './tool-loop-follow-up';
+import { isRenderToolName } from './tool-providers/render-tool-provider';
+import { ToolLoopFollowUp } from './tool-loop-follow-up';
+import { toolCallsForHistory } from '../../../modules/llm/incomplete-reply';
 import { contentFilteredEmptyReplyError } from './content-filtered-reply';
 import { AiMemoryManager } from './ai-memory-manager';
 import { type MemoryStrategy } from './ai-agent.schema';
@@ -630,7 +632,7 @@ type SingleTurnMemoryInjectionResult =
  * 단일 턴 `error` 포트 출력을 만든 실패 단계. 로그 문구와 `meta.durationMs` 의 시작 시각이
  * 이 값에 따라 갈린다({@link AiTurnExecutor.buildSingleTurnErrorOutput}).
  */
-type SingleTurnFailedStep = 'LLM call' | 'memory injection';
+type SingleTurnFailedStep = 'LLM config' | 'LLM call' | 'memory injection';
 
 /**
  * 단일 턴 자동 메모리 전략 메타(spec §7 `meta.memory`). manual 전략이면 없다.
@@ -713,7 +715,9 @@ const CONDITION_DEFERRAL_RESULT_MSG =
  * catch 는 맨 앞에서 `rethrowIfNodeCancelled` 로 노드 취소를 AbortError 로 던진다.
  * 단일 턴은 첫 호출 · 도구 반복의 `chat` 과 자동 메모리 주입(롤링 요약 `chat` · 요약 모델
  * 설정 해석, `applySingleTurnMemoryInjection`) 실패를 이렇게 처리한다(CLE-T-Q38K9F).
- * 노드 LLM 설정(`llmConfigId`) 해석 실패는 아직 이 catch 밖이라 노드 실패로 끝난다.
+ *
+ * 노드 LLM 설정(`llmConfigId`) 조회 실패는 단일 턴과 멀티턴 첫 진입이 모두 `error` 포트 output 을
+ * return 한다(`resolveNodeLlmConfig`). 멀티턴 재개 턴의 조회 실패는 다른 재개 실패처럼 throw 한다.
  *
  * 프로바이더 정책으로 막힌 빈 답({@link contentFilteredEmptyReplyError})도 두 경로에서 같은 방향으로
  * 갈린다. 응답이 온 호출이라 그 호출의 기록과 토큰은 에러 출력에 남는다.
@@ -1054,6 +1058,11 @@ export class AiTurnExecutor {
     toolCallTraces: ToolCallTrace[];
     messages: ChatMessage[];
     /**
+     * 도구 결과를 대화 기록에 남긴다. 실행하지 않은 호출의 결과도 넘기고 표시 도구(`render_*`)의 결과는 넘기지
+     * 않는다. 표시 내용은 `presentations[]` 로 따로 남는다. 도구 기록(`includeToolTurns`)을 끈 노드는 주지 않는다.
+     */
+    recordToolResult?: (toolCallId: string, content: string) => void;
+    /**
      * `render_*` display-only payloads — appended to the next `ai_assistant`
      * turn's top-level `presentations[]` by the caller. spec §7.10.
      */
@@ -1108,6 +1117,15 @@ export class AiTurnExecutor {
 
     let blockingFormRender:
       { toolCallId: string; formConfig: Record<string, unknown> } | undefined;
+
+    const pushToolResult = (
+      name: string,
+      toolCallId: string,
+      content: string,
+    ): void => {
+      args.messages.push({ role: 'tool', content, toolCallId });
+      if (!isRenderToolName(name)) args.recordToolResult?.(toolCallId, content);
+    };
 
     for (const { result: execResult, trace } of batchResults) {
       args.toolCallTraces.push(trace);
@@ -1174,19 +1192,11 @@ export class AiTurnExecutor {
       if (execResult.blockingFormRender && !blockingFormRender) {
         blockingFormRender = execResult.blockingFormRender;
       }
-      args.messages.push({
-        role: 'tool',
-        content: toolResultContent,
-        toolCallId: execResult.toolCallId,
-      });
+      pushToolResult(trace.name, execResult.toolCallId, toolResultContent);
     }
 
     for (const { call } of truncated) {
-      args.messages.push({
-        role: 'tool',
-        content: args.skippedResult,
-        toolCallId: call.id,
-      });
+      pushToolResult(call.name, call.id, args.skippedResult);
     }
 
     return {
@@ -1521,6 +1531,7 @@ export class AiTurnExecutor {
       config,
       workspaceId,
       executionId: context.executionId,
+      dryRun: isDryRun(context),
     });
     // condition-route turn duration 단일 캡처 — trace
     // durationMs 와 turnDebug 가 동일 시각을 참조하도록.
@@ -1657,7 +1668,8 @@ export class AiTurnExecutor {
     model: string | undefined;
     toolCallCount: number;
     accumulators: TurnOutputAccumulators;
-    singleTurnInjection: SingleTurnInjection;
+    /** 주입하기 전에 끝난 실행은 `undefined` 다. */
+    singleTurnInjection: SingleTurnInjection | undefined;
     memoryMeta: SingleTurnMemoryMeta | undefined;
   }): Record<string, unknown> {
     const {
@@ -1692,7 +1704,8 @@ export class AiTurnExecutor {
         : {}),
       // ConversationThread injection debug echo (spec §5.3). Echo only
       // when injection actually happened so noop runs keep the meta lean.
-      ...(singleTurnInjection.injection.appliedScope !== 'none'
+      ...(singleTurnInjection &&
+      singleTurnInjection.injection.appliedScope !== 'none'
         ? { contextInjection: singleTurnInjection.injection }
         : {}),
       // Auto-memory echo (spec §7 meta.memory). Echo only for non-manual
@@ -1714,6 +1727,63 @@ export class AiTurnExecutor {
   }
 
   /**
+   * 노드 LLM 설정(`llmConfigId`)을 조회한다. 실패하면 `error` 포트 출력을 대신 돌려준다. 단일 턴과 멀티턴 첫
+   * 진입이 함께 쓴다. 대화가 시작되기 전이라 thread 에 아무것도 남기지 않고 `_resumeState` · `_retryState` 도
+   * 싣지 않는다. 설정을 모르므로 `model` 은 노드에 적은 값이고 없으면 빈 문자열이다.
+   *
+   * @throws AbortError 노드가 취소된 뒤의 실패. 엔진이 노드를 `cancelled` 로 끝낸다.
+   */
+  private async resolveNodeLlmConfig(args: {
+    mode: 'single_turn' | 'multi_turn';
+    config: Record<string, unknown>;
+    context: ExecutionContext;
+    workspaceId: string;
+    startedAt: number;
+  }): Promise<
+    | { llmConfig: Awaited<ReturnType<LlmService['resolveConfig']>> }
+    | { errorOutput: NodeHandlerOutput }
+  > {
+    const { mode, config, context, workspaceId, startedAt } = args;
+    try {
+      const llmConfig = await this.llmService.resolveConfig(
+        config.llmConfigId as string | undefined,
+        workspaceId,
+      );
+      return { llmConfig };
+    } catch (err) {
+      rethrowIfNodeCancelled(err, context.abortSignal);
+      const model = (config.model as string | undefined) || '';
+      const knowledgeBaseCount =
+        (config.knowledgeBases as string[] | undefined)?.length ?? 0;
+      return {
+        errorOutput: AiTurnExecutor.buildSingleTurnErrorOutput({
+          failedStep: 'LLM config',
+          err,
+          singleTurnConfigEcho: buildAiAgentConfigEcho(
+            context.rawConfig ?? config,
+            { mode, model },
+          ),
+          model,
+          toolCallCount: 0,
+          accumulators: {
+            ragAcc: new RagAccumulator(knowledgeBaseCount),
+            turnRagAcc: new RagAccumulator(knowledgeBaseCount),
+            mcpDiagnosticsAcc: createMcpDiagnosticsAccumulator(),
+            presentationPayloads: [],
+            presentationCalls: [],
+            presentationSchemaViolations: [],
+            llmCalls: [],
+            toolCallTraces: [],
+          },
+          startedAt,
+          singleTurnInjection: undefined,
+          memoryMeta: undefined,
+        }),
+      };
+    }
+  }
+
+  /**
    * 단일 턴 실패의 `error` 포트 출력(REQ-AGENT-024). 첫 호출 · 도구 반복의
    * `chat` 과 자동 메모리 주입(롤링 요약 `chat` · 요약 모델 설정 해석) 실패, 프로바이더 정책으로
    * 막힌 빈 답({@link contentFilteredEmptyReplyError})이 여기로 온다.
@@ -1728,13 +1798,13 @@ export class AiTurnExecutor {
     failedStep: SingleTurnFailedStep;
     err: unknown;
     singleTurnConfigEcho: Record<string, unknown>;
-    model: string | undefined;
-    llmConfig: Awaited<ReturnType<LlmService['resolveConfig']>>;
+    model: string;
     toolCallCount: number;
     accumulators: TurnOutputAccumulators;
     /** `meta.durationMs` 의 시작 시각. LLM 호출 실패는 첫 호출 직전, 메모리 주입 실패는 노드 진입. */
     startedAt: number;
-    singleTurnInjection: SingleTurnInjection;
+    /** 주입하기 전에 끝난 실행은 `undefined` 다. */
+    singleTurnInjection: SingleTurnInjection | undefined;
     memoryMeta: SingleTurnMemoryMeta | undefined;
   }): NodeHandlerOutput {
     const {
@@ -1742,7 +1812,6 @@ export class AiTurnExecutor {
       err,
       singleTurnConfigEcho,
       model,
-      llmConfig,
       toolCallCount,
       accumulators,
       startedAt,
@@ -1751,14 +1820,14 @@ export class AiTurnExecutor {
     } = args;
     const error = extractAiTurnErrorPayload(err);
     AiTurnExecutor.logger.warn(
-      `AI Agent single-turn ${failedStep} failed (code=${error.code}): ${error.message}`,
+      `AI Agent ${failedStep} failed (code=${error.code}): ${error.message}`,
     );
     return {
       config: singleTurnConfigEcho,
       output: { error },
       meta: AiTurnExecutor.buildSingleTurnMeta({
         durationMs: Date.now() - startedAt,
-        model: model || llmConfig.defaultModel,
+        model,
         toolCallCount,
         accumulators,
         singleTurnInjection,
@@ -1779,7 +1848,6 @@ export class AiTurnExecutor {
     // `singleTurnStartedAt`(아래, LLM 첫 호출 직전)와 별개로 method 진입 시점을
     // 잡는다 (구 `singleTurnEnteredAt` — 03 W4 개명, 두 이름 혼동 방지).
     const preflightStartedAt = Date.now();
-    const llmConfigId = config.llmConfigId as string | undefined;
     const model = config.model as string | undefined;
     const systemPrompt = (config.systemPrompt as string) || '';
     const userPrompt = (config.userPrompt as string) || '';
@@ -1801,10 +1869,15 @@ export class AiTurnExecutor {
     const rawConfig = context.rawConfig ?? config;
 
     const workspaceId = (context.variables?.__workspaceId as string) || '';
-    const llmConfig = await this.llmService.resolveConfig(
-      llmConfigId,
+    const resolved = await this.resolveNodeLlmConfig({
+      mode: 'single_turn',
+      config,
+      context,
       workspaceId,
-    );
+      startedAt: preflightStartedAt,
+    });
+    if ('errorOutput' in resolved) return resolved.errorOutput;
+    const { llmConfig } = resolved;
 
     const ragAcc = new RagAccumulator(knowledgeBases.length);
     // Single-turn 은 한 턴이라 turn delta = 노드 누적이지만, turnDebug[0]
@@ -1898,8 +1971,7 @@ export class AiTurnExecutor {
         failedStep: 'memory injection',
         err: memInjection.memoryError,
         singleTurnConfigEcho,
-        model,
-        llmConfig,
+        model: model || llmConfig.defaultModel,
         toolCallCount: 0,
         accumulators,
         startedAt: preflightStartedAt,
@@ -1939,8 +2011,7 @@ export class AiTurnExecutor {
         failedStep: 'LLM call',
         err,
         singleTurnConfigEcho,
-        model,
-        llmConfig,
+        model: model || llmConfig.defaultModel,
         toolCallCount: toolCallsSoFar,
         accumulators,
         startedAt: singleTurnStartedAt,
@@ -2076,6 +2147,15 @@ export class AiTurnExecutor {
           mcpDiagnosticsAcc,
           toolCallTraces,
           messages,
+          recordToolResult: this.isToolTurnsEnabled(config)
+            ? (toolCallId, content) =>
+                this.pushAiToolResultTurn(
+                  context,
+                  this.buildAiNodeRefFromContext(context, config),
+                  toolCallId,
+                  content,
+                )
+            : undefined,
           presentationPayloads,
           presentationCalls,
           presentationSchemaViolations,
@@ -2193,6 +2273,7 @@ export class AiTurnExecutor {
       config,
       workspaceId,
       executionId: context.executionId,
+      dryRun: isDryRun(context),
     });
     return {
       // spec §7.1 — payload-budget error 종결과 공유하는 config echo (위에서
@@ -2233,6 +2314,7 @@ export class AiTurnExecutor {
     config: Record<string, unknown>,
     context: ExecutionContext,
   ): Promise<NodeHandlerOutput> {
+    const startedAt = Date.now();
     const llmConfigId = config.llmConfigId as string | undefined;
     const model = config.model as string | undefined;
     const systemPrompt = (config.systemPrompt as string) || '';
@@ -2254,10 +2336,15 @@ export class AiTurnExecutor {
     const rawConfig = context.rawConfig ?? config;
 
     const workspaceId = (context.variables?.__workspaceId as string) || '';
-    const llmConfig = await this.llmService.resolveConfig(
-      llmConfigId,
+    const resolved = await this.resolveNodeLlmConfig({
+      mode: 'multi_turn',
+      config,
+      context,
       workspaceId,
-    );
+      startedAt,
+    });
+    if ('errorOutput' in resolved) return resolved.errorOutput;
+    const { llmConfig } = resolved;
 
     // 이어받기를 켠 노드는 앞 노드가 넘긴 고객 메시지로 첫 턴을 돌린다(CLE-NODE-AGENT-CARRY 「첫 진입」). 여기서는
     // 입력만 싣고 턴은 엔진이 재개 턴 경로로 돌린다. 켜지 않은 노드의 상태에는 이어받기 필드를 두지 않는다.
@@ -3188,6 +3275,17 @@ export class AiTurnExecutor {
           mcpDiagnosticsAcc,
           toolCallTraces,
           messages,
+          recordToolResult: this.isToolTurnsEnabled(
+            state.rawConfig as Record<string, unknown> | undefined,
+          )
+            ? (toolCallId, content) =>
+                this.pushAiToolResultTurn(
+                  this.threadHolderFromState(state),
+                  this.buildAiNodeRefFromState(state),
+                  toolCallId,
+                  content,
+                )
+            : undefined,
           presentationPayloads,
           presentationCalls,
           presentationSchemaViolations,
@@ -3299,6 +3397,7 @@ export class AiTurnExecutor {
         config: state,
         workspaceId,
         executionId: executionId ?? '',
+        dryRun: resumeState.dryRun === true,
         lastExtractionTurnSeq: prevExtractionSeq,
       },
     );

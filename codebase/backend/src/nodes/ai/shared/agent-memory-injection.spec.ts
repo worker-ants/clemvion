@@ -501,6 +501,30 @@ describe('buildSummaryBufferUpdate — token budget + cache-protection invariant
     expect(update.summarizedUpToSeq).toBeGreaterThanOrEqual(0);
   });
 
+  it.each(['length', 'content_filter', 'other'])(
+    '끝까지 나오지 않은 요약(%s)은 버리고 이전 요약과 원문을 그대로 둔다',
+    async (finishReason) => {
+      const llm = makeLlmServiceMock();
+      llm.chat.mockResolvedValue({ content: '잘린 요', finishReason });
+      const update = await buildSummaryBufferUpdate({
+        turns: [0, 1, 2, 3, 4, 5].map((s) => turn(s, 'x'.repeat(400))),
+        runningSummary: '이전 요약',
+        summarizedUpToSeq: 0,
+        tokenBudget: 300,
+        systemPromptText: 'sys',
+        llmConfig,
+        model: 'gpt-4o',
+        llmService: llm,
+      });
+      expect(llm.chat).toHaveBeenCalledTimes(1);
+      expect(update).toEqual({
+        runningSummary: '이전 요약',
+        summarizedUpToSeq: 0,
+        summarized: false,
+      });
+    },
+  );
+
   it('does NOT re-summarise turns already covered by summarizedUpToSeq (cache invariant)', async () => {
     const llm = makeLlmServiceMock();
     // Turns 0..3 already summarised (summarizedUpToSeq=3). Only seq 4,5 remain
@@ -1087,7 +1111,29 @@ describe('scheduleMemoryExtraction', () => {
     config: { memoryKey: 'mk' } as Record<string, unknown>,
     workspaceId: 'ws1',
     executionId: 'exec1',
+    dryRun: false,
   };
+
+  it('dry-run 이면 큐에 넣지 않고 추출 기준점을 그대로 둔다', async () => {
+    const scheduler = makeScheduler();
+    const out = await scheduleMemoryExtraction(
+      {
+        agentMemoryService: scheduler,
+        conversationThreadService: makeThreadReader([
+          turn(0, 'a'),
+          turn(1, 'b'),
+        ]),
+      },
+      {
+        ...baseArgs,
+        strategy: 'persistent',
+        lastExtractionTurnSeq: 0,
+        dryRun: true,
+      },
+    );
+    expect(out).toBe(0);
+    expect(scheduler.scheduleExtraction).not.toHaveBeenCalled();
+  });
 
   it('(1) strategy!=="persistent" → no-op (scheduler 미호출, watermark 입력 그대로)', async () => {
     const scheduler = makeScheduler();

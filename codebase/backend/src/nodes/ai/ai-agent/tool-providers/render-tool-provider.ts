@@ -84,6 +84,11 @@ const PRESENTATION_MAX_BYTES = 1024 * 1024;
  */
 const RENDER_TOOL_PREFIX = 'render_';
 
+/** 표시 도구(`render_*`)의 이름인가 */
+export function isRenderToolName(name: string): boolean {
+  return name.startsWith(RENDER_TOOL_PREFIX);
+}
+
 interface PresentationToolDef {
   type: PresentationType;
   description?: string;
@@ -97,7 +102,7 @@ export function renderToolName(type: PresentationType): string {
 
 /** Extract presentation type from a `render_<type>` tool name. */
 function typeFromToolName(name: string): PresentationType | null {
-  if (!name.startsWith(RENDER_TOOL_PREFIX)) return null;
+  if (!isRenderToolName(name)) return null;
   const suffix = name.slice(RENDER_TOOL_PREFIX.length) as PresentationType;
   return SCHEMA_BY_TYPE[suffix] ? suffix : null;
 }
@@ -568,7 +573,7 @@ export class RenderToolProvider implements AgentToolProvider {
   }
 
   matches(toolName: string): boolean {
-    return toolName.startsWith(RENDER_TOOL_PREFIX);
+    return isRenderToolName(toolName);
   }
 
   // AgentToolProvider interface forces an async return shape; this provider
