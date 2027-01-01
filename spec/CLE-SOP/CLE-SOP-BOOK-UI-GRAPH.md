@@ -2,19 +2,19 @@
 id: "CLE-SOP-BOOK-UI-GRAPH"
 title: "절차집 화면과 API — 절차 그래프"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-BOOK-UI"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-BOOK", "CLE-SOP-BOOK-UI"]
 area: "CLE-SOP"
-content_hash: "a114df9edaab03e28874e0b54d8624f76b0ecc28d62b9e7527eb36a44953ff41"
-read_as: "approved"
-task: null
+content_hash: "a159edd9cb07d281ac087509ef1ccb30426eba739eb8fd3c0f2c06ec09baaa96"
+read_as: "approved_fallback"
+task: "CLE-T-3EXKX8"
 source_paths: []
-mirror_sha256: "8359bf3e8b313b8c8328e99a2b96fce58c114558f6067a93c25437c3d240a3c5"
-etag: "sha256-009c478ebdc563370463630d24a646406dff2dfb17117f8a2752f4959ff8d1bc"
+mirror_sha256: "6b74d92dfcc3c9a1d44c383d094bac0fdc5d311766f96756dd4f2fe4107cee0d"
+etag: "sha256-09c091d13ac3acb0ed3d9f63523e1a64c71781df6b8af956637048ebbf72a656"
 ---
 ## 개요
 
@@ -56,7 +56,7 @@ etag: "sha256-009c478ebdc563370463630d24a646406dff2dfb17117f8a2752f4959ff8d1bc"
 | 절차 | 셋째 | ID · `label` · 자동화 수준. `entry: true` 면 「진입」 표시. `action` 이 있으면 도구 ID |
 | 없는 항목 | 넷째 | 그 ID 와 「없는 항목」. 점선 테두리 |
 
-- 마지막 승인 검증 결과(저장 응답이나 「검증」 결과)의 항목 가운데 `kind` 가 `class` · `instance` · `procedure` 인 것은 `target` 노드에 오류 · 경고 표시를 붙인다. `kind` 가 `edge` 면 그 관계 간선에 붙인다. 순환 항목은 `target`(`a → b → a`)의 사슬에 든 노드마다 붙인다. `kind` 가 `relation` · `tool` · `guide` 인 항목은 그래프에 붙이지 않고 승인 검증 탭에서만 본다. 결과 형식은 [승인 검증 「결과 형식」](CLE-SOP-BOOK-CHECK.md#결과-형식)에 있다.
+- 마지막 승인 검증 결과(저장 응답이나 「검증」 결과)의 항목 가운데 `kind` 가 `class` · `instance` · `procedure` 인 것은 `target` 노드에 오류 · 경고 표시를 붙인다. `kind` 가 `edge` 면 그 관계 간선에 붙인다. 순환 항목은 `target`(`a → b → a`)의 사슬에 든 노드마다 붙인다. `target` 이 잘렸으면(`targetTruncated`) 온전하지 않은 마지막 ID 는 뺀다([승인 검증 결과의 한도](CLE-SOP-BOOK-UI-API.md#승인-검증-결과의-한도)). `kind` 가 `relation` · `tool` · `guide` 인 항목은 그래프에 붙이지 않고 승인 검증 탭에서만 본다. 결과 형식은 [승인 검증 「결과 형식」](CLE-SOP-BOOK-CHECK.md#결과-형식)에 있다.
 - 인스턴스의 `classId` 가 없는 클래스를 가리키면 노드의 클래스 ID 에 에러 표시를 붙인다.
 
 ## 간선
