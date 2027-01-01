@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-pnpm 보안 설정(overrides / onlyBuiltDependencies / auditConfig.ignoreCves) 스냅샷 가드.
+pnpm 보안 설정(overrides / onlyBuiltDependencies / auditConfig.ignoreCves / minimumReleaseAge) 스냅샷 가드.
 
 pnpm 10.23 이 package.json 의 `pnpm` 필드를 더 이상 읽지 않아, CVE 상향 핀(overrides)과
 native lifecycle-script 허용목록(onlyBuiltDependencies)은 pnpm-workspace.yaml 로 이전됐다
@@ -16,6 +16,8 @@ pnpm-workspace.yaml 을 대조해 아래를 PR 단계에서 fail-fast 로 잡는
   2. onlyBuiltDependencies — native build-script 허용목록의 정확한 집합 대조.
   3. auditConfig.ignoreCves — 수용(accept)한 CVE 목록 대조. audit 실패를 무력화하는 가장
                        강력한 레버라, 이것도 무단 변경을 잡아야 거버넌스가 완결된다.
+  4. minimumReleaseAge(Exclude) — 갓 나온 버전을 받지 않는 기간과 그 예외 목록 대조. 기간이 줄거나
+                       예외가 남아 있으면 그 보호가 조용히 없어진다.
 
 핀/허용목록/수용 CVE 를 **의도적으로** 바꿀 때는 이 파일의 EXPECTED_* 도 함께 갱신한다 —
 이 2-place 편집(설정 + baseline) 자체가 리뷰 게이트다. 근거: review/code/2026/07/14/08_25_10
@@ -93,6 +95,11 @@ EXPECTED_IGNORED_CVES: set[str] = {
     "CVE-2026-140006",
 }
 
+# 새로 해소하는 버전이 게시된 뒤 지나야 하는 시간(분).
+EXPECTED_MINIMUM_RELEASE_AGE = 1440
+# 그 기간을 기다리지 않고 받는 `<패키지>@<버전>`. 급한 보안 패치에만 쓰고 기간이 지나면 지운다.
+EXPECTED_RELEASE_AGE_EXCLUDE: set[str] = set()
+
 
 def _check_set(label, expected, actual, errors):
     missing = expected - actual
@@ -143,6 +150,11 @@ def main() -> int:
         _undecidable(f"`auditConfig` 가 매핑이 아니다({type(audit_config).__name__})")
     ignored_cves = _names((audit_config or {}).get("ignoreCves"), "auditConfig.ignoreCves")
 
+    release_age = ws.get("minimumReleaseAge")
+    if release_age is not None and (not isinstance(release_age, int) or isinstance(release_age, bool)):
+        _undecidable(f"`minimumReleaseAge` 가 정수가 아니다: {release_age!r}")
+    release_age_exclude = _names(ws.get("minimumReleaseAgeExclude"), "minimumReleaseAgeExclude")
+
     errors = []
 
     # 1. overrides — 키 + 값 대조 (핀 삭제·약화·무단 추가 모두 검출)
@@ -174,6 +186,18 @@ def main() -> int:
         errors,
     )
 
+    # 4. minimumReleaseAge — 값 대조와 예외 집합 대조
+    if release_age != EXPECTED_MINIMUM_RELEASE_AGE:
+        errors.append(
+            f"  [minimumReleaseAge] 값 변경: {release_age!r} (기대 {EXPECTED_MINIMUM_RELEASE_AGE!r})"
+        )
+    _check_set(
+        "minimumReleaseAgeExclude",
+        EXPECTED_RELEASE_AGE_EXCLUDE,
+        release_age_exclude,
+        errors,
+    )
+
     if errors:
         print(
             "pnpm 보안 설정 드리프트 — pnpm-workspace.yaml 이 기대 baseline 과 불일치:",
@@ -190,7 +214,8 @@ def main() -> int:
     print(
         f"OK: overrides {len(actual_overrides)}건(값 포함) · "
         f"onlyBuiltDependencies {len(EXPECTED_ONLY_BUILT)}건 · "
-        f"ignoreCves {len(EXPECTED_IGNORED_CVES)}건 baseline 일치"
+        f"ignoreCves {len(EXPECTED_IGNORED_CVES)}건 · "
+        f"minimumReleaseAge {EXPECTED_MINIMUM_RELEASE_AGE}분 baseline 일치"
     )
     return 0
 

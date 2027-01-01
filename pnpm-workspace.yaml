@@ -16,6 +16,16 @@ packages:
 # Next standalone 트레이서·native 모듈도 격리 트리에서 정상(plan §3 전환 시 both-stack e2e 로 검증).
 injectWorkspacePackages: true
 
+# 게시한 지 하루(1440분)가 안 된 버전은 새로 해소하지 않는다. 직접 의존과 전이 의존 모두에 걸린다
+# (2027-01-02, NERV Task `CLE-T-3D49K8`). 탈취된 계정으로 올린 악성 버전은 대개 몇 시간 안에 내려가므로 하루를
+# 기다린다. 이미 lockfile 에 있는 버전을 그대로 까는 `--frozen-lockfile` 설치와 `pnpm deploy` 에는 걸리지 않는다
+# (10.34.5 에서 기간을 9,000,000분으로 두고 실측).
+#
+# 보안 상향을 늦추지 않는다고 본 근거: 2026-10-02 ~ 2027-01-01 에 아래 overrides 하한을 올린 25건은 모두 게시한 지
+# 5.7일이 넘은 버전이었다. 그보다 급하면 `minimumReleaseAgeExclude` 에 `<패키지>@<버전>` 을 적는다. dependabot 보안
+# PR 도 이 설정을 읽으므로 하루가 안 된 패치는 다음 날에야 온다. 예외를 넣고 지울 때는
+# `scripts/check-pnpm-security-config.py` 의 `EXPECTED_RELEASE_AGE_EXCLUDE` 를 함께 고친다.
+minimumReleaseAge: 1440
 # 보안 취약점 해소용 전이 의존성 상향 핀 (pnpm 10 정규 위치 — 이전에는 package.json 의
 # `pnpm.overrides` 였으나 pnpm 10.23 이 그 필드를 더 이상 읽지 않아 여기로 이전). pnpm
 # overrides 는 workspace-global 이므로 패키지별 충돌 항목은 버전-레인지로 스코프한다.
@@ -210,7 +220,8 @@ overrides:
   #   - 프로덕션에는 닿지 않는다(2026-12-05 실측). backend · frontend 빌드 확인 이미지(`clemvion-build-check/*:latest`)에서
   #     `find / -xdev -type d -path "*node_modules*" -name glob` 로 찾으면 앱 트리에는 없고, Node 베이스 이미지가 싣는
   #     npm CLI(node 26.12.0 · npm 11.20.0) 안의 glob 13.0.6 하나뿐이다. 그것도 범위 안이지만 pnpm 트리 밖이라 이
-  #     override 가 닿지 않고, 두 이미지는 `node` 로 바로 시작해 실행 중에 npm 을 부르지 않는다.
+  #     override 가 닿지 않고, 두 이미지는 `node` 로 바로 시작해 실행 중에 npm 을 부르지 않는다. 2027-01-02 부터는 두
+  #     이미지의 실행 단계에서 npm CLI 를 지워 이것도 없다(NERV Task `CLE-T-TQA0TX`).
   # 키를 `>=10.0.0` 으로 좁혀 지금 트리에 있던 두 계열(10 · 13)과 그 사이에만 건다. 9 이하(8 이하는 콜백
   # API 를 쓴다)가 들어오면 15 로 억지로 올리지 않는다. CVE-2026-162268 은 9.2.0 부터 걸리지만 low 라서 CI 의
   # `pnpm audit --audit-level=moderate` 가 막지 않는다.
@@ -337,6 +348,7 @@ auditConfig:
     #      이미지에 남은 것은 Node 베이스 이미지가 싣는 npm CLI(node 26.12.0 · npm 11.20.0) 안의 minimatch 10.2.5 뿐이다.
     #      pnpm 트리 밖이라 audit 도 `ignoreCves` 도 닿지 않고, 두 이미지는 `node` 로 바로 시작해
     #      (CMD `node dist/main` · `node codebase/frontend/server.js`) 실행 중에 npm 을 부르지 않는다.
+    #      2027-01-02 부터는 두 이미지의 실행 단계에서 npm CLI 를 지워 이것도 없다(NERV Task `CLE-T-TQA0TX`).
     #   3. 전체 경로(`pnpm why minimatch@10.2.6 -r`, 2026-12-25 eslint 상향 뒤 다시 봤다). 소비 워크스페이스는 모두
     #      devDependencies 이고 backend 와 P 뿐이다. P = codebase/packages 의 8개(sdk · ai-end-reason ·
     #      chat-channel-validation · expression-engine · graph-warning-rules · masked-markers · node-summary · web-chat-sdk).
@@ -361,7 +373,8 @@ auditConfig:
     #      override 를 적용한 뒤). `pnpm why minimatch -r --prod` 도 0줄이다.
     #   2. 이미지 실물(2026-12-04): 그 변경으로 다시 만든 backend · frontend 빌드 확인 이미지(`clemvion-build-check/*:latest`)에서
     #      `find / -xdev -type d -path "*node_modules*"` 로 minimatch 디렉터리를 찾았다. 앱 트리(`/app/**/node_modules`)
-    #      에는 없다. 남은 것은 위 항목과 같은 npm CLI(node 26.12.0 · npm 11.20.0) 안의 minimatch 10.2.5 다.
+    #      에는 없다. 남은 것은 위 항목과 같은 npm CLI(node 26.12.0 · npm 11.20.0) 안의 minimatch 10.2.5 이고
+    #      2027-01-02 부터 그것도 없다.
     #   3. 전체 경로는 위 항목의 3과 같다(2026-12-25 eslint 상향 뒤 `pnpm why minimatch@10.2.6 -r`).
     # 해소 조건: 위 항목과 같다. test-exclude 가 minimatch 11.0.8+ 로 옮기면 이 항목을 지우고
     # `EXPECTED_IGNORED_CVES` 도 함께 지운다. 분기마다 위 `npm view` 를 다시 본다.
