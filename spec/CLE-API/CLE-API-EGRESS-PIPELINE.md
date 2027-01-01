@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS-PIPELINE"
 title: "응답 자격 증명 마스킹 — 재제출 거부와 마스커 좌표계"
 type: "convention"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-EGRESS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-EGRESS"]
 area: "CLE-API"
-content_hash: "5c1fb70174af6cde9a3a9026f39c20b5cd48ed35421aa495daad8953a7deb081"
+content_hash: "2f9aeba2b5678cd440f5253a40ce7e8ed98d30d65b0493d446a1b741629b93e9"
 read_as: "approved_fallback"
-task: "CLE-T-1E6YFR"
+task: "CLE-T-8EVR3H"
 source_paths: []
-mirror_sha256: "34b9b00cb671cc67e0528d1dee854b6f399228aac8dba616538f2e2fd451ed08"
-etag: "sha256-f7d801cb801855722cd7d67988f5d3eacce88df4e39881a153babadbf2d79f9b"
+mirror_sha256: "c3e0bd05f57aab108d08ea384bea2436dcaeece07b18b5b3dcf94da13f0551df"
+etag: "sha256-4395b260ad42635c082c83bc3b46ba9b889518a0c4a7dec79bf1ca179a095075"
 ---
 ## 개요
 
@@ -88,6 +88,7 @@ flowchart LR
   C --> D[attachRoutingContext<br/>triggerId·workflowId 부착]
 ```
 
+- 노드 이벤트의 `error` 는 1단계 앞에서 에러 표면 마스커를 지난다(2027-01-01, [실행 표면 §3.6](CLE-API-EGRESS-SURFACE.md#36-실행노드-이벤트-발행의-자유-텍스트)). 1단계는 이미 `***` 인 값을 다시 바꾸지 않는다.
 - 3단계 `allowlistFanoutNodeOutput`(2026-08-24)은 fail-closed 허용 목록이다. 앞의 `stripExternalOnlyFields` 가 이름을 아는 것을 빼는 deny-list(fail-open)인 반면, 이쪽은 `nodeOutput`·`buttonConfig.nodeOutput`·`output` **세 자리**에서 아는 것만 남긴다. AI 노드의 `config` 도 이 단계에서 뺀다([실행 표면 §3.13](CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
 - 2~4단계의 순서는 `toFanoutEnvelope` 함수 본문이 지키는 순서다. 3단계 허용 목록은 최상위 `nodeOutput`·`output` 과 `buttonConfig.nodeOutput` 안쪽만 좁히고 다른 최상위 키는 건드리지 않는다. 그래서 4단계가 붙이는 서버 식별자 `triggerId`·`workflowId` 는 허용 목록 대상이 아니다.
 - **라우팅 정보는 payload 밖에 둔다(2026-11-20).** fanout 이벤트는 payload 와 별도 필드 `routing: { chatChannel }` 을 함께 담는다. `routing` 은 fanout 이벤트 타입(`FanoutExecutionChannelEvent`)의 필드이고 값 마스킹과 허용 목록을 거친 payload 와 따로 붙는다. `routing` 을 읽는 것은 서버 안 채팅 채널 dispatcher(`ChatChannelDispatcher`)뿐이고 발송 대상을 `event.routing` 에서 찾는다. SSE 와 EIA 알림 웹훅은 payload 만 직렬화하므로 **외부 소비자에는 `chatChannel` 이 실리지 않는다.** 채널 정보가 필요한 워크플로우는 실행 입력 `inputData.chatChannel` 을 자기 출력에 싣는다(Rationale 「`chatChannel` 을 외부 fanout payload 에서 뺀 이유」).
@@ -96,7 +97,7 @@ flowchart LR
   - 타입 단언(`as`)은 막지 못한다. brand 가 붙은 이벤트 봉투를 spread 해 필드를 더하는 것도 막지 못한다.
   - 표지 타입(`FanoutEnvelope`·`MaskedWireEnvelope`·`FanoutExecutionChannelEvent`)으로의 단언이 정한 자리(`toFanoutEnvelope`·`maskWireEnvelope`) 밖에 없는지, subject 에 넣는 payload 가 `toFanoutEnvelope` 의 결과인지는 소스 스캔 테스트(`websocket-fanout-envelope.spec.ts`)가 본다. 타입 이름으로 찾으므로 별칭을 거친 단언은 잡지 못한다.
   - `toFanoutEnvelope` 안 2~4단계(strip → allowlist → attach)의 순서는 여전히 한 함수 안의 규율이다. 컴파일러도 가드도 그 순서를 보지 않는다. 그래서 여기 적는다.
-- **순서 계약의 확인 범위는 `toFanoutEnvelope` 경로다.** 종결 에러 payload(`TerminalErrorPayload`)는 그 대상이 아니다(2026-08-29 전수 확인). 그 payload 를 채우는 `toTerminalErrorPayload` 호출부는 **5곳이고 모두 발행 쪽**(`chat-channel.dispatcher` 1, `execution-engine.service` 3, `retry-turn.service` 1, DB 쓰기 0)이다. 마스킹은 `sanitizeErrorMessage` 가 아니라 `redactTerminalError` → `deepRedactSecrets`(§7 표 2행)라는 **별도 관문**으로 걸린다. `sanitizeErrorMessage` 의 실제 범위는 알림 경로다. 두 경로는 방어 강도가 달라 하나의 "전 경로 불변식" 으로 묶지 않는다.
+- **순서 계약의 확인 범위는 `toFanoutEnvelope` 경로다.** 종결 에러 payload(`TerminalErrorPayload`)는 그 대상이 아니다(2026-08-29 전수 확인). 그 payload 를 채우는 `toTerminalErrorPayload` 호출부는 **5곳이고 모두 발행 쪽**(`chat-channel.dispatcher` 1, `execution-engine.service` 3, `retry-turn.service` 1, DB 쓰기 0)이다. 마스킹은 `sanitizeErrorMessage` 가 아니라 `redactTerminalError` → `deepRedactErrorSecrets`(§7 표 2행)라는 **별도 관문**으로 걸린다. `sanitizeErrorMessage` 의 실제 범위는 실패 알림과 Background 본문 실행 이벤트다. 두 경로는 방어 강도가 달라 하나의 "전 경로 불변식" 으로 묶지 않는다.
 
 ## 7. 마스커 좌표계
 
@@ -105,7 +106,7 @@ flowchart LR
 | # | 상한 | 값 | 비교 | 넘으면 | 소비처 (심볼) |
 |---|---|---|---|---|---|
 | 1 | `MAX_MASK_DEPTH` (`@workflow/masked-markers`) | **10** | 없음 | 없음 | **기준 상수.** 표 2·3행이 이 값을 참조한다 |
-| 2 | `MAX_REDACT_DEPTH` (백엔드 지역 별칭) | **10** (표 1행 재export) | `depth >= N` | `VALUE_MASK_MARKER` | `deepRedactSecrets`(REST 응답, 저장 에러, 대화 스레드, **워크플로우 AI 어시스턴트 탐색 응답**, **종결 에러 payload 발행**(`redactTerminalError` 경유, 2026-08-29 등재)) · `deepRedactSecretsPreserving`(**WebSocket 발행 wire 값 마스킹**: `execution:`·`kb:`·`background:run:`, `maskWireEnvelope` 경유, 2026-11-06 등재) · `hasMaskedLeaf`(수동 실행 재제출 거부 판정) |
+| 2 | `MAX_REDACT_DEPTH` (백엔드 지역 별칭) | **10** (표 1행 재export) | `depth >= N` | `VALUE_MASK_MARKER` | `deepRedactSecrets`(REST 응답, 대화 스레드, **워크플로우 AI 어시스턴트 탐색 응답**) · `deepRedactErrorSecrets`(에러 표면: 저장 에러, EIA 상태 조회의 `error`, **종결 에러 payload 발행**(`redactTerminalError` 경유, 2026-08-29 등재), WebSocket 노드 이벤트의 `error`(`emitNodeEvent`, 2027-01-01 등재)) · `deepRedactSecretsPreserving`(**WebSocket 발행 wire 값 마스킹**: `execution:`·`kb:`·`background:run:`, `maskWireEnvelope` 경유, 2026-11-06 등재) · `hasMaskedLeaf`(수동 실행 재제출 거부 판정) |
 | 3 | 프론트엔드는 별칭 없이 `MAX_MASK_DEPTH` 를 직접 import | **10** (표 1행 그대로) | 값 검사를 **먼저** 하고 `depth >= N` 에서 내려가기를 멈춤 | 스캔 범위 `0..N` | `hasMaskedMarkerLeaf`(폼 프리필 건너뛰기, 재제출 차단) |
 | 4 | `MAX_SANITIZE_DEPTH` (`websocket.service.ts`, **별개 불변식**) | **10** (따로 선언) | `depth > N` | `DEPTH_MASK_MARKER` | `sanitizePayloadForWs`(WebSocket 발행, fanout 이벤트의 `routing.chatChannel`) |
 | 5 | `stripExternalOnlyFields(_, maxDepth)` | **호출부 지정** | `depth > maxDepth` | 하위 트리를 **보존**(손대지 않음) | 두 표면이 각자 **자매 sanitizer 의 상한**을 넘긴다 |
@@ -133,7 +134,7 @@ flowchart LR
 예외는 §6 에서 타입으로 묶은 부분이다(2026-11-06). 1단계 → fanout 진입과 subject 입력을 어기면 빌드가 깨진다.
 
 - **표가 낡는 조건**: 호출부가 줄어드는 것이 아니라 **마스커가 늘거나 합쳐지거나 상한·연산자가 바뀌는 것**이다. 이 표는 마스커(함수) 좌표계이고 호출부(응답 조립부) 좌표계가 아니다. 두 좌표계는 층이 달라 호출부를 아무리 묶어도 마스커 목록은 바뀌지 않는다.
-- **표를 고친 실례**: 2026-08-23 워크플로우 AI 어시스턴트 LLM 도구가 `deepRedactSecrets` 를 겹쳐 표 2행 소비처가 늘어 그 열과 구현 위치에 등재했다. 2026-11-06 `kb:`·`background:run:` 발행이 WebSocket wire 값 마스킹(`deepRedactSecretsPreserving`, 2026-08-16 부터 표 2행 상한을 썼으나 소비처 열에 빠져 있었다)을 지나게 되어 함께 등재했다.
+- **표를 고친 실례**: 2026-08-23 워크플로우 AI 어시스턴트 LLM 도구가 `deepRedactSecrets` 를 겹쳐 표 2행 소비처가 늘어 그 열과 구현 위치에 등재했다. 2026-11-06 `kb:`·`background:run:` 발행이 WebSocket wire 값 마스킹(`deepRedactSecretsPreserving`, 2026-08-16 부터 표 2행 상한을 썼으나 소비처 열에 빠져 있었다)을 지나게 되어 함께 등재했다. 2027-01-01 에는 에러 표면 마스커 `deepRedactErrorSecrets` 를 표 2행에 따로 적었다. 2026-11-28 에 생긴 마스커인데 소비처 열에는 `deepRedactSecrets` 로 남아 있었다.
 - **틀린 예고의 실례 (2026-08-23)**: "`inputData` 마스킹 게이트 4곳을 단일 헬퍼로 합치면 표 2행·5행 소비처가 낡는다" 는 예고는 틀렸다. 새 래퍼(`redactStoredFieldsForResponse`)는 `redactStoredDataForResponse` 위에 서서 여전히 `deepRedactSecrets` 를 부르고 표 5행 호출부(`websocket.service.ts`·`interaction.service.ts`)는 합친 게이트와 접점이 없다. 마스커 좌표계를 호출부 좌표계로 착각했다.
 
 ## Rationale

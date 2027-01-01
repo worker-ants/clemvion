@@ -2,19 +2,19 @@
 id: "CLE-EIA-NOTIFY-EVENTS"
 title: "EIA 알림 웹훅 — 이벤트와 payload"
 type: "design"
-version: 8
+version: 9
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-NOTIFY"]
 area: "CLE-IX"
-content_hash: "0b92c48b8f88bc14533ba957e500ecdddf8bc9d42dc6e3246b3cd82e7c6566f0"
+content_hash: "dd0c2aa111951d8bebab3c41d05650d9900d450a744a635d2a7231552f5eaf7b"
 read_as: "approved_fallback"
-task: "CLE-T-1E6YFR"
+task: "CLE-T-8EVR3H"
 source_paths: []
-mirror_sha256: "73c90affe065a1b2a5579d99e5b35f6b47d737ca57bf5398d0e265cee8c912ed"
-etag: "sha256-2cd40b11821e5e5d933ab2c5dc4365f0eeebe9100b501a67052c4bea5cdeeb50"
+mirror_sha256: "9c20f9fca225c58314cf67a5bfbbc745a29b6d148ac839751811ba37ce8aeab8"
+etag: "sha256-760f67f2ca43ef823b71337f2e9bfbab8ff96dc895b7e27f9f68cc986c3e0117"
 ---
 ## 개요
 
@@ -193,7 +193,7 @@ etag: "sha256-2cd40b11821e5e5d933ab2c5dc4365f0eeebe9100b501a67052c4bea5cdeeb50"
 - `error.code` 는 엔진 수준 에러 코드이거나 노드 수준 실패의 노드 에러 코드(예: `LLM_CALL_FAILED`)다. 엔진 코드 목록은 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md), 노드 코드 목록은 `codebase/backend/src/nodes/core/error-codes.ts` 에 있다. `EXECUTION_TIMEOUT` 은 Code 노드 스크립트 타임아웃, `EXECUTION_TIME_LIMIT_EXCEEDED` 는 엔진의 누적 실행 시간 한도 초과다.
 - `code` 는 `null` 일 수 있다. 코드를 만드는 경로는 여럿이다(sentinel `ErrorPortFallbackError`·`ExecutionTimeLimitError`, 늘 붙는 `WORKER_HEARTBEAT_TIMEOUT`, 취소 계열 `RESUME_*`·`EXECUTION_QUEUE_WAIT_TIMEOUT`·`WEBCHAT_IDLE_TIMEOUT`·`CALLER_*`). 그러나 일반 `catch` 경로에는 분류할 코드가 없어 "항상 있다" 를 약속할 수 없다. 수신 측 처리는 정해져 있다. [채팅 채널](../CLE-CHAT/CLE-CHAT-CORE.md) 은 `error.code === null` 을 내부 실패 안내로 대신한다.
 - `failed` 의 `error` 는 모든 발행 경로에서 객체다(`toTerminalErrorPayload` 로 발행 네 곳을 일원화). 다만 배포 경계에서 다시 재생되는 옛 이벤트는 문자열을 실을 수 있다. 그래서 채팅 채널 디스패처와 에디터 프런트엔드는 문자열을 받는 분기를 일부러 남긴다. 그 분기는 지울 대상이 아니다.
-- `message`·`details` 는 자격 증명 패턴(`Bearer …`, 자격 증명이 든 URI 등)을 `***` 로 가린다. `code`·`nodeId` 는 원문 그대로다. JSON 형태의 `message` 는 가린 뒤 다시 직렬화하므로 공백 같은 서식이 달라질 수 있다(파싱은 된다). 범위와 남은 갭은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이 정한다.
+- `message`·`details` 는 자격 증명 패턴(`Bearer …`, 자격 증명이 든 URI 등)과 자격 증명 없는 DB 연결 문자열을 `***` 로 가린다. `code`·`nodeId` 는 원문 그대로다. JSON 형태의 `message` 는 가린 뒤 다시 직렬화하므로 공백 같은 서식이 달라질 수 있다(파싱은 된다). 범위와 남은 갭은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이 정한다.
 
 ### `execution.cancelled`
 

@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS"
 title: "응답 자격 증명 마스킹"
 type: "convention"
-version: 23
+version: 25
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "6fb13e758d719ead93d5c30b026e72a35937e1c662a593832ebaa3cf86b9d493"
+content_hash: "dc7a338debbfd5ada7cb479a96cfffc5863438aff71e75cef23256058d79c606"
 read_as: "approved_fallback"
-task: "CLE-T-1E6YFR"
+task: "CLE-T-8EVR3H"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/5-system/14-external-interaction-api.md", "spec/5-system/6-websocket-protocol.md", "spec/conventions/egress-masking.md"]
-mirror_sha256: "c03463684926b4bf4a8d457e31f7c133502e1388c4116dd14b81f859d3cc3b79"
-etag: "sha256-1171d218f1dfd261bb00f5d2360824728e19734a56b963a8883fde10d998dd31"
+mirror_sha256: "df9e1ff39d1cc8e203fd327840a43af224ddf156b7dac43eaa4fd7ab18442b17"
+etag: "sha256-ee48d0366dbda19606c376acac78904277a9ce446d1dc6322b3889484d73a79a"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/egress-masking.md`, `spec/5-system/14-external-interaction-api.md` (R17 의 마스킹 정책 부분), `spec/5-system/6-websocket-protocol.md` (§4.1 값-패턴 마스킹 캐비엇, `llmCalls` strip Rationale), `spec/2-navigation/14-execution-history.md` (R-5 의 설정 에코 보안 trade-off) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -36,7 +36,7 @@ etag: "sha256-1171d218f1dfd261bb00f5d2360824728e19734a56b963a8883fde10d998dd31"
 
 - **비대상: 필드 마스킹(`***<last4>`).** 인증 설정·모델 설정 응답 DTO 가 저장된 자격 증명 필드를 끝 네 글자만 보이게 가리는 필드 단위 정책은 이 문서의 대상이 아니다. 기준은 [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) 과 [트리거 데이터와 흐름](../CLE-TRIG/CLE-TRIG-DATA.md) 의 마스킹·노출 정책이다. 이 문서는 나가는 페이로드를 훑어 값 패턴과 키 이름으로 바꾸는 메커니즘만 다룬다. 둘 다 "마스킹" 이라 혼동하기 쉬워 적어 둔다([시크릿 저장소](../CLE-INT/CLE-INT-SECRET.md) 도 같은 콜아웃을 둔다). 트리거 응답의 마지막 오류 필드는 필드 마스킹이 아니라 이 문서의 응답 마스킹(값 패턴 판정)이다(§3.10).
 - **비대상: 로그 마스킹.** 서버 로그에 자격 증명이 남지 않게 하는 규칙은 [로깅과 헬스 체크](../CLE-OBS/CLE-OBS-LOGGING.md) 가 정한다.
-- **인접 정책: 알려진 비밀 치환.** 프로바이더 API 클라이언트가 실패 원문에서 그 호출의 시크릿 평문을 지우는 일은 나가는 시점 마스킹이 아니다. 경계는 §1.1, 동작은 [시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 14 와 [채팅 채널 어댑터 규약 「규칙」](../CLE-CHAT/CLE-CHAT-ADAPTER.md#규칙) 10 이 정한다.
+- **인접 정책: 알려진 비밀 치환.** 채널 프로바이더 API 클라이언트가 자기가 만든 실패 문장에서 그 호출의 시크릿 평문을 지우는 일은 나가는 시점 마스킹이 아니다. 경계는 §1.1, 동작은 [채팅 채널 어댑터 규약 「규칙」](../CLE-CHAT/CLE-CHAT-ADAPTER.md#규칙) 10 이 정한다.
 - **네트워크 egress 와 무관하다.** [통합 노드 공통](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md) 의 사설망 차단(SSRF guard)이 말하는 egress 는 나가는 네트워크 목적지 제한이다. 이 문서의 egress 는 응답·이벤트 페이로드가 나가는 시점을 뜻한다. 같은 단어가 두 도메인에 있다.
 
 ## 규칙
@@ -62,7 +62,7 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 - 내부 소비처(LLM 컨텍스트 주입, park 할 때 저장하는 대화 스레드 스냅샷 `Execution.conversation_thread`, Background 본문)는 원문 텍스트를 그대로 쓴다.
 - DB `Execution.error` 도 원문을 보존한다. 서버 로그와 사후 디버깅의 진실을 남기기 위해서다.
 - 저장 시점(append) 마스킹은 채택하지 않는다. 이유는 Rationale "egress-only 를 택한 이유" 에 있다. DB 에 쌓인 원문을 줄이는 것(append 시점 마스킹)은 데이터 최소화가 요구될 때 다룰 후속 항목이다.
-- **시크릿 저장소 평문은 보존하는 원문에 들지 않는다.** 시크릿 저장소에서 푼 평문(봇 토큰 등)은 DB 와 로그에 닿으면 안 된다([시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 14). 그래서 채팅 채널의 프로바이더 API 클라이언트(Slack · Discord · Telegram)는 실패 원문을 돌려주거나 로그에 남기기 전에 그 호출에 쓴 평문을 지운다. 이 일을 알려진 비밀 치환이라 부르고 동작은 [채팅 채널 어댑터 규약 「규칙」](../CLE-CHAT/CLE-CHAT-ADAPTER.md#규칙) 10 이 정한다. 값 패턴을 추측하지 않아 Rationale 「egress-only 를 택한 이유」 가 걱정한 오탐이 없다. 값 패턴 마스킹은 지금처럼 저장할 때 하지 않는다(2026-10-05, NERV Task `CLE-T-H0GF4K`).
+- **시크릿 저장소 평문은 보존하는 원문에 들지 않는다.** 시크릿 저장소에서 푼 평문(봇 토큰 등)은 DB 와 로그에 닿으면 안 된다([시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 14). 그래서 채팅 채널의 프로바이더 API 클라이언트(Slack · Discord · Telegram)는 자기가 만든 실패 문장을 돌려주거나 로그에 남기기 전에 그 호출에 쓴 평문을 지운다. 이 일을 알려진 비밀 치환이라 부른다. 동작은 [채팅 채널 어댑터 규약 「규칙」](../CLE-CHAT/CLE-CHAT-ADAPTER.md#규칙) 10 이 정한다. 예외로 채널 프로바이더가 돌려준 4xx 본문은 지우는 대상이 아니라서 평문이 실려 오면 원문에 남는다. 값 패턴을 추측하지 않아 Rationale 「egress-only 를 택한 이유」 가 걱정한 오탐이 없다. 값 패턴 마스킹은 지금처럼 저장할 때 하지 않는다(2026-10-05, NERV Task `CLE-T-H0GF4K`).
 - **통합의 마지막 에러는 다른 결정이다.** 통합 행의 `last_error` 는 암호화해 저장한다([통합 데이터 모델](../CLE-INT/CLE-INT-DATA.md)). MCP `tools/call` 실패로 남는 `last_error` 는 저장 전에 `sanitizeMcpErrorMessage` 로 자격 증명 모양을 가린 뒤 암호화한다. MCP 진단(`mcpDiagnostics.errors`)의 에러 메시지도 같은 함수로 저장 전에 가린다([MCP 클라이언트 — 에러 처리](../CLE-INT/CLE-INT-MCP-ERROR.md)). `last_error` 는 통합 행의 열이고 진단은 노드 출력 `meta` 에 남는 별개 기록이다. 모두 그 문서들의 결정이고 이 문서의 egress-only 와 별개다.
 - **SOP 절차 추적도 다른 결정이다.** 추적 이벤트 `data` 는 저장 전에 [이름으로 가리는 값](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#이름으로-가리는-값)의 규칙과 `deepRedactSecrets` 로 가린다. 발행과 조회 응답에서는 그 값을 한 번 더 가린다(마커는 규칙 5 를 따른다). 이름으로 가리는 규칙은 조회 응답에서만 다시 건다. [시나리오 테스트](../CLE-SOP/CLE-SOP-SCENARIO.md) 결과의 `turns` 와 [승인 요청](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#자격-증명은-가려서-보인다)의 `action` 사본도 저장 전에 같은 규칙으로 가린다. 범위와 근거는 [실행 표면 §3.12](CLE-API-EGRESS-SURFACE.md#312-sop-절차-추적)에 있다.
 
@@ -87,13 +87,14 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 
 - 값 패턴과 키 이름 판정은 `sanitize-error-message.ts` 의 `SECRET_LEAK_PATTERNS`·`CREDENTIAL_KEY_PATTERN` 을 함께 쓴다. 에러 메시지 sanitizer 와 같은 기준이다.
 - SOP 절차 추적 · 시나리오 결과 · 승인 요청의 사본에는 SOP 전용 이름 규칙([이름으로 가리는 값](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#이름으로-가리는-값))을 더 건다. 한글 이름과 값에서 떨어져 있는 이름은 위 마스커가 알아보지 못한다. 노드 실행 출력에는 걸지 않으므로 규칙 2 의 예외다(2026-12-27). 근거는 [이름이 떨어져 있는 값은 SOP 안의 규칙으로 가린다](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#이름이-떨어져-있는-값은-sop-안의-규칙으로-가린다)에 있다.
-- **에러 표면은 자격 증명 없는 DB 연결 문자열도 가린다**(2026-11-28, NERV Task `CLE-T-MEA38B`). 스킴이 `postgres` · `postgresql` · `redis` · `mongodb` · `mysql` 인 연결 문자열 전체를 값 마커 `***` 로 바꾼다. 패턴(`CONNECTION_STRING_PATTERN`)은 공용 `SECRET_LEAK_PATTERNS` 에 넣지 않고 에러 표면 전용 마스커 `redactErrorText`(문자열) · `deepRedactErrorSecrets`(구조화 값)만 공용 기준에 더해 건다. 걸리는 표면은 넷이다.
+- **에러 표면은 자격 증명 없는 DB 연결 문자열도 가린다**(2026-11-28, NERV Task `CLE-T-MEA38B`). 스킴이 `postgres` · `postgresql` · `redis` · `mongodb` · `mysql` 인 연결 문자열 전체를 값 마커 `***` 로 바꾼다. 패턴(`CONNECTION_STRING_PATTERN`)은 공용 `SECRET_LEAK_PATTERNS` 에 넣지 않고 에러 표면 전용 마스커 `redactErrorText`(문자열) · `deepRedactErrorSecrets`(구조화 값)만 공용 기준에 더해 건다. 걸리는 표면은 다섯이다.
   1. 종결 이벤트의 `error`(`toTerminalErrorPayload`, [실행 표면 §3.4](CLE-API-EGRESS-SURFACE.md#34-종결-이벤트-executionfailed-의-error))
   2. 실행 REST 응답의 `error` · `nodeExecutions[].error`(`redactStoredErrorForResponse`, [실행 표면 §3.5](CLE-API-EGRESS-SURFACE.md#35-내부-읽기-경로))
   3. EIA 단발 상태 조회의 종결 `error`(FAILED)([실행 표면 §3.3](CLE-API-EGRESS-SURFACE.md#33-입력-대기-nodeoutputconversationconfig-와-종결-resulterror))
   4. 트리거 응답의 두 마지막 에러 필드(§3.10)
-- 이 마스커는 호출부마다 걸지 않고 표면이 함께 쓰는 자리에서 부른다(규칙 4). 종결 이벤트는 공유 관문 `toTerminalErrorPayload`, 트리거 응답은 공유 관문 `sanitizeForResponse` 다(§2.2). 실행 REST 응답은 §3.5 의 읽기 경로가 모두 쓰는 `redactStoredFieldsForResponse` 안의 `redactStoredErrorForResponse` 다. 표면 3 은 EIA 상태 조회가 `error` 를 내보내는 출구 함수(`stripAndRedactError`)가 부른다. 같은 응답의 `result` 에 공용 기준을 거는 `stripAndRedact` 와 같은 자리다. `deepRedactErrorSecrets` 는 공용 `deepRedactSecrets` 와 다른 함수다. 공용 기준에 연결 문자열 패턴만 더하고 키 이름 판정 · 깊이 상한 · 마스킹 마커 멱등 · copy-on-change 는 같다.
-- 그 밖의 값 패턴 표면(대화 스레드, AI 응답, `outputData` · `inputData`, 종결 `result`, 노드 이벤트의 자유 텍스트)은 공용 기준만 건다. EIA 알림 웹훅의 에러 메시지 sanitizer(`codebase/backend/src/modules/execution-engine/sanitize-error-message.ts`)는 같은 패턴을 `[REDACTED_URI]` 로 바꾸고 500자로 자른다. 이유는 Rationale 「에러 표면에만 DB 연결 문자열을 더한 이유」에 있다.
+  5. WebSocket 노드 이벤트의 `error`(`emitNodeEvent`, 2027-01-01). 외부 fanout 에도 같은 값이 나간다([실행 표면 §3.6](CLE-API-EGRESS-SURFACE.md#36-실행노드-이벤트-발행의-자유-텍스트))
+- 이 마스커는 호출부마다 걸지 않고 표면이 함께 쓰는 자리에서 부른다(규칙 4). 종결 이벤트는 공유 관문 `toTerminalErrorPayload`, 노드 이벤트는 공유 관문 `emitNodeEvent`, 트리거 응답은 공유 관문 `sanitizeForResponse` 다(§2.2). 실행 REST 응답은 §3.5 의 읽기 경로가 모두 쓰는 `redactStoredFieldsForResponse` 안의 `redactStoredErrorForResponse` 다. 표면 3 은 EIA 상태 조회가 `error` 를 내보내는 출구 함수(`stripAndRedactError`)가 부른다. 같은 응답의 `result` 에 공용 기준을 거는 `stripAndRedact` 와 같은 자리다. `deepRedactErrorSecrets` 는 공용 `deepRedactSecrets` 와 다른 함수다. 공용 기준에 연결 문자열 패턴만 더하고 키 이름 판정 · 깊이 상한 · 마스킹 마커 멱등 · copy-on-change 는 같다.
+- 그 밖의 값 패턴 표면(대화 스레드, AI 응답, `outputData` · `inputData`, 종결 `result`, 노드 이벤트에서 `error` 밖의 자유 텍스트)은 공용 기준만 건다. 실패 알림(인앱 · 이메일)과 Background 본문 실행 이벤트의 에러 메시지 sanitizer(`codebase/backend/src/modules/execution-engine/sanitize-error-message.ts`)는 같은 패턴을 `[REDACTED_URI]` 로 바꾸고 500자로 자른다. 이유는 Rationale 「에러 표면에만 DB 연결 문자열을 더한 이유」에 있다.
 - `CREDENTIAL_KEY_PATTERN`(공용본과 `websocket.service.ts` 의 별도 선언, [재제출 거부와 마스커 좌표계 §7](CLE-API-EGRESS-PIPELINE.md#7-마스커-좌표계))과 값 패턴은 `token` **계열 전체**를 덮는다. bare `token` 과 `access_token`·`csrf_token`·`csrfToken`·`x-auth-token` 같은 접두형이다(2026-08-17).
 - `deepRedactSecrets` 는 정상 결과 데이터를 copy-on-change 로 보존하고 이미 마스킹된 값(`[REDACTED]`, `***`, `[REDACTED_DEPTH]`)은 다시 가리지 않는다. 값 전체가 마스킹 마커일 때이고 헤더 값 검증 에러의 따옴표 안은 예외다(규칙 5, §3.10).
 - **값 마스킹만으로는 부족하다.** `deepRedactSecrets` 는 값과 키 패턴을 바꿀 뿐 `llmCalls` 같은 **필드 자체**는 남긴다. 그래서 외부 표면은 필드 제거(`stripExternalOnlyFields`)와 값 마스킹을 함께 건다.
@@ -169,7 +170,7 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 
 - `codebase/packages/masked-markers/src/index.ts` (`@workflow/masked-markers`: 마스킹 마커 값, `MAX_MASK_DEPTH`, `isMaskedMarker`)
 - `codebase/backend/src/shared/utils/sanitize-error-message.ts` (`SECRET_LEAK_PATTERNS`, `CREDENTIAL_KEY_PATTERN`, `redactSecrets`, `deepRedactSecrets`, `MAX_REDACT_DEPTH`, `replaceKnownSecret`, `CONNECTION_STRING_PATTERN`, `redactErrorText`, `deepRedactErrorSecrets`)
-- `codebase/backend/src/modules/execution-engine/sanitize-error-message.ts` (EIA 알림 웹훅의 에러 메시지 sanitizer, `[REDACTED_URI]`)
+- `codebase/backend/src/modules/execution-engine/sanitize-error-message.ts` (실패 알림과 Background 본문 실행 이벤트의 에러 메시지 sanitizer, `[REDACTED_URI]`)
 - `codebase/backend/src/shared/utils/strip-external-only-fields.ts`
 - `codebase/backend/src/shared/utils/redact-stored-error.ts` (`redactStoredErrorForResponse`, `redactStoredDataForResponse`)
 - `codebase/backend/src/modules/executions/sop-trace/sop-trace.service.ts` (`SopTraceService.list`: SOP 절차 추적 조회 응답의 `data` 마스킹)
@@ -180,7 +181,7 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 - `codebase/backend/src/modules/sop/scenarios/sop-scenario-redact.ts` (`redactSopScenarioTurn`: 시나리오 결과에서 이름으로 가리는 자리)
 - `codebase/backend/src/modules/sop/approval/sop-approval-redact.ts` (`redactSopApprovalAction`: 승인 요청 사본)
 - `codebase/backend/src/shared/utils/terminal-error-payload.ts` (`toTerminalErrorPayload`)
-- `codebase/backend/src/modules/websocket/websocket.service.ts` (`sanitizePayloadForWs`, `CREDENTIAL_KEY_PATTERN`, `MAX_SANITIZE_DEPTH`, `toFanoutEnvelope`, `maskWireEnvelope`, `emitKbEvent`, `emitBackgroundRunEvent`, `emitSopTraceEvent`)
+- `codebase/backend/src/modules/websocket/websocket.service.ts` (`sanitizePayloadForWs`, `CREDENTIAL_KEY_PATTERN`, `MAX_SANITIZE_DEPTH`, `toFanoutEnvelope`, `maskWireEnvelope`, `emitNodeEvent`, `emitKbEvent`, `emitBackgroundRunEvent`, `emitSopTraceEvent`)
 - `codebase/backend/src/modules/websocket/websocket-events.types.ts` (`FanoutEnvelope`, `FanoutExecutionChannelEvent`)
 - `codebase/backend/src/nodes/core/node-output-allowlist.ts` (`NODE_OUTPUT_ALLOWED_KEYS`, wire 전용 키 이름 충돌 assertion)
 - `codebase/backend/src/modules/execution-engine/utils/reject-masked-resubmission.ts` (`resolveTriggerParametersRejectingMasked`, `hasMaskedLeaf`)
@@ -218,18 +219,20 @@ SOP 절차 추적을 저장 전에 가리는 일도 이 결정과 별개다(2026
 
 결정일: 2026-11-28
 
-DB 연결 실패 에러(드라이버 에러, `connect ECONNREFUSED` 등)는 자격 증명 없는 연결 문자열(`postgres://db.internal:5432/prod`)을 그대로 싣는다. 비밀은 아니지만 내부망의 호스트 · 포트 · DB 이름을 알려 주고, 뷰어와 EIA 외부 수신자가 받는다. EIA 알림 웹훅의 sanitizer 는 이 문자열을 이미 가렸는데 응답 표면은 가리지 않아 같은 값이 표면마다 달랐다.
+DB 연결 실패 에러(드라이버 에러, `connect ECONNREFUSED` 등)는 자격 증명 없는 연결 문자열(`postgres://db.internal:5432/prod`)을 그대로 싣는다. 비밀은 아니지만 내부망의 호스트 · 포트 · DB 이름을 알려 주고, 뷰어와 EIA 외부 수신자가 받는다. 실패 알림의 sanitizer 는 이 문자열을 이미 가렸는데 응답 표면은 가리지 않아 같은 값이 표면마다 달랐다.
 
 기각한 대안:
 
 - **공용 `SECRET_LEAK_PATTERNS` 에 넣기**: 대화 스레드 · 노드 출력 · 재실행 입력에도 걸려 워크플로우가 정당하게 다루는 연결 문자열이 `***` 가 된다. 재제출 표면(§4)에서는 값 마커가 돼 재제출 거부에 걸린다. 에러 문장은 진단용이라 호스트를 가려도 에러 종류는 남는다. 공용 기준을 그대로 두는 것은 음의 테스트로 고정했다.
 - **내부 호스트명 전반(스킴 없는 `host:port`, `*.internal`, 사설 IP)을 가리기**: 패턴으로 내부와 외부를 가를 수 없어 일반 `https://` URL 과 « at » 이 든 문장까지 가린다. DB 스킴은 그 자체로 내부 자원이라는 표지라 이 다섯 스킴으로 좁혔다.
-- **응답 표면도 `[REDACTED_URI]` 로 바꾸기**: 값 마커가 아니라 소비 쪽 마스킹 마커 가드(규칙 9)와 한 번만 가리기(규칙 5)가 알아보지 못한다. 알림 경로는 메시지 본문만 나가고 다시 쓰이지 않아 지금 표기를 둔다.
+- **응답 표면도 `[REDACTED_URI]` 로 바꾸기**: 값 마커가 아니라 소비 쪽 마스킹 마커 가드(규칙 9)와 한 번만 가리기(규칙 5)가 알아보지 못한다. 실패 알림과 Background 본문 실행 이벤트는 메시지 본문만 나가고 다시 쓰이지 않아 지금 표기를 둔다.
+
+2027-01-01 에 노드 이벤트의 `error` 를 더했다(NERV Task `CLE-T-8EVR3H`). 실행 REST 의 `nodeExecutions[].error` 와 수신 인구가 같아 규칙 2 에 맞춘 것이다. `input` · `output` 은 사용자 데이터라 공용 기준을 그대로 둔다. 앞 판은 `[REDACTED_URI]` 로 바꾸는 sanitizer 를 EIA 알림 웹훅의 것으로 잘못 적었다. 웹훅은 `toTerminalErrorPayload` 를 지난 값을 보낸다.
 
 남은 한계:
 
 - `mongodb+srv://` · `rediss://` 처럼 스킴이 다르면 가리지 않는다. 스킴 없는 `host:port` 도 그대로다.
-- 노드 이벤트의 `error`(WebSocket `execution.node.failed`, 기본 출력으로 끝난 노드의 `execution.node.completed`)는 공용 기준만 지나 연결 문자열이 남는다. 실행 REST 의 `nodeExecutions[].error` 와 수신 인구가 같아 규칙 2 의 예외다. 이번 변경은 사람이 고른 네 표면으로 범위를 정했고 노드 이벤트는 NERV Task `CLE-T-8EVR3H` 에서 맞춘다.
+- 노드 출력 안에 든 에러 문장(`output.error.message`)과 `execution.tool_call_completed` 의 `error` 는 공용 기준만 지나 연결 문자열이 남는다.
 - 노드 출력의 설정 에코도 연결 문자열이 남는다. 사용자가 넣은 설정값이라 에러 표면으로 보지 않았다.
 
 ### 트리거 응답의 마지막 오류를 표면에 올린 이유
