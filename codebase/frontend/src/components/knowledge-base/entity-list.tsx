@@ -137,7 +137,7 @@ export function EntityList({ kbId }: EntityListProps) {
         <div className="flex justify-center py-8">
           <Loader2 className="h-5 w-5 animate-spin text-[hsl(var(--muted-foreground))]" />
         </div>
-      ) : isError ? (
+      ) : isError && !data ? (
         <p
           role="alert"
           className="py-8 text-center text-sm text-[hsl(var(--destructive))]"

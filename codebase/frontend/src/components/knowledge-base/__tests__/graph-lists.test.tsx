@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 
@@ -44,9 +44,16 @@ function renderWithClient(ui: ReactNode) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
-  );
+  render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return client;
+}
+
+/** 다시 불러오기를 끝내고, react-query 가 다음 틱으로 미룬 화면 갱신까지 기다린다. */
+async function refetchAndFlush(client: QueryClient) {
+  await act(async () => {
+    await client.refetchQueries();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
 }
 
 beforeEach(() => {
@@ -70,16 +77,23 @@ describe("EntityList", () => {
     });
   });
 
-  it("유형을 고르면 그 유형을 보낸다", async () => {
+  it("유형을 고르면 그 유형으로 첫 페이지를 부른다", async () => {
     renderWithClient(<EntityList kbId="kb-1" />);
     await screen.findByText("Alice");
+    fireEvent.click(screen.getByRole("button", { name: /next/i }));
+    await waitFor(() =>
+      expect(getEntities).toHaveBeenLastCalledWith(
+        "kb-1",
+        expect.objectContaining({ page: 2 }),
+      ),
+    );
     fireEvent.change(screen.getByRole("combobox", { name: "Type filter" }), {
       target: { value: "concept" },
     });
     await waitFor(() =>
       expect(getEntities).toHaveBeenLastCalledWith(
         "kb-1",
-        expect.objectContaining({ type: "concept" }),
+        expect.objectContaining({ page: 1, type: "concept" }),
       ),
     );
   });
@@ -119,6 +133,16 @@ describe("EntityList", () => {
     );
     expect(screen.queryByText(/No entities yet/)).toBeNull();
   });
+
+  it("목록이 보이는 상태에서 다시 불러오기에 실패하면 보던 목록을 남긴다", async () => {
+    const client = renderWithClient(<EntityList kbId="kb-1" />);
+    await screen.findByText("Alice");
+    getEntities.mockRejectedValue(new Error("500"));
+    await refetchAndFlush(client);
+    expect(client.getQueryCache().getAll()[0].state.status).toBe("error");
+    expect(screen.getByText("Alice")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });
 
 describe("RelationList", () => {
@@ -135,5 +159,15 @@ describe("RelationList", () => {
       "Failed to load relations",
     );
     expect(screen.queryByText("No relations yet.")).toBeNull();
+  });
+
+  it("목록이 보이는 상태에서 다시 불러오기에 실패하면 보던 목록을 남긴다", async () => {
+    const client = renderWithClient(<RelationList kbId="kb-1" />);
+    await screen.findByText("No relations yet.");
+    getRelations.mockRejectedValue(new Error("500"));
+    await refetchAndFlush(client);
+    expect(client.getQueryCache().getAll()[0].state.status).toBe("error");
+    expect(screen.getByText("No relations yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
