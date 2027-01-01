@@ -182,6 +182,34 @@ class PromptShapeTest(unittest.TestCase):
         self.assertEqual(len(direct), 1)
         self.assertTrue(direct[0].startswith("<git diff origin/main...HEAD"), direct)
 
+    def test_a_diff_larger_than_the_cap_keeps_the_files_that_fit(self):
+        """diff 가 한 덩어리면 상한을 넘는 순간 전부 빠진다. 큰 PR 에서 checker 가 구현을 하나도 받지 못한다."""
+        big = self.root / "codebase" / "a" / "big file.ts"
+        self.code("export const small = 'SMALL-CHANGE';\n")
+        big.write_text("".join(f"export const v{i} = {i};\n" for i in range(2_000)), encoding="utf-8")
+        (self.root / "codebase" / "a" / "한글.ts").write_text("export const k = 'HANGUL-CHANGE';\n", encoding="utf-8")
+        self.commit("big")
+        session = self.impl_done(limit=10_000)
+        prompt = session.prompt("cross_spec")
+        self.assertIn("SMALL-CHANGE", prompt)
+        self.assertIn("HANGUL-CHANGE", prompt)
+        self.assertEqual(session.checks("cross_spec")["direct_files"],
+                         ["<git diff origin/main...HEAD -- codebase/a/big file.ts>"])
+        self.assertEqual(session.meta["target_omissions"]["must_open"],
+                         ["<git diff origin/main...HEAD -- codebase/a/big file.ts>"])
+
+    def test_a_renamed_or_deleted_file_is_named_by_a_path_git_accepts(self):
+        self.code("export const gone = 1;\n" * 400)
+        _harness.git_in(self.root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        _harness.git_in(self.root, "mv", "codebase/a/x.ts", "codebase/a/y.ts")
+        self.commit("move")
+        prompt = self.impl_done().prompt("cross_spec")
+        self.assertIn("#### `<git diff origin/main...HEAD -- codebase/a/y.ts>`", prompt)
+        _harness.git_in(self.root, "rm", "-q", "codebase/a/y.ts")
+        self.commit("delete")
+        self.assertIn("#### `<git diff origin/main...HEAD -- codebase/a/x.ts>`",
+                      self.impl_done().prompt("cross_spec"))
+
     def test_a_covering_document_that_did_not_fit_is_named_but_not_required(self):
         """구현 위치 대조로 더한 문서는 많으면 백 편이 넘는다. 이름은 남기고 읽기를 강제하지 않는다."""
         self.doc("CLE-AAA-COVER", "CLE-AAA",

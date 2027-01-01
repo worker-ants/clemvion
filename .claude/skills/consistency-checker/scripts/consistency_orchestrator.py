@@ -621,6 +621,35 @@ def _collect_code_diff(diff_base, root, paths=None):
     )
 
 
+_DIFF_HEADER = "diff --git "
+_QUOTED_PATH_RE = re.compile(r'"b/((?:[^"\\]|\\.)*)"$')
+
+
+def _diff_label(diff_base, paths):
+    return f"{VIRTUAL_CHUNK_PREFIX}git diff {diff_base}...HEAD -- {paths}>"  # prefix: see _is_virtual_chunk
+
+
+def _split_diff(diff_text):
+    """`git diff` 출력을 파일마다 나눈다 → `[(바뀐 뒤의 경로, 그 파일의 diff)]`.
+
+    diff 본문 줄은 ` ` · `+` · `-` 로 시작하므로 줄 머리의 `diff --git ` 은 늘 파일의 경계다."""
+    return [(_diff_path(part.split("\n", 1)[0]), part)
+            for part in re.split(rf"(?m)^(?={_DIFF_HEADER})", diff_text) if part.strip()]
+
+
+def _diff_path(header):
+    """`diff --git a/<앞> b/<뒤>` 에서 뒤의 경로. git 은 한글 경로를 따옴표와 8진수로 적는다."""
+    quoted = _QUOTED_PATH_RE.search(header)
+    if quoted:
+        raw = quoted.group(1).encode("latin-1", "backslashreplace").decode("unicode_escape")
+        return raw.encode("latin-1", "replace").decode("utf-8", "replace")
+    names = header.removeprefix(_DIFF_HEADER)
+    half = (len(names) - 1) // 2  # 이름이 그대로면 두 경로의 길이가 같다. 경로에 " b/" 가 있어도 맞다.
+    if names[2:half] == names[half + 3:]:
+        return names[2:half]
+    return names.rsplit(" b/", 1)[-1]
+
+
 def _catalog_files_left_out(diff_base, root, paths=None):
     """`_collect_code_diff` 가 같은 경로에서 뺀 카탈로그 필드 문서 수. git 이 실패하면 0.
 
@@ -691,7 +720,7 @@ def _head_basis_notice(root, diff_base):
         f"    - `Read(\"{root}/codebase/.../file.ts\")` — 절대경로 Read\n"
         f"    - `git -C \"{root}\" grep -n \"<식별자>\"`\n"
         f"    - `git -C \"{root}\" show HEAD:codebase/.../file.ts`\n"
-        "- 아래 `## 구현 변경 사항` 의 diff 는 위 워킹트리에서 산출된 것이라 신규·변경 코드의 1차 "
+        "- 아래 `<git diff …>` 항목의 diff 는 위 워킹트리에서 산출된 것이라 신규·변경 코드의 1차 "
         "근거다. diff 의 `+` 라인 또는 위 워킹트리에 식별자가 있으면 그것은 **구현된 것**이다.\n"
         "- **\"spec 이 선언한 X 가 코드에 미구현·누락\" 류의 CRITICAL 은**, 위 절대경로 또는 "
         f"`git -C \"{root}\"` 로 재확인하기 전에는 보고하지 말 것.\n\n"
@@ -790,7 +819,7 @@ def _scope_delta_census(root, scope_rels, changed_rels, diff_text, *,
     if diff_files:
         diff_line = (
             f"- **구현 diff: {diff_files}개 파일 / {diff_lines}줄** — 아래 "
-            "`## 구현 변경 사항` 에 실려야 한다.\n"
+            "파일마다 `<git diff …>` 항목으로 실려야 한다.\n"
             "  - **아래에 diff 본문이 보이지 않으면 그것은 \"구현이 없다\" 가 아니라 "
             "\"예산에 잘렸다\" 는 뜻이다.** 그 경우 구현 유무를 이 프롬프트로 판정하지 말고, "
             f"위 워킹트리를 절대경로로 직접 읽어라 (`git -C \"{root}\" diff` 등).\n"
@@ -1042,17 +1071,15 @@ def collect_context(args, root):
         # then judged "spec vs implementation" with no implementation in front of
         # it and no way to notice. Named, it is dropped like any other entry.
         shown_paths = " ".join(diff_paths or cfg.get("code_areas") or [])
-        diff_label = f"{VIRTUAL_CHUNK_PREFIX}git diff {diff_base}...HEAD -- {shown_paths}>"  # prefix: see _is_virtual_chunk
-        if diff_text.strip():
-            diff_section = (
-                f"{_BUNDLE_FILE_SENTINEL}#### `{diff_label}`\n\n"
-                f"```diff\n{_neutralize_sentinel(diff_text)}\n```\n"
-            )
-        else:
-            diff_section = (
-                f"{_BUNDLE_FILE_SENTINEL}#### `{diff_label}`\n\n"
-                "(변경 없음 또는 git diff 실패 — base ref 가 fetch 되어 있는지 확인)\n"
-            )
+        # One chunk per changed file. As a single chunk a diff over the cap was dropped whole, and the
+        # largest PRs were judged with no implementation in the prompt.
+        diff_chunks = [
+            (_diff_label(diff_base, path), f"```diff\n{_neutralize_sentinel(part)}\n```\n")
+            for path, part in _split_diff(diff_text)
+        ] or [(_diff_label(diff_base, shown_paths),
+               "(변경 없음 또는 git diff 실패 — base ref 가 fetch 되어 있는지 확인)\n")]
+        diff_section = "".join(
+            f"{_BUNDLE_FILE_SENTINEL}#### `{label}`\n\n{body}" for label, body in diff_chunks)
         # The diff goes FIRST in the body. Appended at the end it was the first
         # chunk dropped (measured 2026-08-09: omitted at every budget tried on a
         # 1,215,279 B folder dump). After the on-topic documents it was still cut
@@ -1060,7 +1087,7 @@ def collect_context(args, root):
         # (30,605 characters) left all four prompts behind seven covering
         # documents. A dropped spec can be opened by path; the diff label is not a
         # file, so a checker without it judges "spec vs implementation" blind.
-        must_open[diff_label] = diff_label
+        must_open.update((label, label) for label, _ in diff_chunks)
         catalog_skipped = _catalog_files_left_out(diff_base, root, diff_paths)
         # HEAD-basis notice and census go FIRST: `_fit_bundle` never
         # drops the head section, so the checker always reads the current-code
@@ -1193,7 +1220,7 @@ def _omitted_notice(rels):
 
 
 # Labels of chunks that are not files (the diff chunk) start with this. The diff
-# label above is built from it and _is_virtual_chunk tests it; keep them tied.
+# labels (`_diff_label`) are built from it and _is_virtual_chunk tests it; keep them tied.
 VIRTUAL_CHUNK_PREFIX = "<"
 
 
