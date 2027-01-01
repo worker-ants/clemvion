@@ -1,4 +1,9 @@
-import { HttpException, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  HttpException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { RagSearchService, type SearchOneRequest } from './rag-search.service';
 
 // PR4b: KB 의 legacy embeddingModel / embeddingLlmConfigId 컬럼이 은퇴됨.
@@ -146,8 +151,7 @@ describe('RagSearchService', () => {
     });
 
     // 제공자 SDK 오류의 `status` 가 이 API 의 응답 상태가 되면 안 된다.
-    // 오류에 상태가 없으면 공용 예외 필터가 500 `INTERNAL_ERROR` 로 답한다.
-    it('should drop the status and the text of a provider error', async () => {
+    it('should answer a query embedding failure with a 502 that hides the provider error', async () => {
       mockDataSource.query.mockResolvedValueOnce([makeKbRow({ id: 'kb-1' })]);
       mockLlmService.embed.mockRejectedValue(
         Object.assign(
@@ -159,12 +163,58 @@ describe('RagSearchService', () => {
       const error: unknown = await service
         .search('query', ['kb-1'], 'ws-1')
         .catch((err: unknown) => err);
+      expect(error).toBeInstanceOf(BadGatewayException);
+      const response = (error as BadGatewayException).getResponse();
+      expect(response).toMatchObject({ code: 'KB_SEARCH_EMBEDDING_FAILED' });
+      expect(JSON.stringify(response)).not.toContain('sk-secret');
+      // `cause` 로 원본을 달면 제공자의 상태와 문장이 다시 따라 나간다.
+      expect((error as Error).cause).toBeUndefined();
+      expect((error as Error).stack).not.toContain('sk-secret');
+    });
+
+    it('should answer 502 when a graph knowledge base fails to embed the query', async () => {
+      mockDataSource.query.mockResolvedValueOnce([
+        makeKbRow({ id: 'kb-1', ragMode: 'graph' }),
+      ]);
+      mockLlmService.embed.mockRejectedValue(new Error('boom'));
+
+      await expect(
+        service.search('query', ['kb-1'], 'ws-1'),
+      ).rejects.toMatchObject({
+        status: 502,
+        response: { code: 'KB_SEARCH_EMBEDDING_FAILED' },
+      });
+    });
+
+    // 상태가 없으면 공용 예외 필터가 500 `INTERNAL_ERROR` 로 답한다.
+    it('should turn a database failure into an error without a status', async () => {
+      mockDataSource.query
+        .mockResolvedValueOnce([makeKbRow({ id: 'kb-1' })])
+        .mockRejectedValueOnce(
+          Object.assign(new Error('secret row'), { status: 400 }),
+        );
+      mockLlmService.embed.mockResolvedValue([new Array(1536).fill(0.1)]);
+
+      const error: unknown = await service
+        .search('query', ['kb-1'], 'ws-1')
+        .catch((err: unknown) => err);
       expect(error).toBeInstanceOf(Error);
       expect(error).not.toBeInstanceOf(HttpException);
       expect(error).not.toHaveProperty('status');
-      // `cause` 로 원본을 달면 제공자의 상태와 문장이 다시 따라 나간다.
       expect(error).not.toHaveProperty('cause');
-      expect((error as Error).stack).not.toContain('sk-secret');
+      expect((error as Error).message).not.toContain('secret row');
+      expect(mockDataSource.query).toHaveBeenCalledTimes(2);
+    });
+
+    // AI 에이전트 노드는 원래 오류의 종류와 코드를 로그에 남긴다.
+    it('searchWithMeta should keep the original query embedding error', async () => {
+      const providerError = Object.assign(new Error('boom'), { status: 401 });
+      mockDataSource.query.mockResolvedValueOnce([makeKbRow({ id: 'kb-1' })]);
+      mockLlmService.embed.mockRejectedValue(providerError);
+
+      await expect(
+        service.searchWithMeta('query', ['kb-1'], 'ws-1'),
+      ).rejects.toBe(providerError);
     });
 
     // 찾은 것만 돌려주면 부르는 쪽은 나머지 저장소에 자료가 없다고 읽는다.

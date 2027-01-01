@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   HttpException,
   Injectable,
   Logger,
@@ -141,6 +142,24 @@ interface SearchRun {
   skipped?: UnsearchableKb[];
   /** 호출자의 중단 신호. 있으면 단계 사이에서 확인한다. */
   signal?: AbortSignal;
+  /** 검색어 임베딩 호출의 오류를 바꿔 던질 오류로 만든다. 없으면 원래 오류를 던진다. */
+  toEmbedError?: (err: unknown) => Error;
+}
+
+interface SearchOptions {
+  topK?: number;
+  threshold?: number;
+}
+
+/**
+ * 502 `KB_SEARCH_EMBEDDING_FAILED`. 문장은 서버 로그에만 남고 응답에서는 공용 예외 필터가 고정 문구로 바꾼다.
+ * 근거: NERV `CLE-KB-MANAGE` 「검색 디버그의 임베딩 실패를 502 로 답한다」.
+ */
+function queryEmbeddingFailed(err: unknown): BadGatewayException {
+  return new BadGatewayException({
+    code: 'KB_SEARCH_EMBEDDING_FAILED',
+    message: `Query embedding failed: ${describeSearchError(err)}`,
+  });
 }
 
 interface KbRow {
@@ -204,8 +223,8 @@ export class RagSearchService {
   ) {}
 
   /**
-   * 디버그 검색 API 가 쓴다. 이 앱이 만든 오류(임베딩 설정이 없다는 404 등)는 그대로 던지고 나머지는 상태가 없는
-   * 오류로 바꾼다.
+   * 디버그 검색 API 가 쓴다. 검색어 임베딩 호출이 실패하면 502 를 던진다. 이 앱이 만든 오류(임베딩 설정이 없다는
+   * 404 등)는 그대로 던지고 DB 실패를 비롯한 나머지는 상태가 없는 오류로 바꾼다.
    * 공용 예외 필터는 오류의 `status` 를 응답 상태로 쓰므로 제공자 SDK 의 오류를 그대로 던지면 제공자가 준 401 이
    * 이 API 의 401 이 된다. 문장은 서버 로그에 남으므로 원문을 싣지 않는다.
    */
@@ -213,14 +232,15 @@ export class RagSearchService {
     query: string,
     knowledgeBaseIds: string[],
     workspaceId: string,
-    options?: { topK?: number; threshold?: number },
+    options?: SearchOptions,
   ): Promise<SearchResult[]> {
     try {
-      const { results } = await this.searchWithMeta(
+      const { results } = await this.searchAll(
         query,
         knowledgeBaseIds,
         workspaceId,
         options,
+        queryEmbeddingFailed,
       );
       return results;
     } catch (err) {
@@ -239,7 +259,18 @@ export class RagSearchService {
     query: string,
     knowledgeBaseIds: string[],
     workspaceId: string,
-    options?: { topK?: number; threshold?: number },
+    options?: SearchOptions,
+  ): Promise<SearchWithMetaResult> {
+    return this.searchAll(query, knowledgeBaseIds, workspaceId, options);
+  }
+
+  /** `search` 와 `searchWithMeta` 의 본체. `toEmbedError` 는 `SearchRun` 의 같은 필드로 넘긴다. */
+  private async searchAll(
+    query: string,
+    knowledgeBaseIds: string[],
+    workspaceId: string,
+    options?: SearchOptions,
+    toEmbedError?: SearchRun['toEmbedError'],
   ): Promise<SearchWithMetaResult> {
     if (!knowledgeBaseIds?.length || !query.trim()) {
       return { results: [] };
@@ -267,6 +298,7 @@ export class RagSearchService {
           threshold,
           injectCap,
           skipped: unsearchable,
+          toEmbedError,
         })
       : { results: [] };
     return unsearchable.length ? { ...found, unsearchable } : found;
@@ -464,7 +496,12 @@ export class RagSearchService {
       throw err;
     }
     run.signal?.throwIfAborted();
-    const embeddings = await this.requestQueryEmbedding(run, resolved);
+    let embeddings: number[][];
+    try {
+      embeddings = await this.requestQueryEmbedding(run, resolved);
+    } catch (err) {
+      throw run.toEmbedError ? run.toEmbedError(err) : err;
+    }
     run.signal?.throwIfAborted();
     const queryEmbedding = embeddings[0];
     if (!queryEmbedding || queryEmbedding.length !== dim) {

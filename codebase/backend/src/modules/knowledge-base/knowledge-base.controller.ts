@@ -26,6 +26,7 @@ import {
   ApiConsumes,
   ApiBody,
   ApiNoContentResponse,
+  ApiBadGatewayResponse,
   ApiBadRequestResponse,
   ApiUnauthorizedResponse,
   ApiForbiddenResponse,
@@ -459,6 +460,9 @@ export class KnowledgeBaseController {
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: forbiddenForRole('viewer') })
   @ApiNotFoundResponse({ description: '쓸 수 있는 임베딩 모델 설정이 없음' })
+  @ApiBadGatewayResponse({
+    description: '검색어 임베딩 호출 실패(`KB_SEARCH_EMBEDDING_FAILED`)',
+  })
   async search(@WorkspaceId() workspaceId: string, @Body() body: RagSearchDto) {
     return this.ragSearchService.search(
       body.query,
