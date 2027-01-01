@@ -6,7 +6,10 @@ import {
 } from '../../core/node-handler.interface.js';
 import { evaluateMetadataBlockingErrors } from '../../core/metadata-validation.js';
 import { ButtonDef } from '../_shared/button.types.js';
-import { templateNodeMetadata } from './template.schema.js';
+import {
+  TEMPLATE_DEFAULT_OUTPUT_FORMAT,
+  templateNodeMetadata,
+} from './template.schema.js';
 
 export class TemplateHandler implements NodeHandler {
   metadata = templateNodeMetadata;
@@ -38,7 +41,10 @@ export class TemplateHandler implements NodeHandler {
     context: ExecutionContext,
   ): Promise<NodeHandlerOutput> {
     const content = typeof config.template === 'string' ? config.template : '';
-    const outputFormat = (config.outputFormat as string) ?? 'text';
+    // The engine does not fill schema defaults at run time, so a stored config
+    // without `outputFormat` reaches here unset (REQ-TEMPLATE-017).
+    const outputFormat =
+      (config.outputFormat as string) ?? TEMPLATE_DEFAULT_OUTPUT_FORMAT;
 
     // D1 (2026-05-17) — explicit enumeration baseline. Echo every non-sensitive
     // schema field; `helpers` was previously missing. `output.rendered` carries

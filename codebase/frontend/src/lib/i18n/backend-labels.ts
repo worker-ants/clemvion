@@ -462,6 +462,7 @@ export const WARNING_KO: Record<string, string> = {
   "SQL query must be entered.": "SQL query 를 입력해야 합니다.",
   "Subject must be entered.": "제목을 입력해야 합니다.",
   "Target workflow must be selected.": "실행할 워크플로우를 선택해야 합니다.",
+  "Template body must be 50,000 characters or fewer.": "Template 본문은 50,000자를 넘을 수 없습니다.",
   "Template body must be entered.": "Template 본문을 입력해야 합니다.",
   "URL must be entered.": "URL 을 입력해야 합니다.",
   "X-axis field must be entered.": "X축 필드를 입력해야 합니다.",

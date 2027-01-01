@@ -185,4 +185,13 @@ export const formNodeMetadata: NodeComponentMetadata = {
       message: 'At least one field must be defined.',
     },
   ],
+  summaryTemplate: {
+    template: '{{fields.length}} fields',
+    variants: [
+      {
+        when: 'title',
+        template: '{{fields.length}} fields · "{{title}}"',
+      },
+    ],
+  },
 };

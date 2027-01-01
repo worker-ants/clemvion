@@ -26,6 +26,7 @@ export {
   WarningSeverity,
   EvaluatedWarning,
   SummaryTemplateSpec,
+  SummaryTemplateVariant,
   NodeConfig,
 } from './types';
 export {

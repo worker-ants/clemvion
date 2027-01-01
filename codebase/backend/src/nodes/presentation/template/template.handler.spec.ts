@@ -1,4 +1,8 @@
 import { TemplateHandler } from './template.handler.js';
+import {
+  TEMPLATE_MAX_LENGTH,
+  templateNodeConfigSchema,
+} from './template.schema.js';
 import { createEmptyConversationThread } from '../../../shared/conversation-thread/conversation-thread.types';
 
 describe('TemplateHandler', () => {
@@ -33,6 +37,17 @@ describe('TemplateHandler', () => {
       const result = handler.validate({ template: '' });
       expect(result.valid).toBe(false);
       expect(result.errors[0]).toContain('Template');
+    });
+
+    it('accepts a template at the length limit and rejects one character more', () => {
+      const atLimit = 'a'.repeat(TEMPLATE_MAX_LENGTH);
+      expect(handler.validate({ template: atLimit }).errors).toEqual([]);
+
+      const result = handler.validate({ template: `${atLimit}a` });
+      expect(result.valid).toBe(false);
+      expect(result.errors).toEqual([
+        'Template body must be 50,000 characters or fewer.',
+      ]);
     });
 
     it('should fail when template is not a string', () => {
@@ -92,7 +107,7 @@ describe('TemplateHandler', () => {
       ).toBeUndefined();
     });
 
-    it('should default outputFormat to text', async () => {
+    it('should default outputFormat to html when called directly', async () => {
       const result = await handler.execute(
         {},
         { template: 'Plain text content' },
@@ -100,7 +115,7 @@ describe('TemplateHandler', () => {
       );
       expect(result).toMatchObject({
         output: { rendered: 'Plain text content' },
-        config: { outputFormat: 'text' },
+        config: { outputFormat: 'html' },
       });
     });
 
@@ -141,36 +156,44 @@ describe('TemplateHandler', () => {
       });
     });
 
-    // REQ-TEMPLATE-017 (CLE-T-P69YCH) — 실행 엔진은 스키마 기본값(`html`)을
-    // 채우지 않는다. 저장된 설정에 `outputFormat` 이 없으면 핸들러가 `text` 로
-    // 처리하고 에코에도 `text` 를 싣는다. 엔진 경로처럼 rawConfig 를 넘겨 확인한다.
+    // REQ-TEMPLATE-017 (CLE-T-N4BH2Y) — 실행 엔진은 스키마 기본값을 채우지
+    // 않는다. 저장된 설정에 `outputFormat` 이 없으면 핸들러가 스키마 기본값과
+    // 같은 `html` 로 처리하고 에코에도 싣는다. 엔진 경로처럼 rawConfig 를 넘긴다.
     describe('outputFormat fallback (REQ-TEMPLATE-017)', () => {
       it.each([
         ['missing', {}],
         ['undefined', { outputFormat: undefined }],
         ['null', { outputFormat: null }],
       ])(
-        'echoes text when the stored outputFormat is %s',
+        'echoes html when the stored outputFormat is %s',
         async (_label, extra) => {
           const stored = { template: '<b>Hi</b>', ...extra };
           const result = (await handler.execute({}, stored, {
             ...context,
             rawConfig: Object.freeze({ ...stored }),
           })) as { config: Record<string, unknown> };
-          expect(result.config.outputFormat).toBe('text');
+          expect(result.config.outputFormat).toBe('html');
           expect(JSON.parse(JSON.stringify(result.config))).toMatchObject({
-            outputFormat: 'text',
+            outputFormat: 'html',
           });
         },
       );
 
+      it('matches the schema default filled in on the save path', async () => {
+        const saved = templateNodeConfigSchema.parse({ template: 'Hi' });
+        const direct = (await handler.execute({}, { template: 'Hi' }, context))
+          .config as Record<string, unknown>;
+        expect(saved.outputFormat).toBe('html');
+        expect(direct.outputFormat).toBe(saved.outputFormat);
+      });
+
       it('keeps an explicit outputFormat instead of the fallback', async () => {
-        const stored = { template: '<b>Hi</b>', outputFormat: 'html' };
+        const stored = { template: '<b>Hi</b>', outputFormat: 'text' };
         const result = (await handler.execute({}, stored, {
           ...context,
           rawConfig: Object.freeze({ ...stored }),
         })) as { config: Record<string, unknown> };
-        expect(result.config.outputFormat).toBe('html');
+        expect(result.config.outputFormat).toBe('text');
       });
     });
 

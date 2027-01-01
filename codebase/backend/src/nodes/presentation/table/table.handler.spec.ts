@@ -483,6 +483,28 @@ describe('TableHandler', () => {
       expect(columns).toEqual([{ field: 'name', label: 'Name' }]);
     });
 
+    // 라벨 표현식이 실패하면 `safeEvaluate` 가 null 을 돌려주고 라벨은 문자열
+    // 'null' 이 된다. 지금 동작을 고정한다. 실행과 다른 컬럼 · 행은 그대로다.
+    it("renders the label as the string 'null' when a label expression throws", async () => {
+      const result = (await handler.execute(
+        [{ name: 'Alice', score: 10 }],
+        {
+          mode: 'dynamic',
+          columns: [
+            { field: 'name', label: '{{ missing.deep.path }}' },
+            { field: 'score', label: 'Total {{ $dataSource.length }}' },
+          ],
+        },
+        context,
+      )) as unknown as { output: Record<string, unknown> };
+
+      expect(result.output.columns).toEqual([
+        { field: 'name', label: 'null' },
+        { field: 'score', label: 'Total 1' },
+      ]);
+      expect(result.output.rows).toEqual([{ name: 'Alice', score: 10 }]);
+    });
+
     it('should sort stably when some values are null', async () => {
       const input = [
         { name: 'A', score: null },

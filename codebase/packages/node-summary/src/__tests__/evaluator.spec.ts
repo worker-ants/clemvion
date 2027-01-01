@@ -4,7 +4,7 @@ import {
   renderSummaryTemplate,
   renderTemplate,
 } from '../evaluator';
-import { WarningRule } from '../types';
+import { SummaryTemplateSpec, WarningRule } from '../types';
 
 describe('evaluateWhen — atom forms', () => {
   it('returns false on empty / non-string input', () => {
@@ -313,5 +313,66 @@ describe('renderSummaryTemplate', () => {
         {},
       ),
     ).toEqual({ text: '⚠ GET ???', isWarning: true });
+  });
+});
+
+describe('renderSummaryTemplate — variants', () => {
+  const spec: SummaryTemplateSpec = {
+    template: '{{layout}}',
+    variants: [
+      { when: 'length(buttons) > 0', template: '{{buttons.length}} buttons' },
+      { when: 'titleField', template: '{{layout}} · {{titleField}}' },
+    ],
+  };
+
+  it('renders the first variant whose condition holds', () => {
+    expect(
+      renderSummaryTemplate(spec, {
+        layout: 'card',
+        titleField: 'name',
+        buttons: [{}, {}],
+      }),
+    ).toEqual({ text: '2 buttons', isWarning: false });
+    expect(
+      renderSummaryTemplate(spec, {
+        layout: 'card',
+        titleField: 'name',
+        buttons: [],
+      }),
+    ).toEqual({ text: 'card · name', isWarning: false });
+  });
+
+  it('falls back to template when no variant matches', () => {
+    expect(renderSummaryTemplate(spec, { layout: 'card' })).toEqual({
+      text: 'card',
+      isWarning: false,
+    });
+    expect(
+      renderSummaryTemplate({ template: 'x', variants: [] }, {}),
+    ).toEqual({ text: 'x', isWarning: false });
+  });
+
+  it('skips a malformed condition instead of throwing', () => {
+    expect(
+      renderSummaryTemplate(
+        { template: 'base', variants: [{ when: '== 1', template: 'bad' }] },
+        {},
+      ),
+    ).toEqual({ text: 'base', isWarning: false });
+  });
+
+  it('keeps warnWhen ahead of variants and uses the matched text without warnMessage', () => {
+    expect(
+      renderSummaryTemplate(
+        { ...spec, warnWhen: '!url', warnMessage: 'URL missing' },
+        { titleField: 'name' },
+      ),
+    ).toEqual({ text: '⚠ URL missing', isWarning: true });
+    expect(
+      renderSummaryTemplate(
+        { ...spec, warnWhen: '!url' },
+        { layout: 'card', titleField: 'name' },
+      ),
+    ).toEqual({ text: '⚠ card · name', isWarning: true });
   });
 });
