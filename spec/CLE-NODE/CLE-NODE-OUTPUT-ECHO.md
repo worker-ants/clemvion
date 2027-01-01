@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-ECHO"
 title: "노드 출력 규약 — 설정 에코"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "c583ba37450f13a93a35040f0244811f6bbf37604db4702281e88ff2ee91d7a2"
+content_hash: "3141e37f60d4b16572fd66fdfb22a48ed1bb0821bb5979fd75dafb1329d73c7e"
 read_as: "approved_fallback"
 task: "CLE-T-1E6YFR"
 source_paths: []
-mirror_sha256: "13c1989b723144f8552b432bee34fb933f663031d93a873a596122dc6347692b"
-etag: "sha256-bb5f5dfe29e68d62b89d1b839227dedeaa0bb2cc585bc8ea978efee3882f15b1"
+mirror_sha256: "714f6891880c410169f1e4544063c7b6e128cc0afc0959a8e36114626f6fcab9"
+etag: "sha256-1f6edeb0cd23717b1b95d572a2486d5b6c58fd9a2747d5a74dd0cb877b5bfe88"
 ---
 ## 개요
 
@@ -58,7 +58,7 @@ Loop `breakCondition` 도 같다. 엔진은 이 식을 회차마다 다시 평�
 - URL 에 박힌 자격 증명. `https://user:pass@host` 는 `https://host` 로 정리한다.
 - 파일 업로드 원본 바이너리. 참조만 싣는다.
 
-egress 값 마스킹이 이 금지를 한 번 더 막는다. 위 금지는 핸들러의 의무지만 핸들러가 놓치거나 자유 텍스트 필드(`code`, `systemPrompt`, `body` 등) 안에 자격 증명 리터럴이 들어 있으면 잡지 못한다. 그래서 `outputData` 가 응답이나 이벤트로 나갈 때 자격 증명 값 패턴(`Bearer …`, 자격 증명이 든 URI 등)을 `***` 로 바꾼다([응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md), [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 이는 "그대로 싣는다" 원칙의 예외가 아니다. 금지 목록이 이미 자격 증명을 에코 대상에서 뺐고, 마스킹은 그 규칙을 나가는 곳에서 한 번 더 지키는 방어층이다. 자격 증명이 아닌 설정(코드 로직, 프롬프트 본문, 필드 정의)은 바뀌지 않고 실린다. DB 는 원문을 그대로 둔다. 마스커와 스캐너의 깊이 상한, 경계 연산자, 표시 좌표계는 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 정한다.
+egress 값 마스킹이 이 금지를 한 번 더 막는다. 위 금지는 핸들러의 의무지만 핸들러가 놓치거나 자유 텍스트 필드(`code`, `systemPrompt`, `body` 등) 안에 자격 증명 리터럴이 들어 있으면 잡지 못한다. 그래서 `outputData` 가 응답이나 이벤트로 나갈 때 자격 증명 값 패턴(`Bearer …`, 자격 증명이 든 URI 등)을 `***` 로 바꾼다([응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md), [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md)). 이는 "그대로 싣는다" 원칙의 예외가 아니다. 금지 목록이 이미 자격 증명을 에코 대상에서 뺐고, 마스킹은 그 규칙을 나가는 곳에서 한 번 더 지키는 방어층이다. 마스킹은 자격 증명이 아닌 설정(코드 로직, 프롬프트 본문, 필드 정의)을 바꾸지 않는다. DB 는 원문을 그대로 둔다. 마스커와 스캐너의 깊이 상한, 경계 연산자, 표시 좌표계는 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 정한다.
 
 ### 원본 설정과 평가 결과
 

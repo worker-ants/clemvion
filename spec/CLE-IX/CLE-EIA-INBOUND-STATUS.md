@@ -2,19 +2,19 @@
 id: "CLE-EIA-INBOUND-STATUS"
 title: "EIA 수신 API — 상태 조회와 토큰 갱신"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-INBOUND"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-INBOUND"]
 area: "CLE-IX"
-content_hash: "97dab2a7af1d499443da74de6c515e518c8b7078c7b2cb49169ba6f50ec4a703"
+content_hash: "b3f268d95865000c1f3b2d34200773e37ca067be528684cb320e06bd6a7925ce"
 read_as: "approved_fallback"
 task: "CLE-T-1E6YFR"
 source_paths: []
-mirror_sha256: "5ab9fc41d59ddc6db7885aa41b3ca95175504bfc379f5c22c3ab525f2b56d230"
-etag: "sha256-4008219b68429567189978c3ad4771246e38b809cc1c44bc5b8805e9fe52b979"
+mirror_sha256: "f43f05864ce68a1a0a0b6d6f9bbfc6cb51ce2ed0c8a7e8097d5e82c00f764cf4"
+etag: "sha256-f630dd142d6835c8621284d1a7138226b3d0ca4147919f5607b730696b4ddb9c"
 ---
 ## 개요
 
@@ -26,7 +26,7 @@ etag: "sha256-4008219b68429567189978c3ad4771246e38b809cc1c44bc5b8805e9fe52b979"
 
 - `id`·`workflowId`·`status`·`result`·`error`·`updatedAt` 는 실제 값으로 채운다.
 - `result` 는 실행이 `completed` 일 때 실행 결과(`Execution.outputData`)를 싣고 그 밖에는 `null` 이다. 값은 마지막으로 실행한 노드의 핸들러 `output` 그대로라 객체 · 배열 · 문자열 · 숫자 · 불리언일 수 있고, 마지막 노드가 출력 없이 끝나면 `{}` 다. 규칙의 정본은 [노드 출력 규약 Principle 0](../CLE-NODE/CLE-NODE-OUTPUT.md#principle-0-노드-출력의-다섯-필드) 7번이다. 다만 AI 노드 대화 기록의 시스템 메시지는 뺀다([실행 표면 §3.13](../CLE-API/CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
-- 입력 대기 상태에서는 `currentNode`(id·type·interactionType)와 `context` 도 채운다. 지금 대기 중인 노드 실행 출력(`NodeExecution.outputData` 의 `meta.interactionType` 과 구조화된 `config.buttonConfig`)에서 복원한다. 버튼은 `context.buttonConfig{ buttons, nodeOutput }`, 폼·AI 대화는 `context.nodeOutput` 에 싣는다. SSE `waiting_for_input` 과 같은 형식이라 위젯이 `parseWaitingForInput` 으로 그대로 시드할 수 있다. 빠른 첫 노드(버튼·캐러셀)가 SSE 구독 전에 발행되는 경쟁에서 현재 대기 표면을 되살리는 1차 경로다(`interaction.service.ts` 의 `getStatus()`).
+- 입력 대기 상태에서는 `currentNode`(id·type·interactionType)와 `context` 도 채운다. 지금 대기 중인 노드 실행 출력(`NodeExecution.outputData` 의 `meta.interactionType` 과 구조화된 `config.buttonConfig`)에서 복원한다. 버튼은 `context.buttonConfig{ buttons, nodeOutput }`, 폼·AI 대화는 `context.nodeOutput` 에 싣는다. AI 노드의 `nodeOutput` 에는 `config` 가 없다([실행 표면 §3.13](../CLE-API/CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)). SSE `waiting_for_input` 과 같은 형식이라 위젯이 `parseWaitingForInput` 으로 그대로 시드할 수 있다. 빠른 첫 노드(버튼·캐러셀)가 SSE 구독 전에 발행되는 경쟁에서 현재 대기 표면을 되살리는 1차 경로다(`interaction.service.ts` 의 `getStatus()`).
 - [SOP 에이전트 노드](../CLE-NODE-AI/CLE-NODE-SOP.md)가 기다릴 때는 `context.nodeOutput.conversationConfig` 에 확인 카드 목록 `pendingConfirmations` 와 선택지 `pendingChoices` 가 함께 실린다. SSE `waiting_for_input` 과 같은 자리이고 모양은 [SOP 에이전트 노드 — 확인 카드와 선택지](../CLE-NODE-AI/CLE-NODE-SOP-CARD.md#확인-카드)가 정한다. 입력 대기 `nodeOutput` 의 키 허용 목록과 마스킹은 두 키를 빼지 않고 통과시켜야 한다([응답 자격 증명 마스킹 — 실행 표면](../CLE-API/CLE-API-EGRESS-SURFACE.md)).
 - `context.conversationThread` 에는 영속 대화 스레드 스냅샷(`Execution.conversation_thread`, [대화 스레드](CLE-IX-THREAD.md))을 SSE `waiting_for_input` 과 같은 형식으로 싣는다. 새로고침 복원이 5분 버퍼에 기대지 않고, 버퍼 만료·서버 재시작·인스턴스 전환과 관계없이 전체 기록을 되살리게 하려는 것이다.
 - 스냅샷이 없으면(배포 전 행, park 이력 없음) `context.conversationThread` 키를 생략한다. 형제 필드가 `null` 을 쓰는 것과 다르다. SSE 도 있을 때만 싣고, 위젯은 부재를 빈 기록으로 처리한다. 두 부재 표현의 선택 기준은 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 의 부재 표현 규칙이고, 이 필드는 다른 경로와의 형식 일치 사례다.
@@ -59,7 +59,7 @@ Authorization: Bearer <iext_jwt | itk_token>
                                     // SOP 에이전트의 카드·선택지는 conversationConfig.pendingConfirmations·pendingChoices
   } | null,
   "result":  { ... } | [ ... ] | "..." | 0 | true | null,
-                                    // completed 일 때. 마지막 노드의 핸들러 output 그대로
+                                    // completed 일 때. 마지막 노드의 핸들러 output. 대화 기록의 시스템 메시지는 뺀다
                                     // (객체 · 배열 · 문자열 · 숫자 · 불리언)
   "error":   { ... } | null,        // failed 일 때
   "durationMs": 4242 | null,        // 종결 시. 영속 컬럼 값을 그대로 싣는다(다시 계산하지 않음).
@@ -75,7 +75,7 @@ Authorization: Bearer <iext_jwt | itk_token>
 - `result` 의 OpenAPI 스키마는 객체 · 배열 · 문자열 · 숫자 · 불리언 가운데 하나이고 nullable 이다.
 - `conversationThread.turns[].source` 는 대화 기록 항목의 항목 출처(`ConversationTurnSource`) 값이다. WebSocket 메시지의 전송 출처 표시(`live`·`injected`)와 그 누락 시 `live` 로 보는 폴백은 `nodeOutput.conversationConfig.messages[].source` 와 저장된 노드 출력의 `output.result.messages[].source` 에만 해당하고 `turns[]` 에는 해당하지 않는다([WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md), [대화 스레드](CLE-IX-THREAD.md)).
 - `currentNode.interactionType` 과 `context.interactionType` 은 외부로 세 값(`form`·`buttons`·`ai_conversation`)을 싣는다. 엔진 안의 SOP 확인 카드 대기(`sop_confirmation`)는 여기서 `ai_conversation` 으로 합친다([인터랙션 타입 레지스트리 「엔진 다섯 값과 외부 세 값」](CLE-IX-TYPES.md#엔진-다섯-값과-외부-세-값)). 엔진 내부의 `ai_form_render` 가 여기서 어떻게 보이는지는 [인터랙션 타입 레지스트리](CLE-IX-TYPES.md#미결-사항) 의 미결 사항이다.
-- 상태 조회와 SSE 는 노드 출력(`nodeOutput`)과 대화 스레드를 공개 경로로 내보낸다. 노드 핸들러는 여기에 민감한 중간 결과(시크릿·내부 토큰 등)를 남기지 않아야 한다. 이 불변식은 출구에서 강제한다. 대화 스레드는 `redactThreadForPublic` 가, 입력 대기 `nodeOutput` 은 고정 키 허용 목록과 값 가리기가, 종결 `result`·`error` 는 디버그 필드 제거와 값 가리기가 맡는다. 적용 범위와 남은 갭은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이 정한다.
+- 상태 조회와 SSE 는 노드 출력(`nodeOutput`)과 대화 스레드를 공개 경로로 내보낸다. 노드 핸들러는 여기에 민감한 중간 결과(시크릿·내부 토큰 등)를 남기지 않아야 한다. 이 불변식은 출구에서 강제한다. 대화 스레드는 `redactThreadForPublic` 가, 입력 대기 `nodeOutput` 은 고정 키 허용 목록, AI 노드의 `config` 제거, 값 가리기가 맡는다. 종결 `result`·`error` 는 디버그 필드 제거와 값 가리기가 맡는다. 대화 기록의 시스템 메시지는 `nodeOutput`·`result`·`error` 에서 모두 뺀다. 적용 범위와 남은 갭은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) 이 정한다.
 
 ## 토큰 갱신
 
@@ -119,3 +119,5 @@ Authorization: Bearer <expiring_iext_jwt>
 결정일: 2026-11-19
 
 전에는 `result` 에 마지막 노드의 엔진 내부 값이 실려 객체에는 `_selectedPort` 키가 붙고, 포트가 있는 배열 · 원시값은 `{ data, _selectedPort }` 로 감싸였다. 이제 마지막 노드의 핸들러 `output` 을 그대로 싣는다(NERV Task `CLE-T-JDYHCF`). 호환이 깨지는 변경이다. `result` 가 배열 · 원시값을 그대로 담고 `_selectedPort` 키가 사라지므로 `result.data` · `result._selectedPort` 를 읽던 클라이언트는 고쳐야 한다. 결정과 기각한 대안은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md#실행-결과와-서브워크플로-결과도-핸들러-output-을-싣는다)에 있다.
+
+2027-01-01 부터 이 값에서 AI 노드 대화 기록의 시스템 메시지를 뺀다([근거](../CLE-API/CLE-API-EGRESS-SURFACE.md#ai-노드의-설정과-시스템-메시지를-외부에서-뺀-이유), NERV Task `CLE-T-1E6YFR`).
