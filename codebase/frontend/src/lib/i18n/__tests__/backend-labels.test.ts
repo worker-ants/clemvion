@@ -497,6 +497,8 @@ describe("i18n Principle 3-C — 코드/동적 메시지 매핑 parity", () => {
       // setupChannel(봇 토큰 회전) 실패 코드 (spec §5.4).
       "BOT_TOKEN_INVALID",
       "CHAT_CHANNEL_SETUP_FAILED",
+      // AI 노드가 쓸 수 없는 답을 받았을 때의 코드(CLE-NODE-AGENT-ERROR 「막힌 빈 답」).
+      "LLM_RESPONSE_INVALID",
       // SOP 에이전트 노드의 error 포트 코드 다섯(CLE-NODE-SOP-EXEC 「에러 코드」).
       ...SOP_NODE_ERROR_CODES,
       // SOP 도구 실행기 코드 23개(CLE-NODE-SOP-EXEC 「도구 실행기 코드」).

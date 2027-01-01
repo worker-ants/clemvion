@@ -56,6 +56,11 @@ This page covers the four AI nodes: calling an LLM to generate answers, classify
 Conditions are exposed to the LLM as special tools (`cond_*`). When the LLM calls only condition tools, the run branches to that port; when it calls them alongside regular tools, regular tools run first and the decision is re-evaluated. Up to 20 conditions allowed.
 </Callout>
 
+When the model provider blocks the input or the reply for a reason such as a safety policy, the reply can come back empty, with no text and no tool call. This is treated as an error (`LLM_RESPONSE_INVALID`). If a blocked reply still has some text, the agent answers with that text.
+
+- **Single Turn**: the run goes out the `error` port. The error handling policy in the node settings (retry, skip, default output and so on) does not apply. Without a connection on the `error` port the workflow stops, so connect it.
+- **Multi Turn**: the conversation ends at that turn and the execution fails. There is no [Retry] button. The next node does not run, even if the `error` port is connected.
+
 ### Start with Passed Message
 
 In Multi Turn mode, turn on **Start with Passed Message** in the **Multi Turn Settings** group and the agent handles the customer message that an earlier node passed on without replying as its first turn right away. The customer doesn't have to type it again. It is off by default. When it is off, the agent waits for the customer's next message.

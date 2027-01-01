@@ -844,3 +844,34 @@ describe('OpenAIClient — 빈 assistant 메시지', () => {
     },
   );
 });
+
+describe('OpenAIClient — 응답 종료 사유', () => {
+  it.each(['stop', 'length', 'content_filter'])(
+    '%s 는 chat 과 stream 에서 같은 값으로 나온다',
+    async (reason) => {
+      const params: ChatParams = {
+        model: 'gpt-4o',
+        messages: [{ role: 'user', content: '질문' }],
+      };
+      const chatClient = new OpenAIClient('sk-test', 'gpt-4o');
+      const create = jest.fn().mockResolvedValue({
+        choices: [{ message: { content: null }, finish_reason: reason }],
+        model: 'gpt-4o',
+      });
+      // @ts-expect-error — 내부 SDK client 를 stub 으로 바꾼다.
+      chatClient.client = { chat: { completions: { create } } };
+      const streamClient = makeClientWithStream([
+        { model: 'gpt-4o', choices: [{ delta: {}, finish_reason: reason }] },
+      ]);
+
+      const reply = await chatClient.chat(params);
+      const events = await collect(streamClient.stream(params));
+
+      expect(reply.finishReason).toBe(reason);
+      expect(events.at(-1)).toMatchObject({
+        type: 'done',
+        finishReason: reason,
+      });
+    },
+  );
+});
