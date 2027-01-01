@@ -51,7 +51,7 @@ STATUS=<success|rate_limit|network|fatal> ITEMS=<resolved>/<total> E2E=<pass|fai
 | `no` | 모든 항목 처리 + e2e 통과 + spec 변경 0건 | 처분 기록 + 사용자에게 1-2문장 보고 + 종료 |
 | `spec` | spec 관련 항목 있음 (spec 결함 **또는 SPEC-DRIFT**) — 제안 파일만 작성 후 main 으로 위임 | 제안대로 NERV 스펙 초안 · `/consistency-check --spec` → BLOCK:NO 면 그 발견을 `spec_change` 로 처분. 초안을 못 쓰면 `escalated`(spec) |
 | `user-decision` | 발견이 "사용자 결정 필요" 를 시사, critical 을 낮춰야 함, lint · unit 3회 실패 | 사용자에게 묻는다 |
-| `infra` | docker daemon 미동작, 디스크 부족 등 환경 차단 | 사용자에게 묻고 환경 복구를 안내한다 |
+| `infra` | docker daemon 미동작, 디스크 부족 등 환경 차단. 또는 앞서 띄운 e2e 가 아직 도는 중(`e2e_running`, §4) | 환경 차단이면 사용자에게 묻고 환경 복구를 안내한다. e2e 가 도는 중이면 묻지 않는다. `_resolution_log.md` 에 적힌 출력 파일에 `stage=e2e` 줄이 생긴 뒤 같은 `session_dir` 로 다시 부른다 |
 | `e2e-fail-3x` | e2e 3회 연속 실패 | 사용자에게 묻고 부분 처분을 보여 준다 |
 | `sensitive-fix` | DB 마이그레이션·외부 API 계약 변경 등 위험한 자동 수정 | 사용자에게 묻고 변경 사항을 보여 준다 |
 
@@ -141,10 +141,10 @@ spec 항목이 있으면:
 .claude/tools/run-test.sh e2e
 ```
 
-e2e 는 8~9분 걸린다. 포그라운드로 띄우면 하네스가 180초 뒤 백그라운드로 넘긴다(2026-12-03 에 본 동작). 그래서 처음부터 백그라운드로 띄우고 완료 알림을 기다린다. 띄운 직후 `_resolution_state.json` 의 `e2e_running` 에 시작 시각과 백그라운드 출력 파일 경로를 적는다. 다른 할 일이 없으면 `E2E_WAITING` 을 남기고 턴을 끝낸다. 알림이 오면 출력 파일의 `stage=e2e` 줄([`test-wrapper.md`](../docs/test-wrapper.md))로 결과를 보고 `e2e_running` 을 `null` 로 되돌린 뒤 이어 간다. STATUS line 은 e2e 결과를 받은 뒤에 한 번만 낸다(§반환 형식).
+e2e 는 8~9분 걸린다. 포그라운드로 띄우면 하네스가 180초 뒤 백그라운드로 넘긴다(2026-12-03 에 본 동작). 그래서 처음부터 백그라운드로 띄우고 완료 알림을 기다린다. 띄우기 직전에 `_resolution_state.json` 의 `e2e_running` 에 시작 시각을 적고 띄운 직후 백그라운드 출력 파일 경로를 채운다. 다른 할 일이 없으면 `E2E_WAITING` 을 남기고 턴을 끝낸다. 알림이 오면 출력 파일의 `stage=e2e` 줄([`test-wrapper.md`](../docs/test-wrapper.md))로 결과를 보고 `e2e_running` 을 `null` 로 되돌린 뒤 이어 간다. STATUS line 은 e2e 결과를 받은 뒤에 한 번만 낸다(§반환 형식).
 
-- **띄우기 전에 `e2e_running` 을 본다.** 값이 있으면 앞서 이 세션을 맡은 applier 가 띄운 e2e 가 있다. 적힌 출력 파일에 `stage=e2e` 줄이 있으면 그 결과를 쓴다. 그 뒤에 더한 커밋이 있으면 새로 띄운다. 줄이 없고 시작한 지 30분(`run-test.sh` 의 기본 한도)이 안 지났으면 아직 도는 것으로 보고 띄우지 않는다. `_resolution_log.md` 에 출력 파일 경로를 적고 `ESCALATE=infra E2E=blocked` 로 반환한다. 30분이 지났으면 끊긴 것으로 보고 새로 띄운다.
-- **비대화형 실행은 포그라운드로 돌린다.** 호출 prompt 에 `e2e=foreground` 가 있으면 `run_in_background` 없이 `timeout: 600000` 으로 부르고 `E2E_WAITING` 을 쓰지 않는다. 턴이 끝나면 프로세스도 끝나는 실행이라 백그라운드 e2e 의 알림을 받지 못한다.
+- **띄우기 전에 `e2e_running` 을 본다.** 값이 있으면 앞서 이 세션을 맡은 applier 가 띄운 e2e 가 있다. 적힌 출력 파일에 `stage=e2e` 줄이 있으면 그 결과를 쓴다. 그 뒤에 더한 커밋이 있으면 새로 띄운다. 그 줄이나 출력 파일 경로가 없고 시작한 지 30분(`run-test.sh` 의 기본 한도)이 안 지났으면 아직 도는 것으로 보고 띄우지 않는다. `_resolution_log.md` 에 출력 파일 경로를 적고 `ESCALATE=infra E2E=blocked` 로 반환한다. 30분이 지났으면 끊긴 것으로 보고 새로 띄운다.
+- **비대화형 실행은 포그라운드로 돌린다.** 호출 prompt 에 `e2e=foreground` 가 있으면 `run_in_background` 없이 `timeout: 600000` 으로 부르고 `E2E_WAITING` 을 쓰지 않는다. 턴이 끝나면 프로세스도 끝나는 실행이라 백그라운드 e2e 의 알림을 받지 못한다. 위의 180초 전환이 비대화형에서도 일어나는지는 재지 못했다. 백그라운드로 넘어갔다는 응답을 받거나 600초를 넘기면 결과를 추측하지 않는다. `e2e_running` 을 그대로 두고 `_resolution_log.md` 에 출력 파일 경로를 적은 뒤 `ESCALATE=infra E2E=blocked` 로 반환한다.
 
 - **대기 명령을 따로 만들지 않는다.** `sleep` · `until` · `pgrep` 루프로 e2e 나 다른 프로세스가 끝나기를 기다리지 않는다. 돌고 있는 명령을 다시 띄우지도 않는다. 이 규칙이 없을 때 applier 가 `until ! pgrep -f "run-test.sh e2e"; do sleep 10; done` 을 두 번 띄운 일이 있다. macOS `pgrep` 은 자기 자신과 조상 프로세스만 빼고 찾아서 두 루프가 서로를 찾았다. 그래서 e2e 가 끝난 뒤에도 1시간 30분 넘게 돌았다(NERV Task `CLE-T-V27TDF`).
 - **다른 e2e 를 기다리지 않는다.** main 은 자기가 띄운 e2e 가 끝난 뒤에 이 sub-agent 를 부른다([developer SKILL](../skills/developer/SKILL.md) REVIEW WORKFLOW 4).

@@ -65,7 +65,7 @@ STATUS=<success|rate_limit|network|fatal> ISSUES=<n> PATH=<output_file> RESET_HI
 
 sub-agent 는 재시도 결정을 하지 않는다 — STATUS 만 보고. 재시도 결정은 호출자(main) 가 `_retry_state.json` 으로 추적하고 `ScheduleWakeup` 으로 재예약한다.
 
-> **동일 agent 에 대한 `--update` 는 겹쳐 호출하지 않는다.** 서로 다른 agent 의 `--update` 를 한 응답에서 병렬로 배치하는 것은 정상이고 설계가 그것을 전제한다. **같은 agent 이름**에 대한 두 번째 `--update` 는 앞의 호출이 완전히 끝난 뒤에 한다. `--update` 는 잠금 없는 read-modify-write 라 겹치면 이력 한 줄을 잃는다. `fatal` 은 잃지 않는다. 전이와 해제를 `_fatal/<name>` · `_cleared/<name>` 파일의 id 로 남기므로 둘 중 하나라도 `fatal` 을 기록했으면 그 값이 남는다. 근거: [`_shared/retry_state.py`](../_shared/retry_state.py) `_record_fatal` docstring.
+> **동일 agent 에 대한 `--update` 는 겹쳐 호출하지 않는다.** 서로 다른 agent 의 `--update` 를 한 응답에서 병렬로 배치하는 것은 정상이고 설계가 그것을 전제한다. **같은 agent 이름**에 대한 두 번째 `--update` 는 앞의 호출이 완전히 끝난 뒤에 한다. `--update` 는 잠금 없는 read-modify-write 라 겹치면 이력 한 줄과 그 호출의 한도 기록(`rate_limit_episodes` · `last_reset_hint_sec`)을 잃는다. `fatal` 은 전이와 해제를 `_fatal/<name>` · `_cleared/<name>` 파일의 id 로 따로 남긴다. 그래서 다른 호출이 시작한 뒤에 기록된 `fatal` 은 그 호출이 지우지 못한다. 이미 기록된 `fatal` 을 보고 시작한 호출은 나중 호출이므로 해제한다. 근거: [`_shared/retry_state.py`](../_shared/retry_state.py) `_record_fatal` docstring.
 
 ## 6. 위험도 등급 (분석형 sub-agent 공통)
 
