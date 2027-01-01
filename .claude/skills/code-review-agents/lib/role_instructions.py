@@ -18,7 +18,8 @@ The reviewer / checker dicts below carry, per role:
         True for roles that legitimately say "해당 없음" (database,
         concurrency, api_contract). The orchestrator adds a one-line note
         permitting that outcome only when this flag is set.
-  - (checker only) `context_label` / `context_key`
+  - (checker only) `references`: which reference lists the prompt names (`specs` · `rationales` · `conventions`)
+  - (checker only) `reference_hint`: how this checker picks documents out of those lists
         Which subs key feeds the role's supplementary corpus (related_specs,
         rationale_excerpts, conventions, or combined). Required: the last checker
         without a corpus, `plan_coherence`, left in NERV cutover stage 5
@@ -223,8 +224,8 @@ CHECKER_INSTRUCTIONS = {
 4. **상태 전이 충돌** — 같은 도메인 엔티티의 상태 머신이 영역마다 다르게 기술되어 있는가
 5. **권한·RBAC 모델 충돌** — 새 권한 구조가 기존 RBAC 규칙과 어긋나는가
 6. **계층 책임 충돌** — 코드베이스 영역(예: 서버/클라이언트, 도메인 모듈) 간 책임 분할이 기존 결정과 일치하는가""",
-        "context_label": "관련 스펙 본문 (NERV 미러, 다른 영역 포함)",
-        "context_key": "related_specs",
+        "references": ("specs",),
+        "reference_hint": "target 이 정의하거나 바꾸는 엔티티 · endpoint · 요구사항 ID · 상태 · 권한 이름을 찾아 그 이름을 정의한 문서를 연다.",
     },
     "rationale_continuity": {
         "ko_title": "Rationale 연속성",
@@ -233,8 +234,8 @@ CHECKER_INSTRUCTIONS = {
 2. **합의된 원칙 위반** — Rationale 에 박혀있는 설계 원칙을 따르지 않고 있는가
 3. **결정의 무근거 번복** — 과거 결정을 뒤집으면서 새 Rationale 를 함께 작성하지 않고 있는가
 4. **암묵적 가정 충돌** — Rationale 에 기록된 시스템 invariant 를 우회하는 설계가 들어와 있는가""",
-        "context_label": "관련 Rationale 발췌",
-        "context_key": "rationale_excerpts",
+        "references": ("rationales",),
+        "reference_hint": "목록에는 `## Rationale` 절이 있는 문서만 있다. target 이 바꾸는 결정을 다룬 문서를 골라 그 절을 읽는다: `sed -n '/^## Rationale/,$p' <절대 경로>`.",
     },
     "convention_compliance": {
         "ko_title": "정식 규약 준수",
@@ -244,8 +245,8 @@ CHECKER_INSTRUCTIONS = {
 3. **문서 구조 규약** — Overview / 본문 / Rationale 3섹션 권장. 새 스펙은 NERV 키 규칙(`CLE-<영역>-<슬러그>`, project-planner SKILL `## 트리 규칙`)을 따른다. 미러 경로 `spec/<영역 키>/<KEY>.md` 는 `pull.py` 가 정한다
 4. **API 문서 규약** — API 문서 도구(OpenAPI/Swagger 등)의 데코레이터·DTO 명명 패턴 준수
 5. **금지 항목** — conventions 에서 명시적으로 금지한 패턴을 답습하고 있지 않은가""",
-        "context_label": "정식 규약 모음 (NERV 미러, type=convention)",
-        "context_key": "conventions",
+        "references": ("conventions",),
+        "reference_hint": "목록에는 `type: convention` 문서만 있다. target 이 정하는 이름 · 출력 형식 · 문서 구조 · API 문서를 다루는 규약을 제목으로 골라 연다.",
     },
     "naming_collision": {
         "ko_title": "신규 식별자 충돌",
@@ -256,10 +257,8 @@ CHECKER_INSTRUCTIONS = {
 4. **이벤트/메시지명 충돌** — webhook·queue·sse 이벤트 이름 충돌
 5. **환경변수·설정키 충돌** — 새 ENV var, config key 가 기존 사용처와 겹치는가
 6. **파일 경로 충돌** — 새 스펙 키가 NERV 키 규칙(`CLE-<영역>-<슬러그>`)을 깨거나 기존 키 · 파일과 겹치는가. 미러 경로 `spec/<영역 키>/<KEY>.md` 는 키에서 정해진다""",
-        "context_label": "검색 대상 코퍼스 (NERV 미러의 스펙 본문 · 정식 규약)",
-        # `naming_collision` consumes two sub-corpora; the orchestrator
-        # concatenates them when it sees this sentinel value.
-        "context_key": "__combined_naming_corpus__",
+        "references": ("specs", "conventions"),
+        "reference_hint": "target 이 새로 들이는 식별자마다 `grep` 으로 기존 사용처를 찾고 걸린 문서의 그 자리를 읽는다.",
     },
 }
 

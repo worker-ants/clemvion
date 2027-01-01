@@ -12,17 +12,13 @@ after content that had itself been cut mid-file. A checker cannot distinguish
 "this area does not mention X" from "the part that mentions X was dropped", so
 it answers the first question while believing it answered the second.
 
-Two things follow, and this file pins both:
+So truncation must name what it dropped. Checkers have `Read`; an omission they
+can see is a directed instruction, an omission they cannot see is a wrong verdict.
+Cutting on FILE boundaries is what makes that list possible, and it also stops a
+half-file from being presented as if it were whole.
 
-1. **The split was sized for a payload that does not exist.** Five corpora shared
-   `max_context_size` as though one prompt carried them all. It does not:
-   `build_checker_prompt_body` sends `target_doc` plus exactly ONE corpus, so
-   roughly half the window went unused by anybody while the target was cut to
-   21% of itself.
-2. **Truncation must name what it dropped.** Checkers have `Read`; an omission
-   they can see is a directed instruction, an omission they cannot see is a
-   wrong verdict. Cutting on FILE boundaries is what makes that list possible —
-   and it also stops a half-file from being presented as if it were whole.
+Since NERV Task `CLE-T-7TRV24` the budget covers the review target only. Reference
+documents are listed by path (`test_consistency_prompt_shape`).
 
 Everything here runs the orchestrator in a FRESH interpreter. Importing it into
 this process collides on the name `_lib`: the hook suites put
@@ -110,7 +106,7 @@ class ContentCannotForgeAFileBoundaryTest(unittest.TestCase):
     @staticmethod
     def _truncate(text, budget):
         return run_in_orchestrator(
-            "emit(orch.truncate_file_bundle(ARG[0], ARG[1]))", [text, budget]
+            "emit(orch._fit_bundle(ARG[0], ARG[1])[0])", [text, budget]
         )
 
     # A body that forges the OLD marker on every line shape the real writer uses.
@@ -232,7 +228,7 @@ class ContentCannotForgeAFileBoundaryTest(unittest.TestCase):
                     spec = f
                 ctx = orch.collect_context(A(), REPO_ROOT)
                 td = ctx["target_doc"]
-                cut = orch.truncate_file_bundle(td, 1500)
+                cut = orch._fit_bundle(td, 1500)[0]
                 emit({"chunks": len(td.split(orch._BUNDLE_FILE_SENTINEL)),
                       "fake_listed": "가짜파일.md" in cut
                                      and orch.OMITTED_FILES_HEADING in cut})
@@ -302,7 +298,7 @@ class FileBundleTruncationTest(unittest.TestCase):
     @staticmethod
     def _truncate(text, budget):
         return run_in_orchestrator(
-            "emit(orch.truncate_file_bundle(ARG[0], ARG[1]))", [text, budget]
+            "emit(orch._fit_bundle(ARG[0], ARG[1])[0])", [text, budget]
         )
 
     def test_a_bundle_under_budget_is_returned_verbatim(self):
@@ -433,95 +429,11 @@ class FileBundleTruncationTest(unittest.TestCase):
         self.assertTrue(out.startswith("y"))
 
 
-_SYNTHETIC_CONTEXT = {
-    "mode": "m",
-    "target_path": "spec/x/",
-    "target_doc": "T" * 400_000,
-    "related_specs": "R" * 400_000,
-    "rationale_excerpts": "E" * 400_000,
-    "conventions": "C" * 400_000,
-}
-
-
-class PerCheckerBudgetTest(unittest.TestCase):
-    """The window is split for the payload each checker actually receives."""
-
-    @staticmethod
-    def _lengths(checker, window=100_000):
-        return run_in_orchestrator(
-            """
-            subs = orch.budget_substitutions(ARG["context"], ARG["window"], ARG["checker"])
-            emit({k: len(v) for k, v in subs.items()})
-            """,
-            {"context": _SYNTHETIC_CONTEXT, "window": window, "checker": checker},
-        )
-
-    def test_the_target_gets_the_larger_share(self):
-        self.assertGreater(self._lengths("cross_spec")["target_doc"], 50_000)
-
-    def test_a_checker_only_pays_for_the_corpus_it_reads(self):
-        """The corpora a checker never sees must not shrink its target.
-
-        This is the whole defect: `cross_spec` reads `related_specs` and nothing
-        else, yet the target was sized as if `conventions`, the old plan corpus
-        and `rationale_excerpts` were also in its prompt.
-        """
-        lengths = self._lengths("cross_spec")
-        for unread in ("rationale_excerpts", "conventions"):
-            with self.subTest(key=unread):
-                self.assertEqual(lengths.get(unread, 0), 0)
-
-    def test_the_whole_prompt_stays_within_the_window(self):
-        sizes = run_in_orchestrator(
-            """
-            out = {}
-            for checker in ARG["checkers"]:
-                subs = orch.budget_substitutions(ARG["context"], ARG["window"], checker)
-                out[checker] = len(orch.build_checker_prompt_body(checker, subs))
-            emit(out)
-            """,
-            {
-                "context": _SYNTHETIC_CONTEXT, "window": 100_000,
-                "checkers": ["cross_spec", "rationale_continuity",
-                             "convention_compliance", "naming_collision"],
-            },
-        )
-        for checker, size in sizes.items():
-            with self.subTest(checker=checker):
-                # Slack for the fixed instruction preamble, which is not part of
-                # the corpus budget.
-                self.assertLessEqual(size, 108_000, checker)
-
-    def test_naming_collision_still_receives_both_corpora(self):
-        """The plan corpus left in NERV cutover stage 3; the spec and convention halves remain."""
-        present = run_in_orchestrator(
-            """
-            subs = orch.budget_substitutions(ARG["context"], ARG["window"], "naming_collision")
-            corpus = orch._checker_corpus("naming_collision", subs)
-            emit([m for m in ("R", "C") if m * 100 in corpus])
-            """,
-            {"context": _SYNTHETIC_CONTEXT, "window": 100_000},
-        )
-        self.assertEqual(sorted(present), ["C", "R"])
-
-    def test_zero_means_unlimited(self):
-        self.assertEqual(self._lengths("cross_spec", window=0)["target_doc"], 400_000)
-
-    def test_the_new_split_is_strictly_more_target_than_the_old_one(self):
-        """Guards the point of the change with a number, not a description.
-
-        The old split gave `target_doc` 30% of the window regardless of which
-        checker was being built. Anything at or below that would leave the
-        measured defect (9 of 18 files dropped) exactly where it was.
-        """
-        self.assertGreater(self._lengths("cross_spec")["target_doc"], 30_000 * 1.5)
-
-
 class RealAreaTargetSurvivalTest(unittest.TestCase):
     """End to end, on a real mirror area rather than synthetic strings.
 
     `spec/CLE-EXEC` is the largest mirror area (≈397 KB, 2026-10-03), well past the
-    target's share of the default window, so the omission path really runs.
+    default target cap, so the omission path really runs.
     """
 
     _AREA = "spec/CLE-EXEC/"
@@ -530,8 +442,8 @@ class RealAreaTargetSurvivalTest(unittest.TestCase):
         return run_in_orchestrator(
             """
             context = orch.collect_context(ArgsFor(ARG), REPO_ROOT)
-            subs = orch.budget_substitutions(context, 262144, "cross_spec")
-            emit({"target": subs["target_doc"],
+            target, must_open, named = orch._fit_target(context, orch.MAX_TARGET_CHARS)
+            emit({"target": target, "must_open": must_open, "named": named,
                   "heading": orch.OMITTED_FILES_HEADING})
             """,
             self._AREA,
@@ -559,6 +471,8 @@ class RealAreaTargetSurvivalTest(unittest.TestCase):
         exercising the omission path rather than the everything-fits path."""
         result = self._target()
         self.assertIn(result["heading"], result["target"])
+        self.assertTrue(result["must_open"], "a dropped scope document is not demanded from the checker")
+        self.assertEqual(result["named"], [], "`--impl-prep` has no covering documents")
 
 
 if __name__ == "__main__":

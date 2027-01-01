@@ -7,7 +7,7 @@ CLAUDE.md 경계는 "planner 턴을 밟았다" 로만 정당화되고, `--spec` 
 (ai-review `19_26_58` requirement W1 이 발견).
 
 두 번 다 `_prompts/*.md` 코드펜스에서 원문을 떠서 복원했다. 그건 **부수 효과**다 —
-프롬프트의 target 은 `budget_substitutions` 가 `truncate_file_bundle` 로 **자르고**,
+프롬프트의 target 은 `_fit_target` 이 상한에 맞춰 **자르고**,
 포맷이 바뀌면 사라진다. 우연히 남던 것을 계약으로 바꾼 것이 `_preserve_spec_draft` 이고,
 이 테스트가 그 계약을 고정한다.
 

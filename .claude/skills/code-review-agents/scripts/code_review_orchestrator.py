@@ -438,7 +438,7 @@ DIFF_HEADING = "#### 변경된 코드 (unified diff)"
 OLD_CODE_HEADING = "#### 이전 코드"
 FULL_CONTEXT_HEADING = "#### 전체 파일 컨텍스트"
 
-# Prepended to every reviewer/router payload. Without it the gutter is just
+# Prepended to every reviewer payload. Without it the gutter is just
 # unexplained digits; with it a reviewer knows the numbers are real source
 # lines and that this document's own offsets are not.
 LINE_ANCHOR_LEGEND = (
@@ -499,9 +499,10 @@ MUTATION_ISOLATION_CONTRACT = (
     "저장소 안에 `*.bak` 을 만드는 것도 금지입니다 — 다른 reviewer 가 그것을 결함으로 "
     "보고합니다(실제로 그랬습니다).\n"
     "2. 그래도 저장소 파일을 고쳐야만 재현되는 경우에만, **원본을 임시 디렉터리로 `cp` 해 두고** "
-    "고친 뒤 **`cp` 로 되돌리세요.** `git checkout`/`git restore`/`git stash` 는 **금지**입니다 — "
+    "고친 뒤 **`cp` 로 되돌리세요.** 백업 `cp` 는 그것만 따로 실행하고 `git` · `cd` 와 한 명령에 섞지 마세요. "
+    "훅이 명령을 통째로 거부하면 백업만 만들어지지 않습니다. 백업 파일이 있는지 확인한 뒤에 고치세요. `git checkout`/`git restore`/`git stash` 는 **금지**입니다 — "
     "그 명령들은 당신이 만들지 않은 미커밋 변경까지 지웁니다.\n"
-    "3. 원복은 **다음 단계로 넘어가기 전에** 끝내세요. 중간 상태가 길수록 다른 reviewer 가 "
+    "3. 뮤테이션 실험은 리포트를 쓰기 전 **한 구간에 몰아서** 하고, 원복은 **다음 단계로 넘어가기 전에** 끝내세요. 중간 상태가 길수록 다른 reviewer 가 "
     "그것을 볼 확률이 올라갑니다. 끝나면 `git status --short` 로 확인하세요.\n"
     "4. 원복에 실패했거나 확신이 없으면 **리포트에 그 사실을 명시**하세요. 조용히 넘어가면 "
     "다음 사람이 그 잔여물을 진짜 결함으로 조사합니다.\n\n"
@@ -961,20 +962,48 @@ def build_agent_prompt(agent_name, change_infos, max_file_size, max_prompt_size)
     return read_checks.assemble(intro, header + files, withheld)
 
 
-def build_router_prompt_body(
-    agents, agents_forced, agents_forced_reasons,
-    change_infos, max_file_size, max_prompt_size,
-):
-    """Compose the review-router's prompt payload.
+# 라우터에 이름을 적는 파일 수의 상한. 이보다 크면 접고 넓게 고르라고 알린다.
+_ROUTER_FILE_LIST_MAX = 300
 
-    The router used to read only headers of each reviewer prompt as a
-    context-saving measure, then sample 1–2 files. That approach missed
-    reviewers whose relevance was only visible inside diff bodies, so
-    the router now receives the same change-file payload as a reviewer
-    plus the forced list and the full perspective table (len(agents)
-    rows — dynamic to allow project_config opt-outs and future
-    additions like user_guide_sync) so it can decide on meaning, not
-    filenames.
+
+def _router_file_list(change_infos, src_paths):
+    """라우터가 볼 `- `경로` +추가 -삭제` 목록. 소스 파일이 먼저다."""
+    src = set(src_paths)
+    lines = []
+    for ci in sorted(change_infos, key=lambda ci: ci["file_path"] not in src):
+        added = removed = 0
+        in_hunk = False  # `---`/`+++` 머리줄은 첫 `@@` 앞에만 있다
+        for line in (ci.get("code") or "").splitlines():
+            if line.startswith("@@"):
+                in_hunk = True
+            elif line.startswith("diff --git "):
+                in_hunk = False
+            elif in_hunk:
+                added += line.startswith("+")
+                removed += line.startswith("-")
+        if ci.get("code"):
+            size = f"+{added} -{removed}"
+        else:
+            size = f"diff 없음, {len((ci.get('full_file_content') or '').splitlines())}줄"
+        lines.append(f"- `{ci['file_path']}` {size}")
+    out = "\n".join(lines[:_ROUTER_FILE_LIST_MAX]) + "\n"
+    if len(lines) > _ROUTER_FILE_LIST_MAX:
+        out += (f"- … 외 {len(lines) - _ROUTER_FILE_LIST_MAX}개. 다 적지 못했으므로 보이는 파일만으로 "
+                "좁히지 말고 **넓게** 선택하세요.\n")
+    return out
+
+
+def build_router_prompt_body(
+    agents, agents_forced, agents_forced_reasons, change_infos, reviewer_prompt,
+):
+    """Compose the review-router's prompt payload: file list with line counts, forced list, perspectives.
+
+    The change bodies are not repeated here. They used to be, at a reviewer's full
+    budget, because relevance sometimes shows only inside a diff. But one `Read`
+    returns about a quarter of such a prompt, so the router decided from the first
+    files anyway (NERV Task `CLE-T-7TRV24`). Now the list is complete and short, and
+    `reviewer_prompt` (any role's prompt file; all carry the same changes) is where the
+    router looks up the files whose names do not settle the question.
     """
     forced_block_lines = []
     if agents_forced:
@@ -1032,7 +1061,7 @@ def build_router_prompt_body(
     header = (
         "# Review Router Payload\n\n"
         "본 파일은 orchestrator 가 review-router 용으로 작성한 입력입니다. "
-        f"아래 변경 코드를 보고, {candidate_count}명의 reviewer 후보 중 어떤 reviewer 를 실제로 실행할지 결정하세요.\n\n"
+        f"아래 변경 파일 목록을 보고, {candidate_count}명의 reviewer 후보 중 어떤 reviewer 를 실제로 실행할지 결정하세요.\n\n"
         "## 변경 구성 (orchestrator 가 확장자로 판정한 사실)\n\n"
         f"{composition_block}\n"
         "## 결정 규칙\n"
@@ -1043,18 +1072,16 @@ def build_router_prompt_body(
         "reviewer 를 하나라도 `selected=false` 로 반환하거나 결정에서 누락하면, 본 결정은 "
         f"신뢰할 수 없는 것으로 보아 통째로 폐기되고 전체 {candidate_count}명이 실행됩니다. "
         "즉 강제 목록을 어겨도 리뷰가 줄지 않고 오히려 전량 실행을 유발합니다.\n"
-        "- 변경 코드 본문을 직접 분석할 수 있도록 변경 파일 컨텍스트가 함께 전달됩니다. 추가 탐색이 필요하면 Read/Grep/Glob/Bash 를 자유롭게 사용해도 됩니다.\n\n"
+        "- 경로만으로 판단이 서지 않는 파일은 **변경 내용을 열어 보고** 정하세요. diff 는 리뷰어 프롬프트 "
+        f"`{reviewer_prompt}` 에 있습니다. `grep -n '^### 파일 ' {reviewer_prompt}` 로 파일마다 시작 줄을 "
+        "찾고 그 부분만 `Read` 하세요. 저장소 탐색(Read/Grep/Glob/Bash)도 됩니다.\n\n"
         "## 강제 포함 (router 가 끄지 못함)\n\n"
         f"{forced_block}\n\n"
         f"## {candidate_count} reviewer 후보와 관점\n\n"
         f"{perspective_block}\n\n"
-        f"{LINE_ANCHOR_LEGEND}"
-        "## 변경 파일 컨텍스트\n\n"
+        f"## 변경 파일 {len(all_paths)}개 (추가 · 삭제 줄 수, 소스 먼저)\n\n"
     )
-    files_budget = 0
-    if max_prompt_size > 0:
-        files_budget = max(max_prompt_size - len(header), max_prompt_size // 2)
-    return header + build_files_section(change_infos, max_file_size, files_budget)[0]
+    return header + _router_file_list(change_infos, src_paths)
 
 
 # ---------------------------------------------------------------------------
@@ -1355,14 +1382,14 @@ def prepare_session(change_infos, config):
         os.path.join(session_dir, "_routing_decision.json")
     )
 
-    # Router-specific prompt body — same context budget as a reviewer so the
-    # router can decide on meaning instead of filenames. Only written when
-    # the router will actually be invoked (routing_status == "pending").
+    # Router-specific prompt body — the changed-file list and where to read the
+    # change itself. Only written when the router will actually be invoked
+    # (routing_status == "pending").
     router_prompt_file = None
     if routing_status == "pending":
         router_body = build_router_prompt_body(
             config["agents"], forced_agents, forced_reasons,
-            change_infos, config["max_file_size"], config["max_prompt_size"],
+            change_infos, invocations[0]["prompt_file"] if invocations else "",
         )
         router_prompt_path = os.path.join(prompts_dir, "_router.md")
         with open(router_prompt_path, "w", encoding="utf-8") as f:
@@ -1704,10 +1731,10 @@ def main():
     parser.add_argument("--update", type=str, metavar="SESSION_DIR",
                         help="Update a single agent's status in _retry_state.json. "
                              "Requires --agent and --status. Optional --reset-hint <sec>. "
-                             "Calls for DIFFERENT agents may run in parallel; two calls "
-                             "for the SAME agent must not overlap (unlocked "
-                             "read-modify-write — a lost `fatal` transition is "
-                             "unrecoverable).")
+                             "Calls for DIFFERENT agents may run in parallel. Avoid "
+                             "overlapping two for the SAME agent (unlocked "
+                             "read-modify-write: one history entry is lost; a `fatal` "
+                             "set by either one stands).")
     parser.add_argument("--agent", type=str, metavar="NAME",
                         help="Agent name for --update.")
     parser.add_argument("--status", type=str, metavar="STATUS",

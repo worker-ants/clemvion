@@ -23,8 +23,8 @@
 
 1. **전 역할**에 붙는다. 한 역할만 붙으면 다음 라운드의 다른 리뷰어가 무방비다 — 실제
    사고들이 매번 다른 역할(scope·testing·requirement)에서 났다.
-2. 처방의 **네 축**이 문구에 남아 있다: 저장소 밖 scratch · `git restore`/`stash` 금지 ·
-   병렬 동시 실행 고지 · `.bak` 금지. 넷 중 하나만 빠져도 그 사고 하나를 못 막는다.
+2. 처방의 축이 문구에 남아 있다: 저장소 밖 scratch · `git restore`/`stash` 금지 ·
+   병렬 동시 실행 고지 · `.bak` 금지 · 백업 명령 분리 · 실험 구간 모으기. 하나만 빠져도 그 사고 하나를 못 막는다.
 3. router 에는 **붙지 않는다**. router 는 reviewer 를 고르기만 하고 코드를 건드리지 않는다.
    붙이면 무관한 지시로 프롬프트만 키운다.
 
@@ -51,7 +51,7 @@ def run_in_orchestrator(snippet: str, arg=None):
     return _harness.run_in_orchestrator(_PREAMBLE, snippet, arg)
 
 
-# 처방의 네 축. **의미가 아니라 문구**를 고정한다 — 리뷰어는 이 텍스트를 읽고 행동하므로,
+# 처방의 축. **의미가 아니라 문구**를 고정한다 — 리뷰어는 이 텍스트를 읽고 행동하므로,
 # 축이 문구에서 빠지면 그 사고를 막지 못한다.
 #
 # 각 항목은 `(설명, 이 축이 없으면 못 막는 사고)` 다. 실패 메시지가 "무엇을 잃었는지" 를
@@ -62,6 +62,8 @@ _REQUIRED_CLAUSES = [
     ("git stash", "`git stash` 금지 — 같은 클래스의 파괴적 원복"),
     ("병렬", "동시 실행 고지 — 왜 저장소를 건드리면 안 되는지의 이유"),
     (".bak", "저장소 안 `.bak` 금지 — `02_02_18`·`15_47_21` 에서 관측된 형태"),
+    ("한 명령에 섞지 마세요", "백업을 `git` · `cd` 와 섞으면 훅이 명령째 거부해 백업만 사라진다(`CLE-T-2MVYXY`)"),
+    ("한 구간에 몰아서", "실험이 리뷰 내내 이어지면 중간 상태가 다른 reviewer 에게 보인다(`CLE-T-2MVYXY`)"),
 ]
 
 
@@ -110,7 +112,7 @@ class MutationContractReachesEveryReviewerTest(unittest.TestCase):
         carried = run_in_orchestrator(
             """
             roles = list(orch.REVIEWER_INSTRUCTIONS.keys())
-            body = orch.build_router_prompt_body(roles, [], {}, [], 10000, 200000)
+            body = orch.build_router_prompt_body(roles, [], {}, [], "/s/_prompts/security.md")
             emit(orch.MUTATION_ISOLATION_CONTRACT in body)
             """
         )

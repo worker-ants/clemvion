@@ -1,0 +1,254 @@
+"""일관성 검토 프롬프트에 무엇을 본문으로 싣고 무엇을 목록으로 주는가.
+
+본문은 검토 대상(스펙 문서 · 초안)과 구현 diff 다. 대조 문서는 경로와 제목만 싣는다. 2026-12 실측에서
+대조 문서 본문까지 실은 프롬프트는 중앙값이 262,619자였고 checker 1,024명 중 1,019명이 일부만
+읽었다. 읽은 비율의 중앙값은 0.32 였다(NERV Task `CLE-T-7TRV24`). 못 읽은 문서가 "충돌 없음" 으로
+세어져도 호출한 쪽은 알 수 없었다. 그래서 프롬프트를 쪽으로 나누고 리포트에 쪽 코드를 요구한다.
+
+CLI 를 임시 저장소에서 돌려 checker 가 받는 파일과 세션 상태를 본다.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import _harness
+from _harness import REPO_ROOT
+
+ORCH = (
+    REPO_ROOT / ".claude" / "skills" / "consistency-checker" / "scripts"
+    / "consistency_orchestrator.py"
+)
+PAYLOAD = REPO_ROOT / ".claude" / "tools" / "nerv_review_payload.py"
+CHECKERS = ("cross_spec", "rationale_continuity", "convention_compliance", "naming_collision")
+
+LIST_HEADING = "## 대조할 문서"
+FIRST_HEADING = "### 먼저 열어 볼 문서"
+
+
+class Session:
+    """오케스트레이터를 한 번 돌린 결과."""
+
+    def __init__(self, root: Path, *args: str, limit: int | None = None):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("CONSISTENCY_")}
+        if limit is not None:
+            env["CONSISTENCY_MAX_CONTEXT_SIZE"] = str(limit)
+        proc = subprocess.run([sys.executable, str(ORCH), *args], cwd=str(root), env=env,
+                              capture_output=True, text=True, timeout=60)
+        if proc.returncode != 0:
+            raise AssertionError(proc.stderr[-3000:])
+        self.stderr = proc.stderr
+        self.dir = root / proc.stdout.strip().split("\n")[-1]
+        self.state = json.loads((self.dir / "_retry_state.json").read_text(encoding="utf-8"))
+        self.meta = json.loads((self.dir / "meta.json").read_text(encoding="utf-8"))
+
+    def prompt(self, checker: str) -> str:
+        return (self.dir / "_prompts" / f"{checker}.md").read_text(encoding="utf-8")
+
+    def reference_list(self, checker: str) -> str:
+        text = self.prompt(checker)
+        return text[text.index(LIST_HEADING):]
+
+    def checks(self, checker: str) -> dict:
+        return self.state["read_checks"][checker]
+
+
+class PromptShapeTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        # macOS 의 임시 폴더는 심링크다. 오케스트레이터가 적는 절대 경로는 푼 경로다.
+        self.root = Path(os.path.realpath(tmp.name)) / "repo"
+        _harness.make_temp_git_repo(self.root)
+        self.doc("CLE-AAA-SCOPE", "CLE-AAA",
+                 "SCOPE-BODY CLE-BBB-CALLED 를 부른다.\n")
+        self.doc("CLE-AAA-COVER", "CLE-AAA",
+                 "COVER-BODY\n\n## 구현 위치\n\n- `codebase/a/x.ts`\n")
+        self.doc("CLE-BBB-CALLED", "CLE-BBB", "CALLED-BODY\n\n## Rationale\n\nCALLED-WHY\n")
+        self.doc("CLE-BBB-PLAIN", "CLE-BBB", "PLAIN-BODY\n")
+        self.doc("CLE-API-RULE", "CLE-API", "RULE-BODY\n\n## Rationale\n\nRULE-WHY\n", "convention")
+        self.commit("base")
+        _harness.git_in(self.root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        _harness.git_in(self.root, "checkout", "-qb", "work")
+        self.code("export const changed = 1;\n")
+
+    def doc(self, key, area, body, type_="feature"):
+        return _harness.write_mirror_doc(self.root, key, area=area, body=body, type_=type_)
+
+    def code(self, body):
+        path = self.root / "codebase" / "a" / "x.ts"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+        self.commit("work")
+
+    def commit(self, message):
+        _harness.git_in(self.root, "add", "-A")
+        _harness.git_in(self.root, "commit", "-qm", message)
+
+    def impl_done(self, **kw):
+        return Session(self.root, "--impl-done", "CLE-AAA-SCOPE", **kw)
+
+    def spec_path(self, area, key):
+        return str(self.root / "spec" / area / f"{key}.md")
+
+    # --- 본문과 목록 ---------------------------------------------------------------
+
+    def test_the_target_and_the_diff_are_carried_and_the_references_are_not(self):
+        session = self.impl_done()
+        for checker in CHECKERS:
+            with self.subTest(checker=checker):
+                text = session.prompt(checker)
+                for carried in ("SCOPE-BODY", "COVER-BODY", "export const changed"):
+                    self.assertIn(carried, text)
+                for body in ("CALLED-BODY", "PLAIN-BODY", "RULE-BODY", "CALLED-WHY", "RULE-WHY"):
+                    self.assertNotIn(body, text)
+
+    def test_each_checker_lists_the_documents_it_judges_against(self):
+        session = self.impl_done()
+        expected = {
+            "cross_spec": {"CLE-BBB-CALLED", "CLE-BBB-PLAIN"},
+            # Rationale 절이 없는 문서는 이 checker 가 볼 것이 없다.
+            "rationale_continuity": {"CLE-BBB-CALLED"},
+            "convention_compliance": {"CLE-API-RULE"},
+            "naming_collision": {"CLE-BBB-CALLED", "CLE-BBB-PLAIN", "CLE-API-RULE"},
+        }
+        for checker, keys in expected.items():
+            with self.subTest(checker=checker):
+                listing = session.reference_list(checker)
+                named = set(re.findall(r"^- `(?:[^`]*/)?(CLE-[A-Z-]+)\.md` — \1 제목", listing, re.M))
+                self.assertEqual(named, keys)
+                # checker 의 작업 디렉터리는 다른 체크아웃일 수 있다.
+                self.assertIn(str(self.root), listing)
+
+    def test_documents_the_target_calls_lead_the_list(self):
+        listing = self.impl_done().reference_list("cross_spec")
+        first = listing[listing.index(FIRST_HEADING):].split("\n### ", 2)
+        self.assertIn("CLE-BBB-CALLED", first[0])
+        self.assertNotIn("CLE-BBB-PLAIN", first[0])
+
+    def test_a_focus_document_leads_the_list(self):
+        session = Session(self.root, "--impl-prep", "CLE-AAA-SCOPE", "--focus", "CLE-BBB-PLAIN")
+        listing = session.reference_list("cross_spec")
+        self.assertIn("CLE-BBB-PLAIN", listing[listing.index(FIRST_HEADING):].split("\n### ", 1)[0])
+
+    # --- --spec ---------------------------------------------------------------------
+
+    def draft(self, body):
+        path = self.root.parent / "CLE-BBB-CALLED.md"
+        path.write_text(body, encoding="utf-8")
+        return str(path)
+
+    def test_a_draft_brings_the_rationale_of_the_version_it_replaces(self):
+        session = Session(self.root, "--spec", self.draft("DRAFT-BODY\n"))
+        self.assertIn("CALLED-WHY", session.prompt("rationale_continuity"))
+        for checker in CHECKERS:
+            with self.subTest(checker=checker):
+                text = session.prompt(checker)
+                self.assertIn("DRAFT-BODY", text)
+                self.assertNotIn("CALLED-BODY", text)
+                # 초안과 그 옛 판을 대조하면 고친 곳마다 충돌로 읽힌다.
+                self.assertNotIn("CLE-BBB-CALLED.md` —", session.reference_list(checker))
+
+    def test_a_draft_cut_by_the_limit_has_to_be_opened(self):
+        draft = self.draft("DRAFT-HEAD\n" + "x" * 30_000 + "\nDRAFT-TAIL\n")
+        session = Session(self.root, "--spec", draft, limit=10_000)
+        self.assertNotIn("DRAFT-TAIL", session.prompt("cross_spec"))
+        self.assertEqual(session.checks("cross_spec")["direct_files"], [os.path.realpath(draft)])
+
+    # --- 상한에 잘린 대상 -------------------------------------------------------------
+
+    def test_a_scope_document_that_did_not_fit_has_to_be_opened(self):
+        self.doc("CLE-AAA-SCOPE", "CLE-AAA", "SCOPE-BODY\n" + "x" * 30_000 + "\n")
+        self.commit("grow")
+        session = self.impl_done(limit=10_000)
+        for checker in CHECKERS:
+            with self.subTest(checker=checker):
+                self.assertEqual(session.checks(checker)["direct_files"],
+                                 [self.spec_path("CLE-AAA", "CLE-AAA-SCOPE")])
+        self.assertEqual(session.meta["target_omissions"]["must_open"],
+                         [self.spec_path("CLE-AAA", "CLE-AAA-SCOPE")])
+        self.assertIn("CLE-AAA-SCOPE", session.stderr)
+
+    def test_a_diff_that_did_not_fit_has_to_be_reproduced(self):
+        self.code("".join(f"export const v{i} = {i};\n" for i in range(2_000)))
+        direct = self.impl_done(limit=10_000).checks("cross_spec")["direct_files"]
+        self.assertEqual(len(direct), 1)
+        self.assertTrue(direct[0].startswith("<git diff origin/main...HEAD"), direct)
+
+    def test_a_covering_document_that_did_not_fit_is_named_but_not_required(self):
+        """구현 위치 대조로 더한 문서는 많으면 백 편이 넘는다. 이름은 남기고 읽기를 강제하지 않는다."""
+        self.doc("CLE-AAA-COVER", "CLE-AAA",
+                 "COVER-BODY\n\n## 구현 위치\n\n- `codebase/a/x.ts`\n\n## 표\n" + "x" * 30_000 + "\n")
+        self.commit("grow")
+        session = self.impl_done(limit=10_000)
+        self.assertEqual(session.checks("cross_spec")["direct_files"], [])
+        self.assertIn("SCOPE-BODY", session.prompt("cross_spec"))
+        self.assertIn("- `spec/CLE-AAA/CLE-AAA-COVER.md`", session.prompt("cross_spec"))
+        self.assertEqual(session.meta["target_omissions"],
+                         {"must_open": [], "named": ["spec/CLE-AAA/CLE-AAA-COVER.md"]})
+
+    def test_nothing_is_recorded_when_everything_fits(self):
+        self.assertNotIn("target_omissions", self.impl_done().meta)
+
+    # --- 읽기 확인 --------------------------------------------------------------------
+
+    def test_the_session_says_how_much_each_checker_has_to_read(self):
+        self.doc("CLE-AAA-SCOPE", "CLE-AAA", "가나다라 마바사\n" * 9_000)
+        self.commit("grow")
+        session = self.impl_done()
+        for inv in session.state["subagent_invocations"]:
+            with self.subTest(checker=inv["name"]):
+                checks = session.checks(inv["name"])
+                self.assertGreater(len(checks["pages"]), 1)
+                self.assertEqual(inv["read_pages"], len(checks["pages"]))
+                self.assertEqual(inv["read_files"], len(checks["direct_files"]))
+                lines = session.prompt(inv["name"]).split("\n")
+                for page in checks["pages"]:
+                    self.assertIn(page["code"], lines[page["offset"] + page["limit"] - 2])
+
+    def submit_document(self, session):
+        proc = subprocess.run([sys.executable, str(PAYLOAD), str(session.dir), "--kind", "consistency"],
+                              capture_output=True, text=True, timeout=60)
+        return proc.returncode, json.loads(proc.stdout)
+
+    def test_a_checker_that_stopped_early_is_not_submitted(self):
+        session = self.impl_done()
+        body = "# 검토\n\n### 발견사항\n\n없음\n\n### 요약\n\n없음\n\n### 위험도\nNONE\n"
+        for checker in CHECKERS:
+            pages = session.checks(checker)["pages"]
+            codes = " ".join(f"{k}/{len(pages)}={p['code']}" for k, p in enumerate(pages, 1))
+            (session.dir / f"{checker}.md").write_text(
+                f"{body}\n### 읽기 확인\n읽기 확인: {codes}\n", encoding="utf-8")
+        code, doc = self.submit_document(session)
+        self.assertEqual((code, doc["errors"]), (0, []))
+
+        (session.dir / "cross_spec.md").write_text(body, encoding="utf-8")
+        code, doc = self.submit_document(session)
+        self.assertEqual(code, 1)
+        self.assertEqual([e.split(":")[0] for e in doc["errors"]], ["cross_spec.md"])
+
+
+class RealMirrorTest(unittest.TestCase):
+    """실제 미러에서도 목록은 쪽 하나 안에 든다. 커지면 줄인 이유가 없어진다."""
+
+    def test_the_reference_list_stays_small(self):
+        session = None
+        with tempfile.TemporaryDirectory() as out:
+            env = {**os.environ, "CONSISTENCY_OUTPUT_DIR": out}
+            proc = subprocess.run([sys.executable, str(ORCH), "--impl-prep", "CLE-ENG-SPECEVIDENCE"],
+                                  cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, timeout=60)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            session = Path(proc.stdout.strip().split("\n")[-1])
+            text = (session / "_prompts" / "naming_collision.md").read_text(encoding="utf-8")
+        self.assertLess(len(text[text.index(LIST_HEADING):]), 45_000)
+
+
+if __name__ == "__main__":
+    unittest.main()
