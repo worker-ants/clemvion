@@ -10,6 +10,7 @@ import {
   MEMBER_DEPARTURE_LOCK_TIMEOUT_MS,
   WorkspacesService,
 } from './workspaces.service';
+import { ROLE_REQUIRED } from '../../common/constants/workspace-roles';
 import { Workspace } from './entities/workspace.entity';
 import { WorkspaceMember } from './entities/workspace-member.entity';
 import { WorkspaceInvitation } from './entities/workspace-invitation.entity';
@@ -1319,15 +1320,11 @@ describe('WorkspacesService', () => {
         workspaceRepo.findOne.mockResolvedValue(workspace);
         memberRepo.findOne.mockResolvedValue({ id: 'mem-1', role: 'admin' });
 
-        // 코드는 가드와 같은 OWNER_REQUIRED 이고, 문장은 이 동작의 서비스 고유 문구다 — 가드의 «Owner role is
-        // required.» 로 바뀌면 e2e 가 어느 층이 막았는지 가르는 근거가 사라진다.
+        // 본문은 가드의 owner 미달과 같다.
         await expect(
           service.transferOwnership('ws-uuid-1', 'user-uuid-1', 'mem-target'),
         ).rejects.toMatchObject({
-          response: {
-            code: 'OWNER_REQUIRED',
-            message: 'Owner role is required.',
-          },
+          response: ROLE_REQUIRED.owner,
         });
         expect(workspaceRepo.findOne).not.toHaveBeenCalled();
       },
@@ -1781,10 +1778,7 @@ describe('WorkspacesService', () => {
         await expect(
           service.transferOwnership('ws-uuid-1', requesterId, newOwnerMemberId),
         ).rejects.toMatchObject({
-          response: {
-            code: 'OWNER_REQUIRED',
-            message: 'Owner role is required.',
-          },
+          response: ROLE_REQUIRED.owner,
         });
         // 재검사 분기를 실제로 탔는지 — 선행(무락)과 재검사(락) 두 번 요청자를 읽었다.
         const requesterReads = memberRepo.findOne.mock.calls

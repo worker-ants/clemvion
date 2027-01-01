@@ -11,6 +11,7 @@ import {
   WorkspaceInvitationsService,
   invitationNotFoundException,
 } from './workspace-invitations.service';
+import { WORKSPACE_ERROR_BODIES } from './workspace-error-bodies';
 
 type Mock = jest.Mock;
 
@@ -1059,10 +1060,9 @@ describe('invitationNotFoundException', () => {
 
     expect(first).toBeInstanceOf(NotFoundException);
     expect(first.getStatus()).toBe(404);
-    expect(first.getResponse()).toEqual({
-      code: 'invitation_not_found',
-      message: 'Invitation not found.',
-    });
+    expect(first.getResponse()).toEqual(
+      WORKSPACE_ERROR_BODIES.invitationNotFound,
+    );
     expect(second).not.toBe(first);
   });
 });

@@ -304,7 +304,8 @@ export class UsersService {
    *   추가하려면 forgot-password → reset-password 경로를 쓴다 (CLE-ACCT-SIGNIN 「비밀번호 재설정」)
    * @throws UnauthorizedException `PASSWORD_INVALID` — 현재 비밀번호 불일치
    *   두 코드의 SoT 는 `PASSWORD_VERIFY_CODES` 다 — 발행처 열거는 그 JSDoc 이 소유한다
-   *   (여기서 다시 세면 갈릴 자리를 하나 더 만든다).
+   *   (여기서 다시 세면 갈릴 자리를 하나 더 만든다). `PASSWORD_INVALID` 본문은 `AUTH_ERROR_BODIES.passwordInvalid` 를,
+   *   `PASSWORD_REQUIRED` 메시지는 이 메서드의 문구를 쓴다.
    * @throws BadRequestException — 새 비밀번호 강도 정책 위반(`validatePasswordStrength`)
    */
   async changePassword(

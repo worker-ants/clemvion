@@ -15,6 +15,7 @@ import { WorkspaceInvitation } from './entities/workspace-invitation.entity';
 import { UsersService } from '../users/users.service';
 import { isValidIanaTimezone } from '../../common/utils/timezone';
 import { v4 as uuidv4 } from 'uuid';
+import { WORKSPACE_ERROR_BODIES } from './workspace-error-bodies';
 import { WorkspaceRole } from './dto/add-member.dto';
 import { UpdateWorkspaceSettingsDto } from './dto/update-workspace-settings.dto';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
@@ -413,15 +414,9 @@ export class WorkspacesService {
    * `throwIntegrationNotFound()` 선례와 같은 이유다. 같은 리터럴이 `updateMemberRole` ·
    * `removeMember`(두 판정)까지 세 곳에 복제돼 있었다 (`/ai-review`
    * `review/code/2026/09/21/12_57_05` maintainability WARNING 3).
-   *
-   * `transferOwnership()` 의 "대상 멤버를 찾을 수 없습니다." 는 대상을 특정하는 별도 문구라
-   * 여기 재사용하지 않는다 — 갈아 끼우면 API 응답 메시지가 조용히 바뀐다.
    */
   private throwMemberNotFound(): never {
-    throw new NotFoundException({
-      code: 'MEMBER_NOT_FOUND',
-      message: 'Member not found.',
-    });
+    throw new NotFoundException({ ...WORKSPACE_ERROR_BODIES.memberNotFound });
   }
 
   /**
@@ -449,8 +444,7 @@ export class WorkspacesService {
     });
     if (!workspace) {
       throw new NotFoundException({
-        code: 'WORKSPACE_NOT_FOUND',
-        message: 'Workspace not found.',
+        ...WORKSPACE_ERROR_BODIES.workspaceNotFound,
       });
     }
     workspace.name = name.trim();
@@ -483,8 +477,7 @@ export class WorkspacesService {
     });
     if (!workspace) {
       throw new NotFoundException({
-        code: 'WORKSPACE_NOT_FOUND',
-        message: 'Workspace not found.',
+        ...WORKSPACE_ERROR_BODIES.workspaceNotFound,
       });
     }
     // personal 워크스페이스도 허용한다 — delete/leave/transfer 와 달리, 공개 웹챗 트리거(임베드)는
@@ -562,8 +555,7 @@ export class WorkspacesService {
     });
     if (!workspace) {
       throw new NotFoundException({
-        code: 'WORKSPACE_NOT_FOUND',
-        message: 'Workspace not found.',
+        ...WORKSPACE_ERROR_BODIES.workspaceNotFound,
       });
     }
     const origins = workspace.settings?.interactionAllowedOrigins;
@@ -635,8 +627,7 @@ export class WorkspacesService {
         // 넘기기 전에 여기서 먼저 막아 404 로 끝낸다.
         if (locked.parentPresence === 'absent') {
           throw new NotFoundException({
-            code: 'WORKSPACE_NOT_FOUND',
-            message: 'Workspace not found.',
+            ...WORKSPACE_ERROR_BODIES.workspaceNotFound,
           });
         }
         const workspace = await this.assertWorkspaceDeletable(
@@ -692,15 +683,11 @@ export class WorkspacesService {
       ...(lock ? { lock } : {}),
     });
     if (!myMembership || myMembership.role !== 'owner') {
-      throw new ForbiddenException({
-        code: 'OWNER_REQUIRED',
-        message: 'Owner role is required.',
-      });
+      throw new ForbiddenException({ ...ROLE_REQUIRED.owner });
     }
     if (!workspace) {
       throw new NotFoundException({
-        code: 'WORKSPACE_NOT_FOUND',
-        message: 'Workspace not found.',
+        ...WORKSPACE_ERROR_BODIES.workspaceNotFound,
       });
     }
     if (workspace.type === 'personal') {
@@ -731,8 +718,7 @@ export class WorkspacesService {
     });
     if (!workspace) {
       throw new NotFoundException({
-        code: 'WORKSPACE_NOT_FOUND',
-        message: 'Workspace not found.',
+        ...WORKSPACE_ERROR_BODIES.workspaceNotFound,
       });
     }
     if (workspace.type === 'personal') {
@@ -857,8 +843,7 @@ export class WorkspacesService {
       });
       if (!workspace) {
         throw new NotFoundException({
-          code: 'WORKSPACE_NOT_FOUND',
-          message: 'Workspace not found.',
+          ...WORKSPACE_ERROR_BODIES.workspaceNotFound,
         });
       }
       if (workspace.type === 'personal') {
@@ -890,8 +875,7 @@ export class WorkspacesService {
       });
       if (!targetMembership) {
         throw new NotFoundException({
-          code: 'MEMBER_NOT_FOUND',
-          message: 'Member not found.',
+          ...WORKSPACE_ERROR_BODIES.memberNotFound,
         });
       }
       if (targetMembership.role === 'owner') {
@@ -1075,14 +1059,11 @@ export class WorkspacesService {
   }
 
   /**
-   * owner 이양 거부 — `transferOwnership` 의 인가 선행과 트랜잭션 안 락 재검사가 같은 문장을 낸다.
-   * 코드는 가드와 같은 `OWNER_REQUIRED` 이고, 문장은 이 동작에 맞춘 서비스 고유 문구다.
+   * owner 이양 거부 — `transferOwnership` 의 인가 선행과 트랜잭션 안 락 재검사가 같은 본문을 낸다.
+   * 코드와 문장은 가드의 owner 미달과 같다.
    */
   private throwOwnerTransferRequired(): never {
-    throw new ForbiddenException({
-      ...ROLE_REQUIRED.owner,
-      message: 'Owner role is required.',
-    });
+    throw new ForbiddenException({ ...ROLE_REQUIRED.owner });
   }
 
   /**
@@ -1138,8 +1119,7 @@ export class WorkspacesService {
     });
     if (!ws) {
       throw new NotFoundException({
-        code: 'WORKSPACE_NOT_FOUND',
-        message: 'Workspace not found.',
+        ...WORKSPACE_ERROR_BODIES.workspaceNotFound,
       });
     }
     if (ws.type !== type) {

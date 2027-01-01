@@ -24,6 +24,7 @@ import {
 } from './entities/workspace-invitation.entity';
 import { Workspace } from './entities/workspace.entity';
 import { WorkspaceMember } from './entities/workspace-member.entity';
+import { WORKSPACE_ERROR_BODIES } from './workspace-error-bodies';
 import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { normalizeEmail } from '../users/utils/normalize-email';
@@ -55,12 +56,11 @@ function generateToken(): string {
 /**
  * 초대가 없거나 로그인 사용자의 초대가 아닐 때의 404 `invitation_not_found`. 본인 초대 경로는 형식이 틀린 초대 id 와
  * 남의 초대 id 를 같은 응답으로 돌려줘야 하므로 컨트롤러의 `ParseUUIDPipe` 예외와 서비스가 이 함수 하나를 쓴다.
- * 토큰 경로의 404(`assertTokenUsable`)는 같은 코드에 다른 메시지(초대 토큰이 유효하지 않습니다)를 쓴다.
+ * 토큰 경로의 404(`assertTokenUsable`)도 같은 본문을 쓴다.
  */
 export function invitationNotFoundException(): NotFoundException {
   return new NotFoundException({
-    code: 'invitation_not_found',
-    message: 'Invitation not found.',
+    ...WORKSPACE_ERROR_BODIES.invitationNotFound,
   });
 }
 
@@ -115,8 +115,7 @@ export class WorkspaceInvitationsService {
     });
     if (!workspace) {
       throw new NotFoundException({
-        code: 'workspace_not_found',
-        message: 'Workspace not found.',
+        ...WORKSPACE_ERROR_BODIES.invitationWorkspaceNotFound,
       });
     }
     if (workspace.type !== 'team') {
@@ -285,8 +284,7 @@ export class WorkspaceInvitationsService {
     }
     if (invitation.acceptedAt) {
       throw new ConflictException({
-        code: 'invitation_already_accepted',
-        message: 'This invitation has already been accepted.',
+        ...WORKSPACE_ERROR_BODIES.invitationAlreadyAccepted,
       });
     }
 
@@ -301,8 +299,7 @@ export class WorkspaceInvitationsService {
     ]);
     if (!workspace) {
       throw new NotFoundException({
-        code: 'workspace_not_found',
-        message: 'Workspace not found.',
+        ...WORKSPACE_ERROR_BODIES.invitationWorkspaceNotFound,
       });
     }
     await this.dispatchEmail(
@@ -457,8 +454,7 @@ export class WorkspaceInvitationsService {
     }
     if (invitation.acceptedAt) {
       throw new ConflictException({
-        code: 'invitation_already_accepted',
-        message: 'This invitation has already been accepted.',
+        ...WORKSPACE_ERROR_BODIES.invitationAlreadyAccepted,
       });
     }
     await this.invitationRepository.remove(invitation);
@@ -495,8 +491,7 @@ export class WorkspaceInvitationsService {
       .execute();
     if (!update.affected) {
       throw new GoneException({
-        code: 'invitation_already_used',
-        message: 'This invitation has already been used.',
+        ...WORKSPACE_ERROR_BODIES.invitationAlreadyUsed,
       });
     }
 
@@ -556,8 +551,7 @@ export class WorkspaceInvitationsService {
       // Defensive: workspace deleted while invitation still pending. Surface as
       // 404 rather than returning a meaningless empty workspaceName.
       throw new NotFoundException({
-        code: 'workspace_not_found',
-        message: 'Workspace not found.',
+        ...WORKSPACE_ERROR_BODIES.invitationWorkspaceNotFound,
       });
     }
 
@@ -604,14 +598,12 @@ export class WorkspaceInvitationsService {
   ): asserts invitation is WorkspaceInvitation {
     if (!invitation) {
       throw new NotFoundException({
-        code: 'invitation_not_found',
-        message: 'Invitation not found.',
+        ...WORKSPACE_ERROR_BODIES.invitationNotFound,
       });
     }
     if (invitation.acceptedAt) {
       throw new GoneException({
-        code: 'invitation_already_used',
-        message: 'This invitation has already been used.',
+        ...WORKSPACE_ERROR_BODIES.invitationAlreadyUsed,
       });
     }
     if (invitation.expiresAt.getTime() < Date.now()) {
