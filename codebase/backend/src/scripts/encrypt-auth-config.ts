@@ -6,7 +6,7 @@
  *     npx ts-node codebase/backend/src/scripts/encrypt-auth-config.ts
  *
  * 사용 (운영, 컴파일된 dist 산출물):
- *   docker compose exec backend npm run encrypt-auth-config
+ *   docker compose exec backend node dist/scripts/encrypt-auth-config.js
  *   # 또는 dist 직접:
  *   INTEGRATION_ENCRYPTION_KEY=... node codebase/backend/dist/scripts/encrypt-auth-config.js
  *

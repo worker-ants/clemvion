@@ -8,7 +8,7 @@
   `check-e2e-playwright-config.py` 는 `playwright:vX.Y.Z-*` 태그만 읽으므로 `node-runtime`
   스테이지는 가드 시야 밖이었다. 다음 상향에서 한 곳만 남으면 frontend e2e 만 운영과 다른
   Node 로 돌고 어떤 테스트도 잡지 못한다.
-- `corepack@0.36.0` 핀이 Dockerfile 두 개에 세 번 들어 있고 "frontend Dockerfile 과 같은 버전을
+- `corepack@0.36.0` 핀이 Dockerfile 두 개에 한 번씩 들어 있고 "frontend Dockerfile 과 같은 버전을
   쓴다" 는 주석만 서로를 가리켰다. 한 곳만 올리면 이미지마다 corepack 이 갈린다.
 - playwright e2e 이미지는 jammy 이미지 위에 공식 node 바이너리를 `/usr/local/bin/node` 로 복사한다.
   복사한 경로가 PATH 에서 실제로 먼저 잡히는 node 와 다르면 복사가 조용히 효과를 잃고 e2e 가 base
@@ -76,8 +76,8 @@ APP_DOCKERFILES = (
 #: `setup-node` 의 `node-version` 이 적힌 곳의 하한. 줄면 파서가 헛도는 것이므로 실패시킨다.
 MIN_SETUP_NODE_SITES = 5
 
-#: `npm install -g corepack@<ver>` 가 적힌 곳의 하한(backend 2 + frontend 1).
-MIN_COREPACK_SITES = 3
+#: `npm install -g corepack@<ver>` 가 적힌 곳의 하한(backend 1 + frontend 1).
+MIN_COREPACK_SITES = 2
 
 
 def _code_lines(text: str) -> list[str]:
