@@ -184,6 +184,23 @@ export function countCalls(src: string, name: string): number {
 }
 
 /**
+ * 반환값을 `const` 변수로 받는 raw SQL 호출(`const x: T = await <something>.query(`)의 수.
+ *
+ * 반환값을 쓰지 않는 호출(예: `pg_advisory_xact_lock`)은 `await m.query(` 로 시작하는 문장이라
+ * 세지 않는다. 주석은 지우지 않고 센다. 주석에 적힌 호출이 섞이면 수가 늘어 기대값과 어긋난다.
+ *
+ * ## 세지 못하는 형태
+ *
+ * `let` 선언, 구조분해(`const [row] = await …`), 체이닝(`(await m.query(…)).length`)은 세지 않는다.
+ * 음성 캐너리가 이 한계를 고정한다(`assert-row-array.spec.ts`). 가장 흔한 형태가 다시 생기는 것을
+ * 막는 검사이고 모든 형태를 막지는 않는다. 넓히려면 정규식을 늘리지 말고 AST 로 옮긴다.
+ */
+export function countConsumingQueries(src: string): number {
+  const pattern = /const\s+\w+[^=\n]*=\s*\n?\s*await\s+[\w.]*\.query[<(]/g;
+  return (src.match(pattern) ?? []).length;
+}
+
+/**
  * 한 소스가 **raw `UPDATE`/`DELETE … RETURNING`** 을 실행하는가.
  *
  * ## 왜 필요한가 — 큐레이션 목록은 "새 지점" 을 못 본다

@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'fs';
 import { join, relative, sep } from 'path';
 import {
   countCalls,
+  countConsumingQueries,
   countRawUpdateReturning,
 } from '../__test-utils__/source-scan';
 import { updateReturningRows } from './update-returning-rows';
@@ -51,14 +52,11 @@ describe('updateReturningRows', () => {
  * 소비하는 지점이 다시 생기는 것**을 여기서 막는다. 새 지점을 추가하면서 헬퍼를
  * 빠뜨리면 RED 가 된다.
  *
- * 정적 grep 이라 정밀하지 않다(사각지대는 `assert-row-array.spec.ts` 와 동일 — `let`·
- * 체이닝 형태). 개수만 본다. 대조군으로 **이미 올바른** 두 방식도 함께 고정한다:
+ * 정적 grep 이라 정밀하지 않다(세지 못하는 형태는 `countConsumingQueries` 에 적혀 있다).
+ * 개수만 본다. 대조군으로 **이미 올바른** 두 방식도 함께 고정한다:
  * `stuck-document-recovery` 의 구조분해와 `agent-memory-admin` 의 `deletedRowCount`.
  */
 describe('UPDATE/DELETE 결과를 직접 소비하는 지점이 다시 생기지 않는다', () => {
-  /** 반환값을 변수로 받는 raw 쿼리 호출. */
-  const CONSUMING = /const\s+\w+[^=\n]*=\s*\n?\s*await\s+[\w.]*\.query[<(]/g;
-
   // (파일, 그 파일의 `updateReturningRows` 호출 수) — 2-tuple 이다.
   // 종전 주석은 3항목을 예고했는데 타입은 2항목이었다(`23_27_48` WARNING 2).
   const EXPECTED: Array<[string, number]> = [
@@ -100,7 +98,7 @@ describe('UPDATE/DELETE 결과를 직접 소비하는 지점이 다시 생기지
   it('소비 지점 자체의 수가 늘면 알려준다 — 새 지점은 판단이 필요하다', () => {
     const counts = EXPECTED.map(([rel]) => {
       const src = readFileSync(join(SRC, rel), 'utf8');
-      return (src.match(CONSUMING) ?? []).length;
+      return countConsumingQueries(src);
     });
     // execution-engine 3곳(admission·lock·update) / knowledge-base 10곳 / auth-oauth **0곳**.
     // auth-oauth 이 0 인 이유: 수정하면서 `await …query(…)` 를 헬퍼 호출의 인자로 넣어
@@ -285,13 +283,7 @@ describe('헬퍼를 거치지 않는 raw UPDATE/DELETE 지점이 새로 생기�
   });
 
   it('허용목록의 선언 개수가 실측과 정확히 일치한다 — 부풀리면 그만큼 조용히 미검증', () => {
-    // `findUnguarded` 는 `rawCount > allowedCount` 만 잡는다. 즉 선언값은 **상한**으로만
-    // 쓰인다 — 오타로 `99` 를 적으면 그 파일에 새 raw 지점이 생겨도 조용히 통과한다
-    // (`14_11_02` requirement W1 이 scratch 재현으로 실증).
-    //
-    // 위 "죽은 항목" 테스트는 **경로** 축을 양방향으로 조이지만 **개수** 축은 한쪽만
-    // 조여 있었다. 여기서 나머지 방향을 닫는다 — 선언값은 상한이 아니라 실측과 같아야
-    // 한다. 지점이 줄어도(과다 선언) 늘어도(미달 선언) RED 다.
+    // 이 테스트가 필요한 이유는 `ALLOWED` 의 설명에 있다. 지점이 줄어도 늘어도 RED 다.
     const measured = new Map(discovered);
     expect(
       ALLOWED.filter(([rel, , declared]) => measured.get(rel) !== declared).map(
