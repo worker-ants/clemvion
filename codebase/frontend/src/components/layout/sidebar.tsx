@@ -862,6 +862,10 @@ export function Sidebar() {
           <button
             type="button"
             onClick={() => setUserMenuOpen(!userMenuOpen)}
+            // 접힌 상태에서는 내용이 이니셜뿐이고, 펼친 상태에서도 이름만으로는 메뉴인지 알 수 없다.
+            aria-label={t("sidebar.aria.userMenu", { name: userName })}
+            aria-expanded={userMenuOpen}
+            title={collapsed ? userName : undefined}
             className={cn(
               "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--accent-foreground))]",
               collapsed && "justify-center px-2",
@@ -889,10 +893,15 @@ export function Sidebar() {
               variant="ghost"
               size="sm"
               onClick={toggleCollapse}
+              aria-expanded={!collapsed}
+              title={collapsed ? t("sidebar.expand") : undefined}
               className={cn("w-full", collapsed && "px-2")}
             >
               {collapsed ? (
-                <ChevronRight className="h-4 w-4" />
+                <>
+                  <ChevronRight className="h-4 w-4" />
+                  <span className="sr-only">{t("sidebar.expand")}</span>
+                </>
               ) : (
                 <>
                   <ChevronLeft className="h-4 w-4" />
