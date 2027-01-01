@@ -360,6 +360,8 @@ export const sopAgentNodeMetadata: NodeComponentMetadata = {
   icon: 'ListChecks',
   color: '#10B981',
   executionMetadata: { kind: 'standard' },
+  supportsConversation: true,
+  supportsLastTurnRetry: true,
   isDynamicPorts: true,
   dynamicPorts: {
     kind: 'config-gated',

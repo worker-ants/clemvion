@@ -1,6 +1,6 @@
 import type { ConversationItem } from "../stores/execution-store";
 import type { ExecutionData } from "../api/executions";
-import { acceptsLastTurnRetry } from "../node-definitions/node-types";
+import { acceptsLastTurnRetry } from "../node-definitions/node-capabilities";
 
 /**
  * 실행 WS 이벤트 payload 를 읽는 순수 헬퍼. `useExecutionEvents` 가 이벤트를 store 에 넣기 전에

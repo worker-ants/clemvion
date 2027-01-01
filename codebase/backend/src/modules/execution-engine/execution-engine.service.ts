@@ -81,7 +81,6 @@ import {
 } from './execution-limits';
 import { ContinuationBusService } from './continuation/continuation-bus.service';
 import {
-  SOP_AGENT_NODE_TYPE,
   closeRestartedSopApprovals,
   outOfScopePortFields,
   prepareSopResumeState,
@@ -649,21 +648,6 @@ function readValidCheckpoint(
   }
   return checkpoint as Record<string, unknown>;
 }
-
-/**
- * `_resumeCheckpoint` 저장·재개 허용 노드 타입 allow-list (spec §1.3 합집합).
- * 새 멀티턴 타입 추가 시 이 한 곳만 갱신하면 3개 가드 모두 반영된다.
- *
- * 대화의 누적치와 턴별 기록을 엔진이 저장하는 타입이면 `ai-conversation-helpers.ts` 의
- * `CONVERSATION_META_NODE_TYPES` 에도 더한다. 두 목록이 어긋나면
- * `node-capability-frontend-copy.spec.ts` 가 실패한다.
- */
-const CHECKPOINT_ELIGIBLE_NODE_TYPES = new Set([
-  'ai_agent',
-  'information_extractor',
-  // SOP 에이전트 노드 — 체크포인트 필드는 `SOP_CHECKPOINT_KEYS` (CLE-NODE-SOP-EXEC 「재개 체크포인트」).
-  SOP_AGENT_NODE_TYPE,
-]);
 
 function clampNodeErrorMessage(raw: string): string {
   return raw.length > NODE_ERROR_MESSAGE_MAX_LEN
@@ -6687,14 +6671,13 @@ export class ExecutionEngineService
   }
 
   /**
-   * `_resumeCheckpoint` 저장·재개 허용 노드 타입 가드.
-   * `CHECKPOINT_ELIGIBLE_NODE_TYPES` allow-list 를 위임해 가드 3곳의 중복 제거.
-   * 새 멀티턴 타입 추가 시 모듈 상수 한 곳만 갱신하면 모든 가드에 반영된다
-   * (spec §1.3 allow-list 합집합 의미 보존).
+   * `_resumeCheckpoint` 를 저장하고 재개할 수 있는 노드 타입인지. 노드 정의에 선언한 대화
+   * 능력(`supportsConversation`)을 본다. 대화의 누적치와 턴별 기록을 엔진이 저장하는 노드라면
+   * `ai-conversation-helpers.ts` 의 `CONVERSATION_META_NODE_TYPES` 에도 더한다.
    */
   // C-1 step2 — EngineDriver member (registry selector + orchestrator 공유 가드).
   public isCheckpointEligibleNodeType(t: string): boolean {
-    return CHECKPOINT_ELIGIBLE_NODE_TYPES.has(t);
+    return this.handlerRegistry.supportsConversation(t);
   }
 
   /**

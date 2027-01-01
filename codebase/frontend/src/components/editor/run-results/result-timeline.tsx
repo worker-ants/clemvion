@@ -14,7 +14,7 @@ import {
   Ban,
 } from "lucide-react";
 import { getCategoryColor } from "@/lib/node-definitions";
-import { isConversationNodeType } from "@/lib/node-definitions/node-types";
+import { isConversationNodeType } from "@/lib/node-definitions/node-capabilities";
 import type {
   NodeResult,
   ConversationItem,

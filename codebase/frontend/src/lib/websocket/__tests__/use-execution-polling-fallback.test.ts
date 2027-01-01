@@ -16,10 +16,16 @@ vi.mock("../../api/executions", () => ({
   executionsApi: { getById: vi.fn() },
 }));
 
-vi.mock("../../node-definitions", () => ({
-  getNodeDefinition: (type: string) =>
-    type === "manual_trigger" ? { category: "trigger" } : { category: "unknown" },
-}));
+vi.mock("../../node-definitions", async () => {
+  const { NODE_CAPABILITIES } = await import("@/test/node-capabilities");
+  return {
+    getNodeDefinition: (type: string) =>
+      ({
+        category: type === "manual_trigger" ? "trigger" : "unknown",
+        ...NODE_CAPABILITIES[type],
+      }),
+  };
+});
 
 const getById = vi.mocked(executionsApi.getById);
 

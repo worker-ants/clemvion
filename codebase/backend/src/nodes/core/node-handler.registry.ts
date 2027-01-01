@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { NodeComponentMetadata } from './node-component.interface';
 import { NodeHandler } from './node-handler.interface';
 import { NodeTypeMetadata } from './node-type-metadata';
 
@@ -7,6 +8,7 @@ export class NodeHandlerRegistry {
   private readonly logger = new Logger(NodeHandlerRegistry.name);
   private readonly handlers = new Map<string, NodeHandler>();
   private readonly metadata = new Map<string, NodeTypeMetadata>();
+  private readonly conversationTypes = new Set<string>();
 
   /**
    * 핸들러 등록. `metadata` 는 NodeComponentMetadata.executionMetadata 에서
@@ -15,14 +17,19 @@ export class NodeHandlerRegistry {
    * 테스트 fixture 등 NodeComponent 경로를 거치지 않고 직접 핸들러를 등록하는
    * 호출자는 metadata 를 생략할 수 있으며, 이 경우 dispatch 는 `kind: 'standard'`
    * 로 동작한다 ({@link getMetadata} 가 sentinel 반환).
+   *
+   * `capabilities` 는 노드 정의에 선언한 능력이다. 생략하면 능력이 없는 노드로 본다.
    */
   register(
     type: string,
     handler: NodeHandler,
     metadata?: NodeTypeMetadata,
+    capabilities?: Pick<NodeComponentMetadata, 'supportsConversation'>,
   ): void {
     this.handlers.set(type, handler);
     if (metadata) this.metadata.set(type, metadata);
+    if (capabilities?.supportsConversation) this.conversationTypes.add(type);
+    else this.conversationTypes.delete(type);
   }
 
   get(type: string): NodeHandler {
@@ -48,6 +55,11 @@ export class NodeHandlerRegistry {
    */
   getMetadata(type: string): NodeTypeMetadata {
     return this.metadata.get(type) ?? { kind: 'standard' };
+  }
+
+  /** 노드 정의에 대화 노드라고 선언한 타입인지. 등록되지 않은 타입은 `false` 다. */
+  supportsConversation(type: string): boolean {
+    return this.conversationTypes.has(type);
   }
 
   /**

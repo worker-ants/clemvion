@@ -710,6 +710,8 @@ export const aiAgentNodeMetadata: NodeComponentMetadata = {
   icon: 'Brain',
   color: '#10B981',
   executionMetadata: { kind: 'standard' },
+  supportsConversation: true,
+  supportsLastTurnRetry: true,
   isDynamicPorts: true,
   dynamicPorts: {
     kind: 'ai-agent-conditional',

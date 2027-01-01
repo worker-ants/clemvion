@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { inferInteractionTypeFromNodeType } from "../apply-execution-snapshot";
+
+vi.mock("@/lib/node-definitions", async () => {
+  const { NODE_CAPABILITIES } = await import("@/test/node-capabilities");
+  return { getNodeDefinition: (type: string) => NODE_CAPABILITIES[type] };
+});
 
 describe("inferInteractionTypeFromNodeType", () => {
   it.each([

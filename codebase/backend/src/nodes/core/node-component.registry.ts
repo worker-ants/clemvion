@@ -55,6 +55,7 @@ export class NodeComponentRegistry {
         type,
         component.createHandler(deps),
         component.metadata.executionMetadata,
+        component.metadata,
       );
     }
     this.logger.log(`Registered ${components.length} node components`);

@@ -9,7 +9,7 @@ import { continuesFailedRow } from "@/lib/conversation/continues-failed-row";
 import { isMultiTurnInteractionType } from "@/lib/conversation/interaction-type-registry";
 import { ExecutionData, NodeExecutionData } from "../api/executions";
 import { getNodeDefinition } from "../node-definitions";
-import { isConversationNodeType } from "../node-definitions/node-types";
+import { isConversationNodeType } from "../node-definitions/node-capabilities";
 import {
   appendStoredMessages,
   type AppliedConversation,

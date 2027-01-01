@@ -77,6 +77,24 @@ describe("node-definitions-store", () => {
     expect(useNodeDefinitionsStore.getState().categories).toHaveLength(1);
   });
 
+  it("서버가 선언한 노드 능력을 정의에 옮긴다", async () => {
+    const agent = fakeDef("ai_agent", "ai");
+    agent.metadata.supportsConversation = true;
+    agent.metadata.supportsLastTurnRetry = true;
+    listMock.mockResolvedValue({
+      data: [agent, fakeDef("if_else", "logic")],
+    });
+    await useNodeDefinitionsStore.getState().load();
+    const { definitions } = useNodeDefinitionsStore.getState();
+    expect(definitions.ai_agent).toMatchObject({
+      supportsConversation: true,
+      supportsLastTurnRetry: true,
+    });
+    // 선언이 없는 노드와 옛 백엔드의 응답이다.
+    expect(definitions.if_else.supportsConversation).toBeUndefined();
+    expect(definitions.if_else.supportsLastTurnRetry).toBeUndefined();
+  });
+
   it("stays backward compatible with legacy array payloads (no categories)", async () => {
     listMock.mockResolvedValue({
       data: [fakeDef("if_else", "logic")],

@@ -17,13 +17,16 @@ vi.mock("@/lib/websocket/ws-client", () => ({
 vi.mock("@/lib/api/sop-trace", () => ({
   sopTraceApi: { listAll: vi.fn(() => Promise.resolve([])) },
 }));
-vi.mock("@/lib/node-definitions", () => ({
-  getNodeDefinition: (type: string) =>
-    type === "sop_agent"
-      ? { label: "SOP Agent", category: "ai" }
-      : { label: "Code", category: "data" },
-  getCategoryColor: () => "#10B981",
-}));
+vi.mock("@/lib/node-definitions", async () => {
+  const { NODE_CAPABILITIES } = await import("@/test/node-capabilities");
+  return {
+    getNodeDefinition: (type: string) =>
+      type === "sop_agent"
+        ? { label: "SOP Agent", category: "ai", ...NODE_CAPABILITIES[type] }
+        : { label: "Code", category: "data" },
+    getCategoryColor: () => "#10B981",
+  };
+});
 
 const MESSAGE = "Backend message for this run.";
 const MAPPED_CODE = "SOP_TURN_FAILED";

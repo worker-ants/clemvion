@@ -57,7 +57,8 @@ import { translateNodeError } from "@/lib/i18n/backend-labels";
 import { extractNodeErrorCode } from "@/lib/websocket/execution-event-payload";
 import { useWorkspaceSlug } from "@/lib/workspace/use-workspace-slug";
 import { buildExecutionHref } from "@/lib/workspace/href";
-import { getNodeDefinition, loadNodeDefinitions } from "@/lib/node-definitions";
+import { getNodeDefinition } from "@/lib/node-definitions";
+import { useNodeDefinitionsSettled } from "@/lib/node-definitions/use-node-definitions-settled";
 // V-05 — 실행 상세 노드 패널은 에디터 run-results 의 ResultDetail 을 그대로 재사용해
 // Preview/Input/Output/Config/LLM Usage/Response/Request/References/Error 서브탭과
 // live waiting 상호작용(내부 useExecutionInteractionCommands)을 한 컴포넌트로 통일한다
@@ -125,14 +126,14 @@ export default function ExecutionDetailPage({
     }
   }, [executionId]);
 
-  useEffect(() => {
-    void loadNodeDefinitions();
-  }, []);
+  // 대화 노드인지는 노드 정의에서 읽으므로 정의를 받은 뒤에 이벤트와 스냅샷을 store 에 넣는다
+  // (CLE-EXEC-PREVIEW-STORE). 요약 카드와 노드 목록은 REST 응답을 바로 쓰므로 기다리지 않는다.
+  const definitionsSettled = useNodeDefinitionsSettled();
 
   // WebSocket 실행 이벤트를 구독한다. 구독 직후 오는 스냅샷이 대기 상태를 store 에 채우므로
   // 대기 이벤트가 나간 뒤에 페이지를 열어도 대기 UI 가 보인다. REST 폴링은 이 훅이 아니라
   // 아래 executionQuery 가 한다(이 페이지는 실시간 경로와 관계없이 늘 폴링한다).
-  useExecutionEvents({ executionId });
+  useExecutionEvents({ executionId: definitionsSettled ? executionId : null });
 
   const workflowQuery = useQuery({
     queryKey: ["workflow", workflowId],
@@ -164,10 +165,10 @@ export default function ExecutionDetailPage({
   // 갱신되게 한다. 에디터 폴링과 달리 늦은 응답을 거르지 않는다. 그 이유는
   // `execution-polling-policy.ts` 모듈 설명에 있다.
   useEffect(() => {
-    if (executionQuery.data) {
+    if (definitionsSettled && executionQuery.data) {
       applyExecutionSnapshot(executionQuery.data);
     }
-  }, [executionQuery.data]);
+  }, [definitionsSettled, executionQuery.data]);
 
   // 명령이 실패하면 서버의 입력 대기는 보내기 전과 같다. React Query 는 내용이 같은 응답에 이전 객체를 그대로 주므로
   // 위 effect 가 돌지 않아 먼저 내린 버튼이 돌아오지 않는다. 그래서 실패한 뒤 처음 받은 응답은 한 번 다시
