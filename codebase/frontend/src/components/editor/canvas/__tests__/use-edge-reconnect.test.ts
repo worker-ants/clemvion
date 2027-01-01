@@ -59,4 +59,15 @@ describe("useEdgeReconnect (§1.3)", () => {
 
     expect(removeEdge).not.toHaveBeenCalled();
   });
+
+  it("끝점을 끄는 동안에만 isReconnecting 이 true 다", () => {
+    const { result } = renderHook(() => useEdgeReconnect(vi.fn(), vi.fn()));
+    expect(result.current.isReconnecting()).toBe(false);
+
+    result.current.onReconnectStart();
+    expect(result.current.isReconnecting()).toBe(true);
+
+    result.current.onReconnectEnd(evt(), edge, handle, droppedOnNode);
+    expect(result.current.isReconnecting()).toBe(false);
+  });
 });

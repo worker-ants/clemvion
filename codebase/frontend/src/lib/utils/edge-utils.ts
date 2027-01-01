@@ -348,6 +348,18 @@ export function findEdgeIdAtPoint(
 }
 
 /**
+ * 이 지점(screen 좌표)에 노드가 있는지 DOM hit-test 로 본다. 연결선을 노드 몸통에 놓으면 React Flow 의
+ * `connectionState` 는 빈 영역에 놓은 것과 같으므로(`toNode` 가 null) 따로 확인해야 한다.
+ */
+export function isNodeAtPoint(
+  clientX: number,
+  clientY: number,
+  doc: Pick<Document, "elementFromPoint"> = document,
+): boolean {
+  return !!doc.elementFromPoint(clientX, clientY)?.closest(".react-flow__node");
+}
+
+/**
  * Get connected edge IDs for a given node.
  */
 export function getConnectedEdgeIds(nodeId: string, edges: Edge[]): Set<string> {

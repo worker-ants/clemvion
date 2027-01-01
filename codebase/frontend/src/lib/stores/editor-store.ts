@@ -786,7 +786,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       });
       if (filteredChanges.length === 0) return state;
 
-      // Handle remove operations: push undo, clean up edges + orphaned children
+      // Handle remove operations: clean up edges + orphaned children. 실행 취소 기록은 캔버스의 `onBeforeDelete` 가
+      // 남긴다. React Flow 가 연결선 삭제를 먼저 보내서 여기서는 이미 연결선이 빠져 있다.
       const removedIds = new Set(
         filteredChanges
           .filter((c) => c.type === "remove")
@@ -794,8 +795,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       );
 
       if (removedIds.size > 0) {
-        const snapshot = { nodes: [...state.nodes], edges: [...state.edges] };
-        const newStack = [...state.undoStack, snapshot].slice(-MAX_UNDO);
         const remainingNodes = new NodeChangeset(filteredChanges).applyTo(state.nodes);
         const remainingEdges = state.edges.filter(
           (e) => !removedIds.has(e.source) && !removedIds.has(e.target),
@@ -805,8 +804,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           // member changes which container claims which node.
           nodes: deriveContainerAssignments(remainingNodes, remainingEdges),
           edges: remainingEdges,
-          undoStack: newStack,
-          redoStack: [],
           isDirty: true,
           selectedNodeId:
             state.selectedNodeId && removedIds.has(state.selectedNodeId)

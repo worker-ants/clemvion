@@ -17,6 +17,7 @@ import {
   isContainerBoundaryEdge,
   buildEdgeSplitPlan,
   findEdgeIdAtPoint,
+  isNodeAtPoint,
   resolveEdgeExecutionState,
   buildEdgeStyle,
   PORT_TYPE_COLORS,
@@ -587,6 +588,23 @@ describe("buildEdgeSplitPlan (§4.1)", () => {
       outputs: [{ id: "true" }, { id: "false" }],
     });
     expect(plan?.newToTarget.sourceHandle).toBe("true"); // 첫 출력, 나머지 분기는 수동
+  });
+});
+
+describe("isNodeAtPoint", () => {
+  const canvas = document.createElement("div");
+  canvas.innerHTML =
+    '<div class="react-flow__pane"><div class="react-flow__node"><span></span></div></div>';
+  const docWith = (selector: string | null) => ({
+    elementFromPoint: () => (selector ? canvas.querySelector(selector) : null),
+  });
+
+  it.each([
+    ["노드 안쪽 요소", "span", true],
+    ["빈 캔버스", ".react-flow__pane", false],
+    ["화면 밖", null, false],
+  ])("%s", (_, selector, expected) => {
+    expect(isNodeAtPoint(10, 20, docWith(selector))).toBe(expected);
   });
 });
 
