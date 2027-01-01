@@ -190,4 +190,82 @@ describe('Integration credentials (e2e)', () => {
     expect(items.some((i) => i.id === myId)).toBe(true);
     expect(names).not.toContain('other-side');
   });
+
+  /**
+   * `__` 로 시작하는 이름은 복호화하지 못한 자격 증명의 표식이 쓴다. 표식을 그대로 저장하면 함께 온 값이 암호화되지 않은
+   * 채 남았다(NERV Task `CLE-T-WANRPY`).
+   */
+  describe('`__` 로 시작하는 credentials 키', () => {
+    function rejectedFields(res: request.Response): string[] {
+      const details: unknown = res.body?.error?.details;
+      expect({
+        status: res.status,
+        code: res.body?.error?.code,
+        isArray: Array.isArray(details),
+      }).toStrictEqual({
+        status: 400,
+        code: 'VALIDATION_ERROR',
+        isArray: true,
+      });
+      const items = details as Array<{ field: string; code: string }>;
+      for (const d of items) expect(d.code).toBe('INVALID_FIELD');
+      return items.map((d) => d.field);
+    }
+
+    it('G. 생성 — 표식 키를 보내면 400 이고 저장하지 않는다', async () => {
+      const name = uniqueName('inkey-g');
+      const res = await request(BASE_URL)
+        .post('/api/integrations')
+        .set('Authorization', `Bearer ${token}`)
+        .set('X-Workspace-Id', workspaceId)
+        .send({
+          serviceType: 'http',
+          name,
+          authType: 'bearer_token',
+          credentials: {
+            token: 'sk-g',
+            __unreadable: true,
+            __original_ciphertext: 'not-encrypted',
+          },
+          scope: 'personal',
+        });
+      expect(rejectedFields(res)).toEqual([
+        'credentials.__unreadable',
+        'credentials.__original_ciphertext',
+      ]);
+      const rows = await db.query(
+        'SELECT id FROM integration WHERE workspace_id = $1 AND name = $2',
+        [workspaceId, name],
+      );
+      expect(rows.rows).toHaveLength(0);
+    });
+
+    it('H. 교체 — `__` 키를 보내면 400 이고 저장된 행을 바꾸지 않는다', async () => {
+      const id = await createHttpApiKey(uniqueName('inkey-h'), 'sk-h');
+      const readRow = async () =>
+        (
+          await db.query<{ credentials: string; last_rotated_at: Date }>(
+            'SELECT credentials::text AS credentials, last_rotated_at FROM integration WHERE id = $1',
+            [id],
+          )
+        ).rows[0];
+      const before = await readRow();
+
+      const res = await request(BASE_URL)
+        .post(`/api/integrations/${id}/rotate`)
+        .set('Authorization', `Bearer ${token}`)
+        .set('X-Workspace-Id', workspaceId)
+        .send({
+          credentials: {
+            __unreadable: true,
+            __original_ciphertext: 'not-encrypted',
+          },
+        });
+      expect(rejectedFields(res)).toEqual([
+        'credentials.__unreadable',
+        'credentials.__original_ciphertext',
+      ]);
+      expect(await readRow()).toEqual(before);
+    });
+  });
 });

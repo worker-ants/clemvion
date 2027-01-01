@@ -32,7 +32,10 @@ import {
 import { AUDIT_ACTIONS } from '../audit-logs/audit-action.const';
 import { Workspace } from '../workspaces/entities/workspace.entity';
 import { WorkspaceMember } from '../workspaces/entities/workspace-member.entity';
-import { UNREADABLE_KEY } from './services/credentials-transformer';
+import {
+  UNREADABLE_KEY,
+  UNREADABLE_ORIGINAL_KEY,
+} from './services/credentials-transformer';
 import { SERVICE_REGISTRY } from './services/service-registry';
 import { createTransport } from 'nodemailer';
 import {
@@ -2123,6 +2126,52 @@ describe('IntegrationsService', () => {
       );
     });
 
+    /** 생성과 같은 검사다(CLE-T-WANRPY). 연결 테스트로 외부에 접속하기 전에 거부한다. */
+    describe('`__` 로 시작하는 자격 증명 키', () => {
+      const rotateWith = (credentials: Record<string, unknown>) =>
+        service.rotate('int-1', 'ws-1', 'user-1', 'member', { credentials });
+
+      it.each([
+        ['읽을 수 있는 행', undefined],
+        ['복호화하지 못한 행', { [UNREADABLE_KEY]: true }],
+      ])(
+        '%s — 400 으로 거부하고 접속 · 저장하지 않는다',
+        async (_l, stored) => {
+          if (stored) {
+            integrationRepo.findOne.mockResolvedValue(
+              makeIntegration({
+                serviceType: 'http',
+                authType: 'api_key',
+                credentials: stored,
+              }),
+            );
+          }
+          const dispatch = jest.spyOn(
+            service as unknown as { dispatchTest: () => Promise<unknown> },
+            'dispatchTest',
+          );
+          await expect(
+            rotateWith({
+              location: 'header',
+              key_name: 'X-Api-Key',
+              value: 'new-secret',
+              [UNREADABLE_KEY]: true,
+            }),
+          ).rejects.toMatchObject({
+            status: 400,
+            response: {
+              code: 'VALIDATION_ERROR',
+              details: [
+                { field: 'credentials.__unreadable', code: 'INVALID_FIELD' },
+              ],
+            },
+          });
+          expect(dispatch).not.toHaveBeenCalled();
+          expect(integrationRepo.update).not.toHaveBeenCalled();
+        },
+      );
+    });
+
     // -----------------------------------------------------------------
     // 동시 rotate — 읽은 스냅샷이 아니라 **락 안에서 다시 읽은 행** 위에 머지한다.
     // 같은 모듈의 재인증 콜백(CONC H-3)과 같은 형태: 외부 호출(연결 테스트)은
@@ -3329,6 +3378,65 @@ describe('IntegrationsService', () => {
       expect(auditLogsService.record).toHaveBeenCalledWith(
         expect.objectContaining({ action: AUDIT_ACTIONS.INTEGRATION_CREATED }),
       );
+    });
+
+    /**
+     * `__` 로 시작하는 이름은 복호화하지 못한 자격 증명의 표식(`credentials-transformer`)이 쓴다. 표식을 저장하면 값이
+     * 암호화되지 않은 채 남는다(CLE-T-WANRPY).
+     */
+    describe('`__` 로 시작하는 자격 증명 키', () => {
+      const createWith = (
+        credentials: Record<string, unknown>,
+        extra: Record<string, unknown> = {},
+      ) =>
+        service.create('ws-1', 'user-1', 'member', {
+          serviceType: 'http',
+          authType: 'api_key',
+          name: 'My API',
+          credentials: {
+            location: 'header',
+            key_name: 'X-Api-Key',
+            value: 'secret',
+            ...credentials,
+          },
+          ...extra,
+        });
+
+      it('최상위에 있으면 걸린 키를 모두 적어 400 으로 거부하고 저장하지 않는다', async () => {
+        await expect(
+          createWith({
+            [UNREADABLE_KEY]: true,
+            [UNREADABLE_ORIGINAL_KEY]: 'not-encrypted',
+          }),
+        ).rejects.toMatchObject({
+          status: 400,
+          response: {
+            code: 'VALIDATION_ERROR',
+            details: [
+              { field: 'credentials.__unreadable', code: 'INVALID_FIELD' },
+              {
+                field: 'credentials.__original_ciphertext',
+                code: 'INVALID_FIELD',
+              },
+            ],
+          },
+        });
+        expect(integrationRepo.create).not.toHaveBeenCalled();
+        expect(integrationRepo.save).not.toHaveBeenCalled();
+      });
+
+      it('미리보기 토큰을 쓰기 전에 거부한다', async () => {
+        await expect(
+          createWith({ __custom: 1 }, { previewToken: 'preview-1' }),
+        ).rejects.toMatchObject({ response: { code: 'VALIDATION_ERROR' } });
+        expect(oauthServiceMock.consumePreviewToken).not.toHaveBeenCalled();
+      });
+
+      it('값 안쪽의 키와 밑줄 하나로 시작하는 키는 받는다', async () => {
+        await expect(
+          createWith({ _note: 'n', default_headers: { __trace: '1' } }),
+        ).resolves.toMatchObject({ name: 'My API' });
+      });
     });
 
     /** REQ-INTMGMT-066 — 통합 행을 다루기 전에 워크스페이스 → 통합 소유자의 멤버십 순으로 잠가 다시 읽는다. */

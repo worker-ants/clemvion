@@ -99,6 +99,7 @@ import { readMcpConnectParams } from '../mcp/mcp-connect-params';
 import { MCP_ERROR_CODES } from '../mcp/mcp-error-codes';
 import { IntegrationActionRequiredNotifier } from './integration-action-required-notifier.service';
 import { clampMessage } from './clamp-message';
+import { throwInvalidReferences } from '../../common/utils/reference-in-scope';
 import { testDatabaseConnection } from './database-connection-tester';
 import { testHttpConnection } from './http-connection-tester';
 import { testWebhookConnection } from './webhook-connection-tester';
@@ -162,6 +163,27 @@ type TransportTester = (
 export type EntityAwareTester = (
   integration: Integration,
 ) => Promise<IntegrationTestResult>;
+
+// `__` 로 시작하는 최상위 키는 복호화하지 못한 자격 증명의 표식(`services/credentials-transformer.ts` 의 `__unreadable` ·
+// `__original_ciphertext`)이 쓰는 이름이다. 사용자 입력으로 받지 않는다.
+const RESERVED_CREDENTIAL_KEY_PREFIX = '__';
+
+/**
+ * 생성 · 교체 요청의 `credentials` 최상위에 `__` 로 시작하는 키가 있으면 걸린 키를 모두 적어 400 `VALIDATION_ERROR` 로
+ * 거부한다. 그대로 저장하면 `encryptJson` 이 표식으로 보고 함께 온 값을 암호화하지 않은 채 쓴다(CLE-T-WANRPY). 서버가
+ * 만드는 값(OAuth 토큰 등)에는 부르지 않는다.
+ */
+function assertNoReservedCredentialKeys(
+  credentials: Record<string, unknown> | undefined,
+): void {
+  const problems = Object.keys(credentials ?? {})
+    .filter((key) => key.startsWith(RESERVED_CREDENTIAL_KEY_PREFIX))
+    .map((key) => ({
+      field: `credentials.${key}`,
+      message: `credentials.${key} uses a reserved key prefix "${RESERVED_CREDENTIAL_KEY_PREFIX}"`,
+    }));
+  if (problems.length > 0) throwInvalidReferences(problems);
+}
 
 /** email(SMTP) 연결 테스트의 connection/greeting/socket 공통 타임아웃 (ms). */
 const SMTP_TEST_TIMEOUT_MS = 10_000;
@@ -984,6 +1006,8 @@ export class IntegrationsService {
     const requestedScope = body.scope ?? 'personal';
     this.assertCanCreate(requestedScope, userRole);
 
+    // 미리보기 토큰을 쓰기 전에 본다. 서버가 채우는 `preview.credentials` 는 사용자 입력이 아니라서 검사하지 않는다.
+    assertNoReservedCredentialKeys(body.credentials);
     let credentials: Record<string, unknown> = body.credentials ?? {};
     let tokenExpiresAt: Date | null = null;
     if (body.previewToken) {
@@ -1631,6 +1655,7 @@ export class IntegrationsService {
       });
     }
 
+    assertNoReservedCredentialKeys(body.credentials);
     const merged = this.mergeAndValidateCredentials(entity, body.credentials);
 
     const test = await this.dispatchTest(

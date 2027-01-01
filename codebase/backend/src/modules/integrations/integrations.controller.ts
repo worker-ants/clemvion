@@ -503,7 +503,8 @@ export class IntegrationsController {
     description: '생성된 통합 정보 (자격 증명 마스킹)',
   })
   @ApiBadRequestResponse({
-    description: '입력값 검증 실패 또는 자격 증명 유효성 오류',
+    description:
+      '입력값 검증 실패(`VALIDATION_ERROR`, `__` 로 시작하는 자격 증명 키 포함) 또는 자격 증명 유효성 오류',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: FORBIDDEN_EDITOR_OR_ORG_ADMIN })
@@ -614,13 +615,15 @@ export class IntegrationsController {
     return this.integrationsService.listMcpTools(id, workspaceId, user.sub);
   }
 
+  // 저장하기 전에 새 값으로 연결 테스트를 돌리므로 한도도 연결 테스트와 같다(CLE-INT-MANAGE-RUN).
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post(':id/rotate')
   @Roles('editor')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: '자격 증명 교체(rotate)',
     description:
-      '저장된 자격 증명을 새 값으로 교체합니다. 새 값으로 연결 테스트를 먼저 실행해 통과해야 저장합니다 — MCP · Email · Database · HTTP · Webhook 은 실제로 접속합니다. 관리자 권한이 필요할 수 있습니다.',
+      '저장된 자격 증명을 새 값으로 교체합니다. 새 값으로 연결 테스트를 먼저 실행해 통과해야 저장합니다 — MCP · Email · Database · HTTP · Webhook 은 실제로 접속합니다. 관리자 권한이 필요할 수 있습니다. 분당 20회로 제한됩니다.',
   })
   @ApiParam({ name: 'id', description: '통합 UUID', format: 'uuid' })
   @ApiOkWrappedResponse(IntegrationDto, {
@@ -628,11 +631,12 @@ export class IntegrationsController {
   })
   @ApiBadRequestResponse({
     description:
-      '입력값 검증 실패 또는 자격 증명 유효성 오류, 새 값의 연결 테스트 실패(`INTEGRATION_TEST_FAILED`). 연결 테스트 실패면 `error.message` 는 테스트 결과 문구이고, 결과 코드(`HTTP_AUTH_FAILED` 등)가 있으면 `error.details.testCode` 에 싣는다.',
+      '입력값 검증 실패(`VALIDATION_ERROR`, `__` 로 시작하는 자격 증명 키 포함) 또는 자격 증명 유효성 오류, 새 값의 연결 테스트 실패(`INTEGRATION_TEST_FAILED`). 연결 테스트 실패면 `error.message` 는 테스트 결과 문구이고, 결과 코드(`HTTP_AUTH_FAILED` 등)가 있으면 `error.details.testCode` 에 싣는다.',
   })
   @ApiUnauthorizedResponse({ description: '인증 실패 또는 토큰 만료' })
   @ApiForbiddenResponse({ description: FORBIDDEN_EDITOR_OR_ORG_ADMIN })
   @ApiNotFoundResponse({ description: NOT_FOUND_INTEGRATION })
+  @ApiTooManyRequestsResponse({ description: '요청 한도 초과 (분당 20회)' })
   async rotate(
     @Param('id', ParseUUIDPipe) id: string,
     @WorkspaceId() workspaceId: string,
