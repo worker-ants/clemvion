@@ -190,11 +190,14 @@ describe("Providers 와 저장 실패 토스트", () => {
   });
   // sonner 는 닫은 토스트를 200ms 뒤 `setTimeout` 으로 지우고, 언마운트해도 그 타이머를 취소하지 않는다.
   // 기다리지 않고 정리하면 타이머가 jsdom 이 내려간 뒤에 돌아 `window is not defined` 로 실행이 실패한다.
+  // 닫기 버튼을 누르면 sonner 와 `Providers` 가 타이머를 하나씩 건다. 앞 타이머가 토스트를 지운 뒤에도
+  // 뒤 타이머가 남으므로 토스트가 사라진 다음 200ms 보다 길게 한 번 더 기다린다.
   afterEach(async () => {
     act(() => dismissSaveFailure());
     await waitFor(() =>
       expect(document.querySelector("[data-sonner-toast]")).toBeNull(),
     );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 250)));
     cleanup();
   });
 
