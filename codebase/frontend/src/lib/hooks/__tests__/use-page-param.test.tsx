@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => currentSearchParams,
 }));
 
-import { usePageParam } from "../use-page-param";
+import { useClampPageToRange, usePageParam } from "../use-page-param";
 
 describe("usePageParam", () => {
   beforeEach(() => {
@@ -105,5 +105,36 @@ describe("usePageParam", () => {
     mockReplace.mockClear();
     act(() => result.current.setPage(1));
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
+
+// 결과가 있는데 `?page=` 가 마지막 페이지보다 크면 마지막 페이지로 옮긴다(CLE-T-4D54B5).
+describe("useClampPageToRange", () => {
+  const settled = { isSuccess: true, isFetching: false, isPlaceholderData: false };
+  const setPage = vi.fn();
+
+  beforeEach(() => {
+    setPage.mockClear();
+  });
+
+  it.each([
+    [99, 3, 3],
+    [4, 3, 3],
+    [2, 1, 1],
+  ])("%i페이지인데 마지막이 %i페이지면 마지막 페이지로 옮긴다", (page, totalPages, target) => {
+    renderHook(() => useClampPageToRange({ page, setPage }, settled, totalPages));
+    expect(setPage).toHaveBeenCalledExactlyOnceWith(target);
+  });
+
+  it.each([
+    ["범위 안이면", 2, 3, settled],
+    ["마지막 페이지면", 3, 3, settled],
+    ["결과가 0건이면", 99, 0, settled],
+    ["조회가 실패했으면", 99, 3, { ...settled, isSuccess: false }],
+    ["조회가 끝나지 않았으면", 99, 3, { ...settled, isFetching: true }],
+    ["앞 조회의 데이터를 보이는 중이면", 99, 3, { ...settled, isPlaceholderData: true }],
+  ])("%s 옮기지 않는다", (_label, page, totalPages, query) => {
+    renderHook(() => useClampPageToRange({ page, setPage }, query, totalPages));
+    expect(setPage).not.toHaveBeenCalled();
   });
 });

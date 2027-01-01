@@ -55,3 +55,32 @@ export function usePageParam(): UsePageParamResult {
 
   return { page, setPage };
 }
+
+export interface PageQueryState {
+  isSuccess: boolean;
+  isFetching: boolean;
+  isPlaceholderData: boolean;
+}
+
+/**
+ * 결과가 있는데 `?page=` 가 마지막 페이지보다 크면 마지막 페이지로 옮긴다. 그대로 두면 빈 상태만 보이고 페이지 이동
+ * 버튼이 없다. 결과가 0건이면(`totalPages` 0) 주소를 두고 화면이 빈 상태를 보인다.
+ *
+ * 지금 페이지의 조회가 성공으로 끝난 뒤에만 판정한다. 캐시나 `placeholderData` 로 보이는 옛 페이지 수로 옮기지 않기
+ * 위해서다. 범위 안이면 주소를 건드리지 않는다(NERV Task CLE-T-4D54B5).
+ */
+export function useClampPageToRange(
+  { page, setPage }: UsePageParamResult,
+  query: PageQueryState,
+  totalPages: number,
+): void {
+  const outOfRange =
+    query.isSuccess &&
+    !query.isFetching &&
+    !query.isPlaceholderData &&
+    totalPages >= 1 &&
+    page > totalPages;
+  useEffect(() => {
+    if (outOfRange) setPage(totalPages);
+  }, [outOfRange, totalPages, setPage]);
+}

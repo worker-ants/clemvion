@@ -15,7 +15,7 @@ import { ProcedureBookBadges } from "@/components/procedure-book/procedure-book-
 import { PublishedTemplatesDialog } from "@/components/procedure-book/published-templates-dialog";
 import { SharedTemplateOrigin } from "@/components/procedure-book/shared-template-origin";
 import { useDebouncedFilter } from "@/lib/hooks/use-debounced-filter";
-import { usePageParam } from "@/lib/hooks/use-page-param";
+import { useClampPageToRange, usePageParam } from "@/lib/hooks/use-page-param";
 import { useT } from "@/lib/i18n";
 import { useLocaleStore } from "@/lib/stores/locale-store";
 import { formatDate } from "@/lib/utils/date";
@@ -58,13 +58,15 @@ export default function ProcedureBooksPage() {
     ...SORT_OPTIONS[sortKey],
     ...(debouncedSearch ? { search: debouncedSearch } : {}),
   };
-  const { data, isLoading, isError } = useQuery({
+  const listQuery = useQuery({
     queryKey: procedureBooksListQueryKey(params),
     queryFn: () => procedureBooksApi.list(params),
     placeholderData: (prev) => prev,
   });
+  const { data, isLoading, isError } = listQuery;
   const books = data?.items ?? [];
   const totalPages = data?.totalPages ?? 1;
+  useClampPageToRange({ page, setPage }, listQuery, totalPages);
 
   return (
     <div className="space-y-6">

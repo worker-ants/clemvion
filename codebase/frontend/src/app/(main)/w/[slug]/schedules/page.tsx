@@ -30,7 +30,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Pagination } from "@/components/ui/pagination";
 import { schedulesApi, type RawSchedule } from "@/lib/api/schedules";
 import { useSearchParams } from "next/navigation";
-import { usePageParam } from "@/lib/hooks/use-page-param";
+import { useClampPageToRange, usePageParam } from "@/lib/hooks/use-page-param";
 import { useT, type TFunction, type TranslationKey } from "@/lib/i18n";
 import { useWorkspaceSlug } from "@/lib/workspace/use-workspace-slug";
 import { buildEditorHref, buildWorkspaceHref } from "@/lib/workspace/href";
@@ -594,6 +594,7 @@ export default function SchedulesPage() {
       ? (calendarSchedulesQuery.data ?? [])
       : (schedulesQuery.data?.items ?? []);
   const totalPages: number = schedulesQuery.data?.totalPages ?? 1;
+  useClampPageToRange({ page, setPage }, schedulesQuery, totalPages);
   const isLoading =
     viewMode === "calendar"
       ? calendarSchedulesQuery.isLoading
