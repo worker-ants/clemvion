@@ -37,10 +37,12 @@ vi.mock("@/lib/api/executions", () => ({
 
 // Prevent the events hook from opening real sockets; we drive state via the
 // store directly in the tests below.
-const { useExecutionEventsMock, loadNodeDefinitionsMock } = vi.hoisted(() => ({
-  useExecutionEventsMock: vi.fn(),
-  loadNodeDefinitionsMock: vi.fn(),
-}));
+const { useExecutionEventsMock, loadNodeDefinitionsMock, getNodeDefinitionMock } =
+  vi.hoisted(() => ({
+    useExecutionEventsMock: vi.fn(),
+    loadNodeDefinitionsMock: vi.fn(),
+    getNodeDefinitionMock: vi.fn(),
+  }));
 vi.mock("@/lib/websocket/use-execution-events", () => ({
   useExecutionEvents: (args: { executionId: string | null }) => {
     useExecutionEventsMock(args);
@@ -60,13 +62,15 @@ vi.mock("@/lib/websocket/ws-client", () => ({
 }));
 
 vi.mock("@/lib/node-definitions", () => ({
-  getNodeDefinition: () => undefined,
+  getNodeDefinition: (type: string) => getNodeDefinitionMock(type),
   loadNodeDefinitions: () => loadNodeDefinitionsMock(),
   getCategoryColor: () => "#6B7280",
 }));
 
 import ExecutionDetailPage from "../[executionId]/page";
 import { useExecutionStore } from "@/lib/stores/execution-store";
+import { NODE_DEFINITIONS_WAIT_MS } from "@/lib/node-definitions/use-node-definitions-settled";
+import { NODE_CAPABILITIES } from "@/test/node-capabilities";
 import { EXECUTION_POLL_INTERVAL_MS } from "@/lib/websocket/execution-polling-policy";
 import {
   resetWorkspaceViewer,
@@ -238,6 +242,43 @@ describe("ExecutionDetailPage - 노드 정의를 기다리는 동안", () => {
 
     expect(subscribedId()).toBe("exec-w");
     expect(useExecutionStore.getState().waitingNodeId).toBe("n1");
+  });
+
+  it("기다리는 한도를 넘겨 정의가 오면 끝난 실행도 다시 받아 반영한다", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let finishLoading!: () => void;
+      loadNodeDefinitionsMock.mockReturnValue(
+        new Promise<void>((resolve) => {
+          finishLoading = resolve;
+        }),
+      );
+      mockGetById.mockClear();
+      // 요청마다 내용이 같은 새 객체다. React Query 는 이전 객체를 그대로 준다.
+      mockGetById.mockImplementation(async () =>
+        makeCompletedExecution("ai_agent"),
+      );
+      await renderPage();
+      await act(() => vi.advanceTimersByTimeAsync(NODE_DEFINITIONS_WAIT_MS));
+      const category = () =>
+        useExecutionStore.getState().nodeResults[0]?.nodeCategory;
+      const withoutDefinition = category();
+      expect(mockGetById).toHaveBeenCalledTimes(1);
+
+      getNodeDefinitionMock.mockImplementation((type: string) => ({
+        ...NODE_CAPABILITIES[type],
+        category: "ai",
+      }));
+      await act(async () => finishLoading());
+      await act(() => vi.advanceTimersByTimeAsync(0));
+
+      expect(mockGetById).toHaveBeenCalledTimes(2);
+      expect(withoutDefinition).not.toBe("ai");
+      expect(category()).toBe("ai");
+    } finally {
+      getNodeDefinitionMock.mockReset();
+      vi.useRealTimers();
+    }
   });
 
   it("정의를 받지 못해도 구독과 스냅샷 반영을 시작한다", async () => {

@@ -15,24 +15,24 @@ describe("useNodeDefinitionsSettled", () => {
     load.mockReset();
   });
 
-  it("정의를 받으면 true 가 되고 남은 타이머가 없다", async () => {
+  it("정의를 받으면 기다리기를 마치고 남은 타이머가 없다", async () => {
     load.mockResolvedValue(undefined);
     const { result } = renderHook(() => useNodeDefinitionsSettled());
-    expect(result.current).toBe(false);
+    expect(result.current.settled).toBe(false);
 
     await act(async () => {});
 
-    expect(result.current).toBe(true);
+    expect(result.current).toEqual({ settled: true, arrivedLate: false });
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("요청이 실패해도 true 가 된다", async () => {
+  it("요청이 실패해도 기다리기를 마친다", async () => {
     load.mockRejectedValue(new Error("network"));
     const { result } = renderHook(() => useNodeDefinitionsSettled());
 
     await act(async () => {});
 
-    expect(result.current).toBe(true);
+    expect(result.current).toEqual({ settled: true, arrivedLate: false });
   });
 
   it("응답이 오지 않으면 한도까지만 기다린다", () => {
@@ -40,10 +40,21 @@ describe("useNodeDefinitionsSettled", () => {
     const { result } = renderHook(() => useNodeDefinitionsSettled());
 
     act(() => vi.advanceTimersByTime(NODE_DEFINITIONS_WAIT_MS - 1));
-    expect(result.current).toBe(false);
+    expect(result.current.settled).toBe(false);
 
     act(() => vi.advanceTimersByTime(1));
-    expect(result.current).toBe(true);
+    expect(result.current).toEqual({ settled: true, arrivedLate: false });
+  });
+
+  it("한도를 넘긴 뒤 정의가 오면 늦게 왔다고 알린다", async () => {
+    let finish!: () => void;
+    load.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    const { result } = renderHook(() => useNodeDefinitionsSettled());
+    act(() => vi.advanceTimersByTime(NODE_DEFINITIONS_WAIT_MS));
+
+    await act(async () => finish());
+
+    expect(result.current).toEqual({ settled: true, arrivedLate: true });
   });
 
   it("기다리다 화면을 떠나면 타이머를 지운다", () => {
