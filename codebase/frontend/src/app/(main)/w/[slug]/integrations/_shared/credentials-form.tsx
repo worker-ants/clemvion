@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { AuthVariant, CredentialField } from "@/lib/api/integrations";
@@ -73,35 +74,7 @@ function Field({ field, value, secretsMasked, onChange }: FieldProps) {
   }
 
   if (field.type === "record") {
-    const json = value ? JSON.stringify(value, null, 2) : "";
-    return (
-      <div>
-        <Label htmlFor={id}>
-          {field.label}
-          {field.required && <span className="ml-0.5 text-red-500">*</span>}
-        </Label>
-        <textarea
-          id={id}
-          value={json}
-          placeholder='{"X-Example": "value"}'
-          onChange={(e) => {
-            const text = e.target.value;
-            if (!text.trim()) return onChange(undefined);
-            try {
-              onChange(JSON.parse(text) as Record<string, unknown>);
-            } catch {
-              // invalid JSON — keep user input as string until valid
-              onChange(text);
-            }
-          }}
-          rows={3}
-          className="flex min-h-[80px] w-full rounded-md border border-[hsl(var(--input))] bg-transparent px-3 py-2 font-mono text-xs"
-        />
-        <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">
-          JSON object
-        </p>
-      </div>
-    );
+    return <RecordField id={id} field={field} value={value} onChange={onChange} />;
   }
 
   const inputType =
@@ -143,6 +116,70 @@ function Field({ field, value, secretsMasked, onChange }: FieldProps) {
       )}
     </div>
   );
+}
+
+/**
+ * JSON 객체를 글자로 입력받는 칸. 입력 도중의 글자는 아직 JSON 이 아니라서 친 글자를 따로 들고 있다. 폼 값은 JSON 객체로
+ * 읽히면 객체이고, 아니면 친 글자 그대로다(서버가 객체가 아니라고 거부한다).
+ */
+function RecordField({
+  id,
+  field,
+  value,
+  onChange,
+}: {
+  id: string;
+  field: CredentialField;
+  value: unknown;
+  onChange: (value: unknown) => void;
+}) {
+  const [draft, setDraft] = useState("");
+  // 인증 방식을 바꾸면 폼이 값을 비운다. 친 글자가 지금 값과 다르면 값을 보여 준다.
+  const text =
+    toRecordText(parseRecord(draft)) === toRecordText(value)
+      ? draft
+      : toRecordText(value);
+  return (
+    <div>
+      <Label htmlFor={id}>
+        {field.label}
+        {field.required && <span className="ml-0.5 text-red-500">*</span>}
+      </Label>
+      <textarea
+        id={id}
+        value={text}
+        placeholder='{"X-Example": "value"}'
+        onChange={(e) => {
+          setDraft(e.target.value);
+          onChange(parseRecord(e.target.value));
+        }}
+        rows={3}
+        className="flex min-h-[80px] w-full rounded-md border border-[hsl(var(--input))] bg-transparent px-3 py-2 font-mono text-xs"
+      />
+      <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">
+        JSON object
+      </p>
+    </div>
+  );
+}
+
+function parseRecord(text: string): unknown {
+  if (!text.trim()) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+      return parsed;
+    }
+  } catch {
+    // 아직 JSON 이 아니다.
+  }
+  return text;
+}
+
+function toRecordText(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value === "string") return value;
+  return JSON.stringify(value, null, 2);
 }
 
 function toDisplay(v: unknown): string | number {

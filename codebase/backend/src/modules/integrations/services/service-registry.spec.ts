@@ -147,6 +147,49 @@ describe('service-registry — mcp service', () => {
   });
 });
 
+describe('service-registry — http service (CLE-T-81KHAF)', () => {
+  it('인증 방식 네 가지를 등록하고 none 은 맨 뒤에 둔다', () => {
+    expect(findService('http')?.authVariants.map((v) => v.authType)).toEqual([
+      'api_key',
+      'bearer_token',
+      'basic',
+      'none',
+    ]);
+  });
+
+  it.each(['api_key', 'bearer_token', 'basic', 'none'])(
+    '%s 는 선택 입력인 base_url · default_headers 를 함께 받는다',
+    (authType) => {
+      const fields = findVariant('http', authType)?.fields ?? [];
+      const common = fields.filter((f) =>
+        ['base_url', 'default_headers'].includes(f.key),
+      );
+      expect(common).toMatchObject([
+        { key: 'base_url', type: 'string', required: false },
+        { key: 'default_headers', type: 'record', required: false },
+      ]);
+    },
+  );
+
+  it('none 은 인증 값을 받지 않고 기본 헤더는 가리지 않는다', () => {
+    expect(findVariant('http', 'none')?.fields.map((f) => f.key)).toEqual([
+      'base_url',
+      'default_headers',
+    ]);
+    expect(validateCredentials('http', 'none', {})).toEqual([]);
+    expect(listSecretKeys('http', 'none')).toEqual([]);
+    expect(listSecretKeys('http', 'bearer_token')).toEqual(['token']);
+  });
+
+  it('default_headers 가 객체가 아니면 거부한다', () => {
+    for (const bad of ['{"A":', ['A']]) {
+      expect(
+        validateCredentials('http', 'none', { default_headers: bad }),
+      ).toEqual(['default_headers must be an object']);
+    }
+  });
+});
+
 describe('service-registry — 자동 갱신 표시 (supportsTokenAutoRefresh)', () => {
   // 갱신 경로가 있는 서비스만 true 다. Google 은 refresh_token 을 받지만 갱신 경로가 없어 false 로 두고
   // 만료를 주의 필요에 드러낸다(CLE-T-81270P).

@@ -302,6 +302,14 @@ const MAKESHOP_SCOPES: ScopeOption[] = [
   { value: 'benefit.write', label: '적립금/쿠폰 수정' },
 ];
 
+/** HTTP · MCP 의 모든 인증 방식이 함께 쓰는 선택 입력. 비밀 값이 아니라서 상세 응답에서 가리지 않는다. */
+const DEFAULT_HEADERS_FIELD: CredentialField = {
+  key: 'default_headers',
+  label: 'Default Headers',
+  type: 'record',
+  required: false,
+};
+
 const HTTP_COMMON: CredentialField[] = [
   {
     key: 'base_url',
@@ -310,6 +318,7 @@ const HTTP_COMMON: CredentialField[] = [
     required: false,
     placeholder: 'https://api.example.com',
   },
+  DEFAULT_HEADERS_FIELD,
 ];
 
 /**
@@ -326,13 +335,6 @@ const MCP_URL_FIELD: CredentialField = {
   description: 'Streamable HTTP endpoint of the MCP server. HTTPS is required.',
 };
 
-const MCP_DEFAULT_HEADERS_FIELD: CredentialField = {
-  key: 'default_headers',
-  label: 'Default Headers',
-  type: 'record',
-  required: false,
-};
-
 function buildMcpAuthVariants(): AuthVariant[] {
   return [
     {
@@ -347,7 +349,7 @@ function buildMcpAuthVariants(): AuthVariant[] {
           required: true,
           secret: true,
         },
-        MCP_DEFAULT_HEADERS_FIELD,
+        DEFAULT_HEADERS_FIELD,
       ],
     },
     {
@@ -369,13 +371,13 @@ function buildMcpAuthVariants(): AuthVariant[] {
           required: true,
           secret: true,
         },
-        MCP_DEFAULT_HEADERS_FIELD,
+        DEFAULT_HEADERS_FIELD,
       ],
     },
     {
       authType: 'none',
       label: 'No Authentication',
-      fields: [MCP_URL_FIELD, MCP_DEFAULT_HEADERS_FIELD],
+      fields: [MCP_URL_FIELD, DEFAULT_HEADERS_FIELD],
     },
   ];
 }
@@ -535,6 +537,11 @@ export const SERVICE_REGISTRY: ServiceDefinition[] = [
             secret: true,
           },
         ],
+      },
+      {
+        authType: 'none',
+        label: 'No Authentication',
+        fields: HTTP_COMMON,
       },
     ],
   },
