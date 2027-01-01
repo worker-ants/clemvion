@@ -43,10 +43,12 @@ export const sidebar: Dict["sidebar"] = {
   profile: "My Profile",
   logout: "Logout",
   collapse: "Collapse",
+  expand: "Expand",
   user: "User",
   productName: "Clemvion",
   aria: {
     mainNav: "Main navigation",
     skipToMain: "Skip to main content",
+    userMenu: "User menu: {{name}}",
   },
 };

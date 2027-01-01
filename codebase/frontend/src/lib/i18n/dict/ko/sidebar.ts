@@ -41,10 +41,12 @@ export const sidebar = {
   profile: "내 프로필",
   logout: "로그아웃",
   collapse: "접기",
+  expand: "펼치기",
   user: "사용자",
   productName: "Clemvion",
   aria: {
     mainNav: "주 메뉴",
     skipToMain: "본문으로 건너뛰기",
+    userMenu: "사용자 메뉴: {{name}}",
   },
 } as const;

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Pagination } from "@/components/ui/pagination";
 import { RoleGate } from "@/components/auth/role-gate";
-import { usePageParam } from "@/lib/hooks/use-page-param";
+import { useClampPageToRange, usePageParam } from "@/lib/hooks/use-page-param";
 import { normalizePagedResponse } from "@/lib/api/paginated";
 import { toast } from "sonner";
 import { Plus, Loader2, Inbox, Trash2, Star, Plug, Pencil } from "lucide-react";
@@ -39,7 +39,7 @@ export function ModelConfigManager({ kind }: { kind: ModelConfigKind }) {
   const showTest = kind !== "rerank";
 
   const { page, setPage } = usePageParam();
-  const { data, isLoading, isError } = useQuery({
+  const listQuery = useQuery({
     queryKey: ["model-configs", kind, page],
     queryFn: async () => {
       const body = await modelConfigsApi.getAll(kind, { page, limit: PAGE_SIZE });
@@ -47,8 +47,10 @@ export function ModelConfigManager({ kind }: { kind: ModelConfigKind }) {
     },
     placeholderData: (prev) => prev,
   });
+  const { data, isLoading, isError } = listQuery;
   const configs: ModelConfigData[] = data?.items ?? [];
   const totalPages: number = data?.totalPages ?? 1;
+  useClampPageToRange({ page, setPage }, listQuery, totalPages);
 
   function invalidate() {
     queryClient.invalidateQueries({ queryKey: ["model-configs", kind] });
