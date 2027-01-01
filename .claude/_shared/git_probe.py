@@ -380,7 +380,7 @@ def diff_text(base_ref: str, cwd: str, pathspecs: list[str] | None = None, *,
     return out
 
 
-def worktree_changed_files(cwd: str, *, timeout: float = 30.0,
+def worktree_changed_files(cwd: str, *, pathspecs=(), timeout: float = 30.0,
                            on_error=None) -> list[str]:
     """Repo-relative paths changed in the WORKING TREE. `[]` on failure.
 
@@ -400,12 +400,15 @@ def worktree_changed_files(cwd: str, *, timeout: float = 30.0,
     individually rather than collapsing a new directory to `dir/`, which would
     match no file path. Renames report the destination (`_porcelain_path`).
 
+    `pathspecs` limits the answer, in the same form `diff_text` takes.
+
     Callers use this for RANKING, where an over-broad answer is harmless: a file
-    the author touched is relevant by definition. Do not use it as a changeset.
+    the author touched is relevant by definition, and to COUNT what a commit-based diff leaves out. Do not use it as a
+    changeset.
     """
     try:
         rc, out, err = _run_git_raw(
-            ["status", "--porcelain", "-uall"], cwd, timeout=timeout,
+            ["status", "--porcelain", "-uall", "--", *pathspecs], cwd, timeout=timeout,
         )
     except Exception as exc:  # noqa: BLE001 — same "empty on any failure" contract
         if on_error is not None:
@@ -427,19 +430,42 @@ def _repo_root(cwd: str) -> str | None:
     return out
 
 
+# The default branch has TWO return shapes, and callers must pick one by name:
+#
+#   `_default_branch(cwd)`     → `main`         a branch NAME, for the guards. May ask the
+#                                               network once every local option is spent.
+#   `default_branch_ref(cwd)`  → `origin/main`  a remote-tracking REF, for a diff base.
+#                                               Local only, never the network.
+#
+# The orchestrators each resolved it themselves until NERV Task `CLE-T-K00P5H`:
+# code review read `origin/HEAD`, consistency hard-coded `origin/main` and merge tried
+# only `main`. On a repository whose default branch is `trunk` they gave three answers.
+def default_branch_ref(cwd: str) -> str | None:
+    """`origin/<default>`, or None when no remote-tracking ref says what it is.
+
+    `origin/HEAD` first, then whichever of `origin/main` · `origin/master` exists. A name
+    passed straight to `git diff <ref>...HEAD` has to be a ref that resolves here, so a
+    local branch of the same name is not offered: it is often behind the remote, and a
+    stale base puts other people's merged work in the diff.
+    """
+    name = _origin_default_branch(cwd)
+    if name:
+        return f"origin/{name}"
+    for name in ("main", "master"):
+        rc, _, _ = _run_git(["rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{name}"], cwd)
+        if rc == 0:
+            return f"origin/{name}"
+    return None
+
+
 def _default_branch(cwd: str) -> str | None:
     # The broad `except Exception` below predates the narrow/broad split
     # documented on `_run_git_raw`, and is a deliberate exception to it: this is
     # a FALLBACK CHAIN, so a swallowed probe falls through to the next option and
     # a total failure returns `None` — it cannot misreport a programming error as
     # "git said no", which is what makes swallowing dangerous in the primitive.
-    try:
-        d = _origin_default_branch(cwd)
-        if d:
-            return d
-    except Exception:  # noqa: BLE001
-        pass
-    # Local fallbacks, in order of how much they prove.
+    #
+    # Local options first, in order of how much they prove.
     #
     # The remote-tracking probe is the one that matters in CI. `actions/checkout`
     # builds the worktree with `init` + `remote add` + `fetch`, and never runs
@@ -456,11 +482,16 @@ def _default_branch(cwd: str) -> str | None:
     # `refs/remotes/origin/<name>` is present in that topology and costs no
     # network. Checked before `refs/heads/<name>` because a local branch of the
     # same name is the weaker claim about what the DEFAULT branch is.
-    for ref in ("refs/remotes/origin/{}", "refs/heads/{}"):
-        for name in ("main", "master"):
-            rc, _, _ = _run_git(["rev-parse", "--verify", ref.format(name)], cwd)
-            if rc == 0:
-                return name
+    try:
+        ref = default_branch_ref(cwd)
+        if ref:
+            return ref[len("origin/"):]
+    except Exception:  # noqa: BLE001
+        pass
+    for name in ("main", "master"):
+        rc, _, _ = _run_git(["rev-parse", "--verify", f"refs/heads/{name}"], cwd)
+        if rc == 0:
+            return name
     # Only now the network. See `_origin_default_branch_over_network`.
     try:
         return _origin_default_branch_over_network(cwd)
@@ -483,4 +514,8 @@ def _porcelain_path(ln: str) -> str:
     path = ln[3:].strip()
     if code and code[0] in ("R", "C") and " -> " in path:
         path = path.split(" -> ", 1)[1].strip()
+    # `status` (unlike `diff --name-only`) also quotes a path that merely has a space. A
+    # backslash inside means git escaped something too; that form stays as git wrote it.
+    if len(path) > 2 and path[0] == path[-1] == '"' and "\\" not in path:
+        path = path[1:-1]
     return path

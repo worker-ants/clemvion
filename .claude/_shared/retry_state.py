@@ -213,10 +213,10 @@ def reconcile_state_with_disk(session_dir):
         return state, False
     skipped = set(state.get("agents_skipped", []))
 
-    # `has_report` (shared with the gate) = present AND non-empty. Plain `isfile`
-    # here would count a `touch`ed placeholder that the gate refuses — the two
-    # enforcement points must not disagree.
-    on_disk = [n for n in known if _report_paths_lib.has_report(sd, n, state)]
+    # `is_complete` (shared with `missing_reports`) = present, non-empty AND the whole
+    # prompt was read. Plain `isfile` here would count a `touch`ed placeholder that the
+    # coverage check refuses — the two enforcement points must not disagree.
+    on_disk = [n for n in known if _report_paths_lib.is_complete(sd, n, state)]
     missing = [n for n in known if n not in on_disk and n not in skipped]
     # Union of the two records, never just one: the loaded state can have lost a
     # fatal transition to a concurrent writer, and the sentinel can be absent for
