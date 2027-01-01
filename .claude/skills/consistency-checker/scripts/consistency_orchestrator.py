@@ -476,15 +476,15 @@ def docs_covering_changes(files, changed_rels, root, spec_rel="spec"):
 def docs_listing_changes(files, changed_rels, root, spec_rel="spec"):
     """`## 구현 위치` 에 바뀐 파일을 그대로 적은 문서만, 변경을 가까이 덮는 순서로 돌려준다.
 
-    `{a,b}` 는 펼쳐서 센다. 글로브나 폴더로 덮은 것은 세지 않는다. 바뀐 파일을 많이 적은 문서가 먼저이고, 같으면 적은 경로가 적은
-    문서가 먼저다(공용 파일 하나만 걸친 문서가 뒤로 간다). 남은 동률은 키 순이다."""
+    `{a,b}` 는 펼쳐서 센다. 글로브나 폴더로 덮은 것은 세지 않는다. 바뀐 파일을 많이 적은 문서가 먼저이고,
+    같으면 적은 경로가 적은 문서가 먼저다(공용 파일 하나만 걸친 문서가 뒤로 간다). 남은 동률은 키 순이다."""
     order = {}
     for path in files:
         patterns = impl_location_patterns(read_text_file(path), root, spec_rel)
         written = {alt for p in patterns for alt in _expand_braces(p)}
-        hits = len(written & set(changed_rels))
-        if hits:
-            order[path] = (-hits, len(written), _natural_key(mirror_key(path)))
+        hit_count = len(written & set(changed_rels))
+        if hit_count:
+            order[path] = (-hit_count, len(written), _natural_key(mirror_key(path)))
     return sorted(order, key=order.get)
 
 
@@ -1034,7 +1034,7 @@ def collect_context(args, root):
     target_files = []      # mirror docs that ARE the target (impl modes)
     covering = {}          # --impl-done: doc → changed files its `## 구현 위치` covers
     added = {}             # --impl-done: the covering docs that were not already in the scope
-    exact_docs = []        # --impl-done: the added docs that name a changed file, closest first
+    exact_docs = []        # --impl-done: the added docs that list a changed file verbatim, closest first
     target_text = ""
     rationale_extra = []   # --spec: the current mirror version of the draft's key
 
@@ -1087,7 +1087,7 @@ def collect_context(args, root):
         # and a scope document the branch had not pulled (tier 2/3) went behind
         # them: replaying PR #1654 on 2026-11-07, seven added documents filled the
         # target share ahead of the four the task named. Among the added ones, a document that
-        # names the changed file says more about it than one that covers its folder.
+        # lists the changed file says more about it than one that covers its folder.
         target_files = (
             ranked([p for p in target_files if p not in added])
             + exact_docs + ranked([p for p in added if p not in exact_docs])

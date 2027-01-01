@@ -351,6 +351,7 @@ class PromptShapeTest(unittest.TestCase):
         rel = "spec/CLE-AAA/CLE-AAA-COVER.md"
         self.assertEqual(session.meta["target_omissions"],
                          {"rationale_continuity": {"must_open": [], "named": [rel]}})
+        self.assertIn("[rationale_continuity]", session.stderr)
         self.assertIn(rel, session.stderr)
 
     def test_a_document_that_covers_the_change_by_folder_or_glob_is_only_named(self):
