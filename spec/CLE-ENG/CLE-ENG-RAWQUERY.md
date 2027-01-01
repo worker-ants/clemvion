@@ -2,19 +2,19 @@
 id: "CLE-ENG-RAWQUERY"
 title: "raw SQL 결과 읽기 규약"
 type: "convention"
-version: 1
-status: "draft"
+version: 2
+status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ENG"
 ancestors: ["CLE-VISION", "CLE-ENG"]
 area: "CLE-ENG"
-content_hash: "c8b9dd50795dc708f380e5daf6a902ca53f8a92c8fba067028b6cb12d27d8cbb"
-read_as: "approved"
-task: null
+content_hash: "ac42ad1719f704d285db4d08b345ec612324b4586b24227f9cf3c3836fdf234e"
+read_as: "approved_fallback"
+task: "CLE-T-PM413Z"
 source_paths: ["spec/conventions/raw-query-results.md"]
-mirror_sha256: "acc59f6e0cd5c65c24301eb23d590abc83cc045a849a52083acd0a98e6a91d01"
-etag: "sha256-d5b90e73eafa1ac06581cf74875b08c9e992e21652a5beafaf1efa0ecb32beb4"
+mirror_sha256: "2b156b32bd54166942c4e020c5413f93b5860ecbfbfb98bdb50fce72f25c2a80"
+etag: "sha256-152a63fe707239bbe2be7834acb191706eb75d9ae24d5f90722b02526e899ad2"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/raw-query-results.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -69,6 +69,10 @@ etag: "sha256-d5b90e73eafa1ac06581cf74875b08c9e992e21652a5beafaf1efa0ecb32beb4"
 
 면제는 `(파일, 사유, 검토한 지점 수)` 3-tuple 이다. 선언 개수는 실측과 정확히 같아야 한다. 상한만 보면 부풀린 선언이 새 지점을 에러 없이 통과시킨다.
 
+`SELECT` 결과는 따로 본다. `assert-row-array.spec.ts` 가 등록한 파일마다 결과를 변수로 받는 raw 호출 수(`countConsumingQueries`)와 `assertRowArray` 호출 수를 세어 그 파일의 고정 기대값과 비교한다. 두 수가 같을 필요는 없다. 등록한 파일은 `execution-engine.service.ts` 와 `executions.service.ts` 이고 나머지 파일은 보지 않는다.
+
+`countConsumingQueries` 는 `const x = await ….query(` 꼴만 센다. `let` 선언, 구조분해, 체이닝(`(await m.query(…)).length`)은 세지 못한다. 이 세 형태는 `assert-row-array.spec.ts` 의 음성 캐너리로 고정돼 있다. 넓히려면 정규식을 늘리지 말고 AST 로 옮긴다.
+
 ### 스캐너가 원리적으로 못 보는 형태
 
 셋 다 알려진 한계이고 고칠 대상으로 보지 않는다. 음성 캐너리로 고정돼 있다.
@@ -83,6 +87,7 @@ etag: "sha256-d5b90e73eafa1ac06581cf74875b08c9e992e21652a5beafaf1efa0ecb32beb4"
 
 - `codebase/backend/src/common/utils/update-returning-rows.ts` (`updateReturningRows` 헬퍼)
 - `codebase/backend/src/common/utils/update-returning-rows.spec.ts` (발견형 가드)
+- `codebase/backend/src/common/utils/assert-row-array.ts` · `codebase/backend/src/common/utils/assert-row-array.spec.ts` (`SELECT` 결과 가드)
 - `codebase/backend/src/common/__test-utils__/source-scan.ts`
 
 ## Rationale
