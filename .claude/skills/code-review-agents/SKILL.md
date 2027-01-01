@@ -267,7 +267,7 @@ main 의 기록 순서:
 |---|---|
 | `no` | 처분 기록 뒤 ITEMS·E2E 결과를 1-2문장으로 보고 + 종료 |
 | `spec` | spec 결함 **또는 SPEC-DRIFT(구현이 spec 을 의도적으로 개선해 spec 이 낡음)**. applier 는 그 발견을 처분하지 않고 `spec_proposals` 로 넘긴다(`NEEDS_SPEC` = `_spec-proposal-<area>.md`). main 은 제안대로 NERV 스펙 초안을 쓰고(`/nerv:spec edit`), 초안 본문 파일로 `/consistency-check --spec` 을 돌린다. BLOCK:NO 면 검토 요청을 하고 초안 저장의 `spec_version_id` 로 그 발견을 `spec_change` 처분한다. 초안을 쓸 수 없거나 BLOCK:YES 면 `escalated`(`escalate_reason=spec`)로 처분하고 사용자에게 알린다. 저장소 `spec/` 은 미러라 커밋하지 않는다. SPEC-DRIFT 는 코드를 되돌리지 않고 spec 만 갱신하는 정식 역류 경로다 |
-| `user-decision` / `infra` / `e2e-fail-3x` / `sensitive-fix` | applier 가 해당 발견을 `escalated`(같은 사유)로 넘겼다. main 은 그대로 기록하고 `AskUserQuestion` 으로 사유·옵션을 묻는다(사람이 이 세션에 없으면 `nerv_question_create`). 사용자 결정 후 resolution-applier 재호출. 단 `infra` 가 앞서 띄운 e2e 가 도는 중이라는 뜻이면 묻지 않고 그 e2e 가 끝난 뒤 다시 부른다(`resolution-applier.md` ESCALATE 매트릭스) |
+| `user-decision` / `infra` / `e2e-fail-3x` / `sensitive-fix` | applier 가 그 사유에 직접 걸린 발견을 `escalated`(같은 사유)로 넘겼다. `infra` · `e2e-fail-3x` 는 환경 · 시험 상태라 이미 고친 발견의 처분을 바꾸지 않는다. main 은 그대로 기록하고 `AskUserQuestion` 으로 사유·옵션을 묻는다(사람이 이 세션에 없으면 `nerv_question_create`). 사용자 결정 후 resolution-applier 재호출. 단 `infra` 인데 `_resolution_state.json` 의 `e2e_running` 에 값이 있으면 앞서 띄운 e2e 가 도는 중이다. 묻지 않고 그 e2e 가 끝난 뒤 다시 부른다(시점은 `resolution-applier.md` ESCALATE 매트릭스) |
 | `rate_limit` / `network` (STATUS 자체) | ScheduleWakeup 으로 재예약 — wake 시 resolution-applier 같은 session_dir 로 재호출 (idempotency 로 복구) |
 | `fatal` | `check` 를 통과한 처분까지 기록 + 사유 사용자 보고 |
 

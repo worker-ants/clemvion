@@ -44,7 +44,7 @@ checker 4개는 `.claude/agents/<checker>-checker.md` sub-agent 다. fan-out 은
 - `.review/consistency/<session>/<checker>.md` — checker 별 상세
 - `.review/consistency/<session>/_retry_state.json` — pending/success/fatal 상태
 - `.review/consistency/<session>/_prompts/<checker>.md` — orchestrator 가 만든 입력 페이로드
-- `.review/consistency/<session>/meta.json` — 모드·target·checker 명단. 상한 때문에 본문을 싣지 못한 대상이 있으면 `target_omissions` 에 남는다(`must_open` 은 checker 가 직접 열어야 하는 것, `named` 는 이름만 남긴 문서)
+- `.review/consistency/<session>/meta.json` — 모드·target·checker 명단. 상한 때문에 본문을 싣지 못한 대상이 있으면 `target_omissions` 에 남는다(`must_open` 은 checker 가 직접 열어야 하는 것, `named` 는 이름만 남아 대조하지 않은 문서)
 
 ## 환경변수
 

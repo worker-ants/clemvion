@@ -18,7 +18,7 @@ Route → Review → Summary 는 `Workflow` tool 이 결정적으로 처리한�
 5. **자동 후속 흐름**: Critical/Warning 이 있으면 `Agent(subagent_type="resolution-applier", prompt="session_dir=<...>")` (비대화형 실행이면 prompt 에 `e2e=foreground` 를 한 줄 더한다. 이 단계는 코드 수정·commit·e2e 라 bespoke Agent — Workflow 부적합). applier 가 돌려준 처분 목록(`DISPOSITIONS`)을 `nerv_review_handoff.py pending --out` 으로 처분 문서로 바꿔 `nerv-recorder` 가 기록하고 main 이 `nerv_record_verify.py resolve` 로 대조한다(SKILL §6). ESCALATE flag 분기:
    - `no` → 처분 기록 + 사용자 1-2문장 보고 + 종료
    - `spec` → 해당 발견 `escalated`(spec) → NERV 스펙 초안 · `/consistency-check --spec` → BLOCK:NO 시 검토 요청 + `spec_change` 처분 + resolution-applier 재호출
-   - `user-decision` / `infra` / `e2e-fail-3x` / `sensitive-fix` → AskUserQuestion 으로 escalate. `infra` 중 앞서 띄운 e2e 가 도는 경우는 묻지 않고 끝난 뒤 다시 부른다(`resolution-applier.md` ESCALATE 매트릭스)
+   - `user-decision` / `infra` / `e2e-fail-3x` / `sensitive-fix` → AskUserQuestion 으로 escalate. `infra` 인데 `_resolution_state.json` 의 `e2e_running` 에 값이 있으면 앞서 띄운 e2e 가 도는 중이다. 묻지 않고 끝난 뒤 다시 부른다(시점은 `resolution-applier.md` ESCALATE 매트릭스)
    - `rate_limit` / `network` → ScheduleWakeup 으로 재예약 (idempotency 복구)
 
 세부 절차·etc: SKILL.md.
