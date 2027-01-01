@@ -2,19 +2,19 @@
 id: "CLE-OBS-NOTIFY-INBOX"
 title: "알림 — 벨 · 읽음과 닫기 · API · 데이터"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-OBS", "CLE-OBS-NOTIFY"]
 area: "CLE-OBS"
-content_hash: "decd832b06b36439b07d3acdf848e1253c9a7900f4f40fa0e2995a86bf514029"
+content_hash: "e63109ee45a46ad30b0e7027e51fd93bc600567089c0aa7c7140228ee5f8cf02"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-NYFE78"
 source_paths: []
-mirror_sha256: "a1348e1db62d6a15976e7fbd437e875df75552dc963552dab36897b4a2b668ca"
-etag: "sha256-adc095ef5535c20b01122a45ec178b4382a9eb37d0be52f2b75080c3efd598df"
+mirror_sha256: "74302bb1a9a3c10742931b1a428efbda32fec2763602dbacbc7b47c7eafc2bde"
+etag: "sha256-a25689895bf1e4969c76734f5a7c832a3b27d6449c67aa226074f907c16b80c9"
 ---
 ## 개요
 
@@ -196,7 +196,7 @@ stateDiagram-v2
 
 `is_deleted BOOLEAN` 대신 `dismissed_at` 을 고른 이유는 시각도 함께 남아 정보가 더 많고 "닫힌 뒤 N일" 같은 보존·분석 정책에도 시각 컬럼이 자연스러워서다. 별도 `notification_dismissals` 테이블은 두지 않는다. `is_read` 와 같은 행을 한 트랜잭션에서 고치는 일관성 이점이 사라지고 JOIN 비용이 생긴다. 닫기는 행마다 0~1번 일어나는 1:1 관계라 테이블을 따로 둘 가치가 없다.
 
-`(user_id, is_read, created_at DESC)` 인덱스는 부분 인덱스(`WHERE dismissed_at IS NULL`)로 바꿔 목록과 읽지 않은 수 조회에 그대로 쓴다. 보이는 알림이 닫힌 알림보다 대개 훨씬 적어 인덱스가 작아지는 이점도 있다. V056 은 `executeInTransaction=false` 로 `CREATE INDEX CONCURRENTLY ... WHERE dismissed_at IS NULL` 을 먼저 만들고 옛 인덱스를 `DROP INDEX CONCURRENTLY` 로 지웠다. V056 에는 `CREATE` 앞의 잔재 정리 단계가 없다. 지금 규약은 `CREATE` 앞에 `DROP INDEX CONCURRENTLY IF EXISTS <새 인덱스 이름>` 을 두어 새 인덱스 이름의 invalid 잔재를 먼저 지운다([DB 마이그레이션 규약](../CLE-ENG/CLE-ENG-MIGRATION.md) 규칙 13, `codebase/backend/migrations/README.md` §5). `CREATE INDEX CONCURRENTLY IF NOT EXISTS` 는 이름만 보고 `indisvalid` 를 보지 않는다. 그래서 빌드가 실패해 invalid 잔재가 남은 뒤 정리 없이 다시 돌리면 `CREATE` 는 건너뛰고 옛 인덱스만 지워져 쓸 수 있는 인덱스가 0개가 된다. V056 자체는 append-only 라 고치지 않는다.
+`(user_id, is_read, created_at DESC)` 인덱스는 부분 인덱스(`WHERE dismissed_at IS NULL`)로 바꿔 목록과 읽지 않은 수 조회에 그대로 쓴다. 보이는 알림이 닫힌 알림보다 대개 훨씬 적어 인덱스가 작아지는 이점도 있다. V056 은 `CREATE INDEX CONCURRENTLY ... WHERE dismissed_at IS NULL` 로 새 인덱스를 먼저 만들고 옛 인덱스를 `DROP INDEX CONCURRENTLY` 로 지웠다. 트랜잭션 밖에서 돈 것은 설정 파일 때문이 아니라 Flyway 가 이 문장들을 알아보기 때문이다([설정 파일이 필요한 경우](../CLE-ENG/CLE-ENG-MIGRATION.md#설정-파일이-필요한-경우)). V056 에는 `CREATE` 앞의 잔재 정리 단계가 없다. 지금 규약은 `CREATE` 앞에 `DROP INDEX CONCURRENTLY IF EXISTS <새 인덱스 이름>` 을 두어 새 인덱스 이름의 invalid 잔재를 먼저 지운다([DB 마이그레이션 규약](../CLE-ENG/CLE-ENG-MIGRATION.md) 규칙 13, `codebase/backend/migrations/README.md` §5). `CREATE INDEX CONCURRENTLY IF NOT EXISTS` 는 이름만 보고 `indisvalid` 를 보지 않는다. 그래서 빌드가 실패해 invalid 잔재가 남은 뒤 정리 없이 다시 돌리면 `CREATE` 는 건너뛰고 옛 인덱스만 지워져 쓸 수 있는 인덱스가 0개가 된다. V056 자체는 append-only 라 고치지 않는다.
 
 ### 보임과 닫힘이라는 어휘
 

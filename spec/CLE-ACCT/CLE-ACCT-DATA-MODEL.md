@@ -2,19 +2,19 @@
 id: "CLE-ACCT-DATA-MODEL"
 title: "계정과 워크스페이스 데이터 흐름 — 사용자 · 인증 엔티티"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ACCT-DATA"
 ancestors: ["CLE-VISION", "CLE-ACCT", "CLE-ACCT-DATA"]
 area: "CLE-ACCT"
-content_hash: "a68a54c4f98ee52221fc9561b8996f9db7e88e6d4b1b27b9a21ec96f9b36a4e2"
+content_hash: "722b7c6d9dfd33065770a5772b3803590027f72e5790a02cff22ca2c7fac98d5"
 read_as: "approved_fallback"
-task: "CLE-T-WYJEAQ"
+task: "CLE-T-NYFE78"
 source_paths: []
-mirror_sha256: "ede39ea205efe364b2eecd1e90e5016d51398d5a4255b868d0c586ee03bad08e"
-etag: "sha256-e66c90b0d04bb2e2a6b2732f8e454370ffb059adff720085d7c6131f421be436"
+mirror_sha256: "9e16ac809917a5ee8594fa264d3813bb84b271f57e4dfbc3d1f1597ad759ce0a"
+etag: "sha256-9c185642938384dbc9853efec2d8b52bf11aece00443d9bbb4dee67e84c0993a"
 ---
 ## 개요
 
@@ -212,7 +212,7 @@ V058(`chk_login_history_event` 에 `webauthn_failed` 추가)은 `DROP CONSTRAINT
 | V001 의 CHECK 를 직접 고치기 | 기각. 이미 적용한 마이그레이션은 고치지 않는다([DB 마이그레이션 규약](../CLE-ENG/CLE-ENG-MIGRATION.md)) |
 | 새 마이그레이션에서 한 문장으로 DROP·ADD | 기각. 「로그인 이력 CHECK 변경을 한 문장 마이그레이션으로 했다」 의 첫 조건(append-only)을 만족하지 않는다. `user` 는 로그인할 때마다 `login_attempts` 를 고치고 프로필 수정도 받는 테이블이다 |
 | 한 파일에서 새 제약을 NOT VALID 로 걸고 바로 VALIDATE 하기 | 기각. 아래 문단의 잠금 문제 |
-| 같은 파일에 두고 같은 이름 `.conf`(`V149__user_theme_allow_system.conf`)로 트랜잭션을 끄기 | 기각. 규약 기본 절차(`migrations/README.md` §1)와 V141~V147 선례를 따른다. `.conf` 관찰은 아래 문단 |
+| 같은 파일에 두고 설정 파일로 트랜잭션을 끄기 | 기각. 규약 기본 절차(`migrations/README.md` §1)와 V141~V147 선례를 따른다. 설정 파일 이름의 문제는 아래 문단 |
 | 이름 있는 새 제약을 NOT VALID 로 걸고(V149) 다음 파일에서 VALIDATE 한 뒤 옛 제약을 지우기(V150) | 채택. 마이그레이션 기본 절차(`migrations/README.md` §1)를 따른다. 잠금이 강한 단계와 검사가 오래 걸리는 단계를 다른 트랜잭션에 둔다 |
 
 새 제약 이름은 `chk_user_theme` 이다. V001 의 인라인 CHECK 에는 PostgreSQL 이 붙인 자동 이름 `user_theme_check` 가 있어서 V150 이 `DROP CONSTRAINT IF EXISTS` 로 지운다. 새 제약이 옛 제약보다 넓으므로 기존 행은 위반할 수 없다. 되돌리기는 두 파일의 역순이다. 먼저 V150 의 `-- DOWN:` 대로 `system` 행을 `light` 로 바꾸고 옛 제약을 다시 건다. 이어서 V149 의 `-- DOWN:` 대로 새 제약을 지운다. 
@@ -221,7 +221,7 @@ V058(`chk_login_history_event` 에 `webauthn_failed` 추가)은 `DROP CONSTRAINT
 
 두 파일 모두 `lock_timeout` 을 3초로 둔다(V036 과 같은 방식). 오래 열린 트랜잭션이 `user` 테이블 잠금을 잡고 있으면 ALTER 가 잠금을 기다리고, 그 뒤에 오는 `user` 접근도 로그인을 포함해 모두 함께 기다린다. 3초 안에 잠금을 잡지 못하면 그 파일이 롤백되고 Flyway 이력에 실패 행이 남지 않으므로 다시 배포하면 된다.
 
-트랜잭션을 끄는 설정 파일(같은 이름 `.conf` 나 `.sql.conf`)은 쓰지 않았다. 같은 이름 `.conf` 가 적용되지 않은 것처럼 보인 관찰이 있어서다(재현 전, NERV Task `CLE-T-NYFE78` 에서 확인). 두 파일로 나누는 방식은 파일마다 트랜잭션 하나라는 Flyway 기본 동작만으로 NOT VALID 와 VALIDATE 의 잠금을 나눈다. V141~V146 이 `NOT VALID` 로 건 외래 키를 V147 이 따로 검증한 것과 같은 방식이다.
+트랜잭션을 끄는 설정 파일은 쓰지 않았다. 그때 저장소가 쓰던 이름(`V<N>__<descriptor>.conf`)은 Flyway 가 읽지 않는다(2027-01-01 재현, NERV Task `CLE-T-NYFE78`). 그 이름의 설정 파일이 있던 V052 · V070 도 `NOT VALID` 와 VALIDATE 를 한 트랜잭션에서 돌렸으므로 선례로 삼지 않는다. 읽히는 이름은 `.sql.conf` 다([DB 마이그레이션 규약](../CLE-ENG/CLE-ENG-MIGRATION.md#효과-없던-설정-파일을-지웠다)). 두 파일로 나누는 방식은 파일마다 트랜잭션 하나라는 Flyway 기본 동작만으로 NOT VALID 와 VALIDATE 의 잠금을 나눈다. V141~V146 이 `NOT VALID` 로 건 외래 키를 V147 이 따로 검증한 것과 같은 방식이다.
 
 ### 리프레시 토큰 행에 로그인 유지 여부를 둔다
 

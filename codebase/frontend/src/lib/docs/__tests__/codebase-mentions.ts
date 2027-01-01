@@ -42,7 +42,7 @@ const SKIP_DIRS: ReadonlySet<string> = new Set([
 /**
  * 읽는 텍스트 파일. 확장자로 고른다. 이진 파일을 문자열로 읽어 우연히 맞는 일을 막고,
  * 마이그레이션 SQL · 셸 · Dockerfile 처럼 주석이 사람에게 읽히는 파일은 넣는다. `.example` 은
- * 환경 변수 예시(`.env.example`), `.conf` 는 마이그레이션 설정(`V*.conf`)이다.
+ * 환경 변수 예시(`.env.example`), `.conf` 는 마이그레이션 설정(`V*.sql.conf`)이다.
  *
  * 목록에 없는 확장자는 세지 않는다. 2026-10-03 실측으로 codebase 의 옛 경로 언급은 모두 이
  * 목록의 파일에 있었다. 새 종류의 텍스트 파일에 언급이 생기면 목록에 더한다.
