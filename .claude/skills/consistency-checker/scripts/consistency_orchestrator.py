@@ -383,7 +383,7 @@ def impl_location_patterns(text, root, spec_rel="spec"):
     미러는 같은 줄에서 앞 경로에 이어 파일 이름만 적곤 한다(`` `a/b/s.ts`, `c.ts`, `dto/d.ts` ``). 마지막
     조각에 점이 있는 이름은 같은 줄의 마지막 전체 경로가 든 폴더 기준으로 읽는다. 이어 읽기는 줄을 넘지 않는다.
     설명 속 식별자(`config.chatChannel`)도 경로로 읽힐 수 있는데, 넓은 쪽 오류는 맞는 파일이 없거나
-    문서를 하나 더 싣는 비용이라 받아들인다.
+    상한 안에서 문서를 하나 더 싣는 것이라 받아들인다.
     """
     m = _IMPL_HEADING_RE.search(text or "")
     if not m:
