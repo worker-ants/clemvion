@@ -2,19 +2,19 @@
 id: "CLE-API-WS-EVENTS-CHANNELS"
 title: "WebSocket 이벤트와 명령 — 채널별 부가 이벤트"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-WS-EVENTS"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-WS-EVENTS"]
 area: "CLE-API"
-content_hash: "f9ab8270a2736d616ea599770ddab8d58e26692c97fc771da0f7d29b2dda2fd1"
+content_hash: "b19f471a23d1c5640adad9d6d9ac0169dec2ee70752fd3aaf9909729a84300ea"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-18ZV7W"
 source_paths: []
-mirror_sha256: "1731ef65936e9d9b0ece62189d6bf01ce53d0de7bf3533e684453a6c043a0348"
-etag: "sha256-dcdccb4eb19bae213a8d323a07c8c0b819228ba6ec354f88b861a9a187a94c60"
+mirror_sha256: "a9529cf9d28f08e8d4128aba9eae89c6159d4ad04a3f6518ac55fc8f461774e4"
+etag: "sha256-fd966dc9698bbf7c074b3c0e193d7414e4e40f36e60d1dbac89d79bc5d136de8"
 ---
 > 구현 상태: 구현됨 (`system.maintenance`·`auth.refreshed` 는 비채택) · 상위: [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md)
 
@@ -51,7 +51,7 @@ etag: "sha256-dcdccb4eb19bae213a8d323a07c8c0b819228ba6ec354f88b861a9a187a94c60"
 
 | 이벤트 | payload | 설명 |
 |-------------|---------|------|
-| `notification.new` | `{ id, type, title, message, resourceType, resourceId, approvalRequestId? }` | 새 인앱 알림(적재 직후 바로 보낸다). `approvalRequestId` 는 승인 요청 ID 이고 `sop_approval_requested` 알림에만 싣는다([SOP 승인 요청 — 데이터 모델과 API 「알림」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#알림)) |
+| `notification.new` | `{ id, type, title, message, resourceType, resourceId, approvalRequestId?, messageCode?, messageParams? }` | 새 인앱 알림(적재 직후 바로 보낸다). `approvalRequestId` 는 승인 요청 ID 이고 `sop_approval_requested` 알림에만 싣는다([SOP 승인 요청 — 데이터 모델과 API 「알림」](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#알림)). `messageCode` 와 `messageParams` 는 문구 코드와 끼울 값이고 초대 알림에만 싣는다([알림 「화면 문구」](../CLE-OBS/CLE-OBS-NOTIFY-INBOX.md#화면-문구)) |
 
 ## 6. 시스템 이벤트
 

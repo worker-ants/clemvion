@@ -54,6 +54,7 @@ import { CreateTeamWorkspaceDialog } from "@/components/workspace/create-team-wo
 import { Logo, LogoMark } from "@/components/ui/logo";
 import { useT, type TranslationKey } from "@/lib/i18n";
 import { notificationHref } from "@/lib/notifications/href";
+import { notificationText } from "@/lib/notifications/text";
 import {
   filterNotifications,
   FILTER_CHIPS,
@@ -301,6 +302,8 @@ export function Sidebar() {
         resourceType?: string | null;
         resourceId?: string | null;
         approvalRequestId?: string | null;
+        messageCode?: string | null;
+        messageParams?: Record<string, string | number> | null;
         type?: string;
       }>;
     },
@@ -614,6 +617,7 @@ export function Sidebar() {
               ) : (
                 visibleNotifications.map((notif) => {
                   const isUnread = !notif.isRead;
+                  const text = notificationText(notif, t);
                   return (
                     <div
                       key={notif.id}
@@ -639,10 +643,10 @@ export function Sidebar() {
                           className="block w-full cursor-pointer text-left"
                         >
                           <p className="pr-12 text-sm font-medium">
-                            {notif.title}
+                            {text.title}
                           </p>
                           <p className="pr-12 text-xs text-[hsl(var(--muted-foreground))]">
-                            {notif.message}
+                            {text.message}
                           </p>
                           <time
                             dateTime={notif.createdAt}

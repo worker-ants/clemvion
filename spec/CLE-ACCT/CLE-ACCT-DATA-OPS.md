@@ -2,19 +2,19 @@
 id: "CLE-ACCT-DATA-OPS"
 title: "계정과 워크스페이스 데이터 흐름 — 테이블 쓰기 · 배치 · 외부 의존"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ACCT-DATA"
 ancestors: ["CLE-VISION", "CLE-ACCT", "CLE-ACCT-DATA"]
 area: "CLE-ACCT"
-content_hash: "b5e289087c71f3ccda7eb0cfc1976ed50029fbc04424b4ef6f0a644beb8b1493"
+content_hash: "69d25c791af8ac4ab4814db07c26899060d4d117b38583e9db5317606e413396"
 read_as: "approved_fallback"
-task: "CLE-T-WYJEAQ"
+task: "CLE-T-8K4MG5"
 source_paths: []
-mirror_sha256: "bf01734ca14a85e855d177bc990f2cc29a424ac299bb37f2c02dcc826950d35a"
-etag: "sha256-0046c80afe1ccbef733df727f832dac39fe4478b3c68aa5311e91efbf4c64761"
+mirror_sha256: "5681562a5db593e5d634b9774682247dc11ea889f1f67123a3d8aa72a65efaf3"
+etag: "sha256-8fe86c57489c5a9558749fd9c734620a4fdfc2d24710396fb212314737798366"
 ---
 ## 개요
 
@@ -27,6 +27,7 @@ etag: "sha256-0046c80afe1ccbef733df727f832dac39fe4478b3c68aa5311e91efbf4c64761"
 | 테이블 | 흐름 | 읽기·쓰기 컬럼 | 인덱스·제약 |
 | --- | --- | --- | --- |
 | `user` | 가입 | INSERT `email, password_hash, name, locale, theme, email_verify_token, email_verify_expires_at, created_at` | `email UNIQUE`(V001) |
+| `user` | 가입 인증 메일 발송 실패 | DELETE. 조건은 방금 만든 행의 `id`, `email_verified = false`, 이번에 저장한 `email_verify_token` 해시이고 `workspace_member` 행이 없어야 한다. 그 사용자의 `login_history` 행도 CASCADE 로 지워진다([가입 처리](CLE-ACCT-SIGNIN-SIGNUP.md#가입-처리)) | 없음 |
 | `user` | 프로필 수정 | UPDATE `name, avatar_url, locale, theme`. `theme` 이 `light`·`dark`·`system` 밖이면 API 가 먼저 400 `VALIDATION_ERROR` 로 막는다 | `chk_user_theme` |
 | `user` | 로그인 실패 | UPDATE `login_attempts, locked_until` | 없음 |
 | `user` | OAuth 첫 연결 | UPDATE `oauth_provider, oauth_provider_id, email_verified, avatar_url`(`oauth_provider IS NULL` 조건부). 이메일 인증 전 계정이면 같은 조건부 UPDATE 에 `email_verified = false` 조건을 더하고 `password_hash, password_reset_token, password_reset_expires_at, email_verify_token, email_verify_expires_at` 를 NULL 로 비운다. 순서와 로그인 세션 폐기는 [인증 흐름 「소셜 로그인」](CLE-ACCT-DATA-AUTH.md#소셜-로그인) | 없음 |
@@ -120,7 +121,7 @@ BullMQ 내부 키 말고 이 영역이 직접 만드는 Redis 키에는 Passkey 
 
 STARTTLS 를 지원하지 않는 SMTP 서버로 보내던 배포는 이 결정 뒤 발송이 실패하므로 `MAIL_REQUIRE_TLS=false` 를 명시해야 한다. 이 실패(nodemailer 코드 `ETLS`)는 일시적인 실패가 아니라 설정을 고칠 때까지 모든 발송에서 난다. 실패가 드러나는 방식은 메일마다 다르고 기존 발송 실패 규칙을 그대로 따른다.
 
-- 가입 인증 메일과 이메일 변경 확인 메일은 요청이 에러로 끝난다. 가입은 미인증 사용자 행이 남아 인증 메일 재발송으로 복구한다. 이메일 변경은 [가입과 로그인](CLE-ACCT-SIGNIN.md) 이 정한 대로 대기 중 변경 정보를 지운다.
+- 가입 인증 메일과 이메일 변경 확인 메일은 요청이 에러로 끝난다. 가입은 방금 만든 미인증 사용자 행을 지우므로(2027-01-01 부터, [근거](CLE-ACCT-SIGNIN-SIGNUP.md#가입-인증-메일-발송이-실패하면-방금-만든-계정을-지운다)) 같은 이메일로 다시 가입한다. 삭제까지 실패하면 행이 남아 인증 메일 재발송으로 복구한다([가입 처리](CLE-ACCT-SIGNIN-SIGNUP.md#가입-처리)). 이메일 변경은 [가입과 로그인](CLE-ACCT-SIGNIN.md) 이 정한 대로 대기 중 변경 정보를 지운다.
 - 비밀번호 재설정, 초대, 이메일 변경 통지, 알림 메일은 사용자에게 드러나지 않고 서버 로그에만 남는다. 알림 메일은 `email_sent_at` 이 비어 있다.
 
 배포 뒤에는 `Failed to send … email` 로그의 stack 에 `Error upgrading connection with STARTTLS` 가 있는지 본다. `ETLS` 는 에러 객체의 코드라 로그 문자열에는 나오지 않는다. `console` 전송(로컬, e2e)은 SMTP 를 쓰지 않아 영향이 없다.

@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-INDEX"
 title: "데이터 모델 개요 — 인덱스 전략"
 type: "design"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "d021645d8b2f23659d31dbb4cbe08de896f4c7106994d82ad5f44297d1a7c338"
+content_hash: "e950b7e962f1abafad99ebda71f0bc811bc72615d2cf5069e44f4d4eebc6b5c8"
 read_as: "approved_fallback"
-task: "CLE-T-C2K9RD"
+task: "CLE-T-8K4MG5"
 source_paths: []
-mirror_sha256: "06821ebae2e35624bffbe73df68ebee0312958f6b647df5b5fc137d9d9219969"
-etag: "sha256-2d226cad3f3e9cfbfee0826d345ec49cf0381e94a3bbce09e0cabe37ec25f52f"
+mirror_sha256: "5e855010f120e9161f87e5c863140960422c053c7c0c61bf5bd0f493246fdf8f"
+etag: "sha256-6dfc4c24c17c11bc3fffc057c17a95430c90aed20cdd39ed03d552d0d67e264b"
 ---
 ## 개요
 
@@ -219,7 +219,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 | `folder` | 폴더 삭제. 하위 폴더는 `parent_id` CASCADE 로 연쇄 | 관리 동작 |
 | `workflow` · `auth_config` · `model_config` · `integration` | 각자의 삭제 | 관리 동작 |
 | `workspace` | 워크스페이스 삭제 | 워크스페이스당 한 번 |
-| `user` | 없다. «탈퇴» 는 워크스페이스 멤버십 삭제다 | — |
+| `user` | [인증 메일 발송 실패](../CLE-ACCT/CLE-ACCT-SIGNIN-SIGNUP.md#가입-처리). «탈퇴» 는 멤버십 삭제다 | 드물다 |
 
 실측(PostgreSQL 18, V001~V120. 워크스페이스 W 개마다 워크플로우 10(노드 10·연결선 9·트리거 1)·폴더 10·인증 설정 5·모델 설정 3·지식 저장소 5·LLM 로그 200·어시스턴트 세션 10. 새로 만든 데이터, 워밍 뒤 1회):
 
@@ -242,7 +242,7 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
   - **나.** 자식이 설정 수가 아니라 사용량으로 자란다: `llm_usage_log.llm_config_id`(보존 정리 없음), `workflow_assistant_session.llm_config_id`(자동 정리 없음).
   - **다.** 위 조회 경로 다섯.
 - **두지 않는다**
-  - **라.** 부모를 지우는 앱 경로가 없다: `user` 를 가리키는 FK(당시 13개). 그중 NO ACTION 여섯은 참조 행이 있는 사용자의 삭제를 거부한다. 사용자 삭제를 더하는 변경은 이 FK 들의 처분부터 다시 정해야 한다.
+  - **라.** 부모를 지우는 앱 경로가 없었다: `user` 를 가리키는 FK(당시 13개). 그중 NO ACTION 여섯은 참조 행이 있으면 삭제를 거부한다. 가입 실패 때만 한 행을 지워 처분은 그대로다. 사용자 삭제를 더하면 다시 정한다.
   - **마.** 10분 만료 일시 행: `integration_oauth_state`·`integration_oauth_preview` 의 FK 셋(호출당 0.1 ms 미만).
   - **바.** 설정 테이블을 한 동작에서 한 번 훑고 조회 경로가 없다: `knowledge_base` 의 모델 설정 FK 넷(각 2.2~3.5 ms), `alert_rule.workflow_id`(1.2~1.3 ms).
 - **지금의 수**: 위 셈은 2026-09-18(V120) 기준이다. V178 까지 같은 방법으로 세면 서른둘이고 모두 두지 않는 쪽이다(«라» 23, «마» 3, «바» 6). «바» 에 `alert_rule.procedure_book_id`(V162), «라» 에 SOP 에이전트 테이블의 사용자 참조 열하나가 들었다. `notification.user_id` 는 V158 인덱스가 생겨 빠졌다.

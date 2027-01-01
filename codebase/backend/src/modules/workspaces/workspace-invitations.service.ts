@@ -24,11 +24,13 @@ import {
 } from './entities/workspace-invitation.entity';
 import { Workspace } from './entities/workspace.entity';
 import { WorkspaceMember } from './entities/workspace-member.entity';
+import { WORKSPACE_ERROR_BODIES } from './workspace-error-bodies';
 import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { normalizeEmail } from '../users/utils/normalize-email';
 import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { NOTIFICATION_MESSAGE_CODES } from '../notifications/notification-message-codes';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { AUDIT_ACTIONS } from '../audit-logs/audit-action.const';
 import {
@@ -55,12 +57,11 @@ function generateToken(): string {
 /**
  * 초대가 없거나 로그인 사용자의 초대가 아닐 때의 404 `invitation_not_found`. 본인 초대 경로는 형식이 틀린 초대 id 와
  * 남의 초대 id 를 같은 응답으로 돌려줘야 하므로 컨트롤러의 `ParseUUIDPipe` 예외와 서비스가 이 함수 하나를 쓴다.
- * 토큰 경로의 404(`assertTokenUsable`)는 같은 코드에 다른 메시지(초대 토큰이 유효하지 않습니다)를 쓴다.
+ * 토큰 경로의 404(`assertTokenUsable`)도 같은 본문을 쓴다.
  */
 export function invitationNotFoundException(): NotFoundException {
   return new NotFoundException({
-    code: 'invitation_not_found',
-    message: 'Invitation not found.',
+    ...WORKSPACE_ERROR_BODIES.invitationNotFound,
   });
 }
 
@@ -115,8 +116,7 @@ export class WorkspaceInvitationsService {
     });
     if (!workspace) {
       throw new NotFoundException({
-        code: 'workspace_not_found',
-        message: 'Workspace not found.',
+        ...WORKSPACE_ERROR_BODIES.invitationWorkspaceNotFound,
       });
     }
     if (workspace.type !== 'team') {
@@ -236,7 +236,8 @@ export class WorkspaceInvitationsService {
    * record 의 이메일 발송을 켜면 토큰 없는 범용 알림 이메일이 중복 발송된다(§Rationale
    * "team_invite 채널 — 이메일 중복 회피"). 따라서 알림 record 는 벨(in_app)만 담당하고
    * 이메일은 초대 링크 이메일 1통으로 일원화한다. §5.1 "팀 초대=인앱+이메일"의 이메일은
-   * 이 초대 링크 이메일로 충족된다. **best-effort** — 발사 실패가 초대 생성을 되돌리면
+   * 이 초대 링크 이메일로 충족된다. 벨의 문구는 화면이 문구 코드로 현재 언어를 고르고 `title` · `message` 는 영문
+   * 원문이다(CLE-OBS-NOTIFY-INBOX 「화면 문구」). **best-effort** — 발사 실패가 초대 생성을 되돌리면
    * 안 되므로 삼킨다.
    */
   private async dispatchTeamInviteNotification(
@@ -251,8 +252,17 @@ export class WorkspaceInvitationsService {
         workspaceId,
         userId,
         type: 'team_invite',
-        title: '워크스페이스 초대',
-        message: `${inviterName ?? '관리자'}님이 "${workspaceName}" 워크스페이스에 초대했어요.`,
+        title: 'Workspace invitation',
+        message: `${inviterName ?? 'An admin'} invited you to the "${workspaceName}" workspace.`,
+        ...(inviterName === null
+          ? {
+              messageCode: NOTIFICATION_MESSAGE_CODES.teamInviteWithoutInviter,
+              messageParams: { workspaceName },
+            }
+          : {
+              messageCode: NOTIFICATION_MESSAGE_CODES.teamInviteWithInviter,
+              messageParams: { inviterName, workspaceName },
+            }),
         resourceType: 'workspace_invitation',
         resourceId: invitationId,
         channel: 'in_app',
@@ -285,8 +295,7 @@ export class WorkspaceInvitationsService {
     }
     if (invitation.acceptedAt) {
       throw new ConflictException({
-        code: 'invitation_already_accepted',
-        message: 'This invitation has already been accepted.',
+        ...WORKSPACE_ERROR_BODIES.invitationAlreadyAccepted,
       });
     }
 
@@ -301,8 +310,7 @@ export class WorkspaceInvitationsService {
     ]);
     if (!workspace) {
       throw new NotFoundException({
-        code: 'workspace_not_found',
-        message: 'Workspace not found.',
+        ...WORKSPACE_ERROR_BODIES.invitationWorkspaceNotFound,
       });
     }
     await this.dispatchEmail(
@@ -457,8 +465,7 @@ export class WorkspaceInvitationsService {
     }
     if (invitation.acceptedAt) {
       throw new ConflictException({
-        code: 'invitation_already_accepted',
-        message: 'This invitation has already been accepted.',
+        ...WORKSPACE_ERROR_BODIES.invitationAlreadyAccepted,
       });
     }
     await this.invitationRepository.remove(invitation);
@@ -495,8 +502,7 @@ export class WorkspaceInvitationsService {
       .execute();
     if (!update.affected) {
       throw new GoneException({
-        code: 'invitation_already_used',
-        message: 'This invitation has already been used.',
+        ...WORKSPACE_ERROR_BODIES.invitationAlreadyUsed,
       });
     }
 
@@ -556,8 +562,7 @@ export class WorkspaceInvitationsService {
       // Defensive: workspace deleted while invitation still pending. Surface as
       // 404 rather than returning a meaningless empty workspaceName.
       throw new NotFoundException({
-        code: 'workspace_not_found',
-        message: 'Workspace not found.',
+        ...WORKSPACE_ERROR_BODIES.invitationWorkspaceNotFound,
       });
     }
 
@@ -604,14 +609,12 @@ export class WorkspaceInvitationsService {
   ): asserts invitation is WorkspaceInvitation {
     if (!invitation) {
       throw new NotFoundException({
-        code: 'invitation_not_found',
-        message: 'Invitation not found.',
+        ...WORKSPACE_ERROR_BODIES.invitationNotFound,
       });
     }
     if (invitation.acceptedAt) {
       throw new GoneException({
-        code: 'invitation_already_used',
-        message: 'This invitation has already been used.',
+        ...WORKSPACE_ERROR_BODIES.invitationAlreadyUsed,
       });
     }
     if (invitation.expiresAt.getTime() < Date.now()) {

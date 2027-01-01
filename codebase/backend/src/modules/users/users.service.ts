@@ -261,6 +261,35 @@ export class UsersService {
     return this.userRepository.save(user);
   }
 
+  // 근거: [가입 처리](CLE-ACCT-SIGNIN-SIGNUP#가입-처리)
+  /**
+   * 인증 메일 발송이 실패한 가입의 사용자 행을 지운다. 이메일 인증 전이고 가입 때 저장한 토큰 해시가 그대로이며
+   * 워크스페이스 멤버가 아닌 행만 지운다. 그사이 인증 메일을 다시 보냈거나 소셜 로그인으로 연결한 계정, 관리자가
+   * 멤버로 추가한 계정은 조건에 맞지 않아 남는다.
+   *
+   * @returns 지웠으면 `true`.
+   */
+  async deleteUnverifiedSignup(
+    id: string,
+    emailVerifyTokenHash: string,
+  ): Promise<boolean> {
+    const result = await this.userRepository
+      .createQueryBuilder()
+      .delete()
+      .where({
+        id,
+        emailVerified: false,
+        emailVerifyToken: emailVerifyTokenHash,
+      })
+      .andWhere(
+        `NOT EXISTS (
+          SELECT 1 FROM "workspace_member" wm WHERE wm."user_id" = "user"."id"
+        )`,
+      )
+      .execute();
+    return (result.affected ?? 0) > 0;
+  }
+
   /**
    * 부분 갱신. `avatarUrl` 이 페이로드에 있으면 **옛 S3 객체도 정리**한다.
    *
@@ -304,7 +333,8 @@ export class UsersService {
    *   추가하려면 forgot-password → reset-password 경로를 쓴다 (CLE-ACCT-SIGNIN 「비밀번호 재설정」)
    * @throws UnauthorizedException `PASSWORD_INVALID` — 현재 비밀번호 불일치
    *   두 코드의 SoT 는 `PASSWORD_VERIFY_CODES` 다 — 발행처 열거는 그 JSDoc 이 소유한다
-   *   (여기서 다시 세면 갈릴 자리를 하나 더 만든다).
+   *   (여기서 다시 세면 갈릴 자리를 하나 더 만든다). `PASSWORD_INVALID` 본문은 `AUTH_ERROR_BODIES.passwordInvalid` 를,
+   *   `PASSWORD_REQUIRED` 메시지는 이 메서드의 문구를 쓴다.
    * @throws BadRequestException — 새 비밀번호 강도 정책 위반(`validatePasswordStrength`)
    */
   async changePassword(

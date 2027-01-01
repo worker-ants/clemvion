@@ -59,6 +59,10 @@ describe('findKoreanMessages 판정', () => {
       'class-validator 옵션의 message',
       `class D { @Equals(true, { message: '동의해야 합니다.' }) a!: boolean; }`,
     ],
+    [
+      '인앱 알림 notify 의 message(CLE-T-18ZV7W)',
+      "await this.notificationsService.notify({ type: 'x', title: 'Invite', message: `${name}님이 초대했어요.` });",
+    ],
   ])('%s 는 잡는다', (_label, source) => {
     expect(findKoreanMessages(source)).toHaveLength(1);
   });
@@ -85,10 +89,6 @@ describe('findKoreanMessages 판정', () => {
     [
       '영문 응답 문구',
       `throw new BadRequestException({ code: 'X', message: 'Invalid.' });`,
-    ],
-    [
-      '인앱 알림 notify 의 message(CLE-T-MBMPX5)',
-      "await this.notificationsService.notify({ type: 'x', title: '초대', message: `${name}님이 초대했어요.` });",
     ],
   ])('%s 는 잡지 않는다', (_label, source) => {
     expect(findKoreanMessages(source)).toEqual([]);

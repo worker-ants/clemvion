@@ -1,0 +1,7 @@
+{
+  "$comment": "화면이 현재 언어로 문구를 고르는 알림의 문구 코드(CLE-OBS-NOTIFY-INBOX 「화면 문구」). codes 의 키는 서버가 저장하는 코드이고 값은 문구에 끼울 값의 이름이다. 서버가 저장하는 값과 화면의 사전 문구가 같은 이름을 써야 한다.",
+  "codes": {
+    "team-invite:with-inviter": ["inviterName", "workspaceName"],
+    "team-invite:without-inviter": ["workspaceName"]
+  }
+}
