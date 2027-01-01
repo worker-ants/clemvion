@@ -94,4 +94,16 @@ describe("usePageParam", () => {
     act(() => result.current.setPage(1));
     expect(mockReplace).toHaveBeenCalledExactlyOnceWith("/workflows");
   });
+
+  it("2페이지로 갔다가 주소가 1페이지로 돌아온 뒤에는 setPage(1) 이 주소를 건드리지 않는다", () => {
+    const { result, rerender } = renderHook(() => usePageParam());
+    act(() => result.current.setPage(2));
+    currentSearchParams = new URLSearchParams("page=2");
+    rerender();
+    currentSearchParams = new URLSearchParams();
+    rerender();
+    mockReplace.mockClear();
+    act(() => result.current.setPage(1));
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
 });
