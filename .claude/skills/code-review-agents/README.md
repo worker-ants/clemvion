@@ -159,12 +159,20 @@
       "name": "security",
       "subagent_type": "security-reviewer",
       "prompt_file": "/abs/.../_prompts/security.md",
-      "output_file": "/abs/.../security.md"
+      "output_file": "/abs/.../security.md",
+      "read_pages": 4,                     // prompt_file 의 쪽 수
+      "read_files": 1                      // 프롬프트에 다 못 실어 직접 읽어야 하는 파일 수
     },
     // ... 13 entries
   ],
+  "read_checks": {                         // 디스크 판정이 대조하는 값 (reviewer 별)
+    "security": {
+      "pages": [{"offset": 1, "limit": 900, "code": "1a2b3c4d"}],  // 쪽마다 하나
+      "direct_files": ["path/to/big.py"]
+    }
+  },
   "agents_pending": ["security", "..."],
-  "agents_success": [],                   // 디스크의 리포트 파일에서 매번 재도출됨
+  "agents_success": [],                   // 디스크의 리포트 파일에서 매번 재도출됨 (다 읽은 리포트만)
   "agents_fatal": [],                     // `_fatal/<name>` sentinel 과 합집합으로 재도출됨
   "agent_history": {
     "security": [
@@ -200,6 +208,12 @@ main 은 매 사이클마다 위 JSON 을 Read → 갱신 → Write 한다.
 > 합집합인 이유는 이 sentinel 이전에 커밋된 세션엔 `_fatal/` 이 아예 없기 때문이다 —
 > sentinel 만 신뢰하면 그 세션들의 fatal 이 전부 사라진다. 그 대가로 "sentinel 없음" 이
 > "해제됨" 의 증거가 되지 못한다.
+
+## 읽기 확인
+
+프롬프트는 `Read` 한 번에 들어가는 쪽으로 나뉘고 쪽 끝마다 확인 코드가 있다. 리포트는 끝의 `### 읽기 확인` 절에 쪽별 코드를 옮겨 적고, 직접 읽은 파일마다 `직접 읽음: <경로>` 를 적는다. 덜 읽은 리포트는 파일이 있어도 완료로 세지 않는다(`--verify-coverage`, `--summary-state`, 제출 도구). Workflow 는 덜 읽은 reviewer 를 한 번 더 돌리고 그때도 남으면 `unfinished` · `incomplete_read` 로 돌려준다. Agent tool 로 직접 fan-out 해도 같은 절이 필요하며, 안내는 프롬프트 머리의 「읽기 계획」에 있다. 규칙의 정본은 `.claude/_shared/read_checks.py` 다.
+
+직접 읽어야 하는 파일이 20개를 넘는 reviewer 가 있으면 `--prepare` 가 stderr 로 경고한다. 이때는 changeset 을 나눠 다시 준비한다.
 
 ## sub-agent return contract
 
