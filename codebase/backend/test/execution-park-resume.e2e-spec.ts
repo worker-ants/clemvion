@@ -686,6 +686,177 @@ describe('Execution park → cold rehydration resume (e2e, PR-B1)', () => {
     );
     expect(doneRow.rows[0]?.resume_call_stack ?? null).toBeNull();
   }, 90_000);
+
+  // REQ-SUBWF-012 (CLE-NODE-SUBWF-TIMEOUT) — 동기 호출의 시간 한도는 실제로 돈 시간으로 재고 입력을 기다린 시간은
+  // 뺀다. 한도는 5초다. 입력을 5초 넘게 기다려도 끊기지 않고, 두 구간(2초 · 4초)은 각각 한도 안이지만 더하면 넘는다.
+  it('동기 호출의 시간 한도는 기다린 시간을 빼고 구간마다 더해서 세며, 넘기면 호출 노드의 에러 포트로 나간다', async () => {
+    const TIMEOUT_SEC = 5;
+    const node = (
+      label: string,
+      type: string,
+      category: string,
+      config?: Record<string, unknown>,
+    ): CanvasNode => ({
+      id: randomUUID(),
+      type,
+      category,
+      label,
+      positionX: 0,
+      positionY: 0,
+      config,
+    });
+    const form = (label: string) =>
+      node(label, 'form', 'presentation', {
+        title: label,
+        fields: [{ name: 'note', type: 'text', label: 'Note' }],
+      });
+    /** `ms` 동안 도는 Code 노드. 중단 신호를 보지 않고 끝까지 돈다. */
+    const busy = (label: string, ms: number) =>
+      node(label, 'code', 'data', {
+        language: 'javascript',
+        code: `const end = Date.now() + ${ms}; while (Date.now() < end) {} return { ok: true };`,
+        timeout: 20,
+      });
+    const edge = (
+      source: CanvasNode,
+      sourcePort: string,
+      target: CanvasNode,
+    ): CanvasEdge => ({
+      sourceNodeId: source.id,
+      sourcePort,
+      targetNodeId: target.id,
+      targetPort: 'in',
+    });
+
+    // 하위: 시작 → 폼1 → 2초 → 폼2 → 4초 → 꼬리
+    const subWorkflowId = await createWorkflow();
+    const subTrigger = node('Sub Start', MANUAL_TRIGGER_TYPE, 'trigger');
+    const form1 = form('First Form');
+    const work1 = busy('Work One', 2_000);
+    const form2 = form('Second Form');
+    const work2 = busy('Work Two', 4_000);
+    const tail = busy('Tail', 0);
+    await saveCanvas(
+      subWorkflowId,
+      [subTrigger, form1, work1, form2, work2, tail],
+      [
+        edge(subTrigger, 'out', form1),
+        edge(form1, 'out', work1),
+        edge(work1, 'success', form2),
+        edge(form2, 'out', work2),
+        edge(work2, 'success', tail),
+      ],
+    );
+    // 상위: 시작 → 호출 ─out→ 성공 쪽, └error→ 에러 쪽
+    const parentWorkflowId = await createWorkflow();
+    const parentTrigger = node('Parent Start', MANUAL_TRIGGER_TYPE, 'trigger');
+    const call = node('Call Sub', 'workflow', 'flow', {
+      workflowId: subWorkflowId,
+      mode: 'sync',
+      timeout: TIMEOUT_SEC,
+    });
+    const onSuccess = busy('On Success', 0);
+    const onError = busy('On Error', 0);
+    await saveCanvas(
+      parentWorkflowId,
+      [parentTrigger, call, onSuccess, onError],
+      [
+        edge(parentTrigger, 'out', call),
+        edge(call, 'out', onSuccess),
+        edge(call, 'error', onError),
+      ],
+    );
+
+    const execRes = await request(BASE_URL)
+      .post(`/api/workflows/${parentWorkflowId}/execute`)
+      .set(authHeader())
+      .set('X-Workspace-Id', workspaceId)
+      .send({});
+    expect(execRes.status).toBe(202);
+    const executionId = (execRes.body.data as { executionId: string })
+      .executionId;
+
+    const rowsOf = async (target: CanvasNode) =>
+      (
+        await db.query(
+          `SELECT status, output_data FROM node_execution
+             WHERE execution_id = $1 AND node_id = $2`,
+          [executionId, target.id],
+        )
+      ).rows as Array<{ status: string; output_data: unknown }>;
+    /** `target` 에서 기다릴 때까지 기다렸다가 저장된 호출 프레임을 돌려준다. */
+    const parkedFrameAt = async (target: CanvasNode) => {
+      const start = Date.now();
+      while (Date.now() - start < 20_000) {
+        const { rows } = await db.query(
+          `SELECT e.resume_call_stack FROM execution e
+             JOIN node_execution n ON n.execution_id = e.id
+             WHERE e.id = $1 AND n.node_id = $2
+               AND e.status = 'waiting_for_input'
+               AND n.status = 'waiting_for_input'`,
+          [executionId, target.id],
+        );
+        if (rows.length > 0) {
+          const { frames } = rows[0].resume_call_stack as {
+            frames: Array<{ timeoutMs: number; activeRunningMs: number }>;
+          };
+          expect(frames).toHaveLength(1);
+          return frames[0];
+        }
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      throw new Error(
+        `${target.label} 에서 기다리지 않는다 (execution=${executionId})`,
+      );
+    };
+    const submitForm = async (note: string) => {
+      const res = await request(BASE_URL)
+        .post(`/api/executions/${executionId}/continue`)
+        .set(authHeader())
+        .set('X-Workspace-Id', workspaceId)
+        .send({ formData: { note } });
+      expect([200, 202]).toContain(res.status);
+    };
+
+    // 1. 첫 대기: 호출 프레임에 한도와 지금까지 돈 시간이 남는다.
+    const first = await parkedFrameAt(form1);
+    expect(first.timeoutMs).toBe(TIMEOUT_SEC * 1000);
+    expect(first.activeRunningMs).toBeGreaterThanOrEqual(0);
+
+    // 2. 한도보다 오래 기다린 뒤 입력한다. 기다린 시간을 셌다면 여기서 끊긴다.
+    await new Promise((r) => setTimeout(r, TIMEOUT_SEC * 1000 + 500));
+    await submitForm('one');
+    const second = await parkedFrameAt(form2);
+    expect(second.timeoutMs).toBe(TIMEOUT_SEC * 1000);
+    expect(second.activeRunningMs).toBeGreaterThanOrEqual(
+      first.activeRunningMs + 2_000,
+    );
+    expect(second.activeRunningMs).toBeLessThan(TIMEOUT_SEC * 1000);
+
+    // 3. 두 번째 구간에서 더한 시간이 한도를 넘는다.
+    await submitForm('two');
+    const finalStatus = await poll(
+      executionId,
+      (s) => TERMINAL_STATUSES.includes(s as never),
+      30_000,
+    );
+
+    expect(finalStatus).toBe('completed');
+    // 받은 입력은 처리했고 도는 노드는 끝까지 돌았다. 그다음 노드 경계에서 끝난다.
+    expect((await rowsOf(form2))[0]?.status).toBe('completed');
+    expect((await rowsOf(work2))[0]?.status).toBe('completed');
+    expect(await rowsOf(tail)).toEqual([]);
+    const [callRow] = await rowsOf(call);
+    expect(callRow).toMatchObject({
+      status: 'failed',
+      output_data: {
+        port: 'error',
+        output: { error: { code: 'SUB_WORKFLOW_TIMEOUT' } },
+      },
+    });
+    expect((await rowsOf(onError))[0]?.status).toBe('completed');
+    expect(await rowsOf(onSuccess)).toEqual([]);
+  }, 120_000);
 });
 
 /**

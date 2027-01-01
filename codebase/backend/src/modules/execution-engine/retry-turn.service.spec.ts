@@ -1531,6 +1531,9 @@ describe('RetryTurnService', () => {
               workflowId: 'wf-sub',
               invokerNodeId: 'n-call',
               recursionDepth: 3,
+              // 호출 노드에 한도 설정이 없어 기본값이고, 재시도는 0 부터 센다.
+              timeoutMs: 300_000,
+              activeRunningMs: 0,
             },
           ],
         ]);
@@ -1555,7 +1558,13 @@ describe('RetryTurnService', () => {
         await service.applyRetryLastTurn(EXEC, SPAWNED_ID);
 
         expect(drivenFrames()).toEqual([
-          [{ workflowId: 'wf-1', invokerNodeId: 'n-call', recursionDepth: 1 }],
+          [
+            expect.objectContaining({
+              workflowId: 'wf-1',
+              invokerNodeId: 'n-call',
+              recursionDepth: 1,
+            }),
+          ],
         ]);
         expect(mockDriver.loadAndBuildGraph).not.toHaveBeenCalled();
       });

@@ -1,6 +1,7 @@
 import type { ResumeCallStackFrame } from '../../shared/execution-resume/resume-call-stack.types';
 import type { ExecutionContext } from '../../nodes/core/node-handler.interface';
 import { NODE_TYPES } from '../../nodes/core/node-types.constants';
+import { syncTimeoutMs } from '../../nodes/flow/workflow/workflow.handler';
 import type { Execution } from '../executions/entities/execution.entity';
 import type { NodeExecution } from '../node-executions/entities/node-execution.entity';
 import type { Node } from '../nodes/entities/node.entity';
@@ -93,16 +94,23 @@ export function withCallDepth<T>(
  * 호출 경로를 엔진이 재개할 때 쓰는 호출 스택으로 바꾼다. `executeInline` 이 서브 워크플로우에 들어갈 때마다 쌓는
  * 값(`context._callStack`)과 같아야 한다. 어긋나면 재시도한 턴이 다시 대기한 뒤의 재개가 다른 자리로 들어간다.
  * `execution-engine.service.retry-sub-workflow.spec.ts` 가 두 값을 대조한다.
+ *
+ * 재시도는 호출마다 새 시도라 시간 한도는 지금 노드 설정으로 정하고 누적 실행 시간은 0 에서 시작한다
+ * (CLE-NODE-SUBWF-TIMEOUT 「마지막 턴 재시도」).
  */
 export function callPathFrames(
   execution: Pick<Execution, 'recursionDepth'>,
   node: Pick<Node, 'workflowId'>,
   callPath: ReadonlyArray<NodeRow>,
 ): ResumeCallStackFrame[] {
-  return callPath.map(({ node: caller }, i) => ({
-    // 호출 노드의 다음 칸이 부른 워크플로우다. 맨 안쪽 호출은 재시도할 노드가 든 워크플로우를 불렀다.
-    workflowId: (callPath[i + 1]?.node ?? node).workflowId,
-    invokerNodeId: caller.id,
-    recursionDepth: execution.recursionDepth + i + 1,
-  }));
+  return callPath.map(({ node: caller }, i) => {
+    const timeoutMs = syncTimeoutMs(caller.config?.timeout);
+    return {
+      // 호출 노드의 다음 칸이 부른 워크플로우다. 맨 안쪽 호출은 재시도할 노드가 든 워크플로우를 불렀다.
+      workflowId: (callPath[i + 1]?.node ?? node).workflowId,
+      invokerNodeId: caller.id,
+      recursionDepth: execution.recursionDepth + i + 1,
+      ...(timeoutMs > 0 ? { timeoutMs, activeRunningMs: 0 } : {}),
+    };
+  });
 }
