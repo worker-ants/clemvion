@@ -51,7 +51,7 @@ STATUS=<success|rate_limit|network|fatal> ITEMS=<resolved>/<total> E2E=<pass|fai
 | `no` | 모든 항목 처리 + e2e 통과 + spec 변경 0건 | 처분 기록 + 사용자에게 1-2문장 보고 + 종료 |
 | `spec` | spec 관련 항목 있음 (spec 결함 **또는 SPEC-DRIFT**) — 제안 파일만 작성 후 main 으로 위임 | 제안대로 NERV 스펙 초안 · `/consistency-check --spec` → BLOCK:NO 면 그 발견을 `spec_change` 로 처분. 초안을 못 쓰면 `escalated`(spec) |
 | `user-decision` | 발견이 "사용자 결정 필요" 를 시사, critical 을 낮춰야 함, lint · unit 3회 실패 | 사용자에게 묻는다 |
-| `infra` | docker daemon 미동작, 디스크 부족 등 환경 차단. 또는 앞서 띄운 e2e 가 아직 도는 중(`e2e_running`, §4) | `_resolution_state.json` 의 `e2e_running` 으로 가른다. `null` 이면 환경 차단이다. 사용자에게 묻고 환경 복구를 안내한다. 값이 있으면 e2e 가 도는 중이라 묻지 않는다. `started_at` 에서 10분 뒤(`output_path` 가 `null` 이면 30분 뒤, 그 시각이 이미 지났으면 지금부터 5분 뒤)에 `ScheduleWakeup` 을 한 번 걸고, 깨어나면 같은 `session_dir` 로 다시 부른다 |
+| `infra` | docker daemon 미동작, 디스크 부족 등 환경 차단. 또는 앞서 띄운 e2e 가 아직 도는 중(`e2e_running`, §4) | `_resolution_state.json` 의 `e2e_running` 으로 가른다. `null` 이면 환경 차단이거나 e2e 가 시간 초과로 끝난 것이다(`_resolution_log.md` 에 적혀 있다). 어느 쪽인지 사용자에게 알리고 어떻게 할지 묻는다. 값이 있으면 e2e 가 도는 중이라 묻지 않는다. `started_at` 에서 10분 뒤(`output_path` 가 `null` 이면 30분 뒤, 그 시각이 이미 지났으면 지금부터 5분 뒤)에 `ScheduleWakeup` 을 한 번 걸고, 깨어나면 같은 `session_dir` 로 다시 부른다. 턴이 끝나면 세션도 끝나는 비대화형 실행은 깨어날 수 없으니 걸지 않고, e2e 결과를 확인하지 못했다고 보고하고 끝낸다 |
 | `e2e-fail-3x` | e2e 3회 연속 실패 | 사용자에게 묻고 부분 처분을 보여 준다 |
 | `sensitive-fix` | DB 마이그레이션·외부 API 계약 변경 등 위험한 자동 수정 | 사용자에게 묻고 변경 사항을 보여 준다 |
 
