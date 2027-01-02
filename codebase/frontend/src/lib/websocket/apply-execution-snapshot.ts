@@ -80,8 +80,7 @@ export function applyExecutionSnapshot(
 
   const store = useExecutionStore.getState();
   const {
-    updateNodeStatus,
-    addNodeResult,
+    applyNodeRows,
     completeExecution,
     failExecution,
     cancelExecution,
@@ -99,44 +98,28 @@ export function applyExecutionSnapshot(
       const bStarted = b.startedAt ?? "";
       return aStarted < bStarted ? -1 : aStarted > bStarted ? 1 : 0;
     });
-    for (const ne of sorted) {
-      const nodeType = ne.node?.type ?? "unknown";
-      const nodeLabel = ne.node?.label ?? ne.nodeId;
-      const incomingStatus = isNodeWaitingForInput(ne)
-        ? "waiting_for_input"
-        : mapNodeStatus(ne.status);
-
-      // status downgrade 차단 — node.completed 가 snapshot 보다 먼저 도착한
-      // race 에서 stale snapshot 이 terminal → running 으로 되돌리지 않게.
-      const currentStatus = useExecutionStore
-        .getState()
-        .nodeStatuses.get(ne.nodeId)?.status;
-      const errorCode = extractNodeErrorCode(ne.error, ne.outputData);
-      if (shouldUpdateStatus(currentStatus, incomingStatus)) {
-        updateNodeStatus(ne.nodeId, {
-          status: incomingStatus,
+    applyNodeRows(
+      sorted.map((ne) => {
+        const nodeType = ne.node?.type ?? "unknown";
+        return {
+          nodeExecutionId: ne.id,
+          parentNodeExecutionId: ne.parentNodeExecutionId ?? undefined,
+          nodeId: ne.nodeId,
+          nodeLabel: ne.node?.label ?? ne.nodeId,
+          nodeType,
+          nodeCategory: getCategoryForType(nodeType),
+          status: isNodeWaitingForInput(ne)
+            ? "waiting_for_input"
+            : mapNodeStatus(ne.status),
           duration: ne.durationMs ?? undefined,
           error: ne.error?.message,
-          errorCode,
-        });
-      }
-
-      addNodeResult({
-        nodeExecutionId: ne.id,
-        parentNodeExecutionId: ne.parentNodeExecutionId ?? undefined,
-        nodeId: ne.nodeId,
-        nodeLabel,
-        nodeType,
-        nodeCategory: getCategoryForType(nodeType),
-        status: incomingStatus,
-        duration: ne.durationMs ?? undefined,
-        error: ne.error?.message,
-        errorCode,
-        outputData: ne.outputData,
-        inputData: ne.inputData,
-        startedAt: ne.startedAt,
-      });
-    }
+          errorCode: extractNodeErrorCode(ne.error, ne.outputData),
+          outputData: ne.outputData,
+          inputData: ne.inputData,
+          startedAt: ne.startedAt,
+        };
+      }),
+    );
   }
 
   const { status: prevStatus } = useExecutionStore.getState();
@@ -821,23 +804,4 @@ export function inferInteractionTypeFromNodeType(
   }
   if (isConversationNodeType(nodeType)) return "ai_conversation";
   return undefined;
-}
-
-// Higher priority = more terminal. Prevents stale WS events from overwriting.
-const STATUS_PRIORITY: Record<string, number> = {
-  pending: 0,
-  running: 1,
-  waiting_for_input: 2,
-  completed: 3,
-  failed: 3,
-  skipped: 3,
-  cancelled: 3,
-};
-
-export function shouldUpdateStatus(
-  current: NodeExecutionStatus | undefined,
-  incoming: NodeExecutionStatus,
-): boolean {
-  if (!current) return true;
-  return (STATUS_PRIORITY[incoming] ?? 0) >= (STATUS_PRIORITY[current] ?? 0);
 }

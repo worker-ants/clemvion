@@ -3102,6 +3102,146 @@ describe("useExecutionEvents", () => {
       );
     });
 
+    describe("REST 폴링이 회복할 수 없는 실패로 멈췄을 때 (CLE-T-EXP40W)", () => {
+      const stopped = [
+        expect.stringContaining("갱신이 멈췄어요"),
+        expect.objectContaining({ id: "ws-connection-warning" }),
+      ];
+      const stop = (id: string) =>
+        act(() => useExecutionStore.getState().setPollingStoppedFor(id));
+
+      afterEach(() => useExecutionStore.getState().setPollingStoppedFor(null));
+
+      it("지연 안내를 기다리지 않고 멈춤 안내로 바꾼다", () => {
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+
+        stop("exec-1");
+        expect(mockToast.warning.mock.calls).toEqual([stopped]);
+
+        // 10초 타이머가 지연 안내로 되돌리지 않는다.
+        act(() => vi.advanceTimersByTime(15000));
+        expect(mockToast.warning).toHaveBeenCalledTimes(1);
+      });
+
+      it("다른 실행이 멈춘 표시에는 반응하지 않는다", () => {
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+
+        stop("exec-0");
+
+        expect(mockToast.warning).not.toHaveBeenCalled();
+      });
+
+      it("실시간 수신이 돌아오면 멈춤 안내를 닫는다", () => {
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+        stop("exec-1");
+        expect(mockToast.dismiss).not.toHaveBeenCalled();
+
+        act(() =>
+          getHandler("execution.snapshot")({
+            executionId: "exec-1",
+            execution: createMockExecution({ status: "running" }),
+          }),
+        );
+
+        expect(mockToast.dismiss).toHaveBeenCalledWith("ws-connection-warning");
+      });
+
+      it("멈춘 뒤 실행이 끝나면 안내를 닫고 지연 안내도 띄우지 않는다", () => {
+        useExecutionStore.getState().startExecution("exec-1");
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+        stop("exec-1");
+        mockToast.warning.mockClear();
+
+        act(() => {
+          useExecutionStore.getState().completeExecution();
+          useExecutionStore.getState().setPollingStoppedFor(null);
+        });
+        act(() => vi.advanceTimersByTime(15000));
+
+        expect(mockToast.dismiss).toHaveBeenCalledWith("ws-connection-warning");
+        expect(mockToast.warning).not.toHaveBeenCalled();
+      });
+
+      it("실행이 바뀌면 멈춤 안내를 닫는다", () => {
+        const { rerender } = renderHook(
+          ({ id }: { id: string }) => useExecutionEvents({ executionId: id }),
+          { initialProps: { id: "exec-1" } },
+        );
+        stop("exec-1");
+        expect(mockToast.dismiss).not.toHaveBeenCalled();
+
+        rerender({ id: "exec-2" });
+
+        expect(mockToast.dismiss).toHaveBeenCalledWith("ws-connection-warning");
+      });
+    });
+
+    describe("실행이 끝나 더 받을 것이 없을 때", () => {
+      const delayed = [
+        expect.stringContaining("실시간 업데이트"),
+        expect.objectContaining({ id: "ws-connection-warning" }),
+      ];
+
+      afterEach(() => useExecutionStore.getState().reset());
+
+      it("떠 있던 지연 안내를 닫는다", () => {
+        useExecutionStore.getState().startExecution("exec-1");
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+        act(() => vi.advanceTimersByTime(11000));
+        expect(mockToast.warning.mock.calls).toEqual([delayed]);
+        mockToast.dismiss.mockClear();
+
+        act(() => useExecutionStore.getState().completeExecution());
+
+        expect(mockToast.dismiss).toHaveBeenCalledWith("ws-connection-warning");
+      });
+
+      it("마지막 턴 재시도를 기다리는 동안은 안내하고 재시도를 그만두면 닫는다", () => {
+        useExecutionStore.getState().startExecution("exec-1");
+        useExecutionStore.getState().failExecution("실패");
+        useExecutionStore.getState().markLastTurnRetryPending("ne-1");
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+
+        act(() => vi.advanceTimersByTime(11000));
+        expect(mockToast.warning.mock.calls).toEqual([delayed]);
+        mockToast.dismiss.mockClear();
+
+        act(() => useExecutionStore.getState().clearLastTurnRetryPending());
+
+        expect(mockToast.dismiss).toHaveBeenCalledWith("ws-connection-warning");
+      });
+
+      it("실행 상세 화면에서 끝난 실행을 처음 열면 지연 안내를 띄우지 않는다", () => {
+        // 상세 화면은 열 때 store 를 비우고 REST 응답을 바로 넣는다. 끝난 실행의 응답은 실행 ID 를 채우지 않는다.
+        useExecutionStore.getState().reset();
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+
+        act(() =>
+          applyExecutionSnapshot({
+            ...createMockExecution({ status: "completed" }),
+            status: "completed",
+            activeRunningMs: 0,
+            triggerSource: "manual",
+            triggerLabel: null,
+          }),
+        );
+        expect(useExecutionStore.getState().executionId).toBeNull();
+        act(() => vi.advanceTimersByTime(15000));
+
+        expect(mockToast.warning).not.toHaveBeenCalled();
+      });
+
+      it("store 에 남은 다른 실행이 끝난 것에는 반응하지 않는다", () => {
+        useExecutionStore.getState().startExecution("exec-0");
+        useExecutionStore.getState().completeExecution();
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+
+        act(() => vi.advanceTimersByTime(11000));
+
+        expect(mockToast.warning.mock.calls).toEqual([delayed]);
+      });
+    });
+
     it("executionId 변경 시 realtimePhase reset → 새 timer 시작", async () => {
       const { rerender } = renderHook(
         ({ id }: { id: string }) => useExecutionEvents({ executionId: id }),
@@ -3772,6 +3912,42 @@ describe("useExecutionEvents", () => {
   // spec/conventions/conversation-thread.md §9.3 — conversation Preview 의
   // 1차 데이터 소스는 conversationThread.turns snapshot.
   describe("ai_conversation waiting_for_input — conversationThread snapshot 우선", () => {
+    it("nodeOutput.meta.turnDebug 의 LLM 호출 기록을 스레드의 답에 붙인다 (CLE-T-QEAJ4P)", () => {
+      useExecutionStore.getState().startExecution("exec-1");
+      renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+      const ai = { nodeId: "ai-1", nodeLabel: "AI Agent", nodeType: "ai_agent" };
+      const call = { requestPayload: { q: 1 }, responsePayload: { a: 1 }, durationMs: 7 };
+
+      getWaitingHandler()({
+        waitingNodeId: "ai-1",
+        waitingNodeType: "ai_agent",
+        interactionType: "ai_conversation",
+        nodeOutput: {
+          conversationConfig: {
+            messages: [
+              { role: "user", content: "질문" },
+              { role: "assistant", content: "답" },
+            ],
+            turnCount: 1,
+            maxTurns: 5,
+          },
+          meta: { turnDebug: [{ turnIndex: 1, llmCalls: [call] }] },
+        },
+        conversationThread: {
+          id: "default",
+          nextSeq: 2,
+          turns: [
+            { ...ai, seq: 0, source: "ai_user", text: "질문" },
+            { ...ai, seq: 1, source: "ai_assistant", text: "답" },
+          ],
+        },
+      });
+
+      expect(
+        useExecutionStore.getState().conversationMessages.at(-1),
+      ).toMatchObject({ type: "assistant", content: "답", ...call });
+    });
+
     function getWaitingHandler() {
       const onCalls = (mockClient.on as Mock).mock.calls;
       return onCalls.find(

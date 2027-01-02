@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW"
 title: "대화 미리보기"
 type: "feature"
-version: 14
+version: 15
 status: "approved"
 requirements: ["REQ-CONVPV-001", "REQ-CONVPV-002", "REQ-CONVPV-003", "REQ-CONVPV-004", "REQ-CONVPV-005", "REQ-CONVPV-006", "REQ-CONVPV-007", "REQ-CONVPV-008", "REQ-CONVPV-009", "REQ-CONVPV-010", "REQ-CONVPV-011", "REQ-CONVPV-012", "REQ-CONVPV-013", "REQ-CONVPV-014", "REQ-CONVPV-015", "REQ-CONVPV-016", "REQ-CONVPV-017", "REQ-CONVPV-018", "REQ-CONVPV-019", "REQ-CONVPV-020", "REQ-CONVPV-021", "REQ-CONVPV-022", "REQ-CONVPV-023", "REQ-CONVPV-024", "REQ-CONVPV-025", "REQ-CONVPV-026", "REQ-CONVPV-027", "REQ-CONVPV-028", "REQ-CONVPV-029", "REQ-CONVPV-030", "REQ-CONVPV-031", "REQ-CONVPV-032", "REQ-CONVPV-033", "REQ-CONVPV-034", "REQ-CONVPV-035", "REQ-CONVPV-036", "REQ-CONVPV-037", "REQ-CONVPV-038", "REQ-CONVPV-039", "REQ-CONVPV-040", "REQ-CONVPV-041", "REQ-CONVPV-042", "REQ-CONVPV-043", "REQ-CONVPV-044", "REQ-CONVPV-045", "REQ-CONVPV-046", "REQ-CONVPV-047"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "5886f72637dae7ed4edc4e5a8432d14ae6d6350612bbed83d959390e5b3fa8ae"
+content_hash: "ec536f5351b1735a50657a06f3107ed90d45a47b6c443f69cd0e4b95af1b6292"
 read_as: "approved_fallback"
-task: "CLE-T-FJ0T8K"
+task: "CLE-T-040MTP"
 source_paths: ["spec/conventions/conversation-thread.md"]
-mirror_sha256: "01c8702ad8e2bc0832cd57640422ad5bbd946b2e8f05b9ff8a5f2a423d24fda2"
-etag: "sha256-7d3001fc238b28cb07647eb16b30e3d2bc34a15580d191aaf7e0528b4d58663b"
+mirror_sha256: "65d9720e1de07b8447bd832cead0e2dacc0ae98b131b27a9382ec850a5407e3f"
+etag: "sha256-2d214c42280a986514f758d5a0eadc84c4f701c6bbeea8ca8b75476b65642c47"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/conversation-thread.md` (§9 미리보기 UI 렌더 규칙, 줄 433–756. 근거는 §8.1·§8.2·§8.3·§8.5·§8.6) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -48,7 +48,7 @@ etag: "sha256-7d3001fc238b28cb07647eb16b30e3d2bc34a15580d191aaf7e0528b4d58663b"
 - REQ-CONVPV-010 WHEN 사용자가 `rag` 줄을 누르면 THE SYSTEM SHALL 참조 탭의 해당 턴 그룹으로 이동한다. (원본: CT §9.1)
 - REQ-CONVPV-011 WHEN 대화 미리보기가 항목을 그리면 THE SYSTEM SHALL 아이콘·컨테이너 형식·출처 칩 세 신호를 동시에 적용해 출처를 구분한다. (원본: CT §9.2)
 - REQ-CONVPV-012 WHEN 대화 미리보기 탭이 대화 턴을 그리면 THE SYSTEM SHALL `conversationThread.turns` 스냅샷을 1차 소스로 쓴다. (원본: CT §9.3)
-- REQ-CONVPV-013 WHEN LLM 사용량·요청·응답 탭이 데이터를 그리면 THE SYSTEM SHALL `ai_message.messages[]` 를 소스로 쓰고 선택한 노드 실행의 호출만 보인다. (원본: CT §9.3)
+- REQ-CONVPV-013 WHEN LLM 사용량·요청·응답 탭이 데이터를 그리면 THE SYSTEM SHALL `ai_message.messages[]` 와 입력 대기 이벤트의 `nodeOutput.meta.turnDebug` 를 소스로 쓰고 선택한 노드 실행의 호출만 보인다. (원본: CT §9.3)
 - REQ-CONVPV-014 WHEN `rag` 줄과 📚 참조 칩을 그리면 THE SYSTEM SHALL `meta.turnDebug[].ragSources` 만 읽고 형제 필드 `llmCalls` 는 대화 미리보기에 쓰지 않는다. (원본: CT §9.3)
 - REQ-CONVPV-015 WHEN 실행 상세 화면이 끝난 대화를 복원하면 THE SYSTEM SHALL `output.result.messages` 와 `output.interaction` 을 합쳐 스레드 스냅샷과 같은 모양을 다시 만든다. (원본: CT §9.3)
 - REQ-CONVPV-016 IF store 에 고른 노드 실행 행의 `system_error` 가 있으면 THE SYSTEM SHALL store 를 우선하고 없으면 영속된 노드 출력으로 복원한다. 에러 줄이 고른 행의 것인지는 [다른 노드 실행의 항목](CLE-EXEC-PREVIEW-STORE.md#다른-노드-실행의-항목) 의 「끝난 앞 행」이 정한다. (원본: CT §9.3)

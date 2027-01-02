@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import type { ConversationCoverage } from "../conversation/append-stored-messages";
 import type { SopCardDrafts } from "../conversation/sop-prompts";
+import { isSameJson } from "../utils/same-json";
 
 export type ExecutionStatus =
   | "idle"
@@ -251,7 +252,6 @@ export interface ConversationItem {
     model?: string;
     inputTokens?: number;
     outputTokens?: number;
-    toolCalls?: number;
     ragChunks?: number;
   };
 }
@@ -337,10 +337,10 @@ interface ExecutionState {
   executionId: string | null;
   status: ExecutionStatus;
   /**
-   * 쓰기마다 새 Map 이다. 값을 제자리에서 고치지 않는다. REST 폴링 대체 경로
+   * 값이 바뀌면 새 Map 이다. 값을 제자리에서 고치지 않는다. REST 폴링 대체 경로
    * (`execution-polling-policy.ts` 의 `decidePollResponse`)가 요청을 보낸 뒤 다른
    * 경로가 store 를 바꿨는지를 이 참조로 가른다. 계약 테스트: `execution-store.test.ts`
-   * 「nodeStatuses · nodeResults 쓰기마다 새 참조」.
+   * 「nodeStatuses · nodeResults 가 바뀌면 새 참조」.
    */
   nodeStatuses: Map<string, NodeStatusInfo>;
   /**
@@ -349,7 +349,7 @@ interface ExecutionState {
    * array indices never shift, so the derived index Maps below stay valid
    * without rebuilds on every event.
    *
-   * `nodeStatuses` 와 같이 쓰기마다 새 배열이고 행도 제자리에서 고치지 않는다(폴링 응답
+   * `nodeStatuses` 와 같이 값이 바뀌면 새 배열이고 행도 제자리에서 고치지 않는다(폴링 응답
    * 폐기 판정이 이 참조에 기댄다).
    */
   nodeResults: NodeResult[];
@@ -409,6 +409,11 @@ interface ExecutionState {
    * 재시도 턴이 입력 대기로 park 했으면 재시도는 끝난 것이다.
    */
   pendingLastTurnRetry: PendingLastTurnRetry | null;
+  /**
+   * REST 폴링 대체 경로가 다시 보내도 소용없는 실패로 멈춘 실행의 ID. 연결 안내 토스트가 이 값을 보고 「갱신이 멈췄다」로
+   * 바뀐다. 폴링이 정리되면(실시간 수신 · 실행 변경 · 종료) 비운다.
+   */
+  pollingStoppedFor: string | null;
 
   /** Selected node in result timeline */
   selectedResultNodeId: string | null;
@@ -441,6 +446,14 @@ interface ExecutionState {
   startHistoryView: (executionId: string, startedAt: string | null) => void;
   updateNodeStatus: (nodeId: string, info: NodeStatusInfo) => void;
   addNodeResult: (result: NodeResult) => void;
+  /**
+   * 서버 응답의 노드 실행 행을 한 번에 반영한다(시작 시각 순). 행마다 노드 상태(`shouldUpdateStatus` 를 따른다)와
+   * 노드 결과를 쓰는 것과 결과가 같다. 배열과 색인은 많아야 한 번만 복사하므로 드는 비용이 행 수에 비례한다.
+   *
+   * 바뀐 것이 없으면 `nodeStatuses` · `nodeResults` 의 참조를 그대로 둔다. 폴링마다 같은 응답을 받아도 화면을
+   * 다시 그리지 않는다.
+   */
+  applyNodeRows: (rows: NodeResult[]) => void;
   /**
    * O(1) replacement for the 4 `useExecutionStore.getState().nodeResults.find(...)`
    * sites in use-execution-events.ts. Predicate is identical: when
@@ -581,6 +594,7 @@ interface ExecutionState {
   enterLastTurnRetry: () => void;
   /** 마지막 턴 재시도 대기 표시만 지운다(`pendingLastTurnRetry`). 재시도 턴이 입력 대기로 park 했을 때 쓴다. */
   clearLastTurnRetryPending: () => void;
+  setPollingStoppedFor: (executionId: string | null) => void;
   /**
    * 재시도 턴이 끝나 그래프를 이어 갈 때 쓴다. 실행 상태를 `running` 으로 돌리고 다른
    * `resumeFrom*` 처럼 `CLEAR_INPUT_AFFORDANCE` 로 재시도 대기 표시와 응답 대기 표시를 함께 끈다.
@@ -867,22 +881,184 @@ function closePendingToolItems(
  * 재진입했고, 그 턴이 끝나면 실행 이벤트가 오거나 응답에 종료 시각이 찬다.
  */
 function isLastTurnRetryClosedBy(
-  state: Pick<
-    ExecutionState,
-    "pendingLastTurnRetry" | "nodeResults" | "nodeResultIndexByExecId"
-  >,
+  pending: PendingLastTurnRetry | null,
+  rows: Pick<ExecutionState, "nodeResults" | "nodeResultIndexByExecId">,
   result: NodeResult,
 ): boolean {
-  const retriedId = state.pendingLastTurnRetry?.nodeExecutionId;
+  const retriedId = pending?.nodeExecutionId;
   if (!retriedId || !result.nodeExecutionId) return false;
   if (result.status !== "failed" && result.status !== "cancelled") return false;
   if (result.nodeExecutionId === retriedId) return false;
-  const idx = state.nodeResultIndexByExecId.get(retriedId);
-  const retried = idx === undefined ? undefined : state.nodeResults[idx];
+  const idx = rows.nodeResultIndexByExecId.get(retriedId);
+  const retried = idx === undefined ? undefined : rows.nodeResults[idx];
   return (
     retried?.nodeExecutionId === retriedId &&
     retried.nodeId === result.nodeId
   );
+}
+
+/** 노드 실행 행과 그 색인. 함께 바뀐다. */
+type NodeRows = Pick<
+  ExecutionState,
+  | "nodeResults"
+  | "nodeResultIndexByExecId"
+  | "lastIndexByNodeId"
+  | "firstNoExecIdIndexByNodeId"
+>;
+
+/** 고쳐 쓸 사본. store 의 값은 제자리에서 고치지 않으므로 쓰기 전에 만든다. */
+function copyNodeRows(rows: NodeRows): NodeRows {
+  return {
+    nodeResults: rows.nodeResults.slice(),
+    nodeResultIndexByExecId: new Map(rows.nodeResultIndexByExecId),
+    lastIndexByNodeId: new Map(rows.lastIndexByNodeId),
+    firstNoExecIdIndexByNodeId: new Map(rows.firstNoExecIdIndexByNodeId),
+  };
+}
+
+/**
+ * Index of the row an incoming result updates, or `undefined` when it must be appended.
+ *
+ * Prefer the per-execution-row id (backend NodeExecution.id) so iterations
+ * of the same body node remain distinct entries.
+ *
+ * When the incoming event does NOT carry a nodeExecutionId (legacy
+ * payloads, REST polling reconciliation, mid-flight waiting events),
+ * fall back to updating the **most recent row for that nodeId** so we
+ * don't strand the existing iteration entry and create a phantom
+ * duplicate. The old strict "only rows without nodeExecutionId" match
+ * caused the Carousel-after-button-click ghost row.
+ *
+ * Lookups are O(1) via the derived index Maps. The candidate row is validated
+ * because a raw `setState({ nodeResults })` (test seeding, or any path that
+ * bypasses these helpers) can leave the indices stale. A mismatch is treated as
+ * a miss, falling back to append — never crashing or clobbering an unrelated row.
+ */
+function findRowIndex(rows: NodeRows, result: NodeResult): number | undefined {
+  const index = result.nodeExecutionId
+    ? rows.nodeResultIndexByExecId.get(result.nodeExecutionId)
+    : rows.lastIndexByNodeId.get(result.nodeId);
+  if (index === undefined) return undefined;
+  const row = rows.nodeResults[index];
+  const matches = result.nodeExecutionId
+    ? row?.nodeExecutionId === result.nodeExecutionId
+    : row?.nodeId === result.nodeId;
+  return matches ? index : undefined;
+}
+
+/** 이미 있는 행에 새로 들어온 값을 합친 행 */
+function mergeRow(prev: NodeResult, result: NodeResult): NodeResult {
+  // Preserve the previously-known label when the incoming event only
+  // carries the node id (the legacy waiting_for_input payload uses the
+  // id as a placeholder when the backend didn't include a label).
+  const incomingLabelIsPlaceholder =
+    result.nodeLabel === result.nodeId && !!prev.nodeLabel;
+  const startedAt = result.startedAt ?? prev.startedAt;
+  return {
+    ...prev,
+    ...result,
+    nodeLabel: incomingLabelIsPlaceholder ? prev.nodeLabel : result.nodeLabel,
+    // Preserve the original per-execution id once known so later events
+    // without it don't erase it.
+    nodeExecutionId: result.nodeExecutionId ?? prev.nodeExecutionId,
+    // Same for parentNodeExecutionId — some mid-flight events
+    // (waiting_for_input) don't carry it, and losing it would
+    // collapse the Sub-Workflow card back to a flat row.
+    parentNodeExecutionId:
+      result.parentNodeExecutionId ?? prev.parentNodeExecutionId,
+    startedAt,
+    inputData: result.inputData ?? prev.inputData,
+    // Recompute the cached epoch from the merged startedAt (once).
+    startedAtEpoch: startedAt ? Date.parse(startedAt) : undefined,
+  };
+}
+
+/**
+ * 사본의 행 하나를 바꾼다.
+ *
+ * If the row just acquired a nodeExecutionId (was appended without one), migrate it
+ * out of firstNoExecIdIndexByNodeId into the exec-id index so subsequent exec-id
+ * lookups resolve and no-exec-id fallback no longer matches a now-identified row.
+ * lastIndexByNodeId is unaffected: an update keeps the row at its existing index,
+ * and the nodeId is unchanged.
+ */
+function replaceRow(draft: NodeRows, index: number, merged: NodeResult): void {
+  const prev = draft.nodeResults[index];
+  draft.nodeResults[index] = merged;
+  if (!merged.nodeExecutionId) return;
+  draft.nodeResultIndexByExecId.set(merged.nodeExecutionId, index);
+  if (
+    !prev.nodeExecutionId &&
+    draft.firstNoExecIdIndexByNodeId.get(prev.nodeId) === index
+  ) {
+    draft.firstNoExecIdIndexByNodeId.delete(prev.nodeId);
+  }
+}
+
+/** 사본에 새 행을 도착 순서대로 덧붙인다. */
+function appendRow(draft: NodeRows, result: NodeResult): void {
+  const index = draft.nodeResults.length;
+  draft.nodeResults.push({
+    ...result,
+    startedAtEpoch: result.startedAt ? Date.parse(result.startedAt) : undefined,
+  });
+  draft.lastIndexByNodeId.set(result.nodeId, index);
+  if (result.nodeExecutionId) {
+    draft.nodeResultIndexByExecId.set(result.nodeExecutionId, index);
+  } else if (!draft.firstNoExecIdIndexByNodeId.has(result.nodeId)) {
+    // First no-exec-id row for this nodeId — preserves `.find()` first
+    // match semantics used by the 4 event sites.
+    draft.firstNoExecIdIndexByNodeId.set(result.nodeId, index);
+  }
+}
+
+/** 합친 행이 원래 행과 같은지. `mergeRow` 의 결과에는 원래 행의 키가 모두 있다. */
+function isSameRow(prev: NodeResult, merged: NodeResult): boolean {
+  return (Object.keys(merged) as (keyof NodeResult)[]).every((key) =>
+    isSameJson(prev[key], merged[key]),
+  );
+}
+
+function isSameNodeStatus(
+  a: NodeStatusInfo | undefined,
+  b: NodeStatusInfo | undefined,
+): boolean {
+  return (
+    a?.status === b?.status &&
+    a?.duration === b?.duration &&
+    a?.error === b?.error &&
+    a?.errorCode === b?.errorCode
+  );
+}
+
+/** 반복 노드의 상태는 앞 회차부터 차례로 쓰여서 끝에 원래 값으로 돌아올 수 있다. */
+function isSameStatusMap(
+  a: Map<string, NodeStatusInfo>,
+  b: Map<string, NodeStatusInfo>,
+): boolean {
+  return (
+    a.size === b.size &&
+    [...b].every(([nodeId, info]) => isSameNodeStatus(a.get(nodeId), info))
+  );
+}
+
+// Higher priority = more terminal. Prevents stale WS events from overwriting.
+const STATUS_PRIORITY: Record<string, number> = {
+  pending: 0,
+  running: 1,
+  waiting_for_input: 2,
+  completed: 3,
+  failed: 3,
+  skipped: 3,
+  cancelled: 3,
+};
+
+export function shouldUpdateStatus(
+  current: NodeExecutionStatus | undefined,
+  incoming: NodeExecutionStatus,
+): boolean {
+  if (!current) return true;
+  return (STATUS_PRIORITY[incoming] ?? 0) >= (STATUS_PRIORITY[current] ?? 0);
 }
 
 const CLEAR_CONVERSATION_SNAPSHOT = {
@@ -958,6 +1134,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   isWaitingAiResponse: false,
   promptRender: { epoch: 0, restoredInputs: null },
   pendingLastTurnRetry: null,
+  pollingStoppedFor: null,
   selectedResultNodeId: null,
   selectedConversationItemIndex: null,
   // UI 선호값 — 드로어는 기본 펼친 상태로 시작 (옛 RunResultsDrawer 로컬 useState(true) 와 동일).
@@ -1010,135 +1187,63 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
 
   addNodeResult: (result: NodeResult) =>
     set((state) => {
-      // Prefer the per-execution-row id (backend NodeExecution.id) so iterations
-      // of the same body node remain distinct entries.
-      //
-      // When the incoming event does NOT carry a nodeExecutionId (legacy
-      // payloads, REST polling reconciliation, mid-flight waiting events),
-      // fall back to updating the **most recent row for that nodeId** so we
-      // don't strand the existing iteration entry and create a phantom
-      // duplicate. The old strict "only rows without nodeExecutionId" match
-      // caused the Carousel-after-button-click ghost row.
-      //
-      // Lookups are O(1) via the derived index Maps instead of a findIndex /
-      // reverse scan over the whole array. `lastIndexByNodeId` reproduces the
-      // old "most recent row for that nodeId" reverse scan exactly.
-      // Resolve via the derived indices, but validate the candidate row still
-      // matches: a raw `setState({ nodeResults })` (test seeding, or any path
-      // that bypasses addNodeResult) can leave the indices stale. A mismatch
-      // is treated as a miss, falling back to append — never crashing or
-      // clobbering an unrelated row.
-      let targetIndex = -1;
-      if (result.nodeExecutionId) {
-        const idx = state.nodeResultIndexByExecId.get(result.nodeExecutionId);
-        if (
-          idx !== undefined &&
-          state.nodeResults[idx]?.nodeExecutionId === result.nodeExecutionId
-        ) {
-          targetIndex = idx;
-        }
-      } else {
-        const idx = state.lastIndexByNodeId.get(result.nodeId);
-        if (idx !== undefined && state.nodeResults[idx]?.nodeId === result.nodeId) {
-          targetIndex = idx;
-        }
-      }
+      const draft = copyNodeRows(state);
+      const index = findRowIndex(draft, result);
+      if (index === undefined) appendRow(draft, result);
+      else replaceRow(draft, index, mergeRow(draft.nodeResults[index], result));
+      return {
+        ...draft,
+        // 마지막 턴 재시도의 새 행이 실패로 끝났으면 재시도 대기를 함께 끝낸다(CLE-T-T9HZX7).
+        ...(isLastTurnRetryClosedBy(state.pendingLastTurnRetry, state, result)
+          ? CLEAR_INPUT_AFFORDANCE
+          : {}),
+      };
+    }),
 
-      // 마지막 턴 재시도의 새 행이 실패로 끝났으면 재시도 대기를 함께 끝낸다(CLE-T-T9HZX7).
-      const retryClosed = isLastTurnRetryClosedBy(state, result)
-        ? CLEAR_INPUT_AFFORDANCE
-        : {};
+  applyNodeRows: (rows: NodeResult[]) =>
+    set((state) => {
+      let nodeStatuses = state.nodeStatuses;
+      let draft: NodeRows = state;
+      let retryClosed = false;
+      const writableDraft = () =>
+        draft === state ? (draft = copyNodeRows(state)) : draft;
 
-      // Clone the derived indices so the produced state is a fresh object graph
-      // (Zustand/React reference-equality) — only touched entries mutate.
-      const execIdIndex = new Map(state.nodeResultIndexByExecId);
-      const lastIndex = new Map(state.lastIndexByNodeId);
-      const firstNoExecIdIndex = new Map(state.firstNoExecIdIndexByNodeId);
-
-      if (targetIndex >= 0) {
-        const prev = state.nodeResults[targetIndex];
-        // Preserve the previously-known label when the incoming event only
-        // carries the node id (the legacy waiting_for_input payload uses the
-        // id as a placeholder when the backend didn't include a label).
-        const incomingLabelIsPlaceholder =
-          result.nodeLabel === result.nodeId && !!prev.nodeLabel;
-        const mergedLabel = incomingLabelIsPlaceholder
-          ? prev.nodeLabel
-          : result.nodeLabel;
-        // Preserve the original per-execution id once known so later events
-        // without it don't erase it.
-        const mergedExecId = result.nodeExecutionId ?? prev.nodeExecutionId;
-        const mergedStartedAt = result.startedAt ?? prev.startedAt;
-        const merged: NodeResult = {
-          ...prev,
-          ...result,
-          nodeLabel: mergedLabel,
-          nodeExecutionId: mergedExecId,
-          // Same for parentNodeExecutionId — some mid-flight events
-          // (waiting_for_input) don't carry it, and losing it would
-          // collapse the Sub-Workflow card back to a flat row.
-          parentNodeExecutionId:
-            result.parentNodeExecutionId ?? prev.parentNodeExecutionId,
-          startedAt: mergedStartedAt,
-          inputData: result.inputData ?? prev.inputData,
-          // Recompute the cached epoch from the merged startedAt (once).
-          startedAtEpoch: mergedStartedAt
-            ? Date.parse(mergedStartedAt)
-            : undefined,
-        };
-        const updated = state.nodeResults.slice();
-        updated[targetIndex] = merged;
-
-        // ── Index maintenance ────────────────────────────────────────────
-        // If the row just acquired a nodeExecutionId (was appended without
-        // one), migrate it out of firstNoExecIdIndexByNodeId into the exec-id
-        // index so subsequent exec-id lookups resolve and no-exec-id fallback
-        // no longer matches a now-identified row.
-        if (mergedExecId) {
-          execIdIndex.set(mergedExecId, targetIndex);
-          if (
-            !prev.nodeExecutionId &&
-            firstNoExecIdIndex.get(prev.nodeId) === targetIndex
-          ) {
-            firstNoExecIdIndex.delete(prev.nodeId);
+      for (const row of rows) {
+        const current = nodeStatuses.get(row.nodeId);
+        if (shouldUpdateStatus(current?.status, row.status)) {
+          const { status, duration, error, errorCode } = row;
+          const info: NodeStatusInfo = { status, duration, error, errorCode };
+          if (!isSameNodeStatus(current, info)) {
+            if (nodeStatuses === state.nodeStatuses) {
+              nodeStatuses = new Map(nodeStatuses);
+            }
+            nodeStatuses.set(row.nodeId, info);
           }
         }
-        // lastIndexByNodeId is unaffected: an update keeps the row at its
-        // existing index, and the nodeId is unchanged.
-        return {
-          nodeResults: updated,
-          nodeResultIndexByExecId: execIdIndex,
-          lastIndexByNodeId: lastIndex,
-          firstNoExecIdIndexByNodeId: firstNoExecIdIndex,
-          ...retryClosed,
-        };
+
+        retryClosed ||= isLastTurnRetryClosedBy(
+          state.pendingLastTurnRetry,
+          draft,
+          row,
+        );
+        const index = findRowIndex(draft, row);
+        if (index === undefined) {
+          appendRow(writableDraft(), row);
+          continue;
+        }
+        const prev = draft.nodeResults[index];
+        const merged = mergeRow(prev, row);
+        if (!isSameRow(prev, merged)) replaceRow(writableDraft(), index, merged);
       }
 
-      // Append a brand-new row in arrival order.
-      const appendedRow: NodeResult = {
-        ...result,
-        startedAtEpoch: result.startedAt
-          ? Date.parse(result.startedAt)
-          : undefined,
-      };
-      const updated = state.nodeResults.slice();
-      const newIndex = updated.length;
-      updated.push(appendedRow);
-
-      lastIndex.set(appendedRow.nodeId, newIndex);
-      if (appendedRow.nodeExecutionId) {
-        execIdIndex.set(appendedRow.nodeExecutionId, newIndex);
-      } else if (!firstNoExecIdIndex.has(appendedRow.nodeId)) {
-        // First no-exec-id row for this nodeId — preserves `.find()` first
-        // match semantics used by the 4 event sites.
-        firstNoExecIdIndex.set(appendedRow.nodeId, newIndex);
-      }
+      const statusesChanged =
+        nodeStatuses !== state.nodeStatuses &&
+        !isSameStatusMap(state.nodeStatuses, nodeStatuses);
+      if (!statusesChanged && draft === state && !retryClosed) return state;
       return {
-        nodeResults: updated,
-        nodeResultIndexByExecId: execIdIndex,
-        lastIndexByNodeId: lastIndex,
-        firstNoExecIdIndexByNodeId: firstNoExecIdIndex,
-        ...retryClosed,
+        ...(statusesChanged ? { nodeStatuses } : {}),
+        ...(draft === state ? {} : draft),
+        ...(retryClosed ? CLEAR_INPUT_AFFORDANCE : {}),
       };
     }),
 
@@ -1528,6 +1633,9 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
 
   clearLastTurnRetryPending: () => set({ pendingLastTurnRetry: null }),
 
+  setPollingStoppedFor: (executionId: string | null) =>
+    set({ pollingStoppedFor: executionId }),
+
   resumeFromLastTurnRetry: () =>
     set({ status: "running", ...CLEAR_INPUT_AFFORDANCE }),
 
@@ -1551,6 +1659,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       lastIndexByNodeId: new Map(),
       firstNoExecIdIndexByNodeId: new Map(),
       startedAt: null,
+      pollingStoppedFor: null,
       selectedResultNodeId: null,
       promptRender: freshPromptRender(state),
       // reset 은 idle 복귀 — 두 묶음 모두 클리어 (startExecution 과 동일 정책)

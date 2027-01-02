@@ -1,5 +1,6 @@
 import {
   baselineThreadCpuMs,
+  quadrupledInputCpu,
   smallestThreadCpuMs,
 } from '../testing/thread-cpu';
 import {
@@ -950,19 +951,11 @@ describe('오류 표면 값 패턴 (redactErrorText · deepRedactErrorSecrets)',
 });
 
 describe('redactSecrets 의 처리 시간', () => {
-  // 길이를 두 배로 늘렸을 때 선형이면 약 2배, 이차면 약 4배다.
   it.each(['a-', '-token', 'eyJ-'])(
     '%j 반복은 길이에 비례한다',
     async (unit) => {
-      const input = (length: number): string =>
-        unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
-      const short = input(64_000);
-      const long = input(128_000);
-      const limit =
-        Math.max(await baselineThreadCpuMs(() => redactSecrets(short)), 5) * 3;
-      expect(
-        await smallestThreadCpuMs(() => redactSecrets(long), limit),
-      ).toBeLessThan(limit);
+      const { cpuMs, limitMs } = await quadrupledInputCpu(redactSecrets, unit);
+      expect(cpuMs).toBeLessThan(limitMs);
     },
     60_000,
   );

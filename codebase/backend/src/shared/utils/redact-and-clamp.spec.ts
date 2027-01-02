@@ -1,4 +1,4 @@
-import { doubledInputCpu } from '../testing/thread-cpu';
+import { quadrupledInputCpu } from '../testing/thread-cpu';
 import { REDACT_INPUT_MAX_LEN, redactAndClamp } from './redact-and-clamp';
 
 describe('redactAndClamp', () => {
@@ -52,10 +52,10 @@ describe('redactAndClamp', () => {
   });
 
   it('상한 안의 긴 문구도 길이에 비례하는 시간 안에 처리한다', async () => {
-    const { cpuMs, limitMs } = await doubledInputCpu(
+    const { cpuMs, limitMs } = await quadrupledInputCpu(
       (input) => redactAndClamp(input, 2048),
       'a-',
-      REDACT_INPUT_MAX_LEN / 2,
+      REDACT_INPUT_MAX_LEN / 4,
     );
     expect(cpuMs).toBeLessThan(limitMs);
   }, 60_000);

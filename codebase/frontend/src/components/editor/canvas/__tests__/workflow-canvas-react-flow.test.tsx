@@ -388,6 +388,36 @@ describe("WorkflowCanvas — 실제 React Flow 와 편집기 스토어", () => {
     expect(store().nodes.map((n) => n.id)).toEqual(["t"]);
   });
 
+  it("수동 트리거만 Delete 하면 연결선을 남기고 기록하지 않는다", async () => {
+    await renderCanvas(
+      [node("t", "manual_trigger", 0, true), node("a", "code", 300)],
+      [edge("t", "a")],
+    );
+
+    await pressDelete();
+
+    expect(store().edges.map((e) => e.id)).toEqual(["t-a"]);
+    expect(store().undoStack).toHaveLength(0);
+    expect(store().isDirty).toBe(false);
+  });
+
+  it("수동 트리거와 함께 고른 연결선과 노드는 지운다", async () => {
+    await renderCanvas(
+      [
+        node("t", "manual_trigger", 0, true),
+        node("a", "code", 300),
+        node("b", "code", 600, true),
+        node("c", "code", 900),
+      ],
+      [edge("t", "a", true), edge("t", "b"), edge("t", "c")],
+    );
+
+    await pressDelete();
+
+    expect(store().nodes.map((n) => n.id)).toEqual(["t", "a", "c"]);
+    expect(store().edges.map((e) => e.id)).toEqual(["t-c"]);
+  });
+
   it("우클릭 메뉴의 「비활성화」는 그 노드만 끄고 다시 누르면 켠다", async () => {
     await renderCanvas([node("a", "code", 0), node("b", "code", 300)]);
     const toggle = (label: string) => {

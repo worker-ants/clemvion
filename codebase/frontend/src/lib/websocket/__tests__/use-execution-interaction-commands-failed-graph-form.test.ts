@@ -368,6 +368,7 @@ describe("실패를 알기 전에 화면이 바뀌었다", () => {
 
     expect(state()).toEqual(before);
     expect(toastErrorMock).toHaveBeenCalledExactlyOnceWith(message);
+    expect(onCommandFailed).toHaveBeenCalledTimes(1);
   }
 
   beforeEach(() => {
@@ -426,6 +427,23 @@ describe("실패를 알기 전에 화면이 바뀌었다", () => {
     submitForm({ email: "두 번째", memo: "" });
 
     expectUntouchedByFailure(() => {}, 0);
+  });
+});
+
+describe("실패를 알기 전에 화면이 바뀌었다(REST)", () => {
+  it("다음 노드가 입력을 기다리는데 INVALID_STATE 거절이 왔다", async () => {
+    waitForForm();
+    let before = state();
+
+    await submitOverRest(restError(422, { code: "INVALID_STATE" }), () => {
+      state().pauseForButtons("node-next", { buttons: [] });
+      state().setWaitingAiResponse(true);
+      before = state();
+    });
+
+    expect(state()).toEqual(before);
+    expect(toastErrorMock).toHaveBeenCalledExactlyOnceWith(NOT_WAITING);
+    expect(onCommandFailed).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -7,7 +7,6 @@ import {
   CheckCircle,
   Loader2,
   XCircle,
-  Wrench,
   Info,
   AlertCircle,
   Search,
@@ -30,6 +29,9 @@ export function ConversationTimelineItem({
 }: ConversationTimelineItemProps) {
   const t = useT();
   const locale = useLocale();
+  const ragChunkCount = item.metadata?.ragChunks ?? 0;
+  // 글이 없는 답은 여기로 오지 않는다. 호출 수를 적은 묶음 부모 행으로 그린다(`groupToolCallItems`).
+  const toolCallCount = item.assistantToolCalls?.length ?? 0;
   return (
     <button
       type="button"
@@ -106,27 +108,14 @@ export function ConversationTimelineItem({
             {item.type === "user" ? "👤" : "🤖"}
           </span>
           <span className="line-clamp-2 text-[hsl(var(--foreground))]">
-            {item.content || (item.assistantToolCalls?.length ? (
-              <span className="inline-flex items-center gap-0.5 text-[hsl(var(--muted-foreground))]">
-                <Wrench size={10} />
-                <span className="text-[10px]">
-                  {item.assistantToolCalls.length === 1
-                    ? "Called 1 tool"
-                    : `Called ${item.assistantToolCalls.length} tools`}
-                </span>
-              </span>
-            ) : null)}
+            {item.content}
           </span>
         </div>
       )}
-      {item.type === "assistant" && item.metadata && (
+      {item.type === "assistant" && (ragChunkCount > 0 || toolCallCount > 0) && (
         <div className="ml-4 flex gap-2 text-[10px] text-[hsl(var(--muted-foreground))]">
-          {(item.metadata.ragChunks ?? 0) > 0 && (
-            <span>📚 {item.metadata.ragChunks}</span>
-          )}
-          {(item.metadata.toolCalls ?? 0) > 0 && (
-            <span>🔧 {item.metadata.toolCalls}</span>
-          )}
+          {ragChunkCount > 0 && <span>📚 {ragChunkCount}</span>}
+          {toolCallCount > 0 && <span>🔧 {toolCallCount}</span>}
         </div>
       )}
       {/* spec/conventions/conversation-thread.md §9.12 — 요소별 발생 시각(절대)

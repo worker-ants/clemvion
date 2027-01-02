@@ -84,6 +84,8 @@ export const executions: Dict["executions"] = {
     statusPending: "Pending",
   },
   realtimeFallback: "Realtime updates are delayed. Falling back to polling.",
+  realtimeStopped:
+    "The run status can't be loaded, so this view has stopped updating. Refresh the page.",
   // Buttons, chat and retry need the realtime connection (CLE-T-5P1ADY). Forms go over REST.
   realtimeRequiredForInput:
     "The realtime connection is down, so this input can't be sent right now. Try again once it's back.",

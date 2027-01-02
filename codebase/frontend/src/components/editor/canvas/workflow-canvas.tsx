@@ -577,6 +577,9 @@ export function WorkflowCanvas() {
   // 삭제한다 — ReactFlow 의 `{nodes, edges}` 부분 반환. 확인 대상 중 첫 번째에 대해
   // 다이얼로그를 열고, 확정 시 deleteAll/ungroup 이 실제 삭제를 수행한다.
   //
+  // 수동 트리거는 지우지 않는다. 그래서 수동 트리거 때문에만 딸려 온 연결선도 남긴다. 사용자가 직접 고른 연결선,
+  // 그리고 실제로 지우는 노드에 붙은 연결선은 지운다.
+  //
   // 실행 취소 기록도 여기서 남긴다. React Flow 는 삭제를 연결선, 노드 순서의 두 변경으로 나눠 보내므로 변경마다
   // 기록하면 노드를 기록할 때 연결선이 이미 빠져 있다. 지우기 전의 상태를 한 번만 기록해야 Ctrl+Z 한 번에 함께
   // 돌아온다.
@@ -590,10 +593,18 @@ export function WorkflowCanvas() {
         store.openContainerDeleteConfirm(confirmNodes[0].id);
       }
       const confirmIds = new Set(confirmNodes.map((n) => n.id));
-      const allowedNodes = deleting.filter((n) => !confirmIds.has(n.id));
+      const allowedNodes = deleting.filter(
+        (n) =>
+          !confirmIds.has(n.id) &&
+          isNodeDeletable((n.data as { type?: string })?.type),
+      );
+      const allowedIds = new Set(allowedNodes.map((n) => n.id));
       // 확인 대상 컨테이너에 연결된 엣지는 그대로 두고(다이얼로그가 처리), 나머지만 삭제.
       const allowedEdges = deletingEdges.filter(
-        (e) => !confirmIds.has(e.source) && !confirmIds.has(e.target),
+        (e) =>
+          !confirmIds.has(e.source) &&
+          !confirmIds.has(e.target) &&
+          (e.selected || allowedIds.has(e.source) || allowedIds.has(e.target)),
       );
       store.recordDeletion(allowedNodes, allowedEdges);
       return { nodes: allowedNodes, edges: allowedEdges };

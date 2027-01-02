@@ -1,4 +1,4 @@
-import { doubledInputCpu } from '../../shared/testing/thread-cpu';
+import { quadrupledInputCpu } from '../../shared/testing/thread-cpu';
 import {
   SSRF_BLOCKED_CLIENT_MESSAGE,
   SSRF_GUARD_FAILED_CLIENT_MESSAGE,
@@ -54,10 +54,10 @@ describe('testFailureMessage', () => {
   it.each(['a-', 'eyJ-'])(
     '긴 문구도 길이에 비례하는 시간 안에 처리한다 (%#)',
     async (unit) => {
-      const { cpuMs, limitMs } = await doubledInputCpu(
+      const { cpuMs, limitMs } = await quadrupledInputCpu(
         testFailureMessage,
         unit,
-        REDACT_INPUT_MAX_LEN / 2,
+        REDACT_INPUT_MAX_LEN / 4,
       );
       expect(cpuMs).toBeLessThan(limitMs);
     },

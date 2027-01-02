@@ -393,8 +393,54 @@ describe("useExecutionPollingFallback", () => {
         await advance(EXECUTION_POLL_MAX_BACKOFF_MS * 3);
         expect(getById).toHaveBeenCalledTimes(1);
         expect(warn).toHaveBeenCalledTimes(1);
+        expect(useExecutionStore.getState().pollingStoppedFor).toBe("exec-1");
       },
     );
+
+    it("다시 받는 실패에는 멈춘 실행으로 적지 않는다", async () => {
+      getById.mockRejectedValue(httpError(503));
+
+      renderHook(() =>
+        useExecutionPollingFallback({ executionId: "exec-1", enabled: true }),
+      );
+      await flush();
+
+      expect(useExecutionStore.getState().pollingStoppedFor).toBeNull();
+    });
+
+    it("폴링이 꺼지면(WS 복구) 멈춤 표시를 지운다", async () => {
+      getById.mockRejectedValue(httpError(404));
+      const { rerender } = renderHook(
+        ({ enabled }: { enabled: boolean }) =>
+          useExecutionPollingFallback({ executionId: "exec-1", enabled }),
+        { initialProps: { enabled: true } },
+      );
+      await flush();
+      expect(useExecutionStore.getState().pollingStoppedFor).toBe("exec-1");
+
+      rerender({ enabled: false });
+      expect(useExecutionStore.getState().pollingStoppedFor).toBeNull();
+    });
+
+    it("드로어를 닫은 뒤 도착한 실패로는 멈춤을 알리지 않는다", async () => {
+      let reject: (err: unknown) => void = () => {};
+      getById.mockImplementation(
+        () =>
+          new Promise((_, rej) => {
+            reject = rej;
+          }),
+      );
+      renderHook(() =>
+        useExecutionPollingFallback({ executionId: "exec-1", enabled: true }),
+      );
+
+      await respondBeforeCleanup(
+        () => useExecutionStore.getState().reset(),
+        () => reject(httpError(404)),
+      );
+
+      expect(useExecutionStore.getState().pollingStoppedFor).toBeNull();
+    });
 
     it("로그에는 AxiosError 전체가 아니라 상태 코드와 메시지만 남긴다", async () => {
       getById.mockRejectedValue(httpError(403));

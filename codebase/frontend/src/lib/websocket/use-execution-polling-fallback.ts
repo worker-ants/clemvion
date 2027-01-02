@@ -40,7 +40,8 @@ interface UseExecutionPollingFallbackOptions {
  * 멈춘다(CLE-T-GKVH1B).
  *
  * 요청이 실패하면 상태 코드로 나눈다. 400 · 401 · 403 · 404 는 다시 보내도 같으므로
- * 경고를 한 번 남기고 멈춘다. 429 · 5xx · 네트워크 오류는 2초에서 시작해 두 배씩 늘려
+ * 경고를 한 번 남기고 멈춘다. 이때 store 에 멈춘 실행을 적어 연결 안내 토스트가 바뀌게
+ * 한다(`pollingStoppedFor`). 429 · 5xx · 네트워크 오류는 2초에서 시작해 두 배씩 늘려
  * 30초에서 멈추는 백오프로 다시 받고, 응답에 `Retry-After`(초)가 있으면 그 값을
  * (최대 60초까지) 따른다. 성공하면 2초로 되돌린다. 401 마다 토큰 갱신을 되풀이하거나
  * 429 를 받고도 같은 간격으로 보내 사용자 요청 한도를 스스로 쓰는 일을 막는다.
@@ -117,6 +118,10 @@ export function useExecutionPollingFallback({
             "[useExecutionPollingFallback] REST poll stopped — not recoverable",
             { status: failure.status, message: failure.message },
           );
+          const store = useExecutionStore.getState();
+          if (store.executionId === executionId) {
+            store.setPollingStoppedFor(executionId);
+          }
           return;
         }
         // 연속 실패의 첫 번째만 남긴다(백오프 중에 같은 경고가 쌓이지 않게).
@@ -135,6 +140,10 @@ export function useExecutionPollingFallback({
     return () => {
       disposed = true;
       if (timer) clearTimeout(timer);
+      const store = useExecutionStore.getState();
+      if (store.pollingStoppedFor === executionId) {
+        store.setPollingStoppedFor(null);
+      }
     };
   }, [active, executionId]);
 }

@@ -172,6 +172,10 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/**
+ * 출처 접두 뒤에 올 수 있는 글 모양(정규식 조각). 마지막 `$` 는 빈 글이다(값이 없는 폼 제출).
+ * `parseInjectedPresentation` 의 분기와 짝이므로 함께 고친다.
+ */
 const KNOWN_TEXT_STARTS = [
   escapeRegExp(CLICKED_PREFIX),
   escapeRegExp(CONTINUED_PREFIX),
@@ -194,7 +198,7 @@ const INJECTED_SOURCE_PREFIXES = [
  * 접두가 없으면 `null` 이다(앞 AI 노드에서 사용자가 쓴 글).
  *
  * 저장된 메시지와 `execution.ai_message` 의 메시지에는 턴의 `data` 가 없어 글에서 읽는다. 무엇을 했는지는
- * 사용자 입력 표시(`[user-input]`)를 떼기 전 글의 첫머리로 가린다. 표시를 떼면 폼에 적은 `clicked: …` 와 버튼
+ * 사용자 입력 마커(`[user-input]`)를 떼기 전 글의 첫머리로 가린다. 마커를 떼면 폼에 적은 `clicked: …` 와 버튼
  * 클릭을 가릴 수 없다. 폼 값은 한 줄로 이은 글이라 필드별로 나누지 않는다
  * (CLE-EXEC-PREVIEW-RENDER 「주입된 메시지의 표시」).
  */
@@ -489,7 +493,7 @@ interface TurnToolCallEntry {
   error?: string;
 }
 
-interface TurnDebugEntry {
+export interface TurnDebugEntry {
   turnIndex: number;
   /** All LLM calls in this turn (1 without tool calls, 2+ with tool calls) */
   llmCalls?: LlmCallEntry[];

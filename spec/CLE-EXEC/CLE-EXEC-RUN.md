@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN"
 title: "에디터 실행과 디버깅"
 type: "feature"
-version: 12
+version: 14
 status: "approved"
 requirements: ["REQ-EXECRUN-001", "REQ-EXECRUN-002", "REQ-EXECRUN-003", "REQ-EXECRUN-004", "REQ-EXECRUN-005", "REQ-EXECRUN-006", "REQ-EXECRUN-007", "REQ-EXECRUN-008", "REQ-EXECRUN-009", "REQ-EXECRUN-010", "REQ-EXECRUN-011", "REQ-EXECRUN-012", "REQ-EXECRUN-013", "REQ-EXECRUN-014", "REQ-EXECRUN-015", "REQ-EXECRUN-016", "REQ-EXECRUN-017", "REQ-EXECRUN-018", "REQ-EXECRUN-019", "REQ-EXECRUN-020", "REQ-EXECRUN-021", "REQ-EXECRUN-022", "REQ-EXECRUN-023", "REQ-EXECRUN-024", "REQ-EXECRUN-025", "REQ-EXECRUN-026", "REQ-EXECRUN-027", "REQ-EXECRUN-028", "REQ-EXECRUN-029", "REQ-EXECRUN-030", "REQ-EXECRUN-031", "REQ-EXECRUN-032", "REQ-EXECRUN-033", "REQ-EXECRUN-034", "REQ-EXECRUN-035", "REQ-EXECRUN-036", "REQ-EXECRUN-037", "REQ-EXECRUN-038", "REQ-EXECRUN-039", "REQ-EXECRUN-040", "REQ-EXECRUN-041", "REQ-EXECRUN-042", "REQ-EXECRUN-043", "REQ-EXECRUN-044", "REQ-EXECRUN-045", "REQ-EXECRUN-046", "REQ-EXECRUN-047", "REQ-EXECRUN-048", "REQ-EXECRUN-049", "REQ-EXECRUN-050", "REQ-EXECRUN-051", "REQ-EXECRUN-052", "REQ-EXECRUN-053", "REQ-EXECRUN-054", "REQ-EXECRUN-055", "REQ-EXECRUN-056", "REQ-EXECRUN-057", "REQ-EXECRUN-058", "REQ-EXECRUN-059"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "e308b4eb3606e1f84e69ad0a59d80c38b6eae662bd086165891c3fa9604cf7f9"
+content_hash: "0e1058c92a5f112c0037db5b055ea5592291345c9b2805cfacc063e0d45d1cc0"
 read_as: "approved_fallback"
-task: "CLE-T-FJ0T8K"
+task: "CLE-T-040MTP"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/3-workflow-editor/3-execution.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "fe05088ea6b683f9e63249560244530b0596528eccc6597014eed9d856205271"
-etag: "sha256-c2b91d0d63f04d1d46574b68b5fe8ae1bff2d023c3a845cdbf0e36b1e862733b"
+mirror_sha256: "8f900f623fc6559f1ab745bbd479f63fbecc3abe02ac5c243d472d37a02cd4c8"
+etag: "sha256-ca9d330fadf99d22ecb26511f53cf785a966ed76cb9357b21a744e6d2840f8bb"
 ---
 > 구현 상태: 구현됨 (브레이크포인트만 미구현 로드맵) · 원문: `spec/3-workflow-editor/3-execution.md`, `spec/3-workflow-editor/_product-overview.md` (§7 워크플로우 실행, §8 실행 디버깅), `spec/2-navigation/14-execution-history.md` (§3.4.1·§3.4.2 AI 탭 설명과 R-3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -47,7 +47,7 @@ etag: "sha256-c2b91d0d63f04d1d46574b68b5fe8ae1bff2d023c3a845cdbf0e36b1e862733b"
 - REQ-EXECRUN-013 WHEN 사용자가 에디터 더보기(⋮) 메뉴의 "실행 히스토리" 를 누르면 THE SYSTEM SHALL 최근 실행 20건을 시작 시각 내림차순으로 나열한 실행 내역 패널을 연다. (원본: ED-EX-07)
 - REQ-EXECRUN-014 WHEN 사용자가 실행 내역 패널의 항목을 누르면 THE SYSTEM SHALL 그 실행의 노드 결과로 실행 결과 드로어와 캔버스 상태 표시를 채운다.
 - REQ-EXECRUN-015 WHEN 사용자가 "입력과 함께 실행" 을 고르면 THE SYSTEM SHALL 테스트 입력 JSON 을 편집하는 대화상자를 연다. (원본: ED-EX-08)
-- REQ-EXECRUN-016 WHILE 테스트 입력이 유효한 JSON 이 아닌 동안 THE SYSTEM SHALL 인라인 오류를 표시하고 실행 버튼을 비활성화한다.
+- REQ-EXECRUN-016 WHILE 테스트 입력이 유효한 JSON 이 아닌 동안 THE SYSTEM SHALL 인라인 에러를 표시하고 실행 버튼을 비활성화한다.
 - REQ-EXECRUN-017 IF 테스트 입력의 값 자리에 마스킹 마커(`***`, `[REDACTED]`, `[REDACTED_DEPTH]`)와 정확히 같은 값이 있으면 THE SYSTEM SHALL 에디터에서 실행을 막고 서버에서 `400` 과 `details[].code = MASKED_VALUE_RESUBMITTED` 로 거부한다.
 - REQ-EXECRUN-018 WHEN 사용자가 "히스토리에서 불러오기" 로 이전 실행을 고르면 THE SYSTEM SHALL 그 실행의 `inputData` 를 입력란에 채운다.
 - REQ-EXECRUN-019 WHEN 사용자가 테스트 입력을 데이터셋으로 저장하면 THE SYSTEM SHALL 공개 범위를 기본 `private` 로 두고 소유자만 조회·수정·삭제하게 한다.
@@ -60,7 +60,7 @@ etag: "sha256-c2b91d0d63f04d1d46574b68b5fe8ae1bff2d023c3a845cdbf0e36b1e862733b"
 - REQ-EXECRUN-026 WHEN 사용자가 멀티턴 대화가 끝난 실행을 다시 열면 THE SYSTEM SHALL 전체 대화 기록을 다시 보여 준다. (원본: ED-EX-11)
 - REQ-EXECRUN-027 WHEN 사용자가 completed·failed·cancelled·waiting_for_input 상태의 노드를 고르면 THE SYSTEM SHALL 미리보기·입력·출력·설정·오류 결과 상세 탭을 표시하고 AI 노드에는 LLM 사용량 탭을 더한다. (원본: ED-EX-12)
 - REQ-EXECRUN-028 WHEN 사용자가 실행 트리에서 노드를 고르면 THE SYSTEM SHALL 오류, 미리보기, 출력 순서로 기본 탭을 고른다. (원본: ED-EX-13)
-- REQ-EXECRUN-029 IF 멀티턴 AI 노드가 대화 출력(`output.result.messages`)을 남기고 오류로 끝났으면 THE SYSTEM SHALL retryable 여부와 상관없이 미리보기 탭을 기본 탭으로 고른다. (원본: ED-EX-13)
+- REQ-EXECRUN-029 IF 멀티턴 AI 노드가 대화 출력(`output.result.messages`)을 남기고 에러로 끝났으면 THE SYSTEM SHALL retryable 여부와 상관없이 미리보기 탭을 기본 탭으로 고른다. (원본: ED-EX-13)
 - REQ-EXECRUN-030 WHEN 사용자가 멀티턴 타임라인에서 assistant 메시지를 고르면 THE SYSTEM SHALL 선택한 노드 실행의 답이면 탭 구성을 미리보기·응답·요청·LLM 사용량으로 바꾸고, 다른 노드 실행의 답이면 미리보기만 보인다. (원본: ED-EX-14)
 - REQ-EXECRUN-031 IF 한 턴에 LLM 호출이 여러 개면 THE SYSTEM SHALL 호출 선택기를 표시하고 응답·요청·LLM 사용량 탭 사이를 오가도 고른 호출을 유지한다. (원본: ED-EX-14)
 - REQ-EXECRUN-032 IF 고른 탭이 선택 변경으로 사라지면 THE SYSTEM SHALL 미리보기 탭이나 남은 첫 탭으로 바꾼다.
@@ -125,6 +125,7 @@ etag: "sha256-c2b91d0d63f04d1d46574b68b5fe8ae1bff2d023c3a845cdbf0e36b1e862733b"
 - `codebase/frontend/src/components/editor/canvas/workflow-canvas.tsx` (노드 컨텍스트 메뉴 "이 노드 실행")
 - `codebase/frontend/src/lib/websocket/use-execution-events.ts` (실행 이벤트 구독, 실시간 경로가 막혀 REST 폴링이 필요하다는 신호 `needsRestPolling`)
 - `codebase/frontend/src/lib/websocket/use-execution-polling-fallback.ts` (REST 폴링 대체 경로)
+- `codebase/frontend/src/lib/websocket/restore-wait-after-failed-command.ts` (버튼 응답 · 대화 종료가 실패한 뒤 입력 대기 되살리기)
 - `codebase/frontend/src/lib/websocket/execution-polling-policy.ts` (폴링을 이어 갈지, 응답을 넣을지 판정)
 - `codebase/frontend/src/lib/websocket/last-turn-retry-probe.ts` (끝난 화면에서 다른 화면의 재시도 확인)
 - `codebase/frontend/src/lib/websocket/apply-execution-snapshot.ts` (실행 스냅샷 이벤트 · REST 응답 공용 store 채우기)
