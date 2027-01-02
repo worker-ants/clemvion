@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN"
 title: "에디터 실행과 디버깅"
 type: "feature"
-version: 14
+version: 15
 status: "approved"
 requirements: ["REQ-EXECRUN-001", "REQ-EXECRUN-002", "REQ-EXECRUN-003", "REQ-EXECRUN-004", "REQ-EXECRUN-005", "REQ-EXECRUN-006", "REQ-EXECRUN-007", "REQ-EXECRUN-008", "REQ-EXECRUN-009", "REQ-EXECRUN-010", "REQ-EXECRUN-011", "REQ-EXECRUN-012", "REQ-EXECRUN-013", "REQ-EXECRUN-014", "REQ-EXECRUN-015", "REQ-EXECRUN-016", "REQ-EXECRUN-017", "REQ-EXECRUN-018", "REQ-EXECRUN-019", "REQ-EXECRUN-020", "REQ-EXECRUN-021", "REQ-EXECRUN-022", "REQ-EXECRUN-023", "REQ-EXECRUN-024", "REQ-EXECRUN-025", "REQ-EXECRUN-026", "REQ-EXECRUN-027", "REQ-EXECRUN-028", "REQ-EXECRUN-029", "REQ-EXECRUN-030", "REQ-EXECRUN-031", "REQ-EXECRUN-032", "REQ-EXECRUN-033", "REQ-EXECRUN-034", "REQ-EXECRUN-035", "REQ-EXECRUN-036", "REQ-EXECRUN-037", "REQ-EXECRUN-038", "REQ-EXECRUN-039", "REQ-EXECRUN-040", "REQ-EXECRUN-041", "REQ-EXECRUN-042", "REQ-EXECRUN-043", "REQ-EXECRUN-044", "REQ-EXECRUN-045", "REQ-EXECRUN-046", "REQ-EXECRUN-047", "REQ-EXECRUN-048", "REQ-EXECRUN-049", "REQ-EXECRUN-050", "REQ-EXECRUN-051", "REQ-EXECRUN-052", "REQ-EXECRUN-053", "REQ-EXECRUN-054", "REQ-EXECRUN-055", "REQ-EXECRUN-056", "REQ-EXECRUN-057", "REQ-EXECRUN-058", "REQ-EXECRUN-059"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "0e1058c92a5f112c0037db5b055ea5592291345c9b2805cfacc063e0d45d1cc0"
+content_hash: "7997ae6d54816072cf24d250d32b2b0b103ae8654fd5211155ea47323f4671f0"
 read_as: "approved_fallback"
-task: "CLE-T-040MTP"
+task: "CLE-T-4EGBWV"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/3-workflow-editor/3-execution.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "8f900f623fc6559f1ab745bbd479f63fbecc3abe02ac5c243d472d37a02cd4c8"
-etag: "sha256-ca9d330fadf99d22ecb26511f53cf785a966ed76cb9357b21a744e6d2840f8bb"
+mirror_sha256: "9b42d74df8b69919894c69aa15fec5e2b825b4ced18c39b8e7b7f4230528310f"
+etag: "sha256-29a72a3b08754858db668b02727c272ebd837ec3d53c2354bf2f01f0108c5690"
 ---
 > 구현 상태: 구현됨 (브레이크포인트만 미구현 로드맵) · 원문: `spec/3-workflow-editor/3-execution.md`, `spec/3-workflow-editor/_product-overview.md` (§7 워크플로우 실행, §8 실행 디버깅), `spec/2-navigation/14-execution-history.md` (§3.4.1·§3.4.2 AI 탭 설명과 R-3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -36,8 +36,8 @@ etag: "sha256-ca9d330fadf99d22ecb26511f53cf785a966ed76cb9357b21a744e6d2840f8bb"
 - REQ-EXECRUN-002 WHEN 사용자가 노드를 고르고 툴바 실행 드롭다운의 "선택된 노드부터 실행" 을 누르면 THE SYSTEM SHALL 그 노드부터 하류 끝까지 실행한다. (원본: ED-EX-02)
 - REQ-EXECRUN-003 IF 고른 노드가 없으면 THE SYSTEM SHALL 실행 드롭다운의 "선택된 노드부터 실행" 항목을 비활성화한다.
 - REQ-EXECRUN-004 WHEN 사용자가 노드 우클릭 메뉴의 "이 노드 실행" 을 누르면 THE SYSTEM SHALL 그 노드 하나만 실행하고 하류로 진행하지 않는다. (원본: ED-EX-03)
-- REQ-EXECRUN-005 WHEN 단일 노드 실행 요청에 `previousExecutionId` 가 있으면 THE SYSTEM SHALL 그 실행의 직속 상류 노드 출력을 노드 출력 캐시에 복원해 대상 노드의 입력을 정상 실행과 같은 경로로 재구성한다.
-- REQ-EXECRUN-006 IF 단일 노드 실행 요청에 `previousExecutionId` 가 없으면 THE SYSTEM SHALL 요청 본문의 `input` 을 대상 노드의 수동 입력으로 쓴다.
+- REQ-EXECRUN-005 WHEN 단일 노드 실행 요청에 `previousExecutionId` 가 있으면 THE SYSTEM SHALL 그 실행의 직속 상류 노드 출력을(마지막에 에러 처리 정책으로 건너뛴 노드는 빼고) 노드 출력 캐시에 복원해 대상 노드의 입력을 정상 실행과 같은 경로로 재구성한다.
+- REQ-EXECRUN-006 IF 단일 노드 실행 요청에 `previousExecutionId` 가 없거나 복원할 상류 출력이 없으면 THE SYSTEM SHALL 요청 본문의 `input` 을 대상 노드의 수동 입력으로 쓴다.
 - REQ-EXECRUN-007 IF 단일 노드 실행의 대상 노드가 워크플로우에 없거나 `previousExecutionId` 가 다른 워크플로우의 실행이면 THE SYSTEM SHALL 400 으로 거부한다.
 - REQ-EXECRUN-008 IF 단일 노드 실행의 대상이 비활성 노드면 THE SYSTEM SHALL 일반 실행과 같이 건너뛰고 빈 결과로 완료한다.
 - REQ-EXECRUN-009 WHILE 실행이 진행되는 동안 THE SYSTEM SHALL 캔버스와 실행 결과 드로어에 노드별 상태를 실시간으로 표시한다. (원본: ED-EX-04)
@@ -136,3 +136,4 @@ etag: "sha256-ca9d330fadf99d22ecb26511f53cf785a966ed76cb9357b21a744e6d2840f8bb"
 - `codebase/backend/src/modules/executions/executions.controller.ts` (continue, stop)
 - `codebase/backend/src/modules/workflow-test-datasets/**`
 - `codebase/frontend/src/lib/api/workflow-test-datasets.ts`
+

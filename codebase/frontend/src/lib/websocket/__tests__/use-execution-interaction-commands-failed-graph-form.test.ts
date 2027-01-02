@@ -538,4 +538,13 @@ describe("성공한 제출", () => {
     expect(state().waitingFormConfig).toBeNull();
     expect(onCommandFailed).not.toHaveBeenCalled();
   });
+
+  it("제출이 실패하기 전에 실행이 취소됐으면 폼을 다시 띄우지 않는다", async () => {
+    waitForForm();
+    await submitOverRest(restError(500), () => state().cancelExecution());
+
+    expect(state().status).toBe("failed");
+    expect(state().waitingNodeId).toBeNull();
+    expect(state().waitingFormConfig).toBeNull();
+  });
 });

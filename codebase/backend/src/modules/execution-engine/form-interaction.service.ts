@@ -10,7 +10,10 @@ import {
   NodeExecutionStatus,
 } from '../node-executions/entities/node-execution.entity';
 import { Node } from '../nodes/entities/node.entity';
-import { ExecutionContext } from '../../nodes/core/node-handler.interface';
+import {
+  ExecutionContext,
+  type NodeHandlerOutput,
+} from '../../nodes/core/node-handler.interface';
 import { ExecutionContextService } from './context/execution-context.service';
 import { ConversationThreadService } from './conversation-thread/conversation-thread.service';
 import { ExecutionEventEmitter } from './events/execution-event-emitter.service';
@@ -19,7 +22,10 @@ import {
   NodeEventType,
 } from '../websocket/websocket-events.types';
 import { redactThreadForPublic } from '../../shared/conversation-thread/thread-renderer';
-import { toEngineFlatShape } from './handler-output.adapter';
+import {
+  storedOutputAsStructured,
+  toEngineFlatShape,
+} from './handler-output.adapter';
 import { latestRowInCall } from './utils/node-execution-rows';
 import {
   PARK_RELEASED,
@@ -80,13 +86,7 @@ export class FormInteractionService {
     node: Node,
     context: ExecutionContext,
   ): Promise<ProcessTurnResult> {
-    // Emit waiting event so frontend can render the form. Prefer the
-    // structured cache entry (new NodeHandlerOutput shape) so the frontend
-    // can read the form declaration from `.config`; fall back to the flat
-    // cache for legacy handlers that still stash declarations at the root.
-    const nodeOutput =
-      context.structuredOutputCache?.[node.id] ??
-      context.nodeOutputCache[node.id];
+    const nodeOutput = this.waitingOutput(context, node);
 
     // Update the node execution to waiting_for_input AND persist the output
     // shape so REST polling reconciliation stays consistent with WS —
@@ -102,10 +102,7 @@ export class FormInteractionService {
       // store 의 waitingInteractionType 을 set. 누락 시 prev/page 마운트 race
       // 에서 'buttons'/'form'/'ai_conversation' 분기를 못 잡아 Preview 탭의
       // 버튼이 disabled 로 그려진다.
-      nodeExec.outputData = withInteractionMeta(
-        nodeOutput as unknown as Record<string, unknown>,
-        'form',
-      );
+      nodeExec.outputData = withInteractionMeta({ ...nodeOutput }, 'form');
     }
     // park 직전 conversationThread 스냅샷을 Execution 행에 실어, 아래 상태 전이
     // 트랜잭션과 원자적으로 durable commit 한다 (§7.5 rehydration 복원처).
@@ -162,6 +159,27 @@ export class FormInteractionService {
     // §7.5 rehydration 의 직접 처리기 {@link processFormResumeTurn} 가 payload 로
     // 수행한다 — 옛 in-memory pendingContinuations + firePayload 경로는 제거됐다.
     return PARK_RELEASED;
+  }
+
+  /**
+   * 대기 행에 저장하고 대기 이벤트로 보낼 폼 노드의 출력. 화면은 `config` 에서 폼 정의를 읽는다.
+   *
+   * 엔진은 두 캐시를 늘 함께 쓰므로(`setNodeOutputs` · `seedNodeOutput`) 구조화 출력이 없으면
+   * 불변식이 깨진 것이다. 그때도 평면 값을 그대로 저장하지 않고 노드 출력 형식으로 감싼 뒤 경고를
+   * 남긴다. AI 노드 종료(`AiTurnOrchestrator.finalStructuredOutput`)와 같은 규칙이다.
+   */
+  private waitingOutput(
+    context: ExecutionContext,
+    node: Node,
+  ): NodeHandlerOutput {
+    const structured = context.structuredOutputCache?.[node.id];
+    if (structured) return structured;
+    this.logger.warn(
+      `waitForFormSubmission: structured output cache entry is missing for ` +
+        `executionId=${context.executionId} nodeId=${node.id} — ` +
+        `storing the flat cache value converted to the node output shape`,
+    );
+    return storedOutputAsStructured(context.nodeOutputCache[node.id]);
   }
 
   /**

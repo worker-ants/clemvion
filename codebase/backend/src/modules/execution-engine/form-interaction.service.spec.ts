@@ -182,6 +182,79 @@ describe('FormInteractionService', () => {
         undefined,
       );
     });
+
+    // 대기 행과 대기 이벤트는 늘 노드 출력 형식(`config` · `output`)이다(NERV Task CLE-T-4EGBWV).
+    describe('저장하고 보내는 출력의 형식', () => {
+      const flat = {
+        status: 'waiting_for_input',
+        fields: [{ name: 'answer' }],
+      };
+
+      const park = async (ctx: ExecutionContext) => {
+        mockNodeExecutionRepository.findOne.mockResolvedValueOnce({
+          id: 'ne-park',
+          startedAt: new Date(),
+        });
+        const warn = jest
+          .spyOn(service['logger'], 'warn')
+          .mockImplementation(() => undefined);
+        await service.waitForFormSubmission(
+          makeExecution(),
+          execId,
+          makeFormNode(),
+          ctx,
+        );
+        const saved = mockDriver.updateExecutionStatus.mock.calls[0][2];
+        const [, , payload] = mockEventEmitter.emitExecution.mock.calls[0];
+        return {
+          warn,
+          outputData: saved?.outputData,
+          nodeOutput: (payload as Record<string, unknown>).nodeOutput,
+        };
+      };
+
+      it('구조화 출력이 있으면 그대로 쓰고 경고하지 않는다', async () => {
+        const structured = {
+          config: { fields: [{ name: 'answer' }] },
+          output: {},
+          status: 'waiting_for_input' as const,
+        };
+        const ctx = makeContext();
+        ctx.structuredOutputCache['node-form-w1'] = structured;
+        ctx.nodeOutputCache['node-form-w1'] = flat;
+
+        const { warn, outputData, nodeOutput } = await park(ctx);
+
+        expect(nodeOutput).toEqual(structured);
+        expect(outputData).toEqual({
+          ...structured,
+          meta: { interactionType: 'form' },
+        });
+        expect(warn).not.toHaveBeenCalled();
+      });
+
+      it('구조화 출력이 없으면 평면 출력을 노드 출력 형식으로 바꾸고 경고한다', async () => {
+        const ctx = makeContext();
+        ctx.nodeOutputCache['node-form-w1'] = flat;
+
+        const { warn, outputData, nodeOutput } = await park(ctx);
+
+        expect(nodeOutput).toEqual({
+          config: {},
+          output: flat,
+          status: 'waiting_for_input',
+        });
+        expect(outputData).toEqual({
+          config: {},
+          output: flat,
+          status: 'waiting_for_input',
+          meta: { interactionType: 'form' },
+        });
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining('node-form-w1'),
+        );
+      });
+    });
   });
 
   // ──────────────────────────────────────────────────────────────────────────

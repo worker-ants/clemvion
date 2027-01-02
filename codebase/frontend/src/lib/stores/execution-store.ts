@@ -410,6 +410,12 @@ interface ExecutionState {
    */
   pendingLastTurnRetry: PendingLastTurnRetry | null;
   /**
+   * 취소된 실행의 ID(`cancelExecution`). `status` 는 취소도 `failed` 로 담아서 이 값으로 가른다.
+   * 실패한 실행은 마지막 턴 재시도로 다시 입력 대기에 들어갈 수 있지만 취소된 실행은 그럴 수 없다.
+   * 읽을 때는 {@link selectStoreExecutionCancelled} 를 쓴다.
+   */
+  cancelledExecutionId: string | null;
+  /**
    * REST 폴링 대체 경로가 다시 보내도 소용없는 실패로 멈춘 실행의 ID. 연결 안내 토스트가 이 값을 보고 「갱신이 멈췄다」로
    * 바뀐다. 폴링이 정리되면(실시간 수신 · 실행 변경 · 종료) 비운다.
    */
@@ -1061,6 +1067,24 @@ export function shouldUpdateStatus(
   return (STATUS_PRIORITY[incoming] ?? 0) >= (STATUS_PRIORITY[current] ?? 0);
 }
 
+/**
+ * 화면을 대기 · 실행 중으로 바꾸는 액션의 상태 갱신을 감싼다. 취소는 되돌릴 수 없는 종결이라 store 가 담은 실행이
+ * 취소됐으면 아무것도 바꾸지 않는다({@link selectStoreExecutionCancelled}). 이런 액션을 더할 때도 이 함수로 감싼다.
+ * `settleFailedGraphForm` 은 되살릴지를 호출한 쪽에 돌려줘야 해서 감싸지 않는다. 취소하면 `status` 가 `failed` 가 되고
+ * `waitingNodeId` 가 비므로 폼이 떠 있거나 제출로 내려간 상태인지 보는 첫 조건에서 걸린다.
+ */
+function unlessCancelled(
+  patch: (state: ExecutionState) => Partial<ExecutionState>,
+): (state: ExecutionState) => ExecutionState | Partial<ExecutionState> {
+  return (state) =>
+    selectStoreExecutionCancelled(state) ? state : patch(state);
+}
+
+const resumeRunning = unlessCancelled(() => ({
+  status: "running",
+  ...CLEAR_INPUT_AFFORDANCE,
+}));
+
 const CLEAR_CONVERSATION_SNAPSHOT = {
   conversationMessages: [] as ConversationItem[],
   conversationCoverage: null as ConversationCoverage | null,
@@ -1114,6 +1138,45 @@ function fillInterruptedNodeErrorCode(
 /** 취소된 실행과 그때 끝나지 않은 도구 항목에 남기는 문구 */
 const EXECUTION_CANCELLED_MESSAGE = "Execution cancelled";
 
+/** 실행을 실패로 끝내는 상태 갱신. 취소({@link ExecutionState.cancelExecution})도 이 갱신에 취소 표시만 더한다. */
+function failedPatch(
+  state: ExecutionState,
+  error?: string,
+  errorCode?: string,
+): Partial<ExecutionState> {
+  const conversationMessages = closePendingToolItems(
+    state.conversationMessages,
+    error ?? "Execution failed before the tool completed",
+  );
+  if (error && state.executionId) {
+    const filled = fillInterruptedNodeErrorCode(
+      state.nodeResults,
+      state.nodeStatuses,
+      error,
+      errorCode,
+    );
+    const nodeResults = filled.nodeResults;
+    const updated = new Map(filled.nodeStatuses);
+    updated.set("__execution__", {
+      status: "failed",
+      error,
+      errorCode,
+    });
+    return {
+      status: "failed" as ExecutionStatus,
+      nodeStatuses: updated,
+      nodeResults,
+      conversationMessages,
+      ...CLEAR_INPUT_AFFORDANCE,
+    };
+  }
+  return {
+    status: "failed" as ExecutionStatus,
+    conversationMessages,
+    ...CLEAR_INPUT_AFFORDANCE,
+  };
+}
+
 export const useExecutionStore = create<ExecutionState>((set, get) => ({
   executionId: null,
   status: "idle",
@@ -1134,6 +1197,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   isWaitingAiResponse: false,
   promptRender: { epoch: 0, restoredInputs: null },
   pendingLastTurnRetry: null,
+  cancelledExecutionId: null,
   pollingStoppedFor: null,
   selectedResultNodeId: null,
   selectedConversationItemIndex: null,
@@ -1150,6 +1214,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       lastIndexByNodeId: new Map(),
       firstNoExecIdIndexByNodeId: new Map(),
       startedAt: new Date().toISOString(),
+      cancelledExecutionId: null,
       selectedResultNodeId: null,
       promptRender: freshPromptRender(state),
       // §9.7.1 — 새 실행은 두 묶음을 모두 비운다
@@ -1172,6 +1237,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       lastIndexByNodeId: new Map(),
       firstNoExecIdIndexByNodeId: new Map(),
       startedAt,
+      cancelledExecutionId: null,
       selectedResultNodeId: null,
       promptRender: freshPromptRender(state),
       ...CLEAR_INPUT_AFFORDANCE,
@@ -1281,63 +1347,37 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   // (2026-05-23 사용자 보고 — Gemini 429 quota 시 대화 전체 소실 회귀 차단). 끝난 실행에서는 도구 결과가
   // 더 오지 않으므로 기다리던 도구 항목은 에러로 닫는다. 실패를 이벤트 · 스냅샷 · 폴링 중 어디로 알아도 같다.
   failExecution: (error?: string, errorCode?: string) =>
-    set((state) => {
-      const conversationMessages = closePendingToolItems(
-        state.conversationMessages,
-        error ?? "Execution failed before the tool completed",
-      );
-      if (error && state.executionId) {
-        const filled = fillInterruptedNodeErrorCode(
-          state.nodeResults,
-          state.nodeStatuses,
-          error,
-          errorCode,
-        );
-        const nodeResults = filled.nodeResults;
-        const updated = new Map(filled.nodeStatuses);
-        updated.set("__execution__", {
-          status: "failed",
-          error,
-          errorCode,
-        });
-        return {
-          status: "failed" as ExecutionStatus,
-          nodeStatuses: updated,
-          nodeResults,
-          conversationMessages,
-          ...CLEAR_INPUT_AFFORDANCE,
-        };
-      }
-      return {
-        status: "failed" as ExecutionStatus,
-        conversationMessages,
-        ...CLEAR_INPUT_AFFORDANCE,
-      };
-    }),
+    set((state) => failedPatch(state, error, errorCode)),
 
-  cancelExecution: () => get().failExecution(EXECUTION_CANCELLED_MESSAGE),
-
-  pauseForForm: (nodeId: string, formConfig: unknown) =>
+  cancelExecution: () =>
     set((state) => ({
-      status: "waiting_for_input",
-      waitingNodeId: nodeId,
-      waitingFormConfig: formConfig,
-      waitingInteractionType: "form",
-      waitingButtonConfig: null,
-      waitingConversationConfig: null,
-      conversationWait: null,
-      // 이미 떠 있는 폼을 다시 알리는 이벤트면 새로 그리지 않는다. 새로 그리면 적던 값과 되살린 값이 사라진다.
-      promptRender: isFormShownFor(state, nodeId)
-        ? state.promptRender
-        : freshPromptRender(state),
-      pendingLastTurnRetry: null,
-      // Prefer the per-iteration id so the timeline highlights the exact row
-      // that's waiting — falling back to nodeId for events that don't carry
-      // a NodeExecution id.
-      selectedResultNodeId: latestResultIdForNode(state.nodeResults, nodeId),
+      ...failedPatch(state, EXECUTION_CANCELLED_MESSAGE),
+      cancelledExecutionId: state.executionId,
     })),
 
-  resumeFromForm: () => set({ status: "running", ...CLEAR_INPUT_AFFORDANCE }),
+  pauseForForm: (nodeId: string, formConfig: unknown) =>
+    set(
+      unlessCancelled((state) => ({
+        status: "waiting_for_input",
+        waitingNodeId: nodeId,
+        waitingFormConfig: formConfig,
+        waitingInteractionType: "form",
+        waitingButtonConfig: null,
+        waitingConversationConfig: null,
+        conversationWait: null,
+        // 이미 떠 있는 폼을 다시 알리는 이벤트면 새로 그리지 않는다. 새로 그리면 적던 값과 되살린 값이 사라진다.
+        promptRender: isFormShownFor(state, nodeId)
+          ? state.promptRender
+          : freshPromptRender(state),
+        pendingLastTurnRetry: null,
+        // Prefer the per-iteration id so the timeline highlights the exact row
+        // that's waiting — falling back to nodeId for events that don't carry
+        // a NodeExecution id.
+        selectedResultNodeId: latestResultIdForNode(state.nodeResults, nodeId),
+      })),
+    ),
+
+  resumeFromForm: () => set(resumeRunning),
 
   // spec/conventions/conversation-thread.md §9.7.1 + §9.9 Inv-7 — AI Agent
   // render_form 활성 form 제출 직후 호출. multi-turn 컨텍스트 (waitingNodeId /
@@ -1469,39 +1509,43 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   },
 
   pauseForButtons: (nodeId: string, buttonConfig: unknown) =>
-    set((state) => ({
-      status: "waiting_for_input",
-      waitingNodeId: nodeId,
-      waitingFormConfig: null,
-      waitingInteractionType: "buttons",
-      waitingButtonConfig: buttonConfig,
-      waitingConversationConfig: null,
-      conversationWait: null,
-      promptRender: freshPromptRender(state),
-      pendingLastTurnRetry: null,
-      selectedResultNodeId: latestResultIdForNode(state.nodeResults, nodeId),
-    })),
+    set(
+      unlessCancelled((state) => ({
+        status: "waiting_for_input",
+        waitingNodeId: nodeId,
+        waitingFormConfig: null,
+        waitingInteractionType: "buttons",
+        waitingButtonConfig: buttonConfig,
+        waitingConversationConfig: null,
+        conversationWait: null,
+        promptRender: freshPromptRender(state),
+        pendingLastTurnRetry: null,
+        selectedResultNodeId: latestResultIdForNode(state.nodeResults, nodeId),
+      })),
+    ),
 
   resumeFromButtons: () =>
-    set({ status: "running", ...CLEAR_INPUT_AFFORDANCE }),
+    set(resumeRunning),
 
   pauseForConversation: (nodeId: string, config: unknown) =>
-    set((state) => ({
-      status: "waiting_for_input",
-      waitingNodeId: nodeId,
-      waitingFormConfig: null,
-      waitingInteractionType: "ai_conversation",
-      waitingButtonConfig: null,
-      waitingConversationConfig: config,
-      conversationWait: conversationWaitOf(state.nodeResults, nodeId, config),
-      promptRender: freshPromptRender(state),
-      isWaitingAiResponse: false,
-      pendingLastTurnRetry: null,
-      selectedResultNodeId: latestResultIdForNode(state.nodeResults, nodeId),
-    })),
+    set(
+      unlessCancelled((state) => ({
+        status: "waiting_for_input",
+        waitingNodeId: nodeId,
+        waitingFormConfig: null,
+        waitingInteractionType: "ai_conversation",
+        waitingButtonConfig: null,
+        waitingConversationConfig: config,
+        conversationWait: conversationWaitOf(state.nodeResults, nodeId, config),
+        promptRender: freshPromptRender(state),
+        isWaitingAiResponse: false,
+        pendingLastTurnRetry: null,
+        selectedResultNodeId: latestResultIdForNode(state.nodeResults, nodeId),
+      })),
+    ),
 
   resumeFromConversation: () =>
-    set({ status: "running", ...CLEAR_INPUT_AFFORDANCE }),
+    set(resumeRunning),
 
   addConversationMessage: (item: ConversationItem) =>
     set((state) => ({
@@ -1637,7 +1681,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
     set({ pollingStoppedFor: executionId }),
 
   resumeFromLastTurnRetry: () =>
-    set({ status: "running", ...CLEAR_INPUT_AFFORDANCE }),
+    set(resumeRunning),
 
   selectResultNode: (nodeId: string | null) =>
     set({ selectedResultNodeId: nodeId, selectedConversationItemIndex: null }),
@@ -1659,6 +1703,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       lastIndexByNodeId: new Map(),
       firstNoExecIdIndexByNodeId: new Map(),
       startedAt: null,
+      cancelledExecutionId: null,
       pollingStoppedFor: null,
       selectedResultNodeId: null,
       promptRender: freshPromptRender(state),
@@ -1744,6 +1789,20 @@ export function selectStoreExecutionFinished(
   state: Pick<ExecutionState, "status">,
 ): boolean {
   return state.status === "completed" || state.status === "failed";
+}
+
+/**
+ * store 가 담은 실행이 취소됐는지. 서버는 턴을 커밋한 뒤 입력 대기 · 재개 이벤트를 보내므로 그 직후 취소되면
+ * 그 이벤트나 먼저 읽은 조회 응답이 취소보다 늦게 올 수 있다. 취소는 되돌릴 수 없는 종결이라 이 값이 참이면
+ * 화면을 다시 대기 · 실행 중으로 바꾸지 않는다(CLE-T-DCD3PH).
+ */
+export function selectStoreExecutionCancelled(
+  state: Pick<ExecutionState, "executionId" | "cancelledExecutionId">,
+): boolean {
+  return (
+    state.cancelledExecutionId !== null &&
+    state.cancelledExecutionId === state.executionId
+  );
 }
 
 /**

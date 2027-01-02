@@ -2,8 +2,11 @@
 
 import {
   selectAwaitingLastTurnRetry,
+  isFinishedResult,
+  selectStoreExecutionCancelled,
   useExecutionStore,
   type NodeExecutionStatus,
+  type NodeResult,
 } from "../stores/execution-store";
 import { continuesFailedRow } from "@/lib/conversation/continues-failed-row";
 import { isMultiTurnInteractionType } from "@/lib/conversation/interaction-type-registry";
@@ -92,35 +95,42 @@ export function applyExecutionSnapshot(
     resumeFromConversation,
   } = store;
 
+  // 취소보다 먼저 읽은 응답이 늦게 왔다. 끝난 노드의 행만 반영하고 끝난 화면은 그대로 둔다. 아직 돌거나
+  // 기다리는 행을 넣으면 취소로 닫힌 행이 옛 상태로 돌아간다.
+  const readBeforeCancel =
+    selectStoreExecutionCancelled(store) &&
+    !isTerminalServerExecutionStatus(execution.status);
+
   if (execution.nodeExecutions) {
     const sorted = [...execution.nodeExecutions].sort((a, b) => {
       const aStarted = a.startedAt ?? "";
       const bStarted = b.startedAt ?? "";
       return aStarted < bStarted ? -1 : aStarted > bStarted ? 1 : 0;
     });
-    applyNodeRows(
-      sorted.map((ne) => {
-        const nodeType = ne.node?.type ?? "unknown";
-        return {
-          nodeExecutionId: ne.id,
-          parentNodeExecutionId: ne.parentNodeExecutionId ?? undefined,
-          nodeId: ne.nodeId,
-          nodeLabel: ne.node?.label ?? ne.nodeId,
-          nodeType,
-          nodeCategory: getCategoryForType(nodeType),
-          status: isNodeWaitingForInput(ne)
-            ? "waiting_for_input"
-            : mapNodeStatus(ne.status),
-          duration: ne.durationMs ?? undefined,
-          error: ne.error?.message,
-          errorCode: extractNodeErrorCode(ne.error, ne.outputData),
-          outputData: ne.outputData,
-          inputData: ne.inputData,
-          startedAt: ne.startedAt,
-        };
-      }),
-    );
+    const rows = sorted.map((ne): NodeResult => {
+      const nodeType = ne.node?.type ?? "unknown";
+      return {
+        nodeExecutionId: ne.id,
+        parentNodeExecutionId: ne.parentNodeExecutionId ?? undefined,
+        nodeId: ne.nodeId,
+        nodeLabel: ne.node?.label ?? ne.nodeId,
+        nodeType,
+        nodeCategory: getCategoryForType(nodeType),
+        status: isNodeWaitingForInput(ne)
+          ? "waiting_for_input"
+          : mapNodeStatus(ne.status),
+        duration: ne.durationMs ?? undefined,
+        error: ne.error?.message,
+        errorCode: extractNodeErrorCode(ne.error, ne.outputData),
+        outputData: ne.outputData,
+        inputData: ne.inputData,
+        startedAt: ne.startedAt,
+      };
+    });
+    applyNodeRows(readBeforeCancel ? rows.filter(isFinishedResult) : rows);
   }
+
+  if (readBeforeCancel) return;
 
   const { status: prevStatus } = useExecutionStore.getState();
 

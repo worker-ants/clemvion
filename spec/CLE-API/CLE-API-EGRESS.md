@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS"
 title: "응답 자격 증명 마스킹"
 type: "convention"
-version: 27
+version: 28
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "b134d516e504220f94f4116f5502a3df4cecca4d99188bb6c1d118515696b9c9"
+content_hash: "a3bb8983dd988df3ab2c6fb76fa097d0d3f05ebd86b808e539d1281a08bbfc43"
 read_as: "approved_fallback"
-task: "CLE-T-J1YA0X"
+task: "CLE-T-4EGBWV"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/5-system/14-external-interaction-api.md", "spec/5-system/6-websocket-protocol.md", "spec/conventions/egress-masking.md"]
-mirror_sha256: "bdd5f9c625521c3e661ad970197345c6c5eb2408c9b7a727a97880cb5e91e031"
-etag: "sha256-7e5daad3cb16ca968fab1bae2d57307dca4025cf2168047689f7e3517048735a"
+mirror_sha256: "37e4cc8d9de8f098962ca45eeb09b499f58924158d4d190da7bf6de22aad167e"
+etag: "sha256-b2f17d941b299a842c2e319a0a8dab8e38dbeaaaae416bfa1729b9f8eb2720e8"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/egress-masking.md`, `spec/5-system/14-external-interaction-api.md` (R17 의 마스킹 정책 부분), `spec/5-system/6-websocket-protocol.md` (§4.1 값-패턴 마스킹 캐비엇, `llmCalls` strip Rationale), `spec/2-navigation/14-execution-history.md` (R-5 의 설정 에코 보안 trade-off) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -46,7 +46,7 @@ etag: "sha256-7e5daad3cb16ca968fab1bae2d57307dca4025cf2168047689f7e3517048735a"
 3. **적용 범위는 총칭이 아니라 열거다.** "모든 읽기 경로" 로 적지 않고 표면을 이름으로 적는다(§3).
 4. **마스킹은 공유 관문에서 건다.** 새 읽기·발행 경로가 그 관문을 지나면 마스킹을 구조적으로 이어받게 한다. 호출부마다 따로 걸지 않는다.
 5. **마스킹은 한 번이다.** 뒤 단계는 앞 단계가 남긴 마스킹 마커를 다른 마스킹 마커로 덮지 않는다. 예외는 둘이다. fetch 헤더 값 검증 에러의 따옴표 안은 그 안에 든 마스킹 마커까지 값 마커 하나로 바꾼다(§3.10, Rationale 「트리거 응답의 마지막 오류를 표면에 올린 이유」). SOP 절차 추적의 WebSocket 발행은 필드의 키 이름이 자격 증명이라 저장 전에 가린 `***` 를 `[REDACTED]` 로 바꾼다([실행 표면 §3.12](CLE-API-EGRESS-SURFACE.md#312-sop-절차-추적)).
-6. **`toFanoutEnvelope` 는 정한 네 단계 순서를 지키고 뒤에서 다시 마스킹하지 않는다.** fanout subject 는 `toFanoutEnvelope` 가 만든 이벤트 봉투(`FanoutEnvelope` 타입)만 받는다(§6).
+6. **`toFanoutEnvelope` 는 정한 다섯 단계 순서를 지키고 뒤에서 다시 마스킹하지 않는다.** fanout subject 는 `toFanoutEnvelope` 가 만든 이벤트 봉투(`FanoutEnvelope` 타입)만 받는다(§6).
 7. **`llmCalls` 는 strip-only 다.** 외부 수신자에게는 필드째 빼고 내부 WebSocket wire 에서는 값 마스킹도 하지 않고 원문을 유지한다.
 8. **외부로 나가는 `nodeOutput` 은 fail-closed 허용 목록(allowlist)을 지난다.** 작성자가 정의한 워크플로우 출력(`result`)과 자유 형식 에러는 대상에서 뺀다.
 9. **다시 쓰이는 값(round-trip)은 카브아웃하지 않고 소비 쪽 마스킹 마커 가드로 다룬다.** 마스킹 마커가 실제 입력이 되지 않도록 프리필을 건너뛰거나 제출을 막는다.
@@ -240,3 +240,4 @@ DB 연결 실패 에러(드라이버 에러, `connect ECONNREFUSED` 등)는 자�
 결정일: 2026-10-05
 
 → [응답 자격 증명 마스킹 — 트리거 응답의 마지막 오류](CLE-API-EGRESS-TRIGGER.md#트리거-응답의-마지막-오류를-표면에-올린-이유)
+

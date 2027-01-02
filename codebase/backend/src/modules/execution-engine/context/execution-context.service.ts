@@ -302,6 +302,17 @@ export class ExecutionContextService {
     context.structuredOutputCache[nodeId] = structured;
   }
 
+  /**
+   * 노드가 앞서 남긴 출력을 두 캐시에서 지운다. 같은 노드를 다시 실행해 건너뛰었을 때 쓴다.
+   * 컨텍스트가 없으면 지울 것도 없으므로 그냥 돌아간다.
+   */
+  clearNodeOutputs(key: string, nodeId: string): void {
+    const context = this.contexts.get(key);
+    if (!context) return;
+    delete context.nodeOutputCache[nodeId];
+    delete context.structuredOutputCache[nodeId];
+  }
+
   getNodeOutput(key: string, nodeId: string): unknown {
     const context = this.contexts.get(key);
     if (!context) {

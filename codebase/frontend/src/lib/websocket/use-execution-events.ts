@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { getWsClient } from "./ws-client";
 import {
   selectShouldPoll,
+  selectStoreExecutionCancelled,
   shouldUpdateStatus,
   useExecutionStore,
   type ConversationItem,
@@ -238,8 +239,14 @@ export function useExecutionEvents({
       // Backward compat guard: older backends may emit execution.started
       // instead of execution.resumed when resuming from a form submission.
       // Avoid resetting nodeResults when we're just resuming.
-      const { status: currentStatus } = useExecutionStore.getState();
-      if (currentStatus === "waiting_for_input") {
+      const current = useExecutionStore.getState();
+      if (
+        selectStoreExecutionCancelled(current) &&
+        payload.executionId === current.executionId
+      ) {
+        return;
+      }
+      if (current.status === "waiting_for_input") {
         resumeFromForm();
         return;
       }
@@ -250,7 +257,8 @@ export function useExecutionEvents({
   );
 
   const handleExecutionResumed = useCallback(() => {
-    const { waitingInteractionType } = useExecutionStore.getState();
+    const current = useExecutionStore.getState();
+    const { waitingInteractionType } = current;
     // Exhaustive switch on WaitingInteractionType — adding a new value to
     // execution-store without handling it here triggers a TS compile error
     // (assertNever sentinel). spec/conventions/interaction-type-registry.md §1.2.
@@ -342,6 +350,7 @@ export function useExecutionEvents({
         };
       };
       if (!payload.waitingNodeId) return;
+      if (selectStoreExecutionCancelled(useExecutionStore.getState())) return;
 
       const nodeType = payload.waitingNodeType ?? "unknown";
       const nodeCategory = getCategoryForType(nodeType);
@@ -1118,6 +1127,16 @@ export function useExecutionEvents({
       }
     };
 
+    // 싱글턴 소켓이라 앞서 보던 실행의 종결 · 재개가 늦게 올 수 있다. 그대로 반영하면 지금 실행이 끝났거나
+    // 취소된 것으로 보인다(CLE-T-DCD3PH). `execution.started` 는 새 실행을 여는 이벤트라 거르지 않는다.
+    const forThisRun =
+      (handler: (data: unknown) => void) =>
+      (data: unknown): void => {
+        const eventRunId = asRecord(data)?.executionId;
+        if (eventRunId !== undefined && eventRunId !== executionId) return;
+        handler(data);
+      };
+
     // 이 실행의 이벤트 이름 → 상태 핸들러 표. 한 표로 (1) 상태 핸들러를 달고 (2) 같은
     // 이벤트에 실시간 수신 표시 핸들러를 달고 (3) cleanup 에서 함께 뗀다. 이벤트를 더할
     // 때 이 표만 고치면 상태 반영과 폴링 해제 신호가 같이 따라온다.
@@ -1125,10 +1144,10 @@ export function useExecutionEvents({
       readonly [string, (...args: unknown[]) => void]
     > = [
       ["execution.started", handleExecutionStarted],
-      ["execution.resumed", handleExecutionResumed],
-      ["execution.completed", handleExecutionCompleted],
-      ["execution.failed", handleExecutionFailed],
-      ["execution.cancelled", cancelExecution],
+      ["execution.resumed", forThisRun(handleExecutionResumed)],
+      ["execution.completed", forThisRun(handleExecutionCompleted)],
+      ["execution.failed", forThisRun(handleExecutionFailed)],
+      ["execution.cancelled", forThisRun(cancelExecution)],
       ["execution.waiting_for_input", handleWaitingForInput],
       ["execution.user_message", handleUserMessage],
       ["execution.ai_message", handleAiMessage],

@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 24
+version: 27
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "a2f2b7042e4049f63742f338498d318fd0e71596550461e31d16182549396c4a"
+content_hash: "758e0b5a7ff5c43a25d7faeb8ddb472afc7e37cfa79d07b172e2e3b3dd951237"
 read_as: "approved_fallback"
-task: "CLE-T-HPCQMC"
+task: "CLE-T-4EGBWV"
 source_paths: []
-mirror_sha256: "848c26b4b769b77a87517982ca5e8a58177deda70f33dba42e8948c932b4ca77"
-etag: "sha256-73f5f5dca021b855ae859f6f724918b11345f6162bee739288e5080b65b04ea1"
+mirror_sha256: "a2620fcb6b382144b51973f8ebe6b1ba74511803443ee153f0bc2772c77a43b7"
+etag: "sha256-c9171ee25d537f8b2afb5d44b884603366f78bb86eee0cee9b4d7962d71e379a"
 ---
 ## 개요
 
@@ -49,7 +49,7 @@ etag: "sha256-73f5f5dca021b855ae859f6f724918b11345f6162bee739288e5080b65b04ea1"
 | source_ip | Varchar(45)? | NULL 허용(V096). 웹훅·채팅 채널 트리거가 발사할 때 `hooks.service` 의 `extractClientIpFromHeaders` 결과다(CF-Connecting-IP 를 믿을 때, 아니면 X-Forwarded-For 첫 IP. 헤더 기반이며 `req.ip` 로 대신하지 않는다). HTTP 가 아닌 트리거(스케줄), 수동 실행, 배포 이전 행은 NULL 이다. [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) 사용 내역의 호출 이력 "소스 IP" 컬럼 출처다. 길이 45 는 IPv6 표기 최대(IPv4-mapped 포함)다. |
 | response_code | Varchar(10)? | NULL 허용(V096). 웹훅 호출이 받는 **실제 HTTP 응답 코드** 문자열이다(실행 생성 성공 경로 = `'202'` Accepted. 채팅 채널의 인터랙션 요청(Discord 슬래시 명령 · 컴포넌트 · 모달 제출, Slack Interactivity · 슬래시 명령)으로 시작한 실행은 `'200'` 이다. 응답 계약은 [채팅 채널 「인바운드 HTTP 응답 계약」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-http-응답-계약) 이 정한다. 인증·검증 실패는 execute 전에 throw 해 행이 생기지 않는다). HTTP 가 아닌 트리거는 HTTP 코드가 없어 NULL 이고 `getUsage` 가 실행 `status` 로 대신 표시한다. [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) 호출 이력 "응답 코드" 컬럼 출처다([웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md) 이행). |
 | single_node_id | UUID? | NULL 허용(V098). 단일 노드 실행(`single_node_id`)의 대상 노드 id 다. 값이 있으면 엔진(`runExecution`)이 그 노드만 실행하고 하류로 가지 않는다. 선택 노드부터 실행과 다르다. NULL 이면 일반 실행이나 선택 노드부터 실행이다. `_node_id` 접미사는 Node FK 도메인을, `single_` 한정자는 `fromNodeId`(컬럼이 아니라 `input_data` 로 전달)와의 구분을 나타낸다. `dry_run` / `re_run_of` 와 같은 모드 표시 컬럼이다. 명시적 FK 제약과 인덱스가 없다(`re_run_of` 선례, 디버그 전용이라 조회 패턴 없음). `dry_run` 과 직교하며 단일 노드 실행은 항상 `dry_run = false` 다(두 모드 조합 미지원, v1). 기준은 [에디터 실행과 디버깅](CLE-EXEC-RUN.md) |
-| previous_execution_id | UUID? | NULL 허용(V098). 단일 노드 실행 때 입력 seed 를 가져올 직전 실행 id 다. 그 실행에서 대상 노드의 직속 선행 노드 실행 `output_data` 를 현재 실행 컨텍스트에 되살려 상류 출력을 자동으로 넣는다. NULL 이면 seed 가 없다(수동 입력만). `re_run_of`(재실행 부모)와 뜻이 다르다. 입력 주입 참조일 뿐 체인 관계가 아니다. API 응답 DTO 에는 없다(whitelist 매핑에서 저절로 빠진다). |
+| previous_execution_id | UUID? | NULL 허용(V098). 단일 노드 실행 때 입력 seed 를 가져올 직전 실행 id 다. 그 실행에서 대상 노드의 직속 선행 노드 실행 `output_data` 를 현재 실행 컨텍스트에 되살려 상류 출력을 자동으로 넣는다([고르는 기준](CLE-EXEC-RUN-START.md#단일-노드-실행)). NULL 이면 seed 가 없다(수동 입력만). `re_run_of`(재실행 부모)와 뜻이 다르다. 입력 주입 참조일 뿐 체인 관계가 아니다. API 응답 DTO 에는 없다(whitelist 매핑에서 저절로 빠진다). |
 
 **인증 설정 호출 집계**: 인증 설정 사용 내역(`GET /api/auth-configs/:id/usage`)의 `totalCalls` / `periodCounts` / `recentCalls` 는 **전용 로그 엔티티 없이** `Execution.trigger_id → Trigger.auth_config_id` 조인으로 계산한다. 인증 설정에 연결된 트리거들의 실행 행이 곧 "호출" 이다. `periodCounts` 는 `Execution.started_at` 의 롤링 윈도 조건부 집계(`COUNT(*) FILTER`), `recentCalls` 는 최근 20건의 `triggerName` / `status` / `source_ip` / `response_code` / `started_at` 이다. 화면과 API 는 [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) 에 있다.
 
@@ -64,7 +64,7 @@ etag: "sha256-73f5f5dca021b855ae859f6f724918b11345f6162bee739288e5080b65b04ea1"
 | `EXECUTION_TIME_LIMIT_EXCEEDED` | `ErrorCode` const | 엔진 수준 세그먼트 누적 시간 초과(입력 대기 시간 제외) | [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) |
 | `RESUME_FAILED` / `RESUME_CHECKPOINT_MISSING` / `RESUME_INCOMPATIBLE_STATE` | `RehydrationError.code` 리터럴 유니온 | 재개 rehydration 실패 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
 | `BACKGROUND_BODY_INPUT_WAIT` | `EngineErrorCode` const | Background 본문에서 입력을 기다려야 해 `skipped` 로 닫은 노드. 실행 행에는 쓰지 않는다 | [본문의 입력 대기](CLE-EXEC-CONTAINER-BG.md#본문의-입력-대기) |
-| `CALLER_WAIT_TIMEOUT` · `CALLER_ENDED` · `CALLER_LOST` | `EngineErrorCode` const | 결과를 기다리던 쪽이 시한이 지났거나 끝났거나 없어져 끊은 자식 실행. `CALLER_LOST` 는 `running` 이던 자식이면 `failed`, 나머지는 모두 `cancelled` 다 | [기다림과 중단](CLE-EXEC-AWAIT.md#기다림과-중단) |
+| `CALLER_WAIT_TIMEOUT` · `CALLER_ENDED` · `CALLER_LOST` | `EngineErrorCode` const | 결과를 기다리던 쪽이 시한이 지났거나, 끝났거나 신호가 끊겼거나, 없어져 끊은 자식 실행. `CALLER_LOST` 는 `running` 이던 자식이면 `failed`, 나머지는 모두 `cancelled` 다 | [기다림과 중단](CLE-EXEC-AWAIT.md#기다림과-중단) |
 | `CALLED_EXECUTION_INPUT_WAIT` | `EngineErrorCode` const | 결과를 기다리는 자식 실행에서 노드가 입력 대기를 내 `failed` 로 끝낸 자식 실행과 `skipped` 로 닫은 노드 | [입력 대기를 허용하지 않는다](CLE-EXEC-AWAIT.md#입력-대기를-허용하지-않는다) |
 
 상수로 한 번 더 옮기지 않는 이유는 `codebase/backend/src/nodes/core/error-codes.ts` 의 JSDoc 에 있다. 에러 코드 전체 카탈로그는 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 다.
@@ -85,7 +85,7 @@ etag: "sha256-73f5f5dca021b855ae859f6f724918b11345f6162bee739288e5080b65b04ea1"
 | output_data | JSONB? | 노드 출력. 응답·발행 때 자격 증명 값 패턴을 가린다(DB 는 원문 보존). 범위는 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md) |
 | error | JSONB? | 에러 정보 `{ code, message, stack? }` |
 | retry_count | Integer | 재시도 횟수 |
-| interaction_data | JSONB? | 사용자 인터랙션 기록(Form 제출이나 버튼 클릭). `{ interactionType: "form_submitted" \| "button_click" \| "button_continue", buttonId?, buttonLabel?, clickedAt, clickedBy }`. 여기의 `interactionType` 은 **사용자가 한 행동의 기록**(사용자 행동 기록) enum 이다. 노드의 대기 상태를 나누는 대기 표면(`WaitingInteractionType`: `form` / `buttons` / `ai_conversation` / `ai_form_render`)과 **이름만 같고 다른 enum** 이다. 기준은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md). 이 필드와 AI 노드의 `output_data.messages` 가 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 의 분산 기준이며 실행 뒤 타임라인 UI 가 이것으로 다시 구성한다. |
+| interaction_data | JSONB? | 사용자 인터랙션 기록(Form 제출이나 버튼 클릭). `{ interactionType: "form_submitted" \| "button_click" \| "button_continue", buttonId?, buttonLabel?, clickedAt, clickedBy }`. 여기의 `interactionType` 은 **사용자가 한 행동의 기록**(사용자 행동 기록) enum 이다. 노드의 대기 상태를 나누는 대기 표면(`WaitingInteractionType`: `form` / `buttons` / `ai_conversation` / `ai_form_render` / `sop_confirmation`)과 **이름만 같고 다른 enum** 이다. 기준은 [인터랙션 타입 레지스트리](../CLE-IX/CLE-IX-TYPES.md). 이 필드와 AI 노드의 `output_data.messages` 가 [대화 스레드](../CLE-IX/CLE-IX-THREAD.md) 의 분산 기준이며 실행 뒤 타임라인 UI 가 이것으로 다시 구성한다. |
 
 **행 생성**:
 
@@ -144,7 +144,6 @@ etag: "sha256-73f5f5dca021b855ae859f6f724918b11345f6162bee739288e5080b65b04ea1"
 
 **인덱스**: `(owner_id, workflow_id)` 는 사용자의 그 워크플로우 데이터셋 조회용이다. `(workspace_id, visibility)` 는 워크스페이스 공유본 목록 필터용이다.
 
-
 ## 구현 위치
 
 - `codebase/backend/src/modules/executions/entities/execution.entity.ts` (실행 엔티티)
@@ -188,3 +187,5 @@ V001 은 `execution.execution_path UUID[]` 컬럼에 노드 실행 순서를 담
 ### 인증 설정 호출 집계는 실행 행을 다시 쓴다
 
 통합은 전용 `IntegrationUsageLog` 를 두지만 인증 설정의 "호출" 은 워크플로우 실행과 1:1 이다. 전용 로그를 두면 같은 사실을 두 번 기록하게 된다. 그래서 인증 설정 사용 내역은 실행 행을 트리거 조인으로 다시 쓴다.
+
+

@@ -72,6 +72,7 @@ describe("applyExecutionSnapshot — REST → store bridge (Carousel disabled st
   beforeEach(() => {
     useExecutionStore.setState({
       executionId: "exec-1",
+      cancelledExecutionId: null,
       status: "running",
       nodeStatuses: new Map(),
       nodeResults: [],
@@ -875,6 +876,7 @@ describe("applyExecutionSnapshot — ai_conversation REST 스냅샷 hydration", 
   beforeEach(() => {
     useExecutionStore.setState({
       executionId: "exec-1",
+      cancelledExecutionId: null,
       status: "running",
       nodeStatuses: new Map(),
       nodeResults: [],
@@ -2573,6 +2575,7 @@ describe("cancelled 노드 — REST 스냅샷 매핑", () => {
   beforeEach(() => {
     useExecutionStore.setState({
       executionId: "exec-1",
+      cancelledExecutionId: null,
       status: "running",
       nodeStatuses: new Map(),
       nodeResults: [],
@@ -2670,6 +2673,7 @@ describe("applyExecutionSnapshot — SOP 확인 카드 대기 hydration", () => 
   beforeEach(() => {
     useExecutionStore.setState({
       executionId: "exec-1",
+      cancelledExecutionId: null,
       status: "running",
       nodeStatuses: new Map(),
       nodeResults: [],

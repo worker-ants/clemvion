@@ -2,19 +2,19 @@
 id: "CLE-NODE-AGENT-CONFIG"
 title: "AI 에이전트 노드 — 설정과 포트"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-AGENT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-AI", "CLE-NODE-AGENT"]
 area: "CLE-NODE-AI"
-content_hash: "b7adbcbc1845226809ff97d22cf686fddc51e058dc8a22d260406b69317eaff5"
-read_as: "approved"
-task: null
+content_hash: "624e337273ab00d4c950c922a855aa88caf6711e0a894d9d461f306a3b077c5a"
+read_as: "approved_fallback"
+task: "CLE-T-4EGBWV"
 source_paths: []
-mirror_sha256: "cf05da68da4b04eaf8d2c6e3da5737861157270e7fd37b65e68a2c7e4d3b08cc"
-etag: "sha256-95ea1bfa7aae598052a4a8be97b85a58d51d07e79ff3722556a984944029124b"
+mirror_sha256: "62d6060bae56a416b15f2b4bf63e5eaa0d6e766de2fb27c774e666f4a2c2459f"
+etag: "sha256-b17cb9ed5fa82f9a99009a6fd32e507f05d7a2b8ee631e51bd87c8b617e95626"
 ---
 ## 개요
 
@@ -43,7 +43,7 @@ etag: "sha256-95ea1bfa7aae598052a4a8be97b85a58d51d07e79ff3722556a984944029124b"
 | `contextScope` | `none` / `thread` / `lastN` | ✓ | `none` | 대화 맥락 범위. 메모리 전략이 `manual` 이 아니면 무효 |
 | `contextScopeN` | Integer | | `20` | `lastN` 의 N. `manual` 이 아니면 무효 |
 | `contextInjectionMode` | `messages` / `system_text` | | `messages` | 주입 형식. 자동 전략에서는 최근 원문 턴의 형식으로만 뜻이 있고(요약·회수 블록은 늘 system_text) 범위 선택은 무효 |
-| `includeToolTurns` | Boolean | | `false` | `ai_tool` 턴도 누적. 자동 전략이면 주입 쪽에서만 무효 |
+| `includeToolTurns` | Boolean | | `false` | `ai_tool` 턴도 누적. 자동 전략이면 주입 쪽에서만 무효: 최근 원문 턴에는 이 값과 관계없이 스레드에 쌓인 `ai_tool` 턴도 들어간다 |
 | `excludeFromConversationThread` | Boolean | | `false` | 스레드 opt-out. 메모리 전략과 무관 |
 | `memoryStrategy` | `manual` / `summary_buffer` / `persistent` | | `manual` | 메모리 전략([AI 노드 공통](CLE-NODE-AI-COMMON.md)) |
 | `memoryTokenBudget` | Integer | | `8000` | 자동 전략의 working-memory 토큰 예산. 스레드 문자 상한과 별개 |
@@ -172,4 +172,5 @@ etag: "sha256-95ea1bfa7aae598052a4a8be97b85a58d51d07e79ff3722556a984944029124b"
 결정일: 2026-07-18
 
 멀티턴 포트를 정한 옛 요구사항(지금은 [AI 에이전트 노드](CLE-NODE-AGENT.md#요구사항))은 "멀티턴 조건 0개면 하위 호환으로 `out` + `error`" 라고 적어 포트 절과 코드와 맞지 않았다. 코드는 프런트엔드 `resolve-dynamic-ports.ts` 의 `aiAgentConditionalPorts` 가 멀티턴·조건 없음에서 `user_ended`·`max_turns`·`error` 만 내고, 백엔드 `multiTurnPortForEndReason` 도 어떤 종료 사유도 `out` 으로 보내지 않는다(`condition`·기본값은 방어적으로 `error`). 포트 절의 마이그레이션 규칙이 이미 옛 `out` 연결선을 다시 연결하라고 정해 하위 호환 `out` 은 구현된 적이 없다. 설계 번복이 아니라 어긋난 요구사항 문구를 지운 것이다.
+
 

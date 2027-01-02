@@ -258,12 +258,17 @@ import {
   storedOutputAsStructured,
   toRoutedFlatOutput,
 } from './handler-output.adapter';
-import { loadFinishedNodes, type FinishedNodes } from './utils/finished-nodes';
+import {
+  FINISHED_ROW_STATUSES,
+  loadFinishedNodes,
+  pickOutputs,
+  type FinishedNodes,
+} from './utils/finished-nodes';
 import {
   callInputOf,
-  readCompletedOutput,
   restoredCallOf,
   routingOf,
+  type StoredOutput,
 } from './utils/restored-step';
 import {
   type AwaitedChildOptions,
@@ -5803,6 +5808,10 @@ export class ExecutionEngineService
    * 낙관적으로 채운 행을 넘긴다. 예전에는 호출부가 미리 비워야 한다는 계약이 주석에만 있었다.
    * `outputData` 는 `null`, `error` 는 봉투가 있으면 봉투, 없으면 `null` 이다.
    *
+   * **이미 취소로 닫힌 행을 다시 닫으면** `finishedAt` · `durationMs` 를 그대로 둔다. 재시도나 재진입으로
+   * 이 경로를 두 번 지나도 저장된 종료 시각과 이벤트의 종료 시각이 바뀌지 않는다(CLE-T-DCD3PH).
+   * 소요 시간만 비어 있으면 남아 있는 종료 시각으로 계산해 채운다.
+   *
    * **실패는 단계를 실어 알린다** — `save()` 실패와 `NODE_CANCELLED` 발행 실패를
    * {@link NodeCancelMarkingError} 의 `stage` 로 구분한다. 메시지는 원본 그대로다.
    */
@@ -5814,12 +5823,19 @@ export class ExecutionEngineService
     executionId: string,
     errorEnvelope?: { code: string; message: string },
   ): Promise<void> {
+    const keptFinishedAt =
+      nodeExecution.status === NodeExecutionStatus.CANCELLED
+        ? nodeExecution.finishedAt
+        : null;
+    const finishedAt = keptFinishedAt ?? new Date();
     nodeExecution.status = NodeExecutionStatus.CANCELLED;
     nodeExecution.outputData = null;
     nodeExecution.error = errorEnvelope ?? null;
-    nodeExecution.finishedAt = new Date();
+    nodeExecution.finishedAt = finishedAt;
+    const keptDurationMs = keptFinishedAt ? nodeExecution.durationMs : null;
     nodeExecution.durationMs =
-      nodeExecution.finishedAt.getTime() - nodeExecution.startedAt.getTime();
+      keptDurationMs ??
+      finishedAt.getTime() - nodeExecution.startedAt.getTime();
     try {
       await this.nodeExecutionRepository.save(nodeExecution);
     } catch (err) {
@@ -7426,6 +7442,7 @@ export class ExecutionEngineService
 
       switch (result.action) {
         case 'skip':
+          this.clearNodeOutput(context, node.id);
           nodeExecution.status = NodeExecutionStatus.SKIPPED;
           nodeExecution.error = {
             message: err instanceof Error ? err.message : String(err),
@@ -7993,7 +8010,7 @@ export class ExecutionEngineService
    * 그 결과 main loop 의 `gatherNodeInput` 이 정상 실행과 동일하게 상류 출력을
    * 재구성하고, 대상 노드의 `$node['predecessor']` 표현식도 resolve 된다.
    *
-   * previousExecutionId 미지정 또는 predecessor 없음 → no-op (gatherNodeInput 이
+   * previousExecutionId 미지정, predecessor 없음, 채울 출력 없음 → no-op (gatherNodeInput 이
    * workflowInput=수동 입력으로 fallback). 직속 predecessor 만 seed 하므로 비인접
    * `$node[...]` 참조나 추가 컨텍스트는 복원하지 않는다(디버그 도구 v1 범위 —
    * spec/5-system/13-replay-rerun.md §15 C3 재조정 주석 참조).
@@ -8015,46 +8032,37 @@ export class ExecutionEngineService
     if (predecessorIds.length === 0) {
       return;
     }
-    const rows = await this.getLatestPredecessorRows(
+    const outputs = await this.getLatestPredecessorOutputs(
       previousExecutionId,
       predecessorIds,
     );
     const ctxKey = this.contextKeyOf(context);
-    for (const [predId, row] of rows) {
-      const { structured, flat } = readCompletedOutput(row);
+    for (const [predId, { structured, flat }] of outputs) {
       this.contextService.setNodeOutputs(ctxKey, predId, structured, flat);
       executedNodes.add(predId);
     }
   }
 
   /**
-   * 주어진 실행(executionId)에서 지정 노드들의 출력이 있는 **최신** 완료 행을
-   * 조회한다. 컨테이너 반복 등으로 한 노드가 여러 NodeExecution 을 가질 수 있어
-   * finishedAt DESC 정렬 후 노드별 첫 행만 취한다. 단일 노드 실행 입력 pre-seed 전용.
-   * 동일 finishedAt 동점 시 순서가 비결정적이지 않도록 id DESC 로 tie-break 한다.
+   * 주어진 실행(executionId)에서 지정 노드마다 가장 늦게 끝난 행의 출력을 고른다. 컨테이너 반복 등으로 한
+   * 노드의 행이 여러 개일 수 있다. 출력을 고르는 규칙은 실행을 되살릴 때와 같다({@link pickOutputs}). 그래서
+   * 에러 포트로 끝난 `failed` 행의 출력도 쓰고 에러 처리 정책으로 건너뛴 행이 더 늦으면 그 노드는 결과에서
+   * 뺀다. 단일 노드 실행의 입력을 채울 때만 쓴다.
+   * finishedAt 이 같으면 순서가 바뀌지 않도록 id 로 정한다.
    */
-  private async getLatestPredecessorRows(
+  private async getLatestPredecessorOutputs(
     executionId: string,
     predecessorNodeIds: string[],
-  ): Promise<Map<string, NodeExecution>> {
-    const result = new Map<string, NodeExecution>();
-    if (predecessorNodeIds.length === 0) {
-      return result;
-    }
+  ): Promise<Map<string, StoredOutput>> {
     const rows = await this.nodeExecutionRepository.find({
       where: {
         executionId,
         nodeId: In(predecessorNodeIds),
-        status: NodeExecutionStatus.COMPLETED,
+        status: In(FINISHED_ROW_STATUSES),
       },
       order: { finishedAt: 'DESC', id: 'DESC' },
     });
-    for (const row of rows) {
-      if (!result.has(row.nodeId) && row.outputData != null) {
-        result.set(row.nodeId, row);
-      }
-    }
-    return result;
+    return pickOutputs(rows);
   }
 
   /**
@@ -9154,10 +9162,31 @@ export class ExecutionEngineService
   }
 
   /**
+   * 건너뛴 노드가 앞선 실행에서 남긴 출력을 캐시에서 지운다. 컨테이너의 다음 회차나 되돌아가는
+   * 연결선으로 다시 실행한 노드는 앞 실행의 출력이 캐시에 남아 있어서, 지우지 않으면 다음 노드가
+   * 그 값을 이번 입력으로 받는다. 병렬 분기 안이면 그 분기의 사본에서도 지우고 바깥 컨텍스트에서
+   * 지울 수 있게 적어 둔다({@link publishBranchOutputsToParent}).
+   */
+  private clearNodeOutput(context: ExecutionContext, nodeId: string): void {
+    this.contextService.clearNodeOutputs(this.contextKeyOf(context), nodeId);
+    this.dropCachedOutput(context, nodeId);
+  }
+
+  /** {@link clearNodeOutput} 의 사본 반영 단계. 분기 사본이 아니면 적을 곳이 없다. */
+  private dropCachedOutput(context: ExecutionContext, nodeId: string): void {
+    delete context.nodeOutputCache[nodeId];
+    delete context.structuredOutputCache?.[nodeId];
+    const branch = context as Partial<ParallelBranchContext>;
+    branch.branchWrittenNodeIds?.delete(nodeId);
+    branch.branchClearedNodeIds?.add(nodeId);
+  }
+
+  /**
    * {@link commitNodeOutput} 의 사본 반영 단계. 등록된 컨텍스트의 캐시와 `context` 의
    * 캐시가 같은 객체면(분기 밖, 컨테이너 반복 컨텍스트) 아무것도 하지 않는다. 다르면
    * (병렬 분기 사본) 방금 쓴 항목을 사본에 옮기고 노드 ID 를 분기 컨텍스트의
-   * `branchWrittenNodeIds` 에 적는다. 사본인데 그 집합이 없으면 결과 노드가 조용히
+   * `branchWrittenNodeIds` 에 적고 `branchClearedNodeIds` 에서는 뺀다. 건너뛴 뒤 다시 출력을
+   * 쓴 노드를 바깥 컨텍스트에서 지우지 않기 위해서다. 사본인데 `branchWrittenNodeIds` 가 없으면 결과 노드가 조용히
    * `null` 이 되므로 예외를 던진다.
    */
   private syncParallelBranchCacheEntry(
@@ -9181,6 +9210,9 @@ export class ExecutionEngineService
       }
       context.nodeOutputCache[nodeId] = registered.nodeOutputCache[nodeId];
       written.add(nodeId);
+      (context as Partial<ParallelBranchContext>).branchClearedNodeIds?.delete(
+        nodeId,
+      );
     }
     const registeredStructured = registered.structuredOutputCache;
     if (
@@ -9602,6 +9634,9 @@ export class ExecutionEngineService
     const written = branchContext.branchWrittenNodeIds;
     for (const nodeId of written) {
       this.syncParallelBranchCacheEntry(parentContext, nodeId);
+    }
+    for (const nodeId of branchContext.branchClearedNodeIds) {
+      this.dropCachedOutput(parentContext, nodeId);
     }
     return written;
   }

@@ -192,6 +192,16 @@ export function isDisabled(
   return row.status === NodeExecutionStatus.SKIPPED && !row.error;
 }
 
+/**
+ * 에러 처리 정책으로 건너뛴 노드의 행인가. 이런 노드에는 출력이 없고 앞서 남긴 출력도 쓰지 않는다
+ * (CLE-NODE-ERROR §1). 비활성 노드의 행은 앞선 출력을 지우지 않는다.
+ */
+export function isSkippedByPolicy(
+  row: Pick<NodeExecution, 'status' | 'error'>,
+): boolean {
+  return row.status === NodeExecutionStatus.SKIPPED && !isDisabled(row);
+}
+
 /** 행이 속한 호출과 그 호출 안에서의 자리. Background 본문의 행이면 `null` 이다. */
 function placeOf(
   row: RowLink,

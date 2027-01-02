@@ -2,19 +2,19 @@
 id: "CLE-IX-THREAD-INJECT"
 title: "대화 스레드 — 텍스트 변환과 AI 노드 주입"
 type: "convention"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-IX-THREAD"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-IX-THREAD"]
 area: "CLE-IX"
-content_hash: "78c4da22e3264a7d987230fc8b618b77fb6f564a01e8cbbbc3cd9ac7b57c5915"
+content_hash: "5e5849650521470661bde3c6c9d6849f944253c48578da01ae3826b166979823"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-4EGBWV"
 source_paths: []
-mirror_sha256: "e666e92e6af9bd099670d5e9f03544a5875ebdfc1e196aa067b76e2872bbdb42"
-etag: "sha256-8184bf44b42130ede3bfac62b8a662c6e1ea93f7c65017fa7f7b3e434b09f6ea"
+mirror_sha256: "eb5a4b377bcd9facb05c4425b520cecb480ec14d109fe19069347e2194a31abe"
+etag: "sha256-94c4981532c8bab13c938d74bd13273eacfae74a151e332de01b8691121a6cce"
 ---
 ## 개요
 
@@ -79,6 +79,8 @@ system_text 모드의 systemPrompt 조립 순서(System Context Prefix → 사�
 | `ai_tool` | `tool` | 없음(`toolCallId` 로 맞춤). 호출이 주입하는 항목에 없으면 뺀다 |
 | `system` | `system` | 없음. Anthropic API 는 메시지 배열 안의 `role: 'system'` 을 지원하지 않는다. 프로바이더가 Anthropic 이면 system_text 모드나 별도 분기로 돌아가야 한다. v1 은 자동 추가가 없어 지금은 문제가 없고, 손으로 넣기를 도입할 때 프로바이더 분기를 반드시 검증한다 |
 
+도구 호출과 결과는 같은 노드가 만든 항목끼리만 짝짓는다. 호출 ID 는 여러 번 다시 쓰일 수 있으므로 결과를 앞에서부터 보면서 가장 가까운 앞 호출 가운데 아직 결과가 없는 것과 하나씩 맞춘다. 짝지은 결과는 그 호출 바로 뒤에 둔다. 프로바이더가 도구 호출 다음에 그 결과가 오기를 요구하기 때문이다.
+
 이 매핑으로 메시지 배열 앞에 붙은 항목은 발행 때 전송 출처 표시 `source: 'injected'` 를 함께 싣는다. AI Agent 핸들러가 실제 턴 처리 결과로 쌓는 user·assistant·tool 메시지는 `source: 'live'` 다. 이 표시는 WebSocket payload 와 저장된 노드 출력의 메시지에 쓰는 두 값이고(저장된 출력에는 `injected` 만 있다. [AI 대화 턴 이벤트](../CLE-API/CLE-API-WS-EVENTS-AITURN.md) §4.6) 항목 출처(백엔드 다섯 값, 프런트엔드 일곱 값)와 다르다. 발행 단계에서 [WebSocket 이벤트와 명령](../CLE-API/CLE-API-WS-EVENTS.md) 의 대응표에 따라 줄여 표시한다. 표시가 없을 때 `live` 로 보는 폴백도 그 문서가 정하며, 대화 기록 항목의 `source` 에는 해당하지 않는다.
 
 ### system_text 모드
@@ -127,3 +129,4 @@ LLM payload 표현(접두가 붙음)과 스레드 본문(원문)은 층이 다�
 ### 사용자 입력 마커는 저장하고 화면에서만 지운다
 
 마커는 프롬프트 주입 방어용이라 저장하고 발행하는 텍스트에 그대로 둔다. 버튼 라벨 같은 일급 데이터는 `data.buttonLabel` 같은 필드로 따로 보장한다. 마커를 없애지 않고 화면에서만 지우는 근거는 [대화 미리보기 §렌더 규칙을 데이터 모델과 분리한다](../CLE-EXEC/CLE-EXEC-PREVIEW.md#렌더-규칙을-데이터-모델과-분리한다) 에 있다.
+

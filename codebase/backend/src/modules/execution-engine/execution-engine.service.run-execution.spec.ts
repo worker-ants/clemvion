@@ -1,3 +1,4 @@
+import { In } from 'typeorm';
 import { ExecutionEngineService } from './execution-engine.service';
 import {
   ExecutionCancelledError,
@@ -241,7 +242,7 @@ describe('ExecutionEngineService', () => {
           return mockOutput({ processed: true, input });
         },
       );
-      // getLatestPredecessorRows → prev-exec 의 node-1 완료 출력(canonical shape).
+      // getLatestPredecessorOutputs → prev-exec 의 node-1 완료 출력(canonical shape).
       mockNodeExecutionRepo.find.mockResolvedValueOnce([
         {
           id: 'ne-prev-node-1',
@@ -282,8 +283,13 @@ describe('ExecutionEngineService', () => {
         expect.objectContaining({
           where: expect.objectContaining({
             executionId: 'prev-exec',
-            status: NodeExecutionStatus.COMPLETED,
+            status: In([
+              NodeExecutionStatus.COMPLETED,
+              NodeExecutionStatus.FAILED,
+              NodeExecutionStatus.SKIPPED,
+            ]),
           }),
+          order: { finishedAt: 'DESC', id: 'DESC' },
         }),
       );
       // 완료 outputData = 대상 노드(node-2) 출력 (topological-last node-3 아님).
@@ -302,6 +308,179 @@ describe('ExecutionEngineService', () => {
         processed: true,
         input: { seeded: 42 },
       });
+    });
+
+    it.each([
+      [
+        '정책으로 건너뛴 행',
+        NodeExecutionStatus.SKIPPED,
+        { message: 'boom' },
+        { manual: 1 },
+      ],
+      ['비활성 노드의 행', NodeExecutionStatus.SKIPPED, null, { seeded: 42 }],
+      [
+        '출력 없이 실패한 행',
+        NodeExecutionStatus.FAILED,
+        { message: 'boom' },
+        { seeded: 42 },
+      ],
+    ])(
+      '완료 뒤에 %s 이 있을 때 상류 출력을 쓸지 정한다',
+      async (_label, status, error, expectedInput) => {
+        passThroughCreate();
+        const seenInputs: unknown[] = [];
+        (mockHandler.execute as jest.Mock).mockImplementation(
+          async (input: unknown) => {
+            seenInputs.push(input);
+            return mockOutput({ processed: true });
+          },
+        );
+        mockNodeExecutionRepo.find.mockResolvedValueOnce([
+          {
+            id: 'ne-prev-2',
+            executionId: 'prev-exec',
+            nodeId: 'node-1',
+            status,
+            error,
+            outputData: null,
+            finishedAt: new Date(),
+          },
+          {
+            id: 'ne-prev-1',
+            executionId: 'prev-exec',
+            nodeId: 'node-1',
+            status: NodeExecutionStatus.COMPLETED,
+            outputData: mockOutput({ seeded: 42 }),
+            finishedAt: new Date(Date.now() - 1000),
+          },
+        ]);
+
+        await service.execute(
+          workflowId,
+          { manual: 1 },
+          {
+            workspaceId: 'ws-1',
+            executedBy: 'u1',
+            singleNodeId: 'node-2',
+            previousExecutionId: 'prev-exec',
+          },
+        );
+        await flushPromises();
+        await flushPromises();
+
+        expect(seenInputs).toEqual([expectedInput]);
+      },
+    );
+
+    // 에러 포트로 끝난 노드의 행은 failed 이지만 출력이 있다. 에러 포트에 이은 노드는 그 출력을 받고, 다른 포트에
+    // 이은 노드는 앞선 회차의 완료 출력을 받지 않는다.
+    it.each([
+      ['error', { error: { code: 'E_TEST', message: 'boom' } }],
+      ['default', undefined],
+    ])(
+      '상류가 에러 포트로 끝났으면 %s 포트에 이은 노드의 입력은 %j 이다',
+      async (sourcePort, expectedInput) => {
+        passThroughCreate();
+        mockEdgeRepo.findBy.mockResolvedValue([
+          {
+            id: 'edge-port',
+            workflowId,
+            sourceNodeId: 'node-1',
+            sourcePort,
+            targetNodeId: 'node-2',
+            targetPort: 'default',
+          },
+        ]);
+        const seenInputs: unknown[] = [];
+        (mockHandler.execute as jest.Mock).mockImplementation(
+          async (input: unknown) => {
+            seenInputs.push(input);
+            return mockOutput({ processed: true });
+          },
+        );
+        mockNodeExecutionRepo.find.mockImplementationOnce(
+          async ({ where }: { where: { status: { value: string[] } } }) =>
+            [
+              {
+                id: 'ne-prev-2',
+                executionId: 'prev-exec',
+                nodeId: 'node-1',
+                status: NodeExecutionStatus.FAILED,
+                error: { code: 'E_TEST', message: 'boom' },
+                outputData: { error: { code: 'E_TEST', message: 'boom' } },
+                finishedAt: new Date(),
+              },
+              {
+                id: 'ne-prev-1',
+                executionId: 'prev-exec',
+                nodeId: 'node-1',
+                status: NodeExecutionStatus.COMPLETED,
+                outputData: mockOutput({ seeded: 42 }),
+                finishedAt: new Date(Date.now() - 1000),
+              },
+            ].filter(({ status }) => where.status.value.includes(status)),
+        );
+
+        await service.execute(
+          workflowId,
+          { manual: 1 },
+          {
+            workspaceId: 'ws-1',
+            executedBy: 'u1',
+            singleNodeId: 'node-2',
+            previousExecutionId: 'prev-exec',
+          },
+        );
+        await flushPromises();
+        await flushPromises();
+
+        expect(seenInputs).toEqual([expectedInput]);
+      },
+    );
+
+    it('건너뛴 행보다 늦게 완료한 행이 있으면 그 출력을 쓴다', async () => {
+      passThroughCreate();
+      const seenInputs: unknown[] = [];
+      (mockHandler.execute as jest.Mock).mockImplementation(
+        async (input: unknown) => {
+          seenInputs.push(input);
+          return mockOutput({ processed: true });
+        },
+      );
+      mockNodeExecutionRepo.find.mockResolvedValueOnce([
+        {
+          id: 'ne-prev-2',
+          executionId: 'prev-exec',
+          nodeId: 'node-1',
+          status: NodeExecutionStatus.COMPLETED,
+          outputData: mockOutput({ seeded: 2 }),
+          finishedAt: new Date(),
+        },
+        {
+          id: 'ne-prev-1',
+          executionId: 'prev-exec',
+          nodeId: 'node-1',
+          status: NodeExecutionStatus.SKIPPED,
+          error: { message: 'boom' },
+          outputData: null,
+          finishedAt: new Date(Date.now() - 1000),
+        },
+      ]);
+
+      await service.execute(
+        workflowId,
+        {},
+        {
+          workspaceId: 'ws-1',
+          executedBy: 'u1',
+          singleNodeId: 'node-2',
+          previousExecutionId: 'prev-exec',
+        },
+      );
+      await flushPromises();
+      await flushPromises();
+
+      expect(seenInputs).toEqual([{ seeded: 2 }]);
     });
 
     it('비-canonical(bare) predecessor outputData 도 wrapBareAsNodeHandlerOutput 로 안전 seed', async () => {
@@ -1318,6 +1497,35 @@ describe('ExecutionEngineService', () => {
         });
       });
 
+      it('설정의 표현식을 평가하지 못하면 UNKNOWN_ERROR 로 error 포트에 나간다', async () => {
+        mockNodeRepo.findBy.mockResolvedValue([
+          {
+            ...throwerNode,
+            config: {
+              ...throwerNode.config,
+              url: '{{ $input.missing.deep }}',
+            },
+          },
+          sinkNode('n-normal', 'normal_node'),
+          sinkNode('n-handle', 'error_sink_node'),
+        ]);
+        mockEdgeRepo.findBy.mockResolvedValue([
+          throwerEdge('e-out', 'out', 'n-normal'),
+          throwerEdge('e-err', 'error', 'n-handle'),
+        ]);
+
+        await service.execute(workflowId, {}, { workspaceId: 'ws-1' });
+        await flushPromises();
+
+        expect(normalExecute).not.toHaveBeenCalled();
+        expect(errorSinkExecute.mock.calls[0][0]).toEqual({
+          error: {
+            code: 'UNKNOWN_ERROR',
+            message: expect.stringContaining('Expression error in config.url'),
+          },
+        });
+      });
+
       it('opens only the error edge, marks the node FAILED and emits NODE_FAILED', async () => {
         mockNodeRepo.findBy.mockResolvedValue([
           throwerNode,
@@ -1562,6 +1770,71 @@ describe('ExecutionEngineService', () => {
         'execution.node.cancelled',
         expect.not.objectContaining({ error: expect.anything() }),
       );
+    });
+
+    it('이미 취소로 닫힌 행을 다시 닫으면 종료 시각과 소요 시간을 그대로 둔다', async () => {
+      const finishedAt = new Date(Date.now() - 500);
+      const ne = Object.assign(makeNodeExec(), {
+        status: NodeExecutionStatus.CANCELLED,
+        finishedAt,
+        // 종료 시각으로 계산한 값과 다르게 둬야 보존과 재계산이 갈린다.
+        durationMs: 123,
+      });
+
+      await service.markNodeCancelled(ne, node, ctx(), executionId);
+
+      expect(ne.finishedAt).toBe(finishedAt);
+      expect(ne.durationMs).toBe(123);
+      expect(mockWebsocketService.emitNodeEvent).toHaveBeenCalledWith(
+        executionId,
+        'n-mark',
+        'execution.node.cancelled',
+        expect.objectContaining({ finishedAt: finishedAt.toISOString() }),
+      );
+    });
+
+    it('취소로 닫힌 행에 소요 시간이 없으면 남아 있는 종료 시각으로 계산한다', async () => {
+      const ne = Object.assign(makeNodeExec(), {
+        status: NodeExecutionStatus.CANCELLED,
+        durationMs: null,
+      });
+      const finishedAt = new Date(ne.startedAt.getTime() + 700);
+      ne.finishedAt = finishedAt;
+
+      await service.markNodeCancelled(ne, node, ctx(), executionId);
+
+      expect(ne.finishedAt).toBe(finishedAt);
+      expect(ne.durationMs).toBe(700);
+    });
+
+    it('취소로 적혔지만 종료 시각이 없는 행은 지금 시각으로 닫는다', async () => {
+      const ne = Object.assign(makeNodeExec(), {
+        status: NodeExecutionStatus.CANCELLED,
+        finishedAt: null,
+        durationMs: 5,
+      });
+
+      await service.markNodeCancelled(ne, node, ctx(), executionId);
+
+      const closed = ne.finishedAt as Date | null;
+      expect(closed).toBeInstanceOf(Date);
+      expect(ne.durationMs).toBe(
+        (closed as Date).getTime() - ne.startedAt.getTime(),
+      );
+    });
+
+    it('다른 상태로 닫힌 행을 취소로 바꾸면 종료 시각을 새로 적는다', async () => {
+      const finishedAt = new Date(Date.now() - 500);
+      const ne = Object.assign(makeNodeExec(), {
+        status: NodeExecutionStatus.COMPLETED,
+        finishedAt,
+        durationMs: 500,
+      });
+
+      await service.markNodeCancelled(ne, node, ctx(), executionId);
+
+      expect(ne.finishedAt?.getTime()).toBeGreaterThan(finishedAt.getTime());
+      expect(ne.durationMs).toBeGreaterThanOrEqual(1_000);
     });
 
     it('errorEnvelope 가 있으면 error 를 그 봉투로 바꾸고 이벤트에도 싣는다', async () => {

@@ -20,7 +20,7 @@ code: ["codebase/packages/expression-engine/src/evaluator.ts"]
   { name: "$execution", type: "Object", description: "현재 실행 컨텍스트예요. ID, 시작 시각, 실행 모드 등을 담아요." },
   { name: "$now", type: "String", description: "현재 타임스탬프 ISO 8601 문자열이에요. 항상 UTC(`...Z`) 기준이에요." },
   { name: "$env", type: "Object", description: "환경 변수 객체예요. 셀프 호스팅 환경에서 허용 목록 기반으로 노출돼요." },
-  { name: "$trigger", type: "Object", description: "웹훅 요청 데이터예요. `body`, `headers`, `query`, `method` 가 들어가요." },
+  { name: "$trigger", type: "Object", description: "웹훅 요청 데이터예요. `body`, `headers`, `query`, `method` 가 들어가요. 웹채팅으로 시작한 실행에는 `identity` 도 있어요." },
   { name: "$loop", type: "Object", description: "Loop 노드 내부 컨텍스트예요. 인덱스, 반복 횟수, 첫·마지막 여부를 담아요." },
   { name: "$item", type: "Any", description: "ForEach/Map 컨테이너의 현재 항목이에요." },
   { name: "$itemIndex", type: "Number", description: "ForEach 현재 인덱스예요. 0부터 시작해요." },
@@ -43,7 +43,7 @@ code: ["codebase/packages/expression-engine/src/evaluator.ts"]
 ```
 </Example>
 
-<Callout type="warn">중간 경로에 `null`이 있으면 에러가 나요. 옵셔널 체이닝 `?.`을 쓰면 체인 중간에 `null`이 나와도 결과가 `null`로 short-circuit 돼요. 예: `{{ $input.user?.name }}`, `{{ $node["Fetch User"]?.output?.profile?.age }}`. 기본값이 필요하면 `{{ $input.user?.name || "unknown" }}` 또는 삼항 연산을 함께 써요.</Callout>
+<Callout type="warn">중간 경로에 `null`이 있으면 에러가 나요. 옵셔널 체이닝 `?.`을 쓰면 체인 중간에 `null`이 나와도 결과가 `null`이 돼요. 예: `{{ $input.user?.name }}`, `{{ $node["Fetch User"]?.output?.profile?.age }}`. 기본값이 필요하면 `{{ $input.user?.name || "unknown" }}` 또는 삼항 연산을 함께 써요.</Callout>
 
 ## `$node["이름"]`: 임의 노드 결과 참조
 

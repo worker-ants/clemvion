@@ -5,8 +5,19 @@ import {
   NodeExecutionStatus,
 } from '../../node-executions/entities/node-execution.entity';
 import type { Node } from '../../nodes/entities/node.entity';
-import { groupRowsByCall, type RowsByCall } from './node-execution-rows';
+import {
+  groupRowsByCall,
+  isSkippedByPolicy,
+  type RowsByCall,
+} from './node-execution-rows';
 import { firstInputOf, restoreRow, type StoredOutput } from './restored-step';
+
+/** 출력을 고를 때 보는 끝난 행의 상태. 취소된 행은 보지 않는다. 어떤 행에 출력이 있는지는 {@link restoreRow} 가 정한다. */
+export const FINISHED_ROW_STATUSES = [
+  NodeExecutionStatus.COMPLETED,
+  NodeExecutionStatus.FAILED,
+  NodeExecutionStatus.SKIPPED,
+];
 
 /** 이어서 돌릴 실행에서 되살린 노드. */
 export interface FinishedNodes {
@@ -35,11 +46,7 @@ export async function loadFinishedNodes(
   const finished = await repositories.nodeExecutions.find({
     where: {
       executionId,
-      status: In([
-        NodeExecutionStatus.COMPLETED,
-        NodeExecutionStatus.FAILED,
-        NodeExecutionStatus.SKIPPED,
-      ]),
+      status: In(FINISHED_ROW_STATUSES),
     },
     order: { startedAt: 'DESC' },
   });
@@ -74,11 +81,23 @@ function latestOutputs(
   const topLevelRows = anchor
     ? []
     : grouped.calls[0].map(({ row }) => row).toReversed();
+  return pickOutputs([...topLevelRows, ...grouped.rows]);
+}
+
+/**
+ * 노드마다 `rows` 에서 가장 앞에 있는 출력을 고른다. 출력 없이 끝난 행은 넘기고 다음 행을 본다. 출력보다 먼저 에러 처리
+ * 정책으로 건너뛴 행이 나오면 그 노드는 결과에서 뺀다. 먼저 쓸 행이 앞에 오도록 정렬해서 넘긴다.
+ */
+export function pickOutputs(rows: NodeExecution[]): Map<string, StoredOutput> {
   const outputs = new Map<string, StoredOutput>();
-  for (const row of [...topLevelRows, ...grouped.rows]) {
-    if (outputs.has(row.nodeId)) continue;
+  const settled = new Set<string>();
+  for (const row of rows) {
+    if (settled.has(row.nodeId)) continue;
     const stored = restoreRow({ row })?.stored;
     if (stored) outputs.set(row.nodeId, stored);
+    // 에러 처리 정책으로 건너뛴 노드에는 출력이 없다. 더 먼저 완료한 행의 출력을 대신 쓰지 않는다.
+    // 비활성 노드의 행은 넘긴다. 실행 중에도 정책으로 건너뛸 때만 앞선 출력을 지운다.
+    if (stored || isSkippedByPolicy(row)) settled.add(row.nodeId);
   }
   return outputs;
 }

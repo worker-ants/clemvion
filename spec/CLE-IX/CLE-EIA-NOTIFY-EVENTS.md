@@ -2,19 +2,19 @@
 id: "CLE-EIA-NOTIFY-EVENTS"
 title: "EIA 알림 웹훅 — 이벤트와 payload"
 type: "design"
-version: 11
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EIA-NOTIFY"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-EIA-NOTIFY"]
 area: "CLE-IX"
-content_hash: "b1b57667483c768f3a7334b432244d4437a4774d9aba31ed354f330d9f3a2f9f"
+content_hash: "e0b9279393578f63fb561ffc9cdb5f31b44936a5ee2252234d38e9ac4815e109"
 read_as: "approved_fallback"
-task: "CLE-T-BHBXYK"
+task: "CLE-T-4EGBWV"
 source_paths: []
-mirror_sha256: "b5254fe06c6629de3f80bef515075fb812643c0bc4b1fe01168114be4fc68a7f"
-etag: "sha256-9a2c3f522815d3a49907c7edc7db5a896678d56df4328b1ed61fb91a2429a092"
+mirror_sha256: "35a03c6f1e6381b092d8af0cc40bb5ad9494aefd809edd93a3213b3b5845a120"
+etag: "sha256-32ea2a762b4b988f636a62352dbc2df4927ef2179039f4d546495cb8f4ea08ec"
 ---
 ## 개요
 
@@ -71,7 +71,7 @@ etag: "sha256-9a2c3f522815d3a49907c7edc7db5a896678d56df4328b1ed61fb91a2429a092"
   | `timeout` | `EXECUTION_QUEUE_WAIT_TIMEOUT` | admission 큐 대기 5분 초과([큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md)) |
   | `timeout` | `WEBCHAT_IDLE_TIMEOUT` | 웹채팅 위젯 입력 대기 회수([External Interaction API](CLE-EIA.md)) |
   | `timeout` | `CALLER_WAIT_TIMEOUT` | 자식 실행의 결과를 기다리던 쪽의 시한이 지남([기다림과 중단](../CLE-EXEC/CLE-EXEC-AWAIT.md#기다림과-중단)) |
-  | `system` | `CALLER_ENDED` | 자식 실행을 부른 실행이 사용자 취소가 아닌 이유로 끝남 |
+  | `system` | `CALLER_ENDED` | 자식 실행을 부른 실행이 사용자 취소가 아닌 이유로 끝났거나 부른 쪽 신호가 시한이 아닌 이유로 끊김 |
   | `system` | `CALLER_LOST` | 부른 서버가 없어져 시작하지 못한 자식 실행([버려진 자식 실행](../CLE-EXEC/CLE-EXEC-AWAIT.md#버려진-자식-실행)) |
 
 - 일반 사용자 취소에는 `error` 키가 없다. `null` 도 싣지 않는 부재다. 부른 실행을 사용자가 취소해 끊긴 [자식 실행](../CLE-EXEC/CLE-EXEC-AWAIT.md#기다림과-중단)도 같다. `error` 는 시스템 취소의 사유를 더하는 부가 맥락이다. 사용자 취소는 `cancelledBy` 로 충분하므로 `error` 가 없는 것이 수신 측의 정상 경로다. 이 키 생략은 응답 바디 규칙인 [HTTP API 규약 §5.5](../CLE-API/CLE-API-CONV.md#55-부재-표현-null-과-키-생략) 의 기준 (b) 를 준용한다.
@@ -204,7 +204,7 @@ etag: "sha256-9a2c3f522815d3a49907c7edc7db5a896678d56df4328b1ed61fb91a2429a092"
 - `durationMs`: 취소 경로 여섯 곳 중 네 곳은 엔티티를 읽지 않는 raw UPDATE 라 JS 로 계산할 수 없다. UPDATE 문 안에서 SQL 로 계산하고 `RETURNING` 으로 받아 싣는다. DB 와 전송 값이 같다. 알 수 없으면 `null` 이다.
 - 마지막 턴 재시도 처리 중 사용자가 Stop 하면, CANCELLED 분기의 `COALESCE` UPDATE 에 `RETURNING` 을 붙여 DB 가 실제로 고른 값을 다시 읽어 싣는다. `COALESCE` 가 어느 쪽을 골랐는지는 DB 만 알기 때문이다.
 - 검증 범위: 이 메커니즘은 mock 단위 테스트까지 확인했다. `COALESCE` 식이 실제 Postgres 에서 어느 값을 고르는지는 아직 실 DB 로 확인하지 않았다.
-- 취소 경로의 값은 실행 시간보다 대기 시간에 가깝다. `EXECUTION_QUEUE_WAIT_TIMEOUT`(admission 전부터의 큐 대기), park 취소(기한 없는 대기), 웹채팅 위젯 입력 대기 회수(유예 기본 1시간) 셋 다 그렇다. `started_at` 이 실행 시작 시각이 아닌 생성 시각이기 때문이다. "종결까지의 경과" 라는 정의와는 맞지만, 수신 측이 실행 소요 시간으로 읽으면 오해할 수 있다.
+- 취소 경로의 값은 실행 시간보다 대기 시간에 가깝다. `EXECUTION_QUEUE_WAIT_TIMEOUT`(admission 전부터의 큐 대기), park 취소(기한 없는 대기), 웹채팅 위젯 입력 대기 회수(유예 기본 1시간) 셋 다 그렇다. 큐에서 끝난 실행은 `started_at` 이 아직 생성 시각이고 나머지 둘은 실행 시작부터 잰 시간에 입력을 기다린 시간이 들어가기 때문이다. "종결까지의 경과" 라는 정의와는 맞지만, 수신 측이 실행 소요 시간으로 읽으면 오해할 수 있다.
 
 ### `execution.ai_message`
 
