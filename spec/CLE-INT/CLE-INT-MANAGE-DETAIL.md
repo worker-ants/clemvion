@@ -2,19 +2,19 @@
 id: "CLE-INT-MANAGE-DETAIL"
 title: "통합 관리 — 상세 화면"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MANAGE"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MANAGE"]
 area: "CLE-INT"
-content_hash: "e5048f1b3256c407db9860b9d6af256abe2ff616fce74b2fb6cdc607b4c443b7"
+content_hash: "019b4a80b4f41ce7074de41db75858fc9cd804bb213f6daeda76e2e54cf6d3e9"
 read_as: "approved_fallback"
-task: "CLE-T-JQ8X85"
+task: "CLE-T-J2CN91"
 source_paths: []
-mirror_sha256: "8e2cdf510d1840eca036b79597be4c19aec1da4e9deb0cd9253ba7d37af5b83f"
-etag: "sha256-3e95815d808cc9c3bf8ff301d68c419d1766cb1c03214f33ecd740b3594f06ef"
+mirror_sha256: "44b067fd148dac6dd04577ad1f7ceb2235e34f7b34d6b00bd033e2f786ba82d9"
+etag: "sha256-7a6b12165f011399e61153b87fefb96a95c2535144027bb03aa8a8d2f03274d8"
 ---
 ## 개요
 
@@ -49,7 +49,7 @@ etag: "sha256-3e95815d808cc9c3bf8ff301d68c419d1766cb1c03214f33ecd740b3594f06ef"
 | 요소 | 설명 |
 | --- | --- |
 | 기본 정보 | 서비스, 별칭, 만든 사람, 생성·수정일, 마지막 사용 시각, 마지막 교체 시각, 토큰 만료 시각(자동 갱신 통합의 표기는 [통합 상태와 만료 알림](CLE-INT-STATUS.md)) |
-| 빠른 동작 | `Test connection`(연결됨만), `Reauthorize`(OAuth, 비활성 조건은 [보안 탭](#보안-탭). 자동 갱신 통합이 연결됨인 동안에는 버튼을 활성으로 두되 hover 에 "Auto-renewing — manual reauthorization is not required" 를 보인다), `Rotate credentials`(OAuth 아님), `Edit alias` |
+| 빠른 동작 | `Test connection`(연결됨만. 결과 표시는 [연결 테스트](CLE-INT-MANAGE-RUN.md#연결-테스트) 를 따른다), `Reauthorize`(OAuth, 비활성 조건은 [보안 탭](#보안-탭). 자동 갱신 통합이 연결됨인 동안에는 버튼을 활성으로 두되 hover 에 "Auto-renewing — manual reauthorization is not required" 를 보인다), `Rotate credentials`(OAuth 아님), `Edit alias` |
 | 상태 배지 | 현재 상태와 사유(예: `error(insufficient_scope)`) |
 | 별칭 편집 | 인라인 편집, `PATCH /api/integrations/:id` |
 | App URL 카드 | `IntegrationDto.appUrl` 이 null 이 아닌 통합에만 보인다. 현재 Cafe24 Private(`service_type='cafe24' AND credentials.app_type='private'`)과 MakeShop ShopStore 설치 통합이다. App URL(`${APP_URL}/api/3rd-party/<provider>/install/:installToken`)과 Redirect URI(App URL 의 `/install/<token>` 을 `/callback` 으로 바꾼 값)를 복사 버튼과 함께 보인다. 문구는 서비스 유형별로 다르다. Cafe24 는 개발자 센터 «앱 URL» 갱신 안내(App URL HMAC 실패 에러 페이지가 비교 대상으로 가리키는 곳이 이 카드다), MakeShop 은 파트너센터 앱 설정 안내다. 새 등록 흐름의 설정 안내 화면과 같은 복사 UX(라벨, 모노스페이스 URL, 복사 버튼, 한 줄 안내)를 다시 쓴다 |
@@ -60,7 +60,7 @@ etag: "sha256-3e95815d808cc9c3bf8ff301d68c419d1766cb1c03214f33ecd740b3594f06ef"
 | --- | --- |
 | Authentication | 인증 유형과 현재 자격 증명 메타(예: `Token preview: xoxb-****4f2a`). 원본 값은 복호화해 보이지 않는다 |
 | Reauthorize (OAuth) | `[Reauthorize]` → `POST /api/integrations/:id/reauthorize`. 응답에 `authUrl` 이 있으면 팝업 OAuth 를 열고 성공하면 연결됨으로 돌아온다. Cafe24 Private 은 응답이 `cafe24_private_pending` 이라 팝업 없이 info 토스트("Cafe24 Developers 에서 '테스트 실행'을 눌러 주세요")를 보이고 통합을 다시 조회한다. 다시 조회한 화면에 [재설치 대기 안내](#재설치-대기-안내)가 나온다. Cafe24 Private 의 버튼 위 설명은 "재설치를 요청한 뒤 Cafe24 Developers 에서 '테스트 실행'을 누르면 토큰이 갱신돼요." 다. 비활성 조건은 아래 표 |
-| Rotate credentials (OAuth 아님) | 인라인 폼. 기존 값은 가리고 토글로 교체 폼을 열어 새 값을 넣으면 `POST /api/integrations/:id/rotate` 가 안에서 연결 테스트를 하고 성공할 때만 저장한다. 실패하면 기존 자격 증명을 유지하고 통합 화면 공통 규칙으로 고른 문구를 토스트로 보인다([다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md) 규칙 5). 연결 테스트 실패(`INTEGRATION_TEST_FAILED`)는 그 매핑에 없는 코드라 에러 봉투의 `error.message`, 곧 테스트 결과의 `message` 가 보인다. 고를 문구가 없으면 기본 문구 «교체에 실패했어요» 를 보인다. 폼 필드는 서비스 스키마와 같다. 서버는 테스트가 성공하기 전까지 기존 자격 증명을 건드리지 않는다 |
+| Rotate credentials (OAuth 아님) | 인라인 폼. 기존 값은 가리고 토글로 교체 폼을 열어 새 값을 넣으면 `POST /api/integrations/:id/rotate` 가 안에서 연결 테스트를 하고 성공할 때만 저장한다. 실패하면 기존 자격 증명을 유지하고 이유를 토스트로 보인다. 연결 테스트 실패(`INTEGRATION_TEST_FAILED`)는 `details.testCode` 로 [연결 테스트](CLE-INT-MANAGE-RUN.md#연결-테스트) 결과와 같은 사전 문구를 고르고 괄호에 `error.message` 를 붙인다. 표에 없는 테스트 코드면 `error.message` 만 보인다. 그 밖의 에러는 통합 화면 공통 규칙으로 고른다([다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md) 규칙 5). 고를 문구가 없으면 기본 문구 «교체에 실패했어요» 를 보인다. 폼 필드는 서비스 스키마와 같다. 서버는 테스트가 성공하기 전까지 기존 자격 증명을 건드리지 않는다 |
 | Last rotated | `last_rotated_at` 상대 시간과 절대 시간 |
 
 통합 재인증 버튼은 아래 조건에서 막고 버튼 아래에 이유별 안내 문구를 보인다(`reauthorizeDisabledReason`). 위 행부터 판정해 처음 맞는 이유를 쓴다.
@@ -177,3 +177,4 @@ Cafe24·MakeShop 라벨을 사람이 읽는 문구로 바꾸는 책임을 백엔
 Cafe24·MakeShop 만 `operations` 를 채우는 이유는 다른 통합은 `apiLabel` 이 NULL 이거나(HTTP Request · Database · Email) 카탈로그 키가 아니라서 카탈로그 조회가 일어나지 않아서다. 외부 MCP 서버의 `apiLabel` 은 도구 이름이라 그대로 보인다. 빈 배열을 돌려줘 엔드포인트는 계속 부를 수 있게 두면 다른 서비스가 카탈로그를 가질 때 분기만 채우면 된다.
 
 활동 탭 표에서 `Workflow`·`Node` 컬럼은 뺐다. 그 정보는 `Execution detail →` 링크로 늘 닿을 수 있고 활동 탭의 본질은 «어느 API 가 언제 실패했나» 라는 진단이라 워크플로우·노드 식별은 한 단계 돌아간 자리가 맞다. 대신 두 번째 컬럼을 API 식별에 줘 진단 신호의 밀도를 높였다. 세 컬럼 설계의 이유는 [통합 데이터와 흐름](CLE-INT-DATA.md) 의 Rationale 에 있다.
+

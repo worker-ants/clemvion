@@ -2,19 +2,19 @@
 id: "CLE-INT-AUTH"
 title: "서비스별 인증 방식과 자격 증명"
 type: "design"
-version: 17
+version: 18
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "ad74ccac4f178d737bf3d13838c1a776c57f51d281e2acc2b3d1d7e0f72e36da"
+content_hash: "f0a28948c713817de69c4761324ec6ca6fcc01e4499166f861fa1144658313be"
 read_as: "approved_fallback"
-task: "CLE-T-WANRPY"
+task: "CLE-T-J2CN91"
 source_paths: ["spec/2-navigation/4-integration.md"]
-mirror_sha256: "2bb1d967750288d83ecd380951e383cc98708b9664c50eb53ade83c5861f1674"
-etag: "sha256-7ab796e7986db5dcb128d21372e313c9aef893a57945195341df18a48800dfa9"
+mirror_sha256: "947a66a3b98891774407124370d40dba1801da680467d0c811b73e9aa2ca939e"
+etag: "sha256-902f91ab67995183151439788cd4423106e91a1149851a610c9d02899228635b"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/4-integration.md` (§5 와 연결 테스트 Rationale 네 절) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -96,7 +96,7 @@ OAuth2 연결은 토큰 교환 뒤 `GET https://api.github.com/user` 응답에�
 | --- | --- | --- | --- |
 | `token` | string | ✓ | 🔒 |
 
-연결 테스트: 현재는 필드 구조만 검증한다. 이 통합을 쓰는 노드가 아직 없어서다. 노드가 생길 때 `GET https://api.github.com/user` 테스트를 함께 만든다.
+연결 테스트: 현재는 필드 구조만 검증한다. 이 통합을 쓰는 노드가 생길 때 `GET https://api.github.com/user` 테스트를 함께 만든다.
 
 ## HTTP/REST
 
@@ -138,13 +138,13 @@ OAuth2 연결은 토큰 교환 뒤 `GET https://api.github.com/user` 응답에�
 | --- | --- |
 | 2xx, 또는 `Location` 없는 3xx | `success: true` |
 | 401·403 | `HTTP_AUTH_FAILED`. 서버가 자격 증명을 거부했다 |
-| 그 밖의 4xx(404·405 등) | `success: true`. 다만 메시지로 «서버에는 닿았지만 `base_url` 이 이 요청을 처리하지 않아 자격 증명은 확인하지 못했다» 고 알린다. `base_url` 은 대개 API 의 뿌리라 그 자체가 자원이 아니다 |
+| 그 밖의 4xx(404·405 등) | `success: true` 에 `verified: false` · `unverifiedReason: 'HTTP_STATUS_NOT_VERIFIABLE'` 과 `statusCode`. 서버에는 닿았지만 자격 증명은 확인하지 못했다. `base_url` 은 대개 API 의 뿌리다 |
 | 5xx | `HTTP_SERVER_ERROR` |
 | host(첫 요청 또는 리다이렉트 대상)가 SSRF 가드에 차단됨(연결할 때 푼 주소가 막힌 대역인 경우 포함), 또는 리다이렉트가 5홉을 넘음 | `HTTP_BLOCKED` |
 | 네트워크·타임아웃·TLS 실패 | `HTTP_CONNECT_FAILED`. SSRF 가드가 차단 판정이 아닌 오류를 낸 경우(가드 고장)도 같은 코드다. 가드 고장의 메시지는 첫 요청이든 리다이렉트 홉이든 고정 문구 `The outbound address check failed.` 이고 원문은 서버 경고 로그에만 남는다. `HTTP_BLOCKED` 는 차단 판정에만 쓴다 |
 | 자격 증명을 붙이기 전 실패(필수 필드 누락, 지원하지 않는 인증 유형) | `INTEGRATION_INCOMPLETE`·`INTEGRATION_AUTH_UNSUPPORTED`. 요청을 보내지 않는다. 노드와 같은 `resolveHttpCredentials` 를 쓰므로 같은 자격 증명으로 노드가 낼 코드와 같다 |
 
-`base_url` 이 비어 있으면(노드가 URL 전체를 적는 통합) 부르지 않고 `success: true` 에 «`base_url` 이 없어 연결을 확인하지 않았다» 는 메시지를 돌려준다. 자격 증명 거부를 알 수 있는 것은 `base_url` 이 401·403 을 돌려줄 때뿐이다.
+`base_url` 이 비어 있으면(노드가 URL 전체를 적는 통합) 부르지 않고 `success: true` 에 `verified: false` · `unverifiedReason: 'HTTP_BASE_URL_MISSING'` 을 돌려준다. 자격 증명 거부는 `base_url` 이 401·403 을 돌려줄 때만 알 수 있다. 두 경우의 화면 표시는 [통합 관리 — 연결 테스트](CLE-INT-MANAGE-RUN.md#연결-테스트) 가 정한다.
 
 ## Database
 
@@ -235,7 +235,7 @@ MCP 서버는 OAuth refresh token 을 갖지 않으므로 `token_expires_at` 이
 | 이름 풀이 · 연결 · TLS 실패, 시간 초과, 가드 고장 | `HTTP_CONNECT_FAILED`. 가드 고장의 문구는 HTTP/REST 와 같다 |
 | 웹훅 발송이 [보내기 전에 거르는 값](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS-MSG.md#요청-만들기)(`http` · `https` 가 아닌 `url`, 헤더로 쓸 수 없는 `default_headers` 등) | `INTEGRATION_INCOMPLETE`. 요청을 보내지 않는다. `Content-Length` 가 본문 길이와 다른 것은 발송에서만 걸린다 |
 
-실패 메시지에는 `url` 의 경로와 질의를 싣지 않는다. 비밀값이 들어 있을 수 있다. `statusCode` 는 부가 정보라 웹훅 테스트가 성공했을 때만 싣고 그 밖에는 키를 생략한다([부재 표현](../CLE-API/CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략) 기준 (b)).
+실패 메시지에는 `url` 의 경로와 질의를 싣지 않는다. 비밀값이 들어 있을 수 있다. `statusCode` 는 웹훅 테스트가 성공했을 때와 HTTP/REST 의 그 밖의 4xx 에만 싣는다([부재 표현](../CLE-API/CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략) 기준 (b)).
 
 ## Cafe24
 
@@ -278,10 +278,10 @@ Google `account_email` 과 GitHub `login` 은 저장의 필수 필드인데 두 
 
 Webhook 은 2026-12-26 에 [바꿨다](#웹훅-연결-테스트는-head-로-닿는지만-본다).
 
-통합 화면 정의는 다섯 서비스(Google·GitHub·HTTP·Database·Webhook)에 실제 연결 테스트(`tokeninfo`·`GET /user`·`GET base_url`·`SELECT 1`·`HEAD url`)를 약속했다. 그런데 `IntegrationsService.dispatchTest` 에는 그 테스터가 없었다. transport 테스터는 `mcp`·`email`, entity 테스터는 `cafe24`·`makeshop` 뿐이라 나머지는 구조만 맞으면 «Connection successful» 이었다. 틀린 비밀번호로도 연결 테스트가 성공했고, 테스트 성공을 조건으로 하는 자격 증명 교체도 통과했다.
+통합 화면 정의는 다섯 서비스(Google·GitHub·HTTP·Database·Webhook)에 실제 연결 테스트(`tokeninfo`·`GET /user`·`GET base_url`·`SELECT 1`·`HEAD url`)를 약속했다. 그런데 구현에는 그 테스터가 없어 구조만 맞으면 «Connection successful» 이었다. 틀린 비밀번호로도 연결 테스트가 성공했고, 테스트 성공을 조건으로 하는 자격 증명 교체도 통과했다.
 
 - **범위(사용자 결정, 2026-09-19)**: 처음에는 다섯 모두 구현하기로 했다. 조사해 보니 Google·GitHub·Webhook 은 그 통합을 쓰는 노드가 없었고 Google 은 토큰 갱신 경로도 없었다. 그래서 Database·HTTP 만 구현한다. 나머지 셋은 테스트를 붙여도 확인할 대상이 없고, Google 은 갱신이 없어 테스트가 곧 거짓 실패가 된다.
-- **HTTP 의 4xx(401·403 제외)는 성공으로 둔다**: `base_url` 은 대개 API 의 뿌리라 404·405 가 흔하다. 실패로 두면 맞는 자격 증명의 교체가 막힌다. 메시지로 «확인하지 못했다» 를 분명히 하고 401·403 만 거부로 본다.
+- **HTTP 의 4xx(401·403 제외)는 성공으로 둔다**: `base_url` 은 대개 API 의 뿌리라 404·405 가 흔하다. 실패로 두면 맞는 자격 증명의 교체가 막힌다. 결과에 확인하지 못했다고 싣고 401·403 만 거부로 본다.
 - **코드 이름**: host 차단은 노드와 같은 코드를 쓴다(`DB_HOST_BLOCKED`·`HTTP_BLOCKED`, `EMAIL_HOST_BLOCKED` 선례). 나머지 다섯(`DB_AUTH_FAILED`·`DB_CONNECT_FAILED`·`HTTP_AUTH_FAILED`·`HTTP_CONNECT_FAILED`·`HTTP_SERVER_ERROR`)은 연결 테스트 전용이다. 이름이 가까운 노드 코드와 모집합이 다를 수 있다. 연결 테스트 코드는 UPPER_SNAKE_CASE 다(통합 상태 사유의 소문자 `auth_failed` 등과 다른 층의 값이다). `INTEGRATION_INCOMPLETE`·`INTEGRATION_AUTH_UNSUPPORTED` 는 그 다섯에 들지 않는다. 노드와 공유하는 공통 코드이고(`resolveHttpCredentials`) 요청을 보내기 전에 나온다.
 - **저장 전 연결 테스트의 «외부 호출 없음» 범위**: 구조 검증만 하는 서비스는 Cafe24·MakeShop(설계상, 토큰이 막 발급됐거나 설치 대기다)과 Google·GitHub(구현 범위, 쓰는 노드가 없다)이다.
 - **카운터**: 연결 테스트 실패는 연속 네트워크 실패에 합산하지 않는다.

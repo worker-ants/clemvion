@@ -2,19 +2,19 @@
 id: "CLE-NODE-HTTP"
 title: "HTTP Request 노드"
 type: "feature"
-version: 14
+version: 15
 status: "approved"
 requirements: ["REQ-HTTP-001", "REQ-HTTP-002", "REQ-HTTP-003", "REQ-HTTP-004", "REQ-HTTP-005", "REQ-HTTP-006", "REQ-HTTP-007", "REQ-HTTP-008", "REQ-HTTP-009", "REQ-HTTP-010", "REQ-HTTP-011", "REQ-HTTP-012", "REQ-HTTP-013", "REQ-HTTP-014", "REQ-HTTP-015", "REQ-HTTP-016", "REQ-HTTP-017", "REQ-HTTP-018", "REQ-HTTP-019", "REQ-HTTP-020", "REQ-HTTP-021", "REQ-HTTP-022", "REQ-HTTP-023", "REQ-HTTP-024", "REQ-HTTP-025", "REQ-HTTP-026", "REQ-HTTP-027", "REQ-HTTP-028", "REQ-HTTP-029", "REQ-HTTP-030", "REQ-HTTP-031", "REQ-HTTP-032", "REQ-HTTP-033", "REQ-HTTP-034", "REQ-HTTP-035", "REQ-HTTP-036", "REQ-HTTP-037"]
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "2c03504dd2763ef8fb5831bf3d63ba7aa696d9a6e93ec766b75e0e46dd9da43b"
-read_as: "approved"
-task: null
+content_hash: "52d8810d424af71cd2b9749c78dcfc5fde7991d8a1bd8081057c713f874fcfab"
+read_as: "approved_fallback"
+task: "CLE-T-J2CN91"
 source_paths: ["spec/4-nodes/4-integration/1-http-request.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "78da872d6ae0427b572fa19a6f30ca3cdb1c7438dc0d697ea93d603cd37b21fe"
-etag: "sha256-88c31ee446e5430d0aaa3207e1da19e9c3bb662d8649ea28e9ed7a75e9584447"
+mirror_sha256: "68e842d993b3451bd866fa57e9b18b5a6445c610319c5c32b2c36174282cb0e8"
+etag: "sha256-52b1dd6db62dbac6d5f2f43cca8620f24d73e7924d82108e6ef235315a1a7a98"
 ---
 > 구현 상태: 부분 구현 (바이너리 처리·리다이렉트 토글·SSL 검증 토글은 미구현) · 원문: `spec/4-nodes/4-integration/1-http-request.md`, `spec/4-nodes/_product-overview.md` (§7.1) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -43,7 +43,7 @@ HTTP Request 노드(`http_request`)는 외부 HTTP API 를 부르는 범용 통�
 - REQ-HTTP-015 WHILE 인증 방식이 `integration` 인 동안 THE SYSTEM SHALL 통합의 `auth_type` 에 맞춰 헤더나 쿼리에 자격 증명을 넣는다.
 - REQ-HTTP-016 IF 통합의 `auth_type` 이 `api_key`·`bearer_token`·`basic`·`none` 이 아니면 THE SYSTEM SHALL `INTEGRATION_AUTH_UNSUPPORTED` 로 에러 포트에 내보낸다. `none` 통합은 자격 증명을 넣지 않고 `base_url` 과 `default_headers` 만 쓴다.
 - REQ-HTTP-017 WHEN 통합에 `base_url` 이 있고 `url` 이 절대 URL 이 아니면 THE SYSTEM SHALL `{base_url}/{url}` 로 결합하고 중복 슬래시를 정규화한다.
-- REQ-HTTP-018 WHEN 헤더를 병합하면 THE SYSTEM SHALL 통합 자격 증명 헤더가 사용자 입력 헤더를 덮어쓰게 한다.
+- REQ-HTTP-018 WHEN 헤더를 병합하면 THE SYSTEM SHALL 이름의 대소문자를 구분하지 않고 통합 자격 증명 헤더가 사용자 입력 헤더를 덮어쓰게 한다.
 - REQ-HTTP-019 WHEN 요청을 보내기 전이면 THE SYSTEM SHALL 인증 방식과 관계없이 사설망 차단을 적용한다.
 - REQ-HTTP-020 IF 대상 호스트가 사설망 대역으로 판정되면 THE SYSTEM SHALL `HTTP_BLOCKED` 와 호스트를 드러내지 않는 일반화 메시지로 에러 포트에 내보낸다.
 - REQ-HTTP-021 IF 사설망 차단 가드가 차단 판정이 아닌 오류를 preflight 또는 리다이렉트 홉에서 던지면 THE SYSTEM SHALL `INTEGRATION_CALL_FAILED` 로 에러 포트에 내보낸다.
@@ -140,6 +140,16 @@ HTTP Request 노드(`http_request`)는 외부 HTTP API 를 부르는 범용 통�
 ## Rationale
 
 실행 흐름(사설망 차단 적용 범위 · 노드 취소 · 리다이렉트 홉 자격 증명 · 활동 로그 범위)의 Rationale 은 [실행 로직](CLE-NODE-HTTP-EXEC.md#rationale), 출력 · 에러 코드(`Location` 가림 · 3xx 코드 · `details`)의 Rationale 은 [출력과 에러](CLE-NODE-HTTP-OUTPUT.md#rationale) 에 있다.
+
+### 대소문자만 다른 헤더는 하나만 보낸다
+
+결정일: 2027-01-02
+
+HTTP 헤더 이름은 대소문자를 구분하지 않는다. 전에는 이름을 글자 그대로 비교해 합쳤다. 통합의 `Authorization` 과 노드에 적은 `authorization` 이 함께 남아 `a, b` 처럼 한 값으로 이어져 나갔고 인증이 실패했다. NERV Task `CLE-T-J2CN91` 에서 우선순위는 그대로 두고 비교만 바꿨다.
+
+- 요구사항 변경: REQ-HTTP-018 에 «이름의 대소문자를 구분하지 않고» 를 더했다.
+- 한 출처 안에서 겹쳐도 뒤에 적은 것 하나만 보낸다. 같은 헤더를 두 번 보내려고 대소문자를 달리 적은 워크플로우는 이제 하나만 보낸다.
+- 연결 테스트도 같은 함수를 쓴다. 테스트와 노드 실행이 다른 헤더를 보내지 않는다.
 
 ### `none` 통합을 지원한다
 

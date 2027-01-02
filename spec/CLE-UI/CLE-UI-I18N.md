@@ -2,19 +2,19 @@
 id: "CLE-UI-I18N"
 title: "다국어와 화면 문구"
 type: "convention"
-version: 26
+version: 27
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-UI"
 ancestors: ["CLE-VISION", "CLE-UI"]
 area: "CLE-UI"
-content_hash: "65ae794d190350555c2b7de605fbbf760a8c9df7d601551b5ae4d8cf6813e976"
+content_hash: "b9c9584a86c48babc33833aaa34aa2c3d15ccd9f3f35e7b254182bb42979efe1"
 read_as: "approved_fallback"
-task: "CLE-T-VY0N5B"
+task: "CLE-T-J2CN91"
 source_paths: ["spec/5-system/_product-overview.md", "spec/conventions/i18n-userguide.md"]
-mirror_sha256: "1487dfa2b7f01c1634ffbd95de8dd78797ad8144e8695640214a197641c4acdc"
-etag: "sha256-2b97e9e3811ea861a11b8c26b313df96af75b89cea51ea36b0ba237342086010"
+mirror_sha256: "f759e0a8dda5b5841258d09c5450b42cc338ae060721cb89dfa143ea087f44b1"
+etag: "sha256-50ac4f45d4f27e37ef599b9cb8e7a605ce6119aa5f63aaabec58a80d1508bfd1"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/i18n-userguide.md` (전체), `spec/5-system/_product-overview.md` (§6 국제화 및 접근성) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -39,7 +39,7 @@ etag: "sha256-2b97e9e3811ea861a11b8c26b313df96af75b89cea51ea36b0ba237342086010"
 | 코드 영역 | 적용 |
 | --- | --- |
 | `codebase/frontend/**` | 전면 적용. 메인 앱 화면·운영 콘솔·사용자 가이드(`/docs`)가 화면 문구 사전 경유(규칙 1·2)를 따른다 |
-| `codebase/backend/**` | 사용자에게 보이는 문자열의 영문 원문을 내보내는 곳이다(정적 경고 `warningRules[].message`, 그래프 경고 메시지, 노드 `label`·`hint` 등). 한국어 매핑은 프론트엔드 `backend-labels.ts` 가 맡는다(규칙 3~5). 어시스턴트 SSE `error` 코드와 통합 화면 에러 코드는 예외로 화면 모듈의 표(`ERROR_MESSAGE_KEYS`, `integration-error-codes.ts` 의 `INTEGRATION_ERROR_CODE_TO_I18N`)가 사전 키로 매핑한다(규칙 5, [백엔드 문구 매핑](CLE-UI-I18N-BACKEND.md)). 절차집 승인 검증 문구와 형식 에러 문구의 한국어는 `procedure-book-check-labels.ts` 와 `procedure-book-definition-labels.ts` 가 맡는다(규칙 5). 백엔드는 영문만 내보내고 매핑 파일은 프론트엔드에 있다 |
+| `codebase/backend/**` | 사용자에게 보이는 문자열의 영문 원문을 내보내는 곳이다(정적 경고 `warningRules[].message`, 그래프 경고 메시지, 노드 `label`·`hint` 등). 한국어 매핑은 프론트엔드 `backend-labels.ts` 가 맡는다(규칙 3~5). 어시스턴트 SSE `error` 코드, 통합 화면 에러 코드, 연결 테스트 결과 코드는 예외로 화면 모듈의 표(`ERROR_MESSAGE_KEYS`, `integration-error-codes.ts`)가 사전 키로 매핑한다(규칙 5, [백엔드 문구 매핑](CLE-UI-I18N-BACKEND.md)). 절차집 승인 검증 문구와 형식 에러 문구의 한국어는 `procedure-book-check-labels.ts` 와 `procedure-book-definition-labels.ts` 가 맡는다(규칙 5). 백엔드는 영문만 내보내고 매핑 파일은 프론트엔드에 있다 |
 | `codebase/packages/**` | 지금은 화면 문자열(TSX)이 없다. 화면 문자열이 생기면 이 범위를 다시 본다 |
 | `codebase/channel-web-chat/**` (웹채팅 위젯) | 일부만 적용. 아래 참조 |
 
@@ -82,7 +82,7 @@ etag: "sha256-2b97e9e3811ea861a11b8c26b313df96af75b89cea51ea36b0ba237342086010"
 
 4. **백엔드 zod `ui.*` 메타도 매핑한다(원본: Principle 3-B).** `ui.label`·`ui.hint`·`ui.group`·`ui.itemLabel`·`ui.options[].label` 다섯 키는 `backend-labels.ts` 매핑을 빌드에서 강제하고 `ui.placeholder` 는 폴백만 적용한다. 키와 매핑 표의 대응은 [백엔드 문구 매핑 §zod ui 메타 매핑 (규칙 4)](CLE-UI-I18N-BACKEND.md#zod-ui-메타-매핑-규칙-4) 이 정한다.
 
-5. **코드·동적 백엔드 메시지는 코드와 규칙 ID 를 키로 매핑한다(원본: Principle 3-C).** 코드만 안정적이거나 실행 중 값을 끼운 백엔드 메시지는 에러 코드 · 규칙 ID · 검사 코드를 안정 키로 쓰고 끼운 값은 `params` 로 따로 받는다. 서버에서 지역화하지 않는다. 다만 어시스턴트 SSE `error` 코드와 통합 화면 에러 코드는 `ERROR_KO` 밖에 두고 화면 모듈의 표가 ko/en 짝이 있는 사전 키로 매핑한다. 여러 화면이 같이 받는 서버 에러 코드도 `ERROR_KO` 밖에 두고 공용 코드 매핑(`server-error-messages.ts` 의 `SERVER_ERROR_CODE_TO_I18N`)이 ko/en 짝이 있는 사전 키로 매핑한다. 절차집의 승인 검증 문구와 형식 에러 문구는 그 결과의 코드를 키로 `PROCEDURE_BOOK_CHECK_KO` 와 `PROCEDURE_BOOK_DEFINITION_KO` 에 매핑한다. 원천별 매핑 표, 끼워 넣기 계약, 알려진 예외, 의무와 점진의 경계는 [백엔드 문구 매핑 §코드와 동적 메시지 매핑 (규칙 5)](CLE-UI-I18N-BACKEND.md#코드와-동적-메시지-매핑-규칙-5) 이 정한다.
+5. **코드·동적 백엔드 메시지는 코드와 규칙 ID 를 키로 매핑한다(원본: Principle 3-C).** 코드만 안정적이거나 실행 중 값을 끼운 백엔드 메시지는 에러 코드 · 규칙 ID · 검사 코드를 안정 키로 쓰고 끼운 값은 `params` 로 따로 받는다. 서버에서 지역화하지 않는다. 다만 어시스턴트 SSE `error` 코드, 통합 화면 에러 코드, 연결 테스트 결과 코드는 `ERROR_KO` 밖에 두고 화면 모듈의 표가 ko/en 짝이 있는 사전 키로 매핑한다. 여러 화면이 같이 받는 서버 에러 코드도 `ERROR_KO` 밖에 두고 공용 코드 매핑(`server-error-messages.ts` 의 `SERVER_ERROR_CODE_TO_I18N`)이 ko/en 짝이 있는 사전 키로 매핑한다. 절차집의 승인 검증 문구와 형식 에러 문구는 그 결과의 코드를 키로 `PROCEDURE_BOOK_CHECK_KO` 와 `PROCEDURE_BOOK_DEFINITION_KO` 에 매핑한다. 원천별 매핑 표, 끼워 넣기 계약, 알려진 예외, 의무와 점진의 경계는 [백엔드 문구 매핑 §코드와 동적 메시지 매핑 (규칙 5)](CLE-UI-I18N-BACKEND.md#코드와-동적-메시지-매핑-규칙-5) 이 정한다.
 
 6. **가이드 파일과 locale 형제 파일(원본: Principle 5).** 형식의 세부 규약은 `codebase/frontend/src/content/docs/_i18n-conventions.md` 가 기준이다. 여기서는 불변 조건만 적는다.
    - 기본 파일은 `<slug>.mdx`(한국어)다. 프론트매터는 여기에만 둔다.
@@ -194,3 +194,4 @@ SOP 에이전트 노드의 확인 카드는 고객이 생성 · 수정 · 삭제
 - 2026-12-18 개정: 예외 범위에 세션 LLM 호출 한도로 끝날 때의 고정 안내와 LLM 제공자 에러의 고정 안내를 더했다. 두 안내도 SOP 에이전트가 고객에게 보내는 고정 문구라 받는 사람 근거가 같고, 같은 대화에서 카드 · 넘김 안내와 이어서 보인다. 제공자 에러 안내는 [LLM 연산 「고정 안내」](../CLE-SOP/CLE-SOP-TURN-LLM.md#고정-안내)가 이미 합쇼체로 정했는데 이 범위 목록에 없었다. 사람 결정이고 세션 한도 안내 문구의 근거는 [한도 · 체크포인트 · 모듈 경계 「세션 한도 안내의 문구와 문체」](../CLE-SOP/CLE-SOP-TURN-RESIL.md#세션-한도-안내의-문구와-문체)에 있다.
 - 2026-12-18 개정 때 기각한 대안: 세션 한도 안내만 해요체로 쓰는 안. 한 대화 안에서 합쇼체 카드 · 넘김 안내와 말투가 갈린다. 범위 확장을 후속 작업으로 미루는 안도 기각했다. 그동안 SOP 문서가 합쇼체로 정한 안내가 이 규칙 밖에 남아 두 문서가 다른 문체를 말한다.
 - 2026-12-26 개정: 예외 범위에 승인 대기의 시작 · 거절 · 만료를 알리는 고정 안내를 더했다. 같은 대화에서 카드 · 넘김 안내와 이어서 보이고 받는 사람도 고객이다.
+
