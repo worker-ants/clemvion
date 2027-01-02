@@ -1259,19 +1259,195 @@ describe('RagSearchService', () => {
       expect(result.rerank?.mode).toBe('cross_encoder_llm');
     });
 
-    it('멀티 KB 면 cross_encoder 라도 리랭크 분기를 타지 않는다 (후속)', async () => {
-      mockDataSource.query.mockResolvedValue([]); // 메타 빈 → 일반 경로
-      mockDataSource.query
-        .mockResolvedValueOnce([
-          makeKbRow({ id: 'kb-1', rerankMode: 'cross_encoder' }),
-          makeKbRow({ id: 'kb-2', rerankMode: 'cross_encoder' }),
-        ])
-        .mockResolvedValue([]);
-      mockLlmService.embed.mockResolvedValue([new Array(1536).fill(0.1)]);
+    describe('여러 저장소를 함께 찾을 때', () => {
+      const RERANK_ON = {
+        rerankMode: 'cross_encoder',
+        rerankConfigId: 'rc-1',
+        rerankCandidateK: 50,
+        rerankScoreThreshold: 0.3,
+      } as const;
 
-      await service.searchWithMeta('q', ['kb-1', 'kb-2'], 'ws-1');
+      const rows = (prefix: string, scores: number[]) =>
+        scores.map((score, i) => ({
+          ...wideRow(i + 1, score),
+          chunkId: `${prefix}${i + 1}`,
+        }));
 
-      expect(mockRerankService.rerankCandidates).not.toHaveBeenCalled();
+      beforeEach(() => {
+        mockLlmService.embed.mockResolvedValue([new Array(1536).fill(0.1)]);
+        mockRerankService.rerankCandidates.mockResolvedValue({
+          results: [],
+          diagnostics: { mode: 'cross_encoder', error: null },
+        });
+      });
+
+      const sentChunkIds = () =>
+        (
+          mockRerankService.rerankCandidates.mock.calls[0] as [
+            { candidates: { chunkId: string }[] },
+          ]
+        )[0].candidates.map((c) => c.chunkId);
+
+      it('리랭킹 설정이 모두 같으면 합친 후보를 한 번에 리랭킹한다', async () => {
+        mockDataSource.query
+          .mockResolvedValueOnce([
+            makeKbRow({ id: 'kb-1', ...RERANK_ON }),
+            makeKbRow({ id: 'kb-2', ...RERANK_ON }),
+          ])
+          .mockResolvedValueOnce(rows('a', [0.6, 0.2]));
+
+        const found = await service.searchWithMeta(
+          'q',
+          ['kb-1', 'kb-2'],
+          'ws-1',
+        );
+
+        // 후보는 코사인 하한 없이 rerank_candidate_k 만큼 가져온다.
+        expect(mockDataSource.query.mock.calls[1][1]).toEqual([
+          expect.any(String),
+          ['kb-1', 'kb-2'],
+          0,
+          50,
+          'ws-1',
+        ]);
+        expect(mockRerankService.rerankCandidates).toHaveBeenCalledTimes(1);
+        expect(mockRerankService.rerankCandidates).toHaveBeenCalledWith(
+          expect.objectContaining({
+            rerankConfigId: 'rc-1',
+            scoreThreshold: 0.3,
+            mode: 'cross_encoder',
+          }),
+        );
+        expect(sentChunkIds()).toEqual(['a1', 'a2']);
+        expect(found.rerank?.mode).toBe('cross_encoder');
+      });
+
+      it('임베딩 설정이 다르면 점수를 섞지 않고 순위대로 번갈아 뽑아 후보 수를 지킨다', async () => {
+        mockDataSource.query
+          .mockResolvedValueOnce([
+            makeKbRow({
+              id: 'kb-1',
+              ...RERANK_ON,
+              rerankCandidateK: 3,
+              embeddingModelConfigId: 'emb-1',
+            }),
+            makeKbRow({
+              id: 'kb-2',
+              ...RERANK_ON,
+              rerankCandidateK: 3,
+              embeddingModelConfigId: 'emb-2',
+            }),
+          ])
+          .mockResolvedValueOnce(rows('a', [0.9, 0.8, 0.7]))
+          .mockResolvedValueOnce(rows('b', [0.3, 0.2, 0.1]));
+
+        await service.searchWithMeta('q', ['kb-1', 'kb-2'], 'ws-1');
+
+        expect(sentChunkIds()).toEqual(['a1', 'b1', 'a2']);
+      });
+
+      it('벡터 저장소와 그래프 저장소의 후보도 합치고 그래프 요약을 함께 돌려준다', async () => {
+        mockDataSource.query
+          .mockResolvedValueOnce([
+            makeKbRow({ id: 'kb-1', ...RERANK_ON }),
+            makeKbRow({ id: 'kb-2', ...RERANK_ON, ragMode: 'graph' }),
+          ])
+          .mockImplementation((sql: string) =>
+            Promise.resolve(
+              /WITH/i.test(sql)
+                ? rows('g', [0.5]).map((r) => ({ ...r, origin: 'seed' }))
+                : rows('a', [0.6]),
+            ),
+          );
+
+        const found = await service.searchWithMeta(
+          'q',
+          ['kb-1', 'kb-2'],
+          'ws-1',
+        );
+
+        expect(sentChunkIds()).toEqual(['a1', 'g1']);
+        expect(found.graphTraversal?.mode).toBe('graph');
+      });
+
+      it.each([
+        ['모드', { rerankMode: 'off' }],
+        ['리랭커', { rerankConfigId: 'rc-2' }],
+        ['후보 수', { rerankCandidateK: 20 }],
+        ['점수 하한', { rerankScoreThreshold: null }],
+      ] as const)(
+        '%s 설정이 다르면 리랭킹하지 않고 코사인 점수로 합친다',
+        async (_name, other) => {
+          mockDataSource.query
+            .mockResolvedValueOnce([
+              makeKbRow({ id: 'kb-1', ...RERANK_ON }),
+              makeKbRow({ id: 'kb-2', ...RERANK_ON, ...other }),
+            ])
+            .mockResolvedValueOnce(rows('a', [0.9, 0.8]));
+
+          const found = await service.searchWithMeta(
+            'q',
+            ['kb-1', 'kb-2'],
+            'ws-1',
+          );
+
+          expect(mockRerankService.rerankCandidates).not.toHaveBeenCalled();
+          expect(found.results.map((r) => r.chunkId)).toEqual(['a1', 'a2']);
+          expect(found.rerank).toBeUndefined();
+        },
+      );
+
+      it.each([
+        ['cross_encoder_llm', 0],
+        ['cross_encoder', 1],
+      ] as const)(
+        '그레이딩 모델이 다를 때 %s 모드의 리랭킹 횟수는 %i 이다',
+        async (rerankMode, times) => {
+          mockDataSource.query
+            .mockResolvedValueOnce([
+              makeKbRow({
+                id: 'kb-1',
+                ...RERANK_ON,
+                rerankMode,
+                rerankLlmConfigId: 'llm-1',
+              }),
+              makeKbRow({
+                id: 'kb-2',
+                ...RERANK_ON,
+                rerankMode,
+                rerankLlmConfigId: 'llm-2',
+              }),
+            ])
+            .mockResolvedValueOnce(rows('a', [0.9]));
+
+          await service.searchWithMeta('q', ['kb-1', 'kb-2'], 'ws-1');
+
+          expect(mockRerankService.rerankCandidates).toHaveBeenCalledTimes(
+            times,
+          );
+        },
+      );
+
+      it('찾을 수 없는 저장소의 설정은 비교하지 않는다', async () => {
+        mockDataSource.query
+          .mockResolvedValueOnce([
+            makeKbRow({ id: 'kb-1', ...RERANK_ON }),
+            makeKbRow({ id: 'kb-2', ...RERANK_ON }),
+            makeKbRow({ id: 'kb-3', embeddingDimension: null }),
+          ])
+          .mockResolvedValueOnce(rows('a', [0.9]));
+
+        const found = await service.searchWithMeta(
+          'q',
+          ['kb-1', 'kb-2', 'kb-3'],
+          'ws-1',
+        );
+
+        expect(mockRerankService.rerankCandidates).toHaveBeenCalledTimes(1);
+        expect(found.unsearchable).toEqual([
+          { kbId: 'kb-3', reason: 'reembedding_required' },
+        ]);
+      });
     });
   });
 

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   BadGatewayException,
   HttpException,
@@ -212,6 +213,68 @@ interface GraphGroupResult {
   maxDepthUsed: number;
 }
 
+/** 후보를 리랭킹하는 데 쓰는 저장소 설정. */
+interface RerankSettings {
+  mode: RerankDiagnostics['mode'];
+  configId: string | null;
+  candidateK: number;
+  scoreThreshold: number | null;
+  /** LLM 그레이딩에 쓸 모델 설정. `cross_encoder` 에서는 쓰지 않으므로 null 이다. */
+  llmConfigId: string | null;
+}
+
+function rerankSettingsOf(kb: SearchableKbRow): RerankSettings | null {
+  const mode = kb.rerankMode;
+  if (mode !== 'cross_encoder' && mode !== 'cross_encoder_llm') return null;
+  return {
+    mode,
+    configId: kb.rerankConfigId,
+    candidateK: kb.rerankCandidateK ?? 50,
+    scoreThreshold: kb.rerankScoreThreshold,
+    llmConfigId: mode === 'cross_encoder_llm' ? kb.rerankLlmConfigId : null,
+  };
+}
+
+/**
+ * 모든 저장소가 같은 설정으로 리랭킹을 켰으면 그 설정을 돌려준다. 하나라도 끄거나 다르면 null 이다. 리랭커가 다르면
+ * 점수를 서로 비교할 수 없어 합친 후보를 한 번에 리랭킹할 수 없다.
+ */
+function sharedRerankSettings(kbs: SearchableKbRow[]): RerankSettings | null {
+  const [first, ...rest] = kbs.map(rerankSettingsOf);
+  return first && rest.every((other) => isDeepStrictEqual(other, first))
+    ? first
+    : null;
+}
+
+/** 목록들에서 순위대로 하나씩 번갈아 뽑아 `limit` 개까지 모은다. */
+function interleave<T>(lists: T[][], limit: number): T[] {
+  const picked: T[] = [];
+  const longest = Math.max(0, ...lists.map((list) => list.length));
+  for (let rank = 0; rank < longest; rank++) {
+    for (const list of lists) {
+      if (picked.length >= limit) return picked;
+      if (rank < list.length) picked.push(list[rank]);
+    }
+  }
+  return picked;
+}
+
+/** 그래프 저장소마다의 순회 결과를 한 요약으로 합친다. 그래프 저장소가 없으면 undefined. */
+function summarizeGraphTraversal(
+  groups: GraphGroupResult[],
+): GraphTraversalSummary | undefined {
+  if (groups.length === 0) return undefined;
+  const sum = (pick: (g: GraphGroupResult) => number) =>
+    groups.reduce((acc, g) => acc + pick(g), 0);
+  return {
+    mode: 'graph',
+    seedChunkCount: sum((g) => g.seedChunkCount),
+    traversedEntityCount: sum((g) => g.traversedEntityCount),
+    maxDepth: Math.max(...groups.map((g) => g.maxDepthUsed)),
+    expandedChunkCount: sum((g) => g.expandedChunkCount),
+  };
+}
+
 @Injectable()
 export class RagSearchService {
   private readonly logger = new Logger(RagSearchService.name);
@@ -399,81 +462,60 @@ export class RagSearchService {
     kbs: SearchableKbRow[],
     run: SearchRun,
   ): Promise<SearchWithMetaResult> {
-    // 검색 후처리(리랭킹) — 단일 KB + rerank_mode ≠ off 일 때 wide 회수 → 리랭크 → 동적 컷.
-    // cross_encoder 와 cross_encoder_llm 둘 다 cross-encoder 재점수화 레이어를 타며
-    // (§3.3.1 — cross_encoder_llm 은 cross_encoder 의 superset), cross_encoder_llm 은
-    // RerankService 안에서 추가 listwise LLM grading 까지 수행한다.
-    // agentic 경로(KbToolProvider)와 searchOne 은 항상 단일 KB 로 호출하므로 이 분기가 적용된다.
-    // 여러 KB 를 함께 찾을 때는 리랭킹하지 않는다.
-    if (
-      kbs.length === 1 &&
-      (kbs[0].rerankMode === 'cross_encoder' ||
-        kbs[0].rerankMode === 'cross_encoder_llm')
-    ) {
-      return this.searchWithRerank(kbs[0], run);
-    }
+    const rerank = sharedRerankSettings(kbs);
+    if (rerank) return this.searchWithRerank(kbs, rerank, run);
 
-    // KB 를 ragMode 로 분리: vector 는 (embeddingModelConfigId, dim) 그룹화, graph 는 KB 단위 처리.
-    // 각 그룹 / 각 graph KB 가 자체 embeddingModelConfigId 를 resolveEmbedding 으로 풀어 query 임베딩
-    // 호출에 사용한다. 청크가 특정 embedding config 로 임베딩됐다면 query 도 같은 config 로
-    // 임베딩해야 유사도가 맞기 때문.
-    const vectorKbs = kbs.filter((kb) => kb.ragMode === 'vector');
-    const graphKbs = kbs.filter((kb) => kb.ragMode === 'graph');
-
-    const vectorGroups = this.groupVectorKbs(vectorKbs);
-
-    // wide 회수: 고정 COUNT 선차단 폐기 — θ(cosine) 게이트는 SQL 에서 유지하되
-    // LIMIT 은 RAG_RECALL_K 로 넓힌다. 최종 주입 수는 아래 동적 컷이 결정 (§3.4).
-    const vectorTasks = Array.from(vectorGroups.values()).map((g) =>
-      this.searchVectorGroup(g, run, run.threshold, RAG_RECALL_K),
+    // θ(cosine) 게이트는 SQL 에서 걸고 LIMIT 은 RAG_RECALL_K 로 넓힌다. 주입 수는 아래 동적 컷이 정한다.
+    const { lists, graphTraversal } = await this.recallCandidates(
+      kbs,
+      run,
+      run.threshold,
+      RAG_RECALL_K,
     );
-
-    // graph KB 는 maxHops/seedTopK 가 KB 마다 다를 수 있어 KB 단위 분리 처리.
-    const graphTasks = graphKbs.map((kb) =>
-      this.searchGraphKb(kb, run, run.threshold),
-    );
-
-    const [vectorResults, graphResultsRaw] = await Promise.all([
-      Promise.all(vectorTasks),
-      Promise.all(graphTasks),
-    ]);
-
-    const merged: SearchResult[] = [
-      ...vectorResults.flat(),
-      ...graphResultsRaw.flatMap((g) => g.rows),
-    ];
+    const merged = lists.flat();
     merged.sort((a, b) => b.score - a.score);
-    // 동적 점수 컷: token-budget + inject-cap (§3.4). 고정 topK slice 대체.
-    // θ 게이트는 vector(cosine SQL)·graph(seed SQL)에서 이미 적용된 상태.
-    const { kept: sliced } = applyDynamicCut(merged, {
+    // 동적 점수 컷: token-budget + inject-cap.
+    const { kept } = applyDynamicCut(merged, {
       tokenBudget: RAG_INJECT_TOKEN_BUDGET,
       maxCount: run.injectCap,
     });
+    return { results: kept, graphTraversal };
+  }
 
-    let graphTraversal: GraphTraversalSummary | undefined;
-    if (graphResultsRaw.length > 0) {
-      graphTraversal = {
-        mode: 'graph',
-        seedChunkCount: graphResultsRaw.reduce(
-          (acc, g) => acc + g.seedChunkCount,
-          0,
-        ),
-        traversedEntityCount: graphResultsRaw.reduce(
-          (acc, g) => acc + g.traversedEntityCount,
-          0,
-        ),
-        maxDepth: graphResultsRaw.reduce(
-          (acc, g) => Math.max(acc, g.maxDepthUsed),
-          0,
-        ),
-        expandedChunkCount: graphResultsRaw.reduce(
-          (acc, g) => acc + g.expandedChunkCount,
-          0,
-        ),
-      };
-    }
+  /**
+   * 저장소들에서 후보를 가져온다. `lists` 는 점수를 서로 비교할 수 있는 단위로 나눈 목록이고 각 목록은 점수
+   * 내림차순이다. 벡터 저장소는 (임베딩 설정, 차원) 묶음마다, 그래프 저장소는 저장소마다 목록이 하나다.
+   * `limit` 은 벡터 묶음에만 건다. 그래프 저장소의 후보 수는 저장소 설정이 정한다.
+   */
+  private async recallCandidates(
+    kbs: SearchableKbRow[],
+    run: SearchRun,
+    threshold: number,
+    limit: number,
+  ): Promise<{
+    lists: SearchResult[][];
+    graphTraversal?: GraphTraversalSummary;
+  }> {
+    // 청크를 임베딩한 설정으로 검색어도 임베딩해야 유사도가 맞으므로 묶음마다 따로 임베딩한다.
+    const vectorGroups = this.groupVectorKbs(
+      kbs.filter((kb) => kb.ragMode === 'vector'),
+    );
+    const graphKbs = kbs.filter((kb) => kb.ragMode === 'graph');
 
-    return { results: sliced, graphTraversal };
+    const [vectorLists, graphGroups] = await Promise.all([
+      Promise.all(
+        Array.from(vectorGroups.values()).map((g) =>
+          this.searchVectorGroup(g, run, threshold, limit),
+        ),
+      ),
+      // maxHops/seedTopK 가 저장소마다 다를 수 있어 저장소 단위로 찾는다.
+      Promise.all(graphKbs.map((kb) => this.searchGraphKb(kb, run, threshold))),
+    ]);
+
+    return {
+      lists: [...vectorLists, ...graphGroups.map((g) => g.rows)],
+      graphTraversal: summarizeGraphTraversal(graphGroups),
+    };
   }
 
   /**
@@ -540,14 +582,16 @@ export class RagSearchService {
     });
   }
 
-  // 단일 KB cross_encoder/cross_encoder_llm 리랭크 경로:
+  // cross_encoder/cross_encoder_llm 리랭크 경로:
   // wide 회수(cosine 임계 미적용) → RerankService → 동적 컷.
+  // cross_encoder_llm 의 추가 listwise LLM grading 은 RerankService 안에서 한다.
   // `threshold` 는 런타임/LLM 이 보낸 관련도 컷(kb_* 의 threshold 인자 또는 노드 ragThreshold).
-  // rerank 점수 컷은 `kb.rerankScoreThreshold ?? threshold` 로 결정한다 — KB 설정이
-  // 우선이고, 미설정(NULL)이면 런타임 threshold 로 fallback 한다 (§3.3 / Rationale I4:
-  // 신규 config 필드 증식 회피, ragThreshold 를 rerank 점수 임계로 재해석).
+  // rerank 점수 컷은 `settings.scoreThreshold ?? threshold` 로 결정한다 — KB 설정이
+  // 우선이고, 미설정(NULL)이면 런타임 threshold 로 fallback 한다 (신규 config 필드 증식 회피,
+  // ragThreshold 를 rerank 점수 임계로 재해석).
   private async searchWithRerank(
-    kb: SearchableKbRow,
+    kbs: SearchableKbRow[],
+    settings: RerankSettings,
     run: SearchRun,
   ): Promise<{
     results: SearchResult[];
@@ -555,30 +599,16 @@ export class RagSearchService {
     rerank: RerankDiagnostics;
   }> {
     const { query, workspaceId } = run;
-    const candidateK = kb.rerankCandidateK ?? 50;
+    const { mode, candidateK } = settings;
 
-    let candidates: SearchResult[];
-    let graphTraversal: GraphTraversalSummary | undefined;
-
-    if (kb.ragMode === 'graph') {
-      const g = await this.searchGraphKb(kb, run, 0);
-      candidates = g.rows.slice(0, candidateK);
-      graphTraversal = {
-        mode: 'graph',
-        seedChunkCount: g.seedChunkCount,
-        traversedEntityCount: g.traversedEntityCount,
-        maxDepth: g.maxDepthUsed,
-        expandedChunkCount: g.expandedChunkCount,
-      };
-    } else {
-      const group: VectorGroup = {
-        dim: kb.embeddingDimension,
-        embeddingModelConfigId: kb.embeddingModelConfigId,
-        kbIds: [kb.id],
-      };
-      // wide 회수: threshold 0 (cosine 임계 미적용), candidateK 만큼.
-      candidates = await this.searchVectorGroup(group, run, 0, candidateK);
-    }
+    const { lists, graphTraversal } = await this.recallCandidates(
+      kbs,
+      run,
+      0,
+      candidateK,
+    );
+    // 목록마다 점수의 척도가 달라 점수로 합치지 않는다. 순위는 리랭커가 다시 매긴다.
+    const candidates = interleave(lists, candidateK);
     run.signal?.throwIfAborted();
 
     if (candidates.length === 0) {
@@ -586,10 +616,7 @@ export class RagSearchService {
         results: [],
         graphTraversal,
         rerank: {
-          mode:
-            kb.rerankMode === 'cross_encoder_llm'
-              ? 'cross_encoder_llm'
-              : 'cross_encoder',
+          mode,
           candidateCount: 0,
           returnedCount: 0,
           llmGradingApplied: false,
@@ -613,18 +640,15 @@ export class RagSearchService {
       query,
       candidates: rerankCandidates,
       workspaceId,
-      rerankConfigId: kb.rerankConfigId,
-      rerankLlmConfigId: kb.rerankLlmConfigId,
+      rerankConfigId: settings.configId,
+      rerankLlmConfigId: settings.llmConfigId,
       // 동적 컷: inject-cap(명시 top_k 또는 내부 ceiling) + token-budget (§3.4).
       injectCap: run.injectCap,
       tokenBudget: RAG_INJECT_TOKEN_BUDGET,
       // rerank 점수 컷: KB 설정 우선, 미설정(NULL)이면 런타임 threshold fallback.
-      // out-of-box(KB 설정 없음)에서도 관련도 컷이 걸리게 한다 (§3.3 / Rationale I4).
-      scoreThreshold: kb.rerankScoreThreshold ?? run.threshold,
-      mode:
-        kb.rerankMode === 'cross_encoder_llm'
-          ? 'cross_encoder_llm'
-          : 'cross_encoder',
+      // out-of-box(KB 설정 없음)에서도 관련도 컷이 걸리게 한다.
+      scoreThreshold: settings.scoreThreshold ?? run.threshold,
+      mode,
       signal: run.signal,
     });
 
