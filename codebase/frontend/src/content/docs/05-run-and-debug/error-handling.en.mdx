@@ -25,7 +25,7 @@ The default policy. Execution halts the moment an error occurs.
 The failing node is ignored; execution continues.
 
 - `NodeExecution.status = "skipped"`; error info is preserved on `NodeExecution.error`.
-- The skipped node writes no output. If it is the only previous node, `$input` is an empty object `{}` in the next node's expressions. A missing field reads as `null`, so going one level deeper, as in `{{ $input.data.title }}`, fails.
+- The skipped node writes no output. If it is the only previous node, `$input` is an empty object `{}` in the next node's expressions. A missing field reads as `null`, so going one level deeper, as in `{{ $input.data.title }}`, fails. Use `?.` in that case, as in `{{ $input.data?.title }}`. Inside a loop, output the node wrote in an earlier iteration is not passed on either.
 - Because no port is picked, every outgoing edge except `error` is followed.
 
 <Callout type="warn">If the next node can't handle an empty input, you might chain a failure. Check that the value exists, or pair it with `||` default values.</Callout>

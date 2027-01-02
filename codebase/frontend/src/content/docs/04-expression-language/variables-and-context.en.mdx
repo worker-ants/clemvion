@@ -9,7 +9,7 @@ This page lists the **built-in reference variables** you can use inside expressi
   { name: "$execution", type: "Object", description: "Current execution context — ID, start time, execution mode, and more." },
   { name: "$now", type: "String", description: "Current timestamp as an ISO 8601 string. Always in UTC (`...Z`)." },
   { name: "$env", type: "Object", description: "Environment variable object. Exposed via an allow-list in self-hosted deployments." },
-  { name: "$trigger", type: "Object", description: "Webhook request data: `body`, `headers`, `query`, and `method`." },
+  { name: "$trigger", type: "Object", description: "Webhook request data: `body`, `headers`, `query`, and `method`. Runs started from the web chat also have `identity`." },
   { name: "$loop", type: "Object", description: "Loop-node inner context — index, iteration count, first/last flags." },
   { name: "$item", type: "Any", description: "The current item inside a ForEach/Map container." },
   { name: "$itemIndex", type: "Number", description: "Current ForEach index, 0-based." },
@@ -32,7 +32,7 @@ The most common reference. Points to the **data delivered to the current node's 
 ```
 </Example>
 
-<Callout type="warn">If any intermediate path is `null`, the access throws. Defend with a ternary or `||`. Example: `{{ $input.user ? $input.user.name : "unknown" }}`.</Callout>
+<Callout type="warn">If any intermediate path is `null`, the access throws. With optional chaining `?.`, the whole expression short-circuits to `null` instead. Examples: `{{ $input.user?.name }}`, `{{ $node["Fetch User"]?.output?.profile?.age }}`. If you need a default value, add `||`, as in `{{ $input.user?.name || "unknown" }}`, or use a ternary.</Callout>
 
 ## `$node["name"]`: any node's result
 
