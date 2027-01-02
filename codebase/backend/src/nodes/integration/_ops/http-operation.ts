@@ -12,6 +12,7 @@ import {
   appendQueryParams,
   resolveHttpCredentials,
 } from './http-credentials.js';
+import { mergeHeaders, omitHeader } from './http-headers.js';
 import { followRedirectsSafely } from './http-redirect.js';
 import {
   type HttpFetchOptions,
@@ -225,35 +226,43 @@ function resolveUrl(baseUrl: string | undefined, configUrl: string): string {
 }
 
 /**
- * 보낼 본문을 만든다. `GET` · `HEAD` 이거나 본문이 없으면 `undefined` 다. 형식에 맞는 `Content-Type` 을 `headers`
- * 에 넣는다(이미 있으면 둔다). `form-data` 는 경계 값을 런타임이 넣도록 `Content-Type` 을 지운다.
+ * 보낼 본문과 그 본문에 맞춘 헤더를 만든다. 입력 `headers` 는 바꾸지 않는다. `GET` · `HEAD` 이거나 본문이 없으면 본문은
+ * `undefined` 이고 헤더는 그대로다. 형식에 맞는 `Content-Type` 은 적힌 것이 없을 때만 넣는다. `form-data` 는 경계 값을
+ * 런타임이 넣도록 적힌 `Content-Type` 을 뺀다. 이름은 대소문자를 구분하지 않고 비교한다.
  */
 function buildRequestBody(
   method: string,
   request: HttpOpRequest,
   headers: Record<string, string>,
-): BodyInit | undefined {
+): { body: BodyInit | undefined; headers: Record<string, string> } {
   const { body } = request;
-  if (body === undefined || READ_METHODS.has(method)) return undefined;
-  const bodyType = request.bodyType ?? 'json';
-  if (bodyType === 'json') {
-    headers['Content-Type'] = headers['Content-Type'] ?? 'application/json';
-    return typeof body === 'string' ? body : JSON.stringify(body);
+  if (body === undefined || READ_METHODS.has(method)) {
+    return { body: undefined, headers };
   }
+  const bodyType = request.bodyType ?? 'json';
   if (bodyType === 'x-www-form-urlencoded' || bodyType === 'form') {
     const form = new URLSearchParams();
     for (const [key, value] of toKeyValueEntries(body)) form.append(key, value);
-    headers['Content-Type'] =
-      headers['Content-Type'] ?? 'application/x-www-form-urlencoded';
-    return form.toString();
+    return {
+      body: form.toString(),
+      headers: mergeHeaders(
+        { 'Content-Type': 'application/x-www-form-urlencoded' },
+        headers,
+      ),
+    };
   }
   if (bodyType === 'form-data') {
     const form = new FormData();
     for (const [key, value] of toKeyValueEntries(body)) form.append(key, value);
-    delete headers['Content-Type'];
-    return form;
+    return { body: form, headers: omitHeader(headers, 'Content-Type') };
   }
-  return typeof body === 'string' ? body : JSON.stringify(body);
+  return {
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+    headers:
+      bodyType === 'json'
+        ? mergeHeaders({ 'Content-Type': 'application/json' }, headers)
+        : headers,
+  };
 }
 
 const BODY_PREVIEW_LIMIT = 200;
@@ -370,7 +379,7 @@ export class HttpOperationCall implements HttpOpCall {
    */
   preview(): Record<string, unknown> {
     const bodyPreview = previewRequestBody(
-      buildRequestBody(this.method, this.target.request, {}),
+      buildRequestBody(this.method, this.target.request, {}).body,
     );
     return {
       method: this.method,
@@ -454,14 +463,18 @@ export class HttpOperationCall implements HttpOpCall {
       }
     }
 
-    // 자격 증명 헤더가 같은 이름의 사용자 헤더를 덮는다. 워크플로 작성자가 통합의 Authorization 을 바꿔치지 못한다.
-    const headers: Record<string, string> = {
-      ...(this.credentials.defaultHeaders ?? {}),
-      ...(request.headers ?? {}),
-      ...(this.credentials.headers ?? {}),
-    };
+    // 자격 증명 헤더가 같은 이름(대소문자 무시)의 사용자 헤더를 덮는다. 워크플로 작성자가 통합의 Authorization 을
+    // 바꿔치거나 값을 덧붙이지 못한다.
+    const { body, headers } = buildRequestBody(
+      this.method,
+      request,
+      mergeHeaders(
+        this.credentials.defaultHeaders,
+        request.headers,
+        this.credentials.headers,
+      ),
+    );
     const fetchOptions: HttpFetchOptions = { method: this.method, headers };
-    const body = buildRequestBody(this.method, request, headers);
     if (body !== undefined) fetchOptions.body = body;
 
     const blocked = await checkOutboundAddress(this.currentUrl, HTTP_SITE);

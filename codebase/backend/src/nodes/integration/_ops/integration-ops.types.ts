@@ -46,7 +46,7 @@ export interface HttpOpRequest {
   url: string;
   /** URL 뒤에 붙일 query. 통합의 자격 증명 query 는 이 뒤에 붙는다. */
   query?: Record<string, string>;
-  /** 통합의 `default_headers` 위, 자격 증명 헤더 아래에 놓인다. 같은 이름이면 자격 증명 헤더가 이긴다. */
+  /** 통합의 `default_headers` 위, 자격 증명 헤더 아래에 놓인다. 같은 이름(대소문자 무시)이면 자격 증명 헤더가 이긴다. */
   headers?: Record<string, string>;
   /** 본문. `GET` · `HEAD` 에는 싣지 않는다. */
   body?: unknown;

@@ -2,6 +2,7 @@ import {
   appendQueryParams,
   resolveHttpCredentials,
 } from '../../nodes/integration/_ops/http-credentials';
+import { mergeHeaders } from '../../nodes/integration/_ops/http-headers';
 import {
   discardBody,
   followRedirectsSafely,
@@ -83,8 +84,8 @@ export async function testHttpConnection(
   }
 
   const { headers, queryParams, defaultHeaders } = resolved.credentials;
-  // 노드와 같은 병합 순서 — 공용 헤더 위에 자격증명 헤더.
-  const requestHeaders = { ...(defaultHeaders ?? {}), ...(headers ?? {}) };
+  // 노드와 같은 함수로 합친다. 공용 헤더 위에 자격 증명 헤더를 놓는다.
+  const requestHeaders = mergeHeaders(defaultHeaders, headers);
   // 노드와 같은 함수로 query 자격증명을 붙인다 — 같은 URL 문자열이 나가야 테스트 통과가 실행 성공을 뜻한다.
   const url = appendQueryParams(resolved.baseUrl, queryParams);
 
