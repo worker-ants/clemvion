@@ -55,9 +55,9 @@ function readStoredOutput(raw: unknown): StoredOutput {
 
 /**
  * 완료한 행의 출력을 두 캐시의 값으로 읽는다. 기본 출력으로 끝난 행에 저장된 값은 사용자가 적은 데이터라 포트를 고르거나
- * 입력을 기다리지 않는다. 재개 복원과 단일 노드 실행의 앞 노드 출력 채우기가 쓴다.
+ * 입력을 기다리지 않는다.
  */
-export function readCompletedOutput(
+function readCompletedOutput(
   row: Pick<NodeExecution, 'outputData' | 'error'>,
 ): StoredOutput {
   return usedDefaultOutput(row)

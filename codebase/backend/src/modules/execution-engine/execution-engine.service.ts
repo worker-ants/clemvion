@@ -262,9 +262,10 @@ import {
 import { loadFinishedNodes, type FinishedNodes } from './utils/finished-nodes';
 import {
   callInputOf,
-  readCompletedOutput,
   restoredCallOf,
+  restoreRow,
   routingOf,
+  type StoredOutput,
 } from './utils/restored-step';
 import {
   type AwaitedChildOptions,
@@ -8028,40 +8029,36 @@ export class ExecutionEngineService
     if (predecessorIds.length === 0) {
       return;
     }
-    const rows = await this.getLatestPredecessorRows(
+    const outputs = await this.getLatestPredecessorOutputs(
       previousExecutionId,
       predecessorIds,
     );
     const ctxKey = this.contextKeyOf(context);
-    for (const [predId, row] of rows) {
-      const { structured, flat } = readCompletedOutput(row);
+    for (const [predId, { structured, flat }] of outputs) {
       this.contextService.setNodeOutputs(ctxKey, predId, structured, flat);
       executedNodes.add(predId);
     }
   }
 
   /**
-   * 주어진 실행(executionId)에서 지정 노드들의 출력이 있는 **최신** 완료 행을
-   * 조회한다. 컨테이너 반복 등으로 한 노드의 NodeExecution 이 여러 개일 수 있어
-   * finishedAt DESC 정렬 후 노드별 첫 행만 취한다. 단일 노드 실행 입력 pre-seed 전용.
-   * 그보다 늦게 에러 처리 정책으로 건너뛴 행이 있으면 그 노드는 결과에서 뺀다. 실행
-   * 중에도 건너뛴 노드의 앞선 출력은 쓰지 않는다({@link isSkippedByPolicy}).
-   * 동일 finishedAt 동점 시 순서가 비결정적이지 않도록 id DESC 로 tie-break 한다.
+   * 주어진 실행(executionId)에서 지정 노드마다 가장 늦게 끝난 행의 출력을 고른다. 컨테이너 반복 등으로 한
+   * 노드의 행이 여러 개일 수 있다. 어떤 행에 출력이 있는지는 실행을 되살릴 때와 같은 {@link restoreRow} 가
+   * 정한다. 그래서 에러 포트로 끝난 `failed` 행의 출력도 쓴다. 에러 처리 정책으로 건너뛴 행이 더 늦으면 그
+   * 노드는 결과에서 뺀다({@link isSkippedByPolicy}). 단일 노드 실행의 입력을 채울 때만 쓴다.
+   * finishedAt 이 같으면 순서가 바뀌지 않도록 id 로 정한다.
    */
-  private async getLatestPredecessorRows(
+  private async getLatestPredecessorOutputs(
     executionId: string,
     predecessorNodeIds: string[],
-  ): Promise<Map<string, NodeExecution>> {
-    const result = new Map<string, NodeExecution>();
-    if (predecessorNodeIds.length === 0) {
-      return result;
-    }
+  ): Promise<Map<string, StoredOutput>> {
+    const outputs = new Map<string, StoredOutput>();
     const rows = await this.nodeExecutionRepository.find({
       where: {
         executionId,
         nodeId: In(predecessorNodeIds),
         status: In([
           NodeExecutionStatus.COMPLETED,
+          NodeExecutionStatus.FAILED,
           NodeExecutionStatus.SKIPPED,
         ]),
       },
@@ -8070,17 +8067,11 @@ export class ExecutionEngineService
     const settled = new Set<string>();
     for (const row of rows) {
       if (settled.has(row.nodeId)) continue;
-      if (isSkippedByPolicy(row)) {
-        settled.add(row.nodeId);
-      } else if (
-        row.status === NodeExecutionStatus.COMPLETED &&
-        row.outputData != null
-      ) {
-        settled.add(row.nodeId);
-        result.set(row.nodeId, row);
-      }
+      const stored = restoreRow({ row })?.stored;
+      if (stored) outputs.set(row.nodeId, stored);
+      if (stored || isSkippedByPolicy(row)) settled.add(row.nodeId);
     }
-    return result;
+    return outputs;
   }
 
   /**

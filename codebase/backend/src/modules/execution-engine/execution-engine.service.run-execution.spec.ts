@@ -242,7 +242,7 @@ describe('ExecutionEngineService', () => {
           return mockOutput({ processed: true, input });
         },
       );
-      // getLatestPredecessorRows → prev-exec 의 node-1 완료 출력(canonical shape).
+      // getLatestPredecessorOutputs → prev-exec 의 node-1 완료 출력(canonical shape).
       mockNodeExecutionRepo.find.mockResolvedValueOnce([
         {
           id: 'ne-prev-node-1',
@@ -285,6 +285,7 @@ describe('ExecutionEngineService', () => {
             executionId: 'prev-exec',
             status: In([
               NodeExecutionStatus.COMPLETED,
+              NodeExecutionStatus.FAILED,
               NodeExecutionStatus.SKIPPED,
             ]),
           }),
@@ -341,6 +342,72 @@ describe('ExecutionEngineService', () => {
             finishedAt: new Date(Date.now() - 1000),
           },
         ]);
+
+        await service.execute(
+          workflowId,
+          { manual: 1 },
+          {
+            workspaceId: 'ws-1',
+            executedBy: 'u1',
+            singleNodeId: 'node-2',
+            previousExecutionId: 'prev-exec',
+          },
+        );
+        await flushPromises();
+        await flushPromises();
+
+        expect(seenInputs).toEqual([expectedInput]);
+      },
+    );
+
+    // 에러 포트로 끝난 노드의 행은 failed 이지만 출력이 있다. 에러 포트에 이은 노드는 그 출력을 받고, 다른 포트에
+    // 이은 노드는 앞선 회차의 완료 출력을 받지 않는다.
+    it.each([
+      ['error', { error: { code: 'E_TEST', message: 'boom' } }],
+      ['default', undefined],
+    ])(
+      '상류가 에러 포트로 끝났으면 %s 포트에 이은 노드의 입력은 %j 이다',
+      async (sourcePort, expectedInput) => {
+        passThroughCreate();
+        mockEdgeRepo.findBy.mockResolvedValue([
+          {
+            id: 'edge-port',
+            workflowId,
+            sourceNodeId: 'node-1',
+            sourcePort,
+            targetNodeId: 'node-2',
+            targetPort: 'default',
+          },
+        ]);
+        const seenInputs: unknown[] = [];
+        (mockHandler.execute as jest.Mock).mockImplementation(
+          async (input: unknown) => {
+            seenInputs.push(input);
+            return mockOutput({ processed: true });
+          },
+        );
+        mockNodeExecutionRepo.find.mockImplementationOnce(
+          async ({ where }: { where: { status: { value: string[] } } }) =>
+            [
+              {
+                id: 'ne-prev-2',
+                executionId: 'prev-exec',
+                nodeId: 'node-1',
+                status: NodeExecutionStatus.FAILED,
+                error: { code: 'E_TEST', message: 'boom' },
+                outputData: { error: { code: 'E_TEST', message: 'boom' } },
+                finishedAt: new Date(),
+              },
+              {
+                id: 'ne-prev-1',
+                executionId: 'prev-exec',
+                nodeId: 'node-1',
+                status: NodeExecutionStatus.COMPLETED,
+                outputData: mockOutput({ seeded: 42 }),
+                finishedAt: new Date(Date.now() - 1000),
+              },
+            ].filter(({ status }) => where.status.value.includes(status)),
+        );
 
         await service.execute(
           workflowId,
