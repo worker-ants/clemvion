@@ -101,7 +101,7 @@ Graph 모드 KB 의 상세 화면에는 **Entity**, **Relation**, **Graph** 탭�
 
 ## AI Agent에서 참조하기
 
-AI Agent 노드의 설정 패널에 `Knowledge Bases` 멀티 선택 필드가 있어요. 선택한 컬렉션은 실행 시 사용자 프롬프트를 기준으로 유사도 검색되고, 결과가 시스템 프롬프트 하단에 주입돼요.
+AI Agent 노드의 설정 패널에 `Knowledge Bases` 멀티 선택 필드가 있어요. 컬렉션을 고르면 모델이 그 컬렉션을 검색할 수 있게 돼요. 모델은 자료가 필요하다고 판단하면 검색어를 정해 컬렉션을 검색하고 찾은 청크를 참고해 답해요.
 
 <Example title="AI Agent 노드의 KB 참조 설정">
 ```ts
@@ -133,7 +133,7 @@ AI Agent 노드의 설정 패널에 `Knowledge Bases` 멀티 선택 필드가 �
 - 문서를 임베딩한 뒤 임베딩 모델이 바뀌어 차원이 달라졌으면 모델 설정을 되돌리거나 저장소 전체를 다시 임베딩해 주세요.
 - 임베딩 모델의 차원이 384, 512, 768, 1024, 1536, 3072 가운데 하나가 아니면 다시 임베딩해도 검색할 수 없어요. 지원하는 차원의 모델로 바꾼 뒤 저장소 전체를 다시 임베딩해 주세요.
 
-<Callout type="tip">검색 결과가 `threshold` 를 넘지 못하면 RAG 없이 LLM이 호출돼요. 답변 품질이 떨어지면 임계값을 0.6 수준으로 낮추거나, 청크 크기를 줄여 재임베딩하는 게 좋아요.</Callout>
+<Callout type="tip">점수가 `threshold` 를 넘는 청크가 없으면 모델은 참고할 자료 없이 답해요. 답변 품질이 떨어지면 임계값을 0.6 수준으로 낮추거나, 청크 크기를 줄여 재임베딩하는 게 좋아요.</Callout>
 
 ## SOP 에이전트에서 참조하기
 
@@ -156,7 +156,7 @@ SOP 에이전트 노드가 고른 저장소도 지울 수 있어요. 지우면 �
   { name: "리랭킹 모드", type: "Off / Cross-encoder / Cross-encoder + LLM", required: "필수", description: "Off(기본): 리랭킹 없음. Cross-encoder: cross-encoder 모델로 2차 점수화 후 상위 결과 선별. Cross-encoder + LLM: cross-encoder 재점수화 후 LLM 의 정책·지시 기반 판단을 한 번 더 거쳐요(정책성 답변이 필요한 KB에 적합)." },
   { name: "Reranker", type: "RerankConfig 선택", required: "Off 아닐 때 선택 가능", description: "사용할 리랭커 설정을 고르거나 비워두면 워크스페이스 기본 리랭커가 사용돼요. 리랭커를 먼저 등록하려면 [모델 설정](/docs/06-integrations-and-config/models)의 Rerank 탭을 참고해요." },
   { name: "Candidate pool", type: "integer", required: "Off 아닐 때", description: "기본 50. cosine 임계 없이 먼저 회수할 후보 청크 수예요. 이 풀에서 cross-encoder 가 상위 결과를 골라요." },
-  { name: "Score cutoff", type: "number (0.0 ~ 1.0)", required: "선택", description: "비우면 점수 컷 없이 상위 K개만 반환해요. 값을 설정하면 해당 점수 미만의 청크는 결과에서 제외돼요." },
+  { name: "Score cutoff", type: "number (0.0 ~ 1.0)", required: "선택", description: "리랭킹 점수가 이 값보다 낮은 청크는 결과에서 제외돼요. 비우면 검색하는 노드에 정한 유사도 하한(AI Agent 노드는 기본 0.7)을 리랭킹 점수에 적용해요." },
   { name: "Grading LLM", type: "Chat 모델 설정 선택", required: "Cross-encoder + LLM 시 선택 가능", description: "Cross-encoder + LLM 모드에서 2차 판단에 쓸 LLM을 지정해요. 비우면 워크스페이스 기본 LLM이 사용돼요." }
 ]} />
 
@@ -164,8 +164,8 @@ SOP 에이전트 노드가 고른 저장소도 지울 수 있어요. 지우면 �
 
 ## 팁 & 참고
 
-- 여러 컬렉션을 동시에 선택하면, 동일한 임베딩 설정을 쓰는 KB들은 한 번의 쿼리로, 서로 다른 설정을 쓰는 KB들은 각각 별도 임베딩 후 결과를 병합해요.
-- 주입되는 컨텍스트는 모델 컨텍스트 윈도우의 50%를 넘지 않도록 자동으로 잘려요. 점수가 낮은 청크부터 제거되므로 상위 결과는 항상 포함돼요.
+- 에이전트에 컬렉션을 여러 개 연결하면 모델이 질문에 맞는 컬렉션을 골라 하나씩 검색해요. 컬렉션마다 임베딩 설정이 달라도 괜찮아요.
+- 한 번 검색해서 모델에 넘기는 청크는 최대 12개, 약 8,000토큰까지예요. 노드에서 청크 수 상한을 정하면 12개 대신 그 값을 써요. 점수가 높은 청크부터 담으므로 가장 잘 맞는 결과는 항상 포함돼요.
 - 문서 미리보기에서 생성된 청크 목록을 하나씩 확인할 수 있어요. 특정 청크가 이상하면 원문을 다듬고 `재임베딩` 을 돌려요.
 - 임베딩 설정을 바꾸고 싶다면 새 컬렉션을 만들어 문서를 옮기는 편이 안전해요. 기존 컬렉션의 임베딩 설정을 바꾸면 모든 청크가 재생성돼요.
 - 표현식과 노드 결과에 대한 기본은 [변수와 컨텍스트](/docs/04-expression-language/variables-and-context)에서 설명해요.

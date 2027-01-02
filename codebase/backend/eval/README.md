@@ -84,6 +84,16 @@ npx ts-node src/scripts/eval-retrieval.ts --fail-metric hitRate --fail-k 5 --fai
 # npm run eval:retrieval -- --fail-metric hitRate --fail-k 5 --fail-under 0.6
 ```
 
+워크스페이스를 찾지 못한 항목은 검색하지 않고 지표에서도 뺀다. 뺀 수는 출력 첫 줄의 `ws-skip` 에 나온다.
+
+게이트의 종료 코드는 다음과 같다.
+
+| 코드 | 뜻 |
+| --- | --- |
+| 0 | 기준을 넘었거나 게이트 플래그를 주지 않았다 |
+| 3 | 판정할 수 없다. 평가한 항목이나 지표 값이 없거나 `--fail-under` 가 숫자가 아니다 |
+| 4 | 지표가 기준에 못 미쳤다 |
+
 같은 골든셋으로 KB 의 `rerank_mode` 를 off ↔ cross_encoder 로 바꿔가며 두 번 돌려
 **delta** 를 본다.
 

@@ -209,7 +209,7 @@ export const knowledgeBases = {
   rerankCandidateK: "후보 풀 (1~200)",
   rerankCandidateKHint: "리랭크에 투입할 1차 회수 후보 수예요.",
   rerankScoreThreshold: "점수 컷 임계 (선택)",
-  rerankScoreThresholdHint: "비워 두면 컷 없이 점수순 정렬 후 top-k 를 반환해요.",
+  rerankScoreThresholdHint: "비워 두면 검색하는 노드의 유사도 하한을 리랭킹 점수에 적용해요.",
   rerankGradingLlm: "Grading LLM",
   rerankGradingLlmHint:
     "cross_encoder_llm 모드의 listwise grading LLM 이에요. 미지정 시 워크스페이스 기본 chat.",

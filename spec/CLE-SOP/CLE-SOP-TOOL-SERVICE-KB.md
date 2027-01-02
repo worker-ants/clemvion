@@ -2,19 +2,19 @@
 id: "CLE-SOP-TOOL-SERVICE-KB"
 title: "SOP 도구 실행기 — 지식 저장소 검색"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-SOP-TOOL-SERVICE"
 ancestors: ["CLE-VISION", "CLE-SOP", "CLE-SOP-TOOL", "CLE-SOP-TOOL-SERVICE"]
 area: "CLE-SOP"
-content_hash: "b96694b2b8fb1489911d4d3b2a802941344b8db3aed2d88673396a63eab175f5"
+content_hash: "028f83523ef581e00629cc8392acdd7b59871088513b3f93ab0b348c86ca503c"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-ED6366"
 source_paths: []
-mirror_sha256: "e90586f4be7296420c92557bfd715cb964f149cb363af01ad1a9f901c61c49f9"
-etag: "sha256-2fca747021208a20bc4508c854032495dd8fa160f33851dd3cc2505f45e6f090"
+mirror_sha256: "430e7adf23e628c04750491e58f13d739bf9c4ee5793f26f952287fa2c910e33"
+etag: "sha256-deb5dd7d1034849194d8fc07c197fcd5d47aa15f2891b53e61a94ddc44ae558b"
 ---
 ## 개요
 
@@ -76,6 +76,7 @@ etag: "sha256-2fca747021208a20bc4508c854032495dd8fa160f33851dd3cc2505f45e6f090"
 | `rows[].chunkId` | 청크 ID |
 | `knowledgeBase` | 찾은 저장소의 ID 와 이름. 추적에 쓴다 |
 
+- [부모 · 자식 청킹](../CLE-KB/CLE-KB-EMBED-PARENT.md#검색할-때-부모로-합치기)을 쓰는 저장소에서 자식 여럿이 부모 하나로 바뀌면 행도 하나다. `body` 는 부모 본문, `score` 는 자식 점수의 최댓값, `chunkId` 는 점수가 가장 높은 자식의 ID 이고 `topK` 는 바꾼 뒤의 행 수다. 부모 본문이 길어서 토큰 상한 안에 드는 행이 줄 수 있다. 추적에는 지금처럼 `chunkId` 만 남긴다. 부모는 그 자식의 `parent_id` 로 찾을 수 있다. (미구현)
 - `ok: true` · `effect: read` · `owner.method: null` 이고 `calls` 는 비어 있다.
 - 하한을 넘는 청크가 없거나 [LLM 그레이딩](../CLE-KB/CLE-KB-SEARCH-RANK.md#llm-그레이딩)이 모든 후보를 무관하다고 보면 성공이고 `rows` 는 빈 배열이다.
 - 호출 기록(`sop_tool_call`)과 활동 로그를 남기지 않는다.
@@ -148,10 +149,11 @@ dry-run 에서도 실제로 찾는다. 상태를 바꾸지 않고 통합도 부�
 
 결정일: 2026-12-26
 
-- 저장소 여럿을 한 번에 찾으면 [리랭킹을 하지 않는다](../CLE-KB/CLE-KB-SEARCH-RANK.md#적용-범위). 저장소마다 임베딩 모델이 다르면 점수를 견줄 수도 없다.
+- 저장소 여럿을 한 번에 찾으면 리랭킹 설정이 모두 같을 때만 [함께 리랭킹한다](../CLE-KB/CLE-KB-SEARCH-RANK.md#여러-지식-저장소를-함께-리랭킹하기). 설정이 다르거나 리랭킹을 끈 저장소끼리는 코사인 점수로 합치는데 임베딩 모델이 다르면 이 점수를 견줄 수 없다. 저장소를 고르는 사람이 이 조건을 맞추기 어렵다.
 - 주제가 여럿이면 저장소 하나에 문서를 모으거나 노드를 나눈다.
 - 이번 범위의 제한이다. 나중에 여러 저장소로 넓히면 목록 필드를 새로 더하고 `knowledgeBaseId` 만 있는 노드는 저장소 하나를 고른 것으로 읽는다. 필드 이름을 바꾸거나 저장된 노드를 고칠 필요가 없다.
-- 기각: 저장소 목록을 받는 안. 위 두 이유로 결과의 순서가 뜻을 잃는다.
+- 기각: 저장소 목록을 받는 안. 위 조건을 맞추지 않은 저장소를 고르면 결과의 순서가 뜻을 잃는다.
+- 2027-01-02 에 다시 봤다. 처음에는 저장소가 여럿이면 리랭킹을 아예 하지 않는다는 것이 이유였다. 설정이 같은 저장소는 함께 리랭킹하게 됐지만 나머지 이유가 남아서 결정을 유지한다.
 
 ### 점수 하한을 둔다
 

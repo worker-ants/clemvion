@@ -9,6 +9,9 @@ import { RenderToolProvider } from './tool-providers/render-tool-provider';
 import { adaptHandlerReturn } from '../../../modules/execution-engine/handler-output.adapter';
 import { makeExecutionContext } from '../../../modules/execution-engine/__test__/make-execution-context';
 
+/** 검색 결과 수를 명시한 설정. 비우면 주입 수를 동적 컷이 정한다. */
+const EXPLICIT_TOP_K = 5;
+
 describe('AiAgentHandler', () => {
   let handler: AiAgentHandler;
   let mockLlmService: Record<string, jest.Mock>;
@@ -323,6 +326,7 @@ describe('AiAgentHandler', () => {
         candidateCount: 50,
         returnedCount: 1,
         llmGradingApplied: false,
+        gradingNoGrounding: false,
         cutoffApplied: true,
         error: null,
       };
@@ -1265,7 +1269,7 @@ describe('AiAgentHandler', () => {
         temperature: 0.7,
         maxTokens: 2048,
         knowledgeBases: [],
-        ragTopK: 5,
+        ragTopK: EXPLICIT_TOP_K,
         ragThreshold: 0.7,
         maxToolCalls: 10,
         maxTurns: 10,
@@ -1321,7 +1325,7 @@ describe('AiAgentHandler', () => {
         temperature: 0.5,
         maxTokens: 1024,
         knowledgeBases: [],
-        ragTopK: 5,
+        ragTopK: EXPLICIT_TOP_K,
         ragThreshold: 0.7,
         maxToolCalls: 10,
         maxTurns: 10,
@@ -1380,7 +1384,7 @@ describe('AiAgentHandler', () => {
         llmConfigId: 'config-1',
         model: 'gpt-4o',
         knowledgeBases: [],
-        ragTopK: 5,
+        ragTopK: EXPLICIT_TOP_K,
         ragThreshold: 0.7,
         maxToolCalls: 10,
         maxTurns: 10,
@@ -1413,7 +1417,7 @@ describe('AiAgentHandler', () => {
         temperature: 0.7,
         maxTokens: 2048,
         knowledgeBases: [],
-        ragTopK: 5,
+        ragTopK: EXPLICIT_TOP_K,
         ragThreshold: 0.7,
         maxToolCalls: 10,
         maxTurns: 2,
@@ -1461,7 +1465,7 @@ describe('AiAgentHandler', () => {
         llmConfigId: 'config-1',
         model: 'gpt-4o',
         knowledgeBases: ['kb-1'],
-        ragTopK: 5,
+        ragTopK: EXPLICIT_TOP_K,
         ragThreshold: 0.7,
         maxToolCalls: 10,
         maxTurns: 20,
@@ -1509,7 +1513,7 @@ describe('AiAgentHandler', () => {
         llmConfigId: 'config-1',
         model: 'gpt-4o',
         knowledgeBases: ['kb-1'],
-        ragTopK: 5,
+        ragTopK: EXPLICIT_TOP_K,
         ragThreshold: 0.7,
         maxToolCalls: 10,
         maxTurns: 20,
@@ -1600,7 +1604,7 @@ describe('AiAgentHandler', () => {
         llmConfigId: 'config-1',
         model: 'gpt-4o',
         knowledgeBases: ['kb-1'],
-        ragTopK: 5,
+        ragTopK: EXPLICIT_TOP_K,
         ragThreshold: 0.7,
         maxToolCalls: 10,
         maxTurns: 20,
@@ -1673,7 +1677,7 @@ describe('AiAgentHandler', () => {
         llmConfigId: 'config-1',
         model: 'gpt-4o',
         knowledgeBases: ['kb-a', 'kb-b'],
-        ragTopK: 5,
+        ragTopK: EXPLICIT_TOP_K,
         ragThreshold: 0.7,
         maxToolCalls: 10,
         maxTurns: 20,
@@ -1743,7 +1747,7 @@ describe('AiAgentHandler', () => {
         llmConfigId: 'config-1',
         model: 'gpt-4o',
         knowledgeBases: ['kb-1'],
-        ragTopK: 5,
+        ragTopK: EXPLICIT_TOP_K,
         ragThreshold: 0.7,
         maxToolCalls: 10,
         maxTurns: 20,
@@ -1831,7 +1835,7 @@ describe('AiAgentHandler', () => {
       temperature: 0.7,
       maxTokens: 2048,
       knowledgeBases: [],
-      ragTopK: 5,
+      ragTopK: EXPLICIT_TOP_K,
       ragThreshold: 0.7,
       maxToolCalls: 10,
       maxTurns: 10,
@@ -2939,7 +2943,7 @@ describe('AiAgentHandler', () => {
         temperature: 0.7,
         maxTokens: 2048,
         knowledgeBases: [],
-        ragTopK: 5,
+        ragTopK: EXPLICIT_TOP_K,
         ragThreshold: 0.7,
         maxToolCalls: 10,
         maxTurns: 10,
@@ -3304,7 +3308,7 @@ describe('AiAgentHandler', () => {
       temperature: 0.7,
       maxTokens: 2048,
       knowledgeBases: ['kb-1'],
-      ragTopK: 5,
+      ragTopK: EXPLICIT_TOP_K,
       ragThreshold: 0.7,
       mcpServers: [],
       // credential — must NOT leak into _retryState.

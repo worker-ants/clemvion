@@ -2,19 +2,19 @@
 id: "CLE-KB-MANAGE-UI"
 title: "지식 저장소 관리 — 화면"
 type: "design"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-MANAGE"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-MANAGE"]
 area: "CLE-KB"
-content_hash: "129a8aded974e56c395bfb969b963986adac4fba727dbec02eab90c5c5c7ce48"
+content_hash: "4a8fc4f2965060c8a736c6f13a5ccbc77571526ddf31ebbbebc73395fc408f14"
 read_as: "approved_fallback"
-task: "CLE-T-M1FA32"
+task: "CLE-T-ED6366"
 source_paths: ["spec/2-navigation/5-knowledge-base.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md"]
-mirror_sha256: "f87bc74053843031fcfcef1d455c86313a8bfc5176588841c27e2770841ff4ae"
-etag: "sha256-dd52df25d324f385d7f00e1aa24605a51b8a1b7efe9bcc3651d5dbb832f2d408"
+mirror_sha256: "fec2e74b8e422aaf9c4ae31ea5dfea76bf23c82466ceab410bfc8ae547e5314d"
+etag: "sha256-cdfe278dca25fe00127dc607fe2c3a3b353ea5a7a2368d05e8d7dca1eb27f38e"
 ---
 > 구현 상태: 부분 구현 (화면은 구현됨, PRD 요구사항 일부 미구현) · 원문: `spec/2-navigation/5-knowledge-base.md`, `spec/2-navigation/_product-overview.md` (§3.5), `spec/4-nodes/4-integration/_product-overview.md` (§3), `spec/4-nodes/3-ai/_product-overview.md` (§3.5) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -63,6 +63,7 @@ etag: "sha256-dd52df25d324f385d7f00e1aa24605a51b8a1b7efe9bcc3651d5dbb832f2d408"
 | 그래프 추출 LLM | `graph` 모드일 때만 보인다. 그래프 추출에 쓸 Chat 모델 설정. 비우면 워크스페이스 기본 설정 |
 | 청크 크기 | 문서를 나누는 청크 크기 (기본 1000 토큰) |
 | 청크 오버랩 | 이웃 청크가 겹치는 양 (기본 200 토큰) |
+| 청킹 방식 | 기본, 부모 · 자식 중 하나 (미구현). 부모 · 자식이면 위 두 필드 대신 부모 크기, 자식 크기, 자식 오버랩, 합치는 비율을 보여 준다. Graph 지식 저장소에서는 그래프 추출 호출이 늘어난다고 알린다. 기본값과 범위는 [설정](CLE-KB-EMBED-PARENT.md#설정) |
 | 그래프 검색 파라미터 | `graph` 모드일 때만 보인다. `maxHops`(1 또는 2, 기본 1), `vectorSeedTopK`(기본 5), `expandedChunkLimit`(기본 15). 바꿔도 재추출·재임베딩이 필요 없다([Graph RAG](CLE-KB-GRAPH.md)) |
 | 리랭킹 | 선택. 사용 안 함(기본), Cross-encoder, Cross-encoder + LLM grading. 두 켬 모드 모두 구현됐다(리랭커 모델 프로바이더 `tei`, `cohere`). 기본이 사용 안 함이라 설정하지 않으면 동작이 그대로다. 검색할 때 적용하므로 나중에 바꿀 수 있고 재임베딩이 필요 없다. 사용 안 함이 아닐 때만 하위 필드가 보인다 |
 | 리랭커 | 리랭킹 하위 필드. 워크스페이스의 `kind=rerank` 모델 설정 목록에서 고른다. 비우면 워크스페이스 기본 리랭커 |
@@ -216,4 +217,5 @@ Graph 지식 저장소의 상세 화면에만 그래프 통계와 탐색 영역�
 ### 그래프 시각화를 3D 로 바꾼 이유
 
 처음에는 단순한 원형 배치(2D React Flow)였다. 노드가 200개를 넘으면 라벨이 빽빽하게 겹쳐 읽기 어려웠다. 3D force layout 은 같은 정보량도 회전과 확대로 밀도를 나눈다. 비슷한 Entity 는 자연스럽게 군집을 이룬다. 현재 구현은 3D 렌더러만 쓴다.
+
 

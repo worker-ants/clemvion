@@ -2,19 +2,19 @@
 id: "CLE-KB-GRAPH-EXTRACT"
 title: "Graph RAG — 그래프 추출"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-GRAPH"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-GRAPH"]
 area: "CLE-KB"
-content_hash: "cc6b9bfb1f02ae69a1bc58af90eb9bae259dd61dc28167bfebdc2235ba8c5cce"
+content_hash: "1dec292177f0236c2612b98d98a00a9e4f28887bc7c1a1c49744e4028c06a563"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-ED6366"
 source_paths: []
-mirror_sha256: "4d319d0d2bc54ba6009810d69287a4fd95fcb02eb2fd08af533a896f8d17e5fa"
-etag: "sha256-2ac43ad6339148e1859406fcfcabb7020e9dfcbfc47b1c77b0f40e43b136afe3"
+mirror_sha256: "6ee45ec945896e41788e79e846530ca410808e1c2a433b8dcc9fb5996954f123"
+etag: "sha256-aee9fbe14fcca374de391ef311ac3dcbe282022a4b1e74e44ba022272adf445d"
 ---
 ## 개요
 
@@ -52,8 +52,8 @@ document-embedding 작업 완료
 `@Processor('graph-extraction', { concurrency: 2 })`. LLM 호출 비용과 속도 제한을 생각해 임베딩(3)보다 낮게 잡았다.
 
 1. 문서의 그래프 추출 상태를 처리 중으로 바꾸고 `document:graph_started` 를 보낸다.
-2. 그 문서 청크의 기존 청크-Entity 매핑을 지운다(`DELETE FROM chunk_entity WHERE chunk_id IN ...`). 그래서 다시 시도해도 중복 없이 쌓인다.
-3. 문서의 모든 청크를 `chunk_index` 순서로 돈다. 다시 시도할 때 기존 Entity·Relation 은 지식 저장소 단위 중복 합치기로 자연스럽게 합쳐진다.
+2. 작업을 새로 시작하면 그 문서 청크의 기존 청크-Entity 매핑을 지운다(`DELETE FROM chunk_entity WHERE chunk_id IN ...`). 같은 작업 안에서 다시 시도할 때는 이미 끝난 청크의 매핑을 남긴다.
+3. 문서의 청크를 `chunk_index` 순서로 시작한다. 다시 시도할 때는 이미 끝난 청크를 건너뛴다. 기존 Entity·Relation 은 지식 저장소 단위 중복 합치기로 자연스럽게 합쳐진다.
 4. 청크마다 LLM 을 부른다. 모델은 그래프 추출 LLM 이나 워크스페이스 기본 Chat 설정이다.
    - 시스템 프롬프트: Entity 타입, Relation 형식, JSON 스키마를 강제한다.
    - 사용자 메시지: 청크 본문(최대 2000 토큰).
@@ -122,7 +122,9 @@ LLM 을 부를 때 JSON 스키마를 강제한다.
 그래프 추출은 임베딩과 같은 재시도·회수 정책을 쓴다. 상황별 처리는 아래 [에러 처리](#에러-처리) 표에 있다.
 
 - 타임아웃: 청크 하나의 LLM `chat()` 호출에 90초(`{ timeoutMs: 90_000 }`)를 건다. 응답이 멈추면 90초 안에 실패로 처리한다.
-- 재시도: 문서 단위 `retryWithBackoff(maxRetries=3, baseDelayMs=1_000)`(1초, 4초, 16초)다. 프로바이더가 `Retry-After` 로 더 긴 시간을 알리면 60초까지 그만큼 기다린다. 청크 단위 LLM 재시도는 따로 두지 않는다. LLM 비용과 코드 복잡도를 견줘 문서 단위로 단순하게 했다. 더 정밀한 재시도는 후속으로 검토한다.
+- 재시도: 문서 단위 `retryWithBackoff(maxRetries=3, baseDelayMs=1_000)`(1초, 4초, 16초)다. 프로바이더가 `Retry-After` 로 더 긴 시간을 알리면 60초까지 그만큼 기다린다. 청크 단위 LLM 재시도는 따로 두지 않는다. 다시 시도할 때 이미 끝난 청크는 모델을 다시 부르지 않는다. LLM 비용과 코드 복잡도를 견줘 문서 단위로 단순하게 했다. 더 정밀한 재시도는 후속으로 검토한다.
+- 청크가 실패했을 때: 기다리던 청크는 시작하지 않는다. 이미 돌고 있던 청크가 끝나기를 기다린 뒤 다시 시도한다.
+- 끝난 청크의 목록은 작업을 처리하는 프로세스의 메모리에만 둔다. 부팅할 때 회수한 문서와 재추출은 새 작업이라 처음부터 추출한다.
 - 부팅할 때 처리 중 문서를 회수하는 주체는 `StuckDocumentRecoveryService` 다.
 - 실패 문서 재시도의 `graph` 범위는 그래프 추출 상태가 실패인 문서를 되돌려 큐에 넣는다.
 

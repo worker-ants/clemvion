@@ -2,19 +2,19 @@
 id: "CLE-KB-MANAGE"
 title: "지식 저장소 관리"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
-requirements: ["REQ-KBUI-001", "REQ-KBUI-002", "REQ-KBUI-003", "REQ-KBUI-004", "REQ-KBUI-005", "REQ-KBUI-006", "REQ-KBUI-007", "REQ-KBUI-008", "REQ-KBUI-009", "REQ-KBUI-010", "REQ-KBUI-011", "REQ-KBUI-012", "REQ-KBUI-013", "REQ-KBUI-014", "REQ-KBUI-015", "REQ-KBUI-016", "REQ-KBUI-017", "REQ-KBUI-018", "REQ-KBUI-019", "REQ-KBUI-020", "REQ-KBUI-021", "REQ-KBUI-022", "REQ-KBUI-023", "REQ-KBUI-024", "REQ-KBUI-025", "REQ-KBUI-026", "REQ-KBUI-027", "REQ-KBUI-028", "REQ-KBUI-029", "REQ-KBUI-030", "REQ-KBUI-031", "REQ-KBUI-032", "REQ-KBUI-033", "REQ-KBUI-034", "REQ-KBUI-035", "REQ-KBUI-036", "REQ-KBUI-037", "REQ-KBUI-038", "REQ-KBUI-039", "REQ-KBUI-040", "REQ-KBUI-041", "REQ-KBUI-042", "REQ-KBUI-043", "REQ-KBUI-044", "REQ-KBUI-045", "REQ-KBUI-046", "REQ-KBUI-047", "REQ-KBUI-048", "REQ-KBUI-049", "REQ-KBUI-050", "REQ-KBUI-051", "REQ-KBUI-052", "REQ-KBUI-053", "REQ-KBUI-054", "REQ-KBUI-055", "REQ-KBUI-056", "REQ-KBUI-057", "REQ-KBUI-058"]
+requirements: ["REQ-KBUI-001", "REQ-KBUI-002", "REQ-KBUI-003", "REQ-KBUI-004", "REQ-KBUI-005", "REQ-KBUI-006", "REQ-KBUI-007", "REQ-KBUI-008", "REQ-KBUI-009", "REQ-KBUI-010", "REQ-KBUI-011", "REQ-KBUI-012", "REQ-KBUI-013", "REQ-KBUI-014", "REQ-KBUI-015", "REQ-KBUI-016", "REQ-KBUI-017", "REQ-KBUI-018", "REQ-KBUI-019", "REQ-KBUI-020", "REQ-KBUI-021", "REQ-KBUI-022", "REQ-KBUI-023", "REQ-KBUI-024", "REQ-KBUI-025", "REQ-KBUI-026", "REQ-KBUI-027", "REQ-KBUI-028", "REQ-KBUI-029", "REQ-KBUI-030", "REQ-KBUI-031", "REQ-KBUI-032", "REQ-KBUI-033", "REQ-KBUI-034", "REQ-KBUI-035", "REQ-KBUI-036", "REQ-KBUI-037", "REQ-KBUI-038", "REQ-KBUI-039", "REQ-KBUI-040", "REQ-KBUI-041", "REQ-KBUI-042", "REQ-KBUI-043", "REQ-KBUI-044", "REQ-KBUI-045", "REQ-KBUI-046", "REQ-KBUI-047", "REQ-KBUI-048", "REQ-KBUI-049", "REQ-KBUI-050", "REQ-KBUI-051", "REQ-KBUI-052", "REQ-KBUI-053", "REQ-KBUI-054", "REQ-KBUI-055", "REQ-KBUI-056", "REQ-KBUI-057", "REQ-KBUI-058", "REQ-KBUI-059", "REQ-KBUI-060"]
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "ee2104f270ad31c1aa24f50a36b1bf647b913e90da7ec9905e4cb6c528a96fd5"
+content_hash: "600a6981018929a029c6a882d780c325d90e79e1dcb275120d0f356b6de29a84"
 read_as: "approved_fallback"
-task: "CLE-T-J1YA0X"
+task: "CLE-T-ED6366"
 source_paths: ["spec/2-navigation/5-knowledge-base.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "92bf5731b01735abed61869d08c3a09a14f018cb1ac88d2aaa3205bf48cb3a5e"
-etag: "sha256-744dec193a1ded3f072132fd92141a3b8804bcbe3423aeade31ca6309f047f3b"
+mirror_sha256: "135aaa4f7a32fcfd379df2ed9cd2db0bac11272c24fd42a15625ce328238567d"
+etag: "sha256-763c4f681e25f3478c1baed9edbd18323e507cb18f247e186d9e8d8094a05b51"
 ---
 > 구현 상태: 부분 구현 (화면과 API 는 구현됨, PRD 요구사항 일부 미구현) · 원문: `spec/2-navigation/5-knowledge-base.md`, `spec/2-navigation/_product-overview.md` (§3.5), `spec/4-nodes/4-integration/_product-overview.md` (§3), `spec/4-nodes/3-ai/_product-overview.md` (§3.5, §5 NF-AI-05), `spec/data-flow/6-knowledge-base.md` (§1.6 임베딩 테스트) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -93,6 +93,8 @@ etag: "sha256-744dec193a1ded3f072132fd92141a3b8804bcbe3423aeade31ca6309f047f3b"
 - REQ-KBUI-056 WHEN 임베딩 테스트 API 가 불리면 THE SYSTEM SHALL 편집자 이상에게만 허용하고 분당 30번으로 제한한다.
 - REQ-KBUI-057 WHEN 전체 재임베딩이나 실패 문서 재시도 API 가 불리면 THE SYSTEM SHALL 편집자 이상에게만 허용하고 분당 3번으로 제한한다.
 - REQ-KBUI-058 WHEN 사용자가 문서를 올리면 THE SYSTEM SHALL 파일 하나당 50MB 까지 받는다. (원본: AI PRD NF-AI-05)
+- REQ-KBUI-059 WHEN 사용자가 청킹 방식을 부모 · 자식으로 고르면 THE SYSTEM SHALL 청크 크기와 오버랩 대신 부모 크기, 자식 크기, 자식 오버랩, 합치는 비율 필드를 보여 준다. (미구현)
+- REQ-KBUI-060 WHEN 사용자가 문서가 있는 지식 저장소의 청킹 방식이나 청크 크기 · 오버랩을 바꾸면 THE SYSTEM SHALL 재임베딩해야 적용된다는 인라인 안내를 보여 주고 재임베딩을 자동으로 시작하지 않는다. (미구현)
 
 ## PRD 요구사항 ID 대응
 
@@ -123,6 +125,8 @@ ID 하나당 한 행으로 통합 PRD 와 AI PRD 의 문장과 실린 곳을 정
 ## 하위 문서
 
 - [지식 저장소 관리 — 화면](CLE-KB-MANAGE-UI.md): 목록 카드와 검색 불가 경고, 생성·설정 폼, 상세 화면(문서 항목, 상태 표시, 진행 박스, 검색 불가 배너), 문서 업로드, 문서 미리보기, 그래프 패널, 그리고 화면 결정의 Rationale(임베딩 모델 select, 검색 불가 경고 · 배너, 3D 시각화). 화면이 구현하는 요구사항: REQ-KBUI-001~053, REQ-KBUI-058(요구사항 줄은 이 문서의 [요구사항](#요구사항) 절에 있다)
+
+청킹 방식 설정(REQ-KBUI-059, REQ-KBUI-060)의 필드와 범위는 [문서 임베딩 — 부모 · 자식 청킹](CLE-KB-EMBED-PARENT.md#설정) 에서 정한다.
 
 API 와 권한 · 속도 제한(REQ-KBUI-054~057), 임베딩 테스트 API(REQ-KBUI-013~015 의 서버 쪽)는 이 문서의 [API](#api) 절에서 정한다.
 
@@ -230,4 +234,5 @@ NERV Task `CLE-T-PWERWS` 에서 정했다. 전에는 검색어 임베딩 호출�
 
 - 임베딩 테스트처럼 400 으로 답하는 안: 임베딩 테스트는 요청에 담은 설정을 확인하지만 검색 디버그는 절차집 승인처럼 이미 저장된 설정을 쓴다. 뷰어도 부르는 API 인데 뷰어는 모델 설정을 고칠 수 없다.
 - 키나 모델 이름이 틀린 경우만 400 으로 나누는 안: 위 임베딩 테스트와 마찬가지로 프로바이더마다 원인을 판별해야 한다.
+
 

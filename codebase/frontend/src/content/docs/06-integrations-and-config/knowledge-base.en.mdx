@@ -90,7 +90,7 @@ Graph mode KBs add **Entity**, **Relation**, and **Graph** tabs on the collectio
 
 ## Referencing from an AI Agent
 
-The AI Agent node's settings panel has a multi-select `Knowledge Bases` field. Selected collections are searched by similarity against the user prompt at run time, and the results are injected under the system prompt.
+The AI Agent node's settings panel has a multi-select `Knowledge Bases` field. Selecting a collection lets the model search it. When the model decides it needs reference material, it writes a search query, searches the collection, and uses the chunks it finds to answer.
 
 <Example title="KB reference in an AI Agent node">
 ```ts
@@ -122,7 +122,7 @@ If the knowledge base could not be searched, the fix depends on the cause.
 - If the embedding model changed after the documents were embedded and the dimension is now different, restore the model settings or re-embed the whole knowledge base.
 - If the embedding model's dimension is not 384, 512, 768, 1024, 1536, or 3072, re-embedding with the same model does not help. Switch to a model with a supported dimension, then re-embed the whole knowledge base.
 
-<Callout type="tip">When the top match scores below `threshold`, the LLM is called without RAG context. If answers look weak, try lowering the threshold to about 0.6, or shrink chunk size and re-embed.</Callout>
+<Callout type="tip">When no chunk scores above `threshold`, the model answers without reference material. If answers look weak, try lowering the threshold to about 0.6, or shrink chunk size and re-embed.</Callout>
 
 ## Reference from the SOP Agent
 
@@ -145,7 +145,7 @@ To add a second-pass precision step after vector search, open the **Reranking** 
   { name: "Reranking mode", type: "Off / Cross-encoder / Cross-encoder + LLM", required: "Required", description: "Off (default): no reranking. Cross-encoder: rescores retrieved chunks with a cross-encoder model and selects the top results. Cross-encoder + LLM: applies cross-encoder rescoring and then an additional LLM pass for policy- or instruction-based judgment (best for KBs that answer policy questions)." },
   { name: "Reranker", type: "RerankConfig selector", required: "Optional when not Off", description: "Choose a reranker config. Leave empty to use the workspace default reranker. To register one first, see the Rerank tab in [Model settings](/docs/06-integrations-and-config/models)." },
   { name: "Candidate pool", type: "integer", required: "Required when not Off", description: "Default 50. Number of candidate chunks to retrieve (without a cosine cutoff) before the cross-encoder rescores them." },
-  { name: "Score cutoff", type: "number (0.0–1.0)", required: "Optional", description: "Leave empty to return only the top-K results without any score threshold. Set a value to drop chunks below that reranker score." },
+  { name: "Score cutoff", type: "number (0.0–1.0)", required: "Optional", description: "Chunks with a reranker score below this value are dropped. Leave empty to apply the similarity floor set on the searching node (0.7 by default for the AI Agent node) to the reranker score." },
   { name: "Grading LLM", type: "Chat model config selector", required: "Optional for Cross-encoder + LLM", description: "LLM to use for the second-pass judgment in Cross-encoder + LLM mode. Leave empty to use the workspace default LLM." }
 ]} />
 
@@ -153,8 +153,8 @@ To add a second-pass precision step after vector search, open the **Reranking** 
 
 ## Tips & notes
 
-- When multiple collections are selected, KBs sharing the same embedding configuration share a single query; others are queried independently and the results merged.
-- Injected context is auto-truncated to fit within 50% of the model's context window, dropping the lowest-scoring chunks first — top results are always kept.
+- When you connect several collections to an agent, the model picks the ones that fit the question and searches them one at a time. They can use different embedding settings.
+- Each search passes up to 12 chunks, or about 8,000 tokens, to the model. If you set a chunk limit on the node, that limit replaces 12. Chunks are added from the highest score down, so the best match is always included.
 - Document preview shows every generated chunk. If a chunk looks off, edit the source and hit `Re-embed`.
 - To switch embedding configuration, create a new collection and move documents over. Swapping the embedding configuration on an existing collection triggers a full re-embed of every chunk.
 - Expressions and node-result basics: [Variables and context](/docs/04-expression-language/variables-and-context).

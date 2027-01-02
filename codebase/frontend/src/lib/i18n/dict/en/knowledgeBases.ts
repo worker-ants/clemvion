@@ -214,7 +214,7 @@ export const knowledgeBases: Dict["knowledgeBases"] = {
   rerankCandidateK: "Candidate pool (1-200)",
   rerankCandidateKHint: "Number of first-pass candidates fed into reranking.",
   rerankScoreThreshold: "Score cutoff (optional)",
-  rerankScoreThresholdHint: "Leave empty to return the top-k by score with no cutoff.",
+  rerankScoreThresholdHint: "Leave empty to apply the searching node's similarity floor to the rerank score.",
   rerankGradingLlm: "Grading LLM",
   rerankGradingLlmHint:
     "Listwise grading LLM for cross_encoder_llm mode. Falls back to the workspace default chat if unset.",

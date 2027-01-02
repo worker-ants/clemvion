@@ -2,19 +2,19 @@
 id: "CLE-KB-DATA-SCHEMA"
 title: "지식 저장소 데이터와 흐름 — 엔티티 스키마"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-DATA"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-DATA"]
 area: "CLE-KB"
-content_hash: "5a02d6129820fb819f248e14f1ba70d4e8cfff03026d2ee19b2d08309c4df97e"
+content_hash: "5aebad2f6ffd4962cb5941bd7089c595506664e2595f55ae77c6aa5c2e3e026e"
 read_as: "approved_fallback"
-task: "CLE-T-VF6WE6"
+task: "CLE-T-ED6366"
 source_paths: []
-mirror_sha256: "e9af1058fd9a90f1c1e65277e53a296f8b14084d75b887c19504631873f50fbb"
-etag: "sha256-7946788c2acbb57c5e7d5eb680fa1bfe98197186bb0fd451d8d089a64f03f177"
+mirror_sha256: "ef3a7e50b038c31141e9f79183015abd48a080cdcb3e84d3858b7c921bd17e9e"
+etag: "sha256-3370475b467ffd00b4789bc37050cd4038042a6338005c917e9c87dc369149a9"
 ---
 ## 개요
 
@@ -131,6 +131,8 @@ etag: "sha256-7946788c2acbb57c5e7d5eb680fa1bfe98197186bb0fd451d8d089a64f03f177"
 
 제약: `UNIQUE(document_id, chunk_index)`
 
+부모 · 자식 청킹이 더하는 부모 청크 테이블, `document_chunk` · `knowledge_base` 의 열, `metadata.headingPath` 는 [문서 임베딩 — 부모 · 자식 청킹](CLE-KB-EMBED-PARENT.md#저장-구조) 에서 정한다(미구현).
+
 벡터 인덱스는 차원별 부분 HNSW 다. 차원이 다른 벡터를 한 인덱스에 섞지 않는다. 검색 SQL 은 인덱스 정의와 같은 캐스트 식과 `vector_dims` 조건을 써야 인덱스를 탄다.
 
 | 마이그레이션 | 차원 | 형태 |
@@ -240,3 +242,4 @@ Graph 지식 저장소에서만 쓴다. 동작은 [Graph RAG](CLE-KB-GRAPH.md) �
 쓰기 비용(10만 행 INSERT 5회 중앙값, FK 컬럼을 모두 채운 최악): `entity` 부분 인덱스 `(last_seen_chunk_id)` 는 1,438.8 → 1,467.9 ms(+2.0%, 잡음 수준), `relation` 인덱스 셋은 1,879.3 → 2,084.0 ms(행당 +2.05 µs, +10.9%)다. 인덱스가 있는 쪽을 먼저 쟀으므로 오버헤드는 과대평가된 방향이다. 그래프 추출은 청크마다 LLM 호출(수백 ms~수 초) 뒤에 쓰므로 무시할 만하다. `last_seen_chunk_id` 와 `evidence_chunk_id` 는 NULL 을 허용해 부분 인덱스로 뒀다.
 
 `chunk_entity` 는 `(chunk_id, entity_id)` PK 와 `(entity_id)` 인덱스가 모두 앞 컬럼이라 이미 쓰인다(지식 저장소 삭제에서 호출당 0.1 ms 미만).
+

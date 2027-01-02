@@ -383,7 +383,6 @@
     "codebase/backend/src/repo-guards/__tests__/workspace-param-binding-guard.ts": 1,
     "codebase/backend/src/repo-guards/__tests__/workspace-param-binding.spec.ts": 1,
     "codebase/backend/src/repo-guards/__tests__/workspace-roles-attachment.spec.ts": 1,
-    "codebase/backend/src/scripts/eval-retrieval.ts": 1,
     "codebase/backend/src/scripts/generate-golden-set.ts": 1,
     "codebase/backend/src/shared/conversation-thread/conversation-thread.types.ts": 6,
     "codebase/backend/src/shared/conversation-thread/thread-renderer.ts": 8,

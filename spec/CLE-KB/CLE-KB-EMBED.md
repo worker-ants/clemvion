@@ -2,21 +2,21 @@
 id: "CLE-KB-EMBED"
 title: "문서 임베딩"
 type: "feature"
-version: 4
+version: 5
 status: "approved"
-requirements: ["REQ-EMBED-001", "REQ-EMBED-002", "REQ-EMBED-003", "REQ-EMBED-004", "REQ-EMBED-005", "REQ-EMBED-006", "REQ-EMBED-007", "REQ-EMBED-008", "REQ-EMBED-009", "REQ-EMBED-010", "REQ-EMBED-011", "REQ-EMBED-012", "REQ-EMBED-013", "REQ-EMBED-014", "REQ-EMBED-015", "REQ-EMBED-016", "REQ-EMBED-017", "REQ-EMBED-018", "REQ-EMBED-019", "REQ-EMBED-020", "REQ-EMBED-021", "REQ-EMBED-022", "REQ-EMBED-023", "REQ-EMBED-024", "REQ-EMBED-025", "REQ-EMBED-026", "REQ-EMBED-027", "REQ-EMBED-028", "REQ-EMBED-029", "REQ-EMBED-030", "REQ-EMBED-031", "REQ-EMBED-032", "REQ-EMBED-033", "REQ-EMBED-034", "REQ-EMBED-035", "REQ-EMBED-036", "REQ-EMBED-037", "REQ-EMBED-038", "REQ-EMBED-039", "REQ-EMBED-040"]
+requirements: ["REQ-EMBED-001", "REQ-EMBED-002", "REQ-EMBED-003", "REQ-EMBED-004", "REQ-EMBED-005", "REQ-EMBED-006", "REQ-EMBED-007", "REQ-EMBED-008", "REQ-EMBED-009", "REQ-EMBED-010", "REQ-EMBED-011", "REQ-EMBED-012", "REQ-EMBED-013", "REQ-EMBED-014", "REQ-EMBED-015", "REQ-EMBED-016", "REQ-EMBED-017", "REQ-EMBED-018", "REQ-EMBED-019", "REQ-EMBED-020", "REQ-EMBED-021", "REQ-EMBED-022", "REQ-EMBED-023", "REQ-EMBED-024", "REQ-EMBED-025", "REQ-EMBED-026", "REQ-EMBED-027", "REQ-EMBED-028", "REQ-EMBED-029", "REQ-EMBED-030", "REQ-EMBED-031", "REQ-EMBED-032", "REQ-EMBED-033", "REQ-EMBED-034", "REQ-EMBED-035", "REQ-EMBED-036", "REQ-EMBED-037", "REQ-EMBED-038", "REQ-EMBED-039", "REQ-EMBED-040", "REQ-EMBED-041", "REQ-EMBED-042", "REQ-EMBED-043"]
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "4f52c375dbc2d52c4f25e7a553620597ab20e5691d8071f7c65c801e79962b68"
+content_hash: "d316a1de12b1a23fa7170e9cda7ef7964feccf6754338d08a29826d0430ffa33"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-ED6366"
 source_paths: ["spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md", "spec/5-system/8-embedding-pipeline.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "51d0abf5a3e0a80749e51a80a1c0ac10448e07b9a2fc48d9086a2e3debd77296"
-etag: "sha256-0ed2a4f760ba6597e97029e02a6fc4e875d17fa3b1cdf1eb82c69d34ad861bd9"
+mirror_sha256: "5d736617aefc57faf6a3b3c412f65b5939ab2d0587d934ae3464686282aea374"
+etag: "sha256-66df76862f1679e353833f5859669c9c1bcd61eef4b962f8257d1777f4fb7007"
 ---
-> 구현 상태: 구현됨 (문서 수정 시 자동 재임베딩만 미구현) · 원문: `spec/5-system/8-embedding-pipeline.md`, `spec/data-flow/6-knowledge-base.md` (§1.2·§1.5·§3.1), `spec/4-nodes/3-ai/_product-overview.md` (§3.5 KB-VE, §4 기술 결정, §5 NF-AI-02·NF-AI-06), `spec/4-nodes/4-integration/_product-overview.md` (§3.3 KB-VE) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 부분 구현 (문서 수정 시 자동 재임베딩과 부모 · 자식 청킹은 미구현) · 원문: `spec/5-system/8-embedding-pipeline.md`, `spec/data-flow/6-knowledge-base.md` (§1.2·§1.5·§3.1), `spec/4-nodes/3-ai/_product-overview.md` (§3.5 KB-VE, §4 기술 결정, §5 NF-AI-02·NF-AI-06), `spec/4-nodes/4-integration/_product-overview.md` (§3.3 KB-VE) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -75,10 +75,14 @@ etag: "sha256-0ed2a4f760ba6597e97029e02a6fc4e875d17fa3b1cdf1eb82c69d34ad861bd9"
 - REQ-EMBED-038 WHEN 임베딩이 시작·진행·완료·재시도 예약·최종 실패되면 THE SYSTEM SHALL 문서 채널 `kb:{documentId}` 로 해당 이벤트를 보낸다.
 - REQ-EMBED-039 WHEN 문서를 임베딩하면 THE SYSTEM SHALL 분당 100 청크 이상을 처리한다. (원본: AI PRD NF-AI-02)
 - REQ-EMBED-040 WHILE 큐 워커가 돌고 있는 동안 THE SYSTEM SHALL 문서 임베딩을 최소 3건 병렬로 처리한다. (원본: AI PRD NF-AI-06)
+- REQ-EMBED-041 WHERE 지식 저장소의 청킹 방식이 부모 · 자식(`parent_child`)이면 THE SYSTEM SHALL 문서를 부모 청크로 나누고 부모를 다시 자식 청크로 나눠 자식만 임베딩한다. (미구현)
+- REQ-EMBED-042 WHEN 자식 청크를 임베딩하면 THE SYSTEM SHALL 문서 이름과 제목 경로를 본문 앞에 붙인 텍스트로 임베딩하고 저장하는 본문에는 붙이지 않는다. (미구현)
+- REQ-EMBED-043 WHEN 표나 CSV 를 부모 · 자식 청크로 나누면 THE SYSTEM SHALL 행 중간에서 자르지 않는다. (미구현)
 
 ## 하위 문서
 
 - [문서 임베딩 — 재임베딩과 실패 처리](CLE-KB-EMBED-REPROC.md): 문서 하나 · 지식 저장소 전체 재임베딩, 검색에서 빠지는 동안, 자동 재시도, 처리 중 문서 회수, 실패 문서 재시도. 요구사항: REQ-EMBED-020 ~ REQ-EMBED-037.
+- [문서 임베딩 — 부모 · 자식 청킹](CLE-KB-EMBED-PARENT.md): 부모와 자식으로 나누는 규칙, 저장 구조, 검색할 때 부모로 합치기, 인용, 설정. 요구사항: REQ-EMBED-041 ~ REQ-EMBED-043.
 
 ## 파이프라인 흐름
 
@@ -145,6 +149,8 @@ Bob,25,Marketing
 ```
 
 ## 청킹
+
+지식 저장소마다 청킹 방식(`chunking_mode`)을 고른다. 이 절은 기본 방식(`standard`)을 정한다. [부모 · 자식 방식](CLE-KB-EMBED-PARENT.md)은 아직 구현되지 않았다.
 
 ### 청크 크기와 오버랩
 
@@ -364,4 +370,5 @@ e5 계열은 `query:`·`passage:` 접두사, Gemini 는 `taskType` 으로 질의
 ### 임베딩 에러 메시지 전용 컬럼
 
 예전에는 에러를 `Document.metadata` 에 넣었다. V024 이후 전용 컬럼 `embedding_error_message` 를 두고 그 방식은 없앴다. 사용자에게 보여 주는 값이라 정리(sanitize)한 메시지만 저장한다.
+
 

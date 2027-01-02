@@ -2,19 +2,19 @@
 id: "CLE-KB-SEARCH"
 title: "RAG 검색"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
-requirements: ["REQ-RAG-001", "REQ-RAG-002", "REQ-RAG-003", "REQ-RAG-004", "REQ-RAG-005", "REQ-RAG-006", "REQ-RAG-007", "REQ-RAG-008", "REQ-RAG-009", "REQ-RAG-010", "REQ-RAG-011", "REQ-RAG-012", "REQ-RAG-013", "REQ-RAG-014", "REQ-RAG-015", "REQ-RAG-016", "REQ-RAG-017", "REQ-RAG-018", "REQ-RAG-019", "REQ-RAG-020", "REQ-RAG-021", "REQ-RAG-022", "REQ-RAG-023", "REQ-RAG-024", "REQ-RAG-025", "REQ-RAG-026", "REQ-RAG-027", "REQ-RAG-028", "REQ-RAG-029", "REQ-RAG-030", "REQ-RAG-031", "REQ-RAG-032", "REQ-RAG-033", "REQ-RAG-034", "REQ-RAG-035", "REQ-RAG-036", "REQ-RAG-037", "REQ-RAG-038", "REQ-RAG-039", "REQ-RAG-040", "REQ-RAG-041", "REQ-RAG-042", "REQ-RAG-043"]
+requirements: ["REQ-RAG-001", "REQ-RAG-002", "REQ-RAG-003", "REQ-RAG-004", "REQ-RAG-005", "REQ-RAG-006", "REQ-RAG-007", "REQ-RAG-008", "REQ-RAG-009", "REQ-RAG-010", "REQ-RAG-011", "REQ-RAG-012", "REQ-RAG-013", "REQ-RAG-014", "REQ-RAG-015", "REQ-RAG-016", "REQ-RAG-017", "REQ-RAG-018", "REQ-RAG-019", "REQ-RAG-020", "REQ-RAG-021", "REQ-RAG-022", "REQ-RAG-023", "REQ-RAG-024", "REQ-RAG-025", "REQ-RAG-026", "REQ-RAG-027", "REQ-RAG-028", "REQ-RAG-029", "REQ-RAG-030", "REQ-RAG-031", "REQ-RAG-032", "REQ-RAG-033", "REQ-RAG-034", "REQ-RAG-035", "REQ-RAG-036", "REQ-RAG-037", "REQ-RAG-038", "REQ-RAG-039", "REQ-RAG-040", "REQ-RAG-041", "REQ-RAG-042", "REQ-RAG-043", "REQ-RAG-044", "REQ-RAG-045"]
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "1c8e9bed4848eaea64a1ab43abee9892d781f9e3d3cdcfffc03ef2867e449f24"
+content_hash: "447d0679772dcb401845fe6c110d019eb10cd98b3f148fb6603ff2ab80156955"
 read_as: "approved_fallback"
-task: "CLE-T-SEFFPS"
+task: "CLE-T-SXMPMQ"
 source_paths: ["spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md", "spec/5-system/9-rag-search.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "e0cf3fc74a7ae2f834d3422f169962a9a8bcaf6b5ac1aefbaca8eb3ed506d996"
-etag: "sha256-2e1b3ad54fdb82946d73101f305d8ccb74864bd015804404623e19f5cd345073"
+mirror_sha256: "3f3032f67da09a7eeca17d20ff24ee159e9e6ae15c6133baf12e855170c41887"
+etag: "sha256-d3538069610495edce07001466c8883b5cddbffa9d9cb88bf4db6f1b515afadd"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/9-rag-search.md`, `spec/data-flow/6-knowledge-base.md` (§1.3·§1.4), `spec/4-nodes/3-ai/_product-overview.md` (§3.5 KB-AG, §5 NF-AI-03), `spec/4-nodes/4-integration/_product-overview.md` (§3.4 KB-AG), `spec/2-navigation/_product-overview.md` (§3.5 NAV-KB-06) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -35,7 +35,7 @@ SOP 에이전트 노드도 같은 검색 엔진을 쓴다. 이때는 LLM 이 부
 
 각 호출 결과는 따로 유지한다. `kb_*` 호출 하나는 지식 저장소 하나만 검색하고 결과는 호출별 tool_result 메시지로 LLM 에 간다. 호출 사이의 점수 병합이나 재정렬은 하지 않는다. 에이전트가 각 결과를 인용하고 종합한다. 노드 메타(`meta.ragSources`)를 쌓을 때만 `chunkId` 로 중복을 빼서 References 화면의 중복 표시를 막는다.
 
-`RagSearchService.search()` 는 여러 지식 저장소를 인자로 받으면 점수로 병합한 뒤 동적 점수 컷을 적용한다. 이 경로는 디버그 API(`POST /api/knowledge-bases/search`)의 여러 지식 저장소 검색에서만 쓴다. AI 에이전트 노드의 `KbToolProvider` 는 늘 지식 저장소 하나로 부르므로 병합 로직이 돌지 않는다.
+`RagSearchService.search()` 는 여러 지식 저장소를 인자로 받으면 결과를 합친 뒤 동적 점수 컷을 적용한다. 저장소들의 리랭킹 설정이 모두 같으면 합친 후보를 한 번에 리랭킹하고 아니면 점수 순으로 합친다. 이 경로는 디버그 API(`POST /api/knowledge-bases/search`)의 여러 지식 저장소 검색에서만 쓴다. AI 에이전트 노드의 `KbToolProvider` 는 늘 지식 저장소 하나로 부르므로 병합 로직이 돌지 않는다.
 
 범위 밖:
 
@@ -71,7 +71,7 @@ SOP 에이전트 노드도 같은 검색 엔진을 쓴다. 이때는 LLM 이 부
 - REQ-RAG-022 WHEN 리랭킹 모드가 `cross_encoder` 나 `cross_encoder_llm` 이면 THE SYSTEM SHALL 모든 후보를 리랭커로 다시 점수 매긴다.
 - REQ-RAG-023 WHEN 리랭킹 모드가 `cross_encoder_llm` 이고 cross-encoder 상위 점수가 평탄하거나 모호하면 THE SYSTEM SHALL 남은 후보를 LLM 한 번 호출로 순위를 다시 매긴다.
 - REQ-RAG-024 IF LLM 그레이딩 조건에 해당하지 않으면 THE SYSTEM SHALL cross-encoder 결과를 그대로 쓴다.
-- REQ-RAG-025 WHEN 리랭킹을 적용하면 THE SYSTEM SHALL 지식 저장소 하나를 검색하는 호출에만 적용한다.
+- REQ-RAG-025 WHEN 리랭킹을 적용하면 THE SYSTEM SHALL 지식 저장소 하나를 검색하는 호출이나 리랭킹 설정이 모두 같은 여러 지식 저장소를 함께 검색하는 호출에만 적용한다.
 - REQ-RAG-026 IF 리랭커 엔드포인트가 실패하거나 시간을 넘기면 THE SYSTEM SHALL 코사인 점수 순으로 강등하고 진단에 `RERANK_ENDPOINT_FAILED` 를 남긴다.
 - REQ-RAG-027 IF 리랭커가 유효한 결과를 하나도 돌려주지 않으면 THE SYSTEM SHALL 코사인 점수 순으로 강등하고 진단에 `RERANK_NO_VALID_RESULTS` 를 남긴다.
 - REQ-RAG-028 IF 리랭커 모델 설정이 없거나 프로바이더를 지원하지 않으면 THE SYSTEM SHALL 그 지식 저장소를 리랭킹 끔으로 강등하고 진단에 `RERANK_CONFIG_INVALID` 를 남긴다.
@@ -90,12 +90,16 @@ SOP 에이전트 노드도 같은 검색 엔진을 쓴다. 이때는 LLM 이 부
 - REQ-RAG-041 WHEN 디버그 API 로 여러 지식 저장소를 한 번에 검색하면 THE SYSTEM SHALL 임베딩 모델 설정과 저장 청크 차원이 같은 지식 저장소끼리 묶어 묶음마다 질의를 한 번 임베딩한다.
 - REQ-RAG-042 WHEN 청크 1만 개 규모의 지식 저장소를 검색하면 THE SYSTEM SHALL 500ms 안에 검색 결과를 돌려준다. (원본: AI PRD NF-AI-03)
 - REQ-RAG-043 WHEN SOP 도구 실행기가 지식 저장소를 검색하면 THE SYSTEM SHALL AI 에이전트 노드와 같은 유사도 검색 · 리랭킹 · 동적 점수 컷을 쓰되 검색하지 못한 사유를 나눠 돌려준다.
+- REQ-RAG-044 WHEN 부모 · 자식 청킹을 쓰는 지식 저장소의 검색 후보를 LLM 에 넣기 직전이면 THE SYSTEM SHALL 한 부모의 자식 청크 가운데 후보에 든 비율이 `auto_merge_threshold` 를 넘는 자식들을 부모 청크 하나로 바꾼다. (미구현)
+- REQ-RAG-045 WHEN 자식 청크를 부모 청크로 바꾸면 THE SYSTEM SHALL 검색 인용 메타에는 점수가 가장 높은 자식 청크를 남기고 부모로 바꿨음을 함께 표시한다. (미구현)
 
 
 ## 하위 문서
 
 - [RAG 검색 — 도구 결과 · 출력 메타 · 에러](CLE-KB-SEARCH-TOOL.md): 지식 저장소 도구 정의, 도구 결과 형식(정상 · `search_failed` · `grounding:"none"` · `not_searchable`), 출력 메타데이터(`ragSources` · `ragDiagnostics`)와 화면 표시, 에러 처리. 요구사항: REQ-RAG-002, REQ-RAG-003, REQ-RAG-008, REQ-RAG-009, REQ-RAG-011, REQ-RAG-012, REQ-RAG-013, REQ-RAG-014, REQ-RAG-015, REQ-RAG-026, REQ-RAG-027, REQ-RAG-028, REQ-RAG-029(진단 코드와 처리 표), REQ-RAG-034, REQ-RAG-035, REQ-RAG-036, REQ-RAG-037, REQ-RAG-039, REQ-RAG-040.
 - [RAG 검색 — 유사도 검색 · 리랭킹 · 점수 컷](CLE-KB-SEARCH-RANK.md): 유사도 검색 쿼리와 후보 폭, 검색 불가 사전 차단, 여러 지식 저장소 검색, 리랭킹(모드 · 흐름 · LLM 그레이딩 · 점수 컷 임계 · 적용 범위 · 실패 처리), 동적 점수 컷과 `ef_search`, 임베딩 모델 일관성. 요구사항: REQ-RAG-010, REQ-RAG-012(사전 차단 동작. 도구 결과 형식은 도구 문서), REQ-RAG-017, REQ-RAG-018, REQ-RAG-019, REQ-RAG-020, REQ-RAG-021, REQ-RAG-022, REQ-RAG-023, REQ-RAG-024, REQ-RAG-025, REQ-RAG-026~029(실패 강등 동작), REQ-RAG-030, REQ-RAG-031, REQ-RAG-032, REQ-RAG-033, REQ-RAG-038, REQ-RAG-041, REQ-RAG-042.
+
+부모로 합치기(REQ-RAG-044, REQ-RAG-045)는 [문서 임베딩 — 부모 · 자식 청킹](CLE-KB-EMBED-PARENT.md) 이 맡는다.
 
 이 문서에 남는 것: 검색 호출 흐름(REQ-RAG-001, REQ-RAG-004, REQ-RAG-005, REQ-RAG-006, REQ-RAG-007), 호출 한도(REQ-RAG-016), SOP 도구 실행기의 검색(REQ-RAG-043), 확장 지점, 남은 과제, 미결 사항.
 
@@ -145,7 +149,7 @@ sequenceDiagram
 
 이 문서는 부분 구현 상태다. 아래 네 가지가 아직 구현되지 않았고 RAG 품질 개선 계획(`rag-quality-improvement`)에서 추적한다. 네 가지가 모두 닫히면 구현됨으로 올린다.
 
-1. 여러 지식 저장소를 합친 검색의 리랭킹.
+1. [부모 · 자식 청킹](CLE-KB-EMBED-PARENT.md#검색할-때-부모로-합치기)의 부모로 합치기.
 2. 임베딩 모델을 바꿀 때 재임베딩을 자동으로 시작하는 것. 지금은 경고와 수동 재임베딩만 있다([지식 저장소 관리](CLE-KB-MANAGE.md)).
 3. LLM 그레이딩으로 넘어가는 정량 기준을 골든셋 A/B 로 확정하는 것.
 4. `ef_search` 값의 운영 부하 기반 조정과 지식 저장소 설정으로의 노출.
@@ -178,3 +182,4 @@ sequenceDiagram
 - **기각: LLM 호출 전 자동 검색(prefill)을 새로 만드는 안.** 이 문서의 개요가 고른 능동 tool calling 과 맞지 않는다. 검색할지, 무엇을 몇 개 찾을지는 LLM 이 정한다. prefill 을 더하면 검색이 필요 없는 턴에도 매번 검색한다. 그러면 토큰과 지연이 늘고, LLM 이 같은 주제로 `kb_*` 를 다시 부를 때 같은 청크가 두 번 들어갈 수 있다(예상 비용이고 측정한 값은 아니다). 그 정의를 받칠 코드도 없었다. 검색 서비스의 `buildContext` 는 운영 호출부가 없다.
 - `rag` 행과 🔧 도구 행이 같은 호출을 두 번 보여 주는 것은 받아들인다. 도구 행은 호출 하나와 그 결과를, `rag` 행은 그 턴에 모인 청크를 `chunkId` 중복 없이 References 탭과 같은 목록으로 보여 준다. 시각 구분과 배치는 [대화 미리보기](../CLE-EXEC/CLE-EXEC-PREVIEW.md) 가 정한다.
 - 2026-12-26: SOP 에이전트 노드의 검색은 이 결정의 대상이 아니다. 절차집의 절차가 검색할 자리를 정하고 검색이 없는 절차에서는 찾지 않는다. AI 에이전트 노드는 전과 같이 LLM 이 부를 때만 찾는다.
+
