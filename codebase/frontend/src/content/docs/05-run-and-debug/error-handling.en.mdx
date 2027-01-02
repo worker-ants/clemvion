@@ -126,7 +126,7 @@ When a workflow's **accumulated active execution time** exceeds the limit (defau
 - A workflow that spans multiple days waiting for user input will work fine as long as the accumulated active execution time stays under 30 minutes.
 
 <Callout type="info">
-This is separate from `EXECUTION_TIMEOUT` (Code node script timeout, per-node). `EXECUTION_TIME_LIMIT_EXCEEDED` measures the entire workflow's accumulated active execution time.
+This is separate from `CODE_TIMEOUT`, which a Code node sends to its `error` port when its script runs too long. `EXECUTION_TIME_LIMIT_EXCEEDED` measures the entire workflow's accumulated active execution time.
 </Callout>
 
 **Adjusting the limit**: set the server environment variable `EXECUTION_MAX_ACTIVE_RUNNING_MS` (in milliseconds). Set to `0` to disable the limit. A server restart is required after changing this value.

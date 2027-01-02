@@ -137,7 +137,7 @@ interval = min(retryInterval * backoffMultiplier ^ attempt, maxInterval)
 - 즉, 며칠에 걸쳐 사용자 입력을 받는 워크플로우도 active 실행 시간이 30분을 넘지 않으면 정상 동작해요.
 
 <Callout type="info">
-`EXECUTION_TIMEOUT`(Code 노드 스크립트 타임아웃, 노드 단위)과 다른 별개의 에러코드예요. `EXECUTION_TIME_LIMIT_EXCEEDED`는 워크플로우 전체의 누적 active 실행 시간을 기준으로 해요.
+Code 노드의 스크립트가 시간을 넘겼을 때 나오는 `CODE_TIMEOUT` 과는 다른 에러 코드예요. `CODE_TIMEOUT` 은 그 노드의 `error` 포트로 나가고 `EXECUTION_TIME_LIMIT_EXCEEDED` 는 워크플로우 전체의 누적 active 실행 시간을 기준으로 해요.
 </Callout>
 
 **한도 조정 방법**: 서버 환경 변수 `EXECUTION_MAX_ACTIVE_RUNNING_MS`(단위: ms)를 설정해요. `0`으로 설정하면 제한 없이 실행돼요. 변경 후 서버 재시작이 필요해요.
