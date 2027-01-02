@@ -14,7 +14,7 @@ import {
   classifyHttpFailure,
   INSTALL_UNEXPECTED_ERROR_MESSAGE,
   installErrorBody,
-  newInstallRequestId,
+  installRequestId,
   resolveInstallFailure,
 } from './install-failure-response';
 
@@ -186,9 +186,9 @@ describe('resolveInstallFailure — 잠금 대기 초과(55P03)', () => {
   );
 });
 
-describe('installErrorBody · newInstallRequestId', () => {
+describe('installErrorBody · installRequestId', () => {
   it('builds the error envelope with a uuid v4 requestId', () => {
-    const requestId = newInstallRequestId();
+    const requestId = installRequestId();
     expect(requestId).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );

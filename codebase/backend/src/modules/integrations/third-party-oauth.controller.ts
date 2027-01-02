@@ -42,7 +42,7 @@ import { Cafe24InstallRateLimitService } from './cafe24-install-rate-limit.servi
 import { redactSecrets } from '../../shared/utils/sanitize-error-message';
 import {
   installErrorBody,
-  newInstallRequestId,
+  installRequestId,
   classifyHttpFailure,
   resolveInstallFailure,
 } from './install-failure-response';
@@ -333,7 +333,7 @@ export class ThirdPartyOAuthController {
   ): void {
     res
       .status(status)
-      .json(installErrorBody(code, message, newInstallRequestId()));
+      .json(installErrorBody(code, message, installRequestId()));
   }
 
   // 근거: [OAuth 연결과 토큰 갱신 「설치 엔드포인트 (App URL)」](CLE-INT-OAUTH#설치-엔드포인트-app-url)
@@ -355,7 +355,7 @@ export class ThirdPartyOAuthController {
     res: Response;
   }): Promise<void> {
     const { err, provider, fallbackCode, clientIp, req, res } = args;
-    const requestId = newInstallRequestId();
+    const requestId = installRequestId();
     const failure = resolveInstallFailure(err, fallbackCode);
     if (failure.unexpected) {
       // 예외 원문에 시크릿 모양 값이 섞여 있어도 로그에 남지 않게 가린다(SECRET_LEAK_PATTERNS).

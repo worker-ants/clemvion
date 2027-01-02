@@ -57,6 +57,8 @@ import {
   resolvePublicBaseUrl,
   shouldWarnPublicBaseIsPrivate,
 } from './common/config/s3.config';
+import { AppLogger, resolveLogFormat } from './common/logging/app-logger';
+import { requestContextMiddleware } from './common/logging/request-context';
 import { mailConfig, shouldWarnPlainSmtp } from './common/config/mail.config';
 import { shouldWarnNotificationDnsGuardOff } from './common/utils/ssrf-safe-url.util';
 
@@ -136,6 +138,12 @@ function setupSwagger(app: INestApplication): void {
 }
 
 async function bootstrap() {
+  // 부팅 판정의 로그부터 같은 형식으로 남도록 가장 먼저 바꾼다(CLE-OBS-LOGGING 「로그 형식」).
+  const appLogger = new AppLogger({
+    format: resolveLogFormat(process.env),
+    service: process.env.OTEL_SERVICE_NAME || 'clemvion-backend',
+  });
+  Logger.overrideLogger(appLogger);
   const logger = new Logger('Bootstrap');
   // CLE-API-SWAGGER — 게이팅 판정을 부팅당 1회만 평가해 마운트·로그 두 곳이 동일 결정을 공유한다.
   const swaggerEnabled = isSwaggerEnabled(process.env);
@@ -210,7 +218,10 @@ async function bootstrap() {
   // NestJS `RawBodyRequest<T>` 타입 소비처(`AuthConfigsService.verifyWebhookRequest`,
   // Slack/Discord inbound)는 그대로 `req.rawBody` 를 읽어 정상 동작한다(json/form 파서가 채우므로
   // — 기존 Nest 기본 파서와 동일 content-type 커버리지). e2e J(HMAC 512KB)가 이 경로 회귀 검증.
-  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  const app = await NestFactory.create(AppModule, {
+    bodyParser: false,
+    logger: appLogger,
+  });
   const configService = app.get(ConfigService);
 
   // `RolesGuard` 의 멤버십 검증 대상 판별이 의존하는 reflection 이 아직 동작하는지
@@ -218,6 +229,9 @@ async function bootstrap() {
   // 조용히 새는 대신 기동을 멈춘다(fail-closed). `assertProductionConfig` 와 별도
   // 단계인 이유·근거 전문은 `common/decorators/workspace-reflection-canary.ts`.
   assertWorkspaceIdReflectionWorks(app);
+
+  // 요청 ID 를 만드는 미들웨어. 본문 파서가 낸 오류의 로그와 응답도 같은 ID 를 쓰도록 파서보다 먼저 등록한다.
+  app.use(requestContextMiddleware);
 
   // hooks(1MB)를 먼저 등록해 `/api/hooks/*` 를 1MB 로 파싱(req._body 세팅) → 후행 전역 파서는
   // body-parser 의 idempotency 가드로 hooks 재파싱을 skip. 그 외 라우트는 전역 100KB 적용.

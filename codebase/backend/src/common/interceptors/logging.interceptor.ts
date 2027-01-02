@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
+import { VALUE_MASK_MARKER } from '../../shared/utils/sanitize-error-message';
 import { isHttpContext } from '../utils/http-context';
 
 /**
@@ -17,6 +18,31 @@ import { isHttpContext } from '../utils/http-context';
  */
 const HEALTH_PROBE_PATHS = new Set(['/api/health', '/api/health/live']);
 
+/** 로그에 남길 경로. 쿼리는 빼고 이름에 `token` 이 든 경로 변수의 값은 가린다. */
+function loggablePath(
+  path: string,
+  params: Record<string, unknown> | undefined,
+): string {
+  const tokens = Object.entries(params ?? {})
+    .filter(([name]) => /token/i.test(name))
+    .map(([, value]) => value);
+  if (tokens.length === 0) return path;
+  return path
+    .split('/')
+    .map((segment) =>
+      tokens.includes(decodePathSegment(segment)) ? VALUE_MASK_MARKER : segment,
+    )
+    .join('/');
+}
+
+function decodePathSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 /**
  * HTTP 요청·응답을 로깅하는 인터셉터 ([로깅과 헬스 체크 「로그 게이팅」](CLE-OBS-LOGGING#로그-게이팅)).
  *
@@ -25,7 +51,7 @@ const HEALTH_PROBE_PATHS = new Set(['/api/health', '/api/health/live']);
  *   - 실패(status >= 400): `HEALTH_CHECK_LOG` 설정에 무관하게 항상 WARN 레벨 로그.
  *   - 성공(status < 400): `HEALTH_CHECK_LOG=true` 일 때만 INFO 레벨 로그.
  *
- * 그 외 경로는 결과와 무관하게 항상 INFO 레벨로 로그한다.
+ * 그 외 경로는 결과와 무관하게 항상 INFO 레벨로 로그한다. 쿼리 문자열은 남기지 않는다.
  *
  * HTTP 요청만 로그한다. 전역 인터셉터는 WebSocket 게이트웨이 핸들러에도 붙는데(근거는
  * `isHttpContext`), 그 컨텍스트의 요청은 소켓이라 `url` 이 없다.
@@ -46,10 +72,11 @@ export class LoggingInterceptor implements NestInterceptor {
     if (!isHttpContext(context)) {
       return next.handle();
     }
-    const request = context
-      .switchToHttp()
-      .getRequest<{ method: string; url: string }>();
-    const { method, url } = request;
+    const { method, url, params } = context.switchToHttp().getRequest<{
+      method: string;
+      url: string;
+      params?: Record<string, unknown>;
+    }>();
     const path = url.split('?')[0];
     const isHealthProbe = HEALTH_PROBE_PATHS.has(path);
     const now = Date.now();
@@ -60,7 +87,7 @@ export class LoggingInterceptor implements NestInterceptor {
           .switchToHttp()
           .getResponse<{ statusCode: number }>();
         const { statusCode } = response;
-        const message = `${method} ${url} ${statusCode} ${Date.now() - now}ms`;
+        const message = `${method} ${loggablePath(path, params)} ${statusCode} ${Date.now() - now}ms`;
 
         // Health probe 경로: 실패(>=400)는 항상 WARN, 성공은 HEALTH_CHECK_LOG 일 때만 INFO.
         if (isHealthProbe) {
