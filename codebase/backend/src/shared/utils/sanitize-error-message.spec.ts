@@ -132,6 +132,12 @@ describe('redactSecrets (mask-only)', () => {
     expect(redactSecrets('amqp://guest:s3cr3t@mq')).toContain('amqp://***@mq');
   });
 
+  it('사용자 이름 없이 비밀번호만 있는 접속 문자열도 가린다', () => {
+    expect(redactSecrets('connect redis://:p4ss@cache:6379 failed')).toBe(
+      'connect redis://***@cache:6379 failed',
+    );
+  });
+
   it('masks a password containing an embedded colon (whole credential → ***)', () => {
     // Password segment allows ':' (bounded by the `@` lookahead), so the full
     // `user:pa:ss` credential is masked rather than leaving a tail exposed.
@@ -940,5 +946,32 @@ describe('오류 표면 값 패턴 (redactErrorText · deepRedactErrorSecrets)',
     expect(CONNECTION_STRING_PATTERN.source).toBe(
       '(postgres|postgresql|redis|mongodb|mysql):\\/\\/[^\\s]+',
     );
+  });
+});
+
+describe('redactSecrets 의 처리 시간', () => {
+  // 길이를 두 배로 늘렸을 때 선형이면 약 2배, 이차면 약 4배다.
+  it.each(['a-', '-token', 'eyJ-'])(
+    '%j 반복은 길이에 비례한다',
+    async (unit) => {
+      const input = (length: number): string =>
+        unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
+      const short = input(64_000);
+      const long = input(128_000);
+      const limit =
+        Math.max(await baselineThreadCpuMs(() => redactSecrets(short)), 5) * 3;
+      expect(
+        await smallestThreadCpuMs(() => redactSecrets(long), limit),
+      ).toBeLessThan(limit);
+    },
+    60_000,
+  );
+
+  it.each([
+    ['긴 접두의 토큰 키', `${'a'.repeat(600)}_token=fake-1`],
+    ['긴 헤더의 JWT', `eyJ${'a'.repeat(6000)}.${'b'.repeat(20)}.fake-1`],
+    ['`-` 뒤의 JWT', `sess-eyJ${'a'.repeat(40)}.${'b'.repeat(20)}.fake-1`],
+  ])('%s 도 가린다', (_name, raw) => {
+    expect(redactSecrets(raw)).not.toContain('fake-1');
   });
 });
