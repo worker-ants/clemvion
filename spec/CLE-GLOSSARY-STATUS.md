@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-STATUS"
 title: "용어 사전 — 상태값과 enum 표기"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "129e0f75c3ee6ad848a55e1b45971c9efcaeb56cf31f0e3dfbee44a84fb1ebae"
+content_hash: "c2adfe0389ff0d4381bb15b74cdd6794df652a354c8205d8dcd4ce1418cc812c"
 read_as: "approved_fallback"
-task: "CLE-T-SEFFPS"
+task: "CLE-T-ED6366"
 source_paths: []
-mirror_sha256: "2c8928903948177ede6d7e48b6030241711d0f1c709c98ce94abc318215740d8"
-etag: "sha256-388ed107e88a5f7e7e8e175af003ef5bf2d9fcadf8aa02c150032ac1b0178ff9"
+mirror_sha256: "f686d703ad879c86a44eea56c4ac81027894612a9aeaaf53a82fb64b4ac9f114"
+etag: "sha256-e7a8bd714f5d24f442f3339429dea4408c3d8561b7642c14c08a48dc7fc9f7ac"
 ---
 ## 개요
 
@@ -118,6 +118,7 @@ enum 값은 백틱으로 적고 화면 라벨과 본문 표기는 아래 대응�
 | `reembed_status`, `reextract_status` | `idle`, `in_progress` | 재임베딩 중(진행 중일 때만) | 대기, 진행 중 |
 | `rag_mode` | `vector`, `graph` | Vector — 유사도 검색, Graph — entity·relation 그래프 검색 | Vector RAG, Graph RAG |
 | `rerank_mode` | `off`, `cross_encoder`, `cross_encoder_llm` | 사용 안 함, Cross-encoder, Cross-encoder + LLM grading | 리랭킹 끔, Cross-encoder, Cross-encoder + LLM 그레이딩 |
+| `chunking_mode` (미구현) | `standard`, `parent_child` | 기본, 부모 · 자식 | 기본 방식, 부모 · 자식 방식 |
 | KB 도구 결과 | `not_searchable`, `search_failed`, `grounding: none` | 재임베딩 필요 · 검색 불가(저장 청크 차원이 NULL 이고 재임베딩 중이 아닌 저장소의 목록 카드와 상세 배너) | 검색 불가, 검색 실패, 근거 없음 |
 
 ### AI 노드와 에이전트 메모리

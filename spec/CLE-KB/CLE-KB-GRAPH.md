@@ -2,19 +2,19 @@
 id: "CLE-KB-GRAPH"
 title: "Graph RAG"
 type: "feature"
-version: 6
+version: 7
 status: "approved"
 requirements: ["REQ-GRAPHRAG-001", "REQ-GRAPHRAG-002", "REQ-GRAPHRAG-003", "REQ-GRAPHRAG-004", "REQ-GRAPHRAG-005", "REQ-GRAPHRAG-006", "REQ-GRAPHRAG-007", "REQ-GRAPHRAG-008", "REQ-GRAPHRAG-009", "REQ-GRAPHRAG-010", "REQ-GRAPHRAG-011", "REQ-GRAPHRAG-012", "REQ-GRAPHRAG-013", "REQ-GRAPHRAG-014", "REQ-GRAPHRAG-015", "REQ-GRAPHRAG-016", "REQ-GRAPHRAG-017", "REQ-GRAPHRAG-018", "REQ-GRAPHRAG-019", "REQ-GRAPHRAG-020", "REQ-GRAPHRAG-021", "REQ-GRAPHRAG-022", "REQ-GRAPHRAG-023", "REQ-GRAPHRAG-024", "REQ-GRAPHRAG-025", "REQ-GRAPHRAG-026", "REQ-GRAPHRAG-027", "REQ-GRAPHRAG-028", "REQ-GRAPHRAG-029", "REQ-GRAPHRAG-030", "REQ-GRAPHRAG-031", "REQ-GRAPHRAG-032", "REQ-GRAPHRAG-033", "REQ-GRAPHRAG-034", "REQ-GRAPHRAG-035", "REQ-GRAPHRAG-036", "REQ-GRAPHRAG-037", "REQ-GRAPHRAG-038", "REQ-GRAPHRAG-039", "REQ-GRAPHRAG-040", "REQ-GRAPHRAG-041", "REQ-GRAPHRAG-042", "REQ-GRAPHRAG-043"]
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "f8a63eac1b7f3fa98a8ac4f93b9250bf2985d71c34d3bfea40cf3a9bf5e8522d"
+content_hash: "7df5399bd5cf43ea0487e163c5eedd7040870930f69161a5c339b1e5cd77590e"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-ED6366"
 source_paths: ["spec/4-nodes/4-integration/_product-overview.md", "spec/5-system/10-graph-rag.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "3da803e2884625561da74519e92d7b58d72847e48865f88f375a22c48f872530"
-etag: "sha256-ef45f0f0ef2ff8bb4c0d1766fbb8c1ad3e27ebe7d1b2a456fd3d9561be8715bf"
+mirror_sha256: "24d27bf4c2b469e40ecadf1a473fcf4134445a497b90bdc59b9dddd8692ac842"
+etag: "sha256-5d72cb47277c13eb4da1c8a23fdff06309bcccf02c788330fe6b9c1d31705608"
 ---
 > 구현 상태: 구현됨 (P0~P2) · 원문: `spec/5-system/10-graph-rag.md`, `spec/4-nodes/4-integration/_product-overview.md` (§3.2 KB-MD-03, §3.4 KB-AG-04), `spec/data-flow/6-knowledge-base.md` (§1.2·§1.3 그래프 부분) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -100,7 +100,7 @@ Graph RAG(`rag_mode=graph`)는 문서에서 Entity(`GraphEntity`)와 Relation(`G
 - REQ-GRAPHRAG-036 WHEN 지식 저장소 전체 재추출을 시작하면 THE SYSTEM SHALL 모든 Entity·Relation·청크-Entity 매핑을 지우고 모든 문서를 다시 큐에 넣는다.
 - REQ-GRAPHRAG-037 IF 지식 저장소 전체 재추출이 이미 진행 중이면 THE SYSTEM SHALL 409 `KB_REEXTRACT_IN_PROGRESS` 로 거절한다.
 - REQ-GRAPHRAG-038 WHILE 그래프 추출 워커가 도는 동안 THE SYSTEM SHALL 동시에 2건까지만 처리한다.
-- REQ-GRAPHRAG-039 WHEN 문서의 추출을 시작하면 THE SYSTEM SHALL 그 문서 청크의 기존 청크-Entity 매핑을 먼저 지운다.
+- REQ-GRAPHRAG-039 WHEN 문서의 추출 작업을 새로 시작하면 THE SYSTEM SHALL 그 문서 청크의 기존 청크-Entity 매핑을 먼저 지운다.
 - REQ-GRAPHRAG-040 WHILE 그래프 추출이 진행되는 동안 THE SYSTEM SHALL 평균 분당 30 청크를 처리한다. (원본: NF-GR-01, LLM API 속도에 따라 달라짐)
 - REQ-GRAPHRAG-041 WHEN Graph 검색을 실행하면 THE SYSTEM SHALL Entity·Relation 10만 개 기준으로 vector seed 를 포함해 800ms 안에 응답한다. (원본: NF-GR-02)
 - REQ-GRAPHRAG-042 IF 청크의 그래프 추출이 실패했으면 THE SYSTEM SHALL Graph 검색에서 그 청크를 vector seed 경로로 가져온다. (원본: NF-GR-03)

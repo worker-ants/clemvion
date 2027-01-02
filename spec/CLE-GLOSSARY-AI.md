@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-AI"
 title: "용어 사전 — AI 와 지식 저장소"
 type: "convention"
-version: 25
+version: 26
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "6e9145f647d0aeaec8edfb250fbddbfbbd6d68994aeb2722af6234d2594212b3"
+content_hash: "164deec8d60029b133d54ede8c54cc138b0e3667af6e19c7d711104dcb210769"
 read_as: "approved_fallback"
-task: "CLE-T-C2K9RD"
+task: "CLE-T-ED6366"
 source_paths: []
-mirror_sha256: "9b647ca126038fe09b57bf9eddf50416b02c16b11a364ed2888a9f39124d7d53"
-etag: "sha256-5734fadb6fe3753dc8d920ba3c6857e8af0618e7295179bc30d19a29c2c3fda9"
+mirror_sha256: "fb2f0f3f13418f08ecb5c009c0235326e525269e7ff37b623b640253b429ed98"
+etag: "sha256-e376445914f3f74ed6bedc74cd05f338fc51a0059f28dfcf2a9f50bd99e31577"
 ---
 ## 개요
 
@@ -42,7 +42,8 @@ etag: "sha256-5734fadb6fe3753dc8d920ba3c6857e8af0618e7295179bc30d19a29c2c3fda9"
 | 지식 저장소 | Knowledge Base, `KnowledgeBase` | 문서를 올려 임베딩하고 AI 노드가 검색하는 워크스페이스 단위 저장소. | 지식 베이스, 지식베이스, 지식저장소, Knowledge Base(본문), 컬렉션(이 뜻으로) | [지식 저장소 관리](CLE-KB/CLE-KB-MANAGE.md) |
 | 문서 | Document, `document` | 지식 저장소에 올린 원본 파일 한 개(txt, md, pdf, csv). | 없음 | [지식 저장소 데이터와 흐름](CLE-KB/CLE-KB-DATA.md) |
 | 청크 | chunk, `DocumentChunk` | 문서를 나눈 텍스트 조각과 그 벡터. 검색 단위다. | chunk(본문) | [문서 임베딩](CLE-KB/CLE-KB-EMBED.md) |
-| 청크 크기·청크 오버랩 | `chunk_size`, `chunk_overlap` | 청크 하나의 추정 토큰 수와 이웃 청크가 겹치는 양. 토큰 수는 실제 토크나이저가 아니라 추정값이다. | 청크 최대 토큰 수 | [문서 임베딩](CLE-KB/CLE-KB-EMBED.md) |
+| 청크 크기·청크 오버랩 | `chunk_size`, `chunk_overlap` | 청크 하나의 추정 토큰 수와 이웃 청크가 겹치는 양. 토큰 수는 추정값이다. | 청크 최대 토큰 수 | [문서 임베딩](CLE-KB/CLE-KB-EMBED.md) |
+| 부모 청크·자식 청크 | `document_chunk_parent`, `parent_id` | 맥락용 큰 조각과 검색용 작은 조각. | 부모 문서(이 뜻으로) | [문서 임베딩 — 부모 · 자식 청킹](CLE-KB/CLE-KB-EMBED-PARENT.md) |
 | 임베딩 | embedding | 텍스트를 벡터로 바꾸는 일과 그 결과. | 벡터 임베딩 | [문서 임베딩](CLE-KB/CLE-KB-EMBED.md) |
 | 임베딩 모델 설정 | embedding model config | 지식 저장소가 쓰는 Embedding 종류 모델 설정. 비워 두면 워크스페이스 기본 설정을 쓴다. | 없음 | [문서 임베딩](CLE-KB/CLE-KB-EMBED.md) |
 | 임베딩 차원 | dimension, `ModelConfig.dimension`, `embedding_dimension` | 벡터 길이. 모델 설정의 `dimension` 은 모델 출력 차원이고 지식 저장소의 `embedding_dimension` 은 저장된 청크의 실제 차원이다. | 차원(단독) | [문서 임베딩](CLE-KB/CLE-KB-EMBED.md) |
@@ -51,7 +52,7 @@ etag: "sha256-5734fadb6fe3753dc8d920ba3c6857e8af0618e7295179bc30d19a29c2c3fda9"
 | 재처리 잠금 | `reembed_status`, `reextract_status` | 지식 저장소 전체 재임베딩과 그래프 재추출을 한 번에 하나만 돌게 하는 잠금. 값은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. | KB 잠금 | [지식 저장소 데이터와 흐름](CLE-KB/CLE-KB-DATA.md) |
 | 실패 문서 재시도 | `retry-failed` | 최종 실패한 문서를 다시 큐에 넣는 동작. 재시도 횟수가 0으로 돌아간다. | 없음 | [문서 임베딩](CLE-KB/CLE-KB-EMBED.md) |
 | 처리 중 문서 회수 | stuck document recovery | 서버가 뜰 때 오래 처리 중으로 남은 문서를 대기 중으로 되돌리는 동작. 실행 엔진 복구와 다르다. | Stuck 회수(단독) | [문서 임베딩](CLE-KB/CLE-KB-EMBED.md) |
-| 검색 불가 | `not_searchable`, `kb_unsearchable` | 저장 청크 차원을 모르거나 그 차원으로 찾을 수 없어 지식 저장소가 검색에서 빠진 상태. 재임베딩 전이거나 재임베딩 중일 때, 지원 차원 밖이거나 질의 벡터의 차원과 다를 때다. | 검색불가 | [RAG 검색](CLE-KB/CLE-KB-SEARCH.md) |
+| 검색 불가 | `not_searchable`, `kb_unsearchable` | 저장 청크 차원을 모르거나 그 차원으로 찾을 수 없어 지식 저장소가 검색에서 빠진 상태. 재임베딩 전이나 도중, 지원 차원 밖, 질의 벡터의 차원과 다를 때다. | 검색불가 | [RAG 검색](CLE-KB/CLE-KB-SEARCH.md) |
 | RAG | Retrieval-Augmented Generation | 검색 결과를 LLM 입력에 넣어 답을 만드는 방식. 번역하지 않는다. 풀어 쓸 때는 "RAG(검색 보강)" 로 쓴다. | 없음 | [RAG 검색](CLE-KB/CLE-KB-SEARCH.md) |
 | 검색 모드 | `rag_mode` | 지식 저장소의 검색 방식. 만든 뒤 바꿀 수 없다. 값과 화면 라벨은 [용어 사전](CLE-GLOSSARY.md) 의 「상태값과 enum 표기」 에 있다. | KB 모드, 모드 배지(개념 이름으로) | [지식 저장소 관리](CLE-KB/CLE-KB-MANAGE.md) |
 | Vector RAG | `rag_mode=vector` | 유사도로만 청크를 찾는 기본 검색 모드. "Vector 모드" 로 줄여 쓸 수 있다. | 없음 | [RAG 검색](CLE-KB/CLE-KB-SEARCH.md) |
@@ -136,7 +137,7 @@ etag: "sha256-5734fadb6fe3753dc8d920ba3c6857e8af0618e7295179bc30d19a29c2c3fda9"
 
 결정일: 2026-10-03
 
-NERV Task `CLE-T-V22XN8` 가 정한 정의 보정을 반영했다.
+정의를 다음과 같이 보정했다.
 
 - 「모델 종류」 · 「재처리 잠금」 · 「임베딩 상태」 · 「검색 모드」 · 「리랭킹」 · 「메모리 종류」: 값 목록을 지우고 색인 「상태값과 enum 표기」 를 가리킨다. 값의 정본은 색인의 그 절이 잇는 [용어 사전 — 상태값과 enum 표기](CLE-GLOSSARY-STATUS.md) 다. 「모델 설정」 의 종류 열거도 「모델 종류」 행을 가리킨다.
 - 「처리 중 문서 회수」 · 「유사도 임계값」 · 「메모리 정리」: 정의에서 기준 문서의 수치(시간 · 기본값 · 건수)를 뺐다(색인 표기 원칙 14).
@@ -152,8 +153,7 @@ NERV Task `CLE-T-V22XN8` 가 정한 정의 보정을 반영했다.
 - 「골든셋」 · 「SOP 골든셋」: 지식 저장소 평가의 골든셋은 질의와 정답 청크 묶음이고 SOP 골든셋은 여러 턴 대본이다. 먼저 있던 지식 저장소 쪽이 단독 「골든셋」 을 쓴다. 두 행에 서로 다르다고 적었다.
 - 「SOP 도구 실행기」: 「채널 프로바이더」 행처럼 「실행기」 로 줄여 쓰는 조건을 정의 칸에 적었다.
 - 「승인 검증」: 본문은 「에러」 로 쓰지만 승인 검증 결과의 「오류」 · 「경고」 는 화면에 보이는 등급 이름이라 그대로 인용한다(표기 원칙 8 의 화면 문구 예외, 2026-12-04 결정).
-- 함께 고친 문서: [용어 사전 — 다의어 구분](CLE-GLOSSARY-POLY.md) 에 「골든셋」 · 「스레드」 · 「모델」 행을 더했다. 근거는 위 세 항목이다. 색인에는 약어 SOP 와 대기 표면 `sop_confirmation` 을 더했다.
-- 「처리 넘김」 사유 값과 화면 표기는 색인 「상태값과 enum 표기」 에 올리지 않고 [SOP 에이전트 노드](CLE-NODE-AI/CLE-NODE-SOP.md) 를 가리킨다. 이 결정을 할 때 색인 본문이 문서 크기 한도에 닿아 있었다. 종료 사유처럼 색인에 없는 다른 AI 노드 enum 과 같은 방식이다.
+- 「처리 넘김」 사유 값과 화면 표기는 색인 「상태값과 enum 표기」 에 올리지 않고 [SOP 에이전트 노드](CLE-NODE-AI/CLE-NODE-SOP.md) 를 가리킨다. 색인 본문이 문서 크기 한도에 닿아 있었다. 종료 사유도 같은 방식이다.
 - 기각: 용어 사전 하위 문서를 SOP 전용으로 새로 두는 안. 색인 「문서」 목록이 늘고 AI 노드 용어가 두 문서로 갈린다.
 
 ### 절차집 그래프 용어를 더했다

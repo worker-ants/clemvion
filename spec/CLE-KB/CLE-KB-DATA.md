@@ -2,19 +2,19 @@
 id: "CLE-KB-DATA"
 title: "지식 저장소 데이터와 흐름"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "848a22167d8b21003056db0d05a120081472578379550f985f8a6e1cfe62cc6a"
+content_hash: "69ce89504ba07225f8e37c6a088d4242f0ce66fa839c02f5f4ed0ae7db01338a"
 read_as: "approved_fallback"
-task: "CLE-T-VF6WE6"
+task: "CLE-T-ED6366"
 source_paths: ["spec/1-data-model.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "fbe802f7e4ba33bb87c8eb5502935f06a1e14c19a4de19df21f3616bc91d7c47"
-etag: "sha256-8e0a6f0184e77c2f515d5620b4d5407740adc1d3363e4e32577c65b9d5d2bc99"
+mirror_sha256: "8dae01851943f01e6086303c54dc323878fcc9df3fb20aa37e3a14bb3a7f1397"
+etag: "sha256-81198c65a80f2f0ab5457171341a68a428db2ad28e104cd6a0f3a9cc421b21d8"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/6-knowledge-base.md`, `spec/1-data-model.md` (§2.11 KnowledgeBase, §2.12 Document, §2.12.1~§2.12.4, Rationale «그래프 RAG 삭제 연쇄의 FK 인덱스 넷») · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -24,7 +24,7 @@ etag: "sha256-8e0a6f0184e77c2f515d5620b4d5407740adc1d3363e4e32577c65b9d5d2bc99"
 
 지식 저장소는 AI 에이전트가 참조하는 문서 지식을 모아 청크로 나누고 임베딩해 검색하는 파이프라인이다. 검색 모드(`rag_mode`)는 Vector RAG(`rag_mode=vector`)와 Graph RAG(`rag_mode=graph`) 두 가지이고 만들 때 정한 뒤 바꾸지 않는다.
 
-검색은 넓게 가져오기, 선택적 리랭킹(지식 저장소 하나일 때만), 동적 점수 컷의 세 단계다([RAG 검색](CLE-KB-SEARCH.md)). 저장 청크 차원(`embedding_dimension`)이 NULL 인 지식 저장소는 검색에서 통째로 빠진다.
+검색은 넓게 가져오기, 선택적 리랭킹(지식 저장소가 하나이거나 여러 저장소의 리랭킹 설정이 모두 같을 때만), 동적 점수 컷의 세 단계다([RAG 검색](CLE-KB-SEARCH.md)). 저장 청크 차원(`embedding_dimension`)이 NULL 인 지식 저장소는 검색에서 통째로 빠진다.
 
 범위 밖:
 
@@ -233,3 +233,4 @@ Graph 지식 저장소에서 새 문서가 임베딩되면 Entity·Relation 추�
 ### 리랭커를 모델 설정의 `kind=rerank` 로 합친 이유
 
 cross-encoder 리랭커는 chat·embedding 과 API 모양이 다르다(전용 `/rerank` 호출). 하지만 모델 프로바이더 자격 증명, 엔드포인트, 마스킹, SSRF 가드라는 설정 골격은 같다. 그래서 따로 두던 `rerank_config` 테이블(V081)을 `model_config` 의 `kind=rerank` 행으로 합쳤다(V090, 옛 테이블은 V092 에서 지움). API 모양 차이는 `RerankClientFactory` 가 `kind` 로 갈라 흡수한다. 근거의 정본은 [LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md) 과 [모델 설정](../CLE-AI/CLE-AI-MODELS.md) 이다. rerank 행은 chat·embedding 행과 두 가지가 다르다. `api_key` 가 NULL 일 수 있고(`tei` 셀프 호스팅은 키가 필요 없다), `default_params` 가 없다(호출 파라미터 프리셋이 없다).
+

@@ -2,19 +2,19 @@
 id: "CLE-KB-SEARCH-TOOL"
 title: "RAG 검색 — 도구 결과 · 출력 메타 · 에러"
 type: "design"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-SEARCH"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-SEARCH"]
 area: "CLE-KB"
-content_hash: "d4cc2e072e56acd54c5a7877ebca2e9bc04db92abb5b2a43aa6b1c77c01c7ca8"
+content_hash: "8dfb0cfe45d121c1faa45296b7d17706cb06e48d339cddefe72f22234047a16f"
 read_as: "approved_fallback"
-task: "CLE-T-SEFFPS"
+task: "CLE-T-ED6366"
 source_paths: []
-mirror_sha256: "74289f01a939eb1345ac22d6e5018c0ffc89f52b87a5aa719baf05fae7da9a53"
-etag: "sha256-deb04fc256c142558d8b5b5839edec0062acce37906e4175df5c299804bc681b"
+mirror_sha256: "4d1bc7946c7421a0c371550061e931785107a86aeaee034052155ed7886ba74a"
+etag: "sha256-496677ea7b2d0e3dbb397e56bcc6b92ca17b665bb17aa393bce7143a7dcc7caf"
 ---
 ## 개요
 
@@ -141,6 +141,7 @@ AI 에이전트 노드 출력의 `meta.ragSources` 와 `meta.ragDiagnostics` 를
 - `content`: 청크 원문의 앞 200자(미리보기용). Vector·Graph 공통 필드 이름이다.
 - `score`: 0.0~1.0. 리랭킹 끔이면 코사인 유사도, 켬이면 정규화한 리랭킹 점수다.
 - `origin?`: 점수 출처. `cosine`(기본 벡터), `reranked`(리랭킹 적용), Graph RAG 의 `seed`, `expanded`([Graph RAG](CLE-KB-GRAPH.md)). 생략하면 `cosine` 이다.
+- 자식 청크를 부모 청크로 바꿔 넣었을 때의 인용은 [인용과 화면](CLE-KB-EMBED-PARENT.md#인용과-화면) 에서 정한다(미구현).
 - 한 노드 실행 동안 도구를 여러 번 부르면 결과가 모두 쌓인다. 멀티턴도 포함한다.
 - 멀티턴에서 어느 응답이 어느 청크를 썼는지 알 수 있도록 같은 항목을 턴 단위로 `meta.turnDebug[].ragSources`, `meta.turnDebug[].ragDiagnostics` 에도 싣는다. 노드 전체 누적은 `meta.ragSources` 에 그대로 둔다.
 

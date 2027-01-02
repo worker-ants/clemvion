@@ -2,19 +2,19 @@
 id: "CLE-KB-EVAL"
 title: "RAG 품질 평가"
 type: "convention"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "d8569b49cf8d856d8a91967630ee79cb31f57a3c76406cdb2b0bd096d08e8026"
+content_hash: "c7cb024d16178c3694b43300808b58e36a7c4d042146af722bc4bbc3d6ee5c43"
 read_as: "approved_fallback"
-task: "CLE-T-NM50EW"
+task: "CLE-T-ED6366"
 source_paths: ["spec/conventions/rag-evaluation.md"]
-mirror_sha256: "28e9b3ff7967413f48f0b8edaf192ecef5566cb02ad4e0a5b590d7085f9de806"
-etag: "sha256-85aaa8531066d4569328f26c56729dd15cd30e4fcf9a6da1b18dcb89069e3f67"
+mirror_sha256: "f13b977c9d344fb8a5007e6628b6a9846d4582d78bee424985d6763890907d22"
+etag: "sha256-2a903df2b3f138bd8dce90461230706b0394a88f261ef0a33f6b35dbac0c1003"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/rag-evaluation.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -95,6 +95,9 @@ RAG 품질 평가(RAG evaluation)는 [RAG 검색](CLE-KB-SEARCH.md) 의 품질 �
 - `--top-k N`(기본은 `--ks` 의 최댓값)은 `searchWithMeta` 의 주입 상한으로 넘어간다. 고정 LIMIT 이 아니다. 재는 대상은 순수 top-k 가 아니라 동적 점수 컷(주입 토큰 예산 8000 과 주입 상한)을 적용한 뒤 LLM 에 넣을 집합이다. 리랭킹 끔 경로는 넓게 가져온 뒤(`RAG_RECALL_K`) 동적 점수 컷을 적용한다. 리랭킹 경로도 주입 상한과 예산을 넘긴다. 컷은 순수 함수라 결정성은 유지된다.
 - 이 규약은 `rerank_mode` 의 `off` 와 `cross_encoder` 만 다룬다. `cross_encoder_llm` 에서의 해석은 원문에 없다.
 
+- 자동 합성은 청크마다 모델을 한 번 부른다. 호출의 시한은 60초이고 일시 오류면 1초, 4초 간격으로 최대 2번 다시 부른다. 프로바이더가 `Retry-After` 로 더 긴 시간을 알리면 60초까지 그만큼 기다린다.
+- 지표 실행은 골든셋의 지식 저장소가 속한 워크스페이스를 한 번의 조회로 찾는다. 워크스페이스를 찾지 못한 저장소의 항목은 건너뛰고 지표에서 뺀 개수를 알린다.
+
 ### 부트스트랩 격리
 
 두 스크립트는 `EvalCliModule` 로 부팅한다. `KnowledgeBaseModule` 에는 BullMQ 큐와 프로세서가 딸려 있어 `AppModule` 로 부팅하면 운영 워커가 실제 작업을 소비한다. `EvalCliModule` 은 큐와 프로세서를 빼고 검색 경로의 서비스만 직접 등록한다.
@@ -121,7 +124,7 @@ RAG 품질 평가(RAG evaluation)는 [RAG 검색](CLE-KB-SEARCH.md) 의 품질 �
 - `codebase/backend/src/modules/llm/eval/llm-eval-cli.module.ts` 두 평가 명령의 공용 모듈
 - `codebase/backend/src/scripts/cli-utils.ts`
 - `codebase/backend/src/scripts/generate-golden-set.ts`
-- `codebase/backend/src/scripts/eval-retrieval.ts`
+- `codebase/backend/src/scripts/eval-retrieval.ts`, `eval-retrieval.spec.ts`
 - `codebase/backend/eval/golden.example.json`
 - `codebase/backend/eval/README.md`
 
@@ -157,3 +160,4 @@ RAG 평가 명령과 `eval:sop` 의 경량 모듈은 같은 DB 설정과 서비�
 
 - `eval:sop` 이 `EvalCliModule` 을 그대로 쓰는 방법은 쓰지 않는다. 필요 없는 검색 서비스까지 부팅한다.
 - `AuditLogsModule` 에서 큐 등록을 떼어 내는 방법은 쓰지 않는다. 평가 명령 때문에 제품 모듈의 구조를 바꾸게 된다.
+
