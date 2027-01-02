@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN"
 title: "에디터 실행과 디버깅"
 type: "feature"
-version: 13
+version: 14
 status: "approved"
 requirements: ["REQ-EXECRUN-001", "REQ-EXECRUN-002", "REQ-EXECRUN-003", "REQ-EXECRUN-004", "REQ-EXECRUN-005", "REQ-EXECRUN-006", "REQ-EXECRUN-007", "REQ-EXECRUN-008", "REQ-EXECRUN-009", "REQ-EXECRUN-010", "REQ-EXECRUN-011", "REQ-EXECRUN-012", "REQ-EXECRUN-013", "REQ-EXECRUN-014", "REQ-EXECRUN-015", "REQ-EXECRUN-016", "REQ-EXECRUN-017", "REQ-EXECRUN-018", "REQ-EXECRUN-019", "REQ-EXECRUN-020", "REQ-EXECRUN-021", "REQ-EXECRUN-022", "REQ-EXECRUN-023", "REQ-EXECRUN-024", "REQ-EXECRUN-025", "REQ-EXECRUN-026", "REQ-EXECRUN-027", "REQ-EXECRUN-028", "REQ-EXECRUN-029", "REQ-EXECRUN-030", "REQ-EXECRUN-031", "REQ-EXECRUN-032", "REQ-EXECRUN-033", "REQ-EXECRUN-034", "REQ-EXECRUN-035", "REQ-EXECRUN-036", "REQ-EXECRUN-037", "REQ-EXECRUN-038", "REQ-EXECRUN-039", "REQ-EXECRUN-040", "REQ-EXECRUN-041", "REQ-EXECRUN-042", "REQ-EXECRUN-043", "REQ-EXECRUN-044", "REQ-EXECRUN-045", "REQ-EXECRUN-046", "REQ-EXECRUN-047", "REQ-EXECRUN-048", "REQ-EXECRUN-049", "REQ-EXECRUN-050", "REQ-EXECRUN-051", "REQ-EXECRUN-052", "REQ-EXECRUN-053", "REQ-EXECRUN-054", "REQ-EXECRUN-055", "REQ-EXECRUN-056", "REQ-EXECRUN-057", "REQ-EXECRUN-058", "REQ-EXECRUN-059"]
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "4b92b32444a49658d207b162f817cf556f329f9fc9c276eb06825526b51a817d"
+content_hash: "0e1058c92a5f112c0037db5b055ea5592291345c9b2805cfacc063e0d45d1cc0"
 read_as: "approved_fallback"
 task: "CLE-T-040MTP"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/3-workflow-editor/3-execution.md", "spec/3-workflow-editor/_product-overview.md"]
-mirror_sha256: "ad336dfde21fe8e5bd8f95eda813ba8d28b7c23cafd324faa39ea3a7fa8d968d"
-etag: "sha256-86979d132f62fb05b578d4406f5ce6ecb875395fc249ac0d158a385721853e95"
+mirror_sha256: "8f900f623fc6559f1ab745bbd479f63fbecc3abe02ac5c243d472d37a02cd4c8"
+etag: "sha256-ca9d330fadf99d22ecb26511f53cf785a966ed76cb9357b21a744e6d2840f8bb"
 ---
 > 구현 상태: 구현됨 (브레이크포인트만 미구현 로드맵) · 원문: `spec/3-workflow-editor/3-execution.md`, `spec/3-workflow-editor/_product-overview.md` (§7 워크플로우 실행, §8 실행 디버깅), `spec/2-navigation/14-execution-history.md` (§3.4.1·§3.4.2 AI 탭 설명과 R-3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -125,6 +125,7 @@ etag: "sha256-86979d132f62fb05b578d4406f5ce6ecb875395fc249ac0d158a385721853e95"
 - `codebase/frontend/src/components/editor/canvas/workflow-canvas.tsx` (노드 컨텍스트 메뉴 "이 노드 실행")
 - `codebase/frontend/src/lib/websocket/use-execution-events.ts` (실행 이벤트 구독, 실시간 경로가 막혀 REST 폴링이 필요하다는 신호 `needsRestPolling`)
 - `codebase/frontend/src/lib/websocket/use-execution-polling-fallback.ts` (REST 폴링 대체 경로)
+- `codebase/frontend/src/lib/websocket/restore-wait-after-failed-command.ts` (버튼 응답 · 대화 종료가 실패한 뒤 입력 대기 되살리기)
 - `codebase/frontend/src/lib/websocket/execution-polling-policy.ts` (폴링을 이어 갈지, 응답을 넣을지 판정)
 - `codebase/frontend/src/lib/websocket/last-turn-retry-probe.ts` (끝난 화면에서 다른 화면의 재시도 확인)
 - `codebase/frontend/src/lib/websocket/apply-execution-snapshot.ts` (실행 스냅샷 이벤트 · REST 응답 공용 store 채우기)
