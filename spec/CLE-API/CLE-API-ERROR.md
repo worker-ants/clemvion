@@ -2,19 +2,19 @@
 id: "CLE-API-ERROR"
 title: "에러 응답과 클라이언트 처리"
 type: "convention"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "c4f121e358e3c98c642f0f52e9c3a3b1e996f080281363651750aff5a5896b67"
-read_as: "approved"
-task: null
+content_hash: "67aeec943dba91211b7eb2db69166084e7fadebf06ffca8c10e9eae2a6cc46c1"
+read_as: "approved_fallback"
+task: "CLE-T-J1YA0X"
 source_paths: ["spec/5-system/2-api-convention.md", "spec/5-system/3-error-handling.md"]
-mirror_sha256: "b24ddffa35e8da72448a56dade3d73bec4bab95d4f6f8146e4ad7a7cf7812832"
-etag: "sha256-eb7f0e664285d77bfeb53dc6b0df6b8754ac154b205d6d8b4c34daadb897c849"
+mirror_sha256: "14ea2394a5442b3f980337c0d077353814e21ae9d03202c1293b34abaf174fda"
+etag: "sha256-3e8ceda51096d40f43a9e8bf41867f7a50d0fea7d1cfe2e6d3865e616648e3e0"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/5-system/3-error-handling.md` (Overview, §2, §5, Rationale 일부), `spec/5-system/2-api-convention.md` (§5.3, Rationale 일부) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -101,7 +101,7 @@ etag: "sha256-eb7f0e664285d77bfeb53dc6b0df6b8754ac154b205d6d8b4c34daadb897c849"
 |------|------|------|
 | `code` | ✓ | 클라이언트가 분기에 쓰는 에러 코드. 이름 규칙은 [에러 코드 규약과 카탈로그](CLE-API-ERRCODES.md) |
 | `message` | ✓ | 사람이 읽을 짧은 설명. 내부 구현 원문을 싣지 않는다(아래) |
-| `requestId` | ✓ | 서버 로그와 잇는 추적용 UUID. `GlobalExceptionFilter` 가 응답마다 발급한다. 필터를 거치지 않는 `@Res` 직접 응답 경로(설치 엔드포인트)는 컨트롤러가 같은 형식(uuid v4)으로 발급한다 |
+| `requestId` | ✓ | 서버 로그와 잇는 추적용 UUID. 요청을 받을 때 서버가 만든 값이고 그 요청의 로그에도 같은 값이 남는다([로깅과 헬스 체크 「로그 형식」](../CLE-OBS/CLE-OBS-LOGGING.md#로그-형식)). `GlobalExceptionFilter` 와 `@Res` 직접 응답 경로(설치 엔드포인트)가 이 값을 싣는다 |
 | `details` | 선택 | 검증 에러처럼 추가 맥락이 있을 때만 싣는다. 형태 규칙은 §2.4 |
 
 **`message` 에 내부 원문을 싣지 않는다(CWE-209 정보 노출 방지).**
@@ -308,7 +308,7 @@ body-parser 같은 http-errors 미들웨어가 던지는 4xx(예: 413 `request e
 
 결정일: 2026-11-06
 
-설치 엔드포인트처럼 `@Res` 로 응답을 직접 쓰는 경로는 `GlobalExceptionFilter` 를 거치지 않아 필터가 `requestId` 를 붙이지 못한다. 규칙 3(요청 ID 는 모든 에러 응답에 싣는다)을 지키려고 그 컨트롤러가 필터와 같은 형식(uuid v4)으로 직접 발급한다. 형식이 같아야 로그 검색과 클라이언트 표시가 경로에 따라 갈리지 않는다. 필드 표가 필터 발급만 적어 이 경로를 빠뜨렸다는 일관성 검토 지적(NERV Task `CLE-T-909H23`, W2)으로 더했다. 위 413 변경과는 별건이다.
+설치 엔드포인트처럼 `@Res` 로 응답을 직접 쓰는 경로는 `GlobalExceptionFilter` 를 거치지 않아 필터가 `requestId` 를 붙이지 못한다. 규칙 3(요청 ID 는 모든 에러 응답에 싣는다)을 지키려고 그 컨트롤러가 처리 중인 요청의 ID 를 직접 싣는다. 필터와 같은 값이라 경로에 따라 로그 검색 방법이 갈리지 않는다.
 
 ### 헬스 체크 503 을 규칙 1 의 예외로 적는다
 
@@ -350,3 +350,4 @@ NERV Task `CLE-T-HGBHF2` 에서 더했다. [통합 관리 — 사용처 · 연�
 - **기각한 대안 (a)**: 5xx 를 모두 `INTERNAL_ERROR` 로 바꾸는 것. `WEBAUTHN_DISABLED` · `SERVER_SHUTTING_DOWN` · `EXECUTION_ENQUEUE_FAILED` 처럼 클라이언트가 분기하는 코드를 잃는다.
 - **기각한 대안 (b)**: 발행처마다 문구를 검토해 안전한 것만 통과시키는 것. 새 5xx 발행처가 생길 때마다 같은 누출을 리뷰로 막아야 한다. 그 리뷰를 강제하는 가드는 없다.
 - **대가**: 5xx 문구로 원인을 알리던 발행처(`OAUTH_CONFIG_MISSING`)는 프런트엔드 공용 코드 매핑에 화면 문구를 둬야 한다. 다른 5xx 코드는 화면이 바뀌지 않는다. `WEBAUTHN_DISABLED` 는 이미 공용 매핑에 있고 `EXECUTION_ENQUEUE_FAILED` 는 웹채팅 위젯이 `code` 로 처리하며 `SERVER_SHUTTING_DOWN` 은 원래도 일반 영문 문구였다. 설치 엔드포인트(`@Res` 직접 응답)도 같은 규칙을 따른다([OAuth 설치 엔드포인트](../CLE-INT/CLE-INT-OAUTH-INSTALL.md)).
+

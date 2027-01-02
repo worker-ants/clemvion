@@ -2,19 +2,19 @@
 id: "CLE-ENG-SPECEVIDENCE-INTEGRITY"
 title: "스펙과 구현 근거 규약 — 스펙 문서 저장소 무결성 가드"
 type: "convention"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ENG-SPECEVIDENCE"
 ancestors: ["CLE-VISION", "CLE-ENG", "CLE-ENG-SPECEVIDENCE"]
 area: "CLE-ENG"
-content_hash: "17975796945a38ab66d7c33afbc25b3d212555b98f394ad378925f5ea8275442"
-read_as: "approved"
-task: null
+content_hash: "fc83a9c327b8479f027acda51f90b4bb1c884a560284f2725555761edce8c149"
+read_as: "approved_fallback"
+task: "CLE-T-J1YA0X"
 source_paths: []
-mirror_sha256: "9ac06b1309c61902a22d46953878234e7696d4b1a45c18683099186eb899c93a"
-etag: "sha256-ef94e563a2532972a441fe708d8e4cc6803a1a004112ccc98e99856cbfe3e0be"
+mirror_sha256: "55b067365da51a0026bd195166dbab073820f8ad1ea2fca33fd38fd396095ecd"
+etag: "sha256-97aca4f1e03d8acfa01144177a7d003806fd82786b629c159ff0f0d369ffb968"
 ---
 ## 개요
 
@@ -50,7 +50,7 @@ Rationale 번호는 분리 전 번호를 그대로 쓴다. 이 문서에 없는 
 
 ## 언급 가드의 공용 순회
 
-링크가 아닌 언급을 보는 두 가드(`legacy-path-ratchet.test.ts` · `spec-key-mentions.test.ts`)는 `codebase-mentions.ts` 의 공용 순회로 파일을 읽는다. 읽는 파일은 `codebase/**` 의 텍스트 파일이다. 확장자(`.ts` · `.tsx` · `.js` · `.mjs` · `.cjs` · `.py` · `.sh` · `.md` · `.mdx` · `.sql` · `.json` · `.yml` · `.yaml` · `.css` · `.svg` · `.html` · `.txt` · `.toml` · `.example` · `.conf`)로 고르고 `Dockerfile` 도 읽는다. 빌드 · 테스트 산출물 디렉터리(`node_modules` · `dist` · `build` · `coverage` · `out` · `test-results` · `playwright-report`)와 점으로 시작하는 디렉터리는 건너뛴다. 가드 자신의 파일 5개(`GUARD_SELF_FILES`)는 세지 않는다. 그래서 이 파일들의 주석에 링크 없이 적은 실제 스펙 키는 어느 가드도 확인하지 않는다. 넷(공용 순회 `codebase-mentions.ts` 와 세 가드의 테스트 파일)은 판정을 시험하는 입력(옛 경로 · 줄인 발견 ID · 없는 키)을 담는다. 나머지 하나는 래칫 기준값 파일 `legacy-path-ratchet.baseline.json` 이다. [리뷰 산출물 인용 규약](CLE-ENG-REVIEWCITE.md) 규칙 9 · 10 을 보는 `review-citation-form.test.ts` 도 같은 순회를 쓴다. 확장자 목록 · 제외 디렉터리 · 가드 자신의 파일 목록(`GUARD_SELF_FILES`)을 바꾸면 세 가드의 범위가 함께 바뀐다. 이 목록의 기준은 이 하위 문서다. 분리 전에는 부모 [스펙과 구현 근거 규약](CLE-ENG-SPECEVIDENCE.md) 에 있었다. [리뷰 산출물 인용 규약](CLE-ENG-REVIEWCITE.md) 은 목록을 다시 적지 않고 이 절을 가리킨다.
+링크가 아닌 언급을 보는 두 가드(`legacy-path-ratchet.test.ts` · `spec-key-mentions.test.ts`)는 `codebase-mentions.ts` 의 공용 순회로 파일을 읽는다. 읽는 파일은 `codebase/**` 의 텍스트 파일이다. 확장자(`.ts` · `.tsx` · `.js` · `.mjs` · `.cjs` · `.py` · `.sh` · `.md` · `.mdx` · `.sql` · `.json` · `.yml` · `.yaml` · `.css` · `.svg` · `.html` · `.txt` · `.toml` · `.example` · `.conf`)로 고르고 `Dockerfile` 도 읽는다. 빌드 · 테스트 산출물 디렉터리(`node_modules` · `dist` · `build` · `coverage` · `out` · `test-results` · `playwright-report`)와 점으로 시작하는 디렉터리는 건너뛴다. 가드 자신의 파일 5개(`GUARD_SELF_FILES`)는 세지 않는다. 넷(공용 순회 `codebase-mentions.ts` 와 세 가드의 테스트 파일)은 판정을 시험하는 입력(옛 경로 · 줄인 발견 ID · 없는 키)을 담는다. 나머지 하나는 래칫 기준값 파일 `legacy-path-ratchet.baseline.json` 이다. 그래서 이 파일들의 주석에 링크 없이 적은 실제 스펙 키는 어느 가드도 확인하지 않는다. [리뷰 산출물 인용 규약](CLE-ENG-REVIEWCITE.md) 규칙 9 · 10 을 보는 `review-citation-form.test.ts` 도 같은 순회를 쓴다. 확장자 목록 · 제외 디렉터리 · 가드 자신의 파일 목록(`GUARD_SELF_FILES`)을 바꾸면 세 가드의 범위가 함께 바뀐다. 이 목록의 기준은 이 하위 문서다. 분리 전에는 부모 [스펙과 구현 근거 규약](CLE-ENG-SPECEVIDENCE.md) 에 있었다. [리뷰 산출물 인용 규약](CLE-ENG-REVIEWCITE.md) 은 목록을 다시 적지 않고 이 절을 가리킨다.
 
 
 ## Rationale
@@ -129,4 +129,3 @@ NERV 정본 전환 단계 4g(NERV Task `CLE-T-M7K35H`)에서 링크가 아닌 �
 거버넌스 문서 범위(루트 `*.md` 비재귀 + `.claude/**.md`)는 2026-08-27 에 더했다. 루트를 재귀하지 않는 이유는 `spec/`·`plan/`·`codebase/` 가 딸려 들어와 다른 두 범위와 겹치고 깨진 링크가 정상인 `plan/complete/**` 까지 빨아들이기 때문이다. 예전 `scripts/check-doc-links.py` 가 내세우던 역할을 이 범위가 대신하고 그 스크립트는 지웠다. 배선된 적이 없어 실제로 아무것도 지키지 못했고 오탐도 2건 있었다.
 
 같은 날 `plan/**` 문서 안 링크 위생의 담당도 바로잡았다. `plan-coherence-checker` 가 맡는다고 적었던 서술은 틀렸다. 그 에이전트 정의에는 링크 검증이 없다(에이전트 정의 grep 0건). 담당은 `plan-frontmatter.test.ts` 의 (3) 이었다. 전환 단계 3 에서 `plan/` 과 그 가드를 지웠다.
-

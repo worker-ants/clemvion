@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-INTMGMT"
 title: "에러 코드 카탈로그 — 통합 관리 · OAuth"
 type: "convention"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "984becc17295f1b396fc837fe09c912996c5d7306b7414746151be554e8242d9"
+content_hash: "2f4fdada06dfad3bd57364f4cc5b59e08b7ade5605f6e33b9f8d11d166e4ad01"
 read_as: "approved_fallback"
-task: "CLE-T-TQ9Q0H"
+task: "CLE-T-J1YA0X"
 source_paths: []
-mirror_sha256: "42b33cfe7e735b9cf7b8df787e29929d243726f25591b13a2461f214859587a2"
-etag: "sha256-328207f837b1a867d9b7854eac8c900bfcfff5fe27919c3da9d3d297fa906897"
+mirror_sha256: "c459149edc2164a0d2c31a8c5e72fa8d1a1a67c86fa60cd7af35acccb71b29d4"
+etag: "sha256-a6a01e8de4c380763ba0cb109dab11a56bc73ad2aec1cbc5979a021f5707b914"
 ---
 ## 개요
 
@@ -24,7 +24,7 @@ etag: "sha256-328207f837b1a867d9b7854eac8c900bfcfff5fe27919c3da9d3d297fa906897"
 
 통합 관리 API(`/api/integrations/*`, `POST /api/integrations/oauth/begin` 포함), 설치 엔드포인트(`GET /api/3rd-party/cafe24/install/:installToken` · `GET /api/3rd-party/makeshop/install/:installToken`), 통합 OAuth 콜백(`GET /api/3rd-party/:provider/callback`)이 내는 코드다. 이 경로들도 내는 공용 코드(§6.2 `NOT_A_MEMBER` · `EDITOR_REQUIRED` · `ADMIN_REQUIRED`, §6.4 `VALIDATION_ERROR` · `RESOURCE_NOT_FOUND`)는 다시 적지 않는다. 통합 노드 · 연결 테스트 · AI 에이전트 도구의 코드는 §6.22 에 있다.
 
-- **설치 엔드포인트도 표준 봉투 `{ error: { code, message, requestId } }` 로 답한다.** 전역 예외 필터를 거치지 않으므로 컨트롤러가 본문을 직접 조립하고 `requestId` 를 응답마다 새로 발급한다. 빈도 제한 · 토큰 형식 · 필수 query 검사는 늘 JSON 으로 답한다. 그 뒤 서비스가 거절하면 `Accept` 에 `text/html` 이 있을 때 코드 · 메시지 · `requestId` 를 담은 HTML 페이지로 답한다.
+- **설치 엔드포인트도 표준 봉투 `{ error: { code, message, requestId } }` 로 답한다.** 전역 예외 필터를 거치지 않으므로 컨트롤러가 본문을 직접 조립하고 처리 중인 요청의 `requestId` 를 싣는다. 빈도 제한 · 토큰 형식 · 필수 query 검사는 늘 JSON 으로 답한다. 그 뒤 서비스가 거절하면 `Accept` 에 `text/html` 이 있을 때 코드 · 메시지 · `requestId` 를 담은 HTML 페이지로 답한다.
 - **콜백 코드는 HTTP 봉투에 실리지 않는다.** 서비스가 거절하면 콜백은 상태 200 의 HTML 페이지를 그린다. 페이지 본문에는 메시지만 있다. 팝업이 부모 창에 보내는 메시지(`postMessage`)에는 `code` 필드도 싣고 값은 대상 통합의 `last_error.code` 에 남기는 값과 같다(코드가 없는 예외는 `OAUTH_CALLBACK_FAILED`, 지원하지 않는 provider 는 `null`. [팝업 연결과 콜백 「에러 매핑」](../CLE-INT/CLE-INT-OAUTH-CALLBACK.md#에러-매핑)). 콜백이 대상 통합을 알면 코드를 그 통합의 `last_error.code` 에 남긴다. state 를 소비하지 못한 실패, `new` 모드(아직 통합 행이 없다), 상점 자리를 놓은 만료 설치 대기 행, 커밋 직전 재판정의 `RESOURCE_NOT_FOUND` 는 남기지 않는다. 그래서 아래 표는 콜백 코드의 HTTP 칸을 「없음 (통합 `last_error.code`)」 · 「없음 (통합 `last_error.code`, 콜백 팝업 payload `code`)」 · 「없음 (콜백 HTML)」 로 나눠 적는다. `last_error.code` 에는 노드와 도구 호출의 실패 코드도 들어온다(§6.22).
 - **소셜 로그인 콜백**(`GET /api/auth/oauth/:provider/callback`)의 내부 코드는 행을 두지 않는다. 실패는 모두 §3 의 소문자 URL 값(`invalid_state` · `token_exchange_failed` · `email_required` · `server_error`)으로 바뀐다. 연결할 계정을 하나로 정하지 못한 경우의 `OAUTH_ACCOUNT_AMBIGUOUS` 도 새 값 없이 `server_error` 로 바뀐다([가입과 로그인 — 로그인과 소셜 로그인 「에러 처리」](../CLE-ACCT/CLE-ACCT-SIGNIN-LOGIN.md#에러-처리)). 소셜 로그인 시작(`GET /api/auth/oauth/:provider`)은 OAuth 앱 설정이 없으면 표준 봉투로 `OAUTH_CONFIG_MISSING`(500)을 낸다.
 
@@ -87,7 +87,7 @@ NERV Task `CLE-T-909H23` 이다. 설치 엔드포인트는 `@Res` 로 응답을 
 - **코드 이름은 그대로 쓰고 상태와 문구만 바꿨다.** 코드가 없는 실패라는 뜻은 바뀌지 않는다. `INTERNAL_ERROR` 로 바꾸는 안은 기각했다. 이름 바꾸기는 호환을 깨는 변경이다(규칙 5).
 - **상태는 예외 종류로 가른다.** 코드가 없는 4xx `HttpException` 의 상태와 문구는 작성자가 정한 값이라 그대로 싣는다. 5xx `HttpException` 은 상태만 두고 문구를 가린다. 전역 필터와 같은 규칙이다(2026-11-27, NERV Task `CLE-T-KKJ2A0`). 그 밖의 예외는 500 과 고정 문구로 가리고 원문은 `requestId` 와 함께 `logger.error` 로만 남긴다.
 - **예외를 전역 필터로 다시 던지는 안은 기각했다.** 필터는 JSON 만 그려서 콘솔에서 연 브라우저에 HTML 안내 페이지를 보일 수 없다. 열거 공격 실패 카운트도 컨트롤러가 해야 한다.
-- **앞단 가드(빈도 제한 · 토큰 형식 · 필수 query)의 JSON 에도 `requestId` 를 싣는다.** 한 엔드포인트의 실패 본문을 한 모양으로 맞췄다. §6.21 머리말의 「표준 봉투를 쓰지 않는다」 불릿은 이 변경에 맞춰 고쳤다. 그 불릿은 사실만 적었고 까닭을 적은 Rationale 은 없다. 응답을 `@Res` 로 직접 써서 전역 필터가 봉투와 `requestId` 를 채우지 못한 결과였다. 이제 컨트롤러가 봉투를 조립하고 `requestId` 를 발급하므로 표준 봉투로 맞췄다.
+- **앞단 가드(빈도 제한 · 토큰 형식 · 필수 query)의 JSON 에도 `requestId` 를 싣는다.** 한 엔드포인트의 실패 본문을 한 모양으로 맞췄다. §6.21 머리말의 「표준 봉투를 쓰지 않는다」 불릿은 이 변경에 맞춰 고쳤다. 그 불릿은 사실만 적었고 까닭을 적은 Rationale 은 없다. 응답을 `@Res` 로 직접 써서 전역 필터가 봉투와 `requestId` 를 채우지 못한 결과였다. 이제 컨트롤러가 봉투를 조립하고 `requestId` 를 실으므로 표준 봉투로 맞췄다.
 - 열거 공격 실패 카운트는 바꾸지 않았다. `*_INSTALL_INVALID_TOKEN` · `*_INSTALL_INVALID_HMAC` 만 센다.
 
 ### `new` 가 아닌 모드의 begin 이 대상 통합과 맞지 않는 요청에 `OAUTH_TARGET_MISMATCH` 를 새로 만들었다

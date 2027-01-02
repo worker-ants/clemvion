@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-NODE"
 title: "용어 사전 — 노드"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "7b76d89cb110d51c357b86d4d89b6688bb28763db3cc2114163ead71265d494f"
+content_hash: "47aaae5223cd50be6efd3de361ba21487503d444be995961b7a48427228173c4"
 read_as: "approved_fallback"
-task: "CLE-T-2YDAQQ"
+task: "CLE-T-J1YA0X"
 source_paths: []
-mirror_sha256: "7e1540716a69ec628a0febb2726f318a7c2768239364f8f386c8ecb66a0f2b01"
-etag: "sha256-a82a1f60171d24f0d183c9f05dffb525a40ed0df9c91912f0cd91085e6c62482"
+mirror_sha256: "02e7c08cbc636fc774f33e7aff2b489930c2ee1caeb1a232b9805aa374af8cdc"
+etag: "sha256-c2561a05a91bc9e85f12532ce482b188fecf5efd12658ed5dfc7592abf5b2792"
 ---
 ## 개요
 
@@ -114,7 +114,7 @@ etag: "sha256-a82a1f60171d24f0d183c9f05dffb525a40ed0df9c91912f0cd91085e6c62482"
 | Send Email 노드 | Send Email, `send_email` | SMTP 로 이메일을 보내는 노드. | 이메일 노드 | [Send Email 노드](CLE-NODE-INT/CLE-NODE-EMAIL.md) |
 | Cafe24 노드 | Cafe24, `cafe24` | Cafe24 Admin API operation 을 부르는 노드. | 카페24 노드 | [Cafe24 노드](CLE-NODE-INT/CLE-NODE-CAFE24.md) |
 | MakeShop 노드 | MakeShop, `makeshop` | MakeShop Shop API operation 을 부르는 노드. | 메이크샵 노드, Makeshop 노드 | [MakeShop 노드](CLE-NODE-INT/CLE-NODE-MAKESHOP.md) |
-| 통합 참조 | `config.integrationId` | 노드가 쓸 통합의 ID. 설정 에코에는 자격 증명 대신 이 값만 남는다. | 없음 | [통합 노드 공통](CLE-NODE-INT/CLE-NODE-INT-COMMON.md) |
+| 통합 참조 | `config.integrationId`, `config.mcpServers[].integrationId` | 노드가 쓸 통합의 ID. AI 에이전트 노드는 MCP 서버마다 하나씩 둔다. 설정 에코에는 자격 증명 대신 이 값만 남는다. | 없음 | [데이터 모델 개요 — 노드의 통합 참조](CLE-PLAT/CLE-PLAT-DATA-INTREF.md#통합-참조) |
 | 성공 포트 | success port, `success`, `out` | 정상 결과를 내보내는 출력 포트. 노드마다 이름이 다르다. | 없음 | [통합 노드 공통](CLE-NODE-INT/CLE-NODE-INT-COMMON.md) |
 | 사설망 차단 | SSRF guard | 통합 노드가 막힌 대역의 주소로 연결하지 못하게 하는 검사. 막는 대역은 [통합 노드 공통 — 에러 코드와 사설망 차단](CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#사설망-차단) 이 정한다. 셀프 호스팅은 `ALLOW_PRIVATE_HOST_TARGETS` 로 끌 수 있다. | egress 방화벽 | [통합 노드 공통](CLE-NODE-INT/CLE-NODE-INT-COMMON.md) |
 | Transform 노드 | Transform, `transform` | 변환 연산을 차례로 적용하는 노드. | 없음 | [Transform 노드](CLE-NODE-DATA/CLE-NODE-TRANSFORM.md) |

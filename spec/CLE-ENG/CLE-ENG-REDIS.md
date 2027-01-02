@@ -2,19 +2,19 @@
 id: "CLE-ENG-REDIS"
 title: "Redis 키 명명 규약"
 type: "convention"
-version: 11
+version: 12
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ENG"
 ancestors: ["CLE-VISION", "CLE-ENG"]
 area: "CLE-ENG"
-content_hash: "166cfc3e0422f0f3c65b1e3a7d90c4315b4996505b4afacf7b09b7794dcf27d2"
-read_as: "approved"
-task: null
+content_hash: "06bee6c8a77868f339905164b1d475b9534761260429df821631c73342fd3dea"
+read_as: "approved_fallback"
+task: "CLE-T-J1YA0X"
 source_paths: ["spec/conventions/redis-keys.md"]
-mirror_sha256: "14e6d86a402d64c46b1b167aa794b49734ccebf5beb0488be3d02bf16142906a"
-etag: "sha256-86a94f56a2a49039a87890b2db35ca471d63275d173ff8ae6e2de3a2cf8484b2"
+mirror_sha256: "1310a5a22bd89df77abedd35f4feb289856ecd99b311a8949f819e1ef18e1385"
+etag: "sha256-a965f24d6fd2f56fab0c5fb4a2b0dc49fc8748f57060f34182e5450d959880da"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/redis-keys.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -80,9 +80,9 @@ Redis 키 이름의 형태(Redis 키 형식, `{도메인}:{용도}[:{식별자}.
 
 ### 소유 모듈과 도메인이 다른 이름
 
-pub/sub 채널 `integration:cache:invalidate` 는 `common/redis` 의 캐시 무효화 버스가 소유하지만 도메인은 `integration` 이다. 무효화 대상이 통합 자격 증명이라 그 뜻을 이름에 담았다. 이름을 바꾸면 배포 전환기에 옛 인스턴스가 무효화를 받지 못하므로 그대로 둔다. 규칙 2 의 예외로 적어 둔 이름은 이 채널과 아래의 Redis 키 `exec:seq` 다.
+pub/sub 채널 `integration:cache:invalidate` 는 `common/redis` 의 캐시 무효화 버스가 소유하지만 도메인은 `integration` 이다. 무효화 대상이 통합 자격 증명이라 그 뜻을 이름에 담았다. 이름을 바꾸면 배포 전환기에 옛 인스턴스가 무효화를 받지 못하므로 그대로 둔다. 규칙 2 에서 소유 모듈과 도메인이 달라도 되는 이름은 이 채널과 아래의 Redis 키 `exec:seq` 다.
 
-`exec:seq` 는 `websocket` 모듈이 소유하지만 실행마다 매기는 이벤트 순번이라 도메인이 `exec` 이다. 같은 접두의 `exec:recover:lock` · `exec:cont:seq` 는 `execution-engine` 이 소유한다. 키 이름을 바꾸면 배포 전환기에 기존 순번이 고아가 되므로 그대로 둔다.
+`exec:seq` 는 `websocket` 모듈이 소유하지만 실행마다 매기는 이벤트 순번이라 도메인이 `exec` 이다. 같은 접두의 `exec:recover:lock` · `exec:cont:seq` 는 `execution-engine` 이 소유한다. 키 이름을 바꾸면 배포 전환기에 기존 순번이 고아가 되므로 그대로 둔다. 이 키는 규칙 2 보다 먼저 있었고 2027-01-02 에 목록에 올렸다. 새 키에는 이 예외를 쓰지 않는다.
 
 ### 형태 규칙의 예외 두 계열
 
@@ -190,4 +190,3 @@ NERV Task `CLE-T-JK1JFZ`. 요청 빈도 제한 저장소를 Redis 로 옮기면�
 이 키는 [비동기 큐와 Redis 키 목록 「지운 키 두 개」](../CLE-PLAT/CLE-PLAT-QUEUE.md#지운-키-두-개) 에서 지운 옛 이름 `core:{wsId}:rate:{userId}` 의 자리를 잇는다. [OAuth 연결과 토큰 갱신 — 설치 우선 흐름과 App URL](../CLE-INT/CLE-INT-OAUTH-INSTALL.md) 이 따로 할 작업으로 미뤄 둔 분산 저장소를 이때 들였다. 옛 형식은 쓰지 않는다.
 
 기존 접두(`auth:` · `wh:` · `cc:` 등)는 다시 쓰지 않았다. 이 저장소는 한 기능 모듈이 아니라 모든 HTTP 라우트에 걸리는 전역 가드가 쓴다. 기존 접두 아래 두면 그 접두를 소유하지 않은 모듈이 그 접두를 쓰게 되어 규칙 2 에 어긋난다. 접두는 모듈 이름 `throttler` 대신 기능 이름 `throttle` 을 썼다. `integration:cache:invalidate` 가 모듈 이름 대신 기능의 대상 이름을 쓴 것과 같은 방식이다. 다만 `throttle` 은 소유 모듈 `common/throttler` 를 그대로 가리키므로 [소유 모듈과 도메인이 다른 이름](#소유-모듈과-도메인이-다른-이름) 의 예외에 넣지 않는다.
-

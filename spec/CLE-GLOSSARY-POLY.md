@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-POLY"
 title: "용어 사전 — 다의어 구분"
 type: "convention"
-version: 26
+version: 27
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "e1b2fecb5e1b2fdf73de5a5635569d9385ac490a6a8576e4c55ce884f36df459"
-read_as: "approved"
-task: null
+content_hash: "5e4542f49f5037e3c591843c3f73a5ac9639290c0f238d5faaecbd679b1639cb"
+read_as: "approved_fallback"
+task: "CLE-T-J1YA0X"
 source_paths: []
-mirror_sha256: "50614fcfcaaa0c69f11594df75c90726f1d434f8aa3b5d29258af0499dfef7b4"
-etag: "sha256-31a80ba558f3905c10e01c20e187d75ec550ba8c07f0e7b90a1fe313fba53500"
+mirror_sha256: "4a65bf3e5420c3b775c8b7420a4ba14ec1f554016a57561ae2aa5aff044863d0"
+etag: "sha256-8609c8e9849ae32b3b2cd1a72db33e93081151bdf7d998380c1eb6d50eb4391b"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-31a80ba558f3905c10e01c20e187d75ec550ba8c07f0e7b90a1fe313fba53500"
 
 ## 다의어 구분
 
-본문에서는 "구분 표기" 열의 말을 쓴다. 단어 자체를 단독으로 쓰지 않는다. 다만 「교차 행」 은 그 뜻을 정한 절을 머리에 두거나 같은 문장에서 링크한 문서 안에서는 단독으로 쓴다. 뜻 칸에 단독 사용 조건을 적은 「소유자」 · 「작성자」 · 「승인」 · 「게시」 · 「공유」 행은 그 조건을 따른다.
+본문에서는 "구분 표기" 열의 말을 쓴다. 단어 자체를 단독으로 쓰지 않는다. 다만 「교차 행」 은 그 뜻을 정한 절을 머리에 두거나 같은 문장에서 링크한 문서 안에서는 단독으로 쓴다. 뜻 칸에 단독 사용 조건을 적은 「소유자」 · 「작성자」 · 「승인」 · 「게시」 · 「공유」 행은 그 조건을 따른다. 「가이드 작성자」 처럼 표에 없는 사람은 앞말을 붙여 쓰고 워크플로우를 설계하는 사람을 두루 가리킬 때는 「워크플로우를 만드는 사람」 으로 쓴다.
 
 | 단어 | 뜻 | 구분 표기 |
 | --- | --- | --- |
@@ -384,5 +384,3 @@ NERV Task `CLE-T-KYPH36` 이 더했다. [WebSocket 연결과 채널 구독](CLE-
 - 「게시」: 마켓플레이스가 먼저 쓰던 말이다. 마켓플레이스의 게시는 누구에게나 공개하는 일이고 템플릿 게시는 고른 워크스페이스에만 보이는 일이라 행을 갈랐다. 쇼핑몰의 「게시판」 은 합성어라 이 행의 제한에 들지 않는다.
 - 「공유」: 먼저 있던 세 뜻은 모두 한 워크스페이스 안의 일이다. 템플릿 공유만 다른 워크스페이스로 넘어간다.
 - 「버전」: 게시 화면과 요청 본문에 게시 버전과 승인 버전 번호가 함께 나온다. 「승인 버전」 은 이미 합성어로만 쓰므로 행을 더하지 않았다.
-
-
