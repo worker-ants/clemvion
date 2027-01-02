@@ -22,12 +22,9 @@
  *
  * 사용 (운영 환경, 컴파일된 dist 산출물 사용):
  *
- *   # 권장: 컨테이너 안에서 npm script 호출 (dry-run / apply 분리)
- *   docker compose exec backend npm run cleanup:queue-jobs           # dry-run
- *   docker compose exec backend npm run cleanup:queue-jobs:apply     # --apply --pause-during-sweep
- *
- *   # 또는 dist 직접 (수동으로 flag 조합이 필요할 때)
- *   node codebase/backend/dist/scripts/cleanup-invalid-queue-jobs.js --apply --pause-during-sweep
+ *   # 컨테이너 안에서 실행한다. 운영 이미지에는 npm · pnpm 이 없어서 node 로 바로 부른다.
+ *   docker compose exec backend node dist/scripts/cleanup-invalid-queue-jobs.js   # dry-run
+ *   docker compose exec backend node dist/scripts/cleanup-invalid-queue-jobs.js --apply --pause-during-sweep
  *
  * 운영 절차:
  *   1) `--pause-during-sweep` 사용 시 스크립트가 sweep 직전 `queue.pause()`,
@@ -46,8 +43,8 @@
  *     Redis 위의 첫 기동은 확인하지 않았다. BullMQ 5 의 `resume()` 은 `wait` 목록을 덮어쓰므로
  *     backend 교체가 끝나기 전에는 이 스크립트를 돌리지 않는다. 롤링 배포보다 backend 를 한 번에
  *     바꾸는 편이 안전하다.
- *   - `npm run cleanup:queue-jobs:apply` 는 `--pause-during-sweep` 를 고정해서 부르므로
- *     위 두 항목은 이 npm script 에도 그대로 걸린다.
+ *   - 위 두 항목은 `--pause-during-sweep` 를 준 실행에 걸린다. 개발 환경용 npm script
+ *     `cleanup:queue-jobs:apply` 도 이 옵션을 고정해서 부르므로 마찬가지다.
  *
  * 마지막 줄에는 grep 친화적인 JSON summary 가 큐별 + 합계로 출력된다 (한 줄씩).
  * 예: `{"queue":"document-embedding","invalid":3,"removed":3,"applied":true}`

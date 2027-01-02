@@ -22,18 +22,27 @@ peer 를 재계산할 일이 없고, 따라서 **이미 lockfile 에 박혀 있�
       (lockfile 이 최신이면 no-op)                                보고 0건
     **lockfile 제거 후** `--lockfile-only --strict-peer-…`        **exit 1, 2건**
 
-즉 **재해소가 일어날 때만** peer 가 계산된다. 마지막 줄이 이 스크립트가 쓰는 트리거다.
+즉 **재해소가 일어날 때만** peer 가 계산된다.
 
-## 이 가드가 답하는 질문 — 정확히 이것 하나다
+## 이 가드가 답하는 질문 둘
 
-> "지금 매니페스트로 **새로 해소하면** 미충족 peer 가 생기는가?"
+1. **새 해소**: lockfile 없이 지금 매니페스트로 새로 해소하면 미충족 peer 가 생기는가?
+2. **기존 해소**: 지금 lockfile 의 버전을 유지한 채 재해소하면 미충족 peer 가 생기는가?
 
-`--frozen-lockfile` 게이트가 답하는 "지금 lockfile 로 설치가 되는가" 와 **다른 질문**이다.
-전자가 넓다 — 누군가 매니페스트를 건드려 재해소가 일어나는 순간 드러날 것을 미리 본다.
+`--frozen-lockfile` 게이트가 답하는 "지금 lockfile 로 설치가 되는가" 와는 다른 질문이다.
 
-**한계를 정직하게 적는다**: 재해소는 lockfile 핀을 무시하고 범위 내 최신을 고른다. 그래서
-우리 lockfile 이 실제로는 고르지 않을 조합이 보고될 수 있다. 그건 오탐이 아니라 **선행
-경고**다 — 다음 매니페스트 변경이 그 조합을 실제로 끌어온다.
+새 해소는 lockfile 핀을 무시하고 범위 안의 최신을 고른다. 그래서 lockfile 에 없는 조합이 보고될 수
+있다. 그것은 선행 경고다. 반대로 lockfile 에 남은 옛 버전의 미충족은 새 해소에 나오지 않는다. 최신
+버전에서 이미 풀렸기 때문이다. 기존 해소가 그쪽을 본다.
+
+2번이 없을 때 놓친 사례(NERV Task `CLE-T-JZN969` · `CLE-T-J54V6S`): #1666 직전 lockfile 에는
+webpack `^5.112.0` 을 요구하는데 5.106.2 가 설치된 미충족이 있었다. dependabot 이 무관한 의존을
+올리자 재해소가 일어나 그 PR 이 실패했고 주간 잡은 그 전까지 이를 알리지 못했다. 2027-01-02 에 그
+lockfile 로 재 보니 기존 해소가 이것을 보고했다.
+
+기존 해소는 lockfile 이 최신이면 아무 일도 하지 않는다. 그래서 사본의 `overrides` 에 트리에 없는
+패키지 이름 하나(`_PROBE_OVERRIDE`)를 더해 재해소를 일으킨다. 패키지를 새로 받지 않고 기존 버전도
+바꾸지 않는다. 재해소가 정말 일어났는지는 사본 lockfile 에 그 이름이 적혔는지로 확인한다.
 
 ## 왜 차단이 아니라 관측인가
 
@@ -43,7 +52,7 @@ peer 를 재계산할 일이 없고, 따라서 **이미 lockfile 에 박혀 있�
 
 ## 왜 baseline 이 있는가 — 없으면 이 잡은 죽은 신호다
 
-착수 시점에 이미 2건이 있다. baseline 없이 돌리면 **첫 주부터 영구 빨간불**이고, 영구
+착수 시점에 이미 2건이 있었다. baseline 없이 돌리면 **첫 주부터 영구 빨간불**이고, 영구
 빨간불은 한 달 안에 아무도 안 본다. 그래서 `ACCEPTED` 에 등재된 것만 통과시키고 **새로
 생긴 것**에서만 실패한다 — `check-pnpm-security-config.py` 의 `EXPECTED_*` 스냅샷 규약과
 같은 형태다.
@@ -51,7 +60,8 @@ peer 를 재계산할 일이 없고, 따라서 **이미 lockfile 에 박혀 있�
 **양방향 fail-closed**: 등재된 항목이 **사라져도** 실패한다. 이 저장소가 반복해 배운 것이
 "막을 대상이 없는 억제는 죽은 설정이고 나중에 진짜 문제를 조용히 덮는다" 이기 때문이다
 (§1 이 `peerDependencyRules` 를 넣었다 되돌린 이유가 정확히 그것). 해소된 항목은 등재에서
-지워야 하고, 이 가드가 그 시점을 알려준다.
+지워야 하고, 이 가드가 그 시점을 알려준다. 두 해소 가운데 **어느 쪽에서도** 나오지 않을 때만
+사라진 것으로 본다. 한쪽에만 나오는 항목이 정상적으로 있기 때문이다.
 """
 from __future__ import annotations
 
@@ -76,7 +86,8 @@ except ImportError:  # pragma: no cover
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# 재해소 사본에 옮기는 루트 파일. lockfile 은 일부러 뺀다 — 없어야 재해소가 일어난다.
+# 재해소 사본에 옮기는 루트 파일. lockfile 은 여기 넣지 않는다. 새 해소에는 없어야 하고 기존 해소에는
+# `_resolve` 가 따로 옮긴다.
 # `.npmrc` 는 pnpm 설정 파일이라 있으면 함께 옮긴다(지금은 node-linker · engine-strict 뿐이고 각
 # 키가 peer 판정을 바꾸는지는 재지 않았다).
 _ROOT_FILES_REQUIRED = ("package.json", "pnpm-workspace.yaml")
@@ -86,8 +97,15 @@ _ROOT_FILES_OPTIONAL = (".npmrc",)
 _UNSUPPORTED_ROOT_FILES = (".pnpmfile.cjs",)
 _UNSUPPORTED_WORKSPACE_KEYS = ("patchedDependencies",)
 
+_LOCKFILE = "pnpm-lock.yaml"
+
+# 기존 해소에서 재해소를 일으키려고 사본의 `overrides` 에 더하는 이름. 트리에 없는 패키지라 버전 선택을
+# 바꾸지 않는다. pnpm 은 overrides 가 lockfile 의 기록과 다르면 재해소하고 그 값을 lockfile 에 적는다.
+_PROBE_OVERRIDE = "clemvion-unmet-peer-probe"
+
 # 재해소가 걸리는 상한. 워크스페이스 12개 · 의존성 ~2,000개 해소가 로컬에서 ~40초였고,
 # CI 러너는 그보다 느리며 레지스트리 지연도 탄다. 넉넉히 준다 — 이 잡은 주간 1회다.
+# 해소가 두 번 돈다. 주간 잡의 `timeout-minutes` 는 이 값의 두 배보다 길어야 이 스크립트의 메시지가 남는다.
 _RESOLVE_TIMEOUT_SEC = 900
 
 _STDERR_PREVIEW = 2000
@@ -100,15 +118,17 @@ _STDERR_PREVIEW = 2000
 # **"그 코드에 도달하지 않는다"** (`pnpm-workspace.yaml` §peer dependency 게이트).
 # 그 수준의 실측 없이 여기 넣지 말 것. 넣으면 이 가드는 그 순간부터 거짓말을 한다.
 ACCEPTED: dict[tuple[str, str], str] = {
-    ("typeorm", "ioredis"): (
-        "typeorm 의 ioredis peer 는 **Redis query cache** 전용인데 이 저장소는 그 기능을 "
-        "켜지 않는다 — 루트 옵션 `codebase/backend/src/database/typeorm-options.ts` 의 "
-        "`buildRootTypeOrmOptions` 에 `cache` 키가 없다(2026-08-28 실측, 2026-10-04 옵션 이동 뒤 재확인). 즉 typeorm 이 ioredis 를 로드하는 "
-        "코드 경로에 **도달하지 않는다**. backend 가 실제로 쓰는 ioredis 는 직접 의존 "
-        "`^6.0.0` 이고 BullMQ·rate limiter·dedup·seq allocator·continuation bus·health "
-        "경로다 — typeorm 과 겹치지 않는 별개 소비자다. "
-        "해제 조건: `buildRootTypeOrmOptions` 에 `cache` 옵션이 생기면 그 즉시 재심사."
+    ("@angular-devkit/core", "chokidar"): (
+        "backend 의 개발 도구 `@nestjs/cli` · `@nestjs/schematics` 가 끌어오는 전이 의존이다. core 22.3 이 "
+        "선택 peer `chokidar` 를 `^6.0.0` 으로 올렸는데 `@nestjs/cli` 는 `5.0.0` 을 정확히 고정한다. core 는 "
+        "chokidar 를 `node/host.js` 의 `watch()` 안에서만 부른다(지연 require). "
+        "`@angular-devkit/schematics` · `schematics-cli` · `@nestjs/schematics` · `@nestjs/cli` 에는 그 호스트의 "
+        "`watch()` 호출이 없다(2027-01-02, 22.2.7 · cli 12 에서 `.watch(` 전수 확인). `nest start --watch` 는 "
+        "`@nestjs/cli` 가 직접 의존하는 chokidar 5 를 쓴다. "
+        "해제 조건: `@nestjs/cli` 가 chokidar 6 으로 올라가면 보고가 사라지고 이 가드가 등재 삭제를 요구한다."
     ),
+    # (묘비) `("typeorm", "ioredis")` 는 2027-01-02 에 지웠다. typeorm 1.1.4 의 peer 범위가
+    # `^5.0.4 || ^6.0.0` 으로 넓어져 미충족이 아니다.
     # (묘비) `("nunjucks", "chokidar")` 는 2026-10-04 에 지웠다. nunjucks 는
     # `@nestjs-modules/mailer` 의 optionalDependencies 로 들어오던 전이 의존이었고, NestJS 12
     # 상향(NERV Task CLE-T-3X627J)에서 mailer 를 걷어 내면서 트리에서 빠졌다.
@@ -215,10 +235,23 @@ def stage_manifests(repo_root: pathlib.Path, dest: pathlib.Path) -> list[str]:
     return sorted(copied)
 
 
-def resolve_fresh(repo_root: pathlib.Path = REPO_ROOT) -> tuple[int, str]:
-    """lockfile 없이 매니페스트만으로 재해소하고 (exit code, 출력) 을 돌려준다.
+def _add_probe(workspace_yaml: pathlib.Path) -> None:
+    """사본 `pnpm-workspace.yaml` 의 `overrides` 에 탐침 이름을 더한다."""
+    data = _read_workspace(workspace_yaml.parent)
+    overrides = data.get("overrides") or {}
+    if not isinstance(overrides, dict):
+        _die("pnpm-workspace.yaml 의 overrides 가 매핑이 아니다. 재해소를 일으킬 수 없다.")
+    data["overrides"] = {**overrides, _PROBE_OVERRIDE: "0.0.0"}
+    workspace_yaml.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
-    **저장소 밖 임시 디렉터리에서 돈다.** 매니페스트만 그곳으로 복사하고(`stage_manifests`)
+
+def _resolve(repo_root: pathlib.Path, *, keep_lockfile: bool) -> tuple[int, str]:
+    """매니페스트 사본에서 재해소하고 (exit code, 출력) 을 돌려준다.
+
+    `keep_lockfile` 이 거짓이면 lockfile 없이(새 해소) 돈다. 참이면 저장소 lockfile 을 함께 옮기고
+    탐침을 더해(기존 해소) 돈다.
+
+    **저장소 밖 임시 디렉터리에서 돈다.** 해소 입력만 그곳으로 복사하고(`stage_manifests`)
     거기서 `pnpm install --lockfile-only` 를 부르므로 저장소의 어떤 파일도 쓰거나 지우지 않는다.
     필요한 것: PATH 의 `pnpm`, PyYAML. 임시 디렉터리는 `tempfile` 기본 위치라 `TMPDIR` 가
     저장소 안을 가리키지 않는다는 전제 위에 있다.
@@ -231,6 +264,13 @@ def resolve_fresh(repo_root: pathlib.Path = REPO_ROOT) -> tuple[int, str]:
     with tempfile.TemporaryDirectory(prefix="unmet-peers-") as tmp:
         work = pathlib.Path(tmp)
         stage_manifests(repo_root, work)
+        lockfile = work / _LOCKFILE
+        if keep_lockfile:
+            source = repo_root / _LOCKFILE
+            if not source.is_file():
+                _die(f"{_LOCKFILE} 이 없다. 기존 해소를 잴 수 없다: {source}")
+            shutil.copy2(source, lockfile)
+            _add_probe(work / "pnpm-workspace.yaml")
         try:
             proc = subprocess.run(
                 ["pnpm", "install", "--lockfile-only", "--strict-peer-dependencies"],
@@ -243,7 +283,32 @@ def resolve_fresh(repo_root: pathlib.Path = REPO_ROOT) -> tuple[int, str]:
             _die("pnpm 을 찾을 수 없다 — PATH 를 확인하라.")
         except subprocess.TimeoutExpired:
             _die(f"재해소가 {_RESOLVE_TIMEOUT_SEC}s 안에 끝나지 않았다.")
-        return proc.returncode, proc.stdout + proc.stderr
+        output = proc.stdout + proc.stderr
+        # 재해소가 일어나지 않으면 pnpm 은 미충족이 있어도 0건 · exit 0 으로 끝난다. 통과로 읽으면 안 된다.
+        # pnpm 은 미충족으로 실패할 때도 lockfile 을 먼저 쓴다(10.34.5 실측).
+        if keep_lockfile and _PROBE_OVERRIDE not in lockfile.read_text(encoding="utf-8"):
+            print(output[-_STDERR_PREVIEW:], file=sys.stderr)
+            _die(
+                "기존 해소에서 재해소가 일어나지 않았다. 사본 lockfile 에 탐침이 없다."
+                f" pnpm 종료 코드 {proc.returncode}."
+            )
+        return proc.returncode, output
+
+
+def _measure(label: str, repo_root: pathlib.Path, *, keep_lockfile: bool) -> set[tuple[str, str]]:
+    """한 번 재해소하고 미충족 집합을 돌려준다. 잴 수 없었으면 멈춘다."""
+    code, output = _resolve(repo_root, keep_lockfile=keep_lockfile)
+    found = parse_unmet(output)
+    # fail-closed — 종료 코드는 미충족을 알리는데 파서가 아무것도 못 뽑았다면, 출력 형태가
+    # 바뀐 것이지 "문제 없음" 이 아니다. 조용히 통과시키면 이 가드는 그 순간부터 무의미하다.
+    if code != 0 and not found:
+        print(output[-_STDERR_PREVIEW:], file=sys.stderr)
+        _die(
+            f"{label}: pnpm 이 비영(非零)으로 끝났는데 미충족 peer 를 하나도 파싱하지 못했다.\n"
+            "  출력 형태가 바뀌었거나(파서 갱신 필요) 재해소 자체가 실패한 것이다.\n"
+            "  위 출력 꼬리를 보고 판단하라 — 통과시키지 않는다."
+        )
+    return found
 
 
 def parse_unmet(output: str) -> set[tuple[str, str]]:
@@ -267,25 +332,22 @@ def parse_unmet(output: str) -> set[tuple[str, str]]:
 
 
 def main() -> int:
-    code, output = resolve_fresh()
-    found = parse_unmet(output)
+    measured = {
+        "새 해소": _measure("새 해소", REPO_ROOT, keep_lockfile=False),
+        "기존 해소": _measure("기존 해소", REPO_ROOT, keep_lockfile=True),
+    }
+    found = set().union(*measured.values())
 
-    # fail-closed — 종료 코드는 미충족을 알리는데 파서가 아무것도 못 뽑았다면, 출력 형태가
-    # 바뀐 것이지 "문제 없음" 이 아니다. 조용히 통과시키면 이 가드는 그 순간부터 무의미하다.
-    if code != 0 and not found:
-        print(output[-_STDERR_PREVIEW:], file=sys.stderr)
-        _die(
-            "pnpm 이 비영(非零)으로 끝났는데 미충족 peer 를 하나도 파싱하지 못했다.\n"
-            "  출력 형태가 바뀌었거나(파서 갱신 필요) 재해소 자체가 실패한 것이다.\n"
-            "  위 출력 꼬리를 보고 판단하라 — 통과시키지 않는다."
-        )
+    def _line(pair: tuple[str, str]) -> str:
+        where = " · ".join(label for label, pairs in measured.items() if pair in pairs)
+        return f"{pair[0]} → {pair[1]} ({where})"
 
     accepted = set(ACCEPTED)
     new = sorted(found - accepted)
     gone = sorted(accepted - found)
 
-    for parent, peer in sorted(found & accepted):
-        print(f"  [수용됨] {parent} → {peer}")
+    for pair in sorted(found & accepted):
+        print(f"  [수용됨] {_line(pair)}")
 
     if not new and not gone:
         print(f"\nOK — 미충족 peer {len(found)}건, 전부 등재된 수용 항목이다.")
@@ -294,8 +356,8 @@ def main() -> int:
     if new:
         print("\nERROR: 등재되지 않은 미충족 peer 가 새로 생겼다.", file=sys.stderr)
         print("  상류 사정일 수 있다 — 고치기 전에 **도달 가능한 코드 경로인지** 먼저 재라.", file=sys.stderr)
-        for parent, peer in new:
-            print(f"    {parent} → {peer}", file=sys.stderr)
+        for pair in new:
+            print(f"    {_line(pair)}", file=sys.stderr)
         print(
             "\n  조치: (1) 해소 가능하면 해소한다. (2) 도달 불가임을 실측했다면\n"
             "  `scripts/check-unmet-peers.py` 의 `ACCEPTED` 에 **근거와 함께** 등재한다.\n"

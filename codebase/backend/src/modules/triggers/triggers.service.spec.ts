@@ -3186,8 +3186,8 @@ describe('TriggersService.rotateBotToken — 6단계 오케스트레이션', () 
    *
    * 이 자리가 셋 중 유일하게 비어 있었다: 다른 두 회전은 `TriggersService — 감사 로깅`
    * describe 에 회귀가 있는데 `rotateBotToken` 만 없었고, 그 결과 **감사 호출을 통째로
-   * 지우는 뮤턴트가 81건 전부 GREEN** 이었다(ai-review `12_22_23` testing CRITICAL —
-   * requirement·security 도 같은 자리를 독립 지적).
+   * 지우는 뮤턴트가 81건 전부 GREEN** 이었다(`review/code/2026/08/11/12_22_23`
+   * testing CRITICAL — requirement·security 도 같은 자리를 독립 지적).
    *
    * 여기 두는 이유는 6단계 mock 이 이미 갖춰진 describe 라서다 — 실패 경로를 실제 단계
    * 실패로 만들 수 있는 유일한 자리다.
@@ -4331,7 +4331,7 @@ describe('TriggersService — 감사 로깅 (trigger.*)', () => {
   /**
    * **위 테스트만으로는 부족하다** — 거기서 던지는 것은 `save()` 앞의 *검증* 예외라,
    * `recordAudit` 를 검증 뒤·저장 앞으로 옮기는 뮤턴트가 그대로 GREEN 으로 산다
-   * (ai-review `12_37_14` testing 이 두 메서드 모두에서 생존을 실측). 그 뮤턴트가 곧
+   * (`review/code/2026/08/11/12_37_14` testing 이 두 메서드 모두에서 생존을 실측). 그 뮤턴트가 곧
    * 원래 잡으려던 결함 — "상태는 안 바뀌었는데 감사에는 회전됐다고 남는다" — 이다.
    *
    * 그래서 실패 지점을 **`save()` 자체**로 옮겨 자매 둘을 같은 자리에서 고정한다.
@@ -4341,7 +4341,8 @@ describe('TriggersService — 감사 로깅 (trigger.*)', () => {
    * 단언이 깨지는 순간 뒤 절반은 실행조차 안 된다 — 뮤테이션을 두 번 따로 돌려야 했던
    * 이유가 그것이고, "자매를 한 자리에 몰아 놓아 하나가 다른 하나를 가린다" 는 이 PR 이
    * 세 번 반복한 형태다. 진단하는 문장만 쓰고 구조는 그대로 두면 다음 사람이 이 파일을
-   * 본떠 같은 함정을 재현한다 (ai-review `12_56_06` maintainability WARNING · testing INFO).
+   * 본떠 같은 함정을 재현한다 (`review/code/2026/08/11/12_56_06` maintainability WARNING ·
+   * testing INFO).
    *
    * 회전 3종 중 `rotateBotToken` 은 6단계 mock 이 필요해 자기 describe 에 따로 있다.
    */
@@ -4554,7 +4555,8 @@ describe('TriggersService — endpoint_path UNIQUE 충돌 계약', () => {
    * (`review/code/2026/09/06/14_59_48` W1).
    *
    * 그 fixture 를 여기서 다시 짜면 `pg-error.spec.ts` 와 두 벌이 된다 — 이 PR 이
-   * 프로덕션에서 막은 중복이 테스트에 재발한다 (`15_52_58` W3). 공유 모듈을 쓴다.
+   * 프로덕션에서 막은 중복이 테스트에 재발한다 (`review/code/2026/09/06/15_52_58` W3).
+   * 공유 모듈을 쓴다.
    */
   const uniqueViolation = makePgUniqueViolation;
 

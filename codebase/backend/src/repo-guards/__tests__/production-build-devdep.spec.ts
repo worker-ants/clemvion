@@ -5,6 +5,7 @@ import { toPosixRelative } from '../../common/__test-utils__/source-scan';
 import {
   collectRuntimeModuleSpecifiers,
   findDevDepLeaks,
+  findExcludedImports,
   packageRootOf,
   resolveBuildFileNames,
 } from './production-build-devdep-guard';
@@ -54,6 +55,14 @@ describe('프로덕션 빌드 devDependency 누출', () => {
   it('빌드 대상 중 devDependency 를 끌어오는 파일이 없다', () => {
     // 어느 파일이 어느 패키지를 끌어오는지 단언 메시지에 드러나야 진단이 된다.
     expect(findDevDepLeaks(backendDir)).toEqual([]);
+  });
+
+  /**
+   * 위 단언은 `tsconfig.build.json` 이 고른 파일만 읽는다. 그 파일이 제외한 경로를 import 하면 `tsc` 가
+   * 그쪽도 컴파일해 `dist` 에 내므로 이 축을 따로 본다(NERV Task `CLE-T-NG37WC`).
+   */
+  it('빌드 대상이 빌드에서 뺀 파일을 import 하지 않는다', () => {
+    expect(findExcludedImports(backendDir)).toEqual([]);
   });
 
   /**
@@ -125,6 +134,65 @@ describe('프로덕션 빌드 devDependency 누출', () => {
 
       expect(findDevDepLeaks(tmp)).toEqual([
         { file: 'src/leaky.ts', pkg: 'typescript' },
+      ]);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  /** 위 단언은 지금 0건이라 탐지가 멎어도 GREEN 이다. 합성 backend 로 형태마다 확인한다. */
+  it('[캐너리] 제외한 파일을 가리키는 import 를 지목한다 (합성 fixture)', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'excluded-import-'));
+    const write = (rel: string, source: string): void => {
+      const file = path.join(tmp, rel);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, source, 'utf8');
+    };
+    try {
+      write(
+        'tsconfig.build.json',
+        JSON.stringify({
+          compilerOptions: { module: 'commonjs', moduleResolution: 'node10' },
+          include: ['src/**/*'],
+          exclude: ['src/shared/testing/**', '**/*spec.ts'],
+        }),
+      );
+      write('src/shared/testing/probe.ts', 'export const probe = 1;');
+      write('src/shared/testing/index.ts', "export * from './probe';");
+      write('src/shared/testing/ambient.d.ts', 'export type A = string;');
+      write('src/helper.ts', 'export const helper = 1;');
+      write(
+        'src/runtime.ts',
+        "import { probe } from './shared/testing/probe';\nexport const a = probe;",
+      );
+      write('src/barrel.ts', "export * from './shared/testing';");
+      write(
+        'src/type-only.ts',
+        "import type { probe } from './shared/testing/probe';\nexport type P = typeof probe;",
+      );
+      write(
+        'src/dynamic.ts',
+        "export const load = () => import('./shared/testing/probe');",
+      );
+      // 대조군 — 빌드 대상끼리의 import, 선언 파일, 패키지. 어느 것도 세지 않는다.
+      write(
+        'src/clean.ts',
+        [
+          "import * as fs from 'node:fs';",
+          "import type { A } from './shared/testing/ambient';",
+          "import { helper } from './helper';",
+          'export const c: [typeof fs, A, number] = [fs, "", helper];',
+        ].join('\n'),
+      );
+
+      const byFile = findExcludedImports(tmp)
+        .map(({ file, target }) => `${file} -> ${target}`)
+        .sort();
+      expect(byFile).toEqual([
+        'src/barrel.ts -> src/shared/testing/index.ts',
+        'src/dynamic.ts -> src/shared/testing/probe.ts',
+        'src/runtime.ts -> src/shared/testing/probe.ts',
+        'src/type-only.ts -> src/shared/testing/probe.ts',
       ]);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });

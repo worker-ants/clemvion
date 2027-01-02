@@ -75,7 +75,11 @@ RUN CI=true pnpm --filter=backend deploy --prod /prod/backend
 # (/app/codebase/backend)은 compose·운영 참조 호환을 위해 그대로 둔다.
 FROM node:26-alpine AS runner
 ENV NODE_ENV=production
-RUN npm install -g corepack@0.36.0 && corepack enable
+# 실행 단계는 node 만 부른다. 베이스 이미지의 npm 을 지워 그 안의 전이 의존(glob · minimatch 등)이 보안 경보에
+# 걸리지 않게 하고 컨테이너 안에서 npm · npx 로 패키지를 받아 실행하지 못하게 한다(NERV Task `CLE-T-TQA0TX`).
+# 마지막 줄은 베이스 이미지가 다른 패키지 매니저를 넣기 시작하면 빌드를 멈춘다.
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
+    && ! command -v npm && ! command -v npx && ! command -v corepack && ! command -v yarn && ! command -v pnpm
 WORKDIR /app/codebase/backend
 COPY --from=deploy --chown=node:node /prod/backend/node_modules ./node_modules
 COPY --from=deploy --chown=node:node /prod/backend/package.json ./package.json

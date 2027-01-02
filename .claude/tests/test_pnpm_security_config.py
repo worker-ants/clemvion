@@ -40,6 +40,8 @@ def _baseline() -> dict:
         "overrides": dict(mod.EXPECTED_OVERRIDES),
         "onlyBuiltDependencies": sorted(mod.EXPECTED_ONLY_BUILT),
         "auditConfig": {"ignoreCves": sorted(mod.EXPECTED_IGNORED_CVES)},
+        "minimumReleaseAge": mod.EXPECTED_MINIMUM_RELEASE_AGE,
+        "minimumReleaseAgeExclude": sorted(mod.EXPECTED_RELEASE_AGE_EXCLUDE),
     }
 
 
@@ -122,6 +124,22 @@ class BaselineComparisonTest(unittest.TestCase):
         )
         self.assert_drift(changed(lambda c: c["auditConfig"]["ignoreCves"].pop(0)), "ignoreCves", cves[0])
 
+    def test_release_age_is_compared(self):
+        expected = BASELINE["minimumReleaseAge"]
+        for label, edit in (
+            ("줄임", lambda c: c.update(minimumReleaseAge=expected - 1)),
+            ("늘림", lambda c: c.update(minimumReleaseAge=expected + 1)),
+            ("없음", lambda c: c.pop("minimumReleaseAge")),
+        ):
+            with self.subTest(label):
+                self.assert_drift(changed(edit), "[minimumReleaseAge]", f"기대 {expected}")
+
+    def test_release_age_exclude_is_compared(self):
+        self.assert_drift(
+            changed(lambda c: c["minimumReleaseAgeExclude"].append("evil@1.0.0")),
+            "minimumReleaseAgeExclude", "evil@1.0.0",
+        )
+
     def test_absent_lists_count_as_empty(self):
         """목록의 키가 없거나 값이 비면 pnpm 은 빈 목록으로 읽는다. 대조에서 사라진 항목으로 나온다."""
         for config in (
@@ -187,6 +205,14 @@ class UndecidableTest(unittest.TestCase):
             run_config(changed(lambda c: c.update(auditConfig={"ignoreCves": dict.fromkeys(cves, "")}))),
             "`auditConfig.ignoreCves`",
         )
+
+    def test_release_age_is_not_an_integer(self):
+        """`1440` 을 따옴표로 감싸거나 `true` 로 적으면 값을 비교하기 전에 멈춘다."""
+        for value in ("1440", True, [1440]):
+            with self.subTest(value=value):
+                self.assert_undecidable(
+                    run_config(changed(lambda c: c.update(minimumReleaseAge=value))), "`minimumReleaseAge`"
+                )
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@
 
 ## 왜 필요한가 — 테스트 코드는 어떤 게이트에서도 타입체크되지 않는다
 
-`nest build` 는 `tsconfig.build.json` 을 쓰고 그 파일이 `test/`·`**/*spec.ts` 를
+`nest build` 는 `tsconfig.build.json` 을 쓰고 그 파일이 `test/`·`**/*.spec.ts` 를
 **exclude** 한다. jest 는 `ts-jest`/babel 경로라 타입을 **strip** 한다. 그래서
 `*.spec.ts` 의 타입 오류는 로컬에서도 CI 에서도 아무도 보지 못한다.
 

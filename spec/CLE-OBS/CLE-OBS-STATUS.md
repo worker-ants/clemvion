@@ -2,19 +2,19 @@
 id: "CLE-OBS-STATUS"
 title: "시스템 상태"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-SYSSTAT-001", "REQ-SYSSTAT-002", "REQ-SYSSTAT-003", "REQ-SYSSTAT-004", "REQ-SYSSTAT-005", "REQ-SYSSTAT-006", "REQ-SYSSTAT-007", "REQ-SYSSTAT-008", "REQ-SYSSTAT-009", "REQ-SYSSTAT-010", "REQ-SYSSTAT-011", "REQ-SYSSTAT-012", "REQ-SYSSTAT-013", "REQ-SYSSTAT-014", "REQ-SYSSTAT-015", "REQ-SYSSTAT-016", "REQ-SYSSTAT-017", "REQ-SYSSTAT-018", "REQ-SYSSTAT-019", "REQ-SYSSTAT-020", "REQ-SYSSTAT-021", "REQ-SYSSTAT-022", "REQ-SYSSTAT-023", "REQ-SYSSTAT-024", "REQ-SYSSTAT-025"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "c85c9b25645a7dea0c51c7742491cc8aa857885967036c4a38a1aa61208e4b46"
+content_hash: "222187e47511f479ca03ee944433df151a708e8aed10c0cb159b88721557652a"
 read_as: "approved_fallback"
-task: "CLE-T-9DF775"
+task: "CLE-T-PM413Z"
 source_paths: ["spec/2-navigation/15-system-status.md", "spec/2-navigation/_product-overview.md", "spec/5-system/16-system-status-api.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "5b3ef81c8745a83910564cb44d922fcc749fdffcdb63c327f3d8cf256b580e45"
-etag: "sha256-0f9ad9f8ba0197c3e0f8e4329a8589d2bdafa504fd95e16b90989d9b0cebb138"
+mirror_sha256: "a9a94f2c38eb58eb499c3f30baecd57dcc1046f3ec0a2af2c6b293150bc0de60"
+etag: "sha256-50759ca005bcaf2c559346b300f10ed6b2d6d73ebac837088aae367783666cd8"
 ---
 > 구현 상태: 부분 구현(`agent-memory-extraction` 모니터링 미등재) · 원문: `spec/2-navigation/15-system-status.md`, `spec/5-system/16-system-status-api.md`, `spec/2-navigation/_product-overview.md` (§3.9), `spec/data-flow/9-observability.md` (§1.4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -29,7 +29,7 @@ etag: "sha256-0f9ad9f8ba0197c3e0f8e4329a8589d2bdafa504fd95e16b90989d9b0cebb138"
 - 큐 목록(카탈로그)과 각 큐가 하는 일: [비동기 큐와 Redis 키 목록](../CLE-PLAT/CLE-PLAT-QUEUE.md)
 - 의존성 점검 API(`/api/health`, `/api/health/live`)와 그 어휘: [로깅과 헬스 체크](CLE-OBS-LOGGING.md)
 - 실행 통계: [통계](CLE-OBS-STATS.md)
-- 역할별 권한 매트릭스: [워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md)
+- 역할별 권한 매트릭스: [워크스페이스와 멤버 — 멤버 관리와 역할](../CLE-ACCT/CLE-ACCT-WS-MEMBER.md#권한-매트릭스)
 - 워크스페이스 스코핑과 시스템 전역 API 예외 규약: [HTTP API 규약](../CLE-API/CLE-API-CONV.md)
 
 ## 요구사항
@@ -68,13 +68,13 @@ etag: "sha256-0f9ad9f8ba0197c3e0f8e4329a8589d2bdafa504fd95e16b90989d9b0cebb138"
 | 안내 배너 | 머리 아래 | 시스템 전역 상태이고 특정 워크스페이스나 사용자 기준이 아니라는 안내(`systemStatus.systemWideBanner`, 정보 톤) | 항상 보인다 |
 | 종합 상태 헤더 | 배너 아래 | 종합 신호등과 텍스트, 주 배지 "최근 N분 실패", 부 배지 "누적 보관" | 읽기 전용. N 은 응답의 `failedWindowMinutes`(기본 60) |
 | 큐 그룹 섹션 | 헤더 아래 | 실행, 지식 저장소, 알림·통합, 스케줄·시스템 네 그룹. 그룹마다 큐 카드를 나열한다 | 읽기 전용 |
-| 큐 카드 | 그룹 섹션 안 | 큐 이름, 건강도 표시(pill), 대기·처리 중·지연 카운트, 실패(최근)와 누적 보관, 포화도 게이지 | 누르지 않는다(상세 없음) |
+| 큐 카드 | 그룹 섹션 안 | 큐 이름, 건강도 표시(pill), 대기·처리 중·지연(`delayed`) job 수, 실패(최근)와 누적 보관, 포화도 게이지 | 누르지 않는다(상세 없음) |
 
 "알림·통합" 그룹의 알림은 인앱 알림이 아니라 External Interaction API(EIA) 알림 웹훅 큐다.
 
 ### 종합 상태 헤더
 
-- `overall` 을 신호등과 텍스트로 보인다. `healthy` 는 🟢 "시스템 정상", `degraded` 는 🟡 "일부 지연", `down` 은 🔴 "점검 필요" 다. `down` 라벨의 뉘앙스는 정의가 갈린다. [미결 사항](#미결-사항) 참조.
+- `overall` 을 신호등과 텍스트로 보인다. `healthy` 는 🟢 "시스템 정상", `degraded` 는 🟡 "일부 지연", `down` 은 🔴 "점검 필요" 다. `down` 라벨에 "(추정)" 을 붙일지는 정하지 않았다([미결 사항](#미결-사항)).
 - 실패 배지는 둘이다. `totalRecentFailed`(최근 윈도우 실패 합계)가 주 배지이고 0 보다 크면 강조한다. `totalFailed`(누적 보관)가 부 배지다. 주 배지 라벨에는 `failedWindowMinutes` 를 넣는다("최근 N분 실패").
 - 집계 `recentFailedCapped` 가 참이면 `totalRecentFailed` 를 "N+" 로 보인다.
 
@@ -131,7 +131,7 @@ etag: "sha256-0f9ad9f8ba0197c3e0f8e4329a8589d2bdafa504fd95e16b90989d9b0cebb138"
 | `webchat-idle-reaper` | system | 1 | 정기 작업(1분). 버려진 위젯 세션을 거두는 마지막 안전장치라 `system` 그룹이다 |
 | `sop-approval-reconcile` | system | 1 | 정기 작업(1분). [승인 요청 정리](../CLE-SOP/CLE-SOP-APPROVAL-DATA.md#정리-작업) |
 | `chat-channel-token-rotator` | system | 1 | 정기 작업 |
-| `integration-expiry-scanner` | system | 1 | 정기 작업. 반복 작업 4종이다: 매일 `0 0 * * *` UTC 3종(`connected-expiry`·`pending-install-ttl`·`usage-log-prune`)과 6시간마다 `0 */6 * * *` UTC 1종(`cafe24-background-refresh`). 각 작업이 하는 일은 [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md) 이 정한다 |
+| `integration-expiry-scanner` | system | 1 | 정기 작업 4종을 함께 돌린다: 매일 `0 0 * * *` UTC 3종(`connected-expiry`·`pending-install-ttl`·`usage-log-prune`)과 6시간마다 `0 */6 * * *` UTC 1종(`cafe24-background-refresh`). 각 작업이 하는 일은 [통합 상태와 만료 알림](../CLE-INT/CLE-INT-STATUS.md) 이 정한다 |
 | `alerts-evaluator` | system | 1 | 정기 작업(5분). 알림 규칙 평가([알림](CLE-OBS-NOTIFY.md)) |
 
 - 코드의 worker 옵션에 동시 처리 수가 없는 큐는 BullMQ 기본값 1 로 본다.
@@ -144,7 +144,7 @@ etag: "sha256-0f9ad9f8ba0197c3e0f8e4329a8589d2bdafa504fd95e16b90989d9b0cebb138"
 - 인증: JWT(`@ApiBearerAuth('access-token')`). **관리자 역할 가드가 없다.** 집계 카운트만 돌려주므로 워크스페이스와 사용자를 알아낼 수 없다([보안](#보안)).
 - 워크스페이스 스코핑 예외: 시스템 전역 상태를 돌려주므로 `X-Workspace-Id` 스코핑을 적용하지 않는다. 헤더가 와도 무시한다. 응답은 모든 워크스페이스를 가로지른 합산값이다([HTTP API 규약](../CLE-API/CLE-API-CONV.md)).
   - 이 예외는 컨트롤러와 핸들러에 `@Roles()` · `@WorkspaceId()` · `@WorkspaceParam(...)` 을 하나도 붙이지 않는다는 전제에 기댄다. 가드가 어떤 라우트에서 헤더를 검사하는지는 [API 인가](../CLE-ACCT/CLE-ACCT-WS-AUTHZ.md#멤버십-검증은-가드가-무조건-한다) 가 정한다.
-  - `@Roles()` 나 `@WorkspaceId()` 를 붙이면 프런트엔드가 모든 요청에 붙이는 `X-Workspace-Id` 때문에 이 화면이 워크스페이스 멤버십과 헤더 형식에 묶여 실패할 수 있다.
+  - `@Roles()` 나 `@WorkspaceId()` 를 붙이면 프론트엔드가 모든 요청에 붙이는 `X-Workspace-Id` 때문에 이 화면이 워크스페이스 멤버십과 헤더 형식에 묶여 실패할 수 있다.
 - 응답: `{ data: SystemStatusOverviewDto }`. 전역 `TransformInterceptor` 의 응답 봉투를 따른다.
 
 ```ts
@@ -224,7 +224,7 @@ flowchart TD
 ## 보안
 
 - 응답에는 전역 합산 정수 카운트만 들어가고 job id, payload, 워크플로우·실행·워크스페이스 식별자가 없다. 그래서 특정 워크스페이스나 사용자의 데이터를 알아낼 수 없다.
-- 그래서 모든 로그인 사용자에게 보여도 된다. [사용자 가이드](../CLE-UI/CLE-UI-GUIDE.md) 메뉴가 역할과 상관없이 모두에게 보이는 것과 같은 노출 모델이다. 권한 매트릭스에서도 모든 역할이 읽기만 한다([워크스페이스와 멤버](../CLE-ACCT/CLE-ACCT-WS.md)).
+- 그래서 모든 로그인 사용자에게 보여도 된다. [사용자 가이드](../CLE-UI/CLE-UI-GUIDE.md) 메뉴가 역할과 상관없이 모두에게 보이는 것과 같은 노출 모델이다. 권한 매트릭스에서도 모든 역할이 읽기만 한다([워크스페이스와 멤버 — 멤버 관리와 역할](../CLE-ACCT/CLE-ACCT-WS-MEMBER.md#권한-매트릭스)).
 
 ## 데이터 흐름
 
@@ -239,7 +239,7 @@ flowchart LR
 
 ## 미결 사항
 
-- **`down` 라벨의 추정 뉘앙스**: API 원문은 워커 미가동 휴리스틱(판정 2번)이 오탐할 수 있으므로 화면이 "점검 필요(추정)" 뉘앙스로 표기하고 단정하지 않는다고 적는다. 화면 원문과 현재 화면 문구 사전(`systemStatus.ts` 의 `down: "점검 필요"`)은 "점검 필요" 로 단정한다. 라벨에 "(추정)" 을 붙일지, 지금 라벨을 유지할지 결정이 필요하다.
+- **`down` 라벨의 추정 뉘앙스**: 워커 미가동 휴리스틱(판정 2번)은 오탐할 수 있는데 화면 문구(`systemStatus.ts` 의 `down`)는 "점검 필요" 로 단정한다. 라벨에 "(추정)" 을 붙일지 지금 라벨을 유지할지 결정이 필요하다.
 
 ## 구현 위치
 
@@ -292,11 +292,11 @@ BullMQ 6.0.0 은 paused job 상태를 없앴다. 큐를 일시 정지해도 job 
 
 이 합성은 이 API 응답에만 건다. 큐 깊이 지표 `clemvion.queue.depth` 는 라이브러리가 센 값을 그대로 관측해 일시 정지된 큐의 대기 job 이 `state=waiting` 에 들어가고 `paused` 라벨이 없다([로깅과 헬스 체크](CLE-OBS-LOGGING.md)). 큐 정지는 이 API 의 `isPaused` 와 건강도 `down` 이 알린다. 지표까지 합성하지 않은 것은 큐를 일시 정지하는 코드가 지식 저장소 큐의 정리 스크립트 하나뿐이라 지표가 보는 실행 큐와 겹치지 않기 때문이다. 지표 대상에 일시 정지될 수 있는 큐를 더하면 이 결정을 다시 본다.
 
-BullMQ 5 에서 일시 정지된 채 올라온 큐의 job 은 옛 `paused` 목록에 남아 `resume()` 전까지 `waiting`·`paused` 어느 쪽에도 나타나지 않는다. 업그레이드 절차의 문제라 응답 규칙은 이 경우를 따로 다루지 않는다.
+BullMQ 5 에서 일시 정지된 채 올라온 큐의 job 은 옛 `paused` 목록에 남아 `resume()` 전까지 `waiting`·`paused` 어느 쪽에도 나타나지 않는다. 업그레이드 절차의 문제라 응답 규칙은 이 경우를 따로 다루지 않는다. 배포 전에 확인할 것은 `codebase/backend/src/scripts/cleanup-invalid-queue-jobs.ts` 머리 주석의 「배포 전 확인」에 있다.
 
 ### 잘못된 환경 변수는 기본값으로 대신한다
 
-임계값 · 윈도우 · 스캔 상한 환경 변수에 음수, 0, 숫자가 아닌 값이 들어오면 표의 기본값을 쓴다. 2026-10-08 의 코드는 음수 임계값을 그대로 써서 모든 큐가 `degraded` 가 됐고 윈도우와 스캔 상한은 음수를 1 로 올렸다. 스펙을 «최소 1» 로 고치는 안과 코드를 이 규칙에 맞추는 안 가운데 사람이 뒤의 것을 골랐다. 앞의 안은 잘못된 설정에 기본값 대신 1 을 쓰게 된다.
+임계값 · 윈도우 · 스캔 상한 환경 변수에 음수, 0, 숫자가 아닌 값이 들어오면 표의 기본값을 쓴다. 음수 임계값을 그대로 쓰면 모든 큐가 `degraded` 가 된다. 잘못된 값을 1 로 올리는 안은 택하지 않았다. 잘못 적은 설정이 기본값 대신 1 로 동작하게 된다.
 
 무한대도 잘못된 값으로 본다. `Infinity` 는 JSON 에서 `null` 이 되어 `failedWindowMinutes` 의 "최근 N분" 라벨이 깨지고, 임계값이면 판정이 꺼지며, 스캔 상한이면 실패 집합을 끝까지 훑는다. 이 스펙은 판정을 끄거나 상한을 푸는 해제 값을 정하지 않았다. [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md) 의 `EXECUTION_MAX_ACTIVE_RUNNING_MS` 가 `0` 을 무제한으로 받는 것과 다르다. 큰 유한값은 막지 않으므로 이 규칙이 「[실패 지표를 최근 윈도우와 누적 보관으로 나눈다](#실패-지표를-최근-윈도우와-누적-보관으로-나눈다)」 의 비용 상한을 보장하지는 않는다. 스캔 상한의 크기는 운영자가 정한다. 스캔 상한은 `getFailed()` 의 index 로 쓰는 개수라서 정수가 아닌 값도 잘못된 값으로 본다.
 
