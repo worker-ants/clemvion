@@ -2,19 +2,19 @@
 id: "CLE-INT-MCP-DRYRUN"
 title: "MCP 클라이언트 — dry-run 재실행"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MCP"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MCP"]
 area: "CLE-INT"
-content_hash: "87d890d6a9a1c29a962784641848d2aa038c6886bf56f97f2e580fcb6c8845dc"
+content_hash: "6e02361d542b73e29ae6589de168888c31022eb2deaa013a463a6c1f45e37026"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-652X3A"
 source_paths: []
-mirror_sha256: "c2eb361775ff832d7489751b983acc1ab8d426ab19cbfac1e9e773a0814d5eef"
-etag: "sha256-5eb6bb437596ed19127b4a4a9d5b3d357ef005ab00da7f68846e680ba1ccad0c"
+mirror_sha256: "56bd6f6b58454db75258578a683be6c5135cccd3d10a649f543c0ea04539ffa9"
+etag: "sha256-f75397e11866c939c61f5e160f9cfd52c6ab246d2a6166678f05be84d40d1de6"
 ---
 ## 개요
 
@@ -80,7 +80,7 @@ etag: "sha256-5eb6bb437596ed19127b4a4a9d5b3d357ef005ab00da7f68846e680ba1ccad0c"
 
 ## 확인 순서
 
-dry-run 여부와 부수효과 판정은 외부로 보내기 바로 앞에서 확인한다. 그 앞의 확인에서 걸린 호출은 dry-run 재실행에서도 평소와 같은 에러 결과를 돌려준다. 부수효과가 없다고 판정된 GET 내부 MCP 브리지 operation 은 평소처럼 부르므로 호출 단계 실패도 평소처럼 보고한다. 인증 실패를 받으면 통합 상태도 평소처럼 바뀐다. 만료 1분 전 토큰의 미리 갱신, 401 의 토큰 갱신과 한 번 재시도, 403 의 `error(auth_failed | insufficient_scope)` 전환과 조치 필요 알림이 모두 그대로다([인증 실패 상태 전환](CLE-INT-MCP-ERROR.md#인증-실패-상태-전환)). 노드 dry-run 의 GET 과 같다. 2026-11-13 에 이대로 두기로 정했다([Rationale](#dry-run-에서도-도구-목록-구성과-인증-처리는-평소처럼-한다)).
+dry-run 여부와 부수효과 판정은 외부로 보내기 바로 앞에서 확인한다. 내부 MCP 브리지의 판정은 [통합 operation 실행 층](../CLE-NODE-INT/CLE-NODE-INT-COMMON-OPS.md)이 한다. 브리지는 입력 검증을 통과한 호출에 `shouldMock()` 을 묻고, 모의 응답으로 대신하지 않을 때만 통합의 연결 상태를 확인하고 보낸다. 그 앞의 확인에서 걸린 호출은 dry-run 재실행에서도 평소와 같은 에러 결과를 돌려준다. 부수효과가 없다고 판정된 GET 내부 MCP 브리지 operation 은 평소처럼 부르므로 호출 단계 실패도 평소처럼 보고한다. 인증 실패를 받으면 통합 상태도 평소처럼 바뀐다. 만료 1분 전 토큰의 미리 갱신, 401 의 토큰 갱신과 한 번 재시도, 403 의 `error(auth_failed | insufficient_scope)` 전환과 조치 필요 알림이 모두 그대로다([인증 실패 상태 전환](CLE-INT-MCP-ERROR.md#인증-실패-상태-전환)). 노드 dry-run 의 GET 과 같다. 2026-11-13 에 이대로 두기로 정했다([Rationale](#dry-run-에서도-도구-목록-구성과-인증-처리는-평소처럼-한다)).
 
 - 외부 MCP: 활성 세션이 없거나 노출하지 않은 도구 이름이면 `MCP_UNKNOWN_TOOL`, 인자 JSON 파싱에 실패하면 `INVALID_TOOL_ARGUMENTS` 다. 인자가 서버의 `inputSchema` 에 맞는지는 확인하지 않고 건너뛴다.
 - Cafe24: 모르는 operation 이면 `CAFE24_UNKNOWN_OPERATION`, 필수 필드가 빠졌거나 제약을 어기면 `CAFE24_MISSING_FIELDS` 다.
@@ -96,7 +96,7 @@ dry-run 여부와 부수효과 판정은 외부로 보내기 바로 앞에서 �
 
 ## dry-run 여부 전달
 
-dry-run 여부는 도구 프로바이더 실행 문맥의 `ProviderExecCtx.dryRun` 으로 들어온다. 턴마다 이 값을 어디서 구하는지는 [재실행 §LLM 호출](../CLE-EXEC/CLE-EXEC-RERUN.md#llm-호출) 의 요구사항과 「dry-run 여부를 넘기는 길」 표가 정한다. 이 문서는 값의 출처를 따로 정하지 않는다.
+dry-run 여부는 도구 프로바이더 실행 문맥의 `ProviderExecCtx.dryRun` 으로 들어온다. 턴마다 이 값을 어디서 구하는지는 [재실행 §LLM 호출](../CLE-EXEC/CLE-EXEC-RERUN.md#llm-호출) 의 요구사항과 「dry-run 여부를 넘기는 길」 표가 정한다. 이 문서는 값의 출처를 따로 정하지 않는다. 내부 MCP 브리지는 이 값이 참이면 실행 층에 `dryRun: 'writes'` 를, 아니면 `'off'` 를 넘긴다.
 
 도구 목록 구성 문맥(`ProviderBuildCtx`)에는 이 값을 두지 않는다. 도구 목록 구성 단계는 dry-run 여부와 상관없이 같게 돈다([도구 목록 구성 단계](#도구-목록-구성-단계)).
 

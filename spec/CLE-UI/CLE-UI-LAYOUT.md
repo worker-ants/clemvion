@@ -2,19 +2,19 @@
 id: "CLE-UI-LAYOUT"
 title: "레이아웃과 내비게이션"
 type: "feature"
-version: 8
+version: 9
 status: "approved"
 requirements: ["REQ-LAYOUT-001", "REQ-LAYOUT-002", "REQ-LAYOUT-003", "REQ-LAYOUT-004", "REQ-LAYOUT-005", "REQ-LAYOUT-006", "REQ-LAYOUT-007", "REQ-LAYOUT-008", "REQ-LAYOUT-009", "REQ-LAYOUT-010", "REQ-LAYOUT-011", "REQ-LAYOUT-012", "REQ-LAYOUT-013", "REQ-LAYOUT-014", "REQ-LAYOUT-015", "REQ-LAYOUT-016", "REQ-LAYOUT-017", "REQ-LAYOUT-018", "REQ-LAYOUT-019", "REQ-LAYOUT-020", "REQ-LAYOUT-021", "REQ-LAYOUT-022", "REQ-LAYOUT-023", "REQ-LAYOUT-024", "REQ-LAYOUT-025", "REQ-LAYOUT-026", "REQ-LAYOUT-027", "REQ-LAYOUT-028", "REQ-LAYOUT-029", "REQ-LAYOUT-030", "REQ-LAYOUT-031", "REQ-LAYOUT-032", "REQ-LAYOUT-033", "REQ-LAYOUT-034", "REQ-LAYOUT-035", "REQ-LAYOUT-036", "REQ-LAYOUT-037", "REQ-LAYOUT-038", "REQ-LAYOUT-039", "REQ-LAYOUT-040", "REQ-LAYOUT-041", "REQ-LAYOUT-042", "REQ-LAYOUT-043", "REQ-LAYOUT-044", "REQ-LAYOUT-045"]
 basis_superseded: false
 parent: "CLE-UI"
 ancestors: ["CLE-VISION", "CLE-UI"]
 area: "CLE-UI"
-content_hash: "2ad8058cbc38e31bc76da6078476f538254516323e47f2fdb2861d1cc8a8da4c"
-read_as: "approved"
-task: null
+content_hash: "3add5e74599079c0285f5c0a50f7ac52b6ec98a762b615850b49f30801dbae6c"
+read_as: "approved_fallback"
+task: "CLE-T-652X3A"
 source_paths: ["spec/0-overview.md", "spec/2-navigation/_layout.md", "spec/2-navigation/_product-overview.md"]
-mirror_sha256: "8ddf7bfbd1874e2d2a0a2d20b7dda615c29681f71656b9b2830ccd428cd997aa"
-etag: "sha256-b4f628ddb444374810e63757165f087c19ddf9e3a37c60d7f2b62e072a478804"
+mirror_sha256: "bfe921e39bfc19f02d8877075a316fa933a23e2281a569168ba12226a3c0f158"
+etag: "sha256-2917a859d8b9e86e74ee470b9362a672f089e4f38995e1cbd297b37ab957f960"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/_layout.md` (§1 레이아웃 구조, §2 사이드바, §4 메인 컨텐츠 영역, §5 공통 헤더, Rationale), `spec/2-navigation/_product-overview.md` (§1 개요, §2 내비게이션 구조), `spec/0-overview.md` (§3 공통 UI 패턴, Rationale «Inline Alert 의 위치») · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -208,7 +208,7 @@ etag: "sha256-b4f628ddb444374810e63757165f087c19ddf9e3a37c60d7f2b62e072a478804"
 
 ### 인라인 안내
 
-사용자가 외부 작업을 하는 동안 안내를 계속 봐야 할 때 쓴다. 외부 작업의 예는 Cafe24 Developers 콘솔에서 권한 켜기, 본사 승인 신청, 외부 시스템 키 교체, 이메일 인증이다. 모달·대화상자와 달리 닫혀도 사라지지 않아, 사용자가 화면을 떠나지 않고 외부 작업과 안내를 함께 볼 수 있다.
+사용자가 외부 작업을 하는 동안 안내를 계속 봐야 할 때 쓴다. 외부 작업의 예는 Cafe24 Developers 콘솔에서 권한 켜기, 별도 승인 신청, 외부 시스템 키 교체, 이메일 인증이다. 모달·대화상자와 달리 닫혀도 사라지지 않아, 사용자가 화면을 떠나지 않고 외부 작업과 안내를 함께 볼 수 있다.
 
 - **톤**: info(파랑)·warning(amber)·error(빨강) 세 단계. 긴급도를 뜻한다. 뜻이 다른 두 안내가 한 화면에 함께 있으면 톤으로 바로 구분된다. 단순 상태 표시는 배지가 맡고, 인라인 안내는 "사용자가 다음에 무엇을 해야 하는가" 가 본문일 때 쓴다.
 - **토스트와의 역할 분리**: 안내는 본문, 토스트는 도착 신호다. 응답이 왔다는 사실은 토스트가 한 번 알리고, 무엇을 해야 하는지는 안내가 계속 보인다. 둘은 서로를 대신하지 않는다. 외부 작업 안내를 토스트만으로 처리하면 사용자가 다른 화면으로 넘어가는 순간 사라져 맥락이 끊긴다.

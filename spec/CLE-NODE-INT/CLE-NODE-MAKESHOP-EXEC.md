@@ -2,19 +2,19 @@
 id: "CLE-NODE-MAKESHOP-EXEC"
 title: "MakeShop 노드 — 실행 로직"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-MAKESHOP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-MAKESHOP"]
 area: "CLE-NODE-INT"
-content_hash: "17ec42d79672269be783c97bf919d922df4ca093bae9417e5073008ab743536a"
+content_hash: "96a632a559b34882f84f516875ba206f960092caea5bda52825bb23ea42c1e31"
 read_as: "approved_fallback"
-task: "CLE-T-XZ601P"
+task: "CLE-T-652X3A"
 source_paths: []
-mirror_sha256: "8944cb1cedb66245f18b5ffb04e63ff3fc446a5c8c2cc953e50121ea3f6a4d53"
-etag: "sha256-2d6e7c8f4035268d190deefe3daa0e4aee56e7aba49e4e4c6d645599ca6ae3ef"
+mirror_sha256: "5f16cb5eab89f566b0a395d27e666af947f4243902c86015efb0298f04f45330"
+etag: "sha256-8b3bc2f74b798defbe0b92dd11b4d30140cbdde167a9edb9cdea6741794892da"
 ---
 ## 개요
 
@@ -98,7 +98,7 @@ etag: "sha256-2d6e7c8f4035268d190deefe3daa0e4aee56e7aba49e4e4c6d645599ca6ae3ef"
 
 [Cafe24 노드](CLE-NODE-CAFE24.md#dry-run)와 같은 규칙이고 판정 기준은 [재실행 §부수효과 판정](../CLE-EXEC/CLE-EXEC-RERUN.md#부수효과-판정)이다. operation `method` 가 GET 이 아니면 dry-run 에서 외부 상태 변경을 막으려고 모의 출력으로 끝낸다. MakeShop Shop API 는 GET · POST 만 쓰므로 POST 가 대상이다. 읽기 의도인 POST(예: `post-cpik_member-check` 회원 연동 확인)도 메서드로 판정해 모의 출력으로 끝난다. 메서드는 GET 인데 상태를 바꾸는 operation 은 예외 목록(`MAKESHOP_STATE_CHANGING_GET_OPERATION_IDS`)에 올려 모의 출력으로 끝낸다. 지금은 `get-cart_free_config-update`(카트프리 설정 변경) 하나다. 나머지 GET 은 그대로 부른다.
 
-노드 핸들러와 내부 MCP 브리지는 벤더 판정 함수 `isMakeshopDryRunMocked` 하나만 부른다. 이 함수가 공통 판정 `isDryRunMockedOperation` 에 예외 목록 `MAKESHOP_STATE_CHANGING_GET_OPERATION_IDS` 를 넘긴다. 단위 테스트(`dry-run-state-changing-get.spec.ts`)가 예외 목록이 낡지 않았는지 점검한다. 이름에 쓰기 낱말이 든 GET 은 예외 목록이나 확인한 조회 목록에, `scopeType` 이 write 인 GET 은 예외 목록에 있어야 통과한다. `scopeType` 은 이 테스트가 후보를 잡는 신호로만 쓰고 판정에는 쓰지 않는다. 같은 테스트가 호출 지점이 벤더 판정 함수를 거치는지도 소스로 확인한다.
+노드와 내부 MCP 브리지는 [통합 operation 실행 층](CLE-NODE-INT-COMMON-OPS.md)의 `shouldMock()` 으로 판정하고, 실행 층 어댑터가 벤더 판정 함수 `isMakeshopDryRunMocked` 를 부른다. 이 함수가 공통 판정 `isDryRunMockedOperation` 에 예외 목록 `MAKESHOP_STATE_CHANGING_GET_OPERATION_IDS` 를 넘긴다. 단위 테스트(`dry-run-state-changing-get.spec.ts`)가 예외 목록이 낡지 않았는지 점검한다. 이름에 쓰기 낱말이 든 GET 은 예외 목록이나 확인한 조회 목록에, `scopeType` 이 write 인 GET 은 예외 목록에 있어야 통과한다. `scopeType` 은 이 테스트가 후보를 잡는 신호로만 쓰고 판정에는 쓰지 않는다. 같은 테스트가 호출 지점이 벤더 판정 함수를 거치는지도 소스로 확인한다.
 
 모의 출력은 실행 로직 1단계 직후, 필수 필드 · 페이지네이션 검증과 통합 자격 증명 해소보다 먼저 `success` 포트로 끝난다. `output` 에는 응답 대신 `_dryRun: true` · `skippedReason` · `wouldHaveCalled`(`kind: 'makeshop'` 와 `operation` · `method` · `resource`)가 들고 `meta` 는 `statusCode: 0` · `durationMs` 다. 2xx 응답과 달리 `statusCode` 가 0 이다. 모의 출력으로 끝낸 경우에는 외부 호출이 없었으므로 활동 로그를 남기지 않는다. [통합 노드 공통](CLE-NODE-INT-COMMON.md) 6단계의 «성공·실패와 관계없이 `logUsage` 를 부른다» 는 외부 호출이 나간 경우를 말한다.
 

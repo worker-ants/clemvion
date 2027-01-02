@@ -2,19 +2,19 @@
 id: "CLE-NODE-INT-COMMON"
 title: "통합 노드 공통"
 type: "convention"
-version: 30
+version: 31
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "4fbb5dfe19fa5e2010692ba94b4c2539241e451eb5ed8fcd290e654cb1b7d7f4"
+content_hash: "887f39e1a45cc5b84eea39b421ea04b71dfdbd01d68dcf26b6cde994e51a2d0f"
 read_as: "approved_fallback"
-task: "CLE-T-BR5WZN"
+task: "CLE-T-652X3A"
 source_paths: ["spec/4-nodes/4-integration/0-common.md", "spec/4-nodes/_product-overview.md", "spec/5-system/4-execution-engine.md"]
-mirror_sha256: "dd36d7b5dabb5f66679325606247d1dfe7f7612e63f980f98d69a13076e06f40"
-etag: "sha256-dc28c15cc84daa8a5c1b741e9c89980e1e3e2813ab0810352b61b8b1c76b6279"
+mirror_sha256: "502bad5673845b73507df1251637b0ea62c71510ebdb7c0ebcf5fced869ce0e9"
+etag: "sha256-952c1a4f72eb9bc0bc0be0dd14dcf05262536fc754308fd0f94f46e26cd2b6a2"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/4-integration/0-common.md`, `spec/5-system/4-execution-engine.md` (§10 Integration Handler 계약), `spec/4-nodes/_product-overview.md` (§7 머리말) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -148,7 +148,7 @@ etag: "sha256-dc28c15cc84daa8a5c1b741e9c89980e1e3e2813ab0810352b61b8b1c76b6279"
 | [Database Query](CLE-NODE-DBQUERY.md) | 정상 실행 (`success`) | 드라이버 에러, 통합 해소 실패, 자격 증명 누락, 잘못된 파라미터 (`error`) |
 | [Send Email](CLE-NODE-EMAIL.md) | 발송 성공 (`out`) | 수신자 없음, 전송 실패, 통합 해소 실패, 사설망 차단 (`error`) |
 | [Cafe24](CLE-NODE-CAFE24.md) | 2xx 성공 (`success`) | API 호출 실패, 리소스·operation 검증, `mall_id` 누락, 통합 해소 실패 (`error`) |
-| [MakeShop](CLE-NODE-MAKESHOP.md) | 2xx 성공 (`success`) | API 호출 실패, 리소스·operation 검증, `shop_uid` 누락·형식 위반, 통합 해소 실패 (`error`) |
+| [MakeShop](CLE-NODE-MAKESHOP.md) | 2xx 성공 (`success`) | API 호출 실패, 리소스·operation 검증, 페이지 지정 검증(`MAKESHOP_INVALID_PAGINATION`), `shop_uid` 누락·형식 위반, 통합 해소 실패 (`error`) |
 
 ## 미결 사항
 
@@ -191,6 +191,17 @@ NERV Task `CLE-T-GZRYQ3` 에서 규칙 7 에 적었다. 결정 자체는 [노드
 
 - 기각: `failed` 로 남기는 안. 다른 분기의 실패나 사용자 실행 중지로 멈춘 호출이 이 통합의 실패로 세어져 실패 통계가 부풀려진다. 노드 실행은 `cancelled` 인데 활동 로그만 실패라 두 기록이 어긋난다.
 - 기각: 활동 로그 `status` 에 `cancelled` 를 새로 두는 안. 로그 스키마와 통합 관리 화면의 차트 · 필터를 함께 바꿔야 한다. 그렇게 해서 얻는 정보는 엔진의 노드 실행 기록과 겹친다.
+
+### 응답과 조회 결과의 크기에 상한을 두지 않는다
+
+결정일: 2027-01-02
+
+통합 노드는 외부 응답 본문과 조회한 행을 자르지 않고 노드 출력에 그대로 싣는다(NERV Task `CLE-T-10CD23`). 대상은 HTTP Request · Cafe24 · MakeShop 의 `output.response` 와 Database Query 의 `output.rows` 다.
+
+- 기각: 상한을 넘는 응답이나 행을 자르는 안. 뒤 노드가 표현식으로 이 값을 쓴다. 잘린 값이 넘어가면 지금 도는 워크플로우가 에러 없이 틀린 결과를 낸다.
+- 기각: 상한을 넘으면 에러 포트로 보내는 안. 지금 성공하는 큰 조회가 실패로 바뀐다.
+- 남는 위험: 노드 출력은 노드 실행 행의 JSONB 컬럼에 저장된다. `LIMIT` 없는 `SELECT` 나 큰 응답은 그 크기만큼 DB 와 서버 메모리를 쓰고 실행 상세 조회도 느려진다. 그래서 큰 데이터는 쿼리의 `LIMIT` 과 API 의 페이지 지정으로 나눠 받아야 한다.
+- 256KB 에서 자르는 `truncateBodyForOutput` 은 이 결정과 대상이 다르다. HTTP Request 의 요청 본문과 Send Email 의 메일 본문처럼 사용자가 보낸 값을 출력에 되비출 때만 쓴다.
 
 ### 시간 메트릭을 `meta.durationMs` 로 통일
 
