@@ -19,7 +19,7 @@ import { isHttpContext } from '../utils/http-context';
 const HEALTH_PROBE_PATHS = new Set(['/api/health', '/api/health/live']);
 
 /** 로그에 남길 경로. 쿼리는 빼고 이름에 `token` 이 든 경로 변수의 값은 가린다. */
-function loggablePath(
+export function loggablePath(
   path: string,
   params: Record<string, unknown> | undefined,
 ): string {

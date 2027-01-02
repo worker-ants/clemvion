@@ -698,7 +698,7 @@ describe('GlobalExceptionFilter', () => {
   /**
    * `cause` 비노출 불변식 — 이 describe 가 그 **계측 지점**이다.
    *
-   * `spec/5-system/3-error-handling.md` §6.3.1 기준으로 저장소 곳곳이 `cause: err` 를 단다
+   * `CLE-OBS-LOGGING` 「에러를 감쌀 때 `Error.cause` 를 붙이는 기준」에 따라 저장소 곳곳이 `cause: err` 를 단다
    * (`expression-resolver.service.ts` · `code.handler.ts`). 그 부착이 안전한 근거는
    * **"이 세 경로의 `cause` 를 클라이언트 응답으로 직렬화하는 곳이 없다"** 는 **부재 주장**인데,
    * 부재는 아무도 지키지 않으면 조용히 참이 아니게 된다 — 이 필터가 언젠가 APM·구조적 로깅

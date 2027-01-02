@@ -14,10 +14,8 @@ import {
 } from '../_base/integration-handler-base.js';
 import { truncateBodyForOutput } from '../../core/truncate-output.util.js';
 import { IntegrationsService } from '../../../modules/integrations/integrations.service.js';
-import {
-  maskEmailForErrorDetails,
-  truncateForErrorDetails,
-} from '../../core/error-codes.js';
+import { truncateForErrorDetails } from '../../core/error-codes.js';
+import { maskEmail } from '../../../shared/utils/mask-email.js';
 import { sendEmailNodeMetadata } from './send-email.schema.js';
 import { buildDryRunMock, isDryRun } from '../../core/dry-run.util.js';
 import { EMAIL_SEND_FAILED } from '../_ops/email-operation.js';
@@ -130,7 +128,7 @@ export class SendEmailHandler
           // or arbitrarily large subject lines. Mask addresses and truncate
           // subject before echoing for downstream consumption.
           details: {
-            to: to.map(maskEmailForErrorDetails),
+            to: to.map(maskEmail),
             subject: truncateForErrorDetails(subject, 200),
             ...details,
           },

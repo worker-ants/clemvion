@@ -28,6 +28,7 @@ const cookieParser = require('cookie-parser') as () => (
 ) => void;
 import { AppModule } from './app.module';
 import { registerRequestPipeline } from './bootstrap/request-pipeline';
+import { resolveServiceName } from './common/logging/service-name';
 import {
   assertCorsOriginsConfigured,
   corsOriginCallback,
@@ -132,7 +133,7 @@ async function bootstrap() {
   // 부팅 판정의 로그부터 같은 형식으로 남도록 가장 먼저 바꾼다(CLE-OBS-LOGGING 「로그 형식」).
   const appLogger = new AppLogger({
     format: resolveLogFormat(process.env),
-    service: process.env.OTEL_SERVICE_NAME || 'clemvion-backend',
+    service: resolveServiceName(process.env),
   });
   Logger.overrideLogger(appLogger);
   const logger = new Logger('Bootstrap');

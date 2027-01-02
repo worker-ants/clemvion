@@ -2,7 +2,6 @@ import {
   EngineErrorCode,
   ErrorCode,
   buildErrorEnvelope,
-  maskEmailForErrorDetails,
   truncateForErrorDetails,
 } from './error-codes';
 
@@ -123,22 +122,5 @@ describe('truncateForErrorDetails', () => {
     expect(truncateForErrorDetails('hello world', 5)).toBe(
       'hello…(+6 chars truncated)',
     );
-  });
-});
-
-describe('maskEmailForErrorDetails', () => {
-  it('keeps domain and masks local part except first char', () => {
-    expect(maskEmailForErrorDetails('alice@example.com')).toBe(
-      'a***@example.com',
-    );
-  });
-
-  it('returns *** for invalid addresses', () => {
-    expect(maskEmailForErrorDetails('no-at-sign')).toBe('***');
-    expect(maskEmailForErrorDetails('@example.com')).toBe('***');
-  });
-
-  it('masks single-char local parts fully', () => {
-    expect(maskEmailForErrorDetails('a@example.com')).toBe('***@example.com');
   });
 });

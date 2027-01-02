@@ -55,6 +55,7 @@ DIRECT_READ_WARN_LIMIT = 20
 _CODE_RE = re.compile(r"(\d+)\s*/\s*(\d+)\s*[=·:]\s*`?([0-9a-f]{8})\b")
 
 
+# 이 파일은 `<저장소>/.claude/_shared/` 에 있어서 두 단계 위가 저장소 루트다.
 _REPO_PREFIX = f"{Path(__file__).resolve().parents[2]}/"
 
 _LINE_SUFFIX_RE = re.compile(r":\d+(?:-\d+)?$")

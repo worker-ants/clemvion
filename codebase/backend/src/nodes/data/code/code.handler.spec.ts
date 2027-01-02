@@ -215,7 +215,8 @@ describe('CodeHandler', () => {
     // `preserve-caught-error`(eslint 10 recommended) 대응으로 붙인 `cause: err` 를 잠근다.
     // 바로 위 케이스는 `.message` 만 보므로 `cause` 를 떼도 GREEN 이다 — 이 케이스가 그 축이다.
     // 기준의 정본은
-    // [에러를 감쌀 때 `Error.cause` 를 붙이는 기준](CLE-OBS-LOGGING#에러를-감쌀-때-errorcause-를-붙이는-기준) 이라 여기 요약을 두지 않는다. 이 자리가 만족하는 방식만 적는다: 조건 1 — 감싼 message 가 원본
+    // [에러를 감쌀 때 `Error.cause` 를 붙이는 기준](CLE-OBS-LOGGING#에러를-감쌀-때-errorcause-를-붙이는-기준) 이라 여기 요약을 두지 않는다.
+    // 이 자리가 만족하는 방식만 적는다: 조건 1 — 감싼 message 가 원본
     // `err.message` 를 이미 싣는다. 조건 2 — `isolated-vm` 컴파일 예외는 `SyntaxError` 이고
     // own property 가 `message`/`stack` 뿐이라 민감 정보가 붙지 않는다(실측 근거는
     // `code.handler.ts` 의 같은 주석).

@@ -30,6 +30,7 @@ import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { PrometheusExporter } from '@opentelemetry/exporter-prometheus';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
+import { resolveServiceName } from './common/logging/service-name';
 import { withRedactedUrls } from './instrumentation.http-spans';
 
 /**
@@ -105,7 +106,7 @@ if (enabled) {
 
   const sdk = new NodeSDK({
     resource: resourceFromAttributes({
-      [ATTR_SERVICE_NAME]: process.env.OTEL_SERVICE_NAME ?? 'clemvion-backend',
+      [ATTR_SERVICE_NAME]: resolveServiceName(process.env),
     }),
     traceExporter: withRedactedUrls(
       new OTLPTraceExporter({

@@ -68,7 +68,7 @@ export class SaveCanvasNodeDto {
   /** 노드 설정 객체 */
   @ApiPropertyOptional({
     description:
-      '노드별 설정 객체. 참조한 통합을 쓸 수 없으면 400 으로 거절한다.',
+      '노드별 설정 객체. 새로 넣거나 바꾼 참조를 쓸 수 없으면 400 으로 거절한다.',
     type: 'object',
     additionalProperties: true,
   })

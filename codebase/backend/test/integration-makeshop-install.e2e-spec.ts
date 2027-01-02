@@ -48,7 +48,7 @@ type RegisterResult = Awaited<ReturnType<typeof registerAndLogin>>;
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://backend-e2e:3011';
 
-/** 설치 엔드포인트 실패 응답의 `error.requestId` — 응답마다 새로 발급하는 uuid v4 (CLE-T-909H23). */
+/** 설치 엔드포인트 실패 응답의 `error.requestId` — 처리 중인 요청의 ID(uuid v4) (CLE-T-909H23). */
 const UUID_V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

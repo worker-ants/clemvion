@@ -26,6 +26,8 @@ export class RedisSubscriberConnection {
   /**
    * 연결을 복제하고 handler 를 단다. `lazyConnect` 를 이어받아 실제 연결은 첫 구독 명령이 연다. 그래서 handler 는
    * 늘 연결보다 먼저 달리고, 연결 단계의 오류가 처리되지 않은 `'error'` 이벤트로 프로세스를 끝내지 않는다.
+   *
+   * 한 번만 부른다. 다시 부르면 앞 연결을 닫지 않고 새 연결로 덮어쓴다.
    */
   open(
     base: Redis,

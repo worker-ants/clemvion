@@ -1,7 +1,7 @@
 import { of } from 'rxjs';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { LoggingInterceptor } from './logging.interceptor';
+import { loggablePath, LoggingInterceptor } from './logging.interceptor';
 
 /**
  * LoggingInterceptor 의 health probe 경로 로그 게이팅 (spec/data-flow/9-observability.md §1.1).
@@ -180,5 +180,17 @@ describe('LoggingInterceptor', () => {
       expect(logSpy).not.toHaveBeenCalled();
       expect(warnSpy).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('loggablePath', () => {
+  it.each([
+    ['경로 변수가 없으면', '/a/b', undefined, '/a/b'],
+    ['token 이름이 아니면', '/a/b', { id: 'b' }, '/a/b'],
+    ['token 값을 가린다', '/a/fake-1/c', { inviteToken: 'fake-1' }, '/a/***/c'],
+    ['인코딩한 값', '/a/fake%2B1', { token: 'fake+1' }, '/a/***'],
+    ['디코딩할 수 없는 값', '/a/fake%ZZ', { token: 'fake%ZZ' }, '/a/***'],
+  ])('%s', (_name, path, params, expected) => {
+    expect(loggablePath(path, params)).toBe(expected);
   });
 });

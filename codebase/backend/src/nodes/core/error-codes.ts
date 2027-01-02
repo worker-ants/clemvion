@@ -277,6 +277,3 @@ export function truncateForErrorDetails(
   if (str.length <= maxLen) return str;
   return `${str.slice(0, maxLen)}…(+${str.length - maxLen} chars truncated)`;
 }
-
-/** Error `details` 에 싣는 이메일 마스킹. 로그 마스킹과 같은 함수다. */
-export { maskEmail as maskEmailForErrorDetails } from '../../shared/utils/mask-email';
