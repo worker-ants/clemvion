@@ -2,19 +2,19 @@
 id: "CLE-INT-AUTH"
 title: "서비스별 인증 방식과 자격 증명"
 type: "design"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "f0a28948c713817de69c4761324ec6ca6fcc01e4499166f861fa1144658313be"
+content_hash: "bbbbc9085bc75b3cd37dff98864b5a107a810ec596426d7bf08b574247517ec6"
 read_as: "approved_fallback"
-task: "CLE-T-J2CN91"
+task: "CLE-T-9B8CDS"
 source_paths: ["spec/2-navigation/4-integration.md"]
-mirror_sha256: "947a66a3b98891774407124370d40dba1801da680467d0c811b73e9aa2ca939e"
-etag: "sha256-902f91ab67995183151439788cd4423106e91a1149851a610c9d02899228635b"
+mirror_sha256: "ba354689b89246c312e50170132708af8b0f80d63504a46ba494f99e8cf48af7"
+etag: "sha256-2d3c0e9097d4033edfb9060db9b51d0b451da50d948c7c04cf40390cd27248d2"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/4-integration.md` (§5 와 연결 테스트 Rationale 네 절) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -183,16 +183,16 @@ OAuth2 연결은 토큰 교환 뒤 `GET https://api.github.com/user` 응답에�
 
 `secure` 의 뜻: `tls` 는 처음부터 TLS 로 연결하고, `starttls` 는 STARTTLS 를 강제한다(nodemailer `requireTLS`). `none` 은 TLS 를 강제하지 않는다. 서버가 STARTTLS 를 알리면 쓰지만, 중간자가 그 알림을 지우면 자격 증명과 메일 본문이 평문으로 나간다. 기본값은 `starttls` 이고, 통합 화면은 이 위험을 `secure` 필드 설명으로 보여 준다. `none` 을 남긴 근거는 [Rationale](#smtp-통합의-secure-none-을-남기고-위험을-알린다) 에 있다.
 
-연결 테스트: `nodemailer` transporter 의 `verify()` 로 SMTP 연결, 인증, STARTTLS·TLS 핸드셰이크를 확인한다. 실제 메일은 보내지 않는다. 저장 전 연결 테스트, 저장 후 `:id/test`, 자격 증명 교체 세 경로 모두 실제 `verify()` 를 한다.
+연결 테스트: `nodemailer` transporter 의 `verify()` 로 SMTP 연결, 인증, STARTTLS·TLS 핸드셰이크를 확인한다. 실제 메일은 보내지 않는다. 연결부터 로그인까지 전체를 20초까지 기다리고 넘으면 연결을 닫는다([근거](#smtp-연결-테스트를-verify-로-구현한다)).
 
-SMTP host 의 사설망 차단은 Send Email 노드와 같다. 막는 대역과 판정 시점은 [통합 노드 공통 — 에러 코드와 사설망 차단 「사설망 차단」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#사설망-차단) 이 정한다. 연결 전에 host 를 해석해 검사하고, 연결할 때 푼 주소도 같은 대역으로 다시 판정한다. 두 번째 판정은 transport 옵션 `getSocket` 으로 가드가 TCP 소켓을 직접 열어 한다([Send Email 노드 「연결 시점 판정」](../CLE-NODE-INT/CLE-NODE-EMAIL.md#연결-시점-판정)). 셀프 호스팅은 `ALLOW_PRIVATE_HOST_TARGETS=true` 로 두 판정을 함께 끈다(내부 SMTP relay 보존). 그러면 `getSocket` 을 싣지 않고 nodemailer 의 기본 연결을 쓴다. 연결 테스트와 Send Email 노드 발송에 똑같이 적용한다.
+SMTP host 의 사설망 차단은 Send Email 노드와 같다. 막는 대역과 판정 시점은 [통합 노드 공통 — 에러 코드와 사설망 차단 「사설망 차단」](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#사설망-차단) 이 정한다. 연결 전에 host 를 해석해 검사하고, 연결할 때 푼 주소도 같은 대역으로 다시 판정한다. 두 번째 판정은 transport 옵션 `getSocket` 으로 가드가 TCP 소켓을 직접 열어 한다([Send Email 노드 「연결 시점 판정」](../CLE-NODE-INT/CLE-NODE-EMAIL.md#연결-시점-판정)). 셀프 호스팅은 `ALLOW_PRIVATE_HOST_TARGETS=true` 로 두 판정을 함께 끈다(내부 SMTP relay 보존). 연결 테스트와 Send Email 노드 발송에 똑같이 적용한다. 그러면 노드는 nodemailer 의 기본 연결을 쓰고, 연결 테스트는 판정 없이 `getSocket` 으로 소켓을 연다([근거](#smtp-연결-테스트를-verify-로-구현한다)).
 
 | 결과 | 코드 |
 | --- | --- |
 | 성공 | `success: true` |
 | host 가 SSRF 가드에 차단됨(연결할 때 푼 주소가 막힌 대역인 경우 포함) | `EMAIL_HOST_BLOCKED`. 메시지는 노드와 같은 고정 문구이고 차단된 host · IP 원문은 서버 경고 로그에만 남는다 |
 | SSRF 가드가 차단 판정이 아닌 오류를 냄(가드 고장) | `EMAIL_CONNECT_FAILED`. 메시지는 고정 문구 `The outbound address check failed.` 이고 원문은 서버 경고 로그에만 남는다. 연결을 열지 않는다 |
-| 연결·인증·TLS 실패 | `EMAIL_CONNECT_FAILED`. 메시지에는 nodemailer 원문을 길이를 제한해 싣는다 |
+| 연결·인증·TLS 실패, 시간 초과 | `EMAIL_CONNECT_FAILED`. 메시지에는 nodemailer 원문을 길이를 제한해 싣는다. 20초를 넘으면 고정 문구 `SMTP connection test timed out` 이다 |
 
 ## MCP 서버
 
@@ -252,8 +252,9 @@ MCP 서버는 OAuth refresh token 을 갖지 않으므로 `token_expires_at` 이
 ## 구현 위치
 
 - `codebase/backend/src/modules/integrations/services/service-registry.ts` (서비스와 인증 유형 조합, 서비스별 자격 증명 필드와 가림, 권한 범위 프리셋)
-- `codebase/backend/src/modules/integrations/integrations.service.ts` (연결 테스트 분기, Email(SMTP) 의 `verify()`, Google · GitHub 의 구조만 검증하는 연결 테스트)
+- `codebase/backend/src/modules/integrations/integrations.service.ts` (연결 테스트 분기, Google · GitHub 의 구조만 검증하는 연결 테스트)
 - `codebase/backend/src/modules/integrations/*-connection-tester.ts` (HTTP/REST · Database · Webhook 연결 테스트)
+- `codebase/backend/src/modules/integrations/smtp-connection-test.ts` (Email(SMTP) 연결 테스트와 전체 시간 상한)
 - `codebase/backend/src/modules/integrations/http-test-request.ts` (HTTP/REST · Webhook 연결 테스트의 전송)
 - `codebase/backend/src/modules/integrations/connection-test-codes.ts` (연결 테스트 결과 코드)
 - `codebase/backend/src/nodes/integration/_ops/http-credentials.ts` (HTTP/REST 인증 유형별 부착)
@@ -307,17 +308,19 @@ Webhook 은 2026-12-26 에 [바꿨다](#웹훅-연결-테스트는-head-로-닿�
 
 ### SMTP 연결 테스트를 `verify()` 로 구현한다
 
-예전에는 email 통합에 transport 테스터가 없어 필드 존재와 타입만 맞으면 무조건 성공을 돌려줬다. 인증에 실패하는 자격 증명도 «연결 성공» 으로 보인다는 운영 보고가 있었다. `nodemailer` 의 `verify()`(연결, 인증, TLS 핸드셰이크)로 바꿔 인증 실패를 미리 정확히 드러낸다.
+예전에는 필드 존재와 타입만 맞으면 무조건 성공을 돌려줘서 인증에 실패하는 자격 증명도 «연결 성공» 으로 보인다는 운영 보고가 있었다. 그래서 `nodemailer` 의 `verify()` 로 바꿨다.
 
-저장 전 연결 테스트의 «외부 호출 없음» 원칙은 원래 Cafe24 만을 위한 것이었다. OAuth 토큰이 막 발급돼 구조 검증으로 충분해서다. Email 은 외부 네트워크 없이 SMTP 인증을 확인할 수 없으므로 명시적 예외다. 그래서 저장 전 테스트, `:id/test`, 자격 증명 교체 세 경로 모두 email 에서는 실제 `verify()` 를 한다.
+저장 전 연결 테스트의 «외부 호출 없음» 원칙은 원래 OAuth 토큰을 막 발급받은 Cafe24 만을 위한 것이었다. Email 은 접속하지 않으면 SMTP 인증을 확인할 수 없어 예외다. 저장 전 테스트, `:id/test`, 자격 증명 교체 세 경로 모두 email 에서는 실제 `verify()` 를 한다.
+
+2027-01-02 에 전체 시간을 20초로 묶었다(NERV Task `CLE-T-9B8CDS`). `nodemailer` 의 타임아웃은 단계마다 따로 센다. 20초는 앞선 host 검사를 더해도 [테스트 하나의 상한](CLE-INT-MANAGE-RUN.md#연결-테스트를-동시에-2개-사용자마다-4개로-묶는다)인 약 31초 안에 드는 값이다. 시간이 넘으면 소켓을 닫아야 해서 플래그를 켠 설치에서도 소켓을 직접 연다. 이때 이름은 OS 해석기로 풀어 노드와 결과가 다를 수 있다.
 
 ### SMTP SSRF 가드를 HTTP·Database 와 같은 `ALLOW_PRIVATE_HOST_TARGETS` 로 통일한다
 
-SMTP host 도 사설·loopback 주소를 가리킬 수 있어 SSRF 표면이 된다. 별도 opt-in 플래그(`SMTP_BLOCK_PRIVATE_HOSTS` 안)를 새로 만드는 대신 HTTP Request 와 Database Query 가 이미 쓰는 `ALLOW_PRIVATE_HOST_TARGETS` 를 다시 쓴다. 통합 노드의 SSRF 방침(기본 차단, 셀프 호스팅만 해제)이 플래그 하나로 유지된다. 연결 테스트만 막고 실제 발송은 뚫리는 비대칭을 막기 위해 Send Email 핸들러에도 같은 가드를 적용한다.
+별도 플래그(`SMTP_BLOCK_PRIVATE_HOSTS` 안)를 만들지 않고 HTTP Request 와 Database Query 가 쓰는 `ALLOW_PRIVATE_HOST_TARGETS` 를 다시 쓴다. 통합 노드의 SSRF 방침이 플래그 하나로 유지된다. 연결 테스트만 막고 실제 발송은 뚫리는 비대칭을 막기 위해 Send Email 핸들러에도 같은 가드를 적용한다.
 
-코드 이름은 `EMAIL_HOST_BLOCKED` 다. HTTP 의 `HTTP_BLOCKED` 와 같은 메커니즘이지만 차단 원인(host)과 노드 도메인(email)을 드러내려고 `EMAIL_` prefix 에 `HOST_BLOCKED` 를 붙였다. 에러 코드 enum 은 노드 카테고리별 prefix 가 기준이므로 `HTTP_BLOCKED` 와 형태가 갈리는 것은 의도한 도메인 구분이다.
+코드 이름은 `EMAIL_HOST_BLOCKED` 다. 에러 코드 enum 은 노드 카테고리별 prefix 가 기준이라 `HTTP_BLOCKED` 와 형태가 갈리는 것은 의도한 구분이다.
 
-채팅 채널 실패 분류표는 바꾸지 않는다. `EMAIL_HOST_BLOCKED` 는 노드 수준 `output.error.code`(또는 연결 테스트 `result.code`)로만 나온다. Send Email 실패가 워크플로우 종료로 올라가면 실행 수준 에러 코드는 이미 분류표의 INTERNAL 군에 있는 `ERROR_PORT_FALLBACK` 이 된다([채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md)). 그래서 [에러 코드 규약](../CLE-API/CLE-API-ERRCODES.md)대로 분류표를 검토했지만 행을 더할 필요가 없었다.
+채팅 채널 실패 분류표는 바꾸지 않는다([에러 코드 규약](../CLE-API/CLE-API-ERRCODES.md)대로 검토했다). Send Email 실패가 워크플로우 종료로 올라가면 실행 수준 에러 코드는 이미 분류표의 INTERNAL 군에 있는 `ERROR_PORT_FALLBACK` 이 된다([채팅 채널 어댑터 규약](../CLE-CHAT/CLE-CHAT-ADAPTER.md)).
 
 ### 연결 테스트는 401 만 토큰 문제로 본다
 
@@ -333,9 +336,9 @@ HTTP · Database 연결 테스트에서 SSRF 가드가 차단 판정이 아닌 �
 
 결정일: 2026-11-20
 
-NERV Task `CLE-T-691T4G`(Database) · `CLE-T-PTCRM4`(Email) 에서 두 연결 테스트도 노드와 같은 연결 시점 판정을 쓰게 했다. 연결 테스트만 연결 전 검사에 머물면 같은 자격 증명으로 테스트는 통과하는데 노드 실행은 막힐 수 있다. 그래서 Database 는 노드와 같은 연결 옵션 빌더를, Email 은 노드와 같은 `getSocket` 을 쓴다. 방식과 기각한 대안은 [통합 노드 공통 — 에러 코드와 사설망 차단 Rationale](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#database-query--send-email-에도-연결-시점-판정을-넣는다) 에 있다.
+NERV Task `CLE-T-691T4G`(Database) · `CLE-T-PTCRM4`(Email) 에서 두 연결 테스트도 노드와 같은 연결 시점 판정을 쓰게 했다. 연결 테스트만 연결 전 검사에 머물면 같은 자격 증명으로 테스트는 통과하는데 노드 실행은 막힐 수 있다. Database 는 노드와 같은 연결 옵션 빌더를, Email 은 같은 `getSocket` 을 쓴다. 방식과 기각한 대안은 [사설망 차단 Rationale](../CLE-NODE-INT/CLE-NODE-INT-COMMON-ERROR.md#database-query--send-email-에도-연결-시점-판정을-넣는다) 에 있다.
 
-- Email 연결 테스트의 가드 고장은 코드를 `EMAIL_CONNECT_FAILED` 그대로 두고 메시지만 고정 문구 `The outbound address check failed.` 로 바꿨다. 2026-11-20 조율 세션에서 사람이 권장안을 골랐다. HTTP · Database 연결 테스트도 가드 고장을 각자의 연결 실패 코드로 내므로 같은 규칙을 따른다. 이유는 [위 결정](#연결-테스트도-가드-고장을-고정-문구로-알린다)과 같다.
+- Email 연결 테스트의 가드 고장은 코드를 `EMAIL_CONNECT_FAILED` 그대로 두고 메시지만 고정 문구 `The outbound address check failed.` 로 바꿨다. 2026-11-20 조율 세션에서 사람이 권장안을 골랐다. 이유는 [위 결정](#연결-테스트도-가드-고장을-고정-문구로-알린다)과 같다.
 
 ### SMTP 통합의 `secure: none` 을 남기고 위험을 알린다
 
