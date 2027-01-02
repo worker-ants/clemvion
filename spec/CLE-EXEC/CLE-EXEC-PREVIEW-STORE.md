@@ -2,19 +2,19 @@
 id: "CLE-EXEC-PREVIEW-STORE"
 title: "대화 미리보기 — store 변환과 변환 함수"
 type: "design"
-version: 24
+version: 25
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-PREVIEW"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-PREVIEW"]
 area: "CLE-EXEC"
-content_hash: "eb2c0a50ce036c1475cb34419a68ec7e0b7e95dcc3e83db69880dca62f1bc43c"
+content_hash: "b8dc6b502099d50a83727d0135849a3a3456a0bf25275b8ca0d74ee0c861f7e3"
 read_as: "approved_fallback"
 task: "CLE-T-4EGBWV"
 source_paths: []
-mirror_sha256: "3cc5e875cfa76fb49e252f6e8d3e3a753700f72ffa4e18ab0ae9990f6930b5f6"
-etag: "sha256-24c89c8f6cb3808dbb5f4b6970fc92a716a643d725e84f3fe02ab28b9a4c56b4"
+mirror_sha256: "d9427680bd577518915826f48abe7f42a5955504b19b92744c34957efe3eaf57"
+etag: "sha256-9029ec37df86b12cca63a9ea90565c6288a033c137c2070392375e622bafc4b8"
 ---
 ## 개요
 
@@ -118,7 +118,7 @@ REPLACE 는 배열을 무조건 바꾸는 것이 아니라 **이어받을 값이
 
 `failExecution` 과 `cancelExecution` 은 아직 결과를 받지 못한 도구 항목도 같은 액션에서 에러로 닫는다. 실행이 끝난 것을 이벤트 · 폴링 응답 · 스냅샷 · 중지 응답 가운데 무엇으로 알았든 같다.
 
-취소된 실행은 다시 입력을 받지 않는다. 그래서 `cancelExecution` 을 적용한 뒤 같은 실행의 입력 대기 · 재개 · 시작 이벤트가 늦게 오면 화면의 입력 대기와 실행 상태를 바꾸지 않는다. 취소보다 먼저 읽은 조회 응답이 늦게 오면 노드 행만 반영하고 실행 상태는 취소로 둔다. 실패한 실행은 [마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md)로 다시 입력을 기다릴 수 있어서 이 규칙을 쓰지 않는다.
+취소된 실행은 다시 입력을 받지 않는다. 그래서 `cancelExecution` 을 적용한 뒤 같은 실행의 입력 대기 · 재개 · 시작 이벤트가 늦게 오면 화면의 입력 대기와 실행 상태를 바꾸지 않는다. 취소보다 먼저 읽은 조회 응답이 늦게 오면 종결 상태(완료 · 실패 · 건너뜀 · 취소)인 노드의 행만 반영하고 실행 상태는 취소로 둔다. 실행 중이거나 입력 대기인 행을 넣으면 취소로 닫힌 행이 옛 상태로 돌아가기 때문이다. 실패한 실행은 [마지막 턴 재시도](CLE-EXEC-STATE-RETRY.md)로 다시 입력을 기다릴 수 있어서 이 규칙을 쓰지 않는다. 앞서 보던 다른 실행의 완료 · 실패 · 취소 · 재개 이벤트가 늦게 오면 지금 실행에 반영하지 않는다.
 
 `resumeFromAiRenderForm` 을 따로 두는 것은 의도한 비대칭이다. `render_form` 제출은 멀티턴 AI 대화 도중의 폼 입력 한 건이 끝난 것이지 입력 대기 자체가 풀린 것이 아니다. `waitingNodeId`, `waitingInteractionType: 'ai_form_render'`, `waitingConversationConfig`, `isWaitingAiResponse: true` 는 보존하고 `waitingConversationConfig.pendingFormToolCall` 만 null 로 비운다(중첩 patch). 그러면 UI 가 폼 페이로드를 `FormSubmittedContent` 로 자연스럽게 바꾸면서 AI 응답 대기 스피너가 유지된다. `resumeFromForm` 처럼 입력 대기 UI 전체를 비우면 서버에서는 대기 중(`result.status !== 'completed'`)인데 대화 미리보기가 라이브에서 완료 분기로 떨어져 타임라인이 null 로 깜빡인다([AI 에이전트 노드](../CLE-NODE-AI/CLE-NODE-AGENT.md) 의 `render_form` 타임라인 인라인 표현).
 
@@ -230,4 +230,6 @@ threadTurnsToConversationItems(turns, ownRow) ⊆ messagesToConversationItems(me
 ### 전송 데이터의 래퍼와 도메인 값을 구분해 적는다
 
 `node.failed` 전송 데이터 최상위 `error` 는 문자열이고 구조화 객체는 `output.output.error` 에만 있다. 예전 규약 문구는 최상위 `error` 를 객체처럼 적었고 그 문구가 그대로 파싱 규칙(`extractNodeErrorPayload`)으로 옮겨져 라이브 경로에서 `system_error` 배너가 한 번도 뜨지 않는 결함이 생겼다(2026-08-24 발견). 스펙 문장이 곧 파싱 규칙으로 옮겨 적히는 자리라는 증거다. 그래서 이 문서는 래퍼와 도메인 값을 구분해 적고 그 구분의 기준은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) 을 인용한다.
+
+
 

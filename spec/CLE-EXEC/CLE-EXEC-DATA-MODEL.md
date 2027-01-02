@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA-MODEL"
 title: "실행 데이터와 흐름 — 데이터 모델"
 type: "design"
-version: 26
+version: 27
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-DATA"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-DATA"]
 area: "CLE-EXEC"
-content_hash: "427fb1d9471478897c28ee85edf1f37ad7ed04c90fcdc29368606436dde72d87"
+content_hash: "758e0b5a7ff5c43a25d7faeb8ddb472afc7e37cfa79d07b172e2e3b3dd951237"
 read_as: "approved_fallback"
 task: "CLE-T-4EGBWV"
 source_paths: []
-mirror_sha256: "5aa5b47df6ddcb6490b07cc142fd3d6fbddf04be9f909c3fa36fedd1e3d7604a"
-etag: "sha256-ad34ffe92e8acd644ffd8f08a5b7976b4cf36407d734504de71bb9b4681aa043"
+mirror_sha256: "a2620fcb6b382144b51973f8ebe6b1ba74511803443ee153f0bc2772c77a43b7"
+etag: "sha256-c9171ee25d537f8b2afb5d44b884603366f78bb86eee0cee9b4d7962d71e379a"
 ---
 ## 개요
 
@@ -49,7 +49,7 @@ etag: "sha256-ad34ffe92e8acd644ffd8f08a5b7976b4cf36407d734504de71bb9b4681aa043"
 | source_ip | Varchar(45)? | NULL 허용(V096). 웹훅·채팅 채널 트리거가 발사할 때 `hooks.service` 의 `extractClientIpFromHeaders` 결과다(CF-Connecting-IP 를 믿을 때, 아니면 X-Forwarded-For 첫 IP. 헤더 기반이며 `req.ip` 로 대신하지 않는다). HTTP 가 아닌 트리거(스케줄), 수동 실행, 배포 이전 행은 NULL 이다. [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) 사용 내역의 호출 이력 "소스 IP" 컬럼 출처다. 길이 45 는 IPv6 표기 최대(IPv4-mapped 포함)다. |
 | response_code | Varchar(10)? | NULL 허용(V096). 웹훅 호출이 받는 **실제 HTTP 응답 코드** 문자열이다(실행 생성 성공 경로 = `'202'` Accepted. 채팅 채널의 인터랙션 요청(Discord 슬래시 명령 · 컴포넌트 · 모달 제출, Slack Interactivity · 슬래시 명령)으로 시작한 실행은 `'200'` 이다. 응답 계약은 [채팅 채널 「인바운드 HTTP 응답 계약」](../CLE-CHAT/CLE-CHAT-CORE.md#인바운드-http-응답-계약) 이 정한다. 인증·검증 실패는 execute 전에 throw 해 행이 생기지 않는다). HTTP 가 아닌 트리거는 HTTP 코드가 없어 NULL 이고 `getUsage` 가 실행 `status` 로 대신 표시한다. [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) 호출 이력 "응답 코드" 컬럼 출처다([웹훅](../CLE-TRIG/CLE-TRIG-WEBHOOK.md) 이행). |
 | single_node_id | UUID? | NULL 허용(V098). 단일 노드 실행(`single_node_id`)의 대상 노드 id 다. 값이 있으면 엔진(`runExecution`)이 그 노드만 실행하고 하류로 가지 않는다. 선택 노드부터 실행과 다르다. NULL 이면 일반 실행이나 선택 노드부터 실행이다. `_node_id` 접미사는 Node FK 도메인을, `single_` 한정자는 `fromNodeId`(컬럼이 아니라 `input_data` 로 전달)와의 구분을 나타낸다. `dry_run` / `re_run_of` 와 같은 모드 표시 컬럼이다. 명시적 FK 제약과 인덱스가 없다(`re_run_of` 선례, 디버그 전용이라 조회 패턴 없음). `dry_run` 과 직교하며 단일 노드 실행은 항상 `dry_run = false` 다(두 모드 조합 미지원, v1). 기준은 [에디터 실행과 디버깅](CLE-EXEC-RUN.md) |
-| previous_execution_id | UUID? | NULL 허용(V098). 단일 노드 실행 때 입력 seed 를 가져올 직전 실행 id 다. 그 실행에서 대상 노드의 직속 선행 노드 실행 `output_data` 를 현재 실행 컨텍스트에 되살려 상류 출력을 자동으로 넣는다. NULL 이면 seed 가 없다(수동 입력만). `re_run_of`(재실행 부모)와 뜻이 다르다. 입력 주입 참조일 뿐 체인 관계가 아니다. API 응답 DTO 에는 없다(whitelist 매핑에서 저절로 빠진다). |
+| previous_execution_id | UUID? | NULL 허용(V098). 단일 노드 실행 때 입력 seed 를 가져올 직전 실행 id 다. 그 실행에서 대상 노드의 직속 선행 노드 실행 `output_data` 를 현재 실행 컨텍스트에 되살려 상류 출력을 자동으로 넣는다([고르는 기준](CLE-EXEC-RUN-START.md#단일-노드-실행)). NULL 이면 seed 가 없다(수동 입력만). `re_run_of`(재실행 부모)와 뜻이 다르다. 입력 주입 참조일 뿐 체인 관계가 아니다. API 응답 DTO 에는 없다(whitelist 매핑에서 저절로 빠진다). |
 
 **인증 설정 호출 집계**: 인증 설정 사용 내역(`GET /api/auth-configs/:id/usage`)의 `totalCalls` / `periodCounts` / `recentCalls` 는 **전용 로그 엔티티 없이** `Execution.trigger_id → Trigger.auth_config_id` 조인으로 계산한다. 인증 설정에 연결된 트리거들의 실행 행이 곧 "호출" 이다. `periodCounts` 는 `Execution.started_at` 의 롤링 윈도 조건부 집계(`COUNT(*) FILTER`), `recentCalls` 는 최근 20건의 `triggerName` / `status` / `source_ip` / `response_code` / `started_at` 이다. 화면과 API 는 [외부 호출 인증 설정](../CLE-TRIG/CLE-TRIG-AUTHCFG.md) 에 있다.
 
@@ -187,4 +187,5 @@ V001 은 `execution.execution_path UUID[]` 컬럼에 노드 실행 순서를 담
 ### 인증 설정 호출 집계는 실행 행을 다시 쓴다
 
 통합은 전용 `IntegrationUsageLog` 를 두지만 인증 설정의 "호출" 은 워크플로우 실행과 1:1 이다. 전용 로그를 두면 같은 사실을 두 번 기록하게 된다. 그래서 인증 설정 사용 내역은 실행 행을 트리거 조인으로 다시 쓴다.
+
 

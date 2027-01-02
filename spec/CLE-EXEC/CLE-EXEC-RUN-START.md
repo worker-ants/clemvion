@@ -2,19 +2,19 @@
 id: "CLE-EXEC-RUN-START"
 title: "에디터 실행과 디버깅 — 실행 시작·중지와 캔버스 표시"
 type: "design"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-RUN"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-RUN"]
 area: "CLE-EXEC"
-content_hash: "3c3d6dcb6939b4a303ac6832fcef3839c4f715da8206de5879d6ecca3dfaff8c"
+content_hash: "4060e513abdc42eaeaada07376184b29fdeab1159974af41ad338dfa691366c6"
 read_as: "approved_fallback"
-task: "CLE-T-2Y7K56"
+task: "CLE-T-4EGBWV"
 source_paths: []
-mirror_sha256: "c05d7c7997255234429d9b9dc8e3b5147c65e7e09c7beee014620636cf54d733"
-etag: "sha256-5836b86a2440713bf1618d7d08851a30de891c9f24cb95fe5876c5b5c5cfa73b"
+mirror_sha256: "de70a4aa0a05c4b8d195b6866c61518235b61ff2c84520374fa9564250b299b8"
+etag: "sha256-95826adcd8a0044e993cd8038b62c30e20f35203ec202fbdb290d8cbef8310a3"
 ---
 ## 개요
 
@@ -53,7 +53,7 @@ etag: "sha256-5836b86a2440713bf1618d7d08851a30de891c9f24cb95fe5876c5b5c5cfa73b"
 | 시작 | 노드 우클릭 메뉴의 "이 노드 실행" (`workflow-canvas.tsx` 컨텍스트 메뉴) |
 | 엔드포인트 | `POST /api/workflows/:id/nodes/:nodeId/execute` ([API](#api)) |
 | 범위 | 그 노드만 실행한다. 하류로 진행하지 않는다. 선택 노드부터 실행과 다르다 |
-| 입력 데이터 | 직전 실행(`previousExecutionId`)의 직속 상류(predecessor) 노드 출력을 자동으로 넣는다. 엔진이 노드 출력 캐시(`nodeOutputCache`)에 미리 채워 두므로 정상 실행과 같은 방식으로 입력이 재구성된다. `previousExecutionId` 가 없으면 요청 본문 `input` 을 수동 입력으로 쓴다. 2026-08-24 이전에 기록된 실행을 고르면 상류 출력의 `config` 에 저장 당시의 마스킹 값(`****abcd` 형태)이 그대로 들어온다([Rationale](#저장-형식-전환-전-실행의-상류-출력은-마스킹-값-그대로-복원한다)) |
+| 입력 데이터 | 직전 실행(`previousExecutionId`)의 직속 상류(predecessor) 노드 출력을 자동으로 넣는다. 엔진이 노드 출력 캐시(`nodeOutputCache`)에 미리 채워 두므로 정상 실행과 같은 방식으로 입력이 재구성된다. 그 실행에서 노드마다 출력이 있는 행 가운데 가장 늦게 끝난 행의 출력을 쓴다. `error` 포트로 끝난 행의 출력도 쓴다. 대상 노드가 고르지 않은 포트에 이어져 있을 때의 입력은 [입력 조립 규칙](CLE-EXEC-ENGINE.md#다중-입력-조립)을 따른다. 그 뒤에 [에러 처리 정책으로 건너뛴 행](../CLE-NODE/CLE-NODE-ERROR.md#1-에러-처리-정책-다섯-가지)이 있으면 출력을 넣지 않는다. `previousExecutionId` 가 없거나 넣을 상류 출력이 없으면 요청 본문 `input` 을 수동 입력으로 쓴다. 2026-08-24 이전에 기록된 실행을 고르면 상류 출력의 `config` 에 저장 당시의 마스킹 값(`****abcd` 형태)이 그대로 들어온다([Rationale](#저장-형식-전환-전-실행의-상류-출력은-마스킹-값-그대로-복원한다)) |
 | 출력 | 새 실행으로 기록한다. 설정 패널 Info 탭에 결과(출력·에러·소요 시간)가 표시되고 드로어 실행 트리에는 대상 노드만 나온다. `GET /api/executions/:id` 로도 조회할 수 있다 |
 
 **동작 방식**: 엔진(`runExecution`)은 `single_node_id` 가 채워진 실행에서 대상 노드만 도달 가능 노드로 등록하고 하류 전파(`propagateReachability`)·컨테이너 본문·Parallel 분기·되돌아가는 연결선 재진입을 하지 않는다. `previous_execution_id` 의 직속 상류 출력은 `nodeOutputCache`·`structuredOutputCache` 에 복원되므로 `$node['predecessor']` 표현식과 입력 게이트가 정상 실행과 똑같이 동작한다.
@@ -222,7 +222,7 @@ Presentation 노드 결과는 실행 결과 드로어와 설정 패널 Info 탭 
 결정일: 2026-06-15
 
 - **전용 엔드포인트**: 선택 노드부터 실행은 `execute` 본문 `input.fromNodeId` 로 "노드부터 하류 끝까지" 를 실행한다. 단일 노드는 범위가 분명히 달라서(하류 미진행) 본문 플래그로 나누면 두 방식이 헷갈린다. 그래서 진입점을 따로 두었다. 경로는 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 의 자원 액션 패턴(`/execute`·`/stop` 선례)을 따라 노드 하위 자원의 `execute` 액션으로 지었다. 그 패턴이 정하는 것은 동사의 개수가 아니라 목적어의 위치다. 목적어(노드)는 경로에 두고 액션 이름에 넣지 않는다(`execute-node` 를 피함).
-- **입력은 직전 실행의 상류 출력을 자동으로 넣는다**: 단일 노드를 의미 있게 테스트하려면 상류 입력이 필요하다. 직속 상류 `NodeExecution.output_data` 를 캐시에 복원하면 `gatherNodeInput` 과 표현식 해석기가 정상 실행과 같은 경로로 입력을 만들어 별도 입력 격리 로직이 필요 없다. `previousExecutionId` 를 지정하지 않으면 본문 `input` 으로 대신해 "입력을 직접 준 단발 테스트" 도 지원한다.
+- **입력은 직전 실행의 상류 출력을 자동으로 넣는다**: 단일 노드를 의미 있게 테스트하려면 상류 입력이 필요하다. 직속 상류 `NodeExecution.output_data` 를 캐시에 복원하면 `gatherNodeInput` 과 표현식 해석기가 정상 실행과 같은 경로로 입력을 만들어 별도 입력 격리 로직이 필요 없다. `previousExecutionId` 를 지정하지 않거나 복원할 상류 출력이 없으면 본문 `input` 으로 대신해 "입력을 직접 준 단발 테스트" 도 지원한다. 상류 노드를 마지막에 에러 처리 정책으로 건너뛰었을 때 그 전에 완료한 출력을 가져오면 실제 실행에서는 오지 않는 값으로 시험하게 되므로 쓰지 않는다([건너뛴 노드는 앞서 남긴 출력도 지운다](../CLE-NODE/CLE-NODE-ERROR.md#건너뛴-노드는-앞서-남긴-출력도-지운다)). 상류 노드가 마지막에 `error` 포트로 끝났으면 실제 실행처럼 그 에러 출력을 쓴다. 출력 없이 실패한 행은 건너뛰고 그 앞에 끝난 행을 본다.
 - **하류로 진행하지 않는다**: 대상 노드 실행 직후 루프를 끝내 선택 노드부터 실행과의 구분을 엔진 수준에서 보장한다.
 - **호출 기록 엔티티를 따로 두지 않는다**: 단일 노드 실행도 일반 실행으로 기록해 기존 실행 이벤트·드로어·`GET /api/executions/:id` 를 그대로 쓴다. nullable 컬럼 `single_node_id`·`previous_execution_id` 두 개만 더했다(`dry_run`·`re_run_of` 처럼 실행 방식을 컬럼에 담은 선례).
 - **범위 한계**: 블로킹 대화형 노드의 park, 컨테이너 안 노드, 인접하지 않은 컨텍스트는 디버그 도구 v1 범위 밖으로 두었다. [재실행](CLE-EXEC-RERUN.md) 향후 확장의 C3(single-node debug) 중 "표현식 컨텍스트 mock" 을 직속 상류 출력 복원으로만 채운다. 전체 mock 은 아니다.
@@ -264,3 +264,5 @@ Presentation 노드 결과는 실행 결과 드로어와 설정 패널 Info 탭 
 - **근거**: 약속한 표면이 하나도 없는데 구현됨으로 두면 거짓 약속이 되고 맡은 계획도 없어 영원히 부분 구현 부채로 남는다. 설계는 이 문서에 남기되 미구현임을 밝혀 문서 전체의 구현 상태와 맞춘다. 나머지 기능은 모두 구현됐다.
 - **함께 정리한 곳**: WebSocket 이벤트·명령의 브레이크포인트 행, 옛 에디터 PRD 의 ED-DB-05, 사용자 가이드의 브레이크포인트 안내를 모두 미구현 표기로 맞췄다(가이드 안내는 삭제).
 - **다시 도입하는 길**: 우선순위가 올라가면 별도 계획과 스펙 개정으로 정식 기능으로 올리고 위 표기를 되돌린다.
+
+

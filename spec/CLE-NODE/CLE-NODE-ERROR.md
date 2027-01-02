@@ -2,19 +2,19 @@
 id: "CLE-NODE-ERROR"
 title: "노드 에러 처리 정책"
 type: "convention"
-version: 28
+version: 29
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE"
 ancestors: ["CLE-VISION", "CLE-NODE"]
 area: "CLE-NODE"
-content_hash: "30fc92e04c7f6eb2f6badf9b42150005b442d43223effd873df7d8737a9b0d5a"
+content_hash: "ccfda6a010ec890e574aa5274d58ebe2e8da59f75e7a9042819b7ba2955905c1"
 read_as: "approved_fallback"
 task: "CLE-T-4EGBWV"
 source_paths: ["spec/5-system/3-error-handling.md"]
-mirror_sha256: "5d7b39c17fe61113497750bdfe13dc8a9f4071ee87892a54c4c7c2760cd99f20"
-etag: "sha256-cd2493468dfcc1e80c98421f464200508bf43ebad6110623c69bd6c09dfce171"
+mirror_sha256: "01b383c38836035cc766e73c924e3d0038748e68e9bec32e86a5f8e2c79c2b71"
+etag: "sha256-1ab6d68b4fb38989b7adc28a105b69d95573daeb173d366933c00e61e41cbb03"
 ---
 > 구현 상태: 부분 구현(재시도 간격 상한·워크플로우 수준 자동 재시도는 미구현) · 원문: `spec/5-system/3-error-handling.md` (§3, §4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -83,7 +83,7 @@ flowchart TD
    - 노드 실행 상태(`NodeExecution.status`)를 `skipped` 로 둔다.
    - 에러 정보는 `NodeExecution.error = { message: "..." }` 에 남긴다.
    - 엔진은 이 노드의 출력을 실행 캐시에 쓰지 않는다. 다음 노드는 이 노드에서 오는 입력이 빈 값(`undefined`)인 채로 실행한다.
-   - 같은 노드가 이 실행에서 앞서 쓴 출력도 실행 캐시에서 지운다. 반복의 다음 회차나 되돌아가는 연결선으로 다시 실행한 노드를 건너뛰어도 다음 노드는 빈 값을 받는다. 서버를 다시 시작해 실행을 되살릴 때도 같다([되살리는 자료](../CLE-EXEC/CLE-EXEC-RECOVERY-RESTORE.md#되살리는-자료)).
+   - 같은 노드가 이 실행에서 앞서 쓴 출력도 실행 캐시에서 지운다. 반복의 다음 회차나 되돌아가는 연결선으로 다시 실행한 노드를 건너뛰어도 다음 노드는 빈 값을 받는다. 서버를 다시 시작해 실행을 되살릴 때([되살리는 자료](../CLE-EXEC/CLE-EXEC-RECOVERY-RESTORE.md#되살리는-자료))와 뒤에 [단일 노드 실행](../CLE-EXEC/CLE-EXEC-RUN-START.md#단일-노드-실행)이 이 실행을 직전 실행으로 골라 출력을 가져올 때도 같다.
    - 고른 포트가 없으므로 `error` 를 뺀 출력 연결선이 모두 활성화된다.
    - [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md#병렬-분기의-노드-집합과-위상-순서) 의 병렬 분기 안에서 건너뛴 노드는 출력을 쓰지 않으므로 그 병렬 분기의 결과 노드 후보가 아니다(REQ-PARALLEL-030).
 3. 기본 출력 사용(`use_default_output`)
@@ -215,7 +215,7 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 같은 노드를 한 실행에서 여러 번 실행하면 앞 실행의 출력이 실행 캐시에 남아 있었다. 그 노드를 이번에 건너뛰면 다음 노드가 지난 회차의 값을 이번 값으로 알고 계속 진행했다. 에러가 난 회차에 다른 회차의 값으로 메일을 보내거나 저장할 수 있으므로 앞 출력을 지우기로 했다.
 
 - 기각한 대안은 앞 출력을 그대로 두는 안이다. 마지막으로 성공한 값을 이어 쓰고 싶으면 그 값을 변수에 담으면 된다. 반대로 지난 회차의 값인지는 다음 노드에서 알아낼 방법이 없다.
-- 지우는 것은 노드 건너뛰기뿐이다. 비활성 노드는 실행한 적이 없어 앞 출력도 없다. 이번 회차에 타지 않은 갈래의 노드는 지우지 않는다. 실행하지 않은 노드라서 `$node["…"]` 로 읽으면 마지막으로 실행한 결과가 나오는 것이 맞다.
+- 지우는 것은 노드 건너뛰기뿐이다. 비활성 노드와 이번 회차에 타지 않은 갈래의 노드는 지우지 않는다. 실행하지 않은 노드라서 `$node["…"]` 로 읽으면 마지막으로 실행한 결과가 나오는 것이 맞다.
 
 **기존 워크플로우 영향**: 반복이나 되돌아가는 연결선으로 다시 실행한 노드를 건너뛸 때 지난 실행의 출력을 받던 워크플로우는 이제 빈 값을 받는다. `$node["…"]` 로 그 노드를 읽던 표현식과 그 노드가 마지막 노드인 서브 워크플로우의 반환값도 마찬가지다.
 
@@ -234,4 +234,6 @@ Parallel 이 `config.errorPolicy` 가 비었을 때 `config.errorHandling.policy
 - 원래 클래스 이름을 `error.details.name` 에 함께 남긴다: 옛 분기를 옮기기는 쉽다. 하지만 [노드 출력 규약 3.2.1](CLE-NODE-OUTPUT.md#321-details-의-공통-표준-필드) 에 없는 공통 필드를 새로 만들어야 한다. 지금 이 값을 읽는 길은 표현식 하나뿐이라 그 비용이 얻는 값보다 크다고 봤다.
 - 바꾸지 않고 `error.name` 을 예외로 둔다: 카탈로그 밖 값이 계속 나가고 반복 결과와 값이 갈린다.
 - 카탈로그에 없는 실패에 이 정책 전용 새 코드를 쓴다: 카탈로그 등재를 먼저 해야 하고 같은 실패가 반복 결과(`UNKNOWN_ERROR`)와 다른 코드를 낸다. 질문에 예로 든 `NODE_EXECUTION_FAILED` 는 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) §6.6 이 노드 출력에 더 이상 쓰지 않는다고 적은 옛 코드라 그대로 쓸 수도 없다.
+
+
 
