@@ -807,16 +807,41 @@ describe("messagesToConversationItems — source marker (spec/5-system/6-websock
       ).toBe("form_submitted");
     });
 
-    it("노드 이름에 `] ` 가 있어도 이름을 끝까지 읽는다", () => {
-      expect(
-        convert("[from [주문] 확인] clicked: [user-input]예[/user-input]")
-          .presentation,
-      ).toEqual({
-        nodeLabel: "[주문] 확인",
-        interactionType: "button_click",
-        data: { buttonLabel: "예" },
-      });
-    });
+    // 이름을 처음 나오는 `] ` 에서 끊으면 `[주문` 이 된다.
+    it.each([
+      [
+        "버튼 클릭",
+        "clicked: [user-input]예[/user-input]",
+        { interactionType: "button_click", data: { buttonLabel: "예" } },
+      ],
+      [
+        "링크 이동",
+        "continued: [user-input]https://example.com[/user-input]",
+        {
+          interactionType: "button_continue",
+          data: { url: "https://example.com" },
+        },
+      ],
+      [
+        "주소가 없는 링크 이동",
+        "continued",
+        { interactionType: "button_continue" },
+      ],
+      [
+        "폼 제출",
+        "[user-input]name=Alice[/user-input]",
+        { interactionType: "form_submitted" },
+      ],
+      ["빈 폼 제출", "", { interactionType: "form_submitted" }],
+    ])(
+      "노드 이름에 `] ` 가 있어도 이름을 끝까지 읽는다 — %s",
+      (_name, text, presentation) => {
+        expect(convert(`[from [주문] 확인] ${text}`).presentation).toEqual({
+          nodeLabel: "[주문] 확인",
+          ...presentation,
+        });
+      },
+    );
 
     it("접두가 없는 주입 메시지는 사용자 메시지로 둔다", () => {
       expect(convert("앞 노드에서 한 질문")).toMatchObject({
