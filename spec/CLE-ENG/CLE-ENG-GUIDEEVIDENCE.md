@@ -2,19 +2,19 @@
 id: "CLE-ENG-GUIDEEVIDENCE"
 title: "사용자 가이드 근거 규약"
 type: "convention"
-version: 3
+version: 4
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ENG"
 ancestors: ["CLE-VISION", "CLE-ENG"]
 area: "CLE-ENG"
-content_hash: "e2c8f55d4011f78962c6853761a88f6928dcac2642e6b4dc8a15175606ed7551"
-read_as: "approved_fallback"
-task: "CLE-T-GTSEDT"
+content_hash: "adfad69fba62bdd5ac1f4a9577c2fb2c40b5e25728ca1245c83598c1ceaabf36"
+read_as: "approved"
+task: null
 source_paths: ["spec/conventions/user-guide-evidence.md"]
-mirror_sha256: "6c1ed6131c3347d26e2d0f223e7f0a8696ed9daa6458c83dd6d3d2196bb49153"
-etag: "sha256-4b8102c360fbfefd38b5fa32682943d9ad2ceec1f7c71011161ad50c31b985fa"
+mirror_sha256: "affcd08869d134e346eb36a10243ff5e80ed7ca0a141cac609b0a8197e956828"
+etag: "sha256-7c6dbaa26121ef8ed9fe4f4b9a776066e8e8b96b5745ce83447d174a0960a530"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/user-guide-evidence.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -106,8 +106,8 @@ etag: "sha256-4b8102c360fbfefd38b5fa32682943d9ad2ceec1f7c71011161ad50c31b985fa"
 
 ### 다른 가드와의 관계
 
-- **`registry.test.ts`**(가이드 frontmatter `spec:`/`code:` 경로 실존)와는 검증 대상이 직교한다.
-  - `registry.test.ts`: frontmatter 메타. 가이드가 **참조하는** 스펙·코드 경로의 실존
+- **`registry.test.ts`**(가이드 frontmatter 의 `spec:` 키가 미러에 있는지와 `code:` 경로가 있는지)와는 검증 대상이 직교한다.
+  - `registry.test.ts`: frontmatter 메타. 가이드가 **참조하는** 스펙 키(미러 파일로 확인)와 코드 경로의 실존
   - `impl-anchor-existence.test.ts`: 본문 앵커. 가이드가 **약속한** 코드 심볼의 실존
   - 둘 다 통과해야 가이드가 정합하다. 한쪽이 다른 쪽을 대신하지 않는다.
 - **`nodes-coverage.test.ts`** 와는 방향이 같다(등록부 → 가이드). 열거형과 자유 서술형으로 서로 보완한다.
@@ -183,15 +183,15 @@ curl -X POST https://<your-host>/api/triggers/<trigger-id>/chat-channel/rotate-b
 
 1. **[빌드 가드](#빌드-가드)**(`<ImplAnchor>` 가드, 가이드 → 코드 대조 가드): CI 에서 막는다(구현됨).
 2. **`user-guide-writer` 서브에이전트의 자가 검증 체크리스트**: GUI 흐름 절을 쓸 때 `<ImplAnchor>` 를 함께 두는 의무가 저장소 `.claude/agents/user-guide-writer.md` 의 작성 지침과 완료 체크리스트에 있다(구현됨).
-3. **저장소 `PROJECT.md` 의 "유저 가이드 파일 컨벤션 SoT 인덱스"**: 이 규약을 올려 두었다(결정 E-5, 구현됨).
+3. **저장소 `PROJECT.md` 의 "유저 가이드 파일 컨벤션 SoT 인덱스"**: 이 규약을 올려 두었다(구현됨).
 
 ## 가이드 낡음 검출과의 관계
 
-[다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md) 의 가이드 작성 원칙(Principle 7)은 "페이지 낡음은 자동으로 검출할 수 없다" 고 적는다. 가이드 본문이 코드 변경을 따라가지 못한 상태를 말한다. 이 규약이 그 일부를 채운다.
+[다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md#동반-갱신-규율) 「동반 갱신 규율」 3번은 코드 변경에 맞춰 가이드를 함께 고치라고 정한다. 가이드 낡음은 가이드 본문이 코드 변경을 따라가지 못한 상태이고 자동 검출은 일부만 된다. 이 규약이 그 일부를 채운다.
 
 - **GUI 흐름 절** 안의 약속은 이 가드가 잡는다. 앵커가 코드에 없으면 빌드를 막는다.
 - 가이드가 옮겨 적은 **에러 코드 · 환경 변수 식별자, 백엔드 메시지, 에러 코드표**는 절 종류와 상관없이 [가이드 → 코드 대조 가드](#가이드--코드-대조-가드) 가 잡는다.
-- 그 밖의 **개념 설명 절** 서술은 여전히 자동으로 검출할 수 없다. Principle 7 이 덮지 못하는 영역으로 남는다.
+- 그 밖의 **개념 설명 절** 서술은 여전히 자동으로 검출할 수 없다. 코드 리뷰와 사람 검수가 본다.
 
 이 부분 커버 범위는 [다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md) 에도 반영돼 있다.
 
@@ -234,7 +234,7 @@ curl -X POST https://<your-host>/api/triggers/<trigger-id>/chat-channel/rotate-b
 
 전체 가이드 페이지가 아니라 두 카테고리만 먼저 가드한다. 텔레그램 같은 외부 provider 통합과 트리거 노드 provider 가 GUI 흐름 약속과 코드 부재가 실제로 일어난 두 곳이다. 다른 카테고리(`01-getting-started`, `02-nodes` 의 일반 노드, `03-workflows`, `04-expression-language`, `05-run-and-debug`, `07-workspace-and-team`)는 GUI 흐름 절 비중이 낮거나 열거형 가드(`nodes-coverage`)로 이미 보호된다. 필요하면 후속 카테고리(예: `auth-coverage.test.ts`)를 더할 수 있다.
 
-개념 설명 절(워크플로우 디자인·데이터 모델·표현식 의미 설명 등)은 GUI 흐름 절과 달리 coverage 가드 대상에서 뺀다. 코드의 특정 진입점 심볼에 1:1 로 대응하는 검증 가능한 약속이 아니라 결정적으로 매칭할 앵커 대상이 없다. 이 영역의 낡음은 자동으로 검출할 수 없어 코드 리뷰와 사람 검수에 맡긴다([다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md) Principle 7 과 같은 경계).
+개념 설명 절(워크플로우 디자인·데이터 모델·표현식 의미 설명 등)은 GUI 흐름 절과 달리 coverage 가드 대상에서 뺀다. 코드의 특정 진입점 심볼에 1:1 로 대응하는 검증 가능한 약속이 아니라 결정적으로 매칭할 앵커 대상이 없다. 이 영역의 낡음은 자동으로 검출할 수 없어 코드 리뷰와 사람 검수에 맡긴다([다국어와 화면 문구](../CLE-UI/CLE-UI-I18N.md#동반-갱신-규율) 「동반 갱신 규율」 3번과 같은 경계).
 
 ### R-5. `<ImplAnchor>` 를 frontmatter 가 아니라 본문 안에 둔다
 
@@ -260,3 +260,4 @@ frontmatter `anchors:` 배열로 두지 않고 본문 안 컴포넌트로 뒀다
 - 발행 축 `GUIDE_NON_EMITTED_VOCABULARY`: 기준집합에 **있지만** 메시지 접두로만 나오고 카탈로그에도 없는 인용을 받는다. 항목마다 접두를 붙이는 자리(`파일.ts#심볼`)와 사유를 적는다. 카탈로그는 요구 조건이 아니라 탈출구다. 요구 조건으로 쓰면 카탈로그에 아직 없는 통합 코드에 거짓 실패가 난다.
 
 두 목록은 제약이 반대라 합치지 않는다. 합치면 예외 하나가 두 축의 결함을 함께 덮는다. 허용목록 원칙은 두 번 바뀌었다. 처음 가드(에러 코드 전용, `#1330`)는 허용목록을 두지 않는 것을 원칙으로 세웠다. 백틱 전수 축을 들이면서 문맥을 좁히지 않으려고 존재 축 목록을 두었다. 2026-09-13 발행 축을 더하면서 제약이 반대인 둘째 목록을 두었다. 이 경위를 한 항목으로 묶으면 두 목록을 같은 성격으로 읽게 되어 축 둘로 적는다.
+

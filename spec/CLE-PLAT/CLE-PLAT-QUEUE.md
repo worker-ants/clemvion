@@ -2,19 +2,19 @@
 id: "CLE-PLAT-QUEUE"
 title: "비동기 큐와 Redis 키 목록"
 type: "design"
-version: 21
+version: 22
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT"
 ancestors: ["CLE-VISION", "CLE-PLAT"]
 area: "CLE-PLAT"
-content_hash: "962850d2ad5f86ceb2cdbb3df93b78dc89b65df6d0c3d619a7dfccd5ee83286a"
-read_as: "approved_fallback"
-task: "CLE-T-KMNQWT"
+content_hash: "2bb649ffea2adbcaeac35f5a24e56944526be433349de02ecd5b93add3dc8612"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "fc60d1450d92d02731704c5adde6d605578cd9095a7b5c45e17bab5062d4f9a8"
-etag: "sha256-f0ad0bcdd7906d3884893e30d3e8317f4a17502ad65c35eb24cf87f2f7902f65"
+mirror_sha256: "c6499155dbc56b7684416dd682cd7180159c6b3ef877c4509f99f92856c07b02"
+etag: "sha256-600995f7d995a12222f3669b12b256d5556d38800cc91c0900a63318fb183cb4"
 ---
 > 구현 상태: 구현됨 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -181,7 +181,7 @@ BullMQ 내부 키(`bull:<queue>:*`)는 Redis 키지만 라이브러리가 이름
 
 ### 실행 상태를 Redis 에 두지 않은 이유
 
-옛 설계는 `exec:{ws}:execution:{id}:context`(실행 컨텍스트), `:status`(실행 상태), `node:{id}:output`(노드 출력), `worker:{id}:heartbeat`(워커 건강 확인), `lock:{id}`(실행 잠금), `queue:priority`(우선순위 큐)를 Redis 에 두려 했다. 이 키들은 구현하지 않았고 코드에 없다. 실행 컨텍스트를 메모리에 두고 DB 에 영속하기로 한 결정과 경위는 [실행 엔진 개요와 그래프 순회](../CLE-EXEC/CLE-EXEC-ENGINE.md) 의 Rationale 에 있다. 옛 키 패턴 `{service}:{workspaceId}:{resource}:{id}:{sub}` 을 코드에 맞춰 고친 근거는 [Redis 키 명명 규약](../CLE-ENG/CLE-ENG-REDIS.md) 에 있다.
+옛 설계는 `exec:{ws}:execution:{id}:context`(실행 컨텍스트), `:status`(실행 상태), `node:{id}:output`(노드 출력), `worker:{id}:heartbeat`(워커 건강 확인), `lock:{id}`(실행 잠금), `queue:priority`(우선순위 큐)를 Redis 에 두려 했다. 이 키들은 구현하지 않았고 코드에 없다. 실행 컨텍스트를 메모리에 두고 DB 에 영속하기로 한 결정과 경위는 [실행 컨텍스트 — 저장 전략과 재개](../CLE-EXEC/CLE-EXEC-CONTEXT-STORAGE.md) 에 있다. 옛 키 패턴 `{service}:{workspaceId}:{resource}:{id}:{sub}` 을 코드에 맞춰 고친 근거는 [Redis 키 명명 규약](../CLE-ENG/CLE-ENG-REDIS.md) 에 있다.
 
 ### 순번 발급이 실패할 때 두 키가 다르게 동작하는 이유
 
@@ -203,5 +203,6 @@ BullMQ 내부 키(`bull:<queue>:*`)는 Redis 키지만 라이브러리가 이름
 - 기각: 외부 패키지(`@nest-lab/throttler-storage-redis` 등)를 쓴다. 새 의존성을 심사하는 부담이 커서 사람이 뺐다(2026-11-20).
 
 250ms 상한과 실패 뒤 5초 대기의 근거는 [HTTP API 규약 — 요청 빈도 제한](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한) 의 「저장소」 에 있다.
+
 
 

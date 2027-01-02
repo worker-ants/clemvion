@@ -2,19 +2,19 @@
 id: "CLE-OBS-LOGGING"
 title: "로깅과 헬스 체크"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "20f0a262e63d911d3e94f80dcce251365908f6355cc5360425a40f55af31365b"
-read_as: "approved_fallback"
-task: "CLE-T-4ZCVS4"
+content_hash: "5bec9d4617bef263084df60fc0aab2122537b8288126b441a2249ab06ee7f2c0"
+read_as: "approved"
+task: null
 source_paths: ["spec/5-system/3-error-handling.md", "spec/5-system/_product-overview.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "85ea3085104d0b018979f82168a7fe4ba310fb677d8bdf0181dd7b7fae90a149"
-etag: "sha256-2a1a997d92416a6970520d825b06b3201939383d690b39fc7f00935ee9b23506"
+mirror_sha256: "62f90d39c465b0be4f89bf7ec24c3d472ddbed135b25b804c15479e8bf7c49b9"
+etag: "sha256-0ea87e0fdcd585e36005cfb11c49375134f9477cd610fced7673fa4824808511"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/3-error-handling.md` (§6 로깅 정책, §7 헬스 체크, Rationale 의 `Error.cause` 항목), `spec/data-flow/9-observability.md`, `spec/5-system/_product-overview.md` (§5 관측성) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -25,7 +25,7 @@ etag: "sha256-2a1a997d92416a6970520d825b06b3201939383d690b39fc7f00935ee9b23506"
 - 서버 로그의 레벨·형식·마스킹, 에러를 감쌀 때 `Error.cause` 를 붙이는 기준
 - 부수 기록(감사 로그, 로그인 이력, 알림 이메일 등)이 실패했을 때 주 동작을 막지 않는 방식
 - 헬스 체크(health check): 준비 상태 API `/api/health` 와 생존 확인 API `/api/health/live`
-- OTel 메트릭·트레이싱과 비즈니스 메트릭 카탈로그는 하위 문서 [메트릭과 트레이싱](CLE-OBS-LOGGING-METRICS.md) 가 맡는다
+- OpenTelemetry(OTel) 메트릭·트레이싱과 비즈니스 메트릭 카탈로그는 하위 문서 [메트릭과 트레이싱](CLE-OBS-LOGGING-METRICS.md) 가 맡는다
 - 관측 영역 전체의 데이터 흐름(헬스 체크, 대시보드, 통계, 알림 규칙 평가, 시스템 상태)
 
 범위 밖:
@@ -105,7 +105,9 @@ flowchart LR
 }
 ```
 
-목표 형식의 `requestId` 는 에러 응답의 요청 ID 와 같은 값이라 에러 응답과 서버 로그를 잇는다([에러 응답과 클라이언트 처리](../CLE-API/CLE-API-ERROR.md)). 이것도 아직 구현하지 않았다. 지금 `GlobalExceptionFilter` 는 요청 ID 를 응답 봉투에만 싣고 로그 줄에는 넣지 않아 응답의 `requestId` 로 서버 로그를 찾을 수 없다.
+목표 형식의 `requestId` 는 에러 응답의 요청 ID 와 같은 값이라 에러 응답과 서버 로그를 잇는다. 요청 ID 는 `GlobalExceptionFilter` 가 에러 응답마다 발급한다. 필터를 거치지 않는 경로는 [에러 응답과 클라이언트 처리](../CLE-API/CLE-API-ERROR.md) 가 정한다. HTTP 에러 응답을 만들지 않는 워커의 로그에는 요청 ID 가 없다.
+
+`requestId` 를 별도 필드로 싣는 것은 아직 구현하지 않았다. 지금 필터는 5xx 를 남기는 로그 문장에 `requestId=<값>` 을 넣는다. 4xx 원문을 남기는 경고 로그에는 넣지 않는다.
 
 ## 로그 마스킹
 
@@ -127,8 +129,8 @@ REST 표준 응답 경로에서는 [에러 응답과 클라이언트 처리](../
 
 | # | 조건 | 이유 |
 | --- | --- | --- |
-| C1 | 감싼 `message` 가 원본 `err.message` 를 **이미 담고 있다** | 담고 있다면 `cause` 가 message 쪽에서 새 정보를 더하지 않는다. 담고 있지 않다면 그 비노출이 **의도**이므로 `cause` 를 붙이면 그 의도가 깨진다 |
-| C2 | `err` 가 message·name 밖의 민감 정보를 속성으로 들고 있지 않다 | `cause` 는 문자열이 아니라 **객체 전체**를 붙인다. pg 드라이버의 `detail`·`hint`·`where`, HTTP 응답 헤더, 커넥션 문자열 같은 것이 따라오면 C1 이 참이어도 새 정보가 샌다 |
+| 1 | 감싼 `message` 가 원본 `err.message` 를 **이미 담고 있다** | 담고 있다면 `cause` 가 message 쪽에서 새 정보를 더하지 않는다. 담고 있지 않다면 그 비노출이 **의도**이므로 `cause` 를 붙이면 그 의도가 깨진다 |
+| 2 | `err` 가 message·name 밖의 민감 정보를 속성으로 들고 있지 않다 | `cause` 는 문자열이 아니라 **객체 전체**를 붙인다. pg 드라이버의 `detail`·`hint`·`where`, HTTP 응답 헤더, 커넥션 문자열 같은 것이 따라오면 조건 1 이 참이어도 새 정보가 샌다 |
 
 붙이지 않을 때는 `eslint-disable-next-line preserve-caught-error -- <사유>` 로 규칙을 끄고 **무엇을 왜 감추는지** 주석에 남긴다. 원본 상세는 `logger` 로만 남겨 운영 가시성을 지킨다. 기준 사례는 `SecretResolverService.resolve` 다. 복호화에 실패하면 `ref` 와 `workspaceId` 만 기록하고 평문과 암호화 상세는 기록하지 않는다. 근거는 [시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 18 이다.
 
@@ -144,7 +146,7 @@ REST 표준 응답 경로에서는 [에러 응답과 클라이언트 처리](../
 | 알림 이메일 발송 | 재시도하지 않는다 | 경고 로그. `email_sent_at` 이 NULL 로 남는다 | [알림](CLE-OBS-NOTIFY.md) |
 | 알림 WebSocket 전송 | 실패해도 알림 저장은 유지된다 | 없음 | [알림](CLE-OBS-NOTIFY.md) |
 | LLM 사용량 기록(`llm_usage_log` 적재, `clemvion.llm.tokens` 계측) | 둘을 따로 흡수하고 LLM 호출 결과를 그대로 돌려준다. 계측이 실패해도 적재는 한다 | 경고 로그만. 카운터가 없다 | [LLM 사용량 기록](../CLE-AI/CLE-AI-USAGE.md) |
-| EIA 멱등 캐시의 Redis 조회·저장 | 요청을 살리고 캐시 없이 진행한다(fail-open) | 경고 로그와 `clemvion.redis.fail_open` 카운터(`component=idempotency`) | [External Interaction API](../CLE-IX/CLE-EIA.md) |
+| External Interaction API(EIA) 멱등 캐시의 Redis 조회·저장 | 요청을 살리고 캐시 없이 진행한다(fail-open) | 경고 로그와 `clemvion.redis.fail_open` 카운터(`component=idempotency`) | [External Interaction API](../CLE-IX/CLE-EIA.md) |
 | 그 밖의 Redis 의존 기능(rate limit · quota · 대화 상태 · 잠금 · 토큰 blacklist · pub/sub 버스 등) | Redis 명령이 실패하면 그 기능 없이 진행한다(fail-open). 무엇을 잃는지는 기능마다 다르다 | 경고 로그와 `clemvion.redis.fail_open` 카운터 | [Redis fail-open 라벨](CLE-OBS-LOGGING-METRICS.md#redis-fail-open-라벨) |
 
 - 관측 호출(로그·메트릭) 자체가 실패해도 흡수한다. 관측이 새 실패 경로가 되면 흡수 계약을 거스르게 된다.
@@ -175,7 +177,7 @@ sequenceDiagram
   H-->>LP: 200 status ok (의존성 점검 없음)
 ```
 
-헬스 체크는 DB 에 아무것도 쓰지 않는다. 호출마다 독립적이다. 헬스 체크 대상은 백엔드뿐이다. 프런트엔드 헬스 체크는 외부 의존성을 점검하지 않아 나눌 필요가 없다.
+헬스 체크는 DB 에 아무것도 쓰지 않는다. 호출마다 독립적이다. 헬스 체크 대상은 백엔드뿐이다. 프론트엔드 헬스 체크는 외부 의존성을 점검하지 않아 나눌 필요가 없다.
 
 ### `/api/health` 응답
 
@@ -275,8 +277,9 @@ S3 ping 은 외부 네트워크에 크게 기대 헬스 체크가 느려질 수 
 
 ### `Error.cause` 부착 기준을 에러 객체의 성질에 건다
 
-eslint 10 상향(`#1219`)이 켠 `preserve-caught-error` 규칙에 대응하면서 처분이 갈렸다. `expression-resolver`·`code.handler` 는 `cause` 를 붙였고 `SecretResolverService.resolve` 는 붙이지 않았다. 그 기준을 정리한 것이 `Error.cause` 부착 기준 절이다(2026-08-29).
+eslint 10 으로 올리면서 켜진 `preserve-caught-error` 규칙에 대응하면서 처분이 갈렸다. `expression-resolver`·`code.handler` 는 `cause` 를 붙였고 `SecretResolverService.resolve` 는 붙이지 않았다. 그 기준을 정리한 것이 `Error.cause` 부착 기준 절이다(2026-08-29).
 
-기각한 기준은 "지금 `.cause` 가 클라이언트로 직렬화되는가" 다. 그때 직렬화 경로는 0곳이었다(`GlobalExceptionFilter` 등. 로그 전용으로 풀어 보는 `describeFetchError` 는 별개다). 하지만 그 기준은 소비하는 쪽이 바뀌면 무너진다. 누가 `.cause` 를 응답 봉투에 실으면 과거의 모든 부착이 한꺼번에 노출된다. SSRF 에러 메시지 일반화(`#814`)가 그 함정이었다. "서버 로그니까 안전하다" 는 전제가 Activity API 노출로 반증됐다. 그래서 기준을 소비하는 쪽과 무관한 에러 객체 자신의 성질(C1 message 포함 여부, C2 부가 속성 유무)에 걸었다.
+기각한 기준은 "지금 `.cause` 가 클라이언트로 직렬화되는가" 다. 그때 직렬화 경로는 0곳이었다(`GlobalExceptionFilter` 등. 로그 전용으로 풀어 보는 `describeFetchError` 는 별개다). 하지만 그 기준은 소비하는 쪽이 바뀌면 무너진다. 누가 `.cause` 를 응답 봉투에 실으면 과거의 모든 부착이 한꺼번에 노출된다. SSRF 에러 메시지 일반화가 그 함정이었다. "서버 로그니까 안전하다" 는 전제가 Activity API 노출로 반증됐다. 그래서 기준을 소비하는 쪽과 무관한 에러 객체 자신의 성질(조건 1 의 message 포함 여부, 조건 2 의 부가 속성 유무)에 걸었다.
 
-C2 는 나중에 더했다. 초안은 C1 만 두었는데 `cause` 는 `err` 객체 전체를 붙이므로 pg 의 `detail`·`hint`·`where` 처럼 message 밖 속성이 따라오면 C1 이 참이어도 새 정보가 샌다. `#814` 가 세운 "필드가 아니라 원문 내용이 판단 기준" 을 message 텍스트 하나로 어림한 것이 초안의 결함이었다.
+조건 2 는 나중에 더했다. 초안은 조건 1 만 두었는데 `cause` 는 `err` 객체 전체를 붙이므로 pg 의 `detail`·`hint`·`where` 처럼 message 밖 속성이 따라오면 조건 1 이 참이어도 새 정보가 샌다. SSRF 에러 메시지 일반화가 세운 "필드가 아니라 원문 내용이 판단 기준" 을 message 텍스트 하나로 어림한 것이 초안의 결함이었다.
+

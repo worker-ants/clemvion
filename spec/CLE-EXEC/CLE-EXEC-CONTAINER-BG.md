@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CONTAINER-BG"
 title: "컨테이너 실행 — Background 본문"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CONTAINER"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CONTAINER"]
 area: "CLE-EXEC"
-content_hash: "0d7c49409cfe784a8a881aee4a5c2c6b96af57c960c949aadb851d42a20cc584"
-read_as: "approved_fallback"
-task: "CLE-T-D39A94"
+content_hash: "14a0255209a7711e9902246a518c7da74df272b3efc0dc155c839764c4440669"
+read_as: "approved"
+task: null
 source_paths: ["spec/5-system/4-execution-engine.md"]
-mirror_sha256: "42978445a054c3b83172dfe2ada62f10547ffb0e7711da976e119ba8a07f767d"
-etag: "sha256-2c731ec857f123152d70a0247508866342f775b91f7bf59f73eff0c0f404c85a"
+mirror_sha256: "ef97e50d1859b75661f55ff7337cf6579ee5637340e4430fea587a0ea0eefa8d"
+etag: "sha256-414eb6b722db609bfe975338cc7b271594095247e6d3f0906f11259d05e479b0"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/4-execution-engine.md` (§3.0~§3.4 중 Background 본문) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -24,7 +24,7 @@ etag: "sha256-2c731ec857f123152d70a0247508866342f775b91f7bf59f73eff0c0f404c85a"
 
 ## Background 본문 실행
 
-Background 노드는 컨테이너 소속(`container_id`) 모델을 쓰지 않는다. `background` 포트 연결선으로 본문 진입점을 찾고 별도 BullMQ 큐 `background-execution` 과 워커가 본문을 비동기로 실행한다(PRD ND-BG-05 평면 구조). 컨테이너 본문 안에 둔 Background 라면 본문 노드에도 `containerId` 가 있다. 이 값은 에디터 연결선 체인 규칙이 준 위치 속성으로, Background 가 놓인 컨테이너를 가리킬 뿐이다([컨테이너 본문 안 Background](#컨테이너-본문-안-background)). 노드 동작·격리 계약·모니터링 API 는 [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) 가 기준이다. 이 절은 엔진 쪽 동작만 적는다.
+Background 노드는 컨테이너 소속(`container_id`) 모델을 쓰지 않는다. `background` 포트 연결선으로 본문 진입점을 찾고 별도 BullMQ 큐 `background-execution` 과 워커가 본문을 비동기로 실행한다(컨테이너 박스를 쓰지 않는 평면 구조). 컨테이너 본문 안에 둔 Background 라면 본문 노드에도 `containerId` 가 있다. 이 값은 에디터 연결선 체인 규칙이 준 위치 속성으로, Background 가 놓인 컨테이너를 가리킬 뿐이다([컨테이너 본문 안 Background](#컨테이너-본문-안-background)). 노드 동작·격리 계약·모니터링 API 는 [Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md) 가 기준이다. 이 절은 엔진 쪽 동작만 적는다.
 
 ```mermaid
 sequenceDiagram
@@ -107,7 +107,7 @@ Loop · ForEach · Map 본문 안의 Background 도 메인 흐름의 Background 
 
 ### Background 본문은 컨테이너 소속 모델을 쓰지 않는다
 
-Background 본문은 메인 흐름과 따로 끝나며 결과가 메인으로 돌아오지 않는다. 반복하며 결과를 모으는 컨테이너 구조와 맞지 않아 `background` 포트 연결선으로 본문을 찾는 평면 구조를 택했다(PRD ND-BG-05). 본문이 부모와 같은 `executionId` 를 Map 키로 쓰던 때 먼저 끝난 부모가 본문 컨텍스트를 지우는 경쟁이 있었다. 그래서 메모리 Map 키만 따로 둔다. 결정 경위는 [실행 컨텍스트](CLE-EXEC-CONTEXT.md) 에 있다.
+Background 본문은 메인 흐름과 따로 끝나며 결과가 메인으로 돌아오지 않는다. 반복하며 결과를 모으는 컨테이너 구조와 맞지 않아 `background` 포트 연결선으로 본문을 찾는 평면 구조를 택했다. 캔버스도 본문을 컨테이너 박스로 감싸지 않는다([Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md#요구사항)). 본문이 부모와 같은 `executionId` 를 Map 키로 쓰던 때 먼저 끝난 부모가 본문 컨텍스트를 지우는 경쟁이 있었다. 그래서 메모리 Map 키만 따로 둔다. 결정 경위는 [실행 컨텍스트](CLE-EXEC-CONTEXT.md) 에 있다.
 
 컨테이너 본문 안 Background 의 본문 노드가 받는 `containerId` 와 이 결정의 관계는 [본문 안 컨테이너와 Background 도 실행 경로로 넘긴다](#본문-안-컨테이너와-background-도-실행-경로로-넘긴다) 에 있다.
 
@@ -124,7 +124,7 @@ Background 본문은 여전히 `background` 포트 연결선으로 찾는다([Ba
 - **워커가 소속을 무시하고 진입점에서 닿는 노드를 모두 모으는 안**: 안쪽 컨테이너의 본문 노드까지 평평하게 실행해 회차 구분이 깨진다.
 - **에디터가 `background` 포트 뒤 노드에 컨테이너 소속을 주지 않게 바꾸는 안**: 저장된 워크플로우의 소속을 옮기는 마이그레이션이 필요하고 캔버스 배치도 바뀐다.
 - **컨테이너 본문 안 Background 를 금지하는 안**: 이미 저장된 워크플로우가 검증에서 막히고 회차마다 비동기 작업을 띄우는 쓰임을 잃는다.
-- **Background 본문을 컨테이너 소속 모델로 바꾸는 안**: 평면 구조 결정(PRD ND-BG-05)을 뒤집는다.
+- **Background 본문을 컨테이너 소속 모델로 바꾸는 안**: 위의 평면 구조 결정을 뒤집는다.
 
 반복 변수는 사람이 정했다(NERV 질문 `01a1cd70-d2c0-74dd-9078-f6f0b3492ff3`, 답 A). 큐에 넣는 시점의 반복 변수를 작업 스냅샷에 실어 워커가 되살린다([컨테이너 본문 안 Background](#컨테이너-본문-안-background)). 병렬 분기가 바깥 반복 변수를 이어받는 결정(NERV 질문 `01a1b060-de22-7734-a37a-69c25ee314a3`, 답 A)과 같은 규칙이다. 기각한 대안은 두 가지다.
 
@@ -158,3 +158,4 @@ Background 본문은 여전히 `background` 포트 연결선으로 찾는다([Ba
 작업의 `workflowId` 를 본문이 있는 워크플로우로 바꾸는 대신 `bodyWorkflowId` 를 따로 둔 이유는 실패 알림이 `workflowId` 로 맨 바깥 워크플로우를 가리키기 때문이다.
 
 **호환**: 개정 전에 `waiting_for_input` 으로 남은 본문 노드의 실행 기록은 고치지 않는다. 그런 본문은 조회 API 에서 계속 `running` 으로 보인다. 개정 전에는 동기로 부른 서브 워크플로우 안 Background 의 본문이 한 노드도 실행되지 않았다. 워커가 맨 바깥 워크플로우의 그래프에서 본문을 찾았기 때문이다. 개정 뒤에는 실행된다. `bodyWorkflowId` 를 넣기 전에 큐에 들어간 작업과 롤링 배포 중에 옛 워커가 꺼낸 작업은 개정 전처럼 실행되지 않는다.
+

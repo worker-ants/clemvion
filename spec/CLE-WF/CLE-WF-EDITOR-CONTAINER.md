@@ -2,19 +2,19 @@
 id: "CLE-WF-EDITOR-CONTAINER"
 title: "워크플로우 에디터 — 컨테이너 편집"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-WF-EDITOR"
 ancestors: ["CLE-VISION", "CLE-WF", "CLE-WF-EDITOR"]
 area: "CLE-WF"
-content_hash: "f11a32d786d51aa1fe8272341a212af7cab1de6404eba8e5d85c4e5e01ff2077"
-read_as: "approved_fallback"
-task: "CLE-T-CNGC0P"
+content_hash: "17982a3d200c79fd52000b715ac827404a0c313e75331a100bfa357192735ace"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "91048e7b1f32d36075a6f432dd0007f487df83f11ec766f715bcf1e9111a66d5"
-etag: "sha256-9bd0996b46410dead11f569d5856ecffe4d50ec8237f5bc90a2ca64fdc02da73"
+mirror_sha256: "98b273e3e62a22f43d196fd51276f7af1949154f5d566f6851a25e9ef414f5bb"
+etag: "sha256-273045dca3e41e6727948a02eacd3d7d8f10a55e1c3f863a20c6e6e439972471"
 ---
 ## 개요
 
@@ -24,7 +24,7 @@ etag: "sha256-9bd0996b46410dead11f569d5856ecffe4d50ec8237f5bc90a2ca64fdc02da73"
 
 컨테이너는 자식 노드를 반복 실행하는 [Loop 노드](../CLE-NODE-LOGIC/CLE-NODE-LOOP.md), [ForEach 노드](../CLE-NODE-LOGIC/CLE-NODE-FOREACH.md), [Map 노드](../CLE-NODE-LOGIC/CLE-NODE-MAP.md) 세 노드다. 세 노드는 body·emit·done 포트 모델과 emit 기반 결과 수집을 함께 쓴다. `body` 는 컨테이너 본문 진입, `emit` 은 반복 결과를 모으는 입력, `done` 은 모은 배열 출력이다.
 
-[Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md)는 컨테이너가 아니다. 노드 요구사항 ND-BG-05 의 대안 구현 결정에 따라 컨테이너 박스를 쓰지 않고 출력 포트가 여러 개인 일반 노드로 평면에 그린다. 본문은 `background` 포트 연결선으로 분기가 드러나고 메인 흐름과 같은 캔버스 그래프 안에 놓인다. [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md)도 `containerId` 소속을 쓰지 않으므로 이 문서의 컨테이너가 아니다.
+[Background 노드](../CLE-NODE-LOGIC/CLE-NODE-BACKGROUND.md)는 컨테이너가 아니다. 컨테이너 박스를 쓰지 않고 출력 포트가 여러 개인 일반 노드로 평면에 그린다. 본문은 `background` 포트 연결선으로 분기가 드러나고 메인 흐름과 같은 캔버스 그래프 안에 놓인다. [Parallel 노드](../CLE-NODE-LOGIC/CLE-NODE-PARALLEL.md)도 `containerId` 소속을 쓰지 않으므로 이 문서의 컨테이너가 아니다.
 
 ## 시각 표현
 
@@ -127,3 +127,4 @@ AI 에이전트 노드 옆에 노드를 놓아 도구로 등록하던 도구 영
 3. **깊이 상한 3은 근거가 없고 실제 동작과도 다르다.** 실행 엔진은 컨테이너 중첩에 깊이 상한을 두지 않고 순환(`CONTAINER_CYCLE`)만 거부한다. "3단계" 라는 숫자에 제품·기술 근거가 없어 임의 상한을 새로 만들지 않고 지금의 무제한(순환만 차단) 동작을 확정했다. Parallel 의 `parallel:nested-depth-exceeded`(깊이 2 이하)는 그래프 구조를 보는 별개 장치로 `containerId` 중첩과 관계없다([그래프 경고 규칙](CLE-WF-WARN.md)). AI 어시스턴트 `shadow-workflow.ts` 의 `MAX_CONTAINER_DEPTH = 64` 는 손상된 `containerId` 체인을 끝없이 따라가지 않도록 막는 순회 상한일 뿐 제품의 중첩 깊이 제한이 아니다.
 
 이 결정에 따라 [그래프 경고 규칙](CLE-WF-WARN.md) 의 향후 확장 항목 "Loop·ForEach 중첩 깊이 정책" 도 미도입으로 확정했다.
+

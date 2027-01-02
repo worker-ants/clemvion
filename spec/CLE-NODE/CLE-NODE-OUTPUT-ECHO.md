@@ -2,19 +2,19 @@
 id: "CLE-NODE-OUTPUT-ECHO"
 title: "노드 출력 규약 — 설정 에코"
 type: "convention"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-OUTPUT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-OUTPUT"]
 area: "CLE-NODE"
-content_hash: "3141e37f60d4b16572fd66fdfb22a48ed1bb0821bb5979fd75dafb1329d73c7e"
-read_as: "approved_fallback"
-task: "CLE-T-1E6YFR"
+content_hash: "d5a47e9b433549a13563399b344409a2f731111941a63b36898adf9003081c1d"
+read_as: "approved"
+task: null
 source_paths: []
-mirror_sha256: "714f6891880c410169f1e4544063c7b6e128cc0afc0959a8e36114626f6fcab9"
-etag: "sha256-1f6edeb0cd23717b1b95d572a2486d5b6c58fd9a2747d5a74dd0cb877b5bfe88"
+mirror_sha256: "c38551fb62a11e46bb3066fdf0f12c83159c2d2dbea88780c4be43511a15812e"
+etag: "sha256-425e7a27de86191c6b74fc634e8dee244ffc9493929968ffe434e11119da5f92"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-1f6edeb0cd23717b1b95d572a2486d5b6c58fd9a2747d5a74dd0cb877b5bfe88"
 
 ## Principle 7. 설정 에코 원칙
 
-`NodeHandlerOutput.config` 에는 워크플로우 작성자가 설정한 원본 값(표현식 평가 전)을 그대로 싣는다. 표현식(`{{ ... }}`)이 들어간 필드는 평가 전 형태를 싣고, 평가 결과는 `output.*` 에 둔다.
+`NodeHandlerOutput.config` 에는 워크플로우를 만드는 사람이 설정한 원본 값(표현식 평가 전)을 그대로 싣는다. 표현식(`{{ ... }}`)이 들어간 필드는 평가 전 형태를 싣고, 평가 결과는 `output.*` 에 둔다.
 
 다음 노드는 두 경로를 다르게 쓴다.
 
@@ -32,7 +32,7 @@ etag: "sha256-1f6edeb0cd23717b1b95d572a2486d5b6c58fd9a2747d5a74dd0cb877b5bfe88"
 규칙은 다음과 같다.
 
 1. 마스킹은 나가는 곳(egress)에서만 한다. 표현식은 원문을 읽는다. `config` 는 `NodeExecution.outputData` 에 원문으로 저장하고, REST 응답(`redactStoredDataForResponse`)과 WebSocket 전송(`maskWireEnvelope`)에서만 가린다. 두 경로 모두 공용 `deepRedactSecrets*` 를 쓴다. 방식은 [응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md)이 정한다. 외부 이벤트와 상태 조회에는 AI 노드의 `config` 를 싣지 않는다([실행 표면 §3.13](../CLE-API/CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)).
-2. 그래서 핸들러가 `config` 에 시크릿 평문을 싣지 않는 것이 상시 불변식이다. egress 가 가리는 것은 키 이름으로 알아보는 값뿐이고, DB 와 표현식은 원문을 본다.
+2. 그래서 핸들러가 `config` 에 시크릿 평문을 싣지 않는 것이 상시 불변식이다. egress 는 키 이름 마스킹과 값 패턴 마스킹이 알아보는 값만 가린다([응답 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md#13-마스커의-종류)). DB 와 표현식은 원문을 본다.
 3. `config` 와 `output` 이 겹치지 않는 것은 [Principle 1.1](CLE-NODE-OUTPUT.md#principle-11-설정과-출력-값은-겹치지-않는다)의 핵심 전제다. 핸들러가 `context.rawConfig` 를 다시 싣는 방식으로 이를 지킨다. 엔진 쪽 요구사항(옛 레이블 `ENG-RC-01`~`04`)은 [노드 핸들러 계약 §원본 설정 노출 요구](../CLE-EXEC/CLE-EXEC-HANDLER.md#원본-설정-노출-요구)에 있고 인터페이스도 같은 문서에 있다.
 
 ### 싣는 값
@@ -190,3 +190,4 @@ AI 에이전트 · 정보 추출기 · 텍스트 분류기는 규칙 4 와 다�
 노드 문서마다 출력 필드 표의 `config.*` 행에 "원본을 그대로 싣는다", "미설정이면 키가 JSON 에서 빠진다" 같은 같은 설명을 길게 되풀이했고 문서마다 문구가 조금씩 달랐다. 일부 문서는 타입 열에 `undefined` 를 적었다. 그래서 범례를 [설정 에코 표의 범례](#설정-에코-표의-범례) 한 곳에 두고 노드 문서는 링크와 필드별 미설정 동작만 적게 했다(NERV Task `CLE-T-C9900V`). 에코하는 키와 동작은 바뀌지 않는다.
 
 기각한 대안은 둘이다. 부모 문서 [Principle 11](CLE-NODE-OUTPUT.md#principle-11-출력-예시-작성-규칙)에 범례를 두는 안은 설정 에코 규칙과 범례가 두 문서로 갈린다. 노드 문서마다 설명을 그대로 두는 안은 사본마다 문구가 다시 갈린다.
+
