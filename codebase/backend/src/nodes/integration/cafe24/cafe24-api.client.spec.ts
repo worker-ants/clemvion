@@ -3263,7 +3263,8 @@ describe('Cafe24AuthFailedError 의 응답 요약', () => {
     expect(summaryOf(body)).toBe(expected);
   });
 
-  const text = `${'가'.repeat(190)} token=${'f'.repeat(40)}`;
+  // 먼저 자르면 닫는 `@` 가 없어져 값을 알아보지 못하는 길이다.
+  const text = `${'가'.repeat(170)} https://fake:${'f'.repeat(40)}@example.com`;
   it.each<[unknown]>([
     [text],
     [{ error_code: 'E1', error_message: text }],
@@ -3274,6 +3275,6 @@ describe('Cafe24AuthFailedError 의 응답 요약', () => {
     const summary = summaryOf(body);
     expect(summary.length).toBeLessThanOrEqual(200);
     expect(summary).toContain('가');
-    expect(summary).not.toMatch(/fff/);
+    expect(summary).not.toMatch(/fake|fff/);
   });
 });

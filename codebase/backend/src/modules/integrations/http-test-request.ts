@@ -8,7 +8,6 @@ import {
   safeOutboundDispatcher,
 } from '../../common/utils/ssrf/outbound-guard';
 import { outboundBlockReason } from '../../nodes/integration/_ops/http-redirect';
-import { testFailureMessage } from './clamp-message';
 import { CONNECTION_TEST_CODES } from './connection-test-codes';
 import type { IntegrationTestResult } from './integrations.service';
 
@@ -93,7 +92,7 @@ export async function sendTestRequest(
     return connectFailure(
       name === 'TimeoutError' || name === 'AbortError'
         ? `The request timed out after ${HTTP_TEST_TIMEOUT_MS / 1000} seconds.`
-        : testFailureMessage(describeFailure(err)),
+        : describeFailure(err),
     );
   }
 }

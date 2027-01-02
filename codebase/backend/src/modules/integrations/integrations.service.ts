@@ -157,7 +157,9 @@ export interface IntegrationTestResult {
 /**
  * Strategy for performing the per-service transport test invoked from
  * {@link IntegrationsService.dispatchTest}. New services register a tester
- * here so {@link dispatchTest} stays closed against modification.
+ * here so {@link dispatchTest} stays closed against modification. A failure
+ * `message` carries the raw error text, uncut: the service masks and clamps it
+ * ({@link IntegrationsService.runTester}).
  */
 type TransportTester = (
   authType: string,
@@ -681,7 +683,7 @@ export class IntegrationsService {
    * itself MUST not throw — return a failure result instead, since
    * {@link testConnection} surfaces the result to the HTTP response. Only a
    * failure `message` is changed there: credential-like values are masked and
-   * the length is clamped ({@link testFailureMessage}).
+   * the length is clamped ({@link runTester}), so return it uncut.
    * It runs inside the connection-test concurrency limit
    * ({@link ConnectionTestQueue}), so it MUST NOT call back into
    * `testConnection` / `previewTest` / `rotate` / `listMcpTools` — a nested
@@ -1417,13 +1419,7 @@ export class IntegrationsService {
     // needs the row for proactive refresh + 401 retry against the real API).
     const entityTester = this.entityTesters.get(entity.serviceType);
     if (entityTester) {
-      // 확장점으로 들어오는 테스터도 같은 줄에 세운다({@link ConnectionTestQueue}).
-      const result = await this.connectionTests.run(userId, () =>
-        entityTester(entity),
-      );
-      return result.success
-        ? result
-        : { ...result, message: testFailureMessage(result.message) };
+      return this.runTester(userId, () => entityTester(entity));
     }
     return this.dispatchTest(
       userId,
@@ -2246,6 +2242,20 @@ export class IntegrationsService {
     }
   }
 
+  /**
+   * 연결 테스터를 부르는 한 곳. 종류를 가리지 않고 동시 실행 상한({@link ConnectionTestQueue})을 나눠 쓰고, 실패 문구에서
+   * 자격 증명을 가린 뒤 길이를 자른다({@link testFailureMessage}). 그래서 테스터는 잡은 오류의 원문을 자르지 않고 돌려준다.
+   */
+  private async runTester(
+    userId: string,
+    tester: () => Promise<IntegrationTestResult>,
+  ): Promise<IntegrationTestResult> {
+    const result = await this.connectionTests.run(userId, tester);
+    return result.success
+      ? result
+      : { ...result, message: testFailureMessage(result.message) };
+  }
+
   private async dispatchTest(
     userId: string,
     serviceType: string,
@@ -2264,9 +2274,7 @@ export class IntegrationsService {
     // transport tester is added for them.
     const tester = this.transportTesters.get(serviceType);
     if (tester) {
-      return this.connectionTests.run(userId, () =>
-        tester(authType, credentials),
-      );
+      return this.runTester(userId, () => tester(authType, credentials));
     }
     return {
       success: true,
@@ -2280,9 +2288,7 @@ export class IntegrationsService {
    * transport tester 가 없어 구조 검증만 통과하면 무조건 "성공" 으로 표시돼,
    * 인증 실패한 자격증명도 연결 성공으로 보이던 문제를 해소한다.
    *
-   * 구성은 send-email 핸들러의 `resolveTransport` 와 동일한 매핑을 따른다
-   * (`secure: 'tls'` → 암묵 TLS, `'starttls'` → requireTLS). 단 연결 테스트는
-   * 1회성이므로 pool 을 쓰지 않고, 매달리지 않도록 짧은 타임아웃을 둔다.
+   * 전송 설정과 시간 상한은 {@link verifySmtpConnection} 이 맡는다.
    * `dispatchTest` 가 `validateCredentials` 로 필수 필드(host/port/secure/
    * username/password)를 이미 보장하므로 여기서는 형변환만 한다.
    */
@@ -2335,9 +2341,7 @@ export class IntegrationsService {
       }
       return {
         success: false,
-        message: testFailureMessage(
-          err instanceof Error ? err.message : String(err),
-        ),
+        message: err instanceof Error ? err.message : String(err),
         code: CONNECTION_TEST_CODES.EMAIL_CONNECT_FAILED,
       };
     }

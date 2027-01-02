@@ -4,7 +4,11 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, cleanup, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import type { ServiceDefinition } from "@/lib/api/integrations";
 import { translate, type TFunction } from "@/lib/i18n";
 
@@ -233,5 +237,30 @@ describe("TestStep", () => {
     );
     expect(screen.queryByText(error.message)).toBeNull();
     expect(saveButton()).toBeDisabled();
+  });
+
+  it.each<[string, (client: QueryClient) => unknown]>([
+    [
+      "통합 목록을 무효화해도",
+      (client) => client.invalidateQueries({ queryKey: ["integrations"] }),
+    ],
+    [
+      "네트워크가 끊겼다 다시 붙어도",
+      () => {
+        onlineManager.setOnline(false);
+        onlineManager.setOnline(true);
+      },
+    ],
+  ])("%s 끝난 테스트를 다시 보내지 않는다", async (_name, trigger) => {
+    const client = new QueryClient();
+    previewTestMock.mockResolvedValue({ success: true, message: "ok" });
+    renderStep("http", client);
+    await screen.findByText(/자격 증명이 준비됐어요/);
+
+    await trigger(client);
+    // 다시 보내는 경로는 다음 틱에 요청을 만든다.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(previewTestMock).toHaveBeenCalledTimes(1);
   });
 });

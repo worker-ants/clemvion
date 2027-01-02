@@ -1,4 +1,10 @@
 import { doubledInputCpu } from '../../shared/testing/thread-cpu';
+import {
+  SSRF_BLOCKED_CLIENT_MESSAGE,
+  SSRF_GUARD_FAILED_CLIENT_MESSAGE,
+} from '../../common/utils/ssrf/outbound-guard';
+import { DB_HOST_BLOCKED_MESSAGE } from '../../nodes/integration/database-query/database-connection';
+import { EMAIL_HOST_BLOCKED_MESSAGE } from '../../nodes/integration/send-email/smtp-host-guard';
 import { MCP_ERROR_MESSAGE_MAX_LEN } from '../mcp/mcp-error-codes';
 import { clampMessage, testFailureMessage } from './clamp-message';
 
@@ -23,6 +29,18 @@ describe('testFailureMessage', () => {
     expect(testFailureMessage('login failed: password=hunter2 (535)')).toBe(
       'login failed: *** (535)',
     );
+  });
+
+  it.each([
+    SSRF_BLOCKED_CLIENT_MESSAGE,
+    SSRF_GUARD_FAILED_CLIENT_MESSAGE,
+    DB_HOST_BLOCKED_MESSAGE,
+    EMAIL_HOST_BLOCKED_MESSAGE,
+    'base_url must not include a user name or password.',
+    'The server rejected the credentials (HTTP 401).',
+    'The request timed out after 10 seconds.',
+  ])('고정 문구는 그대로 둔다: %s', (message) => {
+    expect(testFailureMessage(message)).toBe(message);
   });
 
   it('길이 상한에 걸린 값도 가린 뒤에 자른다', () => {

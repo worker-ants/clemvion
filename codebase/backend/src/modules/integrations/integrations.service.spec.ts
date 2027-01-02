@@ -50,6 +50,7 @@ import {
   CONNECTION_TEST_MAX_PER_USER,
 } from './connection-test-queue';
 import { testDatabaseConnection } from './database-connection-tester';
+import { MCP_ERROR_MESSAGE_MAX_LEN } from '../mcp/mcp-error-codes';
 import { testHttpConnection } from './http-connection-tester';
 import {
   type FakeWebhookServer,
@@ -810,6 +811,11 @@ describe('IntegrationsService', () => {
     it.each([
       ['login failed: token=fake-value', 'login failed: ***'],
       ['access_token is missing', 'access_token is missing'],
+      // 먼저 자르면 닫는 `@` 가 없어져 값을 알아보지 못하는 길이다.
+      [
+        `${'x'.repeat(MCP_ERROR_MESSAGE_MAX_LEN - 30)} https://fake:${'f'.repeat(40)}@example.com`,
+        `${'x'.repeat(MCP_ERROR_MESSAGE_MAX_LEN - 30)} https://***@example.com`,
+      ],
     ])(
       'entity tester 의 실패 문구에서 자격 증명을 가린다 (%#)',
       async (message, expected) => {
@@ -4205,6 +4211,84 @@ describe('IntegrationsService', () => {
       expect(result.success).toBe(false);
       expect(result.code).toBe('MCP_CONNECT_FAILED');
     });
+
+    it.each<[string, string, Record<string, unknown>, (raw: string) => void]>([
+      [
+        'database',
+        'connection_string',
+        {
+          driver: 'postgres',
+          host: 'db.example.com',
+          port: 5432,
+          database: 'app',
+          username: 'reader',
+          password: 'pw',
+          ssl: 'require',
+        },
+        (raw) =>
+          (testDatabaseConnection as Mock).mockResolvedValueOnce({
+            success: false,
+            message: raw,
+          }),
+      ],
+      [
+        'http',
+        'bearer_token',
+        { token: 'fake' },
+        (raw) =>
+          (testHttpConnection as Mock).mockResolvedValueOnce({
+            success: false,
+            message: raw,
+          }),
+      ],
+      [
+        'mcp',
+        'none',
+        { url: 'https://mcp.example.com' },
+        (raw) =>
+          mcpTestConnection.test.mockResolvedValueOnce({
+            success: false,
+            message: raw,
+          }),
+      ],
+      [
+        'email',
+        'smtp',
+        {
+          host: 'smtp.example.com',
+          port: 587,
+          secure: 'starttls',
+          username: 'user@example.com',
+          password: 'pw',
+          default_from: 'user@example.com',
+        },
+        (raw) =>
+          (createTransport as unknown as Mock).mockReturnValueOnce({
+            verify: jest.fn().mockRejectedValue(new Error(raw)),
+            close: jest.fn(),
+          }),
+      ],
+    ])(
+      '%s 테스터의 실패 문구는 자격 증명을 가린 뒤에 자른다',
+      async (serviceType, authType, credentials, failWith) => {
+        // 먼저 자르면 닫는 `@` 가 없어져 값을 알아보지 못하는 길이다.
+        const head = `${'x'.repeat(MCP_ERROR_MESSAGE_MAX_LEN - 30)} `;
+        failWith(`${head}https://fake:${'f'.repeat(40)}@example.com`);
+
+        const result = await service.previewTest('user-1', {
+          serviceType,
+          authType,
+          credentials,
+        });
+
+        expect(result.success).toBe(false);
+        expect(result.message.startsWith(head)).toBe(true);
+        expect(result.message.length).toBeLessThanOrEqual(
+          MCP_ERROR_MESSAGE_MAX_LEN,
+        );
+        expect(result.message).not.toMatch(/fake|fff/);
+      },
+    );
 
     describe('database · http — 실제 연결 테스터로 위임 (spec §5.3 · §5.4)', () => {
       const mockedDbTester = testDatabaseConnection as unknown as Mock;

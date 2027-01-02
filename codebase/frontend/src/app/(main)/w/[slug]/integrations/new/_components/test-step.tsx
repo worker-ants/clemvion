@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,52 @@ function testErrorMessage(err: unknown, t: TFunction): string {
     return connectionTestFailureMessage(err.result, t) || fallback;
   }
   return serverErrorMessage(err, t, fallback);
+}
+
+interface ProbeView {
+  icon: ReactNode;
+  title: string;
+  description: string;
+}
+
+/** 테스트 상태마다 보일 아이콘 · 제목 · 설명을 고른다. */
+function probeView(state: {
+  pending: boolean;
+  failed: boolean;
+  failureMessage: string | null;
+  unverifiedMessage: string | undefined;
+  successMessage: string;
+  t: TFunction;
+}): ProbeView {
+  const { t } = state;
+  if (state.pending) {
+    return {
+      icon: (
+        <Loader2 className="h-8 w-8 animate-spin text-[hsl(var(--muted-foreground))]" />
+      ),
+      title: t("integrations.testingCredentials"),
+      description: t("integrations.runningProbe"),
+    };
+  }
+  if (state.failed) {
+    return {
+      icon: <XCircle className="h-8 w-8 text-red-500" />,
+      title: t("integrations.validationFailed"),
+      description: state.failureMessage ?? t("integrations.checkAuthRetry"),
+    };
+  }
+  if (state.unverifiedMessage) {
+    return {
+      icon: <AlertTriangle className="h-8 w-8 text-amber-500" />,
+      title: t("integrations.connectionUnverified"),
+      description: state.unverifiedMessage,
+    };
+  }
+  return {
+    icon: <CheckCircle2 className="h-8 w-8 text-green-500" />,
+    title: t("integrations.readyToSave"),
+    description: state.successMessage,
+  };
 }
 
 interface TestStepProps {
@@ -66,9 +112,12 @@ export function TestStep({
   // 돌아가 값을 고쳐도 앞 값의 결과(끝난 것과 아직 도는 것)가 보인다.
   const [attempt] = useState(() => Math.random().toString(36).slice(2));
   const test = useQuery({
-    queryKey: ["integrations", "preview-test", serviceType, authType, attempt],
+    // `["integrations"]` 로 시작하지 않는다. 저장한 뒤 그 접두로 목록을 무효화하면 이 테스트도 다시 나간다.
+    queryKey: ["integration-preview-test", serviceType, authType, attempt],
     enabled: !skipProbe,
+    // 화면으로 돌아오거나 네트워크가 다시 붙었다고 외부 서버를 또 부르지 않는다.
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     // 다시 쓰지 않는 키라 결과를 남기지 않는다.
     gcTime: 0,
     // 실패도 테스트의 결과다. 다시 보내면 외부 서버를 한 번 더 부르고 사용자의 동시 실행 몫도 더 쓴다.
@@ -106,33 +155,16 @@ export function TestStep({
       ? unverifiedSuccessMessage(test.data, t)
       : undefined;
 
-  const view = pending
-    ? {
-        icon: (
-          <Loader2 className="h-8 w-8 animate-spin text-[hsl(var(--muted-foreground))]" />
-        ),
-        title: t("integrations.testingCredentials"),
-        description: t("integrations.runningProbe"),
-      }
-    : failed
-      ? {
-          icon: <XCircle className="h-8 w-8 text-red-500" />,
-          title: t("integrations.validationFailed"),
-          description: message ?? t("integrations.checkAuthRetry"),
-        }
-      : unverified
-        ? {
-            icon: <AlertTriangle className="h-8 w-8 text-amber-500" />,
-            title: t("integrations.connectionUnverified"),
-            description: unverified,
-          }
-        : {
-            icon: <CheckCircle2 className="h-8 w-8 text-green-500" />,
-            title: t("integrations.readyToSave"),
-            description:
-              webhookReachedMessage(serviceType, test.data?.statusCode, t) ??
-              t("integrations.readyMessage", { service: service.name, name }),
-          };
+  const view = probeView({
+    pending,
+    failed,
+    failureMessage: message,
+    unverifiedMessage: unverified,
+    successMessage:
+      webhookReachedMessage(serviceType, test.data?.statusCode, t) ??
+      t("integrations.readyMessage", { service: service.name, name }),
+    t,
+  });
 
   return (
     <div className="space-y-6 rounded-lg border border-[hsl(var(--border))] p-6">

@@ -304,12 +304,12 @@ describe('testDatabaseConnection', () => {
       });
     });
 
-    it('드라이버 메시지는 길이를 제한한다', async () => {
-      pg.connect.mockRejectedValue(
-        driverError('08006', 'x'.repeat(MCP_ERROR_MESSAGE_MAX_LEN + 50)),
-      );
+    it('드라이버 메시지를 자르지 않고 돌려준다', async () => {
+      // 자르는 일은 문구를 가린 뒤에 서비스가 한다.
+      const raw = 'x'.repeat(MCP_ERROR_MESSAGE_MAX_LEN + 50);
+      pg.connect.mockRejectedValue(driverError('08006', raw));
       const result = await testDatabaseConnection(pgCreds);
-      expect(result.message).toHaveLength(MCP_ERROR_MESSAGE_MAX_LEN);
+      expect(result.message).toBe(raw);
     });
   });
 
@@ -381,16 +381,14 @@ describe('testDatabaseConnection', () => {
       [
         'ER_ACCESS_DENIED_ERROR',
         "Access denied for user 'reader'@'x' (using password: YES)",
-        "Access denied for user 'reader'@'x' (using ***",
       ],
       [
         'ER_DBACCESS_DENIED_ERROR',
         "Access denied for user 'reader'@'%' to database 'app'",
-        "Access denied for user 'reader'@'%' to database 'app'",
       ],
     ])(
-      '%s 는 DB_AUTH_FAILED 이고 자격 증명 꼴의 값은 가린다',
-      async (code, message, shown) => {
+      '%s 는 DB_AUTH_FAILED 이고 드라이버의 원문을 돌려준다',
+      async (code, message) => {
         mockedCreateConnection.mockRejectedValue(driverError(code, message));
 
         const result = await testDatabaseConnection(mysqlCreds);
@@ -398,7 +396,7 @@ describe('testDatabaseConnection', () => {
         expect(result).toEqual({
           success: false,
           code: 'DB_AUTH_FAILED',
-          message: shown,
+          message,
         });
       },
     );

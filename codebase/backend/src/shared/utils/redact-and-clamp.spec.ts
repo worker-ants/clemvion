@@ -45,7 +45,8 @@ describe('redactAndClamp', () => {
       expect(redactAndClamp(raw, 2048)).toBe('done *** tail');
     });
 
-    it('공백이 없으면 빈 문자열을 돌려준다', () => {
+    it('공백이 없으면 상한까지는 그대로 자르고 넘으면 빈 문자열을 돌려준다', () => {
+      expect(redactAndClamp(long, 200)).toBe('f'.repeat(200));
       expect(redactAndClamp(`x${long}`, 200)).toBe('');
     });
   });
