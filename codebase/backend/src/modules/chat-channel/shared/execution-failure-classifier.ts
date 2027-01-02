@@ -35,6 +35,7 @@ export interface ExecutionFailureClass {
 const TIMEOUT_CODES = new Set([
   // `EXECUTION_TIME_LIMIT_EXCEEDED` 는 실행 전체의 누적 실행 시간이 한도를 넘었을 때 엔진이 낸다.
   'EXECUTION_TIME_LIMIT_EXCEEDED',
+  // Code 노드의 시간 초과다. 사용자에게는 같은 시간 초과 안내를 보낸다.
   'CODE_TIMEOUT',
 ]);
 
