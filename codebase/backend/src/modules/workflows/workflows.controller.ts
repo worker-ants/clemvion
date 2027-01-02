@@ -361,9 +361,9 @@ export class WorkflowsController {
   @Roles('editor')
   // 근거: [에디터 실행과 디버깅 「단일 노드 실행」](CLE-EXEC-RUN-START#단일-노드-실행)
   @ApiOperation({
-    summary: '단일 노드 실행',
+    summary: '워크플로우 단일 노드 실행',
     description:
-      '대상 노드 하나만 실행 큐에 등록하고 다음 노드는 실행하지 않는다. 입력에는 previousExecutionId 실행의 상류 노드 출력을 쓴다. 그 값이 없거나 넣을 상류 출력이 없으면 body.input 을 쓴다.',
+      '대상 노드 하나만 실행 큐에 등록하고 다음 노드는 실행하지 않는다. 입력을 정하는 규칙은 요청 본문의 필드 설명에 있다. 결과는 GET /api/executions/:id 로 조회한다.',
   })
   @ApiParam({ name: 'id', description: '워크플로우 UUID', format: 'uuid' })
   @ApiParam({ name: 'nodeId', description: '대상 노드 UUID', format: 'uuid' })
