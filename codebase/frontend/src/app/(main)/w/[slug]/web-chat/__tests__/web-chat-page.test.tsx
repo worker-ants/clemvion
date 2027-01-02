@@ -267,7 +267,6 @@ describe("WebChatPage", () => {
     expect(screen.getByRole("radio", { name: /^Off/ })).toBeChecked();
   });
 
-  // SUMMARY#7 — 저장 버튼 흐름: isDirty=false→disabled, 저장 성공 toast.success, 실패 toast.error
   // 연결 워크플로우가 꺼지면 인스턴스가 활성이어도 새 대화가 시작되지 않는다(REQ-WCCON-043 · 044 · 045).
   describe("연결 워크플로우 비활성 표시", () => {
     const withWorkflow = (
@@ -336,6 +335,7 @@ describe("WebChatPage", () => {
     });
   });
 
+  // SUMMARY#7 — 저장 버튼 흐름: isDirty=false→disabled, 저장 성공 toast.success, 실패 toast.error
   describe("저장 버튼 흐름 (SUMMARY#7)", () => {
     it("초기 로드 시 isDirty=false → 저장 버튼이 disabled", async () => {
       mockApi([WEBHOOK_INSTANCE]);
