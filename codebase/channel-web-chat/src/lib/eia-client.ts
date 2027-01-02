@@ -1,4 +1,4 @@
-// EIA 클라이언트 — 위젯이 EIA 외부 표면(webhook + REST + SSE)을 호출. SoT: spec/5-system/14, 7-channel-web-chat/0-architecture §3.
+// EIA 클라이언트 — 위젯이 EIA 외부 표면(webhook + REST + SSE)을 호출. 스펙: CLE-IX, CLE-WEBCHAT-ARCH.
 // 브라우저 fetch + EventSource 사용. 테스트 위해 DI 가능.
 
 import type { BootIdentity, ExecutionStatus, HookStartResponse, InteractCommand, InteractionEndpoints } from "./eia-types";

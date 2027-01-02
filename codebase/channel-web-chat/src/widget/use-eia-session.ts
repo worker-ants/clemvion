@@ -36,6 +36,7 @@ import {
   type WidgetAction,
   type WidgetPhase,
 } from "@/lib/widget-state";
+import { decideBoot, decideSavedSession, type BootSource } from "./boot-decision";
 import {
   TERMINAL_EVENTS,
   bootUserId,
@@ -55,11 +56,7 @@ import { usePendingMessageQueue } from "./use-pending-message-queue";
 import { useSessionGenerations, type BootAttempt } from "./use-session-generations";
 import { useTokenRefresh } from "./use-token-refresh";
 
-/**
- * 부팅 설정이 어디서 왔는가. 쿼리 폴백(`configFromQuery`)은 iframe src 쿼리라 `identity` 가 없다. 그 부팅은
- * 회원을 모르므로 회원 비교 · 고객 식별 차단은 `wc:boot` 만 한다(CLE-WEBCHAT-IDENTITY 「회원이 바뀔 때」).
- */
-export type BootSource = "configFromQuery" | "wc:boot";
+export type { BootSource } from "./boot-decision";
 
 /**
  * `useEiaSession` 이 소유자(`useWidget`)에게서 받는 것.
@@ -139,9 +136,12 @@ export function useEiaSession(deps: EiaSessionDeps) {
   const startedRef = useRef(false);
   /**
    * 이 iframe 안 대화(시작 중 · 확립 · 복원)의 회원 키. `undefined` 면 대화가 없다. `null` 은 익명 대화다.
-   * 시작(`start`)과 복원에서 세우고 `resetSessionRefs` 가 지운다. `wc:boot` 재전송의 `userId` 와 비교해
-   * 회원이 바뀌었는지 판단한다(REQ-WCIDENT-030 · 031). 저장 세션의 `userId` 는 시작 응답 뒤에야 생기므로
-   * 시작 중(booting)의 회원은 이 ref 로만 안다.
+   * `wc:boot` 재전송의 `userId` 와 비교해 회원이 바뀌었는지 판단한다(REQ-WCIDENT-030 · 031).
+   *
+   * **이 iframe 에서는 이 값이 정본이다.** 저장 세션의 `userId`(`PersistedSession`)는 다음 iframe 에 넘기는
+   * 사본이고 시작 응답 뒤에야 생긴다. 그래서 시작 중(booting)의 회원은 이 ref 로만 안다.
+   * 세우는 자리는 둘이다. `start` 는 부팅 설정에서 한 번 구한 값을 여기와 저장 세션에 함께 쓴다. 복원은 저장 세션의
+   * 값을 여기로 옮긴다. 지우는 자리는 `resetSessionRefs` 하나다.
    */
   const conversationUserIdRef = useRef<string | null | undefined>(undefined);
   /**
@@ -772,7 +772,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
     [dispatch],
   );
 
-  const persist = useCallback((cfg: BootMessage, res: HookStartResponse) => {
+  const persist = useCallback((cfg: BootMessage, res: HookStartResponse, userId: string | null) => {
     if (!res.interaction) return null;
     const session: SessionRef = {
       executionId: res.executionId,
@@ -784,7 +784,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
       // 전송되는 것을 막는 유일한 지점이다(`session-store.ts` 참고).
       apiBase: cfg.apiBase,
       // 시작 요청에 실은 회원 키. 재로드 · 재전송 때 부팅 설정의 회원과 비교한다(REQ-WCIDENT-029 · REQ-WCSESS-015).
-      userId: bootUserId(cfg.identity),
+      userId,
     };
     sessionRef.current = session;
     saveSession(cfg.triggerEndpointPath, session);
@@ -810,7 +810,8 @@ export function useEiaSession(deps: EiaSessionDeps) {
     if (startedRef.current || sessionRef.current) return; // 이미 시작/복원됨 → 중복 시작 방지.
     startedRef.current = true;
     // 시작 응답 전(booting)에 회원이 바뀌는 것도 알아야 하므로 저장 세션보다 먼저 여기서 회원 키를 둔다.
-    conversationUserIdRef.current = bootUserId(cfg.identity);
+    const userId = bootUserId(cfg.identity);
+    conversationUserIdRef.current = userId;
     // 이 start 의 세대 캡처 — await 사이에 세계가 바뀌면(teardown·언마운트) gen 이 달라져 무효화된다.
     // `beginWorld()` 인 이유: start 는 세계를 **교체**하므로(옛 execution 을 새것으로) 진행 중인 다른 비동기도
     // 함께 무효화해야 한다. 그 뒤 자기 gen 을 캡처한다.
@@ -826,7 +827,7 @@ export function useEiaSession(deps: EiaSessionDeps) {
       if (isStale(gen)) return;
       dispatch({ type: "BOOTED", executionId: res.executionId });
       sendHostEvent("conversationStarted", { executionId: res.executionId });
-      const session = persist(cfg, res);
+      const session = persist(cfg, res, userId);
       if (session) {
         // race(§R6) 보정 — 첫 waiting 이벤트가 SSE 구독 전 emit 되어도:
         // (1) getStatus 로 현재 표면을 시드하고, (2) openStream 을 lastEventId="0" 으로 열어
@@ -1261,28 +1262,31 @@ export function useEiaSession(deps: EiaSessionDeps) {
       if (cannotApplyConfig(attempt)) return; // world 축은 여기서 보지 않는다(§근거: cannotApplyConfig).
       // 기다리는 사이 시작 요청이 고객 식별 거부를 받았을 수 있다.
       if (identityBlockedRef.current) return;
-      if (!embed.allowed) {
+      // 회원 키는 조회가 끝난 지금 읽는다. 기다리는 사이 대화가 시작됐을 수 있다.
+      const decision = decideBoot({
+        source,
+        embed,
+        identity: cfg.identity,
+        conversationUserId: conversationUserIdRef.current,
+      });
+      if (decision.kind === "block_origin") {
         dispatch({ type: "BLOCKED", reason: "origin_not_allowed" });
         return;
       }
-      const knowsMember = source === "wc:boot";
-      const userId = bootUserId(cfg.identity);
-      // 회원 비교는 설정을 세우기 전에 한다. 버릴 대화의 저장소 키는 지금 설정(`configRef`)의 것이다.
-      const memberChanged =
-        knowsMember && conversationUserIdRef.current !== undefined && conversationUserIdRef.current !== userId;
-      if (memberChanged) abandonConversation();
-      if (knowsMember && embed.identityRequired && !cfg.identity) {
-        // 같은 회원(익명)의 대화가 남아 있으면 스트림 · 타이머만 닫는다. 회원이 바뀐 것이 아니라 `cancel` 은 보내지 않는다.
-        if (conversationUserIdRef.current !== undefined) resetSessionRefs();
-        // 저장 세션은 그대로 둔다. 막힌 iframe 은 복원하지 않고, 다음 iframe 의 부팅이 회원을 비교해 정한다.
+      if (decision.kind === "block_identity") {
+        if (decision.conversation === "abandon") abandonConversation();
+        if (decision.conversation === "close") resetSessionRefs();
+        // 대화가 없을 때 저장 세션은 그대로 둔다. 막힌 iframe 은 복원하지 않고, 다음 iframe 의 부팅이 회원을 비교해 정한다.
         blockForIdentity("identity_required");
         return;
       }
+      // 대화는 설정을 세우기 전에 버린다. 버릴 대화의 저장소 키는 지금 설정(`configRef`)의 것이다.
+      if (decision.memberChanged) abandonConversation();
       // config 확립 ~ 리셋 소비는 **동기 구간이어야 한다** — 비-async 함수로 추출해 컴파일러가
       // 강제한다(`establishConfig` JSDoc §근거). 리셋을 이행했으면 복원 분기는 의미가 없다
       // (방금 저장소를 지웠다).
       if (establishConfig(cfg) === "reset") return;
-      if (memberChanged) {
+      if (decision.memberChanged) {
         // 새 회원의 설정으로 시작한다. 패널이 접혀 있으면 다음에 열 때 `open()` 이 시작한다.
         if (depsRef.current.open) void start();
         return;
@@ -1298,20 +1302,20 @@ export function useEiaSession(deps: EiaSessionDeps) {
       // `cfg.apiBase` 를 넘겨 **발급 origin 이 현재와 같은 세션만** 복원한다. 재전송이
       // apiBase 를 바꿨다면 저장 세션은 옛 origin 의 것이므로 `loadSession` 이 폐기하고
       // null 을 반환 → 아래 분기가 새 세션 시작으로 흐른다(옛 토큰 미전송).
-      let saved = sessionEstablished()
-        ? null
-        : loadSession(cfg.triggerEndpointPath, cfg.apiBase);
-      if (saved && saved.userId !== userId) {
-        // 다른 회원의 세션이다(익명 ↔ 회원 포함). 복원하지 않는다. `loadSession` 이 발급 origin 이 같은 세션만
-        // 돌려주므로 저장 토큰은 지금 `apiBase` 로만 간다. 쿼리 폴백은 회원을 몰라 판정하지 않고 저장소를 남긴다.
-        if (knowsMember) {
-          clearSession(cfg.triggerEndpointPath);
-          const client = clientRef.current;
-          if (client) cancelBestEffort(client, saved, "identity_changed");
-        }
-        saved = null;
+      const saved = sessionEstablished() ? null : loadSession(cfg.triggerEndpointPath, cfg.apiBase);
+      if (!saved) return;
+      const savedAction = decideSavedSession({
+        source,
+        savedUserId: saved.userId,
+        userId: bootUserId(cfg.identity),
+      });
+      if (savedAction === "discard") {
+        // `loadSession` 이 발급 origin 이 같은 세션만 돌려주므로 저장 토큰은 지금 `apiBase` 로만 간다.
+        clearSession(cfg.triggerEndpointPath);
+        const client = clientRef.current;
+        if (client) cancelBestEffort(client, saved, "identity_changed");
       }
-      if (saved) {
+      if (savedAction === "restore") {
         sessionRef.current = saved;
         startedRef.current = true; // 복원된 세션 — open 시 새 execution 시작 금지(§R6 재open 복원).
         conversationUserIdRef.current = saved.userId;
@@ -1331,8 +1335,8 @@ export function useEiaSession(deps: EiaSessionDeps) {
         }
         // seed 는 스트림 미열림 시에만 WAITING 을 그린다(`sessionEstablished()` 가드) → 경합하는
         // 다른 시도가 먼저 스트림을 열었으면 `"stale"` 로 되감기를 막는다.
-        const decision = decideAfterSeed(await seedWaitingFromStatus(client, saved));
-        if (decision === "abort") return;
+        const tail = decideAfterSeed(await seedWaitingFromStatus(client, saved));
+        if (tail === "abort") return;
         // checkpoint 2 — `openStream` 직전 boot+world 재검증. seed 의 `sessionEstablished()` 가드는
         // "다른 시도가 **이미 스트림을 열었나**" 만 보므로, 더 최신 재전송이 세대만 올리고 **아직
         // 스트림을 안 연** 좁은 창에선 이 attempt 가 openStream 으로 진입할 수 있다. 그걸 여기서
@@ -1348,8 +1352,8 @@ export function useEiaSession(deps: EiaSessionDeps) {
         // `start()` 와 같은 이유로 ref 를 읽는다(401 refresh 가 토큰을 교체한다).
         const live = sessionRef.current ?? saved;
         // `start()` 와 같은 이유로 플래그를 세운다. 갱신 성공 시 여기 못 돌아오므로 `resumeDeferredStreamRef` 가 대신 연다.
-        deferredStreamRef.current = decision === "defer";
-        if (decision === "open") {
+        deferredStreamRef.current = tail === "defer";
+        if (tail === "open") {
           // 위 `start()` 와 같은 부정 비교(fail-closed) — 근거는 그쪽 주석.
           const claim = openStream(live, "0");
           if (claim !== "opened" && claim !== "no_client") return;
