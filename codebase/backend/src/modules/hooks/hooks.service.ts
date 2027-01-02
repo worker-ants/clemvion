@@ -377,7 +377,7 @@ export class HooksService {
     }
 
     this.logger.log(
-      `Webhook ${endpointPath} triggered execution ${executionId} for workflow ${trigger.workflowId}`,
+      `Webhook trigger ${trigger.id} started execution ${executionId} for workflow ${trigger.workflowId}`,
     );
 
     // 6. Update lastTriggeredAt
