@@ -4369,7 +4369,7 @@ describe('IntegrationsService', () => {
         const held = Array.from({ length: CONNECTION_TEST_MAX_PER_USER }, () =>
           preview('user-1'),
         );
-        let outcomes: PromiseSettledResult<unknown>[] = [];
+        let outcomes: PromiseSettledResult<unknown>[];
         try {
           for (const path of paths) {
             await expect(path()).rejects.toMatchObject({
