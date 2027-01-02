@@ -11,7 +11,7 @@ code:
 
 base URL: `https://{mall_id}.cafe24api.com/api/v2/admin/`
 
-> **별도 승인 필요** — 본 resource 의 `mall.read_privacy` / `mall.write_privacy` scope 는 카페24 본사가 별도 승인한 클라이언트만 사용할 수 있다 (명단 SoT: [Cafe24 별도 승인 scope 「Scope 단위 별도 승인 (resource 전체 영향)」](CLE-C24-SCOPES#1-scope-단위-별도-승인-resource-전체-영향)). 모든 row 의 `restricted` 컬럼 = `scope`, 대응 backend 메타데이터 `restrictedApproval.level='scope'`, `approvalGroup='privacy'`.
+> **별도 승인 필요** — 본 resource 의 `mall.read_privacy` / `mall.write_privacy` scope 는 카페24가 별도 승인한 클라이언트만 사용할 수 있다 (명단 SoT: [Cafe24 별도 승인 scope 「Scope 단위 별도 승인 (resource 전체 영향)」](CLE-C24-SCOPES#1-scope-단위-별도-승인-resource-전체-영향)). 모든 row 의 `restricted` 컬럼 = `scope`, 대응 backend 메타데이터 `restrictedApproval.level='scope'`, `approvalGroup='privacy'`.
 
 ## 표
 
