@@ -2,19 +2,19 @@
 id: "CLE-NODE-CAFE24-CONFIG"
 title: "Cafe24 노드 — 설정과 출력"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-CAFE24"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-CAFE24"]
 area: "CLE-NODE-INT"
-content_hash: "3ca725e8be1f01c09c8749ea189a6a03f7b20e07d671106167a2674cc5c4da8c"
+content_hash: "3aec22573b9a15a49e96e17189f4f6b3550ffe96612d72abfb1ab653e4aad397"
 read_as: "approved_fallback"
-task: "CLE-T-GVH0NC"
+task: "CLE-T-652X3A"
 source_paths: []
-mirror_sha256: "842c250020f96ebd45763c6aede603874c4e116aee06d05c900b75cdbb84c011"
-etag: "sha256-bbbe11f01caea973c862c929088772382f1b136d83e9a53d45519cc9ed267524"
+mirror_sha256: "b56bfbb39e08ae0afbdcc8291add1fbd6f763ff4353c578b2d6acc5b5c5b03ad"
+etag: "sha256-4f3f42546c8879ab8309b904d9f8ea6583dabc03aebde9ac005eac69c04799f0"
 ---
 ## 개요
 
@@ -225,7 +225,7 @@ Cafe24 API 3xx·4xx·5xx 응답(예: 404):
 
 ### 런타임 에러 (`port: 'error'`)
 
-`execute()` 안의 실패는 에러 포트로 간다(D4). 예외는 상위 취소 신호(`context.abortSignal`) 때문에 생긴 `AbortError` 하나다. 이 예외는 에러 포트로 바꾸지 않고 다시 던진다([실행 로직](CLE-NODE-CAFE24-EXEC.md#실행-로직) 9단계). 엔진이 중단 이유에 따라 노드 실행을 `cancelled` 나 `failed` 로 기록하고, 시간 한도 · 안전 종료 같은 서버 쪽 중단은 `failed` 다([노드 취소 「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류)). 활동 로그에는 통합을 얻은 뒤의 실패를 `status: 'failed'` 와 `error: {code, message}` 로 기록한다([실행 로직](CLE-NODE-CAFE24-EXEC.md#실행-로직) 11단계).
+`execute()` 안의 실패는 에러 포트로 간다([통합 노드 공통 「핸들러 실패를 에러 포트로 통일」](CLE-NODE-INT-COMMON.md#핸들러-실패를-에러-포트로-통일)). 예외는 상위 취소 신호(`context.abortSignal`) 때문에 생긴 `AbortError` 하나다. 이 예외는 에러 포트로 바꾸지 않고 다시 던진다([실행 로직](CLE-NODE-CAFE24-EXEC.md#실행-로직) 9단계). 엔진이 중단 이유에 따라 노드 실행을 `cancelled` 나 `failed` 로 기록하고, 시간 한도 · 안전 종료 같은 서버 쪽 중단은 `failed` 다([노드 취소 「취소 에러 분류」](../CLE-EXEC/CLE-EXEC-CANCEL.md#취소-에러-분류)). 활동 로그에는 통합을 얻은 뒤의 실패를 `status: 'failed'` 와 `error: {code, message}` 로 기록한다([실행 로직](CLE-NODE-CAFE24-EXEC.md#실행-로직) 11단계).
 
 | 코드 | 조건 | `output.response` | `meta.statusCode` |
 |------|------|-------------------|-------------------|
@@ -301,7 +301,7 @@ API 클라이언트의 `fetch` 는 리다이렉트를 자동으로 따라간다.
 
 결정일: 2026-11-28
 
-연결 테스트는 갱신 요청이 401·403 밖의 상태로 실패하면 `CAFE24_API_ERROR` 로 돌려준다. 사용자가 직접 누른 진단이라 받은 상태를 메시지에 실어 원인을 보여 준다. 노드 출력은 지금처럼 `CAFE24_TRANSPORT_FAILED` 다(NERV Task `CLE-T-DJGSBR`). 노드 출력 코드를 바꾸면 이 코드로 분기하던 워크플로우가 깨진다. `CAFE24_API_ERROR` 는 연결 테스트 결과 코드이고 노드 출력에는 나오지 않는다. 이 실패는 연속 전송 실패 카운터에 더하지 않는다. 토큰 엔드포인트가 응답했으므로 연결이 끊겼다는 신호로 보지 않는다.
+연결 테스트는 갱신 요청이 인증 실패(401·403·400 `invalid_grant`) 밖의 상태로 실패하면 `CAFE24_API_ERROR` 로 돌려준다. 사용자가 직접 누른 진단이라 받은 상태를 메시지에 실어 원인을 보여 준다. 노드 출력은 지금처럼 `CAFE24_TRANSPORT_FAILED` 다(NERV Task `CLE-T-DJGSBR`). 노드 출력 코드를 바꾸면 이 코드로 분기하던 워크플로우가 깨진다. `CAFE24_API_ERROR` 는 연결 테스트 결과 코드이고 노드 출력에는 나오지 않는다. 이 실패는 연속 전송 실패 카운터에 더하지 않는다. 토큰 엔드포인트가 응답했으므로 연결이 끊겼다는 신호로 보지 않는다.
 
 - 기각한 안: 노드도 `CAFE24_API_ERROR` 를 내는 안은 노드 출력 코드 집합이 바뀌어 택하지 않았다.
 - 400 `invalid_grant` 한 경우만 사람이 정한 대로(질문 30 의 답 A) 노드도 `CAFE24_AUTH_FAILED` 를 낸다(NERV Task `CLE-T-S0BJBV`). 재인증해야 하는 실패이기 때문이다. 노드 출력 코드를 바꾼 것은 이 한 경우뿐이다. 근거와 기각한 대안은 [인증 방식 Rationale 「토큰 갱신의 400 `invalid_grant` 는 인증 실패로 본다」](../CLE-INT/CLE-INT-AUTH-COMMERCE.md#토큰-갱신의-400-invalid_grant-는-인증-실패로-본다)에 있다.

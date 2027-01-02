@@ -2,19 +2,19 @@
 id: "CLE-INT-AUTH-COMMERCE"
 title: "서비스별 인증 방식과 자격 증명 — Cafe24 · MakeShop"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-AUTH"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-AUTH"]
 area: "CLE-INT"
-content_hash: "8fce340be5d66cdd26935525bbba38001f494a56ff376686c847fdbc93cfefee"
+content_hash: "6a73417f21601e9aa4ba6bf540ad059138ff1802f6e62fc4dcf624eb531f88a5"
 read_as: "approved_fallback"
-task: "CLE-T-S0BJBV"
+task: "CLE-T-652X3A"
 source_paths: ["spec/2-navigation/4-integration.md"]
-mirror_sha256: "eecc1089be43bf15edbff5d2d94e2a40be11afa420e21a236164a9c185e49db1"
-etag: "sha256-ff4106a164dcc1bc171da77f853b96a9ea3fbd2c39ad5d0ad8084bedeebff86c"
+mirror_sha256: "316d00ca016e9e33490ad04f89d47495bd764b08e28d5ff7f3df3ea7a921c01e"
+etag: "sha256-f87384a0ab90818fd2bbeec501eaa5267875e5ac930129689452c57b88072208"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/2-navigation/4-integration.md` (§5, Rationale «연결 테스트 endpoint 를 /store 에서 /apps 로 전환») · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -71,7 +71,7 @@ etag: "sha256-ff4106a164dcc1bc171da77f853b96a9ea3fbd2c39ad5d0ad8084bedeebff86c"
 | Personal | `mall.read_personal` / `mall.write_personal` | |
 | Privacy | `mall.read_privacy` / `mall.write_privacy` | ⚠ 필요 (R/W) |
 
-⚠ 로 표시한 카테고리는 카페24 본사가 별도로 승인한 클라이언트만 쓸 수 있다. 사용자가 모르고 체크한 채 OAuth 를 진행하면 `invalid_scope` 로 실패할 수 있어서, 화면은 체크박스 옆 ⚠ 아이콘과 tooltip, 폼 하단 경고로 알린다. 체크 자체는 막지 않는다. Store 의 «일부 sub-resource» 는 권한 범위 단위가 아니라 operation 단위라서 노드 Operation 드롭다운의 ⚠ 라벨이 첫 안내 지점이다. 명단의 단일 기준은 [Cafe24 별도 승인 scope](CLE-C24-SCOPES) 다. 해당 operation 명단도 그 문서에 있다.
+⚠ 로 표시한 카테고리는 Cafe24 가 별도로 승인한 클라이언트만 쓸 수 있다. 사용자가 모르고 체크한 채 OAuth 를 진행하면 `invalid_scope` 로 실패할 수 있어서, 화면은 체크박스 옆 ⚠ 아이콘과 tooltip, 폼 하단 경고로 알린다. 체크 자체는 막지 않는다. Store 의 «일부 sub-resource» 는 권한 범위 단위가 아니라 operation 단위라서 노드 Operation 드롭다운의 ⚠ 라벨이 첫 안내 지점이다. 명단의 단일 기준은 [Cafe24 별도 승인 scope](CLE-C24-SCOPES) 다. 해당 operation 명단도 그 문서에 있다.
 
 화면은 카테고리 단위 체크박스(R·W 두 열)와 «고급» 토글 아래의 개별 권한 범위 입력란으로 구성한다.
 

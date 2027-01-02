@@ -2,19 +2,19 @@
 id: "CLE-NODE-DBQUERY-OUTPUT"
 title: "Database Query 노드 — 출력 구조와 에러 코드"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-DBQUERY"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-DBQUERY"]
 area: "CLE-NODE-INT"
-content_hash: "5e295f3504cb19c27fa4324c4a7bb0dc9aee159a1c11faa8a45015c1d6fa3ac2"
+content_hash: "d0cf92417c4687add26ff68fe90f78e7ee4cd0a5646baa1cf1772b0cbde634f0"
 read_as: "approved_fallback"
-task: "CLE-T-WR52C8"
+task: "CLE-T-652X3A"
 source_paths: []
-mirror_sha256: "19c6d508934f1e00b2081653be7a1106b9ed933ff8881ae8212ec7af4d016dbe"
-etag: "sha256-4338a302236074f2aa41ceb4bec29d87822b1388725036c3e155b290f53ed298"
+mirror_sha256: "a6cec3870eb5338efa70aeff93394b6eaf65b4a9e6d3534453ed04009db319a4"
+etag: "sha256-ac6db5505d6520927cfad6b69cbade68d532c9d1ad7062522ff3ca3a9ff310e2"
 ---
 ## 개요
 
@@ -22,7 +22,7 @@ etag: "sha256-4338a302236074f2aa41ceb4bec29d87822b1388725036c3e155b290f53ed298"
 
 ## 출력 구조
 
-노드 출력은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 11 형식을 따른다. JSON 예시는 `undefined` 필드를 생략하고, 다섯 필드 밖의 최상위 키는 두지 않는다. 케이스는 정상(SELECT·0건·INSERT)과 에러(D4 이후 단일 경로) 둘이다. `status` 는 쓰지 않는다(비블로킹).
+노드 출력은 [노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md) Principle 11 형식을 따른다. JSON 예시는 `undefined` 필드를 생략하고, 다섯 필드 밖의 최상위 키는 두지 않는다. 케이스는 정상(SELECT·0건·INSERT)과 에러(에러 포트 하나. [통합 노드 공통 「핸들러 실패를 에러 포트로 통일」](CLE-NODE-INT-COMMON.md#핸들러-실패를-에러-포트로-통일)) 둘이다. `status` 는 쓰지 않는다(비블로킹).
 
 ### 정상 실행 (`success`)
 
@@ -172,10 +172,10 @@ INSERT(MySQL `ResultSetHeader`):
 | `DB_CONSTRAINT_VIOLATION` | unique·foreign key·not null·check·exclusion 제약 위반 | pg `23xxx`(`23505` unique, `23503` FK, `23502` not null, `23514` check, `23P01` exclusion), mysql `ER_DUP_ENTRY`·`ER_NO_REFERENCED_ROW*`·`ER_ROW_IS_REFERENCED*`·`ER_BAD_NULL_ERROR`·`ER_CHECK_CONSTRAINT_VIOLATED` |
 | `DB_PERMISSION_DENIED` | 인증된 세션의 객체 권한 부족(실행 중 발견) | pg `42501`(insufficient_privilege), mysql `ER_TABLEACCESS_DENIED_ERROR`·`ER_COLUMNACCESS_DENIED_ERROR`·`ER_DBACCESS_DENIED_ERROR`·`ER_SPECIFIC_ACCESS_DENIED_ERROR` |
 | `DB_HOST_BLOCKED` | 사설망 차단 가드가 연결을 막음. 연결 전 검사(`credentials.host` 를 해석한 주소)와 연결할 때 푼 주소의 판정이 모두 이 코드를 낸다. 막는 대역은 [사설망 차단](CLE-NODE-INT-COMMON-ERROR.md#사설망-차단) 이 정한다. 기본 켜짐, `ALLOW_PRIVATE_HOST_TARGETS=true` 로 해제. 메시지는 호스트·IP 를 담지 않는다. 판정 시점과 처리 상세는 [Database Query 「사설망 차단」](CLE-NODE-DBQUERY.md#사설망-차단) 에 있다 | — (가드 차단. 연결 시점 판정의 차단은 드라이버가 감싼 오류의 `cause` 사슬에서 찾는다) |
-| `INTEGRATION_TYPE_MISMATCH` / `INTEGRATION_NOT_CONNECTED` / `INTEGRATION_INCOMPLETE` | 통합 해소·자격 증명 누락 실패(D4) | — |
+| `INTEGRATION_TYPE_MISMATCH` / `INTEGRATION_NOT_CONNECTED` / `INTEGRATION_INCOMPLETE` | 통합 해소·자격 증명 누락 실패 | — |
 | `INTEGRATION_CALL_FAILED` | 통합이 없거나 다른 워크스페이스 소속(`requireEntity` 의 `RESOURCE_NOT_FOUND` fallback). 쿼리를 시작하기 전 통합 조회에서 난 그 밖의 예외(`ECONNRESET` 같은 일시 오류)도 드라이버 code 가 붙어 있어도 이 코드다. 사용자 DB 의 실패가 아니기 때문이다(`classifyExecuteError`). 사설망 차단 가드가 차단 판정(`SsrfBlockedError`)이 아닌 오류를 던진 경우(가드 고장)도 이 코드다. 가드 고장의 `output.error.message` 는 고정 문구 `The outbound address check failed.` 이고 원문은 서버 경고 로그에만 남는다. `DB_HOST_BLOCKED` 는 판정에만 쓴다. 위 가드 고장 처리는 연결 전 검사에만 해당한다. 연결할 때 판정하다가 판정이 아닌 오류가 나면 연결을 통과시키지 않고 실패시킨다. 쿼리를 시작한 뒤의 실패라 코드는 드라이버 연결 오류 분류를 따른다 | — |
-| `INTEGRATION_SERVICE_UNAVAILABLE` | `IntegrationsService` 가 핸들러에 주입되지 않았거나 실행 컨텍스트에 `__workspaceId` 가 없음(배포 구성 에러, D4) | — |
-| `INVALID_PARAMETERS` | `config.parameters` JSON 파싱 실패 또는 배열이 아닌 형태(D4). MySQL 쿼리의 `$N` 이 1 보다 작거나 배열 길이보다 큰 경우와 `$N` 을 `?` 와 섞어 쓴 경우도 이 코드다. 섞어 쓴 `?` 는 mysql2 가 값을 채우는 자리에서 센다. 큰따옴표 리터럴과 `#` 주석 안의 `?` 도 세고, 작은따옴표 · 백틱 · `-- ` · `/* */` 안의 `?` 는 세지 않는다(mysql2 3.24.6 · sql-escaper 1.5.2 동작). `$N` 변환은 통합을 얻은 뒤에 하므로 이 실패는 활동 로그에 `failed` 로 남는다. `config.parameters` 파싱 실패는 통합을 얻기 전에 나서 활동 로그를 남기지 않는다. 쿼리를 보내지 않는다([Database Query 「실행 로직」](CLE-NODE-DBQUERY.md#실행-로직) 4단계) | — |
+| `INTEGRATION_SERVICE_UNAVAILABLE` | `IntegrationsService` 가 핸들러에 주입되지 않았거나 실행 컨텍스트에 `__workspaceId` 가 없음(배포 구성 에러) | — |
+| `INVALID_PARAMETERS` | `config.parameters` JSON 파싱 실패 또는 배열이 아닌 형태. MySQL 쿼리의 `$N` 이 1 보다 작거나 배열 길이보다 큰 경우와 `$N` 을 `?` 와 섞어 쓴 경우도 이 코드다. 섞어 쓴 `?` 는 mysql2 가 값을 채우는 자리에서 센다. 큰따옴표 리터럴과 `#` 주석 안의 `?` 도 세고, 작은따옴표 · 백틱 · `-- ` · `/* */` 안의 `?` 는 세지 않는다(mysql2 3.24.6 · sql-escaper 1.5.2 동작). `$N` 변환은 통합을 얻은 뒤에 하므로 이 실패는 활동 로그에 `failed` 로 남는다. `config.parameters` 파싱 실패는 통합을 얻기 전에 나서 활동 로그를 남기지 않는다. 쿼리를 보내지 않는다([Database Query 「실행 로직」](CLE-NODE-DBQUERY.md#실행-로직) 4단계) | — |
 
 - 드라이버 간 일관성: pg SQLSTATE class `28` 과 mysql `ER_ACCESS_DENIED_ERROR` 는 모두 handshake 단계 인증 실패다. 두 드라이버 모두 `DB_CONNECTION_ERROR` 로 보내서 워크플로우의 자격 증명 교체 재시도 정책이 양쪽에서 같게 동작한다. 실행 중 권한 거부(`DB_PERMISSION_DENIED`)는 인증된 세션이 객체 접근에 실패한 별도의 영구 에러다.
 - 활동 로그에는 `toLogError(err)` 가 같은 방식으로 가린 `code`·`message` 를 기록한다.

@@ -79,7 +79,7 @@ REST 표의 `status` 컬럼이 가지는 값. Cafe24 카탈로그([Cafe24 API �
 4. `pnpm --filter backend test -- catalog-sync` · `pnpm --filter frontend test -- makeshop-catalog-sync` 통과 확인.
 5. 이 디렉토리의 파일을 먼저 고치고, 바뀐 파일의 NERV 사본(`CLE-MKS-CATALOG` 과 그 하위 문서)을 뒤따라 고친다. 같은 작업에서 고칠 사본의 범위는 [`../README.md`](../README.md) 의 「사본 갱신 범위」 를 따른다.
 
-> 카탈로그 row 갱신과 backend 메타데이터 row 추가는 **같은 PR** 에 묶는다 (Cafe24 카탈로그([Cafe24 API 카탈로그 §6](../cafe24/_overview.md#6-신규-operation-등재-절차))와 동일 체계). [MakeShop operation 메타데이터 「신규 operation 등재 절차」](CLE-MKS-META#6-신규-operation-등재-절차) 의 신규 operation 추가 절차도 본 카탈로그 row 갱신을 step 으로 포함한다.
+> 카탈로그 row 갱신과 backend 메타데이터 row 추가는 **같은 PR** 에 묶는다 (Cafe24 카탈로그([Cafe24 API 카탈로그 「신규 operation 등재 절차」](../cafe24/_overview.md#6-신규-operation-등재-절차))와 동일 체계). [MakeShop operation 메타데이터 「신규 operation 등재 절차」](CLE-MKS-META#6-신규-operation-등재-절차) 의 신규 operation 추가 절차도 본 카탈로그 row 갱신을 step 으로 포함한다.
 
 ## 7. 추가 컬럼 (Phase 0 동기 검사 도입)
 

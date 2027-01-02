@@ -2,19 +2,19 @@
 id: "CLE-EXEC-CANCEL-NODES"
 title: "노드 취소 — 노드별 적용과 구현 현황"
 type: "convention"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC-CANCEL"
 ancestors: ["CLE-VISION", "CLE-EXEC", "CLE-EXEC-CANCEL"]
 area: "CLE-EXEC"
-content_hash: "dc10ff8c59c964a9659617a8b40078b981fdcf39bb3173854d6c06fe03ab0dd2"
+content_hash: "abf99d5df5ae4f9906cbd29e0041411bb2c00faf62f8f617ff77ec678c016225"
 read_as: "approved_fallback"
-task: "CLE-T-R552S8"
+task: "CLE-T-652X3A"
 source_paths: []
-mirror_sha256: "0cd09661043c387b4a12b8943ffa5848f8c8fe75b9ec3e22885fe40284b94635"
-etag: "sha256-99383d5d21df1e5aaabc4ddb47364cbb3f33d01f9249f0af633b58280e51671f"
+mirror_sha256: "109c321ec24f189884fa3f97bbb3ec92b124b6c9bf01739acd0ae67ca2be736a"
+etag: "sha256-215b35c6fa23d180fda4b8137754c36bd66bce7320f737de04924f49c1969699"
 ---
 ## 개요
 
@@ -177,7 +177,7 @@ Cafe24 · MakeShop 클라이언트는 429 재시도 대기와 BullMQ 토큰 갱�
 
 큐 갱신 작업은 취소하지 않는다.
 
-- 채택: 노드는 기다림만 그만두고 갱신 작업은 큐에 남긴다. 갱신 작업의 jobId 는 통합 id 라서 같은 통합의 다른 호출도 같은 작업을 기다린다. 취소는 갱신 실패가 아니므로 대기가 실패했을 때 하던 DB 재조회 판정도 하지 않고 `AbortError` 를 그대로 던진다.
+- 채택: 노드는 기다림만 그만두고 갱신 작업은 큐에 남긴다. 만료가 가까워 미리 돌리는 갱신(`proactive` · `background`)의 jobId 는 통합 id 라서 같은 통합의 다른 호출도 같은 작업을 기다린다. 401 을 받고 돌리는 갱신(`reactive_401`)은 호출마다 jobId 가 달라 작업을 나눠 쓰지 않고 통합 행 잠금으로 차례를 지킨다([토큰 자동 갱신 「`reactive_401` 은 고유 jobId 로 중복 제거를 완전히 건너뛴다」](../CLE-INT/CLE-INT-OAUTH-REFRESH.md#reactive_401-은-고유-jobid-로-중복-제거를-완전히-건너뛴다)). 취소는 갱신 실패가 아니므로 대기가 실패했을 때 하던 DB 재조회 판정도 하지 않고 `AbortError` 를 그대로 던진다.
 - 기각(작업 제거): 취소된 노드가 갱신 작업을 큐에서 지운다. 같은 작업을 기다리던 다른 호출의 갱신까지 끊기므로 기각했다.
 
 in-process 갱신은 노드 취소 신호와 함께 기다리지 않는다.
