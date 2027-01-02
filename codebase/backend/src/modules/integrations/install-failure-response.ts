@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { isPostgresLockNotAvailable } from '../../common/db/pg-error';
 import { LOCK_WAIT_TIMEOUT_RESPONSE } from '../../common/db/lock-wait-timeout-response';
+import { currentRequestId } from '../../common/logging/request-context';
 
 // 근거: [OAuth 연결과 토큰 갱신 「설치 엔드포인트 (App URL)」](CLE-INT-OAUTH#설치-엔드포인트-app-url)
 /**
@@ -35,9 +36,9 @@ export interface InstallErrorBody {
   error: { code: string; message: string; requestId: string };
 }
 
-/** 응답마다 새로 발급하는 요청 ID — 전역 예외 필터와 같은 uuid v4. */
-export function newInstallRequestId(): string {
-  return uuidv4();
+/** 전역 예외 필터처럼 처리 중인 요청의 ID 를 쓰고 없으면 uuid v4 를 새로 만든다. */
+export function installRequestId(): string {
+  return currentRequestId() ?? uuidv4();
 }
 
 export function installErrorBody(

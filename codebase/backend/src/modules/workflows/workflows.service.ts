@@ -97,6 +97,31 @@ function dropNullSettingKeys(
   );
 }
 
+/**
+ * 통합 참조 검사에 넘길 캔버스 노드. 저장된 노드가 있으면 그 유형이 기준이다(`syncNodes` 는 저장된 노드의 유형을 바꾸지
+ * 않는다).
+ * 근거: [노드의 통합 참조](CLE-PLAT-DATA-INTREF#통합-참조)
+ */
+function toCanvasRefNodes(
+  nodes: SaveCanvasDto['nodes'],
+  existingNodes: Node[],
+) {
+  const existingNodeMap = new Map(existingNodes.map((n) => [n.id, n]));
+  return nodes.map((node, i) => {
+    const stored = existingNodeMap.get(node.id);
+    return {
+      nodeId: node.id,
+      nodeLabel: node.label,
+      type: stored?.type ?? node.type,
+      config: node.config ?? {},
+      stored: stored ? { type: stored.type, config: stored.config } : undefined,
+      fieldPrefix: `nodes[${i}].`,
+    };
+  });
+}
+
+type CanvasRefNode = ReturnType<typeof toCanvasRefNodes>[number];
+
 @Injectable()
 export class WorkflowsService {
   private readonly logger = new Logger(WorkflowsService.name);
@@ -791,17 +816,28 @@ export class WorkflowsService {
       const existingNodes = await manager.find(Node, {
         where: { workflowId: id },
       });
-      const { nodes: checkedNodes, clearedIntegrationRefs } =
-        await this.applyIntegrationRefRules(
+      const refNodes = toCanvasRefNodes(dto.nodes, existingNodes);
+      let canvas = dto;
+      let clearedIntegrationRefs: ClearedIntegrationRef[] = [];
+      if (origin === 'save') {
+        await this.assertSaveRefs(
           manager,
           workspaceId,
           userId,
           workflow,
-          dto.nodes,
-          existingNodes,
-          origin,
+          refNodes,
         );
-      const canvas: SaveCanvasDto = { ...dto, nodes: checkedNodes };
+      } else {
+        const restored = await this.clearRestoreRefs(
+          manager,
+          workspaceId,
+          workflow,
+          dto.nodes,
+          refNodes,
+        );
+        canvas = { ...dto, nodes: restored.nodes };
+        clearedIntegrationRefs = restored.clearedIntegrationRefs;
+      }
 
       const savedNodes = await this.syncNodes(
         manager,
@@ -885,52 +921,40 @@ export class WorkflowsService {
   }
 
   /**
-   * 캔버스 노드의 통합 참조를 저장된 노드와 비교해 경로 규칙대로 다룬다(CLE-PLAT-DATA-INTREF 「통합 참조」). 워크플로우 행을 잠근 뒤
-   * 같은 트랜잭션에서 부른다. 저장된 노드의 유형이 기준이다(`syncNodes` 는 저장된 노드의 유형을 바꾸지 않는다).
-   * 저장(`save`)에서는 노드 유형별 저장 검증도 여기서 건다({@link assertNodesSavable}).
+   * 저장 검사. 통합 참조와 노드 유형별 저장 검증({@link assertNodesSavable})이 하나라도 걸리면 저장을 거절한다.
    */
-  private async applyIntegrationRefRules(
+  private async assertSaveRefs(
     manager: EntityManager,
     workspaceId: string,
-    userId: string,
+    saverId: string,
+    workflow: Workflow,
+    refNodes: CanvasRefNode[],
+  ): Promise<void> {
+    await assertNodesSavable(manager, this.logger, {
+      workspaceId,
+      workflowAuthorId: workflow.createdBy ?? null,
+      saverId,
+      nodes: refNodes,
+    });
+  }
+
+  /** 복원 검사. 쓸 수 없는 통합 참조를 비운 노드와 비운 참조를 돌려준다. */
+  private async clearRestoreRefs(
+    manager: EntityManager,
+    workspaceId: string,
     workflow: Workflow,
     nodes: SaveCanvasDto['nodes'],
-    existingNodes: Node[],
-    origin: 'save' | 'restore',
+    refNodes: CanvasRefNode[],
   ): Promise<{
     nodes: SaveCanvasDto['nodes'];
     clearedIntegrationRefs: ClearedIntegrationRef[];
   }> {
-    const existingNodeMap = new Map(existingNodes.map((n) => [n.id, n]));
-    const refNodes = nodes.map((node, i) => {
-      const stored = existingNodeMap.get(node.id);
-      return {
-        nodeId: node.id,
-        nodeLabel: node.label,
-        type: stored?.type ?? node.type,
-        config: node.config ?? {},
-        stored: stored
-          ? { type: stored.type, config: stored.config }
-          : undefined,
-        fieldPrefix: `nodes[${i}].`,
-      };
-    });
-    const workflowAuthorId = workflow.createdBy ?? null;
-    if (origin === 'save') {
-      await assertNodesSavable(manager, this.logger, {
-        workspaceId,
-        workflowAuthorId,
-        saverId: userId,
-        nodes: refNodes,
-      });
-      return { nodes, clearedIntegrationRefs: [] };
-    }
     const { configs, cleared } = await clearUnusableNodeIntegrationRefs(
       manager,
       this.logger,
       {
         workspaceId,
-        workflowAuthorId,
+        workflowAuthorId: workflow.createdBy ?? null,
         check: { path: 'restore' },
         nodes: refNodes,
       },

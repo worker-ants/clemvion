@@ -2,21 +2,21 @@
 id: "CLE-OBS-STATUS"
 title: "시스템 상태"
 type: "feature"
-version: 12
+version: 13
 status: "approved"
 requirements: ["REQ-SYSSTAT-001", "REQ-SYSSTAT-002", "REQ-SYSSTAT-003", "REQ-SYSSTAT-004", "REQ-SYSSTAT-005", "REQ-SYSSTAT-006", "REQ-SYSSTAT-007", "REQ-SYSSTAT-008", "REQ-SYSSTAT-009", "REQ-SYSSTAT-010", "REQ-SYSSTAT-011", "REQ-SYSSTAT-012", "REQ-SYSSTAT-013", "REQ-SYSSTAT-014", "REQ-SYSSTAT-015", "REQ-SYSSTAT-016", "REQ-SYSSTAT-017", "REQ-SYSSTAT-018", "REQ-SYSSTAT-019", "REQ-SYSSTAT-020", "REQ-SYSSTAT-021", "REQ-SYSSTAT-022", "REQ-SYSSTAT-023", "REQ-SYSSTAT-024", "REQ-SYSSTAT-025"]
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "222187e47511f479ca03ee944433df151a708e8aed10c0cb159b88721557652a"
+content_hash: "48bb912d785ed1bf429ff9fd7e2fda98c6f2b73a19ebc9b644b704367e5ad1c4"
 read_as: "approved_fallback"
-task: "CLE-T-PM413Z"
+task: "CLE-T-J1YA0X"
 source_paths: ["spec/2-navigation/15-system-status.md", "spec/2-navigation/_product-overview.md", "spec/5-system/16-system-status-api.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "a9a94f2c38eb58eb499c3f30baecd57dcc1046f3ec0a2af2c6b293150bc0de60"
-etag: "sha256-50759ca005bcaf2c559346b300f10ed6b2d6d73ebac837088aae367783666cd8"
+mirror_sha256: "05e0307e496bcea32a4fa88f2becf456d2843a13aa557b1b31332013f71717bd"
+etag: "sha256-1792a0e26a6e26ca40a72a07530c266cd3e75621038e434b0bd6178a46b42f69"
 ---
-> 구현 상태: 부분 구현(`agent-memory-extraction` 모니터링 미등재) · 원문: `spec/2-navigation/15-system-status.md`, `spec/5-system/16-system-status-api.md`, `spec/2-navigation/_product-overview.md` (§3.9), `spec/data-flow/9-observability.md` (§1.4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 · 원문: `spec/2-navigation/15-system-status.md`, `spec/5-system/16-system-status-api.md`, `spec/2-navigation/_product-overview.md` (§3.9), `spec/data-flow/9-observability.md` (§1.4) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -117,7 +117,7 @@ etag: "sha256-50759ca005bcaf2c559346b300f10ed6b2d6d73ebac837088aae367783666cd8"
 | `sop-authoring-run` | execution | 2 | 절차집 [작성 실행](../CLE-SOP/CLE-SOP-AUTHOR.md#작성-실행). 그룹을 고른 이유는 위와 같다 |
 | `document-embedding` | knowledge-base | 3 | 문서 임베딩 |
 | `graph-extraction` | knowledge-base | 2 | 그래프 추출 |
-| `agent-memory-extraction` | knowledge-base | 2 | 메모리 추출. **미구현**: 모니터링 대상으로 정했지만 코드 레지스트리에 없어 응답에 나오지 않는다 |
+| `agent-memory-extraction` | knowledge-base | 2 | 메모리 추출 |
 | `notification-webhook` | integration | 1 | EIA 알림 웹훅 발송 |
 | `cafe24-token-refresh` | integration | 1 | Cafe24 토큰 갱신 |
 | `makeshop-token-refresh` | integration | 1 | MakeShop 토큰 갱신(호출 직전 갱신, 401 뒤 갱신, MCP 도구의 자가 회복) |
@@ -135,7 +135,6 @@ etag: "sha256-50759ca005bcaf2c559346b300f10ed6b2d6d73ebac837088aae367783666cd8"
 | `alerts-evaluator` | system | 1 | 정기 작업(5분). 알림 규칙 평가([알림](CLE-OBS-NOTIFY.md)) |
 
 - 코드의 worker 옵션에 동시 처리 수가 없는 큐는 BullMQ 기본값 1 로 본다.
-- `agent-memory-extraction` 은 코드 레지스트리에 없다. 그래서 응답의 큐는 위 표보다 하나 적고 머리 줄의 구현 상태를 «부분 구현» 으로 둔다.
 
 ## API
 
@@ -178,7 +177,7 @@ QueueStatusDto {
   - `waiting`·`active`·`delayed`·`failed` 는 큐마다 `queue.getJobCounts(...)` 로 세고 일시 정지 여부는 `queue.isPaused()` 로 본다. `paused` 는 따로 세지 않고 위 규칙으로 합성한다. 큐 하나에 드는 비용이 일정하다.
   - `recentFailed` 는 큐마다 `queue.getFailed()` 를 최신부터 거꾸로 훑고 `finishedOn` 이 윈도우를 벗어나면 멈춘다. 이 추가 비용은 일정하지 않고 윈도우 안 실패 수와 스캔 상한에 비례한다.
   - 큐당 스캔 상한은 env `SYSTEM_STATUS_FAILED_SCAN_CAP`(기본 1000)다. 상한을 다 써서 스캔이 끝나면 `recentFailed` 는 하한값이고 `recentFailedCapped=true` 다. 윈도우 경계나 목록 끝에서 끝나면 `recentFailedCapped=false`(정확값)다. 클라이언트는 참이면 "N+" 로 그린다. `SystemStatusOverviewDto.recentFailedCapped` 는 큐별 값의 OR 다.
-  - 윈도우는 보관 기간보다 짧게 운영한다고 전제한다(기본 60분은 대부분 큐의 보관 기간보다 훨씬 짧다). 보관 기간이 윈도우보다 짧은 큐(`cafe24-token-refresh`·`makeshop-token-refresh`, 5분)는 `recentFailed` 가 보관분으로 제한될 수 있다.
+  - 윈도우는 보관 기간보다 짧게 운영한다고 전제한다(기본 60분은 대부분 큐의 보관 기간보다 훨씬 짧다). 보관 기간이 윈도우보다 짧은 큐(`cafe24-token-refresh`·`makeshop-token-refresh`, 5분)는 `recentFailed` 가 보관분으로 제한될 수 있다. `agent-memory-extraction` 은 실패한 작업을 바로 지워 `failed` 와 `recentFailed` 가 늘 0 이다. 이 큐의 상태는 워커와 지연 수로만 드러난다.
 - 큐 하나가 Redis 에러로 조회에 실패해도 전체 응답은 실패하지 않는다. 그 큐는 `health: "down"` 과 카운트 0(`recentFailed` 0)으로 표시하고 나머지는 정상으로 돌려준다.
 
 ### 큐 건강도 판정
@@ -275,7 +274,7 @@ BullMQ 큐는 워크스페이스 경계가 없는 전역 인프라이고 job pay
 ### 실패 지표를 최근 윈도우와 누적 보관으로 나눈다
 
 - **문제**: 다른 스냅샷 지표(대기·처리 중·지연·일시 정지·포화도)는 현재 상태인데 `failed` 만 보관 정책에 따라 쌓여 "전체 기간 누적" 처럼 읽혀 "지금 정상인가" 라는 목적과 맞지 않았다.
-- **누적 보관이 진짜 전체 기간 합계가 아닌 이유**: `getJobCounts('failed')` 는 큐마다 다른 `removeOnFail` 보관 목록(무한에서 5분까지)의 크기다. 그래서 주 지표를 최근 윈도우 `recentFailed` 로 두고 누적 보관은 "보관 중" 임을 분명히 적어 참고값으로만 함께 보인다.
+- **누적 보관이 진짜 전체 기간 합계가 아닌 이유**: `getJobCounts('failed')` 는 큐마다 다른 `removeOnFail` 보관 목록(무한 보관부터 바로 삭제까지)의 크기다. 그래서 주 지표를 최근 윈도우 `recentFailed` 로 두고 누적 보관은 "보관 중" 임을 분명히 적어 참고값으로만 함께 보인다.
 - **화면도 같은 구분을 따른다**: 최근 윈도우 실패를 주 지표로 앞에 두고 디버깅 참고용 누적 보관을 부 지표로 함께 보인다.
 - **큐당 일정 비용 전제를 버린다**: 예전의 "큐 수에 비례하는 일정 비용" 은 설계 원칙이 아니라 `getJobCounts` 만 쓰던 때의 구현 관찰이었다. `recentFailed` 는 `getFailed()` 스캔이 필요해 비용이 일정하지 않다. 대신 현재 상태 반영을 앞세우고 스캔 상한으로 비용의 상한을 지킨다.
 - **처리량 시계열 제외와 어긋나지 않는다**: [처리량 시계열을 v1 에서 뺀다](#처리량-시계열을-v1-에서-뺀다) 참조.

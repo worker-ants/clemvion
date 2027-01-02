@@ -16,7 +16,7 @@ function makeService() {
     exploreTools: {
       listWorkflows: jest.fn(),
       // 기본은 요청자가 편집 중인 워크플로우의 작성자다.
-      requesterIsWorkflowAuthor: jest.fn().mockResolvedValue(true),
+      integrationScopeFor: jest.fn().mockResolvedValue(undefined),
     },
   };
   const service = new CandidateLookupService(
@@ -213,7 +213,7 @@ describe('CandidateLookupService', () => {
 
     it('요청자가 작성자가 아니면 통합 · MCP 서버 후보를 조직 통합으로 좁히고 작성자는 한 번만 조회한다', async () => {
       const { service, mocks } = makeService();
-      mocks.exploreTools.requesterIsWorkflowAuthor.mockResolvedValue(false);
+      mocks.exploreTools.integrationScopeFor.mockResolvedValue('organization');
       mocks.integrations.findAll.mockResolvedValue({ data: [] });
 
       await service.fillCandidates('ws-1', 'u-1', 'wf-1', [
@@ -221,10 +221,8 @@ describe('CandidateLookupService', () => {
         mcpField,
       ]);
 
-      expect(
-        mocks.exploreTools.requesterIsWorkflowAuthor,
-      ).toHaveBeenCalledTimes(1);
-      expect(mocks.exploreTools.requesterIsWorkflowAuthor).toHaveBeenCalledWith(
+      expect(mocks.exploreTools.integrationScopeFor).toHaveBeenCalledTimes(1);
+      expect(mocks.exploreTools.integrationScopeFor).toHaveBeenCalledWith(
         'ws-1',
         'wf-1',
         'u-1',
@@ -260,9 +258,7 @@ describe('CandidateLookupService', () => {
         },
       ]);
 
-      expect(
-        mocks.exploreTools.requesterIsWorkflowAuthor,
-      ).not.toHaveBeenCalled();
+      expect(mocks.exploreTools.integrationScopeFor).not.toHaveBeenCalled();
     });
   });
 

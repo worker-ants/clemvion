@@ -2,19 +2,19 @@
 id: "CLE-KB-MANAGE"
 title: "지식 저장소 관리"
 type: "feature"
-version: 10
+version: 11
 status: "approved"
 requirements: ["REQ-KBUI-001", "REQ-KBUI-002", "REQ-KBUI-003", "REQ-KBUI-004", "REQ-KBUI-005", "REQ-KBUI-006", "REQ-KBUI-007", "REQ-KBUI-008", "REQ-KBUI-009", "REQ-KBUI-010", "REQ-KBUI-011", "REQ-KBUI-012", "REQ-KBUI-013", "REQ-KBUI-014", "REQ-KBUI-015", "REQ-KBUI-016", "REQ-KBUI-017", "REQ-KBUI-018", "REQ-KBUI-019", "REQ-KBUI-020", "REQ-KBUI-021", "REQ-KBUI-022", "REQ-KBUI-023", "REQ-KBUI-024", "REQ-KBUI-025", "REQ-KBUI-026", "REQ-KBUI-027", "REQ-KBUI-028", "REQ-KBUI-029", "REQ-KBUI-030", "REQ-KBUI-031", "REQ-KBUI-032", "REQ-KBUI-033", "REQ-KBUI-034", "REQ-KBUI-035", "REQ-KBUI-036", "REQ-KBUI-037", "REQ-KBUI-038", "REQ-KBUI-039", "REQ-KBUI-040", "REQ-KBUI-041", "REQ-KBUI-042", "REQ-KBUI-043", "REQ-KBUI-044", "REQ-KBUI-045", "REQ-KBUI-046", "REQ-KBUI-047", "REQ-KBUI-048", "REQ-KBUI-049", "REQ-KBUI-050", "REQ-KBUI-051", "REQ-KBUI-052", "REQ-KBUI-053", "REQ-KBUI-054", "REQ-KBUI-055", "REQ-KBUI-056", "REQ-KBUI-057", "REQ-KBUI-058"]
 basis_superseded: false
 parent: "CLE-KB"
 ancestors: ["CLE-VISION", "CLE-KB"]
 area: "CLE-KB"
-content_hash: "38c1c4d2dd252f55ba30a5f5302f6a3595d0eb5cc0b2a695a16e1775a948d190"
+content_hash: "ee2104f270ad31c1aa24f50a36b1bf647b913e90da7ec9905e4cb6c528a96fd5"
 read_as: "approved_fallback"
-task: "CLE-T-PWERWS"
+task: "CLE-T-J1YA0X"
 source_paths: ["spec/2-navigation/5-knowledge-base.md", "spec/2-navigation/_product-overview.md", "spec/4-nodes/3-ai/_product-overview.md", "spec/4-nodes/4-integration/_product-overview.md", "spec/data-flow/6-knowledge-base.md"]
-mirror_sha256: "033ac6756fae80a2e26903f6a8a73d5b9a0b44f47c11fd340262df6a0d4f2953"
-etag: "sha256-fddffa6f58012d3fd022fea01a5180a944fcbfde4d68c6492a226e9762c7d8cd"
+mirror_sha256: "92bf5731b01735abed61869d08c3a09a14f018cb1ac88d2aaa3205bf48cb3a5e"
+etag: "sha256-744dec193a1ded3f072132fd92141a3b8804bcbe3423aeade31ca6309f047f3b"
 ---
 > 구현 상태: 부분 구현 (화면과 API 는 구현됨, PRD 요구사항 일부 미구현) · 원문: `spec/2-navigation/5-knowledge-base.md`, `spec/2-navigation/_product-overview.md` (§3.5), `spec/4-nodes/4-integration/_product-overview.md` (§3), `spec/4-nodes/3-ai/_product-overview.md` (§3.5, §5 NF-AI-05), `spec/data-flow/6-knowledge-base.md` (§1.6 임베딩 테스트) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -224,9 +224,10 @@ NERV Task `CLE-T-FHP26P` 에서 근거를 적었다. 코드 동작은 바꾸지 
 
 NERV Task `CLE-T-PWERWS` 에서 정했다. 전에는 검색어 임베딩 호출의 실패와 DB 조회의 실패가 모두 500 `INTERNAL_ERROR` 였고 그렇게 정한 이유는 적혀 있지 않았다. 검색어 임베딩은 외부 호출이라 [HTTP API 규약](../CLE-API/CLE-API-CONV.md) 규칙 11 의 기본값인 502 로 바꾸고 코드 `KB_SEARCH_EMBEDDING_FAILED` 를 만들었다. DB 조회 실패는 서버 쪽 장애라 500 으로 둔다.
 
-응답의 `message` 는 5xx 공통 고정 문구다([에러 응답과 클라이언트 처리](../CLE-API/CLE-API-ERROR.md)). 그 문서는 5xx 원문을 서버 로그에 남기라고 정하지만 이 API 는 예외로 오류의 종류 · 코드와 정리한 문장만 남긴다. 프로바이더와 DB 의 원문에는 검색어나 API 키, 내부 주소가 섞일 수 있고 [로거의 마스킹](../CLE-OBS/CLE-OBS-LOGGING.md#로그-마스킹)은 아직 구현되지 않았다. 노드가 검색 서비스를 직접 부르는 경로의 실패 처리는 바꾸지 않았다.
+응답의 `message` 는 5xx 공통 고정 문구다([에러 응답과 클라이언트 처리](../CLE-API/CLE-API-ERROR.md)). 그 문서는 5xx 원문을 서버 로그에 남기라고 정하지만 이 API 는 예외로 오류의 종류 · 코드와 정리한 문장만 남긴다. 프로바이더와 DB 의 원문에는 검색어나 API 키, 내부 주소가 섞일 수 있고 [로거의 마스킹](../CLE-OBS/CLE-OBS-LOGGING.md#로그-마스킹)은 자격 증명과 이메일의 모양만 가린다. 검색어와 내부 주소는 가려지지 않는다. 노드가 검색 서비스를 직접 부르는 경로의 실패 처리는 바꾸지 않았다.
 
 기각한 대안은 둘이다.
 
 - 임베딩 테스트처럼 400 으로 답하는 안: 임베딩 테스트는 요청에 담은 설정을 확인하지만 검색 디버그는 절차집 승인처럼 이미 저장된 설정을 쓴다. 뷰어도 부르는 API 인데 뷰어는 모델 설정을 고칠 수 없다.
 - 키나 모델 이름이 틀린 경우만 400 으로 나누는 안: 위 임베딩 테스트와 마찬가지로 프로바이더마다 원인을 판별해야 한다.
+

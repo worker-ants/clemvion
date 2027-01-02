@@ -2,19 +2,19 @@
 id: "CLE-ENG-GUIDEEVIDENCE"
 title: "사용자 가이드 근거 규약"
 type: "convention"
-version: 4
+version: 5
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-ENG"
 ancestors: ["CLE-VISION", "CLE-ENG"]
 area: "CLE-ENG"
-content_hash: "adfad69fba62bdd5ac1f4a9577c2fb2c40b5e25728ca1245c83598c1ceaabf36"
-read_as: "approved"
-task: null
+content_hash: "e211fdd87d864f5ededff3e907cae10f5c9d9c08c8be0c3c2b660ac84c1e1312"
+read_as: "approved_fallback"
+task: "CLE-T-J1YA0X"
 source_paths: ["spec/conventions/user-guide-evidence.md"]
-mirror_sha256: "affcd08869d134e346eb36a10243ff5e80ed7ca0a141cac609b0a8197e956828"
-etag: "sha256-7c6dbaa26121ef8ed9fe4f4b9a776066e8e8b96b5745ce83447d174a0960a530"
+mirror_sha256: "a4251dcc18e932af6ebe46f465e06b4526a31a9d8dd38f48d26c2ac4a794954f"
+etag: "sha256-614d07ac40cab4ba99040accf667e3f4db0bbaadbc41968f739f546eccabea61"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/user-guide-evidence.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -219,7 +219,7 @@ curl -X POST https://<your-host>/api/triggers/<trigger-id>/chat-channel/rotate-b
 
 ### R-2. `registry.test.ts` 와 나눈다 (심볼 검색이 필요하다)
 
-`registry.test.ts` 는 frontmatter `code:` 경로의 파일 실존만 검증한다. 다음 경우를 잡지 못한다.
+`registry.test.ts` 는 frontmatter 만 본다. `spec:` 키가 미러에 있는지와 `code:` 경로의 파일이 있는지를 검증한다. 다음 경우를 잡지 못한다.
 
 - 파일은 살아 있는데 가이드가 약속한 함수·컴포넌트·심볼의 이름이 바뀌었다(예: `ChatChannelCard` → `TelegramCard`).
 - 파일은 살아 있는데 본문이 통째로 다른 기능으로 바뀌었다.
@@ -241,7 +241,7 @@ curl -X POST https://<your-host>/api/triggers/<trigger-id>/chat-channel/rotate-b
 frontmatter `anchors:` 배열로 두지 않고 본문 안 컴포넌트로 뒀다. 이유는 셋이다.
 
 - 앵커는 가이드 문맥(어느 절의 어느 단락 옆)에 붙어야 뜻이 있다. frontmatter 에 두면 문맥을 잃는다.
-- 본문 안 컴포넌트로 두면 작성자가 앵커를 쓸 자리(해당 GUI 흐름 절 바로 앞이나 뒤)를 자연스럽게 안다.
+- 본문 안 컴포넌트로 두면 가이드 작성자가 앵커를 쓸 자리(해당 GUI 흐름 절 바로 앞이나 뒤)를 자연스럽게 안다.
 - 나중에 dev mode 로 보이게 할 때 본문 흐름 안에서 보여 줄 수 있다.
 
 ### R-6. 가이드 → 코드 대조 가드도 이 규약이 소유한다
@@ -260,4 +260,3 @@ frontmatter `anchors:` 배열로 두지 않고 본문 안 컴포넌트로 뒀다
 - 발행 축 `GUIDE_NON_EMITTED_VOCABULARY`: 기준집합에 **있지만** 메시지 접두로만 나오고 카탈로그에도 없는 인용을 받는다. 항목마다 접두를 붙이는 자리(`파일.ts#심볼`)와 사유를 적는다. 카탈로그는 요구 조건이 아니라 탈출구다. 요구 조건으로 쓰면 카탈로그에 아직 없는 통합 코드에 거짓 실패가 난다.
 
 두 목록은 제약이 반대라 합치지 않는다. 합치면 예외 하나가 두 축의 결함을 함께 덮는다. 허용목록 원칙은 두 번 바뀌었다. 처음 가드(에러 코드 전용, `#1330`)는 허용목록을 두지 않는 것을 원칙으로 세웠다. 백틱 전수 축을 들이면서 문맥을 좁히지 않으려고 존재 축 목록을 두었다. 2026-09-13 발행 축을 더하면서 제약이 반대인 둘째 목록을 두었다. 이 경위를 한 항목으로 묶으면 두 목록을 같은 성격으로 읽게 되어 축 둘로 적는다.
-

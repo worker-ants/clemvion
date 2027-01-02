@@ -2,19 +2,19 @@
 id: "CLE-INT-OAUTH-INSTALL"
 title: "OAuth 연결과 토큰 갱신 — 설치 우선 흐름과 App URL"
 type: "design"
-version: 7
+version: 8
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-OAUTH"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-OAUTH"]
 area: "CLE-INT"
-content_hash: "53bada8a4b87e3202ad3ebdf8ee48869705287148148294383b5c1ca05959f67"
+content_hash: "1ab29e9c1741bb2f4e91a979df1b11a41bd058e206e3a4a426e1dca49245cae2"
 read_as: "approved_fallback"
-task: "CLE-T-652X3A"
+task: "CLE-T-J1YA0X"
 source_paths: []
-mirror_sha256: "8d5a06122b3f9b62f9f90ea119ec2655b442ea07c00d7269b09a8137c129cad9"
-etag: "sha256-20a59b17579225d76ccbc9df91beae54314f027e56bd1c956899c4041764fbc5"
+mirror_sha256: "423045fbce80a284a98d5213b750209c14bbeff883d1c9c02db0f43efb13487b"
+etag: "sha256-2b72cac1c27a1c92d133e3fe8dbb9c4c877b8b8182492b4da6a731275772c0fe"
 ---
 ## 개요
 
@@ -137,7 +137,7 @@ sequenceDiagram
 
 회복 로그에서는 다른 테넌트의 통합 UUID 와 설치 토큰 prefix 를 빼고 `mall_id` 와 상태만 남긴다. 2개 이상 맞으면 `[cafe24-install-recovery] ambiguous: N rows passed HMAC` 로그를 남긴다.
 
-**실패 응답**: 실패 본문은 에러 응답 봉투 `{ error: { code, message, requestId } }` 다. 이 엔드포인트는 응답을 직접 써서 전역 예외 필터를 거치지 않으므로 컨트롤러가 봉투를 조립하고 `requestId` 를 응답마다 새로 발급한다. ①~③ 가드는 늘 JSON 으로 답한다. 그 뒤 서비스가 거절하고 요청의 `Accept` 에 `text/html` 이 있으면 에러 코드·메시지·`requestId` 와 «통합 상세 페이지에서 현재 App URL 을 확인해 Cafe24 Developers 를 갱신하세요» 안내가 담긴 간단한 HTML 페이지를 보인다. 주로 만나는 경우는 404(회복 실패 포함)다. JSON 을 기대하는 API 클라이언트에는 JSON 응답을 준다.
+**실패 응답**: 실패 본문은 에러 응답 봉투 `{ error: { code, message, requestId } }` 다. 이 엔드포인트는 응답을 직접 써서 전역 예외 필터를 거치지 않으므로 컨트롤러가 봉투를 조립하고 처리 중인 요청의 `requestId` 를 싣는다([에러 응답과 클라이언트 처리](../CLE-API/CLE-API-ERROR.md#2-에러-응답-봉투)). ①~③ 가드는 늘 JSON 으로 답한다. 그 뒤 서비스가 거절하고 요청의 `Accept` 에 `text/html` 이 있으면 에러 코드·메시지·`requestId` 와 «통합 상세 페이지에서 현재 App URL 을 확인해 Cafe24 Developers 를 갱신하세요» 안내가 담긴 간단한 HTML 페이지를 보인다. 주로 만나는 경우는 404(회복 실패 포함)다. JSON 을 기대하는 API 클라이언트에는 JSON 응답을 준다.
 
 **잠금 대기 초과**: 행 잠금을 기다리다 상한(5초)을 넘기면(PostgreSQL `55P03`) 503 `SERVICE_UNAVAILABLE` 과 고정 문구로 답한다. 쓴 값은 남지 않는다. 원문은 로그에만 남기고 IP 실패로 세지 않는다.
 

@@ -14,7 +14,7 @@ import { SPEC_KEY_RE, isUnmirroredArea } from "./spec-keys";
 //
 // 마크다운 키 링크(`[글](CLE-KEY#앵커)`)와 `spec/**.md` 경로 링크는 `spec-link-integrity`
 // 범위 2 가 본다. 이 모듈은 그 가드가 보지 않는 나머지(주석 속 경로 문자열, 링크 없는 키)를
-// 맡는다. 기준은 `CLE-ENG-SPECEVIDENCE` 「빌드 가드 — 스펙 문서 저장소 무결성」 이다.
+// 맡는다. 기준은 `CLE-ENG-SPECEVIDENCE-INTEGRITY` 「빌드 가드 — 스펙 문서 저장소 무결성」 이다.
 
 /** 훑는 루트(저장소 루트 기준). */
 const MENTION_ROOTS: readonly string[] = ["codebase"];

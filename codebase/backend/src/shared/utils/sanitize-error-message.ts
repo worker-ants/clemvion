@@ -43,7 +43,11 @@ export const LAST_ERROR_MESSAGE_MAX_LEN = 200;
  * 2026-10-05 — fetch(undici) 헤더 값 검증 오류의 따옴표 안을 통째로 가리는 처리를 더했다
  * (NERV Task `CLE-T-H0GF4K`). 정규식이 아니라 {@link redactInvalidHeaderValues} 함수다. 종결
  * 문구까지 임의 길이를 훑어야 해서 정규식으로는 적대 입력에서 시간이 커졌다. `redactSecrets` 가 이
- * 목록 다음에 부르므로 이 목록을 직접 돌던 소비처는 `redactSecrets` 를 쓴다. */
+ * 목록 다음에 부르므로 이 목록을 직접 돌던 소비처는 `redactSecrets` 를 쓴다.
+ *
+ * 2027-01-02 — `token` 계열 접두와 JWT 첫 조각의 반복에 상한을 두었다. 모든 로그 문자열이 이
+ * 패턴을 동기로 지나서, 처리 시간이 길이에 비례해야 한다. 앞에 이름 글자(`A-Za-z0-9_-`)가 없는 자리에서 시작하면 길이 제한이 없다. `-` 뒤의
+ * 중간 자리에서 시작할 때만 상한(접두 128자 · JWT 첫 조각 1,024자)이 걸린다. */
 export const SECRET_LEAK_PATTERNS: ReadonlyArray<RegExp> = [
   // OAuth-style bearer tokens
   /\bBearer\s+[A-Za-z0-9._\-+/=]+/gi,
@@ -53,7 +57,7 @@ export const SECRET_LEAK_PATTERNS: ReadonlyArray<RegExp> = [
   // `csrf_token` / `csrfToken`). It REPLACES the three explicit `*[_-]token`
   // alternatives that used to sit here — they are subsumed, and keeping both invites
   // the two spellings to drift.
-  /"?\b(client[_-]secret|[A-Za-z0-9_-]*token|api[_-]key|password|passwd|pwd)"?\s*[=:]\s*(?:"[^"]*"|[^\s&'"]+)/gi,
+  /"?\b(client[_-]secret|(?:(?<![A-Za-z0-9_-])[A-Za-z0-9_-]*|[A-Za-z0-9_-]{0,128})token|api[_-]key|password|passwd|pwd)"?\s*[=:]\s*(?:"[^"]*"|[^\s&'"]+)/gi,
   // 단독 `secret` 키워드
   /"?\bsecret"?\s*[=:]\s*(?:"[^"]*"|[^\s&'"]+)/gi,
   // Authorization header values — mask the entire value to end-of-line so
@@ -62,12 +66,13 @@ export const SECRET_LEAK_PATTERNS: ReadonlyArray<RegExp> = [
   // Bare JWT (no `Bearer`/`token=` context): `eyJ`-prefixed header.payload with an
   // optional signature segment. The `eyJ` anchor (base64url of `{"`) + two long
   // base64url runs keeps false positives on ordinary prose negligible.
-  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}(?:\.[A-Za-z0-9_-]+)?/g,
-  // URI-embedded userinfo credentials (`scheme://user:pass@host`), any scheme.
+  /\beyJ(?:(?<![A-Za-z0-9_-]eyJ)[A-Za-z0-9_-]{10,}|[A-Za-z0-9_-]{10,1024})\.[A-Za-z0-9_-]{10,}(?:\.[A-Za-z0-9_-]+)?/g,
+  // URI-embedded userinfo credentials (`scheme://user:pass@host`), any scheme. The
+  // user part may be empty (`redis://:pass@host`, the usual Redis form).
   // Lookbehind on `://` + lookahead on `@` match ONLY the `user:pass` credential
   // so the uniform `***` replacement is scheme-preserving → `scheme://***@host`
   // (host/path survive; the password can't leak).
-  /(?<=:\/\/)[^/\s:@]+:[^/\s@]+(?=@)/gi,
+  /(?<=:\/\/)[^/\s:@]*:[^/\s@]+(?=@)/gi,
 ];
 
 /** {@link redactInvalidHeaderValues} 가 가리는 따옴표 안 값의 최대 길이. 넘으면 가리지 않는다. */

@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { createAdapter } from '@socket.io/redis-adapter';
-import type Redis from 'ioredis';
 import { RedisConnectionProvider } from '../../common/redis/redis-connection.provider';
+import { RedisSubscriberConnection } from '../../common/redis/redis-subscriber-connection';
 
 /**
  * Socket.IO Redis adapter 가 쓰는 Redis pub/sub 채널 접두. 채널 이름은 라이브러리가
@@ -120,7 +120,7 @@ export function buildWsRedisAdapter(
 @Injectable()
 export class WsRedisAdapterProvider implements OnModuleDestroy {
   private readonly logger = new Logger(WsRedisAdapterProvider.name);
-  private subscriber: Redis | null = null;
+  private readonly subscriber = new RedisSubscriberConnection();
   private factory: SocketIoAdapterFactory | null = null;
   private destroyed = false;
   private readonly lastFailureLogAt = new Map<string, number>();
@@ -141,12 +141,11 @@ export class WsRedisAdapterProvider implements OnModuleDestroy {
       );
       return null;
     }
-    const sub = base.duplicate({ maxRetriesPerRequest: null });
-    // 연결 단계 오류가 처리되지 않은 'error' 이벤트로 번지지 않게 구독 전에 단다.
-    sub.on('error', (err: Error) => {
-      this.logFailure('subscriber', err);
-    });
-    this.subscriber = sub;
+    const sub = this.subscriber.open(
+      base,
+      { onError: (err) => this.logFailure('subscriber', err) },
+      { maxRetriesPerRequest: null },
+    );
     this.factory = buildWsRedisAdapter(base, sub, (method, err) =>
       this.logFailure(method, err),
     );
@@ -155,9 +154,7 @@ export class WsRedisAdapterProvider implements OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.destroyed = true;
-    const sub = this.subscriber;
-    this.subscriber = null;
-    if (sub) await sub.quit().catch(() => undefined);
+    await this.subscriber.close();
   }
 
   private logFailure(method: string, err: unknown): void {

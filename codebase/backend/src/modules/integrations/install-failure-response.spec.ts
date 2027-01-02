@@ -8,13 +8,18 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import type { Request, Response } from 'express';
 
 import { GlobalExceptionFilter } from '../../common/filters/http-exception.filter';
+import {
+  currentRequestId,
+  requestContextMiddleware,
+} from '../../common/logging/request-context';
 import {
   classifyHttpFailure,
   INSTALL_UNEXPECTED_ERROR_MESSAGE,
   installErrorBody,
-  newInstallRequestId,
+  installRequestId,
   resolveInstallFailure,
 } from './install-failure-response';
 
@@ -186,9 +191,19 @@ describe('resolveInstallFailure — 잠금 대기 초과(55P03)', () => {
   );
 });
 
-describe('installErrorBody · newInstallRequestId', () => {
+describe('installErrorBody · installRequestId', () => {
+  it('요청을 처리하는 중에는 그 요청의 requestId 를 쓴다', () => {
+    const req = {} as Request;
+    let seen: Array<string | undefined> = [];
+    requestContextMiddleware(req, {} as Response, () => {
+      seen = [installRequestId(), installRequestId(), currentRequestId(req)];
+    });
+    expect(seen[2]).toBeDefined();
+    expect(new Set(seen).size).toBe(1);
+  });
+
   it('builds the error envelope with a uuid v4 requestId', () => {
-    const requestId = newInstallRequestId();
+    const requestId = installRequestId();
     expect(requestId).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );

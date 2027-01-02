@@ -332,6 +332,10 @@ WHERE notification_last_error LIKE 'HTTP 3%';
 
 ---
 
+## 운영 중에 지켜볼 것
+
+배포한 뒤 지켜볼 신호와 대응은 [운영 런북](RUNBOOK.md)에 있다.
+
 ## Smoke 테스트
 
 ```bash

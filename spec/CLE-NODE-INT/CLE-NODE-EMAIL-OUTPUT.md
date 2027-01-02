@@ -2,19 +2,19 @@
 id: "CLE-NODE-EMAIL-OUTPUT"
 title: "Send Email 노드 — 출력 구조"
 type: "design"
-version: 2
+version: 3
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-EMAIL"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-EMAIL"]
 area: "CLE-NODE-INT"
-content_hash: "02e25685123b3534a65fb85339c1bbf780c1708ec4ccd6db3a145b4fe85e2f51"
+content_hash: "22fcbea619c023c423b2385fba2ebcd5432ae9b45111fa857c1410cb03c027bc"
 read_as: "approved_fallback"
-task: "CLE-T-6R7VRR"
+task: "CLE-T-J1YA0X"
 source_paths: []
-mirror_sha256: "777f1bf144966a4ce970f90f19a22d656c6d5a25f26c552e0b4aa3a532770f7e"
-etag: "sha256-3ad7c8caa06100306465be2145931e6d40f0e733468dc8b8a5509c3d325f2dfb"
+mirror_sha256: "5bac663cce8cb6248bfba6573359441fd8a03f607d687b36e95fe410ba2b7851"
+etag: "sha256-80efa9594a1bd52e551cc1b0f43a7fa90cf732a55e8598c6f97335fe81f6509c"
 ---
 ## 개요
 
@@ -120,7 +120,7 @@ etag: "sha256-3ad7c8caa06100306465be2145931e6d40f0e733468dc8b8a5509c3d325f2dfb"
 | `output.bodyTruncated?` | boolean | 런타임 | 256KB 를 넘었을 때 `true` |
 | `output.error.code` | string (UPPER_SNAKE_CASE) | 핸들러 | [에러 코드](CLE-NODE-EMAIL.md#에러-코드) 표(Principle 3.2). `IntegrationError` 면 그 코드를 그대로 낸다 |
 | `output.error.message` | string | 핸들러 | 사람이 읽는 메시지. `sanitizeMessage` 가 자격 증명·비밀 토큰을 `***` 로 가린다 |
-| `output.error.details.to` | string[] | 핸들러 | 정규화한 수신자를 `maskEmailForErrorDetails` 로 가린 값(`a***@example.com`). 빈 수신자(`EMAIL_NO_RECIPIENTS`)면 `[]` 다 |
+| `output.error.details.to` | string[] | 핸들러 | 정규화한 수신자를 `maskEmail` 로 가린 값(`a***@example.com`). 빈 수신자(`EMAIL_NO_RECIPIENTS`)면 `[]` 다 |
 | `output.error.details.subject` | string | 핸들러 | `truncateForErrorDetails(subject, 200)` 로 자른 제목 |
 | `output.error.details.integrationCode?` | string | 핸들러 | 원인이 `IntegrationError` 일 때만 넣는다. `output.error.code` 와 같은 값(관측 호환) |
 | `meta.durationMs` | number | 핸들러 | 실패까지 걸린 시간 |
@@ -208,3 +208,4 @@ etag: "sha256-3ad7c8caa06100306465be2145931e6d40f0e733468dc8b8a5509c3d325f2dfb"
 ## Rationale
 
 출력 구조를 정한 근거는 부모 문서 [Send Email 노드](CLE-NODE-EMAIL.md) 의 Rationale 에 있다. `meta` 가 공통 규칙과 다른 두 곳의 근거는 [「`meta` 가 공통 규칙과 다른 두 곳」](CLE-NODE-EMAIL.md#meta-가-공통-규칙과-다른-두-곳) 을 본다.
+

@@ -31,6 +31,7 @@ const EXPECTED_QUEUE_NAMES = [
   'sop-authoring-run',
   'document-embedding',
   'graph-extraction',
+  'agent-memory-extraction',
   'notification-webhook',
   'cafe24-token-refresh',
   'makeshop-token-refresh',

@@ -11,7 +11,9 @@ const WORKSPACE = '00000000-0000-4000-8000-000000000001';
 const AUTHOR = '00000000-0000-4000-8000-0000000000a1';
 const OTHER = '00000000-0000-4000-8000-0000000000b2';
 
-const org = { id: 'org', scope: 'organization', createdBy: OTHER };
+const ORG_CREATOR = '00000000-0000-4000-8000-0000000000c3';
+
+const org = { id: 'org', scope: 'organization', createdBy: ORG_CREATOR };
 const mine = { id: 'mine', scope: 'personal', createdBy: AUTHOR };
 const others = { id: 'others', scope: 'personal', createdBy: OTHER };
 
@@ -42,7 +44,12 @@ describe('filterExecutionUsableIntegrations', () => {
       [org, mine, others],
     );
     expect(ids(out)).toEqual(['org', 'mine']);
+    // 조직 통합을 만든 사람의 멤버십은 묻지 않는다.
     expect(r.query).toHaveBeenCalledTimes(1);
+    expect(r.query).toHaveBeenCalledWith(
+      expect.stringContaining('workspace_member'),
+      [WORKSPACE, [AUTHOR, OTHER]],
+    );
   });
 
   it('소유자가 워크스페이스 멤버가 아니면 뺀다', async () => {

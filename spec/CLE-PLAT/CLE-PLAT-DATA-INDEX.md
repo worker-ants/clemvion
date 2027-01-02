@@ -2,19 +2,19 @@
 id: "CLE-PLAT-DATA-INDEX"
 title: "데이터 모델 개요 — 인덱스 전략"
 type: "design"
-version: 16
+version: 17
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-PLAT-DATA"
 ancestors: ["CLE-VISION", "CLE-PLAT", "CLE-PLAT-DATA"]
 area: "CLE-PLAT"
-content_hash: "1e2a93b49234970da3a49f0527bd53d57c7f971497ebe0323c2e85eee1a7dba3"
-read_as: "approved"
-task: null
+content_hash: "c791599afc4a89eb8c54fc1c980a674e9212fd1e9fa29d3d9a21a6b83e4a2d42"
+read_as: "approved_fallback"
+task: "CLE-T-J1YA0X"
 source_paths: []
-mirror_sha256: "e77c6047d44f8a83e3c9e97a382222095c5729af5f8200e13301ae14b90ae344"
-etag: "sha256-fa72585c10d59139da09bb735f0c47446f937b53cdc1ae1a174d65f482a7222c"
+mirror_sha256: "ff1da646aac6a0933d3cfc2547e018b05ec9e542ff4b6966a23d2afdc7ac5387"
+etag: "sha256-c1168e0eb119076b7f46d7bffe3e6ab328325ac1bb26f85d21c1ee6a22db5c6d"
 ---
 ## 개요
 
@@ -27,7 +27,7 @@ etag: "sha256-fa72585c10d59139da09bb735f0c47446f937b53cdc1ae1a174d65f482a7222c"
 3. FK 삭제가 부모 행마다 부르는 조회(`$1 = col`)가 쓸 수 있는 부분 인덱스는 조건이 `col IS NOT NULL` 인 것뿐이다. 다른 조건이 붙은 부분 인덱스만 있으면 인덱스가 없는 것과 같다.
 4. nullable FK 컬럼의 인덱스는 `WHERE col IS NOT NULL` 부분 인덱스로 둔다. NULL 행을 빼서 인덱스를 가볍게 한다.
 5. 인덱스를 둘지는 "자식 테이블 크기 × 연쇄로 지워지는 부모 행 수" 가운데 어느 쪽이 사용자 데이터로 자라는지로 가른다. 호출당 ms 문턱 하나로 자르면 규모가 바뀔 때마다 결론이 바뀐다. 기준 세부는 [Rationale](#쓸-인덱스가-없는-fk-서른하나의-처분) 에 있다.
-6. 운영 테이블에 인덱스를 더할 때는 `CREATE INDEX CONCURRENTLY` 를 쓴다. `CONCURRENTLY` 와 `ALTER` 는 한 마이그레이션에 함께 둘 수 없어 파일을 나눈다(`migrations/README.md` §5). 절차집의 범위 UNIQUE 하나만 예외다([근거](#절차집의-범위-unique-는-concurrently-없이-만든다)).
+6. 운영 테이블에 인덱스를 더할 때는 `CREATE INDEX CONCURRENTLY` 를 쓴다. `CONCURRENTLY` 와 `ALTER` 는 한 마이그레이션에 함께 둘 수 없어 파일을 나눈다(`codebase/backend/migrations/README.md` §5). 절차집의 범위 UNIQUE 하나만 예외다([근거](#절차집의-범위-unique-는-concurrently-없이-만든다)).
 
 ## 벡터 인덱스
 
@@ -254,11 +254,10 @@ IVFFlat 인덱스는 두 테이블 모두 쓰지 않는다. 인덱스 정의와 
 
 결정일: 2026-12-25
 
-알림 규칙이 절차집을 가리키는 복합 FK 를 만들려면 `procedure_book` 에 `(id, workspace_id)` UNIQUE 가 있어야 한다. V162 는 이 제약을 `ALTER TABLE … ADD CONSTRAINT … UNIQUE` 로 만들고 알림 규칙의 컬럼 · FK · 유형 CHECK, `notification` 의 유형 CHECK 와 한 파일에 둔다. FK 와 CHECK 는 `NOT VALID` 로 더하고 기존 행 검증(`VALIDATE`)은 V163 으로 나눈다(`migrations/README.md` §1). `VALIDATE` 까지 V162 에 두면 ACCESS EXCLUSIVE 잠금을 쥔 채 `notification` 전체를 읽는다.
+알림 규칙이 절차집을 가리키는 복합 FK 를 만들려면 `procedure_book` 에 `(id, workspace_id)` UNIQUE 가 있어야 한다. V162 는 이 제약을 `ALTER TABLE … ADD CONSTRAINT … UNIQUE` 로 만들고 알림 규칙의 컬럼 · FK · 유형 CHECK, `notification` 의 유형 CHECK 와 한 파일에 둔다. FK 와 CHECK 는 `NOT VALID` 로 더하고 기존 행 검증(`VALIDATE`)은 V163 으로 나눈다(같은 README §1). `VALIDATE` 까지 V162 에 두면 ACCESS EXCLUSIVE 잠금을 쥔 채 `notification` 전체를 읽는다.
 
 - `CONCURRENTLY` 는 만드는 동안 쓰기를 막지 않으려고 쓴다. 절차집은 사람이 만드는 설정 테이블이라 행이 적다. 1만 행을 넣고 재니 이 문장이 14 ms 걸렸다(PostgreSQL 18).
 - 한 파일이면 한 트랜잭션으로 모두 적용되거나 모두 되돌아간다. 잠금을 오래 기다리지 않도록 `lock_timeout` 을 둔다.
 - 기각한 대안은 `CONCURRENTLY` 로 UNIQUE 인덱스를 먼저 만드는 파일과 나머지 파일로 나누는 안이다. 얻는 것은 14 ms 동안의 쓰기뿐이고 중간에 실패하면 invalid 인덱스를 치워야 한다.
 
 `alert_rule.procedure_book_id` 에는 인덱스를 두지 않는다. 위 [처분](#쓸-인덱스가-없는-fk-서른하나의-처분)의 «바» 다. 절차집을 지울 때 한 번 훑고 조회 경로가 없다.
-

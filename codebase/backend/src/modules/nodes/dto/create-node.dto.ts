@@ -57,9 +57,11 @@ export class CreateNodeDto {
   @IsNumber()
   positionY?: number;
 
+  // 근거: [개인 통합 사용 판정](CLE-INT-MANAGE-USE#개인-통합-사용-판정)
   /** 노드 설정 객체 (타입별 자유 스키마) */
   @ApiPropertyOptional({
-    description: '노드 설정 객체',
+    description:
+      '노드 설정 객체. 참조한 통합을 쓸 수 없으면 400 으로 거절한다.',
     type: 'object',
     additionalProperties: true,
   })

@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-INT"
 title: "용어 사전 — 통합"
 type: "convention"
-version: 18
+version: 19
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "a02e7adfbd5b3e0541f629fb506e03ca0bd85f35d4b06b9c2c17d18e1e68b7ab"
-read_as: "approved"
-task: null
+content_hash: "397c5983e52d063927692b19d9591a39eef28dd6f4c08b2f4f0cba7cf7b73f57"
+read_as: "approved_fallback"
+task: "CLE-T-J1YA0X"
 source_paths: []
-mirror_sha256: "5a9dff4ee826dee74b10f302f4fbe51969edaeabe21012c167888e4f080ac04d"
-etag: "sha256-bb192a268eb5489ad1d23c98e9d90ae6d7a501a4af63c3ec251f89c7d73cd708"
+mirror_sha256: "4397c3c64b447994210d552d47d4610564452fbee3e4a3df92f26242710c672a"
+etag: "sha256-07ac6de5ea6bc8977e9417c12f78fddbd63aada43c861f486b20e2fd60a102db"
 ---
 ## 개요
 
@@ -204,3 +204,12 @@ NERV Task `CLE-T-2JG0HW` 8번 항목이다. 운영 환경 가드가 기동을 �
 - 「모의 출력」 은 노드 출력에만 쓰고 도구 결과는 「모의 응답」 이다([용어 사전 — 실행](CLE-GLOSSARY-EXEC.md), 2026-12-04 결정). 그래서 정의에서 호출자에 따라 둘을 나눴다.
 - 정의의 노드 이름은 표기 원칙 13 에 따라 문서 제목 표기인 「HTTP Request 노드」 로 쓴다.
 
+### 통합 조회와 비밀 가림에 쓰는 여섯 용어를 더했다
+
+결정일: 2027-01-02
+
+「통합을 얻는다」 · 「시크릿 참조 읽기 관문」 · 「알려진 비밀 치환」 · 「값 마커」 · 「키 마커」 · 「트리거 마지막 오류」 다. 여러 문서가 정의 없이 쓰던 말이다.
+
+- 「읽기 관문」 은 실행을 읽는 `findById` 에도 쓰여 앞에 「시크릿 참조」 를 붙였다.
+- 마스킹 마커는 남기는 표면에 따라 문자열이 달라 둘로 나눴다. 키 이름으로 가린 자리에 값 마커를 남기는 표면도 있어 가리는 방법으로는 나누지 않았다.
+- 「마지막 오류」 는 통합과 지식 저장소 문서에도 있어 앞에 「트리거」 를 붙였다.

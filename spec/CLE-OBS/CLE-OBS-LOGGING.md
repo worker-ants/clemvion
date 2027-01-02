@@ -2,19 +2,19 @@
 id: "CLE-OBS-LOGGING"
 title: "로깅과 헬스 체크"
 type: "design"
-version: 8
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "5bec9d4617bef263084df60fc0aab2122537b8288126b441a2249ab06ee7f2c0"
-read_as: "approved"
-task: null
+content_hash: "a5033e66a9dd0c2b61a0cde6215624bb7203551024feab9e5a8cd620bcd426ad"
+read_as: "approved_fallback"
+task: "CLE-T-J1YA0X"
 source_paths: ["spec/5-system/3-error-handling.md", "spec/5-system/_product-overview.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "62f90d39c465b0be4f89bf7ec24c3d472ddbed135b25b804c15479e8bf7c49b9"
-etag: "sha256-0ea87e0fdcd585e36005cfb11c49375134f9477cd610fced7673fa4824808511"
+mirror_sha256: "b08b468a4d2aca076fd00a4da757cea0ed6c1acd4b242598c639c0ff33d9f380"
+etag: "sha256-6ad582390ec032faa58b4280c9e270f07a4b5728a1ef6f04e610eb649b7dc8b4"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/3-error-handling.md` (§6 로깅 정책, §7 헬스 체크, Rationale 의 `Error.cause` 항목), `spec/data-flow/9-observability.md`, `spec/5-system/_product-overview.md` (§5 관측성) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -85,39 +85,57 @@ flowchart LR
 
 ## 로그 형식
 
-목표는 서버 로그를 JSON 으로 구조화해 남기는 것이다(REQ-NFR-029). **아직 구현하지 않았다.** 지금 서버는 NestJS 기본 `Logger` 로 한 줄 텍스트를 남기고 요청 로그(`LoggingInterceptor`)는 `METHOD URL status Nms` 형식이다. 구현은 NERV Task `CLE-T-J1YA0X` 가 맡는다. 목표 형식의 예:
+운영 환경의 서버 로그는 한 줄에 JSON 객체 하나다(REQ-NFR-029). 다른 환경의 형식은 아래 「형식 고르기」가 정한다. 로거는 `AppLogger` 하나이고 NestJS `Logger` 로 남기는 모든 로그가 이 로거를 지난다.
 
 ```json
 {
   "timestamp": "2026-03-26T12:00:00.000Z",
   "level": "ERROR",
-  "service": "execution-engine",
-  "message": "Node execution failed",
+  "service": "clemvion-backend",
   "requestId": "f3b6d2e0-9d4a-4b77-9d19-7a0f8f4c1e2b",
-  "userId": "uuid",
-  "workspaceId": "uuid",
-  "context": {
-    "workflowId": "uuid",
-    "executionId": "uuid",
-    "nodeId": "uuid",
-    "error": "Connection timeout"
-  }
+  "context": "GlobalExceptionFilter",
+  "message": "Unhandled exception requestId=f3b6d2e0-9d4a-4b77-9d19-7a0f8f4c1e2b",
+  "stack": "Error: Connection timeout\n    at ..."
 }
 ```
 
-목표 형식의 `requestId` 는 에러 응답의 요청 ID 와 같은 값이라 에러 응답과 서버 로그를 잇는다. 요청 ID 는 `GlobalExceptionFilter` 가 에러 응답마다 발급한다. 필터를 거치지 않는 경로는 [에러 응답과 클라이언트 처리](../CLE-API/CLE-API-ERROR.md) 가 정한다. HTTP 에러 응답을 만들지 않는 워커의 로그에는 요청 ID 가 없다.
+| 필드 | 있을 때 | 내용 |
+| --- | --- | --- |
+| `timestamp` | 항상 | UTC ISO 8601 시각 |
+| `level` | 항상 | 「로그 레벨」의 이름. 프레임워크가 남기는 `FATAL` · `VERBOSE` 도 있다 |
+| `service` | 항상 | 서비스 이름. 트레이스의 서비스 이름과 같은 `OTEL_SERVICE_NAME`(기본 `clemvion-backend`) |
+| `message` | 항상 | 로그 문장. 객체를 남기면 객체 그대로라 그 필드는 `message` 아래에 놓인다 |
+| `context` | 로거에 이름이 있을 때 | 로그를 남긴 클래스나 기능의 이름 |
+| `requestId` | HTTP 요청을 처리하는 중일 때 | 요청 ID |
+| `stack` · `params` | 함께 넘겼을 때 | 스택과 추가 인자 |
 
-`requestId` 를 별도 필드로 싣는 것은 아직 구현하지 않았다. 지금 필터는 5xx 를 남기는 로그 문장에 `requestId=<값>` 을 넣는다. 4xx 원문을 남기는 경고 로그에는 넣지 않는다.
+필드 순서는 정하지 않는다. NestJS 가 더하는 `pid` 같은 필드도 그대로 남는다.
+
+- **형식 고르기**: 환경 변수 `LOG_FORMAT` 이 `json` 이면 위 형식이고 `text` 면 사람이 읽는 한 줄 텍스트다. 로거는 텍스트 줄에 `requestId` 필드를 붙이지 않는다. 메시지 문장에 적은 값은 그대로 나온다. 비었거나 모르는 값이면 `NODE_ENV=production` 은 `json`, 그 밖은 `text` 다. 마스킹은 두 형식에 똑같이 적용한다.
+- **요청 ID**: 요청을 받으면 본문을 읽기 전에 서버가 uuid v4 를 만든다. 그 요청을 처리하는 동안 남긴 로그와 에러 응답이 같은 값을 쓴다. 클라이언트가 보낸 요청 ID 헤더는 읽지 않는다. HTTP 요청이 아닌 일(워커, 예약 작업, WebSocket 메시지, 부팅)의 로그에는 `requestId` 가 없다. 요청을 처리하다 열린 공유 연결의 로그는 예외다(아래 Rationale).
+- **요청 로그**: `LoggingInterceptor` 가 `METHOD 경로 status Nms` 를 남긴다. 쿼리 문자열은 남기지 않는다. 이름에 `token` 이 든 경로 변수와 웹훅의 `endpointPath` 는 값을 `***` 로 바꾼다.
+- **범위 밖**: 별도 프로세스로 돌리는 스크립트(`dist/scripts/*`)와 데이터베이스 마이그레이션은 이 로거를 쓰지 않는다.
 
 ## 로그 마스킹
 
-목표는 로그에 다음 정보가 남지 않도록 로거가 자동으로 가리는 것이다. **아직 구현하지 않았다.** 지금은 로거 층에 마스킹이 없어 로그를 남기는 모듈이 민감 정보를 직접 빼고 남긴다. 응답 sanitizer 의 누출 패턴(`SECRET_LEAK_PATTERNS`)은 응답에만 쓰고 로그에는 쓰지 않는다. 구현은 로그 형식과 함께 `CLE-T-J1YA0X` 가 맡는다.
+로거는 로그를 쓰기 직전에 메시지 · 스택 · 추가 인자에서 다음을 가린다.
 
-- API Key, Bearer Token, 비밀번호
-- OAuth 토큰
-- 개인 식별 정보. 이메일은 일부만 가린다(`g***@example.com`)
+| 대상 | 결과 |
+| --- | --- |
+| 응답 마스킹의 누출 패턴(`SECRET_LEAK_PATTERNS`)에 걸리는 문자열. API 키, Bearer 토큰, 비밀번호, OAuth 토큰, 접속 문자열의 비밀번호 등 | `***` |
+| 객체에서 이름이 자격 증명인 필드(`password`, `apiKey`, `botToken` 등)의 문자열 · 객체 값 | `***` |
+| 이메일 주소 | 로컬 파트의 첫 글자와 도메인만 남긴다(`g***@example.com`) |
 
-로거 마스킹을 구현해도 시크릿 저장소에서 푼 평문(봇 토큰 등)은 로거가 가리지 못한다. 그 값을 쓴 외부 API 호출의 실패 문장은 호출한 모듈이 로그에 남기기 전에 지운다. 대상과 의무는 [시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 14 가 정한다.
+개인정보 가운데 로거가 가리는 것은 이메일 주소뿐이다. 다른 개인정보는 부른 모듈이 로그에 넘기지 않는다.
+
+크기에도 한도가 있다.
+
+- 문자열 하나가 16,384자를 넘으면 앞부분만 남기고 잘라 낸 글자 수를 적는다.
+- 객체를 가리면서 읽는 양은 글자 262,144자까지다. 항목마다 100자를 더해 센다. JSON 형식의 배열과 객체는 안쪽 항목의 몫을 열 때 한꺼번에 센다. JSON 형식은 로그 한 줄에, 텍스트 형식은 값 하나에 이 한도를 쓴다. 넘으면 그 자리에 `[Truncated]` 를 남기고 나머지는 읽지 않는다. 문자열로 남긴 로그 문장은 `stack` · `params` 보다 먼저 센다. 추가 인자가 아주 커도 문장은 남는다.
+- `Map` · `Set` · `Error` 의 안쪽과 텍스트 형식의 객체는 8단계까지만 내려간다. 더 깊은 값은 `[Truncated]` 로 바꾼다.
+- `Map` · `Set` · 배열은 항목 100개까지만 읽는다. JSON 형식의 객체도 필드 100개까지다. 넘으면 앞쪽만 남기고 뺀 개수를 적는다.
+
+마스킹은 모양을 보고 가리므로 시크릿 저장소에서 푼 평문(봇 토큰 등)처럼 모양을 알 수 없는 값은 가리지 못한다. 그 값을 쓴 외부 API 호출의 실패 문장은 호출한 모듈이 로그에 남기기 전에 지운다. 대상과 의무는 [시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 14 가 정한다. 로거가 가린다는 이유로 민감 정보를 로그에 넘기지 않는다.
 
 ## 에러를 감쌀 때 `Error.cause` 를 붙이는 기준
 
@@ -219,7 +237,7 @@ probe 는 자주 불린다(준비 상태 10초, 생존 확인 30초). 성공 로
 | --- | --- |
 | 성공(HTTP < 400) | `HEALTH_CHECK_LOG === true` 일 때만 INFO 로 남긴다 |
 | 실패(HTTP ≥ 400, 준비 상태 503) | 항상 WARN 으로 남긴다 |
-| 헬스 체크가 아닌 경로 | 기존대로 항상 INFO |
+| 헬스 체크가 아닌 경로 | 항상 INFO |
 
 `HEALTH_CHECK_LOG` 기본값은 `false` 다. 기본은 실패만 남겨 소음을 줄이고 켜면 성공과 실패를 모두 남긴다.
 
@@ -249,17 +267,36 @@ probe 는 자주 불린다(준비 상태 10초, 생존 확인 30초). 성공 로
 
 ## 구현 위치
 
-모두 `codebase/backend/src/` 아래다.
-
-- `modules/health/health.controller.ts` (준비 상태 · 생존 확인 엔드포인트, 503 상태 코드 설정)
-- `modules/health/health.service.ts` (`HealthService.check()`: `database` · `redis` 점검)
-- `common/interceptors/logging.interceptor.ts` (요청 로그와 헬스 체크 로그 게이팅, `HEALTH_CHECK_LOG`)
-- `common/interceptors/transform.interceptor.ts` (성공 응답과 헬스 체크 503 의 `{ data }` 래핑)
-- `modules/audit-logs/audit-logs.service.ts` (감사 로그 적재 실패 흡수)
-- `modules/auth/login-history.service.ts` (로그인 이력 적재 실패 흡수)
-- `modules/llm/llm-usage-log.service.ts` (LLM 사용량 기록 실패 흡수)
+- `codebase/backend/src/modules/health/health.controller.ts` (준비 상태 · 생존 확인 엔드포인트, 503 상태 코드 설정)
+- `codebase/backend/src/modules/health/health.service.ts` (`HealthService.check()`: `database` · `redis` 점검)
+- `codebase/backend/src/common/logging/app-logger.ts` (`AppLogger`: JSON · 텍스트 형식, `LOG_FORMAT`)
+- `codebase/backend/src/common/logging/mask-log-value.ts` (객체 값 마스킹), `codebase/backend/src/common/logging/mask-log-text.ts` (로그 문자열 마스킹), `codebase/backend/src/shared/utils/mask-email.ts` (이메일 마스킹)
+- `codebase/backend/src/common/logging/service-name.ts` (`service` 값)
+- `codebase/backend/src/common/logging/request-context.ts` (요청 ID 발급과 요청 문맥)
+- `codebase/backend/src/bootstrap/request-pipeline.ts` (요청 ID 미들웨어와 본문 파서 등록)
+- `codebase/backend/src/main.ts` (로거 교체)
+- `codebase/backend/src/common/interceptors/logging.interceptor.ts` (요청 로그와 헬스 체크 로그 게이팅, `HEALTH_CHECK_LOG`)
+- `codebase/backend/src/common/filters/http-exception.filter.ts` (에러 응답과 에러 로그의 요청 ID)
+- `codebase/backend/src/common/interceptors/transform.interceptor.ts` (성공 응답과 헬스 체크 503 의 `{ data }` 래핑)
+- `codebase/backend/src/modules/audit-logs/audit-logs.service.ts` (감사 로그 적재 실패 흡수)
+- `codebase/backend/src/modules/auth/login-history.service.ts` (로그인 이력 적재 실패 흡수)
+- `codebase/backend/src/modules/llm/llm-usage-log.service.ts` (LLM 사용량 기록 실패 흡수)
 
 ## Rationale
+
+### 로그 형식과 마스킹을 NestJS 로거 위에 얹는다
+
+결정일: 2027-01-02
+
+- **새 로깅 라이브러리를 넣지 않는다.** NestJS `ConsoleLogger` 가 JSON 출력을 지원하고 필드와 직렬화를 바꿀 자리를 열어 둔다. pino · winston 을 넣으면 의존성과 설정이 늘지만 이 문서가 정한 필드는 그것 없이도 낼 수 있다.
+- **요청 ID 는 서버만 만든다.** 클라이언트 헤더를 받으면 로그를 잇는 값을 밖에서 정할 수 있다. 앞단 프록시의 값과 이어야 하는 요구는 아직 없다.
+- **`userId` · `workspaceId` · `workflowId` · `executionId` · `nodeId` 는 넣지 않는다.** 옛 목표 형식에는 있었다. 인증 전의 로그와 워커 로그, 실행과 무관한 로그에는 값이 없고 공용 로거가 모듈마다 다른 출처에서 이 값을 모을 수 없어서 늘 비거나 일부만 채워진다. 필요한 로그는 문장에 식별자를 적는다.
+- **개발 환경은 텍스트가 기본이다.** 터미널에서 읽는 로그라 JSON 이면 읽기 어렵다.
+- **여러 요청이 함께 쓰는 연결의 로그**: 요청을 처리하다 처음 열린 공유 연결이 나중에 남기는 로그에는 그 연결을 연 요청의 ID 가 붙을 수 있다. 연결마다 문맥을 끊는 코드를 두지 않고 받아들인다. 그런 로그는 `context` 와 문장으로 연결 로그임을 알 수 있다.
+- **개인정보는 이메일만 가린다.** 이메일은 모양이 분명하다. 전화번호는 실행 번호나 시각과 모양이 겹쳐서 가리면 장애를 찾을 때 쓰는 식별자까지 지워진다. 이름과 주소는 모양으로 알아낼 수 없다.
+- **문자열을 자른다.** 마스킹 비용이 문자열 길이에 따라 커진다. 자르지 않고 마스킹만 건너뛰면 긴 문자열이 가려지지 않은 채 남는다. 마스킹은 동기로 돌아서 큰 객체 하나가 다른 요청을 멈추게 할 수 있다. 그래서 객체를 읽는 양과 항목 수에도 한도를 둔다. 항목 수는 텍스트 형식이 배열을 찍는 개수에 맞췄다.
+- **요청 로그에는 경로를 남긴다.** [트레이스](CLE-OBS-LOGGING-METRICS.md)는 받는 URL 의 쿼리와 나가는 호출의 경로에 비밀값이 실려서 경로를 남기지 않는다. 요청 로그는 쿼리를 빼고 남기고 경로는 우리 라우트가 정하므로 비밀값을 싣는 변수를 이름으로 가려낼 수 있다. 그런 라우트를 새로 만들면 변수 이름에 `token` 을 넣는다. 웹훅의 `endpointPath` 는 [비밀 키 역할](../CLE-TRIG/CLE-TRIG-WEBHOOK-API.md#비밀성)을 하지만 이미 공개된 이름이라 따로 가린다.
+- **응답 마스킹과 같은 패턴을 쓴다.** 로그용 목록을 따로 두면 새 자격 증명 모양을 한쪽에만 더하기 쉽다. 객체를 글자로 찍은 모양과 이메일은 로그에만 나오므로 로거가 따로 다룬다.
 
 ### 준비 상태와 생존 확인 probe 를 나눈다
 

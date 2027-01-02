@@ -1,6 +1,6 @@
 import { json, type RequestHandler } from 'express';
 
-/** 본문 파서를 거는 라우트 prefix (`main.ts` 가 `app.use(PROCEDURE_BOOK_ROUTE_PREFIX, ...)`). */
+/** 본문 파서를 거는 라우트 prefix (`registerRequestPipeline` 이 `app.use(PROCEDURE_BOOK_ROUTE_PREFIX, ...)`). */
 export const PROCEDURE_BOOK_ROUTE_PREFIX = '/api/procedure-books';
 
 /**
