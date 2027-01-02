@@ -2,19 +2,19 @@
 id: "CLE-API-ERRCODES-EXEC"
 title: "에러 코드 카탈로그 — 워크플로우 실행"
 type: "convention"
-version: 24
+version: 25
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-ERRCODES"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-ERRCODES"]
 area: "CLE-API"
-content_hash: "964e153257344c267c5d4dd2eb6d3377b5448b62fe52975b9d582c36e0343866"
+content_hash: "2c4e7ddd542a5a212e4c6f23b647fd70d9943b79f701a802a1ad2af4bf5e7428"
 read_as: "approved_fallback"
 task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "b8efb8ea906670ed78fc1f792f940befa566141b5a6b5665bc1f51e990f9f117"
-etag: "sha256-6539c0d5dc339c55c309cf129be64d3063b8ebcc52847a121c56e70e472680a3"
+mirror_sha256: "7da9717d83b9cd604b5cc5a81616e62ac5ce1f18c9452e01e5c8104df0ee05f5"
+etag: "sha256-2406de37f71cb701b06580e0d6424786148c34d87db64b4305a2b6c115a5e006"
 ---
 ## 개요
 
@@ -47,7 +47,7 @@ etag: "sha256-6539c0d5dc339c55c309cf129be64d3063b8ebcc52847a121c56e70e472680a3"
 | `EXECUTION_QUEUE_WAIT_TIMEOUT` | `timeout` | 동시 실행 제한 때문에 intake 큐에서 기다리던 실행이 5분(환경 변수 `EXECUTION_QUEUE_WAIT_TIMEOUT_MS`, 기본 `300000`ms)을 넘김. 노드가 한 번도 시작되지 않은 시스템 취소라 `failed` 가 아니라 `cancelled` 다. | [큐 워커와 동시 실행 제한](../CLE-EXEC/CLE-EXEC-WORKER.md), [WebSocket 이벤트와 명령](CLE-API-WS-EVENTS.md) |
 | `WEBCHAT_IDLE_TIMEOUT` | `timeout` | 인증 설정이 없는 웹채팅 위젯(`auth_config_id IS NULL`, 실행 단위 토큰)의 입력 대기 실행이 발급된 모든 인터랙션 토큰의 영구 만료와 유예 시간을 넘김. 사용자가 떠나 이어갈 수 없는 세션을 회수하는 backstop 이다 | [처리 흐름과 한도 「웹채팅 위젯의 방치된 입력 대기 회수」](../CLE-IX/CLE-EIA-FLOW.md#웹채팅-위젯의-방치된-입력-대기-회수) |
 | `CALLER_WAIT_TIMEOUT` | `timeout` | 결과를 기다리던 쪽의 시한이 지나 끊은 자식 실행 | [기다림과 중단](../CLE-EXEC/CLE-EXEC-AWAIT.md#기다림과-중단) |
-| `CALLER_ENDED` | `system` | 부른 실행이 사용자 취소가 아닌 이유로 끝나 끊은 자식 실행 | 같음 |
+| `CALLER_ENDED` | `system` | 부른 실행이 사용자 취소가 아닌 이유로 끝났거나 부른 쪽 신호가 시한이 아닌 이유로 끊긴 자식 실행 | 같음 |
 | `CALLER_LOST` | `system` | 시작하기 전에 부른 서버가 없어진 자식 실행(위 `failed` 표에도 있다) | [버려진 자식 실행](../CLE-EXEC/CLE-EXEC-AWAIT.md#버려진-자식-실행) |
 
 ## 6.6 워크플로우 실행: 노드 수준 런타임
@@ -206,4 +206,4 @@ NERV Task `CLE-T-H04HYM` 이다. 사용자가 부모를 취소해 끊긴 자식�
 
 결정일: 2027-01-02
 
-이 이름은 발행하지 않는다. 실행 시간 한도를 넘긴 실행은 `EXECUTION_TIME_LIMIT_EXCEEDED` 로, Code 노드의 시간 초과는 `CODE_TIMEOUT` 으로 나간다. Code 노드 안의 분류 이름으로만 남아 있다. 채팅 채널 분류기에서도 뺐다.
+이 이름은 발행하지 않는다. 실행 시간 한도를 넘긴 실행은 `EXECUTION_TIME_LIMIT_EXCEEDED` 로, Code 노드의 시간 초과는 `CODE_TIMEOUT` 으로 나간다. Code 노드 안의 분류 이름이라 노드 출력에는 `details.legacyCode` 값으로만 남는다. NERV Task `CLE-T-BHBXYK` 에서 발행처를 찾아 없음을 확인했다.

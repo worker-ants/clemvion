@@ -2,19 +2,19 @@
 id: "CLE-AI-LLM-STREAM"
 title: "LLM 클라이언트 — 에러 처리와 스트리밍"
 type: "design"
-version: 5
+version: 6
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-AI-LLM"
 ancestors: ["CLE-VISION", "CLE-AI", "CLE-AI-LLM"]
 area: "CLE-AI"
-content_hash: "03dc4ecde20d3a733c407991504af17570e5a96a3b1cec369099aa6d9c472b2d"
+content_hash: "82e244eeadf2aca106a141838a8decb754b3bb8dbd2f5de017353cf372287cac"
 read_as: "approved_fallback"
 task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "e7b147ed7862dc9d061d0fcb8794b2787fce47f64eb939a77f7ce9da23bb42db"
-etag: "sha256-0f87b17f5c83e327b1793946a74b738d86921dc8988215638236ae7ff586493b"
+mirror_sha256: "0666ea98e3a36b99d0b6c108efae6e80beecbfe580a63dea4042eccdda1af1a0"
+etag: "sha256-058464504b546374b9ed3125fc4a5eafbc61bbe329b57f7a386a4cd1beb99a88"
 ---
 ## 개요
 
@@ -35,7 +35,7 @@ etag: "sha256-0f87b17f5c83e327b1793946a74b738d86921dc8988215638236ae7ff586493b"
 | 스트리밍 미지원 | 없음 | `LLM_STREAMING_UNSUPPORTED`. 클라이언트에 `stream()` 이 없을 때 `LlmService.chatStream` 이 스트림을 열기 전에 던지는 `BadRequestException` 의 응답 본문 `code` 다. `chatStream` 을 부르는 곳이 어시스턴트 스트림뿐이라 이 예외는 HTTP 응답으로 나가지 않는다. 어시스턴트가 대체 경로 없이 SSE `error` 이벤트로만 넘긴다([에러 코드 §6.17](../CLE-API/CLE-API-ERRCODES-LLM.md#617-llm-클라이언트-도메인-문서-참조)) |
 
 - 세분화 코드 `LLM_AUTH_ERROR`(401), `LLM_MODEL_NOT_FOUND`(404), `LLM_CONTEXT_EXCEEDED`(400)는 미구현(Planned)이다. 지금은 모두 `LLM_CONNECTION_ERROR` 로 모인다.
-- 타임아웃은 `withTimeout` 이 `AbortController` 로 진행 중인 요청을 취소하고 "Request timed out after {ms}ms" 에러를 던진다. 전용 `LLM_TIMEOUT` 코드로 옮기지 않는다. 노드 실행 계층(`nodes/core/error-codes.ts`)의 `LLM_TIMEOUT` 은 어느 호출 경로도 내지 않는다([에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md)).
+- 타임아웃은 `withTimeout` 이 `AbortController` 로 진행 중인 요청을 취소하고 "Request timed out after {ms}ms" 에러를 던진다. 시간 초과 전용 에러 코드는 없다([에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md)).
 - 노드 계층 에러 분류와 이 표의 대응은 [AI 노드 공통](../CLE-NODE-AI/CLE-NODE-AI-COMMON.md) 과 [에러 코드 규약과 카탈로그](../CLE-API/CLE-API-ERRCODES.md) 에서 다룬다.
 
 ### harmony 제어 토큰 거르기
@@ -102,7 +102,7 @@ type LlmStreamErrorCode = 'LLM_RATE_LIMIT' | 'LLM_CONNECTION_ERROR' | 'LLM_OUTPU
 
 ### chat() 과의 관계
 
-- `chat()` 은 모든 프로바이더가 반드시 구현한다. 어시스턴트 밖의 AI 노드·임베딩·연결 테스트는 계속 `chat()` 을 쓴다.
+- `chat()` 은 모든 프로바이더가 반드시 구현한다. 어시스턴트 밖의 모델 호출(AI 노드 · SOP · 지식 저장소의 그래프 추출 등)은 `chat()` 을 쓴다. 임베딩은 `embed()` 를 쓴다.
 - `stream()` 은 워크플로우 AI 어시스턴트 전용이다. AI 에이전트 노드의 스트리밍 응답 요구사항(`ND-AG-09`)이 필수가 되면 그때 넓혀 적용한다.
 
 ## Rationale
@@ -112,4 +112,3 @@ type LlmStreamErrorCode = 'LLM_RATE_LIMIT' | 'LLM_CONNECTION_ERROR' | 'LLM_OUTPU
 결정일: 2026-11-13
 
 harmony 제어 토큰이 드러나면 `openai.client.ts` 는 처음에 `LLM_OUTPUT_MALFORMED` 의 `message` 에 사용자용 한국어 안내문을 실었다. 그런데 이 문구를 쓰는 유일한 소비자인 워크플로우 AI 어시스턴트는 클라이언트 `message` 를 로그에만 남기고 화면에는 코드별 고정 문구를 보낸다. 한국어 문장은 화면에 나가지 않은 채 다국어 규약의 하드코딩 한국어 점검에만 걸렸다. 그래서 클라이언트 계층은 사용자 문구를 정하지 않고, 스트림 `error` 의 `message` 는 어느 코드든 진단용으로 둔다. `LLM_OUTPUT_MALFORMED` 는 SDK 원문에 모델 출력이 섞일 수 있어 고정 영문 문장을 싣고 원문은 경고 로그에만 남긴다. 사용자에게 보일 문구를 클라이언트에서 정하는 안은 소비자마다 화면 언어와 안내 내용이 달라 택하지 않았다.
-

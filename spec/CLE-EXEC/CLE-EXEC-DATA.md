@@ -2,19 +2,19 @@
 id: "CLE-EXEC-DATA"
 title: "실행 데이터와 흐름"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-EXEC"
 ancestors: ["CLE-VISION", "CLE-EXEC"]
 area: "CLE-EXEC"
-content_hash: "15261f0e39b999f26f62186d6519aa5b4240bb57fe2fcdff72e5ee8f6eccbe99"
+content_hash: "72b8364de9028100dc978b2ba98b11fd15c2f6672480757ccb456e12931c2501"
 read_as: "approved_fallback"
 task: "CLE-T-BHBXYK"
 source_paths: ["spec/1-data-model.md", "spec/5-system/4-execution-engine.md", "spec/data-flow/3-execution.md"]
-mirror_sha256: "c6cc6dae333685bbfdb226583ceccdcecd3691668117ebc6601be4a74f4f854d"
-etag: "sha256-b944fbffe849944917cacb084cd647f2bb7b5e93bcb1ceebb5762d0e3ca5d393"
+mirror_sha256: "3262536d2516e57ab6a7759009f9e841480f6e9244884e45e04806c2ebe28b33"
+etag: "sha256-4c7fa40dde2a655220fd2e9ecdd2cd0e0406bc3cfba5180ff6bf35e8e6c82fe1"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/data-flow/3-execution.md`, `spec/1-data-model.md` (§2.13 Execution, §2.13.1 ExecutionNodeLog, §2.13.3 WorkflowTestDataset, §2.14 NodeExecution, Rationale "삭제 연쇄의 FK 인덱스 다섯", "Execution.execution_path → ExecutionNodeLog"), `spec/5-system/4-execution-engine.md` (§7.4 `execution_node_log` 모델) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -82,7 +82,7 @@ erDiagram
 | `failed` | `SERVER_INTERRUPTED` | SIGTERM 안전 종료 유예 시간 초과. 마지막 턴 재시도가 도는 중에 멈춘 실행을 부팅 복구 스캔이 닫을 때도 쓴다 | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md), [멈춘 재시도 턴의 실행](CLE-EXEC-RECOVERY-LEFTOVER.md#멈춘-재시도-턴의-실행) |
 | `failed` | `CALLED_EXECUTION_INPUT_WAIT` | 부른 쪽이 결과를 기다리는 자식 실행에서 노드가 입력 대기를 냄. 그 노드 실행은 `skipped` | [결과를 기다리는 자식 실행](CLE-EXEC-AWAIT.md) |
 | `failed` / `cancelled` | `CALLER_LOST` | 결과를 기다리던 서버가 없어진 자식 실행. `running` 이었으면 `failed`, `pending` 이었으면 `cancelled` | [버려진 자식 실행](CLE-EXEC-AWAIT.md#버려진-자식-실행) |
-| `cancelled` | `CALLER_WAIT_TIMEOUT` / `CALLER_ENDED` | 결과를 기다리던 쪽의 시한이 지났거나 부른 실행이 사용자 취소가 아닌 이유로 끝나 끊은 자식 실행 | [기다림과 중단](CLE-EXEC-AWAIT.md#기다림과-중단) |
+| `cancelled` | `CALLER_WAIT_TIMEOUT` / `CALLER_ENDED` | 결과를 기다리던 쪽의 시한이 지났거나 부른 실행이 사용자 취소가 아닌 이유로 끝났거나 부른 쪽 신호가 시한이 아닌 이유로 끊긴 자식 실행 | [기다림과 중단](CLE-EXEC-AWAIT.md#기다림과-중단) |
 | `cancelled` | `EXECUTION_QUEUE_WAIT_TIMEOUT` | 큐 대기 5분 초과. 작업을 가져갈 때 검사하거나 작업을 잃은 경우 부팅 복구 스캔이 회수한다. 취소 주체는 `timeout` 이다. | [큐 워커와 동시 실행 제한](CLE-EXEC-WORKER.md) |
 | `cancelled` | `RESUME_CHECKPOINT_MISSING` / `RESUME_FAILED` / `RESUME_INCOMPATIBLE_STATE` | rehydration 실패. 짝 노드 실행은 `failed` | [장애 복구와 안전 종료](CLE-EXEC-RECOVERY.md) |
 | `cancelled` | `WEBCHAT_IDLE_TIMEOUT` | 공개 웹채팅 위젯 입력 대기 회수(익명 per_execution 토큰 영구 만료 + 유예, EIA-RL-07) | [External Interaction API](../CLE-IX/CLE-EIA.md) |

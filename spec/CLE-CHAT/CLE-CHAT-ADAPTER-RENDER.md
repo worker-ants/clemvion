@@ -2,19 +2,19 @@
 id: "CLE-CHAT-ADAPTER-RENDER"
 title: "채팅 채널 어댑터 규약 — 이벤트 렌더와 실패 안내"
 type: "convention"
-version: 13
+version: 14
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-CHAT-ADAPTER"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-CHAT", "CLE-CHAT-ADAPTER"]
 area: "CLE-CHAT"
-content_hash: "d1319f42d897e2eae18a07732c862491663f2b62b7213e5b3710e9ca7b77cb64"
+content_hash: "bb07f905e13d075a5003581cdfb6274299370347a6fef67ec35edcf83bb54b59"
 read_as: "approved_fallback"
 task: "CLE-T-BHBXYK"
 source_paths: []
-mirror_sha256: "dea438ad206ada8a2d1161f261cb1d49b57604c80e2a69e0a86792de80d69fe0"
-etag: "sha256-2a4c8db3187724c58244c0a6224a197343646bcfd4da4e495a67fee7f876e15b"
+mirror_sha256: "2ab182a0508e179d287e15cb66869a0e9489097e9861bbed27ead970b234eaf0"
+etag: "sha256-788abf2ef8219a2801677ec18224fe81175dd9a66af31e7fecf71a0cfca6300c"
 ---
 ## 개요
 
@@ -217,6 +217,4 @@ Telegram 은 2026-11-15 사람 결정으로 현행 방식을 유지한다(NERV �
 
 NERV Task `CLE-T-P0W82J` 에서 사람이 정했다. 발행처가 없는 이름이 표에 있으면 실제로 나가는 코드처럼 읽히고 enum 과 다른 문서로 다시 번진다. 그런 이름은 모르는 코드와 같이 안내한다. 실제로 나가는 코드의 안내는 바뀌지 않는다.
 
-Code 노드 안에서만 쓰는 이름 `EXECUTION_TIMEOUT` 도 같은 이유로 2027-01-02 에 뺐다.
-
-
+Code 노드의 분류 이름 `EXECUTION_TIMEOUT` 도 같은 기준으로 2027-01-02 에 뺐다(NERV Task `CLE-T-BHBXYK`).
