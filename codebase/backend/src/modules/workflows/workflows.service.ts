@@ -99,7 +99,8 @@ function dropNullSettingKeys(
 
 /**
  * 통합 참조 검사에 넘길 캔버스 노드. 저장된 노드가 있으면 그 유형이 기준이다(`syncNodes` 는 저장된 노드의 유형을 바꾸지
- * 않는다). 규칙은 CLE-PLAT-DATA-INTREF 「통합 참조」에 있다.
+ * 않는다).
+ * 근거: [노드의 통합 참조](CLE-PLAT-DATA-INTREF#통합-참조)
  */
 function toCanvasRefNodes(
   nodes: SaveCanvasDto['nodes'],

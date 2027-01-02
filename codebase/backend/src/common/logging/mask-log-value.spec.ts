@@ -4,6 +4,7 @@ import {
   LogMaskBudget,
   MAX_LOG_VALUE_DEPTH,
   LOG_MASK_BUDGET_CHARS,
+  maskLogEntry,
   maskLogValue,
   PRINTED_ITEMS,
 } from './mask-log-value';
@@ -147,9 +148,17 @@ describe('maskLogValue', () => {
 
     it('한도를 넘긴 뒤에는 더 읽지 않는다', () => {
       const budget = new LogMaskBudget();
-      expect(budget.spend(LOG_MASK_BUDGET_CHARS)).toBe(false);
-      expect(budget.spend(1)).toBe(false);
-      expect(new LogMaskBudget().spend(1)).toBe(true);
+      expect(budget.chargeText(LOG_MASK_BUDGET_CHARS + 1)).toBe(false);
+      expect(budget.chargeText(1)).toBe(false);
+      expect(new LogMaskBudget().chargeText(1)).toBe(true);
+    });
+
+    it('안쪽 항목을 셀 몫이 모자란 배열 · 객체는 통째로 표식이 된다', () => {
+      for (const value of [[1], { a: 1 }]) {
+        const budget = new LogMaskBudget();
+        expect(budget.chargeText(LOG_MASK_BUDGET_CHARS)).toBe(true);
+        expect(maskLogEntry('value', value, budget)).toBe('[Truncated]');
+      }
     });
   });
 });

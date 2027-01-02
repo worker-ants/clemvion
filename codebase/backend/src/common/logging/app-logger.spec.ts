@@ -229,7 +229,8 @@ describe('AppLogger', () => {
     it('깊게 중첩되거나 여러 번 가리키는 값도 항목 수의 합을 묶는다', () => {
       let deep: unknown = 1;
       for (let i = 0; i < 2_000; i++) {
-        deep = [deep, ...Array.from({ length: 98 }, () => 0)];
+        // 층마다 항목 수가 한도보다 적어서 앞쪽만 남기는 처리에는 걸리지 않는다.
+        deep = [deep, ...Array.from({ length: PRINTED_ITEMS - 2 }, () => 0)];
       }
       let shared: unknown = 1;
       for (let i = 0; i < 6; i++) {
@@ -243,19 +244,33 @@ describe('AppLogger', () => {
     });
 
     it('직렬화에 실패한 뒤에도 한도를 처음부터 센다', () => {
-      const text = 'a'.repeat(10_000);
-      const value = {
-        ...Object.fromEntries(
-          Array.from({ length: 20 }, (_, i) => [`f${i}`, text]),
-        ),
-        broken: {
-          toJSON: () => {
-            throw new Error('no json');
-          },
+      // 한 번 직렬화하면 한도의 절반을 넘게 쓴다. 이어서 세면 두 번째에 한도를 넘는다.
+      const lists = Array.from({ length: 15 }, () =>
+        Array.from({ length: PRINTED_ITEMS }, () => 0),
+      );
+      let calls = 0;
+      const broken = {
+        toJSON: () => {
+          calls += 1;
+          if (calls === 1) throw new Error('no json');
+          return 'ok';
         },
       };
-      const written = capture(() => logger.log('done', { value }));
-      expect(written).not.toContain('[Truncated]');
+      const written = capture(() => logger.log({ lists, broken }));
+      expect(calls).toBe(2);
+      expect(parseLines(written)[0].message).toEqual({ lists, broken: 'ok' });
+    });
+
+    it('순환하지 않는 큰 값을 두 곳에서 가리키면 둘 다 싣는다', () => {
+      const big = Array.from({ length: PRINTED_ITEMS + 1 }, (_, i) => i);
+      const [line] = parseLines(
+        capture(() => logger.log({ first: big, second: big })),
+      );
+      const kept = [
+        ...big.slice(0, PRINTED_ITEMS - 1),
+        '[Truncated] 2 more items',
+      ];
+      expect(line.message).toEqual({ first: kept, second: kept });
     });
 
     it('추가 인자가 아주 커도 로그 문장은 남긴다', () => {
