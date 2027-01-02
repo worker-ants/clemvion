@@ -2,19 +2,19 @@
 id: "CLE-INT-MANAGE-RUN"
 title: "통합 관리 — 사용처 · 연결 테스트 · 실행 연동"
 type: "design"
-version: 12
+version: 13
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT-MANAGE"
 ancestors: ["CLE-VISION", "CLE-INT", "CLE-INT-MANAGE"]
 area: "CLE-INT"
-content_hash: "87da72cc0f2a2f685d13393cc3b2bc4aa24f628d96d5806b10df9aca138e5378"
+content_hash: "b1c4f4c0c286b43fff548b48c55cc33c60228f5560ae727fcb7d1fa471ca626e"
 read_as: "approved_fallback"
-task: "CLE-T-J2CN91"
+task: "CLE-T-9B8CDS"
 source_paths: []
-mirror_sha256: "bc9b50d1535e186f25a443699718202c371a2f21c6c1dfbf421bc56e09993c34"
-etag: "sha256-25e14594d338704c206b69e8ea09fd39664fb4275aa18308d8e73a6274e70f50"
+mirror_sha256: "b316336fe3a76aba1391091dd557185f6bb43be81e708371e01631e0df01aea9"
+etag: "sha256-d2d8089a2510f26c33cf643cf0ba0df709af57755f5bbb21973a4add222236cd"
 ---
 ## 개요
 
@@ -67,7 +67,7 @@ etag: "sha256-25e14594d338704c206b69e8ea09fd39664fb4275aa18308d8e73a6274e70f50"
   - Cafe24·MakeShop 의 인증 실패와 전송 실패(`CAFE24_AUTH_FAILED`·`CAFE24_TRANSPORT_FAILED`·`MAKESHOP_AUTH_FAILED`·`MAKESHOP_TRANSPORT_FAILED`)는 노드와 같은 API 클라이언트가 내서 이름이 같다. 뜻은 다를 수 있다. MakeShop 연결 테스트는 403 을 `MAKESHOP_AUTH_FAILED` 로 내지만 통합 상태를 낮추지 않는다. 노드 실행은 같은 403 에 같은 코드를 내고 상태를 `error(auth_failed)` 로 낮춘다([서비스별 인증 방식과 자격 증명 「MakeShop」](CLE-INT-AUTH.md#makeshop)).
 - 외부를 실제로 부르는 서비스는 Email·MCP·HTTP·Database·Webhook 이고 Cafe24·MakeShop·Google·GitHub 은 저장 전 테스트에서 구조만 확인한다. Cafe24·MakeShop 은 저장 뒤 `:id/test` 에서 실제로 부른다.
 - `preview-test` · `:id/test` · `:id/rotate` 는 사용자 기준 분당 20회로 제한한다. 라우트마다 따로 센다. 수치의 정본은 [HTTP API 규약 — 요청 빈도 제한](../CLE-API/CLE-API-CONV-RATE.md#7-요청-빈도-제한) 표다. 실패 원인을 코드로 구분해 돌려주므로 제한적인 포트 탐색에 쓰일 수 있는 위험은 받아들였다([연결 테스트의 탐색 위험을 받아들인다](#연결-테스트의-탐색-위험을-받아들인다)).
-- 외부를 부르는 테스트와 [MCP 도구 목록 조회](CLE-INT-MCP-CONN.md#도구-목록-조회)는 서버 프로세스마다 동시에 2개까지 돌고 나머지는 줄을 선다. 한 사용자가 걸어 둔 수(도는 것과 줄 선 것)가 위 표의 동시 상한을 넘으면 줄을 세우지 않고 429 `RATE_LIMITED` 로 거절한다. 자리가 언제 날지 몰라 `Retry-After` 는 없다([근거](#연결-테스트를-동시에-2개-사용자마다-4개로-묶는다)).
+- 외부를 부르는 테스트와 [MCP 도구 목록 조회](CLE-INT-MCP-CONN.md#도구-목록-조회)는 서버 프로세스마다 동시에 2개까지 돌고 나머지는 줄을 선다. 한 사용자가 걸어 둔 수(도는 것과 줄 선 것)가 4개를 넘으면 줄을 세우지 않고 429 `RATE_LIMITED` 로 거절한다. 자리가 언제 날지 몰라 `Retry-After` 는 없다([근거](#연결-테스트를-동시에-2개-사용자마다-4개로-묶는다)).
 - 설치 대기 통합에 `:id/test` 를 부르면 외부 호출 없이 `200 + { success:false, code:'INTEGRATION_INCOMPLETE' }` 로 바로 거절한다. 서비스 유형이 아니라 상태만 보므로 설치 대기를 쓰는 모든 서비스에 적용된다([근거](#설치-대기-연결-테스트는-200-과-successfalse-로-거절한다)).
 - 같은 엔드포인트의 다른 가드도 같은 모양이다. 복호화 실패는 `INTEGRATION_CREDENTIALS_UNREADABLE`, Cafe24 자격 증명 필드 누락은 `INTEGRATION_INCOMPLETE` 를 200 과 `IntegrationTestResult` 로 돌려준다.
 - 사용자가 직접 누른 연결 테스트의 실패는 연속 네트워크 실패(`consecutive_network_failures`)에 합산하지 않는다.
@@ -86,7 +86,6 @@ etag: "sha256-25e14594d338704c206b69e8ea09fd39664fb4275aa18308d8e73a6274e70f50"
 - 노드 에러 코드(`INTEGRATION_CALL_FAILED`·`INTEGRATION_TYPE_MISMATCH`·`INTEGRATION_NOT_CONNECTED`·`INTEGRATION_INCOMPLETE`·`INTEGRATION_AUTH_UNSUPPORTED`·`INTEGRATION_SERVICE_UNAVAILABLE` 등 공통 코드와 노드별 코드)는 [통합 노드 공통](../CLE-NODE-INT/CLE-NODE-INT-COMMON.md) 과 각 노드 문서가 정한다. 존재하지 않거나 다른 워크스페이스의 통합은 별도 `INTEGRATION_NOT_FOUND` 없이 `INTEGRATION_CALL_FAILED` 다.
 - 개인 통합 사용 판정을 통과하지 못한 개인 통합도 같은 코드와 같은 문구로 실패한다. 노드 출력만 보고는 남의 개인 통합인지 알 수 없다. AI 에이전트의 `mcpServers[].integrationId` 는 없는 통합과 같이 그 서버만 건너뛰고 노드는 계속 실행한다. 건너뛴 서버를 알리는 방식은 [MCP 클라이언트 「통합 조회 기준」](CLE-INT-MCP.md#통합-조회-기준) 이 정한다.
 - HTTP Request 노드는 2xx 가 아닌 응답을 노드 출력 `HTTP_4XX`·`HTTP_5XX` 로 내고 활동 로그에는 `HTTP_{status}`(예: `HTTP_502`)로 남긴다([HTTP Request 노드](../CLE-NODE-INT/CLE-NODE-HTTP.md)).
-- 연결 테스트가 내는 코드의 전체 목록은 [서비스별 인증 방식과 자격 증명](CLE-INT-AUTH.md) 이 서비스마다 정한다.
 
 활동 로그 기록 시점:
 
@@ -174,7 +173,7 @@ HTTP/REST 연결 테스트는 `base_url` 이 비었거나 401 · 403 밖의 4xx 
 
 Node 의 이름 풀이(`dns.lookup`)는 프로세스마다 4개인 libuv 스레드를 쓰고 중간에 끊을 수 없다. 같은 스레드를 쓰는 다른 작업에 자리를 남기려고 동시에 2개까지만 돌린다. 전에는 줄에 상한이 없어 한 사용자가 쌓은 만큼 다른 사용자가 수 분을 기다렸다(NERV Task `CLE-T-9B8CDS`).
 
-- 테스트 하나는 길어야 약 31초다. 4개를 다 채워도 약 62초면 빈다.
+- 사용자가 적은 host 를 부르는 테스트 하나는 기본 설정에서 길어야 약 31초다. 이런 테스트 4개를 다 채워도 약 62초면 빈다. Cafe24 · MakeShop 테스트는 토큰 갱신 대기와 401 뒤의 재시도, 같은 통합의 다른 호출을 기다리는 시간이 더해져 이 상한에 들지 않는다.
 - 사용자별 상한을 2개로 낮추지 않았다. 화면을 벗어나도 앞 테스트는 서버에서 끝까지 돌아 값을 고쳐 다시 누르면 막힌다.
 - 프로세스마다 센다. 지키려는 스레드풀이 프로세스마다 있다.
 - 기각: 이름 풀이를 c-ares(`dns.resolve`)로 바꾸는 안. 이 가드는 노드 실행과 함께 쓰고 `/etc/hosts` 와 TLS SNI 의 의미가 바뀐다.
@@ -212,7 +211,7 @@ Node 의 이름 풀이(`dns.lookup`)는 프로세스마다 4개인 libuv 스레�
 - **스펙 정합**: 에디터 절과 Cafe24·MakeShop 절은 이미 통합이 `mcpServers` 에서 쓰인다고 적고 활동 로그는 MCP 호출을 이미 기록한다. 사용 탭만 빼면 «활동 탭에는 호출이 있는데 사용 탭에는 사용처가 없다» 는 모순이 생긴다.
 - **삭제 안전**: 삭제 차단이 같은 쿼리를 쓰므로 MCP 참조가 빠지면 쓰이는 통합이 경고 없이 지워져 AI 에이전트가 깨진다. 멤버가 나가거나 제거될 때의 개인 통합 삭제는 이 차단을 거치지 않는다([나간 멤버의 개인 통합은 나갈 때 지운다](CLE-INT-MANAGE-PERM.md#나간-멤버의-개인-통합은-나갈-때-지운다)).
 
-`usageKind` 로 `direct`·`mcp` 를 나눠 배지로 보인다. 한 통합이 일반 노드와 MCP 양쪽에서 쓰일 때 사용자가 맥락을 구분하게 한다. 두 경로는 노드 유형상 실제로 겹치지 않지만 방어적으로 `direct` 우선 규칙을 둔다. MCP 참조를 찾는 `@>` 는 GIN 인덱스를 탈 수 있어 워크플로우가 늘어도 확장된다.
+`usageKind` 로 `direct`·`mcp` 를 나눠 배지로 보인다. 한 통합이 일반 노드와 MCP 양쪽에서 쓰일 때 사용자가 맥락을 구분하게 한다. MCP 참조를 찾는 `@>` 는 GIN 인덱스를 탈 수 있어 워크플로우가 늘어도 확장된다.
 
 ### 사용처 추적에 SOP 에이전트 연결 참조를 넣는다
 

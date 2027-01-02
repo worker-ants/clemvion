@@ -2,21 +2,21 @@
 id: "CLE-INT-AUTH"
 title: "서비스별 인증 방식과 자격 증명"
 type: "design"
-version: 19
+version: 20
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-INT"
 ancestors: ["CLE-VISION", "CLE-INT"]
 area: "CLE-INT"
-content_hash: "bbbbc9085bc75b3cd37dff98864b5a107a810ec596426d7bf08b574247517ec6"
+content_hash: "9e4faf436be3b94c3829a0a09a17fb7157f9464cd46960c4e354ecfc5f2de136"
 read_as: "approved_fallback"
-task: "CLE-T-9B8CDS"
-source_paths: ["spec/2-navigation/4-integration.md"]
-mirror_sha256: "ba354689b89246c312e50170132708af8b0f80d63504a46ba494f99e8cf48af7"
-etag: "sha256-2d3c0e9097d4033edfb9060db9b51d0b451da50d948c7c04cf40390cd27248d2"
+task: "CLE-T-KJJ68T"
+source_paths: []
+mirror_sha256: "cf37c62832c9ec4fcc112740856907665317fe154242b5614d8945cba1699ca0"
+etag: "sha256-eb06814d91528df97c2b956249ed71384e5ae125c14c39265336a71738fbf8ab"
 ---
-> 구현 상태: 구현됨 · 원문: `spec/2-navigation/4-integration.md` (§5 와 연결 테스트 Rationale 네 절) · 용어: [용어 사전](../CLE-GLOSSARY.md)
+> 구현 상태: 구현됨 · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
 ## 개요
 
@@ -37,6 +37,7 @@ etag: "sha256-2d3c0e9097d4033edfb9060db9b51d0b451da50d948c7c04cf40390cd27248d2"
 - OAuth 통합은 권한 범위(OAuth scope, `credentials.scopes`)를 `scopes: string[]` 로 함께 저장한다.
 - 서비스 유형과 인증 유형의 조합은 백엔드 서비스 레지스트리(`service-registry.ts`)에 등록된 것만 받는다. 등록되지 않은 조합의 거부는 [통합 관리](CLE-INT-MANAGE.md) 의 `INTEGRATION_INVALID_SERVICE` 다.
 - 연결 테스트 결과 코드는 `IntegrationTestResult.code` 이름공간이다. 노드 출력의 `output.error.code`([노드 출력 규약](../CLE-NODE/CLE-NODE-OUTPUT.md))와 다른 이름공간이며, 값 형식은 같은 UPPER_SNAKE_CASE 다.
+- Email · Database · HTTP/REST · Webhook 연결 테스트의 실패 문구에 싣는 오류 원문은 [공용 자격 증명 마스킹](../CLE-API/CLE-API-EGRESS.md#13-마스커의-종류)을 거친 뒤 길이를 자른다.
 
 | 서비스 유형 | 통합 인증 유형 | 연결 테스트 | 쓰는 곳 |
 | --- | --- | --- | --- |
@@ -141,7 +142,7 @@ OAuth2 연결은 토큰 교환 뒤 `GET https://api.github.com/user` 응답에�
 | 그 밖의 4xx(404·405 등) | `success: true` 에 `verified: false` · `unverifiedReason: 'HTTP_STATUS_NOT_VERIFIABLE'` 과 `statusCode`. 서버에는 닿았지만 자격 증명은 확인하지 못했다. `base_url` 은 대개 API 의 뿌리다 |
 | 5xx | `HTTP_SERVER_ERROR` |
 | host(첫 요청 또는 리다이렉트 대상)가 SSRF 가드에 차단됨(연결할 때 푼 주소가 막힌 대역인 경우 포함), 또는 리다이렉트가 5홉을 넘음 | `HTTP_BLOCKED` |
-| 네트워크·타임아웃·TLS 실패 | `HTTP_CONNECT_FAILED`. SSRF 가드가 차단 판정이 아닌 오류를 낸 경우(가드 고장)도 같은 코드다. 가드 고장의 메시지는 첫 요청이든 리다이렉트 홉이든 고정 문구 `The outbound address check failed.` 이고 원문은 서버 경고 로그에만 남는다. `HTTP_BLOCKED` 는 차단 판정에만 쓴다 |
+| 네트워크·타임아웃·TLS 실패 | `HTTP_CONNECT_FAILED`. SSRF 가드가 차단 판정이 아닌 오류를 낸 경우(가드 고장)도 같은 코드다. 가드 고장의 메시지는 첫 요청이든 리다이렉트 홉이든 고정 문구 `The outbound address check failed.` 이고 원문은 서버 경고 로그에만 남는다. `HTTP_BLOCKED` 는 차단 판정에만 쓴다. `base_url` 이 URL 이 아니거나 사용자 이름 · 비밀번호가 들어 있으면 요청을 보내지 않고 고정 문구로 같은 코드를 낸다 |
 | 자격 증명을 붙이기 전 실패(필수 필드 누락, 지원하지 않는 인증 유형) | `INTEGRATION_INCOMPLETE`·`INTEGRATION_AUTH_UNSUPPORTED`. 요청을 보내지 않는다. 노드와 같은 `resolveHttpCredentials` 를 쓰므로 같은 자격 증명으로 노드가 낼 코드와 같다 |
 
 `base_url` 이 비어 있으면(노드가 URL 전체를 적는 통합) 부르지 않고 `success: true` 에 `verified: false` · `unverifiedReason: 'HTTP_BASE_URL_MISSING'` 을 돌려준다. 자격 증명 거부는 `base_url` 이 401·403 을 돌려줄 때만 알 수 있다. 두 경우의 화면 표시는 [통합 관리 — 연결 테스트](CLE-INT-MANAGE-RUN.md#연결-테스트) 가 정한다.
@@ -168,7 +169,7 @@ OAuth2 연결은 토큰 교환 뒤 `GET https://api.github.com/user` 응답에�
 | 인증 거부(PostgreSQL SQLSTATE class 28, MySQL `ER_ACCESS_DENIED_ERROR`·`ER_DBACCESS_DENIED_ERROR`) | `DB_AUTH_FAILED` |
 | 그 밖(네트워크·타임아웃·TLS·없는 database 등) | `DB_CONNECT_FAILED` |
 
-메시지에는 드라이버 원문을 길이를 제한해 싣는다. 차단과 가드 고장은 이 규칙에 들지 않고 위 고정 문구를 싣는다. 비밀번호는 드라이버 원문에 없다. `DB_CONNECT_FAILED` 는 노드 실행의 `DB_CONNECTION_ERROR`(핸드셰이크 인증 실패까지 포함)와 모집합이 다르다. 연결 테스트는 인증 실패를 `DB_AUTH_FAILED` 로 먼저 가른다. 이 일회성 연결은 노드 실행의 커넥션 풀과 별개이며 풀에 남지 않는다.
+메시지에는 드라이버 원문을 싣는다. 비밀번호는 드라이버 원문에 없다. `DB_CONNECT_FAILED` 는 노드 실행의 `DB_CONNECTION_ERROR`(핸드셰이크 인증 실패까지 포함)와 모집합이 다르다. 연결 테스트는 인증 실패를 `DB_AUTH_FAILED` 로 먼저 가른다.
 
 ## Email (SMTP)
 
@@ -192,7 +193,7 @@ SMTP host 의 사설망 차단은 Send Email 노드와 같다. 막는 대역과 
 | 성공 | `success: true` |
 | host 가 SSRF 가드에 차단됨(연결할 때 푼 주소가 막힌 대역인 경우 포함) | `EMAIL_HOST_BLOCKED`. 메시지는 노드와 같은 고정 문구이고 차단된 host · IP 원문은 서버 경고 로그에만 남는다 |
 | SSRF 가드가 차단 판정이 아닌 오류를 냄(가드 고장) | `EMAIL_CONNECT_FAILED`. 메시지는 고정 문구 `The outbound address check failed.` 이고 원문은 서버 경고 로그에만 남는다. 연결을 열지 않는다 |
-| 연결·인증·TLS 실패, 시간 초과 | `EMAIL_CONNECT_FAILED`. 메시지에는 nodemailer 원문을 길이를 제한해 싣는다. 20초를 넘으면 고정 문구 `SMTP connection test timed out` 이다 |
+| 연결·인증·TLS 실패, 시간 초과 | `EMAIL_CONNECT_FAILED`. 메시지에는 nodemailer 원문을 싣는다. 20초를 넘으면 고정 문구 `SMTP connection test timed out` 이다 |
 
 ## MCP 서버
 
@@ -285,7 +286,6 @@ Webhook 은 2026-12-26 에 [바꿨다](#웹훅-연결-테스트는-head-로-닿�
 - **HTTP 의 4xx(401·403 제외)는 성공으로 둔다**: `base_url` 은 대개 API 의 뿌리라 404·405 가 흔하다. 실패로 두면 맞는 자격 증명의 교체가 막힌다. 결과에 확인하지 못했다고 싣고 401·403 만 거부로 본다.
 - **코드 이름**: host 차단은 노드와 같은 코드를 쓴다(`DB_HOST_BLOCKED`·`HTTP_BLOCKED`, `EMAIL_HOST_BLOCKED` 선례). 나머지 다섯(`DB_AUTH_FAILED`·`DB_CONNECT_FAILED`·`HTTP_AUTH_FAILED`·`HTTP_CONNECT_FAILED`·`HTTP_SERVER_ERROR`)은 연결 테스트 전용이다. 이름이 가까운 노드 코드와 모집합이 다를 수 있다. 연결 테스트 코드는 UPPER_SNAKE_CASE 다(통합 상태 사유의 소문자 `auth_failed` 등과 다른 층의 값이다). `INTEGRATION_INCOMPLETE`·`INTEGRATION_AUTH_UNSUPPORTED` 는 그 다섯에 들지 않는다. 노드와 공유하는 공통 코드이고(`resolveHttpCredentials`) 요청을 보내기 전에 나온다.
 - **저장 전 연결 테스트의 «외부 호출 없음» 범위**: 구조 검증만 하는 서비스는 Cafe24·MakeShop(설계상, 토큰이 막 발급됐거나 설치 대기다)과 Google·GitHub(구현 범위, 쓰는 노드가 없다)이다.
-- **카운터**: 연결 테스트 실패는 연속 네트워크 실패에 합산하지 않는다.
 
 ### SOP 가 웹훅 통합을 써도 연결 테스트는 따로 만든다
 
