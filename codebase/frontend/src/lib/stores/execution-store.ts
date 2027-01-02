@@ -409,6 +409,11 @@ interface ExecutionState {
    * 재시도 턴이 입력 대기로 park 했으면 재시도는 끝난 것이다.
    */
   pendingLastTurnRetry: PendingLastTurnRetry | null;
+  /**
+   * REST 폴링 대체 경로가 다시 보내도 소용없는 실패로 멈춘 실행의 ID. 연결 안내 토스트가 이 값을 보고 「갱신이 멈췄다」로
+   * 바뀐다. 폴링이 정리되면(실시간 수신 · 실행 변경 · 종료) 비운다.
+   */
+  pollingStoppedFor: string | null;
 
   /** Selected node in result timeline */
   selectedResultNodeId: string | null;
@@ -589,6 +594,7 @@ interface ExecutionState {
   enterLastTurnRetry: () => void;
   /** 마지막 턴 재시도 대기 표시만 지운다(`pendingLastTurnRetry`). 재시도 턴이 입력 대기로 park 했을 때 쓴다. */
   clearLastTurnRetryPending: () => void;
+  setPollingStoppedFor: (executionId: string | null) => void;
   /**
    * 재시도 턴이 끝나 그래프를 이어 갈 때 쓴다. 실행 상태를 `running` 으로 돌리고 다른
    * `resumeFrom*` 처럼 `CLEAR_INPUT_AFFORDANCE` 로 재시도 대기 표시와 응답 대기 표시를 함께 끈다.
@@ -1128,6 +1134,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   isWaitingAiResponse: false,
   promptRender: { epoch: 0, restoredInputs: null },
   pendingLastTurnRetry: null,
+  pollingStoppedFor: null,
   selectedResultNodeId: null,
   selectedConversationItemIndex: null,
   // UI 선호값 — 드로어는 기본 펼친 상태로 시작 (옛 RunResultsDrawer 로컬 useState(true) 와 동일).
@@ -1626,6 +1633,9 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
 
   clearLastTurnRetryPending: () => set({ pendingLastTurnRetry: null }),
 
+  setPollingStoppedFor: (executionId: string | null) =>
+    set({ pollingStoppedFor: executionId }),
+
   resumeFromLastTurnRetry: () =>
     set({ status: "running", ...CLEAR_INPUT_AFFORDANCE }),
 
@@ -1649,6 +1659,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       lastIndexByNodeId: new Map(),
       firstNoExecIdIndexByNodeId: new Map(),
       startedAt: null,
+      pollingStoppedFor: null,
       selectedResultNodeId: null,
       promptRender: freshPromptRender(state),
       // reset 은 idle 복귀 — 두 묶음 모두 클리어 (startExecution 과 동일 정책)

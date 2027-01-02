@@ -1289,6 +1289,9 @@ export function useExecutionEvents({
 
   const awaitingRealtime = !!executionId && realtimePhase === "awaiting";
   const receivingRealtime = realtimePhase === "receiving";
+  const pollingStopped = useExecutionStore(
+    (s) => executionId !== null && s.pollingStoppedFor === executionId,
+  );
 
   // 10초 무수신 → 폴링 대체. 기다리는 동안(`awaiting`)만 잰다. 실행이 바뀌거나 연결이 끊겨
   // 다시 기다리기 시작하면 처음부터 잰다. 구독 실패로 이미 폴링 중이면 잴 것이 없다.
@@ -1316,6 +1319,8 @@ export function useExecutionEvents({
   //  - WS 일시 disconnect → 재연결: 수신 표시가 지워졌다가 새 스냅샷을 받으면 닫는다
   //  - 구독 실패 ack · 연결 실패: 폴링은 바로 켜지지만(`fallback`) 이 값은 수신 중이 아니므로
   //    토스트는 그대로 10초 뒤에 뜬다(만료 토큰 재연결처럼 곧 회복되는 실패에서 깜빡이지 않게)
+  //  - 폴링도 회복할 수 없는 실패로 멈춤(에디터): 기다리지 않고 「갱신이 멈췄다」로 바꾼다. 같은
+  //    id 라 지연 안내가 남지 않는다. 실행이 바뀌거나 실시간 수신이 돌아오면 바로 닫는다
   //
   // 10초는 느린 dev · cold-start 환경을 고려한 값이다(예전 5초).
   useEffect(() => {
@@ -1330,6 +1335,15 @@ export function useExecutionEvents({
       }, 1000);
       return () => clearTimeout(dismissTimer);
     }
+    if (pollingStopped) {
+      toast.warning(t("executions.realtimeStopped"), {
+        duration: Infinity,
+        id: "ws-connection-warning",
+      });
+      return () => {
+        toast.dismiss("ws-connection-warning");
+      };
+    }
     const warnTimer = setTimeout(() => {
       toast.warning(t("executions.realtimeFallback"), {
         duration: Infinity,
@@ -1337,7 +1351,7 @@ export function useExecutionEvents({
       });
     }, REALTIME_TIMEOUT_MS);
     return () => clearTimeout(warnTimer);
-  }, [executionId, receivingRealtime, t]);
+  }, [executionId, receivingRealtime, pollingStopped, t]);
 
   return {
     isConnected,

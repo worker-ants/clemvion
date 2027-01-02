@@ -3102,6 +3102,49 @@ describe("useExecutionEvents", () => {
       );
     });
 
+    describe("REST 폴링이 회복할 수 없는 실패로 멈췄을 때 (CLE-T-EXP40W)", () => {
+      const stopped = [
+        expect.stringContaining("갱신이 멈췄어요"),
+        expect.objectContaining({ id: "ws-connection-warning" }),
+      ];
+      const stop = (id: string) =>
+        act(() => useExecutionStore.getState().setPollingStoppedFor(id));
+
+      afterEach(() => useExecutionStore.getState().setPollingStoppedFor(null));
+
+      it("지연 안내를 기다리지 않고 멈춤 안내로 바꾼다", () => {
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+
+        stop("exec-1");
+        expect(mockToast.warning.mock.calls).toEqual([stopped]);
+
+        // 10초 타이머가 지연 안내로 되돌리지 않는다.
+        act(() => vi.advanceTimersByTime(15000));
+        expect(mockToast.warning).toHaveBeenCalledTimes(1);
+      });
+
+      it("다른 실행이 멈춘 표시에는 반응하지 않는다", () => {
+        renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
+
+        stop("exec-0");
+
+        expect(mockToast.warning).not.toHaveBeenCalled();
+      });
+
+      it("실행이 바뀌면 멈춤 안내를 닫는다", () => {
+        const { rerender } = renderHook(
+          ({ id }: { id: string }) => useExecutionEvents({ executionId: id }),
+          { initialProps: { id: "exec-1" } },
+        );
+        stop("exec-1");
+        expect(mockToast.dismiss).not.toHaveBeenCalled();
+
+        rerender({ id: "exec-2" });
+
+        expect(mockToast.dismiss).toHaveBeenCalledWith("ws-connection-warning");
+      });
+    });
+
     it("executionId 변경 시 realtimePhase reset → 새 timer 시작", async () => {
       const { rerender } = renderHook(
         ({ id }: { id: string }) => useExecutionEvents({ executionId: id }),
