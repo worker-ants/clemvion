@@ -8,6 +8,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import { RedisConnectionProvider } from '../../common/redis/redis-connection.provider';
+import { RedisSubscriberConnection } from '../../common/redis/redis-subscriber-connection';
 import { isUuidShaped } from '../../common/utils/uuid';
 import { withTimeout } from '../../common/utils/with-timeout';
 import { BusinessMetricsService } from '../metrics/business-metrics.service';
@@ -90,7 +91,7 @@ export class ChannelListenerBus implements OnModuleInit, OnModuleDestroy {
   private readonly changeHandlers = new Set<ChannelListenerChangeHandler>();
   private readonly subscribedHandlers =
     new Set<ChannelListenerSubscribedHandler>();
-  private subscriber: Redis | null = null;
+  private readonly subscriber = new RedisSubscriberConnection();
 
   constructor(
     private readonly redis: RedisConnectionProvider,
@@ -142,34 +143,19 @@ export class ChannelListenerBus implements OnModuleInit, OnModuleDestroy {
       );
       return;
     }
-    // duplicate() 는 lazyConnect 를 상속해 아래 subscribe() 가 연결을 연다. 'error' 를 먼저
-    // 달아 연결 단계 오류가 unhandled 로 프로세스를 죽이지 않게 한다.
-    const sub = base.duplicate();
-    sub.on('error', (err: Error) => {
-      this.logger.error(`listener 구독 연결 오류: ${err.message}`);
-      this.metrics?.recordRedisFailOpen(
-        'chat_listener_bus',
-        'subscribe_failed',
-      );
-    });
-    sub.on('message', (channel: string, message: string) => {
-      if (channel !== CHAT_CHANNEL_LISTENER_CHANNEL) return;
-      this.dispatch(message);
-    });
-    // ioredis 는 'ready' 직전에 끊기기 전의 채널을 다시 구독한다(autoResubscribe). 그 명령의
-    // 응답은 받을 수 없어서 같은 채널을 한 번 더 구독하고 그 응답 뒤에 handler 를 부른다.
-    // 이미 구독한 채널의 SUBSCRIBE 는 아무것도 바꾸지 않는다.
-    sub.on('ready', () => {
-      sub
-        .subscribe(CHAT_CHANNEL_LISTENER_CHANNEL)
-        .then(() => this.runSubscribedHandlers())
-        .catch((err: unknown) => {
-          this.logger.warn(`listener 채널 재구독 실패: ${errMessage(err)}`);
-          this.metrics?.recordRedisFailOpen(
-            'chat_listener_bus',
-            'subscribe_failed',
-          );
-        });
+    const sub = this.subscriber.open(base, {
+      onError: (err) => {
+        this.logger.error(`listener 구독 연결 오류: ${err.message}`);
+        this.metrics?.recordRedisFailOpen(
+          'chat_listener_bus',
+          'subscribe_failed',
+        );
+      },
+      onMessage: (channel, message) => {
+        if (channel !== CHAT_CHANNEL_LISTENER_CHANNEL) return;
+        this.dispatch(message);
+      },
+      onReady: (connection) => this.resubscribe(connection),
     });
     sub.subscribe(CHAT_CHANNEL_LISTENER_CHANNEL).catch((err: unknown) => {
       this.logger.warn(`listener 채널 구독 실패: ${errMessage(err)}`);
@@ -178,13 +164,28 @@ export class ChannelListenerBus implements OnModuleInit, OnModuleDestroy {
         'subscribe_failed',
       );
     });
-    this.subscriber = sub;
+  }
+
+  /**
+   * ioredis 는 'ready' 직전에 끊기기 전의 채널을 다시 구독한다(autoResubscribe). 그 명령의 응답은 받을 수 없어서
+   * 같은 채널을 한 번 더 구독하고 그 응답 뒤에 handler 를 부른다. 이미 구독한 채널의 SUBSCRIBE 는 아무것도
+   * 바꾸지 않는다.
+   */
+  private resubscribe(connection: Redis): void {
+    connection
+      .subscribe(CHAT_CHANNEL_LISTENER_CHANNEL)
+      .then(() => this.runSubscribedHandlers())
+      .catch((err: unknown) => {
+        this.logger.warn(`listener 채널 재구독 실패: ${errMessage(err)}`);
+        this.metrics?.recordRedisFailOpen(
+          'chat_listener_bus',
+          'subscribe_failed',
+        );
+      });
   }
 
   async onModuleDestroy(): Promise<void> {
-    const sub = this.subscriber;
-    this.subscriber = null;
-    if (sub) await sub.quit().catch(() => undefined);
+    await this.subscriber.close();
   }
 
   private dispatch(message: string): void {
