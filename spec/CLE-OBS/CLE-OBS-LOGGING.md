@@ -2,19 +2,19 @@
 id: "CLE-OBS-LOGGING"
 title: "로깅과 헬스 체크"
 type: "design"
-version: 10
+version: 11
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-OBS"
 ancestors: ["CLE-VISION", "CLE-OBS"]
 area: "CLE-OBS"
-content_hash: "6ab547f17ff206899ac2a046b75b5d1c7fb893c17c5daf5c5a4850646fa310f4"
+content_hash: "a7f8cf77c4eac2fb4fc64635868ecb44bc8816d33b998faa0881eea13a575df9"
 read_as: "approved_fallback"
-task: "CLE-T-DNQE7J"
+task: "CLE-T-J1YA0X"
 source_paths: ["spec/5-system/3-error-handling.md", "spec/5-system/_product-overview.md", "spec/data-flow/9-observability.md"]
-mirror_sha256: "ea3af098f81b8345f0c6a8af171f892da9c5fe45637de4999adddfc63781579f"
-etag: "sha256-610112b98bbf95021b529473477fdde1967736666265d7848d25aa0473cd3feb"
+mirror_sha256: "174745c1a7c2f2200a71ead1d7e4dbb8eb4eeca5f4261b3ee1e83f64f9260d8a"
+etag: "sha256-bcc7b5339aacb068c0ad72c4360e160e480b76ecd743d09036e7812c1fb1c83a"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/5-system/3-error-handling.md` (§6 로깅 정책, §7 헬스 체크, Rationale 의 `Error.cause` 항목), `spec/data-flow/9-observability.md`, `spec/5-system/_product-overview.md` (§5 관측성) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -113,7 +113,7 @@ flowchart LR
 
 - **형식 고르기**: 환경 변수 `LOG_FORMAT` 이 `json` 이면 위 형식이고 `text` 면 사람이 읽는 한 줄 텍스트다. 로거는 텍스트 줄에 `requestId` 필드를 붙이지 않는다. 메시지 문장에 적은 값은 그대로 나온다. 비었거나 모르는 값이면 `NODE_ENV=production` 은 `json`, 그 밖은 `text` 다. 마스킹은 두 형식에 똑같이 적용한다.
 - **요청 ID**: 요청을 받으면 본문을 읽기 전에 서버가 uuid v4 를 만든다. 그 요청을 처리하는 동안 남긴 로그와 에러 응답이 같은 값을 쓴다. 클라이언트가 보낸 요청 ID 헤더는 읽지 않는다. HTTP 요청이 아닌 일(워커, 예약 작업, WebSocket 메시지, 부팅)의 로그에는 `requestId` 가 없다.
-- **요청 로그**: `LoggingInterceptor` 가 `METHOD 경로 status Nms` 를 남긴다. 쿼리 문자열은 남기지 않는다. 이름에 `token` 이 든 경로 변수의 값은 `***` 로 바꾼다.
+- **요청 로그**: `LoggingInterceptor` 가 `METHOD 경로 status Nms` 를 남긴다. 쿼리 문자열은 남기지 않는다. 이름에 `token` 이 든 경로 변수와 웹훅의 `endpointPath` 는 값을 `***` 로 바꾼다.
 - **범위 밖**: 별도 프로세스로 돌리는 스크립트(`dist/scripts/*`)와 데이터베이스 마이그레이션은 이 로거를 쓰지 않는다.
 
 ## 로그 마스킹
@@ -128,7 +128,11 @@ flowchart LR
 
 개인정보 가운데 로거가 가리는 것은 이메일 주소뿐이다.
 
-문자열 하나가 16,384자를 넘으면 앞부분만 남기고 잘라 낸 글자 수를 적는다.
+크기에도 한도가 있다.
+
+- 문자열 하나가 16,384자를 넘으면 앞부분만 남기고 잘라 낸 글자 수를 적는다.
+- 객체를 가리면서 읽는 양은 글자 262,144자까지다. 항목마다 100자를 더해 센다. JSON 형식은 로그 한 줄에, 텍스트 형식은 값 하나에 이 한도를 쓴다. 넘으면 그 자리에 `[Truncated]` 를 남기고 나머지는 읽지 않는다.
+- `Map` · `Set` · `Error` 의 안쪽과 텍스트 형식의 객체는 8단계까지만 내려간다. 더 깊은 값은 `[Truncated]` 로 바꾼다. `Map` · `Set` 과 텍스트 형식의 배열은 100개까지만 읽는다.
 
 마스킹은 모양을 보고 가리므로 시크릿 저장소에서 푼 평문(봇 토큰 등)처럼 모양을 알 수 없는 값은 가리지 못한다. 그 값을 쓴 외부 API 호출의 실패 문장은 호출한 모듈이 로그에 남기기 전에 지운다. 대상과 의무는 [시크릿 저장소 「규칙」](../CLE-INT/CLE-INT-SECRET.md#규칙) 14 가 정한다. 로거가 가린다는 이유로 민감 정보를 로그에 넘기지 않는다.
 
@@ -267,9 +271,10 @@ probe 는 자주 불린다(준비 상태 10초, 생존 확인 30초). 성공 로
 - `modules/health/health.controller.ts` (준비 상태 · 생존 확인 엔드포인트, 503 상태 코드 설정)
 - `modules/health/health.service.ts` (`HealthService.check()`: `database` · `redis` 점검)
 - `common/logging/app-logger.ts` (`AppLogger`: JSON · 텍스트 형식, `LOG_FORMAT`)
-- `common/logging/mask-log-text.ts` (로그 문자열 마스킹), `shared/utils/mask-email.ts` (이메일 마스킹)
+- `common/logging/mask-log-value.ts` (객체 값 마스킹), `common/logging/mask-log-text.ts` (로그 문자열 마스킹), `shared/utils/mask-email.ts` (이메일 마스킹)
 - `common/logging/request-context.ts` (요청 ID 발급과 요청 문맥)
-- `main.ts` (로거 교체와 요청 ID 미들웨어 등록)
+- `bootstrap/request-pipeline.ts` (요청 ID 미들웨어와 본문 파서 등록)
+- `main.ts` (로거 교체)
 - `common/interceptors/logging.interceptor.ts` (요청 로그와 헬스 체크 로그 게이팅, `HEALTH_CHECK_LOG`)
 - `common/filters/http-exception.filter.ts` (에러 응답과 에러 로그의 요청 ID)
 - `common/interceptors/transform.interceptor.ts` (성공 응답과 헬스 체크 503 의 `{ data }` 래핑)
@@ -288,7 +293,8 @@ probe 는 자주 불린다(준비 상태 10초, 생존 확인 30초). 성공 로
 - **`userId` · `workspaceId` · `workflowId` · `executionId` · `nodeId` 는 넣지 않는다.** 옛 목표 형식에는 있었다. 인증 전의 로그와 워커 로그, 실행과 무관한 로그에는 값이 없고 공용 로거가 모듈마다 다른 출처에서 이 값을 모을 수 없어서 늘 비거나 일부만 채워진다. 필요한 로그는 문장에 식별자를 적는다.
 - **개발 환경은 텍스트가 기본이다.** 터미널에서 읽는 로그라 JSON 이면 읽기 어렵다.
 - **여러 요청이 함께 쓰는 연결의 로그**: 요청을 처리하다 처음 열린 공유 연결이 나중에 남기는 로그에는 그 연결을 연 요청의 ID 가 붙을 수 있다. 연결마다 문맥을 끊는 코드를 두지 않고 받아들인다. 그런 로그는 `context` 와 문장으로 연결 로그임을 알 수 있다.
-- **문자열을 자른다.** 마스킹 비용이 문자열 길이에 따라 커진다. 자르지 않고 마스킹만 건너뛰면 긴 문자열이 가려지지 않은 채 남는다.
+- **문자열을 자른다.** 마스킹 비용이 문자열 길이에 따라 커진다. 자르지 않고 마스킹만 건너뛰면 긴 문자열이 가려지지 않은 채 남는다. 마스킹은 동기로 돌아서 큰 객체 하나가 다른 요청을 멈추게 할 수 있다. 그래서 객체를 읽는 양에도 한도를 둔다.
+- **요청 로그에는 경로를 남긴다.** [트레이스](CLE-OBS-LOGGING-METRICS.md)는 받는 URL 의 쿼리와 나가는 호출의 경로에 비밀값이 실려서 경로를 남기지 않는다. 요청 로그는 쿼리를 빼고 남기고 경로는 우리 라우트가 정하므로 비밀값을 싣는 변수를 이름으로 가려낼 수 있다. 그런 라우트를 새로 만들면 변수 이름에 `token` 을 넣는다. 웹훅의 `endpointPath` 는 [비밀 키 역할](../CLE-TRIG/CLE-TRIG-WEBHOOK-API.md#비밀성)을 하지만 이미 공개된 이름이라 따로 가린다.
 - **응답 마스킹과 같은 패턴을 쓴다.** 로그용 목록을 따로 두면 새 자격 증명 모양을 한쪽에만 더하기 쉽다.
 
 ### 준비 상태와 생존 확인 probe 를 나눈다
@@ -312,3 +318,4 @@ eslint 10 으로 올리면서 켜진 `preserve-caught-error` 규칙에 대응하
 기각한 기준은 "지금 `.cause` 가 클라이언트로 직렬화되는가" 다. 그때 직렬화 경로는 0곳이었다(`GlobalExceptionFilter` 등. 로그 전용으로 풀어 보는 `describeFetchError` 는 별개다). 하지만 그 기준은 소비하는 쪽이 바뀌면 무너진다. 누가 `.cause` 를 응답 봉투에 실으면 과거의 모든 부착이 한꺼번에 노출된다. SSRF 에러 메시지 일반화가 그 함정이었다. "서버 로그니까 안전하다" 는 전제가 Activity API 노출로 반증됐다. 그래서 기준을 소비하는 쪽과 무관한 에러 객체 자신의 성질(조건 1 의 message 포함 여부, 조건 2 의 부가 속성 유무)에 걸었다.
 
 조건 2 는 나중에 더했다. 초안은 조건 1 만 두었는데 `cause` 는 `err` 객체 전체를 붙이므로 pg 의 `detail`·`hint`·`where` 처럼 message 밖 속성이 따라오면 조건 1 이 참이어도 새 정보가 샌다. SSRF 에러 메시지 일반화가 세운 "필드가 아니라 원문 내용이 판단 기준" 을 message 텍스트 하나로 어림한 것이 초안의 결함이었다.
+

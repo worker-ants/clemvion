@@ -2,19 +2,19 @@
 id: "CLE-API-EGRESS"
 title: "응답 자격 증명 마스킹"
 type: "convention"
-version: 25
+version: 27
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API"
 ancestors: ["CLE-VISION", "CLE-API"]
 area: "CLE-API"
-content_hash: "dc7a338debbfd5ada7cb479a96cfffc5863438aff71e75cef23256058d79c606"
+content_hash: "b134d516e504220f94f4116f5502a3df4cecca4d99188bb6c1d118515696b9c9"
 read_as: "approved_fallback"
-task: "CLE-T-8EVR3H"
+task: "CLE-T-J1YA0X"
 source_paths: ["spec/2-navigation/14-execution-history.md", "spec/5-system/14-external-interaction-api.md", "spec/5-system/6-websocket-protocol.md", "spec/conventions/egress-masking.md"]
-mirror_sha256: "df9e1ff39d1cc8e203fd327840a43af224ddf156b7dac43eaa4fd7ab18442b17"
-etag: "sha256-ee48d0366dbda19606c376acac78904277a9ce446d1dc6322b3889484d73a79a"
+mirror_sha256: "bdd5f9c625521c3e661ad970197345c6c5eb2408c9b7a727a97880cb5e91e031"
+etag: "sha256-7e5daad3cb16ca968fab1bae2d57307dca4025cf2168047689f7e3517048735a"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/conventions/egress-masking.md`, `spec/5-system/14-external-interaction-api.md` (R17 의 마스킹 정책 부분), `spec/5-system/6-websocket-protocol.md` (§4.1 값-패턴 마스킹 캐비엇, `llmCalls` strip Rationale), `spec/2-navigation/14-execution-history.md` (R-5 의 설정 에코 보안 trade-off) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -85,7 +85,7 @@ DB 는 원문을 보존하고 나가는 페이로드만 가린다.
 | 필드 제거 | 외부에 보이지 않을 필드 자체 | `stripExternalOnlyFields`. 디버그 전용 `llmCalls` 와 SOP 에이전트 요청 건의 승인 기록 `approval`([SOP 승인 요청 「넘김과 노드 출력」](../CLE-SOP/CLE-SOP-APPROVAL.md#넘김과-노드-출력))을 깊이와 무관하게 제거한다. `approval` 은 `approvalRequestId` 가 든 객체만 뺀다. AI 노드 대화 기록의 시스템 메시지도 모양으로 찾아 뺀다([실행 표면 §3.13](CLE-API-EGRESS-SURFACE.md#313-외부로-나가는-ai-노드의-설정과-시스템-메시지)) |
 | 허용 목록 | 목록 밖의 키 | `allowlistNodeOutputKeys`, `narrowExternalNodeOutput`(AI 노드의 `config` 도 뺀다), `allowlistFanoutNodeOutput` |
 
-- 값 패턴과 키 이름 판정은 `sanitize-error-message.ts` 의 `SECRET_LEAK_PATTERNS`·`CREDENTIAL_KEY_PATTERN` 을 함께 쓴다. 에러 메시지 sanitizer 와 같은 기준이다.
+- 값 패턴과 키 이름 판정은 `sanitize-error-message.ts` 의 `SECRET_LEAK_PATTERNS`·`CREDENTIAL_KEY_PATTERN` 을 함께 쓴다. 에러 메시지 sanitizer, 서버 로그, [통합 연결 테스트](../CLE-INT/CLE-INT-AUTH.md) 결과의 `message`(교체 실패 포함)도 같은 기준이다. 로그 문자열이 모두 지나므로 값 패턴은 처리 시간이 길이에 비례하게 만든다(2027-01-02).
 - SOP 절차 추적 · 시나리오 결과 · 승인 요청의 사본에는 SOP 전용 이름 규칙([이름으로 가리는 값](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#이름으로-가리는-값))을 더 건다. 한글 이름과 값에서 떨어져 있는 이름은 위 마스커가 알아보지 못한다. 노드 실행 출력에는 걸지 않으므로 규칙 2 의 예외다(2026-12-27). 근거는 [이름이 떨어져 있는 값은 SOP 안의 규칙으로 가린다](../CLE-SOP/CLE-SOP-EVAL-TRACE-STORE.md#이름이-떨어져-있는-값은-sop-안의-규칙으로-가린다)에 있다.
 - **에러 표면은 자격 증명 없는 DB 연결 문자열도 가린다**(2026-11-28, NERV Task `CLE-T-MEA38B`). 스킴이 `postgres` · `postgresql` · `redis` · `mongodb` · `mysql` 인 연결 문자열 전체를 값 마커 `***` 로 바꾼다. 패턴(`CONNECTION_STRING_PATTERN`)은 공용 `SECRET_LEAK_PATTERNS` 에 넣지 않고 에러 표면 전용 마스커 `redactErrorText`(문자열) · `deepRedactErrorSecrets`(구조화 값)만 공용 기준에 더해 건다. 걸리는 표면은 다섯이다.
   1. 종결 이벤트의 `error`(`toTerminalErrorPayload`, [실행 표면 §3.4](CLE-API-EGRESS-SURFACE.md#34-종결-이벤트-executionfailed-의-error))
@@ -227,7 +227,7 @@ DB 연결 실패 에러(드라이버 에러, `connect ECONNREFUSED` 등)는 자�
 - **내부 호스트명 전반(스킴 없는 `host:port`, `*.internal`, 사설 IP)을 가리기**: 패턴으로 내부와 외부를 가를 수 없어 일반 `https://` URL 과 « at » 이 든 문장까지 가린다. DB 스킴은 그 자체로 내부 자원이라는 표지라 이 다섯 스킴으로 좁혔다.
 - **응답 표면도 `[REDACTED_URI]` 로 바꾸기**: 값 마커가 아니라 소비 쪽 마스킹 마커 가드(규칙 9)와 한 번만 가리기(규칙 5)가 알아보지 못한다. 실패 알림과 Background 본문 실행 이벤트는 메시지 본문만 나가고 다시 쓰이지 않아 지금 표기를 둔다.
 
-2027-01-01 에 노드 이벤트의 `error` 를 더했다(NERV Task `CLE-T-8EVR3H`). 실행 REST 의 `nodeExecutions[].error` 와 수신 인구가 같아 규칙 2 에 맞춘 것이다. `input` · `output` 은 사용자 데이터라 공용 기준을 그대로 둔다. 앞 판은 `[REDACTED_URI]` 로 바꾸는 sanitizer 를 EIA 알림 웹훅의 것으로 잘못 적었다. 웹훅은 `toTerminalErrorPayload` 를 지난 값을 보낸다.
+2027-01-01 에 노드 이벤트의 `error` 를 더했다(NERV Task `CLE-T-8EVR3H`). 실행 REST 의 `nodeExecutions[].error` 와 수신 인구가 같아 규칙 2 에 맞춘 것이다. `input` · `output` 은 사용자 데이터라 공용 기준을 그대로 둔다. EIA 알림 웹훅은 `toTerminalErrorPayload` 를 지난 값을 보낸다.
 
 남은 한계:
 

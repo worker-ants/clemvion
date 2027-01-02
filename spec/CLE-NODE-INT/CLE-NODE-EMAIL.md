@@ -2,19 +2,19 @@
 id: "CLE-NODE-EMAIL"
 title: "Send Email 노드"
 type: "feature"
-version: 16
+version: 17
 status: "approved"
 requirements: ["REQ-EMAIL-001", "REQ-EMAIL-002", "REQ-EMAIL-003", "REQ-EMAIL-004", "REQ-EMAIL-005", "REQ-EMAIL-006", "REQ-EMAIL-007", "REQ-EMAIL-008", "REQ-EMAIL-010", "REQ-EMAIL-011", "REQ-EMAIL-012", "REQ-EMAIL-013", "REQ-EMAIL-014", "REQ-EMAIL-015", "REQ-EMAIL-016", "REQ-EMAIL-017", "REQ-EMAIL-018", "REQ-EMAIL-019", "REQ-EMAIL-020", "REQ-EMAIL-021", "REQ-EMAIL-022", "REQ-EMAIL-023", "REQ-EMAIL-024", "REQ-EMAIL-025", "REQ-EMAIL-026", "REQ-EMAIL-027", "REQ-EMAIL-028", "REQ-EMAIL-029", "REQ-EMAIL-030", "REQ-EMAIL-031"]
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "62400c4e64eaa7b75c3717c034a2135faa1459d66415e4c49040d57161fb95e0"
+content_hash: "8d7da5413efb8bd64e31d1bbfc2e1d6d5747047fc7cf5687199e942a485eaa35"
 read_as: "approved_fallback"
-task: "CLE-T-C1GEEQ"
+task: "CLE-T-J1YA0X"
 source_paths: ["spec/4-nodes/4-integration/3-send-email.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "a1ceee5245f7f88e4053d492116e0895b89ac2906611a9d32a85b3eb8fd4b0a3"
-etag: "sha256-19e78b57bfe0d2531584940df32cd669154bde2c73915bb49133dbcf347ccc66"
+mirror_sha256: "ddbf1d9549b032362e39624daecc05dd558eb00ece3138bf7cea786f2898e12b"
+etag: "sha256-35ad34d0a1e44028136c12f844fe99c93e91cad1e5be53b5b385268ad7896429"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/4-integration/3-send-email.md`, `spec/4-nodes/_product-overview.md` (§7.3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -163,7 +163,7 @@ Send Email 노드(`send_email`)는 SMTP 로 이메일을 보내는 서비스 특
 | `INTEGRATION_SERVICE_UNAVAILABLE` | 실행 컨텍스트에 `__workspaceId` 가 없음(배포 구성 에러, REQ-EMAIL-022). 공통 베이스 `acquireIntegration` 이 `IntegrationError` 로 던진다. 통합을 얻기 전이라 활동 로그는 남지 않는다 |
 
 - `execute()` 의 try/catch 에서 `IntegrationError` 를 잡은 경우에만 그 `code` 가 `output.error.code` 로 **직접** 나온다(`EMAIL_HOST_BLOCKED`·`EMAIL_NO_RECIPIENTS`·`INTEGRATION_INCOMPLETE`·`INTEGRATION_TYPE_MISMATCH`·`INTEGRATION_NOT_CONNECTED`·`INTEGRATION_SERVICE_UNAVAILABLE`). nodemailer 전송 실패를 포함한 그 밖의 모든 throw 는 `EMAIL_SEND_FAILED` 로 바뀐다. 예외는 연결 시점 판정의 차단이다. catch 가 `cause` 사슬에서 판정 오류를 찾아 `EMAIL_HOST_BLOCKED` 로 바꾼다.
-- `output.error.message` 는 `IntegrationHandlerBase.sanitizeMessage` 가 비밀 토큰(`Bearer …`, `password=…`, 32자 이상 hex·base64 등)을 `***` 로 가린 뒤 나간다. `output.error.details.to` 는 `maskEmailForErrorDetails` 로 로컬 파트를 가린다(`alice@example.com` → `a***@example.com`).
+- `output.error.message` 는 `IntegrationHandlerBase.sanitizeMessage` 가 비밀 토큰(`Bearer …`, `password=…`, 32자 이상 hex·base64 등)을 `***` 로 가린 뒤 나간다. `output.error.details.to` 는 `maskEmail` 로 로컬 파트를 가린다(`alice@example.com` → `a***@example.com`).
 
 ### 이 노드에서 나오지 않는 코드
 
@@ -270,3 +270,4 @@ Send Email 노드(`send_email`)는 SMTP 로 이메일을 보내는 서비스 특
 
 - 가드 고장의 코드는 `EMAIL_SEND_FAILED` 로 두고 메시지만 고정 문구로 바꿨다. 2026-11-20 조율 세션에서 사람이 권장안을 골랐다. `INTEGRATION_CALL_FAILED` 로 바꾸면 이 노드가 그 코드를 내지 않는다는 규칙(REQ-EMAIL-021 · REQ-EMAIL-027)에 예외가 생긴다.
 - 요구사항 변경: REQ-EMAIL-021 에 예외 문장을 더하고 REQ-EMAIL-028 ~ REQ-EMAIL-031 을 새로 두었다.
+

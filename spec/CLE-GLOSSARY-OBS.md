@@ -2,19 +2,19 @@
 id: "CLE-GLOSSARY-OBS"
 title: "용어 사전 — 관측과 운영"
 type: "convention"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-GLOSSARY"
 ancestors: ["CLE-VISION", "CLE-GLOSSARY"]
 area: null
-content_hash: "3925851019c92dc8cfe76fdac55259363cc29bffb3b78958a7cd3d3ff97050fb"
+content_hash: "b2317cfe8cdd7dd4cf0cd55b6d30ecfb34b7c3bf42d095b828d7da8ec97fa253"
 read_as: "approved_fallback"
-task: "CLE-T-HH38FW"
+task: "CLE-T-J1YA0X"
 source_paths: []
-mirror_sha256: "567414829e66dee57c65963c23a1f6092cf53797e026c23a31f4d783081f079a"
-etag: "sha256-71b64c2394e5ee3cc69f6672705e986dcc8f92308625507e1b1e082e97996760"
+mirror_sha256: "a923e4231eeb63cdc490e04412e43b75d9d3330f3e41485fd10bcb9aad1a9353"
+etag: "sha256-4a4419a33e4964ab58693c9f3987fbb481c7bc52eeea9b6405d9c08e621b2e86"
 ---
 ## 개요
 
@@ -50,7 +50,7 @@ etag: "sha256-71b64c2394e5ee3cc69f6672705e986dcc8f92308625507e1b1e082e97996760"
 | 부수 기록 실패 흡수 | best-effort | 감사 로그·로그인 이력·사용량 기록이 실패해도 주 동작을 막지 않는 방식. | swallow, 삼킨다 | [로깅과 헬스 체크](CLE-OBS/CLE-OBS-LOGGING.md) |
 | 보존 배치 | pruner | 로그인 이력과 활동 로그의 오래된 행을 지우는 반복 작업. 감사 로그에는 없다. | 없음 | [감사 로그](CLE-OBS/CLE-OBS-AUDIT.md) |
 | 비즈니스 메트릭 | business metrics, `clemvion.*` | OTel 로 내보내는 운영 지표. | 없음 | [로깅과 헬스 체크](CLE-OBS/CLE-OBS-LOGGING.md) |
-| 로그 마스킹 | log masking | 서버 로그에 자격 증명이 남지 않게 가리는 규칙. | 없음 | [로깅과 헬스 체크](CLE-OBS/CLE-OBS-LOGGING.md) |
+| 로그 마스킹 | log masking | 서버 로그에 자격 증명과 이메일 주소가 남지 않게 가리는 규칙. | 없음 | [로깅과 헬스 체크](CLE-OBS/CLE-OBS-LOGGING.md) |
 
 ## Rationale
 
