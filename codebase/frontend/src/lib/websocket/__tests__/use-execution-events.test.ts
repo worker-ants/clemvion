@@ -3217,7 +3217,13 @@ describe("useExecutionEvents", () => {
         renderHook(() => useExecutionEvents({ executionId: "exec-1" }));
 
         act(() =>
-          applyExecutionSnapshot(createMockExecution({ status: "completed" })),
+          applyExecutionSnapshot({
+            ...createMockExecution({ status: "completed" }),
+            status: "completed",
+            activeRunningMs: 0,
+            triggerSource: "manual",
+            triggerLabel: null,
+          }),
         );
         expect(useExecutionStore.getState().executionId).toBeNull();
         act(() => vi.advanceTimersByTime(15000));
