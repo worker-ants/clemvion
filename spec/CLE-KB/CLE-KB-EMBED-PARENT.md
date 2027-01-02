@@ -2,19 +2,19 @@
 id: "CLE-KB-EMBED-PARENT"
 title: "문서 임베딩 — 부모 · 자식 청킹"
 type: "design"
-version: 1
+version: 2
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-EMBED"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-EMBED"]
 area: "CLE-KB"
-content_hash: "d288e85e4dca9959e3ee15c06218a7e232b46106435606161ea84d8d463393b5"
+content_hash: "aa9ffb00c32e151b79ca1e246735908b32a85ee96d88106cba93f10a08a3fb74"
 read_as: "approved_fallback"
 task: "CLE-T-ED6366"
 source_paths: []
-mirror_sha256: "68d69488190abca878edf6a21ba0aeaa69dbd2f92a7983f329872f2bfd8267a6"
-etag: "sha256-17693766f63bf25d6743aeb644e7d6425364db8125f879489c99e31b40b8511e"
+mirror_sha256: "25f729fb4060367ad2ac8a86ba5304e57f1fbbd9858f65ecf69bb71eebae4933"
+etag: "sha256-002f080bd64827ba3306b0ffd0026b8e65b313488febeb8dcc9c57adad4305e0"
 ---
 > 구현 상태: 미구현 · 용어: [용어 사전 — AI 와 지식 저장소](../CLE-GLOSSARY-AI.md)
 
@@ -61,7 +61,7 @@ etag: "sha256-17693766f63bf25d6743aeb644e7d6425364db8125f879489c99e31b40b8511e"
 | 텍스트 | 이어지는 문단을 `parent_chunk_size` 까지 모은 것 |
 | CSV | 이어지는 행을 `parent_chunk_size` 까지 모은 것 |
 
-- 한 단위가 `parent_chunk_size` 를 넘으면 문단, 문장 순서로 나누고 그래도 넘으면 강제로 자른다.
+- 한 단위가 `parent_chunk_size` 를 넘으면 문단, 문장 순서로 나누고 그래도 넘으면 강제로 자른다. 표와 CSV 의 행은 [아래 규칙](#표와-csv)을 따른다.
 - 작은 절을 이웃 절과 합치지 않는다. 절마다 제목 경로가 달라서다.
 
 ### 자식 청크
@@ -76,7 +76,7 @@ etag: "sha256-17693766f63bf25d6743aeb644e7d6425364db8125f879489c99e31b40b8511e"
 - 더 큰 표는 행 경계에서 나누고 나뉜 부모마다 머리글 행과 구분선을 다시 붙인다.
 - 표의 자식은 이어지는 행을 `child_chunk_size` 까지 모은 것이다.
 - CSV 는 행 하나가 자식 하나다. 행을 본문으로 바꾸는 형식은 기본 방식과 같다.
-- 행 하나가 `child_chunk_size` 를 넘어도 자르지 않는다. 다만 임베딩 모델이 받지 못할 만큼 길면 임베딩이 [실패](CLE-KB-EMBED-REPROC.md#재시도와-실패)한다.
+- 행 하나가 `child_chunk_size` 나 `parent_chunk_size` 를 넘어도 자르지 않는다. 다만 임베딩 모델이 받지 못할 만큼 길면 임베딩이 [실패](CLE-KB-EMBED-REPROC.md#재시도와-실패)한다.
 
 ### 임베딩 입력
 
@@ -136,7 +136,7 @@ flowchart TD
   E --> F
 ```
 
-1. 지금 청킹 방식이 `parent_child` 인 지식 저장소의 후보 가운데 `parent_id` 가 있는 청크를 부모별로 묶는다. 후보에 없는 정보(부모 본문, 부모의 자식 수)는 후보를 모은 뒤 한 번의 조회로 읽는다.
+1. 지금 청킹 방식이 `parent_child` 인 지식 저장소의 후보 가운데 `parent_id` 가 있는 청크를 부모별로 묶는다. 후보에 없는 정보(부모 본문, 부모의 자식 수)는 후보를 모은 뒤 한 번의 조회로 읽는다. 이 조회도 후보를 찾을 때와 같이 워크스페이스로 거른다.
 2. 후보에 든 자식 수를 그 부모의 자식 수로 나눈 값이 `auto_merge_threshold` 보다 크면 그 자식들을 결과 하나로 바꾼다. 본문은 부모 본문이고 점수는 자식 점수의 최댓값이다. 그래프 검색의 `origin` 은 점수가 가장 높은 자식의 값을 쓴다.
 3. 비율이 임계 이하이면 후보에 든 자식을 하나씩 그대로 둔다.
 4. 점수 순으로 다시 정렬하고 동적 점수 컷을 적용한다. 부모 본문이 남은 주입 토큰 예산보다 크면 바꾸지 않고 그 자식들로 컷을 적용한다.
@@ -156,15 +156,17 @@ flowchart TD
 | 도구 결과의 본문 | 부모 본문 |
 | `chunkId` | 점수가 가장 높은 자식의 ID |
 | [검색 인용 메타](CLE-KB-SEARCH-TOOL.md#인용-청크-ragsources)의 `content` | 그 자식 본문의 첫 200자. 지금과 같다 |
-| 검색 인용 메타의 `contextScope` | `'parent'`. 바뀌지 않은 결과에는 이 필드가 없다 |
+| 검색 인용 메타의 `passedAs` | `'parent'`. 바뀌지 않은 결과에는 이 필드가 없다 |
 | 디버그 검색 API 의 `matches` | 후보에 든 자식마다 `{ chunkId, charStart, charEnd }`. 바뀌지 않은 결과에는 이 필드가 없다 |
 
-- 실행 화면의 참조 목록은 자식 본문을 보여 주고 `contextScope` 가 `'parent'` 이면 「앞뒤 문맥까지 전달」 배지를 붙인다. `chunkId` 가 같은 인용을 하나로 합칠 때 어느 하나라도 `'parent'` 이면 그 값을 남긴다.
-- 검색 품질을 재는 [평가 스크립트](CLE-KB-EVAL.md) 는 부모로 바뀐 결과를 `matches` 의 청크 ID 모두로 센다. 정답 라벨이 자식 청크 ID 라서다.
+- 실행 화면의 참조 목록은 자식 본문을 보여 주고 `passedAs` 가 `'parent'` 이면 「앞뒤 문맥까지 전달」 배지를 붙인다. `chunkId` 가 같은 인용을 하나로 합칠 때 어느 하나라도 `'parent'` 이면 그 값을 남긴다. 서버가 턴마다 인용을 모을 때와 화면이 목록을 만들 때 모두 그렇게 한다.
+- `passedAs` 와 `matches` 는 부모로 바뀐 결과에만 있는 부가 정보라서 `null` 을 넣지 않고 키를 생략한다([부재 표현 기준](../CLE-API/CLE-API-CONV-RESP.md#55-부재-표현-null-과-키-생략) (b)).
+- 검색 품질을 재는 [평가 스크립트](CLE-KB-EVAL.md) 는 부모로 바뀐 결과를 `matches` 의 청크 ID 모두로 센다. 정답 라벨이 자식 청크 ID 라서다. 합친 결과의 순위를 세는 규칙은 구현할 때 평가 문서에 정한다.
 
 ## 이행
 
 - 마이그레이션은 테이블과 열만 더한다. 있던 행은 고치지 않고 모든 지식 저장소의 청킹 방식은 `standard` 다. 그래서 배포해도 검색 결과가 달라지지 않는다.
+- `document_chunk` 는 행이 많은 테이블이다. `parent_id` 의 외래 키는 `NOT VALID` 로 더한 뒤 따로 검증하고 인덱스는 별도 파일에서 `CREATE INDEX CONCURRENTLY` 로 만든다. 쓰기를 오래 막지 않기 위해서다.
 - 청킹 방식을 `parent_child` 로 바꿔도 재임베딩하기 전의 문서는 그대로 검색된다.
 - 청크 ID 가 바뀌므로 재임베딩한 뒤에는 골든셋의 정답 라벨을 다시 만든다.
 

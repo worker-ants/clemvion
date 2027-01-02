@@ -2,19 +2,19 @@
 id: "CLE-KB-SEARCH-RANK"
 title: "RAG 검색 — 유사도 검색 · 리랭킹 · 점수 컷"
 type: "design"
-version: 6
+version: 7
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-KB-SEARCH"
 ancestors: ["CLE-VISION", "CLE-KB", "CLE-KB-SEARCH"]
 area: "CLE-KB"
-content_hash: "92fdb0470617c61bcb73fc3ed04a2cf82748931aedfa5712422fbf86a7b50a87"
+content_hash: "61a9cfc72907b4530e1cdf95239949b09b20183f951756c5ad76af3c7780c68e"
 read_as: "approved_fallback"
 task: "CLE-T-ED6366"
 source_paths: []
-mirror_sha256: "e9cdfa59619a8ee7da8223ace83378f3651824780224f9c8664656a4eb313049"
-etag: "sha256-15d39620163913c7993f42e586a565da96f49200b9bb72cfe0b119c9da2df233"
+mirror_sha256: "4e85762a21da00358cc9a4d43bec38ee20aaa65c69d3c6f1cf888e05d2a8d6ab"
+etag: "sha256-ce7a575013c1ff822156a75358f30ba1c1965fd827d26ba3ee801b1f97cfce87"
 ---
 ## 개요
 
@@ -145,9 +145,9 @@ flowchart TD
 
 #### 여러 지식 저장소를 함께 리랭킹하기
 
-비교하는 설정은 `rerank_mode`, `rerank_config_id`, `rerank_candidate_k`, `rerank_score_threshold` 이고 `cross_encoder_llm` 이면 `rerank_llm_config_id` 도 본다. 검색에서 뺀 저장소의 설정은 비교하지 않는다. 모두 같으면 다음 순서로 처리한다.
+비교하는 설정은 `rerank_mode`, `rerank_config_id`, `rerank_candidate_k`, `rerank_score_threshold` 이고 `cross_encoder_llm` 이면 `rerank_llm_config_id` 도 본다. 벡터 길이를 모르거나 지원하지 않아서 찾기 전에 뺀 저장소의 설정은 비교하지 않는다. 질의를 임베딩한 뒤에야 길이가 다르다고 드러난 저장소의 설정은 비교에 들어간다. 모두 같으면 다음 순서로 처리한다.
 
-1. 저장소 하나일 때와 같이 코사인 임계값 없이 가져온다. Vector 묶음과 Graph 저장소마다 후보 풀(`rerank_candidate_k`)만큼 가져온다.
+1. 저장소 하나일 때와 같이 코사인 임계값 없이 가져온다. Vector 묶음은 후보 풀(`rerank_candidate_k`)만큼, Graph 저장소는 그 저장소의 그래프 검색 설정이 정한 수만큼 가져온다.
 2. 묶음마다 매긴 순위대로 번갈아 하나씩 뽑아 후보 풀만큼 모은다. 리랭커에 넘기는 후보 수는 저장소 하나일 때와 같다.
 3. 모은 후보를 한 번에 리랭킹하고 점수 컷 임계와 동적 점수 컷을 적용한다. 결과의 점수는 리랭킹 점수다.
 
@@ -229,7 +229,7 @@ flowchart TD
 
 리랭커가 다르면 점수의 기준도 달라서 한 줄로 세울 수 없다. 설정이 모두 같으면 리랭커 하나가 모든 후보에 점수를 매기므로 저장소가 달라도 비교할 수 있다. 후보를 점수가 아니라 순위로 번갈아 뽑는 것은 임베딩 모델과 그래프 가중치에 따라 코사인 점수의 크기가 달라서다. 점수로 뽑으면 점수가 높게 나오는 저장소가 후보 풀을 다 차지할 수 있다.
 
-리랭킹이 실패했을 때 코사인 점수 순으로 강등하는 것은 저장소 하나일 때의 [실패 처리](#실패-처리)와 같고 리랭킹 없이 여러 저장소를 합칠 때의 순서와도 같다. 강등한 결과에서는 점수가 높게 나오는 저장소가 앞에 몰릴 수 있다. 이 경로를 쓰는 호출이 디버그 API 뿐이고 `rerank.error` 로 강등 사실을 알 수 있어서 받아들인다.
+리랭킹이 실패했을 때 코사인 점수 순으로 강등하는 것은 저장소 하나일 때의 [실패 처리](#실패-처리)와 같고 리랭킹 없이 여러 저장소를 합칠 때의 순서와도 같다. 다만 이때의 후보에는 코사인 임계값이 걸리지 않는다. 강등한 결과에서는 점수가 높게 나오는 저장소가 앞에 몰릴 수 있다. 디버그 API 의 응답에는 진단이 없어서 강등했는지는 서버의 경고 로그로만 알 수 있다. 이 경로를 쓰는 호출이 디버그 API 뿐이고 워크플로우 실행의 결과에는 영향이 없어서 받아들인다.
 
 - 기각: 저장소마다 따로 리랭킹한 뒤 합친다. 설정이 다르면 점수를 비교할 수 없는 문제가 그대로 남고 리랭커 호출이 저장소 수만큼 늘어난다.
 - 기각: 첫 저장소의 설정을 모두에 쓴다. 리랭킹을 끈 저장소에도 적용되고 저장소를 넘기는 순서에 따라 결과가 달라진다.
