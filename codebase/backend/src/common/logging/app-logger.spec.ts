@@ -130,3 +130,112 @@ describe('AppLogger', () => {
     });
   });
 });
+
+/** 두 형식이 함께 지켜야 하는 입력. 값은 모두 가짜이고 `fake-` 로 시작한다. */
+const MASKED_INPUTS: ReadonlyArray<[string, () => unknown]> = [
+  ['맨 앞의 password=', () => 'password=fake-1 rejected'],
+  ['맨 앞의 Bearer', () => 'Bearer fake-2'],
+  ['맨 앞의 Authorization', () => 'Authorization: Basic fake-3'],
+  ['맨 앞의 이메일', () => 'fake-4@example.com failed'],
+  ['배열 값', () => ({ password: ['fake-5'] })],
+  ['중첩 객체 안의 배열', () => ({ headers: { cookie: ['fake-6'] } })],
+  ['객체 값', () => ({ apiKey: { v: 'fake-7' } })],
+  ['따옴표가 섞인 값', () => ({ clientSecret: 'fake-8\'b"c' })],
+  ['Buffer 값', () => ({ botToken: Buffer.from('fake-9') })],
+  ['배열 안의 객체', () => [{ token: { value: 'fake-10' } }]],
+  ['Map 값', () => ({ m: new Map([['password', ['fake-11']]]) })],
+  ['Set 안의 객체', () => new Set([{ cookie: ['fake-12'] }])],
+  [
+    'Error 의 속성',
+    () => Object.assign(new Error('x'), { cookie: ['fake-13'] }),
+  ],
+  [
+    'Error 의 cause',
+    () => new Error('x', { cause: { password: ['fake-14'] } }),
+  ],
+  ['함수형 메시지', () => () => 'secret=fake-15'],
+];
+
+/** 원문에 남으면 안 되는 조각. Buffer 는 `inspect` 가 16진수로 찍는다. */
+const LEAK = new RegExp(
+  `fake-\\d|${Buffer.from('fake-9').toString('hex').match(/../g)!.join(' ')}`,
+);
+
+describe.each([
+  ['색 켜짐', undefined],
+  ['색 꺼짐', '1'],
+])('AppLogger 마스킹 (%s)', (_name, noColor) => {
+  const original = process.env.NO_COLOR;
+  beforeAll(() => {
+    if (noColor === undefined) delete process.env.NO_COLOR;
+    else process.env.NO_COLOR = noColor;
+  });
+  afterAll(() => {
+    if (original === undefined) delete process.env.NO_COLOR;
+    else process.env.NO_COLOR = original;
+  });
+
+  describe.each(['json', 'text'] as const)('%s', (format) => {
+    const write = (run: (logger: AppLogger) => void): string =>
+      capture(() => run(new AppLogger({ format, service: 'svc' })));
+
+    it.each(MASKED_INPUTS)('%s 을 가린다', (_case, input) => {
+      const written = write((logger) => logger.warn(input(), 'Ctx'));
+      expect(written).not.toMatch(LEAK);
+      // JSON 의 `error` 필드는 객체 · 배열 속성을 싣지 않는다.
+      if (!(format === 'json' && _case === 'Error 의 속성')) {
+        expect(written).toContain('***');
+      }
+    });
+
+    it('Error 는 가린 뒤에도 메시지와 stack 을 찍는다', () => {
+      const written = write((logger) =>
+        logger.log({ cause: new Error('failed password=fake-1') }, 'Ctx'),
+      );
+      expect(written).toContain('failed ***');
+      expect(written).toContain('app-logger.spec');
+      expect(written).not.toMatch(LEAK);
+    });
+
+    it('추가 인자의 중첩 값을 가린다', () => {
+      const written = write((logger) =>
+        logger.log('params', { headers: { cookie: ['fake-1'] } }, 'Ctx'),
+      );
+      expect(written).toContain('cookie');
+      expect(written).not.toMatch(LEAK);
+    });
+
+    it('원본 객체를 바꾸지 않는다', () => {
+      const input = { password: ['fake-1'], nested: { token: 'fake-2' } };
+      write((logger) => logger.log(input, 'Ctx'));
+      expect(input).toEqual({
+        password: ['fake-1'],
+        nested: { token: 'fake-2' },
+      });
+    });
+
+    it('순환 참조가 있어도 가린다', () => {
+      const input: Record<string, unknown> = { password: 'fake-1' };
+      input.self = input;
+      const written = write((logger) => logger.log(input, 'Ctx'));
+      expect(written).toContain('Circular');
+      expect(written).not.toMatch(LEAK);
+    });
+  });
+});
+
+describe('AppLogger text 의 색', () => {
+  const original = process.env.NO_COLOR;
+  beforeAll(() => {
+    delete process.env.NO_COLOR;
+  });
+  afterAll(() => {
+    if (original !== undefined) process.env.NO_COLOR = original;
+  });
+
+  it('문자열 메시지는 가린 뒤에 색을 입힌다', () => {
+    const logger = new AppLogger({ format: 'text', service: 'svc' });
+    const written = capture(() => logger.log('Bearer fake-1', 'Ctx'));
+    expect(written).toContain('\x1B[32m***\x1B[39m');
+  });
+});

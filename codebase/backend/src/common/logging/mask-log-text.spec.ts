@@ -1,6 +1,10 @@
 import { inspect } from 'node:util';
 
-import { MAX_LOG_TEXT_LENGTH, maskLogText } from './mask-log-text';
+import {
+  LOG_TEXT_MASK_MARGIN,
+  MAX_LOG_TEXT_LENGTH,
+  maskLogText,
+} from './mask-log-text';
 
 describe('maskLogText', () => {
   it.each([
@@ -40,5 +44,50 @@ describe('maskLogText', () => {
     expect(masked).toBe(
       `${'가'.repeat(MAX_LOG_TEXT_LENGTH)}…(+5 chars truncated)`,
     );
+  });
+
+  describe('긴 문자열은 가린 뒤에 자른다', () => {
+    /** `tail` 이 `keep` 글자만 한도 안에 들어가게 앞을 채운다. */
+    const straddle = (tail: string, keep: number): string =>
+      `${' '.repeat(MAX_LOG_TEXT_LENGTH - keep)}${tail}`;
+
+    it.each([
+      ['접속 문자열', 'redis://:fake-password-123@cache', 20, /fake-passw/],
+      ['이메일', 'fake.user@example.com', 11, /fake\.user/],
+      [
+        '헤더 값 오류',
+        'Headers.append: "fake-bot-token-123" is an invalid header value',
+        30,
+        /fake-bot/,
+      ],
+    ])('한도에 걸친 %s', (_name, tail, keep, leak) => {
+      for (const padding of [0, LOG_TEXT_MASK_MARGIN * 2]) {
+        const raw = straddle(tail, keep) + ' '.repeat(padding);
+        expect(maskLogText(raw)).not.toMatch(leak);
+      }
+    });
+
+    it('앞에서 많이 가려 결과가 짧아져도 읽은 범위 끝의 조각을 남기지 않는다', () => {
+      const head = `Bearer ${'a'.repeat(MAX_LOG_TEXT_LENGTH)} `;
+      const url = 'redis://:fake-password-123@cache';
+      const window = MAX_LOG_TEXT_LENGTH + LOG_TEXT_MASK_MARGIN;
+      const raw =
+        head + ' '.repeat(window - head.length - 20) + url + ' '.repeat(100);
+      const masked = maskLogText(raw);
+      expect(masked).not.toMatch(/fake/);
+      expect(masked).toMatch(/…\(\+\d+ chars truncated\)$/);
+    });
+
+    it.each([
+      ['"', 'password="'],
+      ["'", "apiKey: '"],
+      ['`', 'clientSecret: `'],
+    ])('읽은 범위에서 닫히지 않은 %s 값은 끝까지 가린다', (_quote, open) => {
+      const masked = maskLogText(
+        `head ${open}${'fake '.repeat(MAX_LOG_TEXT_LENGTH)}`,
+      );
+      expect(masked).not.toMatch(/fake/);
+      expect(masked).toMatch(/^head /);
+    });
   });
 });
