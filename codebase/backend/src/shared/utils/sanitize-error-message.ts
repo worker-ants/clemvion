@@ -63,11 +63,12 @@ export const SECRET_LEAK_PATTERNS: ReadonlyArray<RegExp> = [
   // optional signature segment. The `eyJ` anchor (base64url of `{"`) + two long
   // base64url runs keeps false positives on ordinary prose negligible.
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}(?:\.[A-Za-z0-9_-]+)?/g,
-  // URI-embedded userinfo credentials (`scheme://user:pass@host`), any scheme.
+  // URI-embedded userinfo credentials (`scheme://user:pass@host`), any scheme. The
+  // user part may be empty (`redis://:pass@host`, the usual Redis form).
   // Lookbehind on `://` + lookahead on `@` match ONLY the `user:pass` credential
   // so the uniform `***` replacement is scheme-preserving → `scheme://***@host`
   // (host/path survive; the password can't leak).
-  /(?<=:\/\/)[^/\s:@]+:[^/\s@]+(?=@)/gi,
+  /(?<=:\/\/)[^/\s:@]*:[^/\s@]+(?=@)/gi,
 ];
 
 /** {@link redactInvalidHeaderValues} 가 가리는 따옴표 안 값의 최대 길이. 넘으면 가리지 않는다. */

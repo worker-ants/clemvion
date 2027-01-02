@@ -132,6 +132,12 @@ describe('redactSecrets (mask-only)', () => {
     expect(redactSecrets('amqp://guest:s3cr3t@mq')).toContain('amqp://***@mq');
   });
 
+  it('사용자 이름 없이 비밀번호만 있는 접속 문자열도 가린다', () => {
+    expect(redactSecrets('connect redis://:p4ss@cache:6379 failed')).toBe(
+      'connect redis://***@cache:6379 failed',
+    );
+  });
+
   it('masks a password containing an embedded colon (whole credential → ***)', () => {
     // Password segment allows ':' (bounded by the `@` lookahead), so the full
     // `user:pa:ss` credential is masked rather than leaving a tail exposed.
