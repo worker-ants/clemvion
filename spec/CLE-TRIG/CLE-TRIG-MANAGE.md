@@ -2,19 +2,19 @@
 id: "CLE-TRIG-MANAGE"
 title: "트리거 관리"
 type: "feature"
-version: 19
+version: 20
 status: "approved"
 requirements: ["REQ-TRIG-001", "REQ-TRIG-002", "REQ-TRIG-003", "REQ-TRIG-004", "REQ-TRIG-005", "REQ-TRIG-006", "REQ-TRIG-007", "REQ-TRIG-008", "REQ-TRIG-009", "REQ-TRIG-010", "REQ-TRIG-011", "REQ-TRIG-012", "REQ-TRIG-013", "REQ-TRIG-014", "REQ-TRIG-015", "REQ-TRIG-016", "REQ-TRIG-017", "REQ-TRIG-018", "REQ-TRIG-019", "REQ-TRIG-020", "REQ-TRIG-021", "REQ-TRIG-022", "REQ-TRIG-023", "REQ-TRIG-024", "REQ-TRIG-025", "REQ-TRIG-026", "REQ-TRIG-027", "REQ-TRIG-028", "REQ-TRIG-029", "REQ-TRIG-030", "REQ-TRIG-031", "REQ-TRIG-032", "REQ-TRIG-033", "REQ-TRIG-034", "REQ-TRIG-035", "REQ-TRIG-036", "REQ-TRIG-037", "REQ-TRIG-038", "REQ-TRIG-039", "REQ-TRIG-040", "REQ-TRIG-041", "REQ-TRIG-042", "REQ-TRIG-043", "REQ-TRIG-044", "REQ-TRIG-045", "REQ-TRIG-046", "REQ-TRIG-047", "REQ-TRIG-048", "REQ-TRIG-049", "REQ-TRIG-050", "REQ-TRIG-051", "REQ-TRIG-052", "REQ-TRIG-053", "REQ-TRIG-054", "REQ-TRIG-055", "REQ-TRIG-056", "REQ-TRIG-057", "REQ-TRIG-058", "REQ-TRIG-059", "REQ-TRIG-061", "REQ-TRIG-062", "REQ-TRIG-063", "REQ-TRIG-064"]
 basis_superseded: false
 parent: "CLE-TRIG"
 ancestors: ["CLE-VISION", "CLE-TRIG"]
 area: "CLE-TRIG"
-content_hash: "31562f711b22fda2097aed977663cc52fd3777e7bb89a6181afe193429ef7554"
+content_hash: "cc5bd9825daec55a327035ee9d091e1f5de0c59c87a8a1240fccf66367478191"
 read_as: "approved_fallback"
-task: "CLE-T-95Q05C"
+task: "CLE-T-G5QQ0X"
 source_paths: ["spec/2-navigation/2-trigger-list.md", "spec/2-navigation/_product-overview.md"]
-mirror_sha256: "688095f2241b6c1b0fc5178a5fdc80a59df0e5c09c78acdddb27de7fd4619ef4"
-etag: "sha256-41c934dce2aac2c2f530c8b4f2053c808611fa51d01eb57d9d2bbb23c6bb92c8"
+mirror_sha256: "448bc6c90a568cc1c48076f100cc25f295b77b2a53e8b9f678ad6e30288eb38a"
+etag: "sha256-c74c536763f3318b38d9959c97c1ab8e5d11a9c9317d6d3b329e5699ac006e69"
 ---
 > 구현 상태: 부분 구현 · 원문: `spec/2-navigation/2-trigger-list.md`, `spec/2-navigation/_product-overview.md` (§3.2 Trigger List) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -78,7 +78,7 @@ etag: "sha256-41c934dce2aac2c2f530c8b4f2053c808611fa51d01eb57d9d2bbb23c6bb92c8"
 - REQ-TRIG-037 IF 잠금 안에서 다시 읽은 트리거가 없거나 잠금 안의 쓰기가 0행에 매치되면 THE SYSTEM SHALL 쓰지 못한 것으로 처리하고 `rotate-bot-token`·`interaction/revoke-token`·`notification/rotate-secret`·`identity/rotate-secret` 은 404 `RESOURCE_NOT_FOUND` 로 응답하며 저장하지 못한 새 비밀을 응답에 싣지 않는다.
 - REQ-TRIG-038 IF 비밀을 쓰거나 채널 프로바이더에 등록한 요청이 트리거 행을 쓰지 못하면 THE SYSTEM SHALL 채널 프로바이더 등록을 best-effort 로 해제한 뒤 그 트리거의 비밀(`secret://triggers/<id>/`)을 지운다.
 - REQ-TRIG-039 WHEN PATCH 가 트리거를 저장하면 THE SYSTEM SHALL 그 요청이 바꾸는 필드만 저장한다.
-- REQ-TRIG-040 WHEN 트리거 목록·상세·수정 응답을 보내면 THE SYSTEM SHALL `workflow` 참조(`id`, `name`)를 채운다.
+- REQ-TRIG-040 WHEN 트리거 목록·상세·수정 응답을 보내면 THE SYSTEM SHALL `workflow` 참조(`id`, `name`, `isActive`)를 채운다.
 - REQ-TRIG-041 WHEN `POST /api/triggers/:id/interaction/revoke-token` 이 호출되면 THE SYSTEM SHALL 기존 트리거 단위 토큰(`itk_*`)을 곧바로 무효로 하고 모든 서버 인스턴스에서 그 토큰으로 연 SSE 스트림을 닫으며 새 토큰을 평문으로 한 번 응답한다.
 - REQ-TRIG-042 IF 뷰어가 트리거를 지우려 하면 THE SYSTEM SHALL 삭제 항목을 노출하지 않고 API 도 거부한다.
 - REQ-TRIG-043 WHEN 사용자가 삭제를 고르면 THE SYSTEM SHALL 트리거 유형별 안내 문구가 담긴 확인 대화상자를 띄우고 트리거 이름을 정확히 입력해야 삭제 버튼을 활성화한다.

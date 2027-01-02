@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-SDK"
 title: "웹채팅 SDK"
 type: "feature"
-version: 5
+version: 6
 status: "approved"
 requirements: ["REQ-WCSDK-001", "REQ-WCSDK-002", "REQ-WCSDK-003", "REQ-WCSDK-004", "REQ-WCSDK-005", "REQ-WCSDK-006", "REQ-WCSDK-007", "REQ-WCSDK-008", "REQ-WCSDK-009", "REQ-WCSDK-010", "REQ-WCSDK-011", "REQ-WCSDK-012", "REQ-WCSDK-013", "REQ-WCSDK-014", "REQ-WCSDK-015", "REQ-WCSDK-016", "REQ-WCSDK-017", "REQ-WCSDK-018", "REQ-WCSDK-019", "REQ-WCSDK-020", "REQ-WCSDK-021", "REQ-WCSDK-022", "REQ-WCSDK-023", "REQ-WCSDK-024", "REQ-WCSDK-025", "REQ-WCSDK-026", "REQ-WCSDK-027", "REQ-WCSDK-028"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "af6c3677f79ff3f1b510d25d328a992611047b56a73e78ac52b3e56e6eb914cd"
+content_hash: "c64366fe4ab8d3e1f1ce5167bf0d1246a2405963f8bbabe7bf5cc718895ba74e"
 read_as: "approved_fallback"
-task: "CLE-T-SYTHXE"
+task: "CLE-T-G5QQ0X"
 source_paths: ["spec/7-channel-web-chat/2-sdk.md"]
-mirror_sha256: "7c34556d245e73d1b281ed52d0d8d3f294b040f83a90536b24600251ed602bb2"
-etag: "sha256-21adf05c21f3252ba0f24453ef86eaf6eae6f6d104f0f80aae49074d2e9963a7"
+mirror_sha256: "e0dfea33ce4173f409324fc793adafc8d7464e1059e26d48564fcbb46fb92c40"
+etag: "sha256-34de346d797b24443703a6ed8c4adeb8eb27e4d680624d5630be5b329171c6f6"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/2-sdk.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -195,7 +195,7 @@ interface ChatInstance {
 - `codebase/packages/web-chat-sdk/**` (웹채팅 SDK·스니펫 로더·샘플)
 - `codebase/channel-web-chat/src/widget/host-bridge.ts` 호스트 페이지↔iframe `wc:*` 전송 계층
 - `codebase/channel-web-chat/src/widget/use-session-generations.ts` `wc:boot` 재전송 계약("마지막 `wc:boot` 의 설정을 적용")의 위젯 쪽 정본. 부팅 시도 세대 발급(`beginBootAttempt`)과 나중 시도가 앞선 시도를 대체하는지 판정(`cannotApplyConfig`·`isAttemptStale`)한다. 이 세대는 설정 적용 경합만 가른다. 재로드 표면 되감기 방어는 세대가 아니라 세션 확립 여부를 기준으로 하는 다른 축이다([웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md))
-- `codebase/channel-web-chat/src/widget/use-eia-session.ts` 그 판정을 쓰는 곳. 부팅 진입점 `applyBootConfig` 가 시도 세대를 발급해 부팅 시도 본문 `applyConfig` 에 넘긴다
+- `codebase/channel-web-chat/src/widget/use-boot-config.ts` 그 판정을 쓰는 곳. 부팅 진입점 `applyBootConfig` 가 시도 세대를 발급해 부팅 시도 본문 `applyConfig` 에 넘긴다
 - `codebase/channel-web-chat/src/widget/use-widget.ts` `wc:boot` 를 받아 쿼리 설정과 합친 뒤(`mergeBootConfig`) `applyBootConfig` 로 넘기는 곳
 - 심볼을 옮기면 이 목록도 함께 옮긴다. 경로 존재만 검사하는 도구는 계약이 아직 그 자리에 있는지 묻지 않는다.
 

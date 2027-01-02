@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-SECURITY"
 title: "웹채팅 보안"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-WCSEC-001", "REQ-WCSEC-002", "REQ-WCSEC-003", "REQ-WCSEC-004", "REQ-WCSEC-005", "REQ-WCSEC-006", "REQ-WCSEC-007", "REQ-WCSEC-008", "REQ-WCSEC-009", "REQ-WCSEC-010", "REQ-WCSEC-011", "REQ-WCSEC-012", "REQ-WCSEC-013", "REQ-WCSEC-014", "REQ-WCSEC-015", "REQ-WCSEC-016", "REQ-WCSEC-017", "REQ-WCSEC-018", "REQ-WCSEC-019", "REQ-WCSEC-020", "REQ-WCSEC-021", "REQ-WCSEC-022", "REQ-WCSEC-023", "REQ-WCSEC-024", "REQ-WCSEC-025", "REQ-WCSEC-026", "REQ-WCSEC-027", "REQ-WCSEC-028", "REQ-WCSEC-029", "REQ-WCSEC-030", "REQ-WCSEC-031"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "b57c9c0661cf55f8d8f33e534c6335738c49f13e21e128ca0b71045a06042d98"
+content_hash: "0a614232b1c44ed0cf31cf5e00cba882c21facb4cf7e61c8ac154570ebf96a86"
 read_as: "approved_fallback"
-task: "CLE-T-CXB6KY"
+task: "CLE-T-G5QQ0X"
 source_paths: ["spec/7-channel-web-chat/4-security.md"]
-mirror_sha256: "ebdc994abb71fe1f3e4e2b0af069d843118d7eda05de19c3dff1d14bfb72ce20"
-etag: "sha256-c05443bba513e5ea14a399d5c6eec586dec0e5f915aa383a0eef24b600db4f3d"
+mirror_sha256: "8dd40204429d81cc18d7976a4d355039c723560675e0de39e7dbb6ff4d8de3f8"
+etag: "sha256-a587dea732c42b824dd6db6876fea47f579bbb0c5bf2166a4e01c6096579d724"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/7-channel-web-chat/4-security.md` · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -36,7 +36,7 @@ etag: "sha256-c05443bba513e5ea14a399d5c6eec586dec0e5f915aa383a0eef24b600db4f3d"
 - REQ-WCSEC-006 WHEN CORS 를 적용하면 THE SYSTEM SHALL 단일 CORS 레이어(`webChatCorsDelegate`)에서 경로별 정책을 골라 `Access-Control-Allow-Origin` 헤더가 두 번 붙지 않게 한다.
 - REQ-WCSEC-007 WHEN 실행 → 워크스페이스 역인덱스를 찾으면 THE SYSTEM SHALL 결과를 60초 TTL 로 캐시한다.
 - REQ-WCSEC-008 WHEN 위젯이 부팅되면 THE SYSTEM SHALL embed-config 를 조회하고 호스트 origin(`window.location.ancestorOrigins[0]`, 없으면 `document.referrer`)을 허용 목록과 비교한다.
-- REQ-WCSEC-009 IF 호스트 origin 이 허용 목록에 없고 `enforce=true` 면 THE SYSTEM SHALL 위젯을 그리지 않고 시작을 막는 `blocked` 상태로 둔다.
+- REQ-WCSEC-009 IF 호스트 origin 이 허용 목록에 없고 `enforce=true` 면 THE SYSTEM SHALL 위젯을 그리지 않고 시작을 막는 `blocked` 상태로 두고 호스트가 `wc:boot` 를 다시 보내면 다시 판정한다. 고객 식별 때문에 `blocked` 가 된 위젯은 REQ-WCWIDGET-045 를 따른다.
 - REQ-WCSEC-010 IF 허용 목록이 비었거나 `enforce=false` 면 THE SYSTEM SHALL 임베드 검증을 통과시킨다.
 - REQ-WCSEC-011 IF 호스트 origin 을 알아낼 수 없으면 THE SYSTEM SHALL 임베드 검증을 통과시킨다.
 - REQ-WCSEC-012 WHEN 존재하지 않는 경로·DB 에러·인증 웹훅에 대한 embed-config 조회가 오면 THE SYSTEM SHALL 모두 `200` 과 `{ data: { allowlist: [], enforce: false, identityRequired: false } }` 로 똑같이 응답한다.
@@ -53,7 +53,7 @@ etag: "sha256-c05443bba513e5ea14a399d5c6eec586dec0e5f915aa383a0eef24b600db4f3d"
 - REQ-WCSEC-023 WHEN 위젯이 링크를 그리면 THE SYSTEM SHALL URL 스킴을 http(s)·mailto·상대 경로·앵커로 제한하고 `target=_blank` 와 `rel="noopener noreferrer nofollow"` 를 붙인다.
 - REQ-WCSEC-024 WHEN 메인 앱 AI 어시스턴트 패널이 메시지를 그리면 THE SYSTEM SHALL `rehype-raw` 없이 raw HTML 을 텍스트로 escape 하고 `javascript:`·`data:` 같은 위험 스킴을 막는다.
 - REQ-WCSEC-025 IF sanitize 입력이 비었거나 공백뿐이면 THE SYSTEM SHALL 예외 없이 안전한 문자열을 돌려준다.
-- REQ-WCSEC-026 IF 서버나 예외에서 에러가 나면 THE SYSTEM SHALL 위젯 화면에 원문 대신 일반화 문구(`GENERIC_ERROR_MESSAGE`, catalog `error.generic`, 명령 실패는 `error.commandFailed`)만 보이고 원문은 `console.warn` 으로만 남긴다. 단 Form 검증 실패(`400 VALIDATION_ERROR`)의 `details[].message` 는 예외로 받은 그대로 보인다.
+- REQ-WCSEC-026 IF 서버나 예외에서 에러가 나면 THE SYSTEM SHALL 위젯 화면에 원문 대신 일반화 문구(`GENERIC_ERROR_MESSAGE`, catalog `error.generic`, 명령 실패는 `error.commandFailed`, 비활성 인스턴스나 비활성 워크플로우의 시작 거부는 `error.unavailable`)만 보이고 원문은 `console.warn` 으로만 남긴다. 단 Form 검증 실패(`400 VALIDATION_ERROR`)의 `details[].message` 는 예외로 받은 그대로 보인다.
 - REQ-WCSEC-027 WHEN `apiBase` 를 iframe 쿼리나 `wc:boot` 로 받으면 THE SYSTEM SHALL 두 경로 모두 http(s) 스킴만 받아들인다.
 - REQ-WCSEC-028 IF `apiBase` 가 http(s) 스킴이 아니면 THE SYSTEM SHALL 그 필드만 버리고 `console.warn` 을 남기며 부팅은 계속한다.
 - REQ-WCSEC-029 WHEN 로더가 iframe 을 만들면 THE SYSTEM SHALL `sandbox="allow-scripts allow-forms allow-same-origin"` 을 붙인다.
@@ -78,11 +78,11 @@ etag: "sha256-c05443bba513e5ea14a399d5c6eec586dec0e5f915aa383a0eef24b600db4f3d"
 | iframe sandbox | `sandbox="allow-scripts allow-forms allow-same-origin"`(필요한 최소). `allow-same-origin` 은 위젯이 자기 쿠키·storage 에 접근하고 postMessage origin 고정을 유지하는 데 필요하다. 트레이드오프와 외부 CDN 환경의 판단은 [Rationale](#iframe-sandbox-의-allow-same-origin-은-완전-격리-원칙을-좁혀-적용한-것이다) |
 | postMessage | 양방향 `event.origin` 검증. 방향별 방식은 [웹채팅 SDK](CLE-WEBCHAT-SDK.md). 토큰과 대화 내용은 호스트 페이지로 보내지 않는다 |
 | 토큰 노출 | 실행 단위 토큰만 쓰므로 클라이언트에 오래 사는 비밀이 없다. 단명 토큰은 sessionStorage 에 두어 탭을 닫으면 지워진다(다층 방어, [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md)) |
-| 에러 메시지 노출 | 웹채팅 위젯은 다른 사이트에서 돌므로 서버·예외 원문을 화면에 보이지 않는다. 일반화 문구(`GENERIC_ERROR_MESSAGE`)만 보이고 진단 원문은 `console.warn` 으로만 남겨 내부 구현과 인프라 정보가 드러나는 것을 줄인다. 에러 뒤의 상태 전이(시작·복원 실패는 `[ended]` + "새 대화 시작", 명령 실패는 현재 표면 유지)는 그대로 두고 표시 문구만 일반화한다. 표시 문구는 위젯 로컬 catalog(`error.generic`·`error.commandFailed`)를 `panel` 이 `t()` 로 그 언어에 맞게 그린다. 코드 기준은 `eia-session-helpers.ts` 의 `errMessage`. 예외로 Form 검증 실패의 `details[].message` 는 원문 그대로 보인다. 폼 노드의 검증 규칙에서 만든 문장이라 사용자가 넣은 값은 담지 않고 방문자에게 이미 보이는 폼 설정의 한도만 담기 때문이다(2026-11-12 사람 결정, NERV 질문 `01a1d025-512d-70ef-9fcf-94334d80d79e`). 동작과 근거는 [웹채팅 위젯 「명령 실패」](CLE-WEBCHAT-WIDGET.md#명령-실패) |
+| 에러 메시지 노출 | 웹채팅 위젯은 다른 사이트에서 돌므로 서버·예외 원문을 화면에 보이지 않는다. 일반화 문구(`GENERIC_ERROR_MESSAGE`)만 보이고 진단 원문은 `console.warn` 으로만 남겨 내부 구현과 인프라 정보가 드러나는 것을 줄인다. 에러 뒤의 상태 전이(시작·복원 실패는 `[ended]` + "새 대화 시작", 명령 실패는 현재 표면 유지)는 그대로 두고 표시 문구만 일반화한다. 표시 문구는 위젯 로컬 catalog(`error.generic`·`error.commandFailed`·`error.unavailable`)를 `panel` 이 `t()` 로 그 언어에 맞게 그린다. 코드 기준은 `eia-session-helpers.ts` 의 `errMessage`. 예외로 Form 검증 실패의 `details[].message` 는 원문 그대로 보인다. 폼 노드의 검증 규칙에서 만든 문장이라 사용자가 넣은 값은 담지 않고 방문자에게 이미 보이는 폼 설정의 한도만 담기 때문이다(2026-11-12 사람 결정, NERV 질문 `01a1d025-512d-70ef-9fcf-94334d80d79e`). 동작과 근거는 [웹채팅 위젯 「명령 실패」](CLE-WEBCHAT-WIDGET.md#명령-실패) |
 | `apiBase` 입력 검증 | 두 입력 경로(iframe 쿼리·`wc:boot`) 모두 http(s) 스킴만 받는다(`safeApiBase`). `javascript:`·`data:`·상대 경로를 fetch 기준 주소로 쓰지 않게 거른다. 맞지 않으면 그 필드만 무시하고 `console.warn` 을 남기며 부팅은 막지 않는다. 정상 임베드에서는 SDK 의 `resolveIframeTarget` 이 같은 값을 iframe `src` 쿼리에 실어 위젯이 마운트될 때 먼저 부팅을 시도하고, 이어 도착한 `wc:boot` 가 세대 판정으로 대체한다. 그래서 쿼리 경로를 "호스트 없는 직접 로드·샘플 전용" 으로 보고 없애면 모든 정상 임베드의 부트스트랩이 깨진다. 코드 기준은 `use-widget.ts` 의 `safeApiBase`·`configFromQuery`·`mergeBootConfig` |
 | 위젯 세션의 발급 주소 바인딩 | 저장된 위젯 세션(실행 ID + 토큰)은 발급할 때의 `apiBase` 에 묶인다. 재전송이 `apiBase` 를 바꾸면 옛 토큰을 새 주소로 보내지 않고 버린 뒤 다시 시작한다(`loadSession(path, apiBase)`). 호스트가 `apiBase` 만 바꿔 A 주소의 자격을 B 주소에 흘리는 것을 막는다. 판정할 수 없으면 버린다(fail-closed). 기준은 [웹채팅 인증과 세션](CLE-WEBCHAT-SESSION.md) |
 | 호출 수 제한·남용 | EIA 자체 한도([External Interaction API](../CLE-IX/CLE-EIA.md)) + [공개 웹훅 남용 방어](#공개-웹훅-남용-방어) |
-| 입력 sanitize | AI 메시지와 표시물을 그릴 때의 XSS 방지는 위젯 책임이다. deny-by-default 허용 목록과 링크 `rel=noopener` 를 쓴다. [마크다운·HTML sanitize](#마크다운html-sanitize) |
+| 입력 sanitize | AI 메시지와 표시물을 그릴 때의 XSS 방지는 위젯 책임이다. deny-by-default 허용 목록과 링크 `rel=noopener` 를 쓴다. [마크다운·HTML sanitize](#마크다운html-sanitize). 차트 `colors` 는 허용 형식의 값만 써서 위젯 범례 칩의 `style.background` 로 외부 주소 요청이 나가지 않게 한다([시리즈와 색](../CLE-NODE-PRES/CLE-NODE-CHART-EXEC.md#시리즈와-색)) |
 | 프라이버시·데이터 처리 | 배포자(워크스페이스 운영자) 책임. 위젯은 `disclaimer` 고지 문구만 준다. [프라이버시와 데이터 처리](#프라이버시와-데이터-처리) |
 | 텔레메트리 | SDK 는 Clemvion 으로 사용 지표를 보내지 않는다. 호스트 자체 분석은 이벤트 구독으로만 한다 |
 
@@ -141,7 +141,7 @@ WCAG AA(키보드 내비게이션·ARIA·스크린리더)를 지향한다. 지�
 - `codebase/backend/src/modules/hooks/public-webhook-throttle.guard.ts` (공개 웹훅 가드)
 - `codebase/backend/src/modules/hooks/public-webhook-quota.service.ts` (Redis fixed-window 카운터)
 - `codebase/channel-web-chat/src/widget/host-bridge.ts` (postMessage origin 검증)
-- `codebase/channel-web-chat/src/widget/eia-session-helpers.ts` (임베드 검증 `isEmbedAllowed`, 에러 문구 일반화 `errMessage`)
+- `codebase/channel-web-chat/src/widget/eia-session-helpers.ts` (임베드 검증 `checkEmbed`, 에러 문구 일반화 `errMessage`)
 - `codebase/channel-web-chat/src/lib/safe-html.ts` (위젯 sanitize)
 - `codebase/frontend/src/components/editor/assistant-panel/markdown-renderer.tsx` (메인 앱 AI 어시스턴트 패널 렌더러)
 

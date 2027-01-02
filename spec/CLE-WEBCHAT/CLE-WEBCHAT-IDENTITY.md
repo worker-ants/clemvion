@@ -2,19 +2,19 @@
 id: "CLE-WEBCHAT-IDENTITY"
 title: "웹채팅 고객 식별"
 type: "feature"
-version: 11
+version: 12
 status: "approved"
 requirements: ["REQ-WCIDENT-001", "REQ-WCIDENT-002", "REQ-WCIDENT-003", "REQ-WCIDENT-004", "REQ-WCIDENT-005", "REQ-WCIDENT-006", "REQ-WCIDENT-007", "REQ-WCIDENT-008", "REQ-WCIDENT-009", "REQ-WCIDENT-010", "REQ-WCIDENT-011", "REQ-WCIDENT-012", "REQ-WCIDENT-013", "REQ-WCIDENT-014", "REQ-WCIDENT-015", "REQ-WCIDENT-016", "REQ-WCIDENT-017", "REQ-WCIDENT-018", "REQ-WCIDENT-019", "REQ-WCIDENT-020", "REQ-WCIDENT-021", "REQ-WCIDENT-022", "REQ-WCIDENT-023", "REQ-WCIDENT-024", "REQ-WCIDENT-025", "REQ-WCIDENT-026", "REQ-WCIDENT-027", "REQ-WCIDENT-028", "REQ-WCIDENT-029", "REQ-WCIDENT-030", "REQ-WCIDENT-031", "REQ-WCIDENT-032", "REQ-WCIDENT-033", "REQ-WCIDENT-034", "REQ-WCIDENT-035", "REQ-WCIDENT-036"]
 basis_superseded: false
 parent: "CLE-WEBCHAT"
 ancestors: ["CLE-VISION", "CLE-IX", "CLE-WEBCHAT"]
 area: "CLE-WEBCHAT"
-content_hash: "c44e65b6478d1ac1402d453a29e01906c7a27fe49dea3aab2fb5399e495660eb"
+content_hash: "5b02b3cd8c171fae5dea888fbef90a0d67dce850d27466f8c46cb08ff0b11e48"
 read_as: "approved_fallback"
-task: "CLE-T-S56K6B"
+task: "CLE-T-G5QQ0X"
 source_paths: []
-mirror_sha256: "01d30cc284786680bc1537d7c4e29dad0a2dd22c7ef34b00a81c2359eb730ec0"
-etag: "sha256-14d3ca8a5b87f67dba7f851abdf4358846ae6be78e383216dd7131947f68f1c6"
+mirror_sha256: "8a36624c087045d963d86b9183787e67bf1d6a32f2101d216bd46416713892d1"
+etag: "sha256-6aaf75f3e85729f038179aab6993f49c28c3f1b51eb9f972ba9c90871a1b8548"
 ---
 > 구현 상태: 구현됨 · 상위: [웹채팅](CLE-WEBCHAT.md)
 
@@ -202,7 +202,7 @@ sequenceDiagram
 - REQ-WCIDENT-027 WHEN 하류가 고객 본인만 할 수 있는 조회 · 변경을 허락할지 판단하면 THE SYSTEM SHALL `identity.verified` 가 `true` 인 `identity.userId` 만 쓰고 `profile` 값은 쓰지 않는다.
 - REQ-WCIDENT-028 WHEN 위젯이 대화를 시작하면 THE SYSTEM SHALL 부팅 설정의 마지막 `identity` 를 시작 요청 본문에 `profile` 과 함께 싣고 다른 요청에는 싣지 않는다.
 - REQ-WCIDENT-029 WHEN 위젯이 실행을 시작하면 THE SYSTEM SHALL 보낸 `identity.userId` 를 위젯 세션에 함께 두고 `identity` 가 없었으면 `null` 을 둔다.
-- REQ-WCIDENT-030 IF 부팅이나 `wc:boot` 재전송의 `userId` 가 위젯 세션의 값과 다르면 THE SYSTEM SHALL 세션을 복원하지 않고 확립된 대화면 이전 실행에 best-effort `cancel` 을 보낸 뒤 세션을 비운다.
+- REQ-WCIDENT-030 IF `wc:boot`(첫 부팅과 재전송)의 `userId` 가 위젯 세션의 값과 다르면 THE SYSTEM SHALL 세션을 복원하지 않고 확립된 대화면 이전 실행에 best-effort `cancel` 을 보낸 뒤 세션을 비운다.
 - REQ-WCIDENT-031 WHEN 같은 `userId` 로 `wc:boot` 을 다시 받으면 THE SYSTEM SHALL 진행 중인 대화를 유지하고 새 `issuedAt` · `signature` 를 다음 시작에 쓴다.
 - REQ-WCIDENT-032 WHEN 임베드 설정 조회에 응답하면 THE SYSTEM SHALL 모드가 `required` 인 인스턴스에만 `data.identityRequired: true` 를 싣고 그 밖의 응답에는 `false` 를 싣는다.
 - REQ-WCIDENT-033 IF `identityRequired` 가 `true` 인데 부팅 설정에 `identity` 가 없으면 THE SYSTEM SHALL 런처를 그리지 않고 위젯을 `blocked` 로 둔다.
