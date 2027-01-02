@@ -29,7 +29,8 @@ export interface SmtpTestTarget {
  * 오류를 던진다. 먼저 응답하고 연결을 남겨 두는 방식이 아니라서 반환한 뒤에는 대화가 이어지지 않는다.
  *
  * 소켓을 닫으려면 이 함수가 소켓을 들고 있어야 한다. `transporter.close()` 는 `verify()` 가 연 연결을 닫지 않는다. 그래서
- * 사설망을 허용한 설치(`guardedSmtpGetSocket()` 이 `undefined`)에서도 소켓을 직접 연다.
+ * 사설망을 허용한 설치(`guardedSmtpGetSocket()` 이 `undefined`)에서도 소켓을 직접 연다. 이때 이름은 OS 해석기로 풀어서
+ * nodemailer 가 직접 푸는 Send Email 노드와 결과가 다를 수 있다.
  */
 export async function verifySmtpConnection(
   target: SmtpTestTarget,

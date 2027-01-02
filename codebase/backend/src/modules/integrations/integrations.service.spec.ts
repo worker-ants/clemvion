@@ -2129,6 +2129,22 @@ describe('IntegrationsService', () => {
       );
     });
 
+    it('확인하지 못한 연결 테스트(`verified: false`)도 교체를 막지 않는다', async () => {
+      (testHttpConnection as unknown as Mock).mockResolvedValueOnce({
+        success: true,
+        verified: false,
+        unverifiedReason: 'HTTP_BASE_URL_MISSING',
+        message: 'not checked',
+      });
+      await service.rotate('int-1', 'ws-1', 'user-1', 'member', {
+        credentials: { value: 'new-secret' },
+      });
+      expect(integrationRepo.update).toHaveBeenCalledWith(
+        { id: 'int-1' },
+        expect.objectContaining({ lastRotatedAt: expect.any(Date) }),
+      );
+    });
+
     /** 생성과 같은 검사다(CLE-T-WANRPY). 연결 테스트로 외부에 접속하기 전에 거부한다. */
     describe('`__` 로 시작하는 자격 증명 키', () => {
       const rotateWith = (credentials: Record<string, unknown>) =>

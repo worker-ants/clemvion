@@ -16,7 +16,7 @@ import pLimit from 'p-limit';
  * - Email: 가드 lookup(5) + 연결부터 로그인까지(`SMTP_TEST_TOTAL_TIMEOUT_MS`, 20) = 약 25초
  * - HTTP: 가드 lookup(5) + 리다이렉트 체인 전체에 걸린 신호(10) + 신호가 끝나기 직전에 시작한 홉 가드 lookup(5) = 약 20초
  * - 웹훅: 리다이렉트를 따라가지 않아 가드 lookup(5) + 신호(10) = 약 15초
- * - MCP 도구 목록: `MCP_CALL_TIMEOUT_MS`(기본 30) + 닫기(1) = 약 31초
+ * - MCP 도구 목록: `MCP_CALL_TIMEOUT_MS`(기본 30) + 닫기(1) = 약 31초. 환경 변수로 늘리면 그만큼 길어진다
  *
  * 지금의 entity tester 둘은 호스트가 `*.cafe24api.com` · `connect.makeshop.co.kr` 로 고정이라 이 위험이 없다. 확장점으로
  * 들어오는 테스터가 사용자 host 를 받을 수 있어서 기본적으로 같은 상한에 묶는다.
