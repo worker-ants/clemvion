@@ -410,6 +410,12 @@ interface ExecutionState {
    */
   pendingLastTurnRetry: PendingLastTurnRetry | null;
   /**
+   * 취소된 실행의 ID(`cancelExecution`). `status` 는 취소도 `failed` 로 담아서 이 값으로 가른다.
+   * 실패한 실행은 마지막 턴 재시도로 다시 입력 대기에 들어갈 수 있지만 취소된 실행은 그럴 수 없다.
+   * 읽을 때는 {@link selectStoreExecutionCancelled} 를 쓴다.
+   */
+  cancelledExecutionId: string | null;
+  /**
    * REST 폴링 대체 경로가 다시 보내도 소용없는 실패로 멈춘 실행의 ID. 연결 안내 토스트가 이 값을 보고 「갱신이 멈췄다」로
    * 바뀐다. 폴링이 정리되면(실시간 수신 · 실행 변경 · 종료) 비운다.
    */
@@ -1134,6 +1140,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   isWaitingAiResponse: false,
   promptRender: { epoch: 0, restoredInputs: null },
   pendingLastTurnRetry: null,
+  cancelledExecutionId: null,
   pollingStoppedFor: null,
   selectedResultNodeId: null,
   selectedConversationItemIndex: null,
@@ -1150,6 +1157,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       lastIndexByNodeId: new Map(),
       firstNoExecIdIndexByNodeId: new Map(),
       startedAt: new Date().toISOString(),
+      cancelledExecutionId: null,
       selectedResultNodeId: null,
       promptRender: freshPromptRender(state),
       // §9.7.1 — 새 실행은 두 묶음을 모두 비운다
@@ -1172,6 +1180,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       lastIndexByNodeId: new Map(),
       firstNoExecIdIndexByNodeId: new Map(),
       startedAt,
+      cancelledExecutionId: null,
       selectedResultNodeId: null,
       promptRender: freshPromptRender(state),
       ...CLEAR_INPUT_AFFORDANCE,
@@ -1315,7 +1324,10 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       };
     }),
 
-  cancelExecution: () => get().failExecution(EXECUTION_CANCELLED_MESSAGE),
+  cancelExecution: () => {
+    get().failExecution(EXECUTION_CANCELLED_MESSAGE);
+    set((state) => ({ cancelledExecutionId: state.executionId }));
+  },
 
   pauseForForm: (nodeId: string, formConfig: unknown) =>
     set((state) => ({
@@ -1659,6 +1671,7 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       lastIndexByNodeId: new Map(),
       firstNoExecIdIndexByNodeId: new Map(),
       startedAt: null,
+      cancelledExecutionId: null,
       pollingStoppedFor: null,
       selectedResultNodeId: null,
       promptRender: freshPromptRender(state),
@@ -1744,6 +1757,20 @@ export function selectStoreExecutionFinished(
   state: Pick<ExecutionState, "status">,
 ): boolean {
   return state.status === "completed" || state.status === "failed";
+}
+
+/**
+ * store 가 담은 실행이 취소됐는지. 서버는 턴을 커밋한 뒤 입력 대기 · 재개 이벤트를 보내므로 그 직후 취소되면
+ * 그 이벤트나 먼저 읽은 조회 응답이 취소보다 늦게 올 수 있다. 취소는 되돌릴 수 없는 종결이라 이 값이 참이면
+ * 화면을 다시 대기 · 실행 중으로 바꾸지 않는다(CLE-T-DCD3PH).
+ */
+export function selectStoreExecutionCancelled(
+  state: Pick<ExecutionState, "executionId" | "cancelledExecutionId">,
+): boolean {
+  return (
+    state.cancelledExecutionId !== null &&
+    state.cancelledExecutionId === state.executionId
+  );
 }
 
 /**

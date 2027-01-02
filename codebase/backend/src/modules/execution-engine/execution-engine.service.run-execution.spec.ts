@@ -1564,6 +1564,40 @@ describe('ExecutionEngineService', () => {
       );
     });
 
+    it('이미 취소로 닫힌 행을 다시 닫으면 종료 시각과 소요 시간을 그대로 둔다', async () => {
+      const finishedAt = new Date(Date.now() - 500);
+      const ne = Object.assign(makeNodeExec(), {
+        status: NodeExecutionStatus.CANCELLED,
+        finishedAt,
+        durationMs: 500,
+      });
+
+      await service.markNodeCancelled(ne, node, ctx(), executionId);
+
+      expect(ne.finishedAt).toBe(finishedAt);
+      expect(ne.durationMs).toBe(500);
+      expect(mockWebsocketService.emitNodeEvent).toHaveBeenCalledWith(
+        executionId,
+        'n-mark',
+        'execution.node.cancelled',
+        expect.objectContaining({ finishedAt: finishedAt.toISOString() }),
+      );
+    });
+
+    it('다른 상태로 닫힌 행을 취소로 바꾸면 종료 시각을 새로 적는다', async () => {
+      const finishedAt = new Date(Date.now() - 500);
+      const ne = Object.assign(makeNodeExec(), {
+        status: NodeExecutionStatus.COMPLETED,
+        finishedAt,
+        durationMs: 500,
+      });
+
+      await service.markNodeCancelled(ne, node, ctx(), executionId);
+
+      expect(ne.finishedAt?.getTime()).toBeGreaterThan(finishedAt.getTime());
+      expect(ne.durationMs).toBeGreaterThanOrEqual(1_000);
+    });
+
     it('errorEnvelope 가 있으면 error 를 그 봉투로 바꾸고 이벤트에도 싣는다', async () => {
       const ne = makeNodeExec();
       const envelope = { code: 'AbortError', message: 'aborted' };

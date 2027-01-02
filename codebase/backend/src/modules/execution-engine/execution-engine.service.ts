@@ -5803,6 +5803,9 @@ export class ExecutionEngineService
    * 낙관적으로 채운 행을 넘긴다. 예전에는 호출부가 미리 비워야 한다는 계약이 주석에만 있었다.
    * `outputData` 는 `null`, `error` 는 봉투가 있으면 봉투, 없으면 `null` 이다.
    *
+   * **이미 취소로 닫힌 행을 다시 닫으면** `finishedAt` · `durationMs` 를 그대로 둔다. 재시도나 재진입으로
+   * 이 경로를 두 번 지나도 저장된 종료 시각과 이벤트의 종료 시각이 바뀌지 않는다(CLE-T-DCD3PH).
+   *
    * **실패는 단계를 실어 알린다** — `save()` 실패와 `NODE_CANCELLED` 발행 실패를
    * {@link NodeCancelMarkingError} 의 `stage` 로 구분한다. 메시지는 원본 그대로다.
    */
@@ -5814,12 +5817,17 @@ export class ExecutionEngineService
     executionId: string,
     errorEnvelope?: { code: string; message: string },
   ): Promise<void> {
+    const alreadyCancelled =
+      nodeExecution.status === NodeExecutionStatus.CANCELLED &&
+      nodeExecution.finishedAt != null;
     nodeExecution.status = NodeExecutionStatus.CANCELLED;
     nodeExecution.outputData = null;
     nodeExecution.error = errorEnvelope ?? null;
-    nodeExecution.finishedAt = new Date();
-    nodeExecution.durationMs =
-      nodeExecution.finishedAt.getTime() - nodeExecution.startedAt.getTime();
+    if (!alreadyCancelled) {
+      nodeExecution.finishedAt = new Date();
+      nodeExecution.durationMs =
+        nodeExecution.finishedAt.getTime() - nodeExecution.startedAt.getTime();
+    }
     try {
       await this.nodeExecutionRepository.save(nodeExecution);
     } catch (err) {

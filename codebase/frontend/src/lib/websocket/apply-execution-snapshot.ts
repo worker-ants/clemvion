@@ -2,6 +2,7 @@
 
 import {
   selectAwaitingLastTurnRetry,
+  selectStoreExecutionCancelled,
   useExecutionStore,
   type NodeExecutionStatus,
 } from "../stores/execution-store";
@@ -120,6 +121,14 @@ export function applyExecutionSnapshot(
         };
       }),
     );
+  }
+
+  // 취소보다 먼저 읽은 응답이 늦게 왔다. 노드 행만 반영하고 끝난 화면은 그대로 둔다.
+  if (
+    selectStoreExecutionCancelled(useExecutionStore.getState()) &&
+    !isTerminalServerExecutionStatus(execution.status)
+  ) {
+    return;
   }
 
   const { status: prevStatus } = useExecutionStore.getState();

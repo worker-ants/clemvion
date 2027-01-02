@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { getWsClient } from "./ws-client";
 import {
   selectShouldPoll,
+  selectStoreExecutionCancelled,
   shouldUpdateStatus,
   useExecutionStore,
   type ConversationItem,
@@ -238,8 +239,14 @@ export function useExecutionEvents({
       // Backward compat guard: older backends may emit execution.started
       // instead of execution.resumed when resuming from a form submission.
       // Avoid resetting nodeResults when we're just resuming.
-      const { status: currentStatus } = useExecutionStore.getState();
-      if (currentStatus === "waiting_for_input") {
+      const current = useExecutionStore.getState();
+      if (
+        selectStoreExecutionCancelled(current) &&
+        payload.executionId === current.executionId
+      ) {
+        return;
+      }
+      if (current.status === "waiting_for_input") {
         resumeFromForm();
         return;
       }
@@ -250,7 +257,9 @@ export function useExecutionEvents({
   );
 
   const handleExecutionResumed = useCallback(() => {
-    const { waitingInteractionType } = useExecutionStore.getState();
+    const current = useExecutionStore.getState();
+    if (selectStoreExecutionCancelled(current)) return;
+    const { waitingInteractionType } = current;
     // Exhaustive switch on WaitingInteractionType — adding a new value to
     // execution-store without handling it here triggers a TS compile error
     // (assertNever sentinel). spec/conventions/interaction-type-registry.md §1.2.
@@ -342,6 +351,7 @@ export function useExecutionEvents({
         };
       };
       if (!payload.waitingNodeId) return;
+      if (selectStoreExecutionCancelled(useExecutionStore.getState())) return;
 
       const nodeType = payload.waitingNodeType ?? "unknown";
       const nodeCategory = getCategoryForType(nodeType);

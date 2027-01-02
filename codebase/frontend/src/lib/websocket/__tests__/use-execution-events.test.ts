@@ -130,6 +130,7 @@ describe("useExecutionEvents", () => {
     vi.resetAllMocks();
     useExecutionStore.setState({
       executionId: null,
+      cancelledExecutionId: null,
       status: "idle",
       nodeStatuses: new Map(),
       nodeResults: [],
