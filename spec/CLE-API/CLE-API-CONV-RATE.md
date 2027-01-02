@@ -2,19 +2,19 @@
 id: "CLE-API-CONV-RATE"
 title: "HTTP API 규약 — 요청 빈도 제한"
 type: "convention"
-version: 14
+version: 15
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-API-CONV"
 ancestors: ["CLE-VISION", "CLE-API", "CLE-API-CONV"]
 area: "CLE-API"
-content_hash: "1bf0510eaeb974582313626cda323d825777f1f68cb2064b7d0280df04c6b1a8"
-read_as: "approved"
-task: null
+content_hash: "eff15b8195d61b3e51d19770aedf80cab19c17d75c9bbd1b61057fc4e0b5167c"
+read_as: "approved_fallback"
+task: "CLE-T-J2CN91"
 source_paths: []
-mirror_sha256: "32a976a58797eec673689a323d045862368fd88f354df74eed7cc8b4d731138d"
-etag: "sha256-db8fa38be4c8103ae58f0259b0fccd176e951a8fd1fc59a4441ce848fdba3edb"
+mirror_sha256: "dc1b33c597c5d17ebbf7317a64c6add349cffca03573c13ccdcb9f19b23f4561"
+etag: "sha256-1eb77655410e7744932dbd70cd1c5e47e387db0765661010f3612bb822f6d820"
 ---
 ## 개요
 
@@ -53,7 +53,7 @@ etag: "sha256-db8fa38be4c8103ae58f0259b0fccd176e951a8fd1fc59a4441ce848fdba3edb"
 | 지식 저장소 그래프 재추출 (`POST /api/knowledge-bases/:id/re-extract`, `POST /api/knowledge-bases/:id/documents/:docId/re-extract`) | 3 req/min, 10 req/min (순서대로, 사용자 기준). `@Throttle`, 편집자 이상. 동작 정의는 [Graph RAG](../CLE-KB/CLE-KB-GRAPH.md) | 같음 |
 | 재실행 (`POST /api/executions/:id/re-run`) | 10 req/min (사용자 기준). `@Throttle` 이다. 동작 정의는 [재실행](../CLE-EXEC/CLE-EXEC-RERUN.md) | 같음 |
 | 초대 발송·재발송 (`POST /api/workspaces/:id/invitations`, `.../invitations/:invitationId/resend`) | 10 req/min (사용자 기준). 메일 폭탄을 막는 `@Throttle` 이다. 공통 등급 상수 `SENSITIVE_ACTION_THROTTLE`(별칭 `INVITATION_THROTTLE`)을 쓴다(표 아래) | 같음 |
-| 연결 테스트 · 자격 증명 교체 · MCP 도구 목록 조회 (`POST /api/integrations/preview-test`, `.../:id/test`, `.../:id/rotate`, `GET .../:id/mcp-tools`) | 20 req/min (사용자 기준, 라우트마다 따로 센다). 외부 연결을 거듭 여는 것을 막는 `@Throttle` 이다. 동작 정의와 근거는 [통합 관리 — 연결 테스트](../CLE-INT/CLE-INT-MANAGE-RUN.md#연결-테스트) · [도구 목록 조회](../CLE-INT/CLE-INT-MCP-CONN.md#도구-목록-조회) | 같음 |
+| 연결 테스트 · 자격 증명 교체 · MCP 도구 목록 조회 (`POST /api/integrations/preview-test`, `.../:id/test`, `.../:id/rotate`, `GET .../:id/mcp-tools`) | 20 req/min (사용자 기준 `@Throttle`, 라우트마다 따로 센다). 네 라우트를 합쳐 사용자마다 동시에 4개(서버 프로세스마다 센다). 넘으면 `429 RATE_LIMITED`. 근거는 [통합 관리 — 연결 테스트](../CLE-INT/CLE-INT-MANAGE-RUN.md#연결-테스트) · [도구 목록 조회](../CLE-INT/CLE-INT-MCP-CONN.md#도구-목록-조회) | 같음 (동시 상한은 `Retry-After` 없음) |
 | 쇼핑몰 중복 사전 감지 (`GET /api/integrations/cafe24/precheck`, `GET /api/integrations/makeshop/precheck`) | 60 req/min (사용자 기준). 이 엔드포인트 전용 `@Throttle` 이고 일반 API 한도 대신 적용한다. 동작 정의는 [통합 관리](../CLE-INT/CLE-INT-MANAGE.md) | 같음 |
 | 쇼핑몰 앱 설치 진입점 (`GET /api/3rd-party/cafe24/install/:installToken`, `GET /api/3rd-party/makeshop/install/:installToken`) | 30 req/min (공개 라우트라 IP 기준). 설치 토큰이 URL 에 드러나서 거는 `@Throttle` 이다. 그 위에 도메인 전용 실패 잠금이 있다. 설치 토큰 조회·HMAC 검증 실패가 쌓인 IP 는 `429 CAFE24_INSTALL_RATE_LIMITED`·`MAKESHOP_INSTALL_RATE_LIMITED` 로 거절한다(두 진입점이 `Cafe24InstallRateLimitService` 를 함께 쓴다). `MAKESHOP_INSTALL_RATE_LIMITED` 는 MakeShop 노드의 API 한도 초과 코드 `MAKESHOP_RATE_LIMITED` 와 다른 코드다. 동작 정의는 [OAuth 연결과 토큰 갱신](../CLE-INT/CLE-INT-OAUTH.md) · [Cafe24 노드](../CLE-NODE-INT/CLE-NODE-CAFE24.md) | 같음 (실패 잠금은 `Retry-After` 없음) |
 | 통합 OAuth 콜백 (`GET /api/3rd-party/:provider/callback`) | 60 req/min (공개 라우트라 IP 기준). OAuth code 교환은 외부를 부르므로 그 비용을 줄이려고 거는 `@Throttle` 이다. 사용자 소셜 로그인 콜백 `/api/auth/oauth/:provider/callback` 과는 다른 경로다. 동작 정의는 [OAuth 연결과 토큰 갱신](../CLE-INT/CLE-INT-OAUTH.md) | 같음 |
@@ -63,7 +63,7 @@ etag: "sha256-db8fa38be4c8103ae58f0259b0fccd176e951a8fd1fc59a4441ce848fdba3edb"
 | 채팅 채널 서명 검증 실패 (채팅 채널 트리거의 인바운드 웹훅) | (트리거 id, 클라이언트 IP) 쌍마다 60초 고정 창에 서명 검증 실패 20회. 실패가 20회에 이르면 그 창이 끝날 때까지 시크릿 조회와 서명 계산 없이 `401 AUTH_FAILED` 로 거절한다. `ChatChannelSignatureFailureLimiterService`(Redis `cc:sigfail:` 키)이고 Redis 를 쓸 수 없거나 오류가 나면 막지 않는다(fail-open). 동작과 클라이언트 IP 출처는 [채팅 채널 인바운드 관문 「서명 검증 실패 한도」](../CLE-CHAT/CLE-CHAT-CORE-GATE.md#서명-검증-실패-한도) 가 정한다 | 없음 (`401`, 위 콜아웃) |
 | WebSocket 명령 (`/ws` namespace 의 `@SubscribeMessage`) | **소켓당** 60 msg/min (in-memory fixed-window, HTTP 아님). 한도를 넘으면 `WsRateLimitGuard` 가 `WsException(RATE_LIMITED)` 을 던지고 클라이언트는 `exception` 이벤트로 받는다. `ping` 을 포함한 모든 `@SubscribeMessage` 핸들러에 적용한다. 등록되지 않은 이벤트(`onAny`)도 같은 소켓 예산을 쓴다 | 없음 (전송: 소켓 `exception` 이벤트) |
 
-- HTTP 요청이 한도를 넘으면 `429` 를 받는다. 에러 코드는 행에 다른 코드를 적지 않았으면 기본 코드 `RATE_LIMITED` 다([에러 응답과 클라이언트 처리](CLE-API-ERROR.md)). 공개 웹훅 추가 한도, 비밀번호 재확인 실패, External Interaction SSE 동시 연결, 쇼핑몰 앱 설치 진입점의 실패 잠금은 `Retry-After` 없이 `429` 만 돌려준다.
+- HTTP 요청이 한도를 넘으면 `429` 를 받는다. 에러 코드는 행에 다른 코드를 적지 않았으면 기본 코드 `RATE_LIMITED` 다([에러 응답과 클라이언트 처리](CLE-API-ERROR.md)). 공개 웹훅 추가 한도, 비밀번호 재확인 실패, 연결 테스트의 동시 상한, External Interaction SSE 동시 연결, 쇼핑몰 앱 설치 진입점의 실패 잠금은 `Retry-After` 없이 `429` 만 돌려준다.
 - **표의 범위**: 위 표는 전역 기본값(일반 API, 웹훅 수신, 파일 업로드 행)과, 그 위에 라우트별 `@Throttle` 이나 도메인 전용 제한 서비스로 덮어쓴 엔드포인트별 한도를 모은 것이다. HTTP 라우트에 건 `@Throttle` 은 모두 이 표에 행이 있다. 라우트에 `@Throttle` 을 새로 걸거나 수치를 바꾸면 이 표도 함께 고친다.
 - **공통 등급 상수 `SENSITIVE_ACTION_THROTTLE`**(분당 10회, `throttle.ts`)는 2단계 인증 설정 시작 · 활성화 검증 · 끄기, Passkey 등록 옵션 · 복구 코드 재발급 · 삭제, 인증 설정 평문 보기, provider probe, 초대 발송·재발송 행이 함께 쓴다. 상수가 같아도 라우트마다 따로 센다.
 - **비밀번호 재확인 라우트**: `verifyPasswordForUser` 로 계정 비밀번호를 다시 확인하는 라우트는 `@RequirePasswordRecheck()` 를 선언한다. 이 데코레이터로 `SENSITIVE_ACTION_THROTTLE` 과 재확인 표시 메타데이터가 함께 걸린다. 본문 DTO 는 `PasswordRecheckDto`(8자 이상 128자 이하)를 상속한다. 단위 테스트는 `src/modules` 아래 컨트롤러를 모두 읽어 재확인 표시가 있는 핸들러와 `PasswordRecheckDto` 하위 본문을 받는 핸들러가 같은지, 표시한 핸들러마다 이 상수가 걸렸는지 본다. 활성화 검증은 비밀번호를 받지 않아 재확인 라우트가 아니다.
@@ -109,7 +109,7 @@ etag: "sha256-db8fa38be4c8103ae58f0259b0fccd176e951a8fd1fc59a4441ce848fdba3edb"
 
 결정일: 2026-10-10
 
-인증한 요청은 사용자(`user:<sub>`)로, `@Public()` 라우트는 IP 로 센다. [계정과 워크스페이스 데이터 흐름](../CLE-ACCT/CLE-ACCT-DATA-OPS.md#redis-와-배치) 의 요청 빈도 제한 표도 같다(Task CLE-T-ERAJ7P). [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md) 은 집계 키를 이 문서 §7 에 맡긴다. 미결로 두는 안은 기각했다. 두 문서가 같은 규칙을 적는데 미결이 남으면 아직 정해지지 않은 것처럼 읽힌다.
+인증한 요청은 사용자(`user:<sub>`)로, `@Public()` 라우트는 IP 로 센다. [계정과 워크스페이스 데이터 흐름](../CLE-ACCT/CLE-ACCT-DATA-OPS.md#redis-와-배치) 의 요청 빈도 제한 표도 같다(Task CLE-T-ERAJ7P). [세션과 토큰](../CLE-ACCT/CLE-ACCT-SESSION.md) 은 집계 키를 이 문서 §7 에 맡긴다. 미결로 두는 안은 기각했다.
 
 ### §7 에 2단계 인증 끄기 행을 더한 이유
 
@@ -120,7 +120,7 @@ etag: "sha256-db8fa38be4c8103ae58f0259b0fccd176e951a8fd1fc59a4441ce848fdba3edb"
 기각한 대안은 두 가지다.
 
 - 전역 100 req/min 에 맡기는 안. 비밀번호를 아는 공격자가 6자리 코드를 분당 100회까지 시도할 수 있다.
-- 이 라우트 전용 상수를 새로 두는 안. "전역보다 엄격한 민감 동작" 이라는 의도가 공통 등급 상수와 같다. 상수의 주석도 정책이 갈릴 때만 분리하라고 적는다.
+- 이 라우트 전용 상수를 새로 두는 안. "전역보다 엄격한 민감 동작" 이라는 의도가 공통 등급 상수와 같다.
 
 ### 전역 요청 빈도 제한이 HTTP 요청만 센다고 적었다
 

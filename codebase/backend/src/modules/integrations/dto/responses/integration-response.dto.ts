@@ -1,4 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  CONNECTION_TEST_UNVERIFIED_REASONS,
+  type UnverifiedReason,
+} from '../../connection-test-codes';
 import type { IntegrationStatus } from '../../entities/integration.entity';
 
 /** 통합(Integration) 응답 DTO. credentials 필드는 마스킹된 상태로 반환됩니다. */
@@ -279,8 +283,22 @@ export class PreviewTestResultDto {
   preview?: McpConnectionPreviewDto;
 
   /**
-   * 웹훅 연결 테스트가 받은 HTTP 상태 코드. 성공했을 때만 실립니다. 서버에 닿으면 성공이라 4xx · 5xx 일 수 있고, 경로와
-   * 인증이 맞는지는 확인하지 않습니다.
+   * 성공했지만 자격 증명을 확인하지 못했을 때만 `false` 로 실립니다. 확인했거나 실패했으면 실리지 않습니다. `success` 는 그대로
+   * `true` 라 저장을 막지 않습니다.
+   */
+  @ApiPropertyOptional({ type: Boolean, example: false })
+  verified?: boolean;
+
+  /** 자격 증명을 확인하지 못한 이유. `verified: false` 와 함께 실립니다. */
+  @ApiPropertyOptional({
+    enum: Object.values(CONNECTION_TEST_UNVERIFIED_REASONS),
+    enumName: 'ConnectionTestUnverifiedReason',
+  })
+  unverifiedReason?: UnverifiedReason;
+
+  /**
+   * 받은 HTTP 상태 코드. 웹훅 테스트가 성공했을 때와 HTTP 테스트가 4xx 때문에 자격 증명을 확인하지 못했을 때만 실립니다.
+   * 웹훅은 서버에 닿으면 성공이라 4xx · 5xx 일 수 있고, 경로와 인증이 맞는지는 확인하지 않습니다.
    */
   @ApiPropertyOptional()
   statusCode?: number;
@@ -669,8 +687,22 @@ export class TestConnectionResultDto {
   preview?: McpConnectionPreviewDto;
 
   /**
-   * 웹훅 연결 테스트가 받은 HTTP 상태 코드. 성공했을 때만 실립니다. 서버에 닿으면 성공이라 4xx · 5xx 일 수 있고, 경로와
-   * 인증이 맞는지는 확인하지 않습니다.
+   * 성공했지만 자격 증명을 확인하지 못했을 때만 `false` 로 실립니다. 확인했거나 실패했으면 실리지 않습니다. `success` 는 그대로
+   * `true` 라 저장을 막지 않습니다.
+   */
+  @ApiPropertyOptional({ type: Boolean, example: false })
+  verified?: boolean;
+
+  /** 자격 증명을 확인하지 못한 이유. `verified: false` 와 함께 실립니다. */
+  @ApiPropertyOptional({
+    enum: Object.values(CONNECTION_TEST_UNVERIFIED_REASONS),
+    enumName: 'ConnectionTestUnverifiedReason',
+  })
+  unverifiedReason?: UnverifiedReason;
+
+  /**
+   * 받은 HTTP 상태 코드. 웹훅 테스트가 성공했을 때와 HTTP 테스트가 4xx 때문에 자격 증명을 확인하지 못했을 때만 실립니다.
+   * 웹훅은 서버에 닿으면 성공이라 4xx · 5xx 일 수 있고, 경로와 인증이 맞는지는 확인하지 않습니다.
    */
   @ApiPropertyOptional()
   statusCode?: number;

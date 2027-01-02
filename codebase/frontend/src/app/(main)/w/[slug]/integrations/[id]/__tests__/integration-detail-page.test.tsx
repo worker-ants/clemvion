@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
 }));
 vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 vi.mock("@/lib/api/integrations", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api/integrations")>(
@@ -188,5 +188,67 @@ describe("IntegrationDetailPage — 연결 테스트 결과", () => {
 
     await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith(text));
     expect(testMock).toHaveBeenCalledWith("int-1");
+  });
+
+  it("자격 증명을 확인하지 못한 성공은 성공 대신 경고로 알린다", async () => {
+    getMock.mockResolvedValue(buildIntegration({ serviceType: "http" }));
+    testMock.mockResolvedValue({
+      success: true,
+      message: "Reached the server",
+      verified: false,
+      unverifiedReason: "HTTP_STATUS_NOT_VERIFIABLE",
+      statusCode: 404,
+    });
+    await renderPage();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Test connection" }),
+    );
+
+    await vi.waitFor(() =>
+      expect(toast.warning).toHaveBeenCalledWith(
+        "Reached the server, but it answered HTTP 404, so the credentials couldn't be verified.",
+      ),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "아는 실패 코드는 사전 문구로 알린다",
+      () =>
+        testMock.mockResolvedValue({
+          success: false,
+          code: "DB_AUTH_FAILED",
+          message: "password authentication failed",
+        }),
+      "Test failed: The database rejected the sign-in. Check the username and password (password authentication failed)",
+    ],
+    [
+      "에러 봉투의 429 는 요청 한도 문구로 알린다",
+      () =>
+        testMock.mockRejectedValue({
+          response: {
+            status: 429,
+            data: { error: { code: "RATE_LIMITED", message: "raw" } },
+          },
+        }),
+      "Too many requests. Please try again in a moment.",
+    ],
+    [
+      "응답이 없으면 기본 문구로 알린다",
+      () => testMock.mockRejectedValue(new Error("Network Error")),
+      "Test failed",
+    ],
+  ])("%s", async (_name, arrange, text) => {
+    getMock.mockResolvedValue(buildIntegration({ serviceType: "database" }));
+    arrange();
+    await renderPage();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Test connection" }),
+    );
+
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(text));
   });
 });

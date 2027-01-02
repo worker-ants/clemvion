@@ -16,6 +16,8 @@ import type {
   OAuthBeginResult,
 } from "@/lib/api/integrations";
 import { useT } from "@/lib/i18n";
+import { integrations as enIntegrations } from "@/lib/i18n/dict/en/integrations";
+import { integrations as koIntegrations } from "@/lib/i18n/dict/ko/integrations";
 import type { WorkspaceRole } from "@/lib/stores/workspace-store";
 import { seedWorkspaceViewer } from "@/test/seed-workspace-viewer";
 
@@ -329,8 +331,9 @@ describe("SecurityTab — 역할과 통합 소유에 따른 표시", () => {
 /*
  * 자격 증명 교체 실패 토스트 — 서버는 실패를 `{ error: { code, message, requestId, details? } }` 봉투로 보낸다
  * (NERV CLE-API-ERROR §4). 토스트 문구는 통합 화면 공통 규칙(`formatIntegrationErrorToast`, CLE-UI-I18N 규칙 5)으로
- * 고른다. 매핑에 없는 `INTEGRATION_TEST_FAILED` 는 봉투의 `error.message` 가 보이고, 문구가 없으면 기본 문구를 쓴다.
- * NERV CLE-INT-MANAGE 「에러 코드」, Task CLE-T-XCMNP6.
+ * 고른다. 연결 테스트 실패(`INTEGRATION_TEST_FAILED`)는 `details.testCode` 로 사전 문구를 고르고 괄호에 서버 문구를 붙인다.
+ * 모르는 테스트 코드면 서버 문구, 서버 문구도 없으면 기본 문구다.
+ * NERV CLE-INT-MANAGE 「에러 코드」, Task CLE-T-XCMNP6 · CLE-T-KJJ68T.
  */
 describe("SecurityTab — 자격 증명 교체 실패 토스트", () => {
   const HTTP_BEARER: AuthVariant = {
@@ -348,7 +351,9 @@ describe("SecurityTab — 자격 증명 교체 실패 토스트", () => {
   });
   afterEach(() => cleanup());
 
-  async function submitRotation() {
+  async function submitRotation(locale: "en" | "ko" = "en") {
+    useLocaleStore.setState({ locale });
+    const dict = locale === "en" ? enIntegrations : koIntegrations;
     await act(async () => {
       renderSecurityTab(
         buildIntegration({
@@ -362,13 +367,14 @@ describe("SecurityTab — 자격 증명 교체 실패 토스트", () => {
         HTTP_BEARER,
       );
     });
-    await userEvent.click(screen.getByRole("button", { name: "Rotate" }));
+    await userEvent.click(screen.getByRole("button", { name: dict.rotateBtn }));
     await userEvent.type(screen.getByLabelText(/Token/), "new-token");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: dict.saveBtn }));
   }
 
-  it("서버 에러 봉투의 error.message 를 토스트에 보인다", async () => {
-    rotateMock.mockRejectedValue({
+  /** 연결 테스트가 실패해 거절된 교체 응답. `details` 를 안 주면 코드 없는 테스트 결과다. */
+  function testFailedError(message: string, details?: unknown) {
+    return {
       isAxiosError: true,
       message: "Request failed with status code 400",
       response: {
@@ -376,21 +382,48 @@ describe("SecurityTab — 자격 증명 교체 실패 토스트", () => {
         data: {
           error: {
             code: "INTEGRATION_TEST_FAILED",
-            message: "The server rejected the credentials (HTTP 401).",
+            message,
             requestId: "req-1",
-            details: { testCode: "HTTP_AUTH_FAILED" },
+            ...(details === undefined ? {} : { details }),
           },
         },
       },
-    });
+    };
+  }
+
+  it.each([
+    ["en", enIntegrations.testHttpAuthFailed],
+    ["ko", koIntegrations.testHttpAuthFailed],
+  ] as const)(
+    "연결 테스트 실패는 testCode 의 사전 문구 뒤 괄호에 서버 문구를 붙인다 (%s)",
+    async (locale, expected) => {
+      const serverMessage = "The server rejected the credentials (HTTP 401).";
+      rotateMock.mockRejectedValue(
+        testFailedError(serverMessage, { testCode: "HTTP_AUTH_FAILED" }),
+      );
+
+      await submitRotation(locale);
+
+      await waitFor(() => expect(toastErrorMock).toHaveBeenCalledTimes(1));
+      expect(rotateMock).toHaveBeenCalledWith("int-1", { token: "new-token" });
+      expect(toastErrorMock).toHaveBeenCalledWith(
+        `${expected} (${serverMessage})`,
+      );
+    },
+  );
+
+  it.each([
+    ["화면이 모르는 테스트 코드", { testCode: "CAFE24_API_ERROR" }],
+    ["객체 기본 속성과 이름이 같은 테스트 코드", { testCode: "constructor" }],
+    ["문자열이 아닌 테스트 코드", { testCode: 401 }],
+    ["테스트 코드가 없는 응답", undefined],
+  ])("%s 면 서버 문구를 그대로 보인다", async (_name, details) => {
+    rotateMock.mockRejectedValue(testFailedError("Probe failed.", details));
 
     await submitRotation();
 
     await waitFor(() => expect(toastErrorMock).toHaveBeenCalledTimes(1));
-    expect(rotateMock).toHaveBeenCalledWith("int-1", { token: "new-token" });
-    expect(toastErrorMock).toHaveBeenCalledWith(
-      "The server rejected the credentials (HTTP 401).",
-    );
+    expect(toastErrorMock).toHaveBeenCalledWith("Probe failed.");
   });
 
   it("매핑에 있는 코드는 사전 문구 뒤 괄호에 서버 문구를 붙인다", async () => {

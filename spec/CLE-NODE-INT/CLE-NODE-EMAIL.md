@@ -2,19 +2,19 @@
 id: "CLE-NODE-EMAIL"
 title: "Send Email 노드"
 type: "feature"
-version: 17
+version: 18
 status: "approved"
 requirements: ["REQ-EMAIL-001", "REQ-EMAIL-002", "REQ-EMAIL-003", "REQ-EMAIL-004", "REQ-EMAIL-005", "REQ-EMAIL-006", "REQ-EMAIL-007", "REQ-EMAIL-008", "REQ-EMAIL-010", "REQ-EMAIL-011", "REQ-EMAIL-012", "REQ-EMAIL-013", "REQ-EMAIL-014", "REQ-EMAIL-015", "REQ-EMAIL-016", "REQ-EMAIL-017", "REQ-EMAIL-018", "REQ-EMAIL-019", "REQ-EMAIL-020", "REQ-EMAIL-021", "REQ-EMAIL-022", "REQ-EMAIL-023", "REQ-EMAIL-024", "REQ-EMAIL-025", "REQ-EMAIL-026", "REQ-EMAIL-027", "REQ-EMAIL-028", "REQ-EMAIL-029", "REQ-EMAIL-030", "REQ-EMAIL-031"]
 basis_superseded: false
 parent: "CLE-NODE-INT"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT"]
 area: "CLE-NODE-INT"
-content_hash: "8d7da5413efb8bd64e31d1bbfc2e1d6d5747047fc7cf5687199e942a485eaa35"
+content_hash: "6148ebcfab9691682f16c5f5413805c31eb0a87ed95ba5e6c19796869c7bb538"
 read_as: "approved_fallback"
-task: "CLE-T-J1YA0X"
+task: "CLE-T-9B8CDS"
 source_paths: ["spec/4-nodes/4-integration/3-send-email.md", "spec/4-nodes/_product-overview.md"]
-mirror_sha256: "ddbf1d9549b032362e39624daecc05dd558eb00ece3138bf7cea786f2898e12b"
-etag: "sha256-35ad34d0a1e44028136c12f844fe99c93e91cad1e5be53b5b385268ad7896429"
+mirror_sha256: "770b9c2f9efa909be52a11a17370503980acfe3b476dad2bcd6fa5d70781c172"
+etag: "sha256-47cb811fa2382d7e62c4b941c02a24855b41791a3c0dc65e775d664d1cec4e54"
 ---
 > 구현 상태: 구현됨 · 원문: `spec/4-nodes/4-integration/3-send-email.md`, `spec/4-nodes/_product-overview.md` (§7.3) · 용어: [용어 사전](../CLE-GLOSSARY.md)
 
@@ -138,7 +138,7 @@ Send Email 노드(`send_email`)는 SMTP 로 이메일을 보내는 서비스 특
 - 직접 TLS · STARTTLS 는 nodemailer 가 그 소켓 위에서 맺는다. SNI 와 인증서 검증의 이름은 transport 의 `host` 그대로다.
 - IP 리터럴 host 는 조회를 거치지 않아 8단계 검사가 판정한다. 해석 실패는 판정하지 않고 전송 오류로 둔다.
 - 막히면 catch 가 nodemailer 가 감싼 오류의 `cause` 사슬에서 판정 오류를 찾아 REQ-EMAIL-030 대로 바꾼다. 활동 로그를 남기기 전에 바꾼다.
-- `ALLOW_PRIVATE_HOST_TARGETS=true` 면 `getSocket` 을 싣지 않는다. 그러면 nodemailer 가 자기 해석기로 연결한다.
+- `ALLOW_PRIVATE_HOST_TARGETS=true` 면 노드 발송에는 `getSocket` 을 싣지 않는다. 그러면 nodemailer 가 자기 해석기로 연결한다. [Email 연결 테스트](../CLE-INT/CLE-INT-AUTH.md#email-smtp)는 이때도 판정 없이 `getSocket` 으로 소켓을 직접 연다.
 
 ## 출력 구조
 
@@ -270,4 +270,3 @@ Send Email 노드(`send_email`)는 SMTP 로 이메일을 보내는 서비스 특
 
 - 가드 고장의 코드는 `EMAIL_SEND_FAILED` 로 두고 메시지만 고정 문구로 바꿨다. 2026-11-20 조율 세션에서 사람이 권장안을 골랐다. `INTEGRATION_CALL_FAILED` 로 바꾸면 이 노드가 그 코드를 내지 않는다는 규칙(REQ-EMAIL-021 · REQ-EMAIL-027)에 예외가 생긴다.
 - 요구사항 변경: REQ-EMAIL-021 에 예외 문장을 더하고 REQ-EMAIL-028 ~ REQ-EMAIL-031 을 새로 두었다.
-

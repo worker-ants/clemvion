@@ -113,6 +113,7 @@ jobs:
           src/components/procedure-book/__tests__/authoring-limits.contract.test.ts
           src/components/procedure-book/__tests__/import-limits.contract.test.ts
           src/lib/__tests__/public-surface-internal-refs.test.ts
+          src/lib/api/__tests__/connection-test-codes.contract.test.ts
           src/lib/api/__tests__/server-error-messages.test.ts
           src/lib/api/__tests__/sop-approval-requests.contract.test.ts
           src/lib/i18n/__tests__/backend-labels.test.ts

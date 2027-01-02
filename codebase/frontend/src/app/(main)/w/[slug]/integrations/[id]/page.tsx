@@ -20,6 +20,11 @@ import {
   integrationsApi,
   type IntegrationDto,
 } from "@/lib/api/integrations";
+import {
+  connectionTestFailureMessage,
+  unverifiedSuccessMessage,
+} from "@/lib/api/integration-error-codes";
+import { serverErrorMessage } from "@/lib/api/server-error-messages";
 import { ServiceIcon, prettyAuthType } from "../_shared/service-icons";
 import {
   hasDangerZoneAction,
@@ -273,14 +278,27 @@ function OverviewTab({
   const testMutation = useMutation({
     mutationFn: () => integrationsApi.test(integration.id),
     onSuccess: (res) => {
-      if (res.success) {
-        toast.success(
-          webhookReachedMessage(integration.serviceType, res.statusCode, t) ??
-            t("integrations.connectionPassed"),
+      if (!res.success) {
+        toast.error(
+          t("integrations.connectionFailedMsg", {
+            error: connectionTestFailureMessage(res, t),
+          }),
         );
-      } else toast.error(t("integrations.connectionFailedMsg", { error: res.message ?? "" }));
+        return;
+      }
+      const unverified = unverifiedSuccessMessage(res, t);
+      if (unverified) {
+        toast.warning(unverified);
+        return;
+      }
+      toast.success(
+        webhookReachedMessage(integration.serviceType, res.statusCode, t) ??
+          t("integrations.connectionPassed"),
+      );
     },
-    onError: () => toast.error(t("integrations.testFailedToast")),
+    // 요청 한도나 동시 테스트 상한에 걸린 429 처럼 결과가 아니라 에러 봉투가 온 경우다.
+    onError: (err: unknown) =>
+      toast.error(serverErrorMessage(err, t, t("integrations.testFailedToast"))),
   });
 
   return (

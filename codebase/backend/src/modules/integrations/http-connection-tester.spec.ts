@@ -10,6 +10,7 @@ import { appendQueryParams } from '../../nodes/integration/_ops/http-credentials
 import { MAX_REDIRECT_HOPS } from '../../nodes/integration/_ops/http-redirect';
 import { MCP_ERROR_MESSAGE_MAX_LEN } from '../mcp/mcp-error-codes';
 import { testHttpConnection } from './http-connection-tester';
+import { testFailureMessage } from './clamp-message';
 import { HTTP_TEST_TIMEOUT_MS } from './http-test-request';
 
 jest.mock('../../common/utils/ssrf/outbound-guard', () => ({
@@ -62,9 +63,12 @@ describe('testHttpConnection', () => {
       token: 'tok-123',
     });
 
-    expect(result.success).toBe(true);
-    expect(result.message).toMatch(/base_url/);
-    expect(result.message).toMatch(/not checked/i);
+    expect(result).toEqual({
+      success: true,
+      verified: false,
+      unverifiedReason: 'HTTP_BASE_URL_MISSING',
+      message: expect.stringMatching(/base_url.*not checked/i) as string,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -164,9 +168,13 @@ describe('testHttpConnection', () => {
 
       const result = await testHttpConnection('bearer_token', bearer);
 
-      expect(result.success).toBe(true);
-      expect(result.code).toBeUndefined();
-      expect(result.message).toMatch(/could not be verified/i);
+      expect(result).toEqual({
+        success: true,
+        verified: false,
+        unverifiedReason: 'HTTP_STATUS_NOT_VERIFIABLE',
+        statusCode: status,
+        message: expect.stringMatching(/could not be verified/i) as string,
+      });
       expect(result.message).toContain(String(status));
     },
   );
@@ -192,7 +200,7 @@ describe('testHttpConnection', () => {
     });
   });
 
-  it('전송 실패 메시지는 원인까지 싣되 길이를 제한한다', async () => {
+  it('전송 실패 메시지는 원인까지 싣고 자르지 않는다', async () => {
     fetchMock.mockRejectedValueOnce(
       Object.assign(new TypeError('fetch failed'), {
         cause: new Error('getaddrinfo ENOTFOUND api.example.com'),
@@ -203,12 +211,47 @@ describe('testHttpConnection', () => {
       'fetch failed: getaddrinfo ENOTFOUND api.example.com',
     );
 
-    fetchMock.mockRejectedValueOnce(
-      new TypeError('x'.repeat(MCP_ERROR_MESSAGE_MAX_LEN + 50)),
-    );
-    const long = await testHttpConnection('bearer_token', bearer);
-    expect(long).toMatchObject({ success: false, code: 'HTTP_CONNECT_FAILED' });
-    expect(long.message).toHaveLength(MCP_ERROR_MESSAGE_MAX_LEN);
+    // 자르는 일은 문구를 가린 뒤에 서비스가 한다.
+    const raw = 'x'.repeat(MCP_ERROR_MESSAGE_MAX_LEN + 50);
+    fetchMock.mockRejectedValueOnce(new TypeError(raw));
+    await expect(testHttpConnection('bearer_token', bearer)).resolves.toEqual({
+      success: false,
+      code: 'HTTP_CONNECT_FAILED',
+      message: raw,
+    });
+  });
+
+  it('헤더로 보낼 수 없는 자격 증명은 가린 문구에 남지 않는다', async () => {
+    // 가짜 fetch 를 쓰지 않는다. 문구는 실제 fetch 가 접속하기 전에 만든다.
+    fetchMock.mockRestore();
+    const result = await testHttpConnection('bearer_token', {
+      base_url: 'https://api.example.com/v1',
+      token: 'fake-part-one\nfake-part-two',
+    });
+    expect(result).toMatchObject({
+      success: false,
+      code: 'HTTP_CONNECT_FAILED',
+    });
+    const shown = testFailureMessage(result.message);
+    expect(shown).toContain('invalid header value');
+    expect(shown).not.toMatch(/fake-part/);
+  });
+
+  it('base_url 에 사용자 이름이나 비밀번호가 있으면 요청하지 않고 URL 을 싣지 않은 문구로 실패한다', async () => {
+    for (const userinfo of ['fake-user:fake-pw', 'fake-user', ':fake-pw']) {
+      const result = await testHttpConnection('api_key', {
+        base_url: `https://${userinfo}@api.example.com/v1`,
+        location: 'query',
+        key_name: 'k',
+        value: 'fake-key',
+      });
+      expect(result).toEqual({
+        success: false,
+        code: 'HTTP_CONNECT_FAILED',
+        message: 'base_url must not include a user name or password.',
+      });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('대기 초과(TimeoutError)는 HTTP_CONNECT_FAILED — 시간 초과라고 알린다', async () => {

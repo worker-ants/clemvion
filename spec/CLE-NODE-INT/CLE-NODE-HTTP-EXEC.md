@@ -2,19 +2,19 @@
 id: "CLE-NODE-HTTP-EXEC"
 title: "HTTP Request 노드 — 실행 로직"
 type: "design"
-version: 9
+version: 10
 status: "approved"
 requirements: []
 basis_superseded: false
 parent: "CLE-NODE-HTTP"
 ancestors: ["CLE-VISION", "CLE-NODE", "CLE-NODE-INT", "CLE-NODE-HTTP"]
 area: "CLE-NODE-INT"
-content_hash: "417caeb3f06f1e84481bf9ee142d72dce62c162b84ff8cf574953b9d2e4cd6b3"
-read_as: "approved"
-task: null
+content_hash: "be7af2bac4f6e9939fa3f70471037d9bb7a9f22485a54e1a6bb46c0657160027"
+read_as: "approved_fallback"
+task: "CLE-T-J2CN91"
 source_paths: []
-mirror_sha256: "b07fc15d1e57c0e6041288ff190aec9d0f794010ee4ce21f943a574c71a36378"
-etag: "sha256-324471a9edf3020de3b6b5400e9ce4cfb20f416c25923425fb3a547aeb451151"
+mirror_sha256: "cf372cac96d68b242d3a719c94b23de1d852421e9f9328cdf8939aae10c5826e"
+etag: "sha256-13c53a7b3cf12a4697eca99d8adc32dd6c8403fc5eabb8fa9f524dae6285a753"
 ---
 ## 개요
 
@@ -32,7 +32,7 @@ etag: "sha256-324471a9edf3020de3b6b5400e9ce4cfb20f416c25923425fb3a547aeb451151"
 3. **통합 자격 증명 해소**(`authentication='integration'` 일 때만): `getForExecution` 으로 통합을 읽고 `serviceType='http'`·`status='connected'` 를 확인한다. 넘기는 인자는 [통합 노드 공통](CLE-NODE-INT-COMMON.md#integrationsservice-api-실행-엔진용) 이 정한다. `auth_type` 별로 자격 증명을 만든다(아래 표). 실패하면 에러를 잡아 에러 포트로 보낸다(근거는 [Rationale 「실패를 에러 포트로 통일」](CLE-NODE-HTTP.md#실패를-에러-포트로-통일)). 유형 불일치와 미연결은 통합을 얻은 뒤의 실패라 활동 로그에 `failed` 를 남긴다. 조회가 실패하면 남기지 않는다(11단계).
 4. **URL 결합**: `base_url` 이 있고 `url` 이 절대 URL(`https?://`)이 아니면 `{base_url}/{url}` 로 합치고 중복 슬래시를 정규화한다.
 5. **쿼리 병합**: 노드 `queryParams` 를 URL 에 붙인다. 그 뒤 `auth_type='api_key'` 이고 `location='query'` 인 자격 증명을 붙인다.
-6. **헤더 병합**(뒤가 우선): `credentials.default_headers` ← 노드 `headers` ← `credentials.headers`. 즉 통합 자격 증명 헤더가 사용자 입력을 덮어쓴다. 사용자가 `Authorization` 을 위조해 자격 증명을 무력화하는 경로를 막는다.
+6. **헤더 병합**(뒤가 우선): `credentials.default_headers` ← 노드 `headers` ← `credentials.headers`. 즉 통합 자격 증명 헤더가 사용자 입력을 덮어쓴다. 사용자가 `Authorization` 을 위조해 자격 증명을 무력화하는 경로를 막는다. 이름이 대소문자만 다르면 같은 헤더로 보고 우선하는 쪽의 이름과 값만 보낸다([Rationale](CLE-NODE-HTTP.md#대소문자만-다른-헤더는-하나만-보낸다)).
 7. **본문 직렬화**: `GET`·`HEAD` 가 아니면 `bodyType` 에 따라 직렬화한다. `form-data` 는 multipart boundary 를 자동으로 붙인다(Content-Type 을 지정하지 않는다).
 8. **사설망 차단**(모든 인증 방식 공통): `assertSafeOutboundUrl(url)` 로 호스트 리터럴을 검사하고, 이어서 `assertSafeOutboundHostResolved(hostname)` 로 DNS 를 해석한 IP 를 다시 검사한다. 차단되면 `HTTP_BLOCKED` 로 에러 포트에 보낸다. 가드가 차단 판정(`SsrfBlockedError`)이 아닌 오류를 던지면 `INTEGRATION_CALL_FAILED` 로 보낸다. 이 가드 고장의 메시지는 고정 문구 `The outbound address check failed.` 이고 원문은 서버 경고 로그에만 남긴다. 9단계의 리다이렉트 홉 재검사에서 가드가 고장 나도 같은 코드와 문구로 끝난다([Rationale](CLE-NODE-HTTP.md#가드-고장은-시점과-상관없이-같은-코드와-문구로-낸다)). 9단계의 요청(리다이렉트 홉 포함)은 연결 시점 주소 판정 dispatcher(`safeOutboundDispatcher`)로 보낸다. 연결할 때 호스트 이름을 다시 풀어 나온 주소가 하나라도 같은 대역에 들면 연결하지 않고 `HTTP_BLOCKED` 로 끝낸다. 판정을 통과한 주소로만 연결하므로 검사와 연결 사이에 DNS 응답이 바뀌어도(DNS rebinding) 막힌 대역에 닿지 않는다. 연결할 때 이름이 풀리지 않으면 `HTTP_TRANSPORT_FAILED` 다. `ALLOW_PRIVATE_HOST_TARGETS=true` 면 이 판정도 하지 않는다([Rationale](#연결할-때-푼-주소를-다시-판정한다)). 대역·플래그·메시지 규칙은 [통합 노드 공통](CLE-NODE-INT-COMMON.md) 사설망 차단 절이 정한다. dry-run 실행([재실행](../CLE-EXEC/CLE-EXEC-RERUN.md))은 실제 요청이 없으므로 이 가드 전에 mock 을 반환하고 가드를 건너뛴다.
 9. **요청 보내기**: `AbortController` 로 `timeout` 을 걸고 `redirect: 'manual'` 로 보낸다. 이 타이머는 리다이렉트 홉과 응답 본문 읽기까지 덮고 13단계에서 지운다. 노드 취소 신호(`context.abortSignal`)는 공용 헬퍼 `linkUpstreamAbort` 로 같은 controller 에 잇는다. 신호가 이미 취소됐으면 `controller.abort()` 를 바로 부른다. `integration` 인증이면 `Location` 헤더가 있는 3xx 를 최대 5홉까지 직접 따라가며 홉마다 사설망 차단을 다시 검사한다. 5홉을 따라간 뒤에도 `Location` 이 있는 3xx 가 오면 차단 판정 없이 `HTTP_BLOCKED` 로 끝낸다. 메시지는 사설망 차단과 같은 일반화 문구다([Rationale](CLE-NODE-HTTP-OUTPUT.md#리다이렉트-한도-초과와-3xx-응답의-출력-코드)). 홉 대상의 출처가 첫 요청과 다르면 그 홉부터 자격 증명을 싣지 않고, 303 과 301·302 의 `POST` 는 본문 없는 `GET` 으로 바꾼다(아래 [리다이렉트 홉의 자격 증명과 method](#리다이렉트-홉의-자격-증명과-method)). 리다이렉트 홉(`followRedirectsSafely`)도 같은 controller 의 신호를 쓴다. `none`·`custom` 인증은 3xx 를 따라가지 않고 그대로 에러 케이스로 반환한다. `followRedirects`·`verifySsl` 은 반영하지 않는다(Planned). 3단계의 통합 조회와 8단계의 사설망 차단 검사·DNS 해석은 노드 취소 신호를 잇기 전에 돈다. 신호가 이미 취소된 노드는 엔진이 dispatch 직전에 거르므로([노드 취소](../CLE-EXEC/CLE-EXEC-CANCEL.md) 규칙 19) 이 틈은 좁다. 이 틈에서 신호가 취소돼도 대상이 차단 호스트면 `HTTP_BLOCKED` 가 먼저 나온다. 진입할 때 신호를 따로 확인하지 않는 이유는 [Rationale](#진입할-때-노드-취소-신호를-따로-확인하지-않는다) 에 있다.

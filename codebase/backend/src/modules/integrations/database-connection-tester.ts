@@ -16,7 +16,6 @@ import {
   buildPgConnection,
   type DbCredentials,
 } from '../../nodes/integration/database-query/database-connection';
-import { clampMessage } from './clamp-message';
 import { CONNECTION_TEST_CODES } from './connection-test-codes';
 import type { IntegrationTestResult } from './integrations.service';
 
@@ -183,7 +182,7 @@ export async function testDatabaseConnection(
       code: isAuthFailure(driver, err)
         ? CONNECTION_TEST_CODES.DB_AUTH_FAILED
         : CONNECTION_TEST_CODES.DB_CONNECT_FAILED,
-      message: clampMessage(err instanceof Error ? err.message : String(err)),
+      message: err instanceof Error ? err.message : String(err),
     };
   }
 }
