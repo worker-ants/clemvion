@@ -258,7 +258,6 @@ export function useExecutionEvents({
 
   const handleExecutionResumed = useCallback(() => {
     const current = useExecutionStore.getState();
-    if (selectStoreExecutionCancelled(current)) return;
     const { waitingInteractionType } = current;
     // Exhaustive switch on WaitingInteractionType — adding a new value to
     // execution-store without handling it here triggers a TS compile error
@@ -1128,6 +1127,14 @@ export function useExecutionEvents({
       }
     };
 
+    // 싱글턴 소켓이라 앞서 보던 실행의 취소가 늦게 올 수 있다. 취소는 되돌릴 수 없는 종결이라 다른 실행의
+    // 이벤트를 받으면 지금 실행이 입력 대기를 더 받지 못한다(CLE-T-DCD3PH).
+    const handleExecutionCancelled = (data: unknown) => {
+      const cancelledId = asRecord(data)?.executionId;
+      if (cancelledId !== undefined && cancelledId !== executionId) return;
+      cancelExecution();
+    };
+
     // 이 실행의 이벤트 이름 → 상태 핸들러 표. 한 표로 (1) 상태 핸들러를 달고 (2) 같은
     // 이벤트에 실시간 수신 표시 핸들러를 달고 (3) cleanup 에서 함께 뗀다. 이벤트를 더할
     // 때 이 표만 고치면 상태 반영과 폴링 해제 신호가 같이 따라온다.
@@ -1138,7 +1145,7 @@ export function useExecutionEvents({
       ["execution.resumed", handleExecutionResumed],
       ["execution.completed", handleExecutionCompleted],
       ["execution.failed", handleExecutionFailed],
-      ["execution.cancelled", cancelExecution],
+      ["execution.cancelled", handleExecutionCancelled],
       ["execution.waiting_for_input", handleWaitingForInput],
       ["execution.user_message", handleUserMessage],
       ["execution.ai_message", handleAiMessage],

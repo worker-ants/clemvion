@@ -174,8 +174,82 @@ describe("useExecutionEvents — 취소된 실행에 늦게 온 이벤트", () =
       expect(state.status).toBe("failed");
       expect(state.waitingNodeId).toBeNull();
       expect(state.nodeStatuses.get(AI_ROW.nodeId)?.status).toBe("cancelled");
+      expect(
+        state.findNodeResult(AI_ROW.nodeExecutionId, AI_ROW.nodeId)?.status,
+      ).toBe("cancelled");
     },
   );
+
+  it("취소보다 먼저 읽은 조회 응답에서도 끝난 노드의 행은 반영한다", () => {
+    sendCancelled.execution();
+    applyExecutionSnapshot({
+      id: "exec-1",
+      status: "running",
+      nodeExecutions: [
+        {
+          id: "22222222-2222-4222-8222-222222222222",
+          nodeId: "http-1",
+          node: { type: "http_request", label: "조회" },
+          status: "completed",
+          startedAt: AI_ROW.startedAt,
+          outputData: { output: { ok: true } },
+        },
+      ],
+    } as unknown as ExecutionData);
+
+    const state = useExecutionStore.getState();
+    expect(state.status).toBe("failed");
+    expect(state.nodeStatuses.get("http-1")?.status).toBe("completed");
+  });
+
+  it("다른 실행의 취소 이벤트는 지금 실행을 취소로 만들지 않는다", () => {
+    emitToAll("execution.cancelled", { executionId: "exec-0" });
+    expect(useExecutionStore.getState().status).toBe("running");
+
+    sendWaiting("ai_conversation");
+    expect(useExecutionStore.getState().status).toBe("waiting_for_input");
+  });
+
+  it("다른 실행의 시작 이벤트는 취소 표시를 지우고 새 실행을 연다", () => {
+    sendCancelled.execution();
+    emitToAll("execution.started", { executionId: "exec-2" });
+
+    const state = useExecutionStore.getState();
+    expect(state.status).toBe("running");
+    expect(state.executionId).toBe("exec-2");
+    expect(state.cancelledExecutionId).toBeNull();
+  });
+
+  it.each([
+    ["pauseForForm", () => useExecutionStore.getState().pauseForForm("n", {})],
+    [
+      "pauseForButtons",
+      () => useExecutionStore.getState().pauseForButtons("n", {}),
+    ],
+    [
+      "pauseForConversation",
+      () => useExecutionStore.getState().pauseForConversation("n", {}),
+    ],
+    ["resumeFromForm", () => useExecutionStore.getState().resumeFromForm()],
+    [
+      "resumeFromButtons",
+      () => useExecutionStore.getState().resumeFromButtons(),
+    ],
+    [
+      "resumeFromConversation",
+      () => useExecutionStore.getState().resumeFromConversation(),
+    ],
+    [
+      "resumeFromLastTurnRetry",
+      () => useExecutionStore.getState().resumeFromLastTurnRetry(),
+    ],
+  ])("store 의 %s 는 취소된 실행을 바꾸지 않는다", (_name, act) => {
+    sendCancelled.execution();
+    const before = useExecutionStore.getState();
+    act();
+
+    expect(useExecutionStore.getState()).toBe(before);
+  });
 
   it("취소한 뒤 새로 시작한 실행은 입력 대기를 그대로 받는다", () => {
     sendCancelled.execution();
