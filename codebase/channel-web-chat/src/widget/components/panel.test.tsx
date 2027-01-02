@@ -578,4 +578,26 @@ describe("Panel — AI 가 띄운 폼(pendingFormToolCall)", () => {
     render(panel({ pending: aiForm(), messages }));
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["적어 주세요"]);
   });
+
+  it("글이 없어도 그릴 표시물이 있으면 말풍선을 그린다", () => {
+    const carousel = { type: "carousel", toolCallId: "t2", payload: { items: [{ title: "첫 상품" }] } };
+    const messages = [{ role: "assistant" as const, text: "", source: "ai_assistant" as const, presentations: [carousel] }];
+    render(panel({ pending: aiForm(), messages }));
+    expect(screen.getByRole("listitem")).toHaveTextContent("첫 상품");
+  });
+
+  it("Form 노드가 이어지면 앞 노드의 폼에 쓴 값이 남지 않고 체크 기본값이 새로 들어간다", () => {
+    const form = (nodeId: string, field: Record<string, unknown>) => ({
+      type: "form" as const,
+      nodeId,
+      config: { fields: [field] },
+    });
+    const submitForm = vi.fn();
+    const actions = { ...BASE_ACTIONS, submitForm };
+    const { rerender } = render(panel({ pending: form("f1", { name: "email", label: "이메일" }) }, actions));
+    fireEvent.change(screen.getByLabelText("이메일"), { target: { value: "a@b.c" } });
+    rerender(panel({ pending: form("f2", { name: "agree", label: "동의", type: "checkbox" }) }, actions));
+    fireEvent.click(screen.getByRole("button", { name: "제출" }));
+    expect(submitForm).toHaveBeenCalledWith({ agree: false });
+  });
 });

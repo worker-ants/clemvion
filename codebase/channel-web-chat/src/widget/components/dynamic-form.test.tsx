@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { DynamicForm } from "./dynamic-form";
 
-// DynamicForm 의 검증 실패 문구 표시(REQ-WCWIDGET-041 · 「명령 실패」 표의 Form 검증 행).
+// DynamicForm 의 필드 그리기 · 제출 · 검증 실패 문구(REQ-WCWIDGET-041 · 「명령 실패」 표의 Form 검증 행).
 // 서버 400 VALIDATION_ERROR 의 details[] 를 필드 칸 아래에 그리고 입력값은 그대로 둔다.
 
 const CONFIG = {

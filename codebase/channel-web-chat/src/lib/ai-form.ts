@@ -1,4 +1,4 @@
-// AI 에이전트가 `render_form` 으로 띄운 폼. 화면 규칙: CLE-WEBCHAT-WIDGET 「패널」.
+// AI 에이전트가 `render_form` 으로 띄운 폼. 화면 규칙: CLE-WEBCHAT-WIDGET-SCREEN 「AI 폼」.
 //
 // 폼은 `ai_conversation` 대기의 `conversationConfig.pendingFormToolCall` 에 실린다. 엔진 안의 표면 이름은
 // `ai_form_render` 이고 서버가 외부로 보낼 때 `ai_conversation` 으로 합친다. 위젯은 interactionType 이 아니라
@@ -7,7 +7,7 @@
 import { isTextInputSurface, type PendingInteraction } from "./widget-state";
 
 export interface PendingAiForm {
-  /** 폼을 띄운 도구 호출의 ID. 보낸 폼을 기록하고 다음 폼과 구분하는 데 쓴다. */
+  /** 폼을 띄운 도구 호출의 ID. 보낸 폼을 기록하고 다음 폼과 구분하는 데 쓴다. 서버가 ID 를 주지 않으면 빈 문자열이다. */
   key: string;
   /** 폼 정의(`formConfig`). Form 노드의 정의와 모양이 같다. */
   config: Record<string, unknown>;

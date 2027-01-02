@@ -178,7 +178,8 @@ export function Panel({ state, config, actions }: PanelProps) {
         )}
 
         {/* AI 가 띄운 폼. 폼 대신 글로 답해도 되므로 입력창을 열어 둔다(CLE-NODE-PRES-COMMON-TOOLS). key 가 폼마다
-            달라 다음 폼에 앞 폼에 쓴 값이 남지 않고, 같은 폼을 다시 받으면 쓰던 값이 남는다. */}
+            달라 다음 폼에 앞 폼에 쓴 값이 남지 않고, 같은 폼이 이어지는 동안은 쓰던 값이 남는다.
+            글을 보내 폼이 사라졌다가 전송 실패로 돌아오면 새로 그려서 값이 비어 있다. */}
         {aiForm && (
           <DynamicForm
             key={aiForm.key}
@@ -203,7 +204,12 @@ export function Panel({ state, config, actions }: PanelProps) {
         )}
 
         {pending?.type === "form" && (
-          <DynamicForm config={pending.config} fieldErrors={fieldErrors} onSubmit={actions.submitForm} />
+          <DynamicForm
+            key={pending.nodeId}
+            config={pending.config}
+            fieldErrors={fieldErrors}
+            onSubmit={actions.submitForm}
+          />
         )}
 
         {fresh && welcomeSuggestions.length > 0 && (

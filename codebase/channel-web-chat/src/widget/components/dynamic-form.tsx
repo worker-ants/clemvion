@@ -45,7 +45,8 @@ function initialValues(fields: FieldDef[]): Record<string, unknown> {
   return Object.fromEntries(fields.flatMap((f, i) => (f.type === "checkbox" ? [[nameOf(f, i), false]] : [])));
 }
 
-// Form 노드의 폼과 AI 가 띄운 폼을 그리고 submit_form 으로 보낸다. CLE-WEBCHAT-WIDGET 「패널」, CLE-EIA-INBOUND.
+// Form 노드의 폼과 AI 가 띄운 폼을 그리고 submit_form 으로 보낸다. CLE-WEBCHAT-WIDGET 「패널」,
+// CLE-WEBCHAT-WIDGET-SCREEN 「AI 폼」, CLE-EIA-INBOUND.
 // radio 는 좁은 패널에서 자리를 덜 차지하는 선택 목록으로 그린다.
 export function DynamicForm({ config, fieldErrors, disabled, onSubmit }: DynamicFormProps) {
   const t = useTranslation();
@@ -91,7 +92,7 @@ export function DynamicForm({ config, fieldErrors, disabled, onSubmit }: Dynamic
         return (
           <div key={name} className="wc-form-row">
             <label htmlFor={id}>
-              {f.label ?? name}
+              {f.label || name}
               {f.required ? " *" : ""}
             </label>
             {(f.type === "select" || f.type === "radio") && f.options ? (
@@ -101,7 +102,7 @@ export function DynamicForm({ config, fieldErrors, disabled, onSubmit }: Dynamic
                   const v = optionValue(o);
                   return (
                     <option key={v} value={v}>
-                      {typeof o === "string" ? o : (o.label ?? v)}
+                      {typeof o === "string" ? o : (o.label || v)}
                     </option>
                   );
                 })}

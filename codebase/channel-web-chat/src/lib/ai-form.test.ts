@@ -16,6 +16,11 @@ describe("pendingAiFormOf", () => {
     expect(pendingAiFormOf(interaction)).toEqual({ key: "t1", config: FORM_CONFIG });
   });
 
+  it("도구 호출 ID 가 없어도 폼을 그린다. 키는 빈 문자열이다", () => {
+    const pending = { type: "ai_conversation" as const, config: { pendingFormToolCall: { formConfig: FORM_CONFIG } } };
+    expect(pendingAiFormOf(pending)).toEqual({ key: "", config: FORM_CONFIG });
+  });
+
   it.each([
     ["대기가 없다", null],
     ["config 가 없다", { type: "ai_conversation" as const }],

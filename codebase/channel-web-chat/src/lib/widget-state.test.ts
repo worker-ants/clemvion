@@ -1020,7 +1020,16 @@ describe("widgetReducer — AI 가 띄운 폼 제출(AI_FORM_SENT)", () => {
   });
 
   it.each<[string, WidgetAction]>([
+    ["응답이 온 뒤", { type: "AI_MESSAGE", text: "확인했어요" }],
+    ["다음 대기가 온 뒤", waiting("t2")],
+  ])("%s 그 폼의 실패가 늦게 와도 아무것도 바꾸지 않는다", (_label, action) => {
+    const before = run(waiting("t1"), { type: "AI_FORM_SENT", formKey: "t1" }, action);
+    expect(widgetReducer(before, failed("t1"))).toBe(before);
+  });
+
+  it.each<[string, WidgetAction]>([
     ["AI 답", { type: "AI_MESSAGE", text: "확인했어요" }],
+    ["표시물", { type: "DISPLAY_MESSAGE", presentations: [{ type: "chart" }], nodeId: "show", at: 30 }],
     ["노드 종료(resumed)", { type: "INPUT_TAKEN" }],
   ])("%s 이 오면 보낸 폼을 지운다", (_label, action) => {
     const s = run(waiting("t1"), { type: "AI_FORM_SENT", formKey: "t1" }, action);
@@ -1033,6 +1042,7 @@ describe("widgetReducer — AI 가 띄운 폼 제출(AI_FORM_SENT)", () => {
     ["새 대기", waiting("t2")],
     ["종료", { type: "ENDED" }],
     ["에러", { type: "ERROR", message: "x" }],
+    ["차단", { type: "BLOCKED", reason: "identity_invalid" }],
     ["새 대화", { type: "NEW_CHAT" }],
   ])("%s 는 보낸 기록을 지운다", (_label, action) => {
     expect(run(waiting("t1"), { type: "AI_FORM_SENT", formKey: "t1" }, action).aiFormSent).toBeUndefined();

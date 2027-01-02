@@ -114,6 +114,10 @@ export interface WidgetState {
   /**
    * 응답을 기다리는 AI 폼의 키(`pendingAiFormOf`). 폼은 응답이 올 때까지 끈 채로 남긴다. 서버는 폼 제출에 접수
    * 이벤트를 내지 않는다. 제출이 실패하면 같은 폼을 다시 켜서 입력한 값을 잃지 않게 한다.
+   *
+   * 메시지 전송은 응답을 기다리는 동안(`streaming`) `pending` 을 비우지만 이 값이 있으면 폼을 계속 그리려고 `pending` 을
+   * 남긴다. 그래서 둘은 함께 지운다. 지우는 때는 응답(`answerArrived`), 입력 대기 종료(`INPUT_TAKEN`), 새 대기
+   * (`WAITING`), 대화 종료 · 차단이다. 제출이 실패하면 이 값만 지우고 폼은 남긴다.
    */
   aiFormSent?: string;
   /**
@@ -315,22 +319,14 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
       // 이미 받은 스레드보다 앞선 시각이면 지난 대기가 끝난 것이다. 지금 대기는 그대로 둔다.
       if (isBeforeThread(state.messages, action.at)) return state;
       if (state.phase === "awaiting_user_message" || state.aiFormSent !== undefined) {
-        return { ...sendTaken(state, action.text), ...aiFormAnswered(state), phase: "streaming", pending: null };
+        return { ...sendTaken(state, action.text), aiFormSent: undefined, phase: "streaming", pending: null };
       }
       return sendTaken(state, action.text);
     case "DISPLAY_MESSAGE":
       return applyDisplayMessage(state, action);
     case "AI_MESSAGE":
       if (isAnswerShown(state.messages, action)) return state;
-      return {
-        ...state,
-        // 응답이 왔으면 서버가 앞선 메시지를 처리했다 — 나중에 그 명령이 실패로 끝나도 되돌리지 않는다.
-        ...sendAnswered(state),
-        ...aiFormAnswered(state),
-        messages: [...state.messages, assistantMsg(action.text, action.presentations, action)],
-        // 패널 닫힌 채 도착한 in-flight 메시지 → unread(N4).
-        unread: state.open ? state.unread : state.unread + 1,
-      };
+      return answerArrived(state, [...state.messages, assistantMsg(action.text, action.presentations, action)]);
     case "USER_MESSAGE":
       return {
         ...state,
@@ -380,6 +376,7 @@ export function widgetReducer(state: WidgetState, action: WidgetAction): WidgetS
         phase: "blocked",
         open: false,
         pending: null,
+        aiFormSent: undefined,
         error: action.reason,
       };
     case "HIDE":
@@ -445,9 +442,21 @@ const CLEARED_ON_CONVERSATION_END = {
   aiFormSent: undefined,
 } as const satisfies Partial<WidgetState>;
 
-/** 제출한 AI 폼의 응답이 왔으면 그 폼을 지운다. 기다리는 폼이 없으면 아무것도 바꾸지 않는다. */
-function aiFormAnswered({ aiFormSent }: WidgetState): Partial<Pick<WidgetState, "pending" | "aiFormSent">> {
-  return aiFormSent === undefined ? {} : { pending: null, aiFormSent: undefined };
+/**
+ * 새 응답(AI 메시지 · 대화 끝에 붙은 표시물)을 받았다. `messages` 는 그 응답까지 넣은 목록이다.
+ *
+ * - 서버가 앞선 메시지를 처리한 것이라 나중에 그 명령이 실패로 끝나도 되돌리지 않는다(`sendAnswered`).
+ * - 제출한 AI 폼이 있으면 그 폼의 응답이므로 폼을 지운다. 기다리는 폼이 없으면 대기 표면을 바꾸지 않는다.
+ * - 패널이 닫혀 있으면 읽지 않음 수를 올린다(N4).
+ */
+function answerArrived(state: WidgetState, messages: DisplayMessage[]): WidgetState {
+  return {
+    ...state,
+    ...sendAnswered(state),
+    ...(state.aiFormSent === undefined ? {} : { pending: null, aiFormSent: undefined }),
+    messages,
+    unread: state.open ? state.unread : state.unread + 1,
+  };
 }
 
 /**
@@ -599,11 +608,5 @@ function applyDisplayMessage(
   const messages = addDisplayMessage(state.messages, display);
   if (messages === state.messages) return state;
   if (messages.at(-1) !== display) return { ...state, messages };
-  return {
-    ...state,
-    messages,
-    ...sendAnswered(state),
-    ...aiFormAnswered(state),
-    unread: state.open ? state.unread : state.unread + 1,
-  };
+  return answerArrived(state, messages);
 }
